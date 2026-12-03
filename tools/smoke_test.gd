@@ -114,6 +114,7 @@ func _run() -> void:
 	await _check_pause_and_defeat()
 	await _check_bone_drops()
 	await _check_jump_over()
+	await _check_charged_attack()
 	await _check_training()
 	await _check_tutorial()
 	await _check_continue()
@@ -399,6 +400,57 @@ func _check_jump_over() -> void:
 
 
 ## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
+## Golpe carregado: segurar o ataque por mais de 1 s e soltar acerta os dois
+## lados e a frente, e não acerta atrás. Soltar antes de 1 s não dá golpe
+## algum. A esta altura do teste o Giorgino tem a espada forte, então os
+## carregados valem 3,75: 3 no primeiro e 4 no segundo, com a fração guardada.
+func _check_charged_attack() -> void:
+	RunSettings.chapter = 1
+	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
+	await _frames(20)
+	var chapter: Node = get_tree().current_scene
+	var player: Player = chapter.get("_player")
+	# Todos os inimigos saem de perto e ficam parados, para nenhum atrapalhar
+	# a carga. Quatro deles servem de alvo.
+	var far := Vector2(-4000.0, -4000.0)
+	var enemies: Array[Enemy] = []
+	for node: Node in chapter.get("_objects").get_children():
+		var enemy := node as Enemy
+		if enemy == null:
+			continue
+		enemy.set_physics_process(false)
+		enemy.global_position = far
+		if enemies.size() < 4 and not enemy.hover and enemy.sword_factor == 1.0:
+			enemy.set_active(true)
+			enemies.append(enemy)
+	var places: Array[Vector2] = [
+		Vector2(-34.0, 6.0), Vector2(0.0, 30.0), Vector2(34.0, 6.0), Vector2(0.0, -44.0)
+	]
+	var results := []
+	for hold: int in [30, 70, 70]:
+		for enemy: Enemy in enemies:
+			enemy.global_position = far
+			enemy.health = 20
+		player.facing = Vector2.DOWN
+		Input.action_press("attack")
+		await _frames(hold)
+		for index: int in enemies.size():
+			enemies[index].global_position = player.global_position + places[index]
+		await _frames(2)
+		Input.action_release("attack")
+		await _frames(30)
+		var damage := []
+		for enemy: Enemy in enemies:
+			damage.append(20 - enemy.health)
+		results.append(damage)
+	for enemy: Enemy in enemies:
+		enemy.global_position = far
+	print(
+		"CARREGADO: dano em esquerda, frente, direita e atrás, segurando 0,5 s, 1,2 s e 1,2 s: ",
+		results
+	)
+
+
 func _floor_run(map: ChapterMap, room: Rect2i, length: int) -> Vector2i:
 	var origin := room.position * Vector2i(20, 10)
 	var size := room.size * Vector2i(20, 10)

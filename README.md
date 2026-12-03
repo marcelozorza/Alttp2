@@ -124,7 +124,7 @@ Os 13 quadros do Giorgino (`giorgino_*`) saem de uma folha de 16 poses gerada po
 
 **Música.** Os arquivos .ogg, .mp3 ou .wav de `audio/music/tracks/` tocam em fila, em ordem alfabética, em todas as telas, e depois do último a fila volta ao primeiro. O volume da música fica no barramento Music, na aba Áudio, embaixo no editor.
 
-**Efeitos.** Os 50 efeitos são originais, montados por receitas de ruído, osciladores e filtros em `tools/sfx.py`, a 32 kHz, como o chip de som do Super Nintendo. Para mudar um som, edite a receita e gere de novo:
+**Efeitos.** Os 51 efeitos são originais, montados por receitas de ruído, osciladores e filtros em `tools/sfx.py`, a 32 kHz, como o chip de som do Super Nintendo. Para mudar um som, edite a receita e gere de novo:
 
 ```
 python3 tools/sfx.py              todos os sons
