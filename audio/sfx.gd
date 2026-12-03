@@ -28,6 +28,9 @@ const SOUNDS := {
 	&"ledge_drop": [-12.0, 0.05],
 	# Espada
 	&"sword_swing": [-14.0, 0.06],
+	# O golpe carregado é o mesmo som da estocada, mais grave e 30% mais alto
+	# (2,3 dB), pedido de Marcelo em 2026-12-03.
+	&"sword_charged": [-11.7, 0.04],
 	&"sword_hit": [-12.0, 0.05],
 	&"sword_denied": [-10.0, 0.0],
 	&"sword_lock": [-6.0, 0.0],

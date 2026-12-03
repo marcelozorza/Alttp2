@@ -85,12 +85,13 @@ const VISUAL_CATCH_UP := 3.0
 ## Segundos entre o som da pancada e o aviso de vida baixa, para não se
 ## misturarem.
 const LOW_HEALTH_DELAY := 0.3
-## Ticks de cada quarto de volta do giro. A volta inteira leva quatro.
 ## Largura do desenho usada para a sombra no chão: o corpo, sem a espada.
 const SHADOW_WIDTH := 34.0
 ## Centro da sombra, na altura dos pés do desenho.
 const SHADOW_CENTER := Vector2(0.0, 8.0)
-const SPIN_STEP_TICKS := 4
+## Tom e ritmo do pisca do golpe carregado.
+const CHARGED_TINT := Color(1.7, 1.7, 1.3, 1.0)
+const CHARGED_BLINK_TICKS := 8
 ## Tick de um aperto que não está valendo.
 const NO_HOLD := -1
 
@@ -150,14 +151,14 @@ const NO_HOLD := -1
 ## Segundos em que o personagem fica parado a cada golpe. Zero permite andar
 ## enquanto ataca.
 @export_range(0.0, 0.5, 0.01) var attack_freeze_time := 0.1
-## Giro, o ataque do desespero (pedido de Marcelo em 2026-11-11): segurar o
-## botão de ataque por spin_hold_time segundos faz o personagem girar com a
-## espada, acertando tudo em volta a cada volta. Girando, ele perde
-## spin_cost pontos de vida a cada spin_cost_time segundos. O giro nunca tira
-## o último ponto: com 1 de vida ele para. Zero em spin_hold_time desliga.
-@export_range(0.0, 3.0, 0.05) var spin_hold_time := 1.0
-@export_range(0.1, 3.0, 0.05) var spin_cost_time := 1.0
-@export_range(0, 4, 1) var spin_cost := 1
+## Golpe carregado (pedido de Marcelo em 2026-12-03): segurar o botão de
+## ataque por mais de charge_time segundos e soltar dá um golpe mais forte,
+## que varre os 180 graus à frente (ver Sword.charged_attack). Carregado, o
+## Giorgino pisca claro. Zero desliga.
+@export_range(0.0, 3.0, 0.05) var charge_time := 1.0
+## Segundos parado depois da varredura do golpe carregado, além dos da
+## própria varredura. É o que o deixa mais lento que a estocada.
+@export_range(0.0, 0.5, 0.01) var charged_recover_time := 0.1
 
 @export_group("Vida")
 ## Pontos de vida.
@@ -257,10 +258,9 @@ var _air_time := 0.5
 var _sword_lock_until_tick := 0
 var _sword_lock_ticks := 1
 var _sword_denied_tick := -1000
-## Tick em que o botão de ataque foi apertado e segue apertado, e o tick em
-## que o giro começou. NO_HOLD quando não há um ou outro.
+## Tick em que o botão de ataque foi apertado e segue apertado. NO_HOLD
+## quando não há.
 var _attack_hold_tick := NO_HOLD
-var _spin_tick := NO_HOLD
 var _fire_charges := ToolCharges.new()
 var _bomb_charges := ToolCharges.new()
 var _jump_charges := ToolCharges.new()
@@ -302,7 +302,7 @@ func _physics_process(delta: float) -> void:
 			_attack()
 			_attack_hold_tick = Clock.tick
 		_use_tools()
-	_update_spin(in_control)
+	_update_charge(in_control)
 	if _state == State.KNOCKBACK:
 		# Arremessado, sem controle, até o atrito parar o personagem.
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
@@ -530,57 +530,45 @@ func _attack() -> void:
 	_freeze_until_tick = Clock.tick + GameMath.ticks(attack_freeze_time)
 
 
-## Giro: começa depois de o botão de ataque ficar apertado por
-## spin_hold_time, dura enquanto ele seguir apertado e cobra vida por tempo.
-## Só no chão e andando. Qualquer perda de controle, a trava da espada ou
-## soltar o botão encerram.
-func _update_spin(in_control: bool) -> void:
+## Carga do golpe: conta enquanto o botão de ataque segue apertado desde o
+## golpe comum. Só no chão e andando. Correr, pular, perder o controle ou a
+## trava da espada desfazem a carga. Soltar o botão com a carga completa dá o
+## golpe carregado.
+func _update_charge(in_control: bool) -> void:
+	if _attack_hold_tick == NO_HOLD:
+		return
 	var holding := (
 		in_control
-		and spin_hold_time > 0.0
-		and _attack_hold_tick != NO_HOLD
-		and Input.is_action_pressed("attack")
+		and charge_time > 0.0
 		and _state == State.WALK
 		and not is_airborne()
 		and not is_sword_locked()
 	)
 	if not holding:
 		_attack_hold_tick = NO_HOLD
-		_spin_tick = NO_HOLD
 		return
-	if _spin_tick == NO_HOLD:
-		if Clock.tick - _attack_hold_tick < GameMath.ticks(spin_hold_time) or health <= 1:
-			return
-		_spin_tick = Clock.tick
-	var elapsed := Clock.tick - _spin_tick
-	if elapsed > 0 and elapsed % GameMath.ticks(spin_cost_time) == 0:
-		_pay_spin()
-		if health <= 1:
-			_attack_hold_tick = NO_HOLD
-			_spin_tick = NO_HOLD
-			return
-	if elapsed % SPIN_STEP_TICKS == 0:
-		@warning_ignore("integer_division")
-		var quarter := (elapsed / SPIN_STEP_TICKS) % Sword.SPIN_ORDER.size()
-		_sword.strong = has_tool(Item.Id.STRONG_SWORD)
-		_sword.spin(Sword.SPIN_ORDER[quarter], quarter == 0)
-		if quarter == 0:
-			Sfx.play(&"sword_swing")
+	if Input.is_action_pressed("attack"):
+		return
+	var charged := is_charged()
+	_attack_hold_tick = NO_HOLD
+	if charged:
+		_charged_attack()
 
 
-## O preço do giro sai direto da vida, sem invencibilidade e sem derrubar.
-func _pay_spin() -> void:
-	var before := health
-	health = maxi(health - spin_cost, 1)
-	if health < before:
-		Sfx.play(&"hurt")
-	if low_health > 0 and health <= low_health and before > low_health:
-		_low_health_tick = Clock.tick + GameMath.ticks(LOW_HEALTH_DELAY)
+## Verdadeiro com o botão de ataque apertado há mais de charge_time.
+func is_charged() -> bool:
+	return (
+		_attack_hold_tick != NO_HOLD
+		and Clock.tick - _attack_hold_tick > GameMath.ticks(charge_time)
+	)
 
 
-## Verdadeiro enquanto o personagem gira com a espada.
-func is_spinning() -> bool:
-	return _spin_tick != NO_HOLD
+func _charged_attack() -> void:
+	_sword.strong = has_tool(Item.Id.STRONG_SWORD)
+	_sword.charged_attack(facing)
+	Sfx.play(&"sword_charged")
+	var seconds := _sword.charged_time() + charged_recover_time
+	_freeze_until_tick = Clock.tick + GameMath.ticks(seconds)
 
 
 func _recharge_tools() -> void:
@@ -870,6 +858,9 @@ func _update_visuals() -> void:
 			tint = DEAD_TINT
 		State.KNOCKBACK:
 			tint = KNOCKBACK_TINT
+		_:
+			if is_charged() and posmod(Clock.tick, CHARGED_BLINK_TICKS) < CHARGED_BLINK_TICKS / 2:
+				tint = CHARGED_TINT
 	_update_art()
 	_art.modulate = tint
 	var invincible := Clock.tick < _invincible_until_tick

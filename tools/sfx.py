@@ -257,6 +257,17 @@ def sword_swing():
 
 
 @recipe
+def sword_charged():
+    """Golpe carregado: o mesmo som da estocada, tocado mais devagar, o que o
+    deixa mais grave e mais longo (pedido de Marcelo em 2026-12-03). O volume
+    maior fica em audio/sfx.gd."""
+    swing = render("sword_swing")
+    slow = 0.7
+    positions = np.arange(int(len(swing) / slow)) * slow
+    return finish(np.interp(positions, np.arange(len(swing)), swing))
+
+
+@recipe
 def sword_hit():
     return finish(
         mix(thud(190.0, 70.0, 0.14, 0.035), 0.7 * burst(0.08, 2500.0, 0.015), 0.4 * click())
