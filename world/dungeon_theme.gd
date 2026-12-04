@@ -241,6 +241,7 @@ static func kennel() -> DungeonTheme:
 	theme.hanging_chance = 20
 	theme.floor_props.assign([DOG_BOWL, BONES_PILE, BONES_PILE])
 	theme.floor_prop_chance = 7
+	return theme
 
 
 ## Moinho dos ventos, a dungeon 5 (2026-12-04): tábuas de assoalho, parede de
@@ -260,6 +261,7 @@ static func windmill() -> DungeonTheme:
 	theme.floor_prop_chance = 9
 	theme.overlay = FLOUR_DUST
 	theme.overlay_chance = 8
+	return theme
 
 
 ## Torre suspensa (dungeon 6): sem tochas, com bandeirolas na face da parede,
@@ -274,6 +276,7 @@ static func sky() -> DungeonTheme:
 	theme.hanging_chance = 26
 	theme.floor_props.assign([SKY_COLUMN])
 	theme.floor_prop_chance = 7
+	return theme
 
 
 static func mine() -> DungeonTheme:
