@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines
 class_name Player
 extends MomentumBody
 ## Personagem controlado pelo jogador.
@@ -51,7 +52,7 @@ extends MomentumBody
 ## Perdeu toda a vida. A cena mostra a tela de derrota.
 signal died
 
-enum State { WALK, RUN, KNOCKBACK, DEAD }
+enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
 ## Tons sobre o desenho do Giorgino sem vida e arremessado. Acima de 1, o tom
 ## clareia. A corrida não tem tom: o desenho inclinado e os passos rápidos
@@ -94,6 +95,11 @@ const CHARGED_TINT := Color(1.7, 1.7, 1.3, 1.0)
 const CHARGED_BLINK_TICKS := 8
 ## Tick de um aperto que não está valendo.
 const NO_HOLD := -1
+## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
+## casa firme.
+const FALL_TICKS := 24
+## Quanto o desenho afunda na queda, em pixels.
+const FALL_SINK := 10.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -171,6 +177,9 @@ const NO_HOLD := -1
 ## Vida em que, ao perder vida, soa o aviso discreto (pedido de Marcelo em
 ## 2026-11-07). Zero desliga.
 @export_range(0, 40, 1) var low_health := 4
+## Pontos de vida perdidos ao cair num buraco (pedido de Marcelo em
+## 2026-12-04). Não passa pela escala de dano da dungeon.
+@export_range(0, 10, 1) var hole_damage := 2
 
 @export_group("Ferramentas")
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
@@ -270,6 +279,10 @@ var _bomb_charges := ToolCharges.new()
 var _jump_charges := ToolCharges.new()
 ## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
 var _last_step := 0
+## Orelhas de voo, criadas na primeira batida (items/ears.gd).
+var _ears: Ears
+## Onde o Giorgino volta depois de cair num buraco.
+var _fall_back := Vector2.ZERO
 
 @onready var _visual: Node2D = $Visual
 @onready var _art: Sprite2D = $Visual/Art
@@ -295,6 +308,8 @@ func _physics_process(delta: float) -> void:
 	_recharge_tools()
 	_warn_low_health()
 	var direction := _read_direction()
+	if _state == State.FALL:
+		direction = Vector2.ZERO
 	_update_state(direction)
 	_breathe()
 	var in_control := _state == State.WALK or _state == State.RUN
@@ -302,7 +317,7 @@ func _physics_process(delta: float) -> void:
 		# A frente se atualiza antes do golpe, para que direção e ataque
 		# apertados no mesmo tick golpeiem na nova direção.
 		_update_facing(direction)
-		if Input.is_action_just_pressed("attack"):
+		if Input.is_action_just_pressed("attack") and not _is_flying():
 			_attack()
 			_attack_hold_tick = Clock.tick
 		_use_tools()
@@ -313,6 +328,8 @@ func _physics_process(delta: float) -> void:
 	elif _is_down():
 		# Sem vida, só perde o embalo que tinha.
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+	elif _state == State.FALL:
+		velocity = Vector2.ZERO
 	else:
 		_steer(direction, delta)
 	_try_ledge(direction, delta)
@@ -442,7 +459,11 @@ func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void
 		return
 	if invulnerable:
 		return
-	amount = ceili(amount * damage_scale)
+	_lose_health(ceili(amount * damage_scale))
+
+
+## Tira vida, liga a invencibilidade e, sem vida, derruba o personagem.
+func _lose_health(amount: int) -> void:
 	health -= amount
 	_invincible_until_tick = Clock.tick + GameMath.ticks(invincibility_time)
 	if health <= 0:
@@ -595,6 +616,9 @@ func _use_tools() -> void:
 func _use_item(id: int) -> void:
 	if id == Item.Id.NONE or not has_tool(id):
 		return
+	# Voando, só as orelhas funcionam.
+	if _is_flying() and id != Item.Id.EARS:
+		return
 	match id:
 		Item.Id.FIRE:
 			_shoot_fire()
@@ -627,9 +651,40 @@ func _use_fan() -> void:
 	pass
 
 
-## Orelhas de voo, a levitação por ritmo. A preencher.
+## Orelhas de voo, a levitação por ritmo (items/ears.gd). Cada aperto é uma
+## batida, e as orelhas decidem se ela começa, mantém ou encerra o voo.
 func _flap_ears() -> void:
-	pass
+	if not _ears:
+		_ears = Ears.new()
+		_ears.player = self
+		_visual.add_child(_ears)
+	_ears.flap()
+
+
+## Voando com as orelhas: anda mais devagar e não usa a espada nem outro item.
+func _is_flying() -> bool:
+	return _ears != null and _ears.flying
+
+
+## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
+## controle, e volta em back, com hole_damage pontos a menos e a
+## invencibilidade de um golpe.
+func fall_into_hole(back: Vector2) -> void:
+	if _state == State.DEAD or _state == State.FALL:
+		return
+	_fall_back = back
+	velocity = Vector2.ZERO
+	_attack_hold_tick = NO_HOLD
+	Sfx.play(&"fall")
+	_enter(State.FALL)
+
+
+func _end_fall() -> void:
+	global_position = _fall_back
+	velocity = Vector2.ZERO
+	_enter(State.WALK)
+	if not invulnerable and hole_damage > 0:
+		_lose_health(hole_damage)
 
 
 ## Guia retrátil (items/leash.gd). A preencher.
@@ -763,6 +818,8 @@ func _steer(direction: Vector2, delta: float) -> void:
 	var speed := run_speed if _state == State.RUN else walk_speed
 	if is_tired():
 		speed = tired_speed
+	if _is_flying():
+		speed *= _ears.speed_factor
 	if Clock.tick < _freeze_until_tick:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
@@ -804,6 +861,9 @@ func _update_state(direction: Vector2) -> void:
 		State.KNOCKBACK:
 			if velocity.length() <= recover_speed:
 				_enter(State.WALK)
+		State.FALL:
+			if _ticks_in_state() >= FALL_TICKS:
+				_end_fall()
 		State.DEAD:
 			pass
 
@@ -923,6 +983,11 @@ func _update_visuals() -> void:
 	_drawn_height = move_toward(_drawn_height, _z, 8.0)
 	_visual.position = Vector2(0.0, _visual_offset - _z)
 	_visual.scale = Vector2.ONE * (1.0 + jump_growth * _drawn_height / jump_height)
+	if _state == State.FALL:
+		# Caindo no buraco, encolhe e afunda até sumir.
+		var fallen := float(_ticks_in_state()) / FALL_TICKS
+		_visual.scale *= maxf(1.0 - fallen, 0.0)
+		_visual.position.y += FALL_SINK * fallen
 	_shadow.visible = false
 	queue_redraw()
 	_update_sword_lock_bar()
@@ -994,5 +1059,5 @@ func _update_sword_lock_bar() -> void:
 
 ## Sombra no chão, sob os pés. No pulo ela fica no chão enquanto o corpo sobe.
 func _draw() -> void:
-	if not _is_down():
+	if not _is_down() and _state != State.FALL:
 		GroundShadow.draw(self, SHADOW_CENTER, SHADOW_WIDTH)

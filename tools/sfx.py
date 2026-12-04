@@ -373,6 +373,23 @@ def ledge_drop():
     return finish(whoosh(0.14, 1400.0, 500.0, 1.2, 0.4))
 
 
+@recipe
+def ears_flap():
+    """Batida das orelhas de voo: um sopro curto de pano e um toque leve,
+    para marcar o ritmo de meio segundo."""
+    flap = whoosh(0.09, 900.0, 2200.0, 1.6, 0.25)
+    tick = ping(1320.0, 0.06, 0.015)
+    return finish(mix(flap, 0.35 * tick))
+
+
+@recipe
+def fall():
+    """Queda num buraco: um assobio que desce e some no fundo."""
+    pitch = ramp(900.0, 140.0, 0.4)
+    whistle = tone(pitch, 0.4) * attack_decay(0.4, 0.01, 0.18)
+    return finish(mix(0.6 * whistle, 0.4 * whoosh(0.3, 1200.0, 300.0, 1.2, 0.3)))
+
+
 # Ferramentas ------------------------------------------------------------------
 
 

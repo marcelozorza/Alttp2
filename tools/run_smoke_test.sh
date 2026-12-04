@@ -47,4 +47,12 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 	echo "FALHOU: o teste dos mecanismos acusou erro"
 	exit 1
 fi
+# As orelhas de voo e o buraco têm um teste próprio, na bancada deles, com um
+# piloto que bate as orelhas pelos botões (tools/ears_test.gd).
+EARS="$(mktemp)"
+"$GODOT" --headless --fixed-fps 60 --path . res://tools/ears_test.tscn 2>&1 | tee "$EARS"
+if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$EARS" || ! grep -q "^ORELHAS: .* 0 falhas" "$EARS"; then
+	echo "FALHOU: o teste das orelhas acusou erro"
+	exit 1
+fi
 echo "Teste de fumaça sem erros."

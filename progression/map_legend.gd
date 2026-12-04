@@ -13,6 +13,8 @@ const LIGHT_CRATE := "c"
 const HEAVY_BLOCK := "0"
 const FLOOR_SWITCH := "="
 const MESSAGE := "?"
+## Buraco no chão (world/hole_field.gd), de 2026-12-04.
+const HOLE := ","
 
 ## Cena de cada inimigo comum.
 const ENEMIES := {

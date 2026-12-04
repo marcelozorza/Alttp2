@@ -1,0 +1,11 @@
+# Buraco com chão ao norte: beira, face de terra e fundo. Gerado por tools/art/hole.py.
+paleta
+g #c6efff
+o #1e181e
+c #86a9d6
+b #5a7fb5
+a #27409a
+s #1a2452
+k #0e0b0d
+d #1b1926
+usa hole_face

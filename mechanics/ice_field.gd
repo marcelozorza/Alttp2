@@ -2,8 +2,8 @@ class_name IceField
 extends Node2D
 ## Chão de gelo: as casas "~" do mapa. Nele o personagem escorrega: demora
 ## a ganhar velocidade, demora a parar e faz curvas abertas, mas o jogador
-## não perde o controle (player.gd, on_ice). No ar, o gelo não age. Arte
-## provisória.
+## não perde o controle (player.gd, on_ice). No ar ou flutuando
+## (Player.is_floating), o gelo não age. Arte provisória.
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
 ## interruptores, acima do chão.
@@ -19,7 +19,7 @@ func _physics_process(_delta: float) -> void:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player:
 		var cell := ChapterMap.cell_of(player.global_position)
-		player.on_ice = cells.has(cell) and not player.is_airborne()
+		player.on_ice = cells.has(cell) and not player.is_floating()
 
 
 func _draw() -> void:
