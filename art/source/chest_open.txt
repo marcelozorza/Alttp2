@@ -1,47 +1,55 @@
 # Baú aberto, bem diferente do fechado (pedido de Marcelo em 2026-11-07): a
 # tampa fica erguida atrás, mostrando o forro escuro com a moldura dourada,
 # e a boca do baú é escura. O corpo é mais baixo que o do baú fechado.
+# A base fica na penúltima linha, com a sombra na última.
+# Gerado por tools/art/scene_objects.py (redesenho de 2026-12-04).
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #1e181e
-q #9c2338
-r #d83a3f
-h #d83a3f
-d #b9824e
-g #d99a1c
-y #f7c53a
+a #1e181e
+b #f7c53a
+c #fff1a8
+d #d99a1c
+e #b87a18
+f #ba2e3b
+g #d83a3f
+h #7c1d34
+i #9c2338
+j #5e1830
 k #0e0b0d
-b #5c4232
+l #2a2329
+m #3b2530
+n #f0705c
+o #5c4232
 pixels
-................................
-...oooooooooooooooooooooooooo...
-..oooooooooooooooooooooooooooo..
-.oogggggggggggggggggggggggggoo..
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogkkkkkkkkkkkkkkkkkkkkkkkggoo.
-.oogggggggggggggggggggggggggoo..
-.ooyyyyyyyyyyyyyyyyyyyyyyyyyyoo.
-.ookkkkkkkkkkkkkkkkkkkkkkkkkkoo.
-.ookkkkkkkkkkkkkkkkkkkkkkkkkkoo.
-.ookbbbbbbbbbbbbbbbbbbbbbbbbkoo.
-.ookkkddddddddddddddddddddkkkoo.
-.ooyggdrrrrrrrrrrrrrrrrrryggdoo.
-.ooyggdqqqqqqqqqqqqqqqqqqyggdoo.
-.ooyggdhhhhhhhhhhhhhhhhhhyggdoo.
-.ooyggdrrrrrrrrrrrrrrrrrryggdoo.
-.ooyggdrrrrrrrrrrrrrrrrrryggdoo.
-.ooyggdrrrrrrrrrrrrrrrrrryggdoo.
-.ooyggdqqqqqqqqqqqqqqqqqqyggdoo.
-.ooyggdhhhhhhhhhhhhhhhhhhyggdoo.
-.ooyggdrrrrrrrrrrrrrrrrrryggdoo.
-.ooddddddddddddddddddddddddddoo.
-.oobbbbbbbbbbbbbbbbbbbbbbbbbboo.
-.ooqqqqqqqqqqqqqqqqqqqqqqqqqqoo.
-oooooooooooooooooooooooooooooooo
-.oooooooooooooooooooooooooooooo.
+...aaaaaaaaaaaaaaaaaaaaaaaaaa...
+...aabccccccccbbbbbbbbbbbbbaa...
+...aabbdddddddebbeddddddddeaa...
+..aaabbfgggggfebbeffffffhdeaaa..
+..aabbiiiiiiiiieeiiiiiiiijdeaa..
+..aabbiiiiiiiiiiiiiiiiiiijdeaa..
+.aaabbhhhhhhhhhhhhhhhhhhhjdeaaa.
+.aabbhhhhhhhhhhhhhhhhhhhhhjdeaa.
+.aabbhhhhhhhhhhhhhhhhhhhhhjdeaa.
+.aabbjjjjjjjjjjjjjjjjjjjjjjdeaa.
+.aaeeeeeeeeeeeeeeeeeeeeeeeeeeaa.
+.aabbbbbbbbddddddddddddddddddaa.
+.aabekkkkkkkkkkkkkkkkkkkkkkedaa.
+.aabekkkkkkkkkkkkkkkkkkkkkkedaa.
+.aabekkkkkkkkkkkkkkkkkkkkkkedaa.
+.aabelllllllllllllllllllllledaa.
+.aabemjjjjjjjjjjjjjjjjjjjjmedaa.
+.aabcccccccccbbbbbbbbbdddddddaa.
+.aabbdehhhhhhdbbbdehhhhhhbddeaa.
+.aabcdeiiiiiidbaadeiiiiiibddeaa.
+.aabbdegfffffdbbadefffffibddeaa.
+.aabedegfffffeddddefffffibedeaa.
+.aabbdegffffffffffffffffibddeaa.
+.aabbdegffffffffffffffffibddeaa.
+.aabbdehhhhhhhhhhhhhhhhhhbddeaa.
+.aabedegnnnnngggggggggggibedeaa.
+.aabbdegffffffffffffffffibddeaa.
+.aabbdehhhhhhhhhhhhhhhhhhbddeaa.
+.aaeeeeooooooooooooooooooeeeeaa.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+.llllllllllllllllllllllllllllll.

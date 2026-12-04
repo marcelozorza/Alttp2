@@ -1,41 +1,50 @@
-# Porta do chefe, uma casa.
+# Porta do chefe, uma casa: vermelha, rebites e caveira dourada de fechadura.
+# Desenho de tools/art/doors.py (acabamento de GBA de 2026-12-04). Tile
+# cheio de 32x32 que o jogo repete pelas casas da porta e afunda no chão ao
+# abrir; emenda nos quatro lados. O traço de 2 px de fora é do jogo.
 paleta
-a #1e181e
-b #9c2338
-c #f0705c
-d #d83a3f
-e #fff1a8
-f #f7c53a
+a #5e1830
+b #d83a3f
+c #9c2338
+d #7c1d34
+e #ba2e3b
+f #fff1a8
+g #f7c53a
+h #b87a18
+i #1e181e
+j #d99a1c
+k #744c38
+l #0e0b0d
 pixels
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-abbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
-abccccccccccccccccccccccccccccba
-abcdddddddddddddddddddddddddddba
-abcdefddddddddddddddddddddefbbba
-abcdffddddddddddddddddddddffbbba
-abcdddddddddddddddddddddddddbbba
-abcdddddddddddddddddddddddddbbba
-abcdddddddddffffffffddddddddbbba
-abcddddddddeeeeeeffffdddddddbbba
-abcdddddddfeeeeeefffffddddddbbba
-abcdddddddffffffffffffddddddbbba
-abcddddddffffffffffffffdddddbbba
-abcddddddfffaaaffaaafffdddddbbba
-abcddddddfffaaaffaaafffdddddbbba
-abcddddddfffaaaffaaafffdddddbbba
-abcdddddddffffffffffffddddddbbba
-abcdddddddfffffaafffffddddddbbba
-abcddddddddffffaaffffdddddddbbba
-abcdddddddddffffffffddddddddbbba
-abcdddddddddffffffffddddddddbbba
-abcdddddddddfaffaffaddddddddbbba
-abcdddddddddfaffaffaddddddddbbba
-abcdddddddddddddddddddddddddbbba
-abcdddddddddddddddddddddddddbbba
-abcdddddddddddddddddddddddddbbba
-abcdefddddddddddddddddddddefbbba
-abcdffddddddddddddddddddddffbbba
-abcdbbbbbbbbbbbbbbbbbbbbbbbbbbba
-abcdbbbbbbbbbbbbbbbbbbbbbbbbbbba
-abbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abcdcccdabeeeeddabccdccdabeedded
+abcdcccdabeeeeddabcccccdabeeeeed
+abcdcccdabeeeeddabcccccdabdeeeed
+abcfgccdabefgeddabcfgccdabdfgeed
+abcghacdabeghaddabcghacdabdghaed
+abcdadcdabeeadddabccadcdabdeaded
+abcdcccdabeeiiiiiiiicccdabdeeeed
+abcdcccdabiifffffgggiicdabdeeeed
+abccdccdaiffffffggggjjidabdeeeed
+abcccccdiffffgggggggjjhiaadeeeed
+abcccccifffggggggggggjjhiadeeeed
+abccccciffgggggggggggjjhiadeeeed
+kkkkkkkifgglllgggglllgjhikkkkkkk
+fffffffifglllllggllllljhifffffff
+ggfggggifgllbllggllblljhiggggfgg
+ggghgggifglllllggllllljhiggggghg
+jjjjjjjifgglllgggglllgjhijjjjjjj
+hhhhhhhhiggfffgllgfffjhihhhhhhhh
+kkkkkkkkkiggggghllgggjhikkkkkkkk
+ddddddddddijggggggggjidddadddddd
+abcdcccdabihllllllllhicdaaeeeeed
+abcccccdabifglfglfgljicdaaeeeeed
+abcccccdabeihhhhhhhhiccdaaeeeeed
+abcccccdabeeiiiiiiiiddcdaaeeeeed
+abcccccdabeedaaaaaaaaaaaabeeeeed
+abcccccdabeeddedabcdcccdabeeeeed
+abcfgdcdabefgdedabcfgccdabefgeed
+abcghacdabeghaedabcghacdabeghaed
+abccadcdabeeadedabcdadcdabeeaded
+abcccccdabeeededabcdcccdabeeeeed
+abcccccdabeeeeddabcdcccdabeeeeed
+abcdcccdabeeeeedabcdcccdabeedded

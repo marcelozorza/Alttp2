@@ -1,44 +1,50 @@
-# Interruptor no chão, solto: uma placa de pedra um pouco levantada, com a
-# borda clara e um losango no meio, o mesmo do bloco pesado.
+# Interruptor no chão, solto: uma placa de pedra levantada dentro de uma
+# moldura, com a borda clara, a lateral à mostra e um losango no meio, o
+# mesmo do bloco pesado.
+# Gerado por tools/art/scene_objects.py (redesenho de 2026-12-04).
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #1b1926
-d #3a3750
-f #55526f
-b #7c7b99
-h #a9aac2
-m #262335
 a #1e181e
+b #7c7b99
+c #bfc0d4
+d #d6d8e6
+e #9a9ab5
+f #615e7c
+g #2f2c42
+h #433f5a
+i #3a3750
+j #6d6a89
+k #55526f
 pixels
 ................................
-.....aaaaaaaaaaaaaaaaaaaaaa.....
-...aaooooooooooooooooooooooaa...
-..aooooooooooooooooooooooooooa..
-..aoohhhhhhhhhhhhhhhhhhhhhhooa..
-.aoohhhhhhhhhhhhhhhhhhhhhhhhooa.
-.aoohhhbbbbbbbbbbbbbbbbbbbffooa.
-.aoohhbbbbbbbbbbbbbbbbbbbbffooa.
-.aoohhbbbbbbbbbbmmbbbbbbbbffooa.
-.aoohhbbbbbbbbbmmmmbbbbbbbffooa.
-.aoohhbbbbbbbbbmmmmbbbbbbbffooa.
-.aoohhbbbbbbbmmmmmmmmbbbbbffooa.
-.aoohhbbbbbbmmmmmmmmmmbbbbffooa.
-.aoohhbbbbbbmmmmmmmmmmbbbbffooa.
-.aoohhbbbbbbbmmmmmmmmbbbbbffooa.
-.aoohhbbbbbbbbbmmmmbbbbbbbffooa.
-.aoohhbbbbbbbbbmmmmbbbbbbbffooa.
-.aoohhbbbbbbbbbbmmbbbbbbbbffooa.
-.aoohhbbbbbbbbbbbbbbbbbbbbffooa.
-.aoohhbbbbbbbbbbbbbbbbbbbfffooa.
-.aoohhfffffffffffffffffffffdooa.
-.aoohhfffffffffffffffffffdddooa.
-.aooddddddddddddddddddddddddooa.
-..aooddddddddddddddddddddddooa..
-..aooooooooooooooooooooooooooa..
-...aaooooooooooooooooooooooaa...
-.....aaaaaaaaaaaaaaaaaaaaaa.....
-................................
-................................
-................................
-................................
+....aaaaaaaaaaaaaaaaaaaaaaaa....
+...aaaaaaaaaaaaaaaaaaaaaaaaaa...
+...aaaaaaaaaaaaaaaaaaaaaaaaaa...
+..aaaabccccccccccccccccccbaaaa..
+.aaabacddeeeeeeeeeeeeeeeebabaaa.
+.aabfacdeeeeeeeggeeeeeeeebafhaa.
+.aabfaceeeeeeeggigeeeeeeebafhaa.
+.aabfaceeeeeeggiiigeeeeeebafhaa.
+.aabfaceeeeeggiiiiigeeeeebafhaa.
+.aabfaceeeeggiiiiiiigeeeebafhaa.
+.aabfaceeeegiiiiiiiigeeeebafhaa.
+.aabfaceeeeegiiiiiigeeeeebafhaa.
+.aabfaceeeeeegiiiigeeeeeebafhaa.
+.aabfaceeeeeeegiigeeeeeeebafhaa.
+.aabfaceeeeeeeeggeeeeeeeebafhaa.
+.aabfaceeeeeeeeeeeeeeeeeebafhaa.
+.aabfaceeeeeeeeeeeeeeeeeebafhaa.
+.aabfajbbbbbbbbbbbbbbbbbbbafhaa.
+.aabfajjjjjjjjjjjjjjjjjjjhafhaa.
+.aabfafffffffffffffffffffhafhaa.
+.aabfakkhkkkhkkkhkkkhkkkhhafhaa.
+.aabfakkkkkkkkkkkkkkkkkkkhahhaa.
+.aabfaaaaaaaaaaaaaaaaaaaaaahhaa.
+.aabfaaaaaaaaaaaaaaaaaaaaaahhaa.
+.aabfffhhhhhhhhhhhhhhhhhhhhhhaa.
+.aabfffhhhhhhhhhhhhhhhhhhhhhhaa.
+.aabffffffffffffffffffffffffhaa.
+.aaahhhhhhhhhhhhhhhhhhhhhhhhaaa.
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+...aaaaaaaaaaaaaaaaaaaaaaaaaa...
 ................................

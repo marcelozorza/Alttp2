@@ -1,50 +1,56 @@
 # Bloco pesado: um cubo de pedra com o topo claro, a face na frente e um
 # losango gravado, para o jogador ligar o bloco ao interruptor. A origem fica
 # no centro da base, e o desenho sobe duas casas menos alguns pixels.
+# O topo tem chanfro e um losango em relevo, a frente fica na sombra.
+# Gerado por tools/art/scene_objects.py (redesenho de 2026-12-04).
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #1b1926
-d #3a3750
-f #55526f
-a #7c7b99
-b #7c7b99
-h #a9aac2
-m #262335
-c #1e181e
+a #1e181e
+b #bfc0d4
+c #d6d8e6
+d #8b8aa8
+e #9a9ab5
+f #a9aac2
+g #7c7b99
+h #6d6a89
+i #615e7c
+j #55526f
+k #3a3750
+l #433f5a
 pixels
-cccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccc
-cchhhbbbbbbbbbbbbbbbbbbbbbbhhhcc
-cchhbbbbbbbbbbbbbbbbbbbbbbbbhhcc
-cchhbbbbbbbbbbbaabbbbbbbbbbbhhcc
-cchhbbbbbbbbbaaaaaabbbbbbbbbhhcc
-cchhbbbbbbbbaaaaaaaabbbbbbbbhhcc
-cchhbbbbbbbbaaaaaaaabbbbbbbbhhcc
-cchhbbbbbbbbbaaaaaabbbbbbbbbhhcc
-cchhbbbbbbbbbbbaabbbbbbbbbbbhhcc
-cchhbbbbbbbbbbbbbbbbbbbbbbbbhhcc
-cchhbbbbbbbbbbbbbbbbbbbbbbbbhhcc
-cchhbbbbbbbbbbbbbbbbbbbbbbbbhhcc
-cchhbbbbbbbbbbbbbbbbbbbbbbbbhhcc
-ccaaaaaaaaaaaaaaaaaaaaaaaaaaaacc
-ccaaaaaaaaaaaaaaaaaaaaaaaaaaaacc
-ccffffffffffffffffffffffffffffcc
-ccffffffffffffffffffffffffffffcc
-ccffffffffffffffmmfffffffffffdcc
-ccfffffffffffffmmmmfffffffffddcc
-ccfffffffffffffmmmmfffffffffddcc
-ccfffffffffffmmmmmmmmfffffffddcc
-ccffffffffffmmmmmmmmmmffffffddcc
-ccffffffffffmmmmmmmmmmffffffddcc
-ccfffffffffffmmmmmmmmfffffffddcc
-ccfffffffffffffmmmmfffffffffddcc
-ccfffffffffffffmmmmfffffffffddcc
-ccffffffffffffffmmfffffffffdddcc
-ccfffffffffffffffffffffffffdddcc
-ccfffffffffffffffffffffffdddddcc
-ccfffffffffffffffffffffffdddddcc
-ccfffffffffffffffffffffdddddddcc
-ccddddddddddddddddddddddddddddcc
-ccoddddddddddddddddddddddddddocc
-cccccccccccccccccccccccccccccccc
-cccccccccccccccccccccccccccccccc
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabcccccccccccccccccccccccccccaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbdaa
+aabbeffeffffeffggeffffffefffedaa
+aabbfffffffefegbbgffefffffffedaa
+aabbfffffffffgbffbgfffefffffedaa
+aabbffffffefgbffffbgfffffeffedaa
+aabbefffeefgbfffffebgfffeeefedaa
+aabbfffffffgbffffffbgfffffffedaa
+aabbfeffffffgbffffbgffefffeeedaa
+aabbffffeffefgbfebgfefffffefedaa
+aabbffffffeffegbbgefefffffffedaa
+aabbfffffffffffggffffeffffffedaa
+aabbeeeeeeeeeeeeeeeeeeeeeeeeedaa
+aabdddddddddddddddddddddddddddaa
+aaccccccccccccccccccccccccccccaa
+aaddddddddddddddddddddddddddddaa
+aaghhhhiiiihhhhhhghhiiiiiiihijaa
+aaghhhhhhhhhhhhkkhhhggijiihhijaa
+aaghhhhhhhhhhhkllkhghhhhhhhhijaa
+aagghlhhhhhhhkllllkhhhhhhhhhijaa
+aaghhhldghhhkllllllkhhhhhhhhijaa
+aaghhhldhhhkllllllllkhhhghhhijaa
+aaghhhhhhhklllllllllldhhhhhhijaa
+aaghhhhhhhklllllllllldhhhhhhijaa
+aaghhhhhhhhklllllllldhhhhhhgijaa
+aaghghhhhhhhdlllllldhhhhhldhijaa
+aaghhhhhhhhhhdlllldhhhhhlhhhijaa
+aaghhhhghhhhghdlldhghhhhhhhhijaa
+aaghhhhhhhhhhhhddhhhhhhhhhghijaa
+aaghhhhhhhhhghhhhhhhhhhhhhhhijaa
+aajjjjjjjjjjjjjjjjjjjjjjjjjjjjaa
+aallllllllllllllllllllllllllllaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.

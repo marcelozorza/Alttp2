@@ -1,42 +1,46 @@
-# Grade que o interruptor abre, uma casa.
+# Grade que o interruptor abre, uma casa: barras de ferro sobre vão escuro.
+# Desenho de tools/art/doors.py (acabamento de GBA de 2026-12-04). Tile
+# cheio de 32x32 que o jogo repete pelas casas da porta e afunda no chão ao
+# abrir; emenda nos quatro lados. O traço de 2 px de fora é do jogo.
 paleta
-a #1e181e
-b #1b1926
-c #a9aac2
+a #1b1926
+b #262335
+c #d6d8e6
 d #7c7b99
 e #55526f
-f #d6d8e6
-g #3a3750
+f #0e0b0d
+g #a9aac2
+h #3a3750
 pixels
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-ffffffffffffffffffffffffffffffff
-dddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddd
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 gggggggggggggggggggggggggggggggg
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-ffffffffffffffffffffffffffffffff
-dddddddddddddddddddddddddddddddd
-dddddddddddddddddddddddddddddddd
+ddcgddddddcgddddddcgddddddcgdddd
+eegheeeeeegheeeeeegheeeeeegheeee
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+aadehaaaaadehaaaaadehaaaaadehaaa
+aacdefaaaacdefaaaacdefaaaacdefaa
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+aacdefaaaacdefaaaacdefaaaacdefaa
+bbcdefbbbbcdefbbbbcdefbbbbcdefbb
+bbcdefbbbbcdefbbbbcdefbbbbcdefbb
+bbcdefbbbbcdefbbbbcdefbbbbcdefbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 gggggggggggggggggggggggggggggggg
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-bbcddebbcddebbcddebbcddebbcddebb
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ddcgddddddcgddddddcgddddddcgdddd
+eegheeeeeegheeeeeegheeeeeegheeee
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+aadehaaaaadehaaaaadehaaaaadehaaa
+abcdefbbabcdefbbabcdefbbabcdefbb
+abcdefbbabcdefbbabcdefbbabcdefbb
+aacdefaaaacdefaaaacdefaaaacdefaa
+bbcdefbbbbcdefbbbbcdefbbbbcdefbb
+bbcdefbbbbcdefbbbbcdefbbbbcdefbb

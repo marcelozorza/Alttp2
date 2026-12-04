@@ -5,13 +5,14 @@ extends RefCounted
 ## saiba onde está só de olhar (pedido de Marcelo em 2026-11-07, a partir de
 ## quatro esboços da mesma sala em estilos diferentes):
 ##
-## - Pedra: o tutorial, a dungeon crua, com tochas e ossos pelo chão.
+## - Pedra: o tutorial, a dungeon crua, com tochas, ossos e entulho pelo chão
+##   e uma ou outra laje rachada.
 ## - Castelo: o capítulo 1, roxo e dourado, com candelabros, estandartes e
 ##   um tapete vermelho no centro das salas.
 ## - Gelo: o capítulo 2, azul, com tochas de chama azul, estalactites, geada no
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
-##   cantos, musgo e ossos.
+##   cantos, musgo, capim e ossos.
 ## - Canil: a dungeon 4, o canil abandonado, pedra e ferrugem, com chão de
 ##   tábuas gastas, grades de canil e correntes nas paredes, tigelas e ossos
 ##   pelo chão (2026-12-04).
@@ -32,8 +33,8 @@ extends RefCounted
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
 ##
-## Os tiles dos temas são trocas de paleta dos tiles de pedra (art/source, com
-## "usa"), então a forma das lajotas e dos tijolos é a mesma em todos. Os
+## Desde 2026-12-04 cada tema tem lajes e tijolos de forma própria, desenhados
+## por tools/art/dungeon.py no acabamento de GBA do mundo de chegada. Os
 ## adornos são só desenho: não têm colisão e não mudam o mapa.
 ##
 ## O arandela (sconce) é a tocha ou o candelabro na face da parede. A tocha
@@ -84,8 +85,11 @@ const HOLE := preload("res://art/hole.svg")
 ## o abismo mantém.
 const ABYSS := preload("res://art/abyss.svg")
 const HOLE_FACE_DEPTH := 15
+const FLOOR_CRACK := preload("res://art/floor_crack.svg")
+const RUBBLE := preload("res://art/rubble.svg")
+const GRASS_TUFT := preload("res://art/grass_tuft.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
-const TORCH_FLAME_OFFSET := Vector2(0.0, -10.0)
+const TORCH_FLAME_OFFSET := Vector2(1.0, -2.0)
 
 var name := "stone"
 var floor_tile: Texture2D
@@ -194,7 +198,9 @@ static func stone() -> DungeonTheme:
 	theme.sconce = TORCH
 	theme.flames.assign([FLAME_1, FLAME_2])
 	theme.flame_offset = TORCH_FLAME_OFFSET
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, RUBBLE])
+	theme.overlay = FLOOR_CRACK
+	theme.overlay_chance = 6
 	return theme
 
 
@@ -233,9 +239,9 @@ static func moss() -> DungeonTheme:
 	theme.sconce_spacing = 7
 	theme.hangings.assign([VINE])
 	theme.hanging_chance = 22
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, GRASS_TUFT])
 	theme.overlay = MOSS_PATCH
-	theme.overlay_chance = 12
+	theme.overlay_chance = 8
 	theme.cobweb = COBWEB
 	return theme
 

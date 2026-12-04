@@ -1,46 +1,56 @@
-# Porta trancada, uma casa.
+# Porta trancada, uma casa: tábuas com cintas de ferro e fechadura dourada.
+# Desenho de tools/art/doors.py (acabamento de GBA de 2026-12-04). Tile
+# cheio de 32x32 que o jogo repete pelas casas da porta e afunda no chão ao
+# abrir; emenda nos quatro lados. O traço de 2 px de fora é do jogo.
 paleta
-a #1e181e
+a #3b2530
 b #b9824e
-c #8a5a3c
-d #ddb277
-e #a9aac2
-f #55526f
-g #d6d8e6
-h #3a3750
-i #fff1a8
-j #f7c53a
-k #d99a1c
+c #744c38
+d #8a5a3c
+e #5c4232
+f #a26e45
+g #262335
+h #7c7b99
+i #d6d8e6
+j #a9aac2
+k #55526f
+l #3a3750
+m #fff1a8
+n #f7c53a
+o #ffffff
+p #d99a1c
+q #b87a18
+r #0e0b0d
 pixels
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-aeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea
-afffgfffffffgfffffffgfffffffgffa
-affffffffffffffffffffffffffffffa
-ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhha
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-abbbbbbcdbaaaaaaaaaaaabcdbbbbbba
-abbbbbbcdbaiiiiiiiiiiabcdbbbbbba
-abbbbbbcdbajjjjjjjjjjabcdbbbbbba
-abbbbbbcdbajjjaaaajjjabcdbbbbbba
-abbbbbbcdbajjjaaaajjjabcdbbbbbba
-abbbbbbcdbajjjaaaajjjabcdbbbbbba
-abbbbbbcdbajjjjaajjjjabcdbbbbbba
-abbbbbbcdbajjjjaajjjjabcdbbbbbba
-abbbbbbcdbajjjjaajjjjabcdbbbbbba
-abbbbbbcdbajjjjaajjjjabcdbbbbbba
-abbbbbbcdbajjjjjjjjjjabcdbbbbbba
-abbbbbbcdbajjjjjjjjjjabcdbbbbbba
-abbbbbbcdbakkkkkkkkkkabcdbbbbbba
-abbbbbbcdbaaaaaaaaaaaabcdbbbbbba
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-aeeeeeeeeeeeeeeeeeeeeeeeeeeeeeea
-afffgfffffffgfffffffgfffffffgffa
-affffffffffffffffffffffffffffffa
-ahhhhhhhhhhhhhhhhhhhhhhhhhhhhhha
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-abbbbbbcdbbbbbbcdbbbbbbcdbbbbbba
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abcddddeabfffffeabdddddeabffffce
+abcddddeabfffffeabdddddeabffffce
+gggggggggggggggggggggggggggggggg
+hhhijhhhhhhijhhhhhhijhhhhhhijhhh
+kkkjlkkkkkkjlkkkkkkjlkkkkkkjlkkk
+llllglllllllglllllllglllllllglll
+gggggggggggggggggggggggggggggggg
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+abdddddeabaaaaaaaaaaaadeabfffffc
+abdddddeaammmmmmmmmmmnaaabfffffe
+abdddddeaamonnnnnnnnopaaabfffffe
+abdddddeaamqnnnqqnnnqpaaabfffffe
+abdddddeaamnnnqrrqnnnpaaabfffffe
+abdddddeaamnnnrrrrmnnpaaabfffffe
+abdddddeaamnnnrrrrmnnpaaabfffffe
+abdddddeaamnnnnrrmnnnpaaabfffffe
+abdddddeaamnnnnrrmnnnpaaabfffffe
+abdddddeaamnnnrrrrmnnpaaabfffffe
+gggggggggamnnnmmmmnnnpaggggggggg
+hhhijhhhhamonnnnnnnnopahhhhijhhh
+kkkjlkkkkanppppppppppqakkkkjlkkk
+llllglllllaaaaaaaaaaaallllllglll
+ggggggggggaaaaaaaaaaaaaagggggggg
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+abdddcdeabffcffeabcddddeabfcfffe
+abdddddeabffcffeabcddddeabfcfffe
+abcddddeabfffcfeabcddddeabfcfffe
+abcddddeabfffffeabcddddeabfcfffe
+abcddddeabfffffeabdcdddeabfcfffe
+abcddddeabfffffeabdddddeabfcfffe
+abcddddeabfffffeabdddddeabffcffe
+abcddddeabfffffeabdddddeabffffce
