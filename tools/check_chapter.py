@@ -73,11 +73,19 @@ MECH_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT", "TORCH_DOOR", "TIMED_GATE"]
 BLOCK_TYPES += MECH_TYPES
 # Bloqueios dos itens novos de 2026-12-04, na ordem de ChapterMap.Block.
 BLOCK_TYPES += ["FIRE_WALL", "PINWHEEL_DOOR", "EYE_DOOR", "IRON_WALL", "ETERNAL_ICE"]
+# A porta do cata-vento também é porta de mecanismo: um caractere por sala.
+MECH_TYPES += ["PINWHEEL_DOOR"]
 # Portas de mecanismo que a sala resolve sozinha, sem ferramenta: a porta da
 # arena e as barreiras do cristal. O chão de gelo entra como chão comum.
 FREE_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT"]
 # Objeto que a sala de cada porta de mecanismo precisa ter.
-ROOM_NEEDS = {"BARRIER": "!", "BARRIER_ALT": "!", "TORCH_DOOR": "/", "TIMED_GATE": ";"}
+ROOM_NEEDS = {
+    "BARRIER": "!",
+    "BARRIER_ALT": "!",
+    "TORCH_DOOR": "/",
+    "TIMED_GATE": ";",
+    "PINWHEEL_DOOR": "✱",
+}
 PLATE = ";"
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 
@@ -203,6 +211,10 @@ class Map:
             return bool(tools & bit("BOSS_KEY"))
         if kind in FREE_TYPES:
             return True
+        if kind in ("FIRE_WALL", "PINWHEEL_DOOR"):
+            # A parede de fogo e a porta do cata-vento passam com a
+            # ventarola. A porta exige o cata-vento na sala (ROOM_NEEDS).
+            return bool(tools & bit("FAN"))
         if kind == "TORCH_DOOR":
             return bool(tools & (bit("FIRE") | bit("STRONG_FIRE")))
         if kind == "TIMED_GATE":

@@ -1,0 +1,11 @@
+# Porta do cata-vento: a grade de ferro em verde-água, troca de paleta de
+# gate_door. Abre de vez quando o cata-vento da sala gira.
+paleta
+a #1e181e
+b #1b1926
+c #7fe0c8
+d #2aa198
+e #1b5e63
+f #c6efff
+g #12332f
+usa gate_door

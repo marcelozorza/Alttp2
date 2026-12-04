@@ -49,4 +49,6 @@ const MECHANISMS := {
 	"⇐": [&"fan", "left"],
 	"⇑": [&"fan", "up"],
 	"⇓": [&"fan", "down"],
+	# Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
+	"✱": [&"pinwheel"],
 }

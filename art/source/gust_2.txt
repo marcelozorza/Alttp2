@@ -1,0 +1,12 @@
+# Rajada da ventarola, quadro 2: riscos de vento claros,
+# apontando para a direita. O jogo gira o desenho para a frente.
+paleta
+w #ffffff
+c #c6efff
+pixels
+................
+..cwwwwwwwwwwww.
+......cccc....w.
+............ww..
+....cwwwwwwwc...
+................

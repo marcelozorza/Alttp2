@@ -10,6 +10,11 @@ extends SwitchDoor
 ## - TORCH_DOOR (amarela): abre com todas as tochas da sala acesas.
 ## - TIMED_GATE (verde): aberta por alguns segundos depois de a placa de
 ##   pressão da sala ser pisada.
+## - PINWHEEL_DOOR (verde-água, desenho próprio): abre de vez quando todos os
+##   cata-ventos da sala giram.
+
+## Desenho da porta do cata-vento, a grade em verde-água.
+const PINWHEEL_TEXTURE := preload("res://art/pinwheel_door.svg")
 
 const TINTS := {
 	ChapterMap.Block.SHUTTER: Color(1.0, 0.45, 0.45),
@@ -18,6 +23,8 @@ const TINTS := {
 	ChapterMap.Block.TORCH_DOOR: Color(1.0, 0.95, 0.45),
 	ChapterMap.Block.TIMED_GATE: Color(0.5, 1.0, 0.6),
 }
+## Tipos com desenho próprio, que não recebem tom.
+const TEXTURES := {ChapterMap.Block.PINWHEEL_DOOR: PINWHEEL_TEXTURE}
 
 ## Tipo do bloqueio, um ChapterMap.Block.
 var kind := ChapterMap.Block.SHUTTER
@@ -34,3 +41,9 @@ func open_silently() -> void:
 	_closing = false
 	_shape.set_deferred("disabled", true)
 	queue_redraw()
+
+
+func _texture() -> Texture2D:
+	if TEXTURES.has(kind):
+		return TEXTURES[kind]
+	return super()

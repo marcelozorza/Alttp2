@@ -471,6 +471,21 @@ def wall_break():
 
 
 @recipe
+def fan_blow():
+    """Sopro da ventarola: ar chiando, que sobe e desce. Repete enquanto o
+    sopro dura."""
+    return finish(0.9 * whoosh(0.4, 600.0, 1600.0, 1.1, 0.35))
+
+
+@recipe
+def fire_out():
+    """Fogo apagado pelo sopro: um chiado que morre e um baque abafado."""
+    hiss = 0.6 * high(noise(0.5), 2400.0) * attack_decay(0.5, 0.01, 0.12)
+    puff = 1.5 * low(noise(0.25), 380.0) * decay(0.25, 0.05)
+    return finish(mix(hiss, puff))
+
+
+@recipe
 def ice_melt():
     rough = 0.4 + np.abs(low(noise(0.6), 90.0)) * 8.0
     sizzle = high(noise(0.6), 3200.0) * rough * attack_decay(0.6, 0.02, 0.18)

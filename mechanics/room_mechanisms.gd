@@ -14,6 +14,8 @@ extends RefCounted
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
 ##   depois de a placa ser pisada, e é preciso correr para passar.
+## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
+##   sala girando, as portas do cata-vento abrem de vez.
 ##
 ## Sem objetos registrados, nada age.
 
@@ -28,6 +30,7 @@ var _doors := {}
 var _crystals := {}
 var _torches := {}
 var _plates := {}
+var _pinwheels := {}
 ## Estado do cristal de cada sala.
 var _crystal_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
@@ -69,6 +72,11 @@ func add_torch(torch: TimedTorch, room: Rect2i) -> void:
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
 	_append(_plates, room, plate)
 	plate.changed.connect(_on_plate_changed.bind(room))
+
+
+func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
+	_append(_pinwheels, room, pinwheel)
+	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
@@ -154,6 +162,13 @@ func _on_plate_changed(_active: bool, room: Rect2i) -> void:
 	for plate: TimedPlate in _plates.get(room, []):
 		any_active = any_active or plate.active
 	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
+
+
+func _on_pinwheel_spun(room: Rect2i) -> void:
+	for pinwheel: Pinwheel in _pinwheels.get(room, []):
+		if not pinwheel.spinning:
+			return
+	_set_open(room, ChapterMap.Block.PINWHEEL_DOOR, true)
 
 
 func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:
