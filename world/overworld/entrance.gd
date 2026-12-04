@@ -1,32 +1,41 @@
 class_name DungeonEntrance
 extends StaticBody2D
-## Entrada de uma dungeon no mundo: uma fachada de duas casas de largura, no
-## tema da dungeon, para o jogador saber qual é qual antes de entrar. O
-## personagem entra ao encostar nela vindo do sul.
+## Entrada de uma dungeon no mundo: duas casas de largura, com a fachada da
+## dungeon por cima (o portão do castelo, a gruta de gelo, o templo das
+## ruínas), para o jogador saber qual é qual antes de entrar. O personagem
+## entra ao encostar nela vindo do sul. A dungeon de teste não tem fachada
+## própria: a boca da caverna já faz parte do desenho do mundo.
 ##
 ## Fechada, tem uma grade de ferro na abertura e treme ao toque, como a porta
-## trancada. Vencida, mostra a relíquia do capítulo acima do portal. A
-## origem fica no canto superior esquerdo da casa de baixo, e o desenho passa
-## uma casa acima dela, sobre a mata.
+## trancada. Vencida, mostra a relíquia do capítulo acima da fachada. A
+## origem fica no canto superior esquerdo da casa da entrada, e a fachada sobe
+## acima dela, sobre a mata.
 
 signal entered(chapter: int)
 
 enum Mode { LOCKED, OPEN, DONE }
 
-## Fachada de cada dungeon, pelo número do capítulo: a de teste, o castelo, a
-## geleira e as ruínas.
+## Fachada de cada dungeon, pelo número do capítulo: a de teste (nenhuma), o
+## castelo, a geleira e as ruínas.
 const TEXTURES: Array[Texture2D] = [
-	preload("res://art/entrance_stone.svg"),
-	preload("res://art/entrance_castle.svg"),
-	preload("res://art/entrance_ice.svg"),
-	preload("res://art/entrance_moss.svg"),
+	null,
+	preload("res://art/world_entrance_castle.svg"),
+	preload("res://art/world_entrance_ice.svg"),
+	preload("res://art/world_entrance_ruins.svg"),
+]
+## Meio da base da abertura de cada fachada, em pixels do desenho, onde a
+## grade fica quando a entrada está fechada.
+const DOORWAYS: Array[Vector2] = [
+	Vector2(32.0, 32.0),
+	Vector2(40.0, 90.0),
+	Vector2(36.0, 73.0),
+	Vector2(38.0, 77.0),
 ]
 const GATE_TEXTURE := preload("res://art/gate.svg")
 const RELIC_TEXTURE := preload("res://art/relic_small.svg")
 const SIZE := Vector2(64.0, 32.0)
-## Quanto o desenho sobe acima da origem.
-const ART_ABOVE := 32.0
-const GATE_OFFSET := Vector2(20.0, 32.0)
+## Quanto a base da fachada desce abaixo da casa da entrada.
+const ART_BELOW := 6.0
 const SHAKE_COOLDOWN_TICKS := 30
 const TOUCH_MARGIN := 4.0
 
@@ -83,10 +92,22 @@ func exit_position() -> Vector2:
 
 
 func _draw() -> void:
-	var offset := Vector2(0.0, -ART_ABOVE) + DoorArt.shake_offset(_shake_tick)
-	draw_texture(TEXTURES[clampi(chapter, 0, TEXTURES.size() - 1)], offset)
+	var index := clampi(chapter, 0, TEXTURES.size() - 1)
+	var texture := TEXTURES[index]
+	var size := texture.get_size() if texture else SIZE
+	var corner := Vector2((SIZE.x - size.x) / 2.0, SIZE.y + ART_BELOW - size.y)
+	corner = (corner + DoorArt.shake_offset(_shake_tick)).round()
+	if texture:
+		draw_texture(texture, corner)
 	if mode == Mode.LOCKED:
-		draw_texture(GATE_TEXTURE, offset + GATE_OFFSET)
+		var gate_size := GATE_TEXTURE.get_size()
+		draw_texture(
+			GATE_TEXTURE, corner + DOORWAYS[index] - Vector2(gate_size.x / 2.0, gate_size.y)
+		)
 	elif mode == Mode.DONE:
 		var bob := sin(Clock.tick * 0.08) * 3.0
-		draw_texture(RELIC_TEXTURE, (Vector2(20.0, -60.0 + bob)).round())
+		var relic_size := RELIC_TEXTURE.get_size()
+		draw_texture(
+			RELIC_TEXTURE,
+			(corner + Vector2((size.x - relic_size.x) / 2.0, -relic_size.y - 4.0 + bob)).round()
+		)

@@ -1,0 +1,57 @@
+# Coluna de ruína quebrada.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #0e0b0d
+b #12332f
+c #a9aac2
+d #d6d8e6
+e #7c7b99
+f #8b8aa8
+g #1f5a3a
+h #55526f
+i #2f8a45
+j #3a3750
+k #dff29a
+l #59b84c
+m #262335
+pixels
+....aaaaaa........
+...bcdeedda.......
+..adcfdcdcfa......
+..adddedddcca.....
+..adcddcccdceb....
+..acccddcddddgb...
+..aedcceddcddgea..
+..ahddcccccceeea..
+..agidddccechcea..
+..aciigdgdhbcfha..
+..aciigigdeeehha..
+..acdigiggecjhha..
+..acdikidigfjhha..
+..acdgdgkilbbhja..
+..acdcdciiigghja..
+..acdcdcdgbighja..
+..acdcdcddjgghjae.
+..acdcdcddjghhjgb.
+...adcdcdbjchhjgla
+..daggdcddhchhjbia
+..adbbdcddhchhjbba
+..aidcbcddjchhbga.
+..aidcdbddjfhbila.
+..aldcdbgbjghblia.
+..aidcddbgbbbgba..
+..aidcdgcbillbha..
+.aaidcbbbdbblbjba.
+.aggdbcgcdhgibjbaa
+agcgbggcdcjgggbgba
+agdgdgkcdgjbgbggba
+abddgigcdeebbhggja
+ahhddiigbhbiiggjja
+akhbcdddddcblbjjea
+aidgbigggccfgigeja
+aidddibbjjjjjibjja
+aggikiddddigggbjma
+.agggcccfcgcgigba.
+.agggicffggbigiba.
+..aahbhhhhhbibaa..
+....aaaaaaaaaa....

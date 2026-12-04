@@ -1,0 +1,38 @@
+# Pedra baixa com musgo.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #a9aac2
+b #1f5a3a
+c #2f8a45
+d #59b84c
+e #12332f
+f #7c7b99
+g #a4dc5a
+h #8b8aa8
+i #3a3750
+j #55526f
+k #262335
+l #5c4232
+m #1b1926
+n #d6d8e6
+o #1e181e
+p #3b2530
+pixels
+........abbbbcb........
+......bbcdddddcce......
+....fccdggggdgdccb.....
+...ebddcdgggdcbdcb.....
+...fhababcdddcabbbi....
+..ifhaaaabcddbbbbbja...
+..jffffaabcbaahjfjja...
+.ajfffffffaaafjjjjjbe..
+.kffcbfffflhfjjjiieddb.
+.mjcdbffffjjjjjjjiabcce
+hhccbaaljjjjjjjjiaaahji
+iaaaacaaaiijjjjjifaafji
+ifaaaaaaahiiijjiifffijj
+ifffaaajjiiiiiiedifjiji
+ifffffjjjiiiiidecejjik.
+.ifffffjjiiiiibaca.....
+..kfffjijiimn..........
+...nmooopa.............
