@@ -1,9 +1,10 @@
 extends Node2D
-## O mundo de chegada, que liga os capítulos: a clareira do início, com as
-## placas de mensagem no chão e a dungeon de teste, e a clareira grande, com a
-## pedra de salvamento e a entrada de cada dungeon. O mapa fica em overworld_data.gd, na
-## mesma legenda dos capítulos, e a câmera segue o personagem pelo mapa
-## inteiro, presa às bordas dele.
+## O mundo de chegada, que liga os capítulos: a baixada do início, com as
+## placas de mensagem no chão e a caverna da dungeon de teste, e o planalto,
+## com a pedra de salvamento e a entrada de cada dungeon. O mapa fica em
+## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
+## mapa inteiro, presa às bordas dele. Os inimigos espalhados pelo mundo não
+## voltam depois de derrotados, até o personagem sair e voltar ao mundo.
 ##
 ## Cada entrada abre quando o capítulo anterior foi vencido, e a entrada de
 ## um capítulo vencido mostra a relíquia dele. Ao voltar de um capítulo, o
@@ -17,7 +18,7 @@ const HALF_SCREEN := Vector2(320.0, 180.0)
 ## e 4 na vertical, o mais perto de 6 que a tela de 10 casas de altura permite
 ## sem perder a zona morta.
 const EDGE_TILES := Vector2i(6, 4)
-const SOLID := "#~"
+const SOLID := "#~o"
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const ENTRANCE_SCENE := preload("res://world/overworld/entrance.tscn")
 const SAVE_STONE_SCENE := preload("res://world/overworld/save_stone.tscn")
@@ -30,17 +31,16 @@ var _entrances: Array[DungeonEntrance] = []
 var _plates: Array[MessagePlate] = []
 var _stone_cell := ChapterMap.NO_CELL
 
-@onready var _map_view: MapView = $MapView
 @onready var _plate_layer: Node2D = $Plates
 @onready var _walls: StaticBody2D = $Walls
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
+@onready var _front: WorldFront = $WorldFront
 
 
 func _ready() -> void:
-	map = ChapterMap.new(OverworldData.MAP, {})
-	_map_view.map = map
-	_map_view.queue_redraw()
+	map = ChapterMap.new(WorldLayout.MAP, {})
+	_front.actors = _objects
 	Progress.practice = false
 	MapWalls.build(map, _walls, SOLID)
 	_build_cells()
@@ -75,6 +75,8 @@ func _build_cells() -> void:
 				_stone_cell = cell
 			elif character.is_valid_int() and not entrances.has(character):
 				entrances[character] = cell
+			elif MapLegend.ENEMIES.has(character):
+				_add_enemy(MapLegend.ENEMIES[character], cell)
 	for character: String in entrances:
 		_add_entrance(int(character), entrances[character])
 
@@ -89,6 +91,13 @@ func _build_plates() -> void:
 		plate.room_pixels = Vector2(map.width, map.height) * ChapterMap.TILE
 		_plate_layer.add_child(plate)
 		_plates.append(plate)
+
+
+func _add_enemy(scene: PackedScene, cell: Vector2i) -> void:
+	var enemy := scene.instantiate() as Enemy
+	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
+	enemy.respawn_time = 0.0
+	_objects.add_child(enemy)
 
 
 func _add_entrance(chapter: int, cell: Vector2i) -> void:
