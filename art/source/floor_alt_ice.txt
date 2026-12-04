@@ -2,7 +2,7 @@
 paleta
 a #9dbbe1
 b #b4cdec
-c #7094c6
+c #86a9d6
 d #cfe0f4
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -25,9 +25,9 @@ aaaaaaaaaaaabbaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaacaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaacaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaacaacaaaaaaaaaaaaaaaaaa
+aaaaaaaaaccaacaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaccaaaaaaaaaaaadaaaaaa
 aaaaaaaaaaacaaaaaaaaaaaadaaaaaaa
 aaaaaaaaaacaaaaaaaaaaaaaaaaaaaaa

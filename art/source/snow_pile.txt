@@ -1,26 +1,30 @@
 # Monte de neve acumulada no chão da geleira.
+# Gerado por tools/art/floor_decor.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
-b #f4f1ea
-c #b4cdec
-d #ffffff
-e #86a9d6
+b #ffffff
+c #cfe0f4
+d #b4cdec
+e #9dbbe1
+f #86a9d6
+g #7094c6
 pixels
-..........................
-.........aaa..............
-.....aaaaaaaaaaaa.........
-...aaaaaaabaaaaaaa........
-..aaaabbbbbbbbbcaaa.......
-..aabddddddddbbbbaaa......
-.aaabddddddddbbbbcaaaa....
-.aabbddddddddbbbbbcaaaa...
-.aabbddddddddbbbbbbccaaa..
-.aabbbbbbbbbbbbbbbbbbcaaa.
-.aacbbbbbbbbbbbddddbbbcaa.
-.aacbbbbbbbbbbbbbbbbbbcaa.
-.aacccbbbbbbbbbbbbbbbccaa.
-.aacccccccbcccccbbbccccaa.
-.aaccccccccccccccccccccaa.
-.aaceeeeeeeeeeeeeeeeeecaa.
+......aaaaaa..............
+....aaaaaaaaaa............
+...aaaabbccaaaa...........
+..aaabbbbbccdaaa..........
+.aaabbbbbbcccdaaaaaaaa....
+.aabbbbbbcccddeaaaaaaaaa..
+.aabbbbbccccddefaabbcaaaa.
+aaacbbccccddddefbbbbccdaaa
+aabbbcccdddddefbbbbcccdeaa
+aabbbbbcddeeefbbbccccddeaa
+aabbbbbccddeffcbcccddddeaa
+aacbbbcccddeffcccccdddefaa
+aaccccccddeffdddddddeeefaa
+aadddddddeefedddddeeeeffaa
+aaeeeeeeeffffeeeeefffffaaa
+aaaggggggggggggggggggggaa.
 .aaaaaaaaaaaaaaaaaaaaaaaa.
 ..aaaaaaaaaaaaaaaaaaaaaa..

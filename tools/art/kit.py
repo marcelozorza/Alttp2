@@ -57,10 +57,11 @@ def dither(c, x0, y0, w, h, color, phase=0):
 
 
 def bricks(c, x0, y0, w, h, course, length, tones, salt, stagger=None):
-    """Fiadas de tijolo. `tones` tem base, alt (tijolo de outro tom), light
-    (luz no alto do tijolo), joint (junta) e, se houver, dark (pé do tijolo).
-    As juntas verticais desencontram de fiada em fiada. Cada tijolo sorteia
-    o tom e o tamanho da luz, e o sorteio se repete a cada 32 pixels."""
+    """Fiadas de tijolo com volume. `tones` tem base, alt (tijolo de outro
+    tom), light (luz no alto e à esquerda do tijolo), joint (junta) e, se
+    houver, shade (sombra no pé e à direita do tijolo). As juntas verticais
+    desencontram de fiada em fiada. Cada tijolo sorteia o tom e um defeito
+    (lasca ou luz mais curta), e o sorteio se repete a cada 32 pixels."""
     stagger = length // 2 if stagger is None else stagger
     row = 0
     y = y0
@@ -72,27 +73,57 @@ def bricks(c, x0, y0, w, h, course, length, tones, salt, stagger=None):
             key = (x - x0) % T
             roll = noise(key, row, salt)
             body = tones["alt"] if roll < 38 else tones["base"]
-            for yy in range(y, end):
-                for xx in range(max(x, x0), min(x + length, x0 + w)):
-                    c.px(xx, yy, body)
-            # Luz no alto, mais curta em alguns tijolos.
-            shine = length - 2 - (noise(key, row, salt + 1) % 4)
-            for xx in range(x + 1, x + 1 + shine):
-                if x0 <= xx < x0 + w:
-                    c.px(xx, y, tones["light"])
-            if "dark" in tones and end - y >= 4:
-                for xx in range(x + 1, x + length - 1):
-                    if x0 <= xx < x0 + w and noise(xx % T, row, salt + 2) < 55:
-                        c.px(xx, end - 2, tones["dark"])
+
+            def put(xx, yy, color):
+                if x0 <= xx < x0 + w and y0 <= yy < y0 + h:
+                    c.px(xx, yy, color)
+
+            for yy in range(y, end - 1):
+                for xx in range(x, x + length - 1):
+                    put(xx, yy, body)
+            last_x, last_y = x + length - 2, end - 2
+            if "shade" in tones and end - y >= 5:
+                shade = tones["shade"] if body == tones["base"] else tones["joint"]
+                for xx in range(x + 1, last_x + 1):
+                    put(xx, last_y, shade)
+                for yy in range(y + 1, last_y + 1):
+                    put(last_x, yy, shade)
+            # Luz no alto, mais curta em alguns tijolos, e à esquerda.
+            shine = length - 2 - (noise(key, row, salt + 1) % 5)
+            for xx in range(x, x + shine):
+                put(xx, y, tones["light"])
+            for yy in range(y, last_y):
+                put(x, yy, tones["light"])
+            # Lasca: um canto roído em um tijolo a cada tantos.
+            if noise(key, row, salt + 2) < 22 and end - y >= 5:
+                put(last_x, y, tones["joint"])
+                put(last_x - 1, y, tones["joint"])
+                put(last_x, y + 1, tones["joint"])
             # Junta à direita e embaixo.
             for yy in range(y, end):
-                if x0 <= x + length - 1 < x0 + w:
-                    c.px(x + length - 1, yy, tones["joint"])
+                put(x + length - 1, yy, tones["joint"])
             x += length
         for xx in range(x0, x0 + w):
             c.px(xx, end - 1, tones["joint"])
         y += course
         row += 1
+
+
+def pillow(c, x, y, w, h, light, dark):
+    """Volume de almofada numa laje: meia luz por dentro da quina de cima e
+    da esquerda e meia sombra por dentro da de baixo e da direita."""
+    for i in range(x + 1, x + w - 2):
+        if (i + y) % 2 == 0:
+            c.px(i, y + 1, light)
+        if (i + y + h) % 2 == 0:
+            c.px(i, y + h - 3, dark)
+    for j in range(y + 1, y + h - 2):
+        if (j + x) % 2 == 0:
+            c.px(x + 1, j, light)
+        if (j + x + w) % 2 == 0:
+            c.px(x + w - 3, j, dark)
+    c.rect(x + 1, y + h - 2, w - 2, 1, dark)
+    c.rect(x + w - 2, y + 1, 1, h - 2, dark)
 
 
 def transpose(c):

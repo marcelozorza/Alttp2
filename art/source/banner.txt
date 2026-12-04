@@ -1,54 +1,60 @@
-# Estandarte vermelho do castelo, pendurado na parede, com o brasão dourado.
+# Estandarte vermelho do castelo, pendurado na parede, com o brasão dourado:
+# a pata de cachorro do Giorgino. Varão de bronze, dobras e ponta em V.
+# Gerado por tools/art/wall_decor.py (redesenho de 2026-12-04).
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-g #d99a1c
-r #9c2338
-m #9c2338
-y #f7c53a
-o #5e1830
 a #1e181e
+b #fff1a8
+c #d99a1c
+d #f7c53a
+e #b87a18
+f #8a5a3c
+g #5e1830
+h #ba2e3b
+i #9c2338
+j #7c1d34
 pixels
-aaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaa
-aarrrrrrrrrrrrrrrraa
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrryyrrrrrra.
-.arrrrrrryyyyrrrrra.
-.arrrrrrryyyyrrrrra.
-.arrrrryyyyyyyyrrra.
-.arrrryyyyyyyyyyrra.
-.arrrryyyyyyyyyyrra.
-.arrrrryyyyyyyyrrra.
-.arrrrrrryyyyrrrrra.
-.arrrrrrryyyyrrrrra.
-.arrrrrrrryyrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrmmmmmmmmmmmmrra.
-.arrmmmmmmmmmmmmrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.arrrrrrrrrrrrrrrra.
-.aorrrrrrrrrrrrrroa.
-.aoorrrrrrrrrrrrooa.
-.aoorrrrrrrrrrrrooa.
-.aooorrrrrrrrrroooa.
-.aooorrrrrrrrrroooa.
-..aooorrrrrrrroooa..
-..aooorrrrrrrroooa..
-...aooorrrrrroooa...
-...aooorrrrrroooa...
-....aoooorrooooa....
-....aoaaaaaaaaoa....
-.....aaaaaaaaaa.....
+..aa............aa..
+.aaaaaaaaaaaaaaaaaa.
+aabcaaaaaaaaaaaabcaa
+aadbdddddddddddddcaa
+aaceeeeeeeeeeeeeefaa
+.aadggggggggggggeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aaddcdcdcdededeeaa.
+.aadggggggggggggeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiibdhibdiijeaa.
+.aadhiidcgidcgijeaa.
+.aadhbdjggiigbdjeaa.
+.aadhdcgihiijdcgeaa.
+.aadhiggbddcjiggeaa.
+.aadhiibddddciijeaa.
+.aadhibddddddcijeaa.
+.aadhidddddddcgjeaa.
+.aadhiiceeeecggjeaa.
+.aadhiijggggggijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+.aaddcdcdcdededeeaa.
+.aadggggggggggggeaa.
+.aadhiijihiijiijeaa.
+.aadhiijihiijiijeaa.
+..aadcijihiijifeaa..
+...aadcjihiijfeaa...
+....aadcihiifeaa....
+.....aadchifeaa.....
+......aadcfeaa......
+.......aafcaa.......
+.......aadcaa.......
+........aaaa........
+.........aa.........

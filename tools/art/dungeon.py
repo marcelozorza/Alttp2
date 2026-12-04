@@ -22,7 +22,7 @@ Uso: python3 tools/art/dungeon.py && python3 tools/pixel_svg.py
 """
 
 from canvas import Canvas, load, noise
-from kit import bricks, crack, dither, mottle, speckle, transpose
+from kit import bricks, crack, dither, pillow, transpose
 
 INK = "#1e181e"
 S0, S1, S2, S3, S4, S5, S6 = (
@@ -64,26 +64,26 @@ THEMES = {
     "": {
         "floor": (SL2, SL3, SL4, SL1, SL4),
         "top": (S1, M0),
-        "face": {"base": S3, "alt": M1, "light": M2, "joint": S2},
-        "cap": (S4, M3, S1),
+        "face": {"base": S3, "alt": M1, "light": M2, "joint": S1, "shade": M1},
+        "cap": (S45, S4, M2, S1),
     },
     "_castle": {
         "floor": (S45, M4, S5, S4, M5),
         "top": (L0, L1),
-        "face": {"base": L3, "alt": L2, "light": L4, "joint": L1},
-        "cap": (Y1, Y0, L0),
+        "face": {"base": L4, "alt": L3, "light": L5, "joint": L1, "shade": L3},
+        "cap": (Y2, Y1, Y0, L0),
     },
     "_ice": {
         "floor": (F1, FM1, F2, FM0, FM2),
         "top": (B0, B1),
-        "face": {"base": BM1, "alt": B2, "light": B3, "joint": BM0},
-        "cap": (B5, B4, B1),
+        "face": {"base": BM1, "alt": B2, "light": B3, "joint": B1, "shade": B2},
+        "cap": (WHITE, B5, B4, B1),
     },
     "_moss": {
         "floor": (M3, S4, S45, M2, M4),
         "top": (O0, O1),
-        "face": {"base": O3, "alt": O2, "light": O4, "joint": O1},
-        "cap": (O5, O4, O0),
+        "face": {"base": O3, "alt": O2, "light": O4, "joint": O1, "shade": O2},
+        "cap": (O6, O5, O4, O0),
     },
 }
 # Chão alto e mais alto: pedra quente, um degrau mais clara a cada nível.
@@ -92,10 +92,13 @@ HIGHER = (EM3, E5, EM4, E4, EM4)
 LEVEL_NAMES = ("floor", "high_floor", "higher_floor")
 
 
-def slab_edges(c, x, y, w, h, light, joint):
-    """Quina de luz em cima e à esquerda e junta embaixo e à direita."""
-    c.rect(x, y, w - 1, 1, light)
-    c.rect(x, y, 1, h - 1, light)
+def slab(c, x, y, w, h, tones):
+    """Laje com volume: quina de luz em cima e à esquerda, junta embaixo e à
+    direita e a almofada de meia luz e meia sombra por dentro."""
+    dark, _base, light, joint, shine = tones
+    pillow(c, x, y, w, h, light, dark)
+    c.rect(x, y, w - 1, 1, shine)
+    c.rect(x, y, 1, h - 1, shine)
     c.rect(x, y + h - 1, w, 1, joint)
     c.rect(x + w - 1, y, 1, h, joint)
 
@@ -120,47 +123,80 @@ def pit(c, x, y, dark, light, big=False):
     c.px(x + 1, y + 1, light)
 
 
+def scratch(c, x, y, n, color, step=1):
+    """Risco curto em diagonal."""
+    for i in range(n):
+        c.px(x + i, y - i * step, color)
+
+
+def chip(c, x, y, tones, flip=False):
+    """Quina de baixo à direita lascada: um triângulo fundo com a beira de
+    luz. Com flip, a quina de baixo à esquerda."""
+    dark, _base, light, joint, _shine = tones
+    for i in range(4):
+        for j in range(4 - i):
+            c.px(x - j if not flip else x + j, y - i, joint if i + j < 2 else dark)
+    for i in range(5):
+        c.px(x - 4 + i if not flip else x + 4 - i, y - i, light)
+
+
 def stone_floor(tones, alt):
-    """Pedra crua: uma laje grande por casa, gasta no meio, com furinhos e
-    uma lasca na quina."""
+    """Pedra crua: uma laje grande por casa, com volume de almofada. Sem
+    mancha no meio (repetida em toda casa, ela virava bolinha): a riqueza
+    vem de furinhos, riscos e de uma quina lascada, em lugares diferentes
+    nas duas variações. As rachaduras grandes são uma mancha à parte."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
+    slab(c, 0, 0, T, T, tones)
     if alt:
-        for x, y, big in [(6, 7, True), (23, 22, False), (13, 18, False)]:
+        for x, y, big in [(7, 8, True), (22, 21, False), (12, 25, False)]:
             pit(c, x, y, dark, shine, big)
-        c.rect(1, 29, 30, 2, dark)
-        dither(c, 1, 28, 30, 1, dark)
+        scratch(c, 19, 10, 4, dark)
+        scratch(c, 5, 19, 3, light)
     else:
-        worn(c, 13, 14, 9, 7, light, 1)
-        for x, y, big in [(22, 25, True), (25, 6, False)]:
+        for x, y, big in [(21, 24, True), (24, 7, False), (8, 14, False)]:
             pit(c, x, y, dark, shine, big)
-        c.rect(29, 1, 2, 30, dark)
-        dither(c, 28, 1, 1, 30, dark)
-    slab_edges(c, 0, 0, T, T, shine, joint)
-    # Quina de baixo à direita roída.
-    c.px(30, 30, joint)
-    c.px(29, 30, dark)
-    c.px(30, 29, dark)
+        scratch(c, 11, 23, 3, dark)
+        scratch(c, 15, 9, 4, light)
+        chip(c, 30, 30, tones)
     return c
 
 
 def castle_floor(tones, alt):
     """Mármore polido em xadrez: a casa alternada é um tom mais escura e
-    leva um losango embutido. Veios finos em diagonal na casa clara."""
+    leva um losango embutido. Na casa clara, um reflexo de polimento e um
+    veio fino."""
     dark, base, light, joint, shine = tones
     if alt:
         c = Canvas(T, T, dark)
-        c.poly([(16, 9), (23, 16), (16, 23), (9, 16)], joint)
-        c.poly([(16, 10), (22, 16), (16, 22), (10, 16)], light)
-        c.poly([(16, 12), (20, 16), (16, 20), (12, 16)], base)
-        c.line(16, 10, 10, 16, shine)
-        slab_edges(c, 0, 0, T, T, base, joint)
+        c.rect(0, 0, T - 1, 1, base)
+        c.rect(0, 0, 1, T - 1, base)
+        c.rect(0, T - 1, T, 1, joint)
+        c.rect(T - 1, 0, 1, T, joint)
+        # Losango: moldura funda, pedra clara e o miolo, com a luz no alto.
+        c.poly([(16, 7), (25, 16), (16, 25), (7, 16)], joint)
+        c.poly([(16, 8), (24, 16), (16, 24), (8, 16)], light)
+        c.poly([(16, 10), (22, 16), (16, 22), (10, 16)], base)
+        c.poly([(16, 13), (19, 16), (16, 19), (13, 16)], dark)
+        c.line(16, 8, 8, 16, shine)
+        c.line(16, 13, 13, 16, joint)
     else:
         c = Canvas(T, T, base)
-        worn(c, 21, 10, 8, 6, light, 7)
-        for points in [[(4, 13), (8, 9), (11, 8), (15, 3)], [(18, 27), (22, 24), (23, 21), (27, 18)]]:
-            crack(c, points, dark)
-        slab_edges(c, 0, 0, T, T, shine, joint)
+        # Reflexo de polimento: duas faixas claras em diagonal, no alto.
+        for start, width in [(5, 3), (10, 1)]:
+            for i in range(9):
+                for k in range(width):
+                    c.px(start + k + (8 - i), 3 + i, light)
+        # Veio fino do mármore.
+        crack(c, [(15, 28), (19, 26), (22, 22), (27, 20)], dark)
+        c.px(23, 19, dark)
+        c.px(24, 18, dark)
+        c.rect(0, 0, T - 1, 1, shine)
+        c.rect(0, 0, 1, T - 1, shine)
+        c.rect(0, T - 1, T, 1, joint)
+        c.rect(T - 1, 0, 1, T, joint)
+        c.rect(1, T - 2, T - 2, 1, dark)
+        c.rect(T - 2, 1, 1, T - 2, dark)
     return c
 
 
@@ -168,16 +204,16 @@ def ice_floor(tones, alt):
     """Gelo liso: sem lajes. O reflexo corre em diagonal de uma quina à outra
     da casa, e as casas de mesma cor do tabuleiro se tocam pelas quinas, então
     ele atravessa a sala inteira como um risco de luz no vidro. A outra casa
-    tem só um reflexo curto e uma trinca."""
+    tem só um reflexo curto e uma trinca fina."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     if alt:
         for i in range(9):
             c.px(20 - i, 8 + i, light)
             c.px(21 - i, 8 + i, light)
-        crack(c, [(8, 20), (11, 23), (10, 26), (13, 28)], joint)
-        c.px(12, 23, joint)
-        c.px(13, 22, joint)
+        crack(c, [(8, 21), (11, 23), (10, 26), (13, 28)], dark)
+        c.px(12, 23, dark)
+        c.px(13, 22, dark)
         c.px(24, 24, shine)
         c.px(25, 23, shine)
     else:
@@ -191,36 +227,49 @@ def ice_floor(tones, alt):
                 c.px(x, y, shine)
         for i in range(8):
             c.px(27 - i, 22 + i, light)
-        worn(c, 8, 8, 5, 3, dark, 12)
+        c.px(7, 7, shine)
+        c.px(8, 7, shine)
+        c.px(7, 8, shine)
     return c
 
 
+def moss_tuft(c, x, y, w):
+    """Musgo miúdo deitado numa junta horizontal."""
+    c.rect(x, y, w, 2, O4)
+    c.rect(x + 1, y - 1, w - 3, 1, O4)
+    c.px(x + 2, y - 1, O5)
+    c.px(x + w - 2, y, O5)
+    c.px(x, y + 1, O3)
+    c.px(x + w - 1, y + 1, O3)
+
+
 def moss_floor(tones, alt):
-    """Ruínas: lajes gastas com musgo miúdo nas juntas. As moitas de musgo
-    grandes vêm da mancha moss_patch, que o jogo espalha."""
+    """Ruínas: calçamento antigo. Uma casa é uma laje grande com a quina
+    lascada, e a outra são duas meias lajes desniveladas, o que quebra a
+    grade em tabuleiro. Musgo miúdo nas juntas. As moitas grandes de musgo
+    vêm da mancha moss_patch, que o jogo espalha."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     if alt:
-        worn(c, 11, 22, 7, 5, dark, 13)
-        crack(c, [(22, 2), (24, 6), (21, 9), (23, 13)], joint, shine)
-        pit(c, 7, 24, joint, shine, True)
+        slab(c, 0, 0, T, 17, tones)
+        slab(c, 0, 17, T, 15, tones)
+        pit(c, 23, 6, dark, shine, True)
+        pit(c, 9, 24, dark, shine)
+        scratch(c, 6, 11, 4, dark)
+        chip(c, 0, 15, tones, True)
+        moss_tuft(c, 17, 16, 7)
+        c.rect(30, 22, 2, 5, O4)
+        c.px(30, 23, O5)
+        c.px(29, 24, O4)
+        c.px(31, 26, O3)
     else:
-        worn(c, 18, 13, 9, 7, light, 15)
-        pit(c, 9, 22, joint, shine)
-        pit(c, 25, 26, joint, shine, True)
-    slab_edges(c, 0, 0, T, T, shine, joint)
-    # Musgo miúdo na junta de baixo ou da direita.
-    if alt:
-        c.rect(30, 17, 2, 5, O4)
-        c.px(30, 18, O5)
-        c.px(29, 19, O4)
-        c.px(31, 21, O3)
-    else:
-        c.rect(12, 30, 6, 2, O4)
-        c.rect(13, 29, 3, 1, O4)
-        c.px(14, 29, O5)
-        c.px(16, 30, O5)
-        c.px(12, 31, O3)
+        slab(c, 0, 0, T, T, tones)
+        pit(c, 9, 21, dark, shine)
+        pit(c, 24, 11, dark, shine, True)
+        scratch(c, 14, 8, 3, light)
+        scratch(c, 19, 25, 4, dark)
+        chip(c, 30, 30, tones)
+        moss_tuft(c, 5, 30, 6)
     return c
 
 
@@ -236,35 +285,47 @@ def wall_top(theme, tones):
     return c
 
 
+def moss_clump(c, x, y, rows):
+    """Moita de musgo escrita à mão: d escuro, m meio, l luz."""
+    c.rows(x, y, rows, {"d": O2, "m": G2, "l": G3, "h": G4, "o": O1})
+
+
 def face_band(theme, parts):
-    """Os 24 pixels da face: a pedra da quina do topo (4 linhas, em blocos),
-    três fiadas de tijolo e o traço de tinta junto do chão."""
+    """Os 24 pixels da face: a pedra da quina do topo (4 linhas, em blocos
+    com luz em cima e sombra embaixo), duas fiadas de tijolo alto e o traço
+    de tinta junto do chão."""
     tones = parts["face"]
-    cap_light, cap_base, cap_shadow = parts["cap"]
+    cap_shine, cap_light, cap_base, cap_shadow = parts["cap"]
     c = Canvas(T, 24)
     bricks(c, 0, 4, T, 18, 9, 16, tones, 61)
     # Sombra da quina sobre a primeira fiada.
     c.rect(0, 4, T, 1, tones["joint"])
-    dither(c, 0, 5, T, 1, tones["joint"])
+    dither(c, 0, 5, T, 1, tones["shade"])
+    # Pedra da quina: blocos de 16, desencontrados dos tijolos.
     c.rect(0, 0, T, 1, cap_light)
     c.rect(0, 1, T, 2, cap_base)
     c.rect(0, 3, T, 1, cap_shadow)
-    for x in (15, 31):
-        c.rect(x, 1, 1, 2, cap_shadow if theme != "_castle" else YM0)
+    for x in (3, 19):
+        c.rect(x, 0, 1, 3, cap_shadow)
+        c.px(x + 1, 0, cap_shine)
+        c.px(x + 2, 0, cap_shine)
+        c.px(x + 1, 1, cap_light)
     c.rect(0, 22, T, 2, INK)
     if theme == "_moss":
-        for x, y, w in [(3, 9, 5), (20, 15, 6), (11, 19, 4)]:
-            c.rect(x, y, w, 2, G2)
-            c.px(x + 1, y, G3)
-            c.px(x + w - 1, y + 2, G2)
-            c.px(x + 2, y + 2, G2)
-            c.px(x + 2, y + 3, G1)
+        # Musgo escorrendo da quina e crescendo numa junta.
+        moss_clump(c, 5, 2, ["mllmmlmmlm.", "dmlmmmlmmd.", ".dmmlmmmd..", "..dmmmdd...", "...dmd.....", "....d......"])
+        moss_clump(c, 21, 13, [".lm..", "mhmml", "dmmmd"])
     if theme == "_ice":
         # Geada escorrendo da quina.
         for x in range(T):
             drop = noise(x // 2, 0, 71) % 4
             for y in range(3, 3 + drop):
                 c.px(x, y, B5 if y == 3 else B4)
+        # Brilho de gelo nos tijolos.
+        for x, y in [(6, 8), (22, 17)]:
+            c.px(x, y, B4)
+            c.px(x + 1, y - 1, B4)
+            c.px(x + 2, y - 2, B5)
     return c
 
 
@@ -285,7 +346,7 @@ def cracked_wall(theme, parts):
     grande de borda clara e lascas, a pista da bomba."""
     tones = parts["face"]
     c = Canvas(T, T)
-    bricks(c, 0, 2, T, 30, 6, 16, tones, 67)
+    bricks(c, 0, 2, T, 28, 9, 16, tones, 61)
     c.rect(0, 0, T, 1, parts["cap"][0])
     c.rect(0, 1, T, 1, parts["cap"][1])
     c.rect(0, 30, T, 2, INK)
@@ -306,124 +367,106 @@ def cracked_wall(theme, parts):
 def boarded_wall(theme):
     """Parede rachada com uma tábua pregada por cima da rachadura: a pista de
     que a bomba comum não basta, só a bomba forte abre. Parte do desenho da
-    parede rachada em art/source, que foi retocado à mão."""
+    parede rachada do tema. A tábua tem veios, pontas lascadas e dois pregos
+    de ferro de cada lado."""
     c = load("cracked_wall" + theme)
-    c.rect(4, 12, 24, 8, INK)
+    c.rect(3, 11, 26, 10, INK)
     c.rect(5, 13, 22, 6, E3)
     c.rect(5, 13, 22, 1, E4)
+    c.rect(5, 14, 1, 4, E4)
     c.rect(5, 18, 22, 1, E2)
-    for x in (11, 19):
-        c.px(x, 15, E2)
-        c.px(x + 1, 16, E2)
-    for x in (7, 24):
-        for y in (14, 17):
-            c.px(x, y, S5)
+    c.rect(26, 14, 1, 4, E2)
+    # Veios da madeira e um nó.
+    for x, y, n in [(8, 15, 6), (17, 16, 7), (10, 17, 4)]:
+        c.rect(x, y, n, 1, EM1)
+    c.px(15, 15, E2)
+    c.px(16, 15, E2)
+    c.px(15, 14, EM1)
+    # Pontas lascadas.
+    c.px(5, 13, INK)
+    c.px(26, 18, INK)
+    # Pregos: cabeça clara com sombra.
+    for x in (7, 23):
+        for y in (14, 16):
+            c.px(x, y, S6)
+            c.px(x + 1, y, S4)
+            c.px(x, y + 1, S2)
+            c.px(x + 1, y + 1, S2)
     return c
 
 
 def ledge(tall):
-    """Face do degrau: a pedra quente do chão alto, na sombra. O degrau duplo
-    é um tom mais escuro e tem fiadas mais altas."""
+    """Face do degrau: a pedra quente do chão alto, na sombra, com os mesmos
+    tijolos altos das paredes. O degrau duplo é um tom mais escuro."""
     h = 64 if tall else 32
     if tall:
-        tones = {"base": E2, "alt": EM0, "light": EM1, "joint": E1, "dark": EM0}
+        tones = {"base": E2, "alt": EM0, "light": EM1, "joint": E0, "shade": EM0}
+        lip = (E4, EM2, E1)
     else:
-        tones = {"base": EM1, "alt": E2, "light": E3, "joint": EM0, "dark": E2}
+        tones = {"base": EM1, "alt": E2, "light": E3, "joint": E1, "shade": E2}
+        lip = (E5, E4, EM0)
     c = Canvas(T, h)
-    bricks(c, 0, 3, T, h - 5, 6 if not tall else 8, 16, tones, 83)
-    # Quina de cima: a beira clara do chão alto e a sombra dela.
-    c.rect(0, 0, T, 1, E5 if not tall else E4)
-    c.rect(0, 1, T, 1, E4 if not tall else EM2)
-    c.rect(0, 2, T, 1, tones["joint"])
-    dither(c, 0, 3, T, 1, tones["joint"])
+    bricks(c, 0, 3, T, h - 5, 9 if not tall else 10, 16, tones, 83)
+    # Quina de cima: a beira clara do chão alto e a sombra dela na face.
+    c.rect(0, 0, T, 1, lip[0])
+    c.rect(0, 1, T, 1, lip[1])
+    c.rect(0, 2, T, 1, lip[2])
+    c.rect(0, 3, T, 1, tones["joint"])
+    dither(c, 0, 4, T, 1, tones["shade"])
     c.rect(0, h - 2, T, 2, INK)
     return c
 
 
-def locked_door():
-    """Porta trancada: tábuas com cintas de ferro e a fechadura dourada."""
-    c = Canvas(T, T, E3)
-    for x in (0, 8, 16, 24):
-        c.rect(x, 0, 1, T, E4)
-        c.rect(x + 7, 0, 1, T, E2)
-    for y in (4, 24):
-        c.rect(0, y, T, 4, S3)
-        c.rect(0, y, T, 1, S5)
-        c.rect(0, y + 3, T, 1, S2)
-        for x in (4, 12, 20, 28):
-            c.px(x, y + 1, S6)
-    c.rect(11, 10, 10, 12, Y1)
-    c.rect(11, 10, 10, 1, Y2)
-    c.rect(11, 21, 10, 1, Y0)
-    c.frame(10, 9, 12, 14, INK)
-    c.rect(15, 13, 2, 2, INK)
-    c.rect(14, 12, 4, 3, INK)
-    c.rect(15, 15, 2, 4, INK)
-    c.frame(0, 0, T, T, INK)
-    return c
-
-
-def boss_door():
-    """Porta do chefe: vermelha, com rebites dourados e a fechadura grande."""
-    c = Canvas(T, T, R1)
-    c.rect(2, 2, 28, 28, R2)
-    c.rect(2, 2, 28, 1, R3)
-    c.rect(2, 2, 1, 28, R3)
-    c.rect(4, 28, 26, 2, R1)
-    c.rect(28, 4, 2, 26, R1)
-    for x, y in [(4, 4), (26, 4), (4, 26), (26, 26)]:
-        c.rect(x, y, 2, 2, Y1)
-        c.px(x, y, Y2)
-    # Caveira dourada de fechadura.
-    c.ellipse(16, 14, 7, 6.5, Y1)
-    c.rect(12, 18, 8, 5, Y1)
-    c.ellipse(14, 10, 3, 1.5, Y2)
-    c.rect(12, 13, 3, 3, INK)
-    c.rect(17, 13, 3, 3, INK)
-    c.rect(15, 17, 2, 2, INK)
-    for x in (13, 16, 19):
-        c.rect(x, 21, 1, 2, INK)
-    c.frame(0, 0, T, T, INK)
-    return c
-
-
-def gate_door():
-    """Grade de ferro: barras em pé sobre o vão escuro."""
-    c = Canvas(T, T, S0)
-    for x in (2, 8, 14, 20, 26):
-        c.rect(x, 0, 4, T, S4)
-        c.rect(x, 0, 1, T, S5)
-        c.rect(x + 3, 0, 1, T, S3)
-    for y in (4, 24):
-        c.rect(0, y, T, 4, S4)
-        c.rect(0, y, T, 1, S6)
-        c.rect(0, y + 3, T, 1, S2)
-    c.rect(0, 0, T, 1, INK)
-    c.rect(0, 31, T, 1, INK)
-    return c
-
-
 def ice(thick, top_only):
-    """Bloco de gelo: o topo claro e, na frente, a face com brilhos. O gelo
-    grosso é o mesmo desenho, dois tons mais escuro, para mostrar que a chama
-    comum não basta. Ele tinha cristais brancos e o topo da cor da face do
-    gelo comum, e Marcelo não entendeu do que se tratava (2026-11-11): "tem
-    que ser como o primeiro, mas mais escuro"."""
-    top, face, deep, shine = (B5, B4, B3, WHITE) if not thick else (B3, B2, B1, B5)
+    """Bloco de gelo translúcido: o topo claro, com a quina de luz, e na
+    frente a face mais funda, com reflexos em diagonal e o pé escuro, como
+    os cubos da folha gelo_b. O gelo grosso é o mesmo desenho, dois tons
+    mais escuro, para mostrar que a chama comum não basta. Ele tinha cristais
+    brancos e o topo da cor da face do gelo comum, e Marcelo não entendeu do
+    que se tratava (2026-11-11): "tem que ser como o primeiro, mas mais
+    escuro"."""
+    if thick:
+        shine, top, face, deep, foot = B4, B3, BM1, B2, B1
+    else:
+        shine, top, face, deep, foot = WHITE, B5, B4, BM2, B3
     c = Canvas(T, T, top)
-    for x, y, n in [(4, 6, 4), (20, 4, 3)]:
+    # Topo: quina de luz em cima e à esquerda, beira funda à direita.
+    c.rect(1, 1, T - 3, 1, shine)
+    c.rect(1, 1, 1, T - 2, shine)
+    c.rect(T - 2, 1, 1, T - 1, face)
+    c.rect(T - 1, 0, 1, T, deep)
+    c.rect(0, 0, T, 1, face)
+    c.rect(0, 0, 1, T, face)
+    for x, y, n in [(6, 8, 5), (9, 8, 3), (21, 6, 3)]:
         for i in range(n):
-            c.px(x + i, y - (i // 2), shine)
+            c.px(x + i, y - i, shine)
     if top_only:
+        for x, y, n in [(12, 24, 5), (22, 20, 2)]:
+            for i in range(n):
+                c.px(x + i, y - i, shine)
+        c.rect(1, T - 1, T - 2, 1, top)
         return c
+    # Face: a quina de luz da frente, o corpo e o pé escuro em pontilhado.
     c.rect(0, 11, T, 21, face)
-    c.rect(0, 10, T, 1, shine)
-    for x, y, n in [(4, 26, 9), (7, 27, 9), (20, 22, 5)]:
+    c.rect(0, 10, T, 1, top)
+    c.rect(1, 11, T - 2, 1, shine)
+    c.rect(1, 12, 1, 17, top)
+    c.rect(T - 2, 12, 1, 18, deep)
+    c.rect(T - 1, 10, 1, 21, foot)
+    c.rect(0, 10, 1, 21, deep)
+    c.rect(2, 26, T - 4, 4, deep)
+    dither(c, 2, 25, T - 4, 1, deep)
+    dither(c, 2, 29, T - 4, 1, foot, 1)
+    # Reflexos: uma faixa larga e uma fina, em diagonal, e um brilho.
+    for x, y, n, w in [(5, 24, 10, 3), (11, 24, 10, 1), (21, 22, 6, 2)]:
         for i in range(n):
-            c.px(x + i, y - i, top)
-    for x in (13, 25):
-        c.rect(x, 13, 1, 17, deep)
-    c.rect(0, 30, T, 1, deep)
+            for k in range(w):
+                if 13 <= y - i <= 24:
+                    c.px(x + i + k, y - i, top)
+    c.px(8, 14, shine)
+    c.px(9, 14, shine)
+    c.px(8, 15, shine)
+    c.rect(1, 30, T - 2, 1, foot)
     c.rect(0, 31, T, 1, INK)
     return c
 
@@ -437,7 +480,10 @@ def main():
             suffix = ("_alt" if alt else "") + theme
             for level, tones in enumerate((parts["floor"], HIGH, HIGHER)):
                 label = ("Chão", "Chão alto", "Chão mais alto")[level]
-                draw(tones, alt).save(LEVEL_NAMES[level] + suffix, "%s %s, variação %d." % (label, text, alt + 1))
+                # O chão alto da geleira é pedra, não gelo: reflexo e trinca
+                # de gelo sobre a cor de areia não se liam.
+                paint = stone_floor if theme == "_ice" and level else draw
+                paint(tones, alt).save(LEVEL_NAMES[level] + suffix, "%s %s, variação %d." % (label, text, alt + 1))
         wall_top(theme, parts["top"]).save("wall" + theme, "Topo da parede %s." % text)
         wall_face(theme, parts).save("wall_face" + theme, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % text)
         wall_side(theme, parts).save("wall_side" + theme, "Face lateral da parede %s. Os 24 pixels da direita são a face." % text)
@@ -445,9 +491,6 @@ def main():
         boarded_wall(theme).save("boarded_wall" + theme, "Parede rachada com tábua %s: só a bomba forte abre." % text)
     ledge(False).save("ledge", "Face do degrau, 32 de altura.")
     ledge(True).save("tall_ledge", "Face do degrau duplo, 64 de altura, mais escura.")
-    locked_door().save("locked_door", "Porta trancada, uma casa.")
-    boss_door().save("boss_door", "Porta do chefe, uma casa.")
-    gate_door().save("gate_door", "Grade que o interruptor abre, uma casa.")
     ice(False, False).save("ice", "Gelo: topo e face.")
     ice(False, True).save("ice_top", "Gelo: só o topo, para a casa com outro bloco ao sul.")
     ice(True, False).save("thick_ice", "Gelo grosso: topo e face.")

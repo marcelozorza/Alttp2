@@ -1,18 +1,25 @@
 # Chama da tocha, quadro 2.
+# Gerado por tools/art/wall_decor.py (redesenho de 2026-12-04).
 paleta
-y #f7c53a
-o #f08c2e
-w #f3dfa6
+a #d83a3f
+b #c85a1e
+c #f08c2e
+d #f7c53a
+e #fff1a8
 pixels
-......oo..
-.....ooo..
-...oo.....
-..oooo....
-..ooyyo...
-.ooyyyyoo.
-oooyyyyooo
-ooyyyyyyoo
-ooyywwyyoo
-oooywwyooo
-.oooooooo.
-..oooooo..
+....a.........
+....ba......a.
+..a..bccb.....
+..b..bcdcb.a..
+..bb.bcddcb.b.
+...bbcdddccbb.
+..bcddeeeddcb.
+..bcdeeeeddcb.
+.bcdeeeeedccb.
+bcbdeeeeeedcb.
+bcddeeeeeedcb.
+bcddeeeeeedcb.
+.bcdeeeeedcb..
+.bcddeeeddcb..
+..bcccdddcb...
+...bbcccbb....

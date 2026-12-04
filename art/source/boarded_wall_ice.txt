@@ -1,46 +1,50 @@
 # Parede rachada com tábua da geleira: só a bomba forte abre.
 paleta
-a #c6efff
-b #6cc3f2
-c #305cba
-d #3b7bdc
-e #1e181e
-f #203070
-g #ddb277
-h #27409a
-i #b9824e
-j #a9aac2
-k #8a5a3c
+a #ffffff
+b #c6efff
+c #3b7bdc
+d #27409a
+e #6cc3f2
+f #1e181e
+g #305cba
+h #1a2452
+i #ddb277
+j #b9824e
+k #d6d8e6
+l #7c7b99
+m #a26e45
+n #8a5a3c
+o #3a3750
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-cdddddddddddccbeebddddddddddddcf
-ccccccccccccccbeebcccccccccccccf
-cccccccccccccbeebccccccccccccccf
-cccccccccccccbeebccccccccccccccf
-cccccccccccccbeebccccccccccccccf
-ffffffffffffbbebffffffffffffffff
-ddddddcfcddbbeebddddcccfcddddddd
-cccccccfcbbeebeebccccccfcccccccc
-cccccccbbeecccbeebcccccfcccccccc
-ccccccceecccccbeebcccccfcccccccc
-cccceeeeeeeeeeeeeeeeeeeeeeeecccc
-ffffeggggggggggggggggggggggeffff
-hdddeiijiiiiiiiiiiiiiiiijiiecccf
-hhhheiiiiiikiiiiiiikiiiiiiiecccf
-hhhheiiiiiiikiiiiiiikiiiiiiecccf
-hhhheiijiiiiiiiiiiiiiiiijiiecccf
-hhhhekkkkkkkkkkkkkkkkkkkkkkecccf
-ffffeeeeeeeeeeeeeeeeeeeeeeeeffff
-ddddhhhfcddbeebeebddddcfhddddddd
-hhhhhhhfcbbecccbeebccccfhhhhhhhh
-hhhhhhhfbeeccccbeebccccfhhhhhhhh
-hhhhhhhfecccccccbebbcccfhhhhhhhh
-hhhhhhhfcccccccccbeebbcfhhhhhhhh
-fffffffffffffffffbeeeebbffffffff
-hdddddddddddhhhfbeebddeebbddddcf
-hhhhhhhhhhhhhhhfbeebcccceecccccf
-hhhhhhhhhhhhhhhbeebccccccccccccf
-hhhhhhhhhhhhhhhbeebccccccccccccf
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+ccccccccccddddeffecccccccccggggh
+cdddddddddddddeffeggggggggggggdh
+cddddddddddddeffegggggggggggggdh
+cddddddddddddeffegggggggggggggdh
+cddddddddddddeffegggggggggggggdh
+cdddddddddddeefecgggggggggggggdh
+cddddddddddeeffecgggggggggggggdh
+dhhhhhhhheeffeffeddddddddddddddh
+hhhhhhheeffhhheffehhhhhhhhhhhhhh
+cccffffffffffffffffffffffffffccc
+dddffffffffffffffffffffffffffddd
+dddfffiiiiiiiiiiiiiiiiiiiiiffddd
+dddffijkljjjjjjmjjjjjjjkljnffddd
+dddffijoommmmmjnnjjjjjjoojnffddd
+dddffijkljjjjjjjjmmmmmmkljnffddd
+dddffijoojmmmmjjjjjjjjjoojnffddd
+hhhffnnnnnnnnnnnnnnnnnnnnnfffhhh
+hhhffffffffffffffffffffffffffhhh
+cccffffffffffffffffffffffffffddh
+cddddddddeefddheffedddddddddddhh
+cdddddddeffdddheffedddddddddddhh
+cdddddddfdddddhhefeeddddddddddhh
+cdddddddddddddhhceffeeddddddddhh
+cdddddddddddddhhceffffeeddddddhh
+cdddddddddddddhheffeddffeeddddhh
+dhhhhhhhhhhhhhhheffehhhhffhhhhhh
+hhhhhhhhhhhhhhheffehhhhhhhhhhhhh
+hhhhhhhhhhhhhhheffehhhhhhhhhhhhh
+ffffffffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffff

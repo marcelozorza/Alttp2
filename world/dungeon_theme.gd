@@ -5,13 +5,14 @@ extends RefCounted
 ## saiba onde está só de olhar (pedido de Marcelo em 2026-11-07, a partir de
 ## quatro esboços da mesma sala em estilos diferentes):
 ##
-## - Pedra: o tutorial, a dungeon crua, com tochas e ossos pelo chão.
+## - Pedra: o tutorial, a dungeon crua, com tochas, ossos e entulho pelo chão
+##   e uma ou outra laje rachada.
 ## - Castelo: o capítulo 1, roxo e dourado, com candelabros, estandartes e
 ##   um tapete vermelho no centro das salas.
 ## - Gelo: o capítulo 2, azul, com tochas de chama azul, estalactites, geada no
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
-##   cantos, musgo e ossos.
+##   cantos, musgo, capim e ossos.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -41,8 +42,11 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const FLOOR_CRACK := preload("res://art/floor_crack.svg")
+const RUBBLE := preload("res://art/rubble.svg")
+const GRASS_TUFT := preload("res://art/grass_tuft.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
-const TORCH_FLAME_OFFSET := Vector2(0.0, -10.0)
+const TORCH_FLAME_OFFSET := Vector2(1.0, -2.0)
 
 var name := "stone"
 var floor_tile: Texture2D
@@ -119,7 +123,9 @@ static func stone() -> DungeonTheme:
 	theme.sconce = TORCH
 	theme.flames.assign([FLAME_1, FLAME_2])
 	theme.flame_offset = TORCH_FLAME_OFFSET
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, RUBBLE])
+	theme.overlay = FLOOR_CRACK
+	theme.overlay_chance = 6
 	return theme
 
 
@@ -158,7 +164,7 @@ static func moss() -> DungeonTheme:
 	theme.sconce_spacing = 7
 	theme.hangings.assign([VINE])
 	theme.hanging_chance = 22
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, GRASS_TUFT])
 	theme.overlay = MOSS_PATCH
 	theme.overlay_chance = 12
 	theme.cobweb = COBWEB

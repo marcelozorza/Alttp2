@@ -1,0 +1,28 @@
+# Tufo de capim nascendo junto da parede, nas ruínas.
+# Gerado por tools/art/floor_decor.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #dff29a
+c #a4dc5a
+d #1f5a3a
+e #59b84c
+f #44a148
+g #27703f
+pixels
+........aaa.........
+..aaa..aaaaa.aaa....
+.aaaaa.aabaaaaaaa...
+.aabaa.aacaaaabaaa..
+.aacaaaaacdaabcaaaa.
+.aacdaaaecdaacdabaa.
+.aaaedaaecdacedacaa.
+aaaaecdaefdacgdecaa.
+aabadecdefdcegdcgaa.
+aacdaefdefgcfgdcgaa.
+aaacdfegefgefggegaa.
+.aaaegfgeggeggggaaa.
+..aadgggggggggddaa..
+..aaadddgdgddddaaa..
+...aaaaaaaaaaaaaa...
+....aaaaaaaaaaaa....
