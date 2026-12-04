@@ -61,6 +61,7 @@ const OBSTACLE_SCENES := {
 	ChapterMap.Block.BARRIER_ALT: MECH_DOOR_SCENE,
 	ChapterMap.Block.TORCH_DOOR: MECH_DOOR_SCENE,
 	ChapterMap.Block.TIMED_GATE: MECH_DOOR_SCENE,
+	ChapterMap.Block.EYE_DOOR: MECH_DOOR_SCENE,
 }
 const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")

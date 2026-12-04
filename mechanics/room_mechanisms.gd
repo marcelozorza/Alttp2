@@ -14,6 +14,8 @@ extends RefCounted
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
 ##   depois de a placa ser pisada, e é preciso correr para passar.
+## - Olho de pedra: só o osso bumerangue o abre. Com todos os olhos da sala
+##   abertos, as portas do olho abrem de vez.
 ##
 ## Sem objetos registrados, nada age.
 
@@ -28,6 +30,7 @@ var _doors := {}
 var _crystals := {}
 var _torches := {}
 var _plates := {}
+var _eyes := {}
 ## Estado do cristal de cada sala.
 var _crystal_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
@@ -69,6 +72,11 @@ func add_torch(torch: TimedTorch, room: Rect2i) -> void:
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
 	_append(_plates, room, plate)
 	plate.changed.connect(_on_plate_changed.bind(room))
+
+
+func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
+	_append(_eyes, room, eye)
+	eye.opened.connect(_on_eye_opened.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
@@ -154,6 +162,13 @@ func _on_plate_changed(_active: bool, room: Rect2i) -> void:
 	for plate: TimedPlate in _plates.get(room, []):
 		any_active = any_active or plate.active
 	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
+
+
+func _on_eye_opened(room: Rect2i) -> void:
+	for eye: EyeSwitch in _eyes.get(room, []):
+		if not eye.open:
+			return
+	_set_open(room, ChapterMap.Block.EYE_DOOR, true)
 
 
 func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:

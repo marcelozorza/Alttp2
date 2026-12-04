@@ -1,0 +1,36 @@
+# Olho de pedra aberto, depois de acertado pelo osso. tools/art/boomerang.py.
+paleta
+o #1b1926
+h #7c7b99
+s #55526f
+d #3a3750
+w #d6d8e6
+p #8a59d0
+k #1f1238
+pixels
+........................
+........................
+.oooooooooooooooooooooo.
+.ohhhhhhhhhhhhhhhhhhhho.
+.ohhhhhhhhhhhhhhhhhhhho.
+.ohhhhhhhhhhhhhhhhhhhho.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.ossssssssoooosssssssso.
+.osssssooowwwwooossssso.
+.osssoowwwwpppwwwoossso.
+.osssowwwwpkkpwwwwossso.
+.ossowwwwppkkppwwwwosso.
+.osssowwwwppppwwwwossso.
+.osssoowwwppppwwwoossso.
+.osssssooowwwwooossssso.
+.ossssssssoooosssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oooooooooooooooooooooo.

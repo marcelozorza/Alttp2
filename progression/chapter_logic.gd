@@ -224,6 +224,9 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 			passes = opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
 			passes = Item.has(tools, Item.Id.BOSS_KEY)
+		ChapterMap.Block.EYE_DOOR:
+			# O olho de pedra da sala só abre com o osso bumerangue.
+			passes = Item.has(tools, Item.Id.BOOMERANG)
 	return passes
 
 

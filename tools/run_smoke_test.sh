@@ -47,4 +47,12 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 	echo "FALHOU: o teste dos mecanismos acusou erro"
 	exit 1
 fi
+# O osso bumerangue tem um teste próprio, na bancada dele
+# (tools/boomerang_test.gd).
+BONE="$(mktemp)"
+"$GODOT" --headless --fixed-fps 60 --path . res://tools/boomerang_test.tscn 2>&1 | tee "$BONE"
+if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$BONE" || ! grep -q "^BUMERANGUE: .* 0 falhas" "$BONE"; then
+	echo "FALHOU: o teste do osso bumerangue acusou erro"
+	exit 1
+fi
 echo "Teste de fumaça sem erros."

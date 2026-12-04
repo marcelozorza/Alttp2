@@ -1,0 +1,36 @@
+# Olho de pedra fechado: só o osso bumerangue o abre. tools/art/boomerang.py.
+paleta
+o #1b1926
+h #7c7b99
+s #55526f
+d #3a3750
+w #d6d8e6
+p #8a59d0
+k #1f1238
+pixels
+........................
+........................
+.oooooooooooooooooooooo.
+.ohhhhhhhhhhhhhhhhhhhho.
+.ohhhhhhhhhhhhhhhhhhhho.
+.ohhhhhhhhhhhhhhhhhhhho.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.ossssssssoooosssssssso.
+.osssssoooddddooossssso.
+.osssooddddddddddoossso.
+.osssoddddddddddddossso.
+.ossoooooooooooooooosso.
+.osssoddddddddddddossso.
+.osssooddddddddddoossso.
+.osssssoooddddooossssso.
+.ossssssssoooosssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.osssssssssssssssssssso.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oddddddddddddddddddddo.
+.oooooooooooooooooooooo.

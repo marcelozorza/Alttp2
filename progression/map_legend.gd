@@ -42,6 +42,8 @@ const MECHANISMS := {
 	"!": [&"crystal"],
 	";": [&"plate"],
 	"/": [&"torch"],
+	# Olho de pedra: só o osso bumerangue o abre.
+	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],
 	"~": [&"ice"],

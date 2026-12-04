@@ -51,6 +51,10 @@ func add(character: String, cell: Vector2i) -> bool:
 			var torch := TimedTorch.new()
 			_stand(torch, center)
 			mechanisms.add_torch(torch, room)
+		&"eye":
+			var eye := EyeSwitch.new()
+			_stand(eye, center)
+			mechanisms.add_eye(eye, room)
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]

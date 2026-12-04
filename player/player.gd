@@ -617,9 +617,9 @@ func is_floating() -> bool:
 	return floating_sources > 0 or is_airborne()
 
 
-## Osso bumerangue (items/boomerang.gd). A preencher.
+## Osso bumerangue (items/boomerang.gd).
 func _throw_boomerang() -> void:
-	pass
+	Boomerang.throw_from(self)
 
 
 ## Ventarola (items/fan.gd). A preencher.

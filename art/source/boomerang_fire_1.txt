@@ -1,0 +1,7 @@
+# Osso bumerangue em chamas, quadro 1: os pixels do osso em brasa.
+paleta
+o #9c2338
+w #f7c53a
+c #fff1a8
+m #f08c2e
+usa boomerang_1

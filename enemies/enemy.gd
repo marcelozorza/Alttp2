@@ -38,6 +38,8 @@ const HIT_COLOR := Color(1.0, 0.25, 0.25, 1.0)
 ## Tons sobre o desenho do inimigo, quando a cena tem um. Acima de 1, o tom
 ## clareia.
 const RECOVER_TINT := Color(0.6, 0.6, 0.65, 1.0)
+## Tom do inimigo atordoado pelo osso bumerangue.
+const STUN_TINT := Color(0.6, 0.75, 1.3, 1.0)
 ## Velocidade angular do vaivém, em radianos por tick.
 const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
@@ -166,6 +168,8 @@ var _look_direction := Vector2.DOWN
 var _lunge_landed := false
 var _hit_tick := -1000
 var _immune_tick := -1000
+## Tick até o qual o atordoamento do osso bumerangue segura o inimigo parado.
+var _stun_until_tick := -1000
 var _next_throw_tick := 0
 var _hurt_shape := RectangleShape2D.new()
 
@@ -258,6 +262,22 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
+## Atordoa sem dano por alguns segundos: o osso bumerangue (2026-12-04). O
+## inimigo fica parado no quadro de golpe, com um tom azulado.
+func stun(seconds: float) -> void:
+	if _state == State.DEAD:
+		return
+	_stun_until_tick = Clock.tick + GameMath.ticks(seconds)
+	velocity = Vector2.ZERO
+	Sfx.play(&"enemy_hit")
+	_enter(State.STAGGER)
+
+
+## Diz se o inimigo está atordoado pelo osso bumerangue.
+func is_stunned() -> bool:
+	return _state == State.STAGGER and Clock.tick < _stun_until_tick
+
+
 ## Volta ao ponto inicial, com a vida cheia e parado.
 func reset() -> void:
 	queue_redraw()
@@ -346,7 +366,7 @@ func _update_state() -> void:
 			if elapsed >= GameMath.ticks(throw_recover_time):
 				_enter(State.APPROACH)
 		State.STAGGER:
-			if elapsed >= GameMath.ticks(stagger_time):
+			if elapsed >= GameMath.ticks(stagger_time) and Clock.tick >= _stun_until_tick:
 				_enter(State.APPROACH)
 		State.DEAD:
 			if respawn_time > 0.0 and elapsed >= GameMath.ticks(respawn_time):
@@ -476,6 +496,9 @@ func _update_visuals() -> void:
 	elif Clock.tick - _immune_tick < GameMath.ticks(hit_flash_time):
 		color = Hit.IMMUNE_COLOR
 		tint = Hit.IMMUNE_COLOR
+	elif is_stunned():
+		color = STUN_TINT
+		tint = STUN_TINT
 	if _art:
 		_body.visible = false
 		_eye.visible = false

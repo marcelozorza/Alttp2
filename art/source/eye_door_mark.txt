@@ -1,0 +1,14 @@
+# Olho gravado na porta do olho. tools/art/boomerang.py.
+paleta
+o #1b1926
+s #3a3750
+pixels
+.....oooooo.....
+..oooooooooooo..
+.oossssssssssoo.
+oosssssoosssssoo
+oossssoooossssoo
+oosssssoosssssoo
+.oossssssssssoo.
+..oooooooooooo..
+.....oooooo.....

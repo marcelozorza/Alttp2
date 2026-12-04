@@ -23,6 +23,8 @@ var _born_tick := 0
 
 
 func _ready() -> void:
+	# O osso bumerangue (items/boomerang.gd) procura o ossinho por este grupo.
+	add_to_group("bone_drops")
 	_born_tick = Clock.tick
 
 
