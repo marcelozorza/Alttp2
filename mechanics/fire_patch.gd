@@ -2,7 +2,8 @@ class_name FirePatch
 extends Node2D
 ## Chama no chão deixada pelo rastro (mechanics/trail.gd). Fica alguns segundos,
 ## fere o personagem que pisa nela e some. Pular por cima não fere. Fica com
-## os efeitos do chão, que somem ao trocar de sala. Arte provisória.
+## os efeitos do chão, que somem ao trocar de sala. O sopro da ventarola
+## (items/hand_fan.gd) apaga na hora (extinguish). Arte provisória.
 
 const LIFE_TICKS := 170
 const RADIUS := 13.0
@@ -14,7 +15,16 @@ var _born_tick := 0
 
 
 func _ready() -> void:
+	add_to_group("fire_patches")
 	_born_tick = Clock.tick
+
+
+## Apagada pelo sopro: some na hora.
+func extinguish() -> void:
+	if is_queued_for_deletion():
+		return
+	Sfx.play(&"fire_out")
+	queue_free()
 
 
 func _physics_process(_delta: float) -> void:

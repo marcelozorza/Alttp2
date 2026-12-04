@@ -622,9 +622,9 @@ func _throw_boomerang() -> void:
 	Boomerang.throw_from(self)
 
 
-## Ventarola (items/fan.gd). A preencher.
+## Ventarola (items/hand_fan.gd): sopra enquanto o botão segue apertado.
 func _use_fan() -> void:
-	pass
+	HandFan.use(self)
 
 
 ## Orelhas de voo, a levitação por ritmo. A preencher.
@@ -763,6 +763,7 @@ func _steer(direction: Vector2, delta: float) -> void:
 	var speed := run_speed if _state == State.RUN else walk_speed
 	if is_tired():
 		speed = tired_speed
+	speed *= HandFan.speed_factor(self)
 	if Clock.tick < _freeze_until_tick:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
@@ -851,7 +852,7 @@ func _ticks_in_state() -> int:
 
 
 func _update_facing(direction: Vector2) -> void:
-	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing"):
+	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing") or HandFan.holds(self):
 		return
 	var horizontal := Vector2(signf(direction.x), 0.0)
 	var vertical := Vector2(0.0, signf(direction.y))

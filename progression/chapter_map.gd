@@ -59,6 +59,7 @@ const SHARED := [
 	Block.TORCH_DOOR,
 	Block.TIMED_GATE,
 	Block.EYE_DOOR,
+	Block.PINWHEEL_DOOR,
 ]
 
 ## Tamanho de uma casa, em pixels.

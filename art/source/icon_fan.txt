@@ -1,0 +1,37 @@
+# Ventarola do HUD e dos baús: leque aberto para cima, dobras
+# azuis alternadas, varetas e cabo de madeira com o rebite.
+# Filete claro em volta, como os outros ícones.
+paleta
+o #1a2452
+w #c6efff
+l #6cc3f2
+m #27409a
+b #3b7bdc
+h #8a5a3c
+y #f7c53a
+R #a9aac2
+pixels
+........................
+......RRRRRRRRRRR.......
+...RRRRoooooooooRRRR....
+.RRRooooollllloooooRRR..
+RRooowwwmlllllmwwwoooRR.
+RoolwwwwwmlllmwwwwwlooRR
+RollmwwwwmlllmwwwwmllooR
+RlllmwwwwmlllmwwwwmllloR
+RllllmwwwmlllmwwwmlllllR
+RllllmmwwmlllmwwmmllllmR
+RmllllmwwmmlmmwwmllllmmR
+RwmlllmmwwmlmwwmmlllmwwR
+RwwmlllmwwmlmwwmlllmwwwR
+RwwwmmllmwmlmwmllmmwwwwR
+RowwwmmlmwmlmwmlmmwwwooR
+RRoowwmmlbbbbblmmwwooRRR
+.RRRooombbbbbbbmoooRRR..
+...RRRRoobbbbbooRRRR....
+......RRRoohhoRRR.......
+........RRoyyoR.........
+.........RohhoR.........
+.........RohhoR.........
+.........RooooR.........
+.........RRRRRR.........

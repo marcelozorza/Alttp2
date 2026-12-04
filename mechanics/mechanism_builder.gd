@@ -55,6 +55,10 @@ func add(character: String, cell: Vector2i) -> bool:
 			var eye := EyeSwitch.new()
 			_stand(eye, center)
 			mechanisms.add_eye(eye, room)
+		&"pinwheel":
+			var pinwheel := Pinwheel.new()
+			_stand(pinwheel, center)
+			mechanisms.add_pinwheel(pinwheel, room)
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]

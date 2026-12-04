@@ -1,0 +1,54 @@
+# Parede de fogo, quadro 2: labaredas altas numa casa, 12 px
+# acima do topo dela. Só o sopro da ventarola apaga.
+paleta
+d #5e1830
+o #9c2338
+r #d83a3f
+a #f08c2e
+y #f7c53a
+w #fff1a8
+pixels
+................................
+................................
+......................oo........
+......................oo........
+..........oo..........rr........
+..........oo.........orro.......
+..........rr.........orro.......
+.........orro........raar.......
+.........orro.......oraaro......
+o........raar.......oraaro......
+o.......oraaro......raaaar..oo..
+r.......oraaro..oo..rayyar..oo..
+ro......raaaar..oo.orayyaro.rr..
+ro......rayyar..rr.oaayyaaoorro.
+ar..oo.orayyaroorrorayyyyarorro.
+aro.oo.oaayyaaoorrorayyyyarraar.
+aro.rr.rayyyyarraarrayyyyarraaro
+aarorrorayyyyarraarayyyyyyaraaro
+yarorrorayyyyarraarayyyyyyaaaaar
+yarraarayyyyyyaaaaaayywwyyaayyar
+yaaraarayyyyyyaayyaayywwyyaayyar
+yyaraarayywwyyaayyayyywwyyyayyaa
+yyaaaaaayywwyyaayyayywwwwyyyyyya
+yyaayyayyywwyyyyyyyyywwwwyyyyyya
+yyyayyayywwwwyyyyyyyywwwwyyyyyya
+yyyayyayywwwwyyyyyyywwwwwwyyyyyy
+wyyyyyyyywwwwyyyyyyywwwwwwyyyyyy
+wyyyyyyywwwwwwyyyyyywwwwwwyyywyy
+wyyyyyyywwwwwwyywyyywwwwwwyyywyy
+wwyyyyyywwwwwwyywyywwwwwwwwyywyy
+wwyyyyyywwwwwwyywyywwwwwwwwwywwy
+wwyyyyywwwwwwwwwwywwwwwwwwwwywwy
+wwwyyyywwwwwwwwwwywwwwwwwwwwywwy
+wwwyyyywwwwwwwwwwywwwwwwwwwwywww
+wwwwyywwwwwwwwwwwywwwwwwwwwwywww
+wwwwyywwwwwwwwwwwywwwwwwwwwwywww
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy
+rrrorrrrorrrrorrrrorrrrorrrrorrr
+rrorrrrorrrrorrrrorrrrorrrrorrrr
+rdrrdrodrrdordrrdrrdrodrrdordrrd
+dddddddddddddddddddddddddddddddd

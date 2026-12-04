@@ -22,6 +22,7 @@ const TEXTURES := {
 	Item.Id.SPRING: SPRING,
 	Item.Id.STRONG_SPRING: SPRING,
 	Item.Id.STRONG_SWORD: SWORD,
+	Item.Id.FAN: preload("res://art/icon_fan.svg"),
 	Item.Id.HEART: preload("res://art/icon_heart.svg"),
 	Item.Id.KEY: preload("res://art/icon_key.svg"),
 	Item.Id.BOSS_KEY: preload("res://art/icon_boss_key.svg"),

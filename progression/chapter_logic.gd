@@ -227,6 +227,11 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		ChapterMap.Block.EYE_DOOR:
 			# O olho de pedra da sala só abre com o osso bumerangue.
 			passes = Item.has(tools, Item.Id.BOOMERANG)
+		# A parede de fogo e a porta do cata-vento passam com a ventarola. A
+		# porta precisa de um cata-vento na sala, o que tools/check_chapter.py
+		# confere.
+		ChapterMap.Block.FIRE_WALL, ChapterMap.Block.PINWHEEL_DOOR:
+			passes = Item.has(tools, Item.Id.FAN)
 	return passes
 
 

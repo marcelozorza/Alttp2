@@ -16,6 +16,8 @@ extends RefCounted
 ##   depois de a placa ser pisada, e é preciso correr para passar.
 ## - Olho de pedra: só o osso bumerangue o abre. Com todos os olhos da sala
 ##   abertos, as portas do olho abrem de vez.
+## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
+##   sala girando, as portas do cata-vento abrem de vez.
 ##
 ## Sem objetos registrados, nada age.
 
@@ -31,6 +33,7 @@ var _crystals := {}
 var _torches := {}
 var _plates := {}
 var _eyes := {}
+var _pinwheels := {}
 ## Estado do cristal de cada sala.
 var _crystal_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
@@ -77,6 +80,11 @@ func add_plate(plate: TimedPlate, room: Rect2i) -> void:
 func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
 	_append(_eyes, room, eye)
 	eye.opened.connect(_on_eye_opened.bind(room))
+
+
+func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
+	_append(_pinwheels, room, pinwheel)
+	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
@@ -169,6 +177,13 @@ func _on_eye_opened(room: Rect2i) -> void:
 		if not eye.open:
 			return
 	_set_open(room, ChapterMap.Block.EYE_DOOR, true)
+
+
+func _on_pinwheel_spun(room: Rect2i) -> void:
+	for pinwheel: Pinwheel in _pinwheels.get(room, []):
+		if not pinwheel.spinning:
+			return
+	_set_open(room, ChapterMap.Block.PINWHEEL_DOOR, true)
 
 
 func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:

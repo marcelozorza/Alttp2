@@ -55,4 +55,11 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$BONE" || ! grep -q "^BUMERANGUE: .* 
 	echo "FALHOU: o teste do osso bumerangue acusou erro"
 	exit 1
 fi
+# A ventarola tem um teste próprio, na bancada dela (tools/fan_test.gd).
+FAN="$(mktemp)"
+"$GODOT" --headless --fixed-fps 60 --path . res://tools/fan_test.tscn 2>&1 | tee "$FAN"
+if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$FAN" || ! grep -q "^VENTAROLA: .* 0 falhas" "$FAN"; then
+	echo "FALHOU: o teste da ventarola acusou erro"
+	exit 1
+fi
 echo "Teste de fumaça sem erros."

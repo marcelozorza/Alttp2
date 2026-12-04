@@ -12,6 +12,11 @@ extends SwitchDoor
 ##   pressão da sala ser pisada.
 ## - EYE_DOOR (lilás, com o olho gravado): abre de vez com os olhos de pedra
 ##   da sala abertos pelo osso bumerangue.
+## - PINWHEEL_DOOR (verde-água, desenho próprio): abre de vez quando todos os
+##   cata-ventos da sala giram.
+
+## Desenho da porta do cata-vento, a grade em verde-água.
+const PINWHEEL_TEXTURE := preload("res://art/pinwheel_door.svg")
 
 const TINTS := {
 	ChapterMap.Block.SHUTTER: Color(1.0, 0.45, 0.45),
@@ -22,6 +27,8 @@ const TINTS := {
 	ChapterMap.Block.EYE_DOOR: Color(0.8, 0.65, 1.0),
 }
 const EYE_MARK := preload("res://art/eye_door_mark.svg")
+## Tipos com desenho próprio, que não recebem tom.
+const TEXTURES := {ChapterMap.Block.PINWHEEL_DOOR: PINWHEEL_TEXTURE}
 
 ## Tipo do bloqueio, um ChapterMap.Block.
 var kind := ChapterMap.Block.SHUTTER
@@ -47,3 +54,9 @@ func _draw() -> void:
 		return
 	var corner := (size / 2.0 - EYE_MARK.get_size() / 2.0 + _shake_offset()).floor()
 	draw_texture(EYE_MARK, corner)
+
+
+func _texture() -> Texture2D:
+	if TEXTURES.has(kind):
+		return TEXTURES[kind]
+	return super()

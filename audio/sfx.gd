@@ -41,6 +41,9 @@ const SOUNDS := {
 	&"fire_hit": [-10.0, 0.06],
 	&"bomb_place": [-8.0, 0.04],
 	&"explosion": [-2.0, 0.05],
+	# Ventarola: o chiado do sopro e o fogo que ela apaga.
+	&"fan_blow": [-12.0, 0.06],
+	&"fire_out": [-6.0, 0.04],
 	# Baús, chaves e portas
 	&"chest_open": [-6.0, 0.03],
 	&"item_tool": [-4.0, 0.0],
