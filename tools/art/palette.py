@@ -12,6 +12,22 @@ RAMPS = {
     # Pedra fria, do quase preto ao quase branco. O #8b8aa8 é o piso claro do
     # castelo, perto do escuro (pedido de Marcelo em 2026-11-11).
     "stone": ["#1b1926", "#262335", "#3a3750", "#55526f", "#7c7b99", "#8b8aa8", "#a9aac2", "#d6d8e6"],
+    # Meios-tons de 2026-12-04, para o acabamento de GBA dos cenários das
+    # dungeons: manchas e sombras suaves pedem tons vizinhos.
+    "stone_mid": ["#2f2c42", "#433f5a", "#615e7c", "#6d6a89", "#9a9ab5", "#bfc0d4"],
+    "earth_mid": ["#744c38", "#a26e45", "#cfa268", "#e8c98e", "#f9ecc4"],
+    "red_mid": ["#7c1d34", "#ba2e3b"],
+    "yellow_mid": ["#b87a18"],
+    "green_mid": ["#183f33", "#27703f", "#44a148"],
+    "blue_mid": ["#203070", "#305cba", "#52a0e8"],
+    "frost_mid": ["#7094c6", "#9dbbe1", "#cfe0f4"],
+    "purple_mid": ["#3f2468", "#6e44b0"],
+    # Ardósia azulada do chão da dungeon de pedra, lilás fosco das paredes do
+    # castelo e oliva das paredes das ruínas: tons menos vivos que as rampas
+    # de cima, para a parede não brigar com os personagens.
+    "slate": ["#3a4259", "#465068", "#566079", "#66718b", "#77839c", "#8a95ad"],
+    "lilac": ["#211a33", "#2d2440", "#40335c", "#574779", "#6f5d96", "#8b79b3", "#a999cc"],
+    "olive": ["#1c2619", "#27331f", "#36472c", "#4a5f3a", "#63794b", "#7f9560", "#a0b47c"],
     # Brancos e cinzas do pelo do Giorgino.
     "fur": ["#8d8798", "#c7c1cf", "#f4f1ea", "#ffffff"],
     "earth": ["#3b2530", "#5c4232", "#8a5a3c", "#b9824e", "#ddb277", "#f3dfa6"],
