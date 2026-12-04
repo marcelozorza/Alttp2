@@ -44,6 +44,8 @@ const BOSSES := {
 	"$": preload("res://enemies/colossus.tscn"),
 	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
 	"Ç": preload("res://enemies/guard_dog.tscn"),
+	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
+	"Ψ": preload("res://enemies/scarecrow.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

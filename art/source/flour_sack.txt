@@ -1,0 +1,31 @@
+# Saco de farinha encostado na parede do moinho.
+paleta
+a #1e181e
+b #d6d8e6
+c #a9aac2
+d #b9824e
+e #ddb277
+f #7c7b99
+pixels
+..................
+.....aaa..aaa.....
+....abbbaaccca....
+....abbbaaccca....
+....abbbddccca....
+.....adddddda.....
+....acccccccca....
+....acccccccca....
+...abccccccccca...
+..abbcccccccccca..
+.abbbbbbbbbbbbcca.
+acbbbbbbbdebbbccca
+acbbbbbbedbbbbccca
+acbbbbbbbdebbbccca
+accbbbbbedbbbcccca
+acccbbbbbdebccccca
+accccbbbedbcccccca
+.acccccccdcccccca.
+..acccccccccccca..
+.affffffffffffffa.
+.affffffffffffffa.
+..aaaaaaaaaaaaaa..

@@ -40,6 +40,8 @@ const TEST_SOURCES := {
 	-7: preload("res://world/test_dungeons/garden/garden_data.gd"),
 	# A dungeon 4, o canil do osso bumerangue (2026-12-04), até entrar no mundo.
 	-8: preload("res://world/kennel/kennel_data.gd"),
+	# Dungeon 5, o moinho dos ventos, até passar ao mundo como capítulo 5.
+	-9: preload("res://world/windmill/windmill_data.gd"),
 }
 const TEST_NAMES := {
 	-2: "Fortaleza",
@@ -49,6 +51,7 @@ const TEST_NAMES := {
 	-6: "Torre",
 	-7: "Jardim",
 	-8: "Canil",
+	-9: "Moinho",
 }
 ## Número do capítulo, a partir de 1. Zero é o tutorial.
 var number := 1
