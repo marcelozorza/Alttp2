@@ -466,7 +466,7 @@ class Map:
                     continue
                 if self.tile(n) not in FLOORS or LEVELS[self.tile(n)] != LEVELS[self.tile(cell)]:
                     continue
-                self.glides.setdefault(cell, []).append((n, need))
+                self.glides.setdefault(cell, []).append((n, need, ()))
 
     def find_plate_sources(self):
         """Para cada grade verde, as regiões das placas da sala dela."""
