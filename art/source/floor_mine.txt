@@ -1,0 +1,7 @@
+# Chão da mina, variação 1: terra batida escura.
+# Troca de paleta de floor, por tools/art/mine.py.
+paleta
+a #8a5a3c
+b #3b2530
+c #5c4232
+usa floor

@@ -1,0 +1,6 @@
+# Topo da parede da mina: rocha com veios de terra.
+# Troca de paleta de wall, por tools/art/mine.py.
+paleta
+a #1b1926
+b #3b2530
+usa wall

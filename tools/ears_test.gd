@@ -181,10 +181,11 @@ func _check_logic() -> void:
 	var spring := Item.bit(Item.Id.SPRING)
 	_expect("lógica: com as orelhas no baú, vence", logic.is_beatable(data.items, spring))
 	_expect("lógica: sem as orelhas, o buraco fecha", not logic.is_beatable({}, spring))
-	# A guia: estaca ao leste da faixa de buracos da sala 0.
+	# A guia: estaca ao leste da faixa de buracos da sala 0, com a casa de
+	# chão diante dela, onde o puxão deixa o Giorgino.
 	var rows: Array = data.rows.duplicate()
 	var row: String = rows[5]
-	rows[5] = row.substr(0, 12) + "+" + row.substr(13)
+	rows[5] = row.substr(0, 13) + "+" + row.substr(14)
 	data.rows = rows
 	logic = ChapterLogic.new(data)
 	var leash := {"A": Item.Id.LEASH}

@@ -178,11 +178,11 @@ func _check_block() -> void:
 	)
 
 
-## A grade verde em (50, 4), a placa em (53, 6) e a estaca em (55, 4). Com a
-## grade aberta, a guia lançada de 7 casas puxa o Giorgino por ela. Com a
-## grade fechada, a guia bate nela e volta.
+## A grade verde em (50, 4), a placa em (46, 6), do lado de quem lança, e a
+## estaca em (55, 4). Com a grade aberta, a guia lançada de 7 casas puxa o
+## Giorgino por ela. Com a grade fechada, a guia bate nela e volta.
 func _check_timed_gate() -> void:
-	await _go(Vector2i(53, 6), Vector2.RIGHT)
+	await _go(Vector2i(46, 6), Vector2.RIGHT)
 	_expect("grade: a placa abre a grade verde", _gate_open(Vector2i(50, 4)))
 	await _go(Vector2i(48, 4), Vector2.RIGHT)
 	var frames := await _throw()

@@ -12,6 +12,9 @@ extends RefCounted
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
 ##   cantos, musgo e ossos.
+## - Mina: a dungeon 7, a Mina Funda (2026-12-04), chão de terra escura e
+##   parede de rocha, com lanternas de mineiro, vigas de madeira escorando o
+##   teto, cristais de minério, vagonetes, trilhos largados e cascalho.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -41,6 +44,12 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const MINE_LANTERN := preload("res://art/mine_lantern.svg")
+const MINE_BEAM := preload("res://art/mine_beam.svg")
+const MINE_ORE := preload("res://art/mine_ore.svg")
+const MINE_CART := preload("res://art/mine_cart.svg")
+const MINE_RAILS := preload("res://art/mine_rails.svg")
+const MINE_GRAVEL := preload("res://art/mine_gravel.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
@@ -101,11 +110,14 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return ice()
 		3:
 			return moss()
+		# A Mina Funda: o número final do capítulo e o da dungeon de teste.
+		7, -11:
+			return mine()
 		_:
 			return stone()
 
 
-## Tema pelo nome usado nos dados: "stone", "castle", "ice" ou "moss".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "mine".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -114,6 +126,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return ice()
 		"moss":
 			return moss()
+		"mine":
+			return mine()
 		_:
 			return stone()
 
@@ -167,6 +181,21 @@ static func moss() -> DungeonTheme:
 	theme.overlay = MOSS_PATCH
 	theme.overlay_chance = 12
 	theme.cobweb = COBWEB
+	return theme
+
+
+static func mine() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "mine"
+	theme.load_tiles("_mine")
+	theme.sconce = MINE_LANTERN
+	theme.sconce_spacing = 6
+	theme.hangings.assign([MINE_BEAM])
+	theme.hanging_chance = 26
+	theme.floor_props.assign([MINE_ORE, MINE_CART, MINE_RAILS, MINE_ORE])
+	theme.floor_prop_chance = 8
+	theme.overlay = MINE_GRAVEL
+	theme.overlay_chance = 14
 	return theme
 
 

@@ -7,8 +7,11 @@ class_name LeashBenchData
 ##    voltar sem prender em nada.
 ## 1. O bloco pesado no trilho até o interruptor da grade.
 ## 2. A grade verde de tempo, com a estaca do outro lado, na mesma linha, a 7
-##    casas de onde o Giorgino lança. A placa fica do lado da estaca: sem a
-##    guia, não se chega lá. É o que o conferidor testa com a regra da guia.
+##    casas de onde o Giorgino lança. A placa fica do lado de quem lança, a
+##    duas casas: pisada, abre a grade por alguns segundos, e a guia puxa o
+##    Giorgino pela grade aberta. A placa do lado da estaca serve à volta:
+##    sozinha, ela não deixava a grade abrir para quem chega (2026-12-04,
+##    dungeon 7).
 ##
 ## Confira com: python3 tools/check_chapter.py tools/bench/leash_bench_data.gd
 
@@ -20,7 +23,7 @@ const MAP := [
 	"#..............+...##.................###.........#........#",
 	"#..@..................................g...........k....+...#",
 	"#.....................................g...........#.....?..#",
-	"#..................##.................###.........#..;.....#",
+	"#..................##.................###.....;...#..;.....#",
 	"#..................##..................##.........#........#",
 	"#..................##..................##.........#........#",
 	"############################################################",

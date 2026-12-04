@@ -1,0 +1,7 @@
+# Chão alto da mina, variação 1: laje de pedra.
+# Troca de paleta de high_floor, por tools/art/mine.py.
+paleta
+a #a9aac2
+b #55526f
+c #7c7b99
+usa high_floor

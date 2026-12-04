@@ -39,6 +39,8 @@ const BOSSES := {
 	"&": preload("res://enemies/sentinel.tscn"),
 	"%": preload("res://enemies/elder_guardian.tscn"),
 	"$": preload("res://enemies/colossus.tscn"),
+	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
+	"Ⓣ": preload("res://enemies/drill_mole.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada
