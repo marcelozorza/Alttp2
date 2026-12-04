@@ -1,0 +1,11 @@
+# Buraco com chão ao norte, no canil: beira de tábua e terra. Gerado por tools/art/kennel.py.
+paleta
+g #b9824e
+o #1e181e
+c #8a5a3c
+b #5c4232
+a #3b2530
+s #2a2329
+k #0e0b0d
+d #1b1926
+usa hole_face

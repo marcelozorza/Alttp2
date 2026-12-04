@@ -1,0 +1,43 @@
+# Face lateral da parede do canil. Os 24 pixels da direita são a face.
+paleta
+a #2a2329
+b #c85a1e
+c #f08c2e
+d #3a3750
+e #7c7b99
+f #55526f
+g #1e181e
+h #3b2530
+pixels
+aaaaaaaabcdddddddefffffddddddddg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcbbbbbfdefffffdefffffdg
+aaaaaahhbcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffddddddddefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcdddddddefffffddddddddg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcbbbbbbbefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffddddddddefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaahhaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg
+aaaaaaaabcefffffdefffffdefffffdg

@@ -12,6 +12,9 @@ extends RefCounted
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
 ##   cantos, musgo e ossos.
+## - Canil: a dungeon 4, o canil abandonado, pedra e ferrugem, com chão de
+##   tábuas gastas, grades de canil e correntes nas paredes, tigelas e ossos
+##   pelo chão (2026-12-04).
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -41,6 +44,9 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const KENNEL_BARS := preload("res://art/kennel_bars.svg")
+const CHAIN := preload("res://art/chain.svg")
+const DOG_BOWL := preload("res://art/dog_bowl.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
@@ -101,11 +107,15 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return ice()
 		3:
 			return moss()
+		# O canil, dungeon 4, e a dungeon de teste -8 enquanto não entra no mundo.
+		4, -8:
+			return kennel()
 		_:
 			return stone()
 
 
-## Tema pelo nome usado nos dados: "stone", "castle", "ice" ou "moss".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou
+## "kennel".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -114,6 +124,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return ice()
 		"moss":
 			return moss()
+		"kennel":
+			return kennel()
 		_:
 			return stone()
 
@@ -167,6 +179,21 @@ static func moss() -> DungeonTheme:
 	theme.overlay = MOSS_PATCH
 	theme.overlay_chance = 12
 	theme.cobweb = COBWEB
+	return theme
+
+
+static func kennel() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "kennel"
+	theme.load_tiles("_kennel")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 7
+	theme.hangings.assign([KENNEL_BARS, CHAIN, CHAIN])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([DOG_BOWL, BONES_PILE, BONES_PILE])
+	theme.floor_prop_chance = 7
 	return theme
 
 
