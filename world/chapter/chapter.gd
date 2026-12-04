@@ -102,6 +102,8 @@ var _obstacle_by_slot := {}
 ## o bloqueio de cada casa.
 var _obstacle_by_cell := {}
 var _builder: MechanismBuilder
+## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
+var _holes: HoleField
 
 @onready var _map_view: MapView = $MapView
 @onready var _walls: StaticBody2D = $Walls
@@ -128,6 +130,9 @@ func _ready() -> void:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
 	_map_view.refresh()
 	MapWalls.build(map, _walls)
+	_holes = HoleField.build(map, rooms)
+	if _holes:
+		_switches.add_child(_holes)
 	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
 	if _keeps_progress():
@@ -344,6 +349,8 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
+	elif character == MapLegend.HOLE:
+		pass
 	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
@@ -356,6 +363,8 @@ func _add_boss(scene: PackedScene, cell: Vector2i) -> void:
 	boss.arena = rooms.interior(room)
 	boss.defeated.connect(_on_boss_defeated.bind(room))
 	_objects.add_child(boss)
+	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
+	boss.collision_mask |= Layers.HOLE
 	boss.set_active(false)
 	rooms.register(boss, cell)
 
@@ -453,7 +462,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	mechanisms.enemy_died(room)
 	if rooms.mark_cleared_by(enemy):
 		mechanisms.room_cleared(room)
-	if not _drops_bone():
+	if enemy.fell_in_hole or not _drops_bone():
 		return
 	var bone := BONE_DROP_SCENE.instantiate() as BoneDrop
 	bone.position = enemy.global_position

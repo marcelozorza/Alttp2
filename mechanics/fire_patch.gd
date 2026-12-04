@@ -1,9 +1,10 @@
 class_name FirePatch
 extends Node2D
 ## Chama no chão deixada pelo rastro (mechanics/trail.gd). Fica alguns segundos,
-## fere o personagem que pisa nela e some. Pular por cima não fere. Fica com
-## os efeitos do chão, que somem ao trocar de sala. O sopro da ventarola
-## (items/hand_fan.gd) apaga na hora (extinguish). Arte provisória.
+## fere o personagem que pisa nela e some. Pular por cima ou flutuar com as
+## orelhas de voo não fere. Fica com os efeitos do chão, que somem ao trocar
+## de sala. O sopro da ventarola (items/hand_fan.gd) apaga na hora
+## (extinguish). Arte provisória.
 
 const LIFE_TICKS := 170
 const RADIUS := 13.0
@@ -34,7 +35,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	queue_redraw()
 	var player := get_tree().get_first_node_in_group("player") as Player
-	if not player or player.is_airborne():
+	if not player or player.is_floating():
 		return
 	if player.global_position.distance_to(global_position) <= RADIUS:
 		player.take_hit(DAMAGE, Vector2.ZERO, Hit.Kind.FIRE)

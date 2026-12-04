@@ -2,8 +2,8 @@ class_name TimedPlate
 extends Area2D
 ## Placa de pressão com tempo. Pisada, fica ligada por hold_time segundos e
 ## abre as portas verdes da sala enquanto isso: é preciso correr para pegar
-## a porta aberta. O anel em volta mostra o tempo que resta. Pular por cima
-## não a liga. Arte provisória.
+## a porta aberta. O anel em volta mostra o tempo que resta. Pular ou
+## flutuar por cima não a liga. Arte provisória.
 ##
 ## A origem fica no centro da casa, na camada dos interruptores.
 
@@ -33,7 +33,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	for body: Node2D in get_overlapping_bodies():
 		var player := body as Player
-		if player and not player.is_airborne():
+		if player and not player.is_floating():
 			_press_tick = Clock.tick
 	var now_active := Clock.tick - _press_tick < GameMath.ticks(hold_time)
 	if now_active != active:

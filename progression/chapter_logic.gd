@@ -16,6 +16,11 @@ extends RefCounted
 ## interruptor dela é alcançada. Um baú conta como alcançado se alguma casa
 ## vizinha for alcançada.
 ##
+## O buraco (",", 2026-12-04) forma regiões próprias, que passam com as
+## orelhas de voo. Uma linha reta de casas de buraco entre uma casa de chão e
+## uma estaca ("+", sólida) passa com a guia retrátil, só na direção da
+## estaca, e chega às casas livres em volta dela que não são buraco.
+##
 ## Numa visita à dungeon, cada chave pequena pode ser gasta em qualquer porta
 ## alcançada, e a ordem importa. A lógica percorre todas as ordens: um estado
 ## é o conjunto de portas abertas, e os estados sem saída, em que não sobra
@@ -26,6 +31,8 @@ extends RefCounted
 ## obrigar a sair e voltar.
 
 const NO_NODE := -1
+const HOLE := ","
+const STAKE := "+"
 const ROOM_TILES := ChapterRooms.ROOM_TILES
 
 var map: ChapterMap
@@ -208,6 +215,8 @@ func _can_pass(edge: Array, tools: int, opened: Dictionary, reached: Dictionary)
 func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dictionary) -> bool:
 	if slot == "":
 		return true
+	if slot == HOLE:
+		return Item.has(tools, Item.Id.EARS)
 	var passes := false
 	match map.block_type(slot):
 		ChapterMap.Block.GATE:
@@ -251,7 +260,9 @@ func _state_key(opened: Dictionary) -> String:
 ## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau.
 func _is_space(cell: Vector2i) -> bool:
 	var character := map.tile(cell)
-	if character == "#" or character == " " or ChapterMap.is_location(character):
+	if character == "#" or character == " " or character == STAKE:
+		return false
+	if ChapterMap.is_location(character):
 		return false
 	return not _is_ledge(cell)
 
@@ -261,10 +272,11 @@ func _is_ledge(cell: Vector2i) -> bool:
 	return kind == ChapterMap.Block.LEDGE or kind == ChapterMap.Block.TALL_LEDGE
 
 
-## Vaga da casa, ou "" para chão livre.
+## Vaga da casa, ou "" para chão livre. O buraco conta como uma vaga própria,
+## para as casas de buraco formarem regiões à parte.
 func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
-	return character if ChapterMap.is_slot(character) else ""
+	return character if ChapterMap.is_slot(character) or character == HOLE else ""
 
 
 ## Sala de uma casa, em unidades de tela: a sala maior que contém a tela, ou
@@ -310,14 +322,17 @@ func _build_graph() -> void:
 			_flood(cell, _node_slot.size())
 			_node_slot.append(_slot_of(cell))
 	_find_gate_sources()
+	var pulls := _leash_pulls()
 	var known := {}
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell := Vector2i(x, y)
 			if not _node_of.has(cell):
 				continue
+			var targets: Array = pulls.get(cell, []).duplicate()
 			for step: Vector2i in ChapterMap.STEPS:
-				var target := _step_target(cell, step)
+				targets.append(_step_target(cell, step))
+			for target: Array in targets:
 				if target.is_empty():
 					continue
 				var from: int = _node_of[cell]
@@ -348,6 +363,36 @@ func _build_graph() -> void:
 			_location_nodes[character] = nodes
 	_locations.assign(_location_nodes.keys())
 	_locations.sort()
+
+
+## Puxões da guia retrátil, pela casa de chão de onde saem: de uma casa de
+## chão, por uma linha reta de casas de buraco, até uma estaca. Cada puxão
+## chega a uma casa livre em volta da estaca que não é buraco, e exige a guia.
+func _leash_pulls() -> Dictionary:
+	var pulls := {}
+	for y: int in map.height:
+		for x: int in map.width:
+			var stake := Vector2i(x, y)
+			if map.tile(stake) != STAKE:
+				continue
+			var landing: Array[Vector2i] = []
+			for step: Vector2i in ChapterMap.STEPS:
+				var next := stake + step
+				if _node_of.has(next) and map.tile(next) != HOLE:
+					landing.append(next)
+			for step: Vector2i in ChapterMap.STEPS:
+				var cell := stake - step
+				var holes := 0
+				while map.tile(cell) == HOLE:
+					holes += 1
+					cell -= step
+				if holes == 0 or not _node_of.has(cell) or _slot_of(cell) != "":
+					continue
+				var list: Array = pulls.get(cell, [])
+				for next: Vector2i in landing:
+					list.append([next, Item.bit(Item.Id.LEASH)])
+				pulls[cell] = list
+	return pulls
 
 
 ## Marca a região que começa em first: casas livres vizinhas com a mesma vaga.

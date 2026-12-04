@@ -41,6 +41,8 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+## Fundo do buraco, igual em todos os temas.
+const HOLE := preload("res://art/hole.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
 const TORCH_FLAME_OFFSET := Vector2(0.0, -10.0)
 
@@ -55,6 +57,9 @@ var wall: Texture2D
 ## Face de frente, com o chão ao sul, e face lateral, com o chão a leste.
 var wall_face: Texture2D
 var wall_side: Texture2D
+## Casa de buraco com chão ao norte: a face de terra no alto e o fundo preto.
+## As casas de buraco com outro buraco ao norte usam só o fundo (HOLE).
+var hole_face: Texture2D
 ## Tocha ou candelabro na face da parede. Nulo, sem arandela.
 var sconce: Texture2D
 ## Quadros da chama da tocha, desenhados sobre a arandela. Vazio, sem chama.
@@ -165,7 +170,7 @@ static func moss() -> DungeonTheme:
 	return theme
 
 
-## Carrega os nove tiles com o sufixo do tema ("" para a pedra).
+## Carrega os dez tiles com o sufixo do tema ("" para a pedra).
 func load_tiles(suffix: String) -> void:
 	floor_tile = load("res://art/floor%s.svg" % suffix)
 	floor_alt = load("res://art/floor_alt%s.svg" % suffix)
@@ -176,6 +181,7 @@ func load_tiles(suffix: String) -> void:
 	wall = load("res://art/wall%s.svg" % suffix)
 	wall_face = load("res://art/wall_face%s.svg" % suffix)
 	wall_side = load("res://art/wall_side%s.svg" % suffix)
+	hole_face = load("res://art/hole_face%s.svg" % suffix)
 
 
 ## Tile de chão pelo nível e pela alternância do tabuleiro.

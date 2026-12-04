@@ -159,6 +159,8 @@ const LUNGE_FRAME_TICKS := 4
 @export_range(0.0, 10.0, 0.1) var first_throw_delay := 1.0
 
 var health := 0
+## Morreu caindo num buraco, e não deixa ossinho.
+var fell_in_hole := false
 
 var _state := State.IDLE
 var _state_tick := 0
@@ -281,6 +283,7 @@ func is_stunned() -> bool:
 ## Volta ao ponto inicial, com a vida cheia e parado.
 func reset() -> void:
 	queue_redraw()
+	fell_in_hole = false
 	health = max_health
 	global_position = _home
 	velocity = Vector2.ZERO
@@ -288,6 +291,16 @@ func reset() -> void:
 	_base.set_deferred("disabled", false)
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
 	_enter(State.IDLE)
+
+
+## Cai num buraco (world/hole_field.gd): morre na hora, e fell_in_hole diz
+## ao capítulo que não deixa ossinho.
+func fall_into_hole() -> void:
+	if _state == State.DEAD:
+		return
+	fell_in_hole = true
+	Sfx.play(&"fall")
+	_die()
 
 
 ## Derrotado, à espera de reaparecer ou de a sala ser reposta.

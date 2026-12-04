@@ -44,6 +44,8 @@ const FLOOR_COLORS: Array[Color] = [
 	Color(0.92, 0.9, 0.8, 1.0),
 ]
 const WALL_COLOR := Color(0.2, 0.2, 0.26, 1.0)
+## Buraco no chão (world/hole_field.gd).
+const HOLE_COLOR := Color(0.03, 0.02, 0.04, 1.0)
 const UNSEEN_COLOR := Color(0.3, 0.29, 0.34, 1.0)
 const UNSEEN_EDGE := Color(0.17, 0.16, 0.2, 1.0)
 const CHEST_COLOR := Color(0.88, 0.63, 0.13, 1.0)
@@ -323,6 +325,8 @@ static func _cell_color(chapter: Chapter, map: ChapterMap, cell: Vector2i) -> Co
 		return NOTHING
 	if character == "#":
 		return WALL_COLOR
+	if character == MapLegend.HOLE:
+		return HOLE_COLOR
 	if ChapterMap.is_slot(character) and not chapter.block_cleared(character, cell):
 		match map.block_type(character):
 			ChapterMap.Block.CRACKED:

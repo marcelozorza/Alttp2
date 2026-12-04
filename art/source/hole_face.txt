@@ -1,0 +1,43 @@
+# Buraco com chão ao norte: beira, face de terra e fundo. Gerado por tools/art/hole.py.
+paleta
+g #a9aac2
+o #1e181e
+c #7c7b99
+b #55526f
+a #3a3750
+s #262335
+k #0e0b0d
+d #1b1926
+pixels
+gggggggggggggggggggggggggggggggg
+oooooooooooooooooooooooooooooooo
+ccccccccbccccccccccccbcccccccccc
+ccccccccccccccccccccccccbccccccc
+ccccccccccccccbccccccccccccccccc
+bbbbbbbbbbabbbbbbbbcbbbbbbbbccbb
+bcabbbabbbbbbbbbbbbbbbbbabbbbabb
+bbbbbbbbbbbbbbbbbbbaabbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaasaaaaaaaaaaaaaaaaaaaaaaaaasaa
+saaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaababaaaaaaaaaaaaaaaaaaaaaas
+aasaaabaaaaasaaaaaaaaaaaabaabaaa
+ssassassassassassassassassassass
+sassassassassassassassassassassa
+kkkkkkkkkkkkkkkkkkkkkkkdkdkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkdkkkkkdkkkkdkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkdkkkk
+kkkkkkkkkkkkkkkkkkkkkkkdkkkkkkkk
+kkkkkkdkkkkkkkkkkkkkkkkkkkkddkkk
+kkkkdkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkd
+kkkkkdkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkdkkkkkkkkkkkdkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkdkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkdkkkkdkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkdkkkkkkkkkkkkkkk

@@ -7,7 +7,11 @@ class_name Layers
 ## nunca AIR, e o personagem no ar vê só SCENERY: assim ele passa por cima
 ## dos inimigos, e só deles (pedido de Marcelo em 2026-11-07). Os chefes veem
 ## as três camadas, porque ninguém pula por cima de um chefe.
+##
+## HOLE são as casas de buraco (world/hole_field.gd), que só os chefes veem:
+## eles nunca entram num buraco, e os outros caem nele.
 
 const SCENERY := 1
 const ENEMY := 2
 const AIR := 4
+const HOLE := 8

@@ -21,6 +21,13 @@ alturas fecham. O chão tem três níveis, "." o comum, ":" o alto e "^" o mais
 alto. Casas vizinhas sem uma face de degrau entre elas precisam estar no
 mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois.
 
+O buraco (",", 2026-12-04) fica num nível de chão: ele entra na conta das
+alturas como o chão, então só liga regiões do mesmo nível. As casas de
+buraco formam regiões próprias, que se atravessam com as orelhas de voo
+(EARS). Uma linha reta de casas de buraco entre uma casa de chão e uma estaca
+("+", sólida, da guia retrátil) também se atravessa com a guia (LEASH), só
+na direção da estaca, chegando ao chão em volta dela.
+
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
 casa por casa. As casas livres ligadas entre si viram uma região, e cada
 bloqueio vira uma região própria. A lógica anda pelo grafo dessas regiões.
@@ -90,6 +97,10 @@ ROOM_NEEDS = {
     "EYE_DOOR": "◎",
 }
 PLATE = ";"
+# Buraco no chão e estaca da guia retrátil (2026-12-04).
+HOLE = ","
+STAKE = "+"
+SOLID = "# " + STAKE
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 
 
@@ -180,17 +191,21 @@ class Map:
 
     def is_space(self, cell):
         character = self.tile(cell)
-        if character in "# " or character in LOCATIONS:
+        if character in SOLID or character in LOCATIONS:
             return False
         return not self.is_ledge(cell)
 
     def slot_of(self, cell):
+        """Vaga da casa, ou "" no chão livre. O buraco conta como uma vaga
+        própria, para as casas de buraco formarem regiões à parte."""
         character = self.tile(cell)
-        return character if character in SLOTS else ""
+        return character if character in SLOTS or character == HOLE else ""
 
     def can_enter_slot(self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None):
         if slot == "":
             return True
+        if slot == HOLE:
+            return bool(tools & bit("EARS"))
         kind = self.blocks.get(slot)
         if kind == "GATE":
             # A grade abre de vez quando o jogador chega ao interruptor dela,
@@ -293,12 +308,10 @@ class Map:
                         frontier.append(n)
         self.find_gate_sources()
         self.find_plate_sources()
+        self.find_leash_pulls()
         edges = set()
         for cell, node in self.node_of.items():
-            for step in STEPS:
-                target = self.step_target(cell, step)
-                if target is None:
-                    continue
+            for target in self.targets(cell):
                 to = self.node_of[target[0]]
                 if to != node:
                     edges.add((node, to, target[1]))
@@ -312,6 +325,38 @@ class Map:
                         for dx, dy in STEPS
                         if (x + dx, y + dy) in self.node_of
                     ]
+
+    def targets(self, cell):
+        """Passos que saem da casa: os quatro vizinhos e, com a guia, o
+        puxão até a estaca."""
+        found = []
+        for step in STEPS:
+            target = self.step_target(cell, step)
+            if target is not None:
+                found.append(target)
+        return found + self.leash_pulls.get(cell, [])
+
+    def find_leash_pulls(self):
+        """Puxões da guia: de uma casa de chão, por uma linha reta de casas de
+        buraco, até uma estaca. O puxão chega às casas livres em volta da
+        estaca que não são buraco, e exige a guia."""
+        self.leash_pulls = {}
+        for stake in self.cells_of(STAKE):
+            landing = []
+            for dx, dy in STEPS:
+                n = (stake[0] + dx, stake[1] + dy)
+                if n in self.node_of and self.tile(n) != HOLE:
+                    landing.append(n)
+            for dx, dy in STEPS:
+                cell = (stake[0] - dx, stake[1] - dy)
+                holes = 0
+                while self.tile(cell) == HOLE:
+                    holes += 1
+                    cell = (cell[0] - dx, cell[1] - dy)
+                if not holes or cell not in self.node_of or self.slot_of(cell):
+                    continue
+                pulls = self.leash_pulls.setdefault(cell, [])
+                pulls += [(n, bit("LEASH")) for n in landing]
 
     def find_plate_sources(self):
         """Para cada grade verde, as regiões das placas da sala dela."""
@@ -412,9 +457,8 @@ class Map:
         while True:
             while frontier:
                 cell = frontier.pop()
-                for step in STEPS:
-                    target = self.step_target(cell, step)
-                    if target is None or target[0] in reached:
+                for target in self.targets(cell):
+                    if target[0] in reached:
                         continue
                     if target[1] and not tools & target[1]:
                         continue
@@ -542,7 +586,7 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
         errors.append("altura do mapa não é múltipla de %d" % ROOM_H)
     counts = Counter("".join(m.rows))
     for character in counts:
-        allowed = "# " + FLOORS + LOCATIONS + SLOTS + ACTORS
+        allowed = SOLID + HOLE + FLOORS + LOCATIONS + SLOTS + ACTORS
         if character not in allowed:
             errors.append("caractere desconhecido %r" % character)
     if counts["@"] != 1:
@@ -651,7 +695,7 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
                 # aí o nível fica a cargo de check_heights.
                 if above in FLOORS and LEVELS[above] < LEDGES[kind]:
                     errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, min(ys))))
-                elif above not in FLOORS and above not in ACTORS:
+                elif above not in FLOORS and above not in ACTORS and above != HOLE:
                     errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, min(ys))))
                 if below in "# " or below in SLOTS or below in LOCATIONS:
                     errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, max(ys))))
@@ -745,7 +789,7 @@ def check_heights(m, errors):
     for y, row in enumerate(m.rows):
         for x, character in enumerate(row):
             cell = (x, y)
-            if character in "# " or m.is_ledge(cell) or cell in component:
+            if character in SOLID or m.is_ledge(cell) or cell in component:
                 continue
             index = len(levels)
             found = set()
@@ -757,7 +801,7 @@ def check_heights(m, errors):
                     found.add(LEVELS[m.tile(c)])
                 for dx, dy in STEPS:
                     n = (c[0] + dx, c[1] + dy)
-                    if n in component or m.tile(n) in "# " or m.is_ledge(n):
+                    if n in component or m.tile(n) in SOLID or m.is_ledge(n):
                         continue
                     component[n] = index
                     frontier.append(n)

@@ -47,19 +47,17 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 	echo "FALHOU: o teste dos mecanismos acusou erro"
 	exit 1
 fi
-# O osso bumerangue tem um teste próprio, na bancada dele
-# (tools/boomerang_test.gd).
-BONE="$(mktemp)"
-"$GODOT" --headless --fixed-fps 60 --path . res://tools/boomerang_test.tscn 2>&1 | tee "$BONE"
-if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$BONE" || ! grep -q "^BUMERANGUE: .* 0 falhas" "$BONE"; then
-	echo "FALHOU: o teste do osso bumerangue acusou erro"
-	exit 1
-fi
-# A ventarola tem um teste próprio, na bancada dela (tools/fan_test.gd).
-FAN="$(mktemp)"
-"$GODOT" --headless --fixed-fps 60 --path . res://tools/fan_test.tscn 2>&1 | tee "$FAN"
-if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$FAN" || ! grep -q "^VENTAROLA: .* 0 falhas" "$FAN"; then
-	echo "FALHOU: o teste da ventarola acusou erro"
-	exit 1
-fi
+# Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
+# bumerangue, a ventarola, as orelhas de voo com o buraco e a guia retrátil.
+# Cada um termina com uma linha "NOME: N conferências, 0 falhas".
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA; do
+	SCENE="${TEST%%:*}"
+	NAME="${TEST##*:}"
+	OUT="$(mktemp)"
+	"$GODOT" --headless --fixed-fps 60 --path . "res://tools/${SCENE}_test.tscn" 2>&1 | tee "$OUT"
+	if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$OUT" || ! grep -q "^${NAME}: .* 0 falhas" "$OUT"; then
+		echo "FALHOU: o teste ${SCENE}_test acusou erro"
+		exit 1
+	fi
+done
 echo "Teste de fumaça sem erros."

@@ -26,6 +26,9 @@ const SOUNDS := {
 	&"jump_strong": [-5.0, 0.03],
 	&"land": [-12.0, 0.08],
 	&"ledge_drop": [-12.0, 0.05],
+	&"fall": [-8.0, 0.0],
+	# Orelhas de voo
+	&"ears_flap": [-10.0, 0.03],
 	# Espada
 	&"sword_swing": [-14.0, 0.06],
 	# O golpe carregado é o mesmo som da estocada, mais grave e 30% mais alto
