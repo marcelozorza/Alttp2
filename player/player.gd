@@ -598,6 +598,34 @@ func _use_item(id: int) -> void:
 			_place_bomb()
 		Item.Id.SPRING:
 			_jump()
+		Item.Id.BOOMERANG:
+			_throw_boomerang()
+		Item.Id.FAN:
+			_use_fan()
+		Item.Id.EARS:
+			_flap_ears()
+		Item.Id.LEASH:
+			_throw_leash()
+
+
+## Osso bumerangue (items/boomerang.gd). A preencher.
+func _throw_boomerang() -> void:
+	pass
+
+
+## Ventarola (items/fan.gd). A preencher.
+func _use_fan() -> void:
+	pass
+
+
+## Orelhas de voo, a levitação por ritmo. A preencher.
+func _flap_ears() -> void:
+	pass
+
+
+## Guia retrátil (items/leash.gd). A preencher.
+func _throw_leash() -> void:
+	pass
 
 
 func _jump() -> void:

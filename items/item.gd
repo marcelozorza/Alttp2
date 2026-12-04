@@ -41,10 +41,21 @@ enum Id {
 	BOSS_KEY,
 	STRONG_BOMB,
 	STRONG_SWORD,
+	BOOMERANG,
+	FAN,
+	EARS,
+	LEASH,
+	FUSION,
 }
 
-## Ferramentas, cada uma no seu botão.
-const TOOLS := [Id.BOMB, Id.FIRE, Id.SPRING]
+## Os itens novos de 2026-12-04 (documento de design "itens, combinações e
+## cinco dungeons novas"): o osso bumerangue, a ventarola, as orelhas de voo
+## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
+## liga as combinações de dois botões. Ficam no fim da lista, como as outras
+## melhorias, porque o número de cada item é o bit dele.
+
+## Ferramentas que vão para um botão pelo menu de itens.
+const TOOLS := [Id.BOMB, Id.FIRE, Id.SPRING, Id.BOOMERANG, Id.FAN, Id.EARS, Id.LEASH]
 ## Itens que ficam para sempre e entram na lógica como bits: as ferramentas,
 ## as melhorias e a chave grande.
 const PERMANENT := [
@@ -56,6 +67,11 @@ const PERMANENT := [
 	Id.BOSS_KEY,
 	Id.STRONG_BOMB,
 	Id.STRONG_SWORD,
+	Id.BOOMERANG,
+	Id.FAN,
+	Id.EARS,
+	Id.LEASH,
+	Id.FUSION,
 ]
 ## Cada melhoria e a ferramenta que ela melhora.
 const UPGRADES := {Id.STRONG_FIRE: Id.FIRE, Id.STRONG_SPRING: Id.SPRING, Id.STRONG_BOMB: Id.BOMB}

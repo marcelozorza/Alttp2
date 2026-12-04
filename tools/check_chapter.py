@@ -64,13 +64,15 @@ LEVELS = {".": 0, ":": 1, "^": 2}
 STEPS = [(0, -1), (0, 1), (-1, 0), (1, 0)]
 UP, DOWN = (0, -1), (0, 1)
 # A ordem de Item.Id em items/item.gd.
-ITEM_IDS = ["NONE", "BOMB", "FIRE", "SPRING", "STRONG_FIRE", "STRONG_SPRING", "HEART", "KEY", "BOSS_KEY", "STRONG_BOMB", "STRONG_SWORD"]
-PERMANENT = ["BOMB", "FIRE", "SPRING", "STRONG_FIRE", "STRONG_SPRING", "BOSS_KEY", "STRONG_BOMB", "STRONG_SWORD"]
+ITEM_IDS = ["NONE", "BOMB", "FIRE", "SPRING", "STRONG_FIRE", "STRONG_SPRING", "HEART", "KEY", "BOSS_KEY", "STRONG_BOMB", "STRONG_SWORD", "BOOMERANG", "FAN", "EARS", "LEASH", "FUSION"]
+PERMANENT = ["BOMB", "FIRE", "SPRING", "STRONG_FIRE", "STRONG_SPRING", "BOSS_KEY", "STRONG_BOMB", "STRONG_SWORD", "BOOMERANG", "FAN", "EARS", "LEASH", "FUSION"]
 BLOCK_TYPES = ["CRACKED", "ICE", "LEDGE", "LOCKED", "BOSS_DOOR", "THICK_ICE", "TALL_LEDGE", "GATE", "BOARDED"]
 # Portas de mecanismo (mechanics/). Nelas o mesmo caractere serve a vários
 # bloqueios separados, um por grupo de casas vizinhas, como ChapterMap.SHARED.
 MECH_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT", "TORCH_DOOR", "TIMED_GATE"]
 BLOCK_TYPES += MECH_TYPES
+# Bloqueios dos itens novos de 2026-12-04, na ordem de ChapterMap.Block.
+BLOCK_TYPES += ["FIRE_WALL", "PINWHEEL_DOOR", "EYE_DOOR", "IRON_WALL", "ETERNAL_ICE"]
 # Portas de mecanismo que a sala resolve sozinha, sem ferramenta: a porta da
 # arena e as barreiras do cristal. O chão de gelo entra como chão comum.
 FREE_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT"]
@@ -772,13 +774,19 @@ def check_heights(m, errors):
 def check_logic(m, items, goal, goal_mask, errors):
     start = m.find("@")
     start_node = m.node_of[start]
-    permanent_bits = [bit(t) for t in PERMANENT]
+    # Só as ferramentas que o capítulo dá, ou com que o personagem chega,
+    # mudam o alcance. Testar as outras só multiplicaria as combinações
+    # (com os itens novos de 2026-12-04 eram 2 elevado a 13).
+    found = set(items.values())
+    found |= {UPGRADES[t] for t in found if t in UPGRADES}
+    relevant = [t for t in PERMANENT if t in found or m.starting & bit(t)]
+    permanent_bits = [bit(t) for t in relevant]
     # Para toda combinação de ferramentas e portas abertas: o grafo concorda
     # com o alcance casa por casa, e de toda casa alcançável dá para voltar ao
     # início, ou seja, nada prende o jogador.
     trap_found = False
     tested = set()
-    for count in range(len(PERMANENT) + 1):
+    for count in range(len(relevant) + 1):
         for combo in itertools.combinations(permanent_bits, count):
             tools = sum(combo) | m.starting
             if tools in tested:

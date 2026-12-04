@@ -15,18 +15,19 @@ const SLOTS: Array[StringName] = [&"item_y", &"item_x", &"item_a"]
 ## Nome de cada botão no controle de SNES.
 const SLOT_NAMES := {&"item_y": "Y", &"item_x": "X", &"item_a": "A"}
 const DEFAULT := {&"item_y": Item.Id.FIRE, &"item_x": Item.Id.BOMB, &"item_a": Item.Id.SPRING}
-## Casas da grade do menu, na ordem de leitura. NONE é uma casa reservada a um
-## item que ainda não existe no jogo, e aparece vazia.
+## Casas da grade do menu, na ordem de leitura.
 const GRID: Array[int] = [
 	Item.Id.BOMB,
 	Item.Id.FIRE,
 	Item.Id.SPRING,
-	Item.Id.NONE,
-	Item.Id.NONE,
-	Item.Id.NONE,
-	Item.Id.NONE,
-	Item.Id.NONE,
+	Item.Id.BOOMERANG,
+	Item.Id.FAN,
+	Item.Id.EARS,
+	Item.Id.LEASH,
+	Item.Id.FUSION,
 ]
+## Itens passivos: aparecem na grade, mas não vão para botão.
+const PASSIVE: Array[int] = [Item.Id.FUSION]
 const GRID_COLUMNS := 4
 
 ## Item de cada ação de botão. NONE deixa o botão vazio.

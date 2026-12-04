@@ -26,6 +26,11 @@ const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
 	Item.Id.SPRING: "Mola",
+	Item.Id.BOOMERANG: "Osso bumerangue",
+	Item.Id.FAN: "Ventarola",
+	Item.Id.EARS: "Orelhas de voo",
+	Item.Id.LEASH: "Guia retrátil",
+	Item.Id.FUSION: "Coleira de fusão",
 }
 
 var _canvas: Control
@@ -113,7 +118,7 @@ func _move(step: Vector2i) -> void:
 ## batida.
 func _assign(action: StringName) -> void:
 	var id := _owned(Loadout.GRID[_cursor])
-	if id == Item.Id.NONE:
+	if id == Item.Id.NONE or id in Loadout.PASSIVE:
 		Sfx.play(&"bump")
 		return
 	Loadout.assign(action, id)
