@@ -18,8 +18,8 @@ enum Mode { LOCKED, OPEN, DONE }
 
 ## Fachada de cada dungeon, pelo número do capítulo: a de teste (nenhuma), o
 ## castelo, a geleira, as ruínas, o canil, o moinho, a torre suspensa e a mina
-## (tools/art/world_entrances.py). Um capítulo sem fachada aqui, como o 8 até
-## o castelo final ganhar a dele, fica só com a abertura.
+## e o castelo final (tools/art/world_entrances.py). Um capítulo sem fachada
+## aqui fica só com a abertura.
 const TEXTURES: Array[Texture2D] = [
 	null,
 	preload("res://art/world_entrance_castle.svg"),
@@ -29,6 +29,7 @@ const TEXTURES: Array[Texture2D] = [
 	preload("res://art/world_entrance_windmill.svg"),
 	preload("res://art/world_entrance_sky_tower.svg"),
 	preload("res://art/world_entrance_mine.svg"),
+	preload("res://art/world_entrance_keep.svg"),
 ]
 ## Meio da base da abertura de cada fachada, em pixels do desenho, onde a
 ## grade fica quando a entrada está fechada.
@@ -41,6 +42,7 @@ const DOORWAYS: Array[Vector2] = [
 	Vector2(48.0, 116.0),
 	Vector2(38.0, 110.0),
 	Vector2(44.0, 86.0),
+	Vector2(48.0, 104.0),
 ]
 const GATE_TEXTURE := preload("res://art/gate.svg")
 const RELIC_TEXTURE := preload("res://art/relic_small.svg")

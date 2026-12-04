@@ -106,7 +106,7 @@ ENTRANCES = [
     (5, 68, 35, "world_entrance_windmill", True),
     (6, 30, 13, "world_entrance_sky_tower", True),
     (7, 30, 20, "world_entrance_mine", True),
-    (8, 52, 3, "world_entrance_keep", False),
+    (8, 52, 3, "world_entrance_keep", True),
 ]
 NORTH_ROW = 3
 

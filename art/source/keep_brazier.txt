@@ -1,0 +1,31 @@
+# Braseiro de ferro com brasas, no chão do castelo. tools/art/keep.py.
+paleta
+a #1e181e
+b #c85a1e
+c #f08c2e
+d #f7c53a
+e #fff1a8
+f #55526f
+g #7c7b99
+h #3a3750
+pixels
+......aaaaaa......
+.....abbbbbba.....
+....abbccccbba....
+...abbccdcccbba...
+.aaabbccccecbbaaa.
+afggggggggggggggfa
+affffffffffffffffa
+.ahhhhhhhhhhhhhha.
+.ahhhhhhhhhhhhhha.
+..ahhhhhhhhhhhha..
+..ahhhhhhhhhhha...
+...ahhhhhhhhhha...
+....ahaahhaaha....
+...aha.ahha.aha...
+...aha.ahha.aha...
+..aha..ahha..aha..
+..aha..ahha..aha..
+.aha...ahha...aha.
+.aha....aa....aha.
+..a............a..

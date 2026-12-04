@@ -1,0 +1,46 @@
+# Armadura vazia de guarda, no chão do castelo. tools/art/keep.py.
+paleta
+a #1e181e
+b #9c2338
+c #a9aac2
+d #7c7b99
+e #8a5a3c
+f #262335
+g #55526f
+h #3a3750
+i #5c4232
+pixels
+......abba.....aca..
+......abba.....acca.
+....aaddddaa..accca.
+...addddddddaaccccca
+...addddddddaaccccca
+..addddddddddaaaeaa.
+..adddddddddda.aea..
+..adfffffffffa.aea..
+..addddffdddda.aea..
+...adddffddda..aea..
+...adddffddda..aea..
+..aaaaddddaaaaaaea..
+.agggggggggggggaea..
+.agggggggggggggaea..
+.agggggggggggggaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..adccddddddddaaea..
+..abbbbbbbbbbbaaea..
+..agggggggggggaaea..
+..agggggggggggaaea..
+.agggggggggggggaea..
+.agggggggggggggaea..
+agggggggggggggggea..
+aggghhhggghhhgggea..
+.aaahhhaaahhhaaaea..
+...ahhha.ahhha.aea..
+..aahhhaaahhhaaaea..
+.aiiiiiiiiiiiiiaa...
+.aiiiiiiiiiiiiia....

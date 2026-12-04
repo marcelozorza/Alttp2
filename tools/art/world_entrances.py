@@ -357,12 +357,66 @@ def mine():
     return c
 
 
+def keep():
+    """Portão do castelo final: muralha de pedra cinza-chumbo com duas torres,
+    ameias, estandartes vermelho-escuros e o portão de ferro aberto."""
+    w, h = 96, 104
+    c = Canvas(w, h)
+    # Torres dos lados e o corpo da muralha.
+    for x0 in (4, 68):
+        c.rect(x0, 18, 24, 86, STONE[1])
+        c.rect(x0 + 1, 18, 3, 86, STONE[2])
+        for x in range(x0, x0 + 24, 6):
+            c.rect(x, 12, 4, 6, STONE[1])
+            c.rect(x, 12, 1, 6, STONE[2])
+        c.rect(x0 + 9, 30, 6, 10, VOID)
+        c.ellipse(x0 + 12, 30, 3, 3, VOID)
+    c.rect(26, 38, 44, 66, STONE[0])
+    c.rect(26, 38, 44, 2, STONE[2])
+    for x in range(26, 70, 6):
+        c.rect(x, 32, 4, 6, STONE[0])
+        c.rect(x, 32, 1, 6, STONE[1])
+    # Fiadas de blocos.
+    for y in range(44, 104, 6):
+        for x in range(0, w):
+            if c.get(x, y) in (STONE[0], STONE[1]):
+                c.px(x, y, INK if noise(x, y, 4) < 30 else DARK)
+        for x in range(0, w, 10):
+            ox = x + (5 if (y // 6) % 2 else 0)
+            for yy in range(y, min(y + 6, h)):
+                if c.get(ox, yy) in (STONE[0], STONE[1]):
+                    c.px(ox, yy, DARK)
+    # Estandartes vermelhos nas torres.
+    for x0 in (10, 74):
+        c.rect(x0, 46, 12, 26, RED[0])
+        c.rect(x0 + 1, 46, 10, 24, RED[1])
+        c.rect(x0, 46, 12, 2, STONE[3])
+        c.px(x0 + 5, 72, RED[0])
+        c.px(x0 + 6, 72, RED[0])
+        c.rect(x0 + 4, 54, 4, 4, YELLOW[0])
+        c.rect(x0 + 5, 52, 2, 8, YELLOW[0])
+    # Portão em arco, com a grade de ferro erguida no alto.
+    arch_opening(c, 48, 104, 24, 40, VOID, STONE[3])
+    DOORWAYS["world_entrance_keep"] = (48, 104)
+    for x in range(37, 60, 4):
+        c.rect(x, 64, 1, 8, STONE[3])
+    c.rect(36, 70, 24, 1, STONE[3])
+    # Braseiros ao lado do portão.
+    for x0 in (28, 62):
+        c.rect(x0, 88, 6, 4, STONE[3])
+        c.rect(x0 + 1, 84, 4, 4, RED[2])
+        c.rect(x0 + 2, 82, 2, 3, YELLOW[1])
+    c.outline(INK)
+    return c
+
+
 def main():
     drawings = {
         "world_entrance_kennel": (kennel, "Casinha de cachorro, entrada do canil, a dungeon 4."),
         "world_entrance_windmill": (windmill, "Moinho de pedra, entrada do moinho dos ventos, a dungeon 5."),
         "world_entrance_sky_tower": (sky_tower, "Torre branca nas nuvens, entrada da torre suspensa, a dungeon 6."),
         "world_entrance_mine": (mine, "Boca de mina no paredão, entrada da Mina Funda, a dungeon 7."),
+        "world_entrance_keep": (keep, "Portão do castelo final, a dungeon 8."),
     }
     for name, (draw, comment) in drawings.items():
         canvas = draw()

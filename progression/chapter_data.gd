@@ -29,6 +29,7 @@ const SOURCES := [
 	preload("res://world/windmill/windmill_data.gd"),
 	preload("res://world/sky_tower/sky_tower_data.gd"),
 	preload("res://world/mine/mine_data.gd"),
+	preload("res://world/keep/keep_data.gd"),
 ]
 const TUTORIAL_SOURCE := preload("res://world/tutorial/tutorial_data.gd")
 const TUTORIAL := 0
