@@ -277,7 +277,9 @@ def icicles():
                 else:
                     color = "b"
                 c.px(x0 + col + j, y0 + 2 + i, ICE[color])
-    thick_outline(c)
+    # Traço fino azul-escuro: com os 2 pixels de tinta, a fileira de
+    # estalactites virava um friso preto.
+    c.outline("#1a2452")
     return c
 
 

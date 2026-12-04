@@ -17,8 +17,8 @@ extends RefCounted
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
 ##
-## Os tiles dos temas são trocas de paleta dos tiles de pedra (art/source, com
-## "usa"), então a forma das lajotas e dos tijolos é a mesma em todos. Os
+## Desde 2026-12-04 cada tema tem lajes e tijolos de forma própria, desenhados
+## por tools/art/dungeon.py no acabamento de GBA do mundo de chegada. Os
 ## adornos são só desenho: não têm colisão e não mudam o mapa.
 ##
 ## O arandela (sconce) é a tocha ou o candelabro na face da parede. A tocha
@@ -166,7 +166,7 @@ static func moss() -> DungeonTheme:
 	theme.hanging_chance = 22
 	theme.floor_props.assign([BONES_PILE, GRASS_TUFT])
 	theme.overlay = MOSS_PATCH
-	theme.overlay_chance = 12
+	theme.overlay_chance = 8
 	theme.cobweb = COBWEB
 	return theme
 

@@ -7,10 +7,10 @@ d #27331f
 e #36472c
 f #1e181e
 g #a0b47c
-h #2f8a45
-i #59b84c
+h #27703f
+i #2f8a45
 j #4a5f3a
-k #a4dc5a
+k #59b84c
 pixels
 aaaaaaaabccadccccccedceeeeeeddff
 aaaaaaaabccadeeeeeeddceeeeeeddff

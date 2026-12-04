@@ -77,7 +77,7 @@ THEMES = {
         "floor": (F1, FM1, F2, FM0, FM2),
         "top": (B0, B1),
         "face": {"base": BM1, "alt": B2, "light": B3, "joint": B1, "shade": B2},
-        "cap": (WHITE, B5, B4, B1),
+        "cap": (WHITE, FM2, F2, B1),
     },
     "_moss": {
         "floor": (M3, S4, S45, M2, M4),
@@ -204,16 +204,16 @@ def ice_floor(tones, alt):
     """Gelo liso: sem lajes. O reflexo corre em diagonal de uma quina à outra
     da casa, e as casas de mesma cor do tabuleiro se tocam pelas quinas, então
     ele atravessa a sala inteira como um risco de luz no vidro. A outra casa
-    tem só um reflexo curto e uma trinca fina."""
+    tem só um reflexo curto e um risco fundo, sem trinca: trinca em toda
+    segunda casa virava estampa."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     if alt:
         for i in range(9):
             c.px(20 - i, 8 + i, light)
             c.px(21 - i, 8 + i, light)
-        crack(c, [(8, 21), (11, 23), (10, 26), (13, 28)], dark)
-        c.px(12, 23, dark)
-        c.px(13, 22, dark)
+        for i in range(5):
+            c.px(11 - i, 22 + i, dark)
         c.px(24, 24, shine)
         c.px(25, 23, shine)
     else:
@@ -258,10 +258,6 @@ def moss_floor(tones, alt):
         scratch(c, 6, 11, 4, dark)
         chip(c, 0, 15, tones, True)
         moss_tuft(c, 17, 16, 7)
-        c.rect(30, 22, 2, 5, O4)
-        c.px(30, 23, O5)
-        c.px(29, 24, O4)
-        c.px(31, 26, O3)
     else:
         slab(c, 0, 0, T, T, tones)
         pit(c, 9, 21, dark, shine)
@@ -287,7 +283,7 @@ def wall_top(theme, tones):
 
 def moss_clump(c, x, y, rows):
     """Moita de musgo escrita à mão: d escuro, m meio, l luz."""
-    c.rows(x, y, rows, {"d": O2, "m": G2, "l": G3, "h": G4, "o": O1})
+    c.rows(x, y, rows, {"d": O2, "m": GM1, "l": G2, "h": G3, "o": O1})
 
 
 def face_band(theme, parts):
@@ -320,7 +316,7 @@ def face_band(theme, parts):
         for x in range(T):
             drop = noise(x // 2, 0, 71) % 4
             for y in range(3, 3 + drop):
-                c.px(x, y, B5 if y == 3 else B4)
+                c.px(x, y, FM2 if y == 3 else F2)
         # Brilho de gelo nos tijolos.
         for x, y in [(6, 8), (22, 17)]:
             c.px(x, y, B4)

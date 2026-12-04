@@ -1,7 +1,7 @@
 # Parede rachada com tábua da geleira: só a bomba forte abre.
 paleta
 a #ffffff
-b #c6efff
+b #cfe0f4
 c #3b7bdc
 d #27409a
 e #6cc3f2

@@ -5,11 +5,11 @@ b #27331f
 c #7f9560
 d #a0b47c
 e #63794b
-f #2f8a45
-g #59b84c
+f #27703f
+g #2f8a45
 h #36472c
 i #4a5f3a
-j #a4dc5a
+j #59b84c
 k #1e181e
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

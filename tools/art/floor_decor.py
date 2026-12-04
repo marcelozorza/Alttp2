@@ -233,49 +233,6 @@ def grass_tuft():
     return c
 
 
-def ice_shards():
-    """24 por 16: cacos de gelo quebrado caídos junto da parede: uma lasca
-    inclinada, uma placa deitada e um caquinho, com o reflexo branco em
-    diagonal dos blocos de gelo de gelo_b. Baixos, para fugir dos cristais
-    altos que Marcelo tirou do cenário em 2026-11-13."""
-    c = Canvas(24, 16)
-    # Placa deitada à direita.
-    c.rows(
-        10,
-        7,
-        [
-            "...cccccb..",
-            "..cWbbWbbm.",
-            ".cWbbWbbbmm",
-            "cWbbWbbbmms",
-            "mmmmsssssdd",
-            ".sssddddd..",
-        ],
-        ICE,
-    )
-    # Lasca inclinada à esquerda.
-    c.rows(
-        2,
-        5,
-        [
-            ".....cW",
-            "....cWb",
-            "...cWbb",
-            "..cWbbm",
-            ".cWbbms",
-            "cWbbmms",
-            "bbmmmss",
-            ".mssdd.",
-        ],
-        ICE,
-    )
-    c.rows(7, 11, ["Wc", "sd"], ICE)
-    for y in range(7, 13):
-        c.px(9, y, INK)
-    thick_outline(c)
-    return c
-
-
 # --- Manchas sobre a casa inteira ------------------------------------------
 
 
@@ -324,20 +281,19 @@ def _cushion(c, blobs, ramp, salt):
 
 
 def moss_patch():
-    """Musgo rasteiro que nasce do cruzamento das juntas, no canto de baixo à
-    direita, e corre pelas juntas de baixo e da direita em almofadas cada vez
-    menores. Borda esfiapada e alguns brotos verdes mais vivos."""
+    """Moita de musgo rasteiro no meio da laje: almofadas de tamanhos
+    diferentes, de borda esfiapada, com alguns brotos verdes mais vivos. A
+    primeira versão era uma cunha no canto das juntas, e repetida pela sala
+    virava uma estampa de triângulos."""
     c = Canvas(32, 32)
     blobs = [
-        (31.5, 1.0, 2.0),
-        (31.0, 14.5, 1.6),
-        (30.8, 20.0, 2.8),
-        (30.0, 25.5, 3.8),
-        (29.0, 30.0, 5.2),
-        (22.0, 30.8, 3.6),
-        (15.0, 31.3, 2.3),
-        (9.5, 31.0, 2.7),
-        (3.5, 31.6, 1.4),
+        (11.0, 18.0, 4.6),
+        (17.5, 21.5, 3.6),
+        (6.0, 22.5, 2.6),
+        (20.5, 16.5, 2.2),
+        (13.5, 13.0, 2.0),
+        (25.0, 25.0, 1.6),
+        (4.0, 15.0, 1.3),
     ]
     mask = _cushion(c, blobs, MOSS, 3)
     # Fiapos soltos em volta: musgo ralo que avança pela pedra.
@@ -354,7 +310,7 @@ def moss_patch():
             if c.get(x, y) in (MOSS["l"], MOSS["L"], MOSS["o"]):
                 c.px(x, y, MOSS["g"])
     # Brotos verdes vivos no alto das almofadas.
-    for x, y in ((25, 26), (28, 22), (20, 28), (8, 29), (29, 17)):
+    for x, y in ((9, 16), (16, 20), (20, 15), (6, 22), (13, 12)):
         c.px(x, y, MOSS["b"])
     return c
 
@@ -391,18 +347,16 @@ def frost():
 
 
 SLATE = {
-    "k": "#3a4259",
-    "d": "#465068",
-    "s": "#566079",
-    "h": "#77839c",
-    "H": "#8a95ad",
+    "k": "#55526f",
+    "d": "#615e7c",
+    "s": "#615e7c",
 }
 
 
 def floor_crack():
     """Rachadura na laje de pedra: nasce na junta da direita, corre torta até
-    o meio da laje e se divide em dois fios. Sulco escuro com a borda de
-    baixo pegando luz."""
+    o meio da laje e se divide em dois fios. Sulco em cinza neutro, sem luz
+    na borda, porque a mesma mancha cai também sobre o chão alto, de areia."""
     c = Canvas(32, 32)
     rows = [
         "................................",  # 0
@@ -418,19 +372,19 @@ def floor_crack():
         "................................",  # 10
         "..............................sd",  # 11
         ".............................dkd",  # 12
-        "...........................ddkh.",  # 13
-        "...................s......dkhh..",  # 14
-        "...................ds....dkh....",  # 15
-        "....................dd.ddkh.....",  # 16
-        "....................hkdkkh......",  # 17
-        "..................sdkhhhh.......",  # 18
-        "................sdkh..dh........",  # 19
-        "..............ddkh.....dh.......",  # 20
-        ".............dkh........s.......",  # 21
-        "...........sdh..........sh......",  # 22
-        "..........dsh....................",  # 23
-        ".........dh.....................",  # 24
-        "........sh......................",  # 25
+        "...........................ddk..",  # 13
+        "...................s......dk....",  # 14
+        "...................ds....dk.....",  # 15
+        "....................dd.ddk......",  # 16
+        ".....................kdkk.......",  # 17
+        "..................sdk...........",  # 18
+        "................sdk...d.........",  # 19
+        "..............ddk......d........",  # 20
+        ".............dk.........s.......",  # 21
+        "...........sd...........s.......",  # 22
+        "..........ds.....................",  # 23
+        ".........d......................",  # 24
+        "........s.......................",  # 25
         "................................",  # 26
         "................................",  # 27
         "................................",  # 28
@@ -447,7 +401,6 @@ def main():
     save(snow_pile(), "snow_pile", "Monte de neve acumulada no chão da geleira.")
     save(rubble(), "rubble", "Entulho de pedra junto da parede, na dungeon de pedra.")
     save(grass_tuft(), "grass_tuft", "Tufo de capim nascendo junto da parede, nas ruínas.")
-    save(ice_shards(), "ice_shards", "Cacos de gelo caídos junto da parede, na geleira.")
     save_overlay(moss_patch(), "moss_patch", "Musgo rasteiro nascendo das juntas do chão das ruínas, com transparência.")
     save_overlay(frost(), "frost", "Geada fina sobre o chão de gelo, com transparência.")
     save_overlay(floor_crack(), "floor_crack", "Rachadura na laje do chão de pedra, com transparência.")

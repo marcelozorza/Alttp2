@@ -2,13 +2,15 @@
 paleta
 a #141a3c
 b #1a2452
-c #c6efff
+c #cfe0f4
 d #ffffff
-e #6cc3f2
+e #b4cdec
 f #3b7bdc
 g #27409a
 h #305cba
-i #1e181e
+i #c6efff
+j #6cc3f2
+k #1e181e
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -24,21 +26,21 @@ eeebeeeeeeeeeeeeeeebeeeeeeeeeeee
 ccbbccccbbccccbbccccbbccccbbcccc
 eebbeeeebbbbbbbbeeeebbeebbbbeeee
 fgggeeeeggggggbgeeeehghghghghgee
-fgggggggcgggggbbfhhhhhhhhhhhhhgb
-fggggggeggggggbbfhhhhhhhhhhhhhgb
-fgggggegggggggbbfhhhhhhhhhhhhhgb
+fgggggggigggggbbfhhhhhhhhhhhhhgb
+fggggggjggggggbbfhhhhhhhhhhhhhgb
+fgggggjgggggggbbfhhhhhhhhhhhhhgb
 fgggggggggggggbbfhhhhhhhhhhhhhgb
 fgggggggggggggbbfhhhhhhhhhhhhhgb
 gbbbbbbbbbbbbbbbhggggggggggggggb
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 fffffggbffffffffffgggggbffffffff
 ggggggbbfgggggggggggggbbfggggggg
-ggggggbbfgggggggggggggbbcggggggg
-ggggggbbfgggggggggggggbefggggggg
-ggggggbbfgggggggggggggebfggggggg
+ggggggbbfgggggggggggggbbiggggggg
+ggggggbbfgggggggggggggbjfggggggg
+ggggggbbfgggggggggggggjbfggggggg
 ggggggbbfgggggggggggggbbfggggggg
 ggggggbbfgggggggggggggbbfggggggg
 bbbbbbbbgbbbbbbbbbbbbbbbgbbbbbbb
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
-iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

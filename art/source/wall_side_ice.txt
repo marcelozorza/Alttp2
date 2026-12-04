@@ -1,14 +1,16 @@
 # Face lateral da parede da geleira. Os 24 pixels da direita são a face.
 paleta
 a #141a3c
-b #c6efff
-c #6cc3f2
+b #cfe0f4
+c #b4cdec
 d #3b7bdc
 e #27409a
 f #1a2452
 g #1e181e
 h #ffffff
-i #305cba
+i #6cc3f2
+j #c6efff
+k #305cba
 pixels
 aaaaaaaabccbcddddddefdeeeeeeffgg
 aaaaaaaabccbceeeeeeffdeeeeeeffgg
@@ -16,9 +18,9 @@ aaaaaaaabccffeeeeeeffdeeeeeeffgg
 aaaaaaaafffffeeeeeeffdeeeeeeffgg
 aaaaaaaahbcbcceeeeeffdeeeeeeffgg
 aaaaaaaahccbcceeeeeffeeeeeeeffgg
-aaaaafffbccbcceeceeffeffffffffgg
-aaaaaaaabccbcceceeefffffffffffgg
-aaaaaaaabccffebeeeeffdddddddefgg
+aaaaafffbccbcceeieeffeffffffffgg
+aaaaaaaabccbcceieeefffffffffffgg
+aaaaaaaabccffejeeeeffdddddddefgg
 aaaaaaaabccffeeeeeeffdeeeeeeffgg
 aaaaaaaabccbfeeeeeeffdeeeeeeffgg
 aaaaaaaabccbfeeeeeeffdeeeeeeffgg
@@ -26,19 +28,19 @@ aaaaaaaabccbfeeeeeeffdeeeeeeffgg
 aaaaaaaabccbfeeeeeeffdeeeeeeffgg
 aaaaaaaabccffffffffffdeeeeeeffgg
 aaaaaaaabccffefffffffdeeeeeeffgg
-aaaaaaaabccbccdddddifdeeeeeeffgg
-aaaaaaaabccbcciiiiiefdeeeeeeffgg
-aaaaaaaabccbcciiiiiefeeeeeeeffgg
-aaaaaaaafffbcciiiiiefeeeeeeeffgg
-aaaaaaaahbcffiiiiiiefeeeeeeeffgg
-aaaaaaaahccffeiiiiiefeeeeeeeffgg
-aaaaaaaabccbciiiiiiefefffcffffgg
-aaaaaaaabccbceiiiiieffffcfffffgg
-aaaaaaaabccbfiiiiiiefddbddddefgg
-aaaaaaaabccbfeiiiiiefdeeeeeeffgg
-aaaaaaaabccffiiiiiiefdeeeeeeffgg
-aaaaffaabccffeiiiiiefdeeeeeeffgg
-aaaaaaaabccbciiiiiiefdeeeeeeffgg
-aaaaaaaabccbceiiiiiefdeeeeeeffgg
+aaaaaaaabccbccdddddkfdeeeeeeffgg
+aaaaaaaabccbcckkkkkefdeeeeeeffgg
+aaaaaaaabccbcckkkkkefeeeeeeeffgg
+aaaaaaaafffbcckkkkkefeeeeeeeffgg
+aaaaaaaahbcffkkkkkkefeeeeeeeffgg
+aaaaaaaahccffekkkkkefeeeeeeeffgg
+aaaaaaaabccbckkkkkkefefffiffffgg
+aaaaaaaabccbcekkkkkeffffifffffgg
+aaaaaaaabccbfkkkkkkefddjddddefgg
+aaaaaaaabccbfekkkkkefdeeeeeeffgg
+aaaaaaaabccffkkkkkkefdeeeeeeffgg
+aaaaffaabccffekkkkkefdeeeeeeffgg
+aaaaaaaabccbckkkkkkefdeeeeeeffgg
+aaaaaaaabccbcekkkkkefdeeeeeeffgg
 aaaaaaaabccbcceeeeeefdeeeeeeffgg
 aaaaaaaabccbccfffffffdeeeeeeffgg
