@@ -1,0 +1,76 @@
+# Coluna de ruína com trepadeira.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #1f5a3a
+b #12332f
+c #0e0b0d
+d #59b84c
+e #2f8a45
+f #a9aac2
+g #d6d8e6
+h #dff29a
+i #55526f
+j #7c7b99
+k #3a3750
+l #1e181e
+m #8b8aa8
+n #262335
+pixels
+...abbbbcccccc...
+..cddddeefgggfc..
+.ceddddegggggggc.
+cgddddegggggggggc
+cgedaeggggggggggc
+cggeeggggggggggfc
+cfgghgggggggggfic
+cjffggfgggggggiic
+cjjfgfffffffffiic
+ckiifffffffifiikc
+.clkijmmmjjkiknc.
+.cfnniiiiiiinnic.
+.cbgannnnnnniiic.
+..caaggggjjjbbcg.
+..cjaaaaabbbbic..
+..cjabbiibaabic..
+..cjfabjjaeebic..
+..cmgjfabeeaaic..
+..cfgmbaaabiaic..
+..cfgfbedbjimic..
+..cfgfaaaeaific..
+..cfgmabbaaaakc..
+..cfgjffjbeeabbaj
+..cfgjfgfaaaaaaac
+..cfgjfgeebbaaaaa
+..cfgjffeeabmbaaa
+..cfgffaeeaifibec
+..cfgmfaaafifibac
+..cfgmfgiifiaibll
+..cfgjfggifiaic..
+..cfgmfggifbbbc..
+..cfgmfggifbaab..
+..cfgmfggifadde..
+..cfgmfggbfaeda..
+..cfgjfggiababc..
+..cbfagggaabikc..
+..cffaaggaaifkc..
+..cfgfbfbafific..
+..cfgjfbbbfiaic..
+..cfgjfbabfbaac..
+..cegjggaaaebbc..
+..cegjgbebebabc..
+..cegmfbeebbaic..
+..cegjfgbdabaic..
+..cegjfggbebaic..
+.cbagjfggbebaibc.
+cibahjhggjaeaabkc
+cigbgaaggifbebakc
+cihdeeaggimabdekc
+cibddeeffibaedbkc
+chabedggfgeeeabjc
+cagfbafffaeeaafic
+caeggmkiiiiijhjic
+cbffgghgggggaajic
+ciifffaffiiiaajic
+gciaaifiiiiibaicg
+..ccaiiiiiiibccg.
+....cccccccccj...

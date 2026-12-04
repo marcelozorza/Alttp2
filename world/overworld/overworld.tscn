@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://world/overworld/overworld.gd" id="1_script"]
-[ext_resource type="Script" path="res://world/map_view.gd" id="2_map_view"]
+[ext_resource type="Script" path="res://world/overworld/world_art.gd" id="2_world_art"]
+[ext_resource type="Script" path="res://world/overworld/world_front.gd" id="6_world_front"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="3_hud"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="4_pause_menu"]
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="5_defeat_screen"]
@@ -9,9 +10,8 @@
 [node name="Overworld" type="Node2D"]
 script = ExtResource("1_script")
 
-[node name="MapView" type="Node2D" parent="."]
-script = ExtResource("2_map_view")
-outdoor = true
+[node name="WorldArt" type="Node2D" parent="."]
+script = ExtResource("2_world_art")
 
 [node name="Walls" type="StaticBody2D" parent="."]
 
@@ -21,6 +21,9 @@ outdoor = true
 
 [node name="Objects" type="Node2D" parent="."]
 y_sort_enabled = true
+
+[node name="WorldFront" type="Node2D" parent="."]
+script = ExtResource("6_world_front")
 
 [node name="Camera" type="Camera2D" parent="."]
 position_smoothing_enabled = true

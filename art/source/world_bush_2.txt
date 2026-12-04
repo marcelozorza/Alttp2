@@ -1,0 +1,39 @@
+# Moita média.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #12332f
+b #1f5a3a
+c #59b84c
+d #2f8a45
+e #dff29a
+f #0e0b0d
+pixels
+...........aa..abba...........
+..........bccb.bddcbb.........
+.......aaabccdbcdcccdbbbb.....
+.....ebccbbcccccccccbdcccb....
+....edccccbcdccccddccdcccca...
+....bccdddbccccccdbccdcccca...
+...ebcbcccdbcccccccccbccbbdb..
+...bcbcccccdccccddcccadcbddda.
+.eaccbcccccdbcdbbcccdabbbbcca.
+.eadccbbccccbbbcccbdbdcccbbba.
+...fbbbdcccbcccccccbbcccccda..
+.eaabcdddcbdccbcdcbbccdccdcba.
+eacdbbcddccccbabbbbbbbbbbbccda
+eaccbbbdccbdbbbcccbdddbbccbbba
+efbbbbbbcbccdbbccbcccccdcbdcaf
+.efabcccbcbcbdbbbbcbbcccccdbf.
+efaaabdcbbbcdbdddccccddabccdf.
+efbbbaaabbbbccaccdbcccaaaacdaf
+eabbbabaaabccaacbaaadcabaababa
+.eaaaaacdbbcaaaaadaacaabccbbaf
+..baaaaccbbbbbaaccabbbbaccaaf.
+...fddabbbbbbbbaaaabbbbaaaaae.
+...fbdbaaabbabbabaabbbaaaaaf..
+...aabbaaaaaaaabbaaaaddaaafa..
+....baaaafabaaabbaaabbbaaff...
+.....bffffaaaabaaafaaaaafee...
+......eaffffaaaaffeffffe......
+........eeebfaaabb.ebee.......
+............bbbb..............
