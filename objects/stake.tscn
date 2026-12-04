@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://objects/stake.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/stake.svg" id="2_art"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(20, 16)
+
+[node name="Stake" type="StaticBody2D"]
+script = ExtResource("1_script")
+
+[node name="Art" type="Sprite2D" parent="."]
+texture = ExtResource("2_art")
+centered = false
+offset = Vector2(-11, -31)
+
+[node name="Base" type="CollisionShape2D" parent="."]
+position = Vector2(0, -8)
+shape = SubResource("RectangleShape2D_base")

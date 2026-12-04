@@ -4,7 +4,7 @@ class_name MapLegend
 ## jogo. tools/check_chapter.py e o editor de dungeons leem este arquivo para
 ## saber que caracteres existem, então um inimigo novo é uma linha aqui.
 ##
-## Os caracteres de objeto (PLAYER a MESSAGE) são montados pela cena do
+## Os caracteres de objeto (PLAYER a STAKE) são montados pela cena do
 ## capítulo (world/chapter/chapter.gd). Baús e vagas de bloqueio ficam em
 ## ChapterMap.
 
@@ -15,6 +15,9 @@ const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
 const HOLE := ","
+## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
+## parede.
+const STAKE := "+"
 
 ## Cena de cada inimigo comum.
 const ENEMIES := {

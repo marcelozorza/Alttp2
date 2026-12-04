@@ -264,8 +264,9 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
-## Atordoa sem dano por alguns segundos: o osso bumerangue (2026-12-04). O
-## inimigo fica parado no quadro de golpe, com um tom azulado.
+## Atordoa sem dano por alguns segundos: o osso bumerangue e a guia
+## retrátil (2026-12-04). O inimigo fica parado no quadro de golpe, com um
+## tom azulado.
 func stun(seconds: float) -> void:
 	if _state == State.DEAD:
 		return

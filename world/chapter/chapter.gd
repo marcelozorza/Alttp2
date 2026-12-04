@@ -69,6 +69,7 @@ const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
 const FLOOR_SWITCH_SCENE := preload("res://objects/floor_switch.tscn")
 const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
+const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
 ## arredondado para cima (pedido de Marcelo em 2026-11-13).
 const DAMAGE_SCALE := {2: 1.5, 3: 2.0}
@@ -344,6 +345,10 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		plate.position = center
 		plate.text = data.messages.get(cell, "")
 		_switches.add_child(plate)
+	elif character == MapLegend.STAKE:
+		var stake := STAKE_SCENE.instantiate() as Node2D
+		stake.position = center + Stake.BASE_OFFSET
+		_objects.add_child(stake)
 	elif character == MapLegend.FLOOR_SWITCH:
 		var switch := FLOOR_SWITCH_SCENE.instantiate() as FloorSwitch
 		switch.position = center

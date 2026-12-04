@@ -1,0 +1,292 @@
+class_name Leash
+extends Node2D
+## Guia retrátil: a coleira com guia que o Giorgino lança como um gancho
+## (decisão de 2026-12-04). A ponta, uma coleira, sai reta na direção da
+## frente até REACH pixels (7 casas) em OUT_TICKS ticks, com a guia desenhada
+## até o Giorgino, e volta se não prender em nada. Uma de cada vez, sem
+## cargas, e o Giorgino não anda enquanto ela está fora (Leash.is_out).
+##
+## O que a ponta encontra decide o resto:
+## - Estaca (objects/stake.gd): puxa o Giorgino em linha reta até a casa
+##   diante dela, a PULL_SPEED, por cima de buracos: durante o puxão ele
+##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
+##   verde que fechou, encerra o puxão onde ele estiver.
+## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
+##   seguir para lá (HeavyBlock.pull). Caixa leve: anda uma casa para ele.
+## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
+##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
+## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
+## - Qualquer outra coisa sólida: a guia volta.
+##
+## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
+## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
+
+enum State { OUT, BACK, PULL }
+
+const GROUP := &"leashes"
+const TIP_TEXTURE := preload("res://art/leash_tip.svg")
+## Couro claro da paleta mestra (tools/art/palette.py, rampa earth).
+const LINE_COLOR := Color("#b9824e")
+const LINE_WIDTH := 2.0
+const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+## Alcance, em pixels: 7 casas.
+const REACH := 224.0
+## Ticks da ida até o alcance, 0,25 s. A volta tem a mesma velocidade.
+const OUT_TICKS := 15
+## Pedaços em que o passo de cada tick é conferido, para a ponta não pular
+## por cima de nada fino.
+const SUBSTEPS := 2
+## Velocidade do puxão até a estaca, em pixels por segundo: 8 casas.
+const PULL_SPEED := 256.0
+## De onde a guia sai, em relação aos pés do Giorgino, e a altura do desenho
+## da ponta acima do chão.
+const HAND := Vector2(0.0, -14.0)
+const TIP_HEIGHT := 10.0
+## Tamanho da ponta para a colisão.
+const TIP_SIZE := Vector2(12.0, 12.0)
+## Inimigo comum até esta massa vem com a guia. O minion, o morcego e a
+## gosma de gelo passam, o lobo e o tatu não.
+const LIGHT_MASS := 1.0
+const STUN_TIME := 1.0
+## Distância do Giorgino em que o inimigo trazido é solto.
+const DRAG_STOP := 30.0
+## Distância da ponta em que um ossinho solto é pego.
+const BONE_RADIUS := 14.0
+## Ticks em que a caixa leve anda a casa puxada.
+const CRATE_TICKS := 8
+
+## Quem lançou e a direção, uma das 4 retas. Quem cria preenche.
+var player: Player
+var direction := Vector2.RIGHT
+
+var _state := State.OUT
+## Ponta, no chão, em coordenadas do mundo.
+var _tip := Vector2.ZERO
+var _traveled := 0.0
+## Inimigo ou ossinho que volta preso na ponta.
+var _carried: Node2D
+var _crate: Pushable
+var _crate_ticks := 0
+var _pull_target := Vector2.ZERO
+var _floating := false
+var _shape := RectangleShape2D.new()
+
+
+## Lança a guia do Giorgino na direção da frente. Lançar encerra a corrida,
+## porque a direção lida fica zerada enquanto a guia está fora.
+static func launch(thrower: Player) -> Leash:
+	var leash := Leash.new()
+	leash.player = thrower
+	leash.direction = thrower.facing
+	thrower.get_parent().add_child(leash)
+	Sfx.play(&"dash")
+	return leash
+
+
+## Verdadeiro enquanto a guia do Giorgino está fora: ele não anda.
+static func is_out(thrower: Player) -> bool:
+	for node: Node in thrower.get_tree().get_nodes_in_group(GROUP):
+		var leash := node as Leash
+		if leash and leash.player == thrower and not leash.is_queued_for_deletion():
+			return true
+	return false
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
+	top_level = true
+	global_position = Vector2.ZERO
+	z_index = 1
+	_shape.size = TIP_SIZE
+	_tip = player.global_position + direction * 8.0
+
+
+func _exit_tree() -> void:
+	_release_floating()
+
+
+## Verdadeiro enquanto a guia puxa o Giorgino até uma estaca.
+func is_pulling() -> bool:
+	return _state == State.PULL
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player) or player.is_dead():
+		_finish()
+		return
+	match _state:
+		State.OUT:
+			_advance_out()
+		State.BACK:
+			_advance_back()
+		State.PULL:
+			_advance_pull(delta)
+	queue_redraw()
+
+
+func _advance_out() -> void:
+	var step := REACH / OUT_TICKS / SUBSTEPS
+	for _i: int in SUBSTEPS:
+		var length := minf(step, REACH - _traveled)
+		_tip += direction * length
+		_traveled += length
+		if _probe():
+			return
+		if _traveled >= REACH:
+			_state = State.BACK
+			return
+
+
+## Volta até a mão, trazendo o que estiver preso. A caixa puxada termina a
+## casa dela mesmo que a ponta chegue antes.
+func _advance_back() -> void:
+	_move_crate()
+	var to_hand := player.global_position - _tip
+	var step := REACH / OUT_TICKS
+	if to_hand.length() <= step:
+		_tip = player.global_position
+		_drag_carried()
+		if _crate_ticks <= 0:
+			_finish()
+		return
+	_tip += to_hand.normalized() * step
+	_drag_carried()
+
+
+func _advance_pull(delta: float) -> void:
+	var to_target := _pull_target - player.global_position
+	var step := PULL_SPEED * delta
+	if to_target.length() <= step:
+		player.move_and_collide(to_target)
+		_finish()
+		return
+	if player.move_and_collide(to_target.normalized() * step):
+		_finish()
+
+
+## Procura o que a ponta toca agora. Devolve verdadeiro se a ida acabou.
+func _probe() -> bool:
+	var bone := _bone_near()
+	if bone:
+		_carried = bone
+		_state = State.BACK
+		Sfx.play(&"item_key")
+		return true
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = _shape
+	query.transform = Transform2D(0.0, _tip)
+	query.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var excluded: Array[RID] = [player.get_rid()]
+	query.exclude = excluded
+	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
+	if results.is_empty():
+		return false
+	# A estaca vale antes de qualquer parede que a ponta toque junto.
+	for result: Dictionary in results:
+		var stake := result["collider"] as Stake
+		if stake:
+			_start_pull(stake)
+			return true
+	_hook(results[0]["collider"])
+	return true
+
+
+func _hook(target: Object) -> void:
+	_state = State.BACK
+	if target is HeavyBlock:
+		(target as HeavyBlock).pull(-direction)
+		Sfx.play(&"sword_hit")
+	elif target is Pushable:
+		_crate = target as Pushable
+		_crate_ticks = CRATE_TICKS
+		Sfx.play(&"sword_hit")
+	elif target is Enemy:
+		var enemy := target as Enemy
+		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
+			enemy.stun(STUN_TIME)
+			_carried = enemy
+			Sfx.play(&"enemy_hit")
+		else:
+			Sfx.play(&"immune")
+	else:
+		Sfx.play(&"bump")
+
+
+## Ossinho de vida solto perto da ponta.
+func _bone_near() -> BoneDrop:
+	for node: Node in get_tree().get_nodes_in_group("bone_drops"):
+		var bone := node as BoneDrop
+		if bone and bone.global_position.distance_to(_tip) <= BONE_RADIUS:
+			return bone
+	return null
+
+
+## Leva junto o que voltou preso na ponta. O inimigo é solto perto do
+## Giorgino, ou ao bater em algo no caminho. O ossinho vai até a mão, onde o
+## próprio ossinho se deixa pegar.
+func _drag_carried() -> void:
+	if not is_instance_valid(_carried):
+		_carried = null
+		return
+	if _carried is BoneDrop:
+		_carried.global_position = _tip
+		return
+	var enemy := _carried as Enemy
+	if enemy.is_dead():
+		_carried = null
+		return
+	var to_player := player.global_position - enemy.global_position
+	var room := to_player.length() - DRAG_STOP
+	var wanted := _tip - enemy.global_position
+	if room <= 0.0:
+		_carried = null
+		return
+	var motion := wanted.limit_length(room)
+	if enemy.move_and_collide(motion):
+		_carried = null
+
+
+func _move_crate() -> void:
+	if _crate_ticks <= 0:
+		return
+	_crate_ticks -= 1
+	if not is_instance_valid(_crate):
+		_crate_ticks = 0
+		return
+	if _crate.move_and_collide(-direction * ChapterMap.TILE / CRATE_TICKS):
+		_crate_ticks = 0
+
+
+## Prende na estaca: o Giorgino vai até a casa diante dela, no lado de onde
+## veio a guia, flutuando.
+func _start_pull(stake: Stake) -> void:
+	var cell := stake.cell()
+	var landing := cell - Vector2i(direction)
+	_pull_target = (Vector2(landing) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	_tip = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	_state = State.PULL
+	_floating = true
+	player.floating_sources += 1
+	Sfx.play(&"switch_press")
+
+
+func _release_floating() -> void:
+	if _floating and is_instance_valid(player):
+		player.floating_sources -= 1
+	_floating = false
+
+
+func _finish() -> void:
+	_release_floating()
+	queue_free()
+
+
+func _draw() -> void:
+	if not is_instance_valid(player):
+		return
+	var hand := player.global_position + HAND
+	var tip := _tip + Vector2(0.0, -TIP_HEIGHT)
+	draw_line(hand, tip, LINE_COLOR, LINE_WIDTH)
+	if _state != State.PULL:
+		draw_rect(Rect2(_tip + Vector2(-4.0, -1.0), Vector2(8.0, 3.0)), SHADOW_COLOR)
+	ToolIcons.draw_centered(self, TIP_TEXTURE, tip)
