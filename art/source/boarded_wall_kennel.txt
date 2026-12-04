@@ -1,0 +1,44 @@
+# Parede rachada com tábua do canil: só a bomba forte abre.
+paleta
+a #c85a1e
+b #3a3750
+c #7c7b99
+d #1e181e
+e #55526f
+f #ddb277
+g #b9824e
+h #a9aac2
+i #8a5a3c
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bccccccccccccccddccccccccccccccc
+beeeeeeeeeeeeeeddeeeeeeeeeeeeeee
+beeeeeeeeeeeeeddbeeeeeeeeeeeeeee
+beeeeeeeeeeceeddbeeeeeeeeeeeeeee
+beeeeeeeeeeeeeddbeeeeeeeeeeeeeee
+beeeeeeeeeeeeddebeeeeeeeeeeeeeee
+bbbbbbbbbbbbbddbbbbbbbbbbbbbbbbb
+ccccccccbccddcddccccccccbccccccc
+eeeeeeeebddeeeeddeeeceeebeeeeeee
+eeeeeeeddeeeeeeddeeeeeeebeeeeeee
+eeeeddddddddddddddddddddddddeeee
+eeeedffffffffffffffffffffffdeeee
+eeeedgghgggggggggggggggghggdeeee
+bbbbdggggggigggggggigggggggdbbbb
+bcccdgggggggigggggggiggggggdcccc
+beeedgghgggggggggggggggghggdeeee
+beeediiiiiiiiiiiiiiiiiiiiiideeee
+beeeddddddddddddddddddddddddeeee
+beeeeeeeeeeeddeddeeeeeeeeeeeeeee
+beeeeeeeeeedeeeeddeeeceeeeeeeeee
+bbbbbbbbbddbbbbbddbbbbbbbbbbbbbb
+ccccccccdccccccccddcccccbccccccc
+eeeeeeeebeeeeeeeeeddeeeebeeeeeee
+eeeeeeeebeeeeeeeeeddddeebeeeeeee
+eeeeeeeebeeeeeeeeddeeeddbeeeeeee
+eeeeeeeebeeeeeeeeddeeeeeddeeeeee
+eeeeeeeebeeeeeeeeddeeeeebeeeeeee
+bbbbbbbbbbbbbbbbddbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbddbbbbbbbbbbbbbb
+dddddddddddddddddddddddddddddddd

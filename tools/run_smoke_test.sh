@@ -49,9 +49,9 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 fi
 # Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
 # bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
-# a coleira de fusão com as três combinações.
+# a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
 # Cada um termina com uma linha "NOME: N conferências, 0 falhas".
-for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO; do
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL; do
 	SCENE="${TEST%%:*}"
 	NAME="${TEST##*:}"
 	OUT="$(mktemp)"

@@ -1,0 +1,37 @@
+# Corrente pendurada na face da parede, com a argola.
+paleta
+a #1e181e
+b #a9aac2
+c #55526f
+d #d6d8e6
+e #7c7b99
+f #c85a1e
+pixels
+..abbbba..
+..acccca..
+..adeeea..
+..aeaaea..
+..aeaaea..
+..aeaaea..
+..aebcea..
+...acca...
+...acca...
+...acca...
+..adeeea..
+..aeaaea..
+..aeaaea..
+..aeaaea..
+..aebcea..
+...acca...
+...acca...
+...acca...
+..adeeea..
+..aeaaea..
+.aaeaaeaa.
+abbbbbbbba
+aeaeeeeaea
+aeaaaaaaea
+aea....aea
+aea...afea
+aeaaaaaaea
+aeeeeeeeea

@@ -42,6 +42,8 @@ const BOSSES := {
 	"&": preload("res://enemies/sentinel.tscn"),
 	"%": preload("res://enemies/elder_guardian.tscn"),
 	"$": preload("res://enemies/colossus.tscn"),
+	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
+	"Ç": preload("res://enemies/guard_dog.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

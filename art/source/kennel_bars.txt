@@ -1,0 +1,32 @@
+# Portinhola de canil com grade enferrujada, pendurada na face da parede.
+paleta
+a #1e181e
+b #0e0b0d
+c #a9aac2
+d #7c7b99
+e #c85a1e
+f #55526f
+g #f08c2e
+pixels
+aaaaaaaaaaaaaaaaaaaa
+abbcdbbcdbbcdbbcdbba
+abbcdbbcdbbcdbbcdbba
+abbcdbbcdbbcdbbeebba
+acccccccccccccceecca
+affffffffffffffffffa
+abbcdbbeebbcdbbcdbba
+abbcdbbeebbcdbbcdbba
+abbcdbbcdbbcdbbcdbba
+abbcdbbcdbbcdbbceeea
+abbcdbbcdbbcdbbcegea
+abbcdbbcdbbcdbbceeea
+abbcdbbcdbbcdbbceeea
+abbcdbbcdbbeebbcdbba
+abbcdbbcdbbeebbcdbba
+abbeebbcdbbcdbbcdbba
+acceecccccccccccccca
+affffffffffffffffffa
+abbcdbbcdbbcdbbcdbba
+abbcdbbcdbbcdbbcdbba
+abbcdbbcdbbcdbbcdbba
+aaaaaaaaaaaaaaaaaaaa

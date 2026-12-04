@@ -1,0 +1,20 @@
+# Tigela de ração de lata, no chão junto da parede.
+paleta
+a #1e181e
+b #a9aac2
+c #55526f
+d #b9824e
+e #8a5a3c
+f #7c7b99
+g #c85a1e
+pixels
+....aaaaaaaaaaaa....
+..aabbbbbbbbbbbbaa..
+.abbccccccccccccbba.
+abbcccdccccccccccbba
+abbccccccecccccccbba
+.afffffffffffffffffa
+.affbbbbbbbbbbbbfffa
+..afffffffffgggfffa.
+..afffffffffgggffa..
+...afffffffffffffa..

@@ -160,7 +160,7 @@ def parse(path):
     for name in re.findall(r"Item\.Id\.(\w+)", goal_tools):
         goal_mask |= bit(name)
     starting = 0
-    found = re.search(r"const STARTING_TOOLS := \[(.*?)\]", text)
+    found = re.search(r"const STARTING_TOOLS := \[(.*?)\]", text, re.S)
     if found:
         for name in re.findall(r"Item\.Id\.(\w+)", found.group(1)):
             starting |= bit(name)
