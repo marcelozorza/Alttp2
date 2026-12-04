@@ -88,7 +88,7 @@ def vpath(x, y0, y1):
 
 vpath(39, 20, 44)
 hpath(39, 57, 29)
-vpath(58, 25, 30)
+vpath(58, 23, 30)
 hpath(12, 39, 29)
 vpath(12, 29, 33)
 vpath(39, 8, 17)
@@ -116,9 +116,9 @@ for ch, x in (("1", 14), ("3", 39), ("2", 66)):
     grid[3, x + 1] = ch
 
 # Chão das dungeons.
-rect(13, 4, 4, 2, "=", only=".,")
-rect(38, 4, 4, 2, ";", only=".,")
-blob(66.5, 5, 4, 2, "*", only=".,")
+blob(15, 5, 3, 1.6, "=", only=".,")
+blob(40, 5, 3, 1.6, ";", only=".,")
+blob(67, 5, 3, 1.6, "*", only=".,")
 
 MAP = ["".join(r) for r in grid]
 
@@ -176,19 +176,18 @@ n_fine = value_noise(5, 3)
 canvas = np.zeros((PH, PW, 3), np.uint8)
 C = {k: np.array(hexrgb(v), np.uint8) for k, v in dict(
     G0=A.G0, G1=A.G1, G2=A.G2, G3=A.G3, G4=A.G4, E0=A.E0, E1=A.E1, E2=A.E2, E3=A.E3, E4=A.E4, E5=A.E5,
-    B2=A.B2, B3=A.B3, B4=A.B4, B5=A.B5, F3=A.F3, S5=A.S5, P2="#55308f", P3="#8a59d0", S4=A.S4, S6=A.S6, F2=A.F2,
+    B2=A.B2, B3=A.B3, B4=A.B4, B5=A.B5, F3=A.F3, F1=A.F1, S5=A.S5, P2="#55308f", P3="#8a59d0", S4=A.S4, S6=A.S6, F2=A.F2,
 ).items()}
 
 # Grama: tom base, manchas mais escuras e mais claras em ruído grosso.
 canvas[:] = C["G3"]
-dark = (n_big * 0.75 + n_mid * 0.25) < 0.33
+dark = (n_big * 0.75 + n_mid * 0.25) < 0.3
 canvas[dark] = C["G2"]
-light = (n_big * 0.75 + n_mid * 0.25) > 0.7
+light = (n_big * 0.75 + n_mid * 0.25) > 0.74
 canvas[light] = C["G4"]
-canvas[light & ((n_big * 0.75 + n_mid * 0.25) < 0.715)] = C["G3"]
 
 # Caminho de terra com borda orgânica, beira escura e pedrinhas claras.
-path = smooth_mask(",s0123", n_mid)
+path = smooth_mask(",s0123=;*", n_mid)
 canvas[path] = C["E3"]
 canvas[path & (n_fine > 0.86) & (n_mid > 0.5)] = C["E4"]
 canvas[path & (n_fine < 0.07)] = C["E2"]
@@ -197,13 +196,15 @@ canvas[edge] = C["E2"]
 lip = ~path & (np.roll(path, 1, 0) | np.roll(path, -1, 0) | np.roll(path, 1, 1) | np.roll(path, -1, 1))
 canvas[lip] = C["G2"]
 
-# Chãos das dungeons em lajes simples.
-for ch, base, line in (("=", "P2", "P3"), (";", "S4", "S6"), ("*", "F2", "F3")):
-    m = smooth_mask(ch, n_mid, 0.15)
-    canvas[m] = C[base]
-    yy, xx = np.nonzero(m)
-    sel = (yy % 16 == 0) | (xx % 16 == 0)
-    canvas[yy[sel], xx[sel]] = C[line]
+# Diante do gelo, neve sobre a terra.
+yy, xx = np.mgrid[0:PH, 0:PW]
+d = ((xx - 67 * T) / (5.2 * T)) ** 2 + ((yy - 4.6 * T) / (2.6 * T)) ** 2
+snow = (d + (n_mid - 0.5) * 0.9 + (n_fine - 0.5) * 0.15) < 1
+canvas[snow] = C["F2"]
+canvas[snow & path] = C["F1"]
+canvas[snow & (n_fine > 0.8) & (n_mid > 0.45)] = C["F3"]
+rim = snow & ~(np.roll(snow, 2, 0) & np.roll(snow, -2, 0) & np.roll(snow, 2, 1) & np.roll(snow, -2, 1))
+canvas[rim] = C["F1"]
 
 # Água: azul com ondinhas, espuma na beira e barranco de terra ao norte.
 water = smooth_mask("~W", n_mid, 0.3)
@@ -227,12 +228,37 @@ canvas[side_lip] = C["G1"]
 img = Image.fromarray(canvas, "RGB").convert("RGBA")
 
 # Barranco: faces de terra com trepadeiras e a escada de pedra.
-for x in range(W):
-    if MAP[18][x] == "^":
-        img.alpha_composite(to_img(A.cliff_face(x % 5)), (x * T, 18 * T))
-        if A.rnd(x, 18) < 0.3:
-            img.alpha_composite(to_img(A.vine(44, x)), (x * T + 10, 18 * T + 8))
-img.alpha_composite(to_img(A.stairs(2)), (39 * T, 18 * T))
+SPR = {}
+
+
+def spr(name):
+    if name not in SPR:
+        SPR[name] = to_img(load(name))
+    return SPR[name]
+
+
+CLIFF = spr("world_cliff")
+x = 0
+while x < W:
+    if MAP[18][x] != "^":
+        x += 1
+        continue
+    end = x
+    while end < W and MAP[18][end] == "^":
+        end += 1
+    run = Image.new("RGBA", ((end - x) * T, CLIFF.height))
+    for ox in range(0, run.width, CLIFF.width):
+        run.alpha_composite(CLIFF, (ox, 0))
+    img.alpha_composite(run, (x * T, 20 * T - CLIFF.height))
+    x = end
+# Escada: corrimãos nas pontas e os degraus esticados até duas casas.
+st = spr("world_stairs")
+wide = Image.new("RGBA", (64, st.height))
+wide.alpha_composite(st.crop((0, 0, 7, st.height)), (0, 0))
+mid = st.crop((7, 0, st.width - 7, st.height)).resize((50, st.height), Image.NEAREST)
+wide.alpha_composite(mid, (7, 0))
+wide.alpha_composite(st.crop((st.width - 7, 0, st.width, st.height)), (57, 0))
+img.alpha_composite(wide, (39 * T, 20 * T - wide.height))
 
 
 def place(sprite, cx, base_y, layer):
@@ -276,7 +302,8 @@ for y in range(PH // 8):
             img.alpha_composite(CATTAIL, (X - 6, Y - 18))
 
 # Cascata.
-img.alpha_composite(to_img(A.waterfall(96, 72)), (66 * T - 8, 18 * T - 4))
+wf = spr("world_waterfall")
+img.alpha_composite(wf, (int(67.5 * T - wf.width / 2), 20 * T + 6 - wf.height))
 
 # Pontes: de pedra no caminho principal, de tábuas no caminho do oeste.
 for y in range(H):
@@ -285,14 +312,16 @@ for y in range(H):
 bottom = top
 while MAP[bottom + 1][39] == "~":
     bottom += 1
-img.alpha_composite(to_img(A.stone_bridge((bottom - top + 2) * T, 72)), (39 * T - 4, top * T - 16))
+sb = spr("world_bridge_stone")
+img.alpha_composite(sb, (40 * T - sb.width // 2, int((top + bottom + 1) / 2 * T - sb.height / 2)))
 wx = 24
 while MAP[43][wx] != "~":
     wx -= 1
 left = wx
 while MAP[43][left - 1] == "~":
     left -= 1
-img.alpha_composite(to_img(A.wood_bridge(72, (wx - left + 3) * T)), ((left - 1) * T - 16, 43 * T - 4))
+wb = spr("world_bridge_wood")
+img.alpha_composite(wb, (int((left + wx + 1) / 2 * T - wb.width / 2), 44 * T - wb.height // 2 - 4))
 
 # Placas de mensagem no chão.
 plate = to_img(load("message_plate"))
@@ -300,11 +329,11 @@ for px_, py_ in PLATES:
     img.alpha_composite(plate, (int(px_ * T - plate.width / 2), int(py_ * T - plate.height / 2)))
 
 # Sombras das árvores grandes, antes dos objetos.
-SHADOW = to_img(A.tree_shadow(124, 46))
+SHADOW = to_img(A.tree_shadow(80, 30))
 for kind, x, y, s in OBJECTS:
     if kind == "tree":
         sh = np.asarray(SHADOW)
-        ox, oy = x * T + T - 62 + 18, (y + 1) * T - 34
+        ox, oy = x * T + T - 40 + 12, (y + 1) * T - 22
         region = img.crop((ox, oy, ox + SHADOW.width, oy + SHADOW.height))
         arr = np.asarray(region).copy()
         mask = sh[:, :, 3] > 0
@@ -314,79 +343,62 @@ for kind, x, y, s in OBJECTS:
         arr[mask & np.all(arr[:, :, :3] == hexrgb(A.G2), axis=2) & ~is_green, :3] = hexrgb(A.G1)
         img.paste(Image.fromarray(arr), (ox, oy))
 
-# Mata fechada: uma textura de copas que se repete, com copas soltas na beira.
-FT = A.Canvas(208, 176)
-for y in range(-22, 176 + 22, 22):
-    for x in range(-52 + (y // 22 % 2) * 26, 208 + 52, 52):
-        A.canopy(FT, x + (A.rnd(x, y) - 0.5) * 10, y + (A.rnd(y, x) - 0.5) * 6, 26, 21, x * 7 + y, 9)
-ftex = np.asarray(to_img(FT))
+# Mata fechada: chão escuro e árvores decalcadas em fileiras desencontradas,
+# desenhadas junto com os objetos para as de baixo cobrirem as de cima.
 forest = smooth_mask("F", n_mid, 0.25)
-tiled = np.tile(ftex, (PH // 176 + 1, PW // 208 + 1, 1))[:PH, :PW]
 arr = np.asarray(img).copy()
-fill = forest & (tiled[:, :, 3] > 0)
-arr[fill] = tiled[fill]
-arr[forest & (tiled[:, :, 3] == 0)] = hexrgb(A.G1) + (255,)
+arr[forest] = hexrgb(A.G1) + (255,)
 img = Image.fromarray(arr)
-edge_canopies = A.Canvas(PW, PH)
-layer = []
-for y in range(H):
-    for x in range(W):
-        if MAP[y][x] == "F" and any(
-            0 <= x + dx < W and 0 <= y + dy < H and MAP[y + dy][x + dx] not in "F"
-            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-        ):
-            layer.append((y, x))
 OBJ = []
-EDGE_CANOPY = []
-for s in range(6):
-    c = A.Canvas(64, 58)
-    A.canopy(c, 32, 29, 26, 22, s * 31, 9)
-    base = c.copy()
-    c.outline(A.G0)
-    EDGE_CANOPY.append(to_img(c))
-for y, x in layer:
-    sp = EDGE_CANOPY[int(A.rnd(x, y, 5) * 6)]
-    place(sp, x * T + 16, (y + 1) * T + 10, OBJ)
+FOREST_TREES = ["world_tree_1", "world_tree_2", "world_tree_3", "world_tree_4", "world_tree_1", "world_tree_2"]
+for row, py in enumerate(range(-T, PH + 2 * T, 40)):
+    for px in range(-T + (row % 2) * 30, PW + T, 58):
+        jx = px + int((A.rnd(px, py) - 0.5) * 16)
+        jy = py + int((A.rnd(py, px, 1) - 0.5) * 10)
+        cx_, cy_ = min(max(jx // T, 0), W - 1), min(max((jy - 16) // T, 0), H - 1)
+        if MAP[cy_][cx_] != "F":
+            continue
+        place(spr(FOREST_TREES[int(A.rnd(jx, jy, 2) * 6)]), jx, jy, OBJ)
 
 # Objetos.
 cache = {}
 
 
 def sprite(kind, s):
-    key = (kind, s)
-    if key not in cache:
-        if kind == "tree":
-            cache[key] = to_img(A.big_tree(s)[0])
-        elif kind == "cypress":
-            cache[key] = to_img(A.cypress(s)[0])
-        elif kind == "bush":
-            cache[key] = to_img(A.bush(s)[0])
-        elif kind == "pillar":
-            cache[key] = to_img(A.pillar(bool(s), s))
-        elif kind == "ruin_wall":
-            cache[key] = to_img(A.ruin_wall(s))
-        elif kind == "stone":
-            cache[key] = to_img(A.stone(s))
-        elif kind == "pot":
-            cache[key] = to_img(A.pot(s))
-        elif kind == "campfire":
-            cache[key] = to_img(A.campfire(s))
-        elif kind == "sign":
-            cache[key] = to_img(A.sign_post())
-        elif kind == "fence":
-            cache[key] = to_img(A.fence_post_run(s))
-    return cache[key]
+    if kind == "tree":
+        return spr("world_tree_%d" % (s % 4 + 1))
+    if kind == "cypress":
+        return spr("world_cypress_%d" % (s % 2 + 1))
+    if kind == "bush":
+        return spr("world_bush_%d" % (s % 3 + 1))
+    if kind == "pillar":
+        return spr("world_pillar_broken" if s else "world_pillar")
+    if kind == "ruin_wall":
+        return spr("world_ruin_wall")
+    if kind == "stone":
+        return spr("world_rock_%d" % (s % 3 + 1))
+    if kind == "pot":
+        return spr("world_pot_%d" % (s % 2 + 1))
+    if kind == "campfire":
+        return spr("world_campfire")
+    if kind == "sign":
+        return spr("world_sign")
+    if kind == "fence":
+        f = spr("world_fence")
+        n = max(1, round(s * 32 / (f.width - 8)))
+        out = Image.new("RGBA", (n * (f.width - 8) + 8, f.height))
+        for i in range(n):
+            out.alpha_composite(f, (i * (f.width - 8), 0))
+        return out
 
 
 for kind, x, y, s in OBJECTS:
     sp = sprite(kind, s)
     cx = x * T + (T if kind == "tree" else (sp.width / 2 if kind == "fence" else T / 2))
     place(sp, cx, (y + 1) * T, OBJ)
-cave = to_img(A.rock_wall_cave())
-place(cave, 59 * T, 25 * T, OBJ)
-for ch, x, name in (("1", 14, "entrance_castle"), ("3", 39, "entrance_moss"), ("2", 66, "entrance_ice")):
-    f = to_img(load(name))
-    place(f, (x + 1) * T, 4 * T, OBJ)
+place(spr("world_cave"), 59 * T, 24 * T + 8, OBJ)
+for ch, x, name in (("1", 14, "world_entrance_castle"), ("3", 39, "world_entrance_ruins"), ("2", 66, "world_entrance_ice")):
+    place(spr(name), (x + 1) * T, 4 * T + 6, OBJ)
 stone_ = to_img(load("save_stone"))
 place(stone_, 42 * T + 16, 14 * T, OBJ)
 for name, x, y in ENEMIES:

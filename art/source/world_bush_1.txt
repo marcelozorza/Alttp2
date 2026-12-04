@@ -1,0 +1,28 @@
+# Moita pequena.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #1f5a3a
+b #59b84c
+c #2f8a45
+d #12332f
+e #dff29a
+f #0e0b0d
+pixels
+.....aa.aa........
+....abbabba.aa....
+....abbcbbbabbd...
+...abcccbbbbbbca..
+.eaacbbbbbcbbcca..
+.dbbbbbbbbbcacaa..
+.dcbbcbbbbbccbbca.
+aacabcaabbaabbcbbd
+dcbaaabcccbbaacbbd
+dccbcbbcaabbbaaad.
+daaabbcccacbbabbd.
+.daabaabbaaabacbbd
+dcaaaaabcaaaaaaacd
+faacbabaaacaabaaaf
+.faccdbbaaccaaaaf.
+..daadccaaaaaaad..
+...dddaaddaaddd...
+......ff.fdd......

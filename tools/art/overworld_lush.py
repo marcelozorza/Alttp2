@@ -65,43 +65,99 @@ def clump(c, cx, cy, r, light=True):
 
 
 def canopy(c, cx, cy, rx, ry, seed, size=7.5):
-    """Copa: tufos espalhados num disco, desenhados de trás para a frente
-    (de cima para baixo), cada um cobrindo a base do anterior."""
-    spots = []
-    for ring in range(4):
-        n = 1 if ring == 0 else 6 * ring
-        for i in range(n):
-            a = (i + rnd(seed, ring, i) * 0.6) * 2 * math.pi / n
-            d = ring / 3.2
-            x = cx + math.cos(a) * rx * d * 0.82
-            y = cy + math.sin(a) * ry * d * 0.82
-            spots.append((y, x, size * (0.85 + 0.35 * rnd(seed, i, ring, 7))))
-    spots.sort()
-    for y, x, r in spots:
-        clump(c, x, y, r, light=y < cy + ry * 0.55)
+    """Copa: silhueta de gomos em volta de uma elipse, luz global do alto à
+    esquerda em quatro tons e, por cima, uma trama de tufos de folha, cada
+    um com a sombra embaixo à direita e o brilho em cima à esquerda."""
+    # Silhueta: gomos em volta da borda e o miolo cheio.
+    mask = set()
+    n = max(8, int((rx + ry) / size * 1.6))
+    lobes = [(cx, cy, rx * 0.78, ry * 0.78)]
+    for i in range(n):
+        a = (i + rnd(seed, i) * 0.5) * 2 * math.pi / n
+        r = size * (0.85 + 0.4 * rnd(seed, i, 1))
+        lobes.append((cx + math.cos(a) * (rx - r * 0.8), cy + math.sin(a) * (ry - r * 0.8), r, r * 0.92))
+    for lx, ly, lrx, lry in lobes:
+        for y in range(int(ly - lry) - 1, int(ly + lry) + 2):
+            for x in range(int(lx - lrx) - 1, int(lx + lrx) + 2):
+                if ((x + 0.5 - lx) / lrx) ** 2 + ((y + 0.5 - ly) / lry) ** 2 <= 1 and 0 <= x < c.w and 0 <= y < c.h:
+                    mask.add((x, y))
+    ramp = [G0, G1, G2, G3, G4]
+
+    def light(x, y):
+        u, v = (x - cx) / rx, (y - cy) / ry
+        return -0.55 * u - 0.85 * v - 0.35 * (u * u + v * v)
+
+    def tone(x, y):
+        s = light(x, y)
+        if s < -0.75:
+            return 1
+        if s < -0.05:
+            return 2
+        if s < 0.45:
+            return 3
+        return 4 if rnd(seed, x, y) < 0.0 else 3
+
+    for x, y in mask:
+        c.p[y][x] = ramp[tone(x, y) if tone(x, y) < 4 else 3]
+    # Trama de tufos: cada tufo é um leque de folhas com a borda de baixo
+    # escura e o alto claro.
+    step = max(5, int(size * 0.75))
+    pts = []
+    for gy in range(int(cy - ry), int(cy + ry) + 1, step):
+        for gx in range(int(cx - rx), int(cx + rx) + 1, step):
+            jx = gx + (rnd(seed, gx, gy) - 0.5) * step * 0.9 + (step / 2 if (gy // step) % 2 else 0)
+            jy = gy + (rnd(seed, gy, gx, 3) - 0.5) * step * 0.7
+            if (int(jx), int(jy)) in mask:
+                pts.append((jy, jx))
+    pts.sort()
+    r = step * 0.62
+    for jy, jx in pts:
+        t = tone(int(jx), int(jy))
+        dark_c = ramp[max(0, t - 1)]
+        lit_c = ramp[min(4, t + 1)]
+        for y in range(int(jy - r) - 1, int(jy + r) + 2):
+            for x in range(int(jx - r) - 1, int(jx + r) + 2):
+                if (x, y) not in mask:
+                    continue
+                dx, dy = x + 0.5 - jx, y + 0.5 - jy
+                d = math.hypot(dx, dy)
+                if r - 1.3 < d <= r and dy > -0.2 * r and dx + dy > -0.3 * r:
+                    c.p[y][x] = dark_c
+                elif d <= r * 0.42 and dx + dy < -0.25 * r and t >= 2:
+                    c.p[y][x] = lit_c
+    # Borda de baixo mais escura, para a copa pesar.
+    for x, y in mask:
+        if (x, y + 2) not in mask and light(x, y) < 0.2:
+            c.p[y][x] = G1
 
 
 def big_tree(seed=0):
     """Árvore grande, 112 por 128: copa fofa de quase quatro casas, tronco
-    grosso e raízes abertas no chão. O pé fica no meio da borda de baixo."""
+    grosso com casca e raízes abertas no chão. O pé fica no meio da base."""
     c = Canvas(112, 128)
-    # Raízes e tronco.
-    for dx, spread in [(-16, -1), (-7, 0), (7, 0), (16, 1)]:
-        x0 = 56 + dx // 2
-        for i in range(14):
-            x = x0 + int(spread * i * 0.9) + (dx // 3 if i > 8 else 0)
-            c.rect(x - 2, 112 + i // 2, 5, 2, E2)
-            c.px(x - 2, 112 + i // 2, E3)
-    c.rect(44, 84, 24, 32, E2)
-    c.rect(44, 84, 7, 32, E3)
-    c.rect(46, 84, 2, 32, E4)
-    c.rect(62, 84, 6, 32, E1)
-    for y in (92, 101, 108):
-        c.rect(52, y, 6, 1, E1)
-    c.ellipse(56, 119, 22, 5, E2)
-    c.ellipse(52, 118, 12, 3, E3)
+    # Raízes: quatro grossas que se abrem no chão, afinando para fora.
+    for side in (-1, 1):
+        for drop, length in [(5, 30), (11, 20)]:
+            for i in range(length):
+                t = i / length
+                x = 56 + side * (9 + i)
+                y = 113 + drop * t * t + (2 if drop > 6 else 0) * t
+                r = 5.5 * (1 - t) + 1.2
+                c.ellipse(x, y, r, r * 0.7, E2)
+                c.ellipse(x - 0.8, y - r * 0.3, r * 0.6, r * 0.3, E3)
+    # Tronco com casca.
+    c.rect(43, 78, 26, 40, E2)
+    c.poly([(40, 118), (43, 100), (43, 118)], E2)
+    c.poly([(72, 118), (69, 100), (69, 118)], E1)
+    c.rect(43, 78, 8, 40, E3)
+    c.rect(45, 80, 2, 36, E4)
+    c.rect(63, 78, 6, 40, E1)
+    for x, y0, h in [(53, 86, 14), (58, 96, 16), (49, 104, 10), (61, 84, 9)]:
+        c.rect(x, y0, 1, h, E1)
+        c.px(x - 1, y0, E3)
+    c.ellipse(56, 82, 13, 4, E1)
     # Copa.
-    canopy(c, 56, 48, 46, 40, seed, 10)
+    canopy(c, 56, 46, 52, 42, seed, 11)
     base = c.copy()
     c.outline(G0)
     return c, base
@@ -120,9 +176,7 @@ def cypress(seed=0):
     c = Canvas(24, 64)
     c.rect(10, 54, 4, 8, E2)
     c.rect(10, 54, 1, 8, E3)
-    for i, y in enumerate(range(8, 56, 6)):
-        w = 5 + min(i, 5) * 0.7 - max(0, i - 6) * 0.8
-        clump(c, 12 + (1 if i % 2 else -1) * 1.5, y, w, light=True)
+    canopy(c, 12, 30, 10, 25, seed, 4.5)
     base = c.copy()
     c.outline(G0)
     return c, base
@@ -131,8 +185,7 @@ def cypress(seed=0):
 def bush(seed=0):
     """Moita redonda de uma casa."""
     c = Canvas(36, 30)
-    for x, y, r in [(10, 14, 8), (24, 12, 8), (17, 9, 7), (12, 20, 7.5), (24, 20, 7.5)]:
-        clump(c, x + (rnd(seed, x) - 0.5) * 2, y, r)
+    canopy(c, 18, 15, 16, 13, seed, 6)
     base = c.copy()
     c.outline(G0)
     return c, base
@@ -221,31 +274,36 @@ def cattail():
 # ---------------------------------------------------------------- barrancos
 
 
+EARTH = (E1, E2, E2, E3, E3, E4)
+
+
 def cliff_face(variant, height=64):
-    """Paredão de terra de uma casa de largura e duas de altura: camadas de
-    terra com luz no alto, fendas e o pé escuro. Grama cai por cima."""
-    c = Canvas(32, height, E2)
-    y = 4
-    while y < height - 6:
-        h = 9 + int(rnd(variant, y) * 6)
-        off = int(rnd(y, variant, 3) * 10)
-        c.rect(0, y, 32, 1, E3)
-        c.rect(0, y + 1, 32, 1, E3 if rnd(y, 4) > 0.5 else E2)
-        c.rect(0, y + h - 1, 32, 1, E1)
-        for x in range(off, 32, 13 + off % 4):
-            c.rect(x, y + 2, 1, h - 3, E1)
-            c.rect(x + 1, y + 2, 1, h - 4, E3)
-        y += h
-    c.rect(0, height - 6, 32, 6, E1)
-    c.rect(0, height - 2, 32, 2, E0)
-    # Beirada de grama caindo em pontas.
-    for x in range(32):
-        d = 4 + int(2.5 * (1 + math.sin(x * 0.9 + variant))) + (2 if rnd(x, variant, 9) > 0.8 else 0)
-        c.rect(x, 0, 1, d, G3)
-        c.px(x, d - 1, G2)
-        c.px(x, d, G1)
-    for x in (4, 13, 22, 29):
-        c.px(x, 1, G4)
+    """Paredão de terra de uma casa de largura e duas de altura: blocos de
+    terra lascados em fiadas, com frestas escuras, o pé na sombra e a
+    beirada de grama caindo por cima. Os blocos passam da borda e o desenho
+    corta, então casas vizinhas emendam sem costura visível."""
+    c = Canvas(32, height, E0)
+    rows = [(14, 9), (30, 9), (46, 9), (60, 8)]
+    for r, (y, ry) in enumerate(rows):
+        if y > height:
+            break
+        x = -8 + ((variant * 7 + r * 11) % 14)
+        k = 0
+        while x < 44:
+            rx = 9 + rnd(variant, r, k) * 5
+            boulder(c, x + rx * 0.5, y, rx, ry, seed=variant * 97 + r * 13 + k, tones=EARTH)
+            x += rx * 1.55
+            k += 1
+    c.rect(0, height - 3, 32, 3, E0)
+    for xx in range(32):
+        d = 4 + int(2.5 * (1 + math.sin(xx * 0.8 + variant * 1.7))) + (3 if rnd(xx, variant, 9) > 0.85 else 0)
+        c.rect(xx, 0, 1, d, G3)
+        c.px(xx, d - 1, G2)
+        c.px(xx, d, G1)
+        c.px(xx, d + 1, E0)
+    for xx in (3, 10, 18, 26):
+        c.px(xx, 1, G4)
+        c.px(xx + 1, 2, G4)
     return c
 
 
@@ -281,14 +339,57 @@ def stairs(width_tiles=2, height=64):
 # ---------------------------------------------------------------- pedra
 
 
-def boulder(c, cx, cy, rx, ry, moss=False):
-    c.ellipse(cx, cy, rx, ry, S3)
-    c.ellipse(cx - rx * 0.15, cy - ry * 0.2, rx * 0.82, ry * 0.72, S4)
-    c.ellipse(cx - rx * 0.35, cy - ry * 0.4, rx * 0.4, ry * 0.3, S6)
-    c.px(int(cx - rx * 0.45), int(cy - ry * 0.5), S7)
+def boulder(c, cx, cy, rx, ry, moss=False, seed=0, tones=None):
+    """Pedra lascada: polígono irregular com faces de luz (alto à esquerda),
+    meio-tom e sombra, fresta escura e contorno de pedra funda."""
+    d0, d1, m, l1, l2, top = tones or (S2, S3, S4, S5, S6, S7)
+    n = 8
+    pts = []
+    for i in range(n):
+        a = (i + 0.5 + (rnd(seed, i) - 0.5) * 0.5) * 2 * math.pi / n
+        k = 0.82 + 0.25 * rnd(seed, i, 2)
+        pts.append((cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k))
+    inside = []
+    for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+        for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+            px_, py_ = x + 0.5, y + 0.5
+            hit = False
+            j = n - 1
+            for i in range(n):
+                xi, yi = pts[i]
+                xj, yj = pts[j]
+                if (yi > py_) != (yj > py_) and px_ < (xj - xi) * (py_ - yi) / (yj - yi) + xi:
+                    hit = not hit
+                j = i
+            if hit:
+                inside.append((x, y))
+    cells = set(inside)
+    for x, y in inside:
+        u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+        light = -0.6 * u - 0.9 * v
+        color = d1 if light < -0.45 else (m if light < 0.25 else (l1 if light < 0.7 else l2))
+        if v < -0.45 and abs(u) < 0.6:
+            color = l2 if light > 0 else l1
+        c.px(x, y, color)
+    # Aresta clara no topo e fresta.
+    for x, y in inside:
+        if (x, y - 1) not in cells and (x + 0.5 - cx) < rx * 0.3:
+            c.px(x, y, top)
+    fx = int(cx + (rnd(seed, 9) - 0.3) * rx * 0.6)
+    for i in range(int(ry * 0.9)):
+        y = int(cy - ry * 0.1) + i
+        x = fx + (1 if rnd(seed, i, 4) > 0.6 else 0)
+        if (x, y) in cells and (x, y + 2) in cells:
+            c.px(x, y, d0)
+    for x, y in inside:
+        if (x, y + 1) not in cells or (x + 1, y) not in cells:
+            c.px(x, y, d0)
     if moss:
-        c.ellipse(cx - rx * 0.1, cy - ry * 0.75, rx * 0.55, ry * 0.25, G2)
-        c.ellipse(cx - rx * 0.2, cy - ry * 0.82, rx * 0.3, ry * 0.12, G3)
+        for x, y in inside:
+            if (x, y - 2) not in cells and rnd(seed, x, y) < 0.85:
+                c.px(x, y, G3 if (x, y - 1) not in cells else G2)
+                if rnd(seed, x) < 0.3:
+                    c.px(x, y + 1, G2)
 
 
 def rock_wall_cave(w=224, h=192, seed=3):
@@ -308,15 +409,18 @@ def rock_wall_cave(w=224, h=192, seed=3):
         top = 18 + (h - 60) * u**2
         if y < top or u > 1.0 or x < r or x > w - r:
             continue
-        boulder(c, x, y, r, r * 0.8, moss=y < top + 22)
-    # Boca da caverna.
+        boulder(c, x, y, r * 1.05, r * 0.78, moss=y < top + 22, seed=int(x * 13 + y))
+    # Boca da caverna: arco de pedras escuras, interior sem fundo.
     mx = w // 2
-    c.ellipse(mx, h - 34, 30, 30, S2)
-    c.rect(mx - 30, h - 34, 61, 34, S2)
-    c.ellipse(mx, h - 30, 24, 26, S0)
-    c.rect(mx - 24, h - 30, 49, 30, S0)
-    c.ellipse(mx, h - 26, 18, 20, "#0e0b0d")
-    c.rect(mx - 18, h - 26, 37, 26, "#0e0b0d")
+    c.ellipse(mx, h - 30, 28, 32, S1)
+    c.rect(mx - 28, h - 30, 57, 30, S1)
+    for i in range(7):
+        a = math.pi * (1.0 + i / 6)
+        boulder(c, mx + math.cos(a) * 30, h - 26 + math.sin(a) * 34, 9, 7, seed=200 + i)
+    c.ellipse(mx, h - 26, 20, 26, S0)
+    c.rect(mx - 20, h - 26, 41, 26, S0)
+    c.ellipse(mx, h - 22, 15, 20, "#0e0b0d")
+    c.rect(mx - 15, h - 22, 31, 22, "#0e0b0d")
     base = c.copy()
     c.outline(INK)
     for x0, length in [(34, 46), (68, 30), (128, 40), (158, 54)]:
@@ -373,7 +477,7 @@ def ruin_wall(seed=0):
 
 def stone(seed=0):
     c = Canvas(30, 24)
-    boulder(c, 15, 12, 13, 10, moss=seed % 2 == 0)
+    boulder(c, 15, 12, 13, 10, moss=seed % 2 == 0, seed=seed + 5)
     c.outline(INK)
     return c
 
@@ -459,7 +563,7 @@ def campfire(frame=0):
     c = Canvas(44, 36)
     for i in range(10):
         a = i * 2 * math.pi / 10
-        boulder(c, 22 + math.cos(a) * 16, 22 + math.sin(a) * 9, 5, 4)
+        boulder(c, 22 + math.cos(a) * 16, 22 + math.sin(a) * 9, 5, 4, seed=i)
     c.ellipse(22, 22, 10, 5, E1)
     for dx in (-4, 0, 4):
         c.rect(22 + dx - 1, 18, 3, 8, E2)
