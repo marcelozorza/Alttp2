@@ -167,6 +167,8 @@ var _lunge_landed := false
 var _hit_tick := -1000
 var _immune_tick := -1000
 var _next_throw_tick := 0
+## Fim do atordoamento da guia retrátil (stun), além do stagger_time.
+var _stun_until_tick := 0
 var _hurt_shape := RectangleShape2D.new()
 
 ## Quadro e espelhamento com que a sombra foi desenhada pela última vez.
@@ -258,6 +260,16 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
+## Atordoa sem dano por alguns segundos, como a guia retrátil faz
+## (items/leash.gd). Parado, sem atacar, e só se move por batidas.
+func stun(seconds: float) -> void:
+	if _state == State.DEAD:
+		return
+	_stun_until_tick = Clock.tick + GameMath.ticks(seconds)
+	velocity = Vector2.ZERO
+	_enter(State.STAGGER)
+
+
 ## Volta ao ponto inicial, com a vida cheia e parado.
 func reset() -> void:
 	queue_redraw()
@@ -346,7 +358,7 @@ func _update_state() -> void:
 			if elapsed >= GameMath.ticks(throw_recover_time):
 				_enter(State.APPROACH)
 		State.STAGGER:
-			if elapsed >= GameMath.ticks(stagger_time):
+			if elapsed >= GameMath.ticks(stagger_time) and Clock.tick >= _stun_until_tick:
 				_enter(State.APPROACH)
 		State.DEAD:
 			if respawn_time > 0.0 and elapsed >= GameMath.ticks(respawn_time):

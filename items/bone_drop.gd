@@ -23,6 +23,8 @@ var _born_tick := 0
 
 
 func _ready() -> void:
+	# A guia retrátil procura os ossinhos soltos por este grupo.
+	add_to_group("bone_drops")
 	_born_tick = Clock.tick
 
 

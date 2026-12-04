@@ -47,4 +47,12 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 	echo "FALHOU: o teste dos mecanismos acusou erro"
 	exit 1
 fi
+# A guia retrátil tem um teste próprio, na bancada dela
+# (tools/leash_test.gd).
+LEASH="$(mktemp)"
+"$GODOT" --headless --fixed-fps 60 --path . res://tools/leash_test.tscn 2>&1 | tee "$LEASH"
+if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$LEASH" || ! grep -q "^GUIA: .* 0 falhas" "$LEASH"; then
+	echo "FALHOU: o teste da guia retrátil acusou erro"
+	exit 1
+fi
 echo "Teste de fumaça sem erros."

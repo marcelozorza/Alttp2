@@ -79,6 +79,10 @@ FREE_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT"]
 # Objeto que a sala de cada porta de mecanismo precisa ter.
 ROOM_NEEDS = {"BARRIER": "!", "BARRIER_ALT": "!", "TORCH_DOOR": "/", "TIMED_GATE": ";"}
 PLATE = ";"
+# Estaca da guia retrátil (objects/stake.gd): ator sólido, como parede.
+STAKE = "+"
+# Alcance da guia retrátil, em casas.
+LEASH_REACH = 7
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 
 
@@ -169,7 +173,7 @@ class Map:
 
     def is_space(self, cell):
         character = self.tile(cell)
-        if character in "# " or character in LOCATIONS:
+        if character in "# " or character in LOCATIONS or character == STAKE:
             return False
         return not self.is_ledge(cell)
 
@@ -177,7 +181,9 @@ class Map:
         character = self.tile(cell)
         return character if character in SLOTS else ""
 
-    def can_enter_slot(self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None):
+    def can_enter_slot(
+        self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None, from_node=None
+    ):
         if slot == "":
             return True
         kind = self.blocks.get(slot)
@@ -208,6 +214,13 @@ class Map:
         if kind == "TIMED_GATE":
             # A grade verde abre com a placa da sala pisada: passa quando a
             # região de alguma placa da sala é alcançada.
+            # Com a guia retrátil, passa também puxado até uma estaca do outro
+            # lado, na mesma linha (find_leash_crossings).
+            # Dentro da própria grade, casa a casa, segue passando.
+            if tools & bit("LEASH") and (
+                from_node == node or (from_node, node) in self.leash_crossings
+            ):
+                return True
             plates = self.plate_sources.get(node, ())
             return reached_nodes is not None and any(p in reached_nodes for p in plates)
         return False
@@ -275,6 +288,7 @@ class Map:
                         frontier.append(n)
         self.find_gate_sources()
         self.find_plate_sources()
+        self.find_leash_crossings()
         edges = set()
         for cell, node in self.node_of.items():
             for step in STEPS:
@@ -309,6 +323,29 @@ class Map:
                 if self.room_of_cell(plate) == room
             }
 
+    def find_leash_crossings(self):
+        """Grades verdes que a guia retrátil atravessa: de cada estaca, em
+        linha reta, chão logo diante dela, depois casas da grade e depois
+        chão, a até LEASH_REACH casas da estaca. Quem está nesse chão do outro
+        lado lança a guia, prende na estaca e é puxado pela grade aberta.
+        Guarda pares (região de onde se lança, região da grade)."""
+        self.leash_crossings = set()
+        for stake in self.cells_of(STAKE):
+            for dx, dy in STEPS:
+                gate = None
+                for k in range(1, LEASH_REACH + 1):
+                    cell = (stake[0] + dx * k, stake[1] + dy * k)
+                    character = self.tile(cell)
+                    if self.blocks.get(character) == "TIMED_GATE" and k > 1:
+                        if gate is not None and self.node_of[cell] != gate:
+                            break
+                        gate = self.node_of[cell]
+                    elif character in FLOORS:
+                        if gate is not None:
+                            self.leash_crossings.add((self.node_of[cell], gate))
+                    else:
+                        break
+
     def find_gate_sources(self):
         """Região do interruptor de cada grade: um interruptor na mesma sala,
         numa região vizinha da grade. Sem ele, a grade nunca abre."""
@@ -340,7 +377,7 @@ class Map:
         if edge[2] and not tools & edge[2]:
             return False
         return self.can_enter_slot(
-            self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1]
+            self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1], edge[0]
         )
 
     def reachable_nodes(self, start, tools, opened, open_gates=(), stop=()):
@@ -401,7 +438,13 @@ class Map:
                     if target[1] and not tools & target[1]:
                         continue
                     if not self.can_enter_slot(
-                        self.slot_of(target[0]), tools, opened, nodes, (), self.node_of[target[0]]
+                        self.slot_of(target[0]),
+                        tools,
+                        opened,
+                        nodes,
+                        (),
+                        self.node_of[target[0]],
+                        self.node_of[cell],
                     ):
                         continue
                     reached.add(target[0])

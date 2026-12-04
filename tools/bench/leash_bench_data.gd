@@ -1,0 +1,46 @@
+class_name LeashBenchData
+## Bancada de teste da guia retrátil (items/leash.gd), no formato de
+## tools/bench/bench_data.gd. Não faz parte do jogo: só o teste
+## tools/leash_test.gd a abre. Três salas de uma tela em fila:
+##
+## 0. A estaca, com chão livre na frente, e um corredor vazio para a guia
+##    voltar sem prender em nada.
+## 1. O bloco pesado no trilho até o interruptor da grade.
+## 2. A grade verde de tempo, com a estaca do outro lado, na mesma linha, a 7
+##    casas de onde o Giorgino lança. A placa fica do lado da estaca: sem a
+##    guia, não se chega lá. É o que o conferidor testa com a regra da guia.
+##
+## Confira com: python3 tools/check_chapter.py tools/bench/leash_bench_data.gd
+
+# gdlint: disable=max-line-length
+const MAP := [
+	"############################################################",
+	"#..................##..................##.........#........#",
+	"#..................##..=.....0.........##.........#........#",
+	"#..............+...##.................###.........#........#",
+	"#..@..................................g...........k....+...#",
+	"#.....................................g...........#.....?..#",
+	"#..................##.................###.........#..;.....#",
+	"#..................##..................##.........#........#",
+	"#..................##..................##.........#........#",
+	"############################################################",
+]
+# gdlint: enable=max-line-length
+
+## Tipo de cada vaga de bloqueio do mapa.
+const BLOCKS := {
+	"g": ChapterMap.Block.GATE,
+	"k": ChapterMap.Block.TIMED_GATE,
+}
+
+## Item de cada baú.
+const ITEMS := {
+# Sem baús.
+}
+
+const STARTING_TOOLS := [Item.Id.LEASH]
+
+## Alvo da lógica, para tools/check_chapter.py: a placa de mensagem do outro
+## lado da grade verde.
+const GOAL := "?"
+const GOAL_TOOLS := []

@@ -1,0 +1,20 @@
+# Ponta da guia retrátil: a coleira vermelha com a fivela, que voa à frente
+# do Giorgino e prende na estaca.
+paleta
+o #1e181e
+p #f0705c
+c #d83a3f
+r #9c2338
+y #f7c53a
+w #fff1a8
+pixels
+...oooooooo...
+..oppppcccco..
+.oppppcccccco.
+oppppoooocccro
+opppo....ocrro
+oppco....orrro
+opcccoooorrrro
+.occccccrrrro.
+..occcyyrrro..
+...ooowyooo...

@@ -632,9 +632,11 @@ func _flap_ears() -> void:
 	pass
 
 
-## Guia retrátil (items/leash.gd). A preencher.
+## Guia retrátil (items/leash.gd), uma de cada vez. Com ela fora, o
+## Giorgino não anda (_read_direction).
 func _throw_leash() -> void:
-	pass
+	if not Leash.is_out(self):
+		Leash.launch(self)
 
 
 func _jump() -> void:
@@ -775,7 +777,7 @@ func _steer(direction: Vector2, delta: float) -> void:
 ## Lê a entrada e a reduz a uma das 8 direções, com as diagonais normalizadas.
 func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	return GameMath.snap_8(raw)
+	return Vector2.ZERO if Leash.is_out(self) else GameMath.snap_8(raw)
 
 
 ## Andar vira corrida ao soltar e apertar de novo a mesma direção, e a

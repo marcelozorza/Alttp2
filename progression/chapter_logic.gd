@@ -240,10 +240,13 @@ func _state_key(opened: Dictionary) -> String:
 	return "".join(PackedStringArray(slots))
 
 
-## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau.
+## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau. A
+## estaca da guia retrátil é sólida, como parede.
 func _is_space(cell: Vector2i) -> bool:
 	var character := map.tile(cell)
 	if character == "#" or character == " " or ChapterMap.is_location(character):
+		return false
+	if character == MapLegend.STAKE:
 		return false
 	return not _is_ledge(cell)
 
