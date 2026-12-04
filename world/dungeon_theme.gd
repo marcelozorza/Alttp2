@@ -12,6 +12,9 @@ extends RefCounted
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
 ##   cantos, musgo e ossos.
+## - Céu: a dungeon 6, a Torre suspensa, de pedra clara quase branca com frisos
+##   azul-céu, colunas brancas, bandeirolas e o céu com nuvens no fundo dos
+##   buracos (2026-12-04).
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -41,6 +44,9 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const SKY_COLUMN := preload("res://art/sky_column.svg")
+const PENNANTS := preload("res://art/pennants.svg")
+const HOLE_SKY := preload("res://art/hole_sky.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
@@ -60,6 +66,11 @@ var wall_side: Texture2D
 ## Casa de buraco com chão ao norte: a face de terra no alto e o fundo preto.
 ## As casas de buraco com outro buraco ao norte usam só o fundo (HOLE).
 var hole_face: Texture2D
+## Fundo do buraco com outro buraco ao norte: o preto (HOLE), ou o céu da
+## Torre suspensa.
+var hole_fill: Texture2D = HOLE
+## Beira escura nos lados do buraco que dão em chão.
+var hole_rim := Color("3a3750")
 ## Tocha ou candelabro na face da parede. Nulo, sem arandela.
 var sconce: Texture2D
 ## Quadros da chama da tocha, desenhados sobre a arandela. Vazio, sem chama.
@@ -101,11 +112,13 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return ice()
 		3:
 			return moss()
+		6, -10:
+			return sky()
 		_:
 			return stone()
 
 
-## Tema pelo nome usado nos dados: "stone", "castle", "ice" ou "moss".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "sky".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -114,6 +127,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return ice()
 		"moss":
 			return moss()
+		"sky":
+			return sky()
 		_:
 			return stone()
 
@@ -167,6 +182,21 @@ static func moss() -> DungeonTheme:
 	theme.overlay = MOSS_PATCH
 	theme.overlay_chance = 12
 	theme.cobweb = COBWEB
+	return theme
+
+
+## Torre suspensa (dungeon 6): sem tochas, com bandeirolas na face da parede,
+## colunas brancas encostadas nela e o céu no fundo dos buracos.
+static func sky() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "sky"
+	theme.load_tiles("_sky")
+	theme.hole_fill = HOLE_SKY
+	theme.hole_rim = Color("7c7b99")
+	theme.hangings.assign([PENNANTS])
+	theme.hanging_chance = 26
+	theme.floor_props.assign([SKY_COLUMN])
+	theme.floor_prop_chance = 7
 	return theme
 
 

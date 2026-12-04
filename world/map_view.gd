@@ -96,9 +96,8 @@ const FRAME := 2.0
 ## Lado máximo, em pixels, de cada imagem em que o mapa é pintado. Fica bem
 ## abaixo do limite de textura das placas de vídeo.
 const CHUNK := 2048
-## Beira do buraco nos lados com chão, em pixels, e a cor dela.
+## Beira do buraco nos lados com chão, em pixels. A cor vem do tema.
 const HOLE_RIM := 2.0
-const HOLE_RIM_COLOR := Color("3a3750")
 
 ## Ligado, desenha o mundo: mata, grama, caminho e água.
 @export var outdoor := false
@@ -458,16 +457,16 @@ func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
 ## separa o fundo preto do chão.
 func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
 	var above := map.tile(cell + Vector2i.UP)
-	_canvas.draw_texture(DungeonTheme.HOLE if above == MapLegend.HOLE else theme.hole_face, origin)
+	_canvas.draw_texture(theme.hole_fill if above == MapLegend.HOLE else theme.hole_face, origin)
 	var tile := float(ChapterMap.TILE)
 	if map.tile(cell + Vector2i.LEFT) != MapLegend.HOLE:
-		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), theme.hole_rim)
 	if map.tile(cell + Vector2i.RIGHT) != MapLegend.HOLE:
 		var right := origin + Vector2(tile - HOLE_RIM, 0.0)
-		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), theme.hole_rim)
 	if map.tile(cell + Vector2i.DOWN) != MapLegend.HOLE:
 		var bottom := origin + Vector2(0.0, tile - HOLE_RIM)
-		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), theme.hole_rim)
 
 
 ## Profundidade da face de um lado: nada sem chão ali, metade com chão também

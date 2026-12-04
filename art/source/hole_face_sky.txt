@@ -1,0 +1,45 @@
+# Buraco da torre suspensa com chão ao norte: beira, face de pedra e o céu.
+paleta
+a #d6d8e6
+b #1e181e
+c #a9aac2
+d #7c7b99
+e #55526f
+f #3a3750
+g #3b7bdc
+h #ffffff
+i #c6efff
+j #6cc3f2
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ccccccccdccccccccccccdcccccccccc
+ccccccccccccccccccccccccdccccccc
+ccccccccccccccdccccccccccccccccc
+ddddddddddeddddddddcddddddddccdd
+dcedddedddddddddddddddddeddddedd
+dddddddddddddddddddeeddddddddddd
+dddddddddddddddddddddddddddddddd
+eeefeeeeeeeeeeeeeeeeeeeeeeeeefee
+feeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+eeeeeededeeeeeeeeeeeeeeeeeeeeeef
+eefeeedeeeeefeeeeeeeeeeeedeedeee
+ffeffeffeffeffeffeffeffeffeffeff
+feffeffeffeffeffeffeffeffeffeffe
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+ggggggggggggggggggggggggggghhhhh
+hgggggggggggggggggggghhhhhhhhhhh
+hhggggggggggggggggghhhhhhhhhhhhh
+hhhhgggggggggggggghhhhhhhiiiiiih
+hhhhhjggggjggggjggiiiiiiiiiiiihh
+iiiiigggggggggggggiiiiiiiiiiiiii
+iiiiiggggggggggggggiiiiiiiiiiiii
+iiiigggggggggggggggggiiiiiiigggi
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg
+ggggjggggjggggjggggjggggjggggjgj

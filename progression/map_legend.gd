@@ -39,6 +39,8 @@ const BOSSES := {
 	"&": preload("res://enemies/sentinel.tscn"),
 	"%": preload("res://enemies/elder_guardian.tscn"),
 	"$": preload("res://enemies/colossus.tscn"),
+	# Gárgula, o chefe da Torre suspensa (dungeon 6).
+	"Ψ": preload("res://enemies/gargoyle.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

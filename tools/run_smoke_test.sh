@@ -50,7 +50,7 @@ fi
 # Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
 # bumerangue, a ventarola, as orelhas de voo com o buraco e a guia retrátil.
 # Cada um termina com uma linha "NOME: N conferências, 0 falhas".
-for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA; do
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA gargoyle:GARGULA; do
 	SCENE="${TEST%%:*}"
 	NAME="${TEST##*:}"
 	OUT="$(mktemp)"

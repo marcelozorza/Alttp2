@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/gargoyle.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://art/gargoyle_fly_1.svg" id="2_fly_1"]
+[ext_resource type="Texture2D" path="res://art/gargoyle_fly_2.svg" id="3_fly_2"]
+[ext_resource type="Texture2D" path="res://art/gargoyle_perch.svg" id="4_perch"]
+[ext_resource type="Texture2D" path="res://art/gargoyle_windup.svg" id="5_windup"]
+[ext_resource type="Texture2D" path="res://art/gargoyle_dive.svg" id="6_dive"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(48, 20)
+
+[node name="Gargoyle" type="CharacterBody2D"]
+motion_mode = 1
+script = ExtResource("1_script")
+mass = 10.0
+restitution = 0.3
+friction = 1800.0
+max_health = 14
+sword_factor = 1
+fire_factor = 0
+strong_fire_factor = 0
+blast_factor = 1
+fly_frames = Array[Texture2D]([ExtResource("2_fly_1"), ExtResource("3_fly_2")])
+perch_frame = ExtResource("4_perch")
+windup_frame = ExtResource("5_windup")
+dive_frame = ExtResource("6_dive")
+
+[node name="Base" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("RectangleShape2D_base")

@@ -1,0 +1,43 @@
+# Parede rachada com tábua da torre suspensa: só a bomba forte abre.
+paleta
+a #6cc3f2
+b #7c7b99
+c #d6d8e6
+d #1e181e
+e #a9aac2
+f #ddb277
+g #b9824e
+h #8a5a3c
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bccccccccccccccddccccccccccccccc
+beeeeeeeeeeeeeeddeeeeeeeeeeeeeee
+beeeeeeeeeeeeeddbeeeeeeeeeeeeeee
+beeeeeeeeeeceeddbeeeeeeeeeeeeeee
+beeeeeeeeeeeeeddbeeeeeeeeeeeeeee
+beeeeeeeeeeeeddebeeeeeeeeeeeeeee
+bbbbbbbbbbbbbddbbbbbbbbbbbbbbbbb
+ccccccccbccddcddccccccccbccccccc
+eeeeeeeebddeeeeddeeeceeebeeeeeee
+eeeeeeeddeeeeeeddeeeeeeebeeeeeee
+eeeeddddddddddddddddddddddddeeee
+eeeedffffffffffffffffffffffdeeee
+eeeedggeggggggggggggggggeggdeeee
+bbbbdgggggghggggggghgggggggdbbbb
+bcccdggggggghggggggghggggggdcccc
+beeedggeggggggggggggggggeggdeeee
+beeedhhhhhhhhhhhhhhhhhhhhhhdeeee
+beeeddddddddddddddddddddddddeeee
+beeeeeeeeeeeddeddeeeeeeeeeeeeeee
+beeeeeeeeeedeeeeddeeeceeeeeeeeee
+bbbbbbbbbddbbbbbddbbbbbbbbbbbbbb
+ccccccccdccccccccddcccccbccccccc
+eeeeeeeebeeeeeeeeeddeeeebeeeeeee
+eeeeeeeebeeeeeeeeeddddeebeeeeeee
+eeeeeeeebeeeeeeeeddeeeddbeeeeeee
+eeeeeeeebeeeeeeeeddeeeeeddeeeeee
+eeeeeeeebeeeeeeeeddeeeeebeeeeeee
+bbbbbbbbbbbbbbbbddbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbddbbbbbbbbbbbbbb
+dddddddddddddddddddddddddddddddd
