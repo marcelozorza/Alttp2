@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dmot6gufjcdwu"
-path="res://.godot/imported/giorgino_thrust_down.svg-0b80d68eab11249b3027a49ff4b46a76.ctex"
+uid="uid://328vlbne58m5"
+path="res://.godot/imported/sword_sweep_1.svg-ea7657dd28228e0f8a9d70a2c2c44de7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/giorgino_thrust_down.svg"
-dest_files=["res://.godot/imported/giorgino_thrust_down.svg-0b80d68eab11249b3027a49ff4b46a76.ctex"]
+source_file="res://art/sword_sweep_1.svg"
+dest_files=["res://.godot/imported/sword_sweep_1.svg-ea7657dd28228e0f8a9d70a2c2c44de7.ctex"]
 
 [params]
 

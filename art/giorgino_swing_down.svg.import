@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://behqh1gj5q3op"
-path="res://.godot/imported/giorgino_thrust_side.svg-aa876373755e2440b160c44da44b14c5.ctex"
+uid="uid://dlgb5mwir0caw"
+path="res://.godot/imported/giorgino_swing_down.svg-434a742b8d190126a61bc8ab40742e2d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/giorgino_thrust_side.svg"
-dest_files=["res://.godot/imported/giorgino_thrust_side.svg-aa876373755e2440b160c44da44b14c5.ctex"]
+source_file="res://art/giorgino_swing_down.svg"
+dest_files=["res://.godot/imported/giorgino_swing_down.svg-434a742b8d190126a61bc8ab40742e2d.ctex"]
 
 [params]
 

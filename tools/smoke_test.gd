@@ -439,10 +439,10 @@ func _check_jump_over() -> void:
 
 
 ## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
-## Golpe carregado: segurar o ataque por mais de 1 s e soltar acerta os dois
-## lados e a frente, e não acerta atrás. Soltar antes de 1 s não dá golpe
-## algum. A esta altura do teste o Giorgino tem a espada forte, então os
-## carregados valem 3,75: 3 no primeiro e 4 no segundo, com a fração guardada.
+## Golpe carregado: segurar o ataque por mais de 0,5 s e soltar dá um giro
+## que acerta os dois lados, a frente e atrás. Soltar antes de 0,5 s não dá
+## golpe algum. A esta altura do teste o Giorgino tem a espada forte, então os
+## carregados valem 3,75: 3 ou 4, com a fração guardada.
 func _check_charged_attack() -> void:
 	RunSettings.chapter = 1
 	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
@@ -466,7 +466,7 @@ func _check_charged_attack() -> void:
 		Vector2(-34.0, 6.0), Vector2(0.0, 30.0), Vector2(34.0, 6.0), Vector2(0.0, -44.0)
 	]
 	var results := []
-	for hold: int in [30, 70, 70]:
+	for hold: int in [18, 40, 40]:
 		for enemy: Enemy in enemies:
 			enemy.global_position = far
 			enemy.health = 20
@@ -485,7 +485,7 @@ func _check_charged_attack() -> void:
 	for enemy: Enemy in enemies:
 		enemy.global_position = far
 	print(
-		"CARREGADO: dano em esquerda, frente, direita e atrás, segurando 0,5 s, 1,2 s e 1,2 s: ",
+		"CARREGADO: dano em esquerda, frente, direita e atrás, segurando 0,3 s, 0,7 s e 0,7 s: ",
 		results
 	)
 

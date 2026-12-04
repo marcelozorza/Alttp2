@@ -1,65 +1,81 @@
 class_name Sword
 extends Node2D
-## Espada de estocada, a primeira arma.
+## Espada de varredura (pedido de Marcelo em 2026-12-04, no lugar da estocada).
 ##
-## Cada aperto do botão de ataque entrega o golpe no mesmo tick, com a lâmina
-## toda estendida na direção da frente. Um novo aperto cancela o recolhimento
-## e golpeia de novo, sem esperar a animação. Cada golpe acerta cada alvo uma
-## vez, causa dano em quem tem take_hit e empurra corpos com massa.
+## Cada aperto do botão de ataque começa uma varredura: a lâmina gira à frente
+## do Giorgino, de 70 graus do lado da pata da espada (a direita dele), pela
+## frente, até 70 graus do outro lado, um arco de 140 graus, como o golpe do
+## Link no ALttP. Nunca passa por trás. A cada tick de física a lâmina avança
+## um passo, e a área de dano daquele tick é o setor que ela varreu desde o
+## tick anterior, então nada escapa entre dois passos. Cada varredura acerta
+## cada alvo uma vez, causa dano em quem tem take_hit e empurra corpos com
+## massa. Um novo aperto recomeça a varredura, como a estocada recomeçava.
 ##
-## O golpe carregado (charged_attack) varre os 180 graus à frente, de um lado
-## ao outro, mais forte e mais lento que a estocada.
+## O golpe carregado (charged_attack) é um giro inteiro, de 360 graus, mais
+## forte e um pouco mais lento, que começa do mesmo lado e acerta em volta.
 ##
-## O dano é calculado no plano do chão, a partir dos pés de quem empunha. Assim
-## o golpe acerta o que está encostado e não muda durante o pulo, quando o
-## desenho da lâmina sobe junto com o corpo.
+## O dano é calculado no plano do chão, a partir do centro do corpo de quem
+## empunha. Assim o golpe não muda durante o pulo, quando o desenho da lâmina
+## sobe junto com o corpo.
 ##
-## A espada não tem desenho próprio. Ela faz parte dos desenhos do Giorgino:
-## fica na pata em todas as poses, e os quadros de golpe (giorgino_thrust_*)
-## mostram o braço estendido com a lâmina sobre a área de dano. O personagem
-## pergunta a is_out() e a direction qual quadro mostrar (pedido de Marcelo em
-## 2026-11-10: a espada desenhada junto do corpo, e não saindo da cabeça).
+## O desenho é o nó Blade: os quadros art/source/sword_sweep_*.txt, um a cada
+## 22,5 graus de um quarto de volta, girados em múltiplos de 90 graus, que não
+## borram a pixel art. Ele mostra o quadro mais perto do ângulo da lâmina. O
+## personagem põe este nó na pata do quadro de golpe (giorgino_swing_*) e o
+## passa para trás do corpo quando a lâmina aponta para cima na tela.
 
-## Centro e meia extensão do corpo desenhado do personagem, a partir da origem
-## nos pés. A área de dano sai da borda do corpo.
+## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
+## varredura no chão.
 const BODY_CENTER := Vector2(0.0, -8.0)
-const BODY_HALF_EXTENTS := Vector2(12.0, 16.0)
-## Meia extensão dos pés, a colisão do personagem.
-const FEET_HALF_EXTENTS := Vector2(12.0, 8.0)
-## Ticks em que o desenho volta à espada recolhida quando um golpe sai com a
-## espada ainda estendida. Sem isso, apertar o botão bem rápido deixava o
-## quadro de golpe parado na tela (pedido de Marcelo em 2026-11-11: um
-## piscar a cada aperto). Só o desenho recolhe: o dano sai no mesmo tick.
-const RESTART_TICKS := 2
+## Raio do corpo: a lâmina alcança reach pixels além dele. É a média da meia
+## largura (12) e da meia altura (16) do corpo, de onde a estocada saía.
+const BODY_RADIUS := 14.0
 ## Tick de um golpe que nunca aconteceu.
 const NEVER := -1000
 ## Multiplicador de dano da espada forte.
 const STRONG_MULTIPLIER := 1.5
+## Passo entre os quadros desenhados da lâmina, em radianos (22,5 graus).
+const DRAW_STEP := PI / 8.0
+## Quadros da lâmina num quarto de volta, apontando para a direita e girando
+## no sentido do relógio na tela.
+const FRAMES: Array[Texture2D] = [
+	preload("res://art/sword_sweep_0.svg"),
+	preload("res://art/sword_sweep_1.svg"),
+	preload("res://art/sword_sweep_2.svg"),
+	preload("res://art/sword_sweep_3.svg"),
+]
+## Ponto do punho em cada quadro (o centro do quadro de 88 pixels).
+const FRAME_PIVOT := Vector2(44.0, 44.0)
 
-## Comprimento da lâmina para fora do corpo, em pixels.
-@export_range(8.0, 80.0, 1.0) var reach := 24.0
-## Largura da área de dano, em pixels. É maior que a lâmina desenhada, para
-## perdoar pequenos desalinhamentos.
+## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
+## a lâmina nova tem uma vez e meia esse tamanho (pedido de Marcelo).
+@export_range(8.0, 80.0, 1.0) var reach := 36.0
+## Largura da área de dano na ponta, em pixels. Abre o setor de cada tick um
+## pouco para os lados, para perdoar pequenos desalinhamentos.
 @export_range(4.0, 48.0, 1.0) var hit_width := 16.0
 ## Dano por golpe.
 @export_range(1, 10, 1) var damage := 1
 ## Empurrão no alvo, em pixels por segundo para massa 1. Alvos mais pesados
 ## são empurrados menos.
 @export_range(0.0, 1200.0, 10.0) var impulse := 200.0
-## Segundos em que a lâmina estendida causa dano.
-@export_range(0.0, 0.5, 0.01) var active_time := 0.1
-## Segundos em que o quadro de golpe continua à vista depois disso, sem dano.
-@export_range(0.0, 0.5, 0.01) var retract_time := 0.08
+## Graus da varredura para cada lado da frente (70: de 70 a 290 graus, com a
+## frente em 0).
+@export_range(10.0, 90.0, 1.0) var sweep_degrees := 70.0
+## Ticks de física da varredura, do primeiro ao último ângulo. São
+## sweep_ticks + 1 posições da lâmina, uma por tick, e o dano vale em todas.
+@export_range(1, 30, 1) var sweep_ticks := 6
+## Ticks em que a lâmina fica parada no fim da varredura, à vista, sem dano.
+@export_range(0, 30, 1) var hold_ticks := 3
 
-## Golpe carregado (pedido de Marcelo em 2026-12-03): vezes o dano da
-## estocada. Como a vida dos inimigos é inteira, a fração que sobra de um golpe
+## Golpe carregado (pedido de Marcelo em 2026-12-03): vezes o dano do golpe
+## comum. Como a vida dos inimigos é inteira, a fração que sobra de um golpe
 ## passa para o próximo: sem a espada forte, os carregados valem 2, 3, 2, 3.
 @export_range(1.0, 5.0, 0.1) var charged_multiplier := 2.5
-## Segundos de cada terço da varredura do golpe carregado: um lado, a frente
-## e o outro lado. A lâmina causa dano durante os três.
-@export_range(0.02, 0.5, 0.01) var charged_step_time := 0.08
+## Ticks do giro do golpe carregado. Com 16, a lâmina passa por cada um dos
+## 16 quadros desenhados, um por tick.
+@export_range(4, 60, 1) var charged_ticks := 16
 
-## Direção do último golpe, uma das 4 direções retas.
+## Frente do último golpe. O golpe comum empurra para ela.
 var direction := Vector2.DOWN
 ## Espada forte: metade a mais de dano (pedido de Marcelo em 2026-11-13). A
 ## vida dos inimigos é inteira, então um golpe sim, um não, vale 1 a mais: a
@@ -70,74 +86,109 @@ var _attack_tick := NEVER
 ## Fração de dano que sobrou dos golpes anteriores (ver _next_strike).
 var _damage_debt := 0.0
 var _strike_damage := 1
-## As três direções da varredura do golpe carregado, na ordem em que a lâmina
-## passa. Vazia numa estocada.
-var _sweep: Array[Vector2] = []
-var _restart_tick := NEVER
+## Ângulo inicial da lâmina, em radianos na tela (sentido do relógio), e o
+## giro total da varredura, negativo: do lado direito dele para o esquerdo.
+var _start_angle := 0.0
+var _turn := 0.0
+var _ticks := 6
+var _charged := false
+## Último tick em que a área de dano foi testada, para não testar duas vezes.
+var _swept_tick := NEVER
 var _already_hit: Array[Object] = []
-var _hit_shape := RectangleShape2D.new()
+var _sector := ConvexPolygonShape2D.new()
 
 @onready var _wielder := owner as CollisionObject2D
+@onready var _blade: Sprite2D = $Blade
 
 
-## Golpeia na direção dada, uma das 4 direções retas.
+func _ready() -> void:
+	_blade.centered = false
+	_blade.offset = -FRAME_PIVOT
+	_blade.visible = false
+
+
+## Golpe comum: a varredura de 140 graus à frente.
 func attack(toward: Vector2) -> void:
-	# Um golpe que sai com a espada ainda estendida recolhe o desenho por um
-	# instante, para cada aperto aparecer (ver RESTART_TICKS).
-	_restart_tick = Clock.tick if is_out() else NEVER
-	_sweep = []
-	direction = toward
-	_attack_tick = Clock.tick
-	_already_hit.clear()
+	_begin(toward, deg_to_rad(sweep_degrees), -2.0 * deg_to_rad(sweep_degrees), sweep_ticks)
+	_charged = false
 	_next_strike(1.0)
 	_apply_hits()
 
 
-## Golpe carregado: a lâmina varre os 180 graus à frente, começando pelo lado
-## da pata da espada (a direita dele), passando pela frente e terminando no
-## outro lado. Acerta cada alvo uma vez, quando a lâmina chega ao terço em que
-## ele está, e o empurra para esse lado.
+## Golpe carregado: um giro inteiro, começando do lado da pata da espada.
+## Acerta tudo em volta, cada alvo uma vez, e o empurra para longe do
+## Giorgino.
 func charged_attack(toward: Vector2) -> void:
-	_restart_tick = NEVER
-	_sweep = [Vector2(-toward.y, toward.x), toward, Vector2(toward.y, -toward.x)]
-	direction = _sweep[0]
-	_attack_tick = Clock.tick
-	_already_hit.clear()
+	_begin(toward, PI / 2.0, -TAU, charged_ticks)
+	_charged = true
 	_next_strike(charged_multiplier)
 	_apply_hits()
 
 
-## Segundos da varredura inteira do golpe carregado.
+## Segundos do giro do golpe carregado.
 func charged_time() -> float:
-	return charged_step_time * 3.0
+	return charged_ticks / float(Engine.physics_ticks_per_second)
 
 
-## Verdadeiro enquanto a espada está estendida ou recolhendo. É quando o
+## Verdadeiro enquanto a lâmina gira ou fica parada no fim. É quando o
 ## personagem mostra o quadro de golpe.
 func is_out() -> bool:
-	if Clock.tick - _restart_tick < RESTART_TICKS:
-		return false
-	return _elapsed() < _active_ticks() + GameMath.ticks(retract_time)
+	return _elapsed() <= _ticks + hold_ticks
+
+
+## Ângulo da lâmina agora, em radianos na tela.
+func blade_angle() -> float:
+	return _angle_at(_elapsed())
+
+
+## Para que lado o corpo olha durante o golpe: a frente do golpe, ou, no giro,
+## a direção reta mais perto da lâmina, para o Giorgino girar junto.
+func body_direction() -> Vector2:
+	if not _charged:
+		return direction
+	return _straight(Vector2.from_angle(blade_angle()))
+
+
+## Verdadeiro quando a lâmina aponta para cima na tela: ela passa por trás do
+## corpo.
+func points_up() -> bool:
+	return sin(_snapped_angle()) < -0.01
 
 
 func _physics_process(_delta: float) -> void:
-	if _elapsed() < _active_ticks():
-		if not _sweep.is_empty():
-			direction = _sweep[_sweep_step()]
+	if _elapsed() <= _ticks:
 		_apply_hits()
+	_update_blade()
 
 
-## Ticks em que a lâmina causa dano: os da estocada ou os da varredura.
-func _active_ticks() -> int:
-	if _sweep.is_empty():
-		return GameMath.ticks(active_time)
-	return GameMath.ticks(charged_step_time) * _sweep.size()
+func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> void:
+	direction = toward
+	_start_angle = toward.angle() + start_offset
+	_turn = turn
+	_ticks = ticks
+	_attack_tick = Clock.tick
+	_swept_tick = NEVER
+	_already_hit.clear()
 
 
-## Terço da varredura em que a lâmina está.
-func _sweep_step() -> int:
+## Ângulo da lâmina depois de alguns ticks da varredura.
+func _angle_at(elapsed: int) -> float:
+	return _start_angle + _turn * clampi(elapsed, 0, _ticks) / float(_ticks)
+
+
+## Ângulo do quadro desenhado: o múltiplo de 22,5 graus mais perto.
+func _snapped_angle() -> float:
+	return roundf(blade_angle() / DRAW_STEP) * DRAW_STEP
+
+
+func _update_blade() -> void:
+	_blade.visible = is_out()
+	if not _blade.visible:
+		return
+	var index := posmod(roundi(blade_angle() / DRAW_STEP), 16)
+	_blade.texture = FRAMES[index % 4]
 	@warning_ignore("integer_division")
-	return clampi(_elapsed() / GameMath.ticks(charged_step_time), 0, _sweep.size() - 1)
+	_blade.rotation = (index / 4) * PI / 2.0
 
 
 ## Decide o dano do golpe. A conta pode dar fração (espada forte, golpe
@@ -153,27 +204,31 @@ func _elapsed() -> int:
 	return Clock.tick - _attack_tick
 
 
+## Testa o setor que a lâmina varreu desde o tick anterior e acerta o que
+## estiver nele.
 func _apply_hits() -> void:
-	var area := _hit_rect()
-	_hit_shape.size = area.size
+	if _swept_tick == Clock.tick:
+		return
+	_swept_tick = Clock.tick
+	var elapsed := _elapsed()
+	_sector.points = _sector_points(_angle_at(elapsed - 1), _angle_at(elapsed))
+	var pivot := _wielder.global_position + BODY_CENTER
 	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _hit_shape
-	query.transform = Transform2D(0.0, _wielder.global_position + area.get_center())
+	query.shape = _sector
+	query.transform = Transform2D(0.0, pivot)
 	var excluded: Array[RID] = [_wielder.get_rid()]
 	query.exclude = excluded
 	query.collide_with_areas = true
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query):
+	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 64):
 		var target: Object = result["collider"]
 		if target in _already_hit:
 			continue
-		var toward := direction
-		if not _sweep.is_empty():
-			# Na varredura, o alvo espera a lâmina chegar ao terço dele.
-			var third := _sweep_third(target)
-			if third > _sweep_step():
-				continue
-			toward = _sweep[third]
 		_already_hit.append(target)
+		var toward := direction
+		var node := target as Node2D
+		if _charged and node != null and node.global_position != pivot:
+			# No giro, cada alvo é empurrado para longe do Giorgino.
+			toward = _straight(node.global_position - pivot)
 		if target.has_method("take_hit"):
 			target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
 		var body := target as MomentumBody
@@ -181,38 +236,22 @@ func _apply_hits() -> void:
 			body.add_impact_velocity(toward * impulse / body.mass)
 
 
-## Terço da varredura em que o alvo está: a direção, das três, para a qual ele
-## mais se afasta de quem empunha. No empate, vale a frente.
-func _sweep_third(target: Object) -> int:
-	var node := target as Node2D
-	if node == null:
-		return 0
-	var offset := node.global_position - _wielder.global_position
-	var best := 1
-	for third: int in _sweep.size():
-		if offset.dot(_sweep[third]) > offset.dot(_sweep[best]):
-			best = third
-	return best
+## Setor convexo, relativo ao eixo, entre dois ângulos da lâmina, aberto para
+## os dois lados pela meia largura da ponta.
+func _sector_points(from: float, to: float) -> PackedVector2Array:
+	var radius := BODY_RADIUS + reach
+	var pad := atan(hit_width / 2.0 / radius)
+	var low := minf(from, to) - pad
+	var high := maxf(from, to) + pad
+	var steps := maxi(1, ceili((high - low) / 0.2))
+	var points := PackedVector2Array([Vector2.ZERO])
+	for step: int in steps + 1:
+		points.append(Vector2.from_angle(lerpf(low, high, float(step) / steps)) * radius)
+	return points
 
 
-## Área de dano no chão, relativa aos pés. Vai da borda dos pés até a ponta da
-## lâmina. Para cima, a lâmina sai do alto do corpo, então a área também cobre
-## o trecho entre os pés e a cabeça.
-func _hit_rect() -> Rect2:
-	if _sweep.is_empty():
-		return _thrust_rect(direction)
-	# Na varredura, o retângulo que contém as três estocadas: os dois lados e
-	# a frente, com os cantos entre elas.
-	var area := _thrust_rect(_sweep[0])
-	return area.merge(_thrust_rect(_sweep[1])).merge(_thrust_rect(_sweep[2]))
-
-
-## Área de dano de uma estocada na direção dada.
-func _thrust_rect(toward: Vector2) -> Rect2:
-	var horizontal := toward.x != 0.0
-	var edge := BODY_HALF_EXTENTS.x if horizontal else BODY_HALF_EXTENTS.y
-	var tip := BODY_CENTER + toward * (edge + reach)
-	var near := toward * (FEET_HALF_EXTENTS.x if horizontal else FEET_HALF_EXTENTS.y)
-	if horizontal:
-		return Rect2(minf(near.x, tip.x), -hit_width / 2.0, absf(tip.x - near.x), hit_width)
-	return Rect2(-hit_width / 2.0, minf(near.y, tip.y), hit_width, absf(tip.y - near.y))
+## A direção reta (uma das 4) mais perto do vetor.
+static func _straight(vector: Vector2) -> Vector2:
+	if absf(vector.x) >= absf(vector.y):
+		return Vector2(signf(vector.x), 0.0)
+	return Vector2(0.0, signf(vector.y))

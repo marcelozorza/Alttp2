@@ -12,13 +12,15 @@ class_name OverworldData
 ## aparece enquanto o personagem pisa nela (pedido de Marcelo em 2026-11-11:
 ## as lajes com o texto sempre à vista saíram). Só as regras que valem desde o
 ## primeiro passo. Os itens o jogador descobre sozinho, e os nomes dos botões
-## seguem o controle do Super Nintendo. As quatro primeiras ficam no caminho
+## seguem o controle do Super Nintendo. As três placas da corrida (toque
+## duplo, invencibilidade e fôlego) passaram a ensinar a espada nova e o
+## golpe carregado quando a corrida foi desligada (2026-12-04). As quatro primeiras ficam no caminho
 ## do início até a encruzilhada, e a quinta no caminho da caverna de teste.
 const MESSAGES := [
 	[Vector2(40.0, 42.5), "Botão B: espada."],
-	[Vector2(40.0, 41.5), "Toque 2 vezes na direção para correr."],
-	[Vector2(40.0, 33.5), "Correndo, nenhum golpe te acerta."],
-	[Vector2(40.0, 32.5), "O fôlego acaba. Descanse e corra de novo."],
+	[Vector2(40.0, 41.5), "A espada varre a frente, de um lado ao outro."],
+	[Vector2(40.0, 33.5), "Segure B e solte: um giro em volta, mais forte."],
+	[Vector2(40.0, 32.5), "Encostar num inimigo não machuca. O ataque dele, sim."],
 	[Vector2(59.0, 25.5), "Aprenda aqui dentro."],
 	[Vector2(40.0, 14.5), "A pedra guarda o jogo e cura."],
 	[Vector2(40.0, 10.5), "Dungeons por todo o mundo. Em cada uma, um chefe."],

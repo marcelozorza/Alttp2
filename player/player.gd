@@ -114,6 +114,12 @@ const FALL_SINK := 10.0
 @export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.2
 
 @export_group("Correr")
+## Corrida com dois toques, desligada por enquanto (pedido de Marcelo em
+## 2026-12-04: "a corrida com dois toques não tem utilidade"). Desligada, o
+## toque duplo não faz nada, e com ele somem o fôlego, o cansaço e a
+## invencibilidade da corrida. O código fica para quando a corrida voltar, e
+## a bancada dos mecanismos liga a corrida só para conferir a placa de tempo.
+@export var run_enabled := false
 ## Velocidade da corrida, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var run_speed := 300.0
 ## Tempo máximo, em segundos, entre os dois toques na mesma direção para
@@ -159,11 +165,12 @@ const FALL_SINK := 10.0
 @export_range(0.0, 0.5, 0.01) var attack_freeze_time := 0.1
 ## Golpe carregado (pedido de Marcelo em 2026-12-03): segurar o botão de
 ## ataque por mais de charge_time segundos e soltar dá um golpe mais forte,
-## que varre os 180 graus à frente (ver Sword.charged_attack). Carregado, o
-## Giorgino pisca claro. Zero desliga.
-@export_range(0.0, 3.0, 0.05) var charge_time := 1.0
-## Segundos parado depois da varredura do golpe carregado, além dos da
-## própria varredura. É o que o deixa mais lento que a estocada.
+## um giro inteiro em volta (ver Sword.charged_attack). Carregado, o Giorgino
+## pisca claro. Zero desliga. Era 1 s, e Marcelo achou que não combinava com
+## a velocidade dos ataques (2026-12-04): agora 0,5 s.
+@export_range(0.0, 3.0, 0.05) var charge_time := 0.5
+## Segundos parado depois do giro do golpe carregado, além dos do próprio
+## giro. É o que o deixa mais lento que o golpe comum.
 @export_range(0.0, 0.5, 0.01) var charged_recover_time := 0.1
 
 @export_group("Vida")
@@ -550,7 +557,7 @@ func is_sword_locked() -> bool:
 	return Clock.tick < _sword_lock_until_tick
 
 
-## Golpe de espada na direção da frente. Correr e atacar encerra a corrida.
+## Golpe de espada, a varredura à frente. Correr e atacar encerra a corrida.
 ## Com a espada travada, o aperto só faz a barra da trava piscar.
 func _attack() -> void:
 	if is_sword_locked():
@@ -879,7 +886,7 @@ func _update_state(direction: Vector2) -> void:
 	_previous_direction = direction
 	match _state:
 		State.WALK:
-			if pressed and _is_double_tap(direction) and not _winded:
+			if run_enabled and pressed and _is_double_tap(direction) and not _winded:
 				_run_direction = direction
 				_enter(State.RUN)
 		State.RUN:
@@ -904,7 +911,7 @@ func _update_state(direction: Vector2) -> void:
 ## Gasta o fôlego correndo e o recupera no resto do tempo. Sem fôlego, o
 ## personagem cansa: para de correr e só volta a correr com o fôlego cheio.
 func _breathe() -> void:
-	if run_time <= 0.0:
+	if not run_enabled or run_time <= 0.0:
 		return
 	if _state == State.RUN:
 		_breath = maxf(0.0, _breath - 1.0 / GameMath.ticks(run_time))
@@ -1058,11 +1065,13 @@ func _update_art() -> void:
 		feet = GiorginoArt.FALLEN_FEET
 	elif _sword.is_out():
 		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
-		# virado para o próximo.
-		toward = _sword.direction
-		var thrust := GiorginoArt.direction_index(toward)
-		texture = GiorginoArt.THRUST[thrust]
-		feet = GiorginoArt.THRUST_FEET[thrust]
+		# virado para o próximo. No giro do golpe carregado, o corpo gira com
+		# a lâmina.
+		toward = _sword.body_direction()
+		var swing := GiorginoArt.direction_index(toward)
+		texture = GiorginoArt.SWING[swing]
+		feet = GiorginoArt.SWING_FEET[swing]
+		_place_blade(swing, toward.x < 0.0)
 	else:
 		var index := GiorginoArt.direction_index(toward) * 2 + step
 		if running:
@@ -1078,6 +1087,16 @@ func _update_art() -> void:
 	var feet_x := texture.get_width() - feet.x if flipped else feet.x
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
 	_art.offset = Vector2(-feet_x, -feet.y) + DoorArt.shake_offset(denied_tick)
+
+
+## Põe o desenho da lâmina na pata do quadro de golpe e, quando ela aponta
+## para cima na tela, atrás do corpo.
+func _place_blade(swing: int, flipped: bool) -> void:
+	var hand := GiorginoArt.SWING_HAND[swing]
+	_sword.position = Vector2(-hand.x if flipped else hand.x, hand.y)
+	var behind := _sword.points_up()
+	if behind != (_sword.get_index() < _art.get_index()):
+		_visual.move_child(_sword, _art.get_index() if behind else _art.get_index() + 1)
 
 
 func _update_sword_lock_bar() -> void:
