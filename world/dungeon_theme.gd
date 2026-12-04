@@ -21,6 +21,9 @@ extends RefCounted
 ## - Céu: a dungeon 6, a Torre suspensa, de pedra clara quase branca com frisos
 ##   azul-céu, colunas brancas, bandeirolas e o céu com nuvens no fundo dos
 ##   buracos (2026-12-04).
+## - Mina: a dungeon 7, a Mina Funda (2026-12-04), chão de terra escura e
+##   parede de rocha, com lanternas de mineiro, vigas de madeira escorando o
+##   teto, cristais de minério, vagonetes, trilhos largados e cascalho.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -60,6 +63,12 @@ const FLOUR_DUST := preload("res://art/flour_dust.svg")
 const SKY_COLUMN := preload("res://art/sky_column.svg")
 const PENNANTS := preload("res://art/pennants.svg")
 const HOLE_SKY := preload("res://art/hole_sky.svg")
+const MINE_LANTERN := preload("res://art/mine_lantern.svg")
+const MINE_BEAM := preload("res://art/mine_beam.svg")
+const MINE_ORE := preload("res://art/mine_ore.svg")
+const MINE_CART := preload("res://art/mine_cart.svg")
+const MINE_RAILS := preload("res://art/mine_rails.svg")
+const MINE_GRAVEL := preload("res://art/mine_gravel.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Fundo do abismo (2026-12-04), mais escuro, com a corrente que puxa para
@@ -137,6 +146,9 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return windmill()
 		6, -10:
 			return sky()
+		# A Mina Funda: o número final do capítulo e o da dungeon de teste.
+		7, -11:
+			return mine()
 		_:
 			return stone()
 
@@ -144,6 +156,7 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 ## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss",
 ## "kennel", "windmill", "sky", "mine" ou "keep".
 ## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "sky".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "mine".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -158,6 +171,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return windmill()
 		"sky":
 			return sky()
+		"mine":
+			return mine()
 		_:
 			return stone()
 
@@ -259,6 +274,20 @@ static func sky() -> DungeonTheme:
 	theme.hanging_chance = 26
 	theme.floor_props.assign([SKY_COLUMN])
 	theme.floor_prop_chance = 7
+
+
+static func mine() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "mine"
+	theme.load_tiles("_mine")
+	theme.sconce = MINE_LANTERN
+	theme.sconce_spacing = 6
+	theme.hangings.assign([MINE_BEAM])
+	theme.hanging_chance = 26
+	theme.floor_props.assign([MINE_ORE, MINE_CART, MINE_RAILS, MINE_ORE])
+	theme.floor_prop_chance = 8
+	theme.overlay = MINE_GRAVEL
+	theme.overlay_chance = 14
 	return theme
 
 

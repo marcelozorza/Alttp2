@@ -1,0 +1,20 @@
+# Trecho de trilho largado no chão da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #8a5a3c
+c #5c4232
+d #d6d8e6
+e #8b8aa8
+pixels
+...aaaa.....aaaa.....aaaa...
+..abbbba...abbbba...abbbba..
+aaaccccaaaaaccccaaaaaccccaaa
+dddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeee
+aaaccccaaaaaccccaaaaaccccaaa
+..acccca...acccca...acccca..
+aaaccccaaaaaccccaaaaaccccaaa
+dddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeee
+aaaccccaaaaaccccaaaaaccccaaa
+...aaaa.....aaaa.....aaaa...

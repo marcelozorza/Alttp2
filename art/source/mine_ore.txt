@@ -1,0 +1,29 @@
+# Monte de cristais de minério no chão da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #7fe0c8
+c #2aa198
+d #c3a0f0
+e #8a59d0
+f #55308f
+g #7c7b99
+h #55526f
+pixels
+.............a..........
+............aba.........
+............abba........
+.......a...acbba........
+......ada..acbba........
+......adda.acbba...a....
+......adda.acbba..aea...
+.....aedda.acbbcaafeea..
+.....aeddaaccbbcaafeea..
+.....aeddeaccbbcaffeea..
+...aaaeddegccbbcgfffea..
+..ahgeeddecccbbcffffea..
+.ahggeeddecccbbcffffefa.
+ahhggeeddecccbbfffffefha
+ahhhgggggggggggggggghhha
+.ahhhhhgggggggggghhhhha.
+..ahhhhhhhhhhhhhhhhhha..
+...aaaahhhhhhhhhhaaaa...

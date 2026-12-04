@@ -1,0 +1,48 @@
+# Escoramento de vigas de madeira na face da parede da mina. tools/art/mine.py.
+paleta
+a #b9824e
+b #8a5a3c
+c #7c7b99
+d #5c4232
+e #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbcbbbbbbbbbbbbbbbbbbbbcbbbb
+bbbbcbbbbbbbbbbbbbbbbbbbbcbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+dddddddddddddddddddddddddddddd
+eeaabbbdeeeeeeeeeeeeeeaabbbdee
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaadddde............eaadddde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaadddde............eaadddde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaadddde............eaadddde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.
+.eaabbbde............eaabbbde.

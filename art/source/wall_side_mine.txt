@@ -1,0 +1,10 @@
+# Face lateral da parede da mina. Os 24 pixels da direita são a face.
+# Troca de paleta de wall_side, por tools/art/mine.py.
+paleta
+a #1b1926
+b #8a5a3c
+c #5c4232
+d #3b2530
+e #1e181e
+f #2a2329
+usa wall_side

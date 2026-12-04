@@ -116,6 +116,14 @@ SOLID = "# " + STAKE
 LEASH_REACH = 7
 # Casas de abismo e buraco que o voo planado atravessa, no máximo.
 GLIDE_GAP = 11
+# Buraco no vento de um ventilador (2026-12-04, dungeon 7): as orelhas de voo
+# não vencem o vento, então essas casas formam regiões próprias, que nada
+# atravessa. Só o puxão da guia passa por cima delas.
+WINDY = ",~"
+# Ventiladores (progression/map_legend.gd) e a direção do vento de cada um.
+FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
+# Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
+WIND_REACH = 7
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 
 
@@ -183,7 +191,24 @@ class Map:
         self.width = max(len(r) for r in rows)
         self.locked = sorted(s for s, t in blocks.items() if t == "LOCKED")
         self.gates = sorted(s for s, t in blocks.items() if t == "GATE")
+        self.windy = self.find_windy_holes()
         self.build_graph()
+
+    def find_windy_holes(self):
+        """Casas de buraco na faixa de vento de um ventilador, com a geometria
+        de mechanics/wind.gd: a faixa sai da base do ventilador, 8 px abaixo
+        do centro da casa, e vai até WIND_REACH casas na direção do vento. O
+        vento de lado cobre a fileira do ventilador e a de baixo, e o vento
+        para cima ou para baixo, só a coluna dele."""
+        windy = set()
+        for character, (dx, dy) in FANS.items():
+            for fan in self.cells_of(character):
+                for k in range(1, WIND_REACH + 1):
+                    for extra in (0, 1) if dy == 0 else (0,):
+                        cell = (fan[0] + dx * k, fan[1] + dy * k + extra)
+                        if self.tile(cell) == HOLE:
+                            windy.add(cell)
+        return windy
 
     def room_of_cell(self, cell):
         return room_of((cell[0] // ROOM_W, cell[1] // ROOM_H), self.rooms)
@@ -220,6 +245,8 @@ class Map:
         """Vaga da casa, ou "" no chão livre. O buraco conta como uma vaga
         própria, para as casas de buraco formarem regiões à parte."""
         character = self.tile(cell)
+        if character == HOLE:
+            return WINDY if cell in self.windy else HOLE
         return character if character in SLOTS or character in PITS else ""
 
     def can_enter_slot(
@@ -229,8 +256,9 @@ class Map:
             return True
         if slot == HOLE:
             return bool(tools & bit("EARS"))
-        if slot == ABYSS:
-            # Só o voo planado passa, por cima (find_glides).
+        if slot == ABYSS or slot == WINDY:
+            # O abismo só o voo planado passa, por cima (find_glides), e o
+            # buraco no vento só o puxão da guia.
             return False
         kind = self.blocks.get(slot)
         if kind == "GATE":
@@ -239,6 +267,9 @@ class Map:
             # interruptor é alcançada, ou se já foi aberta antes.
             if slot in open_gates:
                 return True
+            need = self.gate_need.get(slot, 0)
+            if need and not tools & need:
+                return False
             source = self.gate_source.get(slot)
             return reached_nodes is not None and source is not None and source in reached_nodes
         if kind == "CRACKED":
@@ -273,31 +304,31 @@ class Map:
         if kind == "TIMED_GATE":
             # A grade verde abre com a placa da sala pisada: passa quando a
             # região de alguma placa da sala é alcançada.
-            # Com a guia retrátil, passa também puxado até uma estaca do outro
-            # lado, na mesma linha (find_leash_crossings).
-            # Dentro da própria grade, casa a casa, segue passando.
-            if tools & bit("LEASH") and (
-                from_node == node or (from_node, node) in self.leash_crossings
-            ):
-                return True
-            plates = self.plate_sources.get(node, ())
-            return reached_nodes is not None and any(p in reached_nodes for p in plates)
+            return self.plate_reached(node, reached_nodes)
         return False
 
+    def plate_reached(self, node, reached_nodes):
+        """Verdadeiro se a região de alguma placa da sala da grade verde já
+        foi alcançada."""
+        plates = self.plate_sources.get(node, ())
+        return reached_nodes is not None and any(p in reached_nodes for p in plates)
+
     def block_reaches(self, block, switch):
-        """O bloco chega ao interruptor empurrado em linha reta: os dois na
-        mesma linha ou coluna, chão de verdade entre eles e atrás do bloco."""
+        """Como o bloco chega ao interruptor em linha reta: "push" se há chão
+        atrás dele para empurrar, "pull" se não há (encostado na parede ou num
+        buraco), e aí só a guia o puxa para fora, ou None se não chega. Os dois
+        ficam na mesma linha ou coluna, com chão de verdade entre eles."""
         dx, dy = switch[0] - block[0], switch[1] - block[1]
         if (dx == 0) == (dy == 0):
-            return False
+            return None
         step = (dx // abs(dx) if dx else 0, dy // abs(dy) if dy else 0)
         cell = (block[0] + step[0], block[1] + step[1])
         while cell != switch:
             if self.tile(cell) not in FLOORS:
-                return False
+                return None
             cell = (cell[0] + step[0], cell[1] + step[1])
         behind = (block[0] - step[0], block[1] - step[1])
-        return self.tile(behind) in FLOORS
+        return "push" if self.tile(behind) in FLOORS else "pull"
 
     def step_target(self, cell, step):
         """Casa de chegada e a ferramenta que o passo exige, como bit, ou
@@ -306,7 +337,7 @@ class Map:
         nxt = (cell[0] + step[0], cell[1] + step[1])
         kind = self.block_at(nxt)
         if kind not in LEDGES:
-            return (nxt, 0) if self.is_space(nxt) else None
+            return (nxt, 0, ()) if self.is_space(nxt) else None
         if step not in (UP, DOWN):
             return None
         slot = self.tile(nxt)
@@ -318,7 +349,7 @@ class Map:
         need = 0
         if step == UP:
             need = bit("STRONG_SPRING") if kind == "TALL_LEDGE" else bit("SPRING")
-        return (beyond, need)
+        return (beyond, need, ())
 
     # Grafo de regiões.
 
@@ -346,16 +377,16 @@ class Map:
                         self.node_of[n] = node
                         frontier.append(n)
         self.find_gate_sources()
+        self.find_gate_needs()
         self.find_plate_sources()
         self.find_leash_pulls()
-        self.find_leash_crossings()
         self.find_glides()
         edges = set()
         for cell, node in self.node_of.items():
             for target in self.targets(cell):
                 to = self.node_of[target[0]]
                 if to != node:
-                    edges.add((node, to, target[1]))
+                    edges.add((node, to, target[1], target[2]))
         self.edges = sorted(edges)
         self.location_nodes = {}
         for y, row in enumerate(self.rows):
@@ -378,26 +409,41 @@ class Map:
         return found + self.leash_pulls.get(cell, []) + self.glides.get(cell, [])
 
     def find_leash_pulls(self):
-        """Puxões da guia: de uma casa de chão, por uma linha reta de casas de
-        buraco, até uma estaca. O puxão chega às casas livres em volta da
-        estaca que não são buraco, e exige a guia."""
+        """Puxões da guia até uma estaca. A guia puxa o Giorgino em linha reta
+        até a casa diante da estaca (items/leash.gd), que precisa ser chão,
+        senão ele cai nela. Da estaca para fora: essa casa de chão e depois
+        até LEASH_REACH casas de chão, buraco ou grade verde. Cada casa de
+        chão dessa linha é de onde se lança. O puxão passa por cima dos
+        buracos e pela grade verde aberta, e exige a guia. Com uma grade no
+        caminho, guarda a grade, que passa com a placa da sala alcançada, e
+        também o puxão que para nela fechada, na casa diante dela."""
         self.leash_pulls = {}
         for stake in self.cells_of(STAKE):
-            landing = []
             for dx, dy in STEPS:
-                n = (stake[0] + dx, stake[1] + dy)
-                if n in self.node_of and self.tile(n) != HOLE:
-                    landing.append(n)
-            for dx, dy in STEPS:
-                cell = (stake[0] - dx, stake[1] - dy)
-                holes = 0
-                while self.tile(cell) == HOLE:
-                    holes += 1
-                    cell = (cell[0] - dx, cell[1] - dy)
-                if not holes or cell not in self.node_of or self.slot_of(cell):
+                landing = (stake[0] + dx, stake[1] + dy)
+                if landing not in self.node_of or self.slot_of(landing):
                     continue
-                pulls = self.leash_pulls.setdefault(cell, [])
-                pulls += [(n, bit("LEASH")) for n in landing]
+                gates = []
+                stop = None
+                for k in range(2, LEASH_REACH + 1):
+                    cell = (stake[0] + dx * k, stake[1] + dy * k)
+                    character = self.tile(cell)
+                    if self.blocks.get(character) == "TIMED_GATE" and cell in self.node_of:
+                        # Quem vem de fora para na casa logo depois da grade
+                        # mais de fora, se ela estiver fechada.
+                        stop = (cell[0] + dx, cell[1] + dy)
+                        gates.append(self.node_of[cell])
+                        continue
+                    if character == HOLE:
+                        continue
+                    if cell not in self.node_of or self.slot_of(cell):
+                        break
+                    pulls = self.leash_pulls.setdefault(cell, [])
+                    pulls.append((landing, bit("LEASH"), tuple(sorted(set(gates)))))
+                    if gates and stop != cell and stop in self.node_of and not self.slot_of(stop):
+                        # Com a grade fechada, o puxão para na casa de chão
+                        # diante dela, do lado de quem lançou.
+                        pulls.append((stop, bit("LEASH"), ()))
 
     def find_glides(self):
         """Voos planados: de uma casa de chão livre, em linha reta, por até
@@ -436,29 +482,6 @@ class Map:
                 if self.room_of_cell(plate) == room
             }
 
-    def find_leash_crossings(self):
-        """Grades verdes que a guia retrátil atravessa: de cada estaca, em
-        linha reta, chão logo diante dela, depois casas da grade e depois
-        chão, a até LEASH_REACH casas da estaca. Quem está nesse chão do outro
-        lado lança a guia, prende na estaca e é puxado pela grade aberta.
-        Guarda pares (região de onde se lança, região da grade)."""
-        self.leash_crossings = set()
-        for stake in self.cells_of(STAKE):
-            for dx, dy in STEPS:
-                gate = None
-                for k in range(1, LEASH_REACH + 1):
-                    cell = (stake[0] + dx * k, stake[1] + dy * k)
-                    character = self.tile(cell)
-                    if self.blocks.get(character) == "TIMED_GATE" and k > 1:
-                        if gate is not None and self.node_of[cell] != gate:
-                            break
-                        gate = self.node_of[cell]
-                    elif character in FLOORS:
-                        if gate is not None:
-                            self.leash_crossings.add((self.node_of[cell], gate))
-                    else:
-                        break
-
     def find_gate_sources(self):
         """Região do interruptor de cada grade: um interruptor na mesma sala,
         numa região vizinha da grade. Sem ele, a grade nunca abre."""
@@ -486,8 +509,33 @@ class Map:
                     self.gate_source[slot] = node
                     break
 
+    def find_gate_needs(self):
+        """Ferramenta que cada grade exige além do interruptor: a guia, se
+        nenhum bloco da sala se empurra até o interruptor e algum só chega
+        puxado, encostado numa parede ou num buraco."""
+        self.gate_need = {}
+        for slot in self.gates:
+            if slot not in self.gate_source:
+                continue
+            room = self.room_of_cell(self.gate_cells[slot][0])
+            blocks = [b for b in self.cells_of("0") if self.room_of_cell(b) == room]
+            ways = set()
+            for switch in self.gate_switches[slot]:
+                if self.node_of.get(switch) != self.gate_source[slot]:
+                    continue
+                ways |= {self.block_reaches(block, switch) for block in blocks}
+            if "push" not in ways and "pull" in ways:
+                self.gate_need[slot] = bit("LEASH")
+
+    def gates_open(self, gates, reached_nodes):
+        """As grades verdes no caminho de um puxão abrem: a placa de cada uma
+        já foi alcançada."""
+        return all(self.plate_reached(gate, reached_nodes) for gate in gates)
+
     def can_pass(self, edge, tools, opened, reached, open_gates=()):
         if tools & edge[2] != edge[2]:
+            return False
+        if not self.gates_open(edge[3], reached):
             return False
         return self.can_enter_slot(
             self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1], edge[0]
@@ -530,9 +578,15 @@ class Map:
             waiting = still
         return reached
 
-    def open_gates_from(self, reached):
-        """Grades que já abriram de vez, com a região do interruptor alcançada."""
-        return {slot for slot in self.gates if self.gate_source.get(slot) in reached}
+    def open_gates_from(self, reached, tools):
+        """Grades que já abriram de vez, com a região do interruptor alcançada
+        e a ferramenta que o bloco exige."""
+        return {
+            slot
+            for slot in self.gates
+            if self.gate_source.get(slot) in reached
+            and tools & self.gate_need.get(slot, 0) == self.gate_need.get(slot, 0)
+        }
 
     def reachable_cells(self, start, tools, opened):
         """Alcance casa por casa, só para conferir o grafo. Uma grade cujo
@@ -548,6 +602,8 @@ class Map:
                     if target[0] in reached:
                         continue
                     if tools & target[1] != target[1]:
+                        continue
+                    if not self.gates_open(target[2], nodes):
                         continue
                     if not self.can_enter_slot(
                         self.slot_of(target[0]),
@@ -574,6 +630,20 @@ class Map:
                         n = (cell[0] + dx, cell[1] + dy)
                         if n in reached and n not in frontier:
                             frontier.append(n)
+            # Um puxão pela grade verde cuja placa acaba de ser alcançada
+            # reabre a busca na casa de onde se lança.
+            for cell, pulls in self.leash_pulls.items():
+                if cell not in reached or cell in frontier:
+                    continue
+                for target in pulls:
+                    if (
+                        target[2]
+                        and target[0] not in reached
+                        and tools & target[1]
+                        and self.gates_open(target[2], nodes)
+                    ):
+                        frontier.append(cell)
+                        break
             for slot in self.gates:
                 if self.gate_source.get(slot) not in nodes:
                     continue
@@ -865,7 +935,7 @@ def check_switches(m, errors):
         if not solved:
             errors.append(
                 "grade %s: nenhum bloco pesado alinhado com o interruptor, com chão "
-                "livre entre eles e atrás do bloco" % slot
+                "livre entre eles" % slot
             )
     for switch in m.cells_of("="):
         if switch not in used_switches:
@@ -958,7 +1028,7 @@ def check_logic(m, items, goal, goal_mask, errors):
                         errors.append("grafo e casas discordam com %s %s" % (tools, opened))
                     if trap_found:
                         continue
-                    open_gates = m.open_gates_from(nodes)
+                    open_gates = m.open_gates_from(nodes, tools)
                     # Quem chega a uma região que volta ao início também
                     # volta, então a busca para na primeira dessas.
                     returns = {start_node}

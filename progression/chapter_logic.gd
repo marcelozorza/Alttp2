@@ -17,9 +17,14 @@ extends RefCounted
 ## vizinha for alcançada.
 ##
 ## O buraco (",", 2026-12-04) forma regiões próprias, que passam com as
-## orelhas de voo. Uma linha reta de casas de buraco entre uma casa de chão e
-## uma estaca ("+", sólida) passa com a guia retrátil, só na direção da
-## estaca, e chega às casas livres em volta dela que não são buraco.
+## orelhas de voo. O buraco na faixa de vento de um ventilador não passa com
+## nada: as orelhas não vencem o vento. A guia retrátil puxa o Giorgino em
+## linha reta até a casa de chão diante de uma estaca ("+", sólida), por cima
+## dos buracos, de uma casa de chão a até 7 casas dela, só na direção da
+## estaca. Grade verde no caminho do puxão não passa aqui, porque esta lógica
+## ainda não conhece as placas, mas o puxão que para diante dela fechada
+## passa. A grade cujo bloco pesado está encostado, sem chão atrás para
+## empurrar, exige também a guia, que puxa o bloco para fora.
 ##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
@@ -44,6 +49,11 @@ const ABYSS := "`"
 ## Casas de abismo e buraco que o voo planado atravessa, no máximo.
 const GLIDE_GAP := 11
 const STAKE := "+"
+## Vaga das casas de buraco no vento, que nada atravessa.
+const WINDY := ",~"
+## Alcance da guia retrátil e do vento do ventilador, em casas.
+const LEASH_REACH := 7
+const WIND_REACH := 7
 const ROOM_TILES := ChapterRooms.ROOM_TILES
 
 var map: ChapterMap
@@ -66,6 +76,10 @@ var _location_nodes := {}
 var _gates: Array[String] = []
 ## Região do interruptor de cada grade.
 var _gate_source := {}
+## Ferramenta que cada grade exige além do interruptor, como bits de Item.
+var _gate_need := {}
+## Casas de buraco na faixa de vento de um ventilador.
+var _windy := {}
 var _locked: Array[String] = []
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
@@ -228,13 +242,15 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		return true
 	if slot == HOLE:
 		return Item.has(tools, Item.Id.EARS)
-	if slot == ABYSS:
-		# Só o voo planado passa, por cima (_glides).
+	if slot == ABYSS or slot == WINDY:
+		# O abismo só o voo planado passa, por cima (_glides), e o buraco no
+		# vento só o puxão da guia.
 		return false
 	var passes := false
 	match map.block_type(slot):
 		ChapterMap.Block.GATE:
-			passes = reached.has(_gate_source.get(slot, NO_NODE))
+			var need: int = _gate_need.get(slot, 0)
+			passes = reached.has(_gate_source.get(slot, NO_NODE)) and (tools & need) == need
 		ChapterMap.Block.CRACKED:
 			passes = Item.has(tools, Item.Id.BOMB)
 		ChapterMap.Block.BOARDED:
@@ -306,7 +322,9 @@ func _is_ledge(cell: Vector2i) -> bool:
 ## para as casas de buraco formarem regiões à parte.
 func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
-	if ChapterMap.is_slot(character) or character == HOLE or character == ABYSS:
+	if character == HOLE:
+		return WINDY if _windy.has(cell) else HOLE
+	if ChapterMap.is_slot(character) or character == ABYSS:
 		return character
 	return ""
 
@@ -346,6 +364,7 @@ func _step_target(cell: Vector2i, step: Vector2i) -> Array:
 
 ## Junta as casas livres em regiões e liga as regiões pelas passagens.
 func _build_graph() -> void:
+	_find_windy_holes()
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell := Vector2i(x, y)
@@ -354,6 +373,7 @@ func _build_graph() -> void:
 			_flood(cell, _node_slot.size())
 			_node_slot.append(_slot_of(cell))
 	_find_gate_sources()
+	_find_gate_needs()
 	var pulls := _leash_pulls()
 	var glides := _glides()
 	var known := {}
@@ -399,33 +419,45 @@ func _build_graph() -> void:
 	_locations.sort()
 
 
-## Puxões da guia retrátil, pela casa de chão de onde saem: de uma casa de
-## chão, por uma linha reta de casas de buraco, até uma estaca. Cada puxão
-## chega a uma casa livre em volta da estaca que não é buraco, e exige a guia.
+## Puxões da guia retrátil, pela casa de chão de onde saem, como em
+## tools/check_chapter.py. A guia puxa o Giorgino até a casa diante da
+## estaca, que precisa ser chão. Da estaca para fora vêm essa casa e depois
+## até LEASH_REACH casas de chão, buraco ou grade verde, e cada casa de chão é
+## de onde se lança. Com uma grade no caminho, só vale o puxão que para
+## diante dela fechada, na casa logo depois dela, do lado de quem lançou.
 func _leash_pulls() -> Dictionary:
 	var pulls := {}
+	var leash := Item.bit(Item.Id.LEASH)
 	for y: int in map.height:
 		for x: int in map.width:
 			var stake := Vector2i(x, y)
 			if map.tile(stake) != STAKE:
 				continue
-			var landing: Array[Vector2i] = []
 			for step: Vector2i in ChapterMap.STEPS:
-				var next := stake + step
-				if _node_of.has(next) and map.tile(next) != HOLE:
-					landing.append(next)
-			for step: Vector2i in ChapterMap.STEPS:
-				var cell := stake - step
-				var holes := 0
-				while map.tile(cell) == HOLE:
-					holes += 1
-					cell -= step
-				if holes == 0 or not _node_of.has(cell) or _slot_of(cell) != "":
+				var landing := stake + step
+				if not _node_of.has(landing) or _slot_of(landing) != "":
 					continue
-				var list: Array = pulls.get(cell, [])
-				for next: Vector2i in landing:
-					list.append([next, Item.bit(Item.Id.LEASH)])
-				pulls[cell] = list
+				var gated := false
+				var stop := landing
+				for k: int in range(2, LEASH_REACH + 1):
+					var cell := stake + step * k
+					var character := map.tile(cell)
+					if map.block_at(cell) == ChapterMap.Block.TIMED_GATE and _node_of.has(cell):
+						gated = true
+						stop = cell + step
+						continue
+					if character == HOLE:
+						continue
+					if not _node_of.has(cell) or _slot_of(cell) != "":
+						break
+					var target := landing
+					if gated:
+						target = stop
+						if stop == cell or not _node_of.has(stop) or _slot_of(stop) != "":
+							continue
+					var list: Array = pulls.get(cell, [])
+					list.append([target, leash])
+					pulls[cell] = list
 	return pulls
 
 
@@ -466,6 +498,31 @@ func _is_floor(cell: Vector2i) -> bool:
 func _is_pit(cell: Vector2i) -> bool:
 	var character := map.tile(cell)
 	return character == HOLE or character == ABYSS
+
+
+## Casas de buraco na faixa de vento de um ventilador, com a geometria de
+## mechanics/wind.gd: até WIND_REACH casas na direção do vento, na fileira do
+## ventilador e na de baixo para o vento de lado, e só na coluna dele para o
+## vento de cima ou de baixo.
+func _find_windy_holes() -> void:
+	var directions := {
+		"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "up": Vector2i.UP, "down": Vector2i.DOWN
+	}
+	for y: int in map.height:
+		for x: int in map.width:
+			var fan := Vector2i(x, y)
+			var entry: Array = MapLegend.MECHANISMS.get(map.tile(fan), [])
+			if entry.is_empty() or entry[0] != &"fan":
+				continue
+			var direction: Vector2i = directions[entry[1]]
+			var rows: Array[int] = [0]
+			if direction.y == 0:
+				rows.append(1)
+			for k: int in range(1, WIND_REACH + 1):
+				for extra: int in rows:
+					var cell := fan + direction * k + Vector2i(0, extra)
+					if map.tile(cell) == HOLE:
+						_windy[cell] = true
 
 
 ## Marca a região que começa em first: casas livres vizinhas com a mesma vaga.
@@ -512,3 +569,55 @@ func _find_gate_sources() -> void:
 					break
 			if _gate_source.has(slot):
 				break
+
+
+## A guia é exigida pela grade cujo bloco pesado não se empurra até o
+## interruptor, encostado numa parede ou num buraco, mas chega puxado.
+func _find_gate_needs() -> void:
+	for slot: String in _gates:
+		if not _gate_source.has(slot):
+			continue
+		var gate := _first_cell(slot)
+		var room := _room_of_cell(gate)
+		var pushed := false
+		var pulled := false
+		for y: int in map.height:
+			for x: int in map.width:
+				var switch := Vector2i(x, y)
+				if map.tile(switch) != "=" or _node_of.get(switch, NO_NODE) != _gate_source[slot]:
+					continue
+				for by: int in map.height:
+					for bx: int in map.width:
+						var block := Vector2i(bx, by)
+						if map.tile(block) != "0" or _room_of_cell(block) != room:
+							continue
+						var way := _block_reaches(block, switch)
+						pushed = pushed or way == "push"
+						pulled = pulled or way == "pull"
+		if pulled and not pushed:
+			_gate_need[slot] = Item.bit(Item.Id.LEASH)
+
+
+## Primeira casa de uma vaga, em ordem de leitura.
+func _first_cell(slot: String) -> Vector2i:
+	for y: int in map.height:
+		for x: int in map.width:
+			if map.tile(Vector2i(x, y)) == slot:
+				return Vector2i(x, y)
+	return Vector2i(-1, -1)
+
+
+## Como o bloco chega ao interruptor em linha reta, como em
+## tools/check_chapter.py: "push" com chão atrás dele, "pull" sem, e "" se
+## não chega.
+func _block_reaches(block: Vector2i, switch: Vector2i) -> String:
+	var delta := switch - block
+	if (delta.x == 0) == (delta.y == 0):
+		return ""
+	var step := delta.sign()
+	var cell := block + step
+	while cell != switch:
+		if not ".:^".contains(map.tile(cell)):
+			return ""
+		cell += step
+	return "push" if ".:^".contains(map.tile(block - step)) else "pull"

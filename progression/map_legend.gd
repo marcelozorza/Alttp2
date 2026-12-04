@@ -48,6 +48,8 @@ const BOSSES := {
 	"Ψ": preload("res://enemies/scarecrow.tscn"),
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).
 	"Ω": preload("res://enemies/gargoyle.tscn"),
+	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
+	"Ⓣ": preload("res://enemies/drill_mole.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada
