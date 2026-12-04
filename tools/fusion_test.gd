@@ -248,7 +248,8 @@ func _check_flamethrower() -> void:
 	_expect("gelo eterno: derretido, abre a passagem", _chapter.block_cleared("2"))
 
 
-## As orelhas sozinhas caem no abismo, e o voo planado atravessa as 8 casas.
+## As orelhas sozinhas caem no abismo, e o voo planado atravessa as 8 casas
+## e pousa na primeira casa firme depois delas.
 func _check_glide() -> void:
 	Loadout.assign(&"item_y", Item.Id.EARS)
 	await _go(Vector2i(44, 4), Vector2.RIGHT, 30)
@@ -275,12 +276,12 @@ func _check_glide() -> void:
 	var cell := ChapterMap.cell_of(_player.global_position)
 	print("  voo planado: desce em %s" % cell)
 	_expect("voo planado: flutua no voo", gliding)
-	_expect("voo planado: atravessa 8 casas de abismo", cell == Vector2i(56, 4))
+	_expect("voo planado: atravessa 8 casas de abismo", cell == Vector2i(53, 4))
 	_expect(
 		"voo planado: desce sem cair",
 		not _falling() and not Fusion.is_gliding(_player) and _player.health == health
 	)
-	await _go(Vector2i(56, 4), Vector2.LEFT, 30)
+	await _go(Vector2i(53, 4), Vector2.LEFT, 30)
 	await _tap([&"item_y", &"item_a"])
 	await _frames(90)
 	_expect(
