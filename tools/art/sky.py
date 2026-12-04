@@ -5,8 +5,9 @@ céu e nuvens, porque a torre flutua. Gera os tiles do tema com o sufixo
 "_sky" (chão em duas variações, chão alto e mais alto, topo e faces da
 parede, parede rachada e com tábua, a face do buraco e o fundo do buraco) e
 os adornos: a coluna, encostada nas paredes, e as bandeirolas penduradas na
-face da parede. Usa as funções de tools/art/dungeon.py para o tijolo e o
-topo, então a forma é a das outras dungeons, com lajota própria.
+face da parede. As paredes e a laje saem das funções de tools/art/dungeon.py,
+com as cores do tema no formato de dungeon.THEMES: o mesmo acabamento de GBA
+das outras dungeons, com lajota própria.
 
 Uso, da raiz: python3 tools/art/sky.py && python3 tools/pixel_svg.py
 """
@@ -17,32 +18,48 @@ from canvas import Canvas
 
 INK = dungeon.INK
 S2, S3, S4, S5, S6 = dungeon.S2, dungeon.S3, dungeon.S4, dungeon.S5, dungeon.S6
+M4, M5 = dungeon.M4, dungeon.M5
 B1, B2, B3, B4, B5 = dungeon.B1, dungeon.B2, dungeon.B3, dungeon.B4, dungeon.B5
+BM0, BM2 = dungeon.BM0, dungeon.BM2
 FUR, WHITE = dungeon.FUR, dungeon.WHITE
 R1, R2, Y1 = dungeon.R1, dungeon.R2, dungeon.Y1
 T = 32
 THEME = "_sky"
-# Chão quase branco, topo da parede azul profundo e face de tijolo claro com
-# o friso azul-céu.
-FLOOR = (S6, FUR, S5)
-TOP = (B1, B2)
-FACE = (S5, S6, S4, B4)
+# No formato de dungeon.THEMES. Chão quase branco, topo da parede azul
+# profundo, tijolo claro e a quina, o friso, azul-céu.
+FLOOR = (M5, S6, FUR, S5, WHITE)
+PARTS = {
+    "floor": FLOOR,
+    "top": (B1, BM0),
+    "face": {"base": M5, "alt": S5, "light": S6, "joint": M4, "shade": S5},
+    "cap": (WHITE, B5, B4, B2),
+}
 
 
 def floor(tones, alt):
-    """Lajota clara com uma tira azul de canto: a variação 2 tem um losango
-    azul incrustado no meio, como o mármore do castelo, só que celeste."""
-    base, light, dark = tones
+    """Lajota clara, a laje com volume das outras dungeons (dungeon.slab). A
+    variação 2 tem um losango incrustado no meio, como o mármore do castelo,
+    só que celeste no chão comum. A variação 1 tem um reflexo de polimento e
+    dois furinhos."""
+    dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
-    dungeon.slab(c, 0, 0, T, T, base, light, dark)
+    dungeon.slab(c, 0, 0, T, T, tones)
     if alt:
-        c.poly([(16, 9), (23, 16), (16, 23), (9, 16)], dark)
-        c.poly([(16, 11), (21, 16), (16, 21), (11, 16)], B4 if tones is FLOOR else light)
-        c.px(16, 13, B5 if tones is FLOOR else light)
+        blue = tones is FLOOR
+        # Losango: moldura funda, a pedra azul e o miolo, com a luz no alto.
+        c.poly([(16, 8), (24, 16), (16, 24), (8, 16)], joint)
+        c.poly([(16, 9), (23, 16), (16, 23), (9, 16)], BM2 if blue else dark)
+        c.poly([(16, 11), (21, 16), (16, 21), (11, 16)], B4 if blue else light)
+        c.poly([(16, 14), (18, 16), (16, 18), (14, 16)], B5 if blue else shine)
+        c.line(16, 9, 9, 16, B5 if blue else shine)
     else:
-        for x, y in [(6, 8), (24, 21), (12, 26)]:
-            c.px(x, y, dark)
-            c.px(x + 1, y, dark)
+        for start, width in [(6, 2), (10, 1)]:
+            for i in range(7):
+                for k in range(width):
+                    c.px(start + k + (6 - i), 4 + i, shine if tones is FLOOR else light)
+        dungeon.pit(c, 23, 22, joint, shine)
+        dungeon.pit(c, 9, 25, dark, shine)
+        dungeon.scratch(c, 19, 11, 3, dark)
     return c
 
 
@@ -119,10 +136,10 @@ def main():
         floor(FLOOR, alt).save("floor" + suffix, "Chão %s, variação %d. Gerado por tools/art/sky.py." % (names, alt + 1))
         floor(dungeon.HIGH, alt).save("high_floor" + suffix, "Chão alto %s, variação %d. Cor quente." % (names, alt + 1))
         floor(dungeon.HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto %s, variação %d." % (names, alt + 1))
-    dungeon.wall_top(TOP).save("wall" + THEME, "Topo da parede %s." % names)
-    dungeon.wall_face(THEME, TOP, FACE).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % names)
-    dungeon.wall_side(THEME, TOP, FACE).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % names)
-    dungeon.cracked_wall(THEME, TOP, FACE).save("cracked_wall" + THEME, "Parede rachada %s: só a bomba abre." % names)
+    dungeon.wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede %s." % names)
+    dungeon.wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % names)
+    dungeon.wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % names)
+    dungeon.cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada %s: só a bomba abre." % names)
     dungeon.boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua %s: só a bomba forte abre." % names)
     sky = sky_rows()
     sky.save("hole_sky", "Fundo do buraco %s: o céu com nuvens. Gerado por tools/art/sky.py." % names)

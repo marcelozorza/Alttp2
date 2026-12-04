@@ -3,10 +3,12 @@
 O chão é de tábuas de assoalho, com as juntas desencontradas e os pregos, no
 lugar das lajes: a madeira média no chão comum e as mais claras nos chãos
 alto e mais alto, a mesma regra de cor quente dos outros temas. As paredes
-são de pedra clara com o friso de viga de madeira. Os adornos são a
-engrenagem e a janela de céu na face da parede, o saco de farinha no chão e
-a farinha espalhada pelo assoalho. Reaproveita as funções de
-tools/art/dungeon.py para a parede, a parede rachada e a de tábua.
+são de pedra clara com a quina de viga de madeira, no acabamento de GBA das
+outras dungeons: as cores do tema ficam no formato de dungeon.THEMES e as
+tábuas saem de kit.plank. Os adornos são a engrenagem e a janela de céu na
+face da parede, o saco de farinha no chão e a farinha espalhada pelo
+assoalho. Reaproveita as funções de tools/art/dungeon.py para a parede, a
+parede rachada e a de tábua.
 
 Uso: python3 tools/art/windmill.py && python3 tools/pixel_svg.py
 """
@@ -16,35 +18,36 @@ import math
 from canvas import Canvas
 
 import dungeon
-from dungeon import E1, E2, E3, E4, E5, FUR, INK, S1, S2, S3, S4, S5, S6, T
+from dungeon import E1, E2, E3, E4, E5, EM1, EM2, FUR, INK, M1, M3, S2, S4, S45, S5, S6, T
+from kit import knot, plank
 
 THEME = "_windmill"
-TOP = (S2, S3)
-FACE = (S4, S5, S3, E3)
 B3, B4, B5 = "#3b7bdc", "#6cc3f2", "#c6efff"
 WHITE = "#ffffff"
-FLOOR = (E3, E4, E2)
-HIGH = (E4, E5, E3)
-HIGHER = (E5, FUR, E4)
+# No formato de dungeon.THEMES. Assoalho de madeira média, topo de pedra
+# escura, tijolo de pedra clara e a quina de viga de madeira.
+FLOOR = (EM1, E3, EM2, E2, EM2)
+PARTS = {
+    "floor": FLOOR,
+    "top": (S2, M1),
+    "face": {"base": S4, "alt": M3, "light": S45, "joint": S2, "shade": M3},
+    "cap": (E5, E4, E3, E1),
+}
+# Tábuas largas de assoalho: três por casa.
+BOARDS = ((0, 11), (11, 10), (21, 11))
 
 
 def planks(tones, alt):
-    """Tábuas deitadas de 8 pixels, com a junta das pontas desencontrada e um
-    prego em cada ponta."""
-    base, light, dark = tones
-    c = Canvas(T, T, base)
-    for row in range(4):
-        y = row * 8
-        c.rect(0, y, T, 1, light)
-        c.rect(0, y + 7, T, 1, dark)
-        joint = (row * 11 + alt * 16 + 5) % T
-        c.rect(joint, y, 1, 8, dark)
-        c.px(joint + 1, y + 1, light)
-        c.px((joint + 3) % T, y + 3, dark)
-        c.px((joint - 3) % T, y + 4, dark)
-        # Veio da madeira.
-        grain = (joint + 9 + row * 5) % (T - 6)
-        c.rect(grain, y + 3 + row % 2, 5, 1, dark if (row + alt) % 2 else light)
+    """Tábuas largas de assoalho, três por casa, no acabamento de GBA
+    (kit.plank): a emenda das pontas desencontrada, um prego de cada lado
+    dela, veios e um nó, em lugares diferentes nas duas variações."""
+    c = Canvas(T, T, tones[1])
+    for row, (y, h) in enumerate(BOARDS):
+        plank(c, y, h, tones, 5 + row * 11 + alt * 16, 17 + alt * 5)
+    if alt:
+        knot(c, 20, 5, tones)
+    else:
+        knot(c, 9, 26, tones)
     return c
 
 
@@ -137,12 +140,12 @@ def main():
     for alt in (0, 1):
         suffix = ("_alt" if alt else "") + THEME
         planks(FLOOR, alt).save("floor" + suffix, "Chão %s, tábuas, variação %d." % (text, alt + 1))
-        planks(HIGH, alt).save("high_floor" + suffix, "Chão alto %s, variação %d. Tábua clara." % (text, alt + 1))
-        planks(HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto %s, variação %d." % (text, alt + 1))
-    dungeon.wall_top(TOP).save("wall" + THEME, "Topo da parede %s." % text)
-    dungeon.wall_face(THEME, TOP, FACE).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % text)
-    dungeon.wall_side(THEME, TOP, FACE).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % text)
-    dungeon.cracked_wall(THEME, TOP, FACE).save("cracked_wall" + THEME, "Parede rachada %s: só a bomba abre." % text)
+        planks(dungeon.HIGH, alt).save("high_floor" + suffix, "Chão alto %s, variação %d. Tábua clara." % (text, alt + 1))
+        planks(dungeon.HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto %s, variação %d." % (text, alt + 1))
+    dungeon.wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede %s." % text)
+    dungeon.wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % text)
+    dungeon.wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % text)
+    dungeon.cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada %s: só a bomba abre." % text)
     dungeon.boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua %s: só a bomba forte abre." % text)
     hole_face()
     gear().save("gear", "Engrenagem de madeira na face da parede do moinho.")

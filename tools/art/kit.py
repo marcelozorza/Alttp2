@@ -142,3 +142,45 @@ def crack(c, points, color, light=None):
             c.line(x0 + 1, y0, x1 + 1, y1, light)
     for (x0, y0), (x1, y1) in zip(points, points[1:]):
         c.line(x0, y0, x1, y1, color)
+
+
+def plank(c, y, h, tones, seam, salt, grain=3):
+    """Tábua deitada de uma borda à outra do tile, no acabamento de GBA: quina
+    de luz em cima, meia luz por dentro dela, sombra e junta embaixo, a emenda
+    de topo na coluna `seam` com um prego de cada lado e veios sorteados.
+    `tones` é a rampa do chão: sombra, base, luz, junta e brilho da quina."""
+    dark, base, light, joint, shine = tones
+    c.rect(0, y, T, h, base)
+    c.rect(0, y, T, 1, shine)
+    dither(c, 0, y + 1, T, 1, light, y)
+    c.rect(0, y + h - 2, T, 1, dark)
+    c.rect(0, y + h - 1, T, 1, joint)
+    # Veios: riscos de sombra e de luz, de comprimentos diferentes.
+    for i in range(grain):
+        x = noise(i, y, salt) * T // 100
+        n = 4 + noise(i, y, salt + 1) % 7
+        yy = y + 2 + noise(i, y, salt + 2) % max(1, h - 5)
+        tone = dark if i % 3 != 2 else light
+        for k in range(n):
+            c.px((x + k) % T, yy, tone)
+        # A ponta do veio desce um pixel, para não ser uma régua.
+        c.px((x + n) % T, yy + 1 if yy + 1 < y + h - 2 else yy, tone)
+    # Emenda de topo: sombra de um lado, junta e a quina de luz do outro.
+    c.rect(seam % T, y, 1, h, joint)
+    c.rect((seam - 1) % T, y + 1, 1, h - 2, dark)
+    c.rect((seam + 1) % T, y, 1, h - 2, shine)
+    for x in (seam - 4, seam + 3):
+        c.px(x % T, y + h // 2 - 1, joint)
+        c.px((x + 1) % T, y + h // 2 - 1, dark)
+        c.px(x % T, y + h // 2, shine)
+
+
+def knot(c, x, y, tones):
+    """Nó da madeira: um olho fundo com o veio dando a volta."""
+    dark, _base, light, joint, _shine = tones
+    c.rect(x, y, 3, 2, dark)
+    c.px(x + 1, y, joint)
+    c.px(x - 1, y, dark)
+    c.px(x + 3, y + 1, dark)
+    c.px(x + 1, y + 2, light)
+    c.px(x + 2, y + 2, light)

@@ -1,78 +1,76 @@
 """Tema do canil abandonado, a dungeon 4 (2026-12-04): pedra e ferrugem.
 
 Chão de tábuas gastas, marrons, com pregos, e a variação com uma tábua
-rachada e uma mancha de ferrugem. Chão alto e mais alto nos tons quentes de
+rachada e pregos enferrujados. Chão alto e mais alto nos tons quentes de
 sempre, na mesma tábua, para a leitura de altura ser a das outras dungeons.
-Parede de pedra cinza com escorridos de ferrugem embaixo do friso e o topo
-escuro de ferrugem. A face do buraco troca de paleta com "usa". Adornos:
-a grade de canil e a corrente penduradas na face da parede, e a tigela de
-ração no chão (os ossos pelo chão são os da pedra, bones_pile).
+Parede de pedra cinza com a quina de ferro enferrujado, de onde a ferrugem
+escorre sobre os tijolos, e o topo escuro. As paredes saem das funções de
+tools/art/dungeon.py, com as cores do tema no formato de dungeon.THEMES, e
+as tábuas de kit.plank: o mesmo acabamento de GBA das outras dungeons. A
+face do buraco troca de paleta com "usa". Adornos: a grade de canil e a
+corrente penduradas na face da parede, e a tigela de ração no chão (os ossos
+pelo chão são os da pedra, bones_pile).
 
 Uso, da raiz: python3 tools/art/kennel.py && python3 tools/pixel_svg.py
 """
 
 from canvas import SOURCE, Canvas
-from dungeon import E0, E1, E2, E3, HIGH, HIGHER, INK, S2, S3, S4, S5, S6, T
-from dungeon import boarded_wall, bricks, cracked_wall, wall_top
+from dungeon import E0, E1, E2, E3, EM0, EM1, HIGH, HIGHER, INK, M1, M2, S1, S3, S4, S5, S6, T
+from dungeon import boarded_wall, cracked_wall, pit, wall_face, wall_side, wall_top, worn
+from kit import crack, knot, plank
 
 RUST, RUST_LIGHT = "#c85a1e", "#f08c2e"
 THEME = "_kennel"
-FLOOR = (E2, E3, E1)
-TOP = ("#2a2329", E0)
-FACE = (S3, S4, S2, RUST)
+# No formato de dungeon.THEMES. Chão de tábua marrom gasta, topo quase preto
+# de ferrugem velha, tijolo de pedra cinza e a quina de ferro enferrujado.
+FLOOR = (EM0, E2, EM1, E1, EM1)
 
 
-def planks(tones, alt):
-    """Tábuas deitadas de 8 pixels, com as emendas desencontradas, pregos e,
-    na variação, uma tábua rachada e uma mancha de ferrugem."""
-    base, light, dark = tones
+def rust_drips(c):
+    """Escorridos de ferrugem da quina sobre os tijolos da face."""
+    for x, n in [(5, 6), (6, 3), (13, 3), (22, 9), (23, 5), (28, 4)]:
+        c.rect(x, 4, 1, n, RUST)
+        c.px(x, 4 + n, EM0)
+    c.px(22, 6, RUST_LIGHT)
+    c.px(5, 5, RUST_LIGHT)
+
+
+PARTS = {
+    "floor": FLOOR,
+    "top": ("#2a2329", E0),
+    "face": {"base": S3, "alt": M1, "light": M2, "joint": S1, "shade": M1},
+    "cap": (RUST_LIGHT, RUST_LIGHT, RUST, E0),
+    "decorate": rust_drips,
+}
+
+
+def planks(tones, alt, rust):
+    """Tábuas deitadas de 8 pixels, com as emendas desencontradas e pregos,
+    no acabamento de GBA (kit.plank). São gastas: manchas escuras de pisada,
+    um nó e, na variação, uma tábua rachada e, só no chão comum, dois pregos
+    enferrujados."""
+    dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     for row in range(4):
-        y = row * 8
-        c.rect(0, y, T, 1, light)
-        c.rect(0, y + 7, T, 1, dark)
-        seam = (5 + row * 11 + alt * 7) % T
-        c.rect(seam, y, 1, 8, dark)
-        c.px(seam + 2, y + 3, INK)
-        c.px(seam - 3, y + 3, INK)
-        # Veio da madeira.
-        c.rect((seam + 9) % 26, y + 4, 5, 1, dark)
+        plank(c, row * 8, 8, tones, 5 + row * 11 + alt * 7, 31 + alt * 9, 2)
     if alt:
-        c.line(18, 9, 24, 14, dark)
-        c.rect(6, 19, 4, 3, RUST)
-        c.rect(7, 20, 2, 1, RUST_LIGHT)
-    return c
-
-
-def wall_face():
-    c = wall_top(TOP)
-    bricks(c, "", FACE, 0, 10, T, 21, 7, 16)
-    c.rect(0, 8, T, 2, RUST)
-    c.rect(0, 9, T, 1, RUST_LIGHT)
-    # Escorridos de ferrugem do friso.
-    for x, n in [(5, 6), (13, 3), (22, 9), (27, 4)]:
-        c.rect(x, 10, 1, n, RUST)
-        c.px(x, 10 + n, E1)
-    c.rect(0, 31, T, 1, INK)
-    return c
-
-
-def wall_side():
-    brick, light, joint, trim = FACE
-    c = wall_top(TOP)
-    c.rect(10, 0, 21, T, brick)
-    col = 0
-    for x in range(10, 31, 7):
-        c.rect(x, 0, 1, T, light)
-        c.rect(x + 6, 0, 1, T, joint)
-        for y in range((col % 2) * 8, T, 16):
-            c.rect(x, y, 7, 1, joint)
-        col += 1
-    c.rect(8, 0, 2, T, trim)
-    c.rect(9, 0, 1, T, RUST_LIGHT)
-    for y, n in [(4, 5), (19, 7)]:
-        c.rect(10, y, n, 1, RUST)
-    c.rect(31, 0, 1, T, INK)
+        worn(c, 23, 12, 4, 2, dark, 47)
+        crack(c, [(3, 26), (8, 27), (12, 29), (17, 28)], joint, light)
+        pit(c, 27, 27, joint, shine)
+        if rust:
+            # Pregos enferrujados, com a ferrugem escorrida na tábua. Uma
+            # mancha grande, repetida em toda segunda casa, virava bolinha.
+            for row in (1, 2):
+                x = (5 + row * 11 + 7 + 3) % T
+                c.px(x, row * 8 + 3, RUST)
+                c.px(x + 1, row * 8 + 3, RUST)
+                c.px(x + 1, row * 8 + 4, RUST)
+    else:
+        worn(c, 9, 12, 4, 2, dark, 41)
+        knot(c, 24, 19, tones)
+        # Lasca na beira de uma tábua.
+        c.rect(19, 5, 4, 1, joint)
+        c.rect(20, 4, 2, 1, dark)
     return c
 
 
@@ -141,13 +139,13 @@ def hole_face():
 def main():
     for alt in (0, 1):
         suffix = ("_alt" if alt else "") + THEME
-        planks(FLOOR, alt).save("floor" + suffix, "Chão do canil, tábuas gastas, variação %d." % (alt + 1))
-        planks(HIGH, alt).save("high_floor" + suffix, "Chão alto do canil, variação %d. Cor quente." % (alt + 1))
-        planks(HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto do canil, variação %d." % (alt + 1))
-    wall_top(TOP).save("wall" + THEME, "Topo da parede do canil.")
-    wall_face().save("wall_face" + THEME, "Face de frente da parede do canil, pedra com ferrugem. Os 24 pixels de baixo são a face.")
-    wall_side().save("wall_side" + THEME, "Face lateral da parede do canil. Os 24 pixels da direita são a face.")
-    cracked_wall(THEME, TOP, FACE).save("cracked_wall" + THEME, "Parede rachada do canil: só a bomba abre.")
+        planks(FLOOR, alt, True).save("floor" + suffix, "Chão do canil, tábuas gastas, variação %d." % (alt + 1))
+        planks(HIGH, alt, False).save("high_floor" + suffix, "Chão alto do canil, variação %d. Cor quente." % (alt + 1))
+        planks(HIGHER, alt, False).save("higher_floor" + suffix, "Chão mais alto do canil, variação %d." % (alt + 1))
+    wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede do canil.")
+    wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede do canil, pedra com ferrugem. Os 24 pixels de baixo são a face.")
+    wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede do canil. Os 24 pixels da direita são a face.")
+    cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada do canil: só a bomba abre.")
     boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua do canil: só a bomba forte abre.")
     kennel_bars().save("kennel_bars", "Portinhola de canil com grade enferrujada, pendurada na face da parede.")
     chain().save("chain", "Corrente pendurada na face da parede, com a argola.")

@@ -289,7 +289,9 @@ def moss_clump(c, x, y, rows):
 def face_band(theme, parts):
     """Os 24 pixels da face: a pedra da quina do topo (4 linhas, em blocos
     com luz em cima e sombra embaixo), duas fiadas de tijolo alto e o traço
-    de tinta junto do chão."""
+    de tinta junto do chão. Com parts["decorate"], uma função que recebe a
+    faixa pronta e desenha por cima o detalhe próprio do tema (os temas de
+    kennel.py, windmill.py e sky.py)."""
     tones = parts["face"]
     cap_shine, cap_light, cap_base, cap_shadow = parts["cap"]
     c = Canvas(T, 24)
@@ -322,6 +324,8 @@ def face_band(theme, parts):
             c.px(x, y, B4)
             c.px(x + 1, y - 1, B4)
             c.px(x + 2, y - 2, B5)
+    if "decorate" in parts:
+        parts["decorate"](c)
     return c
 
 
