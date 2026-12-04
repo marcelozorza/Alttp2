@@ -29,9 +29,13 @@ func _current_step() -> int:
 	return floori(Engine.get_process_frames() / float(FLICKER_FRAMES))
 
 
+## Um quadro de cada vez, para a placa de vídeo receber cada textura num
+## pedido só, e não um pedido por chama.
 func _draw() -> void:
 	if frames.is_empty():
 		return
 	var step := _current_step()
-	for i: int in positions.size():
-		draw_texture(frames[(step + i) % frames.size()], positions[i])
+	for frame: int in frames.size():
+		for i: int in positions.size():
+			if (step + i) % frames.size() == frame:
+				draw_texture(frames[frame], positions[i])

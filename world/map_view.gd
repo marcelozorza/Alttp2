@@ -5,6 +5,13 @@ extends Node2D
 ## vídeo do Super Nintendo. Os bloqueios e os objetos se desenham sozinhos por
 ## cima.
 ##
+## O mapa é pintado uma vez só em imagens de até CHUNK pixels de lado (cada
+## uma num SubViewport, atualizado uma vez), e a tela mostra só essas imagens.
+## Antes, o capítulo inteiro era redesenhado a cada quadro, peça por peça:
+## eram uns 5 mil pedidos de desenho por quadro à placa de vídeo no capítulo
+## 1, a causa do jogo engasgado no PC de Marcelo (2026-12-04). Agora são uns
+## 40. Quem muda o mapa, o tema ou os temas por sala chama refresh().
+##
 ## Toda parede mostra o topo escuro e, de cada lado em que há chão, uma face
 ## de tijolos iluminada, em perspectiva forçada com a câmera no centro da
 ## sala, como no castelo de Hyrule do A Link to the Past (pedido de Marcelo em
@@ -86,6 +93,9 @@ const HALF_FACE := 16.0
 const CORNERS := [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
 ## Largura das molduras do tapete, em pixels.
 const FRAME := 2.0
+## Lado máximo, em pixels, de cada imagem em que o mapa é pintado. Fica bem
+## abaixo do limite de textura das placas de vídeo.
+const CHUNK := 2048
 
 ## Ligado, desenha o mundo: mata, grama, caminho e água.
 @export var outdoor := false
@@ -107,6 +117,11 @@ var _flames_by_theme := {}
 ## quadro da água troca. Antes, a troca redesenhava o mundo inteiro (lag no
 ## PC, 2026-11-20).
 var _water := WaterLayer.new()
+## Imagens do mapa pintado, cada uma com o canto dela no mapa em pixels.
+var _chunks: Array[SubViewport] = []
+var _chunk_corners: Array[Vector2] = []
+## Tela que recebe os desenhos enquanto o mapa é pintado.
+var _canvas: CanvasItem
 
 
 ## Casas de água do mundo, desenhadas atrás do MapView para a franja de grama
@@ -119,10 +134,25 @@ class WaterLayer:
 	var parities: Array[int] = []
 	var frame := 0
 
+	## Um quadro de água de cada vez, para a placa de vídeo receber cada
+	## textura num pedido só, e não um pedido por casa.
 	func _draw() -> void:
 		var textures: Array = GROUNDS["~"]
-		for i: int in cells.size():
-			draw_texture(textures[(parities[i] + frame) % 2], cells[i])
+		for texture: int in 2:
+			for i: int in cells.size():
+				if (parities[i] + frame) % 2 == texture:
+					draw_texture(textures[texture], cells[i])
+
+
+## Tela de uma das imagens do mapa, dentro do SubViewport dela. Pinta o mapa
+## inteiro, e o SubViewport recorta a parte dele.
+class MapCanvas:
+	extends Node2D
+
+	var view: MapView
+
+	func _draw() -> void:
+		view.paint(self)
 
 
 func _ready() -> void:
@@ -140,9 +170,50 @@ func _physics_process(_delta: float) -> void:
 		_water.queue_redraw()
 
 
+## Pinta de novo as imagens do mapa, depois de mudar o mapa ou o tema.
+func refresh() -> void:
+	for chunk: SubViewport in _chunks:
+		chunk.queue_free()
+	_chunks.clear()
+	_chunk_corners.clear()
+	if map:
+		var size := Vector2i(map.width, map.height) * ChapterMap.TILE
+		for y: int in range(0, size.y, CHUNK):
+			for x: int in range(0, size.x, CHUNK):
+				_add_chunk(
+					Vector2i(x, y), Vector2i(mini(CHUNK, size.x - x), mini(CHUNK, size.y - y))
+				)
+	queue_redraw()
+
+
+## Cria a imagem de um pedaço do mapa, pintada uma vez só.
+func _add_chunk(corner: Vector2i, size: Vector2i) -> void:
+	var chunk := SubViewport.new()
+	chunk.size = size
+	chunk.transparent_bg = true
+	chunk.disable_3d = true
+	chunk.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	chunk.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var canvas := MapCanvas.new()
+	canvas.view = self
+	chunk.add_child(canvas)
+	add_child(chunk)
+	# Só depois de entrar na árvore o SubViewport tem a tela que o deslocamento
+	# move.
+	chunk.canvas_transform = Transform2D(0.0, -Vector2(corner))
+	_chunks.append(chunk)
+	_chunk_corners.append(Vector2(corner))
+
+
+## Mostra as imagens do mapa já pintado.
 func _draw() -> void:
-	if not map:
-		return
+	for i: int in _chunks.size():
+		draw_texture(_chunks[i].get_texture(), _chunk_corners[i])
+
+
+## Pinta o mapa inteiro na tela de uma das imagens. Chamado pela MapCanvas.
+func paint(canvas: CanvasItem) -> void:
+	_canvas = canvas
 	if not theme:
 		theme = DungeonTheme.stone()
 	_default_theme = theme
@@ -164,9 +235,9 @@ func _draw() -> void:
 				_draw_wall(cell, origin)
 				continue
 			var alternate := (x + y) % 2 == 0
-			draw_texture(theme.floor_texture(map.height_level(cell), alternate), origin)
+			_canvas.draw_texture(theme.floor_texture(map.height_level(cell), alternate), origin)
 			if theme.overlay and _is_plain(cell) and _chance(cell, 4) < theme.overlay_chance:
-				draw_texture(theme.overlay, origin)
+				_canvas.draw_texture(theme.overlay, origin)
 			_draw_wall_shadows(cell, origin)
 	if not outdoor:
 		_draw_wall_outlines()
@@ -200,14 +271,14 @@ func _draw_outdoor(cell: Vector2i, character: String, origin: Vector2) -> void:
 	var tile := float(ChapterMap.TILE)
 	if character == "#":
 		if _near_clearing(cell):
-			draw_texture(GRASS[0], origin)
+			_canvas.draw_texture(GRASS[0], origin)
 		else:
-			draw_rect(Rect2(origin, Vector2(tile, tile)), FOREST_FLOOR)
-		draw_texture(TREES[_chance(cell, 11) % TREES.size()], origin)
+			_canvas.draw_rect(Rect2(origin, Vector2(tile, tile)), FOREST_FLOOR)
+		_canvas.draw_texture(TREES[_chance(cell, 11) % TREES.size()], origin)
 		return
 	var ground := _ground_of(cell)
 	if ground == ".":
-		draw_texture(_grass_at(cell), origin)
+		_canvas.draw_texture(_grass_at(cell), origin)
 		return
 	var textures: Array = GROUNDS[ground]
 	var index := (cell.x + cell.y) % 2
@@ -215,21 +286,21 @@ func _draw_outdoor(cell: Vector2i, character: String, origin: Vector2) -> void:
 		_water.cells.append(origin)
 		_water.parities.append(index)
 	else:
-		draw_texture(textures[index], origin)
+		_canvas.draw_texture(textures[index], origin)
 	var center := origin + Vector2(tile, tile) / 2.0
 	var grassy: Array[bool] = []
 	for step: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
 		grassy.append(_is_grassy(cell + step))
 	for side: int in 4:
 		if grassy[side]:
-			draw_set_transform(center, side * PI / 2.0)
-			draw_texture(GRASS_FRINGE, Vector2(-tile, -tile) / 2.0)
+			_canvas.draw_set_transform(center, side * PI / 2.0)
+			_canvas.draw_texture(GRASS_FRINGE, Vector2(-tile, -tile) / 2.0)
 	for side: int in 4:
 		# Canto entre o lado anterior e este: o primeiro é o de cima à esquerda.
 		if grassy[side] and grassy[(side + 3) % 4]:
-			draw_set_transform(center, side * PI / 2.0)
-			draw_texture(GRASS_CORNER, Vector2(-tile, -tile) / 2.0)
-	draw_set_transform(Vector2.ZERO)
+			_canvas.draw_set_transform(center, side * PI / 2.0)
+			_canvas.draw_texture(GRASS_CORNER, Vector2(-tile, -tile) / 2.0)
+	_canvas.draw_set_transform(Vector2.ZERO)
 
 
 ## Tipo de chão de uma casa do mundo. O início, a pedra de salvamento e as
@@ -293,7 +364,7 @@ func _draw_wall_outlines() -> void:
 				_is_floor(cell + Vector2i.DOWN),
 				_is_floor(cell + Vector2i.LEFT),
 			]
-			DoorArt.draw_outline(self, rect, sides)
+			DoorArt.draw_outline(_canvas, rect, sides)
 			for corner: Vector2i in [
 				Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
 			]:
@@ -307,17 +378,19 @@ func _draw_wall_outlines() -> void:
 						tile - width if corner.x > 0 else 0.0, tile - width if corner.y > 0 else 0.0
 					)
 				)
-				draw_rect(Rect2(at, Vector2(width, width)), ink)
+				_canvas.draw_rect(Rect2(at, Vector2(width, width)), ink)
 
 
 ## Sombra no chão junto de uma parede ao norte ou a oeste.
 func _draw_wall_shadows(cell: Vector2i, origin: Vector2) -> void:
 	var tile := float(ChapterMap.TILE)
 	if map.tile(cell + Vector2i.UP) == "#":
-		draw_rect(Rect2(origin, Vector2(tile, SHADOW_SIZE)), SHADOW_COLOR)
+		_canvas.draw_rect(Rect2(origin, Vector2(tile, SHADOW_SIZE)), SHADOW_COLOR)
 	if map.tile(cell + Vector2i.LEFT) == "#":
 		var top := SHADOW_SIZE if map.tile(cell + Vector2i.UP) == "#" else 0.0
-		draw_rect(Rect2(origin + Vector2(0.0, top), Vector2(SHADOW_SIZE, tile - top)), SHADOW_COLOR)
+		_canvas.draw_rect(
+			Rect2(origin + Vector2(0.0, top), Vector2(SHADOW_SIZE, tile - top)), SHADOW_COLOR
+		)
 
 
 ## Parede: o topo e uma face de cada lado em que há chão. Com chão dos dois
@@ -327,7 +400,7 @@ func _draw_wall_shadows(cell: Vector2i, origin: Vector2) -> void:
 ## como nas ombreiras das portas do A Link to the Past.
 func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
 	var tile := float(ChapterMap.TILE)
-	draw_texture(theme.wall, origin)
+	_canvas.draw_texture(theme.wall, origin)
 	var floor_n := _is_floor(cell + Vector2i.UP)
 	var floor_s := _is_floor(cell + Vector2i.DOWN)
 	var floor_w := _is_floor(cell + Vector2i.LEFT)
@@ -426,7 +499,7 @@ func _draw_face(
 		uvs.remove_at(uvs.size() - 1)
 	if polygon.size() < 3:
 		return
-	draw_polygon(polygon, PackedColorArray([Color.WHITE]), uvs, texture)
+	_canvas.draw_polygon(polygon, PackedColorArray([Color.WHITE]), uvs, texture)
 
 
 func _is_floor(cell: Vector2i) -> bool:
@@ -493,14 +566,14 @@ func _draw_wall_row(y: int, flame_positions: Dictionary) -> void:
 		if decorated:
 			last_prop = x
 		elif theme.icicles and _chance(cell, 3) < theme.icicle_chance:
-			draw_texture(theme.icicles, origin + Vector2(0.0, tile - FACE_DEPTH))
+			_canvas.draw_texture(theme.icicles, origin + Vector2(0.0, tile - FACE_DEPTH))
 
 
 ## Uma arandela ou uma peça pendurada na face, se o sorteio der. Diz se pôs.
 func _draw_wall_prop(cell: Vector2i, origin: Vector2, flame_positions: Dictionary) -> bool:
 	if theme.sconce and _chance(cell, 1) * theme.sconce_spacing < 100:
 		var corner := DungeonTheme.centered(theme.sconce, origin)
-		draw_texture(theme.sconce, corner)
+		_canvas.draw_texture(theme.sconce, corner)
 		if not theme.flames.is_empty():
 			var positions: Array[Vector2] = flame_positions.get(theme, [] as Array[Vector2])
 			positions.append(corner + theme.flame_offset)
@@ -512,7 +585,7 @@ func _draw_wall_prop(cell: Vector2i, origin: Vector2, flame_positions: Dictionar
 	var corner := DungeonTheme.hanging_origin(hanging, origin)
 	if corner.y < origin.y and map.tile(cell + Vector2i.UP) != "#":
 		return false
-	draw_texture(hanging, corner)
+	_canvas.draw_texture(hanging, corner)
 	return true
 
 
@@ -526,18 +599,18 @@ func _draw_floor_decor(cell: Vector2i) -> void:
 	if theme.cobweb and wall_above and _chance(cell, 6) < theme.cobweb_chance:
 		var size := theme.cobweb.get_size()
 		if wall_left:
-			draw_texture(theme.cobweb, origin)
+			_canvas.draw_texture(theme.cobweb, origin)
 			return
 		if wall_right:
 			var flipped := Rect2(origin + Vector2(tile, 0.0), Vector2(-size.x, size.y))
-			draw_texture_rect(theme.cobweb, flipped, false)
+			_canvas.draw_texture_rect(theme.cobweb, flipped, false)
 			return
 	if theme.floor_props.is_empty() or not (wall_above or wall_left or wall_right):
 		return
 	if _chance(cell, 5) >= theme.floor_prop_chance:
 		return
 	var prop: Texture2D = theme.floor_props[_chance(cell, 8) % theme.floor_props.size()]
-	draw_texture(prop, DungeonTheme.floor_prop_origin(prop, origin))
+	_canvas.draw_texture(prop, DungeonTheme.floor_prop_origin(prop, origin))
 
 
 ## Tapete no centro de cada tela de sala cujo centro é chão liso e baixo.
@@ -557,7 +630,7 @@ func _draw_carpets() -> void:
 				continue
 			for y: int in range(area.position.y, area.end.y):
 				for x: int in range(area.position.x, area.end.x):
-					draw_texture(theme.carpet, Vector2(x, y) * tile)
+					_canvas.draw_texture(theme.carpet, Vector2(x, y) * tile)
 			var pixels := Rect2(Vector2(area.position) * tile, Vector2(area.size) * tile)
 			_draw_frame(pixels, theme.carpet_edge)
 			_draw_frame(pixels.grow(-4.0), theme.carpet_border)
@@ -574,11 +647,11 @@ func _is_flat(area: Rect2i) -> bool:
 
 ## Moldura de FRAME pixels de largura.
 func _draw_frame(rect: Rect2, color: Color) -> void:
-	draw_rect(Rect2(rect.position, Vector2(rect.size.x, FRAME)), color)
-	draw_rect(
+	_canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, FRAME)), color)
+	_canvas.draw_rect(
 		Rect2(rect.position + Vector2(0.0, rect.size.y - FRAME), Vector2(rect.size.x, FRAME)), color
 	)
-	draw_rect(Rect2(rect.position, Vector2(FRAME, rect.size.y)), color)
-	draw_rect(
+	_canvas.draw_rect(Rect2(rect.position, Vector2(FRAME, rect.size.y)), color)
+	_canvas.draw_rect(
 		Rect2(rect.position + Vector2(rect.size.x - FRAME, 0.0), Vector2(FRAME, rect.size.y)), color
 	)
