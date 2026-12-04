@@ -18,6 +18,7 @@ Uso, da raiz: python3 tools/art/mine.py && python3 tools/pixel_svg.py
 import pathlib
 
 from canvas import Canvas
+from retheme import remap
 
 SOURCE = pathlib.Path(__file__).resolve().parent.parent.parent / "art" / "source"
 
@@ -70,6 +71,10 @@ TILES = {
 
 def write_tiles():
     for name, (comment, palette) in TILES.items():
+        if name != "hole_face":
+            # As cores do tema viram uma rampa pela claridade (tools/art/retheme.py),
+            # porque as letras dos tiles de pedra mudam quando eles são redesenhados.
+            palette = remap(name, list(palette.values()))
         lines = ["# " + comment, "# Troca de paleta de %s, por tools/art/mine.py." % name]
         lines.append("paleta")
         lines += ["%s %s" % (key, color) for key, color in palette.items()]

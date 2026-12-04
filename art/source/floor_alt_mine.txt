@@ -1,7 +1,8 @@
 # Chão da mina, variação 2.
 # Troca de paleta de floor_alt, por tools/art/mine.py.
 paleta
-a #8a5a3c
 b #3b2530
+d #5c4232
 c #5c4232
+a #8a5a3c
 usa floor_alt

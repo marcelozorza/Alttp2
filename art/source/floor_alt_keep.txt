@@ -1,7 +1,8 @@
 # Chão do castelo, variação 2.
 # Troca de paleta de floor_alt, por tools/art/keep.py.
 paleta
-a #55526f
 b #262335
+d #3a3750
 c #3a3750
+a #55526f
 usa floor_alt

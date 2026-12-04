@@ -1,6 +1,6 @@
 # Topo da parede do castelo: vinho escuro.
 # Troca de paleta de wall, por tools/art/keep.py.
 paleta
-a #5e1830
-b #3b2530
+a #3b2530
+b #5e1830
 usa wall

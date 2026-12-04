@@ -1,7 +1,8 @@
 # Chão alto do castelo, variação 2.
 # Troca de paleta de high_floor_alt, por tools/art/keep.py.
 paleta
-a #a9aac2
 b #55526f
+d #7c7b99
 c #7c7b99
+a #a9aac2
 usa high_floor_alt

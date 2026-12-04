@@ -20,6 +20,7 @@ Uso, da raiz: python3 tools/art/keep.py && python3 tools/pixel_svg.py
 """
 
 from canvas import SOURCE, Canvas
+from retheme import remap
 from dungeon import boarded_wall, cracked_wall
 
 INK = "#1e181e"
@@ -42,10 +43,12 @@ SKIN, SKIN_DARK = "#f9cfd0", "#e49aa4"
 FUR0, FUR1, FUR, WHITE = "#8d8798", "#c7c1cf", "#f4f1ea", "#ffffff"
 
 THEME = "_keep"
-# Topo da parede (base, grão) e face (tijolo, luz, junta, friso), como em
-# tools/art/dungeon.py.
-TOP = (R0, E0)
-FACE = (S3, S4, R0, R1)
+# Tons da parede no formato de tools/art/dungeon.py (acabamento de GBA):
+# tijolo (base, alternado, luz, junta, sombra) e a pedra da quina.
+PARTS = {
+    "face": {"base": S3, "alt": S2, "light": S4, "joint": R0, "shade": S2},
+    "cap": (S5, S4, S3, R0),
+}
 
 # Troca de paleta dos tiles de pedra: as mesmas letras de cada tile de pedra
 # (art/source/floor.txt etc.), com as cores do castelo.
@@ -74,6 +77,10 @@ TILES = {
 
 def write_tiles():
     for name, (comment, palette) in TILES.items():
+        if name != "hole_face":
+            # As cores do tema viram uma rampa pela claridade (tools/art/retheme.py),
+            # porque as letras dos tiles de pedra mudam quando eles são redesenhados.
+            palette = remap(name, list(palette.values()))
         lines = ["# " + comment, "# Troca de paleta de %s, por tools/art/keep.py." % name]
         lines.append("paleta")
         lines += ["%s %s" % (key, color) for key, color in palette.items()]
@@ -313,7 +320,7 @@ def king(pose, armored):
 
 def main():
     write_tiles()
-    cracked_wall(THEME, TOP, FACE).save("cracked_wall" + THEME, "Parede rachada do castelo final: só a bomba abre.")
+    cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada do castelo final: só a bomba abre.")
     boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua do castelo final: só a bomba forte abre.")
     banner().save("keep_banner", "Estandarte vinho com a coroa, na face da parede do castelo. tools/art/keep.py.")
     shield().save("keep_shield", "Escudo com espadas cruzadas, na face da parede do castelo. tools/art/keep.py.")
