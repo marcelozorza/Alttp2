@@ -16,8 +16,9 @@ const BLINK_TICKS := 120
 ## Distância do personagem, em pixels, em que o ossinho é pego.
 const PICK_RADIUS := 20.0
 
-## Quanto de vida o ossinho devolve.
-@export_range(1, 6, 1) var heal_amount := 2
+## Quanto de vida o ossinho devolve, antes da escala de dano da dungeon, que
+## a dungeon aplica ao soltar o ossinho (world/chapter/chapter.gd).
+@export_range(1, 12, 1) var heal_amount := 2
 
 var _born_tick := 0
 

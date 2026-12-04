@@ -127,7 +127,16 @@ func _check_without_collar() -> void:
 		"sem a coleira: chama e bomba juntas saem separadas",
 		fireballs == 1 and bombs == 1 and _count(&"rockets") == 0
 	)
-	await _frames(120)
+	# A bola de fogo sai por cima da bomba que acabou de cair: o pavio não
+	# acende, e a bomba não explode aos pés do Giorgino (2026-12-04).
+	var bomb := get_tree().get_first_node_in_group(&"bombs") as Bomb
+	var health := _player.health
+	await _frames(30)
+	_expect(
+		"sem a coleira: a bola de fogo não acende a bomba aos pés",
+		is_instance_valid(bomb) and int(bomb.get("_blast_tick")) < 0 and _player.health == health
+	)
+	await _frames(90)
 
 
 ## Com a coleira, um botão só espera WINDOW_TICKS ticks e então usa o item.

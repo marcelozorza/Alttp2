@@ -7,8 +7,9 @@ extends Node
 ##
 ## Abre a bancada tools/bench/ears_bench_data.gd, que não faz parte do jogo.
 ## Um piloto anda e bate as orelhas só pelos botões, como o jogador faria:
-## sem o item ele cai no buraco, com o ritmo certo atravessa, e batendo fora
-## da janela cai. Cada conferência imprime uma linha, e a última diz quantas
+## sem o item ele cai no buraco, com o ritmo certo atravessa, batendo nas
+## bordas da janela atravessa, batendo fora dela cai, e arremessado no meio
+## do voo o ritmo espera. Cada conferência imprime uma linha, e a última diz quantas
 ## falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/ears_bench_data.gd"
@@ -49,6 +50,8 @@ func _run() -> void:
 	await _check_rhythm()
 	await _check_early_beat()
 	await _check_missed_beat()
+	await _check_window_edges()
+	await _check_knockback()
 	await _check_high_ground()
 	await _check_enemy_and_bomb()
 	await _check_plate_and_ice()
@@ -239,6 +242,56 @@ func _check_missed_beat() -> void:
 	var fell := await _fly_to(_center(Vector2i(13, 2)), 0)
 	_expect("sem a segunda batida: cai no fim da janela", fell)
 	await _fell_back_to(Vector2i(7, 2))
+
+
+## As bordas da janela de ritmo (24 e 36 ticks com a janela de 12): batendo
+## sempre no começo ou sempre no fim dela, o voo segue.
+func _check_window_edges() -> void:
+	var ears := Ears.new()
+	var early := ears.beat_ticks - ears.window_ticks / 2
+	var late := ears.beat_ticks + ears.window_ticks / 2
+	ears.free()
+	await _go(Vector2i(7, 3))
+	var fell := await _fly_to(_center(Vector2i(13, 3)), early)
+	_expect("janela: batendo a cada %d ticks, atravessa" % early, not fell)
+	await _frames(50)
+	await _go(Vector2i(7, 3))
+	fell = await _fly_to(_center(Vector2i(13, 3)), late)
+	_expect("janela: batendo a cada %d ticks, atravessa" % late, not fell)
+	await _frames(50)
+
+
+## Arremessado por uma batida no meio do voo, sobre o buraco, o Giorgino não
+## controla nada: o ritmo espera, e ele não cai por ter apanhado. O piloto bate
+## quando o ponto acende, como um jogador olhando para ele.
+func _check_knockback() -> void:
+	await _go(Vector2i(7, 3))
+	var target := _center(Vector2i(13, 3))
+	var fell := false
+	var knocked := false
+	for frame: int in 300:
+		if _player.global_position.distance_to(target) < ARRIVE or _falling():
+			fell = _falling()
+			break
+		var ears: Ears = _player.get("_ears")
+		var beat := frame == 0 or (ears != null and ears.flying and ears.in_window())
+		if not knocked and ears != null and ears.flying:
+			var since: int = Clock.tick - int(ears.get("_last_flap_tick"))
+			if since == ears.beat_ticks - ears.window_ticks / 2 - 2:
+				# Logo antes da janela: o arremesso dura mais que a folga dela.
+				_player.add_impact_velocity(Vector2(260.0, 0.0))
+				knocked = _player.is_knocked_back()
+				beat = false
+		if beat and not Input.is_action_pressed(EARS_BUTTON):
+			Input.action_press(EARS_BUTTON)
+		elif Input.is_action_pressed(EARS_BUTTON):
+			Input.action_release(EARS_BUTTON)
+		_steer(target)
+		await get_tree().physics_frame
+	_release_all()
+	_expect("arremesso: voando, o golpe arremessa", knocked)
+	_expect("arremesso: o ritmo espera e ele não cai", not fell)
+	await _frames(50)
 
 
 func _check_high_ground() -> void:

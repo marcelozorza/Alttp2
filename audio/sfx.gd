@@ -29,6 +29,9 @@ const SOUNDS := {
 	&"fall": [-8.0, 0.0],
 	# Orelhas de voo
 	&"ears_flap": [-10.0, 0.03],
+	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
+	&"ears_ready": [-18.0, 0.0],
+	&"ears_miss": [-8.0, 0.0],
 	# Espada
 	&"sword_swing": [-14.0, 0.06],
 	# O golpe carregado é o mesmo som da estocada, mais grave e 30% mais alto

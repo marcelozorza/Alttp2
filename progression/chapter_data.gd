@@ -91,6 +91,22 @@ static func count() -> int:
 	return SOURCES.size()
 
 
+## Baús de coração dos capítulos do mundo antes deste, na distribuição
+## linear. Fora de SOURCES (tutorial, galeria e dungeons de teste), zero. O
+## treino soma esses corações à vida do começo, para cada capítulo ser jogado
+## com a vida com que se chega a ele no jogo (world/chapter/chapter.gd).
+static func hearts_before(chapter: int) -> int:
+	if chapter < 1 or chapter > SOURCES.size():
+		return 0
+	var hearts := 0
+	for index: int in chapter - 1:
+		var items: Dictionary = (SOURCES[index] as Script).get_script_constant_map()["ITEMS"]
+		for id: int in items.values():
+			if id == Item.Id.HEART:
+				hearts += 1
+	return hearts
+
+
 ## Carrega o capítulo pelo número, ou o tutorial com TUTORIAL.
 static func load_number(chapter: int) -> ChapterData:
 	if chapter == GALLERY:

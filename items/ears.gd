@@ -30,6 +30,11 @@ const WIND_COLOR := Color("c6efff")
 const DOT_EMPTY := Color("262335")
 const DOT_FILL := Color("6cc3f2")
 const DOT_READY := Color("fff1a8")
+const DOT_MISS := Color("d83a3a")
+## Ticks em que o ponto fica vermelho depois de um erro de ritmo, e claro
+## depois de uma batida na janela.
+const MISS_TICKS := 24
+const HIT_TICKS := 5
 ## Onde cada orelha se prende à cabeça, a partir dos pés, com o desenho em pé.
 const EAR_ROOT := Vector2(7.0, -33.0)
 ## Centro do indicador de ritmo, acima da cabeça.
@@ -52,7 +57,7 @@ const STROKE_TICKS := 6
 ## Ticks entre uma batida e a seguinte.
 @export_range(10, 120, 1) var beat_ticks := 30
 ## Largura da janela em volta de beat_ticks, em ticks.
-@export_range(2, 40, 1) var window_ticks := 8
+@export_range(2, 40, 1) var window_ticks := 12
 ## Quanto o desenho sobe voando, em pixels. Não cresce como no pulo.
 @export_range(0.0, 24.0, 0.5) var lift_height := 6.0
 ## Velocidade de andar e correr voando, como fração da normal.
@@ -62,6 +67,10 @@ var player: Player
 var flying := false
 
 var _last_flap_tick := 0
+## Tick do último erro de ritmo, para o ponto vermelho, e se o toque da
+## janela já soou nesta batida.
+var _miss_tick := -1000
+var _cue_played := false
 var _lift := 0.0
 var _pulse: EarsPulse
 
@@ -97,9 +106,10 @@ func flap() -> void:
 		flying = true
 		player.floating_sources += 1
 	elif now - _last_flap_tick < _window_start():
-		_land()
+		_miss()
 		return
 	_last_flap_tick = now
+	_cue_played = false
 	Sfx.play(&"ears_flap")
 
 
@@ -116,9 +126,16 @@ func in_window() -> bool:
 
 func _physics_process(_delta: float) -> void:
 	if flying:
-		var lost := player.is_dead()
-		if lost or Clock.tick - _last_flap_tick > _window_end():
+		if player.is_knocked_back():
+			# Arremessado, sem controle: o ritmo espera junto.
+			_last_flap_tick += 1
+		if player.is_dead():
 			_land()
+		elif Clock.tick - _last_flap_tick > _window_end():
+			_miss()
+		elif not _cue_played and in_window():
+			_cue_played = true
+			Sfx.play(&"ears_ready")
 	_lift = move_toward(_lift, lift_height if flying else 0.0, 1.0)
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
 	get_parent().position.y -= _lift
@@ -133,6 +150,14 @@ func _exit_tree() -> void:
 		player.floating_sources -= 1
 	if _pulse:
 		_pulse.queue_free()
+
+
+## Erro de ritmo, cedo demais ou tarde demais: som de erro, ponto vermelho
+## e o voo acaba.
+func _miss() -> void:
+	_miss_tick = Clock.tick
+	Sfx.play(&"ears_miss")
+	_land()
 
 
 ## Fim do voo: ele desce. Sobre um buraco, o buraco o derruba.
@@ -153,6 +178,10 @@ func _window_end() -> int:
 
 func _draw() -> void:
 	if not flying:
+		if Clock.tick - _miss_tick < MISS_TICKS and not player.is_dead():
+			# O erro: o ponto vermelho fica um instante sobre a cabeça.
+			draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, EAR_INK)
+			draw_circle(DOT_CENTER, DOT_RADIUS, DOT_MISS)
 		return
 	var since := Clock.tick - _last_flap_tick
 	var angle: float
@@ -194,6 +223,10 @@ func _draw_ear(root: Vector2, side: float, angle: float) -> void:
 func _draw_rhythm_dot(since: int) -> void:
 	draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, EAR_INK)
 	draw_circle(DOT_CENTER, DOT_RADIUS, DOT_EMPTY)
+	if since < HIT_TICKS and _last_flap_tick > 0:
+		# Logo depois de uma batida, o ponto pisca claro e maior.
+		draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, WIND_COLOR)
+		return
 	if in_window():
 		draw_circle(DOT_CENTER, DOT_RADIUS, DOT_READY)
 		return

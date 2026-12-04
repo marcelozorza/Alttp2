@@ -54,6 +54,8 @@ const CHARGE_STEP := 6.0
 ## Faísca da coleira de fusão entre dois botões que combinam.
 const SPARK_COLOR := Color("fff1a8")
 const SPARK_CORE := Color("f7c53a")
+## Faísca de uma combinação sem carga para sair agora.
+const SPARK_SPENT := Color("55526f")
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(640.0, 40.0)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -215,10 +217,14 @@ func _draw_fusion_sparks(player: Player) -> void:
 			continue
 		var middle: Vector2 = (_button_centers[pair[0]] + _button_centers[pair[1]]) / 2.0
 		middle = middle.floor()
-		var arm := 3.0 if posmod(Clock.tick, 40) < 20 else 2.0
-		draw_rect(Rect2(middle + Vector2(-arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), SPARK_COLOR)
-		draw_rect(Rect2(middle + Vector2(0.0, -arm), Vector2(1.0, arm * 2.0 + 1.0)), SPARK_COLOR)
-		draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE)
+		# Sem carga para a combinação (a bazuca pede 3 chamas e 1 bomba), a
+		# faísca fica apagada e parada.
+		var ready := Fusion.combo_ready(player, pair[2])
+		var arm := 3.0 if ready and posmod(Clock.tick, 40) < 20 else 2.0
+		var color := SPARK_COLOR if ready else SPARK_SPENT
+		draw_rect(Rect2(middle + Vector2(-arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
+		draw_rect(Rect2(middle + Vector2(0.0, -arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
+		draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if ready else color)
 
 
 ## Item desenhado no botão da ferramenta: a melhoria, se o personagem a tem.

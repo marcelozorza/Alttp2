@@ -383,6 +383,23 @@ def ears_flap():
 
 
 @recipe
+def ears_ready():
+    """A janela da próxima batida abriu: um toque curto e agudo, baixinho,
+    como o tique de um metrônomo."""
+    return finish(mix(ping(1760.0, 0.05, 0.01), 0.3 * click(0.002, 5000.0)), 0.6)
+
+
+@recipe
+def ears_miss():
+    """Erro de ritmo das orelhas: dois tons que descem, desafinados, e o
+    sopro que perde a força."""
+    first = tone(ramp(620.0, 520.0, 0.08), 0.08, "triangle") * attack_decay(0.08, 0.005, 0.04)
+    second = tone(ramp(440.0, 300.0, 0.16), 0.16, "triangle") * attack_decay(0.16, 0.005, 0.07)
+    sigh = whoosh(0.18, 1600.0, 500.0, 1.2, 0.2)
+    return finish(mix(first, at(second, 0.09), 0.4 * sigh))
+
+
+@recipe
 def fall():
     """Queda num buraco: um assobio que desce e some no fundo."""
     pitch = ramp(900.0, 140.0, 0.4)

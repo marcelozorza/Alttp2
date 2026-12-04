@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines
+# gdlint: disable=max-file-lines,max-public-methods
 class_name Player
 extends MomentumBody
 ## Personagem controlado pelo jogador.
@@ -285,6 +285,8 @@ var _last_step := 0
 var _ears: Ears
 ## Onde o Giorgino volta depois de cair num buraco.
 var _fall_back := Vector2.ZERO
+## Última bomba posta, para a bola de fogo do mesmo tick não a acender.
+var _fresh_bomb: Bomb
 
 @onready var _visual: Node2D = $Visual
 @onready var _art: Sprite2D = $Visual/Art
@@ -435,6 +437,12 @@ func is_tired() -> bool:
 
 func is_dead() -> bool:
 	return _state == State.DEAD
+
+
+## Arremessado por uma batida, sem controle. As orelhas de voo seguram o
+## ritmo enquanto isso dura (items/ears.gd).
+func is_knocked_back() -> bool:
+	return _state == State.KNOCKBACK
 
 
 ## Recebe a batida de outro corpo. Uma batida forte arremessa o personagem,
@@ -612,8 +620,24 @@ func _recharge_tools() -> void:
 func _use_tools() -> void:
 	if is_airborne():
 		return
-	for id: int in Fusion.pressed_items(self):
+	var used := Fusion.pressed_items(self)
+	for id: int in used:
 		_use_item(id)
+	if Item.Id.FIRE in used and Item.Id.BOMB in used:
+		_spare_fresh_bomb()
+
+
+## Chama e bomba no mesmo tick, sem a coleira de fusão: a bola de fogo sai
+## por cima da bomba que acabou de cair e não acende o pavio dela. Sem isso,
+## apertar os dois juntos explodia a bomba aos pés do Giorgino na hora, um
+## castigo por tentar a combinação sem a coleira.
+func _spare_fresh_bomb() -> void:
+	if not is_instance_valid(_fresh_bomb):
+		return
+	for node: Node in get_tree().get_nodes_in_group("fireballs"):
+		var fireball := node as Fireball
+		if fireball and fireball.shooter == self:
+			fireball.spared.append(_fresh_bomb.get_rid())
 
 
 func _use_item(id: int) -> void:
@@ -733,6 +757,7 @@ func _place_bomb() -> void:
 	bomb.add_collision_exception_with(self)
 	add_collision_exception_with(bomb)
 	bomb_supply.spend(Clock.tick)
+	_fresh_bomb = bomb
 	Sfx.play(&"bomb_place")
 
 

@@ -351,7 +351,10 @@ func _check_boss() -> void:
 			rage_seen = rage_seen or (king.is_enraged() and king.tall_waves)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: com metade da vida, ele se enfurece", rage_seen)
-	_expect("chefe: vencido em 3 ciclos", king.health <= 0 and cycles == 3)
+	# 24 de vida e no máximo 6 por vez sem a armadura: 4 ciclos (balanceamento
+	# de 2026-12-04; eram 18 de vida e 3 ciclos).
+	var expected := ceili(float(king.max_health) / king.exposed_damage_cap)
+	_expect("chefe: vencido em %d ciclos" % expected, king.health <= 0 and cycles == expected)
 
 
 ## Lado do rei com mais sala livre, para cima ou para baixo: o teste nunca

@@ -25,6 +25,9 @@ var direction := Vector2.RIGHT
 var shooter: CollisionObject2D
 ## Ligado, é a bola da chama forte.
 var strong := false
+## Corpos que a bola atravessa sem acender: a bomba posta no mesmo tick em
+## que ela saiu (player.gd, _spare_fresh_bomb).
+var spared: Array[RID] = []
 
 var _traveled := 0.0
 var _shape := RectangleShape2D.new()
@@ -56,9 +59,10 @@ func _hit_something() -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = _shape
 	query.transform = Transform2D(0.0, global_position)
+	var excluded: Array[RID] = spared.duplicate()
 	if is_instance_valid(shooter):
-		var excluded: Array[RID] = [shooter.get_rid()]
-		query.exclude = excluded
+		excluded.append(shooter.get_rid())
+	query.exclude = excluded
 	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
 	for result: Dictionary in results:
 		var target: Object = result["collider"]

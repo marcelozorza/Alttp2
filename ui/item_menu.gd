@@ -9,8 +9,16 @@ extends CanvasLayer
 ## As casas dos itens ainda não achados e as reservadas aos itens que vão
 ## existir ficam vazias e escuras, sem revelar nada. Embaixo da grade, os três
 ## botões de item mostram o que cada um leva, e o nome do item do cursor. Com
-## a coleira de fusão, uma linha pequena embaixo dos botões diz as
-## combinações que os botões formam ("Y+X: Bazuca", items/fusion.gd).
+## a coleira de fusão, o painel cresce e lista embaixo dos botões cada
+## combinação cujos dois itens o Giorgino tem, uma por linha
+## (items/fusion.gd): em amarelo, com os botões que a disparam, quando os dois
+## itens estão nos botões ("Y+X juntos: Bazuca"), e apagada, com o que falta
+## fazer, quando não estão ("Bazuca: Chama e Bomba nos botões").
+##
+## O menu não abre no meio de um item que dura (voando com as orelhas, no voo
+## planado, no lança-chamas, soprando, com a guia fora ou caindo): o botão só
+## faz o som de batida. Trocar o item do botão no meio do voo derrubava o
+## Giorgino no buraco ao fechar o menu.
 
 const SCREEN := Vector2(640.0, 360.0)
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
@@ -21,7 +29,9 @@ const TEXT := Color("f4f1ea")
 const DIM := Color("7c7b99")
 const CELL := 52.0
 const GAP := 8.0
-const PANEL_SIZE := Vector2(300.0, 284.0)
+const PANEL_SIZE := Vector2(300.0, 262.0)
+## Altura de cada linha de combinação, somada ao painel.
+const COMBO_LINE := 16.0
 const BUTTON_TEXTURE := preload("res://art/button_pad.svg")
 const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.svg")
 const NAMES := {
@@ -58,9 +68,12 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
-		if event.is_action_pressed(&"item_menu") and _can_open():
-			open()
-			get_viewport().set_input_as_handled()
+		if event.is_action_pressed(&"item_menu"):
+			if _can_open():
+				open()
+				get_viewport().set_input_as_handled()
+			elif _player() != null and _busy(_player()) and not get_tree().paused:
+				Sfx.play(&"bump")
 		return
 	if event.is_action_pressed(&"item_menu") or event.is_action_pressed(&"pause"):
 		close()
@@ -82,6 +95,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func open() -> void:
+	var player := _player()
+	if player:
+		Fusion.forget_pending(player)
 	get_tree().paused = true
 	Music.set_paused(true)
 	visible = true
@@ -98,7 +114,18 @@ func close() -> void:
 
 func _can_open() -> bool:
 	var player := _player()
-	return player != null and not player.is_dead() and not get_tree().paused
+	return player != null and not player.is_dead() and not _busy(player) and not get_tree().paused
+
+
+## No meio de um item que dura: flutuando (orelhas, voo planado ou puxão da
+## guia), no lança-chamas, soprando ou com a guia fora.
+func _busy(player: Player) -> bool:
+	return (
+		player.floating_sources > 0
+		or Leash.is_out(player)
+		or HandFan.holds(player)
+		or Fusion.holds(player)
+	)
 
 
 func _player() -> Player:
@@ -136,6 +163,11 @@ func _owned(id: int) -> int:
 	return id
 
 
+## Nome curto do item, para a linha da combinação caber no painel.
+func _short(id: int) -> String:
+	return "Orelhas" if id == Item.Id.EARS else NAMES[id]
+
+
 ## Item desenhado: a melhoria, se o Giorgino a tem, com o selo x2.
 func _shown(id: int) -> int:
 	var player := _player()
@@ -148,9 +180,13 @@ func _shown(id: int) -> int:
 
 
 func _draw_menu() -> void:
-	var origin := ((SCREEN - PANEL_SIZE) / 2.0).floor()
-	_canvas.draw_rect(Rect2(origin, PANEL_SIZE), PANEL)
-	_canvas.draw_rect(Rect2(origin, PANEL_SIZE), EDGE, false, 2.0)
+	var lines := _combo_lines()
+	var panel := PANEL_SIZE + Vector2(0.0, COMBO_LINE * lines.size())
+	if not lines.is_empty():
+		panel.y += 6.0
+	var origin := ((SCREEN - panel) / 2.0).floor()
+	_canvas.draw_rect(Rect2(origin, panel), PANEL)
+	_canvas.draw_rect(Rect2(origin, panel), EDGE, false, 2.0)
 	_text("Itens", origin + Vector2(0.0, 34.0), Fonts.BIG, Fonts.BIG_SIZE, TEXT)
 	var columns := Loadout.GRID_COLUMNS
 	var grid_width := columns * CELL + (columns - 1) * GAP
@@ -164,23 +200,33 @@ func _draw_menu() -> void:
 	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
 	_text(label, origin + Vector2(0.0, 196.0), Fonts.SMALL, Fonts.SMALL_SIZE, TEXT)
 	_draw_slots(origin + Vector2(0.0, 236.0))
-	_text(_combos_text(), origin + Vector2(0.0, 274.0), Fonts.SMALL, Fonts.SMALL_SIZE, FOCUS)
+	for i: int in lines.size():
+		var line: Array = lines[i]
+		var at := origin + Vector2(0.0, 274.0 + COMBO_LINE * i)
+		_text(line[0], at, Fonts.SMALL, Fonts.SMALL_SIZE, FOCUS if line[1] else DIM)
 
 
-## Combinações dos botões, como "Y+X: Bazuca", ou vazio sem a coleira.
-func _combos_text() -> String:
+## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
+## nos botões]. Vazio sem a coleira.
+func _combo_lines() -> Array[Array]:
 	var player := _player()
+	var lines: Array[Array] = []
 	if player == null:
-		return ""
-	var parts: PackedStringArray = []
+		return lines
+	var formed := {}
 	for pair: Array in Fusion.slot_combos(player):
-		parts.append(
-			(
-				"%s+%s: %s"
-				% [Loadout.SLOT_NAMES[pair[0]], Loadout.SLOT_NAMES[pair[1]], Fusion.NAMES[pair[2]]]
-			)
-		)
-	return "   ".join(parts)
+		formed[pair[2]] = pair
+	for combo: Fusion.Combo in Fusion.owned_combos(player):
+		var name: String = Fusion.NAMES[combo]
+		if formed.has(combo):
+			var pair: Array = formed[combo]
+			var keys: String = "%s+%s" % [Loadout.SLOT_NAMES[pair[0]], Loadout.SLOT_NAMES[pair[1]]]
+			lines.append(["%s juntos: %s" % [keys, name], true])
+		else:
+			var items: Array = Fusion.PAIRS[combo]
+			var hint := "%s: %s e %s nos botões" % [name, _short(items[0]), _short(items[1])]
+			lines.append([hint, false])
+	return lines
 
 
 func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:

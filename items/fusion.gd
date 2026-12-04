@@ -167,6 +167,39 @@ static func slot_combos(player: Player) -> Array[Array]:
 	return found
 
 
+## Combinações cujos dois itens o personagem tem, com a coleira, na ordem de
+## PAIRS, estejam ou não nos botões. O menu de itens lista todas.
+static func owned_combos(player: Player) -> Array[Combo]:
+	var found: Array[Combo] = []
+	for combo: Combo in PAIRS:
+		var pair: Array = PAIRS[combo]
+		if combo_between(player, pair[0], pair[1]) != Combo.NONE:
+			found.append(combo)
+	return found
+
+
+## Diz se a combinação sairia agora, com as cargas de chama e bomba que
+## restam. A faísca do HUD apaga quando não sai.
+static func combo_ready(player: Player, combo: Combo) -> bool:
+	match combo:
+		Combo.BAZOOKA:
+			return (
+				player.charges_left(Item.Id.BOMB) >= 1
+				and player.charges_left(Item.Id.FIRE) >= BAZOOKA_FIRE_COST
+			)
+		Combo.FLAMETHROWER:
+			return player.charges_left(Item.Id.FIRE) >= 1
+	return true
+
+
+## Esquece um aperto guardado à espera do segundo botão. O menu de itens
+## chama ao abrir, para o aperto não sair depois com o item de outro botão.
+static func forget_pending(player: Player) -> void:
+	var fusion := of(player)
+	if fusion:
+		fusion._pending = &""
+
+
 ## Diz se o personagem está no voo planado: ele não anda por conta própria e
 ## passa por cima do abismo.
 static func is_gliding(player: Player) -> bool:
