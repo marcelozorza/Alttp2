@@ -326,23 +326,9 @@ def main():
     shield().save("keep_shield", "Escudo com espadas cruzadas, na face da parede do castelo. tools/art/keep.py.")
     armor_stand().save("keep_armor", "Armadura vazia de guarda, no chão do castelo. tools/art/keep.py.")
     brazier().save("keep_brazier", "Braseiro de ferro com brasas, no chão do castelo. tools/art/keep.py.")
-    poses = {
-        "walk": "em pé",
-        "step": "o passo",
-        "slam_windup": "o aviso da pancada, martelo em brasa no alto",
-        "slam": "a pancada, martelo no chão",
-        "charge_windup": "o aviso da investida, agachado",
-        "charge": "a investida",
-        "charge_step": "o passo da investida",
-        "recover": "a recuperação, de cabeça baixa",
-    }
-    for armored, prefix, what in ((True, "armor", "de armadura"), (False, "bare", "sem a armadura")):
-        for pose, text in poses.items():
-            king(pose, armored).save(
-                "iron_king_%s_%s" % (prefix, pose),
-                "Rei de Ferro, chefe do Castelo final, %s: %s. tools/art/keep.py." % (what, text),
-            )
-
+    # Os quadros do Rei de Ferro (iron_king_*) saíram daqui em 2026-12-04: a
+    # arte final vem de tools/art/gba_*.py, decalcada do Magnific. A função
+    # king() fica como referência do desenho provisório.
 
 if __name__ == "__main__":
     main()

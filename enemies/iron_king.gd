@@ -19,7 +19,7 @@ extends Boss
 ## pula, e, de armadura, lâminas caem do alto sobre o Giorgino, com a sombra
 ## no chão de aviso.
 ##
-## Desenhos em art/source/iron_king_*.txt, de tools/art/keep.py, provisórios.
+## Desenhos em art/source/iron_king_*.txt, decalcados do Magnific por tools/art/gba_*.py.
 
 const BLADE_COLOR := Color("#d6d8e6")
 const BLADE_EDGE := Color("#1e181e")
@@ -164,6 +164,14 @@ func _update_blades() -> void:
 				var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
 				player.take_hit(blade_damage, away)
 	_blades = still
+
+
+## Na investida o desenho vem em três quartos, virado para a direita: espelha
+## quando ele corre para a esquerda. Fora dela, de frente, nunca vira.
+func _faces_left() -> bool:
+	if _state == State.CHARGE or _state == State.CHARGE_WINDUP:
+		return _charge_direction.x < 0.0
+	return false
 
 
 func _draw() -> void:
