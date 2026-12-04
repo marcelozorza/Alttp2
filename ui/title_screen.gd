@@ -7,9 +7,12 @@ extends Control
 ## "Dungeon de teste" e "Treino" saíram do menu no mesmo dia. A tela de treino
 ## continua no projeto, para os testes.
 
-## Altura para os três botões de sempre e as seis dungeons de teste, que usam
-## a letra pequena para caber.
-const MENU_AREA := Rect2(472.0, 56.0, 140.0, 260.0)
+## Área do menu, à direita do retrato: os três botões de sempre e, embaixo,
+## as dungeons de teste em duas colunas, com a letra pequena. Em uma coluna
+## só, a partir de sete dungeons de teste os botões passavam da grama
+## (2026-12-04): em duas, cabem até dez sem chegar à grama.
+const MENU_AREA := Rect2(466.0, 56.0, 152.0, 260.0)
+const TEST_COLUMNS := 2
 
 
 func _ready() -> void:
@@ -33,12 +36,20 @@ func _ready() -> void:
 		MenuKit.button("Randomizado", _on_randomized),
 		MenuKit.button("Playtest", _on_gallery),
 	]
-	# Dungeons de teste, só para Marcelo experimentar (2026-11-21).
-	for number: int in ChapterData.TEST_NAMES:
-		entries.append(MenuKit.button(ChapterData.TEST_NAMES[number], _on_test.bind(number), true))
 	for entry: Button in entries:
 		MenuKit.compact(entry)
 		column.add_child(entry)
+	# Dungeons de teste, só para Marcelo experimentar (2026-11-21).
+	var grid := GridContainer.new()
+	grid.columns = TEST_COLUMNS
+	grid.add_theme_constant_override("h_separation", 4)
+	grid.add_theme_constant_override("v_separation", 4)
+	column.add_child(grid)
+	for number: int in ChapterData.TEST_NAMES:
+		var test := MenuKit.button(ChapterData.TEST_NAMES[number], _on_test.bind(number), true)
+		MenuKit.compact(test)
+		test.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(test)
 	first.grab_focus.call_deferred()
 
 

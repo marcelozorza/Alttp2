@@ -1,9 +1,8 @@
 class_name MineData
 ## Dungeon 7, a Mina Funda, de 2026-12-04: 16 salas de uma tela, de 20 por 10
-## casas, numa grade de 5 por 5. Por enquanto é dungeon de teste, aberta só
-## pelo menu de título (ChapterData.TEST_SOURCES, número -11, "Mina"). O mapa
-## traz só a geometria e as vagas de bloqueios e de baús, na legenda de
-## ChapterMap.
+## casas, numa grade de 5 por 5. É o capítulo 7 do mundo desde o mesmo dia
+## (antes, a dungeon de teste -11 do menu de título). O mapa traz só a
+## geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
 ## O Giorgino chega com a bomba, a chama, a mola, as três melhorias, o osso
 ## bumerangue, a ventarola e as orelhas de voo (STARTING_TOOLS). O item da

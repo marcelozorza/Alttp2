@@ -4,9 +4,9 @@ extends Node
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/mine_test.tscn
 ##
-## Abre a dungeon de teste -11 com a guia já na mão e confere, pelos botões,
-## como o jogador faria, as quatro formas em que ela exige a guia e o chefe:
-## o poço do vento (as orelhas não vencem o vento, a guia sim), o bloco
+## Abre o capítulo 7 (a dungeon de teste -11 até 2026-12-04) com a guia já na
+## mão e confere, pelos botões, como o jogador faria, as quatro formas em que
+## ela exige a guia e o chefe: o poço do vento (as orelhas não vencem o vento, a guia sim), o bloco
 ## encostado na parede, a corrida da grade verde, a escadaria de estacas e a
 ## toupeira de broca, arrancada da parede pela guia e ferida tonta. Confere
 ## também a lógica do jogo (progression/chapter_logic.gd): sem a guia, a mina
@@ -32,8 +32,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	RunSettings.chapter = -11
-	var data := ChapterData.load_number(-11)
+	RunSettings.chapter = 7
+	var data := ChapterData.load_number(7)
 	_check_logic(data)
 	var tools: Array = data.starting_tools.duplicate()
 	tools.append(Item.Id.LEASH)

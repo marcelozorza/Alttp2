@@ -18,7 +18,7 @@ class_name Progress
 ## nada é registrado.
 ##
 ## No modo randomizado (seed diferente de zero), o item de cada baú vem da
-## distribuição da seed (progression/randomizer.gd), as três entradas do mundo
+## distribuição da seed (progression/randomizer.gd), todas as entradas do mundo
 ## abrem de início e cada baú de ferramenta, melhoria ou coração é registrado na
 ## hora em que abre, porque o jogador entra e sai das dungeons conforme acha
 ## itens. A dungeon fica como o jogador a deixou ao sair (dungeons): portas,
@@ -128,7 +128,10 @@ static func is_done(chapter: int) -> bool:
 	return (chapters_done & (1 << chapter)) != 0
 
 
-## Todos os capítulos do mundo vencidos: a vitória.
+## Todos os capítulos do mundo vencidos: a vitória. Conta pelos capítulos de
+## ChapterData.SOURCES, então vencer o chefe de um capítulo que não é o último
+## volta ao mundo, e um capítulo novo na lista adia a vitória sem mudar nada
+## aqui.
 static func all_done() -> bool:
 	for chapter: int in range(1, ChapterData.count() + 1):
 		if not is_done(chapter):
@@ -137,8 +140,11 @@ static func all_done() -> bool:
 
 
 ## O capítulo 1 está sempre aberto. Cada um dos outros abre quando o anterior
-## foi vencido. No modo randomizado, todos abrem de início.
+## foi vencido. No modo randomizado, todos abrem de início. Uma entrada do
+## mundo para um capítulo que ainda não está em ChapterData.SOURCES nunca abre.
 static func is_open(chapter: int) -> bool:
+	if chapter > ChapterData.count():
+		return false
 	return chapter <= 1 or is_done(chapter - 1) or seed != 0
 
 

@@ -37,7 +37,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.from_source(load(KENNEL) as Script, -8)
+	_chapter.data = ChapterData.from_source(load(KENNEL) as Script, 4)
 	get_tree().root.add_child(_chapter)
 	get_tree().current_scene = _chapter
 	await _frames(20)

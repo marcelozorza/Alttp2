@@ -4,7 +4,9 @@ class_name OverworldData
 ## referência de Marcelo): o personagem começa na beira sul, atravessa o rio
 ## pela ponte de pedra, a caverna da dungeon de teste fica a leste da
 ## encruzilhada, e a escada do barranco sobe ao planalto, com a pedra de
-## salvamento, o lago e as três dungeons no norte.
+## salvamento, o lago e as três primeiras dungeons no norte. As outras ficam
+## pelo mapa: o canil e a mina na baixada, o moinho no campo a leste do rio e
+## a torre suspensa no planalto (2026-12-04).
 
 ## Placas de mensagem no chão: o centro da placa, em casas, e o texto, que só
 ## aparece enquanto o personagem pisa nela (pedido de Marcelo em 2026-11-11:
@@ -19,5 +21,5 @@ const MESSAGES := [
 	[Vector2(40.0, 32.5), "O fôlego acaba. Descanse e corra de novo."],
 	[Vector2(59.0, 25.5), "Aprenda aqui dentro."],
 	[Vector2(40.0, 14.5), "A pedra guarda o jogo e cura."],
-	[Vector2(40.0, 10.5), "Três dungeons. Em cada uma, um chefe."],
+	[Vector2(40.0, 10.5), "Dungeons por todo o mundo. Em cada uma, um chefe."],
 ]

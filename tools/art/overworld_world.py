@@ -88,6 +88,28 @@ def vpath(x, y0, y1):
     rect(x, min(y0, y1), 2, abs(y1 - y0) + 2, ",")
 
 
+# Entradas das dungeons: (capítulo, casa x da esquerda, casa y, desenho,
+# ligada). As três primeiras ficam na linha de árvores ao norte do planalto.
+# As de 2026-12-04, quando o canil, o moinho, a torre suspensa e a mina viraram
+# capítulos, ficam pelo mapa, cada uma num lugar que combina com ela: o canil
+# perto das ruínas da vila, na baixada a oeste; o moinho no campo aberto a
+# leste, depois do rio; a torre suspensa no alto do planalto, a oeste; e a mina
+# no pé do barranco, cavada no paredão. A do castelo final (capítulo 8) fica
+# reservada na linha de árvores, entre as ruínas e o gelo, e desligada até ele
+# entrar em ChapterData.SOURCES e ganhar a fachada: ligada, a linha de árvores
+# abre e o caminho chega até ela.
+ENTRANCES = [
+    (1, 14, 3, "world_entrance_castle", True),
+    (3, 39, 3, "world_entrance_ruins", True),
+    (2, 66, 3, "world_entrance_ice", True),
+    (4, 20, 27, "world_entrance_kennel", True),
+    (5, 68, 35, "world_entrance_windmill", True),
+    (6, 30, 13, "world_entrance_sky_tower", True),
+    (7, 30, 20, "world_entrance_mine", True),
+    (8, 52, 3, "world_entrance_keep", False),
+]
+NORTH_ROW = 3
+
 vpath(39, 20, 44)
 hpath(39, 57, 29)
 vpath(58, 23, 30)
@@ -100,6 +122,14 @@ vpath(39, 4, 8)
 vpath(66, 4, 8)
 hpath(24, 39, 43)
 rect(39, 18, 2, 2, "s")
+# Caminhos curtos até as entradas novas: o canil desce ao caminho do oeste, a
+# torre e a mina chegam ao caminho do meio. O moinho fica no campo, sem trilha.
+vpath(20, 28, 28)
+hpath(31, 38, 14)
+hpath(31, 38, 22)
+for chapter, x, y, name, enabled in ENTRANCES:
+    if enabled and chapter == 8:
+        vpath(x, 4, 8)
 
 # Rio: nasce na cascata do barranco a leste e desce para o sudoeste.
 river = [(67, 19.5), (65, 24), (60, 30), (52, 34), (44, 36.5), (36, 37.5), (28, 39), (22, 42), (19, 48)]
@@ -111,11 +141,17 @@ for (x0, y0), (x1, y1) in zip(river, river[1:]):
 rect(66, 18, 3, 2, "W")
 # Lago pequeno no planalto.
 blob(56, 12, 4.5, 2.6, "~", only=".")
-# A caverna de teste e as três dungeons.
-for ch, x in (("1", 14), ("3", 39), ("2", 66)):
-    rect(x - 1, 0, 4, 3, "F")
-    grid[3, x] = ch
-    grid[3, x + 1] = ch
+# As entradas: as do norte abrem a linha de árvores, e cada uma tem um
+# pátio de terra na frente.
+for chapter, x, y, name, enabled in ENTRANCES:
+    if not enabled:
+        continue
+    if y == NORTH_ROW:
+        rect(x - 1, 0, 4, 3, "F")
+    else:
+        blob(x + 1, y + 1.6, 2.4, 1.2, ",", only=".")
+    grid[y, x] = str(chapter)
+    grid[y, x + 1] = str(chapter)
 
 # Chão das dungeons.
 blob(15, 5, 3, 1.6, "=", only=".,")
@@ -141,10 +177,12 @@ for x, y, broken in [(8, 31, 0), (16, 31, 1), (9, 35, 1), (17, 35, 0), (35, 5, 0
 OBJECTS += [("ruin_wall", 10, 33, 1), ("ruin_wall", 71, 39, 2)]
 for x, y in [(28, 27), (52, 27), (62, 36), (6, 27), (47, 33), (30, 7), (61, 10), (21, 15)]:
     OBJECTS.append(("stone", x, y, x))
-for x, y, v in [(31, 44, 0), (32, 44, 0), (13, 36, 1), (72, 42, 0), (53, 31, 0)]:
+for x, y, v in [(31, 44, 0), (32, 44, 0), (13, 36, 1), (72, 42, 0), (53, 31, 0), (17, 28, 1), (24, 28, 0)]:
     OBJECTS.append(("pot", x, y, v))
 OBJECTS += [("campfire", 35, 42, 0), ("sign", 42, 42, 0), ("sign", 37, 30, 0), ("sign", 41, 8, 0)]
 OBJECTS += [("fence", 29, 41, 3), ("fence", 43, 39, 2), ("fence", 30, 31, 2), ("fence", 44, 31, 3)]
+# Cercado do canil.
+OBJECTS += [("fence", 23, 27, 2), ("fence", 16, 27, 2)]
 # Inimigos espalhados: lobos, macaco, cobra, tatu e morcego perto da caverna.
 ENEMIES = [
     ("wolf_down", 50, 31), ("monkey_down", 22, 33), ("snake_down", 47, 22), ("armadillo_down", 63, 31),
@@ -396,13 +434,33 @@ CAVE = (59 * T, 24 * T + 8)
 place("world_cave", CAVE[0], CAVE[1], OBJ)
 OBJ.sort(key=lambda o: o[0])
 GROUND = img
-# Entradas das dungeons: (capítulo, casa x da esquerda, desenho), na linha 3.
-ENTRANCES = [(1, 14, "world_entrance_castle"), (3, 39, "world_entrance_ruins"), (2, 66, "world_entrance_ice")]
 SAVE_STONE = (42, 13)
 START = (40, 44)
 CAVE_DOOR = (58, 23)
 # Letra de cada inimigo no mapa do jogo (progression/map_legend.gd).
 ENEMY_LETTER = {"wolf_down": "u", "monkey_down": "s", "snake_down": "z", "armadillo_down": "x", "bat_down": "y"}
+
+
+def facade_cells(x, y, name):
+    """Casas que a fachada de uma entrada cobre, fora das duas da própria
+    entrada: as de cima e as dos lados, com pelo menos 12 px de desenho. A
+    fachada fica com o meio da base no meio da entrada e o pé 6 px abaixo dela,
+    como em world/overworld/entrance.gd."""
+    sprite = spr(name)
+    left = (x + 1) * T - sprite.width / 2
+    right = left + sprite.width
+    top = (y + 1) * T + 6 - sprite.height
+    cells = []
+    for cy in range(int(top // T), y + 1):
+        if min((cy + 1) * T, (y + 1) * T) - max(cy * T, top) < 12:
+            continue
+        for cx in range(int(left // T), int(right // T) + 1):
+            if min((cx + 1) * T, right) - max(cx * T, left) < 12:
+                continue
+            if cy == y and cx in (x, x + 1):
+                continue
+            cells.append((cx, cy))
+    return cells
 
 
 def game_map():
@@ -426,6 +484,14 @@ def game_map():
     for y in range(21, 24):
         for x in range(56, 63):
             rows[y][x] = "o"
+    # Casas sob a fachada de cada entrada fora da linha de árvores: sólidas,
+    # para o personagem não andar por dentro do desenho.
+    for chapter, x, y, name, enabled in ENTRANCES:
+        if not enabled or y == NORTH_ROW:
+            continue
+        for cx, cy in facade_cells(x, y, name):
+            if rows[cy][cx] in ".,":
+                rows[cy][cx] = "o"
     rows[CAVE_DOOR[1]][CAVE_DOOR[0]] = rows[CAVE_DOOR[1]][CAVE_DOOR[0] + 1] = "0"
     rows[SAVE_STONE[1]][SAVE_STONE[0]] = "S"
     rows[START[1]][START[0]] = "@"

@@ -5,10 +5,12 @@ class_name KennelData
 ## mapa.
 ##
 ## São 16 salas de uma tela, de 20 por 10 casas, numa grade de 5 por 5. O
-## Giorgino chega com a bomba, a chama, a mola e as três melhorias
-## (STARTING_TOOLS). Antes do osso, o canil pede essas ferramentas: parede
-## rachada, gelo, degrau, parede com tábua, gelo grosso e degrau duplo, que
-## guardam as duas chaves da porta trancada do canil central. O osso fica no
+## Giorgino chega com a bomba, a chama, a mola, a chama forte e a mola forte
+## (STARTING_TOOLS), e a bomba forte está no baú da sala dos lobos. Antes do
+## osso, o canil pede essas ferramentas: parede rachada, gelo, degrau, gelo
+## grosso e degrau duplo, que guardam as duas chaves da porta trancada do
+## canil central. A parede com tábua do depósito, com um coração, abre com a
+## bomba forte. O osso fica no
 ## meio, no alto do degrau do canil central (2,2), e dali em diante cada sala
 ## o pede de um jeito:
 ##
@@ -94,12 +96,13 @@ const MAP := [
 # gdlint: enable=max-line-length
 
 ## Ferramentas com que o personagem chega: as três dos capítulos anteriores e
-## as três melhorias.
+## as melhorias da chama e da mola. A bomba forte fica no baú E, na sala dos
+## lobos, desde que o canil virou o capítulo 4 (2026-12-04): nenhum capítulo
+## antes dele a dava, e a parede de tábua do depósito é o uso dela.
 const STARTING_TOOLS := [
 	Item.Id.BOMB,
 	Item.Id.FIRE,
 	Item.Id.SPRING,
-	Item.Id.STRONG_BOMB,
 	Item.Id.STRONG_FIRE,
 	Item.Id.STRONG_SPRING,
 ]
@@ -127,13 +130,14 @@ const BLOCKS := {
 }
 
 ## Item de cada baú. São 3 chaves para 2 portas trancadas, o osso bumerangue
-## no canil central, a chave grande na torre e 3 corações.
+## no canil central, a bomba forte na sala dos lobos, a chave grande na torre
+## e 2 corações.
 const ITEMS := {
 	"A": Item.Id.KEY,
 	"B": Item.Id.BOOMERANG,
 	"C": Item.Id.HEART,
 	"D": Item.Id.KEY,
-	"E": Item.Id.HEART,
+	"E": Item.Id.STRONG_BOMB,
 	"F": Item.Id.KEY,
 	"H": Item.Id.HEART,
 	"I": Item.Id.BOSS_KEY,

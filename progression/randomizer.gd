@@ -7,8 +7,15 @@ class_name Randomizer
 ## dele, nunca da máquina, da hora ou da ordem em que as coisas carregam. O
 ## tutorial fica fora da seed. As chaves pequenas e a chave grande ficam nos
 ## baús delas, como no modo padrão do randomizer de ALttP. As ferramentas e
-## as melhorias, os itens de progressão, se espalham pelos outros baús das
-## três dungeons, e os corações preenchem o que sobra.
+## as melhorias, os itens de progressão, se espalham pelos outros baús de
+## todas as dungeons do mundo (ChapterData.SOURCES), e os corações e a espada
+## forte preenchem o que sobra.
+##
+## Os itens de progressão sorteados são os de PROGRESSION que aparecem nos
+## baús da distribuição linear: uma dungeon nova que entra em SOURCES com um
+## item novo no baú, como a coleira de fusão, entra no sorteio sem mudar nada
+## aqui, desde que a lógica (progression/chapter_logic.gd) conheça o que o
+## item abre.
 ##
 ## O preenchimento é o "assumed fill" dos randomizers: cada item de progressão
 ## entra, numa ordem sorteada, num baú garantido com os itens que ainda estão
@@ -16,10 +23,10 @@ class_name Randomizer
 ## quando é alcançado em qualquer ordem de gastar as chaves dentro da dungeon
 ## (ver progression/chapter_logic.gd). O sorteio escolhe primeiro a dungeon,
 ## entre as que têm baú garantido, e depois o baú, para os itens se
-## espalharem pelas três em vez de se juntarem na dungeon com mais baús. No
-## fim, a seed é conferida de ponta a ponta: começando sem nada, com as
-## entradas todas abertas, o jogador alcança todas as ferramentas e vence os
-## três chefes em qualquer ordem de portas. Uma seed que não passa é sorteada
+## espalharem pelas dungeons em vez de se juntarem na dungeon com mais baús.
+## No fim, a seed é conferida de ponta a ponta: começando sem nada, com as
+## entradas todas abertas, o jogador alcança todas as ferramentas e vence
+## todos os chefes em qualquer ordem de portas. Uma seed que não passa é sorteada
 ## de novo, com o mesmo gerador, então o resultado continua o mesmo para o
 ## mesmo número.
 
@@ -27,10 +34,26 @@ const MIN_SEED := 1
 const MAX_SEED := 999999
 ## Tentativas de preencher antes de desistir e usar a distribuição linear.
 const MAX_ATTEMPTS := 100
-## Itens que a seed embaralha entre as dungeons.
+## Itens que a seed pode embaralhar entre as dungeons, se estiverem em algum
+## baú da distribuição linear: as ferramentas, as melhorias e a coleira de
+## fusão. A espada forte não abre nada e vai com os corações.
 const PROGRESSION := [
-	Item.Id.BOMB, Item.Id.FIRE, Item.Id.SPRING, Item.Id.STRONG_FIRE, Item.Id.STRONG_SPRING
+	Item.Id.BOMB,
+	Item.Id.FIRE,
+	Item.Id.SPRING,
+	Item.Id.STRONG_FIRE,
+	Item.Id.STRONG_SPRING,
+	Item.Id.STRONG_BOMB,
+	Item.Id.BOOMERANG,
+	Item.Id.FAN,
+	Item.Id.EARS,
+	Item.Id.LEASH,
+	Item.Id.FUSION,
 ]
+## Itens que ficam no baú da distribuição linear mesmo numa seed, porque a
+## lógica ainda não modela tudo o que eles abrem. Vazio: todos os itens de
+## PROGRESSION das dungeons de hoje têm os bloqueios modelados.
+const FIXED: Array[int] = []
 
 
 ## Seed sugerida ao abrir a tela, sem compromisso com nada.
@@ -45,6 +68,7 @@ static func generate(seed_value: int) -> Dictionary:
 	var linear := {}
 	var slots: Array = []
 	var fillers: Array = []
+	var pool: Array = []
 	for chapter: int in range(1, ChapterData.count() + 1):
 		var data := ChapterData.load_number(chapter)
 		logics[chapter] = ChapterLogic.new(data)
@@ -54,16 +78,18 @@ static func generate(seed_value: int) -> Dictionary:
 		letters.sort()
 		for letter: String in letters:
 			var item: int = data.items[letter]
-			if item == Item.Id.KEY or item == Item.Id.BOSS_KEY:
+			if item == Item.Id.KEY or item == Item.Id.BOSS_KEY or item in FIXED:
 				fixed[chapter][letter] = item
 			else:
 				slots.append([chapter, letter])
-				if item not in PROGRESSION:
+				if item in PROGRESSION:
+					pool.append(item)
+				else:
 					fillers.append(item)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	for _attempt: int in MAX_ATTEMPTS:
-		var table := _fill(logics, fixed, slots, fillers, rng)
+		var table := _fill(logics, fixed, slots, pool, fillers, rng)
 		if not table.is_empty() and verify(logics, table):
 			return table
 	push_error("Nenhuma distribuição vencível para a seed %d." % seed_value)
@@ -72,10 +98,16 @@ static func generate(seed_value: int) -> Dictionary:
 
 ## Simula o jogo inteiro: começando sem nada, o jogador abre o que é garantido
 ## em cada dungeon, ganha as ferramentas e repete. A seed vale se no fim tem
-## todos os itens de progressão e vence todos os chefes.
+## todos os itens de progressão que a tabela tem e vence todos os chefes.
 static func verify(logics: Dictionary, table: Dictionary) -> bool:
 	var tools := 0
 	var collected := {}
+	var wanted := 0
+	for chapter: int in table:
+		for letter: String in table[chapter]:
+			var placed: int = table[chapter][letter]
+			if placed in PROGRESSION:
+				wanted = Item.collect(wanted, placed)
 	var gained := true
 	while gained:
 		gained = false
@@ -90,9 +122,8 @@ static func verify(logics: Dictionary, table: Dictionary) -> bool:
 				if item in PROGRESSION:
 					tools = Item.collect(tools, item)
 					gained = true
-	for item: int in PROGRESSION:
-		if not Item.has(tools, item):
-			return false
+	if (tools & wanted) != wanted:
+		return false
 	for chapter: int in logics:
 		var logic: ChapterLogic = logics[chapter]
 		if not logic.is_beatable(table[chapter], tools):
@@ -117,12 +148,17 @@ static func describe(table: Dictionary) -> String:
 
 ## Uma tentativa de preenchimento. Vazio quando algum item ficou sem baú.
 static func _fill(
-	logics: Dictionary, fixed: Dictionary, slots: Array, fillers: Array, rng: RandomNumberGenerator
+	logics: Dictionary,
+	fixed: Dictionary,
+	slots: Array,
+	items: Array,
+	fillers: Array,
+	rng: RandomNumberGenerator
 ) -> Dictionary:
 	var table := {}
 	for chapter: int in fixed:
 		table[chapter] = fixed[chapter].duplicate()
-	var pool: Array = PROGRESSION.duplicate()
+	var pool: Array = items.duplicate()
 	_shuffle(pool, rng)
 	while not pool.is_empty():
 		var item: int = pool.pop_back()

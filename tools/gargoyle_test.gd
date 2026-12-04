@@ -4,7 +4,8 @@ extends Node
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/gargoyle_test.tscn
 ##
-## Abre a dungeon de teste -10 (world/sky_tower/sky_tower_data.gd), põe o
+## Abre o capítulo 6 (world/sky_tower/sky_tower_data.gd, a dungeon de teste
+## -10 até 2026-12-04), põe o
 ## Giorgino na entrada da sala do chefe e confere: o tema do céu, as
 ## plataformas lidas do mapa, que no ar ela não apanha, que ela mergulha e
 ## pousa numa plataforma que não é a dele, que decola depois do limite de dano
@@ -12,7 +13,7 @@ extends Node
 ## direto em take_hit, como a espada faria. Cada conferência imprime uma
 ## linha, e a última diz quantas falharam. Não muda nada no projeto.
 
-const CHAPTER := -10
+const CHAPTER := 6
 ## Entrada da sala do chefe, em casas.
 const ENTRANCE := Vector2i(49, 8)
 ## Limite de quadros esperando cada fase.

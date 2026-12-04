@@ -138,7 +138,7 @@ def has_all(tools, *names):
 
 UPGRADES = {"STRONG_FIRE": "FIRE", "STRONG_SPRING": "SPRING", "STRONG_BOMB": "BOMB"}
 # Melhorias que a ferramenta repetida não dá, como em items/item.gd.
-CHEST_ONLY = ["STRONG_BOMB"]
+CHEST_ONLY = []
 
 
 def collect(tools, item):

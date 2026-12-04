@@ -4,7 +4,8 @@ extends CanvasLayer
 ## Funciona com o jogo pausado. No jogo contínuo, o primeiro botão volta ao
 ## mundo, na entrada da dungeon. No treino, volta ao menu de título.
 ##
-## Ao vencer a última dungeon no jogo contínuo, vira a tela de vitória: mostra
+## Ao vencer a última dungeon que faltava no jogo contínuo (todas as de
+## ChapterData.SOURCES, em qualquer ordem), vira a tela de vitória: mostra
 ## o tempo do jogo inteiro e convida ao modo randomizado, o jogo de verdade
 ## (pedido de Marcelo em 2026-11-07). Numa seed vencida, mostra o número dela
 ## e convida a outra.
@@ -19,7 +20,7 @@ const INPUT_DELAY := 0.8
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
-	"\n\nAgora, as três dungeons. Nelas, cada item fica sempre no mesmo baú."
+	"\n\nAgora, as dungeons do mundo. Nelas, cada item fica sempre no mesmo baú."
 	+ "\nDepois vem o jogo de verdade, o Randomizado:"
 	+ "\ncada semente embaralha os itens e dá um jogo novo."
 	+ "\nQuem digitar a mesma semente joga o mesmo jogo. Disputem o tempo."
@@ -77,7 +78,7 @@ func show_victory(
 		% [run_time_text, time_text, chests_text]
 	)
 	if seed_value == 0:
-		_title.text = "Você venceu as três dungeons"
+		_title.text = "Você venceu as %d dungeons" % ChapterData.count()
 		summary += (
 			"O jogo de verdade começa agora: as mesmas dungeons\n"
 			+ "com os itens embaralhados por uma semente."

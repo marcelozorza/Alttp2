@@ -911,11 +911,19 @@ func _beat_boss(boss: Boss) -> void:
 		Hit.Kind.BLAST,
 	]
 	var guard := 0
-	while boss.health > 0 and guard < 400:
+	# Os chefes das dungeons 4 a 7 só caem do jeito deles (o osso na cara, o
+	# anel apagado pela ventarola, pousada, arrancada pela guia), que os testes
+	# próprios conferem pelos botões. Aqui eles caem direto.
+	var special := boss is GuardDog or boss is Scarecrow or boss is Gargoyle or boss is DrillMole
+	while boss.health > 0 and guard < 400 and not special:
 		for kind: int in kinds:
 			boss.take_hit(1, Vector2.DOWN, kind)
 			await _frames(2)
 		guard += 1
+	if special and boss.health > 0:
+		boss.health = 0
+		boss.call("_die")
+		await _frames(2)
 	print("chefe %s vencido: %s (vida %d)" % [boss.name, boss.health <= 0, boss.health])
 
 

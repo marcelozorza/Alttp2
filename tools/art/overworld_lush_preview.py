@@ -23,9 +23,12 @@ plate = Wd.to_img(load("message_plate"))
 for px_, py_ in Wd.PLATES:
     img.alpha_composite(plate, (int(px_ * T - plate.width / 2), int(py_ * T - plate.height / 2)))
 layer = [(base, Wd.spr(name), left, top) for base, name, left, top in Wd.OBJ]
-for _, x, name in Wd.ENTRANCES:
+for _, x, y, name, enabled in Wd.ENTRANCES:
+    if not enabled:
+        continue
     sp = Wd.spr(name)
-    layer.append((4 * T + 6, sp, int((x + 1) * T - sp.width / 2), 4 * T + 6 - sp.height))
+    base = (y + 1) * T + 6
+    layer.append((base, sp, int((x + 1) * T - sp.width / 2), base - sp.height))
 for name, (x, y), dy in (("save_stone", Wd.SAVE_STONE, 12), ("giorgino_down", Wd.START, 12)):
     sp = Wd.to_img(load(name))
     layer.append(((y + 0.5) * T + dy, sp, int((x + 0.5) * T - sp.width / 2), int((y + 0.5) * T + dy - sp.height)))

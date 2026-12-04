@@ -1,5 +1,5 @@
 class_name SkyTowerData
-## Dungeon 6, a Torre suspensa (número de teste -10): uma torre de pedra
+## Dungeon 6, a Torre suspensa (capítulo 6 desde 2026-12-04): uma torre de pedra
 ## clara solta no céu, com buracos que dão nas nuvens por toda parte. O item
 ## daqui são as orelhas de voo (Item.Id.EARS), no baú do meio da torre, na
 ## sala (2,2). O mapa traz só a geometria e as vagas de bloqueios e de baús,

@@ -12,7 +12,8 @@ extends Node
 ## ciclos de soprar e bater. Cada conferência imprime uma linha, e a última
 ## diz quantas falharam. Não muda nada no projeto.
 
-const NUMBER := -9
+## O moinho é o capítulo 5 desde 2026-12-04 (era a dungeon de teste -9).
+const NUMBER := 5
 const TILE := float(ChapterMap.TILE)
 const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 const FAN_BUTTON := &"item_a"

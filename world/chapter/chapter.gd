@@ -73,8 +73,11 @@ const FLOOR_SWITCH_SCENE := preload("res://objects/floor_switch.tscn")
 const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
-## arredondado para cima (pedido de Marcelo em 2026-11-13).
-const DAMAGE_SCALE := {2: 1.5, 3: 2.0}
+## arredondado para cima (pedido de Marcelo em 2026-11-13). Das dungeons 4 a 8,
+## meio ponto a mais por dungeon (2026-12-04, quando elas entraram no mundo):
+## 2,5 no canil, 3 no moinho, 3,5 na torre suspensa, 4 na mina e 4,5 no
+## castelo final. A queda no buraco não usa a escala.
+const DAMAGE_SCALE := {2: 1.5, 3: 2.0, 4: 2.5, 5: 3.0, 6: 3.5, 7: 4.0, 8: 4.5}
 
 ## Chance, em cem, de um inimigo morto deixar um ossinho que recupera vida
 ## (pedido de Marcelo em 2026-11-07, para a morte não ficar dura demais). É

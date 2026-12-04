@@ -21,10 +21,16 @@ extends RefCounted
 ## nada: as orelhas não vencem o vento. A guia retrátil puxa o Giorgino em
 ## linha reta até a casa de chão diante de uma estaca ("+", sólida), por cima
 ## dos buracos, de uma casa de chão a até 7 casas dela, só na direção da
-## estaca. Grade verde no caminho do puxão não passa aqui, porque esta lógica
-## ainda não conhece as placas, mas o puxão que para diante dela fechada
-## passa. A grade cujo bloco pesado está encostado, sem chão atrás para
-## empurrar, exige também a guia, que puxa o bloco para fora.
+## estaca. A grade verde de tempo passa quando a região de alguma placa da
+## sala dela foi alcançada, a pé ou pelo puxão da guia, e o puxão que para
+## diante dela fechada também passa. A grade cujo bloco pesado está
+## encostado, sem chão atrás para empurrar, exige também a guia, que puxa o
+## bloco para fora.
+##
+## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
+## barreiras do cristal) passam sem ferramenta, e a porta das tochas passa com
+## a chama, como no conferidor. No canil, o que de fato exige o osso nessas
+## salas fica atrás das portas do olho, que a lógica conhece.
 ##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
@@ -55,6 +61,12 @@ const WINDY := ",~"
 const LEASH_REACH := 7
 const WIND_REACH := 7
 const ROOM_TILES := ChapterRooms.ROOM_TILES
+## Placa de pressão da grade verde de tempo.
+const PLATE := ";"
+## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
+const FREE_BLOCKS := [
+	ChapterMap.Block.SHUTTER, ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT
+]
 
 var map: ChapterMap
 ## Ferramentas que o chefe exige, como bits de Item.
@@ -65,11 +77,14 @@ var _rooms: Array = []
 var _node_of := {}
 ## Vaga de bloqueio de cada região, ou "" para chão livre.
 var _node_slot: Array[String] = []
-## Passagens entre regiões: [de, para, ferramentas exigidas como bits].
+## Passagens entre regiões: [de, para, ferramentas exigidas como bits,
+## regiões das grades verdes que o puxão da guia atravessa].
 var _edges: Array[Array] = []
 var _edges_from: Array[Array] = []
-## Passagens que chegam a cada grade, pela vaga dela.
-var _edges_into_gate := {}
+## Primeira casa de cada região, em ordem de leitura.
+var _node_cell: Array[Vector2i] = []
+## Regiões das placas da sala de cada grade verde, pela região da grade.
+var _plate_sources := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
 var _locations: Array[String] = []
 var _location_nodes := {}
@@ -193,26 +208,34 @@ func settle(items: Dictionary, starting_tools: int, opened: Dictionary) -> Dicti
 
 
 ## Regiões alcançáveis a partir de start, num dicionário usado como conjunto.
-## Uma grade abre quando a região do interruptor é alcançada, e as passagens
-## até ela, vistas antes disso, ganham nova chance.
+## Uma passagem recusada fica guardada e é tentada de novo quando o alcance
+## cresce, porque a grade e a grade verde dependem do que já foi alcançado (o
+## interruptor e a placa), como em tools/check_chapter.py.
 func reachable_nodes(start: int, tools: int, opened: Dictionary) -> Dictionary:
 	var reached := {start: true}
 	var frontier: Array[int] = [start]
+	var waiting: Array[Array] = []
 	while not frontier.is_empty():
 		while not frontier.is_empty():
 			var node: int = frontier.pop_back()
 			for edge: Array in _edges_from[node]:
-				if not reached.has(edge[1]) and _can_pass(edge, tools, opened, reached):
+				if reached.has(edge[1]):
+					continue
+				if _can_pass(edge, tools, opened, reached):
 					reached[edge[1]] = true
 					frontier.append(edge[1])
-		for slot: String in _gates:
-			if not reached.has(_gate_source.get(slot, NO_NODE)):
+				else:
+					waiting.append(edge)
+		var still: Array[Array] = []
+		for edge: Array in waiting:
+			if reached.has(edge[1]):
 				continue
-			for edge: Array in _edges_into_gate.get(slot, []):
-				if reached.has(edge[0]) and not reached.has(edge[1]):
-					if _can_pass(edge, tools, opened, reached):
-						reached[edge[1]] = true
-						frontier.append(edge[1])
+			if _can_pass(edge, tools, opened, reached):
+				reached[edge[1]] = true
+				frontier.append(edge[1])
+			else:
+				still.append(edge)
+		waiting = still
 	return reached
 
 
@@ -234,10 +257,24 @@ func _doors_in_reach(reached: Dictionary, tools: int, opened: Dictionary) -> Arr
 func _can_pass(edge: Array, tools: int, opened: Dictionary, reached: Dictionary) -> bool:
 	if edge[2] != 0 and (tools & edge[2]) != edge[2]:
 		return false
-	return _can_enter_slot(_node_slot[edge[1]], tools, opened, reached)
+	for gate: int in edge[3]:
+		if not _plate_reached(gate, reached):
+			return false
+	return _can_enter_slot(_node_slot[edge[1]], tools, opened, reached, edge[1])
 
 
-func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dictionary) -> bool:
+## Verdadeiro se a região de alguma placa da sala da grade verde já foi
+## alcançada.
+func _plate_reached(gate: int, reached: Dictionary) -> bool:
+	for plate: int in _plate_sources.get(gate, []):
+		if reached.has(plate):
+			return true
+	return false
+
+
+func _can_enter_slot(
+	slot: String, tools: int, opened: Dictionary, reached: Dictionary, node: int
+) -> bool:
 	if slot == "":
 		return true
 	if slot == HOLE:
@@ -246,8 +283,11 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		# O abismo só o voo planado passa, por cima (_glides), e o buraco no
 		# vento só o puxão da guia.
 		return false
+	var kind := map.block_type(slot)
+	if kind in FREE_BLOCKS:
+		return true
 	var passes := false
-	match map.block_type(slot):
+	match kind:
 		ChapterMap.Block.GATE:
 			var need: int = _gate_need.get(slot, 0)
 			passes = reached.has(_gate_source.get(slot, NO_NODE)) and (tools & need) == need
@@ -277,6 +317,12 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		# confere.
 		ChapterMap.Block.FIRE_WALL, ChapterMap.Block.PINWHEEL_DOOR:
 			passes = Item.has(tools, Item.Id.FAN)
+		# A porta das tochas abre com a chama, e a grade verde de tempo com a
+		# placa da sala pisada.
+		ChapterMap.Block.TORCH_DOOR:
+			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
+		ChapterMap.Block.TIMED_GATE:
+			passes = _plate_reached(node, reached)
 	return passes
 
 
@@ -372,7 +418,9 @@ func _build_graph() -> void:
 				continue
 			_flood(cell, _node_slot.size())
 			_node_slot.append(_slot_of(cell))
+			_node_cell.append(cell)
 	_find_gate_sources()
+	_find_plate_sources()
 	_find_gate_needs()
 	var pulls := _leash_pulls()
 	var glides := _glides()
@@ -391,19 +439,15 @@ func _build_graph() -> void:
 					continue
 				var from: int = _node_of[cell]
 				var to: int = _node_of[target[0]]
-				var key := "%d>%d>%d" % [from, to, target[1]]
+				var gates: Array = target[2] if target.size() > 2 else []
+				var key := "%d>%d>%d>%s" % [from, to, target[1], gates]
 				if from != to and not known.has(key):
 					known[key] = true
-					_edges.append([from, to, target[1]])
+					_edges.append([from, to, target[1], gates])
 	for _node: int in _node_slot.size():
 		_edges_from.append([])
 	for edge: Array in _edges:
 		_edges_from[edge[0]].append(edge)
-		var slot := _node_slot[edge[1]]
-		if slot in _gates:
-			if not _edges_into_gate.has(slot):
-				_edges_into_gate[slot] = []
-			_edges_into_gate[slot].append(edge)
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell := Vector2i(x, y)
@@ -423,8 +467,10 @@ func _build_graph() -> void:
 ## tools/check_chapter.py. A guia puxa o Giorgino até a casa diante da
 ## estaca, que precisa ser chão. Da estaca para fora vêm essa casa e depois
 ## até LEASH_REACH casas de chão, buraco ou grade verde, e cada casa de chão é
-## de onde se lança. Com uma grade no caminho, só vale o puxão que para
-## diante dela fechada, na casa logo depois dela, do lado de quem lançou.
+## de onde se lança. O puxão atravessa a grade verde aberta: guarda as regiões
+## das grades no caminho, que passam com a placa da sala alcançada. Com a
+## grade fechada, o puxão para na casa logo depois dela, do lado de quem
+## lançou.
 func _leash_pulls() -> Dictionary:
 	var pulls := {}
 	var leash := Item.bit(Item.Id.LEASH)
@@ -437,26 +483,31 @@ func _leash_pulls() -> Dictionary:
 				var landing := stake + step
 				if not _node_of.has(landing) or _slot_of(landing) != "":
 					continue
-				var gated := false
-				var stop := landing
+				var gates: Array[int] = []
+				var stop := ChapterMap.NO_CELL
 				for k: int in range(2, LEASH_REACH + 1):
 					var cell := stake + step * k
 					var character := map.tile(cell)
 					if map.block_at(cell) == ChapterMap.Block.TIMED_GATE and _node_of.has(cell):
-						gated = true
 						stop = cell + step
+						if not gates.has(_node_of[cell]):
+							gates.append(_node_of[cell])
 						continue
 					if character == HOLE:
 						continue
 					if not _node_of.has(cell) or _slot_of(cell) != "":
 						break
-					var target := landing
-					if gated:
-						target = stop
-						if stop == cell or not _node_of.has(stop) or _slot_of(stop) != "":
-							continue
 					var list: Array = pulls.get(cell, [])
-					list.append([target, leash])
+					var crossed := gates.duplicate()
+					crossed.sort()
+					list.append([landing, leash, crossed])
+					if (
+						not gates.is_empty()
+						and stop != cell
+						and _node_of.has(stop)
+						and _slot_of(stop) == ""
+					):
+						list.append([stop, leash, []])
 					pulls[cell] = list
 	return pulls
 
@@ -569,6 +620,22 @@ func _find_gate_sources() -> void:
 					break
 			if _gate_source.has(slot):
 				break
+
+
+## Regiões das placas da sala de cada grade verde de tempo.
+func _find_plate_sources() -> void:
+	for node: int in _node_slot.size():
+		var slot := _node_slot[node]
+		if slot == "" or map.block_type(slot) != ChapterMap.Block.TIMED_GATE:
+			continue
+		var room := _room_of_cell(_node_cell[node])
+		var plates: Array[int] = []
+		for y: int in map.height:
+			for x: int in map.width:
+				var cell := Vector2i(x, y)
+				if map.tile(cell) == PLATE and _room_of_cell(cell) == room and _node_of.has(cell):
+					plates.append(_node_of[cell])
+		_plate_sources[node] = plates
 
 
 ## A guia é exigida pela grade cujo bloco pesado não se empurra até o

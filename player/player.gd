@@ -146,7 +146,7 @@ const FALL_SINK := 10.0
 @export var invulnerable := false
 ## Multiplica o dano de cada golpe recebido, arredondado para cima. A
 ## dungeon define (Chapter.DAMAGE_SCALE).
-@export_range(1.0, 4.0, 0.5) var damage_scale := 1.0
+@export_range(1.0, 5.0, 0.5) var damage_scale := 1.0
 
 @export_group("Batidas")
 ## Velocidade, em pixels por segundo, abaixo da qual o personagem recupera o
