@@ -19,13 +19,24 @@ extends Node2D
 ## entre dois chãos altos, o Giorgino segue no alto e desce no chão alto do
 ## outro lado. O desenho é do MapView, pintado com o resto do mapa.
 ##
-## Um só nó por capítulo, criado só quando o mapa tem buraco.
+## O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: a
+## corrente puxa para baixo. Quem flutua sobre ele cai do mesmo jeito, seja
+## pelas orelhas, pelo pulo ou pelo puxão da guia. Só o voo planado da coleira
+## de fusão (Fusion.is_gliding) passa por cima. Para o resto, inclusive bombas,
+## inimigos e chefes, é um buraco comum.
+##
+## Um só nó por capítulo, criado só quando o mapa tem buraco ou abismo.
 
-## Caractere do buraco no mapa.
+## Caracteres do buraco e do abismo no mapa.
 const HOLE := ","
+const ABYSS := "`"
+## Grupo do nó, para o voo planado (items/fusion.gd) achar os buracos.
+const GROUP := &"hole_fields"
 
-## Casas de buraco, as chaves de um dicionário de Vector2i.
+## Casas de buraco e de abismo, as chaves de um dicionário de Vector2i.
 var cells := {}
+## Só as casas de abismo.
+var abyss_cells := {}
 
 var _rooms: ChapterRooms
 ## Centro da última casa firme em que o personagem pisou.
@@ -38,20 +49,27 @@ static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
 	var field: HoleField = null
 	for y: int in map.height:
 		for x: int in map.width:
-			if map.tile(Vector2i(x, y)) != HOLE:
+			var character := map.tile(Vector2i(x, y))
+			if character != HOLE and character != ABYSS:
 				continue
 			if not field:
 				field = HoleField.new()
 			field.cells[Vector2i(x, y)] = true
+			if character == ABYSS:
+				field.abyss_cells[Vector2i(x, y)] = true
 	if not field:
 		return null
 	field._rooms = rooms
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE
 	body.collision_mask = 0
-	MapWalls.build(map, body, HOLE)
+	MapWalls.build(map, body, HOLE + ABYSS)
 	field.add_child(body)
 	return field
+
+
+func _ready() -> void:
+	add_to_group(GROUP)
 
 
 func is_hole(point: Vector2) -> bool:
@@ -85,7 +103,9 @@ func _check_player() -> void:
 		if not player.is_airborne():
 			_last_firm = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
 		return
-	if player.is_floating():
+	if player.is_floating() and not abyss_cells.has(cell):
+		return
+	if abyss_cells.has(cell) and Fusion.is_gliding(player):
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)

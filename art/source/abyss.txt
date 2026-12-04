@@ -1,0 +1,41 @@
+# Fundo do abismo: mais escuro que o buraco, com a corrente que puxa
+# para baixo em setas apagadas e fiapos de névoa. Gerado por
+# tools/art/fusion.py.
+paleta
+k #0e0b0d
+m #141a3c
+n #1f1238
+p #2e1a4f
+pixels
+knkkkkkkknkkkkkkkkkkkkkkkkkkkkkk
+kknkkkkknkkkkkkkkkkkkkkkkkkkkkkk
+kkknkkknkkkkkmkkkkkkkkkkkkkkkkkk
+kmkmnknkkkkkkmkkkkkkkkkkkkkkkkkk
+kmkmkpkkkkkkkmkkkkkkkknkkkkkkknk
+kkkmkkkkkkkkkmkkkkkkkkknkkkkknkk
+kkkmkkkkkkkkkkkkkkkkkkkknkkknkkk
+kkkkkkkkkkkkkkkkkkkkkkkkknknkkkk
+kkkmkkkkkkmkkkkkkkkkkkkkkkpkkkkk
+kkkmkkkkkkmknkkkkkkknkkkkkkkkkkk
+kkkmkkkkkkmkknkkkkknkkkkmkkkkkkk
+kkkkkkkkkkmkkknkkknkkkkkmkkkkkkk
+kkkkkkkkkkmkkkknknkkkkkkkkkkkkkk
+kkmkkkkkkkmmkkkkpkkkkkkkkkkkkkkk
+kmmkkkkkkkmmkkkkkkkkkkkkkkkkkkkk
+kmmkkkkkkkmkkkkkkkkkkkkkkkkkkkkk
+knkkkkkkknkkkkkkkkkkkkkkkkkkkkkk
+kknkkkkknkkkkkkkkkmkkkkkkkkkkkkk
+kkknkkknmkkkkkkkkkmkkkkkkkkkkkkk
+kkkknknkmkkkkkmkkkmkkkkkkkkkkkkk
+kkkkkpkkmkkkkkmkkkkkkknkkkkkkknk
+kkkkkkkkkkkkkkkkkkkkkkknkkkkknkk
+kkkkkkkkkmkkkkkkkkkkkkkknkkknkkk
+kkkkkkkkkmkkkkkkkkkkkkkmknknkkkk
+mkkkkkkkkmkkkkkkkkkkkkkmkkpkkkkk
+mkkkkkkkkmkknkkkkkkknkkmkkkkkkkk
+kkkkkkkkkkkkknkkkkknkkkkkkkkkkkk
+kkkkkkkkkkkkkknkkknkkkkkmkkkkkkk
+kkkkkkkkkkkkkkknknkkkkkkmkkkkkkk
+kkkkkkkkkkkkkkkkpkkkkkkkmkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkmkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

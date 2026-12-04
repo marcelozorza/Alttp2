@@ -1,0 +1,22 @@
+# Labareda do lança-chamas, para a direita, quadro 3.
+# Gerado por tools/art/fusion.py.
+paleta
+w #fff1a8
+y #f7c53a
+f #f08c2e
+e #c85a1e
+pixels
+..................
+.......fee.fee....
+.......ffffffff...
+.......ffffyyffee.
+....e.eyyyyyyyffe.
+...eeeeyyyywwyyfe.
+....eefywwwwwwyff.
+...eeeeyywwwwyyfee
+....eeeyyyywwyyffe
+.....eeyyyyyyyffe.
+.......yfffyyfffe.
+.......ffffffffe..
+.......eeeefeee...
+.......e....e.....

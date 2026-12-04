@@ -64,6 +64,8 @@ const OBSTACLE_SCENES := {
 	ChapterMap.Block.EYE_DOOR: MECH_DOOR_SCENE,
 	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.tscn"),
 	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR_SCENE,
+	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.tscn"),
+	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.tscn"),
 }
 const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
@@ -354,7 +356,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
-	elif character == MapLegend.HOLE:
+	elif character == MapLegend.HOLE or character == MapLegend.ABYSS:
 		pass
 	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])

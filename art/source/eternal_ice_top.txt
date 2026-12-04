@@ -1,0 +1,40 @@
+# Gelo eterno, o topo das casas com outra casa de gelo ao sul: azul
+# escuro com veios brancos. Gerado por tools/art/fusion.py.
+paleta
+a #141a3c
+c #1a2452
+v #c6efff
+b #6cc3f2
+pixels
+aaaavaaaaaaacaaaaaaaaaaaaaaaaaaa
+aaaaavaaaaaacaaaaaaaaaaaaaaaaaaa
+aaaacvaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaavaaaaaaaaaaaaaaaaaaaaaaaaac
+aaaaaavaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaavaaaaaaaaaaaaaaacaaaaaaaaa
+aaaaaavacaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaavaacaaaaaaaaaaaaaaaaaaaaa
+aaaaaaavaaaacaaaaaaaaaaaaaaaaaaa
+aaaaaaavaaaaacaaaaaaaaaaaaaaaaaa
+aaaaaaaavaaaaaaaacaaaaaaaaaaaaaa
+aaaaaaaavaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaavaacaaaaaaaaaaaaaaaaaaaa
+aaaaaaacavaaaaaaaaaaaaaaaaaaaaaa
+aacaaaaaavaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaavaaaaaaaaaaaaaaaaaaaaaa
+aaaaacaaaavaaaacaaaaaaaaaaaaabbb
+caaaaaaaaavaaaacaaacaacaabbbbaaa
+aaaaaaaaaavccacaaacaabbbbaaaaaaa
+aaaaaaaaaaavaaaaabbbbaaaaaaaaaac
+aaaaaaaaaaavaabbbacaaaaaaaaaaaaa
+aaaaaaaaaaavaaacaaaaaacaaaaaaaaa
+aaaaaaaaaaaavaaaaaaaaaaaacaaaaaa
+acaaaaaaaaaavaaaaaaaaacaaaaaaaac
+aacaaaaaaaaavaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaavaaaaaaaaaaaaaaaaaa
+acaaaaaaaaaaavaaaaaaaacaaaaaaaaa
+aaaaaaacacaacvaaaaaaaaaaaaaaacaa
+aaaaaaaaaaaaaavaaaaaaaaaaaaaacaa
+aaaacaaaaacaaavaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaavaaaaaaaaaacaaaaaa
+aaaaaaaaaacaaaavaaaaaaaaaaaaaaaa

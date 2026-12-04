@@ -28,6 +28,15 @@ buraco formam regiões próprias, que se atravessam com as orelhas de voo
 ("+", sólida, da guia retrátil) também se atravessa com a guia (LEASH), só
 na direção da estaca, chegando ao chão em volta dela.
 
+O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: as
+casas de abismo formam regiões próprias, em que não se entra. Uma linha reta
+de casas de abismo, com buraco comum misturado, de até GLIDE_GAP casas entre
+duas casas de chão do mesmo nível se atravessa com o voo planado da coleira
+de fusão (FUSION, EARS e FAN), nas duas direções. A muralha de ferro passa
+com a bazuca (FUSION, BOMB e FIRE), e o gelo eterno, sempre com pelo menos
+2 por 2 casas, com o lança-chamas (FUSION, FAN e FIRE). Uma passagem que
+exige várias ferramentas exige todas.
+
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
 casa por casa. As casas livres ligadas entre si viram uma região, e cada
 bloqueio vira uma região própria. A lógica anda pelo grafo dessas regiões.
@@ -99,15 +108,24 @@ ROOM_NEEDS = {
 PLATE = ";"
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
+ABYSS = "`"
+PITS = HOLE + ABYSS
 STAKE = "+"
 SOLID = "# " + STAKE
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
+# Casas de abismo e buraco que o voo planado atravessa, no máximo.
+GLIDE_GAP = 11
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 
 
 def bit(name):
     return 1 << ITEM_IDS.index(name)
+
+
+def has_all(tools, *names):
+    need = sum(bit(name) for name in names)
+    return tools & need == need
 
 
 UPGRADES = {"STRONG_FIRE": "FIRE", "STRONG_SPRING": "SPRING", "STRONG_BOMB": "BOMB"}
@@ -201,7 +219,7 @@ class Map:
         """Vaga da casa, ou "" no chão livre. O buraco conta como uma vaga
         própria, para as casas de buraco formarem regiões à parte."""
         character = self.tile(cell)
-        return character if character in SLOTS or character == HOLE else ""
+        return character if character in SLOTS or character in PITS else ""
 
     def can_enter_slot(
         self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None, from_node=None
@@ -210,6 +228,9 @@ class Map:
             return True
         if slot == HOLE:
             return bool(tools & bit("EARS"))
+        if slot == ABYSS:
+            # Só o voo planado passa, por cima (find_glides).
+            return False
         kind = self.blocks.get(slot)
         if kind == "GATE":
             # A grade abre de vez quando o jogador chega ao interruptor dela,
@@ -227,6 +248,12 @@ class Map:
             return bool(tools & (bit("FIRE") | bit("STRONG_FIRE")))
         if kind == "THICK_ICE":
             return bool(tools & bit("STRONG_FIRE"))
+        if kind == "IRON_WALL":
+            # Só a bazuca abre: a coleira de fusão com a bomba e a chama.
+            return has_all(tools, "FUSION", "BOMB", "FIRE")
+        if kind == "ETERNAL_ICE":
+            # Só o lança-chamas derrete: a coleira com a ventarola e a chama.
+            return has_all(tools, "FUSION", "FAN", "FIRE")
         if kind == "LOCKED":
             return slot in opened
         if kind == "BOSS_DOOR":
@@ -321,6 +348,7 @@ class Map:
         self.find_plate_sources()
         self.find_leash_pulls()
         self.find_leash_crossings()
+        self.find_glides()
         edges = set()
         for cell, node in self.node_of.items():
             for target in self.targets(cell):
@@ -346,7 +374,7 @@ class Map:
             target = self.step_target(cell, step)
             if target is not None:
                 found.append(target)
-        return found + self.leash_pulls.get(cell, [])
+        return found + self.leash_pulls.get(cell, []) + self.glides.get(cell, [])
 
     def find_leash_pulls(self):
         """Puxões da guia: de uma casa de chão, por uma linha reta de casas de
@@ -369,6 +397,29 @@ class Map:
                     continue
                 pulls = self.leash_pulls.setdefault(cell, [])
                 pulls += [(n, bit("LEASH")) for n in landing]
+
+    def find_glides(self):
+        """Voos planados: de uma casa de chão livre, em linha reta, por até
+        GLIDE_GAP casas de abismo ou buraco, com pelo menos um abismo, até a
+        casa de chão livre do outro lado, no mesmo nível. Exigem a coleira de
+        fusão, as orelhas e a ventarola."""
+        self.glides = {}
+        need = bit("FUSION") | bit("EARS") | bit("FAN")
+        for cell in self.node_of:
+            if self.tile(cell) not in FLOORS:
+                continue
+            for dx, dy in STEPS:
+                n = (cell[0] + dx, cell[1] + dy)
+                pits, abyss = 0, False
+                while self.tile(n) in PITS and pits <= GLIDE_GAP:
+                    abyss = abyss or self.tile(n) == ABYSS
+                    pits += 1
+                    n = (n[0] + dx, n[1] + dy)
+                if not abyss or pits > GLIDE_GAP:
+                    continue
+                if self.tile(n) not in FLOORS or LEVELS[self.tile(n)] != LEVELS[self.tile(cell)]:
+                    continue
+                self.glides.setdefault(cell, []).append((n, need))
 
     def find_plate_sources(self):
         """Para cada grade verde, as regiões das placas da sala dela."""
@@ -435,7 +486,7 @@ class Map:
                     break
 
     def can_pass(self, edge, tools, opened, reached, open_gates=()):
-        if edge[2] and not tools & edge[2]:
+        if tools & edge[2] != edge[2]:
             return False
         return self.can_enter_slot(
             self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1], edge[0]
@@ -495,7 +546,7 @@ class Map:
                 for target in self.targets(cell):
                     if target[0] in reached:
                         continue
-                    if target[1] and not tools & target[1]:
+                    if tools & target[1] != target[1]:
                         continue
                     if not self.can_enter_slot(
                         self.slot_of(target[0]),
@@ -575,7 +626,7 @@ class Map:
                 continue
             if self.blocks.get(slot) != "LOCKED":
                 continue
-            if edge[2] and not tools & edge[2]:
+            if tools & edge[2] != edge[2]:
                 continue
             doors.append(slot)
         return doors
@@ -627,7 +678,7 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
         errors.append("altura do mapa não é múltipla de %d" % ROOM_H)
     counts = Counter("".join(m.rows))
     for character in counts:
-        allowed = SOLID + HOLE + FLOORS + LOCATIONS + SLOTS + ACTORS
+        allowed = SOLID + PITS + FLOORS + LOCATIONS + SLOTS + ACTORS
         if character not in allowed:
             errors.append("caractere desconhecido %r" % character)
     if counts["@"] != 1:
@@ -724,6 +775,8 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
             errors.append("vaga %s com tipo desconhecido %s" % (slot, kind))
         if kind == "THICK_ICE" and min(w, h) < 2:
             errors.append("gelo grosso %s precisa de duas casas de fundo" % slot)
+        if kind == "ETERNAL_ICE" and (w < 2 or h < 2):
+            errors.append("gelo eterno %s precisa de pelo menos 2 por 2 casas" % slot)
         if kind in LEDGES:
             if h != LEDGES[kind]:
                 errors.append(
@@ -736,7 +789,7 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
                 # aí o nível fica a cargo de check_heights.
                 if above in FLOORS and LEVELS[above] < LEDGES[kind]:
                     errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, min(ys))))
-                elif above not in FLOORS and above not in ACTORS and above != HOLE:
+                elif above not in FLOORS and above not in ACTORS and above not in PITS:
                     errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, min(ys))))
                 if below in "# " or below in SLOTS or below in LOCATIONS:
                     errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, max(ys))))

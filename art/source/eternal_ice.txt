@@ -1,0 +1,43 @@
+# Gelo eterno, a casa de baixo: topo, a borda de geada e a face quase
+# preta com os veios. Gerado por tools/art/fusion.py.
+paleta
+t #141a3c
+a #1f1238
+c #1a2452
+v #c6efff
+b #6cc3f2
+d #141a3c
+e #0e0b0d
+pixels
+ttttttctttttttttttttttttcttttttt
+cttttttttttttttttttttctttttttttt
+tctttttttttttttttcttttvttttttttc
+ttctctttvttttttttctttttctttttttt
+tttttttctvtttttttttctcttttttttct
+tttcttttttttttttcttctttttttttttt
+ttttttttcttttttttttttttttctttttt
+ttttttttttttttttttttttcctttttttt
+tttcctttttttttttcttttttttttttctc
+vvvvvvvvvvvvvvvvvvvvvvvvvvvvvvvv
+aaaaaabaaaaaacaaaaabaaaaaabcaaaa
+caaaaavaaaaacacaaaavaaaaaavaaaaa
+aaaaaavaaaaaacaaaaavaaaaaavaaaaa
+aaaaaaavaaaaaaaaacvaaaaaaaavaaaa
+aaaaaaavaaaaaaaaaavaaaaaaaavaaaa
+acaaaaabcaaaaaaaaabaaaaaaaabaaaa
+acaaaaavaaaaaaaaaavaaaaaaaavaaaa
+aaaaaaaavaaaaaaaavaaaaaaaaaavaaa
+aaaaacaavaaaaaaaavaaaaaaacaavaaa
+caaaaaaavaaaaaacavaaaaaaaaaavaaa
+aaaaaaaabaaaaaaaabaaaaaaaaaabaaa
+aaaacaaaavaaaaaavaaaaaaaaaaaavac
+aaaaaaaaavaaaaaavaaacaacaaaaavaa
+aaaaaaacavaaaaaavaaaaaaaaaaacvaa
+aacaaaaaavcaaaaavaaaaaaaaaaaavaa
+aaaaaaaaaabaaaabaaaaaaaacaaacaba
+aaaacaaaaavaaaavaaaaaaaaaaaaaava
+aaaaaaaaaavaaaavaaaaaaaaaaaaaava
+aaaaaaaaaavaaaavaaaacaaaaaaaaava
+dddddddddddddddddddddddddddddddd
+dddddddddddddddddddddddddddddddd
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

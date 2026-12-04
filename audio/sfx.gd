@@ -47,6 +47,12 @@ const SOUNDS := {
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-12.0, 0.06],
 	&"fire_out": [-6.0, 0.04],
+	# Coleira de fusão: a bazuca, a explosão dela, o lança-chamas e o voo
+	# planado.
+	&"bazooka_shot": [-6.0, 0.04],
+	&"big_explosion": [0.0, 0.03],
+	&"flamethrower": [-8.0, 0.05],
+	&"glide": [-8.0, 0.03],
 	# Baús, chaves e portas
 	&"chest_open": [-6.0, 0.03],
 	&"item_tool": [-4.0, 0.0],

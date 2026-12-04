@@ -8,7 +8,9 @@ extends CanvasLayer
 ##
 ## As casas dos itens ainda não achados e as reservadas aos itens que vão
 ## existir ficam vazias e escuras, sem revelar nada. Embaixo da grade, os três
-## botões de item mostram o que cada um leva, e o nome do item do cursor.
+## botões de item mostram o que cada um leva, e o nome do item do cursor. Com
+## a coleira de fusão, uma linha pequena embaixo dos botões diz as
+## combinações que os botões formam ("Y+X: Bazuca", items/fusion.gd).
 
 const SCREEN := Vector2(640.0, 360.0)
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
@@ -19,7 +21,7 @@ const TEXT := Color("f4f1ea")
 const DIM := Color("7c7b99")
 const CELL := 52.0
 const GAP := 8.0
-const PANEL_SIZE := Vector2(300.0, 268.0)
+const PANEL_SIZE := Vector2(300.0, 284.0)
 const BUTTON_TEXTURE := preload("res://art/button_pad.svg")
 const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.svg")
 const NAMES := {
@@ -162,6 +164,23 @@ func _draw_menu() -> void:
 	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
 	_text(label, origin + Vector2(0.0, 196.0), Fonts.SMALL, Fonts.SMALL_SIZE, TEXT)
 	_draw_slots(origin + Vector2(0.0, 236.0))
+	_text(_combos_text(), origin + Vector2(0.0, 274.0), Fonts.SMALL, Fonts.SMALL_SIZE, FOCUS)
+
+
+## Combinações dos botões, como "Y+X: Bazuca", ou vazio sem a coleira.
+func _combos_text() -> String:
+	var player := _player()
+	if player == null:
+		return ""
+	var parts: PackedStringArray = []
+	for pair: Array in Fusion.slot_combos(player):
+		parts.append(
+			(
+				"%s+%s: %s"
+				% [Loadout.SLOT_NAMES[pair[0]], Loadout.SLOT_NAMES[pair[1]], Fusion.NAMES[pair[2]]]
+			)
+		)
+	return "   ".join(parts)
 
 
 func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:

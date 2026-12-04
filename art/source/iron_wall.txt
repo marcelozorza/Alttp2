@@ -1,0 +1,43 @@
+# Muralha de ferro: placas cinza chumbo rebitadas. Só a bazuca abre.
+# Gerado por tools/art/fusion.py.
+paleta
+l #a9aac2
+w #d6d8e6
+h #7c7b99
+m #55526f
+n #3a3750
+d #262335
+o #1e181e
+pixels
+llllllllllllllllllllllllllllllll
+llllllllllllllllllllllllllllllll
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hmnmmmmmmmmmmmmdhmmmmmmmmnmmmmmd
+hmmmmmmmmmmmmmmdhmnmmmmmmmmmmmmd
+hmmwhmmmmmmnwhmdhmmwhmmmmmmmwhmd
+hmmhdmmmmmmmhdmdhmmhdmmmmmmnhdmd
+hmmmmmmmmmmmmmmdhmmmnmmmmmmmmmmd
+hmmmmmmmmmmmmnmdhmmmmmmmmmmmmmmd
+hmmmmmnmmmmmmmmdhmmmmmmmmmmmmnmd
+hmmmmmmmmmmmmmmdhmmmmmnmmmmmmmmd
+hmmmmmmmmmmmmmmdhmmmmmmmmmmmmmmd
+hmmmmmmmnmmmmmmdhmmmmmmmmmmmmmmd
+hnmwhmmmmmmmwhmdhmmwhmmmnmmmwhmd
+hmmhdmmmmmmmhdmdhnmhdmmmmmmmhdmd
+hmmmmmmmmmnmmmmdhmmmmmmmmmmmmmmd
+dddddddddddddddddddddddddddddddd
+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+hmmmmmmmmmmmnmmdhmmmmmmmmmmmmmmd
+hmmmmnmmmmmmmmmdhmmmmmmmmmmmnmmd
+hmmwhmmmmmmmwhmdhmmwhnmmmmmmwhmd
+hmmhdmmmmmmmhdndhmmhdmmmmmmmhdmd
+hmmmmmmnmmmmmmmdhmmmmmmmmmmmmmnd
+hmmmmmmmmmmmmmmdhmmmmmmnmmmmmmmd
+hmmmmmmmmmmmmmmdhmmmmmmmmmmmmmmd
+hmmmmmmmmnmmmmmdhmmmmmmmmmmmmmmd
+hmnmmmmmmmmmmmmdhmmmmmmmmnmmmmmd
+hmmmmmmmmmmmmmmdhmnmmmmmmmmmmmmd
+hmmwhmmmmmmnwhmdhmmwhmmmmmmmwhmd
+hmmhdmmmmmmmhdmdhmmhdmmmmmmnhdmd
+oooooooooooooooooooooooooooooooo
+oooooooooooooooooooooooooooooooo

@@ -1,0 +1,10 @@
+# Sopro do rastro do voo planado, quadro 2. Gerado por tools/art/fusion.py.
+paleta
+w #f4f1ea
+c #c6efff
+pixels
+....www...
+..wwcccw..
+.wccc..cw.
+wcw....w..
+.w........

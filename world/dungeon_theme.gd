@@ -43,6 +43,11 @@ const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
+## Fundo do abismo (2026-12-04), mais escuro, com a corrente que puxa para
+## baixo, e a altura da face de terra no alto do buraco com chão ao norte, que
+## o abismo mantém.
+const ABYSS := preload("res://art/abyss.svg")
+const HOLE_FACE_DEPTH := 15
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
 const TORCH_FLAME_OFFSET := Vector2(0.0, -10.0)
 

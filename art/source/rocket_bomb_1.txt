@@ -1,0 +1,27 @@
+# Bomba voadora da bazuca, para a direita, com o rastro de fogo, quadro 1.
+# Gerado por tools/art/fusion.py.
+paleta
+a #1e181e
+o #0e0b0d
+d #1b1926
+m #3a3750
+h #55526f
+w #fff1a8
+y #f7c53a
+f #f08c2e
+e #c85a1e
+pixels
+..............................
+...............f....aaaaaa....
+..............fyffaaooooooaa..
+.........ff.fyywyaooddddddooa.
+.......feyyyywwwwaoddmhwwmdoa.
+...f.efyywwwwwwwaoddmmhwwmmdoa
+.eywwwwwwwwwwwwwaoddmmwwmmmdoa
+.eywwwwwwwwwwwwwaoddmmmmmmmdoa
+...f.efyywwwwwwwaodddmmmmmddoa
+.......feyyyywwwaoddddmmddddoa
+.........ff.fyywyaoddddddddoa.
+..............fyfaaoooooooaa..
+...............f...aaaaaaaa...
+..............................

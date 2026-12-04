@@ -237,7 +237,7 @@ func paint(canvas: CanvasItem) -> void:
 			if character == "#":
 				_draw_wall(cell, origin)
 				continue
-			if character == MapLegend.HOLE:
+			if _is_pit(character):
 				_draw_hole(cell, origin)
 				continue
 			var alternate := (x + y) % 2 == 0
@@ -455,19 +455,35 @@ func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
 ## Buraco (world/hole_field.gd): com chão ao norte, a face de terra do tema no
 ## alto e o fundo preto. Com buraco ao norte, só o fundo, para vários buracos
 ## juntos lerem como um só. Nos lados com chão, uma beira de pedra escura
-## separa o fundo preto do chão.
+## separa o fundo preto do chão. O abismo (2026-12-04) é o mesmo buraco com o
+## fundo mais escuro e a corrente que puxa para baixo desenhada.
 func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
-	var above := map.tile(cell + Vector2i.UP)
-	_canvas.draw_texture(DungeonTheme.HOLE if above == MapLegend.HOLE else theme.hole_face, origin)
+	var abyss := map.tile(cell) == MapLegend.ABYSS
+	var bottom_texture := DungeonTheme.ABYSS if abyss else DungeonTheme.HOLE
+	if _is_pit(map.tile(cell + Vector2i.UP)):
+		_canvas.draw_texture(bottom_texture, origin)
+	else:
+		_canvas.draw_texture(theme.hole_face, origin)
+		if abyss:
+			var top := DungeonTheme.HOLE_FACE_DEPTH
+			var part := Rect2(0.0, top, ChapterMap.TILE, ChapterMap.TILE - top)
+			_canvas.draw_texture_rect_region(
+				bottom_texture, Rect2(origin + part.position, part.size), part
+			)
 	var tile := float(ChapterMap.TILE)
-	if map.tile(cell + Vector2i.LEFT) != MapLegend.HOLE:
+	if not _is_pit(map.tile(cell + Vector2i.LEFT)):
 		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
-	if map.tile(cell + Vector2i.RIGHT) != MapLegend.HOLE:
+	if not _is_pit(map.tile(cell + Vector2i.RIGHT)):
 		var right := origin + Vector2(tile - HOLE_RIM, 0.0)
 		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
-	if map.tile(cell + Vector2i.DOWN) != MapLegend.HOLE:
+	if not _is_pit(map.tile(cell + Vector2i.DOWN)):
 		var bottom := origin + Vector2(0.0, tile - HOLE_RIM)
 		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), HOLE_RIM_COLOR)
+
+
+## Buraco ou abismo.
+static func _is_pit(character: String) -> bool:
+	return character == MapLegend.HOLE or character == MapLegend.ABYSS
 
 
 ## Profundidade da face de um lado: nada sem chão ali, metade com chão também

@@ -15,6 +15,9 @@ const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
 const HOLE := ","
+## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
+## seguram. Só o voo planado da coleira de fusão passa por cima.
+const ABYSS := "`"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"

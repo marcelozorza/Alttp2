@@ -29,6 +29,7 @@ const TEXTURES := {
 	Item.Id.BOOMERANG: preload("res://art/icon_boomerang.svg"),
 	Item.Id.EARS: preload("res://art/icon_ears.svg"),
 	Item.Id.LEASH: preload("res://art/icon_leash.svg"),
+	Item.Id.FUSION: preload("res://art/icon_fusion.svg"),
 }
 const LEVEL_TWO := preload("res://art/icon_x2.svg")
 const UPGRADES := [

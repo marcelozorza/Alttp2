@@ -240,6 +240,10 @@ var denied_tool := -1
 ## voo enquanto o ritmo dura, a guia retrátil enquanto puxa. O buraco só
 ## derruba quem não está flutuando (is_floating).
 var floating_sources := 0
+## Cargas da chama e da bomba. Públicas porque as combinações da coleira de
+## fusão (items/fusion.gd) gastam as duas.
+var fire_supply := ToolCharges.new()
+var bomb_supply := ToolCharges.new()
 var denied_tick := -1000
 
 var _state := State.WALK
@@ -274,8 +278,6 @@ var _sword_denied_tick := -1000
 ## Tick em que o botão de ataque foi apertado e segue apertado. NO_HOLD
 ## quando não há.
 var _attack_hold_tick := NO_HOLD
-var _fire_charges := ToolCharges.new()
-var _bomb_charges := ToolCharges.new()
 var _jump_charges := ToolCharges.new()
 ## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
 var _last_step := 0
@@ -362,9 +364,9 @@ func restore(tools: int, new_max_health: int) -> void:
 func charges_left(id: int) -> int:
 	match id:
 		Item.Id.FIRE:
-			return _fire_charges.left(fire_charges)
+			return fire_supply.left(fire_charges)
 		Item.Id.BOMB:
-			return _bomb_charges.left(bomb_charges)
+			return bomb_supply.left(bomb_charges)
 		Item.Id.SPRING:
 			return _jump_charges.left(jump_charges) if jump_charges > 0 else 1
 	return -1
@@ -598,19 +600,20 @@ func _charged_attack() -> void:
 
 func _recharge_tools() -> void:
 	var now := Clock.tick
-	_fire_charges.recharge(now, GameMath.ticks(fire_recharge_time))
-	_bomb_charges.recharge(now, GameMath.ticks(bomb_recharge_time))
+	fire_supply.recharge(now, GameMath.ticks(fire_recharge_time))
+	bomb_supply.recharge(now, GameMath.ticks(bomb_recharge_time))
 	_jump_charges.recharge(now, GameMath.ticks(jump_recharge_time))
 
 
 ## Cada botão de item usa o item que o menu de itens pôs nele (ver
-## progression/loadout.gd). No ar, só a espada funciona.
+## progression/loadout.gd). No ar, só a espada funciona. Com a coleira de
+## fusão, dois botões juntos disparam a combinação dos dois itens, e quem
+## decide o que sai em cada tick é items/fusion.gd.
 func _use_tools() -> void:
 	if is_airborne():
 		return
-	for action: StringName in Loadout.SLOTS:
-		if Input.is_action_just_pressed(action):
-			_use_item(Loadout.item_for(action))
+	for id: int in Fusion.pressed_items(self):
+		_use_item(id)
 
 
 func _use_item(id: int) -> void:
@@ -718,7 +721,7 @@ func _deny_tool(id: int) -> void:
 ## Solta uma bomba aos pés, um pouco à frente, se houver carga. O personagem
 ## atravessa as próprias bombas, mas pode empurrá-las com a espada.
 func _place_bomb() -> void:
-	if _bomb_charges.left(bomb_charges) <= 0:
+	if bomb_supply.left(bomb_charges) <= 0:
 		_deny_tool(Item.Id.BOMB)
 		return
 	if get_tree().get_nodes_in_group("bombs").size() >= max_bombs:
@@ -729,7 +732,7 @@ func _place_bomb() -> void:
 	get_parent().add_child(bomb)
 	bomb.add_collision_exception_with(self)
 	add_collision_exception_with(bomb)
-	_bomb_charges.spend(Clock.tick)
+	bomb_supply.spend(Clock.tick)
 	Sfx.play(&"bomb_place")
 
 
@@ -737,7 +740,7 @@ func _place_bomb() -> void:
 ## vez: a próxima só sai depois que a anterior some. Com a chama forte, a bola
 ## sai forte.
 func _shoot_fire() -> void:
-	if _fire_charges.left(fire_charges) <= 0:
+	if fire_supply.left(fire_charges) <= 0:
 		_deny_tool(Item.Id.FIRE)
 		return
 	if not get_tree().get_nodes_in_group("fireballs").is_empty():
@@ -748,7 +751,7 @@ func _shoot_fire() -> void:
 	fireball.strong = has_tool(Item.Id.STRONG_FIRE)
 	fireball.position = position + facing * 18.0
 	get_parent().add_child(fireball)
-	_fire_charges.spend(Clock.tick)
+	fire_supply.spend(Clock.tick)
 	Sfx.play(&"fire_shoot")
 
 
@@ -820,7 +823,7 @@ func _steer(direction: Vector2, delta: float) -> void:
 	var speed := run_speed if _state == State.RUN else walk_speed
 	if is_tired():
 		speed = tired_speed
-	speed *= HandFan.speed_factor(self)
+	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)
 	if _is_flying():
 		speed *= _ears.speed_factor
 	if Clock.tick < _freeze_until_tick:
@@ -835,7 +838,9 @@ func _steer(direction: Vector2, delta: float) -> void:
 ## Lê a entrada e a reduz a uma das 8 direções, com as diagonais normalizadas.
 func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	return Vector2.ZERO if Leash.is_out(self) else GameMath.snap_8(raw)
+	if Leash.is_out(self) or Fusion.is_gliding(self):
+		return Vector2.ZERO
+	return GameMath.snap_8(raw)
 
 
 ## Andar vira corrida ao soltar e apertar de novo a mesma direção, e a
@@ -914,7 +919,9 @@ func _ticks_in_state() -> int:
 
 
 func _update_facing(direction: Vector2) -> void:
-	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing") or HandFan.holds(self):
+	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing"):
+		return
+	if HandFan.holds(self) or Fusion.holds(self):
 		return
 	var horizontal := Vector2(signf(direction.x), 0.0)
 	var vertical := Vector2(0.0, signf(direction.y))

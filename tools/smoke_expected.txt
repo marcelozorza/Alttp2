@@ -1,7 +1,7 @@
 MENU: depois do A -> overworld.tscn contínuo: true
 MENU: depois do Start -> overworld.tscn
 ÁUDIO: barramentos Music e Sfx em [1, 2]
-ÁUDIO: 55 efeitos, sem arquivo: [], sem uso: []
+ÁUDIO: 59 efeitos, sem arquivo: [], sem uso: []
 ÁUDIO: música res://audio/music/places/overworld_nickpanek-exploration-chiptune-rpg-adventure-theme.mp3, tocando: true
 MUNDO: modos das entradas [1, 0, 0] (0 trancada, 1 aberta, 2 vencida)
 MUNDO: entrada 2 trancada -> overworld.tscn, tremeu: true

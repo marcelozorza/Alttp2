@@ -46,6 +46,11 @@ const FLOOR_COLORS: Array[Color] = [
 const WALL_COLOR := Color(0.2, 0.2, 0.26, 1.0)
 ## Buraco no chão (world/hole_field.gd).
 const HOLE_COLOR := Color(0.03, 0.02, 0.04, 1.0)
+## Abismo, com um tom azulado da névoa, e os bloqueios da coleira de fusão:
+## muralha de ferro e gelo eterno.
+const ABYSS_COLOR := Color(0.06, 0.06, 0.14, 1.0)
+const IRON_WALL_COLOR := Color(0.33, 0.32, 0.38, 1.0)
+const ETERNAL_ICE_COLOR := Color(0.1, 0.14, 0.32, 1.0)
 const UNSEEN_COLOR := Color(0.3, 0.29, 0.34, 1.0)
 const UNSEEN_EDGE := Color(0.17, 0.16, 0.2, 1.0)
 const CHEST_COLOR := Color(0.88, 0.63, 0.13, 1.0)
@@ -327,6 +332,8 @@ static func _cell_color(chapter: Chapter, map: ChapterMap, cell: Vector2i) -> Co
 		return WALL_COLOR
 	if character == MapLegend.HOLE:
 		return HOLE_COLOR
+	if character == MapLegend.ABYSS:
+		return ABYSS_COLOR
 	if ChapterMap.is_slot(character) and not chapter.block_cleared(character, cell):
 		match map.block_type(character):
 			ChapterMap.Block.CRACKED:
@@ -337,6 +344,10 @@ static func _cell_color(chapter: Chapter, map: ChapterMap, cell: Vector2i) -> Co
 				return ICE_COLOR
 			ChapterMap.Block.THICK_ICE:
 				return THICK_ICE_COLOR
+			ChapterMap.Block.IRON_WALL:
+				return IRON_WALL_COLOR
+			ChapterMap.Block.ETERNAL_ICE:
+				return ETERNAL_ICE_COLOR
 			ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE:
 				return LEDGE_COLOR
 			ChapterMap.Block.LOCKED:

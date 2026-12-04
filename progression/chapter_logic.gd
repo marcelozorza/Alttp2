@@ -21,6 +21,14 @@ extends RefCounted
 ## uma estaca ("+", sólida) passa com a guia retrátil, só na direção da
 ## estaca, e chega às casas livres em volta dela que não são buraco.
 ##
+## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
+## Uma linha reta de casas de abismo, com buraco comum misturado, de até
+## GLIDE_GAP casas entre duas casas de chão do mesmo nível passa com o voo
+## planado da coleira de fusão (coleira, orelhas e ventarola), nas duas
+## direções. A muralha de ferro passa com a bazuca (coleira, bomba e chama) e
+## o gelo eterno com o lança-chamas (coleira, ventarola e chama). Uma
+## passagem que exige várias ferramentas exige todas.
+##
 ## Numa visita à dungeon, cada chave pequena pode ser gasta em qualquer porta
 ## alcançada, e a ordem importa. A lógica percorre todas as ordens: um estado
 ## é o conjunto de portas abertas, e os estados sem saída, em que não sobra
@@ -32,6 +40,9 @@ extends RefCounted
 
 const NO_NODE := -1
 const HOLE := ","
+const ABYSS := "`"
+## Casas de abismo e buraco que o voo planado atravessa, no máximo.
+const GLIDE_GAP := 11
 const STAKE := "+"
 const ROOM_TILES := ChapterRooms.ROOM_TILES
 
@@ -217,6 +228,9 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		return true
 	if slot == HOLE:
 		return Item.has(tools, Item.Id.EARS)
+	if slot == ABYSS:
+		# Só o voo planado passa, por cima (_glides).
+		return false
 	var passes := false
 	match map.block_type(slot):
 		ChapterMap.Block.GATE:
@@ -229,6 +243,12 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
 		ChapterMap.Block.THICK_ICE:
 			passes = Item.has(tools, Item.Id.STRONG_FIRE)
+		# A muralha de ferro só abre com a bazuca, e o gelo eterno só derrete
+		# com o lança-chamas: as combinações da coleira de fusão.
+		ChapterMap.Block.IRON_WALL:
+			passes = _has_all(tools, [Item.Id.FUSION, Item.Id.BOMB, Item.Id.FIRE])
+		ChapterMap.Block.ETERNAL_ICE:
+			passes = _has_all(tools, [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE])
 		ChapterMap.Block.LOCKED:
 			passes = opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
@@ -242,6 +262,13 @@ func _can_enter_slot(slot: String, tools: int, opened: Dictionary, reached: Dict
 		ChapterMap.Block.FIRE_WALL, ChapterMap.Block.PINWHEEL_DOOR:
 			passes = Item.has(tools, Item.Id.FAN)
 	return passes
+
+
+static func _has_all(tools: int, ids: Array) -> bool:
+	for id: int in ids:
+		if not Item.has(tools, id):
+			return false
+	return true
 
 
 func _touches(reached: Dictionary, nodes: Array) -> bool:
@@ -279,7 +306,9 @@ func _is_ledge(cell: Vector2i) -> bool:
 ## para as casas de buraco formarem regiões à parte.
 func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
-	return character if ChapterMap.is_slot(character) or character == HOLE else ""
+	if ChapterMap.is_slot(character) or character == HOLE or character == ABYSS:
+		return character
+	return ""
 
 
 ## Sala de uma casa, em unidades de tela: a sala maior que contém a tela, ou
@@ -326,6 +355,7 @@ func _build_graph() -> void:
 			_node_slot.append(_slot_of(cell))
 	_find_gate_sources()
 	var pulls := _leash_pulls()
+	var glides := _glides()
 	var known := {}
 	for y: int in map.height:
 		for x: int in map.width:
@@ -333,6 +363,7 @@ func _build_graph() -> void:
 			if not _node_of.has(cell):
 				continue
 			var targets: Array = pulls.get(cell, []).duplicate()
+			targets.append_array(glides.get(cell, []))
 			for step: Vector2i in ChapterMap.STEPS:
 				targets.append(_step_target(cell, step))
 			for target: Array in targets:
@@ -396,6 +427,45 @@ func _leash_pulls() -> Dictionary:
 					list.append([next, Item.bit(Item.Id.LEASH)])
 				pulls[cell] = list
 	return pulls
+
+
+## Voos planados, pela casa de chão de onde saem: em linha reta, por até
+## GLIDE_GAP casas de abismo ou buraco, com pelo menos um abismo, até a casa
+## de chão livre do outro lado, no mesmo nível. Exigem a coleira de fusão, as
+## orelhas e a ventarola.
+func _glides() -> Dictionary:
+	var glides := {}
+	var need := Item.bit(Item.Id.FUSION) | Item.bit(Item.Id.EARS) | Item.bit(Item.Id.FAN)
+	for y: int in map.height:
+		for x: int in map.width:
+			var cell := Vector2i(x, y)
+			if not _is_floor(cell):
+				continue
+			for step: Vector2i in ChapterMap.STEPS:
+				var next := cell + step
+				var pits := 0
+				var abyss := false
+				while _is_pit(next) and pits <= GLIDE_GAP:
+					abyss = abyss or map.tile(next) == ABYSS
+					pits += 1
+					next += step
+				if not abyss or pits > GLIDE_GAP or not _is_floor(next):
+					continue
+				if map.height_level(next) != map.height_level(cell):
+					continue
+				var list: Array = glides.get(cell, [])
+				list.append([next, need])
+				glides[cell] = list
+	return glides
+
+
+func _is_floor(cell: Vector2i) -> bool:
+	return map.tile(cell) in [".", ":", "^"]
+
+
+func _is_pit(cell: Vector2i) -> bool:
+	var character := map.tile(cell)
+	return character == HOLE or character == ABYSS
 
 
 ## Marca a região que começa em first: casas livres vizinhas com a mesma vaga.

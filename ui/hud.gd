@@ -51,6 +51,9 @@ const SPENT_CHARGE_COLOR := Color(0.25, 0.25, 0.28, 1.0)
 const CHARGE_SIZE := Vector2(4.0, 4.0)
 ## Distância vertical entre duas cargas.
 const CHARGE_STEP := 6.0
+## Faísca da coleira de fusão entre dois botões que combinam.
+const SPARK_COLOR := Color("fff1a8")
+const SPARK_CORE := Color("f7c53a")
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(640.0, 40.0)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -201,6 +204,21 @@ func _draw_buttons(player: Player) -> void:
 		if left == 0:
 			draw_circle(center, BUTTON_RADIUS, SPENT_SHADE)
 		_draw_charges(center, left, player.max_charges(id))
+	_draw_fusion_sparks(player)
+
+
+## Com a coleira de fusão, uma pequena faísca entre cada dois botões cujos
+## itens combinam (items/fusion.gd). Pisca devagar, para não chamar demais.
+func _draw_fusion_sparks(player: Player) -> void:
+	for pair: Array in Fusion.slot_combos(player):
+		if not _button_centers.has(pair[0]) or not _button_centers.has(pair[1]):
+			continue
+		var middle: Vector2 = (_button_centers[pair[0]] + _button_centers[pair[1]]) / 2.0
+		middle = middle.floor()
+		var arm := 3.0 if posmod(Clock.tick, 40) < 20 else 2.0
+		draw_rect(Rect2(middle + Vector2(-arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), SPARK_COLOR)
+		draw_rect(Rect2(middle + Vector2(0.0, -arm), Vector2(1.0, arm * 2.0 + 1.0)), SPARK_COLOR)
+		draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE)
 
 
 ## Item desenhado no botão da ferramenta: a melhoria, se o personagem a tem.

@@ -502,6 +502,41 @@ def fire_out():
     return finish(mix(hiss, puff))
 
 
+# Coleira de fusão: as três combinações (2026-12-04).
+
+
+@recipe
+def bazooka_shot():
+    """Disparo da bazuca: um estalo grave e o chiado do foguete saindo."""
+    kick = mix(thud(140.0, 60.0, 0.18, 0.05), 0.7 * burst(0.05, 2200.0, 0.01))
+    hiss = 0.8 * whoosh(0.35, 2400.0, 900.0, 1.2, 0.2)
+    return finish(mix(kick, at(hiss, 0.02)))
+
+
+@recipe
+def big_explosion():
+    """Explosão da bazuca: a da bomba mais grave, longa e com mais destroços."""
+    boom = crush(thud(60.0, 24.0, 1.4, 0.26), 3.0)
+    blast = low(noise(1.4), ramp(7000.0, 180.0, 1.4)) * attack_decay(1.4, 0.004, 0.2)
+    debris = crackle(1.4, 70, 300.0, 2600.0, 1.6)
+    return finish(echo(mix(boom, blast, 0.45 * debris), 0.12, 0.4, 0.3, 4))
+
+
+@recipe
+def flamethrower():
+    """Lança-chamas: um rugido de fogo que repete enquanto o fogo dura."""
+    roar = low(noise(0.35), 900.0) * hump(0.35, 0.4) * 3.0
+    hiss = 0.4 * high(noise(0.35), 3000.0) * hump(0.35, 0.5)
+    pops = 0.4 * crackle(0.35, 8, 500.0, 2000.0, 1.4)
+    return finish(mix(roar, hiss, pops))
+
+
+@recipe
+def glide():
+    """Voo planado: um sopro longo que sobe, de vento cortado."""
+    return finish(mix(whoosh(0.6, 500.0, 2600.0, 1.3, 0.25), 0.25 * ping(1760.0, 0.1, 0.03)))
+
+
 @recipe
 def ice_melt():
     rough = 0.4 + np.abs(low(noise(0.6), 90.0)) * 8.0
