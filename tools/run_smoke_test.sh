@@ -51,7 +51,7 @@ fi
 # bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
 # a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
 # Cada um termina com uma linha "NOME: N conferências, 0 falhas".
-for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO; do
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA; do
 	SCENE="${TEST%%:*}"
 	NAME="${TEST##*:}"
 	OUT="$(mktemp)"

@@ -96,9 +96,8 @@ const FRAME := 2.0
 ## Lado máximo, em pixels, de cada imagem em que o mapa é pintado. Fica bem
 ## abaixo do limite de textura das placas de vídeo.
 const CHUNK := 2048
-## Beira do buraco nos lados com chão, em pixels, e a cor dela.
+## Beira do buraco nos lados com chão, em pixels. A cor vem do tema.
 const HOLE_RIM := 2.0
-const HOLE_RIM_COLOR := Color("3a3750")
 
 ## Ligado, desenha o mundo: mata, grama, caminho e água.
 @export var outdoor := false
@@ -459,7 +458,7 @@ func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
 ## fundo mais escuro e a corrente que puxa para baixo desenhada.
 func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
 	var abyss := map.tile(cell) == MapLegend.ABYSS
-	var bottom_texture := DungeonTheme.ABYSS if abyss else DungeonTheme.HOLE
+	var bottom_texture := DungeonTheme.ABYSS if abyss else theme.hole_fill
 	if _is_pit(map.tile(cell + Vector2i.UP)):
 		_canvas.draw_texture(bottom_texture, origin)
 	else:
@@ -472,13 +471,13 @@ func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
 			)
 	var tile := float(ChapterMap.TILE)
 	if not _is_pit(map.tile(cell + Vector2i.LEFT)):
-		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), theme.hole_rim)
 	if not _is_pit(map.tile(cell + Vector2i.RIGHT)):
 		var right := origin + Vector2(tile - HOLE_RIM, 0.0)
-		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), theme.hole_rim)
 	if not _is_pit(map.tile(cell + Vector2i.DOWN)):
 		var bottom := origin + Vector2(0.0, tile - HOLE_RIM)
-		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), HOLE_RIM_COLOR)
+		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), theme.hole_rim)
 
 
 ## Buraco ou abismo.

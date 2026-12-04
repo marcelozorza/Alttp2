@@ -46,6 +46,8 @@ const BOSSES := {
 	"Ç": preload("res://enemies/guard_dog.tscn"),
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
 	"Ψ": preload("res://enemies/scarecrow.tscn"),
+	# Gárgula, o chefe da Torre suspensa (dungeon 6).
+	"Ω": preload("res://enemies/gargoyle.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

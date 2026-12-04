@@ -11,6 +11,7 @@ const TEXTURES := {
 	"moss": preload("res://art/cracked_wall_moss.svg"),
 	"kennel": preload("res://art/cracked_wall_kennel.svg"),
 	"windmill": preload("res://art/cracked_wall_windmill.svg"),
+	"sky": preload("res://art/cracked_wall_sky.svg"),
 }
 const DEBRIS_COLOR := Color(0.5, 0.47, 0.42, 1.0)
 ## Ticks em que os destroços aparecem depois da explosão.

@@ -42,6 +42,8 @@ const TEST_SOURCES := {
 	-8: preload("res://world/kennel/kennel_data.gd"),
 	# Dungeon 5, o moinho dos ventos, até passar ao mundo como capítulo 5.
 	-9: preload("res://world/windmill/windmill_data.gd"),
+	# Dungeon 6, a Torre suspensa (2026-12-04), ainda como teste.
+	-10: preload("res://world/sky_tower/sky_tower_data.gd"),
 }
 const TEST_NAMES := {
 	-2: "Fortaleza",
@@ -52,6 +54,7 @@ const TEST_NAMES := {
 	-7: "Jardim",
 	-8: "Canil",
 	-9: "Moinho",
+	-10: "Torre suspensa",
 }
 ## Número do capítulo, a partir de 1. Zero é o tutorial.
 var number := 1
