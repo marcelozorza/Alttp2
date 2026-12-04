@@ -1,37 +1,39 @@
-# Ventarola do HUD e dos baús: leque aberto para cima, dobras
-# azuis alternadas, varetas e cabo de madeira com o rebite.
-# Filete claro em volta, como os outros ícones.
+# Ventarola do HUD e dos baús: leque de papel azul aberto, inclinado, com
+# dobras alternadas, varetas de madeira e o rebite dourado no cabo.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04), com o filete claro.
 paleta
-o #1a2452
-w #c6efff
-l #6cc3f2
-m #27409a
-b #3b7bdc
-h #8a5a3c
-y #f7c53a
-R #a9aac2
+a #a9aac2
+b #1e181e
+c #ffffff
+d #c6efff
+e #8a5a3c
+f #3b7bdc
+g #6cc3f2
+h #b9824e
+i #5c4232
+j #f7c53a
 pixels
 ........................
-......RRRRRRRRRRR.......
-...RRRRoooooooooRRRR....
-.RRRooooollllloooooRRR..
-RRooowwwmlllllmwwwoooRR.
-RoolwwwwwmlllmwwwwwlooRR
-RollmwwwwmlllmwwwwmllooR
-RlllmwwwwmlllmwwwwmllloR
-RllllmwwwmlllmwwwmlllllR
-RllllmmwwmlllmwwmmllllmR
-RmllllmwwmmlmmwwmllllmmR
-RwmlllmmwwmlmwwmmlllmwwR
-RwwmlllmwwmlmwwmlllmwwwR
-RwwwmmllmwmlmwmllmmwwwwR
-RowwwmmlmwmlmwmlmmwwwooR
-RRoowwmmlbbbbblmmwwooRRR
-.RRRooombbbbbbbmoooRRR..
-...RRRRoobbbbbooRRRR....
-......RRRoohhoRRR.......
-........RRoyyoR.........
-.........RohhoR.........
-.........RohhoR.........
-.........RooooR.........
-.........RRRRRR.........
+........................
+....aaaaaaaaaaa.........
+..aaabbbbbbbbbaa........
+.aabbcccddddcbbaaaa.....
+.abecdddfggggdccbba.....
+.abhdddfggggdddcdbaa....
+.aabeddfggggdddggdbaa...
+..abhddfgggfdddgggdbaa..
+..aabedfgggfdddggggcbaa.
+...abhdfggfdddggggfdcbaa
+...aabefggfddgggffdddcba
+....abheifddgggffddddcba
+....aabehidggffdddgggfba
+.....abeihihgfddggggffba
+.....aabhihihiiddgggffba
+.....aabeihihihihiiiiiba
+....aabejebbbbbbbbbbbbba
+...aabeebbaaaaaaaaaaaaaa
+..aabeebaaa.............
+..abeebaa...............
+..aabbaa................
+...aaaa.................
+........................
