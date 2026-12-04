@@ -123,7 +123,7 @@ func _ready() -> void:
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
-	_map_view.queue_redraw()
+	_map_view.refresh()
 	MapWalls.build(map, _walls)
 	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()

@@ -40,7 +40,7 @@ var _stone_cell := ChapterMap.NO_CELL
 func _ready() -> void:
 	map = ChapterMap.new(OverworldData.MAP, {})
 	_map_view.map = map
-	_map_view.queue_redraw()
+	_map_view.refresh()
 	Progress.practice = false
 	MapWalls.build(map, _walls, SOLID)
 	_build_cells()
