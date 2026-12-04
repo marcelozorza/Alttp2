@@ -281,36 +281,40 @@ def _cushion(c, blobs, ramp, salt):
 
 
 def moss_patch():
-    """Moita de musgo rasteiro no meio da laje: almofadas de tamanhos
-    diferentes, de borda esfiapada, com alguns brotos verdes mais vivos. A
-    primeira versão era uma cunha no canto das juntas, e repetida pela sala
-    virava uma estampa de triângulos."""
+    """Tapete de musgo rasteiro sobre a laje: uma mancha larga e baixa, de
+    borda pontilhada, em dois tons de oliva perto do tom da pedra, com luz
+    no alto à esquerda e poucos brotos vivos. A primeira versão era uma
+    cunha no canto das juntas e a segunda, almofadas altas: repetidas pela
+    sala, uma virava estampa de triângulos e a outra parecia um bicho."""
     c = Canvas(32, 32)
-    blobs = [
-        (11.0, 18.0, 4.6),
-        (17.5, 21.5, 3.6),
-        (6.0, 22.5, 2.6),
-        (20.5, 16.5, 2.2),
-        (13.5, 13.0, 2.0),
-        (25.0, 25.0, 1.6),
-        (4.0, 15.0, 1.3),
-    ]
-    mask = _cushion(c, blobs, MOSS, 3)
-    # Fiapos soltos em volta: musgo ralo que avança pela pedra.
+    blobs = [(13.0, 17.0, 9.0, 5.5), (20.0, 21.0, 7.0, 4.5), (8.0, 22.5, 5.0, 3.0), (22.0, 14.5, 3.5, 2.2)]
+
+    def depth(x, y):
+        best = 9.0
+        for cx, cy, rx, ry in blobs:
+            d = (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2) ** 0.5
+            best = min(best, d)
+        return best + (noise(x, y, 31) - 50) / 220.0
+
     for y in range(32):
         for x in range(32):
-            if (x, y) in mask:
+            d = depth(x, y)
+            if d < 0.78:
+                c.px(x, y, MOSS["l"])
+            elif d < 1.0 and (x + y) % 2 == 0:
+                c.px(x, y, MOSS["l"])
+    for y in range(32):
+        for x in range(32):
+            if c.get(x, y) != MOSS["l"] or depth(x, y) > 0.78:
                 continue
-            near = sum((x + dx, y + dy) in mask for dx in (-1, 0, 1) for dy in (-1, 0, 1))
-            if near and noise(x, y, 11) < 10 + near * 4 and (x + y) % 2 == 0:
-                c.px(x, y, MOSS["l"] if noise(x, y, 12) < 50 else MOSS["o"])
-    # Juntas: o musgo que entra na fresta fica escuro.
-    for i in range(32):
-        for x, y in ((31, i), (i, 31)):
-            if c.get(x, y) in (MOSS["l"], MOSS["L"], MOSS["o"]):
-                c.px(x, y, MOSS["g"])
-    # Brotos verdes vivos no alto das almofadas.
-    for x, y in ((9, 16), (16, 20), (20, 15), (6, 22), (13, 12)):
+            # Luz na beira de cima e sombra na de baixo.
+            if depth(x, y - 2) > 0.78 and noise(x, y, 32) < 70:
+                c.px(x, y, MOSS["L"])
+            elif depth(x, y + 1) > 0.78:
+                c.px(x, y, MOSS["o"])
+            elif noise(x, y, 33) < 9:
+                c.px(x, y, MOSS["o"])
+    for x, y in ((11, 15), (19, 20), (15, 19)):
         c.px(x, y, MOSS["b"])
     return c
 

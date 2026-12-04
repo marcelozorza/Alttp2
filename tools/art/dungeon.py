@@ -80,7 +80,7 @@ THEMES = {
         "cap": (WHITE, FM2, F2, B1),
     },
     "_moss": {
-        "floor": (M3, S4, S45, M2, M4),
+        "floor": ("#6a736e", "#7d8680", "#909891", "#59625e", "#909891"),
         "top": (O0, O1),
         "face": {"base": O3, "alt": O2, "light": O4, "joint": O1, "shade": O2},
         "cap": (O6, O5, O4, O0),

@@ -28,6 +28,8 @@ RAMPS = {
     "slate": ["#3a4259", "#465068", "#566079", "#66718b", "#77839c", "#8a95ad"],
     "lilac": ["#211a33", "#2d2440", "#40335c", "#574779", "#6f5d96", "#8b79b3", "#a999cc"],
     "olive": ["#1c2619", "#27331f", "#36472c", "#4a5f3a", "#63794b", "#7f9560", "#a0b47c"],
+    # Pedra cinza-esverdeada do chão das ruínas, para conversar com o oliva.
+    "ruin": ["#59625e", "#6a736e", "#7d8680", "#909891", "#a3aaa2"],
     # Brancos e cinzas do pelo do Giorgino.
     "fur": ["#8d8798", "#c7c1cf", "#f4f1ea", "#ffffff"],
     "earth": ["#3b2530", "#5c4232", "#8a5a3c", "#b9824e", "#ddb277", "#f3dfa6"],
