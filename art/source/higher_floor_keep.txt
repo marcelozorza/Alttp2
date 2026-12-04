@@ -1,0 +1,7 @@
+# Chão mais alto do castelo, variação 1.
+# Troca de paleta de higher_floor, por tools/art/keep.py.
+paleta
+a #d6d8e6
+b #7c7b99
+c #a9aac2
+usa higher_floor

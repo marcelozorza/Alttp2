@@ -1,0 +1,42 @@
+# Estandarte vinho com a coroa, na face da parede do castelo. tools/art/keep.py.
+paleta
+a #b9824e
+b #8a5a3c
+c #1e181e
+d #5e1830
+e #9c2338
+f #d99a1c
+g #fff1a8
+h #f7c53a
+i #d83a3f
+pixels
+aaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbb
+ccddeeeeeeeeeeddcc
+.cddffffffffffddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddegheghegheddc.
+.cddehhehhehheddc.
+.cddehhehhehheddc.
+.cddehhhhhhhheddc.
+.cddehhhiihhheddc.
+.cddehhhiihhheddc.
+.cddeffffffffeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeffffffeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.cddeeeeeeeeeeddc.
+.ceeeeeeeeeeeeeec.
+.ceeeeeecceeeeeec.
+.ceeeeec..ceeeeec.
+.ceeeec....cceeec.
+.ceecc.......ceec.
+.cec..........cec.

@@ -50,6 +50,8 @@ const BOSSES := {
 	"Ω": preload("res://enemies/gargoyle.tscn"),
 	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
 	"Ⓣ": preload("res://enemies/drill_mole.tscn"),
+	# Rei de Ferro, chefe do Castelo final (dungeon 8).
+	"♚": preload("res://enemies/iron_king.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

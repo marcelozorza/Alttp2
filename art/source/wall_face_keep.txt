@@ -1,0 +1,10 @@
+# Face de frente da parede do castelo. Os 24 pixels de baixo são a face.
+# Troca de paleta de wall_face, por tools/art/keep.py.
+paleta
+a #5e1830
+b #3b2530
+c #9c2338
+d #7c7b99
+e #55526f
+f #1e181e
+usa wall_face

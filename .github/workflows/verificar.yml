@@ -25,7 +25,7 @@ jobs:
         run: gdlint .
       - name: Conferir os capítulos
         run: |
-          for dados in world/tutorial/tutorial_data.gd world/chapter_*/chapter_*_data.gd world/test_dungeons/*/*_data.gd world/kennel/kennel_data.gd world/windmill/windmill_data.gd world/sky_tower/sky_tower_data.gd world/mine/mine_data.gd tools/bench/*.gd; do
+          for dados in world/tutorial/tutorial_data.gd world/chapter_*/chapter_*_data.gd world/test_dungeons/*/*_data.gd world/kennel/kennel_data.gd world/windmill/windmill_data.gd world/sky_tower/sky_tower_data.gd world/mine/mine_data.gd world/keep/keep_data.gd tools/bench/*.gd; do
             echo "== $dados"
             python3 tools/check_chapter.py "$dados"
           done

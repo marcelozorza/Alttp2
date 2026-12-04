@@ -12,6 +12,7 @@ const BOARDED_TEXTURES := {
 	"kennel": preload("res://art/boarded_wall_kennel.svg"),
 	"windmill": preload("res://art/boarded_wall_windmill.svg"),
 	"sky": preload("res://art/boarded_wall_sky.svg"),
+	"keep": preload("res://art/boarded_wall_keep.svg"),
 }
 
 

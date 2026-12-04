@@ -1,0 +1,12 @@
+# Buraco do castelo com chão ao norte: beira e a face de pedra chumbo.
+# Troca de paleta de hole_face, por tools/art/keep.py.
+paleta
+g #7c7b99
+o #1e181e
+c #55526f
+b #3a3750
+a #262335
+s #1b1926
+k #0e0b0d
+d #1b1926
+usa hole_face

@@ -24,6 +24,10 @@ extends RefCounted
 ## - Mina: a dungeon 7, a Mina Funda (2026-12-04), chão de terra escura e
 ##   parede de rocha, com lanternas de mineiro, vigas de madeira escorando o
 ##   teto, cristais de minério, vagonetes, trilhos largados e cascalho.
+## - Castelo final: a dungeon 8 (2026-12-04), pedra cinza-chumbo e
+##   vermelho-escuro, com tochas, estandartes vinho com a coroa, escudos com
+##   espadas cruzadas, armaduras vazias de guarda, braseiros e o tapete
+##   vermelho no centro das salas.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -69,6 +73,10 @@ const MINE_ORE := preload("res://art/mine_ore.svg")
 const MINE_CART := preload("res://art/mine_cart.svg")
 const MINE_RAILS := preload("res://art/mine_rails.svg")
 const MINE_GRAVEL := preload("res://art/mine_gravel.svg")
+const KEEP_BANNER := preload("res://art/keep_banner.svg")
+const KEEP_SHIELD := preload("res://art/keep_shield.svg")
+const KEEP_ARMOR := preload("res://art/keep_armor.svg")
+const KEEP_BRAZIER := preload("res://art/keep_brazier.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Fundo do abismo (2026-12-04), mais escuro, com a corrente que puxa para
@@ -149,14 +157,15 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 		# A Mina Funda: o número final do capítulo e o da dungeon de teste.
 		7, -11:
 			return mine()
+		# O Castelo final: o número final do capítulo e o da dungeon de teste.
+		8, -12:
+			return keep()
 		_:
 			return stone()
 
 
 ## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss",
 ## "kennel", "windmill", "sky", "mine" ou "keep".
-## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "sky".
-## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou "mine".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -173,6 +182,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return sky()
 		"mine":
 			return mine()
+		"keep":
+			return keep()
 		_:
 			return stone()
 
@@ -291,6 +302,25 @@ static func mine() -> DungeonTheme:
 	theme.floor_prop_chance = 8
 	theme.overlay = MINE_GRAVEL
 	theme.overlay_chance = 14
+	return theme
+
+
+## Castelo final, a dungeon 8 (2026-12-04): laje chumbo escura, parede de
+## tijolo chumbo com o topo vinho e o friso vermelho, tochas, estandartes e
+## escudos na parede, armaduras e braseiros no chão e o tapete vermelho.
+static func keep() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "keep"
+	theme.load_tiles("_keep")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 6
+	theme.hangings.assign([KEEP_BANNER, KEEP_SHIELD, KEEP_BANNER])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([KEEP_ARMOR, KEEP_BRAZIER])
+	theme.floor_prop_chance = 6
+	theme.carpet = CARPET
 	return theme
 
 
