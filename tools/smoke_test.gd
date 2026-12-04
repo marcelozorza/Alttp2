@@ -29,7 +29,7 @@ extends Node
 ## arquivo algum.
 
 const ACTIONS := [
-	"attack", "use_fire", "use_bomb", "jump", "move_left", "move_right", "move_up", "move_down"
+	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
 ]
 
 
@@ -54,6 +54,44 @@ func _joy(button: int) -> void:
 	up.pressed = false
 	Input.parse_input_event(up)
 	await _frames(3)
+
+
+func _key(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _frames(3)
+	var up := InputEventKey.new()
+	up.physical_keycode = key
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _frames(3)
+
+
+## Select (Back no controle de Xbox) abre o menu de itens e para o jogo. O
+## cursor começa na bomba, um passo à direita vai à chama, e apertar X (Y no
+## controle de Xbox) põe a chama no X: a bomba, que estava no X, passa ao Y,
+## onde estava a chama. Select fecha, e o jogo novo volta aos botões de antes.
+func _check_item_menu(chapter: Node) -> void:
+	var menu: ItemMenu = chapter.get_node("ItemMenu")
+	await _joy(JOY_BUTTON_BACK)
+	print("ITENS: menu aberto %s, jogo parado %s" % [menu.visible, get_tree().paused])
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	await _joy(JOY_BUTTON_Y)
+	print(
+		(
+			"ITENS: chama no X %s, bomba no Y %s, mola no A %s"
+			% [
+				Loadout.item_for(&"item_x") == Item.Id.FIRE,
+				Loadout.item_for(&"item_y") == Item.Id.BOMB,
+				Loadout.item_for(&"item_a") == Item.Id.SPRING,
+			]
+		)
+	)
+	await _joy(JOY_BUTTON_BACK)
+	print("ITENS: fechado %s, jogo solto %s" % [not menu.visible, not get_tree().paused])
+	Loadout.reset()
 
 
 func _scene_path() -> String:
@@ -255,7 +293,8 @@ func _check_pause_and_defeat() -> void:
 	await _frames(10)
 	await _joy(JOY_BUTTON_START)
 	print("PAUSA: fechada %s, jogo solto %s" % [not map_screen.visible, not get_tree().paused])
-	await _joy(JOY_BUTTON_BACK)
+	await _check_item_menu(chapter)
+	await _key(KEY_M)
 	print(
 		(
 			"MAPA: aberto %s, sem botões %s, jogo parado %s"
@@ -267,7 +306,7 @@ func _check_pause_and_defeat() -> void:
 		)
 	)
 	await _frames(10)
-	await _joy(JOY_BUTTON_BACK)
+	await _key(KEY_M)
 	print("MAPA: fechado %s, jogo solto %s" % [not map_screen.visible, not get_tree().paused])
 	await _joy(JOY_BUTTON_START)
 	var resume := _button("Continuar", map_screen)
@@ -384,9 +423,9 @@ func _check_jump_over() -> void:
 	var health := player.health
 	player.give_item(Item.Id.SPRING)
 	Input.action_press("move_right")
-	Input.action_press("jump")
+	Input.action_press("item_a")
 	await _frames(2)
-	Input.action_release("jump")
+	Input.action_release("item_a")
 	await _frames(38)
 	Input.action_release("move_right")
 	await _frames(10)

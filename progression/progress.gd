@@ -82,6 +82,7 @@ static func start_new() -> void:
 	seed = 0
 	seed_items = {}
 	checkpoint = {}
+	Loadout.reset()
 
 
 ## Jogo novo no modo randomizado, com a distribuição da seed.

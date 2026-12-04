@@ -194,7 +194,7 @@ func _fire(action: StringName) -> void:
 	_release_all()
 	await _frames(4)
 	await _hold(action, 2)
-	await _hold(&"use_fire", 2)
+	await _hold(&"item_y", 2)
 
 
 func _check_crystal() -> void:
@@ -326,7 +326,7 @@ func _check_wind() -> void:
 	# No canal, diante do ventilador, solta a bomba e sai de lado.
 	await _go(screen, 12, 1, 1)
 	_player.facing = Vector2.DOWN
-	await _hold(&"use_bomb", 2)
+	await _hold(&"item_x", 2)
 	await _follow(screen, [Vector2(9, 1)])
 	await _frames(150)
 	_expect(

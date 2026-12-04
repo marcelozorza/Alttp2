@@ -13,6 +13,9 @@ MUNDO: capítulo 3 vencido true, entrada 2, seguinte -1, personagem na entrada t
 REJOGO: abertos ["HEART", "SPRING", "HEART", "HEART", "FIRE", "HEART", "HEART", "BOMB"], fechados ["KEY", "BOSS_KEY", "KEY", "KEY", "KEY", "KEY", "KEY"], vida 24/24
 PAUSA: mapa com menu true, menu separado escondido true, jogo parado true
 PAUSA: fechada true, jogo solto true
+ITENS: menu aberto true, jogo parado true
+ITENS: chama no X true, bomba no Y true, mola no A true
+ITENS: fechado true, jogo solto true
 MAPA: aberto true, sem botões true, jogo parado true
 MAPA: fechado true, jogo solto true
 PAUSA: Continuar fecha true, jogo solto true, escala 4

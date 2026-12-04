@@ -63,12 +63,6 @@ const BUTTONS_CENTER := Vector2(572.0, 304.0)
 const FACE_BUTTON_OFFSETS := [
 	Vector2(0.0, 24.0), Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -24.0)
 ]
-## Ferramenta de cada ação. A espada fica de fora, por não ser uma ferramenta.
-const TOOL_ACTIONS := {
-	&"use_fire": Item.Id.FIRE,
-	&"use_bomb": Item.Id.BOMB,
-	&"jump": Item.Id.SPRING,
-}
 const FONT_SIZE := 16
 ## Canto inferior esquerdo do minimapa, relativo ao HUD, a 8 px das bordas
 ## contando o fundo.
@@ -90,7 +84,7 @@ var _drawn_frame := -1
 
 func _ready() -> void:
 	_find_button_center(&"attack")
-	for action: StringName in TOOL_ACTIONS:
+	for action: StringName in Loadout.SLOTS:
 		_find_button_center(action)
 
 
@@ -190,14 +184,15 @@ func _draw_buttons(player: Player) -> void:
 		# A espada forte mostra o selo x2, como as outras melhorias.
 		if player.has_tool(Item.Id.STRONG_SWORD) and not player.is_sword_locked():
 			ToolIcons.draw(self, Item.Id.STRONG_SWORD, sword_center)
-	for action: StringName in TOOL_ACTIONS:
+	# Cada botão de item mostra o item que o menu de itens pôs nele.
+	for action: StringName in Loadout.SLOTS:
 		if not _button_centers.has(action):
 			continue
 		var center: Vector2 = _button_centers[action]
-		var id: int = TOOL_ACTIONS[action]
-		if id == player.denied_tool:
+		var id := Loadout.item_for(action)
+		if id != Item.Id.NONE and id == player.denied_tool:
 			center += DoorArt.shake_offset(player.denied_tick)
-		if not player.has_tool(id):
+		if id == Item.Id.NONE or not player.has_tool(id):
 			ToolIcons.draw_centered(self, EMPTY_BUTTON_TEXTURE, center)
 			continue
 		var left := player.charges_left(id)

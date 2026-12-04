@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://ui/hud.gd" id="3_hud"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="4_pause_menu"]
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="5_defeat_screen"]
+[ext_resource type="PackedScene" path="res://ui/item_menu.tscn" id="6_item_menu"]
 
 [node name="Overworld" type="Node2D"]
 script = ExtResource("1_script")
@@ -46,3 +47,5 @@ exit_to_title = true
 [node name="DefeatScreen" parent="." instance=ExtResource("5_defeat_screen")]
 exit_text = "Menu principal"
 exit_to_title = true
+
+[node name="ItemMenu" parent="." instance=ExtResource("6_item_menu")]

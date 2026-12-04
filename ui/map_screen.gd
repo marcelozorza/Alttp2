@@ -1,8 +1,9 @@
 class_name MapScreen
 extends CanvasLayer
 ## Tela do mapa da dungeon (pedido de Marcelo em 2026-11-07). Abre com o botão
-## de mapa (Back no controle de Xbox, Select no de SNES, M ou Tab no teclado)
-## e para o jogo enquanto está aberta. O mesmo botão, ou o de pausa, fecha.
+## de mapa (M no teclado. Select passou ao menu de itens em 2026-12-04, e no
+## controle o mapa fica no Start, com a pausa) e para o jogo enquanto está
+## aberta. O mesmo botão, ou o de pausa, fecha.
 ## O botão de pausa abre a mesma tela como pausa (pedido de Marcelo em
 ## 2026-11-08, "redesenhar o menu para caber junto na tela de pause com o
 ## mapa"): o mapa à esquerda e, no painel da direita, o título "Pausa", o modo

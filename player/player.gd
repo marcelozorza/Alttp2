@@ -578,24 +578,38 @@ func _recharge_tools() -> void:
 	_jump_charges.recharge(now, GameMath.ticks(jump_recharge_time))
 
 
-## Cada ferramenta responde ao seu botão. No ar, só a espada funciona.
+## Cada botão de item usa o item que o menu de itens pôs nele (ver
+## progression/loadout.gd). No ar, só a espada funciona.
 func _use_tools() -> void:
 	if is_airborne():
 		return
-	if Input.is_action_just_pressed("use_fire") and has_tool(Item.Id.FIRE):
-		_shoot_fire()
-	if Input.is_action_just_pressed("use_bomb") and has_tool(Item.Id.BOMB):
-		_place_bomb()
-	if Input.is_action_just_pressed("jump") and has_tool(Item.Id.SPRING):
-		if jump_charges > 0:
-			if _jump_charges.left(jump_charges) <= 0:
-				return
-			_jump_charges.spend(Clock.tick)
-		var strong := has_tool(Item.Id.STRONG_SPRING)
-		_air_height = strong_jump_height if strong else jump_height
-		_air_time = strong_jump_time if strong else jump_time
-		_z_velocity = 4.0 * _air_height / _air_time
-		Sfx.play(&"jump_strong" if strong else &"jump")
+	for action: StringName in Loadout.SLOTS:
+		if Input.is_action_just_pressed(action):
+			_use_item(Loadout.item_for(action))
+
+
+func _use_item(id: int) -> void:
+	if id == Item.Id.NONE or not has_tool(id):
+		return
+	match id:
+		Item.Id.FIRE:
+			_shoot_fire()
+		Item.Id.BOMB:
+			_place_bomb()
+		Item.Id.SPRING:
+			_jump()
+
+
+func _jump() -> void:
+	if jump_charges > 0:
+		if _jump_charges.left(jump_charges) <= 0:
+			return
+		_jump_charges.spend(Clock.tick)
+	var strong := has_tool(Item.Id.STRONG_SPRING)
+	_air_height = strong_jump_height if strong else jump_height
+	_air_time = strong_jump_time if strong else jump_time
+	_z_velocity = 4.0 * _air_height / _air_time
+	Sfx.play(&"jump_strong" if strong else &"jump")
 
 
 ## Botão de ferramenta apertado sem carga: toca o som de batida na parede e
