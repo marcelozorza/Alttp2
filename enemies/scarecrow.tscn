@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/scarecrow.gd" id="1_script"]
+[ext_resource type="Script" path="res://enemies/boss_frames.gd" id="2_frames"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_walk.svg" id="10_shell_walk"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_walk_step.svg" id="11_shell_walk_step"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_slam_windup.svg" id="12_shell_slam_windup"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_slam.svg" id="13_shell_slam"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_charge_windup.svg" id="14_shell_charge_windup"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_charge.svg" id="15_shell_charge"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_charge_step.svg" id="16_shell_charge_step"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_shell_recover.svg" id="17_shell_recover"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_walk.svg" id="18_core_walk"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_walk_step.svg" id="19_core_walk_step"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_slam_windup.svg" id="20_core_slam_windup"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_slam.svg" id="21_core_slam"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_charge_windup.svg" id="22_core_charge_windup"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_charge.svg" id="23_core_charge"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_charge_step.svg" id="24_core_charge_step"]
+[ext_resource type="Texture2D" path="res://art/scarecrow_core_recover.svg" id="25_core_recover"]
+
+[sub_resource type="Resource" id="BossFrames_shell"]
+script = ExtResource("2_frames")
+walk_frames = Array[Texture2D]([ExtResource("10_shell_walk"), ExtResource("11_shell_walk_step")])
+slam_windup_frame = ExtResource("12_shell_slam_windup")
+slam_frame = ExtResource("13_shell_slam")
+charge_windup_frame = ExtResource("14_shell_charge_windup")
+charge_frames = Array[Texture2D]([ExtResource("15_shell_charge"), ExtResource("16_shell_charge_step")])
+recover_frame = ExtResource("17_shell_recover")
+
+[sub_resource type="Resource" id="BossFrames_core"]
+script = ExtResource("2_frames")
+walk_frames = Array[Texture2D]([ExtResource("18_core_walk"), ExtResource("19_core_walk_step")])
+slam_windup_frame = ExtResource("20_core_slam_windup")
+slam_frame = ExtResource("21_core_slam")
+charge_windup_frame = ExtResource("22_core_charge_windup")
+charge_frames = Array[Texture2D]([ExtResource("23_core_charge"), ExtResource("24_core_charge_step")])
+recover_frame = ExtResource("25_core_recover")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(40, 20)
+
+[node name="Scarecrow" type="CharacterBody2D"]
+motion_mode = 1
+script = ExtResource("1_script")
+mass = 8.0
+restitution = 0.3
+friction = 1800.0
+max_health = 14
+shell_regrow_time = 5.0
+sword_factor = 1
+fire_factor = 0
+strong_fire_factor = 0
+blast_factor = 2
+walk_speed = 60.0
+approach_time = 1.6
+slam_windup_time = 0.9
+slam_recover_time = 1.4
+charge_windup_time = 0.7
+charge_speed = 400.0
+charge_time = 0.5
+charge_recover_time = 1.2
+charge_damage = 2
+shell_frames = SubResource("BossFrames_shell")
+core_frames = SubResource("BossFrames_core")
+cycle_damage = 4
+
+[node name="Base" type="CollisionShape2D" parent="."]
+position = Vector2(0, -10)
+shape = SubResource("RectangleShape2D_base")

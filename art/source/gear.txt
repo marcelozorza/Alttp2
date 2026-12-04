@@ -1,0 +1,33 @@
+# Engrenagem de madeira na face da parede do moinho.
+paleta
+a #1e181e
+b #8a5a3c
+c #b9824e
+d #ddb277
+e #5c4232
+f #3a3750
+pixels
+.........abbba..........
+.........abbbba.........
+....aaa.abbbbba..aaa....
+...abbbaaccccccaabbba...
+..abbbbcddddddcccbbbba..
+..abbbcdddddeddcccbbba..
+..abbcddddddddddcccbba..
+...acddddddddddddccca...
+...addddddbbbbddddccaa..
+.aacdddddbbbbbbdddcccbaa
+abbcddddbbbffbbbddcccbbb
+bbbcddddbbffffbbddcccbbb
+bbbcdeddbbffffbbddcecbbb
+bbbcddddbbbffbbbddcccbbb
+aabccddddbbbbbbddccccbaa
+..aaccddddbbbbddccccaa..
+...acccddddddddccccca...
+..abbcccddddddcccccbba..
+..abbbccccccccccccbbba..
+..abbbbccccceccccbbbba..
+...abbbaaccccccaabbba...
+....aaa.abbbbbba.aaa....
+.........abbbba.........
+.........abbbba.........

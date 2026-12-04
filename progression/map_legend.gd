@@ -39,6 +39,8 @@ const BOSSES := {
 	"&": preload("res://enemies/sentinel.tscn"),
 	"%": preload("res://enemies/elder_guardian.tscn"),
 	"$": preload("res://enemies/colossus.tscn"),
+	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
+	"Ψ": preload("res://enemies/scarecrow.tscn"),
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

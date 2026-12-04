@@ -12,6 +12,9 @@ extends RefCounted
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
 ##   cantos, musgo e ossos.
+## - Moinho: a dungeon 5, o moinho dos ventos, de tábuas de assoalho e pedra
+##   clara, com engrenagens e janelas de céu nas paredes, sacos de farinha e
+##   farinha espalhada pelo chão.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
@@ -41,6 +44,10 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const GEAR := preload("res://art/gear.svg")
+const SKY_WINDOW := preload("res://art/sky_window.svg")
+const FLOUR_SACK := preload("res://art/flour_sack.svg")
+const FLOUR_DUST := preload("res://art/flour_dust.svg")
 ## Fundo do buraco, igual em todos os temas.
 const HOLE := preload("res://art/hole.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
@@ -101,11 +108,14 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return ice()
 		3:
 			return moss()
+		5, -9:
+			return windmill()
 		_:
 			return stone()
 
 
-## Tema pelo nome usado nos dados: "stone", "castle", "ice" ou "moss".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss" ou
+## "windmill".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -114,6 +124,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return ice()
 		"moss":
 			return moss()
+		"windmill":
+			return windmill()
 		_:
 			return stone()
 
@@ -167,6 +179,26 @@ static func moss() -> DungeonTheme:
 	theme.overlay = MOSS_PATCH
 	theme.overlay_chance = 12
 	theme.cobweb = COBWEB
+	return theme
+
+
+## Moinho dos ventos, a dungeon 5 (2026-12-04): tábuas de assoalho, parede de
+## pedra clara com viga de madeira, lampiões, engrenagens e janelas de céu
+## na parede, sacos de farinha e farinha no chão.
+static func windmill() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "windmill"
+	theme.load_tiles("_windmill")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 8
+	theme.hangings.assign([GEAR, SKY_WINDOW])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([FLOUR_SACK])
+	theme.floor_prop_chance = 9
+	theme.overlay = FLOUR_DUST
+	theme.overlay_chance = 8
 	return theme
 
 

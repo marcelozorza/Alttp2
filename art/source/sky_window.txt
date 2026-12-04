@@ -1,0 +1,30 @@
+# Janela de céu na face da parede do moinho.
+paleta
+a #1e181e
+b #8a5a3c
+c #3b7bdc
+d #b9824e
+e #6cc3f2
+f #ffffff
+g #c6efff
+pixels
+aaaaaaaaaaaaaaaaaaaaaa
+abbbbbbbbbbbbbbbbbbbba
+abccccccccddccccccccba
+abccccccccddccccccccba
+abccccccccddccccccccba
+abccccccccddccccccccba
+abccccccccddccccccccba
+abeeeeeeeeddeeeeeeeeba
+abeeeeeeeeddffeeeeeeba
+abddddddddddddddddddba
+abddddddddddddddddddba
+abeeggggffddfggggeeeba
+abeegggggfddggggggeeba
+abeeegggggddggggggeeba
+abeeeeeeeeddeggggeeeba
+abeeeeeeeeddeeeeeeeeba
+abeeeeeeeeddeeeeeeeeba
+abeeeeeeeeddeeeeeeeeba
+abbbbbbbbbbbbbbbbbbbba
+aaaaaaaaaaaaaaaaaaaaaa

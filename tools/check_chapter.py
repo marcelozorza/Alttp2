@@ -137,12 +137,12 @@ def parse(path):
     items_block = re.search(r"const ITEMS := \{(.*?)\n\}", text, re.S).group(1)
     items = dict(re.findall(r'"(\w)": Item\.Id\.(\w+)', items_block))
     goal = re.search(r'const GOAL := "(.)"', text).group(1)
-    goal_tools = re.search(r"const GOAL_TOOLS := \[(.*?)\]", text).group(1)
+    goal_tools = re.search(r"const GOAL_TOOLS := \[(.*?)\]", text, re.S).group(1)
     goal_mask = 0
     for name in re.findall(r"Item\.Id\.(\w+)", goal_tools):
         goal_mask |= bit(name)
     starting = 0
-    found = re.search(r"const STARTING_TOOLS := \[(.*?)\]", text)
+    found = re.search(r"const STARTING_TOOLS := \[(.*?)\]", text, re.S)
     if found:
         for name in re.findall(r"Item\.Id\.(\w+)", found.group(1)):
             starting |= bit(name)
