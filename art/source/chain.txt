@@ -1,37 +1,39 @@
-# Corrente pendurada na face da parede, com a argola.
+# Corrente pendurada na face da parede do canil: a chapa presa na pedra,
+# elos de frente e de lado e a argola embaixo, com um ponto de ferrugem.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
 paleta
 a #1e181e
-b #a9aac2
-c #55526f
-d #d6d8e6
-e #7c7b99
+b #d6d8e6
+c #a9aac2
+d #7c7b99
+e #55526f
 f #c85a1e
 pixels
-..abbbba..
-..acccca..
-..adeeea..
-..aeaaea..
-..aeaaea..
-..aeaaea..
-..aebcea..
-...acca...
-...acca...
-...acca...
-..adeeea..
-..aeaaea..
-..aeaaea..
-..aeaaea..
-..aebcea..
-...acca...
-...acca...
-...acca...
-..adeeea..
-..aeaaea..
-.aaeaaeaa.
-abbbbbbbba
-aeaeeeeaea
-aeaaaaaaea
-aea....aea
-aea...afea
-aeaaaaaaea
-aeeeeeeeea
+..aaaaaa..
+..abccda..
+..addeea..
+..aaaaaa..
+.abcaacea.
+.acaceaea.
+.acaceaea.
+.adeaaeea.
+..aeeeea..
+...aaaa...
+...acea...
+...aaaa...
+..abbcda..
+.abcaacea.
+.acaceaea.
+.acaceaea.
+.adeaaeea.
+..aeeeea..
+...aaaa...
+...acea...
+..aaaaaa..
+.abbccdda.
+abcaaaadea
+aca....aea
+aca....aea
+adeaaaaafa
+.adeeeeeea
+..aaaaaa..

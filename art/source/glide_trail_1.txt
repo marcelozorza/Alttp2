@@ -1,10 +1,12 @@
-# Sopro do rastro do voo planado, quadro 1. Gerado por tools/art/fusion.py.
+# Sopro do rastro do voo planado, quadro 1: nuvenzinha de vento.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
 paleta
-w #f4f1ea
-c #c6efff
+a #ffffff
+b #c6efff
+c #6cc3f2
 pixels
-..wwww....
-.wccccww..
-wcc..cccw.
-.ww...cw..
-......w...
+...aa.....
+.aabbaa...
+abbccbba..
+.ccc.ccc..
+..........
