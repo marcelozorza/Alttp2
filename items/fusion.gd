@@ -27,7 +27,9 @@ extends Node2D
 ## - Voo planado (orelhas + ventarola): o Giorgino dispara em linha reta na
 ##   direção da frente, flutuando, a GLIDE_SPEED, por até GLIDE_REACH ou até
 ##   bater em algo sólido. Sobre o abismo, só ele não cai
-##   (world/hole_field.gd). Se termina sobre um buraco, cai.
+##   (world/hole_field.gd). Se termina sobre um buraco, cai. Depois de passar
+##   por cima de um buraco ou abismo, pousa no centro da primeira casa firme,
+##   para a volta de uma plataforma no meio do abismo não passar dela.
 ##
 ## O nó nasce como filho do personagem com a coleira, no primeiro aperto, e
 ## desenha o fogo e o rastro do voo. A lógica fica toda aqui, e player.gd só
@@ -101,6 +103,8 @@ var _direction := Vector2.DOWN
 var _flame_actions: Array[StringName] = []
 var _cone := ConvexPolygonShape2D.new()
 var _traveled := 0.0
+## Se o voo planado já passou por cima de um buraco ou abismo.
+var _crossed := false
 var _lift := 0.0
 ## Posições recentes do voo, no mundo, para o rastro.
 var _trail: Array[Vector2] = []
@@ -312,6 +316,7 @@ func _start_glide(player: Player) -> void:
 	_start_tick = Clock.tick
 	_direction = player.facing
 	_traveled = 0.0
+	_crossed = false
 	_trail.clear()
 	player.floating_sources += 1
 	Sfx.play(&"glide")
@@ -440,8 +445,22 @@ func _update_glide(player: Player, delta: float) -> void:
 		_trail.append(player.global_position)
 		if _trail.size() > GLIDE_TRAIL_LENGTH:
 			_trail.pop_front()
-	if collision or _traveled >= reach:
+	if collision or _traveled >= reach or _over_landing(player):
 		_land(player)
+
+
+## Depois de cruzar um buraco, chegou ao centro da primeira casa firme: a
+## casa dos pés e a meia casa para trás estão fora do buraco.
+func _over_landing(player: Player) -> bool:
+	var holes := get_tree().get_first_node_in_group(HoleField.GROUP) as HoleField
+	if not holes:
+		return false
+	var point := player.global_position
+	if holes.is_hole(point):
+		_crossed = true
+		return false
+	var behind := point - _direction * (ChapterMap.TILE * 0.5 - 1.0)
+	return _crossed and not holes.is_hole(behind)
 
 
 ## Sobre um buraco, com a casa seguinte firme: vale seguir até ela.

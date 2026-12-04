@@ -256,17 +256,28 @@ func _check_glide() -> void:
 	)
 
 
-## A ponte quebrada (1,2): de (29, 27) para o norte até (29, 21), e de
-## (28, 21) para o oeste até (21, 21). A passarela (3,2): de (68, 27) para o
+## A ponte quebrada (1,2): de (29, 27) para o norte até (29, 22), e de
+## (28, 21) para o oeste até (22, 21), a primeira casa firme depois do
+## abismo, e a volta dos dois. A volta do coração H, de (37, 21) para o oeste,
+## pousa em (31, 21), na plataforma do meio. A passarela (3,2): de (68, 27) para o
 ## oeste até (61, 27), e de (61, 21) para o leste, dez casas de abismo.
 func _check_bridges() -> void:
 	await _go(Vector2i(29, 27), Vector2.UP)
 	var health := _player.health
 	await _glide()
-	_expect("ponte quebrada: o voo para o norte chega à plataforma", _cell() == Vector2i(29, 21))
+	_expect("ponte quebrada: o voo para o norte chega à plataforma", _cell() == Vector2i(29, 22))
 	await _go(Vector2i(28, 21), Vector2.LEFT)
 	await _glide()
-	_expect("ponte quebrada: o voo para o oeste chega à saída", _cell() == Vector2i(21, 21))
+	_expect("ponte quebrada: o voo para o oeste chega à saída", _cell() == Vector2i(22, 21))
+	await _go(Vector2i(22, 21), Vector2.RIGHT)
+	await _glide()
+	_expect(
+		"ponte quebrada: o voo de volta para o leste para na plataforma",
+		_cell() == Vector2i(28, 21)
+	)
+	await _go(Vector2i(37, 21), Vector2.LEFT)
+	await _glide()
+	_expect("ponte quebrada: a volta do coração para na plataforma", _cell() == Vector2i(31, 21))
 	await _go(Vector2i(68, 27), Vector2.LEFT)
 	await _glide()
 	_expect("passarela: o voo para o oeste chega à coluna", _cell() == Vector2i(61, 27))
