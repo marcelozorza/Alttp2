@@ -227,6 +227,10 @@ var on_ice := false
 
 ## Última ferramenta pedida sem carga e o tick do pedido. O HUD lê.
 var denied_tool := -1
+## Quantas coisas mantêm o Giorgino acima do chão sem pular: as orelhas de
+## voo enquanto o ritmo dura, a guia retrátil enquanto puxa. O buraco só
+## derruba quem não está flutuando (is_floating).
+var floating_sources := 0
 var denied_tick := -1000
 
 var _state := State.WALK
@@ -606,6 +610,11 @@ func _use_item(id: int) -> void:
 			_flap_ears()
 		Item.Id.LEASH:
 			_throw_leash()
+
+
+## No ar por pulo, levitação ou puxão da guia: passa por cima de buracos.
+func is_floating() -> bool:
+	return floating_sources > 0 or is_airborne()
 
 
 ## Osso bumerangue (items/boomerang.gd). A preencher.
