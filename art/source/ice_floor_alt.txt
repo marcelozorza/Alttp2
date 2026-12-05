@@ -1,0 +1,42 @@
+# Gelo liso do chão, a outra casa do tabuleiro: reflexo curto e um risco
+# fundo, sem cristais.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #9dbbe1
+b #ffffff
+c #b4cdec
+d #cfe0f4
+e #86a9d6
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaabcaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaadcaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaadcaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaadcaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaadcaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaadcaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaadcaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaeaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaeaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaeaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaeaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaeaaaaaaaaaaaacaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaacaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

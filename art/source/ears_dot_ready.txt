@@ -1,0 +1,17 @@
+# Indicador de ritmo das orelhas de voo: ready.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #7c7b99
+b #fff1a8
+c #f7c53a
+d #ffffff
+e #d99a1c
+pixels
+..aaaa..
+.abbcca.
+abdcccca
+abccccca
+acccccea
+acccceea
+.acceea.
+..aaaa..

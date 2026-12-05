@@ -1,31 +1,36 @@
-# Braseiro de ferro com brasas, no chão do castelo. tools/art/keep.py.
+# Braseiro de ferro com brasas, no chão do castelo final. tools/art/keep.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
 b #c85a1e
 c #f08c2e
 d #f7c53a
-e #fff1a8
-f #55526f
+e #a9aac2
+f #fff1a8
 g #7c7b99
 h #3a3750
+i #55526f
+j #d99a1c
+k #b87a18
+l #262335
 pixels
-......aaaaaa......
-.....abbbbbba.....
-....abbccccbba....
-...abbccdcccbba...
-.aaabbccccecbbaaa.
-afggggggggggggggfa
-affffffffffffffffa
-.ahhhhhhhhhhhhhha.
-.ahhhhhhhhhhhhhha.
-..ahhhhhhhhhhhha..
-..ahhhhhhhhhhha...
-...ahhhhhhhhhha...
-....ahaahhaaha....
-...aha.ahha.aha...
-...aha.ahha.aha...
-..aha..ahha..aha..
-..aha..ahha..aha..
-.aha...ahha...aha.
-.aha....aa....aha.
-..a............a..
+........a.aaa.....
+.......aaaabaa....
+......aababbaa....
+.....aabbbbcbaa...
+..aaaabbbcccbaaa..
+.aaaaabbcddccbaaa.
+aaeebbdbbfbbcbeeaa
+aaggggggggggggggaa
+.aahiihhhhhhhhhaa.
+.aajjjkkkkkkkkkaa.
+..aahhhhhhhhhhaa..
+..aahhhhhhhhhaa...
+...aallllllllaa...
+...aaiaagiaahaa...
+..aaiaaaiiaaahaa..
+..aaiaaaiiaaahaa..
+.aaiaaaaiiaaaahaa.
+..aaa..aaaa..aaa..
+...a....aa....a...
+..................

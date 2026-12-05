@@ -1,8 +1,41 @@
 # Chão mais alto da mina, variação 2.
-# Troca de paleta de higher_floor_alt, por tools/art/mine.py.
 paleta
-b #7c7b99
+a #e8c98e
+b #f3dfa6
+c #f9ecc4
 d #a9aac2
-c #a9aac2
-a #d6d8e6
-usa higher_floor_alt
+e #7c7b99
+f #55526f
+pixels
+abbbbbbbbbbbbbbbbbbbbbabbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbababbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbaabbbbbbbbbbbbbbbbbbbbcbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbcbbbabbbbbbbbbbbbbdebbbbbbba
+bbbbbbbabbbbaabbabbbbbbabbbbbbbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbbbbbba
+bbaabbbbbbbbbbbbbbbbbbbabbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbabbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbcba
+bbbbbbbbbbbabbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbcbbbbbbbbabbcbbbbbbbbbb
+babbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbabababbbbbbbbbbbbbbbbbbb
+bbbabbbababababbbbbbbbbbbbbbbbba
+bbbbbbabababababbbbbbbbbbbbbbbbb
+bbbbbababababacbbbbbbbbbbbbbbbba
+bbbbbbabababababbbbbbbbbbbbbbbbb
+bbbbbbbabababbbbbbbbbbbbbddebbba
+bbbbbbbbbbbbbbbcbbbbbbbbbeefabbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbaaabba
+bbbbbbbbbbbbbbbabbbbbbbbbbbbbbbb
+bbbbbbbbdebbbbbbbbbbbbbbbbbbbbba
+bbbbbbabbabbbbbbbbbbbbcbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbabbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+babababababababababababababababa

@@ -1,58 +1,64 @@
 # Coluna branca da torre suspensa, encostada na parede.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
-b #6cc3f2
-c #3b7bdc
-d #a9aac2
-e #f4f1ea
-f #d6d8e6
-g #7c7b99
+b #ffffff
+c #f4f1ea
+d #bfc0d4
+e #a9aac2
+f #9a9ab5
+g #d6d8e6
+h #6cc3f2
+i #3b7bdc
+j #27409a
+k #8b8aa8
 pixels
-abbbbbbbbbbbbbbbbbba
-acccccccccccccccccca
-acccccccccccccccccca
-acccccccccccccccccca
-acccccccccccccccccca
-.aaddddddddddddddaa.
-..adddddddddddddda..
-...aeffffffffffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aefdffdffdffga...
-...aeffffffffffga...
-..adddddddddddddda..
-.aaddddddddddddddaa.
-abbbbbbbbbbbbbbbbbba
-acccccccccccccccccca
-acccccccccccccccccca
-acccccccccccccccccca
-acccccccccccccccccca
+.aaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaa
+aabbbbbbbbbbcccccdaa
+aaccccccccccccccceaa
+aaffffffffffffffffaa
+aagccbbbccggdeefffaa
+aagccbbbccggdeefffaa
+aaeeeeeeeeeeeeeeeeaa
+aaahhhhhhhiiiiiiiaaa
+.aaiiiiiiiiiijjjjaa.
+.aaaeeeeeeeeffffaaa.
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+..aagcgbbdgdffffaa..
+.aaagcgbbdgdffffaaa.
+.aahhhhhhhiiiiiiiaa.
+aaaiiiiiiiiiijjjjaaa
+aabbbbbbbbggdeefffaa
+aagccbbbccggdeefffaa
+aaeeeeeeeeeeffffffaa
+aakkkkkkkkkkkkkkkkaa
+aaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaa.

@@ -1,27 +1,40 @@
-"""Desenhos do Castelo final, a dungeon 8 (2026-12-04).
+"""Tema "keep" do Castelo final, a dungeon 8 (2026-12-04, acabamento de GBA
+em 2026-12-05).
 
-Tema "keep": pedra cinza-chumbo e vermelho-escuro. Os tiles são os de pedra
-com a paleta do castelo, por linhas "usa" (chão de laje chumbo escura, chão
-alto e mais alto em chumbo claro, parede de tijolo chumbo com as juntas e o
-topo cor de vinho e o friso vermelho, e a face do buraco). A parede rachada e
-a de tábua saem do mesmo tijolo. Adornos: o estandarte vinho com a coroa
-dourada e o escudo com as espadas cruzadas na face da parede, e a armadura
-vazia de pé e o braseiro de ferro no chão.
+Fortaleza de ferro, o lugar mais sombrio do jogo e o avesso do castelo da
+dungeon 1 (mármore claro e lilás): pedra quase negra, frisos de ferro com
+rebites e um toque discreto de dourado, vinho nos estandartes e no veio do
+chão. As cores ficam no formato de dungeon.THEMES e as paredes, a parede
+rachada e a de tábua saem das funções de tools/art/dungeon.py, o mesmo
+acabamento das outras dungeons. Folhas de referência do Magnific, só como
+guia: /mnt/project-files/dungeons-gba/magnific/keep/.
 
-O chefe, o Rei de Ferro (enemies/iron_king.gd), de frente, em dois
-conjuntos de quadros, como o chefe comum (enemies/boss_frames.gd): com a
-armadura de ferro, de elmo fechado com a coroa e o martelo de guerra, e sem
-ela, de túnica vinho, barba branca e as placas partidas nos ombros. Quadros
-de cada conjunto: em pé e o passo, o aviso da pancada (martelo no alto), a
-pancada (martelo no chão), o aviso da investida (agachado), a investida e o
-passo dela, e a recuperação (cabeça baixa).
+Os três planos de luz valem como em todo tema: o chão de lajes cinza-chumbo
+é o plano mais claro (e claro o bastante para o Rei de Ferro, de armadura
+cinza com contorno de tinta, e o Giorgino, branco, destacarem dele), a face
+de tijolo quase preto fica um degrau abaixo e o topo é o mais escuro. A
+quina entre o topo e a face é uma cinta de ferro com rebites e, a cada casa,
+uma presilha dourada. O chão é de lajes irregulares, várias por casa, como
+um calçamento de fortaleza; na variação, uma laje tem um veio vinho. Os
+chãos alto e mais alto são a pedra quente de sempre (dungeon.HIGH e
+HIGHER), na mesma forma de laje, para a leitura de altura ser a das outras
+dungeons. A face do buraco troca de paleta com "usa".
+
+Adornos, no mesmo tamanho e nome de antes, com contorno de tinta de 2 pixels
+dentro do quadro: o estandarte vinho com a coroa dourada e o escudo de ferro
+com as espadas cruzadas na face da parede, e a armadura vazia de guarda (com
+a espada de ponta no chão) e o braseiro de ferro de três pés no chão.
+
+O chefe, o Rei de Ferro, vem de tools/art/gba_iron_king.py. Este arquivo NÃO
+grava os quadros iron_king_*: a função king(), mais abaixo, fica só como
+referência do desenho provisório.
 
 Uso, da raiz: python3 tools/art/keep.py && python3 tools/pixel_svg.py
 """
 
+import dungeon
 from canvas import SOURCE, Canvas
-from retheme import remap
-from dungeon import boarded_wall, cracked_wall
+from dungeon import HIGH, HIGHER, T, boarded_wall, cracked_wall, pit, scratch, slab, wall_face, wall_side, wall_top
 
 INK = "#1e181e"
 BLACK = "#0e0b0d"
@@ -35,58 +48,293 @@ S0, S1, S2, S3, S4, S5, S6, S7 = (
     "#a9aac2",
     "#d6d8e6",
 )
+M0, M1, M2, M3, M4 = "#2f2c42", "#433f5a", "#615e7c", "#6d6a89", "#9a9ab5"
 E0, E1, E2, E3 = "#3b2530", "#5c4232", "#8a5a3c", "#b9824e"
 R0, R1, R2, R3 = "#5e1830", "#9c2338", "#d83a3f", "#f0705c"
+RM0, RM1 = "#7c1d34", "#ba2e3b"
 Y0, Y1, Y2 = "#d99a1c", "#f7c53a", "#fff1a8"
+YM0 = "#b87a18"
 O0, O1 = "#c85a1e", "#f08c2e"
 SKIN, SKIN_DARK = "#f9cfd0", "#e49aa4"
 FUR0, FUR1, FUR, WHITE = "#8d8798", "#c7c1cf", "#f4f1ea", "#ffffff"
 
 THEME = "_keep"
-# Tons da parede no formato de tools/art/dungeon.py (acabamento de GBA):
-# tijolo (base, alternado, luz, junta, sombra) e a pedra da quina.
+# Chão de laje cinza-chumbo: sombra, base, luz, junta e brilho da quina.
+FLOOR = (M1, S3, M2, E0, M3)
+
+
+def iron_band(c):
+    """Cinta de ferro na quina: rebites a cada 8 pixels e, uma vez por casa,
+    a presilha dourada sobre a emenda dos blocos."""
+    for x in (8, 13, 24, 29):
+        c.px(x, 1, S7)
+        c.px(x + 1, 1, S4)
+        c.px(x, 2, S1)
+        c.px(x + 1, 2, S1)
+    # Presilha dourada de 4 pixels, com luz no alto e à esquerda.
+    c.rect(2, 0, 4, 4, YM0)
+    c.rect(2, 0, 3, 1, Y1)
+    c.rect(2, 1, 1, 2, Y0)
+    c.px(3, 1, Y2)
+    c.rect(2, 3, 4, 1, E1)
+
+
 PARTS = {
-    "face": {"base": S3, "alt": S2, "light": S4, "joint": R0, "shade": S2},
-    "cap": (S5, S4, S3, R0),
-}
-
-# Troca de paleta dos tiles de pedra: as mesmas letras de cada tile de pedra
-# (art/source/floor.txt etc.), com as cores do castelo.
-TILES = {
-    "floor": ("Chão do castelo, variação 1: laje chumbo escura.", {"a": S3, "b": S1, "c": S2}),
-    "floor_alt": ("Chão do castelo, variação 2.", {"a": S3, "b": S1, "c": S2}),
-    "high_floor": ("Chão alto do castelo, variação 1: chumbo claro.", {"a": S6, "b": S3, "c": S4}),
-    "high_floor_alt": ("Chão alto do castelo, variação 2.", {"a": S6, "b": S3, "c": S4}),
-    "higher_floor": ("Chão mais alto do castelo, variação 1.", {"a": S7, "b": S4, "c": S6}),
-    "higher_floor_alt": ("Chão mais alto do castelo, variação 2.", {"a": S7, "b": S4, "c": S6}),
-    "wall": ("Topo da parede do castelo: vinho escuro.", {"a": R0, "b": E0}),
-    "wall_face": (
-        "Face de frente da parede do castelo. Os 24 pixels de baixo são a face.",
-        {"a": R0, "b": E0, "c": R1, "d": S4, "e": S3, "f": INK},
-    ),
-    "wall_side": (
-        "Face lateral da parede do castelo. Os 24 pixels da direita são a face.",
-        {"a": R0, "b": R1, "c": S4, "d": S3, "e": INK, "f": E0},
-    ),
-    "hole_face": (
-        "Buraco do castelo com chão ao norte: beira e a face de pedra chumbo.",
-        {"g": S4, "o": INK, "c": S3, "b": S2, "a": S1, "s": S0, "k": BLACK, "d": S0},
-    ),
+    "floor": FLOOR,
+    "top": (S0, S1),
+    "face": {"base": M0, "alt": S1, "light": S2, "joint": BLACK, "shade": S1},
+    "cap": (S6, S4, S3, BLACK),
+    "decorate": iron_band,
 }
 
 
-def write_tiles():
-    for name, (comment, palette) in TILES.items():
-        if name != "hole_face":
-            # As cores do tema viram uma rampa pela claridade (tools/art/retheme.py),
-            # porque as letras dos tiles de pedra mudam quando eles são redesenhados.
-            palette = remap(name, list(palette.values()))
-        lines = ["# " + comment, "# Troca de paleta de %s, por tools/art/keep.py." % name]
-        lines.append("paleta")
-        lines += ["%s %s" % (key, color) for key, color in palette.items()]
-        lines.append("usa " + name)
-        (SOURCE / (name + THEME + ".txt")).write_text("\n".join(lines) + "\n", encoding="utf-8")
+# Lajes de cada variação: por fiada, a altura e as larguras das lajes, e a
+# laje (fiada, ordem) de pedra mais clara. As emendas de uma fiada não caem
+# sobre as da outra, e as duas variações não repetem a mesma grade.
+LAYOUTS = (
+    (((32, (32,)),), None),
+    (((14, (32,)), (18, (19, 13))), (1, 1)),
+)
 
+
+def flagstones(tones, alt):
+    """Calçamento de fortaleza com o volume de almofada de dungeon.slab: uma
+    laje grande na casa comum e três desiguais na alternada, uma delas de
+    pedra um tom mais clara. Furinhos, riscos e uma quina lascada quebram a
+    repetição. Lajes miúdas em toda casa, de quatro ou cinco por casa, liam
+    como parede de tijolo no jogo, e um veio vinho repetido a cada duas casas
+    virava estampa: o vinho do chão fica nas juntas, num tom só, e no
+    tapete."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    rows, pale = LAYOUTS[alt]
+    y = 0
+    for r, (h, widths) in enumerate(rows):
+        x = 0
+        for i, w in enumerate(widths):
+            if (r, i) == pale:
+                c.rect(x, y, w, h, light)
+                slab(c, x, y, w, h, (base, light, shine, joint, shine))
+            else:
+                slab(c, x, y, w, h, tones)
+            x += w
+        y += h
+    if alt:
+        pit(c, 4, 6, joint, shine)
+        pit(c, 24, 23, dark, shine, True)
+        scratch(c, 9, 27, 4, dark)
+        scratch(c, 21, 7, 3, base)
+    else:
+        pit(c, 6, 7, dark, shine, True)
+        pit(c, 26, 26, joint, shine)
+        scratch(c, 15, 27, 3, dark)
+        dungeon.chip(c, 30, 30, tones)
+    return c
+
+
+def keep_cracked():
+    """Parede rachada: a de dungeon.py, com a beira da rachadura redesenhada
+    num cinza mais claro, porque a luz do tijolo quase preto não se lia."""
+    c = cracked_wall(THEME, PARTS)
+    edge = S4
+    main = [(15, 2), (13, 8), (17, 13), (14, 19), (18, 24), (16, 29)]
+    branches = [((13, 8), (7, 11)), ((17, 13), (24, 15)), ((14, 19), (8, 23)), ((18, 24), (25, 27))]
+    for (xa, ya), (xb, yb) in zip(main, main[1:]):
+        c.line(xa - 1, ya, xb - 1, yb, edge)
+    for (xa, ya), (xb, yb) in branches:
+        c.line(xa, ya - 1, xb, yb - 1, edge)
+    for (xa, ya), (xb, yb) in zip(main, main[1:]):
+        c.line(xa, ya, xb, yb, BLACK)
+        c.line(xa + 1, ya, xb + 1, yb, BLACK)
+    for (xa, ya), (xb, yb) in branches:
+        c.line(xa, ya, xb, yb, BLACK)
+    return c
+
+
+def hole_face():
+    """Face do buraco: a beira da laje e a pedra escura descendo ao fundo."""
+    colors = {"g": M2, "o": INK, "c": M1, "b": M0, "a": S1, "s": S0, "k": BLACK, "d": S0}
+    lines = ["# Buraco do castelo final com chão ao norte: beira da laje e a pedra escura.", "# Troca de paleta de hole_face, por tools/art/keep.py.", "paleta"]
+    lines += ["%s %s" % kv for kv in colors.items()]
+    lines.append("usa hole_face")
+    (SOURCE / ("hole_face" + THEME + ".txt")).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def ink2(c):
+    """Contorno de tinta de 2 pixels por fora do desenho, dentro do quadro."""
+    c.outline(INK)
+    c.outline(INK)
+    return c
+
+
+def banner():
+    """Estandarte vinho, 18 por 30: a vara de ferro com as pontas douradas,
+    o pano com a dobra de luz à esquerda e a sombra à direita, a barra
+    dourada, a coroa e a ponta em rabo de andorinha."""
+    c = Canvas(18, 30)
+    # Vara.
+    c.rect(2, 2, 14, 2, S3)
+    c.rect(2, 2, 14, 1, S6)
+    c.rect(2, 2, 2, 2, Y1)
+    c.rect(14, 2, 2, 2, YM0)
+    c.px(2, 2, Y2)
+    # Pano.
+    c.rect(4, 4, 10, 18, R1)
+    c.poly([(4, 21), (8, 21), (4, 26)], R1)
+    c.poly([(9, 21), (13, 21), (13, 26)], R1)
+    c.rect(4, 4, 2, 18, RM1)
+    c.rect(4, 22, 1, 4, RM1)
+    c.rect(12, 4, 2, 18, R0)
+    c.rect(12, 22, 1, 3, R0)
+    c.rect(11, 6, 1, 14, RM0)
+    # Debrum dourado em cima e embaixo.
+    c.rect(4, 4, 10, 1, Y0)
+    c.rect(4, 19, 10, 1, Y0)
+    c.rect(4, 19, 2, 1, Y1)
+    # Coroa: três pontas, a faixa e a pedra no meio.
+    for x in (6, 8, 10):
+        c.px(x, 8, Y1)
+    c.px(8, 7, Y2)
+    c.rect(6, 9, 5, 3, Y1)
+    c.rect(6, 9, 1, 3, Y2)
+    c.rect(10, 9, 1, 3, Y0)
+    c.rect(6, 12, 5, 1, YM0)
+    c.px(8, 10, R2)
+    # Fio dourado abaixo da coroa.
+    c.rect(7, 15, 3, 1, Y0)
+    return ink2(c)
+
+
+def shield():
+    """Escudo de ferro, 26 por 25, sobre duas espadas cruzadas: o aro claro,
+    o campo vinho partido pela cruz de ferro, o umbo e a luz no alto à
+    esquerda. Os punhos das espadas ficam no alto, as pontas embaixo."""
+    c = Canvas(26, 25)
+    # Lâminas: fio claro e costas escuras.
+    for i in range(16):
+        c.px(5 + i, 5 + i, S6)
+        c.px(6 + i, 5 + i, S4)
+        c.px(20 - i, 5 + i, S6)
+        c.px(19 - i, 5 + i, S4)
+    # Guardas e punhos dourados.
+    for gx, gy, hx in ((3, 6, 2), (19, 6, 21)):
+        c.rect(gx, gy, 4, 1, Y0)
+        c.px(gx, gy, Y1)
+    c.rect(2, 2, 3, 3, E2)
+    c.rect(2, 2, 2, 2, Y1)
+    c.rect(21, 2, 3, 3, E2)
+    c.rect(21, 2, 2, 2, Y1)
+    c.px(2, 2, Y2)
+    c.px(21, 2, Y2)
+    # Escudo: aro de ferro.
+    body = [(7, 4), (18, 4), (18, 13), (13, 20), (12, 20), (7, 13)]
+    c.poly(body, S4)
+    c.poly([(8, 5), (17, 5), (17, 13), (13, 18), (12, 18), (8, 13)], R1)
+    c.rect(8, 5, 1, 8, RM1)
+    c.poly([(15, 6), (17, 6), (17, 13), (14, 16)], R0)
+    # Cruz de ferro.
+    c.rect(12, 5, 2, 13, S3)
+    c.rect(8, 9, 10, 2, S3)
+    c.rect(12, 5, 1, 13, S5)
+    c.rect(8, 9, 10, 1, S5)
+    # Umbo.
+    c.rect(11, 8, 4, 4, S5)
+    c.rect(11, 8, 2, 2, S7)
+    c.rect(13, 10, 2, 2, S3)
+    # Luz e sombra do aro.
+    c.rect(7, 4, 11, 1, S6)
+    c.rect(7, 4, 1, 9, S6)
+    c.line(18, 13, 13, 20, S2)
+    c.rect(18, 5, 1, 8, S2)
+    return ink2(c)
+
+
+def armor_stand():
+    """Armadura vazia de guarda, 20 por 34: elmo fechado com a fenda e o
+    penacho vinho, ombreiras redondas, peitoral com a luz à esquerda, as mãos
+    sobre o punho da espada de ponta no chão e o pedestal de pedra."""
+    c = Canvas(20, 34)
+    # Penacho.
+    c.rect(9, 2, 3, 3, R1)
+    c.px(9, 2, R2)
+    c.px(11, 4, R0)
+    # Elmo.
+    c.ellipse(10, 8.5, 4.5, 4.5, S4)
+    c.rect(6, 7, 3, 4, S6)
+    c.px(7, 6, S7)
+    c.rect(13, 7, 2, 5, S3)
+    c.rect(7, 8, 7, 2, BLACK)
+    c.px(7, 8, S2)
+    c.rect(10, 10, 1, 3, S2)
+    c.rect(7, 12, 7, 1, S3)
+    # Ombreiras e peitoral.
+    c.ellipse(5, 15, 3, 2.5, S4)
+    c.ellipse(15, 15, 3, 2.5, S3)
+    c.px(4, 14, S7)
+    c.px(5, 14, S6)
+    c.rect(6, 13, 9, 11, S4)
+    c.rect(6, 13, 3, 11, S6)
+    c.px(7, 14, S7)
+    c.rect(13, 13, 2, 11, S3)
+    c.rect(6, 18, 9, 1, S3)
+    c.rect(6, 23, 9, 1, R1)
+    # Braços para a frente e as mãos sobre o punho.
+    c.rect(3, 17, 2, 6, S3)
+    c.rect(16, 17, 2, 6, S2)
+    # Espada de ponta no chão, na frente do corpo.
+    c.rect(10, 19, 1, 11, S6)
+    c.rect(11, 19, 1, 11, S4)
+    c.rect(7, 18, 7, 1, Y0)
+    c.px(7, 18, Y1)
+    c.rect(10, 15, 2, 3, E2)
+    c.rect(10, 14, 2, 1, Y1)
+    c.rect(8, 19, 5, 2, S5)
+    c.rect(8, 19, 2, 1, S6)
+    # Saiote e pernas.
+    c.poly([(5, 24), (15, 24), (16, 27), (4, 27)], S3)
+    c.rect(5, 24, 3, 3, S4)
+    c.rect(6, 27, 3, 3, S3)
+    c.rect(12, 27, 3, 3, S2)
+    c.rect(6, 27, 1, 3, S4)
+    # Pedestal.
+    c.rect(3, 29, 15, 3, M1)
+    c.rect(3, 29, 15, 1, M2)
+    c.rect(3, 29, 1, 3, M2)
+    c.rect(4, 31, 14, 1, M0)
+    return ink2(c)
+
+
+def brazier():
+    """Braseiro de ferro, 18 por 20: a bacia com o aro claro, as brasas e
+    a chama baixa, a cinta e os três pés."""
+    c = Canvas(18, 20)
+    # Chama baixa sobre as brasas.
+    c.poly([(5, 6), (8, 2), (9, 4), (11, 1), (13, 6)], O0)
+    c.poly([(7, 6), (9, 4), (10, 5), (11, 3), (12, 6)], O1)
+    c.px(10, 5, Y1)
+    c.px(9, 5, Y1)
+    # Bacia.
+    c.rect(2, 6, 14, 2, S4)
+    c.rect(2, 6, 14, 1, S6)
+    c.rect(4, 6, 10, 1, O0)
+    c.px(6, 6, Y1)
+    c.px(9, 6, Y2)
+    c.px(12, 6, O1)
+    c.poly([(3, 8), (14, 8), (12, 12), (5, 12)], S2)
+    c.rect(4, 8, 2, 2, S3)
+    c.rect(3, 9, 12, 1, YM0)
+    c.rect(3, 9, 3, 1, Y0)
+    c.rect(5, 12, 8, 1, S1)
+    # Pés.
+    c.line(5, 13, 3, 16, S3)
+    c.line(12, 13, 14, 16, S2)
+    c.rect(8, 13, 2, 4, S3)
+    c.px(8, 13, S4)
+    return ink2(c)
+
+
+
+# Desenho provisório do Rei de Ferro, só como referência (não é gravado).
 
 def _crown(c, cx, top, width=14):
     """Coroa dourada de três pontas, com uma pedra vermelha no meio."""
@@ -97,81 +345,6 @@ def _crown(c, cx, top, width=14):
         c.rect(x, top, 2, 3, Y1)
         c.px(x, top, Y2)
     c.rect(cx - 1, top + 4, 2, 2, R2)
-
-
-def banner():
-    """Estandarte vinho de duas pontas, com a borda dourada e a coroa."""
-    c = Canvas(18, 30)
-    c.rect(0, 0, 18, 2, E2)
-    c.rect(0, 0, 18, 1, E3)
-    c.rect(2, 2, 14, 22, R1)
-    c.rect(2, 2, 2, 22, R0)
-    c.rect(14, 2, 2, 22, R0)
-    c.poly([(2, 24), (8, 24), (2, 29)], R1)
-    c.poly([(9, 24), (15, 24), (15, 29)], R1)
-    c.rect(4, 3, 10, 1, Y0)
-    _crown(c, 9, 8, 8)
-    c.rect(6, 18, 6, 1, Y0)
-    c.outline(INK)
-    return c.crop()
-
-
-def shield():
-    """Escudo de ferro com a faixa vermelha, sobre duas espadas cruzadas."""
-    c = Canvas(26, 26)
-    c.line(2, 2, 23, 23, S6)
-    c.line(3, 2, 24, 23, S4)
-    c.line(23, 2, 2, 23, S6)
-    c.line(22, 2, 1, 23, S4)
-    for x, y in ((2, 2), (23, 2)):
-        c.rect(x - 1, y - 1, 3, 3, Y0)
-    c.poly([(6, 5), (19, 5), (19, 14), (13, 21), (12, 21), (6, 14)], S3)
-    c.poly([(8, 7), (17, 7), (17, 13), (13, 18), (12, 18), (8, 13)], S4)
-    c.rect(11, 6, 3, 14, R1)
-    c.rect(7, 10, 12, 3, R1)
-    c.px(12, 11, Y1)
-    c.px(13, 11, Y1)
-    c.outline(INK)
-    return c.crop()
-
-
-def armor_stand():
-    """Armadura vazia de pé, de guarda junto da parede: elmo com penacho,
-    peitoral, saiote e a lança."""
-    c = Canvas(22, 34)
-    c.rect(18, 2, 1, 30, E2)
-    c.poly([(18, 0), (20, 4), (16, 4)], S6)
-    c.rect(9, 0, 2, 3, R1)
-    c.ellipse(10, 7, 5, 5, S4)
-    c.rect(6, 7, 9, 1, S1)
-    c.rect(9, 7, 2, 4, S1)
-    c.rect(4, 12, 13, 3, S3)
-    c.rect(5, 15, 11, 8, S4)
-    c.rect(6, 15, 2, 8, S6)
-    c.rect(5, 22, 11, 1, R1)
-    c.poly([(5, 23), (15, 23), (17, 28), (3, 28)], S3)
-    c.rect(6, 28, 3, 4, S2)
-    c.rect(12, 28, 3, 4, S2)
-    c.rect(4, 32, 13, 2, E1)
-    c.outline(INK)
-    return c.crop()
-
-
-def brazier():
-    """Braseiro de ferro de três pés, com brasas acesas."""
-    c = Canvas(20, 20)
-    c.ellipse(10, 4, 5, 3, O0)
-    c.ellipse(10, 4, 3, 2, O1)
-    c.px(9, 3, Y1)
-    c.px(11, 4, Y2)
-    c.poly([(2, 5), (17, 5), (14, 11), (5, 11)], S2)
-    c.rect(2, 5, 16, 2, S3)
-    c.rect(3, 5, 14, 1, S4)
-    c.line(6, 11, 3, 18, S2)
-    c.line(13, 11, 16, 18, S2)
-    c.rect(9, 11, 2, 7, S2)
-    c.outline(INK)
-    return c.crop()
 
 
 # O Rei de Ferro.
@@ -319,16 +492,30 @@ def king(pose, armored):
 
 
 def main():
-    write_tiles()
-    cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada do castelo final: só a bomba abre.")
+    for alt in (0, 1):
+        suffix = ("_alt" if alt else "") + THEME
+        n = alt + 1
+        flagstones(FLOOR, alt).save("floor" + suffix, "Chão do castelo final, lajes cinza-chumbo, variação %d. tools/art/keep.py." % n)
+        flagstones(HIGH, alt).save("high_floor" + suffix, "Chão alto do castelo final, variação %d. Pedra quente." % n)
+        flagstones(HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto do castelo final, variação %d." % n)
+    wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede do castelo final: quase negro.")
+    wall_face(THEME, PARTS).save(
+        "wall_face" + THEME,
+        "Face de frente da parede do castelo final, tijolo quase preto e a cinta de ferro.\n"
+        "Os 24 pixels de baixo são a face.",
+    )
+    wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede do castelo final. Os 24 pixels da direita são a face.")
+    keep_cracked().save("cracked_wall" + THEME, "Parede rachada do castelo final: só a bomba abre.")
     boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua do castelo final: só a bomba forte abre.")
-    banner().save("keep_banner", "Estandarte vinho com a coroa, na face da parede do castelo. tools/art/keep.py.")
-    shield().save("keep_shield", "Escudo com espadas cruzadas, na face da parede do castelo. tools/art/keep.py.")
-    armor_stand().save("keep_armor", "Armadura vazia de guarda, no chão do castelo. tools/art/keep.py.")
-    brazier().save("keep_brazier", "Braseiro de ferro com brasas, no chão do castelo. tools/art/keep.py.")
-    # Os quadros do Rei de Ferro (iron_king_*) saíram daqui em 2026-12-04: a
-    # arte final vem de tools/art/gba_*.py, decalcada do Magnific. A função
-    # king() fica como referência do desenho provisório.
+    hole_face()
+    outline = "Contorno de fora engrossado por tools/art/thicken.py."
+    banner().save("keep_banner", "Estandarte vinho com a coroa, na face da parede do castelo final. tools/art/keep.py.\n" + outline)
+    shield().save("keep_shield", "Escudo de ferro com espadas cruzadas, na face da parede do castelo final. tools/art/keep.py.\n" + outline)
+    armor_stand().save("keep_armor", "Armadura vazia de guarda, no chão do castelo final. tools/art/keep.py.\n" + outline)
+    brazier().save("keep_brazier", "Braseiro de ferro com brasas, no chão do castelo final. tools/art/keep.py.\n" + outline)
+    # Os quadros do Rei de Ferro (iron_king_*) NÃO saem daqui: a arte final
+    # vem de tools/art/gba_iron_king.py. king() fica só como referência.
+
 
 if __name__ == "__main__":
     main()

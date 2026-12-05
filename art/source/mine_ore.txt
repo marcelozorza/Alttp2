@@ -1,29 +1,32 @@
-# Monte de cristais de minério no chão da mina. tools/art/mine.py.
+# Monte de minério com ouro e ametista no chão da mina. tools/art/mine.py.
 paleta
 a #1e181e
-b #7fe0c8
-c #2aa198
-d #c3a0f0
-e #8a59d0
-f #55308f
+b #ffffff
+c #c3a0f0
+d #8a59d0
+e #55308f
+f #a9aac2
 g #7c7b99
 h #55526f
+i #fff1a8
+j #f7c53a
+k #d99a1c
 pixels
-.............a..........
-............aba.........
-............abba........
-.......a...acbba........
-......ada..acbba........
-......adda.acbba...a....
-......adda.acbba..aea...
-.....aedda.acbbcaafeea..
-.....aeddaaccbbcaafeea..
-.....aeddeaccbbcaffeea..
-...aaaeddegccbbcgfffea..
-..ahgeeddecccbbcffffea..
-.ahggeeddecccbbcffffefa.
-ahhggeeddecccbbfffffefha
-ahhhgggggggggggggggghhha
-.ahhhhhgggggggggghhhhha.
-..ahhhhhhhhhhhhhhhhhha..
-...aaaahhhhhhhhhhaaaa...
+............a...........
+...........aba..........
+.......a..acdea.........
+......aba.acdea.........
+.....acdeaacddea........
+.....acdeafcddegaa......
+....afcddeffgggggha.....
+...afffdefffggggggha....
+..affffgggffggggighha...
+..afffggggghggggjjghha..
+.afffiggggghgggggkkghha.
+.affgjjggghhhgggggggghha
+.afgggkkghhhhhgggggighha
+.agggggghhiggghhgggjjhhh
+.ahggggghgjjgggghgggkkhh
+..ahhggggggkkgggggghhhha
+...aahhhhhhhhhhhhhhhhha.
+.....aaaaaaaaaaaaaaaaa..

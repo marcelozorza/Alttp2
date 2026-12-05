@@ -1,0 +1,16 @@
+# Indicador de ritmo das orelhas de voo: fill_3.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #7c7b99
+b #c6efff
+c #6cc3f2
+d #3b7bdc
+pixels
+..aaaa..
+.abbcca.
+abbcccca
+abccccca
+acccccda
+accccdda
+.accdda.
+..aaaa..

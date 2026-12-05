@@ -1,0 +1,17 @@
+# Chama do braseiro com tempo, tamanho small, quadro 2. Encolhe com o
+# tempo que resta e pisca entre os dois quadros.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #d83a3f
+b #f08c2e
+c #f7c53a
+d #fff1a8
+pixels
+....a....
+...aba...
+..abcba..
+.abccdba.
+abccdddba
+abccdddba
+.abcccba.
+..aabaa..

@@ -1,8 +1,40 @@
-# Chão do castelo, variação 2.
-# Troca de paleta de floor_alt, por tools/art/keep.py.
+# Chão do castelo final, lajes cinza-chumbo, variação 2. tools/art/keep.py.
 paleta
-b #262335
-d #3a3750
-c #3a3750
-a #55526f
-usa floor_alt
+a #6d6a89
+b #3b2530
+c #55526f
+d #615e7c
+e #433f5a
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acdcdcdcdcdcdcdcdcdcdcdcdcdcdceb
+adccccccccccccccccccccccccccceeb
+accccccccccccccccccccccccccccceb
+adccccccccccccccccccccccccccceeb
+accccccccccccccccccccccccccccceb
+adccbbccccccccccccccccccccccceeb
+accccacccccccccccccccccccccccceb
+adccccccccccccccccccccccccccceeb
+accccccccccccccccccccccccccccceb
+adccccccccccccccccccccccccccceeb
+acececececececececececececececeb
+aeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaabaaaaaaaaaaaab
+acdcdcdcdcdcdcdceebaadadadadadcb
+adcccccccccccccccebadddddddddccb
+accccccccccccccceebaadddddddddcb
+adcccccccccccccccebadddddddddccb
+accccccccccccccceebaadddddddddcb
+adcccccccccccccccebadddddddddccb
+accccccccccccccceebaadddddddddcb
+adcccccccccccccccebadddddddddccb
+accccccccccccccceebaadddeeddddcb
+adcccccccccceccccebaddddeadddccb
+accccccccccecccceebaaddddaddddcb
+adcccccccceccccccebadddddddddccb
+accccccccecccccceebaadddddddddcb
+adcccccccccccccccebadddddddddccb
+acecececececececeebaadcdcdcdcdcb
+aeeeeeeeeeeeeeeeeebacccccccccccb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

@@ -62,16 +62,14 @@ FAN = {
     "e": "#5c4232",
     "y": "#f7c53a",
 }
-# Orelhas pretas do Giorgino (o mesmo #2a2329), com o lado de dentro rosa e o
-# vento claro.
+# Orelhas pretas do Giorgino (o mesmo #2a2329), com a dobra marrom, a cara
+# branca e o vento claro.
 EARS = {
+    "e": "#5c4232",
     "o": "#0e0b0d",
     "k": "#2a2329",
     "h": "#433f5a",
     "H": "#615e7c",
-    "p": "#e49aa4",
-    "r": "#d9578a",
-    "P": "#f9cfd0",
     "W": "#ffffff",
     "w": "#f4f1ea",
     "s": "#c7c1cf",
@@ -293,32 +291,36 @@ def boomerang():
 
 # Ventarola -----------------------------------------------------------------
 
-# Leque aberto em quarto de círculo, inclinado, com o cabo para baixo e à
-# esquerda: dobras azuis alternadas (claro, médio e o vinco escuro), a beira de
-# cima com o brilho branco, varetas de madeira e o rebite dourado no pivô.
+# Leque de papel aberto em leque de 110 graus, inclinado para o alto à
+# direita, com o pivô embaixo à esquerda (retoque de 2026-12-05: as varetas de
+# antes, riscadas uma a uma, viravam um xadrez a 1x). Cinco dobras largas em
+# dois azuis, sem vinco desenhado, a beira de cima com o brilho claro, as duas
+# varetas-guarda de madeira nas beiradas, a base de madeira lisa em volta do
+# rebite dourado e o cabo curto saindo para baixo à esquerda. A beira reta de
+# cada dobra e o cabo é que afastam a leitura de concha.
 FAN_CORE = [
-    "......................",
-    "......................",
-    "....ooooooooo.........",
-    "..oocccwwwwcoo........",
-    ".ohcwwwmllllwccoo.....",
-    ".oHwwwmllllwwwcwo.....",
-    "..ohwwmllllwwwllwo....",
-    "..oHwwmlllmwwwlllwo...",
-    "...ohwmlllmwwwllllco..",
-    "...oHwmllmwwwllllmwco.",
-    "....ohmllmwwlllmmwwwco",
-    "....oHhemwwlllmmwwwwco",
-    ".....ohHewllmmwwwlllmo",
-    ".....oheHeHlmwwllllmmo",
-    "......oHeHeHeewwlllmmo",
-    "......oheHeHeHeHeeeeeo",
-    ".....ohyhooooooooooooo",
-    "....ohhoo.............",
-    "...ohho...............",
-    "..ohho................",
-    "...oo.................",
-    "......................",
+    "..ooooooo.............",
+    ".oHwwwwwwoo...........",
+    ".oHHllwwwwwooo........",
+    "..oHllllmmmwwwo.......",
+    "..oHllllmmmmmwwo......",
+    "..oHllllmmmmmlwwo.....",
+    "..oHllllmmmmlllwwo....",
+    "..oHlllmmmmmllllwwo...",
+    "...oHllmmmmllllllwwo..",
+    "...oHllmmmllllllmmwo..",
+    "...oHllmmmllllmmmmwo..",
+    "...oHllmmllllmmmmmmwo.",
+    "...oHHHHlllmmmmmmmmwo.",
+    "...oHHHHhlmmmmmmmmmwwo",
+    "....oHHhhhmmmmmllllwwo",
+    "....oHhhhhlllllllllwwo",
+    "....oyHHHhllllllllllwo",
+    "...oHhhoHHHHHHllllllwo",
+    "..oHhho.ooooooHHHHHHwo",
+    ".oHhho........oooooHHo",
+    "..oho..............oo.",
+    "...o..................",
 ]
 
 
@@ -327,55 +329,57 @@ def fan():
     rimmed(core).save(
         "icon_fan",
         "Ventarola do HUD e dos baús: leque de papel azul aberto, inclinado, com\n"
-        "dobras alternadas, varetas de madeira e o rebite dourado no cabo.\n"
-        "Desenhado à mão em tools/art/gba_itens.py (2026-12-04), com o filete claro.",
+        "cinco dobras largas, varetas-guarda de madeira, rebite dourado e cabo.\n"
+        "Desenhado à mão em tools/art/gba_itens.py (2026-12-04, refeito em\n"
+        "2026-12-05), com o filete claro.",
     )
 
 
 # Orelhas de voo --------------------------------------------------------------
 
-# As duas orelhas pretas do Giorgino, caídas como as dele, com a dobra em
-# cima, a ponta larga e redonda embaixo e o lado de dentro rosa. A da direita
-# é o espelho da esquerda. Embaixo e dos lados, riscos de vento do voo.
-EAR = [
-    "......ooo..",
-    ".....okHo..",
-    "....okHhko.",
-    "...okHhkko.",
-    "..okHhkkko.",
-    "..okhkppko.",
-    ".okhkpPpko.",
-    ".okkpPPpko.",
-    "okkpPPpprko",
-    "okkpPPpprko",
-    "okkpPpprrko",
-    "okkkpprrkko",
-    ".okkkrrkko.",
-    "..okkkkko..",
-    "...ooooo...",
-]
-EARS_WIND = [
-    "...bvvWWW......WWWvvb...",
+# Retoque de 2026-12-05: as duas orelhas soltas, de lado de dentro rosa, liam
+# como duas gotas. Agora são as orelhas pretas do Giorgino abertas como asas,
+# presas na cabeça dele (preta em cima, com a lista e o focinho brancos e as
+# manchas dos olhos), com a ponta mole caída como orelha e a dobra marrom por
+# baixo, como no desenho dele. A cabeça é o que faz ler "orelha de cachorro"
+# de imediato; as asas abertas e os riscos de vento embaixo dão o voo. A
+# orelha da direita fica a meia luz (a luz vem da esquerda).
+EARS_CORE = [
     "........................",
-    ".....bvWWW....WWWvb.....",
+    "........................",
+    "........................",
+    "..oooo............oooo..",
+    ".oHHHHoo........oohhhho.",
+    "ohhhhhHHoo....oohhhhhhho",
+    "okkkkkkhHHo..ohhhkkkkkko",
+    "okkkkkkkkkhoohkkkkkkkkko",
+    "okeooeekkkkookkkkeeooeko",
+    "oeeo.ookkkkkkkkkkoo.oeeo",
+    ".....okkkkkkkkkkkko.....",
+    ".....okkkkkWWkkkkko.....",
+    ".....okkkkWWWWkkkko.....",
+    ".....okokkWWWWkkoko.....",
+    ".....owowwWWWWwwowo.....",
+    ".....owwwwwWWwwwwwo.....",
+    ".....oswwwoooowwwso.....",
+    "......osswwoowwsso......",
+    ".......oooooooooo.......",
+    "........................",
+    "...bvWW..........WWvb...",
+    "........................",
+    ".....bvW........Wvb.....",
+    "........................",
 ]
 
 
 def ears():
-    core = Canvas(24, 24)
-    left = canvas_of("ear", EAR, EARS, 11, 15)
-    right = left.flip_h()
-    # No espelho, o brilho da beira cai do lado da sombra: volta a meia luz.
-    right.replace("#615e7c", "#433f5a")
-    core.blit(left, 0, 1)
-    core.blit(right, 13, 1)
-    core.blit(canvas_of("wind", EARS_WIND, EARS, 24, 3), 0, 18)
+    core = canvas_of("icon_ears", EARS_CORE, EARS, 24, 24)
     rimmed(core).save(
         "icon_ears",
-        "Orelhas de voo do HUD e dos baús: as duas orelhas pretas e caídas do\n"
-        "Giorgino, com o lado de dentro rosa, e riscos de vento embaixo.\n"
-        "Desenhado à mão em tools/art/gba_itens.py (2026-12-04), com o filete\n"
-        "claro dos ícones.",
+        "Orelhas de voo do HUD e dos baús: a cabeça do Giorgino com as orelhas\n"
+        "pretas abertas como asas, pontas moles caídas, e riscos de vento embaixo.\n"
+        "Desenhado à mão em tools/art/gba_itens.py (2026-12-04, refeito em\n"
+        "2026-12-05), com o filete claro dos ícones.",
     )
 
 

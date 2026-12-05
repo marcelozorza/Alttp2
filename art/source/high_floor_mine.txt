@@ -1,8 +1,41 @@
-# Chão alto da mina, variação 1: laje de pedra.
-# Troca de paleta de high_floor, por tools/art/mine.py.
+# Chão alto da mina, variação 1. Cor quente.
 paleta
-b #55526f
-d #7c7b99
-c #7c7b99
-a #a9aac2
-usa high_floor
+a #ddb277
+b #cfa268
+c #e8c98e
+d #a9aac2
+e #7c7b99
+f #55526f
+pixels
+aaaaaaaaabaaaaaaabaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaacaaaaab
+aaaaaaaaaaacaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaabaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaabaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaabaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaabababaaaaaaab
+aaaaaaddeaaaaaaabababababaaaaaaa
+aaaaaaeefbaaaaaaababababaaaaaaab
+aaaaababbbaaaaaaaaaababaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaabaaaaaaaadeaaabaa
+aaaaaaaaaaaacaaaaaaaaaaaabaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaacaaaaaaaaaaaaaaaaacabaaaab
+abaaaaaaaaaaaaaaaaaaaaaaaaaaacaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+bcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaabaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaacaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaabaaaaab
+aabaaaaaababaaaaaaaaaaaaaabaaaaa
+aaaaaaaaaaaacadeaaaaaaaaaaaaaaab
+aaaaaabaaaaabacbaaaaaaaaaaaaaaab
+aaaaaaaaaaaabaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaabaaaaaa
+abababababababababababababababab

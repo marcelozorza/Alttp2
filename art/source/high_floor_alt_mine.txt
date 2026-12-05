@@ -1,8 +1,41 @@
-# Chão alto da mina, variação 2.
-# Troca de paleta de high_floor_alt, por tools/art/mine.py.
+# Chão alto da mina, variação 2. Cor quente.
 paleta
-b #55526f
-d #7c7b99
-c #7c7b99
-a #a9aac2
-usa high_floor_alt
+a #cfa268
+b #ddb277
+c #e8c98e
+d #a9aac2
+e #7c7b99
+f #55526f
+pixels
+abbbbbbbbbbbbbbbbbbbbbabbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbababbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbaabbbbbbbbbbbbbbbbbbbbcbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbcbbbabbbbbbbbbbbbbdebbbbbbba
+bbbbbbbabbbbaabbabbbbbbabbbbbbbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbbbbbba
+bbaabbbbbbbbbbbbbbbbbbbabbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbabbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbcba
+bbbbbbbbbbbabbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbcbbbbbbbbabbcbbbbbbbbbb
+babbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbabababbbbbbbbbbbbbbbbbbb
+bbbabbbababababbbbbbbbbbbbbbbbba
+bbbbbbabababababbbbbbbbbbbbbbbbb
+bbbbbababababacbbbbbbbbbbbbbbbba
+bbbbbbabababababbbbbbbbbbbbbbbbb
+bbbbbbbabababbbbbbbbbbbbbddebbba
+bbbbbbbbbbbbbbbcbbbbbbbbbeefabbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbaaabba
+bbbbbbbbbbbbbbbabbbbbbbbbbbbbbbb
+bbbbbbbbdebbbbbbbbbbbbbbbbbbbbba
+bbbbbbabbabbbbbbbbbbbbcbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbabbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+babababababababababababababababa

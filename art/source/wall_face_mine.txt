@@ -1,12 +1,47 @@
-# Face de frente da parede da mina. Os 24 pixels de baixo são a face.
-# Troca de paleta de wall_face, por tools/art/mine.py.
+# Face de frente da parede da mina, rocha sob a viga. Os 24 pixels de baixo são a face.
 paleta
-h #1e181e
-a #1b1926
-b #1b1926
-f #2a2329
-g #3b2530
-e #5c4232
-c #5c4232
-d #8a5a3c
-usa wall_face
+a #2a2329
+b #3b2530
+c #b9824e
+d #ddb277
+e #a26e45
+f #a9aac2
+g #55526f
+h #8a5a3c
+i #3a3750
+j #744c38
+k #5c4232
+l #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cccbddcccccccccccccbddcccccccccc
+eeebceeeefgeeeeeeeebceeeefgeeeee
+eeebeehhhihehhheeeebeehhhiehhhee
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abjbkbbbabjbkbkbkbabjbjbjbabbbkb
+hkkkkkkbahkkkbkkkbahjjjjkkbaabba
+kkkkkkbbahbbkkkkkbahkjkkkkbbaaah
+kkkbbbaaaaaabbbbbaabbbkkkkkkbahb
+bbbaaahhjhhaaaaaahaaaabbbbbbaaaa
+aaahhhjjjjkkhahhhjjhhaaaaaaahhha
+hahjkjjjkkkkbahkjjjjjkhhahhhjjjk
+bahjjjkkkkkkbahjjjkkkbbahjkjjjkk
+baabbbkkkkkkbahjjkkkkkbahjjjkkkb
+baaaaabbkbbbaahbkkkkbkbahjkkkkkk
+ahjhhaaabaaahaaabbbkbbbahbkkbbbb
+hjjjkkhaahhhkjhaaaabaaaaaabbaaaa
+abkkkkbahjjjjjjkhhaahhhhhaaahhha
+aakkbkbahkjjjkkkkbahjjjjjbahjkjb
+bahkkkbahjkkkkkkkbahjjjkkbaajkkk
+baakkkbahjkkkkkkbahjjkkkkkbahkkk
+kbahkkbahkkkkkkkbahjkkkkkkbahkkk
+llllllllllllllllllllllllllllllll
+llllllllllllllllllllllllllllllll

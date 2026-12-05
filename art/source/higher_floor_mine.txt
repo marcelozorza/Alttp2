@@ -1,8 +1,41 @@
 # Chão mais alto da mina, variação 1.
-# Troca de paleta de higher_floor, por tools/art/mine.py.
 paleta
-b #7c7b99
+a #f3dfa6
+b #e8c98e
+c #f9ecc4
 d #a9aac2
-c #a9aac2
-a #d6d8e6
-usa higher_floor
+e #7c7b99
+f #55526f
+pixels
+aaaaaaaaabaaaaaaabaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaacaaaaab
+aaaaaaaaaaacaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaabaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaabaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaabaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaabababaaaaaaab
+aaaaaaddeaaaaaaabababababaaaaaaa
+aaaaaaeefbaaaaaaababababaaaaaaab
+aaaaababbbaaaaaaaaaababaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaabaaaaaaaadeaaabaa
+aaaaaaaaaaaacaaaaaaaaaaaabaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+abaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaacaaaaaaaaaaaaaaaaacabaaaab
+abaaaaaaaaaaaaaaaaaaaaaaaaaaacaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+bcaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaabaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaacaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaabaaaaab
+aabaaaaaababaaaaaaaaaaaaaabaaaaa
+aaaaaaaaaaaacadeaaaaaaaaaaaaaaab
+aaaaaabaaaaabacbaaaaaaaaaaaaaaab
+aaaaaaaaaaaabaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+baaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+aaaaaaaaaaaaaaaaaaaaaaaaabaaaaaa
+abababababababababababababababab

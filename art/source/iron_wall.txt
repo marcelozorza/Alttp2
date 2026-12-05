@@ -1,43 +1,48 @@
-# Muralha de ferro: placas cinza chumbo rebitadas. Só a bazuca abre.
-# Gerado por tools/art/fusion.py.
+# Muralha de ferro: uma placa cinza chumbo rebitada por casa, com o
+# painel fundo no meio. Só a bazuca abre.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
 paleta
-l #a9aac2
-w #d6d8e6
-h #7c7b99
-m #55526f
-n #3a3750
-d #262335
-o #1e181e
+a #8b8aa8
+b #9a9ab5
+c #262335
+d #6d6a89
+e #7c7b99
+f #2f2c42
+g #55526f
+h #bfc0d4
+i #615e7c
+j #433f5a
+k #3a3750
 pixels
-llllllllllllllllllllllllllllllll
-llllllllllllllllllllllllllllllll
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hmnmmmmmmmmmmmmdhmmmmmmmmnmmmmmd
-hmmmmmmmmmmmmmmdhmnmmmmmmmmmmmmd
-hmmwhmmmmmmnwhmdhmmwhmmmmmmmwhmd
-hmmhdmmmmmmmhdmdhmmhdmmmmmmnhdmd
-hmmmmmmmmmmmmmmdhmmmnmmmmmmmmmmd
-hmmmmmmmmmmmmnmdhmmmmmmmmmmmmmmd
-hmmmmmnmmmmmmmmdhmmmmmmmmmmmmnmd
-hmmmmmmmmmmmmmmdhmmmmmnmmmmmmmmd
-hmmmmmmmmmmmmmmdhmmmmmmmmmmmmmmd
-hmmmmmmmnmmmmmmdhmmmmmmmmmmmmmmd
-hnmwhmmmmmmmwhmdhmmwhmmmnmmmwhmd
-hmmhdmmmmmmmhdmdhnmhdmmmmmmmhdmd
-hmmmmmmmmmnmmmmdhmmmmmmmmmmmmmmd
-dddddddddddddddddddddddddddddddd
-hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
-hmmmmmmmmmmmnmmdhmmmmmmmmmmmmmmd
-hmmmmnmmmmmmmmmdhmmmmmmmmmmmnmmd
-hmmwhmmmmmmmwhmdhmmwhnmmmmmmwhmd
-hmmhdmmmmmmmhdndhmmhdmmmmmmmhdmd
-hmmmmmmnmmmmmmmdhmmmmmmmmmmmmmnd
-hmmmmmmmmmmmmmmdhmmmmmmnmmmmmmmd
-hmmmmmmmmmmmmmmdhmmmmmmmmmmmmmmd
-hmmmmmmmmnmmmmmdhmmmmmmmmmmmmmmd
-hmnmmmmmmmmmmmmdhmmmmmmmmnmmmmmd
-hmmmmmmmmmmmmmmdhmnmmmmmmmmmmmmd
-hmmwhmmmmmmnwhmdhmmwhmmmmmmmwhmd
-hmmhdmmmmmmmhdmdhmmhdmmmmmmnhdmd
-oooooooooooooooooooooooooooooooo
-oooooooooooooooooooooooooooooooo
+abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbc
+adeeeeeeeeeeeeeeeeeeeeeeeeeeeefc
+adggggggggggggggggggggggggggggfc
+adghegggggggggghegggggggggghegfc
+adgdfcgggggggggdfcgggggggggdfcfc
+adggcgggggggggggcgggggggggggcgfc
+adggggccccccccccccccccccccggggfc
+adggggcffffffffffffffffffdggggfc
+adggggcfdijjjjjjjjjjjjjadiggggfc
+adggggcffdijjjjjjjjjjjadidggggfc
+adggggcfjfdijjjjjjjjjadijdggggfc
+adggggcfjjfdijjjjjjjadijjdggggfc
+adggggcfjjjfdijjjjjadijjjdggggfc
+adggggcfjjjjfdijjjadijjjjdggggfc
+adggggcfjjjjjfdijadijjjjjdggggfc
+adghegcfjjjjjjfhadijjjjjjdghegfc
+adgdfccfjjjjjjjakijjjjjjjdgdfcfc
+adggcgcfjjjjjjadidijjjjjjdggcgfc
+adggggcfjjjjjadijfdijjjjjdggggfc
+adggggcfjjjjadijjjfdijjjjdggggfc
+adggggcfjjjadijjjjjfdijjjdggggfc
+adggggcfjjadijjjjjjjfdijjdggggfc
+adggggcfjadijjjjjjjjjfdijdggggfc
+adggggcfadijjjjjjjjjjjfdidggggfc
+adggggcfdijjjjjjjjjjjjjfdiggggfc
+adggggcdddddddddddddddddddggggfc
+adggggggggggggggggggggggggggggfc
+adghegggggggggghegggggggggghegfc
+adgdfcgggggggggdfcgggggggggdfcfc
+adggcgggggggggggcgggggggggggcgfc
+affffffffffffffffffffffffffffffc
+cccccccccccccccccccccccccccccccc

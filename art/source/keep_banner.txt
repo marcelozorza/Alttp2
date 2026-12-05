@@ -1,42 +1,46 @@
-# Estandarte vinho com a coroa, na face da parede do castelo. tools/art/keep.py.
+# Estandarte vinho com a coroa, na face da parede do castelo final. tools/art/keep.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-a #b9824e
-b #8a5a3c
-c #1e181e
-d #5e1830
-e #9c2338
-f #d99a1c
-g #fff1a8
-h #f7c53a
-i #d83a3f
+a #1e181e
+b #fff1a8
+c #f7c53a
+d #a9aac2
+e #b87a18
+f #55526f
+g #d99a1c
+h #ba2e3b
+i #9c2338
+j #5e1830
+k #7c1d34
+l #d83a3f
 pixels
-aaaaaaaaaaaaaaaaaa
-bbbbbbbbbbbbbbbbbb
-ccddeeeeeeeeeeddcc
-.cddffffffffffddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddegheghegheddc.
-.cddehhehhehheddc.
-.cddehhehhehheddc.
-.cddehhhhhhhheddc.
-.cddehhhiihhheddc.
-.cddehhhiihhheddc.
-.cddeffffffffeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeffffffeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.cddeeeeeeeeeeddc.
-.ceeeeeeeeeeeeeec.
-.ceeeeeecceeeeeec.
-.ceeeeec..ceeeeec.
-.ceeeec....cceeec.
-.ceecc.......ceec.
-.cec..........cec.
+..aaaaaaaaaaaaaa..
+.aaaaaaaaaaaaaaaa.
+aabcddddddddddeeaa
+aaccffffffffffeeaa
+.aaaggggggggggaaa.
+..aahhiiiiiijjaa..
+..aahhiiiiikjjaa..
+..aahhiibiikjjaa..
+..aahhcicickjjaa..
+..aahhbcccgkjjaa..
+..aahhbclcgkjjaa..
+..aahhbcccgkjjaa..
+..aahheeeeekjjaa..
+..aahhiiiiikjjaa..
+..aahhiiiiikjjaa..
+..aahhigggikjjaa..
+..aahhiiiiikjjaa..
+..aahhiiiiikjjaa..
+..aahhiiiiikjjaa..
+..aaccggggggggaa..
+..aahhiiiiiijjaa..
+..aahhiiiiiijjaa..
+..aahiiiaaiijiaa..
+..aahiiaaaaijiaa..
+..aahiiaaaaijiaa..
+..aahiaa..aaiiaa..
+..aaiaa....aaiaa..
+...aaa......aaa...
+....a........a....
+..................

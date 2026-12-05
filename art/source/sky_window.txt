@@ -1,30 +1,41 @@
 # Janela de céu na face da parede do moinho.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
-b #8a5a3c
-c #3b7bdc
+b #cfa268
+c #ddb277
 d #b9824e
-e #6cc3f2
-f #ffffff
-g #c6efff
+e #744c38
+f #a26e45
+g #203070
+h #8a5a3c
+i #52a0e8
+j #305cba
+k #ffffff
+l #3b7bdc
+m #c6efff
+n #6cc3f2
+o #f3dfa6
+p #e8c98e
 pixels
+.aaaaaaaaaaaaaaaaaaaa.
 aaaaaaaaaaaaaaaaaaaaaa
-abbbbbbbbbbbbbbbbbbbba
-abccccccccddccccccccba
-abccccccccddccccccccba
-abccccccccddccccccccba
-abccccccccddccccccccba
-abccccccccddccccccccba
-abeeeeeeeeddeeeeeeeeba
-abeeeeeeeeddffeeeeeeba
-abddddddddddddddddddba
-abddddddddddddddddddba
-abeeggggffddfggggeeeba
-abeegggggfddggggggeeba
-abeeegggggddggggggeeba
-abeeeeeeeeddeggggeeeba
-abeeeeeeeeddeeeeeeeeba
-abeeeeeeeeddeeeeeeeeba
-abeeeeeeeeddeeeeeeeeba
-abbbbbbbbbbbbbbbbbbbba
+aabcccccccccccccccccaa
+aabddddddddddddddddeaa
+aabfggggggbhggggggfeaa
+aabfgijjjjbhijjjjjfeaa
+aabfgjjjjjbhjjkkjjfeaa
+aabfglllllbhlkkkmlfeaa
+aabfglllllbhllmmllfeaa
+aabflllkklbhllllllfeaa
+aabfllkkkkbhllllllfeaa
+aabfikkkkkbhkiiiiifeaa
+aabfkkkkmkbhmiiiiifeaa
+aabfmmmmmmbhiiiiiifeaa
+aabfnnnnnnbhnnnnnnfeaa
+aaopppppppppppppppppaa
+aaddddddddddddddddddaa
+aaeeeeeeeeeeeeeeeeeeaa
 aaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaa.

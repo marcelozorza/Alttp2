@@ -1,46 +1,54 @@
-# Armadura vazia de guarda, no chão do castelo. tools/art/keep.py.
+# Armadura vazia de guarda, no chão do castelo final. tools/art/keep.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
-b #9c2338
-c #a9aac2
+b #d83a3f
+c #9c2338
 d #7c7b99
-e #8a5a3c
-f #262335
+e #d6d8e6
+f #a9aac2
 g #55526f
 h #3a3750
-i #5c4232
+i #0e0b0d
+j #f7c53a
+k #8a5a3c
+l #d99a1c
+m #8b8aa8
+n #615e7c
+o #433f5a
+p #2f2c42
 pixels
-......abba.....aca..
-......abba.....acca.
-....aaddddaa..accca.
-...addddddddaaccccca
-...addddddddaaccccca
-..addddddddddaaaeaa.
-..adddddddddda.aea..
-..adfffffffffa.aea..
-..addddffdddda.aea..
-...adddffddda..aea..
-...adddffddda..aea..
-..aaaaddddaaaaaaea..
-.agggggggggggggaea..
-.agggggggggggggaea..
-.agggggggggggggaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..adccddddddddaaea..
-..abbbbbbbbbbbaaea..
-..agggggggggggaaea..
-..agggggggggggaaea..
-.agggggggggggggaea..
-.agggggggggggggaea..
-agggggggggggggggea..
-aggghhhggghhhgggea..
-.aaahhhaaahhhaaaea..
-...ahhha.ahhha.aea..
-..aahhhaaahhhaaaea..
-.aiiiiiiiiiiiiiaa...
-.aiiiiiiiiiiiiia....
+.........aaa........
+........aaaaa.......
+.......aabccaa......
+.......aacccaa......
+......aaddddaa......
+.....aaddddddaa.....
+....aadeddddddaa....
+....aafffddddggaa...
+...aadfhiiiiiigaa...
+....aafiiiiiiigaa...
+....aafffdhddggaa...
+...aaaadddhddggaa...
+..aaaaagggggggaaaa..
+.aadddfffddddggggaa.
+aaddeffefdjjdgggggaa
+aaddddfffdkkdgggggaa
+.aadddfffdkkdggggaa.
+.aaggafffdkkdggahhaa
+.aaggagjllllllgahhaa
+.aaggaffffmmmggahhaa
+.aaggaffmmmmmggahhaa
+.aaggafffdfddggahhaa
+.aaggafffdfddggahhaa
+..aaaaccccfdcccaaaa.
+...aadddggggggggaa..
+...aadddggggggggaa..
+..aagdddgggggggggaa.
+..aaggdggggghhhggaa.
+..aaaadggafdhhhaaaa.
+.aannnnnnnnnnnnnnnaa
+.aanooooooooooooooaa
+.aanppppppppppppppaa
+..aaaaaaaaaaaaaaaaa.
+...aaaaaaaaaaaaaaa..
