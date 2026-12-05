@@ -2,11 +2,11 @@
 paleta
 a #ffffff
 b #c6efff
-c #d6d8e6
-d #a9aac2
+c #a9aac2
+d #8b8aa8
 e #1e181e
-f #bfc0d4
-g #9a9ab5
+f #9a9ab5
+g #7c7b99
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

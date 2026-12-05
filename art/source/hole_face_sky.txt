@@ -9,8 +9,7 @@ e #55526f
 f #3a3750
 g #3b7bdc
 h #52a0e8
-i #c6efff
-j #6cc3f2
+i #6cc3f2
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
@@ -38,8 +37,8 @@ ggggghgggggggggggggggggggggggggg
 gggggggggggggggggggggggggggggggg
 gggggggggggggggggggggggggiiiiigg
 iigggggggggggggggggggiiiiiiiiiii
-iigggggggggggggggggggiiijjjjjjii
-jjgggggggggggggggggggjjjjjjjjjjj
+iigggggggggggggggggggiiihhhhhhii
+hhggggggggggggggggggghhhhhhhhhhh
 hhggggggggggggggggggghhhhhhhhhhh
 ggggggggggggggggggggggggghhhhhgg
 gggggggggggggggggggggggggggggggg

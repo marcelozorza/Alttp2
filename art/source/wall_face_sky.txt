@@ -6,10 +6,10 @@ c #c6efff
 d #27409a
 e #ffffff
 f #6cc3f2
-g #9a9ab5
-h #d6d8e6
-i #a9aac2
-j #bfc0d4
+g #7c7b99
+h #a9aac2
+i #8b8aa8
+j #9a9ab5
 k #1e181e
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

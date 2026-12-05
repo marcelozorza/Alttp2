@@ -2,14 +2,14 @@
 paleta
 a #ffffff
 b #c6efff
-c #d6d8e6
-d #a9aac2
+c #a9aac2
+d #8b8aa8
 e #1e181e
-f #bfc0d4
-g #9a9ab5
+f #9a9ab5
+g #7c7b99
 h #ddb277
 i #b9824e
-j #7c7b99
+j #d6d8e6
 k #a26e45
 l #8a5a3c
 m #3a3750
@@ -28,9 +28,9 @@ gggggggcceegggceecgggggggggggggg
 ccceeeeeeeeeeeeeeeeeeeeeeeeeeccc
 dddeeeeeeeeeeeeeeeeeeeeeeeeeeddd
 dddeeehhhhhhhhhhhhhhhhhhhhheeddd
-dddeehicjiiiiiikiiiiiiicjileeddd
+dddeehijgiiiiiikiiiiiiijgileeddd
 dddeehimmkkkkkilliiiiiimmileeddd
-dddeehicjiiiiiiiikkkkkkcjileeddd
+dddeehijgiiiiiiiikkkkkkjgileeddd
 dddeehimmikkkkiiiiiiiiimmileeddd
 gggeellllllllllllllllllllleeeggg
 gggeeeeeeeeeeeeeeeeeeeeeeeeeeggg

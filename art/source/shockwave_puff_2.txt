@@ -1,0 +1,16 @@
+# Nuvem de poeira da onda de choque comum, peça 2 do anel.
+# Gerado por tools/art/gba_efeitos.py (2026-12-05).
+paleta
+a #7c7b99
+b #ffffff
+c #d6d8e6
+d #9a9ab5
+pixels
+.aaaaaa...
+abbbccca..
+abbbccbca.
+cbbccbbcca
+bbbccbbccc
+cccccccccd
+cccddccdda
+aaaaaadda.

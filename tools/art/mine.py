@@ -25,7 +25,7 @@ Uso, da raiz: python3 tools/art/mine.py && python3 tools/pixel_svg.py
 
 from canvas import SOURCE, Canvas, noise
 from dungeon import E0, E1, E2, E3, E4, EM0, EM1, HIGH, HIGHER, INK, S2, S3, S4, S5, S6, T, Y0, Y1, Y2
-from dungeon import P2, P3, P4, WHITE, wall_face, wall_side, wall_top
+from dungeon import P2, P3, P4, WHITE, boarded_wall, cracked_wall, scratch, wall_face, wall_side, wall_top
 from kit import dither, speckle
 
 THEME = "_mine"
@@ -42,9 +42,9 @@ ROCK = {"crevice": NIGHT, "shade": E0, "base": E1, "lit": EM0, "edge": E2}
 ROCK_SEEDS = [(3, 6), (13, 5), (24, 7), (30, 4), (8, 12), (19, 13), (28, 14), (2, 18), (13, 19), (23, 20), (31, 19)]
 
 
-def rock_owner(x, y):
+def rock_owner(x, y, seeds=ROCK_SEEDS):
     best, owner = 1e9, 0
-    for i, (sx, sy) in enumerate(ROCK_SEEDS):
+    for i, (sx, sy) in enumerate(seeds):
         dx = min(abs(x - sx), T - abs(x - sx))
         d = dx * dx + 2.2 * (y - sy) ** 2 + (noise(x, y, 29 + i) % 3)
         if d < best:
@@ -52,18 +52,19 @@ def rock_owner(x, y):
     return owner
 
 
-def rock_face(c):
-    """Troca os tijolos da face (linhas 4 a 21) pelos blocos de rocha, e
-    escurece a quina da viga com os veios e os pregos da madeira."""
-    owner = {(x, y): rock_owner(x, y) for x in range(-2, T + 2) for y in range(2, 24)}
+def rock_fill(c, y0, y1, seeds):
+    """Blocos de rocha cortada nas linhas y0 a y1 - 1: cada bloco com a beira
+    de cima e da esquerda na luz, a faceta clara no alto à esquerda e a fenda
+    funda embaixo e à direita. Emenda de 32 em 32 na horizontal."""
+    owner = {(x, y): rock_owner(x, y, seeds) for x in range(-2, T + 2) for y in range(y0 - 2, y1 + 2)}
 
     def own(x, y):
         return owner[(x % T, y)]
 
-    for y in range(4, 22):
+    for y in range(y0, y1):
         for x in range(T):
             me = own(x, y)
-            sx, sy = ROCK_SEEDS[me]
+            sx, sy = seeds[me]
             dx = (x - sx + T // 2) % T - T // 2
             if own(x + 1, y) != me or own(x, y + 1) != me:
                 color = ROCK["crevice"]
@@ -76,6 +77,12 @@ def rock_face(c):
             else:
                 color = ROCK["base"]
             c.px(x, y, color)
+
+
+def rock_face(c):
+    """Troca os tijolos da face (linhas 4 a 21) pelos blocos de rocha, e
+    escurece a quina da viga com os veios e os pregos da madeira."""
+    rock_fill(c, 4, 22, ROCK_SEEDS)
     # Grãos de terra na rocha.
     speckle(c, 0, 5, T, 16, E0, 37, 4, only=ROCK["base"])
     speckle(c, 0, 5, T, 16, E1, 41, 6, only=ROCK["lit"])
@@ -100,48 +107,54 @@ PARTS = {
 }
 
 
-def pebble(c, x, y, big, tones):
-    """Pedrinha cinza com a luz no alto à esquerda e a sombra na terra."""
-    dark = tones[0]
+def pebble(c, x, y, big, tones, grey=True):
+    """Pedrinha com a luz no alto à esquerda e a sombra na terra: cinza, ou
+    de terra clara (o brilho e a luz da rampa do chão)."""
+    dark, _base, light, joint, shine = tones
+    lit, body, low = (S5, S4, S3) if grey else (shine, light, dark)
     if big:
-        c.rect(x, y, 3, 2, S4)
-        c.px(x, y, S5)
-        c.px(x + 1, y, S5)
-        c.px(x + 2, y + 1, S3)
-        c.rect(x + 1, y + 2, 3, 1, dark)
-        c.px(x + 3, y + 1, dark)
+        c.rect(x, y, 3, 2, body)
+        c.px(x, y, lit)
+        c.px(x + 1, y, lit)
+        c.px(x + 2, y + 1, low)
+        c.rect(x + 1, y + 2, 3, 1, joint)
+        c.px(x + 3, y + 1, joint)
     else:
-        c.px(x, y, S5)
-        c.px(x + 1, y, S4)
-        c.px(x + 1, y + 1, dark)
+        c.px(x, y, lit)
+        c.px(x + 1, y, body)
+        c.px(x + 1, y + 1, joint)
 
 
 def earth(tones, alt):
     """Terra batida, calma como as lajes das outras dungeons: a base lisa,
-    poucas manchas largas de sombra com a beira em xadrez, grãos soltos e
-    três ou quatro pedrinhas, em lugares diferentes nas duas variações. A
-    junta da casa é só um pontilhado de sombra à direita e embaixo, para a
-    grade se ler de leve. Sulco e pegada em toda casa viravam estampa e
-    saíram."""
+    grãos soltos de sombra e de luz, uma fissura curta e três pedrinhas, em
+    lugares diferentes nas duas variações. Manchas largas (kit.mottle) se
+    repetem de 32 em 32 e viravam bolinhas ou cenouras em fila.
+
+    Revisão de 2026-12-05: a junta pontilhada em toda casa desenhava uma
+    grade de papel quadriculado na sala, e a mancha em xadrez, no mesmo
+    lugar a cada duas casas, virava uma fileira de borrões em diagonal. As
+    pedrinhas eram cinza-claras e liam como pontinhos azuis em grade: agora
+    são de terra clara, e o cinza fica no cascalho (mine_gravel), que o jogo
+    sorteia por casa. Sulco e pegada em toda
+    casa viravam estampa e saíram antes."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
-    # Uma mancha de terra pisada: só o xadrez de sombra, sem miolo cheio.
-    for cx, cy, rx, ry in [(10, 19, 6, 3)] if alt else [(21, 9, 5, 2)]:
-        for y in range(cy - ry - 1, cy + ry + 2):
-            for x in range(cx - rx - 1, cx + rx + 2):
-                d = ((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 + (noise(x, y, 5 + alt) - 50) / 200.0
-                if d < 1.0 and (x + y) % 2 == 0:
-                    c.px(x % T, y % T, dark)
-    speckle(c, 0, 0, T, T, dark, 21 + alt, 2, only=base)
+    speckle(c, 0, 0, T, T, dark, 21 + alt, 3, only=base)
     speckle(c, 0, 0, T, T, light, 27 + alt, 1, only=base)
-    dither(c, 0, T - 1, T, 1, dark)
-    dither(c, T - 1, 0, 1, T, dark)
+    # Uma fissura curta na terra seca, em lugar diferente em cada variação.
     if alt:
-        for x, y, big in [(22, 5, False), (25, 21, True), (8, 25, False)]:
-            pebble(c, x, y, big, tones)
+        scratch(c, 13, 12, 4, dark)
+        c.px(17, 9, dark)
     else:
-        for x, y, big in [(6, 8, True), (24, 12, False), (14, 25, False)]:
-            pebble(c, x, y, big, tones)
+        scratch(c, 18, 26, 3, dark)
+        c.px(21, 24, dark)
+    if alt:
+        stones = [(22, 5, False, False), (25, 21, True, False), (8, 25, False, False)]
+    else:
+        stones = [(6, 8, True, False), (24, 12, False, False), (14, 25, False, False)]
+    for x, y, big, grey in stones:
+        pebble(c, x, y, big, tones, grey)
     return c
 
 
@@ -373,6 +386,37 @@ def gravel():
     return c
 
 
+# Centros dos blocos da parede rachada, que mostra a rocha na casa inteira
+# (linhas 2 a 29).
+CRACK_SEEDS = [(4, 4), (15, 3), (26, 5), (9, 10), (21, 11), (31, 10), (3, 17), (14, 17), (25, 18), (8, 24), (19, 25), (29, 26)]
+
+
+def mine_cracked():
+    """Parede rachada da mina: a rocha da face na casa inteira, sob a beira
+    da viga, com a rachadura grande de dungeon.cracked_wall (o mesmo traço
+    das outras dungeons, para o jogador reconhecer a pista da bomba). A
+    beira da rachadura é a terra clara (E4), porque a luz da rocha marrom
+    não se destacava dela."""
+    c = cracked_wall(THEME, PARTS)
+    rock_fill(c, 2, 30, CRACK_SEEDS)
+    speckle(c, 0, 2, T, 28, E0, 37, 4, only=ROCK["base"])
+    c.rect(0, 2, T, 1, ROCK["crevice"])
+    edge = E4
+    main = [(15, 2), (13, 8), (17, 13), (14, 19), (18, 24), (16, 29)]
+    branches = [((13, 8), (7, 11)), ((17, 13), (24, 15)), ((14, 19), (8, 23)), ((18, 24), (25, 27))]
+    for (xa, ya), (xb, yb) in zip(main, main[1:]):
+        c.line(xa - 1, ya, xb - 1, yb, edge)
+        c.line(xa + 2, ya, xb + 2, yb, ROCK["shade"])
+    for (xa, ya), (xb, yb) in branches:
+        c.line(xa, ya - 1, xb, yb - 1, edge)
+    for (xa, ya), (xb, yb) in zip(main, main[1:]):
+        c.line(xa, ya, xb, yb, BLACK)
+        c.line(xa + 1, ya, xb + 1, yb, BLACK)
+    for (xa, ya), (xb, yb) in branches:
+        c.line(xa, ya, xb, yb, BLACK)
+    return c
+
+
 def hole_face():
     colors = {"g": E3, "o": INK, "c": EM1, "b": E2, "a": E1, "s": E0, "k": BLACK, "d": "#1b1926"}
     lines = ["# Buraco com chão ao norte, na mina: beira de terra e a face de barro. Gerado por tools/art/mine.py.", "paleta"]
@@ -391,6 +435,16 @@ def main():
     face = "Face de frente da parede da mina, rocha sob a viga. Os 24 pixels de baixo são a face."
     wall_face(THEME, PARTS).save("wall_face" + THEME, face)
     wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede da mina. Os 24 pixels da direita são a face.")
+    mine_cracked().save(
+        "cracked_wall" + THEME,
+        "Parede rachada da mina: rocha rachada, só a bomba abre. tools/art/mine.py.\n"
+        "Ainda sem uso: obstacles/cracked_wall.gd não lista o tema mine.",
+    )
+    boarded_wall(THEME).save(
+        "boarded_wall" + THEME,
+        "Parede rachada com tábua da mina: só a bomba forte abre. tools/art/mine.py.\n"
+        "Ainda sem uso: obstacles/boarded_wall.gd não lista o tema mine.",
+    )
     hole_face()
     lantern().save("mine_lantern", "Lanterna de mineiro acesa na face da parede da mina. tools/art/mine.py.")
     beam().save("mine_beam", "Escoramento de madeira na face da parede da mina. tools/art/mine.py.")

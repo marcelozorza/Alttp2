@@ -267,23 +267,33 @@ def flour_sack():
 
 
 def flour_dust():
+    """Farinha derramada no assoalho: pó, não monte. Três manchas de beira
+    irregular, cheias no miolo, em xadrez no meio do caminho e em grãos
+    soltos na beira, com a madeira aparecendo por baixo. O monte de bolhas
+    soltas de antes, e um monte cheio, liam como um bicho branco no chão
+    (revisão de 2026-12-05)."""
     c = Canvas(32, 32)
-    # Um monte esparramado, mais denso no meio, e pitadas soltas em volta.
-    piles = [(14.0, 15.0, 6.0, 3.4), (21.0, 20.0, 2.6, 1.8), (9.0, 21.0, 2.2, 1.5)]
-    for y in range(3, 29):
-        for x in range(3, 29):
-            best = 0.0
-            for px, py, rx, ry in piles:
-                d = ((x + 0.5 - px) / rx) ** 2 + ((y + 0.5 - py) / ry) ** 2
-                best = max(best, 1.0 - d)
+    piles = [(14.0, 14.5, 9.0, 4.4), (21.0, 20.0, 5.5, 2.6)]
+
+    def spread(x, y):
+        best = 9.0
+        for px, py, rx, ry in piles:
+            d = ((x + 0.5 - px) / rx) ** 2 + ((y + 0.5 - py) / ry) ** 2
+            best = min(best, d)
+        # Beira irregular: o ruído empurra a borda para dentro e para fora.
+        return best + (noise(x, y, 43) - 50) / 130.0
+
+    for y in range(4, 28):
+        for x in range(2, 30):
+            d = spread(x, y)
             n = noise(x, y, 41)
-            if best > 0.6 and n < 80:
-                c.px(x, y, WHITE if n < 8 else CREAM)
-            elif best > 0.3 and n < 60:
-                c.px(x, y, CREAM if n < 15 else WOOD_9)
-            elif best > 0.05 and n < 30:
-                c.px(x, y, WOOD_9)
-            elif best > -0.4 and n < 4:
+            if d < 0.25 and n < 50:
+                c.px(x, y, WHITE if n < 20 else CREAM)
+            elif d < 0.75 and ((x + y) % 2 == 0 or n < 35):
+                c.px(x, y, CREAM)
+            elif d < 1.2 and (x + y) % 2 == 0 and n < 60:
+                c.px(x, y, CREAM if n < 40 else WOOD_9)
+            elif d < 2.0 and n < 10:
                 c.px(x, y, WOOD_9)
     c.save("flour_dust", "Farinha espalhada pelo assoalho do moinho.\n" + TAIL)
 
@@ -505,8 +515,15 @@ def hole_sky():
     # desencontro de tijolo e não colunas. A de longe dá a volta na borda.
     near = [(4.0, 3.4), (9.0, 5.2), (15.0, 4.0), (20.0, 2.8)]
     far = [(23.0, 2.4), (27.5, 3.4), (32.0, 2.2)]
-    _cloud_row(c, 11, near, (WHITE, SKY_5, FROST_1, SKY_3))
-    _cloud_row(c, 27, far, (SKY_5, SKY_4, SKY_3, SKY_3))
+    # Revisão de 2026-12-05: com as nuvens brancas de miolo cheio, a mesma
+    # casa repetida num buraco comprido virava uma fileira de nuvens iguais,
+    # a coisa mais forte da sala. O miolo agora é azul-claro e só a crista
+    # de cima é branca; a de longe quase some no céu. (Duas camadas
+    # contínuas de nuvem, testadas, viravam listras de onda.) Quebrar a
+    # repetição de vez pede código: um céu maior que a casa, desenhado
+    # pela posição no mapa.
+    _cloud_row(c, 11, near, (WHITE, SKY_4, SKY_3, SKY_3))
+    _cloud_row(c, 27, far, (SKY_4, SKY_3, SKY_3, SKY_3))
     # Pontinhos de brilho no céu limpo.
     for x, y in ((29, 18), (5, 22), (24, 2)):
         c.px(x, y, SKY_3)

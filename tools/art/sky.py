@@ -18,45 +18,51 @@ from canvas import Canvas
 
 INK = dungeon.INK
 S2, S3, S4, S5, S6 = dungeon.S2, dungeon.S3, dungeon.S4, dungeon.S5, dungeon.S6
-M4, M5 = dungeon.M4, dungeon.M5
+M4, M5, S45 = dungeon.M4, dungeon.M5, dungeon.S45
 B1, B2, B3, B4, B5 = dungeon.B1, dungeon.B2, dungeon.B3, dungeon.B4, dungeon.B5
 BM0, BM2 = dungeon.BM0, dungeon.BM2
 FUR, WHITE = dungeon.FUR, dungeon.WHITE
 R1, R2, Y1 = dungeon.R1, dungeon.R2, dungeon.Y1
 T = 32
 THEME = "_sky"
-# No formato de dungeon.THEMES. Chão quase branco, topo da parede azul
-# profundo, tijolo claro e a quina, o friso, azul-céu.
-FLOOR = (M5, S6, FUR, S5, WHITE)
+# No formato de dungeon.THEMES. Chão de pedra clara, topo da parede azul
+# profundo, tijolo um degrau abaixo do chão e a quina, o friso, azul-céu.
+# Revisão de 2026-12-05: o chão era quase branco (S6, com luz FUR) e o
+# Giorgino, branco, e as nuvenzinhas inimigas sumiam nele; a face tinha o
+# mesmo tom do chão. Agora o chão desce um tom (M5) e a face mais um (M4),
+# para os três planos de luz serem os das outras dungeons.
+FLOOR = (S5, M5, S6, S45, FUR)
 PARTS = {
     "floor": FLOOR,
     "top": (B1, BM0),
-    "face": {"base": M5, "alt": S5, "light": S6, "joint": M4, "shade": S5},
+    "face": {"base": M4, "alt": S45, "light": S5, "joint": S4, "shade": S45},
     "cap": (WHITE, B5, B4, B2),
 }
 
 
 def floor(tones, alt):
     """Lajota clara, a laje com volume das outras dungeons (dungeon.slab). A
-    variação 2 tem um losango incrustado no meio, como o mármore do castelo,
-    só que celeste no chão comum. A variação 1 tem um reflexo de polimento e
-    dois furinhos."""
+    variação 2 tem um losango pequeno incrustado no meio, como o mármore do
+    castelo, só que celeste no chão comum. A variação 1 tem um reflexo de
+    polimento e dois furinhos. O losango era grande e de azul vivo, e no
+    tabuleiro das variações virava uma estampa de losangos que dominava a
+    sala (revisão de 2026-12-05): agora é menor e de azul claro."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     dungeon.slab(c, 0, 0, T, T, tones)
     if alt:
         blue = tones is FLOOR
         # Losango: moldura funda, a pedra azul e o miolo, com a luz no alto.
-        c.poly([(16, 8), (24, 16), (16, 24), (8, 16)], joint)
-        c.poly([(16, 9), (23, 16), (16, 23), (9, 16)], BM2 if blue else dark)
-        c.poly([(16, 11), (21, 16), (16, 21), (11, 16)], B4 if blue else light)
-        c.poly([(16, 14), (18, 16), (16, 18), (14, 16)], B5 if blue else shine)
-        c.line(16, 9, 9, 16, B5 if blue else shine)
+        c.poly([(16, 11), (21, 16), (16, 21), (11, 16)], joint)
+        c.poly([(16, 12), (20, 16), (16, 20), (12, 16)], B5 if blue else dark)
+        c.poly([(16, 14), (18, 16), (16, 18), (14, 16)], B4 if blue else light)
+        c.line(16, 12, 12, 16, WHITE if blue else shine)
+        dungeon.pit(c, 6, 25, dark, shine)
     else:
-        for start, width in [(6, 2), (10, 1)]:
-            for i in range(7):
-                for k in range(width):
-                    c.px(start + k + (6 - i), 4 + i, shine if tones is FLOOR else light)
+        # Reflexo de polimento: um risco só, curto. Dois riscos em toda
+        # segunda casa liam como uma estampa de barras (revisão de 2026-12-05).
+        for i in range(5):
+            c.px(6 + (4 - i), 5 + i, shine if tones is FLOOR else light)
         dungeon.pit(c, 23, 22, joint, shine)
         dungeon.pit(c, 9, 25, dark, shine)
         dungeon.scratch(c, 19, 11, 3, dark)
