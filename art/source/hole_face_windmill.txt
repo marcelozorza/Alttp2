@@ -1,6 +1,7 @@
-# Buraco com chão ao norte: beira, face de terra e fundo. Gerado por tools/art/windmill.py.
+# Buraco do moinho com chão ao norte: beira clara e terra.
+# Gerado por tools/art/gba_abismo.py.
 paleta
-g #ddb277
+g #e8c98e
 o #1e181e
 c #8a5a3c
 b #5c4232

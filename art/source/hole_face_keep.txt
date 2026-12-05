@@ -1,7 +1,7 @@
-# Buraco do castelo final com chão ao norte: beira da laje e a pedra escura.
-# Troca de paleta de hole_face, por tools/art/keep.py.
+# Buraco do castelo final com chão ao norte: beira da laje e pedra escura.
+# Gerado por tools/art/gba_abismo.py.
 paleta
-g #615e7c
+g #8b8aa8
 o #1e181e
 c #433f5a
 b #2f2c42

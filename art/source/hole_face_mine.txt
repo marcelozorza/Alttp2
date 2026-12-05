@@ -1,9 +1,10 @@
-# Buraco com chão ao norte, na mina: beira de terra e a face de barro. Gerado por tools/art/mine.py.
+# Buraco da mina com chão ao norte: beira de terra e face de barro.
+# Gerado por tools/art/gba_abismo.py.
 paleta
-g #b9824e
+g #ddb277
 o #1e181e
-c #a26e45
-b #8a5a3c
+c #8a5a3c
+b #744c38
 a #5c4232
 s #3b2530
 k #0e0b0d

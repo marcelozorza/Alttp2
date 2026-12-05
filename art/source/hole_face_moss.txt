@@ -1,4 +1,5 @@
-# Buraco com chão ao norte: beira, face de terra e fundo. Gerado por tools/art/hole.py.
+# Buraco das ruínas com chão ao norte: beira de musgo e face de terra.
+# Gerado por tools/art/gba_abismo.py.
 paleta
 g #59b84c
 o #1e181e

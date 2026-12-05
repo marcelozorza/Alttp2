@@ -1,4 +1,5 @@
-# Buraco com chão ao norte, no canil: beira de tábua e terra. Gerado por tools/art/kennel.py.
+# Buraco do canil com chão ao norte: beira de tábua e terra.
+# Gerado por tools/art/gba_abismo.py.
 paleta
 g #b9824e
 o #1e181e
