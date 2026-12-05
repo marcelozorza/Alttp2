@@ -51,9 +51,11 @@ fi
 # bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
 # a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
 # O último é o piloto automático (tools/route_test.gd), que joga as dungeons 4
-# a 8 de baú em baú até o chefe, pelos botões.
+# a 8 de baú em baú até o chefe, pelos botões. Depois dele, o teste do jogo
+# inteiro (tools/full_run_test.gd), do Novo jogo à tela de vitória, andando
+# pelo mundo até cada entrada.
 # Cada um termina com uma linha "NOME: N conferências, 0 falhas".
-for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA mine:MINA keep:CASTELO route:ROTA; do
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA mine:MINA keep:CASTELO route:ROTA full_run:INTEIRO; do
 	SCENE="${TEST%%:*}"
 	NAME="${TEST##*:}"
 	OUT="$(mktemp)"

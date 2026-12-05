@@ -72,6 +72,12 @@ const FONT_SIZE := 16
 ## Canto inferior esquerdo do minimapa, relativo ao HUD, a 8 px das bordas
 ## contando o fundo.
 const MINIMAP_CORNER := Vector2(4.0, 344.0)
+## Lembrete do Select, acima do losango dos botões: o texto, o canto direito e
+## a altura do meio, a partir do centro do losango, e o ciclo do pisca.
+const SELECT_HINT := "SELECT"
+const HINT_RIGHT := 62.0
+const HINT_TOP := -62.0
+const HINT_BLINK_TICKS := 60
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -207,6 +213,31 @@ func _draw_buttons(player: Player) -> void:
 			draw_circle(center, BUTTON_RADIUS, SPENT_SHADE)
 		_draw_charges(center, left, player.max_charges(id))
 	_draw_fusion_sparks(player)
+	_draw_select_hint(player)
+
+
+## Item novo fora dos botões, ainda não visto no menu: acima do losango, o
+## lembrete piscando de que o Select abre o menu de itens, com o ícone do
+## item. Some quando o jogador abre o menu.
+func _draw_select_hint(player: Player) -> void:
+	var id := Loadout.unseen_item(player.has_tool)
+	if id == Item.Id.NONE or posmod(Clock.tick, HINT_BLINK_TICKS) >= HINT_BLINK_TICKS * 2 / 3:
+		return
+	var font := Fonts.SMALL
+	var width := font.get_string_size(SELECT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var right := BUTTONS_CENTER.x + HINT_RIGHT
+	var top := BUTTONS_CENTER.y + HINT_TOP
+	draw_rect(Rect2(right - width - 34.0, top - 14.0, width + 38.0, 28.0), BAR_COLOR)
+	ToolIcons.draw(self, id, Vector2(right - width - 18.0, top))
+	draw_string(
+		font,
+		Vector2(right - width, top + 6.0),
+		SELECT_HINT,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		FONT_SIZE,
+		TEXT_COLOR
+	)
 
 
 ## Com a coleira de fusão, uma pequena faísca entre cada dois botões cujos

@@ -32,11 +32,35 @@ const GRID_COLUMNS := 4
 
 ## Item de cada ação de botão. NONE deixa o botão vazio.
 static var slots := DEFAULT.duplicate()
+## Itens que o jogador já viu no menu de itens, nos bits de Item. Enquanto o
+## Giorgino tem um item da grade fora dos botões e ainda não visto, o HUD
+## lembra que o Select abre o menu (2026-12-05: o osso do canil, o quarto
+## item, chegava sem botão e nada no jogo ensinava o Select).
+static var seen := 0
 
 
 ## Volta à distribuição inicial. Chamado no jogo novo.
 static func reset() -> void:
 	slots = DEFAULT.duplicate()
+	seen = 0
+
+
+## Marca como vistos os itens da grade que o teste diz que o Giorgino tem.
+static func mark_seen(has_tool: Callable) -> void:
+	for id: int in GRID:
+		if has_tool.call(id):
+			seen |= Item.bit(id)
+
+
+## Primeiro item da grade que o Giorgino tem, fora dos botões, que não vai a
+## botão e que ele ainda não viu no menu, ou NONE.
+static func unseen_item(has_tool: Callable) -> int:
+	for id: int in GRID:
+		if id in PASSIVE or seen & Item.bit(id) != 0 or not slot_of(id).is_empty():
+			continue
+		if has_tool.call(id):
+			return id
+	return Item.Id.NONE
 
 
 ## Item do botão da ação, ou NONE.
