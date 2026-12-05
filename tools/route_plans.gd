@@ -6,10 +6,12 @@ class_name RoutePlans
 ## - ["go", casa]: anda até a casa.
 ## - ["throw", casa, direção]: joga o osso daquela casa.
 ## - ["fire", casa, direção], ["bomb", casa, direção]: chama e bomba.
+## - ["flame", casa, direção]: chama sem esperar a recarga, nas tochas.
 ## - ["blow", casa, direção, ticks]: sopra a ventarola.
 ## - ["leash", casa, direção]: lança a guia.
 ## - ["sword", casa, direção]: golpe da espada, nos cristais.
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
+## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
 ## - ["wait", ticks].
 ## - ["expect", tela, tipo]: confere que as portas de mecanismo do tipo, na
 ##   sala da tela, estão abertas.
@@ -21,6 +23,106 @@ const UP := Vector2i.UP
 const DOWN := Vector2i.DOWN
 const LEFT := Vector2i.LEFT
 const RIGHT := Vector2i.RIGHT
+
+# --- Capítulo 1, o castelo ---------------------------------------------
+
+const CHAPTER_ONE := [
+	["chest", "A"],
+	["chest", "C"],
+	["chest", "D"],
+	["chest", "E"],
+	["chest", "G"],
+	# Galeria oeste (1,4): três tochas de 4 s e a porta amarela do coração.
+	["flame", Vector2i(31, 48), RIGHT],
+	["flame", Vector2i(21, 45), UP],
+	["flame", Vector2i(21, 45), DOWN],
+	["wait", 30],
+	["expect", Vector2i(1, 4), ChapterMap.Block.TORCH_DOOR],
+	["chest", "B"],
+	# Nicho da chave (4,3): o bloco vai ao interruptor.
+	["push", Vector2i(89, 37), LEFT, 400],
+	["chest", "H"],
+	["chest", "O"],
+	# Sala dos cristais (0,2): pela laranja aberta até o cristal de dentro,
+	# que abre a azul da chave; de novo, para sair.
+	["sword", Vector2i(13, 24), UP],
+	["expect", Vector2i(0, 2), ChapterMap.Block.BARRIER],
+	["chest", "P"],
+	["sword", Vector2i(13, 24), UP],
+	["chest", "I"],
+	["chest", "K"],
+	["chest", "J"],
+	["chest", "N"],
+	["chest", "F"],
+	["chest", "L"],
+	["boss"],
+]
+
+# --- Capítulo 2, a geleira ---------------------------------------------
+
+const CHAPTER_TWO := [
+	# Galeria oeste (1,4): a placa longe, e três ventiladores levam o Giorgino
+	# em volta da ilha até a grade verde, a tempo. Por cima, pelo gelo, o
+	# vento contra não deixa chegar.
+	["go", Vector2i(37, 42)],
+	["hold", DOWN, 52],
+	["hold", LEFT, 92],
+	["hold", UP, 6],
+	["hold", LEFT, 8],
+	["hold", UP, 40],
+	["chest", "A"],
+	# A placa de dentro abre a grade para sair.
+	["go", Vector2i(23, 41)],
+	["go", Vector2i(23, 45)],
+	# Galeria leste (3,4): três tochas, duas de um lado do lago de gelo e
+	# uma do outro, e a porta amarela da chave.
+	["flame", Vector2i(72, 44), UP],
+	["flame", Vector2i(61, 44), UP],
+	["flame", Vector2i(61, 44), DOWN],
+	["wait", 30],
+	["expect", Vector2i(3, 4), ChapterMap.Block.TORCH_DOOR],
+	["chest", "B"],
+	["chest", "H"],
+	["chest", "D"],
+	["chest", "E"],
+	["chest", "K"],
+	["chest", "F"],
+	["chest", "C"],
+	["chest", "G"],
+	["chest", "I"],
+	["push", Vector2i(89, 26), LEFT, 400],
+	["chest", "J"],
+	["boss"],
+]
+
+# --- Capítulo 3, a pedreira --------------------------------------------
+
+const CHAPTER_THREE := [
+	["chest", "A"],
+	# Galeria leste (3,4): a placa no estrado, e a descida até a grade verde.
+	["go", Vector2i(77, 41)],
+	["chest", "B"],
+	# A placa de dentro abre a grade para sair.
+	["go", Vector2i(61, 48)],
+	["go", Vector2i(67, 46)],
+	["chest", "F"],
+	["push", Vector2i(30, 35), LEFT, 400],
+	["chest", "H"],
+	["chest", "C"],
+	["chest", "L"],
+	["chest", "G"],
+	["chest", "J"],
+	["chest", "K"],
+	["chest", "E"],
+	["chest", "D"],
+	["chest", "I"],
+	# Nicho norte (1,0): a arena das levas guarda a espada forte.
+	["chest", "M"],
+	["expect", Vector2i(1, 0), ChapterMap.Block.SHUTTER],
+	["boss"],
+]
+
+# --- Dungeons 4 a 8 ----------------------------------------------------
 
 const KENNEL := [
 	["chest", "A"],
@@ -166,6 +268,12 @@ const KEEP := [
 
 static func route(number: int) -> Array:
 	match number:
+		1:
+			return CHAPTER_ONE
+		2:
+			return CHAPTER_TWO
+		3:
+			return CHAPTER_THREE
 		4:
 			return KENNEL
 		5:

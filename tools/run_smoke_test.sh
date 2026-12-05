@@ -50,7 +50,7 @@ fi
 # Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
 # bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
 # a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
-# O último é o piloto automático (tools/route_test.gd), que joga as dungeons 4
+# O último é o piloto automático (tools/route_test.gd), que joga as dungeons 1
 # a 8 de baú em baú até o chefe, pelos botões.
 # Cada um termina com uma linha "NOME: N conferências, 0 falhas".
 for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA mine:MINA keep:CASTELO route:ROTA; do

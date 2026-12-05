@@ -16,6 +16,13 @@ class_name ChapterTwoData
 ## oeste (1,3), salão (2,3) e galeria leste alta (3,3); nicho oeste (0,2), ala
 ## oeste (1,2), encruzilhada (2,2), ala leste (3,2) e nicho leste (4,2); forja
 ## (1,1), antessala (2,1) e cofre (3,1); e o guardião antigo (2,0).
+##
+## Mecanismos de sala (2026-12-05): na galeria oeste, a chave A fica atrás de
+## uma grade verde de tempo, com a placa do outro lado da ilha de pedra. A pé
+## não dá tempo: os ventiladores do chão de baixo e da coluna da grade levam o
+## Giorgino a tempo, e a placa de dentro abre a grade para sair. Na galeria
+## leste, a chave B fica atrás da porta amarela de três tochas de 4 s, duas a
+## oeste e uma a leste de um lago de chão de gelo, que escorrega na travessia.
 
 # O mapa tem 100 casas de largura, uma linha por fileira de casas.
 # gdlint: disable=max-line-length
@@ -61,14 +68,14 @@ const MAP := [
 	"                    #..................##..................##..................#",
 	"                    #########..##################..##################..#########",
 	"                    #########..##################..##################..#########",
-	"                    #.......#33#.......##.......#11#.C..#..##.......#55#.......#",
-	"                    #..................##..........#....#..##..................#",
-	"                    #.....m............##....m.....#jjjj#..##..................#",
-	"                    #............m.................#jjjj#........u.............#",
-	"                    #.....................................................######",
-	"                    #...A..............##.........@........##.........i...2..B.#",
-	"                    #.........m........##..................##.............2....#",
-	"                    #..................##..................##.............######",
+	"                    #A.;.#..#33#.......##.......#11#.C..#..##/......#55#/......#",
+	"                    #....#...........;.##..........#....#..##.~~~~~~~~~~.......#",
+	"                    ###ll###########...##....m.....#jjjj#..##.~~~~~~~~~~....u..#",
+	"                    #.......########...............#jjjj#.....~~~~~~~~~~.......#",
+	"                    #.......########..........................~~~~~~~~~~..######",
+	"                    #..................##.........@........##.~~~~~~~~~~..2..B.#",
+	"                    #.................⇐##..................##.~~~~~~~~~~..2....#",
+	"                    #...⇑..............##..................##/....i.......######",
 	"                    ############################################################",
 ]
 # gdlint: enable=max-line-length
@@ -79,7 +86,7 @@ const STARTING_TOOLS := [Item.Id.BOMB, Item.Id.FIRE, Item.Id.SPRING]
 ## Tipo de cada vaga de bloqueio do mapa.
 const BLOCKS := {
 	"1": ChapterMap.Block.LOCKED,
-	"2": ChapterMap.Block.ICE,
+	"2": ChapterMap.Block.TORCH_DOOR,
 	"3": ChapterMap.Block.CRACKED,
 	"4": ChapterMap.Block.THICK_ICE,
 	"5": ChapterMap.Block.LOCKED,
@@ -96,6 +103,7 @@ const BLOCKS := {
 	"h": ChapterMap.Block.THICK_ICE,
 	"j": ChapterMap.Block.THICK_ICE,
 	"k": ChapterMap.Block.GATE,
+	"l": ChapterMap.Block.TIMED_GATE,
 }
 
 ## Item de cada baú. São 5 chaves para 4 portas trancadas, a chama forte na
