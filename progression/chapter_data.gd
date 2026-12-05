@@ -80,6 +80,9 @@ var no_damage := false
 ## Levas de inimigos de uma arena, pela tela dela: cada leva é um texto com
 ## um caractere de inimigo por marcador de nascimento.
 var waves := {}
+## Ferramentas que uma vaga exige além da regra do tipo dela (SLOT_TOOLS),
+## como Item.Id, pela vaga: as tochas que só o osso alcança, por exemplo.
+var slot_tools := {}
 
 
 ## Verdadeiro para as dungeons de teste do menu (TEST_SOURCES).
@@ -136,4 +139,5 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.messages = constants.get("MESSAGES", {})
 	data.no_damage = constants.get("NO_DAMAGE", false)
 	data.waves = constants.get("WAVES", {})
+	data.slot_tools = constants.get("SLOT_TOOLS", {})
 	return data

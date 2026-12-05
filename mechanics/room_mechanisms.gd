@@ -110,6 +110,10 @@ func tick(player_position: Vector2) -> void:
 	if not inner.has_point(player_position):
 		return
 	_pending.erase(room)
+	# Limpa da porta, antes de o personagem entrar, a sala não tranca mais:
+	# trancar agora a deixaria fechada para sempre.
+	if _rooms.cleared.has(room):
+		return
 	_set_open(room, ChapterMap.Block.SHUTTER, false)
 	if _rooms.enemies_alive(room) == 0:
 		_spawn_wave(room)

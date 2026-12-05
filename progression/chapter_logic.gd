@@ -32,6 +32,12 @@ extends RefCounted
 ## a chama, como no conferidor. No canil, o que de fato exige o osso nessas
 ## salas fica atrás das portas do olho, que a lógica conhece.
 ##
+## Com o osso bumerangue, a placa da grade verde também é alcançada de longe
+## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
+## até BONE_REACH casas, por cima de buraco, abismo e chão. Ferramentas que
+## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
+## as tochas que só o osso alcança.
+##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
 ## GLIDE_GAP casas entre duas casas de chão do mesmo nível passa com o voo
@@ -60,6 +66,10 @@ const WINDY := ",~"
 ## Alcance da guia retrátil e do vento do ventilador, em casas.
 const LEASH_REACH := 7
 const WIND_REACH := 7
+## Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
+const BONE_REACH := 6
+## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
+const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
 const ROOM_TILES := ChapterRooms.ROOM_TILES
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
@@ -85,6 +95,10 @@ var _edges_from: Array[Array] = []
 var _node_cell: Array[Vector2i] = []
 ## Regiões das placas da sala de cada grade verde, pela região da grade.
 var _plate_sources := {}
+## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
+var _plate_throws := {}
+## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
+var _slot_need := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
 var _locations: Array[String] = []
 var _location_nodes := {}
@@ -105,6 +119,11 @@ func _init(data: ChapterData) -> void:
 	_rooms = data.rooms
 	for id: int in data.goal_tools:
 		goal_tools |= Item.bit(id)
+	for slot: String in data.slot_tools:
+		var need := 0
+		for id: int in data.slot_tools[slot]:
+			need |= Item.bit(id)
+		_slot_need[slot] = need
 	var slots: Array = data.blocks.keys()
 	slots.sort()
 	for slot: String in slots:
@@ -258,16 +277,21 @@ func _can_pass(edge: Array, tools: int, opened: Dictionary, reached: Dictionary)
 	if edge[2] != 0 and (tools & edge[2]) != edge[2]:
 		return false
 	for gate: int in edge[3]:
-		if not _plate_reached(gate, reached):
+		if not _plate_reached(gate, reached, tools):
 			return false
 	return _can_enter_slot(_node_slot[edge[1]], tools, opened, reached, edge[1])
 
 
 ## Verdadeiro se a região de alguma placa da sala da grade verde já foi
-## alcançada.
-func _plate_reached(gate: int, reached: Dictionary) -> bool:
+## alcançada, ou, com o osso bumerangue, a região de onde ele alcança a placa.
+func _plate_reached(gate: int, reached: Dictionary, tools: int) -> bool:
 	for plate: int in _plate_sources.get(gate, []):
 		if reached.has(plate):
+			return true
+	if not Item.has(tools, Item.Id.BOOMERANG):
+		return false
+	for source: int in _plate_throws.get(gate, []):
+		if reached.has(source):
 			return true
 	return false
 
@@ -282,6 +306,9 @@ func _can_enter_slot(
 	if slot == ABYSS or slot == WINDY:
 		# O abismo só o voo planado passa, por cima (_glides), e o buraco no
 		# vento só o puxão da guia.
+		return false
+	var extra: int = _slot_need.get(slot, 0)
+	if (tools & extra) != extra:
 		return false
 	var kind := map.block_type(slot)
 	if kind in FREE_BLOCKS:
@@ -322,7 +349,7 @@ func _can_enter_slot(
 		ChapterMap.Block.TORCH_DOOR:
 			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
 		ChapterMap.Block.TIMED_GATE:
-			passes = _plate_reached(node, reached)
+			passes = _plate_reached(node, reached, tools)
 	return passes
 
 
@@ -630,12 +657,39 @@ func _find_plate_sources() -> void:
 			continue
 		var room := _room_of_cell(_node_cell[node])
 		var plates: Array[int] = []
+		var throws: Array[int] = []
 		for y: int in map.height:
 			for x: int in map.width:
 				var cell := Vector2i(x, y)
 				if map.tile(cell) == PLATE and _room_of_cell(cell) == room and _node_of.has(cell):
 					plates.append(_node_of[cell])
+					throws.append_array(_bone_sources(cell))
 		_plate_sources[node] = plates
+		_plate_throws[node] = throws
+
+
+## Regiões de onde o osso alcança a placa, como em tools/check_chapter.py: as
+## casas de chão da mesma sala na linha ou na coluna dela, a até BONE_REACH
+## casas, com buraco, abismo ou chão no meio. Parede, bloqueio e os objetos
+## em que o osso bate (BONE_STOPS) cortam a linha.
+func _bone_sources(plate: Vector2i) -> Array[int]:
+	var sources: Array[int] = []
+	var room := _room_of_cell(plate)
+	for step: Vector2i in ChapterMap.STEPS:
+		for k: int in range(1, BONE_REACH + 1):
+			var cell := plate + step * k
+			if not _node_of.has(cell) or _room_of_cell(cell) != room:
+				break
+			if BONE_STOPS.contains(map.tile(cell)):
+				break
+			var slot := _slot_of(cell)
+			if slot == HOLE or slot == WINDY or slot == ABYSS:
+				continue
+			if slot != "":
+				break
+			if not sources.has(_node_of[cell]):
+				sources.append(_node_of[cell])
+	return sources
 
 
 ## A guia é exigida pela grade cujo bloco pesado não se empurra até o

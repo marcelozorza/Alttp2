@@ -230,15 +230,22 @@ func _step(step: Array) -> void:
 		"boss":
 			await _reach_boss()
 		"throw":
-			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, 90)
+			# O quarto argumento, se houver, encurta a espera: a corrida até a
+			# grade verde que o osso abriu.
+			var wait: int = step[3] if step.size() > 3 else 90
+			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, wait)
 		"fire":
 			await _act_at(step[1], step[2], [Item.Id.FIRE], 2, 50)
 		"bomb":
 			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
 		"blow":
 			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], step[3])
+		"flame":
+			var flame := [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE]
+			await _act_at(step[1], step[2], flame, step[3], 20)
 		"leash":
-			await _act_at(step[1], step[2], [Item.Id.LEASH], 2, 90)
+			var pause: int = step[3] if step.size() > 3 else 90
+			await _act_at(step[1], step[2], [Item.Id.LEASH], 2, pause)
 		"sword":
 			await _sword_at(step[1], step[2])
 		"push":
@@ -443,9 +450,10 @@ func _wait_charges(items: Array) -> void:
 	for _i: int in 300:
 		var ready := true
 		if Item.Id.FIRE in items:
-			ready = (
-				ready and _player.charges_left(Item.Id.FIRE) >= _player.max_charges(Item.Id.FIRE)
-			)
+			# A chama sozinha gasta uma carga, e as tochas de tempo não esperam
+			# a recarga toda. As combinações gastam várias.
+			var fire := _player.max_charges(Item.Id.FIRE) if items.size() > 1 else 1
+			ready = ready and _player.charges_left(Item.Id.FIRE) >= fire
 		if Item.Id.BOMB in items:
 			ready = ready and _player.charges_left(Item.Id.BOMB) >= 1
 		if ready:
