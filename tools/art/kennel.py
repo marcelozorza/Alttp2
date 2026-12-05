@@ -16,7 +16,7 @@ Uso, da raiz: python3 tools/art/kennel.py && python3 tools/pixel_svg.py
 
 from canvas import SOURCE, Canvas
 from dungeon import E0, E1, E2, E3, EM0, EM1, HIGH, HIGHER, INK, M1, M2, S1, S3, S4, S5, S6, T
-from dungeon import boarded_wall, cracked_wall, pit, wall_face, wall_side, wall_top
+from dungeon import boarded_wall, cracked_wall, darker, pit, save_variants, wall_face, wall_side, wall_top
 from kit import crack, knot, plank
 
 RUST, RUST_LIGHT = "#c85a1e", "#f08c2e"
@@ -77,6 +77,35 @@ def planks(tones, alt, rust):
         c.rect(19, 5, 4, 1, joint)
         c.rect(20, 4, 2, 1, dark)
     return c
+
+
+def planks_var(tones, alt, rust):
+    """Variações raras do assoalho (sorteadas por casa em world/map_view.gd):
+    no tile comum, uma tábua velha, um degrau mais escura, com a emenda em
+    outro lugar e um prego a mais; no alternado, as tábuas com três riscos de
+    unha em diagonal, a marca de um cachorro grande."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    for row in range(4):
+        old = row == 2 and not alt
+        plank(c, row * 8, 8, darker(tones) if old else tones, 13 + row * 9 + alt * 5, 47 + alt * 3, 2)
+    if alt:
+        for k in range(3):
+            x, y = 9 + k * 4, 21 + k
+            for i in range(7):
+                c.px(x + i, y - i, joint)
+                c.px(x + i + 1, y - i, shine)
+    else:
+        knot(c, 6, 3, tones)
+        if rust:
+            c.px(27, 19, RUST)
+            c.px(28, 20, E2)
+    return c
+
+
+def variants():
+    """Só as variações raras do assoalho, no chão comum, alto e mais alto."""
+    save_variants(THEME, lambda tones, alt: planks_var(tones, alt, tones is FLOOR), FLOOR, "do canil")
 
 
 def kennel_bars():
@@ -147,6 +176,7 @@ def main():
         planks(FLOOR, alt, True).save("floor" + suffix, "Chão do canil, tábuas gastas, variação %d." % (alt + 1))
         planks(HIGH, alt, False).save("high_floor" + suffix, "Chão alto do canil, variação %d. Cor quente." % (alt + 1))
         planks(HIGHER, alt, False).save("higher_floor" + suffix, "Chão mais alto do canil, variação %d." % (alt + 1))
+    variants()
     wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede do canil.")
     wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede do canil, pedra com ferrugem. Os 24 pixels de baixo são a face.")
     wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede do canil. Os 24 pixels da direita são a face.")

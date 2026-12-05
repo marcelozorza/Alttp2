@@ -8,9 +8,11 @@ alto à esquerda e contorno de tinta.
 - flour_sack (18x22), flour_dust (32x32), gear (24x24) e sky_window (22x20):
   o saco de farinha, a farinha no assoalho, a engrenagem de madeira e a
   janela de céu do moinho.
-- sky_column (20x48), pennants (32x18) e hole_sky (32x32): a coluna branca,
-  as bandeirolas e o céu no fundo dos buracos da torre suspensa. O céu emenda
-  com ele mesmo nos quatro lados.
+- sky_column (20x48), pennants (32x18), hole_sky (32x32) e hole_sky_wide
+  (192x128): a coluna branca, as bandeirolas e o céu no fundo dos buracos da
+  torre suspensa. Os céus emendam com eles mesmos nos quatro lados. O jogo
+  usa o largo, recortado pela posição de cada casa; o de 32 fica como fundo
+  de reserva do tema (hole_fill).
 - eye_switch e eye_switch_open (24x26) e eye_door_mark (16x9): o olho de
   pedra fechado e aberto e o olho na porta do olho. Fechado, pálpebra e
   runas apagadas; aberto, olho roxo e runas acesas.
@@ -532,8 +534,87 @@ def hole_sky():
         "Fundo do buraco da torre suspensa: o céu com nuvens vistas de cima.\n"
         "Emenda com ele mesmo nos quatro lados.\n" + TAIL,
     )
+    hole_sky_wide()
+
+
+# Céu largo do fundo dos buracos (2026-12-05): 6 por 4 casas. O MapView recorta
+# dele o pedaço da posição de cada casa no mapa (DungeonTheme.hole_fill_wide),
+# então um buraco grande mostra nuvens de tamanhos e alturas diferentes, e não
+# a mesma nuvem em grade a cada 32 pixels. Com 4 por 3 casas, a nuvem grande
+# ainda voltava a cada 4 casas numa sala comprida e formava fileira.
+WIDE_W, WIDE_H = 192, 128
+# Nuvens: centro x, linha da base, bolhas (deslocamento x, altura sobre a
+# base, raio) e se é de perto (branca) ou de longe (azulada, menor e chata).
+WIDE_CLOUDS = [
+    (24, 28, [(-15, 2, 4.5), (-8, 4, 6.5), (0, 6, 8.5), (8, 4, 6.5), (15, 1, 4.5)], True),
+    (92, 16, [(-6, 2, 4.0), (0, 4, 5.5), (6, 2, 4.0)], True),
+    (150, 44, [(-13, 2, 4.5), (-5, 5, 7.0), (4, 6, 7.5), (12, 2, 5.0)], True),
+    (60, 70, [(-4, 2, 3.5), (2, 3, 4.5), (7, 1, 3.0)], True),
+    (122, 96, [(-17, 1, 4.0), (-10, 3, 5.5), (-2, 5, 7.0), (6, 3, 6.0), (13, 1, 4.0)], True),
+    (16, 112, [(-3, 2, 3.5), (3, 3, 4.0)], True),
+    (176, 120, [(-4, 2, 3.0), (2, 3, 4.0), (7, 1, 3.0)], True),
+    (62, 40, [(-8, 1, 3.0), (-2, 2, 4.0), (4, 2, 3.5), (9, 0, 2.5)], False),
+    (172, 78, [(-5, 1, 2.5), (0, 2, 3.5), (5, 1, 2.8)], False),
+    (100, 58, [(-5, 1, 3.0), (1, 2, 4.0), (6, 1, 3.0)], False),
+    (30, 84, [(-6, 1, 2.5), (-1, 2, 3.5), (5, 1, 3.0)], False),
+]
+
+
+def _wide_cloud(c, cx, base, puffs, colors):
+    """Uma nuvem de bolhas sobre a base reta, que dá a volta nas quatro bordas
+    do céu largo. puffs: deslocamento x, altura sobre a base e raio de cada
+    bolha. colors: luz, corpo, sombra e beira de baixo."""
+    light, body, shade, rim = colors
+
+    def lift(y):
+        return (y - base + WIDE_H // 2) % WIDE_H - WIDE_H // 2
+
+    def inside(x, y):
+        dy = lift(y)
+        if dy > 1:
+            return False
+        for ox, oy, r in puffs:
+            dx = (x - cx - ox + WIDE_W // 2) % WIDE_W - WIDE_W // 2
+            if (dx + 0.5) ** 2 + (dy + oy + 0.5) ** 2 <= r * r:
+                return True
+        return False
+
+    for x in range(WIDE_W):
+        for y in range(WIDE_H):
+            if not inside(x, y):
+                continue
+            dy = lift(y)
+            if dy >= 1:
+                color = rim
+            elif dy >= -1:
+                color = shade
+            elif not inside(x, y - 1) or not inside(x - 1, y - 1):
+                color = light
+            else:
+                color = body
+            c.px(x, y, color)
+
+
+def hole_sky_wide():
+    c = Canvas(WIDE_W, WIDE_H, SKY_2)
+    # As de longe primeiro, para as de perto passarem por cima.
+    for cx, base, puffs, near in sorted(WIDE_CLOUDS, key=lambda cloud: cloud[3]):
+        colors = (WHITE, SKY_4, SKY_3, SKY_3) if near else (SKY_4, SKY_3, SKY_3, SKY_3)
+        _wide_cloud(c, cx, base, puffs, colors)
+    # Pontinhos de brilho no céu limpo.
+    for x, y in ((70, 6), (6, 44), (110, 30), (34, 56), (182, 98), (84, 108), (16, 96), (128, 70), (160, 20)):
+        if c.get(x, y) == SKY_2:
+            c.px(x, y, SKY_3)
+    c.save(
+        "hole_sky_wide",
+        "Céu largo do fundo dos buracos da torre suspensa, 6 por 4 casas, com nuvens\n"
+        "de tamanhos e alturas diferentes. Emenda com ele mesmo nos quatro lados.\n"
+        "O jogo recorta dele o pedaço da posição de cada casa (hole_fill_wide).\n" + TAIL,
+    )
     # A casa de buraco com chão ao norte (de sky.py) guarda a beira e a face
-    # em cima e mostra o mesmo céu embaixo: as linhas 15 a 31 vêm daqui.
+    # em cima e mostra o céu embaixo: as linhas 15 a 31 vêm do canto do céu
+    # largo. No jogo, o MapView pinta por cima delas o pedaço do céu largo da
+    # posição da casa.
     face = load("hole_face_sky")
     for y in range(15, 32):
         for x in range(32):
@@ -541,7 +622,7 @@ def hole_sky():
     face.save(
         "hole_face_sky",
         "Buraco da torre suspensa com chão ao norte: beira, face de pedra e o céu.\n"
-        "A metade de baixo é a de hole_sky (tools/art/gba_aderecos.py).",
+        "A metade de baixo é a de hole_sky_wide (tools/art/gba_aderecos.py).",
     )
 
 

@@ -19,6 +19,7 @@ from canvas import Canvas
 
 import dungeon
 from dungeon import E1, E2, E3, E4, E5, EM1, EM2, FUR, INK, M1, M3, S2, S4, S45, S5, S6, T
+from dungeon import darker
 from kit import knot, plank
 
 THEME = "_windmill"
@@ -49,6 +50,42 @@ def planks(tones, alt):
     else:
         knot(c, 9, 26, tones)
     return c
+
+
+def planks_var(tones, alt):
+    """Variações raras do assoalho (sorteadas por casa em world/map_view.gd):
+    no tile comum, um remendo, um pedaço curto de tábua mais escura pregado
+    no meio da tábua de cima; no alternado, a tábua do meio com um nó grande
+    e uma fenda comprida ao longo do veio."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    for row, (y, h) in enumerate(BOARDS):
+        plank(c, y, h, tones, 9 + row * 13 + alt * 6, 61 + alt * 4)
+    if alt:
+        y = BOARDS[1][0]
+        c.rect(4, y + 5, 12, 1, joint)
+        c.rect(5, y + 6, 9, 1, light)
+        knot(c, 21, y + 3, tones)
+        c.px(20, y + 4, dark)
+        c.px(25, y + 2, dark)
+    else:
+        # Remendo: um pedaço de tábua mais escura entre duas juntas, com um
+        # prego em cada ponta, sem a quina de luz das tábuas inteiras.
+        y, h = BOARDS[2]
+        patch = darker(tones)
+        c.rect(6, y + 1, 15, h - 3, patch[1])
+        c.rect(6, y + 1, 15, 1, patch[2])
+        c.rect(5, y, 1, h - 1, joint)
+        c.rect(21, y, 1, h - 1, joint)
+        for x in (8, 18):
+            c.px(x, y + h // 2 - 1, joint)
+            c.px(x, y + h // 2, shine)
+    return c
+
+
+def variants():
+    """Só as variações raras do assoalho, no chão comum, alto e mais alto."""
+    dungeon.save_variants(THEME, planks_var, FLOOR, "do moinho")
 
 
 def gear():
@@ -142,6 +179,7 @@ def main():
         planks(FLOOR, alt).save("floor" + suffix, "Chão %s, tábuas, variação %d." % (text, alt + 1))
         planks(dungeon.HIGH, alt).save("high_floor" + suffix, "Chão alto %s, variação %d. Tábua clara." % (text, alt + 1))
         planks(dungeon.HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto %s, variação %d." % (text, alt + 1))
+    variants()
     dungeon.wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede %s." % text)
     dungeon.wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % text)
     dungeon.wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % text)

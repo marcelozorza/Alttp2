@@ -33,6 +33,10 @@ extends RefCounted
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
 ##
+## O chão alterna duas variações em tabuleiro e, numa minoria de casas
+## sorteadas pela posição, mostra uma terceira e uma quarta (floor_var e
+## floor_var_alt, 2026-12-05), para o detalhe não se repetir a cada 64 pixels.
+##
 ## Desde 2026-12-04 cada tema tem lajes e tijolos de forma própria, desenhados
 ## por tools/art/dungeon.py no acabamento de GBA do mundo de chegada. Os
 ## adornos são só desenho: não têm colisão e não mudam o mapa.
@@ -68,6 +72,7 @@ const FLOUR_DUST := preload("res://art/flour_dust.svg")
 const SKY_COLUMN := preload("res://art/sky_column.svg")
 const PENNANTS := preload("res://art/pennants.svg")
 const HOLE_SKY := preload("res://art/hole_sky.svg")
+const HOLE_SKY_WIDE := preload("res://art/hole_sky_wide.svg")
 const MINE_LANTERN := preload("res://art/mine_lantern.svg")
 const MINE_BEAM := preload("res://art/mine_beam.svg")
 const MINE_ORE := preload("res://art/mine_ore.svg")
@@ -98,6 +103,19 @@ var high_floor: Texture2D
 var high_floor_alt: Texture2D
 var higher_floor: Texture2D
 var higher_floor_alt: Texture2D
+## Variações raras do chão (2026-12-05), por nível: a do tile comum e a do
+## alternado. O MapView as sorteia por casa, numa minoria das casas, para
+## quebrar a repetição do tabuleiro de duas variações.
+var floor_var: Texture2D
+var floor_var_alt: Texture2D
+var high_floor_var: Texture2D
+var high_floor_var_alt: Texture2D
+var higher_floor_var: Texture2D
+var higher_floor_var_alt: Texture2D
+## Chance, em cem, de cada bloco de 3 por 2 casas do MapView ter uma casa com
+## a variação rara. Com 100, perto de 1 casa em 8 a tem (o MapView descarta a
+## que encosta em outra).
+var floor_variant_chance := 100
 var wall: Texture2D
 ## Face de frente, com o chão ao sul, e face lateral, com o chão a leste.
 var wall_face: Texture2D
@@ -108,6 +126,11 @@ var hole_face: Texture2D
 ## Fundo do buraco com outro buraco ao norte: o preto (HOLE), ou o céu da
 ## Torre suspensa.
 var hole_fill: Texture2D = HOLE
+## Fundo maior que a casa, opcional: o MapView recorta dele o pedaço que cai
+## na posição de cada casa de buraco no mapa, e casas vizinhas formam um
+## fundo só, sem repetir a cada casa. Com ele, hole_fill fica sem uso. O lado
+## tem de ser múltiplo de TILE. Nulo nos temas de buraco preto.
+var hole_fill_wide: Texture2D
 ## Beira escura nos lados do buraco que dão em chão.
 var hole_rim := Color("3a3750")
 ## Tocha ou candelabro na face da parede. Nulo, sem arandela.
@@ -288,6 +311,7 @@ static func sky() -> DungeonTheme:
 	theme.name = "sky"
 	theme.load_tiles("_sky")
 	theme.hole_fill = HOLE_SKY
+	theme.hole_fill_wide = HOLE_SKY_WIDE
 	theme.hole_rim = Color("7c7b99")
 	theme.hangings.assign([PENNANTS])
 	theme.hanging_chance = 26
@@ -331,7 +355,7 @@ static func keep() -> DungeonTheme:
 	return theme
 
 
-## Carrega os dez tiles com o sufixo do tema ("" para a pedra).
+## Carrega os dezesseis tiles com o sufixo do tema ("" para a pedra).
 func load_tiles(suffix: String) -> void:
 	floor_tile = load("res://art/floor%s.svg" % suffix)
 	floor_alt = load("res://art/floor_alt%s.svg" % suffix)
@@ -339,20 +363,33 @@ func load_tiles(suffix: String) -> void:
 	high_floor_alt = load("res://art/high_floor_alt%s.svg" % suffix)
 	higher_floor = load("res://art/higher_floor%s.svg" % suffix)
 	higher_floor_alt = load("res://art/higher_floor_alt%s.svg" % suffix)
+	floor_var = load("res://art/floor_var%s.svg" % suffix)
+	floor_var_alt = load("res://art/floor_var_alt%s.svg" % suffix)
+	high_floor_var = load("res://art/high_floor_var%s.svg" % suffix)
+	high_floor_var_alt = load("res://art/high_floor_var_alt%s.svg" % suffix)
+	higher_floor_var = load("res://art/higher_floor_var%s.svg" % suffix)
+	higher_floor_var_alt = load("res://art/higher_floor_var_alt%s.svg" % suffix)
 	wall = load("res://art/wall%s.svg" % suffix)
 	wall_face = load("res://art/wall_face%s.svg" % suffix)
 	wall_side = load("res://art/wall_side%s.svg" % suffix)
 	hole_face = load("res://art/hole_face%s.svg" % suffix)
 
 
-## Tile de chão pelo nível e pela alternância do tabuleiro.
-func floor_texture(level: int, alternate: bool) -> Texture2D:
+## Tile de chão pelo nível, pela alternância do tabuleiro e pelo sorteio da
+## variação rara, que troca o tile pela variação da mesma casa do tabuleiro.
+func floor_texture(level: int, alternate: bool, variant := false) -> Texture2D:
 	match level:
 		2:
+			if variant:
+				return higher_floor_var_alt if alternate else higher_floor_var
 			return higher_floor_alt if alternate else higher_floor
 		1:
+			if variant:
+				return high_floor_var_alt if alternate else high_floor_var
 			return high_floor_alt if alternate else high_floor
 		_:
+			if variant:
+				return floor_var_alt if alternate else floor_var
 			return floor_alt if alternate else floor_tile
 
 

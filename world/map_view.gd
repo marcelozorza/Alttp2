@@ -18,7 +18,10 @@ extends Node2D
 ## 2026-11-07, que via a parede de cima clara e as dos lados escuras). A face
 ## tem FACE_DEPTH pixels e o resto da casa é topo. Onde duas faces se
 ## encontram, uma diagonal as separa, da quina do topo à quina do chão. O chão
-## alterna entre duas variações, como um tabuleiro, para quebrar a repetição.
+## alterna entre duas variações, como um tabuleiro, e numa minoria de casas,
+## sorteadas pela posição, troca a da casa por uma variação rara do tema
+## (2026-12-05): só o tabuleiro repetia todo detalhe a cada 64 pixels e
+## desenhava uma grade diagonal na sala.
 ##
 ## A luz vem do alto à esquerda, então toda parede projeta uma sombra curta no
 ## chão ao sul e no chão a leste. É a sombra que faz a parede ser lida como
@@ -29,10 +32,11 @@ extends Node2D
 ## Numa dungeon, os tiles e os adornos vêm do tema (world/dungeon_theme.gd).
 ## Os adornos são espalhados por um sorteio fixo, calculado da posição de cada
 ## casa, para a sala ser sempre igual a si mesma: arandelas e peças penduradas
-## nas faces das paredes, peças no chão encostado numa parede, manchas no chão,
-## estalactites, teias nos cantos internos e um tapete no centro das salas de
-## chão liso. Nenhum adorno tem colisão. As chamas das tochas ficam num nó
-## filho (world/flames.gd), porque piscam.
+## nas faces de frente das paredes (só no meio de uma fileira de faces de
+## frente, nunca sobre uma quina), peças no chão encostado numa parede,
+## manchas no chão, estalactites, teias nos cantos internos e um tapete no
+## centro das salas de chão liso. Nenhum adorno tem colisão. As chamas das
+## tochas ficam num nó filho (world/flames.gd), porque piscam.
 ##
 ## No mundo (outdoor), cada casa de mata é uma árvore, o chão é grama, e o
 ## caminho de terra, a água e os chãos das entradas ganham uma franja de
@@ -98,6 +102,11 @@ const FRAME := 2.0
 const CHUNK := 2048
 ## Beira do buraco nos lados com chão, em pixels. A cor vem do tema.
 const HOLE_RIM := 2.0
+## Blocos do sorteio da variação rara do chão, em casas (_is_floor_variant),
+## e os sais dos dois sorteios dela (ver _chance).
+const VARIANT_BLOCK := Vector2i(3, 2)
+const VARIANT_CELL_SALT := 10
+const VARIANT_KEEP_SALT := 12
 
 ## Ligado, desenha o mundo: mata, grama, caminho e água.
 @export var outdoor := false
@@ -240,8 +249,12 @@ func paint(canvas: CanvasItem) -> void:
 				_draw_hole(cell, origin)
 				continue
 			var alternate := (x + y) % 2 == 0
-			_canvas.draw_texture(theme.floor_texture(map.height_level(cell), alternate), origin)
-			if theme.overlay and _is_plain(cell) and _chance(cell, 4) < theme.overlay_chance:
+			var variant := _is_floor_variant(cell)
+			var level := map.height_level(cell)
+			_canvas.draw_texture(theme.floor_texture(level, alternate, variant), origin)
+			# A mancha fica fora da casa da variação rara: as duas juntas pesavam.
+			var spotted := _chance(cell, 4) < theme.overlay_chance
+			if theme.overlay and not variant and _is_plain(cell) and spotted:
 				_canvas.draw_texture(theme.overlay, origin)
 			_draw_wall_shadows(cell, origin)
 	if not outdoor:
@@ -458,17 +471,12 @@ func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
 ## fundo mais escuro e a corrente que puxa para baixo desenhada.
 func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
 	var abyss := map.tile(cell) == MapLegend.ABYSS
-	var bottom_texture := DungeonTheme.ABYSS if abyss else theme.hole_fill
 	if _is_pit(map.tile(cell + Vector2i.UP)):
-		_canvas.draw_texture(bottom_texture, origin)
+		_draw_hole_bottom(origin, abyss, 0.0)
 	else:
 		_canvas.draw_texture(theme.hole_face, origin)
-		if abyss:
-			var top := DungeonTheme.HOLE_FACE_DEPTH
-			var part := Rect2(0.0, top, ChapterMap.TILE, ChapterMap.TILE - top)
-			_canvas.draw_texture_rect_region(
-				bottom_texture, Rect2(origin + part.position, part.size), part
-			)
+		if abyss or theme.hole_fill_wide:
+			_draw_hole_bottom(origin, abyss, DungeonTheme.HOLE_FACE_DEPTH)
 	var tile := float(ChapterMap.TILE)
 	if not _is_pit(map.tile(cell + Vector2i.LEFT)):
 		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), theme.hole_rim)
@@ -478,6 +486,22 @@ func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
 	if not _is_pit(map.tile(cell + Vector2i.DOWN)):
 		var bottom := origin + Vector2(0.0, tile - HOLE_RIM)
 		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), theme.hole_rim)
+
+
+## Fundo do buraco da linha top da casa para baixo. O fundo largo do tema
+## (hole_fill_wide, o céu da Torre suspensa) é recortado pela posição da casa
+## no mapa: cada casa mostra o pedaço dele que cai ali, e as nuvens passam de
+## uma casa para a outra sem formar grade.
+func _draw_hole_bottom(origin: Vector2, abyss: bool, top: float) -> void:
+	var tile := float(ChapterMap.TILE)
+	var texture: Texture2D = DungeonTheme.ABYSS if abyss else theme.hole_fill
+	var part := Rect2(0.0, top, tile, tile - top)
+	var source := part
+	if not abyss and theme.hole_fill_wide:
+		texture = theme.hole_fill_wide
+		var size := texture.get_size()
+		source.position += Vector2(fposmod(origin.x, size.x), fposmod(origin.y, size.y))
+	_canvas.draw_texture_rect_region(texture, Rect2(origin + part.position, part.size), source)
 
 
 ## Buraco ou abismo.
@@ -546,10 +570,54 @@ func _is_floor(cell: Vector2i) -> bool:
 	return character != "#" and character != " "
 
 
-## Parede com chão logo ao sul, que mostra a face de frente: é nela que ficam
-## as arandelas e as peças penduradas.
+## Parede com chão logo ao sul, que mostra a face de frente.
 func _faces_floor(cell: Vector2i) -> bool:
-	return _is_floor(cell + Vector2i.DOWN)
+	return map.tile(cell) == "#" and _is_floor(cell + Vector2i.DOWN)
+
+
+## Onde ficam as arandelas e as peças penduradas: uma face de frente entre
+## duas outras faces de frente. Assim nada cai numa face lateral nem sobre a
+## quina de dentro ou de fora de uma sala, como a corrente de lado e o escudo
+## na quina (revisão de 2026-12-05).
+func _holds_wall_prop(cell: Vector2i) -> bool:
+	return (
+		_faces_floor(cell)
+		and _faces_floor(cell + Vector2i.LEFT)
+		and _faces_floor(cell + Vector2i.RIGHT)
+	)
+
+
+## Casa de chão com a variação rara do tema. O sorteio é fixo, da posição da
+## casa, como o dos adornos, e não toca em nenhum gerador aleatório do jogo.
+## O mapa é dividido em blocos de VARIANT_BLOCK casas, e cada bloco sorteia
+## uma casa só, que fica com a variação se o segundo sorteio der e se não
+## encostar (nem na diagonal) na casa sorteada de um bloco vizinho. Com o
+## sorteio solto por casa, as variações se juntavam em manchas e em fileiras
+## diagonais, e o espalhamento por blocos as deixa soltas e regulares.
+func _is_floor_variant(cell: Vector2i) -> bool:
+	var block := Vector2i(
+		floori(float(cell.x) / VARIANT_BLOCK.x), floori(float(cell.y) / VARIANT_BLOCK.y)
+	)
+	if _variant_cell(block) != cell or not _keeps_variant(cell):
+		return false
+	for step: Vector2i in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
+		var other := _variant_cell(block + step)
+		var touching := absi(other.x - cell.x) <= 1 and absi(other.y - cell.y) <= 1
+		if touching and _keeps_variant(other):
+			return false
+	return true
+
+
+## A casa que um bloco sorteia para a variação rara.
+func _variant_cell(block: Vector2i) -> Vector2i:
+	var index := _chance(block, VARIANT_CELL_SALT) % (VARIANT_BLOCK.x * VARIANT_BLOCK.y)
+	var inside := Vector2i(index % VARIANT_BLOCK.x, floori(float(index) / VARIANT_BLOCK.x))
+	return block * VARIANT_BLOCK + inside
+
+
+## O segundo sorteio da variação rara, pela chance do tema.
+func _keeps_variant(cell: Vector2i) -> bool:
+	return _chance(cell, VARIANT_KEEP_SALT) < theme.floor_variant_chance
 
 
 func _is_plain(cell: Vector2i) -> bool:
@@ -600,7 +668,7 @@ func _draw_wall_row(y: int, flame_positions: Dictionary) -> void:
 		theme = _theme_at(cell)
 		var origin := Vector2(cell) * tile
 		var decorated := false
-		if x - last_prop >= WALL_PROP_GAP:
+		if x - last_prop >= WALL_PROP_GAP and _holds_wall_prop(cell):
 			decorated = _draw_wall_prop(cell, origin, flame_positions)
 		if decorated:
 			last_prop = x

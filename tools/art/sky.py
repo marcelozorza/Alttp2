@@ -15,6 +15,7 @@ Uso, da raiz: python3 tools/art/sky.py && python3 tools/pixel_svg.py
 import dungeon
 import hole
 from canvas import Canvas
+from kit import crack
 
 INK = dungeon.INK
 S2, S3, S4, S5, S6 = dungeon.S2, dungeon.S3, dungeon.S4, dungeon.S5, dungeon.S6
@@ -67,6 +68,33 @@ def floor(tones, alt):
         dungeon.pit(c, 9, 25, dark, shine)
         dungeon.scratch(c, 19, 11, 3, dark)
     return c
+
+
+def floor_var(tones, alt):
+    """Variações raras da lajota (sorteadas por casa em world/map_view.gd),
+    as duas sem losango, para quebrar o tabuleiro de losangos: no tile comum,
+    a lajota partida em duas meias lajes desiguais; no alternado, a lajota
+    inteira com uma trinca fina e a quina de baixo à esquerda lascada."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    if alt:
+        dungeon.slab(c, 0, 0, T, T, tones)
+        crack(c, [(18, 3), (21, 8), (19, 12), (24, 16), (23, 20)], dark, shine)
+        dungeon.chip(c, 1, 30, tones, True)
+        dungeon.pit(c, 9, 9, dark, shine)
+    else:
+        dungeon.slab(c, 0, 0, T, 13, tones)
+        dungeon.slab(c, 0, 13, T, 19, tones)
+        for i in range(4):
+            c.px(22 + (3 - i), 16 + i, shine if tones is FLOOR else light)
+        dungeon.pit(c, 7, 25, dark, shine)
+        dungeon.scratch(c, 10, 8, 3, dark)
+    return c
+
+
+def variants():
+    """Só as variações raras da lajota, no chão comum, alto e mais alto."""
+    dungeon.save_variants(THEME, floor_var, FLOOR, "da torre suspensa")
 
 
 def sky_rows():
@@ -142,6 +170,7 @@ def main():
         floor(FLOOR, alt).save("floor" + suffix, "Chão %s, variação %d. Gerado por tools/art/sky.py." % (names, alt + 1))
         floor(dungeon.HIGH, alt).save("high_floor" + suffix, "Chão alto %s, variação %d. Cor quente." % (names, alt + 1))
         floor(dungeon.HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto %s, variação %d." % (names, alt + 1))
+    variants()
     dungeon.wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede %s." % names)
     dungeon.wall_face(THEME, PARTS).save("wall_face" + THEME, "Face de frente da parede %s. Os 24 pixels de baixo são a face." % names)
     dungeon.wall_side(THEME, PARTS).save("wall_side" + THEME, "Face lateral da parede %s. Os 24 pixels da direita são a face." % names)

@@ -34,6 +34,7 @@ Uso, da raiz: python3 tools/art/keep.py && python3 tools/pixel_svg.py
 
 import dungeon
 from canvas import SOURCE, Canvas
+from kit import crack
 from dungeon import HIGH, HIGHER, T, boarded_wall, cracked_wall, pit, scratch, slab, wall_face, wall_side, wall_top
 
 INK = "#1e181e"
@@ -130,6 +131,40 @@ def flagstones(tones, alt):
         scratch(c, 15, 27, 3, dark)
         dungeon.chip(c, 30, 30, tones)
     return c
+
+
+# Variações raras (sorteadas por casa em world/map_view.gd): no tile comum,
+# quatro lajes desencontradas; no alternado, a laje inteira trincada.
+VAR_LAYOUT = ((15, (12, 20)), (17, (22, 10)))
+
+
+def flagstones_var(tones, alt):
+    """Calçamento: quatro lajes desencontradas no lugar da laje inteira, ou a
+    laje inteira com uma trinca e a quina de baixo à esquerda lascada no
+    lugar das três lajes desiguais."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    if alt:
+        slab(c, 0, 0, T, T, tones)
+        crack(c, [(5, 9), (10, 11), (13, 16), (19, 17), (22, 22), (27, 24)], joint, light)
+        dungeon.chip(c, 1, 30, tones, True)
+        pit(c, 23, 7, dark, shine)
+        return c
+    y = 0
+    for h, widths in VAR_LAYOUT:
+        x = 0
+        for w in widths:
+            slab(c, x, y, w, h, tones)
+            x += w
+        y += h
+    pit(c, 16, 5, dark, shine)
+    scratch(c, 5, 27, 3, dark)
+    return c
+
+
+def variants():
+    """Só as variações raras do calçamento, no chão comum, alto e mais alto."""
+    dungeon.save_variants(THEME, flagstones_var, FLOOR, "do castelo final")
 
 
 def keep_cracked():
@@ -498,6 +533,7 @@ def main():
         flagstones(FLOOR, alt).save("floor" + suffix, "Chão do castelo final, lajes cinza-chumbo, variação %d. tools/art/keep.py." % n)
         flagstones(HIGH, alt).save("high_floor" + suffix, "Chão alto do castelo final, variação %d. Pedra quente." % n)
         flagstones(HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto do castelo final, variação %d." % n)
+    variants()
     wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede do castelo final: quase negro.")
     wall_face(THEME, PARTS).save(
         "wall_face" + THEME,

@@ -25,7 +25,7 @@ Uso, da raiz: python3 tools/art/mine.py && python3 tools/pixel_svg.py
 
 from canvas import SOURCE, Canvas, noise
 from dungeon import E0, E1, E2, E3, E4, EM0, EM1, HIGH, HIGHER, INK, S2, S3, S4, S5, S6, T, Y0, Y1, Y2
-from dungeon import P2, P3, P4, WHITE, boarded_wall, cracked_wall, scratch, wall_face, wall_side, wall_top
+from dungeon import P2, P3, P4, WHITE, boarded_wall, cracked_wall, save_variants, scratch, wall_face, wall_side, wall_top
 from kit import dither, speckle
 
 THEME = "_mine"
@@ -156,6 +156,41 @@ def earth(tones, alt):
     for x, y, big, grey in stones:
         pebble(c, x, y, big, tones, grey)
     return c
+
+
+def earth_var(tones, alt):
+    """Variações raras da terra (sorteadas por casa em world/map_view.gd): no
+    tile comum, um seixo grande meio enterrado, cinza, com a luz no alto à
+    esquerda e a sombra na terra; no alternado, a terra seca rachada em placas
+    miúdas, com duas pedrinhas."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    speckle(c, 0, 0, T, T, dark, 33 + alt, 3, only=base)
+    speckle(c, 0, 0, T, T, light, 37 + alt, 1, only=base)
+    if alt:
+        for points in ([(4, 14), (9, 12), (13, 15), (18, 13), (23, 16)], [(9, 12), (10, 7)], [(13, 15), (12, 20), (16, 23)], [(18, 13), (21, 9)]):
+            for (xa, ya), (xb, yb) in zip(points, points[1:]):
+                c.line(xa, ya, xb, yb, dark)
+                c.line(xa, ya + 1, xb, yb + 1, light)
+        pebble(c, 24, 24, False, tones, False)
+        pebble(c, 5, 25, False, tones, False)
+    else:
+        # Seixo meio enterrado, da cor da terra clara: a sombra na terra à
+        # direita e embaixo, o corpo e a luz no alto à esquerda. Cinza, ele
+        # virava um pontinho azul em toda casa sorteada.
+        c.ellipse(16, 17, 6, 3, joint)
+        c.ellipse(15, 16, 5.5, 2.6, light)
+        c.ellipse(14, 15, 4, 1.6, shine)
+        c.rect(12, 14, 3, 1, shine)
+        c.rect(17, 18, 3, 1, dark)
+        pebble(c, 25, 7, False, tones, False)
+        pebble(c, 6, 26, False, tones, False)
+    return c
+
+
+def variants():
+    """Só as variações raras da terra, no chão comum, alto e mais alto."""
+    save_variants(THEME, earth_var, FLOOR, "da mina")
 
 
 def lantern():
@@ -431,6 +466,7 @@ def main():
         earth(FLOOR, alt).save("floor" + suffix, "Chão da mina, terra batida com pedrinhas, variação %d." % (alt + 1))
         earth(HIGH, alt).save("high_floor" + suffix, "Chão alto da mina, variação %d. Cor quente." % (alt + 1))
         earth(HIGHER, alt).save("higher_floor" + suffix, "Chão mais alto da mina, variação %d." % (alt + 1))
+    variants()
     wall_top(THEME, PARTS["top"]).save("wall" + THEME, "Topo da parede da mina.")
     face = "Face de frente da parede da mina, rocha sob a viga. Os 24 pixels de baixo são a face."
     wall_face(THEME, PARTS).save("wall_face" + THEME, face)

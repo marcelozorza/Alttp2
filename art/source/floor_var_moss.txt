@@ -1,0 +1,43 @@
+# Chão das ruínas, variação rara no lugar do tile comum (sorteada por casa em world/map_view.gd).
+paleta
+a #909891
+b #59625e
+c #7d8680
+d #6a736e
+e #59b84c
+f #2f8a45
+g #27703f
+h #36472c
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acacacacacacacacacacacacacacacdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccddccccccddb
+acccccccccccccccccccccacccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+accccccccccccccccccccccccbbaccdb
+aaccccccccccccccccccccbbbacccddb
+accccccccccccccecfccbbacccccccdb
+aaccccccccccccegfgcbaccccccccddb
+acccccccccccchggghbaccccccccccdb
+aacccccccccccccccbaccccccccccddb
+acccccccccbbbaccbaccccccccccccdb
+aacccccccbaccbbbaccccccccccccddb
+accccccbbaccccccccccccccccccccdb
+aaccccbacccccccccccccccccccccddb
+accccbacccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acdcdcdcdcdcdcdcdcdcdcdcdcdcdcdb
+addddddddddddddddddddddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

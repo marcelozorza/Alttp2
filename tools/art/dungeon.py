@@ -272,6 +272,128 @@ def moss_floor(tones, alt):
 FLOORS = {"": stone_floor, "_castle": castle_floor, "_ice": ice_floor, "_moss": moss_floor}
 
 
+# Variações raras do chão (2026-12-05). O tabuleiro das duas variações de
+# sempre repete todo detalhe a cada 64 pixels e desenha uma grade diagonal na
+# sala. world/map_view.gd sorteia por casa, pela posição, uma minoria de casas
+# (perto de 1 em 8, nunca duas lado a lado) que troca o tile comum por
+# floor_var e o alternado por floor_var_alt. Cada uma é o tile do tema com uma
+# mudança discreta de forma (laje partida, trinca, tábua remendada), sem cor
+# nova, para emendar com as vizinhas e quebrar a repetição sem virar bagunça.
+
+
+def darker(tones):
+    """A rampa do chão um degrau mais escura: a tábua velha ou a laje funda."""
+    dark, base, light, joint, _shine = tones
+    return (joint, dark, base, joint, light)
+
+
+def stone_floor_var(tones, alt):
+    """Pedra: a laje partida em duas, de larguras desiguais, no lugar do
+    tile comum, e a laje inteira com uma trinca de ponta a ponta e a quina de
+    baixo à esquerda lascada, no lugar do alternado."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    if alt:
+        slab(c, 0, 0, T, T, tones)
+        crack(c, [(4, 3), (9, 8), (8, 13), (14, 17), (19, 16), (24, 22), (28, 23)], joint, light)
+        pit(c, 22, 8, dark, shine)
+        chip(c, 1, 30, tones, True)
+    else:
+        slab(c, 0, 0, 19, T, tones)
+        slab(c, 19, 0, 13, T, tones)
+        pit(c, 8, 22, dark, shine, True)
+        pit(c, 24, 9, dark, shine)
+        scratch(c, 6, 10, 3, light)
+    return c
+
+
+def castle_floor_var(tones, alt):
+    """Castelo: na casa clara, o mármore com um veio comprido que se ramifica,
+    sem o reflexo; na escura, o losango trincado de quina a quina."""
+    dark, base, light, joint, shine = tones
+    if alt:
+        c = castle_floor(tones, True)
+        crack(c, [(9, 6), (13, 11), (12, 15), (17, 18), (20, 24), (24, 27)], joint)
+        c.px(18, 18, light)
+        c.px(21, 24, light)
+        return c
+    c = Canvas(T, T, base)
+    crack(c, [(3, 6), (8, 9), (11, 14), (17, 16), (21, 21), (28, 24)], dark)
+    crack(c, [(11, 14), (9, 20), (12, 25)], dark)
+    crack(c, [(17, 16), (22, 11), (25, 9)], dark)
+    c.px(9, 9, light)
+    c.px(18, 17, light)
+    c.rect(0, 0, T - 1, 1, shine)
+    c.rect(0, 0, 1, T - 1, shine)
+    c.rect(0, T - 1, T, 1, joint)
+    c.rect(T - 1, 0, 1, T, joint)
+    c.rect(1, T - 2, T - 2, 1, dark)
+    c.rect(T - 2, 1, 1, T - 2, dark)
+    return c
+
+
+def ice_floor_var(tones, alt):
+    """Gelo: no tile comum, o mesmo risco de luz em diagonal (que atravessa a
+    sala e não pode se partir) com uma trinca fina ao lado dele; no
+    alternado, um cacho de bolhas de ar presas no gelo."""
+    dark, base, light, joint, shine = tones
+    if alt:
+        c = Canvas(T, T, base)
+        # Bolhas: a luz no alto à esquerda e a sombra embaixo à direita.
+        for x, y, big in [(19, 11, True), (23, 14, False), (17, 16, False), (22, 8, False), (11, 23, False)]:
+            if big:
+                c.rect(x, y, 2, 2, light)
+                c.px(x, y, shine)
+                c.px(x + 2, y + 1, dark)
+                c.px(x + 1, y + 2, dark)
+            else:
+                c.px(x, y, shine)
+                c.px(x + 1, y + 1, dark)
+        return c
+    c = ice_floor(tones, False)
+    crack(c, [(4, 13), (7, 16), (6, 19), (10, 22), (13, 22)], dark, shine)
+    return c
+
+
+def moss_floor_var(tones, alt):
+    """Ruínas: no tile comum, a laje inteira com uma trinca de onde brota um
+    tufo de capim; no alternado, duas meias lajes lado a lado (a variação de
+    sempre é partida na horizontal), com musgo na junta."""
+    dark, base, light, joint, shine = tones
+    c = Canvas(T, T, base)
+    if alt:
+        slab(c, 0, 0, 14, T, tones)
+        slab(c, 14, 0, 18, T, tones)
+        pit(c, 22, 9, dark, shine, True)
+        scratch(c, 4, 24, 4, dark)
+        chip(c, 13, 30, tones)
+        moss_tuft(c, 10, 30, 7)
+    else:
+        slab(c, 0, 0, T, T, tones)
+        crack(c, [(5, 25), (10, 21), (15, 22), (20, 17), (26, 15)], joint, light)
+        pit(c, 21, 6, dark, shine)
+        # Capim que brota da trinca: folhas finas, a luz na ponta.
+        c.rows(13, 17, ["..h.l", ".hmlm", "dmmmd"], {"d": O2, "m": GM1, "l": G2, "h": G3})
+    return c
+
+
+FLOOR_VARS = {"": stone_floor_var, "_castle": castle_floor_var, "_ice": ice_floor_var, "_moss": moss_floor_var}
+
+
+def save_variants(theme, draw, floor, text, high_draw=None):
+    """Grava as seis variações raras de um tema: floor_var e
+    floor_var_alt no chão comum, no alto e no mais alto (o chão alto usa
+    high_draw, se o tema desenha o alto de outro jeito)."""
+    for alt in (0, 1):
+        suffix = "_var" + ("_alt" if alt else "") + theme
+        place = "no lugar do tile alternado" if alt else "no lugar do tile comum"
+        for level, tones in enumerate((floor, HIGH, HIGHER)):
+            label = ("Chão", "Chão alto", "Chão mais alto")[level]
+            paint = high_draw if level and high_draw else draw
+            comment = "%s %s, variação rara %s (sorteada por casa em world/map_view.gd)." % (label, text, place)
+            paint(tones, alt).save(LEVEL_NAMES[level] + suffix, comment)
+
+
 def wall_top(theme, tones):
     """Topo da parede: o plano mais escuro, quase liso, com um grão largo."""
     base, grain = tones
@@ -471,10 +593,19 @@ def ice(thick, top_only):
     return c
 
 
-def main():
-    names = {"": "da pedra", "_castle": "do castelo", "_ice": "da geleira", "_moss": "das ruínas"}
+NAMES = {"": "da pedra", "_castle": "do castelo", "_ice": "da geleira", "_moss": "das ruínas"}
+
+
+def variants():
+    """Só as variações raras do chão dos quatro temas daqui."""
     for theme, parts in THEMES.items():
-        text = names[theme]
+        high = stone_floor_var if theme == "_ice" else None
+        save_variants(theme, FLOOR_VARS[theme], parts["floor"], NAMES[theme], high)
+
+
+def main():
+    for theme, parts in THEMES.items():
+        text = NAMES[theme]
         draw = FLOORS[theme]
         for alt in (0, 1):
             suffix = ("_alt" if alt else "") + theme
@@ -489,6 +620,7 @@ def main():
         wall_side(theme, parts).save("wall_side" + theme, "Face lateral da parede %s. Os 24 pixels da direita são a face." % text)
         cracked_wall(theme, parts).save("cracked_wall" + theme, "Parede rachada %s: só a bomba abre." % text)
         boarded_wall(theme).save("boarded_wall" + theme, "Parede rachada com tábua %s: só a bomba forte abre." % text)
+    variants()
     ledge(False).save("ledge", "Face do degrau, 32 de altura.")
     ledge(True).save("tall_ledge", "Face do degrau duplo, 64 de altura, mais escura.")
     ice(False, False).save("ice", "Gelo: topo e face.")
