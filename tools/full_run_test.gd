@@ -36,8 +36,9 @@ extends Node
 ## projeto.
 
 const ORDER: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
-## A partir deste capítulo, o teste segue a rota do piloto automático.
-const ROUTED_FROM := 4
+## A partir deste capítulo, o teste segue a rota do piloto automático:
+## desde 2026-12-05 todos os capítulos têm rota em tools/route_plans.gd.
+const ROUTED_FROM := 1
 const TILE := float(ChapterMap.TILE)
 const PROBE := Vector2(20.0, 14.0)
 const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
@@ -175,7 +176,8 @@ func _visit(number: int) -> bool:
 	if number >= ROUTED_FROM:
 		var stalls: int = await _driver.call("drive", chapter, number)
 		_check("rota do capítulo %d sem travas" % number, stalls == 0, "%d travas" % stalls)
-		if number == ROUTED_FROM:
+		# O canil, capítulo 4, dá o osso, o primeiro item além dos três botões.
+		if number == 4:
 			_check_select_hint(chapter.player())
 	else:
 		await _shortcut(chapter)
