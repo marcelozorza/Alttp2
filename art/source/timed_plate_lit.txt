@@ -1,0 +1,53 @@
+# Placa com tempo pisada: o disco afunda, o sulco fica verde e a gema
+# acende. O código desenha o arco do tempo que resta no sulco.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #bfc0d4
+c #d6d8e6
+d #615e7c
+e #9a9ab5
+f #7c7b99
+g #433f5a
+h #2f2c42
+i #12332f
+j #59b84c
+k #dff29a
+l #a4dc5a
+m #ffffff
+n #2f8a45
+o #1f5a3a
+pixels
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+aabcccccccccccccccccccccccccccaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbbbdaa
+aabeceeeeeeaaaaaaaaaaeeeeceefdaa
+aabeegeeeeaahhhhhhhhaaeeeegefdaa
+aabeeeeeaahhiiiiiiiihhaaeeeefdaa
+aabeeeeaahiiiiijiiiiiihaaeeefdaa
+aabeeeeahiijiiihhiiijiihaeeefdaa
+aabeeeahiiiihhhhhhhhiiiihaeefdaa
+aabeeaaiiiihheeeeefhhiiiiaaefdaa
+aabeeahijiheeeeeefffdhijihaefdaa
+aabeeaiiihheeeaaaafddhhiiiaefdaa
+aabeeaiiiheeeakklladddhiiiaefdaa
+aabeeaiiieeeakmlljjadggiiiaefdaa
+aabeeaiiheeeaklljjnaggghiiaefdaa
+aabeeaijheeealljjnnaggghijaefdaa
+aabeeaiiieefaljjnnoagggiiiaefdaa
+aabeeaiiiefffajjnoaggggiiiaefdaa
+aabeeaiiifffddaaaagggggiiiaefdaa
+aabeeeaijifddddgggggggijiaeefdaa
+aabeeeeiiiidddgggggggiiiieeefdaa
+aabeceeaiiiidgggggggiiiiaceefdaa
+aabeegeeaiijiiihhiiijiiaeegefdaa
+aabeeeeeeeiiiiiiiiiiiieeeeeefdaa
+aabeeeeeeeeaiiiijiiiaeeeeeeefdaa
+aadffffffffffffffffffffffffffdaa
+aaddddddddddddddddddddddddddddaa
+aaddddgddddgddddgddddgddddgdddaa
+aaggggggggggggggggggggggggggggaa
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaa..

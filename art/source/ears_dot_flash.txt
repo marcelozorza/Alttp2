@@ -1,0 +1,14 @@
+# Indicador de ritmo das orelhas de voo: flash.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #c6efff
+b #ffffff
+pixels
+..aaaa..
+.abbbba.
+abbbbbba
+abbbbbba
+abbbbbba
+abbbbbba
+.abbbba.
+..aaaa..

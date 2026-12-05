@@ -1,12 +1,50 @@
-# Face lateral da parede do castelo. Os 24 pixels da direita são a face.
-# Troca de paleta de wall_side, por tools/art/keep.py.
+# Face lateral da parede do castelo final. Os 24 pixels da direita são a face.
 paleta
-e #1e181e
-a #3b2530
-g #3b2530
-d #5e1830
-h #9c2338
+a #1b1926
+b #7c7b99
 c #55526f
-b #55526f
-f #7c7b99
-usa wall_side
+d #0e0b0d
+e #3a3750
+f #262335
+g #1e181e
+h #f7c53a
+i #d99a1c
+j #5c4232
+k #fff1a8
+l #b87a18
+m #d6d8e6
+n #2f2c42
+o #a9aac2
+pixels
+aaaaaaaabccddeeeeeefdeffffffddgg
+aaaaaaaabccddffffffddeffffffddgg
+aaaaaaaahiijdffffffddeffffffddgg
+aaaaaaaahkljdffffffddeffffffddgg
+aaaaaaaahlljdffffffddeffffffddgg
+aaaaaaaallljdffffffddfffffffddgg
+aaaaafffbccddffffffddfddddddddgg
+aaaaaaaabccddffffffdddddddddddgg
+aaaaaaaabmfddffffffddeeeeeeefdgg
+aaaaaaaabbfddffffffddeffffffddgg
+aaaaaaaabccddffffffddeffffffddgg
+aaaaaaaabccddffffffddeffffffddgg
+aaaaaaaabccddffffffddeffffffddgg
+aaaaaaaabmfddffffffddeffffffddgg
+aaaaaaaabbfddddddddddeffffffddgg
+aaaaaaaabccddfdddddddeffffffddgg
+aaaaaaaabccddeeeeeendeffffffddgg
+aaaaaaaabccddfnnnnnfdeffffffddgg
+aaaaaaaabccddnnnnnnfdfffffffddgg
+aaaaaaaadddddfnnnnnfdfffffffddgg
+aaaaaaaaobcddnnnnnnfdfffffffddgg
+aaaaaaaaoccddfnnnnnfdfffffffddgg
+aaaaaaaabccddnnnnnnfdfddddddddgg
+aaaaaaaabccddfnnnnnfddddddddddgg
+aaaaaaaabmfddnnnnnnfdeeeeeeefdgg
+aaaaaaaabbfddfnnnnnfdeffffffddgg
+aaaaaaaabccddnnnnnnfdeffffffddgg
+aaaaffaabccddfnnnnnfdeffffffddgg
+aaaaaaaabccddnnnnnnfdeffffffddgg
+aaaaaaaabmfddfnnnnnfdeffffffddgg
+aaaaaaaabbfddfffffffdeffffffddgg
+aaaaaaaabccddfdddddddeffffffddgg

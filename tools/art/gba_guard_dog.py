@@ -5,12 +5,19 @@ Os 8 quadros são decalcados de duas folhas 2x2 geradas no Magnific com a
 folha do Rottweiler da sentinela como referência de estilo e escala: um
 mastim enorme, de pelo cor de ferrugem, focinho escuro de bochechas caídas,
 peito e patas creme e coleira larga de ferro com espinhos de aço em volta do
-pescoço, a marca do cão de guarda. A folha "c" tem os dois passos
-rosnando e o desmaiado de olhos fechados (o quadro da pancada, que o jogo
-mostra enquanto ele está tonto, com as estrelas desenhadas pelo código). O
-empinado vem da folha "a", porque o da folha "c" é mais alto que o quadro. A
-folha "b" tem o agachado rosnando antes da investida, os dois passos da
-corrida e o cansado de língua de fora.
+pescoço, a marca do cão de guarda. A folha "c" tem o desmaiado de olhos
+fechados (o quadro da pancada, que o jogo mostra enquanto ele está tonto, com
+as estrelas desenhadas pelo código). O empinado vem da folha "a", porque o da
+folha "c" é mais alto que o quadro. A folha "b" tem o agachado rosnando antes
+da investida, os dois passos da corrida e o cansado de língua de fora.
+
+Retoque de 2026-12-05: os dois passos da folha "c" eram quase iguais. Saíram
+da folha "d" (d1.png, um ciclo de passada pedido com as patas trocando, com a
+folha "c" e a "a" de referência): no passo 1 a pata da frente de cá vai
+erguida e dobrada, no passo 2 as patas da frente e as de trás se abrem. O olho
+de todas as poses acordadas é retocado à mão (EYES), o recolhido da investida
+perde a mancha creme entre as patas de trás (PATCHES) e o pelo passa do
+laranja vivo para o ocre baixo (FUR_FINAL).
 
 Todos os quadros são de perfil, virados para a direita (o código vira o
 desenho para o lado da corrida), com 102 por 98 pixels, os pés na linha 95 e
@@ -49,12 +56,18 @@ SOFT = (INK, "#2a2329", "#3b2530", "#5e1830", "#3a3750")
 # de vinho, que separam bem a sombra do focinho, e depois a sombra vira
 # marrom, para o pelo ler como ferrugem e não como vermelho.
 SHADE = {"#7c1d34": "#8a5a3c", "#5e1830": "#3b2530"}
+# Pelo final (retoque de 2026-12-05): o laranja vivo do decalque brigava com
+# a sentinela, toda em preto e castanho. Testados areia, fulvo, ocre, mel,
+# ferrugem, barro e tijolo sobre o chão do canil; o ocre baixo ficou: mais
+# sóbrio, ainda quente, e o único que lê claro sobre as tábuas sem lavar o
+# peito creme. Barro e ferrugem somem no chão, areia e fulvo apagam o peito.
+FUR_FINAL = {"#f08c2e": "#cfa268", "#c85a1e": "#b87a18"}
 
 # Pose: texto, folha e peça da folha (da esquerda para a direita, de cima
 # para baixo).
 POSES = {
-    "walk": ("passo 1, rosnando", "c1.png", 0),
-    "walk_step": ("passo 2, rosnando", "c1.png", 1),
+    "walk": ("passo 1, rosnando, pata da frente erguida", "d1.png", 2),
+    "walk_step": ("passo 2, rosnando, patas abertas", "d1.png", 3),
     "slam_windup": ("empinado, rosnando", "a1.png", 2),
     "slam": ("desmaiado no chão, de olhos fechados (o quadro do tonto)", "c1.png", 3),
     "charge_windup": ("agachado rosnando, antes da investida", "b1.png", 0),
@@ -62,6 +75,64 @@ POSES = {
     "charge_step": ("investida, recolhido", "b1.png", 2),
     "recover": ("cansado depois da investida, de língua de fora", "b1.png", 3),
 }
+
+
+# Olho retocado à mão: o decalque deixa só um risco creme, que some no
+# focinho escuro. Cada pose acordada ganha um olho de 4 por 2 pixels, íris
+# amarela clara atrás, pupila de tinta de 2 por 2 na frente (ele olha para
+# onde vai) com o brilho branco no canto de cima da frente, e a sobrancelha
+# de tinta por cima, caída para o focinho, que dá a cara de bravo. A
+# coordenada é a do canto de cima de trás da pupila.
+EYES = {
+    "walk": (80, 38),
+    "walk_step": (79, 38),
+    "slam_windup": (66, 11),
+    "charge_windup": (82, 52),
+    "charge": (84, 49),
+    "charge_step": (82, 42),
+    "recover": (83, 39),
+}
+EYE = (
+    (-2, -1, INK),
+    (-1, -1, INK),
+    (0, -1, INK),
+    (1, -1, INK),
+    (2, 0, INK),
+    (-2, 0, "#fff1a8"),
+    (-1, 0, "#fff1a8"),
+    (0, 0, INK),
+    (1, 0, "#f4f1ea"),
+    (-2, 1, "#f7c53a"),
+    (-1, 1, "#f7c53a"),
+    (0, 1, INK),
+    (1, 1, INK),
+)
+
+
+# Remendos à mão do decalque: (pose, retângulo x, y, largura, altura, cores
+# trocadas, cor nova). No recolhido da investida o decalque deixava manchas
+# brancas e um borrão creme entre as patas de trás; viram a sombra escura da
+# pata de lá.
+PATCHES = (
+    ("charge_step", (34, 78, 6, 5), ("#f4f1ea",), "#3b2530"),
+    ("charge_step", (57, 74, 5, 7), ("#f4f1ea",), "#3b2530"),
+    ("charge_step", (43, 80, 14, 6), ("#f3dfa6", "#ddb277", "#5c4232", "#cfa268"), "#3b2530"),
+)
+
+
+def patch(c, pose):
+    for name, (x0, y0, w, h), old, new in PATCHES:
+        if name != pose:
+            continue
+        for y in range(y0, y0 + h):
+            for x in range(x0, x0 + w):
+                if c.get(x, y) in old:
+                    c.px(x, y, new)
+
+
+def eye(c, x, y):
+    for dx, dy, color in EYE:
+        c.px(x + dx, y + dy, color)
 
 
 def ring(c):
@@ -121,7 +192,13 @@ def draw(folder, sheet, index):
 def main():
     folder = sys.argv[1] if len(sys.argv) > 1 else SHEETS
     for pose, (text, sheet, index) in POSES.items():
-        draw(folder, sheet, index).save(
+        frame = draw(folder, sheet, index)
+        patch(frame, pose)
+        for old, new in FUR_FINAL.items():
+            frame.replace(old, new)
+        if pose in EYES:
+            eye(frame, *EYES[pose])
+        frame.save(
             "guard_dog_" + pose,
             "Cão de guarda (mastim de coleira de espinhos), %s. Olha para a direita.\n"
             "Decalcado de uma folha do Magnific por tools/art/gba_guard_dog.py.\n"

@@ -300,6 +300,7 @@ static func mine() -> DungeonTheme:
 	var theme := DungeonTheme.new()
 	theme.name = "mine"
 	theme.load_tiles("_mine")
+	theme.hole_rim = Color("5c4232")
 	theme.sconce = MINE_LANTERN
 	theme.sconce_spacing = 6
 	theme.hangings.assign([MINE_BEAM])
@@ -311,8 +312,8 @@ static func mine() -> DungeonTheme:
 	return theme
 
 
-## Castelo final, a dungeon 8 (2026-12-04): laje chumbo escura, parede de
-## tijolo chumbo com o topo vinho e o friso vermelho, tochas, estandartes e
+## Castelo final, a dungeon 8 (2026-12-04): laje chumbo de junta vinho, parede de
+## tijolo quase preto com cinta de ferro e presilha dourada, tochas, estandartes e
 ## escudos na parede, armaduras e braseiros no chão e o tapete vermelho.
 static func keep() -> DungeonTheme:
 	var theme := DungeonTheme.new()

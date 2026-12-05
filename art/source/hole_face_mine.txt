@@ -1,9 +1,8 @@
-# Buraco da mina com chão ao norte: beira de terra e a face de barro.
-# Troca de paleta de hole_face, por tools/art/mine.py.
+# Buraco com chão ao norte, na mina: beira de terra e a face de barro. Gerado por tools/art/mine.py.
 paleta
-g #8a5a3c
+g #b9824e
 o #1e181e
-c #b9824e
+c #a26e45
 b #8a5a3c
 a #5c4232
 s #3b2530

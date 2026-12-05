@@ -4,16 +4,21 @@ extends Area2D
 ## abre as portas verdes da sala enquanto isso: é preciso correr para pegar
 ## a porta aberta. O anel em volta mostra o tempo que resta. Pular ou
 ## flutuar por cima não a liga. O osso bumerangue que passa por cima dela a
-## liga também (press), de longe e por cima de buracos (2026-12-05). Arte
-## provisória.
+## liga também (press), de longe e por cima de buracos (2026-12-05).
+##
+## Arte de tools/art/gba_mecanismos.py: solta, a gema fica apagada; pisada, o
+## disco afunda, a gema acende e o arco do tempo corre no sulco do mostrador,
+## desenhado aqui por cima do desenho.
 ##
 ## A origem fica no centro da casa, na camada dos interruptores.
 
 signal changed(active: bool)
 
 const SIZE := Vector2(24.0, 24.0)
-const IDLE_COLOR := Color(0.3, 0.55, 0.35)
-const ACTIVE_COLOR := Color(0.5, 1.0, 0.6)
+const TEXTURE := preload("res://art/timed_plate.svg")
+const LIT_TEXTURE := preload("res://art/timed_plate_lit.svg")
+## Cor do arco do tempo, o verde mais claro da paleta.
+const ARC_COLOR := Color("dff29a")
 
 ## Segundos ligada depois de pisada.
 var hold_time := 4.0
@@ -53,10 +58,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(-14.0, -14.0, 28.0, 28.0), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(-12.0, -12.0, 24.0, 24.0), ACTIVE_COLOR if active else IDLE_COLOR)
-	draw_circle(Vector2.ZERO, 6.0, DoorArt.OUTLINE_COLOR)
+	draw_texture(LIT_TEXTURE if active else TEXTURE, Vector2(-16.0, -16.0))
 	if not active:
 		return
 	var left := 1.0 - float(Clock.tick - _press_tick) / GameMath.ticks(hold_time)
-	draw_arc(Vector2.ZERO, 9.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, Color.WHITE, 3.0)
+	draw_arc(Vector2.ZERO, 9.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, ARC_COLOR, 3.0)

@@ -16,7 +16,7 @@ Uso, da raiz: python3 tools/art/kennel.py && python3 tools/pixel_svg.py
 
 from canvas import SOURCE, Canvas
 from dungeon import E0, E1, E2, E3, EM0, EM1, HIGH, HIGHER, INK, M1, M2, S1, S3, S4, S5, S6, T
-from dungeon import boarded_wall, cracked_wall, pit, wall_face, wall_side, wall_top, worn
+from dungeon import boarded_wall, cracked_wall, pit, wall_face, wall_side, wall_top
 from kit import crack, knot, plank
 
 RUST, RUST_LIGHT = "#c85a1e", "#f08c2e"
@@ -27,46 +27,51 @@ FLOOR = (EM0, E2, EM1, E1, EM1)
 
 
 def rust_drips(c):
-    """Escorridos de ferrugem da quina sobre os tijolos da face."""
-    for x, n in [(5, 6), (6, 3), (13, 3), (22, 9), (23, 5), (28, 4)]:
-        c.rect(x, 4, 1, n, RUST)
+    """Escorridos de ferrugem da quina sobre os tijolos da face: só dois, de
+    comprimentos diferentes, no marrom da ferrugem velha, com a ponta laranja
+    junto da quina. Seis riscos laranja por casa, iguais em toda casa, viravam
+    um pente aceso ao longo da parede (revisão de 2026-12-05)."""
+    for x, n in [(6, 5), (23, 8)]:
+        c.rect(x, 4, 1, n, E2)
+        c.px(x, 4, RUST)
         c.px(x, 4 + n, EM0)
-    c.px(22, 6, RUST_LIGHT)
-    c.px(5, 5, RUST_LIGHT)
+    c.px(24, 5, E1)
 
 
 PARTS = {
     "floor": FLOOR,
     "top": ("#2a2329", E0),
     "face": {"base": S3, "alt": M1, "light": M2, "joint": S1, "shade": M1},
-    "cap": (RUST_LIGHT, RUST_LIGHT, RUST, E0),
+    # Quina de ferro velho: a beira de cima laranja, o corpo marrom da
+    # ferrugem e o brilho só nos rebites. Com o laranja vivo na quina inteira,
+    # a moldura acesa era a coisa mais forte da sala (revisão de 2026-12-05).
+    "cap": (RUST_LIGHT, RUST, E2, E0),
     "decorate": rust_drips,
 }
 
 
 def planks(tones, alt, rust):
     """Tábuas deitadas de 8 pixels, com as emendas desencontradas e pregos,
-    no acabamento de GBA (kit.plank). São gastas: manchas escuras de pisada,
-    um nó e, na variação, uma tábua rachada e, só no chão comum, dois pregos
-    enferrujados."""
+    no acabamento de GBA (kit.plank). São gastas: um nó, uma lasca e, na
+    variação, uma tábua rachada e, só no chão comum, um prego enferrujado.
+    As manchas escuras de pisada, no mesmo lugar a cada duas casas, viravam
+    fileiras de borrões em diagonal e saíram (revisão de 2026-12-05)."""
     dark, base, light, joint, shine = tones
     c = Canvas(T, T, base)
     for row in range(4):
         plank(c, row * 8, 8, tones, 5 + row * 11 + alt * 7, 31 + alt * 9, 2)
     if alt:
-        worn(c, 23, 12, 4, 2, dark, 47)
         crack(c, [(3, 26), (8, 27), (12, 29), (17, 28)], joint, light)
         pit(c, 27, 27, joint, shine)
         if rust:
             # Pregos enferrujados, com a ferrugem escorrida na tábua. Uma
             # mancha grande, repetida em toda segunda casa, virava bolinha.
-            for row in (1, 2):
-                x = (5 + row * 11 + 7 + 3) % T
-                c.px(x, row * 8 + 3, RUST)
-                c.px(x + 1, row * 8 + 3, RUST)
-                c.px(x + 1, row * 8 + 4, RUST)
+            # Só um prego, no marrom da ferrugem: dois pregos laranja vivos
+            # em toda segunda casa liam como pontos acesos em diagonal.
+            x = (5 + 11 + 7 + 3) % T
+            c.px(x, 8 + 3, RUST)
+            c.px(x + 1, 8 + 4, E2)
     else:
-        worn(c, 9, 12, 4, 2, dark, 41)
         knot(c, 24, 19, tones)
         # Lasca na beira de uma tábua.
         c.rect(19, 5, 4, 1, joint)
@@ -148,7 +153,8 @@ def main():
     cracked_wall(THEME, PARTS).save("cracked_wall" + THEME, "Parede rachada do canil: só a bomba abre.")
     boarded_wall(THEME).save("boarded_wall" + THEME, "Parede rachada com tábua do canil: só a bomba forte abre.")
     kennel_bars().save("kennel_bars", "Portinhola de canil com grade enferrujada, pendurada na face da parede.")
-    chain().save("chain", "Corrente pendurada na face da parede, com a argola.")
+    # A corrente (chain) vem de tools/art/gba_itens.py: chain() fica só como
+    # referência do desenho simples e não é gravada aqui.
     bowl().save("dog_bowl", "Tigela de ração de lata, no chão junto da parede.")
     hole_face()
 

@@ -1,36 +1,43 @@
-# Olho de pedra fechado: só o osso bumerangue o abre. tools/art/boomerang.py.
+# Olho de pedra fechado: só o osso bumerangue o abre. Pálpebra
+# descida e runas apagadas.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #1b1926
-h #7c7b99
-s #55526f
-d #3a3750
-w #d6d8e6
-p #8a59d0
-k #1f1238
+a #1e181e
+b #a9aac2
+c #bfc0d4
+d #9a9ab5
+e #615e7c
+f #8b8aa8
+g #7c7b99
+h #6d6a89
+i #55526f
+j #433f5a
+k #3a3750
 pixels
-........................
-........................
-.oooooooooooooooooooooo.
-.ohhhhhhhhhhhhhhhhhhhho.
-.ohhhhhhhhhhhhhhhhhhhho.
-.ohhhhhhhhhhhhhhhhhhhho.
-.osssssssssssssssssssso.
-.osssssssssssssssssssso.
-.osssssssssssssssssssso.
-.ossssssssoooosssssssso.
-.osssssoooddddooossssso.
-.osssooddddddddddoossso.
-.osssoddddddddddddossso.
-.ossoooooooooooooooosso.
-.osssoddddddddddddossso.
-.osssooddddddddddoossso.
-.osssssoooddddooossssso.
-.ossssssssoooosssssssso.
-.osssssssssssssssssssso.
-.osssssssssssssssssssso.
-.osssssssssssssssssssso.
-.oddddddddddddddddddddo.
-.oddddddddddddddddddddo.
-.oddddddddddddddddddddo.
-.oddddddddddddddddddddo.
-.oooooooooooooooooooooo.
+.aaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaa
+aabcccccccccccccccccccaa
+aabddddddddeedfddddddgaa
+aabdddddddeddedddddddgaa
+aabfdhhhdfeddeddhhhdfgaa
+aabddddfdddeeddddddddgaa
+aabdddddddfdddddddddfgaa
+aabdddddfdddddfddfdfdgaa
+aaiiiiiiiiiiiiiiiiiiiiaa
+aaghhhhhehehhhhhhhhhhiaa
+aagehhhjjjjjjjjjjhheeiaa
+aagehhjaaaaaaaaaajhhhiaa
+aaghhjaddddddddddajhhiaa
+aaghhadggggggggggdahhiaa
+aaghhdggggggggggggdhhiaa
+aaghegggggggggggggghhiaa
+aaghhaaggggggggggaahhiaa
+aagehkkaaaaaaaaaakkhhiaa
+aagehffkakeeaekakffehiaa
+aaghhhhfffkkkkfffehhhiaa
+aaghhhhhhhffffhhhhhhhiaa
+aaghehhhhhehhhhhhehhhiaa
+aajjjjjjjjjjjjjjjjjjjjaa
+aaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaa.

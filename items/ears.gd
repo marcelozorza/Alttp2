@@ -20,17 +20,33 @@ extends Node2D
 ## posicionar. Desenha por cima da sprite as orelhas batendo e o indicador de
 ## ritmo: um ponto acima da cabeça que enche até a janela e acende nela. A
 ## sombra que pulsa a cada batida fica num nó irmão, atrás do personagem.
-## Arte provisória, em formas simples.
+## Arte de tools/art/gba_mecanismos.py: quatro quadros da orelha direita, do
+## alto para baixo (a esquerda é o espelho), o risco de vento e o ponto em
+## cada estado.
 
-## Cores das orelhas, do vento e do indicador, todas da paleta mestra.
-const EAR_INK := Color("7c7b99")
-const EAR_FILL := Color("2a2329")
-const EAR_INNER := Color("e49aa4")
-const WIND_COLOR := Color("c6efff")
-const DOT_EMPTY := Color("262335")
-const DOT_FILL := Color("6cc3f2")
-const DOT_READY := Color("fff1a8")
-const DOT_MISS := Color("d83a3a")
+## Quadros da orelha direita, do alto (EAR_UP) para baixo (EAR_DOWN).
+const EAR_FRAMES: Array[Texture2D] = [
+	preload("res://art/ears_flap_0.svg"),
+	preload("res://art/ears_flap_1.svg"),
+	preload("res://art/ears_flap_2.svg"),
+	preload("res://art/ears_flap_3.svg"),
+]
+## Onde a raiz da orelha fica no quadro.
+const EAR_FRAME_ROOT := Vector2(4.0, 10.0)
+const WIND_TEXTURE := preload("res://art/ears_wind.svg")
+## Onde a ponta do risco de vento fica no quadro dele.
+const WIND_FRAME_TIP := Vector2(3.0, 0.0)
+## O ponto do ritmo: vazio, enchendo em três níveis, na janela, no erro e
+## no lampejo logo depois da batida.
+const DOT_EMPTY := preload("res://art/ears_dot_empty.svg")
+const DOT_FILLS: Array[Texture2D] = [
+	preload("res://art/ears_dot_fill_1.svg"),
+	preload("res://art/ears_dot_fill_2.svg"),
+	preload("res://art/ears_dot_fill_3.svg"),
+]
+const DOT_READY := preload("res://art/ears_dot_ready.svg")
+const DOT_MISS := preload("res://art/ears_dot_miss.svg")
+const DOT_FLASH := preload("res://art/ears_dot_flash.svg")
 ## Ticks em que o ponto fica vermelho depois de um erro de ritmo, e claro
 ## depois de uma batida na janela.
 const MISS_TICKS := 24
@@ -39,15 +55,6 @@ const HIT_TICKS := 5
 const EAR_ROOT := Vector2(7.0, -33.0)
 ## Centro do indicador de ritmo, acima da cabeça.
 const DOT_CENTER := Vector2(0.0, -54.0)
-const DOT_RADIUS := 3.5
-## Contorno de uma orelha que aponta para +x, a partir da raiz.
-const EAR_SHAPE: Array[Vector2] = [
-	Vector2(0.0, -3.0),
-	Vector2(8.0, -4.0),
-	Vector2(14.0, -1.0),
-	Vector2(9.0, 3.0),
-	Vector2(0.0, 3.0)
-]
 ## Giro da orelha no alto e no fim da batida, em radianos.
 const EAR_UP := -0.9
 const EAR_DOWN := 0.8
@@ -180,8 +187,7 @@ func _draw() -> void:
 	if not flying:
 		if Clock.tick - _miss_tick < MISS_TICKS and not player.is_dead():
 			# O erro: o ponto vermelho fica um instante sobre a cabeça.
-			draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, EAR_INK)
-			draw_circle(DOT_CENTER, DOT_RADIUS, DOT_MISS)
+			_draw_dot(DOT_MISS)
 		return
 	var since := Clock.tick - _last_flap_tick
 	var angle: float
@@ -190,46 +196,34 @@ func _draw() -> void:
 	else:
 		var rise := float(since - STROKE_TICKS) / maxf(1.0, beat_ticks - STROKE_TICKS)
 		angle = lerpf(EAR_DOWN, EAR_UP, clampf(rise, 0.0, 1.0))
+	var last := EAR_FRAMES.size() - 1
+	var index := clampi(roundi((angle - EAR_UP) / (EAR_DOWN - EAR_UP) * last), 0, last)
 	for side: float in [-1.0, 1.0]:
-		_draw_ear(Vector2(EAR_ROOT.x * side, EAR_ROOT.y), side, angle)
+		# A esquerda é o espelho da direita, em volta da raiz.
+		draw_set_transform(Vector2(EAR_ROOT.x * side, EAR_ROOT.y), 0.0, Vector2(side, 1.0))
+		draw_texture(EAR_FRAMES[index], -EAR_FRAME_ROOT)
 		if since < STROKE_TICKS + 4:
 			# Vento da batida, logo abaixo da ponta da orelha.
-			var tip := Vector2(EAR_ROOT.x * side + 10.0 * side, EAR_ROOT.y + 8.0)
-			draw_line(tip, tip + Vector2(4.0 * side, 3.0), WIND_COLOR, 1.0)
-			draw_line(
-				tip + Vector2(-3.0 * side, 4.0), tip + Vector2(1.0 * side, 7.0), WIND_COLOR, 1.0
-			)
+			draw_texture(WIND_TEXTURE, Vector2(10.0, 8.0) - WIND_FRAME_TIP)
+	draw_set_transform(Vector2.ZERO)
 	_draw_rhythm_dot(since)
 
 
-## Uma orelha, espelhada para a esquerda com side negativo.
-func _draw_ear(root: Vector2, side: float, angle: float) -> void:
-	var outline := PackedVector2Array()
-	var inner := PackedVector2Array()
-	for point: Vector2 in EAR_SHAPE:
-		var turned := point.rotated(angle)
-		outline.append(root + Vector2(turned.x * side, turned.y))
-		var small := (point * Vector2(0.7, 0.4) + Vector2(2.0, 0.0)).rotated(angle)
-		inner.append(root + Vector2(small.x * side, small.y))
-	var closed := outline.duplicate()
-	closed.append(outline[0])
-	draw_colored_polygon(outline, EAR_FILL)
-	draw_colored_polygon(inner, EAR_INNER)
-	draw_polyline(closed, EAR_INK, 1.0)
+## Um quadro do ponto, centrado acima da cabeça.
+func _draw_dot(texture: Texture2D) -> void:
+	draw_texture(texture, DOT_CENTER - texture.get_size() / 2.0)
 
 
 ## O ponto acima da cabeça: um aro que enche até o começo da janela e acende
 ## dentro dela.
 func _draw_rhythm_dot(since: int) -> void:
-	draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, EAR_INK)
-	draw_circle(DOT_CENTER, DOT_RADIUS, DOT_EMPTY)
 	if since < HIT_TICKS and _last_flap_tick > 0:
-		# Logo depois de uma batida, o ponto pisca claro e maior.
-		draw_circle(DOT_CENTER, DOT_RADIUS + 1.0, WIND_COLOR)
+		# Logo depois de uma batida, o ponto pisca claro.
+		_draw_dot(DOT_FLASH)
 		return
 	if in_window():
-		draw_circle(DOT_CENTER, DOT_RADIUS, DOT_READY)
+		_draw_dot(DOT_READY)
 		return
 	var fill := clampf(float(since) / _window_start(), 0.0, 1.0)
-	if fill > 0.0:
-		draw_circle(DOT_CENTER, DOT_RADIUS * fill, DOT_FILL)
+	var level := ceili(fill * DOT_FILLS.size())
+	_draw_dot(DOT_FILLS[level - 1] if level > 0 else DOT_EMPTY)

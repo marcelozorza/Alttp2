@@ -1,8 +1,39 @@
-# Chão mais alto do castelo, variação 1.
-# Troca de paleta de higher_floor, por tools/art/keep.py.
+# Chão mais alto do castelo final, variação 1.
 paleta
-b #7c7b99
-d #a9aac2
-c #a9aac2
-a #d6d8e6
-usa higher_floor
+a #f9ecc4
+b #ddb277
+c #f3dfa6
+d #e8c98e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acacacacacacacacacacacacacacacdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccddccccccccccccccccccccccdb
+aaccccdacccccccccccccccccccccddb
+accccccaccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+accccccccccccccccdccccccccccccdb
+aaccccccccccccccdcccccccccbbcdab
+accccccccccccccdcccccccccccacadb
+aaccccccccccccccccccccccccccaddb
+acdcdcdcdcdcdcdcdcdcdcdcdcdaddbb
+adddddddddddddddddddddddddaddbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

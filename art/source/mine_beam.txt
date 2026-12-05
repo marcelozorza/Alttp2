@@ -1,48 +1,54 @@
-# Escoramento de vigas de madeira na face da parede da mina. tools/art/mine.py.
+# Escoramento de madeira na face da parede da mina. tools/art/mine.py.
 paleta
-a #b9824e
-b #8a5a3c
-c #7c7b99
-d #5c4232
-e #1e181e
+a #1e181e
+b #ddb277
+c #b9824e
+d #8a5a3c
+e #d6d8e6
+f #7c7b99
+g #744c38
+h #55526f
+i #3a3750
+j #5c4232
+k #a26e45
 pixels
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-bbbbcbbbbbbbbbbbbbbbbbbbbcbbbb
-bbbbcbbbbbbbbbbbbbbbbbbbbcbbbb
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-dddddddddddddddddddddddddddddd
-eeaabbbdeeeeeeeeeeeeeeaabbbdee
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaadddde............eaadddde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaadddde............eaadddde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaadddde............eaadddde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
-.eaabbbde............eaabbbde.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+abbbbbbbbbbbbbbbbbbbbbbbbbbbba
+acccccccccccccccccccccccccccca
+acddefddggdddddddddddddddefdga
+acddhidddddddddddggggddddhidga
+acddddddddddddddddddddddddddga
+agggggggggggggggggggggggggggga
+ajjjjjjjjjjjjjjjjjjjjjjjjjjjja
+.ackddgjjjjjaaaaaajjjjckddgja.
+.ackddgjddca......acggckddgja.
+.ackddgjdca........acgckddgja.
+.ackddgjca..........acckddgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackddgja............ackddgja.
+.agggggga............agggggga.
+.ajjjjjja............ajjjjjja.
+.ajjjjjja............ajjjjjja.
+..aaaaaa..............aaaaaa..

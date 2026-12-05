@@ -1,0 +1,41 @@
+# Braseiro de chão com tempo, apagado: tigela de ferro com cinta de
+# bronze num pé de pedra, com a cinza fria.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #d6d8e6
+c #2f2c42
+d #a9aac2
+e #262335
+f #433f5a
+g #615e7c
+h #3a3750
+i #7c7b99
+j #55526f
+k #f7c53a
+l #d99a1c
+m #b87a18
+n #9a9ab5
+o #bfc0d4
+pixels
+....aaaaaaaaaaaaaaaaaa....
+..aaaaaaaaaaaaaaaaaaaaaa..
+.aaaabbbbbbbbbbbbbbbbaaaa.
+aaabbbccccccccccccccbbbaaa
+aaddeeeefeeeeefeefeeeeddaa
+aaadddfccfgcfgcfgcfcdddaaa
+.aaddddddddddddddddddhhaa.
+.aaddddiiiiiiijjjjjhhhhaa.
+.aaadddiiiiiiijjjjhhhhaaa.
+..aaakkkkklllllllllmmaaa..
+...aaaiiiiiiijjjjhhhaaa...
+....aaaiiiiijjjjjhhaaa....
+.....aaaaiiijjjjhaaaa.....
+....aaaaaanniiifaaaaaa....
+....aaooooooooooooooaa....
+...aaaooonnnnnnnggggaaa...
+..aaaoooonnnnnnngggggaaa..
+..aaoffffffffffffffffgaa..
+..aaaaaaaaaaaaaaaaaaaaaa..
+...aaaaaaaaaaaaaaaaaaaa...

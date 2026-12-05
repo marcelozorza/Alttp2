@@ -1,8 +1,40 @@
-# Chão da mina, variação 2.
-# Troca de paleta de floor_alt, por tools/art/mine.py.
+# Chão da mina, terra batida com pedrinhas, variação 2.
 paleta
-b #3b2530
-d #5c4232
-c #5c4232
 a #8a5a3c
-usa floor_alt
+b #a26e45
+c #b9824e
+d #ddb277
+e #744c38
+pixels
+abbbbbbbbbbbbbbbbbbbbbabbbbbbbbb
+bbbbbbbbbbbbbbbbbbbabbbbbbbbbbbb
+bbbbababbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbaabbbbbbbbbbbbbbbbbbbbcbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbabbbbbb
+bbbbcbbbabbbbbbbbbbbbbdcbbbbbbbb
+bbbbbbbabbbbaabbabbbbbbebbbbbbbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbbbbbba
+bbaabbbbbbbbbbbbbbbbbbbabbbbbbbb
+bbbbabbbbbbbbbbbaabbbbbbbbbabbbb
+bbbbbbbbbbbbbbbabbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbabbbbbbbbbbbbbbcbb
+bbbbbbbbbbbaaabbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbcbbbbbabbabbcbbbbbbbbbb
+babbbbbbbbbbbbabbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bababbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbcbbbbbbbbbbbbbbbbb
+bbbbbbabbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbcbbabbbbbbbbbbbbbbddcbbbb
+bbbbbbbbbbbbbbbcbbbbbbbbbccaebbb
+bbbbbbbbbbbcbbbbbbbbbbbbbbeeebbb
+bbbbbabbbbbbbbbabbbbbbbbbbbbbbbb
+bbbbbbbbdcbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbabbebbbbbbbbbbbacbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbba
+bbbbbbabbbbbbbbbbbbbbbbbbbbbbbbb
+bbbabbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

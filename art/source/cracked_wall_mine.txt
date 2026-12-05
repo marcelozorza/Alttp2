@@ -1,0 +1,45 @@
+# Parede rachada da mina: rocha rachada, só a bomba abre. tools/art/mine.py.
+# Ainda sem uso: obstacles/cracked_wall.gd não lista o tema mine.
+paleta
+a #ddb277
+b #b9824e
+c #2a2329
+d #0e0b0d
+e #3b2530
+f #744c38
+g #5c4232
+h #8a5a3c
+i #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ccccccccccccccaddecccccccccccccc
+ffffggggechffgaddegechffffffeech
+ffggggggechfgaddeggechffffgggecc
+hegggggeecceeaddeggechffggegggec
+cceegeeccccccaddeeecceeeggggeecc
+hcccecchhhfhaddeccchcccceeeecchh
+fghcchhffffaaddehhhffhhccccchhff
+gggechfffaaddaddeffffffghchhfffg
+ggechffaaddgggaddefffgggeccffgeg
+ggechfgddggggeaddefggggggechgggg
+eeecceeeggeeeccaddaggegggechgggg
+ccchcccceeccchhcaddaaaaeeccceeee
+hhhffhhccchhhffaddeddddaahhccccc
+fffffggechfffffaddecchhddfffhchh
+fffggggechffffaddeechffffffgechf
+fggggggechffggaddeechffffgggeccf
+ggggeggechfggaddegechffgeggggech
+gggggeeecceeaaddeeechfgggggggech
+eeeeeccchccaddaddeccceeeggggeech
+ccccchhhfaadcccaddehcccceeeecccc
+hchhhfffaddgechaddeffhhccccchhhh
+eccfffffdgggechfaddafggechhhffff
+gechffggggggechffaddaagechfffffg
+gechfgggggggechffaddddaachfffggg
+geccggggggggechfaddeggddaafgeggg
+ggechggggggechggaddeggecddgggggg
+ggeccegggggechgaddegggechggggggg
+gggechgggggechgaddegggechgggggeg
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii

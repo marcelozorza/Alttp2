@@ -1,12 +1,51 @@
-# Face de frente da parede do castelo. Os 24 pixels de baixo são a face.
-# Troca de paleta de wall_face, por tools/art/keep.py.
+# Face de frente da parede do castelo final, tijolo quase preto e a cinta de ferro.
+# Os 24 pixels de baixo são a face.
 paleta
-h #1e181e
-a #3b2530
-b #3b2530
-f #5e1830
-g #9c2338
-e #55526f
-c #55526f
-d #7c7b99
-usa wall_face
+a #1b1926
+b #262335
+c #7c7b99
+d #f7c53a
+e #b87a18
+f #0e0b0d
+g #a9aac2
+h #55526f
+i #d99a1c
+j #fff1a8
+k #d6d8e6
+l #5c4232
+m #3a3750
+n #2f2c42
+o #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ccdddecccccccccccccfggcccccccccc
+hhijeehhkchhhkchhhhfchhhkchhhkch
+hhieeehhbbhhhbbhhhhfhhhhbbhhhbbh
+ffllllffffffffffffffffffffffffff
+ffffffffffffffffffffffffffffffff
+mbbbbbbbbbbbbbfbmbnbnbnbnbnbnbbb
+mbbbbbbbbbbbbbffmnnnnnnnnnnnnnbf
+mbbbbbbbbbbbbbffmnnnnnnnnnnnnnbf
+mbbbbbbbbbbbbbffmnnnnnnnnnnnnnbf
+mbbbbbbbbbbbbbffmnnnnnnnnnnnnnbf
+mbbbbbbbbbbbbbffmnnnnnnnnnnnnnbf
+bfffffffffffffffnbbbbbbbbbbbbbbf
+ffffffffffffffffffffffffffffffff
+mmmmmbbfmmmmmmmmmmbbbbbfmmmmmmmm
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+bbbbbbffmbbbbbbbbbbbbbffmbbbbbbb
+ffffffffbfffffffffffffffbfffffff
+ffffffffffffffffffffffffffffffff
+oooooooooooooooooooooooooooooooo
+oooooooooooooooooooooooooooooooo

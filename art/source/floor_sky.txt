@@ -1,22 +1,22 @@
 # Chão da torre suspensa, variação 1. Gerado por tools/art/sky.py.
 paleta
-a #ffffff
-b #a9aac2
-c #d6d8e6
-d #f4f1ea
-e #bfc0d4
+a #f4f1ea
+b #8b8aa8
+c #bfc0d4
+d #d6d8e6
+e #a9aac2
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
 acdcdcdcdcdcdcdcdcdcdcdcdcdcdceb
 adccccccccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb
-adccccccccccaaccacccccccccccceeb
-accccccccccaaccacccccccccccccceb
-adccccccccaaccacccccccccccccceeb
-accccccccaaccacccccccccccccccceb
-adccccccaaccacccccccccccccccceeb
-accccccaaccacccccccccecccccccceb
-adccccaaccacccccccccecccccccceeb
+adccccccccccccccccccccccccccceeb
+acccccccccaccccccccccccccccccceb
+adcccccccaccccccccccccccccccceeb
+acccccccaccccccccccccccccccccceb
+adcccccaccccccccccccccccccccceeb
+acccccaccccccccccccccecccccccceb
+adccccccccccccccccccecccccccceeb
 accccccccccccccccccecccccccccceb
 adccccccccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb

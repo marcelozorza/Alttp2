@@ -1,40 +1,45 @@
-# Gelo eterno, o topo das casas com outra casa de gelo ao sul: azul
-# escuro com veios brancos. Gerado por tools/art/fusion.py.
+# Gelo eterno, o topo das casas com outra casa de gelo ao sul: gelo liso
+# azul quase preto, com brilho e veios claros, sem cristais.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
 paleta
-a #141a3c
-c #1a2452
-v #c6efff
-b #6cc3f2
+a #27409a
+b #141a3c
+c #305cba
+d #1a2452
+e #203070
+f #7094c6
+g #cfe0f4
+h #9dbbe1
 pixels
-aaaavaaaaaaacaaaaaaaaaaaaaaaaaaa
-aaaaavaaaaaacaaaaaaaaaaaaaaaaaaa
-aaaacvaaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaavaaaaaaaaaaaaaaaaaaaaaaaaac
-aaaaaavaaaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaavaaaaaaaaaaaaaaacaaaaaaaaa
-aaaaaavacaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaavaacaaaaaaaaaaaaaaaaaaaaa
-aaaaaaavaaaacaaaaaaaaaaaaaaaaaaa
-aaaaaaavaaaaacaaaaaaaaaaaaaaaaaa
-aaaaaaaavaaaaaaaacaaaaaaaaaaaaaa
-aaaaaaaavaaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaavaacaaaaaaaaaaaaaaaaaaaa
-aaaaaaacavaaaaaaaaaaaaaaaaaaaaaa
-aacaaaaaavaaaaaaaaaaaaaaaaaaaaaa
-aaaaaaaaavaaaaaaaaaaaaaaaaaaaaaa
-aaaaacaaaavaaaacaaaaaaaaaaaaabbb
-caaaaaaaaavaaaacaaacaacaabbbbaaa
-aaaaaaaaaavccacaaacaabbbbaaaaaaa
-aaaaaaaaaaavaaaaabbbbaaaaaaaaaac
-aaaaaaaaaaavaabbbacaaaaaaaaaaaaa
-aaaaaaaaaaavaaacaaaaaacaaaaaaaaa
-aaaaaaaaaaaavaaaaaaaaaaaacaaaaaa
-acaaaaaaaaaavaaaaaaaaacaaaaaaaac
-aacaaaaaaaaavaaaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaavaaaaaaaaaaaaaaaaaa
-acaaaaaaaaaaavaaaaaaaacaaaaaaaaa
-aaaaaaacacaacvaaaaaaaaaaaaaaacaa
-aaaaaaaaaaaaaavaaaaaaaaaaaaaacaa
-aaaacaaaaacaaavaaaaaaaaaaaaaaaaa
-aaaaaaaaaaaaaavaaaaaaaaaacaaaaaa
-aaaaaaaaaacaaaavaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acccdddddddddeeeddeddddddddddddb
+acddddddddddeeeddeddddddddddddbb
+acddfddddddeeeddeddddddddddddbbb
+addddffdddeeeddeddddddddddddbbbb
+addddddgfeeeddeddddddddddddbbbbb
+adddddddefeddeddddddddddddbbbbdb
+addddddeeefdeddddddddddddbbbbddb
+adddddeeedfeddddddddddddbbbbdddb
+addddeeeddefdddddddddddbbbbddddb
+adddeeeddeddddddddddddbbbbdddddb
+addeeeddeddddddddddddbbbbddddddb
+adeeeddeddddddddddddbbbbdddddddb
+aeeeddeddddddddddddbbbbddddddddb
+aeeddeddddddddddddbbbbdddddddddb
+aeddeddddddddddddbbbbddddddddddb
+addeddddddddddddbbbbddddddddddeb
+adeddddddddddddbbbfddddddddddeeb
+aeddddddddddddbbbbdfddddddddeeeb
+addddddddddddbbbbddfdddddddeeedb
+adddddddddddbbbbddddhfddddeeeddb
+addddddddddbbbbdddddddfddeeeddeb
+adddddddddbbbbdddddddddfeeeddedb
+addddddddbbbbddddddddddfeeddeddb
+adddddddbbbbddddddddddeeeddedddb
+addddddbbbbddddddddddeeeddeddddb
+adddddbbbbddddddddddeeeddedddddb
+addddbbbbddddddddddeeeddeddddddb
+adddbbbbddddddddddeeeddedddddddb
+addbbbbddddddddddeeeddeddddddddb
+adbbbbddddddddddeeeddedddddddddb
+abbbbddddddddddeeeddeddddddddddb

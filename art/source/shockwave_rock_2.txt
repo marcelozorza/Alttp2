@@ -1,0 +1,23 @@
+# Pedra que salta do chão na onda alta do colosso, peça 2 do anel.
+# Gerado por tools/art/gba_efeitos.py (2026-12-05).
+paleta
+a #1e181e
+b #f9ecc4
+c #a26e45
+d #cfa268
+e #e8c98e
+f #744c38
+g #3b2530
+pixels
+......aba...
+.....abca...
+....abdcba..
+...abddcca..
+..abeddcca..
+.abeefdcca..
+.abddfdccba.
+.abdddfccca.
+abdddddcccba
+abdddddcccca
+ffffffffffff
+agggggggggga

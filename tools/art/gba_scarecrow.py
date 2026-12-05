@@ -2,21 +2,33 @@
 folhas do Magnific no estilo de GBA (pedido de Marcelo em 2026-12-04, com a
 folha do Rottweiler como referência de estilo).
 
+Segunda rodada (2026-12-05): a primeira saiu pequena (uns 70 por 90 num
+quadro de 88 por 118), de cara miúda, e os passos eram o mesmo quadro
+deslocado. As folhas novas têm duas poses por imagem, o espantalho alto e
+magro ocupando a altura toda, com os braços caídos em vez de abertos em cruz.
+Isso dá mais pixels de folha por pixel de jogo: o decalque é feito com um
+passo maior que o pixel da folha, e sai mais firme e com mais detalhe.
+
 As folhas ficam fora do repositório, em
-/mnt/project-files/dungeons-gba/magnific/scarecrow/. Cada folha tem 4 poses
-(2x2). As folhas do espantalho apagado (core) são a mesma folha do aceso
-(shell) editada no Magnific: mesmas poses, sem as chamas, a palha
-chamuscada, fumaça na ponta do chapéu e os olhos de brasa vermelha fraca.
+/mnt/project-files/dungeons-gba/magnific/scarecrow2/. As do espantalho
+apagado (core) são as mesmas imagens do aceso (shell) editadas no Magnific:
+mesmas poses, sem as chamas, a palha chamuscada e os olhos de brasa.
 
 A leitura de jogo do gerador provisório (tools/art/scarecrow.py) continua:
 aceso (shell) tem fogo no chapéu e nas mãos e os olhos amarelos, enquanto o
 anel de fogo está em volta e nada o fere; apagado (core) está chamuscado,
-soltando fumaça, e é quando a espada acerta. As labaredas do anel
-(scarecrow_flame_1 e _2) são desenhadas à mão aqui, no mesmo traço.
+soltando fumaça, com olhos de brasa vermelha, e é quando a espada acerta. As
+labaredas do anel (scarecrow_flame_1 e _2) são desenhadas à mão aqui.
 
-Todos os quadros têm 88x118, a ponta da vara na última linha e a vara no
-meio do quadro (x = 44). O contorno de fora tem 2 pixels de tinta, já feito
-aqui: thicken.py não deve ser rodado nestes quadros.
+A vara da folha é comprida demais para o quadro: o decalque corta a vara
+logo abaixo do corpo e a desenha de novo à mão, com o mesmo ângulo, no
+comprimento de cada pose. Os olhos também são redesenhados à mão, maiores
+que os do decalque, para ler de longe.
+
+Todos os quadros têm 88x118, a ponta da vara na última linha (ou acima, no
+pulo) e o meio entre a ponta da vara e o corpo em x = 44. O contorno de fora
+tem 2 pixels de tinta, já feito aqui: thicken.py não deve ser rodado nestes
+quadros.
 
 Sem as folhas este script não roda, e o texto em art/source é a fonte.
 
@@ -24,13 +36,15 @@ Uso: cd tools/art && python3 gba_scarecrow.py && python3 ../pixel_svg.py
 """
 
 import pathlib
+import pickle
 from collections import deque
 
 import trace
 import world_trace
 from canvas import Canvas
 
-SHEETS = pathlib.Path("/mnt/project-files/dungeons-gba/magnific/scarecrow")
+SHEETS = pathlib.Path("/mnt/project-files/dungeons-gba/magnific/scarecrow2")
+CACHE = pathlib.Path("/tmp/gba_scarecrow_cache")
 W, H = 88, 118
 CX = 44
 INK = "#1e181e"
@@ -38,76 +52,100 @@ DARK = "#0e0b0d"
 WHITE = "#ffffff"
 MARK = "Contorno de fora engrossado por tools/art/thicken.py."
 
-# Cores do decalque: palha, madeira, camisa vermelha, remendos, fogo e
-# fumaça.
+# Cores do decalque: palha, madeira, camisa vermelha, remendos e fogo.
 STRAW = ["#3b2530", "#5c4232", "#8a5a3c", "#b9824e", "#ddb277", "#f3dfa6"]
 SHIRT = ["#5e1830", "#9c2338", "#d83a3f"]
 PATCH = ["#4a5f3a", "#63794b"]
 FIRE = ["#c85a1e", "#f08c2e", "#f7c53a", "#fff1a8"]
 SMOKE = ["#7c7b99", "#a9aac2", "#c7c1cf"]
+EMBER = ["#5e1830", "#9c2338", "#d83a3f", "#f0705c"]
 # A fumaça não entra no decalque: o cinza da franja do fundo branco virava
 # fumaça em volta de tudo. Ela é desenhada à mão nos quadros apagados.
 COLORS = [INK] + STRAW + SHIRT + PATCH + FIRE
 
-# Passo de pixel da folha: o mesmo para todas, para a escala ser uma só.
-PIXEL = 5.25
+# Passo do decalque, em pixels da folha (o pixel da folha mede uns 5).
+# O mesmo para todas, para a escala ser uma só.
+STEP = 7.0
 
-# Quadro: (folha, peça, deslocamento para cima, texto).
+# Quadro: (imagens, lado, vara, pulo, texto). Imagens: a do aceso e a do
+# apagado. Lado 0 é a pose da esquerda.
+# Altura é a altura do espantalho apagado do chapéu à ponta da vara, em
+# pixels de jogo: a vara desenhada à mão tem o comprimento que falta (None
+# deixa a peça como está: na pancada a vara some no estouro). O aceso usa a
+# mesma vara do apagado, e a chama do chapéu sobra para cima. Pulo levanta o
+# quadro todo.
 POSES = {
-    "walk": (0, 0, "pulo 1"),
-    "walk_step": (0, 5, "pulo 2, no alto"),
-    "slam_windup": (2, 0, "braços erguidos, preparando a pancada"),
-    "slam": (4, 0, "pancada no chão"),
-    "charge_windup": (5, 0, "agachado, preparando a investida"),
-    "charge": (6, 2, "investida, passo 1"),
-    "charge_step": (6, 6, "investida, passo 2"),
-    "recover": (7, 0, "cansado, a cabeça caída"),
+    "walk": (("p1", "pc1"), 0, 106, 0, "parado na vara"),
+    "walk_step": (("p1", "pc1"), 1, 104, 5, "pulo na vara, a ponta balançando para o lado"),
+    "slam_windup": (("s2", "sc1"), 0, 108, 0, "braços erguidos, preparando a pancada"),
+    "slam": (("s2", "sc1"), 1, None, 0, "pancada no chão"),
+    "charge_windup": (("t1", "tc1"), 0, 94, 0, "agachado, preparando a investida"),
+    "charge": (("r1", "rc1"), 0, 104, 0, "investida, passo 1, a vara para a esquerda"),
+    "charge_step": (("r1", "rc1"), 1, 104, 0, "investida, passo 2, a vara para a direita"),
+    "recover": (("t1", "tc1"), 1, 102, 0, "cansado, a cabeça caída"),
 }
-# Folha de cada estado e peças dela, na ordem: as quatro da folha A e as
-# quatro da folha B.
+# Olhos retocados à mão: o pixel de olho do decalque do aceso, (esquerdo,
+# direito). No apagado, o lugar é o mesmo, corrigido pelo deslocamento entre
+# as duas folhas (a edição do Magnific mexe uns pixels).
+EYES = {
+    "walk": ((40, 35), (48, 35)),
+    "walk_step": ((44, 29), (50, 27)),
+    "slam_windup": ((40, 40), (48, 40)),
+    "slam": ((48, 41), (55, 41)),
+    "charge_windup": ((48, 49), (56, 49)),
+    "charge": ((45, 39), (53, 39)),
+    "charge_step": ((44, 34), (50, 32)),
+    "recover": ((40, 43), (47, 44)),
+}
+# Olho esquerdo, 5 por 4, com a órbita em tinta e a sobrancelha descendo
+# para o meio da cara (cara de mau). O direito é o espelho. w é o brilho, y o
+# miolo, o a borda de baixo.
+EYE = [
+    "kkk..",
+    "kwyyk",
+    "kyyok",
+    ".kkk.",
+]
+# No cansaço, o olho meio fechado: a pálpebra em tinta cobre o alto.
+EYE_TIRED = [
+    "kkkk.",
+    "kkkkk",
+    "kyyok",
+    ".kkk.",
+]
+EYE_COLORS = {
+    "shell": {"k": INK, "w": FIRE[3], "y": FIRE[2], "o": FIRE[1]},
+    "core": {"k": INK, "w": EMBER[3], "y": EMBER[2], "o": EMBER[1]},
+}
 STATES = {
-    "shell": (["a2.png", "b1.png"], "aceso, com fogo no chapéu e nas mãos"),
-    "core": (["c1.png", "e1.png"], "apagado e chamuscado"),
+    "shell": (0, "aceso, com fogo no chapéu e nas mãos"),
+    "core": (1, "apagado e chamuscado"),
 }
 
 
-# Ganho de brilho por folha: a folha B apagada saiu mais escura que a folha A
-# apagada (chapéu marrom em vez de palha queimada), e o ganho deixa os
-# quadros apagados com o mesmo tom.
-GAIN = {"e1.png": 1.15}
+def piece_box(path, side):
+    """Caixa da pose da esquerda (0) ou da direita (1) da imagem."""
+    boxes = sorted(world_trace.pieces(path, 4000)[:2])
+    return boxes[side]
 
 
-def gained(path):
-    """Caminho da folha com o ganho de brilho aplicado (cópia em /tmp)."""
-    gain = GAIN.get(path.name)
-    if not gain:
-        return path
-    import numpy as np
-    from PIL import Image
-
-    out = pathlib.Path("/tmp/gba_scarecrow_" + path.name)
-    if not out.exists():
-        image = np.asarray(Image.open(path).convert("RGB")).astype(float)
-        Image.fromarray(np.clip(image * gain, 0, 255).astype("uint8")).save(out)
-    return out
-
-
-def pieces(state):
-    sheets, _ = STATES[state]
-    out = []
-    for sheet in sheets:
-        path = SHEETS / sheet
-        for box in world_trace.pieces(path, 4000)[:4]:
-            out.append((gained(path), box))
-    return out
+def traced(path, side):
+    """Decalque da pose, guardado em /tmp para refazer o retoque depressa."""
+    CACHE.mkdir(exist_ok=True)
+    key = CACHE / ("%s_%d_%s.pickle" % (path.stem, side, STEP))
+    if key.exists():
+        return pickle.loads(key.read_bytes())
+    c = trace_sheet(path, piece_box(path, side))
+    key.write_bytes(pickle.dumps(c))
+    return c
 
 
 def trace_sheet(path, box):
     """Decalca a peça com o branco como cor a mais. Manchas brancas grandes
-    presas dentro do desenho (o fundo entre as labaredas da pancada) viram
-    transparente; o branco pequeno, no miolo das chamas, vira o amarelo mais
-    claro. O decalque de trace.py só tira o fundo ligado à borda."""
-    c = trace.trace(path, box, PIXEL, COLORS + [DARK, WHITE])
+    presas dentro do desenho viram transparente; o branco pequeno, no miolo
+    das chamas, vira o amarelo mais claro. O decalque de trace.py só tira o
+    fundo ligado à borda."""
+    c = trace.trace(path, box, STEP, COLORS + [DARK, WHITE])
     seen = set()
     for y in range(c.h):
         for x in range(c.w):
@@ -122,7 +160,7 @@ def trace_sheet(path, box):
                     if q not in seen and c.get(*q) == WHITE:
                         seen.add(q)
                         todo.append(q)
-            fill = None if len(group) >= 6 else FIRE[-1]
+            fill = None if len(group) >= 4 else FIRE[-1]
             for px, py in group:
                 c.p[py][px] = fill
     return c
@@ -142,8 +180,9 @@ def drop_fringe(c):
     return c
 
 
-def drop_specks(c, smallest=4):
-    """Tira as manchas soltas pequenas (sujeira do decalque)."""
+def drop_specks(c, smallest=6):
+    """Tira as manchas soltas pequenas (sujeira do decalque, fiapos de
+    fumaça e farelo de palha da folha)."""
     seen = set()
     for y in range(c.h):
         for x in range(c.w):
@@ -166,10 +205,138 @@ def drop_specks(c, smallest=4):
     return c
 
 
-def pole_center(c):
-    """Meio da vara: a média dos pixels das 6 últimas linhas."""
-    xs = [x for y in range(c.h - 6, c.h) for x in range(c.w) if c.p[y][x]]
-    return round(sum(xs) / len(xs))
+def keep_largest(c):
+    """Fica só com a maior peça (o espantalho) e as peças grandes perto dela
+    (o estouro da pancada)."""
+    seen, groups = set(), []
+    for y in range(c.h):
+        for x in range(c.w):
+            if c.p[y][x] is None or (x, y) in seen:
+                continue
+            group, todo = [], deque([(x, y)])
+            seen.add((x, y))
+            while todo:
+                px, py = todo.popleft()
+                group.append((px, py))
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        q = (px + dx, py + dy)
+                        if q not in seen and c.get(*q) is not None:
+                            seen.add(q)
+                            todo.append(q)
+            groups.append(group)
+    groups.sort(key=len, reverse=True)
+    for group in groups[1:]:
+        if len(group) < 30:
+            for px, py in group:
+                c.p[py][px] = None
+    return c
+
+
+def span(c, y):
+    xs = [x for x in range(c.w) if c.p[y][x]]
+    return (min(xs), max(xs)) if xs else None
+
+
+def split_pole(c):
+    """Corta a vara logo abaixo do corpo. Devolve o corpo, o ponto de onde a
+    vara sai (x, y no corpo) e a inclinação da vara (pixels de x por linha)."""
+    y = c.h - 1
+    while y > 0 and span(c, y - 1) and span(c, y - 1)[1] - span(c, y - 1)[0] <= 6:
+        y -= 1
+    top = y
+    centers = []
+    for yy in range(top, c.h):
+        a, b = span(c, yy)
+        centers.append(((a + b) / 2, yy))
+    n = len(centers)
+    mx = sum(p[0] for p in centers) / n
+    my = sum(p[1] for p in centers) / n
+    var = sum((p[1] - my) ** 2 for p in centers) or 1
+    slope = sum((p[0] - mx) * (p[1] - my) for p in centers) / var
+    # Duas linhas de vara decalcada ficam presas no corpo, para a emenda.
+    cut = min(top + 2, c.h)
+    body = Canvas(c.w, cut)
+    for yy in range(cut):
+        body.p[yy] = c.p[yy][:]
+    a, b = span(c, cut - 1)
+    return body, ((a + b) / 2, cut - 1), slope
+
+
+def draw_pole(c, x0, y0, slope, length):
+    """Vara de madeira desenhada à mão: dois pixels de madeira, o da
+    esquerda mais claro (luz do alto à esquerda), com tinta dos lados."""
+    for i in range(1, length + 1):
+        x = round(x0 + slope * i)
+        y = y0 + i
+        c.px(x - 2, y, INK)
+        c.px(x - 1, y, STRAW[2])
+        c.px(x, y, STRAW[1])
+        c.px(x + 1, y, INK)
+    # Ponta da vara: fecha embaixo.
+    x = round(x0 + slope * length)
+    c.px(x - 1, y0 + length + 1, INK)
+    c.px(x, y0 + length + 1, INK)
+
+
+def cleaned(sheet, side):
+    c = traced(SHEETS / (sheet + ".png"), side)
+    c = keep_largest(drop_specks(drop_fringe(c.copy())))
+    c.replace(DARK, INK)
+    return c.crop()
+
+
+def pose_canvas(state, pose):
+    sheets, side, height, lift, _ = POSES[pose]
+    c = cleaned(sheets[STATES[state][0]], side)
+    if height is None:
+        return c, c.w / 2, lift
+    body, (ax, ay), slope = split_pole(c)
+    core_body = split_pole(cleaned(sheets[1], side))[0]
+    pole = height - core_body.h - 1
+    big = Canvas(body.w + 60, body.h + pole + 4)
+    big.blit(body, 30, 0)
+    draw_pole(big, ax + 30, ay, slope, pole)
+    big = big.crop()
+    tip = span(big, big.h - 1)
+    tip_x = (tip[0] + tip[1]) / 2
+    rows = [span(big, y) for y in range(body.h)]
+    body_x = sum((r[0] + r[1]) / 2 for r in rows if r) / len([r for r in rows if r])
+    return big, (tip_x + body_x) / 2, lift
+
+
+def frame(state, pose):
+    c, center, lift = pose_canvas(state, pose)
+    out = Canvas(W, H)
+    x0 = round(CX - center)
+    x0 = max(1, min(W - 1 - c.w, x0))
+    out.blit(c, x0, H - 1 - c.h - lift)
+    out.outline(INK)
+    return out
+
+
+def offset(shell, core):
+    """Deslocamento do apagado em relação ao aceso, pela cabeça e o tronco."""
+    best = None
+    for dx in range(-5, 6):
+        for dy in range(-5, 6):
+            score = 0
+            for y in range(15, 70):
+                for x in range(88):
+                    if (shell.p[y][x] is not None) == (core.get(x + dx, y + dy) is not None):
+                        score += 1
+            if best is None or score > best[0]:
+                best = (score, dx, dy)
+    return best[1], best[2]
+
+
+def eyes(c, pose, state, shift=(0, 0)):
+    """Olhos grandes desenhados à mão por cima dos do decalque."""
+    shape = EYE_TIRED if pose == "recover" else EYE
+    colors = EYE_COLORS[state]
+    for side, (x, y) in enumerate(EYES[pose]):
+        rows = shape if side == 0 else [row[::-1] for row in shape]
+        c.rows(x - 2 + shift[0], y - 1 + shift[1], rows, colors)
 
 
 def smoke(c):
@@ -194,26 +361,8 @@ def smoke(c):
     shape.rows(0, 0, wisp, {"a": SMOKE[2], "b": SMOKE[1]})
     for y in range(shape.h):
         for x in range(shape.w):
-            # Só onde está vazio: a fumaça passa por trás do chapéu.
             if shape.p[y][x] and c.get(x0 + x - 1, y0 + y) is None:
                 c.px(x0 + x - 1, y0 + y, shape.p[y][x])
-
-
-def frame(state, pose):
-    index, lift, _ = POSES[pose]
-    path, box = pieces(state)[index]
-    c = trace_sheet(path, box)
-    c = drop_specks(drop_fringe(c))
-    c.replace(DARK, INK)
-    c = c.crop()
-    out = Canvas(W, H)
-    # Um pixel de folga embaixo para o contorno de fora, que fica na última
-    # linha, como a ponta da vara do provisório.
-    out.blit(c, CX - pole_center(c), H - 1 - c.h - lift)
-    out.outline(INK)
-    if state == "core":
-        smoke(out)
-    return out
 
 
 def ring_flame(phase):
@@ -245,9 +394,15 @@ def ring_flame(phase):
 
 
 def main():
-    for state, (_, text) in STATES.items():
-        for pose, (_i, _l, pose_text) in POSES.items():
-            frame(state, pose).save(
+    for pose, (_s, _side, _p, _l, pose_text) in POSES.items():
+        shell = frame("shell", pose)
+        core = frame("core", pose)
+        eyes(core, pose, "core", offset(shell, core))
+        eyes(shell, pose, "shell")
+        smoke(core)
+        for state, out in (("shell", shell), ("core", core)):
+            text = STATES[state][1]
+            out.save(
                 "scarecrow_%s_%s" % (state, pose),
                 "Espantalho de palha, %s: %s.\n"
                 "Decalcado da folha do Magnific por tools/art/gba_scarecrow.py.\n%s" % (text, pose_text, MARK),

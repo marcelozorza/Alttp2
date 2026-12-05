@@ -1,8 +1,39 @@
-# Chão alto do castelo, variação 1: chumbo claro.
-# Troca de paleta de high_floor, por tools/art/keep.py.
+# Chão alto do castelo final, variação 1. Pedra quente.
 paleta
-b #55526f
-d #7c7b99
-c #7c7b99
-a #a9aac2
-usa high_floor
+a #e8c98e
+b #b9824e
+c #ddb277
+d #cfa268
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acacacacacacacacacacacacacacacdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccddccccccccccccccccccccccdb
+aaccccdacccccccccccccccccccccddb
+accccccaccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+accccccccccccccccdccccccccccccdb
+aaccccccccccccccdcccccccccbbcdab
+accccccccccccccdcccccccccccacadb
+aaccccccccccccccccccccccccccaddb
+acdcdcdcdcdcdcdcdcdcdcdcdcdaddbb
+adddddddddddddddddddddddddaddbbb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

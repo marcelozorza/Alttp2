@@ -1,14 +1,20 @@
-# Olho gravado na porta do olho. tools/art/boomerang.py.
+# Olho aberto na porta do olho: a porta abre com os olhos de pedra.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
 paleta
-o #1b1926
-s #3a3750
+a #1b1926
+b #ffffff
+c #bfc0d4
+d #8a59d0
+e #c3a0f0
+f #1f1238
+g #55308f
 pixels
-.....oooooo.....
-..oooooooooooo..
-.oossssssssssoo.
-oosssssoosssssoo
-oossssoooossssoo
-oosssssoosssssoo
-.oossssssssssoo.
-..oooooooooooo..
-.....oooooo.....
+....aaaaaaaa....
+..aabbbbbbbcaa..
+.abbbbddddcccca.
+abbbbbeffdccccca
+abbbbddffggcccca
+abbbbbdffgccccca
+.abbbbdgggcccca.
+..aabcccccccaa..
+....aaaaaaaa....

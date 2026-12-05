@@ -2,14 +2,16 @@
 paleta
 a #2a2329
 b #3b2530
-c #f08c2e
-d #c85a1e
-e #262335
-f #615e7c
-g #433f5a
-h #55526f
-i #744c38
-j #1e181e
+c #c85a1e
+d #f08c2e
+e #8a5a3c
+f #262335
+g #615e7c
+h #433f5a
+i #55526f
+j #5c4232
+k #744c38
+l #1e181e
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
@@ -19,27 +21,27 @@ aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-cccbcccccccccccccccbcccccccccccc
-dddbcddddddddddddddbcddddddddddd
-dddbdddddddddddddddbdddddddddddd
+cccbddcccccccccccccbddcccccccccc
+eeebceeeeeeeeeeeeeebceeeeeeeeeee
+eeebeeeeeeeeeeeeeeebeeeeeeeeeeee
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-eeeeeddeeeeeedeeeeeeeeddeeeedeee
-fggggcdggggggdegfghghgddhghgdggg
-fggggddggggggdeefhhhhhcdhhhhdhge
-fggggdiggggggieefhhhhhddhhhhdhge
-fggggdggggggggeefhhhhhddhhhhihge
-fggggdggggggggeefhhhhhdihhhhhhge
-fggggiggggggggeefhhhhhdhhhhhhhge
-geeeeeeeeeeeeeeehgggggdgggggggge
-eeeeeeeeeeeeeeeeeeeeeedeeeeeeeee
-fffffggeffffffffffggggieffffffff
-ggggggeefgggggggggggggeefggggggg
-ggggggeefgggggggggggggeefggggggg
-ggggggeefgggggggggggggeefggggggg
-ggggggeefgggggggggggggeefggggggg
-ggggggeefgggggggggggggeefggggggg
-ggggggeefgggggggggggggeefggggggg
-eeeeeeeegeeeeeeeeeeeeeeegeeeeeee
-eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
-jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+ffffffcffffffffffffffffcffffffff
+ghhhhhehhhhhhhfhghihihiejhihihhh
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhkhhhhhhhffgiiiiiieiiiiiihf
+ghhhhhhhhhhhhhffgiiiiiieiiiiiihf
+hfffffffffffffffihhhhhhehhhhhhhf
+fffffffffffffffffffffffkffffffff
+ggggghhfgggggggggghhhhhfgggggggg
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+ffffffffhfffffffffffffffhfffffff
+ffffffffffffffffffffffffffffffff
+llllllllllllllllllllllllllllllll
+llllllllllllllllllllllllllllllll

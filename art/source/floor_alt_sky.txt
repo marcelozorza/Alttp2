@@ -1,12 +1,12 @@
 # Chão da torre suspensa, variação 2. Gerado por tools/art/sky.py.
 paleta
-a #ffffff
-b #a9aac2
-c #d6d8e6
-d #f4f1ea
-e #bfc0d4
-f #c6efff
-g #52a0e8
+a #f4f1ea
+b #8b8aa8
+c #bfc0d4
+d #d6d8e6
+e #a9aac2
+f #ffffff
+g #c6efff
 h #6cc3f2
 pixels
 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
@@ -17,25 +17,25 @@ adccccccccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb
 adccccccccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb
-adccccccccccccccbcccccccccccceeb
-accccccccccccccbfbcccccccccccceb
-adccccccccccccbfggbcccccccccceeb
-accccccccccccbfghggbcccccccccceb
-adccccccccccbfghhhggbcccccccceeb
-accccccccccbfghhhhhggbcccccccceb
-adccccccccbfghhhfhhhggbcccccceeb
-accccccccbfghhhfffhhhggbcccccceb
-adccccccbfghhhfffffhhhggbcccceeb
-accccccccbgghhhfffhhhggbcccccceb
-adccccccccbgghhhfhhhggbcccccceeb
-accccccccccbgghhhhhggbcccccccceb
-adccccccccccbgghhhggbcccccccceeb
-accccccccccccbgghggbcccccccccceb
-adccccccccccccbgggbcccccccccceeb
-accccccccccccccbgbcccccccccccceb
-adccccccccccccccbcccccccccccceeb
+adccccccccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb
 adccccccccccccccccccccccccccceeb
+acccccccccccccccbccccccccccccceb
+adcccccccccccccbfbccccccccccceeb
+acccccccccccccbfggbccccccccccceb
+adcccccccccccbfghggbccccccccceeb
+acccccccccccbfghhhggbccccccccceb
+adcccccccccbfghhhhhggbccccccceeb
+acccccccccccbgghhhggbccccccccceb
+adcccccccccccbgghggbccccccccceeb
+acccccccccccccbgggbccccccccccceb
+adcccccccccccccbgbccccccccccceeb
+acccccccccccccccbccccccccccccceb
+adccccccccccccccccccccccccccceeb
+accccccccccccccccccccccccccccceb
+adccccccccccccccccccccccccccceeb
+accccceecccccccccccccccccccccceb
+adcccccaccccccccccccccccccccceeb
 accccccccccccccccccccccccccccceb
 adccccccccccccccccccccccccccceeb
 acececececececececececececececeb
