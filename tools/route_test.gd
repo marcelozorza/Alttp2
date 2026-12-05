@@ -1,10 +1,11 @@
 extends Node
-## Piloto automático das dungeons 4 a 8, rodado pelo Godot sem tela:
+# gdlint: disable=max-file-lines
+## Piloto automático das dungeons 1 a 8, rodado pelo Godot sem tela:
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn -- 8
 ##
-## O número depois de "--" escolhe um capítulo só. Sem ele, joga os cinco.
+## O número depois de "--" escolhe um capítulo só. Sem ele, joga os oito.
 ## Dois extras, fora do teste de fumaça: "varredura" procura, no fim de cada
 ## capítulo, de toda casa de chão um caminho de volta à entrada e lista as
 ## salas com casas presas (as barreiras do cristal fechadas no fim dão falso
@@ -43,7 +44,7 @@ enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN }
 const TILE := float(ChapterMap.TILE)
 const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-const CHAPTERS: Array[int] = [4, 5, 6, 7, 8]
+const CHAPTERS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
 
 ## Bloqueios que o piloto abre sozinho, com a ferramenta de cada um.
 const OPENERS := {
@@ -233,6 +234,14 @@ func _step(step: Array) -> void:
 			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, 90)
 		"fire":
 			await _act_at(step[1], step[2], [Item.Id.FIRE], 2, 50)
+		"flame":
+			# Chama sem esperar a recarga: as tochas de 4 s não esperam.
+			await _act_at(step[1], step[2], [Item.Id.FIRE], 2, 6, false)
+			# Uma bola de fogo de cada vez: a próxima só sai depois desta.
+			for _i: int in 60:
+				if get_tree().get_first_node_in_group("fireballs") == null:
+					break
+				await _frames(1)
 		"bomb":
 			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
 		"blow":
@@ -243,6 +252,8 @@ func _step(step: Array) -> void:
 			await _sword_at(step[1], step[2])
 		"push":
 			await _push(step[1], step[2], step[3])
+		"hold":
+			await _hold(step[1], step[2])
 		"wait":
 			await _frames(step[1])
 		"expect":
@@ -359,14 +370,16 @@ func _leg_to(cells: Array, what: String) -> void:
 
 ## Vai à casa, vira para a direção e usa o item (ou a combinação) pelo botão,
 ## segurando-o por hold ticks, e espera wait ticks.
-func _act_at(cell: Vector2i, dir: Vector2i, items: Array, hold: int, wait: int) -> void:
+func _act_at(
+	cell: Vector2i, dir: Vector2i, items: Array, hold: int, wait: int, full := true
+) -> void:
 	var what := "%s em %s para %s" % [_item_names(items), cell, dir]
 	var reached := await _travel([cell])
 	if not reached:
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
-	await _use(items, hold)
+	await _use(items, hold, full)
 	await _frames(wait)
 	await _settle_tools()
 	_leg("%s, Giorgino em %s" % [what, _cell()], reached, _why)
@@ -399,6 +412,17 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 	_leg("empurrar de %s para %s" % [cell, dir], reached, _why)
 
 
+## Segura uma direção por ticks, de onde o Giorgino estiver, sem andar
+## antes: no vento, o caminho até uma casa empaca.
+func _hold(dir: Vector2i, ticks: int) -> void:
+	_release_all()
+	var action := _action_for(dir)
+	Input.action_press(action)
+	await _frames(ticks)
+	Input.action_release(action)
+	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _cell()], true)
+
+
 ## Confere se as portas de mecanismo de um tipo estão abertas na sala.
 func _expect_open(screen: Vector2i, kind: ChapterMap.Block) -> void:
 	var all: Dictionary = _chapter.mechanisms.get("_doors")
@@ -421,7 +445,7 @@ func _item_names(items: Array) -> String:
 
 
 ## Aperta os botões dos itens juntos por hold ticks.
-func _use(items: Array, hold: int) -> void:
+func _use(items: Array, hold: int, full := true) -> void:
 	var actions: Array[StringName] = []
 	for i: int in items.size():
 		var id: int = items[i]
@@ -430,7 +454,7 @@ func _use(items: Array, hold: int) -> void:
 		var action: StringName = Loadout.SLOTS[actions.size()]
 		Loadout.assign(action, id)
 		actions.append(action)
-	await _wait_charges(items)
+	await _wait_charges(items, full)
 	for action: StringName in actions:
 		Input.action_press(action)
 	await _frames(hold)
@@ -438,14 +462,14 @@ func _use(items: Array, hold: int) -> void:
 		Input.action_release(action)
 
 
-## Espera a recarga da chama e da bomba, se o uso pedir.
-func _wait_charges(items: Array) -> void:
+## Espera a recarga da chama e da bomba, se o uso pedir. Sem full, basta
+## uma carga da chama.
+func _wait_charges(items: Array, full := true) -> void:
 	for _i: int in 300:
 		var ready := true
 		if Item.Id.FIRE in items:
-			ready = (
-				ready and _player.charges_left(Item.Id.FIRE) >= _player.max_charges(Item.Id.FIRE)
-			)
+			var need := _player.max_charges(Item.Id.FIRE) if full else 1
+			ready = ready and _player.charges_left(Item.Id.FIRE) >= need
 		if Item.Id.BOMB in items:
 			ready = ready and _player.charges_left(Item.Id.BOMB) >= 1
 		if ready:
