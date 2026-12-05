@@ -1,3 +1,4 @@
+# gdlint: disable=max-file-lines,max-public-methods
 class_name Player
 extends MomentumBody
 ## Personagem controlado pelo jogador.
@@ -51,7 +52,7 @@ extends MomentumBody
 ## Perdeu toda a vida. A cena mostra a tela de derrota.
 signal died
 
-enum State { WALK, RUN, KNOCKBACK, DEAD }
+enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
 ## Tons sobre o desenho do Giorgino sem vida e arremessado. Acima de 1, o tom
 ## clareia. A corrida não tem tom: o desenho inclinado e os passos rápidos
@@ -94,6 +95,11 @@ const CHARGED_TINT := Color(1.7, 1.7, 1.3, 1.0)
 const CHARGED_BLINK_TICKS := 8
 ## Tick de um aperto que não está valendo.
 const NO_HOLD := -1
+## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
+## casa firme.
+const FALL_TICKS := 24
+## Quanto o desenho afunda na queda, em pixels.
+const FALL_SINK := 10.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -108,6 +114,12 @@ const NO_HOLD := -1
 @export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.2
 
 @export_group("Correr")
+## Corrida com dois toques, desligada por enquanto (pedido de Marcelo em
+## 2026-12-04: "a corrida com dois toques não tem utilidade"). Desligada, o
+## toque duplo não faz nada, e com ele somem o fôlego, o cansaço e a
+## invencibilidade da corrida. O código fica para quando a corrida voltar, e
+## a bancada dos mecanismos liga a corrida só para conferir a placa de tempo.
+@export var run_enabled := false
 ## Velocidade da corrida, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var run_speed := 300.0
 ## Tempo máximo, em segundos, entre os dois toques na mesma direção para
@@ -140,7 +152,7 @@ const NO_HOLD := -1
 @export var invulnerable := false
 ## Multiplica o dano de cada golpe recebido, arredondado para cima. A
 ## dungeon define (Chapter.DAMAGE_SCALE).
-@export_range(1.0, 4.0, 0.5) var damage_scale := 1.0
+@export_range(1.0, 5.0, 0.5) var damage_scale := 1.0
 
 @export_group("Batidas")
 ## Velocidade, em pixels por segundo, abaixo da qual o personagem recupera o
@@ -153,11 +165,12 @@ const NO_HOLD := -1
 @export_range(0.0, 0.5, 0.01) var attack_freeze_time := 0.1
 ## Golpe carregado (pedido de Marcelo em 2026-12-03): segurar o botão de
 ## ataque por mais de charge_time segundos e soltar dá um golpe mais forte,
-## que varre os 180 graus à frente (ver Sword.charged_attack). Carregado, o
-## Giorgino pisca claro. Zero desliga.
-@export_range(0.0, 3.0, 0.05) var charge_time := 1.0
-## Segundos parado depois da varredura do golpe carregado, além dos da
-## própria varredura. É o que o deixa mais lento que a estocada.
+## um giro inteiro em volta (ver Sword.charged_attack). Carregado, o Giorgino
+## pisca claro. Zero desliga. Era 1 s, e Marcelo achou que não combinava com
+## a velocidade dos ataques (2026-12-04): agora 0,5 s.
+@export_range(0.0, 3.0, 0.05) var charge_time := 0.5
+## Segundos parado depois do giro do golpe carregado, além dos do próprio
+## giro. É o que o deixa mais lento que o golpe comum.
 @export_range(0.0, 0.5, 0.01) var charged_recover_time := 0.1
 
 @export_group("Vida")
@@ -171,6 +184,9 @@ const NO_HOLD := -1
 ## Vida em que, ao perder vida, soa o aviso discreto (pedido de Marcelo em
 ## 2026-11-07). Zero desliga.
 @export_range(0, 40, 1) var low_health := 4
+## Pontos de vida perdidos ao cair num buraco (pedido de Marcelo em
+## 2026-12-04). Não passa pela escala de dano da dungeon.
+@export_range(0, 10, 1) var hole_damage := 2
 
 @export_group("Ferramentas")
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
@@ -227,6 +243,14 @@ var on_ice := false
 
 ## Última ferramenta pedida sem carga e o tick do pedido. O HUD lê.
 var denied_tool := -1
+## Quantas coisas mantêm o Giorgino acima do chão sem pular: as orelhas de
+## voo enquanto o ritmo dura, a guia retrátil enquanto puxa. O buraco só
+## derruba quem não está flutuando (is_floating).
+var floating_sources := 0
+## Cargas da chama e da bomba. Públicas porque as combinações da coleira de
+## fusão (items/fusion.gd) gastam as duas.
+var fire_supply := ToolCharges.new()
+var bomb_supply := ToolCharges.new()
 var denied_tick := -1000
 
 var _state := State.WALK
@@ -261,11 +285,15 @@ var _sword_denied_tick := -1000
 ## Tick em que o botão de ataque foi apertado e segue apertado. NO_HOLD
 ## quando não há.
 var _attack_hold_tick := NO_HOLD
-var _fire_charges := ToolCharges.new()
-var _bomb_charges := ToolCharges.new()
 var _jump_charges := ToolCharges.new()
 ## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
 var _last_step := 0
+## Orelhas de voo, criadas na primeira batida (items/ears.gd).
+var _ears: Ears
+## Onde o Giorgino volta depois de cair num buraco.
+var _fall_back := Vector2.ZERO
+## Última bomba posta, para a bola de fogo do mesmo tick não a acender.
+var _fresh_bomb: Bomb
 
 @onready var _visual: Node2D = $Visual
 @onready var _art: Sprite2D = $Visual/Art
@@ -291,6 +319,8 @@ func _physics_process(delta: float) -> void:
 	_recharge_tools()
 	_warn_low_health()
 	var direction := _read_direction()
+	if _state == State.FALL:
+		direction = Vector2.ZERO
 	_update_state(direction)
 	_breathe()
 	var in_control := _state == State.WALK or _state == State.RUN
@@ -298,7 +328,7 @@ func _physics_process(delta: float) -> void:
 		# A frente se atualiza antes do golpe, para que direção e ataque
 		# apertados no mesmo tick golpeiem na nova direção.
 		_update_facing(direction)
-		if Input.is_action_just_pressed("attack"):
+		if Input.is_action_just_pressed("attack") and not _is_flying():
 			_attack()
 			_attack_hold_tick = Clock.tick
 		_use_tools()
@@ -309,6 +339,8 @@ func _physics_process(delta: float) -> void:
 	elif _is_down():
 		# Sem vida, só perde o embalo que tinha.
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
+	elif _state == State.FALL:
+		velocity = Vector2.ZERO
 	else:
 		_steer(direction, delta)
 	_try_ledge(direction, delta)
@@ -341,9 +373,9 @@ func restore(tools: int, new_max_health: int) -> void:
 func charges_left(id: int) -> int:
 	match id:
 		Item.Id.FIRE:
-			return _fire_charges.left(fire_charges)
+			return fire_supply.left(fire_charges)
 		Item.Id.BOMB:
-			return _bomb_charges.left(bomb_charges)
+			return bomb_supply.left(bomb_charges)
 		Item.Id.SPRING:
 			return _jump_charges.left(jump_charges) if jump_charges > 0 else 1
 	return -1
@@ -414,6 +446,12 @@ func is_dead() -> bool:
 	return _state == State.DEAD
 
 
+## Arremessado por uma batida, sem controle. As orelhas de voo seguram o
+## ritmo enquanto isso dura (items/ears.gd).
+func is_knocked_back() -> bool:
+	return _state == State.KNOCKBACK
+
+
 ## Recebe a batida de outro corpo. Uma batida forte arremessa o personagem,
 ## a menos que ele esteja caído, caso em que só muda de embalo.
 func add_impact_velocity(delta_velocity: Vector2) -> void:
@@ -438,7 +476,11 @@ func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void
 		return
 	if invulnerable:
 		return
-	amount = ceili(amount * damage_scale)
+	_lose_health(ceili(amount * damage_scale))
+
+
+## Tira vida, liga a invencibilidade e, sem vida, derruba o personagem.
+func _lose_health(amount: int) -> void:
 	health -= amount
 	_invincible_until_tick = Clock.tick + GameMath.ticks(invincibility_time)
 	if health <= 0:
@@ -515,7 +557,7 @@ func is_sword_locked() -> bool:
 	return Clock.tick < _sword_lock_until_tick
 
 
-## Golpe de espada na direção da frente. Correr e atacar encerra a corrida.
+## Golpe de espada, a varredura à frente. Correr e atacar encerra a corrida.
 ## Com a espada travada, o aperto só faz a barra da trava piscar.
 func _attack() -> void:
 	if is_sword_locked():
@@ -573,29 +615,129 @@ func _charged_attack() -> void:
 
 func _recharge_tools() -> void:
 	var now := Clock.tick
-	_fire_charges.recharge(now, GameMath.ticks(fire_recharge_time))
-	_bomb_charges.recharge(now, GameMath.ticks(bomb_recharge_time))
+	fire_supply.recharge(now, GameMath.ticks(fire_recharge_time))
+	bomb_supply.recharge(now, GameMath.ticks(bomb_recharge_time))
 	_jump_charges.recharge(now, GameMath.ticks(jump_recharge_time))
 
 
-## Cada ferramenta responde ao seu botão. No ar, só a espada funciona.
+## Cada botão de item usa o item que o menu de itens pôs nele (ver
+## progression/loadout.gd). No ar, só a espada funciona. Com a coleira de
+## fusão, dois botões juntos disparam a combinação dos dois itens, e quem
+## decide o que sai em cada tick é items/fusion.gd.
 func _use_tools() -> void:
 	if is_airborne():
 		return
-	if Input.is_action_just_pressed("use_fire") and has_tool(Item.Id.FIRE):
-		_shoot_fire()
-	if Input.is_action_just_pressed("use_bomb") and has_tool(Item.Id.BOMB):
-		_place_bomb()
-	if Input.is_action_just_pressed("jump") and has_tool(Item.Id.SPRING):
-		if jump_charges > 0:
-			if _jump_charges.left(jump_charges) <= 0:
-				return
-			_jump_charges.spend(Clock.tick)
-		var strong := has_tool(Item.Id.STRONG_SPRING)
-		_air_height = strong_jump_height if strong else jump_height
-		_air_time = strong_jump_time if strong else jump_time
-		_z_velocity = 4.0 * _air_height / _air_time
-		Sfx.play(&"jump_strong" if strong else &"jump")
+	var used := Fusion.pressed_items(self)
+	for id: int in used:
+		_use_item(id)
+	if Item.Id.FIRE in used and Item.Id.BOMB in used:
+		_spare_fresh_bomb()
+
+
+## Chama e bomba no mesmo tick, sem a coleira de fusão: a bola de fogo sai
+## por cima da bomba que acabou de cair e não acende o pavio dela. Sem isso,
+## apertar os dois juntos explodia a bomba aos pés do Giorgino na hora, um
+## castigo por tentar a combinação sem a coleira.
+func _spare_fresh_bomb() -> void:
+	if not is_instance_valid(_fresh_bomb):
+		return
+	for node: Node in get_tree().get_nodes_in_group("fireballs"):
+		var fireball := node as Fireball
+		if fireball and fireball.shooter == self:
+			fireball.spared.append(_fresh_bomb.get_rid())
+
+
+func _use_item(id: int) -> void:
+	if id == Item.Id.NONE or not has_tool(id):
+		return
+	# Voando, só as orelhas funcionam.
+	if _is_flying() and id != Item.Id.EARS:
+		return
+	match id:
+		Item.Id.FIRE:
+			_shoot_fire()
+		Item.Id.BOMB:
+			_place_bomb()
+		Item.Id.SPRING:
+			_jump()
+		Item.Id.BOOMERANG:
+			_throw_boomerang()
+		Item.Id.FAN:
+			_use_fan()
+		Item.Id.EARS:
+			_flap_ears()
+		Item.Id.LEASH:
+			_throw_leash()
+
+
+## No ar por pulo, levitação ou puxão da guia: passa por cima de buracos.
+func is_floating() -> bool:
+	return floating_sources > 0 or is_airborne()
+
+
+## Osso bumerangue (items/boomerang.gd).
+func _throw_boomerang() -> void:
+	Boomerang.throw_from(self)
+
+
+## Ventarola (items/hand_fan.gd): sopra enquanto o botão segue apertado.
+func _use_fan() -> void:
+	HandFan.use(self)
+
+
+## Orelhas de voo, a levitação por ritmo (items/ears.gd). Cada aperto é uma
+## batida, e as orelhas decidem se ela começa, mantém ou encerra o voo.
+func _flap_ears() -> void:
+	if not _ears:
+		_ears = Ears.new()
+		_ears.player = self
+		_visual.add_child(_ears)
+	_ears.flap()
+
+
+## Voando com as orelhas: anda mais devagar e não usa a espada nem outro item.
+func _is_flying() -> bool:
+	return _ears != null and _ears.flying
+
+
+## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
+## controle, e volta em back, com hole_damage pontos a menos e a
+## invencibilidade de um golpe.
+func fall_into_hole(back: Vector2) -> void:
+	if _state == State.DEAD or _state == State.FALL:
+		return
+	_fall_back = back
+	velocity = Vector2.ZERO
+	_attack_hold_tick = NO_HOLD
+	Sfx.play(&"fall")
+	_enter(State.FALL)
+
+
+func _end_fall() -> void:
+	global_position = _fall_back
+	velocity = Vector2.ZERO
+	_enter(State.WALK)
+	if not invulnerable and hole_damage > 0:
+		_lose_health(hole_damage)
+
+
+## Guia retrátil (items/leash.gd), uma de cada vez. Com ela fora, o
+## Giorgino não anda (_read_direction).
+func _throw_leash() -> void:
+	if not Leash.is_out(self):
+		Leash.launch(self)
+
+
+func _jump() -> void:
+	if jump_charges > 0:
+		if _jump_charges.left(jump_charges) <= 0:
+			return
+		_jump_charges.spend(Clock.tick)
+	var strong := has_tool(Item.Id.STRONG_SPRING)
+	_air_height = strong_jump_height if strong else jump_height
+	_air_time = strong_jump_time if strong else jump_time
+	_z_velocity = 4.0 * _air_height / _air_time
+	Sfx.play(&"jump_strong" if strong else &"jump")
 
 
 ## Botão de ferramenta apertado sem carga: toca o som de batida na parede e
@@ -610,7 +752,7 @@ func _deny_tool(id: int) -> void:
 ## Solta uma bomba aos pés, um pouco à frente, se houver carga. O personagem
 ## atravessa as próprias bombas, mas pode empurrá-las com a espada.
 func _place_bomb() -> void:
-	if _bomb_charges.left(bomb_charges) <= 0:
+	if bomb_supply.left(bomb_charges) <= 0:
 		_deny_tool(Item.Id.BOMB)
 		return
 	if get_tree().get_nodes_in_group("bombs").size() >= max_bombs:
@@ -621,7 +763,8 @@ func _place_bomb() -> void:
 	get_parent().add_child(bomb)
 	bomb.add_collision_exception_with(self)
 	add_collision_exception_with(bomb)
-	_bomb_charges.spend(Clock.tick)
+	bomb_supply.spend(Clock.tick)
+	_fresh_bomb = bomb
 	Sfx.play(&"bomb_place")
 
 
@@ -629,7 +772,7 @@ func _place_bomb() -> void:
 ## vez: a próxima só sai depois que a anterior some. Com a chama forte, a bola
 ## sai forte.
 func _shoot_fire() -> void:
-	if _fire_charges.left(fire_charges) <= 0:
+	if fire_supply.left(fire_charges) <= 0:
 		_deny_tool(Item.Id.FIRE)
 		return
 	if not get_tree().get_nodes_in_group("fireballs").is_empty():
@@ -640,7 +783,7 @@ func _shoot_fire() -> void:
 	fireball.strong = has_tool(Item.Id.STRONG_FIRE)
 	fireball.position = position + facing * 18.0
 	get_parent().add_child(fireball)
-	_fire_charges.spend(Clock.tick)
+	fire_supply.spend(Clock.tick)
 	Sfx.play(&"fire_shoot")
 
 
@@ -712,6 +855,9 @@ func _steer(direction: Vector2, delta: float) -> void:
 	var speed := run_speed if _state == State.RUN else walk_speed
 	if is_tired():
 		speed = tired_speed
+	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)
+	if _is_flying():
+		speed *= _ears.speed_factor
 	if Clock.tick < _freeze_until_tick:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
@@ -724,6 +870,8 @@ func _steer(direction: Vector2, delta: float) -> void:
 ## Lê a entrada e a reduz a uma das 8 direções, com as diagonais normalizadas.
 func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if Leash.is_out(self) or Fusion.is_gliding(self):
+		return Vector2.ZERO
 	return GameMath.snap_8(raw)
 
 
@@ -738,7 +886,7 @@ func _update_state(direction: Vector2) -> void:
 	_previous_direction = direction
 	match _state:
 		State.WALK:
-			if pressed and _is_double_tap(direction) and not _winded:
+			if run_enabled and pressed and _is_double_tap(direction) and not _winded:
 				_run_direction = direction
 				_enter(State.RUN)
 		State.RUN:
@@ -753,6 +901,9 @@ func _update_state(direction: Vector2) -> void:
 		State.KNOCKBACK:
 			if velocity.length() <= recover_speed:
 				_enter(State.WALK)
+		State.FALL:
+			if _ticks_in_state() >= FALL_TICKS:
+				_end_fall()
 		State.DEAD:
 			pass
 
@@ -760,7 +911,7 @@ func _update_state(direction: Vector2) -> void:
 ## Gasta o fôlego correndo e o recupera no resto do tempo. Sem fôlego, o
 ## personagem cansa: para de correr e só volta a correr com o fôlego cheio.
 func _breathe() -> void:
-	if run_time <= 0.0:
+	if not run_enabled or run_time <= 0.0:
 		return
 	if _state == State.RUN:
 		_breath = maxf(0.0, _breath - 1.0 / GameMath.ticks(run_time))
@@ -801,6 +952,8 @@ func _ticks_in_state() -> int:
 
 func _update_facing(direction: Vector2) -> void:
 	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing"):
+		return
+	if HandFan.holds(self) or Fusion.holds(self):
 		return
 	var horizontal := Vector2(signf(direction.x), 0.0)
 	var vertical := Vector2(0.0, signf(direction.y))
@@ -872,6 +1025,11 @@ func _update_visuals() -> void:
 	_drawn_height = move_toward(_drawn_height, _z, 8.0)
 	_visual.position = Vector2(0.0, _visual_offset - _z)
 	_visual.scale = Vector2.ONE * (1.0 + jump_growth * _drawn_height / jump_height)
+	if _state == State.FALL:
+		# Caindo no buraco, encolhe e afunda até sumir.
+		var fallen := float(_ticks_in_state()) / FALL_TICKS
+		_visual.scale *= maxf(1.0 - fallen, 0.0)
+		_visual.position.y += FALL_SINK * fallen
 	_shadow.visible = false
 	queue_redraw()
 	_update_sword_lock_bar()
@@ -907,11 +1065,13 @@ func _update_art() -> void:
 		feet = GiorginoArt.FALLEN_FEET
 	elif _sword.is_out():
 		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
-		# virado para o próximo.
-		toward = _sword.direction
-		var thrust := GiorginoArt.direction_index(toward)
-		texture = GiorginoArt.THRUST[thrust]
-		feet = GiorginoArt.THRUST_FEET[thrust]
+		# virado para o próximo. No giro do golpe carregado, o corpo gira com
+		# a lâmina.
+		toward = _sword.body_direction()
+		var swing := GiorginoArt.direction_index(toward)
+		texture = GiorginoArt.SWING[swing]
+		feet = GiorginoArt.SWING_FEET[swing]
+		_place_blade(swing, toward.x < 0.0)
 	else:
 		var index := GiorginoArt.direction_index(toward) * 2 + step
 		if running:
@@ -929,6 +1089,16 @@ func _update_art() -> void:
 	_art.offset = Vector2(-feet_x, -feet.y) + DoorArt.shake_offset(denied_tick)
 
 
+## Põe o desenho da lâmina na pata do quadro de golpe e, quando ela aponta
+## para cima na tela, atrás do corpo.
+func _place_blade(swing: int, flipped: bool) -> void:
+	var hand := GiorginoArt.SWING_HAND[swing]
+	_sword.position = Vector2(-hand.x if flipped else hand.x, hand.y)
+	var behind := _sword.points_up()
+	if behind != (_sword.get_index() < _art.get_index()):
+		_visual.move_child(_sword, _art.get_index() if behind else _art.get_index() + 1)
+
+
 func _update_sword_lock_bar() -> void:
 	var now := Clock.tick
 	var left := _sword_lock_until_tick - now
@@ -943,5 +1113,5 @@ func _update_sword_lock_bar() -> void:
 
 ## Sombra no chão, sob os pés. No pulo ela fica no chão enquanto o corpo sobe.
 func _draw() -> void:
-	if not _is_down():
+	if not _is_down() and _state != State.FALL:
 		GroundShadow.draw(self, SHADOW_CENTER, SHADOW_WIDTH)

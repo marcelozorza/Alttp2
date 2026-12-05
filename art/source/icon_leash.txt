@@ -1,0 +1,42 @@
+# Guia retrátil do HUD e dos baús: a guia de couro enrolada em duas voltas
+# e a coleira vermelha com a fivela dourada, com o filete claro em volta.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #a9aac2
+b #1e181e
+c #ddb277
+d #b9824e
+e #8a5a3c
+f #f0705c
+g #d83a3f
+h #d6d8e6
+i #8d8798
+j #5e1830
+k #9c2338
+l #fff1a8
+m #f7c53a
+n #b87a18
+pixels
+..............aaaaaaa.....
+............aaabbbbbaaa...
+...........aabbcccccbbaa..
+..........aabccdddddcdbaa.
+..........abcdebbbbbeddba.
+.........aabceb.....bedbaa
+.........abcdb.......bedba
+.........abcdb.......bedba
+.........abcdb.......bedba
+.........aabdeb.....bedbaa
+..........abceebbbbbeedba.
+..........abcddeeeeeedbaa.
+..aaaaaaaaabcdbbbeeebbaa..
+.aabbbbbbbbdcbaabbbaaaa...
+aabfffgggbhhibaaaaaa......
+abfgjbbbbihibaa...........
+abgb......bkba............
+abgb......bkba............
+abggbbbbbbkkba............
+abfggblmmbkkba............
+aabggbmbnbkbaa............
+.aabbbbbbbbaa.............
+..aaaaaaaaaa..............

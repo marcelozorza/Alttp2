@@ -1,0 +1,14 @@
+# Indicador de ritmo das orelhas de voo: empty.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #7c7b99
+b #262335
+pixels
+..aaaa..
+.abbbba.
+abbbbbba
+abbbbbba
+abbbbbba
+abbbbbba
+.abbbba.
+..aaaa..

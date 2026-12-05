@@ -29,7 +29,7 @@ extends Node
 ## arquivo algum.
 
 const ACTIONS := [
-	"attack", "use_fire", "use_bomb", "jump", "move_left", "move_right", "move_up", "move_down"
+	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
 ]
 
 
@@ -54,6 +54,44 @@ func _joy(button: int) -> void:
 	up.pressed = false
 	Input.parse_input_event(up)
 	await _frames(3)
+
+
+func _key(key: Key) -> void:
+	var ev := InputEventKey.new()
+	ev.physical_keycode = key
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _frames(3)
+	var up := InputEventKey.new()
+	up.physical_keycode = key
+	up.pressed = false
+	Input.parse_input_event(up)
+	await _frames(3)
+
+
+## Select (Back no controle de Xbox) abre o menu de itens e para o jogo. O
+## cursor começa na bomba, um passo à direita vai à chama, e apertar X (Y no
+## controle de Xbox) põe a chama no X: a bomba, que estava no X, passa ao Y,
+## onde estava a chama. Select fecha, e o jogo novo volta aos botões de antes.
+func _check_item_menu(chapter: Node) -> void:
+	var menu: ItemMenu = chapter.get_node("ItemMenu")
+	await _joy(JOY_BUTTON_BACK)
+	print("ITENS: menu aberto %s, jogo parado %s" % [menu.visible, get_tree().paused])
+	await _joy(JOY_BUTTON_DPAD_RIGHT)
+	await _joy(JOY_BUTTON_Y)
+	print(
+		(
+			"ITENS: chama no X %s, bomba no Y %s, mola no A %s"
+			% [
+				Loadout.item_for(&"item_x") == Item.Id.FIRE,
+				Loadout.item_for(&"item_y") == Item.Id.BOMB,
+				Loadout.item_for(&"item_a") == Item.Id.SPRING,
+			]
+		)
+	)
+	await _joy(JOY_BUTTON_BACK)
+	print("ITENS: fechado %s, jogo solto %s" % [not menu.visible, not get_tree().paused])
+	Loadout.reset()
 
 
 func _scene_path() -> String:
@@ -255,7 +293,8 @@ func _check_pause_and_defeat() -> void:
 	await _frames(10)
 	await _joy(JOY_BUTTON_START)
 	print("PAUSA: fechada %s, jogo solto %s" % [not map_screen.visible, not get_tree().paused])
-	await _joy(JOY_BUTTON_BACK)
+	await _check_item_menu(chapter)
+	await _key(KEY_M)
 	print(
 		(
 			"MAPA: aberto %s, sem botões %s, jogo parado %s"
@@ -267,7 +306,7 @@ func _check_pause_and_defeat() -> void:
 		)
 	)
 	await _frames(10)
-	await _joy(JOY_BUTTON_BACK)
+	await _key(KEY_M)
 	print("MAPA: fechado %s, jogo solto %s" % [not map_screen.visible, not get_tree().paused])
 	await _joy(JOY_BUTTON_START)
 	var resume := _button("Continuar", map_screen)
@@ -384,9 +423,9 @@ func _check_jump_over() -> void:
 	var health := player.health
 	player.give_item(Item.Id.SPRING)
 	Input.action_press("move_right")
-	Input.action_press("jump")
+	Input.action_press("item_a")
 	await _frames(2)
-	Input.action_release("jump")
+	Input.action_release("item_a")
 	await _frames(38)
 	Input.action_release("move_right")
 	await _frames(10)
@@ -400,10 +439,10 @@ func _check_jump_over() -> void:
 
 
 ## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
-## Golpe carregado: segurar o ataque por mais de 1 s e soltar acerta os dois
-## lados e a frente, e não acerta atrás. Soltar antes de 1 s não dá golpe
-## algum. A esta altura do teste o Giorgino tem a espada forte, então os
-## carregados valem 3,75: 3 no primeiro e 4 no segundo, com a fração guardada.
+## Golpe carregado: segurar o ataque por mais de 0,5 s e soltar dá um giro
+## que acerta os dois lados, a frente e atrás. Soltar antes de 0,5 s não dá
+## golpe algum. A esta altura do teste o Giorgino tem a espada forte, então os
+## carregados valem 3,75: 3 ou 4, com a fração guardada.
 func _check_charged_attack() -> void:
 	RunSettings.chapter = 1
 	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
@@ -427,7 +466,7 @@ func _check_charged_attack() -> void:
 		Vector2(-34.0, 6.0), Vector2(0.0, 30.0), Vector2(34.0, 6.0), Vector2(0.0, -44.0)
 	]
 	var results := []
-	for hold: int in [30, 70, 70]:
+	for hold: int in [18, 40, 40]:
 		for enemy: Enemy in enemies:
 			enemy.global_position = far
 			enemy.health = 20
@@ -446,7 +485,7 @@ func _check_charged_attack() -> void:
 	for enemy: Enemy in enemies:
 		enemy.global_position = far
 	print(
-		"CARREGADO: dano em esquerda, frente, direita e atrás, segurando 0,5 s, 1,2 s e 1,2 s: ",
+		"CARREGADO: dano em esquerda, frente, direita e atrás, segurando 0,3 s, 0,7 s e 0,7 s: ",
 		results
 	)
 
@@ -872,11 +911,25 @@ func _beat_boss(boss: Boss) -> void:
 		Hit.Kind.BLAST,
 	]
 	var guard := 0
-	while boss.health > 0 and guard < 400:
+	# Os chefes das dungeons 4 a 8 só caem do jeito deles (o osso na cara, o
+	# anel apagado pela ventarola, pousada, arrancada pela guia), que os testes
+	# próprios conferem pelos botões. Aqui eles caem direto.
+	var special := (
+		boss is GuardDog
+		or boss is Scarecrow
+		or boss is Gargoyle
+		or boss is DrillMole
+		or boss is IronKing
+	)
+	while boss.health > 0 and guard < 400 and not special:
 		for kind: int in kinds:
 			boss.take_hit(1, Vector2.DOWN, kind)
 			await _frames(2)
 		guard += 1
+	if special and boss.health > 0:
+		boss.health = 0
+		boss.call("_die")
+		await _frames(2)
 	print("chefe %s vencido: %s (vida %d)" % [boss.name, boss.health <= 0, boss.health])
 
 

@@ -1,0 +1,24 @@
+# Labareda do lança-chamas, para a direita, quadro 1: cabeça clara na
+# frente e línguas de fogo para trás.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #9c2338
+b #c85a1e
+c #f08c2e
+d #f7c53a
+e #fff1a8
+pixels
+..................
+...........aaa....
+......a..aabbbaa..
+....a..aabccccba..
+..a..aabccddddcba.
+.a.aabccdddeeddca.
+a.abccdddeeeeedca.
+.aabccddeeeeeedcba
+..aabccdddeeeddca.
+...a.abccdddddcca.
+.....aabbccccbba..
+.......a.aabbbaa..
+............aa....
+..................

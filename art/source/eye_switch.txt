@@ -1,0 +1,43 @@
+# Olho de pedra fechado: só o osso bumerangue o abre. Pálpebra
+# descida e runas apagadas.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #a9aac2
+c #bfc0d4
+d #9a9ab5
+e #615e7c
+f #8b8aa8
+g #7c7b99
+h #6d6a89
+i #55526f
+j #433f5a
+k #3a3750
+pixels
+.aaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaa
+aabcccccccccccccccccccaa
+aabddddddddeedfddddddgaa
+aabdddddddeddedddddddgaa
+aabfdhhhdfeddeddhhhdfgaa
+aabddddfdddeeddddddddgaa
+aabdddddddfdddddddddfgaa
+aabdddddfdddddfddfdfdgaa
+aaiiiiiiiiiiiiiiiiiiiiaa
+aaghhhhhehehhhhhhhhhhiaa
+aagehhhjjjjjjjjjjhheeiaa
+aagehhjaaaaaaaaaajhhhiaa
+aaghhjaddddddddddajhhiaa
+aaghhadggggggggggdahhiaa
+aaghhdggggggggggggdhhiaa
+aaghegggggggggggggghhiaa
+aaghhaaggggggggggaahhiaa
+aagehkkaaaaaaaaaakkhhiaa
+aagehffkakeeaekakffehiaa
+aaghhhhfffkkkkfffehhhiaa
+aaghhhhhhhffffhhhhhhhiaa
+aaghehhhhhehhhhhhehhhiaa
+aajjjjjjjjjjjjjjjjjjjjaa
+aaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaa.

@@ -1,0 +1,38 @@
+# Ventarola do HUD e dos baús: leque de papel azul aberto, inclinado, com
+# cinco dobras largas, varetas-guarda de madeira, rebite dourado e cabo.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04, refeito em
+# 2026-12-05), com o filete claro.
+paleta
+a #a9aac2
+b #1e181e
+c #b9824e
+d #c6efff
+e #6cc3f2
+f #3b7bdc
+g #8a5a3c
+h #f7c53a
+pixels
+..aaaaaaaaa.............
+.aabbbbbbbaaa...........
+.abcddddddbbaaaa........
+.abcceedddddbbbaa.......
+.aabceeeefffdddbaa......
+..abceeeefffffddbaa.....
+..abceeeefffffeddbaa....
+..abceeeeffffeeeddbaa...
+..abceeefffffeeeeddbaa..
+..aabceeffffeeeeeeddba..
+...abceefffeeeeeeffdba..
+...abceefffeeeeffffdbaa.
+...abceeffeeeeffffffdba.
+...abcccceeeffffffffdbaa
+...abccccgefffffffffddba
+...aabccgggfffffeeeeddba
+....abcggggeeeeeeeeeddba
+...aabhcccgeeeeeeeeeedba
+..aabcggbcccccceeeeeedba
+.aabcggbabbbbbbccccccdba
+.abcggbaaaaaaaabbbbbccba
+.aabgbaa......aaaaaabbaa
+..aabaa............aaaa.
+...aaa..................

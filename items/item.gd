@@ -41,10 +41,21 @@ enum Id {
 	BOSS_KEY,
 	STRONG_BOMB,
 	STRONG_SWORD,
+	BOOMERANG,
+	FAN,
+	EARS,
+	LEASH,
+	FUSION,
 }
 
-## Ferramentas, cada uma no seu botão.
-const TOOLS := [Id.BOMB, Id.FIRE, Id.SPRING]
+## Os itens novos de 2026-12-04 (documento de design "itens, combinações e
+## cinco dungeons novas"): o osso bumerangue, a ventarola, as orelhas de voo
+## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
+## liga as combinações de dois botões. Ficam no fim da lista, como as outras
+## melhorias, porque o número de cada item é o bit dele.
+
+## Ferramentas que vão para um botão pelo menu de itens.
+const TOOLS := [Id.BOMB, Id.FIRE, Id.SPRING, Id.BOOMERANG, Id.FAN, Id.EARS, Id.LEASH]
 ## Itens que ficam para sempre e entram na lógica como bits: as ferramentas,
 ## as melhorias e a chave grande.
 const PERMANENT := [
@@ -56,14 +67,22 @@ const PERMANENT := [
 	Id.BOSS_KEY,
 	Id.STRONG_BOMB,
 	Id.STRONG_SWORD,
+	Id.BOOMERANG,
+	Id.FAN,
+	Id.EARS,
+	Id.LEASH,
+	Id.FUSION,
 ]
 ## Cada melhoria e a ferramenta que ela melhora.
 const UPGRADES := {Id.STRONG_FIRE: Id.FIRE, Id.STRONG_SPRING: Id.SPRING, Id.STRONG_BOMB: Id.BOMB}
 
 ## Melhorias que só o baú delas dá: a ferramenta repetida não vira a melhoria.
-## A bomba forte fica aqui enquanto não entra nas dungeons, porque as três têm
-## um baú de bomba e a segunda bomba já daria a forte sem Marcelo decidir onde.
-const CHEST_ONLY := [Id.STRONG_BOMB]
+## A bomba forte ficou aqui enquanto não estava em dungeon nenhuma. Desde que o
+## canil virou o capítulo 4 (2026-12-04) ela está no baú E dele, e o mundo tem
+## uma bomba só (capítulo 1), então ela é progressiva como as outras: sem isso,
+## numa semente em que a bomba forte viesse antes da bomba, ela valeria a bomba
+## e a bomba de depois não daria a forte.
+const CHEST_ONLY: Array[int] = []
 
 
 ## Bit do item num conjunto de ferramentas guardado como inteiro.

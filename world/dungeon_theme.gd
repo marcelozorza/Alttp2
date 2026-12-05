@@ -5,19 +5,40 @@ extends RefCounted
 ## saiba onde está só de olhar (pedido de Marcelo em 2026-11-07, a partir de
 ## quatro esboços da mesma sala em estilos diferentes):
 ##
-## - Pedra: o tutorial, a dungeon crua, com tochas e ossos pelo chão.
+## - Pedra: o tutorial, a dungeon crua, com tochas, ossos e entulho pelo chão
+##   e uma ou outra laje rachada.
 ## - Castelo: o capítulo 1, roxo e dourado, com candelabros, estandartes e
 ##   um tapete vermelho no centro das salas.
 ## - Gelo: o capítulo 2, azul, com tochas de chama azul, estalactites, geada no
 ##   chão e cristais de gelo.
 ## - Ruínas: o capítulo 3, verde e tomado pelo mato, com trepadeiras, teias nos
-##   cantos, musgo e ossos.
+##   cantos, musgo, capim e ossos.
+## - Canil: a dungeon 4, o canil abandonado, pedra e ferrugem, com chão de
+##   tábuas gastas, grades de canil e correntes nas paredes, tigelas e ossos
+##   pelo chão (2026-12-04).
+## - Moinho: a dungeon 5, o moinho dos ventos, de tábuas de assoalho e pedra
+##   clara, com engrenagens e janelas de céu nas paredes, sacos de farinha e
+##   farinha espalhada pelo chão.
+## - Céu: a dungeon 6, a Torre suspensa, de pedra clara quase branca com frisos
+##   azul-céu, colunas brancas, bandeirolas e o céu com nuvens no fundo dos
+##   buracos (2026-12-04).
+## - Mina: a dungeon 7, a Mina Funda (2026-12-04), chão de terra escura e
+##   parede de rocha, com lanternas de mineiro, vigas de madeira escorando o
+##   teto, cristais de minério, vagonetes, trilhos largados e cascalho.
+## - Castelo final: a dungeon 8 (2026-12-04), pedra cinza-chumbo e
+##   vermelho-escuro, com tochas, estandartes vinho com a coroa, escudos com
+##   espadas cruzadas, armaduras vazias de guarda, braseiros e o tapete
+##   vermelho no centro das salas.
 ##
 ## Não há vasos: Marcelo os tirou em 2026-11-07, porque eram só enfeite, como
 ## os potes do A Link to the Past, sem utilidade no jogo.
 ##
-## Os tiles dos temas são trocas de paleta dos tiles de pedra (art/source, com
-## "usa"), então a forma das lajotas e dos tijolos é a mesma em todos. Os
+## O chão alterna duas variações em tabuleiro e, numa minoria de casas
+## sorteadas pela posição, mostra uma terceira e uma quarta (floor_var e
+## floor_var_alt, 2026-12-05), para o detalhe não se repetir a cada 64 pixels.
+##
+## Desde 2026-12-04 cada tema tem lajes e tijolos de forma própria, desenhados
+## por tools/art/dungeon.py no acabamento de GBA do mundo de chegada. Os
 ## adornos são só desenho: não têm colisão e não mudam o mapa.
 ##
 ## O arandela (sconce) é a tocha ou o candelabro na face da parede. A tocha
@@ -41,8 +62,39 @@ const ICICLES := preload("res://art/icicles.svg")
 const MOSS_PATCH := preload("res://art/moss_patch.svg")
 const COBWEB := preload("res://art/cobweb.svg")
 const CARPET := preload("res://art/carpet.svg")
+const KENNEL_BARS := preload("res://art/kennel_bars.svg")
+const CHAIN := preload("res://art/chain.svg")
+const DOG_BOWL := preload("res://art/dog_bowl.svg")
+const GEAR := preload("res://art/gear.svg")
+const SKY_WINDOW := preload("res://art/sky_window.svg")
+const FLOUR_SACK := preload("res://art/flour_sack.svg")
+const FLOUR_DUST := preload("res://art/flour_dust.svg")
+const SKY_COLUMN := preload("res://art/sky_column.svg")
+const PENNANTS := preload("res://art/pennants.svg")
+const HOLE_SKY := preload("res://art/hole_sky.svg")
+const HOLE_SKY_WIDE := preload("res://art/hole_sky_wide.svg")
+const MINE_LANTERN := preload("res://art/mine_lantern.svg")
+const MINE_BEAM := preload("res://art/mine_beam.svg")
+const MINE_ORE := preload("res://art/mine_ore.svg")
+const MINE_CART := preload("res://art/mine_cart.svg")
+const MINE_RAILS := preload("res://art/mine_rails.svg")
+const MINE_GRAVEL := preload("res://art/mine_gravel.svg")
+const KEEP_BANNER := preload("res://art/keep_banner.svg")
+const KEEP_SHIELD := preload("res://art/keep_shield.svg")
+const KEEP_ARMOR := preload("res://art/keep_armor.svg")
+const KEEP_BRAZIER := preload("res://art/keep_brazier.svg")
+## Fundo do buraco, igual em todos os temas.
+const HOLE := preload("res://art/hole.svg")
+## Fundo do abismo (2026-12-04), mais escuro, com a corrente que puxa para
+## baixo, e a altura da face de terra no alto do buraco com chão ao norte, que
+## o abismo mantém.
+const ABYSS := preload("res://art/abyss.svg")
+const HOLE_FACE_DEPTH := 15
+const FLOOR_CRACK := preload("res://art/floor_crack.svg")
+const RUBBLE := preload("res://art/rubble.svg")
+const GRASS_TUFT := preload("res://art/grass_tuft.svg")
 ## Posição da chama a partir do canto da tocha: a base da chama sobre o aro.
-const TORCH_FLAME_OFFSET := Vector2(0.0, -10.0)
+const TORCH_FLAME_OFFSET := Vector2(1.0, -2.0)
 
 var name := "stone"
 var floor_tile: Texture2D
@@ -51,10 +103,36 @@ var high_floor: Texture2D
 var high_floor_alt: Texture2D
 var higher_floor: Texture2D
 var higher_floor_alt: Texture2D
+## Variações raras do chão (2026-12-05), por nível: a do tile comum e a do
+## alternado. O MapView as sorteia por casa, numa minoria das casas, para
+## quebrar a repetição do tabuleiro de duas variações.
+var floor_var: Texture2D
+var floor_var_alt: Texture2D
+var high_floor_var: Texture2D
+var high_floor_var_alt: Texture2D
+var higher_floor_var: Texture2D
+var higher_floor_var_alt: Texture2D
+## Chance, em cem, de cada bloco de 3 por 2 casas do MapView ter uma casa com
+## a variação rara. Com 100, perto de 1 casa em 8 a tem (o MapView descarta a
+## que encosta em outra).
+var floor_variant_chance := 100
 var wall: Texture2D
 ## Face de frente, com o chão ao sul, e face lateral, com o chão a leste.
 var wall_face: Texture2D
 var wall_side: Texture2D
+## Casa de buraco com chão ao norte: a face de terra no alto e o fundo preto.
+## As casas de buraco com outro buraco ao norte usam só o fundo (HOLE).
+var hole_face: Texture2D
+## Fundo do buraco com outro buraco ao norte: o preto (HOLE), ou o céu da
+## Torre suspensa.
+var hole_fill: Texture2D = HOLE
+## Fundo maior que a casa, opcional: o MapView recorta dele o pedaço que cai
+## na posição de cada casa de buraco no mapa, e casas vizinhas formam um
+## fundo só, sem repetir a cada casa. Com ele, hole_fill fica sem uso. O lado
+## tem de ser múltiplo de TILE. Nulo nos temas de buraco preto.
+var hole_fill_wide: Texture2D
+## Beira escura nos lados do buraco que dão em chão.
+var hole_rim := Color("3a3750")
 ## Tocha ou candelabro na face da parede. Nulo, sem arandela.
 var sconce: Texture2D
 ## Quadros da chama da tocha, desenhados sobre a arandela. Vazio, sem chama.
@@ -96,11 +174,25 @@ static func for_chapter(chapter: int) -> DungeonTheme:
 			return ice()
 		3:
 			return moss()
+		# O canil, dungeon 4, e a dungeon de teste -8 enquanto não entra no mundo.
+		4, -8:
+			return kennel()
+		5, -9:
+			return windmill()
+		6, -10:
+			return sky()
+		# A Mina Funda: o número final do capítulo e o da dungeon de teste.
+		7, -11:
+			return mine()
+		# O Castelo final: o número final do capítulo e o da dungeon de teste.
+		8, -12:
+			return keep()
 		_:
 			return stone()
 
 
-## Tema pelo nome usado nos dados: "stone", "castle", "ice" ou "moss".
+## Tema pelo nome usado nos dados: "stone", "castle", "ice", "moss",
+## "kennel", "windmill", "sky", "mine" ou "keep".
 static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
@@ -109,6 +201,16 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			return ice()
 		"moss":
 			return moss()
+		"kennel":
+			return kennel()
+		"windmill":
+			return windmill()
+		"sky":
+			return sky()
+		"mine":
+			return mine()
+		"keep":
+			return keep()
 		_:
 			return stone()
 
@@ -119,7 +221,9 @@ static func stone() -> DungeonTheme:
 	theme.sconce = TORCH
 	theme.flames.assign([FLAME_1, FLAME_2])
 	theme.flame_offset = TORCH_FLAME_OFFSET
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, RUBBLE])
+	theme.overlay = FLOOR_CRACK
+	theme.overlay_chance = 6
 	return theme
 
 
@@ -158,14 +262,100 @@ static func moss() -> DungeonTheme:
 	theme.sconce_spacing = 7
 	theme.hangings.assign([VINE])
 	theme.hanging_chance = 22
-	theme.floor_props.assign([BONES_PILE])
+	theme.floor_props.assign([BONES_PILE, GRASS_TUFT])
 	theme.overlay = MOSS_PATCH
-	theme.overlay_chance = 12
+	theme.overlay_chance = 8
 	theme.cobweb = COBWEB
 	return theme
 
 
-## Carrega os nove tiles com o sufixo do tema ("" para a pedra).
+static func kennel() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "kennel"
+	theme.load_tiles("_kennel")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 7
+	theme.hangings.assign([KENNEL_BARS, CHAIN, CHAIN])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([DOG_BOWL, BONES_PILE, BONES_PILE])
+	theme.floor_prop_chance = 7
+	return theme
+
+
+## Moinho dos ventos, a dungeon 5 (2026-12-04): tábuas de assoalho, parede de
+## pedra clara com viga de madeira, lampiões, engrenagens e janelas de céu
+## na parede, sacos de farinha e farinha no chão.
+static func windmill() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "windmill"
+	theme.load_tiles("_windmill")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 8
+	theme.hangings.assign([GEAR, SKY_WINDOW])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([FLOUR_SACK])
+	theme.floor_prop_chance = 9
+	theme.overlay = FLOUR_DUST
+	theme.overlay_chance = 8
+	return theme
+
+
+## Torre suspensa (dungeon 6): sem tochas, com bandeirolas na face da parede,
+## colunas brancas encostadas nela e o céu no fundo dos buracos.
+static func sky() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "sky"
+	theme.load_tiles("_sky")
+	theme.hole_fill = HOLE_SKY
+	theme.hole_fill_wide = HOLE_SKY_WIDE
+	theme.hole_rim = Color("7c7b99")
+	theme.hangings.assign([PENNANTS])
+	theme.hanging_chance = 26
+	theme.floor_props.assign([SKY_COLUMN])
+	theme.floor_prop_chance = 7
+	return theme
+
+
+static func mine() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "mine"
+	theme.load_tiles("_mine")
+	theme.hole_rim = Color("5c4232")
+	theme.sconce = MINE_LANTERN
+	theme.sconce_spacing = 6
+	theme.hangings.assign([MINE_BEAM])
+	theme.hanging_chance = 26
+	theme.floor_props.assign([MINE_ORE, MINE_CART, MINE_RAILS, MINE_ORE])
+	theme.floor_prop_chance = 8
+	theme.overlay = MINE_GRAVEL
+	theme.overlay_chance = 14
+	return theme
+
+
+## Castelo final, a dungeon 8 (2026-12-04): laje chumbo de junta vinho, parede de
+## tijolo quase preto com cinta de ferro e presilha dourada, tochas, estandartes e
+## escudos na parede, armaduras e braseiros no chão e o tapete vermelho.
+static func keep() -> DungeonTheme:
+	var theme := DungeonTheme.new()
+	theme.name = "keep"
+	theme.load_tiles("_keep")
+	theme.sconce = TORCH
+	theme.flames.assign([FLAME_1, FLAME_2])
+	theme.flame_offset = TORCH_FLAME_OFFSET
+	theme.sconce_spacing = 6
+	theme.hangings.assign([KEEP_BANNER, KEEP_SHIELD, KEEP_BANNER])
+	theme.hanging_chance = 20
+	theme.floor_props.assign([KEEP_ARMOR, KEEP_BRAZIER])
+	theme.floor_prop_chance = 6
+	theme.carpet = CARPET
+	return theme
+
+
+## Carrega os dezesseis tiles com o sufixo do tema ("" para a pedra).
 func load_tiles(suffix: String) -> void:
 	floor_tile = load("res://art/floor%s.svg" % suffix)
 	floor_alt = load("res://art/floor_alt%s.svg" % suffix)
@@ -173,19 +363,33 @@ func load_tiles(suffix: String) -> void:
 	high_floor_alt = load("res://art/high_floor_alt%s.svg" % suffix)
 	higher_floor = load("res://art/higher_floor%s.svg" % suffix)
 	higher_floor_alt = load("res://art/higher_floor_alt%s.svg" % suffix)
+	floor_var = load("res://art/floor_var%s.svg" % suffix)
+	floor_var_alt = load("res://art/floor_var_alt%s.svg" % suffix)
+	high_floor_var = load("res://art/high_floor_var%s.svg" % suffix)
+	high_floor_var_alt = load("res://art/high_floor_var_alt%s.svg" % suffix)
+	higher_floor_var = load("res://art/higher_floor_var%s.svg" % suffix)
+	higher_floor_var_alt = load("res://art/higher_floor_var_alt%s.svg" % suffix)
 	wall = load("res://art/wall%s.svg" % suffix)
 	wall_face = load("res://art/wall_face%s.svg" % suffix)
 	wall_side = load("res://art/wall_side%s.svg" % suffix)
+	hole_face = load("res://art/hole_face%s.svg" % suffix)
 
 
-## Tile de chão pelo nível e pela alternância do tabuleiro.
-func floor_texture(level: int, alternate: bool) -> Texture2D:
+## Tile de chão pelo nível, pela alternância do tabuleiro e pelo sorteio da
+## variação rara, que troca o tile pela variação da mesma casa do tabuleiro.
+func floor_texture(level: int, alternate: bool, variant := false) -> Texture2D:
 	match level:
 		2:
+			if variant:
+				return higher_floor_var_alt if alternate else higher_floor_var
 			return higher_floor_alt if alternate else higher_floor
 		1:
+			if variant:
+				return high_floor_var_alt if alternate else high_floor_var
 			return high_floor_alt if alternate else high_floor
 		_:
+			if variant:
+				return floor_var_alt if alternate else floor_var
 			return floor_alt if alternate else floor_tile
 
 

@@ -1,38 +1,44 @@
 # Caixa leve de madeira: tampa clara em cima e frente mais escura.
+# Tábuas deitadas na tampa e em pé na frente, com travessa e moldura.
+# Gerado por tools/art/scene_objects.py (redesenho de 2026-12-04).
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #1e181e
-t #ddb277
-u #b9824e
-f #8a5a3c
-d #8a5a3c
-n #5c4232
+a #1e181e
+b #e8c98e
+c #f3dfa6
+d #b9824e
+e #744c38
+f #ddb277
+g #a26e45
+h #cfa268
+i #5c4232
+j #8a5a3c
 pixels
-.oooooooooooooooooooooooooooooo.
-oooooooooooooooooooooooooooooooo
-oootttttttttttttttttttttttttuooo
-ootttttttttttttttttttttttttuuuoo
-ootttuuuuuuuuuuuuuuuuuuuuuuuuuoo
-oottuuuuuuuuuuuuuuuuuuuuuuuuuuoo
-oottuuttttttttttttttttttttuuuuoo
-oottuuttttttttttttttttttttuuuuoo
-oottuuuuuuuuuuuuuuuuuuuuuuuuuuoo
-ootttuuuuuuuuuuuuuuuuuuuuuuuuuoo
-ootttttttttttttttttttttttttuuuoo
-oootttttttttttttttttttttttttuooo
-oooooooooooooooooooooooooooooooo
-oooooooooooooooooooooooooooooooo
-ooofddddddddddddddddddddddddnooo
-ooffddddddddddddddddddddddddnnoo
-ooffdddfnnffffffffffffnnfdddnnoo
-ooffddfnnnffffffffffffnnffddnnoo
-ooffddnnffffffffffffffnnffddnnoo
-ooffddnnfffffffffffffnnnffddnnoo
-ooffddfnnnffffffffffnnnfffddnnoo
-ooffddffnnnffffffffnnnffffddnnoo
-ooffddfffnnnffffffnnnfffffddnnoo
-ooffdddfffnnffffffnnfffffdddnnoo
-ooffddddddddddddddddddddddddnnoo
-ooofddddddddddddddddddddddddnooo
-oooooooooooooooooooooooooooooooo
-.oooooooooooooooooooooooooooooo.
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabccccccccccccccccccccccccccdaa
+aabeffffffffffffffffffffffffedaa
+aabfggggggggggggggggggggggggfdaa
+aabfgffbbbbbbbbffffffffdfffffdaa
+aabfggggggggggggggggggggggggfdaa
+aabfghhhhffffhhhhhddhhhhhhhhfdaa
+aabfggggggggggggggggggggggggfdaa
+aabfghhhhhhddhhhhhhhhhhhhhhhfdaa
+aabeffffffffffffffffffffffffedaa
+aaddddddddddddddddddddddddddddaa
+aaeeeeeeeeeeeeeeeeeeeeeeeeeeeeaa
+aadhhhhhhhhhhhhhhhhhhhhhhhfhhiaa
+aadijgggggggggggggggggggffhjiiaa
+aadgjjigjjjigjjjigjjjfffhhdjeiaa
+aadgjjigjjjigjjjigfffhhhedijeiaa
+aadgjjigjjjigjjfffhhhdddiiijeiaa
+aadgjjigjjjigffhhhdddiiijjijeiaa
+aadgjjigjjfffhhdddiiiigjjjijeiaa
+aadgjjifffhhhddiiijjjigjjjijeiaa
+aadgffehhhdddiijigjjjigjjjijeiaa
+aadghhhdddiiijjjigjjjigjjjijeiaa
+aadgdddiiijigjjjigjjjigjjjijeiaa
+aadijggggggggggggggggggggggjiiaa
+aaiiiiiiiiiiiiiiiiiiiiiiiiiiiiaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.

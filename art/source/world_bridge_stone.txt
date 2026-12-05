@@ -1,0 +1,145 @@
+# Ponte de pedra norte-sul.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #d6d8e6
+b #0e0b0d
+c #3a3750
+d #55526f
+e #5c4232
+f #12332f
+g #a9aac2
+h #8b8aa8
+i #3b2530
+j #7c7b99
+k #262335
+l #1e181e
+m #1f5a3a
+n #2f8a45
+o #1b1926
+p #f3dfa6
+q #ddb277
+pixels
+..aaaaaaaa............................................aaaaaaaa.
+.bcdeeeefcg..........................................hceeeeeci.
+fdjggggggjd.........................................ajgggggggjb
+fdggggggggd.........................................ajggggggggb
+fhggggggggj.........................................ajggggggggb
+fhggggggggd.........................................ajgggggggjb
+fjhgggggggd.........................................ajggggghghb
+fdjgjaaaajd.........................................adjaagjgjjb
+fdejejjjjec.........................................adjjjjjjjdb
+fceeejdjjjkbbbllllllllbdllllllllllllllllbgbbffffbbbbbcjjjjjjedb
+icddddccddcccdjhhhhhhhjdggggggggggggggjjjcjmnnnnggmmfcddccdddcb
+fcjjemdcdeccdjhhhhhhhhhjggggggggggggggggjjhmmghggghmfdedccejjjb
+icejcccccdccdjhhhhhhhhgjggggggggggggggggghgghgggggnnfdccccccjjb
+ccmcdjjjjccddjjjhgggggjdggggggaggggggggggjhgggmnnnnnfcjjjjjdfeb
+fcmljjjjjjbcccddddddddddddddddjjjjjdjjjjjjjfddmnnnnnfojjjjjjbeb
+fccljjgggjbcddgggggggggggggjjggggggggggggggnmdggggnnfojhjjjjbeb
+ikdfjggggjbcjgggggggggggggghhgggggggggggggggmjggggmnfojggjjjbdb
+fcdfjggggjbcjgggggggggggggghhgggggggggggggggghggggjnmfjgghjjbcb
+ikcihggggjbcmggggggggggggggjggggggggggggggggghggggnnmfjgggjjbdb
+fccihggggjbcmmggggggggggggghgggggggggggggggggdgggmnnmfjggggjbcb
+fkcfhggggjbcjngggggggggggggjjgggaaggggggggggjjjggnnnmfjggggjbcb
+.bokhggggjbcfmnnmjjjjjjjjhjddhggjjjjjjjjjjdddddjmnnnmljggggjbbl
+..achggggjbddhnnmhhjjgagggaggggggjjggddhgggggggmgnnnmkjggggjb..
+...fjggggjbfjhmhhhjjhagaagggggggggdgggjgggggggggggnnmkjggggjb..
+...kjgggajbmjmhhjjjhhaaaggggggggggghggggggggggggggmnmljagggjb..
+...ldjggjjbmmjjjhjhhjggggggggggggggghjggggggggggggmnmljjhjddb..
+...bccdddjbfmjjjhhhhjggggggggggggggggggggggggggggnhhmldddddkb..
+...bcjgghcbfmjjhhhhhjggggggggggggggggggaggggggggnnhhmkjggggcl..
+...ldggggjbmnmhjmhhjjggggggggggggggggmmgggggggggmhhjfljggggjb..
+...ihggggjbnnnnnnnjdjgggggggggggggggpnnmggggggggghjdfljggggjb..
+...ihggggjbnnnnnnnnmmmggggggmnnnpppnnnnnmjjjhjmhjddcdljggggjb..
+...ijggggjbnnnnmmnnmggggjdggaggnnnnnnngggggmnnmhhhjdcljggggjb..
+...fjggggjbmnnmhhhgghgggghaggggggggggghhhhhhmmhhhhhhdljggggjb..
+...ljggggjbmnmhghhhhhggggggggggggggggghjghhhmghhhhhhdljggggjb..
+...ljggggjbmnhhhhhhhggggghgggggggggggggghhhhjghhhhhhdljggggjb..
+...lhggggjbmnhjjhhggggggghgggggggggggggggjhhjghhhhhhdljggggjb..
+...khggggjbmnnjjjhggggggghggggggggggggggggjhjghhhhhhdljggggjb..
+...ljggggjbmnmjjjgggggggghgggggggggggggggggjjmhhhhhhdljggggjl..
+...fhggggjbmnjjjjgggggggghgggggggggggggggggjdgmnhhhhdljggggjl..
+...fjggggjbfjjjjjgggggggghggggggggggggggggghdggmmhhhdljggggjl..
+...ijggggjbmjjjjjggggggghjgggggggggggggggggjdgggmghhdljjgggjl..
+...kjgaggjbmfjjjjgggggggjjgggggggggggggggjjjjjgggnhjdlddjjjdl..
+...kdjjjjjbmnnmjjjhggmjjdddjjjjjjjhhhhhjjjjdddhjjnfndldddddcb..
+...jcdjjdcbmnnnmmmmnmgggggggjdhgggggggggggggggggnmjnmldhggjjl..
+...bjjgggjbmnnnggggggggggggggjggggggggggggggggggmgjdmljggggjb..
+...ljggggjbmnnggggggggggggggghgggggggggggggggggggggdfljggggjb..
+...lgggggjbmmmgggggggggggggggggggggggggggggggggggggddljggggjl..
+...lgggggjbdnjgggggggggggggggagggggggggggggggggggggddljggggjl..
+...igggggjbdnjgggggggggggggggggggggggggggggggggggggddljggggjl..
+...kgggggjbdnmgggngggggggggggggggggggggggggggggggggddljggggjl..
+...fgggggjbdmmgnngggggggggggghgggggggggggggggggggggddljggggjl..
+...igggggjbdfnngggggggggggggghgggggggggggggggggggggddljggggjl..
+...cgggggjbdmmgggggggggggggggggggggggggggggggggggggddljggggjl..
+...cgggggjbmnmgggggggggggggggjgggggggggggggggggggggddljggggjl..
+...chggggjbmnnngggmgggggggggjdggggggggggggggggggggdddljggggjl..
+...fhggggjbdmnnnnnnmmjdjjjjjddjjjjjggggjjddddddjjjdddljggggjb..
+...fhggggjbdfjjjjjnnnhgggggggggggggggggggjjjgggggghhdljggggjb..
+...chggggjbdjjjjjjjnngggggggggggggggggggggjhggggggjjdljggggjl..
+...fhggggjbfjjjjjjjjggggggggggggggggggggggggggggggjjdljggggjl..
+...fhggggjbmjjjjjjjhggggggggggggggggggggggggggggggjjdljggggjl..
+...chggggjbfjjjjjjjhgggggggggggggggggggggggggggggghjdljggggjl..
+...fhggggjbfjjjjjjjjggggggggggggggggggggggggggggggghdljggggjb..
+...fhggggjbmjjjjjjjjggggggggggggggggggggggggggggggghdljggggjb..
+...fhggggjbmjjjjjjjjggggggggggggggggggggggggggggggjjdljggggjb..
+...fhggggjbfmjjjjjjjggggggggggggggggggggggggggggggjjdljggggjb..
+...cgggggjbfnjjjjjjjjjgggggggggggggggggggghhggggghjjdljggggjb..
+...fgggggjbmmnjjjjjmjjjhggggggggggggggggjjjjggggghmnmljggggjb..
+...fgggggjbmmnmjjjjmjjjjjhhhhggggggggghjjjddjggghjjnmljggggjl..
+...cgggggjbdmnnnnmgggggghjjddjjjggggggggghhhhghhhjjnnljggggjb..
+...cgggggjbmmmhhhggggggggghjggggggggggggggggggggggjnnljggggjl..
+...cgggggjbfmhhhhggggggggggjggggggggggggggggggggggjjnljggggjb..
+...fgggggjbmnhhhggggggggggghgggggggggggggggggggggghjmljggggjb..
+...cgggggjbmnhhgggggggggggghggggggggggggggghgggggghmdljhgghjb..
+...djggggjbmngggggggggggggggggggggggggggggjjjggggghmdldjjjjdl..
+...cjjgajjbcnggggggggggggggggggggggggggggjjjggggggjmdlccdddck..
+...kcjjjddbcnggggggggggggggjgggggggggggggghjgggggmmmdljgghjjj..
+...dcdhhdcbcjggggggggggggggjgggggggggggggggggggmnnmjdljgggjjl..
+...kjggggjbcjggggggggggggggjgggggggggggggggggggfnfnddljggggjl..
+...cgggggjbcjjgggggggggggghjgggggggggggggggggggjfmnmdljggggjl..
+...cgggggjbcjjgggggggggggghdggggggggggggggggggghfmnmdljggggjl..
+...cgggggjbccjhgggggggggghjdhggggggaaaaggmnmgggfmmmmdljggggjl..
+...cgggggjbccdjjjjmmmnmmdeccdddddddddddddfnnfmmnnnnndljggggjl..
+...cgggggjbcdjgggggnnhhhhjjjjjhhhhghhdmnfmfmmfnffgmmdljggggjl..
+...ijggggjbdjjgggggmgggggjjjjjjjjjjghdmnnhhhfnfjgghmdljggggjl..
+...fjggggjbdjjgggggmggggggjjjjjjjjjjgjmmdhhgfmfjgghjcljggggjb..
+...chggggjbdjggggggmgggggggjjjjjjjjjjjdhhhgfnnndhjfmfljggggjb..
+...chggggjbdjggggggmgggggggggjjjjjjjjjjgghhfnnfhhmnnmljggggjl..
+...chggggjbcjggggggmgggggggggggjjjjjjjgggggfnfchhfnnnljjggjjl..
+...cjggggjbcjgggggggggggggggggggjjjjjjjggggjfmkhgjffmldjjjdcl..
+...cjgggjjbdjgggggggggggggggggggghjjjjggggggdfmfffffklcddddci..
+...odjggjcbdjgggggggggggggggggggggjjjjjggggggjcfnfoocljagggjb..
+...kjggggcbdjggggggggggggggggggggggjjdjgggggggdnnmmmfljggggjl..
+...cgggggjbdjjgggggjggggggggggggggggjdjjggggggdnmnnnfljggggjb..
+...fhgggjjbcjjgggggmjgggggggggggggggjdjjjgjmdfjmmnnffljggggjb..
+...fhgggmjbdjjjjjjjmmjjhhhhhhhhhhhjjdddjjjjmmmfkmnkcfljggggjb..
+...fgggnmjbdddfdddjjmhjjjjdddddddddddddjddddfmfffffomljggggjb..
+...fhmgngjbdmmhgggggggggghhhhdhggggggggggghhhjjjdomfmljggggjb..
+...fggnggjbdjjjjjjjjjjjjhgghhdgggggggggggghhhhhhhommfljjgggjl..
+...fgnmggjbfjjjjjjjjjjjjjjgghdgggggggggggjhhhhhjfmmmfljggggjl..
+...fgmgggjbffjjjjjjjjjjjjjjggdgggggggggjjhhhhhhjmmfmfljggggjl..
+...fhmgggjbfmjjjjjjjjjjjjjjjgdggggggggggjhhhhhhjcccffljggggjl..
+...cfggggjbdfmkjjjjjjjjjjjjjjdggggghjggghhhhhhjjjjdfoljggggjl..
+...ffggggjbdfmnfjjjjjjjjjjjjjdgghhhhhhhhhhhhhhjjjjjkffjggggjl..
+...ijggggjbmmmnnjjjjjjjjjjjjgdghhhhhhhhhhhhhhjhjjjjjkojggggjl..
+...ijggggjbnnnnnjjjjjjjjjjjjgdghhhhhhhhhhhhhhjjjjjjjcljggggjl..
+...ijggggjbffnnmjjjjjjjjjjjjgdghhhhhhhhhhhhjjjjjjjjjdljggggjl..
+..abllllllbdcfmfkjjjjjjjjjjjgdjhhhhhhhhhhhhjjjjjjjjddbllccckb..
+..jgggggggjcdcfmmmfdjjjffkjjjmmhhhhhhhhhhhjjjjjjjjjdohgggggggd.
+.lggggggggglddmnnnmmmfnnffmfmmnnmdddddddddjjjdddddddbggggggggja
+.lggggggggglddmnmdcffmnndhgggpmmmgggjddjhhhjjjjjjjdcbgmqgggggga
+.lggggggggglddffcjjdfnnfjjjjjjjjjjjjjjjhhhhhhhhgjjjfbgmngggggga
+.ljgggggggjldfmfdjjddfcjjjjjjjjjjjjjjjjhhhhhhhgjjjjmbmppnggggja
+.ldjaaaaahdlcmkjjjjdjjjjjjjjjjjjjjjjjjjhhhhhggjjjjjmbmggnmgggda
+.ldddddddddlcfjddjjdjjjjjjjjjjjjjjjjjjjhhhgggjjjjjjmbdddefeddda
+.lcdddddddcldfffffjdjjjjjjjjjjjjjjjjjjdhghjjjjjjjjjmbcddddcffca
+.lddccddddckcfnnmfjdjjjjjjjjjjjjjjjjjjdjjjjjjjjjjjmmbddddddffca
+.lddcdddddcoffnnnfjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjmmbddddddddea
+.ldddddddddlmfcfnfjjjjjjjjjjjjjjjjjjjhdjjjjjjjjjjjnnbddddddddca
+.lcddddddddofdjddjjdjjjjjjjjjjjjjjjjjgdjjjjjjjjjjmnnbdfddddddca
+.lccddddddckjjjjjjjdgjjjjjjjjjjjjjjggdcjjjjjjjjjmnnmoccddddddca
+.ldddddddddlcdjjcjdcdghhhhhhhhhhhhgjdccfjmnjjjjmnmmmodddddccdda
+.lcddddddddlcccccddkdddddddddddddddddckcccdkfccfmmmmlddddfcddca
+.lccdddddccblllllll.dllllllllllllllll..llllffloofffbocfdfccddca
+..bbbbbbbbb.........................................abbbbbbbbb.

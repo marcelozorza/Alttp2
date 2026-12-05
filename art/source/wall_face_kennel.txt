@@ -1,0 +1,47 @@
+# Face de frente da parede do canil, pedra com ferrugem. Os 24 pixels de baixo são a face.
+paleta
+a #2a2329
+b #3b2530
+c #c85a1e
+d #f08c2e
+e #8a5a3c
+f #262335
+g #615e7c
+h #433f5a
+i #55526f
+j #5c4232
+k #744c38
+l #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cccbddcccccccccccccbddcccccccccc
+eeebceeeeeeeeeeeeeebceeeeeeeeeee
+eeebeeeeeeeeeeeeeeebeeeeeeeeeeee
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ffffffcffffffffffffffffcffffffff
+ghhhhhehhhhhhhfhghihihiejhihihhh
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhehhhhhhhffgiiiiiieiiiiiihf
+ghhhhhkhhhhhhhffgiiiiiieiiiiiihf
+ghhhhhhhhhhhhhffgiiiiiieiiiiiihf
+hfffffffffffffffihhhhhhehhhhhhhf
+fffffffffffffffffffffffkffffffff
+ggggghhfgggggggggghhhhhfgggggggg
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+hhhhhhffghhhhhhhhhhhhhffghhhhhhh
+ffffffffhfffffffffffffffhfffffff
+ffffffffffffffffffffffffffffffff
+llllllllllllllllllllllllllllllll
+llllllllllllllllllllllllllllllll

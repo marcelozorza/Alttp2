@@ -1,0 +1,39 @@
+# Vagonete cheio de minério no chão da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #a9aac2
+c #7c7b99
+d #c3a0f0
+e #55308f
+f #55526f
+g #f7c53a
+h #fff1a8
+i #8a59d0
+j #5c4232
+k #a26e45
+l #8a5a3c
+m #744c38
+n #0e0b0d
+o #262335
+p #3a3750
+pixels
+.......aaa....aa..........
+.....aabccaa.adea.aaa.....
+...aabcccfghabdieabcca....
+..abccghccfccciiecccffa...
+.abccccffcccbcccfghccffaa.
+abbbbbbbbbbbbbbbbbbbbbbbba
+acffffffffffffffffffffffja
+afbkkkkkkkkkkkkkkkkkkkkbfa
+aflmmmmmmmmmmmmmmmmmmmmlja
+afllllllllllllllllllllllja
+afbkkkkkkkkkkkkkkkkkkkkbfa
+aflmmmmmmmmmmmmmmmmmmmmlja
+afllllllllllllllllllllllja
+afbkkkkkkkkkkkkkkkkkkkkbfa
+ajjjjjjjjjjjjjjjjjjjjjjjja
+.aanooonaaaaaaaaaanooonaa.
+..aofpfoa........aofpfoa..
+..aopfpoa........aopfpoa..
+...annna..........annna...
+....aaa............aaa....

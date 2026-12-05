@@ -1,0 +1,40 @@
+# Fundo do abismo: mais vazio que o buraco, sem pedra (não tem fundo),
+# com a corrente que puxa para baixo em fiapos verticais apagados.
+# Emenda nos quatro lados. Gerado por tools/art/gba_abismo.py.
+paleta
+k #0e0b0d
+1 #1b1926
+2 #211a33
+pixels
+kkkkkkkkkkkkkkkkkkkkkkkk1kkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkk2kkkkkkk
+kkk1kkkkkkkkkkkkkkkkkkkk2kkkkkkk
+kkk2kkkkkkkkkkk1kkkkkkkk2kkkkkkk
+kkk2kkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkk2kkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkk2kkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkk1kkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkk2kkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkk2kkkkkkkkkk1k
+kkkkkkkkkkkkkkkkkkk2kkkkkkkkkk2k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkk2k
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkk1kkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkk1kkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkk2kkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkk2kkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkk2kkkkkkkkkkkkkkkkkkk
+k1kkkkkkkkkk2kkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkk2kkkkkkkkkkkkkk1kkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkk2kkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkk2kkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkk2kkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkk2kkkk
+kkkkkkkk1kkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkk2kkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkk2kkkkkkkkkkkk1kkkkkkkkkk
+kkkkkkkk2kkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

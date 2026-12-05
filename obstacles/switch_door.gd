@@ -75,4 +75,9 @@ func _draw() -> void:
 	var height := 1.0 - progress if open else progress
 	if height >= 1.0:
 		_draw_shadow()
-	DoorArt.draw_sunk(self, TEXTURE, size, height, _shake_offset())
+	DoorArt.draw_sunk(self, _texture(), size, height, _shake_offset())
+
+
+## Desenho de uma casa da grade. A porta de mecanismo troca pelo do tipo.
+func _texture() -> Texture2D:
+	return TEXTURE

@@ -1,59 +1,30 @@
 class_name OverworldData
-## Mapa do mundo de chegada, que liga as dungeons. Redesenhado em 2026-11-10 a
-## pedido de Marcelo: o personagem começa numa clareira ao sul, e a primeira
-## porta que ele vê, logo ao norte, é a da dungeon de teste. No caminho até
-## ela, placas no chão mostram as regras iniciais enquanto ele pisa nelas,
-## sem parar o jogo. Passando a dungeon de teste, a clareira grande
-## tem a pedra de salvamento, um lago e as três dungeons na linha de árvores
-## ao norte, cada uma com a fachada e o chão do tema dela.
-##
-## Legenda: "#" mata, "~" água, "." grama, "," caminho de terra, "=" calçada
-## do castelo, "*" neve, ";" lajes das ruínas, "@" início, "S" pedra de
-## salvamento e os algarismos as entradas, duas casas cada, com o número do
-## capítulo. O zero é a dungeon de teste.
-
-# O mapa tem 40 casas de largura, duas telas, e 26 de altura.
-const MAP := [
-	"########################################",
-	"########################################",
-	"######11##########22##########33########",
-	"#####=,,=....###**,,**###....;,,;..#####",
-	"####.=,,=.....##**,,**##....;;,,;;..####",
-	"###..==,,=.....**,,,**......;,,;;....###",
-	"###....,,........,,.........,,.......###",
-	"##.....,,,,,,,,,,,,,,,,,,,,,,,........##",
-	"##.......~~~.....,,.....##............##",
-	"##......~~~~~....,,....####.....#.....##",
-	"###.....~~~~.....,,.....##.....###...###",
-	"###......~~......,S.............#....###",
-	"####.............,,.................####",
-	"#####...........,,,,...............#####",
-	"########......,,,,,,,,.......###########",
-	"###########..,,,,..,,,,..###############",
-	"###########..,,,####,,,..###############",
-	"###########..,,##00##,,..###############",
-	"############..,,,,,,,,..################",
-	"#############....,,....#################",
-	"#############....,,....#################",
-	"#############....,,....#################",
-	"#############....,,....#################",
-	"#############....,,....#################",
-	"##############...@....##################",
-	"########################################",
-]
+## Textos do mundo de chegada. O mapa e os objetos ficam em world_layout.gd,
+## gerado por tools/art/overworld_bake.py (redesenho de 2026-12-04, pela
+## referência de Marcelo): o personagem começa na beira sul, atravessa o rio
+## pela ponte de pedra, a caverna da dungeon de teste fica a leste da
+## encruzilhada, e a escada do barranco sobe ao planalto, com a pedra de
+## salvamento, o lago e as três primeiras dungeons no norte. As outras ficam
+## pelo mapa: o canil e a mina na baixada, o moinho no campo a leste do rio e
+## a torre suspensa no planalto (2026-12-04).
 
 ## Placas de mensagem no chão: o centro da placa, em casas, e o texto, que só
 ## aparece enquanto o personagem pisa nela (pedido de Marcelo em 2026-11-11:
 ## as lajes com o texto sempre à vista saíram). Só as regras que valem desde o
 ## primeiro passo. Os itens o jogador descobre sozinho, e os nomes dos botões
-## seguem o controle do Super Nintendo. As cinco primeiras ficam no meio do
-## caminho de duas casas que leva à porta de teste.
+## seguem o controle do Super Nintendo. As três placas da corrida (toque
+## duplo, invencibilidade e fôlego) passaram a ensinar a espada nova e o
+## golpe carregado quando a corrida foi desligada (2026-12-04). A da pedra
+## dizia que ela guarda o jogo, que não tem salvamento desde 2026-11-13: no
+## jogo original ela cura e é onde se volta ao cair no mundo (2026-12-05).
+## As quatro primeiras ficam no caminho
+## do início até a encruzilhada, e a quinta no caminho da caverna de teste.
 const MESSAGES := [
-	[Vector2(18.0, 22.5), "Botão B: espada."],
-	[Vector2(18.0, 21.5), "Toque 2 vezes na direção para correr."],
-	[Vector2(18.0, 20.5), "Correndo, nenhum golpe te acerta."],
-	[Vector2(18.0, 19.5), "O fôlego acaba. Descanse e corra de novo."],
-	[Vector2(18.0, 18.5), "Aprenda aqui dentro."],
-	[Vector2(20.5, 11.5), "A pedra guarda o jogo e cura."],
-	[Vector2(18.0, 7.5), "Três dungeons. Em cada uma, um chefe."],
+	[Vector2(40.0, 42.5), "Botão B: espada."],
+	[Vector2(40.0, 41.5), "A espada varre a frente, de um lado ao outro."],
+	[Vector2(40.0, 33.5), "Segure B e solte: um giro em volta, mais forte."],
+	[Vector2(40.0, 32.5), "Encostar num inimigo não machuca. O ataque dele, sim."],
+	[Vector2(59.0, 25.5), "Aprenda aqui dentro."],
+	[Vector2(40.0, 14.5), "A pedra cura. Quem cai no mundo volta a ela."],
+	[Vector2(40.0, 10.5), "Dungeons por todo o mundo. Em cada uma, um chefe."],
 ]

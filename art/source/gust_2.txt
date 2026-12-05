@@ -1,0 +1,14 @@
+# Rajada da ventarola, quadro 2: riscos de vento, branco no miolo e
+# azul na cauda, apontando para a direita. O jogo gira o desenho para a
+# frente. Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #c6efff
+b #ffffff
+c #6cc3f2
+pixels
+...........abb..
+..caaabbbbb...b.
+...........cbba.
+................
+....caabbbbbb...
+................

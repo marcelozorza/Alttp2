@@ -1,0 +1,46 @@
+# Buraco da torre suspensa com chão ao norte: beira, face de pedra e o céu.
+# A metade de baixo é a de hole_sky_wide (tools/art/gba_aderecos.py).
+paleta
+a #d6d8e6
+b #1e181e
+c #a9aac2
+d #7c7b99
+e #55526f
+f #3a3750
+g #3b7bdc
+h #ffffff
+i #6cc3f2
+j #52a0e8
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ccccccccdccccccccccccdcccccccccc
+ccccccccccccccccccccccccdccccccc
+ccccccccccccccdccccccccccccccccc
+ddddddddddeddddddddcddddddddccdd
+dcedddedddddddddddddddddeddddedd
+dddddddddddddddddddeeddddddddddd
+dddddddddddddddddddddddddddddddd
+eeefeeeeeeeeeeeeeeeeeeeeeeeeefee
+feeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+eeeeeededeeeeeeeeeeeeeeeeeeeeeef
+eefeeedeeeeefeeeeeeeeeeeedeedeee
+ffeffeffeffeffeffeffeffeffeffeff
+feffeffeffeffeffeffeffeffeffeffe
+ggggggggggggggggggghhiiiiiiihggg
+gggggggggggggggggghhiiiiiiiiihgg
+ggggggggggggggggghhiiiiiiiiiiihg
+ggggggggggggghhhhhiiiiiiiiiiiiih
+ggggggggggghhhiiiiiiiiiiiiiiiiii
+ggggggggggghiiiiiiiiiiiiiiiiiiii
+gggggggggghhiiiiiiiiiiiiiiiiiiii
+gggggghhhhhiiiiiiiiiiiiiiiiiiiii
+ggggghhiiiiiiiiiiiiiiiiiiiiiiiii
+ggggghiiiiiiiiiiiiiiiiiiiiiiiiii
+ggggghiiiiiiiiiiiiiiiiiiiiiiiiii
+ggggghiiiiiiiiiiiiiiiiiiiiiiiiii
+gggggjjjjjjjjjjjjjjjjjjjjjjjjjjj
+gggggjjjjjjjjjjjjjjjjjjjjjjjjjjj
+ggggggjjjjjjgjjjjjjgjjjjjjjjgjjj
+gggggggggggggggggggggggggggggggg
+gggggggggggggggggggggggggggggggg

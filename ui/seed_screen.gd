@@ -2,8 +2,8 @@ extends Control
 ## Tela do modo randomizado: a seed, um número de seis dígitos que o jogador
 ## sorteia, digita e compartilha. A tela abre com uma seed sorteada e o cursor
 ## em Jogar. Digitar um número é uma opção à parte. O mesmo número dá o mesmo
-## jogo em qualquer cópia. Jogar começa um jogo novo no mundo, com as três entradas abertas e
-## os itens da seed.
+## jogo em qualquer cópia. Jogar começa um jogo novo no mundo, com todas as
+## entradas abertas e os itens da seed.
 
 var _field: SeedField
 var _play: Button
@@ -23,7 +23,7 @@ func _ready() -> void:
 			(
 				"As mesmas dungeons, com os itens embaralhados pela semente.\n"
 				+ "O mesmo número dá o mesmo jogo em qualquer cópia.\n"
-				+ "O item que falta numa dungeon pode estar em outra: as três estão abertas."
+				+ "O item que falta numa dungeon pode estar em outra: todas estão abertas."
 			),
 			16
 		)

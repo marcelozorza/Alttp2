@@ -1,0 +1,43 @@
+# Braseiro de chão com tempo, aceso: as brasas no fundo da tigela.
+# A chama (timed_flame_*) vai por cima.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #d6d8e6
+c #c85a1e
+d #a9aac2
+e #9c2338
+f #f08c2e
+g #f7c53a
+h #7c7b99
+i #262335
+j #55526f
+k #3a3750
+l #d99a1c
+m #b87a18
+n #9a9ab5
+o #433f5a
+p #bfc0d4
+q #615e7c
+pixels
+....aaaaaaaaaaaaaaaaaa....
+..aaaaaaaaaaaaaaaaaaaaaa..
+.aaaabbbbbbbbbbbbbbbbaaaa.
+aaabbbccccccccccccccbbbaaa
+aaddeeeefeeeeefeefeeeeddaa
+aaadddfccfgcfgcfgcfcdddaaa
+.aahhddddddddddddddddiiaa.
+.aahhhhjjjjjjjkkkkkiiiiaa.
+.aaahhhjjjjjjjkkkkiiiiaaa.
+..aaaggggglllllllllmmaaa..
+...aaajjjjjjjkkkkiiiaaa...
+....aaajjjjjkkkkkiiaaa....
+.....aaaajjjkkkkiaaaa.....
+....aaaaaannhhhoaaaaaa....
+....aappppppppppppppaa....
+...aaapppnnnnnnnqqqqaaa...
+..aaappppnnnnnnnqqqqqaaa..
+..aapooooooooooooooooqaa..
+..aaaaaaaaaaaaaaaaaaaaaa..
+...aaaaaaaaaaaaaaaaaaaa...

@@ -1,0 +1,13 @@
+# Porta do cata-vento: a grade de ferro em verde-água, troca de paleta de
+# gate_door pela claridade (tools/art/retheme.py). Abre de vez quando o
+# cata-vento da sala gira.
+paleta
+a #1b1926
+b #12332f
+c #c6efff
+d #2aa198
+e #1b5e63
+f #1e181e
+g #7fe0c8
+h #1b5e63
+usa gate_door

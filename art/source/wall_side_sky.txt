@@ -1,0 +1,46 @@
+# Face lateral da parede da torre suspensa. Os 24 pixels da direita são a face.
+paleta
+a #1a2452
+b #c6efff
+c #6cc3f2
+d #27409a
+e #7c7b99
+f #a9aac2
+g #8b8aa8
+h #1e181e
+i #ffffff
+j #203070
+k #9a9ab5
+pixels
+aaaaaaaabccdeffffffgefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaaddddeggggggeefggggggeehh
+aaaaaaaaibcdeggggggeefggggggeehh
+aaaaaaaaiccdeggggggeegggggggeehh
+aaaaajjjbccdeggggggeegeeeeeeeehh
+aaaaaaaabccdeggggggeeeeeeeeeeehh
+aaaaaaaabccdeggggggeefffffffgehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeggggggeefggggggeehh
+aaaaaaaabccdeeeeeeeeefggggggeehh
+aaaaaaaabccdegeeeeeeefggggggeehh
+aaaaaaaabccdeffffffkefggggggeehh
+aaaaaaaabccdegkkkkkgefggggggeehh
+aaaaaaaabccdekkkkkkgegggggggeehh
+aaaaaaaaddddegkkkkkgegggggggeehh
+aaaaaaaaibcdekkkkkkgegggggggeehh
+aaaaaaaaiccdegkkkkkgegggggggeehh
+aaaaaaaabccdekkkkkkgegeeeeeeeehh
+aaaaaaaabccdegkkkkkgeeeeeeeeeehh
+aaaaaaaabccdekkkkkkgefffffffgehh
+aaaaaaaabccdegkkkkkgefggggggeehh
+aaaaaaaabccdekkkkkkgefggggggeehh
+aaaajjaabccdegkkkkkgefggggggeehh
+aaaaaaaabccdekkkkkkgefggggggeehh
+aaaaaaaabccdegkkkkkgefggggggeehh
+aaaaaaaabccdegggggggefggggggeehh
+aaaaaaaabccdegeeeeeeefggggggeehh

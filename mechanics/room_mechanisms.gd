@@ -14,6 +14,10 @@ extends RefCounted
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
 ##   depois de a placa ser pisada, e é preciso correr para passar.
+## - Olho de pedra: só o osso bumerangue o abre. Com todos os olhos da sala
+##   abertos, as portas do olho abrem de vez.
+## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
+##   sala girando, as portas do cata-vento abrem de vez.
 ##
 ## Sem objetos registrados, nada age.
 
@@ -28,6 +32,8 @@ var _doors := {}
 var _crystals := {}
 var _torches := {}
 var _plates := {}
+var _eyes := {}
+var _pinwheels := {}
 ## Estado do cristal de cada sala.
 var _crystal_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
@@ -71,6 +77,16 @@ func add_plate(plate: TimedPlate, room: Rect2i) -> void:
 	plate.changed.connect(_on_plate_changed.bind(room))
 
 
+func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
+	_append(_eyes, room, eye)
+	eye.opened.connect(_on_eye_opened.bind(room))
+
+
+func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
+	_append(_pinwheels, room, pinwheel)
+	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
+
+
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
 	_append(_spawn_points, room, point)
 
@@ -94,6 +110,10 @@ func tick(player_position: Vector2) -> void:
 	if not inner.has_point(player_position):
 		return
 	_pending.erase(room)
+	# A sala pode ter ficado limpa antes de ele passar das portas, com os
+	# inimigos derrotados de longe: aí ela não tranca mais.
+	if _rooms.cleared.has(room):
+		return
 	_set_open(room, ChapterMap.Block.SHUTTER, false)
 	if _rooms.enemies_alive(room) == 0:
 		_spawn_wave(room)
@@ -154,6 +174,20 @@ func _on_plate_changed(_active: bool, room: Rect2i) -> void:
 	for plate: TimedPlate in _plates.get(room, []):
 		any_active = any_active or plate.active
 	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
+
+
+func _on_eye_opened(room: Rect2i) -> void:
+	for eye: EyeSwitch in _eyes.get(room, []):
+		if not eye.open:
+			return
+	_set_open(room, ChapterMap.Block.EYE_DOOR, true)
+
+
+func _on_pinwheel_spun(room: Rect2i) -> void:
+	for pinwheel: Pinwheel in _pinwheels.get(room, []):
+		if not pinwheel.spinning:
+			return
+	_set_open(room, ChapterMap.Block.PINWHEEL_DOOR, true)
 
 
 func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:

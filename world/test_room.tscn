@@ -17,6 +17,7 @@
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="15_defeat_screen"]
 [ext_resource type="PackedScene" path="res://objects/floor_switch.tscn" id="16_floor_switch"]
 [ext_resource type="PackedScene" path="res://obstacles/switch_door.tscn" id="17_switch_door"]
+[ext_resource type="PackedScene" path="res://ui/item_menu.tscn" id="99_item_menu"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_horizontal"]
 size = Vector2(640, 32)
@@ -206,3 +207,5 @@ exit_to_title = true
 [node name="DefeatScreen" parent="." instance=ExtResource("15_defeat_screen")]
 exit_text = "Menu principal"
 exit_to_title = true
+
+[node name="ItemMenu" parent="." instance=ExtResource("99_item_menu")]

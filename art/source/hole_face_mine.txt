@@ -1,0 +1,12 @@
+# Buraco da mina com chão ao norte: beira de terra e face de barro.
+# Gerado por tools/art/gba_abismo.py.
+paleta
+g #ddb277
+o #1e181e
+c #8a5a3c
+b #744c38
+a #5c4232
+s #3b2530
+k #0e0b0d
+d #1b1926
+usa hole_face

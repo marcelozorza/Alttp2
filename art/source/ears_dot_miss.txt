@@ -1,0 +1,16 @@
+# Indicador de ritmo das orelhas de voo: miss.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #7c7b99
+b #f0705c
+c #d83a3f
+d #9c2338
+pixels
+..aaaa..
+.abbcca.
+abbcccca
+abccccca
+acccccda
+accccdda
+.accdda.
+..aaaa..

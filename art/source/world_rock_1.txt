@@ -1,0 +1,47 @@
+# Pedra com musgo.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #a9aac2
+b #55526f
+c #5c4232
+d #1f5a3a
+e #ddb277
+f #3b2530
+g #2f8a45
+h #8b8aa8
+i #59b84c
+j #3a3750
+k #7c7b99
+l #d6d8e6
+m #262335
+n #12332f
+o #f3dfa6
+p #1b1926
+pixels
+.............abbbbb.........
+...........cdeaaaaedf.......
+.........dgeaaaaaaaaaah.....
+........diiaaaaaaaaaaaaj....
+.......agigaaaaaaaaaaakkl...
+.......kagiiiiaaegaaakkkb...
+......mkaaggiiigggaaakkbj...
+......mkkaadgggdaaaakkkbbm..
+......bkkkkkkkaaaaakkbbbbj..
+......bkkkkkkkkkbkkkbbbbbj..
+.....mkkkkkkkkkkbbcbbbbbbbl.
+....bkkkkkkkkdgckbkbbbbbbbb.
+...naakkkkkkkcggkbbbbbbbnbj.
+..mgaaakkkkkkkddkkbbbbbdgnbl
+.akgoaaakbkkkkkdkkbbbbdddcbj
+.jkdgaahbhkkbbbbkkjbbdgaebbj
+.jkkddahkaaaaahhkkbbddkhbbbb
+.bkkkkkkkaaaaaahbbbbbbbbbbbb
+bbbkkkkbbkkaaabbbbbbbbcbbbbb
+.jbbkkkbckkkkkbbbbbbbdinbbbj
+.lbbbkbbkkbbbkbaaabbbbgdbbbj
+..ajbbjbbbbbbkaaahbbbbnnigm.
+....jgjjjbbbbkaabbbbbnjggnl.
+.....dgnggbkkbabbbbjmgngdm..
+....lgdddmbbbkkbbjjjndnddl..
+......dnd.jjbbbbbjjmpk.nk...
+.............lmmmj..........

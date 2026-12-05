@@ -1,0 +1,25 @@
+# Ponta da guia retrátil: a coleira vermelha com a fivela dourada e a
+# argola de aço da guia, que voa à frente do Giorgino e prende na estaca.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #1e181e
+b #8d8798
+c #d6d8e6
+d #f0705c
+e #d83a3f
+f #9c2338
+g #5e1830
+h #fff1a8
+i #f7c53a
+j #b87a18
+pixels
+......aa......
+..aaaabcaaaa..
+.addeeeeeeefa.
+adegaaaaaagffa
+aea........afa
+aeeaaaaaaaafaa
+adeeeahiaffffa
+.aeeeaijafffa.
+..aaaaaaaaa...
+..............

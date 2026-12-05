@@ -1,0 +1,34 @@
+# Bomba voadora da bazuca, para a direita, quadro 1: a bomba com bico de
+# aço, aletas vermelhas e o rastro de fogo atrás.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #0e0b0d
+b #f0705c
+c #d83a3f
+d #55526f
+e #9c2338
+f #7c7b99
+g #3a3750
+h #c85a1e
+i #f08c2e
+j #a9aac2
+k #f7c53a
+l #8d8798
+m #d6d8e6
+n #fff1a8
+o #262335
+pixels
+..............................
+............aaa.....aaaa......
+...........abca...aaddddaa....
+...........accea.addffdddga...
+........hhi.aeeaaadfjjfddga...
+..h.hiikkkkillmaadfjjfddddgaa.
+hiikkknnnnnklmaadfffdddddggmla
+.hhikkknnnnklmaadddddddddgglla
+....hiiiikkillaaddddddddgggaa.
+.......hh...aeeaaadddddgggga..
+...........accea.aggddgggoa...
+...........aeeea..aaggggaa....
+............aaa.....aaaa......
+..............................

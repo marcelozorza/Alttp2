@@ -1,0 +1,15 @@
+# Seta de bronze no alto do ventilador: sopra para right.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #1e181e
+b #fff1a8
+c #f7c53a
+d #b87a18
+pixels
+......a....
+.aaaaabaa..
+abbbbbcbba.
+accccccccca
+adddddcdda.
+.aaaaadaa..
+......a....

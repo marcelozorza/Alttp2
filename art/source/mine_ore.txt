@@ -1,0 +1,32 @@
+# Monte de minério com ouro e ametista no chão da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #ffffff
+c #c3a0f0
+d #8a59d0
+e #55308f
+f #a9aac2
+g #7c7b99
+h #55526f
+i #fff1a8
+j #f7c53a
+k #d99a1c
+pixels
+............a...........
+...........aba..........
+.......a..acdea.........
+......aba.acdea.........
+.....acdeaacddea........
+.....acdeafcddegaa......
+....afcddeffgggggha.....
+...afffdefffggggggha....
+..affffgggffggggighha...
+..afffggggghggggjjghha..
+.afffiggggghgggggkkghha.
+.affgjjggghhhgggggggghha
+.afgggkkghhhhhgggggighha
+.agggggghhiggghhgggjjhhh
+.ahggggghgjjgggghgggkkhh
+..ahhggggggkkgggggghhhha
+...aahhhhhhhhhhhhhhhhha.
+.....aaaaaaaaaaaaaaaaa..

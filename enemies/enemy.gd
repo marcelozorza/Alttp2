@@ -30,6 +30,11 @@ signal died(enemy: Enemy)
 
 enum State { IDLE, APPROACH, WINDUP, LUNGE, RECOVER, THROW_WINDUP, THROW_RECOVER, STAGGER, DEAD }
 
+## Escala de velocidade de todos os inimigos e chefes: andar, bote, investida,
+## voo, túnel e a onda da pancada (pedido de Marcelo em 2026-12-05, 20% mais
+## lentos). Aplicada onde a velocidade vira movimento, para valer também com os
+## valores das cenas.
+const SPEED_SCALE := 0.8
 ## Espaço entre o alto do desenho e a barra de vida.
 const HEALTH_BAR_GAP := 10.0
 ## Cores provisórias dos estados.
@@ -38,6 +43,8 @@ const HIT_COLOR := Color(1.0, 0.25, 0.25, 1.0)
 ## Tons sobre o desenho do inimigo, quando a cena tem um. Acima de 1, o tom
 ## clareia.
 const RECOVER_TINT := Color(0.6, 0.6, 0.65, 1.0)
+## Tom do inimigo atordoado pelo osso bumerangue.
+const STUN_TINT := Color(0.6, 0.75, 1.3, 1.0)
 ## Velocidade angular do vaivém, em radianos por tick.
 const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
@@ -157,6 +164,8 @@ const LUNGE_FRAME_TICKS := 4
 @export_range(0.0, 10.0, 0.1) var first_throw_delay := 1.0
 
 var health := 0
+## Morreu caindo num buraco, e não deixa ossinho.
+var fell_in_hole := false
 
 var _state := State.IDLE
 var _state_tick := 0
@@ -166,6 +175,8 @@ var _look_direction := Vector2.DOWN
 var _lunge_landed := false
 var _hit_tick := -1000
 var _immune_tick := -1000
+## Tick até o qual o atordoamento do osso bumerangue segura o inimigo parado.
+var _stun_until_tick := -1000
 var _next_throw_tick := 0
 var _hurt_shape := RectangleShape2D.new()
 
@@ -258,9 +269,27 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
+## Atordoa sem dano por alguns segundos: o osso bumerangue e a guia
+## retrátil (2026-12-04). O inimigo fica parado no quadro de golpe, com um
+## tom azulado.
+func stun(seconds: float) -> void:
+	if _state == State.DEAD:
+		return
+	_stun_until_tick = Clock.tick + GameMath.ticks(seconds)
+	velocity = Vector2.ZERO
+	Sfx.play(&"enemy_hit")
+	_enter(State.STAGGER)
+
+
+## Diz se o inimigo está atordoado pelo osso bumerangue.
+func is_stunned() -> bool:
+	return _state == State.STAGGER and Clock.tick < _stun_until_tick
+
+
 ## Volta ao ponto inicial, com a vida cheia e parado.
 func reset() -> void:
 	queue_redraw()
+	fell_in_hole = false
 	health = max_health
 	global_position = _home
 	velocity = Vector2.ZERO
@@ -268,6 +297,16 @@ func reset() -> void:
 	_base.set_deferred("disabled", false)
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
 	_enter(State.IDLE)
+
+
+## Cai num buraco (world/hole_field.gd): morre na hora, e fell_in_hole diz
+## ao capítulo que não deixa ossinho.
+func fall_into_hole() -> void:
+	if _state == State.DEAD:
+		return
+	fell_in_hole = true
+	Sfx.play(&"fall")
+	_die()
 
 
 ## Derrotado, à espera de reaparecer ou de a sala ser reposta.
@@ -289,7 +328,7 @@ func _physics_process(delta: float) -> void:
 	if _state != State.DEAD:
 		match _state:
 			State.APPROACH:
-				velocity = _approach_direction * walk_speed + _weave_velocity()
+				velocity = (_approach_direction * walk_speed + _weave_velocity()) * SPEED_SCALE
 			State.LUNGE:
 				# O bote segue pela física: só batidas mudam a velocidade.
 				pass
@@ -328,7 +367,7 @@ func _update_state() -> void:
 		State.WINDUP:
 			if elapsed >= GameMath.ticks(windup_time):
 				_lunge_landed = false
-				velocity = _lunge_direction * lunge_speed
+				velocity = _lunge_direction * lunge_speed * SPEED_SCALE
 				_enter(State.LUNGE)
 		State.LUNGE:
 			if elapsed >= GameMath.ticks(lunge_time):
@@ -346,7 +385,7 @@ func _update_state() -> void:
 			if elapsed >= GameMath.ticks(throw_recover_time):
 				_enter(State.APPROACH)
 		State.STAGGER:
-			if elapsed >= GameMath.ticks(stagger_time):
+			if elapsed >= GameMath.ticks(stagger_time) and Clock.tick >= _stun_until_tick:
 				_enter(State.APPROACH)
 		State.DEAD:
 			if respawn_time > 0.0 and elapsed >= GameMath.ticks(respawn_time):
@@ -476,6 +515,9 @@ func _update_visuals() -> void:
 	elif Clock.tick - _immune_tick < GameMath.ticks(hit_flash_time):
 		color = Hit.IMMUNE_COLOR
 		tint = Hit.IMMUNE_COLOR
+	elif is_stunned():
+		color = STUN_TINT
+		tint = STUN_TINT
 	if _art:
 		_body.visible = false
 		_eye.visible = false

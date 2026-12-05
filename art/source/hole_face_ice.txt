@@ -1,0 +1,12 @@
+# Buraco do gelo com chão ao norte: beira de geada e face de gelo.
+# Gerado por tools/art/gba_abismo.py.
+paleta
+g #c6efff
+o #1e181e
+c #86a9d6
+b #5a7fb5
+a #27409a
+s #1a2452
+k #0e0b0d
+d #1b1926
+usa hole_face

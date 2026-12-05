@@ -1,0 +1,49 @@
+# Parede rachada com tábua da mina: só a bomba forte abre. tools/art/mine.py.
+# Ainda sem uso: obstacles/boarded_wall.gd não lista o tema mine.
+paleta
+a #ddb277
+b #b9824e
+c #2a2329
+d #0e0b0d
+e #3b2530
+f #744c38
+g #5c4232
+h #8a5a3c
+i #1e181e
+j #d6d8e6
+k #7c7b99
+l #a26e45
+m #3a3750
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ccccccccccccccaddecccccccccccccc
+ffffggggechffgaddegechffffffeech
+ffggggggechfgaddeggechffffgggecc
+hegggggeecceeaddeggechffggegggec
+cceegeeccccccaddeeecceeeggggeecc
+hcccecchhhfhaddeccchcccceeeecchh
+fghcchhffffaaddehhhffhhccccchhff
+gggechfffaaddaddeffffffghchhfffg
+ggechffaaddgggaddefffgggeccffgeg
+ggeiiiiiiiiiiiiiiiiiiiiiiiiiiggg
+eeeiiiiiiiiiiiiiiiiiiiiiiiiiiggg
+ccciiiaaaaaaaaaaaaaaaaaaaaaiieee
+hhhiiabjkbbbbbblbbbbbbbjkbhiiccc
+fffiiabmmlllllbhhbbbbbbmmbhiichh
+fffiiabjkbbbbbbbblllllljkbhiichf
+fggiiabmmbllllbbbbbbbbbmmbhiiccf
+gggiihhhhhhhhhhhhhhhhhhhhhiiiech
+gggiiiiiiiiiiiiiiiiiiiiiiiiiiech
+eeeiiiiiiiiiiiiiiiiiiiiiiiiiiech
+ccccchhhfaadcccaddehcccceeeecccc
+hchhhfffaddgechaddeffhhccccchhhh
+eccfffffdgggechfaddafggechhhffff
+gechffggggggechffaddaagechfffffg
+gechfgggggggechffaddddaachfffggg
+geccggggggggechfaddeggddaafgeggg
+ggechggggggechggaddeggecddgggggg
+ggeccegggggechgaddegggechggggggg
+gggechgggggechgaddegggechgggggeg
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii

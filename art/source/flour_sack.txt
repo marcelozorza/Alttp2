@@ -1,0 +1,37 @@
+# Saco de farinha encostado na parede do moinho.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #ffffff
+c #f4f1ea
+d #c7c1cf
+e #8d8798
+f #cfa268
+g #b9824e
+h #8a5a3c
+i #744c38
+j #a26e45
+pixels
+..aaaaaaaaaaaaaaa.
+.aaabaacaaabaadaa.
+.aabbcbbcbccdcdaaa
+.aaacbbcbccdceedaa
+..aaaacbcdcdaaaaaa
+...aaaacdacdaaaaa.
+....aaafggghaaa...
+...aaabbbbcchaa...
+..aaabbbbbbciaaa..
+.aaabbbdbbbecdaaa.
+.aabbbdbbbbcecdaa.
+aaabbbdbbccceddaaa
+aabbbbbbfgccceddaa
+aabbbbbbgjgccdddaa
+aabbbbbbjhjccdddaa
+aabbdbbbbhcccdddaa
+aabbbdbbbhccceddaa
+aabbbbbbbcccedddaa
+aabbbbcccddddeeeaa
+aaabeeeeeeeeeeeaaa
+.aaaaaaaaaaaaaaaa.
+..aaaaaaaaaaaaaa..

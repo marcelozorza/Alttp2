@@ -1,0 +1,33 @@
+# Lanterna de mineiro acesa na face da parede da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #3a3750
+c #7c7b99
+d #55526f
+e #f7c53a
+f #fff1a8
+g #ffffff
+h #d99a1c
+pixels
+.....aaa......
+....abbba.....
+...abaaaba....
+....abcba.....
+...abccbaa....
+..abcdddbba...
+.abcddddddba..
+.abbbbbbbbbba.
+.abeeeeeeeba..
+.abeffdeeeba..
+.abefgdeehba..
+.abfgggfehba..
+.abfgggfehba..
+.abefgfeehba..
+.abeefeeehba..
+.abeeedehhba..
+.abbbbdbbbbba.
+..adccddddba..
+...abdddbba...
+....abbbaa....
+.....aaa......
+..............

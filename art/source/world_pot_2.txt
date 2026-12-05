@@ -1,0 +1,37 @@
+# Vaso de barro largo.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #0e0b0d
+b #b9824e
+c #8a5a3c
+d #5c4232
+e #3b2530
+f #1e181e
+g #ddb277
+h #d6d8e6
+i #7c7b99
+j #a9aac2
+k #8b8aa8
+l #3a3750
+pixels
+......aaaaaa......
+....aabbbbbbaa....
+...acbdddddcbca...
+...abddeeeeddba...
+...abceeeeeedba...
+...adbbeeeebbda...
+..acddbbbbbcddda..
+.acbbcdccccddccda.
+acbbbbcbbbbbbcccdf
+acbbbbgggggbbbccda
+acbbbggggggbccccda
+accbbbggbgbbcccdda
+adcbbbbbbbbbcccdda
+hacccbbbbbbbcdddfi
+.aeddddccccddddda.
+..adeddccccdddded.
+..jaeeddccdddefi..
+...jadeeeeeedek...
+....kedeeedddd....
+.....leeeeede.....
+......iiiiii......

@@ -1,0 +1,48 @@
+# Olho de pedra aberto, depois de acertado pelo osso: olho roxo
+# e runas acesas no topo.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #a9aac2
+c #bfc0d4
+d #9a9ab5
+e #c3a0f0
+f #8b8aa8
+g #7c7b99
+h #55308f
+i #8a59d0
+j #55526f
+k #6d6a89
+l #615e7c
+m #433f5a
+n #ffffff
+o #1f1238
+p #3a3750
+pixels
+.aaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaa
+aabcccccccccccccccccccaa
+aabddddddddeedfddddddgaa
+aabdddddddehhedddddddgaa
+aabfdiiidfehheddiiidfgaa
+aabddddfdddeeddddddddgaa
+aabdddddddfdddddddddfgaa
+aabdddddfdddddfddfdfdgaa
+aajjjjjjjjjjjjjjjjjjjjaa
+aagkkkkklklkkkkkkkkkkjaa
+aaglkkkmmmmmmmmmmkklljaa
+aaglkkmaaaaaaaaaamkkkjaa
+aagkkmaccciiiicccamkkjaa
+aagkkannninioihcccakkjaa
+aagkknnnniioohhcccckkjaa
+aagklnnnniioohhcccckkjaa
+aagkknnnniihhhhcccckkjaa
+aaglkppnnchhhecccppkkjaa
+aaglkffpppccccpppfflkjaa
+aagkkkkfffppppffflkkkjaa
+aagkkkkkkkffffkkkkkkkjaa
+aagklkkkkklkkkkkklkkkjaa
+aammmmmmmmmmmmmmmmmmmmaa
+aaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaa.

@@ -1,0 +1,14 @@
+# Quadrado que cresce na área da pedra até o estouro, repetido.
+# Gerado por tools/art/gba_efeitos.py (2026-12-05).
+paleta
+a #b9824e
+b #ddb277
+pixels
+a.a.b.b.
+.a.a.b.b
+a.a.b.b.
+.a.a.b.b
+b.b.a.a.
+.b.b.a.a
+b.b.a.a.
+.b.b.a.a

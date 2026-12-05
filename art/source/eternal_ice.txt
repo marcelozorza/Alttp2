@@ -1,0 +1,49 @@
+# Gelo eterno, a casa de baixo: o topo liso, a quina de geada e a face
+# quase preta com veios claros. Só o lança-chamas derrete.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+paleta
+a #27409a
+b #141a3c
+c #305cba
+d #1a2452
+e #203070
+f #7094c6
+g #cfe0f4
+h #9dbbe1
+i #0e0b0d
+j #1f1238
+k #3f2468
+l #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acccdddddddddeeeddeddddddddddddb
+acddddddddddeeeddeddddddddddddbb
+acddfddddddeeeddeddddddddddddbbb
+addddffdddeeeddeddddddddddddbbbb
+addddddgfeeeddeddddddddddddbbbbb
+adddddddefeddeddddddddddddbbbbdb
+addddddeeefdeddddddddddddbbbbddb
+adddddeeedfeddddddddddddbbbbdddb
+addddeeeddefdddddddddddbbbbddddb
+adddeeeddeddddddddddddbbbbdddddb
+gghhhhhhhhhhhhhhhhhhhhhhhhhhhhhh
+dcccccccccccccccccccccccccccccci
+dbbddbbbbbbbbbbbbbbbbbbbbbbbbbbi
+dbbddbbbbbbbbbbbbbbbbbbbbbbbbbbi
+dbbddbbbbdbbbbbbbbbbfbbbbbbbbbbi
+dbbddbbbbdbbbbbbbbbbbfbbbbbbbbbi
+dbbddbbbbdbbbbbbbbbbbfbbbbbbbbbi
+dbbddbbbbdbbbbbbbbbbbbhbbbbbbbbi
+dbbddbbbbdbbbbbbbbbbbbbffbbbbbbi
+dbbddbbbbdbbbbbbbbbbbbbbbfbbbbbi
+dbbddbbbbbbbbbbbbbbbbbbbbfbbbbbi
+dbbddbbbbbbbbbbbbbbbbbbbbbbbbbbi
+djjddjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjddjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjddjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjjjjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjjjjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjjjjjjjjjjjjjjjjjjjjjjjjjjjjji
+djjjjjjjjjjjjjjjjjjjjjjjjjjjjjji
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+llllllllllllllllllllllllllllllll

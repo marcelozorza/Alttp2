@@ -83,6 +83,18 @@ func is_tumbling() -> bool:
 	return _tumble_tick >= 0
 
 
+## Puxão da guia retrátil (items/leash.gd): tomba uma casa na direção dada,
+## com o mesmo tombo do empurrão, se a casa seguinte for do trilho. Diz se
+## tombou.
+func pull(direction: Vector2) -> bool:
+	if locked or is_tumbling() or not rail.has(_cell() + Vector2i(direction)):
+		return false
+	_effort = 0
+	Sfx.play(&"block_drag")
+	_start_tumble(direction)
+	return true
+
+
 func add_impact_velocity(_delta_velocity: Vector2) -> void:
 	pass
 

@@ -1,0 +1,29 @@
+# Toupeira gigante de broca, chefe da Mina Funda: o monte de terra que corre debaixo do chão atrás do Giorgino.
+# Decalcado de uma folha do Magnific e retocado por tools/art/gba_drill_mole.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #b9824e
+c #f3dfa6
+d #ddb277
+e #8a5a3c
+f #5c4232
+g #a9aac2
+h #7c7b99
+i #55526f
+j #3b2530
+pixels
+...............aaaaaaaaaa.............
+.............aaaaaaaaaaaaaa...........
+.......aaaaaaaabccddbbbbeaaa..........
+.....aaaaaaaabddddddddbbbeeaaaaaa.....
+....aaabbbbbeefddddddbbbbfffaaaaaa....
+...aabdcddbbbbefbbbbbbbbfbcdbbbeeaa...
+..aaebbddbbbbbeeffffffefghdddbbbeeaa..
+..aaebbbbbbbbefbddbbbeefbibbbbbbeeaaj.
+..aafeeeeeeeefebbbbbbbeefebbbbeeeeaaj.
+...aaaaeeeeegheeeeeeeeeefeeeeegheaajj.
+....aaaaaaaaaaaaeeeeeeaaaaaaaaaaaajj..
+.....jjaaaaaaaaaaaaaaaaaaaaaaaaaajj...
+........jjjjjjjjaaaaaajjjjjjjjjjjj....
+.................jjjjjj...............

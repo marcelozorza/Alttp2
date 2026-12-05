@@ -6,9 +6,28 @@ extends Node2D
 ## A onda alta, do colosso, é mais grossa e sobe mais: o pulo comum não passa
 ## dela, só o pulo da mola forte. É o exame da melhoria, como a onda comum é o
 ## exame da mola.
+##
+## Arte de tools/art/gba_efeitos.py: o anel é montado por peças espalhadas no
+## raio, sem girar, para os pixels não borrarem. A onda comum é poeira clara;
+## a alta, pedras de arenito que saltam do chão, com poeira por dentro.
 
-const COLOR := Color(0.95, 0.95, 1.0, 1.0)
-const TALL_COLOR := Color(0.95, 0.8, 0.55, 1.0)
+const PUFFS: Array[Texture2D] = [
+	preload("res://art/shockwave_puff_1.svg"),
+	preload("res://art/shockwave_puff_2.svg"),
+	preload("res://art/shockwave_puff_3.svg"),
+]
+const ROCKS: Array[Texture2D] = [
+	preload("res://art/shockwave_rock_1.svg"),
+	preload("res://art/shockwave_rock_2.svg"),
+	preload("res://art/shockwave_rock_3.svg"),
+]
+const DUST: Array[Texture2D] = [preload("res://art/shockwave_dust.svg")]
+## Distância entre as peças de cada anel, em pixels, medida no arco.
+const PUFF_SPACING := 7.0
+const ROCK_SPACING := 9.0
+const DUST_SPACING := 9.0
+## Ticks até as peças trocarem de desenho, para a poeira ferver.
+const ART_TICKS := 4
 ## Altura dos pés que a onda alta exige, acima do pico do pulo comum.
 const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
@@ -39,7 +58,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_radius += speed * delta
+	_radius += speed * Enemy.SPEED_SCALE * delta
 	if _radius > max_radius:
 		queue_free()
 		return
@@ -61,13 +80,35 @@ func _check_player() -> void:
 	player.add_impact_velocity(direction * impulse)
 
 
+## A frente da onda fica no raio, com o anel de poeira miúda e fraca por
+## dentro, como os arcos de antes; tudo some aos poucos até o raio máximo.
 func _draw() -> void:
 	var alpha := 1.0 - _radius / max_radius
-	var color := TALL_COLOR if tall else COLOR
-	var width := 8.0 if tall else 4.0
-	draw_arc(Vector2.ZERO, _radius, 0.0, TAU, 64, Color(color, alpha), width)
-	var inner := maxf(_radius - (16.0 if tall else 8.0), 0.0)
-	draw_arc(Vector2.ZERO, inner, 0.0, TAU, 64, Color(color, alpha * 0.4), width / 2.0)
 	if tall:
-		var crest := maxf(_radius - 6.0, 0.0)
-		draw_arc(Vector2.ZERO, crest, 0.0, TAU, 64, Color(color, alpha * 0.7), 2.0)
+		_draw_ring(DUST, _radius - 16.0, DUST_SPACING, alpha * 0.4)
+		_draw_ring(PUFFS, _radius - 6.0, PUFF_SPACING, alpha * 0.7)
+		_draw_ring(ROCKS, _radius, ROCK_SPACING, alpha)
+	else:
+		_draw_ring(DUST, _radius - 8.0, DUST_SPACING, alpha * 0.4)
+		_draw_ring(PUFFS, _radius, PUFF_SPACING, alpha)
+
+
+## Espalha as peças no círculo de raio radius, em pixel inteiro, das de cima
+## para as de baixo, para as da frente cobrirem as de trás.
+func _draw_ring(pieces: Array[Texture2D], radius: float, spacing: float, alpha: float) -> void:
+	if radius < 1.0:
+		return
+	var count := maxi(6, ceili(TAU * radius / spacing))
+	var spots: Array[Vector2] = []
+	for i: int in count:
+		# Um pixel para dentro ou para fora, fixo por peça, para o anel não
+		# ficar duro como um compasso.
+		var wobble := float(posmod(i * 13, 3) - 1)
+		spots.append((Vector2.from_angle(TAU * i / count) * (radius + wobble)).round())
+	var phase := Clock.tick / ART_TICKS
+	var order := range(count)
+	order.sort_custom(func(a: int, b: int) -> bool: return spots[a].y < spots[b].y)
+	var tint := Color(1.0, 1.0, 1.0, alpha)
+	for i: int in order:
+		var piece := pieces[(i * 5 + i * i / 3 + phase) % pieces.size()]
+		draw_texture(piece, spots[i] - (piece.get_size() / 2.0).floor(), tint)

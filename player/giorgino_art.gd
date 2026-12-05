@@ -3,8 +3,8 @@ extends RefCounted
 ## Desenhos do Giorgino e o ponto dos pés em cada um.
 ##
 ## A espada faz parte dos desenhos: na pata quando ele está de pé, presa na
-## coleira quando galopa e estendida nos quadros de golpe. Por isso os quadros
-## têm tamanhos diferentes e passam do corpo, e cada um guarda onde ficam os
+## coleira quando galopa. Nos quadros de golpe ela sai da pata e gira à
+## parte. Os quadros têm tamanhos diferentes, e cada um guarda onde ficam os
 ## pés dentro dele, em pixels a partir do canto de cima à esquerda. O
 ## personagem põe esse ponto sobre a própria origem.
 ##
@@ -45,17 +45,25 @@ const RUNNING_FEET: Array[Vector2] = [
 	Vector2(19.0, 31.0),
 	Vector2(20.0, 33.0),
 ]
-## Golpe de espada, um quadro por direção. A lâmina cobre a área de dano de
-## Sword: até 36 pixels para o lado, 32 para baixo e 48 para cima dos pés.
-const THRUST: Array[Texture2D] = [
-	preload("res://art/giorgino_thrust_down.svg"),
-	preload("res://art/giorgino_thrust_up.svg"),
-	preload("res://art/giorgino_thrust_side.svg"),
+## Golpe de espada, um quadro por direção: o braço estendido, sem a espada,
+## que gira à parte (Sword, pedido de Marcelo em 2026-12-04). São os quadros
+## da estocada de 2026-11-10 com a lâmina apagada.
+const SWING: Array[Texture2D] = [
+	preload("res://art/giorgino_swing_down.svg"),
+	preload("res://art/giorgino_swing_up.svg"),
+	preload("res://art/giorgino_swing_side.svg"),
 ]
-const THRUST_FEET: Array[Vector2] = [
+const SWING_FEET: Array[Vector2] = [
 	Vector2(13.5, 40.0),
-	Vector2(17.0, 50.0),
+	Vector2(17.0, 38.0),
 	Vector2(18.0, 37.0),
+]
+## Onde fica a pata da espada em cada quadro de golpe, a partir dos pés, com o
+## de lado olhando para a direita. É o eixo do desenho da lâmina.
+const SWING_HAND: Array[Vector2] = [
+	Vector2(-3.0, 2.0),
+	Vector2(4.0, -25.0),
+	Vector2(10.0, -2.0),
 ]
 ## Deitado, sem vida, com a espada caída ao lado.
 const FALLEN: Texture2D = preload("res://art/giorgino_fallen.svg")

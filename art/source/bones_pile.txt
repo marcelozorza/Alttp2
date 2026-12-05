@@ -1,21 +1,23 @@
-# Ossos no chão: um crânio e dois ossos cruzados.
+# Ossos no chão: caveira pequena, osso comprido e lasca de costela.
+# Gerado por tools/art/floor_decor.py.
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #5c4232
-w #f4f1ea
-s #f4f1ea
-k #2a2329
 a #1e181e
+b #f9ecc4
+c #e8c98e
+d #cfa268
+e #3b2530
+f #a26e45
 pixels
-.aaaaaaaaaa.............
-aoaaaaaaaaoa.....aa.....
-aaowwwwwwooaa...aooa....
-aawwwwwwwwwooa.aooooa...
-aawwkkwwkkwooa.aooowwa..
-aawwkkwwkkwwooaaowwwwwa.
-aawwwwwwwwwwooooowwsooa.
-aaowwwwwwwwoooowwwsooa..
-aooosskkssoooowwwwoooa..
-.aaooskksooooowwwooaa...
-..aoaaaaaaaaaaaaaaoa....
-...aaaaaaaaaaaaaaaa.....
+...aaaaaaa....aaaaa.....
+..aaaaaaaaaa.aaaaaaa....
+.aaabbbbcaaaaaabbcaaaaa.
+aaabbbbbbccaaaaacdaaaaaa
+aabbbbbbbccabbaaaaaabbaa
+aabeebbeecdabbcccccbbcaa
+aabeebbeecdacbbbbbbccdaa
+aacbbceccddacdddddddddaa
+aaadccccddaaddaaaaaadfaa
+.aaafdfdfaaaaaaaaaaaaaaa
+..aaaaaaaaaaaaa....aaaa.
+...aaaaaaa..............

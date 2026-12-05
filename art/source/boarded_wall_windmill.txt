@@ -1,0 +1,46 @@
+# Parede rachada com tábua do moinho: só a bomba forte abre.
+paleta
+a #f3dfa6
+b #ddb277
+c #8b8aa8
+d #6d6a89
+e #1e181e
+f #7c7b99
+g #3a3750
+h #b9824e
+i #d6d8e6
+j #a26e45
+k #8a5a3c
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+ccccccccccddddceeccccccccccffffg
+cdddddddddddddceecffffffffffffdg
+cddddddddddddceecfffffffffffffdg
+cddddddddddddceecfffffffffffffdg
+cddddddddddddceecfffffffffffffdg
+cdddddddddddcceccfffffffffffffdg
+cddddddddddcceeccfffffffffffffdg
+dggggggggcceeceecddddddddddddddg
+gggggggcceegggceecgggggggggggggg
+ccceeeeeeeeeeeeeeeeeeeeeeeeeeccc
+dddeeeeeeeeeeeeeeeeeeeeeeeeeeddd
+dddeeebbbbbbbbbbbbbbbbbbbbbeeddd
+dddeebhifhhhhhhjhhhhhhhifhkeeddd
+dddeebhggjjjjjhkkhhhhhhgghkeeddd
+dddeebhifhhhhhhhhjjjjjjifhkeeddd
+dddeebhgghjjjjhhhhhhhhhgghkeeddd
+gggeekkkkkkkkkkkkkkkkkkkkkeeeggg
+gggeeeeeeeeeeeeeeeeeeeeeeeeeeggg
+ccceeeeeeeeeeeeeeeeeeeeeeeeeeddg
+cddddddddcceddgceecdddddddddddgg
+cdddddddceedddgceecdddddddddddgg
+cdddddddedddddggceccddddddddddgg
+cdddddddddddddggcceeccddddddddgg
+cdddddddddddddggcceeeeccddddddgg
+cdddddddddddddggceecddeeccddddgg
+dgggggggggggggggceecggggeegggggg
+gggggggggggggggceecggggggggggggg
+gggggggggggggggceecggggggggggggg
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee
+eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee

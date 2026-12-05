@@ -1,0 +1,47 @@
+# Face lateral da parede da mina. Os 24 pixels da direita são a face.
+paleta
+a #2a2329
+b #b9824e
+c #a26e45
+d #3b2530
+e #8a5a3c
+f #5c4232
+g #1e181e
+h #744c38
+i #ddb277
+j #a9aac2
+k #3a3750
+l #55526f
+pixels
+aaaaaaaabccdaaeffdaedddaeaaddfgg
+aaaaaaaabccdadfffdaaaaaehdaaadgg
+aaaaaaaabccdahfffdaeeaahhffeaagg
+aaaaaaaaddddadffdaehhdaehffffegg
+aaaaaaaaibcdafffdaefhdaeffdfffgg
+aaaaaaaaiccdadffdaehhdaaffffffgg
+aaaaadddbcedadfdaehhffdaedddddgg
+aaaaaaaabcedadddaehhffdaaaaaaagg
+aaaaaaaabcedaaaaahhffffdaeeeeegg
+aaaaaaaabjkdadeeaehfffdaehfhhfgg
+aaaaaaaabledahfdaeffffdaehhfffgg
+aaaaaaaabccdadfdaaffffdaehhfffgg
+aaaaaaaabcedafffdaedddaefhhfffgg
+aaaaaaaabcedaddfdaaaaaaahhffffgg
+aaaaaaaabcedafffdaeeeeeaehffffgg
+aaaaaaaabccdadffdaefhhdaafffffgg
+aaaaaaaabccdafffdaehhhfdaeffddgg
+aaaaaaaabccdadddaehhhffdaeddaagg
+aaaaaaaabccdaaaaaahhfffdaaaaeegg
+aaaaaaaaddddadeedaehffffdaeehhgg
+aaaaaaaaibcdahhfdaehffddaehhhfgg
+aaaaaaaaiccdadhhdaafdffdaehhffgg
+aaaaaaaabcedahhffdaeddddaehhffgg
+aaaaaaaabcedadhffdaeaaaaaehfffgg
+aaaaaaaabcedahfffdaaeeeeaehfffgg
+aaaaaaaabjkdadfffdaehhhdaaddffgg
+aaaaaaaablcdaaddfdaefhffdaaaddgg
+aaaaddaabcedadadfdaehhffdaeaaagg
+aaaaaaaabcedadaadaehhffdaehheegg
+aaaaaaaabcedaddaaaehhffdaeffffgg
+aaaaaaaabccdafdaeaehfffdaehfffgg
+aaaaaaaabccdadaedaaffdfdaadfffgg

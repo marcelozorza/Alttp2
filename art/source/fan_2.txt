@@ -1,0 +1,54 @@
+# Ventilador, quadro 2: pilar de pedra com a hélice de ferro na frente.
+# Ligado, alterna os dois quadros (o 2 é a hélice girada).
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #bfc0d4
+c #d6d8e6
+d #615e7c
+e #9a9ab5
+f #433f5a
+g #7c7b99
+h #a9aac2
+i #3a3750
+j #262335
+k #55526f
+l #b87a18
+m #f7c53a
+n #d99a1c
+pixels
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aabcccccccccccccccccccccccccaa
+aabbbbbbbbbbbbbbbbbbbbbbbbbdaa
+aabeeeeedddddddddddddeeeeeedaa
+aabeeeeedffffffffffffeeeeeedaa
+aabeeeeedffffffffffffeeeeeedaa
+aabeeeeedffffffffffffeeeeeedaa
+aabeeeeedffffffffffffeeeeeedaa
+aabeeeeeeeeeeeeeeeeeeeeeeeedaa
+aabeeeeeeeeeeeeeeeeeeeeeeeedaa
+aaffffffffffffffffffffffffffaa
+aaeeeeeeeeeeaaaaaaeeeeeeedddaa
+aaeegggggfaaccccccaafggggdddaa
+aaeegggggaccccccchhhaggggdddaa
+aaeeggggaiccjcchhkhhiagggdddaa
+aaeegggaccjjjchhkkjjggaggdddaa
+aafffffaccjjjchhkjjjggafffffaa
+aaeeeeacckkjjchkjjjjjkkaeeeeaa
+aaeeggacchkkjjlljcccckkagdddaa
+aaeeggacchhhklmnlhhhckkagdddaa
+aaeeggaccchhhlnllkhhhkkagdddaa
+aaeeggaccccccjlljjkkhkkagdddaa
+aaeeggachjjjjjkhcjjkkkkagdddaa
+aafffffahhjjjkhhcjjjkkafffffaa
+aaeeeeeahhjjkkhhcjjjkkaeeeeeaa
+aaeegggfaiggkhhccjkkiafggdddaa
+aaeegggfgaggkkkkkkkkagfggdddaa
+aaeegggfggaakkkkkkaaggfggdddaa
+aaeegggfggggaaaaaaggggfggdddaa
+aaffffffffffffffffffffffffffaa
+aaffffffffffffffffffffffffffaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.

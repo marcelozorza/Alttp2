@@ -1,0 +1,45 @@
+# Gelo eterno, o topo das casas com outra casa de gelo ao sul: gelo liso
+# azul quase preto, com brilho e veios claros, sem cristais.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+paleta
+a #27409a
+b #141a3c
+c #305cba
+d #1a2452
+e #203070
+f #7094c6
+g #cfe0f4
+h #9dbbe1
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acccdddddddddeeeddeddddddddddddb
+acddddddddddeeeddeddddddddddddbb
+acddfddddddeeeddeddddddddddddbbb
+addddffdddeeeddeddddddddddddbbbb
+addddddgfeeeddeddddddddddddbbbbb
+adddddddefeddeddddddddddddbbbbdb
+addddddeeefdeddddddddddddbbbbddb
+adddddeeedfeddddddddddddbbbbdddb
+addddeeeddefdddddddddddbbbbddddb
+adddeeeddeddddddddddddbbbbdddddb
+addeeeddeddddddddddddbbbbddddddb
+adeeeddeddddddddddddbbbbdddddddb
+aeeeddeddddddddddddbbbbddddddddb
+aeeddeddddddddddddbbbbdddddddddb
+aeddeddddddddddddbbbbddddddddddb
+addeddddddddddddbbbbddddddddddeb
+adeddddddddddddbbbfddddddddddeeb
+aeddddddddddddbbbbdfddddddddeeeb
+addddddddddddbbbbddfdddddddeeedb
+adddddddddddbbbbddddhfddddeeeddb
+addddddddddbbbbdddddddfddeeeddeb
+adddddddddbbbbdddddddddfeeeddedb
+addddddddbbbbddddddddddfeeddeddb
+adddddddbbbbddddddddddeeeddedddb
+addddddbbbbddddddddddeeeddeddddb
+adddddbbbbddddddddddeeeddedddddb
+addddbbbbddddddddddeeeddeddddddb
+adddbbbbddddddddddeeeddedddddddb
+addbbbbddddddddddeeeddeddddddddb
+adbbbbddddddddddeeeddedddddddddb
+abbbbddddddddddeeeddeddddddddddb

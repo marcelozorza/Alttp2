@@ -1,0 +1,39 @@
+# Corrente pendurada na face da parede do canil: a chapa presa na pedra,
+# elos de frente e de lado e a argola embaixo, com um ponto de ferrugem.
+# Desenhado à mão em tools/art/gba_itens.py (2026-12-04).
+paleta
+a #1e181e
+b #d6d8e6
+c #a9aac2
+d #7c7b99
+e #55526f
+f #c85a1e
+pixels
+..aaaaaa..
+..abccda..
+..addeea..
+..aaaaaa..
+.abcaacea.
+.acaceaea.
+.acaceaea.
+.adeaaeea.
+..aeeeea..
+...aaaa...
+...acea...
+...aaaa...
+..abbcda..
+.abcaacea.
+.acaceaea.
+.acaceaea.
+.adeaaeea.
+..aeeeea..
+...aaaa...
+...acea...
+..aaaaaa..
+.abbccdda.
+abcaaaadea
+aca....aea
+aca....aea
+adeaaaaafa
+.adeeeeeea
+..aaaaaa..

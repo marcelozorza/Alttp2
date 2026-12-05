@@ -1,0 +1,10 @@
+# Traço do lado da moldura do alvo da pedra, repetido pelo código
+# (girado nos lados de pé).
+# Gerado por tools/art/gba_efeitos.py (2026-12-05).
+paleta
+a #3b2530
+b #ddb277
+pixels
+aaaaaa..
+abbbba..
+aaaaaa..

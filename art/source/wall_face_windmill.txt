@@ -1,0 +1,45 @@
+# Face de frente da parede do moinho. Os 24 pixels de baixo são a face.
+paleta
+a #3a3750
+b #433f5a
+c #ddb277
+d #5c4232
+e #f3dfa6
+f #b9824e
+g #8b8aa8
+h #6d6a89
+i #7c7b99
+j #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cccdeecccccccccccccdeecccccccccc
+fffdcffffffffffffffdcfffffffffff
+fffdfffffffffffffffdffffffffffff
+dddddddddddddddddddddddddddddddd
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ghhhhhhhhhhhhhahghihihihihihihhh
+ghhhhhhhhhhhhhaagiiiiiiiiiiiiiha
+ghhhhhhhhhhhhhaagiiiiiiiiiiiiiha
+ghhhhhhhhhhhhhaagiiiiiiiiiiiiiha
+ghhhhhhhhhhhhhaagiiiiiiiiiiiiiha
+ghhhhhhhhhhhhhaagiiiiiiiiiiiiiha
+haaaaaaaaaaaaaaaihhhhhhhhhhhhhha
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+ggggghhagggggggggghhhhhagggggggg
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+hhhhhhaaghhhhhhhhhhhhhaaghhhhhhh
+aaaaaaaahaaaaaaaaaaaaaaahaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj
+jjjjjjjjjjjjjjjjjjjjjjjjjjjjjjjj

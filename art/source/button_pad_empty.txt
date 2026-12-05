@@ -1,7 +1,45 @@
-# Botão apagado do HUD: a ferramenta ainda não foi encontrada.
+# Botão apagado do HUD: a ferramenta ainda não foi encontrada. Mesmo
+# disco do button_pad, em tons mais escuros.
+# Gerado por tools/art/scene_objects.py (redesenho de 2026-12-04).
+# Contorno de fora engrossado por tools/art/thicken.py.
 paleta
-o #0e0b0d
-e #262335
-f #1e181e
-d #0e0b0d
-usa button_pad
+a #1e181e
+b #2f2c42
+c #262335
+d #3a3750
+e #433f5a
+f #0e0b0d
+g #1b1926
+pixels
+...........aaaaaaaaaa...........
+........aaaaaaaaaaaaaaa.........
+.......aaaaabbbbbbbcaaaaa.......
+.....aaaabbbddddddbbbbaaaa......
+....aaaabddedbbbbbbddbbcaaa.....
+...aaabbdeebbffffffbbbbbbaaa....
+...aabbdeeffffffffffffbbbbaaa...
+..aaabdebfffggggggggfffbbbcaaa..
+.aaabddeffggggggggggggffbbbcaa..
+.aabddeffggggggggggggggffbbbaaa.
+.aabdbefggggggggggggggggffbbcaa.
+aaabdbfggggggggggggggggggfbbcaaa
+aabddbfggggggggggggggggggfbbbcaa
+aabdbfggggggggggggggggggggfbbcaa
+aabdbfggggggggggggggggggggfbbcaa
+aabdbfggggggggggggggggggggfbbcaa
+aabdbfggggggggggggggggggggfbbcaa
+aabdbfggggggggggggggggggggfbbcaa
+aabbbfggggggggggggggggggggfbbcaa
+aacbdbggggggggggggggggggggbbccaa
+aaabdbggggggggggggggggggggbbcaaa
+.aabbbfggggggggggggggggggfbbcaa.
+.aaabbbfggggggggggggggggfbbcaaa.
+..aacbbbggggggggggggggggbbccaa..
+..aaabbbbggggggggggggggbbbcaaa..
+...aaabbbbfggggggggggfbbbcaaa...
+....aaacbbbbbggggggbbbbccaaa....
+.....aaacbbbbbbbbbbbbbccaaa.....
+......aaaaccbbbbbbbcccaaaa......
+.......aaaaaccccccccaaaaa.......
+.........aaaaaaaaaaaaaa.........
+...........aaaaaaaaaa...........

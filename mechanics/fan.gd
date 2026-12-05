@@ -3,12 +3,29 @@ extends StaticBody2D
 ## Ventilador: um pilar que sopra sem parar numa direção fixa
 ## (mechanics/wind.gd). Não fere nem morre. O vento empurra o personagem e
 ## carrega a bomba solta no chão até onde não se chega a pé. Só sopra com o
-## personagem na sala (set_active). Arte provisória.
+## personagem na sala (set_active).
+##
+## Arte de tools/art/gba_mecanismos.py: um pilar de pedra com a hélice de
+## ferro na frente, que gira ligado, e a seta de bronze no alto apontando
+## para onde ele sopra.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
 const SIZE := Vector2(24.0, 16.0)
-const BODY_COLOR := Color(0.55, 0.75, 0.85)
+const FRAMES: Array[Texture2D] = [
+	preload("res://art/fan_1.svg"),
+	preload("res://art/fan_2.svg"),
+]
+const ARROWS := {
+	Vector2i.RIGHT: preload("res://art/fan_arrow_right.svg"),
+	Vector2i.LEFT: preload("res://art/fan_arrow_left.svg"),
+	Vector2i.UP: preload("res://art/fan_arrow_up.svg"),
+	Vector2i.DOWN: preload("res://art/fan_arrow_down.svg"),
+}
+## Ticks de cada quadro da hélice girando.
+const SPIN_TICKS := 3
+## Centro da placa da seta no alto do pilar, a partir da origem.
+const ARROW_CENTER := Vector2(0.0, -27.5)
 
 var direction := Vector2.RIGHT
 
@@ -39,9 +56,12 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2(0.0, -2.0), 28.0)
-	draw_rect(Rect2(-14.0, -30.0, 28.0, 30.0), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(-12.0, -28.0, 24.0, 26.0), BODY_COLOR)
-	var center := Vector2(0.0, -15.0)
-	draw_line(center, center + direction * 10.0, DoorArt.OUTLINE_COLOR, 4.0)
+	var frame := 0
+	if _active:
+		frame = posmod(floori(float(Clock.tick) / SPIN_TICKS), 2)
+	draw_texture(FRAMES[frame], Vector2(-15.0, -34.0))
+	var arrow: Texture2D = ARROWS.get(Vector2i(direction.round()), null)
+	if arrow:
+		draw_texture(arrow, (ARROW_CENTER - arrow.get_size() / 2.0).round())
 	if _active:
 		Wind.draw(self, direction)

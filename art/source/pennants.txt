@@ -1,0 +1,37 @@
+# Bandeirolas da torre suspensa, penduradas na face da parede. A corda
+# chega às duas bordas na mesma altura, para emendar com a vizinha.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+paleta
+a #1e181e
+b #a9aac2
+c #b9824e
+d #ddb277
+e #8a5a3c
+f #27409a
+g #6cc3f2
+h #ffffff
+i #3b7bdc
+j #9a9ab5
+k #9c2338
+l #d6d8e6
+m #f0705c
+n #d83a3f
+pixels
+a..............................a
+ba............................ab
+cdaa........................aacd
+eedcaaa..................aaaddee
+aaeeddcaaaa..........aaaaddceeaa
+..aaeeeddcdaaaaaaaaaacddceeeaa..
+.affffffeeedcddcddcddeeeffffffa.
+.aghiiffajjjjjjeekkkkkkaghiiffa.
+.aggiiffahllljjaamhnnkkaggiiffa.
+..agiifaahhlljjaammnnkkaagiifa..
+..agiifa.ahllja..amnnka.agiifa..
+..agiifa.ahllja..amnnka.agiifa..
+...aiia..ahllja..amnnka..aiia...
+...aiia...alla....anna...aiia...
+...aiia...alla....anna...aiia...
+....aa....alla....anna....aa....
+...........aa......aa...........
+................................

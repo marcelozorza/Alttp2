@@ -1,0 +1,41 @@
+# Gelo liso do chão, que emenda em 32 px: reflexo em diagonal e riscos
+# de luz, sem cristais.
+# Gerado por tools/art/gba_mecanismos.py (2026-12-05).
+paleta
+a #c6efff
+b #6cc3f2
+c #52a0e8
+d #ffffff
+pixels
+aaabbabbbbbbbbbbbbbbbbbbbbbbbbba
+aabbabbbbbbbbbbbbbbbbbbbbbbbbbaa
+abbabbbbbbbbbbbbbbbbbbbbbbbbbaaa
+bbabcbbbbbbbbbbbbbbbbbbbbbbbaaaa
+babbbcbbbbbbbbbbbbbbbbbbbbbadaab
+abbbbbcbbbbbbbbbbbbbbbbbbbadaabb
+bbbbbbbcbbbbbbbbbbbbbbbbbadaabba
+bbbbbbbbbbbbbbbbbbbbbbbbaaaabbab
+bbbbbbbbbbbbbbbbbbbbbbbaaaabbabb
+bbbbbbbbbbbbbbbbbbbbbbaaaabbabbb
+bbbbbbbbbbbbbbbbbbbbbaaaaababbbb
+bbbbbbbbbbbbbbbbbbbbaaaaababbbbb
+bbbbbbbbbbbbbbbbbbbaaaaababbbbbb
+bbbbbbbbbbbbbbbbbbaaaabbabbbbbbb
+bbbbbbbbbbbbbbbbbaaaabbabbbbbbbb
+bbbbbbbbbbbbbbbbaaaabbabbbbbbbbb
+bbbbbbbbbbbbbbbaaaabbabbbbbbbbbb
+bbbbbbbbbbbbbbaaaabbabbbbbbbbbbb
+bbbbbbbbbbbbbadaabbabbbbbbbbbbbb
+bbbbbbbbbbbbaaaabbabbbbbbbbbbbbb
+bbbbbbbbbbbaaaabbabbbbbbbbbbbbbb
+bbbbbbbbbdaaaabbabcbbbbbbbbbbbbb
+bbbbbbbbaaaaabbabbbcbbbbbbbbbbbb
+bbbbbbbaaaaabbabbbbbcbbbbbbbbbbb
+bbbbbbaaaaabbabbbbbbbcbbbbbbbbbb
+bbbbbaaaaabbabbbbbbbbbcbbbbbbbbb
+bbbbaaaaabbabbbbbbbbbbbbbbbbbbbb
+bbbbaaaabbabbbbbbbbbbbbbbbbbbbbb
+bbbaaaabbabbbbbbbbbbbbbbbbbbbbbb
+bbaaaabbabbbbbbbbbbbbbbbbbbbbbbb
+baaaabbabbbbbbbbbbbbbbbbbbbbbbbb
+aaaabbabbbbbbbbbbbbbbbbbbbbbbbbb

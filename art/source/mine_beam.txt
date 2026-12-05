@@ -1,0 +1,54 @@
+# Escoramento de madeira na face da parede da mina. tools/art/mine.py.
+paleta
+a #1e181e
+b #ddb277
+c #b9824e
+d #8a5a3c
+e #d6d8e6
+f #7c7b99
+g #744c38
+h #55526f
+i #3a3750
+j #5c4232
+k #a26e45
+pixels
+.aaaaaaaaaaaaaaaaaaaaaaaaaaaa.
+abbbbbbbbbbbbbbbbbbbbbbbbbbbba
+acccccccccccccccccccccccccccca
+acddefddggdddddddddddddddefdga
+acddhidddddddddddggggddddhidga
+acddddddddddddddddddddddddddga
+agggggggggggggggggggggggggggga
+ajjjjjjjjjjjjjjjjjjjjjjjjjjjja
+.ackddgjjjjjaaaaaajjjjckddgja.
+.ackddgjddca......acggckddgja.
+.ackddgjdca........acgckddgja.
+.ackddgjca..........acckddgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackgdgja............ackgdgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackddgja............ackddgja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackdggja............ackdggja.
+.ackddgja............ackddgja.
+.agggggga............agggggga.
+.ajjjjjja............ajjjjjja.
+.ajjjjjja............ajjjjjja.
+..aaaaaa..............aaaaaa..

@@ -1,0 +1,46 @@
+# Face de frente da parede da torre suspensa. Os 24 pixels de baixo são a face.
+paleta
+a #1a2452
+b #203070
+c #c6efff
+d #27409a
+e #ffffff
+f #6cc3f2
+g #7c7b99
+h #a9aac2
+i #8b8aa8
+j #9a9ab5
+k #1e181e
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaabbaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaabbbaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+cccdeecccccccccccccdeecccccccccc
+fffdcffffffffffffffdcfffffffffff
+fffdfffffffffffffffdffffffffffff
+dddddddddddddddddddddddddddddddd
+gggggggggggggggggggggggggggggggg
+hiiiiiiiiiiiiigihijijijijijijiii
+hiiiiiiiiiiiiigghjjjjjjjjjjjjjig
+hiiiiiiiiiiiiigghjjjjjjjjjjjjjig
+hiiiiiiiiiiiiigghjjjjjjjjjjjjjig
+hiiiiiiiiiiiiigghjjjjjjjjjjjjjig
+hiiiiiiiiiiiiigghjjjjjjjjjjjjjig
+igggggggggggggggjiiiiiiiiiiiiiig
+gggggggggggggggggggggggggggggggg
+hhhhhiighhhhhhhhhhiiiiighhhhhhhh
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+iiiiiigghiiiiiiiiiiiiigghiiiiiii
+ggggggggigggggggggggggggiggggggg
+gggggggggggggggggggggggggggggggg
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

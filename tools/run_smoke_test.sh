@@ -47,4 +47,22 @@ if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 
 	echo "FALHOU: o teste dos mecanismos acusou erro"
 	exit 1
 fi
+# Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
+# bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
+# a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
+# O último é o piloto automático (tools/route_test.gd), que joga as dungeons 1
+# a 8 de baú em baú até o chefe, pelos botões. Depois dele, o teste do jogo
+# inteiro (tools/full_run_test.gd), do Novo jogo à tela de vitória, andando
+# pelo mundo até cada entrada.
+# Cada um termina com uma linha "NOME: N conferências, 0 falhas".
+for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA mine:MINA keep:CASTELO route:ROTA full_run:INTEIRO; do
+	SCENE="${TEST%%:*}"
+	NAME="${TEST##*:}"
+	OUT="$(mktemp)"
+	"$GODOT" --headless --fixed-fps 60 --path . "res://tools/${SCENE}_test.tscn" 2>&1 | tee "$OUT"
+	if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$OUT" || ! grep -q "^${NAME}: .* 0 falhas" "$OUT"; then
+		echo "FALHOU: o teste ${SCENE}_test acusou erro"
+		exit 1
+	fi
+done
 echo "Teste de fumaça sem erros."

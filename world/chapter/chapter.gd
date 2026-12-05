@@ -61,14 +61,28 @@ const OBSTACLE_SCENES := {
 	ChapterMap.Block.BARRIER_ALT: MECH_DOOR_SCENE,
 	ChapterMap.Block.TORCH_DOOR: MECH_DOOR_SCENE,
 	ChapterMap.Block.TIMED_GATE: MECH_DOOR_SCENE,
+	ChapterMap.Block.EYE_DOOR: MECH_DOOR_SCENE,
+	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.tscn"),
+	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR_SCENE,
+	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.tscn"),
+	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.tscn"),
 }
 const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
 const FLOOR_SWITCH_SCENE := preload("res://objects/floor_switch.tscn")
 const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
+const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
-## arredondado para cima (pedido de Marcelo em 2026-11-13).
-const DAMAGE_SCALE := {2: 1.5, 3: 2.0}
+## arredondado para cima (pedido de Marcelo em 2026-11-13). Das dungeons 4 a 8
+## (balanceamento de 2026-12-04): 2,5 no canil e no moinho, 3 na torre
+## suspensa, na mina e no castelo final. A vida máxima bate no teto de 24
+## pontos já na dungeon 3, então a escala não pode crescer meio ponto por
+## dungeon, como na proposta anterior (até 4,5): com 3, um golpe de 1 ponto
+## tira 3 e o Giorgino aguenta 7; com 4,5, tirava 5 e ele aguentava 4, e um
+## golpe de 2 pontos o derrubava no terceiro. A dificuldade do fim do jogo
+## vem dos chefes e das salas, não do dano. A tabela está em docs/design.md
+## (Balanceamento das dungeons 4 a 8). A queda no buraco não usa a escala.
+const DAMAGE_SCALE := {2: 1.5, 3: 2.0, 4: 2.5, 5: 2.5, 6: 3.0, 7: 3.0, 8: 3.0}
 
 ## Chance, em cem, de um inimigo morto deixar um ossinho que recupera vida
 ## (pedido de Marcelo em 2026-11-07, para a morte não ficar dura demais). É
@@ -76,7 +90,8 @@ const DAMAGE_SCALE := {2: 1.5, 3: 2.0}
 ## demorar, como ele pediu ao jogar. Zero desliga.
 @export_range(0, 100, 1) var bone_drop_chance := 30
 ## Com esta vida ou menos, todo inimigo morto deixa um ossinho (pedido dele em
-## 2026-11-07).
+## 2026-11-07). Desde 2026-12-04 vale também o dano de um golpe de 2 pontos
+## na escala da dungeon, se for maior: à beira de cair, sempre há ossinho.
 @export_range(0, 40, 1) var bone_drop_sure_health := 3
 
 ## Ticks de jogo desde o início do capítulo, para o cronômetro.
@@ -99,6 +114,8 @@ var _obstacle_by_slot := {}
 ## o bloqueio de cada casa.
 var _obstacle_by_cell := {}
 var _builder: MechanismBuilder
+## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
+var _holes: HoleField
 
 @onready var _map_view: MapView = $MapView
 @onready var _walls: StaticBody2D = $Walls
@@ -125,6 +142,9 @@ func _ready() -> void:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
 	_map_view.refresh()
 	MapWalls.build(map, _walls)
+	_holes = HoleField.build(map, rooms)
+	if _holes:
+		_switches.add_child(_holes)
 	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
 	if _keeps_progress():
@@ -136,7 +156,15 @@ func _ready() -> void:
 		var tools := 0
 		for id: int in data.starting_tools:
 			tools |= Item.bit(id)
-		_player.restore(tools, _player.max_health)
+		# No treino, a vida com que se chega ao capítulo no jogo linear: a do
+		# começo e os corações dos capítulos anteriores, até o teto. Até
+		# 2026-12-04 todo capítulo começava com 6 pontos, e o castelo final
+		# caía em dois golpes.
+		var hearts := ChapterData.hearts_before(data.number)
+		var health := mini(
+			_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap
+		)
+		_player.restore(tools, health)
 	if _keeps_dungeon():
 		DungeonState.apply(self, Progress.dungeon_state(data.number))
 	_player.invulnerable = data.no_damage
@@ -336,11 +364,17 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		plate.position = center
 		plate.text = data.messages.get(cell, "")
 		_switches.add_child(plate)
+	elif character == MapLegend.STAKE:
+		var stake := STAKE_SCENE.instantiate() as Node2D
+		stake.position = center + Stake.BASE_OFFSET
+		_objects.add_child(stake)
 	elif character == MapLegend.FLOOR_SWITCH:
 		var switch := FLOOR_SWITCH_SCENE.instantiate() as FloorSwitch
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
+	elif character == MapLegend.HOLE or character == MapLegend.ABYSS:
+		pass
 	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
@@ -353,6 +387,8 @@ func _add_boss(scene: PackedScene, cell: Vector2i) -> void:
 	boss.arena = rooms.interior(room)
 	boss.defeated.connect(_on_boss_defeated.bind(room))
 	_objects.add_child(boss)
+	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
+	boss.collision_mask |= Layers.HOLE
 	boss.set_active(false)
 	rooms.register(boss, cell)
 
@@ -450,17 +486,28 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	mechanisms.enemy_died(room)
 	if rooms.mark_cleared_by(enemy):
 		mechanisms.room_cleared(room)
-	if not _drops_bone():
+	if enemy.fell_in_hole or not _drops_bone():
 		return
 	var bone := BONE_DROP_SCENE.instantiate() as BoneDrop
 	bone.position = enemy.global_position
+	# O ossinho cura na escala de dano da dungeon (2026-12-04): sempre o
+	# mesmo que um golpe de 2 pontos tira. Com 2 pontos fixos, no fim do jogo
+	# ele não pagava nem um golpe de 1 ponto.
+	if _player:
+		bone.heal_amount = ceili(bone.heal_amount * _player.damage_scale)
 	_floor_effects.add_child(bone)
 
 
 func _drops_bone() -> bool:
-	if _player and _player.health <= bone_drop_sure_health:
+	if _player and _player.health <= _bone_sure_health():
 		return true
 	return randi_range(1, 100) <= bone_drop_chance
+
+
+## Vida abaixo da qual todo inimigo morto deixa ossinho: bone_drop_sure_health
+## ou um golpe de 2 pontos na escala da dungeon, o que for maior.
+func _bone_sure_health() -> int:
+	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
 func _spawn_relic(room: Rect2i) -> void:

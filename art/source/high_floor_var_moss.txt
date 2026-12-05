@@ -1,0 +1,43 @@
+# Chão alto das ruínas, variação rara no lugar do tile comum (sorteada por casa em world/map_view.gd).
+paleta
+a #e8c98e
+b #b9824e
+c #ddb277
+d #cfa268
+e #59b84c
+f #2f8a45
+g #27703f
+h #36472c
+pixels
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab
+acacacacacacacacacacacacacacacdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccddccccccddb
+acccccccccccccccccccccacccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+accccccccccccccccccccccccbbaccdb
+aaccccccccccccccccccccbbbacccddb
+accccccccccccccecfccbbacccccccdb
+aaccccccccccccegfgcbaccccccccddb
+acccccccccccchggghbaccccccccccdb
+aacccccccccccccccbaccccccccccddb
+acccccccccbbbaccbaccccccccccccdb
+aacccccccbaccbbbaccccccccccccddb
+accccccbbaccccccccccccccccccccdb
+aaccccbacccccccccccccccccccccddb
+accccbacccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acccccccccccccccccccccccccccccdb
+aacccccccccccccccccccccccccccddb
+acdcdcdcdcdcdcdcdcdcdcdcdcdcdcdb
+addddddddddddddddddddddddddddddb
+bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

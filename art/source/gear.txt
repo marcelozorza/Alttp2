@@ -1,0 +1,42 @@
+# Engrenagem de madeira na face da parede do moinho.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #ddb277
+c #b9824e
+d #a26e45
+e #8a5a3c
+f #a9aac2
+g #744c38
+h #d6d8e6
+i #7c7b99
+j #262335
+k #0e0b0d
+l #55526f
+m #3a3750
+pixels
+..........aaaa..........
+.........aaaaaa.........
+.....aaa.aabbaa.aaa.....
+....aaaaaaabbaaaaaaa....
+...aaabaaaabbaaaacaaa...
+..aaabbabbbbbbbcaccaaa..
+..aabbbbbcccccccccccaa..
+..aaaabbdeeeeeedccaaaa..
+...aabbdeddffddedcgaa...
+.aaaabdedhfffihdgdgaaaa.
+aaaaabgegffffiiggggaaaaa
+aabbbbcefffjklllgcggggaa
+aabbbbdefffkklllgdggggaa
+aaaaabdediilllldgdgaaaaa
+.aaaabdedhilllmdgdgaaaa.
+...aaccgeggllggggggaa...
+..aaaacccggggggcggaaaa..
+..aacccccddddddgggggaa..
+..aaaccaggggggggaggaaa..
+...aaacaaaaggaaaagaaa...
+....aaaaaaaggaaaaaaa....
+.....aaa.aaggaa.aaa.....
+.........aaaaaa.........
+..........aaaa..........

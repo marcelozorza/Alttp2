@@ -1,0 +1,49 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://enemies/guard_dog.gd" id="1_script"]
+[ext_resource type="Script" path="res://enemies/boss_frames.gd" id="2_frames"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_walk.svg" id="10_walk"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_walk_step.svg" id="11_walk_step"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_slam_windup.svg" id="12_slam_windup"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_slam.svg" id="13_slam"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge_windup.svg" id="14_charge_windup"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge.svg" id="15_charge"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge_step.svg" id="16_charge_step"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_recover.svg" id="17_recover"]
+
+[sub_resource type="Resource" id="BossFrames_core"]
+script = ExtResource("2_frames")
+walk_frames = Array[Texture2D]([ExtResource("10_walk"), ExtResource("11_walk_step")])
+slam_windup_frame = ExtResource("12_slam_windup")
+slam_frame = ExtResource("13_slam")
+charge_windup_frame = ExtResource("14_charge_windup")
+charge_frames = Array[Texture2D]([ExtResource("15_charge"), ExtResource("16_charge_step")])
+recover_frame = ExtResource("17_recover")
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
+size = Vector2(52, 22)
+
+[node name="GuardDog" type="CharacterBody2D"]
+motion_mode = 1
+script = ExtResource("1_script")
+mass = 10.0
+restitution = 0.2
+friction = 1800.0
+max_health = 15
+sword_factor = 1
+fire_factor = 0
+strong_fire_factor = 0
+blast_factor = 1
+core_frames = SubResource("BossFrames_core")
+shell_frames = SubResource("BossFrames_core")
+wake_time = 1.2
+walk_speed = 70.0
+approach_time = 0.6
+charge_windup_time = 0.75
+charge_speed = 380.0
+charge_time = 2.5
+charge_damage = 2
+
+[node name="Base" type="CollisionShape2D" parent="."]
+position = Vector2(0, -11)
+shape = SubResource("RectangleShape2D_base")

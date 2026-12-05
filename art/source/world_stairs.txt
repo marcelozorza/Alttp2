@@ -1,0 +1,71 @@
+# Escada de pedra que sobe o barranco.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #d6d8e6
+b #b9824e
+c #2f8a45
+d #ddb277
+e #5c4232
+f #8a5a3c
+g #59b84c
+h #f3dfa6
+i #dff29a
+j #3b2530
+k #3a3750
+l #55526f
+m #a9aac2
+n #1f5a3a
+o #8b8aa8
+p #7c7b99
+pixels
+...abb......................bc..
+....dbe....................bbd..
+....cfe....................fbc..
+...cdfe....................fdgc.
+...cbfe....................fbd..
+...cbbe....................fbch.
+...hcdf....................fbg..
+....cdba..................fbdi..
+....adbf..................fbc...
+....icbeaaaaaaaaaaaaaaaaaaebc...
+....cbbjfhhhhhhhhhhhhhhhhfebch..
+....cdfjedhhfhhhhhhhhhehheebch..
+....cbfeeeeeeeeeeeeeeeeeeeefdc..
+...cdbejkkleeeeeeeeeeeeeekefdgh.
+...adbejeeeeeeeeeeeeeeeeeeeedd..
+...cdbeeedddhhhhhhhhhhhhheefdca.
+....ddejehhdhhhhhemhhhhhheebdc..
+....idbeeeeeeeeeeeeeeeeeeeebda..
+.....cbjkkeeeeeeeeeeeeeekkedc...
+.....cdeedddddhhhhhhhhdddeedi...
+....acdeeddhdhdhhhhhhhehdeebc...
+.....cbjeeeeeeeeeeeeeeeeeeebc...
+....hcbekeeleeeeeeeeeellelebc...
+....bdbeklleeeeeeeeeeeeelkebd...
+....bdbeeddhhhhhhhhfhhhhdeebd...
+..a.cdfefdhhhhhhhhmmaaahheebda..
+...ndbfjeeeeeeeeeeeeeeeeelebcc..
+...cbbejlleeellleeelllllllefdc..
+..acbbejeeeeeeeeeeeeeeeeeeeebgh.
+...cbbejedhhhhdhhhhhhhhddeefbch.
+...cbbfeedhhhdehdhhhhhhhdeebbd..
+...gddfjeeeeeeleeeeeeeeeelebbd..
+...ccdbjkklklllllleeeeekkkebdhn.
+....cdbjeeeeeeeeeeeeeeeeeeebdn..
+....ddbeehhhdhhdddddddhhdeebbnea
+....cdbeehhhhhhhhehhhehhheebcame
+....cdbeleeeeeeeeeeeeleeeledcadm
+....adbeklellllllllekkkkkkeddaee
+..adadbeedddddddddhhdddddeedc...
+..amhdfeedddddddhhhhhddddeedd...
+...hnbfjedmedaaaaaafmammdeedd...
+....cbejleeeeeeeeeeeeeeeeeefc...
+....bbejkkeleeeeeeeeeeellljfbhh.
+...bfbejemddddddddddddddfeeefec.
+...fbfejeddddhdhhhddhddddeeefem.
+.aeefbfjeeeeeeeeeeeeeeeeeejebeo.
+aibdebejlllleeleeeeeeelllljefedh
+agceefeeeeeeeeeeeffffeeeeejefecn
+.nnddee....................eehhh
+..pmea.......................lmo
+...mm.........................ma

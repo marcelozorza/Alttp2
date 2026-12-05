@@ -14,6 +14,9 @@ extends Node2D
 ##
 ## A pedra do atirador (enemies/rock.tscn) é a mesma cena com outros valores:
 ## cai numa casa só, causa dano em vez de travar a espada e tem a cor da pedra.
+## Sem a gosma, a área e o estouro são os desenhos de terra de
+## tools/art/gba_efeitos.py (rock_target_*, rock_burst_*); a cor só pinta o
+## quadrado do projétil quando não há desenho.
 
 ## Tamanho do desenho da granada, em pixels.
 const BALL_SIZE := Vector2(12.0, 12.0)
@@ -41,6 +44,20 @@ const GOO_SPLASH_TICKS := 4
 ## de sumir aos poucos.
 const GOO_PUDDLE_TICKS := 90
 const GOO_FADE_TICKS := 30
+## Peças da área sem a gosma: o canto da moldura (girado nos quatro cantos), o
+## traço dos lados, os pontos do fundo e o xadrez do quadrado que cresce, os
+## três últimos repetidos em pixel inteiro.
+const TARGET_CORNER := preload("res://art/rock_target_corner.svg")
+const TARGET_EDGE := preload("res://art/rock_target_edge.svg")
+const TARGET_DOTS := preload("res://art/rock_target_dots.svg")
+const TARGET_FILL := preload("res://art/rock_target_fill.svg")
+## Passo do traço dos lados, em pixels: a largura de TARGET_EDGE e do canto.
+const TARGET_STEP := 8
+const ROCK_BURST: Array[Texture2D] = [
+	preload("res://art/rock_burst_1.svg"),
+	preload("res://art/rock_burst_2.svg"),
+	preload("res://art/rock_burst_3.svg"),
+]
 
 ## Segundos no ar, da mão até o chão. É o tempo para sair da área.
 @export_range(0.1, 2.0, 0.05) var flight_time := 0.7
@@ -72,6 +89,9 @@ func _ready() -> void:
 	_ball.color = color
 	if _blob:
 		_ball.visible = false
+	else:
+		# Os pontos e o xadrez da área se repetem a partir do canto da área.
+		texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	if ball_texture:
 		_ball.visible = false
 		_art = Sprite2D.new()
@@ -165,23 +185,55 @@ func _burst() -> void:
 			player.take_hit(damage, direction)
 
 
-## Visual provisório: a área no chão com borda, o quadrado que cresce do centro
-## até a borda durante o voo e a sombra da granada. No estouro, a área toda
-## brilha e some.
+## A área no chão com a moldura tracejada e os pontos, o quadrado que cresce do
+## centro até a borda durante o voo e a sombra da granada. No estouro, a terra
+## espirra em três quadros e some.
 func _draw() -> void:
 	if _blob:
 		_draw_goo()
 		return
 	var area := _area()
 	if _burst_tick >= 0:
-		var fade := 1.0 - float(Clock.tick - _burst_tick) / BURST_TICKS
-		draw_rect(area, Color(color, 0.7 * fade))
+		var elapsed := Clock.tick - _burst_tick
+		var fade := 1.0 - float(elapsed) / BURST_TICKS
+		var frame := mini(elapsed * ROCK_BURST.size() / BURST_TICKS, ROCK_BURST.size() - 1)
+		var tint := Color(1.0, 1.0, 1.0, minf(1.0, 2.0 * fade))
+		draw_texture_rect(ROCK_BURST[frame], area, false, tint)
 		return
-	draw_rect(area, Color(color, 0.12))
-	draw_rect(area.grow(-1.0), Color(color, 0.8), false, 2.0)
-	var filled := area.size * _progress()
-	draw_rect(Rect2(-filled / 2.0, filled), Color(color, 0.2))
-	draw_rect(Rect2(_ground_offset() - Vector2(6.0, 2.0), Vector2(12.0, 4.0)), SHADOW_COLOR)
+	_draw_tiled(TARGET_DOTS, area, area, 0.7)
+	# O quadrado cresce em passos de 2 pixels, para ficar sempre centrado.
+	var side := floorf(area.size.x * _progress() / 2.0) * 2.0
+	_draw_tiled(TARGET_FILL, Rect2(-Vector2(side, side) / 2.0, Vector2(side, side)), area, 0.8)
+	_draw_target_frame(area)
+	GroundShadow.draw(self, _ground_offset(), BALL_SIZE.x)
+
+
+## Repete a textura dentro de rect, com o desenho preso ao canto de area para
+## não tremer quando rect cresce.
+func _draw_tiled(texture: Texture2D, rect: Rect2, area: Rect2, alpha: float) -> void:
+	if rect.size.x <= 0.0:
+		return
+	var source := Rect2(rect.position - area.position, rect.size)
+	draw_texture_rect_region(texture, rect, source, Color(1.0, 1.0, 1.0, alpha))
+
+
+## Moldura da área: em cada canto, girado de um quarto de volta, o canto e os
+## traços do lado que sai dele, para a moldura servir a qualquer tamanho.
+func _draw_target_frame(area: Rect2) -> void:
+	var corners: Array[Vector2] = [
+		area.position,
+		Vector2(area.end.x, area.position.y),
+		area.end,
+		Vector2(area.position.x, area.end.y),
+	]
+	for i: int in corners.size():
+		draw_set_transform(corners[i], i * PI / 2.0)
+		draw_texture(TARGET_CORNER, Vector2.ZERO)
+		var x := TARGET_STEP
+		while x < int(area.size.x) - TARGET_STEP:
+			draw_texture(TARGET_EDGE, Vector2(x, 0.0))
+			x += TARGET_STEP
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Gosma: antes do estouro, a borda pontilhada da poça, a poça crescendo

@@ -26,6 +26,12 @@ const SOUNDS := {
 	&"jump_strong": [-5.0, 0.03],
 	&"land": [-12.0, 0.08],
 	&"ledge_drop": [-12.0, 0.05],
+	&"fall": [-8.0, 0.0],
+	# Orelhas de voo
+	&"ears_flap": [-10.0, 0.03],
+	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
+	&"ears_ready": [-18.0, 0.0],
+	&"ears_miss": [-8.0, 0.0],
 	# Espada
 	&"sword_swing": [-14.0, 0.06],
 	# O golpe carregado é o mesmo som da estocada, mais grave e 30% mais alto
@@ -41,6 +47,15 @@ const SOUNDS := {
 	&"fire_hit": [-10.0, 0.06],
 	&"bomb_place": [-8.0, 0.04],
 	&"explosion": [-2.0, 0.05],
+	# Ventarola: o chiado do sopro e o fogo que ela apaga.
+	&"fan_blow": [-12.0, 0.06],
+	&"fire_out": [-6.0, 0.04],
+	# Coleira de fusão: a bazuca, a explosão dela, o lança-chamas e o voo
+	# planado.
+	&"bazooka_shot": [-6.0, 0.04],
+	&"big_explosion": [0.0, 0.03],
+	&"flamethrower": [-8.0, 0.05],
+	&"glide": [-8.0, 0.03],
 	# Baús, chaves e portas
 	&"chest_open": [-6.0, 0.03],
 	&"item_tool": [-4.0, 0.0],

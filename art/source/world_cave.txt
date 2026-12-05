@@ -1,0 +1,146 @@
+# Paredão de pedras com a boca da caverna de teste.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #1f5a3a
+b #2f8a45
+c #59b84c
+d #ffffff
+e #a9aac2
+f #d6d8e6
+g #b9824e
+h #a4dc5a
+i #ddb277
+j #f7c53a
+k #f3dfa6
+l #8b8aa8
+m #12332f
+n #262335
+o #55526f
+p #3a3750
+q #dff29a
+r #5c4232
+s #7c7b99
+t #3b2530
+u #8a5a3c
+v #1b1926
+w #1e181e
+pixels
+................................................................................................................................a................................................................................................
+.................................................................................................a.........................ab..bcd...............................................................................................
+................................................................................................bcb.dca.a.bcb....b........abca.bca...............................................................................................
+.............................................................................................bbdbcb.bcaacbcccbbbbcabbebbabbbcbabbaabb............................................................................................
+.................................................................................abbbbbabcbcabcbcbcbbcbbcccccccccccbcbccbcbbcccbbcccabcbcbebbbbbd................................................................................
+............................................................................abbcaacccccbccccccccccccccccccccccccccccccccccccccccccccbcccccbcbccbbacbbf...........................................................................
+........................................................................bbbacbccbccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbccbbbbbf.......................................................................
+...................................................................bfaabbccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccccccccccccccccccccccbcbaa.a..................................................................
+................................................................bebcabbcccccccccccccccccccccccccggccccccccccbhccccccccccccccccccccccccccccccccccccccccccccccbacabb...............................................................
+..........................................................bcbabbccbcbccccccccccccccccccccccccccccbbcccccccccccccccccccccccccccccccccccbcchcccccccccccccccccccccbccbbabcf.........................................................
+......................................................bbaabccbccccccccccccccccccccccccccccccccccccigccccccccccccccccccccccccccccccccccbcbcccccccccccccccccccccccccccbcbaaebb.....................................................
+....................................................fbcbcbcccccccccccccccccchcchccccccccccccccccccbccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccccccbbcccff...................................................
+.................................................bbabbcccccccccccccccccccccccccbhcchcccccccccccccccccccccccccccccccccccccbcchcccccccccccccccccccccccccccccccccjhccccccccccccbbabe................................................
+..............................................d.bbccccccccccccccccccccccccccccccbcccccccccccccccccccccccccccccccccccccccccbccccccccccccccccccccccccbeeecccccccgicccccccccccccccbba.d.............................................
+.............................................bcacbccccccbkkccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccbalacccbcccbbccccccccccccccccccbca............................................
+............................................dbcccccccccccbbcccchccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccaabbckiecccccccccccccccccccccccca............................................
+.........................................bdbbbccccccccccbbbccccbccccccccccccccccccccchcbccbbccbccccccccccccccccccchhbcbbccccccccccccccccccccccchhccbbacbcbeaccccccccchbbccccccccccccbbaab........................................
+........................................dbbcccccccccccccccccccbcccccccccccccccccccccccbhcccbcbhccccccccbbbcccbhcccbbbcbcccccccbccccccccccccccccccccccabccaabcccccccccbbcccccccccccccccbbb........................................
+.......................................bbccccccccbhccccccccccccccccccccbccccccccccccccccbbccbccbcccccccccbcchbbcccccbccccccccccccccbccccbijbbccccccccccccacbcccccccccbcccccccccccccccccccbb......................................
+.....................................ebccccccccccbbccccccccccccccccccccccccccccccbhcccchhcbcbccbccchhbccccccccccccccccccccbcccccccbccbbccibbhbccccccccccbabcccccccccccccccccccccccccccccccbb.....................................
+..................................f.ebcccccccccccbbcccccccccccccccccccccccccccccccbcccbcccbbbbccbbbcbbcchhcccbccccbcccccccahcbcbcbccbigbbbchhhbcccbccbccccccccccccccccccccccccccccccccccccccb..d.................................
+................................kbcaccccccccccccccccccccccccccccccbhcccccccccccbbbccccabccaaabcbbabcaababhbabbccababhbaccaaccbbbcccbbigbbbcccbcbccbbbbccbccbbhbccccccccccccccccccccccccccccccbbbae...............................
+............................bb.bbcbbcccccccccgiccccccccccccccbchcbhcccccccbccabcbbcbccbbccaaaabaaabaaaaabbbmbbcbaaabbaacbaacbbbabcbccbbccccbbbccbccbbbbccccccccbccccccccccccbbccccccccccccccccbcccb.cb...........................
+...........................bcbacbcccccccccccccbccccccccccbcccbbccbcbcccccccbbbcccccabcbbbaamaabammaaanmmbbnombbbmaaaaaaaabbaaaammbbcbcbchcccaabccccccccchcchcbbcbcccccccccccbbbcccccccccccccccccccbfcca..........................
+.................da..a.bcbbbccbccccchcccccccccbbccccccccbcccccbccccccchhchccccccccaaaambmaapoomnoomaapoomapooabppnaaaanaaaaaamoooaaaacbbhcabmaabcchccccchccchbaabccccccccccccccccccccccccccicccccccbcbbacba.b.fb.................
+.................acbacbccbbccccccccchbcccccccccccccccchcbccccccccbccccccccbcccchbcbaaammmmbpoooooopanoooomoooomoopmmaannnmaamoooomaaabaabbmammabbbhchcbccccbbbmbbcchcccccccccccccccccccccccqccccccccccbabccacaccb................
+................baccbcbcccccccccccccccccccccccccccccccbcbcccbcbbbabbcccaccaaaaababammmaanmbpoooooooanoorooorrrrroppppmooonamoorsamamaaamaamampaaabbbhbaccabbbabcbchhaccccccccccccccccchicccccccccccccccccccacbccab...............
+.......bb..bbbaabbcccciccccccccccccccccccccccccccccccccbccccbbaaaaaaaccacbaaaaaaaaaooaaamaaorssrooopporaaaaabbaarpppooooopnpsrssbmnpmammmmrnnonanaabbaaaamaaambccbbbbbhchccccccccccccccgccccccccccccccccccccccccbbabbca.fbb......
+.......bcaacbccbccccciiccccccccccccccccccccccccccccccccccccbbabbaammabaabammamaaampombbmoamssllssssopoabaaabbbaarpppossssopssssscaopmamaaarnoooopmmaamaaamaammbccabcbbhbcchcbcccccccccccccccccccccccbhhcccccccccccbcccbaccb......
+.....fbabcbccccccccccbbbccccccccccccccccccccccccchccccccccabaaabappoaamaamaammaampoomcapoabssseeesropabbeeeaaarrroppslsrrspooooobbmpppnbcarroooopppaammaammmnnabaabccbhcbccccchbcccccccccccccccccccccbbccccccccccccccccbcbaa.....
+....fbcbccccccccccccccccccccccccccccccccchccccccccbcabccbaammmaapoppmmmanomaaamapoooabmpsaassrssleespbbrslllraersoporssrssoseelsmbmsooobcmrtssropppmaaaamaaamnpaanacbaaaaaaaccchcccccccccccccccccccccccccccccccccccccccccccba....
+...abchhccccccchccbccccbhccccccccccccccbccccccchcccabbbbbbanspamooppsramoombbamaseesmbamrrsssrrrsslspabrsssaarsesrporrrrssoseeeeaaaessobmrtrrsssoppbaaamombbmopooombbaaaamaaccccccccccbcccccccbccccccccccccccccccccccccccchhbba..
+..bccccccccccccccbcccccccbcccccccccccccccccchcchcccaabmabbassmamorpossmmsssabamaeeeermbamsrsrrsrsssspoaarrrarssssoposrrrssorsssrameerrrbartrrssrsopbcamoooactoooooomcbaoamombbcccccccccbcccccccccccccccccccccccccbbcccccccccccca.
+.aaccchhcccccccccccccccccbcccccccccccccccchbbcbbbabaaammabasrrmsoooossabmssacmmameeesmccmosrrssssssrporrrrrrsrsssoposrrrssorsssrareersbbaarrssssroombaooooacprrooooscasssrspaabbacccbccbhcccccccccccccccccccccccbbbccccccchcbcba.
+.accbccccccccccccccccccccccccccccccccbccccccccccbaaaaaoonamsrrssrsoosaabbssabpmbaeeesraccmrrssrsrssrprrosrrsrrrrooporsrrrrorssssrrsrsabmabrtrssrropsmasssoacprronpsmbrsrrssrmnaaabbccbbcbcccccccccccccccccccccccccccccccccccaacba
+.abbabbaccccccccccccccccccccbcccccbbbcccccccbcbbbaaopoooomrrrssrrrsorssobmabaooabeeesrpmcaosssrsosrppororrssrrroopppsssrrrporsssssssocapmarpsrsrroprmassrmbbprooppsaasrssrrrooomaaabcaacccccccccccccccccchchccccccccccccccaaaaaaa
+ffmaaaabhhcccccchccbbbcccbbhhcbcccchcccchcccbaaabmpoooooooorrrsssssorrrsammbassameerroopcboorrrrooopoorrsrrrrrooopppossrssporrsssssroampoprnosrrooprabmssacmrrooopoabarrrrrrooomaaaaaaabcbcccbbcccccbccccccbcccccccccchcccbaaaamf
+.eaaaaabhcahccbhhcbhhccccabcbbcccccccccchchccmmaanooooooooooooraaaapsrrmbombmosapssrsoombapooooooopppoorssrrooooopppoooooopoorssssssoaappnrposrroopabbcamcbnrrooopppbmrrrrrroooommamaaaabbcccccbbbcccabccccccccbccccbchhaaaaaaaa.
+.mamnachhaacccacccbbcchhbccccbacccchcccbccbhbppaanooooooopoopmbbbbbaroopbombaopasssssopbbpppooopoppppppproooooooopnnpooooopooooooosopmappptroooooopcbmbcbaabmoooopppamaaaaorrpooooppmaaababccccbahhcccccccccbccbchccchhcaaabmpnm.
+..npmbbhaaacccabcacbahhhbccccbbhcbhcaccaccabpppmnnppppoopppabbccccbbammooooacppmopooooacmpppppppmabbaanpooooooooonnnnpoppppooooooooppaapppppoooooppapppbcnpbmoooopmmaccccbamopppooppmbamaambcccccbccccchhbccbcccbbbachhaaaaanopn.
+..ppombbamabcbaaambbcchccabcccbcbabaabamaaaappposoooopppppachcccccbbbbamoopacppeeespopaappseeeesaccbbbapopppppppppppnnleeeeeopooooppmbaseeeopooopppooooabppmpppoombbbcchhbbbappppprraaarmambbahhccccccbhhabbacccaaaabhhaampapopn.
+..ppomabmomacamaambbbcccbaabcbabambamaaaaamanpeeeeeeesppppahhhhhhcccbccaopsabmeeeeesopaapseeeeabcccbbcbaaaaaaamspppnpseeeeeessppooppbmsreeessopoppseeeeaassspppppbbccchhhbbbbampprbbcbbaopmmbabbhhcchabamaaaaabbapsmabbmoooooopn.
+..ppomaaoonaaaeomlaaaabbbaaaaamamnbmmmaaaaamoseeeeeeeeeoppabhhcccccbbcbaposaaeeeeeeeeonmoseeeeaaacbcccbbbbbcccameopnseeeeeeeeesppppobasseeeeespppoeeeeebcaeespppmbchhhhhhccccbmpsabccccasssomabhhbbcbaaamanmaaaameeeobbmoooooopn.
+..npoommoopmmoeeeemaaababamaameoooaaammmmmaooeeeeeeeeeeloombbccccchcchbamoobbeeeeeeeernpseeeeeeeabcbcbbcccbaaaaaeeooeeeeeeeeeeeeppssaasseeeeeeoooseeeeobcbeeeopsmachhhccccbchbaoracccccbaessmmbcamabbanaeprrmmameeeeoaapoooooopn.
+...ppooooopoooreeeeamameaaseaeeeooeabaaseaaooeeeeeeeeeeeooeeaabccbhbaaammpbbaeeeeeeeeepeeeeeeeeeacbbbbabcbaaabbaeereeeeeeeeeeeeeopseeoeeeeeeeespppeeeeembcaeeooeemabbbcccccbbaaoeebcbbbaeesoopabmmambaeeeppprleeeesoompoooooopp..
+...pppoooopoooosrsoapssoamrrrsrsoosrbamrrabpprsrrsrrrrrsporrraaaaaaaammpppbasseeeesssopoooosrsssabbaaaaabaaaacbasspeeeeeeeeessssppossrsrrrrrrropppsrsssrabbssoposrsmabbbchaaammpoabcammelrroppaammmammrrrpppssssrrrooopoooooppp..
+...pnppooopoooosssomosrsmossrrrsoorsbaarrampposssssssssrporrrabbaaabaopppmboorsssssroopoorrsssssmaopaammaasacacaoopssssssssssssrppposrrsssrrrsppppssrrrrmbcssopsrrrsaabaaaaammppomaaamsrrrroppprmaaamrrrspppsssrrsoooopooooppps..
+..opopppoopooooossspooossrrsssssporrmbbarabppoossssrsssrporrroaaaaaaaooppmbosssrrrrrooposrssssssssspmaossrsabmbamopssssssosssrsoppoooossssrsooppppoorrrrabasropsrrrrmbbaabbaoopprrrraasrrrooppooobbbaoooopppsssossooooppooppoon..
+..polspppppooooosssppooooorrrrroporrrabarmapppoooorrrrrroorrrsamaaaaaoopppmsrrrrrrrpoppsrsrsssssssspmmsrrrrsmmmmmoprsssssossssooopossrrrrsrooppppppoorrrmassspprrrrroaaaaaaaoopprrrraarrropoporrobacaoooppppsssossooooppppprlspp.
+..prlllrpppooooosrsppossleeeeeeoposllmbasrrppoerseeeeeeoooseeeeeabcarropppsseeeeeeessopleeeeeeeeersopoeeeeeeeeeeeesssssseorsoossoosslerleeeesopppposeeeeeeeespprreeeeemaabamooppseelbaeeerroporrebabmersopppsrsossooooppposeelop.
+..poollelpppoooossspsrsrrrrssssroossrbamrrrpsrrrrsssssssooossrrrabarrroppprrssseeeeeeopsssssseeeelropsssssssssssssorsopoloooorrroorssseeeeeeesppnprssssssssssroorsssssracamsoopprrrsbaeeeeeoporrsbaleeeerpppsrrossooopppoeeesoon.
+..poooleelopoooosrrpssssssssssssroosbamorrrprrrrrrsssrsssoosrrrrbamsrroppnoooorsssssropossssssrrrsropssrsrsrrrrrrrprrrooommprrsroossreessssssrrpporsssssrsssrsoosrsrrrabbmsroopprooobarrsssrporrlabssssrrpppsrroorooopoleeerooop.
+..pooooollsppooosrrpssrssssrrrrrsrrrbmoorrrpsrrsssssssssssrrrrraaamsrroposrroorssssssopossrrrssssrrmmaaaarrrrsssrrprrraabcbosssroorseerrrrrrrropposssrrrrrsssssssrrrrrabamsrooprroooabmrrrrrporeeabmrrrrrppprrrsosoooposleooooon.
+..poooooorsppooosrrpsssssrrrrrsrrrrobaoorrrprrrssssrrsssrssrrrmmaccarropssssssssssssropossrrrrrsoaabbaccbarrsrrrrrnsrabcbbcasrrroprsrrrrrrrrrropporssrrrrrsssssssrrrrrmabbssooorrrrsmbasrsroporrsrabrrrsroppsrrrrsoooposroooooon.
+..pooooooooppooosrrpssssrrorsrrrosrsabaoorrpsrrrrrsrrsrrrsrrsaaaabcamroporsssssssssrrpnorsrrrrrmbcccccccccasrrrooopssrabcccaassopporrrsrrrrrrrrpposrrrrrorrrrsssrrrrrmmabcasooprrrrsabasrrroppsrrrbmrrrrrpppsrrrroooopooooooooon.
+..pooooooooppoooosrpssssrosrrrroooooocaooorpsrrsrsssrrroooooabcbbaaamsoposrsssssssrrrpporrsssrrabbbbcccbbbmsrooooopooosaaabcbaoppporrrrrrrrsrsonposssrosrrrroooooooomaaabbarooprsrrsabmsrooopprrsrmsrrrrrppprrrrooooppooooooooop.
+..ppooooooppppoooorporssorrrrooooooooacooorporrrosssroooooooaccbaaammropossrrrsssooosnnorrrsromababaaabbbaoroooopppoooooomabcbpppprroorrrrsoospnnpsssoorsrroooooooombcbaaamrooprrrrraamsoopopproorrrrroospppossrooopppppoooooopp.
+..pppopoopppopppooopoooooooooooppoooombnooopppoooooooooppoooacbmmbassropoooossssooooonnooooooomabbcbmpnbbapooooppppooooooomacbppppooooosrroooonnnnpooooooooopppooooaccaabaoroopooossmamoooooppoooosssoooopnnpproooppoopppopooppp.
+...npoppppmaroppppppppooooooooppppponbbpppppppoooooooopppppomaoomcbasooppoooooooooooppppppooomaaabbmpppmaapppppnppppooooooopbbmppppopoooooooopnnnnppoooooooopppppopabammbassoopooooombaoooooppoooooooooopppppppppppooooppppoppn..
+..npppppppaaroopppppppppppppppppppppbbmppppppppppppppppppppppppomaccapppppoooooooopppppppppoomabaaapppppnmppppppppnnppoooooommpppppppooooooopnnppnnppppppppppppppppmmoombbmmppppoooomabmoooppppppoooooopppppppppppoooooopppppppn.
+..npppppppabrooooppppnnppppppppppponcmooooppnnnppppppppppppooooomcbcbmbamppooooooopppppppppppmmabbapopposlsssssssroonnnnpoooppppppppppoooooppppnpnnnnppppppppppppooomoombccbpmpppppmaaaapppppppppoooooopnpppppporooooooppppppppn.
+..nppppoppaaaooossoppppnpppppppppprpbmrorsoppppppppppppppporsrssmbaaamammpppppnpnppporrropppseraccbpsoposeeeeeeeeeropnnppppnppppopppopppppppppppppppnppppppppppprrrrrromcaaamaappppbbmmamppoooooopppnnnpppppppsssopoooppoppppppn.
+..nppppopombaroossrsosssssooooopppoammrosrrsosssssoooooopporeeeembmabamaamrrrrrrseeeeesrsopolrsraaasroprrrrrrrrrrrlsonpooeeeesoosooooseeeeeeesoooppsssssooooopppsleeeesmbmmmmmmmasbhbaraapoosoooseeeeeeeerropsrssopppppooppppppn.
+..npppppooomcaassssrreeeeeessopoopooaaarrrrrreeeeeeeeoooppooseeesabccbaabbsrssseeeeeeeeesoosrsrsssssroprsrrrssrrrrrsoppseeeeesrrssoorseeeeeeeeesoppsseeeelsoopppooseeeemaaccbaaaaracbasmamrrsrorreeeeeeeeeeoorssssopppoooppppppn.
+..opppppooooaaarrsssseeerrrrrsooosroaaarrrrsreeerssssrooossrsslrrmammmabccaselssrssssssrsposrssssrrrrsorrsssssrsssssoposssrrrrrrrsoossrrseeeeeeerpppesrrsssrooorosssslrsmaaaaacbbmrmrrrmbasrsrosrrssleeeeeespssssrropooooppppppf.
+...oppppooooaaassssssrrrsrrrrrosrrrrpaarsrrrrrrsssssssorsrrsssssaaamsrraccasssssssrrrrrsspossssrrrrsssorrsssssrssrrsooosssssrrssssoossrsssssrrrssoposrrrrsssorrrrsssrrrambarrmbccmrrrrrmbbmsrrosrrsssssrrrrrossssrooopooppppppe..
+....pnnpppopooosssssssorsssrrroosrsrrorrrrrrssosrssssroorrrssssrbbamosrmabarsssssssrrrrrspossssrrrrssrorrsrsrrsoorrrpoosssssrrrssroossrssssssssrsoppprrrrsssoosrsssssrsaaaasrsacbarssrsmbbbmrrorrsrrssssrrrsorsssrooopppppnnnf...
+....psnpppppoooossssssosrsssrrpporrsrooosssssrosrssssrooorrsssssbcamosrmacbrssssssrrrroooposrsrsrsrsroorrrrrrsoooooppoosssssrssssroossssssssrrsoooppprrrrsssposrssssrrsbbaaprsmabbrsrrrmabbmrrorsssssssrrsroorssrsooppppppnppf...
+...poslppppppoorrsssssorsssrrrpporrrspooorssrrosrrssrrpporrrssssabmroooomabrsssssrrrsoooppoosssssrsrooorrrrrrooooopppoosrrrrssrrrroosssssssrrsoooopoorrrrrrspposssssrrsbbaamoopaccssrrraararroorrssssssrsoooopssrooppppppnslspf..
+...pseeelsnppporrsssooosrrsrooppporrsppooorsooossrrrsoppporrrrssrmmrmooopmmooooooooooooppppooooooooooooorroooooooppppporrsssssrrsppprssrsooooooooppoorsrssooppporrsrrrsmaaamooppmbsrrrrmasrroppsrssroooroooppprrroppppppslleeop..
+..ppoeeeeelsppppoosspooooooooopppposspppporsooooooooooppppossrrsrroooooppppooooooopoopppppppoooooooooopooopooooopppppppoooosrssoppppsrrroooppppppppooooooooopppporrrrrrrommoooppmmoossrssssppppssrsoooooppppppooopppppssleeeoopo.
+..npooleeeeelpppoosrppoooooooopppppoopppoosroooooooooopppppoosrorrooooppppppooooopppppppppppoooooooooopppppppppppppppppoooooooopppppprrooooppppppppooooooooopppppoorssooooooooppppoooorooopppppprrooooopppppppoooppppllleeeooopn.
+..npooooeeeeelppppppoooooooooopppppposoooppppooooooooopnppppooooooooooppppppppooopppppppppppoooooooopppppppppppppppnnnnoooooooppposrpoooooooppppppppoooooooopppppposoooooooooopppppooooooopppppppooppppppppppppppppoerleeeoooopn.
+..ppoooooloseeeeeeeeppppppppppppppppleeeeeeesppppppppppppnnppoooooooopppnpnmmmmpmnnnpppppppppppppppposssaarssssssssseeeessopppppoeeesopopppoooospaampppppppppppnpppooooooooopnrmpppppbampppppnnppreeeeeepppamseeeeeeelossooooopn.
+..npoooooopoeeeeeeeeerpossllooooooppeeeeeeeeelssaasssesrrabaooossssooooorrpabbcbabcatttpreeeeesorasssrabaassssssseeeeeeeeelosopleeeeesabbroleeeesrappappppleeeeesrrroraarooorraaabarabbbamroorrrrueeeeeeesrareeeeeeeeeppoooooopn.
+..npooooooppseeeeeeeeeooeeeeelooooopseeeeeeeeeabbbaaaaaaabbcbeeeeeaarorrrrelacccbbcasrrleaeeeeeeaaaarrreeeeessssseeeeeeeeeessopreeeeeraaarreeeeeessorbmppseeeeeeeaarraeeammaaaaaabbbbbbbbaaelrrrraeeeeeeeeoreeeeeeeeerpooooooopn.
+..npoooooopooseeeeeeeeoseeeeeeoooooporeeeeeeeeabbccchbebbccccbaeeeeeeoppreemcbaacbmeopaaaeeeeeeesomrrrrrssssssseeeesreeeeeeerposreeeesroosaeeeeeeeeepppoeeeeeeeeeesrrreeabcccbchhccbbhhhhcceeerrseeeeeeeeeooeeeeeeeeoopooooooopn.
+..opoooooopoooseeeeeeeoseeeeeeeoooopoooeeeeeebchhhhhcaelbbbbaaeeeeeeepppeeeacaeeabmoopsssseeeeeeopserrrssssssppeelleseeeeeesopolereeeerooeaeeeeeeeeepppseeeeeeeeeeeooeeeabccbbchcccbchhhhcbaeepseeeeeeeeeeooeeeeeeeooopooooooope.
+...ppooooopooooseeeeeppssleeeeeoooopooooeeeeabccchhhaeesrraeeeeeeeeeepppeeacaoeesbmooposssseeeesopeeerreeeeeeppsrssseeeeeelsoporeeeeeerpoeeeeeeeeeeepppoeeeeeeeeeeeposeeabbaabchcccccccchcbaeepsssseeeeeesopoeeeeerooopoooooopp..
+...pppoooopooooorrsroppssssrrsroooopoooosrsrmaachchcbrrosorrrrrrrrrsrppormbbarrrrbaoppsrsssorrrropooeerrrsrrsposssrrrrrrrrropporrrrrrroppsrrrrrrsrrrpppprrsrsrrsrsrposrabammaabcbbhcbaabcbbasoprrrrrrrrrsrppossrsrrooopoooooppn..
+...ppppooopooooosssroppooorrsrroooopooooorsssrbccbbccbrosrorsrrrrsrsrppossbbarrrraaoopsrrlsoosrooosorrrsrsrrrpoeeerrrrrrsroopporrrrrrroppossrrrrrrsspppprrrrrrrrrrrpossbbassaabaambbabaacaasropsrrrrrrrrropporsssssooopooooppne..
+..nosoppoppooooorsssspppoooossrpooppooooorssssacbbabaasosrooosssssooopppooabaorrmaapopsrrrroooooooosooorrrrrrprrrrrrsrrsrooopporrrrrropppooosrssooooppppossrssssssrposlbaseeemammmabaammaamooppsrbbbbcccarppsssssssooopppoppsrpn.
+..pollsppppooooossssrppoosseeeeoppppoooosrrrrsrbaammmlepoorrrssssssopppoormbaresabmpoporrrrooopoooooooorrrrrrorrrrrrrroooooopsooosssooopossrrrrsssopppppossssssrrrsposemeeeeemmooombapeeamsspposebcchhhcbopnsssssroooopppppsllon.
+..nolllsopppoooossssrpporseeeeessopppooorssrrrraaaseeeeoooreeseeeeeesppposmbmosrabmooppprrroposppppoooosrrrooorrrroorrspoooporarooooosrporseseeeeeloppppseeeeeeeeerooseeeeeeeerrropamsesamssrooreeeeahhbaoonsssssroooopposlllron.
+..nooolllsoppooossssrpporrrrssssssrppooossssrrsabassssrroosrseeeesssrpppormbamrsmbbmooppprrpposeeeepooorrropoorsrrpoooopoooprrrroeeeesrporrseeesrrsrppporrssrrrrrrrsoossrrrrrrrrroporrrrrssssoorrrrrrsaaroopsssssroooppolllsooon.
+..nooooslssppooorssrrpooorrrrrsrsssopooosssssrrmbarrrsrrsorlelrrrsssrppporabamrrsabmoopppooppossseeeopoooopsooorrrpoooopoooprsrrroeesrrposseessrrssrpppossssrrrsssssoosrrrrrrrrrroosrrsrrrrssoorrrrrrrrrroopsssssroooposslsoooon.
+..noooooossppooorrrrspoooorrossrossopooosssssrssaamrrrrssoslsrrrssssrpnpormbmrssmbbmroppopopprrssssseeppppsrroosssossssoooppsruaarrrrrrpossssrsrrssrppppssssssssssssrrrrrrrrrrrrroprrrrrrrrrrposrrrrrossoooporrrrrooopossoooooon.
+..nooooooooppooorrrrspoooooosssrooooppoosrssssrsmcarrsrsopsrrrrrssrrrnnporomrrrracprrrppopppppssssrrsseporrrropoooooooooopppsseeeamrrroppssssrrrrrsrnnnpssrrrsrsssssrrrsrrsorrrrromrsrrrrrrrrposrrrrrrooooooprrrrrooopooooooooon.
+..nooooooooppoooorrropoorrrrrsroooooppoooorrsrrrmcarrroooprssrrsrrrsrnnporrrrrrraaosrrppoopnpprrrrrrrrrpororsopppoooooppnppporseeearrroppssrrrrrrrrrnnnprrrrrrrrrrrooorrrrrorrrroobasrrrrrrrspoosrrrrrrrroooprrrroooopooooooooon.
+..noooooooopnpoooosoopooorsssrooooopnnpooorrrrrrraaoooooonroosrsrrooonnppsrsrrrmbaooopppssoopporrrrrosoopoppppppppppppvvvvppoorrseesrooppooorrrrroosnnnpssssssooooooooooorsoooropmbbammrrrooopoooosrrrrrooopposroooopppooooooopn.
+..nppopooopponnooooopnoooosssspoooppppnpooorrrrsoaaoooooopooooosroooonnnpossssrmabmpppppssrsspposrosooooppppppvvvvvvvvvvvvnpooorreesoooppoooosssoooopnnpoooooooooopppoooooooooabaaccccbmoooopppoooooooooooopppooooppooppoooooppn.
+..pppooopppooopppnpppppoooooooooopproopppoooooooorrooooppppooooooooopnnnppoooorrabmpppppsseeelpoopppoooopppppvvvvvvvvvvvvvvppooorresooopppooooooooonnnnpppoooooooopppooooooombbcbcbbabamoooopppooooooooooopnppppppppooopppooppnf.
+...nnnpppmaoooonpppppnppoooooppoppaoooopnoooooooooooopppnppppoooooopnnnnpppoooopbbppppppseeeeeeppppppooopvvvvvvvvvvvvvvvvvvvpooooooooopppppoooooopnppnppppooooooooopppooooooacbbbaaababbooopppnooooooooooppnpppnnppooooonpppnne..
+...npppnpaaoooooopposooooooopppppwaooooooppoosooooopnnnnppppppoooopppppppppppppnbappppnpreeeeeeoooooopppnvvvvvvvvvvvvvvvvvvvvppooooooppppppppooopppppppppppppsssssssoppooeesbbaabammhabapsseeeoppoooppppppppppposoooooopppnpppn..
+..nnpppppaaoooooooeeeeeeeeeeoppppabrooooooseeeeeeeeespppppppppppppppppoppppppppmbpooppnpsreeeeesssrssppnvvvvvvvvvvvvvvvvvvvvvnpppopmnoopooopppppppppppppnpnnoseeeeseeoppseeeeababmopbaamseeeeeeeoorreespppprrleesppoooppppppppnf.
+..npppppmbbaooooooeeeeeeeeeelppppbbbroooooseeeeeeeeeespppppoosssbbbbbrsspposesrmbpssopppsrreeeeeeerrrrpvvvvvvvvvvvvvvvvvvvvvvnpoeeuaaaaioorreeeeeeeeooopnnnpsrsslsssssppssssrabaasopabmsrrrreeersrrreelopoleeeeesppppppooppppppn.
+..nppppprbabaooosorrseeesssssroporabaooosorrsseessssssopooraasabbbbbbbarpooesrrabossopporrrreeeeeesrrarpvvvvvvvvvvvvvvvvvvvvvvppseaeleeerrrrssseeeeeelpppnoosssssrrssspssrssrmmmrroosmbaarrrrrsrsorrssrspoeeeeeersppppoooppppppn.
+..npooppooaabrossorsrrsssssrrropoorabaoorrrrssrrsssssrrposrbbrrabbbbbbbapossssmcaosroppsrrrroseeeessaaropvvvvvvvvvvvvvvvvvvvvvvposrrrserrossssseeeeeeeooopoorrsssrrrsspsrssrrsssrroprabbarsrsssrsorrrrrrpoeeeeesssoppoooopppoopn.
+..nprrpppoomaaorrorrsroorsssrrrppoooaaporrrrsssossssssrposraarrrarsraarsooorrrmcmssronporrrrpsssssssrasopvvvvvvvvvvvvvvvvvvvvvvposssslrroossssssrssssrsoppoosrsssssrsspsssssrrsssroorrmbassssssrrrrrrrrspossrsssssoopoooopporspn.
+..nprrooppooaaarrrorrrorsssssrooppoooaarrrorsrsorsssssroosrrarrrrrsaasrsooorrrsborsooppooorrorsssssssasspvvvvvvvvvvvvvvvvvvvvvvnpossssrooossssssssssroooppoosssssssssoprssssrssssroossssrssssssrrrrorrrrporrsssssroooppppporrspn.
+..npsrrspppppabmsrorrrorrsssssoooppppabaorosrrrrsssssrsoorrrarrrrsraarrsooporrsmosooopppooooorsssssssrrovvvvvvvvvvvvvvvvvvvvvvvnposssssooosssssssssrooooppoorsrsrrsrsoorsssssrrrrroossssssssssssrrrosrrroorrrsssroooppppposrrrpn.
+..nposrrsppppoamooorrrorssssrsooooppppaapooorrrrrssssrooooorrrrrrrrasrrropporrrssooooppppooooorssssssropvvvvvvvvvvvvvvvvvvvvvvvpppssssoooorsssrrrrroooppppooossssssroooosssssrrrsooorssssssssssssprorrroooorrrrroooopppppsssrppn.
+..npoorsppppppoopoorrroorrsrsooopppppppopooorrrorssrsooooooorrrrrossrrroppppossrooooppppppppoorrrrrssoppvvvvvvvvvvvvvvvvvvvvvvvppprsroooppossrrrrooopppppppooooooooooooooooooosroooorsssssrrrrrsooooororooorrsooooopppppppsooppn.
+..npooooooopppppppoorsoooosoooooooooppppppooosoooosooooooooosrsrssossroopnppporpppppppppooopppoosroropppvvvvvvvvvvvvvvvvvvvvvvvppossssopppprrsosooopppppppppppooooooooooooooooooooooorrssrsosoooppooorarppooooooooopppoooooooppn.
+..npoooseooosssrppoooooppoooooooslooossspppoooooppooooooooooosoorooooooopppppppppppppppeerroppppopppppppvvvvvvvvvvvvvvvvvvvvvvvppossroppppposroooooopppppppppppooooppppppooooooooppoooooooooooopoopoabbbppppooooooerooooseoooppn.
+..npooposeoorssssppooooooooppoopselosrsrsopoooooooooooppppppooooooooooppppppppleeesoppoeeeuuooppppppppppvvvvvvvvvvvvvvvvvvvvvvnppooroppppppoorooooooppppppppppppoooppppppppppppppppppppooooooppppppppmmmooppppppslsssrosespooppn.
+..ppooporropseeeeepppppppppppooprrsooeeeeesppppppppppppppeeeeopppppppppseeeeeeeeeesoppseeeeeeeoporrpppppvvvvvvvvvvvvvvvvvvvvvvppppoooppooosrrroooooooppposrppppooooposeeeeeeelpppleeeeepppppppppmaabbbcbeeeeppsueeeeeoossrpooppn.
+..npooporrooseeeersposeeeeeeopoprrrosleeelrporeeeeeeroppseeeeeeeesppppseeeeeeeeeerroppsseeeeeeeoorrspppppvvvvvvvvvvvvvvvvvvvvnppppppooossleeeeerrrrrsppposeeeeessoposeeeeeeerroprsseeeeeeesopppmbbalabbbeeeeeerueeeeesossrpooppn.
+...ppopprsosssssoooosssssssropoporsorrsrooopsrsssssssoposseeeeeeeeeoppseeeeeeeesrsroppsrseeeeeeroossoppppvvvvvvvvvvvvvvvvvvvvnpopppppprrrbbeeeeeeeeesoppsrrreeeerrposeeeeesrrsspssreeeeeeeeesporabbbeaaeeeeeesooooslssossrpoopn..
+....pppposooorsrooosssssssssrpopoosoorrrrooossssssssssporsssseeeeeoopposeeeesssrsrropporreeeeeerroporppppvvvvvvppppppppppvvvvnpooooppseeeaeeeeeeeeerooppsrrrrrsssroossresssssssppsrsseeeeeeeesoooseeeeeseeeeeoooosrrsoosoppopn...
+.....nppoopoossssoorssssssssspppoooooorssroorrssssssrsporsssssrssrooopppooosrrrrrrropporrreeeeeuroporopppvvvvpppppppppppppnvvnppooropossraeereeeeerooopporsrrrrrssoosssrrsssssspossssrssssrrrrpoooorrrssssrrspooorsrroopppppn....
+.....dppoopooorrrooossssssssooppooopoprrrsooosssssssropprsssssssssooopppoooooorrrroopporrreeeeuuroporopppvvnppppppooooppppppnnnporsopoorrosrrrreeeroooppooosrrrrrrporsssssssrroporrsssorsrrrroppporrsrssssrrsooosrsrpooppppp.....
+.......poooooooooooorrsssssroooppoopooooooooosssssssrooporsssrssssroopppooooooosroooppporreeusrrsoporopppnvppppoooooooooppppnnpoorropoooooorrrruuroooopppooosrrsssporsssssssroopoossssssrrrrooppporrrrssssrrooooooorpopppop......
+........npppooooopoorrsssssoooo.ppppooooopooorrsssrsooooooorssssssooopppoooorsooooooppporruroorrooppopppnnpporrrrrrrrrooooopppporsropooooooosrrrrrsooppppooooooooopposssrssrroopoooooosssssooopppsrrrrrssrrroopppoopooppnn.......
+.........nnpopooppooossssoooooo...nppppoopooorsrssooooopoooosssssoooopppooooopppoooppppoorrooooooppppppnnpprrrrrruuuuurrrrrroppooosopoopoooooooososoppppppooooooopppppossrrrooopooooooooooooooppporrroorrooroopppooppppnp........
+...........ssnppppooooooooooopf.....ennpppoooooooooooopppooooooooooooppppoppppppppppeepppoooooooppppppppporrrrruuuuuuuurrrrrrrppopoppooppooooooooooopppppnnnppnpnpnpppppooopoopppooooooooooooopppooooooosoooopnpppppnsf..........
+..............nnnnoooooooooon.........pnnnpooooooooonnnppooooooooooooppppnnnnnnnnn.....pppoooooppppppnorrrruuuuuuuuuuuuuuuuuuurppopppooppoooooooopopppppn..........nppppoopppppppnpoooooooooppppppooooooooooopnnnnne.............
+..................pnnnnnnnnn..............pnnnnnnnnnf..fpppoooooooopnnppd...............spppppppppnnnoouuuuuuuuuuuuuuuuuuuuuuuuuuouurppppppooooopppppppn.............nnnnnnnnnppn..nnnnpoooppppppppooooooonnnn...................
+.........................................................ffpnnnnnnpe.....................ennnnnnnf..esuuuuuuuueeeuuuuuuuuuuueuuuuuuuuuppopnnnnnnnnnnoee................................fffffffffffffffffff.......................

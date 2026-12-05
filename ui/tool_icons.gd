@@ -22,9 +22,14 @@ const TEXTURES := {
 	Item.Id.SPRING: SPRING,
 	Item.Id.STRONG_SPRING: SPRING,
 	Item.Id.STRONG_SWORD: SWORD,
+	Item.Id.FAN: preload("res://art/icon_fan.svg"),
 	Item.Id.HEART: preload("res://art/icon_heart.svg"),
 	Item.Id.KEY: preload("res://art/icon_key.svg"),
 	Item.Id.BOSS_KEY: preload("res://art/icon_boss_key.svg"),
+	Item.Id.BOOMERANG: preload("res://art/icon_boomerang.svg"),
+	Item.Id.EARS: preload("res://art/icon_ears.svg"),
+	Item.Id.LEASH: preload("res://art/icon_leash.svg"),
+	Item.Id.FUSION: preload("res://art/icon_fusion.svg"),
 }
 const LEVEL_TWO := preload("res://art/icon_x2.svg")
 const UPGRADES := [

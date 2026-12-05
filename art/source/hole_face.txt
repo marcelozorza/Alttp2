@@ -1,0 +1,44 @@
+# Buraco com chão ao norte: beira, face de pedra e fundo.
+# Gerado por tools/art/gba_abismo.py.
+paleta
+g #a9aac2
+o #1e181e
+c #7c7b99
+b #55526f
+a #3a3750
+s #262335
+k #0e0b0d
+d #1b1926
+pixels
+gggggggggggggggggggggggggggggggg
+oooooooooooooooooooooooooooooooo
+cccccccacccccccccccacccccccacccc
+cccccccacccccccccccacccacccacccc
+bbbbbbbacbabbbbbbbbacbbbbbbacbbb
+bbbbbbbacbbbbbbbbbbacbbbbbbacbbb
+saaaaaaaasaaaaaaaasaaaaaaaaaaaaa
+ssssssssssssssssssssssssssssssss
+bbsbbbbbbbbbbsbbbbbbbbbbsbbbbbbb
+aasbaaaaaaaaasbaaaaaaaaasbaaasaa
+aasbaaaaaaaaasbasaaaaaaasbaaaaaa
+aasbaaaaaaaaasbaaaaaaaaasbaaaaaa
+aasaaaaaaaaaasasssaaaaaasbaaaaaa
+sssssaaaasssssskkksssssasaaassss
+kkkkksssskkkkkkkkkkkkkkssssskkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkdkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkddkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkddddkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkdkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkdddkdkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk
+kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk

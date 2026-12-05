@@ -51,6 +51,11 @@ const SPENT_CHARGE_COLOR := Color(0.25, 0.25, 0.28, 1.0)
 const CHARGE_SIZE := Vector2(4.0, 4.0)
 ## Distância vertical entre duas cargas.
 const CHARGE_STEP := 6.0
+## Faísca da coleira de fusão entre dois botões que combinam.
+const SPARK_COLOR := Color("fff1a8")
+const SPARK_CORE := Color("f7c53a")
+## Faísca de uma combinação sem carga para sair agora.
+const SPARK_SPENT := Color("55526f")
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(640.0, 40.0)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -63,16 +68,16 @@ const BUTTONS_CENTER := Vector2(572.0, 304.0)
 const FACE_BUTTON_OFFSETS := [
 	Vector2(0.0, 24.0), Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -24.0)
 ]
-## Ferramenta de cada ação. A espada fica de fora, por não ser uma ferramenta.
-const TOOL_ACTIONS := {
-	&"use_fire": Item.Id.FIRE,
-	&"use_bomb": Item.Id.BOMB,
-	&"jump": Item.Id.SPRING,
-}
 const FONT_SIZE := 16
 ## Canto inferior esquerdo do minimapa, relativo ao HUD, a 8 px das bordas
 ## contando o fundo.
 const MINIMAP_CORNER := Vector2(4.0, 344.0)
+## Lembrete do Select, acima do losango dos botões: o texto, o canto direito e
+## a altura do meio, a partir do centro do losango, e o ciclo do pisca.
+const SELECT_HINT := "SELECT"
+const HINT_RIGHT := 62.0
+const HINT_TOP := -62.0
+const HINT_BLINK_TICKS := 60
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -90,7 +95,7 @@ var _drawn_frame := -1
 
 func _ready() -> void:
 	_find_button_center(&"attack")
-	for action: StringName in TOOL_ACTIONS:
+	for action: StringName in Loadout.SLOTS:
 		_find_button_center(action)
 
 
@@ -190,14 +195,15 @@ func _draw_buttons(player: Player) -> void:
 		# A espada forte mostra o selo x2, como as outras melhorias.
 		if player.has_tool(Item.Id.STRONG_SWORD) and not player.is_sword_locked():
 			ToolIcons.draw(self, Item.Id.STRONG_SWORD, sword_center)
-	for action: StringName in TOOL_ACTIONS:
+	# Cada botão de item mostra o item que o menu de itens pôs nele.
+	for action: StringName in Loadout.SLOTS:
 		if not _button_centers.has(action):
 			continue
 		var center: Vector2 = _button_centers[action]
-		var id: int = TOOL_ACTIONS[action]
-		if id == player.denied_tool:
+		var id := Loadout.item_for(action)
+		if id != Item.Id.NONE and id == player.denied_tool:
 			center += DoorArt.shake_offset(player.denied_tick)
-		if not player.has_tool(id):
+		if id == Item.Id.NONE or not player.has_tool(id):
 			ToolIcons.draw_centered(self, EMPTY_BUTTON_TEXTURE, center)
 			continue
 		var left := player.charges_left(id)
@@ -206,6 +212,50 @@ func _draw_buttons(player: Player) -> void:
 		if left == 0:
 			draw_circle(center, BUTTON_RADIUS, SPENT_SHADE)
 		_draw_charges(center, left, player.max_charges(id))
+	_draw_fusion_sparks(player)
+	_draw_select_hint(player)
+
+
+## Item novo fora dos botões, ainda não visto no menu: acima do losango, o
+## lembrete piscando de que o Select abre o menu de itens, com o ícone do
+## item. Some quando o jogador abre o menu.
+func _draw_select_hint(player: Player) -> void:
+	var id := Loadout.unseen_item(player.has_tool)
+	if id == Item.Id.NONE or posmod(Clock.tick, HINT_BLINK_TICKS) >= HINT_BLINK_TICKS * 2 / 3:
+		return
+	var font := Fonts.SMALL
+	var width := font.get_string_size(SELECT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var right := BUTTONS_CENTER.x + HINT_RIGHT
+	var top := BUTTONS_CENTER.y + HINT_TOP
+	draw_rect(Rect2(right - width - 34.0, top - 14.0, width + 38.0, 28.0), BAR_COLOR)
+	ToolIcons.draw(self, id, Vector2(right - width - 18.0, top))
+	draw_string(
+		font,
+		Vector2(right - width, top + 6.0),
+		SELECT_HINT,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		FONT_SIZE,
+		TEXT_COLOR
+	)
+
+
+## Com a coleira de fusão, uma pequena faísca entre cada dois botões cujos
+## itens combinam (items/fusion.gd). Pisca devagar, para não chamar demais.
+func _draw_fusion_sparks(player: Player) -> void:
+	for pair: Array in Fusion.slot_combos(player):
+		if not _button_centers.has(pair[0]) or not _button_centers.has(pair[1]):
+			continue
+		var middle: Vector2 = (_button_centers[pair[0]] + _button_centers[pair[1]]) / 2.0
+		middle = middle.floor()
+		# Sem carga para a combinação (a bazuca pede 3 chamas e 1 bomba), a
+		# faísca fica apagada e parada.
+		var ready := Fusion.combo_ready(player, pair[2])
+		var arm := 3.0 if ready and posmod(Clock.tick, 40) < 20 else 2.0
+		var color := SPARK_COLOR if ready else SPARK_SPENT
+		draw_rect(Rect2(middle + Vector2(-arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
+		draw_rect(Rect2(middle + Vector2(0.0, -arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
+		draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if ready else color)
 
 
 ## Item desenhado no botão da ferramenta: a melhoria, se o personagem a tem.

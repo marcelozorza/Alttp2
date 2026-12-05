@@ -1,0 +1,25 @@
+# Entulho de pedra junto da parede, na dungeon de pedra.
+# Gerado por tools/art/floor_decor.py.
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #bfc0d4
+c #9a9ab5
+d #7c7b99
+e #615e7c
+f #433f5a
+pixels
+....aaaaa...............
+..aaaaaaaaa.............
+.aaaabbbaaaaaaaaaa......
+aaabbbbbccaaaaaaaaaa....
+aabbbbccccdaaabbcaaaa...
+aabbccccddeaabbbccdaa...
+aacccddddefabbccddeaa...
+aaddddddeefaddddeefaaa..
+aaddddeeeefadeeefffaaaa.
+aadeeefaaaaaaefffaabcaaa
+aaaefffabcdaaaaaaaacdeaa
+.aaaaaaaeffaaaaaaaaeffaa
+..aaaaaaaaaaa....aaaaaaa
+.......aaaaa......aaaaa.

@@ -1,0 +1,32 @@
+# Tigela de ração de lata, no chão junto da parede.
+# Gerado por tools/art/gba_aderecos.py (acabamento de GBA de 2026-12-05).
+# Contorno de fora engrossado por tools/art/thicken.py.
+paleta
+a #1e181e
+b #bfc0d4
+c #ddb277
+d #e8c98e
+e #b9824e
+f #9a9ab5
+g #8b8aa8
+h #8a5a3c
+i #6d6a89
+j #7c7b99
+k #d6d8e6
+l #5c4232
+m #ffffff
+n #a9aac2
+o #c85a1e
+p #615e7c
+q #744c38
+pixels
+....aaaaaaaaaaaa....
+..aaaaaaaaaaaaaaaa..
+.aaaabbcdeeceffaaaa.
+aaabgcceheedheeijaaa
+aakgllhhllhhhhehijaa
+aabkmkkkbbbbbbffffaa
+aannnbbffggjjoipppaa
+aaabbffggjjiqppppaaa
+.aaaaaaaaaaaaaaaaaa.
+..aaaaaaaaaaaaaaaa..

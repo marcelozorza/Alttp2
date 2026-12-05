@@ -38,6 +38,15 @@ enum Block {
 	BARRIER_ALT,
 	TORCH_DOOR,
 	TIMED_GATE,
+	# Bloqueios dos itens novos de 2026-12-04, reservados aqui para cada item
+	# preencher o seu: parede de fogo (ventarola), porta do cata-vento
+	# (ventarola), porta do olho (bumerangue), muralha de ferro (bazuca) e gelo
+	# eterno (lança-chamas).
+	FIRE_WALL,
+	PINWHEEL_DOOR,
+	EYE_DOOR,
+	IRON_WALL,
+	ETERNAL_ICE,
 }
 
 ## Tipos de bloqueio em que o mesmo caractere serve a vários bloqueios
@@ -49,6 +58,8 @@ const SHARED := [
 	Block.BARRIER_ALT,
 	Block.TORCH_DOOR,
 	Block.TIMED_GATE,
+	Block.EYE_DOOR,
+	Block.PINWHEEL_DOOR,
 ]
 
 ## Tamanho de uma casa, em pixels.

@@ -6,8 +6,12 @@ class_name Hit
 ## afeta também, e ainda derrete o gelo grosso, que o fogo comum só faz tremer.
 ## A explosão forte, da bomba forte, segue a mesma regra: faz tudo o que a
 ## explosão comum faz e ainda abre a parede rachada com tábua.
+##
+## A explosão pesada, da bazuca da coleira de fusão (items/fusion.gd,
+## 2026-12-04), faz tudo o que a explosão forte faz, causa 4 vezes o dano da
+## bomba e é a única que abre a muralha de ferro.
 
-enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST }
+enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST }
 
 ## Cores de aviso iguais para inimigos e chefes: amarelo na preparação de um
 ## ataque e cinza quando o golpe recebido não afeta o alvo.
@@ -23,14 +27,19 @@ static func is_fire(kind: Kind) -> bool:
 	return kind == Kind.FIRE or kind == Kind.STRONG_FIRE
 
 
-## Diz se o golpe é explosão, comum ou forte.
+## Diz se o golpe é explosão, comum, forte ou pesada.
 static func is_blast(kind: Kind) -> bool:
-	return kind == Kind.BLAST or kind == Kind.STRONG_BLAST
+	return kind == Kind.BLAST or is_strong_blast(kind)
+
+
+## Diz se o golpe é explosão forte ou pesada: abre a parede com tábua.
+static func is_strong_blast(kind: Kind) -> bool:
+	return kind == Kind.STRONG_BLAST or kind == Kind.HEAVY_BLAST
 
 
 ## Multiplicador de dano de um alvo para o tipo de golpe, a partir dos
-## multiplicadores dele. A onda de choque nunca fere inimigos, e a explosão
-## forte causa o dobro da comum.
+## multiplicadores dele. A onda de choque nunca fere inimigos, a explosão
+## forte causa o dobro da comum e a pesada, da bazuca, o quádruplo.
 static func factor(kind: Kind, sword: int, fire: int, strong_fire: int, blast: int) -> int:
 	match kind:
 		Kind.FIRE:
@@ -41,6 +50,8 @@ static func factor(kind: Kind, sword: int, fire: int, strong_fire: int, blast: i
 			return blast
 		Kind.STRONG_BLAST:
 			return blast * 2
+		Kind.HEAVY_BLAST:
+			return blast * 4
 		Kind.SHOCKWAVE:
 			return 0
 	return sword

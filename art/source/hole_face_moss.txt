@@ -1,0 +1,12 @@
+# Buraco das ruínas com chão ao norte: beira de musgo e face de terra.
+# Gerado por tools/art/gba_abismo.py.
+paleta
+g #59b84c
+o #1e181e
+c #8a5a3c
+b #5c4232
+a #3b2530
+s #2a2329
+k #0e0b0d
+d #1b1926
+usa hole_face

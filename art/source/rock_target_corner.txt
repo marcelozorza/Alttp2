@@ -1,0 +1,17 @@
+# Canto de cima à esquerda da moldura do alvo da pedra; o código gira
+# para os outros cantos.
+# Gerado por tools/art/gba_efeitos.py (2026-12-05).
+paleta
+a #3b2530
+b #f3dfa6
+c #b9824e
+d #ddb277
+pixels
+aaaaaaaa
+abbbbbba
+abcddcaa
+abdaaa..
+abda....
+abca....
+aba.....
+aba.....

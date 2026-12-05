@@ -1,0 +1,35 @@
+# Cerca de madeira de quatro mourões.
+# Decalcada de uma folha do Magnific por tools/art/world_sprites.py.
+paleta
+a #0e0b0d
+b #f3dfa6
+c #8a5a3c
+d #1e181e
+e #5c4232
+f #b9824e
+g #ddb277
+h #3b2530
+pixels
+....aaaab...............caaad................baaab................eaae....
+...affffab.............ecffffe...............afcfeb..............effffe...
+..afcffcfa............befffffca.............agcffga.............ccfffffd..
+..affccgca............beffcffea.............affcffa.............ccffffcd..
+..acgffeea............becffccea.............aefffea.............cecffced..
+..acccecea............becccceea.............aecccea.............cecccced..
+.aacccheeaaaaaaaaaaaaaaeccccecaaaaaaaaaaaaaaaccceeaaaaaaaaaaaaaaaececeeah.
+achccceeehccffcccfffffceccceechccccccccfffffhccceehccffffffcffffecceceehca
+aehccccechheecfffcceeeeeccccecheeeceeecccceehccceeheeecccffceeeehcccceehea
+aehcccchehheeeeeeeccceeeccccecheeecccceeeeechccceeheeeeeeeeeeeeehcccceehha
+.aaeccceeaaaaaaaaaaaaaaecccceeaaaaaaaaaaaaaaaccceeaaaaaaaaaaaaaaaccccecaa.
+..acecceeabbbbbbbbbbbbbeccccecabbbbbbbbbbbbbaccfecabbbbbbbbbbbbbbeccceed..
+..aceccecabbbbbbbbbbbbbhcccceeabbbbbbbbbbbbbaccfeeabbbbbbbbbbbbbbeccceed..
+..acecceeabbbbbbbbbbbbbhcccceeabbbbbbbbbbbbbafcceeabbbbbbbbbbbbbbeccceed..
+.adcecceeaaaaaaaaaaaaaaeccccceaaaaaaaaaaaaaaafcceeaaaaaaaaaaaaaaaeecceeaa.
+aehcecceeheeeccccccccceecccccehcccfffffccceehfccceheeeccccccccccecccceehea
+aehcccceeheeeeeeeeeeeeeeccceceheeeeeeeeeeeeehfccceheeeeeeeeeeeeeeeeeccehea
+.aaccceceaaaaaaaaaaaaaahccceceaaaaaaaaaaaaaaafcceeaaaaaaaaaaaaaaaeeecfeaa.
+..accchcea............edcccecea.............afeccea.............heeecfea..
+..aeccecea............bdeccecca.............aceceha.............bececchd..
+..aeeceeca............bdeeehcea.............aceceha.............cececchd..
+..aeecdeda............baeccecea.............aheceha.............eheecedd..
+...aaaaaa..............eaaaaaa...............aaaaa...............daaaaa...
