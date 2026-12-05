@@ -7,7 +7,9 @@ extends Node2D
 ## Na ida, cada coisa que ele toca reage uma vez por lance:
 ## - o cristal troca, de longe, por cima de buraco e de chão de gelo;
 ## - o olho de pedra (mechanics/eye_switch.gd) abre, e só o osso o abre;
-## - o inimigo comum fica atordoado, sem dano. O chefe ignora.
+## - o inimigo comum fica atordoado, sem dano. O chefe ignora;
+## - a placa de tempo (mechanics/timed_plate.gd) liga, como se pisada, na ida e
+##   na volta, e a grade verde abre de longe (2026-12-05).
 ## Cristal, olho, inimigo, chefe, parede e barreira fechada são sólidos: o
 ## osso bate e volta. Na volta ele atravessa tudo, como no Zelda, mas ainda
 ## aciona o que não tinha tocado.
@@ -108,6 +110,7 @@ func _physics_process(delta: float) -> void:
 			if _traveled >= max_distance:
 				_turn_back(false)
 	_carry_bones()
+	_press_plates()
 	queue_redraw()
 
 
@@ -171,6 +174,16 @@ func _touch_torch(torch: TimedTorch) -> void:
 			Sfx.play(&"fire_hit")
 	elif burning:
 		torch.take_hit(0, direction, Hit.Kind.FIRE)
+
+
+## Liga a placa de tempo sob o osso. A placa é baixa, e o osso passa por cima.
+func _press_plates() -> void:
+	var reach := (TimedPlate.SIZE + Vector2(TOUCH_SIZE, TOUCH_SIZE)) / 2.0
+	for node: Node in get_tree().get_nodes_in_group("timed_plates"):
+		var plate := node as TimedPlate
+		var offset := (plate.global_position - global_position).abs()
+		if offset.x <= reach.x and offset.y <= reach.y:
+			plate.press()
 
 
 ## Pega o ossinho de vida que encostar e o leva junto.

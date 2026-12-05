@@ -37,6 +37,16 @@ com a bazuca (FUSION, BOMB e FIRE), e o gelo eterno, sempre com pelo menos
 2 por 2 casas, com o lança-chamas (FUSION, FAN e FIRE). Uma passagem que
 exige várias ferramentas exige todas.
 
+A grade verde de tempo passa com a placa da sala alcançada, a pé, ou, com o
+osso bumerangue (BOOMERANG), de uma casa de chão alcançada na mesma linha
+ou coluna da placa, a até BONE_REACH casas, por cima de buraco, abismo e
+chão (2026-12-05): o osso liga a placa de longe.
+
+SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
+tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
+tochas que só o osso alcança, as que só o lança-chamas acende juntas, as que
+só o puxão da guia deixa acender a tempo (2026-12-05).
+
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
 casa por casa. As casas livres ligadas entre si viram uma região, e cada
 bloqueio vira uma região própria. A lógica anda pelo grafo dessas regiões.
@@ -114,6 +124,10 @@ STAKE = "+"
 SOLID = "# " + STAKE
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
+# Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
+BONE_REACH = 6
+# Objetos de pé em que o osso bate e volta, antes de chegar à placa.
+BONE_STOPS = "!◎⇒⇐⇑⇓✱"
 # Casas de abismo e buraco que o voo planado atravessa, no máximo.
 GLIDE_GAP = 11
 # Buraco no vento de um ventilador (2026-12-04, dungeon 7): as orelhas de voo
@@ -178,13 +192,19 @@ def parse(path):
     if found:
         for match in re.findall(r"Rect2i\((\d+), (\d+), (\d+), (\d+)\)", found.group(1)):
             rooms.append(tuple(int(v) for v in match))
-    return rows, blocks, items, goal, goal_mask, starting, rooms
+    slot_tools = {}
+    found = re.search(r"const SLOT_TOOLS := \{(.*?)\n\}", text, re.S)
+    if found:
+        for slot, names in re.findall(r'"(\w)": \[(.*?)\]', found.group(1), re.S):
+            slot_tools[slot] = sum(bit(n) for n in re.findall(r"Item\.Id\.(\w+)", names))
+    return rows, blocks, items, goal, goal_mask, starting, rooms, slot_tools
 
 
 class Map:
-    def __init__(self, rows, blocks, starting=0, rooms=()):
+    def __init__(self, rows, blocks, starting=0, rooms=(), slot_tools=None):
         self.rows = rows
         self.blocks = blocks
+        self.slot_tools = slot_tools or {}
         self.starting = starting
         self.rooms = list(rooms)
         self.height = len(rows)
@@ -260,6 +280,9 @@ class Map:
             # O abismo só o voo planado passa, por cima (find_glides), e o
             # buraco no vento só o puxão da guia.
             return False
+        need = self.slot_tools.get(slot, 0)
+        if tools & need != need:
+            return False
         kind = self.blocks.get(slot)
         if kind == "GATE":
             # A grade abre de vez quando o jogador chega ao interruptor dela,
@@ -304,14 +327,18 @@ class Map:
         if kind == "TIMED_GATE":
             # A grade verde abre com a placa da sala pisada: passa quando a
             # região de alguma placa da sala é alcançada.
-            return self.plate_reached(node, reached_nodes)
+            return self.plate_reached(node, reached_nodes, tools)
         return False
 
-    def plate_reached(self, node, reached_nodes):
+    def plate_reached(self, node, reached_nodes, tools=0):
         """Verdadeiro se a região de alguma placa da sala da grade verde já
-        foi alcançada."""
-        plates = self.plate_sources.get(node, ())
-        return reached_nodes is not None and any(p in reached_nodes for p in plates)
+        foi alcançada, ou, com o osso, a região de onde ele alcança a placa."""
+        if reached_nodes is None:
+            return False
+        if any(p in reached_nodes for p in self.plate_sources.get(node, ())):
+            return True
+        throws = self.plate_throws.get(node, ())
+        return bool(tools & bit("BOOMERANG")) and any(t in reached_nodes for t in throws)
 
     def block_reaches(self, block, switch):
         """Como o bloco chega ao interruptor em linha reta: "push" se há chão
@@ -471,16 +498,39 @@ class Map:
     def find_plate_sources(self):
         """Para cada grade verde, as regiões das placas da sala dela."""
         self.plate_sources = {}
+        self.plate_throws = {}
         for node, slot in enumerate(self.node_slot):
             if self.blocks.get(slot) != "TIMED_GATE":
                 continue
             cell = next(c for c, n in self.node_of.items() if n == node)
             room = self.room_of_cell(cell)
-            self.plate_sources[node] = {
-                self.node_of[plate]
-                for plate in self.cells_of(PLATE)
-                if self.room_of_cell(plate) == room
+            plates = [p for p in self.cells_of(PLATE) if self.room_of_cell(p) == room]
+            self.plate_sources[node] = {self.node_of[plate] for plate in plates}
+            self.plate_throws[node] = {
+                source for plate in plates for source in self.bone_sources(plate)
             }
+
+    def bone_sources(self, plate):
+        """Regiões de onde o osso alcança a placa: as casas de chão da mesma
+        sala na linha ou na coluna dela, a até BONE_REACH casas, com buraco,
+        abismo ou chão no meio. Parede, bloqueio e os objetos em que o osso
+        bate (BONE_STOPS) cortam a linha."""
+        sources = set()
+        room = self.room_of_cell(plate)
+        for dx, dy in STEPS:
+            for k in range(1, BONE_REACH + 1):
+                cell = (plate[0] + dx * k, plate[1] + dy * k)
+                if cell not in self.node_of or self.room_of_cell(cell) != room:
+                    break
+                if self.tile(cell) in BONE_STOPS:
+                    break
+                slot = self.slot_of(cell)
+                if slot in (HOLE, WINDY, ABYSS):
+                    continue
+                if slot:
+                    break
+                sources.add(self.node_of[cell])
+        return sources
 
     def find_gate_sources(self):
         """Região do interruptor de cada grade: um interruptor na mesma sala,
@@ -527,15 +577,15 @@ class Map:
             if "push" not in ways and "pull" in ways:
                 self.gate_need[slot] = bit("LEASH")
 
-    def gates_open(self, gates, reached_nodes):
+    def gates_open(self, gates, reached_nodes, tools=0):
         """As grades verdes no caminho de um puxão abrem: a placa de cada uma
         já foi alcançada."""
-        return all(self.plate_reached(gate, reached_nodes) for gate in gates)
+        return all(self.plate_reached(gate, reached_nodes, tools) for gate in gates)
 
     def can_pass(self, edge, tools, opened, reached, open_gates=()):
         if tools & edge[2] != edge[2]:
             return False
-        if not self.gates_open(edge[3], reached):
+        if not self.gates_open(edge[3], reached, tools):
             return False
         return self.can_enter_slot(
             self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1], edge[0]
@@ -603,7 +653,7 @@ class Map:
                         continue
                     if tools & target[1] != target[1]:
                         continue
-                    if not self.gates_open(target[2], nodes):
+                    if not self.gates_open(target[2], nodes, tools):
                         continue
                     if not self.can_enter_slot(
                         self.slot_of(target[0]),
@@ -620,8 +670,8 @@ class Map:
                     frontier.append(target[0])
             # Uma grade verde cuja placa acaba de ser alcançada reabre a
             # busca nas casas vizinhas dela.
-            for node, plates in self.plate_sources.items():
-                if not any(p in nodes for p in plates):
+            for node in self.plate_sources:
+                if not self.plate_reached(node, nodes, tools):
                     continue
                 for cell in self.node_cells(node):
                     if cell in reached:
@@ -640,7 +690,7 @@ class Map:
                         target[2]
                         and target[0] not in reached
                         and tools & target[1]
-                        and self.gates_open(target[2], nodes)
+                        and self.gates_open(target[2], nodes, tools)
                     ):
                         frontier.append(cell)
                         break
@@ -1055,8 +1105,8 @@ def check_logic(m, items, goal, goal_mask, errors):
 
 
 def main(path):
-    rows, blocks, items, goal, goal_mask, starting, rooms = parse(path)
-    m = Map(rows, blocks, starting, rooms)
+    rows, blocks, items, goal, goal_mask, starting, rooms, slot_tools = parse(path)
+    m = Map(rows, blocks, starting, rooms, slot_tools)
     errors = []
     present = check_geometry(m, blocks, items, goal, rooms, errors)
     check_heights(m, errors)

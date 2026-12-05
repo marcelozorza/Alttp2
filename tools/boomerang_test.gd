@@ -48,6 +48,7 @@ func _run() -> void:
 	await _check_bomb()
 	await _check_stun()
 	await _check_bone_drop()
+	await _check_plate()
 	print("BUMERANGUE: %d conferências, %d falhas" % [_checks, _failures])
 	get_tree().root.get_node("Music").get("_player").stop()
 	for voice: Node in get_tree().root.get_node("Sfx").get_children():
@@ -276,3 +277,22 @@ func _check_bone_drop() -> void:
 	await _frames(4)
 	_expect("ossinho: o osso traz e o Giorgino pega", _player.health == _player.max_health)
 	_expect("ossinho: some depois de pego", not is_instance_valid(drop))
+
+
+## O osso passa por cima da placa da ilha e a liga de longe: a grade verde
+## abre e fecha de novo depois do tempo da placa.
+func _check_plate() -> void:
+	var screen := Vector2i(3, 0)
+	_expect(
+		"placa: a grade verde começa fechada", _all_open(screen, ChapterMap.Block.TIMED_GATE, false)
+	)
+	await _go(63, 7)
+	await _throw()
+	var opened := false
+	for _i: int in 60:
+		opened = opened or _all_open(screen, ChapterMap.Block.TIMED_GATE)
+		await get_tree().physics_frame
+	_expect("placa: o osso liga a placa da ilha", opened)
+	await _wait_return()
+	await _frames(240)
+	_expect("placa: a grade fecha de novo", _all_open(screen, ChapterMap.Block.TIMED_GATE, false))

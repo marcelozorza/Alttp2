@@ -3,7 +3,8 @@ extends Area2D
 ## Placa de pressão com tempo. Pisada, fica ligada por hold_time segundos e
 ## abre as portas verdes da sala enquanto isso: é preciso correr para pegar
 ## a porta aberta. O anel em volta mostra o tempo que resta. Pular ou
-## flutuar por cima não a liga.
+## flutuar por cima não a liga. O osso bumerangue que passa por cima dela a
+## liga também (press), de longe e por cima de buracos (2026-12-05).
 ##
 ## Arte de tools/art/gba_mecanismos.py: solta, a gema fica apagada; pisada, o
 ## disco afunda, a gema acende e o arco do tempo corre no sulco do mostrador,
@@ -27,6 +28,7 @@ var _press_tick := -100000
 
 
 func _ready() -> void:
+	add_to_group("timed_plates")
 	var shape := CollisionShape2D.new()
 	var rectangle := RectangleShape2D.new()
 	rectangle.size = SIZE
@@ -34,6 +36,11 @@ func _ready() -> void:
 	add_child(shape)
 	monitorable = false
 	collision_mask = Layers.SCENERY
+
+
+## Liga a placa como se alguém pisasse nela agora: o osso bumerangue.
+func press() -> void:
+	_press_tick = Clock.tick
 
 
 func _physics_process(_delta: float) -> void:

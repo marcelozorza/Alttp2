@@ -98,6 +98,7 @@ func open() -> void:
 	var player := _player()
 	if player:
 		Fusion.forget_pending(player)
+		Loadout.mark_seen(player.has_tool)
 	get_tree().paused = true
 	Music.set_paused(true)
 	visible = true

@@ -47,7 +47,10 @@ class_name KeepData
 ##   dez casas para o leste. A torre da chave grande (4,2): a muralha de
 ##   ferro e, atrás dela, o gelo eterno do baú G.
 ## - Ao norte, o voo planado sobre a faixa de abismo leva à antessala (2,2),
-##   com a porta trancada da chave K e a porta do chefe.
+##   com a porta trancada da chave K, a porta amarela, cujas três tochas só o
+##   lança-chamas acende juntas, do píer diante do abismo, e a porta do chefe.
+## - Na passarela, a saída leste tem uma grade verde: a placa fica no alto da
+##   coluna oeste, e só o voo planado chega à grade antes que ela feche.
 ##
 ## O chefe é o Rei de Ferro (enemies/iron_king.gd), na sala do trono (2,0) e
 ## (2,1). A armadura só quebra com o foguete da bazuca. Sem ela, a espada
@@ -79,11 +82,11 @@ const MAP := [
 	"                                        #..................#                                        ",
 	"                                        #########..#########                                        ",
 	"#################################################..#################################################",
-	"#K....88...........##..`````....`````.H##.......#oo#.......##.``````````.......##...........#G.....#",
-	"#.....88...........##..`````....`````..##..................##.``````````.......##...........#......#",
-	"########....i......##..````````````````##..................##.```````````````..##...........#qq#####",
-	"#......................````````````````##########pp##########.```````````````...............#qq....#",
-	"#......................````````````````##..................##.```````````````...............#......#",
+	"#K....88...........##..`````....`````.H###///#..#oo#.......##;``````````.......##...........#G.....#",
+	"#.....88...........##..`````....`````..###```#..#kk#.......##.``````````.......##...........#......#",
+	"########....i......##..````````````````###```#.............##.``````````````#aa##...........#qq#####",
+	"#......................````````````````####.#####pp##########.```````````````...............#qq....#",
+	"#......................````````````````##..................##.```````````````;..............#......#",
 	"#..........w.......##..````````````````##..................##.`````````````````##...........r......#",
 	"#....i.............##``````......``````##...x..........x...##.``````....```````##...........#......#",
 	"#..................##``````......``````##..................##.``````....```````##...s......s#......#",
@@ -162,6 +165,16 @@ const BLOCKS := {
 	"r": ChapterMap.Block.IRON_WALL,
 	"t": ChapterMap.Block.LEDGE,
 	"v": ChapterMap.Block.BOARDED,
+	"a": ChapterMap.Block.TIMED_GATE,
+	"k": ChapterMap.Block.TORCH_DOOR,
+}
+
+## Ferramentas que uma vaga exige além da regra do tipo dela. As três tochas
+## da antessala (2,2) ficam do outro lado do abismo, diante de um píer de uma
+## casa: a bola de fogo só alcança a do meio, e só o cone do lança-chamas
+## (coleira, ventarola e chama) acende as três juntas.
+const SLOT_TOOLS := {
+	"k": [Item.Id.FUSION, Item.Id.FAN],
 }
 
 ## Item de cada baú. A chave A, na torre oeste, abre a porta do salão para a
