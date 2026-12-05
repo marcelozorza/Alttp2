@@ -205,7 +205,7 @@ func _physics_process(delta: float) -> void:
 	_update_state()
 	match _state:
 		State.APPROACH:
-			velocity = _look * walk_speed
+			velocity = _look * walk_speed * Enemy.SPEED_SCALE
 		State.CHARGE:
 			# A investida segue pela física: só batidas mudam a velocidade.
 			pass
@@ -246,7 +246,7 @@ func _update_state() -> void:
 		State.CHARGE_WINDUP:
 			if elapsed >= GameMath.ticks(charge_windup_time):
 				_charge_landed = false
-				velocity = _charge_direction * charge_speed
+				velocity = _charge_direction * charge_speed * Enemy.SPEED_SCALE
 				_enter(State.CHARGE)
 		State.CHARGE:
 			if elapsed >= GameMath.ticks(charge_time):

@@ -58,7 +58,7 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_radius += speed * delta
+	_radius += speed * Enemy.SPEED_SCALE * delta
 	if _radius > max_radius:
 		queue_free()
 		return

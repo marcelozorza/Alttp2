@@ -163,7 +163,7 @@ func _circle(delta: float) -> void:
 	var radius := Vector2(room.size.x * 0.32, room.size.y * 0.16)
 	var middle := _arena_center() + Vector2(0.0, CIRCLE_DROP)
 	var goal := middle + Vector2(cos(_angle), sin(_angle)) * radius
-	global_position = global_position.move_toward(goal, glide_speed * delta)
+	global_position = global_position.move_toward(goal, glide_speed * Enemy.SPEED_SCALE * delta)
 	_altitude = move_toward(_altitude, fly_altitude, fly_altitude * delta)
 
 
@@ -171,9 +171,12 @@ func _circle(delta: float) -> void:
 ## chegar, uma vez, e segue planando até uma plataforma.
 func _dive(delta: float) -> void:
 	var start_distance := maxf(global_position.distance_to(_target), 1.0)
-	global_position = global_position.move_toward(_target, dive_speed * delta)
+	global_position = global_position.move_toward(_target, dive_speed * Enemy.SPEED_SCALE * delta)
 	var left := global_position.distance_to(_target)
-	_altitude = minf(_altitude, fly_altitude * left / maxf(start_distance, dive_speed * delta))
+	_altitude = minf(
+		_altitude,
+		fly_altitude * left / maxf(start_distance, dive_speed * Enemy.SPEED_SCALE * delta)
+	)
 	if left > 0.5:
 		return
 	_altitude = 0.0
@@ -191,7 +194,7 @@ func _glide(delta: float) -> void:
 		_set_phase(Phase.TAKEOFF)
 		return
 	var goal := _perches[_perch_index]
-	global_position = global_position.move_toward(goal, glide_speed * delta)
+	global_position = global_position.move_toward(goal, glide_speed * Enemy.SPEED_SCALE * delta)
 	var distance := global_position.distance_to(goal)
 	_altitude = minf(fly_altitude * 0.5, distance * 0.3)
 	if distance > 0.5:

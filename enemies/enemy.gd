@@ -30,6 +30,11 @@ signal died(enemy: Enemy)
 
 enum State { IDLE, APPROACH, WINDUP, LUNGE, RECOVER, THROW_WINDUP, THROW_RECOVER, STAGGER, DEAD }
 
+## Escala de velocidade de todos os inimigos e chefes: andar, bote, investida,
+## voo, túnel e a onda da pancada (pedido de Marcelo em 2026-12-05, 20% mais
+## lentos). Aplicada onde a velocidade vira movimento, para valer também com os
+## valores das cenas.
+const SPEED_SCALE := 0.8
 ## Espaço entre o alto do desenho e a barra de vida.
 const HEALTH_BAR_GAP := 10.0
 ## Cores provisórias dos estados.
@@ -323,7 +328,7 @@ func _physics_process(delta: float) -> void:
 	if _state != State.DEAD:
 		match _state:
 			State.APPROACH:
-				velocity = _approach_direction * walk_speed + _weave_velocity()
+				velocity = (_approach_direction * walk_speed + _weave_velocity()) * SPEED_SCALE
 			State.LUNGE:
 				# O bote segue pela física: só batidas mudam a velocidade.
 				pass
@@ -362,7 +367,7 @@ func _update_state() -> void:
 		State.WINDUP:
 			if elapsed >= GameMath.ticks(windup_time):
 				_lunge_landed = false
-				velocity = _lunge_direction * lunge_speed
+				velocity = _lunge_direction * lunge_speed * SPEED_SCALE
 				_enter(State.LUNGE)
 		State.LUNGE:
 			if elapsed >= GameMath.ticks(lunge_time):

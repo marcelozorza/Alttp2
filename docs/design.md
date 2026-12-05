@@ -300,6 +300,8 @@ Testes: `tools/keep_test.gd` vence o Rei em `ceil(vida / limite)` ciclos, hoje 4
 
 ## Inimigos
 
+- **Inimigos 20% mais lentos** (2026-12-05, pedido de Marcelo). Todos os inimigos e chefes se movem a 80% da velocidade de antes: andar, bote, investida dos chefes, voo e mergulho da gárgula, túnel da toupeira e a onda da pancada (`Enemy.SPEED_SCALE`, aplicada onde a velocidade vira movimento, então vale também para os valores das cenas). Ficaram como estavam o voo da gosma e da pedra do atirador, que têm tempo de voo fixo e não velocidade, e o vento da gárgula, que empurra o Giorgino.
+
 Os inimigos comuns seguem o mesmo padrão: percebe o personagem, se aproxima, prepara o bote (pisca em amarelo e treme, com a direção já travada), dá o bote em linha reta e fica parado e vulnerável. Quem sai da linha durante a preparação escapa. Eles só agem na sala do personagem e voltam ao ponto inicial quando ele entra ou sai da sala, ou quando reaparece. **Sala limpa fica limpa** (pedido de Marcelo em 2026-11-11): quando o último inimigo comum de uma sala é derrotado, os inimigos dela não voltam mais enquanto o jogador estiver na dungeon. Se sobrar algum, todos voltam ao sair e entrar de novo, como antes. Sair da dungeon ou perder toda a vida repõe tudo (`_cleared_rooms` em `world/chapter/chapter.gd`).
 - **Poça do gelo derretido** (pedido de Marcelo em 2026-11-11). A poça era um retângulo azul que perdia a opacidade. Agora é desenho, uma por casa de gelo (`art/source/puddle_1` a `3`, de `tools/art/objects.py`): cresce em dois passos enquanto o gelo afunda, fica cheia e seca encolhendo até as últimas gotas, sem transparência.
 

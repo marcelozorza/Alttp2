@@ -193,7 +193,7 @@ func _tunnel(elapsed: int) -> void:
 		_go_to_wall()
 		return
 	var target := _player_position()
-	var step := tunnel_speed / Engine.physics_ticks_per_second
+	var step := tunnel_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
 	global_position = _clamp_floor(global_position.move_toward(target, step))
 	if elapsed >= GameMath.ticks(tunnel_time):
 		Sfx.play(&"boss_windup")

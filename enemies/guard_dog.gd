@@ -97,10 +97,10 @@ func _update_state() -> void:
 		State.CHARGE_WINDUP:
 			if elapsed >= GameMath.ticks(charge_windup_time):
 				_charge_landed = false
-				velocity = _charge_direction * charge_speed
+				velocity = _charge_direction * charge_speed * Enemy.SPEED_SCALE
 				_enter(State.CHARGE)
 		State.CHARGE:
-			var expected := charge_speed / Engine.physics_ticks_per_second
+			var expected := charge_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
 			var crashed := (
 				elapsed > CRASH_GRACE_TICKS
 				and moved.dot(_charge_direction) < expected * CRASH_SPEED_FRACTION
