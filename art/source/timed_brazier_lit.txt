@@ -10,15 +10,16 @@ d #a9aac2
 e #9c2338
 f #f08c2e
 g #f7c53a
-h #3a3750
-i #7c7b99
+h #7c7b99
+i #262335
 j #55526f
-k #d99a1c
-l #b87a18
-m #9a9ab5
-n #433f5a
-o #bfc0d4
-p #615e7c
+k #3a3750
+l #d99a1c
+m #b87a18
+n #9a9ab5
+o #433f5a
+p #bfc0d4
+q #615e7c
 pixels
 ....aaaaaaaaaaaaaaaaaa....
 ..aaaaaaaaaaaaaaaaaaaaaa..
@@ -26,17 +27,17 @@ pixels
 aaabbbccccccccccccccbbbaaa
 aaddeeeefeeeeefeefeeeeddaa
 aaadddfccfgcfgcfgcfcdddaaa
-.aaddddddddddddddddddhhaa.
-.aaddddiiiiiiijjjjjhhhhaa.
-.aaadddiiiiiiijjjjhhhhaaa.
-..aaagggggkkkkkkkkkllaaa..
-...aaaiiiiiiijjjjhhhaaa...
-....aaaiiiiijjjjjhhaaa....
-.....aaaaiiijjjjhaaaa.....
-....aaaaaammiiinaaaaaa....
-....aaooooooooooooooaa....
-...aaaooommmmmmmppppaaa...
-..aaaoooommmmmmmpppppaaa..
-..aaonnnnnnnnnnnnnnnnpaa..
+.aahhddddddddddddddddiiaa.
+.aahhhhjjjjjjjkkkkkiiiiaa.
+.aaahhhjjjjjjjkkkkiiiiaaa.
+..aaaggggglllllllllmmaaa..
+...aaajjjjjjjkkkkiiiaaa...
+....aaajjjjjkkkkkiiaaa....
+.....aaaajjjkkkkiaaaa.....
+....aaaaaannhhhoaaaaaa....
+....aappppppppppppppaa....
+...aaapppnnnnnnnqqqqaaa...
+..aaappppnnnnnnnqqqqqaaa..
+..aapooooooooooooooooqaa..
 ..aaaaaaaaaaaaaaaaaaaaaa..
 ...aaaaaaaaaaaaaaaaaaaa...

@@ -1,8 +1,8 @@
 # Beirada da placa de gelo (left), onde a casa vizinha não tem gelo.
 # Gerado por tools/art/gba_mecanismos.py (2026-12-05).
 paleta
-a #5a7fb5
-b #cfe0f4
+a #305cba
+b #c6efff
 pixels
 ab..............................
 ab..............................

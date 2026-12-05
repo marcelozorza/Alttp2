@@ -27,6 +27,10 @@ Desenhos e como o jogo os usa (lido no código, sem mudar regra nenhuma):
   com chama na cabeça.
 - stake (22x34): a estaca da guia (objects/stake.tscn), mesmo tamanho e
   mesma base de antes.
+- crystal, crystal_lit, crystal_flash e crystal_lit_flash (24x32): o cristal
+  de sala (mechanics/crystal.gd), gema lapidada num pedestal de pedra, com a
+  base na origem. Azul apagado, laranja aceso; os quadros flash são a gema um
+  tom mais clara logo depois do golpe.
 - ears_flap_0 a _3 (20x20): a orelha direita batendo, do alto para baixo; a
   esquerda é o espelho (items/ears.gd). ears_wind: o risco de vento da
   batida. ears_dot_*: o indicador de ritmo acima da cabeça.
@@ -49,7 +53,9 @@ FIRE = ["#fff1a8", "#f7c53a", "#f08c2e", "#c85a1e", "#d83a3f", "#9c2338"]
 BRONZE = ["#fff1a8", "#f7c53a", "#d99a1c", "#b87a18", "#744c38"]
 WOOD = ["#ddb277", "#b9824e", "#8a5a3c", "#5c4232", "#3b2530"]
 IRON = ["#d6d8e6", "#a9aac2", "#7c7b99", "#55526f", "#3a3750"]
-ICE = ["#ffffff", "#cfe0f4", "#b4cdec", "#9dbbe1", "#86a9d6", "#7094c6", "#5a7fb5"]
+# Gelo liso do chão: azul-ciano vivo, para não sumir no chão fosco da geleira
+# (#9dbbe1), e o reflexo largo em azul-gelo (revisão de 2026-12-05).
+ICE = ["#ffffff", "#c6efff", "#c6efff", "#6cc3f2", "#52a0e8", "#3b7bdc", "#305cba"]
 LAVA = ["#3b2530", "#5e1830", "#7c1d34", "#9c2338"]
 
 
@@ -209,7 +215,8 @@ def brazier(lit):
             dx, dy = (x + 0.5 - cx) / 10.5, (y + 0.5 - 4.5) / 8.5
             if dx * dx + dy * dy <= 1.0:
                 t = dx * 0.5 + 0.5 + dy * 0.2
-                tone = IRON[1] if t < 0.3 else IRON[2] if t < 0.62 else IRON[3] if t < 0.85 else IRON[4]
+                # Ferro escuro: o bojo claro sumia no mármore do castelo.
+                tone = IRON[2] if t < 0.3 else IRON[3] if t < 0.62 else IRON[4] if t < 0.85 else STONE[7]
                 c.px(x, y, tone)
     # Cinta de bronze no bojo.
     for x in range(c.w):
@@ -597,6 +604,88 @@ def stake():
     return c
 
 
+# Cristal de sala -------------------------------------------------------------
+
+# Rampas da gema, do mais claro ao mais escuro: azul no estado apagado e
+# laranja no aceso, as cores das barreiras que o cristal troca
+# (mechanics/mech_door.gd). O último tom é o fundo da face de baixo.
+CRYSTAL_OFF = ["#ffffff", "#c6efff", "#6cc3f2", "#3b7bdc", "#27409a", "#1a2452"]
+CRYSTAL_ON = ["#ffffff", "#fff1a8", "#f7c53a", "#f08c2e", "#c85a1e", "#7c1d34"]
+CRYSTAL_CX = 12.0
+# Linhas da ponta de cima, da cintura (a parte mais larga) e da ponta de baixo.
+CRYSTAL_TOP, CRYSTAL_WAIST, CRYSTAL_TIP = 2, 10, 23
+CRYSTAL_HALF = 8.0
+
+
+def crystal_half(y):
+    """Meia largura da gema na linha y: sobe reta até a cintura e desce
+    mais comprida até a ponta, como um cristal lapidado de pé."""
+    if y < CRYSTAL_TOP or y > CRYSTAL_TIP:
+        return 0.0
+    if y <= CRYSTAL_WAIST:
+        return 1.0 + (y - CRYSTAL_TOP) * (CRYSTAL_HALF - 1.0) / (CRYSTAL_WAIST - CRYSTAL_TOP)
+    return CRYSTAL_HALF - (y - CRYSTAL_WAIST) * (CRYSTAL_HALF - 1.0) / (CRYSTAL_TIP - CRYSTAL_WAIST)
+
+
+def crystal(lit, flash):
+    """Cristal de sala: gema lapidada de quatro faces de pé num pedestal de
+    pedra, com a ponta de baixo encaixada no soquete. Apagado é azul, aceso é
+    laranja; o quadro da batida (flash) clareia a gema inteira um tom."""
+    c = Canvas(24, 32)
+    s = STONE
+    ramp = CRYSTAL_ON if lit else CRYSTAL_OFF
+    if flash:
+        ramp = [ramp[0]] + ramp[:-1]
+    # Pedestal: tampo claro visto de cima e frente com a fiada de pedra.
+    c.rect(4, 21, 16, 1, s[0])
+    c.rect(3, 22, 18, 2, s[1])
+    c.px(3, 22, s[0])
+    c.rect(3, 24, 18, 5, s[3])
+    c.rect(3, 24, 2, 5, s[2])
+    c.rect(18, 24, 3, 5, s[4])
+    c.rect(3, 24, 18, 1, s[5])
+    c.rect(4, 29, 16, 1, s[5])
+    c.rect(3, 28, 18, 1, s[5])
+    for x in (8, 15):
+        c.rect(x, 25, 1, 3, s[5])
+        c.px(x + 1, 25, s[2])
+    # Soquete escuro no tampo, onde a ponta da gema encaixa, e o reflexo da
+    # gema na pedra em volta.
+    c.ellipse(CRYSTAL_CX, 22.5, 5.5, 1.6, s[6])
+    c.px(5, 22, ramp[2])
+    c.px(18, 23, ramp[3])
+    # Gema: quatro faces por linha, clara à esquerda (luz do alto à esquerda)
+    # e escura à direita; a metade de baixo um tom mais escura.
+    for y in range(CRYSTAL_TOP, CRYSTAL_TIP + 1):
+        half = crystal_half(y)
+        for x in range(c.w):
+            u = (x + 0.5 - CRYSTAL_CX) / half
+            if abs(u) > 1.0:
+                continue
+            face = 0 if u < -0.5 else 1 if u < 0.0 else 2 if u < 0.5 else 3
+            if y <= CRYSTAL_WAIST:
+                tone = [2, 1, 3, 4][face]
+            else:
+                tone = [3, 2, 4, 5][face]
+            c.px(x, y, ramp[tone])
+    # Cintura: a aresta mais larga pega luz à esquerda.
+    for x in range(c.w):
+        u = (x + 0.5 - CRYSTAL_CX) / CRYSTAL_HALF
+        if -1.0 <= u < 0.0:
+            c.px(x, CRYSTAL_WAIST, ramp[1])
+        elif 0.0 <= u <= 1.0:
+            c.px(x, CRYSTAL_WAIST, ramp[3])
+    # Brilho: a aresta do meio clara no alto e um lampejo na face da esquerda.
+    for y in range(CRYSTAL_TOP + 1, CRYSTAL_WAIST - 2):
+        c.px(11, y, ramp[0])
+    c.px(8, 7, ramp[0])
+    c.px(7, 8, ramp[0])
+    c.px(9, 13, ramp[1])
+    c.px(10, 14, ramp[1])
+    ink(c)
+    return c
+
+
 # Orelhas de voo --------------------------------------------------------------
 
 # A orelha direita do Giorgino, preta e caída, apontando para +x a partir da
@@ -770,6 +859,19 @@ def save_all():
         "Estaca da guia retrátil: poste de madeira cravado num monte de terra,\n"
         "com uma abraçadeira de ferro e a argola na frente.\n%s\n%s" % (gen, THICK),
     )
+    crystal_states = (
+        ("crystal", False, False, "apagado, azul"),
+        ("crystal_lit", True, False, "aceso, laranja"),
+        ("crystal_flash", False, True, "batida no azul, a gema um tom mais clara"),
+        ("crystal_lit_flash", True, True, "batida no laranja, a gema um tom mais clara"),
+    )
+    for name, lit, flash, state in crystal_states:
+        crystal(lit, flash).save(
+            name,
+            "Cristal de sala, %s: gema lapidada de pé no pedestal de pedra.\n"
+            "Cada golpe troca a cor e as barreiras azuis e laranja da sala.\n%s\n%s"
+            % (state, gen, THICK),
+        )
     for i, angle in enumerate(EAR_ANGLES):
         ear_frame(angle).save(
             "ears_flap_%d" % i,

@@ -3,7 +3,7 @@
 # Contorno de fora engrossado por tools/art/thicken.py.
 paleta
 a #1e181e
-b #2d2440
+b #40335c
 c #9a9ab5
 d #566079
 e #66718b
@@ -12,7 +12,7 @@ g #77839c
 h #211a33
 i #3a4259
 j #262335
-k #40335c
+k #574779
 l #f0705c
 m #d83a3f
 n #f4f1ea

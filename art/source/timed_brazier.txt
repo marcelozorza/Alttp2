@@ -10,9 +10,9 @@ d #a9aac2
 e #262335
 f #433f5a
 g #615e7c
-h #3a3750
-i #7c7b99
-j #55526f
+h #7c7b99
+i #55526f
+j #3a3750
 k #f7c53a
 l #d99a1c
 m #b87a18
@@ -25,14 +25,14 @@ pixels
 aaabbbccccccccccccccbbbaaa
 aaddeeeefeeeeefeefeeeeddaa
 aaadddfccfgcfgcfgcfcdddaaa
-.aaddddddddddddddddddhhaa.
-.aaddddiiiiiiijjjjjhhhhaa.
-.aaadddiiiiiiijjjjhhhhaaa.
+.aahhddddddddddddddddeeaa.
+.aahhhhiiiiiiijjjjjeeeeaa.
+.aaahhhiiiiiiijjjjeeeeaaa.
 ..aaakkkkklllllllllmmaaa..
-...aaaiiiiiiijjjjhhhaaa...
-....aaaiiiiijjjjjhhaaa....
-.....aaaaiiijjjjhaaaa.....
-....aaaaaanniiifaaaaaa....
+...aaaiiiiiiijjjjeeeaaa...
+....aaaiiiiijjjjjeeaaa....
+.....aaaaiiijjjjeaaaa.....
+....aaaaaannhhhfaaaaaa....
 ....aaooooooooooooooaa....
 ...aaaooonnnnnnnggggaaa...
 ..aaaoooonnnnnnngggggaaa..

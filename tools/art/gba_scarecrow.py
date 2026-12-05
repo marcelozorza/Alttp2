@@ -9,8 +9,19 @@ magro ocupando a altura toda, com os braços caídos em vez de abertos em cruz.
 Isso dá mais pixels de folha por pixel de jogo: o decalque é feito com um
 passo maior que o pixel da folha, e sai mais firme e com mais detalhe.
 
+Terceira rodada (2026-12-05): a investida, o preparo dela e o cansaço não
+liam. A investida era o espantalho parado de braços abertos, o preparo
+parecia mãos na cintura e o rosto do cansaço embolava. As folhas novas
+(pasta scarecrow3, geradas só com o quadro parado como referência de
+personagem, e as do apagado editadas a partir delas) dão o espantalho
+lançado para a frente com os braços jogados para trás, encolhido na vara
+envergada como mola, e curvado de cansaço com o rosto legível. Nessas
+poses a vara decalcada fica como veio (envergada ou inclinada), a palha
+voando é desenhada à mão e os olhos do cansaço são os meio fechados. Os
+outros quadros não mudaram.
+
 As folhas ficam fora do repositório, em
-/mnt/project-files/dungeons-gba/magnific/scarecrow2/. As do espantalho
+/mnt/project-files/dungeons-gba/magnific/scarecrow2/ e .../scarecrow3/. As do espantalho
 apagado (core) são as mesmas imagens do aceso (shell) editadas no Magnific:
 mesmas poses, sem as chamas, a palha chamuscada e os olhos de brasa.
 
@@ -44,6 +55,8 @@ import world_trace
 from canvas import Canvas
 
 SHEETS = pathlib.Path("/mnt/project-files/dungeons-gba/magnific/scarecrow2")
+# Folhas da terceira rodada (investida, preparo e cansaço), com o prefixo "3/".
+SHEETS3 = pathlib.Path("/mnt/project-files/dungeons-gba/magnific/scarecrow3")
 CACHE = pathlib.Path("/tmp/gba_scarecrow_cache")
 W, H = 88, 118
 CX = 44
@@ -67,6 +80,9 @@ COLORS = [INK] + STRAW + SHIRT + PATCH + FIRE
 # O mesmo para todas, para a escala ser uma só.
 STEP = 7.0
 
+# Vara decalcada como veio da folha (a envergada do preparo e a inclinada da
+# investida cabem no quadro e não são retas o bastante para redesenhar).
+KEEP = "keep"
 # Quadro: (imagens, lado, vara, pulo, texto). Imagens: a do aceso e a do
 # apagado. Lado 0 é a pose da esquerda.
 # Altura é a altura do espantalho apagado do chapéu à ponta da vara, em
@@ -79,10 +95,10 @@ POSES = {
     "walk_step": (("p1", "pc1"), 1, 104, 5, "pulo na vara, a ponta balançando para o lado"),
     "slam_windup": (("s2", "sc1"), 0, 108, 0, "braços erguidos, preparando a pancada"),
     "slam": (("s2", "sc1"), 1, None, 0, "pancada no chão"),
-    "charge_windup": (("t1", "tc1"), 0, 94, 0, "agachado, preparando a investida"),
-    "charge": (("r1", "rc1"), 0, 104, 0, "investida, passo 1, a vara para a esquerda"),
-    "charge_step": (("r1", "rc1"), 1, 104, 0, "investida, passo 2, a vara para a direita"),
-    "recover": (("t1", "tc1"), 1, 102, 0, "cansado, a cabeça caída"),
+    "charge_windup": (("3/w2a", "3/w2a_core"), 0, KEEP, 0, "encolhido para trás na vara envergada, armando o bote"),
+    "charge": (("3/c1a", "3/c1a_core"), 0, KEEP, 0, "investida, passo 1, lançado para a direita"),
+    "charge_step": (("3/c1a", "3/c1a_core"), 1, KEEP, 0, "investida, passo 2, lançado para a esquerda"),
+    "recover": (("3/w1a", "3/w1a_core"), 1, 104, 0, "cansado, curvado, os braços caídos"),
 }
 # Olhos retocados à mão: o pixel de olho do decalque do aceso, (esquerdo,
 # direito). No apagado, o lugar é o mesmo, corrigido pelo deslocamento entre
@@ -92,11 +108,26 @@ EYES = {
     "walk_step": ((44, 29), (50, 27)),
     "slam_windup": ((40, 40), (48, 40)),
     "slam": ((48, 41), (55, 41)),
-    "charge_windup": ((48, 49), (56, 49)),
-    "charge": ((45, 39), (53, 39)),
-    "charge_step": ((44, 34), (50, 32)),
-    "recover": ((40, 43), (47, 44)),
+    "charge_windup": ((62, 28), (69, 30)),
+    "charge": ((62, 34), (69, 35)),
+    "charge_step": ((40, 38), (46, 34)),
+    "recover": ((48, 33), (55, 36)),
 }
+# Linhas cortadas do pé da vara decalcada: no preparo, a folha põe um tufo
+# de chão na ponta da vara.
+TRIM = {"charge_windup": 3}
+# Palha voando na investida, desenhada à mão do lado de trás (o contrário
+# do lado para onde o espantalho se lança): o canto de cima à esquerda de
+# cada fiapo e a forma. s é a palha clara, d a escura.
+STRAW_BITS = {
+    "charge": [(3, 38, 0), (12, 49, 1), (2, 58, 2), (16, 66, 0), (6, 74, 1), (22, 80, 2)],
+    "charge_step": [(79, 40, 2), (68, 51, 1), (80, 60, 0), (62, 68, 2), (76, 76, 1), (58, 82, 0)],
+}
+STRAW_SHAPES = [
+    ["kk....", "ksk...", ".kdsk.", "..kssk", "...kk."],
+    [".kkkk.", "kssddk", ".kkkk."],
+    ["....kk", "...ksk", ".ksdk.", "ksdk..", ".kk..."],
+]
 # Olho esquerdo, 5 por 4, com a órbita em tinta e a sobrancelha descendo
 # para o meio da cara (cara de mau). O direito é o espelho. w é o brilho, y o
 # miolo, o a borda de baixo.
@@ -279,8 +310,14 @@ def draw_pole(c, x0, y0, slope, length):
     c.px(x, y0 + length + 1, INK)
 
 
+def sheet_path(sheet):
+    if sheet.startswith("3/"):
+        return SHEETS3 / (sheet[2:] + ".png")
+    return SHEETS / (sheet + ".png")
+
+
 def cleaned(sheet, side):
-    c = traced(SHEETS / (sheet + ".png"), side)
+    c = traced(sheet_path(sheet), side)
     c = keep_largest(drop_specks(drop_fringe(c.copy())))
     c.replace(DARK, INK)
     return c.crop()
@@ -291,6 +328,14 @@ def pose_canvas(state, pose):
     c = cleaned(sheets[STATES[state][0]], side)
     if height is None:
         return c, c.w / 2, lift
+    if height == KEEP:
+        cut = TRIM.get(pose, 0)
+        if cut:
+            for y in range(c.h - cut, c.h):
+                c.p[y] = [None] * c.w
+            c = c.crop()
+        fill_specks(c, FIRE if state == "core" else [FIRE[-1]])
+        return c, pole_center(c), lift
     body, (ax, ay), slope = split_pole(c)
     core_body = split_pole(cleaned(sheets[1], side))[0]
     pole = height - core_body.h - 1
@@ -305,6 +350,45 @@ def pose_canvas(state, pose):
     return big, (tip_x + body_x) / 2, lift
 
 
+def fill_specks(c, loose):
+    """O amarelo mais claro solto, fora das chamas, é furo do fundo branco
+    no meio do desenho: vira a cor que mais aparece em volta. No apagado,
+    qualquer cor de fogo que sobrou da edição da folha é sujeira e sai do
+    mesmo jeito. Só nas poses da terceira rodada (as outras ficam como
+    estavam)."""
+    for y in range(c.h):
+        for x in range(c.w):
+            if c.p[y][x] not in loose:
+                continue
+            around = [c.get(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if dx or dy]
+            if len(loose) == 1 and any(v in FIRE for v in around):
+                continue
+            solid = [v for v in around if v and v not in loose]
+            c.p[y][x] = max(set(solid), key=solid.count) if solid else None
+
+
+def flying_straw(c, pose):
+    """Fiapos de palha soltos atrás do espantalho na investida, com o
+    próprio contorno de um pixel nas pontas (desenhados depois do contorno
+    de fora, só onde o quadro está vazio)."""
+    colors = {"k": INK, "s": STRAW[4], "d": STRAW[2]}
+    for x0, y0, shape in STRAW_BITS.get(pose, []):
+        for dy, row in enumerate(STRAW_SHAPES[shape]):
+            for dx, ch in enumerate(row):
+                if ch != "." and c.get(x0 + dx, y0 + dy) is None:
+                    c.px(x0 + dx, y0 + dy, colors[ch])
+
+
+def pole_center(c):
+    """Meio entre a ponta da vara (última linha) e o corpo (as linhas largas
+    de cima)."""
+    tip = span(c, c.h - 1)
+    rows = [span(c, y) for y in range(c.h * 2 // 3)]
+    rows = [r for r in rows if r and r[1] - r[0] > 8]
+    body_x = sum((r[0] + r[1]) / 2 for r in rows) / len(rows)
+    return ((tip[0] + tip[1]) / 2 + body_x) / 2
+
+
 def frame(state, pose):
     c, center, lift = pose_canvas(state, pose)
     out = Canvas(W, H)
@@ -312,6 +396,7 @@ def frame(state, pose):
     x0 = max(1, min(W - 1 - c.w, x0))
     out.blit(c, x0, H - 1 - c.h - lift)
     out.outline(INK)
+    flying_straw(out, pose)
     return out
 
 

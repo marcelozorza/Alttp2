@@ -3,7 +3,12 @@ extends StaticBody2D
 ## Cristal: interruptor de golpe. Reage a qualquer golpe, de perto ou de
 ## longe: espada, chama ou explosão. Cada golpe troca o estado da sala, que
 ## abre as barreiras azuis e fecha as laranja, ou o contrário
-## (mechanics/room_mechanisms.gd). Arte provisória.
+## (mechanics/room_mechanisms.gd).
+##
+## Arte de tools/art/gba_mecanismos.py: a gema lapidada de pé no pedestal de
+## pedra, azul com a sala no estado apagado e laranja no aceso, as cores das
+## barreiras. Logo depois de um golpe que vale, a gema clareia um tom por
+## FLASH_TICKS ticks.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
@@ -13,8 +18,12 @@ signal struck
 const SIZE := Vector2(22.0, 14.0)
 ## Ticks em que um golpe novo é ignorado depois de um que valeu.
 const DEBOUNCE_TICKS := 10
-const OFF_COLOR := Color(0.35, 0.55, 1.0)
-const ON_COLOR := Color(1.0, 0.65, 0.25)
+## Ticks em que a gema fica clara depois de um golpe que vale.
+const FLASH_TICKS := 6
+const TEXTURE := preload("res://art/crystal.svg")
+const LIT_TEXTURE := preload("res://art/crystal_lit.svg")
+const FLASH_TEXTURE := preload("res://art/crystal_flash.svg")
+const LIT_FLASH_TEXTURE := preload("res://art/crystal_lit_flash.svg")
 
 ## Estado da sala, mostrado pela cor.
 var lit := false:
@@ -41,14 +50,20 @@ func take_hit(_amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> voi
 	_struck_tick = Clock.tick
 	Sfx.play(&"switch_press")
 	struck.emit()
+	queue_redraw()
+
+
+## Só redesenha enquanto a gema clareia depois da batida; a regra não passa
+## por aqui.
+func _physics_process(_delta: float) -> void:
+	if Clock.tick - _struck_tick <= FLASH_TICKS:
+		queue_redraw()
 
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2(0.0, -2.0), 24.0)
-	var fill := ON_COLOR if lit else OFF_COLOR
-	var points := PackedVector2Array(
-		[Vector2(0.0, -30.0), Vector2(11.0, -14.0), Vector2(0.0, 0.0), Vector2(-11.0, -14.0)]
-	)
-	draw_colored_polygon(points, fill)
-	draw_polyline(points + PackedVector2Array([points[0]]), DoorArt.OUTLINE_COLOR, 2.0)
-	draw_line(points[0], points[2], Color(1.0, 1.0, 1.0, 0.5), 1.0)
+	var flash := Clock.tick - _struck_tick < FLASH_TICKS
+	var texture := LIT_TEXTURE if lit else TEXTURE
+	if flash:
+		texture = LIT_FLASH_TEXTURE if lit else FLASH_TEXTURE
+	draw_texture(texture, Vector2(-texture.get_width() / 2.0, -texture.get_height()))
