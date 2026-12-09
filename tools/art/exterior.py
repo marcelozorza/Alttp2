@@ -578,5 +578,56 @@ def save_sprites():
         make().save(name, text + note)
 
 
+
+def mine_entrance():
+    """Fachada da mina (capítulo 7): um bloco do barranco de 88 por 88
+    pixels, com a boca escorada por vigas de madeira e um lampião. Substitui
+    o desenho decalcado de gba_entradas.py (rodar este script depois dele)."""
+    w, h = 88, 88
+    arr = np.zeros((64, T * 3, 3), np.uint8)
+    for cx in range(3):
+        cliff_column(arr, cx, 0, False)
+    c = Canvas(w, h)
+    for y in range(h):
+        sy = y if y < 20 else 12 + (y - 20) % 48
+        if y >= h - 2:
+            continue
+        for x in range(w):
+            c.px(x, y, "#%02x%02x%02x" % tuple(arr[sy, x + 4]) if y >= 8 else None)
+    for y in range(8, 16):
+        for x in range(w):
+            if min(x, w - 1 - x) < 16 - y:
+                c.px(x, y, None)
+    for y in range(8, h):
+        for x in (0, 1, w - 2, w - 1):
+            c.px(x, y, INK)
+    c.rect(0, h - 2, w, 2, INK)
+    # Boca escura com as escoras: dois pés e a viga de cima.
+    wood, wood_l, wood_d = "#8a5a3c", "#b9824e", "#5c4232"
+    mx, top = w // 2, h - 46
+    c.rect(mx - 18, top + 6, 36, h - 2 - top - 6, "#0e0b0d")
+    for x0 in (mx - 24, mx + 18):
+        c.rect(x0, top + 4, 6, h - 2 - top - 4, wood)
+        c.rect(x0, top + 4, 2, h - 2 - top - 4, wood_l)
+        c.rect(x0 + 5, top + 4, 1, h - 2 - top - 4, wood_d)
+        c.frame(x0 - 1, top + 3, 8, h - top - 4, INK)
+    c.rect(mx - 27, top, 54, 7, wood)
+    c.rect(mx - 27, top, 54, 2, wood_l)
+    c.rect(mx - 27, top + 6, 54, 1, wood_d)
+    c.frame(mx - 28, top - 1, 56, 9, INK)
+    for x in (mx - 22, mx + 21):
+        c.px(x, top + 3, "#3b2530")
+    # Lampião pendurado na viga.
+    lx = mx + 12
+    c.rect(lx, top + 8, 1, 3, INK)
+    c.rect(lx - 2, top + 11, 5, 6, "#f7c53a")
+    c.rect(lx - 1, top + 12, 3, 4, "#fff1a8")
+    c.frame(lx - 3, top + 10, 7, 8, INK)
+    return c
+
+
+SPRITES["world_entrance_mine"] = (mine_entrance, "Fachada da mina, na régua das dungeons.")
+
+
 if __name__ == "__main__":
     save_sprites()
