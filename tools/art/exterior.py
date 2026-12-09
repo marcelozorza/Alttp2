@@ -25,7 +25,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import numpy as np  # noqa: E402
-from PIL import Image  # noqa: E402
+from PIL import Image, ImageFilter  # noqa: E402
 
 from canvas import Canvas, noise  # noqa: E402
 from palette import rgb  # noqa: E402
@@ -160,6 +160,14 @@ def _cut_corners(m, r=2):
     return out
 
 
+def _round(m, r):
+    """Arredonda as quinas da máscara de pixels, as de fora e as de dentro,
+    com raio de cerca de `r` pixels: borra e corta no meio. Lados retos não
+    saem do lugar."""
+    big = Image.fromarray(m.astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(r))
+    return np.asarray(big) > 127
+
+
 def _smooth(mask):
     """Máscara de casas levada a pixels com as quinas arredondadas: a forma
     da água acompanha as casas, mas sem degrau de escada."""
@@ -178,8 +186,8 @@ def render(rows, snow_center=None, with_crowns=True):
     for cy in range(H):
         for cx in range(W):
             grass_tile(img, cx, cy)
-    # Caminho: casas de terra com beira de dois tons e canto cortado.
-    path = _cut_corners(_up(_mask(rows, PATHLIKE)), 3)
+    # Caminho: casas de terra com beira de dois tons e quinas redondas.
+    path = _round(_up(_mask(rows, PATHLIKE)), 5)
     for cy in range(H):
         for cx in range(W):
             if rows[cy][cx] in PATHLIKE:
@@ -221,7 +229,7 @@ def render(rows, snow_center=None, with_crowns=True):
         img[sn | ss | sw | se] = rgb(SNOW["shade"])
 
     # Água, com barranco de terra na beira de cima (a perspectiva das paredes).
-    water = _smooth(_mask(rows, "~"))
+    water = _round(_smooth(_mask(rows, "~")), 6)
     for cy in range(H):
         for cx in range(W):
             if rows[cy][cx] == "~":
@@ -687,5 +695,19 @@ def ice_entrance():
 SPRITES["world_entrance_ice"] = (ice_entrance, "Fachada da geleira, na régua das dungeons.")
 
 
+def title_ground():
+    """Faixa de chão da tela de título (640 por 64): a grama do mundo com um
+    trecho de caminho, a beira de cima clara e o contorno escuro contra o
+    céu. Gravada em ui/title_ground.png."""
+    rows = ["." * 20, "....." + "," * 10 + "....."]
+    img = np.array(render(rows, with_crowns=False).convert("RGB"))
+    img[0, :] = rgb(INK)
+    img[1, :] = rgb(GRASS["light"])
+    return Image.fromarray(img, "RGB")
+
+
 if __name__ == "__main__":
     save_sprites()
+    title_ground().save(
+        pathlib.Path(__file__).resolve().parents[2] / "ui" / "title_ground.png", optimize=True
+    )
