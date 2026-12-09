@@ -27,6 +27,7 @@ const EDGE := Color("55526f")
 const FOCUS := Color("f7c53a")
 const TEXT := Color("f4f1ea")
 const DIM := Color("7c7b99")
+const CELL_FILL := Color("3a3750")
 const CELL := 52.0
 const GAP := 8.0
 const PANEL_SIZE := Vector2(300.0, 262.0)
@@ -231,10 +232,11 @@ func _combo_lines() -> Array[Array]:
 
 
 func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
-	_canvas.draw_rect(cell, Color(0.0, 0.0, 0.0, 0.35))
+	# Casa lisa, sem o disco do botão: o disco fica só nos três botões de
+	# baixo, que repetem o HUD (moldura dupla pedida fora em 2026-12-09).
+	_canvas.draw_rect(cell, CELL_FILL if id != Item.Id.NONE else Color(0.0, 0.0, 0.0, 0.35))
 	var center := cell.get_center()
 	if id != Item.Id.NONE:
-		ToolIcons.draw_centered(_canvas, BUTTON_TEXTURE, center)
 		ToolIcons.draw(_canvas, _shown(id), center)
 		var action := Loadout.slot_of(id)
 		if not action.is_empty():
