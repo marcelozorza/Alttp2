@@ -20,7 +20,7 @@ from PIL import Image  # noqa: E402
 import overworld_lush as A  # noqa: E402
 from canvas import Canvas, load  # noqa: E402
 
-W, H, T = 80, 48, 32
+W, H, T = 40, 26, 32
 PW, PH = W * T, H * T
 
 
@@ -55,14 +55,22 @@ def blob(cx, cy, rx, ry, ch, only=None):
                 grid[yy, xx] = ch
 
 
-# Planalto ao norte (as dungeons) e baixada ao sul (o início e a caverna).
-blob(40, 10, 36, 9, ".")
-rect(6, 4, 68, 14, ".")
-blob(40, 32, 37, 14, ".")
-rect(4, 21, 72, 23, ".")
-blob(14, 5, 7, 3, ".")
-blob(66, 5, 7, 3, ".")
-blob(40, 4, 8, 3, ".")
+# Mundo de volta ao tamanho de antes do redesenho de 2026-12-04 (pedido de
+# Marcelo em 2026-12-09: no mundo grande "está tudo perdido"): 40 casas de
+# largura, duas telas, e 26 de altura, sem inimigos. O planalto ao norte tem
+# as entradas da linha de árvores, a pedra, o lago e a torre suspensa; o
+# barranco tem a escada e a mina cavada nele; a baixada tem o rio com a ponte,
+# o início, a caverna da dungeon de teste, o canil e o moinho.
+grid[3:11, 2:38] = "."
+grid[13:25, 2:38] = "."
+blob(6, 3, 3, 1.5, ".")
+blob(15, 3, 3, 1.5, ".")
+blob(25, 3, 3, 1.5, ".")
+blob(34, 3, 3, 1.5, ".")
+# Barranco entre o planalto e a baixada, duas casas de altura.
+CLIFF_ROW = 11
+grid[CLIFF_ROW, 2:38] = "^"
+grid[CLIFF_ROW + 1, 2:38] = "^"
 # Borda orgânica da mata.
 snap = grid.copy()
 for y in range(1, H - 1):
@@ -72,12 +80,6 @@ for y in range(1, H - 1):
             grid[y, x] = "F"
         elif snap[y, x] == "F" and nb.count(".") >= 2 and A.rnd(x, y, 2) < 0.35:
             grid[y, x] = "."
-# Barranco entre o planalto e a baixada, duas casas de altura.
-for x in range(W):
-    if grid[18, x] != "F" or grid[20, x] != "F":
-        grid[18, x] = "^"
-        grid[19, x] = "^"
-grid[20, :][grid[20, :] == "F"] = "F"
 
 
 def hpath(x0, x1, y):
@@ -89,58 +91,46 @@ def vpath(x, y0, y1):
 
 
 # Entradas das dungeons: (capítulo, casa x da esquerda, casa y, desenho,
-# ligada). As três primeiras ficam na linha de árvores ao norte do planalto.
-# As de 2026-12-04, quando o canil, o moinho, a torre suspensa e a mina viraram
-# capítulos, ficam pelo mapa, cada uma num lugar que combina com ela: o canil
-# perto das ruínas da vila, na baixada a oeste; o moinho no campo aberto a
-# leste, depois do rio; a torre suspensa no alto do planalto, a oeste; e a mina
-# no pé do barranco, cavada no paredão. A do castelo final (capítulo 8) fica
-# reservada na linha de árvores, entre as ruínas e o gelo, e desligada até ele
-# entrar em ChapterData.SOURCES e ganhar a fachada: ligada, a linha de árvores
-# abre e o caminho chega até ela.
+# ligada). Castelo, ruínas, castelo final e gelo na linha de árvores ao
+# norte; a torre suspensa no canto leste do planalto; a mina cavada no
+# barranco; o canil e o moinho na baixada, um de cada lado do início.
 ENTRANCES = [
-    (1, 14, 3, "world_entrance_castle", True),
-    (3, 39, 3, "world_entrance_ruins", True),
-    (2, 66, 3, "world_entrance_ice", True),
-    (4, 20, 27, "world_entrance_kennel", True),
-    (5, 68, 35, "world_entrance_windmill", True),
-    (6, 30, 13, "world_entrance_sky_tower", True),
-    (7, 30, 20, "world_entrance_mine", True),
-    (8, 52, 3, "world_entrance_keep", True),
+    (1, 5, 3, "world_entrance_castle", True),
+    (3, 14, 3, "world_entrance_ruins", True),
+    (8, 24, 3, "world_entrance_keep", True),
+    (2, 33, 3, "world_entrance_ice", True),
+    (6, 35, 9, "world_entrance_sky_tower", True),
+    (7, 8, 13, "world_entrance_mine", True),
+    (4, 10, 22, "world_entrance_kennel", True),
+    (5, 34, 22, "world_entrance_windmill", True),
 ]
 NORTH_ROW = 3
+STEM_X = 19
 
-vpath(39, 20, 44)
-hpath(39, 57, 29)
-vpath(58, 23, 30)
-hpath(12, 39, 29)
-vpath(12, 29, 33)
-vpath(39, 8, 17)
-hpath(14, 66, 8)
-vpath(14, 4, 8)
-vpath(39, 4, 8)
-vpath(66, 4, 8)
-hpath(24, 39, 43)
-rect(39, 18, 2, 2, "s")
-# Caminhos curtos até as entradas novas: o canil desce ao caminho do oeste, a
-# torre e a mina chegam ao caminho do meio. O moinho fica no campo, sem trilha.
-vpath(20, 28, 28)
-hpath(31, 38, 14)
-hpath(31, 38, 22)
+vpath(STEM_X, 6, 23)
+hpath(5, 33, 6)
 for chapter, x, y, name, enabled in ENTRANCES:
-    if enabled and chapter == 8:
-        vpath(x, 4, 8)
+    if y == NORTH_ROW:
+        vpath(x, 4, 5)
+hpath(10, 18, 23)
+rect(STEM_X, CLIFF_ROW, 2, 2, "s")
 
-# Rio: nasce na cascata do barranco a leste e desce para o sudoeste.
-river = [(67, 19.5), (65, 24), (60, 30), (52, 34), (44, 36.5), (36, 37.5), (28, 39), (22, 42), (19, 48)]
+# Rio: nasce na cascata do barranco a leste e desce para o oeste, passando
+# sob a ponte do caminho do meio.
+FALL_X = 30
+river = [(30.5, 13), (28, 15), (22, 16.5), (16, 17), (10, 18), (5, 19.5), (1, 21), (-1, 22)]
 for (x0, y0), (x1, y1) in zip(river, river[1:]):
     steps = int(max(abs(x1 - x0), abs(y1 - y0)) * 3)
     for i in range(steps + 1):
         t = i / steps
-        blob(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1.7, 1.5, "~", only=".,F")
-rect(66, 18, 3, 2, "W")
-# Lago pequeno no planalto.
-blob(56, 12, 4.5, 2.6, "~", only=".")
+        blob(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1.6, 1.4, "~", only=".,F")
+rect(FALL_X - 1, CLIFF_ROW, 3, 2, "W")
+# Lago pequeno no planalto, a oeste.
+blob(9, 9, 3.6, 1.4, "~", only=".")
+# Caminho da caverna de teste, que sai do caminho do meio ao sul do rio.
+CAVE_DOOR = (28, 20)
+hpath(STEM_X, CAVE_DOOR[0], 22)
+vpath(CAVE_DOOR[0], 21, 21)
 # As entradas: as do norte abrem a linha de árvores, e cada uma tem um
 # pátio de terra na frente.
 for chapter, x, y, name, enabled in ENTRANCES:
@@ -149,48 +139,38 @@ for chapter, x, y, name, enabled in ENTRANCES:
     if y == NORTH_ROW:
         rect(x - 1, 0, 4, 3, "F")
     else:
-        blob(x + 1, y + 1.6, 2.4, 1.2, ",", only=".")
+        blob(x + 1, y + 1.6, 2.0, 1.0, ",", only=".")
     grid[y, x] = str(chapter)
     grid[y, x + 1] = str(chapter)
 
 # Chão das dungeons.
-blob(15, 5, 3, 1.6, "=", only=".,")
-blob(40, 5, 3, 1.6, ";", only=".,")
-blob(67, 5, 3, 1.6, "*", only=".,")
+blob(6, 5, 2.6, 1.4, "=", only=".,")
+blob(15, 5, 2.6, 1.4, ";", only=".,")
+blob(34, 5, 2.6, 1.4, "*", only=".,")
+SNOW = (34, 4.6)
 
 MAP = ["".join(r) for r in grid]
 
 # ------------------------------------------------------------------ objetos
-# (tipo, casa x, casa y): o pé do objeto fica na base da casa.
+# (tipo, casa x, casa y): o pé do objeto fica na base da casa. Poucos, para a
+# tela respirar.
 OBJECTS = []
-for x, y, s in [
-    (8, 24, 1), (25, 24, 2), (31, 34, 3), (49, 42, 4), (59, 41, 5), (71, 29, 6), (16, 38, 7), (69, 40, 8),
-    (22, 6, 9), (51, 7, 10), (27, 15, 11), (10, 13, 12), (71, 13, 13), (33, 11, 14), (47, 15, 15),
-]:
+for x, y, s in [(3, 15, 1), (35, 15, 2), (23, 24, 3), (29, 9, 4), (13, 9, 5)]:
     OBJECTS.append(("tree", x, y, s))
-for x, y in [(36, 24), (44, 24), (34, 16), (45, 16), (63, 33), (5, 35), (60, 15), (18, 12)]:
+for x, y in [(17, 24), (22, 9)]:
     OBJECTS.append(("cypress", x, y, x))
-for x, y in [(46, 26), (54, 39), (19, 23), (33, 40), (66, 26), (73, 36), (8, 40), (24, 10), (64, 14), (12, 16)]:
+for x, y in [(4, 23), (26, 9), (31, 24), (3, 6), (15, 14)]:
     OBJECTS.append(("bush", x, y, x * 3 + y))
-for x, y, broken in [(8, 31, 0), (16, 31, 1), (9, 35, 1), (17, 35, 0), (35, 5, 0), (44, 5, 1), (70, 43, 0), (74, 41, 1)]:
+for x, y, broken in [(12, 5, 0), (17, 5, 1)]:
     OBJECTS.append(("pillar", x, y, broken))
-OBJECTS += [("ruin_wall", 10, 33, 1), ("ruin_wall", 71, 39, 2)]
-for x, y in [(28, 27), (52, 27), (62, 36), (6, 27), (47, 33), (30, 7), (61, 10), (21, 15)]:
+for x, y in [(36, 17), (24, 14), (33, 9)]:
     OBJECTS.append(("stone", x, y, x))
-for x, y, v in [(31, 44, 0), (32, 44, 0), (13, 36, 1), (72, 42, 0), (53, 31, 0), (17, 28, 1), (24, 28, 0)]:
-    OBJECTS.append(("pot", x, y, v))
-OBJECTS += [("campfire", 35, 42, 0), ("sign", 42, 42, 0), ("sign", 37, 30, 0), ("sign", 41, 8, 0)]
-OBJECTS += [("fence", 29, 41, 3), ("fence", 43, 39, 2), ("fence", 30, 31, 2), ("fence", 44, 31, 3)]
-# Cercado do canil.
-OBJECTS += [("fence", 23, 27, 2), ("fence", 16, 27, 2)]
-# Inimigos espalhados: lobos, macaco, cobra, tatu e morcego perto da caverna.
-ENEMIES = [
-    ("wolf_down", 50, 31), ("monkey_down", 22, 33), ("snake_down", 47, 22), ("armadillo_down", 63, 31),
-    ("bat_down", 54, 22), ("snake_down", 13, 27), ("wolf_down", 28, 10), ("armadillo_down", 58, 6),
-    ("monkey_down", 70, 24), ("bat_down", 18, 41),
-]
+OBJECTS += [("campfire", 16, 21, 0), ("sign", 22, 24, 0), ("sign", 22, 5, 0)]
+OBJECTS += [("fence", 5, 24, 3)]
+# Sem inimigos no mundo (pedido de Marcelo em 2026-12-09).
+ENEMIES = []
 
-PLATES = [(39.5, 42.2), (39.5, 41.1), (39.5, 34), (39.5, 32.5), (40.5, 26.8), (52, 28.4), (42.5, 13), (39.5, 10.5)]
+PLATES = [(19.5, 22.5), (19.5, 21.5), (19.5, 14.5), (19.5, 13.5), (28.5, 21.5), (19.5, 9.5), (19.5, 7.5)]
 
 
 # ------------------------------------------------------------------ ruído
@@ -238,7 +218,7 @@ canvas[lip] = C["G2"]
 
 # Diante do gelo, neve sobre a terra.
 yy, xx = np.mgrid[0:PH, 0:PW]
-d = ((xx - 67 * T) / (5.2 * T)) ** 2 + ((yy - 4.6 * T) / (2.6 * T)) ** 2
+d = ((xx - SNOW[0] * T) / (4.2 * T)) ** 2 + ((yy - SNOW[1] * T) / (2.2 * T)) ** 2
 snow = (d + (n_mid - 0.5) * 0.9 + (n_fine - 0.5) * 0.15) < 1
 canvas[snow] = C["F2"]
 canvas[snow & path] = C["F1"]
@@ -280,16 +260,16 @@ def spr(name):
 CLIFF = spr("world_cliff")
 x = 0
 while x < W:
-    if MAP[18][x] != "^":
+    if MAP[CLIFF_ROW][x] != "^":
         x += 1
         continue
     end = x
-    while end < W and MAP[18][end] == "^":
+    while end < W and MAP[CLIFF_ROW][end] == "^":
         end += 1
     run = Image.new("RGBA", ((end - x) * T, CLIFF.height))
     for ox in range(0, run.width, CLIFF.width):
         run.alpha_composite(CLIFF, (ox, 0))
-    img.alpha_composite(run, (x * T, 20 * T - CLIFF.height))
+    img.alpha_composite(run, (x * T, (CLIFF_ROW + 2) * T - CLIFF.height))
     x = end
 # Escada: corrimãos nas pontas e os degraus esticados até duas casas.
 st = spr("world_stairs")
@@ -298,7 +278,7 @@ wide.alpha_composite(st.crop((0, 0, 7, st.height)), (0, 0))
 mid = st.crop((7, 0, st.width - 7, st.height)).resize((50, st.height), Image.NEAREST)
 wide.alpha_composite(mid, (7, 0))
 wide.alpha_composite(st.crop((st.width - 7, 0, st.width, st.height)), (57, 0))
-img.alpha_composite(wide, (39 * T, 20 * T - wide.height))
+img.alpha_composite(wide, (STEM_X * T, (CLIFF_ROW + 2) * T - wide.height))
 
 
 def place(name, cx, base_y, layer):
@@ -338,33 +318,24 @@ for y in range(PH // 8):
         X, Y = x * 8, y * 8
         if path[Y, X] and A.rnd(x, y, 21) < 0.05:
             img.alpha_composite(PEBBLES[int(A.rnd(x, y) * 4)], (X, Y))
-        if water[Y, X] and Y > 21 * T and water[min(Y + 12, PH - 1), min(X + 16, PW - 1)] and A.rnd(x, y, 22) < 0.025:
+        if water[Y, X] and Y > (CLIFF_ROW + 3) * T and water[min(Y + 12, PH - 1), min(X + 16, PW - 1)] and A.rnd(x, y, 22) < 0.025:
             img.alpha_composite(LILIES[int(A.rnd(x, y, 3) * 2)], (X, Y))
         if not water[Y, X] and water[min(Y + 10, PH - 1), X] and A.rnd(x, y, 23) < 0.12:
             img.alpha_composite(CATTAIL, (X - 6, Y - 18))
 
 # Cascata.
 wf = spr("world_waterfall")
-img.alpha_composite(wf, (int(67.5 * T - wf.width / 2), 20 * T + 6 - wf.height))
+img.alpha_composite(wf, (int((FALL_X + 0.5) * T - wf.width / 2), (CLIFF_ROW + 2) * T + 6 - wf.height))
 
-# Pontes: de pedra no caminho principal, de tábuas no caminho do oeste.
+# Ponte de pedra no caminho do meio.
 for y in range(H):
-    if MAP[y][39] == "~" and MAP[y - 1][39] != "~":
+    if MAP[y][STEM_X] == "~" and MAP[y - 1][STEM_X] != "~":
         top = y
 bottom = top
-while MAP[bottom + 1][39] == "~":
+while MAP[bottom + 1][STEM_X] == "~":
     bottom += 1
 sb = spr("world_bridge_stone")
-img.alpha_composite(sb, (40 * T - sb.width // 2, int((top + bottom + 1) / 2 * T - sb.height / 2)))
-wx = 24
-while MAP[43][wx] != "~":
-    wx -= 1
-left = wx
-while MAP[43][left - 1] == "~":
-    left -= 1
-BRIDGE_WEST = (left, wx)
-wb = spr("world_bridge_wood")
-img.alpha_composite(wb, (int((left + wx + 1) / 2 * T - wb.width / 2), 44 * T - wb.height // 2 - 4))
+img.alpha_composite(sb, ((STEM_X + 1) * T - sb.width // 2, int((top + bottom + 1) / 2 * T - sb.height / 2)))
 
 # Sombras das árvores grandes, antes dos objetos.
 SHADOW = to_img(A.tree_shadow(80, 30))
@@ -430,13 +401,12 @@ for kind, x, y, s in OBJECTS:
     if kind == "ruin_wall":
         cx = (x + 1.5) * T
     place(sprite(kind, s), cx, (y + 1) * T, OBJ)
-CAVE = (59 * T, 24 * T + 8)
+CAVE = ((CAVE_DOOR[0] + 1) * T, (CAVE_DOOR[1] + 1) * T + 8)
 place("world_cave", CAVE[0], CAVE[1], OBJ)
 OBJ.sort(key=lambda o: o[0])
 GROUND = img
-SAVE_STONE = (42, 13)
-START = (40, 44)
-CAVE_DOOR = (58, 23)
+SAVE_STONE = (21, 8)
+START = (STEM_X, 24)
 # Letra de cada inimigo no mapa do jogo (progression/map_legend.gd).
 ENEMY_LETTER = {"wolf_down": "u", "monkey_down": "s", "snake_down": "z", "armadillo_down": "x", "bat_down": "y"}
 
@@ -470,19 +440,15 @@ def game_map():
     rows = [["#" if ch in "F^W" else "~" if ch == "~" else "." if ch == "." else "," if ch in ",s=;*" else ch for ch in r] for r in MAP]
     # Pontes sobre o rio.
     for y in range(H):
-        if MAP[y][39] == "~":
-            rows[y][39] = rows[y][40] = ","
-    for y in (43, 44):
-        for x in range(BRIDGE_WEST[0], BRIDGE_WEST[1] + 1):
-            if MAP[y][x] == "~":
-                rows[y][x] = ","
+        if MAP[y][STEM_X] == "~":
+            rows[y][STEM_X] = rows[y][STEM_X + 1] = ","
     for kind, x, y, s in OBJECTS:
         width = s if kind == "fence" else FOOTPRINT.get(kind, 1)
         for dx in range(width):
             if rows[y][x + dx] in ".,":
                 rows[y][x + dx] = "o"
-    for y in range(21, 24):
-        for x in range(56, 63):
+    for y in range(CAVE_DOOR[1] - 2, CAVE_DOOR[1] + 1):
+        for x in range(CAVE_DOOR[0] - 2, CAVE_DOOR[0] + 5):
             rows[y][x] = "o"
     # Casas sob a fachada de cada entrada fora da linha de árvores: sólidas,
     # para o personagem não andar por dentro do desenho.

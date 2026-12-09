@@ -3,8 +3,9 @@ extends Node2D
 ## placas de mensagem no chão e a caverna da dungeon de teste, e o planalto,
 ## com a pedra de salvamento e a entrada de cada dungeon. O mapa fica em
 ## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
-## mapa inteiro, presa às bordas dele. Os inimigos espalhados pelo mundo não
-## voltam depois de derrotados, até o personagem sair e voltar ao mundo.
+## mapa inteiro, presa às bordas dele. Desde 2026-12-09 o mundo não tem
+## inimigos, mas uma letra de inimigo no mapa ainda põe um, que não volta
+## depois de derrotado até o personagem sair e voltar ao mundo.
 ##
 ## Cada entrada abre quando o capítulo anterior foi vencido, e a entrada de
 ## um capítulo vencido mostra a relíquia dele. Ao voltar de um capítulo, o
