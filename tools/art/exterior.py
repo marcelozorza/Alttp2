@@ -203,7 +203,11 @@ def render(rows, snow_center=None, with_crowns=True):
     if snow_center:
         yy, xx = np.mgrid[0 : H * T, 0 : W * T]
         sx, sy = snow_center
-        snow = (((xx - sx * T) / (4.0 * T)) ** 2 + ((yy - sy * T) / (2.0 * T)) ** 2) < 1
+        # Elipse com a borda ondulada, para não ficar um oval perfeito.
+        qx, qy = xx + 0.5 - sx * T, yy + 0.5 - sy * T
+        ang = np.arctan2(qy * 2.0, qx)
+        wob = 1.0 + 0.1 * np.sin(3 * ang + 0.5) + 0.07 * np.sin(7 * ang + 2.0)
+        snow = ((qx / (4.0 * T)) ** 2 + (qy / (2.0 * T)) ** 2) < wob * wob
         snow = _cut_corners(snow & ~_up(_mask(rows, "F^~W")), 2)
         img[snow] = rgb(SNOW["base"])
         for cy in range(H):
@@ -627,6 +631,60 @@ def mine_entrance():
 
 
 SPRITES["world_entrance_mine"] = (mine_entrance, "Fachada da mina, na régua das dungeons.")
+
+
+def ice_entrance():
+    """Fachada da geleira (capítulo 2): um morro de pedra fria com capa de
+    neve e a boca escura com pingentes curtos, 71 por 100 pixels, com a porta
+    em (36, 73) como a anterior. Mesmo sombreado da pedra do mundo: base,
+    sombra embaixo à direita, luz em cima à esquerda. Substitui o desenho
+    decalcado de world_sprites.py (rodar este script depois dele)."""
+    w, h = 71, 100
+    c = Canvas(w, h)
+    for cx, cy, r, sq in ((35, 49, 31, 1.05), (13, 66, 13, 0.9), (58, 66, 13, 0.9)):
+        _disc(c, cx, cy, r, STONE["base"], sq)
+    for y in range(78, h):
+        for x in range(w):
+            c.px(x, y, None)
+    for y in range(h):
+        for x in range(w):
+            if c.get(x, y) is None:
+                continue
+            u, v = (x - 35) / 34.0, (y - 48) / 32.0
+            if u * 0.8 + v > 0.62:
+                c.px(x, y, STONE["shade"])
+            elif u * 0.7 + v < -0.55:
+                c.px(x, y, STONE["light"])
+    # Fendas da pedra, poucas e retas.
+    for x0, y0, x1, y1 in ((14, 46, 18, 52), (18, 52, 18, 58), (56, 50, 52, 56), (8, 68, 12, 72), (61, 69, 58, 74)):
+        c.line(x0, y0, x1, y1, STONE["ink"])
+    for x, y in ((12, 44), (13, 44), (50, 46)):
+        c.px(x, y, STONE["shine"])
+    # Capa de neve com a borda em gotas.
+    for y in range(h):
+        for x in range(w):
+            if c.get(x, y) is None:
+                continue
+            edge = 29 + (0, 1, 3, 4, 2, 0, 0, 1, 3, 2, 0, 1, 4, 3, 1, 0, 2, 1)[x // 4]
+            if y < edge:
+                c.px(x, y, SNOW["base"] if y > 22 or x > 26 or x < 12 else SNOW["light"])
+            elif y == edge:
+                c.px(x, y, SNOW["shade"])
+    # Boca escura em arco, com pingentes curtos.
+    mx = 36
+    for y in range(41, 77):
+        dy = max(0, 50 - y)
+        half = int((144 - dy * dy * 1.4) ** 0.5) if dy * dy * 1.4 < 144 else 0
+        if half:
+            c.rect(mx - half, y, 2 * half, 1, "#0e0b0d")
+    for x, n in ((29, 3), (32, 5), (36, 3), (39, 4), (43, 2)):
+        for k in range(n):
+            c.px(x, 42 + k, SNOW["light"] if k < n - 1 else SNOW["shade"])
+    _outline(c, STONE["ink"])
+    return c
+
+
+SPRITES["world_entrance_ice"] = (ice_entrance, "Fachada da geleira, na régua das dungeons.")
 
 
 if __name__ == "__main__":

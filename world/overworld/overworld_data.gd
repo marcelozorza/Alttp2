@@ -20,8 +20,8 @@ class_name OverworldData
 ## As quatro primeiras ficam no caminho
 ## do início até a escada, e a quinta no caminho da caverna de teste.
 const MESSAGES := [
-	[Vector2(20.0, 22.5), "Botão B: espada."],
-	[Vector2(20.0, 21.5), "A espada varre a frente, de um lado ao outro."],
+	[Vector2(20.0, 21.0), "Botão B: espada."],
+	[Vector2(20.0, 20.0), "A espada varre a frente, de um lado ao outro."],
 	[Vector2(20.0, 14.5), "Segure B e solte: um giro em volta, mais forte."],
 	[Vector2(20.0, 13.5), "Encostar num inimigo não machuca. O ataque dele, sim."],
 	[Vector2(29.0, 21.5), "Aprenda aqui dentro."],
