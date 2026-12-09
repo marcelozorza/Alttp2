@@ -238,7 +238,7 @@ place("ext_cave", CAVE[0], CAVE[1], OBJ)
 OBJ.sort(key=lambda o: o[0])
 GROUND = img
 SAVE_STONE = (21, 8)
-START = (STEM_X, 24)
+START = (STEM_X, 23)
 # Letra de cada inimigo no mapa do jogo (progression/map_legend.gd).
 ENEMY_LETTER = {"wolf_down": "u", "monkey_down": "s", "snake_down": "z", "armadillo_down": "x", "bat_down": "y"}
 
