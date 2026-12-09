@@ -1,0 +1,33 @@
+# Moita do mundo de chegada.
+# Gerado por tools/art/exterior.py (unificação estética de 2026-12-09).
+paleta
+a #1e181e
+b #1f5a3a
+c #a4dc5a
+d #44a148
+e #2f8a45
+pixels
+.........aaaaaa.........
+......aaabbbbbbaaa......
+.....abbbbbbbbbbbba.....
+....abbbbbbbbbbbbbba....
+...abbbbbbbbbbbbbbbba...
+..abbbbbbbccbbbbbbbbba..
+.abbbbbbbbbbbdeeeeebbba.
+.abbbbbbbbddddeeeeeeeba.
+.abbbbbccdddddeeeeeeeea.
+abbbbbbbdddddcceeeeeeeea
+abbbbbbdddddddeeeeeeeeea
+abbbbbbddddddeeeeeeeeeea
+abbbbbddddddeeeeeeeeeeea
+abbbbbedddeeeeeeeeeeeeea
+abbbbbeeeeeeeeeeeeeeeeea
+.abbbeeeeeeeeeeeeeeeeea.
+.abbbeeeeeeeeeeeeeeeeea.
+.abbbeeeeeeeeeeeeeeeeea.
+..abbbeeeeeeeeeeeeeeea..
+...abbeeeeeeeeeeeeeea...
+....abeeeeeeeeeeeeea....
+.....abeeeeeeeeeeea.....
+......aaaeeeeeeaaa......
+.........aaaaaa.........

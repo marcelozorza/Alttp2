@@ -3,9 +3,9 @@ extends RefCounted
 ## Desenhos do Giorgino e o ponto dos pés em cada um.
 ##
 ## A espada faz parte dos desenhos: na pata quando ele está de pé, presa na
-## coleira quando galopa. Nos quadros de golpe ela sai da pata e gira à
-## parte. Os quadros têm tamanhos diferentes, e cada um guarda onde ficam os
-## pés dentro dele, em pixels a partir do canto de cima à esquerda. O
+## coleira quando galopa, e no golpe, nos três quadros de cada direção. Os
+## quadros têm tamanhos diferentes, e cada um guarda onde ficam os pés
+## dentro dele, em pixels a partir do canto de cima à esquerda. O
 ## personagem põe esse ponto sobre a própria origem.
 ##
 ## Cada lista segue a ordem de frente, de costas e de lado. O de lado olha para
@@ -45,25 +45,33 @@ const RUNNING_FEET: Array[Vector2] = [
 	Vector2(19.0, 31.0),
 	Vector2(20.0, 33.0),
 ]
-## Golpe de espada, um quadro por direção: o braço estendido, sem a espada,
-## que gira à parte (Sword, pedido de Marcelo em 2026-12-04). São os quadros
-## da estocada de 2026-11-10 com a lâmina apagada.
+## Golpe de espada, três quadros por direção, com a espada desenhada no
+## corpo (passada de unificação de 2026-12-09, no lugar da lâmina que girava
+## solta): o preparo, o golpe com o rastro branco do corte e o fim. As poses
+## vieram do Nano Banana com o Giorgino de referência, reduzidas à grade do
+## jogo e retocadas, com a cabeça dos quadros de andar. Ordem: de frente, de
+## costas e de lado, e em cada direção os três quadros (ver swing_index).
 const SWING: Array[Texture2D] = [
-	preload("res://art/giorgino_swing_down.svg"),
-	preload("res://art/giorgino_swing_up.svg"),
-	preload("res://art/giorgino_swing_side.svg"),
+	preload("res://art/giorgino_swing_down_0.svg"),
+	preload("res://art/giorgino_swing_down_1.svg"),
+	preload("res://art/giorgino_swing_down_2.svg"),
+	preload("res://art/giorgino_swing_up_0.svg"),
+	preload("res://art/giorgino_swing_up_1.svg"),
+	preload("res://art/giorgino_swing_up_2.svg"),
+	preload("res://art/giorgino_swing_side_0.svg"),
+	preload("res://art/giorgino_swing_side_1.svg"),
+	preload("res://art/giorgino_swing_side_2.svg"),
 ]
 const SWING_FEET: Array[Vector2] = [
-	Vector2(13.5, 40.0),
-	Vector2(17.0, 38.0),
-	Vector2(18.0, 37.0),
-]
-## Onde fica a pata da espada em cada quadro de golpe, a partir dos pés, com o
-## de lado olhando para a direita. É o eixo do desenho da lâmina.
-const SWING_HAND: Array[Vector2] = [
-	Vector2(-3.0, 2.0),
-	Vector2(4.0, -25.0),
-	Vector2(10.0, -2.0),
+	Vector2(16.0, 43.0),
+	Vector2(17.5, 38.0),
+	Vector2(22.0, 39.0),
+	Vector2(15.5, 40.0),
+	Vector2(17.0, 44.0),
+	Vector2(13.0, 42.0),
+	Vector2(16.0, 40.0),
+	Vector2(13.0, 39.0),
+	Vector2(18.5, 39.0),
 ]
 ## Deitado, sem vida, com a espada caída ao lado.
 const FALLEN: Texture2D = preload("res://art/giorgino_fallen.svg")
@@ -99,3 +107,9 @@ static func direction_index(facing: Vector2) -> int:
 	if facing.y < 0.0:
 		return 1
 	return 2
+
+
+## Índice do quadro de golpe nas listas SWING: a direção (direction_index) e
+## a fase do golpe (Sword.phase: 0 preparo, 1 golpe, 2 fim).
+static func swing_index(direction: int, phase: int) -> int:
+	return direction * 3 + phase

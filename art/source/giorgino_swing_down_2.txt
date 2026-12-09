@@ -1,0 +1,65 @@
+# Giorgino golpeando com a espada, de frente, quadro 3 de 3: fim do golpe.
+# Poses do Nano Banana (Magnific) com o Giorgino de referência, reduzidas à grade
+# do jogo e retocadas, com a cabeça dos quadros de andar (2026-12-09).
+paleta
+d #1e181e
+b #5c4232
+k #2a2329
+w #f4f1ea
+e #0e0b0d
+n #0e0b0d
+s #c7c1cf
+r #d9578a
+p #e49aa4
+C #8a5a3c
+G #d99a1c
+A #d6d8e6
+L #a9aac2
+pixels
+.........................dddd....
+.........................ddddd...
+........................ddbbkdd..
+........................ddbkkdd..
+.......................kdkkkkdd..
+.......................ddkkbkkd..
+.......................dkkkbkkd..
+.............ddkddddddddkkkbkkd..
+..........ddddddddddddddkkbkkkdd.
+.........ddddkkddkkkkwkkkkbkkkkdd
+.........dbkkkkkkkkkkwwkkkkkkkkdd
+.......kkkbkkkkkkkkkkwwkkkkkkbbdd
+......kkkkkkbkkkkkkkkwwkkkkkkbbdd
+......kkbkbbkkkkkkkkkwwkkkkkkbbdd
+......kkkkbbkkkkkkkkkwwkkkkkkkkdd
+......kkkkddkkkkeenkkwwkkeeekkkdd
+......kkkdkddkkkeeekwwwkkeeekkkdd
+......kkkd.ddkkkeeewwwwwweeekkkdd
+...........ddkkkkkewwwwwwekkkkkdd
+...........ddkkkkwwwwwwwwwwkkkdd.
+...........ddkkkkwwwwwwwwwwkkkdd.
+...........bddkwwwwweeewwwwwdddb.
+............dddwwwwwwnnwwwwwddd..
+............bddwsswwwwwwwwswddd..
+.............kddwswwwwwwwwwddd...
+..............dddwwwwwwwwwdddb...
+.............nnwrrrrrrrrrrrrn....
+.............nnwwwwwwwwwwwwwnn...
+.............nnwwwwwwwwwwwwwnn...
+.......nn....nnwwwwwwwwwwwwwwnn..
+......nnnn...nnwwwwwnwwssnwwwnn..
+......nnnnn.nnkknwwwwnssnnwwwnn..
+......nnwnnnnnkknnwwwnnsnwwwnn...
+......nnwwwnnnkkknnwwwnnnpwnnnn..
+.......nnwwwnnkkknnnwwwnnnnnbnn..
+........nnwwnkkkwwnnnwwsnnbbbnn..
+.........nnnnwwwwwwnCnssnnnnnn...
+...........nnwwwwwnnGnnnnnnnn....
+...........nnwwwwnAAGGnnnnwnn....
+...........nnwnnnAALnGnsswwwnn...
+...........nnnAALLLnnGGnwwwwnn...
+.........nnnAAALLnn.nnnnnwwwnn...
+.......nnnAAALLnn......nnwwwnn...
+.dnnnnnAALLLnnnn........nnwppnnn.
+dAAAAALLLnnnssnn........nbppppnn.
+.nAALLnnnnnnnnnn........nnnnnnnn.
+..nnnn...nnnnnn..........nnnnnnn.

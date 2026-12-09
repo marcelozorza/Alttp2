@@ -18,11 +18,10 @@ extends Node2D
 ## empunha. Assim o golpe não muda durante o pulo, quando o desenho da lâmina
 ## sobe junto com o corpo.
 ##
-## O desenho é o nó Blade: os quadros art/source/sword_sweep_*.txt, um a cada
-## 22,5 graus de um quarto de volta, girados em múltiplos de 90 graus, que não
-## borram a pixel art. Ele mostra o quadro mais perto do ângulo da lâmina. O
-## personagem põe este nó na pata do quadro de golpe (giorgino_swing_*) e o
-## passa para trás do corpo quando a lâmina aponta para cima na tela.
+## Não há desenho próprio da lâmina: desde 2026-12-09 a espada faz parte dos
+## quadros de golpe do Giorgino (GiorginoArt.SWING), três por direção, e este
+## nó só diz em que fase o golpe está (phase). No giro do golpe carregado, o
+## corpo gira mostrando o quadro do golpe de cada direção.
 
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
@@ -34,19 +33,6 @@ const BODY_RADIUS := 14.0
 const NEVER := -1000
 ## Multiplicador de dano da espada forte.
 const STRONG_MULTIPLIER := 1.5
-## Passo entre os quadros desenhados da lâmina, em radianos (22,5 graus).
-const DRAW_STEP := PI / 8.0
-## Quadros da lâmina num quarto de volta, apontando para a direita e girando
-## no sentido do relógio na tela.
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/sword_sweep_0.svg"),
-	preload("res://art/sword_sweep_1.svg"),
-	preload("res://art/sword_sweep_2.svg"),
-	preload("res://art/sword_sweep_3.svg"),
-]
-## Ponto do punho em cada quadro (o centro do quadro de 88 pixels).
-const FRAME_PIVOT := Vector2(44.0, 44.0)
-
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
 ## a lâmina nova tem uma vez e meia esse tamanho (pedido de Marcelo).
 @export_range(8.0, 80.0, 1.0) var reach := 36.0
@@ -98,18 +84,18 @@ var _already_hit: Array[Object] = []
 var _sector := ConvexPolygonShape2D.new()
 
 @onready var _wielder := owner as CollisionObject2D
-@onready var _blade: Sprite2D = $Blade
 
 
-func _ready() -> void:
-	_blade.centered = false
-	_blade.offset = -FRAME_PIVOT
-	_blade.visible = false
-
-
-## Golpe comum: a varredura de 140 graus à frente.
+## Golpe comum: a varredura de 140 graus à frente, do lado da pata da espada
+## para o outro. Olhando para a direita, a varredura desce, de cima para
+## baixo, como os quadros de golpe de lado, que o jogo espelha para a
+## esquerda (onde a conta de sempre já desce).
 func attack(toward: Vector2) -> void:
-	_begin(toward, deg_to_rad(sweep_degrees), -2.0 * deg_to_rad(sweep_degrees), sweep_ticks)
+	var side := deg_to_rad(sweep_degrees)
+	if toward.x > 0.0:
+		_begin(toward, -side, 2.0 * side, sweep_ticks)
+	else:
+		_begin(toward, side, -2.0 * side, sweep_ticks)
 	_charged = false
 	_next_strike(1.0)
 	_apply_hits()
@@ -149,16 +135,23 @@ func body_direction() -> Vector2:
 	return _straight(Vector2.from_angle(blade_angle()))
 
 
-## Verdadeiro quando a lâmina aponta para cima na tela: ela passa por trás do
-## corpo.
-func points_up() -> bool:
-	return sin(_snapped_angle()) < -0.01
+## Fase do golpe para o desenho do corpo: 0 o preparo, no primeiro terço da
+## varredura, 1 o golpe, até três quartos, e 2 o fim, que fica à vista
+## enquanto a lâmina está parada. No giro do golpe carregado, sempre o golpe.
+func phase() -> int:
+	if _charged:
+		return 1
+	var done := _elapsed() / float(_ticks)
+	if done < 0.34:
+		return 0
+	if done < 0.75:
+		return 1
+	return 2
 
 
 func _physics_process(_delta: float) -> void:
 	if _elapsed() <= _ticks:
 		_apply_hits()
-	_update_blade()
 
 
 func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> void:
@@ -174,21 +167,6 @@ func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> vo
 ## Ângulo da lâmina depois de alguns ticks da varredura.
 func _angle_at(elapsed: int) -> float:
 	return _start_angle + _turn * clampi(elapsed, 0, _ticks) / float(_ticks)
-
-
-## Ângulo do quadro desenhado: o múltiplo de 22,5 graus mais perto.
-func _snapped_angle() -> float:
-	return roundf(blade_angle() / DRAW_STEP) * DRAW_STEP
-
-
-func _update_blade() -> void:
-	_blade.visible = is_out()
-	if not _blade.visible:
-		return
-	var index := posmod(roundi(blade_angle() / DRAW_STEP), 16)
-	_blade.texture = FRAMES[index % 4]
-	@warning_ignore("integer_division")
-	_blade.rotation = (index / 4) * PI / 2.0
 
 
 ## Decide o dano do golpe. A conta pode dar fração (espada forte, golpe

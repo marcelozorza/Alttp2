@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dpsc6j5anrk41"
-path="res://.godot/imported/sword_sweep_2.svg-a1f7bfa52f082b1d805d46dd7433fa18.ctex"
+uid="uid://dnq5domf0n5w8"
+path="res://.godot/imported/title_ground.png-4df45776d5a07f57429b2b21245538ee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/sword_sweep_2.svg"
-dest_files=["res://.godot/imported/sword_sweep_2.svg-a1f7bfa52f082b1d805d46dd7433fa18.ctex"]
+source_file="res://ui/title_ground.png"
+dest_files=["res://.godot/imported/title_ground.png-4df45776d5a07f57429b2b21245538ee.ctex"]
 
 [params]
 
@@ -38,6 +38,3 @@ process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
 detect_3d/compress_to=1
-svg/scale=1.0
-editor/scale_with_editor_scale=false
-editor/convert_colors_with_editor_theme=false

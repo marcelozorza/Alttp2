@@ -1,0 +1,55 @@
+# Coluna de pedra das ruínas.
+# Gerado por tools/art/exterior.py (unificação estética de 2026-12-09).
+paleta
+a #262335
+b #d6d8e6
+c #7c7b99
+d #55526f
+e #a9aac2
+pixels
+................
+.aaaaaaaaaaaaaa.
+abbbbbbbbbbbbbba
+acccccccccccccca
+acccccccccccccca
+adddddddddddddda
+.aaeeecccccddaa.
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecdcccdda..
+..aeeeccdccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccdcdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+..aeeecccccdda..
+aaaeeecccccddaaa
+eeeeeeeeeeeeeeee
+cccccccccccccccc
+cccccccccccccccc
+dddddddddddddddd
+aaaaaaaaaaaaaaaa
+................

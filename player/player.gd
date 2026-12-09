@@ -1068,10 +1068,9 @@ func _update_art() -> void:
 		# virado para o próximo. No giro do golpe carregado, o corpo gira com
 		# a lâmina.
 		toward = _sword.body_direction()
-		var swing := GiorginoArt.direction_index(toward)
+		var swing := GiorginoArt.swing_index(GiorginoArt.direction_index(toward), _sword.phase())
 		texture = GiorginoArt.SWING[swing]
 		feet = GiorginoArt.SWING_FEET[swing]
-		_place_blade(swing, toward.x < 0.0)
 	else:
 		var index := GiorginoArt.direction_index(toward) * 2 + step
 		if running:
@@ -1087,16 +1086,6 @@ func _update_art() -> void:
 	var feet_x := texture.get_width() - feet.x if flipped else feet.x
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
 	_art.offset = Vector2(-feet_x, -feet.y) + DoorArt.shake_offset(denied_tick)
-
-
-## Põe o desenho da lâmina na pata do quadro de golpe e, quando ela aponta
-## para cima na tela, atrás do corpo.
-func _place_blade(swing: int, flipped: bool) -> void:
-	var hand := GiorginoArt.SWING_HAND[swing]
-	_sword.position = Vector2(-hand.x if flipped else hand.x, hand.y)
-	var behind := _sword.points_up()
-	if behind != (_sword.get_index() < _art.get_index()):
-		_visual.move_child(_sword, _art.get_index() if behind else _art.get_index() + 1)
 
 
 func _update_sword_lock_bar() -> void:

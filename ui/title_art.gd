@@ -12,19 +12,18 @@ const PORTRAIT := preload("res://art/title_portrait.svg")
 const PORTRAIT_SINK := 8.0
 ## Espaço entre o logotipo e a patinha à direita dele.
 const PAW_GAP := 10.0
-const GRASS: Array[Texture2D] = [
-	preload("res://art/grass_1.svg"),
-	preload("res://art/grass_2.svg"),
-	preload("res://art/grass_3.svg"),
-	preload("res://art/grass_4.svg"),
-]
-const TREES: Array[Texture2D] = [preload("res://art/tree_1.svg"), preload("res://art/tree_2.svg")]
+## Faixa de chão na régua do exterior (tools/art/exterior.py, 2026-12-09).
+const GROUND := preload("res://ui/title_ground.png")
+const TREE := preload("res://art/ext_tree.svg")
+const BUSH := preload("res://art/ext_bush.svg")
 const HERO := preload("res://art/giorgino_stand_down.svg")
-const FRINGE := preload("res://art/grass_fringe.svg")
 const TILE := 32.0
 const SCREEN := Vector2(640.0, 360.0)
-## Casas da faixa de grama que ficam sem árvore, de cada lado do meio.
-const CLEARING := [2, 3, 4, 15, 16, 17]
+## Pé de cada árvore e de cada moita, em pixels da tela.
+const TREE_FEET := [
+	Vector2(56.0, 318.0), Vector2(120.0, 350.0), Vector2(536.0, 352.0), Vector2(606.0, 344.0)
+]  # gdlint: ignore=max-line-length
+const BUSH_FEET := [Vector2(170.0, 318.0), Vector2(470.0, 322.0)]
 const STARS := [
 	Vector2(40.0, 30.0),
 	Vector2(118.0, 70.0),
@@ -54,16 +53,9 @@ func _draw() -> void:
 	var portrait_size := PORTRAIT.get_size()
 	var portrait_left := floorf((SCREEN.x - portrait_size.x) / 2.0)
 	draw_texture(PORTRAIT, Vector2(portrait_left, top + PORTRAIT_SINK - portrait_size.y))
-	for column: int in 20:
-		for row: int in 2:
-			var origin := Vector2(column * TILE, top + row * TILE)
-			draw_texture(GRASS[(column * 7 + row * 3) % GRASS.size()], origin)
-		# A beira de cima da grama, serrilhada contra o céu.
-		draw_set_transform(Vector2(column * TILE, top) + Vector2(TILE, 0.0), PI)
-		draw_texture(FRINGE, Vector2.ZERO)
-		draw_set_transform(Vector2.ZERO)
-		if not column in CLEARING:
-			continue
-		draw_texture(TREES[column % 2], Vector2(column * TILE, top - 6.0))
-		draw_texture(TREES[(column + 1) % 2], Vector2(column * TILE, top + TILE - 2.0))
-	draw_texture(HERO, Vector2(194.0, SCREEN.y - 58.0))
+	draw_texture(GROUND, Vector2(0.0, top))
+	for foot: Vector2 in BUSH_FEET:
+		draw_texture(BUSH, foot - Vector2(BUSH.get_width() / 2.0, BUSH.get_height()))
+	for foot: Vector2 in TREE_FEET:
+		draw_texture(TREE, foot - Vector2(TREE.get_width() / 2.0, TREE.get_height()))
+	draw_texture(HERO, Vector2(194.0, SCREEN.y - 60.0))

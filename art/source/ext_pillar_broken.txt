@@ -1,0 +1,40 @@
+# Coluna de pedra quebrada.
+# Gerado por tools/art/exterior.py (unificação estética de 2026-12-09).
+paleta
+a #262335
+b #a9aac2
+c #7c7b99
+d #55526f
+pixels
+..abaa.aca..a...
+..ababaaccaada..
+..abbbacccadda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcdcccdda..
+..abbbccdccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccccdda..
+..abbbcccdcdda..
+..abbbcccccdda..
+..abbbcccccdda..
+aaabbbcccccddaaa
+bbbbbbbbbbbbbbbb
+cccccccccccccccc
+cccccccccccccccc
+dddddddddddddddd
+aaaaaaaaaaaaaaaa
+................
