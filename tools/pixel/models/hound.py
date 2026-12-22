@@ -26,7 +26,7 @@ IRON_COLLAR = Material("iron", gloss=0.4, shift=0.0)
 STONE = cracked("iron", 0.08, contrast=1.1, drop=0.4)
 ICE = cracked("ice", 0.02, 0.8, drop=-0.24, contrast=1.1)
 BLACK = fur("iron", -0.32, 0.04, 0.9)
-TAN = fur("wood", -0.02, 0.03, 0.85)
+TAN = fur("orange", -0.1, 0.03, 0.9)
 FAWN = fur("gold", -0.22, 0.03, 0.72)
 CREAM = fur("tan", 0.12, 0.03, 0.8)
 MASK = Material("coat", shift=0.06, contrast=0.8)
@@ -180,7 +180,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
     coat = COATS[looks]
     p = _pose(clip, t, wave)
     rump, chest = p["rump"], p["chest"]
-    m = figure(0.95 if heads == 3 else 1.0)
+    m = figure(1.1 if heads == 3 else 1.0)
     along = chest - rump
     along /= np.linalg.norm(along)
     pitch = -math.degrees(math.asin(along[1]))
@@ -223,13 +223,15 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
     spots = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)]
     for lane, yaw in spots:
         sway = math.sin(turn + lane * 1.9) * (1.6 if clip != "charge" else 0.6)
-        top = chest + p["head"] + np.array([lane * 30.0, sway * 0.6 + (5.0 if heads == 3 and not lane else 0.0), -abs(lane) * 9.0])
+        top = chest + p["head"] + np.array([lane * 33.0, sway * 0.6 + (9.0 if heads == 3 and not lane else 0.0), -abs(lane) * 8.0])
         base = chest + along * 9.0 + np.array([lane * 11.0, 8.0, 0])
         throat = top + np.array([0, -4.0, -6.0])
         m.limb(base, throat, 17.0 if heads == 1 else 14.0, 14.4 if heads == 1 else 11.6, coat.body, blend=5)
         if collar:
-            _collar(m, collar, base * 0.44 + throat * 0.56, throat - base, 16.4 if heads == 1 else 13.4)
-        with m.push(tuple(top), (p["nod"] + sway, yaw * 0.9, sway * 1.2), 1.0 if heads == 1 else 0.9):
+            # Com três cabeças, mais embaixo, para os focinhos não a cobrirem.
+            up = 0.56 if heads == 1 else 0.3
+            _collar(m, collar, base * (1 - up) + throat * up, throat - base, 16.4 if heads == 1 else 14.6)
+        with m.push(tuple(top), (p["nod"] + sway, yaw * 0.9, sway * 1.2), 1.0 if heads == 1 else 0.98):
             _head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6)
     m.pop()
     return m

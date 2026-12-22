@@ -440,10 +440,13 @@ def mole(clip, t):
         for hand, side in ((left, -1), (right, 1)):
             local = np.array(hand, float) - np.array([0, 16.0 - drop, 0])
             end = arm(m, (side * 17.0, 25.0, 1.0), local, 17.0, 16.0, 7.8, MOLE, (side * 1.0, -0.6, -0.4), r2=5.0)
-            m.box(end + np.array([0, 0, 2.6]), (9.6, 8.2, 5.4), MOLE_SKIN, round=4.6)
-            way = 1.0 if hand[1] > 40 else -0.75
+            # Mão de pá: palma chata, quatro dedos e uma garra em cada um.
+            way = 1.0 if hand[1] > 40 else -0.8
+            m.ball(end + np.array([0, 0, 2.0]), (10.4, 8.4, 5.0), MOLE_SKIN)
             for k in (-1.5, -0.5, 0.5, 1.5):
-                m.limb(end + np.array([k * 4.2, way * 5.0, 3.0]), end + np.array([k * 5.2, way * 15.0, 5.0]), 2.2, 0.6, CLAW)
+                tip = end + np.array([k * 5.4, way * (8.6 - abs(k) * 1.4), 4.4])
+                m.limb(end + np.array([k * 4.0, 0, 3.4]), tip, 2.9, 2.7, MOLE_SKIN, blend=0.7)
+                m.limb(tip + np.array([0, way * 1.4, 0.6]), tip + np.array([k * 0.9, way * 9.0, 2.4]), 2.1, 0.5, CLAW)
         with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0, 0, 0)):
             m.ball((0, -1.0, 2.0), (16.0, 12.4, 13.0), MOLE, blend=4)
             m.ball((0, -5.0, 12.4), (8.6, 6.2, 6.6), MOLE_SKIN, blend=1)
