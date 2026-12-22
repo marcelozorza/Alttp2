@@ -109,33 +109,65 @@ def _jet():
     return sheet
 
 
-def _gust(t):
-    """Rajada: três riscos que se enrolam na ponta, correndo para a direita."""
-    w, h = 72, 42
-    out = fx.blank(w, h)
-    x, y = fx.grid(w, h)
-    fade = math.sin(math.pi * (0.15 + 0.7 * t))
-    for row, start, length, curl in ((9, 4, 44, 5.0), (21, 0, 58, 6.5), (33, 8, 40, 4.5)):
-        head = start + length
-        wave = row + np.sin(x * 0.16 + row + t * math.tau) * 1.3
-        u = (x - start) / length
-        thick = 1.7 * np.clip(u, 0, 1) ** 0.6
-        line = (u > 0.02 + 0.3 * t) & (u < 1) & (np.abs(y - wave) < thick)
-        turn = -1 if row > 25 else 1
-        cy = row + math.sin(head * 0.16 + row + t * math.tau) * 1.3 - turn * curl
-        r = np.hypot(x - head, y - cy)
-        angle = np.arctan2((y - cy) * turn, x - head)
-        curled = (np.abs(r - curl) < 1.5) & (angle < 1.65) & (angle > -2.2)
-        out[line | curled] = (*palette.rgb("#ecfaff"), int(235 * fade))
-        # A cauda e o fim da voluta somem.
-        out[(line & (u < 0.45)) | (curled & (angle < -0.9)), 3] = int(130 * fade)
-    return out
+def _breeze(seed, loop=0):
+    """Caminho de um risco de vento, de ponto em ponto: uma onda larga, com
+    uma volta inteira no meio quando loop traz o raio dela."""
+    turn, tall, _c, _d = fx.scatter(4, seed)[1]
+    line = lambda x: 21 + loop * 0.6 + (2.2 + 2.0 * tall) * math.sin((x / 120 + turn) * math.tau)
+    points = [(x, line(x)) for x in np.arange(3, 151, 0.25)]
+    if loop:
+        half = int(len(points) * 0.44)
+        drift = [(points[half][0] + 6 * a / math.tau, a) for a in np.arange(0, math.tau, 0.25 / loop)]
+        ring = [(x + loop * math.sin(a), line(x) - loop * (1 - math.cos(a))) for x, a in drift]
+        points[half : half + 24] = ring
+    return points
+
+
+def _gust(path, t):
+    """Risco de vento que corre pelo caminho: surge na ponta de trás, se
+    estica, e a cauda o alcança no fim. Afina nas duas pontas, e a sombra o
+    separa de um chão claro."""
+    streak, shadow = fx.blank(156, 42), fx.blank(156, 42)
+    last = len(path) - 1
+    head = last * min(1.0, 0.12 + 1.45 * t)
+    tail = last * max(0.0, (t - 0.28) / 0.72) ** 1.1
+    white, pale, dark = palette.rgb("#ecfaff"), palette.rgb("#bfe0ee"), palette.rgb("#33406c")
+    for i in range(int(tail), int(head)):
+        u = max(0.0, i - tail) / max(1.0, head - tail)
+        body = math.sin(math.pi * u**0.75) * min(1.0, (head - tail) / last * 2.4)
+        size = 3 if body > 0.80 else 2 if body > 0.36 else 1
+        x, y = int(path[i][0] - size / 2 + 0.5), int(path[i][1] - size / 2 + 0.5)
+        for image, down, color, alpha in ((shadow, 2, dark, int(90 * body)), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
+            spot = image[max(0, y + down) : y + down + size, max(0, x) : x + size]
+            spot[spot[..., 3] < alpha] = (*color, alpha)
+    return np.where(streak[..., 3:] > 0, streak, shadow)
+
+
+def _winds():
+    sheet = Sheet("gust", (156, 42), (3, 21), loose=True)
+    for name, path in (("wave_0", _breeze(3)), ("wave_1", _breeze(8)), ("wave_2", _breeze(14)), ("loop", _breeze(5, 10))):
+        sheet.clip(name, [lambda i=i, path=path: _gust(path, i / 11) for i in range(12)], 2, loop=False)
+    return sheet
 
 
 def _poof(t):
-    """Baforada pequena: salto, pouso, baque e batida de orelha."""
-    size = (48, 36)
-    return fx.puff(size, 0.10 + 0.90 * t, 14, "fur", 6, 0.92, 0.42, 0.42, 1.10, flat=0.40, rise=0.25, center=(24, 26))
+    """Baforada rente ao chão do salto, do pouso e da batida de orelha: abre
+    para os dois lados, e cada gomo se esvazia por dentro. O último quadro
+    ainda é um fio."""
+    t *= 0.85
+    out = 1 - (1 - t) ** 2.4
+    balls, bites = [], []
+    for side in (-1, 1):
+        for i, (a, b, _c, d) in enumerate(fx.scatter(5, 14 + side)):
+            far = (i + 0.7 * a) / 5
+            x = 24 + side * (2 + 6 * far + 13 * (0.35 + 0.65 * far) * out)
+            y = 28 - 2.5 * (1 - far) - (2 + 5 * b) * t
+            r = (4.2 + 2.6 * d) * (1.18 - 0.42 * far) * (1 - 0.25 * t)
+            gone = min(1.0, max(0.0, (t - 0.22 - 0.16 * (1 - far)) / 0.70))
+            balls.append((x, y, r))
+            bites.append(fx.bite(x, y, r, gone, -side * 0.75, 0.65))
+    mask, light, _ = fx.cloud(48, 36, balls, 14, rough=0.05, merge=1.6, bites=bites)
+    return fx.paint(mask, 0.42 + 0.66 * light, "fur")
 
 
 def _wisp(t):
@@ -256,7 +288,7 @@ def items():
         _patch(),
         _ring_dot(),
         _loop("fire_wall", (72, 84), (36, 72), "burn", _fire_wall, 8, 4),
-        _loop("gust", (72, 42), (36, 21), "blow", _gust, 6, 3),
+        _winds(),
         _loop("poof", (48, 36), (24, 27), "puff", _poof, 6, 3, False),
         _loop("wisp", (30, 30), (15, 15), "fade", _wisp, 6, 4, False),
         _loop("hit_spark", (60, 60), (30, 30), "hit", _hit_spark, 6, 2, False),

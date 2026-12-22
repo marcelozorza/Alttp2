@@ -52,22 +52,19 @@ const PUSHED_ENEMIES: Array[String] = [
 	"res://enemies/bat.tscn",
 	"res://enemies/ice_slime.tscn",
 ]
-## Altura do centro do corpo acima dos pés, de onde saem as rajadas.
-const BODY_HEIGHT := 10.0
 ## Ticks entre um chiado e outro do sopro.
 const SOUND_TICKS := 24
-const GUST := preload("res://art/gust.res")
-## Rajadas do sopro: velocidade, por tick, ticks entre uma e outra, distância
-## da primeira até o Giorgino e quanto do cone elas ocupam para os lados.
-const GUST_SPEED := 6.0
-const GUST_TICKS := 3
-const GUST_START := 24.0
+## Riscos do sopro: ticks entre um e outro, de onde saem, à frente do
+## Giorgino, e quanto do cone eles ocupam para os lados.
+const GUST_TICKS := 2
+const GUST_START := 18.0
 const GUST_SPREAD := 0.7
 const NODE_NAME := &"HandFan"
 
 var blowing := false
 
 var _start_tick := 0
+var _stop_tick := -1000
 var _rest_until := -1000
 var _direction := Vector2.DOWN
 var _sweep := Sweep.new(REACH, NEAR_HALF_WIDTH, FAR_HALF_WIDTH)
@@ -120,6 +117,9 @@ func start(direction: Vector2) -> bool:
 
 func _physics_process(delta: float) -> void:
 	if not blowing:
+		# Os últimos riscos seguem até o fim.
+		if Clock.tick - _stop_tick <= Wind.GUST_LIFE:
+			queue_redraw()
 		return
 	var player := get_parent() as Player
 	if not _keeps_blowing(player):
@@ -145,9 +145,8 @@ func _keeps_blowing(player: Player) -> bool:
 
 func _stop() -> void:
 	blowing = false
-	var blown := Clock.tick - _start_tick
-	_rest_until = Clock.tick + roundi(blown * REST_RATIO)
-	queue_redraw()
+	_stop_tick = Clock.tick
+	_rest_until = Clock.tick + roundi((_stop_tick - _start_tick) * REST_RATIO)
 
 
 func _blow(player: Player, delta: float) -> void:
@@ -184,15 +183,16 @@ func _propel(player: Player, delta: float) -> void:
 		player.velocity += back * minf(ICE_THRUST * delta, ICE_MAX_SPEED - along)
 
 
-## Rajadas correndo pelo cone, cada uma na própria direção: surgem perto do
-## Giorgino e somem no fim do alcance. O desenho aponta para a direita e gira
-## para a frente.
+## Riscos correndo pelo cone, cada um na própria direção: surgem perto do
+## Giorgino e somem no fim do alcance.
 func _draw() -> void:
-	if not blowing:
-		return
-	draw_set_transform(Vector2(0.0, -BODY_HEIGHT), _direction.angle())
-	for gust: Vector3 in _sweep.spray(Clock.tick - _start_tick, GUST_TICKS, GUST_SPEED):
-		var life := int(gust.x / REACH * GUST.duration(&"blow"))
-		var at := Vector2(gust.x + GUST_START, gust.y * GUST_SPREAD)
-		GUST.draw(self, GUST.frame(&"blow", life), ArtTexture.pixel(at))
-	draw_set_transform(Vector2.ZERO)
+	var last := Clock.tick if blowing else _stop_tick
+	for born: int in range(_start_tick, last + 1, GUST_TICKS):
+		var age := Clock.tick - born
+		if age < Wind.GUST_LIFE:
+			var number := (born - _start_tick) / GUST_TICKS
+			var side := (fposmod(number * 0.618, 1.0) * 2.0 - 1.0) * GUST_SPREAD
+			var slope := side * (FAR_HALF_WIDTH - NEAR_HALF_WIDTH) / REACH
+			var at := Vector2(GUST_START, side * NEAR_HALF_WIDTH)
+			Wind.streak(self, _direction, number, age, at, slope)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
