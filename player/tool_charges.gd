@@ -28,7 +28,3 @@ func spend(now: int) -> void:
 func recharge(now: int, recharge_ticks: int) -> void:
 	if _spent > 0 and now - _last_use_tick >= recharge_ticks:
 		_spent = 0
-
-
-func refill() -> void:
-	_spent = 0

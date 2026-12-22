@@ -22,19 +22,14 @@ extends CanvasLayer
 
 const SCREEN := Vector2(640.0, 360.0)
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
-const PANEL := Color("262335")
-const EDGE := Color("55526f")
 const FOCUS := Color("f7c53a")
 const TEXT := Color("f4f1ea")
-const DIM := Color("7c7b99")
-const CELL_FILL := Color("3a3750")
+const DIM := Color("8290ac")
 const CELL := 52.0
 const GAP := 8.0
-const PANEL_SIZE := Vector2(300.0, 262.0)
+const PANEL_SIZE := Vector2(376.0, 262.0)
 ## Altura de cada linha de combinação, somada ao painel.
 const COMBO_LINE := 16.0
-const BUTTON_TEXTURE := preload("res://art/button_pad.res")
-const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.res")
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
@@ -186,9 +181,8 @@ func _draw_menu() -> void:
 	var panel := PANEL_SIZE + Vector2(0.0, COMBO_LINE * lines.size())
 	if not lines.is_empty():
 		panel.y += 6.0
-	var origin := ((SCREEN - panel) / 2.0).floor()
-	_canvas.draw_rect(Rect2(origin, panel), PANEL)
-	_canvas.draw_rect(Rect2(origin, panel), EDGE, false, 2.0)
+	var origin := ArtTexture.snap((SCREEN - panel) / 2.0)
+	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
 	_text("Itens", origin + Vector2(0.0, 34.0), Fonts.BIG, Fonts.BIG_SIZE, TEXT)
 	var columns := Loadout.GRID_COLUMNS
 	var grid_width := columns * CELL + (columns - 1) * GAP
@@ -234,17 +228,17 @@ func _combo_lines() -> Array[Array]:
 func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
 	# Casa lisa, sem o disco do botão: o disco fica só nos três botões de
 	# baixo, que repetem o HUD (moldura dupla pedida fora em 2026-12-09).
-	_canvas.draw_rect(cell, CELL_FILL if id != Item.Id.NONE else Color(0.0, 0.0, 0.0, 0.35))
-	var center := cell.get_center()
+	Frames.draw(_canvas, &"well" if id != Item.Id.NONE else &"well_empty", cell)
 	if id != Item.Id.NONE:
-		ToolIcons.draw(_canvas, _shown(id), center)
+		ToolIcons.draw(_canvas, _shown(id), cell.get_center(), Color.WHITE, ToolIcons.LARGE)
 		var action := Loadout.slot_of(id)
 		if not action.is_empty():
-			var corner := cell.position + Vector2(cell.size.x - 10.0, 12.0)
+			var corner := cell.position + Vector2(cell.size.x - 14.0, 16.0)
 			_canvas.draw_string(
 				Fonts.SMALL, corner, Loadout.SLOT_NAMES[action], 0, -1, Fonts.SMALL_SIZE, FOCUS
 			)
-	_canvas.draw_rect(cell, FOCUS if focused else EDGE, false, 2.0 if focused else 1.0)
+	if focused:
+		Frames.draw(_canvas, &"focus", cell.grow(2.0))
 
 
 ## Os três botões de item, com a letra e o item de cada um.
@@ -265,9 +259,9 @@ func _draw_slots(middle: Vector2) -> void:
 		)
 		var id := _owned(Loadout.item_for(action))
 		if id == Item.Id.NONE:
-			ToolIcons.draw_centered(_canvas, EMPTY_BUTTON_TEXTURE, center)
+			ToolIcons.draw_pad(_canvas, &"empty", center)
 		else:
-			ToolIcons.draw_centered(_canvas, BUTTON_TEXTURE, center)
+			ToolIcons.draw_pad(_canvas, &"ready", center)
 			ToolIcons.draw(_canvas, _shown(id), center)
 
 

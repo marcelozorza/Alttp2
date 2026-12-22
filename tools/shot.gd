@@ -6,10 +6,14 @@ extends Node
 ##     ... -- saida.png chapter 1 casa=30,12 quadros=60 mapa=0
 ##     ... -- saida.png world casa=20,20
 ##     ... -- saida.png scene res://ui/title_screen.tscn
+##     ... -- saida.png chapter 2 inteiro=1
 ##
+## inteiro=1 mostra o mapa todo numa imagem só, sem o HUD (a tela do xvfb tem
+## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
 ## casa= põe o Giorgino numa casa do mapa. quadros= espera antes da foto.
 ## itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X e A, e
-## aperta=item_y,item_x segura esses botões. tira=N salva N fotos em sequência, uma por
+## aperta=item_y,item_x segura esses botões, e toca=pause,ui_down aperta e solta
+## um de cada vez antes da foto. tira=N salva N fotos em sequência, uma por
 ## quadro de jogo a cada passo= quadros.
 
 var _args := {}
@@ -33,6 +37,9 @@ func _run() -> void:
 			path = Flow.CHAPTER_SCENE
 		"scene":
 			path = args[2]
+	if _args.has("inteiro"):
+		await _whole_map(path)
+		return
 	get_window().size = Stage.RENDER * int(_args.get("escala", "1"))
 	var stage := (load("res://stage/stage.tscn") as PackedScene).instantiate() as Stage
 	stage.first_scene = path
@@ -54,6 +61,16 @@ func _run() -> void:
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	await _frames(int(_args.get("quadros", "90")))
+	for action: String in (_args.get("toca", "") as String).split(",", false):
+		for pressed: bool in [true, false]:
+			var event := InputEventAction.new()
+			event.action = action
+			event.pressed = pressed
+			Input.parse_input_event(event)
+			await _frames(6)
+	if _args.has("tela"):
+		_open_screen(stage.scene(), _args["tela"])
+		await _frames(100)
 	var count := int(_args.get("tira", "1"))
 	for i: int in count:
 		await RenderingServer.frame_post_draw
@@ -72,6 +89,42 @@ func _run() -> void:
 			/ 1048576
 		)
 	)
+	get_tree().quit()
+
+
+func _open_screen(scene: Node, kind: String) -> void:
+	var ending: EndScreen = scene.get_node("EndScreen")
+	match kind:
+		"fim":
+			ending.show_results("12:34.56", "Cap. 1", "5 de 7")
+		"vitoria":
+			ending.show_victory("1:02:03", "12:34.56", "5 de 7", 0)
+		"derrota":
+			(scene.get("_player") as Player).died.emit()
+
+
+## O mapa todo, sem palco, com a janela do tamanho dele.
+func _whole_map(path: String) -> void:
+	var scene: Node = (load(path) as PackedScene).instantiate()
+	get_tree().root.add_child(scene)
+	await _frames(3)
+	var map: ChapterMap = scene.get("map")
+	var size := Vector2(map.width, map.height) * ChapterMap.TILE
+	var window := get_window()
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+	window.size = Vector2i(size * ArtTexture.DENSITY)
+	var camera := Camera2D.new()
+	camera.position = size / 2.0
+	camera.zoom = Vector2.ONE * ArtTexture.DENSITY
+	scene.add_child(camera)
+	camera.make_current()
+	for child: Node in scene.get_children():
+		if child is CanvasLayer:
+			(child as CanvasLayer).visible = false
+	await _frames(20)
+	await RenderingServer.frame_post_draw
+	window.get_texture().get_image().save_png(OS.get_cmdline_user_args()[0])
+	print("FOTO: ", OS.get_cmdline_user_args()[0])
 	get_tree().quit()
 
 

@@ -15,9 +15,5 @@ static func build(map: ChapterMap, body: StaticBody2D, solid := "#") -> void:
 			var start := x
 			while x < map.width and solid.contains(map.tile(Vector2i(x, y))):
 				x += 1
-			var rectangle := RectangleShape2D.new()
-			rectangle.size = Vector2((x - start) * tile, tile)
-			var shape := CollisionShape2D.new()
-			shape.shape = rectangle
-			shape.position = Vector2((start + x) * tile / 2.0, (y + 0.5) * tile)
-			body.add_child(shape)
+			var center := Vector2((start + x) * tile / 2.0, (y + 0.5) * tile)
+			body.add_child(BoxShape.make(Vector2((x - start) * tile, tile), center))

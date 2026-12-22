@@ -64,8 +64,8 @@ def _light():
 def _clouds():
     """Sombra de nuvens que se repete, no tamanho do mapa de luz."""
     n = 240
-    rows = ground.fbm((n, n), 40, 7, octaves=4)
-    value = np.clip((rows - np.quantile(rows, 0.56)) / 0.12, 0, 1)
+    rows = ground.fbm((n, n), 4, 7, octaves=3)
+    value = np.clip((rows - np.quantile(rows, 0.50)) / 0.20, 0, 1)
     out = np.zeros((n, n, 4), np.uint8)
     out[..., :3] = palette.rgb("#33406c")
     out[..., 3] = np.rint(value * 255)
@@ -188,6 +188,24 @@ def _dive_target(t):
     return fx.over(out, fx.ring(*size, pulse, 2.6, "#ffae86", flat))
 
 
+def _sweat(t):
+    """Gotas de suor pulando dos dois lados da cabeça, com t de 0 a 1."""
+    out = fx.blank(48, 24)
+    ramp = palette.RAMPS["water"]
+    for side in (-1, 1):
+        for delay in (0.0, 0.5):
+            u = (t + delay) % 1.0
+            cx = 24 + side * (12 + 9 * u)
+            cy = 13 - 16 * u + 18 * u * u
+            size = 2.6 * (1 - 0.45 * u)
+            x, y = fx.grid(48, 24)
+            drop = np.hypot(x - cx, y - cy - 0.6) < size
+            drop |= (np.abs(x - cx) < 1) & (y < cy) & (y > cy - size * 1.7)
+            out[drop] = (*palette.rgb(ramp[4]), 255)
+            out[int(cy), int(cx - 1)] = (*palette.rgb(ramp[6]), 255)
+    return fx.outline(out)
+
+
 def items():
     return [
         Still("light", _light),
@@ -205,5 +223,6 @@ def items():
         Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
         Still("falling_rock", _falling_rock),
         Still("falling_blade", _falling_blade),
+        Sheet("sweat", (48, 24), loose=True).clip("drip", [lambda i=i: _sweat(i / 6) for i in range(6)], 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
     ]

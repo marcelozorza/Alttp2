@@ -262,18 +262,5 @@ def items():
         _loop("hit_spark", (60, 60), (30, 30), "hit", _hit_spark, 6, 2, False),
         Sheet("bone", (36, 33), (18, 24)).clip("bob", [_model((36, 33), (18, 24), lambda i=i: m.bone(i / 8)) for i in range(8)], 5),
         Sheet("relic", (60, 66), (30, 57)).clip("turn", [_model((60, 66), (30, 57), lambda i=i: m.paw(i / 16)) for i in range(16)], 5),
-        Still("relic_small", lambda: render(_small_paw(), (30, 33), (15, 28))),
         Still("leash_tip", _model((30, 30), (15, 15), m.collar_tip)),
     ]
-
-
-def _small_paw():
-    from ..sdf import Model
-
-    out = m.paw(turn=False)
-    small = Model()
-    small.push(scale=0.46)
-    basis, origin, scale = small._stack[-1]
-    small.materials = out.materials
-    small.parts = [(k, b, o * scale, s * scale, mat, bl * scale, r * scale) for k, b, o, s, mat, bl, r in out.parts]
-    return small

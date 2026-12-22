@@ -49,20 +49,15 @@ static func is_strong_blast(kind: Kind) -> bool:
 ## multiplicadores dele. A onda de choque nunca fere inimigos, a explosão
 ## forte causa o dobro da comum e a pesada, da bazuca, o quádruplo.
 static func factor(kind: Kind, sword: int, fire: int, strong_fire: int, blast: int) -> int:
-	match kind:
-		Kind.FIRE:
-			return fire
-		Kind.STRONG_FIRE:
-			return strong_fire
-		Kind.BLAST:
-			return blast
-		Kind.STRONG_BLAST:
-			return blast * 2
-		Kind.HEAVY_BLAST:
-			return blast * 4
-		Kind.SHOCKWAVE:
-			return 0
-	return sword
+	var damage := {
+		Kind.FIRE: fire,
+		Kind.STRONG_FIRE: strong_fire,
+		Kind.BLAST: blast,
+		Kind.STRONG_BLAST: blast * 2,
+		Kind.HEAVY_BLAST: blast * 4,
+		Kind.SHOCKWAVE: 0,
+	}
+	return damage.get(kind, sword)
 
 
 ## Personagem dentro da área de ataque de um corpo, ou null: a base do corpo

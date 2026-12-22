@@ -106,11 +106,6 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Diz se o osso está voltando.
-func is_returning() -> bool:
-	return _returning
-
-
 func _expired() -> bool:
 	return Clock.tick - _born_tick >= GameMath.ticks(MAX_TIME)
 

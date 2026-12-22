@@ -70,11 +70,8 @@ const BLINK_EVERY := 190
 const BLINK_TICKS := 7
 ## Ticks entre os sons de passo da corrida.
 const RUN_STEP_TICKS := 9
-## Gotas de suor do cansaço, alternadas a cada SWEAT_TICKS.
-const SWEAT_FRAMES: Array[Texture2D] = [
-	preload("res://art/tired_sweat_1.res"), preload("res://art/tired_sweat_2.res")
-]
-const SWEAT_TICKS := 8
+## Gotas de suor do cansaço.
+const SWEAT := preload("res://art/sweat.res")
 ## Cor da espada travada. A granada do ugly usa a mesma cor.
 const SWORD_LOCK_COLOR := Color(0.95, 0.35, 0.85, 1.0)
 ## Cor da barra da trava ao apertar o ataque com a espada travada.
@@ -1030,7 +1027,8 @@ func _update_visuals() -> void:
 	queue_redraw()
 	_update_sword_lock_bar()
 	_sweat.visible = is_tired() and not _is_down()
-	_sweat.texture = SWEAT_FRAMES[posmod(floori(float(Clock.tick) / SWEAT_TICKS), 2)]
+	if _sweat.visible:
+		SWEAT.apply(_sweat, SWEAT.frame(&"drip", Clock.tick))
 
 
 func _flash() -> Color:

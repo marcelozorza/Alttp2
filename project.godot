@@ -14,7 +14,7 @@ config/name="Giorgino"
 config/description="Aventura top-down do cachorro Giorgino, com progressão por ferramentas, capítulo a capítulo."
 run/main_scene="res://stage/stage.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://icon.png"
 
 [autoload]
 
@@ -33,7 +33,7 @@ window/size/mode=3
 [gui]
 
 theme/custom_font="res://ui/font/giorgino.fnt"
-theme/default_font_size=12
+theme/default_font_size=16
 
 [input]
 

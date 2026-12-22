@@ -11,13 +11,10 @@ extends Area2D
 ## de chegada, que não tem salas, room_pixels é o mapa inteiro.
 
 const SHEET := preload("res://art/message_plate.res")
-const FONT := preload("res://ui/font/giorgino.fnt")
-const FONT_SIZE := 12
 const SIZE := Vector2(26.0, 26.0)
 ## Largura do texto dentro da caixa, em pixels.
-const TEXT_WIDTH := 196.0
-const LINE_HEIGHT := 13.0
-const PADDING := Vector2(8.0, 6.0)
+const TEXT_WIDTH := 248.0
+const PADDING := Vector2(12.0, 8.0)
 ## Distância entre o centro da placa e a borda da caixa.
 const GAP := 26.0
 ## Distância quando a caixa fica acima: a altura do personagem a mais.
@@ -25,10 +22,6 @@ const GAP_ABOVE := 54.0
 ## Ticks para a caixa aparecer ou sumir por inteiro.
 const FADE_TICKS := 10
 const ROOM_PIXELS := Vector2(640.0, 320.0)
-const BOX_COLOR := Color("262335")
-const BOX_LIGHT := Color("55526f")
-const INK := Color("1e181e")
-const TEXT_COLOR := Color("f4f1ea")
 const LIGHT := Color("#7a5a24")
 
 var text := ""
@@ -82,11 +75,10 @@ func _draw_box() -> void:
 	if _shown == 0 or text.is_empty():
 		return
 	var alpha := float(_shown) / FADE_TICKS
-	var lines := FONT.get_multiline_string_size(
-		text, HORIZONTAL_ALIGNMENT_LEFT, TEXT_WIDTH, FONT_SIZE
+	var lines := Fonts.SMALL.get_multiline_string_size(
+		text, HORIZONTAL_ALIGNMENT_LEFT, TEXT_WIDTH, Fonts.SMALL_SIZE
 	)
-	var line_count := maxi(1, roundi(lines.y / LINE_HEIGHT))
-	var size := Vector2(TEXT_WIDTH, line_count * LINE_HEIGHT) + PADDING * 2.0
+	var size := Vector2(TEXT_WIDTH, ceilf(lines.y / 2.0) * 2.0) + PADDING * 2.0
 	var room := (global_position / room_pixels).floor() * room_pixels
 	var corner := global_position + Vector2(-size.x / 2.0, -GAP_ABOVE - size.y)
 	if corner.y < room.y + 8.0:
@@ -94,17 +86,16 @@ func _draw_box() -> void:
 	corner.x = clampf(corner.x, room.x + 8.0, room.x + room_pixels.x - size.x - 8.0)
 	# A caixa sobe um pouco enquanto aparece.
 	corner.y += (1.0 - alpha) * 4.0
-	var rect := Rect2((corner - global_position).round(), size)
-	_box.draw_rect(rect.grow(2.0), Color(INK, alpha))
-	_box.draw_rect(rect.grow(1.0), Color(BOX_LIGHT, alpha))
-	_box.draw_rect(rect, Color(BOX_COLOR, alpha))
+	var rect := Rect2(ArtTexture.pixel(corner - global_position), size)
+	_box.modulate.a = alpha
+	Frames.draw(_box, &"panel", rect)
 	_box.draw_multiline_string(
-		FONT,
-		rect.position + PADDING + Vector2(0.0, 10.0),
+		Fonts.SMALL,
+		rect.position + PADDING + Vector2(0.0, 12.0),
 		text,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		TEXT_WIDTH,
-		FONT_SIZE,
+		Fonts.SMALL_SIZE,
 		-1,
-		Color(TEXT_COLOR, alpha)
+		MenuKit.TEXT
 	)

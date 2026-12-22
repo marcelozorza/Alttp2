@@ -1,61 +1,54 @@
 extends Control
-## HUD. No alto, numa barra, a vida, um ossinho por ponto, e, no capítulo, o
-## número do capítulo e o cronômetro. No canto inferior direito, sobre a tela,
-## os quatro botões de face do controle num losango, cada um na posição do
-## botão, com o ícone em pixel art do que ele faz. Acima do minimapa, no
-## capítulo, alinhado à direita com ele, o contador de chaves pequenas, sempre
-## à vista, mesmo em zero, e a chave grande depois de encontrada (Marcelo não
-## achava o contador no alto, 2026-11-06, e o quis sobre o minimapa em
-## 2026-11-13). A espada fica sempre no seu botão, com a
-## lâmina magenta enquanto está travada. O botão de uma ferramenta que o
-## personagem ainda não tem aparece apagado. Uma melhoria troca o ícone da
-## ferramenta: com a chama forte, o botão da chama mostra a chama maior de
-## miolo branco, e com a mola forte, o botão do pulo mostra a mola de placa
-## branca. Ao lado do botão de uma ferramenta com cargas, do lado de fora do
-## losango, uma coluna de pontos mostra as cargas, que se apagam de cima para
-## baixo, e o botão escurece quando elas acabam. A vida são corações de dois
-## pontos, cheios, pela metade ou vazios, e com mais de HEALTH_ROW corações
-## passa a ocupar duas linhas. Os corações voltaram no lugar dos ossos de um
-## dia por pedido de Marcelo em 2026-11-07 ("corações na barra lá em cima,
-## mas ossos que dão a energia").
+## HUD. No alto, numa barra, a vida e, no capítulo, o número do capítulo e o
+## cronômetro. Sob a barra, numa aba, o contador de chaves pequenas, sempre à
+## vista, mesmo em zero, e a chave grande depois de encontrada. No canto
+## inferior direito, os quatro botões de face do controle num losango, cada um
+## na posição do botão, com o ícone do que ele faz. No canto inferior esquerdo,
+## no capítulo, o minimapa das salas já visitadas (ui/minimap.gd).
 ##
-## No canto inferior esquerdo, no capítulo, o minimapa das salas já visitadas
-## (ui/minimap.gd). No alto, à direita, o cronômetro: no jogo contínuo, o do
-## jogo inteiro desde o Novo jogo, e no treino o do capítulo (pedidos de
-## Marcelo em 2026-11-07).
+## A espada fica sempre no seu botão, com a lâmina magenta enquanto está
+## travada. O botão de uma ferramenta que o personagem ainda não tem aparece
+## apagado, e uma melhoria ganha o selo x2. Ao lado do botão de uma ferramenta
+## com cargas, do lado de fora do losango, uma coluna de pontos mostra as
+## cargas, que se apagam de cima para baixo, e o botão escurece quando elas
+## acabam.
+##
+## A vida são corações de dois pontos, cheios, pela metade ou vazios, e com
+## mais de HEALTH_ROW corações passa a ocupar duas linhas (pedido de Marcelo
+## em 2026-11-07: "corações na barra lá em cima, mas ossos que dão a energia").
+##
+## O cronômetro mostra, no jogo contínuo, o tempo do jogo inteiro desde o Novo
+## jogo, e no treino o do capítulo (pedidos de Marcelo em 2026-11-07).
 
-## Coração de dois pontos de vida: cheio, pela metade e vazio (Marcelo pediu
-## os corações de volta em 2026-11-07, no lugar dos ossos de um dia).
-const HEART_TEXTURE := preload("res://art/heart.res")
-const HALF_HEART_TEXTURE := preload("res://art/heart_half.res")
-const EMPTY_HEART_TEXTURE := preload("res://art/heart_empty.res")
+const HEARTS := preload("res://art/hearts.res")
+const BAR := preload("res://art/ui_bar.res")
 ## Passo entre dois corações na linha e entre as duas linhas.
 const HEART_STEP := Vector2(18.0, 16.0)
+const HEART_CLIPS: Array[StringName] = [&"empty", &"half", &"full"]
+## Canto do primeiro coração, com uma linha só e com duas.
+const HEARTS_TOP := Vector2(0.0, 2.0)
+const HEARTS_TOP_TWO_ROWS := Vector2(0.0, -6.0)
 ## Corações que cabem numa linha, antes do cronômetro.
 const HEALTH_ROW := 12
 ## Altura da aba das chaves, pendurada sob a barra, embaixo dos corações.
-const KEYS_TAB_HEIGHT := 28.0
+const KEYS_TAB_HEIGHT := 30.0
 ## Chave e número apagados, quando não há nenhuma.
 const NO_KEY_TINT := Color(0.62, 0.62, 0.68, 1.0)
-const BAR_COLOR := Color(0.07, 0.07, 0.09, 1.0)
-const TEXT_COLOR := Color(0.85, 0.85, 0.8, 1.0)
-## Disco de um botão com espada ou ferramenta, e disco apagado de um botão
-## cuja ferramenta o personagem ainda não tem.
-const BUTTON_TEXTURE := preload("res://art/button_pad.res")
-const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.res")
+const TEXT_COLOR := Color("f4f1ea")
 const BUTTON_RADIUS := 16.0
-## Sombra sobre o botão de uma ferramenta sem cargas.
-const SPENT_SHADE := Color(0.0, 0.0, 0.0, 0.55)
-const CHARGE_COLOR := Color(0.95, 0.9, 0.75, 1.0)
-const SPENT_CHARGE_COLOR := Color(0.25, 0.25, 0.28, 1.0)
+const CHARGE_COLOR := Color("fbd45e")
+const SPENT_CHARGE_COLOR := Color("403f54")
+const CHARGE_EDGE := Color("120d18")
 const CHARGE_SIZE := Vector2(4.0, 4.0)
+## Um pixel de arte.
+const PIXEL := 1.0 / ArtTexture.DENSITY
 ## Distância vertical entre duas cargas.
 const CHARGE_STEP := 6.0
 ## Faísca da coleira de fusão entre dois botões que combinam.
-const SPARK_COLOR := Color("fff1a8")
-const SPARK_CORE := Color("f7c53a")
+const SPARK_COLOR := Color("fff4b8")
+const SPARK_CORE := Color("ffffff")
 ## Faísca de uma combinação sem carga para sair agora.
-const SPARK_SPENT := Color("55526f")
+const SPARK_SPENT := Color("5b688b")
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(640.0, 40.0)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -68,15 +61,14 @@ const BUTTONS_CENTER := Vector2(572.0, 304.0)
 const FACE_BUTTON_OFFSETS := [
 	Vector2(0.0, 24.0), Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -24.0)
 ]
-const FONT_SIZE := 16
-## Canto inferior esquerdo do minimapa, relativo ao HUD, a 8 px das bordas
-## contando o fundo.
-const MINIMAP_CORNER := Vector2(4.0, 344.0)
+## Canto inferior esquerdo do minimapa, relativo ao HUD, e a moldura em volta.
+const MINIMAP_CORNER := Vector2(6.0, 338.0)
+const MINIMAP_FRAME := 6.0
 ## Lembrete do Select, acima do losango dos botões: o texto, o canto direito e
 ## a altura do meio, a partir do centro do losango, e o ciclo do pisca.
 const SELECT_HINT := "SELECT"
-const HINT_RIGHT := 62.0
-const HINT_TOP := -62.0
+const HINT_RIGHT := 48.0
+const HINT_TOP := -64.0
 const HINT_BLINK_TICKS := 60
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
@@ -108,7 +100,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if show_bar:
-		draw_rect(Rect2(-position, BAR_SIZE), BAR_COLOR)
+		draw_texture(BAR, -position)
 	var player := get_tree().get_first_node_in_group("player") as Player
 	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
 	if player:
@@ -128,11 +120,11 @@ func _draw() -> void:
 	if not text.is_empty():
 		draw_string(
 			Fonts.SMALL,
-			Vector2(300.0, 18.0),
+			Vector2(300.0, 17.0),
 			text,
 			HORIZONTAL_ALIGNMENT_RIGHT,
 			324.0,
-			FONT_SIZE,
+			Fonts.SMALL_SIZE,
 			TEXT_COLOR
 		)
 
@@ -152,16 +144,11 @@ func _find_button_center(action: StringName) -> void:
 ## Um coração a cada dois pontos de vida máxima, cheio, pela metade ou vazio.
 func _draw_health(player: Player) -> void:
 	var hearts := ceili(player.max_health / 2.0)
+	var top := HEARTS_TOP if hearts <= HEALTH_ROW else HEARTS_TOP_TWO_ROWS
 	for i: int in hearts:
 		var points := clampi(player.health - i * 2, 0, 2)
-		var texture := EMPTY_HEART_TEXTURE
-		if points == 2:
-			texture = HEART_TEXTURE
-		elif points == 1:
-			texture = HALF_HEART_TEXTURE
-		var row := floori(float(i) / HEALTH_ROW)
-		var column := i % HEALTH_ROW
-		draw_texture(texture, Vector2(column * HEART_STEP.x, row * HEART_STEP.y))
+		var cell := Vector2(i % HEALTH_ROW, floori(float(i) / HEALTH_ROW))
+		HEARTS.draw(self, HEARTS.frame(HEART_CLIPS[points], 0), top + cell * HEART_STEP)
 
 
 ## O ícone da chave com o número de chaves ao lado, apagado quando é zero, e a
@@ -173,24 +160,30 @@ func _draw_keys(player: Player) -> void:
 	var tint := Color.WHITE if player.keys > 0 else NO_KEY_TINT
 	var font := Fonts.SMALL
 	var text := "x%d" % player.keys
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var left := 0.0
-	var top := BAR_SIZE.y
+	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
 	var boss_key := player.has_tool(Item.Id.BOSS_KEY)
-	var width := 30.0 + text_width + (30.0 if boss_key else 6.0)
-	draw_rect(Rect2(left, top, width, KEYS_TAB_HEIGHT), BAR_COLOR)
-	var middle := top + KEYS_TAB_HEIGHT / 2.0 - 2.0
-	ToolIcons.draw(self, Item.Id.KEY, Vector2(left + 14.0, middle), tint)
-	var text_position := Vector2(left + 28.0, middle + 8.0)
-	draw_string(font, text_position, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, tint)
+	var width := ceilf((36.0 + text_width + (28.0 if boss_key else 8.0)) / 2.0) * 2.0
+	var tab := Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
+	Frames.draw(self, &"tab", tab)
+	var middle := tab.position.y + KEYS_TAB_HEIGHT / 2.0
+	ToolIcons.draw(self, Item.Id.KEY, Vector2(18.0, middle), tint)
+	draw_string(
+		font,
+		Vector2(32.0, middle + 5.0),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		Fonts.SMALL_SIZE,
+		tint
+	)
 	if boss_key:
-		ToolIcons.draw(self, Item.Id.BOSS_KEY, Vector2(left + 44.0 + text_width, middle))
+		ToolIcons.draw(self, Item.Id.BOSS_KEY, Vector2(46.0 + text_width, middle))
 
 
 func _draw_buttons(player: Player) -> void:
 	if _button_centers.has(&"attack"):
 		var sword_center: Vector2 = _button_centers[&"attack"]
-		ToolIcons.draw_centered(self, BUTTON_TEXTURE, sword_center)
+		ToolIcons.draw_pad(self, &"ready", sword_center)
 		ToolIcons.draw_sword(self, sword_center, player.is_sword_locked())
 		# A espada forte mostra o selo x2, como as outras melhorias.
 		if player.has_tool(Item.Id.STRONG_SWORD) and not player.is_sword_locked():
@@ -204,13 +197,13 @@ func _draw_buttons(player: Player) -> void:
 		if id != Item.Id.NONE and id == player.denied_tool:
 			center += BlockArt.shake_offset(player.denied_tick)
 		if id == Item.Id.NONE or not player.has_tool(id):
-			ToolIcons.draw_centered(self, EMPTY_BUTTON_TEXTURE, center)
+			ToolIcons.draw_pad(self, &"empty", center)
 			continue
 		var left := player.charges_left(id)
-		ToolIcons.draw_centered(self, BUTTON_TEXTURE, center)
+		ToolIcons.draw_pad(self, &"ready", center)
 		ToolIcons.draw(self, _shown_item(player, id), center)
 		if left == 0:
-			draw_circle(center, BUTTON_RADIUS, SPENT_SHADE)
+			ToolIcons.draw_pad(self, &"spent", center)
 		_draw_charges(center, left, player.max_charges(id))
 	_draw_fusion_sparks(player)
 	_draw_select_hint(player)
@@ -224,18 +217,21 @@ func _draw_select_hint(player: Player) -> void:
 	if id == Item.Id.NONE or posmod(Clock.tick, HINT_BLINK_TICKS) >= HINT_BLINK_TICKS * 2 / 3:
 		return
 	var font := Fonts.SMALL
-	var width := font.get_string_size(SELECT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var width := (
+		font.get_string_size(SELECT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
+	)
 	var right := BUTTONS_CENTER.x + HINT_RIGHT
 	var top := BUTTONS_CENTER.y + HINT_TOP
-	draw_rect(Rect2(right - width - 34.0, top - 14.0, width + 38.0, 28.0), BAR_COLOR)
-	ToolIcons.draw(self, id, Vector2(right - width - 18.0, top))
+	var left := floorf((right - width - 46.0) / 2.0) * 2.0
+	Frames.draw(self, &"panel", Rect2(left, top - 18.0, right + 10.0 - left, 36.0))
+	ToolIcons.draw(self, id, Vector2(left + 22.0, top))
 	draw_string(
 		font,
-		Vector2(right - width, top + 6.0),
+		Vector2(right - width, top + 5.0),
 		SELECT_HINT,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		FONT_SIZE,
+		Fonts.SMALL_SIZE,
 		TEXT_COLOR
 	)
 
@@ -281,7 +277,9 @@ func _draw_charges(center: Vector2, left: int, maximum: int) -> void:
 	var top := floorf(center.y - ((maximum - 1) * CHARGE_STEP + CHARGE_SIZE.y) / 2.0)
 	for i: int in maximum:
 		var color := CHARGE_COLOR if i >= maximum - left else SPENT_CHARGE_COLOR
-		draw_rect(Rect2(Vector2(x, top + i * CHARGE_STEP), CHARGE_SIZE), color)
+		var spot := Rect2(Vector2(x, top + i * CHARGE_STEP), CHARGE_SIZE)
+		draw_rect(spot.grow(PIXEL), CHARGE_EDGE)
+		draw_rect(spot, color)
 
 
 ## Minimapa das salas já visitadas, no canto inferior esquerdo, sobre um fundo
@@ -289,5 +287,5 @@ func _draw_charges(center: Vector2, left: int, maximum: int) -> void:
 func _draw_minimap(chapter: Chapter) -> void:
 	var size := Minimap.rooms_size(chapter, Minimap.HUD_CELL)
 	var origin := MINIMAP_CORNER - Vector2(0.0, size.y)
-	draw_rect(Rect2(origin - Vector2(4.0, 4.0), size + Vector2(8.0, 8.0)), Minimap.BACKGROUND)
+	Frames.draw(self, &"panel", Rect2(origin, size).grow(MINIMAP_FRAME))
 	Minimap.draw_rooms(self, chapter, origin, Minimap.HUD_CELL)

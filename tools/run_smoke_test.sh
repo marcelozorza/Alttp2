@@ -1,68 +1,82 @@
 #!/bin/sh
-# Roda o teste de fumaça (tools/smoke_test.gd) no Godot sem tela e falha se
-# aparecer erro de script ou se o teste não chegar ao fim. É o que a
-# verificação do GitHub roda a cada push.
+# Roda os testes do jogo no Godot sem tela e falha se aparecer erro de script,
+# erro do motor ou conferência que não passou. É o que a verificação do GitHub
+# roda a cada push.
 #
-#     sh tools/run_smoke_test.sh            usa o godot do PATH
+#     sh tools/run_smoke_test.sh                     usa o godot do PATH
 #     sh tools/run_smoke_test.sh /caminho/do/godot
+#     sh tools/run_smoke_test.sh godot gravar        grava os valores do teste de fumaça
+#
+# Cada teste é uma cena à parte, e eles rodam ao mesmo tempo, um por núcleo:
+#
+# - smoke: o teste de fumaça (tools/smoke_test.gd). Os valores impressos são
+#   comparados, linha a linha, com os de tools/smoke_expected.txt. A linha do
+#   ossinho fica de fora, porque depende de sorteio. Quando uma mudança de
+#   propósito altera um valor, confira a diferença e grave o arquivo de novo.
+# - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
+# - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
+# - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
+# - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
+#   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
 set -u
 GODOT="${1:-godot}"
-LOG="$(mktemp)"
+MODE="${2:-}"
+TESTS="smoke mechanics boomerang fan ears leash fusion kennel windmill gargoyle mine keep route full_run"
+LOGS="$(mktemp -d)"
+FAILED=0
+
+fail() {
+	echo "FALHOU: $1"
+	FAILED=1
+}
+
 "$GODOT" --headless --path . --import > /dev/null 2>&1
-"$GODOT" --headless --fixed-fps 60 --path . res://tools/smoke_test.tscn 2>&1 | tee "$LOG"
-if grep -q "SCRIPT ERROR" "$LOG"; then
-	echo "FALHOU: erro de script no teste de fumaça"
-	exit 1
+
+# Os recursos de art/ têm de ser os que saem dos PNGs de art/source.
+if ! "$GODOT" --headless --path . -s res://tools/build_art.gd -- conferir > "$LOGS/art.log" 2>&1; then
+	grep "^ARTE" "$LOGS/art.log"
+	fail "art/ não acompanha art/source, rode tools/build_art.gd"
 fi
-if grep "ERROR" "$LOG" | grep -v -e "audio" -e "init_output_device" -e "status < 0" -e "still in use" | grep -q .; then
-	echo "FALHOU: erro do motor no teste de fumaça"
-	exit 1
-fi
-if ! grep -q "^CONTINUAR" "$LOG"; then
-	echo "FALHOU: o teste de fumaça não chegou ao fim"
-	exit 1
-fi
-# Os valores impressos são comparados, linha a linha, com os de
-# tools/smoke_expected.txt. A linha do ossinho fica de fora, porque depende
-# de sorteio. Quando uma mudança de propósito altera um valor, confira a
-# diferença e grave o arquivo de novo com:
-#
-#     sh tools/run_smoke_test.sh godot gravar
-FOUND="$(mktemp)"
+
+CORES="$(nproc 2>/dev/null || echo 2)"
+export GODOT LOGS
+echo "$TESTS" | tr ' ' '\n' | xargs -P "$CORES" -I{} sh -c \
+	'"$GODOT" --headless --fixed-fps 60 --path . "res://tools/{}_test.tscn" > "$LOGS/{}.log" 2>&1'
+
+for TEST in $TESTS; do
+	LOG="$LOGS/$TEST.log"
+	if grep -q "SCRIPT ERROR" "$LOG"; then
+		grep -A 3 "SCRIPT ERROR" "$LOG" | head -20
+		fail "erro de script em ${TEST}_test"
+	fi
+	if grep "ERROR" "$LOG" | grep -v -e "audio" -e "init_output_device" -e "status < 0" -e "still in use" -e "SCRIPT ERROR" | grep .; then
+		fail "erro do motor em ${TEST}_test"
+	fi
+	if [ "$TEST" = "smoke" ]; then
+		continue
+	fi
+	# Cada um termina com uma linha "NOME: N conferências, 0 falhas".
+	grep -e "^FALHOU" "$LOG"
+	if ! grep -E "^[A-ZÁÉÍÓÚÃÕÇ]+: .* 0 falhas" "$LOG"; then
+		tail -5 "$LOG"
+		fail "o teste ${TEST}_test acusou erro ou não chegou ao fim"
+	fi
+done
+
+LOG="$LOGS/smoke.log"
+FOUND="$LOGS/smoke_found.txt"
 grep -E "^[A-ZÁÉÍÓÚÃÕÇ ]+: " "$LOG" | grep -v -e "^OSSINHO" -e "^WARNING" -e "^ERROR" -e "^SCRIPT ERROR" > "$FOUND"
-if [ "${2:-}" = "gravar" ]; then
+if ! grep -q "^CONTINUAR" "$LOG"; then
+	fail "o teste de fumaça não chegou ao fim"
+elif [ "$MODE" = "gravar" ]; then
 	cp "$FOUND" tools/smoke_expected.txt
 	echo "Valores esperados gravados em tools/smoke_expected.txt."
 elif ! diff tools/smoke_expected.txt "$FOUND"; then
-	echo "FALHOU: algum valor do teste de fumaça mudou (esperado < e encontrado >)"
-	exit 1
+	fail "algum valor do teste de fumaça mudou (esperado < e encontrado >)"
 fi
-# Os mecanismos de sala têm um teste próprio, que confere cada um na bancada
-# e atravessa as salas de tempo pelos botões (tools/mechanics_test.gd).
-MECH="$(mktemp)"
-"$GODOT" --headless --fixed-fps 60 --path . res://tools/mechanics_test.tscn 2>&1 | tee "$MECH"
-if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$MECH" || ! grep -q "^MECANISMOS: .* 0 falhas" "$MECH"; then
-	echo "FALHOU: o teste dos mecanismos acusou erro"
-	exit 1
-fi
-# Cada item novo de 2026-12-04 tem um teste próprio, na bancada dele: o osso
-# bumerangue, a ventarola, as orelhas de voo com o buraco, a guia retrátil e
-# a coleira de fusão com as três combinações, e as dungeons novas e seus chefes.
-# O último é o piloto automático (tools/route_test.gd), que joga as dungeons 1
-# a 8 de baú em baú até o chefe, pelos botões. Depois dele, o teste do jogo
-# inteiro (tools/full_run_test.gd), do Novo jogo à tela de vitória, andando
-# pelo mundo até cada entrada.
-# Cada um termina com uma linha "NOME: N conferências, 0 falhas".
-for TEST in boomerang:BUMERANGUE fan:VENTAROLA ears:ORELHAS leash:GUIA fusion:FUSÃO kennel:CANIL windmill:MOINHO gargoyle:GARGULA mine:MINA keep:CASTELO route:ROTA full_run:INTEIRO; do
-	SCENE="${TEST%%:*}"
-	NAME="${TEST##*:}"
-	OUT="$(mktemp)"
-	"$GODOT" --headless --fixed-fps 60 --path . "res://tools/${SCENE}_test.tscn" 2>&1 | tee "$OUT"
-	if grep -q -e "SCRIPT ERROR" -e "^FALHOU" "$OUT" || ! grep -q "^${NAME}: .* 0 falhas" "$OUT"; then
-		echo "FALHOU: o teste ${SCENE}_test acusou erro"
-		exit 1
-	fi
-done
-echo "Teste de fumaça sem erros."
+
+rm -rf "$LOGS"
+[ "$FAILED" = 0 ] && echo "Todos os testes passaram."
+exit "$FAILED"

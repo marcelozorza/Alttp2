@@ -1,0 +1,143 @@
+"""Ícones dos itens, vistos de frente. A origem é o meio do desenho."""
+
+import math
+
+import numpy as np
+
+from ..sdf import Material, Model
+from . import giorgino, items
+from .items import GOLD, RED, STEEL
+from .props import DARK_WOOD, grain
+
+BLADE = Material("steel", gloss=0.6, shift=0.18)
+CURSED = Material("magenta", gloss=0.6, shift=0.12)
+LEATHER = Material("brown", shift=0.18, gloss=0.3)
+
+
+def sword(blade=BLADE):
+    m = Model()
+    m.push((0, 0, 0), (0, 0, -45))
+    m.box((0, 5.4, 0), (2.7, 10.6, 1.4), blade, round=0.8)
+    m.box((0, 16.0, 0), (1.95, 1.95, 1.3), blade, rot=(0, 0, 45), round=0.4)
+    m.box((0, 5.6, 1.1), (0.7, 9.6, 0.8), Material(blade.ramp, shift=0.34))
+    m.box((0, -5.4, 0), (6.6, 1.6, 2.2), GOLD, round=1.0)
+    m.limb((0, -7.0, 0), (0, -11.4, 0), 1.7, 1.7, grain("brown", 0.12))
+    m.ball((0, -13.2, 0), 2.6, GOLD)
+    m.ball((0, -5.4, 2.4), 1.4, RED)
+    m.pop()
+    return m
+
+
+def bomb():
+    return resized(items.bomb(0.12), 1.12, (-1.4, -12.4, 0))
+
+
+def resized(model, scale, at=(0, 0, 0)):
+    """O mesmo modelo em outra escala e outro lugar."""
+    out = Model()
+    out.materials = model.materials
+    out.parts = [(k, b, o * scale + np.array(at, float), s * scale, mat, bl * scale, r * scale) for k, b, o, s, mat, bl, r in model.parts]
+    out.stamps = [(at0 * scale + np.array(at, float), n, rows, colors, depth, flip) for at0, n, rows, colors, depth, flip in model.stamps]
+    return out
+
+
+def boomerang():
+    return resized(items.boomerang(0.0), 1.12, (0, -1.0, 0))
+
+
+def spring():
+    m = Model()
+    m.cylinder((0, -11.4, 0), 9.6, 2.0, RED, round=1.0)
+    for i in range(4):
+        m.ring((0, -7.4 + i * 4.4, 0), 6.8, 1.75, STEEL, rot=(10, 0, 9))
+    m.cylinder((0, 10.8, 0), 10.4, 2.4, RED, round=1.2)
+    m.cylinder((0, 13.0, 0), 6.4, 0.8, Material("red", shift=0.24), round=0.4)
+    return m
+
+
+def fan():
+    """Ventarola de papel azul, com varetas."""
+    m = Model()
+
+    def paper(local, _model, _part):
+        x, y = local[:, 0], local[:, 1] + 13
+        a = np.arctan2(x, y)
+        ribs = np.abs((a / 0.30) % 1.0 - 0.5) > 0.38
+        band = np.hypot(x, y) > 23.2
+        return {"bone": band}, np.where(ribs & ~band, -0.16, np.where(band, 0.08, 0.02)).astype(np.float32)
+
+    leaf = Material("blue", shift=0.06, paint=paper, contrast=0.8)
+    m.push((0, 0, 0), (0, 0, 20))
+    for i in range(9):
+        a = math.radians(-52 + i * 13)
+        m.limb((math.sin(a) * 8, -13 + math.cos(a) * 8, 0), (math.sin(a) * 24.4, -13 + math.cos(a) * 24.4, 0), 1.4, 3.3, leaf)
+    for side in (-1, 1):
+        a = math.radians(side * 56)
+        m.limb((0, -13, 0.6), (math.sin(a) * 25, -13 + math.cos(a) * 25, 0.6), 1.3, 1.5, DARK_WOOD)
+    m.ball((0, -13, 1.6), 2.6, GOLD)
+    m.limb((0, -14, 0), (0, -18, 0), 1.4, 1.2, RED)
+    m.pop()
+    return m
+
+
+def key():
+    m = Model()
+    m.push((0, 0, 0), (0, 0, -40))
+    m.push((0, 8.0, 0), (90, 0, 0))
+    m.ring((0, 0, 0), 5.0, 2.1, GOLD)
+    m.pop()
+    m.limb((0, 2.4, 0), (0, -13.2, 0), 1.9, 1.8, GOLD)
+    for y in (-12.0, -7.6):
+        m.box((3.6, y, 0), (2.8, 1.3, 1.4), GOLD, round=0.5)
+    m.pop()
+    return m
+
+
+def boss_key():
+    """A chave do chefe: caveira de ouro e haste vermelha."""
+    m = Model()
+    m.box((0, -7.6, 0), (2.3, 8.4, 1.8), RED, round=0.9)
+    for y in (-14.0, -8.8):
+        m.box((4.6, y, 0), (3.6, 1.7, 1.7), RED, round=0.7)
+    m.ball((0, 8.0, 0), (9.0, 8.2, 6.0), GOLD)
+    m.box((0, 0.6, 0.6), (5.4, 3.0, 4.2), GOLD, round=1.6, blend=1.5)
+    m.stamp((0, 5.2, 7), ["kkk..kkk", "krk..krk", "kkk..kkk", "...kk...", "........", ".k.k.k.k"], {"k": "#120d18", "r": "#d43d40"}, depth=9)
+    return m
+
+
+def ears():
+    """O Giorgino de orelhas abertas, pronto para planar."""
+    head = Model()
+    giorgino.head(head, (0, 0, 0), wing=16)
+    return resized(head, 0.70, (0, 0.6, 0))
+
+
+def leash():
+    """Guia enrolada, com a coleira vermelha na ponta."""
+    m = Model()
+    m.push((3.4, 3.8, 0), (74, 0, 0))
+    m.ring((0, 0, 0), 9.0, 1.7, LEATHER)
+    m.ring((0.8, -1.8, 0.8), 7.4, 1.6, LEATHER)
+    m.pop()
+    m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, LEATHER)
+    m.push((-8.4, -9.4, 2), (60, 0, 0))
+    m.ring((0, 0, 0), 5.2, 2.0, RED)
+    m.pop()
+    m.ball((-8.4, -13.6, 5), 2.3, GOLD)
+    return m
+
+
+def fusion():
+    """Coleira de fusão: a coleira vermelha com a medalha que brilha."""
+    m = Model()
+    m.push((0, 4.4, 0), (52, 0, 0))
+    m.ring((0, 0, 0), 11.0, 3.0, RED)
+    m.pop()
+    for i in range(7):
+        a = math.pi * (1.08 + 0.84 * i / 6)
+        m.ball((math.cos(a) * 11.2, 4.4 + math.sin(a) * 6.6, 9.0 * -math.sin(a) + 2.6), 1.2, GOLD)
+    m.ball((0, -8.8, 8), (6.2, 6.4, 3.0), GOLD)
+    m.stamp((0, -8.8, 11), ["..w..", ".www.", "wwwww", ".www.", "..w.."], {"w": "#fffdf6"}, depth=8)
+    return m
+
+

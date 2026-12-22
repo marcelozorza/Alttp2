@@ -13,18 +13,21 @@ extends RefCounted
 ##
 ## As funções estáticas desenham em qualquer CanvasItem.
 
-const VISITED_COLOR := Color(0.85, 0.82, 0.7, 1.0)
-const CURRENT_COLOR := Color(1.0, 1.0, 0.95, 1.0)
-const LINK_COLOR := Color(0.35, 0.25, 0.16, 1.0)
+const VISITED_COLOR := Color("8290ac")
+const VISITED_LIGHT := Color("b2bfd0")
+const CURRENT_COLOR := Color("fbd45e")
+const CURRENT_LIGHT := Color("fff4b8")
+const LINK_COLOR := Color("282f4a")
 ## Espessura da ligação, em pixels, e quanto ela entra em cada sala.
 const LINK_THICKNESS := 2.0
 const LINK_REACH := 2.0
+## Vão entre duas salas: dois pixels de arte.
+const GAP := 2.0 / ArtTexture.DENSITY
 const NEIGHBORS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
-const BACKGROUND := Color(0.05, 0.05, 0.08, 0.7)
 ## Pixels por sala de uma tela no HUD.
 const HUD_CELL := Vector2(20.0, 10.0)
-## Quadros de cada fase do pisca.
-const BLINK_FRAMES := 20
+## Passos de física de cada fase do pisca.
+const BLINK_TICKS := 20
 
 ## Aberturas já calculadas, por tela e lado, do mapa em _openings_map. O
 ## desenho em texto não muda durante o capítulo, então cada divisa é medida
@@ -34,10 +37,10 @@ static var _openings_cache := {}
 static var _openings_map: ChapterMap
 
 
-## Fase do pisca: verdadeiro na metade acesa. Usa os quadros de processamento,
-## que seguem contando com o jogo parado.
+## Fase do pisca: verdadeiro na metade acesa. Usa os passos de física do Godot,
+## que seguem contando com o jogo parado e não dependem do monitor.
 static func blink_on() -> bool:
-	return floori(Engine.get_process_frames() / float(BLINK_FRAMES)) % 2 == 0
+	return Engine.get_physics_frames() / BLINK_TICKS % 2 == 0
 
 
 ## Tamanho em pixels da grade de salas do capítulo, com cell pixels por sala.
@@ -56,11 +59,12 @@ static func draw_rooms(
 ) -> void:
 	var current := chapter.current_room()
 	for room: Rect2i in chapter.visited_rooms():
-		var color := VISITED_COLOR
-		if room == current and blink_on():
-			color = CURRENT_COLOR
+		var lit := room == current and blink_on()
 		var corner := origin + Vector2(room.position) * cell
-		canvas.draw_rect(Rect2(corner, Vector2(room.size) * cell - Vector2.ONE), color)
+		var block := Rect2(corner, Vector2(room.size) * cell - Vector2.ONE * GAP)
+		canvas.draw_rect(block, CURRENT_COLOR if lit else VISITED_COLOR)
+		block.size.y = GAP
+		canvas.draw_rect(block, CURRENT_LIGHT if lit else VISITED_LIGHT)
 	for room: Rect2i in chapter.visited_rooms():
 		_draw_links(canvas, chapter, room, origin, cell)
 

@@ -11,11 +11,23 @@ import pathlib
 import numpy as np
 from PIL import Image
 
-from . import sdf
+from . import palette, sdf
 
 SOURCE = pathlib.Path(__file__).resolve().parents[2] / "art" / "source"
 YAWS = {"down": 0.0, "up": 180.0, "side": 90.0}
 MAX_WIDTH = 2048
+
+
+def snapped(image):
+    """Troca pela mais próxima da paleta toda cor que nasceu de uma mistura."""
+    solid = image[..., 3] > 0
+    colors, index = np.unique(image[solid][:, :3], axis=0, return_inverse=True)
+    allowed = np.array([palette.rgb(c) for c in palette.COLORS], int)
+    nearest = np.array([allowed[((allowed - c) ** 2).sum(1).argmin()] for c in colors.astype(int)], np.uint8)
+    if len(colors):
+        image = image.copy()
+        image[solid, :3] = nearest[index.ravel()]
+    return image
 
 
 class Still:
@@ -28,7 +40,7 @@ class Still:
     def save(self, images):
         image = images[0]
         _check(self.name, image.shape[1], image.shape[0])
-        Image.fromarray(image).save(SOURCE / f"{self.name}.png")
+        Image.fromarray(snapped(image)).save(SOURCE / f"{self.name}.png")
 
 
 class Sheet:
@@ -91,7 +103,7 @@ class Sheet:
                 print(f"  aviso: {self.name} quadro {i} encosta na borda")
             box = [0, 0, 0, 0] if not len(ys) else [xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()]
             painted.append([int(v) for v in box])
-        Image.fromarray(sheet).save(SOURCE / f"{self.name}.png")
+        Image.fromarray(snapped(sheet)).save(SOURCE / f"{self.name}.png")
         table = {"cell": [w, h], "foot": list(self.origin), "columns": columns, "clips": self.clips, "painted": painted}
         (SOURCE / f"{self.name}.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
 

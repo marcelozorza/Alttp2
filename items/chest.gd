@@ -68,4 +68,5 @@ func _draw() -> void:
 		return
 	if elapsed <= SHOW_ITEM_TICKS:
 		var rise := minf(elapsed, 20.0)
-		ToolIcons.draw(self, item, Vector2(0.0, -SIZE.y - 20.0 - rise), Color.WHITE, 2)
+		var above := Vector2(0.0, -SIZE.y - 20.0 - rise)
+		ToolIcons.draw(self, item, above, Color.WHITE, ToolIcons.LARGE)

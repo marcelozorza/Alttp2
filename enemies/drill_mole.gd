@@ -82,11 +82,7 @@ var _hook: Stake
 func _ready() -> void:
 	super()
 	_hook = Stake.new()
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = HOOK_SIZE
-	shape.shape = rectangle
-	_hook.add_child(shape)
+	_hook.add_child(BoxShape.make(HOOK_SIZE))
 	add_child(_hook)
 	_set_hook(false)
 

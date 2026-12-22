@@ -21,10 +21,6 @@ func _init() -> void:
 		if file.get_extension() == "png":
 			wanted[file.get_basename()] = true
 			_handle(file.get_basename(), checking)
-	for file: String in DirAccess.get_files_at(SOURCE + "/1x"):
-		if not wanted.has(file.get_basename()):
-			wanted[file.get_basename()] = true
-			_handle(file.get_basename(), checking, "/1x/", 1.0)
 	for file: String in DirAccess.get_files_at(OUTPUT):
 		if file.get_extension() == "res" and not wanted.has(file.get_basename()):
 			_complain("%s não tem fonte em art/source" % file)
@@ -38,12 +34,12 @@ func _init() -> void:
 	quit()
 
 
-func _handle(name: String, checking: bool, folder := "/", density := ArtTexture.DENSITY) -> void:
-	var path := ProjectSettings.globalize_path(SOURCE + folder + name)
+func _handle(name: String, checking: bool) -> void:
+	var path := ProjectSettings.globalize_path(SOURCE.path_join(name))
 	var source := Image.load_from_file(path + ".png")
 	source.convert(Image.FORMAT_RGBA8)
-	var size := Vector2i(Vector2(source.get_size()) / density)
-	if Vector2(size) * density != Vector2(source.get_size()):
+	var size := source.get_size() * 2 / 3
+	if size * 3 != source.get_size() * 2 or source.get_width() % 3 or source.get_height() % 3:
 		push_error("%s.png tem lado que não é múltiplo de 3" % name)
 		_problems += 1
 		return

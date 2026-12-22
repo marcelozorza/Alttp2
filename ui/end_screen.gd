@@ -46,7 +46,7 @@ func _ready() -> void:
 		title = "%s concluída" % ChapterData.TEST_NAMES[RunSettings.chapter]
 	_title = MenuKit.label(title, 32)
 	column.add_child(_title)
-	_summary = MenuKit.label("", 20)
+	_summary = MenuKit.label("", 16)
 	column.add_child(_summary)
 	_random_button = MenuKit.button("Jogar randomizado", _on_random)
 	_random_button.visible = false

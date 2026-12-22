@@ -301,23 +301,17 @@ const KEEP := [
 	["boss"],
 ]
 
+const ROUTES := {
+	1: CHAPTER_ONE,
+	2: CHAPTER_TWO,
+	3: CHAPTER_THREE,
+	4: KENNEL,
+	5: WINDMILL,
+	6: SKY_TOWER,
+	7: MINE,
+	8: KEEP,
+}
+
 
 static func route(number: int) -> Array:
-	match number:
-		1:
-			return CHAPTER_ONE
-		2:
-			return CHAPTER_TWO
-		3:
-			return CHAPTER_THREE
-		4:
-			return KENNEL
-		5:
-			return WINDMILL
-		6:
-			return SKY_TOWER
-		7:
-			return MINE
-		8:
-			return KEEP
-	return []
+	return ROUTES.get(number, [])

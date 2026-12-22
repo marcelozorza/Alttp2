@@ -1,13 +1,22 @@
 class_name MenuKit
-## Peças das telas de menu, montadas em código para manter as cenas simples.
-## Botões retos, de cor chapada, com a moldura dourada no foco, e as fontes de
-## pixel do jogo (ui/fonts.gd).
+## Peças das telas de menu, montadas em código para manter as cenas simples:
+## painel, botões com relevo e moldura dourada no foco (ui/frames.gd) e as
+## fontes de pixel do jogo (ui/fonts.gd).
 
 const TEXT := Color("f4f1ea")
 const FOCUS := Color("f7c53a")
-const DISABLED := Color("7c7b99")
-const PANEL := Color("262335")
-const EDGE := Color("55526f")
+const DISABLED := Color("8290ac")
+
+## Largura mínima dos botões grandes, para uma coluna deles ficar alinhada.
+const MIN_WIDTH := 228.0
+## Moldura de cada estado do botão. A do foco é vazada e fica por cima.
+const BOXES := {
+	&"normal": &"button_normal",
+	&"hover": &"button_hover",
+	&"pressed": &"button_pressed",
+	&"disabled": &"button_off",
+	&"focus": &"focus",
+}
 
 
 static func label(text: String, font_size: int) -> Label:
@@ -26,6 +35,9 @@ static func label(text: String, font_size: int) -> Label:
 static func button(text: String, action: Callable, small := false) -> Button:
 	var result := Button.new()
 	result.text = text
+	if not small:
+		result.custom_minimum_size.x = MIN_WIDTH
+		result.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	result.add_theme_font_override("font", Fonts.SMALL if small else Fonts.BIG)
 	result.add_theme_font_size_override("font_size", Fonts.SMALL_SIZE if small else Fonts.BIG_SIZE)
 	result.add_theme_color_override("font_color", TEXT)
@@ -33,39 +45,13 @@ static func button(text: String, action: Callable, small := false) -> Button:
 	result.add_theme_color_override("font_hover_color", TEXT)
 	result.add_theme_color_override("font_pressed_color", FOCUS)
 	result.add_theme_color_override("font_disabled_color", DISABLED)
-	result.add_theme_stylebox_override("normal", _box(PANEL, EDGE, 1))
-	result.add_theme_stylebox_override("hover", _box(PANEL, EDGE, 1))
-	result.add_theme_stylebox_override("disabled", _box(PANEL, EDGE, 1))
-	result.add_theme_stylebox_override("pressed", _box(EDGE, FOCUS, 2))
-	result.add_theme_stylebox_override("focus", _box(Color(0.0, 0.0, 0.0, 0.0), FOCUS, 2))
+	var padding := Vector2(12.0, 2.0) if small else Vector2(16.0, 4.0)
+	for state: StringName in BOXES:
+		result.add_theme_stylebox_override(state, Frames.make(BOXES[state], padding))
 	result.pressed.connect(Sfx.play.bind(&"menu_confirm"))
 	result.pressed.connect(action)
 	result.focus_entered.connect(_on_focus)
 	return result
-
-
-## Deixa o botão mais justo, com menos folga em volta do texto. A fonte é de
-## tamanho fixo, então o botão encolhe pela caixa (menu do título, 2026-11-13).
-static func compact(target: Button) -> void:
-	for state: StringName in [&"normal", &"hover", &"disabled", &"pressed", &"focus"]:
-		var box: StyleBoxFlat = target.get_theme_stylebox(state)
-		box.content_margin_left = 5.0
-		box.content_margin_right = 5.0
-		box.content_margin_top = 1.0
-		box.content_margin_bottom = 1.0
-
-
-## Caixa reta de botão: fundo, moldura e folga para o texto.
-static func _box(background: Color, border: Color, width: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = background
-	box.border_color = border
-	box.set_border_width_all(width)
-	box.content_margin_left = 14.0
-	box.content_margin_right = 14.0
-	box.content_margin_top = 3.0
-	box.content_margin_bottom = 3.0
-	return box
 
 
 static func _on_focus() -> void:
@@ -75,7 +61,8 @@ static func _on_focus() -> void:
 			return
 
 
-## Fundo de cor sólida e uma coluna centralizada para os itens do menu.
+## Fundo de cor sólida e, no meio da tela, um painel com a coluna de itens do
+## menu.
 static func centered_column(parent: Node, background: Color) -> VBoxContainer:
 	var fill := ColorRect.new()
 	fill.color = background
@@ -85,7 +72,10 @@ static func centered_column(parent: Node, background: Color) -> VBoxContainer:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(center)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", Vector2(24.0, 16.0)))
+	center.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
-	center.add_child(column)
+	panel.add_child(column)
 	return column
