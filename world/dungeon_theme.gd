@@ -35,6 +35,9 @@ const ICE_LIGHT := Color(0.30, 0.52, 0.62)
 
 var name := "stone"
 var atlas: Texture2D
+## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
+var pit: Texture2D
+var pit_clouds: Texture2D
 var sconce: Texture2D
 ## Chama das tochas e os pontos onde ela nasce. A lanterna não tem chama à
 ## vista, só a luz.
@@ -104,6 +107,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 6
 			theme.ambient = Color(0.94, 0.95, 1.0)
+			theme.pit = preload("res://art/pit_sky.res")
+			theme.pit_clouds = preload("res://art/pit_clouds.res")
 		"mine":
 			var ore := preload("res://art/mine_ore.res")
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS, 5)

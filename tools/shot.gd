@@ -10,11 +10,13 @@ extends Node
 ##
 ## inteiro=1 mostra o mapa todo numa imagem só, sem o HUD (a tela do xvfb tem
 ## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
-## casa= põe o Giorgino numa casa do mapa. quadros= espera antes da foto.
-## itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X e A, e
-## aperta=item_y,item_x segura esses botões, e toca=pause,ui_down aperta e solta
-## um de cada vez antes da foto. tira=N salva N fotos em sequência, uma por
-## quadro de jogo a cada passo= quadros.
+## vencidos=N abre o mundo com a dungeon de teste e os N primeiros capítulos
+## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
+## foto. itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X
+## e A, aperta=item_y,item_x segura esses botões, e toca=pause,ui_down aperta e
+## solta um de cada vez antes da foto. golpe=BLAST acerta com esse tipo de
+## golpe (combat/hit.gd) tudo o que está a até alcance= casas do Giorgino.
+## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
 
 var _args := {}
 
@@ -37,6 +39,9 @@ func _run() -> void:
 			path = Flow.CHAPTER_SCENE
 		"scene":
 			path = args[2]
+	if _args.has("vencidos"):
+		Progress.start_new()
+		Progress.chapters_done = (2 << int(_args["vencidos"])) - 1
 	if _args.has("inteiro"):
 		await _whole_map(path)
 		return
@@ -68,6 +73,8 @@ func _run() -> void:
 			event.pressed = pressed
 			Input.parse_input_event(event)
 			await _frames(6)
+	if player and _args.has("golpe"):
+		_strike(stage.scene(), player, Hit.Kind[_args["golpe"]])
 	if _args.has("tela"):
 		_open_screen(stage.scene(), _args["tela"])
 		await _frames(100)
@@ -90,6 +97,16 @@ func _run() -> void:
 		)
 	)
 	get_tree().quit()
+
+
+func _strike(scene: Node, player: Player, kind: Hit.Kind) -> void:
+	var reach := float(_args.get("alcance", "5")) * ChapterMap.TILE
+	for target: Node in scene.find_children("*", "Node2D", true, false):
+		var place: Vector2 = (target as Node2D).global_position
+		if target == player or not target.has_method("take_hit"):
+			continue
+		if place.distance_to(player.global_position) <= reach:
+			target.call("take_hit", 1, player.global_position.direction_to(place), kind)
 
 
 func _open_screen(scene: Node, kind: String) -> void:

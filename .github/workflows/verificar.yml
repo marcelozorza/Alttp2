@@ -1,7 +1,7 @@
 # Verificação a cada push e a cada pull request: formatação e lint dos
-# scripts, conferidor dos capítulos, conferidor da pixel art e o teste de fumaça no Godot sem tela,
-# as mesmas conferências descritas no CLAUDE.md. O resultado aparece na
-# aba Actions do GitHub e na marca ao lado de cada commit.
+# scripts, conferidor dos capítulos, conferidor da pixel art e os testes do
+# jogo no Godot sem tela, as mesmas conferências descritas no CLAUDE.md. O
+# resultado aparece na aba Actions do GitHub e na marca ao lado de cada commit.
 name: Verificar
 
 on:
@@ -17,8 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar o gdtoolkit
-        run: pip install "gdtoolkit==4.5.0"
+      - name: Instalar o gdtoolkit e o que a pixel art usa
+        run: pip install "gdtoolkit==4.5.0" -r tools/pixel/requirements.txt
       - name: Formatação
         run: gdformat --check .
       - name: Lint
@@ -40,13 +40,13 @@ jobs:
           path: build/editor_de_dungeons.html
 
   godot:
-    name: Teste de fumaça no Godot
+    name: Testes no Godot
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.7.2
     steps:
       - uses: actions/checkout@v4
-      - name: Rodar o teste de fumaça
+      - name: Rodar os testes
         run: sh tools/run_smoke_test.sh godot
 
   windows:

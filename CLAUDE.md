@@ -9,12 +9,13 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Arquivos e pastas em snake_case, organizados por funcionalidade (`player/`, `world/`), com cena e script lado a lado.
 - Movimento e física rodam em `_physics_process` (passo fixo). Nada que afete o resultado de uma ação pode depender da taxa de quadros.
 - Ferramentas, locais de item e bloqueios são dados separados do mapa. A versão linear do jogo é uma distribuição fixa desses dados.
-- A pixel art fica em `art/source/` como grade de texto, desenhada à mão ou gerada pelos scripts de `tools/art/`. Toda cor vem da paleta mestra (`tools/art/palette.py`).
+- O mundo é medido em 640x360 pixels e desenhado em 960x540. Uma casa tem 32 pixels do mundo e 48 de arte, e todo desenho tem lados múltiplos de 3. O que se move passa por `ArtTexture.pixel` ou `ArtTexture.snap`.
+- A pixel art é gerada por `tools/pixel/`: `python3 -m tools.pixel.build nome` grava o PNG em `art/source/`, e `tools/build_art.gd` monta `art/*.res`. Nunca edite o PNG à mão. Toda cor vem da paleta mestra (`tools/pixel/palette.py`).
 
 ## Verificação
 
 - Rode `gdformat --check .` e `gdlint .` (pacote `gdtoolkit` no PyPI) em todo script alterado.
 - Rode `python3 tools/check_chapter.py <arquivo de dados>` em todo capítulo alterado. Nenhuma linha `ERRO` pode aparecer.
 - Os mecanismos de sala ficam em `mechanics/`. `tools/mechanics_test.gd` confere cada um na bancada `tools/bench/bench_data.gd`, que não faz parte do jogo, e roda dentro de `tools/run_smoke_test.sh`.
-- Rode `python3 tools/check_art.py` em todo desenho alterado. Nenhuma linha `ERRO` pode aparecer.
-- Com o Godot disponível, rode também o teste de fumaça descrito no topo de `tools/smoke_test.gd`. Nenhuma linha com `SCRIPT ERROR` ou `ERROR` pode aparecer, e os valores têm de bater com `tools/smoke_expected.txt`.
+- Rode `python3 tools/check_art.py` em todo desenho alterado (precisa de `tools/pixel/requirements.txt`). Nenhuma linha `ERRO` pode aparecer.
+- Com o Godot disponível, rode também `sh tools/run_smoke_test.sh godot`, que roda os 14 testes ao mesmo tempo, numa cópia do projeto. Nenhuma linha com `FALHOU` pode aparecer. Os valores do teste de fumaça têm de bater com `tools/smoke_expected.txt`.

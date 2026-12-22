@@ -16,6 +16,26 @@ class Rng(np.random.RandomState):
     pass
 
 
+class Area:
+    """Um pedaço de chão que se repete sem emenda, em casas. As medidas dos
+    desenhos são as que valeriam num quadrado de 4 casas de lado, e cells e
+    amount as levam para o tamanho do pedaço."""
+
+    def __init__(self, rows=4, columns=4):
+        self.rows, self.columns = rows, columns
+        self.shape = (rows * T, columns * T)
+
+    def cells(self, down, across=None):
+        across = across or down
+        return max(1, round(down * self.rows / 4)), max(1, round(across * self.columns / 4))
+
+    def amount(self, count):
+        return round(count * self.rows * self.columns / 16)
+
+    def grid(self):
+        return np.mgrid[0 : self.shape[0], 0 : self.shape[1]]
+
+
 def noise(shape, cells, seed):
     """Ruído suave que se repete nas bordas, de 0 a 1. cells é (linhas, colunas)."""
     h, w = shape
@@ -110,29 +130,47 @@ def bricks(shape, seed, height=12, length=24, jitter=4, wobble=0.0):
 
 
 def voronoi(shape, count, seed, squash=1.0):
-    """Pedras irregulares: a semente mais próxima, com emenda."""
+    """Pedras irregulares: a semente mais próxima, com emenda. count é o total
+    de pedras, numa malha quadrada, ou (linhas, colunas)."""
     h, w = shape
-    side = int(round(count**0.5))
-    rng = Rng(seed)
-    points = [((i + rng.rand() * 0.9) * h / side, (j + rng.rand() * 0.9) * w / side) for i in range(side) for j in range(side)]
+    side = int(round(count**0.5)) if not isinstance(count, tuple) else 0
+    rows, cols = (side, side) if side else count
+    jitter = Rng(seed).rand(rows * cols, 2).reshape(rows, cols, 2) * 0.9
+    high, wide = h / rows, w / cols
     y, x = np.mgrid[0:h, 0:w]
-    best = np.full(shape, 1e9)
+    row, col = (y / high).astype(int), (x / wide).astype(int)
+    best, second = np.full(shape, 1e9), np.full(shape, 1e9)
     labels = np.zeros(shape, int)
-    second = np.full(shape, 1e9)
-    for k, (py, px) in enumerate(points):
-        dy = np.abs(y - py)
-        dx = np.abs(x - px)
-        d = np.sqrt((np.minimum(dy, h - dy) * squash) ** 2 + np.minimum(dx, w - dx) ** 2)
-        closer = d < best
-        second = np.where(closer, best, np.minimum(second, d))
-        labels[closer] = k
-        best = np.where(closer, d, best)
+    # A semente mais próxima e a segunda ficam a no máximo esta distância, o
+    # que diz quantas casas da malha em volta é preciso olhar.
+    tall = high * squash
+    limit = min(np.hypot(1.5 * tall, wide), np.hypot(tall, 1.5 * wide))
+    for i in _around(rows, limit / tall):
+        for j in _around(cols, limit / wide):
+            r, c = row + i, col + j
+            spot = jitter[r % rows, c % cols]
+            d = np.hypot((y - (r + spot[..., 0]) * high) * squash, x - (c + spot[..., 1]) * wide)
+            closer = d < best
+            second = np.where(closer, best, np.minimum(second, d))
+            labels[closer] = ((r % rows) * cols + c % cols)[closer]
+            best = np.where(closer, d, best)
     return labels, second - best
+
+
+def _around(count, reach):
+    reach = int(np.ceil(reach))
+    return range(-reach, reach + 1) if 2 * reach + 1 <= count else range(-((count - 1) // 2), count // 2 + 1)
 
 
 def per_label(labels, seed, low=0.0, high=1.0):
     values = Rng(seed).rand(labels.max() + 1) * (high - low) + low
     return values[labels]
+
+
+def even_out(value, labels):
+    """O valor médio de cada peça, para a peça inteira ter um tom só."""
+    total = np.bincount(labels.ravel(), value.ravel())
+    return (total / np.maximum(np.bincount(labels.ravel()), 1))[labels]
 
 
 def relief(height, strength=1.0, wrap_y=True):

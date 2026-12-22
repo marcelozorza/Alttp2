@@ -70,11 +70,14 @@ def main():
     ITEMS[:] = collect(args)
     jobs = [(i, f) for i, item in enumerate(ITEMS) for f in range(len(item.frames))]
     results = [[None] * len(item.frames) for item in ITEMS]
+    missing = [len(item.frames) for item in ITEMS]
     with multiprocessing.get_context("fork").Pool() as pool:
         for i, f, image in pool.imap_unordered(_work, jobs, chunksize=2):
             results[i][f] = np.asarray(image)
-    for item, images in zip(ITEMS, results):
-        item.save(images)
+            missing[i] -= 1
+            # Cada desenho é gravado assim que fica pronto.
+            if not missing[i]:
+                ITEMS[i].save(results[i])
     if sheet:
         _contact(results, sheet, zoom)
     print(f"{len(ITEMS)} desenhos, {len(jobs)} quadros em {time.time() - start:.1f} s")

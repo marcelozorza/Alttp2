@@ -8,19 +8,32 @@ set -u
 OUT="$1"
 GODOT="${2:-godot}"
 mkdir -p "$OUT"
-run() {
-	xvfb-run -a -s "-screen 0 6000x6000x24" "$GODOT" --rendering-driver opengl3 --path . res://tools/shot.tscn -- "$@" 2>&1 | grep -e "FOTO" -e "SCRIPT ERROR"
-}
-run "$OUT/mundo.png" world inteiro=1
-for NUMBER in 0 1 2 3 4 5 6 7 8; do
-	run "$OUT/dungeon_$NUMBER.png" chapter "$NUMBER" inteiro=1
-done
-run "$OUT/galeria.png" chapter -1 inteiro=1
-run "$OUT/titulo.png" scene res://ui/title_screen.tscn
-run "$OUT/semente.png" scene res://ui/seed_screen.tscn
-run "$OUT/jogo.png" chapter 1 itens=1
-run "$OUT/pausa.png" chapter 1 itens=1 toca=pause
-run "$OUT/itens.png" chapter 1 itens=1 toca=item_menu
-run "$OUT/derrota.png" chapter 1 tela=derrota
-run "$OUT/fim.png" chapter 1 tela=fim
-run "$OUT/vitoria.png" chapter 1 tela=vitoria
+export OUT GODOT
+# Uma captura por linha: nome do arquivo e argumentos de tools/shot.gd. Rodam
+# ao mesmo tempo, uma por núcleo.
+xargs -P "$(nproc 2>/dev/null || echo 2)" -L 1 sh -c '
+	NAME="$1"
+	shift
+	xvfb-run -a -s "-screen 0 6000x6000x24" "$GODOT" --rendering-driver opengl3 --path . \
+		res://tools/shot.tscn -- "$OUT/$NAME.png" "$@" 2>&1 | grep -e "^FOTO" -e "SCRIPT ERROR"
+' capture <<'LIST'
+mundo world inteiro=1
+dungeon_0 chapter 0 inteiro=1
+dungeon_1 chapter 1 inteiro=1
+dungeon_2 chapter 2 inteiro=1
+dungeon_3 chapter 3 inteiro=1
+dungeon_4 chapter 4 inteiro=1
+dungeon_5 chapter 5 inteiro=1
+dungeon_6 chapter 6 inteiro=1
+dungeon_7 chapter 7 inteiro=1
+dungeon_8 chapter 8 inteiro=1
+galeria chapter -1 inteiro=1
+titulo scene res://ui/title_screen.tscn
+semente scene res://ui/seed_screen.tscn
+jogo chapter 1 itens=1
+pausa chapter 1 itens=1 toca=pause
+itens chapter 1 itens=1 toca=item_menu
+derrota chapter 1 tela=derrota
+fim chapter 1 tela=fim
+vitoria chapter 1 tela=vitoria
+LIST

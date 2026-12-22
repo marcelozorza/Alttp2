@@ -4,7 +4,8 @@ extends Node2D
 ##
 ## Cada sala é um nó próprio, e o motor pula as que estão fora da tela. Todas
 ## as casas de uma sala vêm do atlas do tema (TileAtlas), então a sala inteira
-## é um pedido de desenho só, montado uma vez.
+## é um pedido de desenho só, montado uma vez. O fundo dos buracos fica embaixo,
+## num nó à parte (PitCanvas), porque se mexe.
 ##
 ## A parede é vista de cima e de frente: a casa com chão ao sul mostra a face,
 ## e as outras mostram só o topo. O sorteio dos enfeites depende só da
@@ -41,6 +42,9 @@ var room_themes := {}
 ## Luzes das tochas, para a iluminação: [posição, tema].
 var torches: Array[Array] = []
 
+## Materiais do fundo dos buracos, pela textura das nuvens.
+var _pit_looks := {}
+
 
 ## Uma tela de 20 por 10 casas. Desenha o que é fixo.
 class RoomCanvas:
@@ -52,6 +56,18 @@ class RoomCanvas:
 
 	func _draw() -> void:
 		view.paint_room(self, area, look)
+
+
+func _process(_delta: float) -> void:
+	for look: ShaderMaterial in _pit_looks.values():
+		look.set_shader_parameter(&"seconds", Clock.tick / 60.0)
+
+
+## O material do fundo dos buracos, um só para todas as salas.
+func pit_look(clouds: Texture2D) -> ShaderMaterial:
+	if not _pit_looks.has(clouds):
+		_pit_looks[clouds] = PitCanvas.make_look(clouds)
+	return _pit_looks[clouds]
 
 
 ## Remonta as salas. Chamado depois de definir map e theme.
@@ -72,6 +88,7 @@ func refresh() -> void:
 			if _is_empty(room.area):
 				room.free()
 				continue
+			PitCanvas.add_to(self, room.area, room.look)
 			add_child(room)
 			_add_flames(room)
 
@@ -156,12 +173,9 @@ func _shades(cell: Vector2i, level: int) -> bool:
 	return map.tile(cell) == "#" or (_is_plain(cell) and map.height_level(cell) > level)
 
 
-## O fundo do buraco ou do abismo e, na casa de cima, a parede dele.
+## A parede do buraco, na casa de cima, e a sombra dos lados. O fundo é do
+## PitCanvas, que fica embaixo.
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var fill := TileAtlas.pattern(TileAtlas.HOLE_FILL, cell)
-	if map.tile(cell) == MapLegend.ABYSS:
-		fill = TileAtlas.pattern(TileAtlas.ABYSS, cell, TileAtlas.PATTERN, 2)
-	TileAtlas.stamp(canvas, look.atlas, fill, cell)
 	if not _is_pit(map.tile(cell + Vector2i.UP)):
 		var face := TileAtlas.HOLE_FACE + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 		TileAtlas.stamp(canvas, look.atlas, face, cell)
@@ -186,7 +200,10 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	elif _touches_floor(cell):
 		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
 	else:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.SOLID, cell)
+		var deep := TileAtlas.SOLID
+		if _touches_floor(cell, 2):
+			deep = TileAtlas.pattern(TileAtlas.DEEP_CAP, cell)
+		TileAtlas.stamp(canvas, atlas, deep, cell)
 		return
 	var north := _is_floor(cell + Vector2i.UP)
 	var east := _is_floor(cell + Vector2i.RIGHT)
@@ -207,9 +224,9 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_NW, cell)
 
 
-func _touches_floor(cell: Vector2i) -> bool:
-	for y: int in range(-1, 2):
-		for x: int in range(-1, 2):
+func _touches_floor(cell: Vector2i, reach := 1) -> bool:
+	for y: int in range(-reach, reach + 1):
+		for x: int in range(-reach, reach + 1):
 			if _is_floor(cell + Vector2i(x, y)):
 				return true
 	return false

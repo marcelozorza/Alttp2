@@ -6,16 +6,17 @@ class_name TileAtlas
 const TILE := float(ChapterMap.TILE)
 ## Lado do padrão que se repete no chão e no topo das paredes, em casas.
 const PATTERN := 4
-
-const FLOORS: Array[Vector2i] = [Vector2i(16, 0), Vector2i(4, 0), Vector2i(8, 0)]
-## O chão comum cobre a sala inteira, e por isso o padrão dele é maior.
-const FLOOR_PATTERNS: Array[int] = [8, 4, 4]
+## Chão comum, alto e mais alto, e o tamanho do padrão de cada um. O do comum
+## é um pouco maior que a sala, então nada se repete dentro dela e a sala ao
+## lado mostra outro pedaço, sem emenda.
+const FLOORS: Array[Vector2i] = [Vector2i(0, 12), Vector2i(0, 24), Vector2i(12, 24)]
+const FLOOR_PATTERNS: Array[Vector2i] = [Vector2i(22, 12), Vector2i(12, 12), Vector2i(12, 12)]
 const CAP := Vector2i(12, 0)
 const FACES: Array[Vector2i] = [Vector2i(0, 4), Vector2i(4, 4)]
 const SOLID := Vector2i(4, 5)
-const HOLE_FILL := Vector2i(8, 4)
+## O topo de uma parede grossa, longe do chão: mais escuro, até o breu.
+const DEEP_CAP := Vector2i(8, 4)
 const HOLE_FACE := Vector2i(12, 4)
-const ABYSS := Vector2i(12, 6)
 const WALL_DETAILS := Vector2i(0, 6)
 const WALL_DETAIL_COUNT := 8
 const DECALS := Vector2i(0, 0)
@@ -63,5 +64,5 @@ static func stamp(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Ve
 
 
 ## A casa do padrão que cabe nesta casa do mapa.
-static func pattern(from: Vector2i, cell: Vector2i, columns := PATTERN, rows := 0) -> Vector2i:
-	return from + Vector2i(posmod(cell.x, columns), posmod(cell.y, rows if rows else columns))
+static func pattern(from: Vector2i, cell: Vector2i, size := Vector2i(PATTERN, PATTERN)) -> Vector2i:
+	return from + Vector2i(posmod(cell.x, size.x), posmod(cell.y, size.y))

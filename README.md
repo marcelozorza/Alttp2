@@ -20,6 +20,7 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 - **Randomizado.** O jogo de verdade: as mesmas três dungeons do mundo, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma seed, um número de 1 a 999999. Na tela da seed, esquerda e direita escolhem o dígito, cima e baixo mudam, os números do teclado digitam, Sortear sorteia outro e Jogar começa. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As três entradas abrem de início, as chaves ficam nas dungeons delas e cada baú de ferramenta, melhoria ou coração fica gravado na hora em que abre. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama. Morrer na seed perde tudo: ela recomeça do zero, no mundo. O número da seed aparece na pausa e na tela de vitória.
 - **Dungeon de teste.** A dungeon de aprendizado, o antigo tutorial, com placas no chão que mostram um texto enquanto o Giorgino está em cima. Também abre pela primeira porta do mundo. É sempre um treino: nada do que acontece nela passa para o jogo.
 - **Treino.** A dungeon de teste, cada capítulo avulso com as ferramentas dos dados dele, sem gravar nada, e a sala de teste.
+- **Sair.** Fecha o jogo. O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela.
 
 O tutorial e os capítulos:
 
@@ -72,7 +73,8 @@ O botão de uma ferramenta só funciona depois de o personagem encontrá-la. No 
 - `util/` funções compartilhadas, como a conversão de segundos em ticks.
 - `world/` salas e mapas. `chapter/` tem a cena que monta qualquer capítulo e as partes dela (salas, mecanismo da grade, estado da dungeon). `tutorial/`, `chapter_one/`, `chapter_two/` e `chapter_three/` têm os dados do tutorial e de cada capítulo, com o mapa em texto e as tabelas de bloqueios e de itens separadas do mapa. Uma lista `ROOMS` nos dados junta telas vizinhas numa sala maior que a tela. `overworld/` tem o mundo que liga os capítulos, com o mapa em texto, a entrada de dungeon e a pedra de salvamento. `map_view.gd` desenha os dois, e `map_walls.gd` monta a colisão. `test_room.tscn` é a sala de teste.
 - `audio/` música e efeitos sonoros. `music.gd` e `sfx.gd` são os autoloads Music e Sfx. `sfx/` tem os efeitos gerados e `music/tracks/` tem as trilhas, que tocam em fila.
-- `art/` a pixel art em SVG. `art/source/` tem os desenhos em texto, uma letra por pixel, de onde os SVG são gerados.
+- `stage/` o palco, que desenha o jogo em 960x540 e amplia para a tela.
+- `art/` os desenhos prontos para o Godot. `art/source/` tem os PNGs de onde eles saem, gerados por `tools/pixel/`.
 - `tools/` ferramentas de desenvolvimento que rodam fora do Godot.
 - `docs/` documentação de design.
 
@@ -91,34 +93,43 @@ Confere a geometria das salas e das portas, as regras de leitura visual (bloquei
 
 ### Editor de dungeons
 
-`python3 tools/editor/build_editor.py` gera `tools/editor/editor_de_dungeons.html`, um arquivo único que abre no Chrome sem instalar nada. Ele já traz as quatro dungeons do jogo, lidas dos arquivos de dados, e usa os desenhos de `art/` como ícones. Serve para desenhar salas e ideias com o mouse e deixar notas sobre mecânicas novas. Exportar imagem baixa um PNG do mapa inteiro com as notas. Exportar dados baixa um JSON com o mapa na mesma legenda de `progression/chapter_map.gd` (`rows`, `blocks`, `items`, `messages`) e as notas, pronto para virar um arquivo de dados de capítulo. O editor não muda o jogo sozinho. O desenho de cada inimigo e chefe vem da cena dele, e o GitHub gera o editor de novo a cada push (artefato `editor-de-dungeons` na aba Actions), então mapas e desenhos novos entram sem mexer no editor.
+`python3 tools/editor/build_editor.py` gera `tools/editor/editor_de_dungeons.html`, um arquivo único que abre no Chrome sem instalar nada. Ele já traz as dungeons do jogo, lidas dos arquivos de dados, e usa os desenhos de `art/source/` como ícones. Serve para desenhar salas e ideias com o mouse e deixar notas sobre mecânicas novas. Exportar imagem baixa um PNG do mapa inteiro com as notas. Exportar dados baixa um JSON com o mapa na mesma legenda de `progression/chapter_map.gd` (`rows`, `blocks`, `items`, `messages`) e as notas, pronto para virar um arquivo de dados de capítulo. O editor não muda o jogo sozinho. O desenho de cada inimigo e chefe vem da cena dele, e o GitHub gera o editor de novo a cada push (artefato `editor-de-dungeons` na aba Actions), então mapas e desenhos novos entram sem mexer no editor.
 
-A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor dos quatro capítulos, o conferidor da pixel art (`python3 tools/check_art.py`: paleta mestra, nenhum pixel dobrado, SVG em dia) e o teste de fumaça no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
+A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor dos quatro capítulos, o conferidor da pixel art (`python3 tools/check_art.py`) e os 14 testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
 
-Para rodar o teste de fumaça no seu computador, com o Godot no PATH ou com o caminho dele:
+Para rodar os testes no seu computador, com o Godot no PATH ou com o caminho dele:
 
 ```
 sh tools/run_smoke_test.sh
 sh tools/run_smoke_test.sh "C:/caminho/do/Godot_v4.7.2-stable_win64_console.exe"
 ```
 
-Ele importa o projeto, roda `tools/smoke_test.gd` e falha se aparecer `SCRIPT ERROR`, erro do motor, se o teste não chegar ao fim ou se algum valor impresso for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
+Ele importa o projeto, roda ao mesmo tempo o teste de fumaça, os de cada item, mecanismo e dungeon e o do jogo inteiro, e falha se aparecer `SCRIPT ERROR`, erro do motor, se um teste não chegar ao fim ou se algum valor impresso pelo de fumaça for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
 
 Para conferir o modo randomizado em lote, `godot --headless --path . res://tools/seed_batch.tscn -- 3000` gera 3000 sementes, confere se cada uma tem saída e resume onde os itens caem.
 
 ## Editar a pixel art
 
-Cada desenho fica em `art/source/` como texto: uma paleta de letras e cores e uma grade com uma letra por pixel, em que `.` é transparente. Toda cor vem da paleta mestra (`tools/art/palette.py`). Os cenários, as portas, os adornos, o logotipo e a fonte são escritos por scripts em `tools/art/` (por exemplo `cd tools/art && python3 dungeon.py`), e os personagens são desenhados à mão. Depois de editar, gere os SVG:
+O jogo é medido em 640x360 pixels e desenhado em 960x540, então cada casa do mapa tem 48 por 48 pixels de arte. Todo desenho sai dos scripts de `tools/pixel/`, em Python:
+
+- `palette.py` é a paleta mestra. Toda cor do jogo vem dela.
+- `models/` tem os personagens, inimigos, chefes, objetos e árvores, feitos de volumes simples. `sdf.py` ilumina o modelo, põe o contorno e reduz aos tons da paleta.
+- `sprites/` diz que quadros cada desenho tem, com o tamanho e o tempo de cada animação.
+- `themes.py` faz o chão e as paredes de cada dungeon, e `world/`, o mundo de chegada.
+- `interface.py`, `title.py`, `font.py` e `app_icon.py` fazem os painéis, a tela de título, a fonte e o ícone do programa.
+
+Para mudar um desenho, edite o script e rode, na pasta do projeto:
 
 ```
-python3 tools/pixel_svg.py
+pip install -r tools/pixel/requirements.txt
+python3 -m tools.pixel.build giorgino --folha folha.png
+godot --headless --path . -s res://tools/build_art.gd
+python3 tools/check_art.py
 ```
 
-O Godot reimporta os SVG ao voltar para o editor. Uma linha `usa outro_desenho` no lugar da grade reaproveita os pixels de outro desenho com a paleta nova: é assim que os tiles do castelo, do gelo e das ruínas (`floor_castle`, `wall_ice`, `wall_face_moss` e os demais) saem dos tiles de pedra, e a chama azul da chama comum. Os quatro quadros da explosão da bomba (`explosion_1` a `explosion_4`) não se editam à mão: saem de `python3 tools/explosion_art.py`, que gera o texto deles antes do passo acima.
+O primeiro comando só é preciso uma vez. O segundo gera os desenhos cujo nome começa com `giorgino`, em `art/source/`, e monta uma folha com todos os quadros para olhar. Sem nome, gera tudo. O terceiro monta os recursos que o jogo usa, em `art/`. O último confere a paleta, os tamanhos e se sobrou ou faltou algum desenho.
 
-Os 13 quadros do Giorgino (`giorgino_*`) saem de uma folha de 16 poses gerada por IA, em 4 por 4 células. `python3 tools/giorgino_sheet.py folha.png 48 saida/` separa cada pose do fundo, reduz para 48 pixels de altura na pose de pé e quantiza na paleta do personagem. Depois é copiar os 13 arquivos (todos menos os três `giorgino_bark_*`) para `art/source/` e rodar o passo acima. Precisa de numpy e Pillow. Em 2026-11-08 Marcelo decidiu que recortar folhas de IA não serve para as sprites (ficam destoantes), então as próximas são desenhadas à mão em `art/source/`, e esse conversor fica só como registro.
-
-`sh tools/capture_all.sh saida/` fotografa o mundo, a dungeon de teste, os três capítulos, a Galeria e as telas com o próprio Godot, para ver as dungeons inteiras e comparar a arte antes e depois de uma mudança. Precisa do `xvfb-run` e roda numa cópia do projeto já importada.
+`sh tools/capture_all.sh saida/` fotografa o mundo, as dungeons inteiras e as telas com o próprio Godot, para comparar a arte antes e depois de uma mudança. Precisa do `xvfb-run` e roda numa cópia do projeto já importada. Para uma sala ou um momento específico, veja as opções no topo de `tools/shot.gd`.
 
 ## Som
 

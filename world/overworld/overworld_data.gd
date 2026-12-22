@@ -1,6 +1,6 @@
 class_name OverworldData
 ## Textos do mundo de chegada. O mapa e os objetos ficam em world_layout.gd,
-## gerado por tools/art/overworld_bake.py. Desde 2026-12-09 o mundo voltou ao
+## gerado por tools/pixel/world/place.py. Desde 2026-12-09 o mundo voltou ao
 ## tamanho de antes (40 por 26 casas) e não tem inimigos: o personagem começa
 ## na beira sul, atravessa o rio pela ponte de pedra, a caverna da dungeon de
 ## teste fica a leste, e a escada do barranco sobe ao planalto, com a pedra,

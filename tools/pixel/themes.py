@@ -9,10 +9,12 @@ import numpy as np
 from . import palette
 from .ground import (
     T,
+    Area,
     Rng,
     bricks,
     despeckle,
     edge_distance,
+    even_out,
     fbm,
     noise,
     over,
@@ -24,7 +26,12 @@ from .ground import (
     voronoi,
 )
 
-COLUMNS, ROWS = 24, 12
+COLUMNS, ROWS = 24, 36
+# O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
+# pouco maior que a sala, então nada se repete dentro dela e a sala ao lado
+# mostra outro pedaço, sem emenda. O fundo dos buracos segue a mesma conta.
+FLOOR, HIGH_FLOOR = Area(12, 22), Area(12, 12)
+PIT = Area(12, 22)
 S4 = (4 * T, 4 * T)
 STRIP = (T, 4 * T)
 
@@ -37,34 +44,45 @@ def _bevel(labels, width=3.0):
 # ---------------------------------------------------------------- chãos
 
 
-def slab_floor(ramp, seed, base, n=4, unit=24, big=0.5, wobble=1.5, joint=0.20, rough=0.10, tilt=0.05, light=0.16):
+def slab_floor(ramp, seed, base, area, unit=24, big=0.5, wobble=1.5, joint=0.20, rough=0.10, tilt=0.05, light=0.16):
     """Lajes de pedra gastas, com junta escura e quina clara."""
-    shape, f = (n * T, n * T), n // 4
-    labels = slabs(shape, seed, unit, big, wobble)
+    labels = slabs(area.shape, seed, unit, big, wobble)
     bevel, distance = _bevel(labels, 2.5)
-    grain = fbm(shape, 12 * f, seed + 3, 3)
+    grain = fbm(area.shape, area.cells(12), seed + 3, 3)
     height = bevel * 1.6 + grain * 1.2
-    value = base + per_label(labels, seed + 1, -tilt, tilt)
+    value = base + per_label(labels, seed + 1, -tilt, tilt) + even_out(wear(area, seed), labels)
     value = value + relief(height, light) + (grain - 0.5) * rough
     value = value - joint * (distance < 1)
     return quantize(value, ramp), labels, distance
 
 
-def chips(index, seed, amount=10, drop=1, size=5):
-    """Lascas: manchas pequenas um tom abaixo, com borda clara embaixo."""
+def wear(area, seed, strength=0.22):
+    """Manchas largas, de várias casas: trechos mais claros e mais escuros,
+    para a sala não ter o mesmo tom de ponta a ponta."""
+    return (fbm(area.shape, area.cells(0.9), seed + 21, 2) - 0.5) * strength
+
+
+def _spots(index, seed, amount, size, reach):
+    """Lugares sorteados, com a janela em volta de cada um já com emenda."""
     rng = Rng(seed)
     h, w = index.shape
-    out = index.copy()
     for _ in range(amount):
         y, x = rng.randint(0, h), rng.randint(0, w)
         ry, rx = rng.randint(1, size), rng.randint(2, size + 2)
-        yy, xx = np.mgrid[0:h, 0:w]
-        dy = np.minimum(np.abs(yy - y), h - np.abs(yy - y)) / ry
-        dx = np.minimum(np.abs(xx - x), w - np.abs(xx - x)) / rx
-        mask = dy**2 + dx**2 + noise(index.shape, 24, seed + 40) * 0.7 < 1.1
-        out[mask] = np.maximum(0, index[mask] - drop)
+        dy, dx = np.mgrid[-reach : reach + 1, -reach : reach + 1]
+        yield (y + dy) % h, (x + dx) % w, dy / ry, dx / rx
+
+
+def chips(index, seed, amount=10, drop=1, size=5):
+    """Lascas: manchas pequenas um tom abaixo, com borda clara embaixo."""
+    out = index.copy()
+    rough = noise(index.shape, tuple(max(1, s // 8) for s in index.shape), seed + 40)
+    for y, x, dy, dx in _spots(index, seed, amount, size, size + 5):
+        mask = dy**2 + dx**2 + rough[y, x] * 0.7 < 1.1
+        near = index[y, x]
+        out[y[mask], x[mask]] = np.maximum(0, near[mask] - drop)
         rim = np.roll(mask, 1, 0) & ~mask
-        out[rim] = np.minimum(6, index[rim] + 1)
+        out[y[rim], x[rim]] = np.minimum(6, near[rim] + 1)
     return out
 
 
@@ -87,44 +105,40 @@ def cracks(index, seed, amount=3, length=26, drop=2):
     return out
 
 
-def floor_stone(ramp, seed, base, n=4):
-    shape, f = (n * T, n * T), n // 4
-    index, _l, _d = slab_floor(ramp, seed, base, n)
-    return paint(cracks(chips(index, seed + 60, 12 * f * f), seed + 70, 3 * f * f), ramp)
+def floor_stone(ramp, seed, base, area):
+    index, _l, _d = slab_floor(ramp, seed, base, area)
+    return paint(cracks(chips(index, seed + 60, area.amount(12)), seed + 70, area.amount(3)), ramp)
 
 
-def floor_castle(ramp, seed, base, n=4):
+def floor_castle(ramp, seed, base, area):
     """Piso nobre: lajes quadradas polidas com losango incrustado."""
-    shape, f = (n * T, n * T), n // 4
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
-    labels = (y // 48) * n + x // 48
+    y, x = area.grid()
+    labels = (y // 48) * area.columns + x // 48
     u, v = (x % 48) - 23.5, (y % 48) - 23.5
-    diamond = np.abs(u) + np.abs(v)
-    corner = 47 - diamond
+    corner = 47 - np.abs(u) - np.abs(v)
     labels = labels * 3 + np.where(corner < 10, 1, 0)
     bevel, distance = _bevel(labels, 2.0)
-    grain = fbm(shape, 6 * f, seed, 3)
+    grain = fbm(area.shape, area.cells(6), seed, 3)
     value = base + ((y // 48 + x // 48) % 2) * 0.05 + relief(bevel * 1.4 + grain * 1.5, 0.15) + (grain - 0.5) * 0.10
-    value -= 0.16 * (distance < 1)
+    value += even_out(wear(area, seed, 0.16), labels) - 0.16 * (distance < 1)
     value += np.where(corner < 9, -0.12, 0.0)
     # Reflexo do polimento: faixas largas na diagonal.
     value += np.where(np.sin((x + y) * np.pi / 48 + 0.6) > 0.86, 0.05, 0.0)
     index = quantize(value, ramp)
-    return paint(cracks(index, seed + 7, 2 * f * f, 22, 1), ramp)
+    return paint(cracks(index, seed + 7, area.amount(2), 22, 1), ramp)
 
 
-def floor_ice(ramp, seed, base, n=4):
+def floor_ice(ramp, seed, base, area):
     """Neve batida com placas de gelo liso aparecendo."""
-    shape, f = (n * T, n * T), n // 4
-    drift = fbm(shape, 3 * f, seed, 4)
-    grain = fbm(shape, 20 * f, seed + 2, 2)
-    waves = fbm(shape, (10 * f, 4 * f), seed + 9, 3)
-    snow = drift > 0.40
-    labels, gap = voronoi(shape, 36 * f * f, seed + 4)
+    drift = fbm(area.shape, area.cells(2.2), seed, 4)
+    grain = fbm(area.shape, area.cells(20), seed + 2, 2)
+    waves = fbm(area.shape, area.cells(10, 4), seed + 9, 3)
+    snow = drift > np.quantile(drift, 0.24)
+    labels, gap = voronoi(area.shape, area.cells(6), seed + 4)
     value = base + 0.10 + relief(waves * 16 + grain * 1.6, 0.11) + (drift - 0.5) * 0.10
     ice = base - 0.04 + per_label(labels, seed + 5, -0.05, 0.05)
     ice = ice + np.where(gap < 1.1, 0.13, 0.0)
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
+    y, x = area.grid()
     ice += np.where(((x + y) % 48 < 5) & (grain > 0.42), 0.12, 0.0)
     value = np.where(snow, value, ice)
     index = quantize(value, ramp)
@@ -135,14 +149,14 @@ def floor_ice(ramp, seed, base, n=4):
     return paint(index, ramp)
 
 
-def floor_moss(ramp, seed, base, n=4):
-    """Lajes partidas com capim nas juntas."""
-    shape, f = (n * T, n * T), n // 4
-    index, labels, distance = slab_floor(ramp, seed, base, n, 24, 0.55, 2.6, 0.18, 0.14, 0.06)
-    out = paint(cracks(chips(index, seed + 60, 14 * f * f), seed + 70, 5 * f * f), ramp)
-    growth = fbm(shape, 6 * f, seed + 8, 3)
-    moss = (distance < 2.0) & (growth > 0.56) | (growth > 0.74)
-    height = fbm(shape, 24 * f, seed + 11, 2)
+def floor_moss(ramp, seed, base, area):
+    """Lajes partidas com capim nas juntas, em moitas espalhadas."""
+    index, labels, distance = slab_floor(ramp, seed, base, area, 24, 0.55, 2.6, 0.18, 0.14, 0.06)
+    out = paint(cracks(chips(index, seed + 60, area.amount(14)), seed + 70, area.amount(5)), ramp)
+    growth = fbm(area.shape, area.cells(6), seed + 8, 3) * 0.6 + fbm(area.shape, area.cells(1.6), seed + 28, 2) * 0.4
+    low, high = np.quantile(growth, (0.68, 0.955))
+    moss = (distance < 2.0) & (growth > low) | (growth > high)
+    height = fbm(area.shape, area.cells(24), seed + 11, 2)
     tone = np.clip(1.0 + base * 1.8 + (height - 0.5) * 3 + relief(height * 6, 0.7), 1, 3).astype(int)
     green = paint(despeckle(tone), "green")
     out[moss] = green[moss]
@@ -151,76 +165,71 @@ def floor_moss(ramp, seed, base, n=4):
     return out
 
 
-def floor_kennel(ramp, seed, base, n=4):
+def floor_kennel(ramp, seed, base, area):
     """Ladrilho de barro em espinha, gasto pelas patas."""
-    shape, f = (n * T, n * T), n // 4
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
+    y, x = area.grid()
     a = (x // 12 + y // 12) % 4
     row, col = y // 12, x // 12
-    labels = np.where(a < 2, row * 80 + (col - a % 2 + 64) % (4 * n) + 9000, col * 80 + (row - (a - 2) + 64) % (4 * n))
-    _u, labels = np.unique(labels, return_inverse=True)
-    labels = labels.reshape(shape)
+    lying = row * 1000 + (col - a % 2) % (4 * area.columns) + 1000000
+    standing = col * 1000 + (row - (a - 2)) % (4 * area.rows)
+    _u, labels = np.unique(np.where(a < 2, lying, standing), return_inverse=True)
+    labels = labels.reshape(area.shape)
     bevel, distance = _bevel(labels, 2.0)
-    grain = fbm(shape, 10 * f, seed, 3)
-    worn = fbm(shape, 3 * f, seed + 3, 3)
+    grain = fbm(area.shape, area.cells(10), seed, 3)
+    worn = fbm(area.shape, area.cells(1.8), seed + 3, 4)
     value = base + per_label(labels, seed + 1, -0.06, 0.06) + relief(bevel * 1.3 + grain, 0.13)
-    value -= 0.17 * (distance < 1) * (worn < 0.62)
-    value += (worn - 0.5) * 0.16
-    return paint(chips(quantize(value, ramp), seed + 9, 12 * f * f, 1, 4), ramp)
+    value -= 0.17 * (distance < 1) * (worn < 0.60)
+    value += (worn - 0.5) * 0.18
+    return paint(chips(quantize(value, ramp), seed + 9, area.amount(12), 1, 4), ramp)
 
 
-def floor_wood(ramp, seed, base, n=4):
+def floor_wood(ramp, seed, base, area):
     """Tábuas largas com veio, pregos e emendas."""
-    shape, f = (n * T, n * T), n // 4
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
+    h, w = area.shape
+    y, x = area.grid()
     plank = y // 16
-    rng = Rng(seed)
-    side = n * T
-    offsets = rng.randint(0, side, side // 16)
-    part = ((x + offsets[plank]) % side) // 96
-    labels = plank * (side // 96) + part
-    grain = noise(shape, (96 * f, 6 * f), seed + 2) * 0.6 + noise(shape, (48 * f, 12 * f), seed + 4) * 0.4
+    offsets = Rng(seed).randint(0, w, h // 16)
+    labels = plank * (w // 96) + ((x + offsets[plank]) % w) // 96
+    grain = noise(area.shape, area.cells(96, 6), seed + 2) * 0.6 + noise(area.shape, area.cells(48, 12), seed + 4) * 0.4
     value = base + per_label(labels, seed + 1, -0.07, 0.07) + (grain - 0.5) * 0.24
+    value += even_out(wear(area, seed, 0.18), labels)
     inside = y % 16
     value += np.where(inside == 0, 0.10, 0.0) - np.where(inside == 15, 0.24, 0.0) - np.where(inside == 14, 0.05, 0.0)
     seam = ((x + offsets[plank]) % 96) == 0
     value -= np.where(seam, 0.2, 0.0)
     index = quantize(value, ramp)
-    for p in range(side // 16):
-        for s in range(side // 96):
-            at = (-offsets[p] + s * 96) % side
+    for p in range(h // 16):
+        for s in range(w // 96):
+            at = (-offsets[p] + s * 96) % w
             for dy in (4, 11):
                 for dx in (4, 92):
-                    index[p * 16 + dy, (at + dx) % side] = 1
-                    index[p * 16 + dy + 1, (at + dx) % side] = min(6, index[p * 16 + dy + 1, (at + dx) % side] + 1)
+                    index[p * 16 + dy, (at + dx) % w] = 1
+                    index[p * 16 + dy + 1, (at + dx) % w] = min(6, index[p * 16 + dy + 1, (at + dx) % w] + 1)
     return paint(index, ramp)
 
 
-def floor_sky(ramp, seed, base, n=4):
+def floor_sky(ramp, seed, base, area):
     """Mármore claro com faixa dourada fina entre as placas."""
-    shape, f = (n * T, n * T), n // 4
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
-    big = (y // 48) * n + x // 48
-    bevel, distance = _bevel(big, 2.0)
-    vein = np.abs(fbm(shape, 5 * f, seed, 4) - 0.5)
-    cloudy = fbm(shape, 3 * f, seed + 6, 3)
-    value = base + ((x // 48 + y // 48) % 2) * 0.09 + (cloudy - 0.5) * 0.16 + relief(bevel * 1.2, 0.14)
-    value -= np.where(vein < 0.012, 0.13, 0.0)
-    index = quantize(value, ramp)
-    out = paint(index, ramp)
+    y, x = area.grid()
+    big = (y // 48) * area.columns + x // 48
+    _bevelled, distance = _bevel(big, 2.0)
+    vein = np.abs(fbm(area.shape, area.cells(4), seed, 4) - 0.5)
+    cloudy = fbm(area.shape, area.cells(1.8), seed + 6, 4)
+    value = base + ((x // 48 + y // 48) % 2) * 0.09 + (cloudy - 0.5) * 0.18 + relief(_bevelled * 1.2, 0.14)
+    value -= np.where(vein < 0.010, 0.13, 0.0)
+    out = paint(quantize(value, ramp), ramp)
     line = distance < 1
     line &= np.minimum(x % 48, 47 - x % 48) + np.minimum(y % 48, 47 - y % 48) < 9
-    out[line] = paint(np.where(x + y > 0, 3, 3), "gold")[line]
+    out[line, :3] = palette.ramp("gold")[3]
     return out
 
 
-def floor_mine(ramp, seed, base, n=4):
+def floor_mine(ramp, seed, base, area):
     """Terra batida com pedrisco e sulcos."""
-    shape, f = (n * T, n * T), n // 4
-    ground = fbm(shape, 5 * f, seed, 4)
-    labels, gap = voronoi(shape, 144 * f * f, seed + 3)
-    size = per_label(labels, seed + 4)
-    stone = (gap > 3.2) & (size > 0.80)
+    ground = fbm(area.shape, area.cells(3.4), seed, 5)
+    labels, gap = voronoi(area.shape, area.cells(12), seed + 3)
+    size = per_label(labels, seed + 4) + (fbm(area.shape, area.cells(1.5), seed + 6, 2) - 0.5) * 0.5
+    stone = (gap > 3.2) & (even_out(size, labels) > 0.82)
     height = ground * 14 + np.where(stone, np.minimum(gap - 3.2, 4) * 1.2, 0)
     value = base + relief(height, 0.12) + (ground - 0.5) * 0.24 + np.where(stone, 0.10, 0.0)
     index = quantize(value, ramp)
@@ -229,20 +238,19 @@ def floor_mine(ramp, seed, base, n=4):
     return paint(index, ramp)
 
 
-def floor_keep(ramp, seed, base, n=4):
+def floor_keep(ramp, seed, base, area):
     """Ladrilho escuro do trono: placas grandes com moldura vermelha fina."""
-    shape, f = (n * T, n * T), n // 4
-    y, x = np.mgrid[0 : n * T, 0 : n * T]
-    labels = (y // 48) * n + x // 48
+    y, x = area.grid()
     u, v = np.abs((x % 48) - 23.5), np.abs((y % 48) - 23.5)
     ring = np.maximum(u, v)
-    labels = labels * 3 + np.where(ring < 15, 1, 0)
+    labels = ((y // 48) * area.columns + x // 48) * 3 + np.where(ring < 15, 1, 0)
     bevel, distance = _bevel(labels, 2.0)
-    grain = fbm(shape, 8 * f, seed, 3)
+    grain = fbm(area.shape, area.cells(8), seed, 3)
     value = base + relief(bevel * 1.6 + grain * 1.5, 0.15) + (grain - 0.5) * 0.10 - 0.17 * (distance < 1)
     value += np.where(ring < 15, 0.05, 0.0) + ((x // 48 + y // 48) % 2) * 0.03
+    value += even_out(wear(area, seed, 0.18), labels)
     index = quantize(value, ramp)
-    out = paint(cracks(index, seed + 5, 4 * f * f, 26, 1), ramp)
+    out = paint(cracks(index, seed + 5, area.amount(4), 26, 1), ramp)
     inlay = (ring > 16.0) & (ring < 18.0)
     red = paint(np.where((x % 48 < 24) == (y % 48 < 24), 1, 0) + (v < u), "red")
     out[inlay] = red[inlay]
@@ -320,8 +328,9 @@ def with_cap(face, cap, ramp):
     return out
 
 
-def cap_texture(ramp, seed, style):
-    """O topo das paredes: escuro, para o olho ficar na sala."""
+def cap_texture(ramp, seed, style, deep=False):
+    """O topo das paredes: escuro, para o olho ficar na sala. O miolo de uma
+    parede grossa é ainda mais escuro, até sumir no breu."""
     grain = fbm(S4, 8, seed, 3)
     if style == "rock":
         labels, gap = voronoi(S4, 64, seed + 2)
@@ -332,6 +341,10 @@ def cap_texture(ramp, seed, style):
     else:
         labels = slabs(S4, seed + 2, 24, 0.6, 1.2)
         line = edge_distance(labels, 2) < 1
+    if deep:
+        out = paint(np.zeros(S4, int), ramp)
+        out[line, :3] = palette.rgb(palette.INK)
+        return out
     value = 0.23 + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
     return paint(quantize(value, ramp, 0, 2), ramp)
 
@@ -430,39 +443,78 @@ def hole_pieces(ramp, seed, face):
     return out
 
 
-def hole_fill(kind, seed):
-    if kind == "sky":
-        # O céu lá embaixo, com nuvens macias.
-        cloud = fbm(S4, 3, seed, 4)
-        y = np.arange(192)[:, None] / 191.0
-        value = 0.40 + np.sin(y * np.pi * 2) * 0.03
-        value = np.where(cloud > 0.52, 0.62 + (cloud - 0.52) * 2.2 + relief(cloud * 30, 0.10), value)
-        return paint(quantize(value, "blue", 2, 6), "blue")
-    out = np.zeros(S4 + (4,), np.uint8)
+def pit_dark():
+    """O fundo de um buraco comum: breu, com um resto de névoa."""
+    out = np.zeros(PIT.shape + (4,), np.uint8)
     out[..., :3] = palette.rgb(palette.BLACK)
     out[..., 3] = 255
-    mist = fbm(S4, 3, seed, 4)
-    out[mist > 0.63, :3] = palette.rgb(palette.INK)
+    mist = fbm(PIT.shape, PIT.cells(1.6), 61, 4)
+    out[mist > np.quantile(mist, 0.80), :3] = palette.rgb(palette.INK)
     return out
 
 
-def abyss_fill(seed):
+def _puffs(seed, clouds, size, wide):
+    """Nuvens feitas de bolas, vistas de cima. Devolve a altura de cada pixel
+    e a luz da bola que está por cima, mais alta perto do brilho dela."""
+    rng = Rng(seed)
+    h, w = PIT.shape
+    top, light = np.zeros(PIT.shape), np.zeros(PIT.shape)
+    for _ in range(clouds):
+        y, x = rng.randint(0, h), rng.randint(0, w)
+        for _ball in range(rng.randint(9, 17)):
+            # As bolas do meio são as maiores, e as da ponta, as menores.
+            along = np.clip(rng.randn() * 0.5, -0.95, 0.95)
+            r = max(4.0, size * (1.0 - 0.55 * min(1.0, abs(along))) * rng.uniform(0.6, 1.0))
+            cy, cx = y + rng.randn() * size * 0.42, x + along * wide
+            reach = int(r) + 1
+            dy, dx = np.mgrid[-reach : reach + 1, -reach : reach + 1]
+            inside = r * r - dy**2 - dx**2
+            rows, cols = (int(cy) + dy) % h, (int(cx) + dx) % w
+            tall = np.sqrt(np.maximum(inside, 0))
+            over_it = (inside > 0) & (tall > top[rows, cols])
+            top[rows[over_it], cols[over_it]] = tall[over_it]
+            light[rows[over_it], cols[over_it]] = (1.0 - np.hypot(dy + r * 0.36, dx + r * 0.22) / r)[over_it]
+    return top, light
+
+
+def pit_sky():
+    """O céu embaixo da torre suspensa, com as nuvens de longe, pequenas e
+    apagadas. As de perto passam por cima (pit_clouds)."""
+    haze = fbm(PIT.shape, PIT.cells(0.9), 137, 3)
+    index = np.where(haze > np.quantile(haze, 0.62), 3, 2)
+    top, light = _puffs(121, 26, 13, 34)
+    index = np.where(top > 0, np.where(light > 0.2, 4, 3), index)
+    return paint(despeckle(index), "blue")
+
+
+def pit_clouds():
+    """As nuvens de perto, com a sombra delas no céu de baixo."""
+    top, light = _puffs(150, 13, 34, 84)
+    cloud = top > 0
+    shade = np.roll(cloud, (14, 9), (0, 1)) & ~cloud
+    index = np.where(cloud, np.where(light > 0.40, 6, np.where(light > -0.10, 5, 4)), 1)
+    out = paint(despeckle(index), "blue")
+    out[~(cloud | shade)] = 0
+    return out
+
+
+def pit_abyss():
     """Abismo sem fundo: um céu de estrelas lá embaixo, com névoa violeta,
     diferente do buraco comum."""
-    shape = (2 * T, 4 * T)
-    mist = fbm(shape, (2, 4), seed, 4)
-    index = np.where(mist > np.quantile(mist, 0.72), 1, 0)
-    out = paint(despeckle(index), "purple")
-    out[mist < np.quantile(mist, 0.34), :3] = palette.rgb(palette.BLACK)
-    rng = Rng(seed)
+    h, w = PIT.shape
+    mist = fbm(PIT.shape, PIT.cells(2.0), 73, 4)
+    low, middle, high = np.quantile(mist, (0.42, 0.74, 0.93))
+    out = paint(despeckle(np.where(mist > high, 2, np.where(mist > middle, 1, 0))), "purple")
+    out[mist < low, :3] = palette.rgb(palette.BLACK)
+    rng = Rng(74)
     stars = palette.ramp("blue")
-    for i in range(46):
-        y, x = rng.randint(2, shape[0] - 2), rng.randint(2, shape[1] - 2)
+    for i in range(PIT.amount(80)):
+        y, x = rng.randint(0, h), rng.randint(0, w)
         out[y, x, :3] = stars[rng.randint(3, 6)]
-        if i % 9 == 0:
+        if i % 11 == 0:
             out[y, x, :3] = stars[6]
             for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                out[y + dy, x + dx, :3] = stars[3]
+                out[(y + dy) % h, (x + dx) % w, :3] = stars[3]
     return out
 
 
@@ -741,7 +793,7 @@ THEMES = {
     "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), hole="sky"),
+    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48)),
     "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), carpet="red"),
 }
@@ -788,10 +840,9 @@ def atlas(name):
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
     sheet = np.zeros((ROWS * T, COLUMNS * T, 4), np.uint8)
     put = lambda image, column, row: over(sheet, image, (row * T, column * T))
-    # O chão comum tem um padrão maior, porque cobre a sala inteira.
-    put(spec["floor"](floor, seed, 0.42, 8), 16, 0)
+    put(spec["floor"](floor, seed, 0.42, FLOOR), 0, 12)
     for level, base in enumerate((0.55, 0.68)):
-        put(spec["floor"](floor, seed + 5 + level * 5, base), 4 + level * 4, 0)
+        put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
     faces = []
     for variant in range(2):
@@ -809,9 +860,8 @@ def atlas(name):
     dark[..., :3] = palette.rgb(palette.INK)
     dark[..., 3] = 255
     put(dark, 4, 5)
-    put(hole_fill(spec.get("hole", "dark"), seed + 50), 8, 4)
+    put(cap_texture(wall, seed + 30, spec["cap"], deep=True), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0]), 12, 4)
-    put(abyss_fill(seed + 52), 12, 6)
     for i, image in enumerate(_wall_details(name, spec, faces[0]) + _wall_details(name, dict(spec, seed=seed + 100), faces[1])):
         put(image, i, 6)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):

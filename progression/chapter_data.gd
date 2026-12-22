@@ -20,7 +20,7 @@ extends RefCounted
 ## 7 (canil, moinho, torre suspensa e mina) entraram em 2026-12-04, vindos das
 ## dungeons de teste -8 a -11. O fim de jogo, o sorteio das sementes e o
 ## treino contam por esta lista: o capítulo 8 entra com uma linha aqui e a
-## entrada dele no mundo (tools/art/overworld_world.py).
+## entrada dele no mundo (tools/pixel/world/place.py).
 const SOURCES := [
 	preload("res://world/chapter_one/chapter_one_data.gd"),
 	preload("res://world/chapter_two/chapter_two_data.gd"),
