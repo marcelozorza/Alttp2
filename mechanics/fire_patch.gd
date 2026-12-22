@@ -15,10 +15,10 @@ const DAMAGE := 1
 const ART_RADII: Array[float] = [13.0, 11.0, 9.0, 7.0]
 ## Quadros de cada tamanho, na ordem de ART_RADII.
 const ART: Array[Array] = [
-	[preload("res://art/fire_patch_13_1.svg"), preload("res://art/fire_patch_13_2.svg")],
-	[preload("res://art/fire_patch_11_1.svg"), preload("res://art/fire_patch_11_2.svg")],
-	[preload("res://art/fire_patch_9_1.svg"), preload("res://art/fire_patch_9_2.svg")],
-	[preload("res://art/fire_patch_7_1.svg"), preload("res://art/fire_patch_7_2.svg")],
+	[preload("res://art/fire_patch_13_1.res"), preload("res://art/fire_patch_13_2.res")],
+	[preload("res://art/fire_patch_11_1.res"), preload("res://art/fire_patch_11_2.res")],
+	[preload("res://art/fire_patch_9_1.res"), preload("res://art/fire_patch_9_2.res")],
+	[preload("res://art/fire_patch_7_1.res"), preload("res://art/fire_patch_7_2.res")],
 ]
 ## Pixel do desenho que fica na origem: o centro do disco de brasas.
 const ART_CENTER := Vector2(14.0, 22.0)

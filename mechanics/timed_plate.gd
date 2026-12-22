@@ -15,8 +15,8 @@ extends Area2D
 signal changed(active: bool)
 
 const SIZE := Vector2(24.0, 24.0)
-const TEXTURE := preload("res://art/timed_plate.svg")
-const LIT_TEXTURE := preload("res://art/timed_plate_lit.svg")
+const TEXTURE := preload("res://art/timed_plate.res")
+const LIT_TEXTURE := preload("res://art/timed_plate_lit.res")
 ## Cor do arco do tempo, o verde mais claro da paleta.
 const ARC_COLOR := Color("dff29a")
 

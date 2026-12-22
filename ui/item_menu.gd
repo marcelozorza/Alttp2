@@ -33,8 +33,8 @@ const GAP := 8.0
 const PANEL_SIZE := Vector2(300.0, 262.0)
 ## Altura de cada linha de combinação, somada ao painel.
 const COMBO_LINE := 16.0
-const BUTTON_TEXTURE := preload("res://art/button_pad.svg")
-const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.svg")
+const BUTTON_TEXTURE := preload("res://art/button_pad.res")
+const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.res")
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",

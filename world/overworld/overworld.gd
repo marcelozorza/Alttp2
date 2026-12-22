@@ -130,7 +130,7 @@ func _place_player() -> void:
 
 func _on_entrance_entered(chapter: int) -> void:
 	RunSettings.chapter = chapter
-	get_tree().change_scene_to_file.call_deferred(Flow.CHAPTER_SCENE)
+	Flow.open.call_deferred(get_tree(), Flow.CHAPTER_SCENE)
 
 
 ## A câmera segue o personagem com zona morta (CameraFollow), presa às bordas

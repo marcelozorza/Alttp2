@@ -13,12 +13,12 @@ extends RefCounted
 
 ## Andando, de pé, com o segundo passo logo depois de cada direção.
 const WALKING: Array[Texture2D] = [
-	preload("res://art/giorgino_stand_down.svg"),
-	preload("res://art/giorgino_stand_down_step.svg"),
-	preload("res://art/giorgino_stand_up.svg"),
-	preload("res://art/giorgino_stand_up_step.svg"),
-	preload("res://art/giorgino_stand_side.svg"),
-	preload("res://art/giorgino_stand_side_step.svg"),
+	preload("res://art/giorgino_stand_down.res"),
+	preload("res://art/giorgino_stand_down_step.res"),
+	preload("res://art/giorgino_stand_up.res"),
+	preload("res://art/giorgino_stand_up_step.res"),
+	preload("res://art/giorgino_stand_side.res"),
+	preload("res://art/giorgino_stand_side_step.res"),
 ]
 const WALKING_FEET: Array[Vector2] = [
 	Vector2(19.5, 40.0),
@@ -30,12 +30,12 @@ const WALKING_FEET: Array[Vector2] = [
 ]
 ## Correndo, nas quatro patas, na mesma ordem.
 const RUNNING: Array[Texture2D] = [
-	preload("res://art/giorgino_down.svg"),
-	preload("res://art/giorgino_down_step.svg"),
-	preload("res://art/giorgino_up.svg"),
-	preload("res://art/giorgino_up_step.svg"),
-	preload("res://art/giorgino_side.svg"),
-	preload("res://art/giorgino_side_step.svg"),
+	preload("res://art/giorgino_down.res"),
+	preload("res://art/giorgino_down_step.res"),
+	preload("res://art/giorgino_up.res"),
+	preload("res://art/giorgino_up_step.res"),
+	preload("res://art/giorgino_side.res"),
+	preload("res://art/giorgino_side_step.res"),
 ]
 const RUNNING_FEET: Array[Vector2] = [
 	Vector2(15.0, 38.0),
@@ -52,15 +52,15 @@ const RUNNING_FEET: Array[Vector2] = [
 ## jogo e retocadas, com a cabeça dos quadros de andar. Ordem: de frente, de
 ## costas e de lado, e em cada direção os três quadros (ver swing_index).
 const SWING: Array[Texture2D] = [
-	preload("res://art/giorgino_swing_down_0.svg"),
-	preload("res://art/giorgino_swing_down_1.svg"),
-	preload("res://art/giorgino_swing_down_2.svg"),
-	preload("res://art/giorgino_swing_up_0.svg"),
-	preload("res://art/giorgino_swing_up_1.svg"),
-	preload("res://art/giorgino_swing_up_2.svg"),
-	preload("res://art/giorgino_swing_side_0.svg"),
-	preload("res://art/giorgino_swing_side_1.svg"),
-	preload("res://art/giorgino_swing_side_2.svg"),
+	preload("res://art/giorgino_swing_down_0.res"),
+	preload("res://art/giorgino_swing_down_1.res"),
+	preload("res://art/giorgino_swing_down_2.res"),
+	preload("res://art/giorgino_swing_up_0.res"),
+	preload("res://art/giorgino_swing_up_1.res"),
+	preload("res://art/giorgino_swing_up_2.res"),
+	preload("res://art/giorgino_swing_side_0.res"),
+	preload("res://art/giorgino_swing_side_1.res"),
+	preload("res://art/giorgino_swing_side_2.res"),
 ]
 const SWING_FEET: Array[Vector2] = [
 	Vector2(16.0, 43.0),
@@ -74,7 +74,7 @@ const SWING_FEET: Array[Vector2] = [
 	Vector2(18.5, 39.0),
 ]
 ## Deitado, sem vida, com a espada caída ao lado.
-const FALLEN: Texture2D = preload("res://art/giorgino_fallen.svg")
+const FALLEN: Texture2D = preload("res://art/giorgino_fallen.res")
 const FALLEN_FEET := Vector2(25.0, 13.0)
 ## Os mesmos desenhos sujos da gosma da granada do ugly, mostrados enquanto a
 ## espada está travada (pedido de Marcelo em 2026-11-08: a gosma tem que ser
@@ -82,22 +82,22 @@ const FALLEN_FEET := Vector2(25.0, 13.0)
 ## partir dos desenhos limpos, com o mesmo tamanho e os mesmos pés. Não há
 ## golpe com gosma, porque a espada travada não golpeia.
 const GOO_WALKING: Array[Texture2D] = [
-	preload("res://art/giorgino_goo_stand_down.svg"),
-	preload("res://art/giorgino_goo_stand_down_step.svg"),
-	preload("res://art/giorgino_goo_stand_up.svg"),
-	preload("res://art/giorgino_goo_stand_up_step.svg"),
-	preload("res://art/giorgino_goo_stand_side.svg"),
-	preload("res://art/giorgino_goo_stand_side_step.svg"),
+	preload("res://art/giorgino_goo_stand_down.res"),
+	preload("res://art/giorgino_goo_stand_down_step.res"),
+	preload("res://art/giorgino_goo_stand_up.res"),
+	preload("res://art/giorgino_goo_stand_up_step.res"),
+	preload("res://art/giorgino_goo_stand_side.res"),
+	preload("res://art/giorgino_goo_stand_side_step.res"),
 ]
 const GOO_RUNNING: Array[Texture2D] = [
-	preload("res://art/giorgino_goo_down.svg"),
-	preload("res://art/giorgino_goo_down_step.svg"),
-	preload("res://art/giorgino_goo_up.svg"),
-	preload("res://art/giorgino_goo_up_step.svg"),
-	preload("res://art/giorgino_goo_side.svg"),
-	preload("res://art/giorgino_goo_side_step.svg"),
+	preload("res://art/giorgino_goo_down.res"),
+	preload("res://art/giorgino_goo_down_step.res"),
+	preload("res://art/giorgino_goo_up.res"),
+	preload("res://art/giorgino_goo_up_step.res"),
+	preload("res://art/giorgino_goo_side.res"),
+	preload("res://art/giorgino_goo_side_step.res"),
 ]
-const GOO_FALLEN: Texture2D = preload("res://art/giorgino_goo_fallen.svg")
+const GOO_FALLEN: Texture2D = preload("res://art/giorgino_goo_fallen.res")
 
 
 ## Índice da direção nas listas: 0 de frente, 1 de costas e 2 de lado.

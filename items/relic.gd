@@ -5,7 +5,7 @@ extends Area2D
 
 signal collected
 
-const TEXTURE := preload("res://art/relic.svg")
+const TEXTURE := preload("res://art/relic.res")
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
 
 var _collected := false

@@ -15,7 +15,7 @@ extends MomentumBody
 ## parede rachada com tábua e causa o dobro do dano nos inimigos. O raio e o
 ## dano no personagem são os mesmos. Ela e a explosão dela são avermelhadas.
 
-const TEXTURE := preload("res://art/bomb.svg")
+const TEXTURE := preload("res://art/bomb.res")
 const WARNING_COLOR := Color(0.95, 0.25, 0.2, 1.0)
 ## Tom da bomba forte e da explosão dela.
 const STRONG_TINT := Color(1.0, 0.55, 0.5, 1.0)
@@ -23,10 +23,10 @@ const SPARK_COLOR := Color(1.0, 0.75, 0.25, 1.0)
 ## Centro do desenho e da explosão, a partir da origem na base.
 const CENTER := Vector2(0.0, -8.0)
 const BLAST_FRAMES: Array[Texture2D] = [
-	preload("res://art/explosion_1.svg"),
-	preload("res://art/explosion_2.svg"),
-	preload("res://art/explosion_3.svg"),
-	preload("res://art/explosion_4.svg"),
+	preload("res://art/explosion_1.res"),
+	preload("res://art/explosion_2.res"),
+	preload("res://art/explosion_3.res"),
+	preload("res://art/explosion_4.res"),
 ]
 ## Lado dos quadros da explosão, em pixels.
 const BLAST_FRAME_SIZE := 112.0

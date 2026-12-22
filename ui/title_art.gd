@@ -4,19 +4,19 @@ extends Control
 ## de chegada com o Giorgino entre as árvores, tudo com os desenhos do jogo.
 
 const SKY := Color("1b1926")
-const LOGO := preload("res://art/logo.svg")
-const PAW := preload("res://art/title_paw.svg")
+const LOGO := preload("res://art/logo.res")
+const PAW := preload("res://art/title_paw.res")
 ## Retrato do Jorginho, grande, no meio do céu, saindo de trás da grama
 ## (montagem que Marcelo mandou em 2026-11-13). A grama cobre a base dele.
-const PORTRAIT := preload("res://art/title_portrait.svg")
+const PORTRAIT := preload("res://art/title_portrait.res")
 const PORTRAIT_SINK := 8.0
 ## Espaço entre o logotipo e a patinha à direita dele.
 const PAW_GAP := 10.0
 ## Faixa de chão na régua do exterior (tools/art/exterior.py, 2026-12-09).
 const GROUND := preload("res://ui/title_ground.png")
-const TREE := preload("res://art/ext_tree.svg")
-const BUSH := preload("res://art/ext_bush.svg")
-const HERO := preload("res://art/giorgino_stand_down.svg")
+const TREE := preload("res://art/ext_tree.res")
+const BUSH := preload("res://art/ext_bush.res")
+const HERO := preload("res://art/giorgino_stand_down.res")
 const TILE := 32.0
 const SCREEN := Vector2(640.0, 360.0)
 ## Pé de cada árvore e de cada moita, em pixels da tela.

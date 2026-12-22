@@ -6,7 +6,7 @@ extends CrackedWall
 ## a bomba pela coleira de fusão (items/fusion.gd), abre a passagem. É igual
 ## em todos os temas: o ferro não muda com a dungeon.
 
-const IRON_TEXTURE := preload("res://art/iron_wall.svg")
+const IRON_TEXTURE := preload("res://art/iron_wall.res")
 const IRON_DEBRIS_COLOR := Color("55526f")
 
 

@@ -19,7 +19,7 @@ static func load_textures() -> void:
 	if not textures.is_empty():
 		return
 	for sprite: String in WorldLayout.SPRITES:
-		textures.append(load("res://art/%s.svg" % sprite) as Texture2D)
+		textures.append(load("res://art/%s.res" % sprite) as Texture2D)
 
 
 ## Retângulo de um objeto de WorldLayout.OBJECTS, em pixels.

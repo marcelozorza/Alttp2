@@ -9,10 +9,10 @@ extends Node2D
 ## jogo: o inimigo já deixou de existir para a física quando a nuvem aparece.
 
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/death_puff_1.svg"),
-	preload("res://art/death_puff_2.svg"),
-	preload("res://art/death_puff_3.svg"),
-	preload("res://art/death_puff_4.svg"),
+	preload("res://art/death_puff_1.res"),
+	preload("res://art/death_puff_2.res"),
+	preload("res://art/death_puff_3.res"),
+	preload("res://art/death_puff_4.res"),
 ]
 ## Ticks em que o desenho do inimigo pisca antes da nuvem.
 const BODY_TICKS := 8

@@ -43,23 +43,23 @@ extends Node2D
 ## grama nas bordas. A água ondula em dois quadros.
 
 const GRASS: Array[Texture2D] = [
-	preload("res://art/grass_1.svg"),
-	preload("res://art/grass_2.svg"),
-	preload("res://art/grass_3.svg"),
-	preload("res://art/grass_4.svg"),
+	preload("res://art/grass_1.res"),
+	preload("res://art/grass_2.res"),
+	preload("res://art/grass_3.res"),
+	preload("res://art/grass_4.res"),
 ]
 ## Chão do mundo por caractere: duas variações de cada, ou dois quadros no
 ## caso da água.
 const GROUNDS := {
-	",": [preload("res://art/path_1.svg"), preload("res://art/path_2.svg")],
-	"~": [preload("res://art/water_1.svg"), preload("res://art/water_2.svg")],
-	"*": [preload("res://art/snow_1.svg"), preload("res://art/snow_2.svg")],
-	"=": [preload("res://art/paving_1.svg"), preload("res://art/paving_2.svg")],
-	";": [preload("res://art/rubble_1.svg"), preload("res://art/rubble_2.svg")],
+	",": [preload("res://art/path_1.res"), preload("res://art/path_2.res")],
+	"~": [preload("res://art/water_1.res"), preload("res://art/water_2.res")],
+	"*": [preload("res://art/snow_1.res"), preload("res://art/snow_2.res")],
+	"=": [preload("res://art/paving_1.res"), preload("res://art/paving_2.res")],
+	";": [preload("res://art/rubble_1.res"), preload("res://art/rubble_2.res")],
 }
-const TREES: Array[Texture2D] = [preload("res://art/tree_1.svg"), preload("res://art/tree_2.svg")]
-const GRASS_FRINGE := preload("res://art/grass_fringe.svg")
-const GRASS_CORNER := preload("res://art/grass_corner.svg")
+const TREES: Array[Texture2D] = [preload("res://art/tree_1.res"), preload("res://art/tree_2.res")]
+const GRASS_FRINGE := preload("res://art/grass_fringe.res")
+const GRASS_CORNER := preload("res://art/grass_corner.res")
 ## Chão escuro no meio da mata, onde nenhuma casa vizinha é clareira.
 const FOREST_FLOOR := Color("12332f")
 ## Ticks entre um quadro e outro da água.

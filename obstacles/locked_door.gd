@@ -16,8 +16,8 @@ const SHAKE_COOLDOWN_TICKS := 30
 const OPEN_TICKS := 12
 ## Quanto a área de toque passa da porta, em pixels.
 const TOUCH_MARGIN := 4.0
-const DOOR_TEXTURE := preload("res://art/locked_door.svg")
-const BOSS_DOOR_TEXTURE := preload("res://art/boss_door.svg")
+const DOOR_TEXTURE := preload("res://art/locked_door.res")
+const BOSS_DOOR_TEXTURE := preload("res://art/boss_door.res")
 
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)

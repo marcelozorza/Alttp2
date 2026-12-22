@@ -8,8 +8,8 @@ extends StaticBody2D
 
 signal opened(chest: Chest)
 
-const CLOSED_TEXTURE := preload("res://art/chest.svg")
-const OPEN_TEXTURE := preload("res://art/chest_open.svg")
+const CLOSED_TEXTURE := preload("res://art/chest.res")
+const OPEN_TEXTURE := preload("res://art/chest_open.res")
 ## Canto do desenho em relação à origem, no centro da base.
 const TEXTURE_OFFSET := Vector2(-16.0, -30.0)
 const SIZE := Vector2(28.0, 20.0)

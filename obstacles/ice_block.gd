@@ -7,15 +7,15 @@ extends Obstacle
 ## bloco ao sul mostra só o topo, como a parede, para que uma parede de gelo
 ## com duas casas de fundo pareça um bloco só.
 
-const FRONT_TEXTURE := preload("res://art/ice.svg")
-const TOP_TEXTURE := preload("res://art/ice_top.svg")
+const FRONT_TEXTURE := preload("res://art/ice.res")
+const TOP_TEXTURE := preload("res://art/ice_top.res")
 ## Ticks para derreter. A passagem abre no fim.
 const MELT_TICKS := 15
 ## Poça desenhada, uma por casa: cheia, secando e as últimas gotas.
 const PUDDLES: Array[Texture2D] = [
-	preload("res://art/puddle_1.svg"),
-	preload("res://art/puddle_2.svg"),
-	preload("res://art/puddle_3.svg"),
+	preload("res://art/puddle_1.res"),
+	preload("res://art/puddle_2.res"),
+	preload("res://art/puddle_3.res"),
 ]
 ## Ticks em que a poça fica no chão depois de o gelo sumir: cheia no começo,
 ## e os últimos PUDDLE_DRY_TICKS secando em dois passos.

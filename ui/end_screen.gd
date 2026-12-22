@@ -104,13 +104,11 @@ func _appear() -> void:
 
 
 func _on_random() -> void:
-	get_tree().paused = false
-	get_tree().change_scene_to_file(Flow.SEED_SCENE)
+	Flow.open(get_tree(), Flow.SEED_SCENE)
 
 
 func _on_replay() -> void:
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	Flow.restart_scene(get_tree())
 
 
 func _on_leave() -> void:

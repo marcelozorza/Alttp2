@@ -1,13 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://enemies/enemy.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://art/armadillo_down.svg" id="10_armadillo_down"]
-[ext_resource type="Texture2D" path="res://art/armadillo_down_step.svg" id="11_armadillo_down_step"]
-[ext_resource type="Texture2D" path="res://art/armadillo_hit.svg" id="12_armadillo_hit"]
-[ext_resource type="Texture2D" path="res://art/armadillo_side.svg" id="13_armadillo_side"]
-[ext_resource type="Texture2D" path="res://art/armadillo_side_step.svg" id="14_armadillo_side_step"]
-[ext_resource type="Texture2D" path="res://art/armadillo_up.svg" id="15_armadillo_up"]
-[ext_resource type="Texture2D" path="res://art/armadillo_up_step.svg" id="16_armadillo_up_step"]
+[ext_resource type="Texture2D" path="res://art/armadillo_down.res" id="10_armadillo_down"]
+[ext_resource type="Texture2D" path="res://art/armadillo_down_step.res" id="11_armadillo_down_step"]
+[ext_resource type="Texture2D" path="res://art/armadillo_hit.res" id="12_armadillo_hit"]
+[ext_resource type="Texture2D" path="res://art/armadillo_side.res" id="13_armadillo_side"]
+[ext_resource type="Texture2D" path="res://art/armadillo_side_step.res" id="14_armadillo_side_step"]
+[ext_resource type="Texture2D" path="res://art/armadillo_up.res" id="15_armadillo_up"]
+[ext_resource type="Texture2D" path="res://art/armadillo_up_step.res" id="16_armadillo_up_step"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(24, 16)

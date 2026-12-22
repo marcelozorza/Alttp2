@@ -12,16 +12,16 @@ extends Node2D
 ## a alta, pedras de arenito que saltam do chão, com poeira por dentro.
 
 const PUFFS: Array[Texture2D] = [
-	preload("res://art/shockwave_puff_1.svg"),
-	preload("res://art/shockwave_puff_2.svg"),
-	preload("res://art/shockwave_puff_3.svg"),
+	preload("res://art/shockwave_puff_1.res"),
+	preload("res://art/shockwave_puff_2.res"),
+	preload("res://art/shockwave_puff_3.res"),
 ]
 const ROCKS: Array[Texture2D] = [
-	preload("res://art/shockwave_rock_1.svg"),
-	preload("res://art/shockwave_rock_2.svg"),
-	preload("res://art/shockwave_rock_3.svg"),
+	preload("res://art/shockwave_rock_1.res"),
+	preload("res://art/shockwave_rock_2.res"),
+	preload("res://art/shockwave_rock_3.res"),
 ]
-const DUST: Array[Texture2D] = [preload("res://art/shockwave_dust.svg")]
+const DUST: Array[Texture2D] = [preload("res://art/shockwave_dust.res")]
 ## Distância entre as peças de cada anel, em pixels, medida no arco.
 const PUFF_SPACING := 7.0
 const ROCK_SPACING := 9.0

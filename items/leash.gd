@@ -24,7 +24,7 @@ extends Node2D
 enum State { OUT, BACK, PULL }
 
 const GROUP := &"leashes"
-const TIP_TEXTURE := preload("res://art/leash_tip.svg")
+const TIP_TEXTURE := preload("res://art/leash_tip.res")
 ## Couro claro da paleta mestra (tools/art/palette.py, rampa earth).
 const LINE_COLOR := Color("#b9824e")
 const LINE_WIDTH := 2.0

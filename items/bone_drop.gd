@@ -6,7 +6,7 @@ extends Node2D
 ## depois de um tempo, piscando antes. Fica na camada dos efeitos do chão,
 ## então some ao trocar de sala.
 
-const TEXTURE := preload("res://art/bone.svg")
+const TEXTURE := preload("res://art/bone.res")
 ## Ticks do pulo ao aparecer e altura dele, em pixels.
 const POP_TICKS := 24
 const POP_HEIGHT := 24.0

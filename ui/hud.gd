@@ -26,9 +26,9 @@ extends Control
 
 ## Coração de dois pontos de vida: cheio, pela metade e vazio (Marcelo pediu
 ## os corações de volta em 2026-11-07, no lugar dos ossos de um dia).
-const HEART_TEXTURE := preload("res://art/heart.svg")
-const HALF_HEART_TEXTURE := preload("res://art/heart_half.svg")
-const EMPTY_HEART_TEXTURE := preload("res://art/heart_empty.svg")
+const HEART_TEXTURE := preload("res://art/heart.res")
+const HALF_HEART_TEXTURE := preload("res://art/heart_half.res")
+const EMPTY_HEART_TEXTURE := preload("res://art/heart_empty.res")
 ## Passo entre dois corações na linha e entre as duas linhas.
 const HEART_STEP := Vector2(18.0, 16.0)
 ## Corações que cabem numa linha, antes do cronômetro.
@@ -41,8 +41,8 @@ const BAR_COLOR := Color(0.07, 0.07, 0.09, 1.0)
 const TEXT_COLOR := Color(0.85, 0.85, 0.8, 1.0)
 ## Disco de um botão com espada ou ferramenta, e disco apagado de um botão
 ## cuja ferramenta o personagem ainda não tem.
-const BUTTON_TEXTURE := preload("res://art/button_pad.svg")
-const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.svg")
+const BUTTON_TEXTURE := preload("res://art/button_pad.res")
+const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.res")
 const BUTTON_RADIUS := 16.0
 ## Sombra sobre o botão de uma ferramenta sem cargas.
 const SPENT_SHADE := Color(0.0, 0.0, 0.0, 0.55)

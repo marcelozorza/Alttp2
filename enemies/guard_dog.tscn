@@ -2,14 +2,14 @@
 
 [ext_resource type="Script" path="res://enemies/guard_dog.gd" id="1_script"]
 [ext_resource type="Script" path="res://enemies/boss_frames.gd" id="2_frames"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_walk.svg" id="10_walk"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_walk_step.svg" id="11_walk_step"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_slam_windup.svg" id="12_slam_windup"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_slam.svg" id="13_slam"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_charge_windup.svg" id="14_charge_windup"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_charge.svg" id="15_charge"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_charge_step.svg" id="16_charge_step"]
-[ext_resource type="Texture2D" path="res://art/guard_dog_recover.svg" id="17_recover"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_walk.res" id="10_walk"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_walk_step.res" id="11_walk_step"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_slam_windup.res" id="12_slam_windup"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_slam.res" id="13_slam"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge_windup.res" id="14_charge_windup"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge.res" id="15_charge"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_charge_step.res" id="16_charge_step"]
+[ext_resource type="Texture2D" path="res://art/guard_dog_recover.res" id="17_recover"]
 
 [sub_resource type="Resource" id="BossFrames_core"]
 script = ExtResource("2_frames")

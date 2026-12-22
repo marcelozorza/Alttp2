@@ -16,13 +16,13 @@ extends StaticBody2D
 signal changed
 
 const SIZE := Vector2(20.0, 14.0)
-const TEXTURE := preload("res://art/timed_brazier.svg")
-const LIT_TEXTURE := preload("res://art/timed_brazier_lit.svg")
+const TEXTURE := preload("res://art/timed_brazier.res")
+const LIT_TEXTURE := preload("res://art/timed_brazier_lit.res")
 ## Quadros da chama, do maior ao menor, dois de cada tamanho.
 const FLAMES: Array[Array] = [
-	[preload("res://art/timed_flame_big_1.svg"), preload("res://art/timed_flame_big_2.svg")],
-	[preload("res://art/timed_flame_mid_1.svg"), preload("res://art/timed_flame_mid_2.svg")],
-	[preload("res://art/timed_flame_small_1.svg"), preload("res://art/timed_flame_small_2.svg")],
+	[preload("res://art/timed_flame_big_1.res"), preload("res://art/timed_flame_big_2.res")],
+	[preload("res://art/timed_flame_mid_1.res"), preload("res://art/timed_flame_mid_2.res")],
+	[preload("res://art/timed_flame_small_1.res"), preload("res://art/timed_flame_small_2.res")],
 ]
 ## Altura, a partir da origem, do fundo da tigela, onde nasce a chama.
 const FLAME_BASE := -14.0

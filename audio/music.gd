@@ -57,7 +57,7 @@ func _ready() -> void:
 
 ## Troca a trilha quando a cena muda de lugar.
 func _process(_delta: float) -> void:
-	var scene := get_tree().current_scene
+	var scene := Flow.current_scene(get_tree())
 	# Entre uma cena e outra não há cena: a trilha fica como está, para a
 	# dungeon recarregada depois da derrota não recomeçar a música.
 	if scene == null:

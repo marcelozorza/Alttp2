@@ -18,16 +18,16 @@ var _last_drop_tick := 0
 
 func _init() -> void:
 	walk_frames = [
-		preload("res://art/trail_down.svg"),
-		preload("res://art/trail_down_step.svg"),
+		preload("res://art/trail_down.res"),
+		preload("res://art/trail_down_step.res"),
 	]
 	back_frames = [
-		preload("res://art/trail_up.svg"),
-		preload("res://art/trail_up_step.svg"),
+		preload("res://art/trail_up.res"),
+		preload("res://art/trail_up_step.res"),
 	]
 	side_frames = [
-		preload("res://art/trail_side.svg"),
-		preload("res://art/trail_side_step.svg"),
+		preload("res://art/trail_side.res"),
+		preload("res://art/trail_side_step.res"),
 	]
 	anchor_feet = true
 	var art := Sprite2D.new()

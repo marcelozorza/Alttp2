@@ -15,8 +15,8 @@ extends Node2D
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/rocket_bomb_1.svg"),
-	preload("res://art/rocket_bomb_2.svg"),
+	preload("res://art/rocket_bomb_1.res"),
+	preload("res://art/rocket_bomb_2.res"),
 ]
 const FRAME_TICKS := 3
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)

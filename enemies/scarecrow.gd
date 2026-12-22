@@ -19,8 +19,8 @@ extends Boss
 
 ## Labaredas do anel, em dois quadros.
 const RING_FRAMES: Array[Texture2D] = [
-	preload("res://art/scarecrow_flame_1.svg"),
-	preload("res://art/scarecrow_flame_2.svg"),
+	preload("res://art/scarecrow_flame_1.res"),
+	preload("res://art/scarecrow_flame_2.res"),
 ]
 const RING_FRAME_TICKS := 6
 ## Raios do anel em volta dos pés, em pixels: a elipse do chão em

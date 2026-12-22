@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://objects/pushable.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://art/crate.svg" id="2_art"]
+[ext_resource type="Texture2D" path="res://art/crate.res" id="2_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(28, 20)

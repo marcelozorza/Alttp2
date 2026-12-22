@@ -10,7 +10,7 @@ extends Obstacle
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o
 ## tamanho antes de adicionar a grade à cena.
 
-const TEXTURE := preload("res://art/gate_door.svg")
+const TEXTURE := preload("res://art/gate_door.res")
 const MOVE_TICKS := 12
 ## Folga, em pixels, entre a borda da grade e a área que confere a passagem.
 const OCCUPIED_MARGIN := 2.0

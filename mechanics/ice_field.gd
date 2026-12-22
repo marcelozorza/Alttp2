@@ -13,14 +13,14 @@ extends Node2D
 ## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
 ## interruptores, acima do chão.
 
-const TEXTURE := preload("res://art/ice_floor.svg")
-const ALT_TEXTURE := preload("res://art/ice_floor_alt.svg")
+const TEXTURE := preload("res://art/ice_floor.res")
+const ALT_TEXTURE := preload("res://art/ice_floor_alt.res")
 ## Beiradas, pela direção da casa vizinha sem gelo.
 const EDGES := {
-	Vector2i.UP: preload("res://art/ice_floor_edge_top.svg"),
-	Vector2i.DOWN: preload("res://art/ice_floor_edge_bottom.svg"),
-	Vector2i.LEFT: preload("res://art/ice_floor_edge_left.svg"),
-	Vector2i.RIGHT: preload("res://art/ice_floor_edge_right.svg"),
+	Vector2i.UP: preload("res://art/ice_floor_edge_top.res"),
+	Vector2i.DOWN: preload("res://art/ice_floor_edge_bottom.res"),
+	Vector2i.LEFT: preload("res://art/ice_floor_edge_left.res"),
+	Vector2i.RIGHT: preload("res://art/ice_floor_edge_right.res"),
 }
 
 ## Casas de gelo, as chaves de um dicionário de Vector2i.

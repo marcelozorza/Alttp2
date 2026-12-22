@@ -11,8 +11,8 @@ extends Obstacle
 ## sobem FLAME_RISE pixels acima da casa.
 
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/fire_wall_1.svg"),
-	preload("res://art/fire_wall_2.svg"),
+	preload("res://art/fire_wall_1.res"),
+	preload("res://art/fire_wall_2.res"),
 ]
 const FRAME_TICKS := 8
 const FLAME_RISE := 12.0

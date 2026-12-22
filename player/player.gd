@@ -66,7 +66,7 @@ const RUN_STEP_TICKS := 6
 const TIRED_STEP_TICKS := 16
 ## Gotas de suor do cansaço, alternadas a cada SWEAT_TICKS.
 const SWEAT_FRAMES: Array[Texture2D] = [
-	preload("res://art/tired_sweat_1.svg"), preload("res://art/tired_sweat_2.svg")
+	preload("res://art/tired_sweat_1.res"), preload("res://art/tired_sweat_2.res")
 ]
 const SWEAT_TICKS := 8
 ## Cor da espada travada. A granada do ugly usa a mesma cor.

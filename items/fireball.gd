@@ -8,8 +8,8 @@ extends Node2D
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
-const TEXTURE := preload("res://art/fireball.svg")
-const STRONG_TEXTURE := preload("res://art/fireball_strong.svg")
+const TEXTURE := preload("res://art/fireball.res")
+const STRONG_TEXTURE := preload("res://art/fireball_strong.res")
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0

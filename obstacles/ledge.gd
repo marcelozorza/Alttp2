@@ -16,8 +16,8 @@ extends StaticBody2D
 ## tamanho antes de adicionar a face à cena, e a altura dela é a altura do
 ## degrau.
 
-const TEXTURE := preload("res://art/ledge.svg")
-const TALL_TEXTURE := preload("res://art/tall_ledge.svg")
+const TEXTURE := preload("res://art/ledge.res")
+const TALL_TEXTURE := preload("res://art/tall_ledge.res")
 ## Sombra que a face projeta no chão de baixo. É o que faz o desnível ser lido
 ## como altura, e não como outra cor de chão.
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)

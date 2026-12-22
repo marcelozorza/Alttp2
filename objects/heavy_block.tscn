@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://objects/heavy_block.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://art/heavy_block.svg" id="2_art"]
+[ext_resource type="Texture2D" path="res://art/heavy_block.res" id="2_art"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(32, 24)

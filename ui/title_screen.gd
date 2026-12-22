@@ -55,11 +55,11 @@ func _ready() -> void:
 
 func _on_new_game() -> void:
 	Progress.start_new()
-	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
+	Flow.open(get_tree(), Flow.OVERWORLD_SCENE)
 
 
 func _on_randomized() -> void:
-	get_tree().change_scene_to_file(Flow.SEED_SCENE)
+	Flow.open(get_tree(), Flow.SEED_SCENE)
 
 
 ## O tutorial é jogado avulso, como no treino: nada é gravado.
@@ -67,10 +67,10 @@ func _on_randomized() -> void:
 ## por tema, sem perder vida (pedido de Marcelo em 2026-11-08).
 func _on_gallery() -> void:
 	RunSettings.chapter = ChapterData.GALLERY
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 
 
 ## Abre uma dungeon de teste avulsa, como a galeria: nada é gravado.
 func _on_test(number: int) -> void:
 	RunSettings.chapter = number
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)

@@ -16,7 +16,7 @@ extends SwitchDoor
 ##   cata-ventos da sala giram.
 
 ## Desenho da porta do cata-vento, a grade em verde-água.
-const PINWHEEL_TEXTURE := preload("res://art/pinwheel_door.svg")
+const PINWHEEL_TEXTURE := preload("res://art/pinwheel_door.res")
 
 const TINTS := {
 	ChapterMap.Block.SHUTTER: Color(1.0, 0.45, 0.45),
@@ -26,7 +26,7 @@ const TINTS := {
 	ChapterMap.Block.TIMED_GATE: Color(0.5, 1.0, 0.6),
 	ChapterMap.Block.EYE_DOOR: Color(0.8, 0.65, 1.0),
 }
-const EYE_MARK := preload("res://art/eye_door_mark.svg")
+const EYE_MARK := preload("res://art/eye_door_mark.res")
 ## Tipos com desenho próprio, que não recebem tom.
 const TEXTURES := {ChapterMap.Block.PINWHEEL_DOOR: PINWHEEL_TEXTURE}
 

@@ -13,14 +13,14 @@ extends StaticBody2D
 
 const SIZE := Vector2(24.0, 16.0)
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/fan_1.svg"),
-	preload("res://art/fan_2.svg"),
+	preload("res://art/fan_1.res"),
+	preload("res://art/fan_2.res"),
 ]
 const ARROWS := {
-	Vector2i.RIGHT: preload("res://art/fan_arrow_right.svg"),
-	Vector2i.LEFT: preload("res://art/fan_arrow_left.svg"),
-	Vector2i.UP: preload("res://art/fan_arrow_up.svg"),
-	Vector2i.DOWN: preload("res://art/fan_arrow_down.svg"),
+	Vector2i.RIGHT: preload("res://art/fan_arrow_right.res"),
+	Vector2i.LEFT: preload("res://art/fan_arrow_left.res"),
+	Vector2i.UP: preload("res://art/fan_arrow_up.res"),
+	Vector2i.DOWN: preload("res://art/fan_arrow_down.res"),
 }
 ## Ticks de cada quadro da hélice girando.
 const SPIN_TICKS := 3

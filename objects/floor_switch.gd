@@ -10,8 +10,8 @@ extends Area2D
 
 signal changed(pressed: bool)
 
-const TEXTURE := preload("res://art/floor_switch.svg")
-const PRESSED_TEXTURE := preload("res://art/floor_switch_pressed.svg")
+const TEXTURE := preload("res://art/floor_switch.res")
+const PRESSED_TEXTURE := preload("res://art/floor_switch_pressed.res")
 const SIZE := Vector2(24.0, 24.0)
 ## Distância, em pixels, do centro do bloco ao lugar certo para ele travar.
 const SNAP_DISTANCE := 12.0

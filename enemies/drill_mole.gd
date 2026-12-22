@@ -27,13 +27,13 @@ extends Boss
 
 enum Phase { DORMANT, DIG, TUNNEL, WARN, ERUPT, CLING, YANK, DIZZY, DEAD }
 
-const WALK := preload("res://art/drill_mole_walk.svg")
-const STEP := preload("res://art/drill_mole_step.svg")
-const WINDUP := preload("res://art/drill_mole_windup.svg")
-const CLING_ART := preload("res://art/drill_mole_cling.svg")
-const DIZZY_ART := preload("res://art/drill_mole_dizzy.svg")
-const DIG_ART := preload("res://art/drill_mole_dig.svg")
-const MOUND := preload("res://art/drill_mole_mound.svg")
+const WALK := preload("res://art/drill_mole_walk.res")
+const STEP := preload("res://art/drill_mole_step.res")
+const WINDUP := preload("res://art/drill_mole_windup.res")
+const CLING_ART := preload("res://art/drill_mole_cling.res")
+const DIZZY_ART := preload("res://art/drill_mole_dizzy.res")
+const DIG_ART := preload("res://art/drill_mole_dig.res")
+const MOUND := preload("res://art/drill_mole_mound.res")
 const LEASH_COLOR := Color("#b9824e")
 const STAR_COLOR := Color("#fff1a8")
 const ROCK_COLOR := Color("#7c7b99")

@@ -5,15 +5,15 @@ extends Obstacle
 
 ## Uma textura por tema de dungeon, com o tijolo da parede dele.
 const TEXTURES := {
-	"stone": preload("res://art/cracked_wall.svg"),
-	"castle": preload("res://art/cracked_wall_castle.svg"),
-	"ice": preload("res://art/cracked_wall_ice.svg"),
-	"moss": preload("res://art/cracked_wall_moss.svg"),
-	"kennel": preload("res://art/cracked_wall_kennel.svg"),
-	"windmill": preload("res://art/cracked_wall_windmill.svg"),
-	"sky": preload("res://art/cracked_wall_sky.svg"),
-	"keep": preload("res://art/cracked_wall_keep.svg"),
-	"mine": preload("res://art/cracked_wall_mine.svg"),
+	"stone": preload("res://art/cracked_wall.res"),
+	"castle": preload("res://art/cracked_wall_castle.res"),
+	"ice": preload("res://art/cracked_wall_ice.res"),
+	"moss": preload("res://art/cracked_wall_moss.res"),
+	"kennel": preload("res://art/cracked_wall_kennel.res"),
+	"windmill": preload("res://art/cracked_wall_windmill.res"),
+	"sky": preload("res://art/cracked_wall_sky.res"),
+	"keep": preload("res://art/cracked_wall_keep.res"),
+	"mine": preload("res://art/cracked_wall_mine.res"),
 }
 const DEBRIS_COLOR := Color(0.5, 0.47, 0.42, 1.0)
 ## Ticks em que os destroços aparecem depois da explosão.

@@ -6,8 +6,8 @@ extends IceBlock
 ## lança-chamas, a combinação da ventarola com a chama pela coleira de fusão
 ## (items/fusion.gd), derrete, com SCORCH_TIME segundos de fogo seguido.
 
-const ETERNAL_FRONT_TEXTURE := preload("res://art/eternal_ice.svg")
-const ETERNAL_TOP_TEXTURE := preload("res://art/eternal_ice_top.svg")
+const ETERNAL_FRONT_TEXTURE := preload("res://art/eternal_ice.res")
+const ETERNAL_TOP_TEXTURE := preload("res://art/eternal_ice_top.res")
 const ETERNAL_MELT_TICKS := 40
 ## Segundos de lança-chamas seguido para derreter.
 const SCORCH_TIME := 1.0

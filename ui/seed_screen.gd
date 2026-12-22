@@ -78,7 +78,7 @@ func _show_entry(typing: bool) -> void:
 
 func _on_play() -> void:
 	Progress.start_seed(maxi(_field.value, Randomizer.MIN_SEED))
-	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
+	Flow.open(get_tree(), Flow.OVERWORLD_SCENE)
 
 
 func _on_reroll() -> void:
@@ -102,4 +102,4 @@ func _on_type_cancelled() -> void:
 
 
 func _on_back() -> void:
-	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
+	Flow.open(get_tree(), Flow.TITLE_SCENE)

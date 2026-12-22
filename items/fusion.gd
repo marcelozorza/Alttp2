@@ -67,9 +67,9 @@ const FLAME_HIT_TICKS := 12
 const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
 const FLAME_FRAMES: Array[Texture2D] = [
-	preload("res://art/flame_jet_1.svg"),
-	preload("res://art/flame_jet_2.svg"),
-	preload("res://art/flame_jet_3.svg"),
+	preload("res://art/flame_jet_1.res"),
+	preload("res://art/flame_jet_2.res"),
+	preload("res://art/flame_jet_3.res"),
 ]
 const FLAME_FRAME_TICKS := 3
 const FLAME_SPACING := 18.0
@@ -84,8 +84,8 @@ const GLIDE_REACH := 12.0 * ChapterMap.TILE
 const GLIDE_LANDING_SLACK := 0.5 * ChapterMap.TILE
 const GLIDE_LIFT := 8.0
 const GLIDE_TRAIL: Array[Texture2D] = [
-	preload("res://art/glide_trail_1.svg"),
-	preload("res://art/glide_trail_2.svg"),
+	preload("res://art/glide_trail_1.res"),
+	preload("res://art/glide_trail_2.res"),
 ]
 const GLIDE_TRAIL_LENGTH := 10
 const GLIDE_TRAIL_STEP := 2

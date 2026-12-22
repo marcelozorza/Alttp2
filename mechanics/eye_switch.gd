@@ -11,8 +11,8 @@ extends StaticBody2D
 signal opened
 
 const SIZE := Vector2(22.0, 14.0)
-const CLOSED_TEXTURE := preload("res://art/eye_switch.svg")
-const OPEN_TEXTURE := preload("res://art/eye_switch_open.svg")
+const CLOSED_TEXTURE := preload("res://art/eye_switch.res")
+const OPEN_TEXTURE := preload("res://art/eye_switch_open.res")
 
 var open := false
 

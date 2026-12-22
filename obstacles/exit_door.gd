@@ -9,7 +9,7 @@ extends Node2D
 
 signal used
 
-const TEXTURE := preload("res://art/exit_door.svg")
+const TEXTURE := preload("res://art/exit_door.res")
 ## Tamanho do desenho, que cobre o trecho de parede. A origem fica no canto
 ## de cima desse trecho.
 const SIZE := Vector2(72.0, 32.0)

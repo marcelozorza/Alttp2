@@ -19,12 +19,12 @@ func _ready() -> void:
 
 func _start(chapter: int) -> void:
 	RunSettings.chapter = chapter
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 
 
 func _on_test_room() -> void:
-	get_tree().change_scene_to_file(Flow.TEST_ROOM_SCENE)
+	Flow.open(get_tree(), Flow.TEST_ROOM_SCENE)
 
 
 func _on_back() -> void:
-	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
+	Flow.open(get_tree(), Flow.TITLE_SCENE)

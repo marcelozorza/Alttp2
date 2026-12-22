@@ -10,8 +10,8 @@ extends Area2D
 ## tudo. A caixa nunca sai da sala de uma tela em que a placa está. No mundo
 ## de chegada, que não tem salas, room_pixels é o mapa inteiro.
 
-const TEXTURE := preload("res://art/message_plate.svg")
-const LIT_TEXTURE := preload("res://art/message_plate_lit.svg")
+const TEXTURE := preload("res://art/message_plate.res")
+const LIT_TEXTURE := preload("res://art/message_plate_lit.res")
 const FONT := preload("res://ui/font/giorgino.fnt")
 const FONT_SIZE := 12
 const SIZE := Vector2(26.0, 26.0)

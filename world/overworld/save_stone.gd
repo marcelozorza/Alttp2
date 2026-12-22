@@ -6,8 +6,8 @@ extends StaticBody2D
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
-const TEXTURE := preload("res://art/save_stone.svg")
-const LIT_TEXTURE := preload("res://art/save_stone_lit.svg")
+const TEXTURE := preload("res://art/save_stone.res")
+const LIT_TEXTURE := preload("res://art/save_stone_lit.res")
 const TEXTURE_OFFSET := Vector2(-16.0, -38.0)
 const SIZE := Vector2(24.0, 12.0)
 const TOUCH_MARGIN := 6.0

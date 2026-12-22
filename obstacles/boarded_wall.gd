@@ -5,15 +5,15 @@ extends CrackedWall
 ## faz tudo o que ela faz) abre a passagem.
 
 const BOARDED_TEXTURES := {
-	"stone": preload("res://art/boarded_wall.svg"),
-	"castle": preload("res://art/boarded_wall_castle.svg"),
-	"ice": preload("res://art/boarded_wall_ice.svg"),
-	"moss": preload("res://art/boarded_wall_moss.svg"),
-	"kennel": preload("res://art/boarded_wall_kennel.svg"),
-	"windmill": preload("res://art/boarded_wall_windmill.svg"),
-	"sky": preload("res://art/boarded_wall_sky.svg"),
-	"keep": preload("res://art/boarded_wall_keep.svg"),
-	"mine": preload("res://art/boarded_wall_mine.svg"),
+	"stone": preload("res://art/boarded_wall.res"),
+	"castle": preload("res://art/boarded_wall_castle.res"),
+	"ice": preload("res://art/boarded_wall_ice.res"),
+	"moss": preload("res://art/boarded_wall_moss.res"),
+	"kennel": preload("res://art/boarded_wall_kennel.res"),
+	"windmill": preload("res://art/boarded_wall_windmill.res"),
+	"sky": preload("res://art/boarded_wall_sky.res"),
+	"keep": preload("res://art/boarded_wall_keep.res"),
+	"mine": preload("res://art/boarded_wall_mine.res"),
 }
 
 

@@ -24,13 +24,13 @@ extends Node2D
 ## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo.
 
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/boomerang_1.svg"), preload("res://art/boomerang_2.svg")
+	preload("res://art/boomerang_1.res"), preload("res://art/boomerang_2.res")
 ]
 const FIRE_FRAMES: Array[Texture2D] = [
-	preload("res://art/boomerang_fire_1.svg"), preload("res://art/boomerang_fire_2.svg")
+	preload("res://art/boomerang_fire_1.res"), preload("res://art/boomerang_fire_2.res")
 ]
 const FLAME_FRAMES: Array[Texture2D] = [
-	preload("res://art/flame_1.svg"), preload("res://art/flame_2.svg")
+	preload("res://art/flame_1.res"), preload("res://art/flame_2.res")
 ]
 const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
 ## Altura do desenho acima do chão, em pixels.

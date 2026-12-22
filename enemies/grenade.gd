@@ -26,16 +26,16 @@ const BURST_TICKS := 12
 ## Ticks de cada quarto de volta do projétil desenhado.
 const ART_TURN_TICKS := 5
 const GOO_BLOB: Array[Texture2D] = [
-	preload("res://art/goo_blob_1.svg"),
-	preload("res://art/goo_blob_2.svg"),
+	preload("res://art/goo_blob_1.res"),
+	preload("res://art/goo_blob_2.res"),
 ]
 const GOO_SPLASH: Array[Texture2D] = [
-	preload("res://art/goo_splash_1.svg"),
-	preload("res://art/goo_splash_2.svg"),
-	preload("res://art/goo_splash_3.svg"),
+	preload("res://art/goo_splash_1.res"),
+	preload("res://art/goo_splash_2.res"),
+	preload("res://art/goo_splash_3.res"),
 ]
-const GOO_PUDDLE := preload("res://art/goo_puddle.svg")
-const GOO_TARGET := preload("res://art/goo_target.svg")
+const GOO_PUDDLE := preload("res://art/goo_puddle.res")
+const GOO_TARGET := preload("res://art/goo_target.res")
 ## Ticks de cada forma da bola de gosma no voo.
 const GOO_BLOB_TICKS := 6
 ## Ticks de cada quadro do respingo.
@@ -47,16 +47,16 @@ const GOO_FADE_TICKS := 30
 ## Peças da área sem a gosma: o canto da moldura (girado nos quatro cantos), o
 ## traço dos lados, os pontos do fundo e o xadrez do quadrado que cresce, os
 ## três últimos repetidos em pixel inteiro.
-const TARGET_CORNER := preload("res://art/rock_target_corner.svg")
-const TARGET_EDGE := preload("res://art/rock_target_edge.svg")
-const TARGET_DOTS := preload("res://art/rock_target_dots.svg")
-const TARGET_FILL := preload("res://art/rock_target_fill.svg")
+const TARGET_CORNER := preload("res://art/rock_target_corner.res")
+const TARGET_EDGE := preload("res://art/rock_target_edge.res")
+const TARGET_DOTS := preload("res://art/rock_target_dots.res")
+const TARGET_FILL := preload("res://art/rock_target_fill.res")
 ## Passo do traço dos lados, em pixels: a largura de TARGET_EDGE e do canto.
 const TARGET_STEP := 8
 const ROCK_BURST: Array[Texture2D] = [
-	preload("res://art/rock_burst_1.svg"),
-	preload("res://art/rock_burst_2.svg"),
-	preload("res://art/rock_burst_3.svg"),
+	preload("res://art/rock_burst_1.res"),
+	preload("res://art/rock_burst_2.res"),
+	preload("res://art/rock_burst_3.res"),
 ]
 
 ## Segundos no ar, da mão até o chão. É o tempo para sair da área.

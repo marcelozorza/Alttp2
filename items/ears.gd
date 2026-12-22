@@ -26,27 +26,27 @@ extends Node2D
 
 ## Quadros da orelha direita, do alto (EAR_UP) para baixo (EAR_DOWN).
 const EAR_FRAMES: Array[Texture2D] = [
-	preload("res://art/ears_flap_0.svg"),
-	preload("res://art/ears_flap_1.svg"),
-	preload("res://art/ears_flap_2.svg"),
-	preload("res://art/ears_flap_3.svg"),
+	preload("res://art/ears_flap_0.res"),
+	preload("res://art/ears_flap_1.res"),
+	preload("res://art/ears_flap_2.res"),
+	preload("res://art/ears_flap_3.res"),
 ]
 ## Onde a raiz da orelha fica no quadro.
 const EAR_FRAME_ROOT := Vector2(4.0, 10.0)
-const WIND_TEXTURE := preload("res://art/ears_wind.svg")
+const WIND_TEXTURE := preload("res://art/ears_wind.res")
 ## Onde a ponta do risco de vento fica no quadro dele.
 const WIND_FRAME_TIP := Vector2(3.0, 0.0)
 ## O ponto do ritmo: vazio, enchendo em três níveis, na janela, no erro e
 ## no lampejo logo depois da batida.
-const DOT_EMPTY := preload("res://art/ears_dot_empty.svg")
+const DOT_EMPTY := preload("res://art/ears_dot_empty.res")
 const DOT_FILLS: Array[Texture2D] = [
-	preload("res://art/ears_dot_fill_1.svg"),
-	preload("res://art/ears_dot_fill_2.svg"),
-	preload("res://art/ears_dot_fill_3.svg"),
+	preload("res://art/ears_dot_fill_1.res"),
+	preload("res://art/ears_dot_fill_2.res"),
+	preload("res://art/ears_dot_fill_3.res"),
 ]
-const DOT_READY := preload("res://art/ears_dot_ready.svg")
-const DOT_MISS := preload("res://art/ears_dot_miss.svg")
-const DOT_FLASH := preload("res://art/ears_dot_flash.svg")
+const DOT_READY := preload("res://art/ears_dot_ready.res")
+const DOT_MISS := preload("res://art/ears_dot_miss.res")
+const DOT_FLASH := preload("res://art/ears_dot_flash.res")
 ## Ticks em que o ponto fica vermelho depois de um erro de ritmo, e claro
 ## depois de uma batida na janela.
 const MISS_TICKS := 24

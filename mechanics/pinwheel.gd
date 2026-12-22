@@ -13,8 +13,8 @@ extends StaticBody2D
 signal spun
 
 const FRAMES: Array[Texture2D] = [
-	preload("res://art/pinwheel_1.svg"),
-	preload("res://art/pinwheel_2.svg"),
+	preload("res://art/pinwheel_1.res"),
+	preload("res://art/pinwheel_2.res"),
 ]
 ## Base sólida, só a vareta fincada no chão.
 const SIZE := Vector2(12.0, 8.0)

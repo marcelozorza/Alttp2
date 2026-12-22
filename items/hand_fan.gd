@@ -59,9 +59,9 @@ const BODY_HEIGHT := 10.0
 const SOUND_TICKS := 24
 ## Rajadas: três quadros, cada um GUST_TICKS ticks, correndo para fora.
 const GUST_FRAMES: Array[Texture2D] = [
-	preload("res://art/gust_1.svg"),
-	preload("res://art/gust_2.svg"),
-	preload("res://art/gust_3.svg"),
+	preload("res://art/gust_1.res"),
+	preload("res://art/gust_2.res"),
+	preload("res://art/gust_3.res"),
 ]
 const GUST_TICKS := 4
 const GUST_SPEED := 5.0

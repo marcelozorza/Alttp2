@@ -4,8 +4,8 @@ extends IceBlock
 ## com duas casas de fundo, para ser maior que o gelo comum à primeira vista.
 ## A chama comum só o faz tremer. Só a chama forte derrete, e demora mais.
 
-const THICK_FRONT_TEXTURE := preload("res://art/thick_ice.svg")
-const THICK_TOP_TEXTURE := preload("res://art/thick_ice_top.svg")
+const THICK_FRONT_TEXTURE := preload("res://art/thick_ice.res")
+const THICK_TOP_TEXTURE := preload("res://art/thick_ice_top.res")
 const THICK_MELT_TICKS := 30
 
 

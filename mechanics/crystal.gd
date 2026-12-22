@@ -20,10 +20,10 @@ const SIZE := Vector2(22.0, 14.0)
 const DEBOUNCE_TICKS := 10
 ## Ticks em que a gema fica clara depois de um golpe que vale.
 const FLASH_TICKS := 6
-const TEXTURE := preload("res://art/crystal.svg")
-const LIT_TEXTURE := preload("res://art/crystal_lit.svg")
-const FLASH_TEXTURE := preload("res://art/crystal_flash.svg")
-const LIT_FLASH_TEXTURE := preload("res://art/crystal_lit_flash.svg")
+const TEXTURE := preload("res://art/crystal.res")
+const LIT_TEXTURE := preload("res://art/crystal_lit.res")
+const FLASH_TEXTURE := preload("res://art/crystal_flash.res")
+const LIT_FLASH_TEXTURE := preload("res://art/crystal_lit_flash.res")
 
 ## Estado da sala, mostrado pela cor.
 var lit := false:

@@ -22,14 +22,14 @@ enum Mode { LOCKED, OPEN, DONE }
 ## aqui fica só com a abertura.
 const TEXTURES: Array[Texture2D] = [
 	null,
-	preload("res://art/world_entrance_castle.svg"),
-	preload("res://art/world_entrance_ice.svg"),
-	preload("res://art/world_entrance_ruins.svg"),
-	preload("res://art/world_entrance_kennel.svg"),
-	preload("res://art/world_entrance_windmill.svg"),
-	preload("res://art/world_entrance_sky_tower.svg"),
-	preload("res://art/world_entrance_mine.svg"),
-	preload("res://art/world_entrance_keep.svg"),
+	preload("res://art/world_entrance_castle.res"),
+	preload("res://art/world_entrance_ice.res"),
+	preload("res://art/world_entrance_ruins.res"),
+	preload("res://art/world_entrance_kennel.res"),
+	preload("res://art/world_entrance_windmill.res"),
+	preload("res://art/world_entrance_sky_tower.res"),
+	preload("res://art/world_entrance_mine.res"),
+	preload("res://art/world_entrance_keep.res"),
 ]
 ## Meio da base da abertura de cada fachada, em pixels do desenho, onde a
 ## grade fica quando a entrada está fechada.
@@ -44,8 +44,8 @@ const DOORWAYS: Array[Vector2] = [
 	Vector2(44.0, 86.0),
 	Vector2(48.0, 104.0),
 ]
-const GATE_TEXTURE := preload("res://art/gate.svg")
-const RELIC_TEXTURE := preload("res://art/relic_small.svg")
+const GATE_TEXTURE := preload("res://art/gate.res")
+const RELIC_TEXTURE := preload("res://art/relic_small.res")
 const SIZE := Vector2(64.0, 32.0)
 ## Quanto a base da fachada desce abaixo da casa da entrada.
 const ART_BELOW := 6.0

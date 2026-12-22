@@ -1,0 +1,107 @@
+class_name Stage
+extends Control
+## O palco: a cena principal do jogo, que hospeda a tela em andamento.
+##
+## O mundo é medido em 640x360 pixels lógicos e desenhado em 960x540, então
+## cada casa de 32 tem 48 pixels de arte. Esse quadro é ampliado para a
+## janela: exatamente 2 vezes em Full HD e 4 em 4K. Nos outros tamanhos, o
+## shader present.gdshader mantém os pixels com a mesma largura.
+##
+## Flow troca as telas por aqui, com uma cortina entre elas. Os testes rodam
+## as cenas direto na raiz, sem palco, e Flow cobre os dois casos.
+
+const LOGICAL := Vector2i(640, 360)
+const RENDER := Vector2i(960, 540)
+## Um quarto de pixel da tela. Sem ele, um desenho em coordenada ímpar cai
+## exatamente no meio de dois pixels e a escolha entre eles varia.
+const PIXEL_BIAS := 1.0 / 6.0
+const FIRST_SCENE := "res://ui/title_screen.tscn"
+const CURTAIN_TIME := 0.16
+
+static var current: Stage
+
+## Primeira tela a abrir. A captura de tools/shot.gd troca por outra.
+var first_scene := FIRST_SCENE
+var _path := ""
+var _switching := false
+
+@onready var _frame: SubViewportContainer = $Frame
+@onready var _viewport: SubViewport = $Frame/View
+@onready var _curtain: ColorRect = $Frame/View/CurtainLayer/Curtain
+
+
+func _ready() -> void:
+	current = self
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_viewport.process_mode = Node.PROCESS_MODE_PAUSABLE
+	_viewport.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)
+	_frame.size = RENDER
+	resized.connect(_fit)
+	_fit()
+	_replace(first_scene)
+	_raise_curtain()
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"fullscreen"):
+		toggle_fullscreen()
+		get_viewport().set_input_as_handled()
+
+
+## Tela cheia ou janela.
+static func toggle_fullscreen() -> void:
+	var full := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+	DisplayServer.window_set_mode(
+		DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN
+	)
+
+
+## A tela em andamento.
+func scene() -> Node:
+	return _viewport.get_child(_viewport.get_child_count() - 1)
+
+
+## Fecha a cortina, troca a tela e abre a cortina.
+func open(path: String) -> void:
+	if _switching:
+		return
+	_switching = true
+	get_tree().paused = true
+	var tween := create_tween()
+	tween.tween_property(_curtain, "color:a", 1.0, CURTAIN_TIME)
+	await tween.finished
+	_replace(path)
+	get_tree().paused = false
+	_switching = false
+	_raise_curtain()
+
+
+func reload() -> void:
+	open(_path)
+
+
+func _replace(path: String) -> void:
+	_path = path
+	for child: Node in _viewport.get_children():
+		if child.name != &"CurtainLayer":
+			_viewport.remove_child(child)
+			child.queue_free()
+	_viewport.add_child((load(path) as PackedScene).instantiate())
+
+
+func _raise_curtain() -> void:
+	_curtain.color.a = 1.0
+	var tween := create_tween()
+	tween.tween_property(_curtain, "color:a", 0.0, CURTAIN_TIME * 1.5)
+
+
+## Amplia o quadro ao máximo que cabe na janela, centralizado.
+func _fit() -> void:
+	var ratio := minf(size.x / RENDER.x, size.y / RENDER.y)
+	_frame.scale = Vector2.ONE * ratio
+	_frame.position = ((size - Vector2(RENDER) * ratio) / 2.0).round()
