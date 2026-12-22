@@ -24,12 +24,14 @@ extends Boss
 enum Phase { DORMANT, DIG, TUNNEL, WARN, ERUPT, CLING, YANK, DIZZY, DEAD }
 
 const MOUND := preload("res://art/mole_mound.res")
+const FURROW := preload("res://art/mole_furrow.res")
 const ROCK := preload("res://art/falling_rock.res")
-const LEASH_COLOR := Color("#b9824e")
 ## Tamanho da estaca do capacete, que a ponta da guia toca.
 const HOOK_SIZE := Vector2(30.0, 30.0)
 ## Altura do capacete acima da origem, para o desenho da guia no puxão.
 const HELMET_HEIGHT := 56.0
+## Altura do peito, de onde sai o entulho da parede em que ela se agarra.
+const CHEST_HEIGHT := 26.0
 ## Ticks da pedra caindo do teto, com a sombra crescendo.
 const ROCK_TICKS := 48
 const ROCK_RADIUS := 16.0
@@ -37,6 +39,11 @@ const ROCK_RADIUS := 16.0
 const ERUPT_RADIUS := 34.0
 ## Vezes que ela sai do chão atrás do Giorgino antes de subir na parede.
 const ERUPTIONS_PER_CYCLE := 2
+## Quanto o monte anda entre um pedaço e outro da terra que ele revira.
+const FURROW_STEP := 9.0
+## Ticks da descida que já passaram quando ela afunda do buraco em que está, e
+## não de pé no chão.
+const SUNK_TICKS := 9
 
 @export_group("Toupeira")
 ## Velocidade do monte de terra debaixo do chão, em pixels por segundo.
@@ -77,6 +84,10 @@ var _last_rock_tick := 0
 var _rocks: Array[Node] = []
 var _spot_index := 0
 var _hook: Stake
+var _furrow_spot := Vector2.INF
+var _furrows := 0
+## De onde ela se enterrou: do buraco, da parede ou de pé no chão.
+var _dug_from := Phase.DORMANT
 
 
 func _ready() -> void:
@@ -160,12 +171,19 @@ func _set_phase(phase: Phase) -> void:
 	_phase_tick = Clock.tick
 
 
-## Some debaixo do chão.
+## Some debaixo do chão, ou para dentro da parede em que está agarrada.
 func _dig() -> void:
 	Sfx.play(&"block_drag")
 	_set_solid(false)
 	_set_hook(false)
+	_dug_from = _phase
+	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8, CHEST_HEIGHT if _phase == Phase.CLING else 0.0)
 	_set_phase(Phase.DIG)
+
+
+## Joga pedaços do chão em volta dela. height é a altura de onde eles saem.
+func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0) -> void:
+	Debris.spout(self, global_position, counts, puffs, force, height)
 
 
 ## Debaixo do chão, o monte corre atrás do Giorgino. Depois de algumas saídas
@@ -177,14 +195,26 @@ func _tunnel(elapsed: int) -> void:
 	var target := _player_position()
 	var step := tunnel_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
 	global_position = _clamp_floor(global_position.move_toward(target, step))
+	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
+		_turn_soil()
 	if elapsed >= GameMath.ticks(tunnel_time):
 		Sfx.play(&"boss_windup")
 		_set_phase(Phase.WARN)
 
 
+## Deixa a terra revirada onde o monte passou.
+func _turn_soil() -> void:
+	_furrow_spot = global_position
+	_furrows += 1
+	OneShot.spawn(self, FURROW, StringName("rest_%d" % (_furrows % 3)), global_position, false)
+	if _furrows % 2 == 0:
+		_throw_dirt({&"small": 1}, 0, 0.6)
+
+
 ## Sai do chão com a broca, ferindo quem estiver perto e no chão.
 func _erupt() -> void:
 	_eruptions += 1
+	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2)
 	Sfx.play(&"boss_slam")
 	_set_phase(Phase.ERUPT)
 	_set_solid(true)
@@ -208,6 +238,7 @@ func _go_to_wall() -> void:
 	_wall_side = spot[1]
 	global_position = _wall_spot
 	_last_rock_tick = Clock.tick
+	_throw_dirt({&"mid": 5, &"small": 10}, 6, 1.0, CHEST_HEIGHT)
 	Sfx.play(&"boss_charge")
 	_set_phase(Phase.CLING)
 	_set_hook(true)
@@ -258,6 +289,7 @@ func _advance_yank(elapsed: int) -> void:
 	global_position = _yank_from.lerp(_yank_to, 1.0 - (1.0 - t) * (1.0 - t))
 	if t >= 1.0:
 		Sfx.play(&"boss_slam")
+		_throw_dirt({&"small": 8}, 6, 0.9)
 		_stun_damage = 0
 		_set_solid(true)
 		_set_phase(Phase.DIZZY)
@@ -339,26 +371,30 @@ func _sheet_now() -> SpriteSheet:
 ## A sequência de cada fase. Debaixo do chão, só o monte de terra aparece.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
-	var clip := &"walk"
+	var clip := &"idle"
 	var look := _player_position() - global_position
 	match _phase:
-		Phase.DORMANT:
-			elapsed = 0
 		Phase.DIG:
-			clip = &"dig"
-		Phase.TUNNEL, Phase.WARN:
+			clip = &"sink"
+			if _dug_from == Phase.ERUPT:
+				elapsed += SUNK_TICKS
+		Phase.TUNNEL:
 			clip = &"mound"
+		Phase.WARN:
+			clip = &"warn"
 		Phase.ERUPT:
-			clip = &"windup" if elapsed < GameMath.ticks(erupt_time) / 2 else &"dig"
+			clip = &"burst"
+			if elapsed >= core_sheet.duration(&"burst_down"):
+				clip = &"dig"
 		Phase.CLING, Phase.YANK:
 			clip = &"cling"
-			look = Vector2.DOWN
 		Phase.DIZZY:
 			clip = &"dizzy"
-			look = Vector2.DOWN
 	var warning := _phase == Phase.WARN and posmod(elapsed, 8) < 4
 	_art.dizzy = _phase == Phase.DIZZY
 	_art.bar_shown = _sheet_now() == core_sheet
+	# Da parede, ela some para dentro da poeira.
+	_art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
 	_show(clip, look, elapsed, Hit.NO_FLASH, warning)
 
 
@@ -367,4 +403,4 @@ func _draw() -> void:
 	var player := _player()
 	if _phase == Phase.YANK and player:
 		var hand := player.global_position + Leash.HAND - global_position
-		draw_line(hand, Vector2(0.0, -HELMET_HEIGHT), LEASH_COLOR, 2.0)
+		Leash.draw_strap(self, hand, Vector2(0.0, -HELMET_HEIGHT))

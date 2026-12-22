@@ -4,7 +4,8 @@ import math
 
 import numpy as np
 
-from .. import fx, ground, palette
+from .. import fx, ground, palette, sdf
+from ..models.debris import chunk
 from ..sheet import Sheet, Still
 
 FLAMES = 8
@@ -131,25 +132,6 @@ def _death_puff(t):
     return out
 
 
-def _stones(size, t, seed, ramp, count, reach, big, up, floor):
-    """Pedras que saltam e caem num arco, com contorno."""
-    items = []
-    for i, (a, b, c, d) in enumerate(fx.scatter(count, seed)):
-        angle = (i + a * 0.8) / count * math.tau
-        far = reach * t * (0.5 + 0.6 * b)
-        height = up * 4 * t * (1 - t) * (0.5 + 0.8 * d)
-        r = big * (0.6 + 0.6 * c) * (1.0 if t < 0.75 else (1 - t) * 4)
-        items.append((size[0] / 2 + math.cos(angle) * far, floor + math.sin(angle) * far * 0.5 - height, r, ramp, 0.2, 0.95))
-    items.sort(key=lambda i: i[1])
-    return fx.blobs(*size, items, palette.INK)
-
-
-def _rock_burst(t):
-    size = (84, 72)
-    dust = fx.puff(size, 0.12 + 0.88 * t, 8, "dirt", 9, 0.80, 0.34, 0.25, 1.05, flat=0.42, rise=0.1, center=(42, 50))
-    return fx.over(dust, _stones(size, t, 3, "slate", 7, 34, 6.0, 26, 48))
-
-
 def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     """Clarão branco, bola de fogo que esfria de fora para dentro e fumaça que
     sobe e se desfaz. O raio do fogo é o do dano, 78 pixels no
@@ -190,29 +172,48 @@ def _star(t):
     return render(m, (21, 21), (10, 16), yaw=-50 + 100 * t, pitch=0.0)
 
 
-def _falling_rock():
-    from ..sdf import Material, Model, render
-
-    m = Model()
-    stone = Material("slate", shift=0.02, gloss=0.1)
-    for at, size in (((0, 11, 0), (12, 10, 11)), ((-6, 8, 4), (7, 7, 7)), ((7, 13, 2), (7, 7, 7)), ((2, 6, 6), (8, 6, 6))):
-        m.ball(at, size, stone, blend=1.0)
-    return render(m, (36, 36), (18, 30), yaw=18)
+FLOOR = sdf.Material("keep_floor", shift=0.10)
 
 
-def _falling_blade():
-    from ..sdf import Material, Model, render
+def _falling_blade(tilt=0.0, depth=0.0):
+    """Lâmina de ponta para baixo. Fincada, a ponta some no chão quebrado."""
+    m = sdf.Model()
+    m.hole = 0.0 if depth else None
+    steel = sdf.Material("steel", gloss=0.8, shift=0.06)
+    gold = sdf.Material("gold", gloss=0.6)
+    with m.push((0, -depth, 0), (0, 0, tilt)):
+        m.box((0, 24, 0), (4.4, 21, 1.5), steel, round=1.0)
+        m.limb((0, 6, 0), (0, 0, 0), 3.0, 0.4, steel)
+        m.box((0, 24, 1.4), (0.8, 20, 0.7), sdf.Material("steel", shift=-0.22))
+        m.box((0, 46, 0), (12, 2.2, 2.4), gold, round=1.6)
+        m.limb((0, 48, 0), (0, 58, 0), 2.2, 2.2, sdf.Material("red", shift=-0.1))
+        m.ball((0, 61, 0), 3.4, gold)
+    if depth:
+        for x, z, size, turn in ((-7, 3, 3.6, 20), (6, 4, 4.4, -35), (1, 7, 3.0, 50), (-3, -4, 3.4, 70), (9, -2, 2.6, 10)):
+            m.box((x, 0.4, z), (size, size * 0.6, size * 0.8), FLOOR, rot=(turn / 2, turn, -turn / 3), round=0.6)
+    return m
 
-    m = Model()
-    steel = Material("steel", gloss=0.8, shift=0.06)
-    gold = Material("gold", gloss=0.6)
-    m.box((0, 24, 0), (4.4, 21, 1.5), steel, round=1.0)
-    m.limb((0, 6, 0), (0, 0, 0), 3.0, 0.4, steel)
-    m.box((0, 24, 1.4), (0.8, 20, 0.7), Material("steel", shift=-0.22))
-    m.box((0, 46, 0), (12, 2.2, 2.4), gold, round=1.6)
-    m.limb((0, 48, 0), (0, 58, 0), 2.2, 2.2, Material("red", shift=-0.1))
-    m.ball((0, 61, 0), 3.4, gold)
-    return render(m, (36, 75), (18, 70), pitch=0.12)
+
+def _falling():
+    """O que cai do teto: a pedra que gira e a lâmina que finca."""
+    rock = Sheet("falling_rock", (60, 60), (30, 30), trim=True)
+    rock.clip("fall", [lambda i=i: chunk("rock", "mine_wall", 13.0, 12, i / 8) for i in range(8)], 2)
+    blade = Sheet("falling_blade", (54, 90), (27, 78), trim=True)
+    blade.clip("fall", [_falling_blade])
+    blade.clip("stuck", [lambda a=a: _falling_blade(a, 13.0) for a in (9, -7, 5, -4, 2, -1, 0)], 2, loop=False)
+    return [rock, blade]
+
+
+def _fall_aim(t):
+    """Alvo do que cai do teto: o anel tracejado gira, e o miolo enche até a
+    beira na hora da batida."""
+    size, flat = (54, 45), 0.80
+    out = fx.disc(*size, 22, "#9e2439", flat=flat, alpha=70)
+    out = fx.over(out, fx.disc(*size, 22 * t, "#9e2439", flat=flat, alpha=130))
+    if t > 0.1:
+        out = fx.over(out, fx.ring(*size, 22 * t, 2.2, "#ffae86", flat, alpha=170))
+    out = fx.over(out, fx.ring(*size, 23, 5.6, palette.INK, flat, 6, t, 0.72))
+    return fx.over(out, fx.ring(*size, 23, 3.0, "#f27057", flat, 6, t - 0.02, 0.66))
 
 
 def _dive_target(t):
@@ -254,14 +255,13 @@ def items():
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
         _once("death_puff", (78, 78), _death_puff, 9, 3, "puff"),
-        _once("rock_burst", (84, 72), _rock_burst, 7, 3, "burst", (42, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).clip("spin", [lambda i=i: _star(i / 6) for i in range(6)], 4),
         Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
-        Still("falling_rock", _falling_rock),
-        Still("falling_blade", _falling_blade),
+        *_falling(),
+        _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
         Sheet("sweat", (48, 24), loose=True).clip("drip", [lambda i=i: _sweat(i / 6) for i in range(6)], 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
     ]

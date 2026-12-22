@@ -379,7 +379,10 @@ def _spiral(hot):
 
 
 DRILL, HOT_DRILL = _spiral(False), _spiral(True)
-DIRT = Material("mine_wall", shift=0.10)
+DIRT = Material("mine_wall", shift=0.12, contrast=1.1)
+CRUST = Material("mine_floor", shift=0.16, contrast=1.1)
+# Raio do buraco por onde ela entra e sai.
+HOLE = 31.0
 
 
 def _drill(m, at, rot, length, hot, spin):
@@ -388,57 +391,109 @@ def _drill(m, at, rot, length, hot, spin):
         m.ring((0, 0.6, 0), 6.2, 1.8, GOLD)
 
 
+def _slab(m, size, material, rng):
+    """Placa de chão quebrada: duas caixas tortas, uma encaixada na outra."""
+    m.box((0, 0, 0), (size, size * 0.34, size * 0.78), material, rot=(0, rng.uniform(-30, 30), 0), round=size * 0.12)
+    at = (size * rng.uniform(-0.4, 0.4), size * 0.06, size * rng.uniform(-0.3, 0.3))
+    m.box(at, (size * 0.66, size * 0.36, size * 0.70), material, rot=(0, rng.uniform(20, 70), 0), round=size * 0.12)
+
+
+def _rim(m, rise, seed=5):
+    """A beira do buraco: placas erguidas para fora, com terra entre elas."""
+    rng = np.random.default_rng(seed)
+    for i in range(12):
+        a = (i + rng.uniform(-0.25, 0.25)) / 12 * TAU
+        far, size = HOLE + rng.uniform(3.0, 6.5), rng.uniform(6.0, 9.0)
+        with m.push((math.sin(a) * far, -9.0 + rise * rng.uniform(9.5, 12.5), math.cos(a) * far), (0, math.degrees(a), 0)):
+            with m.push(rot=(-rng.uniform(16, 44) * rise, 0, rng.uniform(-14, 14))):
+                _slab(m, size, CRUST if i % 3 else DIRT, rng)
+        a += rng.uniform(0.2, 0.3)
+        far = HOLE + rng.uniform(4.0, 13.0)
+        m.ball((math.sin(a) * far, -4.0 + rise * 4.6, math.cos(a) * far), rng.uniform(2.4, 4.4), DIRT)
+
+
+def _pit(m, rise):
+    """O buraco: a parede de terra do fundo e o escuro lá embaixo."""
+    m.hole = HOLE * 1.24
+    m.ring((0, -8.0, 0), HOLE + 5.0, 8.0, DIRT)
+    m.cylinder((0, -15.0, 0), HOLE + 3.0, 1.0, PIT)
+    _rim(m, rise)
+
+
+def _heap(m, wide, high, t, seed=9):
+    """Monte de terra que ferve: as placas nascem no alto, escorregam pelo
+    lado e somem no chão. O fim emenda no começo."""
+    rng = np.random.default_rng(seed)
+    deep = wide * 0.80
+    m.ball((0, 0, 0), (wide * 0.92, high * 0.92, deep * 0.92), DIRT)
+    columns, rows = 11, 3
+    for column in range(columns):
+        turn = (column + rng.uniform(-0.2, 0.2)) / columns * TAU
+        phase, size, twist, shape = rng.uniform(0, 1), rng.uniform(7.0, 10.0), rng.uniform(-14, 14), rng.integers(1000)
+        for row in range(rows):
+            # Cada placa anda até o lugar da seguinte, que é igual a ela.
+            along = (row + (phase + t) % 1.0) / rows
+            slope = math.radians(12 + 92 * along)
+            at = (wide * math.sin(slope) * math.sin(turn), high * math.cos(slope), deep * math.sin(slope) * math.cos(turn))
+            with m.push(at, (math.degrees(slope), math.degrees(turn), 0)), m.push(rot=(twist, twist * 3, twist)):
+                _slab(m, size * min(1.0, along * 5.0), CRUST if column % 3 else DIRT, np.random.default_rng(shape))
+
+
 def mole(clip, t):
-    """Toupeira de capacete com broca no focinho."""
+    """Toupeira de capacete com broca no focinho. Entra e sai do chão girando,
+    como a broca: burst sobe do buraco, dig espera meio enterrada e sink desce
+    até sumir."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.24)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    lean, roll, mood, hot, drop = 4.0, 0.0, "glare", False, 0.0
+    lean, roll, mood, hot, depth, spin, look = 4.0, 0.0, "glare", False, 0.0, 0.0, 0.0
     left, right = (-27.0, 20.0, 12.0), (27.0, 20.0, 12.0)
-    if clip == "walk":
-        left, right, roll = (-27.0, 21.0, 12.0 - sway * 8), (27.0, 21.0, 12.0 + sway * 8), sway * 4.0
-    elif clip in ("windup", "cling"):
-        left, right, lean, hot = (-29.0, 69.0 + wave * 2, 10.0), (29.0, 69.0 + wave * 2, 10.0), -10.0, clip == "windup"
+    if clip == "idle":
+        left, right = (-27.0, 20.0 + wave, 12.0), (27.0, 20.0 + wave, 12.0)
+    elif clip == "cling":
+        left, right, lean = (-29.0, 69.0 + wave * 2, 10.0), (29.0, 69.0 + wave * 2, 10.0), -10.0
+    elif clip == "burst":
+        reach = np.interp(t, (0, 0.5, 1), (8, 34, 27))
+        left, right, lean, hot = (-reach, 76.0, 4.0), (reach, 76.0, 4.0), -10.0, True
+        depth = np.interp(t, (0, 0.34, 0.6, 1), (58, 8, -13, 26))
+        spin, look = 300.0 * max(0.0, 1 - t / 0.5), -74.0 * max(0.0, 1 - max(0.0, t - 0.4) / 0.4)
     elif clip == "dig":
-        left, right, lean, drop = (-26.0, 50.0 + wave * 4, 14.0), (26.0, 50.0 - wave * 4, 14.0), 0.0, 26.0
+        left, right, lean, depth = (-26.0, 74.0 + wave * 5, 14.0), (26.0, 74.0 - wave * 5, 14.0), 0.0, 26.0
+    elif clip == "sink":
+        reach = np.interp(t, (0, 0.5, 1), (27, 24, 6))
+        left, right, lean = (-reach, 76.0, 4.0), (reach, 76.0, 4.0), 6.0
+        depth, spin = np.interp(t, (0, 0.2, 1), (0, 14, 92)), np.interp(t, (0, 1 / 3, 1), (0, 360, 720))
     elif clip == "dizzy":
-        left, right, lean, roll, mood, drop = (-25.0, 9.0, 16.0), (25.0, 9.0, 16.0), 14.0, 8.0 + wave * 5, "dizzy", 9.0
-    if clip == "mound":
-        for i in range(9):
-            a = i / 9 * TAU
-            m.ball((math.cos(a) * 17.0, 2.0, math.sin(a) * 9.0), (6.0, 4.0 + math.sin(turn + i) * 1.0, 5.0), DIRT)
-        m.ball((0, 3.0, 0), (15.0, 7.0 + wave * 0.8, 9.0), DIRT, blend=4)
-        m.ball((-3.0, 9.0, 3.0), (3.4, 2.6, 3.0), DIRT)
-        m.ball((6.0, 7.6, 4.0), (2.8, 2.2, 2.6), DIRT)
-        m.pop()
-        return m
-    if clip == "dig":
-        for i in range(12):
-            a = i / 12 * TAU
-            m.ball((math.cos(a) * 36.0, 2.6, 2.0 + math.sin(a) * 26.0), (8.0, 5.0 + (i % 3), 6.0), DIRT)
-        m.cylinder((0, 0.6, 2.0), 33.0, 0.8, PIT)
-    elif clip == "dizzy":
+        left, right, lean, roll, mood, depth = (-25.0, 18.0, 16.0), (25.0, 18.0, 16.0), 14.0, 8.0 + wave * 5, "dizzy", 9.0
+    if clip in ("burst", "dig", "sink"):
+        _pit(m, 1.0 if clip == "dig" else np.interp(t, (0, 0.3), (0.6, 1.0)))
+        if clip == "sink" and t > 0.55:
+            _heap(m, 30.0, 17.0 * (t - 0.55) / 0.45, 0.0)
+    with m.push((0, -depth, 0), (0, spin, 0)):
+        _mole_body(m, clip, (left, right), (lean, roll, look), mood, hot, t)
+    m.pop()
+    return m
+
+
+def _mole_body(m, clip, hands, lean, mood, hot, t):
+    lean, roll, look = lean
+    if clip == "dizzy":
         for side in (-1, 1):
-            m.limb((side * 13.0, 9.0, 6.0), (side * 18.0, 6.0, 20.0), 7.0, 5.4, MOLE, blend=2)
-            m.ball((side * 18.0, 8.0, 25.0), (5.6, 7.4, 3.6), MOLE_SKIN)
+            m.limb((side * 13.0, 18.0, 6.0), (side * 18.0, 15.0, 20.0), 7.0, 5.4, MOLE, blend=2)
+            m.ball((side * 18.0, 17.0, 25.0), (5.6, 7.4, 3.6), MOLE_SKIN)
     else:
         up = 9.0 if clip == "cling" else 0.0
-        for side, z, high in ((-1, lz, ll), (1, rz, rl)):
-            m.limb((side * 11.0, 14.0, 0), (side * 13.0, 6.0 + high - up * 0.4, z), 7.4, 5.6, MOLE, blend=2)
-            m.ball((side * 13.4, 3.4 + high - up * 0.4, z + 5.0), (7.0, 3.4, 9.0), MOLE_SKIN)
+        for side in (-1, 1):
+            m.limb((side * 11.0, 14.0, 0), (side * 13.0, 6.0 - up * 0.4, 0), 7.4, 5.6, MOLE, blend=2)
+            m.ball((side * 13.4, 3.4 - up * 0.4, 5.0), (7.0, 3.4, 9.0), MOLE_SKIN)
             for k in (-1, 0, 1):
-                m.limb((side * 13.4 + k * 4.0, 3.0 + high - up * 0.4, z + 12.0), (side * 13.4 + k * 4.6, 1.6 + high - up * 0.4, z + 16.0), 1.6, 0.5, CLAW)
-    with m.push((0, 16.0 - drop + bounce * 1.6, 0), (lean, 0, roll)):
-        if clip == "dig":
-            # Só o que está para fora do buraco.
-            m.cylinder((0, 21.0, 0), 20.0, 10.0, MOLE, top=17.0, round=2.0)
-        else:
-            m.ball((0, 11.0, 0), (24.0, 22.0, 19.0), MOLE)
-            m.ball((0, 9.0, 11.0), (14.0, 14.0, 10.0), MOLE_BELLY, blend=2)
+                m.limb((side * 13.4 + k * 4.0, 3.0 - up * 0.4, 12.0), (side * 13.4 + k * 4.6, 1.6 - up * 0.4, 16.0), 1.6, 0.5, CLAW)
+    with m.push((0, 16.0, 0), (lean, 0, roll)):
+        m.ball((0, 11.0, 0), (24.0, 22.0, 19.0), MOLE)
+        m.ball((0, 9.0, 11.0), (14.0, 14.0, 10.0), MOLE_BELLY, blend=2)
         m.ball((0, 30.0, 1.0), (17.0, 15.0, 14.6), MOLE, blend=8)
-        for hand, side in ((left, -1), (right, 1)):
-            local = np.array(hand, float) - np.array([0, 16.0 - drop, 0])
+        for hand, side in zip(hands, (-1, 1)):
+            local = np.array(hand, float) - np.array([0, 16.0, 0])
             end = arm(m, (side * 17.0, 25.0, 1.0), local, 17.0, 16.0, 7.8, MOLE, (side * 1.0, -0.6, -0.4), r2=5.0)
             # Mão de pá: palma chata, quatro dedos e uma garra em cada um.
             way = 1.0 if hand[1] > 40 else -0.8
@@ -447,7 +502,7 @@ def mole(clip, t):
                 tip = end + np.array([k * 5.4, way * (8.6 - abs(k) * 1.4), 4.4])
                 m.limb(end + np.array([k * 4.0, 0, 3.4]), tip, 2.9, 2.7, MOLE_SKIN, blend=0.7)
                 m.limb(tip + np.array([0, way * 1.4, 0.6]), tip + np.array([k * 0.9, way * 9.0, 2.4]), 2.1, 0.5, CLAW)
-        with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0, 0, 0)):
+        with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0 + look, 0, 0)):
             m.ball((0, -1.0, 2.0), (16.0, 12.4, 13.0), MOLE, blend=4)
             m.ball((0, -5.0, 12.4), (8.6, 6.2, 6.6), MOLE_SKIN, blend=1)
             _drill(m, (0, -6.0, 17.0), (116 if clip != "dizzy" else 130, 0, 0), 25.0, hot, t * 360.0)
@@ -465,6 +520,34 @@ def mole(clip, t):
                 m.limb((0, 13.6, -12.0), (0, 14.4, 7.0), 2.6, 2.6, HELMET, blend=2)
                 m.cylinder((0, 7.0, 14.0), 5.4, 2.6, IRON, rot=(84, 0, 0), round=0.8)
                 m.cylinder((0, 7.2, 16.4), 3.9, 1.0, LAMP, rot=(84, 0, 0))
+
+
+def mound(clip, t):
+    """O monte que corre debaixo do chão, com a ponta da broca de fora. No
+    aviso, ele incha e a broca sobe em brasa."""
+    m = figure(1.24)
+    m.hole = 0.0
+    warn = clip == "warn"
+    swell = math.sin(t * TAU) * 0.8 if warn else 0.0
+    high = (19.0 if warn else 15.0) + swell
+    _heap(m, 29.0 if warn else 27.0, high, t)
+    _drill(m, (0, high - (4.0 if warn else 9.0), 0), (-8, 0, 0), 25.0, warn, t * 144.0)
+    m.pop()
+    return m
+
+
+def furrow(seed, t):
+    """Terra revirada por onde o monte passou, que afunda até sumir."""
+    rng = np.random.default_rng(seed)
+    m = figure(1.24)
+    m.hole = 0.0
+    for i in range(10):
+        a, far = i * 2.4, math.sqrt((i + 0.5) / 10)
+        size = rng.uniform(3.2, 6.0)
+        # O que está na beira afunda primeiro.
+        low = size * (0.35 - 1.5 * max(0.0, t * 1.5 - 0.5 * (1 - far)))
+        with m.push((math.cos(a) * far * 17.0, low, math.sin(a) * far * 12.0), tuple(rng.uniform(-24, 24, 3))):
+            _slab(m, size, CRUST if i % 3 else DIRT, rng)
     m.pop()
     return m
 

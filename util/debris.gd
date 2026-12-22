@@ -1,9 +1,12 @@
 class_name Debris
 extends Node2D
-## Pedaços de uma parede que uma explosão abriu: voam para longe do estouro,
-## giram, quicam e param no chão, e a poeira sobe e se desfaz. É só desenho, sem
-## efeito no jogo. Fica dentro da parede, e não nos efeitos do chão, para o
-## entulho não sumir quando o jogador atravessa a passagem e a sala troca.
+## Pedaços que voam, giram, quicam e param no chão, com a poeira que sobe e se
+## desfaz. É só desenho, sem efeito no jogo.
+##
+## Os de uma parede que uma explosão abriu (burst) ficam dentro dela, e não nos
+## efeitos do chão, para o entulho não sumir quando o jogador atravessa a
+## passagem e a sala troca. Os que um golpe arranca do piso (spout) somem pouco
+## depois de parar.
 ##
 ## O pedaço no chão fica por baixo dos personagens. No ar, por cima deles e da
 ## bola de fogo. A poeira fica entre os personagens e a bola de fogo.
@@ -30,10 +33,18 @@ const CRUMBS := 3
 const PUFFS := 3
 ## Até onde os pedaços vão, contado da borda da parede, em pixels.
 const REACH := 48.0
+## Ticks que um pedaço solto fica parado antes de encolher e antes de sumir.
+const SHRINK_TICKS := 40
+const LINGER_TICKS := 70
 
 var _sheet: SpriteSheet
-## Área por onde os pedaços podem passar: a passagem e um pouco além dela.
+## Área por onde os pedaços podem passar: a passagem e um pouco além dela. Sem
+## área, eles vão para qualquer lado.
 var _bounds := Rect2()
+## Mapa em que os pedaços soltos caem: o que passa da beira some no buraco.
+var _map: ChapterMap
+var _passing := false
+var _veil := true
 var _pieces: Array[Piece] = []
 var _puffs: Array[Puff] = []
 var _dust: Node2D
@@ -53,6 +64,9 @@ class Piece:
 	var spin := 0.0
 	var crumbles := false
 	var resting := false
+	## Ticks parado no chão, só dos soltos.
+	var still := 0
+	var gone := false
 
 
 ## Uma nuvem de poeira, que nasce no tick born.
@@ -81,8 +95,43 @@ static func burst(wall: Node2D, sheet: SpriteSheet, size: Vector2, push: Vector2
 	wall.add_child(debris)
 
 
+## Joga pedaços do piso da sala, na camada dos efeitos do chão, de um ponto para
+## todo lado. counts diz quantos de cada tamanho, puffs, quantas nuvens de
+## poeira, e force, a força do estouro. height é a altura de onde eles saem,
+## quando o estouro é numa parede. Com veil, a poeira cobre quem está ali. Sem,
+## ela sobe por trás.
+static func spout(
+	near: Node2D,
+	at: Vector2,
+	counts: Dictionary,
+	puffs: int,
+	force := 1.0,
+	height := 0.0,
+	veil := true
+) -> void:
+	var debris := Debris.new()
+	debris._passing = true
+	debris._veil = veil
+	var theme := DungeonTheme.stone()
+	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
+	if chapter:
+		debris._map = chapter.map
+		theme = chapter.theme_of(ChapterMap.cell_of(at))
+	debris._sheet = theme.breach
+	for clip: StringName in counts:
+		for i: int in counts[clip]:
+			debris._toss(clip, force, height)
+	for i: int in puffs:
+		var way := Vector2.from_angle(TAU * (i + randf()) / puffs) * Vector2(1.0, 0.6)
+		var from := way * 16.0 * force - Vector2(0.0, height)
+		debris._add_puff(from, way * randf_range(0.3, 0.8) * force, 0)
+	var layer := near.get_tree().get_first_node_in_group("floor_effects")
+	(layer if layer else near.get_parent()).add_child(debris)
+	debris.global_position = at
+
+
 func _ready() -> void:
-	_dust = _layer(DUST_LAYER, _draw_dust)
+	_dust = _layer(DUST_LAYER if _veil else 0, _draw_dust)
 	_air = _layer(AIR_LAYER, _draw_air)
 
 
@@ -108,6 +157,17 @@ func _throw(clip: StringName, size: Vector2, push: Vector2) -> void:
 	_pieces.append(piece)
 
 
+## Joga um pedaço solto da origem.
+func _toss(clip: StringName, force: float, height: float) -> void:
+	var piece := _piece(clip)
+	var way := Vector2.from_angle(randf() * TAU) * Vector2(1.0, 0.6)
+	piece.at = way * randf_range(2.0, 20.0) * force
+	piece.speed = way * randf_range(0.6, 2.8) * force
+	piece.height = randf_range(0.0, 2.0) * height
+	piece.rise = randf_range(1.8, 4.6) * force
+	_pieces.append(piece)
+
+
 func _piece(clip: StringName) -> Piece:
 	var data: PackedInt32Array = _sheet.clips[clip]
 	var piece := Piece.new()
@@ -120,13 +180,19 @@ func _piece(clip: StringName) -> Piece:
 ## As primeiras nuvens cobrem a parede na hora em que ela some, e as outras
 ## saem um pouco depois, mais longe.
 func _puff(size: Vector2, push: Vector2, order: int) -> void:
-	var puff := Puff.new()
 	var late := order % PUFFS
+	var at := Vector2(randf(), randf()) * size + push * 9.0 * late
+	var way := push if randf() < 0.65 else -push
+	_add_puff(at, way * randf_range(0.1, 0.6), late * 4)
+
+
+func _add_puff(at: Vector2, speed: Vector2, late: int) -> void:
+	var puff := Puff.new()
 	puff.clip = &"dust_0" if randf() < 0.5 else &"dust_1"
 	puff.flipped = randf() < 0.5
-	puff.at = Vector2(randf(), randf()) * size + push * 9.0 * late
-	puff.speed = (push if randf() < 0.65 else -push) * randf_range(0.1, 0.6)
-	puff.born = Clock.tick + late * 4
+	puff.at = at
+	puff.speed = speed
+	puff.born = Clock.tick + late
 	_puffs.append(puff)
 
 
@@ -134,15 +200,24 @@ func _physics_process(_delta: float) -> void:
 	var moving := false
 	# Pelo número: o pedaço grande que cai acrescenta outros à lista.
 	for i: int in _pieces.size():
-		if not _pieces[i].resting:
-			moving = true
-			_move(_pieces[i])
+		var piece := _pieces[i]
+		if not piece.resting:
+			_move(piece)
+		elif _passing:
+			_fade(piece)
+		else:
+			continue
+		moving = true
 	for puff: Puff in _puffs:
 		puff.at += puff.speed
-	var hazy := _puffs.any(
+	_puffs = _puffs.filter(
 		func(puff: Puff) -> bool: return Clock.tick - puff.born < _sheet.duration(puff.clip)
 	)
-	if not moving and not hazy:
+	if _passing:
+		_pieces = _pieces.filter(func(piece: Piece) -> bool: return not piece.gone)
+	if not moving and _puffs.is_empty():
+		if _passing:
+			queue_free()
 		# Só resta o entulho parado no chão.
 		set_physics_process(false)
 	queue_redraw()
@@ -156,22 +231,36 @@ func _move(piece: Piece) -> void:
 	piece.turn += piece.spin
 	piece.at += piece.speed
 	piece.speed *= AIR_DRAG
-	# A beira da passagem devolve o pedaço, que não atravessa a parede vizinha.
-	var inside := piece.at.clamp(_bounds.position, _bounds.end)
-	if inside.x != piece.at.x:
-		piece.speed.x *= -0.4
-	if inside.y != piece.at.y:
-		piece.speed.y *= -0.4
-	piece.at = inside
+	if _bounds.has_area():
+		_keep_inside(piece)
 	if piece.height > 0.0:
 		return
 	piece.height = 0.0
+	piece.gone = _map and not _map.is_firm(ChapterMap.cell_of(global_position + piece.at))
 	if piece.crumbles:
 		_crumble(piece)
 	piece.resting = piece.rise > -REST_SPEED
 	piece.rise *= -BOUNCE
 	piece.speed *= DRAG
 	piece.spin *= DRAG
+
+
+## A beira da passagem devolve o pedaço, que não atravessa a parede vizinha.
+func _keep_inside(piece: Piece) -> void:
+	var inside := piece.at.clamp(_bounds.position, _bounds.end)
+	if inside.x != piece.at.x:
+		piece.speed.x *= -0.4
+	if inside.y != piece.at.y:
+		piece.speed.y *= -0.4
+	piece.at = inside
+
+
+## O pedaço solto encolhe e depois some.
+func _fade(piece: Piece) -> void:
+	piece.still += 1
+	if piece.still == SHRINK_TICKS:
+		piece.first = _piece(&"small").first
+	piece.gone = piece.still >= LINGER_TICKS
 
 
 ## O pedaço grande se parte ao bater no chão, e sobra só entulho miúdo.
@@ -213,6 +302,6 @@ func _draw_piece(canvas: Node2D, piece: Piece) -> void:
 func _draw_dust() -> void:
 	for puff: Puff in _puffs:
 		var age := Clock.tick - puff.born
-		if age >= 0 and age < _sheet.duration(puff.clip):
+		if age >= 0:
 			var frame := _sheet.frame(puff.clip, age)
 			_sheet.draw(_dust, frame, ArtTexture.pixel(puff.at), puff.flipped)

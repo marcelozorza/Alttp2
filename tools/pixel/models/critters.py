@@ -384,6 +384,10 @@ MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
 TAIL_WAY = np.array([0.55, 0.0, -0.83])
 
 
+FLESH = Material("bone", shift=0.26, contrast=0.6)
+HOLLOW = Material("bone", shift=0.02, contrast=0.6)
+
+
 def coconut(m, at=(0, 0, 0), turn=0.0):
     """O mesmo coco na mão do macaco e no ar. turn de 0 a 1 dá uma volta."""
     with m.push(at, (0, 0, -360 * turn), 1.25):
@@ -391,6 +395,28 @@ def coconut(m, at=(0, 0, 0), turn=0.0):
         m.limb((0, 6.4, 0), (1.4, 9.4, 0), 1.6, 0.8, TUFT)
         for x, y in ((-2.6, -1.4), (2.6, -1.4), (0, 2.4)):
             m.stamp((x, y, 7.4), ["kk", "kk"], {"k": "#120d18"}, depth=9)
+
+
+def coconut_burst(t):
+    """O coco racha no chão: as metades rolam uma para cada lado, com lascas da
+    casca. t vai de 0 a 1, e no fim tudo encolhe."""
+    m = figure(1.2 * (1 - 0.85 * max(0.0, (t - 0.72) / 0.28)))
+    m.hole = 0.0
+    run = 1 - (1 - t) ** 2
+    hop = 17.0 * abs(math.sin(min(1.0, t * 1.6) * math.pi)) if t < 0.63 else 5.0 * math.sin((t - 0.63) / 0.37 * math.pi)
+    for i, side in enumerate((-1, 1)):
+        with m.push((side * (4.0 + 15.0 * run), 4.0 + hop * (1.0 - 0.3 * i), i * 6.0 - 2.0), (0, 30 * side, side * (90 - 440 * run))):
+            m.cylinder((0, -1.6, 0), 4.4, 4.0, HUSK, top=8.0, round=2.4)
+            m.cylinder((0, 2.4, 0), 6.9, 0.6, FLESH)
+            m.cylinder((0, 2.9, 0), 4.6, 0.4, HOLLOW)
+    rng = np.random.default_rng(3)
+    for i in range(7):
+        a, far, high = i * 2.4 + 0.5, (6.0 + rng.uniform(8, 22) * run), rng.uniform(12, 26) * 4 * t * (1 - t)
+        with m.push((math.cos(a) * far, 1.0 + high, math.sin(a) * far * 0.8), tuple(rng.uniform(-360, 360, 3) * run)):
+            m.box((0, 0, 0), (3.0, 0.9, 2.0), HUSK, round=0.5)
+            m.box((0, 0.9, 0), (2.4, 0.5, 1.5), FLESH, round=0.3)
+    m.pop()
+    return m
 
 
 def monkey(clip, t):

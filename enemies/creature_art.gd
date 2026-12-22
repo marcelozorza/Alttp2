@@ -16,8 +16,8 @@ const BAR_EDGE := 4.0 / 3.0
 const BAR_LINE := Color("#1b1626")
 const BAR_EMPTY := Color("#4a3f56")
 const BAR_LOST := Color("#fff1c4")
-## Quanto a barra anda por tick até o lugar novo, e quanto da vida perdida ela
-## apaga por tick.
+## Quanto a barra anda por tick quando a pose muda de altura, e quanto da vida
+## perdida ela apaga por tick.
 const BAR_SPEED := 2.5
 const BAR_DRAIN := 0.012
 ## Ticks de uma volta das estrelas de tonto, e o tamanho da volta.
@@ -50,7 +50,8 @@ var _clip := &""
 var _index := 0
 var _flipped := false
 var _drawn_life := 1.0
-var _bar_top := 0.0
+## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
+var _head := 0.0
 var _placed := false
 var _body := Sprite2D.new()
 var _top := Node2D.new()
@@ -119,11 +120,12 @@ func _resting_clip(look: Vector2) -> StringName:
 
 
 func _update_top() -> void:
-	var goal := bounds().position.y - lift - BAR_GAP - BAR_HEIGHT
-	_bar_top = move_toward(_bar_top, goal, BAR_SPEED) if _placed else goal
-	_placed = true
+	var head := bounds().position.y
+	_head = move_toward(_head, head, BAR_SPEED) if _placed else head
+	# Quem volta a aparecer já traz a barra no lugar.
+	_placed = bar_shown
 	_drawn_life = move_toward(_drawn_life, life, BAR_DRAIN)
-	_top.position = ArtTexture.pixel(Vector2(0.0, _bar_top))
+	_top.position = ArtTexture.pixel(Vector2(0.0, _head - lift - BAR_GAP - BAR_HEIGHT))
 	_top.queue_redraw()
 
 
