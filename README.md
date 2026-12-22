@@ -12,7 +12,7 @@ Visão, princípios e decisões estão em [docs/design.md](docs/design.md). O es
 
 ## Jogar sem o Godot
 
-A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositório, abra a execução mais recente de **Verificar** com marca verde, desça até **Artifacts** e baixe `giorgino-windows`. Dentro do zip há um só arquivo, `giorgino.exe`: é abrir e jogar. A música provisória não vai junto, porque fica fora do repositório.
+A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositório, abra a execução mais recente de **Verificar** com marca verde, desça até **Artifacts** e baixe `giorgino-windows`. Dentro do zip há um só arquivo, `giorgino.exe`: é abrir e jogar. A trilha e os efeitos sonoros vão junto.
 
 ## Menu
 
