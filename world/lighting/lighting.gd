@@ -1,0 +1,194 @@
+class_name Lighting
+extends Node2D
+## Luz da tela: escuro do ambiente, clarão das tochas e sombra das nuvens.
+##
+## O mapa de luz é uma imagem pequena, de um quarto da tela em cada lado, com
+## a cor do ambiente e as luzes somadas por cima. Ela multiplica o mundo num
+## desenho só, abaixo da interface. Assim cem luzes custam quase o mesmo que
+## uma, e nenhuma quebra o lote dos outros desenhos.
+##
+## Quem brilha pede a luz com Lighting.add, preso ao próprio nó, e ela some
+## com ele. Nada aqui muda a jogabilidade.
+
+## Pixels do mundo por pixel do mapa de luz.
+const SCALE := 4.0
+const GLOW := preload("res://art/light.res")
+const CLOUDS := preload("res://art/clouds.res")
+const SHADER := preload("res://world/lighting/lighting.gdshader")
+## Segundos para o ambiente mudar de uma sala para outra.
+const BLEND_TIME := 0.5
+## Vento das nuvens, em pixels do mundo por tick.
+const WIND := Vector2(0.22, 0.07)
+const LAYER := 90
+
+## Iluminação da cena em curso, ou null nas telas sem luz.
+static var current: Lighting
+
+
+## Uma luz: um ponto do mundo ou um nó que ela acompanha.
+class Source:
+	extends RefCounted
+
+	var node: Node2D
+	var at := Vector2.ZERO
+	var radius := 96.0
+	var color := Color.WHITE
+	## Quanto a luz treme, de 0 a 1.
+	var flicker := 0.0
+	var phase := 0.0
+	## Tick em que a luz apaga aos poucos, ou -1 para ficar acesa.
+	var born := 0
+	var life := -1
+
+
+## Cor do ambiente, que multiplica a tela.
+var ambient := Color.WHITE:
+	set(value):
+		ambient = value
+		if not is_inside_tree():
+			_shown = value
+
+## Sombra de nuvens, para as cenas a céu aberto. Zero desliga.
+@export_range(0.0, 1.0, 0.01) var clouds := 0.0
+
+var _shown := Color.WHITE
+var _sources: Array[Source] = []
+var _map := SubViewport.new()
+var _canvas := Node2D.new()
+var _view := Rect2()
+
+
+## Acende uma luz presa a um nó, ou devolve null numa cena sem iluminação.
+static func add(node: Node2D, radius: float, color: Color, flicker := 0.0) -> Source:
+	if not current:
+		return null
+	var source := Source.new()
+	source.node = node
+	source.radius = radius
+	source.color = color
+	source.flicker = flicker
+	source.phase = float(node.get_instance_id() % 997)
+	current._sources.append(source)
+	if not node.tree_exiting.is_connected(current._drop.bind(node)):
+		node.tree_exiting.connect(current._drop.bind(node), CONNECT_ONE_SHOT)
+	return source
+
+
+## Clarão que nasce forte e apaga em poucos ticks: explosão, golpe, raio.
+static func burst(at: Vector2, radius: float, color: Color, ticks: int) -> void:
+	if not current:
+		return
+	var source := Source.new()
+	source.at = at
+	source.radius = radius
+	source.color = color
+	source.born = Clock.tick
+	source.life = ticks
+	current._sources.append(source)
+
+
+## Luz fixa num ponto do mundo.
+func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0) -> void:
+	var source := Source.new()
+	source.at = at
+	source.radius = radius
+	source.color = color
+	source.flicker = flicker
+	source.phase = at.x * 0.37 + at.y * 0.73
+	_sources.append(source)
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+func _ready() -> void:
+	z_as_relative = false
+	z_index = LAYER
+	_shown = ambient
+	_map.disable_3d = true
+	_map.size = Vector2i((Vector2(Stage.LOGICAL) / SCALE).ceil())
+	_map.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_map.transparent_bg = false
+	add_child(_map)
+	_canvas.material = CanvasItemMaterial.new()
+	(_canvas.material as CanvasItemMaterial).blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_canvas.draw.connect(_draw_lights)
+	var base := Node2D.new()
+	base.draw.connect(_draw_base.bind(base))
+	_map.add_child(base)
+	_map.add_child(_canvas)
+	var look := ShaderMaterial.new()
+	look.shader = SHADER
+	material = look
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+
+
+## Apaga as luzes de um nó que saiu da cena.
+func _drop(node: Node2D) -> void:
+	_sources.assign(_sources.filter(func(source: Source) -> bool: return source.node != node))
+
+
+func _process(delta: float) -> void:
+	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
+	var to_world := get_canvas_transform().affine_inverse()
+	_view = Rect2(to_world.origin, Vector2(Stage.LOGICAL))
+	for child: Node in _map.get_children():
+		(child as CanvasItem).queue_redraw()
+	queue_redraw()
+
+
+## O mapa de luz esticado sobre a parte do mundo que a câmera vê.
+func _draw() -> void:
+	draw_texture_rect(_map.get_texture(), _view, false)
+
+
+func _draw_base(base: Node2D) -> void:
+	var area := Rect2(Vector2.ZERO, Vector2(_map.size))
+	base.draw_rect(area, _shown)
+	if clouds <= 0.0:
+		return
+	var size := CLOUDS.get_size()
+	var from := (_view.position + WIND * Clock.tick) / SCALE
+	var corner := Vector2(-fposmod(from.x, size.x), -fposmod(from.y, size.y))
+	while corner.y < area.size.y:
+		var x := corner.x
+		while x < area.size.x:
+			base.draw_texture(CLOUDS, Vector2(x, corner.y), Color(1.0, 1.0, 1.0, clouds))
+			x += size.x
+		corner.y += size.y
+
+
+func _draw_lights() -> void:
+	var tick := Clock.tick
+	var i := _sources.size()
+	while i > 0:
+		i -= 1
+		var source := _sources[i]
+		var strength := 1.0
+		if source.life >= 0:
+			strength = 1.0 - float(tick - source.born) / source.life
+			if strength <= 0.0:
+				_sources.remove_at(i)
+				continue
+		var at := source.at
+		if source.node:
+			if not source.node.is_visible_in_tree():
+				continue
+			at += source.node.global_position
+		if not _view.grow(source.radius).has_point(at):
+			continue
+		if source.flicker > 0.0:
+			var beat := tick * 0.19 + source.phase
+			var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
+			strength *= 1.0 + wave * source.flicker
+		var half := source.radius * (0.92 + 0.08 * strength) / SCALE
+		var center := (at - _view.position) / SCALE
+		_canvas.draw_texture_rect(
+			GLOW, Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0), false, source.color * strength
+		)

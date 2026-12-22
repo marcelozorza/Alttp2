@@ -25,3 +25,9 @@ static func from_image(image: Image, size: Vector2i) -> ArtTexture:
 	texture.set_image(image)
 	texture.logical_size = size
 	return texture
+
+
+## Leva um ponto do mundo para o começo de um pixel de arte, que só cai em
+## posição inteira de dois em dois pixels do mundo.
+static func snap(point: Vector2) -> Vector2:
+	return (point / 2.0).floor() * 2.0

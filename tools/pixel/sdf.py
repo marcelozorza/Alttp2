@@ -1,0 +1,434 @@
+"""Escultor de sprites: formas simples em três dimensões viram pixel art.
+
+Um modelo é uma lista de elipsoides, cápsulas, caixas e cones, cada um com um
+material. render() olha o modelo de cima e de frente, como a câmera do jogo,
+ilumina tudo com a mesma luz e reduz o resultado aos tons da paleta, com
+contorno colorido. Assim todo personagem e todo objeto têm a mesma luz, o mesmo
+contorno e a mesma perspectiva, e cada pose nova custa poucas linhas.
+
+Eixos: x para a direita, y para cima, z para quem olha. A unidade é o pixel de
+arte (a casa tem 48). O chão é y = 0 e o ponto de apoio é a origem.
+"""
+
+import math
+
+import numpy as np
+from numba import njit
+
+from . import palette
+
+ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS = range(5)
+# Luz do alto, da esquerda e um pouco da frente, no espaço da câmera.
+LIGHT = np.array([-0.46, 0.74, 0.50])
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
+RIM = np.array([0.62, 0.50, -0.60])
+RIM = RIM / np.linalg.norm(RIM)
+PITCH = math.radians(24.0)
+SAMPLES = 3
+
+
+def rotation(x=0.0, y=0.0, z=0.0):
+    """Matriz de giro em graus, na ordem z, x, y."""
+    x, y, z = (math.radians(a) for a in (x, y, z))
+    cx, sx, cy, sy, cz, sz = (f(a) for a in (x, y, z) for f in (math.cos, math.sin))
+    rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+    return ry @ rx @ rz
+
+
+class Material:
+    """Rampa de um material. gloss põe brilho, glow ignora a luz, shift
+    escurece ou clareia, e paint muda a cor pelo ponto da peça."""
+
+    def __init__(self, ramp, gloss=0.0, glow=None, shift=0.0, paint=None, contrast=1.0):
+        self.ramp = ramp
+        self.gloss = gloss
+        self.glow = glow
+        self.shift = shift
+        self.paint = paint
+        self.contrast = contrast
+
+
+class Model:
+    def __init__(self):
+        self.parts = []
+        self.materials = []
+        self.stamps = []
+        self._stack = [(np.eye(3), np.zeros(3), 1.0)]
+
+    # Transformações em pilha, para cabeça, tronco e membros.
+    def push(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
+        basis, origin, size = self._stack[-1]
+        origin = origin + basis @ (np.array(at, float) * size)
+        self._stack.append((basis @ rotation(*rot), origin, size * scale))
+        return self
+
+    def pop(self):
+        self._stack.pop()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.pop()
+
+    def _add(self, kind, at, rot, size, material, blend, extra=0.0):
+        basis, origin, scale = self._stack[-1]
+        if material not in self.materials:
+            self.materials.append(material)
+        self.parts.append(
+            (
+                kind,
+                basis @ rotation(*rot),
+                origin + basis @ (np.array(at, float) * scale),
+                np.array(size, float) * scale,
+                self.materials.index(material),
+                blend * scale,
+                extra * scale,
+            )
+        )
+
+    def ball(self, at, size, material, rot=(0, 0, 0), blend=0.0):
+        size = (size, size, size) if np.isscalar(size) else size
+        self._add(ELLIPSOID, at, rot, size, material, blend)
+
+    def limb(self, a, b, ra, rb, material, blend=0.0):
+        """Cápsula de a até b, com raio ra numa ponta e rb na outra."""
+        a, b = np.array(a, float), np.array(b, float)
+        axis = b - a
+        length = np.linalg.norm(axis)
+        up = axis / length if length > 1e-6 else np.array([0.0, 1.0, 0.0])
+        side = np.cross(up, [0.0, 0.0, 1.0])
+        if np.linalg.norm(side) < 1e-3:
+            side = np.array([1.0, 0.0, 0.0])
+        side /= np.linalg.norm(side)
+        local = np.stack([side, up, np.cross(side, up)], axis=1)
+        basis, origin, scale = self._stack[-1]
+        if material not in self.materials:
+            self.materials.append(material)
+        self.parts.append(
+            (
+                CAPSULE,
+                basis @ local,
+                origin + basis @ (a * scale),
+                np.array([ra, length, rb]) * scale,
+                self.materials.index(material),
+                blend * scale,
+                0.0,
+            )
+        )
+
+    def box(self, at, half, material, rot=(0, 0, 0), round=0.0, blend=0.0):
+        self._add(BOX, at, rot, half, material, blend, round)
+
+    def cylinder(self, at, radius, half_height, material, rot=(0, 0, 0), top=None, round=0.0, blend=0.0):
+        """Cilindro em pé. top muda o raio de cima e faz um cone."""
+        top = radius if top is None else top
+        self._add(CYLINDER, at, rot, (radius, half_height, top), material, blend, round)
+
+    def ring(self, at, radius, thickness, material, rot=(0, 0, 0), blend=0.0):
+        self._add(TORUS, at, rot, (radius, thickness, 0), material, blend)
+
+    def stamp(self, at, rows, colors, normal=(0, 0, 1), depth=6.0, flip=False):
+        """Carimbo desenhado à mão, como um olho, preso a um ponto do modelo.
+        Só aparece quando o ponto está virado para a câmera e à vista."""
+        basis, origin, scale = self._stack[-1]
+        self.stamps.append(
+            (origin + basis @ (np.array(at, float) * scale), basis @ np.array(normal, float), rows, colors, depth, flip)
+        )
+
+
+@njit(cache=True, fastmath=True)
+def _part(kind, m, o, s, r, px, py, pz):
+    dx, dy, dz = px - o[0], py - o[1], pz - o[2]
+    x = m[0, 0] * dx + m[1, 0] * dy + m[2, 0] * dz
+    y = m[0, 1] * dx + m[1, 1] * dy + m[2, 1] * dz
+    z = m[0, 2] * dx + m[1, 2] * dy + m[2, 2] * dz
+    if kind == 0:
+        k0 = math.sqrt((x / s[0]) ** 2 + (y / s[1]) ** 2 + (z / s[2]) ** 2)
+        k1 = math.sqrt((x / s[0] ** 2) ** 2 + (y / s[1] ** 2) ** 2 + (z / s[2] ** 2) ** 2)
+        if k1 < 1e-9:
+            return -min(s[0], s[1], s[2])
+        return k0 * (k0 - 1.0) / k1
+    if kind == 1:
+        t = y / s[1] if s[1] > 1e-6 else 0.0
+        t = min(1.0, max(0.0, t))
+        return math.sqrt(x * x + (y - t * s[1]) ** 2 + z * z) - (s[0] + (s[2] - s[0]) * t)
+    if kind == 2:
+        qx, qy, qz = abs(x) - s[0] + r, abs(y) - s[1] + r, abs(z) - s[2] + r
+        out = math.sqrt(max(qx, 0.0) ** 2 + max(qy, 0.0) ** 2 + max(qz, 0.0) ** 2)
+        return out + min(max(qx, max(qy, qz)), 0.0) - r
+    if kind == 3:
+        t = min(1.0, max(0.0, (y / s[1] + 1.0) * 0.5))
+        radius = s[0] + (s[2] - s[0]) * t
+        slope = (s[0] - s[2]) / (2.0 * s[1])
+        qx = (math.sqrt(x * x + z * z) - radius + r) / math.sqrt(1.0 + slope * slope)
+        qy = abs(y) - s[1] + r
+        return math.sqrt(max(qx, 0.0) ** 2 + max(qy, 0.0) ** 2) + min(max(qx, qy), 0.0) - r
+    q = math.sqrt(x * x + z * z) - s[0]
+    return math.sqrt(q * q + y * y) - s[1]
+
+
+@njit(cache=True, fastmath=True)
+def _scene(kinds, ms, os, ss, blends, rounds, reach, px, py, pz):
+    best = 1e9
+    near = 1e9
+    index = -1
+    for i in range(len(kinds)):
+        # A esfera que envolve a peça descarta as que estão longe.
+        dx, dy, dz = px - os[i, 0], py - os[i, 1], pz - os[i, 2]
+        limit = best + blends[i] + reach[i]
+        if dx * dx + dy * dy + dz * dz > limit * limit:
+            continue
+        d = _part(kinds[i], ms[i], os[i], ss[i], rounds[i], px, py, pz)
+        if d < near:
+            near = d
+            index = i
+        k = blends[i]
+        if k > 0.0 and best < 1e8:
+            h = max(k - abs(best - d), 0.0) / k
+            best = min(best, d) - h * h * k * 0.25
+        else:
+            best = min(best, d)
+    return best, index
+
+
+@njit(cache=True, fastmath=True)
+def _march(kinds, ms, os, ss, blends, rounds, reach, bound, width, height, foot_x, foot_y, n, pitch, light):
+    """Devolve, por amostra, peça, ponto, normal e luz (difusa, sombra, oclusão)."""
+    h, w = height * n, width * n
+    part = np.full((h, w), -1, np.int32)
+    point = np.zeros((h, w, 3), np.float32)
+    normal = np.zeros((h, w, 3), np.float32)
+    shade = np.zeros((h, w, 2), np.float32)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    # Câmera: direita (1,0,0), cima (0,cp,-sp), para trás (0,sp,cp).
+    lx = light[0]
+    ly = light[1] * cp + light[2] * sp
+    lz = -light[1] * sp + light[2] * cp
+    for j in range(h):
+        for i in range(w):
+            u = (i + 0.5) / n - foot_x
+            v = foot_y - (j + 0.5) / n
+            ox, oy, oz = u, v * cp + bound * sp, -v * sp + bound * cp
+            t = 0.0
+            hit = -1
+            seen = False
+            for k in range(len(kinds)):
+                a = os[k, 0] - u
+                b = os[k, 1] * cp - os[k, 2] * sp - v
+                if a * a + b * b < (reach[k] + 1.0) ** 2:
+                    seen = True
+                    break
+            if not seen:
+                continue
+            for _ in range(70):
+                px, py, pz = ox, oy - t * sp, oz - t * cp
+                d, k = _scene(kinds, ms, os, ss, blends, rounds, reach, px, py, pz)
+                if d < 0.05:
+                    hit = k
+                    break
+                t += d * 0.92
+                if t > 2.0 * bound:
+                    break
+            if hit < 0:
+                continue
+            e = 0.35
+            d1, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + e, py - e, pz - e)
+            d2, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px - e, py - e, pz + e)
+            d3, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px - e, py + e, pz - e)
+            d4, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + e, py + e, pz + e)
+            nx, ny, nz = d1 - d2 - d3 + d4, -d1 - d2 + d3 + d4, -d1 + d2 - d3 + d4
+            size = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9
+            nx, ny, nz = nx / size, ny / size, nz / size
+            part[j, i] = hit
+            point[j, i, 0], point[j, i, 1], point[j, i, 2] = px, py, pz
+            # Normal no espaço da câmera.
+            normal[j, i, 0] = nx
+            normal[j, i, 1] = ny * cp - nz * sp
+            normal[j, i, 2] = ny * sp + nz * cp
+            occlusion = 0.0
+            for a in range(1, 5):
+                step = a * 1.7
+                d, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + nx * step, py + ny * step, pz + nz * step)
+                occlusion += max(0.0, step - d) / step
+            shade[j, i, 0] = 1.0 - occlusion * 0.25
+            lit = 1.0
+            s = 1.6
+            for _ in range(22):
+                d, _a = _scene(
+                    kinds, ms, os, ss, blends, rounds, reach, px + nx * 0.8 + lx * s, py + ny * 0.8 + ly * s, pz + nz * 0.8 + lz * s
+                )
+                lit = min(lit, 5.0 * d / s + 0.25)
+                if lit < 0.02:
+                    lit = 0.0
+                    break
+                s += max(d, 0.7)
+                if s > 60.0:
+                    break
+            shade[j, i, 1] = max(0.0, min(1.0, lit))
+    return part, point, normal, shade
+
+
+def _arrays(parts):
+    kinds = np.array([p[0] for p in parts], np.int64)
+    ms = np.stack([p[1] for p in parts]).astype(np.float64)
+    os = np.stack([p[2] for p in parts]).astype(np.float64)
+    ss = np.stack([p[3] for p in parts]).astype(np.float64)
+    blends = np.array([p[5] for p in parts], np.float64)
+    rounds = np.array([p[6] for p in parts], np.float64)
+    reach = np.where(kinds == CAPSULE, ss[:, 1] + np.maximum(ss[:, 0], ss[:, 2]), np.sqrt((ss**2).sum(axis=1)) + 0.5)
+    reach = np.where(kinds == TORUS, ss[:, 0] + ss[:, 1], reach)
+    reach = np.where(kinds == ELLIPSOID, ss.max(axis=1), reach) + 0.2
+    return kinds, ms, os, ss, blends, rounds, reach
+
+
+def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55):
+    """Desenha o modelo. foot é o pixel da imagem onde fica a origem.
+
+    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo.
+    Devolve uma imagem RGBA em numpy, uint8.
+    """
+    width, height = size
+    turn = rotation(0, yaw, 0)
+    parts = [(k, turn @ m, turn @ o, s, mat, b, r) for k, m, o, s, mat, b, r in model.parts]
+    arrays = _arrays(parts)
+    bound = 40.0 + float(max(np.linalg.norm(p[2]) + max(p[3]) for p in parts))
+    part, point, normal, shade = _march(*arrays, bound, width, height, float(foot[0]), float(foot[1]), samples, pitch, LIGHT)
+    owner = np.array([p[4] for p in parts])
+    tones = np.full(part.shape, -1.0, np.float32)
+    ramps = np.zeros(part.shape, np.int32)
+    names = sorted(palette.RAMPS)
+    diffuse = normal @ LIGHT.astype(np.float32)
+    back = np.clip(normal @ RIM.astype(np.float32), 0, 1) * np.clip(1.0 - normal[..., 2], 0, 1) ** 1.5
+    half = LIGHT + np.array([0, 0, 1.0])
+    half = (half / np.linalg.norm(half)).astype(np.float32)
+    spark = np.clip(normal @ half, 0, 1)
+    for index, material in enumerate(model.materials):
+        mask = (part >= 0) & (owner[part] == index)
+        if not mask.any():
+            continue
+        ramps[mask] = names.index(material.ramp)
+        count = len(palette.RAMPS[material.ramp])
+        if material.glow is not None:
+            value = np.full(mask.sum(), material.glow, np.float32)
+        else:
+            d = diffuse[mask]
+            light = np.where(d > 0, d * (0.35 + 0.65 * shade[mask][:, 1]), d * 0.45)
+            value = 0.44 + 0.50 * light * material.contrast
+            value *= 0.55 + 0.45 * shade[mask][:, 0]
+            value += rim * 0.42 * back[mask] + material.shift
+            if material.gloss:
+                value += material.gloss * np.clip((spark[mask] - 0.93) / 0.05, 0, 1) * shade[mask][:, 1]
+        if material.paint is not None:
+            chosen = part[mask]
+            local = np.zeros((len(chosen), 3), np.float32)
+            for i in np.unique(chosen):
+                sel = chosen == i
+                m, o, s = parts[i][1], parts[i][2], parts[i][3]
+                local[sel] = (point[mask][sel] - o) @ m
+            other, shift = material.paint(local, point[mask] @ turn, chosen)
+            value = value + shift
+            current = ramps[mask]
+            for name, sel in other.items():
+                current[sel] = names.index(name)
+            ramps[mask] = current
+        tones[mask] = np.clip(value, 0.0, 0.999)
+        del count
+    return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot)
+
+
+def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, model, turn, foot):
+    """Das amostras para o pixel: rampa da maioria, tom médio, linhas e carimbos."""
+    width, height = size
+    image = np.zeros((height, width, 4), np.uint8)
+    chosen = np.full((height, width), -1, np.int32)
+    tone = np.zeros((height, width), np.int32)
+    depth = np.full((height, width), -1e9, np.float32)
+    far = point[..., 1] * math.sin(pitch) + point[..., 2] * math.cos(pitch)
+    blocks = lambda a: a.reshape(height, n, width, n).transpose(0, 2, 1, 3).reshape(height, width, n * n)
+    p, t, r, z = blocks(part), blocks(tones), blocks(ramps), blocks(far)
+    cover = (p >= 0).sum(axis=2)
+    for y, x in zip(*np.nonzero(cover * 2 >= n * n)):
+        sel = p[y, x] >= 0
+        values, counts = np.unique(r[y, x][sel], return_counts=True)
+        best = values[counts.argmax()]
+        same = sel & (r[y, x] == best)
+        steps = len(palette.RAMPS[names[best]])
+        chosen[y, x] = best
+        tone[y, x] = min(steps - 1, int(t[y, x][same].mean() * steps))
+        depth[y, x] = z[y, x][sel].max()
+    solid = chosen >= 0
+    tone = _tidy(chosen, tone, solid)
+    colors = {i: np.array([palette.rgb(c) for c in palette.RAMPS[name]]) for i, name in enumerate(names)}
+    # Linha interna: o que está atrás de uma borda de profundidade escurece.
+    if inner:
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            other = np.roll(depth, (dy, dx), (0, 1))
+            near = np.roll(solid, (dy, dx), (0, 1))
+            edge = solid & near & (other - depth > inner)
+            tone[edge] = np.minimum(tone[edge], np.maximum(0, tone[edge] - 2))
+    for index in np.unique(chosen[solid]):
+        mask = chosen == index
+        image[mask, :3] = colors[index][tone[mask]]
+        image[mask, 3] = 255
+    _stamp(image, depth, model, turn, foot, pitch)
+    if outline:
+        solid = image[..., 3] > 0
+        ink = np.array(palette.rgb(palette.INK))
+        edge = np.zeros_like(solid)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+            edge |= _shift(solid, dy, dx)
+        image[edge & ~solid, :3] = ink
+        image[edge & ~solid, 3] = 255
+    return image
+
+
+def _shift(mask, dy, dx):
+    out = np.zeros_like(mask)
+    h, w = mask.shape
+    out[max(0, dy) : h + min(0, dy), max(0, dx) : w + min(0, dx)] = mask[
+        max(0, -dy) : h + min(0, -dy), max(0, -dx) : w + min(0, -dx)
+    ]
+    return out
+
+
+def _tidy(chosen, tone, solid):
+    """Some com o pixel sozinho: tom que nenhum vizinho do mesmo material tem."""
+    out = tone.copy()
+    h, w = tone.shape
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if not solid[y, x]:
+                continue
+            near = [
+                tone[y + dy, x + dx]
+                for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))
+                if chosen[y + dy, x + dx] == chosen[y, x]
+            ]
+            if len(near) >= 3 and tone[y, x] not in near:
+                out[y, x] = sorted(near)[len(near) // 2]
+    return out
+
+
+def _stamp(image, depth, model, turn, foot, pitch):
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    h, w = depth.shape
+    for at, normal, rows, colors, limit, flip in model.stamps:
+        at, normal = turn @ at, turn @ normal
+        if normal[1] * sp + normal[2] * cp < 0.18:
+            continue
+        x = foot[0] + at[0]
+        y = foot[1] - (at[1] * cp - at[2] * sp)
+        z = at[1] * sp + at[2] * cp
+        left = int(round(x - len(rows[0]) / 2.0))
+        top = int(round(y - len(rows) / 2.0))
+        for j, row in enumerate(rows):
+            for i, char in enumerate(row[::-1] if flip else row):
+                px, py = left + i, top + j
+                if char in ". " or not (0 <= px < w and 0 <= py < h):
+                    continue
+                if image[py, px, 3] == 0 or depth[py, px] - z > limit:
+                    continue
+                image[py, px, :3] = palette.rgb(colors[char])

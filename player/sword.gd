@@ -18,10 +18,13 @@ extends Node2D
 ## empunha. Assim o golpe não muda durante o pulo, quando o desenho da lâmina
 ## sobe junto com o corpo.
 ##
-## Não há desenho próprio da lâmina: desde 2026-12-09 a espada faz parte dos
-## quadros de golpe do Giorgino (GiorginoArt.SWING), três por direção, e este
-## nó só diz em que fase o golpe está (phase). No giro do golpe carregado, o
-## corpo gira mostrando o quadro do golpe de cada direção.
+## A espada faz parte dos quadros de golpe do Giorgino. Este nó desenha só o
+## rastro do corte, do tamanho exato do alcance, e diz em que tick o golpe
+## está. No giro do golpe carregado, o corpo gira mostrando o meio do golpe de
+## cada direção.
+
+## Rastro do corte, com o eixo da varredura na origem.
+const SLASH := preload("res://art/slash.res")
 
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
@@ -33,6 +36,8 @@ const BODY_RADIUS := 14.0
 const NEVER := -1000
 ## Multiplicador de dano da espada forte.
 const STRONG_MULTIPLIER := 1.5
+## Tick do quadro do meio do golpe, usado no giro.
+const SPIN_BODY_TICK := 4
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
 ## a lâmina nova tem uma vez e meia esse tamanho (pedido de Marcelo).
 @export_range(8.0, 80.0, 1.0) var reach := 36.0
@@ -78,6 +83,7 @@ var _start_angle := 0.0
 var _turn := 0.0
 var _ticks := 6
 var _charged := false
+var _trail_shown := false
 ## Último tick em que a área de dano foi testada, para não testar duas vezes.
 var _swept_tick := NEVER
 var _already_hit: Array[Object] = []
@@ -135,23 +141,25 @@ func body_direction() -> Vector2:
 	return _straight(Vector2.from_angle(blade_angle()))
 
 
-## Fase do golpe para o desenho do corpo: 0 o preparo, no primeiro terço da
-## varredura, 1 o golpe, até três quartos, e 2 o fim, que fica à vista
-## enquanto a lâmina está parada. No giro do golpe carregado, sempre o golpe.
-func phase() -> int:
-	if _charged:
-		return 1
-	var done := _elapsed() / float(_ticks)
-	if done < 0.34:
-		return 0
-	if done < 0.75:
-		return 1
-	return 2
+## Tick do golpe para o desenho do corpo. No giro do golpe carregado, sempre o
+## meio do golpe.
+func swing_tick() -> int:
+	return SPIN_BODY_TICK if _charged else _elapsed()
 
 
 func _physics_process(_delta: float) -> void:
 	if _elapsed() <= _ticks:
 		_apply_hits()
+	if _trail_shown or is_out():
+		queue_redraw()
+
+
+func _draw() -> void:
+	var clip := &"spin" if _charged else SLASH.clip_for(&"cut", direction)
+	_trail_shown = _elapsed() < SLASH.duration(clip)
+	if _trail_shown:
+		var flipped := not _charged and direction.x < 0.0
+		SLASH.draw(self, SLASH.frame(clip, _elapsed()), BODY_CENTER, flipped)
 
 
 func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> void:

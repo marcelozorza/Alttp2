@@ -59,11 +59,18 @@ enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 ## bastam (pedido de Marcelo em 2026-11-08).
 const DEAD_TINT := Color(0.55, 0.5, 0.6, 1.0)
 const KNOCKBACK_TINT := Color(1.8, 1.8, 1.8, 1.0)
-## Ticks de cada passo, andando e correndo.
-const WALK_STEP_TICKS := 10
-const RUN_STEP_TICKS := 6
-## Cansado, os passos ficam arrastados.
-const TIRED_STEP_TICKS := 16
+## Clarão leve em volta dele, para nunca sumir no escuro.
+const LIGHT_REACH := 110.0
+const LIGHT_COLOR := Color(0.34, 0.32, 0.36)
+const SHEET := preload("res://art/giorgino.res")
+## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
+## Marcelo em 2026-11-08: a gosma tem que ser desenho).
+const GOO_SHEET := preload("res://art/giorgino_goo.res")
+## Parado, ele pisca por alguns ticks de tempos em tempos.
+const BLINK_EVERY := 190
+const BLINK_TICKS := 7
+## Ticks entre os sons de passo da corrida.
+const RUN_STEP_TICKS := 9
 ## Gotas de suor do cansaço, alternadas a cada SWEAT_TICKS.
 const SWEAT_FRAMES: Array[Texture2D] = [
 	preload("res://art/tired_sweat_1.res"), preload("res://art/tired_sweat_2.res")
@@ -89,7 +96,7 @@ const LOW_HEALTH_DELAY := 0.3
 ## Largura do desenho usada para a sombra no chão: o corpo, sem a espada.
 const SHADOW_WIDTH := 34.0
 ## Centro da sombra, na altura dos pés do desenho.
-const SHADOW_CENTER := Vector2(0.0, 8.0)
+const SHADOW_CENTER := Vector2(0.0, 7.0)
 ## Tom e ritmo do pisca do golpe carregado.
 const CHARGED_TINT := Color(1.7, 1.7, 1.3, 1.0)
 const CHARGED_BLINK_TICKS := 8
@@ -301,11 +308,11 @@ var _fresh_bomb: Bomb
 @onready var _sword_lock_bar: ColorRect = $Visual/SwordLock
 @onready var _sweat: Sprite2D = $Visual/Sweat
 @onready var _sword_lock_width: float = _sword_lock_bar.size.x
-@onready var _shadow: ColorRect = $Shadow
 @onready var _feet: CollisionShape2D = $Feet
 
 
 func _ready() -> void:
+	Lighting.add(self, LIGHT_REACH, LIGHT_COLOR)
 	add_to_group("player")
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
@@ -1030,62 +1037,53 @@ func _update_visuals() -> void:
 		var fallen := float(_ticks_in_state()) / FALL_TICKS
 		_visual.scale *= maxf(1.0 - fallen, 0.0)
 		_visual.position.y += FALL_SINK * fallen
-	_shadow.visible = false
 	queue_redraw()
 	_update_sword_lock_bar()
 	_sweat.visible = is_tired() and not _is_down()
 	_sweat.texture = SWEAT_FRAMES[posmod(floori(float(Clock.tick) / SWEAT_TICKS), 2)]
 
 
-## Escolhe o desenho pela postura e pela frente: sem vida, deitado, no golpe,
-## o braço estendido com a espada, correndo, o galope, e no resto, de pé.
-## Andando ou correndo, alterna os dois passos, mais rápido na corrida. Os
-## desenhos e o ponto dos pés de cada um ficam em GiorginoArt.
+## Escolhe o quadro pela postura e pela frente: sem vida, deitado, no golpe, o
+## braço estendido com a espada, e no resto, no ar, correndo, andando ou
+## parado. Parado, ele respira e pisca de vez em quando.
 func _update_art() -> void:
 	var running := _state == State.RUN
-	var moving := (_state == State.WALK or _state == State.RUN) and velocity.length() > 2.0
-	var step_ticks := RUN_STEP_TICKS if running else WALK_STEP_TICKS
-	if is_tired():
-		step_ticks = TIRED_STEP_TICKS
-	var step := 0
-	if moving and posmod(floori(float(Clock.tick) / step_ticks), 2) == 1:
-		step = 1
-	# Só a corrida soa, um passo a cada troca de pata, quando o segundo passo
-	# aparece. Andar é silencioso (pedido de Marcelo em 2026-11-06).
-	if step == 1 and _last_step == 0 and running and not is_airborne():
-		Sfx.play(&"step")
-	_last_step = step
-	# Com a espada travada, a versão suja de gosma de cada desenho.
-	var goo := is_sword_locked()
+	var moving := (_state == State.WALK or running) and velocity.length() > 2.0
+	# Com a espada travada, a versão suja de gosma.
+	var sheet := GOO_SHEET if is_sword_locked() else SHEET
 	var toward := facing
-	var texture: Texture2D
-	var feet: Vector2
+	var clip := &"idle"
+	var elapsed := Clock.tick
 	if _is_down():
-		texture = GiorginoArt.GOO_FALLEN if goo else GiorginoArt.FALLEN
-		feet = GiorginoArt.FALLEN_FEET
+		clip = &"fallen"
 	elif _sword.is_out():
 		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
 		# virado para o próximo. No giro do golpe carregado, o corpo gira com
 		# a lâmina.
+		sheet = SHEET
+		clip = &"swing"
 		toward = _sword.body_direction()
-		var swing := GiorginoArt.swing_index(GiorginoArt.direction_index(toward), _sword.phase())
-		texture = GiorginoArt.SWING[swing]
-		feet = GiorginoArt.SWING_FEET[swing]
-	else:
-		var index := GiorginoArt.direction_index(toward) * 2 + step
-		if running:
-			texture = GiorginoArt.GOO_RUNNING[index] if goo else GiorginoArt.RUNNING[index]
-			feet = GiorginoArt.RUNNING_FEET[index]
-		else:
-			texture = GiorginoArt.GOO_WALKING[index] if goo else GiorginoArt.WALKING[index]
-			feet = GiorginoArt.WALKING_FEET[index]
-	var flipped := toward.x < 0.0
-	_art.texture = texture
-	_art.flip_h = flipped
-	# Espelhado, o ponto dos pés também troca de lado dentro do desenho.
-	var feet_x := texture.get_width() - feet.x if flipped else feet.x
+		elapsed = _sword.swing_tick()
+	elif is_airborne() or is_floating():
+		clip = &"jump"
+	elif running:
+		clip = &"run"
+	elif moving:
+		clip = &"walk"
+		if is_tired():
+			elapsed /= 2
+	elif posmod(Clock.tick, BLINK_EVERY) < BLINK_TICKS and facing.y >= 0.0 and sheet == SHEET:
+		clip = &"blink"
+	var frame := sheet.frame(sheet.clip_for(clip, toward), elapsed)
+	sheet.apply(_art, frame, toward.x < 0.0)
+	# Só a corrida soa, um passo a cada troca de pata. Andar é silencioso
+	# (pedido de Marcelo em 2026-11-06).
+	var step := posmod(floori(float(Clock.tick) / RUN_STEP_TICKS), 2)
+	if running and moving and step == 1 and _last_step == 0 and not is_airborne():
+		Sfx.play(&"step")
+	_last_step = step
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
-	_art.offset = Vector2(-feet_x, -feet.y) + DoorArt.shake_offset(denied_tick)
+	_art.offset += DoorArt.shake_offset(denied_tick)
 
 
 func _update_sword_lock_bar() -> void:

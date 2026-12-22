@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="6_defeat_screen"]
 [ext_resource type="PackedScene" path="res://ui/map_screen.tscn" id="7_map_screen"]
 [ext_resource type="PackedScene" path="res://ui/item_menu.tscn" id="8_item_menu"]
+[ext_resource type="Script" path="res://world/lighting/lighting.gd" id="9_lighting"]
 
 [node name="Chapter" type="Node2D"]
 script = ExtResource("1_script")
@@ -25,6 +26,9 @@ script = ExtResource("2_map_view")
 
 [node name="Objects" type="Node2D" parent="."]
 y_sort_enabled = true
+
+[node name="Lighting" type="Node2D" parent="."]
+script = ExtResource("9_lighting")
 
 [node name="Camera" type="Camera2D" parent="."]
 position_smoothing_enabled = true

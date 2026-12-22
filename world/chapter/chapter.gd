@@ -32,6 +32,8 @@ extends Node2D
 ## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
 ## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
 
+## Alcance do clarão de uma tocha, em pixels.
+const TORCH_REACH := 170.0
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
 ## Altura da barra do HUD no alto da tela. A sala aparece logo abaixo dela.
@@ -124,6 +126,7 @@ var _holes: HoleField
 @onready var _floor_effects: Node2D = $FloorEffects
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
+@onready var _lighting: Lighting = $Lighting
 @onready var _end_screen: EndScreen = $EndScreen
 
 
@@ -141,6 +144,9 @@ func _ready() -> void:
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
 	_map_view.refresh()
+	for torch: Array in _map_view.torches:
+		var look := torch[1] as DungeonTheme
+		_lighting.add_at(torch[0], TORCH_REACH, look.torch_light, 0.12)
 	MapWalls.build(map, _walls)
 	_holes = HoleField.build(map, rooms)
 	if _holes:
@@ -463,6 +469,7 @@ func _enter_room(room: Rect2i) -> void:
 	rooms.current = room
 	rooms.visited[room] = true
 	mechanisms.room_entered(room)
+	_lighting.ambient = _map_view.theme_at(room.position).ambient
 	_camera.position = _camera_target()
 	_clear_floor_effects()
 	rooms.activate.call_deferred(previous, false)

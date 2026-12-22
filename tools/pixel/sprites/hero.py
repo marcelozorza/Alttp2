@@ -1,0 +1,24 @@
+"""O Giorgino, limpo e sujo de gosma, e o rastro da espada."""
+
+from ..models import giorgino as g
+from ..sheet import Sheet
+
+SIZE = (126, 114)
+FOOT = (63, 90)
+
+
+def _sheet(name, goo):
+    sheet = Sheet(name, SIZE, FOOT, drop=9)
+    sheet.turn("idle", g.idle, 4, 16, goo=goo)
+    sheet.turn("walk", g.walk, 8, 4, goo=goo)
+    sheet.turn("jump", g.jump, 1, goo=goo)
+    sheet.turn("run", g.run, 6, 3, goo=goo)
+    sheet.turn("fallen", g.fallen, 1, sides=("down",), goo=goo)
+    return sheet
+
+
+def items():
+    clean = _sheet("giorgino", False)
+    clean.turn("blink", g.idle, 1, sides=("down", "side"), blink=True)
+    clean.turn("swing", g.swing, 5, 2, loop=False)
+    return [clean, _sheet("giorgino_goo", True)]

@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_script"]
 [ext_resource type="Script" path="res://player/sword.gd" id="2_sword"]
-[ext_resource type="Texture2D" path="res://art/giorgino_stand_down.res" id="3_art"]
+[ext_resource type="Material" path="res://util/flash.tres" id="3_flash"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(24, 16)
 
@@ -10,21 +10,11 @@ size = Vector2(24, 16)
 motion_mode = 1
 script = ExtResource("1_script")
 
-[node name="Shadow" type="ColorRect" parent="."]
-visible = false
-offset_left = -10.0
-offset_top = -2.0
-offset_right = 10.0
-offset_bottom = 6.0
-mouse_filter = 2
-color = Color(0, 0, 0, 0.35)
-
 [node name="Visual" type="Node2D" parent="."]
 
 [node name="Art" type="Sprite2D" parent="Visual"]
-texture = ExtResource("3_art")
+material = ExtResource("3_flash")
 centered = false
-offset = Vector2(-19.5, -40)
 
 [node name="Sword" type="Node2D" parent="Visual"]
 script = ExtResource("2_sword")
