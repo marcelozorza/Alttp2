@@ -14,6 +14,8 @@ const CANDLE_FLAME := preload("res://art/candle_flame.res")
 const TORCH_WICKS: Array[Vector2] = [Vector2(8.0, 6.0)]
 const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 6.0), Vector2(14.0, 6.0), Vector2(24.0, 6.0)]
 const BONES := preload("res://art/bones_pile.res")
+const CHAIN := preload("res://art/chain.res")
+const ORE := preload("res://art/mine_ore.res")
 ## Tema de cada capítulo e das salas de teste dele. O resto é de pedra.
 const BY_CHAPTER := {
 	1: "castle",
@@ -90,9 +92,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 20
 			theme.ambient = Color(0.78, 0.84, 0.80)
 		"kennel":
-			var chain := preload("res://art/chain.res")
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS, 5)
-			theme._hang([preload("res://art/kennel_bars.res"), chain, chain], 20)
+			theme._hang([preload("res://art/kennel_bars.res"), CHAIN, CHAIN], 20)
 			theme._strew([preload("res://art/dog_bowl.res"), BONES], 7)
 			theme.ambient = Color(0.80, 0.72, 0.76)
 		"windmill":
@@ -110,10 +111,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.pit = preload("res://art/pit_sky.res")
 			theme.pit_clouds = preload("res://art/pit_clouds.res")
 		"mine":
-			var ore := preload("res://art/mine_ore.res")
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS, 5)
 			theme._hang([preload("res://art/mine_beam.res")], 26)
-			theme._strew([ore, preload("res://art/mine_cart.res"), ore], 8)
+			theme._strew([ORE, preload("res://art/mine_cart.res"), ORE], 8)
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
