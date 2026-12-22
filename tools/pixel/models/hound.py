@@ -48,6 +48,9 @@ COATS = {
     "cerberus": Coat(BLACK, TAN, TAN, TAN, {"y": "#f27057"}, tail=True, folded=False),
 }
 
+# O mastim e o Cérbero são maiores que as sentinelas.
+SCALE = {"mastiff": 1.12, "cerberus": 1.1}
+
 
 def _head(m, coat, mood, mouth, ears=0.0):
     """Cabeça larga, de focinho quadrado e beiço caído. Olha para +z."""
@@ -180,7 +183,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
     coat = COATS[looks]
     p = _pose(clip, t, wave)
     rump, chest = p["rump"], p["chest"]
-    m = figure(1.1 if heads == 3 else 1.0)
+    m = figure(SCALE.get(looks, 1.0))
     along = chest - rump
     along /= np.linalg.norm(along)
     pitch = -math.degrees(math.asin(along[1]))

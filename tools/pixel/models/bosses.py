@@ -290,7 +290,7 @@ def gargoyle(clip, t):
     """Demônio de pedra musculoso, de asas largas."""
     turn = t * TAU
     wave = math.sin(turn)
-    m = figure(1.0)
+    m = figure(1.12)
     flap, lean, mood, mouth, nod = wave, 6.0, "fierce", 1.0, 0.0
     hip = np.array([0, 40.0 - wave * 1.6, 0])
     left, right, grip = (-27.0, 44.0, 14.0), (27.0, 44.0, 14.0), (0, -0.8, 0.6)
