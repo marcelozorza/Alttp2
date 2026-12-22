@@ -453,23 +453,25 @@ def pit_dark():
     return out
 
 
-def _puffs(seed, clouds, size, wide):
-    """Nuvens feitas de bolas, vistas de cima. Devolve a altura de cada pixel
+def _puffs(seed, clouds, size, stretch):
+    """Nuvens feitas de bolas, vistas de cima: cada bola nasce encostada em
+    outra, e a nuvem cresce mais para os lados. Devolve a altura de cada pixel
     e a luz da bola que está por cima, mais alta perto do brilho dela."""
     rng = Rng(seed)
     h, w = PIT.shape
     top, light = np.zeros(PIT.shape), np.zeros(PIT.shape)
     for _ in range(clouds):
-        y, x = rng.randint(0, h), rng.randint(0, w)
-        for _ball in range(rng.randint(9, 17)):
-            # As bolas do meio são as maiores, e as da ponta, as menores.
-            along = np.clip(rng.randn() * 0.5, -0.95, 0.95)
-            r = max(4.0, size * (1.0 - 0.55 * min(1.0, abs(along))) * rng.uniform(0.6, 1.0))
-            cy, cx = y + rng.randn() * size * 0.42, x + along * wide
+        balls = [(rng.randint(0, h), rng.randint(0, w), size * rng.uniform(0.75, 1.0))]
+        for _more in range(rng.randint(8, 16)):
+            y, x, r = balls[rng.randint(0, len(balls))]
+            angle, away = rng.rand() * 2 * np.pi, r * rng.uniform(0.6, 0.95)
+            small = max(size * 0.28, r * rng.uniform(0.6, 0.95))
+            balls.append((y + np.sin(angle) * away * 0.7, x + np.cos(angle) * away * stretch, small))
+        for y, x, r in balls:
             reach = int(r) + 1
             dy, dx = np.mgrid[-reach : reach + 1, -reach : reach + 1]
             inside = r * r - dy**2 - dx**2
-            rows, cols = (int(cy) + dy) % h, (int(cx) + dx) % w
+            rows, cols = (int(y) + dy) % h, (int(x) + dx) % w
             tall = np.sqrt(np.maximum(inside, 0))
             over_it = (inside > 0) & (tall > top[rows, cols])
             top[rows[over_it], cols[over_it]] = tall[over_it]
@@ -482,14 +484,14 @@ def pit_sky():
     apagadas. As de perto passam por cima (pit_clouds)."""
     haze = fbm(PIT.shape, PIT.cells(0.9), 137, 3)
     index = np.where(haze > np.quantile(haze, 0.62), 3, 2)
-    top, light = _puffs(121, 26, 13, 34)
+    top, light = _puffs(121, 26, 12, 1.25)
     index = np.where(top > 0, np.where(light > 0.2, 4, 3), index)
     return paint(despeckle(index), "blue")
 
 
 def pit_clouds():
     """As nuvens de perto, com a sombra delas no céu de baixo."""
-    top, light = _puffs(150, 13, 34, 84)
+    top, light = _puffs(150, 12, 32, 1.2)
     cloud = top > 0
     shade = np.roll(cloud, (14, 9), (0, 1)) & ~cloud
     index = np.where(cloud, np.where(light > 0.40, 6, np.where(light > -0.10, 5, 4)), 1)

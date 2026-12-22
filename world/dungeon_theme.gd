@@ -76,7 +76,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(preload("res://art/candelabra.res"), CANDLE_FLAME, CANDLE_WICKS, 5)
 			theme._hang([preload("res://art/banner.res")], 18)
 			theme.carpet = true
-			theme.ambient = Color(0.76, 0.70, 0.88)
+			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS, 5)
 			theme._strew([preload("res://art/snow_pile.res")], 6)
@@ -115,7 +115,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang([preload("res://art/mine_beam.res")], 26)
 			theme._strew([ore, preload("res://art/mine_cart.res"), ore], 8)
 			theme.wall_detail_chance = 0
-			theme.ambient = Color(0.68, 0.64, 0.76)
+			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS, 5)
 			theme._hang(
@@ -123,7 +123,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme._strew([preload("res://art/keep_armor.res")], 5)
 			theme.carpet = true
-			theme.ambient = Color(0.76, 0.66, 0.78)
+			theme.ambient = Color(0.88, 0.78, 0.88)
 		_:
 			theme.name = "stone"
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS, 5)
