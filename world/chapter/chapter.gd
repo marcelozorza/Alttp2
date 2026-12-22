@@ -396,7 +396,7 @@ func _add_boss(path: String, cell: Vector2i) -> void:
 	var room := rooms.of_cell(cell)
 	boss.position = _cell_center(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
-	boss.defeated.connect(_on_boss_defeated.bind(room))
+	boss.defeated.connect(_on_boss_defeated.bind(boss, room))
 	_objects.add_child(boss)
 	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
 	boss.collision_mask |= Layers.HOLE
@@ -509,8 +509,8 @@ func _clear_floor_effects() -> void:
 		effect.queue_free()
 
 
-func _on_boss_defeated(room: Rect2i) -> void:
-	_spawn_relic.call_deferred(room)
+func _on_boss_defeated(boss: Boss, room: Rect2i) -> void:
+	_spawn_relic.call_deferred(room, boss.global_position)
 
 
 ## Sorteia um ossinho onde o inimigo caiu, sempre quando a vida está baixa. O
@@ -544,9 +544,11 @@ func _bone_sure_health() -> int:
 	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
-func _spawn_relic(room: Rect2i) -> void:
+## A relíquia salta de onde o chefe caiu até o meio da sala.
+func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 	var relic := RELIC_SCENE.instantiate() as Relic
 	relic.position = rooms.pixels(room).get_center()
+	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)
 	_objects.add_child(relic)
 

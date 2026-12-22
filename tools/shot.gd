@@ -17,9 +17,10 @@ extends Node
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
 ## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
 ## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da vida,
-## para ver a fúria deles, e vida=0 os vence. so=armadillo manda para longe os inimigos que não
-## são dessa cena. recorte=200,160 guarda só essa área da foto, em volta do
-## inimigo de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
+## para ver a fúria deles, e vida=0 os vence, os dois também depois de antes=.
+## so=armadillo manda para longe os inimigos que não são dessa cena.
+## recorte=200,160 guarda só essa área da foto, em volta do inimigo ou chefe
+## de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
 ## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
 
 const FAR_AWAY := Vector2(-9000.0, -9000.0)
@@ -127,9 +128,9 @@ func _subject(scene: Node, player: Player) -> Node2D:
 	var chosen: Node2D = player
 	var nearest := INF
 	for node: Node in scene.find_children("*", "CharacterBody2D", true, false):
-		if not (_args.has("so") and node is Enemy):
+		if not (_args.has("so") and (node is Enemy or node is Boss)):
 			continue
-		var distance := (node as Enemy).global_position.distance_to(player.global_position)
+		var distance := (node as Node2D).global_position.distance_to(player.global_position)
 		if distance < nearest and node.scene_file_path.contains(_args["so"]):
 			nearest = distance
 			chosen = node

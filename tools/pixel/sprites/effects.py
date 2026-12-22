@@ -136,53 +136,120 @@ def _shines():
     return sheet.clip("fade", [lambda i=i: _shine(i / 24, (0.80, 0.52, 0.26)[i]) for i in range(3)], 3, loop=False)
 
 
+def _glint(out, x, y, arm):
+    """Pinta em out um brilho de quatro pontas, com braços de arm pixels."""
+    h, w = out.shape[:2]
+    px, py = fx.grid(w, h)
+    dx, dy = np.abs(px - int(x) - 0.5), np.abs(py - int(y) - 0.5)
+    far = np.minimum(dx, dy) * arm / 1.6 + np.maximum(dx, dy)
+    out[far < arm + 0.6] = (*palette.rgb("#fbd45e"), 255)
+    out[far < arm * 0.62] = (*palette.rgb(palette.WHITE), 255)
+    return out
+
+
 def _twinkle(step):
     """Cintilar de quatro pontas, que abre e fecha."""
-    out = fx.blank(30, 30)
-    arm = (1, 3, 6, 10, 7, 4, 2)[step]
-    x, y = fx.grid(30, 30)
-    dx, dy = np.abs(x - 14.5), np.abs(y - 14.5)
-    star = np.minimum(dx, dy) * arm / 1.6 + np.maximum(dx, dy) < arm + 0.6
-    core = np.minimum(dx, dy) * arm / 1.6 + np.maximum(dx, dy) < arm * 0.62
-    out[star] = (*palette.rgb("#fbd45e"), 255)
-    out[core] = (*palette.rgb(palette.WHITE), 255)
+    return _glint(fx.blank(30, 30), 14, 14, (1, 3, 6, 10, 7, 4, 2)[step])
+
+
+def _lobes(t, middle, count, seed, near, far, big, rise, slow=0.74):
+    """Gomos de uma nuvem que estoura: saem em tamanhos e ritmos diferentes, e
+    cada um se esvazia por dentro até virar um fio. far e big são o menor e o
+    maior, e slow é quanto do caminho falta no primeiro quadro. Devolve as
+    bolas e as mordidas de fx.cloud."""
+    out = 1 - slow * (1 - t) ** 2.2
+    balls, bites = [], []
+    for i, (a, b, d, e) in enumerate(fx.scatter(count, seed)):
+        angle = (i + a * 0.7) / count * math.tau
+        ax, ay = math.cos(angle), math.sin(angle)
+        reach = near + (far[0] + (far[1] - far[0]) * b) * out
+        r = (big[0] + (big[1] - big[0]) * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
+        x, y = middle + ax * reach, middle + ay * reach * 0.86 - rise * t * (0.4 + e)
+        gone = min(1.0, max(0.0, (t - 0.16 - 0.24 * e) / (0.78 - 0.24 * e)))
+        balls.append((x, y, r))
+        bites.append(fx.bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    return balls, bites
+
+
+def _rays(size, t, count, seed, start, reach, long, thick=2):
+    """Riscos dourados que correm à frente de um estouro, finos atrás e com
+    thick pixels na frente, na direção do voo."""
+    c = size[0] / 2
+    out = fx.blank(*size)
+    for i, (a, b, d, _e) in enumerate(fx.scatter(count, seed)):
+        life = min(1.0, t / (0.5 + 0.3 * d))
+        if life < 1.0:
+            angle = (i + a * 0.6) / count * math.tau
+            head = start + reach * (1 - (1 - life) ** 2) * (0.75 + 0.35 * b)
+            tail = max(start * 0.7, head - long * (1 - life) - 2)
+            for step in np.arange(tail, head, 0.4):
+                wide = 1 + int((thick - 1) * (step - tail) / (head - tail) + 0.55)
+                x, y = int(c + math.cos(angle) * step), int(c + math.sin(angle) * step * 0.9)
+                color = palette.rgb("#fff4b8" if step > head - 1.25 * thick else "#fbd45e")
+                out[max(0, y) : y + wide, max(0, x) : x + wide] = (*color, 255)
     return out
 
 
 def _death_puff(t):
-    """Clarão, nuvem clara e riscos dourados. Os gomos saem em tamanhos e
-    ritmos diferentes, e cada um se esvazia por dentro até virar um fio."""
+    """Clarão, nuvem clara e riscos dourados."""
     size = (90, 90)
     c = size[0] / 2
     if t == 0:
         return _flash(size, 29, 5, ("#fbd45e", "#fff4b8", palette.WHITE))
-    out = 1 - 0.74 * (1 - t) ** 2.2
-    balls = [(c, c - 3 * t, 17 * max(0.0, 1 - t * 2.2))]
-    bites = [(c, c, 0.0)]
-    for i, (a, b, d, e) in enumerate(fx.scatter(9, 5)):
-        angle = (i + a * 0.7) / 9 * math.tau
-        ax, ay = math.cos(angle), math.sin(angle)
-        far = 5 + (12 + 17 * b) * out
-        r = (7.0 + 6.5 * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
-        x, y = c + ax * far, c + ay * far * 0.86 - 8 * t * (0.4 + e)
-        gone = min(1.0, max(0.0, (t - 0.16 - 0.24 * e) / (0.94 - 0.16 - 0.24 * e)))
-        balls.append((x, y, r))
-        bites.append(fx.bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    balls, bites = _lobes(t, c, 9, 5, 5, (12, 29), (7.0, 13.5), 8)
+    balls.insert(0, (c, c - 3 * t, 17 * max(0.0, 1 - t * 2.2)))
+    bites.insert(0, (c, c, 0.0))
     mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6, bites=bites)
-    rays = fx.blank(*size)
-    for i, (a, b, d, _e) in enumerate(fx.scatter(7, 11)):
-        life = min(1.0, t / (0.5 + 0.3 * d))
-        if life < 1.0:
-            angle = (i + a * 0.6) / 7 * math.tau
-            head = 17 + 24 * (1 - (1 - life) ** 2) * (0.75 + 0.35 * b)
-            tail = max(12.0, head - 11 * (1 - life) - 2)
-            for step in np.arange(tail, head, 0.4):
-                # Fino atrás e com dois pixels na frente, na direção do voo.
-                wide = 2 if step > tail + (head - tail) * 0.45 else 1
-                x, y = int(c + math.cos(angle) * step), int(c + math.sin(angle) * step * 0.9)
-                color = palette.rgb("#fff4b8" if step > head - 2.5 else "#fbd45e")
-                rays[max(0, y) : y + wide, max(0, x) : x + wide] = (*color, 255)
-    return fx.over(rays, fx.paint(mask, 0.30 + 0.74 * light, "fur"))
+    return fx.over(_rays(size, t, 7, 11, 17, 24, 11), fx.paint(mask, 0.30 + 0.74 * light, "fur"))
+
+
+def _boss_pop(t, seed):
+    """Estouro pequeno no corpo do chefe que cai."""
+    size = (66, 66)
+    c = size[0] / 2
+    if t == 0:
+        return _flash(size, 24, seed, ("#fbd45e", "#fff4b8", palette.WHITE))
+    balls, bites = _lobes(t, c, 7, seed, 3, (7, 18), (5.0, 9.5), 8)
+    balls.insert(0, (c, c - 3 * t, 13 * max(0.0, 1 - t * 2.2)))
+    bites.insert(0, (c, c, 0.0))
+    mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, merge=1.4, bites=bites)
+    hot = mask & (t + 0.35 * thick < 0.42)
+    out = fx.over(fx.paint(mask, 0.30 + 0.74 * light, "fur"), fx.paint(hot, 0.40 + 0.72 * light, "gold"))
+    return fx.over(_rays(size, t, 5, seed + 1, 14, 17, 9), out)
+
+
+def _boss_pops():
+    sheet = Sheet("boss_pop", (66, 66), (33, 33), loose=True)
+    for i, seed in enumerate((5, 12, 23)):
+        sheet.clip(f"pop_{i}", [lambda j=j, seed=seed: _boss_pop(j / 7, seed) for j in range(8)], 2, loop=False)
+    return sheet
+
+
+def _boss_burst(t):
+    """O último estouro do chefe, que leva o corpo: clarão, onda de ar, nuvem
+    que sai dourada e esfria, riscos e estrelas que voam e caem."""
+    size = (222, 222)
+    c = size[0] / 2
+    if t == 0:
+        return _flash(size, 100, 8, ("#fbd45e", "#fff4b8", palette.WHITE))
+    balls, bites = _lobes(t, c, 15, 8, 18, (38, 78), (11.0, 23.0), 16, slow=0.5)
+    more, eaten = _lobes(t, c, 8, 9, 8, (12, 40), (13.0, 21.0), 26, slow=0.5)
+    balls += [*more, (c, c - 6 * t, 54 * max(0.0, 1 - t * 2.4))]
+    bites += [*eaten, (c, c, 0.0)]
+    mask, light, thick = fx.cloud(*size, balls, 8, rough=0.05, merge=1.8, bites=bites)
+    hot = mask & (t + 0.10 * fx.noise(*size, 15, 4) - 0.30 * thick < 0.20)
+    out = fx.over(fx.paint(mask, 0.30 + 0.74 * light, "fur"), fx.paint(hot, 0.42 + 0.70 * light, "gold"))
+    out = fx.over(_rays(size, t, 13, 15, 52, 58, 34, 3), out)
+    if t < 0.5:
+        out = fx.over(_wave(size, 70 + 38 * (t / 0.5) ** 0.7, t / 0.5, "#fff4b8", 3), out)
+    for i, (a, b, d, e) in enumerate(fx.scatter(18, 31)):
+        life = t / (0.6 + 0.4 * d)
+        if 0.1 < life < 1.0:
+            angle = (i + a * 0.8) / 18 * math.tau
+            far = 34 + 74 * (1 - (1 - t) ** 2) * (0.45 + 0.6 * b)
+            x, y = c + math.cos(angle) * far, c + math.sin(angle) * far * 0.8 - 26 * t + 52 * t * t
+            _glint(out, x, y, (2.5 + 5.5 * e) * (1 - life**3))
+    return out
 
 
 def _smoke(t):
@@ -326,6 +393,8 @@ def items():
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
+        _boss_pops(),
+        _once("boss_burst", (222, 222), _boss_burst, 13, 3, "burst"),
         _shines(),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),

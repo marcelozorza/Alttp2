@@ -4,6 +4,8 @@ O desenho de cada casa fica numa posição fixa do atlas, na mesma ordem para
 todos os temas (ver world/tile_atlas.gd). A casa tem 48 pixels de arte.
 """
 
+import math
+
 import numpy as np
 
 from . import palette
@@ -380,7 +382,7 @@ def decal_cracks(ramp, seed):
 
 
 def decal_patch(ramp, seed, low, high, cover=0.5, blades=False):
-    """Mancha macia: musgo, geada, farinha, cascalho."""
+    """Mancha macia: musgo, geada, cascalho."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
     away = np.hypot(x - 23.5, y - 23.5) / 24
     lump = fbm((T, T), 5, seed, 3)
@@ -391,6 +393,44 @@ def decal_patch(ramp, seed, low, high, cover=0.5, blades=False):
     image[~mask, 3] = 0
     edge = mask & ~np.roll(mask, -1, 0)
     image[edge, :3] = palette.ramp(ramp)[max(0, low - 1)]
+    return image
+
+
+def decal_dust(ramp, seed):
+    """Farinha derramada: um véu que deixa ver o chão, mais cheio no meio, com
+    grãos soltos em volta."""
+    y, x = np.mgrid[0:T, 0:T].astype(float)
+    away = np.hypot(x - 23.5, (y - 23.5) * 1.25) / 21
+    lump = fbm((T, T), 6, seed, 3) - away * 0.62
+    image = np.zeros((T, T, 4), np.uint8)
+    colors = palette.ramp(ramp)
+    for floor, tone, alpha in ((0.10, 3, 70), (0.22, 4, 125), (0.34, 4, 190)):
+        image[lump > floor] = (*colors[tone], alpha)
+    rng = Rng(seed)
+    for _ in range(16):
+        turn, far = rng.uniform(0, math.tau), rng.uniform(9, 20)
+        gx, gy = int(23.5 + math.cos(turn) * far), int(23.5 + math.sin(turn) * far * 0.8)
+        image[gy, gx : gx + rng.randint(1, 3)] = (*colors[4], 190)
+    return image
+
+
+def decal_straw(seed):
+    """Fios de palha caídos, cada um com a sombra embaixo."""
+    rng = Rng(seed)
+    image = np.zeros((T, T, 4), np.uint8)
+    colors = palette.ramp("wood")
+    for _ in range(8):
+        turn, long = rng.uniform(-0.7, 0.7) + rng.choice([0.4, 2.2]), rng.randint(9, 17)
+        x0, y0 = rng.uniform(14, 34), rng.uniform(14, 34)
+        tone = rng.choice([3, 4, 4, 5])
+        for shade in (True, False):
+            for i in range(long * 2):
+                along = i / 2 - long / 2
+                x, y = int(x0 + math.cos(turn) * along), int(y0 + math.sin(turn) * along)
+                if shade and image[y + 1, x, 3] < 255:
+                    image[y + 1, x] = (*palette.rgb(palette.INK), 90)
+                elif not shade:
+                    image[y, x] = (*colors[tone + (along > long * 0.3)], 255)
     return image
 
 
@@ -538,7 +578,7 @@ def _decals(name, spec):
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
         "moss": [decal_patch("green", seed + 8, 2, 4, 0.55), decal_patch("green", seed + 9, 2, 5, 0.4)],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_patch("leaf_dry", seed + 9, 2, 4, 0.35)],
-        "windmill": [decal_patch("bone", seed + 8, 4, 5, 0.45), decal_patch("bone", seed + 9, 3, 5, 0.3)],
+        "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter("slate", seed + 8, 12), decal_patch("mine_floor", seed + 9, 1, 2, 0.5)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],

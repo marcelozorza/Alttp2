@@ -105,7 +105,14 @@ func settle() -> void:
 	queue_redraw()
 
 
-## Copia o quadro de agora num canto de outro nó, para a nuvem da derrota.
+## Largura da sombra no chão.
+func shadow_span() -> float:
+	if shadow_width > 0.0:
+		return shadow_width
+	return sheet.clip_bounds(_resting_clip(Vector2.DOWN)).size.x * 0.86
+
+
+## Copia o quadro de agora num canto de outro nó, para o desenho da derrota.
 func copy_to(sprite: Sprite2D) -> void:
 	sheet.apply(sprite, _index, _flipped)
 
@@ -131,10 +138,7 @@ func _update_top() -> void:
 
 ## A sombra encolhe um pouco com a altura.
 func _draw() -> void:
-	var width := shadow_width
-	if width <= 0.0:
-		width = sheet.clip_bounds(_resting_clip(Vector2.DOWN)).size.x * 0.86
-	GroundShadow.draw(self, Vector2.ZERO, width)
+	GroundShadow.draw(self, Vector2.ZERO, shadow_span())
 
 
 func _draw_top() -> void:

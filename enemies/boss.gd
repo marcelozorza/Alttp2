@@ -33,12 +33,6 @@ enum State {
 }
 
 const SHOCKWAVE_SCENE := preload("res://enemies/shockwave.tscn")
-## Nuvens a mais quando o chefe é vencido: o desvio de cada uma, em pixels, a
-## partir do centro do desenho, e os ticks entre uma e outra.
-const DEATH_PUFF_SHIFTS: Array[Vector2] = [
-	Vector2(-18.0, -8.0), Vector2(16.0, 6.0), Vector2(-6.0, 14.0), Vector2(12.0, -14.0)
-]
-const DEATH_PUFF_TICKS := 6
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
@@ -310,10 +304,8 @@ func _die() -> void:
 	_defeated = true
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
-	# O chefe some na hora, e uma sequência de nuvens estoura no lugar dele.
-	DeathPuff.spawn(_art)
-	for index: int in DEATH_PUFF_SHIFTS.size():
-		DeathPuff.spawn(_art, (index + 1) * DEATH_PUFF_TICKS, DEATH_PUFF_SHIFTS[index])
+	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
+	BossFall.spawn(_art)
 	visible = false
 	_base.set_deferred("disabled", true)
 	defeated.emit()
