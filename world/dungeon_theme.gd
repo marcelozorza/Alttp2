@@ -37,6 +37,8 @@ const ICE_LIGHT := Color(0.30, 0.52, 0.62)
 
 var name := "stone"
 var atlas: Texture2D
+## As paredes que uma explosão abre e os pedaços delas.
+var breach: SpriteSheet
 ## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
 var pit: Texture2D
 var pit_clouds: Texture2D
@@ -106,7 +108,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang([preload("res://art/pennants.res")], 26)
 			theme._strew([preload("res://art/sky_column.res")], 7)
 			theme.decal_chance = 6
-			theme.wall_detail_chance = 6
+			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.94, 0.95, 1.0)
 			theme.pit = preload("res://art/pit_sky.res")
 			theme.pit_clouds = preload("res://art/pit_clouds.res")
@@ -129,6 +131,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS, 5)
 			theme._strew([BONES, preload("res://art/rubble.res")], 5)
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
+	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	return theme
 
 

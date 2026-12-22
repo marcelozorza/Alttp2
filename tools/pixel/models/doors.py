@@ -1,9 +1,10 @@
 """Portas e grades. Cada uma tem um desenho por tamanho em casas.
 
-De frente (largura 1 ou 2, uma casa de fundo) aparece a folha inteira. De lado
-(uma casa de largura, duas de fundo) aparecem o topo comprido e a ponta, como
-nas paredes. As medidas de altura e de fundo são em pixels da imagem, e up() e
-deep() as convertem para o modelo, que a câmera vê inclinado.
+Todas aparecem de frente para quem joga, como tudo na sala. A que fecha uma
+passagem lateral (uma casa de largura, duas de fundo) é alta e estreita, e a
+porta dela tem duas folhas lado a lado. As medidas de altura e de fundo são em
+pixels da imagem, e up() e deep() as convertem para o modelo, que a câmera vê
+inclinado.
 """
 
 import math
@@ -20,10 +21,8 @@ SKULL_GOLD = Material("gold", gloss=0.8, shift=0.10)
 HOLLOW = Material("nose", shift=-0.4, contrast=0.1)
 RED_EYE = Material("red", glow=0.72)
 BONE = Material("bone", shift=0.10, gloss=0.2)
-PLANKS_UP = grain("wood", shift=0.02, axis=1)
-PLANKS_LONG = grain("wood", shift=-0.20, axis=2)
-EBONY_UP = grain("red", shift=-0.08, axis=1)
-EBONY_LONG = grain("red", shift=-0.36, axis=2)
+PLANKS = grain("wood", shift=0.02, axis=1)
+EBONY = grain("red", shift=-0.08, axis=1)
 
 KEYHOLE = [".kkk.", "kkkkk", "kkkkk", ".kkk.", ".kkk.", "kkkkk", "kkkkk"]
 
@@ -68,33 +67,20 @@ def _rivets(m, xs, y, z, r=1.5):
         m.ball((x, up(y), z), r, GOLD)
 
 
-def timber(wide, side, boss=False):
+def _lock(m, y, z, half=(9.0, 9.5)):
+    m.box((0, up(y), z), (*half, 2.6), GOLD, round=2.6)
+    m.stamp((0, up(y), z + 4), KEYHOLE, {"k": "#120d18"}, depth=9)
+
+
+def timber(wide, boss=False):
     """Porta de madeira com cintas de ferro e fechadura de ouro. A do chefe é
     de madeira escura e avermelhada, com a caveira."""
     m = Model()
-    long = 58 if side else 9
-    tall = 42 if side else 44
-    planks = (EBONY_LONG if side else EBONY_UP) if boss else (PLANKS_LONG if side else PLANKS_UP)
+    tall = 44
     band = BRASS if boss else IRON
-    _planks(m, wide, tall, long, planks, max(4, round(wide / 11)))
+    _planks(m, wide, tall, 9, EBONY if boss else PLANKS, max(4, round(wide / 11)))
     half = wide / 2
     front = deep(1) * 0.2
-    if side:
-        # Cintas que abraçam a porta de lado a lado, por cima.
-        for at in (7, 29, 51):
-            m.box((0, up(tall / 2 + 0.6), -deep(at)), (half + 1.2, up(tall / 2 + 0.6), deep(2.3)), band, round=1.0)
-        lock, z = up(tall + 2.2), -deep(29)
-        if boss:
-            _skull(m, (0, lock + 3.0, z), -60.0)
-        else:
-            m.box((0, up(tall) + 0.5, z), (9, 3.0, deep(6.8)), GOLD, round=2.0)
-            m.stamp((0, lock + 1.6, z), KEYHOLE, {"k": "#120d18"}, (0, 1, 0.2), depth=40)
-        for y in (9, 33):
-            m.box((0, up(y), 0), (half + 0.6, 2.6, 2.2), band, round=0.8)
-            _rivets(m, (-half + 4, half - 4), y, 2.4)
-        m.box((0, up(21), 0.6), (6.5, 7.6, 2.4), GOLD, round=1.6)
-        m.stamp((0, up(21), 4), KEYHOLE, {"k": "#120d18"}, depth=8)
-        return m
     for y in (8, 36):
         m.box((0, up(y), front), (half + 0.8, 3.2, 2.4), band, round=0.9)
         count = max(2, round(wide / 22)) * 2
@@ -110,11 +96,39 @@ def timber(wide, side, boss=False):
                 m.ball((s * 31, up(22), 3.2), (4.2, 4.2, 3.0), GOLD)
                 m.ring((s * 31, up(18), 5.6), 4.6, 1.1, GOLD, rot=(90, 0, 0))
     else:
-        m.box((0, up(22), 2.2), (9, 9.5, 2.6), GOLD, round=2.6)
-        m.stamp((0, up(22), 6), KEYHOLE, {"k": "#120d18"}, depth=9)
+        _lock(m, 22, 2.2)
         if wide > 60:
             for s in (-1, 1):
                 m.ring((s * 24, up(20), 3.4), 5.0, 1.2, IRON, rot=(90, 0, 0))
+    return m
+
+
+def double(boss=False):
+    """A mesma porta numa passagem lateral: duas folhas altas, lado a lado,
+    entre batentes de ferro, com dobradiças compridas, uma tranca que segura as
+    duas e uma argola em cada uma."""
+    m = Model()
+    half, tall = 22.0, 86
+    leaf = half - 2.6
+    band, pull = (BRASS, GOLD) if boss else (IRON, IRON)
+    plank = (leaf - 0.7) / 2
+    for s in (-1, 1):
+        for i in range(2):
+            _slab(m, s * (0.7 + plank * (i + 0.5)), 1, plank / 2 - 0.35, tall - 3, 6, EBONY if boss else PLANKS, round=1.1)
+        _slab(m, s * (half - 0.9), 0, 1.7, tall, 7, DARK_IRON, round=0.6)
+        for y in (15, 70):
+            m.box((s * (half - 8.6), up(y), 1.0), (6.8, 2.9, 1.9), band, round=0.9)
+            m.ball((s * (half - 15.6), up(y), 1.0), (3.0, 3.8, 2.0), band)
+            _rivets(m, (s * (half - 5), s * (half - 11)), y, 3.0, 1.4)
+        m.ring((s * 7.2, up(27), 2.6), 4.0, 1.15, pull, rot=(90, 0, 0))
+        m.ball((s * 7.2, up(27) + 4.4, 2.8), (1.8, 1.7, 1.6), pull)
+    m.box((0, up(tall + 2), -deep(2.4)), (half + 1.6, 3.6, deep(3.2)), band, round=1.0)
+    m.box((0, up(46), 1.4), (leaf + 0.4, 3.4, 2.2), band, round=0.9)
+    if boss:
+        _skull(m, (0, up(49), 4.4))
+    else:
+        _rivets(m, (3.6 - leaf, leaf - 3.6), 46, 3.6, 1.4)
+        _lock(m, 46, 3.0, (8.6, 9.4))
     return m
 
 
@@ -125,38 +139,21 @@ def _bar(m, x, base, tall, tip, r=2.5):
     m.cylinder((x, up(tall + 5), z), r * 1.35, up(4), tip, top=0.3)
 
 
-def grate(wide, side, enamel="steel", emblem=None, colors=None):
+def grate(wide, tall=39, enamel="steel", emblem=None, colors=None):
     """Grade de ferro com as travessas e as pontas na cor do que a abre."""
     m = Model()
     paint = IRON if enamel is None else Material(enamel, gloss=0.55, shift=0.06)
     half = wide / 2 - 3
-    tall = 36
-    if side:
-        long = 52
-        for base in (long, long / 2, 0):
-            for x in (-half, half):
-                _bar(m, x, base, tall, paint)
-        for x in (-half / 3, half / 3):
-            _bar(m, x, 0, tall, paint)
-            _bar(m, x, long, tall, paint)
-        for y in (11, 31):
-            for x in (-half, half):
-                m.box((x, up(y), -deep(long / 2)), (1.9, 2.3, deep(long / 2)), paint, round=0.6)
-            for base in (0, long):
-                m.box((0, up(y), -deep(base)), (half + 2, 2.3, 3.0), paint, round=0.6)
-        m.box((0, up(31), -deep(long / 2)), (half, 2.0, 3.4), paint, round=0.6)
-        if emblem:
-            _medal(m, (0, up(34), -deep(long / 2) + 4), paint, emblem, colors, 10.5)
-        return m
     count = max(4, round(wide / 13))
     for i in range(count):
-        _bar(m, -half + i * 2 * half / (count - 1), 5, tall + 3, paint)
-    for y in (9, 33):
+        _bar(m, -half + i * 2 * half / (count - 1), 5, tall, paint)
+    middle = [tall / 2 + 1] if tall > 60 else []
+    for y in (9, *middle, tall - 6):
         m.box((0, up(y), -deep(5)), (half + 3.4, 2.7, 3.6), paint, round=0.8)
     for s in (-1, 1):
-        m.box((s * (half + 1.6), up(20), -deep(5)), (2.6, up(20), 4.4), DARK_IRON, round=0.8)
+        m.box((s * (half + 1.6), up(tall / 2 + 0.5), -deep(5)), (2.6, up(tall / 2 + 0.5), 4.4), DARK_IRON, round=0.8)
     if emblem:
-        _medal(m, (0, up(21), -deep(5) + 5), paint, emblem, colors, 11.5)
+        _medal(m, (0, up(tall / 2 + 1.5), -deep(5) + 5), paint, emblem, colors, 11.5)
     return m
 
 

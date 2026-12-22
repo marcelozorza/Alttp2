@@ -1,0 +1,399 @@
+"""Paredes que uma explosão abre: a rachada de cada tema, o que sobra dela, as
+tábuas que seguram a mais forte e os pedaços que voam.
+
+A rachadura nasce da própria parede do tema, antes de a luz virar tom: peças
+soltas e tortas, um buraco com a pedra de dentro na sombra, fendas que ora
+seguem as juntas, ora cortam as peças, e a quina do alto lascada. O tom mais
+escuro é o primeiro da rampa da parede, e nunca a tinta do contorno.
+"""
+
+import heapq
+
+import numpy as np
+
+from . import fx, palette, sdf
+from .ground import T, Rng, even_out, fbm, over, per_label, quantize, relief, voronoi
+from .masonry import CAP, INK, cap_texture, carve, colored, front, masonry, shift, tones
+from .models import debris
+from .themes import THEMES
+
+CELL, FOOT = (144, 132), (72, 108)
+
+
+def _away(mask, limit=14):
+    """Distância de cada ponto até a máscara, em passos."""
+    distance = np.where(mask, 0, 99)
+    for step in range(1, limit):
+        near = np.zeros_like(mask)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            near |= shift(distance < step, dy, dx)
+        distance[near & (distance > step)] = step
+    return distance
+
+
+# ---------------------------------------------------------------- o estrago
+
+
+def _hole(labels, face, center, radius, seed, planks):
+    """Onde a parede caiu. A beira segue as peças, com um pouco de quebra: a
+    peça que está quase toda dentro sai inteira. A tábua quebra em lascas."""
+    h, w = labels.shape
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    near = 1 - np.hypot((x - center[1]) / radius[1], (y - center[0]) / radius[0])
+    if planks:
+        rng = Rng(seed)
+        round_ = np.sqrt(np.clip(1 - ((x - center[1]) / radius[1]) ** 2, 0, 1)) * radius[0]
+        reach = per_label(labels - labels.min(), seed, 0.6, 1.2) * round_
+        # Lascas de altura e largura sorteadas, uma série em cada ponta.
+        knots = np.cumsum(rng.randint(2, 5, w))
+        up, down = (np.interp(np.arange(w), knots, rng.uniform(0, 9, w)) for _ in range(2))
+        spike = np.where(y < center[0], up, down)
+        return face & (reach > 4) & (np.abs(y - center[0]) < reach + 3 - spike)
+    rough = fbm((h, w), (h // 6, w // 6), seed, 2) - 0.5
+    whole = even_out(np.where(face, near, -1), labels - labels.min())
+    return face & (0.45 * near + 0.55 * whole + rough * 0.45 > 0.10)
+
+
+def _loosen(value, labels, chosen, rng, tilt):
+    """Peças soltas: cada uma gira um pouco, cede e deixa um vão escuro."""
+    h, w = value.shape
+    out, moved = value.copy(), labels.copy()
+    spots = {}
+    for label in chosen:
+        ys, xs = np.nonzero(labels == label)
+        if len(ys) >= 24:
+            spots[label] = ys, xs
+            out[ys, xs], moved[ys, xs] = 0.13, -2
+    for label, (ys, xs) in spots.items():
+        cy, cx = ys.mean(), xs.mean()
+        half = max(np.ptp(xs), np.ptp(ys)) / 2
+        angle = rng.choice([-1, 1]) * min(0.16, tilt / max(6, half)) * rng.uniform(0.7, 1.1)
+        y, x = np.mgrid[max(0, ys.min() - 3) : min(h, ys.max() + 4), max(0, xs.min() - 3) : min(w, xs.max() + 4)]
+        ry, rx = y - cy - rng.choice([0, 1, 1]), x - cx - rng.choice([-1, 0, 1])
+        fy = np.round(cy + np.cos(angle) * ry - np.sin(angle) * rx).astype(int)
+        fx_ = np.round(cx + np.sin(angle) * ry + np.cos(angle) * rx).astype(int)
+        inside = (fy >= 0) & (fy < h) & (fx_ >= 0) & (fx_ < w)
+        inside[inside] = labels[fy[inside], fx_[inside]] == label
+        out[y[inside], x[inside]] = value[fy[inside], fx_[inside]] + rng.choice([-0.07, 0.05, 0.10])
+        moved[y[inside], x[inside]] = label
+    return out, moved
+
+
+def _path(cost, sources, target):
+    """Caminho mais barato das fontes até o alvo."""
+    h, w = cost.shape
+    best = np.where(sources, 0.0, 1e9)
+    came = {}
+    queue = [(0.0, int(y), int(x)) for y, x in zip(*np.nonzero(sources))]
+    while queue:
+        so_far, y, x = heapq.heappop(queue)
+        if (y, x) == target:
+            break
+        if so_far > best[y, x]:
+            continue
+        for dy, dx in ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)):
+            a, b = y + dy, x + dx
+            if 0 <= a < h and 0 <= b < w:
+                total = so_far + cost[a, b] * (1.41 if dy and dx else 1.0)
+                if total < best[a, b]:
+                    best[a, b], came[a, b] = total, (y, x)
+                    heapq.heappush(queue, (total, a, b))
+    path = [target]
+    while path[-1] in came:
+        path.append(came[path[-1]])
+    return path[::-1]
+
+
+def _cracks(hole, labels, angles, reach, seed, rows):
+    """Fendas que saem do buraco e afinam. As pares cortam as peças, e as
+    ímpares correm pelas juntas. Devolve a força de cada ponto, de 0 a 1."""
+    h, w = hole.shape
+    rng = Rng(seed)
+    grain = np.abs(fbm((h, w), (h // 3, w // 3), seed + 9, 2) - 0.5)
+    joint = np.zeros((h, w), bool)
+    joint[:, 1:] |= labels[:, 1:] != labels[:, :-1]
+    joint[1:] |= labels[1:] != labels[:-1]
+    ys, xs = np.nonzero(hole)
+    tall, wide = np.ptp(ys) / 2 + 1, np.ptp(xs) / 2 + 1
+    out = np.zeros((h, w))
+    for i, angle in enumerate(np.radians(angles)):
+        far = reach * (0.8 + 0.4 * rng.rand())
+        y = int(np.clip(ys.mean() + np.sin(angle) * (tall + far * 0.7), *rows))
+        x = int(np.clip(xs.mean() + np.cos(angle) * (wide + far), 1, w - 2))
+        cost = 1 + 28 * grain
+        cost = np.where(joint, 0.8, cost + 2.5) if i % 2 else np.where(joint, cost * 1.3, cost)
+        path = _path(cost, hole, (y, x))
+        for step, (py, px) in enumerate(path):
+            done = step / max(1, len(path) - 1)
+            down, across = (3, 2) if done < 0.18 else (2, 2) if done < 0.55 else (1, 1)
+            spot = out[py : py + down, px : px + across]
+            np.maximum(spot, 1 - 0.6 * done, out=spot)
+    out[hole] = 0
+    return out
+
+
+def _teeth(count, spans, seed):
+    """Quanto uma quina recuou em cada ponto: dentes irregulares. spans traz
+    começo, fim e fundo de cada lasca."""
+    rng = Rng(seed)
+    at = np.arange(count)
+    knots = np.arange(-2, count + 4, 4)
+    rough = np.interp(at, knots, rng.uniform(0.35, 1.0, len(knots)))
+    out = np.zeros(count)
+    for a, b, deep in spans:
+        edge = np.clip(np.minimum(at - a, b - at) / 3.0, 0, 1)
+        out = np.maximum(out, np.where((at >= a) & (at <= b), np.maximum(1, rough * edge * deep), 0))
+    return np.round(out).astype(int)
+
+
+def _raw(shape, ramp, seed):
+    """A pedra bruta que aparece onde a parede lascou."""
+    labels, gap = voronoi((192, 192), (32, 32), seed + 50)
+    value = 0.36 + per_label(labels, seed + 51, -0.08, 0.09) + relief(np.minimum(gap, 3), 0.09, False)
+    return quantize(value - np.where(gap < 0.8, 0.08, 0), ramp, 1, 3)[: shape[0], : shape[1]]
+
+
+def _chip_front(index, back, ramp, seed):
+    """Lasca a quina clara da frente do topo."""
+    raw = _raw(index.shape, ramp, seed)
+    row = index.shape[0] - T + CAP
+    for x in np.nonzero(back)[0]:
+        top = row - 4 - back[x]
+        index[top : row + 1, x] = raw[top : row + 1, x]
+        index[top - 1 : top + 1, x] = 3, 0
+        index[row + 1 : row + 3, x] = np.minimum(index[row + 1 : row + 3, x] + 1, 4)
+    starts, ends = (back[1:] > 0) & (back[:-1] == 0), (back[1:] == 0) & (back[:-1] > 0)
+    index[row - 4 : row, np.nonzero(starts)[0]] = np.array([2, 3, 4, 3])[:, None]
+    index[row - 4 : row, np.nonzero(ends)[0] + 1] = np.array([4, 5, 6, 5])[:, None]
+
+
+def _chip_side(index, back, ramp, seed):
+    """Lasca a quina da esquerda. A da direita usa o desenho espelhado."""
+    raw = _raw(index.shape, ramp, seed + 9)
+    for y in np.nonzero(back)[0]:
+        deep = back[y] + 3
+        index[y, 1 : deep + 1] = raw[y, 1 : deep + 1]
+        index[y, deep + 1] = 3
+        if y and not back[y - 1]:
+            index[y, 1:4] = 0
+
+
+def _rims(index):
+    """Quina clara dos dois lados da parede que fica solta no corredor."""
+    for i, tone in enumerate((INK, 4, 3, 1)):
+        index[:, i] = index[:, -1 - i] = tone
+
+
+# --------------------------------------------------------- a parede rachada
+
+
+def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
+    """Uma casa de fundo, de frente: índices da rampa, buraco e fendas."""
+    spec = THEMES[theme]
+    ramp, planks, wide = spec["w"], spec["face"] == "planks", w * T
+    rng = Rng(seed + 3)
+    value, labels = (part[:, :wide] for part in masonry(spec, seed))
+    # A face começa abaixo do topo, que conta como uma peça à parte.
+    pieces, light = np.full((T, wide), labels.max() + 1), np.zeros((T, wide))
+    pieces[CAP:], light[CAP:] = labels[: T - CAP], value[: T - CAP]
+    face = np.zeros((T, wide), bool)
+    face[CAP + 1 : T - 4] = True
+    hole = _hole(pieces, face, center, radius, seed + 7, planks)
+    near = face & (_away(hole) <= 2) & ~hole
+    around = [p for p in np.unique(pieces[near]) if (hole & (pieces == p)).sum() < 0.3 * (pieces == p).sum()]
+    rng.shuffle(around)
+    light, moved = _loosen(light, pieces, around[:loose], rng, 1.2 if planks else 2.6)
+    hole |= face & (moved == -2) & (_away(hole) <= 3)
+    # A parede escurece de leve em volta do buraco.
+    light -= 0.11 * np.exp(-_away(hole) / 4.0) * ~hole
+    value = np.concatenate([light[CAP:], value[T - CAP :]])
+    index = tones(front(spec, value), ramp)
+    _chip_front(index, _teeth(wide, chips, seed + 15), ramp, seed)
+    groove = _cracks(hole, moved + 3, angles, reach, seed, (CAP - 3, T - 1))
+    return index, hole, groove
+
+
+def _long(theme, seed):
+    """Uma casa de largura e duas de fundo: o topo comprido, com um poço, e a
+    ponta. Uma fenda larga desce do poço até o buraco da ponta."""
+    spec = THEMES[theme]
+    ramp, tall = spec["w"], 2 * T
+    rng = Rng(seed + 40)
+    low, niche, below = _front(theme, seed, 1, (30, 24), (12, 14), (335, 150, 30, 205), 12, ((11, 35, 4),), 2)
+    cap = np.roll(cap_texture(ramp, spec["seed"] + 30, spec["cap"]), CAP - T, 0)[:T, :T]
+    index = np.concatenate([tones(cap, ramp), low])
+    _rims(index)
+    left, right = _teeth(tall, ((36, 49, 6),), seed + 70), _teeth(tall, ((14, 30, 6),), seed + 71)
+    _chip_side(index, left, ramp, seed)
+    _chip_side(index[:, ::-1], right, ramp, seed + 1)
+    y, x = np.mgrid[0:tall, 0:T].astype(float)
+    pit = np.hypot((y - 25) / 13, (x - 24) / 13) + (fbm((tall, T), (16, 8), seed + 31, 2) - 0.5) * 1.1 < 0.86
+    pit &= (x > 7) & (x < 40)
+    hole = pit.copy()
+    hole[T:] |= niche
+    groove = _cracks(pit, np.zeros((tall, T), int), (8, 172, 285), 12, seed + 1, (1, T))
+    groove[T:] = np.maximum(groove[T:], below)
+    start, end = np.nonzero(pit.any(1))[0].max(), T + np.nonzero(niche.any(1))[0].min()
+    at, goal = np.nonzero(pit[start])[0].mean(), np.nonzero(niche[end - T])[0].mean()
+    for row in range(start - 1, end + 1):
+        done = np.clip((row - start) / max(1, end - start), 0, 1)
+        at += (goal - at) * 0.12 + rng.uniform(-1.3, 1.3)
+        wide = int(round(5.5 - 2 * np.sin(np.pi * done)))
+        groove[row, int(at - wide / 2) : int(at - wide / 2) + wide] = 1.0
+    groove[hole] = 0
+    return index, hole, groove
+
+
+def _litter(canvas, shapes, ramp, spots, seed):
+    """Pedaços parados no chão, do de trás para o da frente, com sombra. Cada
+    ponto é (x, y, tamanho), a partir da origem do quadro."""
+    ink = palette.rgb(palette.INK)
+    for i, (x, y, size) in enumerate(sorted(spots, key=lambda spot: spot[1])):
+        cell = int(np.ceil(size * 1.5)) * 2 + 4
+        chunk = debris.chunk(shapes[i % len(shapes)], ramp, size, seed + i, 0.0)
+        stone = sdf.render(chunk, (cell, cell), (cell // 2, cell // 2))
+        at = int(FOOT[1] + y - cell / 2 - size * 0.4), int(FOOT[0] + x - cell / 2)
+        shadow = np.zeros_like(stone)
+        shadow[..., :3] = ink
+        gy, gx = np.mgrid[0:cell, 0:cell]
+        shadow[..., 3] = np.where(np.hypot((gx - cell / 2 + 0.5) / (size * 1.25), (gy - cell / 2 - size * 0.55) / (size * 0.6)) < 1, 90, 0)
+        for layer in (shadow, stone):
+            top, left = max(0, at[0]), max(0, at[1])
+            part = layer[top - at[0] : canvas.shape[0] - at[0], left - at[1] : canvas.shape[1] - at[1]]
+            spot = canvas[top : top + part.shape[0], left : left + part.shape[1]]
+            spot[:] = fx.over(spot, part)
+    return canvas
+
+
+def _stones(theme):
+    """Do que é feito o entulho de um tema."""
+    face = THEMES[theme]["face"]
+    return ("rock", "bricks", "bricks") if face == "bricks" else (face,)
+
+
+def seated(image):
+    """Põe a parede no quadro da folha, com o meio da base no pé."""
+    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    h, w = image.shape[:2]
+    return over(canvas, image, (FOOT[1] - h, FOOT[0] - w // 2))
+
+
+def cracked(theme, w, h, sideways):
+    """Parede rachada, no tamanho dado em casas. sideways diz que a passagem
+    corre de leste a oeste, e as pedras caídas ficam dos lados dela."""
+    ramp = THEMES[theme]["w"]
+    seed = THEMES[theme]["seed"] + 80
+    if h > 1:
+        index, hole, groove = _long(theme, seed)
+        spots = [(-29, -58, 4.4), (-33, -50, 2.8), (-28, -14, 3.0), (29, -76, 3.2), (32, -36, 4.6), (28, -28, 2.6)]
+    elif w > 1:
+        index, hole, groove = _front(theme, seed, 2, (29, 48), (13, 23), (205, 335, 20, 160, 95, 250), 22, ((30, 56, 4),), 3)
+        spots = [(-22, 4, 3.0), (-9, 6, 5.0), (0, 9, 2.8), (12, 5, 4.0), (24, 3, 2.6)]
+    else:
+        index, hole, groove = _front(theme, seed, 1, (30, 24), (12, 14), (200, 340, 30, 150, 265), 13, ((11, 35, 4),), 2)
+        _rims(index)
+        spots = [(-10, 4, 4.0), (1, 7, 2.8), (10, 4, 3.4)]
+        if sideways:
+            spots = [(-30, -20, 3.8), (-28, -9, 2.6), (29, -26, 2.8), (31, -12, 4.0)]
+    top = np.zeros(index.shape, bool)
+    top[: h * T - T + CAP - 3] = h > 1
+    index = carve(index, hole, groove, ramp, seed, top)
+    return _litter(seated(colored(index, ramp)), _stones(theme), ramp, spots, seed)
+
+
+def rest(theme, w, h, sideways):
+    """O que sobra depois da explosão: nas laterais da passagem, um toco da
+    parede com a borda quebrada, e entulho miúdo no chão."""
+    spec = THEMES[theme]
+    seed = spec["seed"] + 90 + w * 3 + h
+    rng = Rng(seed)
+    wide, tall = w * T // 2, h * T
+    if sideways:
+        canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    else:
+        index = tones(_whole(spec, w), spec["w"])
+        left, right = _stub(w, seed), _stub(w, seed + 1)
+        x = np.arange(w * T)[None, :]
+        keep = (x < left[:, None]) | (x >= w * T - right[:, None])
+        index[(x == left[:, None] - 1) | (x == left[:, None] - 2)] = 1
+        index[x == w * T - right[:, None]] = 4
+        image = colored(index, spec["w"])
+        image[~keep] = 0
+        canvas = seated(image)
+    grit = [(rng.uniform(-wide, wide) * 0.8, -rng.uniform(4, tall - 6), rng.uniform(1.5, 2.3)) for _ in range(3 * w * h)]
+    return _litter(canvas, _stones(theme), spec["w"], _heaps(w, h, sideways) + grit, seed)
+
+
+def _heaps(w, h, sideways):
+    """Onde o entulho se junta: ao pé dos dois lados da passagem."""
+    wide, tall = w * T // 2, h * T
+    if sideways:
+        top = [(-15, 9 - tall, 4.2), (-4, 6 - tall, 3.0), (12, 8 - tall, 4.8), (20, 13 - tall, 2.8)]
+        return top + [(-18, -5, 3.2), (-7, -3, 4.4), (8, -4, 2.8), (17, -6, 3.8)]
+    if w == 1:
+        return [(3 - wide, 3, 3.4), (11 - wide, 5, 2.4), (wide - 4, 3, 3.6), (wide - 12, 6, 2.4)]
+    left = [(4 - wide, 3, 4.6), (13 - wide, 5, 3.0), (10 - wide, -7, 3.4)]
+    return left + [(wide - 5, 3, 4.0), (wide - 14, 6, 2.8), (wide - 11, -6, 3.8)]
+
+
+def scrap(w, h, sideways):
+    """O que sobra da muralha de ferro: chapas rasgadas dos dois lados."""
+    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    spots = [(x, y, size * 1.3) for x, y, size in _heaps(w, h, sideways)]
+    return _litter(canvas, ("plate",), "iron", spots, 60 + w * 3 + h)
+
+
+def _whole(spec, w):
+    """A parede inteira, antes de rachar."""
+    return front(spec, masonry(spec, spec["seed"] + 31)[0][:, : w * T])
+
+
+def _stub(w, seed):
+    """Largura do toco em cada linha: fina no alto e larga no chão."""
+    rough = np.interp(np.arange(T), np.arange(0, T + 5, 5), Rng(seed).uniform(-1.6, 1.6, 11))
+    return np.round((4 if w > 1 else 3) + (7 if w > 1 else 3) * (np.arange(T) / T) ** 2 + rough).astype(int)
+
+
+def boards(w, h):
+    """As tábuas da parede mais forte, com a sombra delas, para qualquer tema."""
+    image = sdf.render(debris.boards(w, h), CELL, FOOT)
+    solid = image[..., 3] > 0
+    shadow = shift(solid, 3, 1) & ~solid
+    inside = np.zeros_like(solid)
+    inside[FOOT[1] - h * T : FOOT[1], FOOT[0] - w * 24 + 1 : FOOT[0] + w * 24 - 1] = True
+    image[shadow & inside] = (*palette.rgb(palette.INK), 120)
+    return image
+
+
+def _placed(image):
+    """Um desenho pequeno no meio do quadro da folha."""
+    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    h, w = image.shape[:2]
+    canvas[FOOT[1] - h // 2 : FOOT[1] - h // 2 + h, FOOT[0] - w // 2 : FOOT[0] - w // 2 + w] = image
+    return canvas
+
+
+def piece(shape, ramp, size, seed, turn):
+    """Um quadro de um pedaço que gira no ar."""
+    cell = int(np.ceil(size * 1.7)) * 2 + 2
+    return _placed(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
+
+
+def dust(ramp, seed, t):
+    """Poeira da parede: incha depressa, sobe devagar e se abre em furos, cada
+    vez mais transparente. t vai de 0 a 1."""
+    size, t = (96, 78), 0.10 + 0.80 * t
+    swell = 1 - (1 - t) ** 2.4
+    balls = [(48, 50 - 10 * t, 17 * (1 - 0.5 * t))]
+    for i, (a, b, c, d) in enumerate(fx.scatter(7, seed)):
+        angle = (i + a * 0.6) / 7 * 2 * np.pi
+        far = (8 + 24 * swell) * (0.55 + 0.5 * b)
+        r = 9 * (1 + c) * (0.62 + 0.62 * swell) * (1 - 0.76 * max(0.0, t - 0.45))
+        balls.append((48 + np.cos(angle) * far, 50 + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
+    mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3, merge=4.5)
+    out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
+    solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
+    out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
+    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    canvas[FOOT[1] - 60 : FOOT[1] + 18, FOOT[0] - 48 : FOOT[0] + 48] = out
+    return canvas

@@ -1,59 +1,49 @@
 class_name CrackedWall
 extends Obstacle
 ## Parede rachada, feita da parede do tema da sala. Só a explosão da bomba abre
-## a passagem. As rachaduras de beira clara são a marca que o jogador aprende a
-## procurar.
+## a passagem. O buraco no meio, as fendas e as pedras caídas ao pé são a marca
+## que o jogador aprende a procurar. Aberta, sobram os tocos dos dois lados e
+## o entulho.
 
-const FALLBACK_ATLAS := preload("res://art/tiles_stone.res")
+## Folha do tema da sala: a parede, o que sobra dela e os pedaços que voam.
+var sheet: SpriteSheet = preload("res://art/breach_stone.res")
+## Ligado, a passagem corre de leste a oeste.
+var sideways := false
 
-## Atlas do tema da sala, dado pelo capítulo ao criar a parede.
-var atlas: Texture2D = FALLBACK_ATLAS
+var _blow := Vector2.ZERO
+
+
+## Usa a parede do tema. A muralha de ferro é igual em todos.
+func dress(theme: DungeonTheme) -> void:
+	sheet = theme.breach
+
+
+func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
+	_blow = direction
+	super(amount, direction, kind)
 
 
 func _draw() -> void:
 	if cleared:
+		BlockArt.draw(self, sheet, size, Vector2.ZERO, 1.0, "rest_" + _prefix())
 		return
 	_draw_shadow()
-	for part: Array in _parts():
-		var target: Rect2 = part[1]
-		target.position += _shake_offset()
-		draw_texture_rect_region(atlas, target, part[0])
+	BlockArt.draw(self, sheet, size, _shake_offset(), 1.0, _prefix())
 
 
-## A parede se parte em pedaços dela mesma.
+## A parede se parte, e os pedaços voam para longe da explosão.
 func _clear() -> void:
 	super()
-	var shatter := Shatter.new()
-	for part: Array in _parts():
-		shatter.add(_texture(), part[0], part[1], size / 2.0)
-	add_child(shatter)
+	_scatter(sheet)
 
 
-func _texture() -> Texture2D:
-	return atlas
+func _scatter(from: SpriteSheet) -> void:
+	var push := Vector2.UP if _blow.y <= 0.0 else Vector2.DOWN
+	if sideways:
+		push = Vector2.RIGHT if _blow.x >= 0.0 else Vector2.LEFT
+	Debris.burst(self, from, size, push)
 
 
-## Linha do atlas com os desenhos deste tipo de parede.
-func _row() -> Vector2i:
-	return TileAtlas.CRACKED
-
-
-## Pedaços do desenho, cada um com a região da textura e onde ela vai: duas
-## casas juntas de frente, uma sozinha, ou o topo nas casas de trás.
-func _parts() -> Array[Array]:
-	var parts: Array[Array] = []
-	var tiles := Vector2i(size / TileAtlas.TILE)
-	for y: int in tiles.y:
-		for x: int in tiles.x:
-			var from := 2
-			if y < tiles.y - 1:
-				from = 3
-			elif tiles.x > 1:
-				from = x % 2
-			parts.append(
-				[
-					TileAtlas.region(_row() + Vector2i(from, 0)),
-					Rect2(Vector2(x, y) * TileAtlas.TILE, Vector2.ONE * TileAtlas.TILE)
-				]
-			)
-	return parts
+## Começo do nome dos desenhos da passagem lateral.
+func _prefix() -> String:
+	return "side_" if sideways else ""

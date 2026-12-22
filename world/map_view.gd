@@ -98,9 +98,9 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 	return room_themes.get(screen, theme)
 
 
-## Atlas do tema numa casa, para os bloqueios feitos da parede da sala.
-func atlas_at(cell: Vector2i) -> Texture2D:
-	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())).atlas
+## Tema de uma casa, para os bloqueios feitos da parede da sala.
+func theme_of(cell: Vector2i) -> DungeonTheme:
+	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor()))
 
 
 func _is_empty(area: Rect2i) -> bool:
@@ -192,11 +192,12 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	var is_face := _is_face(cell)
 	if is_face:
 		var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
-		var strip := TileAtlas.FACES[_chance(block, 13) % TileAtlas.FACES.size()]
-		TileAtlas.stamp(canvas, atlas, strip + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0), cell)
+		var variant := _chance(block, 13) % TileAtlas.FACES.size()
+		var column := posmod(cell.x, TileAtlas.PATTERN)
+		TileAtlas.stamp(canvas, atlas, TileAtlas.FACES[variant] + Vector2i(column, 0), cell)
 		if _chance(cell, 3) < look.wall_detail_chance:
-			var index := _chance(cell, 6) % TileAtlas.WALL_DETAIL_COUNT
-			TileAtlas.stamp(canvas, atlas, TileAtlas.WALL_DETAILS + Vector2i(index, 0), cell)
+			var detail := Vector2i(variant * TileAtlas.PATTERN + column, 0)
+			TileAtlas.stamp(canvas, atlas, TileAtlas.WALL_DETAILS + detail, cell)
 	elif _touches_floor(cell):
 		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
 	else:

@@ -33,7 +33,7 @@ from tools.pixel.world import place  # noqa: E402
 SOURCE = ROOT / "art" / "source"
 OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
-FAMILIES = {"tiles_": "tiles_%s.res", "ui_": "ui_%s.res"}
+FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "ui")}
 
 
 def codes(rgb):

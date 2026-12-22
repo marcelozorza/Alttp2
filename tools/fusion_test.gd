@@ -124,6 +124,12 @@ func _check_bazooka() -> void:
 	)
 	await _frames(40)
 	_expect("muralha de ferro: aberta, abre a passagem", _chapter.block_cleared("1"))
+	await _frames(60)
+	var rubble := wall.get_children().back() as Debris
+	_expect(
+		"muralha de ferro: o entulho fica no chão e se aquieta",
+		rubble != null and not rubble.is_physics_processing()
+	)
 
 
 func _torches() -> Array[TimedTorch]:
