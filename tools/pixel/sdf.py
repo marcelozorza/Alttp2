@@ -341,7 +341,6 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
         if not mask.any():
             continue
         ramps[mask] = names.index(material.ramp)
-        count = len(palette.RAMPS[material.ramp])
         if material.glow is not None:
             value = np.full(mask.sum(), material.glow, np.float32)
         else:
@@ -357,7 +356,7 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
             local = np.zeros((len(chosen), 3), np.float32)
             for i in np.unique(chosen):
                 sel = chosen == i
-                m, o, s = parts[i][1], parts[i][2], parts[i][3]
+                m, o = parts[i][1], parts[i][2]
                 local[sel] = (point[mask][sel] - o) @ m
             other, shift = material.paint(local, point[mask] @ turn, chosen)
             value = value + shift
@@ -366,7 +365,6 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
                 current[sel] = names.index(name)
             ramps[mask] = current
         tones[mask] = np.clip(value, 0.0, 0.999)
-        del count
     return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot)
 
 

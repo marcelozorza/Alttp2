@@ -80,15 +80,25 @@ def _once(name, size, draw, count, ticks, clip=None, foot=None):
 
 def _death_puff(t):
     """Clarão, nuvem clara que se abre e faíscas douradas."""
-    size = (96, 96)
+    size = (78, 78)
+    c = size[0] / 2
     if t == 0:
-        return fx.over(fx.disc(*size, 24, "#fff4b8"), fx.disc(*size, 17, "#ffffff"))
-    out = fx.puff(size, t, 5, "fur", count=9, spread=0.62, big=0.40, low=0.22, high=1.08, flat=0.86, rise=0.22)
-    for a, b, c, _d in fx.scatter(9, 11):
-        reach = 18 + 30 * (1 - (1 - t) ** 2) * (0.7 + b * 0.5)
-        if t < 0.35 + c * 0.55:
-            spot = (48 + math.cos(a * math.tau) * reach, 48 + math.sin(a * math.tau) * reach * 0.86)
-            out = fx.spark(out, *spot, 2 if t < 0.5 else 1, "#fbd45e" if c < 0.6 else "#fff4b8")
+        return fx.over(fx.disc(*size, 19, "#fff4b8"), fx.disc(*size, 13, "#ffffff"))
+    # O miolo murcha enquanto os flocos correm para fora e encolhem.
+    out = 1 - (1 - t) ** 2.2
+    balls = [(c, c - 4 * t, 15 * max(0.0, 1 - t * 1.9))]
+    for i, (a, b, d, _e) in enumerate(fx.scatter(8, 5)):
+        angle = (i + a * 0.5) / 8 * math.tau
+        far = 5 + 22 * out * (0.82 + 0.3 * b)
+        r = (6.4 + 3.4 * d) * (0.72 + 0.6 * t) * (1 - max(0.0, t - 0.30) / 0.76)
+        balls.append((c + math.cos(angle) * far, c + math.sin(angle) * far * 0.88 - 7 * t, r))
+    mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6)
+    out = fx.paint(mask, 0.30 + 0.74 * light, "fur")
+    for a, b, d, _e in fx.scatter(9, 11):
+        reach = 14 + 23 * (1 - (1 - t) ** 2) * (0.7 + b * 0.5)
+        if t < 0.35 + d * 0.55:
+            spot = (c + math.cos(a * math.tau) * reach, c + math.sin(a * math.tau) * reach * 0.86)
+            out = fx.spark(out, *spot, 2 if t < 0.5 else 1, "#fbd45e" if d < 0.6 else "#fff4b8")
     return out
 
 
@@ -123,13 +133,14 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
     mask, light, thick = fx.cloud(w, h, balls, seed, rough=0.16, worn=max(0.0, (t - 0.45) / 0.55) ** 1.1)
     grain = fx.noise(w, h, 17, seed + 5)
-    heat = 1.42 - t * 2.05 + thick * 0.55 + grain * 0.30
-    burning = heat > 0.42
+    # O fogo é mais quente no miolo desde o começo, e a beirada esfria primeiro.
+    heat = 0.92 - t * 1.60 + thick * (0.62 - t * 0.20) + grain * 0.24
+    burning = heat > 0.36
     out = fx.paint(mask & ~burning, 0.10 + 0.62 * light, smoke)
-    out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.72 + (light - 0.55) * 0.5, 0, 1), ramp))
-    if t < 0.5:
+    out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.74 + (light - 0.55) * 0.55, 0, 1), ramp))
+    if t < 0.4:
         # Onda de ar que corre à frente do fogo.
-        ring = fx.ring(w, h, (50 + 42 * min(1.0, t * 2.1)) * k, 7 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=200)
+        ring = fx.ring(w, h, (56 + 36 * min(1.0, t * 2.4)) * k, 6 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=170)
         out = fx.over(ring, out)
     for a, b, c, _d in fx.scatter(20, seed + 1):
         if t < 0.4 + 0.6 * c:
@@ -214,11 +225,11 @@ def items():
         _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
-        _once("death_puff", (96, 96), _death_puff, 9, 3, "puff"),
+        _once("death_puff", (78, 78), _death_puff, 9, 3, "puff"),
         _once("rock_burst", (84, 72), _rock_burst, 7, 3, "burst", (42, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
-        _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=33), 14, 2, "boom"),
+        _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).clip("spin", [lambda i=i: _star(i / 6) for i in range(6)], 4),
         Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
         Still("falling_rock", _falling_rock),

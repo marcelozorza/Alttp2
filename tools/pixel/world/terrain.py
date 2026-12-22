@@ -106,12 +106,6 @@ class Terrain:
                         self.ramp[py, px] = NAMES.index(name)
                         self.tone[py, px] = tone
 
-    def paste(self, image, top, left):
-        """Guarda um desenho pronto para compor por cima, no fim."""
-        self.stickers.append((image, top, left))
-
-    stickers: list
-
     def image(self):
         steps = max(len(r) for r in palette.RAMPS.values())
         table = np.zeros((len(NAMES), steps, 3), np.uint8)
@@ -273,7 +267,7 @@ def _plates(t, mask, ramp, seed, chance=0.62, unit=24, low=3):
     t.shade(~whole & mask & (move(whole, 2) | move(whole, 1, 1)), 1)
 
 
-def _water(t, water, land_before):
+def _water(t, water):
     """Barranco de terra na margem de cima, praia na de baixo e o fundo."""
     away = ndimage.distance_transform_edt(water)
     depth = np.clip(away / 4.0, 0, WATER_DEPTHS - 1).astype(np.int16)
@@ -483,23 +477,9 @@ def _lilies(t, wet, forbidden):
     t.alpha[wet & pads] = 255
 
 
-def shadow(t, x, y, rx, ry, seed=0, by=1):
-    """Sombra no chão, deitada para a direita, de borda recortada."""
-    j, i = _disc(y, x, rx, ry)
-    edge = ((i - x) / rx) ** 2 + ((j - y) / ry) ** 2
-    rough = noise((64, 64), (16, 16), 400 + seed % 7)[j % 64, i % 64]
-    sel = edge + rough * 0.4 < 1.0
-    j, i = j[sel], i[sel]
-    ground = t.alpha[j, i] == 255
-    t.shade((j[ground], i[ground]), by)
-    water = ~ground & (t.alpha[j, i] < 128)
-    t.alpha[j[water], i[water]] |= 2
-
-
 def build():
     """O chão inteiro, sem os objetos. Devolve o Terrain e a máscara da água."""
     t = Terrain()
-    t.stickers = []
     everywhere = np.ones(SHAPE, bool)
     path = grown(L.cells(",0123456789@"), 7, soft=12)
     stage = L.cells("~")
@@ -529,7 +509,7 @@ def build():
     _plates(t, door, "castle_floor", 191, 0.9, 24, 3)
     marble = ellipses([(36.0, 10.3, 2.6, 1.6)], 193, 0.15)
     _plates(t, marble, "sky_floor", 197, 0.85, 24, 4)
-    wet = _water(t, water, path)
+    wet = _water(t, water)
     clear = ~(path | water | snow | ash | sand | plaza | door | marble)
     inner = ndimage.distance_transform_edt(clear) > 7
     face, head, foot, _x = _cliff(t)

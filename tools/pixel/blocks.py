@@ -8,7 +8,7 @@ tamanho, com o nome "LxA", e o pé fica no meio da base.
 import numpy as np
 
 from . import fx, palette
-from .ground import T, Rng, edge_distance, fbm, quantize, relief, voronoi
+from .ground import T, Rng, edge_distance, fbm, relief, voronoi
 
 # Quanto o desenho passa acima da primeira casa.
 RISE = 9

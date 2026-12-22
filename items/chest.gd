@@ -13,6 +13,10 @@ const LIGHT := Color("#e6a531")
 const SIZE := Vector2(28.0, 20.0)
 ## Ticks em que o item fica flutuando sobre o baú aberto.
 const SHOW_ITEM_TICKS := 60
+## O item sai de dentro do baú e para logo acima da tampa, baixo o bastante
+## para o HUD não o cobrir na fileira do alto de uma sala.
+const ITEM_START := 30.0
+const ITEM_RISE := 18.0
 
 ## Nome do local na lógica do capítulo.
 @export var location_id := ""
@@ -67,6 +71,5 @@ func _draw() -> void:
 	if not is_open:
 		return
 	if elapsed <= SHOW_ITEM_TICKS:
-		var rise := minf(elapsed, 20.0)
-		var above := Vector2(0.0, -SIZE.y - 20.0 - rise)
+		var above := Vector2(0.0, -ITEM_START - minf(elapsed, ITEM_RISE))
 		ToolIcons.draw(self, item, above, Color.WHITE, ToolIcons.LARGE)

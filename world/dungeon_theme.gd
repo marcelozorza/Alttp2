@@ -12,7 +12,7 @@ const BLUE_FLAME := preload("res://art/flame_blue.res")
 const CANDLE_FLAME := preload("res://art/candle_flame.res")
 ## Onde a chama nasce, a partir do canto do enfeite.
 const TORCH_WICKS: Array[Vector2] = [Vector2(8.0, 6.0)]
-const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 6.0), Vector2(14.0, 6.0), Vector2(24.0, 6.0)]
+const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 10.0), Vector2(14.0, 10.0), Vector2(24.0, 10.0)]
 const BONES := preload("res://art/bones_pile.res")
 const CHAIN := preload("res://art/chain.res")
 const ORE := preload("res://art/mine_ore.res")

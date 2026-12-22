@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from .. import palette, sdf
+from .. import palette
 from ..models import entrances
 from ..sheet import Sheet, Still
 from ..world import place, scenery

@@ -46,17 +46,20 @@ class Still:
 class Sheet:
     """size e foot em pixels de arte. foot é onde o modelo pisa, e drop, quanto
     a origem do nó fica acima disso, porque a base de colisão do personagem é
-    centrada nele."""
+    centrada nele. Com trim, size é só a folga para desenhar, e o quadro gravado
+    fica do tamanho da maior pose."""
 
-    def __init__(self, name, size, foot=None, drop=0, side=90.0, loose=False, **options):
+    def __init__(self, name, size, foot=None, drop=0, side=90.0, front=0.0, loose=False, trim=False, **options):
         _check(name, *size)
         self.name = name
         self.size = size
         self.foot = foot or (size[0] // 2, size[1] // 2)
         self.origin = (self.foot[0], self.foot[1] - drop)
         assert self.origin[0] % 3 == 0 and self.origin[1] % 3 == 0, f"{name}: pé fora da grade {self.origin}"
-        # Quem tem o rosto chato olha de lado um pouco virado para a câmera.
-        self.yaws = dict(YAWS, side=side)
+        # Quem tem o rosto chato olha de lado um pouco virado para a câmera, e
+        # quem é comprido olha de frente e de costas um pouco de lado.
+        self.yaws = dict(YAWS, side=side, down=front, up=180.0 - front)
+        self.trim = trim
         self.frames = []
         self.clips = {}
         # Fogo e fumaça podem encostar na borda do quadro sem parecer cortados.
@@ -86,7 +89,21 @@ class Sheet:
             return drawn
         return sdf.render(drawn, self.size, self.foot, yaw=yaw, **self.options)
 
+    def _trimmed(self, images):
+        """Corta a sobra em volta de todos os quadros, sem sair da grade."""
+        used = np.any([image[..., 3] > 0 for image in images], axis=0)
+        ys, xs = np.nonzero(used)
+        left, top = xs.min() // 3 * 3, ys.min() // 3 * 3
+        right, bottom = -(-(xs.max() + 1) // 3) * 3, -(-(ys.max() + 1) // 3) * 3
+        if xs.min() == 0 or ys.min() == 0 or xs.max() + 1 == self.size[0] or ys.max() + 1 == self.size[1]:
+            print(f"  aviso: {self.name} não coube na folga")
+        self.size = (int(right - left), int(bottom - top))
+        self.origin = (int(self.origin[0] - left), int(self.origin[1] - top))
+        return [image[top:bottom, left:right] for image in images]
+
     def save(self, images):
+        if self.trim:
+            images = self._trimmed(images)
         w, h = self.size
         columns = min(len(images), max(1, MAX_WIDTH // w))
         # Perto do quadrado, para nenhuma folha passar do limite da placa.
@@ -99,7 +116,7 @@ class Sheet:
             y, x = divmod(i, columns)
             sheet[y * h : (y + 1) * h, x * w : (x + 1) * w] = image
             ys, xs = np.nonzero(image[..., 3])
-            if not self.loose and len(ys) and (xs.min() == 0 or ys.min() == 0 or xs.max() == w - 1 or ys.max() == h - 1):
+            if not self.loose and not self.trim and len(ys) and (xs.min() == 0 or ys.min() == 0 or xs.max() == w - 1 or ys.max() == h - 1):
                 print(f"  aviso: {self.name} quadro {i} encosta na borda")
             box = [0, 0, 0, 0] if not len(ys) else [xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()]
             painted.append([int(v) for v in box])

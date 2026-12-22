@@ -269,9 +269,7 @@ class Map:
             return WINDY if cell in self.windy else HOLE
         return character if character in SLOTS or character in PITS else ""
 
-    def can_enter_slot(
-        self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None, from_node=None
-    ):
+    def can_enter_slot(self, slot, tools, opened, reached_nodes=None, open_gates=(), node=None):
         if slot == "":
             return True
         if slot == HOLE:
@@ -587,9 +585,7 @@ class Map:
             return False
         if not self.gates_open(edge[3], reached, tools):
             return False
-        return self.can_enter_slot(
-            self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1], edge[0]
-        )
+        return self.can_enter_slot(self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1])
 
     def reachable_nodes(self, start, tools, opened, open_gates=(), stop=()):
         """Regiões alcançadas a partir de start. Uma passagem recusada fica
@@ -662,7 +658,6 @@ class Map:
                         nodes,
                         (),
                         self.node_of[target[0]],
-                        self.node_of[cell],
                     ):
                         continue
                     reached.add(target[0])

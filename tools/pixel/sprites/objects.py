@@ -95,7 +95,7 @@ def items():
     ice = partial(blocks.ice, kind="ice")
     thick = partial(blocks.ice, kind="thick")
     eternal = partial(blocks.ice, kind="eternal")
-    crystal = Sheet("crystal", (36, 66), (18, 57))
+    crystal = Sheet("crystal", (36, 72), (18, 63))
     for name, lit in (("blue", False), ("orange", True)):
         crystal.clip(name, [partial(o.crystal, i / 8, lit) for i in range(8)], ticks=6)
     chest = Sheet("chest", (51, 69), (24, 60))
@@ -133,8 +133,8 @@ def items():
         _block("iron_wall", blocks.iron, ((1, 1), (2, 1), (1, 2), (2, 2))),
         _puddle(),
         chest,
-        _still("crate", o.crate, (45, 48), (21, 42)),
-        _still("stake", o.stake, (30, 54), (15, 45)),
+        _still("crate", o.crate, (48, 54), (24, 45)),
+        _still("stake", o.stake, (36, 57), (18, 48)),
         _heavy_block(),
         stone,
         crystal,

@@ -35,30 +35,35 @@ def grain(ramp="wood", shift=0.0, scale=0.9, axis=1, strength=0.13):
 
 
 def torch():
+    """Tocheiro de ferro em forma de cálice, com dois aros de ouro."""
     m = Model()
-    m.box((0, 14, -1), (4.4, 6.4, 1.2), IRON, round=1.2)
-    m.ball((0, 17.6, 0.6), 1.2, GOLD)
-    m.ball((0, 10.6, 0.6), 1.2, GOLD)
-    m.limb((0, 9, 1), (0, 17, 7), 1.8, 2.4, WOOD)
-    m.cylinder((0, 20.6, 8.6), 3.8, 3.0, IRON, rot=(28, 0, 0), top=6.0, round=0.8)
-    m.cylinder((0, 23.0, 9.8), 4.2, 1.0, EMBER, rot=(28, 0, 0))
+    m.box((0, 13, -1), (5.4, 10.4, 1.2), DARK_IRON, round=1.6)
+    m.ball((0, 3.4, 5), (2.4, 2.8, 2.4), GOLD)
+    m.cylinder((0, 7.0, 5), 3.0, 2.6, IRON, top=5.2, round=0.8)
+    m.cylinder((0, 15.4, 5), 6.0, 6.4, IRON, top=9.2, round=0.8)
+    m.cylinder((0, 10.0, 5), 6.6, 1.2, GOLD, round=0.6)
+    m.cylinder((0, 21.4, 5), 10.2, 1.7, GOLD, round=0.8)
+    m.cylinder((0, 22.8, 5), 8.0, 0.9, EMBER)
     return m
 
 
 def candelabra():
+    """Três velas em braços de ouro, com um espelho oval atrás."""
     m = Model()
-    m.box((0, 17, -1), (3.6, 7.6, 1.2), GOLD, round=1.4)
-    m.ball((0, 17, 1.6), 2.4, Material("red", gloss=0.9, shift=0.1))
-    for x in (-13, 0, 13):
-        if x:
-            m.limb((0, 12, 1), (x * 0.6, 9.4, 4), 1.6, 1.5, GOLD, blend=1)
-            m.limb((x * 0.6, 9.4, 4), (x, 15, 6), 1.5, 1.4, GOLD, blend=1)
-        else:
-            m.limb((0, 14, 1), (0, 16, 8), 1.6, 1.4, GOLD, blend=1)
-        top = 16 if x else 17
+    m.ball((0, 20, -2), (12.6, 18.4, 1.8), GOLD)
+    m.ball((0, 20, -0.8), (9.4, 15.0, 1.6), Material("gold", shift=-0.34, gloss=0.5))
+    m.ball((0, 40.4, 0), (3.0, 2.4, 1.8), GOLD)
+    m.ball((0, 10, 2.4), 2.8, Material("red", gloss=0.9, shift=0.1))
+    for x in (-15.6, 0, 15.6):
         z = 6 if x else 8
-        m.cylinder((x, top, z), 2.4, 1.2, GOLD, top=3.8, round=0.5)
-        m.cylinder((x, top + 5.4, z), 2.3, 4.6, WAX, round=0.6)
+        if x:
+            m.limb((0, 10, 1), (x * 0.62, 7.4, 4), 1.9, 1.7, GOLD, blend=1)
+            m.limb((x * 0.62, 7.4, 4), (x, 14, 6), 1.7, 1.5, GOLD, blend=1)
+        else:
+            m.limb((0, 11, 1), (0, 15, 8), 1.9, 1.6, GOLD, blend=1)
+        top = 15 if x else 17
+        m.cylinder((x, top, z), 2.6, 1.4, GOLD, top=4.4, round=0.5)
+        m.cylinder((x, top + 7.0, z), 2.7, 6.0, WAX, round=0.6)
     return m
 
 
@@ -72,9 +77,9 @@ def _cloth(ramp, half_width, height, mark):
         edge = np.abs(x) > half_width - 2.6
         gold = edge | mark(x, y)
         names["gold"] = gold
-        return names, folds.astype(np.float32) + np.where(gold, 0.04, 0.0)
+        return names, folds.astype(np.float32) + np.where(gold, 0.27, 0.0)
 
-    return Material(ramp, paint=paint, contrast=0.7)
+    return Material(ramp, paint=paint, contrast=0.7, shift=-0.17)
 
 
 def _paw_mark(cy, scale=1.0):
@@ -88,17 +93,27 @@ def _paw_mark(cy, scale=1.0):
     return mark
 
 
-def banner(ramp="red", mark=None, fork=True):
+def banner(mark=None, fork=False):
+    """Estandarte vermelho de barra de ouro. Acaba em ponta ou, com fork, em
+    duas pontas."""
     m = Model()
-    m.limb((-13.5, 36, 2), (13.5, 36, 2), 1.5, 1.5, GOLD)
-    m.ball((-14.6, 36, 2), 2.2, GOLD)
-    m.ball((14.6, 36, 2), 2.2, GOLD)
-    cloth = _cloth(ramp, 11.2, 14, mark or _paw_mark(1.0))
-    m.box((0, 21.6, 1), (11.2, 14.0, 0.9), cloth, round=0.4)
-    if fork:
-        for side in (-1, 1):
-            m.limb((side * 7.6, 8.4, 1), (side * 8.6, 3.0, 1), 3.4, 0.7, cloth)
-    m.ball((0, 6.4, 1.6), 1.9, GOLD)
+    m.limb((-14.4, 45, 2), (14.4, 45, 2), 1.7, 1.7, GOLD)
+    for side in (-1, 1):
+        m.ball((side * 15.4, 45, 2), 2.4, GOLD)
+    cloth = _cloth("red", 12.6, 16, mark or _paw_mark(1.5, 1.5))
+    m.box((0, 28.0, 1), (12.6, 16.2, 0.9), cloth, round=0.4)
+    for i in range(12):
+        # A bainha, em fatias que estreitam até a ponta.
+        y, cut = 11.2 - i, 12.6 * (i + 1) / 12
+        if fork:
+            for side in (-1, 1):
+                m.box((side * (12.6 + cut * 0.55) / 2, y, 1), ((12.6 - cut * 0.55) / 2, 0.7, 0.9), cloth)
+        else:
+            m.box((0, y, 1), (12.6 - cut * 0.92, 0.7, 0.9), cloth)
+            for side in (-1, 1):
+                m.box((side * (12.4 - cut * 0.92), y, 1.6), (1.5, 0.9, 0.9), GOLD)
+    if not fork:
+        m.ball((0, -0.6, 1.6), 1.9, GOLD)
     return m
 
 
@@ -197,15 +212,18 @@ def pennants():
 
 def lantern():
     m = Model()
+    m.push(scale=1.16)
     m.limb((0, 34, -1), (0, 34, 7), 1.5, 1.4, IRON)
     m.box((0, 32, -1.4), (2.6, 4.6, 1), DARK_IRON, round=0.6)
     m.ring((0, 30.6, 7), 2.4, 0.8, IRON, rot=(90, 0, 0))
     m.cylinder((0, 26.4, 7), 5.4, 1.6, IRON, top=2.4, round=0.6)
-    m.cylinder((0, 19.4, 7), 4.4, 5.6, Material("fire", glow=0.86), round=1.6)
+    m.cylinder((0, 19.4, 7), 4.6, 5.6, Material("fire", glow=0.70), round=1.6)
+    m.ball((0, 18.0, 9.4), (2.2, 3.6, 2.6), Material("fire", glow=0.95))
     for a in range(4):
         t = math.radians(45 + a * 90)
         m.limb((math.cos(t) * 4.8, 13.6, 7 + math.sin(t) * 4.8), (math.cos(t) * 4.8, 25.4, 7 + math.sin(t) * 4.8), 0.8, 0.8, IRON)
     m.cylinder((0, 12.8, 7), 5.2, 1.6, IRON, round=0.6)
+    m.pop()
     return m
 
 
@@ -213,12 +231,12 @@ def beam():
     """Escora da mina: dois postes, a trave e os pregos."""
     m = Model()
     post = grain("wood", -0.10)
-    m.box((-16.5, 17, 1), (3.8, 17, 3), post, round=1.0)
-    m.box((16.5, 17, 1), (3.8, 17, 3), post, round=1.0)
-    m.box((0, 36, 2.4), (23, 4.2, 3.6), grain("wood", -0.06, axis=0), round=1.0)
     for x in (-16.5, 16.5):
-        m.ball((x, 36, 6.2), 1.4, IRON)
-        m.limb((x * 0.94, 24, 2.6), (x * 0.45, 33, 3), 2.0, 2.0, post)
+        m.box((x, 20, 1), (4.2, 20, 3), post, round=1.0)
+        m.limb((x * 0.94, 27, 2.6), (x * 0.40, 37, 3), 2.3, 2.3, post)
+    m.box((0, 42, 2.4), (23, 4.8, 3.6), grain("wood", -0.06, axis=0), round=1.0)
+    for x in (-16.5, 16.5):
+        m.ball((x, 42, 6.2), 1.5, IRON)
     return m
 
 
@@ -274,9 +292,9 @@ def rubble():
 
 def snow_pile():
     m = Model()
-    m.ball((-4, 0, 0), (12, 9, 8), SNOW)
-    m.ball((8, 0, 2), (9, 6, 6), SNOW, blend=5)
-    m.ball((-13, 0, 4), (6, 4, 4), SNOW, blend=4)
+    m.ball((-4, 3, 0), (11.5, 13, 9), SNOW)
+    m.ball((8, 1, 2), (10, 9, 7), SNOW, blend=3)
+    m.ball((-13.4, 0, 4), (6.4, 6, 5), SNOW, blend=2)
     return m
 
 
@@ -291,10 +309,15 @@ def tuft(m, at, height=9.0, count=7, seed=0, material=GRASS, spread=4.0):
 
 
 def grass_tuft():
+    """Moita baixa de capim: lâminas em leque, as de trás mais altas."""
     m = Model()
-    tuft(m, (-5, 0, 0), 12, 8, 3, spread=6)
-    tuft(m, (6, 0, 3), 9, 7, 4, spread=5)
-    m.ball((7, 8.4, 5), 1.8, Material("gold", shift=0.15))
+    back, front = Material("green", shift=0.02), Material("green", shift=0.20)
+    for row, (count, reach, height, z, blade) in enumerate(((5, 11.0, 18, -3, back), (6, 14.0, 13, 1, front), (3, 6.5, 9, 5, front))):
+        for i in range(count):
+            u = i / (count - 1) * 2 - 1
+            tall = height * (1 - 0.42 * u * u) * (1.0 if (i + row) % 2 else 0.86)
+            m.limb((u * reach * 0.42, 0, z), (u * reach, tall, z + 1), 3.0, 0.7, blade)
+    m.ball((6.4, 9.0, 6), 1.8, Material("gold", shift=0.15))
     return m
 
 
@@ -321,13 +344,15 @@ def flour_sack():
 
 def column():
     m = Model()
-    marble = Material("sky_wall", shift=0.10)
+    m.push(scale=1.12)
+    marble = Material("sky_wall", shift=0.16)
     m.box((0, 3, 0), (11, 3, 9), marble, round=0.8)
     m.cylinder((0, 7.6, 0), 9, 1.8, GOLD, round=0.8)
-    flutes = Material("sky_wall", shift=0.10, paint=lambda p, _m, _i: ({}, np.where(np.cos(np.arctan2(p[:, 2], p[:, 0]) * 12) < -0.45, -0.16, 0.0).astype(np.float32)))
+    flutes = Material("sky_wall", shift=0.20, paint=lambda p, _m, _i: ({}, np.where(np.cos(np.arctan2(p[:, 2], p[:, 0]) * 12) < -0.45, -0.16, 0.0).astype(np.float32)))
     m.cylinder((0, 31, 0), 7.6, 23, flutes, top=6.8)
     m.cylinder((0, 54, 0), 7.4, 1.6, GOLD, top=8.4, round=0.8)
     m.box((0, 58.4, 0), (10.6, 2.8, 8.6), marble, round=0.8)
+    m.pop()
     return m
 
 

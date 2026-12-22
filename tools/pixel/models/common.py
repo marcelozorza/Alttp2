@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, Model
+from ..sdf import Material, Model, rotation
 
 K, W = "#120d18", "#ffffff"
 EYES = {
@@ -20,17 +20,31 @@ EYES = {
     "hurt_r": ["..kk", "kk..", "..kk"],
     "dizzy": [".kkk.", "k...k", "k.k.k", "k..kk", ".kk.."],
     "tired": ["kkkk", ".kk."],
+    # Os mesmos olhos para cabeça grande.
+    "round": [".kkk.", "kwwkk", "kwkkk", "kkkkk", ".kkk."],
+    "cross_l": ["kk....", "kkkkk.", ".wwkk.", ".wkkk.", "..kk.."],
+    "cross_r": ["....kk", ".kkkkk", ".kwwk.", ".kwkk.", "..kk.."],
+    "fierce_l": ["kk....", "kkkk..", "ykykk.", "yykkk.", ".yyy.."],
+    "fierce_r": ["....kk", "..kkkk", ".kkyky", ".kkkyy", "..yyy."],
+    "grumpy_l": ["kk.....", ".kkkk..", "...kkk.", ".kwk...", ".kkk...", ".kkk..."],
+    "grumpy_r": [".....kk", "..kkkk.", ".kkk...", "...kwk.", "...kkk.", "...kkk."],
+    "squint_l": ["kk....", ".kkk..", "...kkk", ".kkk..", "kk...."],
+    "squint_r": ["....kk", "..kkk.", "kkk...", "..kkk.", "....kk"],
+    "spiral": [".kkkkk.", "k.....k", "k.kkk.k", "k.k.k.k", "k.k..k.", "k..kk..", ".k....."],
+    "drowsy": ["kkkkk", "kkkkk", ".yky."],
+    "pain_l": ["kk...", ".kkk.", "...kk", ".kkk.", "kk..."],
+    "pain_r": ["...kk", ".kkk.", "kk...", ".kkk.", "...kk"],
 }
 EYE_COLORS = {"k": K, "w": W, "y": "#fbd45e"}
 
 
-def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, depth=7):
+def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, rise=0.05, depth=7):
     """Um par de olhos. mood pode ter um desenho para cada lado."""
     colors = dict(EYE_COLORS, **(colors or {}))
     left = EYES.get(mood + "_l") or EYES[mood]
     right = EYES.get(mood + "_r") or EYES[mood]
-    m.stamp((-x, y, z), left, colors, (-spread, 0.05, 1), depth=depth)
-    m.stamp((x, y, z), right, colors, (spread, 0.05, 1), depth=depth)
+    m.stamp((-x, y, z), left, colors, (-spread, rise, 1), depth=depth)
+    m.stamp((x, y, z), right, colors, (spread, rise, 1), depth=depth)
 
 
 def joint(a, b, upper, lower, pole):
@@ -69,6 +83,20 @@ def leg(m, hip, foot, r, material, paw=None, r2=None, foot_size=None, bend=2.4, 
     m.ball((foot[0], size[1] + foot[1] - r2 * 0.8, foot[2] + size[2] * 0.45), size, paw or material, blend=0 if paw else 1.5)
 
 
+def beast_leg(m, side, hip, foot, hide, paw, toe, claw, r=11.0, upper=19.0, lower=17.0, heel=(12.0, -7.0)):
+    """Perna de fera: joelho para a frente, calcanhar no ar e dedos no chão."""
+    k = r / 11.0
+    hip, foot = np.array(hip, float), np.array(foot, float)
+    knee, ankle = joint(hip, foot + np.array([0, *heel]), upper, lower, (side * 0.45, 0.2, 1.0))
+    m.limb(hip, knee, r, 7.6 * k, hide, blend=3)
+    m.limb(knee, ankle, 7.4 * k, 4.8 * k, hide, blend=3)
+    m.limb(ankle, foot + np.array([0, 4.0 * k, 0]), 4.8 * k, 5.2 * k, paw, blend=2)
+    m.ball(foot + np.array([0, 3.6, 3.0]) * k, (7.4 * k, 4.6 * k, 8.6 * k), paw, blend=2)
+    for i in (-1, 0, 1):
+        m.ball(foot + np.array([i * 4.2, 2.8, 10.0 - abs(i) * 1.4]) * k, (2.7 * k, 2.6 * k, 3.4 * k), toe)
+        m.limb(foot + np.array([i * 4.4, 2.2, 12.4 - abs(i) * 1.4]) * k, foot + np.array([i * 4.8, 1.0, 15.4 - abs(i)]) * k, 1.2, 0.5, claw)
+
+
 def gait(t, stride=8.0, lift=3.0):
     """Passo de dois pés: (z, altura) do esquerdo e do direito e o balanço."""
     turn = t * math.tau
@@ -89,6 +117,53 @@ def stripes(ramp, scale=0.7, gate=0.5, drop=0.26, shift=0.0, axis=1, wobble=1.0,
         return {}, np.where(wave > gate, -drop, 0.0).astype(np.float32)
 
     return Material(ramp, shift=shift, paint=paint, contrast=contrast)
+
+
+def fur(ramp, shift=0.0, amount=0.07, contrast=1.0, gloss=0.0):
+    """Pelo: mechas que quebram a borda entre um tom e outro."""
+
+    def paint(local, _model, _part):
+        x, y, z = local.T
+        a = np.arctan2(x, z)
+        tuft = np.sin(a * 7 + np.sin(y * 0.30) * 1.2) * np.sin(y * 0.42 + np.sin(a * 3) * 1.4)
+        return {}, (tuft * amount).astype(np.float32)
+
+    return Material(ramp, shift=shift, paint=paint, contrast=contrast, gloss=gloss)
+
+
+_CELLS = np.random.default_rng(5).uniform(0.0, 120.0, (90, 3)).astype(np.float32)
+
+
+def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
+    """Pedra ou gelo com rachaduras: a divisa entre células sorteadas, só em
+    parte da peça. Seguem a peça, sem escorregar com o passo."""
+
+    def paint(local, _model, part):
+        spot = (local + part[:, None] * np.array([31.0, 17.0, 23.0], np.float32) + 600.0) % 120.0
+        first = np.full(len(spot), 1e9, np.float32)
+        second = first.copy()
+        for cell in _CELLS:
+            d = np.sqrt(((spot - cell) ** 2).sum(axis=1))
+            second = np.minimum(second, np.maximum(d, first))
+            first = np.minimum(first, d)
+        some = np.sin(spot[:, 0] * 0.11 + spot[:, 2] * 0.07) + np.sin(spot[:, 1] * 0.13) > -0.5
+        return {}, np.where((second - first < width) & some, -drop, 0.0).astype(np.float32)
+
+    return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast)
+
+
+def inside(point, at, rot):
+    """O ponto do mundo visto de dentro de push(at, rot)."""
+    return rotation(*rot).T @ (np.array(point, float) - np.array(at, float))
+
+
+def claws(m, at, toward, across, material, count=4, gap=2.8, reach=8.0, r=1.9, fan=1.35):
+    """Garras em leque a partir de at, apontadas para toward."""
+    at, toward, across = (np.array(v, float) for v in (at, toward, across))
+    toward, across = toward / np.linalg.norm(toward), across / np.linalg.norm(across)
+    for i in range(count):
+        k = (i - (count - 1) / 2) * gap
+        m.limb(at + across * k, at + across * k * fan + toward * (reach - abs(k) * 0.3), r, 0.5, material)
 
 
 def figure(scale=1.0):

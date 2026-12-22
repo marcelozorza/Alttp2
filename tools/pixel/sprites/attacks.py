@@ -3,8 +3,6 @@ avisos de área."""
 
 import math
 
-import numpy as np
-
 from .. import fx, palette
 from ..sdf import Material, Model, render
 from ..sheet import Sheet, Still
@@ -21,20 +19,20 @@ def _goo_ball(t):
         (12 + math.cos(turn * 2 + 2) * 4.2, 12 + math.sin(turn + 2) * 4.2, 3.8),
     ]
     mask, light, _ = fx.cloud(*size, balls, 3, rough=0.03)
-    out = fx.paint(mask, 0.12 + 0.86 * light, GOO, palette.INK)
+    out = fx.paint(mask, 0.08 + 0.72 * light, GOO, palette.INK)
     for x, y in ((8, 7), (9, 7), (8, 8)):
         out[y, x] = (255, 255, 255, 255)
     return out
 
 
 def _goo_shape(grow):
-    """Poça de três por três casas, com gotas soltas em volta."""
+    """Poça de três por três casas, com braços e gotas soltas em volta."""
     c = 72
-    balls = [(c, c, 40 * grow)]
-    for i, (a, b, d, _e) in enumerate(fx.scatter(11, 31)):
-        angle = (i + a * 0.6) / 11 * math.tau
-        far = (30 + 16 * b) * grow
-        balls.append((c + math.cos(angle) * far, c + math.sin(angle) * far, (13 + 9 * d) * grow))
+    balls = [(c, c, 36 * grow)]
+    for i, (a, b, d, _e) in enumerate(fx.scatter(9, 31)):
+        angle = (i + a * 0.6) / 9 * math.tau
+        far = (36 + 17 * b) * grow
+        balls.append((c + math.cos(angle) * far, c + math.sin(angle) * far, (10 + 7 * d) * grow))
     for i, (a, b, d, _e) in enumerate(fx.scatter(6, 47)):
         angle = (i + a * 0.8) / 6 * math.tau
         balls.append((c + math.cos(angle) * 63 * grow, c + math.sin(angle) * 63 * grow, (3.4 + 3.0 * d) * grow))
@@ -42,7 +40,13 @@ def _goo_shape(grow):
 
 
 def _goo_puddle(grow=1.0):
-    return fx.pool(144, 144, _goo_shape(grow), 12, GOO, depth=8, rough=0.04, low=0.30, high=0.98, shine=palette.RAMPS[GOO][5])
+    """Gosma escura e brilhante, com bolhas quando a poça já se abriu."""
+    out = fx.pool(144, 144, _goo_shape(grow), 12, GOO, depth=8, rough=0.04, low=0.14, high=0.66, shine=palette.RAMPS[GOO][4])
+    if grow == 1:
+        for x, y, r in ((52, 56, 5), (92, 60, 4), (76, 92, 6), (44, 84, 3.4), (100, 88, 3.4), (70, 44, 3.4)):
+            bubble = fx.over(fx.disc(144, 144, r, palette.RAMPS[GOO][1], (x, y)), fx.disc(144, 144, r - 1.2, palette.RAMPS[GOO][3], (x, y)))
+            out = fx.over(out, fx.over(bubble, fx.disc(144, 144, max(1.0, r * 0.32), palette.RAMPS[GOO][5], (x - r * 0.3, y - r * 0.35))))
+    return out
 
 
 def _goo_burst(t):
@@ -55,25 +59,25 @@ def _goo_burst(t):
         far = 66 * t * (0.45 + 0.6 * b)
         height = 46 * 4 * t * (1 - t) * (0.4 + 0.8 * d)
         r = (4.0 + 5.0 * c) * (1.05 - 0.5 * t)
-        items.append((72 + math.cos(angle) * far, 72 + math.sin(angle) * far * 0.9 - height, r, GOO, 0.18, 1.05))
+        items.append((72 + math.cos(angle) * far, 72 + math.sin(angle) * far * 0.9 - height, r, GOO, 0.10, 0.80))
     items.sort(key=lambda i: i[1])
     if t < 0.3:
         crown = fx.puff_balls((144, 144), 0.3 + t, 9, 9, 0.42, 0.30, flat=0.8, rise=0.4, center=(72, 66))
         mask, light, _ = fx.cloud(144, 144, crown, 9, rough=0.06)
-        out = fx.over(out, fx.paint(mask, 0.25 + 0.8 * light, GOO, palette.INK))
+        out = fx.over(out, fx.paint(mask, 0.12 + 0.66 * light, GOO, palette.INK))
     return fx.over(out, fx.blobs(144, 144, items, palette.INK))
 
 
 def _coconut(t):
     m = Model()
-    m.push((0, 0, 0), (0, 0, -360 * t))
+    m.push((0, 0, 0), (0, 0, -360 * t), 1.25)
     husk = Material("brown", shift=0.04)
     m.ball((0, 0, 0), (8.0, 8.0, 8.0), husk)
     m.limb((0, 6.4, 0), (1.4, 9.4, 0), 1.6, 0.8, Material("wood", shift=0.05))
     for x, y in ((-2.6, -1.4), (2.6, -1.4), (0, 2.4)):
         m.stamp((x, y, 7.4), ["kk", "kk"], {"k": "#120d18"}, depth=9)
     m.pop()
-    return render(m, (24, 24), (12, 12), pitch=0.0)
+    return render(m, (30, 30), (15, 15), pitch=0.0)
 
 
 def _dust(t):
@@ -119,7 +123,7 @@ def items():
         Still("goo_puddle", _goo_puddle),
         _sheet("goo_aim", (144, 144), (72, 72), "aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, False),
         _sheet("rock_aim", (48, 48), (24, 24), "aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, False),
-        _sheet("coconut", (24, 24), (12, 12), "fly", _coconut, 8, 4),
+        _sheet("coconut", (30, 30), (15, 15), "fly", _coconut, 8, 4),
         _sheet("wave_dust", (30, 30), (15, 21), "boil", _dust, 6, 4),
         _sheet("wave_rock", (30, 36), (15, 27), "boil", _shards, 6, 4),
         _sheet("wave_haze", (21, 18), (9, 12), "boil", _haze, 4, 6),

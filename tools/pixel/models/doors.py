@@ -15,30 +15,31 @@ SIN, COS = math.sin(PITCH), math.cos(PITCH)
 IRON = Material("iron", gloss=0.35, shift=0.02)
 DARK_IRON = Material("iron", shift=-0.12)
 GOLD = Material("gold", gloss=0.7, shift=0.03)
+BRASS = Material("gold", gloss=0.4, shift=-0.17)
+SKULL_GOLD = Material("gold", gloss=0.8, shift=0.10)
+HOLLOW = Material("nose", shift=-0.4, contrast=0.1)
+RED_EYE = Material("red", glow=0.72)
 BONE = Material("bone", shift=0.10, gloss=0.2)
 PLANKS_UP = grain("wood", shift=0.02, axis=1)
 PLANKS_LONG = grain("wood", shift=-0.20, axis=2)
-EBONY_UP = grain("red", shift=-0.16, axis=1)
+EBONY_UP = grain("red", shift=-0.08, axis=1)
 EBONY_LONG = grain("red", shift=-0.36, axis=2)
 
 KEYHOLE = [".kkk.", "kkkkk", "kkkkk", ".kkk.", ".kkk.", "kkkkk", "kkkkk"]
-SKULL = [
-    "...bbbbbbbbb...",
-    "..bwwwwwwwwbb..",
-    ".bwwwwwwwwwwbb.",
-    "bwwwwwwwwwwwwbb",
-    "bwwkkwwwwkkwwbb",
-    "bwkkkkwwkkkkwbb",
-    "bwkkkkwwkkkkwbb",
-    "bwwkkwwwwkkwwbb",
-    ".bwwwwkkwwwwbb.",
-    "..bwwwkkwwwbb..",
-    "...bwwwwwwbb...",
-    "...bwkwwkwbb...",
-    "...bwkwwkwbb...",
-    "....bbbbbbb....",
-]
-SKULL_COLORS = {"k": "#120d18", "w": "#fffbec", "b": "#b5a48c"}
+
+
+def _skull(m, at, tilt=0.0):
+    """Caveira de ouro do chefe, em relevo."""
+    with m.push(at, (tilt, 0, 0)):
+        m.ball((0, 3.4, 0), (14.0, 12.4, 6.6), SKULL_GOLD)
+        m.box((0, -8.4, 0.6), (8.4, 5.2, 4.8), SKULL_GOLD, round=2.0, blend=2.0)
+        for s in (-1, 1):
+            m.ball((s * 9.4, -3.0, 2.0), (4.6, 3.4, 4.0), SKULL_GOLD, blend=2.0)
+            m.ball((s * 5.7, 1.2, 6.2), (4.1, 4.5, 2.2), HOLLOW)
+            m.ball((s * 5.7, 1.0, 8.0), (1.3, 1.3, 0.9), RED_EYE)
+        m.ball((0, -4.4, 6.4), (1.7, 2.2, 1.6), HOLLOW)
+        for x in (-4.8, -1.6, 1.6, 4.8):
+            m.box((x, -11.0, 5.2), (0.6, 2.8, 0.9), HOLLOW)
 
 
 def up(pixels):
@@ -74,7 +75,7 @@ def timber(wide, side, boss=False):
     long = 58 if side else 9
     tall = 42 if side else 44
     planks = (EBONY_LONG if side else EBONY_UP) if boss else (PLANKS_LONG if side else PLANKS_UP)
-    band = GOLD if boss else IRON
+    band = BRASS if boss else IRON
     _planks(m, wide, tall, long, planks, max(4, round(wide / 11)))
     half = wide / 2
     front = deep(1) * 0.2
@@ -84,8 +85,7 @@ def timber(wide, side, boss=False):
             m.box((0, up(tall / 2 + 0.6), -deep(at)), (half + 1.2, up(tall / 2 + 0.6), deep(2.3)), band, round=1.0)
         lock, z = up(tall + 2.2), -deep(29)
         if boss:
-            m.box((0, up(tall) + 0.5, z), (13, 3.0, deep(10)), GOLD, round=2.2)
-            m.stamp((0, lock + 1.6, z), SKULL, SKULL_COLORS, (0, 1, 0.2), depth=40)
+            _skull(m, (0, lock + 3.0, z), -60.0)
         else:
             m.box((0, up(tall) + 0.5, z), (9, 3.0, deep(6.8)), GOLD, round=2.0)
             m.stamp((0, lock + 1.6, z), KEYHOLE, {"k": "#120d18"}, (0, 1, 0.2), depth=40)
@@ -99,19 +99,18 @@ def timber(wide, side, boss=False):
         m.box((0, up(y), front), (half + 0.8, 3.2, 2.4), band, round=0.9)
         count = max(2, round(wide / 22)) * 2
         _rivets(m, [-half + 5 + i * (wide - 10) / (count - 1) for i in range(count)], y, 3.4)
-    m.box((0, up(tall + 0.5), -deep(4)), (half + 1.4, 2.6, deep(3.6)), GOLD if boss else DARK_IRON, round=1.0)
+    m.box((0, up(tall + 0.5), -deep(4)), (half + 1.4, 2.6, deep(3.6)), BRASS if boss else DARK_IRON, round=1.0)
     if wide > 60:
         # Junta das duas folhas.
         m.box((0, up(tall / 2), 1.0), (1.0, up(tall / 2), 1.0), DARK_IRON)
-    size = 14 if boss else 9
-    m.box((0, up(22), 2.2), (size, size * 1.05, 2.6), GOLD, round=2.6)
     if boss:
-        m.stamp((0, up(22), 6), SKULL, SKULL_COLORS, depth=9)
+        _skull(m, (0, up(24), 4.0))
         for s in (-1, 1):
             if wide > 60:
                 m.ball((s * 31, up(22), 3.2), (4.2, 4.2, 3.0), GOLD)
                 m.ring((s * 31, up(18), 5.6), 4.6, 1.1, GOLD, rot=(90, 0, 0))
     else:
+        m.box((0, up(22), 2.2), (9, 9.5, 2.6), GOLD, round=2.6)
         m.stamp((0, up(22), 6), KEYHOLE, {"k": "#120d18"}, depth=9)
         if wide > 60:
             for s in (-1, 1):

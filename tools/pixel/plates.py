@@ -103,20 +103,23 @@ def dial(left=0.0):
 
 
 def message(t, lit=False):
-    """Placa de aviso: tabuleta de ouro com a pata, e um brilho que passa."""
+    """Placa de aviso: disco de ouro num aro de pedra, com a exclamação e um
+    brilho que passa. Acesa, o disco inteiro clareia."""
     x, y = grid()
     image = fx.blank(S, S)
-    layer(image, box(x, y - 2, 20, 18, 5), "gold", 0.18, 2.0, 0.6)
-    layer(image, box(x, y, 20, 17.5, 5), "gold", 0.60, 2.2, 1.7, grain=_grain(8))
-    layer(image, box(x, y, 15.5, 13, 3), "purple" if not lit else "gold", 0.16 if not lit else 0.8, 1.6, -1.4)
-    ink = palette.ramp("gold")[5] if not lit else palette.ramp("gold")[1]
-    pads = [(0, 4.2, 5.8, 4.6), (-8, -0.6, 2.4, 3.0), (-3.0, -5.6, 2.5, 3.2), (3.0, -5.6, 2.5, 3.2), (8, -0.6, 2.4, 3.0)]
-    for px, py, rx, ry in pads:
-        image[np.hypot((x - px) / rx, (y - py) / ry) < 1, :3] = ink
+    layer(image, disc(x, y + 2, 22.4, 0.90), "slate", 0.20, 2.0, 0.6)
+    layer(image, disc(x, y, 22.4, 0.90), "slate", 0.58, 2.4, 1.7, grain=_grain(8))
+    coin = disc(x, y, 17.4, 0.90)
+    layer(image, coin, "gold", 0.62 if not lit else 0.86, 2.2, 1.6)
+    layer(image, coin - 3.4, "gold", 0.54 if not lit else 0.80, 1.4, -1.0, line=False)
+    ink = palette.rgb("#9e2439")
+    stem = (np.abs(x) < 3.4 - (y + 9.5) * 0.10) & (y > -10) & (y < 2.6)
+    for at, color in ((1, palette.ramp("gold")[5]), (0, ink)):
+        mark = np.roll(stem, at, 0) | (np.hypot(x, y - 7.2 - at) < 2.9)
+        image[mark, :3] = color
     if not lit:
-        sweep = np.abs((x + y * 0.6) - (t * 120 - 60)) < 3.2
-        frame = (box(x, y, 20, 17.5, 5) > 0) & (box(x, y, 15.5, 13, 3) <= 0)
-        image[sweep & frame, :3] = palette.rgb(palette.WHITE)
+        sweep = np.abs((x + y * 0.6) - (t * 120 - 60)) < 3.0
+        image[sweep & (coin > 0) & (coin <= 3.4), :3] = palette.rgb(palette.WHITE)
     return image
 
 
@@ -208,16 +211,15 @@ def ice_floor():
     white, light, dark = palette.ramp("ice")[5], palette.ramp("ice")[4], palette.ramp("ice")[1]
     along = np.arange(T)
     rough = np.round((fbm((T, T), (1, 6), 21, 2)[0] - 0.5) * 6).astype(int)
-    for row, turn in enumerate(((0, 1), (1, 3), (2, 0), (3, 2))):
-        side_index, _unused = turn
+    for row in range(4):
         piece = np.zeros((T, T, 4), np.uint8)
-        yy, xx = np.mgrid[0:T, 0:T]
+        yy = np.mgrid[0:T, 0:T][0]
         limit = 4 + rough[along]
         body = yy < limit[None, :]
         piece[body] = (*white, 255)
         piece[(yy == limit[None, :])] = (*light, 255)
         piece[(yy == limit[None, :] + 1)] = (*dark, 150)
-        piece = np.rot90(piece, -side_index)
+        piece = np.rot90(piece, -row)
         out[row * T : (row + 1) * T, side:] = piece
     return out
 

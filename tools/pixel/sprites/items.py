@@ -29,13 +29,13 @@ def _bomb():
 
 
 def _boomerang():
-    size, foot = (42, 48), (21, 27)
+    size, foot = (48, 54), (24, 30)
     sheet = Sheet("boomerang", size, foot, loose=True)
 
     def burning(i):
         body = render(m.boomerang(i / 8, m.BURNT), size, foot, pitch=0.0)
         fire = fx.blank(*size)
-        fire[:36, 6:36] = fx.flame(30, 36, i / 8, seed=0.7)
+        fire[:42, 6:42] = fx.flame(36, 42, i / 8, seed=0.7)
         return fx.over(fire, body)
 
     sheet.clip("spin", [_model(size, foot, lambda i=i: m.boomerang(i / 8), pitch=0.0) for i in range(8)], 2)
@@ -101,7 +101,7 @@ def _jet():
             angle = (j + a) / 5 * math.tau + t * math.tau * (1 if j % 2 else -1)
             balls.append((36 + math.cos(angle) * big * 0.7, 36 + math.sin(angle) * big * 0.7, big * (0.4 + 0.3 * b)))
         mask, light, thick = fx.cloud(*size, balls, 60 + step * 7 + i, rough=0.16, worn=0.25 if step == 3 else 0.0)
-        heat = 1.02 - step * 0.17 + thick * 0.34 + (light - 0.5) * 0.35
+        heat = 0.60 - step * 0.10 + thick * (0.62 - step * 0.06) + (light - 0.5) * 0.35
         return fx.paint(mask, np.clip(heat, 0, 1), "fire")
 
     for step in range(4):
@@ -260,7 +260,7 @@ def items():
         _loop("poof", (48, 36), (24, 27), "puff", _poof, 6, 3, False),
         _loop("wisp", (30, 30), (15, 15), "fade", _wisp, 6, 4, False),
         _loop("hit_spark", (60, 60), (30, 30), "hit", _hit_spark, 6, 2, False),
-        Sheet("bone", (36, 33), (18, 24)).clip("bob", [_model((36, 33), (18, 24), lambda i=i: m.bone(i / 8)) for i in range(8)], 5),
-        Sheet("relic", (60, 66), (30, 57)).clip("turn", [_model((60, 66), (30, 57), lambda i=i: m.paw(i / 16)) for i in range(16)], 5),
+        Sheet("bone", (42, 42), (21, 33)).clip("bob", [_model((42, 42), (21, 33), lambda i=i: m.bone(i / 8)) for i in range(8)], 5),
+        Sheet("relic", (60, 60), (30, 51)).clip("turn", [_model((60, 60), (30, 51), lambda i=i: m.paw(i / 16)) for i in range(16)], 5),
         Still("leash_tip", _model((30, 30), (15, 15), m.collar_tip)),
     ]

@@ -23,7 +23,8 @@ WOOD_UP = grain("wood", shift=0.0, axis=1)
 WOOD_DEEP = grain("wood", shift=-0.02, axis=2)
 GLOW_GOLD = Material("gold", glow=0.95)
 WARM = Material("gold", glow=0.72)
-COAL = Material("coat", shift=0.05)
+COAL = Material("iron", shift=-0.27)
+LID = Material("red", gloss=0.35, shift=-0.12)
 EMBER = Material("fire", glow=0.62)
 
 PAW = [
@@ -53,7 +54,7 @@ def chest(t):
     m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), GOLD, round=0.7)
     # Tampa arredondada, com a dobradiça atrás.
     with m.push((0, 17.4, z - half + 1), (-112 * t, 0, 0)):
-        m.cylinder((0, 0.6, half - 1), half + 0.2, wide, RED, rot=(0, 0, 90), round=1.4)
+        m.cylinder((0, 0.6, half - 1), half + 0.2, wide, LID, rot=(0, 0, 90), round=1.4)
         for x in (-wide + 2.4, wide - 2.4):
             m.cylinder((x, 0.6, half - 1), half + 1.0, 3.0, GOLD, rot=(0, 0, 90), round=1.0)
         m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), DARK if t > 0.3 else RED)
@@ -66,7 +67,7 @@ def chest(t):
 def crate():
     """Caixa leve de ripas, com cantoneiras."""
     m = Model()
-    wide, tall, half = 20.0, 13.5, 12.0
+    wide, tall, half = 22.4, 14.6, 13.0
     m.box((0, tall, -half), (wide - 1.5, tall - 1, half - 1.5), WOOD, round=0.6)
     for y in (3.0, 2 * tall - 3.0):
         m.box((0, y, -0.8), (wide, 2.8, 1.8), WOOD, round=0.8)
@@ -74,7 +75,7 @@ def crate():
     for x in (-wide + 2.6, wide - 2.6):
         m.box((x, tall, -0.6), (2.8, tall, 2.2), WOOD_UP, round=0.8)
         m.box((x, 2 * tall - 1.0, -half), (2.8, 1.8, half), WOOD_DEEP, round=0.8)
-    m.box((0, tall, -0.4), (2.6, 19.5, 1.4), WOOD_UP, rot=(0, 0, 52), round=0.7)
+    m.box((0, tall, -0.4), (2.6, 21.5, 1.4), WOOD_UP, rot=(0, 0, 54), round=0.7)
     for x in (-wide + 2.6, wide - 2.6):
         for y in (3.0, 2 * tall - 3.0):
             m.ball((x, y, 2.0), 1.2, IRON)
@@ -119,14 +120,17 @@ def heavy_block(progress=0.0, axis="side"):
 def stake():
     """Poste de madeira com argola de ferro."""
     m = Model()
-    z = -6
-    m.cylinder((0, 1.6, z), 9.6, 1.6, STONE, round=1.2)
-    m.cylinder((0, 17, z), 5.6, 16, WOOD_UP, top=5.0, round=1.0)
-    m.cylinder((0, 34, z), 6.6, 2.0, IRON, round=0.9)
-    m.ball((0, 36.6, z), (4.4, 3.0, 4.4), IRON)
-    m.cylinder((0, 21, z), 6.4, 1.8, IRON, round=0.7)
-    m.ball((0, 21, z + 6.6), 2.2, IRON)
-    m.ring((0, 15.6, z + 8.0), 5.0, 1.5, STEEL, rot=(78, 0, 0))
+    z = -7
+    m.cylinder((0, 1.8, z), 13.0, 1.8, STONE, round=1.2)
+    for i in range(3):
+        a = math.radians(-60 + 60 * i)
+        m.limb((math.sin(a) * 6.0, 8.0, z + math.cos(a) * 6.0), (math.sin(a) * 12.0, 2.6, z + math.cos(a) * 9.0), 3.0, 2.2, WOOD_UP, blend=1.5)
+    m.cylinder((0, 20, z), 7.8, 18.6, WOOD_UP, top=7.0, round=1.2)
+    m.cylinder((0, 39.4, z), 6.2, 0.8, Material("tan", shift=0.10), round=0.4)
+    m.cylinder((0, 33.4, z), 8.2, 2.0, IRON, round=0.8)
+    m.cylinder((0, 23, z), 8.6, 2.0, IRON, round=0.8)
+    m.ball((0, 23, z + 8.8), 2.6, IRON)
+    m.ring((0, 16.6, z + 10.2), 6.0, 1.7, STEEL, rot=(78, 0, 0))
     return m
 
 
@@ -168,13 +172,13 @@ def crystal(t, lit=False):
     da barreira que está aberta."""
     m = Model()
     z = -8
-    gem = Material("orange" if lit else "blue", shift=0.14, gloss=0.6, contrast=0.6, paint=_facets(t))
+    gem = Material("orange" if lit else "blue", shift=-0.12, gloss=0.6, contrast=0.6, paint=_facets(t))
     m.box((0, 2.4, z), (13, 2.4, 9.5), STONE_LOW, round=1.4)
     m.cylinder((0, 8, z), 8.4, 4.2, STONE, top=6.6, round=1.0)
     m.cylinder((0, 13.4, z), 9.4, 1.6, GOLD, round=0.9)
     lift = 1.2 * math.sin(t * math.tau)
-    m.cylinder((0, 20.6 + lift, z), 1.6, 6.0, gem, top=9.6)
-    m.cylinder((0, 34.0 + lift, z), 9.6, 7.6, gem, top=0.6)
+    m.cylinder((0, 24.0 + lift, z), 1.6, 9.0, gem, top=11.6)
+    m.cylinder((0, 42.4 + lift, z), 11.6, 9.4, gem, top=0.6)
     return m
 
 
@@ -212,9 +216,10 @@ def brazier(lit):
     m.cylinder((0, 7.2, z), 4.2, 4.6, STONE, top=5.6, round=0.6)
     m.cylinder((0, 16.2, z), 7.4, 4.6, IRON, top=13.0, round=1.2)
     m.cylinder((0, 21.4, z), 14.0, 1.6, GOLD, round=0.8)
-    m.cylinder((0, 22.8, z), 11.6, 0.8, EMBER if lit else COAL)
-    for x, d in ((-6, 2), (1, -3), (6, 3), (-1, 5)):
-        m.ball((x, 23.0, z + d), (3.6, 2.6, 3.4), Material("fire", glow=0.40) if lit else COAL)
+    m.cylinder((0, 22.8, z), 11.6, 0.8, EMBER if lit else Material("iron", shift=-0.30))
+    live = Material("fire", glow=0.40)
+    for i, (x, d) in enumerate(((-6, 2), (1, -3), (6, 3), (-1, 5), (-3, -3), (7, -2))):
+        m.box((x, 23.4, z + d), (2.7, 1.9, 2.5), live if lit and i % 3 else COAL, rot=(12 * i, 40 * i, 9 * i), round=0.9)
     return m
 
 

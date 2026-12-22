@@ -6,7 +6,7 @@ import numpy as np
 
 from ..sdf import Material, Model
 from . import giorgino, items
-from .items import GOLD, RED, STEEL
+from .items import COLLAR, GOLD, RED, STEEL
 from .props import DARK_WOOD, grain
 
 BLADE = Material("steel", gloss=0.6, shift=0.18)
@@ -42,16 +42,17 @@ def resized(model, scale, at=(0, 0, 0)):
 
 
 def boomerang():
-    return resized(items.boomerang(0.0), 1.12, (0, -1.0, 0))
+    return resized(items.boomerang(0.0), 1.0)
 
 
 def spring():
+    """Mola vermelha entre dois pratos de aço."""
     m = Model()
-    m.cylinder((0, -11.4, 0), 9.6, 2.0, RED, round=1.0)
-    for i in range(4):
-        m.ring((0, -7.4 + i * 4.4, 0), 6.8, 1.75, STEEL, rot=(10, 0, 9))
-    m.cylinder((0, 10.8, 0), 10.4, 2.4, RED, round=1.2)
-    m.cylinder((0, 13.0, 0), 6.4, 0.8, Material("red", shift=0.24), round=0.4)
+    coil = Material("red", gloss=0.9, shift=0.10)
+    m.cylinder((0, -12.0, 0), 9.6, 1.5, STEEL, round=0.8)
+    for i in range(5):
+        m.ring((0, -8.6 + i * 4.3, 0), 7.6, 1.9, coil, rot=(9, 0, 8))
+    m.cylinder((0, 12.0, 0), 10.4, 1.9, STEEL, round=0.9)
     return m
 
 
@@ -62,12 +63,14 @@ def fan():
     def paper(local, _model, _part):
         x, y = local[:, 0], local[:, 1] + 13
         a = np.arctan2(x, y)
+        far = np.hypot(x, y)
         ribs = np.abs((a / 0.30) % 1.0 - 0.5) > 0.38
-        band = np.hypot(x, y) > 23.2
-        return {"bone": band}, np.where(ribs & ~band, -0.16, np.where(band, 0.08, 0.02)).astype(np.float32)
+        band = far > 24.6
+        light = (far > 15.5) & (far < 18.5)
+        return {"bone": band}, np.where(band, 0.08, np.where(ribs, -0.16, np.where(light, 0.20, 0.02))).astype(np.float32)
 
     leaf = Material("blue", shift=0.06, paint=paper, contrast=0.8)
-    m.push((0, 0, 0), (0, 0, 20))
+    m.push((1.0, 1.0, 0), (0, 0, 24), 0.88)
     for i in range(9):
         a = math.radians(-52 + i * 13)
         m.limb((math.sin(a) * 8, -13 + math.cos(a) * 8, 0), (math.sin(a) * 24.4, -13 + math.cos(a) * 24.4, 0), 1.4, 3.3, leaf)
@@ -121,7 +124,7 @@ def leash():
     m.pop()
     m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, LEATHER)
     m.push((-8.4, -9.4, 2), (60, 0, 0))
-    m.ring((0, 0, 0), 5.2, 2.0, RED)
+    m.ring((0, 0, 0), 5.2, 2.0, COLLAR)
     m.pop()
     m.ball((-8.4, -13.6, 5), 2.3, GOLD)
     return m
@@ -131,7 +134,7 @@ def fusion():
     """Coleira de fusão: a coleira vermelha com a medalha que brilha."""
     m = Model()
     m.push((0, 4.4, 0), (52, 0, 0))
-    m.ring((0, 0, 0), 11.0, 3.0, RED)
+    m.ring((0, 0, 0), 11.0, 3.0, COLLAR)
     m.pop()
     for i in range(7):
         a = math.pi * (1.08 + 0.84 * i / 6)

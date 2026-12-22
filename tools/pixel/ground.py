@@ -193,7 +193,7 @@ def quantize(value, name, low=None, high=None):
     return despeckle(index)
 
 
-def despeckle(index, wrap=True):
+def despeckle(index):
     near = np.stack([np.roll(index, s, a) for s, a in ((1, 0), (-1, 0), (1, 1), (-1, 1))])
     alone = (near != index).all(axis=0)
     fixed = np.sort(near, axis=0)[1]

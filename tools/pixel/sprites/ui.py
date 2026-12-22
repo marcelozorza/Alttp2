@@ -26,7 +26,7 @@ def _icon(model, cell, scale):
 
 
 def _flame(cell, scale):
-    w, h = round(32 * scale), round(38 * scale)
+    w, h = round(29 * scale), round(35 * scale)
     image = fx.blank(cell, cell)
     top, left = (cell - h) // 2, (cell - w) // 2
     image[top : top + h, left : left + w] = fx.flame(w, h, 0.30, base=0.80, fat=0.40, sparks=0)
@@ -38,7 +38,7 @@ def _icons(name, cell, scale):
     sheet = Sheet(name, (cell, cell), (cell // 2 // 3 * 3, cell // 2 // 3 * 3), loose=True)
     for clip, model in ICONS.items():
         sheet.clip(clip, [partial(_icon, model, cell, scale)])
-    sheet.clip("heart", [lambda: interface.heart_shape((cell, cell), 10.0 * scale)])
+    sheet.clip("heart", [lambda: interface.heart_shape((cell, cell), 6.9 * scale)])
     sheet.clip("fire", [lambda: _flame(cell, scale)])
     return sheet.clip("x2", [partial(interface.badge, cell, 2 if scale > 1 else 1)])
 
@@ -60,4 +60,4 @@ def items():
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
     for kind in ("ready", "empty", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
-    return [_icons("icons", 66, 1.30), _icons("icons_small", 48, 0.92), hearts, pads] + [Still(n, d) for n, d in frames.items()]
+    return [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), hearts, pads] + [Still(n, d) for n, d in frames.items()]
