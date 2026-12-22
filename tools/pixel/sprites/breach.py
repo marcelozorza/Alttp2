@@ -1,6 +1,7 @@
 """Bloqueios que se desfazem. As paredes que uma explosão abre têm, por tema, a
-rachada, o que sobra dela, os pedaços que voam e a poeira. As tábuas, o ferro e
-o gelo derretido servem a todos os temas."""
+rachada, o que sobra dela, os pedaços que voam e a poeira. Os pedaços e a poeira
+do piso, que os chefes arrancam, também são de cada tema. As tábuas, o ferro e o
+gelo derretido servem a todos."""
 
 from functools import partial
 
@@ -23,10 +24,11 @@ def _name(w, h, sideways):
     return f"{'side_' if sideways else ''}{w}x{h}"
 
 
-def _pieces(sheet, shapes, ramp, scale=1.0, seed=1):
+def _pieces(sheet, shapes, ramp, scale=1.0, seed=1, clips=tuple(PIECES)):
     """Pedaços que giram: em cada sequência, os formatos um depois do outro.
     shapes se repete para dar conta de todos."""
-    for clip, sizes in PIECES.items():
+    for clip in clips:
+        sizes = PIECES[clip]
         draws = []
         for i, size in enumerate(sizes):
             shape = shapes[i % len(shapes)]
@@ -42,15 +44,24 @@ def _dust(sheet, ramp, name="dust"):
     return sheet
 
 
+def _broken(sheet, name, ramp, **options):
+    """Os pedaços e a poeira de um tema, na rampa da parede ou do piso."""
+    face = themes.THEMES[name]["face"]
+    shapes = {"bricks": ("bricks", "rock"), "rock": ("rock",), "planks": ("planks",)}[face]
+    return _dust(_pieces(sheet, shapes, ramp, 1.25 if face == "planks" else 1.0, **options), ramp)
+
+
 def _theme(name):
-    spec = themes.THEMES[name]
     sheet = Sheet(f"breach_{name}", breach.CELL, breach.FOOT, loose=True)
     for size in SIZES:
         sheet.clip(_name(*size), [partial(breach.cracked, name, *size)])
         sheet.clip("rest_" + _name(*size), [partial(breach.rest, name, *size)])
-    shapes = {"bricks": ("bricks", "rock"), "rock": ("rock",), "planks": ("planks",)}[spec["face"]]
-    _pieces(sheet, shapes, spec["w"], 1.25 if shapes == ("planks",) else 1.0)
-    return _dust(sheet, spec["w"])
+    return _broken(sheet, name, themes.THEMES[name]["w"])
+
+
+def _rubble(name):
+    sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
+    return _broken(sheet, name, themes.THEMES[name]["f"], seed=11, clips=("mid", "small"))
 
 
 def _boards():
@@ -81,4 +92,5 @@ def _melt():
 
 
 def items():
-    return [*(_theme(name) for name in themes.THEMES), _boards(), _iron(), _melt()]
+    broken = [make(name) for make in (_theme, _rubble) for name in themes.THEMES]
+    return [*broken, _boards(), _iron(), _melt()]

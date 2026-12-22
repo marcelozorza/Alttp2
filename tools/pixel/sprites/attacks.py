@@ -77,15 +77,13 @@ def _coconut_burst(t):
     """A água espirra e some antes das cascas."""
     size, foot = (90, 72), (45, 48)
     wet = max(0.0, 1 - t * 1.25)
-    out = fx.disc(*size, 21 * min(1.0, 0.55 + t) * wet**0.4, "#fff4b8", foot, 0.45, 150) if wet else fx.blank(*size)
     items = []
     for i, (a, b, c, d) in enumerate(fx.scatter(12, 17)):
         angle = (i + a * 0.7) / 12 * math.tau
         far, height = 32 * t * (0.5 + 0.6 * b), 24 * 4 * t * (1 - t) * (0.4 + 0.9 * d)
         spot = (foot[0] + math.cos(angle) * far, foot[1] + math.sin(angle) * far * 0.5 - height)
         items.append((*spot, (2.0 + 2.2 * c) * wet**0.5, "bone", 0.62, 1.0))
-    out = fx.over(out, render(coconut_burst(t), size, foot))
-    return fx.over(out, fx.blobs(*size, items))
+    return fx.over(render(coconut_burst(t), size, foot), fx.blobs(*size, items))
 
 
 def _sheet(name, size, foot, clip, draw, count, ticks, loop=True):

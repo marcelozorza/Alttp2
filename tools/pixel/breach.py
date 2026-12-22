@@ -380,18 +380,20 @@ def piece(shape, ramp, size, seed, turn):
 def dust(ramp, seed, t):
     """Poeira da parede: incha depressa, sobe devagar e se abre em furos, cada
     vez mais transparente. t vai de 0 a 1."""
-    size, t = (96, 78), 0.10 + 0.80 * t
+    size, foot, t = (126, 102), (63, 78), 0.10 + 0.80 * t
     swell = 1 - (1 - t) ** 2.4
-    balls = [(48, 50 - 10 * t, 17 * (1 - 0.5 * t))]
+    middle = foot[1] - 10
+    balls = [(foot[0], middle - 10 * t, 17 * (1 - 0.5 * t))]
     for i, (a, b, c, d) in enumerate(fx.scatter(7, seed)):
         angle = (i + a * 0.6) / 7 * 2 * np.pi
         far = (8 + 24 * swell) * (0.55 + 0.5 * b)
         r = 9 * (1 + c) * (0.62 + 0.62 * swell) * (1 - 0.76 * max(0.0, t - 0.45))
-        balls.append((48 + np.cos(angle) * far, 50 + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
+        balls.append((foot[0] + np.cos(angle) * far, middle + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
     mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3, merge=4.5)
     out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
     solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
     out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    canvas[FOOT[1] - 60 : FOOT[1] + 18, FOOT[0] - 48 : FOOT[0] + 48] = out
+    top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
+    canvas[top : top + size[1], left : left + size[0]] = out
     return canvas

@@ -97,9 +97,9 @@ static func burst(wall: Node2D, sheet: SpriteSheet, size: Vector2, push: Vector2
 
 ## Joga pedaços do piso da sala, na camada dos efeitos do chão, de um ponto para
 ## todo lado. counts diz quantos de cada tamanho, puffs, quantas nuvens de
-## poeira, e force, a força do estouro. height é a altura de onde eles saem,
-## quando o estouro é numa parede. Com veil, a poeira cobre quem está ali. Sem,
-## ela sobe por trás.
+## poeira, e force, a força do estouro. Com height, o estouro é numa parede, a
+## essa altura do chão, e os pedaços são dela. Com veil, a poeira cobre quem está
+## ali. Sem, ela sobe por trás.
 static func spout(
 	near: Node2D,
 	at: Vector2,
@@ -117,7 +117,7 @@ static func spout(
 	if chapter:
 		debris._map = chapter.map
 		theme = chapter.theme_of(ChapterMap.cell_of(at))
-	debris._sheet = theme.breach
+	debris._sheet = theme.breach if height > 0.0 else theme.rubble
 	for clip: StringName in counts:
 		for i: int in counts[clip]:
 			debris._toss(clip, force, height)

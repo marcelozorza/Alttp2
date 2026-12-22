@@ -49,7 +49,7 @@ var _tall := false
 var _radius := 0.0
 var _hit := false
 var _map: ChapterMap
-var _debris: SpriteSheet
+var _rubble: SpriteSheet
 var _crest := ShaderMaterial.new()
 var _loose := Node2D.new()
 
@@ -78,7 +78,7 @@ func start(at: Vector2, tall: bool) -> void:
 	if chapter:
 		_map = chapter.map
 		theme = chapter.theme_of(ChapterMap.cell_of(at))
-	_debris = theme.breach
+	_rubble = theme.rubble
 	_crest.shader = CREST
 	_crest.set_shader_parameter(&"dust", theme.dust)
 	_crest.set_shader_parameter(&"center", at)
@@ -166,4 +166,4 @@ func _draw_stone(number: int, age: int, spot: Vector2) -> void:
 	var t := (age + 0.5) / STONE_TICKS
 	var height := (TALL_HOP if _tall else HOP) * 4.0 * t * (1.0 - t)
 	spot += spot.normalized() * 12.0 * t - Vector2(0.0, height)
-	_debris.draw(_loose, _debris.frame(clip, turn), ArtTexture.pixel(spot))
+	_rubble.draw(_loose, _rubble.frame(clip, turn), ArtTexture.pixel(spot))

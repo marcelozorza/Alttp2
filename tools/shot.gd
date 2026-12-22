@@ -16,7 +16,8 @@ extends Node
 ## e A, aperta=item_y,item_x segura esses botões depois de antes= quadros, e
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
 ## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
-## alcance= casas do Giorgino. tira=N salva N fotos em sequência, uma a cada
+## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da vida,
+## para ver a fúria deles. tira=N salva N fotos em sequência, uma a cada
 ## passo= quadros de jogo.
 
 var _args := {}
@@ -65,6 +66,10 @@ func _run() -> void:
 	for i: int in tools.size():
 		Loadout.slots[Loadout.SLOTS[i]] = Item.Id[tools[i]]
 	await _frames(int(_args.get("antes", "0")))
+	if _args.has("vida"):
+		for node: Node in stage.scene().find_children("*", "CharacterBody2D", true, false):
+			if node is Boss:
+				(node as Boss).health = ceili((node as Boss).max_health * float(_args["vida"]))
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	await _frames(int(_args.get("quadros", "90")))
