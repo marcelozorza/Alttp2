@@ -52,20 +52,23 @@ static func rooms_size(chapter: Chapter, cell: Vector2) -> Vector2:
 	return Vector2(columns, rows) * cell
 
 
-## As salas já visitadas, um bloco por sala de uma tela a partir de origin, com
-## a sala atual piscando.
+## As salas visitadas, um bloco por sala de uma tela a partir de origin, com a
+## sala lit acesa.
 static func draw_rooms(
-	canvas: CanvasItem, chapter: Chapter, origin: Vector2, cell: Vector2
+	canvas: CanvasItem,
+	chapter: Chapter,
+	visited: Array,
+	lit: Rect2i,
+	origin: Vector2,
+	cell: Vector2
 ) -> void:
-	var current := chapter.current_room()
-	for room: Rect2i in chapter.visited_rooms():
-		var lit := room == current and blink_on()
+	for room: Rect2i in visited:
 		var corner := origin + Vector2(room.position) * cell
 		var block := Rect2(corner, Vector2(room.size) * cell - Vector2.ONE * GAP)
-		canvas.draw_rect(block, CURRENT_COLOR if lit else VISITED_COLOR)
+		canvas.draw_rect(block, CURRENT_COLOR if room == lit else VISITED_COLOR)
 		block.size.y = GAP
-		canvas.draw_rect(block, CURRENT_LIGHT if lit else VISITED_LIGHT)
-	for room: Rect2i in chapter.visited_rooms():
+		canvas.draw_rect(block, CURRENT_LIGHT if room == lit else VISITED_LIGHT)
+	for room: Rect2i in visited:
 		_draw_links(canvas, chapter, room, origin, cell)
 
 
