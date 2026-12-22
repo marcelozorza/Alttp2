@@ -7,19 +7,30 @@ extends Node2D
 ## dela, só o pulo da mola forte. É o exame da melhoria, como a onda comum é o
 ## exame da mola.
 ##
-## O anel é montado por peças espalhadas no raio. A onda comum é poeira clara,
-## e a alta, lajotas que saltam do chão, com poeira por dentro.
+## O desenho é o próprio piso da sala, que levanta numa crista
+## (shockwave.gdshader) e solta poeira e pedras do tema por onde passa. As
+## paredes e os buracos cortam a onda.
 
-const DUST := preload("res://art/wave_dust.res")
-const ROCK := preload("res://art/wave_rock.res")
-const HAZE := preload("res://art/wave_haze.res")
-## Distância entre as peças de cada anel, em pixels, medida no arco.
-const DUST_SPACING := 11.0
-const ROCK_SPACING := 13.0
-const HAZE_SPACING := 14.0
+const CREST := preload("res://enemies/shockwave.gdshader")
+## Altura da crista comum e da alta, em pixels do mundo.
+const CREST_HEIGHT := 7.0
+const TALL_CREST := 15.0
+## Folga do desenho em volta da frente da onda.
+const MARGIN := 24.0
+## Espaço entre as pedras que a frente arranca.
+const STONE_GAP := 25.0
+## Ticks e altura do salto de uma pedra, na onda comum e na alta.
+const STONE_TICKS := 18
+const HOP := 18.0
+const TALL_HOP := 34.0
+## Volta entre uma pedra e a seguinte: a das sementes do girassol, que não
+## forma fileira.
+const GOLDEN_TURN := 2.399963
 ## Altura dos pés que a onda alta exige, acima do pico do pulo comum.
 const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
+## Segundos que o desenho de prepare fica na tela.
+const PREPARE_TIME := 1.0
 
 ## Velocidade da frente da onda, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 240.0
@@ -33,27 +44,63 @@ const TALL_THICKNESS := 28.0
 @export_range(0.0, 1200.0, 10.0) var impulse := 320.0
 ## Altura dos pés, em pixels, a partir da qual a onda passa por baixo.
 @export_range(0.0, 40.0, 1.0) var clearance := 8.0
-## Ligada, a onda é alta: só o pulo da mola forte passa.
-@export var tall := false
 
+var _tall := false
 var _radius := 0.0
 var _hit := false
+var _map: ChapterMap
+var _debris: SpriteSheet
+var _crest := ShaderMaterial.new()
+var _loose := Node2D.new()
 
 
-func _ready() -> void:
+## Põe na tela um ponto transparente com o shader da onda, para a placa de vídeo
+## montá-lo quando o chefe acorda, e não no meio da primeira pancada.
+static func prepare(near: Node2D) -> void:
+	var dot := Node2D.new()
+	var paint := ShaderMaterial.new()
+	paint.shader = CREST
+	dot.material = paint
+	dot.draw.connect(dot.draw_rect.bind(Rect2(0.0, 0.0, 1.0, 1.0), Color.WHITE))
+	near.add_child(dot)
+	near.get_tree().create_timer(PREPARE_TIME).timeout.connect(dot.queue_free)
+
+
+## Solta a onda dos pés do chefe. tall é a onda alta.
+func start(at: Vector2, tall: bool) -> void:
+	global_position = at
+	_tall = tall
 	if tall:
 		clearance = TALL_CLEARANCE
 		thickness = TALL_THICKNESS
+	var theme := DungeonTheme.stone()
+	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
+	if chapter:
+		_map = chapter.map
+		theme = chapter.theme_of(ChapterMap.cell_of(at))
+	_debris = theme.breach
+	_crest.shader = CREST
+	_crest.set_shader_parameter(&"dust", theme.dust)
+	_crest.set_shader_parameter(&"center", at)
+	_survey()
+	material = _crest
+	_loose.draw.connect(_draw_loose)
+	add_child(_loose)
 
 
 func _physics_process(delta: float) -> void:
-	_radius += speed * Enemy.SPEED_SCALE * delta
+	_radius += _pace() * delta
 	if _radius > max_radius:
 		queue_free()
 		return
 	if not _hit:
 		_check_player()
 	queue_redraw()
+	_loose.queue_redraw()
+
+
+func _pace() -> float:
+	return speed * Enemy.SPEED_SCALE
 
 
 func _check_player() -> void:
@@ -69,30 +116,54 @@ func _check_player() -> void:
 	player.add_impact_velocity(direction * impulse)
 
 
-## A frente da onda fica no raio, com o anel de poeira miúda e fraca por
-## dentro. Tudo some aos poucos até o raio máximo.
+## Marca para o shader as casas de chão que a onda alcança.
+func _survey() -> void:
+	var first := ChapterMap.cell_of(global_position - Vector2.ONE * max_radius)
+	var side := ceili(max_radius * 2.0 / ChapterMap.TILE) + 1
+	var cells := Image.create_empty(side, side, false, Image.FORMAT_L8)
+	for y: int in side:
+		for x: int in side:
+			cells.set_pixel(
+				x, y, Color.WHITE if _is_ground(first + Vector2i(x, y)) else Color.BLACK
+			)
+	_crest.set_shader_parameter(&"ground", ImageTexture.create_from_image(cells))
+	_crest.set_shader_parameter(&"corner", Vector2(first * ChapterMap.TILE))
+
+
+func _is_ground(cell: Vector2i) -> bool:
+	return not _map or _map.is_firm(cell)
+
+
+## A crista perde altura até o raio máximo.
 func _draw() -> void:
-	var alpha := minf(1.0, 1.6 * (1.0 - _radius / max_radius))
-	if tall:
-		_draw_ring(HAZE, _radius - 18.0, HAZE_SPACING, alpha * 0.5)
-		_draw_ring(DUST, _radius - 6.0, DUST_SPACING, alpha * 0.9)
-		_draw_ring(ROCK, _radius, ROCK_SPACING, alpha)
-	else:
-		_draw_ring(HAZE, _radius - 10.0, HAZE_SPACING, alpha * 0.5)
-		_draw_ring(DUST, _radius, DUST_SPACING, alpha)
+	var fade := minf(1.0, 0.4 + 1.6 * (1.0 - _radius / max_radius))
+	var crest := (TALL_CREST if _tall else CREST_HEIGHT) * fade
+	_crest.set_shader_parameter(&"radius", _radius * ArtTexture.DENSITY)
+	_crest.set_shader_parameter(&"crest", crest * ArtTexture.DENSITY)
+	draw_rect(Rect2().grow(_radius + MARGIN), Color.WHITE)
 
 
-## Espalha as peças no círculo, das de cima para as de baixo, para as da frente
-## cobrirem as de trás. Começa no alto e desce pelos dois lados ao mesmo tempo.
-func _draw_ring(sheet: SpriteSheet, radius: float, spacing: float, alpha: float) -> void:
-	if radius < 1.0:
-		return
-	var count := maxi(6, ceili(TAU * radius / spacing))
-	var tint := Color(Color.WHITE, alpha)
-	for step: int in count:
-		var side := 1 if step % 2 == 0 else -1
-		var turn := side * floorf((step + 1) / 2.0) / count
-		var spot := Vector2.from_angle(TAU * turn - PI / 2.0) * radius
-		# Cada peça ferve no próprio passo, e metade delas espelhada.
-		var index := sheet.frame(&"boil", Clock.tick + step * 7)
-		sheet.draw(self, index, ArtTexture.pixel(spot), step % 4 < 2, tint)
+## As pedras que a frente arrancou nos últimos ticks, com a mesma folga entre
+## todas. Cada uma nasce quando a frente chega ao lugar dela.
+func _draw_loose() -> void:
+	var step := _pace() / Engine.physics_ticks_per_second
+	var behind := maxf(_radius - step * STONE_TICKS, 0.0)
+	var last := ceili(pow(_radius / STONE_GAP, 2.0))
+	for number: int in range(floori(pow(behind / STONE_GAP, 2.0)), last):
+		var reach := STONE_GAP * sqrt(number + 0.5)
+		var age := (_radius - reach) / step
+		var spot := Vector2.from_angle(number * GOLDEN_TURN) * reach
+		if age < 0.0 or age >= STONE_TICKS:
+			continue
+		if _is_ground(ChapterMap.cell_of(global_position + spot)):
+			_draw_stone(number, int(age), spot)
+
+
+## A pedra salta para fora, girando, e some ao cair.
+func _draw_stone(number: int, age: int, spot: Vector2) -> void:
+	var clip := &"mid" if number % 3 == 0 or _tall else &"small"
+	var turn := number * Debris.TURNS + (age / 2 + number) % Debris.TURNS
+	var t := (age + 0.5) / STONE_TICKS
+	var height := (TALL_HOP if _tall else HOP) * 4.0 * t * (1.0 - t)
+	spot += spot.normalized() * 12.0 * t - Vector2(0.0, height)
+	_debris.draw(_loose, _debris.frame(clip, turn), ArtTexture.pixel(spot))

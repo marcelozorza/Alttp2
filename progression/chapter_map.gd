@@ -66,6 +66,8 @@ const SHARED := [
 const TILE := 32
 const LOCATIONS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const SLOTS := "123456789abdefghjklnopqrtv"
+## Casas sem chão: fora do mapa, parede e buracos.
+const UNFIRM := " #" + MapLegend.HOLE + MapLegend.ABYSS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const NO_CELL := Vector2i(-1, -1)
 
@@ -102,6 +104,11 @@ func tile(cell: Vector2i) -> String:
 	if cell.y < 0 or cell.y >= height or cell.x < 0 or cell.x >= _rows[cell.y].length():
 		return " "
 	return _rows[cell.y][cell.x]
+
+
+## Verdadeiro na casa com chão: nem parede, nem buraco, nem fora do mapa.
+func is_firm(cell: Vector2i) -> bool:
+	return not UNFIRM.contains(tile(cell))
 
 
 ## Primeira casa com o caractere, ou NO_CELL.

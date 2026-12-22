@@ -146,6 +146,8 @@ func set_active(active: bool) -> void:
 	visible = running
 	process_mode = Node.PROCESS_MODE_INHERIT if running else Node.PROCESS_MODE_DISABLED
 	_base.set_deferred("disabled", not running)
+	if running:
+		Shockwave.prepare(self)
 
 
 ## Com a casca, só o fogo tem efeito, e ele quebra a casca. Sem a casca, cada
@@ -271,13 +273,9 @@ func _to_player() -> Vector2:
 func _slam() -> void:
 	Sfx.play(&"boss_slam")
 	var wave := SHOCKWAVE_SCENE.instantiate() as Shockwave
-	wave.tall = tall_waves
 	var layer := get_tree().get_first_node_in_group("floor_effects")
-	if layer:
-		layer.add_child(wave)
-	else:
-		get_parent().add_child(wave)
-	wave.global_position = global_position
+	(layer if layer else get_parent()).add_child(wave)
+	wave.start(global_position, tall_waves)
 
 
 ## Durante a investida, procura o personagem numa área um pouco maior que a

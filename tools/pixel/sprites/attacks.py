@@ -1,11 +1,10 @@
-"""O que os inimigos jogam e deixam no chão: gosma, coco, onda de choque e os
-avisos de área."""
+"""O que os inimigos jogam e deixam no chão: gosma, coco e os avisos de área."""
 
 import math
 
 from .. import fx, palette
 from ..models.critters import coconut
-from ..sdf import Material, Model, render
+from ..sdf import Model, render
 from ..sheet import Sheet, Still
 
 GOO = "magenta"
@@ -74,37 +73,6 @@ def _coconut(t):
     return render(m, (30, 30), (15, 15), pitch=0.0)
 
 
-def _dust(t):
-    """Tufo de poeira que ferve, com um lado sempre mais cheio."""
-    turn = t * math.tau
-    balls = [
-        (15, 18, 7.4 + math.sin(turn) * 1.0),
-        (9 + math.cos(turn), 20, 5.0 + math.cos(turn) * 0.8),
-        (21 - math.cos(turn), 19.5, 5.4 - math.cos(turn) * 0.8),
-        (15 + math.sin(turn) * 2, 12.6, 4.6),
-    ]
-    mask, light, _ = fx.cloud(30, 30, balls, 4, rough=0.06)
-    return fx.paint(mask, 0.26 + 0.78 * light, "bone")
-
-
-def _shards(t):
-    """Lajotas arrancadas do chão, no alto do salto ou caindo."""
-    m = Model()
-    lift = 7 + 5 * math.sin(t * math.tau)
-    stone = Material("tan", shift=0.02)
-    m.box((-3, lift, 0), (5.4, 4.6, 3.2), stone, rot=(20, 30 + 90 * t, 18 + 60 * t), round=0.8)
-    m.box((6, lift * 0.55, 2), (3.4, 3.0, 2.6), stone, rot=(40, 90 * t, -30), round=0.6)
-    m.box((-9, lift * 0.35, 3), (2.4, 2.2, 2.0), stone, rot=(10, 60 * t, 40), round=0.5)
-    return render(m, (30, 36), (15, 27))
-
-
-def _haze(t):
-    turn = t * math.tau
-    balls = [(9 + math.cos(turn), 10, 5.0), (14, 9 + math.sin(turn), 4.0)]
-    mask, light, _ = fx.cloud(21, 18, balls, 7, rough=0.06)
-    return fx.paint(mask, 0.45 + 0.6 * light, "bone")
-
-
 def _sheet(name, size, foot, clip, draw, count, ticks, loop=True):
     steps = count if loop else count - 1
     return Sheet(name, size, foot, loose=True).clip(clip, [lambda i=i: draw(i / steps) for i in range(count)], ticks, loop)
@@ -118,7 +86,4 @@ def items():
         _sheet("goo_aim", (144, 144), (72, 72), "aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, False),
         _sheet("rock_aim", (48, 48), (24, 24), "aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, False),
         _sheet("coconut", (30, 30), (15, 15), "fly", _coconut, 8, 4),
-        _sheet("wave_dust", (30, 30), (15, 21), "boil", _dust, 6, 4),
-        _sheet("wave_rock", (30, 36), (15, 27), "boil", _shards, 6, 4),
-        _sheet("wave_haze", (21, 18), (9, 12), "boil", _haze, 4, 6),
     ]

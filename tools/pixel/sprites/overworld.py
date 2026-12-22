@@ -1,19 +1,8 @@
 """Mundo de chegada: o chão, os objetos, as fachadas e as pás do moinho."""
 
-import numpy as np
-
-from .. import palette
 from ..models import entrances
-from ..sheet import Sheet, Still
+from ..sheet import Ramp, Sheet, Still
 from ..world import place, scenery
-
-
-def _ramp():
-    """Rampa da água em blocos de 3 pixels, para o shader ler."""
-    colors = np.array(palette.ramp("water"), np.uint8)
-    out = np.full((3, len(colors) * 3, 4), 255, np.uint8)
-    out[..., :3] = np.repeat(colors, 3, axis=0)[None]
-    return out
 
 
 def _singles(name, size, foot, table):
@@ -26,7 +15,7 @@ def _singles(name, size, foot, table):
 def items():
     sheets = [
         Still("world_ground", place.ground),
-        Still("water_ramp", _ramp),
+        Ramp("water_ramp", "water"),
         _singles("world_trees", scenery.TREE, scenery.TREE_FOOT, scenery.TREES),
         _singles("world_props", scenery.PROP, scenery.PROP_FOOT, scenery.PROPS),
     ]

@@ -248,6 +248,11 @@ func room_at(screen: Vector2i) -> Rect2i:
 	return rooms.room_at(screen)
 
 
+## Visual da sala de uma casa.
+func theme_of(cell: Vector2i) -> DungeonTheme:
+	return _map_view.theme_of(cell)
+
+
 func player() -> Player:
 	return _player
 

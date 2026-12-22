@@ -39,6 +39,8 @@ var name := "stone"
 var atlas: Texture2D
 ## As paredes que uma explosão abre e os pedaços delas.
 var breach: SpriteSheet
+## Tons da poeira do chão, do escuro ao claro.
+var dust: Texture2D
 ## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
 var pit: Texture2D
 var pit_clouds: Texture2D
@@ -132,6 +134,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._strew([BONES, preload("res://art/rubble.res")], 5)
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
+	theme.dust = load("res://art/dust_%s.res" % theme.name)
 	return theme
 
 
