@@ -1,51 +1,59 @@
 class_name CrackedWall
 extends Obstacle
-## Parede rachada. Só a explosão da bomba abre a passagem. As rachaduras claras
-## são a marca que o jogador aprende a procurar.
+## Parede rachada, feita da parede do tema da sala. Só a explosão da bomba abre
+## a passagem. As rachaduras de beira clara são a marca que o jogador aprende a
+## procurar.
 
-## Uma textura por tema de dungeon, com o tijolo da parede dele.
-const TEXTURES := {
-	"stone": preload("res://art/cracked_wall.res"),
-	"castle": preload("res://art/cracked_wall_castle.res"),
-	"ice": preload("res://art/cracked_wall_ice.res"),
-	"moss": preload("res://art/cracked_wall_moss.res"),
-	"kennel": preload("res://art/cracked_wall_kennel.res"),
-	"windmill": preload("res://art/cracked_wall_windmill.res"),
-	"sky": preload("res://art/cracked_wall_sky.res"),
-	"keep": preload("res://art/cracked_wall_keep.res"),
-	"mine": preload("res://art/cracked_wall_mine.res"),
-}
-const DEBRIS_COLOR := Color(0.5, 0.47, 0.42, 1.0)
-## Ticks em que os destroços aparecem depois da explosão.
-const DEBRIS_TICKS := 20
+const FALLBACK_ATLAS := preload("res://art/tiles_stone.res")
 
-## Nome do tema da sala, dado pelo capítulo ao criar a parede.
-var theme_name := "stone"
+## Atlas do tema da sala, dado pelo capítulo ao criar a parede.
+var atlas: Texture2D = FALLBACK_ATLAS
 
 
 func _draw() -> void:
 	if cleared:
-		_draw_debris()
 		return
 	_draw_shadow()
-	var offset := _shake_offset()
-	for y: int in int(size.y / 32.0):
-		for x: int in int(size.x / 32.0):
-			draw_texture(_texture(), offset + Vector2(x, y) * 32.0)
-	DoorArt.draw_outline(self, Rect2(offset, size))
+	for part: Array in _parts():
+		var target: Rect2 = part[1]
+		target.position += _shake_offset()
+		draw_texture_rect_region(atlas, target, part[0])
 
 
-## Desenho de uma casa da parede, no tema da sala.
+## A parede se parte em pedaços dela mesma.
+func _clear() -> void:
+	super()
+	var shatter := Shatter.new()
+	for part: Array in _parts():
+		shatter.add(_texture(), part[0], part[1], size / 2.0)
+	add_child(shatter)
+
+
 func _texture() -> Texture2D:
-	return TEXTURES.get(theme_name, TEXTURES["stone"])
+	return atlas
 
 
-func _draw_debris() -> void:
-	var elapsed := _ticks_since_clear()
-	if elapsed >= DEBRIS_TICKS:
-		return
-	var color := Color(DEBRIS_COLOR, 1.0 - float(elapsed) / DEBRIS_TICKS)
-	for i: int in 8:
-		var angle := TAU * i / 8.0
-		var center := size / 2.0 + Vector2(cos(angle), sin(angle)) * (8.0 + elapsed * 1.2)
-		draw_rect(Rect2(center - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), color)
+## Linha do atlas com os desenhos deste tipo de parede.
+func _row() -> Vector2i:
+	return TileAtlas.CRACKED
+
+
+## Pedaços do desenho, cada um com a região da textura e onde ela vai: duas
+## casas juntas de frente, uma sozinha, ou o topo nas casas de trás.
+func _parts() -> Array[Array]:
+	var parts: Array[Array] = []
+	var tiles := Vector2i(size / TileAtlas.TILE)
+	for y: int in tiles.y:
+		for x: int in tiles.x:
+			var from := 2
+			if y < tiles.y - 1:
+				from = 3
+			elif tiles.x > 1:
+				from = x % 2
+			parts.append(
+				[
+					TileAtlas.region(_row() + Vector2i(from, 0)),
+					Rect2(Vector2(x, y) * TileAtlas.TILE, Vector2.ONE * TileAtlas.TILE)
+				]
+			)
+	return parts

@@ -81,9 +81,9 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 	return room_themes.get(screen, theme)
 
 
-## Nome do tema numa casa, para obstáculos que mudam com ele.
-func theme_name_at(cell: Vector2i) -> String:
-	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())).name
+## Atlas do tema numa casa, para os bloqueios feitos da parede da sala.
+func atlas_at(cell: Vector2i) -> Texture2D:
+	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())).atlas
 
 
 func _is_empty(area: Rect2i) -> bool:
@@ -227,7 +227,9 @@ func _wall_props(area: Rect2i, look: DungeonTheme) -> Array[Array]:
 	var props: Array[Array] = []
 	for y: int in range(area.position.y, area.end.y):
 		var last := area.position.x - WALL_PROP_GAP
-		var last_sconce := area.position.x - look.sconce_spacing / 2 - _chance(Vector2i(0, y), 1) % 3
+		var last_sconce := (
+			area.position.x - look.sconce_spacing / 2 - _chance(Vector2i(0, y), 1) % 3
+		)
 		for x: int in range(area.position.x, area.end.x):
 			var cell := Vector2i(x, y)
 			if x - last < WALL_PROP_GAP or not _holds_wall_prop(cell):

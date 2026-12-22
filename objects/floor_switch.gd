@@ -10,8 +10,7 @@ extends Area2D
 
 signal changed(pressed: bool)
 
-const TEXTURE := preload("res://art/floor_switch.res")
-const PRESSED_TEXTURE := preload("res://art/floor_switch_pressed.res")
+const SHEET := preload("res://art/floor_switch.res")
 const SIZE := Vector2(24.0, 24.0)
 ## Distância, em pixels, do centro do bloco ao lugar certo para ele travar.
 const SNAP_DISTANCE := 12.0
@@ -23,11 +22,7 @@ var pressed := false
 
 
 func _ready() -> void:
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	add_child(shape)
+	add_child(BoxShape.make(SIZE))
 	monitorable = false
 
 
@@ -52,7 +47,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_texture(PRESSED_TEXTURE if pressed else TEXTURE, Vector2(-16.0, -16.0))
+	SHEET.draw(self, SHEET.frame(&"pressed" if pressed else &"up", 0))
 
 
 ## As grades de uma sala abrem enquanto algum interruptor dela está

@@ -16,8 +16,8 @@ const SHAKE_COOLDOWN_TICKS := 30
 const OPEN_TICKS := 12
 ## Quanto a área de toque passa da porta, em pixels.
 const TOUCH_MARGIN := 4.0
-const DOOR_TEXTURE := preload("res://art/locked_door.res")
-const BOSS_DOOR_TEXTURE := preload("res://art/boss_door.res")
+const SHEET := preload("res://art/door_locked.res")
+const BOSS_SHEET := preload("res://art/door_boss.res")
 
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)
@@ -26,25 +26,17 @@ const BOSS_DOOR_TEXTURE := preload("res://art/boss_door.res")
 
 var opened := false
 
-var _shape := CollisionShape2D.new()
-var _touch := Area2D.new()
+var _shape: CollisionShape2D
+var _touch: Area2D
 var _shake_tick := -1000
 var _open_tick := -1000
 
 
 func _ready() -> void:
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = size
-	_shape.shape = rectangle
-	_shape.position = size / 2.0
+	_shape = BoxShape.make(size, size / 2.0)
 	add_child(_shape)
-	var touch_shape := CollisionShape2D.new()
-	var touch_rectangle := RectangleShape2D.new()
-	touch_rectangle.size = size + Vector2.ONE * TOUCH_MARGIN * 2.0
-	touch_shape.shape = touch_rectangle
-	touch_shape.position = size / 2.0
-	_touch.add_child(touch_shape)
-	_touch.monitorable = false
+	var reach := size + Vector2.ONE * TOUCH_MARGIN * 2.0
+	_touch = BoxShape.touch_area(BoxShape.make(reach, size / 2.0))
 	add_child(_touch)
 
 
@@ -63,7 +55,7 @@ func _physics_process(_delta: float) -> void:
 			var player := body as Player
 			if player:
 				_try_open(player, now)
-	var shaking := now - _shake_tick <= DoorArt.SHAKE_TICKS
+	var shaking := now - _shake_tick <= BlockArt.SHAKE_TICKS
 	if shaking or (opened and now - _open_tick <= OPEN_TICKS):
 		queue_redraw()
 
@@ -84,12 +76,12 @@ func _try_open(player: Player, now: int) -> void:
 		Sfx.play(&"door_locked")
 
 
-## Desenha a porta casa por casa. Ao abrir, ela afunda no chão.
+## Ao abrir, a porta afunda no chão.
 func _draw() -> void:
-	var texture := BOSS_DOOR_TEXTURE if needs_boss_key else DOOR_TEXTURE
-	var sink := 1.0
+	var height := 1.0
 	if opened:
-		sink = 1.0 - float(Clock.tick - _open_tick) / OPEN_TICKS
-		if sink <= 0.0:
-			return
-	DoorArt.draw_sunk(self, texture, size, sink, DoorArt.shake_offset(_shake_tick))
+		height = 1.0 - float(Clock.tick - _open_tick) / OPEN_TICKS
+	else:
+		BlockArt.draw_shadow(self, size)
+	var sheet := BOSS_SHEET if needs_boss_key else SHEET
+	BlockArt.draw(self, sheet, size, BlockArt.shake_offset(_shake_tick), height)

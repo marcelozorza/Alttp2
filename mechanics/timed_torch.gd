@@ -1,9 +1,7 @@
 class_name TimedTorch
 extends StaticBody2D
-## Tocha de chão com tempo, um braseiro que a chama acende. Arte de
-## tools/art/gba_mecanismos.py: a tigela de ferro no pé de pedra, com as
-## brasas acesas, e a chama por cima, que encolhe em três tamanhos com o tempo
-## que resta e pisca entre dois quadros.
+## Tocha de chão com tempo, um braseiro que a chama acende. O fogo e a luz
+## dele encolhem em três tamanhos com o tempo que resta.
 ##
 ## Acesa, a tocha apaga sozinha depois de burn_time segundos. Com todas as
 ## tochas da sala acesas ao mesmo tempo, as portas amarelas abrem de vez
@@ -16,16 +14,14 @@ extends StaticBody2D
 signal changed
 
 const SIZE := Vector2(20.0, 14.0)
-const TEXTURE := preload("res://art/timed_brazier.res")
-const LIT_TEXTURE := preload("res://art/timed_brazier_lit.res")
-## Quadros da chama, do maior ao menor, dois de cada tamanho.
-const FLAMES: Array[Array] = [
-	[preload("res://art/timed_flame_big_1.res"), preload("res://art/timed_flame_big_2.res")],
-	[preload("res://art/timed_flame_mid_1.res"), preload("res://art/timed_flame_mid_2.res")],
-	[preload("res://art/timed_flame_small_1.res"), preload("res://art/timed_flame_small_2.res")],
-]
-## Altura, a partir da origem, do fundo da tigela, onde nasce a chama.
-const FLAME_BASE := -14.0
+const SHEET := preload("res://art/brazier.res")
+const FLAME := preload("res://art/brazier_flame.res")
+## Sequências da chama, da maior à menor.
+const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
+## Altura, a partir da origem, das brasas, onde nasce a chama.
+const FLAME_BASE := Vector2(0.0, -17.0)
+const LIGHT := Color("#ff942a")
+const LIGHT_REACH := 128.0
 
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
 var burn_time := 4.0
@@ -34,16 +30,13 @@ var lit := false
 var held := false
 
 var _lit_tick := 0
+var _light: Lighting.Source
 
 
 func _ready() -> void:
 	collision_layer = Layers.SCENERY
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
+	add_child(BoxShape.standing(SIZE))
+	_light = Lighting.add(self, 0.0, LIGHT, 0.18, FLAME_BASE)
 
 
 func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
@@ -58,6 +51,8 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 
 
 func _physics_process(_delta: float) -> void:
+	if _light:
+		_light.radius = LIGHT_REACH * (0.55 + 0.45 * _remaining()) if lit else 0.0
 	if not lit:
 		return
 	queue_redraw()
@@ -75,14 +70,9 @@ func _remaining() -> float:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 22.0)
-	var bowl := LIT_TEXTURE if lit else TEXTURE
-	draw_texture(bowl, Vector2(-13.0, -bowl.get_height()))
+	GroundShadow.draw(self, Vector2(0.0, -2.0), 24.0)
+	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"cold", 0))
 	if not lit:
 		return
-	# Tamanho pela fração que resta, em terços; o quadro troca a cada 6 ticks.
 	var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)
-	var frame := 0 if posmod(Clock.tick, 12) < 6 else 1
-	var texture: Texture2D = FLAMES[size][frame]
-	var art_size := texture.get_size()
-	draw_texture(texture, Vector2(-floorf(art_size.x / 2.0), FLAME_BASE - art_size.y + 1.0))
+	FLAME.draw(self, FLAME.frame(FLAMES[size], Clock.tick + int(position.x)), FLAME_BASE)

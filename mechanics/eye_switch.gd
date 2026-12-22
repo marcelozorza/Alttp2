@@ -11,20 +11,17 @@ extends StaticBody2D
 signal opened
 
 const SIZE := Vector2(22.0, 14.0)
-const CLOSED_TEXTURE := preload("res://art/eye_switch.res")
-const OPEN_TEXTURE := preload("res://art/eye_switch_open.res")
+const SHEET := preload("res://art/eye_switch.res")
+const LIGHT := Color("#7c53bd")
 
 var open := false
+
+var _open_tick := -1000
 
 
 func _ready() -> void:
 	collision_layer = Layers.SCENERY
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
+	add_child(BoxShape.standing(SIZE))
 
 
 ## Nenhum golpe comum abre o olho.
@@ -37,12 +34,18 @@ func strike() -> void:
 	if open:
 		return
 	open = true
+	_open_tick = Clock.tick
+	Lighting.add(self, 74.0, LIGHT, 0.1, Vector2(0.0, -18.0))
 	Sfx.play(&"switch_press")
 	queue_redraw()
 	opened.emit()
 
 
+func _physics_process(_delta: float) -> void:
+	if open and Clock.tick - _open_tick <= SHEET.duration(&"open"):
+		queue_redraw()
+
+
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 24.0)
-	var texture := OPEN_TEXTURE if open else CLOSED_TEXTURE
-	draw_texture(texture, Vector2(-texture.get_width() / 2.0, -texture.get_height()))
+	GroundShadow.draw(self, Vector2(0.0, -2.0), 26.0)
+	SHEET.draw(self, SHEET.frame(&"open" if open else &"closed", Clock.tick - _open_tick))

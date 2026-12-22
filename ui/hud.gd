@@ -202,7 +202,7 @@ func _draw_buttons(player: Player) -> void:
 		var center: Vector2 = _button_centers[action]
 		var id := Loadout.item_for(action)
 		if id != Item.Id.NONE and id == player.denied_tool:
-			center += DoorArt.shake_offset(player.denied_tick)
+			center += BlockArt.shake_offset(player.denied_tick)
 		if id == Item.Id.NONE or not player.has_tool(id):
 			ToolIcons.draw_centered(self, EMPTY_BUTTON_TEXTURE, center)
 			continue

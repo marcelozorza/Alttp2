@@ -1,39 +1,27 @@
 class_name SaveStone
 extends StaticBody2D
 ## Pedra de salvamento. Encostar nela enche a vida e marca o ponto de volta
-## da sessão (Progress.mark_checkpoint): não há gravação em arquivo. O
-## losango gravado acende por um instante, e um anel se abre no chão.
+## da sessão (Progress.mark_checkpoint): não há gravação em arquivo. A
+## pata gravada acende por um instante, e um anel se abre no chão.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
-const TEXTURE := preload("res://art/save_stone.res")
-const LIT_TEXTURE := preload("res://art/save_stone_lit.res")
-const TEXTURE_OFFSET := Vector2(-16.0, -38.0)
+const SHEET := preload("res://art/save_stone.res")
 const SIZE := Vector2(24.0, 12.0)
 const TOUCH_MARGIN := 6.0
 const LIT_TICKS := 60
-const RING_COLOR := Color(0.95, 0.8, 0.35, 0.7)
+const RING_COLOR := Color("#fbd45e")
+const LIGHT := Color("#e6a531")
 
-var _touch := Area2D.new()
 var _lit_tick := -1000
 
 
 func _ready() -> void:
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
-	var touch_shape := CollisionShape2D.new()
-	var touch_rectangle := RectangleShape2D.new()
-	touch_rectangle.size = SIZE + Vector2.ONE * TOUCH_MARGIN * 2.0
-	touch_shape.shape = touch_rectangle
-	touch_shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	_touch.add_child(touch_shape)
-	_touch.monitorable = false
-	_touch.body_entered.connect(_on_body_entered)
-	add_child(_touch)
+	add_child(BoxShape.standing(SIZE))
+	var reach := SIZE + Vector2.ONE * TOUCH_MARGIN * 2.0
+	var touch := BoxShape.touch_area(BoxShape.make(reach, Vector2(0.0, -SIZE.y / 2.0)))
+	touch.body_entered.connect(_on_body_entered)
+	add_child(touch)
 
 
 func _physics_process(_delta: float) -> void:
@@ -49,6 +37,7 @@ func _on_body_entered(body: Node2D) -> void:
 	Progress.mark_checkpoint()
 	Sfx.play(&"save")
 	_lit_tick = Clock.tick
+	Lighting.burst(global_position + Vector2(0.0, -24.0), 130.0, LIGHT, LIT_TICKS)
 
 
 func _draw() -> void:
@@ -59,4 +48,5 @@ func _draw() -> void:
 		var color := RING_COLOR
 		color.a *= 1.0 - progress
 		draw_arc(Vector2(0.0, -6.0), 8.0 + progress * 28.0, 0.0, TAU, 24, color, 2.0)
-	draw_texture(LIT_TEXTURE if lit else TEXTURE, TEXTURE_OFFSET)
+	GroundShadow.draw(self, Vector2(0.0, -2.0), 34.0)
+	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"idle", 0))

@@ -312,10 +312,11 @@ def _arrays(parts):
     return kinds, ms, os, ss, blends, rounds, reach
 
 
-def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55):
+def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55, floor=None):
     """Desenha o modelo. foot é o pixel da imagem onde fica a origem.
 
-    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo.
+    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo. floor
+    esconde o que fica abaixo dessa altura, como um monte meio enterrado.
     Devolve uma imagem RGBA em numpy, uint8.
     """
     width, height = size
@@ -324,6 +325,8 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
     arrays = _arrays(parts)
     bound = 40.0 + float(max(np.linalg.norm(p[2]) + max(p[3]) for p in parts))
     part, point, normal, shade = _march(*arrays, bound, width, height, float(foot[0]), float(foot[1]), samples, pitch, LIGHT)
+    if floor is not None:
+        part[point[..., 1] < floor] = -1
     owner = np.array([p[4] for p in parts])
     tones = np.full(part.shape, -1.0, np.float32)
     ramps = np.zeros(part.shape, np.int32)

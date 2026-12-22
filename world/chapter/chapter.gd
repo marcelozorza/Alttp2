@@ -465,8 +465,9 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
 	obstacle.set("size", Vector2(area.size * ChapterMap.TILE))
-	if obstacle is CrackedWall:
-		(obstacle as CrackedWall).theme_name = _map_view.theme_name_at(area.position)
+	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
+	if obstacle is CrackedWall or obstacle is Ledge:
+		obstacle.set("atlas", _map_view.atlas_at(area.position))
 	# A porta de mecanismo é a mesma cena para vários tipos, e o tipo decide.
 	if obstacle is MechDoor:
 		(obstacle as MechDoor).kind = map.block_type(slot) as ChapterMap.Block

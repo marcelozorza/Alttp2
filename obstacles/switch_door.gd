@@ -10,7 +10,7 @@ extends Obstacle
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o
 ## tamanho antes de adicionar a grade à cena.
 
-const TEXTURE := preload("res://art/gate_door.res")
+const SHEET := preload("res://art/gate.res")
 const MOVE_TICKS := 12
 ## Folga, em pixels, entre a borda da grade e a área que confere a passagem.
 const OCCUPIED_MARGIN := 2.0
@@ -69,15 +69,16 @@ func _occupied() -> bool:
 	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-## Desenha a grade casa por casa. Aberta, ela fica afundada no chão.
+## Aberta, a grade fica afundada no chão, e sobra o encaixe com as pontas.
 func _draw() -> void:
 	var progress := minf(float(Clock.tick - _move_tick) / MOVE_TICKS, 1.0)
 	var height := 1.0 - progress if open else progress
+	BlockArt.draw(self, _sheet(), size, Vector2.ZERO, 1.0, "slot_")
 	if height >= 1.0:
 		_draw_shadow()
-	DoorArt.draw_sunk(self, _texture(), size, height, _shake_offset())
+	BlockArt.draw(self, _sheet(), size, _shake_offset(), height)
 
 
-## Desenho de uma casa da grade. A porta de mecanismo troca pelo do tipo.
-func _texture() -> Texture2D:
-	return TEXTURE
+## Folha da grade. A porta de mecanismo troca pela do tipo dela.
+func _sheet() -> SpriteSheet:
+	return SHEET

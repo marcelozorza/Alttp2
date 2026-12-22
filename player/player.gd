@@ -1107,7 +1107,7 @@ func _update_art() -> void:
 		Sfx.play(&"step")
 	_last_step = step
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
-	_art.offset += DoorArt.shake_offset(denied_tick)
+	_art.offset += BlockArt.shake_offset(denied_tick)
 
 
 func _update_sword_lock_bar() -> void:

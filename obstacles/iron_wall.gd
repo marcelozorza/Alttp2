@@ -6,8 +6,14 @@ extends CrackedWall
 ## a bomba pela coleira de fusão (items/fusion.gd), abre a passagem. É igual
 ## em todos os temas: o ferro não muda com a dungeon.
 
-const IRON_TEXTURE := preload("res://art/iron_wall.res")
-const IRON_DEBRIS_COLOR := Color("55526f")
+const SHEET := preload("res://art/iron_wall.res")
+
+
+func _draw() -> void:
+	if cleared:
+		return
+	_draw_shadow()
+	BlockArt.draw(self, SHEET, size, _shake_offset())
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
@@ -15,15 +21,9 @@ func _opens_with(kind: Hit.Kind) -> bool:
 
 
 func _texture() -> Texture2D:
-	return IRON_TEXTURE
+	return SHEET.texture
 
 
-func _draw_debris() -> void:
-	var elapsed := _ticks_since_clear()
-	if elapsed >= DEBRIS_TICKS:
-		return
-	var color := Color(IRON_DEBRIS_COLOR, 1.0 - float(elapsed) / DEBRIS_TICKS)
-	for i: int in 10:
-		var angle := TAU * i / 10.0
-		var center := size / 2.0 + Vector2(cos(angle), sin(angle)) * (8.0 + elapsed * 1.6)
-		draw_rect(Rect2(center - Vector2(3.0, 2.0), Vector2(6.0, 4.0)), color)
+func _parts() -> Array[Array]:
+	var corner := SHEET.region(SHEET.frame(&"2x2", 0)).position
+	return [[Rect2(corner + Vector2(0.0, 6.0), size), Rect2(Vector2.ZERO, size)]]

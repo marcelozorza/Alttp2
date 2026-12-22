@@ -42,14 +42,23 @@ const LIPS := {
 	Vector2i.LEFT: Vector2i(3, 9),
 }
 const CARPET := Vector2i(8, 9)
+## Faces de degrau, quatro casas que se repetem. A dupla tem duas de altura.
+const LEDGE := Vector2i(0, 10)
+const TALL_LEDGE := Vector2i(4, 10)
+## Parede rachada e com tábuas: duas casas de frente, uma sozinha e o topo.
+const CRACKED := Vector2i(11, 9)
+const BOARDED := Vector2i(11, 10)
+
+
+## Região de uma casa do atlas.
+static func region(from: Vector2i) -> Rect2:
+	return Rect2(Vector2(from) * TILE, Vector2(TILE, TILE))
 
 
 ## Desenha uma casa do atlas numa casa do mapa.
 static func stamp(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i) -> void:
 	canvas.draw_texture_rect_region(
-		atlas,
-		Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE)),
-		Rect2(Vector2(from) * TILE, Vector2(TILE, TILE))
+		atlas, Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE)), region(from)
 	)
 
 

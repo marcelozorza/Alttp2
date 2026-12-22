@@ -7,28 +7,19 @@ extends StaticBody2D
 ## tamanho antes de adicionar o bloqueio à cena. Como as paredes, o bloqueio
 ## projeta uma sombra curta no chão ao sul.
 
-## Ticks de animação depois que o bloqueio é removido.
-const CLEAR_ANIMATION_TICKS := 30
-## Sombra no chão ao sul, a mesma das paredes.
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.3)
-const SHADOW_HEIGHT := 6.0
-
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)
 
 var cleared := false
 
-var _shape := CollisionShape2D.new()
+var _shape: CollisionShape2D
 var _opened := false
 var _shake_tick := -1000
 var _clear_tick := -1000
 
 
 func _ready() -> void:
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = size
-	_shape.shape = rectangle
-	_shape.position = size / 2.0
+	_shape = BoxShape.make(size, size / 2.0)
 	add_child(_shape)
 
 
@@ -37,9 +28,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	if cleared:
 		return
 	if _opens_with(kind):
-		cleared = true
-		_clear_tick = Clock.tick
-		Sfx.play(_clear_sound())
+		_clear()
 	else:
 		_shake_tick = Clock.tick
 		Sfx.play(&"deny")
@@ -59,9 +48,16 @@ func _physics_process(_delta: float) -> void:
 	if cleared and not _opened and _ticks_since_clear() >= _open_delay():
 		_opened = true
 		_shape.set_deferred("disabled", true)
-	var shaking := Clock.tick - _shake_tick <= DoorArt.SHAKE_TICKS
+	var shaking := Clock.tick - _shake_tick <= BlockArt.SHAKE_TICKS
 	if shaking or (cleared and _ticks_since_clear() <= _clear_animation_ticks()):
 		queue_redraw()
+
+
+## O golpe certo chegou: o bloqueio começa a sair do caminho.
+func _clear() -> void:
+	cleared = true
+	_clear_tick = Clock.tick
+	Sfx.play(_clear_sound())
 
 
 ## Diz se o golpe remove o bloqueio.
@@ -81,12 +77,12 @@ func _open_delay() -> int:
 
 ## Ticks em que o desenho ainda muda depois do golpe certo.
 func _clear_animation_ticks() -> int:
-	return CLEAR_ANIMATION_TICKS
+	return 0
 
 
 ## Deslocamento do tremor, para os desenhos das subclasses.
 func _shake_offset() -> Vector2:
-	return DoorArt.shake_offset(_shake_tick)
+	return BlockArt.shake_offset(_shake_tick)
 
 
 func _ticks_since_clear() -> int:
@@ -95,6 +91,5 @@ func _ticks_since_clear() -> int:
 
 ## Sombra no chão logo ao sul do bloqueio, enquanto ele está de pé.
 func _draw_shadow() -> void:
-	if cleared:
-		return
-	draw_rect(Rect2(Vector2(0.0, size.y), Vector2(size.x, SHADOW_HEIGHT)), SHADOW_COLOR)
+	if not cleared:
+		BlockArt.draw_shadow(self, size)

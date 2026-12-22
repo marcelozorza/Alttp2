@@ -24,6 +24,22 @@ const LAYER := 90
 ## Iluminação da cena em curso, ou null nas telas sem luz.
 static var current: Lighting
 
+## Sombra de nuvens, para as cenas a céu aberto. Zero desliga.
+@export_range(0.0, 1.0, 0.01) var clouds := 0.0
+
+## Cor do ambiente, que multiplica a tela.
+var ambient := Color.WHITE:
+	set(value):
+		ambient = value
+		if not is_inside_tree():
+			_shown = value
+
+var _shown := Color.WHITE
+var _sources: Array[Source] = []
+var _map := SubViewport.new()
+var _canvas := Node2D.new()
+var _view := Rect2()
+
 
 ## Uma luz: um ponto do mundo ou um nó que ela acompanha.
 class Source:
@@ -41,29 +57,16 @@ class Source:
 	var life := -1
 
 
-## Cor do ambiente, que multiplica a tela.
-var ambient := Color.WHITE:
-	set(value):
-		ambient = value
-		if not is_inside_tree():
-			_shown = value
-
-## Sombra de nuvens, para as cenas a céu aberto. Zero desliga.
-@export_range(0.0, 1.0, 0.01) var clouds := 0.0
-
-var _shown := Color.WHITE
-var _sources: Array[Source] = []
-var _map := SubViewport.new()
-var _canvas := Node2D.new()
-var _view := Rect2()
-
-
 ## Acende uma luz presa a um nó, ou devolve null numa cena sem iluminação.
-static func add(node: Node2D, radius: float, color: Color, flicker := 0.0) -> Source:
+## offset é onde ela fica em relação à origem do nó.
+static func add(
+	node: Node2D, radius: float, color: Color, flicker := 0.0, offset := Vector2.ZERO
+) -> Source:
 	if not current:
 		return null
 	var source := Source.new()
 	source.node = node
+	source.at = offset
 	source.radius = radius
 	source.color = color
 	source.flicker = flicker
@@ -189,6 +192,5 @@ func _draw_lights() -> void:
 			strength *= 1.0 + wave * source.flicker
 		var half := source.radius * (0.92 + 0.08 * strength) / SCALE
 		var center := (at - _view.position) / SCALE
-		_canvas.draw_texture_rect(
-			GLOW, Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0), false, source.color * strength
-		)
+		var area := Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)
+		_canvas.draw_texture_rect(GLOW, area, false, source.color * strength)

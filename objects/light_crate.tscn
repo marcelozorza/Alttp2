@@ -17,7 +17,7 @@ friction = 500.0
 [node name="Art" type="Sprite2D" parent="."]
 texture = ExtResource("2_art")
 centered = false
-offset = Vector2(-16, -28)
+offset = Vector2(-14, -28)
 
 [node name="Base" type="CollisionShape2D" parent="."]
 position = Vector2(0, -10)

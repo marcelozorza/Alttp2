@@ -63,7 +63,6 @@ func lock_blocks(entries: Variant) -> void:
 ## trilho e não anda. Devolve o desenho dos trilhos.
 func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 	var view := RailView.new()
-	view.tile = ChapterMap.TILE
 	for block: HeavyBlock in _block_cells:
 		var from: Vector2i = _block_cells[block]
 		var path: Array = []
@@ -80,7 +79,6 @@ func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 			if not found.is_empty():
 				path = found
 				best = distance
-		block.tile = ChapterMap.TILE
 		for cell: Vector2i in path:
 			block.rail[cell] = true
 			view.cells[cell] = true

@@ -447,17 +447,22 @@ def hole_fill(kind, seed):
 
 
 def abyss_fill(seed):
-    """Abismo sem fundo: névoa azul e lampejos, diferente do buraco comum."""
+    """Abismo sem fundo: um céu de estrelas lá embaixo, com névoa violeta,
+    diferente do buraco comum."""
     shape = (2 * T, 4 * T)
     mist = fbm(shape, (2, 4), seed, 4)
-    index = quantize(np.clip((mist - 0.40) * 1.1, 0, 0.45), "blue", 0, 2)
-    out = paint(index, "blue")
-    dark = mist < 0.45
-    out[dark, :3] = palette.rgb(palette.BLACK)
+    index = np.where(mist > np.quantile(mist, 0.72), 1, 0)
+    out = paint(despeckle(index), "purple")
+    out[mist < np.quantile(mist, 0.34), :3] = palette.rgb(palette.BLACK)
     rng = Rng(seed)
-    for _ in range(26):
-        y, x = rng.randint(0, shape[0]), rng.randint(0, shape[1])
-        out[y, x, :3] = palette.ramp("blue")[rng.randint(3, 6)]
+    stars = palette.ramp("blue")
+    for i in range(46):
+        y, x = rng.randint(2, shape[0] - 2), rng.randint(2, shape[1] - 2)
+        out[y, x, :3] = stars[rng.randint(3, 6)]
+        if i % 9 == 0:
+            out[y, x, :3] = stars[6]
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                out[y + dy, x + dx, :3] = stars[3]
     return out
 
 
@@ -508,22 +513,35 @@ def decal_scatter(ramp, seed, count, size=3):
     return image
 
 
-def carpet(ramp, seed):
-    """Tapete de 3x3 casas: quinas, bordas e meio."""
-    y, x = np.mgrid[0 : 3 * T, 0 : 3 * T]
+def carpet(ramp, _seed):
+    """Tapete de 3x3 casas: quinas, bordas e meio. A do meio se repete."""
     side = 3 * T
+    y, x = np.mgrid[0:side, 0:side]
     away = np.minimum(np.minimum(x, side - 1 - x), np.minimum(y, side - 1 - y))
-    weave = ((x + y) % 4 < 2).astype(float)
-    soft = fbm((side, side), 6, seed, 3)
-    value = 0.44 + weave * 0.03 + (soft - 0.5) * 0.16
-    pattern = np.abs((x % 48) - 23.5) + np.abs((y % 48) - 23.5)
-    value += np.where((pattern > 13) & (pattern < 16), 0.16, 0) + np.where(pattern < 5, 0.18, 0)
-    out = paint(quantize(value, ramp), ramp)
-    gold = paint(np.where((x + y) % 6 < 3, 3, 2), "gold")
-    out[(away >= 6) & (away < 9)] = gold[(away >= 6) & (away < 9)]
-    out[(away >= 0) & (away < 2)] = paint(np.full((side, side), 1), ramp)[(away >= 0) & (away < 2)]
-    fringe = (away < 1) & ((x + y) % 3 == 0)
-    out[fringe, 3] = 0
+    u, v = np.abs((x % 48) - 23.5), np.abs((y % 48) - 23.5)
+    lozenge = u + v
+    index = np.full((side, side), 2)
+    # Trama: fios um tom abaixo, em espinha.
+    index[((x + y) % 6 == 0) & (y % 2 == 0)] = 1
+    index[(lozenge > 15) & (lozenge < 18)] = 3
+    index[(lozenge > 18) & (lozenge < 20)] = 1
+    index[lozenge < 6] = 3
+    index[lozenge < 3] = 4
+    index[(u > 20) & (v > 20) & (lozenge > 43)] = 1
+    out = paint(index, ramp)
+    # Barra: friso escuro, ouro com brilho e friso escuro.
+    bar = np.full((side, side), 1)
+    band = away < 15
+    out[band] = paint(bar, ramp)[band]
+    gold = paint(np.where(((x + y) % 48 < 5), 4, 3), "gold")
+    for low, high in ((4, 6), (12, 14)):
+        line = (away >= low) & (away < high)
+        out[line] = gold[line]
+    along = np.where(np.minimum(x, side - 1 - x) == away, y, x)
+    studs = (away >= 8) & (away < 10) & ((along + 7) % 12 < 2)
+    out[studs] = gold[studs]
+    out[(away < 1) & ((x + y) % 3 == 0), 3] = 0
+    out[away < 1, :3] = palette.rgb(palette.INK)
     return out
 
 
@@ -578,6 +596,142 @@ def wall_broken(ramp, seed, face):
     top = np.roll(mask, -1, 0) & ~mask
     image[top] = (*palette.ramp(ramp)[0], 255)
     return image
+
+
+# ------------------------------------------- bloqueios feitos da parede
+
+
+def _crack(shape, seed, center, rays, reach):
+    """Rachadura em estrela. Devolve a profundidade: 2 no miolo, 1 na beira."""
+    rng = Rng(seed)
+    h, w = shape
+    deep = np.zeros(shape, int)
+
+    def walk(y, x, angle, steps, thick):
+        for i in range(steps):
+            iy, ix = int(round(y)), int(round(x))
+            if not (0 <= iy < h and 0 <= ix < w):
+                return
+            deep[iy : iy + thick, ix : ix + thick] = 2
+            angle += (rng.rand() - 0.5) * 1.2
+            y += np.sin(angle)
+            x += np.cos(angle)
+            if thick == 2 and i > steps * 0.45:
+                thick = 1
+            if steps > 10 and rng.rand() < 0.07:
+                walk(y, x, angle + rng.choice([-0.9, 0.9]), steps // 3, 1)
+
+    turn = rng.rand() * 6.28
+    for i in range(rays):
+        angle = turn + i * 6.283 / rays + (rng.rand() - 0.5) * 0.5
+        walk(center[0], center[1], angle, int(reach * (0.7 + 0.5 * rng.rand())), 2)
+    cy, cx = np.mgrid[0:h, 0:w]
+    hole = np.hypot((cy - center[0]) / 5.0, (cx - center[1]) / 7.0) + (fbm(shape, 12, seed, 2) - 0.5) * 1.3 < 0.8
+    deep[hole] = 2
+    return deep
+
+
+def _cracked(image, ramp, seed, center, rays=7, reach=26):
+    """Abre a rachadura no desenho: miolo de tinta e beira clara, a marca que
+    ensina onde a bomba serve."""
+    out = image.copy()
+    deep = _crack(image.shape[:2], seed, center, rays, reach)
+    core = deep == 2
+    light = np.array(palette.ramp(ramp)[6], np.uint8)
+    dark = np.array(palette.ramp(ramp)[1], np.uint8)
+    lit = (np.roll(core, 1, 0) | np.roll(core, 1, 1)) & ~core
+    dim = (np.roll(core, -1, 0) | np.roll(core, -1, 1)) & ~core & ~lit
+    solid = image[..., 3] > 0
+    out[lit & solid, :3] = light
+    out[dim & solid, :3] = dark
+    out[core & solid, :3] = palette.rgb(palette.INK)
+    return out
+
+
+def _board(image, a, b, thick=9):
+    """Tábua pregada de a até b, em (x, y)."""
+    h, w = image.shape[:2]
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    ax, ay, bx, by = *a, *b
+    long = np.hypot(bx - ax, by - ay)
+    ux, uy = (bx - ax) / long, (by - ay) / long
+    along = (x - ax) * ux + (y - ay) * uy
+    across = -(x - ax) * uy + (y - ay) * ux
+    inside = (along >= 0) & (along <= long) & (np.abs(across) <= thick / 2)
+    wood = palette.ramp("wood")
+    shade = np.roll(inside, 3, 0) & ~inside
+    image[shade & (image[..., 3] > 0), :3] = palette.rgb(palette.INK)
+    tone = 4 + (across < -thick / 2 + 1.5).astype(int) - (across > thick / 2 - 2).astype(int) * 2
+    vein = np.sin(along * 0.35 + np.sin(along * 0.11) * 3 + across * 1.7) > 0.86
+    tone = np.where(vein, 3, tone)
+    image[inside, :3] = np.array(wood, np.uint8)[tone[inside]]
+    rim = (np.abs(across) > thick / 2 + 0.2) & (np.abs(across) <= thick / 2 + 1.2) & (along >= -1) & (along <= long + 1)
+    rim |= (np.abs(across) <= thick / 2 + 0.2) & (((along < 0) & (along >= -1.2)) | ((along > long) & (along <= long + 1.2)))
+    image[rim & ~inside, :3] = palette.rgb(palette.INK)
+    image[rim & ~inside, 3] = 255
+    iron = palette.ramp("iron")
+    for at in (5, long - 6):
+        nx, ny = int(ax + ux * at), int(ay + uy * at)
+        for dy, dx, t in ((0, 0, 5), (0, 1, 4), (1, 0, 3), (1, 1, 1)):
+            if 0 <= ny + dy < h and 0 <= nx + dx < w:
+                image[ny + dy, nx + dx, :3] = iron[t]
+
+
+def _sides(image, ramp):
+    """Quina clara dos dois lados, para a parede que fica solta no corredor."""
+    colors = palette.ramp(ramp)
+    for i, color in enumerate((palette.rgb(palette.INK), colors[4], colors[3], colors[1])):
+        image[:, i, :3] = color
+        image[:, -1 - i, :3] = color
+    return image
+
+
+def broken_walls(ramp, seed, wall, cap):
+    """Parede rachada e, na segunda fileira, com tábuas: duas casas de frente,
+    a de uma casa e o topo da que fica de lado."""
+    out = np.zeros((2 * T, 4 * T, 4), np.uint8)
+    top = _sides(cap[:T, :T].copy(), ramp)
+    single = _sides(wall[:, T : 2 * T].copy(), ramp)
+    out[:T, : 2 * T] = _cracked(wall[:, : 2 * T], ramp, seed + 1, (29, 48), 8, 34)
+    out[:T, 2 * T : 3 * T] = _cracked(single, ramp, seed + 2, (30, 24), 7, 21)
+    out[:T, 3 * T :] = _cracked(top, ramp, seed + 3, (28, 24), 6, 24)
+    out[T:] = out[:T]
+    pair, one, over_top = out[T:, : 2 * T], out[T:, 2 * T : 3 * T], out[T:, 3 * T :]
+    _board(pair, (5, 40), (90, 20))
+    _board(pair, (6, 19), (91, 38))
+    _board(one, (3, 39), (44, 20), 8)
+    _board(one, (3, 20), (44, 38), 8)
+    _board(over_top, (3, 14), (44, 18), 8)
+    _board(over_top, (3, 36), (44, 31), 8)
+    return out
+
+
+def ledges(floor, wall, face, seed):
+    """Faces dos degraus: a comum, de uma casa, e a dupla, mais escura, com uma
+    fiada saliente no meio. O alto leva a quina do chão de cima."""
+    top = palette.ramp(floor)
+    ink = palette.rgb(palette.INK)
+
+    def crown(image, at=0):
+        for i, color in enumerate((top[6], top[5], top[4], ink)):
+            image[at + i, :, :3] = color
+        part = image[at + 4 : at + 7, :, :3]
+        colors = np.array(palette.ramp(wall) + [ink], int)
+        dim = (part * 0.62).astype(int)
+        part[:] = colors[((dim[..., None, :] - colors) ** 2).sum(-1).argmin(-1)]
+        return image
+
+    y = np.arange(T)[:, None] / (T - 1)
+    low = finish_face(face + (0.4 - y) * 0.10, wall)
+    double = np.concatenate([np.roll(face, 31, 1) - 0.10, face - 0.17 - y * 0.05])
+    index = quantize(double, wall, 0, 4)
+    index[-1] = 0
+    index[-2] = np.minimum(index[-2], 1)
+    tall = paint(index, wall)
+    colors = palette.ramp(wall)
+    for i, color in enumerate((colors[5], colors[4], colors[3], colors[3], colors[2], ink)):
+        tall[T - 3 + i, :, :3] = color
+    return crown(low), crown(tall)
 
 
 THEMES = {
@@ -667,6 +821,11 @@ def atlas(name):
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
+    wall_face = with_cap(finish_face(faces[0], wall), cap_texture(wall, seed + 30, spec["cap"]), wall)
+    put(broken_walls(wall, seed + 80, wall_face, cap_texture(wall, seed + 30, spec["cap"])), 11, 9)
+    low, tall = ledges(floor, wall, faces[1], seed + 90)
+    put(low, 0, 10)
+    put(tall, 4, 10)
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
     if "carpet" in spec:

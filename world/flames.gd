@@ -4,8 +4,8 @@ extends Node2D
 ## piscarem juntas. Contam no relógio do jogo, então duram o mesmo em qualquer
 ## monitor e param na pausa.
 
-const CLIP := &"burn"
-
+## Sequência da chama na folha.
+var clip := &"burn"
 var sheet: SpriteSheet
 var positions: Array[Vector2] = []
 
@@ -14,13 +14,13 @@ var _drawn := -1
 
 
 func _physics_process(_delta: float) -> void:
-	var frame := sheet.frame(CLIP, Clock.tick)
+	var frame := sheet.frame(clip, Clock.tick)
 	if frame != _drawn:
 		_drawn = frame
 		queue_redraw()
 
 
 func _draw() -> void:
-	var ticks := sheet.duration(CLIP)
+	var ticks := sheet.duration(clip)
 	for i: int in positions.size():
-		sheet.draw(self, sheet.frame(CLIP, Clock.tick + i * ticks * 3 / 8), positions[i])
+		sheet.draw(self, sheet.frame(clip, Clock.tick + i * ticks * 3 / 8), positions[i])

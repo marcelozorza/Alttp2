@@ -1,8 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://world/overworld/overworld.gd" id="1_script"]
-[ext_resource type="Script" path="res://world/overworld/world_art.gd" id="2_world_art"]
-[ext_resource type="Script" path="res://world/overworld/world_front.gd" id="6_world_front"]
+[ext_resource type="Script" path="res://world/overworld/scenery.gd" id="2_scenery"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="3_hud"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="4_pause_menu"]
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="5_defeat_screen"]
@@ -12,8 +11,8 @@
 [node name="Overworld" type="Node2D"]
 script = ExtResource("1_script")
 
-[node name="WorldArt" type="Node2D" parent="."]
-script = ExtResource("2_world_art")
+[node name="Scenery" type="Node2D" parent="."]
+script = ExtResource("2_scenery")
 
 [node name="Walls" type="StaticBody2D" parent="."]
 
@@ -23,9 +22,6 @@ script = ExtResource("2_world_art")
 
 [node name="Objects" type="Node2D" parent="."]
 y_sort_enabled = true
-
-[node name="WorldFront" type="Node2D" parent="."]
-script = ExtResource("6_world_front")
 
 [node name="Lighting" type="Node2D" parent="."]
 script = ExtResource("7_lighting")

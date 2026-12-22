@@ -228,6 +228,12 @@ func _check_entrance_modes(world: Node, number: int) -> void:
 	)
 
 
+## As duas casas na frente de uma entrada.
+func _doorstep(entrance: DungeonEntrance) -> Array[Vector2i]:
+	var cell := ChapterMap.cell_of(entrance.exit_position())
+	return [cell + Vector2i.LEFT, cell]
+
+
 ## Do início, sem item nenhum, há caminho a pé até a frente de cada entrada e
 ## até a pedra.
 func _check_world_reach(world: Node) -> void:
@@ -241,9 +247,7 @@ func _check_world_reach(world: Node) -> void:
 		if entrance == null:
 			lengths.append(-1)
 			continue
-		var cell := ChapterMap.cell_of(entrance.global_position)
-		var targets: Array[Vector2i] = [cell + Vector2i.DOWN, cell + Vector2i(1, 1)]
-		lengths.append(_world_plan(grid, start, targets).size())
+		lengths.append(_world_plan(grid, start, _doorstep(entrance)).size())
 	_check(
 		"mundo: casas a pé do início até cada entrada, 0 a 8: %s" % [lengths],
 		not lengths.has(0) and not lengths.has(-1)
@@ -254,8 +258,7 @@ func _walk_to_entrance(world: Node, number: int) -> bool:
 	var player: Player = world.get("_player")
 	var map: ChapterMap = world.get("map")
 	var entrance := _entrance(world, number)
-	var cell := ChapterMap.cell_of(entrance.global_position)
-	var targets: Array[Vector2i] = [cell + Vector2i.DOWN, cell + Vector2i(1, 1)]
+	var targets := _doorstep(entrance)
 	if _remove_world_enemies:
 		for node: Node in (world.get("_objects") as Node).get_children():
 			if node is Enemy and not (node as Enemy).is_dead():

@@ -1,6 +1,6 @@
 extends Node2D
 ## O mundo de chegada, que liga os capítulos: a baixada do início, com as
-## placas de mensagem no chão e a caverna da dungeon de teste, e o planalto,
+## placas de mensagem no chão e a colina da dungeon de teste, e o planalto,
 ## com a pedra de salvamento e a entrada de cada dungeon. O mapa fica em
 ## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
 ## mapa inteiro, presa às bordas dele. Desde 2026-12-09 o mundo não tem
@@ -21,7 +21,6 @@ const HALF_SCREEN := Vector2(320.0, 180.0)
 const EDGE_TILES := Vector2i(6, 4)
 const SOLID := "#~o"
 const PLAYER_SCENE := preload("res://player/player.tscn")
-const ENTRANCE_SCENE := preload("res://world/overworld/entrance.tscn")
 const SAVE_STONE_SCENE := preload("res://world/overworld/save_stone.tscn")
 const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 
@@ -36,12 +35,12 @@ var _stone_cell := ChapterMap.NO_CELL
 @onready var _walls: StaticBody2D = $Walls
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
-@onready var _front: WorldFront = $WorldFront
+@onready var _scenery: Scenery = $Scenery
 
 
 func _ready() -> void:
 	map = ChapterMap.new(WorldLayout.MAP, {})
-	_front.actors = _objects
+	_scenery.plant(_objects)
 	Progress.practice = false
 	MapWalls.build(map, _walls, SOLID)
 	_build_cells()
@@ -102,9 +101,9 @@ func _add_enemy(path: String, cell: Vector2i) -> void:
 
 
 func _add_entrance(chapter: int, cell: Vector2i) -> void:
-	var entrance := ENTRANCE_SCENE.instantiate() as DungeonEntrance
+	var entrance := DungeonEntrance.new()
 	entrance.chapter = chapter
-	entrance.position = Vector2(cell * ChapterMap.TILE)
+	entrance.position = Vector2(cell + Vector2i.ONE) * ChapterMap.TILE
 	if Progress.is_done(chapter):
 		entrance.mode = DungeonEntrance.Mode.DONE
 	elif Progress.is_open(chapter):

@@ -3,15 +3,14 @@ extends Area2D
 ## Placa de mensagem no chão. Enquanto o personagem está em cima dela, uma
 ## caixa de texto flutua ao lado, e some quando ele sai. Nada para o jogo
 ## (pedido de Marcelo em 2026-11-10: "enquanto ele passa, a mensagem aparece,
-## bem elegante"). A placa pulsa para chamar a atenção.
+## bem elegante"). Um brilho corre pela moldura para chamar a atenção.
 ##
 ## A origem fica no centro da casa. Ela fica na camada dos interruptores,
 ## acima do chão e abaixo dos objetos, e a caixa de texto fica por cima de
 ## tudo. A caixa nunca sai da sala de uma tela em que a placa está. No mundo
 ## de chegada, que não tem salas, room_pixels é o mapa inteiro.
 
-const TEXTURE := preload("res://art/message_plate.res")
-const LIT_TEXTURE := preload("res://art/message_plate_lit.res")
+const SHEET := preload("res://art/message_plate.res")
 const FONT := preload("res://ui/font/giorgino.fnt")
 const FONT_SIZE := 12
 const SIZE := Vector2(26.0, 26.0)
@@ -25,14 +24,12 @@ const GAP := 26.0
 const GAP_ABOVE := 54.0
 ## Ticks para a caixa aparecer ou sumir por inteiro.
 const FADE_TICKS := 10
-## Ticks de um pulso do brilho da placa.
-const PULSE_TICKS := 50
 const ROOM_PIXELS := Vector2(640.0, 320.0)
 const BOX_COLOR := Color("262335")
 const BOX_LIGHT := Color("55526f")
 const INK := Color("1e181e")
 const TEXT_COLOR := Color("f4f1ea")
-const GLOW := Color(1.0, 0.95, 0.66, 1.0)
+const LIGHT := Color("#7a5a24")
 
 var text := ""
 ## Tamanho da sala que prende a caixa de texto, em pixels.
@@ -44,12 +41,9 @@ var _box := Node2D.new()
 
 
 func _ready() -> void:
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	add_child(shape)
+	add_child(BoxShape.make(SIZE))
 	monitorable = false
+	Lighting.add(self, 56.0, LIGHT)
 	_box.z_index = 100
 	_box.z_as_relative = false
 	_box.draw.connect(_draw_box)
@@ -64,7 +58,7 @@ func _physics_process(_delta: float) -> void:
 		if body is Player:
 			_stood = true
 	_shown = clampi(_shown + (1 if _stood else -1), 0, FADE_TICKS)
-	# Só a placa à vista pulsa. As das outras salas, que o jogo mantém
+	# Só a placa à vista brilha. As das outras salas, que o jogo mantém
 	# montadas, não são redesenhadas a cada passo (lag no PC, 2026-11-20).
 	if _stood != was_stood or (not _stood and _on_screen()):
 		queue_redraw()
@@ -79,12 +73,7 @@ func _on_screen() -> bool:
 
 
 func _draw() -> void:
-	draw_texture(LIT_TEXTURE if _stood else TEXTURE, Vector2(-16.0, -16.0))
-	if not _stood:
-		var pulse := 0.5 + 0.5 * sin(Clock.tick * TAU / PULSE_TICKS)
-		var color := GLOW
-		color.a = 0.35 * pulse
-		draw_arc(Vector2.ZERO, 14.0 + pulse * 3.0, 0.0, TAU, 24, color, 1.0)
+	SHEET.draw(self, SHEET.frame(&"lit" if _stood else &"idle", Clock.tick))
 
 
 ## A caixa fica acima da placa, ou abaixo quando a placa está no alto da

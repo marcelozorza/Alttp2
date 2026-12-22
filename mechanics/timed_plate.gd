@@ -6,36 +6,32 @@ extends Area2D
 ## flutuar por cima não a liga. O osso bumerangue que passa por cima dela a
 ## liga também (press), de longe e por cima de buracos (2026-12-05).
 ##
-## Arte de tools/art/gba_mecanismos.py: solta, a gema fica apagada; pisada, o
-## disco afunda, a gema acende e o arco do tempo corre no sulco do mostrador,
-## desenhado aqui por cima do desenho.
+## Solta, a gema fica apagada. Pisada, o disco afunda, a gema acende e as doze
+## marcas do mostrador se apagam uma a uma com o tempo.
 ##
 ## A origem fica no centro da casa, na camada dos interruptores.
 
 signal changed(active: bool)
 
 const SIZE := Vector2(24.0, 24.0)
-const TEXTURE := preload("res://art/timed_plate.res")
-const LIT_TEXTURE := preload("res://art/timed_plate_lit.res")
-## Cor do arco do tempo, o verde mais claro da paleta.
-const ARC_COLOR := Color("dff29a")
+const SHEET := preload("res://art/timed_plate.res")
+const LIGHT := Color("#62ab4a")
+const LIGHT_REACH := 60.0
 
 ## Segundos ligada depois de pisada.
 var hold_time := 4.0
 var active := false
 
 var _press_tick := -100000
+var _light: Lighting.Source
 
 
 func _ready() -> void:
 	add_to_group("timed_plates")
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	add_child(shape)
+	add_child(BoxShape.make(SIZE))
 	monitorable = false
 	collision_mask = Layers.SCENERY
+	_light = Lighting.add(self, 0.0, LIGHT)
 
 
 ## Liga a placa como se alguém pisasse nela agora: o osso bumerangue.
@@ -52,14 +48,15 @@ func _physics_process(_delta: float) -> void:
 	if now_active != active:
 		active = now_active
 		Sfx.play(&"switch_press" if active else &"switch_release")
+		if _light:
+			_light.radius = LIGHT_REACH if active else 0.0
 		changed.emit(active)
+		queue_redraw()
 	if active:
 		queue_redraw()
 
 
 func _draw() -> void:
-	draw_texture(LIT_TEXTURE if active else TEXTURE, Vector2(-16.0, -16.0))
-	if not active:
-		return
-	var left := 1.0 - float(Clock.tick - _press_tick) / GameMath.ticks(hold_time)
-	draw_arc(Vector2.ZERO, 9.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, ARC_COLOR, 3.0)
+	var clip := &"time" if active else &"off"
+	var spent := float(Clock.tick - _press_tick) / GameMath.ticks(hold_time)
+	SHEET.draw(self, SHEET.frame(clip, floori(spent * SHEET.duration(clip))))

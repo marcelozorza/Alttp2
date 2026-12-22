@@ -5,23 +5,17 @@ extends Node2D
 ## não perde o controle (player.gd, on_ice). No ar ou flutuando
 ## (Player.is_floating), o gelo não age.
 ##
-## Arte de tools/art/gba_mecanismos.py: dois ladrilhos de gelo liso em
-## tabuleiro, que emendam em 32 px (o reflexo comprido corre de quina a quina
-## pelas casas de mesma cor), e, onde a casa vizinha não tem gelo, a beirada
-## da placa daquele lado.
+## O gelo liso se repete a cada 4 casas, e onde a casa vizinha não tem gelo
+## entra a beirada de neve daquele lado. Tudo vem de uma textura só.
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
 ## interruptores, acima do chão.
 
 const TEXTURE := preload("res://art/ice_floor.res")
-const ALT_TEXTURE := preload("res://art/ice_floor_alt.res")
-## Beiradas, pela direção da casa vizinha sem gelo.
-const EDGES := {
-	Vector2i.UP: preload("res://art/ice_floor_edge_top.res"),
-	Vector2i.DOWN: preload("res://art/ice_floor_edge_bottom.res"),
-	Vector2i.LEFT: preload("res://art/ice_floor_edge_left.res"),
-	Vector2i.RIGHT: preload("res://art/ice_floor_edge_right.res"),
-}
+## Lado do padrão, em casas. As beiradas ficam na coluna seguinte.
+const PATTERN := 4
+## Linha da beirada de cada lado.
+const EDGES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 
 ## Casas de gelo, as chaves de um dicionário de Vector2i.
 var cells := {}
@@ -35,12 +29,10 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var tile := float(ChapterMap.TILE)
 	for cell: Vector2i in cells:
-		var texture := ALT_TEXTURE if posmod(cell.x + cell.y, 2) == 1 else TEXTURE
-		draw_texture(texture, Vector2(cell) * tile)
+		var from := Vector2i(posmod(cell.x, PATTERN), posmod(cell.y, PATTERN))
+		TileAtlas.stamp(self, TEXTURE, from, cell)
 	for cell: Vector2i in cells:
-		var corner := Vector2(cell) * tile
-		for side: Vector2i in EDGES:
-			if not cells.has(cell + side):
-				draw_texture(EDGES[side], corner)
+		for row: int in EDGES.size():
+			if not cells.has(cell + EDGES[row]):
+				TileAtlas.stamp(self, TEXTURE, Vector2i(PATTERN, row), cell)

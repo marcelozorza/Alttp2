@@ -6,16 +6,21 @@ extends IceBlock
 ## lança-chamas, a combinação da ventarola com a chama pela coleira de fusão
 ## (items/fusion.gd), derrete, com SCORCH_TIME segundos de fogo seguido.
 
-const ETERNAL_FRONT_TEXTURE := preload("res://art/eternal_ice.res")
-const ETERNAL_TOP_TEXTURE := preload("res://art/eternal_ice_top.res")
+const ETERNAL_SHEET := preload("res://art/ice_eternal.res")
 const ETERNAL_MELT_TICKS := 40
 ## Segundos de lança-chamas seguido para derreter.
 const SCORCH_TIME := 1.0
-## Brilho que o gelo ganha enquanto esquenta.
-const GLOW_COLOR := Color(1.0, 0.55, 0.2, 0.0)
+## Clarão que o gelo ganha enquanto esquenta (util/flash.gdshader).
+const GLOW_COLOR := Color("#ff942a")
+const FLASH_MATERIAL := preload("res://util/flash.tres")
 
 var _scorch_ticks := 0
 var _last_scorch_tick := -1000
+
+
+func _ready() -> void:
+	super()
+	material = FLASH_MATERIAL
 
 
 ## Fogo do lança-chamas, uma vez por tick. Conta só o fogo seguido: uma
@@ -28,44 +33,26 @@ func scorch() -> void:
 	_last_scorch_tick = Clock.tick
 	_scorch_ticks += 1
 	if _scorch_ticks >= GameMath.ticks(SCORCH_TIME):
-		cleared = true
-		_clear_tick = Clock.tick
-		Sfx.play(_clear_sound())
+		_clear()
 	queue_redraw()
 
 
+## O brilho cresce enquanto o lança-chamas esquenta o bloco, e sem fogo some.
 func _physics_process(delta: float) -> void:
 	super(delta)
-	# Sem fogo, o brilho some no tick seguinte.
-	if Clock.tick - _last_scorch_tick == 2:
-		queue_redraw()
+	var heat := 0.0
+	if not cleared and Clock.tick - _last_scorch_tick <= 1:
+		heat = float(_scorch_ticks) / GameMath.ticks(SCORCH_TIME)
+	set_instance_shader_parameter(&"flash", Color(GLOW_COLOR, 0.6 * heat))
 
 
 func _opens_with(_kind: Hit.Kind) -> bool:
 	return false
 
 
-func _open_delay() -> int:
-	return ETERNAL_MELT_TICKS
-
-
-func _front_texture() -> Texture2D:
-	return ETERNAL_FRONT_TEXTURE
-
-
-func _top_texture() -> Texture2D:
-	return ETERNAL_TOP_TEXTURE
+func _sheet() -> SpriteSheet:
+	return ETERNAL_SHEET
 
 
 func _melt_ticks() -> int:
 	return ETERNAL_MELT_TICKS
-
-
-## O desenho do gelo, e por cima um brilho laranja que cresce enquanto o
-## lança-chamas esquenta o bloco.
-func _draw() -> void:
-	super()
-	if cleared or Clock.tick - _last_scorch_tick > 1:
-		return
-	var heat := float(_scorch_ticks) / GameMath.ticks(SCORCH_TIME)
-	draw_rect(Rect2(_shake_offset(), size), Color(GLOW_COLOR, 0.35 * heat))

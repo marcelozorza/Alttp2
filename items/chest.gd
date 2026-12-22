@@ -8,10 +8,8 @@ extends StaticBody2D
 
 signal opened(chest: Chest)
 
-const CLOSED_TEXTURE := preload("res://art/chest.res")
-const OPEN_TEXTURE := preload("res://art/chest_open.res")
-## Canto do desenho em relação à origem, no centro da base.
-const TEXTURE_OFFSET := Vector2(-16.0, -30.0)
+const SHEET := preload("res://art/chest.res")
+const LIGHT := Color("#e6a531")
 const SIZE := Vector2(28.0, 20.0)
 ## Ticks em que o item fica flutuando sobre o baú aberto.
 const SHOW_ITEM_TICKS := 60
@@ -27,12 +25,7 @@ var _open_tick := -1000
 
 
 func _ready() -> void:
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
+	add_child(BoxShape.standing(SIZE))
 
 
 ## Começa aberto e vazio, num capítulo já vencido em que o item deste baú
@@ -50,6 +43,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	is_open = true
 	_open_tick = Clock.tick
 	Sfx.play(&"chest_open")
+	Lighting.burst(global_position + Vector2(0.0, -20.0), 110.0, LIGHT, SHOW_ITEM_TICKS)
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player:
 		# O baú passa a mostrar o que de fato deu: a mola forte achada antes da
@@ -67,11 +61,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if not is_open:
-		draw_texture(CLOSED_TEXTURE, TEXTURE_OFFSET)
-		return
-	draw_texture(OPEN_TEXTURE, TEXTURE_OFFSET)
+	GroundShadow.draw(self, Vector2(0.0, -2.0), 36.0)
 	var elapsed := Clock.tick - _open_tick
+	SHEET.draw(self, SHEET.frame(&"open" if is_open else &"closed", elapsed))
+	if not is_open:
+		return
 	if elapsed <= SHOW_ITEM_TICKS:
 		var rise := minf(elapsed, 20.0)
 		ToolIcons.draw(self, item, Vector2(0.0, -SIZE.y - 20.0 - rise), Color.WHITE, 2)
