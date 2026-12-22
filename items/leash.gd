@@ -27,7 +27,13 @@ const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
 const LINE_COLOR := Color("#ec7c9b")
 const LINE_SHADE := Color("#5a1c46")
+const LINE_LIGHT := Color("#ffc0c8")
 const LINE_WIDTH := 2.0
+## Um pixel de arte, para o brilho da costura.
+const STITCH := 1.0 / ArtTexture.DENSITY
+## Pedaços da guia desenhada, e quanto ela cede no meio quando volta solta.
+const LINE_PARTS := 14
+const LINE_SLACK := 7.0
 ## Alcance, em pixels: 7 casas.
 const REACH := 224.0
 ## Ticks da ida até o alcance, 0,25 s. A volta tem a mesma velocidade.
@@ -280,6 +286,21 @@ func _finish() -> void:
 	queue_free()
 
 
+## A guia entre dois pontos de canvas: contorno, fita e o brilho da costura.
+## slack é quanto ela cede no meio, e em 0 ela está esticada.
+static func draw_strap(canvas: CanvasItem, from: Vector2, to: Vector2, slack := 0.0) -> void:
+	var points := PackedVector2Array()
+	for part: int in LINE_PARTS + 1:
+		var t := float(part) / LINE_PARTS
+		var sag := Vector2(0.0, slack * 4.0 * t * (1.0 - t))
+		points.append(ArtTexture.pixel(from.lerp(to, t) + sag))
+	canvas.draw_polyline(points, LINE_SHADE, LINE_WIDTH * 2.0)
+	canvas.draw_polyline(points, LINE_COLOR, LINE_WIDTH)
+	for part: int in range(0, LINE_PARTS, 2):
+		var lift := Vector2(0.0, -STITCH)
+		canvas.draw_line(points[part] + lift, points[part + 1] + lift, LINE_LIGHT, STITCH)
+
+
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
@@ -287,6 +308,5 @@ func _draw() -> void:
 	var tip := ArtTexture.pixel(_tip + Vector2(0.0, -TIP_HEIGHT))
 	if _state != State.PULL:
 		GroundShadow.draw(self, _tip, 14.0)
-	draw_line(hand, tip, LINE_SHADE, LINE_WIDTH * 2.0)
-	draw_line(hand, tip, LINE_COLOR, LINE_WIDTH)
+	draw_strap(self, hand, tip, LINE_SLACK if _state == State.BACK else 0.0)
 	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)

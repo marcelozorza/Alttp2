@@ -160,29 +160,41 @@ def noise(width, height, scale, seed):
     return top * (1 - fy) + low * fy
 
 
-def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4):
+def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=()):
     """Massa de nuvem: bolas (x, y, raio) fundidas numa superfície só, com um
-    pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. Devolve a
-    máscara, a luz de 0 a 1 e a espessura."""
+    pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. bites traz uma
+    mordida (x, y, raio) por bola, que só come o gomo dela. Devolve a máscara,
+    a luz de 0 a 1 e a espessura."""
     x, y = grid(width, height)
     largest = max([b[2] for b in balls] + [1.0])
     grain = noise(width, height, max(3.0, largest * 0.55), seed) + 0.5 * noise(width, height, max(2.0, largest * 0.25), seed + 1)
     edge = np.full((height, width), -1e3)
     total = np.zeros((height, width))
-    for bx, by, r in balls:
+    eaten = np.zeros((height, width), bool)
+    for i, (bx, by, r) in enumerate(balls):
         if r > 0.8:
             d = np.hypot(x - bx, y - by)
+            if bites:
+                ax, ay, a = bites[i]
+                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a, eaten)
             edge = np.maximum(edge, r - d)
             total += np.exp(np.minimum(np.sqrt(np.clip(r * r - d * d, 0, None)), 60) / merge) - 1
     inside = edge + grain * largest * rough
     dome = merge * np.log(total + 1) + grain * largest * rough
-    mask = inside > 0
+    mask = (inside > 0) & ~eaten
     if worn > 0:
         holes = noise(width, height, max(3.0, largest * 0.6), seed + 2) * 0.5 + 0.5
         mask &= holes + np.clip(inside / largest, 0, 1) * 0.6 > worn * 1.25
     gy, gx = np.gradient(dome)
     light = np.clip((0.46 * gx + 0.64 * gy + 0.62) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
     return mask, light, np.clip(inside / largest, 0, 1)
+
+
+def bite(x, y, r, gone, dx, dy):
+    """Mordida que esvazia o gomo (x, y, r) de uma nuvem: entra pelo lado
+    (dx, dy) e, com gone em 1, só sobra um fio do outro lado."""
+    reach = r * (1.6 - 1.42 * gone)
+    return x + dx * reach, y + dy * reach, r * (0.5 + 0.7 * gone)
 
 
 def paint(mask, tone, ramp, rim=None):
@@ -249,9 +261,9 @@ def ring(width, height, radius, thick, color, flat=1.0, dashes=0, turn=0.0, fill
     return out
 
 
-def pool(width, height, balls, seed, ramp, depth=9.0, rough=0.10, low=0.12, high=0.92, rim=0, shine=None):
-    """Poça chata no chão: bolas fundidas numa mancha só, com a borda abaulada.
-    rim é o tom da beirada na rampa, e shine, a cor do reflexo no alto."""
+def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
+    """Poça grossa no chão: bolas fundidas numa mancha só, com a borda abaulada.
+    shine é a cor do reflexo no alto."""
     x, y = grid(width, height)
     largest = max(b[2] for b in balls)
     edge = np.full((height, width), -1e3)
@@ -266,10 +278,9 @@ def pool(width, height, balls, seed, ramp, depth=9.0, rough=0.10, low=0.12, high
     gy, gx = np.gradient(dome)
     light = np.clip((0.50 * gx + 0.62 * gy + 0.56) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
     out = paint(mask, low + (high - low) * light, ramp)
-    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][rim])
-    if shine:
-        spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
-        out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
+    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][0])
+    spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
+    out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
     return out
 
 

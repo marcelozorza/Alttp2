@@ -251,6 +251,11 @@ func room_at(screen: Vector2i) -> Rect2i:
 	return rooms.room_at(screen)
 
 
+## Visual da sala de uma casa.
+func theme_of(cell: Vector2i) -> DungeonTheme:
+	return _map_view.theme_of(cell)
+
+
 func player() -> Player:
 	return _player
 
@@ -394,7 +399,7 @@ func _add_boss(path: String, cell: Vector2i) -> void:
 	var room := rooms.of_cell(cell)
 	boss.position = _cell_center(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
-	boss.defeated.connect(_on_boss_defeated.bind(room))
+	boss.defeated.connect(_on_boss_defeated.bind(boss, room))
 	_objects.add_child(boss)
 	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
 	boss.collision_mask |= Layers.HOLE
@@ -438,7 +443,9 @@ func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void
 		push_error("Leva com inimigo sem legenda: %s." % character)
 		return
 	var cell := ChapterMap.cell_of(point)
-	_add_enemy(MapLegend.ENEMIES[character], cell).set_active(true)
+	var enemy := _add_enemy(MapLegend.ENEMIES[character], cell)
+	enemy.set_active(true)
+	enemy.appear()
 
 
 func _add_chest(location: String, cell: Vector2i) -> void:
@@ -516,9 +523,9 @@ func _clear_floor_effects() -> void:
 
 
 ## A música some com o chefe, e o silêncio dura até a relíquia.
-func _on_boss_defeated(room: Rect2i) -> void:
+func _on_boss_defeated(boss: Boss, room: Rect2i) -> void:
 	Music.stop(BOSS_FADE_TIME)
-	_spawn_relic.call_deferred(room)
+	_spawn_relic.call_deferred(room, boss.global_position)
 
 
 ## Sorteia um ossinho onde o inimigo caiu, sempre quando a vida está baixa. O
@@ -552,9 +559,11 @@ func _bone_sure_health() -> int:
 	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
-func _spawn_relic(room: Rect2i) -> void:
+## A relíquia salta de onde o chefe caiu até o meio da sala.
+func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 	var relic := RELIC_SCENE.instantiate() as Relic
 	relic.position = rooms.pixels(room).get_center()
+	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)
 	_objects.add_child(relic)
 

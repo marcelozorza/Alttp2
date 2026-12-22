@@ -240,7 +240,7 @@ func _find_perches() -> void:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell := Vector2i(x, y)
-			if seen.has(cell) or not _is_firm(map, cell):
+			if seen.has(cell) or not map.is_firm(cell):
 				continue
 			var cells: Array[Vector2i] = [cell]
 			seen[cell] = true
@@ -250,7 +250,7 @@ func _find_perches() -> void:
 					var next: Vector2i = cells[index] + step
 					var inside := next.x >= first.x and next.x <= last.x
 					inside = inside and next.y >= first.y and next.y <= last.y
-					if inside and not seen.has(next) and _is_firm(map, next):
+					if inside and not seen.has(next) and map.is_firm(next):
 						seen[next] = true
 						cells.append(next)
 				index += 1
@@ -266,10 +266,6 @@ func _find_perches() -> void:
 		for cell: Vector2i in cells:
 			_perch_of_cell[cell] = _perches.size()
 		_perches.append((Vector2(best) + Vector2(0.5, 0.5)) * ChapterMap.TILE + Vector2(0.0, 12.0))
-
-
-static func _is_firm(map: ChapterMap, cell: Vector2i) -> bool:
-	return not "#, ".contains(map.tile(cell))
 
 
 static func _middle(cells: Array) -> Vector2:

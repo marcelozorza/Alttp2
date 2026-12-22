@@ -11,7 +11,7 @@ extends Node2D
 ## 2026-11-08).
 const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
 ## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.55)
+const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.7)
 const CHARGED_BLINK_TICKS := 8
 const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
@@ -32,8 +32,11 @@ const DENIED_COLOR := Color(1.0, 1.0, 1.0, 1.0)
 const DENIED_TICKS := 6
 ## Quanto o desenho alcança a posição real por tick depois de cruzar um degrau.
 const CATCH_UP := 3.0
-## Quanto o desenho afunda na queda num buraco, em pixels.
-const FALL_SINK := 10.0
+## Meio do corpo, que fica no lugar enquanto ele encolhe caindo num buraco, e os
+## lados para onde ele vira na queda, um a cada tantos ticks.
+const BODY_MIDDLE := -24.0
+const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]
+const TUMBLE_TICKS := 3
 
 ## Quanto o desenho ainda está fora da posição real, em pixels, depois de
 ## cruzar um degrau.
@@ -63,8 +66,7 @@ func refresh() -> void:
 
 
 ## No ar, o corpo sobe e cresce. O crescimento é por pixel de altura, então o
-## pulo da mola forte cresce mais. Caindo num buraco, ele encolhe e afunda até
-## sumir.
+## pulo da mola forte cresce mais. Caindo num buraco, ele encolhe até sumir.
 func _place() -> void:
 	var height := _player.get_height()
 	lag = move_toward(lag, 0.0, CATCH_UP)
@@ -72,14 +74,20 @@ func _place() -> void:
 	position = Vector2(0.0, lag - height)
 	scale = Vector2.ONE * (1.0 + _player.jump_growth * _grown_height / _player.jump_height)
 	if _player.state == Player.State.FALL:
-		var fallen := float(_player.ticks_in_state()) / Player.FALL_TICKS
-		scale *= maxf(1.0 - fallen, 0.0)
-		position.y += FALL_SINK * fallen
+		scale *= PitFall.size_at(_fallen())
+		position += PitFall.shift(_player.global_position, _fallen(), BODY_MIDDLE)
+
+
+## Quanto da queda num buraco já passou, de 0 a 1.
+func _fallen() -> float:
+	return float(_player.ticks_in_state()) / Player.FALL_TICKS
 
 
 func _flash() -> Color:
 	if _player.is_dead():
 		return DEAD_FLASH
+	if _player.state == Player.State.FALL:
+		return PitFall.shade(_fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
 	if _player.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
@@ -119,6 +127,10 @@ func _show_frame() -> void:
 		clip = &"fallen"
 	elif _player.is_knocked_back():
 		clip = &"hurt"
+	elif _player.state == Player.State.FALL:
+		# Cai rodando, com a cara de susto.
+		clip = &"hurt"
+		toward = TUMBLE[_player.ticks_in_state() / TUMBLE_TICKS % TUMBLE.size()]
 	elif _sword.is_out():
 		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
 		# virado para o próximo. No giro do golpe carregado, o corpo gira com

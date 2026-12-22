@@ -9,14 +9,21 @@ extends StaticBody2D
 signal opened(chest: Chest)
 
 const SHEET := preload("res://art/chest.res")
+const TWINKLE := preload("res://art/twinkle.res")
 const LIGHT := Color("#e6a531")
 const SIZE := Vector2(28.0, 20.0)
-## Ticks em que o item fica flutuando sobre o baú aberto.
-const SHOW_ITEM_TICKS := 60
+## Ticks do golpe até o item chegar ao Giorgino, e os da tampa, da subida e do
+## voo até ele, no fim.
+const SHOW_ITEM_TICKS := 70
+const LID_TICKS := 5
+const RISE_TICKS := 16
+const TAKE_TICKS := 10
 ## O item sai de dentro do baú e para logo acima da tampa, baixo o bastante
 ## para o HUD não o cobrir na fileira do alto de uma sala.
-const ITEM_START := 30.0
-const ITEM_RISE := 18.0
+const ITEM_START := Vector2(0.0, -20.0)
+const ITEM_TOP := Vector2(0.0, -48.0)
+## Meio do corpo do Giorgino, a partir dos pés, onde o item termina.
+const PLAYER_CHEST := Vector2(0.0, -16.0)
 
 ## Nome do local na lógica do capítulo.
 @export var location_id := ""
@@ -54,22 +61,49 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 		# mola é a mola.
 		item = Item.progressive(player.tool_bits(), item)
 		player.give_item(item)
+	var shine := Shine.new()
+	shine.position = ITEM_TOP
+	shine.lasts = SHOW_ITEM_TICKS - TAKE_TICKS
+	add_child(shine)
 	opened.emit(self)
 	queue_redraw()
 
 
 ## Redesenha enquanto o item aparece e mais uma vez depois, para apagá-lo.
 func _physics_process(_delta: float) -> void:
-	if is_open and Clock.tick - _open_tick <= SHOW_ITEM_TICKS + 1:
-		queue_redraw()
+	var elapsed := Clock.tick - _open_tick
+	if not is_open or elapsed > SHOW_ITEM_TICKS + 1:
+		return
+	queue_redraw()
+	if elapsed == SHOW_ITEM_TICKS:
+		OneShot.spawn(self, TWINKLE, &"pop", global_position + _player_chest())
 
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2(0.0, -2.0), 36.0)
 	var elapsed := Clock.tick - _open_tick
-	SHEET.draw(self, SHEET.frame(&"open" if is_open else &"closed", elapsed))
-	if not is_open:
-		return
-	if elapsed <= SHOW_ITEM_TICKS:
-		var above := Vector2(0.0, -ITEM_START - minf(elapsed, ITEM_RISE))
-		ToolIcons.draw(self, item, above, Color.WHITE, ToolIcons.LARGE)
+	var clip := &"closed"
+	if is_open:
+		clip = &"open" if elapsed < SHOW_ITEM_TICKS else &"empty"
+	SHEET.draw(self, SHEET.frame(clip, elapsed))
+	if is_open and elapsed >= LID_TICKS and elapsed < SHOW_ITEM_TICKS:
+		ToolIcons.draw(self, item, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
+
+
+## Lugar do item: salta de dentro do baú, passa um pouco do ponto e volta,
+## espera no alto e voa para o Giorgino.
+func _item_place(elapsed: int) -> Vector2:
+	var rise := minf(float(elapsed - LID_TICKS) / RISE_TICKS, 1.0)
+	var place: Vector2 = Tween.interpolate_value(
+		ITEM_START, ITEM_TOP - ITEM_START, rise, 1.0, Tween.TRANS_BACK, Tween.EASE_OUT
+	)
+	var left := SHOW_ITEM_TICKS - elapsed
+	if left < TAKE_TICKS:
+		var flown := 1.0 - float(left) / TAKE_TICKS
+		place = place.lerp(_player_chest(), flown * flown)
+	return place
+
+
+func _player_chest() -> Vector2:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	return player.global_position - global_position + PLAYER_CHEST if player else ITEM_TOP

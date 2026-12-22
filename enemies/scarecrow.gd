@@ -17,7 +17,11 @@ extends Boss
 ## pula com a mola, e a investida em linha reta. O anel é desenhado em duas
 ## metades, a de trás atrás do corpo e a da frente por cima.
 
-const FLAME := preload("res://art/flame.res")
+const FIRE := preload("res://art/fire_patch.res")
+const SMOKE := preload("res://art/smoke.res")
+## Fogueiras do anel, da maior para a menor. O sopro baixa cada uma para a
+## seguinte.
+const FIRES: Array[StringName] = [&"big", &"mid", &"small"]
 const LIGHT_COLOR := Color(1.0, 0.56, 0.22)
 const LIGHT_REACH := 170.0
 ## Raios do anel em volta dos pés, em pixels: a elipse do chão em
@@ -40,6 +44,8 @@ var _blow_ticks := 0
 var _last_blow_tick := -1000
 var _relight_tick := -1000
 var _cycle_taken := 0
+## Lugar de cada fogueira do anel, do fundo para a frente.
+var _fires: Array[Vector2] = []
 var _light: Lighting.Source
 var _back := Node2D.new()
 var _front := Node2D.new()
@@ -47,6 +53,10 @@ var _front := Node2D.new()
 
 func _ready() -> void:
 	super()
+	for index: int in RING_FLAMES:
+		var spot := Vector2.from_angle(TAU * index / RING_FLAMES) * RING_RADIUS
+		_fires.append(ArtTexture.snap(spot))
+	_fires.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
 	_back.draw.connect(_draw_ring.bind(_back, false))
 	add_child(_back)
 	move_child(_back, 0)
@@ -81,6 +91,8 @@ func blow(_direction: Vector2) -> void:
 		_hit_tick = Clock.tick
 		_cycle_taken = 0
 		_blow_ticks = 0
+		for fire: Vector2 in _fires:
+			OneShot.spawn(self, SMOKE, &"rise", global_position + fire)
 		Sfx.play(&"fire_out")
 
 
@@ -162,10 +174,10 @@ func _draw_ring(canvas: Node2D, front: bool) -> void:
 	var height := _ring_height()
 	if height <= 0.0 or _state == State.DEAD:
 		return
-	for index: int in RING_FLAMES:
-		var spot := Vector2.from_angle(TAU * index / RING_FLAMES) * RING_RADIUS
-		if (spot.y > 0.0) == front:
-			var frame := FLAME.frame(&"burn", Clock.tick + index * 11)
-			canvas.draw_set_transform(ArtTexture.snap(spot), 0.0, Vector2(1.0, height))
-			FLAME.draw(canvas, frame)
-	canvas.draw_set_transform(Vector2.ZERO)
+	for index: int in _fires.size():
+		if (_fires[index].y > 0.0) == front:
+			var size := clampi(
+				floori((1.0 - height) * FIRES.size()) + index % 2, 0, FIRES.size() - 1
+			)
+			var frame := FIRE.frame(FIRES[size], Clock.tick + index * 11)
+			FIRE.draw(canvas, frame, _fires[index], index % 3 == 0)

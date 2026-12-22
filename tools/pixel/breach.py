@@ -11,8 +11,8 @@ import heapq
 
 import numpy as np
 
-from . import fx, palette, sdf
-from .ground import T, Rng, even_out, fbm, over, per_label, quantize, relief, voronoi
+from . import blocks, fx, palette, sdf
+from .ground import T, Rng, even_out, fbm, per_label, quantize, relief, voronoi
 from .masonry import CAP, INK, cap_texture, carve, colored, front, masonry, shift, tones
 from .models import debris
 from .themes import THEMES
@@ -272,10 +272,8 @@ def _stones(theme):
 
 
 def seated(image):
-    """Põe a parede no quadro da folha, com o meio da base no pé."""
-    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    h, w = image.shape[:2]
-    return over(canvas, image, (FOOT[1] - h, FOOT[0] - w // 2))
+    """Põe o desenho no quadro da folha, com o meio da base no pé."""
+    return blocks.placed(image, CELL, CELL[1] - FOOT[1])
 
 
 def cracked(theme, w, h, sideways):
@@ -365,8 +363,8 @@ def boards(w, h):
     return image
 
 
-def _placed(image):
-    """Um desenho pequeno no meio do quadro da folha."""
+def centered(image):
+    """Um desenho pequeno com o meio no pé do quadro da folha."""
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     h, w = image.shape[:2]
     canvas[FOOT[1] - h // 2 : FOOT[1] - h // 2 + h, FOOT[0] - w // 2 : FOOT[0] - w // 2 + w] = image
@@ -376,24 +374,26 @@ def _placed(image):
 def piece(shape, ramp, size, seed, turn):
     """Um quadro de um pedaço que gira no ar."""
     cell = int(np.ceil(size * 1.7)) * 2 + 2
-    return _placed(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
+    return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
 
 
 def dust(ramp, seed, t):
     """Poeira da parede: incha depressa, sobe devagar e se abre em furos, cada
     vez mais transparente. t vai de 0 a 1."""
-    size, t = (96, 78), 0.10 + 0.80 * t
+    size, foot, t = (126, 102), (63, 78), 0.10 + 0.80 * t
     swell = 1 - (1 - t) ** 2.4
-    balls = [(48, 50 - 10 * t, 17 * (1 - 0.5 * t))]
+    middle = foot[1] - 10
+    balls = [(foot[0], middle - 10 * t, 17 * (1 - 0.5 * t))]
     for i, (a, b, c, d) in enumerate(fx.scatter(7, seed)):
         angle = (i + a * 0.6) / 7 * 2 * np.pi
         far = (8 + 24 * swell) * (0.55 + 0.5 * b)
         r = 9 * (1 + c) * (0.62 + 0.62 * swell) * (1 - 0.76 * max(0.0, t - 0.45))
-        balls.append((48 + np.cos(angle) * far, 50 + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
+        balls.append((foot[0] + np.cos(angle) * far, middle + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
     mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3, merge=4.5)
     out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
     solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
     out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    canvas[FOOT[1] - 60 : FOOT[1] + 18, FOOT[0] - 48 : FOOT[0] + 48] = out
+    top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
+    canvas[top : top + size[1], left : left + size[0]] = out
     return canvas

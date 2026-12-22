@@ -60,6 +60,14 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+## Cai num buraco (world/hole_field.gd): some sem explodir.
+func fall_into_hole() -> void:
+	remove_from_group("bombs")
+	PitFall.drop(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	Sfx.play(&"fall")
+	queue_free()
+
+
 func _explode() -> void:
 	Sfx.play(&"explosion")
 	for body: PhysicsBody2D in get_collision_exceptions():
@@ -70,10 +78,13 @@ func _explode() -> void:
 	queue_free()
 
 
+func _clip() -> StringName:
+	var remaining := GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
+	if remaining <= GameMath.ticks(WARNING_TIME) and posmod(remaining, 6) < 3:
+		return &"hot"
+	return &"strong" if strong else &"tick"
+
+
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 20.0)
-	var remaining := GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
-	var clip := &"strong" if strong else &"tick"
-	if remaining <= GameMath.ticks(WARNING_TIME) and posmod(remaining, 6) < 3:
-		clip = &"hot"
-	SHEET.draw(self, SHEET.frame(clip, Clock.tick - _spawn_tick))
+	SHEET.draw(self, SHEET.frame(_clip(), Clock.tick - _spawn_tick))

@@ -849,7 +849,8 @@ func _play(chapter_number: int) -> void:
 			if actor is Boss and is_instance_valid(actor):
 				await _beat_boss(actor as Boss)
 		player.health = player.max_health
-	await _frames(30)
+	# A relíquia só se pega depois de saltar do chefe até o meio da sala.
+	await _frames(BossFall.LAST_BLAST + Relic.LEAP_TICKS + 10)
 	var relic: Node = null
 	for node: Node in chapter.get("_objects").get_children():
 		if node is Relic:

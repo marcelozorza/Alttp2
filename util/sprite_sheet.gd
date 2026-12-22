@@ -48,6 +48,11 @@ func frame(clip: StringName, elapsed: int) -> int:
 	return data[0] + (step % count if data[3] else mini(step, count - 1))
 
 
+## Quantos quadros a sequência tem.
+func length(clip: StringName) -> int:
+	return (clips[clip] as PackedInt32Array)[1]
+
+
 ## Ticks que a sequência leva do começo ao fim.
 func duration(clip: StringName) -> int:
 	var data: PackedInt32Array = clips[clip]

@@ -43,6 +43,20 @@ class Still:
         Image.fromarray(snapped(image)).save(SOURCE / f"{self.name}.png")
 
 
+class Ramp(Still):
+    """Uma rampa da paleta em blocos de 3 pixels, para um shader ler."""
+
+    def __init__(self, name, ramp):
+        super().__init__(name, lambda: _strip(ramp))
+
+
+def _strip(ramp):
+    colors = np.array(palette.ramp(ramp), np.uint8)
+    out = np.full((3, len(colors) * 3, 4), 255, np.uint8)
+    out[..., :3] = np.repeat(colors, 3, axis=0)[None]
+    return out
+
+
 class Sheet:
     """size e foot em pixels de arte. foot é onde o modelo pisa, e drop, quanto
     a origem do nó fica acima disso, porque a base de colisão do personagem é

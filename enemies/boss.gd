@@ -33,12 +33,6 @@ enum State {
 }
 
 const SHOCKWAVE_SCENE := preload("res://enemies/shockwave.tscn")
-## Nuvens a mais quando o chefe é vencido: o desvio de cada uma, em pixels, a
-## partir do centro do desenho, e os ticks entre uma e outra.
-const DEATH_PUFF_SHIFTS: Array[Vector2] = [
-	Vector2(-18.0, -8.0), Vector2(16.0, 6.0), Vector2(-6.0, 14.0), Vector2(12.0, -14.0)
-]
-const DEATH_PUFF_TICKS := 6
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
@@ -153,6 +147,8 @@ func set_active(active: bool) -> void:
 	visible = running
 	process_mode = Node.PROCESS_MODE_INHERIT if running else Node.PROCESS_MODE_DISABLED
 	_base.set_deferred("disabled", not running)
+	if running:
+		Shockwave.prepare(self)
 
 
 ## Com a casca, só o fogo tem efeito, e ele quebra a casca. Sem a casca, cada
@@ -278,13 +274,9 @@ func _to_player() -> Vector2:
 func _slam() -> void:
 	Sfx.play(&"boss_slam")
 	var wave := SHOCKWAVE_SCENE.instantiate() as Shockwave
-	wave.tall = tall_waves
 	var layer := get_tree().get_first_node_in_group("floor_effects")
-	if layer:
-		layer.add_child(wave)
-	else:
-		get_parent().add_child(wave)
-	wave.global_position = global_position
+	(layer if layer else get_parent()).add_child(wave)
+	wave.start(global_position, tall_waves)
 
 
 ## Durante a investida, procura o personagem numa área um pouco maior que a
@@ -319,10 +311,8 @@ func _die() -> void:
 	_defeated = true
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
-	# O chefe some na hora, e uma sequência de nuvens estoura no lugar dele.
-	DeathPuff.spawn(_art)
-	for index: int in DEATH_PUFF_SHIFTS.size():
-		DeathPuff.spawn(_art, (index + 1) * DEATH_PUFF_TICKS, DEATH_PUFF_SHIFTS[index])
+	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
+	BossFall.spawn(_art)
 	visible = false
 	_base.set_deferred("disabled", true)
 	defeated.emit()

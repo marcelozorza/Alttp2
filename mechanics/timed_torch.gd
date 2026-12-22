@@ -16,6 +16,7 @@ signal changed
 const SIZE := Vector2(20.0, 14.0)
 const SHEET := preload("res://art/brazier.res")
 const FLAME := preload("res://art/brazier_flame.res")
+const SMOKE := preload("res://art/smoke.res")
 ## Sequências da chama, da maior à menor.
 const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
 ## Altura, a partir da origem, das brasas, onde nasce a chama.
@@ -58,6 +59,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 	if not held and Clock.tick - _lit_tick >= GameMath.ticks(burn_time):
 		lit = false
+		OneShot.spawn(self, SMOKE, &"rise", global_position + FLAME_BASE)
 		Sfx.play(&"ice_melt")
 		changed.emit()
 

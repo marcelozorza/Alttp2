@@ -74,7 +74,7 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 const NO_HOLD := -1
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
-const FALL_TICKS := 24
+const FALL_TICKS := PitFall.TICKS
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -314,7 +314,8 @@ func _physics_process(delta: float) -> void:
 	_update_height(delta)
 	_art.refresh()
 	var flicker := Clock.tick < _invincible_until_tick and Clock.tick % 6 < 3
-	modulate.a = 0.3 if flicker else 1.0
+	# Só o corpo pisca. O sopro e o fogo que saem dele, não.
+	_art.modulate.a = 0.3 if flicker else 1.0
 	queue_redraw()
 
 
