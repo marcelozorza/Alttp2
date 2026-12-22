@@ -54,11 +54,10 @@ signal died
 
 enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
-## Tons sobre o desenho do Giorgino sem vida e arremessado. Acima de 1, o tom
-## clareia. A corrida não tem tom: o desenho inclinado e os passos rápidos
-## bastam (pedido de Marcelo em 2026-11-08).
-const DEAD_TINT := Color(0.55, 0.5, 0.6, 1.0)
-const KNOCKBACK_TINT := Color(1.8, 1.8, 1.8, 1.0)
+## Clarão sobre o desenho do Giorgino sem vida (util/flash.gdshader). A
+## corrida não tem tom: o desenho inclinado e os passos rápidos bastam
+## (pedido de Marcelo em 2026-11-08).
+const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
 ## Clarão leve em volta dele, para nunca sumir no escuro.
 const LIGHT_REACH := 110.0
 const LIGHT_COLOR := Color(0.34, 0.32, 0.36)
@@ -98,7 +97,7 @@ const SHADOW_WIDTH := 34.0
 ## Centro da sombra, na altura dos pés do desenho.
 const SHADOW_CENTER := Vector2(0.0, 7.0)
 ## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_TINT := Color(1.7, 1.7, 1.3, 1.0)
+const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.55)
 const CHARGED_BLINK_TICKS := 8
 ## Tick de um aperto que não está valendo.
 const NO_HOLD := -1
@@ -1008,21 +1007,12 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## O desenho do Giorgino segue a frente, e um tom sobre ele indica o dano e a
-## morte. Com a espada travada, uma barra acima da cabeça encolhe até a trava
-## acabar.
+## O desenho do Giorgino segue a frente, e um clarão sobre ele indica o golpe
+## recebido e o golpe carregado. Com a espada travada, uma barra acima da
+## cabeça encolhe até a trava acabar.
 func _update_visuals() -> void:
-	var tint := Color.WHITE
-	match _state:
-		State.DEAD:
-			tint = DEAD_TINT
-		State.KNOCKBACK:
-			tint = KNOCKBACK_TINT
-		_:
-			if is_charged() and posmod(Clock.tick, CHARGED_BLINK_TICKS) < CHARGED_BLINK_TICKS / 2:
-				tint = CHARGED_TINT
 	_update_art()
-	_art.modulate = tint
+	_art.set_instance_shader_parameter(&"flash", _flash())
 	var invincible := Clock.tick < _invincible_until_tick
 	var flicker := posmod(Clock.tick, 6) < 3
 	modulate.a = 0.3 if invincible and flicker else 1.0
@@ -1043,9 +1033,34 @@ func _update_visuals() -> void:
 	_sweat.texture = SWEAT_FRAMES[posmod(floori(float(Clock.tick) / SWEAT_TICKS), 2)]
 
 
+func _flash() -> Color:
+	if _state == State.DEAD:
+		return DEAD_FLASH
+	if _state == State.KNOCKBACK and _ticks_in_state() < Hit.FLASH_TICKS:
+		return Hit.HURT_FLASH
+	if is_charged() and posmod(Clock.tick, CHARGED_BLINK_TICKS) < CHARGED_BLINK_TICKS / 2:
+		return CHARGED_FLASH
+	return Hit.NO_FLASH
+
+
+## Sequência da ferramenta em uso, ou vazia: planando, soprando, com a guia
+## fora ou batendo as orelhas.
+func _tool_clip() -> StringName:
+	if Fusion.is_gliding(self):
+		return &"glide"
+	if Fusion.holds(self) or HandFan.holds(self):
+		return &"blow"
+	if Leash.is_out(self):
+		return &"reach"
+	if _is_flying():
+		return &"flap"
+	return &""
+
+
 ## Escolhe o quadro pela postura e pela frente: sem vida, deitado, no golpe, o
-## braço estendido com a espada, e no resto, no ar, correndo, andando ou
-## parado. Parado, ele respira e pisca de vez em quando.
+## braço estendido com a espada, com uma ferramenta, a pose dela, e no resto,
+## no ar, correndo, andando ou parado. Parado, ele respira e pisca de vez em
+## quando.
 func _update_art() -> void:
 	var running := _state == State.RUN
 	var moving := (_state == State.WALK or running) and velocity.length() > 2.0
@@ -1054,8 +1069,11 @@ func _update_art() -> void:
 	var toward := facing
 	var clip := &"idle"
 	var elapsed := Clock.tick
+	var tool_clip := _tool_clip()
 	if _is_down():
 		clip = &"fallen"
+	elif _state == State.KNOCKBACK:
+		clip = &"hurt"
 	elif _sword.is_out():
 		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
 		# virado para o próximo. No giro do golpe carregado, o corpo gira com
@@ -1064,6 +1082,12 @@ func _update_art() -> void:
 		clip = &"swing"
 		toward = _sword.body_direction()
 		elapsed = _sword.swing_tick()
+	elif not tool_clip.is_empty():
+		clip = tool_clip
+		if clip == &"flap":
+			# As orelhas batem no ritmo do botão, e não no do relógio.
+			var beat := _ears.beat_progress() * sheet.duration(&"flap_down")
+			elapsed = mini(int(beat), sheet.duration(&"flap_down") - 1)
 	elif is_airborne() or is_floating():
 		clip = &"jump"
 	elif running:

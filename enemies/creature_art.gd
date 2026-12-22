@@ -66,11 +66,11 @@ func _ready() -> void:
 
 
 ## Mostra o quadro da sequência depois de tantos ticks dela. Sem a sequência
-## na folha, vale a de andar, parada.
+## na folha, vale a de andar ou a primeira, parada.
 func play(clip: StringName, look: Vector2, elapsed: int) -> void:
 	var name := sheet.clip_for(clip, look)
 	if not sheet.clips.has(name):
-		name = sheet.clip_for(&"walk", look)
+		name = _resting_clip(look)
 		elapsed = 0
 	_clip = name
 	_index = sheet.frame(name, elapsed)
@@ -109,6 +109,15 @@ func copy_to(sprite: Sprite2D) -> void:
 	sheet.apply(sprite, _index, _flipped)
 
 
+func _resting_clip(look: Vector2) -> StringName:
+	var walk := sheet.clip_for(&"walk", look)
+	return (
+		walk
+		if sheet.clips.has(walk)
+		else sheet.clip_for((sheet.clips.keys()[0] as String).get_slice("_", 0), look)
+	)
+
+
 func _update_top() -> void:
 	var goal := bounds().position.y - lift - BAR_GAP - BAR_HEIGHT
 	_bar_top = move_toward(_bar_top, goal, BAR_SPEED) if _placed else goal
@@ -122,7 +131,7 @@ func _update_top() -> void:
 func _draw() -> void:
 	var width := shadow_width
 	if width <= 0.0:
-		width = sheet.clip_bounds(sheet.clip_for(&"walk", Vector2.DOWN)).size.x * 0.86
+		width = sheet.clip_bounds(_resting_clip(Vector2.DOWN)).size.x * 0.86
 	GroundShadow.draw(self, Vector2.ZERO, width)
 
 

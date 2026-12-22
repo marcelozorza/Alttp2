@@ -226,10 +226,10 @@ func _check_bomb() -> void:
 	await _frames(2)
 	var start := Clock.tick
 	await _throw()
-	while bomb.is_in_group("bombs") and Clock.tick - start < 80:
+	while is_instance_valid(bomb) and Clock.tick - start < 80:
 		await get_tree().physics_frame
 	print("  bomba: explode %d ticks depois do lance" % (Clock.tick - start))
-	_expect("bomba: o osso em chamas acende o pavio", not bomb.is_in_group("bombs"))
+	_expect("bomba: o osso em chamas acende o pavio", not is_instance_valid(bomb))
 	await _wait_return()
 
 

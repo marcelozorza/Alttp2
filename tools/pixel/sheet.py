@@ -36,7 +36,7 @@ class Sheet:
     a origem do nó fica acima disso, porque a base de colisão do personagem é
     centrada nele."""
 
-    def __init__(self, name, size, foot=None, drop=0, side=90.0, **options):
+    def __init__(self, name, size, foot=None, drop=0, side=90.0, loose=False, **options):
         _check(name, *size)
         self.name = name
         self.size = size
@@ -47,6 +47,8 @@ class Sheet:
         self.yaws = dict(YAWS, side=side)
         self.frames = []
         self.clips = {}
+        # Fogo e fumaça podem encostar na borda do quadro sem parecer cortados.
+        self.loose = loose
         self.options = options
 
     def clip(self, name, draws, ticks=6, loop=True):
@@ -85,7 +87,7 @@ class Sheet:
             y, x = divmod(i, columns)
             sheet[y * h : (y + 1) * h, x * w : (x + 1) * w] = image
             ys, xs = np.nonzero(image[..., 3])
-            if len(ys) and (xs.min() == 0 or ys.min() == 0 or xs.max() == w - 1 or ys.max() == h - 1):
+            if not self.loose and len(ys) and (xs.min() == 0 or ys.min() == 0 or xs.max() == w - 1 or ys.max() == h - 1):
                 print(f"  aviso: {self.name} quadro {i} encosta na borda")
             box = [0, 0, 0, 0] if not len(ys) else [xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()]
             painted.append([int(v) for v in box])

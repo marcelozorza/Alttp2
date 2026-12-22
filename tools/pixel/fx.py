@@ -247,3 +247,55 @@ def ring(width, height, radius, thick, color, flat=1.0, dashes=0, turn=0.0, fill
     out = blank(width, height)
     out[mask] = (*palette.rgb(color), alpha)
     return out
+
+
+def pool(width, height, balls, seed, ramp, depth=9.0, rough=0.10, low=0.12, high=0.92, rim=0, shine=None):
+    """Poça chata no chão: bolas fundidas numa mancha só, com a borda abaulada.
+    rim é o tom da beirada na rampa, e shine, a cor do reflexo no alto."""
+    x, y = grid(width, height)
+    largest = max(b[2] for b in balls)
+    edge = np.full((height, width), -1e3)
+    for bx, by, r in balls:
+        d = r - np.hypot(x - bx, y - by)
+        k = largest * 0.35
+        h = np.clip(k - np.abs(edge - d), 0, None) / k
+        edge = np.maximum(edge, d) + h * h * k * 0.25
+    edge = edge + noise(width, height, max(4.0, largest * 0.45), seed) * largest * rough
+    mask = edge > 0
+    dome = depth * (1 - (1 - np.clip(edge / depth, 0, 1)) ** 2) + noise(width, height, max(4.0, largest * 0.4), seed + 1) * 0.8
+    gy, gx = np.gradient(dome)
+    light = np.clip((0.50 * gx + 0.62 * gy + 0.56) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
+    out = paint(mask, low + (high - low) * light, ramp)
+    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][rim])
+    if shine:
+        spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
+        out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
+    return out
+
+
+def square_aim(side, t, edge, fill, dash=12.0, corner=12.0):
+    """Aviso de área no chão: moldura tracejada que corre, e um quadrado que
+    cresce do centro até tomar a área no fim da contagem."""
+    x, y = grid(side, side)
+    dx, dy = np.abs(x - side / 2), np.abs(y - side / 2)
+
+    def box(half):
+        r = min(corner, half)
+        qx, qy = dx - half + r, dy - half + r
+        return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+
+    out = blank(side, side)
+    half = side / 2 - 1.0
+    out[box(half) < 0] = (*palette.rgb(fill), 52)
+    grown = half * t
+    if grown > 2:
+        out[box(grown) < 0] = (*palette.rgb(fill), 118)
+        out[np.abs(box(grown - 1)) < 1] = (*palette.rgb(edge), 190)
+    # Distância percorrida na moldura, no sentido do relógio.
+    top = dx * 0 + np.where(dy >= dx, np.where(y < side / 2, x, side * 3 - x), np.where(x > side / 2, side + y, side * 4 - y))
+    dashes = max(1, round(side * 4 / dash / 2))
+    phase = (top / (side * 4) * dashes - t * 3) % 1.0
+    ring = np.abs(box(half - 1.5))
+    out[(ring < 2.5) & (phase < 0.68)] = (*palette.rgb(palette.INK), 255)
+    out[(ring < 1.2) & (phase > 0.06) & (phase < 0.62)] = (*palette.rgb(edge), 255)
+    return out

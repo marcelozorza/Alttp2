@@ -10,7 +10,9 @@ var _born_tick := 0
 
 ## Toca o efeito num ponto do mundo, na camada dos efeitos do chão, que some
 ## ao trocar de sala. above o põe por cima dos personagens.
-static func spawn(near: Node, sheet: SpriteSheet, clip: StringName, at: Vector2, above := true) -> void:
+static func spawn(
+	near: Node, sheet: SpriteSheet, clip: StringName, at: Vector2, above := true
+) -> void:
 	var effect := OneShot.new()
 	effect._sheet = sheet
 	effect._clip = clip

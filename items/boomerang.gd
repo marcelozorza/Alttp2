@@ -23,21 +23,11 @@ extends Node2D
 ##
 ## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo.
 
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/boomerang_1.res"), preload("res://art/boomerang_2.res")
-]
-const FIRE_FRAMES: Array[Texture2D] = [
-	preload("res://art/boomerang_fire_1.res"), preload("res://art/boomerang_fire_2.res")
-]
-const FLAME_FRAMES: Array[Texture2D] = [
-	preload("res://art/flame_1.res"), preload("res://art/flame_2.res")
-]
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+const SHEET := preload("res://art/boomerang.res")
+const LIGHT := Color("#ff942a")
+const LIGHT_RADIUS := 80.0
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
-## Ticks de cada passo do giro. São oito passos: os dois desenhos, cada um em
-## quatro voltas de 90 graus.
-const SPIN_TICKS := 2
 ## Lado da área que toca as coisas, em pixels.
 const TOUCH_SIZE := 12.0
 ## Distância do Giorgino em que o osso volta à mão.
@@ -66,6 +56,7 @@ var _born_tick := 0
 var _touched: Array[Object] = []
 var _carried: Array[BoneDrop] = []
 var _shape := RectangleShape2D.new()
+var _light: Lighting.Source
 
 
 ## Joga o osso da posição do Giorgino, na direção da frente. Um de cada vez:
@@ -85,6 +76,7 @@ static func throw_from(player: Player) -> void:
 func _ready() -> void:
 	add_to_group("boomerangs")
 	_shape.size = Vector2(TOUCH_SIZE, TOUCH_SIZE)
+	_light = Lighting.add(self, 0.0, LIGHT, 0.2)
 	_born_tick = Clock.tick
 
 
@@ -171,6 +163,8 @@ func _touch_torch(torch: TimedTorch) -> void:
 	if torch.lit:
 		if not burning:
 			burning = true
+			if _light:
+				_light.radius = LIGHT_RADIUS
 			Sfx.play(&"fire_hit")
 	elif burning:
 		torch.take_hit(0, direction, Hit.Kind.FIRE)
@@ -208,14 +202,6 @@ func _catch() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2(-5.0, -2.0), Vector2(10.0, 4.0)), SHADOW_COLOR)
-	var spin := posmod(floori(float(Clock.tick) / SPIN_TICKS), 8)
-	var texture: Texture2D = (FIRE_FRAMES if burning else FRAMES)[spin % 2]
-	var center := Vector2(0.0, -DRAW_HEIGHT)
-	draw_set_transform(center, (spin / 2) * PI / 2.0)
-	draw_texture(texture, (-texture.get_size() / 2.0).floor())
-	draw_set_transform(Vector2.ZERO)
-	if burning:
-		var flame: Texture2D = FLAME_FRAMES[posmod(floori(Clock.tick / 6.0), 2)]
-		var size := flame.get_size()
-		draw_texture(flame, center - Vector2(floorf(size.x / 2.0), size.y + 4.0))
+	GroundShadow.draw(self, Vector2.ZERO, 16.0)
+	var index := SHEET.frame(&"burn" if burning else &"spin", Clock.tick - _born_tick)
+	SHEET.draw(self, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)))

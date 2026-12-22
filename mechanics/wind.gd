@@ -12,7 +12,9 @@ const HALF_WIDTH := 30.0
 const PUSH_SPEED := 150.0
 ## Velocidade com que o vento carrega uma bomba.
 const BOMB_SPEED := 170.0
-const COLOR := Color(0.85, 0.95, 1.0, 0.7)
+const GUST := preload("res://art/gust.res")
+const GUST_SPACING := 60.0
+const GUST_SPEED := 5.0
 
 
 ## Diz se o ponto está na faixa que sai de origin na direção dada.
@@ -33,13 +35,13 @@ static func push(tree: SceneTree, origin: Vector2, direction: Vector2, delta: fl
 			bomb.velocity = direction * BOMB_SPEED
 
 
-## Riscos de vento correndo pela faixa, a partir da origem do nó.
+## Rajadas correndo pela faixa, a partir da origem do nó.
 static func draw(canvas: CanvasItem, direction: Vector2) -> void:
-	var side := direction.orthogonal()
-	var phase := float(posmod(Clock.tick * 6, 48))
-	for lane: float in [-18.0, 0.0, 18.0]:
-		var start := 20.0 + phase
-		while start < REACH:
-			var from := direction * start + side * lane + Vector2(0.0, -10.0)
-			canvas.draw_line(from, from + direction * 16.0, COLOR, 2.0)
-			start += 48.0
+	canvas.draw_set_transform(Vector2(0.0, -10.0), direction.angle())
+	for lane: int in [-1, 1, 0]:
+		var along := fmod(Clock.tick * GUST_SPEED + lane * 20.0 + 20.0, GUST_SPACING) + 40.0
+		while along < REACH - GUST.cell.x / 4.0:
+			var index := GUST.frame(&"blow", Clock.tick + lane * 5)
+			GUST.draw(canvas, index, ArtTexture.pixel(Vector2(along, lane * 18.0)))
+			along += GUST_SPACING
+	canvas.draw_set_transform(Vector2.ZERO)

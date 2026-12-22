@@ -522,3 +522,47 @@ def armadillo(clip, t):
             eyes(m, 4.0, 2.6, 4.4, mood, ARMADILLO_EYE, spread=0.5, depth=6)
     m.pop()
     return m
+
+
+# ------------------------------------------------------------------ bolha de lava
+
+LAVA = Material("fire", gloss=0.4, shift=-0.02, contrast=0.9)
+CRUST = Material("brown", shift=-0.16)
+FLAMES = [Material("fire", glow=g) for g in (0.42, 0.62, 0.86)]
+
+
+def lava(clip, t):
+    """Bolha de lava com casca de pedra e a cabeça em chamas."""
+    turn = t * TAU
+    wave = math.sin(turn)
+    m = figure(1.0)
+    squash, lean, mood = 1.0 + wave * 0.04, 0.0, "angry"
+    if clip == "walk":
+        squash, lean = 1.0 + math.sin(turn * 2) * 0.10, 8.0 + wave * 4.0
+    elif clip == "hit":
+        squash, lean, mood = 0.82, -16.0, "hurt"
+    wide = 1.0 / math.sqrt(squash)
+    m.ball((0, 2.4, 0), (15.4 * wide, 3.4, 13.0 * wide), LAVA)
+    for i in range(5):
+        a = i / 5 * TAU + 0.4
+        m.ball((math.cos(a) * 13.0 * wide, 1.6, math.sin(a) * 10.6), (4.4 + math.sin(turn + i * 2), 2.4, 4.0), LAVA, blend=3)
+    with m.push((0, 2, 0), (lean, 0, wave * 3.0)):
+        m.ball((0, 10.0 * squash, 0), (12.6 * wide, 12.0 * squash, 11.4 * wide), LAVA, blend=5)
+        # Placas de casca em volta e atrás, com a lava aparecendo entre elas.
+        for angle, y, size in ((150, 14, 5.4), (205, 9, 5.6), (264, 14, 4.8), (96, 9, 4.8)):
+            a = math.radians(angle)
+            m.ball((math.sin(a) * 10.4 * wide, y * squash, math.cos(a) * 9.4 * wide), (size, size * 0.8, size), CRUST)
+        m.ball((0, 19.6 * squash, -1.4), (8.6 * wide, 4.0, 7.8 * wide), CRUST)
+        # Cabelo de fogo.
+        for i, (x, z, h) in enumerate(((0, 0, 17), (-5, -1, 11), (5, -1, 12), (-2.4, 3, 10), (3, -4, 11))):
+            sway = math.sin(turn + i * 1.9) * 2.6 - lean * 0.12
+            top = 20.0 * squash + h * (0.86 + 0.14 * math.sin(turn * 2 + i))
+            hot = FLAMES[i % 2]
+            m.limb((x, 19.0 * squash, z), (x * 1.2 + sway * 0.4, (19.0 * squash + top) / 2, z), 4.0, 3.2, hot, blend=1.5)
+            m.limb((x * 1.2 + sway * 0.4, (19.0 * squash + top) / 2, z), (x * 0.9 + sway * 1.3, top, z - 1), 3.2, 0.7, hot, blend=1.5)
+        m.limb((0, 19.0 * squash, 4), (math.sin(turn + 1) * 1.2, 27.0 * squash, 4), 3.0, 0.7, FLAMES[2])
+        eyes(m, 5.2, 12.4 * squash, 10.8 * wide, mood, spread=0.25)
+        mouth = [".kkk.", "krrrk", ".kkk."] if mood == "hurt" else ["kkkkkkk", "kwkwkwk", ".kkkkk."]
+        m.stamp((0, 6.4 * squash, 11.6 * wide), mouth, {"k": "#120d18", "w": "#fff5b4", "r": "#a92c22"}, depth=7)
+    m.pop()
+    return m

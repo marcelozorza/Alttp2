@@ -19,7 +19,13 @@ var _born_tick := 0
 
 
 static func drop(
-	parent: Node, at: Vector2, look: Texture2D, ticks: int, radius: float, damage: int, jumpable: bool
+	parent: Node,
+	at: Vector2,
+	look: Texture2D,
+	ticks: int,
+	radius: float,
+	damage: int,
+	jumpable: bool
 ) -> FallingHazard:
 	var hazard := FallingHazard.new()
 	hazard._look = look
@@ -47,7 +53,9 @@ func _physics_process(_delta: float) -> void:
 	if player and not (_jumpable and player.is_airborne()):
 		var offset := player.global_position - global_position
 		if offset.length() <= _radius:
-			player.take_hit(_damage, offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN)
+			player.take_hit(
+				_damage, offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
+			)
 	OneShot.spawn(self, BURST, &"burst", global_position)
 	queue_free()
 

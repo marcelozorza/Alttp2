@@ -79,7 +79,7 @@ def legend_actors():
     path = os.path.join(os.path.dirname(__file__), "..", "progression", "map_legend.gd")
     with open(path, encoding="utf-8") as legend:
         text = legend.read()
-    found = re.findall(r'^\t"(.)": (?:preload|\[)', text, re.M)
+    found = re.findall(r'^\t"(.)": (?:"res|\[)', text, re.M)
     found += re.findall(r'^const [A-Z_]+ := "(.)"$', text, re.M)
     return "".join(found)
 

@@ -272,7 +272,9 @@ func _drop_rock() -> void:
 	var player := _player()
 	if player:
 		var at := player.global_position
-		_rocks.append(FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true))
+		_rocks.append(
+			FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
+		)
 
 
 func _die() -> void:

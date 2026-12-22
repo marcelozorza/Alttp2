@@ -22,36 +22,37 @@ const ABYSS := "`"
 ## parede.
 const STAKE := "+"
 
-## Cena de cada inimigo comum.
+## Cena de cada inimigo comum. São caminhos, e não preload, para a dungeon só
+## pôr na memória os desenhos de quem está nela.
 const ENEMIES := {
-	"m": preload("res://enemies/minion.tscn"),
-	"u": preload("res://enemies/ugly.tscn"),
-	"i": preload("res://enemies/ice_slime.tscn"),
-	"w": preload("res://enemies/walrus.tscn"),
-	"s": preload("res://enemies/slinger.tscn"),
-	"x": preload("res://enemies/armadillo.tscn"),
-	"y": preload("res://enemies/bat.tscn"),
-	"z": preload("res://enemies/thorn_plant.tscn"),
-	# Rastro: deixa fogo no chão. Arte provisória.
-	")": preload("res://mechanics/trail.tscn"),
+	"m": "res://enemies/minion.tscn",
+	"u": "res://enemies/ugly.tscn",
+	"i": "res://enemies/ice_slime.tscn",
+	"w": "res://enemies/walrus.tscn",
+	"s": "res://enemies/slinger.tscn",
+	"x": "res://enemies/armadillo.tscn",
+	"y": "res://enemies/bat.tscn",
+	"z": "res://enemies/thorn_plant.tscn",
+	# Rastro: deixa fogo no chão.
+	")": "res://mechanics/trail.tscn",
 }
 
 ## Cena de cada chefe.
 const BOSSES := {
-	"*": preload("res://enemies/boss.tscn"),
-	"&": preload("res://enemies/sentinel.tscn"),
-	"%": preload("res://enemies/elder_guardian.tscn"),
-	"$": preload("res://enemies/colossus.tscn"),
+	"*": "res://enemies/boss.tscn",
+	"&": "res://enemies/sentinel.tscn",
+	"%": "res://enemies/elder_guardian.tscn",
+	"$": "res://enemies/colossus.tscn",
 	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
-	"Ç": preload("res://enemies/guard_dog.tscn"),
+	"Ç": "res://enemies/guard_dog.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
-	"Ψ": preload("res://enemies/scarecrow.tscn"),
+	"Ψ": "res://enemies/scarecrow.tscn",
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).
-	"Ω": preload("res://enemies/gargoyle.tscn"),
+	"Ω": "res://enemies/gargoyle.tscn",
 	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
-	"Ⓣ": preload("res://enemies/drill_mole.tscn"),
+	"Ⓣ": "res://enemies/drill_mole.tscn",
 	# Rei de Ferro, chefe do Castelo final (dungeon 8).
-	"♚": preload("res://enemies/iron_king.tscn"),
+	"♚": "res://enemies/iron_king.tscn",
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada

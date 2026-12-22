@@ -74,7 +74,7 @@ def _clouds():
 
 def _once(name, size, draw, count, ticks, clip=None, foot=None):
     """Folha de uma sequência só, que toca uma vez. draw recebe de 0 a 1."""
-    sheet = Sheet(name, size, foot or (size[0] // 2, size[1] // 2))
+    sheet = Sheet(name, size, foot or (size[0] // 2, size[1] // 2), loose=True)
     return sheet.clip(clip or name, [lambda i=i: draw(i / (count - 1)) for i in range(count)], ticks, loop=False)
 
 
@@ -113,11 +113,13 @@ def _rock_burst(t):
 
 def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     """Clarão branco, bola de fogo que esfria de fora para dentro e fumaça que
-    sobe e se desfaz. O raio do fogo é o do dano, 78 pixels."""
+    sobe e se desfaz. O raio do fogo é o do dano, 78 pixels no
+    quadro de 192."""
     w, h = size
+    k = w / 192
     if t < 0.08:
-        glow = fx.disc(w, h, 66, palette.RAMPS[ramp][3])
-        return fx.over(fx.over(glow, fx.disc(w, h, 60, palette.RAMPS[ramp][5])), fx.disc(w, h, 48, "#ffffff"))
+        glow = fx.disc(w, h, 66 * k, palette.RAMPS[ramp][3])
+        return fx.over(fx.over(glow, fx.disc(w, h, 60 * k, palette.RAMPS[ramp][5])), fx.disc(w, h, 48 * k, "#ffffff"))
     balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
     mask, light, thick = fx.cloud(w, h, balls, seed, rough=0.16, worn=max(0.0, (t - 0.45) / 0.55) ** 1.1)
     grain = fx.noise(w, h, 17, seed + 5)
@@ -127,11 +129,11 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.72 + (light - 0.55) * 0.5, 0, 1), ramp))
     if t < 0.5:
         # Onda de ar que corre à frente do fogo.
-        ring = fx.ring(w, h, 50 + 42 * min(1.0, t * 2.1), 7 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=200)
+        ring = fx.ring(w, h, (50 + 42 * min(1.0, t * 2.1)) * k, 7 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=200)
         out = fx.over(ring, out)
     for a, b, c, _d in fx.scatter(20, seed + 1):
         if t < 0.4 + 0.6 * c:
-            far = 30 + 64 * (1 - (1 - t) ** 2) * (0.6 + 0.4 * b)
+            far = (30 + 64 * (1 - (1 - t) ** 2) * (0.6 + 0.4 * b)) * k
             spot = (w / 2 + math.cos(a * math.tau) * far, h / 2 + math.sin(a * math.tau) * far * 0.9 + 20 * t * t)
             out = fx.spark(out, *spot, 1 if t > 0.45 else 2, palette.RAMPS[ramp][4])
     return out
@@ -197,6 +199,8 @@ def items():
         _once("death_puff", (96, 96), _death_puff, 9, 3, "puff"),
         _once("rock_burst", (84, 72), _rock_burst, 7, 3, "burst", (42, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
+        _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
+        _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=33), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).clip("spin", [lambda i=i: _star(i / 6) for i in range(6)], 4),
         Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
         Still("falling_rock", _falling_rock),

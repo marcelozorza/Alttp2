@@ -25,10 +25,9 @@ enum State { OUT, BACK, PULL }
 
 const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
-## Couro claro da paleta mestra (tools/art/palette.py, rampa earth).
-const LINE_COLOR := Color("#b9824e")
+const LINE_COLOR := Color("#ec7c9b")
+const LINE_SHADE := Color("#5a1c46")
 const LINE_WIDTH := 2.0
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
 ## Alcance, em pixels: 7 casas.
 const REACH := 224.0
 ## Ticks da ida até o alcance, 0,25 s. A volta tem a mesma velocidade.
@@ -284,9 +283,10 @@ func _finish() -> void:
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
-	var hand := player.global_position + HAND
-	var tip := _tip + Vector2(0.0, -TIP_HEIGHT)
-	draw_line(hand, tip, LINE_COLOR, LINE_WIDTH)
+	var hand := ArtTexture.pixel(player.global_position + HAND)
+	var tip := ArtTexture.pixel(_tip + Vector2(0.0, -TIP_HEIGHT))
 	if _state != State.PULL:
-		draw_rect(Rect2(_tip + Vector2(-4.0, -1.0), Vector2(8.0, 3.0)), SHADOW_COLOR)
-	ToolIcons.draw_centered(self, TIP_TEXTURE, tip)
+		GroundShadow.draw(self, _tip, 14.0)
+	draw_line(hand, tip, LINE_SHADE, LINE_WIDTH * 2.0)
+	draw_line(hand, tip, LINE_COLOR, LINE_WIDTH)
+	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)

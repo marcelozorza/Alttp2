@@ -116,6 +116,8 @@ var _obstacle_by_slot := {}
 ## o bloqueio de cada casa.
 var _obstacle_by_cell := {}
 var _builder: MechanismBuilder
+## Cenas de inimigo já lidas, pelo caminho.
+var _scenes := {}
 ## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
 var _holes: HoleField
 
@@ -138,6 +140,7 @@ func _ready() -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
+	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
 	_map_view.map = map
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
@@ -386,8 +389,8 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 
 
 ## O chefe nasce desligado, preso à sala dele.
-func _add_boss(scene: PackedScene, cell: Vector2i) -> void:
-	var boss := scene.instantiate() as Boss
+func _add_boss(path: String, cell: Vector2i) -> void:
+	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
 	boss.position = _cell_center(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
@@ -400,8 +403,8 @@ func _add_boss(scene: PackedScene, cell: Vector2i) -> void:
 
 
 ## Os inimigos nascem desligados. Só a sala do personagem fica ligada.
-func _add_enemy(scene: PackedScene, cell: Vector2i) -> Enemy:
-	var enemy := scene.instantiate() as Enemy
+func _add_enemy(path: String, cell: Vector2i) -> Enemy:
+	var enemy := _scene(path).instantiate() as Enemy
 	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
 	enemy.respawn_time = 0.0
 	enemy.died.connect(_on_enemy_died)
@@ -409,6 +412,23 @@ func _add_enemy(scene: PackedScene, cell: Vector2i) -> Enemy:
 	enemy.set_active(false)
 	rooms.register(enemy, cell)
 	return enemy
+
+
+## Cena de um inimigo, lida do disco uma vez só.
+func _scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	return _scenes[path]
+
+
+## Lê já na entrada quem só aparece nas levas, para o jogo não engasgar no
+## meio da luta.
+func _load_waves() -> void:
+	for waves: Array in data.waves.values():
+		for wave: String in waves:
+			for character: String in wave:
+				if MapLegend.ENEMIES.has(character):
+					_scene(MapLegend.ENEMIES[character])
 
 
 ## Inimigo de uma leva da arena: nasce ligado, no marcador da sala.

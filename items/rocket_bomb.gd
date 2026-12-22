@@ -9,23 +9,14 @@ extends Node2D
 ## dano da bomba nos inimigos, empurrão forte, abre tudo o que a bomba e a
 ## bomba forte abrem e é a única coisa que abre a muralha de ferro
 ## (obstacles/iron_wall.gd). O Giorgino perto da explosão perde o mesmo que
-## na bomba. O desenho é a explosão da bomba ampliada: o projeto não tem
-## tremor de tela.
+## na bomba.
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/rocket_bomb_1.res"),
-	preload("res://art/rocket_bomb_2.res"),
-]
-const FRAME_TICKS := 3
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+const SHEET := preload("res://art/rocket.res")
+const LIGHT := Color("#ff942a")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
-## Lado dos quadros da explosão ampliada: o desenho da bomba (112 px para
-## 52 px de raio) na escala do raio da bazuca.
-const BLAST_FRAME_SIZE := Bomb.BLAST_FRAME_SIZE * 64.0 / 52.0
-const BLAST_TINT := Color(1.0, 0.85, 0.7, 1.0)
 
 ## Velocidade, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 360.0
@@ -43,22 +34,17 @@ var direction := Vector2.RIGHT
 var shooter: CollisionObject2D
 
 var _traveled := 0.0
-var _blast_tick := -1
 var _shape := RectangleShape2D.new()
-var _blast_shape := CircleShape2D.new()
 
 
 func _ready() -> void:
 	add_to_group("rockets")
 	_shape.size = Vector2(12.0, 12.0)
+	Lighting.add(self, 90.0, LIGHT, 0.2)
 
 
 func _physics_process(delta: float) -> void:
 	queue_redraw()
-	if _blast_tick >= 0:
-		if Clock.tick - _blast_tick >= Bomb.BLAST_TICKS:
-			queue_free()
-		return
 	if _touches_something() or _traveled >= max_distance:
 		_explode()
 		return
@@ -80,41 +66,16 @@ func _touches_something() -> bool:
 
 
 func _explode() -> void:
-	_blast_tick = Clock.tick
-	remove_from_group("rockets")
 	Sfx.play(&"big_explosion")
-	_blast_shape.radius = blast_radius
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _blast_shape
-	query.transform = Transform2D(0.0, global_position)
-	var handled: Array[Object] = []
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 64):
-		var target: Object = result["collider"]
-		if target in handled:
-			continue
-		handled.append(target)
-		var target_node := target as Node2D
-		var away := (target_node.global_position - global_position) if target_node else Vector2.ZERO
-		var push := away.normalized() if away != Vector2.ZERO else direction
-		if target.has_method("take_hit"):
-			target.call("take_hit", damage, push, Hit.Kind.HEAVY_BLAST)
-		var body := target as MomentumBody
-		if body:
-			body.add_impact_velocity(push * blast_impulse / body.mass)
+	Blast.new(blast_radius, damage, blast_impulse, Hit.Kind.HEAVY_BLAST).strike(
+		self, global_position, direction
+	)
+	remove_from_group("rockets")
+	queue_free()
 
 
 func _draw() -> void:
-	if _blast_tick >= 0:
-		var elapsed := Clock.tick - _blast_tick
-		var frame := mini(elapsed / Bomb.BLAST_FRAME_TICKS, Bomb.BLAST_FRAMES.size() - 1)
-		var side := BLAST_FRAME_SIZE
-		var rect := Rect2(Vector2(-side, -side - 16.0) / 2.0, Vector2(side, side))
-		draw_texture_rect(Bomb.BLAST_FRAMES[frame], rect, false, BLAST_TINT)
-		return
-	draw_rect(Rect2(Vector2(-6.0, -2.0), Vector2(12.0, 4.0)), SHADOW_COLOR)
-	draw_set_transform(Vector2(0.0, -DRAW_HEIGHT), direction.angle())
-	var texture := FRAMES[posmod(Clock.tick / FRAME_TICKS, FRAMES.size())]
-	# A bomba fica na ponta e o rastro de fogo atrás, para a esquerda.
-	var size := texture.get_size()
-	draw_texture(texture, Vector2(-size.x + 8.0, -size.y / 2.0).floor())
-	draw_set_transform(Vector2.ZERO)
+	GroundShadow.draw(self, Vector2.ZERO, 16.0)
+	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), Clock.tick)
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	SHEET.draw(self, index, at, direction.x < 0.0)

@@ -17,49 +17,19 @@ extends Node2D
 ##
 ## Fica dentro do Visual do personagem, criado na primeira batida. Como filho,
 ## roda depois do personagem em cada tick e ergue o desenho que ele acabou de
-## posicionar. Desenha por cima da sprite as orelhas batendo e o indicador de
-## ritmo: um ponto acima da cabeça que enche até a janela e acende nela. A
-## sombra que pulsa a cada batida fica num nó irmão, atrás do personagem.
-## Arte de tools/art/gba_mecanismos.py: quatro quadros da orelha direita, do
-## alto para baixo (a esquerda é o espelho), o risco de vento e o ponto em
-## cada estado.
+## posicionar. O próprio desenho do Giorgino bate as orelhas (sequência flap,
+## no passo de since_flap). Aqui fica o marcador de ritmo: um mostrador acima
+## da cabeça que enche até a janela e acende nela. A sombra que pulsa a cada
+## batida fica num nó irmão, atrás do personagem.
 
-## Quadros da orelha direita, do alto (EAR_UP) para baixo (EAR_DOWN).
-const EAR_FRAMES: Array[Texture2D] = [
-	preload("res://art/ears_flap_0.res"),
-	preload("res://art/ears_flap_1.res"),
-	preload("res://art/ears_flap_2.res"),
-	preload("res://art/ears_flap_3.res"),
-]
-## Onde a raiz da orelha fica no quadro.
-const EAR_FRAME_ROOT := Vector2(4.0, 10.0)
-const WIND_TEXTURE := preload("res://art/ears_wind.res")
-## Onde a ponta do risco de vento fica no quadro dele.
-const WIND_FRAME_TIP := Vector2(3.0, 0.0)
-## O ponto do ritmo: vazio, enchendo em três níveis, na janela, no erro e
-## no lampejo logo depois da batida.
-const DOT_EMPTY := preload("res://art/ears_dot_empty.res")
-const DOT_FILLS: Array[Texture2D] = [
-	preload("res://art/ears_dot_fill_1.res"),
-	preload("res://art/ears_dot_fill_2.res"),
-	preload("res://art/ears_dot_fill_3.res"),
-]
-const DOT_READY := preload("res://art/ears_dot_ready.res")
-const DOT_MISS := preload("res://art/ears_dot_miss.res")
-const DOT_FLASH := preload("res://art/ears_dot_flash.res")
+const DOT := preload("res://art/rhythm_dot.res")
+const POOF := preload("res://art/poof.res")
 ## Ticks em que o ponto fica vermelho depois de um erro de ritmo, e claro
 ## depois de uma batida na janela.
 const MISS_TICKS := 24
 const HIT_TICKS := 5
-## Onde cada orelha se prende à cabeça, a partir dos pés, com o desenho em pé.
-const EAR_ROOT := Vector2(7.0, -33.0)
 ## Centro do indicador de ritmo, acima da cabeça.
 const DOT_CENTER := Vector2(0.0, -54.0)
-## Giro da orelha no alto e no fim da batida, em radianos.
-const EAR_UP := -0.9
-const EAR_DOWN := 0.8
-## Ticks da descida da orelha a cada batida. No resto do ritmo ela sobe.
-const STROKE_TICKS := 6
 
 ## Ticks entre uma batida e a seguinte.
 @export_range(10, 120, 1) var beat_ticks := 30
@@ -118,6 +88,12 @@ func flap() -> void:
 	_last_flap_tick = now
 	_cue_played = false
 	Sfx.play(&"ears_flap")
+	OneShot.spawn(player, POOF, &"puff", player.global_position, false)
+
+
+## Ticks desde a última batida.
+func since_flap() -> int:
+	return Clock.tick - _last_flap_tick
 
 
 ## Fração do ritmo desde a última batida, de 0 a 1 no começo da janela.
@@ -183,47 +159,18 @@ func _window_end() -> int:
 	return beat_ticks + window_ticks / 2
 
 
+## O mostrador acima da cabeça: enche até o começo da janela, acende dentro
+## dela, pisca depois de uma batida certa e fica vermelho no erro.
 func _draw() -> void:
+	var clip := &"fill"
+	var elapsed := int(beat_progress() * DOT.duration(&"fill"))
 	if not flying:
-		if Clock.tick - _miss_tick < MISS_TICKS and not player.is_dead():
-			# O erro: o ponto vermelho fica um instante sobre a cabeça.
-			_draw_dot(DOT_MISS)
-		return
-	var since := Clock.tick - _last_flap_tick
-	var angle: float
-	if since < STROKE_TICKS:
-		angle = lerpf(EAR_UP, EAR_DOWN, float(since) / STROKE_TICKS)
-	else:
-		var rise := float(since - STROKE_TICKS) / maxf(1.0, beat_ticks - STROKE_TICKS)
-		angle = lerpf(EAR_DOWN, EAR_UP, clampf(rise, 0.0, 1.0))
-	var last := EAR_FRAMES.size() - 1
-	var index := clampi(roundi((angle - EAR_UP) / (EAR_DOWN - EAR_UP) * last), 0, last)
-	for side: float in [-1.0, 1.0]:
-		# A esquerda é o espelho da direita, em volta da raiz.
-		draw_set_transform(Vector2(EAR_ROOT.x * side, EAR_ROOT.y), 0.0, Vector2(side, 1.0))
-		draw_texture(EAR_FRAMES[index], -EAR_FRAME_ROOT)
-		if since < STROKE_TICKS + 4:
-			# Vento da batida, logo abaixo da ponta da orelha.
-			draw_texture(WIND_TEXTURE, Vector2(10.0, 8.0) - WIND_FRAME_TIP)
-	draw_set_transform(Vector2.ZERO)
-	_draw_rhythm_dot(since)
-
-
-## Um quadro do ponto, centrado acima da cabeça.
-func _draw_dot(texture: Texture2D) -> void:
-	draw_texture(texture, DOT_CENTER - texture.get_size() / 2.0)
-
-
-## O ponto acima da cabeça: um aro que enche até o começo da janela e acende
-## dentro dela.
-func _draw_rhythm_dot(since: int) -> void:
-	if since < HIT_TICKS and _last_flap_tick > 0:
-		# Logo depois de uma batida, o ponto pisca claro.
-		_draw_dot(DOT_FLASH)
-		return
-	if in_window():
-		_draw_dot(DOT_READY)
-		return
-	var fill := clampf(float(since) / _window_start(), 0.0, 1.0)
-	var level := ceili(fill * DOT_FILLS.size())
-	_draw_dot(DOT_FILLS[level - 1] if level > 0 else DOT_EMPTY)
+		if Clock.tick - _miss_tick >= MISS_TICKS or player.is_dead():
+			return
+		clip = &"miss"
+	elif since_flap() < HIT_TICKS:
+		clip = &"flash"
+	elif in_window():
+		clip = &"ready"
+		elapsed = Clock.tick
+	DOT.draw(self, DOT.frame(clip, elapsed), DOT_CENTER)

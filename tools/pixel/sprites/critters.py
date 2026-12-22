@@ -26,4 +26,5 @@ def items():
         _sheet("bat", c.bat, (78, 60), (39, 42), MELEE),
         _sheet("monkey", c.monkey, (72, 81), (36, 66), dict(walk_only, **THROWER, recover=(2, 12))),
         _sheet("armadillo", c.armadillo, (72, 66), (36, 45), dict(walk_only)),
+        _sheet("lava_blob", c.lava, (66, 78), (33, 60), dict(walk_only), 56.0),
     ]

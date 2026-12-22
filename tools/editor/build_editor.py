@@ -36,7 +36,7 @@ def actor_sprites() -> dict:
     """
     chapter = (ROOT / "progression/map_legend.gd").read_text(encoding="utf-8")
     result = {}
-    for char, scene in re.findall(r'"(.)": preload\("res://(enemies/\w+\.tscn)"\)', chapter):
+    for char, scene in re.findall(r'"(.)": "res://(enemies/\w+\.tscn)"', chapter):
         found = re.search(r"res://art/(\w+)\.svg", (ROOT / scene).read_text(encoding="utf-8"))
         if found:
             result[char] = found.group(1)

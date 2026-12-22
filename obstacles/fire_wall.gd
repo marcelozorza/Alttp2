@@ -8,14 +8,10 @@ extends Obstacle
 ## para antes do tempo ela volta inteira.
 ##
 ## A origem fica no canto superior esquerdo, como todo bloqueio. As chamas
-## sobem FLAME_RISE pixels acima da casa.
+## sobem acima da casa.
 
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/fire_wall_1.res"),
-	preload("res://art/fire_wall_2.res"),
-]
-const FRAME_TICKS := 8
-const FLAME_RISE := 12.0
+const SHEET := preload("res://art/fire_wall.res")
+const LIGHT := Color("#ff942a")
 ## Segundos de sopro seguido para apagar.
 const BLOW_TIME := 0.5
 ## Quanto a chama baixa com o sopro quase completo.
@@ -31,6 +27,11 @@ const FEET_HALF := Vector2(12.0, 8.0)
 
 var _blow_ticks := 0
 var _last_blow_tick := -1000
+
+
+func _ready() -> void:
+	super()
+	Lighting.add(self, 70.0 + maxf(size.x, size.y), LIGHT, 0.12)
 
 
 ## Sopro da ventarola, uma vez por tick. Conta só o sopro seguido.
@@ -100,21 +101,18 @@ func _flame_height() -> float:
 	return 1.0 - BLOWN_SHRINK * float(_blow_ticks) / GameMath.ticks(BLOW_TIME)
 
 
-## Casa por casa, de cima para baixo, com os quadros alternados entre casas
-## vizinhas para a parede não parecer carimbo.
+## Casa por casa, de cima para baixo, cada uma no próprio passo para a parede
+## não parecer carimbo. Soprada, só o alto da chama aparece, como se afundasse.
 func _draw() -> void:
 	var height := _flame_height()
 	if height <= 0.0:
 		return
-	_draw_shadow()
-	var offset := _shake_offset()
-	var tile := 32.0
-	var full := FRAMES[0].get_size()
-	var visible_height := floorf(full.y * height)
-	var source := Rect2(0.0, full.y - visible_height, full.x, visible_height)
-	var phase := floori(float(Clock.tick) / FRAME_TICKS)
+	var tile := float(ChapterMap.TILE)
+	var shown := ArtTexture.snap(Vector2(0.0, SHEET.foot.y * height)).y
 	for y: int in int(size.y / tile):
 		for x: int in int(size.x / tile):
-			var bottom := offset + Vector2(x * tile, (y + 1) * tile)
-			var target := Rect2(bottom - Vector2(0.0, visible_height), source.size)
-			draw_texture_rect_region(FRAMES[posmod(phase + x + y, 2)], target, source)
+			var foot := _shake_offset() + Vector2(x + 0.5, y + 1.0) * tile - Vector2(0.0, 4.0)
+			var source := SHEET.region(SHEET.frame(&"burn", Clock.tick + x * 13 + y * 7))
+			source.size.y = shown
+			var target := Rect2(foot - Vector2(SHEET.foot.x, shown), source.size)
+			draw_texture_rect_region(SHEET.texture, target, source)

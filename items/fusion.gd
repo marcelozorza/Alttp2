@@ -66,13 +66,11 @@ const FLAME_FAR_HALF_WIDTH := 60.0
 const FLAME_HIT_TICKS := 12
 const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
-const FLAME_FRAMES: Array[Texture2D] = [
-	preload("res://art/flame_jet_1.res"),
-	preload("res://art/flame_jet_2.res"),
-	preload("res://art/flame_jet_3.res"),
-]
-const FLAME_FRAME_TICKS := 3
-const FLAME_SPACING := 18.0
+const JET := preload("res://art/flame_jet.res")
+const JET_LIGHT := Color("#ff942a")
+## Distância entre uma labareda e outra e a velocidade delas, por tick.
+const JET_SPACING := 16.0
+const JET_SPEED := 6.0
 ## Altura do bico de onde o fogo sai, acima dos pés.
 const BODY_HEIGHT := 10.0
 
@@ -83,12 +81,11 @@ const GLIDE_REACH := 12.0 * ChapterMap.TILE
 ## esta distância a mais, para descer na primeira casa firme.
 const GLIDE_LANDING_SLACK := 0.5 * ChapterMap.TILE
 const GLIDE_LIFT := 8.0
-const GLIDE_TRAIL: Array[Texture2D] = [
-	preload("res://art/glide_trail_1.res"),
-	preload("res://art/glide_trail_2.res"),
-]
+const WISP := preload("res://art/wisp.res")
 const GLIDE_TRAIL_LENGTH := 10
 const GLIDE_TRAIL_STEP := 2
+## Posições mais novas sem sopro, para o rastro não cobrir o Giorgino.
+const GLIDE_TRAIL_GAP := 3
 
 ## Combinação em andamento: o lança-chamas ou o voo planado. A bazuca é
 ## instantânea e não fica aqui.
@@ -101,7 +98,8 @@ var _start_tick := 0
 var _direction := Vector2.DOWN
 ## Botões que mantêm o lança-chamas.
 var _flame_actions: Array[StringName] = []
-var _cone := ConvexPolygonShape2D.new()
+var _sweep := Sweep.new(FLAME_REACH, FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH)
+var _light: Lighting.Source
 var _traveled := 0.0
 ## Se o voo planado já passou por cima de um buraco ou abismo.
 var _crossed := false
@@ -111,14 +109,8 @@ var _trail: Array[Vector2] = []
 
 
 func _ready() -> void:
-	_cone.points = PackedVector2Array(
-		[
-			Vector2(0.0, -FLAME_NEAR_HALF_WIDTH),
-			Vector2(FLAME_REACH, -FLAME_FAR_HALF_WIDTH),
-			Vector2(FLAME_REACH, FLAME_FAR_HALF_WIDTH),
-			Vector2(0.0, FLAME_NEAR_HALF_WIDTH),
-		]
-	)
+	_sweep.over_torches = true
+	_light = Lighting.add(self, 0.0, JET_LIGHT, 0.15)
 
 
 ## Itens que os botões de item usam neste tick, um por botão. Sem a coleira,
@@ -223,16 +215,6 @@ static func speed_factor(player: Player) -> float:
 	if fusion != null and fusion.active == Combo.FLAMETHROWER:
 		return FLAME_SPEED_FACTOR
 	return 1.0
-
-
-## Diz se o ponto está no cone de fogo que sai de origin na direção dada.
-static func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
-	var offset := point - origin
-	var along := offset.dot(direction)
-	if along <= 0.0 or along > FLAME_REACH:
-		return false
-	var half_width := lerpf(FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH, along / FLAME_REACH)
-	return absf(offset.dot(direction.orthogonal())) <= half_width
 
 
 static func _items_of(actions: Array[StringName]) -> Array[int]:
@@ -340,6 +322,8 @@ func _start_flame(player: Player) -> void:
 	active = Combo.FLAMETHROWER
 	_start_tick = Clock.tick
 	_direction = player.facing
+	if _light:
+		_light.radius = FLAME_REACH * 1.2
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
 	Sfx.play(&"flamethrower")
 
@@ -405,59 +389,18 @@ func _keeps_flaming(player: Player) -> bool:
 
 func _stop() -> void:
 	active = Combo.NONE
+	if _light:
+		_light.radius = 0.0
 
 
 ## Queima o que está no cone e à vista. O gelo eterno esquenta todo tick, e o
 ## resto recebe o fogo forte a cada FLAME_HIT_TICKS.
 func _burn(player: Player, hits: bool) -> void:
-	var origin := player.global_position
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _cone
-	query.transform = Transform2D(_direction.angle(), origin)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
-	var handled: Array[Object] = []
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 32):
-		var target: Object = result["collider"]
-		if target in handled:
-			continue
-		handled.append(target)
-		if not _in_sight(player, target as Node2D):
-			continue
+	for target: Object in _sweep.targets(player, _direction):
 		if target.has_method("scorch"):
 			target.call("scorch")
 		elif hits and target.has_method("take_hit"):
 			target.call("take_hit", 1, _direction, Hit.Kind.STRONG_FIRE)
-
-
-## Diz se nada parado fica entre o personagem e o alvo. Paredes e bloqueios
-## seguram o fogo. Corpos que se movem e as tochas, que são baixas, não.
-func _in_sight(player: Player, target: Node2D) -> bool:
-	if not target:
-		return false
-	var aim := target.global_position + Vector2(0.0, -2.0)
-	var obstacle := target as Obstacle
-	if obstacle:
-		aim = obstacle.global_position + obstacle.size / 2.0
-	var excluded: Array[RID] = [player.get_rid()]
-	var body := target as CollisionObject2D
-	if body:
-		excluded.append(body.get_rid())
-	var space := get_world_2d().direct_space_state
-	for _i: int in 8:
-		var query := PhysicsRayQueryParameters2D.create(
-			player.global_position + Vector2(0.0, -1.0), aim, Layers.SCENERY
-		)
-		query.exclude = excluded
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			return true
-		var blocker: Object = hit["collider"]
-		if not (blocker is MomentumBody or blocker is TimedTorch):
-			return false
-		excluded.append((blocker as CollisionObject2D).get_rid())
-	return true
 
 
 # Voo planado -------------------------------------------------------------------
@@ -533,33 +476,22 @@ func _draw() -> void:
 ## Rastro do voo: sopros claros nas posições recentes, os mais velhos menores.
 func _draw_trail() -> void:
 	var count := _trail.size()
-	for i: int in count:
-		var point := to_local(_trail[i]) + Vector2(0.0, -_lift * 0.5)
-		if point.length() < 10.0:
-			continue
-		var texture := GLIDE_TRAIL[(i + Clock.tick / 4) % GLIDE_TRAIL.size()]
-		var fade := float(i + 1) / count
-		var size := texture.get_size() * (0.5 + 0.5 * fade)
-		var rect := Rect2((point - size / 2.0).floor(), size)
-		draw_texture_rect(texture, rect, false, Color(1.0, 1.0, 1.0, 0.4 + 0.6 * fade))
+	for i: int in count - GLIDE_TRAIL_GAP:
+		var point := to_local(_trail[i]) - Vector2(0.0, BODY_HEIGHT + _lift * 0.5)
+		var age := (count - 1 - i) * WISP.duration(&"fade") / GLIDE_TRAIL_LENGTH
+		WISP.draw(self, WISP.frame(&"fade", age), ArtTexture.pixel(point))
 
 
-## Labaredas correndo pelo cone, em três faixas que se abrem com a distância.
-## O desenho aponta para a direita e gira para a frente.
+## Labaredas correndo pelo cone, em três faixas que se abrem com a distância:
+## brancas e finas no bico, vermelhas e gordas no fim.
 func _draw_flame() -> void:
-	draw_set_transform(Vector2(0.0, -BODY_HEIGHT), _direction.angle())
 	var age := Clock.tick - _start_tick
-	for lane: int in range(-1, 2):
-		var along := fmod(age * 6.0 + lane * 7.0, FLAME_SPACING) + 10.0
-		while along < FLAME_REACH:
-			var grow := along / FLAME_REACH
-			var spread := lerpf(FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH, grow) * 0.6
-			var frame := posmod(
-				floori(float(age) / FLAME_FRAME_TICKS) + lane + int(along / FLAME_SPACING), 3
-			)
-			var texture := FLAME_FRAMES[frame]
-			var size := texture.get_size() * (0.7 + 0.8 * grow)
-			var center := Vector2(along, lane * spread)
-			draw_texture_rect(texture, Rect2((center - size / 2.0).floor(), size), false)
-			along += FLAME_SPACING
-	draw_set_transform(Vector2.ZERO)
+	var aside := _direction.orthogonal()
+	for lane: int in [-1, 1, 0]:
+		var along := fmod(age * JET_SPEED + lane * 6.0, JET_SPACING) + 14.0
+		while along < minf(FLAME_REACH, 20.0 + age * JET_SPEED * 2.0):
+			var stage := mini(int(along / FLAME_REACH * 4.0), 3)
+			var at := _direction * along + aside * (lane * _sweep.half_width(along) * 0.6)
+			var index := JET.frame(StringName("reach_%d" % stage), age + lane * 4 + int(along))
+			JET.draw(self, index, ArtTexture.pixel(at - Vector2(0.0, BODY_HEIGHT)))
+			along += JET_SPACING

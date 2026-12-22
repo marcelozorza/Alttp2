@@ -8,9 +8,10 @@ extends Node2D
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
-const TEXTURE := preload("res://art/fireball.res")
-const STRONG_TEXTURE := preload("res://art/fireball_strong.res")
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+const SHEET := preload("res://art/fireball.res")
+const STRONG_SHEET := preload("res://art/fireball_strong.res")
+const SPARK := preload("res://art/hit_spark.res")
+const LIGHT := Color("#ff942a")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -36,6 +37,7 @@ var _shape := RectangleShape2D.new()
 func _ready() -> void:
 	add_to_group("fireballs")
 	_shape.size = Vector2(16.0, 16.0) if strong else Vector2(12.0, 12.0)
+	Lighting.add(self, 110.0 if strong else 84.0, LIGHT, 0.2)
 
 
 func _physics_process(delta: float) -> void:
@@ -71,16 +73,12 @@ func _hit_something() -> bool:
 	if results.is_empty():
 		return false
 	Sfx.play(&"fire_hit")
+	OneShot.spawn(self, SPARK, &"hit", global_position + Vector2(0.0, -DRAW_HEIGHT))
 	return true
 
 
 func _draw() -> void:
-	# A chama tremula alternando o desenho espelhado.
-	var flicker := posmod(Clock.tick, 4) < 2
-	var texture := STRONG_TEXTURE if strong else TEXTURE
-	var half := texture.get_width() / 2.0
-	draw_rect(Rect2(Vector2(-half / 2.0, -2.0), Vector2(half, 4.0)), SHADOW_COLOR)
-	var rect := Rect2(Vector2(-half, -DRAW_HEIGHT - half), Vector2(half, half) * 2.0)
-	if flicker:
-		rect = Rect2(rect.end.x, rect.position.y, -rect.size.x, rect.size.y)
-	draw_texture_rect(texture, rect, false)
+	var sheet := STRONG_SHEET if strong else SHEET
+	GroundShadow.draw(self, Vector2.ZERO, 22.0 if strong else 16.0)
+	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick)
+	sheet.draw(self, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)), direction.x < 0.0)

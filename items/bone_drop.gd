@@ -6,7 +6,7 @@ extends Node2D
 ## depois de um tempo, piscando antes. Fica na camada dos efeitos do chão,
 ## então some ao trocar de sala.
 
-const TEXTURE := preload("res://art/bone.res")
+const SHEET := preload("res://art/bone.res")
 ## Ticks do pulo ao aparecer e altura dele, em pixels.
 const POP_TICKS := 24
 const POP_HEIGHT := 24.0
@@ -54,4 +54,5 @@ func _draw() -> void:
 	if age < POP_TICKS:
 		var t := float(age) / POP_TICKS
 		rise = POP_HEIGHT * 4.0 * t * (1.0 - t)
-	ToolIcons.draw_centered(self, TEXTURE, Vector2(0.0, -6.0 - floorf(rise)))
+	GroundShadow.draw(self, Vector2.ZERO, 18.0)
+	SHEET.draw(self, SHEET.frame(&"bob", age), ArtTexture.pixel(Vector2(0.0, -2.0 - rise)))

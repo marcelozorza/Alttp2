@@ -8,7 +8,8 @@ extends Node
 ##     ... -- saida.png scene res://ui/title_screen.tscn
 ##
 ## casa= põe o Giorgino numa casa do mapa. quadros= espera antes da foto.
-## itens=1 dá todos os itens. tira=N salva N fotos em sequência, uma por
+## itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X e A, e
+## aperta=item_y,item_x segura esses botões. tira=N salva N fotos em sequência, uma por
 ## quadro de jogo a cada passo= quadros.
 
 var _args := {}
@@ -47,6 +48,9 @@ func _run() -> void:
 	if player and _args.has("olhar"):
 		var sides := {"cima": Vector2.UP, "baixo": Vector2.DOWN, "lado": Vector2.RIGHT}
 		player.facing = sides[_args["olhar"]]
+	var tools: PackedStringArray = (_args.get("botoes", "") as String).split(",", false)
+	for i: int in tools.size():
+		Loadout.slots[Loadout.SLOTS[i]] = Item.Id[tools[i]]
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	await _frames(int(_args.get("quadros", "90")))
@@ -63,7 +67,10 @@ func _run() -> void:
 			RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
 		),
 		" TEXTURAS MB: ",
-		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576
+		(
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
+			/ 1048576
+		)
 	)
 	get_tree().quit()
 

@@ -40,7 +40,18 @@ EYE_COLORS = {"k": "#120d18", "w": "#ffffff", "b": "#4b3639"}
 CLOSED = ["kkkk"]
 
 
-def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0):
+HURT = (["kk..", "..kk", "kk.."], ["..kk", "kk..", "..kk"])
+
+
+def wings(m, angle):
+    """Orelhas abertas como asas. angle em graus, positivo para cima."""
+    for side in (-1, 1):
+        with m.push((side * 9.4, 6.4, 0), (0, side * 10, side * angle)):
+            m.ball((side * 9.6, 0.6, 0), (11.4, 5.2, 2.6), EAR)
+            m.ball((side * 9.4, 0.2, 1.8), (8.4, 3.2, 1.6), EAR_IN)
+
+
+def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0, wing=None, hurt=False):
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -54,9 +65,14 @@ def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0):
         m.ball((0, -0.9, 17.0), (2.7, 2.1, 1.7), NOSE)
         if mouth > 0:
             m.ball((0, -8.6 - mouth, 12.2), (3.0, 1.2 + mouth, 2.6), TONGUE)
-        eye = CLOSED if blink else EYE
-        m.stamp((-5.4, 1.2, 10.6), eye, EYE_COLORS, (-0.35, 0.05, 1), depth=7)
-        m.stamp((5.4, 1.2, 10.6), eye, EYE_COLORS, (0.35, 0.05, 1), depth=7)
+        left = right = CLOSED if blink else EYE
+        if hurt:
+            left, right = HURT
+        m.stamp((-5.4, 1.2, 10.6), left, EYE_COLORS, (-0.35, 0.05, 1), depth=7)
+        m.stamp((5.4, 1.2, 10.6), right, EYE_COLORS, (0.35, 0.05, 1), depth=7)
+        if wing is not None:
+            wings(m, wing)
+            return
         # Orelha em pé, do lado esquerdo dele (direita da tela).
         with m.push((8.2, 8.4, -0.5), (-6 + ear_lift * 10, -14, -13 - ear_lift * 10)):
             m.ball((0, 6.6, 0), (4.9, 10.4, 2.6), EAR)
@@ -245,6 +261,114 @@ def jump(t, _yaw=0.0, goo=False):
     arm(m, 1, (14.6, 15.0, 2.0), pole=(0.2, -1, 0))
     m.push((0, 27.8, 1.4), (-6.0, 0, 0))
     head(m, (0, 0, 0), ear_lift=1.0, mouth=0.6)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+def _hang(m, reach=0.0):
+    """Pernas soltas no ar."""
+    for side in (-1, 1):
+        hip = (side * 4.3, 15.0, 0)
+        knee = (side * 5.0, 9.4, 3.4 + side * reach)
+        foot = (side * 4.8, 3.4, -1.6 + side * reach)
+        m.limb(hip, knee, 4.4, 3.5, FUR, blend=2.5)
+        m.limb(knee, foot, 3.4, 3.0, FUR, blend=2)
+        m.ball((foot[0], foot[1] - 0.8, foot[2] + 1.8), (3.5, 2.6, 4.4), FUR, blend=1.5)
+        m.ball((foot[0], foot[1] - 1.6, foot[2] + 4.8), (2.9, 1.9, 1.7), PAW)
+
+
+def flap(t, _yaw=0.0, goo=False):
+    """Voando com as orelhas. t vai de uma batida à outra: a orelha desce
+    rápido e sobe devagar."""
+    down = min(1.0, t / 0.25)
+    angle = 52.0 - 96.0 * down if t < 0.25 else -44.0 + 96.0 * (t - 0.25) / 0.75
+    rise = 1.6 * math.sin(min(1.0, t / 0.5) * math.pi) if t < 0.5 else 0.0
+    m = _figure()
+    _hang(m, 1.6 * math.cos(t * math.tau))
+    body(m, bob=0.6, squash=1.03, tail=math.cos(t * math.tau))
+    hand = arm(m, -1, (-12.0, 8.0 + rise, 3.4))
+    sword(m, hand, (-0.70, -0.14, 0.70))
+    arm(m, 1, (12.0, 8.6 + rise, 3.0))
+    m.push((0, 27.8, 1.2), (-3.0, 0, 0))
+    head(m, (0, 0, 0), wing=angle, mouth=0.4 if t < 0.5 else 0.0)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+def glide(t, _yaw=0.0, goo=False):
+    """Voo planado: o corpo deitado para a frente e as orelhas de asa."""
+    wave = math.sin(t * math.tau)
+    m = _figure()
+    with m.push((0, 16.0 + wave * 0.6, -4.0), (62, 0, 0)):
+        for side in (-1, 1):
+            m.limb((side * 3.6, 0, 0), (side * 4.4, -9.0, 1.0 + wave * side), 4.2, 3.2, FUR, blend=2.5)
+            m.limb((side * 4.4, -9.0, 1.0 + wave * side), (side * 4.6, -16.0, -1.0), 3.2, 2.8, FUR, blend=2)
+            m.ball((side * 4.6, -18.4, -1.0), (3.0, 3.6, 3.0), PAW)
+        body(m, bob=-13.5, tail=wave)
+        m.limb((-6.6, 13.8, 0.4), (-8.4, 25.0, 4.0), 3.2, 2.8, FUR, blend=2)
+        m.ball((-8.4, 26.6, 4.4), (3.1, 2.9, 3.1), PAW)
+        m.limb((6.6, 13.8, 0.4), (8.4, 25.0, 4.0), 3.2, 2.8, FUR, blend=2)
+        m.ball((8.4, 26.6, 4.4), (3.1, 2.9, 3.1), PAW)
+        m.pop()
+    m.push((0, 27.0, 15.0), (6.0, 0, 0))
+    head(m, (0, 0, 0), wing=14.0 + wave * 7.0)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+FAN_CLOTH = Material("teal", shift=0.10, contrast=0.8)
+
+
+def blow(t, _yaw=0.0, goo=False, fan=True):
+    """Pés firmes e os braços para a frente, com a ventarola que abana. Sem
+    ela, é o Giorgino segurando a guia."""
+    wave = math.sin(t * math.tau)
+    m = _figure()
+    leg(m, (-4.6, 13.6, 0), 20)
+    leg(m, (4.6, 13.6, 0), -20)
+    body(m, lean=7.0, bob=-0.8, tail=wave * 0.4)
+    left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.4), pole=(0.4, -1, 0))
+    arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 12.0), pole=(0.4, -1, 0))
+    if fan:
+        with m.push((left[0], left[1], left[2] + 1.4), (24 + wave * 22, 0, 26), 0.94):
+            m.limb((0, -4.0, 0), (0, 5.0, 0), 1.4, 1.4, GRIP)
+            m.cylinder((0, 13.0, 0), 9.6, 0.9, HILT, rot=(90, 0, 0), round=0.5)
+            m.cylinder((0, 13.0, 0), 8.2, 1.4, FAN_CLOTH, rot=(90, 0, 0), round=0.4)
+            for a in (-40, -14, 14, 40):
+                x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
+                m.limb((x * 2.0, 6.4 + y * 1.0, 1.5), (x * 8.0, 6.4 + y * 13.0, 1.5), 0.6, 0.6, HILT)
+    m.push((0, 27.0, 2.4), (2.0, 0, 0))
+    head(m, (0, 0, 0), flop=-0.5 + wave * 0.2, ear_lift=0.2)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+def reach(t, _yaw=0.0, goo=False):
+    return blow(t, _yaw, goo, fan=False)
+
+
+def hurt(_t=0.0, _yaw=0.0, goo=False):
+    """Levando a pancada: jogado para trás, de olhos apertados."""
+    m = _figure()
+    _hang(m, 2.4)
+    body(m, lean=-14.0, bob=0.6, tail=-1.0)
+    hand = arm(m, -1, (-13.6, 15.0, 5.0), pole=(0.2, -1, 0))
+    sword(m, hand, (-0.70, 0.60, 0.30))
+    arm(m, 1, (13.6, 16.0, 5.0), pole=(0.2, -1, 0))
+    m.push((0, 27.0, -3.0), (-12.0, 0, 6.0))
+    head(m, (0, 0, 0), hurt=True, mouth=1.4, ear_lift=0.8, flop=-0.6)
     if goo:
         _goo(m)
     m.pop()

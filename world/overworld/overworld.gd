@@ -94,8 +94,8 @@ func _build_plates() -> void:
 		_plates.append(plate)
 
 
-func _add_enemy(scene: PackedScene, cell: Vector2i) -> void:
-	var enemy := scene.instantiate() as Enemy
+func _add_enemy(path: String, cell: Vector2i) -> void:
+	var enemy := (load(path) as PackedScene).instantiate() as Enemy
 	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
 	enemy.respawn_time = 0.0
 	_objects.add_child(enemy)

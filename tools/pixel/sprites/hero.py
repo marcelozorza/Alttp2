@@ -13,6 +13,12 @@ def _sheet(name, goo):
     sheet.turn("walk", g.walk, 8, 4, goo=goo)
     sheet.turn("jump", g.jump, 1, goo=goo)
     sheet.turn("run", g.run, 6, 3, goo=goo)
+    sheet.turn("hurt", g.hurt, 1, goo=goo)
+    # Um quadro a cada quatro ticks do ritmo das orelhas.
+    sheet.turn("flap", g.flap, 8, 4, goo=goo)
+    sheet.turn("glide", g.glide, 4, 5, goo=goo)
+    sheet.turn("blow", g.blow, 4, 3, goo=goo)
+    sheet.turn("reach", g.reach, 1, goo=goo)
     sheet.turn("fallen", g.fallen, 1, sides=("down",), goo=goo)
     return sheet
 

@@ -83,7 +83,9 @@ func clip_bounds(clip: StringName, flipped := false) -> Rect2:
 
 
 ## Desenha um quadro com a origem dele em at. Só vale dentro do _draw.
-func draw(canvas: CanvasItem, index: int, at := Vector2.ZERO, flipped := false, tint := Color.WHITE) -> void:
+func draw(
+	canvas: CanvasItem, index: int, at := Vector2.ZERO, flipped := false, tint := Color.WHITE
+) -> void:
 	var target := Rect2(at - foot, cell)
 	if flipped:
 		target = Rect2(at + Vector2(foot.x - cell.x, -foot.y), Vector2(-cell.x, cell.y))

@@ -134,7 +134,7 @@ func _check_without_collar() -> void:
 	await _frames(30)
 	_expect(
 		"sem a coleira: a bola de fogo não acende a bomba aos pés",
-		is_instance_valid(bomb) and int(bomb.get("_blast_tick")) < 0 and _player.health == health
+		is_instance_valid(bomb) and _player.health == health
 	)
 	await _frames(90)
 

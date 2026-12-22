@@ -1,40 +1,19 @@
 class_name Trail
 extends Enemy
-## Rastro: inimigo que anda devagar atrás do personagem e
-## deixa uma trilha de fogo no chão, que fica alguns segundos e fere quem
-## pisa. A trilha divide a sala e fecha caminhos por um tempo. Ele morre com
-## a espada.
-##
-## Arte de tools/art/gba_mecanismos.py: uma bolha de lava com chama na cabeça,
-## de frente, de costas e de lado, com um passo cada. A cena (trail.tscn) só
-## tem o corpo provisório; o desenho entra aqui, antes de Enemy procurar o nó
-## Art, e Enemy cuida dos quadros, do tom e da sombra como nos outros.
+## Rastro: bolha de lava que anda devagar atrás do personagem e deixa uma
+## trilha de fogo no chão, que fica alguns segundos e fere quem pisa. A trilha
+## divide a sala e fecha caminhos por um tempo. Ele morre com a espada.
 
 ## Ticks entre uma chama da trilha e a seguinte.
 const DROP_TICKS := 12
+const GLOW := Color("#ff942a")
 
 var _last_drop_tick := 0
 
 
-func _init() -> void:
-	walk_frames = [
-		preload("res://art/trail_down.res"),
-		preload("res://art/trail_down_step.res"),
-	]
-	back_frames = [
-		preload("res://art/trail_up.res"),
-		preload("res://art/trail_up_step.res"),
-	]
-	side_frames = [
-		preload("res://art/trail_side.res"),
-		preload("res://art/trail_side_step.res"),
-	]
-	anchor_feet = true
-	var art := Sprite2D.new()
-	art.name = "Art"
-	art.centered = false
-	art.texture = walk_frames[0]
-	add_child(art)
+func _ready() -> void:
+	super()
+	Lighting.add(self, 70.0, GLOW, 0.12)
 
 
 func _physics_process(delta: float) -> void:
