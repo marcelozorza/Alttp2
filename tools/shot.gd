@@ -17,8 +17,12 @@ extends Node
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
 ## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
 ## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da vida,
-## para ver a fúria deles. tira=N salva N fotos em sequência, uma a cada
-## passo= quadros de jogo.
+## para ver a fúria deles, e vida=0 os vence. so=armadillo manda para longe os inimigos que não
+## são dessa cena. recorte=200,160 guarda só essa área da foto, em volta do
+## inimigo de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
+## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
+
+const FAR_AWAY := Vector2(-9000.0, -9000.0)
 
 var _args := {}
 
@@ -62,6 +66,11 @@ func _run() -> void:
 	if player and _args.has("olhar"):
 		var sides := {"cima": Vector2.UP, "baixo": Vector2.DOWN, "lado": Vector2.RIGHT}
 		player.facing = sides[_args["olhar"]]
+	if _args.has("so"):
+		for node: Node in stage.scene().find_children("*", "CharacterBody2D", true, false):
+			if node is Enemy and not node.scene_file_path.contains(_args["so"]):
+				node.set("_home", FAR_AWAY)
+				(node as Enemy).global_position = FAR_AWAY
 	var tools: PackedStringArray = (_args.get("botoes", "") as String).split(",", false)
 	for i: int in tools.size():
 		Loadout.slots[Loadout.SLOTS[i]] = Item.Id[tools[i]]
@@ -70,6 +79,8 @@ func _run() -> void:
 		for node: Node in stage.scene().find_children("*", "CharacterBody2D", true, false):
 			if node is Boss:
 				(node as Boss).health = ceili((node as Boss).max_health * float(_args["vida"]))
+				if (node as Boss).health == 0:
+					node.call("_die")
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	await _frames(int(_args.get("quadros", "90")))
@@ -86,10 +97,14 @@ func _run() -> void:
 		_open_screen(stage.scene(), _args["tela"])
 		await _frames(100)
 	var count := int(_args.get("tira", "1"))
+	var subject := _subject(stage.scene(), player)
 	for i: int in count:
 		await RenderingServer.frame_post_draw
 		var file := output if count == 1 else output.replace(".png", "_%02d.png" % i)
-		get_window().get_texture().get_image().save_png(file)
+		var photo := get_window().get_texture().get_image()
+		if _args.has("recorte"):
+			photo = photo.get_region(_around(subject))
+		photo.save_png(file)
 		await _frames(int(_args.get("passo", "4")))
 	print("FOTO: ", output)
 	print(
@@ -106,12 +121,38 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Quem fica no meio da foto recortada: o inimigo de so= mais perto do
+## Giorgino, ou ele mesmo.
+func _subject(scene: Node, player: Player) -> Node2D:
+	var chosen: Node2D = player
+	var nearest := INF
+	for node: Node in scene.find_children("*", "CharacterBody2D", true, false):
+		if not (_args.has("so") and node is Enemy):
+			continue
+		var distance := (node as Enemy).global_position.distance_to(player.global_position)
+		if distance < nearest and node.scene_file_path.contains(_args["so"]):
+			nearest = distance
+			chosen = node
+	return chosen
+
+
+## A área recortada, com os pés de quem está no meio dela a três quartos da
+## altura.
+func _around(subject: Node2D) -> Rect2i:
+	var parts: PackedStringArray = (_args["recorte"] as String).split(",")
+	var size := Vector2i(int(parts[0]), int(parts[1]))
+	var feet := subject.get_global_transform_with_canvas().origin * ArtTexture.DENSITY
+	var corner := Vector2i(feet) - Vector2i(size.x / 2, size.y * 3 / 4)
+	return Rect2i(corner.clamp(Vector2i.ZERO, Stage.RENDER - size), size)
+
+
 func _strike(scene: Node, player: Player, kind: Hit.Kind) -> void:
 	var reach := float(_args.get("alcance", "5")) * ChapterMap.TILE
-	for target: Node in scene.find_children("*", "Node2D", true, false):
-		var place: Vector2 = (target as Node2D).global_position
-		if target == player or not target.has_method("take_hit"):
+	for target: Variant in scene.find_children("*", "Node2D", true, false):
+		# Um golpe pode tirar da cena alguém que ainda está na lista.
+		if not is_instance_valid(target) or target == player or not target.has_method("take_hit"):
 			continue
+		var place: Vector2 = (target as Node2D).global_position
 		if place.distance_to(player.global_position) <= reach:
 			target.call("take_hit", 1, player.global_position.direction_to(place), kind)
 

@@ -26,7 +26,7 @@ const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.8)
 ## Azulado enquanto o osso bumerangue segura o alvo parado.
 const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.6)
 ## Mais escuro, cansado depois de atacar: a hora de bater.
-const TIRED_FLASH := Color(0.12, 0.1, 0.22, 0.34)
+const TIRED_FLASH := Color(0.1, 0.2, 0.49, 0.36)
 ## Ticks do clarão de um golpe.
 const FLASH_TICKS := 6
 
