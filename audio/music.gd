@@ -6,7 +6,8 @@ extends Node
 ## Quem escolhe a faixa é a cena, pelo nome do arquivo sem a extensão:
 ## Music.play(&"overworld"). Pedir a faixa que já toca não muda nada, então ela
 ## segue inteira de uma sala para outra do mesmo tema e entre as telas do menu.
-## Na troca, a anterior some em instantes e a nova entra do começo.
+## Na troca, a anterior some em instantes e a nova entra do começo. Se a pedida
+## ainda está sumindo, ela volta de onde está.
 ##
 ## A introdução de cada faixa toca uma vez e o resto se repete sem emenda. O
 ## ponto de volta fica no .import do arquivo, gravado por tools/music/build.py.
@@ -37,19 +38,22 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-## Troca a faixa.
-func play(track: StringName, fade_time := FADE_TIME) -> void:
+## Troca a faixa: a anterior some em fade_time segundos, passam wait segundos
+## de silêncio e a nova entra.
+func play(track: StringName, fade_time := FADE_TIME, wait := 0.0) -> void:
 	if track == _track:
 		return
 	prepare(track)
 	_track = track
 	if _fade:
 		_fade.kill()
-	if not _player.playing:
-		_start()
-		return
 	_fade = create_tween()
-	_fade.tween_property(_player, "volume_linear", 0.0, fade_time)
+	if _player.playing and _player.stream == _streams.get(track):
+		_fade.tween_property(_player, "volume_linear", 1.0, FADE_TIME)
+		return
+	if _player.playing:
+		_fade.tween_property(_player, "volume_linear", 0.0, fade_time)
+	_fade.tween_interval(wait)
 	_fade.tween_callback(_start)
 
 

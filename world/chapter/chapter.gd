@@ -36,7 +36,8 @@ extends Node2D
 const TORCH_REACH := 170.0
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
-## Segundos até a música da luta sumir quando o chefe é vencido.
+## Segundos até a música da luta sumir quando o chefe é vencido ou o
+## personagem sai da sala. Quem é jogado para fora e volta logo ainda a ouve.
 const BOSS_FADE_TIME := 1.2
 ## Altura da barra do HUD no alto da tela. A sala aparece logo abaixo dela.
 const HUD_HEIGHT := 40.0
@@ -493,7 +494,11 @@ func _enter_room(room: Rect2i) -> void:
 	var theme := _map_view.theme_at(room.position)
 	_lighting.ambient = theme.ambient
 	var boss := rooms.boss_alive(room)
-	Music.play(boss.music if boss else StringName(theme.name))
+	if boss:
+		Music.play(boss.music)
+	else:
+		var left_boss := rooms.boss_alive(previous) != null
+		Music.play(StringName(theme.name), BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
 	_camera.position = _camera_target()
 	_clear_floor_effects()
 	rooms.activate.call_deferred(previous, false)

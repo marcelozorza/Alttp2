@@ -16,6 +16,8 @@ extends CanvasLayer
 
 ## Segundos com os botões desligados depois que a tela aparece.
 const INPUT_DELAY := 0.8
+## Segundos até a música entrar, para o toque da relíquia acabar antes.
+const MUSIC_DELAY := 1.2
 ## O que o jogador precisa saber ao sair da dungeon de teste (pedido de
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
@@ -65,7 +67,7 @@ func show_results(time_text: String, chapter_text: String, chests_text: String) 
 	_summary.text = "Tempo %s\n%s\nBaús abertos %s" % [time_text, chapter_text, chests_text]
 	if RunSettings.chapter == ChapterData.TUTORIAL:
 		_summary.text += TUTORIAL_PITCH
-	Music.play(&"victory")
+	Music.play(&"victory", Music.FADE_TIME, MUSIC_DELAY)
 	await _appear()
 
 
@@ -91,7 +93,7 @@ func show_victory(
 		_random_button.text = "Jogar outra semente"
 	_summary.text = summary
 	_random_button.visible = true
-	Music.play(&"ending")
+	Music.play(&"ending", Music.FADE_TIME, MUSIC_DELAY)
 	await _appear()
 
 

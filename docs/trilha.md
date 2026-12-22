@@ -31,8 +31,9 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 ## Quando cada uma entra
 
 - Quem escolhe a faixa é a cena, com `Music.play` (`audio/music.gd`). A faixa da dungeon tem o nome do tema visual dela (`DungeonTheme.name`), e a do chefe fica na cena dele (`music` em `enemies/boss.gd`).
-- Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada.
-- A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Vencido o chefe, a música some em 1,2 s e fica o silêncio até a relíquia. Quem sai da sala volta a ouvir a dungeon.
+- Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada, e a que ainda está sumindo volta de onde está.
+- A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Fora da sala ela leva 1,2 s para sumir, então quem é jogado para fora por um golpe e volta logo continua ouvindo a mesma luta.
+- Vencido o chefe, a música some e fica o silêncio até a relíquia. O toque da relíquia soa sozinho, e a fanfarra entra 1,2 s depois.
 - Na queda, a música some, e a da derrota entra junto com a tela.
 - A introdução toca uma vez e o resto se repete sem emenda. A de abertura vai até o fim e recomeça. Só a do fim do jogo toca uma vez e termina.
 - A pausa para a música, e ela volta de onde estava.
@@ -44,6 +45,7 @@ O Google Lyria 3 Pro gerou 40 tomadas, de duas a cinco por faixa, a partir de um
 As tomadas e os textos ficam fora do repositório, na pasta do projeto, em `audio/trilha/tomadas/` e `audio/trilha/pedidos.md`. `tools/music/build.py` transforma as escolhidas nos arquivos do jogo:
 
 - Aproxima o timbre delas, para soarem como um disco só, e abafa o agudo acima de 16 kHz.
+- Levanta devagar os trechos fracos, para a introdução não sumir atrás dos efeitos. O console quase não tinha dinâmica.
 - Iguala o volume: -14,5 LUFS nos lugares, o mesmo das músicas anteriores do mundo e das dungeons, -13,5 nas lutas e -15 na derrota.
 - Emenda a repetição. O Lyria repete as seções quase amostra por amostra, então o programa procura o ataque de nota em que a música coincide melhor com ela mesma e corta ali.
 

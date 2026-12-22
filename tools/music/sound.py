@@ -4,6 +4,7 @@ import re
 import subprocess
 
 import numpy as np
+from scipy.ndimage import maximum_filter1d
 from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 SR = 44100
@@ -71,6 +72,44 @@ def equalize(sound, correction):
     kernel = np.roll(np.fft.irfft(10.0 ** (curve / 20.0), size), size // 2) * np.hanning(size)
     out = np.stack([fftconvolve(sound[:, c], kernel) for c in range(2)], axis=1)
     return out[size // 2 : size // 2 + len(sound)]
+
+
+def steady(sound, start, amount=0.55, limits=(-4.0, 8.0)):
+    """Aproxima os trechos fracos dos fortes, devagar, sem apertar as notas.
+
+    O console quase não tinha dinâmica, e uma introdução muito baixa se perderia
+    atrás dos efeitos. Um trecho fraco só sobe enquanto os picos dele couberem
+    nos do resto. start é a amostra em que a repetição recomeça, ou None quando
+    a música acaba. Na repetição, o fim chega com o volume do ponto de volta. No
+    acabar, os últimos segundos somem como na gravação.
+    """
+    hop, width, tail = SR // 10, 40, 60
+    count = len(sound) // hop
+    back = None if start is None else start // hop
+    window = np.hanning(width + 1)
+
+    def around(values):
+        """O que vem antes e depois da faixa, para as médias não verem um corte."""
+        after = values[-width:][::-1] if back is None else values[back : back + width]
+        return np.concatenate([values[:width][::-1], values, after])
+
+    def smooth(values):
+        return np.convolve(around(values), window / window.sum(), mode="same")[width:-width]
+
+    heard = sosfiltfilt(butter(2, 120.0, "high", fs=SR, output="sos"), sound, axis=0)
+    level = 10.0 * np.log10(smooth((heard[: count * hop].reshape(count, -1) ** 2).mean(axis=1)) + 1e-12)
+    peak = 20.0 * np.log10(np.abs(sound[: count * hop]).reshape(count, -1).max(axis=1) + 1e-9)
+    peak = maximum_filter1d(around(peak), width + 1)[width:-width]
+    usual = 10.0 * np.log10((10.0 ** (level[level > level.max() - 20.0] / 10.0)).mean())
+    gain = np.clip(amount * (usual - level), *limits)
+    top = (peak + np.minimum(gain, 0.0)).max()
+    gain = smooth(np.minimum(gain, np.maximum(top - peak, np.minimum(gain, 0.0))))
+    if back is None:
+        gain[-tail:] = gain[-tail]
+    else:
+        gain[-tail:] += (gain[back] - gain[-1]) * np.linspace(0.0, 1.0, tail)
+    curve = np.interp(np.arange(len(sound)), (np.arange(count) + 0.5) * hop, gain)
+    return sound * 10.0 ** (curve[:, None] / 20.0)
 
 
 def _attacks(mono):

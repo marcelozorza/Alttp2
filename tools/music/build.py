@@ -10,6 +10,8 @@ pelo mesmo acabamento:
   banda, para as faixas soarem como um disco só.
 - O agudo é abafado como no chip de som do Super Nintendo, que não passa de
   16 kHz.
+- Os trechos fracos sobem devagar na direção dos fortes, para a introdução não
+  sumir atrás dos efeitos.
 - O volume é igualado pelo papel da faixa, com o pico abaixo de -1 dB.
 - A repetição é emendada no ponto em que a música coincide melhor com ela
   mesma. A introdução toca uma vez, e o arquivo .import leva o segundo em que a
@@ -81,7 +83,7 @@ def _build(take, folder, target):
         start = (at - first) / sound.SR
         note = f"repete de {start:6.2f} s, volta de {period / sound.SR:6.2f} s, semelhança {alike:.2f}"
         last = len(clean)
-    clean = clean[first:last]
+    clean = sound.steady(clean[first:last], round(start * sound.SR) if take.period else None)
     edge = np.linspace(0.0, 1.0, int(0.004 * sound.SR))[:, None]
     clean[: len(edge)] *= edge
     if start is None:

@@ -19,8 +19,10 @@ const ONCE := &"ending"
 const CHAPTER := 4
 ## Quadros até a troca de faixa acabar.
 const SWITCH := 40
-## Quadros até a música da luta sumir com o chefe.
+## Quadros até a música da luta sumir, com o chefe vencido ou fora da sala dele.
 const BOSS_FADE := 90
+## Quadros até a música da tela de fim entrar, depois do toque da relíquia.
+const END_SCREEN := 110
 ## Segundos ouvidos antes e depois da repetição, para procurar estalo.
 const EAR := 0.2
 ## Quantas vezes o salto entre duas amostras na repetição pode passar do maior
@@ -154,7 +156,13 @@ func _check_chapter() -> void:
 	var door := arena.get_center() + Vector2(0.0, 96.0)
 	await _place(door, Vector2.UP, SWITCH)
 	_expect_track("sala do chefe", &"boss_late")
-	await _place(start, Vector2.UP, SWITCH)
+	var player: AudioStreamPlayer = Music.get("_player")
+	var fight := player.get_stream_playback()
+	await _place(start, Vector2.UP, BOSS_FADE / 2)
+	await _place(door, Vector2.UP, SWITCH)
+	_expect("quem volta logo ouve a mesma luta", player.get_stream_playback() == fight)
+	_expect("e no volume de antes", is_equal_approx(player.volume_linear, 1.0))
+	await _place(start, Vector2.UP, BOSS_FADE)
 	_expect_track("fora da sala do chefe", &"kennel")
 	# A pausa no meio da troca segura a troca, e não só a faixa.
 	await _place(door, Vector2.UP, SWITCH / 4)
@@ -168,10 +176,12 @@ func _check_chapter() -> void:
 	await _frames(BOSS_FADE)
 	_expect_track("chefe vencido", &"")
 	await _place((_find(Relic) as Relic).global_position, Vector2.UP, SWITCH)
+	_expect_track("toque da relíquia", &"")
+	await _frames(END_SCREEN)
 	_expect_track("dungeon vencida", &"victory")
 	var end_screen: EndScreen = _chapter.get("_end_screen")
 	end_screen.show_victory("", "", "", 0)
-	await _frames(SWITCH)
+	await _frames(END_SCREEN)
 	_expect_track("jogo vencido", &"ending")
 
 
