@@ -74,11 +74,5 @@ static func _draw_piece(
 	var index := sheet.frame(clip, 0) + step
 	if height >= 1.0:
 		sheet.draw(canvas, index, foot)
-		return
-	# Afundando, o desenho desce e só aparece o que ainda está acima do chão.
-	var painted := sheet.bounds(index)
-	var shown := ArtTexture.snap(Vector2(0.0, painted.size.y * height)).y
-	var source := Rect2(sheet.region(index).position + sheet.foot + painted.position, painted.size)
-	source.size.y = shown
-	var target := Rect2(foot + Vector2(painted.position.x, painted.end.y - shown), source.size)
-	canvas.draw_texture_rect_region(sheet.texture, target, source)
+	else:
+		sheet.draw_sunk(canvas, index, foot, height)

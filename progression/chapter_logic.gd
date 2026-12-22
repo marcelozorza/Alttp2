@@ -117,13 +117,9 @@ var _goal_node := NO_NODE
 func _init(data: ChapterData) -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
 	_rooms = data.rooms
-	for id: int in data.goal_tools:
-		goal_tools |= Item.bit(id)
+	goal_tools = Item.bits(data.goal_tools)
 	for slot: String in data.slot_tools:
-		var need := 0
-		for id: int in data.slot_tools[slot]:
-			need |= Item.bit(id)
-		_slot_need[slot] = need
+		_slot_need[slot] = Item.bits(data.slot_tools[slot])
 	var slots: Array = data.blocks.keys()
 	slots.sort()
 	for slot: String in slots:

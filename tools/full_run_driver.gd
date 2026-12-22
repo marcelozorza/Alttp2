@@ -11,13 +11,9 @@ extends "res://tools/route_test.gd"
 ## aqui são as travas de mapa, de item e de fluxo.
 
 
-## Só prepara a caixa da física. O piloto começaria a jogar sozinho.
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	var shape := RectangleShape2D.new()
-	shape.size = PROBE
-	_query.shape = shape
-	_query.collision_mask = Layers.SCENERY
+## O piloto começaria a jogar sozinho.
+func _run() -> void:
+	pass
 
 
 ## Segue a rota do capítulo aberto e devolve quantos trechos travaram.

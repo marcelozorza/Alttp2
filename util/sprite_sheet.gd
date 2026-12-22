@@ -1,7 +1,8 @@
 class_name SpriteSheet
 extends Resource
-## Folha de quadros de um personagem ou efeito: uma textura só, com todos os
-## quadros do mesmo tamanho, e as sequências pelo nome.
+## Folha de quadros de um personagem ou efeito: uma textura só e as sequências
+## pelo nome. A textura traz só a parte pintada de cada quadro, encostada nas
+## outras, e quadros iguais dividem o mesmo pedaço.
 ##
 ## Quem tem direção usa nomes terminados em _down, _up e _side. O de lado olha
 ## para a direita, e o jogo espelha para a esquerda. Todo tempo é contado em
@@ -11,17 +12,15 @@ extends Resource
 ## pixels do mundo.
 
 @export var texture: Texture2D
-## Tamanho de um quadro.
+## Tamanho do quadro inteiro, com a folga em volta.
 @export var cell := Vector2.ZERO
-## Onde fica a origem do nó dentro do quadro.
-@export var foot := Vector2.ZERO
-@export var columns := 1
 ## Por sequência: primeiro quadro, quantos quadros, ticks de cada um e se
 ## repete (1) ou para no último (0).
 @export var clips := {}
-## Parte pintada de cada quadro, a partir da origem do nó. Vem medida da
-## montagem, para o jogo não ler a imagem de volta da placa de vídeo.
+## Parte pintada de cada quadro, a partir da origem do nó.
 @export var painted: Array[Rect2] = []
+## Onde essa parte está na textura.
+@export var regions: Array[Rect2] = []
 
 ## Parte pintada de cada sequência inteira, medida na primeira vez.
 var _clip_bounds := {}
@@ -55,10 +54,6 @@ func duration(clip: StringName) -> int:
 	return data[1] * data[2]
 
 
-func region(index: int) -> Rect2:
-	return Rect2(Vector2(index % columns, index / columns) * cell, cell)
-
-
 ## Parte pintada do quadro, a partir da origem, já espelhada se for o caso.
 func bounds(index: int, flipped := false) -> Rect2:
 	var rect := painted[index]
@@ -86,17 +81,34 @@ func clip_bounds(clip: StringName, flipped := false) -> Rect2:
 func draw(
 	canvas: CanvasItem, index: int, at := Vector2.ZERO, flipped := false, tint := Color.WHITE
 ) -> void:
-	var target := Rect2(at - foot, cell)
+	var target := bounds(index, flipped)
+	if not target.has_area():
+		return
+	target.position += at
 	if flipped:
-		target = Rect2(at + Vector2(foot.x - cell.x, -foot.y), Vector2(-cell.x, cell.y))
-	canvas.draw_texture_rect_region(texture, target, region(index), tint)
+		# Largura negativa espelha, e o canto segue sendo o da esquerda.
+		target.size.x = -target.size.x
+	canvas.draw_texture_rect_region(texture, target, regions[index], tint)
+
+
+## Desenha um quadro afundando no chão: ele desce, e só aparece o alto dele,
+## na fração height da altura.
+func draw_sunk(canvas: CanvasItem, index: int, at: Vector2, height: float) -> void:
+	var target := painted[index]
+	var source := regions[index]
+	source.size.y = ArtTexture.snap(Vector2(0.0, target.size.y * height)).y
+	if not source.has_area():
+		return
+	target.position += at + Vector2(0.0, target.size.y - source.size.y)
+	target.size = source.size
+	canvas.draw_texture_rect_region(texture, target, source)
 
 
 ## Põe o quadro num Sprite2D, com a origem dele sobre a do nó.
 func apply(sprite: Sprite2D, index: int, flipped := false) -> void:
 	sprite.texture = texture
 	sprite.region_enabled = true
-	sprite.region_rect = region(index)
+	sprite.region_rect = regions[index]
 	sprite.centered = false
 	sprite.flip_h = flipped
-	sprite.offset = Vector2(foot.x - cell.x if flipped else -foot.x, -foot.y)
+	sprite.offset = bounds(index, flipped).position

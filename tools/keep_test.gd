@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste do Castelo final, a dungeon 8 (world/keep/keep_data.gd), rodado pelo
 ## Godot sem tela junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
@@ -16,21 +16,9 @@ extends Node
 ## última diz quantas falharam. Não muda nada no projeto.
 
 const CHAPTER := 8
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 ## Quadros de espera que cobrem a recarga da chama e da bomba.
 const RELOAD := 200
 const LEASH_LIMIT := 240
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -40,97 +28,23 @@ func _run() -> void:
 	var tools: Array = data.starting_tools.duplicate()
 	tools.append(Item.Id.FUSION)
 	data.starting_tools = tools
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = data
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(data)
 	_expect("o castelo abre com a coleira", _player != null and _player.has_tool(Item.Id.FUSION))
 	_expect("tema do castelo final", _chapter.get("_map_view").theme.name == "keep")
 	_expect("o tema vale para o capítulo 8", DungeonTheme.for_chapter(8).name == "keep")
 	_player.invulnerable = true
-	# Os inimigos comuns ficam de fora: um deles no caminho para o voo.
-	for enemy: Node in _in_chapter(Enemy):
-		for list: Array in _chapter.rooms.actors.values():
-			list.erase(enemy)
-		enemy.queue_free()
+	_remove_enemies()
 	await _check_stakes()
 	await _check_bazooka()
 	await _check_flamethrower()
 	await _check_glide()
 	await _check_bridges()
 	await _check_boss()
-	print("CASTELO: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-func _cell() -> Vector2i:
-	return ChapterMap.cell_of(_player.global_position)
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	for action: StringName in Loadout.SLOTS:
-		Input.action_release(action)
-	Input.action_release(&"attack")
-
-
-func _go(cell: Vector2i, facing: Vector2, rest := 24) -> void:
-	await _go_point(_center(cell), facing, rest)
-
-
-func _go_point(point: Vector2, facing: Vector2, rest := 2) -> void:
-	_release_all()
-	_player.global_position = point
-	_player.velocity = Vector2.ZERO
-	_player.health = _player.max_health
-	_player.facing = facing
-	await _frames(rest)
-
-
-func _tap(actions: Array[StringName], frames := 2) -> void:
-	for action: StringName in actions:
-		Input.action_press(action)
-	await _frames(frames)
-	for action: StringName in actions:
-		Input.action_release(action)
-
-
-func _falling() -> bool:
-	return _player.get("_state") == Player.State.FALL
-
-
-func _near(cell: Vector2i) -> bool:
-	return _player.global_position.distance_to(_center(cell)) < 6.0
+	await _finish_checks("CASTELO")
 
 
 func _check_logic(data: ChapterData) -> void:
-	var tools := 0
-	for id: int in data.starting_tools:
-		tools |= Item.bit(id)
+	var tools := Item.bits(data.starting_tools)
 	var logic := ChapterLogic.new(data)
 	_expect("lógica do jogo: com a coleira no baú, vence", logic.is_beatable(data.items, tools))
 	var without: Dictionary = data.items.duplicate()
@@ -243,16 +157,16 @@ func _check_glide() -> void:
 	await _go(Vector2i(43, 34), Vector2.UP)
 	var health := _player.health
 	var gliding := await _glide()
-	print("  voo planado: desce em %s" % _cell())
+	print("  voo planado: desce em %s" % _here())
 	_expect(
 		"voo planado: cruza a faixa de abismo para o norte",
-		gliding and _cell() == Vector2i(43, 31) and _player.health == health
+		gliding and _here() == Vector2i(43, 31) and _player.health == health
 	)
 	await _go(Vector2i(43, 31), Vector2.DOWN)
 	await _glide()
 	_expect(
 		"voo planado: volta para o sul sem cair",
-		_cell().x == 43 and _cell().y >= 34 and not _falling() and _player.health == health
+		_here().x == 43 and _here().y >= 34 and not _falling() and _player.health == health
 	)
 
 
@@ -265,28 +179,28 @@ func _check_bridges() -> void:
 	await _go(Vector2i(29, 27), Vector2.UP)
 	var health := _player.health
 	await _glide()
-	_expect("ponte quebrada: o voo para o norte chega à plataforma", _cell() == Vector2i(29, 22))
+	_expect("ponte quebrada: o voo para o norte chega à plataforma", _here() == Vector2i(29, 22))
 	await _go(Vector2i(28, 21), Vector2.LEFT)
 	await _glide()
-	_expect("ponte quebrada: o voo para o oeste chega à saída", _cell() == Vector2i(22, 21))
+	_expect("ponte quebrada: o voo para o oeste chega à saída", _here() == Vector2i(22, 21))
 	await _go(Vector2i(22, 21), Vector2.RIGHT)
 	await _glide()
 	_expect(
 		"ponte quebrada: o voo de volta para o leste para na plataforma",
-		_cell() == Vector2i(28, 21)
+		_here() == Vector2i(28, 21)
 	)
 	await _go(Vector2i(37, 21), Vector2.LEFT)
 	await _glide()
-	_expect("ponte quebrada: a volta do coração para na plataforma", _cell() == Vector2i(31, 21))
+	_expect("ponte quebrada: a volta do coração para na plataforma", _here() == Vector2i(31, 21))
 	await _go(Vector2i(68, 27), Vector2.LEFT)
 	await _glide()
-	_expect("passarela: o voo para o oeste chega à coluna", _cell() == Vector2i(61, 27))
+	_expect("passarela: o voo para o oeste chega à coluna", _here() == Vector2i(61, 27))
 	await _go(Vector2i(61, 21), Vector2.RIGHT)
 	await _glide()
-	print("  passarela: o voo longo desce em %s" % _cell())
+	print("  passarela: o voo longo desce em %s" % _here())
 	_expect(
 		"passarela: o voo de dez casas chega ao outro lado",
-		_cell().y == 21 and _cell().x >= 72 and _cell().x <= 78
+		_here().y == 21 and _here().x >= 72 and _here().x <= 78
 	)
 	_expect("pontes: nenhum voo custou vida", _player.health == health and not _falling())
 
@@ -297,9 +211,7 @@ func _check_bridges() -> void:
 func _check_boss() -> void:
 	Loadout.assign(&"item_y", Item.Id.FIRE)
 	await _go(Vector2i(50, 14), Vector2.UP, 30)
-	var king: IronKing = null
-	for node: Node in _in_chapter(IronKing):
-		king = node
+	var king := _find(IronKing) as IronKing
 	_expect("chefe: o Rei de Ferro está na sala do trono", king != null)
 	if not king:
 		return
@@ -322,7 +234,7 @@ func _check_boss() -> void:
 		var broke := false
 		for _try: int in 3:
 			var side := _free_side(king)
-			await _go_point(king.global_position + side * 110.0 + Vector2(0.0, -12.0), -side)
+			await _place(king.global_position + side * 110.0 + Vector2(0.0, -12.0), -side, 2)
 			Input.action_press(&"item_y")
 			await _frames(3)
 			Input.action_press(&"item_x")
@@ -344,7 +256,7 @@ func _check_boss() -> void:
 			king.take_hit(1, Vector2.UP, Hit.Kind.STRONG_FIRE)
 			_expect("chefe: sem a armadura, a chama não fere", king.health == before)
 		var near := _free_side(king)
-		await _go_point(king.global_position + near * 30.0 + Vector2(0.0, -12.0), -near)
+		await _place(king.global_position + near * 30.0 + Vector2(0.0, -12.0), -near, 2)
 		for _i: int in 14:
 			if king.is_armored() or king.health <= 0:
 				break
@@ -372,12 +284,3 @@ func _check_boss() -> void:
 ## põe o Giorgino dentro de uma parede.
 func _free_side(king: IronKing) -> Vector2:
 	return Vector2.DOWN if king.global_position.y < king.arena.get_center().y else Vector2.UP
-
-
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found

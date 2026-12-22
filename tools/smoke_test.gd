@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste de fumaça, rodado pelo Godot sem tela:
 ##
 ##     godot --headless --path . --import
@@ -31,29 +31,6 @@ extends Node
 const ACTIONS := [
 	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
 ]
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _joy(button: int) -> void:
-	var ev := InputEventJoypadButton.new()
-	ev.button_index = button
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _frames(3)
-	var up := InputEventJoypadButton.new()
-	up.button_index = button
-	up.pressed = false
-	Input.parse_input_event(up)
-	await _frames(3)
 
 
 func _key(key: Key) -> void:
@@ -159,13 +136,7 @@ func _run() -> void:
 	await _check_practice()
 	_check_logic()
 	await _check_randomized()
-	print("FIM DO TESTE")
-	# Sons tocando no fechamento deixam o Godot acusar recurso preso.
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
+	await _finish("FIM DO TESTE")
 
 
 func _entrance(chapter: int) -> DungeonEntrance:
@@ -328,7 +299,7 @@ func _check_pause_and_defeat() -> void:
 	var start := player.global_position
 	player.global_position = start + Vector2(80.0, 0.0)
 	player.take_hit(99, Vector2.ZERO)
-	print("DERROTA: vida %d, caído %s" % [player.health, player.get("_state") == Player.State.DEAD])
+	print("DERROTA: vida %d, caído %s" % [player.health, player.is_dead()])
 	await _frames(70)
 	print("DERROTA: tela %s, jogo parado %s" % [defeat.visible, get_tree().paused])
 	await _frames(60)
@@ -668,9 +639,7 @@ func _check_logic() -> void:
 	for chapter: int in range(0, ChapterData.count() + 1):
 		var data := ChapterData.load_number(chapter)
 		var logic := ChapterLogic.new(data)
-		var tools := 0
-		for id: int in data.starting_tools:
-			tools |= Item.bit(id)
+		var tools := Item.bits(data.starting_tools)
 		var spheres: Array[String] = []
 		for sphere: Array in logic.spheres(data.items, tools):
 			spheres.append(",".join(PackedStringArray(sphere)))

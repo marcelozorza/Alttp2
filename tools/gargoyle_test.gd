@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste da gárgula, o chefe da Torre suspensa (enemies/gargoyle.gd), rodado
 ## pelo Godot sem tela, junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
@@ -19,39 +19,19 @@ const ENTRANCE := Vector2i(49, 8)
 ## Limite de quadros esperando cada fase.
 const WAIT := 900
 
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
 
 func _run() -> void:
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.load_number(CHAPTER)
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(ChapterData.load_number(CHAPTER))
 	_expect("a torre abre", _player != null)
 	_expect("tema do céu", DungeonTheme.for_chapter(CHAPTER).name == "sky")
 	_player.invulnerable = true
 	_player.global_position = (Vector2(ENTRANCE) + Vector2(0.5, 0.5)) * ChapterMap.TILE
 	await _frames(30)
-	var boss := _find_boss()
+	var boss := _find(Gargoyle) as Gargoyle
 	_expect("a gárgula está na sala", boss != null)
 	if boss:
 		await _check_boss(boss)
-	print("GARGULA: %d conferências, %d falhas" % [_checks, _failures])
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
+	await _finish_checks("GARGULA")
 
 
 func _check_boss(boss: Gargoyle) -> void:
@@ -85,7 +65,7 @@ func _check_boss(boss: Gargoyle) -> void:
 			_expect("decola depois de 4 golpes (%d)" % hits, hits == boss.perch_damage_limit)
 	_expect("vencida em 3 a 4 ciclos (%d)" % cycles, boss.health <= 0 and cycles in [3, 4])
 	await _frames(20)
-	_expect("a relíquia aparece", _find_relic() != null)
+	_expect("a relíquia aparece", _find(Relic) != null)
 
 
 func _until(condition: Callable) -> bool:
@@ -94,29 +74,3 @@ func _until(condition: Callable) -> bool:
 			return true
 		await get_tree().physics_frame
 	return false
-
-
-func _find_boss() -> Gargoyle:
-	for node: Node in _chapter.find_children("*", "", true, false):
-		if node is Gargoyle:
-			return node as Gargoyle
-	return null
-
-
-func _find_relic() -> Node:
-	for node: Node in _chapter.find_children("*", "", true, false):
-		if node is Relic:
-			return node
-	return null
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])

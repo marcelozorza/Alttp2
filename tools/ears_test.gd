@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste das orelhas de voo e do buraco (items/ears.gd, world/hole_field.gd),
 ## rodado pelo Godot sem tela, junto com o teste de fumaça
 ## (tools/run_smoke_test.sh):
@@ -13,35 +13,17 @@ extends Node
 ## falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/ears_bench_data.gd"
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 ## Botão em que o teste põe as orelhas.
 const EARS_BUTTON := &"item_y"
-const SLACK := 2.0
 const ARRIVE := 6.0
 ## Quadros de espera depois de uma queda: a queda e a invencibilidade.
 const AFTER_FALL := 90
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
 
 
 func _run() -> void:
 	Loadout.reset()
 	Loadout.assign(EARS_BUTTON, Item.Id.EARS)
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_bench(BENCH)
 	_expect("a bancada abre", _player != null)
 	_check_logic()
 	await _check_fall_without_ears()
@@ -56,83 +38,17 @@ func _run() -> void:
 	await _check_enemy_and_bomb()
 	await _check_plate_and_ice()
 	_check_boss()
-	print("ORELHAS: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-func _falling() -> bool:
-	return _player.get("_state") == Player.State.FALL
+	await _finish_checks("ORELHAS")
 
 
 func _flying() -> bool:
-	var ears: Ears = _player.get("_ears")
+	var ears: Ears = _player.ears
 	return ears != null and ears.flying
-
-
-## Centro de uma casa do mapa, em pixels.
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-## Leva o personagem a uma casa, parado, no chão e com a vida cheia.
-func _go(cell: Vector2i, frames := 24) -> void:
-	_release_all()
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.health = _player.max_health
-	await _frames(frames)
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	Input.action_release(EARS_BUTTON)
-
-
-func _steer(target: Vector2) -> void:
-	var offset := target - _player.global_position
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	if offset.x < -SLACK:
-		Input.action_press(&"move_left")
-	if offset.x > SLACK:
-		Input.action_press(&"move_right")
-	if offset.y < -SLACK:
-		Input.action_press(&"move_up")
-	if offset.y > SLACK:
-		Input.action_press(&"move_down")
 
 
 ## Anda até o alvo sem bater as orelhas. Devolve se o personagem caiu.
 func _walk_to(target: Vector2, limit := 200) -> bool:
 	return await _fly_to(target, -1, 0, limit)
-
-
-## Objetos de uma classe na cena do capítulo.
-func _find(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_find(script, child))
-	return found
 
 
 ## Anda até o alvo batendo as orelhas a cada interval ticks: a primeira
@@ -152,7 +68,7 @@ func _fly_to(target: Vector2, interval: int, early_at := 0, limit := 300) -> boo
 			Input.action_press(EARS_BUTTON)
 		elif Input.is_action_pressed(EARS_BUTTON):
 			Input.action_release(EARS_BUTTON)
-		_steer(target)
+		_head_to(target)
 		await get_tree().physics_frame
 	_release_all()
 	return fell
@@ -179,7 +95,7 @@ func _fell_back_to(cell: Vector2i) -> bool:
 
 
 func _check_logic() -> void:
-	var data := ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
+	var data := _bench_data(BENCH)
 	var logic := ChapterLogic.new(data)
 	var spring := Item.bit(Item.Id.SPRING)
 	_expect("lógica: com as orelhas no baú, vence", logic.is_beatable(data.items, spring))
@@ -273,7 +189,7 @@ func _check_knockback() -> void:
 		if _player.global_position.distance_to(target) < ARRIVE or _falling():
 			fell = _falling()
 			break
-		var ears: Ears = _player.get("_ears")
+		var ears: Ears = _player.ears
 		var beat := frame == 0 or (ears != null and ears.flying and ears.in_window())
 		if not knocked and ears != null and ears.flying:
 			var since: int = Clock.tick - int(ears.get("_last_flap_tick"))
@@ -286,7 +202,7 @@ func _check_knockback() -> void:
 			Input.action_press(EARS_BUTTON)
 		elif Input.is_action_pressed(EARS_BUTTON):
 			Input.action_release(EARS_BUTTON)
-		_steer(target)
+		_head_to(target)
 		await get_tree().physics_frame
 	_release_all()
 	_expect("arremesso: voando, o golpe arremessa", knocked)
@@ -307,8 +223,8 @@ func _check_high_ground() -> void:
 
 
 func _check_enemy_and_bomb() -> void:
-	await _go(Vector2i(42, 2), 30)
-	var minion: Enemy = _find(Enemy)[0]
+	await _go(Vector2i(42, 2), Vector2.ZERO, 30)
+	var minion: Enemy = _in_chapter(Enemy)[0]
 	_player.health = _player.max_health
 	minion.global_position = _center(Vector2i(47, 7))
 	await _frames(4)
@@ -325,7 +241,7 @@ func _check_enemy_and_bomb() -> void:
 
 
 func _check_plate_and_ice() -> void:
-	var plates := _find(TimedPlate)
+	var plates := _in_chapter(TimedPlate)
 	var plate: TimedPlate = plates[0] if not plates.is_empty() else null
 	await _go(Vector2i(42, 3))
 	await _fly_to(_center(Vector2i(48, 3)), 30)
@@ -341,7 +257,7 @@ func _check_plate_and_ice() -> void:
 			Input.action_press(EARS_BUTTON)
 		else:
 			Input.action_release(EARS_BUTTON)
-		_steer(target)
+		_head_to(target)
 		await get_tree().physics_frame
 		slid = slid or _player.on_ice
 	_release_all()
@@ -353,6 +269,6 @@ func _check_plate_and_ice() -> void:
 
 
 func _check_boss() -> void:
-	var bosses := _find(Boss)
+	var bosses := _in_chapter(Boss)
 	var walled := not bosses.is_empty() and ((bosses[0] as Boss).collision_mask & Layers.HOLE) != 0
 	_expect("chefe: o buraco é parede para ele", walled)

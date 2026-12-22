@@ -20,6 +20,7 @@
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
+# Um teste que não carrega nunca chamaria o fim, então cada um tem um prazo.
 set -u
 GODOT="${1:-godot}"
 MODE="${2:-}"
@@ -43,7 +44,7 @@ fi
 CORES="$(nproc 2>/dev/null || echo 2)"
 export GODOT LOGS
 echo "$TESTS" | tr ' ' '\n' | xargs -P "$CORES" -I{} sh -c \
-	'"$GODOT" --headless --fixed-fps 60 --path . "res://tools/{}_test.tscn" > "$LOGS/{}.log" 2>&1'
+	'timeout 900 "$GODOT" --headless --fixed-fps 60 --path . "res://tools/{}_test.tscn" > "$LOGS/{}.log" 2>&1'
 
 for TEST in $TESTS; do
 	LOG="$LOGS/$TEST.log"

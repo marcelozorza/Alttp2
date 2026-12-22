@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://player/player.gd" id="1_script"]
 [ext_resource type="Script" path="res://player/sword.gd" id="2_sword"]
 [ext_resource type="Material" path="res://util/flash.tres" id="3_flash"]
+[ext_resource type="Script" path="res://player/player_art.gd" id="4_art"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(24, 16)
 
@@ -11,6 +12,7 @@ motion_mode = 1
 script = ExtResource("1_script")
 
 [node name="Visual" type="Node2D" parent="."]
+script = ExtResource("4_art")
 
 [node name="Art" type="Sprite2D" parent="Visual"]
 material = ExtResource("3_flash")

@@ -162,9 +162,6 @@ func _ready() -> void:
 			if Progress.was_opened(data.number, chest.location_id):
 				chest.open_silently()
 	else:
-		var tools := 0
-		for id: int in data.starting_tools:
-			tools |= Item.bit(id)
 		# No treino, a vida com que se chega ao capítulo no jogo linear: a do
 		# começo e os corações dos capítulos anteriores, até o teto. Até
 		# 2026-12-04 todo capítulo começava com 6 pontos, e o castelo final
@@ -173,7 +170,7 @@ func _ready() -> void:
 		var health := mini(
 			_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap
 		)
-		_player.restore(tools, health)
+		_player.restore(Item.bits(data.starting_tools), health)
 	if _keeps_dungeon():
 		DungeonState.apply(self, Progress.dungeon_state(data.number))
 	_player.invulnerable = data.no_damage

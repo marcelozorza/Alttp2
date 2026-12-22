@@ -1,4 +1,4 @@
-# gdlint: disable=max-file-lines,max-public-methods
+# gdlint: disable=max-public-methods
 class_name Player
 extends MomentumBody
 ## Personagem controlado pelo jogador.
@@ -54,38 +54,15 @@ signal died
 
 enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
-## Clarão sobre o desenho do Giorgino sem vida (util/flash.gdshader). A
-## corrida não tem tom: o desenho inclinado e os passos rápidos bastam
-## (pedido de Marcelo em 2026-11-08).
-const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
 ## Clarão leve em volta dele, para nunca sumir no escuro.
 const LIGHT_REACH := 110.0
 const LIGHT_COLOR := Color(0.34, 0.32, 0.36)
-const SHEET := preload("res://art/giorgino.res")
-## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
-## Marcelo em 2026-11-08: a gosma tem que ser desenho).
-const GOO_SHEET := preload("res://art/giorgino_goo.res")
-## Parado, ele pisca por alguns ticks de tempos em tempos.
-const BLINK_EVERY := 190
-const BLINK_TICKS := 7
-## Ticks entre os sons de passo da corrida.
-const RUN_STEP_TICKS := 9
-## Gotas de suor do cansaço.
-const SWEAT := preload("res://art/sweat.res")
-## Cor da espada travada. A granada do ugly usa a mesma cor.
-const SWORD_LOCK_COLOR := Color(0.95, 0.35, 0.85, 1.0)
-## Cor da barra da trava ao apertar o ataque com a espada travada.
-const SWORD_DENIED_COLOR := Color(1.0, 1.0, 1.0, 1.0)
-## Ticks em que a barra da trava fica branca depois de um aperto sem efeito.
-const SWORD_DENIED_TICKS := 6
 const BOMB_SCENE := preload("res://items/bomb.tscn")
 const FIREBALL_SCENE := preload("res://items/fireball.tscn")
 ## Desvios laterais, em pixels, tentados ao cruzar um degrau desalinhado.
 const LEDGE_SEARCH := [
 	0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7, -8, 8, -9, 9, -10, 10, -11, 11, -12, 12
 ]
-## Quanto o desenho alcança a posição real por tick depois de cruzar um degrau.
-const VISUAL_CATCH_UP := 3.0
 ## Segundos entre o som da pancada e o aviso de vida baixa, para não se
 ## misturarem.
 const LOW_HEALTH_DELAY := 0.3
@@ -93,16 +70,11 @@ const LOW_HEALTH_DELAY := 0.3
 const SHADOW_WIDTH := 34.0
 ## Centro da sombra, na altura dos pés do desenho.
 const SHADOW_CENTER := Vector2(0.0, 7.0)
-## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.55)
-const CHARGED_BLINK_TICKS := 8
 ## Tick de um aperto que não está valendo.
 const NO_HOLD := -1
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
 const FALL_TICKS := 24
-## Quanto o desenho afunda na queda, em pixels.
-const FALL_SINK := 10.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -255,8 +227,12 @@ var floating_sources := 0
 var fire_supply := ToolCharges.new()
 var bomb_supply := ToolCharges.new()
 var denied_tick := -1000
+## Tick do último ataque apertado com a espada travada.
+var sword_denied_tick := -1000
+## Orelhas de voo, criadas na primeira batida (items/ears.gd).
+var ears: Ears
+var state := State.WALK
 
-var _state := State.WALK
 var _state_tick := 0
 var _run_direction := Vector2.ZERO
 ## Fôlego, de 0 (cansado) a 1 (cheio).
@@ -276,34 +252,23 @@ var _passing_enemies := false
 var _tools := 0
 var _z := 0.0
 var _z_velocity := 0.0
-var _visual_offset := 0.0
-var _drawn_height := 0.0
 ## Altura e tempo do pulo em andamento, da mola comum ou da forte. Fora de um
 ## pulo, os da mola comum, que também regem a queda de um degrau.
 var _air_height := 44.0
 var _air_time := 0.5
 var _sword_lock_until_tick := 0
 var _sword_lock_ticks := 1
-var _sword_denied_tick := -1000
 ## Tick em que o botão de ataque foi apertado e segue apertado. NO_HOLD
 ## quando não há.
 var _attack_hold_tick := NO_HOLD
 var _jump_charges := ToolCharges.new()
-## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
-var _last_step := 0
-## Orelhas de voo, criadas na primeira batida (items/ears.gd).
-var _ears: Ears
 ## Onde o Giorgino volta depois de cair num buraco.
 var _fall_back := Vector2.ZERO
 ## Última bomba posta, para a bola de fogo do mesmo tick não a acender.
 var _fresh_bomb: Bomb
 
-@onready var _visual: Node2D = $Visual
-@onready var _art: Sprite2D = $Visual/Art
+@onready var _art: PlayerArt = $Visual
 @onready var _sword: Sword = $Visual/Sword
-@onready var _sword_lock_bar: ColorRect = $Visual/SwordLock
-@onready var _sweat: Sprite2D = $Visual/Sweat
-@onready var _sword_lock_width: float = _sword_lock_bar.size.x
 @onready var _feet: CollisionShape2D = $Feet
 
 
@@ -322,27 +287,24 @@ func _physics_process(delta: float) -> void:
 	_recharge_tools()
 	_warn_low_health()
 	var direction := _read_direction()
-	if _state == State.FALL:
+	if state == State.FALL:
 		direction = Vector2.ZERO
 	_update_state(direction)
 	_breathe()
-	var in_control := _state == State.WALK or _state == State.RUN
+	var in_control := state == State.WALK or state == State.RUN
 	if in_control:
 		# A frente se atualiza antes do golpe, para que direção e ataque
 		# apertados no mesmo tick golpeiem na nova direção.
 		_update_facing(direction)
-		if Input.is_action_just_pressed("attack") and not _is_flying():
+		if Input.is_action_just_pressed("attack") and not is_flying():
 			_attack()
 			_attack_hold_tick = Clock.tick
 		_use_tools()
 	_update_charge(in_control)
-	if _state == State.KNOCKBACK:
-		# Arremessado, sem controle, até o atrito parar o personagem.
+	if state == State.KNOCKBACK or state == State.DEAD:
+		# Arremessado ou sem vida, sem controle, só perde o embalo que tinha.
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
-	elif _is_down():
-		# Sem vida, só perde o embalo que tinha.
-		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
-	elif _state == State.FALL:
+	elif state == State.FALL:
 		velocity = Vector2.ZERO
 	else:
 		_steer(direction, delta)
@@ -350,7 +312,10 @@ func _physics_process(delta: float) -> void:
 	_pass_enemies()
 	move_with_impacts()
 	_update_height(delta)
-	_update_visuals()
+	_art.refresh()
+	var flicker := Clock.tick < _invincible_until_tick and Clock.tick % 6 < 3
+	modulate.a = 0.3 if flicker else 1.0
+	queue_redraw()
 
 
 ## Diz se o personagem tem a ferramenta. Recebe um Item.Id.
@@ -399,7 +364,7 @@ func max_charges(id: int) -> int:
 ## Recupera vida, até a máxima, sem mexer nela. É o que o ossinho deixado por
 ## um inimigo faz.
 func heal(amount: int) -> void:
-	if _state == State.DEAD:
+	if state == State.DEAD:
 		return
 	health = mini(health + amount, max_health)
 	Sfx.play(&"item_heart")
@@ -439,33 +404,33 @@ func is_airborne() -> bool:
 	return _z > 0.0 or _z_velocity > 0.0
 
 
-## Sem vida, caído, à espera da tela de derrota.
 ## Verdadeiro nos segundos de cansaço depois que o fôlego da corrida acaba.
 func is_tired() -> bool:
 	return Clock.tick < _tired_until_tick
 
 
+## Sem vida, deitado, à espera da tela de derrota.
 func is_dead() -> bool:
-	return _state == State.DEAD
+	return state == State.DEAD
 
 
 ## Arremessado por uma batida, sem controle. As orelhas de voo seguram o
 ## ritmo enquanto isso dura (items/ears.gd).
 func is_knocked_back() -> bool:
-	return _state == State.KNOCKBACK
+	return state == State.KNOCKBACK
 
 
 ## Recebe a batida de outro corpo. Uma batida forte arremessa o personagem,
 ## a menos que ele esteja caído, caso em que só muda de embalo.
 func add_impact_velocity(delta_velocity: Vector2) -> void:
 	velocity += delta_velocity
-	if delta_velocity.length() > recover_speed and not _is_down():
+	if delta_velocity.length() > recover_speed and not is_dead():
 		_enter(State.KNOCKBACK)
 
 
 func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 	velocity = new_velocity
-	if rebound > recover_speed and not _is_down():
+	if rebound > recover_speed and not is_dead():
 		_enter(State.KNOCKBACK)
 
 
@@ -473,9 +438,9 @@ func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 ## ignorados. O empurrão vem separado, pela física da batida. Sem vida, o
 ## personagem cai e avisa a cena, que mostra a tela de derrota.
 func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
-	if _state == State.DEAD or Clock.tick < _invincible_until_tick:
+	if state == State.DEAD or Clock.tick < _invincible_until_tick:
 		return
-	if run_invincible and _state == State.RUN:
+	if run_invincible and state == State.RUN:
 		return
 	if invulnerable:
 		return
@@ -501,7 +466,7 @@ func _lose_health(amount: int) -> void:
 ## Empurrão de vento (mechanics/wind.gd): desloca o personagem sem tirar o
 ## controle dele, parando em paredes.
 func shove(motion: Vector2) -> void:
-	if _state != State.DEAD:
+	if state != State.DEAD:
 		move_and_collide(motion)
 
 
@@ -517,7 +482,7 @@ func _warn_low_health() -> void:
 func _pass_enemies() -> void:
 	if is_airborne():
 		_set_passing_enemies(true)
-	elif _passing_enemies and not _touches_enemy():
+	elif _passing_enemies and _feet_fit(global_position, Layers.ENEMY):
 		_set_passing_enemies(false)
 
 
@@ -527,20 +492,6 @@ func _set_passing_enemies(passing: bool) -> void:
 	_passing_enemies = passing
 	collision_layer = Layers.AIR if passing else Layers.SCENERY
 	collision_mask = Layers.SCENERY if passing else Layers.SCENERY | Layers.ENEMY
-
-
-## Diz se os pés estão sobre algum inimigo comum.
-func _touches_enemy() -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _feet.shape
-	query.transform = Transform2D(0.0, global_position + _feet.position)
-	query.collision_mask = Layers.ENEMY
-	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
-
-
-## Sem vida: deitado, sem controle e sem arremesso.
-func _is_down() -> bool:
-	return _state == State.DEAD
 
 
 ## Trava a espada por alguns segundos. Durante a invencibilidade, nada
@@ -560,14 +511,19 @@ func is_sword_locked() -> bool:
 	return Clock.tick < _sword_lock_until_tick
 
 
+## Quanto falta da trava da espada, de 1 a 0.
+func sword_lock_left() -> float:
+	return maxf(0.0, float(_sword_lock_until_tick - Clock.tick) / _sword_lock_ticks)
+
+
 ## Golpe de espada, a varredura à frente. Correr e atacar encerra a corrida.
 ## Com a espada travada, o aperto só faz a barra da trava piscar.
 func _attack() -> void:
 	if is_sword_locked():
-		_sword_denied_tick = Clock.tick
+		sword_denied_tick = Clock.tick
 		Sfx.play(&"sword_denied")
 		return
-	if _state == State.RUN:
+	if state == State.RUN:
 		_enter(State.WALK)
 	_sword.strong = has_tool(Item.Id.STRONG_SWORD)
 	_sword.attack(facing)
@@ -585,7 +541,7 @@ func _update_charge(in_control: bool) -> void:
 	var holding := (
 		in_control
 		and charge_time > 0.0
-		and _state == State.WALK
+		and state == State.WALK
 		and not is_airborne()
 		and not is_sword_locked()
 	)
@@ -654,7 +610,7 @@ func _use_item(id: int) -> void:
 	if id == Item.Id.NONE or not has_tool(id):
 		return
 	# Voando, só as orelhas funcionam.
-	if _is_flying() and id != Item.Id.EARS:
+	if is_flying() and id != Item.Id.EARS:
 		return
 	match id:
 		Item.Id.FIRE:
@@ -664,9 +620,9 @@ func _use_item(id: int) -> void:
 		Item.Id.SPRING:
 			_jump()
 		Item.Id.BOOMERANG:
-			_throw_boomerang()
+			Boomerang.throw_from(self)
 		Item.Id.FAN:
-			_use_fan()
+			HandFan.use(self)
 		Item.Id.EARS:
 			_flap_ears()
 		Item.Id.LEASH:
@@ -678,36 +634,26 @@ func is_floating() -> bool:
 	return floating_sources > 0 or is_airborne()
 
 
-## Osso bumerangue (items/boomerang.gd).
-func _throw_boomerang() -> void:
-	Boomerang.throw_from(self)
-
-
-## Ventarola (items/hand_fan.gd): sopra enquanto o botão segue apertado.
-func _use_fan() -> void:
-	HandFan.use(self)
-
-
 ## Orelhas de voo, a levitação por ritmo (items/ears.gd). Cada aperto é uma
 ## batida, e as orelhas decidem se ela começa, mantém ou encerra o voo.
 func _flap_ears() -> void:
-	if not _ears:
-		_ears = Ears.new()
-		_ears.player = self
-		_visual.add_child(_ears)
-	_ears.flap()
+	if not ears:
+		ears = Ears.new()
+		ears.player = self
+		_art.add_child(ears)
+	ears.flap()
 
 
 ## Voando com as orelhas: anda mais devagar e não usa a espada nem outro item.
-func _is_flying() -> bool:
-	return _ears != null and _ears.flying
+func is_flying() -> bool:
+	return ears != null and ears.flying
 
 
 ## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
 ## controle, e volta em back, com hole_damage pontos a menos e a
 ## invencibilidade de um golpe.
 func fall_into_hole(back: Vector2) -> void:
-	if _state == State.DEAD or _state == State.FALL:
+	if state == State.DEAD or state == State.FALL:
 		return
 	_fall_back = back
 	velocity = Vector2.ZERO
@@ -832,35 +778,34 @@ func _try_ledge(direction: Vector2, delta: float) -> void:
 func _cross_ledge(target_y: float, height_change: float) -> void:
 	for offset: int in LEDGE_SEARCH:
 		var target := Vector2(global_position.x + offset, target_y)
-		if _is_free_at(target):
+		if _feet_fit(target, collision_mask):
 			var drawn_before := global_position.y - _z
 			global_position = target
 			_z = maxf(_z + height_change, 0.0)
-			_visual_offset = drawn_before - (global_position.y - _z)
+			_art.lag = drawn_before - (global_position.y - _z)
 			if height_change > 0.0:
 				Sfx.play(&"ledge_drop")
 			return
 
 
-## Diz se os pés caberiam na posição, sem encostar em nada.
-func _is_free_at(target: Vector2) -> bool:
+## Diz se os pés caberiam na posição, sem encostar em nada destas camadas.
+func _feet_fit(at: Vector2, layers: int) -> bool:
 	var query := PhysicsShapeQueryParameters2D.new()
 	query.shape = _feet.shape
-	query.transform = Transform2D(0.0, target + _feet.position)
-	query.collision_mask = collision_mask
-	var excluded: Array[RID] = [get_rid()]
-	query.exclude = excluded
+	query.transform = Transform2D(0.0, at + _feet.position)
+	query.collision_mask = layers
+	query.exclude = [get_rid()]
 	return get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
 func _steer(direction: Vector2, delta: float) -> void:
 	var move_direction := direction
-	var speed := run_speed if _state == State.RUN else walk_speed
+	var speed := run_speed if state == State.RUN else walk_speed
 	if is_tired():
 		speed = tired_speed
 	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)
-	if _is_flying():
-		speed *= _ears.speed_factor
+	if is_flying():
+		speed *= ears.speed_factor
 	if Clock.tick < _freeze_until_tick:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
@@ -887,7 +832,7 @@ func _update_state(direction: Vector2) -> void:
 		_last_press_direction = _previous_direction
 		_last_press_tick = Clock.tick
 	_previous_direction = direction
-	match _state:
+	match state:
 		State.WALK:
 			if run_enabled and pressed and _is_double_tap(direction) and not _winded:
 				_run_direction = direction
@@ -905,7 +850,7 @@ func _update_state(direction: Vector2) -> void:
 			if velocity.length() <= recover_speed:
 				_enter(State.WALK)
 		State.FALL:
-			if _ticks_in_state() >= FALL_TICKS:
+			if ticks_in_state() >= FALL_TICKS:
 				_end_fall()
 		State.DEAD:
 			pass
@@ -916,7 +861,7 @@ func _update_state(direction: Vector2) -> void:
 func _breathe() -> void:
 	if not run_enabled or run_time <= 0.0:
 		return
-	if _state == State.RUN:
+	if state == State.RUN:
 		_breath = maxf(0.0, _breath - 1.0 / GameMath.ticks(run_time))
 		if _breath == 0.0:
 			_winded = true
@@ -942,14 +887,14 @@ func _is_double_tap(direction: Vector2) -> bool:
 
 
 ## Troca de estado. Começar a correr tem som próprio.
-func _enter(state: State) -> void:
-	if state != _state and state == State.RUN:
+func _enter(next: State) -> void:
+	if next == State.RUN and state != next:
 		Sfx.play(&"dash")
-	_state = state
+	state = next
 	_state_tick = Clock.tick
 
 
-func _ticks_in_state() -> int:
+func ticks_in_state() -> int:
 	return Clock.tick - _state_tick
 
 
@@ -1004,123 +949,7 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## O desenho do Giorgino segue a frente, e um clarão sobre ele indica o golpe
-## recebido e o golpe carregado. Com a espada travada, uma barra acima da
-## cabeça encolhe até a trava acabar.
-func _update_visuals() -> void:
-	_update_art()
-	_art.set_instance_shader_parameter(&"flash", _flash())
-	var invincible := Clock.tick < _invincible_until_tick
-	var flicker := posmod(Clock.tick, 6) < 3
-	modulate.a = 0.3 if invincible and flicker else 1.0
-	# No ar, o corpo sobe e cresce, e a sombra fica no chão. O crescimento é
-	# por pixel de altura, então o pulo da mola forte cresce mais.
-	_visual_offset = move_toward(_visual_offset, 0.0, VISUAL_CATCH_UP)
-	_drawn_height = move_toward(_drawn_height, _z, 8.0)
-	_visual.position = Vector2(0.0, _visual_offset - _z)
-	_visual.scale = Vector2.ONE * (1.0 + jump_growth * _drawn_height / jump_height)
-	if _state == State.FALL:
-		# Caindo no buraco, encolhe e afunda até sumir.
-		var fallen := float(_ticks_in_state()) / FALL_TICKS
-		_visual.scale *= maxf(1.0 - fallen, 0.0)
-		_visual.position.y += FALL_SINK * fallen
-	queue_redraw()
-	_update_sword_lock_bar()
-	_sweat.visible = is_tired() and not _is_down()
-	if _sweat.visible:
-		SWEAT.apply(_sweat, SWEAT.frame(&"drip", Clock.tick))
-
-
-func _flash() -> Color:
-	if _state == State.DEAD:
-		return DEAD_FLASH
-	if _state == State.KNOCKBACK and _ticks_in_state() < Hit.FLASH_TICKS:
-		return Hit.HURT_FLASH
-	if is_charged() and posmod(Clock.tick, CHARGED_BLINK_TICKS) < CHARGED_BLINK_TICKS / 2:
-		return CHARGED_FLASH
-	return Hit.NO_FLASH
-
-
-## Sequência da ferramenta em uso, ou vazia: planando, soprando, com a guia
-## fora ou batendo as orelhas.
-func _tool_clip() -> StringName:
-	if Fusion.is_gliding(self):
-		return &"glide"
-	if Fusion.holds(self) or HandFan.holds(self):
-		return &"blow"
-	if Leash.is_out(self):
-		return &"reach"
-	if _is_flying():
-		return &"flap"
-	return &""
-
-
-## Escolhe o quadro pela postura e pela frente: sem vida, deitado, no golpe, o
-## braço estendido com a espada, com uma ferramenta, a pose dela, e no resto,
-## no ar, correndo, andando ou parado. Parado, ele respira e pisca de vez em
-## quando.
-func _update_art() -> void:
-	var running := _state == State.RUN
-	var moving := (_state == State.WALK or running) and velocity.length() > 2.0
-	# Com a espada travada, a versão suja de gosma.
-	var sheet := GOO_SHEET if is_sword_locked() else SHEET
-	var toward := facing
-	var clip := &"idle"
-	var elapsed := Clock.tick
-	var tool_clip := _tool_clip()
-	if _is_down():
-		clip = &"fallen"
-	elif _state == State.KNOCKBACK:
-		clip = &"hurt"
-	elif _sword.is_out():
-		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
-		# virado para o próximo. No giro do golpe carregado, o corpo gira com
-		# a lâmina.
-		sheet = SHEET
-		clip = &"swing"
-		toward = _sword.body_direction()
-		elapsed = _sword.swing_tick()
-	elif not tool_clip.is_empty():
-		clip = tool_clip
-		if clip == &"flap":
-			# As orelhas batem no ritmo do botão, e não no do relógio.
-			var beat := _ears.beat_progress() * sheet.duration(&"flap_down")
-			elapsed = mini(int(beat), sheet.duration(&"flap_down") - 1)
-	elif is_airborne() or is_floating():
-		clip = &"jump"
-	elif running:
-		clip = &"run"
-	elif moving:
-		clip = &"walk"
-		if is_tired():
-			elapsed /= 2
-	elif posmod(Clock.tick, BLINK_EVERY) < BLINK_TICKS and facing.y >= 0.0 and sheet == SHEET:
-		clip = &"blink"
-	var frame := sheet.frame(sheet.clip_for(clip, toward), elapsed)
-	sheet.apply(_art, frame, toward.x < 0.0)
-	# Só a corrida soa, um passo a cada troca de pata. Andar é silencioso
-	# (pedido de Marcelo em 2026-11-06).
-	var step := posmod(floori(float(Clock.tick) / RUN_STEP_TICKS), 2)
-	if running and moving and step == 1 and _last_step == 0 and not is_airborne():
-		Sfx.play(&"step")
-	_last_step = step
-	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
-	_art.offset += BlockArt.shake_offset(denied_tick)
-
-
-func _update_sword_lock_bar() -> void:
-	var now := Clock.tick
-	var left := _sword_lock_until_tick - now
-	_sword_lock_bar.visible = left > 0
-	if left <= 0:
-		return
-	_sword_lock_bar.size.x = _sword_lock_width * left / _sword_lock_ticks
-	_sword_lock_bar.position.x = -_sword_lock_bar.size.x / 2.0
-	var denied := now - _sword_denied_tick < SWORD_DENIED_TICKS
-	_sword_lock_bar.color = SWORD_DENIED_COLOR if denied else SWORD_LOCK_COLOR
-
-
 ## Sombra no chão, sob os pés. No pulo ela fica no chão enquanto o corpo sobe.
 func _draw() -> void:
-	if not _is_down() and _state != State.FALL:
+	if not is_dead() and state != State.FALL:
 		GroundShadow.draw(self, SHADOW_CENTER, SHADOW_WIDTH)

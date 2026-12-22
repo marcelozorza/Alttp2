@@ -1,34 +1,7 @@
-extends Node
-## Teste da Mina Funda, a dungeon 7 (world/mine/mine_data.gd), rodado pelo
-## Godot sem tela junto com o teste de fumaça (tools/run_smoke_test.sh):
-##
-##     godot --headless --fixed-fps 60 --path . res://tools/mine_test.tscn
-##
-## Abre o capítulo 7 (a dungeon de teste -11 até 2026-12-04) com a guia já na
-## mão e confere, pelos botões, como o jogador faria, as quatro formas em que
-## ela exige a guia e o chefe: o poço do vento (as orelhas não vencem o vento, a guia sim), o bloco
-## encostado na parede, a corrida da grade verde, a escadaria de estacas e a
-## toupeira de broca, arrancada da parede pela guia e ferida tonta. Confere
-## também a lógica do jogo (progression/chapter_logic.gd): sem a guia, a mina
-## não é vencível. Cada conferência imprime uma linha, e a última diz quantas
-## falharam. Não muda nada no projeto.
-
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
+extends PlayTest
 const LEASH_SLOT := &"item_a"
 const EARS_SLOT := &"item_y"
-const REST := 24
 const LEASH_LIMIT := 240
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -38,19 +11,10 @@ func _run() -> void:
 	var tools: Array = data.starting_tools.duplicate()
 	tools.append(Item.Id.LEASH)
 	data.starting_tools = tools
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = data
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(data)
 	_expect("a mina abre com a guia", _player != null and _player.has_tool(Item.Id.LEASH))
 	_player.invulnerable = true
-	# Os inimigos comuns ficam de fora: um morcego no caminho para o puxão.
-	for enemy: Node in _in_chapter(Enemy):
-		for list: Array in _chapter.rooms.actors.values():
-			list.erase(enemy)
-		enemy.queue_free()
+	_remove_enemies()
 	Loadout.assign(LEASH_SLOT, Item.Id.LEASH)
 	Loadout.assign(EARS_SLOT, Item.Id.EARS)
 	await _check_windy_pit()
@@ -58,51 +22,7 @@ func _run() -> void:
 	await _check_race()
 	await _check_stairs()
 	await _check_boss()
-	print("MINA: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	Input.action_release(&"attack")
-
-
-func _go(cell: Vector2i, facing: Vector2, rest := REST) -> void:
-	_release_all()
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(rest)
-
-
-func _go_point(point: Vector2, facing: Vector2) -> void:
-	_release_all()
-	_player.global_position = point
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(2)
+	await _finish_checks("MINA")
 
 
 ## Lança a guia pelo botão e espera ela voltar ou acabar o puxão.
@@ -119,14 +39,8 @@ func _throw() -> int:
 	return -1
 
 
-func _near(cell: Vector2i) -> bool:
-	return _player.global_position.distance_to(_center(cell)) < 6.0
-
-
 func _check_logic(data: ChapterData) -> void:
-	var tools := 0
-	for id: int in data.starting_tools:
-		tools |= Item.bit(id)
+	var tools := Item.bits(data.starting_tools)
 	var logic := ChapterLogic.new(data)
 	var without: Dictionary = data.items.duplicate()
 	without["L"] = Item.Id.HEART
@@ -222,9 +136,7 @@ func _check_stairs() -> void:
 ## espada fere. Repete até vencer, em no máximo 5 ciclos.
 func _check_boss() -> void:
 	await _go(Vector2i(49, 7), Vector2.UP, 30)
-	var mole: DrillMole = null
-	for node: Node in _in_chapter(DrillMole):
-		mole = node
+	var mole := _find(DrillMole) as DrillMole
 	_expect("chefe: a toupeira está na sala", mole != null)
 	if not mole:
 		return
@@ -252,7 +164,7 @@ func _check_boss() -> void:
 		elif spot.x > mole.arena.end.x - TILE:
 			floor_point = Vector2(mole.arena.end.x - TILE * 1.5, spot.y)
 			facing = Vector2.RIGHT
-		await _go_point(floor_point, facing)
+		await _place(floor_point, facing, 2)
 		await _throw()
 		for _i: int in 60:
 			if mole.is_dizzy():
@@ -264,7 +176,7 @@ func _check_boss() -> void:
 		if not immune_checked:
 			_expect("chefe: o Giorgino não sai do lugar", _player.global_position == floor_point)
 			immune_checked = true
-		await _go_point(mole.global_position + Vector2(0.0, 30.0), Vector2.UP)
+		await _place(mole.global_position + Vector2(0.0, 30.0), Vector2.UP, 2)
 		for _i: int in 12:
 			if not mole.is_dizzy():
 				break
@@ -274,15 +186,6 @@ func _check_boss() -> void:
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, mole.health])
 		_expect("chefe: tonta, a espada fere", mole.health < before)
-		await _go_point(_center(Vector2i(49, 7)), Vector2.UP)
+		await _place(_center(Vector2i(49, 7)), Vector2.UP, 2)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: vencido em 3 a 4 ciclos", mole.health <= 0 and cycles >= 3 and cycles <= 4)
-
-
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found

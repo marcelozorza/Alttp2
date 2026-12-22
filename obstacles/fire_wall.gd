@@ -108,11 +108,11 @@ func _draw() -> void:
 	if height <= 0.0:
 		return
 	var tile := float(ChapterMap.TILE)
-	var shown := ArtTexture.snap(Vector2(0.0, SHEET.foot.y * height)).y
 	for y: int in int(size.y / tile):
 		for x: int in int(size.x / tile):
 			var foot := _shake_offset() + Vector2(x + 0.5, y + 1.0) * tile - Vector2(0.0, 4.0)
-			var source := SHEET.region(SHEET.frame(&"burn", Clock.tick + x * 13 + y * 7))
-			source.size.y = shown
-			var target := Rect2(foot - Vector2(SHEET.foot.x, shown), source.size)
-			draw_texture_rect_region(SHEET.texture, target, source)
+			var index := SHEET.frame(&"burn", Clock.tick + x * 13 + y * 7)
+			if height >= 1.0:
+				SHEET.draw(self, index, foot)
+			else:
+				SHEET.draw_sunk(self, index, foot, height)

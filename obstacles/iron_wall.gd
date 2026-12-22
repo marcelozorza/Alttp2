@@ -25,5 +25,5 @@ func _texture() -> Texture2D:
 
 
 func _parts() -> Array[Array]:
-	var corner := SHEET.region(SHEET.frame(&"2x2", 0)).position
-	return [[Rect2(corner + Vector2(0.0, 6.0), size), Rect2(Vector2.ZERO, size)]]
+	var whole := SHEET.regions[SHEET.frame(&"2x2", 0)]
+	return [[Rect2(whole.end - size, size), Rect2(Vector2.ZERO, size)]]

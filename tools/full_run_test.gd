@@ -1,4 +1,4 @@
-extends Node
+extends PilotTest
 ## Teste do jogo inteiro, do Novo jogo à tela de vitória, rodado pelo Godot
 ## sem tela:
 ##
@@ -39,13 +39,6 @@ const ORDER: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 ## A partir deste capítulo, o teste segue a rota do piloto automático:
 ## desde 2026-12-05 todos os capítulos têm rota em tools/route_plans.gd.
 const ROUTED_FROM := 1
-const TILE := float(ChapterMap.TILE)
-const PROBE := Vector2(20.0, 14.0)
-const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
-const ARRIVE := 5.0
-const DEADZONE := 3.0
-const STALL_TICKS := 90
 const REPLANS := 8
 const SOLID_WORLD := "#~o"
 ## Capítulo em que o Giorgino cai logo na chegada e sai pela tela de derrota,
@@ -53,43 +46,11 @@ const SOLID_WORLD := "#~o"
 const DEFEAT_CHAPTER := 2
 const WORLD_DEFEAT_AFTER := 1
 
-var _checks := 0
-var _failures := 0
 var _driver: Node
-var _query := PhysicsShapeQueryParameters2D.new()
-var _major_first := false
-var _remove_world_enemies := false
+var _remove_world_enemies := OS.get_cmdline_user_args().has("sem-inimigos")
 ## Por caminhada no mundo: vida perdida, inimigos golpeados e ticks.
 var _hurt := 0
 var _struck := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	var shape := RectangleShape2D.new()
-	shape.size = PROBE
-	_query.shape = shape
-	_query.collision_mask = Layers.SCENERY
-	_remove_world_enemies = OS.get_cmdline_user_args().has("sem-inimigos")
-	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _joy(button: int) -> void:
-	var ev := InputEventJoypadButton.new()
-	ev.button_index = button
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _frames(3)
-	var up := InputEventJoypadButton.new()
-	up.button_index = button
-	up.pressed = false
-	Input.parse_input_event(up)
-	await _frames(3)
 
 
 func _check(what: String, passed: bool, detail := "") -> void:
@@ -148,14 +109,8 @@ func _run() -> void:
 			print("INTEIRO: parou no capítulo %d" % number)
 			break
 	print("INTEIRO: tempo de jogo %s" % GameMath.time_text(Progress.run_ticks))
-	print("INTEIRO: %d conferências, %d falhas" % [_checks, _failures])
 	get_tree().paused = false
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
+	await _finish_checks("INTEIRO")
 
 
 ## Do mundo, entra no capítulo, vence e volta. Falso quando não dá para
@@ -419,37 +374,6 @@ func _strike_blocker(player: Player, offset: Vector2) -> void:
 		await _frames(14)
 
 
-func _steer(offset: Vector2) -> void:
-	if absf(offset.x) > DEADZONE and absf(offset.y) > DEADZONE:
-		if (absf(offset.x) < absf(offset.y)) != _major_first:
-			offset.y = 0.0
-		else:
-			offset.x = 0.0
-	_press(&"move_right", offset.x > DEADZONE)
-	_press(&"move_left", offset.x < -DEADZONE)
-	_press(&"move_down", offset.y > DEADZONE)
-	_press(&"move_up", offset.y < -DEADZONE)
-
-
-func _press(action: StringName, on: bool) -> void:
-	if on and not Input.is_action_pressed(action):
-		Input.action_press(action)
-	elif not on and Input.is_action_pressed(action):
-		Input.action_release(action)
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	for action: StringName in Loadout.SLOTS:
-		Input.action_release(action)
-	Input.action_release(&"attack")
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
 # --- Capítulo -----------------------------------------------------------
 
 
@@ -462,19 +386,12 @@ func _tool_names(bits: int) -> Array[String]:
 	return names
 
 
-func _bits(ids: Array) -> int:
-	var bits := 0
-	for id: int in ids:
-		bits |= Item.bit(id)
-	return bits
-
-
 ## Chega com o que os capítulos anteriores deram: as ferramentas de chegada
 ## dos dados e a vida de ChapterData.hearts_before.
 func _check_arrival(chapter: Chapter, number: int) -> void:
 	var player := chapter.player()
 	var data := chapter.data
-	var want := _bits(data.starting_tools)
+	var want := Item.bits(data.starting_tools)
 	if number == ChapterData.TUTORIAL:
 		_check("dungeon de teste é treino", Progress.practice)
 		_check(
@@ -708,7 +625,7 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	print("  ferramentas: %s" % [_tool_names(Progress.tools)])
 	if number >= 1 and number < ChapterData.count():
 		var following := ChapterData.load_number(number + 1)
-		var missing := _bits(following.starting_tools) & ~Progress.tools
+		var missing := Item.bits(following.starting_tools) & ~Progress.tools
 		_check(
 			"leva ao capítulo %d o que os dados dele pedem" % (number + 1),
 			missing == 0,

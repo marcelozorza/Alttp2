@@ -1,4 +1,4 @@
-extends Node
+extends PilotTest
 # gdlint: disable=max-file-lines
 ## Piloto automático das dungeons 1 a 8, rodado pelo Godot sem tela:
 ##
@@ -41,9 +41,6 @@ enum Cell { SOLID, FLOOR, HOLE, ABYSS, OBSTACLE, LEDGE }
 ## Passos de um caminho.
 enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN }
 
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
-const DIRS: Array[Vector2i] = [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const CHAPTERS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
 
 ## Bloqueios que o piloto abre sozinho, com a ferramenta de cada um.
@@ -58,27 +55,17 @@ const OPENERS := {
 	ChapterMap.Block.LOCKED: [],
 	ChapterMap.Block.BOSS_DOOR: [Item.Id.BOSS_KEY],
 }
-## Tamanho da caixa que pergunta à física se uma casa está livre.
-const PROBE := Vector2(20.0, 14.0)
-## Distância ao centro da casa em que o piloto passa à próxima.
-const ARRIVE := 5.0
-const DEADZONE := 3.0
-## Ticks sem chegar à próxima casa antes de refazer o caminho.
-const STALL_TICKS := 90
 const REPLANS := 4
 const GLIDE_CELLS := 12
 const LEASH_CELLS := 7
 ## Ticks da batida das orelhas, no meio da janela.
 const FLAP_TICKS := 30
 
-var _chapter: Chapter
-var _player: Player
 var _map: ChapterMap
 var _grid := {}
 var _windy := {}
 ## Motivo da última trava, para o relato.
 var _why := ""
-var _query := PhysicsShapeQueryParameters2D.new()
 var _label := ""
 var _legs := 0
 var _stalls := 0
@@ -90,17 +77,6 @@ var _flap_tick := -1000
 ## do caminho com a espada.
 var _keep_enemies := false
 var _ways_back := 0
-## Empacado, o piloto troca o eixo que corrige primeiro.
-var _major_first := false
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	var shape := RectangleShape2D.new()
-	shape.size = PROBE
-	_query.shape = shape
-	_query.collision_mask = Layers.SCENERY
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -112,29 +88,17 @@ func _run() -> void:
 			_keep_enemies = true
 	for number: int in chosen:
 		await _play(number)
-	print("ROTA: %d trechos, %d falhas" % [_total_legs, _total_stalls])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
+	await _finish("ROTA: %d trechos, %d falhas" % [_total_legs, _total_stalls])
 
 
 ## Joga um capítulo pela rota dele.
 func _play(number: int) -> void:
 	RunSettings.chapter = number
 	Loadout.reset()
-	var data := ChapterData.load_number(number)
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = data
+	await _open_chapter(ChapterData.load_number(number))
 	# Sem ossinho sorteado: a guia não pode pegar um no lugar da estaca.
 	_chapter.bone_drop_chance = 0
 	_chapter.bone_drop_sure_health = -1
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
 	_map = _chapter.map
 	_player.invulnerable = true
 	# Sem corrida: o piloto solta e aperta direções a toda hora.
@@ -187,35 +151,6 @@ func _drop_enemy(node: Node) -> void:
 	enemy.call("_die")
 
 
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-func _cell() -> Vector2i:
-	return ChapterMap.cell_of(_player.global_position)
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	for action: StringName in Loadout.SLOTS:
-		Input.action_release(action)
-	Input.action_release(&"attack")
-
-
-func _falling() -> bool:
-	return _player.get("_state") == Player.State.FALL
-
-
 # --- Passos da rota -----------------------------------------------------
 
 
@@ -260,7 +195,7 @@ func _step(step: Array) -> void:
 		"push":
 			await _push(step[1], step[2], step[3])
 		"hold":
-			await _hold(step[1], step[2])
+			await _hold_toward(step[1], step[2])
 		"wait":
 			await _frames(step[1])
 		"expect":
@@ -278,7 +213,7 @@ func _leg(what: String, passed: bool, why := "") -> void:
 		print("ok: %s" % what)
 	else:
 		_stalls += 1
-		print("TRAVA: %s (%s), Giorgino em %s" % [what, why, _cell()])
+		print("TRAVA: %s (%s), Giorgino em %s" % [what, why, _here()])
 
 
 ## Abre o baú: chega a uma casa vizinha, vira para ele e golpeia.
@@ -297,7 +232,7 @@ func _open_chest(location: String) -> void:
 	var reached := await _travel(spots)
 	if not reached:
 		_teleport_near(spots)
-	var side := Vector2(cell - _cell()).normalized()
+	var side := Vector2(cell - _here()).normalized()
 	_player.facing = side
 	for _try: int in 3:
 		Input.action_press(&"attack")
@@ -389,7 +324,7 @@ func _act_at(
 	await _use(items, hold, full)
 	await _frames(wait)
 	await _settle_tools()
-	_leg("%s, Giorgino em %s" % [what, _cell()], reached, _why)
+	_leg("%s, Giorgino em %s" % [what, _here()], reached, _why)
 
 
 func _sword_at(cell: Vector2i, dir: Vector2i) -> void:
@@ -421,13 +356,13 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 
 ## Segura uma direção por ticks, de onde o Giorgino estiver, sem andar
 ## antes: no vento, o caminho até uma casa empaca.
-func _hold(dir: Vector2i, ticks: int) -> void:
+func _hold_toward(dir: Vector2i, ticks: int) -> void:
 	_release_all()
 	var action := _action_for(dir)
 	Input.action_press(action)
 	await _frames(ticks)
 	Input.action_release(action)
-	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _cell()], true)
+	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _here()], true)
 
 
 ## Confere se as portas de mecanismo de um tipo estão abertas na sala.
@@ -684,7 +619,7 @@ func _glide_landing(cell: Vector2i, dir: Vector2i) -> Vector2i:
 ## Caminho mais barato até uma das casas: lista de [casa, Move, direção].
 func _plan(targets: Array[Vector2i]) -> Array:
 	_scan()
-	var start := _cell()
+	var start := _here()
 	var goal := {}
 	for target: Vector2i in targets:
 		goal[target] = true
@@ -735,7 +670,7 @@ func _unwind(back: Dictionary, key: Array) -> Array:
 func _travel(targets: Array[Vector2i]) -> bool:
 	_why = ""
 	for _attempt: int in REPLANS:
-		if _cell() in targets:
+		if _here() in targets:
 			return true
 		var path := _plan(targets)
 		if path.is_empty():
@@ -743,11 +678,11 @@ func _travel(targets: Array[Vector2i]) -> bool:
 			await _frames(120)
 			path = _plan(targets)
 		if path.is_empty():
-			_why = "sem caminho de %s" % _cell()
+			_why = "sem caminho de %s" % _here()
 			return false
 		var done := await _follow(path)
 		await _land()
-		if done and _cell() in targets:
+		if done and _here() in targets:
 			return true
 	if _why.is_empty():
 		_why = "empacou"
@@ -800,7 +735,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 			return true
 		# No vento, vale chegar à linha da casa: o vento empurra de lado, e o
 		# piloto segura a diagonal contra ele, como o jogador faria.
-		var windy := _windy.has(cell) or _windy.has(_cell())
+		var windy := _windy.has(cell) or _windy.has(_here())
 		var step := Vector2(path[index][2])
 		var along := absf(offset.dot(step))
 		if windy and along <= ARRIVE and index < path.size() - 1 and offset.length() < TILE * 2.0:
@@ -823,7 +758,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 			if since > STALL_TICKS:
 				_why = (
 					"empacou indo para %s, em %s, estado %s"
-					% [cell, _player.global_position, _player.get("_state")]
+					% [cell, _player.global_position, _player.state]
 				)
 				_debug_stall(offset)
 				_release_all()
@@ -869,20 +804,6 @@ func _debug_stall(offset: Vector2) -> void:
 	)
 
 
-## Uma direção de cada vez: com desvio nos dois eixos, corrige primeiro o
-## menor, para não apertar a diagonal contra a quina de uma parede.
-func _steer(offset: Vector2) -> void:
-	if absf(offset.x) > DEADZONE and absf(offset.y) > DEADZONE:
-		if (absf(offset.x) < absf(offset.y)) != _major_first:
-			offset.y = 0.0
-		else:
-			offset.x = 0.0
-	_press(&"move_right", offset.x > DEADZONE)
-	_press(&"move_left", offset.x < -DEADZONE)
-	_press(&"move_down", offset.y > DEADZONE)
-	_press(&"move_up", offset.y < -DEADZONE)
-
-
 func _steer_both(offset: Vector2) -> void:
 	_press(&"move_right", offset.x > DEADZONE)
 	_press(&"move_left", offset.x < -DEADZONE)
@@ -890,20 +811,13 @@ func _steer_both(offset: Vector2) -> void:
 	_press(&"move_up", offset.y < -DEADZONE)
 
 
-func _press(action: StringName, on: bool) -> void:
-	if on and not Input.is_action_pressed(action):
-		Input.action_press(action)
-	elif not on and Input.is_action_pressed(action):
-		Input.action_release(action)
-
-
 ## Bate as orelhas quando o caminho, daqui a pouco, passa por buraco.
 func _flap(path: Array, index: int) -> void:
-	var near_hole := _map.tile(_cell()) == MapLegend.HOLE
+	var near_hole := _map.tile(_here()) == MapLegend.HOLE
 	for k: int in range(index, mini(index + 2, path.size())):
 		if _map.tile(path[k][0]) == MapLegend.HOLE:
 			near_hole = true
-	var ears: Ears = _player.get("_ears")
+	var ears: Ears = _player.ears
 	var flying := ears != null and ears.flying
 	var slot := Loadout.slot_of(Item.Id.EARS)
 	if near_hole and slot.is_empty():
@@ -924,7 +838,7 @@ func _flap(path: Array, index: int) -> void:
 func _land() -> void:
 	_release_all()
 	for _i: int in 60:
-		var ears: Ears = _player.get("_ears")
+		var ears: Ears = _player.ears
 		if ears == null or not ears.flying:
 			break
 		await _frames(1)
@@ -944,11 +858,11 @@ func _ledge_up(cell: Vector2i, dir: Vector2i) -> bool:
 	Input.action_press(_action_for(dir))
 	for _i: int in 50:
 		await _frames(1)
-		if _cell() == cell or _cell().y <= cell.y:
+		if _here() == cell or _here().y <= cell.y:
 			break
 	Input.action_release(_action_for(dir))
 	await _frames(20)
-	if _cell().y > cell.y:
+	if _here().y > cell.y:
 		_why = "não subiu o degrau para %s" % cell
 		return false
 	return true
@@ -997,8 +911,8 @@ func _glide(cell: Vector2i, dir: Vector2i) -> bool:
 	await _frames(6)
 	await _settle_tools()
 	await _frames(10)
-	if _falling() or _cell() != cell:
-		_why = "o voo planado para %s acabou em %s" % [cell, _cell()]
+	if _falling() or _here() != cell:
+		_why = "o voo planado para %s acabou em %s" % [cell, _here()]
 		if _falling():
 			_falls += 1
 			await _frames(40)
@@ -1013,7 +927,7 @@ func _leash(cell: Vector2i, dir: Vector2i) -> bool:
 	await _frames(4)
 	await _settle_tools()
 	await _frames(6)
-	if _cell() != cell:
-		_why = "a guia para %s deixou o Giorgino em %s" % [cell, _cell()]
+	if _here() != cell:
+		_why = "a guia para %s deixou o Giorgino em %s" % [cell, _here()]
 		return false
 	return true

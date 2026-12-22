@@ -90,6 +90,14 @@ static func bit(id: int) -> int:
 	return 1 << id
 
 
+## Conjunto com estes itens.
+static func bits(ids: Array) -> int:
+	var tools := 0
+	for id: int in ids:
+		tools |= bit(id)
+	return tools
+
+
 static func has(tools: int, id: int) -> bool:
 	return (tools & bit(id)) != 0
 
