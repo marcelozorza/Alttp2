@@ -69,11 +69,13 @@ func _occupied() -> bool:
 	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-## Aberta, a grade fica afundada no chão, e sobra o encaixe com as pontas.
+## Aberta, a grade fica afundada no chão, e sobra o encaixe com as pontas. Numa
+## passagem lateral, a grade fechada fica na frente do encaixe inteiro.
 func _draw() -> void:
 	var progress := minf(float(Clock.tick - _move_tick) / MOVE_TICKS, 1.0)
 	var height := 1.0 - progress if open else progress
-	BlockArt.draw(self, _sheet(), size, Vector2.ZERO, 1.0, "slot_")
+	if height < 1.0 or size.x >= size.y:
+		BlockArt.draw(self, _sheet(), size, Vector2.ZERO, 1.0, "slot_")
 	if height >= 1.0:
 		_draw_shadow()
 	BlockArt.draw(self, _sheet(), size, _shake_offset(), height)

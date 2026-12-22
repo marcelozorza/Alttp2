@@ -4,10 +4,19 @@ extends CrackedWall
 ## tábuas seguram a parede. Só a explosão da bomba forte (ou a da bazuca, que
 ## faz tudo o que ela faz) abre a passagem.
 
+const BOARDS := preload("res://art/boards.res")
+
+
+func _draw() -> void:
+	super()
+	if not cleared:
+		BlockArt.draw(self, BOARDS, size, _shake_offset(), 1.0, _prefix())
+
+
+func _clear() -> void:
+	super()
+	_scatter(BOARDS)
+
 
 func _opens_with(kind: Hit.Kind) -> bool:
 	return Hit.is_strong_blast(kind)
-
-
-func _row() -> Vector2i:
-	return TileAtlas.BOARDED

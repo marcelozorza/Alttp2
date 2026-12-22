@@ -77,6 +77,12 @@ def edge_distance(labels, limit=8):
     return distance
 
 
+def bevel(labels, width=3.0):
+    """Altura do chanfro das peças, de 0 na junta a 1, e a distância à junta."""
+    distance = edge_distance(labels, 5)
+    return np.minimum(distance, width) / width, distance
+
+
 def slabs(shape, seed, unit=24, big=0.45, wobble=0.0):
     """Lajes retangulares de tamanhos variados numa malha que se repete."""
     h, w = shape

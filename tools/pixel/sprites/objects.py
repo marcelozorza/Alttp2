@@ -29,9 +29,9 @@ def _colors(ramp):
 
 def _door(name, boss):
     sheet = Sheet(name, DOOR_CELL, DOOR_FOOT, loose=True)
-    sheet.clip("1x1", [partial(doors.timber, 44, False, boss)])
-    sheet.clip("2x1", [partial(doors.timber, 92, False, boss)])
-    sheet.clip("1x2", [partial(doors.timber, 42, True, boss)])
+    sheet.clip("1x1", [partial(doors.timber, 44, boss)])
+    sheet.clip("2x1", [partial(doors.timber, 92, boss)])
+    sheet.clip("1x2", [partial(doors.double, boss)])
     return sheet
 
 
@@ -43,8 +43,7 @@ def _gate(name, kind=None, wide=False):
     sheet = Sheet(name, cell, foot, loose=True)
     sizes = [(1, 1), (2, 1), (1, 2)] + ([(3, 1)] if wide else [])
     for w, h in sizes:
-        across = 44 if h > 1 else w * 48 - 2
-        sheet.clip(f"{w}x{h}", [partial(doors.grate, across, h > 1, ramp, *marks)])
+        sheet.clip(f"{w}x{h}", [partial(doors.grate, w * 48 - (4 if h > 1 else 2), h * 48 - 9, ramp, *marks)])
     for w, h in sizes:
         sheet.clip(f"slot_{w}x{h}", [lambda w=w, h=h: blocks.placed(plates.slot(w, h, ramp), cell, 3)])
     return sheet
@@ -130,7 +129,6 @@ def items():
         _block("ice_block", ice, ((1, 1), (2, 1), (1, 2), (2, 2))),
         _block("ice_thick", thick, ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
         _block("ice_eternal", eternal, ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _block("iron_wall", blocks.iron, ((1, 1), (2, 1), (1, 2), (2, 2))),
         _puddle(),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),

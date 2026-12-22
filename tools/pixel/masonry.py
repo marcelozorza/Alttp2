@@ -1,0 +1,275 @@
+"""A alvenaria das dungeons: a face das paredes em tijolo, rocha ou tábua, o
+topo, as quinas e o talho que abre um buraco ou um nicho na parede pronta.
+"""
+
+import numpy as np
+
+from . import palette
+from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
+
+S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
+# Quanto do topo da parede aparece na casa da face.
+CAP = 12
+# O índice da tinta do contorno, depois dos sete tons da rampa.
+INK = 7
+
+
+# ---------------------------------------------------------------- a face
+
+
+def _bricks(seed, height=12, length=24, wobble=1.2):
+    """Tijolos: rodapé escuro, luz no alto."""
+    labels = bricks(STRIP, seed, height, length, 4, wobble)
+    _u, labels = np.unique(labels, return_inverse=True)
+    labels = labels.reshape(STRIP)
+    height, distance = bevel(labels, 2.4)
+    grain = fbm(STRIP, (4, 16), seed + 3, 3)
+    y = np.arange(T)[:, None] / (T - 1)
+    value = 0.50 + per_label(labels, seed + 1, -0.07, 0.07) + relief(height * 2.0 + grain * 1.4, 0.17, False)
+    value += (grain - 0.5) * 0.12 - 0.17 * (distance < 1) + (0.5 - y) * 0.16
+    return value, labels
+
+
+def _rock(seed):
+    """Rocha bruta: blocos irregulares."""
+    labels, gap = voronoi(STRIP, 36, seed, 1.0)
+    lumps = fbm(STRIP, (3, 12), seed + 2, 4)
+    height = np.minimum(gap, 6) * 0.7 + lumps * 10
+    y = np.arange(T)[:, None] / (T - 1)
+    value = 0.46 + per_label(labels, seed + 1, -0.06, 0.06) + relief(height, 0.15, False)
+    value += (0.5 - y) * 0.18 - np.where(gap < 1.3, 0.13, 0)
+    return value, labels
+
+
+def _planks(seed):
+    """Paredes de tábua em pé com vigas."""
+    y, x = np.mgrid[0:T, 0 : 4 * T]
+    plank = x // 12
+    grain = noise(STRIP, (4, 96), seed + 2) * 0.6 + noise(STRIP, (8, 48), seed + 5) * 0.4
+    value = 0.50 + per_label(plank, seed + 1, -0.06, 0.06) + (grain - 0.5) * 0.22
+    value += np.where(x % 12 == 0, 0.09, 0) - np.where(x % 12 == 11, 0.22, 0)
+    value += (0.5 - y / (T - 1)) * 0.12
+    beam = (y < 7) | (y > 41)
+    band = 0.60 + np.where((y == 0) | (y == 42), 0.14, 0) - np.where((y == 6) | (y == 47), 0.2, 0)
+    band = band + (noise(STRIP, (24, 6), seed + 8) - 0.5) * 0.16
+    value = np.where(beam, band, value)
+    value -= np.where((y == 7) | (y == 8), 0.14, 0)
+    return value, np.where(beam, 16 + (y > 41), plank)
+
+
+def masonry(spec, seed):
+    """A face da parede de um tema: o valor de cada ponto, de 0 a 1, e o número
+    da peça (tijolo, pedra ou tábua) em que ele está."""
+    if spec["face"] == "bricks":
+        return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
+    return (_rock if spec["face"] == "rock" else _planks)(seed)
+
+
+def finish_face(value, ramp):
+    index = quantize(value, ramp, 0, 6)
+    index[-1] = 0
+    index[-2] = np.minimum(index[-2], 1)
+    index[0] = np.minimum(6, index[0] + 1)
+    return paint(index, ramp)
+
+
+def _with_cap(face, cap, ramp):
+    """A casa da face: 12 pixels do topo da parede e, abaixo, a face, com a
+    quina clara e a sombra que ela joga no alto da face."""
+    out = np.concatenate([cap[-CAP:], face[: T - CAP - 2], face[-2:]])
+    colors = palette.ramp(ramp)
+    for y, tone in ((CAP - 4, 3), (CAP - 3, 4), (CAP - 2, 5), (CAP - 1, 4)):
+        out[y, :, :3] = colors[tone]
+    out[CAP, :, :3] = palette.rgb(palette.INK)
+    index = np.arange(CAP + 1, CAP + 4)
+    out[index, :, :3] = (out[index, :, :3] * np.array([0.55, 0.68, 0.82])[:, None, None]).astype(np.uint8)
+    snap = np.array(colors + [palette.rgb(palette.INK)], int)
+    part = out[index, :, :3].astype(int)
+    nearest = ((part[..., None, :] - snap) ** 2).sum(-1).argmin(-1)
+    out[index, :, :3] = snap[nearest]
+    return out
+
+
+def front(spec, value):
+    """As casas da face de um tema, com o topo, a partir do valor dela."""
+    ramp = spec["w"]
+    cap = cap_texture(ramp, spec["seed"] + 30, spec["cap"])[:, : value.shape[1]]
+    return _with_cap(finish_face(value, ramp), cap, ramp)
+
+
+# ------------------------------------------------------- o topo e as quinas
+
+
+def cap_texture(ramp, seed, style, deep=False):
+    """O topo das paredes: escuro, para o olho ficar na sala. O miolo de uma
+    parede grossa é ainda mais escuro, até sumir no breu."""
+    grain = fbm(S4, 8, seed, 3)
+    if style == "rock":
+        labels, gap = voronoi(S4, 64, seed + 2)
+        line = gap < 1.4
+    elif style == "planks":
+        y, x = np.mgrid[0:192, 0:192]
+        line = (x % 16 == 0) | ((y + (x // 16) * 40) % 96 == 0)
+    else:
+        labels = slabs(S4, seed + 2, 24, 0.6, 1.2)
+        line = edge_distance(labels, 2) < 1
+    if deep:
+        out = paint(np.zeros(S4, int), ramp)
+        out[line, :3] = palette.rgb(palette.INK)
+        return out
+    value = 0.23 + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
+    return paint(quantize(value, ramp, 0, 2), ramp)
+
+
+def edge_pieces(ramp):
+    """Bordas do topo da parede, uma casa por lado, e as quinas de dentro."""
+    colors = palette.ramp(ramp)
+    ink = palette.rgb(palette.INK)
+    pieces = {}
+    empty = lambda: np.zeros((T, T, 4), np.uint8)
+    # (cor, posição a partir da borda)
+    lines = [ink, colors[5], colors[4], colors[3], colors[1]]
+    widths = [1, 1, 2, 1, 2]
+    profile = [c for c, w in zip(lines, widths) for _ in range(w)]
+    dim = [ink, colors[3], colors[3], colors[2], colors[1], colors[1]]
+
+    def strip(side, tones):
+        image = empty()
+        for i, color in enumerate(tones):
+            target = {"n": (i, slice(None)), "s": (T - 1 - i, slice(None)), "w": (slice(None), i), "e": (slice(None), T - 1 - i)}[side]
+            image[target] = (*color, 255)
+        return image
+
+    pieces["n"] = strip("n", dim)
+    pieces["s"] = strip("s", profile)
+    pieces["w"] = strip("w", dim)
+    pieces["e"] = strip("e", profile[:6])
+    for name in "we":
+        low = pieces[name].copy()
+        low[: CAP - 4] = 0
+        pieces[name + "_low"] = low
+    for name, (sy, sx) in {"nw": (0, 0), "ne": (0, 1)}.items():
+        image = empty()
+        tones = profile[:6] if sy else dim
+        for i in range(6):
+            for j in range(6):
+                y = T - 1 - i if sy else i
+                x = T - 1 - j if sx else j
+                image[y, x] = (*tones[max(i, j)], 255)
+        pieces[name] = image
+    return pieces
+
+
+def hole_pieces(ramp, seed, face):
+    """A parede do buraco, que some no escuro."""
+    colors = np.array(palette.ramp(ramp), np.uint8)
+    index = quantize(face - 0.10, ramp, 0, 6)
+    y = np.arange(T)[:, None]
+    fade = y / T * 6.0 + noise(STRIP, (6, 24), seed) * 1.4 - 1.0
+    index = np.maximum(-1, index - np.maximum(0, fade).astype(int))
+    out = np.zeros(STRIP + (4,), np.uint8)
+    out[..., :3] = colors[np.maximum(index, 0)]
+    out[..., 3] = np.where(index >= 0, 255, 0)
+    out[0, :, :3] = colors[5]
+    out[1, :, :3] = colors[3]
+    return out
+
+
+# ---------------------------------------------------------------- o talho
+
+
+def shift(mask, dy, dx, fill=False):
+    """Anda com a máscara sem dar a volta na borda."""
+    out = np.full_like(mask, fill)
+    h, w = mask.shape
+    ys, xs = slice(max(0, -dy), min(h, h - dy)), slice(max(0, -dx), min(w, w - dx))
+    out[ys.start + dy : ys.stop + dy, xs.start + dx : xs.stop + dx] = mask[ys, xs]
+    return out
+
+
+def tones(image, ramp):
+    """Da imagem de volta para os índices da rampa. A tinta vira INK."""
+    colors = np.array(palette.ramp(ramp) + [palette.rgb(palette.INK)], int)
+    return ((image[..., None, :3].astype(int) - colors) ** 2).sum(-1).argmin(-1)
+
+
+def colored(index, ramp):
+    colors = np.array(palette.ramp(ramp) + [palette.rgb(palette.INK)], np.uint8)
+    out = np.full(index.shape + (4,), 255, np.uint8)
+    out[..., :3] = colors[index]
+    return out
+
+
+def carve(index, hole, groove, ramp, seed, top):
+    """Pinta o buraco e as fendas por cima do desenho. top marca o que é topo
+    da parede: ali o buraco é um poço, visto de cima, e não um nicho."""
+    h, w = index.shape
+    solid = ~hole
+    out = index.copy()
+    # Miolo: pedras de dentro, com a sombra que a beira do alto e a da esquerda
+    # jogam sobre elas.
+    inner, gap = voronoi((h, 192), (max(3, h // 7), 28), seed + 21)
+    inner, gap = inner[:, :w], gap[:, :w]
+    value = 0.25 + per_label(inner, seed + 4, -0.05, 0.06) + relief(np.minimum(gap, 4) * 0.8, 0.10, False)
+    value -= np.where(gap < 1.0, 0.07, 0) + 0.11 * top
+    shade, low = np.zeros((h, w)), np.zeros((h, w))
+    for step in range(12):
+        low = np.maximum(low, np.where(shift(solid, -1 - step, 0, True), 1 - step / 11, 0))
+        if step < 7:
+            shade = np.maximum(shade, np.where(shift(solid, step + 1, round((step + 1) * 0.55), True), 1 - step / 8, 0))
+    out[hole] = quantize(np.clip(value - 0.17 * shade + 0.07 * low, 0, 1), ramp, 0, 3)[hole]
+    # Nicho: o topo das peças de baixo pega luz, menos junto da beira esquerda.
+    dark = np.zeros((h, w), bool)
+    for step in range(1, 7):
+        dark |= shift(solid, 0, step, True)
+    done = top | ~shift(hole, 4, 0)
+    for step, tone in ((1, 5), (2, 4), (3, 3)):
+        lip = hole & shift(solid, -step, 0, True) & ~done
+        out[lip] = np.where(dark[lip], tone - 1, tone)
+        done |= lip
+    # Poço: a parede de dentro, ao norte.
+    done = ~top
+    for step, tone in enumerate((3, 3, 2, 2, 1), 1):
+        wall = hole & shift(solid, step, 0, True) & ~done
+        out[wall] = tone - (per_label(inner, seed + 6)[wall] < 0.35)
+        done |= wall
+    # Beiras: clara embaixo e à direita, escura no alto do nicho.
+    body = solid & (out != INK)
+    edge = body & shift(hole, 1, 0)
+    out[edge] = np.minimum(5, np.maximum(out[edge], 2) + 1 + ~top[edge])
+    edge = body & shift(hole, -1, 0)
+    out[edge] = np.where(top[edge], np.minimum(4, out[edge] + 1), np.maximum(0, out[edge] - 1))
+    edge = body & shift(hole, 0, 1)
+    out[edge] = np.minimum(5, out[edge] + 1)
+    # Fendas: o sulco e, abaixo e à direita dele, a quina que pega luz.
+    dig = (groove > 0) & solid
+    lit = body & (shift(dig, 1, 0) | shift(dig, 0, 1)) & ~dig
+    out[lit] = np.minimum(5, out[lit] + 1 + top[lit])
+    out[dig] = np.where((groove[dig] > 0.6) | top[dig], 0, 1)
+    return out
+
+
+def niche(spec, seed, column):
+    """Uma casa da face com uma peça a menos: um nicho raso, do tamanho da peça,
+    com a sombra da de cima. É só enfeite, e não se confunde com a parede que a
+    bomba abre, de buraco torto, fendas e pedras caídas ao pé."""
+    value, labels = masonry(spec, seed)
+    ramp, across = spec["w"], slice(column * T, (column + 1) * T)
+    out = np.zeros((T, T, 4), np.uint8)
+    seen = labels.copy()
+    seen[T - CAP - 3 :] = -1
+    whole = [n for n in np.unique(seen[:, across]) if n >= 0 and (seen[:, across] == n).sum() == (labels == n).sum()]
+    if not whole:
+        return out
+    gone = np.zeros((T, T), bool)
+    gone[CAP:] = seen[: T - CAP, across] == max(whole, key=lambda n: (labels == n).sum())
+    solid = ~gone
+    grain = fbm((T, T), 12, seed + 7, 2)
+    index = quantize(0.27 + (grain - 0.5) * 0.24, ramp, 1, 2)
+    for step in range(1, 6):
+        index[gone & shift(solid, step, min(step, 3), True) & (index > (step > 3))] -= 1
+    index[gone & shift(solid, 0, -1, True)] = 3
+    index[gone & shift(solid, -1, 0, True)] = 4
+    index[gone & (shift(solid, 0, 2, True) | shift(solid, 3, 0, True))] = 0
+    out[gone] = colored(index, ramp)[gone]
+    return out

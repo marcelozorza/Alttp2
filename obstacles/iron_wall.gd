@@ -9,21 +9,9 @@ extends CrackedWall
 const SHEET := preload("res://art/iron_wall.res")
 
 
-func _draw() -> void:
-	if cleared:
-		return
-	_draw_shadow()
-	BlockArt.draw(self, SHEET, size, _shake_offset())
+func dress(_theme: DungeonTheme) -> void:
+	sheet = SHEET
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
 	return kind == Hit.Kind.HEAVY_BLAST
-
-
-func _texture() -> Texture2D:
-	return SHEET.texture
-
-
-func _parts() -> Array[Array]:
-	var whole := SHEET.regions[SHEET.frame(&"2x2", 0)]
-	return [[Rect2(whole.end - size, size), Rect2(Vector2.ZERO, size)]]

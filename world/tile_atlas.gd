@@ -17,8 +17,8 @@ const SOLID := Vector2i(4, 5)
 ## O topo de uma parede grossa, longe do chão: mais escuro, até o breu.
 const DEEP_CAP := Vector2i(8, 4)
 const HOLE_FACE := Vector2i(12, 4)
+## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
-const WALL_DETAIL_COUNT := 8
 const DECALS := Vector2i(0, 0)
 const DECAL_COUNT := 16
 const EDGE_N := Vector2i(0, 8)
@@ -46,9 +46,6 @@ const CARPET := Vector2i(8, 9)
 ## Faces de degrau, quatro casas que se repetem. A dupla tem duas de altura.
 const LEDGE := Vector2i(0, 10)
 const TALL_LEDGE := Vector2i(4, 10)
-## Parede rachada e com tábuas: duas casas de frente, uma sozinha e o topo.
-const CRACKED := Vector2i(11, 9)
-const BOARDED := Vector2i(11, 10)
 
 
 ## Região de uma casa do atlas.
