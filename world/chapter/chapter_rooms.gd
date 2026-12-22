@@ -89,6 +89,15 @@ func enemies_alive(room: Rect2i) -> int:
 	return alive
 
 
+## Chefe vivo de uma sala, ou null.
+func boss_alive(room: Rect2i) -> Boss:
+	for actor: Node in actors.get(room, []):
+		var boss := actor as Boss
+		if boss and not boss.is_dead():
+			return boss
+	return null
+
+
 ## Marca como limpa a sala de um inimigo derrotado, se ele era o último dela.
 ## Devolve se a sala ficou limpa agora.
 func mark_cleared_by(defeated: Enemy) -> bool:

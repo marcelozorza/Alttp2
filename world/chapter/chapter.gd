@@ -36,6 +36,8 @@ extends Node2D
 const TORCH_REACH := 170.0
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
+## Segundos até a música da luta sumir quando o chefe é vencido.
+const BOSS_FADE_TIME := 1.2
 ## Altura da barra do HUD no alto da tela. A sala aparece logo abaixo dela.
 const HUD_HEIGHT := 40.0
 ## Metade da tela, em pixels.
@@ -397,6 +399,7 @@ func _add_boss(path: String, cell: Vector2i) -> void:
 	boss.collision_mask |= Layers.HOLE
 	boss.set_active(false)
 	rooms.register(boss, cell)
+	Music.prepare(boss.music)
 
 
 ## Os inimigos nascem desligados. Só a sala do personagem fica ligada.
@@ -487,7 +490,10 @@ func _enter_room(room: Rect2i) -> void:
 	rooms.current = room
 	rooms.visited[room] = true
 	mechanisms.room_entered(room)
-	_lighting.ambient = _map_view.theme_at(room.position).ambient
+	var theme := _map_view.theme_at(room.position)
+	_lighting.ambient = theme.ambient
+	var boss := rooms.boss_alive(room)
+	Music.play(boss.music if boss else StringName(theme.name))
 	_camera.position = _camera_target()
 	_clear_floor_effects()
 	rooms.activate.call_deferred(previous, false)
@@ -500,7 +506,9 @@ func _clear_floor_effects() -> void:
 		effect.queue_free()
 
 
+## A música some com o chefe, e o silêncio dura até a relíquia.
 func _on_boss_defeated(room: Rect2i) -> void:
+	Music.stop(BOSS_FADE_TIME)
 	_spawn_relic.call_deferred(room)
 
 

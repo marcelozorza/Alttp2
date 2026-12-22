@@ -39,6 +39,7 @@ var _stone_cell := ChapterMap.NO_CELL
 
 
 func _ready() -> void:
+	Music.play(&"overworld")
 	map = ChapterMap.new(WorldLayout.MAP, {})
 	_scenery.plant(_objects)
 	Progress.practice = false

@@ -44,6 +44,9 @@ const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
 const SLAM_POSE_TICKS := 24
 
+## Faixa da luta, em audio/music/.
+@export var music := &"boss_early"
+
 @export_group("Vida")
 ## Pontos de vida do núcleo.
 @export_range(1, 120, 1) var max_health := 12
@@ -122,6 +125,10 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY | Layers.AIR
 	health = max_health
+
+
+func is_dead() -> bool:
+	return _defeated
 
 
 ## Volta ao ponto inicial com vida e casca, a menos que já tenha sido derrotado.

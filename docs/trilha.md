@@ -1,0 +1,61 @@
+# Trilha
+
+Cada lugar do jogo tem a faixa dele. Marcelo pediu em 2026-12-22, depois de jogar, para tirar as músicas que havia e compor uma trilha original no espírito das pequenas sinfonias do Super Nintendo (Zelda, Final Fantasy, Dragon Quest), com muita variação: uma faixa para cada dungeon, outra na sala do chefe e uma de abertura. O Google Lyria também foi escolha dele.
+
+O que todas têm em comum: uma melodia que se canta depois de ouvir uma vez, orquestra de samples curtos com o agudo abafado do chip de som do console, eco curto e andamento constante. O que muda de uma para outra é o conjunto de instrumentos e o ritmo, para o jogador saber onde está de olhos fechados.
+
+## Faixas
+
+O tom e o andamento são os que foram pedidos ao Lyria.
+
+| Arquivo | Onde toca | Tom e andamento | Ideia |
+| --- | --- | --- | --- |
+| `title` | Título, semente e treino | Ré maior, 92 | A cortina abre num vale ao amanhecer. Harpa, trompas e cordas, com o tema do herói. |
+| `overworld` | Mundo | Ré mixolídio, 124 | Passo de caminhada. Flauta e violinos, trompas na segunda parte, pandeiro. |
+| `stone` | Dungeon de teste, as seis do menu e a sala de teste | Sol dórico, 108 com suingue | Primeira aventura no escuro. Clarinete pergunta e flauta responde, sobre pizzicato e marimba. |
+| `castle` | Capítulo 1 | Ré menor, 116 | Barroco e ameaçador. Cravo que não para, trompa e um motivo de quatro notas que desce. |
+| `ice` | Capítulo 2 | Si menor para ré maior, 96 | Triste e bonita. Ocarina sobre sinos de vidro, e as cordas abrem depois. |
+| `moss` | Capítulo 3 | Mi menor pentatônico, 112 em 3+3+2 | Templo no meio do mato. Flauta de pã, tambores de mão, marimba. |
+| `kennel` | Capítulo 4 | Dó menor, 116 com suingue | Na ponta dos pés entre cães enormes. Fagote, clarinete, trompete com surdina, tuba. |
+| `windmill` | Capítulo 5 | Sol menor, valsa a 144 | Conto de aldeia com um segredo. Acordeão, caixa de música e estalos de engrenagem. |
+| `sky` | Capítulo 6 | Lá lídio, 138 | Leveza acima das nuvens. Flauta e violinos em frases longas, harpa. |
+| `mine` | Capítulo 7 | Mi menor, 124 | Marcha de mineiros. Bigorna e picareta no ritmo, baixo, trombones. |
+| `keep` | Capítulo 8 | Dó menor, marcha a 104 | O Rei de Ferro espera lá em cima. Órgão, metais graves, caixa e sinos. |
+| `boss_early` | Chefes da dungeon de teste ao capítulo 3 | Ré menor, 164 | O medo vira coragem. Baixo acelerado, metais e órgão. |
+| `boss_late` | Chefes dos capítulos 4 a 7 | Mi menor, 160 | Mais tensa. Um gancho de três notas no trompete e cordas em corrida. |
+| `boss_final` | Rei de Ferro | Ré menor, 152 | Tocata de órgão, bateria e metais. No meio, a melodia vira esperança. |
+| `victory` | Tela de dungeon vencida | Si bemol maior, 132 | Fanfarra curta e uma marcha tranquila enquanto o tempo aparece. |
+| `ending` | Tela de jogo vencido | Ré maior, 76 | A volta para casa. Harpa e oboé, depois a orquestra. |
+| `defeat` | Tela de derrota | Ré menor, 72 | Tristeza curta, com um fio de esperança para tentar de novo. |
+
+## Quando cada uma entra
+
+- Quem escolhe a faixa é a cena, com `Music.play` (`audio/music.gd`). A faixa da dungeon tem o nome do tema visual dela (`DungeonTheme.name`), e a do chefe fica na cena dele (`music` em `enemies/boss.gd`).
+- Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada.
+- A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Vencido o chefe, a música some em 1,2 s e fica o silêncio até a relíquia. Quem sai da sala volta a ouvir a dungeon.
+- Na queda, a música some, e a da derrota entra junto com a tela.
+- A introdução toca uma vez e o resto se repete sem emenda. A de abertura vai até o fim e recomeça. Só a do fim do jogo toca uma vez e termina.
+- A pausa para a música, e ela volta de onde estava.
+
+## Como foi feita
+
+O Google Lyria 3 Pro gerou 40 tomadas, de duas a cinco por faixa, a partir de um texto com instrumentos, tom, andamento, clima e a forma da música, seção por seção. A escolha de cada uma partiu de notas automáticas de melodia, clima e fidelidade ao estilo. Nenhuma tomada escolhida é definitiva até Marcelo ouvir.
+
+As tomadas e os textos ficam fora do repositório, na pasta do projeto, em `audio/trilha/tomadas/` e `audio/trilha/pedidos.md`. `tools/music/build.py` transforma as escolhidas nos arquivos do jogo:
+
+- Aproxima o timbre delas, para soarem como um disco só, e abafa o agudo acima de 16 kHz.
+- Iguala o volume: -14,5 LUFS nos lugares, o mesmo das músicas anteriores do mundo e das dungeons, -13,5 nas lutas e -15 na derrota.
+- Emenda a repetição. O Lyria repete as seções quase amostra por amostra, então o programa procura o ataque de nota em que a música coincide melhor com ela mesma e corta ali.
+
+## Trocar uma faixa
+
+1. Ponha a tomada nova na pasta das tomadas e o nome dela em `tools/music/takes.py`. `period` é a distância, em segundos, entre uma seção e a repetição dela.
+2. Rode `python3 -m tools.music.build PASTA nome`. Precisa do ffmpeg e do que está em `tools/pixel/requirements.txt`.
+3. Abra o projeto no Godot, que completa o `.import` da faixa.
+4. Rode `godot --headless --fixed-fps 60 --path . res://tools/music_test.tscn`. Ele confere se cada lugar tem a faixa dele e se a repetição passa sem estalo.
+
+## Antes do lançamento
+
+- Confirmar nos termos do Magnific, por onde o Lyria foi usado, que o plano cobre música dentro de um jogo vendido (magnific.com/legal/ai-products).
+- Declarar na Steam a música gerada por IA. O [questionário de conteúdo](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) pergunta sobre arte, som e texto gerados antes do lançamento.
+- O Lyria põe em todo áudio uma marca que não se ouve, o SynthID, que o identifica como feito por IA.

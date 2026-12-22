@@ -10,6 +10,7 @@ size = Vector2(52, 22)
 [node name="DrillMole" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+music = &"boss_late"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0

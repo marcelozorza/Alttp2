@@ -11,6 +11,7 @@ size = Vector2(52, 24)
 [node name="IronKing" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+music = &"boss_final"
 mass = 12.0
 restitution = 0.3
 friction = 1800.0

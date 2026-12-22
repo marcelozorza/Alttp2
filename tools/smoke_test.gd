@@ -119,7 +119,7 @@ func _run() -> void:
 	await _frames(10)
 	print("MENU: depois do Start -> ", _scene_name())
 
-	_check_audio()
+	await _check_audio()
 	await _check_overworld()
 
 	for chapter: int in range(1, ChapterData.count() + 1):
@@ -915,7 +915,7 @@ func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
 
 
 ## Barramentos, um arquivo para cada efeito da tabela, nenhum arquivo sobrando
-## e a música local, se houver.
+## e a música do mundo. As outras faixas têm teste próprio (tools/music_test.gd).
 func _check_audio() -> void:
 	var buses := [AudioServer.get_bus_index(&"Music"), AudioServer.get_bus_index(&"Sfx")]
 	print("ÁUDIO: barramentos Music e Sfx em ", buses)
@@ -931,6 +931,8 @@ func _check_audio() -> void:
 		if file.ends_with(".wav") and not sounds.has(StringName(file.get_basename())):
 			extra.append(file)
 	print("ÁUDIO: %d efeitos, sem arquivo: %s, sem uso: %s" % [sounds.size(), missing, extra])
+	# A faixa do título ainda está sumindo.
+	await _frames(30)
 	var music: AudioStreamPlayer = get_tree().root.get_node("Music").get("_player")
 	var track := music.stream.resource_path if music.stream else "<nenhuma>"
 	print("ÁUDIO: música %s, tocando: %s" % [track, music.playing])

@@ -11,6 +11,7 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Ferramentas, locais de item e bloqueios são dados separados do mapa. A versão linear do jogo é uma distribuição fixa desses dados.
 - O mundo é medido em 640x360 pixels e desenhado em 960x540. Uma casa tem 32 pixels do mundo e 48 de arte, e todo desenho tem lados múltiplos de 3. O que se move passa por `ArtTexture.pixel` ou `ArtTexture.snap`.
 - A pixel art é gerada por `tools/pixel/`: `python3 -m tools.pixel.build nome` grava o PNG em `art/source/`, e `tools/build_art.gd` monta `art/*.res`. Nunca edite o PNG à mão. Toda cor vem da paleta mestra (`tools/pixel/palette.py`).
+- Cada lugar do jogo tem uma faixa em `audio/music/`, pedida pela cena com `Music.play`. As faixas saem de `python3 -m tools.music.build`, que também grava o ponto de repetição no `.import`. Lista, ideia de cada uma e como trocar em `docs/trilha.md`.
 
 ## Verificação
 
@@ -18,4 +19,4 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Rode `python3 tools/check_chapter.py <arquivo de dados>` em todo capítulo alterado. Nenhuma linha `ERRO` pode aparecer.
 - Os mecanismos de sala ficam em `mechanics/`. `tools/mechanics_test.gd` confere cada um na bancada `tools/bench/bench_data.gd`, que não faz parte do jogo, e roda dentro de `tools/run_smoke_test.sh`. Todo teste que joga herda de `tools/play_test.gd`, que abre a dungeon, põe o Giorgino numa casa e aperta os botões.
 - Rode `python3 tools/check_art.py` em todo desenho alterado (precisa de `tools/pixel/requirements.txt`). Nenhuma linha `ERRO` pode aparecer.
-- Com o Godot disponível, rode também `sh tools/run_smoke_test.sh godot`, que roda os 14 testes ao mesmo tempo, numa cópia do projeto. Nenhuma linha com `FALHOU` pode aparecer. Os valores do teste de fumaça têm de bater com `tools/smoke_expected.txt`.
+- Com o Godot disponível, rode também `sh tools/run_smoke_test.sh godot`, que roda os 15 testes ao mesmo tempo, numa cópia do projeto. Nenhuma linha com `FALHOU` pode aparecer. Os valores do teste de fumaça têm de bater com `tools/smoke_expected.txt`.

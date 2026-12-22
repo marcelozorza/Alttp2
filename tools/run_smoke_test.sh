@@ -14,6 +14,7 @@
 #   ossinho fica de fora, porque depende de sorteio. Quando uma mudança de
 #   propósito altera um valor, confira a diferença e grave o arquivo de novo.
 # - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
+# - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
@@ -24,7 +25,7 @@
 set -u
 GODOT="${1:-godot}"
 MODE="${2:-}"
-TESTS="smoke mechanics boomerang fan ears leash fusion kennel windmill gargoyle mine keep route full_run"
+TESTS="smoke mechanics music boomerang fan ears leash fusion kennel windmill gargoyle mine keep route full_run"
 LOGS="$(mktemp -d)"
 FAILED=0
 

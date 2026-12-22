@@ -16,6 +16,7 @@ var _kept_seed := 0
 
 func _ready() -> void:
 	Progress.active = false
+	Music.play(&"title")
 	var column := MenuKit.centered_column(self, Color("1b1926"))
 	column.add_child(MenuKit.label("Randomizado", 32))
 	column.add_child(

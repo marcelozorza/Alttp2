@@ -65,6 +65,7 @@ func show_results(time_text: String, chapter_text: String, chests_text: String) 
 	_summary.text = "Tempo %s\n%s\nBaús abertos %s" % [time_text, chapter_text, chests_text]
 	if RunSettings.chapter == ChapterData.TUTORIAL:
 		_summary.text += TUTORIAL_PITCH
+	Music.play(&"victory")
 	await _appear()
 
 
@@ -90,6 +91,7 @@ func show_victory(
 		_random_button.text = "Jogar outra semente"
 	_summary.text = summary
 	_random_button.visible = true
+	Music.play(&"ending")
 	await _appear()
 
 

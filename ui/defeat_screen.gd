@@ -56,11 +56,14 @@ func _connect_player() -> void:
 		_player.died.connect(_on_player_died)
 
 
+## A música some com a queda, e a da derrota entra com a tela.
 func _on_player_died() -> void:
+	Music.stop()
 	await get_tree().create_timer(SHOW_DELAY).timeout
 	if not is_instance_valid(_player) or get_tree().paused:
 		return
 	get_tree().paused = true
+	Music.play(&"defeat")
 	visible = true
 	if _seed_mode():
 		Progress.restore_checkpoint()

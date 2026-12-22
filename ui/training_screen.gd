@@ -6,6 +6,7 @@ extends Control
 
 func _ready() -> void:
 	Progress.active = false
+	Music.play(&"title")
 	var column := MenuKit.centered_column(self, Color("1b1926"))
 	column.add_child(MenuKit.label("Treino", 32))
 	var first := MenuKit.button("Dungeon de teste", _start.bind(ChapterData.TUTORIAL))

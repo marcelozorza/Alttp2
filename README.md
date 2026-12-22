@@ -72,7 +72,7 @@ O botão de uma ferramenta só funciona depois de o personagem encontrá-la. No 
 - `ui/` menu de título, treino, HUD, menu de pausa, tela de derrota, tela de fim e os ícones das ferramentas.
 - `util/` funções compartilhadas, como a conversão de segundos em ticks.
 - `world/` salas e mapas. `chapter/` tem a cena que monta qualquer capítulo e as partes dela (salas, mecanismo da grade, estado da dungeon). `tutorial/`, `chapter_one/`, `chapter_two/` e `chapter_three/` têm os dados do tutorial e de cada capítulo, com o mapa em texto e as tabelas de bloqueios e de itens separadas do mapa. Uma lista `ROOMS` nos dados junta telas vizinhas numa sala maior que a tela. `overworld/` tem o mundo que liga os capítulos, com o mapa em texto, a entrada de dungeon e a pedra de salvamento. `map_view.gd` desenha os dois, e `map_walls.gd` monta a colisão. `test_room.tscn` é a sala de teste.
-- `audio/` música e efeitos sonoros. `music.gd` e `sfx.gd` são os autoloads Music e Sfx. `sfx/` tem os efeitos gerados e `music/tracks/` tem as trilhas, que tocam em fila.
+- `audio/` música e efeitos sonoros. `music.gd` e `sfx.gd` são os autoloads Music e Sfx. `sfx/` tem os efeitos gerados e `music/`, uma faixa para cada lugar do jogo.
 - `stage/` o palco, que desenha o jogo em 960x540 e amplia para a tela.
 - `art/` os desenhos prontos para o Godot. `art/source/` tem os PNGs de onde eles saem, gerados por `tools/pixel/`.
 - `tools/` ferramentas de desenvolvimento que rodam fora do Godot.
@@ -95,7 +95,7 @@ Confere a geometria das salas e das portas, as regras de leitura visual (bloquei
 
 `python3 tools/editor/build_editor.py` gera `tools/editor/editor_de_dungeons.html`, um arquivo único que abre no Chrome sem instalar nada. Ele já traz as dungeons do jogo, lidas dos arquivos de dados, e usa os desenhos de `art/source/` como ícones. Serve para desenhar salas e ideias com o mouse e deixar notas sobre mecânicas novas. Exportar imagem baixa um PNG do mapa inteiro com as notas. Exportar dados baixa um JSON com o mapa na mesma legenda de `progression/chapter_map.gd` (`rows`, `blocks`, `items`, `messages`) e as notas, pronto para virar um arquivo de dados de capítulo. O editor não muda o jogo sozinho. O desenho de cada inimigo e chefe vem da cena dele, e o GitHub gera o editor de novo a cada push (artefato `editor-de-dungeons` na aba Actions), então mapas e desenhos novos entram sem mexer no editor.
 
-A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor dos quatro capítulos, o conferidor da pixel art (`python3 tools/check_art.py`) e os 14 testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
+A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor dos quatro capítulos, o conferidor da pixel art (`python3 tools/check_art.py`) e os 15 testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
 
 Para rodar os testes no seu computador, com o Godot no PATH ou com o caminho dele:
 
@@ -133,7 +133,7 @@ O primeiro comando só é preciso uma vez. O segundo gera os desenhos cujo nome 
 
 ## Som
 
-**Música.** Os arquivos .ogg, .mp3 ou .wav de `audio/music/tracks/` tocam em fila, em ordem alfabética, em todas as telas, e depois do último a fila volta ao primeiro. O volume da música fica no barramento Music, na aba Áudio, embaixo no editor.
+**Música.** Cada lugar do jogo tem a faixa dele em `audio/music/`: abertura, mundo, uma por dungeon, três de chefe, vitória, fim e derrota. A lista, a ideia de cada uma e o passo a passo para trocar uma faixa estão em `docs/trilha.md`. O volume da música fica no barramento Music, na aba Áudio, embaixo no editor.
 
 **Efeitos.** Os 51 efeitos são originais, montados por receitas de ruído, osciladores e filtros em `tools/sfx.py`, a 32 kHz, como o chip de som do Super Nintendo. Para mudar um som, edite a receita e gere de novo:
 
