@@ -18,6 +18,7 @@ extends Boss
 ## metades, a de trás atrás do corpo e a da frente por cima.
 
 const FIRE := preload("res://art/fire_patch.res")
+const SMOKE := preload("res://art/smoke.res")
 ## Fogueiras do anel, da maior para a menor. O sopro baixa cada uma para a
 ## seguinte.
 const FIRES: Array[StringName] = [&"big", &"mid", &"small"]
@@ -90,6 +91,8 @@ func blow(_direction: Vector2) -> void:
 		_hit_tick = Clock.tick
 		_cycle_taken = 0
 		_blow_ticks = 0
+		for fire: Vector2 in _fires:
+			OneShot.spawn(self, SMOKE, &"rise", global_position + fire)
 		Sfx.play(&"fire_out")
 
 

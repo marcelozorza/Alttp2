@@ -92,6 +92,7 @@ def items():
     chest = Sheet("chest", (51, 69), (24, 60))
     chest.clip("closed", [partial(o.chest, 0)])
     chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.9, 1.0)], ticks=3, loop=False)
+    chest.clip("empty", [partial(o.chest, 1.0, False)])
     eye = Sheet("eye_switch", (36, 57), (18, 48))
     eye.clip("closed", [partial(o.eye_switch, 0)])
     eye.clip("open", [partial(o.eye_switch, t) for t in (0.4, 0.75, 1.0)], ticks=4, loop=False)

@@ -7,6 +7,8 @@ signal collected
 
 const SHEET := preload("res://art/relic.res")
 const LIGHT := Color("#fff1c4")
+## Meio da relíquia, que flutua acima do chão.
+const CENTER := Vector2(0.0, -28.0)
 
 var _collected := false
 
@@ -19,6 +21,9 @@ func _ready() -> void:
 	add_child(shape)
 	body_entered.connect(_on_body_entered)
 	Lighting.add(self, 150.0, LIGHT, 0.06)
+	var shine := Shine.new()
+	shine.position = CENTER
+	add_child(shine)
 
 
 func _physics_process(_delta: float) -> void:

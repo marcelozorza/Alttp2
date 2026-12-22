@@ -39,8 +39,9 @@ PAW = [
 ]
 
 
-def chest(t):
-    """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1."""
+def chest(t, full=True):
+    """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1, e
+    full acende o brilho do que há dentro."""
     m = Model()
     wide, half, z = 20.0, 13.5, -13.5
     m.box((0, 8.6, z), (wide, 8.6, half), RED, round=1.6)
@@ -49,7 +50,7 @@ def chest(t):
     m.box((0, 1.8, z), (wide + 0.6, 1.8, half + 0.8), GOLD, round=0.9)
     if t > 0.05:
         m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), DARK)
-        if t > 0.5:
+        if t > 0.5 and full:
             m.ball((0, 16.0, z), (11, 3.4, 7), WARM)
     m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), GOLD, round=0.7)
     # Tampa arredondada, com a dobradiça atrás.

@@ -7,6 +7,7 @@ extends Node2D
 ## então some ao trocar de sala.
 
 const SHEET := preload("res://art/bone.res")
+const TWINKLE := preload("res://art/twinkle.res")
 ## Ticks do pulo ao aparecer e altura dele, em pixels.
 const POP_TICKS := 24
 const POP_HEIGHT := 24.0
@@ -39,6 +40,7 @@ func _physics_process(_delta: float) -> void:
 	if player and not player.is_dead():
 		if global_position.distance_to(player.global_position) <= PICK_RADIUS:
 			player.heal(heal_amount)
+			OneShot.spawn(self, TWINKLE, &"pop", global_position + Vector2(0.0, -10.0))
 			queue_free()
 			return
 	queue_redraw()

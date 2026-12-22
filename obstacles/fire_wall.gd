@@ -11,6 +11,7 @@ extends Obstacle
 ## sobem acima da casa.
 
 const SHEET := preload("res://art/fire_wall.res")
+const SMOKE := preload("res://art/smoke.res")
 const LIGHT := Color("#ff942a")
 ## Segundos de sopro seguido para apagar.
 const BLOW_TIME := 0.5
@@ -45,6 +46,8 @@ func blow(_direction: Vector2) -> void:
 	if _blow_ticks >= GameMath.ticks(BLOW_TIME):
 		cleared = true
 		_clear_tick = Clock.tick
+		for foot: Vector2 in _feet():
+			OneShot.spawn(self, SMOKE, &"rise", global_position + foot)
 		Sfx.play(_clear_sound())
 
 
@@ -107,12 +110,21 @@ func _draw() -> void:
 	var height := _flame_height()
 	if height <= 0.0:
 		return
+	var step := 0
+	for foot: Vector2 in _feet():
+		var index := SHEET.frame(&"burn", Clock.tick + step)
+		step += 13
+		if height >= 1.0:
+			SHEET.draw(self, index, _shake_offset() + foot)
+		else:
+			SHEET.draw_sunk(self, index, _shake_offset() + foot, height)
+
+
+## O pé da chama de cada casa da parede, de cima para baixo.
+func _feet() -> PackedVector2Array:
+	var feet := PackedVector2Array()
 	var tile := float(ChapterMap.TILE)
 	for y: int in int(size.y / tile):
 		for x: int in int(size.x / tile):
-			var foot := _shake_offset() + Vector2(x + 0.5, y + 1.0) * tile - Vector2(0.0, 4.0)
-			var index := SHEET.frame(&"burn", Clock.tick + x * 13 + y * 7)
-			if height >= 1.0:
-				SHEET.draw(self, index, foot)
-			else:
-				SHEET.draw_sunk(self, index, foot, height)
+			feet.append(Vector2(x + 0.5, y + 1.0) * tile - Vector2(0.0, 4.0))
+	return feet

@@ -108,28 +108,99 @@ def _wave(size, radius, t, color, seed):
     return out
 
 
+def _shine(turn, grow=1.0):
+    """Raios de luz atrás de um prêmio: oito largos que giram para um lado e
+    oito finos para o outro, sobre um clarão redondo, mais fracos quanto mais
+    longe, em degraus. turn de 0 a 1 leva cada raio ao lugar do vizinho, e a
+    volta emenda."""
+    size = 126
+    x, y = fx.grid(size, size)
+    dx, dy = x - size / 2, y - size / 2
+    r, angle = np.hypot(dx, dy) / grow, np.arctan2(dy, dx) / math.tau * 8
+    light = 0.62 * np.clip(1 - r / 30, 0, 1)
+    for way, far, wide, power in ((1, 62, 0.30, 0.46), (-1, 52, 0.13, 0.40)):
+        aside = np.abs((angle - turn * way) % 1.0 - 0.5)
+        ray = aside < wide * (0.55 + 0.45 * np.clip(r / far, 0, 1))
+        light = np.maximum(light, np.where(ray, power * np.clip(1 - r / far, 0, 1) ** 0.8, 0))
+    level = np.ceil(light * 12) / 12
+    out = fx.blank(size, size)
+    out[..., :3] = np.where((level > 0.3)[..., None], palette.rgb("#fff4b8"), palette.rgb("#e6a531"))
+    out[..., 3] = level * 255
+    return out
+
+
+def _shines():
+    sheet = Sheet("shine", (126, 126), (63, 63), loose=True)
+    sheet.clip("grow", [lambda i=i: _shine(i / 24, (0.35, 0.72, 0.92)[i]) for i in range(3)], 2, loop=False)
+    sheet.clip("turn", [lambda i=i: _shine(i / 24) for i in range(24)], 3)
+    return sheet.clip("fade", [lambda i=i: _shine(i / 24, (0.80, 0.52, 0.26)[i]) for i in range(3)], 3, loop=False)
+
+
+def _twinkle(step):
+    """Cintilar de quatro pontas, que abre e fecha."""
+    out = fx.blank(30, 30)
+    arm = (1, 3, 6, 10, 7, 4, 2)[step]
+    x, y = fx.grid(30, 30)
+    dx, dy = np.abs(x - 14.5), np.abs(y - 14.5)
+    star = np.minimum(dx, dy) * arm / 1.6 + np.maximum(dx, dy) < arm + 0.6
+    core = np.minimum(dx, dy) * arm / 1.6 + np.maximum(dx, dy) < arm * 0.62
+    out[star] = (*palette.rgb("#fbd45e"), 255)
+    out[core] = (*palette.rgb(palette.WHITE), 255)
+    return out
+
+
 def _death_puff(t):
-    """Clarão, nuvem clara que se abre e faíscas douradas."""
-    size = (78, 78)
+    """Clarão, nuvem clara e riscos dourados. Os gomos saem em tamanhos e
+    ritmos diferentes, e cada um se esvazia por dentro até virar um fio."""
+    size = (90, 90)
     c = size[0] / 2
     if t == 0:
-        return _flash(size, 27, 5, ("#fbd45e", "#fff4b8", palette.WHITE))
-    # O miolo murcha enquanto os flocos correm para fora e encolhem.
-    out = 1 - (1 - t) ** 2.2
-    balls = [(c, c - 4 * t, 15 * max(0.0, 1 - t * 1.9))]
-    for i, (a, b, d, _e) in enumerate(fx.scatter(8, 5)):
-        angle = (i + a * 0.5) / 8 * math.tau
-        far = 5 + 22 * out * (0.82 + 0.3 * b)
-        r = (6.4 + 3.4 * d) * (0.72 + 0.6 * t) * (1 - max(0.0, t - 0.30) / 0.76)
-        balls.append((c + math.cos(angle) * far, c + math.sin(angle) * far * 0.88 - 7 * t, r))
-    mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6)
-    out = fx.paint(mask, 0.30 + 0.74 * light, "fur")
-    for a, b, d, _e in fx.scatter(9, 11):
-        reach = 14 + 23 * (1 - (1 - t) ** 2) * (0.7 + b * 0.5)
-        if t < 0.35 + d * 0.55:
-            spot = (c + math.cos(a * math.tau) * reach, c + math.sin(a * math.tau) * reach * 0.86)
-            out = fx.spark(out, *spot, 2 if t < 0.5 else 1, "#fbd45e" if d < 0.6 else "#fff4b8")
-    return out
+        return _flash(size, 29, 5, ("#fbd45e", "#fff4b8", palette.WHITE))
+    out = 1 - 0.74 * (1 - t) ** 2.2
+    balls = [(c, c - 3 * t, 17 * max(0.0, 1 - t * 2.2))]
+    bites = [(c, c, 0.0)]
+    for i, (a, b, d, e) in enumerate(fx.scatter(9, 5)):
+        angle = (i + a * 0.7) / 9 * math.tau
+        ax, ay = math.cos(angle), math.sin(angle)
+        far = 5 + (12 + 17 * b) * out
+        r = (7.0 + 6.5 * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
+        x, y = c + ax * far, c + ay * far * 0.86 - 8 * t * (0.4 + e)
+        gone = min(1.0, max(0.0, (t - 0.16 - 0.24 * e) / (0.94 - 0.16 - 0.24 * e)))
+        balls.append((x, y, r))
+        bites.append(fx.bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6, bites=bites)
+    rays = fx.blank(*size)
+    for i, (a, b, d, _e) in enumerate(fx.scatter(7, 11)):
+        life = min(1.0, t / (0.5 + 0.3 * d))
+        if life < 1.0:
+            angle = (i + a * 0.6) / 7 * math.tau
+            head = 17 + 24 * (1 - (1 - life) ** 2) * (0.75 + 0.35 * b)
+            tail = max(12.0, head - 11 * (1 - life) - 2)
+            for step in np.arange(tail, head, 0.4):
+                # Fino atrás e com dois pixels na frente, na direção do voo.
+                wide = 2 if step > tail + (head - tail) * 0.45 else 1
+                x, y = int(c + math.cos(angle) * step), int(c + math.sin(angle) * step * 0.9)
+                color = palette.rgb("#fff4b8" if step > head - 2.5 else "#fbd45e")
+                rays[max(0, y) : y + wide, max(0, x) : x + wide] = (*color, 255)
+    return fx.over(rays, fx.paint(mask, 0.30 + 0.74 * light, "fur"))
+
+
+def _smoke(t):
+    """Fumaça do fogo que se apaga: uma coluna de gomos que sobe, mais larga
+    no alto, e se esvazia de baixo para cima. O último quadro ainda é um fio."""
+    t *= 0.94
+    balls, bites = [], []
+    rise = 1 - (1 - t) ** 1.6
+    for i, (a, b, c, d) in enumerate(fx.scatter(9, 5)):
+        high = (i + 0.6 * a) / 9
+        x = 21 + (b - 0.5) * (8 + 15 * high * rise) + 2.5 * math.sin((high * 0.9 + t * 0.7) * math.tau) * rise
+        y = 49 - (5 + 34 * high) * rise
+        r = (2.8 + 2.6 * high + 2.0 * c) * min(1.0, 0.62 + 1.6 * t)
+        gone = min(1.0, max(0.0, (t * 1.45 - 0.30 - 0.36 * high - 0.12 * d) / 0.62))
+        balls.append((x, y, r))
+        bites.append(fx.bite(x, y, r, gone, (b - 0.5) * -0.8, 0.9))
+    mask, light, _ = fx.cloud(42, 60, balls, 9, rough=0.05, merge=1.6, bites=bites)
+    return fx.paint(mask, 0.34 + 0.50 * light, "iron")
 
 
 def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
@@ -254,7 +325,10 @@ def items():
         _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
-        _once("death_puff", (78, 78), _death_puff, 9, 3, "puff"),
+        _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
+        _shines(),
+        Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
+        _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),

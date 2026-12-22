@@ -23,6 +23,15 @@ func _physics_process(delta: float) -> void:
 	if Clock.tick - _last_drop_tick < DROP_TICKS:
 		return
 	_last_drop_tick = Clock.tick
+	_drop_fire(get_tree().get_first_node_in_group("floor_effects"))
+
+
+## Põe uma chama onde ele está. As de baixo ficam na frente das de cima.
+func _drop_fire(layer: Node) -> void:
 	var patch := FirePatch.new()
 	patch.position = global_position
-	get_tree().get_first_node_in_group("floor_effects").add_child(patch)
+	layer.add_child(patch)
+	for other: Node in layer.get_children():
+		if other is FirePatch and (other as FirePatch).position.y > patch.position.y:
+			layer.move_child(patch, other.get_index())
+			break
