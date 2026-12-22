@@ -187,6 +187,11 @@ func reset() -> void:
 	_enter(State.IDLE)
 
 
+## Chega numa nuvem, na leva de uma arena. É só desenho.
+func appear() -> void:
+	DeathPuff.cloud(self, _art.painted_area(), false)
+
+
 ## Cai num buraco (world/hole_field.gd): morre na hora, e fell_in_hole diz
 ## ao capítulo que não deixa ossinho.
 func fall_into_hole() -> void:
@@ -352,8 +357,11 @@ func _enter(state: State) -> void:
 func _die() -> void:
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
-	# O inimigo some na hora, e a nuvem fica no lugar dele.
-	DeathPuff.spawn(_art)
+	# O inimigo some na hora, e a nuvem ou a queda fica no lugar dele.
+	if fell_in_hole:
+		_art.fall()
+	else:
+		DeathPuff.spawn(_art)
 	visible = false
 	_base.set_deferred("disabled", true)
 	died.emit(self)

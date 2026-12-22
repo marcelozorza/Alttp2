@@ -78,12 +78,9 @@ func is_hole(point: Vector2) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	_check_player()
-	for bomb: Node in get_tree().get_nodes_in_group("bombs"):
-		var body := bomb as Node2D
-		if body and is_hole(body.global_position):
-			body.remove_from_group("bombs")
-			body.queue_free()
-			Sfx.play(&"fall")
+	for bomb: Bomb in get_tree().get_nodes_in_group("bombs"):
+		if is_hole(bomb.global_position):
+			bomb.fall_into_hole()
 	if not _rooms:
 		return
 	for actor: Node in _rooms.actors.get(_rooms.current, []):

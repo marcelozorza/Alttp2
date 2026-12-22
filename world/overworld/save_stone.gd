@@ -2,18 +2,19 @@ class_name SaveStone
 extends StaticBody2D
 ## Pedra de salvamento. Encostar nela enche a vida e marca o ponto de volta
 ## da sessão (Progress.mark_checkpoint): não há gravação em arquivo. A
-## pata gravada acende por um instante, e um anel se abre no chão.
+## pata gravada acende por um instante, com raios de luz atrás da pedra, e um
+## anel se abre no chão.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
 const SHEET := preload("res://art/save_stone.res")
 const SIZE := Vector2(24.0, 12.0)
 const TOUCH_MARGIN := 6.0
+const RING := preload("res://art/ground_ring.res")
 const LIT_TICKS := 60
-## O anel é redondo no chão, que é visto de cima e de frente.
-const RING_FLAT := Vector2(1.0, 0.5)
-const RING_COLOR := Color("#fbd45e")
 const LIGHT := Color("#e6a531")
+## Meio da pata gravada, de onde saem os raios.
+const PAW := Vector2(0.0, -30.0)
 
 var _lit_tick := -1000
 
@@ -38,19 +39,20 @@ func _on_body_entered(body: Node2D) -> void:
 	player.health = player.max_health
 	Progress.mark_checkpoint()
 	Sfx.play(&"save")
+	var resting := Clock.tick - _lit_tick > LIT_TICKS
 	_lit_tick = Clock.tick
-	Lighting.burst(global_position + Vector2(0.0, -24.0), 130.0, LIGHT, LIT_TICKS)
+	Lighting.burst(global_position + PAW, 130.0, LIGHT, LIT_TICKS)
+	if resting:
+		var shine := Shine.new()
+		shine.position = PAW
+		shine.lasts = LIT_TICKS
+		add_child(shine)
 
 
 func _draw() -> void:
 	var elapsed := Clock.tick - _lit_tick
 	var lit := elapsed <= LIT_TICKS
-	if lit:
-		var progress := float(elapsed) / LIT_TICKS
-		var color := RING_COLOR
-		color.a *= 1.0 - progress
-		draw_set_transform(Vector2(0.0, -4.0), 0.0, RING_FLAT)
-		draw_arc(Vector2.ZERO, 14.0 + progress * 28.0, 0.0, TAU, 32, color, 3.0)
-		draw_set_transform(Vector2.ZERO)
+	if elapsed < RING.duration(&"open"):
+		RING.draw(self, RING.frame(&"open", elapsed), Vector2(0.0, -4.0))
 	GroundShadow.draw(self, Vector2(0.0, -2.0), 34.0)
 	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"idle", 0))

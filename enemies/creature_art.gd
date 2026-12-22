@@ -91,6 +91,13 @@ func bounds() -> Rect2:
 	return sheet.clip_bounds(_clip, _flipped)
 
 
+## Lugar da parte pintada no mundo, já na altura em que ela está.
+func painted_area() -> Rect2:
+	var rect := bounds()
+	rect.position += global_position - Vector2(0.0, lift)
+	return rect
+
+
 ## Altura do alto do desenho acima do chão. É de onde sai o que ele joga.
 func top_height() -> float:
 	return lift - bounds().position.y
@@ -110,6 +117,11 @@ func shadow_span() -> float:
 	if shadow_width > 0.0:
 		return shadow_width
 	return sheet.clip_bounds(_resting_clip(Vector2.DOWN)).size.x * 0.86
+
+
+## Deixa o quadro de agora cair num buraco.
+func fall() -> void:
+	PitFall.drop(self, sheet, _index, _flipped)
 
 
 ## Copia o quadro de agora num canto de outro nó, para o desenho da derrota.

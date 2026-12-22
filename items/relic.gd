@@ -56,7 +56,7 @@ func _physics_process(_delta: float) -> void:
 		_land()
 	elif age > 0 and age % TRAIL_TICKS == 0:
 		var at := _ground(age) - Vector2(0.0, _height(age)) + CENTER + Vector2(0.0, REST_HEIGHT)
-		OneShot.spawn(self, TWINKLE, &"pop", ArtTexture.pixel(global_position + at))
+		OneShot.spawn(self, TWINKLE, &"pop", global_position + at)
 
 
 ## Chega ao lugar: acende e já pode ser tocada.

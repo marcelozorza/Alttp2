@@ -74,7 +74,7 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 const NO_HOLD := -1
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
-const FALL_TICKS := 24
+const FALL_TICKS := PitFall.TICKS
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.

@@ -12,13 +12,15 @@ extends Node
 ## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
 ## vencidos=N abre o mundo com a dungeon de teste e os N primeiros capítulos
 ## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
-## foto. itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X
-## e A, aperta=item_y,item_x segura esses botões depois de antes= quadros, e
+## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas,
+## botoes=FAN,FIRE põe itens nos botões Y, X e A, aperta=item_y,item_x segura
+## esses botões depois de antes= quadros e, com solta=, só por esse tanto, e
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
 ## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
-## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da vida,
-## para ver a fúria deles, e vida=0 os vence, os dois também depois de antes=.
-## so=armadillo manda para longe os inimigos que não são dessa cena.
+## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da
+## vida, para ver a fúria deles, e vida=0 vence chefes e inimigos, os dois
+## também depois de antes=. so=armadillo manda para longe os inimigos que não
+## são dessa cena.
 ## recorte=200,160 guarda só essa área da foto, em volta do inimigo ou chefe
 ## de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
 ## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
@@ -60,6 +62,8 @@ func _run() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player and _args.has("itens"):
 		player.restore(0x7ffffff, 12)
+	if player:
+		player.keys = int(_args.get("chaves", "0"))
 	if player and _args.has("casa"):
 		var parts: PackedStringArray = (_args["casa"] as String).split(",")
 		var cell := Vector2(float(parts[0]), float(parts[1]))
@@ -82,8 +86,14 @@ func _run() -> void:
 				(node as Boss).health = ceili((node as Boss).max_health * float(_args["vida"]))
 				if (node as Boss).health == 0:
 					node.call("_die")
+			elif node is Enemy and float(_args["vida"]) == 0.0:
+				node.call("_die")
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
+	if _args.has("solta"):
+		await _frames(int(_args["solta"]))
+		for action: String in (_args.get("aperta", "") as String).split(",", false):
+			Input.action_release(action)
 	await _frames(int(_args.get("quadros", "90")))
 	for action: String in (_args.get("toca", "") as String).split(",", false):
 		for pressed: bool in [true, false]:

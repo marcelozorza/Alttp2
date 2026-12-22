@@ -3,9 +3,9 @@ extends Obstacle
 ## Grade de ferro. Nenhuma ferramenta a abre: qualquer golpe só a faz tremer.
 ## Ela abre enquanto um interruptor da mesma sala estiver pressionado, e de
 ## vez quando um bloco pesado trava num interruptor. Ao abrir, afunda no chão
-## como a porta trancada, e ao fechar volta a subir. Fechando com alguém na
-## passagem, ela só volta a ser sólida quando a passagem esvazia, para não
-## prender ninguém dentro das barras.
+## como a porta trancada, e ao fechar volta a subir e levanta poeira. Fechando
+## com alguém na passagem, ela só volta a ser sólida quando a passagem esvazia,
+## para não prender ninguém dentro das barras.
 ##
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o
 ## tamanho antes de adicionar a grade à cena.
@@ -46,8 +46,11 @@ func _physics_process(delta: float) -> void:
 	if _closing and not _occupied():
 		_closing = false
 		_shape.disabled = false
-	if Clock.tick - _move_tick <= MOVE_TICKS:
+	var moved := Clock.tick - _move_tick
+	if moved <= MOVE_TICKS:
 		queue_redraw()
+	if moved == MOVE_TICKS and not open:
+		BlockArt.raise_dust(self, size)
 
 
 ## Nenhum golpe abre a grade.

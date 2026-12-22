@@ -12,7 +12,10 @@ signal opened
 
 const SIZE := Vector2(22.0, 14.0)
 const SHEET := preload("res://art/eye_switch.res")
+const TWINKLE := preload("res://art/twinkle.res")
 const LIGHT := Color("#7c53bd")
+## Meio do olho.
+const EYE := Vector2(0.0, -18.0)
 
 var open := false
 
@@ -35,7 +38,8 @@ func strike() -> void:
 		return
 	open = true
 	_open_tick = Clock.tick
-	Lighting.add(self, 74.0, LIGHT, 0.1, Vector2(0.0, -18.0))
+	Lighting.add(self, 74.0, LIGHT, 0.1, EYE)
+	OneShot.spawn(self, TWINKLE, &"pop", global_position + EYE)
 	Sfx.play(&"switch_press")
 	queue_redraw()
 	opened.emit()

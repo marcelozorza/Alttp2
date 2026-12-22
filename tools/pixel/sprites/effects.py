@@ -147,6 +147,27 @@ def _glint(out, x, y, arm):
     return out
 
 
+def _ground_ring(t):
+    """Anel de luz que se abre no chão, visto de cima e de frente: engrossa,
+    afina e se parte em pedaços que terminam em brilhos."""
+    size = (144, 78)
+    x, y = fx.grid(*size)
+    dx, dy = x - size[0] / 2, (y - size[1] / 2) / 0.52
+    r, angle = np.hypot(dx, dy), np.arctan2(dy, dx) / math.tau
+    radius = 18 + 50 * (1 - (1 - t) ** 1.8)
+    away = np.abs((angle * 10 + 0.25 * t) % 1.0 - 0.5) * 2
+    arc = away < 1.25 - 0.95 * max(0.0, t - 0.25) / 0.75
+    thick = 9 * math.sin(math.pi * min(1.0, 0.22 + 0.78 * t)) + 1.2
+    out = fx.blank(*size)
+    for color, share in (("#e6a531", 1.0), ("#fbd45e", 0.66), ("#fff4b8", 0.3)):
+        out[arc & (np.abs(r - radius) < thick * share / 2)] = (*palette.rgb(color), 255)
+    if t > 0.3:
+        for i in range(10):
+            turn = (i + 0.5 - 0.25 * t) / 10 * math.tau
+            _glint(out, size[0] / 2 + math.cos(turn) * radius, size[1] / 2 + math.sin(turn) * radius * 0.52, 5 * (1 - t) + 1)
+    return out
+
+
 def _twinkle(step):
     """Cintilar de quatro pontas, que abre e fecha."""
     return _glint(fx.blank(30, 30), 14, 14, (1, 3, 6, 10, 7, 4, 2)[step])
@@ -394,6 +415,7 @@ def items():
         _slash(),
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
         _boss_pops(),
+        _once("ground_ring", (144, 78), _ground_ring, 11, 4, "open", (72, 39)),
         _once("boss_burst", (222, 222), _boss_burst, 13, 3, "burst"),
         _shines(),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),

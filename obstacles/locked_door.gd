@@ -18,6 +18,11 @@ const OPEN_TICKS := 12
 const TOUCH_MARGIN := 4.0
 const SHEET := preload("res://art/door_locked.res")
 const BOSS_SHEET := preload("res://art/door_boss.res")
+const TWINKLE := preload("res://art/twinkle.res")
+const LOCK_LIGHT := Color(0.62, 0.5, 0.24)
+## Altura da fechadura acima da base, na porta de frente e na lateral.
+const LOCK_HEIGHT := 17.0
+const SIDE_LOCK_HEIGHT := 31.0
 
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)
@@ -71,9 +76,25 @@ func _try_open(player: Player, now: int) -> void:
 		_open_tick = now
 		_shape.set_deferred("disabled", true)
 		Sfx.play(&"door_unlock")
+		_flash_lock()
+		if needs_boss_key:
+			# A porta do chefe é pesada, e o chão sente.
+			var base := global_position + Vector2(size.x / 2.0, size.y - 2.0)
+			Debris.spout(self, base, {&"small": 5}, 4, 1.0, 0.0, false)
+			Shake.start(self, 2.0)
+		else:
+			BlockArt.raise_dust(self, size)
 	elif now - _shake_tick > SHAKE_COOLDOWN_TICKS:
 		_shake_tick = now
 		Sfx.play(&"door_locked")
+
+
+## A fechadura brilha quando a chave entra.
+func _flash_lock() -> void:
+	var height := SIDE_LOCK_HEIGHT if size.y > size.x else LOCK_HEIGHT
+	var at := global_position + Vector2(size.x / 2.0, size.y - height)
+	OneShot.spawn(self, TWINKLE, &"pop", at)
+	Lighting.burst(at, 60.0, LOCK_LIGHT, 12)
 
 
 ## Ao abrir, a porta afunda no chão.

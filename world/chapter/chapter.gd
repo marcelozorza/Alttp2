@@ -439,7 +439,9 @@ func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void
 		push_error("Leva com inimigo sem legenda: %s." % character)
 		return
 	var cell := ChapterMap.cell_of(point)
-	_add_enemy(MapLegend.ENEMIES[character], cell).set_active(true)
+	var enemy := _add_enemy(MapLegend.ENEMIES[character], cell)
+	enemy.set_active(true)
+	enemy.appear()
 
 
 func _add_chest(location: String, cell: Vector2i) -> void:
