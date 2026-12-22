@@ -72,6 +72,120 @@ def _clouds():
     return out
 
 
+def _once(name, size, draw, count, ticks, clip=None, foot=None):
+    """Folha de uma sequência só, que toca uma vez. draw recebe de 0 a 1."""
+    sheet = Sheet(name, size, foot or (size[0] // 2, size[1] // 2))
+    return sheet.clip(clip or name, [lambda i=i: draw(i / (count - 1)) for i in range(count)], ticks, loop=False)
+
+
+def _death_puff(t):
+    """Clarão, nuvem clara que se abre e faíscas douradas."""
+    size = (96, 96)
+    if t == 0:
+        return fx.over(fx.disc(*size, 24, "#fff4b8"), fx.disc(*size, 17, "#ffffff"))
+    out = fx.puff(size, t, 5, "fur", count=9, spread=0.62, big=0.40, low=0.22, high=1.08, flat=0.86, rise=0.22)
+    for a, b, c, _d in fx.scatter(9, 11):
+        reach = 18 + 30 * (1 - (1 - t) ** 2) * (0.7 + b * 0.5)
+        if t < 0.35 + c * 0.55:
+            spot = (48 + math.cos(a * math.tau) * reach, 48 + math.sin(a * math.tau) * reach * 0.86)
+            out = fx.spark(out, *spot, 2 if t < 0.5 else 1, "#fbd45e" if c < 0.6 else "#fff4b8")
+    return out
+
+
+def _stones(size, t, seed, ramp, count, reach, big, up, floor):
+    """Pedras que saltam e caem num arco, com contorno."""
+    items = []
+    for i, (a, b, c, d) in enumerate(fx.scatter(count, seed)):
+        angle = (i + a * 0.8) / count * math.tau
+        far = reach * t * (0.5 + 0.6 * b)
+        height = up * 4 * t * (1 - t) * (0.5 + 0.8 * d)
+        r = big * (0.6 + 0.6 * c) * (1.0 if t < 0.75 else (1 - t) * 4)
+        items.append((size[0] / 2 + math.cos(angle) * far, floor + math.sin(angle) * far * 0.5 - height, r, ramp, 0.2, 0.95))
+    items.sort(key=lambda i: i[1])
+    return fx.blobs(*size, items, palette.INK)
+
+
+def _rock_burst(t):
+    size = (84, 72)
+    dust = fx.puff(size, 0.12 + 0.88 * t, 8, "dirt", 9, 0.80, 0.34, 0.25, 1.05, flat=0.42, rise=0.1, center=(42, 50))
+    return fx.over(dust, _stones(size, t, 3, "slate", 7, 34, 6.0, 26, 48))
+
+
+def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
+    """Clarão branco, bola de fogo que esfria de fora para dentro e fumaça que
+    sobe e se desfaz. O raio do fogo é o do dano, 78 pixels."""
+    w, h = size
+    if t < 0.08:
+        glow = fx.disc(w, h, 66, palette.RAMPS[ramp][3])
+        return fx.over(fx.over(glow, fx.disc(w, h, 60, palette.RAMPS[ramp][5])), fx.disc(w, h, 48, "#ffffff"))
+    balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
+    mask, light, thick = fx.cloud(w, h, balls, seed, rough=0.16, worn=max(0.0, (t - 0.45) / 0.55) ** 1.1)
+    grain = fx.noise(w, h, 17, seed + 5)
+    heat = 1.42 - t * 2.05 + thick * 0.55 + grain * 0.30
+    burning = heat > 0.42
+    out = fx.paint(mask & ~burning, 0.10 + 0.62 * light, smoke)
+    out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.72 + (light - 0.55) * 0.5, 0, 1), ramp))
+    if t < 0.5:
+        # Onda de ar que corre à frente do fogo.
+        ring = fx.ring(w, h, 50 + 42 * min(1.0, t * 2.1), 7 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=200)
+        out = fx.over(ring, out)
+    for a, b, c, _d in fx.scatter(20, seed + 1):
+        if t < 0.4 + 0.6 * c:
+            far = 30 + 64 * (1 - (1 - t) ** 2) * (0.6 + 0.4 * b)
+            spot = (w / 2 + math.cos(a * math.tau) * far, h / 2 + math.sin(a * math.tau) * far * 0.9 + 20 * t * t)
+            out = fx.spark(out, *spot, 1 if t > 0.45 else 2, palette.RAMPS[ramp][4])
+    return out
+
+
+def _star(t):
+    """Estrela que gira em pé: a largura acompanha o giro."""
+    from ..sdf import Material, Model, render
+
+    m = Model()
+    gold = Material("gold", gloss=0.6, shift=0.12)
+    for i in range(5):
+        a = i / 5 * math.tau
+        m.limb((0, 5.0, 0), (math.sin(a) * 6.4, 5.0 + math.cos(a) * 6.4, 0), 2.6, 0.7, gold, blend=1)
+    return render(m, (21, 21), (10, 16), yaw=-50 + 100 * t, pitch=0.0)
+
+
+def _falling_rock():
+    from ..sdf import Material, Model, render
+
+    m = Model()
+    stone = Material("slate", shift=0.02, gloss=0.1)
+    for at, size in (((0, 11, 0), (12, 10, 11)), ((-6, 8, 4), (7, 7, 7)), ((7, 13, 2), (7, 7, 7)), ((2, 6, 6), (8, 6, 6))):
+        m.ball(at, size, stone, blend=1.0)
+    return render(m, (36, 36), (18, 30), yaw=18)
+
+
+def _falling_blade():
+    from ..sdf import Material, Model, render
+
+    m = Model()
+    steel = Material("steel", gloss=0.8, shift=0.06)
+    gold = Material("gold", gloss=0.6)
+    m.box((0, 24, 0), (4.4, 21, 1.5), steel, round=1.0)
+    m.limb((0, 6, 0), (0, 0, 0), 3.0, 0.4, steel)
+    m.box((0, 24, 1.4), (0.8, 20, 0.7), Material("steel", shift=-0.22))
+    m.box((0, 46, 0), (12, 2.2, 2.4), gold, round=1.6)
+    m.limb((0, 48, 0), (0, 58, 0), 2.2, 2.2, Material("red", shift=-0.1))
+    m.ball((0, 61, 0), 3.4, gold)
+    return render(m, (36, 75), (18, 70), pitch=0.12)
+
+
+def _dive_target(t):
+    """Mira vermelha no chão: anel tracejado que gira e pontas que pulsam."""
+    size = (72, 60)
+    flat = 0.80
+    out = fx.disc(*size, 30, "#9e2439", flat=flat, alpha=70)
+    out = fx.over(out, fx.ring(*size, 30, 6.4, palette.INK, flat, 6, t, 0.72))
+    out = fx.over(out, fx.ring(*size, 30, 3.4, "#f27057", flat, 6, t - 0.02, 0.66))
+    pulse = 12 + 4 * math.sin(t * math.tau)
+    out = fx.over(out, fx.ring(*size, pulse, 5.4, palette.INK, flat))
+    return fx.over(out, fx.ring(*size, pulse, 2.6, "#ffae86", flat))
+
+
 def items():
     return [
         Still("light", _light),
@@ -80,5 +194,12 @@ def items():
         _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
+        _once("death_puff", (96, 96), _death_puff, 9, 3, "puff"),
+        _once("rock_burst", (84, 72), _rock_burst, 7, 3, "burst", (42, 48)),
+        _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
+        Sheet("star", (21, 21), (9, 9)).clip("spin", [lambda i=i: _star(i / 6) for i in range(6)], 4),
+        Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
+        Still("falling_rock", _falling_rock),
+        Still("falling_blade", _falling_blade),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
     ]

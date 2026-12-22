@@ -171,19 +171,21 @@ def _part(kind, m, o, s, r, px, py, pz):
 
 
 @njit(cache=True, fastmath=True)
-def _scene(kinds, ms, os, ss, blends, rounds, reach, px, py, pz):
+def _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px, py, pz):
+    """Distância até a superfície e a peça mais perto, só entre as peças de near."""
     best = 1e9
-    near = 1e9
+    least = 1e9
     index = -1
-    for i in range(len(kinds)):
+    for n in range(count):
+        i = near[n]
         # A esfera que envolve a peça descarta as que estão longe.
         dx, dy, dz = px - os[i, 0], py - os[i, 1], pz - os[i, 2]
         limit = best + blends[i] + reach[i]
         if dx * dx + dy * dy + dz * dz > limit * limit:
             continue
         d = _part(kinds[i], ms[i], os[i], ss[i], rounds[i], px, py, pz)
-        if d < near:
-            near = d
+        if d < least:
+            least = d
             index = i
         k = blends[i]
         if k > 0.0 and best < 1e8:
@@ -195,6 +197,20 @@ def _scene(kinds, ms, os, ss, blends, rounds, reach, px, py, pz):
 
 
 @njit(cache=True, fastmath=True)
+def _along(near, os, reach, px, py, pz, dx, dy, dz, margin):
+    """Guarda em near as peças a menos de margin da reta, e diz quantas são."""
+    count = 0
+    for i in range(len(os)):
+        x, y, z = os[i, 0] - px, os[i, 1] - py, os[i, 2] - pz
+        t = x * dx + y * dy + z * dz
+        limit = reach[i] + margin
+        if x * x + y * y + z * z - t * t < limit * limit:
+            near[count] = i
+            count += 1
+    return count
+
+
+@njit(cache=True, fastmath=True)
 def _march(kinds, ms, os, ss, blends, rounds, reach, bound, width, height, foot_x, foot_y, n, pitch, light):
     """Devolve, por amostra, peça, ponto, normal e luz (difusa, sombra, oclusão)."""
     h, w = height * n, width * n
@@ -202,30 +218,35 @@ def _march(kinds, ms, os, ss, blends, rounds, reach, bound, width, height, foot_
     point = np.zeros((h, w, 3), np.float32)
     normal = np.zeros((h, w, 3), np.float32)
     shade = np.zeros((h, w, 2), np.float32)
+    near = np.zeros(len(kinds), np.int64)
+    dark = np.zeros(len(kinds), np.int64)
     cp, sp = math.cos(pitch), math.sin(pitch)
     # Câmera: direita (1,0,0), cima (0,cp,-sp), para trás (0,sp,cp).
     lx = light[0]
     ly = light[1] * cp + light[2] * sp
     lz = -light[1] * sp + light[2] * cp
-    for j in range(h):
-        for i in range(w):
+    tile = 4 * n
+    for cell in range(((h + tile - 1) // tile) * ((w + tile - 1) // tile)):
+        across = (w + tile - 1) // tile
+        top, left = cell // across * tile, cell % across * tile
+        u = (left + tile * 0.5) / n - foot_x
+        v = foot_y - (top + tile * 0.5) / n
+        # A folga cobre o bloco (3) e a oclusão, medida até 7 da superfície.
+        count = _along(near, os, reach, u, v * cp, -v * sp, 0.0, -sp, -cp, 11.0)
+        if count == 0:
+            continue
+        for sample in range(tile * tile):
+            j, i = top + sample // tile, left + sample % tile
+            if j >= h or i >= w:
+                continue
             u = (i + 0.5) / n - foot_x
             v = foot_y - (j + 0.5) / n
             ox, oy, oz = u, v * cp + bound * sp, -v * sp + bound * cp
             t = 0.0
             hit = -1
-            seen = False
-            for k in range(len(kinds)):
-                a = os[k, 0] - u
-                b = os[k, 1] * cp - os[k, 2] * sp - v
-                if a * a + b * b < (reach[k] + 1.0) ** 2:
-                    seen = True
-                    break
-            if not seen:
-                continue
             for _ in range(70):
                 px, py, pz = ox, oy - t * sp, oz - t * cp
-                d, k = _scene(kinds, ms, os, ss, blends, rounds, reach, px, py, pz)
+                d, k = _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px, py, pz)
                 if d < 0.05:
                     hit = k
                     break
@@ -235,10 +256,10 @@ def _march(kinds, ms, os, ss, blends, rounds, reach, bound, width, height, foot_
             if hit < 0:
                 continue
             e = 0.35
-            d1, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + e, py - e, pz - e)
-            d2, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px - e, py - e, pz + e)
-            d3, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px - e, py + e, pz - e)
-            d4, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + e, py + e, pz + e)
+            d1, _a = _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px + e, py - e, pz - e)
+            d2, _a = _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px - e, py - e, pz + e)
+            d3, _a = _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px - e, py + e, pz - e)
+            d4, _a = _scene(near, count, kinds, ms, os, ss, blends, rounds, reach, px + e, py + e, pz + e)
             nx, ny, nz = d1 - d2 - d3 + d4, -d1 - d2 + d3 + d4, -d1 + d2 - d3 + d4
             size = math.sqrt(nx * nx + ny * ny + nz * nz) + 1e-9
             nx, ny, nz = nx / size, ny / size, nz / size
@@ -251,14 +272,21 @@ def _march(kinds, ms, os, ss, blends, rounds, reach, bound, width, height, foot_
             occlusion = 0.0
             for a in range(1, 5):
                 step = a * 1.7
-                d, _a = _scene(kinds, ms, os, ss, blends, rounds, reach, px + nx * step, py + ny * step, pz + nz * step)
+                d, _a = _scene(
+                    near, count, kinds, ms, os, ss, blends, rounds, reach, px + nx * step, py + ny * step, pz + nz * step
+                )
                 occlusion += max(0.0, step - d) / step
             shade[j, i, 0] = 1.0 - occlusion * 0.25
+            # De costas para a luz, a sombra projetada não muda nada.
+            if nx * lx + ny * ly + nz * lz <= 0.0:
+                continue
             lit = 1.0
             s = 1.6
+            sx, sy, sz = px + nx * 0.8, py + ny * 0.8, pz + nz * 0.8
+            shadows = _along(dark, os, reach, sx, sy, sz, lx, ly, lz, 9.0)
             for _ in range(22):
                 d, _a = _scene(
-                    kinds, ms, os, ss, blends, rounds, reach, px + nx * 0.8 + lx * s, py + ny * 0.8 + ly * s, pz + nz * 0.8 + lz * s
+                    dark, shadows, kinds, ms, os, ss, blends, rounds, reach, sx + lx * s, sy + ly * s, sz + lz * s
                 )
                 lit = min(lit, 5.0 * d / s + 0.25)
                 if lit < 0.02:

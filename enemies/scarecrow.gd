@@ -14,15 +14,12 @@ extends Boss
 ## soprar e bater. Com 14 de vida e 4 por ciclo, são 4 ciclos.
 ##
 ## Os ataques são os do guardião de gelo: a pancada que solta a onda, que se
-## pula com a mola, e a investida em linha reta. Desenho de frente, aos pulos
-## na vara (tools/art/scarecrow.py).
+## pula com a mola, e a investida em linha reta. O anel é desenhado em duas
+## metades, a de trás atrás do corpo e a da frente por cima.
 
-## Labaredas do anel, em dois quadros.
-const RING_FRAMES: Array[Texture2D] = [
-	preload("res://art/scarecrow_flame_1.res"),
-	preload("res://art/scarecrow_flame_2.res"),
-]
-const RING_FRAME_TICKS := 6
+const FLAME := preload("res://art/flame.res")
+const LIGHT_COLOR := Color(1.0, 0.56, 0.22)
+const LIGHT_REACH := 170.0
 ## Raios do anel em volta dos pés, em pixels: a elipse do chão em
 ## perspectiva.
 const RING_RADIUS := Vector2(52.0, 26.0)
@@ -43,6 +40,19 @@ var _blow_ticks := 0
 var _last_blow_tick := -1000
 var _relight_tick := -1000
 var _cycle_taken := 0
+var _light: Lighting.Source
+var _back := Node2D.new()
+var _front := Node2D.new()
+
+
+func _ready() -> void:
+	super()
+	_back.draw.connect(_draw_ring.bind(_back, false))
+	add_child(_back)
+	move_child(_back, 0)
+	_front.draw.connect(_draw_ring.bind(_front, true))
+	add_child(_front)
+	_light = Lighting.add(self, LIGHT_REACH, LIGHT_COLOR, 0.14)
 
 
 func reset() -> void:
@@ -140,26 +150,22 @@ func _ring_height() -> float:
 	return height
 
 
-## O anel em duas metades: a de trás antes do corpo e a da frente depois.
-func _draw() -> void:
-	var height := _ring_height()
-	if height > 0.0:
-		_draw_ring(height, false)
+func _update_visuals() -> void:
 	super()
-	if height > 0.0:
-		_draw_ring(height, true)
+	_back.queue_redraw()
+	_front.queue_redraw()
+	if _light:
+		_light.radius = LIGHT_REACH * _ring_height()
 
 
-func _draw_ring(height: float, front: bool) -> void:
-	var phase := floori(float(Clock.tick) / RING_FRAME_TICKS)
-	var full := RING_FRAMES[0].get_size()
-	var visible_height := floorf(full.y * height)
-	var source := Rect2(0.0, full.y - visible_height, full.x, visible_height)
+func _draw_ring(canvas: Node2D, front: bool) -> void:
+	var height := _ring_height()
+	if height <= 0.0 or _state == State.DEAD:
+		return
 	for index: int in RING_FLAMES:
-		var angle := TAU * index / RING_FLAMES
-		var spot := Vector2(cos(angle) * RING_RADIUS.x, sin(angle) * RING_RADIUS.y)
-		if (spot.y > 0.0) != front:
-			continue
-		var bottom := (spot + Vector2(-full.x / 2.0, 0.0)).floor()
-		var target := Rect2(bottom - Vector2(0.0, visible_height), source.size)
-		draw_texture_rect_region(RING_FRAMES[posmod(phase + index, 2)], target, source)
+		var spot := Vector2.from_angle(TAU * index / RING_FLAMES) * RING_RADIUS
+		if (spot.y > 0.0) == front:
+			var frame := FLAME.frame(&"burn", Clock.tick + index * 11)
+			canvas.draw_set_transform(ArtTexture.snap(spot), 0.0, Vector2(1.0, height))
+			FLAME.draw(canvas, frame)
+	canvas.draw_set_transform(Vector2.ZERO)

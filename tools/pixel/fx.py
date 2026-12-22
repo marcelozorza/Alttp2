@@ -114,3 +114,136 @@ def outline(image, color=palette.INK):
     out = image.copy()
     out[edge & ~solid] = (*palette.rgb(color), 255)
     return out
+
+
+def blobs(width, height, items, rim=None):
+    """Bolas macias pintadas da de trás para a da frente: poeira, fumaça, fogo,
+    gosma. Cada item é (x, y, raio, rampa, escuro, claro). A luz vem de cima, à
+    esquerda, e o tom vai de escuro a claro, em fração da rampa. rim pinta a
+    borda do conjunto, no tom mais escuro da rampa ou na cor dada."""
+    x, y = grid(width, height)
+    out = blank(width, height)
+    for bx, by, r, ramp, low, high in items:
+        if r <= 0.6:
+            continue
+        dx, dy = (x - bx) / r, (y - by) / r
+        d = dx * dx + dy * dy
+        inside = d < 1
+        z = np.sqrt(np.clip(1 - d, 0, 1))
+        light = np.clip(-0.50 * dx - 0.66 * dy + 0.56 * z, -0.2, 1)
+        colors = np.array(palette.ramp(ramp), np.uint8)
+        tone = np.clip((low + (high - low) * light) * len(colors), 0, len(colors) - 1).astype(int)
+        out[inside, :3] = colors[tone[inside]]
+        out[inside, 3] = 255
+    if rim:
+        out = outline(out, rim)
+    return out
+
+
+def scatter(count, seed):
+    """Números de 0 a 1 que não mudam de uma montagem para outra."""
+    return np.random.default_rng(seed).random((count, 4))
+
+
+def noise(width, height, scale, seed):
+    """Ruído suave de -1 a 1."""
+    rng = np.random.default_rng(seed)
+    grid_h, grid_w = int(height / scale) + 3, int(width / scale) + 3
+    values = rng.random((grid_h, grid_w)) * 2 - 1
+    x, y = grid(width, height)
+    x, y = x / scale, y / scale
+    ix, iy = x.astype(int), y.astype(int)
+    fx, fy = x - ix, y - iy
+    fx, fy = fx * fx * (3 - 2 * fx), fy * fy * (3 - 2 * fy)
+    top = values[iy, ix] * (1 - fx) + values[iy, ix + 1] * fx
+    low = values[iy + 1, ix] * (1 - fx) + values[iy + 1, ix + 1] * fx
+    return top * (1 - fy) + low * fy
+
+
+def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4):
+    """Massa de nuvem: bolas (x, y, raio) fundidas numa superfície só, com um
+    pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. Devolve a
+    máscara, a luz de 0 a 1 e a espessura."""
+    x, y = grid(width, height)
+    largest = max([b[2] for b in balls] + [1.0])
+    grain = noise(width, height, max(3.0, largest * 0.55), seed) + 0.5 * noise(width, height, max(2.0, largest * 0.25), seed + 1)
+    edge = np.full((height, width), -1e3)
+    total = np.zeros((height, width))
+    for bx, by, r in balls:
+        if r > 0.8:
+            d = np.hypot(x - bx, y - by)
+            edge = np.maximum(edge, r - d)
+            total += np.exp(np.minimum(np.sqrt(np.clip(r * r - d * d, 0, None)), 60) / merge) - 1
+    inside = edge + grain * largest * rough
+    dome = merge * np.log(total + 1) + grain * largest * rough
+    mask = inside > 0
+    if worn > 0:
+        holes = noise(width, height, max(3.0, largest * 0.6), seed + 2) * 0.5 + 0.5
+        mask &= holes + np.clip(inside / largest, 0, 1) * 0.6 > worn * 1.25
+    gy, gx = np.gradient(dome)
+    light = np.clip((0.46 * gx + 0.64 * gy + 0.62) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
+    return mask, light, np.clip(inside / largest, 0, 1)
+
+
+def paint(mask, tone, ramp, rim=None):
+    """Pinta a máscara com a rampa. tone vai de 0 a 1."""
+    colors = np.array(palette.ramp(ramp), np.uint8)
+    out = np.zeros(mask.shape + (4,), np.uint8)
+    index = np.clip(tone * len(colors), 0, len(colors) - 1).astype(int)
+    out[mask, :3] = colors[index[mask]]
+    out[mask, 3] = 255
+    return outline(out, rim) if rim else out
+
+
+def puff_balls(size, t, seed, count, spread, big, flat=0.8, rise=0.0, center=None):
+    """Bolas de uma nuvem que estoura do centro, incha e sobe."""
+    width, height = size
+    cx, cy = center or (width / 2, height / 2)
+    reach = min(width, height) / 2
+    out = 1 - (1 - t) ** 2.6
+    balls = [(cx, cy - rise * reach * t * 0.5, reach * big * (1.25 - t * 0.9))]
+    for i, (a, b, c, d) in enumerate(scatter(count, seed)):
+        angle = (i + a * 0.7) / count * math.tau
+        far = reach * spread * out * (0.55 + 0.45 * b)
+        r = reach * big * (0.55 + 0.5 * c) * (0.55 + 0.45 * out)
+        lift = rise * reach * t * (0.5 + d)
+        balls.append((cx + math.cos(angle) * far, cy + math.sin(angle) * far * flat - lift, r))
+    return balls
+
+
+def puff(size, t, seed, ramp, count=9, spread=0.62, big=0.32, low=0.25, high=1.0, flat=0.8, rise=0.0, center=None, rim=None):
+    """Nuvem de poeira: estoura, incha e se desfaz em buracos."""
+    balls = puff_balls(size, t, seed, count, spread, big, flat, rise, center)
+    mask, light, _thick = cloud(*size, balls, seed, worn=max(0.0, (t - 0.38) / 0.62) ** 1.2)
+    return paint(mask, low + (high - low) * light, ramp, rim)
+
+
+def spark(out, x, y, size, color):
+    """Brilho em cruz, de um pixel no meio e pontas que afinam."""
+    h, w = out.shape[:2]
+    x, y, size = int(x), int(y), int(size)
+    for d in range(-size, size + 1):
+        for px, py in ((x + d, y), (x, y + d)):
+            if 0 <= px < w and 0 <= py < h:
+                out[py, px] = (*palette.rgb(color), 255)
+    return out
+
+
+def disc(width, height, radius, color, center=None, flat=1.0, alpha=255):
+    x, y = grid(width, height)
+    cx, cy = center or (width / 2, height / 2)
+    out = blank(width, height)
+    out[np.hypot(x - cx, (y - cy) / flat) < radius] = (*palette.rgb(color), alpha)
+    return out
+
+
+def ring(width, height, radius, thick, color, flat=1.0, dashes=0, turn=0.0, fill=0.5, alpha=255):
+    """Anel, inteiro ou tracejado, com turn girando os traços."""
+    x, y = grid(width, height)
+    dx, dy = x - width / 2, (y - height / 2) / flat
+    mask = np.abs(np.hypot(dx, dy) - radius) < thick / 2
+    if dashes:
+        mask &= ((np.arctan2(dy, dx) / math.tau * dashes + turn) % 1.0) < fill
+    out = blank(width, height)
+    out[mask] = (*palette.rgb(color), alpha)
+    return out

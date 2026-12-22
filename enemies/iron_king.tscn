@@ -1,41 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://enemies/iron_king.gd" id="1_script"]
-[ext_resource type="Script" path="res://enemies/boss_frames.gd" id="2_frames"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_walk.res" id="armor_walk"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_step.res" id="armor_step"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_slam_windup.res" id="armor_slam_windup"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_slam.res" id="armor_slam"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_charge_windup.res" id="armor_charge_windup"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_charge.res" id="armor_charge"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_charge_step.res" id="armor_charge_step"]
-[ext_resource type="Texture2D" path="res://art/iron_king_armor_recover.res" id="armor_recover"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_walk.res" id="bare_walk"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_step.res" id="bare_step"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_slam_windup.res" id="bare_slam_windup"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_slam.res" id="bare_slam"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_charge_windup.res" id="bare_charge_windup"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_charge.res" id="bare_charge"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_charge_step.res" id="bare_charge_step"]
-[ext_resource type="Texture2D" path="res://art/iron_king_bare_recover.res" id="bare_recover"]
-
-[sub_resource type="Resource" id="BossFrames_armor"]
-script = ExtResource("2_frames")
-walk_frames = Array[Texture2D]([ExtResource("armor_walk"), ExtResource("armor_step")])
-slam_windup_frame = ExtResource("armor_slam_windup")
-slam_frame = ExtResource("armor_slam")
-charge_windup_frame = ExtResource("armor_charge_windup")
-charge_frames = Array[Texture2D]([ExtResource("armor_charge"), ExtResource("armor_charge_step")])
-recover_frame = ExtResource("armor_recover")
-
-[sub_resource type="Resource" id="BossFrames_bare"]
-script = ExtResource("2_frames")
-walk_frames = Array[Texture2D]([ExtResource("bare_walk"), ExtResource("bare_step")])
-slam_windup_frame = ExtResource("bare_slam_windup")
-slam_frame = ExtResource("bare_slam")
-charge_windup_frame = ExtResource("bare_charge_windup")
-charge_frames = Array[Texture2D]([ExtResource("bare_charge"), ExtResource("bare_charge_step")])
-recover_frame = ExtResource("bare_recover")
+[ext_resource type="Script" path="res://enemies/creature_art.gd" id="art"]
+[ext_resource type="Resource" path="res://art/iron_king_armor.res" id="shell"]
+[ext_resource type="Resource" path="res://art/iron_king_bare.res" id="core"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(52, 24)
@@ -61,8 +29,15 @@ charge_speed = 460.0
 charge_time = 0.55
 charge_recover_time = 1.1
 charge_damage = 2
-shell_frames = SubResource("BossFrames_armor")
-core_frames = SubResource("BossFrames_bare")
+shell_sheet = ExtResource("shell")
+core_sheet = ExtResource("core")
+
+[node name="Art" type="Node2D" parent="."]
+position = Vector2(0, -10)
+script = ExtResource("art")
+sheet = ExtResource("shell")
+bar_width = 72.0
+bar_color = Color(0.894, 0.341, 0.31, 1)
 
 [node name="Base" type="CollisionShape2D" parent="."]
 position = Vector2(0, -12)

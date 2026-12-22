@@ -36,13 +36,15 @@ class Sheet:
     a origem do nó fica acima disso, porque a base de colisão do personagem é
     centrada nele."""
 
-    def __init__(self, name, size, foot=None, drop=0, **options):
+    def __init__(self, name, size, foot=None, drop=0, side=90.0, **options):
         _check(name, *size)
         self.name = name
         self.size = size
         self.foot = foot or (size[0] // 2, size[1] // 2)
         self.origin = (self.foot[0], self.foot[1] - drop)
         assert self.origin[0] % 3 == 0 and self.origin[1] % 3 == 0, f"{name}: pé fora da grade {self.origin}"
+        # Quem tem o rosto chato olha de lado um pouco virado para a câmera.
+        self.yaws = dict(YAWS, side=side)
         self.frames = []
         self.clips = {}
         self.options = options
@@ -57,7 +59,7 @@ class Sheet:
         """A mesma pose vista de cada lado. pose(t, yaw) recebe t de 0 a 1:
         em laço, sem repetir o começo, e sem laço, do primeiro ao último."""
         for side in sides:
-            yaw = YAWS[side]
+            yaw = self.yaws[side]
             key = name if len(sides) == 1 else f"{name}_{side}"
             self.clips[key] = [len(self.frames), count, ticks, int(loop)]
             for i in range(count):

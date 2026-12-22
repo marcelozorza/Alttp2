@@ -17,13 +17,8 @@ extends Boss
 ## 4 derrubadas.
 ##
 ## Usa os estados do chefe comum: SLAM_RECOVER é o tempo derrubado, porque ele
-## nunca dá a pancada no chão. O desenho é de perfil, virado para a direita,
-## e vira para o lado da corrida.
+## nunca dá a pancada no chão.
 
-const STAR_COLOR := Color(1.0, 0.88, 0.35, 1.0)
-const STAR_OUTLINE := Color(0.12, 0.09, 0.12, 1.0)
-## Ticks de uma volta das estrelas.
-const STAR_TURN_TICKS := 48
 ## Ticks de corrida antes de contar a batida na parede.
 const CRASH_GRACE_TICKS := 4
 ## Fração da velocidade da investida abaixo da qual ele bateu em algo.
@@ -158,50 +153,7 @@ func _bone_hit(bone: Boomerang) -> void:
 	_enter(State.SLAM_RECOVER)
 
 
-## Correndo, olha para o lado da corrida. Fora dela, para o lado do Giorgino.
-func _faces_left() -> bool:
-	if _state == State.CHARGE or _state == State.CHARGE_WINDUP:
-		if _charge_direction.x != 0.0:
-			return _charge_direction.x < 0.0
-	return _look.x < 0.0
-
-
-## O cão não tem casca: o desenho é sempre o do corpo.
-func _shell_texture() -> Texture2D:
-	return _core_texture()
-
-
-## Derrubado, três estrelas giram acima da cabeça.
-func _draw() -> void:
-	super()
-	if not is_stunned():
-		return
-	var texture := _core_texture()
-	var origin := _texture_offset(texture)
-	var head_x := texture.get_width() * (0.25 if _faces_left() else 0.75)
-	var center := origin + Vector2(head_x, texture.get_height() * 0.38)
-	var turn := TAU * float(posmod(Clock.tick, STAR_TURN_TICKS)) / STAR_TURN_TICKS
-	for index: int in 3:
-		var angle := turn + TAU * index / 3.0
-		var point := center + Vector2(cos(angle) * 16.0, sin(angle) * 5.0)
-		_draw_star(point.round())
-
-
-func _draw_star(point: Vector2) -> void:
-	var outline := PackedVector2Array(
-		[point + Vector2(0, -5), point + Vector2(2, -2), point + Vector2(5, 0)]
-	)
-	outline.append_array(
-		[
-			point + Vector2(2, 2),
-			point + Vector2(0, 5),
-			point + Vector2(-2, 2),
-			point + Vector2(-5, 0),
-			point + Vector2(-2, -2)
-		]
-	)
-	draw_colored_polygon(outline, STAR_OUTLINE)
-	var inner := PackedVector2Array()
-	for vertex: Vector2 in outline:
-		inner.append(point + (vertex - point) * 0.6)
-	draw_colored_polygon(inner, STAR_COLOR)
+## Derrubado, fica deitado, tonto, com estrelas em volta da cabeça.
+func _show(clip: StringName, look: Vector2, elapsed: int, color: Color, blink: bool) -> void:
+	_art.dizzy = is_stunned()
+	super(&"stunned" if is_stunned() else clip, look, elapsed, color, blink)

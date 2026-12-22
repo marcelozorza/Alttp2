@@ -19,16 +19,14 @@ extends Boss
 ## das plataformas da esquerda para a direita, pulando a do Giorgino.
 ##
 ## Voando, o corpo não tem colisão: ela passa por cima do Giorgino e dos
-## buracos. A altura é só desenho, com a sombra no chão. Arte de
-## tools/art/gargoyle.py, provisória.
+## buracos. A altura é só desenho, com a sombra no chão.
 
 enum Phase { SLEEP, CIRCLE, WINDUP, DIVE, GLIDE, PERCH, TAKEOFF }
 
 ## Menor plataforma, em casas, em que ela pousa.
 const MIN_PERCH_CELLS := 4
-## Raio do alvo vermelho do mergulho, em pixels.
-const TARGET_RADIUS := 18.0
-const TARGET_COLOR := Color(0.85, 0.23, 0.25, 0.8)
+## Alvo vermelho do mergulho, no chão.
+const TARGET := preload("res://art/dive_target.res")
 ## Quanto o centro do voo em círculos fica abaixo do meio da sala, em pixels.
 const CIRCLE_DROP := 40.0
 
@@ -57,14 +55,6 @@ const CIRCLE_DROP := 40.0
 @export_range(0.0, 400.0, 1.0) var gust_speed := 110.0
 @export_range(0.0, 300.0, 1.0) var gust_reach := 90.0
 
-@export_group("Desenhos da gárgula")
-@export var fly_frames: Array[Texture2D] = []
-@export var perch_frame: Texture2D
-@export var windup_frame: Texture2D
-@export var dive_frame: Texture2D
-## Ticks de cada batida de asa no voo.
-@export_range(2, 30, 1) var flap_ticks := 8
-
 var _phase := Phase.SLEEP
 var _phase_tick := 0
 var _altitude := 0.0
@@ -75,6 +65,7 @@ var _perches: Array[Vector2] = []
 var _perch_of_cell := {}
 var _perch_index := -1
 var _perch_damage := 0
+var _aim := Vector2.DOWN
 
 
 func reset() -> void:
@@ -151,6 +142,7 @@ func _physics_process(delta: float) -> void:
 		Phase.PERCH:
 			if elapsed >= GameMath.ticks(perch_time):
 				_set_phase(Phase.TAKEOFF)
+	_update_visuals()
 	queue_redraw()
 
 
@@ -314,57 +306,36 @@ func _set_phase(phase: Phase) -> void:
 	_base.set_deferred("disabled", not solid)
 
 
-## O quadro pousada é também o das nuvens da derrota.
-func _core_texture() -> Texture2D:
-	return perch_frame
-
-
-func _shell_texture() -> Texture2D:
-	return _frame()
-
-
-func _frame() -> Texture2D:
+## A sequência de cada fase. Voando, olha para onde vai. No aviso, no
+## mergulho e pousada, olha para o Giorgino.
+func _update_visuals() -> void:
+	var elapsed := Clock.tick - _phase_tick
+	var clip := &"fly"
+	var color := Hit.NO_FLASH
+	var look := _player_ground() - global_position
 	match _phase:
-		Phase.SLEEP, Phase.PERCH:
-			return perch_frame
-		Phase.WINDUP, Phase.TAKEOFF:
-			return windup_frame
+		Phase.SLEEP:
+			clip = &"perch"
+			elapsed = 0
+			look = Vector2.DOWN
+		Phase.PERCH:
+			clip = &"perch"
+			color = Hit.TIRED_FLASH if posmod(elapsed, 40) < 20 else Hit.NO_FLASH
+		Phase.WINDUP:
+			clip = &"windup"
 		Phase.DIVE:
-			return dive_frame
-	if fly_frames.is_empty():
-		return perch_frame
-	var step := floori(float(Clock.tick) / flap_ticks)
-	return fly_frames[posmod(step, fly_frames.size())]
-
-
-## Desenho no alto, pela altura, com a sombra no chão; o alvo do mergulho em
-## vermelho; amarelo piscando no aviso, branco ao apanhar e cinza no golpe sem
-## efeito. A barra de vida acompanha o desenho.
-func _draw() -> void:
-	var now := Clock.tick
-	var texture := _frame()
-	if not texture:
-		return
-	if _phase == Phase.WINDUP or _phase == Phase.DIVE:
-		var local := _target - global_position
-		draw_arc(local, TARGET_RADIUS, 0.0, TAU, 24, TARGET_COLOR, 3.0)
-		draw_arc(local, TARGET_RADIUS * 0.4, 0.0, TAU, 12, TARGET_COLOR, 2.0)
-	var shadow := texture.get_width() * (1.0 - 0.4 * _altitude / maxf(fly_altitude, 1.0))
-	GroundShadow.draw(self, Vector2.ZERO, shadow)
-	var tint := Color.WHITE
-	var shake := Vector2.ZERO
+			clip = &"dive"
+			look = _aim
+		Phase.CIRCLE:
+			look = Vector2(-sin(_angle), cos(_angle) * 0.5) * signf(circle_turns)
+		Phase.GLIDE:
+			look = _perches[_perch_index] - global_position if _perch_index >= 0 else look
 	if _phase == Phase.WINDUP:
-		var blink := posmod(now - _phase_tick, 8) < 4
-		shake = Vector2(2.0 if blink else -2.0, 0.0)
-		if blink:
-			tint = Hit.WINDUP_COLOR
-	if now - _hit_tick < FLASH_TICKS:
-		tint = Hit.HIT_TINT
-	elif now - _immune_tick < FLASH_TICKS:
-		tint = Hit.IMMUNE_COLOR
-	var origin := _texture_offset(texture) + shake + Vector2(0.0, -_altitude)
-	draw_texture(texture, origin, tint)
-	var bar_width := texture.get_width() * float(maxi(health, 0)) / max_health
-	var frame := Rect2(origin + Vector2(0.0, -8.0), Vector2(texture.get_width(), 4.0))
-	draw_rect(frame.grow(DoorArt.OUTLINE), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(frame.position, Vector2(bar_width, 4.0)), HEALTH_COLOR)
+		_aim = _target - global_position
+	_art.lift = _altitude
+	_show(clip, look, elapsed, color, _phase == Phase.WINDUP and posmod(elapsed, 8) < 4)
+
+
+func _draw() -> void:
+	if _phase == Phase.WINDUP or _phase == Phase.DIVE:
+		TARGET.draw(self, TARGET.frame(&"aim", Clock.tick - _phase_tick), _target - global_position)

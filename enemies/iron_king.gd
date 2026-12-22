@@ -18,19 +18,14 @@ extends Boss
 ## da vida, ele se enfurece: a onda passa a ser a alta, que só a mola forte
 ## pula, e, de armadura, lâminas caem do alto sobre o Giorgino, com a sombra
 ## no chão de aviso.
-##
-## Desenhos em art/source/iron_king_*.txt, decalcados do Magnific por tools/art/gba_*.py.
 
-const BLADE_COLOR := Color("#d6d8e6")
-const BLADE_EDGE := Color("#1e181e")
-const BLADE_HILT := Color("#d99a1c")
-const BLADE_SHADOW := Color(0.0, 0.0, 0.0, 0.4)
-## Ticks da lâmina caindo, com a sombra crescendo, e da queda final.
+const BLADE := preload("res://art/falling_blade.res")
+## Ticks da lâmina caindo, com a sombra crescendo.
 const BLADE_TICKS := 54
-const BLADE_FALL_TICKS := 10
 const BLADE_RADIUS := 16.0
-## Tom avermelhado do desenho depois que ele se enfurece.
-const RAGE_TINT := Color(1.0, 0.8, 0.8, 1.0)
+## Brilho avermelhado que vai e volta depois que ele se enfurece.
+const RAGE_FLASH := Color(1.0, 0.16, 0.1, 0.26)
+const RAGE_BEAT := 0.12
 
 @export_group("Rei de Ferro")
 ## Segundos de joelhos depois que a armadura parte, sem atacar.
@@ -45,19 +40,18 @@ const RAGE_TINT := Color(1.0, 0.8, 0.8, 1.0)
 var _exposed_damage := 0
 var _stagger_until_tick := -1
 var _last_blade_tick := 0
-## Lâminas caindo: cada uma é [posição global, tick em que começou].
-var _blades: Array[Array] = []
+## Lâminas que ele chamou. As que já bateram no chão saem da lista sozinhas.
+var _blades: Array[Node] = []
 
 
 func reset() -> void:
 	super()
 	if _defeated:
 		return
-	_blades.clear()
+	_clear_blades()
 	_exposed_damage = 0
 	_stagger_until_tick = -1
 	tall_waves = false
-	modulate = Color.WHITE
 
 
 ## Verdadeiro enquanto a armadura está inteira.
@@ -100,15 +94,13 @@ func _physics_process(delta: float) -> void:
 	if _state == State.DEAD or _defeated:
 		return
 	tall_waves = is_enraged()
-	modulate = RAGE_TINT if tall_waves else Color.WHITE
-	_update_blades()
 	if is_staggered():
 		# De joelhos: não anda nem ataca, só perde a velocidade que tinha.
 		_state_tick = Clock.tick
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		move_with_impacts()
 		_keep_in_arena()
-		queue_redraw()
+		_update_visuals()
 		return
 	super(delta)
 	if _shell and is_enraged() and _state != State.DORMANT:
@@ -128,7 +120,7 @@ func _break_armor() -> void:
 	_hit_tick = Clock.tick
 	_exposed_damage = 0
 	_stagger_until_tick = Clock.tick + GameMath.ticks(stagger_time)
-	_blades.clear()
+	_clear_blades()
 	Sfx.play(&"armor_break")
 	_enter(State.CHARGE_RECOVER)
 
@@ -146,56 +138,27 @@ func _reforge() -> void:
 func _drop_blade() -> void:
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player:
-		_blades.append([player.global_position, Clock.tick])
+		var at := player.global_position
+		_blades.append(
+			FallingHazard.drop(self, at, BLADE, BLADE_TICKS, BLADE_RADIUS, blade_damage, false)
+		)
 
 
-func _update_blades() -> void:
-	var still: Array[Array] = []
-	for blade: Array in _blades:
-		var age: int = Clock.tick - blade[1]
-		if age < BLADE_TICKS:
-			still.append(blade)
-			continue
-		Sfx.play(&"bump")
-		var player := get_tree().get_first_node_in_group("player") as Player
-		if player:
-			var offset: Vector2 = player.global_position - blade[0]
-			if offset.length() <= BLADE_RADIUS:
-				var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
-				player.take_hit(blade_damage, away)
-	_blades = still
-
-
-## Na investida o desenho vem em três quartos, virado para a direita: espelha
-## quando ele corre para a esquerda. Fora dela, de frente, nunca vira.
-func _faces_left() -> bool:
-	if _state == State.CHARGE or _state == State.CHARGE_WINDUP:
-		return _charge_direction.x < 0.0
-	return false
-
-
-func _draw() -> void:
-	if _state == State.DEAD or _defeated:
-		return
-	_draw_blades()
+func _die() -> void:
+	_clear_blades()
 	super()
 
 
-## A sombra de cada lâmina cresce no chão, e a lâmina desce nos últimos
-## ticks, de ponta para baixo.
-func _draw_blades() -> void:
-	for blade: Array in _blades:
-		var spot: Vector2 = blade[0]
-		var center := spot - global_position
-		var age: int = Clock.tick - blade[1]
-		var grow := clampf(float(age) / BLADE_TICKS, 0.0, 1.0)
-		var half := Vector2(BLADE_RADIUS, BLADE_RADIUS * 0.45) * (0.4 + 0.6 * grow)
-		draw_rect(Rect2(center - half, half * 2.0), BLADE_SHADOW)
-		var left := BLADE_TICKS - age
-		if left > BLADE_FALL_TICKS:
-			continue
-		var height := 160.0 * float(left) / BLADE_FALL_TICKS
-		var tip := center + Vector2(0.0, -height)
-		draw_rect(Rect2(tip + Vector2(-4.0, -30.0), Vector2(8.0, 30.0)), BLADE_EDGE)
-		draw_rect(Rect2(tip + Vector2(-2.0, -29.0), Vector2(4.0, 27.0)), BLADE_COLOR)
-		draw_rect(Rect2(tip + Vector2(-7.0, -34.0), Vector2(14.0, 4.0)), BLADE_HILT)
+func _clear_blades() -> void:
+	for blade: Variant in _blades:
+		if is_instance_valid(blade):
+			(blade as Node).queue_free()
+	_blades.clear()
+
+
+## Enfurecido, um brilho vermelho vai e volta sobre a armadura.
+func _show(clip: StringName, look: Vector2, elapsed: int, color: Color, blink: bool) -> void:
+	if is_enraged() and color.a == 0.0:
+		color = RAGE_FLASH
+		color.a *= 0.6 + 0.4 * sin(Clock.tick * RAGE_BEAT)
+	super(clip, look, elapsed, color, blink)

@@ -20,32 +20,18 @@ extends Boss
 ## agarrada, há uma estaca invisível (objects/stake.gd). Quando a guia começa
 ## o puxão nela, a toupeira desliga a guia antes que o Giorgino saia do lugar
 ## e é ela quem vem.
-##
-## Desenhos em art/source/drill_mole_*.txt, de tools/art/mine.py, provisórios.
-## Os quadros ficam aqui, e não nos BossFrames do chefe comum, porque os
-## estados são outros.
 
 enum Phase { DORMANT, DIG, TUNNEL, WARN, ERUPT, CLING, YANK, DIZZY, DEAD }
 
-const WALK := preload("res://art/drill_mole_walk.res")
-const STEP := preload("res://art/drill_mole_step.res")
-const WINDUP := preload("res://art/drill_mole_windup.res")
-const CLING_ART := preload("res://art/drill_mole_cling.res")
-const DIZZY_ART := preload("res://art/drill_mole_dizzy.res")
-const DIG_ART := preload("res://art/drill_mole_dig.res")
-const MOUND := preload("res://art/drill_mole_mound.res")
+const MOUND := preload("res://art/mole_mound.res")
+const ROCK := preload("res://art/falling_rock.res")
 const LEASH_COLOR := Color("#b9824e")
-const STAR_COLOR := Color("#fff1a8")
-const ROCK_COLOR := Color("#7c7b99")
-const ROCK_EDGE := Color("#1e181e")
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.4)
 ## Tamanho da estaca do capacete, que a ponta da guia toca.
 const HOOK_SIZE := Vector2(30.0, 30.0)
 ## Altura do capacete acima da origem, para o desenho da guia no puxão.
 const HELMET_HEIGHT := 56.0
-## Ticks da pedra caindo do teto, com a sombra crescendo, e da queda final.
+## Ticks da pedra caindo do teto, com a sombra crescendo.
 const ROCK_TICKS := 48
-const ROCK_FALL_TICKS := 10
 const ROCK_RADIUS := 16.0
 ## Raio em que a saída da broca fere.
 const ERUPT_RADIUS := 34.0
@@ -87,8 +73,8 @@ var _wall_side := Vector2.UP
 var _yank_from := Vector2.ZERO
 var _yank_to := Vector2.ZERO
 var _last_rock_tick := 0
-## Pedras caindo: cada uma é [posição global, tick em que começou].
-var _rocks: Array[Array] = []
+## Pedras que ela derrubou. As que já bateram no chão saem da lista sozinhas.
+var _rocks: Array[Node] = []
 var _spot_index := 0
 var _hook: Stake
 
@@ -109,7 +95,7 @@ func reset() -> void:
 	super()
 	if _defeated:
 		return
-	_rocks.clear()
+	_clear_rocks()
 	_eruptions = 0
 	_spot_index = 0
 	_set_phase(Phase.DORMANT)
@@ -169,7 +155,7 @@ func _physics_process(_delta: float) -> void:
 		Phase.DIZZY:
 			if elapsed >= GameMath.ticks(dizzy_time):
 				_dig()
-	_update_rocks()
+	_update_visuals()
 	queue_redraw()
 
 
@@ -262,7 +248,7 @@ func _hooked_leash() -> bool:
 func _start_yank(player: Player) -> void:
 	Sfx.play(&"sword_hit")
 	_set_hook(false)
-	_rocks.clear()
+	_clear_rocks()
 	_yank_from = global_position
 	_yank_to = arena.get_center() + Vector2(0.0, 24.0)
 	if _yank_to.distance_to(player.global_position) < 64.0:
@@ -285,24 +271,20 @@ func _advance_yank(elapsed: int) -> void:
 func _drop_rock() -> void:
 	var player := _player()
 	if player:
-		_rocks.append([player.global_position, Clock.tick])
+		var at := player.global_position
+		_rocks.append(FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true))
 
 
-func _update_rocks() -> void:
-	var still: Array[Array] = []
-	for rock: Array in _rocks:
-		var age: int = Clock.tick - rock[1]
-		if age < ROCK_TICKS:
-			still.append(rock)
-			continue
-		Sfx.play(&"bump")
-		var player := _player()
-		if player and not player.is_airborne():
-			var offset: Vector2 = player.global_position - rock[0]
-			if offset.length() <= ROCK_RADIUS:
-				var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
-				player.take_hit(rock_damage, away)
-	_rocks = still
+func _die() -> void:
+	_clear_rocks()
+	super()
+
+
+func _clear_rocks() -> void:
+	for rock: Variant in _rocks:
+		if is_instance_valid(rock):
+			(rock as Node).queue_free()
+	_rocks.clear()
 
 
 ## Pontos de agarrar: no meio de cada parede, acima do fosso. Cada um com a
@@ -352,86 +334,39 @@ func _player_position() -> Vector2:
 	return player.global_position if player else global_position
 
 
-## O quadro da morte e das nuvens dela é o da toupeira tonta.
-func _core_texture() -> Texture2D:
-	return DIZZY_ART
+func _sheet_now() -> SpriteSheet:
+	return MOUND if _phase == Phase.TUNNEL or _phase == Phase.WARN else core_sheet
 
 
-func _texture_now() -> Texture2D:
+## A sequência de cada fase. Debaixo do chão, só o monte de terra aparece.
+func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
+	var clip := &"walk"
+	var look := _player_position() - global_position
 	match _phase:
+		Phase.DORMANT:
+			elapsed = 0
 		Phase.DIG:
-			return DIG_ART
+			clip = &"dig"
 		Phase.TUNNEL, Phase.WARN:
-			return MOUND
+			clip = &"mound"
 		Phase.ERUPT:
-			return WINDUP if elapsed < GameMath.ticks(erupt_time) / 2 else DIG_ART
+			clip = &"windup" if elapsed < GameMath.ticks(erupt_time) / 2 else &"dig"
 		Phase.CLING, Phase.YANK:
-			return CLING_ART
+			clip = &"cling"
+			look = Vector2.DOWN
 		Phase.DIZZY:
-			return DIZZY_ART
-	return STEP if posmod(floori(Clock.tick / 12.0), 2) == 1 else WALK
+			clip = &"dizzy"
+			look = Vector2.DOWN
+	var warning := _phase == Phase.WARN and posmod(elapsed, 8) < 4
+	_art.dizzy = _phase == Phase.DIZZY
+	_art.bar_shown = _sheet_now() == core_sheet
+	_show(clip, look, elapsed, Hit.NO_FLASH, warning)
 
 
+## A guia esticada durante o puxão, da mão do Giorgino até o capacete.
 func _draw() -> void:
-	if _phase == Phase.DEAD or _defeated:
-		return
-	_draw_rocks()
-	var now := Clock.tick
-	var elapsed := now - _phase_tick
-	var texture := _texture_now()
-	var tint := Color.WHITE
-	var shake := Vector2.ZERO
-	if _phase == Phase.WARN:
-		var blink := posmod(elapsed, 8) < 4
-		shake = Vector2(2.0 if blink else -2.0, 0.0)
-		if blink:
-			tint = Hit.WINDUP_COLOR
-	elif _phase == Phase.CLING:
-		shake = Vector2(0.0, 1.0 if posmod(elapsed, 6) < 3 else 0.0)
-	if now - _hit_tick < FLASH_TICKS:
-		tint = Hit.HIT_TINT
-	elif now - _immune_tick < FLASH_TICKS:
-		tint = Hit.IMMUNE_COLOR
-	var origin := _texture_offset(texture) + shake
-	if _phase != Phase.CLING and _phase != Phase.YANK:
-		GroundShadow.draw(self, Vector2.ZERO, texture.get_width() * 0.8)
-	if _phase == Phase.YANK:
-		var player := _player()
-		if player:
-			var hand := player.global_position + Leash.HAND - global_position
-			draw_line(hand, Vector2(0.0, -HELMET_HEIGHT), LEASH_COLOR, 2.0)
-	draw_texture(texture, origin, tint)
-	if _phase == Phase.DIZZY:
-		_draw_stars(elapsed)
-	if _phase == Phase.TUNNEL or _phase == Phase.WARN:
-		return
-	var width := float(texture.get_width())
-	var bar_width := width * float(maxi(health, 0)) / max_health
-	var frame := Rect2(origin + Vector2(0.0, -8.0), Vector2(width, 4.0))
-	draw_rect(frame.grow(DoorArt.OUTLINE), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(frame.position, Vector2(bar_width, 4.0)), HEALTH_COLOR)
-
-
-## Estrelinhas girando em volta do capacete, tonta.
-func _draw_stars(elapsed: int) -> void:
-	for index: int in 3:
-		var angle := elapsed * 0.12 + index * TAU / 3.0
-		var center := Vector2(cos(angle) * 22.0, -62.0 + sin(angle) * 6.0)
-		draw_rect(Rect2(center - Vector2(3.0, 1.0), Vector2(6.0, 2.0)), STAR_COLOR)
-		draw_rect(Rect2(center - Vector2(1.0, 3.0), Vector2(2.0, 6.0)), STAR_COLOR)
-
-
-## Sombras crescendo onde as pedras vão cair, e a pedra no fim da queda.
-func _draw_rocks() -> void:
-	for rock: Array in _rocks:
-		var age: int = Clock.tick - rock[1]
-		var local: Vector2 = rock[0] - global_position
-		var grow := float(age) / ROCK_TICKS
-		draw_circle(local, 4.0 + ROCK_RADIUS * grow, SHADOW_COLOR)
-		var falling := ROCK_TICKS - age
-		if falling <= ROCK_FALL_TICKS:
-			var height := falling * 14.0
-			var center := local + Vector2(0.0, -height - 6.0)
-			draw_circle(center, 9.0, ROCK_EDGE)
-			draw_circle(center, 7.0, ROCK_COLOR)
+	var player := _player()
+	if _phase == Phase.YANK and player:
+		var hand := player.global_position + Leash.HAND - global_position
+		draw_line(hand, Vector2(0.0, -HELMET_HEIGHT), LEASH_COLOR, 2.0)

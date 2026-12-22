@@ -23,6 +23,9 @@ extends Resource
 ## montagem, para o jogo não ler a imagem de volta da placa de vídeo.
 @export var painted: Array[Rect2] = []
 
+## Parte pintada de cada sequência inteira, medida na primeira vez.
+var _clip_bounds := {}
+
 
 ## Nome da sequência para onde o personagem olha. Quem não tem aquela direção
 ## usa a de frente, e quem não tem direção nenhuma, o nome puro.
@@ -59,6 +62,21 @@ func region(index: int) -> Rect2:
 ## Parte pintada do quadro, a partir da origem, já espelhada se for o caso.
 func bounds(index: int, flipped := false) -> Rect2:
 	var rect := painted[index]
+	if flipped:
+		rect.position.x = -rect.end.x
+	return rect
+
+
+## Parte pintada da sequência toda, a partir da origem. Não treme com os
+## passos, como a de um quadro só.
+func clip_bounds(clip: StringName, flipped := false) -> Rect2:
+	if not _clip_bounds.has(clip):
+		var data: PackedInt32Array = clips[clip]
+		var all := painted[data[0]]
+		for index: int in range(data[0] + 1, data[0] + data[1]):
+			all = all.merge(painted[index])
+		_clip_bounds[clip] = all
+	var rect: Rect2 = _clip_bounds[clip]
 	if flipped:
 		rect.position.x = -rect.end.x
 	return rect

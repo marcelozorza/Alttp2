@@ -33,21 +33,16 @@ enum State {
 }
 
 const SHOCKWAVE_SCENE := preload("res://enemies/shockwave.tscn")
-## Quanto o desenho desce abaixo da origem, nos pés.
-const ART_BELOW_FEET := 0.0
-## Tons sobre o desenho. Acima de 1, o tom clareia.
-const RECOVER_TINT := Color(0.65, 0.65, 0.7, 1.0)
 ## Nuvens a mais quando o chefe é vencido: o desvio de cada uma, em pixels, a
 ## partir do centro do desenho, e os ticks entre uma e outra.
 const DEATH_PUFF_SHIFTS: Array[Vector2] = [
 	Vector2(-18.0, -8.0), Vector2(16.0, 6.0), Vector2(-6.0, 14.0), Vector2(12.0, -14.0)
 ]
 const DEATH_PUFF_TICKS := 6
-const HEALTH_COLOR := Color(0.9, 0.3, 0.35, 1.0)
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
-## Ticks do brilho de dano e de imunidade.
-const FLASH_TICKS := 6
+## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
+const SLAM_POSE_TICKS := 24
 
 @export_group("Vida")
 ## Pontos de vida do núcleo.
@@ -62,15 +57,6 @@ const FLASH_TICKS := 6
 ## Ligada, a pancada solta a onda alta, que só o pulo da mola forte passa.
 @export var tall_waves := false
 
-@export_group("Desenhos")
-## Quadros com a casca e com o núcleo exposto (enemies/boss_frames.gd): o
-## desenho acompanha o que o chefe faz. Desde 2026-11-08, o caranguejo (gelo e
-## gelo grosso por troca de paleta) e o cérbero. A sentinela tem os seus.
-@export var shell_frames: BossFrames
-@export var core_frames: BossFrames
-## Ticks de cada passo andando e na investida.
-@export_range(2, 20, 1) var walk_frame_ticks := 10
-@export_range(2, 20, 1) var charge_frame_ticks := 4
 ## Multiplicador do dano da espada, sem a casca.
 @export_range(0, 10, 1) var sword_factor := 1
 ## Multiplicador do dano do fogo, sem a casca.
@@ -79,6 +65,12 @@ const FLASH_TICKS := 6
 @export_range(0, 20, 1) var strong_fire_factor := 2
 ## Multiplicador do dano da explosão, sem a casca.
 @export_range(0, 10, 1) var blast_factor := 3
+
+@export_group("Desenhos")
+## Folha com a casca e folha do núcleo exposto (enemies/creature_art.gd). Quem
+## não tem casca usa só a do núcleo.
+@export var shell_sheet: SpriteSheet
+@export var core_sheet: SpriteSheet
 
 @export_group("Comportamento")
 ## Segundos parado depois que o personagem entra na sala.
@@ -122,6 +114,7 @@ var _hurt_shape := RectangleShape2D.new()
 
 @onready var _home := global_position
 @onready var _base: CollisionShape2D = $Base
+@onready var _art: CreatureArt = $Art
 
 
 func _ready() -> void:
@@ -136,6 +129,8 @@ func reset() -> void:
 	if _defeated:
 		return
 	health = max_health
+	_art.life = 1.0
+	_art.settle()
 	global_position = _home
 	velocity = Vector2.ZERO
 	_shell = true
@@ -215,7 +210,7 @@ func _physics_process(delta: float) -> void:
 	_keep_in_arena()
 	if _state == State.CHARGE and not _charge_landed:
 		_check_charge_hit()
-	queue_redraw()
+	_update_visuals()
 
 
 func _update_state() -> void:
@@ -298,55 +293,6 @@ func _factor(kind: Hit.Kind) -> int:
 	return Hit.factor(kind, sword_factor, fire_factor, strong_fire_factor, blast_factor)
 
 
-## Desenho da casca, no quadro do estado de agora.
-func _shell_texture() -> Texture2D:
-	return _frame_from(shell_frames)
-
-
-## Desenho do núcleo exposto.
-func _core_texture() -> Texture2D:
-	return _frame_from(core_frames)
-
-
-## Quadro do conjunto para o estado de agora. Um quadro que falta cai no
-## primeiro de andar.
-func _frame_from(frames: BossFrames) -> Texture2D:
-	var frame: Texture2D = null
-	var elapsed := Clock.tick - _state_tick
-	match _state:
-		State.SLAM_WINDUP:
-			frame = frames.slam_windup_frame
-		State.SLAM_RECOVER:
-			frame = frames.slam_frame
-		State.CHARGE_WINDUP:
-			frame = frames.charge_windup_frame
-		State.CHARGE:
-			if not frames.charge_frames.is_empty():
-				var step := floori(float(elapsed) / charge_frame_ticks)
-				frame = frames.charge_frames[posmod(step, frames.charge_frames.size())]
-		State.CHARGE_RECOVER:
-			frame = frames.recover_frame
-		State.APPROACH:
-			if velocity.length() > 2.0 and not frames.walk_frames.is_empty():
-				var step := floori(float(Clock.tick) / walk_frame_ticks)
-				frame = frames.walk_frames[posmod(step, frames.walk_frames.size())]
-	if frame == null and not frames.walk_frames.is_empty():
-		frame = frames.walk_frames[0]
-	return frame
-
-
-## Canto do desenho em relação à origem, nos pés: centrado e terminando um
-## pouco abaixo dos pés.
-func _texture_offset(texture: Texture2D) -> Vector2:
-	return Vector2(-texture.get_width() / 2.0, ART_BELOW_FEET - texture.get_height())
-
-
-## Verdadeiro para desenhar espelhado, virado para a esquerda. Os chefes de
-## frente nunca viram; a sentinela, de perfil, vira para o lado do personagem.
-func _faces_left() -> bool:
-	return false
-
-
 ## Troca de estado. O despertar, os avisos e a investida têm som.
 func _enter(state: State) -> void:
 	if state != _state:
@@ -367,54 +313,71 @@ func _die() -> void:
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
 	# O chefe some na hora, e uma sequência de nuvens estoura no lugar dele.
-	var texture := _core_texture()
-	DeathPuff.spawn(self, texture, _texture_offset(texture), _faces_left())
+	DeathPuff.spawn(_art)
 	for index: int in DEATH_PUFF_SHIFTS.size():
-		var wait := (index + 1) * DEATH_PUFF_TICKS
-		DeathPuff.spawn(
-			self, texture, _texture_offset(texture), false, wait, DEATH_PUFF_SHIFTS[index]
-		)
+		DeathPuff.spawn(_art, (index + 1) * DEATH_PUFF_TICKS, DEATH_PUFF_SHIFTS[index])
 	visible = false
 	_base.set_deferred("disabled", true)
 	defeated.emit()
 
 
-## O desenho mostra a casca de gelo ou o núcleo vinho. Amarelo piscando no
-## aviso de cada ataque, mais escuro parado depois de atacar, branco ao levar
-## dano e cinza quando o golpe não o afeta. A casca pisca antes de voltar.
-func _draw() -> void:
-	var now := Clock.tick
-	var elapsed := now - _state_tick
-	var tint := Color.WHITE
-	var shake := Vector2.ZERO
-	match _state:
-		State.SLAM_WINDUP, State.CHARGE_WINDUP:
-			var blink := posmod(elapsed, 8) < 4
-			shake = Vector2(2.0 if blink else -2.0, 0.0)
-			if blink:
-				tint = Hit.WINDUP_COLOR
-		State.SLAM_RECOVER, State.CHARGE_RECOVER:
-			tint = RECOVER_TINT
-	if now - _hit_tick < FLASH_TICKS:
-		tint = Hit.HIT_TINT
-	elif now - _immune_tick < FLASH_TICKS:
-		tint = Hit.IMMUNE_COLOR
-	var texture := _shell_texture() if _shell else _core_texture()
+## Folha de agora: a casca, que pisca antes de voltar, ou o núcleo.
+func _sheet_now() -> SpriteSheet:
+	if not shell_sheet:
+		return core_sheet
+	var returning := false
 	if not _shell:
-		var regrow_in := GameMath.ticks(shell_regrow_time) - (now - _shell_break_tick)
-		if regrow_in <= GameMath.ticks(REGROW_WARNING_TIME) and posmod(regrow_in, 8) < 4:
-			texture = _shell_texture()
-	var origin := _texture_offset(texture) + shake
-	GroundShadow.draw(self, Vector2.ZERO, texture.get_width())
-	if _faces_left():
-		# Largura negativa espelha o desenho no próprio lugar: o canto do
-		# retângulo continua sendo o da esquerda.
-		draw_texture_rect(
-			texture, Rect2(origin, texture.get_size() * Vector2(-1.0, 1.0)), false, tint
-		)
-	else:
-		draw_texture(texture, origin, tint)
-	var bar_width := texture.get_width() * float(maxi(health, 0)) / max_health
-	var frame := Rect2(origin + Vector2(0.0, -8.0), Vector2(texture.get_width(), 4.0))
-	draw_rect(frame.grow(DoorArt.OUTLINE), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(origin + Vector2(0.0, -8.0), Vector2(bar_width, 4.0)), HEALTH_COLOR)
+		var left := GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+		returning = left < GameMath.ticks(REGROW_WARNING_TIME) and posmod(left, 10) < 4
+	return shell_sheet if _shell or returning else _exposed_sheet()
+
+
+## Folha sem a casca. A sentinela tem uma a mais no meio.
+func _exposed_sheet() -> SpriteSheet:
+	return core_sheet
+
+
+## Escolhe a folha, a sequência e o clarão: amarelo piscando no aviso de cada
+## ataque, mais escuro parado depois de atacar, vermelho ao levar dano e cinza
+## quando o golpe não o afeta.
+func _update_visuals() -> void:
+	var elapsed := Clock.tick - _state_tick
+	var clip := &"walk"
+	var look := _look
+	var color := Hit.NO_FLASH
+	match _state:
+		State.DORMANT:
+			elapsed = 0
+		State.APPROACH:
+			elapsed = Clock.tick if velocity.length() > 2.0 else 0
+		State.SLAM_WINDUP:
+			clip = &"slam_windup"
+		State.SLAM_RECOVER:
+			clip = &"slam" if elapsed < SLAM_POSE_TICKS else &"recover"
+			color = Hit.TIRED_FLASH
+		State.CHARGE_WINDUP:
+			clip = &"charge_windup"
+			look = _charge_direction
+		State.CHARGE:
+			clip = &"charge"
+			look = _charge_direction
+		State.CHARGE_RECOVER:
+			clip = &"recover"
+			color = Hit.TIRED_FLASH
+	var warning := _state == State.SLAM_WINDUP or _state == State.CHARGE_WINDUP
+	_show(clip, look, elapsed, color, warning and posmod(elapsed, 8) < 4)
+
+
+## Põe na tela o quadro e o clarão. Um golpe vale mais que o aviso.
+func _show(clip: StringName, look: Vector2, elapsed: int, color: Color, blink: bool) -> void:
+	_art.sheet = _sheet_now()
+	_art.shake = Vector2(1.4, 0.0) if blink else Vector2.ZERO
+	if blink:
+		color = Hit.WINDUP_FLASH
+	if Clock.tick - _hit_tick < Hit.FLASH_TICKS:
+		color = Hit.HURT_FLASH
+	elif Clock.tick - _immune_tick < Hit.FLASH_TICKS:
+		color = Hit.IMMUNE_FLASH
+	_art.life = float(health) / max_health
+	_art.flash(color)
+	_art.play(clip, look, elapsed)

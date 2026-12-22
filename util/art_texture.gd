@@ -31,3 +31,8 @@ static func from_image(image: Image, size: Vector2i) -> ArtTexture:
 ## posição inteira de dois em dois pixels do mundo.
 static func snap(point: Vector2) -> Vector2:
 	return (point / 2.0).floor() * 2.0
+
+
+## Arredonda para o pixel de arte mais perto, para o que anda pela tela.
+static func pixel(point: Vector2) -> Vector2:
+	return (point * DENSITY).round() / DENSITY

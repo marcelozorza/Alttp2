@@ -14,15 +14,11 @@ extends Boss
 ##
 ## Os ataques são os do guardião de gelo: a pancada que solta a onda, evitada
 ## com a mola, e a investida em linha reta. O ritmo fica nos parâmetros da
-## cena. O desenho é de perfil, virado para a direita, e vira para o lado em
-## que o personagem está. Desde 2026-11-11 é um Rottweiler, com quadros por
-## estado nas três camadas (tools/art/sentinel.py). Este arquivo foi
-## regravado em 2026-11-08 para substituir uma cópia local com um caractere
-## solto que travava o jogo.
+## cena.
 
-## Quadros do corpo preso no gelo, entre a estátua (shell_frames) e a forma
-## original (core_frames).
-@export var frost_frames: BossFrames
+## Corpo preso no gelo, entre a estátua (shell_sheet) e a forma original
+## (core_sheet).
+@export var frost_sheet: SpriteSheet
 
 ## Ligado enquanto o núcleo está congelado, depois que a armadura caiu.
 var _frost := true
@@ -68,12 +64,5 @@ func _update_state() -> void:
 		_frost = true
 
 
-## O desenho mostra a camada de fora: a pedra enquanto fechada, e por baixo o
-## gelo ou a forma original. O resto do desenho (avisos, dano, a pedra piscando
-## antes de voltar) é o do chefe comum.
-func _core_texture() -> Texture2D:
-	return _frame_from(frost_frames if _frost else core_frames)
-
-
-func _faces_left() -> bool:
-	return _look.x < 0.0
+func _exposed_sheet() -> SpriteSheet:
+	return frost_sheet if _frost else core_sheet
