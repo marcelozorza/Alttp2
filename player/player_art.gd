@@ -11,7 +11,7 @@ extends Node2D
 ## 2026-11-08).
 const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
 ## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.55)
+const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.7)
 const CHARGED_BLINK_TICKS := 8
 const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de

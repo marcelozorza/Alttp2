@@ -4,15 +4,23 @@ extends Obstacle
 ## inimigo de gelo, que também só cai com fogo.
 
 const SHEET := preload("res://art/ice_block.res")
-## Poça de cada tamanho: cheia, secando e as últimas gotas.
-const PUDDLE := preload("res://art/puddle.res")
+## Gelo derretido: a poça de cada tamanho, de cheia a quase seca, as gotas, o
+## respingo e o vapor.
+const MELT := preload("res://art/melt.res")
 ## Ticks para derreter. A passagem abre no fim.
 const MELT_TICKS := 15
-## Ticks em que a poça fica no chão depois de o gelo sumir: cheia no começo,
-## e os últimos PUDDLE_DRY_TICKS secando em dois passos.
+## Ticks em que a poça fica no chão depois de o gelo sumir. Nos últimos
+## PUDDLE_DRY_TICKS ela seca.
 const PUDDLE_TICKS := 90
 const PUDDLE_DRY_TICKS := 40
-const DROP_COLOR := Color("#ecfaff")
+## Altura do bloco, de onde saem as gotas e o vapor.
+const FACE := 20.0
+## Gotas por casa, ticks de cada uma no ar e altura do salto.
+const DROPS := 3
+const DROP_TICKS := 18
+const DROP_LEAP := 14.0
+## Quanto o vapor sobe por tick.
+const STEAM_RISE := 0.4
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
@@ -41,40 +49,74 @@ func _clear_animation_ticks() -> int:
 
 
 ## Derretendo, o gelo afunda no chão, como a porta trancada ao abrir (pedido
-## de Marcelo em 2026-11-08), e deixa uma poça que cresce enquanto ele afunda e
-## depois seca. Gotas saltam das bordas no derretimento.
+## de Marcelo em 2026-11-08), solta vapor e gotas, e deixa uma poça que cresce
+## enquanto ele afunda e depois seca.
 func _draw() -> void:
-	var height := 1.0
 	var elapsed := _ticks_since_clear()
+	var height := _height(elapsed) if cleared else 1.0
 	if cleared:
-		height = 1.0 - float(elapsed) / _melt_ticks()
 		_draw_puddle(elapsed)
 	_draw_shadow()
 	BlockArt.draw(self, _sheet(), size, _shake_offset(), height)
-	if cleared and height > 0.0:
-		_draw_drops(1.0 - height)
+	if cleared:
+		_draw_drops(elapsed)
+		_draw_steam(elapsed)
 
 
-## Poça onde estava o gelo: cresce em dois passos enquanto ele afunda, fica
-## cheia e seca encolhendo.
+## Quanto do gelo ainda está de pé, de 1 a 0, tantos ticks depois do fogo.
+func _height(elapsed: int) -> float:
+	return maxf(1.0 - float(elapsed) / _melt_ticks(), 0.0)
+
+
+## Poça onde estava o gelo: enche enquanto ele afunda e depois seca.
 func _draw_puddle(elapsed: int) -> void:
 	var left := _clear_animation_ticks() - elapsed
 	if left <= 0:
 		return
-	var grow := float(elapsed) / _melt_ticks()
-	var stage := 0
-	if grow < 0.35 or left <= PUDDLE_DRY_TICKS / 2:
-		stage = 2
-	elif grow < 0.7 or left <= PUDDLE_DRY_TICKS:
-		stage = 1
-	BlockArt.draw(self, PUDDLE, size, Vector2.ZERO, 1.0, "", stage)
+	var dry := maxf(_height(elapsed), 1.0 - float(left) / PUDDLE_DRY_TICKS)
+	var last := MELT.length(&"1x1") - 1
+	BlockArt.draw(self, MELT, size, Vector2.ZERO, 1.0, "", ceili(dry * last))
 
 
-## Gotas que saltam das bordas e caem enquanto o gelo afunda. t vai de 0 a 1.
-func _draw_drops(t: float) -> void:
-	for i: int in maxi(int(size.x / 32.0), 1) * 4:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		var x := 4.0 + float(i * 11 % int(size.x - 8.0)) + side * 14.0 * t
-		var y := size.y - 8.0 - 26.0 * t + 34.0 * t * t - float(i % 3) * 5.0
-		var side_length := 2.0 if i % 3 else 3.0
-		draw_rect(Rect2(ArtTexture.pixel(Vector2(x, y)), Vector2.ONE * side_length), DROP_COLOR)
+## Gotas que saltam do alto do gelo e respingam na passagem.
+func _draw_drops(elapsed: int) -> void:
+	var count := DROPS * _tiles()
+	for i: int in count:
+		var born := i * _melt_ticks() / count
+		var age := elapsed - born
+		var land := _spot(i)
+		if age >= DROP_TICKS:
+			_draw_melt(&"splash", age - DROP_TICKS, land)
+		elif age >= 0:
+			var t := float(age) / DROP_TICKS
+			var lift := FACE * _height(born) * (1.0 - t) + 4.0 * DROP_LEAP * t * (1.0 - t)
+			var at := land.lerp(size / 2.0, 0.5 * (1.0 - t)) - Vector2(0.0, lift)
+			MELT.draw(self, MELT.frame(&"drop", 0) + i % 3, ArtTexture.pixel(at))
+
+
+func _draw_steam(elapsed: int) -> void:
+	var count := _tiles() + 1
+	for i: int in count:
+		var born := i * _melt_ticks() / count
+		var age := elapsed - born
+		var rise := FACE * _height(born) + STEAM_RISE * age
+		var clip := &"steam_0" if i % 2 == 0 else &"steam_1"
+		_draw_melt(clip, age, _spot(i) - Vector2(0.0, rise))
+
+
+## Um quadro de uma sequência que toca uma vez só, se estiver na hora dela.
+func _draw_melt(clip: StringName, age: int, at: Vector2) -> void:
+	if age >= 0 and age < MELT.duration(clip):
+		MELT.draw(self, MELT.frame(clip, age), ArtTexture.pixel(at))
+
+
+## Ponto da passagem da gota ou da nuvem de número i. Espalhados por igual, e
+## sempre os mesmos, para o desenho não mudar de um quadro para o outro.
+func _spot(i: int) -> Vector2:
+	var margin := Vector2(10.0, 8.0)
+	var share := Vector2(fposmod(0.4 + i * 0.618, 1.0), fposmod(0.7 + i * 0.755, 1.0))
+	return margin + share * (size - margin * 2.0)
+
+
+func _tiles() -> int:
+	return int(size.x * size.y / (ChapterMap.TILE * ChapterMap.TILE))

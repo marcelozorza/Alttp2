@@ -24,7 +24,7 @@ const BLADE := preload("res://art/falling_blade.res")
 const BLADE_TICKS := 54
 const BLADE_RADIUS := 16.0
 ## Brilho avermelhado que vai e volta depois que ele se enfurece.
-const RAGE_FLASH := Color(1.0, 0.16, 0.1, 0.26)
+const RAGE_FLASH := Color(1.0, 0.16, 0.1, 0.4)
 const RAGE_BEAT := 0.12
 
 @export_group("Rei de Ferro")

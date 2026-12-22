@@ -95,7 +95,7 @@ def _jet():
 
     def draw(step, i):
         t = i / 4
-        big = 9 + step * 5.4
+        big = 12.5 + step * 4.4
         balls = [(36, 36, big)]
         for j, (a, b, c, _d) in enumerate(fx.scatter(5, 40 + step)):
             angle = (j + a) / 5 * math.tau + t * math.tau * (1 if j % 2 else -1)

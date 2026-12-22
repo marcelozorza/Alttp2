@@ -13,10 +13,11 @@ extends Node
 ## vencidos=N abre o mundo com a dungeon de teste e os N primeiros capítulos
 ## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
 ## foto. itens=1 dá todos os itens, botoes=FAN,FIRE põe itens nos botões Y, X
-## e A, aperta=item_y,item_x segura esses botões, e toca=pause,ui_down aperta e
-## solta um de cada vez antes da foto. golpe=BLAST acerta com esse tipo de
-## golpe (combat/hit.gd) tudo o que está a até alcance= casas do Giorgino.
-## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
+## e A, aperta=item_y,item_x segura esses botões depois de antes= quadros, e
+## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
+## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
+## alcance= casas do Giorgino. tira=N salva N fotos em sequência, uma a cada
+## passo= quadros de jogo.
 
 var _args := {}
 
@@ -63,6 +64,7 @@ func _run() -> void:
 	var tools: PackedStringArray = (_args.get("botoes", "") as String).split(",", false)
 	for i: int in tools.size():
 		Loadout.slots[Loadout.SLOTS[i]] = Item.Id[tools[i]]
+	await _frames(int(_args.get("antes", "0")))
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	await _frames(int(_args.get("quadros", "90")))

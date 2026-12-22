@@ -78,12 +78,41 @@ def _once(name, size, draw, count, ticks, clip=None, foot=None):
     return sheet.clip(clip or name, [lambda i=i: draw(i / (count - 1)) for i in range(count)], ticks, loop=False)
 
 
+def _flash(size, radius, seed, colors):
+    """Clarão de pontas, uma cor dentro da outra, da borda para o miolo."""
+    x, y = fx.grid(*size)
+    dx, dy = x - size[0] / 2, y - size[1] / 2
+    angle = np.arctan2(dy, dx) / math.tau
+    reach = np.full(angle.shape, 0.60)
+    points = 11
+    for i, (a, b, _c, _d) in enumerate(fx.scatter(points, seed)):
+        away = np.abs((angle - (i + a * 0.6) / points + 0.5) % 1.0 - 0.5) * points
+        reach = np.maximum(reach, 0.60 + (0.16 + 0.24 * b) * np.clip(1.15 - away * 1.5, 0, 1))
+    out = fx.blank(*size)
+    for color, share in zip(colors, (1.0, 0.86, 0.68)):
+        out[np.hypot(dx, dy) < radius * reach * share] = (*palette.rgb(color), 255)
+    return out
+
+
+def _wave(size, radius, t, color, seed):
+    """Onda de ar: um anel que engrossa e afina na volta, e se rompe conforme
+    corre. t vai de 0 a 1."""
+    x, y = fx.grid(*size)
+    dx, dy = x - size[0] / 2, y - size[1] / 2
+    turn = np.arctan2(dy, dx)
+    rough = 0.5 * np.sin(turn * 2 + seed) + 0.4 * np.sin(turn * 5 + seed * 2) + 0.2 * np.sin(turn * 13)
+    thick = 7 * (1 - 0.4 * t) * (0.62 - 0.55 * t + 0.8 * rough)
+    out = fx.blank(*size)
+    out[np.abs(np.hypot(dx, dy) - radius - rough * 2) < thick / 2] = (*palette.rgb(color), 210)
+    return out
+
+
 def _death_puff(t):
     """Clarão, nuvem clara que se abre e faíscas douradas."""
     size = (78, 78)
     c = size[0] / 2
     if t == 0:
-        return fx.over(fx.disc(*size, 19, "#fff4b8"), fx.disc(*size, 13, "#ffffff"))
+        return _flash(size, 27, 5, ("#fbd45e", "#fff4b8", palette.WHITE))
     # O miolo murcha enquanto os flocos correm para fora e encolhem.
     out = 1 - (1 - t) ** 2.2
     balls = [(c, c - 4 * t, 15 * max(0.0, 1 - t * 1.9))]
@@ -127,9 +156,9 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     quadro de 192."""
     w, h = size
     k = w / 192
+    tones = palette.RAMPS[ramp]
     if t < 0.08:
-        glow = fx.disc(w, h, 66 * k, palette.RAMPS[ramp][3])
-        return fx.over(fx.over(glow, fx.disc(w, h, 60 * k, palette.RAMPS[ramp][5])), fx.disc(w, h, 48 * k, "#ffffff"))
+        return _flash(size, 92 * k, seed, (tones[3], tones[5], palette.WHITE))
     balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
     mask, light, thick = fx.cloud(w, h, balls, seed, rough=0.16, worn=max(0.0, (t - 0.45) / 0.55) ** 1.1)
     grain = fx.noise(w, h, 17, seed + 5)
@@ -139,14 +168,13 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     out = fx.paint(mask & ~burning, 0.10 + 0.62 * light, smoke)
     out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.74 + (light - 0.55) * 0.55, 0, 1), ramp))
     if t < 0.4:
-        # Onda de ar que corre à frente do fogo.
-        ring = fx.ring(w, h, (56 + 36 * min(1.0, t * 2.4)) * k, 6 * (1 - t * 2.0), palette.RAMPS[ramp][5], alpha=170)
-        out = fx.over(ring, out)
+        # Corre à frente do fogo.
+        out = fx.over(_wave(size, (58 + 34 * t / 0.4) * k, t / 0.4, tones[5], seed), out)
     for a, b, c, _d in fx.scatter(20, seed + 1):
         if t < 0.4 + 0.6 * c:
             far = (30 + 64 * (1 - (1 - t) ** 2) * (0.6 + 0.4 * b)) * k
             spot = (w / 2 + math.cos(a * math.tau) * far, h / 2 + math.sin(a * math.tau) * far * 0.9 + 20 * t * t)
-            out = fx.spark(out, *spot, 1 if t > 0.45 else 2, palette.RAMPS[ramp][4])
+            out = fx.spark(out, *spot, 1 if t > 0.45 else 2, tones[4])
     return out
 
 

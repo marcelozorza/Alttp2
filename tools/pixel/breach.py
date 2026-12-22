@@ -11,8 +11,8 @@ import heapq
 
 import numpy as np
 
-from . import fx, palette, sdf
-from .ground import T, Rng, even_out, fbm, over, per_label, quantize, relief, voronoi
+from . import blocks, fx, palette, sdf
+from .ground import T, Rng, even_out, fbm, per_label, quantize, relief, voronoi
 from .masonry import CAP, INK, cap_texture, carve, colored, front, masonry, shift, tones
 from .models import debris
 from .themes import THEMES
@@ -272,10 +272,8 @@ def _stones(theme):
 
 
 def seated(image):
-    """Põe a parede no quadro da folha, com o meio da base no pé."""
-    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    h, w = image.shape[:2]
-    return over(canvas, image, (FOOT[1] - h, FOOT[0] - w // 2))
+    """Põe o desenho no quadro da folha, com o meio da base no pé."""
+    return blocks.placed(image, CELL, CELL[1] - FOOT[1])
 
 
 def cracked(theme, w, h, sideways):
@@ -365,8 +363,8 @@ def boards(w, h):
     return image
 
 
-def _placed(image):
-    """Um desenho pequeno no meio do quadro da folha."""
+def centered(image):
+    """Um desenho pequeno com o meio no pé do quadro da folha."""
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     h, w = image.shape[:2]
     canvas[FOOT[1] - h // 2 : FOOT[1] - h // 2 + h, FOOT[0] - w // 2 : FOOT[0] - w // 2 + w] = image
@@ -376,7 +374,7 @@ def _placed(image):
 def piece(shape, ramp, size, seed, turn):
     """Um quadro de um pedaço que gira no ar."""
     cell = int(np.ceil(size * 1.7)) * 2 + 2
-    return _placed(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
+    return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
 
 
 def dust(ramp, seed, t):

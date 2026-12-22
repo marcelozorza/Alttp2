@@ -9,7 +9,7 @@ extends Node2D
 const PUFF := preload("res://art/death_puff.res")
 ## Ticks em que o desenho do inimigo pisca antes da nuvem.
 const BODY_TICKS := 8
-const BODY_FLASH := Color(1.0, 1.0, 1.0, 0.85)
+const BODY_FLASH := Color(1.0, 1.0, 1.0, 0.95)
 const LIGHT_COLOR := Color(0.55, 0.5, 0.42)
 
 var _born_tick := 0

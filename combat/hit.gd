@@ -14,16 +14,17 @@ class_name Hit
 enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST }
 
 ## Clarões sobre o desenho do personagem (util/flash.gdshader), iguais para
-## todos. A transparência é a força: 0 deixa o desenho como é, 1 cobre tudo.
+## todos. A transparência é a força: 0 deixa o desenho como é, 1 troca todas
+## as cores dele pelos tons do clarão.
 const NO_FLASH := Color(1.0, 1.0, 1.0, 0.0)
 ## Amarelo piscando na preparação de um ataque.
-const WINDUP_FLASH := Color(1.0, 0.86, 0.25, 0.62)
+const WINDUP_FLASH := Color(1.0, 0.86, 0.25, 0.8)
 ## Golpe recebido: vermelho (pedido de Marcelo em 2026-11-11).
-const HURT_FLASH := Color(0.95, 0.16, 0.2, 0.7)
+const HURT_FLASH := Color(0.95, 0.16, 0.2, 0.8)
 ## Cinza quando o golpe não afeta o alvo.
-const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.72)
+const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.8)
 ## Azulado enquanto o osso bumerangue segura o alvo parado.
-const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.42)
+const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.6)
 ## Mais escuro, cansado depois de atacar: a hora de bater.
 const TIRED_FLASH := Color(0.12, 0.1, 0.22, 0.34)
 ## Ticks do clarão de um golpe.

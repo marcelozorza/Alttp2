@@ -4,6 +4,7 @@ avisos de área."""
 import math
 
 from .. import fx, palette
+from ..models.critters import coconut
 from ..sdf import Material, Model, render
 from ..sheet import Sheet, Still
 
@@ -11,18 +12,17 @@ GOO = "magenta"
 
 
 def _goo_ball(t):
-    size = (24, 24)
+    """Bola de gosma no ar, do tamanho da que o lobo ergue."""
+    size = (36, 36)
     turn = t * math.tau
     balls = [
-        (12, 12, 7.6),
-        (12 + math.cos(turn) * 2.6, 12 + math.sin(turn) * 2.6, 6.4),
-        (12 + math.cos(turn * 2 + 2) * 4.2, 12 + math.sin(turn + 2) * 4.2, 3.8),
+        (18, 18, 11.6),
+        (18 + math.cos(turn) * 3.6, 18 + math.sin(turn) * 3.6, 10.0),
+        (18 + math.cos(turn * 2 + 2) * 6.0, 18 + math.sin(turn + 2) * 6.0, 6.4),
     ]
     mask, light, _ = fx.cloud(*size, balls, 3, rough=0.03)
     out = fx.paint(mask, 0.08 + 0.72 * light, GOO, palette.INK)
-    for x, y in ((8, 7), (9, 7), (8, 8)):
-        out[y, x] = (255, 255, 255, 255)
-    return out
+    return fx.over(out, fx.disc(*size, 2.0, palette.WHITE, (12.5, 11.0)))
 
 
 def _goo_shape(grow):
@@ -70,13 +70,7 @@ def _goo_burst(t):
 
 def _coconut(t):
     m = Model()
-    m.push((0, 0, 0), (0, 0, -360 * t), 1.25)
-    husk = Material("brown", shift=0.04)
-    m.ball((0, 0, 0), (8.0, 8.0, 8.0), husk)
-    m.limb((0, 6.4, 0), (1.4, 9.4, 0), 1.6, 0.8, Material("wood", shift=0.05))
-    for x, y in ((-2.6, -1.4), (2.6, -1.4), (0, 2.4)):
-        m.stamp((x, y, 7.4), ["kk", "kk"], {"k": "#120d18"}, depth=9)
-    m.pop()
+    coconut(m, turn=t)
     return render(m, (30, 30), (15, 15), pitch=0.0)
 
 
@@ -118,7 +112,7 @@ def _sheet(name, size, foot, clip, draw, count, ticks, loop=True):
 
 def items():
     return [
-        _sheet("goo_ball", (24, 24), (12, 12), "fly", _goo_ball, 8, 4),
+        _sheet("goo_ball", (36, 36), (18, 18), "fly", _goo_ball, 8, 4),
         _sheet("goo_burst", (144, 144), (72, 72), "burst", _goo_burst, 8, 2, False),
         Still("goo_puddle", _goo_puddle),
         _sheet("goo_aim", (144, 144), (72, 72), "aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, False),

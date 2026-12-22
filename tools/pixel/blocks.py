@@ -1,4 +1,4 @@
-"""Bloqueios pintados: gelo, muralha de ferro, poças e molduras de chão.
+"""Bloqueios pintados: gelo e muralha de ferro.
 
 Cada um é pintado inteiro, no tamanho em casas em que aparece no jogo, com o
 topo nas casas de trás e a face na da frente. A folha tem uma sequência por
@@ -151,18 +151,3 @@ def placed(image, cell, base=0):
     crop = max(0, -top)
     out[top + crop : top + ih, left : left + iw] = image[crop:]
     return out
-
-
-def puddle(w, h, stage):
-    """Poça do gelo derretido: 0 cheia, 1 secando, 2 as últimas gotas."""
-    wide, tall = w * T, h * T
-    rng = Rng(w * 31 + h * 17 + 4)
-    count = w * h * 3
-    size = (1.0, 0.72, 0.36)[stage]
-    balls = []
-    for i in range(count):
-        cx = wide * (0.5 + (rng.rand() - 0.5) * 0.56)
-        cy = tall * (0.52 + (rng.rand() - 0.5) * 0.50)
-        r = (13 + rng.rand() * 7) * size
-        balls.append((cx, cy, r))
-    return fx.pool(wide, tall, balls, 7 + w, "ice", low=0.30, high=0.86, rim=1, shine=palette.WHITE)

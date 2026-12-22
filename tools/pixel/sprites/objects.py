@@ -56,14 +56,6 @@ def _block(name, draw, sizes, cell=BLOCK_CELL, foot=BLOCK_FOOT):
     return sheet
 
 
-def _puddle():
-    sheet = Sheet("puddle", (96, 96), (48, 96), loose=True)
-    for w, h in ((1, 1), (2, 1), (1, 2), (2, 2)):
-        stages = [lambda w=w, h=h, s=s: blocks.placed(blocks.puddle(w, h, s), (96, 96)) for s in range(3)]
-        sheet.clip(f"{w}x{h}", stages)
-    return sheet
-
-
 def _heavy_block():
     sheet = Sheet("heavy_block", (84, 93), (42, 78))
     sheet.clip("still", [o.heavy_block])
@@ -129,7 +121,6 @@ def items():
         _block("ice_block", ice, ((1, 1), (2, 1), (1, 2), (2, 2))),
         _block("ice_thick", thick, ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
         _block("ice_eternal", eternal, ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _puddle(),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
         _still("stake", o.stake, (36, 57), (18, 48)),

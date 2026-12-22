@@ -249,9 +249,9 @@ def ring(width, height, radius, thick, color, flat=1.0, dashes=0, turn=0.0, fill
     return out
 
 
-def pool(width, height, balls, seed, ramp, depth=9.0, rough=0.10, low=0.12, high=0.92, rim=0, shine=None):
-    """Poça chata no chão: bolas fundidas numa mancha só, com a borda abaulada.
-    rim é o tom da beirada na rampa, e shine, a cor do reflexo no alto."""
+def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
+    """Poça grossa no chão: bolas fundidas numa mancha só, com a borda abaulada.
+    shine é a cor do reflexo no alto."""
     x, y = grid(width, height)
     largest = max(b[2] for b in balls)
     edge = np.full((height, width), -1e3)
@@ -266,10 +266,9 @@ def pool(width, height, balls, seed, ramp, depth=9.0, rough=0.10, low=0.12, high
     gy, gx = np.gradient(dome)
     light = np.clip((0.50 * gx + 0.62 * gy + 0.56) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
     out = paint(mask, low + (high - low) * light, ramp)
-    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][rim])
-    if shine:
-        spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
-        out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
+    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][0])
+    spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
+    out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
     return out
 
 

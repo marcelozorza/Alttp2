@@ -57,8 +57,12 @@ const BODY_HEIGHT := 10.0
 ## Ticks entre um chiado e outro do sopro.
 const SOUND_TICKS := 24
 const GUST := preload("res://art/gust.res")
-const GUST_SPEED := 5.0
-const GUST_SPACING := 44.0
+## Rajadas do sopro: velocidade, por tick, ticks entre uma e outra, distância
+## da primeira até o Giorgino e quanto do cone elas ocupam para os lados.
+const GUST_SPEED := 6.0
+const GUST_TICKS := 3
+const GUST_START := 24.0
+const GUST_SPREAD := 0.7
 const NODE_NAME := &"HandFan"
 
 var blowing := false
@@ -180,17 +184,15 @@ func _propel(player: Player, delta: float) -> void:
 		player.velocity += back * minf(ICE_THRUST * delta, ICE_MAX_SPEED - along)
 
 
-## Rajadas correndo pelo cone, em três faixas que se abrem com a distância.
-## O desenho aponta para a direita e gira para a frente.
+## Rajadas correndo pelo cone, cada uma na própria direção: surgem perto do
+## Giorgino e somem no fim do alcance. O desenho aponta para a direita e gira
+## para a frente.
 func _draw() -> void:
 	if not blowing:
 		return
 	draw_set_transform(Vector2(0.0, -BODY_HEIGHT), _direction.angle())
-	var age := Clock.tick - _start_tick
-	for lane: int in range(-1, 2):
-		var along := fmod(age * GUST_SPEED + lane * 15.0 + 15.0, GUST_SPACING) + 26.0
-		while along < REACH - GUST.cell.x / 4.0:
-			var at := Vector2(along, lane * _sweep.half_width(along) * 0.62)
-			GUST.draw(self, GUST.frame(&"blow", age + lane * 5), ArtTexture.pixel(at))
-			along += GUST_SPACING
+	for gust: Vector3 in _sweep.spray(Clock.tick - _start_tick, GUST_TICKS, GUST_SPEED):
+		var life := int(gust.x / REACH * GUST.duration(&"blow"))
+		var at := Vector2(gust.x + GUST_START, gust.y * GUST_SPREAD)
+		GUST.draw(self, GUST.frame(&"blow", life), ArtTexture.pixel(at))
 	draw_set_transform(Vector2.ZERO)

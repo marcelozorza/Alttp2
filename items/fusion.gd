@@ -68,9 +68,11 @@ const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
 const JET := preload("res://art/flame_jet.res")
 const JET_LIGHT := Color("#ff942a")
-## Distância entre uma labareda e outra e a velocidade delas, por tick.
-const JET_SPACING := 16.0
-const JET_SPEED := 6.0
+## Velocidade das labaredas, por tick, distância da primeira até o Giorgino e
+## quanto do cone elas ocupam para os lados.
+const JET_SPEED := 8.0
+const JET_START := 14.0
+const JET_SPREAD := 0.7
 ## Altura do bico de onde o fogo sai, acima dos pés.
 const BODY_HEIGHT := 10.0
 
@@ -482,16 +484,12 @@ func _draw_trail() -> void:
 		WISP.draw(self, WISP.frame(&"fade", age), ArtTexture.pixel(point))
 
 
-## Labaredas correndo pelo cone, em três faixas que se abrem com a distância:
-## brancas e finas no bico, vermelhas e gordas no fim.
+## Labaredas correndo pelo cone, cada uma na própria direção: brancas e finas
+## no bico, vermelhas e gordas no fim.
 func _draw_flame() -> void:
 	var age := Clock.tick - _start_tick
-	var aside := _direction.orthogonal()
-	for lane: int in [-1, 1, 0]:
-		var along := fmod(age * JET_SPEED + lane * 6.0, JET_SPACING) + 14.0
-		while along < minf(FLAME_REACH, 20.0 + age * JET_SPEED * 2.0):
-			var stage := mini(int(along / FLAME_REACH * 4.0), 3)
-			var at := _direction * along + aside * (lane * _sweep.half_width(along) * 0.6)
-			var index := JET.frame(StringName("reach_%d" % stage), age + lane * 4 + int(along))
-			JET.draw(self, index, ArtTexture.pixel(at - Vector2(0.0, BODY_HEIGHT)))
-			along += JET_SPACING
+	for flame: Vector3 in _sweep.spray(age, 1, JET_SPEED):
+		var stage := mini(int(flame.x / FLAME_REACH * 4.0), 3)
+		var at := Vector2(flame.x + JET_START, flame.y * JET_SPREAD).rotated(_direction.angle())
+		var index := JET.frame(StringName("reach_%d" % stage), age + int(flame.z) * 5)
+		JET.draw(self, index, ArtTexture.pixel(at - Vector2(0.0, BODY_HEIGHT)))

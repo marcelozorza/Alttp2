@@ -378,9 +378,19 @@ def bat(clip, t):
 
 MONKEY = fur("brown", -0.04, 0.06)
 MONKEY_SKIN = Material("tan", shift=0.0)
-COCONUT = fur("brown", -0.16, 0.10)
+HUSK = Material("brown", shift=0.04)
+TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
 TAIL_WAY = np.array([0.55, 0.0, -0.83])
+
+
+def coconut(m, at=(0, 0, 0), turn=0.0):
+    """O mesmo coco na mão do macaco e no ar. turn de 0 a 1 dá uma volta."""
+    with m.push(at, (0, 0, -360 * turn), 1.25):
+        m.ball((0, 0, 0), 8.0, HUSK)
+        m.limb((0, 6.4, 0), (1.4, 9.4, 0), 1.6, 0.8, TUFT)
+        for x, y in ((-2.6, -1.4), (2.6, -1.4), (0, 2.4)):
+            m.stamp((x, y, 7.4), ["kk", "kk"], {"k": "#120d18"}, depth=9)
 
 
 def monkey(clip, t):
@@ -428,8 +438,7 @@ def monkey(clip, t):
             ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
         if ball:
             middle = (ends[0] + ends[1]) / 2
-            m.ball((middle[0], middle[1] + 5.0, middle[2]), 7.6, COCONUT)
-            m.stamp((middle[0], middle[1] + 6.4, middle[2] + 7.0), ["kk.kk", "kk.kk", ".....", "..kk."], {"k": "#120d18"}, depth=7)
+            coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
         with m.push((0, 18.4, 1.8), (-lean * 0.8, 0, sway * 2)):
             m.ball((0, 3.0, 0), (11.4, 10.4, 9.8), MONKEY)
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
