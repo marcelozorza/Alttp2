@@ -118,6 +118,28 @@ def banner(mark=None, fork=False):
     return m
 
 
+def _moon_mark(x, y):
+    """Lua crescente com uma estrela dentro, três estrelas embaixo e a barra."""
+    out = (np.hypot(x + 0.6, y - 4.6) < 7.2) & (np.hypot(x - 2.2, y - 6.2) > 6.0)
+    for sx, sy, big in ((3.0, 6.2, 3.4), (-5.4, -7.0, 2.2), (0.0, -10.0, 2.6), (5.4, -7.0, 2.2)):
+        dx, dy = np.abs(x - sx), np.abs(y - sy)
+        out |= (dx + dy < big) & (np.minimum(dx, dy) < 0.8)
+    return out | (y < -14.4)
+
+
+def star_banner():
+    """Tapeçaria da noite, com a lua, as estrelas e a franja de ouro."""
+    m = Model()
+    m.limb((-14.0, 45, 2), (14.0, 45, 2), 1.7, 1.7, GOLD)
+    for side in (-1, 1):
+        m.ball((side * 15.0, 45, 2), 2.4, GOLD)
+    m.box((0, 27.0, 1), (12.4, 17.2, 0.9), _cloth("purple", 12.4, 17.2, _moon_mark), round=0.4)
+    for i in range(7):
+        x = -11.1 + 3.7 * i
+        m.limb((x, 9.6, 1.4), (x, 4.6, 1.4), 1.3, 0.9, GOLD)
+    return m
+
+
 def shield():
     m = Model()
 
@@ -238,6 +260,62 @@ def pennants(wind=None):
             m.box((x + blown, y - 1.6 - j * 1.7, 0.6), (3.9 - j * 0.55, 1.1, 0.7), cloth)
     m.ball((-22, 28, 0.4), 1.6, GOLD)
     m.ball((22, 28, 0.4), 1.6, GOLD)
+    return m
+
+
+def _day_and_night(local, _model, _part):
+    """O céu do mostrador: o dia de um lado e a noite, com estrelas, do outro."""
+    x, y = local[:, 0], -local[:, 2]
+    day = y > 0
+    stars = np.zeros(len(x), bool)
+    for sx, sy in ((-9.4, -2.6), (-6.4, -8.6), (6.4, -8.6), (9.4, -2.6)):
+        stars |= np.abs(x - sx) + np.abs(y - sy) < 1.1
+    tone = np.where(day, 0.36 - y * 0.014, np.where(stars, 0.4, -0.16))
+    return {"sky": day, "gold": stars}, tone.astype(np.float32)
+
+
+def _crescent(local, _model, _part):
+    x, y = local[:, 0], local[:, 1]
+    dark = np.hypot(x - 1.9, y - 0.9) < 3.4
+    return {"blue": dark}, np.where(dark, -0.62, 0.0).astype(np.float32)
+
+
+def _blaze(local, _model, _part):
+    core = np.hypot(local[:, 0], local[:, 1]) < 2.7
+    return {}, np.where(core, 0.16, 0.0).astype(np.float32)
+
+
+def dial(turn=0.0):
+    """Mostrador do dia e da noite. O disco do céu dá a volta, com o sol na metade
+    clara e a lua na escura, e o ponteiro do alto da moldura diz a hora."""
+    m = Model()
+    sky = Material("blue", glow=0.42, paint=_day_and_night)
+    sun, moon = Material("gold", glow=0.72, paint=_blaze), Material("bone", glow=0.84, paint=_crescent)
+    with m.push((0, 18, 0), (0, 0, -360 * turn)):
+        m.cylinder((0, 0, -0.8), 14.2, 1.0, sky, rot=(90, 0, 0))
+    a = turn * math.tau
+    for way, body in ((1, sun), (-1, moon)):
+        m.ball((math.sin(a) * 7.6 * way, 18 + math.cos(a) * 7.6 * way, 1.6), (4.4, 4.4, 1.4), body)
+    m.ring((0, 18, 0.4), 14.6, 2.0, GOLD, rot=(90, 0, 0))
+    m.ball((0, 18, 1.8), 1.8, GOLD)
+    m.limb((0, 33.0, 2.4), (0, 28.6, 2.4), 2.2, 0.6, Material("red", gloss=0.6))
+    return m
+
+
+def chime(wind=None):
+    """Sino de vento: cinco tubos numa trave. wind, de 0 a 1, balança um depois do
+    outro."""
+    m = Model()
+    m.ring((0, 34.6, 2), 1.5, 0.6, GOLD, rot=(90, 0, 0))
+    m.limb((-11.6, 31, 2), (11.6, 31, 2), 1.7, 1.7, grain("wood", -0.02, axis=0))
+    for x in (-12.2, 12.2):
+        m.ball((x, 31, 2), 2.0, GOLD)
+    for i, long in enumerate((12.0, 15.5, 19.0, 15.5, 12.0)):
+        swing = 0.0 if wind is None else 0.15 * math.sin(math.tau * (wind - 0.13 * i))
+        way = np.array([math.sin(swing), -math.cos(swing), 0.0])
+        top = np.array([-8.6 + 4.3 * i, 29.4, 2.4])
+        m.limb(top, top + way * 2.4, 0.5, 0.5, ROPE)
+        m.limb(top + way * 3.4, top + way * (3.4 + long), 1.45, 1.45, GOLD if i % 2 else STEEL)
     return m
 
 

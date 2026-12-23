@@ -34,6 +34,10 @@ const GLOOM_FORCE := [0.55, 1.0]
 ## quanto um ossinho ocupa em volta do meio dele, em pixels.
 const LOOK_TICKS := 4
 const DROP_REACH := 6.0
+## A sombra do que pende da parede, nela: quanto cai para o lado e para baixo, e a
+## força.
+const HUNG_CAST := Vector2(2.0, 3.0) * ArtTexture.PIXEL
+const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -310,11 +314,15 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 			_paint_shadows(canvas, look, cell)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
-	for prop: Array in decor.strewn + decor.hangings:
+	for prop: Array in decor.strewn:
+		canvas.draw_texture(prop[0], prop[1])
+	var torches := decor.torches.map(func(corner: Vector2) -> Array: return [look.sconce, corner])
+	for prop: Array in decor.hangings + torches:
+		# As janelas ficam para dentro da parede.
+		if not look.window_lights.has(prop[0]):
+			canvas.draw_texture(prop[0], prop[1] + HUNG_CAST, HUNG_SHADE)
 		if not look.loops.has(prop[0]):
 			canvas.draw_texture(prop[0], prop[1])
-	for corner: Vector2 in decor.torches:
-		canvas.draw_texture(look.sconce, corner)
 
 
 # ---------------------------------------------------------------- chão

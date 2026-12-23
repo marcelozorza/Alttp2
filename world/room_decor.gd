@@ -4,10 +4,11 @@ extends RefCounted
 ## MapView pinta.
 ##
 ## Cada trecho de parede se divide em vãos iguais, com uma coluna entre eles, e
-## os vãos se enchem em espelho: tocha, bandeira, tocha. As passagens ficam
-## entre duas colunas, e as portas entre duas tochas. O centro leva a peça do
-## tema quando o chão ali está livre. Tudo sai da forma da sala e de um sorteio
-## por posição, então a mesma dungeon fica igual em toda partida.
+## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
+## seguem da ponta para o meio, e a primeira muda de parede para parede. As
+## passagens ficam entre duas colunas, e as portas entre duas tochas. O centro
+## leva a peça do tema quando o chão ali está livre. Tudo sai da forma da sala e
+## de um sorteio por posição, então a mesma dungeon fica igual em toda partida.
 
 ## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante, a largura
 ## de um vão, em casas. O número de vãos é sempre ímpar, para haver um no meio.
@@ -171,8 +172,10 @@ func _dress(wall: Rect2i) -> void:
 	for i: int in bays:
 		var order := mini(i, bays - 1 - i)
 		var texture := look.sconce
-		if order % 2 == 1 or not texture:
-			texture = _hanging(Vector2i(area.position.x + order, wall.position.y))
+		if not texture:
+			texture = _hanging(wall.position.y, order)
+		elif order % 2 == 1:
+			texture = _hanging(wall.position.y, order / 2)
 		var x := left + (i + 0.5) * width
 		if wall.position.y == area.position.y:
 			x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
@@ -192,10 +195,12 @@ func _guards_door(wall: Rect2i) -> bool:
 	return false
 
 
-func _hanging(key: Vector2i) -> Texture2D:
+## A peça de parede que vem depois de outras nesta linha da sala.
+func _hanging(y: int, others: int) -> Texture2D:
 	if look.hangings.is_empty():
 		return null
-	return look.hangings[chance(key, 7) % look.hangings.size()]
+	var first := chance(Vector2i(area.position.x, y), 7)
+	return look.hangings[(first + others) % look.hangings.size()]
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que

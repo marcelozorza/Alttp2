@@ -100,6 +100,43 @@ def barred(width, height, ramp, tone, bars=4):
     return image, clear
 
 
+# As nuvens que passam pela janela aberta da torre: a distância de uma à outra, em
+# voltas, a altura delas, os tufos e os três tons.
+PASSING = (
+    (0.55, 9, ((-3.0, 0.6, 2.4), (0.0, -0.6, 3.0), (3.2, 0.6, 2.2)), (4, 5, 6)),
+    (0.0, 20, ((-5.0, 1.6, 3.4), (-1.0, -0.8, 4.6), (4.0, 0.8, 3.8), (7.0, 2.2, 2.2)), (5, 6, 7)),
+)
+# Folga de cada lado para a nuvem sair inteira da janela.
+OFFSTAGE = 8
+
+
+def opening(width, height, t):
+    """Um arco aberto para o céu, com a sombra da espessura da parede no alto e à
+    esquerda. t, de 0 a 1, leva as nuvens de um lado ao outro."""
+    x, y = fx.grid(width, height)
+    half = width / 2
+
+    def arch(dx, dy):
+        return (np.hypot(x - dx - half, np.maximum(half + dy - y, 0)) < half) & (np.abs(x - dx - half) < half)
+
+    sky = np.array(palette.ramp("sky"), np.uint8)
+    checker = (np.floor(x) + np.floor(y)) % 2 * 1.6
+    tone = 2 + np.digitize(y + checker, (height * 0.36, height * 0.62, height * 0.86))
+    for late, high, tufts, tones in PASSING:
+        middle = (t + late) % 1 * (width + 2 * OFFSTAGE) - OFFSTAGE
+        light = np.full(x.shape, -1.0)
+        for dx, dy, radius in tufts:
+            u, v = x - middle - dx, y - high - dy
+            light = np.where(np.hypot(u, v * 1.15) < radius, np.maximum(light, 0.5 - (u + 1.6 * v) / (radius * 4.2)), light)
+        for low, shade in zip((0.0, 0.36, 0.62), tones):
+            tone[light > low] = shade
+    image = fx.blank(width, height)
+    image[..., :3], image[..., 3] = sky[tone], 255
+    image[~arch(2, 2)] = (*palette.ramp("sky_wall")[1], 255)
+    image[~arch(0, 0)] = 0
+    return image
+
+
 def framed(panes, pad, ramp):
     """A janela: o vidro dentro de uma moldura de pedra que pega a luz no alto
     e à esquerda, com a soleira embaixo. pad é a folga até a borda, com o

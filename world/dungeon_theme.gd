@@ -186,7 +186,13 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
 			theme.ambient = Color(0.77, 0.70, 0.66)
 		"sky":
-			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
+			theme._open_window(
+				load("res://art/sky_arch.res"), null, load("res://art/sky_arch_loop.res")
+			)
+			theme._hang(load("res://art/star_banner.res"), load("res://art/star_banner_loop.res"))
+			theme._hang(load("res://art/sky_dial.res"), load("res://art/sky_dial_loop.res"))
+			theme._hang(load("res://art/wind_chime.res"), load("res://art/wind_chime_loop.res"))
+			theme._alternate(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
 			theme.guard = load("res://art/sky_column.res")
 			theme._stand(load("res://art/armillary.res"))
 			theme._stand(load("res://art/telescope.res"))
@@ -257,6 +263,13 @@ func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
 		loops[piece] = loop
 
 
+## Põe uma peça antes de cada uma das outras.
+func _alternate(piece: Texture2D, loop: SpriteSheet) -> void:
+	for i: int in hangings.size():
+		hangings.insert(2 * i, piece)
+	loops[piece] = loop
+
+
 func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	furniture.append(piece)
 	if loop:
@@ -275,6 +288,7 @@ func _lay_rug() -> void:
 	rug = true
 
 
-func _open_window(window: Texture2D, light: Texture2D) -> void:
-	hangings.append(window)
+## A janela fica para dentro da parede, e a luz dela, quando há, cai no piso.
+func _open_window(window: Texture2D, light: Texture2D, loop: SpriteSheet = null) -> void:
+	_hang(window, loop)
 	window_lights[window] = light
