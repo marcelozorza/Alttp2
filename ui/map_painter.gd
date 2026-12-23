@@ -212,7 +212,7 @@ func _paint_room(cells: Rect2i) -> void:
 	var theme := _chapter.theme_of(cells.position)
 	_tones = tones_of(theme)
 	_depth = theme.depth
-	_has_clouds = theme.pit_clouds != null
+	_has_clouds = theme.clouds > 0.0
 	var blocks: Array[Vector2i] = []
 	for cell: Vector2i in ChapterMap.cells_in(cells):
 		var character := _map.tile(cell)

@@ -3,6 +3,7 @@ topo, as quinas e o talho que abre um buraco ou um nicho na parede pronta.
 """
 
 import numpy as np
+from scipy import ndimage
 
 from . import palette
 from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
@@ -171,18 +172,27 @@ def edge_pieces(ramp):
     return pieces
 
 
-def hole_pieces(ramp, seed, face):
-    """A parede do buraco, que some no escuro."""
-    colors = np.array(palette.ramp(ramp), np.uint8)
-    index = quantize(face - 0.10, ramp, 0, 6)
-    y = np.arange(T)[:, None]
-    fade = y / T * 6.0 + noise(STRIP, (6, 24), seed) * 1.4 - 1.0
+def hole_pieces(ramp, seed, face, deep=2, glow=None):
+    """A parede do buraco, que some no escuro depois de deep casas. glow é a
+    rampa da luz que sobe do fundo e pega a base dela."""
+    down = np.arange(T) - (T - 1) / 2
+    # A face clareia no alto: sem tirar isso, a segunda casa emendaria mal.
+    slope = (face.mean(axis=1) * down).sum() / (down**2).sum()
+    level = face - slope * down[:, None] if deep > 1 else face
+    index = np.tile(quantize(level - 0.10, ramp, 0, 6), (deep, 1))
+    rows = np.arange(deep * T)[:, None] / (deep * T)
+    fade = rows * 6.0 + noise((deep * T, 4 * T), (6 * deep, 24), seed) * 1.4 - 1.0
     index = np.maximum(-1, index - np.maximum(0, fade).astype(int))
-    out = np.zeros(STRIP + (4,), np.uint8)
-    out[..., :3] = colors[np.maximum(index, 0)]
-    out[..., 3] = np.where(index >= 0, 255, 0)
-    out[0, :, :3] = colors[5]
-    out[1, :, :3] = colors[3]
+    # Sem os fios que sobram das juntas claras, soltos no meio do escuro.
+    solid = ndimage.binary_opening(np.pad(index >= 0, ((0, 0), (3, 3)), "wrap"), np.ones((3, 3)))[:, 3:-3]
+    out = np.zeros(index.shape + (4,), np.uint8)
+    out[..., :3] = np.array(palette.ramp(ramp), np.uint8)[np.maximum(index, 0)]
+    if glow:
+        lit = (index < 2) & (rows > 0.45)
+        out[lit, :3] = np.array(palette.ramp(glow), np.uint8)[np.maximum(index[lit], 0)]
+    out[..., 3] = np.where(solid, 255, 0)
+    out[0, :, :3] = palette.ramp(ramp)[5]
+    out[1, :, :3] = palette.ramp(ramp)[3]
     return out
 
 

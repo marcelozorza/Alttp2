@@ -173,11 +173,12 @@ func _wake(place: Rect2, node: Node2D) -> void:
 	node.set_physics_process(node.visible)
 
 
-## O material do fundo dos buracos, um só para todas as salas.
-func pit_look(clouds: Texture2D) -> ShaderMaterial:
-	if not _pit_looks.has(clouds):
-		_pit_looks[clouds] = PitCanvas.make_look(clouds)
-	return _pit_looks[clouds]
+## O material de um fundo de buraco, um só para todas as salas.
+func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
+	var key := [clouds, drift]
+	if not _pit_looks.has(key):
+		_pit_looks[key] = PitCanvas.make_look(clouds, drift)
+	return _pit_looks[key]
 
 
 ## Remonta as salas. Chamado depois de definir map e theme.
@@ -188,6 +189,7 @@ func refresh() -> void:
 	decors.clear()
 	_lively.clear()
 	_waiting.clear()
+	_depths.clear()
 	_beams.clear()
 	if not map:
 		return
@@ -329,15 +331,37 @@ func _shades(cell: Vector2i, level: int) -> bool:
 	return map.is_wall(cell) or (map.is_plain(cell) and map.height_level(cell) > level)
 
 
-## A parede do buraco, na casa de cima, e a sombra dos lados. O fundo é do
+## A parede do buraco, que some no escuro, e a sombra dos lados. O fundo é do
 ## PitCanvas, que fica embaixo.
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	if not map.is_pit(cell + Vector2i.UP):
-		var face := TileAtlas.HOLE_FACE + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
-		TileAtlas.stamp(canvas, look.atlas, face, cell)
+	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
+	var above := cell + Vector2i.UP
+	if not map.is_pit(above):
+		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
+		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
+	elif _is_deep(above):
+		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
 		if not map.is_pit(cell + step):
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
+
+
+## Se a parede que passa por esta casa desce duas: na maior parte do trecho, o
+## buraco continua embaixo dela. Num vão raso, a segunda casa faria falta, e ele
+## pareceria um degrau.
+func _is_deep(cell: Vector2i) -> bool:
+	while _is_brink(cell + Vector2i.LEFT):
+		cell += Vector2i.LEFT
+	var balance := 0
+	while _is_brink(cell):
+		balance += 1 if map.is_pit(cell + Vector2i.DOWN) else -1
+		cell += Vector2i.RIGHT
+	return balance > 0
+
+
+## A casa de cima de um buraco. O abismo fica de fora: não tem fundo à vista.
+func _is_brink(cell: Vector2i) -> bool:
+	return map.tile(cell) == MapLegend.HOLE and not map.is_pit(cell + Vector2i.UP)
 
 
 # ---------------------------------------------------------------- paredes

@@ -46,9 +46,13 @@ var breach: SpriteSheet
 var rubble: SpriteSheet
 ## Tons do tema, do escuro ao claro: os do piso em cima e os da parede embaixo.
 var tones: Texture2D
-## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
-var pit: Texture2D
-var pit_clouds: Texture2D
+## Fundo dos buracos, as nuvens ou a névoa que correm sobre ele e quanto ele
+## mesmo anda, em pixels do mundo por segundo (PitCanvas).
+var pit := "res://art/pit_dark.res"
+var pit_clouds := ""
+var pit_drift := Vector2(2.0, 0.6)
+## Luz que sobe do fundo dos buracos. Preto é nenhuma.
+var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
@@ -154,6 +158,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/dog_house_red.res"))
 			theme._stand(load("res://art/dog_house_teal.res"))
 			theme._stand(load("res://art/kibble.res"))
+			theme._dig("res://art/pit_bones.res", Vector2.ZERO)
 			theme.ambient = Color(0.80, 0.72, 0.76)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -164,6 +169,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/millstones.res"))
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme.wall_detail_chance = 0
+			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
 			theme.ambient = Color(0.84, 0.76, 0.72)
 		"sky":
 			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
@@ -175,8 +181,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
 			theme.clouds = 0.24
-			theme.pit = load("res://art/pit_sky.res")
-			theme.pit_clouds = load("res://art/pit_clouds.res")
+			theme.pit = "res://art/pit_sky.res"
+			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
@@ -189,6 +195,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.pairs = 1
 			theme.water = Water.CLEAR
 			theme.wall_detail_chance = 0
+			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -202,6 +209,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.throne = load("res://art/throne.res")
 			theme._lay_rug()
 			theme.shine = 0.24
+			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
+			theme.pit_glow = Color(0.22, 0.05, 0.03)
 			theme.ambient = Color(0.88, 0.78, 0.88)
 		_:
 			theme.name = "stone"
@@ -234,6 +243,13 @@ func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	furniture.append(piece)
 	if loop:
 		loops[piece] = loop
+
+
+## O que há no fundo dos buracos, com a névoa por cima.
+func _dig(bottom: String, drift: Vector2) -> void:
+	pit = bottom
+	pit_clouds = "res://art/pit_mist.res"
+	pit_drift = drift
 
 
 func _lay_rug() -> void:

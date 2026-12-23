@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import emblems, fx, palette, piers, trim
+from . import emblems, palette, piers, trim
 from .ground import (
     T,
     Area,
@@ -31,9 +31,9 @@ from .masonry import CAP, cap_texture, edge_pieces, finish_face, front, gloom_pi
 COLUMNS, ROWS = 24, 36
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
 # pouco maior que a sala, então nada se repete dentro dela e a sala ao lado
-# mostra outro pedaço, sem emenda. O fundo dos buracos segue a mesma conta.
+# mostra outro pedaço, sem emenda. O fundo dos buracos (pits.py) segue a mesma
+# conta.
 FLOOR, HIGH_FLOOR = Area(12, 22), Area(12, 12)
-PIT = Area(12, 22)
 # Altura e comprimento de uma tábua do moinho.
 PLANK = (16, 96)
 
@@ -340,80 +340,6 @@ def lip_pieces(ramp):
     return out
 
 
-def pit_dark():
-    """O fundo de um buraco comum: breu, com um resto de névoa."""
-    out = np.zeros(PIT.shape + (4,), np.uint8)
-    out[..., :3] = palette.rgb(palette.BLACK)
-    out[..., 3] = 255
-    mist = fbm(PIT.shape, PIT.cells(1.6), 61, 4)
-    out[mist > np.quantile(mist, 0.80), :3] = palette.rgb(palette.INK)
-    return out
-
-
-def _clouds(seed, rows, columns, size, stretch, lumps):
-    """Nuvens vistas de cima, uma em cada pedaço de uma grade de rows por
-    columns, para nenhum canto ficar vazio. Cada bola delas nasce encostada em
-    outra, e a nuvem cresce mais para os lados. Devolve a máscara e a luz, que se
-    repetem nas bordas."""
-    rng = Rng(seed)
-    h, w = PIT.shape
-    mask, light = np.zeros(PIT.shape, bool), np.zeros(PIT.shape)
-    for i in range(rows * columns):
-        balls = [(0.0, 0.0, size * rng.uniform(0.75, 1.0))]
-        for _ in range(rng.randint(*lumps)):
-            x, y, r = balls[rng.randint(0, len(balls))]
-            angle, away = rng.rand() * math.tau, r * rng.uniform(0.6, 0.95)
-            small = max(size * 0.2, r * rng.uniform(0.55, 0.92))
-            balls.append((x + math.cos(angle) * away * stretch, y + math.sin(angle) * away * 0.5, small))
-        reach = math.ceil(max(max(abs(x), abs(y)) + r for x, y, r in balls)) + 3
-        centered = [(x + reach, y + reach, r) for x, y, r in balls]
-        shape, glow, _ = fx.cloud(reach * 2, reach * 2, centered, seed + i, rough=0.06, merge=size / 5.5)
-        down, across = np.nonzero(shape)
-        down = (down + int((i // columns + rng.rand()) * h / rows)) % h
-        across = (across + int((i % columns + rng.rand()) * w / columns)) % w
-        mask[down, across], light[down, across] = True, glow[shape]
-    return mask, light
-
-
-def pit_sky():
-    """O céu embaixo da torre suspensa, com as nuvens de longe, pequenas e
-    apagadas. As de perto passam por cima (pit_clouds)."""
-    haze = fbm(PIT.shape, PIT.cells(0.9), 137, 5)
-    index = np.digitize(haze, np.quantile(haze, (0.50, 0.86)))
-    mask, light = _clouds(121, 5, 8, 16, 1.7, (8, 20))
-    return paint(despeckle(np.where(mask, 1 + np.digitize(light, (0.45, 0.80)), index)), "sky")
-
-
-def pit_clouds():
-    """As nuvens de perto, com a sombra delas no céu de baixo."""
-    mask, light = _clouds(151, 3, 4, 30, 1.45, (14, 34))
-    shade = np.roll(mask, (18, 11), (0, 1)) & ~mask
-    out = paint(despeckle(np.where(mask, 3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), 0)), "sky")
-    out[~mask] = 0
-    out[shade] = (*palette.ramp("blue")[0], 128)
-    return out
-
-
-def pit_abyss():
-    """Abismo sem fundo: um céu de estrelas lá embaixo, com névoa violeta,
-    diferente do buraco comum."""
-    h, w = PIT.shape
-    mist = fbm(PIT.shape, PIT.cells(2.0), 73, 4)
-    low, middle, high = np.quantile(mist, (0.42, 0.74, 0.93))
-    out = paint(despeckle(np.where(mist > high, 2, np.where(mist > middle, 1, 0))), "purple")
-    out[mist < low, :3] = palette.rgb(palette.BLACK)
-    rng = Rng(74)
-    stars = palette.ramp("blue")
-    for i in range(PIT.amount(80)):
-        y, x = rng.randint(0, h), rng.randint(0, w)
-        out[y, x, :3] = stars[rng.randint(3, 6)]
-        if i % 11 == 0:
-            out[y, x, :3] = stars[6]
-            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                out[(y + dy) % h, (x + dx) % w, :3] = stars[3]
-    return out
-
-
 # ---------------------------------------------------------------- detalhes
 
 
@@ -575,9 +501,9 @@ THEMES = {
     "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
+    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
     "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
-    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32)),
+    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
 }
 
 
@@ -636,7 +562,8 @@ def atlas(name):
             put(image, variant * 4 + i, 6)
     edge = edge_pieces(wall)
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
-    put(hole_pieces(wall, seed + 51, faces[0]), 12, 4)
+    put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
+    put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)
     for i, side in enumerate(("n", "e", "s", "w", "ne", "e_low", "w_low", "nw")):

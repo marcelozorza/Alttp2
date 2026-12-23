@@ -16,7 +16,10 @@ const FACES: Array[Vector2i] = [Vector2i(0, 4), Vector2i(4, 4)]
 ## O breu que toma aos poucos o topo de uma parede grossa: 16 peças, cada uma
 ## no encontro de quatro casas (tools/pixel/masonry.py, gloom_pieces).
 const GLOOM := Vector2i(8, 4)
+## A parede dos buracos, quatro casas que se repetem: a que some numa casa só e
+## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
+const DEEP_FACE := Vector2i(12, 5)
 ## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
