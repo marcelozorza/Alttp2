@@ -32,8 +32,8 @@ extends Node2D
 ##   para a volta de uma plataforma no meio do abismo não passar dela.
 ##
 ## O nó nasce como filho do personagem com a coleira, no primeiro aperto, e
-## desenha o fogo e o rastro do voo. A lógica fica toda aqui, e player.gd só
-## chama as funções estáticas, para o personagem não crescer.
+## desenha o fogo e o rastro do voo. A lógica fica toda aqui, e o personagem só
+## chama as funções estáticas, para não crescer.
 
 enum Combo { NONE, BAZOOKA, FLAMETHROWER, GLIDE }
 
@@ -181,11 +181,11 @@ static func combo_ready(player: Player, combo: Combo) -> bool:
 	match combo:
 		Combo.BAZOOKA:
 			return (
-				player.charges_left(Item.Id.BOMB) >= 1
-				and player.charges_left(Item.Id.FIRE) >= BAZOOKA_FIRE_COST
+				player.belt.charges_left(Item.Id.BOMB) >= 1
+				and player.belt.charges_left(Item.Id.FIRE) >= BAZOOKA_FIRE_COST
 			)
 		Combo.FLAMETHROWER:
-			return player.charges_left(Item.Id.FIRE) >= 1
+			return player.belt.charges_left(Item.Id.FIRE) >= 1
 	return true
 
 
@@ -290,23 +290,12 @@ func _start(player: Player, combo: Combo) -> void:
 			_start_glide(player)
 
 
-## Nega a combinação como player.gd nega uma ferramenta sem carga.
-func _deny(player: Player, id: int) -> void:
-	player.denied_tool = id
-	player.denied_tick = Clock.tick
-	Sfx.play(&"bump")
-
-
 func _fire_bazooka(player: Player) -> void:
-	if player.bomb_supply.left(player.bomb_charges) < 1:
-		_deny(player, Item.Id.BOMB)
+	var belt := player.belt
+	if not belt.demand(Item.Id.BOMB) or not belt.demand(Item.Id.FIRE, BAZOOKA_FIRE_COST):
 		return
-	if player.fire_supply.left(player.fire_charges) < BAZOOKA_FIRE_COST:
-		_deny(player, Item.Id.FIRE)
-		return
-	player.bomb_supply.spend(Clock.tick)
-	for _i: int in BAZOOKA_FIRE_COST:
-		player.fire_supply.spend(Clock.tick)
+	belt.spend(Item.Id.BOMB)
+	belt.spend(Item.Id.FIRE, BAZOOKA_FIRE_COST)
 	var rocket := RocketBomb.new()
 	rocket.direction = player.facing
 	rocket.shooter = player
@@ -316,10 +305,9 @@ func _fire_bazooka(player: Player) -> void:
 
 
 func _start_flame(player: Player) -> void:
-	if player.fire_supply.left(player.fire_charges) < 1:
-		_deny(player, Item.Id.FIRE)
+	if not player.belt.demand(Item.Id.FIRE):
 		return
-	player.fire_supply.spend(Clock.tick)
+	player.belt.spend(Item.Id.FIRE)
 	active = Combo.FLAMETHROWER
 	_start_tick = Clock.tick
 	_direction = player.facing
@@ -373,10 +361,10 @@ func _update_flame(player: Player) -> void:
 		return
 	var charge_ticks := GameMath.ticks(FLAME_CHARGE_TIME)
 	if age > 0 and age % charge_ticks == 0:
-		if player.fire_supply.left(player.fire_charges) <= 0:
+		if player.belt.charges_left(Item.Id.FIRE) <= 0:
 			_stop_flame()
 			return
-		player.fire_supply.spend(Clock.tick)
+		player.belt.spend(Item.Id.FIRE)
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
 		Sfx.play(&"flamethrower")
 	_direction = player.facing
@@ -467,9 +455,7 @@ func _land(player: Player) -> void:
 func _update_lift(player: Player) -> void:
 	_lift = move_toward(_lift, GLIDE_LIFT if active == Combo.GLIDE else 0.0, 2.0)
 	if _lift > 0.0:
-		var visual := player.get_node_or_null(^"Visual") as Node2D
-		if visual:
-			visual.position.y -= _lift
+		player.art.position.y -= _lift
 
 
 # Desenho -------------------------------------------------------------------------

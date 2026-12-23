@@ -12,7 +12,12 @@ extends Node2D
 ## massa. Um novo aperto recomeça a varredura, como a estocada recomeçava.
 ##
 ## O golpe carregado (charged_attack) é um giro inteiro, de 360 graus, mais
-## forte e um pouco mais lento, que começa do mesmo lado e acerta em volta.
+## forte e um pouco mais lento, que começa do mesmo lado e acerta em volta. Sai
+## ao soltar o botão de ataque depois de charge_time segundos apertado.
+##
+## A espada pode ficar travada por um tempo, como faz a granada do ugly. Uma
+## barra magenta acima da cabeça mostra quanto falta, e as ferramentas seguem
+## funcionando.
 ##
 ## O dano é calculado no plano do chão, a partir do centro do corpo de quem
 ## empunha. Assim o golpe não muda durante o pulo, quando o desenho da lâmina
@@ -61,6 +66,13 @@ const CONTACT := 0.8
 ## Ticks em que a lâmina fica parada no fim da varredura, à vista, sem dano.
 @export_range(0, 30, 1) var hold_ticks := 3
 
+## Segundos com o botão apertado até o golpe carregar (pedido de Marcelo em
+## 2026-12-03). Carregado, o Giorgino pisca claro. Zero desliga. Era 1 s, e
+## Marcelo achou que não combinava com a velocidade dos ataques (2026-12-04).
+@export_range(0.0, 3.0, 0.05) var charge_time := 0.5
+## Segundos parado depois do giro do golpe carregado, além dos do próprio
+## giro. É o que o deixa mais lento que o golpe comum.
+@export_range(0.0, 0.5, 0.01) var charged_recover_time := 0.1
 ## Golpe carregado (pedido de Marcelo em 2026-12-03): vezes o dano do golpe
 ## comum. Como a vida dos inimigos é inteira, a fração que sobra de um golpe
 ## passa para o próximo: sem a espada forte, os carregados valem 2, 3, 2, 3.
@@ -75,8 +87,14 @@ var direction := Vector2.DOWN
 ## vida dos inimigos é inteira, então um golpe sim, um não, vale 1 a mais: a
 ## cada dois golpes saem 3 de dano no lugar de 2.
 var strong := false
+## Tick do último ataque pedido com a espada travada.
+var denied_tick := NEVER
 
 var _attack_tick := NEVER
+## Tick do golpe cujo botão segue apertado desde então, ou NEVER.
+var _hold_tick := NEVER
+var _lock_until_tick := 0
+var _lock_ticks := 1
 ## Fração de dano que sobrou dos golpes anteriores (ver _next_strike).
 var _damage_debt := 0.0
 var _strike_damage := 1
@@ -106,6 +124,7 @@ func attack(toward: Vector2) -> void:
 	else:
 		_begin(toward, side, -2.0 * side, sweep_ticks)
 	_charged = false
+	_hold_tick = Clock.tick
 	_next_strike(1.0)
 	_apply_hits()
 
@@ -120,9 +139,55 @@ func charged_attack(toward: Vector2) -> void:
 	_apply_hits()
 
 
-## Segundos do giro do golpe carregado.
+## Segundos parado no golpe carregado: o giro e o que vem depois dele.
 func charged_time() -> float:
-	return charged_ticks / float(Engine.physics_ticks_per_second)
+	return charged_ticks / float(Engine.physics_ticks_per_second) + charged_recover_time
+
+
+## A carga conta enquanto o botão segue apertado desde o golpe comum. ready diz
+## se quem empunha está andando no chão: correr, pular, perder o controle ou a
+## trava da espada desfazem a carga. Devolve verdadeiro no tick em que o botão é
+## solto com a carga completa. Chamada uma vez por tick.
+func update_charge(ready: bool) -> bool:
+	if _hold_tick == NEVER:
+		return false
+	if not ready or charge_time <= 0.0 or is_locked():
+		_hold_tick = NEVER
+		return false
+	if Input.is_action_pressed("attack"):
+		return false
+	var charged := is_charged()
+	_hold_tick = NEVER
+	return charged
+
+
+## Verdadeiro com o botão de ataque apertado há mais de charge_time.
+func is_charged() -> bool:
+	return _hold_tick != NEVER and Clock.tick - _hold_tick > GameMath.ticks(charge_time)
+
+
+## Trava a espada por alguns ticks. Uma trava nova nunca encurta a que já existe.
+func lock(ticks: int) -> void:
+	var until := Clock.tick + ticks
+	if until > _lock_until_tick:
+		_lock_until_tick = until
+		_lock_ticks = maxi(ticks, 1)
+		Sfx.play(&"sword_lock")
+
+
+func is_locked() -> bool:
+	return Clock.tick < _lock_until_tick
+
+
+## Quanto falta da trava, de 1 a 0.
+func lock_left() -> float:
+	return maxf(0.0, float(_lock_until_tick - Clock.tick) / _lock_ticks)
+
+
+## Ataque pedido com a espada travada: só a barra da trava pisca.
+func deny() -> void:
+	denied_tick = Clock.tick
+	Sfx.play(&"sword_denied")
 
 
 ## Verdadeiro enquanto a lâmina gira ou fica parada no fim. É quando o

@@ -46,6 +46,10 @@ const TUMBLE_TICKS := 3
 ## A sola das patas, a partir da origem dele.
 const SOLE := 8.0
 
+## Quanto ele cresce no alto do pulo comum, por estar mais perto da câmera. O
+## pulo da mola forte cresce na mesma proporção, logo mais.
+@export_range(0.0, 1.0, 0.05) var jump_growth := 0.25
+
 ## Quanto o desenho ainda está fora da posição real, em pixels, depois de
 ## cruzar um degrau.
 var lag := 0.0
@@ -74,7 +78,7 @@ func refresh() -> void:
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
 	_show_lock()
-	_sweat.visible = _player.is_tired() and not _player.is_dead()
+	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
 		SWEAT.apply(_sweat, SWEAT.frame(&"drip", Clock.tick))
 
@@ -86,7 +90,7 @@ func _place() -> void:
 	lag = move_toward(lag, 0.0, CATCH_UP)
 	_grown_height = move_toward(_grown_height, height, 8.0)
 	position = Vector2(0.0, lag - height)
-	scale = Vector2.ONE * (1.0 + _player.jump_growth * _grown_height / _player.jump_height)
+	scale = Vector2.ONE * (1.0 + jump_growth * _grown_height / _player.leap.jump_height)
 	if _player.state == Player.State.FALL:
 		scale *= PitFall.size_at(_fallen())
 		position += PitFall.shift(_player.global_position, _fallen(), BODY_MIDDLE)
@@ -104,7 +108,7 @@ func _flash() -> Color:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	if _player.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
+	if _sword.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
 		return CHARGED_FLASH
 	return Hit.NO_FLASH
 
@@ -118,7 +122,7 @@ func _tool_clip() -> StringName:
 		return &"blow"
 	if Leash.is_out(_player):
 		return &"reach"
-	if _player.is_flying():
+	if _player.belt.is_flying():
 		return &"flap"
 	return &""
 
@@ -131,7 +135,7 @@ func _show_frame() -> void:
 	var moving := running or _player.state == Player.State.WALK
 	moving = moving and _player.velocity.length() > 2.0
 	# Com a espada travada, a versão suja de gosma.
-	var sheet := GOO_SHEET if _player.is_sword_locked() else SHEET
+	var sheet := GOO_SHEET if _sword.is_locked() else SHEET
 	var toward := _player.facing
 	var clip := &"idle"
 	var elapsed := Clock.tick
@@ -156,7 +160,7 @@ func _show_frame() -> void:
 		clip = tool_clip
 		if clip == &"flap":
 			# As orelhas batem no ritmo do botão, e não no do relógio.
-			var beat := _player.ears.beat_progress() * sheet.duration(&"flap_down")
+			var beat := _player.belt.ears.beat_progress() * sheet.duration(&"flap_down")
 			elapsed = mini(int(beat), sheet.duration(&"flap_down") - 1)
 	elif _player.is_floating():
 		clip = &"jump"
@@ -164,7 +168,7 @@ func _show_frame() -> void:
 		clip = &"run"
 	elif moving:
 		clip = &"walk"
-		if _player.is_tired():
+		if _player.sprint.is_tired():
 			elapsed /= 2
 	if clip != &"idle" or sheet != SHEET or Input.is_anything_pressed():
 		_still_since = Clock.tick
@@ -178,7 +182,7 @@ func _show_frame() -> void:
 			clip = &"blink"
 	sheet.apply(_body, sheet.frame(sheet.clip_for(clip, toward), elapsed), toward.x < 0.0)
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
-	_body.offset += BlockArt.shake_offset(_player.denied_tick)
+	_body.offset += BlockArt.shake_offset(_player.belt.denied_tick)
 	_sound_step(running and moving and not _player.is_airborne())
 
 
@@ -205,11 +209,11 @@ func _sound_step(running: bool) -> void:
 ## A barra acima da cabeça encolhe até a trava da espada acabar, e fica branca
 ## num aperto sem efeito.
 func _show_lock() -> void:
-	var left := _player.sword_lock_left()
+	var left := _sword.lock_left()
 	_lock_bar.visible = left > 0.0
 	if not _lock_bar.visible:
 		return
 	_lock_bar.size.x = _lock_width * left
 	_lock_bar.position.x = -_lock_bar.size.x / 2.0
-	var denied := Clock.tick - _player.sword_denied_tick < DENIED_TICKS
+	var denied := Clock.tick - _sword.denied_tick < DENIED_TICKS
 	_lock_bar.color = DENIED_COLOR if denied else LOCK_COLOR

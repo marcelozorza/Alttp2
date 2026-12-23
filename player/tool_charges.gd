@@ -6,7 +6,7 @@ extends RefCounted
 ## esperar.
 ##
 ## O máximo e o tempo de recarga chegam a cada chamada, para que os valores
-## exportados no personagem possam ser ajustados com o jogo rodando.
+## exportados em player/toolbelt.gd possam ser ajustados com o jogo rodando.
 
 var _spent := 0
 var _last_use_tick := 0
@@ -17,9 +17,9 @@ func left(maximum: int) -> int:
 	return maxi(maximum - _spent, 0)
 
 
-## Gasta uma carga. Só deve ser chamada quando left() for maior que zero.
-func spend(now: int) -> void:
-	_spent += 1
+## Gasta cargas. Só deve ser chamada quando left() der para elas.
+func spend(now: int, amount := 1) -> void:
+	_spent += amount
 	_last_use_tick = now
 
 

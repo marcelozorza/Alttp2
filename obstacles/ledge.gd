@@ -5,7 +5,7 @@ extends StaticBody2D
 ## Andando, ninguém atravessa a face. O personagem sobe com o pulo da mola, se
 ## estiver alto o bastante ao encostar nela vindo do sul, e desce num salto ao
 ## andar contra ela vindo do norte. A travessia fica a cargo do personagem
-## (ver player.gd). A face só informa onde ficam as bordas e a altura.
+## (ver player/leap.gd). A face só informa onde ficam as bordas e a altura.
 ##
 ## O degrau comum tem 32 pixels. O degrau duplo tem 64, duas casas de face, e
 ## só o pulo da mola forte chega lá: o pulo comum bate na face e volta. A face

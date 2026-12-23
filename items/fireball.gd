@@ -26,7 +26,7 @@ var shooter: CollisionObject2D
 ## Ligado, é a bola da chama forte.
 var strong := false
 ## Corpos que a bola atravessa sem acender: a bomba posta no mesmo tick em
-## que ela saiu (player.gd, _spare_fresh_bomb).
+## que ela saiu (player/toolbelt.gd, _spare_fresh_bomb).
 var spared: Array[RID] = []
 
 var _traveled := 0.0

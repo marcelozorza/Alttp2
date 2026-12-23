@@ -8,7 +8,7 @@ extends Node2D
 ## proporcional ao sopro: o sopro inteiro de 2 s pede 1 s, e um sopro curto
 ## pede menos, para tocar o botão várias vezes não virar um sopro sem fim.
 ## Soprando, o Giorgino anda à metade da velocidade, com a frente travada
-## (speed_factor e holds, que player.gd chama). Descansando, o aperto é
+## (speed_factor e holds, que o personagem chama). Descansando, o aperto é
 ## negado como o de uma ferramenta sem carga.
 ##
 ## O sopro é um cone curto à frente, de 4 casas. Ele:
@@ -24,8 +24,8 @@ extends Node2D
 ##
 ## O sopro não atravessa paredes nem bloqueios: um alvo atrás deles não sente
 ## nada. Nasce como filho do personagem, no primeiro uso (use), e desenha as
-## rajadas à frente dele. A lógica fica toda aqui, e player.gd só chama as
-## funções estáticas, para o personagem não crescer.
+## rajadas à frente dele. A lógica fica toda aqui, e o personagem só chama as
+## funções estáticas, para não crescer.
 
 ## Segundos de sopro seguido, no máximo.
 const BLOW_TIME := 2.0
@@ -71,8 +71,8 @@ var _sweep := Sweep.new(REACH, NEAR_HALF_WIDTH, FAR_HALF_WIDTH)
 
 
 ## O botão da ventarola foi apertado: cria a ventarola no personagem, se
-## preciso, e começa a soprar. Descansando, nega o aperto como player.gd faz
-## com uma ferramenta sem carga.
+## preciso, e começa a soprar. Descansando, o aperto é negado como o de uma
+## ferramenta sem carga.
 static func use(player: Player) -> void:
 	var fan := of(player)
 	if not fan:
@@ -80,9 +80,7 @@ static func use(player: Player) -> void:
 		fan.name = NODE_NAME
 		player.add_child(fan)
 	if not fan.start(player.facing):
-		player.denied_tool = Item.Id.FAN
-		player.denied_tick = Clock.tick
-		Sfx.play(&"bump")
+		player.belt.deny(Item.Id.FAN)
 
 
 ## Ventarola do personagem, ou null antes do primeiro uso.

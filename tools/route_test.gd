@@ -102,7 +102,7 @@ func _play(number: int) -> void:
 	_map = _chapter.map
 	_player.invulnerable = true
 	# Sem corrida: o piloto solta e aperta direções a toda hora.
-	_player.double_tap_window = 0.0
+	_player.sprint.double_tap_window = 0.0
 	_query.exclude = [_player.get_rid()]
 	if not _keep_enemies:
 		_clear_enemies()
@@ -407,10 +407,10 @@ func _wait_charges(items: Array, full := true) -> void:
 		if Item.Id.FIRE in items:
 			# A chama sozinha gasta uma carga, e as tochas de tempo não esperam
 			# a recarga toda. As combinações gastam várias.
-			var fire := _player.max_charges(Item.Id.FIRE) if full and items.size() > 1 else 1
-			ready = ready and _player.charges_left(Item.Id.FIRE) >= fire
+			var fire := _player.belt.max_charges(Item.Id.FIRE) if full and items.size() > 1 else 1
+			ready = ready and _player.belt.charges_left(Item.Id.FIRE) >= fire
 		if Item.Id.BOMB in items:
-			ready = ready and _player.charges_left(Item.Id.BOMB) >= 1
+			ready = ready and _player.belt.charges_left(Item.Id.BOMB) >= 1
 		if ready:
 			return
 		await _frames(1)
@@ -809,7 +809,7 @@ func _flap(path: Array, index: int) -> void:
 	for k: int in range(index, mini(index + 2, path.size())):
 		if _map.tile(path[k][0]) == MapLegend.HOLE:
 			near_hole = true
-	var ears: Ears = _player.ears
+	var ears: Ears = _player.belt.ears
 	var flying := ears != null and ears.flying
 	var slot := Loadout.slot_of(Item.Id.EARS)
 	if near_hole and slot.is_empty():
@@ -830,7 +830,7 @@ func _flap(path: Array, index: int) -> void:
 func _land() -> void:
 	_release_all()
 	for _i: int in 60:
-		var ears: Ears = _player.ears
+		var ears: Ears = _player.belt.ears
 		if ears == null or not ears.flying:
 			break
 		await _frames(1)

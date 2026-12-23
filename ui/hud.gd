@@ -245,7 +245,7 @@ func _buttons_state(player: Player) -> Array:
 		if _button_centers.has(action):
 			slots.append(_slot_state(player, action))
 	return [
-		player.is_sword_locked(),
+		player.sword.is_locked(),
 		player.has_tool(Item.Id.STRONG_SWORD),
 		slots,
 		_sparks_state(player),
@@ -258,12 +258,12 @@ func _buttons_state(player: Player) -> Array:
 func _slot_state(player: Player, action: StringName) -> Array:
 	var center: Vector2 = _button_centers[action]
 	var id := Loadout.item_for(action)
-	if id != Item.Id.NONE and id == player.denied_tool:
-		center += BlockArt.shake_offset(player.denied_tick)
+	if id != Item.Id.NONE and id == player.belt.denied_item:
+		center += BlockArt.shake_offset(player.belt.denied_tick)
 	if id == Item.Id.NONE or not player.has_tool(id):
 		return [center, Item.Id.NONE, 0, 0]
 	var shown := Item.shown(player.tool_bits(), id)
-	return [center, shown, player.charges_left(id), player.max_charges(id)]
+	return [center, shown, player.belt.charges_left(id), player.belt.max_charges(id)]
 
 
 func _draw_buttons(
