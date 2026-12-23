@@ -20,7 +20,12 @@ const PIXEL_BIAS := 1.0 / 6.0
 ## anda uma vez por tick, e quem roda antes dela fica um tick para trás.
 const AFTER_CAMERA := 1
 const FIRST_SCENE := "res://ui/title_screen.tscn"
-const CURTAIN_TIME := 0.16
+## A cortina entre duas telas: a cor, os segundos para fechar e para abrir, e o
+## meio do corpo do Giorgino, a partir dos pés.
+const CURTAIN_COLOR := Color("#120d18")
+const CLOSE_TIME := 0.3
+const OPEN_TIME := 0.45
+const HERO_MIDDLE := Vector2(0.0, -20.0)
 const FIRST_FRAMES := 4
 
 static var current: Stage
@@ -29,12 +34,13 @@ static var current: Stage
 var first_scene := FIRST_SCENE
 var _path := ""
 var _switching := false
+var _curtain := Spotlight.new(CURTAIN_COLOR, Spotlight.SHUT)
 ## O movimento da cortina. Um novo encerra o anterior.
 var _sweep: Tween
 
 @onready var _frame: SubViewportContainer = $Frame
 @onready var _viewport: SubViewport = $Frame/View
-@onready var _curtain: ColorRect = $Frame/View/CurtainLayer/Curtain
+@onready var _curtain_layer: CanvasLayer = $Frame/View/CurtainLayer
 
 
 func _ready() -> void:
@@ -43,6 +49,8 @@ func _ready() -> void:
 	_viewport.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_viewport.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)
 	_frame.size = RENDER
+	_curtain.process_mode = Node.PROCESS_MODE_ALWAYS
+	_curtain_layer.add_child(_curtain)
 	resized.connect(_fit)
 	_fit()
 	_replace(first_scene)
@@ -84,7 +92,7 @@ func open(path: String) -> void:
 		return
 	_switching = true
 	get_tree().paused = true
-	_draw_curtain(1.0, CURTAIN_TIME)
+	_drop_curtain()
 	await _sweep.finished
 	_replace(path)
 	get_tree().paused = false
@@ -99,7 +107,7 @@ func reload() -> void:
 func _replace(path: String) -> void:
 	_path = path
 	for child: Node in _viewport.get_children():
-		if child.name != &"CurtainLayer":
+		if child != _curtain_layer:
 			_viewport.remove_child(child)
 			child.queue_free()
 	_viewport.add_child((load(path) as PackedScene).instantiate())
@@ -108,18 +116,28 @@ func _replace(path: String) -> void:
 ## O primeiro quadro de uma tela nova demora mais que os outros. A cortina
 ## espera por ele, para não abrir aos saltos.
 func _raise_curtain() -> void:
-	_curtain.color.a = 1.0
 	for _i: int in FIRST_FRAMES:
 		await get_tree().process_frame
-	if not _switching:
-		_draw_curtain(0.0, CURTAIN_TIME * 1.5)
+	if _switching:
+		return
+	_sweep = _curtain.open_from(_curtain_middle(), OPEN_TIME)
+	_sweep.tween_callback(_curtain.hide)
 
 
-func _draw_curtain(to: float, time: float) -> void:
+func _drop_curtain() -> void:
 	if _sweep:
 		_sweep.kill()
-	_sweep = create_tween()
-	_sweep.tween_property(_curtain, "color:a", to, time)
+	_curtain.show()
+	_sweep = _curtain.close_on(_curtain_middle(), Spotlight.SHUT, CLOSE_TIME)
+
+
+## O círculo da cortina fica em volta do Giorgino, ou no meio da tela quando
+## ele não aparece.
+func _curtain_middle() -> Vector2:
+	var hero := Player.find(get_tree())
+	if hero and hero.visible:
+		return hero.get_global_transform_with_canvas().origin + HERO_MIDDLE
+	return SCREEN / 2.0
 
 
 ## Amplia o quadro ao máximo que cabe na janela, centralizado.

@@ -97,6 +97,11 @@ func is_shown() -> bool:
 	return is_instance_valid(body) and body.is_visible_in_tree()
 
 
+## Quanto do corpo aparece. O Giorgino some em parte ao piscar depois de uma pancada.
+func opacity() -> float:
+	return body.modulate.a * (body.get_parent() as CanvasItem).modulate.a
+
+
 ## O ponto do chão em que ele pisa.
 func place() -> Vector2:
 	return ground.global_position + Vector2(0.0, foot)
