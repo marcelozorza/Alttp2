@@ -1,0 +1,306 @@
+class_name RoomFloor
+extends RefCounted
+## O que fica rente ao chão de uma sala: a peça do centro, os trilhos da mina, as
+## poças e os enfeites soltos. Guarda também as casas já ocupadas, para uma coisa
+## não cair em cima da outra. O RoomDecor o cria antes de compor as paredes, põe as
+## peças grandes com take e pede as poças e os enfeites no fim (scatter), porque as
+## grandes ficam aos pés das tochas.
+
+## Altura do rodapé que corre pelo piso ao pé das paredes e a folga da peça do centro, em
+## casas.
+const SKIRT := 0.4
+const EMBLEM_GAP := 0.5
+## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles.
+const LITTER := 3
+const LITTER_GAP := 4.0
+## Do pé do enfeite ao fim da casa, em pixels do mundo.
+const LITTER_FOOT := 4.0
+## Faixas de casas por onde se passa de uma sala à outra, dentro da tela.
+const PATH_COLUMNS := Vector2i(8, 11)
+const PATH_ROWS := Vector2i(3, 6)
+## As poças na folha delas, em casas: as grandes e as pequenas, na ordem de
+## tools/pixel/water.py. Cada água do tema tem as suas linhas da folha. E a
+## distância mínima entre duas na sala.
+const WIDE_POOLS: Array[Rect2i] = [Rect2i(0, 0, 3, 2), Rect2i(3, 0, 3, 2)]
+const SMALL_POOLS: Array[Rect2i] = [Rect2i(6, 0, 2, 1), Rect2i(6, 1, 2, 1)]
+const POOL_ROWS := 2
+const POOL_GAP := 5.0
+## Quanto a goteira cai ao lado do meio da poça, em fração da largura dela,
+## para não passar na frente da tocha.
+const LEAK_SIDE := 0.22
+
+## As peças do centro.
+var emblems: Array[Emblem] = []
+## Os trilhos da mina: [pedaço da folha, canto].
+var tracks: Array[Array] = []
+## Poças: [peça da folha, casa do canto].
+var puddles: Array[Array] = []
+## Os enfeites soltos: [desenho, canto].
+var strewn: Array[Array] = []
+
+var _map: ChapterMap
+var _area: Rect2i
+var _look: DungeonTheme
+## Casas embaixo de uma peça grande, de uma poça ou de um trilho.
+var _taken := {}
+
+
+## Uma peça do centro: o desenho, o pedaço dele, em pixels do mundo, e o lugar, em
+## casas. O canto pode cair no meio de uma casa.
+class Emblem:
+	var texture: Texture2D
+	var piece: Rect2
+	var place: Rect2
+	var is_rug := false
+
+	func covers(cell: Vector2i) -> bool:
+		return place.intersects(Rect2(cell, Vector2.ONE))
+
+
+func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) -> void:
+	_map = map
+	_area = area
+	_look = look
+	if hosts_boss and look.arena:
+		_lay_arena()
+	if not emblems:
+		_place_emblems()
+	if look.track:
+		var line := MineTrack.new(map, area, _has_emblem)
+		tracks = line.pieces
+		_taken = line.cells
+
+
+## Enche o chão que sobrou. torches são os cantos das tochas da sala, em pixels do mundo.
+func scatter(torches: Array[Vector2]) -> void:
+	if _look.water != DungeonTheme.Water.NONE:
+		_flood(torches)
+	if _look.floor_props:
+		_strew()
+
+
+## Marca as casas como ocupadas.
+func take(cells: Array[Vector2i]) -> void:
+	for cell: Vector2i in cells:
+		_taken[cell] = true
+
+
+## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura. chest é a
+## casa do baú que pode ficar em cima do que for posto ali.
+func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
+	var level := _map.height_level(place.position)
+	for y: int in range(place.position.y, place.end.y):
+		for x: int in range(place.position.x, place.end.x):
+			var cell := Vector2i(x, y)
+			if not _map.is_clear(cell) and cell != chest:
+				return false
+			if _taken.has(cell) or _map.height_level(cell) != level:
+				return false
+	return true
+
+
+## Verdadeiro na casa coberta pelo tapete, que não reflete.
+func has_rug(cell: Vector2i) -> bool:
+	return emblems.any(func(one: Emblem) -> bool: return one.is_rug and one.covers(cell))
+
+
+## O maior pedaço de piso livre em que cabe a menor das peças, e o igual a ele do outro
+## lado da sala, se houver.
+func open_floors() -> Array[Rect2i]:
+	var widest := Rect2i()
+	for corner: Vector2i in ChapterMap.cells_in(_area).filter(_map.is_clear):
+		# Dali até o fim da sala, já não cabe um maior.
+		if Rect2i(corner, _area.end - corner).get_area() <= widest.get_area():
+			continue
+		var place := Rect2i(corner, _look.emblems.back())
+		if not is_open(place):
+			continue
+		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
+			while is_open(place.grow_side(side, 1)):
+				place = place.grow_side(side, 1)
+		if place.get_area() > widest.get_area():
+			widest = place
+	if not widest.has_area():
+		return []
+	var across := _area.position.x + _area.end.x - widest.end.x
+	var twin := Rect2i(Vector2i(across, widest.position.y), widest.size)
+	if twin.intersects(widest) or not is_open(twin):
+		return [widest]
+	return [widest, twin]
+
+
+## Onde bate a gota de cada poça.
+func leaks() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for puddle: Array in puddles:
+		var size := Vector2((puddle[0] as Rect2i).size)
+		var spot := Vector2(puddle[1]) + size * Vector2(0.5 + LEAK_SIDE, 0.5)
+		points.append(ArtTexture.snap(spot * TileAtlas.TILE))
+	return points
+
+
+## De que é o chão num ponto da sala, para as pegadas. pools é a imagem da folha das
+## poças.
+func soil_at(point: Vector2, pools: Image) -> StringName:
+	for puddle: Array in puddles:
+		var pool := ChapterMap.pixels_of(puddle[0])
+		var inside := point - Vector2(puddle[1]) * TileAtlas.TILE
+		if Rect2(Vector2.ZERO, pool.size).has_point(inside):
+			if pools.get_pixelv((pool.position + inside) * ArtTexture.DENSITY).a > 0.0:
+				return PawPrints.WATER
+	var cell := ChapterMap.cell_of(point)
+	if not _map.is_clear(cell):
+		return PawPrints.NONE
+	return PawPrints.HARD if _taken.has(cell) or _has_emblem(cell) else _look.soil
+
+
+# --- A peça do centro -----------------------------------------------------
+
+
+## A da sala do chefe, entre o pé da que está na parede do fundo e o da parede do sul.
+func _lay_arena() -> void:
+	var middle := _area.position.x + _area.size.x / 2.0
+	var north := _area.position.y + 1.0 + RoomDecor.LAIR_STAND
+	var south := _area.end.y - 1.0 - SKIRT
+	var size := _look.arena.get_size() / TileAtlas.TILE
+	var one := Emblem.new()
+	one.texture = _look.arena
+	one.piece = Rect2(Vector2.ZERO, _look.arena.get_size())
+	one.place = Rect2(Vector2(middle, (north + south) / 2.0) - size / 2.0, size)
+	one.is_rug = _look.rug
+	if is_open(_cells_under(one.place)):
+		emblems.append(one)
+
+
+## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe no meio, tenta a
+## outra, e se é por uma parede ou um buraco encostado nela, as duas tentam o meio do maior
+## piso livre e do igual a ele do outro lado. Se é por outra coisa, a peça vai para baixo de
+## um baú. Nas ilhas da torre, cada uma leva a dela, e a da mina não sai de onde os trilhos
+## se cruzam.
+func _place_emblems() -> void:
+	var screen := _area.position / ChapterRooms.ROOM_TILES
+	var turn := screen.x + screen.y + _look.first_emblem
+	if _look.loose_emblems:
+		for open_floor: Rect2i in open_floors():
+			turn = _place_emblem(open_floor, turn, 0.0) + 1
+	elif _look.track:
+		_place_emblem(_area, turn, 0.0)
+	elif _place_emblem(_area, turn, EMBLEM_GAP) >= 0:
+		return
+	elif _emblem_for(_area, turn, 0.0) >= 0:
+		for open_floor: Rect2i in open_floors():
+			_place_emblem(open_floor, turn, EMBLEM_GAP)
+	else:
+		_show_off_chest(turn)
+
+
+## Põe a peça embaixo do primeiro baú da sala que tem chão livre em toda a volta.
+func _show_off_chest(turn: int) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(_area):
+		if ChapterMap.is_location(_map.tile(cell)):
+			if _place_emblem(Rect2i(cell, Vector2i.ONE), turn, EMBLEM_GAP) >= 0:
+				return
+
+
+## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1.
+func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
+	var kind := _emblem_for(open_floor, turn, gap)
+	if kind >= 0:
+		var one := Emblem.new()
+		one.texture = _look.atlas
+		one.piece = ChapterMap.pixels_of(Rect2i(TileAtlas.EMBLEMS[kind], _look.emblems[kind]))
+		one.place = _middle_of(open_floor, _look.emblems[kind])
+		one.is_rug = _look.rug and kind == 0
+		emblems.append(one)
+	return kind
+
+
+## A primeira peça, a partir da vez, que cabe no meio de um piso com gap casas de folga até
+## o que não é piso, ou -1. O piso de uma casa só é o de um baú, que fica em cima da peça.
+func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
+	for i: int in _look.emblems.size():
+		var kind := (turn + i) % _look.emblems.size()
+		var place := _middle_of(open_floor, _look.emblems[kind])
+		var around := ChapterMap.cells_in(_cells_under(place.grow(gap)))
+		if is_open(_cells_under(place), open_floor.position) and around.all(_map.is_firm):
+			return kind
+	return -1
+
+
+func _has_emblem(cell: Vector2i) -> bool:
+	return emblems.any(func(one: Emblem) -> bool: return one.covers(cell))
+
+
+static func _middle_of(open_floor: Rect2i, size: Vector2i) -> Rect2:
+	return Rect2(Vector2(open_floor.position) + Vector2(open_floor.size - size) / 2.0, size)
+
+
+## As casas em que um lugar encosta, que pode começar no meio de uma.
+static func _cells_under(place: Rect2) -> Rect2i:
+	var from := Vector2i(place.position.floor())
+	return Rect2i(from, Vector2i(place.end.ceil()) - from)
+
+
+# --- Poças e enfeites soltos ----------------------------------------------
+
+
+## Duas poças por tela: a grande aos pés de uma tocha, que se vê nela, e a
+## pequena em qualquer lugar.
+func _flood(torches: Array[Vector2]) -> void:
+	for screen: Rect2i in ChapterRooms.screens_in(_area):
+		var lit: Array[Vector2i] = []
+		for corner: Vector2 in torches:
+			var cell := ChapterMap.cell_of(corner)
+			if screen.has_point(cell):
+				lit.append(cell + Vector2i(-1, 1))
+		_pour(lit, WIDE_POOLS)
+		_pour(ChapterMap.cells_in(screen), SMALL_POOLS)
+
+
+## Abre uma poça na primeira casa sorteada em que ela cabe inteira.
+func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
+	for corner: Vector2i in CellLot.in_turn(corners):
+		var pool := pools[CellLot.chance(corner, 6) % pools.size()]
+		var place := Rect2i(corner, pool.size)
+		if not is_open(place) or ChapterMap.cells_in(place).any(_has_emblem):
+			continue
+		if puddles.all(func(other: Array) -> bool: return corner.distance_to(other[1]) >= POOL_GAP):
+			pool.position.y += _look.water * POOL_ROWS
+			puddles.append([pool, corner])
+			take(ChapterMap.cells_in(place))
+			return
+
+
+## Ossos, neve e afins: poucos, junto das paredes e fora do caminho.
+func _strew() -> void:
+	var chosen: Array[Vector2i] = []
+	var most := LITTER * ChapterRooms.screens_in(_area).size()
+	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_litter)):
+		if chosen.size() >= most:
+			break
+		if chosen.all(func(other: Vector2i) -> bool: return other.distance_to(cell) >= LITTER_GAP):
+			chosen.append(cell)
+	for cell: Vector2i in chosen:
+		var kind := CellLot.chance(cell, 8) % _look.floor_props.size()
+		var prop: Texture2D = _look.floor_props[kind]
+		var size := prop.get_size()
+		var corner := Vector2(
+			(TileAtlas.TILE - size.x) / 2.0, TileAtlas.TILE - size.y - LITTER_FOOT
+		)
+		strewn.append([prop, Vector2(cell) * TileAtlas.TILE + ArtTexture.snap(corner)])
+
+
+func _takes_litter(cell: Vector2i) -> bool:
+	if not _map.is_plain(cell) or _taken.has(cell):
+		return false
+	var place := Vector2i(
+		posmod(cell.x, ChapterRooms.ROOM_TILES.x), posmod(cell.y, ChapterRooms.ROOM_TILES.y)
+	)
+	if place.x >= PATH_COLUMNS.x and place.x <= PATH_COLUMNS.y:
+		return false
+	if place.y >= PATH_ROWS.x and place.y <= PATH_ROWS.y:
+		return false
+	for step: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
+		if _map.is_wall(cell + step):
+			return true
+	return false

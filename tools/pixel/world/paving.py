@@ -112,6 +112,7 @@ def _tops(view, stone, labels, ramp, seed, low):
     rng = Rng(seed + 7)
     step = np.array([0, 1, 1, 2])[rng.randint(0, 4, labels.max() + 1)]
     wear = _grain(stone.shape, 19, seed + 8) + _grain(stone.shape, 6, seed + 15) * 0.25
+    wear += (_grain(stone.shape, 2, seed + 17) - 0.5) * 0.3
     glint = _grain(stone.shape, 7, seed + 9)
     grit = Rng(seed + 10).rand(*stone.shape)
     lit = stone & (~move(stone, 1) | (~move(stone, 0, 1) & (glint > 0.35)))

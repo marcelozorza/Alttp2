@@ -6,9 +6,11 @@ extends CanvasLayer
 ## põe o item do cursor naquele botão. Se o item já estava em outro botão, os
 ## dois trocam (progression/loadout.gd). Select ou Start fecham.
 ##
-## As casas dos itens ainda não achados ficam vazias e escuras, sem revelar
-## nada. Embaixo da grade, os três botões de item mostram o que cada um leva, e
-## o nome do item do cursor. Com a coleira de fusão, o painel cresce e lista
+## A grade é uma caixa de madeira (tools/pixel/case.py), e as divisões dos itens
+## ainda não achados ficam no escuro, sem revelar nada. O item do cursor sobe e
+## desce, e a letra do botão dele fica na quina da divisão. Embaixo da caixa vêm o
+## nome do item do cursor e os três botões de item, com o que cada um leva. Com a
+## coleira de fusão, o painel cresce e lista
 ## embaixo dos botões cada combinação cujos dois itens o Giorgino tem, uma por
 ## linha (items/fusion.gd): em amarelo, com os botões que a disparam, quando os
 ## dois itens estão nos botões ("Y+X juntos: Bazuca"), e apagada, com o que
@@ -20,15 +22,29 @@ extends CanvasLayer
 ## Giorgino no buraco ao fechar o menu.
 
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
+const CASE := preload("res://art/ui_case.res")
+const CASE_EMPTY := preload("res://art/ui_case_empty.res")
+const TAG := preload("res://art/ui_tag.res")
+## Lado de uma divisão da caixa, a madeira entre duas e a da borda.
 const CELL := 52.0
 const GAP := 8.0
-const PANEL_SIZE := Vector2(376.0, 248.0)
-## O que cada parte dista do alto do painel: a grade, a base do nome do item,
-## o meio dos botões e a base da primeira combinação.
-const GRID_TOP := 50.0
-const NAME_BASE := 184.0
-const SLOTS_MIDDLE := 218.0
-const COMBO_BASE := 256.0
+const RAIL := 14.0
+const PANEL_SIZE := Vector2(376.0, 266.0)
+## O que cada parte dista do alto do painel: a caixa, a base do nome do item, o meio
+## dos botões e a base da primeira combinação.
+const CASE_TOP := 42.0
+const NAME_BASE := 204.0
+const SLOTS_MIDDLE := 236.0
+const COMBO_BASE := 274.0
+## O item do cursor sobe até tantos pixels e desce, em tantos segundos, e a sombra dele
+## fica no forro.
+const LIFT := 2.0
+const LIFT_TIME := 1.2
+const SHADOW := Color("120d18", 0.6)
+const SHADOW_SHIFT := Vector2(1.3333, 2.6667)
+## De onde o painel chega e em quanto tempo.
+const SLIDE := Vector2(0.0, 14.0)
+const SLIDE_TIME := 0.16
 ## Altura de cada linha de combinação, somada ao painel, e a folga embaixo da
 ## última.
 const COMBO_LINE := 16.0
@@ -46,6 +62,9 @@ const NAMES := {
 
 var _canvas: Control
 var _cursor := 0
+## Quanto o item do cursor está acima do forro, e há quanto tempo está sob o cursor.
+var _lift := 0.0
+var _held := 0.0
 ## Quem abriu o menu.
 var _player: Player
 
@@ -64,6 +83,17 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_menu)
 	add_child(_canvas)
+	set_process(false)
+
+
+## O item do cursor sobe e desce, de pixel em pixel.
+func _process(delta: float) -> void:
+	_held += delta
+	var high := LIFT * (0.5 - 0.5 * cos(_held / LIFT_TIME * TAU))
+	var lift := ArtTexture.pixel(Vector2(0.0, high)).y
+	if lift != _lift:
+		_lift = lift
+		_canvas.queue_redraw()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,11 +140,14 @@ func _open(player: Player) -> void:
 	Music.set_paused(true)
 	visible = true
 	Sfx.play(&"menu_confirm")
-	_canvas.queue_redraw()
+	_hold()
+	set_process(true)
+	MenuKit.slide_in(_canvas, Vector2.ZERO, SLIDE, SLIDE_TIME)
 
 
 func _close() -> void:
 	visible = false
+	set_process(false)
 	Music.set_paused(false)
 	get_tree().paused = false
 	Sfx.play(&"menu_confirm")
@@ -139,6 +172,13 @@ func _move(step: Vector2i) -> void:
 	var row := posmod(floori(float(_cursor) / columns) + step.y, rows)
 	_cursor = mini(row * columns + column, Loadout.GRID.size() - 1)
 	Sfx.play(&"menu_move")
+	_hold()
+
+
+## O item do cursor começa a subir.
+func _hold() -> void:
+	_held = 0.0
+	_lift = 0.0
 	_canvas.queue_redraw()
 
 
@@ -171,18 +211,10 @@ func _draw_menu() -> void:
 		panel.y += COMBO_GAP
 	var origin := ArtTexture.snap((Stage.SCREEN - panel) / 2.0)
 	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
-	_text("Itens", origin + Vector2(0.0, 34.0), Fonts.BIG, Fonts.BIG_SIZE, MenuKit.TEXT)
-	var columns := Loadout.GRID_COLUMNS
-	var grid_width := columns * CELL + (columns - 1) * GAP
-	var grid_origin := origin + Vector2((PANEL_SIZE.x - grid_width) / 2.0, GRID_TOP)
-	for i: int in Loadout.GRID.size():
-		var cell := Rect2(
-			grid_origin + Vector2(i % columns, floori(float(i) / columns)) * (CELL + GAP),
-			Vector2(CELL, CELL)
-		)
-		_draw_cell(cell, _owned(Loadout.GRID[i]), i == _cursor)
+	_text("Itens", origin + Vector2(0.0, 32.0), Fonts.BIG, Fonts.BIG_SIZE, MenuKit.TEXT)
+	_draw_case(origin + Vector2((PANEL_SIZE.x - CASE.get_width()) / 2.0, CASE_TOP))
 	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
-	_text(label, origin + Vector2(0.0, NAME_BASE), Fonts.SMALL, Fonts.SMALL_SIZE, MenuKit.TEXT)
+	_text(label, origin + Vector2(0.0, NAME_BASE), Fonts.SMALL, Fonts.SMALL_SIZE, MenuKit.FOCUS)
 	_draw_slots(origin + Vector2(0.0, SLOTS_MIDDLE))
 	for i: int in lines.size():
 		var line: Array = lines[i]
@@ -216,27 +248,49 @@ func _combo_lines() -> Array[Array]:
 	return lines
 
 
-func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
-	# Casa lisa, sem o disco do botão: o disco fica só nos três botões de
-	# baixo, que repetem o HUD (moldura dupla pedida fora em 2026-12-09).
-	Frames.draw(_canvas, &"well" if id != Item.Id.NONE else &"well_empty", cell)
-	if id != Item.Id.NONE:
+## A caixa com o canto em corner: as divisões com item, o que há nelas, o cursor e as
+## letras dos botões por cima de tudo.
+func _draw_case(corner: Vector2) -> void:
+	_canvas.draw_texture(CASE_EMPTY, corner)
+	for i: int in Loadout.GRID.size():
+		var id := _owned(Loadout.GRID[i])
+		if id == Item.Id.NONE:
+			continue
+		var cell := _cell(i)
+		_canvas.draw_texture_rect_region(CASE, Rect2(corner + cell.position, cell.size), cell)
+		var center := corner + cell.get_center()
 		var shown := Item.shown(_player.tool_bits(), id)
-		ToolIcons.draw(_canvas, shown, cell.get_center(), Color.WHITE, ToolIcons.LARGE)
+		ToolIcons.draw(_canvas, shown, center + SHADOW_SHIFT, SHADOW, ToolIcons.LARGE)
+		var lift := _lift if i == _cursor else 0.0
+		ToolIcons.draw(_canvas, shown, center - Vector2(0.0, lift), Color.WHITE, ToolIcons.LARGE)
+	var chosen := _cell(_cursor)
+	Frames.draw(_canvas, &"focus", Rect2(corner + chosen.position, chosen.size).grow(2.0))
+	for i: int in Loadout.GRID.size():
+		var id := _owned(Loadout.GRID[i])
 		var action := Loadout.slot_of(id)
-		if not action.is_empty():
-			var corner := cell.position + Vector2(cell.size.x - 14.0, 16.0)
-			_canvas.draw_string(
-				Fonts.SMALL,
-				corner,
-				Loadout.SLOT_NAMES[action],
-				HORIZONTAL_ALIGNMENT_LEFT,
-				-1,
-				Fonts.SMALL_SIZE,
-				MenuKit.FOCUS
-			)
-	if focused:
-		Frames.draw(_canvas, &"focus", cell.grow(2.0))
+		if id != Item.Id.NONE and not action.is_empty():
+			_draw_tag(corner + _cell(i).position + Vector2(CELL, 0.0), Loadout.SLOT_NAMES[action])
+
+
+## A divisão i, contada linha por linha, dentro da caixa.
+static func _cell(i: int) -> Rect2:
+	var columns := Loadout.GRID_COLUMNS
+	var place := Vector2(i % columns, floori(float(i) / columns)) * (CELL + GAP)
+	return Rect2(place + Vector2(RAIL, RAIL), Vector2(CELL, CELL))
+
+
+func _draw_tag(center: Vector2, letter: String) -> void:
+	var corner := ArtTexture.snap(center - TAG.get_size() / 2.0)
+	_canvas.draw_texture(TAG, corner)
+	_canvas.draw_string(
+		Fonts.SMALL,
+		corner + Vector2(0.0, TAG.get_height() / 2.0 + 4.0),
+		letter,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		TAG.get_width(),
+		Fonts.SMALL_SIZE,
+		MenuKit.FOCUS
+	)
 
 
 ## Os três botões de item, com a letra e o item de cada um.

@@ -75,7 +75,9 @@ func on_floor(view: MapView) -> void:
 				ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
 			elif map.is_firm(cell):
 				var level := (map.height_level(cell) + 1) * LEVEL
-				ground.set_pixelv(cell, Color(level, 1.0 if decor.has_rug(cell) else force, 0.0))
+				ground.set_pixelv(
+					cell, Color(level, 1.0 if decor.ground.has_rug(cell) else force, 0.0)
+				)
 		if decor.furniture:
 			_add_still(view, decor)
 	_lie(map.area(), ImageTexture.create_from_image(ground), null)

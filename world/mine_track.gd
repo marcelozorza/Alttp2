@@ -112,7 +112,7 @@ func _lay(middle: Vector2i, way: Vector2i, to: int, end := -1) -> void:
 	for away: int in range(to, _half(way)):
 		var spot := _spot(middle, way, away)
 		var cell := Vector2i(spot.floor())
-		var from := Vector2i(RoomDecor.chance(cell, 11) % STRAIGHTS, 0 if way.x == 0 else 1)
+		var from := Vector2i(CellLot.chance(cell, 11) % STRAIGHTS, 0 if way.x == 0 else 1)
 		if end >= 0 and away == to:
 			from = Vector2i(end, ENDS_ROW)
 		_add(Rect2(from, Vector2.ONE), spot)

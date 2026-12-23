@@ -17,7 +17,7 @@ extends Node2D
 ## O buraco fica num nível de chão e liga só regiões do mesmo nível, como o
 ## chão comum (tools/check_chapter.py confere). Flutuando sobre um buraco
 ## entre dois chãos altos, o Giorgino segue no alto e desce no chão alto do
-## outro lado. O desenho é do MapView, pintado com o resto do mapa.
+## outro lado. O desenho é do RoomPainter, pintado com o resto da sala.
 ##
 ## O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: a
 ## corrente puxa para baixo. Quem flutua sobre ele cai do mesmo jeito, seja

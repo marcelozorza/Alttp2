@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material
+from ..sdf import Material, along
 from .common import arm, eyes, figure, fur, gait, inside, joint, leg, stripes
 
 TAU = math.tau
@@ -115,17 +115,75 @@ def cat(clip, t):
 # ------------------------------------------------------------------ cubo de gelo
 
 
-def _clear(local, _model, _part):
-    """Gelo translúcido: dois reflexos na diagonal e o miolo mais claro."""
+BUBBLES = ((-12.0, -8.6, 2.0), (-7.4, -11.0, 1.1), (-15.0, -4.6, 1.1), (13.0, -9.8, 1.1), (-3.0, -8.8, 1.1))
+CRACK = ((15.0, 12.0), (9.0, 6.5), (11.0, 2.5), (4.5, -3.0), (6.0, -6.0), (2.0, -10.0))
+
+
+def _bubbles(u, v, tone):
+    """Bolhas de ar presas no gelo: claras do lado da luz e fundas do outro."""
+    for x, y, r in BUBBLES:
+        lit = (v - y) - (u - x) > -0.6
+        tone = np.where(np.hypot(u - x, v - y) < r, tone + np.where(lit, 0.26, -0.12), tone)
+    return tone
+
+
+def _split(u, v):
+    """Quanto falta de cada ponto até a trinca."""
+    near = np.full(u.shape, 99.0)
+    for (ax, ay), (bx, by) in zip(CRACK, CRACK[1:]):
+        along_it = np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        near = np.minimum(near, np.hypot(u - ax - along_it * (bx - ax), v - ay - along_it * (by - ay)))
+    return near
+
+
+def block(half):
+    """Gelo de um bloco com esta metade: as quinas foscas, o miolo fundo, que clareia
+    embaixo, onde a luz se junta, bolhas, dois reflexos na frente e uma trinca atrás."""
+    wide, tall, deep = half
+
+    def paint(local, _model, _part):
+        x, y, z = local.T
+        aside = np.abs(x) / wide > np.abs(z) / deep
+        u = np.where(aside, -z * np.sign(x), x * np.where(z < 0, -1.0, 1.0))
+        edge = np.minimum(np.where(aside, deep, wide) - np.abs(u), tall - np.abs(y))
+        inner = edge > 4.4
+        low = np.clip(0.5 - y / tall * 0.5, 0, 1)
+        tone = np.where(inner, -0.15 + 0.26 * low**2, 0.06)
+        tone = np.where(inner & (edge < 5.6), tone - 0.08, tone)
+        tone = np.where(inner, _bubbles(u, y, tone), tone)
+        front = ~aside & (z > 0)
+        band = (x * 0.9 - y + 60.0) % 34.0
+        tone = np.where(front & ((band < 3.4) | ((band > 5.6) & (band < 7.0))), tone + 0.17, tone)
+        gap = np.where(front, 99.0, _split(u, y))
+        tone = np.where(gap < 0.7, 0.30, np.where(gap < 1.7, tone - 0.10, tone))
+        return {}, tone.astype(np.float32)
+
+    return Material("ice", shift=0.0, gloss=0.6, paint=paint, contrast=0.72)
+
+
+def _rills(local, _model, _part):
+    """Água que congelou escorrendo: sulcos de alto a baixo, mais fracos embaixo da cara,
+    e o pé mais claro."""
     x, y, z = local.T
-    band = (x * 0.9 - y + 60.0) % 34.0
-    shine = ((band < 3.4) | ((band > 5.6) & (band < 7.0))) & (z > 9.0)
-    return {}, np.where(shine, 0.15, 0.0).astype(np.float32)
+    around = np.arctan2(x, z)
+    wave = np.sin(around * 8.0 + np.sin(y * 0.34 + around * 2.0) * 0.9)
+    tone = np.where(wave > 0.72, 0.13, np.where(wave < -0.80, -0.10, 0.0))
+    tone = np.where((np.abs(around) < 1.1) & (y > -1.0), tone * 0.35, tone)
+    return {}, (tone + np.clip(-y * 0.016, -0.12, 0.16)).astype(np.float32)
 
 
-ICE = Material("ice", shift=0.17, gloss=0.6, paint=_clear, contrast=0.72)
-ICE_PLAIN = Material("ice", shift=0.10, gloss=0.4, contrast=0.9)
-ICE_SEAM = Material("ice", shift=-0.14)
+def _twist(local, _model, _part):
+    """Ponta torcida como uma broca."""
+    x, y, z = local.T
+    wave = np.sin(y * 1.02 - np.arctan2(x, z))
+    return {}, np.where(wave > 0.45, 0.13, np.where(wave < -0.45, -0.17, 0.0)).astype(np.float32)
+
+
+# Mais fundos do que parece certo na folha, porque as tochas da geleira os clareiam.
+ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
+ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
+ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
+SNOW = Material("frost", shift=0.16, contrast=0.9)
 CHEEK = [".ppp.", "ppppp", ".ppp."]
 FROWN = {
     "grumpy": [".kkkkk.", "kk...kk"],
@@ -142,6 +200,17 @@ def _frozen_face(m, mood, spread, z, cheek, turn=0.1, rise=0.05):
     for side in (-1, 1):
         m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"p": "#fbb4bd"}, (side * turn * 1.4, rise, 1), depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
+
+
+def _snow_cap(m, wide, top, deep):
+    """Neve em cima do bloco, que transborda em gomos."""
+    m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW, round=2.8)
+    for x, drop, r in ((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4)):
+        for way in (-1, 1):
+            m.ball((x * wide / 20.6 * way, top - drop, (deep - 2.4) * way), (r, 4.4, 3.8), SNOW, blend=2)
+    for z, drop in ((-7.0, 1.4), (4.6, 3.4)):
+        for way in (-1, 1):
+            m.ball((way * (wide - 2.4), top - drop, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
 
 
 def cube(clip, t):
@@ -176,10 +245,13 @@ def cube(clip, t):
     with m.push((0, 7.0 - drop + bounce * 1.6, 0), (lean, 0, roll)):
         height = 15.6 * squash
         wide = 20.6 / math.sqrt(squash)
-        m.box((0, height, 0), (wide, height, 15.4), ICE, round=6.4)
+        m.box((0, height, 0), (wide, height, 15.4), block((wide, height, 15.4)), round=5.4)
+        _snow_cap(m, wide, height * 2.0, 15.4)
         for hand, side in zip(hands, (-1, 1)):
-            m.limb((side * (wide - 1.6), height - 1.0, 1.0), (hand[0], height + hand[1], hand[2]), 4.0, 4.6, ICE_PLAIN, blend=2)
-        with m.push((0, height + 5.0, 0)):
+            palm = (hand[0], height + hand[1], hand[2])
+            m.limb((side * (wide - 1.6), height - 1.0, 1.0), palm, 4.0, 4.0, ICE_PLAIN, blend=2)
+            m.ball(palm, 4.9, SNOW)
+        with m.push((0, height + 3.6, 0)):
             _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0))
     m.pop()
     return m
@@ -221,16 +293,20 @@ def icicle(clip, t):
         if clip == "lunge":
             for side in (-1, 1):
                 m.limb((side * 7.0, 2.0, 0), (side * 8.6, -9.0 + wave * side * 2, -2.0), 4.6, 4.0, ICE_PLAIN, blend=2)
-        m.ball((0, 11.0, 0), (16.0, 13.0, 13.6), ICE_PLAIN)
-        m.limb((0, 14.0, 0), (0, 30.0 * stretch, -0.6), 13.8, 8.6, ICE_PLAIN, blend=6)
+        m.ball((0, 11.0, 0), (16.0, 13.0, 13.6), ICE_DROP)
+        m.limb((0, 14.0, 0), (0, 30.0 * stretch, -0.6), 13.8, 8.6, ICE_DROP, blend=6)
+        # A gola de neve, em gomos, no pé da ponta.
         neck = np.array([0, 32.0 * stretch, -0.6])
-        m.ring(tuple(neck), 8.0, 1.3, ICE_SEAM, rot=(6, 0, 6))
+        for i in range(8):
+            around = math.tau * i / 8 + 0.3
+            m.ball(neck + np.array([math.sin(around) * 7.6, (i % 2) * 1.2 - 2.2, math.cos(around) * 7.4]), (4.2, 3.4, 4.0), SNOW, blend=2)
         tip = neck + np.array([curl * 5.0, 10.0 * stretch, -0.4])
-        m.limb(neck, tip, 8.4, 5.0, ICE_PLAIN, blend=2)
+        m.limb(neck, tip, 8.0, 5.0, ICE_HORN, blend=2)
         end = tip + np.array([curl * 9.0, 4.0 + (1 - min(1.0, curl)) * 14.0 * stretch - curl * 4.0, 0])
-        m.limb(tip, end, 5.0, 0.8, ICE_PLAIN, blend=3)
+        m.limb(tip, end, 5.0, 0.8, ICE_HORN, blend=3)
         for hand, side in zip(hands, (-1, 1)):
-            m.limb((side * 13.0, 14.0, 1.0), hand, 3.9, 4.0, ICE_PLAIN, blend=2)
+            m.limb((side * 13.0, 14.0, 1.0), hand, 3.9, 3.8, ICE_PLAIN, blend=2)
+            m.ball(hand, 4.5, SNOW)
         # No bote o corpo deita, e a cara passa para o lado de cima.
         with m.push((0, 20.6, 0), (180.0 if up else 0.0, 0, 0)):
             _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), 0.3, -0.7 if up else 0.05)
@@ -551,51 +627,90 @@ def armadillo(clip, t):
 # ------------------------------------------------------------------ bolha de lava
 
 
-def _embers(local, _model, _part):
-    """Casca escura com a lava acesa nas rachaduras."""
+def _molten(local, _model, _part):
+    """Lava com veios mais claros, que clareia para baixo, onde está mais quente."""
     x, y, z = local.T
-    a = np.arctan2(x, z)
-    crack = np.abs(np.sin(a * 2.5 + np.sin(y * 0.5) * 1.1) + np.sin(y * 0.34 + a) * 0.7) < 0.13
-    crack &= (np.abs(a) > 0.85) | (y < -5.0)
-    return {"fire": crack}, np.where(crack, 0.30, 0.0).astype(np.float32)
+    vein = np.sin(x * 0.42 + np.sin(y * 0.55 + z * 0.3) * 1.6) + np.sin(z * 0.38 - y * 0.3)
+    return {}, (np.clip(-y * 0.022, -0.16, 0.22) + np.where(vein > 0.9, 0.13, np.where(vein < -1.1, -0.12, 0.0))).astype(np.float32)
 
 
-CRUST = Material("red", shift=-0.32, gloss=0.2, paint=_embers)
-CRUST_PLAIN = Material("red", shift=-0.32)
+MAGMA = Material("fire", shift=0.10, contrast=0.55, paint=_molten)
+SPILL = Material("fire", shift=0.24, contrast=0.5)
+# Mais escura do que parece certo na folha: o fogo dela mesma a clareia no jogo.
+BASALT = Material("keep_wall", shift=-0.17, contrast=1.15)
 FLAMES = [Material("fire", glow=g) for g in (0.42, 0.62, 0.86)]
-LAVA_EYES = {"angry_l": ["ko....", "oyyo..", "oyyyo.", "oyyyo.", ".oyyo.", "..oo.."], "angry_r": ["....ok", "..oyyo", ".oyyyo", ".oyyyo", ".oyyo.", "..oo.."]}
+LAVA_EYES = {"angry_l": ["yy....", "yyyy..", ".yyyyy", ".yyyy.", "..yy.."], "angry_r": ["....yy", "..yyyy", "yyyyy.", ".yyyy.", "..yy.."]}
+# As placas da casca: giro em volta do corpo, altura e tamanho. A da frente é a máscara.
+SLABS = (
+    (58, 34, 5.6), (-58, 34, 5.8), (104, 14, 5.2), (-104, 14, 5.4), (148, 30, 5.8), (-148, 30, 5.6), (180, 2, 5.4),
+    (90, 54, 4.6), (-90, 54, 4.6), (180, 56, 4.8), (140, -14, 4.4), (-140, -14, 4.4), (66, -8, 3.8), (-66, -8, 3.8),
+)
 
 
 def lava(clip, t):
-    """Bolha de casca vermelha escura, de olhos acesos e chama na cabeça."""
+    """Bolha de lava derretida, com placas de pedra boiando em volta dela, máscara de
+    olhos acesos, boca aberta e fogo saindo do alto."""
     turn = t * TAU
-    wave = math.sin(turn)
-    m = figure(1.0)
-    (lz, ll), (rz, rl), _bounce, sway = gait(t, 5.0, 3.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    squash, lean = 1.0 + wave * 0.04, 0.0
+    m = figure(1.1)
+    squash, lean, loose = 1.0 + math.sin(turn) * 0.04, 0.0, 0.0
     if clip == "walk":
-        squash, lean = 1.0 + math.sin(turn * 2) * 0.07, 6.0
+        squash, lean = 1.0 + math.sin(turn * 2) * 0.07, 7.0
     elif clip == "hit":
-        squash, lean = 0.84, -16.0
+        squash, lean, loose = 0.86, -14.0, 2.6
     wide = 1.0 / math.sqrt(squash)
-    for side, z, up in ((-1, lz, ll), (1, rz, rl)):
-        m.ball((side * 7.4, 3.0 + up, z + 2.0), (4.8, 3.2, 5.8), CRUST_PLAIN)
-    with m.push((0, 3.0, 0), (lean, 0, sway * 4.0)):
-        m.ball((0, 12.0 * squash, 0), (16.4 * wide, 13.4 * squash, 14.4 * wide), CRUST)
-        # Cratera na cabeça, de onde sai o fogo.
-        top = 23.4 * squash
-        m.ring((0, top, -0.6), 5.6, 2.0, CRUST_PLAIN, blend=2)
-        for i, (x, z, h) in enumerate(((0, -1, 17), (-3.6, 0, 11), (3.8, -1, 12.6))):
-            flick = math.sin(turn + i * 1.9) * 2.4 - lean * 0.10
-            high = top + h * (0.88 + 0.12 * math.sin(turn * 2 + i))
-            middle = (x * 1.1 + flick * 0.4, (top + high) / 2, z)
-            m.limb((x, top - 1.0, z), middle, 4.6 - abs(x) * 0.3, 3.2, FLAMES[i % 2], blend=1.5)
-            m.limb(middle, (x * 0.8 + flick * 1.3, high, z - 1), 3.2, 0.7, FLAMES[i % 2], blend=1.5)
-        m.limb((0, top - 1.0, 3.4), (math.sin(turn + 1) * 1.2, top + 7.6, 3.0), 2.8, 0.8, FLAMES[2])
+    size = np.array([15.4 * wide, 13.0 * squash, 13.8 * wide])
+    # A barra derretida escorre em gomos, que avançam um de cada vez.
+    m.ball((0, 1.6, -1), (17.6 * wide, 3.4, 15.0 * wide), SPILL)
+    for i in range(7):
+        a = math.radians(-90 + i * 60)
+        push = 1.0 + 0.10 * math.sin(turn + i * 2.1)
+        m.ball((math.cos(a) * 14.2 * push, 1.9, math.sin(a) * 11.6 * push), (4.8, 2.7, 4.4), SPILL, blend=2)
+    with m.push((0, 1.6, 0), (lean, 0, math.sin(turn) * 3.0 if clip == "walk" else 0)):
+        middle = np.array([0, 12.6 * squash, 0])
+        m.ball(middle, size, MAGMA, blend=3)
+        for i, (around, height, big) in enumerate(SLABS):
+            a, e = math.radians(around), math.radians(height)
+            way = np.array([math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)])
+            drift = 0.5 * math.sin(turn + i * 2.4) + loose
+            with m.push(middle + way * (size + drift), along(way / size)):
+                m.stone((0, 0, 0), (big, 2.5, big * 0.86), BASALT, rot=(0, 47 * i, 0))
+        # A máscara, com o cenho no meio, e os dentes de pedra em volta da boca.
+        with m.push(middle + np.array([0, 3.4 * squash, size[2] - 1.6 + loose * 0.5]), (-10, 0, 0)):
+            for side in (-1, 1):
+                m.box((side * 5.2, 0.4, -1.0), (5.4, 3.9, 2.0), BASALT, rot=(0, side * 24, side * 14), round=1.0)
+            m.box((0, 2.0, 0.2), (2.6, 3.4, 2.0), BASALT, round=0.9)
+        jaw = 1.0 + 0.5 * math.sin(turn) if clip != "hit" else 2.6
+        mouth = middle + np.array([0, -4.8 * squash, size[2] - 1.2])
+        m.ball(mouth, (6.4, 2.0 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
+        for x, tall, up in ((-4.4, 2.6, 1), (0, 2.2, 1), (4.4, 2.6, 1), (-2.4, 2.2, -1), (2.4, 2.2, -1)):
+            root = mouth + np.array([x, up * (2.6 + jaw * 0.5), 0.9])
+            m.limb(root, root - np.array([0, up * tall, -0.5]), 1.5, 0.5, BASALT)
+        # A cratera, de onde sai o fogo.
+        top = middle[1] + size[1] - 1.4
+        for i in range(6):
+            a = math.tau * i / 6 + 0.4
+            m.stone((math.cos(a) * 6.0, top + 0.6, -1.0 + math.sin(a) * 5.4), (2.7, 2.7, 2.5), BASALT, rot=(20 * math.sin(a), 61 * i, 0))
+        # Línguas escuras nas quinas, claras nos lados e a comprida no meio, para o fogo ter
+        # as três cores de qualquer ângulo.
+        blow = -lean * 0.22
+        for i in range(9):
+            a = math.tau * (i - 1) / 8
+            flick = math.sin(turn + i * 1.9)
+            if i == 0:
+                far, tall, fat, tone = 0.0, 17.0, 4.2, 1
+            elif i % 2:
+                far, tall, fat, tone = 4.4, 6.0, 2.2, 2
+            else:
+                far, tall, fat, tone = 4.0, 11.4, 2.9, 0
+            x, z = math.cos(a) * far, math.sin(a) * far * 0.8 - 1.2
+            high = tall * (0.88 + 0.12 * math.sin(turn * 2 + i * 1.3))
+            waist = (x * 1.05 + flick * 0.6, top + high * 0.46, z + blow * 0.4)
+            m.limb((x, top - 1.0, z), waist, fat, fat * 0.78, FLAMES[tone], blend=0.8)
+            m.limb(waist, (x * 0.6 + flick * 2.0, top + high, z * 0.7 + blow), fat * 0.78, 0.5, FLAMES[tone], blend=0.8)
         if clip == "hit":
-            eyes(m, 6.0, 13.0 * squash, 13.6 * wide, "hurt", {"k": "#fff5b4"}, spread=0.25)
+            eyes(m, 5.4, middle[1] + 3.6 * squash, size[2] + 1.0, "hurt", {"k": "#fff5b4"}, spread=0.25)
         else:
             for side, name in ((-1, "angry_l"), (1, "angry_r")):
-                m.stamp((side * 6.0, 13.0 * squash, 13.4 * wide), LAVA_EYES[name], {"y": "#fff5b4", "o": "#ff942a", "k": "#360f28"}, (side * 0.25, 0.05, 1), depth=7)
+                m.stamp((side * 5.0, middle[1] + 3.4 * squash, size[2] + 0.6), LAVA_EYES[name], {"y": "#fff5b4"}, (side * 0.25, 0.05, 1), depth=7)
     m.pop()
     return m
