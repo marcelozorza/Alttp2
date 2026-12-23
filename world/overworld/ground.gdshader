@@ -10,6 +10,8 @@ shader_type canvas_item;
 // A cor que a água esconde é o que ela reflete da margem de cima, e o preto é
 // céu. O reflexo treme linha a linha e some onde a água clareia.
 
+#include "res://util/noise.gdshaderinc"
+
 uniform sampler2D ramp : filter_nearest;
 // Tick do jogo, para a água parar com ele.
 uniform float ticks = 0.0;
@@ -18,23 +20,6 @@ const float TONES = 7.0;
 // Quanto do reflexo aparece e a cor que a água dá a ele.
 const float MIRROR = 0.55;
 const vec3 MIRROR_TINT = vec3(0.50, 0.74, 0.92);
-
-float hash(vec2 p) {
-	p = fract(p * vec2(0.1031, 0.1030));
-	p += dot(p, p.yx + 33.33);
-	return fract((p.x + p.y) * p.x);
-}
-
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
-		mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x),
-		f.y
-	);
-}
 
 vec3 tone_color(float tone) {
 	return texture(ramp, vec2((clamp(tone, 0.0, TONES - 1.0) + 0.5) / TONES, 0.5)).rgb;
