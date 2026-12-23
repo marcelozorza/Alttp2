@@ -16,8 +16,7 @@ const SPIN_TIME := 1.0
 const FAST := 1.5
 const SLOW := 0.35
 
-var _blow_ticks := 0
-var _last_blow_tick := -1000
+var _wind := SteadyWind.new(SPIN_TIME)
 ## Onde a volta está, em ticks da sequência.
 var _turn := 0.0
 
@@ -27,25 +26,18 @@ func _ready() -> void:
 	add_child(BoxShape.standing(SIZE))
 
 
-## Sopro da ventarola, uma vez por tick. Conta só o sopro seguido.
+## Sopro da ventarola, a cada tick.
 func blow(_direction: Vector2) -> void:
-	if _last_blow_tick == Clock.tick:
-		return
-	if Clock.tick - _last_blow_tick > 1:
-		_blow_ticks = 0
-	_last_blow_tick = Clock.tick
-	_blow_ticks += 1
-	if not held and _blow_ticks >= GameMath.ticks(SPIN_TIME):
+	if _wind.feel() and not held:
 		hold()
 		Sfx.play(&"switch_press")
 		changed.emit()
 
 
 func _physics_process(_delta: float) -> void:
-	var blown := Clock.tick - _last_blow_tick <= 1
-	if not held and not blown:
+	if not held and not _wind.is_blowing():
 		return
-	_turn += FAST if blown else SLOW
+	_turn += FAST if _wind.is_blowing() else SLOW
 	queue_redraw()
 
 
