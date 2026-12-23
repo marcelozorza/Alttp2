@@ -548,6 +548,20 @@ func _check_continue() -> void:
 	)
 
 
+## Entre duas placas vizinhas só um texto aparece, o da que ele pisou primeiro.
+## Ao sair dela, vem o da outra.
+func _check_neighbor_plates(first: MessagePlate, second: MessagePlate, player: Player) -> void:
+	player.global_position = first.global_position
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	player.global_position = (first.global_position + second.global_position) / 2.0
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	var between: Array = [first.get("_shown"), second.get("_shown")]
+	player.global_position = second.global_position
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	var after: Array = [first.get("_shown"), second.get("_shown")]
+	print("TESTE: entre duas placas %s, na segunda %s" % [between, after])
+
+
 ## A dungeon de teste a partir do mundo: o jogo novo começa na clareira do
 ## sul, com as placas de mensagem no chão, a entrada 0 leva à dungeon de teste
 ## como treino (sem as ferramentas nem a vida do jogo), a placa de mensagem
@@ -574,6 +588,7 @@ func _check_practice() -> void:
 			]
 		)
 	)
+	await _check_neighbor_plates(world_plates[0], world_plates[1], player)
 	await _walk_into(_entrance(0), player)
 	await _frames(20)
 	var chapter: Node = get_tree().current_scene
