@@ -200,7 +200,7 @@ O jogo é medido em 640x360 pixels e desenhado em 960x540, então cada casa do m
 - `models/` tem os personagens, inimigos, chefes, objetos e árvores, feitos de volumes simples. `sdf.py` ilumina o modelo, põe o contorno e reduz aos tons da paleta.
 - `sprites/` diz que quadros cada desenho tem, com o tamanho e o tempo de cada animação.
 - `themes.py` faz o chão e as paredes de cada dungeon, e `world/`, o mundo de chegada.
-- `interface.py`, `title.py`, `font.py` e `app_icon.py` fazem os painéis, a tela de título, a fonte e o ícone do programa.
+- `interface.py`, `title.py`, `font.py` e `app_icon.py` fazem os painéis, a tela de título, a fonte, o ícone do programa e a imagem que aparece enquanto ele abre.
 
 Para mudar um desenho, edite o script e rode, na pasta do projeto:
 

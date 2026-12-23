@@ -122,6 +122,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	process_priority = Stage.AFTER_CAMERA
 	z_as_relative = false
 	z_index = LAYER
 	_shown = ambient

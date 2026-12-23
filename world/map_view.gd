@@ -63,7 +63,7 @@ var decors: Array[RoomDecor] = []
 var _lively: Array[Array] = []
 ## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
 var _waiting: Array[Array] = []
-## A parte do mundo que estava na tela no último tick.
+## A parte do mundo que estava na tela no último quadro.
 var _seen := Rect2()
 ## As colunas soltas de todas as salas.
 var _pillars: Array[Pillar] = []
@@ -128,6 +128,7 @@ class GlowCanvas:
 
 func _init() -> void:
 	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	process_priority = Stage.AFTER_CAMERA
 
 
 func _process(_delta: float) -> void:
@@ -136,16 +137,16 @@ func _process(_delta: float) -> void:
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
-	if _waiting:
-		_unveil(Stage.view_of(self))
-
-
-func _physics_process(_delta: float) -> void:
 	var view := Stage.view_of(self)
+	if _waiting:
+		_unveil(view)
 	if view != _seen:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
+
+
+func _physics_process(_delta: float) -> void:
 	if _pillars and Clock.tick % LOOK_TICKS == 0:
 		_make_way()
 
@@ -284,6 +285,11 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 			_paint_pit(canvas, look, cell)
 		elif map.is_firm(cell):
 			_paint_floor(canvas, look, cell)
+	# Quando a tela treme, ela mostra um pouco do que está em volta da sala. Onde
+	# não há outra, a parede continua por mais uma casa.
+	for cell: Vector2i in ChapterMap.cells_in(decor.area.grow(1)):
+		if map.tile(cell) == " ":
+			_paint_cap(canvas, look.atlas, cell)
 	for one: Array in decor.emblems:
 		var place := one[1] as Rect2
 		var from := Vector2(TileAtlas.EMBLEMS[one[0]]) * TileAtlas.TILE
@@ -416,8 +422,7 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
 			TileAtlas.stamp(canvas, atlas, detail, cell)
 	else:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
-		_paint_gloom(canvas, atlas, cell)
+		_paint_cap(canvas, atlas, cell)
 	var north := map.is_inside(cell + Vector2i.UP)
 	var east := map.is_inside(cell + Vector2i.RIGHT)
 	var west := map.is_inside(cell + Vector2i.LEFT)
@@ -439,6 +444,12 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 		for side: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1)]:
 			if west if side.x < 0 else east:
 				TileAtlas.stamp_quarter(canvas, atlas, TileAtlas.POST, cell, side)
+
+
+## O topo da parede.
+func _paint_cap(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+	TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
+	_paint_gloom(canvas, atlas, cell)
 
 
 ## O pedaço da parede do tema que aparece na face desta casa.

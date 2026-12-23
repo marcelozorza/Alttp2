@@ -12,9 +12,10 @@ extends PlayTest
 ## cai sem luta, para passar por tudo em pouco tempo.
 ##
 ## O erro de script ou do motor aparece no registro, e tools/run_smoke_test.sh
-## acusa. Aqui se confere, a cada lugar, que nada ficou esquecido fora da árvore
-## e que o Giorgino não parou dentro de uma parede. A mesma semente repete o
-## mesmo jogo. Não muda nada no projeto.
+## acusa. Aqui se confere, a cada lugar, que nada ficou esquecido fora da árvore,
+## que o Giorgino não parou dentro de uma parede e que a luz acompanhou a câmera
+## em todos os quadros. A mesma semente repete o mesmo jogo. Não muda nada no
+## projeto.
 
 ## O número do mundo na lista de lugares. Os outros são os das dungeons.
 const WORLD := 99
@@ -52,6 +53,15 @@ var _held := {}
 var _away := 0
 var _walled := 0
 var _longest_walled := 0
+## Quadros em que a luz não estava onde a câmera estava.
+var _unlit := 0
+
+
+func _physics_process(_delta: float) -> void:
+	var light := Lighting.current
+	if light and light._view.has_area():
+		var corner := Stage.view_of(light).position
+		_unlit += int(not light._view.position.is_equal_approx(corner))
 
 
 func _run() -> void:
@@ -83,6 +93,7 @@ func _option(option: String, fallback: int) -> int:
 func _visit(place: int, ticks: int) -> void:
 	await _enter(place)
 	_longest_walled = 0
+	_unlit = 0
 	var last := Engine.get_physics_frames() + ticks
 	while Engine.get_physics_frames() < last:
 		await _step(place)
@@ -93,6 +104,7 @@ func _visit(place: int, ticks: int) -> void:
 	_expect("%s, nada esquecido fora da árvore (%d nós)" % [label, orphans], orphans == 0)
 	var free := _longest_walled < WALLED
 	_expect("%s, nunca preso na parede (%d passos)" % [label, _longest_walled], free)
+	_expect("%s, a luz junto com a câmera (%d quadros fora)" % [label, _unlit], _unlit == 0)
 
 
 func _enter(place: int) -> void:
