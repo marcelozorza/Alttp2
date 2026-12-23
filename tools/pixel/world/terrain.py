@@ -13,15 +13,13 @@ Onde há água, a transparência da imagem leva a profundidade para o shader
 import numpy as np
 from scipy import ndimage
 
-from .. import palette
-from ..ground import Rng, edge_distance, fbm, noise, slabs, voronoi
+from ..ground import Rng, edge_distance, fbm, noise, voronoi
 from ..sdf import move
 from . import layout as L
-from . import scenery
+from . import paving, scenery
+from .canvas import BLADES, NAMES, SHAPE, Terrain, disc, pebbles, tufts_on_edge
 
 T = L.T
-SHAPE = (L.HEIGHT * T, L.WIDTH * T)
-NAMES = list(palette.RAMPS)
 WATER_DEPTHS = 31
 
 
@@ -72,86 +70,11 @@ def ragged(seed, low, high, width=2):
     return np.repeat(columns, width)[: SHAPE[1]]
 
 
-class Terrain:
-    def __init__(self):
-        self.ramp = np.zeros(SHAPE, np.int16)
-        self.tone = np.zeros(SHAPE, np.int16)
-        self.alpha = np.full(SHAPE, 255, np.uint8)
-
-    def fill(self, mask, ramp, tone):
-        self.ramp[mask] = NAMES.index(ramp)
-        self.tone[mask] = tone[mask] if isinstance(tone, np.ndarray) else tone
-
-    def shade(self, mask, by=1):
-        """Escurece por tons, sem descer do primeiro."""
-        self.tone[mask] = np.maximum(self.tone[mask] - by, 0)
-
-    def light(self, mask, by=1):
-        tops = np.array([len(palette.RAMPS[n]) - 1 for n in NAMES])
-        self.tone[mask] = np.minimum(self.tone[mask] + by, tops[self.ramp[mask]])
-
-    def dot(self, y, x, rows, ramps):
-        """Carimbo com o pé em (y, x). ramps dá rampa e tom de cada letra."""
-        top, left = y - len(rows) + 1, x - len(rows[0]) // 2
-        for a, row in enumerate(rows):
-            for b, char in enumerate(row):
-                if char in " .":
-                    continue
-                py, px = top + a, left + b
-                if 0 <= py < SHAPE[0] and 0 <= px < SHAPE[1]:
-                    name, tone = ramps[char]
-                    if name is None:
-                        self.tone[py, px] = max(0, self.tone[py, px] + tone)
-                    else:
-                        self.ramp[py, px] = NAMES.index(name)
-                        self.tone[py, px] = tone
-
-    def stamp(self, image, top, left, ramps):
-        """Carimba um desenho pronto, pintado só com as rampas dadas, e devolve
-        onde ele ficou."""
-        known = {rgb: (NAMES.index(name), tone) for name in ramps for tone, rgb in enumerate(palette.ramp(name))}
-        known[palette.rgb(palette.INK)] = (NAMES.index(ramps[0]), 0)
-        mask = np.zeros(SHAPE, bool)
-        for y, x in np.argwhere(image[..., 3]):
-            at = top + y, left + x
-            self.ramp[at], self.tone[at] = known[tuple(int(v) for v in image[y, x, :3])]
-            mask[at] = True
-        self.alpha[mask] = 255
-        return mask
-
-    def image(self):
-        steps = max(len(r) for r in palette.RAMPS.values())
-        table = np.zeros((len(NAMES), steps, 3), np.uint8)
-        for i, name in enumerate(NAMES):
-            colors = palette.ramp(name)
-            for j in range(steps):
-                table[i, j] = colors[min(j, len(colors) - 1)]
-        out = np.zeros(SHAPE + (4,), np.uint8)
-        out[..., :3] = table[self.ramp, np.clip(self.tone, 0, steps - 1)]
-        out[..., 3] = self.alpha
-        return out
-
-
-BLADES = [
-    ["a..a", ".aa.", ".bb."],
-    ["..a", "a.a", "aba", ".b."],
-    ["a...a", ".a.a.", ".aba.", "..b.."],
-    ["a.", "ab", ".b"],
-    [".a.", "aab", ".b."],
-]
 FLOWERS = [
     [".w.", "wyw", ".w.", ".g."],
     ["w.w", ".y.", "w.w", ".g."],
     ["ww", "ww", "g."],
 ]
-PEBBLES = [
-    [".ll.", "lmmd", ".dd."],
-    ["ll", "md"],
-    [".lll.", "lmmmd", "mmmdd", ".ddd."],
-    ["lm", "dd"],
-]
-
-
 def _grass(t, land):
     """Relva: manchas claras e escuras de borda recortada, tufos e flores."""
     drift = blotches(11, 74, 3)
@@ -186,25 +109,8 @@ def _flowers(t, allowed):
         if beds[y, x] < 0.74 or not allowed[y, x] or not allowed[y, x - 4] or not allowed[y, x + 4]:
             continue
         kind = kinds[int(kind_map[y, x] * 3.99)]
-        t.shade(_disc(y + 1, x, 3, 2), 1)
+        t.shade(disc(y + 1, x, 3, 2), 1)
         t.dot(y, x, FLOWERS[rng.randint(len(FLOWERS))], kind)
-
-
-def _disc(y, x, rx, ry):
-    """Fatia de linhas e colunas de uma elipse, como índice."""
-    top, left = max(0, int(y - ry)), max(0, int(x - rx))
-    bottom, right = min(SHAPE[0], int(y + ry) + 1), min(SHAPE[1], int(x + rx) + 1)
-    j, i = np.mgrid[top : max(top, bottom), left : max(left, right)]
-    inside = ((i - x) / max(rx, 0.5)) ** 2 + ((j - y) / max(ry, 0.5)) ** 2 <= 1.0
-    return j[inside], i[inside]
-
-
-def _pebbles(t, mask, count, seed, ramp, top=5):
-    rng = Rng(seed)
-    ys, xs = np.nonzero(mask)
-    for k in rng.randint(0, len(ys), count):
-        colors = {"l": (ramp, top), "m": (ramp, top - 1), "d": (ramp, top - 3)}
-        t.dot(ys[k], xs[k], PEBBLES[rng.randint(len(PEBBLES))], colors)
 
 
 def _path(t, path, snow):
@@ -227,19 +133,7 @@ def _path(t, path, snow):
     for step in range(1, 9):
         above |= ~move(path, step) & path & (step <= lip)[None, :]
     t.shade(above, 1)
-    _pebbles(t, path & (away > 6) & ~iced, 430, 53, "dirt", 6)
-
-
-def _tufts_on_edge(t, soft, ground, seed, ramp="grass", tone=4):
-    """Folhas da relva por cima da borda de outro chão."""
-    rng = Rng(seed)
-    rim = soft & (ndimage.distance_transform_edt(soft) < 2.5) & ndimage.binary_dilation(ground, iterations=3)
-    ys, xs = np.nonzero(rim)
-    if not len(ys):
-        return
-    for k in rng.randint(0, len(ys), len(ys) // 9):
-        rows = BLADES[rng.randint(len(BLADES))]
-        t.dot(ys[k] + 2, xs[k], rows, {"a": (ramp, tone + rng.randint(0, 2)), "b": (ramp, tone - 2)})
+    pebbles(t, path & (away > 6) & ~iced, 430, 53, "dirt", 6)
 
 
 def _snow(t, snow):
@@ -256,28 +150,6 @@ def _snow(t, snow):
     ys, xs = np.nonzero(snow)
     for k in rng.randint(0, len(ys), 240):
         t.dot(ys[k], xs[k], ["aa.a"] if rng.rand() < 0.5 else ["a.", ".a"], {"a": ("ice", 3)})
-
-
-def _plates(t, mask, ramp, seed, chance=0.62, unit=24, low=3):
-    """Lajes gastas, com relva nas juntas e lajes faltando."""
-    labels = slabs((SHAPE[0] // 96 * 96, SHAPE[1] // 96 * 96), seed, unit, 0.35)
-    rng = Rng(seed + 1)
-    keep = rng.rand(labels.max() + 1) < chance
-    shift = rng.randint(0, 3, labels.max() + 1)
-    away = edge_distance(labels, 4)
-    whole = np.zeros(SHAPE, bool)
-    h, w = labels.shape
-    # Só a laje inteira: a que passa da mancha fica de fora.
-    crossing = np.unique(labels[~mask[:h, :w]])
-    keep[crossing] = False
-    whole[:h, :w] = keep[labels] & (away >= 1)
-    tone = np.zeros(SHAPE, np.int16)
-    tone[:h, :w] = low + shift[labels]
-    tone[blotches(seed + 2, 16) < 0.2] -= 1
-    t.fill(whole, ramp, tone)
-    t.light(whole & (~move(whole, 1) | ~move(whole, 0, 1)), 1)
-    t.shade(whole & (~move(whole, -1) | ~move(whole, 0, -1)), 2)
-    t.shade(~whole & mask & (move(whole, 2) | move(whole, 1, 1)), 1)
 
 
 def _water(t, water):
@@ -347,8 +219,8 @@ def _cliff(t):
     t.shade(below, 1)
     t.shade((y >= foot) & (y < foot + 4), 1)
     ring = (y >= foot - 2) & (y < foot + 7)
-    _pebbles(t, ring & np.ones(SHAPE, bool), 150, 149, "mine_wall", 5)
-    _tufts_on_edge(t, y >= foot, face, 151, tone=3)
+    pebbles(t, ring & np.ones(SHAPE, bool), 150, 149, "mine_wall", 5)
+    tufts_on_edge(t, y >= foot, face, 151, tone=3)
     return face, head
 
 
@@ -521,23 +393,23 @@ def build():
     sand = ellipses(L.SAND, 59)
     _grass(t, everywhere)
     _path(t, path, snow)
-    _tufts_on_edge(t, ~path & ~snow, path, 73)
+    tufts_on_edge(t, ~path & ~snow, path, 73)
     ground = np.zeros(SHAPE, np.int16)
     grit = fbm(SHAPE, (40, 60), 97, 3)
     ground[:] = np.where(grit > 0.55, 3, 2)
     t.fill(ash & ~path, "keep_floor", ground)
     t.fill(ash & path, "keep_floor", ground + 1)
     t.shade(ash & ~move(ash, -2), 1)
-    _plates(t, ash, "keep_floor", 163, 0.5, 24, 3)
+    paving.lay(t, ash, "keep_floor", 504, missing=0.45)
     t.fill(sand & ~path, "tan", np.where(grit > 0.5, 4, 3).astype(np.int16))
-    _plates(t, sand, "tan", 167, 0.55, 24, 3)
+    paving.lay(t, sand, "tan", 602, missing=0.45)
     _snow(t, snow & ~path)
     plaza = ellipses([(20.8, 8.5, 3.6, 2.4)], 173, 0.15)
-    _plates(t, plaza, "stone_floor", 179, 0.92, 24, 3)
+    paving.lay(t, plaza, "stone_floor", 201)
     door = ellipses([(6.0, 4.6, 2.7, 2.0)], 181, 0.2)
-    _plates(t, door, "castle_floor", 191, 0.9, 24, 3)
+    paving.lay(t, door, "castle_floor", 191)
     marble = ellipses([(36.0, 10.3, 2.6, 1.6)], 193, 0.15)
-    _plates(t, marble, "sky_floor", 197, 0.85, 24, 4)
+    paving.lay(t, marble, "sky_floor", 404)
     wet = _water(t, water)
     clear = ~(path | water | snow | ash | sand | plaza | door | marble)
     inner = ndimage.distance_transform_edt(clear) > 7

@@ -71,11 +71,12 @@ def jet(t, born=1.0, gone=0.0):
     return image
 
 
-def comet(t, size, radius, white=False):
-    """Bola de fogo com o miolo no centro do quadro e a cauda em línguas."""
+def comet(t, size, radius, white=False, tail=1.0):
+    """Bola de fogo com o miolo no centro do quadro e a cauda em línguas. tail é o
+    quanto da cauda já saiu."""
     x, y = fx.grid(size, size)
     back, side = size / 2 + radius * 0.35 - x, y - size / 2
-    u = np.clip(back / (radius * 3.3), 0, 1.4)
+    u = np.clip(back / (radius * 3.3 * tail), 0, 1.4)
     fine = 10 / radius
     along, across = back * 2.4 * fine - t * FIELD[1], side * 3.0 * fine
     bent = _flow(FINE, along, across + 17)
@@ -85,11 +86,15 @@ def comet(t, size, radius, white=False):
     heat = 1.12 - v**1.8 * 0.86 - u * 0.90 + _flow(LICK, along + bent * 18, across + 40) * (0.15 + 2.3 * u)
     heat -= fx.ease(u, 0.80, 1.20) * 1.6
     heat[v > 1.35] = -1
+    if tail < 1:
+        heat = np.maximum(heat, 1.12 - (np.hypot(side, back) / radius) ** 1.8 * 0.86)
     image = fx.levels(heat, "fire", (0.10, 0.22, 0.42, 0.64, 0.90), (1, 2, 3, 4, 5))
     if white:
         image[heat > 1.02] = (*palette.rgb(palette.WHITE), 255)
     for a, b, _c, _d in fx.scatter(6, 31):
         age = (t + a) % 1.0
+        if age > tail:
+            continue
         top = size / 2 + (b - 0.5) * 2 * radius * (0.7 + 0.6 * age)
         _spark(image, size / 2 - radius * (0.6 + 2.8 * age), top, 2 if age < 0.6 else 1, 4 if age < 0.5 else 3)
     return image

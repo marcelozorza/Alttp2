@@ -295,10 +295,11 @@ func _update_visuals() -> void:
 	match _phase:
 		Phase.SLEEP:
 			clip = &"perch"
-			elapsed = 0
 			look = Vector2.DOWN
+		Phase.TAKEOFF:
+			clip = &"takeoff"
 		Phase.PERCH:
-			clip = &"perch"
+			clip = &"land"
 			color = Hit.TIRED_FLASH if posmod(elapsed, 40) < 20 else Hit.NO_FLASH
 		Phase.WINDUP:
 			clip = &"windup"
@@ -308,11 +309,12 @@ func _update_visuals() -> void:
 		Phase.CIRCLE:
 			look = Vector2(-sin(_angle), cos(_angle) * 0.5) * signf(circle_turns)
 		Phase.GLIDE:
+			clip = &"glide"
 			look = _perches[_perch_index] - global_position if _perch_index >= 0 else look
 	if _phase == Phase.WINDUP:
 		_aim = _target - global_position
 	art.lift = _altitude
-	_show(clip, look, elapsed, color, _phase == Phase.WINDUP)
+	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, _phase == Phase.WINDUP)
 
 
 func _draw() -> void:

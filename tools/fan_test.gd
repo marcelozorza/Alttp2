@@ -124,7 +124,7 @@ func _check_limit() -> void:
 	_expect("sopro: para sozinho depois de 2 s", blowing and stopped)
 	_expect(
 		"sopro: descansando, o botão é negado",
-		not HandFan.holds(_player) and _player.denied_tool == Item.Id.FAN
+		not HandFan.holds(_player) and _player.belt.denied_item == Item.Id.FAN
 	)
 
 

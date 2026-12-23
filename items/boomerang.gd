@@ -69,6 +69,7 @@ static func throw_from(player: Player) -> void:
 	bone.thrower = player
 	bone.position = player.position + player.facing * 12.0
 	player.get_parent().add_child(bone)
+	player.art.gesture(&"throw")
 	Sfx.play(&"sword_swing")
 
 

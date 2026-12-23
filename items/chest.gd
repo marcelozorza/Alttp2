@@ -77,6 +77,9 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 	if elapsed == SHOW_ITEM_TICKS:
 		OneShot.spawn(self, TWINKLE, &"pop", global_position + _player_chest())
+		var player := Player.find(get_tree())
+		if player:
+			player.art.gesture(&"cheer")
 
 
 func _draw() -> void:

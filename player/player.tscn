@@ -4,6 +4,9 @@
 [ext_resource type="Script" path="res://player/sword.gd" id="2_sword"]
 [ext_resource type="Material" path="res://world/lighting/body.tres" id="3_body"]
 [ext_resource type="Script" path="res://player/player_art.gd" id="4_art"]
+[ext_resource type="Script" path="res://player/toolbelt.gd" id="5_belt"]
+[ext_resource type="Script" path="res://player/leap.gd" id="6_leap"]
+[ext_resource type="Script" path="res://player/sprint.gd" id="7_sprint"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(24, 16)
 
@@ -36,3 +39,12 @@ position = Vector2(0, -46)
 
 [node name="Feet" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_feet")
+
+[node name="Toolbelt" type="Node" parent="."]
+script = ExtResource("5_belt")
+
+[node name="Leap" type="Node" parent="."]
+script = ExtResource("6_leap")
+
+[node name="Sprint" type="Node" parent="."]
+script = ExtResource("7_sprint")

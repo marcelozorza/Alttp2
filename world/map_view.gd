@@ -469,13 +469,32 @@ func _paint_gloom(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 				TileAtlas.stamp_quarter(canvas, atlas, from, cell, side, -side, tint)
 
 
-## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala é
-## todo beirada: com o miolo no breu, ele parecia um buraco.
+## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala e a
+## parede entre dois lados dela são só beirada: com o miolo no breu, pareciam um
+## buraco.
 func _depth(cell: Vector2i) -> int:
 	if not _depths.has(cell):
-		var is_rim := _touches_floor(cell, 1) or _is_block(cell)
+		var is_rim := _touches_floor(cell, 1) or _is_block(cell) or _is_between(cell)
 		_depths[cell] = 1 if is_rim else 2 if _touches_floor(cell, 2) else 3
 	return _depths[cell]
+
+
+## Verdadeiro na parede com chão da mesma sala dos dois lados, ou em cima e embaixo.
+func _is_between(cell: Vector2i) -> bool:
+	var room := ChapterRooms.cells_of(rooms.of_cell(cell))
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		if _sees_floor(cell, side, room) and _sees_floor(cell, -side, room):
+			return true
+	return false
+
+
+## Diz se, andando para um lado, a parede acaba em chão antes de a sala acabar.
+func _sees_floor(cell: Vector2i, side: Vector2i, room: Rect2i) -> bool:
+	while room.has_point(cell):
+		if map.is_inside(cell):
+			return true
+		cell += side
+	return false
 
 
 ## Verdadeiro na parede que não encosta na borda da sala.

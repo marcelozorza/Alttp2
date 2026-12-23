@@ -12,7 +12,7 @@ extends Node2D
 ## cai (world/hole_field.gd). O voo não tem limite de tempo.
 ##
 ## Voando, ele anda a speed_factor da velocidade, não usa a espada nem outro
-## item (Player.is_flying) e passa por cima de buraco, fogo no chão, gelo e
+## item (Toolbelt.is_flying) e passa por cima de buraco, fogo no chão, gelo e
 ## placas de pressão, que só olham Player.is_floating.
 ##
 ## Fica dentro do Visual do personagem, criado na primeira batida. Como filho,

@@ -1,0 +1,214 @@
+"""O Giorgino em ação: pulo, pouso, pancada, desmaio, empurrão e o uso de cada item.
+Cada pose diz onde ficam os pés, as patas, a lâmina, o tronco e a cabeça."""
+
+import math
+
+import numpy as np
+
+from .common import joint, moment
+from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, SPOT, _figure, _goo, arm, body, head, sword
+
+
+def _table(t, table):
+    """O valor de cada linha da tabela em t. A linha traz um número ou um ponto por
+    momento, a intervalos iguais."""
+    now = {}
+    for name, values in table.items():
+        moving = isinstance(values[0], tuple)
+        now[name] = [moment(t, *axis) for axis in zip(*values)] if moving else moment(t, *values)
+    return now
+
+
+def _leg(m, side, foot, hip, toe, back, out):
+    """Perna do quadril até o pé, de joelho para a frente. toe baixa a ponta do pé."""
+    top = (side * 4.3, hip, back)
+    knee, end = joint(top, foot, 6.8, 6.8, (side * out, 0.0, 1.0))
+    m.limb(top, knee, 4.4, 3.5, FUR, blend=2.5)
+    m.limb(knee, end, 3.4, 3.1, FUR, blend=2)
+    m.ball((end[0], end[1] - 0.2 - toe * 0.5, end[2] + 2.0 - toe * 0.2), (3.6, 2.5, 4.6), FUR, blend=1.5)
+    m.ball((end[0], end[1] - 0.4 - toe * 1.5, end[2] + 5.4 - toe * 0.7), (3.0, 1.9, 1.7), PAW)
+
+
+def _pose(feet, paws, blade, trunk, neck, turn=(0, 0, 0), hip=14.5, toe=0.0, out=0.25, pole=(0, -0.6, -0.8), tilt=0.0, goo=False, **face):
+    """feet e paws são os pontos dos pés no chão e das patas no tronco, da direita dele
+    para a esquerda, blade, para onde a lâmina aponta, ou None sem a espada na pata,
+    trunk, o que vai para o tronco, neck e turn, o lugar e o giro da cabeça, e tilt,
+    quanto o corpo todo tomba de lado."""
+    m = _figure()
+    if tilt:
+        m.push(rot=(0, 0, tilt))
+    for side, foot in zip((-1, 1), feet):
+        _leg(m, side, foot, hip, toe, trunk.get("back", 0.0), out)
+    body(m, **trunk)
+    hand = arm(m, -1, paws[0], pole)
+    if blade:
+        sword(m, hand, blade)
+    arm(m, 1, paws[1], pole)
+    m.push(neck, turn)
+    head(m, (0, 0, 0), **face)
+    if goo:
+        _goo(m)
+    for _ in range(3 if tilt else 2):
+        m.pop()
+    return m
+
+
+JUMP = {
+    "right": [(-4.6, 1.4, -4.6), (-5.0, 2.8, -1.6), (-5.8, 5.0, 2.6), (-5.8, 5.4, 3.4), (-5.4, 3.4, 4.0), (-5.0, 2.2, 3.4)],
+    "left": [(4.6, 1.8, -7.4), (5.0, 3.4, -4.8), (5.8, 5.0, -3.0), (5.8, 5.2, -1.4), (5.4, 3.2, 0.6), (5.0, 2.2, 2.2)],
+    "toe": [2.2, 1.8, 0.8, 0.6, 0.8, 0.2],
+    "lean": [9.0, 7.0, 5.0, 3.0, -1.0, -4.0],
+    "bob": [1.8, 1.4, 1.0, 1.0, 0.8, 0.4],
+    "squash": [1.12, 1.08, 1.05, 1.03, 1.05, 1.07],
+    "curl": [0.5, 0.35, -0.4, -1.0, -1.7, -1.9],
+    "sword_paw": [(-11.0, 3.6, -3.4), (-13.0, 9.0, 0.6), (-14.6, 14.0, 3.0), (-14.6, 16.0, 3.0), (-13.8, 20.6, 1.6), (-13.8, 19.4, 2.2)],
+    "free_paw": [(11.0, 4.4, -4.0), (13.0, 10.0, 0.0), (14.6, 15.0, 2.0), (14.6, 17.0, 2.4), (13.8, 21.4, 1.2), (13.8, 20.0, 2.0)],
+    "blade": [(-0.62, -0.62, -0.46), (-0.80, -0.16, 0.40), (-0.80, 0.34, 0.42), (-0.80, 0.42, 0.42), (-0.66, 0.70, 0.26), (-0.66, 0.70, 0.30)],
+    "nod": [-13.0, -10.0, -6.0, -2.0, 5.0, 9.0],
+    "ear_lift": [-0.5, -0.35, 0.5, 0.95, 1.25, 1.3],
+    "swept": [0.75, 0.6, 0.15, 0.0, -0.1, -0.15],
+    "mouth": [0.0, 0.2, 0.6, 0.6, 0.9, 1.1],
+}
+
+
+def jump(t, _yaw=0.0, goo=False):
+    """No ar. t vai do impulso (0) ao instante de tocar o chão (1), com o alto do pulo no
+    meio. As patas, o rabo e as orelhas ficam sempre para trás do movimento."""
+    k = _table(t, JUMP)
+    trunk = {name: k[name] for name in ("lean", "bob", "squash", "curl")}
+    face = {name: k[name] for name in ("ear_lift", "swept", "mouth")}
+    neck = (0, 27.2 + k["bob"], 1.4 + k["lean"] * 0.12)
+    return _pose((k["right"], k["left"]), (k["sword_paw"], k["free_paw"]), k["blade"], trunk, neck, (k["nod"], 0, 0), 15.0, k["toe"], pole=(0.2, -1, 0), goo=goo, **face)
+
+
+def land(t, _yaw=0.0, goo=False):
+    """Toca o chão: os joelhos dobram, as orelhas batem e ele se ergue."""
+    c = moment(t, 1.0, 0.62, 0.22)
+    trunk = {"lean": 9.0 * c, "bob": -5.0 * c, "squash": 1.0 - 0.13 * c, "curl": 0.8 * c}
+    paws = ((-13.0, 4.6 - c * 1.4, 3.4), (12.8, 4.6 - c * 1.4, 2.6))
+    face = {"eyes": SHUT if c == 1.0 else OPEN, "ear_lift": -0.7 * c, "flop": 0.9 * c, "swept": 0.35 * c}
+    return _pose(((-5.4, 2.6, 0.6), (5.4, 2.6, -0.4)), paws, (-0.74, -0.26 + c * 0.2, 0.62), trunk, (0, 27.4 - 6.6 * c, 1.2 + 2.0 * c), (7.0 * c, 0, 0), 14.5 - 5.0 * c, out=0.25 + c * 0.6, goo=goo, **face)
+
+
+BLOW = {
+    "right": [(-5.0, 4.4, 6.4), (-5.4, 3.6, 1.6), (-6.0, 2.6, -2.4)],
+    "left": [(5.0, 5.6, 8.0), (5.2, 4.4, 4.4), (5.6, 2.8, 3.4)],
+    "toe": [-0.8, -0.2, 0.0],
+    "hip": [14.6, 14.6, 13.2],
+    "lean": [15.0, -15.0, -8.0],
+    "bob": [0.2, 0.6, -1.4],
+    "back": [-3.4, -1.6, -0.6],
+    "sword_paw": [(-11.4, 14.6, 10.4), (-13.8, 15.6, 5.0), (-14.8, 12.0, 1.0)],
+    "free_paw": [(11.4, 15.6, 10.4), (13.8, 16.6, 5.0), (14.8, 13.0, 0.0)],
+    "blade": [(-0.62, 0.42, 0.66), (-0.70, 0.60, 0.30), (-0.86, 0.36, 0.20)],
+    "neck": [(0, 27.2, -1.0), (0, 27.6, -5.6), (0, 25.6, -2.2)],
+    "turn": [(10.0, 0, -3.0), (-14.0, 0, 6.0), (-5.0, 0, 3.0)],
+    "ear_lift": [0.2, 0.9, 0.5],
+    "flop": [0.6, -0.6, -0.2],
+}
+
+
+def hurt(t=0.0, _yaw=0.0, goo=False):
+    """Levando a pancada: o corpo dobra em volta dela, é jogado para trás e procura o
+    chão com os pés, de olhos apertados."""
+    k = _table(t, BLOW)
+    trunk = {"lean": k["lean"], "bob": k["bob"], "back": k["back"], "curl": -0.8}
+    return _pose((k["right"], k["left"]), (k["sword_paw"], k["free_paw"]), k["blade"], trunk, k["neck"], k["turn"], k["hip"], k["toe"], pole=(0.2, -1, 0), goo=goo, eyes=HURT, mouth=1.4, ear_lift=k["ear_lift"], flop=k["flop"])
+
+
+FAINT = {
+    "right": [(-5.0, 2.6, 1.4), (-5.4, 2.6, -1.0), (-5.0, 2.4, -7.0), (-5.0, 3.4, -5.0)],
+    "left": [(5.4, 2.6, -2.4), (5.6, 2.6, 1.6), (5.4, 2.4, -5.0), (5.4, 4.4, -2.0)],
+    "hip": [13.6, 11.4, 8.0, 8.6],
+    "lean": [-12.0, 9.0, 13.0, 6.0],
+    "bob": [-0.9, -3.1, -6.6, -6.0],
+    "sword_paw": [(-13.0, 9.0, 3.0), (-10.4, 1.4, 5.0), (-9.6, 0.4, 5.0), (-11.0, 4.0, 4.0)],
+    "free_paw": [(13.4, 10.0, 2.0), (10.2, 1.2, 5.4), (9.4, 0.2, 5.0), (12.0, 8.0, 3.0)],
+    "blade": [(-0.86, 0.10, 0.46), (-0.72, -0.56, 0.42), (-0.90, -0.20, 0.42), (-0.90, 0.10, 0.42)],
+    "neck": [(0, 26.3, -0.8), (0, 24.1, 3.8), (0, 20.6, 5.4), (0, 21.2, 3.2)],
+    "turn": [(-10.0, 0, 5.0), (15.0, 0, -7.0), (22.0, 0, 10.0), (8.0, 0, 14.0)],
+    "ear_lift": [0.5, -0.5, -0.8, 0.6],
+    "tilt": [0.0, 0.0, 4.0, 46.0],
+}
+
+
+def faint(t, _yaw=0.0, goo=False):
+    """Sem vida: cambaleia, cai de joelhos e larga a espada, tomba de lado e bate no
+    chão. Depois dela vem fallen."""
+    if t == 1.0:
+        return fallen(goo=goo, rise=2.6)
+    step = round(t * 4)
+    k = _table(step / 3, FAINT)
+    standing = step < 2
+    face = {"eyes": HURT if standing else SHUT, "mouth": 1.0 if standing else 0.0, "ear_lift": k["ear_lift"], "flop": 0.6}
+    m = _pose((k["right"], k["left"]), (k["sword_paw"], k["free_paw"]), k["blade"] if standing else None, {"lean": k["lean"], "bob": k["bob"], "squash": 0.98}, k["neck"], k["turn"], k["hip"], out=0.5, tilt=k["tilt"], goo=goo, **face)
+    if not standing:
+        _dropped(m)
+    return m
+
+
+def _dropped(m):
+    """A espada no chão, na frente dele."""
+    sword(m, (12.0, 1.6, 17.0), (0.94, 0.0, 0.30))
+
+
+def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):
+    """Caído de lado, de olhos fechados. rise é quanto ele ainda quica."""
+    m = _figure()
+    m.push((-4.0, 6.0 + rise, 0), (0, 0, 90 - rise * 4))
+    m.ball((0, -6.0, 0), (6.6, 8.0, 6.2), FUR)
+    m.ball((0, 3.0, 0), (6.2, 9.0, 5.6), FUR, blend=5)
+    m.ball((3.2, 1.0, 3.8), (3.4, 3.6, 2.6), SPOT)
+    m.limb((0, 8.0, 0), (0, 12.0, 0.6), 5.0, 5.0, FUR, blend=3)
+    m.ring((0, 11.0, 0.6), 5.4, 1.6, COLLAR)
+    for z, x in ((4.0, -3.0), (-3.0, -4.6)):
+        m.limb((x * 0.5, -10.0, z), (x - 1.0 + rise, -18.0, z + 2.0), 4.0, 3.0, FUR, blend=2)
+        m.ball((x - 1.4 + rise, -21.0, z + 3.0), (3.4, 3.0, 3.4), PAW, blend=1)
+    m.limb((-3.0, 6.0, 5.0), (-3.4, -1.0, 12.0), 3.0, 2.8, FUR, blend=2)
+    m.ball((-3.4, -2.6, 13.0), 3.0, PAW)
+    m.push((1.6, 21.0, 2.0), (0, 0, -74))
+    head(m, (0, 0, 0), rot=(6, 0, -8), eyes=SHUT, flop=0.6 - rise * 0.5)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    _dropped(m)
+    return m
+
+
+def push(t, yaw=0.0, goo=False):
+    """Empurra um bloco: as duas patas na face dele, o corpo deitado e os pés cavando. De
+    lado, o rosto vira para a câmera, senão o focinho esconde as patas."""
+    turn = t * math.tau
+    heave = math.cos(turn * 2) * 0.7
+    steps = turn + np.array([0.0, math.pi])
+    feet = [(side * 4.9, 2.6 + max(0.0, math.cos(step)) * 3.0, -7.4 + math.sin(step) * 5.4) for side, step in zip((-1, 1), steps)]
+    trunk = {"lean": 20.0 + heave * 1.5, "bob": -1.0 + heave * 0.6, "tail": math.sin(turn) * 0.8, "back": -2.4}
+    nod = (9.0 + heave * 2.0, -40.0 if yaw == 90.0 else 0.0, math.sin(turn) * 2.4)
+    face = {"eyes": HURT, "ear_lift": -0.2 - heave * 0.2, "flop": 0.3 + heave * 0.3, "swept": 0.35}
+    return _pose(feet, ((-5.6, 8.4, 13.4), (5.6, 8.4, 13.4)), None, trunk, (0, 25.4 + heave * 0.6, 1.6), nod, 13.4 + heave * 0.6, pole=(0.5, -1, 0), goo=goo, **face)
+
+
+# O uso de cada item começa no instante em que ele sai, e a passagem para a pose de
+# parado é a volta.
+
+
+def throw(_t=0.0, _yaw=0.0, goo=False):
+    """Acaba de lançar com a pata livre: o braço esticado e o corpo atrás dele."""
+    trunk = {"lean": 9.0, "twist": -28.0, "bob": -0.9, "tail": -1.2, "curl": -0.6, "back": 1.4}
+    paws = ((-13.0, 8.0, -5.0), (2.4, 7.0, 14.6))
+    return _pose(((-5.0, 2.6, 5.0), (5.2, 2.8, -6.6)), paws, (-0.74, -0.34, -0.56), trunk, (0, 27.2, 1.6), (-7.0, 5.0, 0), 13.6, goo=goo, mouth=0.7, ear_lift=0.2, flop=-0.5, swept=0.45)
+
+
+def spit(_t=0.0, _yaw=0.0, goo=False):
+    """Cospe a chama: o pescoço esticado, a boca aberta e as orelhas para trás."""
+    trunk = {"lean": 15.0, "bob": -1.0, "curl": -0.9, "back": 0.6}
+    paws = ((-13.0, 7.0, -5.4), (13.0, 7.6, -6.0))
+    return _pose(((-5.2, 2.6, 4.6), (5.2, 2.8, -6.0)), paws, (-0.70, -0.40, -0.60), trunk, (0, 25.8, 7.4), (-7.0, 0, 0), 13.4, goo=goo, eyes=SHUT, mouth=2.6, ear_lift=-0.1, flop=-0.4, swept=0.8)
+
+
+def place(_t=0.0, _yaw=0.0, goo=False):
+    """Põe a bomba no chão: agachado, com as duas patas nela."""
+    trunk = {"lean": 27.0, "bob": -4.2, "squash": 0.93, "curl": -1.2}
+    paws = ((-5.4, 0.6, 13.0), (5.4, 0.6, 13.0))
+    return _pose(((-6.2, 2.6, -1.0), (6.2, 2.6, -1.0)), paws, (-0.86, 0.10, 0.50), trunk, (0, 21.6, 8.0), (13.0, 0, 0), 10.4, out=0.8, pole=(0.6, -0.4, -0.4), goo=goo, ear_lift=0.2, flop=0.3, swept=-0.1)

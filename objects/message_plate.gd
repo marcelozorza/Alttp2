@@ -8,7 +8,8 @@ extends Area2D
 ## A origem fica no centro da casa. Ela fica na camada dos interruptores,
 ## acima do chão e abaixo dos objetos, e a caixa de texto fica por cima de
 ## tudo. A caixa nunca sai da sala de uma tela em que a placa está. No mundo
-## de chegada, que não tem salas, room_pixels é o mapa inteiro.
+## de chegada, que não tem salas, room_pixels é o mapa inteiro. Quem para entre
+## duas placas vizinhas lê a que pisou primeiro, para um texto não cobrir o outro.
 
 const SHEET := preload("res://art/message_plate.res")
 const SIZE := Vector2(26.0, 26.0)
@@ -23,6 +24,9 @@ const GAP_ABOVE := 54.0
 const FADE_TICKS := 10
 const ROOM_PIXELS := Vector2(640.0, 320.0)
 const LIGHT := Color("#7a5a24")
+
+## A placa que está sendo lida.
+static var _read: MessagePlate
 
 var text := ""
 ## Tamanho da sala que prende a caixa de texto, em pixels.
@@ -46,10 +50,7 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	var was_stood := _stood
 	var was_shown := _shown
-	_stood = false
-	for body: Node2D in get_overlapping_bodies():
-		if body is Player:
-			_stood = true
+	_stood = _is_read()
 	_shown = clampi(_shown + (1 if _stood else -1), 0, FADE_TICKS)
 	# Só a placa à vista brilha. As das outras salas, que o jogo mantém
 	# montadas, não são redesenhadas a cada passo (lag no PC, 2026-11-20).
@@ -57,6 +58,18 @@ func _physics_process(_delta: float) -> void:
 		queue_redraw()
 	if _shown != was_shown:
 		_box.queue_redraw()
+
+
+## Se o Giorgino está em cima dela, sem estar lendo outra.
+func _is_read() -> bool:
+	for body: Node2D in get_overlapping_bodies():
+		if body is Player:
+			if not is_instance_valid(_read):
+				_read = self
+			return _read == self
+	if _read == self:
+		_read = null
+	return false
 
 
 ## Se a placa está na tela ou perto dela.

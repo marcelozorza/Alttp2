@@ -143,7 +143,7 @@ def wolf(clip, t):
     mood, mouth, nod, ears = "fierce", 1.6, 0.0, -14.0
     left, right = (-32.0, 35.0, 8.0), (32.0, 35.0, 8.0)
     grip = (0.0, -1.0, 0.35)
-    ball = None
+    ball, tail = None, -34.0
     if clip == "idle":
         hip[1] += wave * 0.6
         left, right = (-32.0, 35.0 - wave * 0.8, 8.0), (32.0, 35.0 - wave * 0.8, 8.0)
@@ -152,13 +152,13 @@ def wolf(clip, t):
         twist, roll = sway * 7.0, sway * 2.0
         left, right = (-32.0, 37.0, 6.0 - sway * 15), (32.0, 37.0, 6.0 + sway * 15)
     elif clip == "windup":
-        hip, lean, mouth, ears = np.array([0, 30.0 + wave, -9.0]), 44.0, 2.2, -30.0
+        hip, lean, mouth, ears, tail = np.array([0, 30.0 + wave, -9.0]), 44.0, 2.2, -30.0, -41.0
         left, right, grip = (-31.0, 15.0, 27.0), (31.0, 15.0, 27.0), (0, -0.7, 0.8)
         lz, rz = -10.0, -4.0
     elif clip == "lunge":
         # Galope de quatro, com as garras à frente.
         reach = 1.0 if t < 0.5 else 0.0
-        hip, lean, mouth, ears = np.array([0, 36.0 + reach * 3, -16.0]), 70.0 - reach * 8, 3.0, -34.0
+        hip, lean, mouth, ears, tail = np.array([0, 36.0 + reach * 3, -16.0]), 70.0 - reach * 8, 3.0, -34.0, reach * 16 - 92.0
         left, right = (-22.0, 10.0 + reach * 16, 38.0 + reach * 12), (22.0, 6.0 + reach * 20, 44.0 + reach * 4)
         grip = (0, -0.5, 1.0)
         (lz, ll), (rz, rl) = ((-34.0, 5.0), (-26.0, 3.0)) if reach else ((-10.0, 0.0), (-2.0, 3.0))
@@ -187,8 +187,8 @@ def wolf(clip, t):
             m.ball((0, y, z), size, coat, blend=blend)
         # Crina das costas, que se eriça e recorta a silhueta de lado.
         _tufts(m, SPINE, material=FUR_DARK)
-        # O rabo pende quando ele está em pé e estica quando ele corre.
-        with m.push((0, 1.0, -9.0), (-32.0 - lean * 0.2, wave * 5 + sway * 11 + 42, 0)):
+        # O rabo pende quando ele está em pé e estica para trás no bote.
+        with m.push((0, 1.0, -9.0), (tail, wave * 5 + sway * 11 + 42, 0)):
             _tail(m)
         for side, hand in ((-1, left), (1, right)):
             _arm(m, side, inside(hand, hip, turned), inside(grip, (0, 0, 0), turned))

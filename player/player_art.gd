@@ -22,6 +22,12 @@ const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca por alguns ticks de tempos em tempos.
 const BLINK_EVERY := 190
 const BLINK_TICKS := 7
+## Manias de quem espera, na ordem em que vêm, e quantas vezes cada uma se
+## repete. Uma a cada tantos ticks parado, e qualquer botão o traz de volta.
+const HABITS: Array[Array] = [
+	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
+]
+const HABIT_EVERY := 330
 ## Ticks entre os sons de passo da corrida.
 const RUN_STEP_TICKS := 9
 ## Cor da espada travada. A granada do ugly usa a mesma cor.
@@ -37,8 +43,24 @@ const CATCH_UP := 3.0
 const BODY_MIDDLE := -24.0
 const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]
 const TUMBLE_TICKS := 3
+## O ponto da pancada em que ele cai rodando: jogado para trás, de patas abertas.
+const TUMBLE_POSE := 5
+## Gestos curtos, que nada mudam no jogo: lançar o osso, cuspir a chama, pôr a bomba,
+## tocar o chão depois do pulo, se refazer da pancada e festejar um achado. O número
+## são os ticks que cada um resiste a quem já saiu andando.
+const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}
+## Ticks parado contra uma parede, com o botão apertado, até ele a empurrar, e ticks
+## que a pose dura depois do último toque num bloco ou caixote.
+const STUCK_TICKS := 12
+const PUSH_HOLD := 6
+## Tick de um gesto que não está em curso.
+const NEVER := -1000
 ## A sola das patas, a partir da origem dele.
 const SOLE := 8.0
+
+## Quanto ele cresce no alto do pulo comum, por estar mais perto da câmera. O
+## pulo da mola forte cresce na mesma proporção, logo mais.
+@export_range(0.0, 1.0, 0.05) var jump_growth := 0.25
 
 ## Quanto o desenho ainda está fora da posição real, em pixels, depois de
 ## cruzar um degrau.
@@ -48,6 +70,25 @@ var lag := 0.0
 var _grown_height := 0.0
 ## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
 var _last_step := 0
+## Desde que tick ele está parado e sem botão apertado.
+var _still_since := 0
+
+## A pose de agora: a sequência, para que lado, quantos ticks dela já passaram e
+## quantos faltam para outra tomar o lugar.
+var _clip := &"idle"
+var _toward := Vector2.DOWN
+var _elapsed := 0
+var _left := SpriteSheet.ENDLESS
+
+var _gesture := &"land"
+var _gesture_toward := Vector2.DOWN
+var _gesture_tick := NEVER
+var _was_airborne := false
+## Há quantos ticks ele voa de uma pancada.
+var _thrown := 0
+## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
+var _stuck := 0
+var _push_until := 0
 
 @onready var _player: Player = get_parent()
 @onready var _body: Sprite2D = $Art
@@ -61,12 +102,21 @@ func _ready() -> void:
 	Footing.plant(_body, _player, SOLE)
 
 
+## Faz um gesto, a partir deste tick (GESTURES). elapsed é o quanto dele já passou.
+func gesture(clip: StringName, elapsed := 0) -> void:
+	_gesture = clip
+	_gesture_toward = _player.facing
+	_gesture_tick = Clock.tick - elapsed
+
+
 func refresh() -> void:
 	_place()
+	_feel_ahead()
+	_settle()
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
 	_show_lock()
-	_sweat.visible = _player.is_tired() and not _player.is_dead()
+	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
 		SWEAT.apply(_sweat, SWEAT.frame(&"drip", Clock.tick))
 
@@ -78,7 +128,7 @@ func _place() -> void:
 	lag = move_toward(lag, 0.0, CATCH_UP)
 	_grown_height = move_toward(_grown_height, height, 8.0)
 	position = Vector2(0.0, lag - height)
-	scale = Vector2.ONE * (1.0 + _player.jump_growth * _grown_height / _player.jump_height)
+	scale = Vector2.ONE * (1.0 + jump_growth * _grown_height / _player.leap.jump_height)
 	if _player.state == Player.State.FALL:
 		scale *= PitFall.size_at(_fallen())
 		position += PitFall.shift(_player.global_position, _fallen(), BODY_MIDDLE)
@@ -91,80 +141,174 @@ func _fallen() -> float:
 
 func _flash() -> Color:
 	if _player.is_dead():
-		return DEAD_FLASH
+		var gone := float(_player.ticks_in_state()) / SHEET.duration(&"faint")
+		return Color(DEAD_FLASH, DEAD_FLASH.a * minf(gone, 1.0))
 	if _player.state == Player.State.FALL:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	if _player.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
+	if _sword.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
 		return CHARGED_FLASH
 	return Hit.NO_FLASH
 
 
-## Sequência da ferramenta em uso, ou vazia: planando, soprando, com a guia
-## fora ou batendo as orelhas.
-func _tool_clip() -> StringName:
-	if Fusion.is_gliding(_player):
-		return &"glide"
-	if Fusion.holds(_player) or HandFan.holds(_player):
-		return &"blow"
-	if Leash.is_out(_player):
-		return &"reach"
-	if _player.is_flying():
-		return &"flap"
-	return &""
+## O pouso de quem estava no ar e o resto da pancada de quem voltou a ter o controle.
+func _settle() -> void:
+	if _was_airborne and not _player.is_airborne():
+		gesture(&"land")
+	_was_airborne = _player.is_airborne()
+	if _player.is_knocked_back():
+		_thrown = _player.ticks_in_state() + 1
+	elif _thrown > 0:
+		gesture(&"hurt", _thrown)
+		_thrown = 0
 
 
-## Escolhe o quadro pela postura e pela frente: sem vida, deitado, no golpe, o
-## braço estendido com a espada, com uma ferramenta, a pose dela, e no resto,
-## no ar, correndo, andando ou parado. Parado, ele respira e pisca de vez em
-## quando.
+## Empurra quem anda contra um bloco ou um caixote, e quem insiste contra uma parede.
+func _feel_ahead() -> void:
+	var stuck := false
+	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if wanted.dot(_player.facing) < 0.5 or _player.state != Player.State.WALK:
+		_push_until = 0
+	else:
+		for index: int in _player.get_slide_collision_count():
+			var touch := _player.get_slide_collision(index)
+			if touch.get_normal().dot(_player.facing) > -0.7:
+				continue
+			if touch.get_collider() is Pushable:
+				_push_until = Clock.tick + PUSH_HOLD
+			elif touch.get_collider() is StaticBody2D:
+				stuck = not _is_moving()
+	_stuck = _stuck + 1 if stuck else 0
+	if _stuck >= STUCK_TICKS:
+		_push_until = Clock.tick + 1
+
+
+func _is_moving() -> bool:
+	var on_foot := _player.state == Player.State.RUN or _player.state == Player.State.WALK
+	return on_foot and _player.velocity.length() > 2.0
+
+
+## Escolhe a pose e mostra o quadro dela. Da que manda mais para a que manda menos, vale
+## a primeira que tem o que mostrar. Sem nenhuma, ele está parado.
 func _show_frame() -> void:
-	var running := _player.state == Player.State.RUN
-	var moving := running or _player.state == Player.State.WALK
-	moving = moving and _player.velocity.length() > 2.0
 	# Com a espada travada, a versão suja de gosma.
-	var sheet := GOO_SHEET if _player.is_sword_locked() else SHEET
-	var toward := _player.facing
-	var clip := &"idle"
-	var elapsed := Clock.tick
-	var tool_clip := _tool_clip()
-	if _player.is_dead():
-		clip = &"fallen"
-	elif _player.is_knocked_back():
-		clip = &"hurt"
-	elif _player.state == Player.State.FALL:
-		# Cai rodando, com a cara de susto.
-		clip = &"hurt"
-		toward = TUMBLE[_player.ticks_in_state() / TUMBLE_TICKS % TUMBLE.size()]
-	elif _sword.is_out():
-		# O golpe mantém a direção em que saiu, mesmo que a frente já tenha
-		# virado para o próximo. No giro do golpe carregado, o corpo gira com
-		# a lâmina.
-		sheet = SHEET
-		clip = &"swing"
-		toward = _sword.body_direction()
-		elapsed = _sword.swing_tick()
-	elif not tool_clip.is_empty():
-		clip = tool_clip
-		if clip == &"flap":
-			# As orelhas batem no ritmo do botão, e não no do relógio.
-			var beat := _player.ears.beat_progress() * sheet.duration(&"flap_down")
-			elapsed = mini(int(beat), sheet.duration(&"flap_down") - 1)
-	elif _player.is_floating():
-		clip = &"jump"
-	elif running:
-		clip = &"run"
-	elif moving:
-		clip = &"walk"
-		if _player.is_tired():
-			elapsed /= 2
-	elif Clock.tick % BLINK_EVERY < BLINK_TICKS and toward.y >= 0.0 and sheet == SHEET:
-		clip = &"blink"
-	sheet.apply(_body, sheet.frame(sheet.clip_for(clip, toward), elapsed), toward.x < 0.0)
+	var goo := _sword.is_locked()
+	_toward = _player.facing
+	var busy := _pose_harm() or _pose_swing() or _pose_tool() or _pose_jump()
+	if busy:
+		_gesture_tick = NEVER
+	busy = busy or _pose_gesture(goo) or _pose_push() or _pose_walk()
+	if busy or goo or Input.is_anything_pressed():
+		_still_since = Clock.tick
+	if not busy:
+		_pose_rest(goo)
+	var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
+	var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
+	sheet.apply(_body, index, _toward.x < 0.0)
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
-	_body.offset += BlockArt.shake_offset(_player.denied_tick)
-	_sound_step(running and moving and not _player.is_airborne())
+	_body.offset += BlockArt.shake_offset(_player.belt.denied_tick)
+	_sound_step(_clip == &"run" and _is_moving())
+
+
+func _pose(clip: StringName, elapsed: int, left := SpriteSheet.ENDLESS) -> bool:
+	_clip = clip
+	_elapsed = elapsed
+	_left = left
+	return true
+
+
+## Sem vida, ele desmaia e fica no chão. Arremessado, apanha, e num buraco cai rodando
+## com a cara de susto.
+func _pose_harm() -> bool:
+	var ticks := _player.ticks_in_state()
+	if _player.is_dead():
+		return _pose(&"faint" if ticks < SHEET.duration(&"faint") else &"fallen", ticks)
+	if _player.is_knocked_back():
+		return _pose(&"hurt", ticks)
+	if _player.state == Player.State.FALL:
+		_toward = TUMBLE[ticks / TUMBLE_TICKS % TUMBLE.size()]
+		return _pose(&"hurt", TUMBLE_POSE)
+	return false
+
+
+## O golpe mantém a direção em que saiu, mesmo que a frente já tenha virado para o
+## próximo. No giro do golpe carregado, o corpo gira com a lâmina.
+func _pose_swing() -> bool:
+	if not _sword.is_out():
+		return false
+	_toward = _sword.body_direction()
+	return _pose(&"swing", _sword.swing_tick())
+
+
+## Planando, soprando, com a guia fora ou batendo as orelhas, que seguem o ritmo do
+## botão, e não o do relógio.
+func _pose_tool() -> bool:
+	if Fusion.is_gliding(_player):
+		return _pose(&"glide", Clock.tick)
+	if Fusion.holds(_player) or HandFan.holds(_player):
+		return _pose(&"blow", Clock.tick)
+	if Leash.is_out(_player):
+		return _pose(&"reach", Clock.tick)
+	if _player.belt.is_flying():
+		var whole := SHEET.duration(&"flap_down")
+		return _pose(&"flap", mini(int(_player.belt.ears.beat_progress() * whole), whole - 1))
+	return false
+
+
+## No ar, o quadro sai da velocidade: do impulso ao alto do pulo e à queda.
+func _pose_jump() -> bool:
+	if not _player.is_floating():
+		return false
+	return _pose(&"jump", int(_player.leap.progress() * SHEET.duration(&"jump_down")))
+
+
+## O gesto em curso, que acaba quando ele sai andando. A festa só existe limpa.
+func _pose_gesture(goo: bool) -> bool:
+	var elapsed := Clock.tick - _gesture_tick
+	var left := SHEET.span(SHEET.clip_for(_gesture, _gesture_toward)) - elapsed
+	if left <= 0 or (goo and _gesture == &"cheer"):
+		return false
+	if elapsed >= GESTURES[_gesture] and _is_moving():
+		_gesture_tick = NEVER
+		return false
+	_toward = _gesture_toward
+	return _pose(_gesture, elapsed, left)
+
+
+func _pose_push() -> bool:
+	return Clock.tick < _push_until and _pose(&"push", Clock.tick)
+
+
+func _pose_walk() -> bool:
+	if _player.state == Player.State.RUN:
+		return _pose(&"run", Clock.tick)
+	var pace := 2 if _player.sprint.is_tired() else 1
+	return _is_moving() and _pose(&"walk", Clock.tick / pace)
+
+
+## Parado, ele respira, pisca e, limpo, tem as suas manias.
+func _pose_rest(goo: bool) -> void:
+	_pose(&"idle", Clock.tick)
+	if goo:
+		return
+	var still := Clock.tick - _still_since
+	var habit := _habit(still, _toward)
+	if not habit.is_empty():
+		_pose(habit, still % HABIT_EVERY)
+	elif Clock.tick % BLINK_EVERY < BLINK_TICKS and _toward.y >= 0.0:
+		_clip = &"blink"
+
+
+## A mania de quem está parado há tantos ticks, ou vazia: na maior parte do
+## tempo ele só respira e pisca.
+func _habit(still: int, toward: Vector2) -> StringName:
+	var turn := still / HABIT_EVERY - 1
+	if turn < 0:
+		return &""
+	var entry := HABITS[turn % HABITS.size()]
+	var ticks := SHEET.duration(SHEET.clip_for(entry[0], toward)) * (entry[1] as int)
+	return entry[0] if still % HABIT_EVERY < ticks else &""
 
 
 ## Só a corrida soa, um passo a cada troca de pata. Andar é silencioso (pedido
@@ -179,11 +323,11 @@ func _sound_step(running: bool) -> void:
 ## A barra acima da cabeça encolhe até a trava da espada acabar, e fica branca
 ## num aperto sem efeito.
 func _show_lock() -> void:
-	var left := _player.sword_lock_left()
+	var left := _sword.lock_left()
 	_lock_bar.visible = left > 0.0
 	if not _lock_bar.visible:
 		return
 	_lock_bar.size.x = _lock_width * left
 	_lock_bar.position.x = -_lock_bar.size.x / 2.0
-	var denied := Clock.tick - _player.sword_denied_tick < DENIED_TICKS
+	var denied := Clock.tick - _sword.denied_tick < DENIED_TICKS
 	_lock_bar.color = DENIED_COLOR if denied else LOCK_COLOR

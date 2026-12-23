@@ -107,20 +107,21 @@ func _check_bazooka() -> void:
 	await _frames(2)
 	_release_all()
 	var rocket := _count(&"rockets") == 1
-	var fire_left := _player.charges_left(Item.Id.FIRE)
-	var bombs_left := _player.charges_left(Item.Id.BOMB)
+	var belt := _player.belt
+	var fire_left := belt.charges_left(Item.Id.FIRE)
+	var bombs_left := belt.charges_left(Item.Id.BOMB)
 	print("  bazuca: sobram %d chamas e %d bombas" % [fire_left, bombs_left])
 	_expect("bazuca: a bomba sai voando, sem bola de fogo", rocket and _count(&"fireballs") == 0)
 	_expect(
 		"bazuca: gasta 1 bomba e 3 chamas",
-		fire_left == _player.fire_charges - 3 and bombs_left == _player.bomb_charges - 1
+		fire_left == belt.fire_charges - 3 and bombs_left == belt.bomb_charges - 1
 	)
 	await _frames(60)
 	_expect("bazuca: a explosão abre a muralha de ferro", wall.cleared)
 	await _tap([&"item_y", &"item_x"])
 	_expect(
 		"bazuca: sem 3 chamas, é negada",
-		_count(&"rockets") == 0 and _player.denied_tool == Item.Id.FIRE
+		_count(&"rockets") == 0 and belt.denied_item == Item.Id.FIRE
 	)
 	await _frames(40)
 	_expect("muralha de ferro: aberta, abre a passagem", _chapter.block_cleared("1"))

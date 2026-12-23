@@ -58,8 +58,10 @@ def image_problems(path, allowed):
     if table["columns"] * across != width or height % down:
         yield f"a tabela não bate com a imagem de {width}x{height}"
     count = table["columns"] * (height // down)
-    for name, (first, frames, ticks, _loop) in table["clips"].items():
-        if first + frames > count or frames < 1 or ticks < 1:
+    for name, clip in table["clips"].items():
+        # O miolo e, em quem tem passagens, a entrada e a saída.
+        runs = [clip[:3], *(clip[k : k + 3] for k in range(4, len(clip), 3))]
+        if clip[1] < 1 or any(first + frames > count or ticks < 1 for first, frames, ticks in runs):
             yield f"a sequência {name} sai da folha"
 
 

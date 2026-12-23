@@ -110,7 +110,7 @@ func _check_crystal() -> void:
 
 ## A placa fica no sul, e a grade no fim de um corredor que dá a volta pelo
 ## oeste: andando o tempo acaba, correndo dá. A corrida está desligada no jogo
-## desde 2026-12-04 (Player.run_enabled), e a bancada a liga só aqui, porque
+## desde 2026-12-04 (Sprint.enabled), e a bancada a liga só aqui, porque
 ## a sala confere o tempo da placa e da grade, não a corrida.
 func _check_plate() -> void:
 	var screen := Vector2i(1, 0)
@@ -127,9 +127,9 @@ func _check_plate() -> void:
 	await _place(_spot(screen, Vector2(12, 7)))
 	await _follow(screen, [Vector2(9, 7)])
 	start = Clock.tick
-	_player.run_enabled = true
+	_player.sprint.enabled = true
 	var ran := await _follow(screen, [&"run", route[0], route[1], route[2]])
-	_player.run_enabled = false
+	_player.sprint.enabled = false
 	print("  placa, correndo: %d ticks de %d" % [Clock.tick - start, limit])
 	_expect("placa: correndo passa pela grade", ran)
 

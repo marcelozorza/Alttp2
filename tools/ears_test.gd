@@ -42,7 +42,7 @@ func _run() -> void:
 
 
 func _flying() -> bool:
-	var ears: Ears = _player.ears
+	var ears: Ears = _player.belt.ears
 	return ears != null and ears.flying
 
 
@@ -83,7 +83,7 @@ func _fell_back_to(cell: Vector2i) -> bool:
 		await get_tree().physics_frame
 	var back := _player.global_position.distance_to(_center(cell)) < 1.0
 	var hurt := _player.health == _player.max_health - _player.hole_damage
-	var invincible: bool = _player.get("_invincible_until_tick") > Clock.tick
+	var invincible := _player.is_invincible()
 	print(
 		(
 			"  queda: volta a %s, vida %d"
@@ -127,8 +127,7 @@ func _check_no_sword() -> void:
 	Input.action_press(&"attack")
 	await _frames(2)
 	Input.action_release(&"attack")
-	var sword: Sword = _player.get("_sword")
-	_expect("voando: flutua e a espada não sai", flying and not sword.is_out())
+	_expect("voando: flutua e a espada não sai", flying and not _player.sword.is_out())
 	await _frames(60)
 	_expect("sem batida: o voo acaba", not _flying() and not _player.is_floating())
 
@@ -189,7 +188,7 @@ func _check_knockback() -> void:
 		if _player.global_position.distance_to(target) < ARRIVE or _falling():
 			fell = _falling()
 			break
-		var ears: Ears = _player.ears
+		var ears: Ears = _player.belt.ears
 		var beat := frame == 0 or (ears != null and ears.flying and ears.in_window())
 		if not knocked and ears != null and ears.flying:
 			var since: int = Clock.tick - int(ears.get("_last_flap_tick"))
@@ -233,7 +232,7 @@ func _check_enemy_and_bomb() -> void:
 		if node is BoneDrop:
 			bones += 1
 	_expect("inimigo: cai no buraco e some sem ossinho", minion.is_dead() and bones == 0)
-	var bomb := Player.BOMB_SCENE.instantiate() as Bomb
+	var bomb := Toolbelt.BOMB_SCENE.instantiate() as Bomb
 	bomb.position = _center(Vector2i(48, 8))
 	_chapter.add_child(bomb)
 	await _frames(3)

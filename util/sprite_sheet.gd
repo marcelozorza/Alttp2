@@ -12,12 +12,15 @@ extends Resource
 ## pixels do mundo.
 
 const SIDES: Array[String] = ["_down", "_side", "_up"]
+## O que falta de uma sequência que só acaba por algo de fora.
+const ENDLESS := 1 << 30
 
 @export var texture: Texture2D
 ## Tamanho do quadro inteiro, com a folga em volta.
 @export var cell := Vector2.ZERO
 ## Por sequência: primeiro quadro, quantos quadros, ticks de cada um e se
-## repete (1) ou para no último (0).
+## repete (1) ou para no último (0). Quem tem passagens traz ainda o primeiro
+## quadro, quantos são e os ticks de cada um, da entrada e depois da saída.
 @export var clips := {}
 ## Parte pintada de cada quadro, a partir da origem do nó.
 @export var painted: Array[Rect2] = []
@@ -51,10 +54,23 @@ func _clip_on_side(side: String, name: StringName) -> StringName:
 	return name
 
 
-## Quadro de uma sequência depois de tantos ticks do começo dela.
-func frame(clip: StringName, elapsed: int) -> int:
+## Quadro de uma sequência depois de tantos ticks do começo dela. left são os
+## ticks que faltam para outra tomar o lugar, contando este.
+##
+## Quem tem passagens começa pela entrada, que vem da pose de antes, e nos
+## últimos ticks passa a saída, que leva à pose de depois.
+func frame(clip: StringName, elapsed: int, left := ENDLESS) -> int:
 	var data: PackedInt32Array = clips[clip]
-	var step := maxi(elapsed, 0) / data[2]
+	var late := maxi(elapsed, 0)
+	if data.size() > 4:
+		var leaving := data[8] * data[9] - maxi(left, 1)
+		if leaving >= 0:
+			return data[7] + leaving / data[9]
+		var entering := data[5] * data[6]
+		if late < entering:
+			return data[4] + late / data[6]
+		late -= entering
+	var step := late / data[2]
 	var count := data[1]
 	return data[0] + (step % count if data[3] else mini(step, count - 1))
 
@@ -73,6 +89,13 @@ func pace(clip: StringName) -> int:
 func duration(clip: StringName) -> int:
 	var data: PackedInt32Array = clips[clip]
 	return data[1] * data[2]
+
+
+## Ticks da sequência com a entrada e a saída.
+func span(clip: StringName) -> int:
+	var data: PackedInt32Array = clips[clip]
+	var passages := data[5] * data[6] + data[8] * data[9] if data.size() > 4 else 0
+	return data[1] * data[2] + passages
 
 
 ## Parte pintada do quadro, a partir da origem, já espelhada se for o caso.
