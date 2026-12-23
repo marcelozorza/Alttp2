@@ -107,6 +107,12 @@ var shine := 0.0
 var water := Water.NONE
 ## O chão, para as pegadas (PawPrints).
 var soil := PawPrints.HARD
+## Os bichinhos que moram ali (Habitat): o que anda no chão e a toca dele na parede, a
+## plumagem do bando e os peixes embaixo do piso.
+var critter := ""
+var den: Texture2D
+var flock := ""
+var has_fish := false
 ## Cor do ambiente longe das tochas, que multiplica o que está na tela. Perto
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.70, 0.71, 0.86)
@@ -147,6 +153,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 				load("res://art/lair_castle_light.res")
 			)
 			theme._lay_rug()
+			theme._house("mouse_brown")
 			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.81, 0.75, 0.90)
@@ -157,6 +164,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/fish_rack.res"))
 			theme._stand(load("res://art/sled.res"))
 			theme._host_boss(load("res://art/lair_ice.res"), load("res://art/arena_ice.res"))
+			theme.has_fish = true
 			theme.wall_detail_chance = 34
 			theme.soil = &"frost"
 			theme.ambient = Color(0.74, 0.81, 0.92)
@@ -170,6 +178,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
 			theme.water = Water.MOSSY
+			theme.critter = "frog"
 			theme._host_boss(load("res://art/lair_moss.res"), load("res://art/arena_moss.res"))
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
@@ -185,6 +194,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/dog_house_red.res"))
 			theme._stand(load("res://art/dog_house_teal.res"))
 			theme._stand(load("res://art/kibble.res"))
+			theme._house("mouse_gray")
 			theme._dig("res://art/pit_bones.res", Vector2.ZERO)
 			theme._host_boss(load("res://art/lair_kennel.res"), load("res://art/arena_kennel.res"))
 			theme.ambient = Color(0.74, 0.66, 0.70)
@@ -196,6 +206,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/flour_stack.res"))
 			theme._stand(load("res://art/millstones.res"))
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
+			theme._house("mouse_white")
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
 			theme._host_boss(
@@ -218,6 +229,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._host_over_pit(
 				load("res://art/lair_sky.res"), load("res://art/lair_sky_loop.res")
 			)
+			theme.flock = "dove"
 			theme.shine = 0.26
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
@@ -239,6 +251,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._host_over_pit(
 				load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res")
 			)
+			theme._house("beetle")
 			theme.pairs = 1
 			theme.water = Water.CLEAR
 			theme.soil = &"mine"
@@ -256,6 +269,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/war_drum.res"))
 			theme._host_boss(load("res://art/lair_keep.res"), load("res://art/arena_keep.res"))
 			theme._lay_rug()
+			theme.flock = "raven"
 			theme.shine = 0.24
 			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
 			theme.pit_glow = Color(0.22, 0.05, 0.03)
@@ -271,6 +285,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 				load("res://art/arena_stone.res"),
 				load("res://art/lair_stone_loop.res")
 			)
+			theme._house("mouse_gray")
 			theme.pairs = 1
 			theme.water = Water.CLEAR
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
@@ -328,6 +343,12 @@ func _dig(bottom: String, drift: Vector2) -> void:
 	pit = bottom
 	pit_clouds = "res://art/pit_mist.res"
 	pit_drift = drift
+
+
+## O bicho que mora num buraco da parede.
+func _house(kind: String) -> void:
+	critter = kind
+	den = load("res://art/den_%s.res" % name)
 
 
 func _lay_rug() -> void:

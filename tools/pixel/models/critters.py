@@ -334,11 +334,12 @@ def snake(clip, t):
 BAT = fur("purple", -0.10, 0.06)
 BAT_DARK = Material("purple", shift=-0.18)
 BAT_CHEST = fur("purple", 0.10, 0.06)
-MEMBRANE = Material("purple", shift=0.24, contrast=0.8)
+MEMBRANE = Material("pink", shift=0.02, contrast=0.8)
 
 
 def bat(clip, t):
-    """Morcego roxo de asas claras. A origem fica no ar, no meio do corpo."""
+    """Morcego roxo com a membrana da asa rosada, da cor de dentro da orelha, para a batida
+    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo."""
     turn = t * TAU
     flap = math.sin(turn)
     m = figure(1.12)
@@ -395,7 +396,7 @@ def bat(clip, t):
 
 MONKEY = fur("brown", -0.15, 0.06)
 MONKEY_SKIN = Material("tan", shift=0.06)
-HUSK = Material("brown", shift=0.04)
+HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
 TAIL_WAY = np.array([0.55, 0.0, -0.83])

@@ -1,4 +1,4 @@
-"""Os passarinhos do mundo (world/overworld/bird.gd), pixel a pixel, porque são
+"""Os passarinhos (world/wildlife/bird.gd), pixel a pixel, porque são
 pequenos demais para o traçado em volume.
 
 Todos olham para a direita. Cada letra é uma parte do corpo, e a plumagem diz a
@@ -18,6 +18,8 @@ PLUMAGES = {
     "sparrow": dict(b="tan 2", a="tan 1", p="brown 1", c="brown 3", r="bone 3", v="bone 3", l="bone 4", o="orange 2", g="brown 2"),
     "robin": dict(b="slate 3", a="slate 2", p="slate 1", c="slate 3", r="orange 3", v="orange 3", l="bone 4", o="gold 3", g="brown 2"),
     "snowbird": dict(b="slate 4", a="slate 3", p="slate 1", c="bone 5", r="bone 5", v="bone 5", l="bone 4", o="orange 3", g="slate 2"),
+    "dove": dict(b="bone 5", a="slate 5", p="slate 4", c="bone 5", r="bone 5", v="bone 5", l="bone 4", o="pink 3", g="pink 3"),
+    "raven": dict(b="slate 3", a="slate 1", p="coat 0", c="slate 3", r="slate 4", v="slate 2", l="slate 1", o="gold 3", g="gold 2"),
     "bluebird": dict(b="blue 3", a="blue 2", p="blue 1", c="blue 3", r="bone 4", v="orange 4", l="bone 5", o="slate 1", g="slate 2"),
 }
 EYE = dict(e="coat 0")

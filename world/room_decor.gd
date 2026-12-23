@@ -19,8 +19,10 @@ const TORCH_GAP := 2.6
 ## Do lado da sala ao meio da primeira tocha do alto, em casas. Mais perto, ela
 ## ficaria cortada pela aba das chaves (ui/hud.gd).
 const KEYS_TAB := 2.62
-## Do fim do trecho ao meio da coluna que fica na ponta, em casas.
+## Do fim do trecho ao meio da coluna que fica na ponta, em casas, e do lado da casa a
+## qualquer uma, que fica no meio dela, em pixels do mundo.
 const PIER_INSET := 0.25
+const PIER_SIDE := 6.0
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
@@ -85,6 +87,8 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
+## Os bichinhos que moram nela.
+var habitat: Habitat
 
 var _map: ChapterMap
 ## O meio das colunas entre dois vãos, em casas, por linha.
@@ -130,6 +134,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	if look.water != DungeonTheme.Water.NONE:
 		_flood()
 	_strew()
+	habitat = Habitat.new(map, self, hosts)
 
 
 ## Número de 0 a 99 que depende só da casa e do sal.
@@ -275,8 +280,19 @@ func _add_pier(x: float, y: int) -> void:
 		piers.append(corner)
 
 
+## Verdadeiro na parede em que não há coluna nem nada pendurado ou na frente.
+func is_bare(place: Rect2) -> bool:
+	var filled := _hung.duplicate()
+	for corner: Vector2 in piers:
+		var house := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
+		filled.append(house.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0))
+	for piece: Array in furniture:
+		filled.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
+	return not filled.any(place.intersects)
+
+
 ## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura.
-func _is_open(place: Rect2i) -> bool:
+func is_open(place: Rect2i) -> bool:
 	var level := _map.height_level(place.position)
 	for y: int in range(place.position.y, place.end.y):
 		for x: int in range(place.position.x, place.end.x):
@@ -326,7 +342,7 @@ func _lay_arena() -> void:
 	one.piece = Rect2(Vector2.ZERO, look.arena.get_size())
 	one.place = Rect2(Vector2(middle, (north + south) / 2.0) - size / 2.0, size)
 	one.is_rug = look.rug
-	if _is_open(_cells_under(one.place)):
+	if is_open(_cells_under(one.place)):
 		emblems.append(one)
 
 
@@ -357,12 +373,12 @@ func _place_emblems() -> void:
 	var screen := area.position / ChapterRooms.ROOM_TILES
 	var turn := screen.x + screen.y + look.first_emblem
 	if look.loose_emblems:
-		for open_floor: Rect2i in _open_floors():
+		for open_floor: Rect2i in open_floors():
 			turn = _place_emblem(open_floor, turn, 0.0) + 1
 	elif look.track:
 		_place_emblem(area, turn, 0.0)
 	elif _place_emblem(area, turn, EMBLEM_GAP) < 0 and _emblem_for(area, turn, 0.0) >= 0:
-		for open_floor: Rect2i in _open_floors():
+		for open_floor: Rect2i in open_floors():
 			_place_emblem(open_floor, turn, EMBLEM_GAP)
 
 
@@ -386,7 +402,7 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 		var kind := (turn + i) % look.emblems.size()
 		var place := _middle_of(open_floor, look.emblems[kind])
 		var around := ChapterMap.cells_in(_cells_under(place.grow(gap)))
-		if _is_open(_cells_under(place)) and around.all(_map.is_firm):
+		if is_open(_cells_under(place)) and around.all(_map.is_firm):
 			return kind
 	return -1
 
@@ -410,17 +426,17 @@ func _shine_on_emblem() -> void:
 
 ## O maior pedaço de piso livre em que cabe a menor das peças, e o igual a ele do outro
 ## lado da sala, se houver.
-func _open_floors() -> Array[Rect2i]:
+func open_floors() -> Array[Rect2i]:
 	var widest := Rect2i()
 	for corner: Vector2i in ChapterMap.cells_in(area).filter(_map.is_clear):
 		# Dali até o fim da sala, já não cabe um maior.
 		if Rect2i(corner, area.end - corner).get_area() <= widest.get_area():
 			continue
 		var place := Rect2i(corner, look.emblems.back())
-		if not _is_open(place):
+		if not is_open(place):
 			continue
 		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
-			while _is_open(place.grow_side(side, 1)):
+			while is_open(place.grow_side(side, 1)):
 				place = place.grow_side(side, 1)
 		if place.get_area() > widest.get_area():
 			widest = place
@@ -428,7 +444,7 @@ func _open_floors() -> Array[Rect2i]:
 		return []
 	var across := area.position.x + area.end.x - widest.end.x
 	var twin := Rect2i(Vector2i(across, widest.position.y), widest.size)
-	if twin.intersects(widest) or not _is_open(twin):
+	if twin.intersects(widest) or not is_open(twin):
 		return [widest]
 	return [widest, twin]
 
@@ -532,7 +548,7 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for cell: Vector2i in ChapterMap.cells_in(wall):
 		if not _map.is_face(cell):
 			return false
-	if not _is_open(Rect2i(wall.position + Vector2i.DOWN, wall.size)):
+	if not is_open(Rect2i(wall.position + Vector2i.DOWN, wall.size)):
 		return false
 	for cell: Vector2i in pillars:
 		if place.intersects(place_of_pillar(cell, look.pillar)):
@@ -572,10 +588,10 @@ func _flood() -> void:
 
 ## Abre uma poça na primeira casa sorteada em que ela cabe inteira.
 func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
-	for corner: Vector2i in _by_lot(corners):
+	for corner: Vector2i in by_lot(corners):
 		var pool := pools[chance(corner, 6) % pools.size()]
 		var place := Rect2i(corner, pool.size)
-		if not _is_open(place) or ChapterMap.cells_in(place).any(_has_emblem):
+		if not is_open(place) or ChapterMap.cells_in(place).any(_has_emblem):
 			continue
 		if puddles.all(func(other: Array) -> bool: return corner.distance_to(other[1]) >= POOL_GAP):
 			pool.position.y += look.water * POOL_ROWS
@@ -591,7 +607,7 @@ func _strew() -> void:
 		return
 	var chosen: Array[Vector2i] = []
 	var most := LITTER * ChapterRooms.screens_in(area).size()
-	for cell: Vector2i in _by_lot(ChapterMap.cells_in(area).filter(_takes_litter)):
+	for cell: Vector2i in by_lot(ChapterMap.cells_in(area).filter(_takes_litter)):
 		if chosen.size() >= most:
 			break
 		if chosen.all(func(other: Vector2i) -> bool: return other.distance_to(cell) >= LITTER_GAP):
@@ -605,7 +621,7 @@ func _strew() -> void:
 
 
 ## As casas pela vez de cada uma no sorteio do que fica no chão.
-static func _by_lot(cells: Array[Vector2i]) -> Array[Vector2i]:
+static func by_lot(cells: Array[Vector2i]) -> Array[Vector2i]:
 	var lots: Array[Vector3i] = []
 	for cell: Vector2i in cells:
 		lots.append(Vector3i(chance(cell, 5), cell.x, cell.y))

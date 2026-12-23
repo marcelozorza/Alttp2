@@ -14,7 +14,7 @@ COAL = Material("nose", shift=-0.18, contrast=0.6)
 HOLLOW = Material("nose", shift=-0.42, contrast=0.1)
 
 
-def _aged(ramp, shift=0.0, moss=None, height=0.0, seed=0.0):
+def aged(ramp, shift=0.0, moss=None, height=0.0, seed=0.0):
     """Pedra lascada. moss cobre de verde o que está abaixo de height."""
 
     def paint(_local, model, _part):
@@ -39,12 +39,8 @@ def _plinth(m, half, material, height=11.0, trim=None):
 # ------------------------------------------------------------- estátuas
 
 
-def stone_hound():
-    """Cão de guarda sentado, de pedra: uma orelha em pé e a outra dobrada."""
-    m = Model()
-    stone = _aged("stone_wall", 0.10, "leaf_dry", 0.0, 0.4)
-    base = _plinth(m, 17.5, _aged("stone_wall", -0.02, "green", 4.0, 1.1))
-    m.push((0, base, 0))
+def sitting_hound(m, stone):
+    """Cão de guarda sentado, de pedra, com uma orelha em pé e a outra dobrada."""
     for side in (-1, 1):
         m.ball((side * 8.2, 7.0, -1.0), (6.6, 7.6, 8.4), stone, blend=2)
         m.ball((side * 11.4, 2.0, 7.4), (4.2, 2.4, 5.6), stone, blend=1)
@@ -65,14 +61,21 @@ def stone_hound():
         m.limb((-12.4, 10.2, 1.4), (-15.2, 2.4, 4.0), 3.6, 2.4, stone, blend=2)
         for side in (-1, 1):
             m.stamp((side * 4.8, 1.8, 8.8), ["kkkk", ".kk."], {"k": palette.RAMPS["stone_wall"][0]}, (side * 0.3, 0, 1), depth=7)
-    m.pop()
+
+
+def stone_hound():
+    """O cão de guarda no pedestal baixo dele."""
+    m = Model()
+    base = _plinth(m, 17.5, aged("stone_wall", -0.02, "green", 4.0, 1.1))
+    with m.push((0, base, 0)):
+        sitting_hound(m, aged("stone_wall", 0.10, "leaf_dry", 0.0, 0.4))
     return m
 
 
 def cat_idol():
     """Cabeça de gato gigante, meio enterrada, com musgo e a orelha quebrada."""
     m = Model()
-    stone = _aged("moss_floor", 0.06, "green", 3.0, 0.7)
+    stone = aged("moss_floor", 0.06, "green", 3.0, 0.7)
     dark = Material("moss_wall", shift=-0.24)
     m.ball((0, 23, -1), (28.4, 24.6, 14), stone)
     m.box((0, 9, -1), (22.0, 9, 11), stone, round=5, blend=5)
@@ -95,7 +98,7 @@ def cat_idol():
         m.stamp((side * 19.4, 17.0, 14.0), rows, ink, (side * 0.5, 0, 1), depth=9)
     rock(m, (-24, 0, 11), 5.4, stone, 31)
     rock(m, (23, 0, 12), 4.4, stone, 33)
-    _ivy(m, ((-22, 41, 14), (-9, 48, 6), (22, 39, 10)), 10.4)
+    ivy(m, ((-22, 41, 14), (-9, 48, 6), (22, 39, 10)), 10.4)
     for x, y, r in ((-14, 46.4, 5.4), (-6, 47.8, 6.4), (2, 47.4, 5.0), (-19, 42.4, 4.0)):
         m.ball((x, y, 1), (r, 2.6, 6.8), Material("green", shift=-0.20), blend=1)
     tuft(m, (-15, 0, 15), 9, 6, 3)
@@ -103,7 +106,7 @@ def cat_idol():
     return m
 
 
-def _ivy(m, vines, z):
+def ivy(m, vines, z):
     """Hera que desce: [x, altura de onde sai, quanto desce]."""
     tones = [Material("green", shift=shift) for shift in (-0.24, -0.12, 0.0)]
     for x, top, drop in vines:
@@ -116,7 +119,7 @@ def _ivy(m, vines, z):
 def broken_column():
     """Coluna quebrada das ruínas, com hera e o capitel caído ao pé."""
     m = Model()
-    stone = _aged("moss_floor", 0.06, "green", 4.0, 2.1)
+    stone = aged("moss_floor", 0.06, "green", 4.0, 2.1)
 
     def flutes(local, _model, _part):
         groove = np.cos(np.arctan2(local[:, 2], local[:, 0]) * 14) < -0.1
@@ -131,7 +134,7 @@ def broken_column():
         m.box((x, top - 6, -0.6), (3.4, 6.4, 8.4), Material("moss_floor", shift=0.10), rot=(0, 0, lean), round=0.9)
     m.box((20.4, 5.4, 8.0), (8.4, 5.0, 7.0), stone, rot=(0, 20, 14), round=1.0)
     m.ball((14.6, 6.0, 12.0), (4.4, 4.4, 2.6), shaft)
-    _ivy(m, ((-14.0, 47, 32), (-3.0, 50, 17)), 13.0)
+    ivy(m, ((-14.0, 47, 32), (-3.0, 50, 17)), 13.0)
     tuft(m, (-20, 0, 12), 8, 6, 9)
     return m
 
@@ -183,7 +186,7 @@ def snow_hound():
 def armor():
     """Armadura de guarda do castelo final, com a alabarda na mão."""
     m = Model()
-    base = _plinth(m, 14.4, _aged("keep_wall", 0.02), 8.0, Material("gold", shift=-0.16))
+    base = _plinth(m, 14.4, aged("keep_wall", 0.02), 8.0, Material("gold", shift=-0.16))
     m.push((0, base, 0), scale=1.04)
     for x in (-4.6, 4.6):
         m.limb((x, 3.4, 0), (x, 17, 0), 3.4, 3.9, STEEL)
@@ -594,7 +597,7 @@ def fountain(flow=0.0):
     """Fonte de parede: a água sai da boca de um cão de pedra e cai na pia.
     flow, de 0 a 1, é o ponto do laço em que a água está."""
     m = Model()
-    stone = _aged("stone_wall", 0.10, "green", 4.0, 3.2)
+    stone = aged("stone_wall", 0.10, "green", 4.0, 3.2)
     m.box((0, 27, -8), (22, 27, 4), stone, round=1.0)
     m.ball((0, 54, -8), (17, 10, 4), stone)
     m.box((0, 54.4, -7), (24, 2.0, 5), stone, round=0.8)

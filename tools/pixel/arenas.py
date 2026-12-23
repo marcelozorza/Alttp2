@@ -135,7 +135,8 @@ def guard(x, y, size):
 
 def three_heads(spec):
     """O mosaico do salão das ruínas: as três cabeças do cão que mora ali, cada uma na sua
-    roda, com pedaços que o tempo levou."""
+    roda, com pedaços que o tempo levou. As cores são lavadas, para o cão de verdade, que é
+    preto, se destacar em cima delas."""
     c, seed = Canvas((ROUND[0], 12 * T)), spec["seed"] + 440
     wheels = ((-186, 6, 90), (186, 6, 90), (0, 0, 126))
     row = np.floor(c.y / 6)
@@ -162,15 +163,15 @@ def three_heads(spec):
     lozenge = (np.abs((np.abs(c.x) + 12) % 48 - 24) + np.abs(np.abs(c.y) - 122)) < 13
     c.fill(kept & mostly(lozenge) & (wheel == 0), tone_of(2), "teal")
     far = middle(np.minimum(radius, 200))
-    c.fill(kept & mostly(wheel > 0), tone_of(3), "slate")
+    c.fill(kept & mostly(wheel > 0), tone_of(4), "slate")
     c.fill(kept & (wheel > 0) & (far < 7), tone_of(1), "teal")
     c.fill(kept & (wheel > 0) & (far >= 7) & (far < 14), tone_of(4), "moss_floor")
-    c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(1), "teal")
+    c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(2), "teal")
     for x, y, reach in wheels:
         head, light, eyes, dark, fangs = guard(c.x - x, c.y - y - reach * 0.06, reach * 0.71)
-        c.fill(kept & mostly(head), tone_of(2), "moss_wall")
-        c.fill(kept & mostly(light), tone_of(2), "brown")
-        c.fill(kept & mostly(dark), tone_of(0), "moss_wall")
+        c.fill(kept & mostly(head), tone_of(3), "moss_floor")
+        c.fill(kept & mostly(light), tone_of(4), "brown")
+        c.fill(kept & mostly(dark), tone_of(2), "moss_wall")
         c.fill(kept & mostly(eyes), tone_of(2), "red")
         c.fill(kept & mostly(fangs), tone_of(4), "bone")
     c.fill(kept & ~np.roll(kept, 1, 0), 1, "moss_floor")

@@ -4,7 +4,7 @@
 import numpy as np
 
 from ..sdf import Material, Model
-from .furniture import _aged, _ivy
+from .furniture import aged, ivy
 from .props import DARK_IRON, GOLD, IRON, grain
 
 # Metade da largura e da fundura da base. A câmera olha de cima, então a fundura
@@ -100,7 +100,7 @@ def mine():
     calçando o pé."""
     m = Model()
     wood = grain("wood", -0.10, 0.8)
-    rock = _aged("mine_wall", 0.06, seed=1.3)
+    rock = aged("mine_wall", 0.06, seed=1.3)
     for x, z, half, turn in ((-13, 12, 10, 20), (12, 15, 11, -14), (15, -8, 9, 40), (-15, -10, 9, 65), (0, 22, 9, 5), (1, -20, 10, 30)):
         m.stone((x, 5.0, z), (half, 8.0, half), rock, rot=(0, turn, 0), sits=5.0)
     m.box((0, 33.0, 0), (11.6, 32.0, 12.6), wood, round=2.2)
@@ -125,7 +125,7 @@ def _drums(m, y, material, radius, heights, seed):
 def stone():
     """Coluna do tutorial: tambores de pedra lascada."""
     m = Model()
-    rock = _aged("stone_wall", 0.04, "green", 4.0, 0.8)
+    rock = aged("stone_wall", 0.04, "green", 4.0, 0.8)
     y = _base(m, rock, rock)
     y = _drums(m, y, rock, 13.2, (13, 12, 13, 12), 4)
     _capital(m, y, rock, rock)
@@ -135,18 +135,18 @@ def stone():
 def moss():
     """Coluna das ruínas, com hera."""
     m = Model()
-    rock = _aged("moss_floor", -0.04, "green", 5.0, 2.6)
+    rock = aged("moss_floor", -0.04, "green", 5.0, 2.6)
     y = _base(m, rock, rock)
     y = _drums(m, y, rock, 13.2, (13, 12, 13, 12), 9)
     _capital(m, y, rock, rock)
-    _ivy(m, ((-8.0, 60, 16), (6.0, 62, 32)), 14.0)
+    ivy(m, ((-8.0, 60, 16), (6.0, 62, 32)), 14.0)
     return m
 
 
 def ice():
     """Coluna do gelo, com neve no capitel e no pé."""
     m = Model()
-    rock = _aged("ice_wall", 0.06, seed=3.1)
+    rock = aged("ice_wall", 0.06, seed=3.1)
     snow = Material("ice", shift=0.10, contrast=0.9)
     y = _base(m, rock, rock)
     y = _drums(m, y, rock, 13.2, (17, 16, 17), 6)

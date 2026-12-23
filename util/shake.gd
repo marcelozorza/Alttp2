@@ -7,6 +7,9 @@ extends Node
 ## Quanto o tremor perde por tick.
 const FADE := 0.22
 
+## O tick em que o último começou.
+static var _last := -1000
+
 var _strength := 0.0
 
 
@@ -21,6 +24,13 @@ static func start(near: Node, strength: float) -> void:
 		shake.name = "Shake"
 		camera.add_child(shake)
 	shake._strength = maxf(shake._strength, strength)
+	_last = Clock.tick
+
+
+## Verdadeiro até o tick seguinte ao começo de um tremor, para quem se assusta com ele
+## (world/wildlife/).
+static func just_began() -> bool:
+	return Clock.tick - _last <= 1
 
 
 func _physics_process(_delta: float) -> void:

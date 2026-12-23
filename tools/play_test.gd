@@ -42,6 +42,11 @@ var _failures := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Sem tela, a janela do Godot tem 64 pixels de lado, e o que dorme fora dela não
+	# acordaria. O teste vê o mesmo tanto do mundo que o jogo mostra.
+	var window := get_tree().root
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	window.content_scale_size = Vector2i(Stage.SCREEN)
 	_run.call_deferred()
 
 

@@ -71,6 +71,13 @@ static func stand(
 	paint(node, sheet, index, at, flipped)
 
 
+## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.
+static func leave(node: Node2D) -> void:
+	if node.has_meta(SLOT):
+		node.remove_meta(SLOT)
+		node.remove_from_group(GROUP)
+
+
 ## Quem está a menos de reach pixels do que canvas mostra na tela.
 static func near(canvas: CanvasItem, reach: float) -> Array[Footing]:
 	var view := Stage.view_of(canvas).grow(reach)

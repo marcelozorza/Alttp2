@@ -20,10 +20,13 @@ const PROPS := preload("res://art/world_props.res")
 const FLAME := preload("res://art/brazier_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
 const SHADE := preload("res://art/world_shade.res")
+const BURROW := preload("res://art/den_burrow.res")
 ## O chão em que a pata marca: a transparência diz qual dos SOILS é, do primeiro ao
 ## último em partes iguais (tools/pixel/world/place.py).
 const SOIL := preload("res://art/world_soil.res")
 const SOILS: Array[StringName] = [PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand"]
+## Do canto do desenho da toca do coelho à porta dela, no pé do barranco.
+const BURROW_DOOR := Vector2(14.0, 14.0)
 ## Meio do pé da cascata, onde a névoa nasce.
 const CASCADE_FOOT := Vector2(992.0, 434.0)
 ## Do alto do barranco ao que a água reflete dele, em pixels.
@@ -41,6 +44,8 @@ const PLANT_SWAY := 0.075
 ## Materiais do vento, um para todas as árvores e outro para toda a relva.
 var _wind := _sway(TREE_SWAY)
 var _breeze := _sway(PLANT_SWAY)
+## A água por cima dos peixes.
+var _surface := ShaderMaterial.new()
 var _soil := SOIL.get_image()
 
 
@@ -50,6 +55,12 @@ func _ready() -> void:
 	water.set_shader_parameter(&"ramp", RAMP)
 	material = water
 	_loop(self, MIST, &"rise", CASCADE_FOOT)
+	_surface.shader = preload("res://world/overworld/fish.gdshader")
+	_surface.set_shader_parameter(&"ground", GROUND)
+	for entry: Array in WorldLayout.SHOALS:
+		var shoal := Shoal.of(entry[0], entry[1], entry[2])
+		shoal.material = _surface
+		add_child(shoal)
 	var mirror := Mirror.new()
 	mirror.on_water(GROUND, BANK)
 	add_child(mirror)
@@ -63,9 +74,8 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var tick := float(Clock.tick)
-	(material as ShaderMaterial).set_shader_parameter(&"ticks", tick)
-	_wind.set_shader_parameter(&"ticks", tick)
-	_breeze.set_shader_parameter(&"ticks", tick)
+	for look: ShaderMaterial in [material, _surface, _wind, _breeze]:
+		look.set_shader_parameter(&"ticks", tick)
 	var player := Player.find(get_tree())
 	if player:
 		_breeze.set_shader_parameter(&"walker", player.global_position)
@@ -83,8 +93,7 @@ func _soil_at(point: Vector2) -> StringName:
 	return SOILS[roundi(_soil.get_pixelv(part).a * (SOILS.size() - 1))]
 
 
-## Põe os objetos, as plantas e os pássaros de WorldLayout na camada dos
-## personagens.
+## Põe os objetos, as plantas e os bichos de WorldLayout na camada dos personagens.
 func plant(layer: Node2D) -> void:
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
@@ -96,11 +105,24 @@ func plant(layer: Node2D) -> void:
 		elif clip == &"lantern_post":
 			Lighting.add(sprite, 80.0, Lighting.FIRE, 0.10, Vector2(10.0, -20.0))
 	for entry: Array in WorldLayout.PLANTS:
-		var clip := StringName(entry[0] as String)
-		for i: int in range(1, entry.size(), 2):
-			_add(layer, clip, Vector2(entry[i], entry[i + 1])).material = _breeze
+		for at: Vector2 in _points(entry):
+			_add(layer, StringName(entry[0] as String), at).material = _breeze
 	for flock: Array in WorldLayout.FLOCKS:
 		Flock.settle(layer, flock[0], flock[1], flock[2])
+	for entry: Array in WorldLayout.CRITTERS:
+		_settle(layer, entry[0], _points(entry))
+
+
+## Põe um bicho do chão, que mora no primeiro dos pontos, e a toca do coelho.
+func _settle(layer: Node2D, kind: String, haunts: Array[Vector2]) -> void:
+	var door: Vector2 = haunts.pop_front()
+	layer.add_child(Critter.of(kind, door, haunts))
+	if kind.begins_with("rabbit"):
+		var burrow := Sprite2D.new()
+		burrow.texture = BURROW
+		burrow.centered = false
+		burrow.position = door - BURROW_DOOR
+		add_child(burrow)
 
 
 func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
@@ -110,6 +132,14 @@ func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
 	sprite.position = at
 	layer.add_child(sprite)
 	return sprite
+
+
+## Os pontos de uma linha de WorldLayout: o nome e, depois, x e y alternados.
+static func _points(entry: Array) -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for i: int in range(1, entry.size(), 2):
+		points.append(Vector2(entry[i], entry[i + 1]))
+	return points
 
 
 static func _sway(strength: float) -> ShaderMaterial:

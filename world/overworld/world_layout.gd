@@ -17,8 +17,14 @@ class_name WorldLayout
 ## WEATHER é o ar próprio de alguns terrenos: o tema dele (world/air.gd) e a área
 ## da elipse, em pixels do mundo.
 ##
-## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o
+## FLOCKS são os bandos de passarinhos (world/wildlife/bird.gd): a plumagem, o
 ## meio do bando, em pixels do mundo, e quantos são.
+##
+## CRITTERS são os bichos do chão (world/wildlife/critter.gd): quem é, a porta da
+## casa e os lugares em que ele para, em x e y alternados.
+##
+## SHOALS são os peixes (world/wildlife/shoal.gd): quem são, a elipse de água em que
+## nadam, em pixels do mundo, e quantos.
 ##
 ## SUN é para onde vai a sombra de cada pixel de altura. As do chão já estão
 ## pintadas nele, e a de quem anda sai de world/lighting/cast_shadows.gd.
@@ -381,4 +387,18 @@ const FLOCKS := [
 	["bluebird", Vector2(883, 336), 3],
 	["bluebird", Vector2(998, 579), 3],
 	["snowbird", Vector2(976, 147), 3],
+]
+
+const CRITTERS := [
+	["rabbit_brown", 544, 418, 509, 435, 563, 442, 586, 461, 544, 470, 531, 445],
+	["rabbit_gray", 749, 418, 710, 438, 730, 461, 790, 435, 822, 445, 698, 464],
+	["rabbit_white", 1126, 414, 1091, 438, 1139, 442, 1162, 435, 1114, 464, 1149, 467],
+	["frog_brown", 493, 601, 461, 627, 496, 637, 531, 624, 509, 650],
+	["frog_brown", 371, 280, 406, 272, 435, 266, 413, 246],
+]
+
+const SHOALS := [
+	["koi", Transform2D(0.000, Vector2(94, 42), 0.0, Vector2(302, 307)), 6],
+	["silver", Transform2D(-0.188, Vector2(308, 30), 0.0, Vector2(418, 598)), 9],
+	["silver", Transform2D(-0.169, Vector2(247, 29), 0.0, Vector2(755, 528)), 7],
 ]

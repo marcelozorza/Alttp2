@@ -212,8 +212,9 @@ func build() -> void:
 		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
-## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as
-## colunas soltas entre os personagens, porque elas escondem quem passa atrás.
+## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as colunas
+## soltas e os bichos do chão entre os personagens, porque elas escondem quem passa
+## atrás.
 func furnish(parent: Node2D, actors: Node2D) -> void:
 	for decor: RoomDecor in decors:
 		var canvas := FurnitureCanvas.new()
@@ -227,6 +228,15 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 			var pillar := Pillar.new(cell, decor.look.pillar)
 			actors.add_child(pillar)
 			_pillars.append(pillar)
+		_populate(decor, actors)
+
+
+func _populate(decor: RoomDecor, actors: Node2D) -> void:
+	var habitat := decor.habitat
+	if habitat.haunts:
+		actors.add_child(Critter.of(decor.look.critter, habitat.home, habitat.haunts))
+	if habitat.flock:
+		Flock.settle(actors, decor.look.flock, habitat.perch, habitat.flock)
 
 
 ## As colunas soltas abrem caminho para o Giorgino, os inimigos da sala dele e os
@@ -314,8 +324,8 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 		canvas.draw_texture(prop[0], prop[1])
 	var torches := decor.torches.map(func(corner: Vector2) -> Array: return [look.sconce, corner])
 	for prop: Array in decor.hangings + torches:
-		# As janelas ficam para dentro da parede.
-		if not look.window_lights.has(prop[0]):
+		# As janelas e a toca ficam para dentro da parede.
+		if not (look.window_lights.has(prop[0]) or prop[0] == look.den):
 			canvas.draw_texture(prop[0], prop[1] + HUNG_CAST, HUNG_SHADE)
 		if not look.loops.has(prop[0]):
 			canvas.draw_texture(prop[0], prop[1])
@@ -536,12 +546,18 @@ func _touches_floor(cell: Vector2i, reach: int) -> bool:
 	return false
 
 
-## O que se mexe na sala: as chamas, o que balança na parede e as goteiras.
+## O que se mexe na sala: os peixes embaixo do piso, as chamas, o que balança na parede
+## e as goteiras.
 func _add_loops(room: RoomCanvas) -> void:
 	var decor := room.decor
 	var look := decor.look
 	for corner: Vector2 in decor.torches:
 		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
+	if decor.habitat.fish:
+		var lake := ChapterMap.pixels_of(decor.habitat.lake)
+		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())
+		room.add_child(Shoal.of("big", water, 1))
+		room.add_child(Shoal.of("small", water, decor.habitat.fish))
 	var loops: Array[Loops] = []
 	if look.flame:
 		loops.append(Loops.of(look.flame, decor.wicks()))
