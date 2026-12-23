@@ -237,12 +237,12 @@ def lantern_post():
 def ore_pile():
     m = Model()
     stone = Material("mine_wall", shift=0.12)
-    rock(m, (-8, 0, 0), 12, stone, 31)
+    rock(m, (-4, 0, 0), 12, stone, 31)
     rock(m, (10, 0, 3), 9, stone, 32)
     rock(m, (1, 8, 0), 9, stone, 33)
     for x, y, z, r in ((-10, 13, 9, 3.0), (-2, 19, 7, 2.4), (6, 14, 9, 2.2), (13, 9, 9, 2.6), (-16, 7, 8, 2.0), (2, 9, 12, 2.0)):
         m.ball((x, y, z), r, GOLD)
-    with m.push((19, 0, 8), (0, 0, -24)):
+    with m.push((17, 0, 8), (0, 0, -24)):
         m.limb((0, 0, 0), (0, 25, 0), 1.7, 1.6, DARK_WOOD)
         m.limb((-10, 21, 0), (0, 26, 0), 1.0, 2.4, IRON, blend=1)
         m.limb((0, 26, 0), (11, 22, 0), 2.4, 1.0, IRON, blend=1)
@@ -310,8 +310,8 @@ PROPS = {
     "bush_a": lambda: bush(1),
     "bush_b": lambda: bush(7, wide=30),
     "bush_flower": lambda: bush(3, berries="pink"),
-    "rock_a": lambda: boulder(5),
-    "rock_b": lambda: boulder(14),
+    "rock_a": lambda: boulder(3),
+    "rock_b": lambda: boulder(8),
     "column": lambda: pillar(),
     "column_broken": lambda: pillar(True),
     "sign": sign,

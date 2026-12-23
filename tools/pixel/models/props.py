@@ -303,12 +303,17 @@ def bones_pile():
 
 
 def rock(m, at, size, material, seed=0):
+    """Pedra assentada no chão. A grande tem uma lasca encostada."""
     x, y, z = at
     r = np.random.default_rng(seed)
-    for _ in range(3):
-        d = r.uniform(-0.35, 0.35, 3) * size
-        half = r.uniform(0.62, 0.85, 3) * size
-        m.box((x + d[0], y + abs(d[1]) + half[1] * 0.5, z + d[2]), half, material, rot=tuple(r.uniform(-28, 28, 3)), round=size * 0.22)
+    sizes = [(0, 0, size)]
+    if size >= 10:
+        side = r.choice((-1, 1))
+        sizes.append((side * size * 0.95, size * 0.5, size * r.uniform(0.40, 0.55)))
+    for right, front, s in sizes:
+        half = r.uniform(0.90, 1.12, 3) * s * (1.12, 0.96, 1.0)
+        turn = r.uniform(-20, 20), r.uniform(0, 360), r.uniform(-20, 20)
+        m.stone((x + right, y + half[1] * 0.62, z + front), half, material, turn, half[1] * 0.62)
 
 
 def rubble():

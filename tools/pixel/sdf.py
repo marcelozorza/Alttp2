@@ -17,7 +17,7 @@ from numba import njit
 
 from . import palette
 
-ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS = range(5)
+ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS, STONE = range(6)
 # Luz do alto, da esquerda e um pouco da frente, no espaço da câmera.
 LIGHT = np.array([-0.46, 0.74, 0.50])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
@@ -25,6 +25,21 @@ RIM = np.array([0.62, 0.50, -0.60])
 RIM = RIM / np.linalg.norm(RIM)
 PITCH = math.radians(24.0)
 SAMPLES = 3
+
+
+def _facets(count=18, seed=9):
+    """As faces de uma pedra lascada: para onde cada uma olha e a que distância
+    do centro ela corta. As direções se espalham por igual, com um desvio."""
+    rng = np.random.default_rng(seed)
+    i = np.arange(count) + 0.5
+    down, turn = np.arccos(1 - 2 * i / count), math.pi * (1 + 5**0.5) * i
+    away = np.stack([np.cos(turn) * np.sin(down), np.cos(down), np.sin(turn) * np.sin(down)], axis=1)
+    away += rng.uniform(-0.30, 0.30, away.shape)
+    away /= np.linalg.norm(away, axis=1, keepdims=True)
+    return away, rng.uniform(0.76, 0.97, count)
+
+
+FACETS, CUTS = _facets()
 
 
 def rotation(x=0.0, y=0.0, z=0.0):
@@ -133,6 +148,11 @@ class Model:
     def ring(self, at, radius, thickness, material, rot=(0, 0, 0), blend=0.0):
         self._add(TORUS, at, rot, (radius, thickness, 0), material, blend)
 
+    def stone(self, at, half, material, rot=(0, 0, 0), sits=0.0):
+        """Pedra lascada, de faces planas. Cada giro mostra outra pedra. sits é
+        a altura do centro acima do chão, que corta a base dela em reta."""
+        self._add(STONE, at, rot, half, material, 0.0, sits)
+
     def stamp(self, at, rows, colors, normal=(0, 0, 1), depth=6.0, flip=False):
         """Carimbo desenhado à mão, como um olho, preso a um ponto do modelo.
         Só aparece quando o ponto está virado para a câmera e à vista."""
@@ -169,6 +189,13 @@ def _part(kind, m, o, s, r, px, py, pz):
         qx = (math.sqrt(x * x + z * z) - radius + r) / math.sqrt(1.0 + slope * slope)
         qy = abs(y) - s[1] + r
         return math.sqrt(max(qx, 0.0) ** 2 + max(qy, 0.0) ** 2) + min(max(qx, qy), 0.0) - r
+    if kind == 5:
+        x, y, z = x / s[0], y / s[1], z / s[2]
+        away = -9.0
+        for i in range(len(CUTS)):
+            away = max(away, FACETS[i, 0] * x + FACETS[i, 1] * y + FACETS[i, 2] * z - CUTS[i])
+        away *= min(s[0], s[1], s[2])
+        return max(away, -dy - r) if r > 0.0 else away
     q = math.sqrt(x * x + z * z) - s[0]
     return math.sqrt(q * q + y * y) - s[1]
 
