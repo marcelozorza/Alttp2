@@ -75,6 +75,14 @@ def ellipses(spots, seed, amount=0.5):
     return whole & (sizes > SPECK)[parts]
 
 
+def grains(seed, amount):
+    """Ruído de grãos deitados. Somado a um campo, faz um tom se desfazer no outro em
+    torrões, em vez de acabar num contorno liso."""
+    coarse = noise(SHAPE, (SHAPE[0] // 3, SHAPE[1] // 9), seed) - 0.5
+    fine = noise(SHAPE, (SHAPE[0] // 2, SHAPE[1] // 4), seed + 1) - 0.5
+    return amount * (coarse + 0.6 * fine)
+
+
 def ragged(seed, low, high, width=2):
     """Altura sorteada por coluna, para bordas de capim."""
     columns = Rng(seed).randint(low, high + 1, SHAPE[1] // width + 1)
@@ -86,15 +94,30 @@ FLOWERS = [
     ["w.w", ".y.", "w.w", ".g."],
     ["ww", "ww", "g."],
 ]
+# Tufos que misturam os dois tons da relva.
+FRINGE = [
+    ["a..a", ".aa.", ".aa."],
+    ["a.a", "aaa", ".a."],
+    ["a...a", ".a.a.", ".aaa.", "..a.."],
+    ["a.a.a", "aaaaa", ".aaa."],
+    [".a.a", "aaaa", ".aa."],
+]
+
+
 def _grass(t, land):
-    """Relva: manchas claras e escuras de borda recortada, tufos e flores."""
-    drift = blotches(11, 74, 3)
-    comb = ragged(5, 0, 7, 2)
-    rows = np.clip(np.arange(SHAPE[0])[:, None] + comb[None, :], 0, SHAPE[0] - 1)
-    drift = drift[rows, np.arange(SHAPE[1])[None, :]]
-    tone = np.full(SHAPE, 4, np.int16)
-    tone[drift < 0.34] = 3
-    t.fill(land, "grass", tone)
+    """Relva: manchas claras e escuras que se misturam por tufos na borda, e folhas soltas."""
+    bend = [34 * (fbm(SHAPE, (52, 80), seed, 2) - 0.5) for seed in (14, 15)]
+    y, x = np.mgrid[: SHAPE[0], : SHAPE[1]]
+    rows = np.clip(y + ragged(5, 0, 7) + bend[0], 0, SHAPE[0] - 1).astype(int)
+    columns = np.clip(x + bend[1], 0, SHAPE[1] - 1).astype(int)
+    dark = blotches(11, 74, 3)[rows, columns] < 0.34
+    t.fill(land, "grass", np.where(dark, 3, 4))
+    rng = Rng(19)
+    rim = land & ndimage.binary_dilation(dark, iterations=9) & ~ndimage.binary_erosion(dark, iterations=7)
+    ys, xs = np.nonzero(rim)
+    for k in rng.randint(0, len(ys), len(ys) // 40):
+        other = 4 if dark[ys[k], xs[k]] else 3
+        t.dot(ys[k], xs[k], FRINGE[rng.randint(len(FRINGE))], {"a": ("grass", other)})
     rng = Rng(17)
     for _ in range(L.WIDTH * L.HEIGHT * 15):
         y, x = rng.randint(4, SHAPE[0] - 2), rng.randint(4, SHAPE[1] - 4)
@@ -125,26 +148,35 @@ def _flowers(t, allowed):
 
 
 def _path(t, path, snow):
-    """Terra batida, com a beira do capim caindo sobre ela."""
-    drift = blotches(41, 40, 3)
-    tone = np.full(SHAPE, 4, np.int16)
-    tone[drift < 0.16] = 3
-    tone[drift > 0.74] = 5
-    t.fill(path, "dirt", tone)
-    streak = noise(SHAPE, (312, 120), 47) > 0.80
-    t.shade(path & streak & (drift > 0.16), 1)
-    iced = path & snow
-    t.fill(iced, "ice_floor", np.where(drift > 0.5, 5, 4))
+    """Terra batida: clara no meio, onde se pisa, e escura perto da relva. Onde ela entra na
+    neve, vira gelo."""
     away = ndimage.distance_transform_edt(path)
-    t.shade(path & (away < 3), 1)
-    t.shade(path & (away < 1.5), 1)
-    # O capim é mais alto que a terra: a beira de cima faz sombra.
-    lip = ragged(43, 3, 8)
+    drift = 0.62 * blotches(41, 54, 3) + 0.38 * np.minimum(away / 44, 1) + grains(47, 0.20)
+    t.fill(path, "dirt", 3 + (drift > 0.30).astype(np.int16) + (drift > 0.70))
+    t.fill(path & snow, "ice_floor", np.where(drift > 0.5, 5, 4))
+    pebbles(t, path & (away > 6) & ~snow, 430, 53, "dirt", 6)
+
+
+def _rim(t, low, seed):
+    """A beira de um chão mais baixo que o da volta: escura, e com a sombra dele em cima."""
+    away = ndimage.distance_transform_edt(low)
+    t.shade(low & (away < 3), 1)
+    t.shade(low & (away < 1.5), 1)
+    lip = ragged(seed, 3, 8)
     above = np.zeros(SHAPE, bool)
     for step in range(1, 9):
-        above |= ~move(path, step) & path & (step <= lip)[None, :]
+        above |= ~move(low, step) & low & (step <= lip)
     t.shade(above, 1)
-    pebbles(t, path & (away > 6) & ~iced, 430, 53, "dirt", 6)
+
+
+def _drifts(path, snow):
+    """A neve que o vento levou para a estrada: um banco de largura variada na divisa da
+    terra com o gelo, e uns montes soltos perto dele."""
+    past = ndimage.distance_transform_edt(~(path & snow)) + ndimage.distance_transform_edt(~(path & ~snow))
+    bank = past < np.maximum(9, 12 + 80 * (fbm(SHAPE, (52, 60), 57, 2) - 0.45))
+    heaps = (past < 90) & (fbm(SHAPE, (62, 70), 58, 2) > 0.70)
+    brush = np.hypot(*np.mgrid[-4:5, -4:5]) <= 4.3
+    return ndimage.binary_opening(path & (bank | heaps), brush)
 
 
 def _snow(t, snow):
@@ -406,17 +438,17 @@ def build():
     sand = ellipses(L.SAND, 59)
     _grass(t, everywhere)
     _path(t, path, snow)
-    tufts_on_edge(t, ~path & ~snow, path, 73)
-    ground = np.zeros(SHAPE, np.int16)
-    grit = fbm(SHAPE, (40, 60), 97, 3)
-    ground[:] = np.where(grit > 0.55, 3, 2)
-    t.fill(ash & ~path, "keep_floor", ground)
-    t.fill(ash & path, "keep_floor", ground + 1)
-    t.shade(ash & ~move(ash, -2), 1)
+    grit = fbm(SHAPE, (40, 60), 97, 3) + grains(98, 0.22)
+    # A cinza que passa para a estrada acaba em torrões.
+    ash &= ~path | (ndimage.distance_transform_edt(ash) > 12 + grains(99, 34))
+    t.fill(ash, "keep_floor", 2 + (grit > 0.55).astype(np.int16) + path)
+    t.fill(sand & ~path, "tan", 3 + (grit > 0.5).astype(np.int16))
+    low = path | ash | sand
+    _rim(t, low, 43)
+    tufts_on_edge(t, ~low & ~snow, low, 73)
     paving.lay(t, ash, "keep_floor", 504, missing=0.45)
-    t.fill(sand & ~path, "tan", np.where(grit > 0.5, 4, 3).astype(np.int16))
     paving.lay(t, sand, "tan", 602, missing=0.45)
-    _snow(t, snow & ~path)
+    _snow(t, ndimage.binary_closing(snow & ~path | _drifts(path, snow), iterations=2))
     plaza = ellipses([(20.8, 8.5, 3.6, 2.4)], 173, 0.15)
     paving.lay(t, plaza, "stone_floor", 201)
     door = ellipses([(6.0, 4.6, 2.7, 2.0)], 181, 0.2)

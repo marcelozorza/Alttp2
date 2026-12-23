@@ -169,6 +169,8 @@ def plants(t):
             busy[max(0, oy - 100) : oy, max(0, ox - 34) : ox + 34] = True
     for _name, (w, h), (fx, fy) in facades().values():
         busy[max(0, fy - h) : fy + 9, max(0, fx - w // 2 - 6) : fx + w // 2 + 6] = True
+        # Um tufo tem uns 20 pixels de altura e esconderia o que está ao pé da entrada.
+        busy[fy - 20 : fy + 30, max(0, fx - w // 2 - 24) : fx + w // 2 + 24] = True
     inside = ndimage.distance_transform_edt(grass)
     free = (inside > 7) & ~wild & ~busy
     wet = t.alpha < 128
