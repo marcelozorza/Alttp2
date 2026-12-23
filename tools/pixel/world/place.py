@@ -15,7 +15,7 @@ from ..ground import Rng, noise, over
 from ..models import entrances
 from ..models.objects import save_stone
 from . import layout as L
-from . import meadow, scenery, terrain
+from . import canvas, meadow, scenery, terrain
 
 T = L.T
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "world" / "overworld" / "world_layout.gd"
@@ -152,15 +152,15 @@ def split():
 def plants(t):
     """O que cresce na relva e na água do terreno t, sem esconder nem atravessar
     nada: nome e pé."""
-    y = np.arange(terrain.SHAPE[0])[:, None]
+    y = np.arange(canvas.SHAPE[0])[:, None]
     hill = (y > L.CLIFF_ROW * T - 16) & (y < (L.CLIFF_ROW + 2) * T + 14)
-    grass = ndimage.binary_closing(t.ramp == terrain.NAMES.index("grass"), iterations=3) & ~hill
+    grass = ndimage.binary_closing(t.ramp == canvas.NAMES.index("grass"), iterations=3) & ~hill
     wild = np.kron(L.cells("#"), np.ones((T, T), bool))
-    busy = np.zeros(terrain.SHAPE, bool)
+    busy = np.zeros(canvas.SHAPE, bool)
     for name, ox, oy in objects():
         tree = name in scenery.TREES
         wide = {"campfire": 62, "sign": 26}.get(name, 40 if tree else 32)
-        j, i = terrain._disc(oy - 2, ox, wide, wide * 0.6 if name == "campfire" else 15)
+        j, i = canvas.disc(oy - 2, ox, wide, wide * 0.6 if name == "campfire" else 15)
         busy[j, i] = True
         if tree:
             busy[max(0, oy - 100) : oy, max(0, ox - 34) : ox + 34] = True
@@ -169,14 +169,14 @@ def plants(t):
     inside = ndimage.distance_transform_edt(grass)
     free = (inside > 7) & ~wild & ~busy
     wet = t.alpha < 128
-    lane = np.zeros(terrain.SHAPE, bool)
+    lane = np.zeros(canvas.SHAPE, bool)
     lane[:, L.STAIR[0] * T - 34 : L.STAIR[1] * T + 34] = True
     lane[: (L.CLIFF_ROW + 3) * T + 30, L.FALL[0] * T - 20 : L.FALL[1] * T + 40] = True
     depth = ndimage.distance_transform_edt(wet)
     groups = terrain.blotches(419, 96) > 0.52
     shore = wet & (depth > 2) & (depth < 8) & ~lane & ~wild & groups
     woods = ndimage.distance_transform_edt(~wild) < 46
-    dry = np.zeros(terrain.SHAPE, bool)
+    dry = np.zeros(canvas.SHAPE, bool)
     dry[17 * T :, 30 * T :] = True
     return meadow.garden(free, shore, inside < 20, woods, dry)
 
@@ -187,7 +187,7 @@ def ground():
     standing = objects() + plants(t)
     woods = terrain.grown(L.cells("#") & ~_cliff_cells(), 211, soft=20)
     # Onde cada um encosta no chão, a luz não chega de lado nenhum.
-    under = np.zeros(terrain.SHAPE, bool)
+    under = np.zeros(canvas.SHAPE, bool)
     for name, x, y in _casters():
         rx, ry = (44, 17) if name in scenery.TREES else SHADOWS.get(name.rsplit("_", 1)[0], SHADOWS.get(name, (28, 9)))
         _shadow(under, x + 5, y - 3, rx, ry, x + y)
@@ -217,7 +217,7 @@ def _casters():
 def sunless():
     """Onde o sol não bate: a silhueta de tudo o que está de pé, deitada no chão, com
     frestas de luz embaixo das copas."""
-    leafy, hard = np.zeros(terrain.SHAPE, bool), np.zeros(terrain.SHAPE, bool)
+    leafy, hard = np.zeros(canvas.SHAPE, bool), np.zeros(canvas.SHAPE, bool)
     for name, x, y in _casters():
         drawn, foot, _box = picture(name)
         _lay(leafy if name in scenery.TREES else hard, drawn, foot, x, y - 2)
@@ -226,7 +226,7 @@ def sunless():
     for y, x in np.argwhere(L.cells("S")):
         _lay(hard, sdf.render(save_stone(), *STONE), STONE[1], int((x + 0.5) * T), int((y + 0.5) * T) + 18)
     leafy, hard = _smooth(leafy), _smooth(hard)
-    grain = noise(terrain.SHAPE, (terrain.SHAPE[0] // GAPS[1], terrain.SHAPE[1] // GAPS[0]), 91)
+    grain = noise(canvas.SHAPE, (canvas.SHAPE[0] // GAPS[1], canvas.SHAPE[1] // GAPS[0]), 91)
     gaps = (grain > GAPS_FROM) & ndimage.binary_erosion(leafy, iterations=5) & ~hard
     return (leafy | hard) & ~(ndimage.median_filter(gaps.astype(np.uint8), size=3) > 0)
 
@@ -250,7 +250,7 @@ def _smooth(mask):
 def shade_map():
     """A sombra do sol numa imagem pequena, para o jogo escurecer quem entra nela.
     Só a transparência conta."""
-    rows, columns = (side // SHADE_STEP for side in terrain.SHAPE)
+    rows, columns = (side // SHADE_STEP for side in canvas.SHAPE)
     part = sunless().reshape(rows, SHADE_STEP, columns, SHADE_STEP).mean(axis=(1, 3))
     out = np.full((rows, columns, 4), 255, np.uint8)
     out[..., 3] = np.rint(part * 255)
@@ -261,23 +261,23 @@ def _mirrored(t, water, standing):
     """O que cada ponto da água reflete da margem de cima: o barranco e quem está
     de pé perto dela. O resto é preto, que quer dizer céu. O shader mistura isto
     à água, que ele mesmo colore."""
-    seen = np.zeros(terrain.SHAPE + (4,), np.uint8)
-    rock = terrain.NAMES.index("mine_wall")
+    seen = np.zeros(canvas.SHAPE + (4,), np.uint8)
+    rock = canvas.NAMES.index("mine_wall")
     colors = np.array(palette.ramp("mine_wall"), np.uint8)
     tops = water & ~sdf.move(water, 1)
     # Altura do barranco acima de cada ponto em que a água começa.
-    bank = np.zeros(terrain.SHAPE, np.int16)
+    bank = np.zeros(canvas.SHAPE, np.int16)
     for y, x in np.argwhere(tops):
         while bank[y, x] < y and t.ramp[y - 1 - bank[y, x], x] == rock:
             bank[y, x] += 1
-        high = min(bank[y, x], terrain.SHAPE[0] - y)
+        high = min(bank[y, x], canvas.SHAPE[0] - y)
         seen[y : y + high, x, :3] = colors[t.tone[y - high : y, x][::-1]]
         seen[y : y + high, x, 3] = 255
     for name, x, y in sorted(standing, key=lambda one: one[2]):
         drawn, foot, _box = picture(name)
-        column = min(max(x, 0), terrain.SHAPE[1] - 1)
+        column = min(max(x, 0), canvas.SHAPE[1] - 1)
         below = np.nonzero(tops[y : y + 3 * T, column])[0]
-        if y >= terrain.SHAPE[0] or not (len(below) or water[y, column]):
+        if y >= canvas.SHAPE[0] or not (len(below) or water[y, column]):
             continue
         # O pé acima da água se reflete outro tanto abaixo dela.
         drop = 0 if water[y, column] else 2 * bank[y + below[0], column]
@@ -293,7 +293,7 @@ def _cliff_cells():
 
 
 def _shadow(mask, x, y, rx, ry, seed):
-    j, i = terrain._disc(y, x, rx, ry)
+    j, i = canvas.disc(y, x, rx, ry)
     if not len(j):
         return
     edge = ((i - x) / rx) ** 2 + ((j - y) / ry) ** 2
