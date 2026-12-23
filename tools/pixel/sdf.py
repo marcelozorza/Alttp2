@@ -217,7 +217,8 @@ def _scene(near, count, kinds, ms, os, ss, blends, rounds, mids, reach, px, py, 
     index = -1
     for n in range(count):
         i = near[n]
-        # A esfera que envolve a peça descarta as que estão longe.
+        # A esfera que envolve a peça descarta as que estão longe. Ela também diz até onde a
+        # cor da peça chega na emenda com a vizinha: mudar mids ou reach muda os desenhos.
         dx, dy, dz = px - mids[i, 0], py - mids[i, 1], pz - mids[i, 2]
         limit = best + blends[i] + reach[i]
         if dx * dx + dy * dy + dz * dz > limit * limit:
@@ -265,13 +266,15 @@ def _march(kinds, ms, os, ss, blends, rounds, mids, reach, bound, width, height,
     ly = light[1] * cp + light[2] * sp
     lz = -light[1] * sp + light[2] * cp
     tile = 4 * n
+    # Numa emenda, uma peça puxa a superfície da outra antes de encostar nela.
+    seam = blends.max()
     for cell in range(((h + tile - 1) // tile) * ((w + tile - 1) // tile)):
         across = (w + tile - 1) // tile
         top, left = cell // across * tile, cell % across * tile
         u = (left + tile * 0.5) / n - foot_x
         v = foot_y - (top + tile * 0.5) / n
         # A folga cobre o bloco (3) e a oclusão, medida até 7 da superfície.
-        count = _along(near, mids, reach, u, v * cp, -v * sp, 0.0, -sp, -cp, 11.0)
+        count = _along(near, mids, reach, u, v * cp, -v * sp, 0.0, -sp, -cp, 11.0 + seam)
         if count == 0:
             continue
         for sample in range(tile * tile):
@@ -322,7 +325,7 @@ def _march(kinds, ms, os, ss, blends, rounds, mids, reach, bound, width, height,
             lit = 1.0
             s = 1.6
             sx, sy, sz = px + nx * 0.8, py + ny * 0.8, pz + nz * 0.8
-            shadows = _along(dark, mids, reach, sx, sy, sz, lx, ly, lz, 9.0)
+            shadows = _along(dark, mids, reach, sx, sy, sz, lx, ly, lz, 9.0 + seam)
             for _ in range(22):
                 d, _a = _scene(
                     dark, shadows, kinds, ms, os, ss, blends, rounds, mids, reach, sx + lx * s, sy + ly * s, sz + lz * s

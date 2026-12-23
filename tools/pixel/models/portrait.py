@@ -73,12 +73,11 @@ def _eye(m, side, look):
                 m.ball((math.cos(a) * 2.6, (0.9 if curve > 0 else -0.6) + math.sin(a) * curve, 1.5), 0.46, BLACK if curve > 0 else LID)
             return
         if look == "half":
-            # Só a metade de baixo à vista, sob a borda escura da pálpebra.
-            m.ball((0, -1.0, 0), (2.7, 1.7, 1.4), BLACK)
-            m.ball((0, -1.2, 0.75), (2.0, 1.2, 1.1), IRIS)
-            m.ball((0, -0.9, 1.2), (1.4, 1.1, 0.9), BLACK)
-            for side in (-1, 1):
-                m.limb((side * 2.5, -0.5, 1.0), (0, 0.5, 1.7), 0.42, 0.5, BLACK)
+            # O mesmo olho, achatado para baixo pela pálpebra, com os cílios mais grossos.
+            m.ball((0, -0.65, 0), (2.8, 1.85, 1.5), BLACK)
+            m.ball((0, -1.0, 0.75), (2.15, 1.35, 1.2), IRIS)
+            m.ball((0, -0.8, 1.35), (1.35, 1.0, 0.9), BLACK)
+            m.ball((-0.7, -0.3, 2.15), (0.5, 0.35, 0.4), GLINT)
             return
         m.ball((0, 0, 0), (2.75, 2.85, 1.5), BLACK)
         m.ball((0, -0.25, 0.75), (2.1, 2.2, 1.2), IRIS)
