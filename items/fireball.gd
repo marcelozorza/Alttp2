@@ -31,6 +31,7 @@ var spared: Array[RID] = []
 
 var _traveled := 0.0
 var _shape := RectangleShape2D.new()
+var _born := Clock.tick
 
 
 func _ready() -> void:
@@ -84,6 +85,6 @@ func _burst(clip: StringName) -> void:
 func _draw() -> void:
 	var sheet := STRONG_SHEET if strong else SHEET
 	GroundShadow.draw(self, Vector2.ZERO, 22.0 if strong else 16.0)
-	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick)
+	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick - _born)
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
 	Footing.paint(self, sheet, index, at, direction.x < 0.0)

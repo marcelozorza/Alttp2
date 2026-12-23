@@ -70,21 +70,18 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 
 
 func _update_state() -> void:
-	var now := Clock.tick
 	var moved := global_position - _last_position
 	_last_position = global_position
 	_face_player()
 	_check_bones()
-	var elapsed := now - _state_tick
+	var elapsed := Clock.tick - _state_tick
+	var over := elapsed >= _state_ticks()
 	match _state:
-		State.DORMANT:
-			if elapsed >= GameMath.ticks(wake_time):
-				_start_windup()
-		State.APPROACH:
-			if elapsed >= GameMath.ticks(approach_time):
+		State.DORMANT, State.APPROACH, State.CHARGE_RECOVER:
+			if over:
 				_start_windup()
 		State.CHARGE_WINDUP:
-			if elapsed >= GameMath.ticks(charge_windup_time):
+			if over:
 				_charge()
 		State.CHARGE:
 			var expected := charge_speed * SPEED_SCALE / Engine.physics_ticks_per_second
@@ -92,15 +89,21 @@ func _update_state() -> void:
 				elapsed > CRASH_GRACE_TICKS
 				and moved.dot(_charge_direction) < expected * CRASH_SPEED_FRACTION
 			)
-			if crashed or elapsed >= GameMath.ticks(charge_time):
+			if crashed or over:
 				velocity = Vector2.ZERO
 				_enter(State.CHARGE_RECOVER)
-		State.CHARGE_RECOVER:
-			if elapsed >= GameMath.ticks(crash_recover_time):
-				_start_windup()
 		State.SLAM_RECOVER:
-			if now >= _stun_until_tick:
+			if over:
 				_enter(State.APPROACH)
+
+
+func _state_ticks() -> int:
+	match _state:
+		State.CHARGE_RECOVER:
+			return GameMath.ticks(crash_recover_time)
+		State.SLAM_RECOVER:
+			return _stun_until_tick - _state_tick
+	return super()
 
 
 ## Agacha virado para o Giorgino, na direção das quatro mais perto dele.
@@ -145,8 +148,10 @@ func _bone_hit(bone: Boomerang) -> void:
 
 
 ## Derrubado, fica deitado, tonto, com estrelas em volta da cabeça.
-func _show(
-	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
-) -> void:
+func _update_visuals() -> void:
 	art.dizzy = is_stunned()
-	super(&"stunned" if is_stunned() else clip, look, elapsed, color, warning)
+	if not is_stunned():
+		super()
+		return
+	var elapsed := Clock.tick - _state_tick
+	_show(&"stunned", _look, elapsed, _state_ticks() - elapsed, Hit.TIRED_FLASH)

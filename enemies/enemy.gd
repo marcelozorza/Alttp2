@@ -198,7 +198,7 @@ func _update_state() -> void:
 	var player := Player.find(get_tree())
 	var to_player := (player.global_position - global_position) if player else Vector2.ZERO
 	var in_sight := player != null and to_player.length() <= sight_range
-	var elapsed := Clock.tick - _state_tick
+	var over := Clock.tick - _state_tick >= _state_ticks()
 	match _state:
 		State.IDLE:
 			if in_sight:
@@ -214,31 +214,49 @@ func _update_state() -> void:
 			elif _can_throw(to_player.length()):
 				_enter(State.THROW_WINDUP)
 		State.WINDUP:
-			if elapsed >= GameMath.ticks(windup_time):
+			if over:
 				_lunge_landed = false
 				velocity = _lunge_direction * lunge_speed * SPEED_SCALE
 				_enter(State.LUNGE)
 		State.LUNGE:
-			if elapsed >= GameMath.ticks(lunge_time):
+			if over:
 				_enter(State.RECOVER)
-		State.RECOVER:
-			if elapsed >= GameMath.ticks(recover_time):
-				_enter(State.APPROACH)
 		State.THROW_WINDUP:
 			_look_direction = GameMath.snap_8(to_player)
-			if elapsed >= GameMath.ticks(throw_windup_time):
+			if over:
 				if player:
 					_throw(player.global_position)
 				_enter(State.THROW_RECOVER)
-		State.THROW_RECOVER:
-			if elapsed >= GameMath.ticks(throw_recover_time):
-				_enter(State.APPROACH)
-		State.STAGGER:
-			if elapsed >= GameMath.ticks(stagger_time) and Clock.tick >= _stun_until_tick:
+		State.RECOVER, State.THROW_RECOVER, State.STAGGER:
+			if over:
 				_enter(State.APPROACH)
 		State.DEAD:
-			if respawn_time > 0.0 and elapsed >= GameMath.ticks(respawn_time):
+			if respawn_time > 0.0 and over:
 				reset()
+
+
+## Ticks que o estado de agora dura. Parado ou andando, ele só muda por algo de
+## fora, como a distância até o personagem.
+func _state_ticks() -> int:
+	var seconds := 0.0
+	match _state:
+		State.IDLE, State.APPROACH:
+			return SpriteSheet.ENDLESS
+		State.WINDUP:
+			seconds = windup_time
+		State.LUNGE:
+			seconds = lunge_time
+		State.RECOVER:
+			seconds = recover_time
+		State.THROW_WINDUP:
+			seconds = throw_windup_time
+		State.THROW_RECOVER:
+			seconds = throw_recover_time
+		State.STAGGER:
+			return maxi(GameMath.ticks(stagger_time), _stun_until_tick - _state_tick)
+		State.DEAD:
+			seconds = respawn_time
+	return GameMath.ticks(seconds)
 
 
 ## Vaivém perpendicular à aproximação, para o inimigo que voa em ziguezague.
@@ -325,6 +343,7 @@ func _update_visuals() -> void:
 	if _state == State.DEAD:
 		return
 	var elapsed := Clock.tick - _state_tick
+	var left := _state_ticks() - elapsed
 	var clip := &"idle"
 	var color := Hit.NO_FLASH
 	match _state:
@@ -350,4 +369,4 @@ func _update_visuals() -> void:
 	var warning := _state == State.WINDUP or _state == State.THROW_WINDUP
 	art.dizzy = is_stunned()
 	art.lift = _hover_height()
-	_show(clip, _look_direction, elapsed, color, warning)
+	_show(clip, _look_direction, elapsed, left, color, warning)

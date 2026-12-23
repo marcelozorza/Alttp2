@@ -369,7 +369,7 @@ func _update_visuals() -> void:
 	art.bar_shown = _sheet_now() == core_sheet
 	# Da parede, ela some para dentro da poeira.
 	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
-	_show(clip, look, elapsed, Hit.NO_FLASH, _phase == Phase.WARN)
+	_show(clip, look, elapsed, SpriteSheet.ENDLESS, Hit.NO_FLASH, _phase == Phase.WARN)
 
 
 ## A guia esticada durante o puxão, da mão do Giorgino até o capacete.

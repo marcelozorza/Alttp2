@@ -13,9 +13,11 @@ import numpy as np
 from PIL import Image
 
 from . import palette, sdf
+from .tween import between
 
 SOURCE = pathlib.Path(__file__).resolve().parents[2] / "art" / "source"
 YAWS = {"down": 0.0, "up": 180.0, "side": 90.0}
+SIDES = tuple(YAWS)
 MAX_WIDTH = 2048
 
 
@@ -77,6 +79,7 @@ class Sheet:
         self.trim = trim
         self.frames = []
         self.clips = {}
+        self.poses = {}
         # Fogo e fumaça podem encostar na borda do quadro sem parecer cortados.
         self.loose = loose
         self.options = options
@@ -91,15 +94,51 @@ class Sheet:
         """Uma sequência em que draw(t) recebe o quanto dela já passou."""
         return self.clip(name, [functools.partial(draw, t) for t in _moments(count, loop)], ticks, loop)
 
-    def turn(self, name, pose, count=1, ticks=6, loop=True, sides=("down", "up", "side"), **values):
+    def born(self, name, draws, ticks=3):
+        """Quadros que passam uma vez só, antes de a sequência começar."""
+        main, _entry, leaving = self._parts(name)
+        self.clips[name] = main + [len(self.frames), len(draws), ticks] + leaving
+        self.frames += [lambda d=d: self._image(d(), 0.0) for d in draws]
+        return self
+
+    def turn(self, name, pose, count=1, ticks=6, loop=True, sides=SIDES, **values):
         """A mesma pose vista de cada lado. pose(t, yaw) recebe t como em run."""
+        self.poses[name] = functools.partial(pose, **values)
         for side in sides:
             yaw = self.yaws[side]
-            key = name if len(sides) == 1 else f"{name}_{side}"
-            self.clips[key] = [len(self.frames), count, ticks, int(loop)]
+            self.clips[_key(name, side, sides)] = [len(self.frames), count, ticks, int(loop)]
             for t in _moments(count, loop):
                 self.frames.append(lambda t=t, yaw=yaw: self._image(pose(t, yaw, **values), yaw))
         return self
+
+    def enter(self, name, start, shares, ticks=3, body=None, sides=SIDES):
+        """Põe antes de uma sequência a passagem que vem da pose de start. Com body, name
+        é uma sequência nova, com os quadros dele e outra entrada."""
+        body = body or name
+        for side in sides:
+            main, _entry, leaving = self._parts(_key(body, side, sides))
+            self.clips[_key(name, side, sides)] = main + self._passage(start, body, shares, ticks, side) + leaving
+        return self
+
+    def leave(self, name, end, shares, ticks=3, sides=SIDES):
+        """Põe no fim de uma sequência a passagem que leva à pose de end."""
+        for side in sides:
+            main, entry, _leaving = self._parts(_key(name, side, sides))
+            self.clips[_key(name, side, sides)] = main + entry + self._passage(name, end, shares, ticks, side)
+        return self
+
+    def _parts(self, key):
+        """O miolo de uma sequência, a entrada e a saída, se já as tem."""
+        clip = self.clips[key] + [0, 0, 1] * 2
+        return clip[:4], clip[4:7], clip[7:10]
+
+    def _passage(self, start, end, shares, ticks, side):
+        """Um quadro para cada parte do caminho entre as duas poses. Devolve onde eles
+        ficam na folha, quantos são e os ticks de cada um."""
+        first, last, yaw = self.poses[start], self.poses[end], self.yaws[side]
+        at = len(self.frames)
+        self.frames += [lambda k=k: self._image(between(first(0.0, yaw), last(0.0, yaw), k), yaw) for k in shares]
+        return [at, len(shares), ticks]
 
     def _image(self, drawn, yaw):
         if isinstance(drawn, np.ndarray):
@@ -140,6 +179,11 @@ class Sheet:
         Image.fromarray(snapped(sheet)).save(SOURCE / f"{self.name}.png")
         table = {"cell": [w, h], "foot": list(self.origin), "columns": columns, "clips": self.clips, "painted": painted}
         (SOURCE / f"{self.name}.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
+
+
+def _key(name, side, sides):
+    """Quem só tem um lado não o traz no nome."""
+    return name if len(sides) == 1 else f"{name}_{side}"
 
 
 def _moments(count, loop):

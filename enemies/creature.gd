@@ -95,13 +95,28 @@ func _to_player() -> Vector2:
 	return (player.global_position - global_position) if player else Vector2.ZERO
 
 
+## Diz se o aviso de ataque está aceso. Com o Giorgino no chão, não há mais a quem
+## avisar, e ninguém fica amarelo na tela de derrota.
+func _warns(elapsed: int) -> bool:
+	if posmod(elapsed, WARNING_TICKS) >= WARNING_LIT_TICKS:
+		return false
+	var player := Player.find(get_tree())
+	return player == null or not player.is_dead()
+
+
 ## Põe na tela o quadro, a vida e o clarão: vermelho ao levar dano, cinza
 ## quando o golpe não a afeta, amarelo piscando no aviso de um ataque e, fora
-## isso, a cor pedida. O golpe vale mais que o aviso.
+## isso, a cor pedida. O golpe vale mais que o aviso. elapsed são os ticks desde o
+## começo da sequência, e left, os que faltam para ela dar lugar a outra.
 func _show(
-	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
 ) -> void:
-	var blinks := warning and posmod(elapsed, WARNING_TICKS) < WARNING_LIT_TICKS
+	var blinks := warning and _warns(elapsed)
 	if Clock.tick - _hit_tick < Hit.FLASH_TICKS:
 		color = Hit.HURT_FLASH
 	elif Clock.tick - _immune_tick < Hit.FLASH_TICKS:
@@ -111,4 +126,4 @@ func _show(
 	art.shake = WARNING_SHAKE if blinks else Vector2.ZERO
 	art.life = float(health) / max_health
 	art.flash(color)
-	art.play(clip, look, elapsed)
+	art.play(clip, look, elapsed, left)

@@ -1,6 +1,7 @@
 """Itens no mundo e os efeitos deles: bomba, bumerangue, bola de fogo,
 lança-chamas, sopro, fogo no chão e faíscas."""
 
+import functools
 import math
 
 import numpy as np
@@ -37,9 +38,17 @@ def _aimed(image, side):
 
 
 def _fireball(name, size, radius, white):
+    """A cauda da bola nasce curta e cresce com o caminho, para não cobrir o rosto de
+    quem a cuspiu."""
     sheet = Sheet(name, (size, size), loose=True)
+    tails = [min(1.0, (8 + 14 * i) / (radius * 3.3)) for i in range(3)]
     for side, turns in (("down", 3), ("up", 1), ("side", 0)):
-        sheet.run(f"fly_{side}", lambda t, turns=turns: np.rot90(fire.comet(t, size, radius, white), turns), 8, 2)
+
+        def draw(t, tail=1.0, turns=turns):
+            return np.rot90(fire.comet(t, size, radius, white, tail), turns)
+
+        sheet.run(f"fly_{side}", draw, 8, 2)
+        sheet.born(f"fly_{side}", [functools.partial(draw, (i + 5) / 8, tail) for i, tail in enumerate(tails)], 2)
     return sheet
 
 

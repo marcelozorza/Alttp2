@@ -301,6 +301,7 @@ func _fire_bazooka(player: Player) -> void:
 	rocket.shooter = player
 	rocket.position = player.position + player.facing * 18.0
 	player.get_parent().add_child(rocket)
+	player.art.gesture(&"spit")
 	Sfx.play(&"bazooka_shot")
 
 

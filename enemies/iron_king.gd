@@ -134,11 +134,25 @@ func _die() -> void:
 	super()
 
 
+## Ele fica de joelhos do estouro da armadura até voltar a andar.
+func _update_visuals() -> void:
+	if _state != State.CHARGE_RECOVER or _state_tick >= _stagger_until_tick:
+		super()
+		return
+	var left := _state_ticks() - (Clock.tick - _state_tick)
+	_show(&"kneel", _look, Clock.tick - _shell_break_tick, left, Hit.TIRED_FLASH)
+
+
 ## Enfurecido, um brilho vermelho vai e volta sobre a armadura.
 func _show(
-	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
 ) -> void:
 	if is_enraged() and color.a == 0.0:
 		color = RAGE_FLASH
 		color.a *= 0.6 + 0.4 * sin(Clock.tick * RAGE_BEAT)
-	super(clip, look, elapsed, color, warning)
+	super(clip, look, elapsed, left, color, warning)

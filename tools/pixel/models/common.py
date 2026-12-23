@@ -47,6 +47,11 @@ def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, rise=0.05, depth=7):
     m.stamp((x, y, z), right, colors, (spread, rise, 1), depth=depth)
 
 
+def moment(t, *values):
+    """O valor em t entre os que se seguem a intervalos iguais, de 0 a 1."""
+    return float(np.interp(t * (len(values) - 1), range(len(values)), values))
+
+
 def joint(a, b, upper, lower, pole):
     """Cotovelo ou joelho entre a e b, dobrado para pole. Devolve a dobra e a
     ponta, puxada para o alcance."""

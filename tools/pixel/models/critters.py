@@ -420,33 +420,24 @@ def coconut_burst(t):
 
 
 def monkey(clip, t):
-    """Macaco cabeçudo de rabo em caracol, que joga coco."""
-    turn = t * TAU
-    wave = math.sin(turn)
+    """Macaco cabeçudo de rabo em caracol, que não sai do lugar e joga coco."""
+    wave = math.sin(t * TAU)
     m = figure(1.18)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 3.6) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    drop, lean, mood, mouth, ball = 0.0, 4.0, "grumpy", 0.0, False
-    left, right = (-12.6, 8.0, 4.6), (12.6, 8.0, 4.6)
-    if clip == "idle":
-        left, right = (-12.6, 8.0 + wave * 0.6, 4.6), (12.6, 8.0 + wave * 0.6, 4.6)
-    elif clip == "walk":
-        left, right = (-12.6, 9.0, 4.6 - sway * 7), (12.6, 9.0, 4.6 + sway * 7)
-    elif clip == "throw_windup":
+    drop, lean, stride, mood, mouth, ball = 0.0, 4.0, 0.0, "grumpy", 0.0, False
+    left, right = (-12.6, 8.0 + wave * 0.6, 4.6), (12.6, 8.0 + wave * 0.6, 4.6)
+    if clip == "throw_windup":
         lean, ball, drop = -10.0, True, 1.5
         left, right = (-6.4, 37.0 + wave, -1.0), (6.4, 37.0 + wave, -1.0)
     elif clip == "throw":
-        lean, mouth = 22.0, 1.6
+        lean, stride, mouth = 22.0, 6.0, 1.6
         left, right = (-6.0, 17.0, 20.0), (6.0, 17.0, 20.0)
-        lz, rz = 6.0, -6.0
-    elif clip == "recover":
-        drop, mood, lean = 1.6, "tired", 10.0
     elif clip == "hit":
         lean, mood, mouth = -16.0, "squint", 1.6
         left, right = (-17.0, 23.0, 4.0), (17.0, 23.0, 4.0)
-    hip = np.array([0, 9.6 - drop + (bounce * 1.4 - 0.7 if clip == "walk" else 0), 0])
-    for side, z, up in ((-1, lz, ll), (1, rz, rl)):
-        leg(m, hip + np.array([side * 4.4, 0, 0]), (side * 5.6, 2.4 + up, z), 4.0, MONKEY, MONKEY_SKIN, foot_size=(4.2, 2.5, 5.8), bend=2.8)
-    turned = (lean, sway * 6, 0)
+    hip = np.array([0, 9.6 - drop, 0])
+    for side in (-1, 1):
+        leg(m, hip + np.array([side * 4.4, 0, 0]), (side * 5.6, 2.4, -side * stride), 4.0, MONKEY, MONKEY_SKIN, foot_size=(4.2, 2.5, 5.8), bend=2.8)
+    turned = (lean, 0, 0)
     with m.push(tuple(hip), turned):
         m.ball((0, 5.0, 0), (8.0, 8.6, 7.0), MONKEY)
         m.ball((0, 4.4, 3.6), (5.8, 6.6, 4.2), MONKEY_SKIN)
@@ -465,7 +456,7 @@ def monkey(clip, t):
         if ball:
             middle = (ends[0] + ends[1]) / 2
             coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
-        with m.push((0, 18.4, 1.8), (-lean * 0.8, 0, sway * 2)):
+        with m.push((0, 18.4, 1.8), (-lean * 0.8, 0, 0)):
             m.ball((0, 3.0, 0), (11.4, 10.4, 9.8), MONKEY)
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
                 m.limb((x * 0.6, 11.0, z), (x * 1.6, 15.6 - abs(x), z), 2.6, 0.7, MONKEY, blend=1.5)

@@ -63,15 +63,16 @@ var _top := Node2D.new()
 func _ready() -> void:
 	_body.material = Lighting.BODY
 	add_child(_body)
-	_top.z_index = 1
+	# A barra é interface: fica por cima da luz da sala, com a cor dela mesma.
+	_top.z_index = Lighting.LAYER + 1
 	_top.draw.connect(_draw_top)
 	add_child(_top)
 	play(&"idle", Vector2.DOWN, 0)
 
 
-## Mostra o quadro da sequência depois de tantos ticks dela. Sem a sequência
-## na folha, vale a de andar ou a primeira, parada.
-func play(clip: StringName, look: Vector2, elapsed: int) -> void:
+## Mostra o quadro da sequência depois de tantos ticks dela, a left ticks do
+## fim. Sem a sequência na folha, vale a de andar ou a primeira, parada.
+func play(clip: StringName, look: Vector2, elapsed: int, left := SpriteSheet.ENDLESS) -> void:
 	var name := sheet.clip_for(clip, look)
 	if not sheet.clips.has(name):
 		name = _resting_clip(look)
@@ -80,7 +81,7 @@ func play(clip: StringName, look: Vector2, elapsed: int) -> void:
 		_clip = name
 		_foot = sheet.footing(_grounded_clip(look))
 		Footing.plant(_body, self, _foot)
-	_index = sheet.frame(name, elapsed)
+	_index = sheet.frame(name, elapsed, left)
 	_flipped = look.x < 0.0 and name.ends_with("_side")
 	_show_frame()
 

@@ -134,16 +134,14 @@ def _pose(clip, t, wave):
         "mouth": 0.0,
         "nod": 0.0,
     }
-    if clip in ("walk", "idle"):
-        paws = p["paws"]
-        if clip == "walk":
-            for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
-                a = turn + phase * TAU
-                x, y, z = paws[i]
-                paws[i] = (x, max(0.0, math.cos(a)) * 9.0, z + math.sin(a) * 13.0)
-            p["chest"][1] += abs(math.cos(turn)) * 2.0
-            p["rump"][1] += abs(math.sin(turn)) * 2.0
-            p["head"][1] -= abs(math.cos(turn)) * 1.4
+    if clip == "walk":
+        for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
+            a = turn + phase * TAU
+            x, _y, z = p["paws"][i]
+            p["paws"][i] = (x, max(0.0, math.cos(a)) * 9.0, z + math.sin(a) * 13.0)
+        p["chest"][1] += abs(math.cos(turn)) * 2.0
+        p["rump"][1] += abs(math.sin(turn)) * 2.0
+        p["head"][1] -= abs(math.cos(turn)) * 1.4
         p["mouth"] = 0.7
     elif clip == "slam_windup":
         # Empinado nas patas de trás.

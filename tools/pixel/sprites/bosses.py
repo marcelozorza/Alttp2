@@ -1,28 +1,72 @@
 """Folhas dos nove chefes."""
 
 from ..models import bosses as b
+from ..models.crab import SHELLS, crab
 from ..models.hound import STONE, hound
-from ..sheet import Sheet
+from ..sheet import SIDES, Sheet
 
-ACTS = {"walk": (6, 6), "slam_windup": (2, 4), "slam": (1, 6), "charge_windup": (2, 4), "charge": (4, 4), "recover": (2, 14)}
+# Sequência: quadros, ticks de cada um.
+ACTS = {"walk": (6, 6), "slam_windup": (4, 4), "slam": (1, 6), "charge_windup": (4, 4), "charge": (4, 4), "recover": (4, 8)}
 GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(4, 10))
 MOLE = {"idle": (4, 10), "dig": (4, 4)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
 MOLE_FRONT = {"dizzy": (4, 8), "cling": (2, 6)}
-GARGOYLE = {"perch": (4, 14), "fly": (6, 5), "windup": (2, 4), "dive": (2, 4), "stunned": (2, 12)}
+GARGOYLE = {"perch": (4, 14), "fly": (6, 5), "windup": (4, 4), "dive": (2, 4)}
+# As passagens de uma pose para outra, como em critters.py. halt é o cansaço de depois
+# da investida, com os mesmos quadros do de depois da pancada.
+EXITS = {
+    "slam_windup": ("slam", (0.4, 0.8), 2),
+    "recover": ("walk", (0.35, 0.75), 3),
+}
+ENTRIES = {
+    "slam_windup": ("walk", (0.3, 0.65, 0.9, 1.04), 3),
+    "charge_windup": ("walk", (0.4, 0.8, 1.06), 3),
+    "charge": ("charge_windup", (0.5,), 3),
+    "recover": ("slam", (0.35, 0.75), 4),
+    "halt": ("charge", (0.35, 0.75), 4, "recover"),
+}
+KING_ENTRIES = dict(ENTRIES, kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"))
+# O cão de guarda investe de novo assim que recupera o fôlego.
+GUARD_EXITS = {"stunned": ("walk", (0.35, 0.75), 4)}
+GUARD_ENTRIES = {
+    "charge_windup": ("recover", (0.4, 0.8, 1.06), 3),
+    "charge": ENTRIES["charge"],
+    "stunned": ("charge", (0.35, 0.75), 3),
+    "halt": ENTRIES["halt"],
+}
+GARGOYLE_ENTRIES = {
+    "windup": ("fly", (0.4, 0.8, 1.05), 3),
+    "dive": ("windup", (0.5,), 3),
+    "glide": ("dive", (0.4, 0.8), 4, "fly"),
+    "land": ("fly", (0.35, 0.75), 4, "perch"),
+    "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly"),
+}
 ROOM = {"room": (330, 330), "foot": (165, 240)}
 
 
-def _sheet(name, model, clips, side=78.0, front=0.0, sides=("down", "up", "side"), room=(270, 270), foot=(135, 195)):
+def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None):
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
     for clip, (count, ticks) in clips.items():
         sheet.turn(clip, lambda t, _yaw, clip=clip: model(clip, t), count, ticks, sides=sides)
+    # A saída primeiro, que quem divide os quadros de outra sequência leva junto.
+    for clip, passage in (exits or {}).items():
+        sheet.leave(clip, *passage, sides=sides)
+    for clip, passage in (entries or {}).items():
+        sheet.enter(clip, *passage, sides=sides)
     return sheet
 
 
-def _hound(name, clips=None, front=24.0, **looks):
+def _boss(name, model, side=78.0, entries=ENTRIES, **options):
+    return _sheet(name, model, ACTS, side, entries=entries, exits=EXITS, **options)
+
+
+def _hound(name, front=24.0, **looks):
     """Um cão é comprido: de frente e de costas, aparece um pouco de lado."""
-    return _sheet(name, lambda clip, t: hound(clip, t, **looks), clips or ACTS, front=front, **ROOM)
+    return _boss(name, lambda clip, t: hound(clip, t, **looks), front=front, **ROOM)
+
+
+def _guard(clip, t):
+    return hound(clip, t, looks="mastiff", collar="spiked")
 
 
 def _mole():
@@ -32,7 +76,7 @@ def _mole():
     for clips, options in ((MOLE_ONCE, {"loop": False}), (MOLE_FRONT, {"sides": ("down",)})):
         for clip, (count, ticks) in clips.items():
             sheet.turn(clip, lambda t, _yaw, clip=clip: b.mole(clip, t), count, ticks, **options)
-    return sheet
+    return sheet.enter("dizzy", "cling", (0.5,), sides=("down",))
 
 
 def _furrow():
@@ -44,19 +88,19 @@ def _furrow():
 
 def items():
     return [
-        *(_sheet(f"crab_{skin}", lambda clip, t, skin=skin: b.crab(clip, t, skin), ACTS) for skin in b.CRAB_SHELLS),
+        *(_boss(f"crab_{skin}", lambda clip, t, skin=skin: crab(clip, t, skin)) for skin in SHELLS),
         _hound("cerberus_shell", looks="cerberus", heads=3, armor=STONE, front=12.0),
         _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0),
         _hound("sentinel_shell", looks="stone", collar=None),
         _hound("sentinel_frost", looks="ice", collar=None),
         _hound("sentinel_core", looks="rottweiler"),
-        _hound("guard_dog", GUARD, looks="mastiff", collar="spiked"),
-        _sheet("scarecrow_shell", lambda clip, t: b.scarecrow(clip, t, True), ACTS, 70.0, **ROOM),
-        _sheet("scarecrow_core", lambda clip, t: b.scarecrow(clip, t, False), ACTS, 70.0, **ROOM),
-        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, **ROOM),
+        _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, **ROOM),
+        _boss("scarecrow_shell", lambda clip, t: b.scarecrow(clip, t, True), 70.0, **ROOM),
+        _boss("scarecrow_core", lambda clip, t: b.scarecrow(clip, t, False), 70.0, **ROOM),
+        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, **ROOM),
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=("down",)),
-        _sheet("iron_king_armor", lambda clip, t: b.king(clip, t, True), ACTS, 72.0, **ROOM),
-        _sheet("iron_king_bare", lambda clip, t: b.king(clip, t, False), ACTS, 72.0, **ROOM),
+        _boss("iron_king_armor", lambda clip, t: b.king(clip, t, True), 72.0, KING_ENTRIES, **ROOM),
+        _boss("iron_king_bare", lambda clip, t: b.king(clip, t, False), 72.0, KING_ENTRIES, **ROOM),
     ]

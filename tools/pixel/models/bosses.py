@@ -1,6 +1,6 @@
-"""Os chefes que não são cães. Grandes, com pose de ameaça. O que muda entre as fases de
-um chefe é o material (casca de gelo, armadura, fogo), nunca a silhueta dos
-golpes, para o jogador ler o ataque do mesmo jeito em todas."""
+"""O espantalho, a gárgula, a toupeira e o Rei de Ferro. Grandes, com pose de ameaça.
+O que muda entre as fases de um chefe é o material, como a armadura e o fogo, nunca a
+silhueta dos golpes, para o jogador ler o ataque do mesmo jeito em todas."""
 
 import math
 
@@ -24,97 +24,6 @@ WOOD = Material("wood", shift=-0.05)
 RED = Material("red", shift=-0.04)
 GLOW = Material("fire", glow=0.72)
 RED_EYE = {"y": "#f27057", "k": "#120d18"}
-
-
-# ---------------------------------------------------------------- caranguejo
-
-CRAB_BODY = Material("red", shift=-0.30)
-CRAB_LIMB = Material("red", shift=-0.26)
-BLACK_EYE = Material("coat", shift=-0.34, gloss=0.0, contrast=0.3)
-CRAB_SHELLS = {
-    "shell": cracked("ice", 0.10, 0.7, width=1.2, drop=0.16, contrast=0.95),
-    "thick": cracked("blue", 0.04, 1.0, width=1.2, drop=-0.16),
-    "core": cracked("red", -0.10, 0.8, width=1.2, drop=0.16),
-}
-
-
-def _pincer(m, at, rot, gape, shell):
-    """Garra em meia-lua: palma redonda e dois dedos curvos que abrem."""
-    with m.push(at, rot):
-        m.ball((0, 0, 0), (9.6, 8.6, 10.4), shell)
-        for bend, open_, base, r in ((1, -gape * 30, (0, 2.6, 6.0), 6.2), (-1, gape * 26, (0, -3.4, 6.0), 5.0)):
-            with m.push(base, (open_, 0, 0)):
-                long = 1.0 if bend > 0 else 0.8
-                points = [(0, 0, 0), (0, bend * 4.2, 8.0 * long), (0, bend * 3.4, 15.0 * long), (0, bend * -0.8, 20.0 * long)]
-                for a, b, ra, rb in zip(points, points[1:], (r, r * 0.86, r * 0.6), (r * 0.86, r * 0.6, 0.7)):
-                    m.limb(a, b, ra, rb, shell, blend=1.5)
-
-
-def crab(clip, t, skin="shell"):
-    """Eremita de casca espinhuda e pinças grandes. A casca é de gelo, de gelo
-    grosso ou nua."""
-    turn = t * TAU
-    wave = math.sin(turn)
-    shell = CRAB_SHELLS[skin]
-    m = figure(1.16)
-    drop, tilt, mood, gape = 0.0, 0.0, "calm", 0.35
-    left, right, aim = (-29.0, 13.0, 31.0), (31.0, 14.0, 27.0), (0, 14.0)
-    moving = clip in ("walk", "charge")
-    if clip == "walk":
-        left, right = (-29.0, 13.0 + wave * 3, 31.0), (31.0, 14.0 - wave * 3, 27.0)
-    elif clip == "slam_windup":
-        left, right, gape, tilt, mood, aim = (-40.0, 62.0 + wave, 10.0), (40.0, 62.0 + wave, 10.0), 0.9, -9.0, "angry", (-80, -14.0)
-    elif clip == "slam":
-        left, right, gape, drop, tilt, mood = (-27.0, 8.0, 40.0), (27.0, 8.0, 40.0), 0.1, 6.0, 10.0, "angry"
-    elif clip == "charge_windup":
-        left, right, gape, drop, mood, tilt = (-40.0, 28.0, 10.0), (40.0, 28.0, 10.0), 0.9, 5.0 + wave, "angry", -8.0
-        aim = (-20, -10.0)
-    elif clip == "charge":
-        left, right, gape, tilt, mood = (-20.0, 17.0, 43.0), (20.0, 17.0, 43.0), 0.7 + wave * 0.2, 11.0, "angry"
-    elif clip == "recover":
-        left, right, gape, drop, mood = (-31.0, 7.0, 27.0), (31.0, 7.0, 27.0), 0.1, 7.0 + wave * 0.8, "dizzy"
-    bob = abs(math.cos(turn)) * 2.0 if moving else 0.0
-    for side in (-1, 1):
-        for i, z in enumerate((9.0, -3.0, -15.0)):
-            step = turn * (2 if clip == "charge" else 1) + i * 2.1 + (math.pi if side > 0 else 0)
-            dz, up = (math.sin(step) * 6.0, max(0.0, math.cos(step)) * 6.0) if moving else (0.0, 0.0)
-            hip = (side * 18.0, 15.0 - drop * 0.5, z * 0.8)
-            knee = (side * 35.0, 23.0 - drop + up, z * 1.2 + dz * 0.6)
-            foot = (side * 41.0, 1.8 + up, z * 1.45 + dz)
-            m.limb(hip, knee, 4.8, 4.2, CRAB_LIMB)
-            m.limb(knee, foot, 4.2, 1.4, CRAB_LIMB)
-    with m.push((0, 14.0 - drop + bob, 0), (tilt, 0, wave * 1.5 if clip == "walk" else 0)):
-        m.ball((0, 1.0, 3.0), (25.0, 9.4, 22.0), CRAB_BODY)
-        # Casca em cúpula, com aba na base e espinhos para fora.
-        m.cylinder((0, 16.0, -2.0), 28.0, 9.4, shell, top=25.6, round=6.0)
-        m.ball((0, 23.0, -2.0), (26.4, 20.0, 24.4), shell, blend=6)
-        m.ring((0, 7.6, -1.6), 26.8, 3.4, shell, blend=2)
-        center = np.array([0, 14.0, -2.0])
-        spikes = [(0.0, 43.0, 0.0, 15.0, 6.4)]
-        spikes += [(math.sin(a) * 18.0, 36.0, math.cos(a) * 16.0, 11.0, 5.0) for a in (0.9, 2.3, 4.0, 5.4)]
-        spikes += [(math.sin(a) * 27.0, 20.0, math.cos(a) * 25.0, 8.6, 4.2) for a in (1.3, 2.5, 3.8, 5.0)]
-        for x, y, z, size, r in spikes:
-            p = np.array([x, y, z - 2.0])
-            out = (p - center) / np.linalg.norm(p - center)
-            m.limb(p - out * 4.0, p + out * size * 0.8, r, 0.8, shell, blend=1.5)
-        # Olhos pretos e redondos na beira da casca.
-        for side in (-1, 1):
-            m.ball((side * 8.6, 11.0, 24.6), (5.0, 6.0, 3.0), BLACK_EYE)
-            if mood == "dizzy":
-                m.stamp((side * 8.6, 11.0, 27.6), ["wwww", "w..w", "w.ww", "w..."], {"w": "#ffffff"}, (side * 0.2, 0.1, 1), depth=9)
-            else:
-                m.stamp((side * 8.6 - 1.0, 13.0, 27.0), ["ww", "ww"], {"w": "#ffffff"}, (side * 0.2, 0.1, 1), depth=9)
-            if mood == "angry":
-                m.limb((side * 2.4, 13.6, 27.6), (side * 14.6, 19.0, 24.0), 2.8, 2.2, shell, blend=1)
-        m.stamp((0, -0.6, 25.4), ["k.....k", ".kk.kk.", "...k..."], {"k": INK}, depth=9)
-    for hand, side in ((left, -1), (right, 1)):
-        hand = np.array(hand, float) - np.array([0, drop * 0.2, 0])
-        elbow = (side * 34.0, max(16.0, hand[1] * 0.62) - drop, 14.0)
-        m.limb((side * 19.0, 14.0 - drop, 13.0), elbow, 5.4, 5.0, CRAB_LIMB)
-        m.limb(elbow, hand, 5.0, 5.6, CRAB_LIMB)
-        _pincer(m, tuple(hand), (aim[0], side * -aim[1] * 2.6, side * 14), gape, shell)
-    m.pop()
-    return m
 
 
 # ------------------------------------------------------------------ espantalho
@@ -260,9 +169,12 @@ WING = Material("purple", contrast=0.8, paint=_membrane)
 # Espinhos das costas, da nuca ao rabo: altura, profundidade e tamanho.
 SPIKES = ((46.0, -9.0, 5.0), (38.0, -12.0, 6.4), (29.0, -12.6, 6.8), (20.0, -10.8, 6.0), (11.0, -9.4, 5.2), (3.0, -9.0, 4.4))
 
+WING_STRIPS = 17
+
 
 def _wing(m, side, root, wrist, tips):
-    """Asa de morcego: braço, garra, dedos e a membrana recortada entre eles."""
+    """Asa de morcego: braço, garra, quatro dedos e a membrana recortada entre eles, em
+    tiras. O número delas não muda com a pose, para a passagem de uma para outra."""
     root, wrist = np.array(root, float), np.array(wrist, float)
     tips = [np.array(p, float) for p in tips]
     m.limb(root, wrist, 4.6, 3.2, SKIN_DARK)
@@ -272,15 +184,14 @@ def _wing(m, side, root, wrist, tips):
     low = root + np.array([side * 3.0, -22.0, -1.0])
     panels = [(wrist, wrist, a, b) for a, b in zip(tips, tips[1:])] + [(wrist, root, tips[-1], low)]
     for a0, a1, b0, b1 in panels:
-        count = max(4, int(np.linalg.norm(b1 - b0) / 2.1))
-        for k in range(1, count):
-            u = k / count
+        for k in range(1, WING_STRIPS):
+            u = k / WING_STRIPS
             a, b = a0 * (1 - u) + a1 * u, b0 * (1 - u) + b1 * u
             b = b + (a - b) * 0.24 * math.sin(u * math.pi)
             m.limb(a + (b - a) * 0.04, b, 1.8, 1.8, WING, blend=1.6)
 
 
-def _gargoyle_head(m, mood, mouth):
+def _gargoyle_head(m, mouth):
     m.ball((0, 0, 0), (11.4, 11.0, 10.8), SKIN)
     m.ball((0, -6.0, 5.4), (8.8, 5.6, 6.8), SKIN, blend=3)
     m.ball((0, -1.4, 11.6), (3.4, 2.8, 2.6), SKIN_DARK, blend=1.5)
@@ -301,7 +212,7 @@ def _gargoyle_head(m, mood, mouth):
         m.stamp((0, -8.6, 12.0), ["k.......k", ".kkkkkkk."], {"k": INK}, depth=8)
         for side in (-1, 1):
             m.limb((side * 4.6, -9.4, 11.0), (side * 5.0, -5.0, 11.8), 1.4, 0.4, FANG)
-    eyes(m, 5.6, 1.6, 10.0, mood, RED_EYE if mood == "fierce" else {"k": "#f27057"}, spread=0.36, depth=8)
+    eyes(m, 5.6, 1.6, 10.0, "fierce", RED_EYE, spread=0.36, depth=8)
 
 
 def gargoyle(clip, t):
@@ -309,7 +220,7 @@ def gargoyle(clip, t):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.12)
-    flap, lean, mood, mouth, nod = wave, 6.0, "fierce", 1.0, 0.0
+    flap, lean, mouth, nod = wave, 6.0, 1.0, 0.0
     hip = np.array([0, 40.0 - wave * 1.6, 0])
     left, right, grip = (-27.0, 44.0, 14.0), (27.0, 44.0, 14.0), (0, -0.8, 0.6)
     feet = [(-10.0, 9.0 - wave * 2, -2.0), (10.0, 6.0 - wave * 2, 5.0)]
@@ -326,10 +237,6 @@ def gargoyle(clip, t):
         flap, lean, mouth, grip, hip = 0.8 + wave * 0.12, 66.0, 3.4, (0, -0.4, 1.0), np.array([0, 44.0, -20.0])
         left, right = (-25.0, 24.0, 56.0), (25.0, 24.0, 56.0)
         feet = [(-9.0, 22.0, -50.0), (9.0, 18.0, -46.0)]
-    elif clip == "stunned":
-        flap, lean, hip, mouth, mood, nod = -1.2, 40.0, np.array([0, 17.0, -8.0]), 1.6, "spiral", 8.0
-        left, right, grip = (-30.0, 6.0, 26.0), (30.0, 6.0, 26.0), (0, -0.3, 1.0)
-        feet = [(-22.0, 0, 6.0), (22.0, 0, 6.0)]
     for side, foot in zip((-1, 1), feet):
         beast_leg(m, side, hip + np.array([side * 8.0, 0, 0]), foot, SKIN, SKIN_DARK, SKIN, CLAW, r=9.4, upper=18.0, lower=16.0)
     turned = (lean, 0, 0)
@@ -362,10 +269,9 @@ def gargoyle(clip, t):
             claws(m, wrist + way * 5.0, way, (1, 0, 0), CLAW, gap=3.1, reach=8.0, r=1.7)
             # Asas: fechadas atrás do corpo ou abertas.
             root = (side * 9.0, 37.0, -9.0)
-            if clip in ("perch", "stunned"):
-                low = 14.0 if clip == "stunned" else 0.0
-                wrist = (side * 27.0, 70.0 - low, -20.0)
-                tips = [(side * 46.0, 22.0, -18.0), (side * 38.0, -2.0, -18.0), (side * 24.0, -14.0, -17.0)]
+            if clip == "perch":
+                wrist = (side * 27.0, 70.0, -20.0)
+                tips = [(side * 46.0, 22.0, -18.0), (side * 43.0, 7.0, -18.0), (side * 36.0, -5.0, -18.0), (side * 24.0, -14.0, -17.0)]
             elif clip == "dive":
                 # O corpo deita, e as asas seguem para o alto, em V.
                 wrist = (side * 30.0, 34.0, -48.0 - flap * 6.0)
@@ -375,7 +281,7 @@ def gargoyle(clip, t):
                 tips = [(side * 85.0, 60.0 + flap * 24.0, -22.0), (side * 78.0, 30.0 + flap * 19.0, -21.0), (side * 60.0, 12.0 + flap * 12.0, -19.0), (side * 38.0, 2.0 + flap * 6.0, -17.0)]
             _wing(m, side, root, wrist, tips)
         with m.push((0, 51.0, 6.0), (-lean * 0.9 - 4.0 + nod, 0, 0)):
-            _gargoyle_head(m, mood, mouth)
+            _gargoyle_head(m, mouth)
     m.pop()
     return m
 

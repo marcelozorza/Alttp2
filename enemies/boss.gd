@@ -185,32 +185,43 @@ func _update_state() -> void:
 		_shell = true
 		Sfx.play(&"shell_regrow")
 	_face_player()
-	var elapsed := now - _state_tick
+	if now - _state_tick < _state_ticks():
+		return
+	match _state:
+		State.DORMANT, State.SLAM_RECOVER, State.CHARGE_RECOVER:
+			_enter(State.APPROACH)
+		State.APPROACH:
+			_charge_direction = _look
+			_enter(State.SLAM_WINDUP if _next_is_slam else State.CHARGE_WINDUP)
+			_next_is_slam = not _next_is_slam
+		State.SLAM_WINDUP:
+			_slam()
+			_enter(State.SLAM_RECOVER)
+		State.CHARGE_WINDUP:
+			_charge()
+		State.CHARGE:
+			_enter(State.CHARGE_RECOVER)
+
+
+## Ticks que o estado de agora dura.
+func _state_ticks() -> int:
+	var seconds := 0.0
 	match _state:
 		State.DORMANT:
-			if elapsed >= GameMath.ticks(wake_time):
-				_enter(State.APPROACH)
+			seconds = wake_time
 		State.APPROACH:
-			if elapsed >= GameMath.ticks(approach_time):
-				_charge_direction = _look
-				_enter(State.SLAM_WINDUP if _next_is_slam else State.CHARGE_WINDUP)
-				_next_is_slam = not _next_is_slam
+			seconds = approach_time
 		State.SLAM_WINDUP:
-			if elapsed >= GameMath.ticks(slam_windup_time):
-				_slam()
-				_enter(State.SLAM_RECOVER)
+			seconds = slam_windup_time
 		State.SLAM_RECOVER:
-			if elapsed >= GameMath.ticks(slam_recover_time):
-				_enter(State.APPROACH)
+			seconds = slam_recover_time
 		State.CHARGE_WINDUP:
-			if elapsed >= GameMath.ticks(charge_windup_time):
-				_charge()
+			seconds = charge_windup_time
 		State.CHARGE:
-			if elapsed >= GameMath.ticks(charge_time):
-				_enter(State.CHARGE_RECOVER)
+			seconds = charge_time
 		State.CHARGE_RECOVER:
-			if elapsed >= GameMath.ticks(charge_recover_time):
-				_enter(State.APPROACH)
+			seconds = charge_recover_time
+	return GameMath.ticks(seconds)
 
 
 ## Segura a base dentro da arena. As paredes já fazem isso, então na prática
@@ -300,6 +311,7 @@ func _exposed_sheet() -> SpriteSheet:
 ## cada ataque e mais escuro parado depois de atacar.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _state_tick
+	var left := _state_ticks() - elapsed
 	var clip := &"walk"
 	var look := _look
 	var color := Hit.NO_FLASH
@@ -311,8 +323,11 @@ func _update_visuals() -> void:
 		State.SLAM_WINDUP:
 			clip = &"slam_windup"
 		State.SLAM_RECOVER:
-			clip = &"slam" if elapsed < SLAM_POSE_TICKS else &"recover"
+			clip = &"slam"
 			color = Hit.TIRED_FLASH
+			if elapsed >= SLAM_POSE_TICKS:
+				clip = &"recover"
+				elapsed -= SLAM_POSE_TICKS
 		State.CHARGE_WINDUP:
 			clip = &"charge_windup"
 			look = _charge_direction
@@ -320,14 +335,19 @@ func _update_visuals() -> void:
 			clip = &"charge"
 			look = _charge_direction
 		State.CHARGE_RECOVER:
-			clip = &"recover"
+			clip = &"halt"
 			color = Hit.TIRED_FLASH
 	var warning := _state == State.SLAM_WINDUP or _state == State.CHARGE_WINDUP
-	_show(clip, look, elapsed, color, warning)
+	_show(clip, look, elapsed, left, color, warning)
 
 
 func _show(
-	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
 ) -> void:
 	art.sheet = _sheet_now()
-	super(clip, look, elapsed, color, warning)
+	super(clip, look, elapsed, left, color, warning)

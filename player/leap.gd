@@ -54,6 +54,13 @@ func is_airborne() -> bool:
 	return height > 0.0 or _speed > 0.0
 
 
+## Quanto do pulo já passou, pela velocidade: 0 no impulso, meio no alto e 1 ao tocar o
+## chão. Quem desce de um degrau começa do meio, e quem flutua sem pular fica nele.
+func progress() -> float:
+	var launch := 4.0 * _peak / _air_time
+	return clampf(0.5 - 0.5 * _speed / launch, 0.0, 1.0)
+
+
 func jump(strong: bool) -> void:
 	_peak = strong_jump_height if strong else jump_height
 	_air_time = strong_jump_time if strong else jump_time

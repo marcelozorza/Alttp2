@@ -155,6 +155,7 @@ func _place_bomb() -> void:
 	_player.add_collision_exception_with(bomb)
 	spend(Item.Id.BOMB)
 	_fresh_bomb = bomb
+	_player.art.gesture(&"place")
 	Sfx.play(&"bomb_place")
 
 
@@ -172,6 +173,7 @@ func _shoot_fire() -> void:
 	fireball.position = _player.position + _player.facing * 18.0
 	_player.get_parent().add_child(fireball)
 	spend(Item.Id.FIRE)
+	_player.art.gesture(&"spit")
 	Sfx.play(&"fire_shoot")
 
 

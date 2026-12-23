@@ -11,6 +11,7 @@ arte (a casa tem 48). O chão é y = 0 e o ponto de apoio é a origem.
 """
 
 import math
+from typing import NamedTuple
 
 import numpy as np
 from numba import njit
@@ -52,6 +53,15 @@ def rotation(x=0.0, y=0.0, z=0.0):
     return ry @ rx @ rz
 
 
+def along(axis):
+    """Giro que leva o eixo y para a direção dada."""
+    length = np.linalg.norm(axis)
+    up = np.array(axis, float) / length if length > 1e-6 else np.array([0.0, 1.0, 0.0])
+    side = np.cross(up, [0.0, 0.0, 1.0])
+    side = side / np.linalg.norm(side) if np.linalg.norm(side) > 1e-3 else np.array([1.0, 0.0, 0.0])
+    return np.stack([side, up, np.cross(side, up)], axis=1)
+
+
 class Material:
     """Rampa de um material. gloss põe brilho, glow ignora a luz, shift
     escurece ou clareia, e paint muda a cor pelo ponto da peça."""
@@ -65,6 +75,17 @@ class Material:
         self.contrast = contrast
 
 
+class Node(NamedTuple):
+    """Uma transformação: a de fora, o giro, o lugar e o tamanho no mundo, e quantas
+    peças já havia quando ela nasceu."""
+
+    outer: int
+    turn: np.ndarray
+    at: np.ndarray
+    scale: float
+    born: int
+
+
 class Model:
     def __init__(self):
         self.parts = []
@@ -73,13 +94,20 @@ class Model:
         # Raio do buraco aberto no chão, em volta da origem. Com ele, o que
         # está abaixo do chão só aparece por dentro do buraco.
         self.hole = None
-        self._stack = [(np.eye(3), np.zeros(3), 1.0)]
+        # As transformações em árvore, de cabeça, tronco e membros. homes diz em
+        # qual está cada peça, e stamp_homes, cada carimbo, para tween.py achar o
+        # meio de duas poses.
+        self.nodes = [Node(-1, np.eye(3), np.zeros(3), 1.0, 0)]
+        self.homes = []
+        self.stamp_homes = []
+        self._stack = [0]
 
-    # Transformações em pilha, para cabeça, tronco e membros.
     def push(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
-        basis, origin, size = self._stack[-1]
-        origin = origin + basis @ (np.array(at, float) * size)
-        self._stack.append((basis @ rotation(*rot), origin, size * scale))
+        """Entra num lugar com giro e tamanho próprios. rot são graus ou uma matriz."""
+        node = self.nodes[self._stack[-1]]
+        turn, spot = node.turn @ (rot if np.ndim(rot) == 2 else rotation(*rot)), node.at + node.turn @ (np.array(at, float) * node.scale)
+        self.nodes.append(Node(self._stack[-1], turn, spot, node.scale * scale, len(self.parts)))
+        self._stack.append(len(self.nodes) - 1)
         return self
 
     def pop(self):
@@ -91,74 +119,55 @@ class Model:
     def __exit__(self, *_):
         self.pop()
 
-    def _add(self, kind, at, rot, size, material, blend, extra=0.0):
-        basis, origin, scale = self._stack[-1]
+    def _add(self, kind, at, turn, size, material, blend, extra=0.0):
+        node = self.nodes[self._stack[-1]]
         if material not in self.materials:
             self.materials.append(material)
+        self.homes.append(self._stack[-1])
         self.parts.append(
             (
                 kind,
-                basis @ rotation(*rot),
-                origin + basis @ (np.array(at, float) * scale),
-                np.array(size, float) * scale,
+                node.turn @ turn,
+                node.at + node.turn @ (np.array(at, float) * node.scale),
+                np.array(size, float) * node.scale,
                 self.materials.index(material),
-                blend * scale,
-                extra * scale,
+                blend * node.scale,
+                extra * node.scale,
             )
         )
 
     def ball(self, at, size, material, rot=(0, 0, 0), blend=0.0):
         size = (size, size, size) if np.isscalar(size) else size
-        self._add(ELLIPSOID, at, rot, size, material, blend)
+        self._add(ELLIPSOID, at, rotation(*rot), size, material, blend)
 
     def limb(self, a, b, ra, rb, material, blend=0.0):
         """Cápsula de a até b, com raio ra numa ponta e rb na outra."""
-        a, b = np.array(a, float), np.array(b, float)
-        axis = b - a
-        length = np.linalg.norm(axis)
-        up = axis / length if length > 1e-6 else np.array([0.0, 1.0, 0.0])
-        side = np.cross(up, [0.0, 0.0, 1.0])
-        if np.linalg.norm(side) < 1e-3:
-            side = np.array([1.0, 0.0, 0.0])
-        side /= np.linalg.norm(side)
-        local = np.stack([side, up, np.cross(side, up)], axis=1)
-        basis, origin, scale = self._stack[-1]
-        if material not in self.materials:
-            self.materials.append(material)
-        self.parts.append(
-            (
-                CAPSULE,
-                basis @ local,
-                origin + basis @ (a * scale),
-                np.array([ra, length, rb]) * scale,
-                self.materials.index(material),
-                blend * scale,
-                0.0,
-            )
-        )
+        axis = np.array(b, float) - np.array(a, float)
+        self._add(CAPSULE, a, along(axis), (ra, np.linalg.norm(axis), rb), material, blend)
 
     def box(self, at, half, material, rot=(0, 0, 0), round=0.0, blend=0.0):
-        self._add(BOX, at, rot, half, material, blend, round)
+        self._add(BOX, at, rotation(*rot), half, material, blend, round)
 
     def cylinder(self, at, radius, half_height, material, rot=(0, 0, 0), top=None, round=0.0, blend=0.0):
         """Cilindro em pé. top muda o raio de cima e faz um cone."""
         top = radius if top is None else top
-        self._add(CYLINDER, at, rot, (radius, half_height, top), material, blend, round)
+        self._add(CYLINDER, at, rotation(*rot), (radius, half_height, top), material, blend, round)
 
     def ring(self, at, radius, thickness, material, rot=(0, 0, 0), blend=0.0):
-        self._add(TORUS, at, rot, (radius, thickness, 0), material, blend)
+        self._add(TORUS, at, rotation(*rot), (radius, thickness, 0), material, blend)
 
     def stone(self, at, half, material, rot=(0, 0, 0), sits=0.0):
         """Pedra lascada, de faces planas. Cada giro mostra outra pedra. sits é
         a altura do centro acima do chão, que corta a base dela em reta."""
-        self._add(STONE, at, rot, half, material, 0.0, sits)
+        self._add(STONE, at, rotation(*rot), half, material, 0.0, sits)
 
     def stamp(self, at, rows, colors, normal=(0, 0, 1), depth=6.0, flip=False):
         """Carimbo desenhado à mão, como um olho, preso a um ponto do modelo.
         Só aparece quando o ponto está virado para a câmera e à vista."""
-        basis, origin, scale = self._stack[-1]
+        node = self.nodes[self._stack[-1]]
+        self.stamp_homes.append(self._stack[-1])
         self.stamps.append(
-            (origin + basis @ (np.array(at, float) * scale), basis @ np.array(normal, float), rows, colors, depth, flip)
+            (node.at + node.turn @ (np.array(at, float) * node.scale), node.turn @ np.array(normal, float), rows, colors, depth, flip)
         )
 
 
