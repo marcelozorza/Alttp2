@@ -52,43 +52,40 @@ func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 
 
 func add_door(door: MechDoor, room: Rect2i) -> void:
-	var by_kind: Dictionary = _doors.get(room, {})
-	var doors: Array = by_kind.get(door.kind, [])
-	doors.append(door)
-	by_kind[door.kind] = doors
-	_doors[room] = by_kind
+	var by_kind: Dictionary = _doors.get_or_add(room, {})
+	by_kind.get_or_add(door.kind, []).append(door)
 	# Começam abertas a porta de combate e a barreira laranja.
 	if door.kind == ChapterMap.Block.SHUTTER or door.kind == ChapterMap.Block.BARRIER_ALT:
 		door.open_silently.call_deferred()
 
 
 func add_crystal(crystal: Crystal, room: Rect2i) -> void:
-	_append(_crystals, room, crystal)
+	_crystals.get_or_add(room, []).append(crystal)
 	crystal.struck.connect(_on_crystal_struck.bind(room))
 
 
 func add_torch(torch: TimedTorch, room: Rect2i) -> void:
-	_append(_torches, room, torch)
+	_torches.get_or_add(room, []).append(torch)
 	torch.changed.connect(_on_torch_changed.bind(room))
 
 
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
-	_append(_plates, room, plate)
+	_plates.get_or_add(room, []).append(plate)
 	plate.changed.connect(_on_plate_changed.bind(room))
 
 
 func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
-	_append(_eyes, room, eye)
+	_eyes.get_or_add(room, []).append(eye)
 	eye.opened.connect(_on_eye_opened.bind(room))
 
 
 func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
-	_append(_pinwheels, room, pinwheel)
+	_pinwheels.get_or_add(room, []).append(pinwheel)
 	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
-	_append(_spawn_points, room, point)
+	_spawn_points.get_or_add(room, []).append(point)
 
 
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
@@ -199,9 +196,3 @@ func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool) -> void:
 	var by_kind: Dictionary = _doors.get(room, {})
 	for door: MechDoor in by_kind.get(kind, []):
 		door.set_open(open)
-
-
-static func _append(table: Dictionary, room: Rect2i, item: Variant) -> void:
-	var list: Array = table.get(room, [])
-	list.append(item)
-	table[room] = list

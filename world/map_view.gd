@@ -198,22 +198,10 @@ func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 	return _pit_looks[key]
 
 
-## Remonta as salas. Chamado depois de definir map e theme.
-func refresh() -> void:
-	for child: Node in get_children():
-		child.queue_free()
-	lights.clear()
-	decors.clear()
-	_lively.clear()
-	_waiting.clear()
-	_depths.clear()
-	_beams.clear()
-	if not map:
-		return
-	if not theme:
-		theme = DungeonTheme.stone()
+## Monta as salas. Chamado depois de definir map e theme.
+func build() -> void:
 	for room: Rect2i in rooms.all_of(map):
-		_build(ChapterRooms.cells_of(room), theme_at(room.position))
+		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
 ## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as
@@ -246,7 +234,7 @@ func _make_way() -> void:
 		pillar.make_way(bodies)
 
 
-func _build(area: Rect2i, look: DungeonTheme) -> void:
+func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	if _is_empty(area):
 		return
 	PitCanvas.add_to(self, area, look)

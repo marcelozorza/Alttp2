@@ -17,44 +17,33 @@ var _switch_cells: Array[Vector2i] = []
 
 func add_switch(switch: FloorSwitch, cell: Vector2i, room: Rect2i) -> void:
 	switch.changed.connect(_on_switch_changed.bind(room))
-	var switches: Array = room_switches.get(room, [])
-	switches.append(switch)
-	room_switches[room] = switches
+	room_switches.get_or_add(room, []).append(switch)
 	_switch_cells.append(cell)
 
 
 func add_gate(gate: SwitchDoor, room: Rect2i) -> void:
-	var gates: Array = room_gates.get(room, [])
-	gates.append(gate)
-	room_gates[room] = gates
+	room_gates.get_or_add(room, []).append(gate)
 
 
 func add_block(block: HeavyBlock, cell: Vector2i) -> void:
 	_block_cells[block] = cell
 
 
-## Blocos travados num interruptor, como [casa x, casa y, x, y] de cada um,
-## em valores simples, para o estado guardado da dungeon.
-func locked_blocks() -> Array:
-	var blocks: Array = []
+## Lugar de cada bloco travado num interruptor, pela casa em que ele nasce, para
+## o estado guardado da dungeon.
+func locked_blocks() -> Dictionary:
+	var places := {}
 	for block: HeavyBlock in _block_cells:
 		if block.locked:
-			var cell: Vector2i = _block_cells[block]
-			blocks.append([cell.x, cell.y, block.global_position.x, block.global_position.y])
-	return blocks
+			places[_block_cells[block]] = block.global_position
+	return places
 
 
 ## Trava de novo os blocos de um estado guardado (ver locked_blocks).
-func lock_blocks(entries: Variant) -> void:
-	if not entries is Array:
-		return
-	for entry in entries:
-		if not entry is Array or entry.size() < 4:
-			continue
-		var cell := Vector2i(int(entry[0]), int(entry[1]))
-		for block: HeavyBlock in _block_cells:
-			if _block_cells[block] == cell:
-				block.lock_at(Vector2(float(entry[2]), float(entry[3])))
+func lock_blocks(places: Dictionary) -> void:
+	for block: HeavyBlock in _block_cells:
+		if places.has(_block_cells[block]):
+			block.lock_at(places[_block_cells[block]])
 
 
 ## Trilho de cada bloco pesado: as casas do bloco até o interruptor mais

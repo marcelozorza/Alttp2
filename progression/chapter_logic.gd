@@ -371,12 +371,7 @@ func _is_space(cell: Vector2i) -> bool:
 	var character := map.tile(cell)
 	if character == "#" or character == " " or character == MapLegend.STAKE:
 		return false
-	return not ChapterMap.is_location(character) and not _is_ledge(cell)
-
-
-func _is_ledge(cell: Vector2i) -> bool:
-	var kind := map.block_at(cell)
-	return kind == ChapterMap.Block.LEDGE or kind == ChapterMap.Block.TALL_LEDGE
+	return not ChapterMap.is_location(character) and not map.is_ledge(cell)
 
 
 ## Vaga da casa, ou "" para chão livre. O buraco conta como uma vaga própria,
@@ -396,7 +391,7 @@ func _slot_of(cell: Vector2i) -> String:
 ## duplo, e para baixo sempre.
 func _step_target(cell: Vector2i, step: Vector2i) -> Array:
 	var next := cell + step
-	if not _is_ledge(next):
+	if not map.is_ledge(next):
 		return [next, 0] if _is_space(next) else []
 	if step != Vector2i.UP and step != Vector2i.DOWN:
 		return []
@@ -492,7 +487,7 @@ func _leash_pulls() -> Dictionary:
 					continue
 				if not _node_of.has(cell) or _slot_of(cell) != "":
 					break
-				var list: Array = pulls.get(cell, [])
+				var list: Array = pulls.get_or_add(cell, [])
 				var crossed := gates.duplicate()
 				crossed.sort()
 				list.append([landing, leash, crossed])
@@ -503,7 +498,6 @@ func _leash_pulls() -> Dictionary:
 					and _slot_of(stop) == ""
 				):
 					list.append([stop, leash, []])
-				pulls[cell] = list
 	return pulls
 
 
@@ -529,9 +523,7 @@ func _glides() -> Dictionary:
 				continue
 			if map.height_level(next) != map.height_level(cell):
 				continue
-			var list: Array = glides.get(cell, [])
-			list.append([next, need])
-			glides[cell] = list
+			glides.get_or_add(cell, []).append([next, need])
 	return glides
 
 

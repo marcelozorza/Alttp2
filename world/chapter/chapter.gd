@@ -151,7 +151,7 @@ func _ready() -> void:
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
-	_map_view.refresh()
+	_map_view.build()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
 	_map_view.furnish($Furniture as Node2D, _objects)

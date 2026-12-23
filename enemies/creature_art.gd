@@ -53,6 +53,8 @@ var _drawn_life := 1.0
 ## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
 var _head := 0.0
 var _placed := false
+## O que a barra mostrava no último desenho dela.
+var _top_shown: Array = []
 var _body := Sprite2D.new()
 var _top := Node2D.new()
 
@@ -153,10 +155,14 @@ func _update_top() -> void:
 	_placed = bar_shown
 	_drawn_life = move_toward(_drawn_life, life, BAR_DRAIN)
 	_top.position = ArtTexture.pixel(Vector2(0.0, _head - lift - BAR_GAP - BAR_HEIGHT))
-	_top.queue_redraw()
+	# Parada, a barra fica como está. As estrelas giram o tempo todo.
+	var shown := [bar_shown, dizzy, life, _drawn_life]
+	if dizzy or shown != _top_shown:
+		_top_shown = shown
+		_top.queue_redraw()
 
 
-## A sombra encolhe um pouco com a altura.
+## Só a sombra, que fica no chão com o tamanho de sempre enquanto o corpo sobe.
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, shadow_span())
 
