@@ -3,8 +3,12 @@ o que passa de 69 pixels acima do pé delas."""
 
 import math
 
-from .. import sdf
+import numpy as np
+
+from .. import palette, sdf
+from ..models import furnishings as n
 from ..models import furniture as f
+from ..models import workshop as w
 from ..sheet import Sheet, Still
 
 # Quanto de cada desenho fica abaixo do pé (RoomDecor.BELOW, em pixels do mundo).
@@ -15,11 +19,45 @@ def still(name, model, size):
     return Still(name, lambda: sdf.render(model(), size, (size[0] / 2, size[1] - BELOW)))
 
 
-def turning(name, size, pose, frames, ticks):
+def strung(image, t):
+    """Riscos de um pixel, sem contorno, nos vãos do desenho: as cordas da harpa. O
+    brilho desce por uma corda de cada vez."""
+    steel = palette.ramp("steel")
+    solid = image[:, :, 3] > 0
+    for i, x in enumerate(range(17, 41, 4)):
+        # Do pescoço da harpa até a caixa de som.
+        top = int(np.argmax(solid[:, x]))
+        top += int(np.argmin(solid[top:, x]))
+        length = int(np.argmax(solid[top:, x]))
+        spot = ((t * 2 - i * 0.14) % 2) * length
+        for k in range(length):
+            image[top + k, x] = (*steel[5 if abs(k - spot) < 3 else 3], 255)
+    return image
+
+
+def barred(image, foot):
+    """As grades da gaiola: as de trás, escuras, só nos vãos, e as da frente por cima
+    de tudo. As do alto se juntam na argola."""
+    gold = palette.ramp("gold")
+    middle, bottom, neck, top = foot[0] - 4, round(foot[1] - 22), round(foot[1] - 45), round(foot[1] - 56)
+    for front in (False, True):
+        for i in range(7):
+            angle = math.radians(-78 + 26 * i)
+            tone = gold[(1 if i < 4 else 0) if not front else (4 if i < 3 else 3 if i < 5 else 2)]
+            for y in range(top, bottom + 1):
+                spread = 1.0 if y >= neck else math.sqrt(max(0.0, 1 - ((neck - y) / (neck - top)) ** 2))
+                x = int(round(middle + 13 * math.sin(angle) * spread * (1 if front else 0.86)))
+                if front or image[y, x, 3] == 0:
+                    image[y, x] = (*tone, 255)
+    return image
+
+
+def turning(name, size, pose, frames, ticks, after=None):
     """Peça que se mexe: o desenho parado e a folha do laço. pose recebe de 0 a
-    1."""
+    1, e after retoca o desenho pronto."""
     foot = (size[0] / 2, size[1] - BELOW)
-    shot = lambda t: lambda: sdf.render(pose(t), size, foot)
+    draw = lambda t: sdf.render(pose(t), size, foot)
+    shot = lambda t: lambda: after(draw(t), t) if after else draw(t)
     sheet = Sheet(f"{name}_loop", size, (0, 0), loose=True)
     return [Still(name, shot(0.0)), sheet.clip("loop", [shot(i / frames) for i in range(frames)], ticks)]
 
@@ -51,4 +89,30 @@ def items():
         still("keep_armor", f.armor, (51, 81)),
         still("weapon_rack", f.weapon_rack, (72, 78)),
         still("war_drum", f.war_drum, (69, 75)),
+        still("bone_shrine", n.bone_shrine, (60, 81)),
+        still("lectern", n.lectern, (60, 66)),
+        *turning("hearth_castle", (81, 81), n.hearth, 8, 6),
+        still("organ", n.organ, (81, 81)),
+        still("globe", n.globe, (57, 75)),
+        still("igloo", n.igloo, (81, 81)),
+        still("ski_rack", n.ski_rack, (66, 81)),
+        *turning("snow_lantern", (57, 81), n.snow_lantern, 8, 7),
+        still("stele", n.stele, (57, 81)),
+        still("old_roots", n.old_roots, (81, 81)),
+        still("seated_cat", n.seated_cat, (54, 81)),
+        still("bath_tub", w.bath_tub, (81, 69)),
+        still("toy_basket", w.toy_basket, (66, 66)),
+        still("trophy_shelf", w.trophy_shelf, (78, 81)),
+        *turning("bread_oven", (81, 81), w.bread_oven, 8, 6),
+        *turning("hopper", (63, 81), w.hopper, 6, 4),
+        still("wheat_sheaves", w.wheat_sheaves, (75, 75)),
+        still("winged_hound", w.winged_hound, (81, 81)),
+        *turning("wind_harp", (60, 81), lambda _t: w.wind_harp(), 16, 5, strung),
+        still("star_chart", w.star_chart, (66, 81)),
+        still("pit_props", w.pit_props, (81, 66)),
+        *turning("canary_cage", (48, 81), w.canary_cage, 24, 5, lambda image, _t: barred(image, (24, 69))),
+        *turning("steam_pump", (81, 81), w.steam_pump, 16, 5),
+        still("war_table", w.war_table, (81, 66)),
+        still("cat_king", w.cat_king, (63, 81)),
+        *turning("hearth_keep", (81, 81), lambda t: n.hearth(t, "keep"), 8, 6),
     ]

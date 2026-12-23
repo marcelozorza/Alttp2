@@ -29,7 +29,7 @@ def aged(ramp, shift=0.0, moss=None, height=0.0, seed=0.0):
     return Material(ramp, shift=shift, paint=paint)
 
 
-def _plinth(m, half, material, height=11.0, trim=None):
+def plinth(m, half, material, height=11.0, trim=None):
     """Pedestal de dois degraus. Devolve a altura do topo."""
     m.box((0, height * 0.42, 0), (half, height * 0.42, half * 0.68), material, round=0.9)
     m.box((0, height * 0.84 + 1.4, 0), (half - 2.0, 1.8, half * 0.68 - 1.6), trim or material, round=0.8)
@@ -66,7 +66,7 @@ def sitting_hound(m, stone):
 def stone_hound():
     """O cão de guarda no pedestal baixo dele."""
     m = Model()
-    base = _plinth(m, 17.5, aged("stone_wall", -0.02, "green", 4.0, 1.1))
+    base = plinth(m, 17.5, aged("stone_wall", -0.02, "green", 4.0, 1.1))
     with m.push((0, base, 0)):
         sitting_hound(m, aged("stone_wall", 0.10, "leaf_dry", 0.0, 0.4))
     return m
@@ -186,7 +186,7 @@ def snow_hound():
 def armor():
     """Armadura de guarda do castelo final, com a alabarda na mão."""
     m = Model()
-    base = _plinth(m, 14.4, aged("keep_wall", 0.02), 8.0, Material("gold", shift=-0.16))
+    base = plinth(m, 14.4, aged("keep_wall", 0.02), 8.0, Material("gold", shift=-0.16))
     m.push((0, base, 0), scale=1.04)
     for x in (-4.6, 4.6):
         m.limb((x, 3.4, 0), (x, 17, 0), 3.4, 3.9, STEEL)
