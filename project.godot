@@ -14,6 +14,9 @@ config/name="Giorgino"
 config/description="Aventura top-down do cachorro Giorgino, com progressão por ferramentas, capítulo a capítulo."
 run/main_scene="res://stage/stage.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+boot_splash/bg_color=Color(0.070588, 0.05098, 0.094118, 1)
+boot_splash/image="res://boot.png"
+boot_splash/use_filter=false
 config/icon="res://icon.png"
 
 [autoload]
@@ -145,3 +148,4 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.070588, 0.05098, 0.094118, 1)

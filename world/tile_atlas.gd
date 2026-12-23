@@ -13,10 +13,13 @@ const FLOORS: Array[Vector2i] = [Vector2i(0, 12), Vector2i(0, 24), Vector2i(12, 
 const FLOOR_PATTERNS: Array[Vector2i] = [Vector2i(22, 12), Vector2i(12, 12), Vector2i(12, 12)]
 const CAP := Vector2i(12, 0)
 const FACES: Array[Vector2i] = [Vector2i(0, 4), Vector2i(4, 4)]
-const SOLID := Vector2i(4, 5)
-## O topo de uma parede grossa, longe do chão: mais escuro, até o breu.
-const DEEP_CAP := Vector2i(8, 4)
+## O breu que toma aos poucos o topo de uma parede grossa: 16 peças, cada uma
+## no encontro de quatro casas (tools/pixel/masonry.py, gloom_pieces).
+const GLOOM := Vector2i(8, 4)
+## A parede dos buracos, quatro casas que se repetem: a que some numa casa só e
+## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
+const DEEP_FACE := Vector2i(12, 5)
 ## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
@@ -45,8 +48,8 @@ const LIPS := {
 ## A coluna da parede e o topo dela, um em cada quina da casa.
 const PIER := Vector2i(4, 0)
 const POST := Vector2i(5, 0)
-## A peça do centro da sala.
-const EMBLEM := Vector2i(16, 0)
+## As peças do centro da sala, duas por tema.
+const EMBLEMS: Array[Vector2i] = [Vector2i(16, 0), Vector2i(16, 4)]
 ## Moldura do chão, em quartos de casa: a tira de cima e a de baixo dividem uma
 ## linha, as dos lados dividem outra, e cada quina ocupa um quarto.
 const FRAME_ALONG := Vector2i(16, 8)
@@ -74,16 +77,23 @@ static func stamp_at(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corne
 
 
 ## Desenha só um quarto da casa. side aponta para a quina dele: (-1, -1) é a de
-## cima e da esquerda.
+## cima e da esquerda. source é o quarto do desenho, quando não é o mesmo.
 static func stamp_quarter(
-	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i, side: Vector2i
+	canvas: CanvasItem,
+	atlas: Texture2D,
+	from: Vector2i,
+	cell: Vector2i,
+	side: Vector2i,
+	source := Vector2i.ZERO,
+	tint := Color.WHITE
 ) -> void:
 	var half := Vector2(TILE, TILE) / 2.0
-	var corner := Vector2(side.maxi(0)) * half
+	var corner := Vector2((source if source else side).maxi(0)) * half
 	canvas.draw_texture_rect_region(
 		atlas,
-		Rect2(Vector2(cell) * TILE + corner, half),
-		Rect2(Vector2(from) * TILE + corner, half)
+		Rect2(Vector2(cell) * TILE + Vector2(side.maxi(0)) * half, half),
+		Rect2(Vector2(from) * TILE + corner, half),
+		tint
 	)
 
 

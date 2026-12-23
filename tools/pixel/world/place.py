@@ -203,7 +203,7 @@ def _mirrored(t, water, standing):
     seen = np.zeros(terrain.SHAPE + (4,), np.uint8)
     rock = terrain.NAMES.index("mine_wall")
     colors = np.array(palette.ramp("mine_wall"), np.uint8)
-    tops = water & ~terrain.move(water, 1)
+    tops = water & ~sdf.move(water, 1)
     # Altura do barranco acima de cada ponto em que a água começa.
     bank = np.zeros(terrain.SHAPE, np.int16)
     for y, x in np.argwhere(tops):

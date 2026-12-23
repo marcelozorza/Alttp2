@@ -57,6 +57,7 @@ def items():
         _still("candelabra", p.candelabra, (42, 45), (21, 43), **WALL),
         *_swaying("banner", (36, 51), (18, 48), p.banner, 5, 2.4, 0.55),
         *_swaying("keep_banner", (36, 51), (18, 48), lambda: p.banner(_crown, True), 5, 2.4, 0.55),
+        _still("portrait", p.portrait, (36, 45), (18, 42), **WALL),
         _still("keep_shield", p.shield, (36, 36), (18, 37), **WALL),
         *_swaying("chain", (18, 45), (9, 43), p.chain, 6, 2.6),
         _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL),
@@ -71,8 +72,6 @@ def items():
         _still("grass_tuft", p.grass_tuft, (36, 27), (18, 20)),
         _still("dog_bowl", p.dog_bowl, (30, 18), (15, 12)),
         _still("flour_sack", p.flour_sack, (36, 36), (15, 30)),
-        _still("sky_column", p.column, (33, 78), (16, 69)),
         _still("mine_ore", p.ore, (36, 30), (18, 21)),
-        _still("mine_cart", p.cart, (42, 36), (21, 30)),
-        _still("keep_armor", p.armor, (30, 60), (15, 51)),
+        _still("mine_pick", p.pickaxe, (42, 45), (19, 38)),
     ]

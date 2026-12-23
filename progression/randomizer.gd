@@ -50,10 +50,6 @@ const PROGRESSION := [
 	Item.Id.LEASH,
 	Item.Id.FUSION,
 ]
-## Itens que ficam no baú da distribuição linear mesmo numa seed, porque a
-## lógica ainda não modela tudo o que eles abrem. Vazio: todos os itens de
-## PROGRESSION das dungeons de hoje têm os bloqueios modelados.
-const FIXED: Array[int] = []
 
 
 ## Seed sugerida ao abrir a tela, sem compromisso com nada.
@@ -78,7 +74,7 @@ static func generate(seed_value: int) -> Dictionary:
 		letters.sort()
 		for letter: String in letters:
 			var item: int = data.items[letter]
-			if item == Item.Id.KEY or item == Item.Id.BOSS_KEY or item in FIXED:
+			if item == Item.Id.KEY or item == Item.Id.BOSS_KEY:
 				fixed[chapter][letter] = item
 			else:
 				slots.append([chapter, letter])

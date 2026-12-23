@@ -1,4 +1,5 @@
-"""Bloqueios pintados: gelo e muralha de ferro.
+"""Bloqueios pintados: a muralha de ferro e as medidas que ela divide com os
+blocos de gelo (frozen.py).
 
 Cada um é pintado inteiro, no tamanho em casas em que aparece no jogo, com o
 topo nas casas de trás e a face na da frente. A folha tem uma sequência por
@@ -8,14 +9,14 @@ tamanho, com o nome "LxA", e o pé fica no meio da base.
 import numpy as np
 
 from . import fx, palette
-from .ground import T, Rng, edge_distance, fbm, relief, voronoi
+from .ground import T, edge_distance, fbm, relief
 
 # Quanto o desenho passa acima da primeira casa.
 RISE = 9
 FACE = 38
 
 
-def _frame(w, h, cut=4):
+def block_frame(w, h, cut=4):
     """Máscara do bloco com cantos cortados, e a linha entre topo e face."""
     wide, tall = w * T - 2, h * T + RISE - 2
     y, x = np.mgrid[0:tall, 0:wide]
@@ -23,7 +24,7 @@ def _frame(w, h, cut=4):
     return corner >= cut, x, y, tall - FACE
 
 
-def _ink(image):
+def inked(image):
     """Contorno de tinta por fora, com a imagem um pixel maior de cada lado."""
     h, w = image.shape[:2]
     out = np.zeros((h + 2, w + 2, 4), np.uint8)
@@ -31,83 +32,9 @@ def _ink(image):
     return fx.outline(out)
 
 
-def ice(w, h, kind="ice", seed=5):
-    """Bloco de gelo. ice é o comum, claro. thick tem capa de geada branca e
-    miolo azul. eternal é quase preto, com veios brancos."""
-    mask, x, y, line = _frame(w, h, 5)
-    shape = mask.shape
-    ramp, top, low, high = {
-        "ice": ("ice", 0.80, 0.60, 0.34),
-        "thick": ("blue", 0.62, 0.46, 0.20),
-        "eternal": ("blue", 0.44, 0.24, 0.08),
-    }[kind]
-    seed += w * 7 + h * 13
-    cells = max(4, w * h * 4)
-    labels, gap = voronoi(shape, cells, seed, 0.8)
-    tilt = Rng(seed + 1).rand(labels.max() + 1)[labels] - 0.5
-    grain = fbm(shape, 6, seed + 2, 2) - 0.5
-    face = y >= line
-    depth = np.clip((y - line) / FACE, 0, 1)
-    value = np.where(face, low + (high - low) * depth, top)
-    value = value + tilt * np.where(face, 0.16, 0.09) + grain * 0.10
-    # Facetas: aresta clara de um lado e escura do outro.
-    edge = gap < 1.0
-    value += np.where(edge, 0.14, 0.0)
-    # Reflexos compridos, na diagonal.
-    slant = (x + np.where(face, y - line, y * 0.8)) % 58
-    value += np.where((slant < 5) | ((slant > 8) & (slant < 10)), 0.13, 0.0)
-    # Quinas: a luz pega o alto e a esquerda.
-    value += np.where(face & (y < line + 2), 0.30, 0.0)
-    value += np.where(x < 2, 0.16, 0.0) - np.where(x > shape[1] - 4, 0.12, 0.0)
-    value += np.where(~face & (y < 2), 0.18, 0.0)
-    value -= np.where(y > shape[0] - 4, 0.14, 0.0)
-    if kind == "eternal":
-        _l, veins = voronoi(shape, max(3, w * h * 2), seed + 9, 0.7)
-        wave = fbm(shape, 9, seed + 4, 2) * 5
-        value = np.where(np.abs(veins - wave) < 0.9, 0.95, np.where(np.abs(veins - wave) < 2.1, 0.62, value))
-    steps = len(palette.RAMPS[ramp])
-    image = np.zeros(shape + (4,), np.uint8)
-    colors = np.array(palette.ramp(ramp), np.uint8)
-    image[..., :3] = colors[np.clip((value * steps).astype(int), 0, steps - 1)]
-    image[..., 3] = np.where(mask, 255, 0)
-    if kind == "thick":
-        _frost(image, mask, x, y, line, seed)
-    return _ink(image)
-
-
-def _frost(image, mask, x, y, line, seed):
-    """Capa de geada: cobre a borda do topo e escorre pela face."""
-    rng = Rng(seed + 20)
-    wide = image.shape[1]
-    drip = np.zeros(wide)
-    at = 0
-    while at < wide:
-        size = rng.randint(7, 14)
-        long = rng.randint(4, 15)
-        for i in range(size):
-            if at + i < wide:
-                u = (i + 0.5) / size * 2 - 1
-                drip[at + i] = long * np.sqrt(max(0.0, 1 - u * u))
-        at += size
-    inner = np.minimum(np.minimum(x, wide - 1 - x), y)
-    rough = fbm(image.shape[:2], 8, seed + 3, 2) * 7
-    top = (y < line) & (inner < 5 + rough)
-    lip = (y >= line - 7 - rough * 0.6) & (y < line + 2 + drip[x])
-    snow = mask & (top | lip)
-    colors = palette.ramp("ice")
-    image[snow, :3] = colors[5]
-    below = np.roll(snow, -1, 0) & snow
-    rim = snow & ~below
-    image[rim, :3] = colors[3]
-    shade = snow & (y >= line) & (x % 2 == 0) & (y % 2 == 0)
-    image[shade, :3] = colors[4]
-    drop = np.roll(snow, 2, 0) & ~snow & mask
-    image[drop, :3] = palette.ramp("blue")[1]
-
-
 def iron(w, h, seed=3):
     """Muralha de ferro: chapas rebitadas, com ferrugem escorrendo."""
-    mask, x, y, line = _frame(w, h, 3)
+    mask, x, y, line = block_frame(w, h, 3)
     shape = mask.shape
     face = y >= line
     row = np.where(face, 1000 + (y - line) // 20, y // 24)
@@ -139,7 +66,7 @@ def iron(w, h, seed=3):
                     if ry + dy < shape[0] and rx + dx < shape[1]:
                         image[ry + dy, rx + dx, :3] = colors[tone]
     image[..., 3] = np.where(mask, 255, 0)
-    return _ink(image)
+    return inked(image)
 
 
 def placed(image, cell, base=0):

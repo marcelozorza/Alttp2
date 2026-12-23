@@ -1,10 +1,8 @@
 class_name KeepData
 ## Dungeon 8, o Castelo final, de 2026-12-04: 18 salas de uma tela, de 20 por
 ## 10 casas, e a sala do trono, de duas telas de altura (ROOMS), numa grade
-## de 5 por 6. É a última dungeon do jogo. Por enquanto é dungeon de teste,
-## aberta só pelo menu de título (ChapterData.TEST_SOURCES, número -12,
-## "Castelo final"). O mapa traz só a geometria e as vagas de bloqueios e de
-## baús, na legenda de ChapterMap.
+## de 5 por 6. É a última dungeon do jogo. O mapa traz só a geometria e as
+## vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
 ## O Giorgino chega com tudo o que as sete dungeons anteriores dão
 ## (STARTING_TOOLS): a bomba, a chama, a mola, as três melhorias, o osso

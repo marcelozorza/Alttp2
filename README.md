@@ -1,6 +1,6 @@
 # Giorgino
 
-Giorgino é um cachorro, e este é o jogo dele: uma aventura top-down original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. O jogo é linear, capítulo a capítulo, e cada capítulo tem um mapa e uma distribuição fixa de ferramentas, chaves e bloqueios, sempre conferida para ter caminho até o fim. Um mundo pequeno liga as dungeons. Não há salvamento: cada partida vai até o fim. Esse modo original ensina as quatro dungeons do jogo, a inicial e as três do mundo. O jogo de verdade será o modo randomizado, ainda por fazer, em que uma seed embaralha os itens entre elas.
+Giorgino é um cachorro, e este é o jogo dele: uma aventura vista de cima, original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. São oito dungeons ligadas por um mundo pequeno, cada uma com o seu mapa, o seu item e o seu chefe, e uma dungeon de treino antes delas. Não há salvamento: cada partida vai até o fim. Um segundo modo, o randomizado, embaralha os itens entre as dungeons.
 
 Visão, princípios e decisões estão em [docs/design.md](docs/design.md). O estudo das dungeons de referência e as regras tiradas dele estão em [docs/referencias.md](docs/referencias.md).
 
@@ -16,86 +16,166 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 
 ## Menu
 
-- **Novo jogo.** Começa no mundo, numa clareira ao sul com as regras gravadas no chão e a porta da dungeon de teste logo à frente. Mais ao norte fica a clareira grande, com a pedra de salvamento e a entrada de cada dungeon, na ordem dos capítulos. Um cronômetro no canto superior direito conta o tempo de jogo desde o começo, e para na pausa. Vencida a terceira dungeon, a tela de vitória mostra o tempo total e convida ao modo randomizado. Cada entrada abre quando o capítulo anterior foi vencido, e a de um capítulo vencido mostra a relíquia dele. Ferramentas, melhorias e vida máxima passam de um capítulo ao outro. Encostar na pedra do mundo enche a vida e marca o ponto de volta da sessão. Sair de um capítulo no meio perde o que foi feito nele.
-- **Randomizado.** O jogo de verdade: as mesmas três dungeons do mundo, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma seed, um número de 1 a 999999. Na tela da seed, esquerda e direita escolhem o dígito, cima e baixo mudam, os números do teclado digitam, Sortear sorteia outro e Jogar começa. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As três entradas abrem de início, as chaves ficam nas dungeons delas e cada baú de ferramenta, melhoria ou coração fica gravado na hora em que abre. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama. Morrer na seed perde tudo: ela recomeça do zero, no mundo. O número da seed aparece na pausa e na tela de vitória.
-- **Dungeon de teste.** A dungeon de aprendizado, o antigo tutorial, com placas no chão que mostram um texto enquanto o Giorgino está em cima. Também abre pela primeira porta do mundo. É sempre um treino: nada do que acontece nela passa para o jogo.
-- **Treino.** A dungeon de teste, cada capítulo avulso com as ferramentas dos dados dele, sem gravar nada, e a sala de teste.
-- **Sair.** Fecha o jogo. O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela.
+- **Novo jogo.** Começa no mundo, ao sul, com a dungeon de teste logo à frente. A entrada de cada dungeon abre quando a anterior é vencida, e a relíquia de uma dungeon vencida aparece em cima da entrada dela. Ferramentas, melhorias e vida máxima passam de uma à outra. Encostar na pedra do mundo enche a vida e marca o ponto de volta da sessão. Sair de uma dungeon no meio perde o que foi feito nela. Um cronômetro conta o tempo de jogo, para na pausa, e a tela de vitória mostra o total.
+- **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. Morrer volta ao último toque na pedra do mundo, com o que se tinha ali. Sem pedra tocada, a semente recomeça. O número aparece na pausa e na tela de vitória.
+- **Playtest.** A galeria: quatro salas com inimigos, chefes, bloqueios e itens, em que o Giorgino não perde vida.
+- **Fortaleza, Caverna, Templo, Lago gelado, Torre e Jardim.** Seis dungeons de teste, fora do jogo.
+- **Sair.** Fecha o jogo.
 
-O tutorial e os capítulos:
+O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo recomeça a dungeon do início, com o que ele tinha ao entrar nela.
 
-- **Tutorial.** A dungeon de aprendizado, com 8 salas: bomba, chama e mola, nessa ordem, e o guardião de gelo no fim.
-- **Capítulo 1.** A dungeon grande, com 17 salas, chaves pequenas, portas trancadas, a chave grande e a sentinela no fim. Nenhuma ordem de abrir portas prende o jogador.
-- **Capítulo 2.** A geleira, com 15 salas. O personagem chega com as três ferramentas e encontra a primeira melhoria, a chama forte, que derrete o gelo grosso. No fim, o guardião antigo.
-- **Capítulo 3.** A pedreira, com 17 salas em 22 telas: a arena, a pedreira e o pátio são maiores que a tela, e a câmera acompanha o personagem dentro delas. O personagem chega com as três ferramentas e a chama forte e encontra a mola forte, cujo pulo sobe o degrau duplo. Atiradores de pedras nos estrados e o colosso no fim.
-- **Sala de teste.** A sala da física e do combate, com todas as ferramentas e a chama forte desde o início, um degrau alto, uma parede rachada, um bloco de gelo, um gelo grosso, uma morsa de gelo e um atirador de pedras. A passagem para a parte de baixo é uma grade: pise no interruptor para abri-la enquanto fica ali, ou empurre o bloco pesado para cima dele para abri-la de vez.
+## As dungeons
 
-No menu, use as setas ou o direcional para escolher e Enter, Espaço, o botão de baixo (A) ou o Start do controle para confirmar. Dentro do jogo, Start ou Esc abrem o menu de pausa, com continuar, mapa e sair. Back no controle de Xbox, Select no de SNES, M ou Tab abrem direto o mapa da dungeon, e o mesmo botão fecha. A música para junto e volta de onde estava. Sem vida, o personagem cai e aparece a tela de derrota: tentar de novo recomeça a dungeon do início, com o que o personagem tinha ao entrar nela.
+| | Dungeon | Salas | O que ela dá | Chefe |
+|---|---|---|---|---|
+| | Dungeon de teste | 8 | é um treino, nada passa para o jogo | Guardião de gelo |
+| 1 | Castelo | 17 | bomba, chama e mola | Sentinela |
+| 2 | Geleira | 15 | chama forte | Guardião antigo |
+| 3 | Ruínas | 17 | mola forte e espada forte | Colosso |
+| 4 | Canil abandonado | 16 | osso bumerangue e bomba forte | Cão de guarda |
+| 5 | Moinho dos ventos | 16 | ventarola | Espantalho em chamas |
+| 6 | Torre suspensa | 17 | orelhas de voo | Gárgula |
+| 7 | Mina Funda | 16 | guia retrátil | Toupeira de broca |
+| 8 | Castelo final | 19 | coleira de fusão | Rei de Ferro |
+
+Todas têm também corações, que aumentam a vida, chaves pequenas e a chave grande da porta do chefe. Nenhuma ordem de abrir as portas prende o jogador.
 
 ## Controles
 
-O jogo é feito para o controle, com uma coisa em cada botão de face. O teclado serve para testar. O losango no canto inferior esquerdo da tela repete a posição dos quatro botões, com o ícone do que cada um faz.
+O jogo é feito para o controle. O teclado serve para testar.
 
-- **Mover:** analógico esquerdo ou direcional. No teclado, WASD ou setas. Sempre em 8 direções.
-- **Correr:** dois toques rápidos na mesma direção, segurando no segundo. Correndo, nenhum ataque tira vida: a corrida é a esquiva. Ela dura enquanto a direção estiver pressionada e houver fôlego: depois de 3 s correndo o personagem cansa, para de correr e só corre de novo depois de 4 s de descanso. Nada disso aparece na tela.
-- **Andar de lado:** segure L ou R, ou Shift no teclado, para manter a direção de frente.
-- **Espada:** botão de baixo (A no padrão Xbox, B no SNES). No teclado, J ou Z. O golpe também abre os baús.
-- **Bomba:** botão de cima (Y no padrão Xbox, X no SNES). No teclado, L ou C.
-- **Chama:** botão da esquerda (X no padrão Xbox, Y no SNES). No teclado, K ou X.
-- **Pulo, com a mola:** botão da direita (B no padrão Xbox, A no SNES). No teclado, Espaço ou V. No ar, o personagem passa por cima dos inimigos comuns, e o bote deles não o alcança. Os chefes continuam sólidos.
+| Ação | Controle | Teclado |
+|---|---|---|
+| Andar, em 8 direções | analógico esquerdo ou direcional | WASD ou setas |
+| Espada, que também abre os baús | botão de baixo (A no Xbox, B no SNES) | J ou Z |
+| Item da esquerda, no começo a chama | X no Xbox, Y no SNES | K ou X |
+| Item de cima, no começo a bomba | Y no Xbox, X no SNES | L ou C |
+| Item da direita, no começo a mola | B no Xbox, A no SNES | Espaço ou V |
+| Manter a frente e andar de lado | L ou R | Shift |
+| Menu de itens, para trocar o que cada botão usa | Back no Xbox, Select no SNES | Tab ou I |
+| Pausa, com o mapa da dungeon | Start | Esc |
+| Só o mapa | | M |
 
-O botão de uma ferramenta só funciona depois de o personagem encontrá-la. No ar, só a espada funciona.
+Segurar o botão da espada por meio segundo e soltar dá um giro completo, que fere duas vezes e meia o golpe comum. No ar, só a espada funciona, e o Giorgino passa por cima dos inimigos comuns. Os chefes continuam sólidos.
 
-- **Vida:** os corações no alto, um a cada dois pontos, pela metade ou vazios conforme você perde vida. Cada inimigo morto tem 30% de chance de deixar um ossinho, que enche 2 pontos ao ser pego e some em 10 s, e com 3 pontos ou menos todo inimigo deixa um. Com 4 pontos ou menos, um beep discreto avisa.
-- **Minimapa e mapa:** no canto inferior direito, dentro das dungeons, um bloco por sala já visitada, com a sala atual piscando. O botão de mapa abre o mapa inteiro da dungeon numa tela própria: nas salas já vistas aparecem baús fechados e abertos, portas trancadas, porta do chefe, paredes rachadas, gelo, degraus e grades, as salas não vistas são blocos sombreados, o chefe tem uma caveira desde o começo e o Giorgino pisca. Uma legenda fica embaixo.
-- **Chaves:** encoste numa porta trancada para gastar uma chave pequena. A porta vermelha do chefe pede a chave grande. O contador de chaves fica à direita do losango, e a chave grande aparece ao lado dele.
+## Na tela
+
+- **Vida:** os corações no alto, de dois pontos cada um. O jogo começa com três. Cada inimigo vencido tem 30% de chance de deixar um ossinho, que enche um coração e some em 10 s. Com 3 pontos ou menos, todo inimigo deixa um. Com 4 pontos ou menos, um som discreto avisa.
+- **Chaves:** no canto de cima, à esquerda, com a chave grande ao lado.
+- **Botões:** no canto de baixo, à direita, um losango na posição dos quatro botões do controle, com o que cada um usa. Os traços ao lado são as cargas da bomba e da chama. O botão escurece quando elas acabam.
+- **Minimapa:** no canto de baixo, à esquerda, com as salas já visitadas.
+- **Mapa:** nas salas visitadas aparecem baús fechados e abertos, portas, paredes rachadas, gelo e degraus. As outras são um rascunho a lápis. A caveira marca o chefe desde o começo, e a cabeça do Giorgino, o lugar dele.
 
 ## Ferramentas
 
-- **Bomba:** fica no chão à frente e explode em 1,5 s. Abre paredes rachadas e também machuca o personagem. A espada empurra a bomba. Dá para soltar 2 seguidas, e as duas voltam 3 s depois da última.
-- **Chama:** bola de fogo reta. Derrete gelo e acende bombas. Dá para lançar 5 seguidas, uma de cada vez na tela, e todas voltam 3 s depois da última.
-- **Chama forte:** melhoria da chama, encontrada no capítulo 3, sem botão próprio. A bola de fogo fica maior e com o miolo branco. Faz tudo o que a chama faz, derrete o gelo grosso, causa o dobro do dano nos inimigos que o fogo afeta e é a única coisa que vence a morsa de gelo e a casca do guardião antigo.
-- **Mola:** pulo vertical, sem limite e sem ganhar distância. Encostado na face de um degrau alto, no alto do pulo e apertando para cima, o personagem sobe. Para descer, basta andar contra a face vindo de cima.
-- **Mola forte:** melhoria da mola, encontrada no capítulo 4, sem botão próprio. O pulo fica mais alto e mais longo e sobe o degrau duplo, de duas casas, que o pulo comum não vence. Também pula a onda alta do colosso.
-- **Cargas:** os pontos ao lado do botão, no alto da tela, mostram quantas bombas e chamas restam. O botão escurece quando acabam.
+- **Bomba:** fica no chão e explode em 1,5 s. Abre paredes rachadas e também machuca o Giorgino. A espada a empurra. São 2 cargas, que voltam 3 s depois da última. A **bomba forte** abre a parede com tábuas e causa o dobro do dano.
+- **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso.
+- **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
+- **Osso bumerangue:** vai até 6 casas e volta. Aciona cristal, olho de pedra e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
+- **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas, caixas e inimigos leves.
+- **Orelhas de voo:** o Giorgino flutua enquanto o botão for apertado no ritmo, uma batida a cada meio segundo. Fora do ritmo, ele desce, e em cima de um buraco, cai.
+- **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.
+- **Coleira de fusão:** não vai para botão. Com ela, apertar dois itens juntos faz uma combinação:
+  - **Bazuca**, chama e bomba: uma bomba que voa 8 casas e abre a muralha de ferro. Gasta 1 bomba e 3 chamas.
+  - **Lança-chamas**, ventarola e chama: um cone de fogo que derrete até o gelo eterno.
+  - **Voo planado**, orelhas e ventarola: 12 casas em linha reta, por cima até do abismo.
+- **Espada forte:** cada golpe fere uma vez e meia o de antes.
+
+As melhorias valem assim que são achadas e não ocupam botão.
+
+## O que barra o caminho e o que abre
+
+| Bloqueio | Como se reconhece | O que abre |
+|---|---|---|
+| Parede rachada | buraco no meio, fendas e pedras caídas ao pé | bomba |
+| Parede com tábuas | a mesma, com tábuas pregadas em xis | bomba forte |
+| Gelo | bloco azul-claro | chama |
+| Gelo grosso | azul com capa de neve, duas casas de fundo | chama forte |
+| Gelo eterno | quase preto, com veios acesos | lança-chamas |
+| Parede de fogo | labaredas de um lado ao outro | ventarola |
+| Muralha de ferro | placas rebitadas | bazuca |
+| Degrau | face de pedra de uma casa, com sombra ao pé | mola |
+| Degrau duplo | face de duas casas, com sombra mais longa | mola forte |
+| Buraco | fundo escuro, ou o céu na torre | orelhas de voo ou guia |
+| Abismo | buraco com estrelas no fundo | voo planado |
+| Porta de madeira | cadeado dourado | chave pequena, que se gasta |
+| Porta do chefe | vermelha, com a caveira | chave grande |
+| Grade de ferro | barras escuras | interruptor da sala: pisar abre enquanto se está em cima, e o bloco pesado abre de vez |
+| Grade vermelha | fecha quando se entra na sala | vencer os inimigos |
+| Grades azul e laranja | uma abre quando a outra fecha | golpe no cristal |
+| Grade amarela | há tochas apagadas na sala | todas acesas ao mesmo tempo |
+| Grade verde | há uma placa com mostrador no chão | pisar nela e correr, ou acertá-la com o osso |
+| Grade lilás | há olhos de pedra na sala | osso bumerangue em todos |
+| Grade verde-água | há cata-ventos na sala | ventarola em todos |
+
+Um golpe errado só faz o bloqueio tremer. O bloco pesado anda dentro do trilho rebaixado no chão. Os adornos das salas são só enfeite: nada deles barra ou esconde um caminho.
+
+## Inimigos
+
+| Inimigo | O que faz | O que funciona |
+|---|---|---|
+| Gatinho laranja | se abaixa e dá o bote | tudo |
+| Lobo | bote forte e, de longe, uma bola de gosma que trava a espada | tudo, e a bomba mais |
+| Cubo de gelo | desliza de cabeça | só fogo |
+| Pingo de gelo | o mesmo, com o dobro do dano | só fogo, e a chama forte mais |
+| Macaco | parado, joga coco na casa marcada no chão | tudo |
+| Tatu de pedra | avança devagar, sem parar, e machuca ao encostar | só bomba |
+| Morcego | voa em ziguezague, com a sombra no chão | tudo, um golpe basta |
+| Naja | não sai do lugar e morde quem chega perto | tudo, e o fogo mais |
+| Bolha de lava | anda devagar e deixa uma trilha de fogo | tudo |
+
+As cores dizem o que está acontecendo, nos inimigos e nos chefes:
+
+- **Amarelo piscando:** vai atacar, com a direção já travada. Saia da linha.
+- **Área marcada no chão:** onde a gosma, o coco ou a pedra vai cair.
+- **Escuro:** cansado depois do ataque, vulnerável.
+- **Vermelho:** acabou de levar um golpe.
+- **Cinza:** o golpe não o afeta. Falta outra ferramenta.
+- **Estrelas na cabeça:** tonto.
+
+Cada chefe é o exame do item da dungeon dele:
+
+- **Guardião de gelo:** a chama quebra a casca, e o corpo apanha da espada e da bomba. A mola pula a onda da pancada.
+- **Sentinela:** a bomba quebra a pedra, a chama derrete o gelo de baixo, e só então ela apanha. A pedra e o gelo voltam.
+- **Guardião antigo:** o de gelo, com uma casca que só a chama forte quebra.
+- **Colosso:** cão de três cabeças. A bomba abre a casca, e só a mola forte pula a onda alta dele.
+- **Cão de guarda:** correndo, nada o fere. O osso, de frente, o derruba, e aí a espada fere.
+- **Espantalho:** a ventarola apaga o anel de fogo em volta dele. A chama o acende de novo.
+- **Gárgula:** só apanha pousada, em outra plataforma. As orelhas levam até lá.
+- **Toupeira:** a guia a arranca da parede, e a espada fere enquanto ela está tonta.
+- **Rei de Ferro:** só a bazuca parte a armadura, e a espada fere enquanto ele está de joelhos.
 
 ## Estrutura
 
 - `player/` personagem do jogador e a espada.
 - `physics/` física de massa e momento usada pelo personagem e pelos objetos.
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
-- `items/` itens e ferramentas: baú, bomba, bola de fogo e a relíquia do fim.
-- `obstacles/` bloqueios: parede rachada, gelo, gelo grosso, portas, a grade de ferro e a face do degrau alto, comum ou duplo.
-- `objects/` objetos do mundo: a caixa leve, o bloco pesado e o interruptor no chão.
-- `enemies/` inimigos: o minion, o ugly com a granada, o de gelo, a morsa de gelo, o atirador de pedras, o morcego, o tatu de pedra, a planta de espinhos e os chefes com a onda de choque.
-- `progression/` leitura dos dados de cada capítulo, o mapa em texto, as escolhas da partida, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).
-- `ui/` menu de título, treino, HUD, menu de pausa, tela de derrota, tela de fim e os ícones das ferramentas.
-- `util/` funções compartilhadas, como a conversão de segundos em ticks.
-- `world/` salas e mapas. `chapter/` tem a cena que monta qualquer capítulo e as partes dela (salas, mecanismo da grade, estado da dungeon). `tutorial/`, `chapter_one/`, `chapter_two/` e `chapter_three/` têm os dados do tutorial e de cada capítulo, com o mapa em texto e as tabelas de bloqueios e de itens separadas do mapa. Uma lista `ROOMS` nos dados junta telas vizinhas numa sala maior que a tela. `overworld/` tem o mundo que liga os capítulos, com o mapa em texto, a entrada de dungeon e a pedra de salvamento. `map_view.gd` desenha os dois, e `map_walls.gd` monta a colisão. `test_room.tscn` é a sala de teste.
+- `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
+- `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
+- `mechanics/` mecanismos de sala: arena, cristal, tochas, placa, olho, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
+- `objects/` objetos do mundo: a caixa leve, o bloco pesado, o interruptor, a estaca e a placa de mensagem.
+- `enemies/` inimigos e chefes.
+- `progression/` leitura dos dados de cada dungeon, o mapa em texto, a lógica que diz se ela tem saída, o sorteio das sementes, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).
+- `ui/` menus, HUD, mapa, telas de fim e a fonte.
+- `util/` funções compartilhadas: o relógio que para na pausa, a folha de quadros, o tremor da tela.
+- `world/` salas e mapas. `chapter/` tem a cena que monta qualquer dungeon e as partes dela. `tutorial/`, `chapter_one/`, `chapter_two/`, `chapter_three/`, `kennel/`, `windmill/`, `sky_tower/`, `mine/` e `keep/` têm os dados da dungeon de teste e das oito, com o mapa em texto e as tabelas de bloqueios e de itens separadas dele. `overworld/` tem o mundo que as liga, `gallery/`, a galeria, e `test_dungeons/`, as seis de teste. `map_view.gd` desenha o mapa, `room_decor.gd` compõe os enfeites da sala e `map_walls.gd` monta a colisão.
 - `audio/` música e efeitos sonoros. `music.gd` e `sfx.gd` são os autoloads Music e Sfx. `sfx/` tem os efeitos gerados e `music/`, uma faixa para cada lugar do jogo.
 - `stage/` o palco, que desenha o jogo em 960x540 e amplia para a tela.
 - `art/` os desenhos prontos para o Godot. `art/source/` tem os PNGs de onde eles saem, gerados por `tools/pixel/`.
-- `tools/` ferramentas de desenvolvimento que rodam fora do Godot.
+- `tools/` testes, conferidores e geradores.
 - `docs/` documentação de design.
 
-## Conferir um capítulo sem o Godot
+## Conferir uma dungeon sem o Godot
 
 ```
-python3 tools/check_chapter.py world/tutorial/tutorial_data.gd
-python3 tools/check_chapter.py world/chapter_one/chapter_one_data.gd
-python3 tools/check_chapter.py world/chapter_two/chapter_two_data.gd
-python3 tools/check_chapter.py world/chapter_three/chapter_three_data.gd
+python3 tools/check_chapter.py world/kennel/kennel_data.gd
 ```
 
-Confere a geometria das salas e das portas, as regras de leitura visual (bloqueio de porta num nicho uma casa para dentro da sala, gelo grosso com duas casas de fundo, degrau com chão alto logo ao norte, degrau duplo com duas casas de face, altura do chão que fecha em todo o mapa, e grade com um interruptor na mesma sala e um bloco pesado alinhado com ele) e garante que o capítulo é vencível em qualquer ordem de abrir as portas trancadas e que nenhuma combinação de ferramentas prende o jogador. Qualquer linha `ERRO` precisa ser corrigida antes de publicar.
+Confere a geometria das salas e das portas, as regras de leitura visual (bloqueio de porta num nicho uma casa para dentro da sala, gelo grosso com duas casas de fundo, degrau com chão alto logo ao norte, altura do chão que fecha em todo o mapa, grade com um interruptor na mesma sala) e garante que a dungeon é vencível em qualquer ordem de abrir as portas trancadas e que nenhuma combinação de ferramentas prende o jogador. Qualquer linha `ERRO` precisa ser corrigida antes de publicar.
 
 ## Verificação automática
 
-### Editor de dungeons
-
-`python3 tools/editor/build_editor.py` gera `tools/editor/editor_de_dungeons.html`, um arquivo único que abre no Chrome sem instalar nada. Ele já traz as dungeons do jogo, lidas dos arquivos de dados, e usa os desenhos de `art/source/` como ícones. Serve para desenhar salas e ideias com o mouse e deixar notas sobre mecânicas novas. Exportar imagem baixa um PNG do mapa inteiro com as notas. Exportar dados baixa um JSON com o mapa na mesma legenda de `progression/chapter_map.gd` (`rows`, `blocks`, `items`, `messages`) e as notas, pronto para virar um arquivo de dados de capítulo. O editor não muda o jogo sozinho. O desenho de cada inimigo e chefe vem da cena dele, e o GitHub gera o editor de novo a cada push (artefato `editor-de-dungeons` na aba Actions), então mapas e desenhos novos entram sem mexer no editor.
-
-A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor dos quatro capítulos, o conferidor da pixel art (`python3 tools/check_art.py`) e os 15 testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
+A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor de todas as dungeons, o conferidor da pixel art (`python3 tools/check_art.py`) e os testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
 
 Para rodar os testes no seu computador, com o Godot no PATH ou com o caminho dele:
 
@@ -104,9 +184,13 @@ sh tools/run_smoke_test.sh
 sh tools/run_smoke_test.sh "C:/caminho/do/Godot_v4.7.2-stable_win64_console.exe"
 ```
 
-Ele importa o projeto, roda ao mesmo tempo o teste de fumaça, os de cada item, mecanismo e dungeon e o do jogo inteiro, e falha se aparecer `SCRIPT ERROR`, erro do motor, se um teste não chegar ao fim ou se algum valor impresso pelo de fumaça for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
+Ele importa o projeto e roda ao mesmo tempo o teste de fumaça, os de cada item, mecanismo e dungeon, o do jogo inteiro, em que um piloto automático joga do Novo jogo à vitória pelos botões, e o do jogo ao acaso, que aperta botões sorteados em cada dungeon e nos menus. Falha se aparecer `SCRIPT ERROR`, erro do motor, se um teste não chegar ao fim ou se algum valor impresso pelo de fumaça for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
 
 Para conferir o modo randomizado em lote, `godot --headless --path . res://tools/seed_batch.tscn -- 3000` gera 3000 sementes, confere se cada uma tem saída e resume onde os itens caem.
+
+## Editor de dungeons
+
+`python3 tools/editor/build_editor.py` gera `tools/editor/editor_de_dungeons.html`, um arquivo único que abre no Chrome sem instalar nada. Ele já traz as dungeons do jogo, lidas dos arquivos de dados, e usa os desenhos de `art/source/` como ícones. Serve para desenhar salas e ideias com o mouse e deixar notas sobre mecânicas novas. Exportar imagem baixa um PNG do mapa inteiro com as notas. Exportar dados baixa um JSON com o mapa na mesma legenda de `progression/chapter_map.gd` (`rows`, `blocks`, `items`, `messages`) e as notas, pronto para virar um arquivo de dados. O editor não muda o jogo sozinho. O GitHub o gera de novo a cada push (artefato `editor-de-dungeons` na aba Actions), então mapas e desenhos novos entram sem mexer nele.
 
 ## Editar a pixel art
 
@@ -116,7 +200,7 @@ O jogo é medido em 640x360 pixels e desenhado em 960x540, então cada casa do m
 - `models/` tem os personagens, inimigos, chefes, objetos e árvores, feitos de volumes simples. `sdf.py` ilumina o modelo, põe o contorno e reduz aos tons da paleta.
 - `sprites/` diz que quadros cada desenho tem, com o tamanho e o tempo de cada animação.
 - `themes.py` faz o chão e as paredes de cada dungeon, e `world/`, o mundo de chegada.
-- `interface.py`, `title.py`, `font.py` e `app_icon.py` fazem os painéis, a tela de título, a fonte e o ícone do programa.
+- `interface.py`, `title.py`, `font.py` e `app_icon.py` fazem os painéis, a tela de título, a fonte, o ícone do programa e a imagem que aparece enquanto ele abre.
 
 Para mudar um desenho, edite o script e rode, na pasta do projeto:
 
@@ -127,7 +211,7 @@ godot --headless --path . -s res://tools/build_art.gd
 python3 tools/check_art.py
 ```
 
-O primeiro comando só é preciso uma vez. O segundo gera os desenhos cujo nome começa com `giorgino`, em `art/source/`, e monta uma folha com todos os quadros para olhar. Sem nome, gera tudo. O terceiro monta os recursos que o jogo usa, em `art/`. O último confere a paleta, os tamanhos e se sobrou ou faltou algum desenho.
+O primeiro comando só é preciso uma vez. O segundo gera os desenhos cujo nome começa com `giorgino`, em `art/source/`, e monta uma folha com todos os quadros para olhar. Sem nome, gera tudo, em uns dez minutos. O terceiro monta os recursos que o jogo usa, em `art/`. O último confere a paleta, os tamanhos e se sobrou ou faltou algum desenho.
 
 `sh tools/capture_all.sh saida/` fotografa o mundo, as dungeons inteiras e as telas com o próprio Godot, para comparar a arte antes e depois de uma mudança. Precisa do `xvfb-run` e roda numa cópia do projeto já importada. Para uma sala ou um momento específico, veja as opções no topo de `tools/shot.gd`.
 
@@ -144,56 +228,6 @@ python3 tools/sfx.py --reel x.wav todos num arquivo só, para ouvir em sequênci
 ```
 
 O volume e a variação de tom de cada efeito ficam na tabela `SOUNDS` de `audio/sfx.gd`. O volume geral dos efeitos fica no barramento Sfx. Os sons tocam em 8 vozes, como no Super Nintendo, e com as 8 ocupadas o som novo corta o mais antigo.
-
-## Tons do Giorgino
-
-- **De pé, sem tom:** andando. A espada é desenhada à parte, só no golpe.
-- **Nas quatro patas, galopando:** correndo, sem tomar dano. Atacar encerra a corrida.
-- **Clarão branco:** arremessado por uma batida, sem controle.
-- **Transparente piscando:** invencível depois de tomar dano.
-- **Maior, com uma sombra embaixo:** no ar, pulando com a mola. Com a mola forte, cresce mais e fica mais tempo no ar.
-- **Barra magenta acima da cabeça:** espada travada pela granada do ugly. A barra encolhe até a trava acabar, e as ferramentas seguem funcionando.
-
-## Cores dos inimigos
-
-Nos inimigos com desenho, as cores viram um tom sobre ele. O minion, o gatinho laranja de listras, tem um quadro para cada momento: dois passos ao andar, de costas ao subir, agachado preparando o bote, esticado no bote, recuperando e apanhando.
-
-- **Amarelo piscando e tremendo:** preparando o bote. Saia da linha.
-- **Amarelo piscando com uma bola magenta acima da cabeça:** o ugly vai jogar a granada.
-- **Área magenta de 3 por 3 casas no chão:** onde a granada vai cair. Saia antes de o quadrado de dentro encher a área.
-- **Vermelho:** dando o bote. Só aqui ele causa dano.
-- **Escuro:** parado e vulnerável depois do bote.
-- **Branco:** acabou de levar um golpe.
-- **Cinza:** o golpe não o afeta. Falta outra ferramenta.
-- **Azul claro:** de gelo. Só o fogo funciona.
-- **Azul profundo com presas e borda de geada:** morsa de gelo. Só a chama forte derrete, em duas bolas.
-- **Cor de areia, parado, com uma pedra acima da cabeça:** atirador de pedras. A pedra cai na casa marcada no chão e causa dano a quem estiver nela. Ele não sai do lugar.
-- **Roxo escuro voando em ziguezague, com uma sombra no chão:** morcego. Um golpe basta. A sombra diz onde ele está.
-- **Casca redonda de pedra rachada:** tatu de pedra. Só a bomba o abre, e uma basta. Ele nunca corre: avança devagar e sem parar, e machuca ao encostar.
-- **Bulbo verde com boca de dentes:** planta de espinhos. Não sai do lugar e morde quem chega perto. A espada corta em 3 golpes, e uma bola de fogo basta.
-- **Chefe azul claro:** com a casca de gelo. A chama quebra a casca e deixa o núcleo, vinho, exposto. Amarelo piscando avisa a pancada no chão, que solta uma onda (pule com a mola), e a investida.
-- **Chefe azul profundo com borda de geada:** o guardião antigo, com a casca de gelo grosso. Só a chama forte quebra a casca. Os ataques são os do guardião de gelo.
-- **Sentinela, o buldogue de pedra:** a bomba quebra a pele de pedra. O corpo congelado, azul, derrete com a chama. O núcleo quente, vermelho, apanha da espada e da bomba. A pedra volta 8 s depois da explosão.
-- **Colosso de arenito rachado:** a bomba abre a casca, que volta em 6 s. O núcleo de pedra derretida apanha da espada, da chama forte e da bomba. A pancada no chão solta uma onda alta, cor de areia, que só a mola forte pula.
-
-## Cores do mundo
-
-Cada dungeon tem um tema: o tutorial é a pedra azulada com tochas, o capítulo 1 é o castelo roxo com candelabros, estandartes e tapete vermelho, o capítulo 2 é a geleira azul com chamas azuis, estalactites e geada, e o capítulo 3 são as ruínas verdes com trepadeiras, teias e musgo. Os adornos são só enfeite: nada deles bloqueia ou esconde um caminho. O que muda o jogo é isto:
-
-- **Parede escura com rachaduras claras:** abre com a bomba.
-- **Bloco azul claro com brilhos:** derrete com a chama.
-- **Bloco azul profundo com a borda branca de geada, duas casas de fundo:** gelo grosso. A chama comum só o faz tremer. Derrete com a chama forte.
-- **Pedra escurecendo para baixo, com sombra no chão e o chão de cima mais claro:** degrau alto. Sobe com a mola e desce andando contra a face.
-- **Face de duas casas, em pedra mais escura, com sombra mais longa e o chão de cima mais claro ainda:** degrau duplo. O pulo comum bate na face. Sobe com a mola forte e desce andando contra a face.
-- **Bloqueio num nicho entre duas paredes:** todo bloqueio de porta fica uma casa para dentro da sala, para aparecer inteiro na tela. As paredes projetam sombra no chão para o sul e para o leste.
-- **Grade de ferro escura numa passagem:** só o interruptor da sala abre. Golpes só a fazem tremer.
-- **Placa de pedra com um losango, no chão:** interruptor. Pisar abre a grade enquanto você fica em cima. Empurrar o bloco pesado, que tem o mesmo losango, até ele parar em cima abre de vez.
-- **Baú marrom com faixa dourada:** abre com a espada.
-- **Porta de madeira com faixas de ferro e fechadura:** gasta uma chave pequena.
-- **Porta vermelha com selo dourado:** porta do chefe. Abre com a chave grande.
-- **Losango dourado:** relíquia que o chefe deixa. Tocar nela encerra o capítulo.
-- **Portal de pedra na mata, no mundo:** entrada de uma dungeon. Com grade, ainda fechada: abre ao vencer o capítulo anterior. Com a relíquia em cima, capítulo vencido.
-- **Estela azulada com um losango, no mundo:** pedra de salvamento. Encostar enche a vida e marca o ponto de volta da sessão.
 
 ## Ajustar a sensação do andar
 

@@ -271,15 +271,13 @@ func _world_grid(player: Player, map: ChapterMap) -> Dictionary:
 	var grid := {}
 	var space := player.get_world_2d().direct_space_state
 	_query.exclude = [player.get_rid()]
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			var solid := SOLID_WORLD.contains(character) or character.is_valid_int()
-			if not solid:
-				_query.transform = Transform2D(0.0, _center(cell))
-				solid = not space.intersect_shape(_query, 1).is_empty()
-			grid[cell] = solid
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		var solid := SOLID_WORLD.contains(character) or character.is_valid_int()
+		if not solid:
+			_query.transform = Transform2D(0.0, _center(cell))
+			solid = not space.intersect_shape(_query, 1).is_empty()
+		grid[cell] = solid
 	return grid
 
 
@@ -688,12 +686,7 @@ func _check_world_defeat(world: Node, player: Player) -> bool:
 	if not again:
 		return false
 	var fresh: Player = _scene().get("_player")
-	var stone := ChapterMap.NO_CELL
-	var map: ChapterMap = _scene().get("map")
-	for y: int in map.height:
-		for x: int in map.width:
-			if map.tile(Vector2i(x, y)) == "S":
-				stone = Vector2i(x, y)
+	var stone := (_scene().get("map") as ChapterMap).find("S")
 	_check(
 		"derrota no mundo: na pedra, vida %d/%d, progresso mantido" % [fresh.health, health],
 		(

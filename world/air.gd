@@ -76,6 +76,9 @@ const PLACES := {
 const GLOWING: Array[StringName] = [&"ember", &"firefly"]
 ## O que só passa sobre o vão, para não parecer um golpe de vento no caminho.
 const OVER_PIT: Array[StringName] = [&"breeze"]
+## O que voa baixo faz sombra no chão: a largura dela e a altura do voo.
+const LOW := {&"butterfly_gold": 7.0, &"butterfly_blue": 7.0, &"butterfly_white": 7.0}
+const LOW_HEIGHT := 13.0
 ## Folga do campo em volta da tela, em pixels do mundo.
 const MARGIN := 40.0
 ## Ticks de um balanço inteiro e o quanto ele se alonga por pixel de balanço,
@@ -84,8 +87,10 @@ const BEAT := 190.0
 const BEAT_PER_PIXEL := 16.0
 ## Passos que espalham os grãos por igual, sem grade à vista (sequência R2).
 const SPREAD := Vector2(0.7548776662, 0.5698402910)
-## Ticks entre um desenho e o seguinte.
+## Ticks entre um desenho e o seguinte, e a folga em volta da tela para o que a
+## câmera anda nesse meio tempo, em pixels do mundo.
 const REDRAW := 2
+const LEAD := 12.0
 ## Largura da faixa em que o ar de dois terrenos do mundo se mistura, em pixels,
 ## e quantas vezes o de um terreno é mais cheio que o de uma sala.
 const BLEND := 72.0
@@ -95,6 +100,10 @@ const DENSER := 3.5
 var map_view: MapView
 
 var _glow := Node2D.new()
+## A parte do mundo que está na tela e os lugares que chegam a ela, medidos a
+## cada desenho.
+var _shown := Rect2()
+var _places: Array = ["world"]
 ## O lugar de cada casa já consultada, vazio dentro da pedra.
 var _air := {}
 
@@ -110,6 +119,9 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	if Clock.tick % REDRAW == 0:
+		_shown = Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
+		if map_view:
+			_places = _themes()
 		queue_redraw()
 		_glow.queue_redraw()
 
@@ -121,24 +133,24 @@ func _draw() -> void:
 ## O campo segue a tela. No mundo, cada terreno à vista tem também o dele, que
 ## fica parado.
 func _paint(canvas: CanvasItem, glowing: bool) -> void:
-	var shown := Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
-	var field := shown.grow(MARGIN)
-	for name: String in _themes(shown) if map_view else ["world"]:
+	var field := _shown.grow(MARGIN)
+	for name: String in _places:
 		_paint_place(canvas, name, field, 1.0, glowing)
 	if map_view:
 		return
 	for land: Array in WorldLayout.WEATHER:
 		var ground: Rect2 = land[1].grow(BLEND / 2.0)
-		if shown.intersects(ground):
+		if _shown.intersects(ground):
 			var share := DENSER * ground.get_area() / field.get_area()
 			_paint_place(canvas, land[0], ground, share, glowing)
 
 
 ## Os temas nos quatro cantos da tela.
-func _themes(shown: Rect2) -> Array:
+func _themes() -> Array:
 	var found := {}
 	for step: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
-		found[map_view.theme_of(ChapterMap.cell_of(shown.position + shown.size * step)).name] = true
+		var corner := _shown.position + _shown.size * step
+		found[map_view.theme_of(ChapterMap.cell_of(corner)).name] = true
 	return found.keys()
 
 
@@ -159,6 +171,9 @@ func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, sha
 	var drift: Vector2 = kind[3]
 	var sway: Vector2 = kind[4]
 	var lasts := SHEET.duration(clip)
+	# Onde um grão tem de estar para aparecer na tela.
+	var painted := SHEET.clip_bounds(clip)
+	var reach := Rect2(_shown.position - painted.end, _shown.size + painted.size).grow(LEAD)
 	var rhythm := TAU / (BEAT + BEAT_PER_PIXEL * sway.length())
 	var tick := Clock.tick
 	# Cada grão nasce numa hora diferente e anda num passo só dele.
@@ -176,12 +191,17 @@ func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, sha
 		var at := field.size * (SPREAD * number).posmod(1.0) + drift * (age * pace)
 		at += Vector2(sin(beat), sin(beat * 1.7 + i)) * sway
 		at = field.position + (at - field.position).posmodv(field.size)
+		if not reach.has_point(at):
+			continue
 		# No mundo cada grão vai um pouco além da divisa, ou para antes dela.
 		var lean := Vector2.ZERO
 		if not map_view:
 			lean = ((SPREAD * i).posmod(1.0) - Vector2.ONE / 2.0) * BLEND
-		if _shows(name, clip, at + lean):
-			SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
+		if not _shows(name, clip, at + lean):
+			continue
+		if LOW.has(clip):
+			GroundShadow.draw(canvas, ArtTexture.pixel(at + Vector2(0.0, LOW_HEIGHT)), LOW[clip])
+		SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
 
 
 func _shows(name: String, clip: StringName, at: Vector2) -> bool:

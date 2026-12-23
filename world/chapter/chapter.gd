@@ -38,6 +38,8 @@ const EXIT_DOOR_REACH := 4
 ## Segundos até a música da luta sumir quando o chefe é vencido ou o
 ## personagem sai da sala. Quem é jogado para fora e volta logo ainda a ouve.
 const BOSS_FADE_TIME := 1.2
+## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora.
+const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const BONE_DROP_SCENE := preload("res://items/bone_drop.tscn")
 const CHEST_SCENE := preload("res://items/chest.tscn")
@@ -147,7 +149,7 @@ func _ready() -> void:
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
-	_map_view.map = map
+	_map_view.map = map.to_draw()
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
@@ -155,6 +157,7 @@ func _ready() -> void:
 	_map_view.refresh()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
+	_map_view.furnish($Furniture as Node2D, _objects)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map, _walls)
@@ -238,25 +241,6 @@ func time_text() -> String:
 	return GameMath.time_text(elapsed_ticks)
 
 
-## Salas em que o personagem já esteve, em unidades de sala, para o minimapa.
-func visited_rooms() -> Array:
-	return rooms.visited.keys()
-
-
-func current_room() -> Rect2i:
-	return rooms.current
-
-
-func room_tiles() -> Vector2i:
-	return ChapterRooms.ROOM_TILES
-
-
-## Sala de uma tela, em unidades de sala: a sala maior que a contém, ou a
-## própria tela.
-func room_at(screen: Vector2i) -> Rect2i:
-	return rooms.room_at(screen)
-
-
 ## Visual da sala de uma casa.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return _map_view.theme_of(cell)
@@ -312,20 +296,18 @@ func block_cleared(slot: String, cell := ChapterMap.NO_CELL) -> bool:
 ## Cria o personagem, os baús, os inimigos e os bloqueios de cada casa do mapa.
 func _build_cells() -> void:
 	var slots := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if ChapterMap.is_slot(character):
-				var area := Rect2i(cell, Vector2i.ONE)
-				if slots.has(character):
-					var known: Rect2i = slots[character]
-					area = known.merge(area)
-				slots[character] = area
-			elif ChapterMap.is_location(character):
-				_add_chest(character, cell)
-			else:
-				_add_actor(character, cell)
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if BARE.contains(character):
+			continue
+		if ChapterMap.is_slot(character):
+			var area := Rect2i(cell, Vector2i.ONE)
+			var known: Rect2i = slots.get(character, area)
+			slots[character] = known.merge(area)
+		elif ChapterMap.is_location(character):
+			_add_chest(character, cell)
+		else:
+			_add_actor(character, cell)
 	for slot: String in slots:
 		if map.block_type(slot) in ChapterMap.SHARED:
 			for area: Rect2i in map.slot_groups(slot):
@@ -401,9 +383,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
-	elif character == MapLegend.HOLE or character == MapLegend.ABYSS:
-		pass
-	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
+	elif not _builder.add(character, cell):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
 
@@ -510,7 +490,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 
 
 ## Troca de sala: a câmera desliza até a nova sala, os inimigos da anterior
-## voltam ao início e se desligam, e os da nova se ligam.
+## voltam ao início e se desligam, com uma cópia parada de cada um no lugar
+## até a sala sair da tela, e os da nova se ligam.
 func _enter_room(room: Rect2i) -> void:
 	var previous := rooms.current
 	rooms.current = room
@@ -527,6 +508,9 @@ func _enter_room(room: Rect2i) -> void:
 		Music.play(StringName(theme.name), BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
 	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
 	_clear_floor_effects()
+	get_tree().call_group(StillArt.GROUP, &"queue_free")
+	for art: CreatureArt in rooms.foe_arts(previous):
+		StillArt.leave(art)
 	rooms.activate.call_deferred(previous, false)
 	rooms.activate.call_deferred(room, true)
 

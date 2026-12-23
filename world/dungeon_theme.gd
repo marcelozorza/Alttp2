@@ -6,6 +6,9 @@ extends RefCounted
 ## 5 moinho, 6 torre no céu, 7 mina e 8 castelo final. Os enfeites são só
 ## desenho, nenhum tem colisão.
 
+## A água das poças, na ordem da folha delas (tools/pixel/water.py).
+enum Water { NONE = -1, CLEAR, MOSSY }
+
 const TORCH := preload("res://art/torch.res")
 const TORCH_FLAME := preload("res://art/flame.res")
 const BLUE_FLAME := preload("res://art/flame_blue.res")
@@ -43,9 +46,15 @@ var breach: SpriteSheet
 var rubble: SpriteSheet
 ## Tons do tema, do escuro ao claro: os do piso em cima e os da parede embaixo.
 var tones: Texture2D
-## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
-var pit: Texture2D
-var pit_clouds: Texture2D
+## A coluna que fica solta no meio do chão.
+var pillar: Texture2D
+## Fundo dos buracos, as nuvens ou a névoa que correm sobre ele e quanto ele
+## mesmo anda, em pixels do mundo por segundo (PitCanvas).
+var pit := "res://art/pit_dark.res"
+var pit_clouds := ""
+var pit_drift := Vector2(2.0, 0.6)
+## Luz que sobe do fundo dos buracos. Preto é nenhuma.
+var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
@@ -55,7 +64,8 @@ var flame: SpriteSheet
 var wicks: Array[Vector2] = []
 ## O que fica pendurado entre as tochas e o que fica pelo chão (RoomDecor).
 var hangings: Array[Texture2D] = []
-## O que se mexe entre eles: a folha em laço, pelo desenho parado.
+## O que se mexe entre as peças de parede e as grandes: a folha em laço, pelo
+## desenho parado.
 var loops := {}
 ## A luz que cada janela põe no piso, pelo desenho da janela, e o clarão em
 ## volta dela.
@@ -65,18 +75,31 @@ var window_glow := DAY_LIGHT
 var sun_pool: Texture2D
 var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
-## Peça alta que fica aos pares junto da parede do norte.
+## Os trilhos que ligam as passagens ao meio da sala (MineTrack).
+var track: Texture2D
+## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
+## fica sempre nas colunas mais perto do meio, as que se sorteiam pelas demais e
+## quantos pares delas cabem numa tela. O trono fica na sala do chefe.
 var guard: Texture2D
+var furniture: Array[Texture2D] = []
+var pairs := 2
+var throne: Texture2D
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
 var wall_detail_chance := 9
-## Casas da peça do centro da sala: redonda ou, nos castelos, um tapete.
-var emblem := Vector2i(4, 4)
+## O tamanho das peças do centro da sala, em casas. As salas vizinhas se revezam
+## entre elas, a partir da primeira ou da segunda. Nos castelos a primeira é um
+## tapete, que não reflete.
+var emblems: Array[Vector2i] = [Vector2i(4, 4), Vector2i(4, 4)]
+var first_emblem := 0
 var rug := false
+## Na torre o meio da sala quase sempre é céu, e a peça vai para o maior pedaço
+## de piso.
+var loose_emblems := false
 ## Quanto o piso polido reflete quem anda nele, de 0 a 1.
 var shine := 0.0
-## Se o teto pinga e deixa poças no chão.
-var leaks := false
+## A água que pinga do teto e fica em poças no chão.
+var water := Water.NONE
 ## Cor do ambiente longe das tochas. Multiplica o que está na tela.
 var ambient := Color(0.70, 0.71, 0.86)
 var torch_light := FIRE_LIGHT
@@ -104,24 +127,36 @@ static func by_name(theme_name: String) -> DungeonTheme:
 				load("res://art/castle_window.res"), load("res://art/castle_light.res")
 			)
 			theme._hang(load("res://art/banner.res"), load("res://art/banner_loop.res"))
+			theme._hang(load("res://art/portrait.res"))
 			theme.window_glow = Color(0.34, 0.20, 0.36)
+			theme._stand(load("res://art/bookcase.res"))
+			theme._stand(load("res://art/armchair.res"))
+			theme._stand(load("res://art/clock.res"), load("res://art/clock_loop.res"))
 			theme._lay_rug()
+			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
 			theme.floor_props = [preload("res://art/snow_pile.res")]
+			theme._stand(load("res://art/snow_hound.res"))
+			theme._stand(load("res://art/fish_rack.res"))
+			theme._stand(load("res://art/sled.res"))
 			theme.wall_detail_chance = 34
 			theme.ambient = Color(0.80, 0.88, 1.0)
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
+			theme._stand(load("res://art/cat_idol.res"))
+			theme._stand(load("res://art/broken_column.res"))
+			theme.pairs = 1
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
-			theme.leaks = true
+			theme.water = Water.MOSSY
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
+			theme.first_emblem = 1
 			theme.ambient = Color(0.78, 0.84, 0.80)
 		"kennel":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -130,51 +165,78 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme._hang(load("res://art/chain.res"), load("res://art/chain_loop.res"))
 			theme.floor_props = [preload("res://art/dog_bowl.res"), BONES]
+			theme._stand(load("res://art/dog_house_red.res"))
+			theme._stand(load("res://art/dog_house_teal.res"))
+			theme._stand(load("res://art/kibble.res"))
+			theme._dig("res://art/pit_bones.res", Vector2.ZERO)
 			theme.ambient = Color(0.80, 0.72, 0.76)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 			theme.floor_props = [preload("res://art/flour_sack.res")]
+			theme._stand(load("res://art/flour_stack.res"))
+			theme._stand(load("res://art/millstones.res"))
+			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme.wall_detail_chance = 0
+			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
 			theme.ambient = Color(0.84, 0.76, 0.72)
 		"sky":
 			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
-			theme.guard = preload("res://art/sky_column.res")
+			theme.guard = load("res://art/sky_column.res")
+			theme._stand(load("res://art/armillary.res"))
+			theme._stand(load("res://art/telescope.res"))
 			theme.shine = 0.26
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
 			theme.clouds = 0.24
-			theme.pit = load("res://art/pit_sky.res")
-			theme.pit_clouds = load("res://art/pit_clouds.res")
+			theme.loose_emblems = true
+			theme.pit = "res://art/pit_sky.res"
+			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
-			theme.hangings = [preload("res://art/mine_beam.res")]
-			theme.floor_props = [ORE, preload("res://art/mine_cart.res"), ORE]
-			theme.leaks = true
+			theme._hang(load("res://art/mine_beam.res"))
+			theme.track = load("res://art/mine_track.res")
+			theme.emblems = [Vector2i(4, 4)]
+			theme.floor_props = [ORE, load("res://art/mine_pick.res"), ORE]
+			theme._stand(load("res://art/tool_rack.res"))
+			theme._stand(load("res://art/winch.res"))
+			theme._stand(load("res://art/ore_cart.res"))
+			theme.pairs = 1
+			theme.water = Water.CLEAR
 			theme.wall_detail_chance = 0
+			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/keep_window.res"), load("res://art/keep_light.res"))
 			theme._hang(load("res://art/keep_banner.res"), load("res://art/keep_banner_loop.res"))
-			theme.hangings.append(preload("res://art/keep_shield.res"))
+			theme._hang(load("res://art/keep_shield.res"))
 			theme.window_glow = Color(0.40, 0.14, 0.18)
-			theme.guard = preload("res://art/keep_armor.res")
+			theme.guard = load("res://art/keep_armor.res")
+			theme._stand(load("res://art/weapon_rack.res"))
+			theme._stand(load("res://art/war_drum.res"))
+			theme.throne = load("res://art/throne.res")
 			theme._lay_rug()
 			theme.shine = 0.24
+			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
+			theme.pit_glow = Color(0.22, 0.05, 0.03)
 			theme.ambient = Color(0.88, 0.78, 0.88)
 		_:
 			theme.name = "stone"
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/rubble.res")]
-			theme.leaks = true
+			theme._stand(load("res://art/stone_hound.res"))
+			theme._stand(load("res://art/fountain.res"), load("res://art/fountain_loop.res"))
+			theme.pairs = 1
+			theme.water = Water.CLEAR
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	theme.rubble = load("res://art/rubble_%s.res" % theme.name)
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
+	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
 	return theme
 
 
@@ -184,13 +246,27 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	wicks = points
 
 
-func _hang(piece: Texture2D, loop: SpriteSheet) -> void:
+func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	hangings.append(piece)
-	loops[piece] = loop
+	if loop:
+		loops[piece] = loop
+
+
+func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:
+	furniture.append(piece)
+	if loop:
+		loops[piece] = loop
+
+
+## O que há no fundo dos buracos, com a névoa por cima.
+func _dig(bottom: String, drift: Vector2) -> void:
+	pit = bottom
+	pit_clouds = "res://art/pit_mist.res"
+	pit_drift = drift
 
 
 func _lay_rug() -> void:
-	emblem = Vector2i(6, 4)
+	emblems[0] = Vector2i(6, 4)
 	rug = true
 
 

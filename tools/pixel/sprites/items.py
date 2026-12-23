@@ -11,35 +11,24 @@ from ..sdf import render
 from ..sheet import Sheet, Still
 
 
-def _model(size, foot, model, **options):
-    return lambda: render(model(), size, foot, **options)
-
-
-def _loop(name, size, foot, clip, draw, count, ticks, loop=True):
-    steps = count if loop else count - 1
-    return Sheet(name, size, foot, loose=True).clip(clip, [lambda i=i: draw(i / steps) for i in range(count)], ticks, loop)
-
-
 def _bomb():
-    size, foot = (39, 42), (18, 36)
-    sheet = Sheet("bomb", size, foot)
+    sheet = Sheet("bomb", (39, 42), (18, 36))
     for clip, shell, swell in (("tick", m.IRON, 0), ("strong", m.RED, 0), ("hot", m.HOT, 0.10)):
-        sheet.clip(clip, [_model(size, foot, lambda i=i, shell=shell, swell=swell: m.bomb(i / 4, shell, True, swell)) for i in range(4)], 3)
+        sheet.run(clip, lambda t, shell=shell, swell=swell: m.bomb(t, shell, True, swell), 4, 3)
     return sheet
 
 
 def _boomerang():
     size, foot = (48, 54), (24, 30)
-    sheet = Sheet("boomerang", size, foot, loose=True)
 
-    def burning(i):
-        body = render(m.boomerang(i / 8, m.BURNT), size, foot, pitch=0.0)
+    def burning(t):
+        body = render(m.boomerang(t, m.BURNT), size, foot, pitch=0.0)
         flame = fx.blank(*size)
-        flame[:42, 6:42] = fx.flame(36, 42, i / 8, seed=0.7)
+        flame[:42, 6:42] = fx.flame(36, 42, t, seed=0.7)
         return fx.over(flame, body)
 
-    sheet.clip("spin", [_model(size, foot, lambda i=i: m.boomerang(i / 8), pitch=0.0) for i in range(8)], 2)
-    return sheet.clip("burn", [lambda i=i: burning(i) for i in range(8)], 2)
+    sheet = Sheet("boomerang", size, foot, loose=True, pitch=0.0)
+    return sheet.run("spin", m.boomerang, 8, 2).run("burn", burning, 8, 2)
 
 
 def _aimed(image, side):
@@ -50,7 +39,7 @@ def _aimed(image, side):
 def _fireball(name, size, radius, white):
     sheet = Sheet(name, (size, size), loose=True)
     for side, turns in (("down", 3), ("up", 1), ("side", 0)):
-        sheet.clip(f"fly_{side}", [lambda i=i, turns=turns: np.rot90(fire.comet(i / 8, size, radius, white), turns) for i in range(8)], 2)
+        sheet.run(f"fly_{side}", lambda t, turns=turns: np.rot90(fire.comet(t, size, radius, white), turns), 8, 2)
     return sheet
 
 
@@ -58,7 +47,7 @@ def _fire_burst():
     """A bola de fogo que bate, a forte que bate e a que acaba no ar."""
     sheet = Sheet("fire_burst", (108, 108), loose=True)
     for clip, radius in (("hit", 22), ("hit_strong", 30), ("fizzle", 13)):
-        sheet.clip(clip, [lambda i=i, radius=radius: fire.burst(i / 7 * 0.96, 108, radius) for i in range(8)], 2, loop=False)
+        sheet.run(clip, lambda t, radius=radius: fire.burst(t * 0.96, 108, radius), 8, 2, loop=False)
     return sheet
 
 
@@ -66,14 +55,14 @@ def _rocket():
     size = 78
     sheet = Sheet("rocket", (size, size), loose=True)
 
-    def draw(i, side):
+    def draw(t, side):
         flame = fx.blank(size, size)
-        flame[0:39, 24:54] = fx.flame(30, 39, i / 6, seed=0.9, base=0.80, fat=0.36)
-        body = render(m.rocket(i / 6), (size, size), (39, 39), yaw={"down": 0.0, "up": 180.0, "side": 90.0}[side], pitch=0.55)
+        flame[0:39, 24:54] = fx.flame(30, 39, t, seed=0.9, base=0.80, fat=0.36)
+        body = render(m.rocket(t), (size, size), (39, 39), yaw={"down": 0.0, "up": 180.0, "side": 90.0}[side], pitch=0.55)
         return fx.over(_aimed(flame, side), body)
 
     for side in ("down", "up", "side"):
-        sheet.clip(f"fly_{side}", [lambda i=i, side=side: draw(i, side) for i in range(6)], 2)
+        sheet.run(f"fly_{side}", lambda t, side=side: draw(t, side), 6, 2)
     return sheet
 
 
@@ -81,7 +70,7 @@ def _jet():
     """O lança-chamas nasce, queima e se solta do bico."""
     sheet = Sheet("flame_jet", fire.JET_SIZE, (9, 93), loose=True)
     sheet.clip("start", [lambda i=i, born=born: fire.jet(i / 8, born) for i, born in enumerate((0.26, 0.50, 0.76))], 3, loop=False)
-    sheet.clip("burn", [lambda i=i: fire.jet((i + 3) % 8 / 8) for i in range(8)], 3)
+    sheet.run("burn", lambda t: fire.jet((t + 3 / 8) % 1), 8, 3)
     return sheet.clip("fade", [lambda i=i, gone=gone: fire.jet((i + 3) / 8, 1.0, gone) for i, gone in enumerate((0.22, 0.42, 0.58, 0.72))], 3, loop=False)
 
 
@@ -127,7 +116,7 @@ def _gust(path, t):
 def _winds():
     sheet = Sheet("gust", (156, 42), (3, 21), loose=True)
     for name, path in (("wave_0", _breeze(3)), ("wave_1", _breeze(8)), ("wave_2", _breeze(14)), ("curl", _breeze(5, (12, 8)))):
-        sheet.clip(name, [lambda i=i, path=path: _gust(path, i / 11) for i in range(12)], 2, loop=False)
+        sheet.run(name, lambda t, path=path: _gust(path, t), 12, 2, loop=False)
     return sheet
 
 
@@ -229,7 +218,7 @@ def _hit_spark():
     """O golpe que fere, dourado, e o que bate em algo duro, menor e prateado."""
     sheet = Sheet("hit_spark", (66, 66), loose=True)
     for clip, ramp, scale in (("hit", "gold", 1.0), ("clink", "steel", 0.66)):
-        sheet.clip(clip, [lambda i=i, ramp=ramp, scale=scale: _spark(i / 7, ramp, scale) for i in range(8)], 2, loop=False)
+        sheet.run(clip, lambda t, ramp=ramp, scale=scale: _spark(t, ramp, scale), 8, 2, loop=False)
     return sheet
 
 
@@ -238,8 +227,7 @@ def _patch():
     size, foot = (48, 54), (24, 42)
     sheet = Sheet("fire_patch", size, foot, loose=True)
 
-    def draw(scale, i):
-        t = i / 6
+    def draw(t, scale):
         burn = fx.disc(*size, 19 * scale, "#17151f", (24, 42), 0.46, 150)
         burn = fx.over(burn, fx.disc(*size, 14 * scale, "#a92c22", (24, 42), 0.46, 190))
         out = burn
@@ -253,7 +241,7 @@ def _patch():
         return out
 
     for clip, scale in (("big", 1.0), ("mid", 0.76), ("small", 0.52)):
-        sheet.clip(clip, [lambda i=i, scale=scale: draw(scale, i) for i in range(6)], 4)
+        sheet.run(clip, lambda t, scale=scale: draw(t, scale), 6, 4)
     return sheet
 
 
@@ -283,12 +271,12 @@ def items():
         _jet(),
         _patch(),
         _ring_dot(),
-        _loop("fire_wall", (72, 84), (36, 72), "burn", _fire_wall, 8, 4),
+        Sheet("fire_wall", (72, 84), (36, 72), loose=True).run("burn", _fire_wall, 8, 4),
         _winds(),
-        _loop("poof", (48, 36), (24, 27), "puff", _poof, 6, 3, False),
-        _loop("wisp", (30, 30), (15, 15), "fade", _wisp, 6, 4, False),
+        Sheet("poof", (48, 36), (24, 27), loose=True).run("puff", _poof, 6, 3, loop=False),
+        Sheet("wisp", (30, 30), (15, 15), loose=True).run("fade", _wisp, 6, 4, loop=False),
         _hit_spark(),
-        Sheet("bone", (42, 42), (21, 33)).clip("bob", [_model((42, 42), (21, 33), lambda i=i: m.bone(i / 8)) for i in range(8)], 5),
-        Sheet("relic", (60, 60), (30, 51)).clip("turn", [_model((60, 60), (30, 51), lambda i=i: m.paw(i / 16)) for i in range(16)], 5),
-        Still("leash_tip", _model((30, 30), (15, 15), m.collar_tip)),
+        Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
+        Sheet("relic", (60, 60), (30, 51)).run("turn", m.paw, 16, 5),
+        Still("leash_tip", lambda: render(m.collar_tip(), (30, 30), (15, 15))),
     ]

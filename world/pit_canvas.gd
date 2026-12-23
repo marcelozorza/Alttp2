@@ -1,63 +1,65 @@
 class_name PitCanvas
 extends Node2D
 ## O fundo dos buracos e dos abismos de uma sala, desenhado embaixo do chão. O
-## padrão corre devagar, para o vão ter profundidade: na torre suspensa são
-## nuvens em duas camadas, nas outras dungeons, uma névoa quase preta, e no
-## abismo, estrelas numa névoa violeta.
+## que há lá embaixo depende do tema: o céu, na torre suspensa, lava ao longe no
+## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele, e
+## o abismo mostra estrelas em qualquer tema.
 
 const SHADER := preload("res://world/pit.gdshader")
-## Os fundos são grandes: só vai para a memória o que a dungeon mostra.
-const DARK := "res://art/pit_dark.res"
 const ABYSS := "res://art/pit_abyss.res"
-## Pixels do mundo por segundo de cada camada.
-const DRIFT := Vector2(2.0, 0.6)
+## Quanto o abismo e o que passa por cima do fundo andam, em pixels do mundo
+## por segundo.
+const ABYSS_DRIFT := Vector2(2.0, 0.6)
 const CLOUD_DRIFT := Vector2(7.0, 1.6)
+## Alcance de cada luz do fundo, em pixels do mundo. Uma a cada cinco casas.
+const GLOW_REACH := 88.0
 
-## Trechos de casas seguidas, em pixels do mundo.
-var _strips: Array[Rect2] = []
+## Trechos de casas seguidas.
+var _strips: Array[Rect2i] = []
 var _texture: Texture2D
 
 
-## O material de um fundo, com ou sem nuvens por cima. O MapView guarda um de
-## cada e acerta o tempo deles.
-static func make_look(clouds: Texture2D) -> ShaderMaterial:
+## O material de um fundo que anda, com ou sem nuvens por cima. O MapView
+## guarda um de cada e acerta o tempo deles.
+static func make_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = SHADER
-	look.set_shader_parameter(&"drift", DRIFT)
+	look.set_shader_parameter(&"drift", drift)
 	look.set_shader_parameter(&"cloud_drift", CLOUD_DRIFT)
 	if clouds:
-		look.set_shader_parameter(&"clouds", clouds)
+		look.set_shader_parameter(&"clouds", load(clouds))
 	return look
 
 
-## Cria um nó para os buracos e um para os abismos da sala, só se houver.
+## Cria um nó para os buracos e um para os abismos da sala, só se houver, e
+## acende a luz que sobe dos buracos.
 static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
-	for character: String in [MapLegend.HOLE, MapLegend.ABYSS]:
-		var pit := PitCanvas.new()
-		pit._collect(view.map, area, character)
-		if pit._strips.is_empty():
-			pit.free()
-			continue
-		var is_sky := character == MapLegend.HOLE and look.pit_clouds != null
-		pit._texture = look.pit if is_sky else load(ABYSS if character == MapLegend.ABYSS else DARK)
-		pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		pit.material = view.pit_look(look.pit_clouds if is_sky else null)
-		view.add_child(pit)
+	_add(view, area, MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift)
+	_add(view, area, MapLegend.ABYSS, ABYSS, "", ABYSS_DRIFT)
+	if look.pit_glow == Color.BLACK:
+		return
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		if view.map.tile(cell) == MapLegend.HOLE and posmod(cell.x + cell.y * 2, 5) == 0:
+			view.lights.append([ChapterMap.center_of(cell), GLOW_REACH, look.pit_glow, 0.2])
 
 
-func _collect(map: ChapterMap, area: Rect2i, character: String) -> void:
-	for y: int in range(area.position.y, area.end.y):
-		var start := -1
-		for x: int in range(area.position.x, area.end.x + 1):
-			var inside := x < area.end.x and map.tile(Vector2i(x, y)) == character
-			if inside and start < 0:
-				start = x
-			elif not inside and start >= 0:
-				var strip := Rect2(start, y, x - start, 1)
-				_strips.append(Rect2(strip.position * TileAtlas.TILE, strip.size * TileAtlas.TILE))
-				start = -1
+## Os fundos são grandes: só vai para a memória o que a sala mostra.
+static func _add(
+	view: MapView, area: Rect2i, character: String, bottom: String, clouds: String, drift: Vector2
+) -> void:
+	var strips := ChapterMap.runs_in(
+		area, func(cell: Vector2i) -> bool: return view.map.tile(cell) == character
+	)
+	if strips.is_empty():
+		return
+	var pit := PitCanvas.new()
+	pit._strips = strips
+	pit._texture = load(bottom)
+	pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	pit.material = view.pit_look(clouds, drift)
+	view.add_child(pit)
 
 
 func _draw() -> void:
-	for strip: Rect2 in _strips:
-		draw_texture_rect(_texture, strip, false)
+	for strip: Rect2i in _strips:
+		draw_texture_rect(_texture, ChapterMap.pixels_of(strip), false)

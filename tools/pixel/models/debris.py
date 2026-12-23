@@ -21,9 +21,7 @@ def _brick(m, s, material, rng):
 
 
 def _rock(m, s, material, rng):
-    for _ in range(3):
-        at, half = rng.uniform(-0.28, 0.28, 3) * s, rng.uniform(0.5, 0.82, 3) * s
-        m.box(tuple(at), tuple(half), material, rot=tuple(rng.uniform(-40, 40, 3)), round=s * 0.14)
+    m.stone((0, 0, 0), rng.uniform(0.88, 1.12, 3) * s * (1.1, 0.86, 0.96), material, tuple(rng.uniform(0, 360, 3)))
 
 
 def _splinter(m, s, material, _rng):

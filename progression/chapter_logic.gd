@@ -67,7 +67,6 @@ const WIND_REACH := 7
 const BONE_REACH := 6
 ## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
-const ROOM_TILES := ChapterRooms.ROOM_TILES
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
 ## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
@@ -79,7 +78,7 @@ var map: ChapterMap
 ## Ferramentas que o chefe exige, como bits de Item.
 var goal_tools := 0
 
-var _rooms: Array = []
+var _rooms: ChapterRooms
 ## Região de cada casa livre.
 var _node_of := {}
 ## Vaga de bloqueio de cada região, ou "" para chão livre.
@@ -113,7 +112,7 @@ var _goal_node := NO_NODE
 
 func _init(data: ChapterData) -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
-	_rooms = data.rooms
+	_rooms = ChapterRooms.new(data.rooms)
 	goal_tools = Item.bits(data.goal_tools)
 	for slot: String in data.slot_tools:
 		_slot_need[slot] = Item.bits(data.slot_tools[slot])
@@ -391,16 +390,6 @@ func _slot_of(cell: Vector2i) -> String:
 	return ""
 
 
-## Sala de uma casa, em unidades de tela: a sala maior que contém a tela, ou
-## a própria tela.
-func _room_of_cell(cell: Vector2i) -> Rect2i:
-	var screen := Vector2i(cell.x / ROOM_TILES.x, cell.y / ROOM_TILES.y)
-	for rect: Rect2i in _rooms:
-		if rect.has_point(screen):
-			return rect
-	return Rect2i(screen, Vector2i.ONE)
-
-
 ## Casa de chegada de um passo e as ferramentas que ele exige, ou vazio se o
 ## passo não leva a lugar nenhum. A face de degrau se atravessa de uma vez até
 ## a casa do outro lado: para cima só com a mola, ou com a mola forte no degrau
@@ -427,54 +416,48 @@ func _step_target(cell: Vector2i, step: Vector2i) -> Array:
 ## Junta as casas livres em regiões e liga as regiões pelas passagens.
 func _build_graph() -> void:
 	_find_windy_holes()
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			if not _is_space(cell) or _node_of.has(cell):
-				continue
-			_flood(cell, _node_slot.size())
-			_node_slot.append(_slot_of(cell))
-			_node_cell.append(cell)
+	for cell: Vector2i in map.cells:
+		if not _is_space(cell) or _node_of.has(cell):
+			continue
+		_flood(cell, _node_slot.size())
+		_node_slot.append(_slot_of(cell))
+		_node_cell.append(cell)
 	_find_gate_sources()
 	_find_plate_sources()
 	_find_gate_needs()
 	var pulls := _leash_pulls()
 	var glides := _glides()
 	var known := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			if not _node_of.has(cell):
+	for cell: Vector2i in map.cells:
+		if not _node_of.has(cell):
+			continue
+		var targets: Array = pulls.get(cell, []).duplicate()
+		targets.append_array(glides.get(cell, []))
+		for step: Vector2i in ChapterMap.STEPS:
+			targets.append(_step_target(cell, step))
+		for target: Array in targets:
+			if target.is_empty():
 				continue
-			var targets: Array = pulls.get(cell, []).duplicate()
-			targets.append_array(glides.get(cell, []))
-			for step: Vector2i in ChapterMap.STEPS:
-				targets.append(_step_target(cell, step))
-			for target: Array in targets:
-				if target.is_empty():
-					continue
-				var from: int = _node_of[cell]
-				var to: int = _node_of[target[0]]
-				var gates: Array = target[2] if target.size() > 2 else []
-				var key := "%d>%d>%d>%s" % [from, to, target[1], gates]
-				if from != to and not known.has(key):
-					known[key] = true
-					_edges.append([from, to, target[1], gates])
+			var from: int = _node_of[cell]
+			var to: int = _node_of[target[0]]
+			var gates: Array = target[2] if target.size() > 2 else []
+			var key := "%d>%d>%d>%s" % [from, to, target[1], gates]
+			if from != to and not known.has(key):
+				known[key] = true
+				_edges.append([from, to, target[1], gates])
 	for _node: int in _node_slot.size():
 		_edges_from.append([])
 	for edge: Array in _edges:
 		_edges_from[edge[0]].append(edge)
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if not ChapterMap.is_location(character):
-				continue
-			var nodes: Array[int] = []
-			for step: Vector2i in ChapterMap.STEPS:
-				if _node_of.has(cell + step):
-					nodes.append(_node_of[cell + step])
-			_location_nodes[character] = nodes
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if not ChapterMap.is_location(character):
+			continue
+		var nodes: Array[int] = []
+		for step: Vector2i in ChapterMap.STEPS:
+			if _node_of.has(cell + step):
+				nodes.append(_node_of[cell + step])
+		_location_nodes[character] = nodes
 	_locations.assign(_location_nodes.keys())
 	_locations.sort()
 
@@ -490,41 +473,37 @@ func _build_graph() -> void:
 func _leash_pulls() -> Dictionary:
 	var pulls := {}
 	var leash := Item.bit(Item.Id.LEASH)
-	for y: int in map.height:
-		for x: int in map.width:
-			var stake := Vector2i(x, y)
-			if map.tile(stake) != MapLegend.STAKE:
+	for stake: Vector2i in map.find_all(MapLegend.STAKE):
+		for step: Vector2i in ChapterMap.STEPS:
+			var landing := stake + step
+			if not _node_of.has(landing) or _slot_of(landing) != "":
 				continue
-			for step: Vector2i in ChapterMap.STEPS:
-				var landing := stake + step
-				if not _node_of.has(landing) or _slot_of(landing) != "":
+			var gates: Array[int] = []
+			var stop := ChapterMap.NO_CELL
+			for k: int in range(2, LEASH_REACH + 1):
+				var cell := stake + step * k
+				var character := map.tile(cell)
+				if map.block_at(cell) == ChapterMap.Block.TIMED_GATE and _node_of.has(cell):
+					stop = cell + step
+					if not gates.has(_node_of[cell]):
+						gates.append(_node_of[cell])
 					continue
-				var gates: Array[int] = []
-				var stop := ChapterMap.NO_CELL
-				for k: int in range(2, LEASH_REACH + 1):
-					var cell := stake + step * k
-					var character := map.tile(cell)
-					if map.block_at(cell) == ChapterMap.Block.TIMED_GATE and _node_of.has(cell):
-						stop = cell + step
-						if not gates.has(_node_of[cell]):
-							gates.append(_node_of[cell])
-						continue
-					if character == MapLegend.HOLE:
-						continue
-					if not _node_of.has(cell) or _slot_of(cell) != "":
-						break
-					var list: Array = pulls.get(cell, [])
-					var crossed := gates.duplicate()
-					crossed.sort()
-					list.append([landing, leash, crossed])
-					if (
-						not gates.is_empty()
-						and stop != cell
-						and _node_of.has(stop)
-						and _slot_of(stop) == ""
-					):
-						list.append([stop, leash, []])
-					pulls[cell] = list
+				if character == MapLegend.HOLE:
+					continue
+				if not _node_of.has(cell) or _slot_of(cell) != "":
+					break
+				var list: Array = pulls.get(cell, [])
+				var crossed := gates.duplicate()
+				crossed.sort()
+				list.append([landing, leash, crossed])
+				if (
+					not gates.is_empty()
+					and stop != cell
+					and _node_of.has(stop)
+					and _slot_of(stop) == ""
+				):
+					list.append([stop, leash, []])
+				pulls[cell] = list
 	return pulls
 
 
@@ -535,26 +514,24 @@ func _leash_pulls() -> Dictionary:
 func _glides() -> Dictionary:
 	var glides := {}
 	var need := Item.bit(Item.Id.FUSION) | Item.bit(Item.Id.EARS) | Item.bit(Item.Id.FAN)
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			if not map.is_plain(cell):
+	for cell: Vector2i in map.cells:
+		if not map.is_plain(cell):
+			continue
+		for step: Vector2i in ChapterMap.STEPS:
+			var next := cell + step
+			var pits := 0
+			var abyss := false
+			while map.is_pit(next) and pits <= GLIDE_GAP:
+				abyss = abyss or map.tile(next) == MapLegend.ABYSS
+				pits += 1
+				next += step
+			if not abyss or pits > GLIDE_GAP or not map.is_plain(next):
 				continue
-			for step: Vector2i in ChapterMap.STEPS:
-				var next := cell + step
-				var pits := 0
-				var abyss := false
-				while map.is_pit(next) and pits <= GLIDE_GAP:
-					abyss = abyss or map.tile(next) == MapLegend.ABYSS
-					pits += 1
-					next += step
-				if not abyss or pits > GLIDE_GAP or not map.is_plain(next):
-					continue
-				if map.height_level(next) != map.height_level(cell):
-					continue
-				var list: Array = glides.get(cell, [])
-				list.append([next, need])
-				glides[cell] = list
+			if map.height_level(next) != map.height_level(cell):
+				continue
+			var list: Array = glides.get(cell, [])
+			list.append([next, need])
+			glides[cell] = list
 	return glides
 
 
@@ -566,21 +543,19 @@ func _find_windy_holes() -> void:
 	var directions := {
 		"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "up": Vector2i.UP, "down": Vector2i.DOWN
 	}
-	for y: int in map.height:
-		for x: int in map.width:
-			var fan := Vector2i(x, y)
-			var entry: Array = MapLegend.MECHANISMS.get(map.tile(fan), [])
-			if entry.is_empty() or entry[0] != &"fan":
-				continue
-			var direction: Vector2i = directions[entry[1]]
-			var rows: Array[int] = [0]
-			if direction.y == 0:
-				rows.append(1)
-			for k: int in range(1, WIND_REACH + 1):
-				for extra: int in rows:
-					var cell := fan + direction * k + Vector2i(0, extra)
-					if map.tile(cell) == MapLegend.HOLE:
-						_windy[cell] = true
+	for fan: Vector2i in map.cells:
+		var entry: Array = MapLegend.MECHANISMS.get(map.tile(fan), [])
+		if entry.is_empty() or entry[0] != &"fan":
+			continue
+		var direction: Vector2i = directions[entry[1]]
+		var rows: Array[int] = [0]
+		if direction.y == 0:
+			rows.append(1)
+		for k: int in range(1, WIND_REACH + 1):
+			for extra: int in rows:
+				var cell := fan + direction * k + Vector2i(0, extra)
+				if map.tile(cell) == MapLegend.HOLE:
+					_windy[cell] = true
 
 
 ## Marca a região que começa em first: casas livres vizinhas com a mesma vaga.
@@ -602,30 +577,20 @@ func _flood(first: Vector2i, node: int) -> void:
 ## região vizinha da grade. Sem ele, a grade nunca abre.
 func _find_gate_sources() -> void:
 	for slot: String in _gates:
-		var cells: Array[Vector2i] = []
-		for y: int in map.height:
-			for x: int in map.width:
-				if map.tile(Vector2i(x, y)) == slot:
-					cells.append(Vector2i(x, y))
+		var cells := map.find_all(slot)
 		if cells.is_empty():
 			continue
-		var room := _room_of_cell(cells[0])
+		var room := _rooms.of_cell(cells[0])
 		var neighbors := {}
 		for cell: Vector2i in cells:
 			for step: Vector2i in ChapterMap.STEPS:
 				var next := cell + step
 				if _node_of.has(next) and map.tile(next) != slot:
 					neighbors[_node_of[next]] = true
-		for y: int in map.height:
-			for x: int in map.width:
-				var switch := Vector2i(x, y)
-				if map.tile(switch) != "=" or _room_of_cell(switch) != room:
-					continue
-				var node: int = _node_of.get(switch, NO_NODE)
-				if neighbors.has(node):
-					_gate_source[slot] = node
-					break
-			if _gate_source.has(slot):
+		for switch: Vector2i in map.find_all("="):
+			var node: int = _node_of.get(switch, NO_NODE)
+			if _rooms.of_cell(switch) == room and neighbors.has(node):
+				_gate_source[slot] = node
 				break
 
 
@@ -635,15 +600,13 @@ func _find_plate_sources() -> void:
 		var slot := _node_slot[node]
 		if slot == "" or map.block_type(slot) != ChapterMap.Block.TIMED_GATE:
 			continue
-		var room := _room_of_cell(_node_cell[node])
+		var room := _rooms.of_cell(_node_cell[node])
 		var plates: Array[int] = []
 		var throws: Array[int] = []
-		for y: int in map.height:
-			for x: int in map.width:
-				var cell := Vector2i(x, y)
-				if map.tile(cell) == PLATE and _room_of_cell(cell) == room and _node_of.has(cell):
-					plates.append(_node_of[cell])
-					throws.append_array(_bone_sources(cell))
+		for cell: Vector2i in map.find_all(PLATE):
+			if _rooms.of_cell(cell) == room and _node_of.has(cell):
+				plates.append(_node_of[cell])
+				throws.append_array(_bone_sources(cell))
 		_plate_sources[node] = plates
 		_plate_throws[node] = throws
 
@@ -654,11 +617,11 @@ func _find_plate_sources() -> void:
 ## em que o osso bate (BONE_STOPS) cortam a linha.
 func _bone_sources(plate: Vector2i) -> Array[int]:
 	var sources: Array[int] = []
-	var room := _room_of_cell(plate)
+	var room := _rooms.of_cell(plate)
 	for step: Vector2i in ChapterMap.STEPS:
 		for k: int in range(1, BONE_REACH + 1):
 			var cell := plate + step * k
-			if not _node_of.has(cell) or _room_of_cell(cell) != room:
+			if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
 				break
 			if BONE_STOPS.contains(map.tile(cell)):
 				break
@@ -678,34 +641,21 @@ func _find_gate_needs() -> void:
 	for slot: String in _gates:
 		if not _gate_source.has(slot):
 			continue
-		var gate := _first_cell(slot)
-		var room := _room_of_cell(gate)
+		var gate := map.find(slot)
+		var room := _rooms.of_cell(gate)
 		var pushed := false
 		var pulled := false
-		for y: int in map.height:
-			for x: int in map.width:
-				var switch := Vector2i(x, y)
-				if map.tile(switch) != "=" or _node_of.get(switch, NO_NODE) != _gate_source[slot]:
+		for switch: Vector2i in map.find_all("="):
+			if _node_of.get(switch, NO_NODE) != _gate_source[slot]:
+				continue
+			for block: Vector2i in map.find_all("0"):
+				if _rooms.of_cell(block) != room:
 					continue
-				for by: int in map.height:
-					for bx: int in map.width:
-						var block := Vector2i(bx, by)
-						if map.tile(block) != "0" or _room_of_cell(block) != room:
-							continue
-						var way := _block_reaches(block, switch)
-						pushed = pushed or way == "push"
-						pulled = pulled or way == "pull"
+				var way := _block_reaches(block, switch)
+				pushed = pushed or way == "push"
+				pulled = pulled or way == "pull"
 		if pulled and not pushed:
 			_gate_need[slot] = Item.bit(Item.Id.LEASH)
-
-
-## Primeira casa de uma vaga, em ordem de leitura.
-func _first_cell(slot: String) -> Vector2i:
-	for y: int in map.height:
-		for x: int in map.width:
-			if map.tile(Vector2i(x, y)) == slot:
-				return Vector2i(x, y)
-	return Vector2i(-1, -1)
 
 
 ## Como o bloco chega ao interruptor em linha reta, como em

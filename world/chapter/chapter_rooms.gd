@@ -30,9 +30,32 @@ var _rects := {}
 
 func _init(rooms: Array) -> void:
 	for rect: Rect2i in rooms:
-		for y: int in range(rect.position.y, rect.end.y):
-			for x: int in range(rect.position.x, rect.end.x):
-				_rects[Vector2i(x, y)] = rect
+		for screen: Vector2i in ChapterMap.cells_in(rect):
+			_rects[screen] = rect
+
+
+## Quantas telas um mapa tem de cada lado.
+static func screens_of(map: ChapterMap) -> Vector2i:
+	return Vector2i((Vector2(map.width, map.height) / Vector2(ROOM_TILES)).ceil())
+
+
+## Tela de uma casa do mapa.
+static func screen_of(cell: Vector2i) -> Vector2i:
+	return Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
+
+
+## As telas de um grupo de casas, também em casas.
+static func screens_in(area: Rect2i) -> Array[Rect2i]:
+	var screens: Array[Rect2i] = []
+	for y: int in range(area.position.y, area.end.y, ROOM_TILES.y):
+		for x: int in range(area.position.x, area.end.x, ROOM_TILES.x):
+			screens.append(Rect2i(Vector2i(x, y), ROOM_TILES))
+	return screens
+
+
+## As casas de uma sala.
+static func cells_of(room: Rect2i) -> Rect2i:
+	return Rect2i(room.position * ROOM_TILES, room.size * ROOM_TILES)
 
 
 ## Sala de uma tela: a sala maior que a contém, ou a própria tela.
@@ -40,11 +63,20 @@ func room_at(screen: Vector2i) -> Rect2i:
 	return _rects.get(screen, Rect2i(screen, Vector2i.ONE))
 
 
+## Todas as salas de um mapa, cada uma uma vez.
+func all_of(map: ChapterMap) -> Array[Rect2i]:
+	var found: Array[Rect2i] = []
+	for screen: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, screens_of(map))):
+		var room := room_at(screen)
+		# Uma sala de várias telas conta na primeira delas.
+		if room.position == screen:
+			found.append(room)
+	return found
+
+
 ## Sala de uma casa do mapa.
 func of_cell(cell: Vector2i) -> Rect2i:
-	return room_at(
-		Vector2i(floori(float(cell.x) / ROOM_TILES.x), floori(float(cell.y) / ROOM_TILES.y))
-	)
+	return room_at(screen_of(cell))
 
 
 ## Sala de um ponto do mundo, em pixels.
@@ -54,8 +86,7 @@ func of_point(point: Vector2) -> Rect2i:
 
 ## Área da sala em pixels, com as paredes em volta.
 func pixels(room: Rect2i) -> Rect2:
-	var tile := float(ChapterMap.TILE)
-	return Rect2(Vector2(room.position * ROOM_TILES) * tile, Vector2(room.size * ROOM_TILES) * tile)
+	return ChapterMap.pixels_of(cells_of(room))
 
 
 ## Área da sala sem as paredes em volta, em pixels.
@@ -98,13 +129,22 @@ func boss_alive(room: Rect2i) -> Boss:
 	return null
 
 
-## Lugar no mundo do desenho de cada inimigo e chefe que está de pé na sala
-## atual.
+## Desenho de cada inimigo e chefe que está à vista numa sala.
+func foe_arts(room: Rect2i) -> Array[CreatureArt]:
+	var arts: Array[CreatureArt] = []
+	for actor: Node2D in actors.get(room, []):
+		if actor.visible and (actor is Enemy or actor is Boss):
+			var art := actor.get_node("Art") as CreatureArt
+			if art.visible:
+				arts.append(art)
+	return arts
+
+
+## Lugar no mundo de cada um deles, na sala atual.
 func foe_areas() -> Array[Rect2]:
 	var areas: Array[Rect2] = []
-	for actor: Node2D in actors.get(current, []):
-		if actor.visible and (actor is Enemy or actor is Boss):
-			areas.append((actor.get_node("Art") as CreatureArt).painted_area())
+	for art: CreatureArt in foe_arts(current):
+		areas.append(art.painted_area())
 	return areas
 
 

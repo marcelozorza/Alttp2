@@ -1,6 +1,6 @@
 class_name Boss
 extends MomentumBody
-## Chefe do tutorial, o antigo capítulo 1: o guardião de gelo. É o exame das três ferramentas.
+## Chefe do tutorial: o guardião de gelo. É o exame das três ferramentas.
 ##
 ## Coberto pela casca de gelo, ele ignora espada e bomba: só a chama quebra a
 ## casca, que volta depois de shell_regrow_time. Sem a casca, o núcleo apanha
@@ -8,13 +8,13 @@ extends MomentumBody
 ## amarelo. A pancada no chão solta uma onda que só se evita no ar, com a mola.
 ## A investida corre em linha reta na direção travada durante o aviso.
 ##
-## Com thick_shell ligado, ele é o guardião antigo, o chefe do capítulo 3: a
-## casca é de gelo grosso, na paleta do gelo grosso, e só a chama forte a
-## quebra. A chama comum só o faz piscar em cinza, como o gelo grosso do mapa.
+## Com thick_shell ligado, ele é o guardião antigo, o chefe da geleira: a casca é
+## de gelo grosso, na paleta do gelo grosso, e só a chama forte a quebra. A
+## chama comum só o faz piscar em cinza, como o gelo grosso do mapa.
 ##
-## Com stone_shell e tall_waves ligados, ele é o colosso, o chefe do capítulo
-## 4: a casca é de pedra rachada e só a bomba a abre, e a pancada solta a onda
-## alta, que só o pulo da mola forte passa. É o exame da mola forte.
+## Com stone_shell e tall_waves ligados, ele é o colosso, o chefe da pedreira: a
+## casca é de pedra rachada e só a bomba a abre, e a pancada solta a onda alta,
+## que só o pulo da mola forte passa. É o exame da mola forte.
 ##
 ## Não há dano por contato. Encostar nele só troca momento pela física, e ele
 ## é muito mais pesado que o personagem.

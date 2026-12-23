@@ -60,7 +60,7 @@ static var opened := {}
 ## Como cada dungeon ficou quando o personagem saiu dela, no modo
 ## randomizado, por número do capítulo em texto: baús abertos, bloqueios
 ## removidos, blocos travados, salas limpas, salas visitadas e chaves na mão
-## (ver Chapter._dungeon_state). Marcelo saiu de uma dungeon para buscar a
+## (world/chapter/dungeon_state.gd). Marcelo saiu de uma dungeon para buscar a
 ## bomba em outra e, na volta, achou portas, inimigos e mapa zerados: "tudo
 ## fica como deixei" (2026-11-13).
 static var dungeons := {}

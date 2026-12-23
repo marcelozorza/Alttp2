@@ -15,6 +15,7 @@ from scipy import ndimage
 
 from .. import palette
 from ..ground import Rng, edge_distance, fbm, noise, slabs, voronoi
+from ..sdf import move
 from . import layout as L
 from . import scenery
 
@@ -63,15 +64,6 @@ def ellipses(spots, seed, amount=0.5):
     parts, count = ndimage.label(whole)
     sizes = ndimage.sum_labels(whole, parts, range(count + 1))
     return whole & (sizes > SPECK)[parts]
-
-
-def move(mask, dy, dx=0):
-    out = np.zeros_like(mask)
-    h, w = mask.shape
-    out[max(0, dy) : h + min(0, dy), max(0, dx) : w + min(0, dx)] = mask[
-        max(0, -dy) : h + min(0, -dy), max(0, -dx) : w + min(0, -dx)
-    ]
-    return out
 
 
 def ragged(seed, low, high, width=2):

@@ -1,6 +1,8 @@
-"""Ícone do programa: o Giorgino da tela de título diante da lua, na moldura
-dourada da interface. Sai dos desenhos já prontos de art/source, então rode
-depois de mudar o título.
+"""As duas imagens que o sistema mostra, no lugar do jogo. O ícone do programa
+é o Giorgino da tela de título diante da lua, na moldura dourada da interface.
+A abertura, que fica na tela enquanto o jogo carrega, é a pata da relíquia no
+escuro. As duas saem dos desenhos já prontos de art/source, então rode depois de
+mudar o título ou a relíquia.
 
     python3 -m tools.pixel.app_icon
 """
@@ -19,6 +21,8 @@ HERO_CELL = (330, 384)
 # Contorno, luz, ouro e sombra da moldura, de fora para dentro.
 EDGE = [(0, INK), (6, RAMPS["gold"][5]), (10, RAMPS["gold"][3]), (18, RAMPS["gold"][1]), (22, INK)]
 EDGE_END = 27
+# O quadro do jogo, para a pata ter na abertura o mesmo grão que tem nele.
+FRAME, PAW = (960, 540), 60
 
 
 def _inside(inset):
@@ -29,18 +33,26 @@ def _inside(inset):
     return np.hypot(np.maximum(x - straight, 0), np.maximum(y - straight, 0)) <= reach
 
 
-def main():
+def icon():
     left, top = SKY_AT
-    icon = Image.open(SOURCE / "title_back.png").convert("RGBA").crop((left, top, left + SIZE, top + SIZE))
+    image = Image.open(SOURCE / "title_back.png").convert("RGBA").crop((left, top, left + SIZE, top + SIZE))
     hero = Image.open(SOURCE / "title_hero.png").convert("RGBA").crop((0, 0, *HERO_CELL))
-    icon.alpha_composite(hero, HERO_AT)
-    pixels = np.asarray(icon).copy()
+    image.alpha_composite(hero, HERO_AT)
+    pixels = np.asarray(image).copy()
     pixels[~_inside(0)] = 0
     ends = [start for start, _ in EDGE[1:]] + [EDGE_END]
     for (start, color), end in zip(EDGE, ends):
         pixels[_inside(start) & ~_inside(end)] = (*ImageColor.getrgb(color), 255)
-    Image.fromarray(pixels).resize((FINAL, FINAL), Image.LANCZOS).save(SOURCE.parents[1] / "icon.png")
+    return Image.fromarray(pixels).resize((FINAL, FINAL), Image.LANCZOS)
+
+
+def boot():
+    image = Image.new("RGBA", FRAME, INK)
+    paw = Image.open(SOURCE / "relic.png").convert("RGBA").crop((0, 0, PAW, PAW))
+    image.alpha_composite(paw, tuple((side - PAW) // 2 for side in FRAME))
+    return image.convert("RGB")
 
 
 if __name__ == "__main__":
-    main()
+    icon().save(SOURCE.parents[1] / "icon.png")
+    boot().save(SOURCE.parents[1] / "boot.png")

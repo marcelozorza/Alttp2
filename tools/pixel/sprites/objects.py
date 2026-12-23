@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import blocks, fx, palette, plates, sdf
+from .. import blocks, frozen, fx, palette, plates, sdf, track
 from ..models import doors
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -83,9 +83,6 @@ def _still(name, model, size, foot):
 
 
 def items():
-    ice = partial(blocks.ice, kind="ice")
-    thick = partial(blocks.ice, kind="thick")
-    eternal = partial(blocks.ice, kind="eternal")
     crystal = Sheet("crystal", (36, 72), (18, 63))
     for name, lit in (("blue", False), ("orange", True)):
         crystal.clip(name, [partial(o.crystal, i / 8, lit) for i in range(8)], ticks=6)
@@ -119,9 +116,9 @@ def items():
         _door("door_boss", True),
         _gate("gate", wide=True),
         *(_gate(f"gate_{kind}", kind, wide=kind == "pinwheel") for kind in KINDS),
-        _block("ice_block", ice, ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _block("ice_thick", thick, ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
-        _block("ice_eternal", eternal, ((1, 1), (2, 1), (1, 2), (2, 2))),
+        _block("ice_block", partial(frozen.block, "common"), ((1, 1), (2, 1), (1, 2), (2, 2))),
+        _block("ice_thick", partial(frozen.block, "thick"), ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
+        _block("ice_eternal", partial(frozen.block, "eternal"), ((1, 1), (2, 1), (1, 2), (2, 2))),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
         _still("stake", o.stake, (36, 57), (18, 48)),
@@ -137,7 +134,8 @@ def items():
         dial,
         message,
         rail,
-        Still("ice_floor", plates.ice_floor),
+        Still("ice_floor", frozen.ice_floor),
+        Still("mine_track", track.track_sheet),
         Still("exit_door", plates.exit_door),
         Still("exit_beam", plates.exit_beam),
     ]

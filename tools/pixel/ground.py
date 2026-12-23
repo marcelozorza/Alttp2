@@ -7,7 +7,7 @@ aos tons de uma rampa da paleta.
 
 import numpy as np
 
-from . import palette
+from . import fx, palette
 
 T = 48
 
@@ -215,11 +215,8 @@ def paint(index, name):
 
 
 def over(base, layer, at=(0, 0)):
-    """Cola layer sobre base onde ela não é transparente."""
+    """Cola layer em base, com o canto de cima e da esquerda em at (y, x)."""
     y, x = at
-    h, w = layer.shape[:2]
-    part = base[y : y + h, x : x + w]
-    alpha = layer[..., 3:4].astype(np.uint16)
-    part[..., :3] = (layer[..., :3] * alpha + part[..., :3] * (255 - alpha)) // 255
-    part[..., 3] = np.maximum(part[..., 3], layer[..., 3])
+    part = base[y : y + layer.shape[0], x : x + layer.shape[1]]
+    part[:] = fx.over(part, layer)
     return base

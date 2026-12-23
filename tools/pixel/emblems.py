@@ -1,6 +1,7 @@
-"""A peça do centro das salas, uma por tema: selo de pedra, tapete, mosaico,
-rosa dos ventos. É só desenho, e tem pouco contraste com o piso para ninguém a
-tomar por um mecanismo.
+"""A peça do centro das salas, duas por tema, para salas vizinhas não ficarem
+iguais: selo e laje de pedra, tapete e estrela de mármore, mosaicos, rosa dos
+ventos. É só desenho, e fica rente ao piso para ninguém a tomar por um
+mecanismo.
 
 Cada função pinta uma peça de 6 por 4 casas (tapete) ou de 4 por 4 (as
 redondas). O lado de fora fica transparente e mostra o piso.
@@ -10,7 +11,7 @@ import math
 
 import numpy as np
 
-from . import palette
+from . import palette, track
 from .ground import T, bevel, fbm, per_label, quantize, relief
 
 ROUND, WIDE = (4 * T, 4 * T), (4 * T, 6 * T)
@@ -67,6 +68,38 @@ def crown(x, y, size):
         out |= (y < 0.36) & (np.abs(np.abs(x) - at) < (y + tall) * 0.26) & (y > -tall)
         out |= np.hypot(np.abs(x) - at, y + tall - 0.08) < 0.10
     return out & (np.abs(x) < 0.98)
+
+
+def cat(x, y, size):
+    """Cara de gato, com as orelhas em pé: o rosto, o de dentro das orelhas, os
+    olhos e os traços."""
+    x, y = x / size, y / size
+    side = np.abs(x)
+    face = (x / 0.92) ** 2 + ((y - 0.20) / 0.66) ** 2 < 1
+    # Cada orelha é um triângulo: dois lados que sobem até a ponta.
+    ear = (y > -0.98) & (y < 0.2) & (side < 0.82 + (y + 0.98) * 0.12) & (side > 0.82 - (y + 0.98) * 1.0)
+    inner = (y > -0.60) & (y < -0.24) & (side < 0.75) & (side > 0.75 - (y + 0.60) * 0.80)
+    eyes = ((side - 0.40) / 0.21) ** 2 + ((y - 0.10) / 0.17) ** 2 < 1
+    slit = eyes & (np.abs(side - 0.40) < 0.06)
+    nose = (y > 0.36) & (y < 0.52) & (side < 0.15 - (y - 0.36) * 0.8)
+    mouth = (np.abs(np.hypot(side - 0.15, y - 0.50) - 0.15) < 0.05) & (y > 0.52)
+    return face | ear, inner, eyes & ~slit, slit | nose | mouth
+
+
+def swords(x, y, size):
+    """Duas espadas cruzadas de ponta para cima: as lâminas, o fio e os cabos."""
+    blades, edges, hilts = (np.zeros(x.shape, bool) for _ in range(3))
+    for side in (-1, 1):
+        # v anda pela espada, do pomo para a ponta.
+        v = (x * side - y) / math.sqrt(2) / size
+        u = (x * side + y) / math.sqrt(2) / size
+        blade = (np.abs(u) < 0.095 - np.clip(v - 0.80, 0, 1) * 0.5) & (v > -0.52)
+        hilts &= ~blade
+        blades |= blade
+        edges = edges & ~blade | blade & (u * side < 0)
+        guard = (np.abs(v + 0.55) < 0.055) & (np.abs(u) < 0.27)
+        hilts |= guard | (np.abs(u) < 0.06) & (v < -0.55) & (v > -0.88) | (np.hypot(u, v + 0.90) < 0.10)
+    return blades & ~hilts, edges & ~hilts, hilts
 
 
 def seal(spec):
@@ -281,46 +314,333 @@ def sun_mosaic(spec):
     return c.image
 
 
-def pick_seal(spec):
-    """Laje redonda dos mineiros: duas picaretas cruzadas, em cobre gasto."""
+def turntable(spec):
+    """Plataforma de virar o carrinho: um tablado redondo no chão, com os trilhos
+    em cruz, a roda de ferro em volta e as picaretas dos mineiros no pino."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
-    outer = (c.r >= 66) & (c.r < 86)
-    labels = np.where(outer, 10 + c.wedges(14, 0.3), np.where(c.r < 63, 1, 0))
+    ring = (c.r >= 67) & (c.r < 88)
+    deck = c.r < 63
+    labels = np.where(ring, 100 + c.wedges(16, 0.5), np.where(deck, 1 + ((c.y + 96) // 9).astype(int), 0))
     height, distance = bevel(labels, 2.4)
     grain = c.noise(9, seed)
-    value = np.where(outer, 0.50, 0.40) + per_label(labels, seed, -0.05, 0.05)
+    value = 0.48 + per_label(labels, seed, -0.07, 0.07)
     value += relief(height * 1.8 + grain * 2.0, 0.14) + (grain - 0.5) * 0.18 - 0.16 * (distance < 1)
-    c.fill(c.r < 86, quantize(value, "mine_wall"), "mine_wall")
-    c.fill((c.r >= 63) & (c.r < 66) | (c.r >= 86) & (c.r < 88), 0, "mine_wall")
+    c.fill(c.r < 90, 0, "mine_wall")
+    c.fill(ring, quantize(value, "mine_wall"), "mine_wall")
+    # Tábuas, com o veio deitado e uma emenda em cada.
+    veins = np.sin(c.y * 2.2 + c.noise(26, seed + 1) * 16 + labels * 1.3) > 0.62
+    seam = np.abs(c.x - (per_label(labels, seed + 2, -44, 44)).round()) < 0.6
+    board = np.where(per_label(labels, seed + 3) < 0.45, 2, 3) - veins + (np.roll(labels, 1, 0) != labels)
+    board[(np.roll(labels, -1, 0) != labels) | seam] = 1
+    c.fill(deck, np.maximum(board, 1), "brown")
+    # O aro por onde a plataforma corre, com um pino a cada oitavo de volta.
+    rim = (c.r >= 60) & (c.r < 66)
+    c.fill(rim, track.tone(rim, 2), "iron")
+    bolts = rim & (np.abs((c.a / math.tau * 8 + 0.5) % 1 - 0.5) * math.tau / 8 * 63 < 2) & (np.abs(c.r - 63) < 2)
+    c.fill(bolts, track.tone(bolts, 4), "iron")
+    for across in (c.x, c.y):
+        track.rails(c.image, across, c.r < 60)
+    _picks(c)
+    return c.image
+
+
+def _picks(c):
+    """Duas picaretas cruzadas em cobre, numa chapa de ferro."""
+    plate = c.r < 24
+    c.fill(c.r < 26, 0, "mine_wall")
+    c.fill(plate, track.tone(plate, 2), "iron")
+    c.fill(c.r < 21, 1, "iron")
     shafts, heads = np.zeros(c.shape, bool), np.zeros(c.shape, bool)
     for side in (-1, 1):
         # v anda pelo cabo, do pé para a ponta. A cabeça cruza o cabo no alto.
         v = (c.x * side - c.y) / math.sqrt(2)
         u = (c.x * side + c.y) / math.sqrt(2)
-        shafts |= (np.abs(u) < 3.0) & (v > -50) & (v < 44)
-        bow = v - 40 + (u / 19) ** 2 * 9
-        heads |= (np.abs(u) < 19) & (np.abs(bow) < 5.6 * (1 - np.abs(u) / 21) + 0.8)
-    both = shafts | heads
-    c.fill(np.roll(both, (2, 1), (0, 1)) & (c.r < 63), 0, "mine_wall")
-    lit = lambda mask: mask & ~np.roll(mask, (1, 1), (0, 1))
-    c.fill(shafts, np.where(lit(shafts), 4, 3), "brown")
-    c.fill(heads, np.where(lit(heads), 3, np.where(grain > 0.5, 2, 1)), "orange")
-    c.fill(both & (grain > np.quantile(grain, 0.93)), 2, "mine_wall")
+        shafts |= (np.abs(u) < 1.5) & (v > -18) & (v < 15)
+        bow = v - 13.5 + (u / 7) ** 2 * 3.4
+        heads |= (np.abs(u) < 7.4) & (np.abs(bow) < 2.0 - np.abs(u) / 14)
+    c.fill(track.shift(shafts | heads, 1, 1) & (c.r < 21), 0, "iron")
+    c.fill(shafts, track.tone(shafts, 4), "brown")
+    c.fill(heads, track.tone(heads, 3), "orange")
+
+
+def bone_slab(spec):
+    """Laje de oito lados com um osso gravado, numa moldura de pedras compridas."""
+    c, ramp, seed = Canvas(ROUND), spec["f"], spec["seed"] + 340
+    side = np.maximum(np.maximum(np.abs(c.x), np.abs(c.y)), (np.abs(c.x) + np.abs(c.y)) / 1.42)
+    outer, inner = (side >= 64) & (side < 86), side < 60
+    labels = np.where(outer, 10 + c.wedges(8, 0.5), np.where(inner, 1 + (side < 41), 0))
+    height, distance = bevel(labels, 2.4)
+    grain = c.noise(8, seed)
+    lean = c.x * 0.92 + c.y * 0.39, c.y * 0.92 - c.x * 0.39
+    carved = bone(*lean, 29)
+    value = np.where(outer, 0.57, np.where(side < 41, 0.52, 0.45)) + per_label(labels, seed, -0.04, 0.04)
+    value += relief(height * 1.7 - carved * 2.2 + grain * 1.5, 0.14) + (grain - 0.5) * 0.12
+    value -= 0.18 * (distance < 1) + 0.11 * carved
+    c.fill(side < 86, quantize(value, ramp), ramp)
+    c.fill((side >= 60) & (side < 64) | (side >= 86) & (side < 87.5), 1, ramp)
     return c.image
 
 
+def marble_star(spec):
+    """Estrela de oito pontas em mármore de duas cores, com filetes de ouro."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    veins = np.abs(c.noise(34, seed, 4) - 0.5) < 0.012
+    shine = np.where((c.x + c.y) % 52 < 6, 4, 3)
+
+    def star(turn, long, wide, light, ramp):
+        a = (c.a + turn + math.pi / 4) % (math.pi / 2) - math.pi / 4
+        along, across = np.cos(a) * c.r, np.sin(a) * c.r
+        reach = (1 - along / long) * wide
+        c.fill(np.abs(across) < reach + 1.6, shine - 1, "gold")
+        inside = np.abs(across) < reach
+        c.fill(inside, np.where(across > 0, light - 1, light) - (veins & inside), ramp)
+
+    c.fill(c.r < 90, 1 + veins, "castle_wall")
+    c.fill(c.r < 66, 2 + veins, "castle_wall")
+    beads = np.abs((c.a / math.tau * 32) % 1 - 0.5) * math.tau / 32 * 76
+    c.fill(beads + np.abs(c.r - 76) < 5.5, 3, "castle_wall")
+    star(math.pi / 4, 60, 17, 4, "castle_wall")
+    star(0.0, 78, 17, 6, "castle_floor")
+    c.fill(c.r < 13, shine, "gold")
+    c.fill(c.r < 11, 1, "castle_wall")
+    mark = paw(c.x, c.y - 1, 8)
+    c.fill(mark, 4, "gold")
+    for low in (64, 86):
+        c.fill((c.r >= low) & (c.r < low + 2), shine, "gold")
+    c.fill((c.r >= 88) & (c.r < 90), 1, "castle_floor")
+    return c.image
+
+
+def fossil(spec):
+    """Um peixe de outro tempo numa laje escura, que a neve cobre pelas beiradas."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    # O corpo é um arco: u anda da cabeça ao rabo e v sai dele para os lados.
+    far = np.hypot(c.x, c.y - 74)
+    u, v = np.arctan2(c.x, 74 - c.y) * 78, far - 78
+    body = np.sqrt(np.clip(1 - ((u - 4) / 52) ** 2, 0, 1))
+    spine = (np.abs(v) < 2.4) & (u > -30) & (u < 54)
+    lean = u - np.abs(v) * 0.55
+    ribs = (lean % 9 < 3.6) & (np.abs(v) < body * 25) & (np.abs(v) > 4) & (u > -22) & (u < 46)
+    head = ((u + 40) / 23) ** 2 + (v / 18.5) ** 2 < 1
+    head &= ~(np.hypot(u + 45, v - 4) < 4.4)
+    head &= ~((u < -48) & (np.abs(v + 5 + (u + 48) * 0.12) < 1.5))
+    head &= ~(np.abs(np.hypot(u + 58, v) - 31) < 1.5)
+    tail = (u > 50) & (u < 74) & (np.abs(v) < 3 + (u - 50) * 0.95) & (np.abs(v) > (u - 60) * 1.05)
+    tail &= (np.abs(v) - (u - 50) * 0.3) % 6 > 1.4
+    fish = spine | ribs | head | tail
+    cracks = np.abs(c.noise(46, seed + 1, 3) - 0.5) < 0.008
+    grain = c.noise(8, seed)
+    value = 0.32 + relief(grain * 1.6 - cracks * 1.5, 0.12) + (grain - 0.5) * 0.12 - 0.10 * cracks
+    snow = c.noise(30, seed + 4, 3)
+    bare = c.r + (snow - 0.5) * 44 < 82
+    c.fill(bare, quantize(value, "ice_floor"), "ice_floor")
+    c.fill(np.roll(fish, (2, 1), (0, 1)) & bare, 0, "ice_floor")
+    c.fill(fish & bare, track.tone(fish, 5), "ice_floor")
+    # A neve tem altura: joga sombra na laje e a beira dela pega luz.
+    c.fill(bare & ~np.roll(bare, 2, 0), 0, "ice_floor")
+    c.fill(~bare & np.roll(bare, 1, 0), 6, "ice_floor")
+    return c.image
+
+
+def cat_mosaic(spec):
+    """O gato das ruínas em pedrinhas, que perdeu algumas."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    # No meio as pedrinhas andam em fileiras. A roda de fora segue a volta.
+    row = np.floor(c.y / 5)
+    square = (row + 40) * 100 + np.floor((c.x + (row % 2) * 2.5) / 5) + 50
+    ring = (c.r / 7).astype(int)
+    count = np.maximum(6, ring * 6)
+    wedge = 20000 + ring * 200 + ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
+    _u, labels = np.unique(np.where(c.r < 63, square, wedge), return_inverse=True)
+    labels = labels.reshape(c.shape)
+    height, distance = bevel(labels, 1.6)
+    size = np.bincount(labels.ravel())
+    middle = lambda value: (np.bincount(labels.ravel(), value.ravel()) / size)[labels]
+    mostly = lambda mask: middle(mask.astype(float)) > 0.5
+    shade = relief(height * 1.4, 0.8) + (per_label(labels, seed) - 0.5) * 1.3 - (distance < 1) * 1.4
+    grain = c.noise(30, seed + 2, 4)
+    # As que faltam são quase todas da roda de fora.
+    gone = grain + (per_label(labels, seed + 3) - 0.5) * 0.12 + c.r * 0.007 > np.quantile(grain, 0.80) + 0.47
+    kept = (c.r < 90) & ~gone
+    tone = lambda base: np.clip(np.round(base + shade), max(0, base - 2), base + 1)
+    far = middle(c.r)
+    c.fill(kept, tone(2), "teal")
+    c.fill(kept & (far > 63) & (far < 70), tone(3), "gold")
+    c.fill(kept & (far > 70) & (far < 77), tone(4), "moss_floor")
+    c.fill(kept & (far > 77), tone(3), "brown")
+    face, inner, eyes, lines = cat(c.x, c.y - 1, 55)
+    c.fill(kept & mostly(face), tone(3), "gold")
+    stripes = (np.abs(c.x) < 3) | (np.abs(np.abs(c.x) - 12) < 3) & (c.y > -26)
+    c.fill(kept & mostly(face & stripes & (c.y < -12)), tone(3), "brown")
+    c.fill(kept & mostly(inner), tone(2), "red")
+    c.fill(kept & mostly(eyes), tone(4), "green")
+    c.fill(kept & mostly(lines), 1, "brown")
+    c.fill(kept & ~np.roll(kept, 1, 0), 1, "moss_floor")
+    return c.image
+
+
+def blanket(spec):
+    """Cobertor xadrez jogado no chão, com um remendo e um canto roído."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    # Um pouco torto, e a beira ondula com as dobras.
+    turn = 0.10
+    x = c.x * math.cos(turn) + c.y * math.sin(turn)
+    y = c.y * math.cos(turn) - c.x * math.sin(turn)
+    wave = c.noise(48, seed, 2) - 0.5
+    x, y = x + wave * 13, y + (c.noise(44, seed + 1, 2) - 0.5) * 13
+    away = np.minimum(82 - np.abs(x), 66 - np.abs(y))
+    bite = np.hypot(x - 80, y + 62) < 19 + 3 * np.sin(c.a * 40)
+    cloth = (away >= 0) & ~bite
+    # Xadrez: faixas nos dois sentidos, e o tom sobe onde elas se cruzam.
+    across, down = (x + 200) % 36, (y + 200) % 36
+    broad = (across < 15).astype(int) + (down < 15)
+    index = broad
+    folds = c.noise(40, seed + 2, 3)
+    light = relief(folds * 26, 0.30)
+    index = index + np.where(light > 0.17, 1, 0) - np.where(light < -0.17, 1, 0)
+    c.fill(cloth, index, "teal")
+    thin = (np.abs(across - 25) < 1.2) | (np.abs(down - 25) < 1.2)
+    c.fill(cloth & thin, 1 + (light > 0), "bone")
+    hem = cloth & (away < 5)
+    c.fill(hem, 1 + (light > 0), "red")
+    stitch = hem & (np.abs(away - 2.5) < 1) & ((x + y).astype(int) % 7 < 3)
+    c.fill(stitch, 3, "red")
+    # O remendo, costurado por cima.
+    px, py = x + 38, y - 26
+    patch = (np.abs(px + py * 0.12) < 17) & (np.abs(py - px * 0.12) < 14)
+    c.fill(patch, 1 + (light > 0), "red")
+    mark = paw(px, py - 1, 9)
+    c.fill(mark, 3, "red")
+    rim = patch & ~((np.abs(px + py * 0.12) < 15) & (np.abs(py - px * 0.12) < 12))
+    c.fill(rim & ((px + py).astype(int) % 6 < 3), 3, "bone")
+    # Franja nos lados curtos, e a sombra que o pano faz no piso.
+    fringe = (np.abs(x) >= 82) & (np.abs(x) < 88) & (np.abs(y) < 64) & (y.astype(int) % 5 < 3)
+    c.fill(fringe, 2, "teal")
+    solid = c.image[..., 3] > 0
+    under = np.roll(solid, (3, 1), (0, 1)) & ~solid
+    c.fill(under, 0, spec["f"])
+    c.fill(solid & ~np.roll(solid, -1, 0), 0, "teal")
+    return c.image
+
+
+def barn_star(spec):
+    """A flor de seis pétalas que se pinta nos celeiros para dar sorte."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    paint = np.zeros(c.shape, bool)
+
+    def coat(mask, index, ramp):
+        c.fill(mask, index, ramp)
+        paint[mask] = True
+
+    coat((c.r >= 84) & (c.r < 88), 2, "teal")
+    # A barra de meias-luas.
+    count = 24
+    turn = (c.a / math.tau * count) % 1 - 0.5
+    along = turn * math.tau / count * 74
+    coat((np.hypot(along, c.r - 83) < 9.4) & (c.r < 82) & ~(np.hypot(along, c.r - 83) < 6), 2, "red")
+    coat((c.r >= 66) & (c.r < 68), 2, "bone")
+
+    def petals(turn, long, fat):
+        """Seis pétalas: cada uma é o encontro de dois círculos."""
+        a = (c.a + turn + math.pi / 6) % (math.pi / 3) - math.pi / 6
+        along, across = np.cos(a) * c.r, np.sin(a) * c.r
+        reach = long / 2
+        round_ = (reach**2 + fat**2) / (2 * fat)
+        return np.hypot(along - reach, np.abs(across) + round_ - fat) < round_, across > 0
+
+    leaf, side = petals(math.pi / 6, 58, 7)
+    coat(leaf, np.where(side, 1, 2), "teal")
+    leaf, side = petals(0.0, 63, 13)
+    coat(leaf, np.where(side, 1, 2), "red")
+    leaf, side = petals(0.0, 50, 5)
+    coat(leaf, np.where(side, 1, 2), "bone")
+    coat(c.r < 9, 2, "leaf_dry")
+    coat(c.r < 5, 3, "leaf_dry")
+    y = np.mgrid[0 : c.shape[0], 0 : c.shape[1]][0]
+    grain = fbm(c.shape, (64, 5), seed, 2) * 0.55 + c.noise(40, seed + 3) * 0.45
+    thin = (grain > np.quantile(grain, 0.70)) | (y % 16 == 15) | (y % 16 == 0) & (grain > np.quantile(grain, 0.4))
+    c.image[thin | ~paint] = 0
+    return c.image
+
+
+def moon_mosaic(spec):
+    """Lua crescente e estrelas num azulejo de noite."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    grain = c.noise(10, seed)
+    c.fill(c.r < 90, 1, "blue")
+    band = np.abs((c.x + c.y * 1.4) / 1.72 - 10) + (c.noise(22, seed + 1, 3) - 0.5) * 34
+    c.fill((c.r < 63) & (band < 22), 2, "blue")
+    c.fill((c.r < 63) & (band < 9) & (grain > 0.44), 3, "blue")
+    shine = np.where((c.x + c.y) % 48 < 6, 4, 3)
+    # As fases da lua dão a volta na barra.
+    for i in range(12):
+        turn = i / 12 * math.tau
+        x, y = c.x - math.cos(turn) * 76, c.y - math.sin(turn) * 76
+        disc = np.hypot(x, y) < 6
+        lit = x > -7 + abs(i - 6) * 2.2 if i % 2 == 0 else np.hypot(x, y) < 2.4
+        c.fill(disc & (i % 2 == 0), 3, "blue")
+        c.fill(disc & lit, 4 if i % 2 == 0 else 3, "sky_floor" if i % 2 == 0 else "gold")
+    moon = (np.hypot(c.x + 6, c.y) < 44) & ~(np.hypot(c.x - 12, c.y - 5) < 37)
+    edge = np.hypot(c.x + 6, c.y) > 38
+    c.fill(np.roll(moon, (3, 2), (0, 1)) & (c.r < 62), 0, "blue")
+    c.fill(moon, np.where(edge & (c.x + c.y < 8), 6, np.where(np.hypot(c.x - 9, c.y - 4) < 41, 4, 5)), "sky_floor")
+    for x, y, big in ((18, -8, 15), (30, 20, 8), (2, 18, 6), (40, -26, 6), (10, -34, 5)):
+        u, v = np.abs(c.x - x), np.abs(c.y - y)
+        # Estrela de quatro pontas: a soma das raízes afina as pontas.
+        spot = np.sqrt(u / big) + np.sqrt(v / big)
+        c.fill(spot < 1.0, 3, "gold")
+        c.fill((spot < 1.0) & (c.x - x + (c.y - y) < 0), 4, "gold")
+    for low in (63, 87):
+        c.fill((c.r >= low) & (c.r < low + 3), shine, "gold")
+    c.fill((c.r >= 90) & (c.r < 91.5), 1, spec["f"])
+    return c.image
+
+
+def iron_seal(spec):
+    """O selo do Rei de Ferro: chapa rebitada e duas espadas em esmalte vermelho."""
+    c, seed = Canvas(ROUND), spec["seed"] + 340
+    ring = (c.r >= 66) & (c.r < 88)
+    labels = np.where(ring, 10 + c.wedges(12, 0.5), (c.r < 62) * 1)
+    height, distance = bevel(labels, 2.4)
+    grain = c.noise(9, seed)
+    value = 0.44 + per_label(labels, seed, -0.05, 0.05)
+    value += relief(height * 1.8 + grain * 1.6, 0.14) + (grain - 0.5) * 0.14 - 0.16 * (distance < 1)
+    c.fill(c.r < 90, 0, "keep_floor")
+    c.fill(ring, quantize(value, "keep_floor"), "keep_floor")
+    c.fill((c.r >= 60) & (c.r < 65), track.tone((c.r >= 60) & (c.r < 65), 3), "iron")
+    enamel = c.r < 60
+    rays = np.abs((c.a / math.tau * 16) % 1 - 0.5) < 0.25
+    c.fill(enamel, 1 + rays, "red")
+    c.fill(enamel & (c.r > 55), 0, "red")
+    turn = c.a / math.tau * 12
+    bolts = np.hypot((turn % 1 - 0.5) * math.tau / 12 * 77, c.r - 77) < 4
+    c.fill(np.roll(bolts, (2, 1), (0, 1)), 1, "keep_floor")
+    c.fill(bolts, track.tone(bolts, 4), "iron")
+    blades, edges, hilts = swords(c.x, c.y - 2, 52)
+    whole = blades | hilts
+    c.fill(np.roll(whole, (3, 2), (0, 1)) & enamel, 0, "red")
+    c.fill(blades, np.where(edges, 4, 3), "steel")
+    c.fill(hilts, track.tone(hilts, 3), "gold")
+    top = crown(c.x, c.y + 36, 13)
+    c.fill(np.roll(top, (2, 1), (0, 1)), 0, "red")
+    c.fill(top, track.tone(top, 3), "gold")
+    return c.image
+
+
+# As duas peças de cada tema. A mina tem uma só, porque os trilhos dela se
+# encontram na plataforma.
 EMBLEMS = {
-    "stone": seal,
-    "castle": lambda spec: rug("red", paw, spec["seed"] + 300),
-    "ice": frost_seal,
-    "moss": mosaic,
-    "kennel": braided_rug,
-    "windmill": wind_rose,
-    "sky": sun_mosaic,
-    "mine": pick_seal,
-    "keep": lambda spec: rug("red", crown, spec["seed"] + 300, 0),
+    "stone": (seal, bone_slab),
+    "castle": (lambda spec: rug("red", paw, spec["seed"] + 300), marble_star),
+    "ice": (frost_seal, fossil),
+    "moss": (mosaic, cat_mosaic),
+    "kennel": (braided_rug, blanket),
+    "windmill": (wind_rose, barn_star),
+    "sky": (sun_mosaic, moon_mosaic),
+    "mine": (turntable,),
+    "keep": (lambda spec: rug("red", crown, spec["seed"] + 300, 0), iron_seal),
 }
 
 
-def emblem(name, spec):
-    return EMBLEMS[name](spec)
+def pieces(name, spec):
+    return [paint(spec) for paint in EMBLEMS[name]]

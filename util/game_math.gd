@@ -18,6 +18,15 @@ static func ticks(seconds: float) -> int:
 
 ## Tempo de jogo no formato minutos:segundos.centésimos, a partir de ticks.
 static func time_text(ticks: int) -> String:
-	var seconds := float(ticks) / Engine.physics_ticks_per_second
-	var minutes := floori(seconds / 60.0)
-	return "%02d:%05.2f" % [minutes, seconds - minutes * 60.0]
+	return "%s%02d" % [seconds_text(ticks), hundredths(ticks)]
+
+
+## A parte do tempo que só muda de segundo em segundo, até o ponto.
+static func seconds_text(ticks: int) -> String:
+	var seconds := ticks / Engine.physics_ticks_per_second
+	return "%02d:%02d." % [seconds / 60, seconds % 60]
+
+
+static func hundredths(ticks: int) -> int:
+	var rate := Engine.physics_ticks_per_second
+	return roundi(ticks % rate * 100.0 / rate)

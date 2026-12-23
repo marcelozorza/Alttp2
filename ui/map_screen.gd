@@ -190,7 +190,7 @@ func _paint_map() -> void:
 	_cell = side / ArtTexture.DENSITY
 	_map = MapPainter.new(chapter, side)
 	_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
-	_theme = chapter.theme_of(chapter.current_room().position * chapter.room_tiles())
+	_theme = chapter.theme_of(ChapterRooms.cells_of(chapter.rooms.current).position)
 	_legend = NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key))
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
 
@@ -218,9 +218,8 @@ func _draw_map() -> void:
 	_canvas.draw_texture(_map.sketch, _origin)
 	_canvas.draw_texture(_map.rooms, _origin + ROOM_DROP, SHADOW)
 	_canvas.draw_texture(_map.rooms, _origin)
-	var tiles := Vector2(chapter.room_tiles()) * _cell
-	var room := chapter.current_room()
-	_frame(Rect2(_origin + Vector2(room.position) * tiles, Vector2(room.size) * tiles))
+	var room := Rect2(ChapterRooms.cells_of(chapter.rooms.current))
+	_frame(Rect2(_origin + room.position * _cell, room.size * _cell))
 	for mark: Array in _map.marks:
 		_mark(mark[0], _origin + mark[1])
 	var player := chapter.player()

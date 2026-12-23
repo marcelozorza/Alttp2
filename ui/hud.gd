@@ -70,11 +70,15 @@ const SELECT_HINT := "SELECT"
 const HINT_RIGHT := 48.0
 const HINT_TOP := -64.0
 const HINT_BLINK_TICKS := 60
-## Lugar do losango na tela, o do corpo do Giorgino a partir dos pés e a folga
-## em volta de quem passa por baixo de um painel.
+## Lugar do losango na tela e a folga em volta de quem passa por baixo de um
+## painel.
 const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))
-const HERO_AREA := Rect2(-16.0, -48.0, 32.0, 50.0)
 const BODY_MARGIN := 8.0
+## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
+## algarismos têm todos a mesma, e a folga até o nome da dungeon.
+const CLOCK_AT := Vector2(624.0 - ArtTexture.PIXEL, 17.0)
+const HUNDREDTHS_WIDTH := 16.0
+const CLOCK_GAP := 16.0
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -87,15 +91,18 @@ var _button_centers := {}
 ## física, então conferir mais de uma vez por passo, num monitor acima de 60 Hz,
 ## é trabalho à toa (lag no PC, 2026-11-20).
 var _drawn_frame := -1
+## Os botões são conferidos num passo, e o resto, no outro.
+var _is_buttons_turn := false
 var _health := HudPanel.new(_draw_health)
 var _keys := HudPanel.new(_draw_keys)
 var _buttons := HudPanel.new(_draw_buttons)
 var _map := HudPanel.new(_draw_map)
 var _clock := HudPanel.new(_draw_clock)
+var _hundredths := HudPanel.new(_draw_hundredths)
 
 
 func _ready() -> void:
-	for panel: HudPanel in [_health, _keys, _buttons, _map, _clock]:
+	for panel: HudPanel in [_health, _keys, _buttons, _map, _clock, _hundredths]:
 		add_child(panel)
 	_find_button_center(&"attack")
 	for action: StringName in Loadout.SLOTS:
@@ -114,30 +121,34 @@ func _draw() -> void:
 		draw_texture(BAR, -position)
 
 
-## Entrega a cada parte o que ela mostra neste tick.
+## Entrega às partes desta vez o que elas mostram agora.
 func _refresh() -> void:
 	var player := Player.find(get_tree())
+	_is_buttons_turn = not _is_buttons_turn
+	if _is_buttons_turn:
+		if player:
+			_buttons.show_values(_buttons_state(player))
+		return
 	var chapter := Chapter.find(get_tree())
+	if chapter or Progress.active:
+		var ticks := Progress.run_ticks if Progress.active else chapter.elapsed_ticks
+		_clock.show_values([chapter, ticks / Engine.physics_ticks_per_second])
+		_hundredths.show_values([GameMath.hundredths(ticks)])
 	if player:
 		_health.show_values([player.health, player.max_health])
-		_buttons.show_values(_buttons_state(player))
 		if chapter:
 			_keys.show_values([player.keys, player.has_tool(Item.Id.BOSS_KEY)])
 		var bodies := _bodies_on_screen(player, chapter)
 		for panel: HudPanel in [_keys, _buttons, _map]:
 			panel.make_way(bodies)
 	if chapter:
-		var room := chapter.current_room() if Minimap.blink_on() else Rect2i()
-		_map.show_values([chapter, chapter.visited_rooms(), room])
-		var ticks := Progress.run_ticks if Progress.active else chapter.elapsed_ticks
-		_clock.show_values(["%s   %s" % [chapter.mode_text(), GameMath.time_text(ticks)]])
-	elif Progress.active:
-		_clock.show_values([GameMath.time_text(Progress.run_ticks)])
+		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
+		_map.show_values([chapter, chapter.rooms.visited.keys(), room])
 
 
 ## Lugar na tela do Giorgino e dos inimigos da sala dele.
 func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
-	var bodies: Array[Rect2] = [Rect2(player.global_position + HERO_AREA.position, HERO_AREA.size)]
+	var bodies: Array[Rect2] = [player.area()]
 	if chapter:
 		bodies.append_array(chapter.rooms.foe_areas())
 	var view := Transform2D(0.0, -position) * player.get_canvas_transform()
@@ -158,13 +169,32 @@ func _find_button_center(action: StringName) -> void:
 			return
 
 
-func _draw_clock(panel: HudPanel, text: String) -> void:
+## O nome da dungeon e o tempo até os segundos. Os centésimos, que mudam
+## sempre, são outra parte, para o resto do texto não ser montado de novo.
+func _draw_clock(panel: HudPanel, chapter: Chapter, seconds: int) -> void:
+	var time := GameMath.seconds_text(seconds * Engine.physics_ticks_per_second)
+	# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
+	# dos dois pontos tem fração.
+	var right := CLOCK_AT.x - HUNDREDTHS_WIDTH + ArtTexture.PIXEL
+	_write_clock(panel, time, right)
+	if chapter:
+		var width := (
+			Fonts.SMALL.get_string_size(time, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
+		)
+		_write_clock(panel, chapter.mode_text(), right - width - CLOCK_GAP)
+
+
+func _draw_hundredths(panel: HudPanel, hundredths: int) -> void:
+	_write_clock(panel, "%02d" % hundredths, CLOCK_AT.x)
+
+
+func _write_clock(panel: HudPanel, text: String, right: float) -> void:
 	panel.draw_string(
 		Fonts.SMALL,
-		Vector2(300.0, 17.0),
+		Vector2(0.0, CLOCK_AT.y),
 		text,
 		HORIZONTAL_ALIGNMENT_RIGHT,
-		324.0,
+		right,
 		Fonts.SMALL_SIZE,
 		MenuKit.TEXT
 	)

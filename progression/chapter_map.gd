@@ -32,16 +32,15 @@ enum Block {
 	TALL_LEDGE,
 	GATE,
 	BOARDED,
-	# Portas de mecanismo (mechanics/), ainda fora das três dungeons.
+	# Portas de mecanismo (mechanics/).
 	SHUTTER,
 	BARRIER,
 	BARRIER_ALT,
 	TORCH_DOOR,
 	TIMED_GATE,
-	# Bloqueios dos itens novos de 2026-12-04, reservados aqui para cada item
-	# preencher o seu: parede de fogo (ventarola), porta do cata-vento
-	# (ventarola), porta do olho (bumerangue), muralha de ferro (bazuca) e gelo
-	# eterno (lança-chamas).
+	# Bloqueios dos itens das dungeons 4 a 8: parede de fogo e porta do
+	# cata-vento (ventarola), porta do olho (bumerangue), muralha de ferro
+	# (bazuca) e gelo eterno (lança-chamas).
 	FIRE_WALL,
 	PINWHEEL_DOOR,
 	EYE_DOOR,
@@ -68,14 +67,22 @@ const LOCATIONS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const SLOTS := "123456789abdefghjklnopqrtv"
 ## Chão liso: o comum, o alto e o mais alto.
 const PLAIN := ".:^"
+## Onde alguém nasce sem deixar nada no chão.
+const SPAWNS := MapLegend.PLAYER + "_"
 const PITS := MapLegend.HOLE + MapLegend.ABYSS
 ## Casas sem chão: fora do mapa, parede e buracos.
 const UNFIRM := " #" + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+## Coluna solta no meio do chão. Só existe no mapa de quem desenha (to_draw), e
+## até tantas casas de parede lado a lado viram colunas, em vez de um muro.
+const PILLAR := "‖"
+const PILLARS_ABREAST := 2
 const NO_CELL := Vector2i(-1, -1)
 
 var width := 0
 var height := 0
+## Todas as casas da grade, linha por linha.
+var cells: Array[Vector2i] = []
 
 var _rows: Array[String] = []
 var _blocks := {}
@@ -86,12 +93,63 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 		_rows.append(row)
 		width = maxi(width, row.length())
 	height = _rows.size()
+	cells = cells_in(Rect2i(0, 0, width, height))
 	_blocks = blocks
+
+
+## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
+## jogo, elas seguem sendo parede.
+func to_draw() -> ChapterMap:
+	var drawn := ChapterMap.new(_rows, _blocks)
+	for wall: Rect2i in runs_in(Rect2i(0, 0, width, height), is_wall):
+		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
+			for cell: Vector2i in cells_in(wall):
+				drawn._rows[cell.y][cell.x] = PILLAR
+	return drawn
+
+
+## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
+func _stands_free(wall: Rect2i) -> bool:
+	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
+	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
+	return sides.all(
+		func(cell: Vector2i) -> bool:
+			return wall.has_point(cell) or (is_inside(cell) and not is_slot(tile(cell)))
+	)
+
+
+## As casas de uma área, linha por linha.
+static func cells_in(place: Rect2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for y: int in range(place.position.y, place.end.y):
+		for x: int in range(place.position.x, place.end.x):
+			found.append(Vector2i(x, y))
+	return found
+
+
+## Os trechos de casas vizinhas numa linha que passam na prova, de cima para
+## baixo.
+static func runs_in(place: Rect2i, passes: Callable) -> Array[Rect2i]:
+	var runs: Array[Rect2i] = []
+	for y: int in range(place.position.y, place.end.y):
+		var length := 0
+		for x: int in range(place.position.x, place.end.x + 1):
+			if x < place.end.x and passes.call(Vector2i(x, y)):
+				length += 1
+			elif length > 0:
+				runs.append(Rect2i(x - length, y, length, 1))
+				length = 0
+	return runs
 
 
 ## Casa de um ponto do mundo, em pixels.
 static func cell_of(point: Vector2) -> Vector2i:
 	return Vector2i((point / TILE).floor())
+
+
+## Um grupo de casas, em pixels do mundo.
+static func pixels_of(place: Rect2i) -> Rect2:
+	return Rect2(place.position * TILE, place.size * TILE)
 
 
 ## Meio de uma casa, em pixels do mundo.
@@ -109,7 +167,7 @@ static func is_slot(character: String) -> bool:
 
 ## O mapa inteiro, em pixels do mundo.
 func area() -> Rect2:
-	return Rect2(Vector2.ZERO, Vector2(width, height) * TILE)
+	return pixels_of(Rect2i(0, 0, width, height))
 
 
 ## Caractere da casa, ou espaço fora da grade.
@@ -132,6 +190,18 @@ func is_plain(cell: Vector2i) -> bool:
 	return PLAIN.contains(tile(cell))
 
 
+## Verdadeiro no chão sem nada do jogo em cima: o liso e aquele de onde sai só
+## quem anda.
+func is_clear(cell: Vector2i) -> bool:
+	var character := tile(cell)
+	return (
+		is_plain(cell)
+		or SPAWNS.contains(character)
+		or MapLegend.ENEMIES.has(character)
+		or MapLegend.BOSSES.has(character)
+	)
+
+
 func is_pit(cell: Vector2i) -> bool:
 	return PITS.contains(tile(cell))
 
@@ -145,6 +215,17 @@ func is_inside(cell: Vector2i) -> bool:
 ## Verdadeiro na parede que se vê de frente, com a sala ao sul.
 func is_face(cell: Vector2i) -> bool:
 	return is_wall(cell) and is_inside(cell + Vector2i.DOWN)
+
+
+## As casas com o caractere, linha por linha.
+func find_all(character: String) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for y: int in height:
+		var x := _rows[y].find(character)
+		while x >= 0:
+			found.append(Vector2i(x, y))
+			x = _rows[y].find(character, x + 1)
+	return found
 
 
 ## Primeira casa com o caractere, ou NO_CELL.
@@ -161,29 +242,32 @@ func find(character: String) -> Vector2i:
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
 	var seen := {}
-	for y: int in height:
-		for x: int in width:
-			var first := Vector2i(x, y)
-			if seen.has(first) or tile(first) != slot:
-				continue
-			var area := Rect2i(first, Vector2i.ONE)
-			var pending: Array[Vector2i] = [first]
-			seen[first] = true
-			while not pending.is_empty():
-				var cell: Vector2i = pending.pop_back()
-				area = area.merge(Rect2i(cell, Vector2i.ONE))
-				for step: Vector2i in STEPS:
-					var next := cell + step
-					if not seen.has(next) and tile(next) == slot:
-						seen[next] = true
-						pending.append(next)
-			groups.append(area)
+	for first: Vector2i in find_all(slot):
+		if seen.has(first):
+			continue
+		var area := Rect2i(first, Vector2i.ONE)
+		var pending: Array[Vector2i] = [first]
+		seen[first] = true
+		while not pending.is_empty():
+			var cell: Vector2i = pending.pop_back()
+			area = area.merge(Rect2i(cell, Vector2i.ONE))
+			for step: Vector2i in STEPS:
+				var next := cell + step
+				if not seen.has(next) and tile(next) == slot:
+					seen[next] = true
+					pending.append(next)
+		groups.append(area)
 	return groups
 
 
 ## Tipo do bloqueio da casa, um Block, ou -1 se não for bloqueio.
 func block_at(cell: Vector2i) -> int:
 	return _blocks.get(tile(cell), -1)
+
+
+## Verdadeiro na parede de um degrau, que o pulo sobe.
+func is_ledge(cell: Vector2i) -> bool:
+	return block_at(cell) in [Block.LEDGE, Block.TALL_LEDGE]
 
 
 ## Tipo do bloqueio de uma vaga, pelo caractere.

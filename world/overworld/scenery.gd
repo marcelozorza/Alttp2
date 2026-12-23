@@ -20,6 +20,8 @@ const MIST := preload("res://art/cascade_mist.res")
 const CASCADE_FOOT := Vector2(992.0, 434.0)
 ## Do alto do barranco ao que a água reflete dele, em pixels.
 const BANK := 10.0
+## Quanto o chão passa das bordas do mundo, em pixels.
+const OVERHANG := 8.0
 ## Objetos duros, que o vento não balança.
 const STIFF: Array[String] = ["rock", "column", "sign", "fence", "lantern", "ore", "campfire"]
 
@@ -54,8 +56,11 @@ func _physics_process(_delta: float) -> void:
 		_breeze.set_shader_parameter(&"walker", player.global_position)
 
 
+## O chão passa um pouco das bordas do mundo, com a cor delas, para quando a tela
+## treme.
 func _draw() -> void:
-	draw_texture(GROUND, Vector2.ZERO)
+	var place := Rect2(Vector2.ZERO, GROUND.get_size()).grow(OVERHANG)
+	draw_texture_rect_region(GROUND, place, place)
 
 
 ## Põe os objetos, as plantas e os pássaros de WorldLayout na camada dos

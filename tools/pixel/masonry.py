@@ -3,6 +3,7 @@ topo, as quinas e o talho que abre um buraco ou um nicho na parede pronta.
 """
 
 import numpy as np
+from scipy import ndimage
 
 from . import palette
 from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
@@ -100,9 +101,8 @@ def front(spec, value):
 # ------------------------------------------------------- o topo e as quinas
 
 
-def cap_texture(ramp, seed, style, deep=False):
-    """O topo das paredes: escuro, para o olho ficar na sala. O miolo de uma
-    parede grossa é ainda mais escuro, até sumir no breu."""
+def cap_texture(ramp, seed, style):
+    """O topo das paredes: escuro, para o olho ficar na sala."""
     grain = fbm(S4, 8, seed, 3)
     if style == "rock":
         labels, gap = voronoi(S4, 64, seed + 2)
@@ -113,12 +113,24 @@ def cap_texture(ramp, seed, style, deep=False):
     else:
         labels = slabs(S4, seed + 2, 24, 0.6, 1.2)
         line = edge_distance(labels, 2) < 1
-    if deep:
-        out = paint(np.zeros(S4, int), ramp)
-        out[line, :3] = palette.rgb(palette.INK)
-        return out
     value = 0.23 + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
     return paint(quantize(value, ramp, 0, 2), ramp)
+
+
+def gloom_pieces(color):
+    """O breu que toma aos poucos o topo de uma parede grossa. São 16 peças,
+    cada uma no encontro de quatro casas, e o número dela soma as que já são
+    miolo: 1 a do alto à esquerda, 2 a do alto à direita, 4 e 8 as de baixo."""
+    at = (np.arange(T) + 0.5) / T
+    x, y = np.meshgrid(at, at)
+    out = np.zeros((*S4, 4), np.uint8)
+    out[..., :3] = color
+    for number in range(16):
+        a, b, c, d = (number >> bit & 1 for bit in range(4))
+        depth = (a * (1 - x) + b * x) * (1 - y) + (c * (1 - x) + d * x) * y
+        j, i = divmod(number, 4)
+        out[j * T : (j + 1) * T, i * T : (i + 1) * T, 3] = np.round(np.round(depth * 8) / 8 * 255)
+    return out
 
 
 def edge_pieces(ramp):
@@ -160,18 +172,27 @@ def edge_pieces(ramp):
     return pieces
 
 
-def hole_pieces(ramp, seed, face):
-    """A parede do buraco, que some no escuro."""
-    colors = np.array(palette.ramp(ramp), np.uint8)
-    index = quantize(face - 0.10, ramp, 0, 6)
-    y = np.arange(T)[:, None]
-    fade = y / T * 6.0 + noise(STRIP, (6, 24), seed) * 1.4 - 1.0
+def hole_pieces(ramp, seed, face, deep=2, glow=None):
+    """A parede do buraco, que some no escuro depois de deep casas. glow é a
+    rampa da luz que sobe do fundo e pega a base dela."""
+    down = np.arange(T) - (T - 1) / 2
+    # A face clareia no alto: sem tirar isso, a segunda casa emendaria mal.
+    slope = (face.mean(axis=1) * down).sum() / (down**2).sum()
+    level = face - slope * down[:, None] if deep > 1 else face
+    index = np.tile(quantize(level - 0.10, ramp, 0, 6), (deep, 1))
+    rows = np.arange(deep * T)[:, None] / (deep * T)
+    fade = rows * 6.0 + noise((deep * T, 4 * T), (6 * deep, 24), seed) * 1.4 - 1.0
     index = np.maximum(-1, index - np.maximum(0, fade).astype(int))
-    out = np.zeros(STRIP + (4,), np.uint8)
-    out[..., :3] = colors[np.maximum(index, 0)]
-    out[..., 3] = np.where(index >= 0, 255, 0)
-    out[0, :, :3] = colors[5]
-    out[1, :, :3] = colors[3]
+    # Sem os fios que sobram das juntas claras, soltos no meio do escuro.
+    solid = ndimage.binary_opening(np.pad(index >= 0, ((0, 0), (3, 3)), "wrap"), np.ones((3, 3)))[:, 3:-3]
+    out = np.zeros(index.shape + (4,), np.uint8)
+    out[..., :3] = np.array(palette.ramp(ramp), np.uint8)[np.maximum(index, 0)]
+    if glow:
+        lit = (index < 2) & (rows > 0.45)
+        out[lit, :3] = np.array(palette.ramp(glow), np.uint8)[np.maximum(index[lit], 0)]
+    out[..., 3] = np.where(solid, 255, 0)
+    out[0, :, :3] = palette.ramp(ramp)[5]
+    out[1, :, :3] = palette.ramp(ramp)[3]
     return out
 
 

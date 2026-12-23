@@ -5,6 +5,7 @@ tamanho igual, e uma tabela que diz qual sequência ocupa quais quadros. O jogo
 lê a tabela pelo recurso SpriteSheet. Um desenho avulso é um Still.
 """
 
+import functools
 import json
 import pathlib
 
@@ -86,15 +87,17 @@ class Sheet:
         self.frames += [lambda d=d: self._image(d(), 0.0) for d in draws]
         return self
 
+    def run(self, name, draw, count, ticks=6, loop=True):
+        """Uma sequência em que draw(t) recebe o quanto dela já passou."""
+        return self.clip(name, [functools.partial(draw, t) for t in _moments(count, loop)], ticks, loop)
+
     def turn(self, name, pose, count=1, ticks=6, loop=True, sides=("down", "up", "side"), **values):
-        """A mesma pose vista de cada lado. pose(t, yaw) recebe t de 0 a 1:
-        em laço, sem repetir o começo, e sem laço, do primeiro ao último."""
+        """A mesma pose vista de cada lado. pose(t, yaw) recebe t como em run."""
         for side in sides:
             yaw = self.yaws[side]
             key = name if len(sides) == 1 else f"{name}_{side}"
             self.clips[key] = [len(self.frames), count, ticks, int(loop)]
-            for i in range(count):
-                t = i / count if loop else i / max(1, count - 1)
+            for t in _moments(count, loop):
                 self.frames.append(lambda t=t, yaw=yaw: self._image(pose(t, yaw, **values), yaw))
         return self
 
@@ -137,6 +140,11 @@ class Sheet:
         Image.fromarray(snapped(sheet)).save(SOURCE / f"{self.name}.png")
         table = {"cell": [w, h], "foot": list(self.origin), "columns": columns, "clips": self.clips, "painted": painted}
         (SOURCE / f"{self.name}.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
+
+
+def _moments(count, loop):
+    """De 0 a 1: em laço, sem repetir o começo, e sem laço, até o fim."""
+    return [i / (count if loop else max(1, count - 1)) for i in range(count)]
 
 
 def _check(name, width, height):

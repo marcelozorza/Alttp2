@@ -392,10 +392,8 @@ def _drill(m, at, rot, length, hot, spin):
 
 
 def _slab(m, size, material, rng):
-    """Placa de chão quebrada: duas caixas tortas, uma encaixada na outra."""
-    m.box((0, 0, 0), (size, size * 0.34, size * 0.78), material, rot=(0, rng.uniform(-30, 30), 0), round=size * 0.12)
-    at = (size * rng.uniform(-0.4, 0.4), size * 0.06, size * rng.uniform(-0.3, 0.3))
-    m.box(at, (size * 0.66, size * 0.36, size * 0.70), material, rot=(0, rng.uniform(20, 70), 0), round=size * 0.12)
+    """Placa de chão quebrada, mais larga que alta."""
+    m.stone((0, 0, 0), (size * 1.2, size * 0.5, size), material, (rng.uniform(-12, 12), rng.uniform(0, 360), 0))
 
 
 def _rim(m, rise, seed=5):

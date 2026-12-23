@@ -78,9 +78,7 @@ func play(clip: StringName, look: Vector2, elapsed: int) -> void:
 		Mirror.reflect(_body, self, sheet.footing(_resting_clip(look)))
 	_index = sheet.frame(name, elapsed)
 	_flipped = look.x < 0.0 and name.ends_with("_side")
-	sheet.apply(_body, _index, _flipped)
-	_body.position = ArtTexture.pixel(shake - Vector2(0.0, lift))
-	_update_top()
+	_show_frame()
 
 
 ## Cobre o desenho com uma cor. A transparência dela é a força.
@@ -138,6 +136,14 @@ func _resting_clip(look: Vector2) -> StringName:
 		if sheet.clips.has(walk)
 		else sheet.clip_for((sheet.clips.keys()[0] as String).get_slice("_", 0), look)
 	)
+
+
+## Põe o quadro de agora no corpo, na altura e com o tremor de agora, e a barra
+## em cima.
+func _show_frame() -> void:
+	sheet.apply(_body, _index, _flipped)
+	_body.position = ArtTexture.pixel(shake - Vector2(0.0, lift))
+	_update_top()
 
 
 func _update_top() -> void:

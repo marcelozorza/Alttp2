@@ -16,8 +16,12 @@ const RENDER := Vector2i(960, 540)
 ## Um quarto de pixel da tela. Sem ele, um desenho em coordenada ímpar cai
 ## exatamente no meio de dois pixels e a escolha entre eles varia.
 const PIXEL_BIAS := 1.0 / 6.0
+## Prioridade, no passo fixo, de quem precisa saber o que está na tela. A câmera
+## anda uma vez por tick, e quem roda antes dela fica um tick para trás.
+const AFTER_CAMERA := 1
 const FIRST_SCENE := "res://ui/title_screen.tscn"
 const CURTAIN_TIME := 0.16
+const FIRST_FRAMES := 4
 
 static var current: Stage
 
@@ -25,6 +29,8 @@ static var current: Stage
 var first_scene := FIRST_SCENE
 var _path := ""
 var _switching := false
+## O movimento da cortina. Um novo encerra o anterior.
+var _sweep: Tween
 
 @onready var _frame: SubViewportContainer = $Frame
 @onready var _viewport: SubViewport = $Frame/View
@@ -62,6 +68,11 @@ static func toggle_fullscreen() -> void:
 	)
 
 
+## A parte do mundo que a câmera mostra.
+static func view_of(canvas: CanvasItem) -> Rect2:
+	return canvas.get_canvas_transform().affine_inverse() * canvas.get_viewport_rect()
+
+
 ## A tela em andamento.
 func scene() -> Node:
 	return _viewport.get_child(_viewport.get_child_count() - 1)
@@ -73,9 +84,8 @@ func open(path: String) -> void:
 		return
 	_switching = true
 	get_tree().paused = true
-	var tween := create_tween()
-	tween.tween_property(_curtain, "color:a", 1.0, CURTAIN_TIME)
-	await tween.finished
+	_draw_curtain(1.0, CURTAIN_TIME)
+	await _sweep.finished
 	_replace(path)
 	get_tree().paused = false
 	_switching = false
@@ -95,10 +105,21 @@ func _replace(path: String) -> void:
 	_viewport.add_child((load(path) as PackedScene).instantiate())
 
 
+## O primeiro quadro de uma tela nova demora mais que os outros. A cortina
+## espera por ele, para não abrir aos saltos.
 func _raise_curtain() -> void:
 	_curtain.color.a = 1.0
-	var tween := create_tween()
-	tween.tween_property(_curtain, "color:a", 0.0, CURTAIN_TIME * 1.5)
+	for _i: int in FIRST_FRAMES:
+		await get_tree().process_frame
+	if not _switching:
+		_draw_curtain(0.0, CURTAIN_TIME * 1.5)
+
+
+func _draw_curtain(to: float, time: float) -> void:
+	if _sweep:
+		_sweep.kill()
+	_sweep = create_tween()
+	_sweep.tween_property(_curtain, "color:a", to, time)
 
 
 ## Amplia o quadro ao máximo que cabe na janela, centralizado.

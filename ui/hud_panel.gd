@@ -10,8 +10,8 @@ extends Node2D
 ## para o canto da sala não esconder ninguém.
 
 const COVERED_ALPHA := 0.3
-## Quanto a transparência muda por tick.
-const FADE_STEP := 0.07
+## Quanto a transparência muda a cada vez que o HUD confere.
+const FADE_STEP := 0.14
 
 ## Lugar que a parte cobre na tela, medido pelo desenho dela.
 var area := Rect2()

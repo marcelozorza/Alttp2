@@ -15,8 +15,6 @@ from .masonry import shift
 
 TONES = palette.RAMPS["water"]
 RAMP = palette.ramp("water")
-# A água parada não tem cor própria.
-STILL = palette.ramp("slate")
 # Quanto a água cobre o chão, no raso e no fundo.
 SHALLOW, DEEP = 96, 150
 # O chão é visto de cima e de frente: tudo o que é redondo nele achata.
@@ -77,24 +75,35 @@ def _shine(out, calm, w, h, count=None, tones=((1.35, 4, 200), (1.0, 6, 255)), r
 # As poças de água parada: canto e tamanho de cada uma na folha, em casas, que
 # world/room_decor.gd repete, e a forma dela (_depth).
 POOLS = ((0, 0, 3, 2, 1), (3, 0, 3, 2, 8), (6, 0, 2, 1, 4), (6, 1, 2, 1, 6))
+POOL_ROWS = 2
+# As águas, uma embaixo da outra na folha, na ordem de world/dungeon_theme.gd: a
+# rampa e quanto cada uma esconde do piso, na margem, no meio e no fundo. A
+# pedra clara das ruínas pede um véu mais ralo, verde como o musgo dela.
+WATERS = (("slate", (128, 150, 172)), ("green", (108, 130, 154)))
 
 
 def pools():
     """Folha das poças. A água é um véu escuro que deixa ver a cor do piso, e o
     reflexo de quem passa e das tochas (world/mirror.gd) faz o resto. Em volta
     dela o piso está molhado."""
-    out = fx.blank(max(x + w for x, _y, w, _h, _v in POOLS) * T, max(y + h for _x, y, _w, h, _v in POOLS) * T)
-    for x, y, w, h, variant in POOLS:
-        depth = _depth(w, h, variant) - 4
-        mask = _smooth(depth > 0)
-        one = np.zeros(mask.shape + (4,), np.uint8)
-        one[_smooth(depth > -4)] = (*STILL[0], 62)
-        for deep, alpha in ((-9, 128), (3, 150), (8, 172)):
-            one[mask & (depth > deep)] = (*STILL[0], alpha)
-        _shine(one, mask & (depth > 3), w, h, count=2, tones=((1.35, 2, 170), (1.0, 4, 200)), ramp=STILL)
-        one[mask & ~shift(mask, 1, 0)] = (*palette.rgb(palette.INK), 190)
-        one[mask & ~shift(mask, -1, 0)] = (*STILL[4], 190)
-        out[y * T : (y + h) * T, x * T : (x + w) * T] = one
+    out = fx.blank(max(x + w for x, _y, w, _h, _v in POOLS) * T, len(WATERS) * POOL_ROWS * T)
+    for row, (name, veil) in enumerate(WATERS):
+        for x, y, w, h, variant in POOLS:
+            top = (row * POOL_ROWS + y) * T
+            out[top : top + h * T, x * T : (x + w) * T] = _pool(w, h, variant, palette.ramp(name), veil)
+    return out
+
+
+def _pool(w, h, variant, ramp, veil):
+    depth = _depth(w, h, variant) - 4
+    mask = _smooth(depth > 0)
+    out = np.zeros(mask.shape + (4,), np.uint8)
+    out[_smooth(depth > -4)] = (*ramp[0], 62)
+    for deep, alpha in zip((-9, 3, 8), veil):
+        out[mask & (depth > deep)] = (*ramp[0], alpha)
+    _shine(out, mask & (depth > 3), w, h, count=2, tones=((1.35, 2, 170), (1.0, 4, 200)), ramp=ramp)
+    out[mask & ~shift(mask, 1, 0)] = (*palette.rgb(palette.INK), 190)
+    out[mask & ~shift(mask, -1, 0)] = (*ramp[4], 190)
     return out
 
 

@@ -473,7 +473,7 @@ def mine(closed=False):
     for i in range(17):
         a = math.pi * i / 16
         x, y = math.cos(a) * 66, math.sin(a) * 74 + 6
-        rock(m, (x, y, -8), rng.uniform(13, 18), stone, 40 + i)
+        rock(m, (x, y, -17), rng.uniform(13, 18), stone, 40 + i)
     for side in (-1, 1):
         rock(m, (side * 72, 0, 6), 15, stone, 70 + side)
         rock(m, (side * 86, 0, 0), 10, stone, 74 + side)

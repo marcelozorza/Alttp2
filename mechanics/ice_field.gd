@@ -5,20 +5,38 @@ extends Node2D
 ## não perde o controle (player.gd, on_ice). No ar ou flutuando
 ## (Player.is_floating), o gelo não age.
 ##
-## O gelo liso se repete a cada 8 casas, e onde a casa vizinha não tem gelo
-## entra a beirada de neve daquele lado. Tudo vem de uma textura só.
+## A chapa se repete a cada 8 casas, e a neve se junta na beirada dela. A neve
+## passa um pouco para fora e cobre a quina das casas, então o campo parece um
+## lago. Tudo vem de uma textura só (tools/pixel/frozen.py).
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
-## interruptores, acima do chão.
+## interruptores, acima do chão. A neve fica num nó à parte, que vai por cima do
+## reflexo (world/mirror.gd).
 
 const TEXTURE := preload("res://art/ice_floor.res")
-## Lado do padrão, em casas. As beiradas ficam na coluna seguinte.
+## Lado do padrão da chapa e o das beiradas retas, em casas.
 const PATTERN := 8
-## Linha da beirada de cada lado.
-const EDGES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+const RIM_PATTERN := 4
+## Quanto a neve passa para fora da casa, em pixels do mundo.
+const RIM := 8.0
+## Na textura, o canto da casa em volta da qual ficam as peças de cada tipo: as
+## beiradas deitadas, as em pé, as quinas de fora e as de dentro.
+const LEVEL := Vector2(256.0, 0.0) + Vector2(0.0, RIM)
+const UPRIGHT := Vector2(256.0, 48.0) + Vector2(RIM, 0.0)
+const CORNERS := Vector2(304.0, 48.0) + Vector2(RIM, RIM)
+const HOLLOWS := Vector2(304.0, 96.0) + Vector2(RIM, RIM)
+const QUARTERS: Array[Vector2i] = [
+	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
+]
 
 ## Casas de gelo, as chaves de um dicionário de Vector2i.
 var cells := {}
+## A neve da beirada. Quem cria o campo a põe na cena.
+var snow := Node2D.new()
+
+
+func _init() -> void:
+	snow.draw.connect(_paint_snow)
 
 
 func _physics_process(_delta: float) -> void:
@@ -32,7 +50,33 @@ func _draw() -> void:
 	for cell: Vector2i in cells:
 		var from := Vector2i(posmod(cell.x, PATTERN), posmod(cell.y, PATTERN))
 		TileAtlas.stamp(self, TEXTURE, from, cell)
+
+
+func _paint_snow() -> void:
 	for cell: Vector2i in cells:
-		for row: int in EDGES.size():
-			if not cells.has(cell + EDGES[row]):
-				TileAtlas.stamp(self, TEXTURE, Vector2i(PATTERN, row), cell)
+		for side: Vector2i in QUARTERS:
+			_paint_rim(cell, side)
+
+
+## A neve de um quarto da casa. side aponta para a quina dele.
+func _paint_rim(cell: Vector2i, side: Vector2i) -> void:
+	var beside := cells.has(cell + Vector2i(side.x, 0))
+	var ahead := cells.has(cell + Vector2i(0, side.y))
+	if beside and ahead and cells.has(cell + side):
+		return
+	var tile := TileAtlas.TILE
+	var from := CORNERS
+	if beside and ahead:
+		from = HOLLOWS
+	elif beside:
+		from = LEVEL + Vector2(posmod(cell.x, RIM_PATTERN) * tile, 0.0)
+	elif ahead:
+		from = UPRIGHT + Vector2(0.0, posmod(cell.y, RIM_PATTERN) * tile)
+	# Para o lado sem gelo, a peça passa da casa.
+	var over := Vector2(0.0 if beside else RIM, 0.0 if ahead else RIM)
+	var quarter := Vector2(side.maxi(0))
+	var corner := quarter * tile / 2.0 - over * (Vector2.ONE - quarter)
+	var size := Vector2(tile, tile) / 2.0 + over
+	snow.draw_texture_rect_region(
+		TEXTURE, Rect2(Vector2(cell) * tile + corner, size), Rect2(from + corner, size)
+	)

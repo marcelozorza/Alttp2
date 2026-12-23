@@ -7,7 +7,8 @@
 #     sh tools/run_smoke_test.sh /caminho/do/godot
 #     sh tools/run_smoke_test.sh godot gravar        grava os valores do teste de fumaça
 #
-# Cada teste é uma cena à parte, e eles rodam ao mesmo tempo, um por núcleo:
+# Cada teste é uma cena à parte (tools/*_test.tscn), e eles rodam ao mesmo
+# tempo, um por núcleo:
 #
 # - smoke: o teste de fumaça (tools/smoke_test.gd). Os valores impressos são
 #   comparados, linha a linha, com os de tools/smoke_expected.txt. A linha do
@@ -19,13 +20,14 @@
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
+# - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
 # Um teste que não carrega nunca chamaria o fim, então cada um tem um prazo.
 set -u
 GODOT="${1:-godot}"
 MODE="${2:-}"
-TESTS="smoke mechanics music boomerang fan ears leash fusion kennel windmill gargoyle mine keep route full_run"
+TESTS="$(ls tools/*_test.tscn | sed -e 's|^tools/||' -e 's|_test\.tscn$||')"
 LOGS="$(mktemp -d)"
 FAILED=0
 
@@ -44,7 +46,7 @@ fi
 
 CORES="$(nproc 2>/dev/null || echo 2)"
 export GODOT LOGS
-echo "$TESTS" | tr ' ' '\n' | xargs -P "$CORES" -I{} sh -c \
+echo "$TESTS" | xargs -P "$CORES" -I{} sh -c \
 	'timeout 900 "$GODOT" --headless --fixed-fps 60 --path . "res://tools/{}_test.tscn" > "$LOGS/{}.log" 2>&1'
 
 for TEST in $TESTS; do

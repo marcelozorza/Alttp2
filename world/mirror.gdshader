@@ -21,8 +21,8 @@ const float WATER_SHINE = 0.6;
 const float BAND = 8.0;
 const float FADE = 0.14;
 const float WALL_FADE = 0.24;
-// Tamanho da folha das poças, em casas, e a opacidade mínima da água nela.
-const vec2 POOLS = vec2(8.0, 2.0);
+// Lado de uma casa na folha das poças e a opacidade mínima da água nela.
+const float TILE = 48.0;
 const float WATER = 0.4;
 
 varying vec2 at;
@@ -45,7 +45,8 @@ float shine() {
 	if (floor_here.b > 0.5) {
 		vec2 cell = floor(floor_here.rg * 255.0 + 0.5);
 		vec2 inside = fract(at / area * vec2(textureSize(ground, 0)));
-		strength *= step(WATER, texture(pools, (cell + inside) / POOLS).a);
+		vec2 spot = (cell + inside) * TILE / vec2(textureSize(pools, 0));
+		strength *= step(WATER, texture(pools, spot).a);
 	}
 	return strength;
 }

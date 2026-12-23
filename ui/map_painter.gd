@@ -169,24 +169,12 @@ static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
 
 
 func _paint_rooms() -> void:
-	var visited := {}
-	for room: Rect2i in _chapter.visited_rooms():
-		visited[room] = true
-	var grid := Vector2i((Vector2(_map.width, _map.height) / Vector2(_chapter.room_tiles())).ceil())
-	var done := {}
-	for y: int in grid.y:
-		for x: int in grid.x:
-			var room := _chapter.room_at(Vector2i(x, y))
-			if done.has(room):
-				continue
-			done[room] = true
-			var cells := Rect2i(
-				room.position * _chapter.room_tiles(), room.size * _chapter.room_tiles()
-			)
-			if visited.has(room):
-				_paint_room(cells)
-			elif _exists(cells):
-				_sketch_room(Rect2i(cells.position * _side, cells.size * _side))
+	for room: Rect2i in _chapter.rooms.all_of(_map):
+		var cells := ChapterRooms.cells_of(room)
+		if _chapter.rooms.visited.has(room):
+			_paint_room(cells)
+		elif _exists(cells):
+			_sketch_room(Rect2i(cells.position * _side, cells.size * _side))
 	for character: String in MapLegend.BOSSES:
 		var cell := _map.find(character)
 		if cell != ChapterMap.NO_CELL:
@@ -196,11 +184,9 @@ func _paint_rooms() -> void:
 
 ## Se a sala tem alguma casa no mapa. Telas vazias da grade não são salas.
 func _exists(cells: Rect2i) -> bool:
-	for y: int in range(cells.position.y, cells.end.y):
-		for x: int in range(cells.position.x, cells.end.x):
-			if _map.tile(Vector2i(x, y)) != " ":
-				return true
-	return false
+	return ChapterMap.cells_in(cells).any(
+		func(cell: Vector2i) -> bool: return _map.tile(cell) != " "
+	)
 
 
 ## Contorno a lápis, que passa um pouco das quinas, e uma hachura.
@@ -226,25 +212,23 @@ func _paint_room(cells: Rect2i) -> void:
 	var theme := _chapter.theme_of(cells.position)
 	_tones = tones_of(theme)
 	_depth = theme.depth
-	_has_clouds = theme.pit_clouds != null
+	_has_clouds = theme.clouds > 0.0
 	var blocks: Array[Vector2i] = []
-	for y: int in range(cells.position.y, cells.end.y):
-		for x: int in range(cells.position.x, cells.end.x):
-			var cell := Vector2i(x, y)
-			var character := _map.tile(cell)
-			if character == " ":
-				continue
-			var rect := Rect2i(cell * _side, Vector2i(_side, _side))
-			if character == "#":
-				_paint_wall(cell, rect)
-				continue
-			_paint_floor(cell, rect, character)
-			if ChapterMap.is_location(character):
-				var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
-				kinds[chest] = true
-				_mark(chest, Rect2i(cell, Vector2i.ONE))
-			elif ChapterMap.is_slot(character) and not _chapter.block_cleared(character, cell):
-				blocks.append(cell)
+	for cell: Vector2i in ChapterMap.cells_in(cells):
+		var character := _map.tile(cell)
+		if character == " ":
+			continue
+		var rect := Rect2i(cell * _side, Vector2i(_side, _side))
+		if character == "#":
+			_paint_wall(cell, rect)
+			continue
+		_paint_floor(cell, rect, character)
+		if ChapterMap.is_location(character):
+			var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
+			kinds[chest] = true
+			_mark(chest, Rect2i(cell, Vector2i.ONE))
+		elif ChapterMap.is_slot(character) and not _chapter.block_cleared(character, cell):
+			blocks.append(cell)
 	if cells.has_point(_chapter.exit_cell):
 		kinds[&"exit"] = true
 		_mark(&"exit", Rect2i(_chapter.exit_cell, Vector2i(1, 2)))
@@ -316,9 +300,8 @@ func _paint_floor(cell: Vector2i, rect: Rect2i, character: String) -> void:
 ## ela.
 func _paint_wall(cell: Vector2i, rect: Rect2i) -> void:
 	var is_deep := true
-	for y: int in range(-1, 2):
-		for x: int in range(-1, 2):
-			is_deep = is_deep and not _map.is_inside(cell + Vector2i(x, y))
+	for near: Vector2i in ChapterMap.cells_in(Rect2i(cell, Vector2i.ONE).grow(1)):
+		is_deep = is_deep and not _map.is_inside(near)
 	_image.fill_rect(rect, _tones[WALL + (1 if is_deep else 2)])
 	if _map.is_face(cell):
 		var face := maxi(rect.size.y / 2, 2)

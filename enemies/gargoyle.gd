@@ -235,27 +235,24 @@ func _find_perches() -> void:
 	var room := _arena_rect()
 	var first := ChapterMap.cell_of(room.position)
 	var last := ChapterMap.cell_of(room.end - Vector2.ONE)
+	var place := Rect2i(first, last - first + Vector2i.ONE)
 	var seen := {}
 	var groups: Array = []
-	for y: int in range(first.y, last.y + 1):
-		for x: int in range(first.x, last.x + 1):
-			var cell := Vector2i(x, y)
-			if seen.has(cell) or not map.is_firm(cell):
-				continue
-			var cells: Array[Vector2i] = [cell]
-			seen[cell] = true
-			var index := 0
-			while index < cells.size():
-				for step: Vector2i in ChapterMap.STEPS:
-					var next: Vector2i = cells[index] + step
-					var inside := next.x >= first.x and next.x <= last.x
-					inside = inside and next.y >= first.y and next.y <= last.y
-					if inside and not seen.has(next) and map.is_firm(next):
-						seen[next] = true
-						cells.append(next)
-				index += 1
-			if cells.size() >= MIN_PERCH_CELLS:
-				groups.append(cells)
+	for cell: Vector2i in ChapterMap.cells_in(place):
+		if seen.has(cell) or not map.is_firm(cell):
+			continue
+		var cells: Array[Vector2i] = [cell]
+		seen[cell] = true
+		var index := 0
+		while index < cells.size():
+			for step: Vector2i in ChapterMap.STEPS:
+				var next: Vector2i = cells[index] + step
+				if place.has_point(next) and not seen.has(next) and map.is_firm(next):
+					seen[next] = true
+					cells.append(next)
+			index += 1
+		if cells.size() >= MIN_PERCH_CELLS:
+			groups.append(cells)
 	groups.sort_custom(func(a: Array, b: Array) -> bool: return _middle(a).x < _middle(b).x)
 	for cells: Array in groups:
 		var middle := _middle(cells)
