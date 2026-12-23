@@ -55,7 +55,7 @@ static func of(kind: String, water: Transform2D, count: int) -> Shoal:
 	shoal._aside = way[3]
 	shoal._count = count
 	shoal._is_deep = kind == DEEP
-	shoal._lead = 70.0 * RoomDecor.chance(ChapterMap.cell_of(water.origin), 0)
+	shoal._lead = 70.0 * CellLot.chance(ChapterMap.cell_of(water.origin), 0)
 	var size := water.get_scale() - Vector2.ONE * (way[4] as float)
 	shoal._water = Transform2D(water.get_rotation(), size, 0.0, water.origin)
 	shoal._to_circle = shoal._water.affine_inverse()

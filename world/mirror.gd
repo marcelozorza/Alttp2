@@ -52,10 +52,10 @@ class Walls:
 	func _draw() -> void:
 		for cell: Vector2i in ChapterMap.cells_in(decor.area):
 			if view.map.is_face(cell):
-				_stamp(view.face_at(cell), Vector2(cell) * TileAtlas.TILE)
+				_stamp(RoomPainter.face_at(cell), Vector2(cell) * TileAtlas.TILE)
 		for corner: Vector2 in decor.piers:
 			_stamp(TileAtlas.PIER, corner)
-		for prop: Array in decor.strewn + decor.hangings:
+		for prop: Array in decor.ground.strewn + decor.hangings:
 			_hang(prop[0], prop[1])
 		for piece: Array in decor.furniture:
 			var size := (piece[0] as Texture2D).get_size()
@@ -116,9 +116,9 @@ func on_floor(view: MapView) -> void:
 		_brighten(cell)
 		ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - ICE_SHINE))
 	for decor: RoomDecor in view.decors:
-		for puddle: Array in decor.puddles:
+		for puddle: Array in decor.ground.puddles:
 			_flood(ground, puddle[0], puddle[1])
-		if decor.look.shine > 0.0 or decor.puddles:
+		if decor.look.shine > 0.0 or decor.ground.puddles:
 			_add_walls(view, decor)
 	if not (polished or _bright):
 		queue_free()
@@ -126,13 +126,13 @@ func on_floor(view: MapView) -> void:
 	if polished:
 		_bright.clear()
 	_shine_on(ImageTexture.create_from_image(ground), map.area().size)
-	_look.set_shader_parameter(&"pools", MapView.POOLS)
+	_look.set_shader_parameter(&"pools", RoomPainter.POOLS)
 
 
 ## O piso polido de uma sala, fora do tapete.
 func _polish(ground: Image, view: MapView, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
-		if view.map.is_firm(cell) and not decor.has_rug(cell):
+		if view.map.is_firm(cell) and not decor.ground.has_rug(cell):
 			ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - decor.look.shine))
 
 

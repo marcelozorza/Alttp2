@@ -73,7 +73,7 @@ def _shine(out, calm, w, h, count=None, tones=((1.35, 4, 200), (1.0, 6, 255)), r
 
 
 # As poças de água parada: canto e tamanho de cada uma na folha, em casas, que
-# world/room_decor.gd repete, e a forma dela (_depth).
+# world/room_floor.gd repete, e a forma dela (_depth).
 POOLS = ((0, 0, 3, 2, 1), (3, 0, 3, 2, 8), (6, 0, 2, 1, 4), (6, 1, 2, 1, 6))
 POOL_ROWS = 2
 # As águas, uma embaixo da outra na folha, na ordem de world/dungeon_theme.gd: a

@@ -69,7 +69,7 @@ var sconce: Texture2D
 ## vista, só a luz.
 var flame: SpriteSheet
 var wicks: Array[Vector2] = []
-## O que fica pendurado entre as tochas e o que fica pelo chão (RoomDecor).
+## O que fica pendurado entre as tochas (RoomDecor) e o que fica pelo chão (RoomFloor).
 var hangings: Array[Texture2D] = []
 ## O que se mexe entre as peças de parede e as grandes: a folha em laço, pelo
 ## desenho parado.

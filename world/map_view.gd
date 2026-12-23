@@ -1,19 +1,13 @@
 class_name MapView
 extends Node2D
-## Desenha o mapa de uma dungeon: chão, paredes, sombras, buracos e enfeites.
+## Monta as salas de uma dungeon e cuida do que se mexe nelas.
 ##
-## Cada sala é um nó próprio, e o motor pula as que estão fora da tela. Todas
-## as casas de uma sala vêm do atlas do tema (TileAtlas), então a sala inteira
-## é um pedido de desenho só, montado uma vez. O fundo dos buracos fica embaixo,
-## num nó à parte (PitCanvas), porque se mexe.
-##
-## A parede é vista de cima e de frente: a casa com chão ao sul mostra a face,
-## e as outras mostram só o topo. O lugar das tochas, das colunas e dos outros
-## enfeites vem do RoomDecor.
+## Cada sala é um nó próprio, e o motor pula as que estão fora da tela. O RoomPainter
+## pinta o que é fixo, e o lugar das tochas, das colunas e dos outros enfeites vem do
+## RoomDecor. O fundo dos buracos fica embaixo, num nó à parte (PitCanvas), porque se
+## mexe. O que se repete dorme fora da tela, e a luz de cada coisa vai para lights.
 
-## As poças, em casas (RoomDecor), a gota que cai nelas e a pausa entre uma e
-## outra, em ticks.
-const POOLS := preload("res://art/pools.res")
+## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
 ## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
@@ -28,28 +22,10 @@ const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
-## Força do breu a uma casa da beirada da parede e a duas.
-const GLOOM_FORCE := [0.55, 1.0]
 ## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
 ## quanto um ossinho ocupa em volta do meio dele, em pixels.
 const LOOK_TICKS := 4
 const DROP_REACH := 6.0
-## A sombra do que pende da parede, nela: quanto cai para o lado e para baixo, e a
-## força.
-const HUNG_CAST := Vector2(2.0, 3.0) * ArtTexture.PIXEL
-const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
-const DIAGONALS := {
-	Vector2i(1, -1): TileAtlas.SHADOW_NE,
-	Vector2i(1, 1): TileAtlas.SHADOW_SE,
-	Vector2i(-1, 1): TileAtlas.SHADOW_SW,
-	Vector2i(-1, -1): TileAtlas.SHADOW_NW,
-}
-const SIDE_SHADOWS := {
-	Vector2i.UP: TileAtlas.SHADOW_N,
-	Vector2i.RIGHT: TileAtlas.SHADOW_E,
-	Vector2i.DOWN: TileAtlas.SHADOW_S,
-	Vector2i.LEFT: TileAtlas.SHADOW_W,
-}
 
 var map: ChapterMap
 ## Tema da dungeon e, em room_themes, o das telas que fogem dele, por posição
@@ -63,6 +39,7 @@ var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
 
+var _painter: RoomPainter
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
 var _lively: Array[Array] = []
 ## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
@@ -72,28 +49,24 @@ var _seen := Rect2()
 ## As colunas soltas de todas as salas.
 var _pillars: Array[Pillar] = []
 
-## A quantas casas do chão fica cada parede (_depth) e se ela é um bloco solto no
-## meio da sala (_is_block).
-var _depths := {}
-var _blocks := {}
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
 ## A folha das poças, para as pegadas saberem onde há água.
-var _pools := POOLS.get_image()
+var _pools := RoomPainter.POOLS.get_image()
 ## Material das luzes, que somam em vez de cobrir.
 var _adds := CanvasItemMaterial.new()
 
 
-## Uma sala. Desenha o que é fixo.
+## O que é fixo numa sala.
 class RoomCanvas:
 	extends Node2D
 
-	var view: MapView
+	var painter: RoomPainter
 	var decor: RoomDecor
 
 	func _draw() -> void:
-		view.paint_room(self, decor)
+		painter.paint(self, decor)
 
 
 ## As peças grandes de uma sala, com a sombra de cada uma, e a das colunas
@@ -208,6 +181,7 @@ func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 
 ## Monta as salas. Chamado depois de definir map e theme.
 func build() -> void:
+	_painter = RoomPainter.new(map, rooms)
 	for room: Rect2i in rooms.all_of(map):
 		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
@@ -257,7 +231,7 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 		return
 	PitCanvas.add_to(self, area, look)
 	var room := RoomCanvas.new()
-	room.view = self
+	room.painter = _painter
 	room.decor = RoomDecor.new(map, area, look)
 	add_child(room)
 	postpone(room.decor, room)
@@ -281,269 +255,12 @@ func soil_at(point: Vector2) -> StringName:
 	var cell := ChapterMap.cell_of(point)
 	for decor: RoomDecor in decors:
 		if decor.area.has_point(cell):
-			return decor.soil_at(point, _pools)
+			return decor.ground.soil_at(point, _pools)
 	return PawPrints.NONE
 
 
 func _is_empty(area: Rect2i) -> bool:
 	return ChapterMap.cells_in(area).all(func(cell: Vector2i) -> bool: return map.tile(cell) == " ")
-
-
-## Pinta uma sala: primeiro o chão e as paredes, depois os enfeites.
-func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
-	var look := decor.look
-	var cells := ChapterMap.cells_in(decor.area)
-	for cell: Vector2i in cells:
-		if map.is_wall(cell):
-			_paint_wall(canvas, look, cell)
-		elif map.is_pit(cell):
-			_paint_pit(canvas, look, cell)
-		elif map.is_firm(cell):
-			_paint_floor(canvas, look, cell)
-	# Quando a tela treme, ela mostra um pouco do que está em volta da sala. Onde
-	# não há outra, a parede continua por mais uma casa.
-	for cell: Vector2i in ChapterMap.cells_in(decor.area.grow(1)):
-		if map.tile(cell) == " ":
-			_paint_cap(canvas, look.atlas, cell)
-	for one: RoomDecor.Emblem in decor.emblems:
-		var corner := ArtTexture.snap(one.place.position * TileAtlas.TILE)
-		canvas.draw_texture_rect_region(one.texture, Rect2(corner, one.piece.size), one.piece)
-	for piece: Array in decor.tracks:
-		var from: Rect2 = piece[0]
-		canvas.draw_texture_rect_region(look.track, Rect2(piece[1], from.size), from)
-	for puddle: Array in decor.puddles:
-		var pool := puddle[0] as Rect2i
-		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
-		canvas.draw_texture_rect_region(POOLS, place, ChapterMap.pixels_of(pool))
-	for cell: Vector2i in cells:
-		if map.is_firm(cell):
-			_paint_shadows(canvas, look, cell)
-	for corner: Vector2 in decor.piers:
-		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
-	for prop: Array in decor.strewn:
-		canvas.draw_texture(prop[0], prop[1])
-	var torches := decor.torches.map(func(corner: Vector2) -> Array: return [look.sconce, corner])
-	for prop: Array in decor.hangings + torches:
-		# As janelas e a toca ficam para dentro da parede.
-		if not (look.window_lights.has(prop[0]) or prop[0] == look.den):
-			canvas.draw_texture(prop[0], prop[1] + HUNG_CAST, HUNG_SHADE)
-		if not look.loops.has(prop[0]):
-			canvas.draw_texture(prop[0], prop[1])
-
-
-# ---------------------------------------------------------------- chão
-
-
-func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var level := map.height_level(cell)
-	var atlas := look.atlas
-	var from := TileAtlas.pattern(TileAtlas.FLOORS[level], cell, TileAtlas.FLOOR_PATTERNS[level])
-	TileAtlas.stamp(canvas, atlas, from, cell)
-	if map.is_plain(cell) and RoomDecor.chance(cell, 4) < look.decal_chance:
-		var index := RoomDecor.chance(cell, 9) % TileAtlas.DECAL_COUNT
-		TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
-	_paint_frame(canvas, look, cell, level)
-	for step: Vector2i in TileAtlas.LIPS:
-		var other := cell + step
-		if map.is_pit(other) or (map.is_plain(other) and map.height_level(other) < level):
-			TileAtlas.stamp(canvas, atlas, TileAtlas.LIPS[step], cell)
-
-
-## A moldura junto das paredes. Cada quarto da casa olha as duas casas do lado
-## dele e a da quina.
-func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level: int) -> void:
-	var bounds := {}
-	for step: Vector2i in ChapterMap.STEPS:
-		bounds[step] = _bounds(cell + step, level)
-	for side: Vector2i in DIAGONALS:
-		var beside: bool = bounds[Vector2i(side.x, 0)]
-		var ahead: bool = bounds[Vector2i(0, side.y)]
-		var from := TileAtlas.FRAME_OUTER
-		if beside and ahead:
-			from = TileAtlas.FRAME_INNER
-		elif beside:
-			from = TileAtlas.FRAME_DOWN + Vector2i(posmod(cell.y, TileAtlas.PATTERN), 0)
-		elif ahead:
-			from = TileAtlas.FRAME_ALONG + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
-		elif not _bounds(cell + side, level):
-			continue
-		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
-
-
-## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
-func _bounds(cell: Vector2i, level: int) -> bool:
-	return not map.is_firm(cell) or map.height_level(cell) > level
-
-
-## Sombra das paredes e do chão mais alto sobre esta casa.
-func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var level := map.height_level(cell)
-	var shades := {}
-	for step: Vector2i in SIDE_SHADOWS:
-		shades[step] = _shades(cell + step, level)
-		if shades[step]:
-			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
-	for side: Vector2i in DIAGONALS:
-		if shades[Vector2i(side.x, 0)] or shades[Vector2i(0, side.y)]:
-			continue
-		if map.is_wall(cell + side):
-			TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
-
-
-func _shades(cell: Vector2i, level: int) -> bool:
-	return map.is_wall(cell) or (map.is_plain(cell) and map.height_level(cell) > level)
-
-
-## A parede do buraco, que some no escuro, e a sombra dos lados. O fundo é do
-## PitCanvas, que fica embaixo.
-func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
-	var above := cell + Vector2i.UP
-	if not map.is_pit(above):
-		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
-		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
-	elif _is_deep(above):
-		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
-	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
-		if not map.is_pit(cell + step):
-			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
-
-
-## Se a parede que passa por esta casa desce duas: na maior parte do trecho, o
-## buraco continua embaixo dela. Num vão raso, a segunda casa faria falta, e ele
-## pareceria um degrau.
-func _is_deep(cell: Vector2i) -> bool:
-	while _is_brink(cell + Vector2i.LEFT):
-		cell += Vector2i.LEFT
-	var balance := 0
-	while _is_brink(cell):
-		balance += 1 if map.is_pit(cell + Vector2i.DOWN) else -1
-		cell += Vector2i.RIGHT
-	return balance > 0
-
-
-## A casa de cima de um buraco. O abismo fica de fora: não tem fundo à vista.
-func _is_brink(cell: Vector2i) -> bool:
-	return map.tile(cell) == MapLegend.HOLE and not map.is_pit(cell + Vector2i.UP)
-
-
-# ---------------------------------------------------------------- paredes
-
-
-func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var atlas := look.atlas
-	var is_face := map.is_face(cell)
-	if is_face:
-		var face := face_at(cell)
-		TileAtlas.stamp(canvas, atlas, face, cell)
-		if RoomDecor.chance(cell, 3) < look.wall_detail_chance:
-			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
-			TileAtlas.stamp(canvas, atlas, detail, cell)
-	else:
-		_paint_cap(canvas, atlas, cell)
-	var north := map.is_inside(cell + Vector2i.UP)
-	var east := map.is_inside(cell + Vector2i.RIGHT)
-	var west := map.is_inside(cell + Vector2i.LEFT)
-	if north:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_N, cell)
-	if east:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_E, cell)
-	elif not is_face and map.is_face(cell + Vector2i.RIGHT):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_E_LOW, cell)
-	if west:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_W, cell)
-	elif not is_face and map.is_face(cell + Vector2i.LEFT):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_W_LOW, cell)
-	if not north and not east and map.is_inside(cell + Vector2i(1, -1)):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_NE, cell)
-	if not north and not west and map.is_inside(cell + Vector2i(-1, -1)):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_NW, cell)
-	if north and not is_face:
-		for side: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1)]:
-			if west if side.x < 0 else east:
-				TileAtlas.stamp_quarter(canvas, atlas, TileAtlas.POST, cell, side)
-
-
-## O topo da parede.
-func _paint_cap(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
-	TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
-	_paint_gloom(canvas, atlas, cell)
-
-
-## O pedaço da parede do tema que aparece na face desta casa.
-func face_at(cell: Vector2i) -> Vector2i:
-	var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
-	var variant := RoomDecor.chance(block, 13) % TileAtlas.FACES.size()
-	return TileAtlas.FACES[variant] + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
-
-
-## O breu no miolo de uma parede grossa, que se fecha aos poucos, de um lado ao
-## outro das casas. Cada quarto da casa olha as quatro casas da quina dele, e
-## fora do mapa vale a própria casa.
-func _paint_gloom(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
-	var depths: Array[int] = []
-	for around: Vector2i in ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3))):
-		depths.append(_depth(cell if map.tile(around) == " " else around))
-	for level: int in range(1, depths.max()):
-		var tint := Color(Color.WHITE, GLOOM_FORCE[level - 1])
-		for side: Vector2i in DIAGONALS:
-			var first := side.maxi(0)
-			var piece := 0
-			for i: int in 4:
-				if depths[(first.y + i / 2) * 3 + first.x + i % 2] > level:
-					piece |= 1 << i
-			if piece:
-				var from := TileAtlas.GLOOM + Vector2i(piece % 4, piece / 4)
-				TileAtlas.stamp_quarter(canvas, atlas, from, cell, side, -side, tint)
-
-
-## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala e a
-## parede entre dois lados dela são só beirada: com o miolo no breu, pareciam um
-## buraco.
-func _depth(cell: Vector2i) -> int:
-	if not _depths.has(cell):
-		var is_rim := _touches_floor(cell, 1) or _is_block(cell) or _is_between(cell)
-		_depths[cell] = 1 if is_rim else 2 if _touches_floor(cell, 2) else 3
-	return _depths[cell]
-
-
-## Verdadeiro na parede com chão da mesma sala dos dois lados, ou em cima e embaixo.
-func _is_between(cell: Vector2i) -> bool:
-	var room := ChapterRooms.cells_of(rooms.of_cell(cell))
-	for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
-		if _sees_floor(cell, side, room) and _sees_floor(cell, -side, room):
-			return true
-	return false
-
-
-## Diz se, andando para um lado, a parede acaba em chão antes de a sala acabar.
-func _sees_floor(cell: Vector2i, side: Vector2i, room: Rect2i) -> bool:
-	while room.has_point(cell):
-		if map.is_inside(cell):
-			return true
-		cell += side
-	return false
-
-
-## Verdadeiro na parede que não encosta na borda da sala.
-func _is_block(cell: Vector2i) -> bool:
-	if not _blocks.has(cell):
-		var room := ChapterRooms.cells_of(rooms.of_cell(cell))
-		var wall := ChapterMap.spread(
-			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not map.is_inside(at)
-		)
-		var is_loose := wall.all(room.grow(-1).has_point)
-		for part: Vector2i in wall:
-			_blocks[part] = is_loose
-	return _blocks[cell]
-
-
-func _touches_floor(cell: Vector2i, reach: int) -> bool:
-	for y: int in range(-reach, reach + 1):
-		for x: int in range(-reach, reach + 1):
-			if map.is_inside(cell + Vector2i(x, y)):
-				return true
-	return false
 
 
 ## O que se mexe na sala: os peixes embaixo do piso, as chamas, o que balança na parede
@@ -567,8 +284,8 @@ func _add_loops(room: RoomCanvas) -> void:
 	if look.flame:
 		loops.append(Loops.of(look.flame, decor.wicks()))
 	loops.append_array(_loops_of(decor.hangings, look))
-	if decor.puddles:
-		loops.append(Loops.of(LEAK, decor.leaks()))
+	if decor.ground.puddles:
+		loops.append(Loops.of(LEAK, decor.ground.leaks()))
 		loops.back().rest = LEAK_REST
 	for one: Loops in loops:
 		room.add_child(one)
