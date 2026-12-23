@@ -12,6 +12,7 @@ Onde há água, a transparência da imagem leva a profundidade para o shader
 
 import numpy as np
 from scipy import ndimage
+from scipy.interpolate import CubicSpline
 
 from ..ground import Rng, edge_distance, fbm, noise, voronoi
 from ..sdf import move
@@ -30,6 +31,16 @@ def grown(cells, seed, soft=13.0, amount=0.26, fine=0.10):
     big += (fbm(SHAPE, (26, 40), seed, 3) - 0.5) * amount
     big += (noise(SHAPE, (208, 320), seed + 3) - 0.5) * fine
     return big > 0.5
+
+
+def trails(seed):
+    """As trilhas de L.TRAILS: uma linha que serpenteia, mais larga aqui e ali."""
+    line = np.zeros(SHAPE, bool)
+    for spots in L.TRAILS:
+        curve = CubicSpline(range(len(spots)), np.array(spots) * T)(np.linspace(0, len(spots) - 1, 900))
+        x, y = np.rint(curve).astype(int).T
+        line[y, x] = True
+    return ndimage.distance_transform_edt(~line) < 7 + 18 * fbm(SHAPE, (26, 40), seed, 3)
 
 
 def blotches(seed, size, octaves=2):
@@ -382,7 +393,9 @@ def build():
     """O chão inteiro, sem os objetos. Devolve o Terrain e a máscara da água."""
     t = Terrain()
     everywhere = np.ones(SHAPE, bool)
-    path = grown(L.cells(",0123456789@"), 7, soft=12)
+    path = grown(L.cells(",0123456789@"), 7, soft=16, amount=0.7) | trails(61)
+    # A terra se espalha nos cantos em que uma trilha encontra a estrada.
+    path |= ndimage.gaussian_filter(path.astype(np.float32), 7) > 0.56
     stage = L.cells("~")
     under_bridge = np.zeros_like(stage)
     under_bridge[L.BRIDGE_ROWS[0] : L.BRIDGE_ROWS[1], L.STAIR[0] : L.STAIR[1]] = True
