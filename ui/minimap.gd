@@ -6,23 +6,19 @@ extends RefCounted
 ## mapa inteiro, casa por casa, é a tela de mapa (ui/map_screen.gd).
 ##
 ## Desde 2026-11-08 (pedido de Marcelo) cada passagem entre salas aparece como
-## uma ligação escura cruzando a divisa, também quando a sala do outro lado
-## ainda não foi visitada, para mostrar as saídas. Passagem é um trecho da
-## divisa em que as duas casas, uma de cada lado, não são parede, incluindo
-## portas trancadas e bloqueios.
+## um corredor que liga os dois blocos, também quando a sala do outro lado ainda
+## não foi visitada, para mostrar as saídas. Passagem é um trecho da divisa em
+## que as duas casas, uma de cada lado, não são parede, incluindo portas
+## trancadas e bloqueios.
 ##
 ## As funções estáticas desenham em qualquer CanvasItem.
 
-const VISITED_COLOR := Color("8290ac")
-const VISITED_LIGHT := Color("b2bfd0")
-const CURRENT_COLOR := Color("fbd45e")
-const CURRENT_LIGHT := Color("fff4b8")
-const LINK_COLOR := Color("282f4a")
-## Espessura da ligação, em pixels, e quanto ela entra em cada sala.
-const LINK_THICKNESS := 2.0
-const LINK_REACH := 2.0
-## Vão entre duas salas: dois pixels de arte.
-const GAP := 2.0 / ArtTexture.DENSITY
+## O bloco de uma sala visitada e o da atual, da sombra à luz.
+const VISITED: Array[Color] = [Color("5b688b"), Color("8290ac"), Color("b2bfd0")]
+const CURRENT: Array[Color] = [Color("b97322"), Color("e6a531"), Color("fbd45e")]
+## Largura do corredor entre duas salas, e o vão entre elas.
+const CORRIDOR := 4.0 * ArtTexture.PIXEL
+const GAP := Vector2(4.0, 3.0) * ArtTexture.PIXEL
 ## Pixels por sala de uma tela no HUD.
 const HUD_CELL := Vector2(20.0, 10.0)
 ## Passos de física de cada fase do pisca.
@@ -59,24 +55,43 @@ static func draw_rooms(
 ) -> void:
 	for room: Rect2i in visited:
 		var corner := origin + Vector2(room.position) * cell
-		var block := Rect2(corner, Vector2(room.size) * cell - Vector2.ONE * GAP)
-		canvas.draw_rect(block, CURRENT_COLOR if room == lit else VISITED_COLOR)
-		block.size.y = GAP
-		canvas.draw_rect(block, CURRENT_LIGHT if room == lit else VISITED_LIGHT)
-	for room: Rect2i in visited:
-		_draw_links(canvas, chapter, room, origin, cell)
+		var block := Rect2(corner, Vector2(room.size) * cell - GAP)
+		_draw_block(canvas, block, CURRENT if room == lit else VISITED)
+		for screen: Vector2i in ChapterMap.cells_in(room):
+			block = Rect2(origin + Vector2(screen) * cell, cell - GAP)
+			_draw_ways_out(canvas, chapter.map, room, screen, block)
 
 
-## Ligações da sala para as vizinhas: uma por trecho aberto de cada divisa.
-static func _draw_links(
-	canvas: CanvasItem, chapter: Chapter, room: Rect2i, origin: Vector2, cell: Vector2
+## Os corredores que saem de uma tela para fora da sala.
+static func _draw_ways_out(
+	canvas: CanvasItem, map: ChapterMap, room: Rect2i, screen: Vector2i, block: Rect2
 ) -> void:
-	for screen: Vector2i in ChapterMap.cells_in(room):
-		for side: Vector2i in ChapterMap.STEPS:
-			if room.has_point(screen + side):
-				continue
-			for opening: float in _openings(chapter.map, screen, side):
-				_draw_link(canvas, origin, cell, screen, side, opening)
+	for side: Vector2i in ChapterMap.STEPS:
+		if room.has_point(screen + side):
+			continue
+		for at: float in _openings(map, screen, side):
+			canvas.draw_rect(_corridor(block, side, at), VISITED[0])
+
+
+## Um bloco com a luz na beira de cima e a sombra na de baixo.
+static func _draw_block(canvas: CanvasItem, block: Rect2, tones: Array[Color]) -> void:
+	canvas.draw_rect(block, tones[1])
+	var edge := Rect2(block.position, Vector2(block.size.x, ArtTexture.PIXEL))
+	canvas.draw_rect(edge, tones[2])
+	edge.position.y = block.end.y - ArtTexture.PIXEL
+	canvas.draw_rect(edge, tones[0])
+
+
+## O corredor que sai de um bloco pelo lado side, na fração at dele.
+static func _corridor(block: Rect2, side: Vector2i, at: float) -> Rect2:
+	var place := Rect2(block.position + block.size * at, Vector2.ZERO).grow(CORRIDOR / 2.0)
+	if side.x != 0:
+		place.size.x = GAP.x
+		place.position.x = block.end.x if side.x > 0 else block.position.x - GAP.x
+	else:
+		place.size.y = GAP.y
+		place.position.y = block.end.y if side.y > 0 else block.position.y - GAP.y
+	return Rect2(ArtTexture.pixel(place.position), place.size)
 
 
 ## Trechos abertos da divisa entre a tela e a vizinha do lado side, como a
@@ -114,20 +129,3 @@ static func _measure_openings(map: ChapterMap, screen: Vector2i, side: Vector2i)
 			result.append((run_start + i) / 2.0 / length)
 			run_start = -1
 	return result
-
-
-## Marca escura cruzando a divisa da tela com a vizinha, na fração at do lado.
-static func _draw_link(
-	canvas: CanvasItem, origin: Vector2, cell: Vector2, screen: Vector2i, side: Vector2i, at: float
-) -> void:
-	var corner := origin + Vector2(screen) * cell
-	var rect: Rect2
-	if side.x != 0:
-		var edge_x := corner.x + (cell.x if side.x > 0 else 0.0)
-		var y := floorf(corner.y + at * cell.y - LINK_THICKNESS / 2.0)
-		rect = Rect2(edge_x - LINK_REACH - 1.0, y, 2.0 * LINK_REACH + 1.0, LINK_THICKNESS)
-	else:
-		var edge_y := corner.y + (cell.y if side.y > 0 else 0.0)
-		var x := floorf(corner.x + at * cell.x - LINK_THICKNESS / 2.0)
-		rect = Rect2(x, edge_y - LINK_REACH - 1.0, LINK_THICKNESS, 2.0 * LINK_REACH + 1.0)
-	canvas.draw_rect(rect, LINK_COLOR)
