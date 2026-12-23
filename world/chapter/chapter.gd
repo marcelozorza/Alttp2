@@ -143,6 +143,7 @@ func _ready() -> void:
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
 	_map_view.map = map
+	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])

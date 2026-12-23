@@ -66,8 +66,11 @@ const SHARED := [
 const TILE := 32
 const LOCATIONS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const SLOTS := "123456789abdefghjklnopqrtv"
+## Chão liso: o comum, o alto e o mais alto.
+const PLAIN := ".:^"
+const PITS := MapLegend.HOLE + MapLegend.ABYSS
 ## Casas sem chão: fora do mapa, parede e buracos.
-const UNFIRM := " #" + MapLegend.HOLE + MapLegend.ABYSS
+const UNFIRM := " #" + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const NO_CELL := Vector2i(-1, -1)
 
@@ -109,6 +112,29 @@ func tile(cell: Vector2i) -> String:
 ## Verdadeiro na casa com chão: nem parede, nem buraco, nem fora do mapa.
 func is_firm(cell: Vector2i) -> bool:
 	return not UNFIRM.contains(tile(cell))
+
+
+func is_wall(cell: Vector2i) -> bool:
+	return tile(cell) == "#"
+
+
+func is_plain(cell: Vector2i) -> bool:
+	return PLAIN.contains(tile(cell))
+
+
+func is_pit(cell: Vector2i) -> bool:
+	return PITS.contains(tile(cell))
+
+
+## Verdadeiro dentro de uma sala: chão, buraco ou o que estiver ali.
+func is_inside(cell: Vector2i) -> bool:
+	var character := tile(cell)
+	return character != "#" and character != " "
+
+
+## Verdadeiro na parede que se vê de frente, com a sala ao sul.
+func is_face(cell: Vector2i) -> bool:
+	return is_wall(cell) and is_inside(cell + Vector2i.DOWN)
 
 
 ## Primeira casa com o caractere, ou NO_CELL.

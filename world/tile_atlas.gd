@@ -42,7 +42,17 @@ const LIPS := {
 	Vector2i.DOWN: Vector2i(2, 9),
 	Vector2i.LEFT: Vector2i(3, 9),
 }
-const CARPET := Vector2i(8, 9)
+## A coluna da parede e o topo dela, um em cada quina da casa.
+const PIER := Vector2i(4, 0)
+const POST := Vector2i(5, 0)
+## A peça do centro da sala.
+const EMBLEM := Vector2i(16, 0)
+## Moldura do chão, em quartos de casa: a tira de cima e a de baixo dividem uma
+## linha, as dos lados dividem outra, e cada quina ocupa um quarto.
+const FRAME_ALONG := Vector2i(16, 8)
+const FRAME_DOWN := Vector2i(16, 9)
+const FRAME_INNER := Vector2i(20, 8)
+const FRAME_OUTER := Vector2i(20, 9)
 ## Faces de degrau, quatro casas que se repetem. A dupla tem duas de altura.
 const LEDGE := Vector2i(0, 10)
 const TALL_LEDGE := Vector2i(4, 10)
@@ -55,8 +65,25 @@ static func region(from: Vector2i) -> Rect2:
 
 ## Desenha uma casa do atlas numa casa do mapa.
 static func stamp(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i) -> void:
+	stamp_at(canvas, atlas, from, Vector2(cell) * TILE)
+
+
+## Desenha uma casa do atlas com o canto num ponto qualquer do mundo.
+static func stamp_at(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corner: Vector2) -> void:
+	canvas.draw_texture_rect_region(atlas, Rect2(corner, Vector2(TILE, TILE)), region(from))
+
+
+## Desenha só um quarto da casa. side aponta para a quina dele: (-1, -1) é a de
+## cima e da esquerda.
+static func stamp_quarter(
+	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i, side: Vector2i
+) -> void:
+	var half := Vector2(TILE, TILE) / 2.0
+	var corner := Vector2(side.maxi(0)) * half
 	canvas.draw_texture_rect_region(
-		atlas, Rect2(Vector2(cell) * TILE, Vector2(TILE, TILE)), region(from)
+		atlas,
+		Rect2(Vector2(cell) * TILE + corner, half),
+		Rect2(Vector2(from) * TILE + corner, half)
 	)
 
 
