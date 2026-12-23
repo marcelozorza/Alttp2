@@ -59,7 +59,8 @@ func _check_places(number: int) -> void:
 				mistakes.append("caminho na sala %s" % room)
 		if not ChapterMap.cells_in(habitat.lake).all(map.is_clear):
 			mistakes.append("peixe embaixo de algo na sala %s" % room)
-		if habitat.flock and not map.is_clear(ChapterMap.cell_of(habitat.perch)):
+		var perch := ChapterMap.cell_of(habitat.perch)
+		if habitat.flock and not (area.grow(-1).has_point(perch) and map.is_clear(perch)):
 			mistakes.append("bando fora do piso na sala %s" % room)
 	_expect("dungeon %d: %d de %d salas com bichos" % [number, homes, rooms], homes * 4 >= rooms)
 	_expect("dungeon %d: lugares livres %s" % [number, mistakes], mistakes.is_empty())

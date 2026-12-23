@@ -142,10 +142,12 @@ func _move_in(door: Vector2, yard: Rect2i) -> void:
 			haunts.append(spot)
 
 
+## O bando fica dentro da sala, e não numa passagem.
 func _find_perch() -> void:
-	for cell: Vector2i in RoomDecor.by_lot(ChapterMap.cells_in(_decor.area)):
+	var inside := _decor.area.grow(-1)
+	for cell: Vector2i in RoomDecor.by_lot(ChapterMap.cells_in(inside)):
 		var place := Rect2i(cell, PERCH)
-		if _decor.is_open(place):
+		if inside.encloses(place) and _decor.is_open(place):
 			perch = ChapterMap.pixels_of(place).get_center()
 			flock = FLOCK.x + RoomDecor.chance(cell, SPOT_SALT) % (FLOCK.y - FLOCK.x + 1)
 			return
