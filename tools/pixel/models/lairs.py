@@ -9,7 +9,7 @@ import numpy as np
 from .. import glass, palette
 from ..sdf import Material, Model
 from . import bosses, hound
-from .furniture import HOLLOW, _aged
+from .furniture import HOLLOW, aged, sitting_hound
 from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, STEEL, grain
 
 
@@ -34,7 +34,7 @@ def royal_dais():
     """O trono do Rei de Ferro no alto de três degraus, com o tapete subindo até ele, entre
     duas cortinas."""
     m = Model()
-    stone, edge = _aged("keep_wall", -0.18), Material("gold", shift=-0.18)
+    stone, edge = aged("keep_wall", -0.18), Material("gold", shift=-0.18)
     red, hem = Material("red", shift=-0.30), Material("gold", shift=-0.12)
     for i, (half, front) in enumerate(((104, 30), (88, 20), (72, 10))):
         high = 4.4 * i
@@ -239,7 +239,7 @@ def great_fountain(flow=0.0):
     """A fonte grande do templo: a água cai da boca de um cão enorme, num tanque guardado
     por outros dois. flow, de 0 a 1, é o ponto do laço em que a água está."""
     m = Model()
-    stone, pale = _aged("stone_wall", 0.06), _aged("stone_wall", 0.16, seed=1.4)
+    stone, pale = aged("stone_wall", 0.06), aged("stone_wall", 0.16, seed=1.4)
     dark = Material("stone_wall", shift=-0.20)
     # O arco: fundo escuro, colunas e aduelas.
     m.box((0, 38, -12), (40, 38, 3), dark, round=0.6)
@@ -251,12 +251,12 @@ def great_fountain(flow=0.0):
         a = math.pi * (i + 0.5) / 9
         lift = 0.10 if i % 2 else 0.0
         wide = 7.4 if i != 4 else 8.4
-        m.box((math.cos(a) * 42, 56 + math.sin(a) * 32, -7), (6.2, wide, 5 + (i == 4) * 2.0), _aged("stone_wall", 0.04 + lift, seed=i * 1.3), rot=(0, 0, math.degrees(a)), round=1.0)
+        m.box((math.cos(a) * 42, 56 + math.sin(a) * 32, -7), (6.2, wide, 5 + (i == 4) * 2.0), aged("stone_wall", 0.04 + lift, seed=i * 1.3), rot=(0, 0, math.degrees(a)), round=1.0)
     _spout(m, (0, 54, -4), 1.62, flow)
     _tank(m, 62, flow)
     for side in (-1, 1):
         with m.push((side * 84, 0, 1), scale=0.98):
-            _sitting_hound(m, -side * 14)
+            _guardian(m, -side * 14)
     return m
 
 
@@ -272,7 +272,7 @@ def _running(flow, pitch=0.42):
 
 def _spout(m, at, size, flow):
     """Cabeça de cão de pedra com a água caindo da boca até o tanque."""
-    stone = _aged("stone_wall", 0.14, seed=2.2)
+    stone = aged("stone_wall", 0.14, seed=2.2)
     with m.push(at, scale=size):
         m.ball((0, 0, 0), (11.4, 10.0, 8.0), stone)
         m.ball((0, 3.4, 4.6), (7.6, 3.6, 3.8), stone, blend=2)
@@ -297,7 +297,7 @@ def _spout(m, at, size, flow):
 
 def _tank(m, half, flow):
     """Tanque comprido de pontas redondas, com a água agitada debaixo da queda."""
-    rim, wall = _aged("stone_wall", 0.18, seed=0.7), _mossy(0.02, 1.6, 2.1)
+    rim, wall = aged("stone_wall", 0.18, seed=0.7), _mossy(0.02, 1.6, 2.1)
     back, front, high = -2.0, 24.0, 13.0
     deep, middle = (front - back) / 2, (front + back) / 2
 
@@ -339,34 +339,13 @@ def _mossy(shift, height, seed):
     return Material("stone_wall", shift=shift, paint=paint)
 
 
-def _sitting_hound(m, turn=0.0):
-    """Cão de guarda de pedra num pedestal, com uma orelha em pé e a outra dobrada. turn é
-    para onde ele olha."""
-    stone = _aged("stone_wall", 0.12, "leaf_dry", 0.0, 0.4)
-    base, top = _mossy(-0.02, 1.4, 1.1), _aged("stone_wall", 0.10, seed=0.3)
+def _guardian(m, turn=0.0):
+    """O cão de guarda da fonte no pedestal dele. turn é para onde ele olha."""
+    base, top = _mossy(-0.02, 1.4, 1.1), aged("stone_wall", 0.10, seed=0.3)
     m.box((0, 5.4, 0), (17.0, 5.4, 12.0), base, round=0.9)
     m.box((0, 12.0, 0), (18.4, 1.8, 13.4), top, round=0.8)
     with m.push((0, 13.6, -1.0), (0, turn, 0)):
-        for side in (-1, 1):
-            m.ball((side * 8.2, 7.0, -1.0), (6.6, 7.6, 8.4), stone, blend=2)
-            m.ball((side * 11.4, 2.0, 7.4), (4.2, 2.4, 5.6), stone, blend=1)
-        m.limb((0, 9.0, -2.0), (0, 24.0, 1.4), 9.4, 7.8, stone, blend=4)
-        m.ball((0, 20.0, 4.6), (8.4, 9.6, 6.4), stone, blend=4)
-        for side in (-1, 1):
-            m.limb((side * 5.0, 17.0, 6.8), (side * 4.8, 2.4, 9.2), 3.6, 3.0, stone, blend=1)
-            m.ball((side * 4.8, 2.0, 11.2), (3.8, 2.4, 4.6), stone, blend=1)
-        m.limb((0, 25.0, 1.6), (0, 33.0, 3.0), 7.4, 7.0, stone, blend=3)
-        m.ring((0, 29.6, 2.6), 8.0, 1.7, GOLD, rot=(10, 0, 0))
-        m.ball((0, 25.2, 10.6), 2.6, GOLD)
-        with m.push((0, 40.0, 4.0)):
-            m.ball((0, 0, 0), (11.6, 10.0, 9.8), stone, blend=2)
-            m.ball((0, -3.4, 8.6), (6.2, 5.0, 6.4), stone, blend=3)
-            m.ball((0, -1.4, 14.4), (2.6, 2.0, 1.6), Material("stone_wall", shift=-0.26))
-            m.limb((6.8, 7.4, -1.0), (10.4, 18.6, -2.6), 4.4, 1.8, stone, blend=2)
-            m.limb((-7.0, 7.6, -0.6), (-12.4, 10.2, 1.4), 4.2, 3.6, stone, blend=2)
-            m.limb((-12.4, 10.2, 1.4), (-15.2, 2.4, 4.0), 3.6, 2.4, stone, blend=2)
-            for side in (-1, 1):
-                m.stamp((side * 4.8, 1.8, 8.8), ["kkkk", ".kk."], {"k": palette.RAMPS["stone_wall"][0]}, (side * 0.3, 0, 1), depth=7)
+        sitting_hound(m, aged("stone_wall", 0.12, "leaf_dry", 0.0, 0.4))
 
 
 def _glazed(at, half, tall, figure):
@@ -713,7 +692,7 @@ def winged_moon(turn=0.0):
     m = Model()
     middle, stars = 41.0, 12
     night = Material("blue", shift=-0.26, contrast=0.3)
-    m.cylinder((0, middle, -4), 35, 5, _aged("sky_wall", 0.04, seed=1.2), rot=(90, 0, 0), round=1.2)
+    m.cylinder((0, middle, -4), 35, 5, aged("sky_wall", 0.04, seed=1.2), rot=(90, 0, 0), round=1.2)
     m.ring((0, middle, 1), 32.4, 3.0, GOLD, rot=(90, 0, 0))
     m.cylinder((0, middle, 0), 30.4, 1.4, night, rot=(90, 0, 0), round=0.3)
     m.ring((0, middle, 1.2), 20.0, 1.2, Material("gold", shift=-0.16, gloss=0.4), rot=(90, 0, 0))
@@ -732,7 +711,7 @@ def winged_moon(turn=0.0):
     for side in (-1, 1):
         _stone_wing(m, side, middle)
     # O poleiro, com as marcas das garras.
-    pale = _aged("sky_floor", 0.02, seed=0.8)
+    pale = aged("sky_floor", 0.02, seed=0.8)
     m.box((0, 5.0, 4), (42, 2.4, 9), pale, round=0.9)
     m.box((0, 1.6, 2), (36, 1.6, 7), GOLD, round=0.6)
     for x in (-26, 0, 26):
