@@ -81,6 +81,111 @@ def gothic(width, height, tones, figure):
     return image, inside & ~lead
 
 
+def _capsule(x, y, a, b, ra, rb):
+    """A distância de cada ponto a uma cápsula de a até b, com raio ra numa ponta e rb na
+    outra."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = np.clip(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.hypot(x - a[0] - t * dx, y - a[1] - t * dy) - (ra + (rb - ra) * t)
+
+
+def _hound(x, y):
+    """A cara do cão de pedra vista de frente, com uma orelha em pé e a outra dobrada: a
+    distância de cada ponto a ela e o que nela é chumbo."""
+    skull = _capsule(x, y, (-3.4, 2.6), (3.4, 2.6), 9.6, 9.6)
+    folded = _capsule(x, y, (-5.6, 9.0), (-13.0, 12.6), 4.4, 3.8)
+    away = np.min(
+        [
+            skull,
+            folded,
+            _capsule(x, y, (-1.6, -7.0), (1.6, -7.0), 6.0, 6.0),
+            _capsule(x, y, (5.6, 8.0), (10.6, 21.0), 4.8, 1.0),
+            _capsule(x, y, (-13.0, 12.6), (-16.2, 2.6), 3.6, 2.0),
+        ],
+        axis=0,
+    )
+    side = np.abs(x)
+    lines = np.hypot(side - 5.0, (y - 3.0) / 1.2) < 1.6
+    lines |= (x / 3.2) ** 2 + ((y + 4.4) / 2.0) ** 2 < 1
+    lines |= (side < 0.7) & (y < -5) & (y > -9)
+    lines |= (np.abs(np.hypot(side - 2.6, y + 8.4) - 2.6) < 0.6) & (y < -8.4)
+    lines |= (np.abs(folded) < 0.6) & (skull < 0) & (x < -4) & (y > 6.4)
+    return away, lines
+
+
+def _print(x, y):
+    """A pata, maior, no mesmo formato."""
+    out = np.minimum(np.hypot(x / 1.3, y + 1.8) - 3.4, 99.0)
+    for dx, dy in ((-5.6, 1.6), (-2.1, 5.0), (2.1, 5.0), (5.6, 1.6)):
+        out = np.minimum(out, np.hypot(x - dx, y - dy) - 1.7)
+    return out, np.zeros(np.shape(x), bool)
+
+
+# Os três vitrais da sala da estátua, na parede: o meio, o peitoril, a meia largura, o alto
+# e a figura. O segundo se repete do outro lado.
+TRIPTYCH = ((0, 33, 25, 94, _hound), (56, 26, 15, 80, _print))
+
+
+def narrow(up):
+    """O quanto o arco em ponta estreita, de up 0, onde ele começa, a 1, na ponta."""
+    return np.sqrt(np.maximum(0.0, 1.0 - np.clip(up, 0, 1) ** 1.7))
+
+
+def lancet(x, y, half, tall, figure):
+    """Vitral de pé com a figura numa roda de ouro e losangos em volta, com o centro na
+    origem e y para cima. half e tall são meia largura e meia altura. Devolve a rampa e o
+    tom de cada ponto, e o que é chumbo."""
+    ramps, tone = {}, np.zeros(np.shape(x))
+
+    def lay(mask, ramp, step):
+        for other in ramps:
+            ramps[other] = ramps[other] & ~mask
+        ramps[ramp] = ramps.get(ramp, False) | mask
+        tone[mask] = step
+
+    checker = (np.floor((x + y) / 9) + np.floor((x - y) / 9)) % 2 == 0
+    lay(np.ones(np.shape(x), bool), "purple", 3)
+    lay(checker, "magenta", 2)
+    lay(checker & (np.floor(y / 9) % 3 == 0), "teal", 2)
+    middle, wide = tall * 0.12, half * 0.92
+    r, turn = np.hypot(x, y - middle), np.arctan2(y - middle, x) / math.tau * 12
+    lay(r < wide, "blue", 2)
+    lay((r < wide) & (np.floor(turn) % 2 == 0), "blue", 3)
+    lay((r < wide) & (r > wide - 3.4), "gold", 3)
+    lead = np.where(r < wide, np.abs(turn - np.round(turn)) * r < 1.6, ((x + y) % 9 < 1.0) | ((x - y) % 9 < 1.0))
+    lead &= ~((r < wide) & (r > wide - 3.4))
+    lead |= (np.abs(r - wide) < 0.7) | (np.abs(r - wide + 3.6) < 0.6)
+    away, lines = figure(x, y - middle)
+    lead = lead & (away > 0) | (np.abs(away - 0.7) < 0.7) | lines
+    lay(away <= 0, "frost", 5)
+    lay((away <= 0) & (away > -4.4) & (x + y * 0.3 < 0), "frost", 4)
+    # A luz do dia vem do alto.
+    tone += np.where(y > tall * 0.35, 0.6, np.where(y < -tall * 0.45, -0.4, 0.0))
+    lay(lead, "castle_wall", 0)
+    return ramps, tone, lead
+
+
+def triptych_light(size):
+    """A luz dos três vitrais da sala da estátua, no piso."""
+    width = 2 * max(at + half for at, _low, half, *_rest in TRIPTYCH)
+    base, crest = min(low for _at, low, *_rest in TRIPTYCH), max(one[3] for one in TRIPTYCH)
+    x, y = fx.grid(width, crest - base)
+    x, y = x - width / 2, crest - y
+    image, clear = fx.blank(width, crest - base), np.zeros(x.shape, bool)
+    for side in (-1, 0, 1):
+        at, low, half, top, figure = TRIPTYCH[abs(side)]
+        u, v, tall = x - side * at, y - (low + top) / 2, (top - low) / 2
+        spring = top - half * 1.05
+        inside = (y > low) & (y < top) & (np.abs(u) < half * narrow((y - spring) / (top - spring)))
+        ramps, tone, lead = lancet(u, v, half, tall, figure)
+        for ramp, mask in ramps.items():
+            mask = mask & inside
+            image[mask, :3] = np.array(palette.ramp(ramp), np.uint8)[np.clip(tone[mask], 0, 5).astype(int)]
+            image[mask, 3] = 255
+        clear |= inside & ~lead
+    return cast(image, clear, size, spread=1.35, alpha=104)
+
+
 def round_pane(size, ramp, tone, bar=3):
     """Vidro redondo com uma cruz no meio."""
     x, y = fx.grid(size, size)

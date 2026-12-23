@@ -471,32 +471,6 @@ def weapon_rack():
     return m
 
 
-def throne():
-    """Trono do castelo final: encosto alto, almofada vermelha e a coroa."""
-    m = Model()
-    stone = _aged("keep_wall", 0.0)
-    m.box((0, 2.4, 2), (31, 2.4, 17), stone, round=0.8)
-    m.box((0, 6.6, 1), (26, 2.0, 14), stone, round=0.8)
-    m.push((0, 8.6, 0))
-    gold, dark = GOLD, Material("gold", shift=-0.22, gloss=0.3)
-    m.box((0, 30, -8), (19, 30, 2.6), dark, round=1.6)
-    m.box((0, 34, -5.4), (14.6, 21, 1.6), Material("red", shift=-0.10, paint=_quilt), round=1.4)
-    for side in (-1, 1):
-        m.limb((side * 19.6, 0, -7), (side * 19.6, 60, -7), 2.8, 2.6, gold)
-        m.ball((side * 19.6, 63.6, -7), 4.0, gold)
-        m.box((side * 18.4, 19.4, 2), (3.0, 1.9, 11), gold, round=1.0)
-        m.limb((side * 18.4, 0, 11), (side * 18.4, 19, 11), 2.4, 2.4, gold)
-        m.ball((side * 18.4, 20.4, 13), 3.4, gold)
-    m.box((0, 7.4, 2), (17, 5.4, 10.6), dark, round=1.0)
-    m.box((0, 13.8, 2.4), (16, 2.6, 10.6), Material("red", shift=0.04), round=2.2)
-    m.box((0, 62.4, -7), (13, 2.2, 2.4), gold, round=0.8)
-    for x, tall in ((-11, 7), (-5.6, 10), (0, 13), (5.6, 10), (11, 7)):
-        m.limb((x, 63, -7), (x, 63 + tall, -7), 2.4, 0.8, gold)
-        m.ball((x, 64 + tall, -7), 1.7, Material("red", gloss=0.9, shift=0.12))
-    m.pop()
-    return m
-
-
 def _quilt(local, _model, _part):
     """Estofado em losangos, com um botão de ouro em cada cruzamento."""
     a, b = (local[:, 0] + local[:, 1]) / 7.4, (local[:, 0] - local[:, 1]) / 7.4

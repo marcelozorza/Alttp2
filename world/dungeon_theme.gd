@@ -79,11 +79,16 @@ var floor_props: Array[Texture2D] = []
 var track: Texture2D
 ## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
 ## fica sempre nas colunas mais perto do meio, as que se sorteiam pelas demais e
-## quantos pares delas cabem numa tela. O trono fica na sala do chefe.
+## quantos pares delas cabem numa tela.
 var guard: Texture2D
 var furniture: Array[Texture2D] = []
 var pairs := 2
-var throne: Texture2D
+## O que só a sala do chefe tem: a peça no meio da parede do fundo e a do chão, no
+## lugar da do centro das outras salas. Com lair_hangs, a da parede fica presa nela,
+## por cima do abismo.
+var lair: Texture2D
+var arena: Texture2D
+var lair_hangs := false
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
 var wall_detail_chance := 9
@@ -135,6 +140,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/bookcase.res"))
 			theme._stand(load("res://art/armchair.res"))
 			theme._stand(load("res://art/clock.res"), load("res://art/clock_loop.res"))
+			theme._host_boss(
+				load("res://art/lair_castle.res"),
+				load("res://art/arena_castle.res"),
+				null,
+				load("res://art/lair_castle_light.res")
+			)
 			theme._lay_rug()
 			theme.first_emblem = 1
 			theme.shine = 0.24
@@ -145,6 +156,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/snow_hound.res"))
 			theme._stand(load("res://art/fish_rack.res"))
 			theme._stand(load("res://art/sled.res"))
+			theme._host_boss(load("res://art/lair_ice.res"), load("res://art/arena_ice.res"))
 			theme.wall_detail_chance = 34
 			theme.soil = &"frost"
 			theme.ambient = Color(0.74, 0.81, 0.92)
@@ -158,6 +170,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
 			theme.water = Water.MOSSY
+			theme._host_boss(load("res://art/lair_moss.res"), load("res://art/arena_moss.res"))
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
 			theme.first_emblem = 1
@@ -173,6 +186,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/dog_house_teal.res"))
 			theme._stand(load("res://art/kibble.res"))
 			theme._dig("res://art/pit_bones.res", Vector2.ZERO)
+			theme._host_boss(load("res://art/lair_kennel.res"), load("res://art/arena_kennel.res"))
 			theme.ambient = Color(0.74, 0.66, 0.70)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -184,6 +198,11 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
+			theme._host_boss(
+				load("res://art/lair_windmill.res"),
+				load("res://art/arena_windmill.res"),
+				load("res://art/lair_windmill_loop.res")
+			)
 			theme.ambient = Color(0.77, 0.70, 0.66)
 		"sky":
 			theme._open_window(
@@ -196,6 +215,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.guard = load("res://art/sky_column.res")
 			theme._stand(load("res://art/armillary.res"))
 			theme._stand(load("res://art/telescope.res"))
+			theme._host_over_pit(
+				load("res://art/lair_sky.res"), load("res://art/lair_sky_loop.res")
+			)
 			theme.shine = 0.26
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
@@ -214,6 +236,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/tool_rack.res"))
 			theme._stand(load("res://art/winch.res"))
 			theme._stand(load("res://art/ore_cart.res"))
+			theme._host_over_pit(
+				load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res")
+			)
 			theme.pairs = 1
 			theme.water = Water.CLEAR
 			theme.soil = &"mine"
@@ -229,7 +254,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.guard = load("res://art/keep_armor.res")
 			theme._stand(load("res://art/weapon_rack.res"))
 			theme._stand(load("res://art/war_drum.res"))
-			theme.throne = load("res://art/throne.res")
+			theme._host_boss(load("res://art/lair_keep.res"), load("res://art/arena_keep.res"))
 			theme._lay_rug()
 			theme.shine = 0.24
 			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
@@ -241,6 +266,11 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.floor_props = [BONES, preload("res://art/rubble.res")]
 			theme._stand(load("res://art/stone_hound.res"))
 			theme._stand(load("res://art/fountain.res"), load("res://art/fountain_loop.res"))
+			theme._host_boss(
+				load("res://art/lair_stone.res"),
+				load("res://art/arena_stone.res"),
+				load("res://art/lair_stone_loop.res")
+			)
 			theme.pairs = 1
 			theme.water = Water.CLEAR
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
@@ -274,6 +304,23 @@ func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	furniture.append(piece)
 	if loop:
 		loops[piece] = loop
+
+
+func _host_boss(
+	piece: Texture2D, bottom: Texture2D, loop: SpriteSheet = null, light: Texture2D = null
+) -> void:
+	lair = piece
+	arena = bottom
+	if light:
+		window_lights[piece] = light
+	if loop:
+		loops[piece] = loop
+
+
+## A peça presa na parede, das salas em que ela dá para o abismo.
+func _host_over_pit(piece: Texture2D, loop: SpriteSheet) -> void:
+	_host_boss(piece, null, loop)
+	lair_hangs = true
 
 
 ## O que há no fundo dos buracos, com a névoa por cima.

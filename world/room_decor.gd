@@ -26,11 +26,17 @@ const CAP_HEIGHT := 8.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
 const LIGHT_GAP := 6.0
 ## Distância mínima das peças grandes ao meio da tela e o pé delas a partir do
-## da parede, em casas. Rente à parede, ninguém passa por trás. O trono, que é
-## mais alto, fica mais à frente.
+## da parede, em casas. Rente à parede, ninguém passa por trás. A da sala do
+## chefe, que é mais alta, fica mais à frente, ou meia casa abaixo da parede, se
+## presa nela.
 const MIDDLE_GAP := 2.0
 const STAND := 0.4
-const THRONE_STAND := 0.95
+const LAIR_STAND := 0.95
+const LAIR_HANG := 0.5
+## Altura do rodapé que corre pelo piso ao pé das paredes e a folga da peça do centro, em
+## casas.
+const SKIRT := 0.4
+const EMBLEM_GAP := 0.5
 ## Quanto do desenho delas fica abaixo do pé (tools/pixel/sprites/furniture.py)
 ## e a folga mínima até o que está pendurado do lado, em pixels do mundo.
 const BELOW := 8.0
@@ -69,11 +75,12 @@ var furniture: Array[Array] = []
 var strewn: Array[Array] = []
 ## A luz das janelas e do sol no piso: [desenho, canto].
 var glows: Array[Array] = []
+## O lugar da peça da sala do chefe, em pixels do mundo. O que ficaria atrás dela não entra.
+var lair_place := Rect2()
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
-## As peças do centro: [qual das do tema, lugar em casas]. O canto pode cair no
-## meio de uma casa.
-var emblems: Array[Array] = []
+## As peças rentes ao chão, no centro.
+var emblems: Array[Emblem] = []
 ## Os trilhos da mina: [pedaço da folha, canto].
 var tracks: Array[Array] = []
 ## As colunas soltas no meio da sala, em casas.
@@ -88,12 +95,28 @@ var _hung: Array[Rect2] = []
 var _taken := {}
 
 
+## Uma peça do centro: o desenho, o pedaço dele, em pixels do mundo, e o lugar, em
+## casas. O canto pode cair no meio de uma casa.
+class Emblem:
+	var texture: Texture2D
+	var piece: Rect2
+	var place: Rect2
+	var is_rug := false
+
+
 func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	_map = map
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
-	_place_emblems()
+	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
+	if hosts and look.arena:
+		_lay_arena()
+	if not emblems:
+		_place_emblems()
+	if hosts:
+		_host_boss()
+	_shine_on_emblem()
 	if look.track:
 		var line := MineTrack.new(map, area, _has_emblem)
 		tracks = line.pieces
@@ -213,6 +236,8 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 	var room := tile - CAP_HEIGHT - size.y
 	var top := CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
 	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + top))
+	if lair_place.intersects(Rect2(corner, size)):
+		return
 	if texture != look.sconce:
 		hangings.append([texture, corner])
 		_hung.append(Rect2(corner, size))
@@ -245,7 +270,9 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 
 ## Põe uma coluna com o meio em x, medido em casas.
 func _add_pier(x: float, y: int) -> void:
-	piers.append(ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE))
+	var corner := ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE)
+	if not lair_place.has_point(corner + TileAtlas.TILE * Vector2(0.5, 0.5)):
+		piers.append(corner)
 
 
 ## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura.
@@ -259,21 +286,17 @@ func _is_open(place: Rect2i) -> bool:
 	return true
 
 
-## Qual peça do centro cobre esta casa, ou -1.
-func emblem_at(cell: Vector2i) -> int:
-	for one: Array in emblems:
-		if (one[1] as Rect2).intersects(Rect2(cell, Vector2.ONE)):
-			return one[0]
-	return -1
-
-
 func _has_emblem(cell: Vector2i) -> bool:
-	return emblem_at(cell) >= 0
+	return emblems.any(_covers.bind(cell))
+
+
+static func _covers(one: Emblem, cell: Vector2i) -> bool:
+	return one.place.intersects(Rect2(cell, Vector2.ONE))
 
 
 ## Verdadeiro na casa coberta pelo tapete, que não reflete.
 func has_rug(cell: Vector2i) -> bool:
-	return look.rug and emblem_at(cell) == 0
+	return emblems.any(func(one: Emblem) -> bool: return one.is_rug and _covers(one, cell))
 
 
 ## De que é o chão num ponto da sala, para as pegadas. pools é a imagem da folha das
@@ -291,27 +314,101 @@ func soil_at(point: Vector2, pools: Image) -> StringName:
 	return PawPrints.HARD if _taken.has(cell) or _has_emblem(cell) else look.soil
 
 
-## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe,
-## tenta a outra.
+## A peça do chão da sala do chefe, entre o pé da que está na parede do fundo e o da
+## parede do sul.
+func _lay_arena() -> void:
+	var middle := area.position.x + area.size.x / 2.0
+	var north := area.position.y + 1.0 + LAIR_STAND
+	var south := area.end.y - 1.0 - SKIRT
+	var size := look.arena.get_size() / TileAtlas.TILE
+	var one := Emblem.new()
+	one.texture = look.arena
+	one.piece = Rect2(Vector2.ZERO, look.arena.get_size())
+	one.place = Rect2(Vector2(middle, (north + south) / 2.0) - size / 2.0, size)
+	one.is_rug = look.rug
+	if _is_open(_cells_under(one.place)):
+		emblems.append(one)
+
+
+## A sala do chefe leva a peça grande dele na parede do fundo, na direção da do chão: de
+## pé ou, onde a parede dá para o abismo, presa nela. A que não couber fica de fora.
+func _host_boss() -> void:
+	var y := area.position.y
+	var middle := area.position.x + area.size.x / 2.0
+	if emblems:
+		middle = emblems[0].place.get_center().x
+	if look.lair_hangs:
+		if _map.is_pit(Vector2i(floori(middle), y + 1)):
+			lair_place = _place_of(look.lair, middle, y, LAIR_HANG)
+			hangings.append([look.lair, lair_place.position])
+	elif _fits(look.lair, middle, y, LAIR_STAND):
+		_stand(look.lair, middle, y, LAIR_STAND)
+		lair_place = _place_of(look.lair, middle, y, LAIR_STAND)
+		_cast_light(look.lair, middle, y + 2)
+	if lair_place.has_area():
+		_hung.append(lair_place)
+
+
+## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe no meio, tenta a
+## outra, e se é por uma parede ou um buraco encostado nela, as duas tentam o meio do maior
+## piso livre e do igual a ele do outro lado. Nas ilhas da torre, cada uma leva a dela, e a
+## da mina não sai de onde os trilhos se cruzam.
 func _place_emblems() -> void:
 	var screen := area.position / ChapterRooms.ROOM_TILES
 	var turn := screen.x + screen.y + look.first_emblem
-	for open_floor: Rect2i in _open_floors() if look.loose_emblems else [area]:
-		for i: int in look.emblems.size():
-			var kind := (turn + i) % look.emblems.size()
-			var margin := open_floor.size - look.emblems[kind]
-			if not _is_open(Rect2i(open_floor.position + margin / 2, look.emblems[kind])):
-				continue
-			var corner := Vector2(open_floor.position) + Vector2(margin) / 2.0
-			emblems.append([kind, Rect2(corner, look.emblems[kind])])
-			turn = kind + 1
-			break
+	if look.loose_emblems:
+		for open_floor: Rect2i in _open_floors():
+			turn = _place_emblem(open_floor, turn, 0.0) + 1
+	elif look.track:
+		_place_emblem(area, turn, 0.0)
+	elif _place_emblem(area, turn, EMBLEM_GAP) < 0 and _emblem_for(area, turn, 0.0) >= 0:
+		for open_floor: Rect2i in _open_floors():
+			_place_emblem(open_floor, turn, EMBLEM_GAP)
+
+
+## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1.
+func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
+	var kind := _emblem_for(open_floor, turn, gap)
+	if kind >= 0:
+		var one := Emblem.new()
+		one.texture = look.atlas
+		one.piece = ChapterMap.pixels_of(Rect2i(TileAtlas.EMBLEMS[kind], look.emblems[kind]))
+		one.place = _middle_of(open_floor, look.emblems[kind])
+		one.is_rug = look.rug and kind == 0
+		emblems.append(one)
+	return kind
+
+
+## A primeira peça, a partir da vez, que cabe no meio de um piso com gap casas de folga até
+## o que não é piso, ou -1.
+func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
+	for i: int in look.emblems.size():
+		var kind := (turn + i) % look.emblems.size()
+		var place := _middle_of(open_floor, look.emblems[kind])
+		var around := ChapterMap.cells_in(_cells_under(place.grow(gap)))
+		if _is_open(_cells_under(place)) and around.all(_map.is_firm):
+			return kind
+	return -1
+
+
+static func _middle_of(open_floor: Rect2i, size: Vector2i) -> Rect2:
+	return Rect2(Vector2(open_floor.position) + Vector2(open_floor.size - size) / 2.0, size)
+
+
+## As casas em que um lugar encosta, que pode começar no meio de uma.
+static func _cells_under(place: Rect2) -> Rect2i:
+	var from := Vector2i(place.position.floor())
+	return Rect2i(from, Vector2i(place.end.ceil()) - from)
+
+
+## O sol que entra pelo teto bate na peça do centro.
+func _shine_on_emblem() -> void:
 	if emblems and look.sun_pool:
-		var middle := (emblems[0][1] as Rect2).get_center() * TileAtlas.TILE
+		var middle := emblems[0].place.get_center() * TileAtlas.TILE
 		glows.append([look.sun_pool, ArtTexture.snap(middle - look.sun_pool.get_size() / 2.0)])
 
 
-## O maior pedaço de piso livre em que cabe uma peça, e o igual a ele do outro
+## O maior pedaço de piso livre em que cabe a menor das peças, e o igual a ele do outro
 ## lado da sala, se houver.
 func _open_floors() -> Array[Rect2i]:
 	var widest := Rect2i()
@@ -319,7 +416,7 @@ func _open_floors() -> Array[Rect2i]:
 		# Dali até o fim da sala, já não cabe um maior.
 		if Rect2i(corner, area.end - corner).get_area() <= widest.get_area():
 			continue
-		var place := Rect2i(corner, look.emblems[0])
+		var place := Rect2i(corner, look.emblems.back())
 		if not _is_open(place):
 			continue
 		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
@@ -337,10 +434,8 @@ func _open_floors() -> Array[Rect2i]:
 
 
 ## Peças grandes à frente das colunas das paredes: estantes, estátuas,
-## máquinas. O trono só existe na sala do chefe.
+## máquinas.
 func _furnish() -> void:
-	if look.throne and ChapterMap.cells_in(area).any(_holds_boss):
-		_stand(look.throne, area.position.x + area.size.x / 2.0, area.position.y, THRONE_STAND)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish_screen(screen)
 
@@ -393,7 +488,7 @@ func _stand_pair(piece: Texture2D, middle: float, place: Vector2) -> bool:
 	var stands := false
 	for side: float in [-1.0, 1.0]:
 		var x := _amid(middle + side * place.x, int(place.y))
-		if _fits(piece, x, int(place.y)):
+		if _fits(piece, x, int(place.y), STAND):
 			_stand(piece, x, int(place.y), STAND)
 			stands = true
 	return stands
@@ -430,8 +525,8 @@ func _reaches(screen: Rect2i, y: int) -> Array[float]:
 
 ## Verdadeiro onde a peça cabe sem tapar passagem, tocha, janela nem nada do
 ## jogo.
-func _fits(piece: Texture2D, x: float, y: int) -> bool:
-	var place := _place_of(piece, x, y, STAND).grow_individual(AIR, 0.0, AIR, 0.0)
+func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
+	var place := _place_of(piece, x, y, foot).grow_individual(AIR, 0.0, AIR, 0.0)
 	var from := ChapterMap.cell_of(place.position).x
 	var wall := Rect2i(from, y, ChapterMap.cell_of(place.end).x - from + 1, 1)
 	for cell: Vector2i in ChapterMap.cells_in(wall):

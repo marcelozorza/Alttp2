@@ -253,6 +253,23 @@ BELLY = stripes("tan", 1.2, 0.55, 0.13, 0.22, contrast=0.7)
 TONGUE = Material("red", shift=0.1)
 
 
+def _hood_marks(local, _model, _part):
+    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. Por fora, os
+    óculos da naja."""
+    x, y, z = local.T
+    wide = np.abs(x)
+    chest = (z > 0) & (wide < 8.4 - 0.045 * (y - 1.0) ** 2) & (y < 0.05 * wide**1.5 - 0.8)
+    ring = np.hypot(wide - 6.6, y - 1.0)
+    bridge = (np.abs(np.hypot(x, y - 0.6) - 6.4) < 0.9) & (y < -1.6)
+    glasses = (z < 0) & (((ring > 1.9) & (ring < 3.7)) | bridge)
+    scales = 0.44 - 0.17 * (np.sin(y * 1.2 + 0.8) > 0.4)
+    back = np.where(glasses, 0.62, np.where((z < 0) & (ring < 1.9), -0.22, 0.0))
+    return {"tan": chest | glasses}, np.where(chest, scales, back).astype(np.float32)
+
+
+HOOD = Material("green", shift=-0.19, contrast=0.72, paint=_hood_marks)
+
+
 def _tube(m, points, radii, material, blend=2.0):
     for a, b, ra, rb in zip(points, points[1:], radii, radii[1:]):
         m.limb(a, b, ra, rb, material, blend=blend)
@@ -289,20 +306,20 @@ def snake(clip, t):
     top = neck[-1]
     tilt = -12 + ahead * 1.7
     # Capelo aberto atrás da cabeça, com o peito claro na frente.
-    m.ball((sway * 0.8, 26.0 * rear, -0.6 + ahead * 0.7), (6.0 + 6.0 * hood, 9.8, 3.2), SNAKE_PLAIN, rot=(tilt, 0, 0), blend=3)
-    m.ball((sway * 0.7, 22.6 * rear, 2.4 + ahead * 0.62), (4.0 + hood * 1.6, 10.6, 2.7), BELLY, rot=(tilt, 0, 0))
-    m.ball((sway * 0.2, 10.6, 2.2), (4.4, 7.4, 3.4), BELLY)
+    m.ball((sway * 0.8, 22.4 * rear, 2.0 + ahead * 0.7), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
+    m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
-        m.ball((0, 2.4, 0.6), (7.8, 5.6, 7.2), SNAKE_PLAIN)
-        m.ball((0, 1.0, 7.2), (5.6, 3.7, 5.6), SNAKE_PLAIN, blend=3)
+        m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
+        m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
+        m.ball((0, 3.6, 4.6), (6.6, 3.4, 4.2), SNAKE_PLAIN, blend=2)
         for side in (-1, 1):
-            m.limb((side * 2.4, 6.4, 5.6), (side * 7.2, 5.6, 1.0), 1.6, 1.0, SNAKE_PLAIN, blend=1)
+            m.limb((side * 2.4, 5.8, 5.8), (side * 7.2, 5.0, 1.6), 1.5, 1.0, SNAKE_PLAIN, blend=1)
         if mouth:
             m.ball((0, -2.8 - mouth * 0.5, 7.2), (4.9, 1.4 + mouth * 0.9, 5.4), MOUTH)
             m.ball((0, -4.2 - mouth * 1.2, 6.2), (4.7, 1.7, 5.4), BELLY)
             for side in (-1, 1):
                 m.limb((side * 2.9, -1.6, 11.0), (side * 2.7, -5.6, 11.0), 1.1, 0.4, FANG)
-        if mouth > 2 or (not mouth and t < 0.5):
+        if mouth > 2 or (not mouth and t < 0.35):
             low = -mouth * 1.4
             m.limb((0, -1.4 + low, 11.0), (0, -2.6 + low, 16.4), 0.9, 0.8, TONGUE)
             for side in (-1, 1):
@@ -376,8 +393,8 @@ def bat(clip, t):
 
 # ------------------------------------------------------------------ macaco
 
-MONKEY = fur("brown", -0.04, 0.06)
-MONKEY_SKIN = Material("tan", shift=0.0)
+MONKEY = fur("brown", -0.15, 0.06)
+MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = Material("brown", shift=0.04)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
@@ -424,7 +441,7 @@ def monkey(clip, t):
     wave = math.sin(t * TAU)
     m = figure(1.18)
     drop, lean, stride, mood, mouth, ball = 0.0, 4.0, 0.0, "grumpy", 0.0, False
-    left, right = (-12.6, 8.0 + wave * 0.6, 4.6), (12.6, 8.0 + wave * 0.6, 4.6)
+    left, right = (-12.8, 10.4 + wave * 0.6, 6.6), (12.8, 10.4 + wave * 0.6, 6.6)
     if clip == "throw_windup":
         lean, ball, drop = -10.0, True, 1.5
         left, right = (-6.4, 37.0 + wave, -1.0), (6.4, 37.0 + wave, -1.0)

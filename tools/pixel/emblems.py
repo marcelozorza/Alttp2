@@ -120,55 +120,71 @@ def seal(spec):
     return c.image
 
 
-def _weave(c, seed):
-    """Trama do tapete: o tom de base com fios um tom abaixo e trechos gastos."""
-    index = np.full(c.shape, 2)
-    x, y = c.x.astype(int), c.y.astype(int)
-    index[((x + y) % 6 == 0) & (y % 2 == 0)] = 1
+def _weave(c, seed, field):
+    """A malha do tapete: fios um tom abaixo do de base e losangos com um nó no meio, que
+    somem nos trechos gastos de tanto pisar."""
+    x, y = np.ceil(c.x).astype(int), np.ceil(c.y).astype(int)
+    threads = ((x + y) % 6 == 0) & (y % 2 == 0)
+    u, v = np.abs((c.x + 12) % 24 - 11.5), np.abs((c.y + 12) % 24 - 11.5)
     worn = c.noise(44, seed, 2)
-    index[(worn > np.quantile(worn, 0.80)) & (x % 4 == 0) & (y % 4 == 0)] = 3
+    kept = worn < np.quantile(worn, 0.80)
+    index = np.full(c.shape, field)
+    index[(threads | (u + v == 11)) & kept] = field - 1
+    index[(u + v < 2) & kept] = field + 1
     return index
 
 
-def rug(ramp, emblem, seed, bar=1):
-    """Tapete de sala nobre: barra com losangos entre dois filetes de ouro,
-    malha fina e um medalhão no meio. As franjas ficam nos lados curtos."""
-    c = Canvas(WIDE)
+def carpet(c, ramp, seed, bar=1, field=2, fringes=("left", "right")):
+    """Tapete de sala nobre: malha fina com losangos e a barra entre dois filetes de
+    ouro. field é o tom da malha, e fringes, os lados que levam franja. Devolve a
+    distância de cada ponto à beira do pano e o brilho do ouro."""
     h, w = c.shape
-    away = np.minimum(h / 2 - 0.5 - np.abs(c.y), w / 2 - 0.5 - 6 - np.abs(c.x)).round()
-    field = away >= 0
-    index = _weave(c, seed)
-    u, v = np.abs((c.x + 12) % 24 - 11.5), np.abs((c.y + 12) % 24 - 11.5)
-    index[(u + v > 10) & (u + v < 12)] = 1
-    index[u + v < 2] = 3
-    c.fill(field, index, ramp)
-    # Barra.
-    c.fill(field & (away < 20), bar, ramp)
-    along = np.where(h / 2 - np.abs(c.y) < w / 2 - 6 - np.abs(c.x), c.x, c.y)
-    lozenge = np.abs((along + 8) % 16 - 7.5) + np.abs(away - 11.5)
-    c.fill(field & (lozenge < 6), bar + 1, ramp)
-    c.fill(field & (lozenge < 3), bar + 2, ramp)
+    sides = {"left": c.x + w / 2, "right": w / 2 - c.x, "top": c.y + h / 2, "bottom": h / 2 - c.y}
+    sides = {name: far - 0.5 - 6 * (name in fringes) for name, far in sides.items()}
+    away = np.min(list(sides.values()), axis=0).round()
+    cloth = away >= 0
+    c.fill(cloth, _weave(c, seed, field), ramp)
+    c.fill(cloth & (away < 20), bar, ramp)
+    level = np.minimum(sides["top"], sides["bottom"]) < np.minimum(sides["left"], sides["right"])
+    lozenge = np.abs((np.where(level, c.x, c.y) + 8) % 16 - 7.5) + np.abs(away - 11.5)
+    c.fill(cloth & (lozenge < 6), bar + 1, ramp)
+    c.fill(cloth & (lozenge < 3), bar + 2, ramp)
     shine = np.where((c.x + c.y) % 60 < 7, 4, 3)
-    # Medalhão.
+    for low in (3, 18):
+        c.fill((away >= low) & (away < low + 2), shine, "gold")
+    c.fill((away >= 0) & (away < 1), 0, ramp)
+    # Os fios da franja saem de dois em dois.
+    for name in fringes:
+        across = c.y if name in ("left", "right") else c.x
+        long = (h if name in ("left", "right") else w) / 2 - 2
+        threads = (sides[name] < 0) & (sides[name] > -6) & (np.abs(across) < long) & (across.astype(int) % 4 < 2)
+        c.fill(threads, np.where(sides[name] > -4, 3, 2), "gold")
+    return away, shine
+
+
+def medallion(c, ramp, emblem, shine):
+    """O oval do meio do tapete, com o emblema da casa em ouro."""
     oval = np.hypot(c.x / 1.25, c.y)
     c.fill(oval < 50, 1, ramp)
     ring = (oval >= 47) & (oval < 50) | (oval >= 41) & (oval < 42.4)
-    petals = np.abs(np.hypot(c.x / 1.25, c.y) - 44.5) < 1.2
+    petals = np.abs(oval - 44.5) < 1.2
     c.fill(petals & (np.sin(np.arctan2(c.y, c.x / 1.25) * 24) > 0.2), 3, ramp)
     mark = emblem(c.x, c.y, 27)
     c.fill(np.roll(mark, (2, 1), (0, 1)), 0, ramp)
     c.fill(ring, shine, "gold")
     c.fill(mark, np.where(np.roll(mark, (2, 2), (0, 1)), 3, 4) - (c.y > 12), "gold")
-    for low in (3, 18):
-        c.fill((away >= low) & (away < low + 2), shine, "gold")
-    # Quinas do campo.
+
+
+def rug(ramp, emblem, seed, bar=1):
+    """O tapete do centro das salas dos castelos, com um medalhão no meio e um leque em
+    cada quina."""
+    c = Canvas(WIDE)
+    h, w = c.shape
+    away, shine = carpet(c, ramp, seed, bar)
+    medallion(c, ramp, emblem, shine)
     corner = np.hypot(np.abs(c.x) - (w / 2 - 26), np.abs(c.y) - (h / 2 - 20))
     c.fill((away >= 20) & (corner < 22) & (corner >= 20), shine - 1, "gold")
     c.fill((away >= 20) & (corner < 16), 1, ramp)
-    # Beira escura e franja.
-    c.fill((away >= 0) & (away < 1), 0, ramp)
-    fringe = (away < 0) & (np.abs(c.y) < h / 2 - 2) & (c.y.astype(int) % 4 < 2)
-    c.fill(fringe & (away > -6), np.where(away > -4, 3, 2), "gold")
     return c.image
 
 
@@ -198,7 +214,7 @@ def frost_seal(spec):
     return c.image
 
 
-def _stones(c, seed, cells, share):
+def stones(c, seed, cells, share):
     """Pedrinhas de mosaico, com cells dizendo em qual cai cada ponto. Devolve a função que
     dá a cada uma o valor médio dela, porque cada pedrinha tem uma cor só, a que dá volume a
     um tom e o quanto cada uma está solta: acima de 0, a parte share que mais se soltou."""
@@ -225,7 +241,7 @@ def mosaic(spec):
     ring = (c.r / 7).astype(int)
     count = np.maximum(6, ring * 6)
     piece = ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
-    middle, tone, loose = _stones(c, seed, ring * 200 + piece, 0.28)
+    middle, tone, loose = stones(c, seed, ring * 200 + piece, 0.28)
     far = middle(c.r)
     petal = middle(np.abs(np.cos(c.a * 3)))
     reach = 24 + 44 * petal
@@ -467,7 +483,7 @@ def cat_mosaic(spec):
     ring = (c.r / 7).astype(int)
     count = np.maximum(6, ring * 6)
     wedge = 20000 + ring * 200 + ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
-    middle, tone, loose = _stones(c, seed, np.where(c.r < 63, square, wedge), 0.20)
+    middle, tone, loose = stones(c, seed, np.where(c.r < 63, square, wedge), 0.20)
     mostly = lambda mask: middle(mask.astype(float)) > 0.5
     # As que faltam são quase todas da roda de fora.
     kept = (c.r < 90) & (loose + c.r * 0.007 <= 0.47)

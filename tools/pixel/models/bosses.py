@@ -42,7 +42,7 @@ CLOTH = Material("red", shift=-0.12, paint=_patches)
 CLOTH_DARK = Material("red", shift=-0.24)
 STRAW = Material("leaf_dry", shift=-0.02)
 BURLAP = fur("tan", -0.10, 0.07)
-FACE = fur("tan", -0.22, 0.05)
+FACE = fur("tan", -0.06, 0.05)
 HAT = fur("wood", -0.02, 0.05)
 SMOKE = Material("iron", shift=0.24)
 EMBER = Material("fire", glow=0.5)
@@ -137,8 +137,8 @@ def scarecrow(clip, t, lit=True):
                 a = math.radians(70 + i * 22)
                 x, z = math.sin(a), math.cos(a)
                 m.limb((x * 9.0, 6.0, z * 9.0), (x * (15.0 + (i % 2) * 3.0), -7.0 - (i % 3) * 3.0, z * 15.0), 2.8, 0.6, STRAW)
-            with m.push((0, 8.6, -2.0), (-14, 0, 0)):
-                m.cylinder((0, 0, 0), 26.0, 1.6, HAT, rot=(0, 0, 4), round=1.3)
+            with m.push((0, 10.0, -3.2), (-21, 0, 0)):
+                m.cylinder((0, 0, 0), 25.0, 1.6, HAT, rot=(0, 0, 4), round=1.3)
                 m.cylinder((0, 6.0, 0), 13.6, 6.4, HAT, top=11.0, round=1.0)
                 m.ring((0, 3.0, 0), 13.0, 2.6, RED)
                 m.limb((0, 12.0, 0), (-3.0, 24.0, -1.0), 10.6, 6.0, HAT, blend=3)
@@ -335,7 +335,7 @@ CRUST = Material("mine_floor", shift=0.16, contrast=1.1)
 HOLE = 31.0
 
 
-def _drill(m, at, rot, length, hot, spin):
+def drill(m, at, rot, length, hot, spin):
     with m.push(at, rot):
         m.cylinder((0, length / 2, 0), 6.4, length / 2, HOT_DRILL if hot else DRILL, top=0.7, rot=(0, spin, 0), round=0.4)
         m.ring((0, 0.6, 0), 6.2, 1.8, GOLD)
@@ -460,7 +460,7 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
         with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0 + look, 0, 0)):
             m.ball((0, -1.0, 2.0), (16.0, 12.4, 13.0), MOLE, blend=4)
             m.ball((0, -5.0, 12.4), (8.6, 6.2, 6.6), MOLE_SKIN, blend=1)
-            _drill(m, (0, -6.0, 17.0), (130 if clip == "dizzy" else 116, 0, 0), 25.0, hot, t * 360.0)
+            drill(m, (0, -6.0, 17.0), (130 if clip == "dizzy" else 116, 0, 0), 25.0, hot, t * 360.0)
             for side in (-1, 1):
                 m.limb((side * 3.0, 4.6, 13.4), (side * 12.0, 6.0, 9.0), 2.6, 1.8, MOLE, blend=1.5)
             if mood == "glare":
@@ -486,7 +486,7 @@ def mound(clip, t):
     swell = math.sin(t * TAU) * 0.8 if warn else 0.0
     high = (19.0 if warn else 15.0) + swell
     _heap(m, 29.0 if warn else 27.0, high, t)
-    _drill(m, (0, high - (4.0 if warn else 9.0), 0), (-8, 0, 0), 25.0, warn, t * 144.0)
+    drill(m, (0, high - (4.0 if warn else 9.0), 0), (-8, 0, 0), 25.0, warn, t * 144.0)
     m.pop()
     return m
 
