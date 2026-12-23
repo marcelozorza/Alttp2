@@ -15,6 +15,9 @@ const BAYS := {5: 1, 10: 3, 15: 5}
 const BAY := 2.6
 ## Distância mínima entre duas tochas, em casas.
 const TORCH_GAP := 2.6
+## Do lado da sala ao meio da primeira tocha do alto, em casas. Mais perto, ela
+## ficaria cortada pela aba das chaves (ui/hud.gd).
+const KEYS_TAB := 2.62
 ## Do fim do trecho ao meio da coluna que fica na ponta, em casas.
 const PIER_INSET := 0.25
 ## Altura do topo da parede na casa da face, em pixels do mundo.
@@ -164,15 +167,21 @@ func _dress(wall: Rect2i) -> void:
 			bays = BAYS[limit]
 			break
 	var width := float(length) / bays
+	var before := 0.0
 	for i: int in bays:
 		var order := mini(i, bays - 1 - i)
 		var texture := look.sconce
 		if order % 2 == 1 or not texture:
 			texture = _hanging(Vector2i(area.position.x + order, wall.position.y))
-		_hang(texture, left + (i + 0.5) * width, wall.position.y)
-	for i: int in range(1, bays):
-		_add_pier(left + i * width, wall.position.y)
-		_columns.get_or_add(wall.position.y, []).append(left + i * width)
+		var x := left + (i + 0.5) * width
+		if wall.position.y == area.position.y:
+			x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
+		_hang(texture, x, wall.position.y)
+		if i > 0:
+			var middle := (before + x) / 2.0
+			_add_pier(middle, wall.position.y)
+			_columns.get_or_add(wall.position.y, []).append(middle)
+		before = x
 
 
 ## Verdadeiro no batente de uma porta: o bloqueio está ao lado ou logo abaixo.
