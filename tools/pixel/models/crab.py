@@ -103,15 +103,15 @@ def _pincer(m, at, turn, gape, shell, size):
 
 
 def _legs(m, clip, turn, drop, shell):
-    """Três pares de pernas em arco, de joelho alto e ponta fina."""
-    moving = clip in ("walk", "charge")
+    """Três pares de pernas em arco, de joelho alto e ponta fina. Caído, elas abrem."""
+    moving, flat = clip in ("walk", "charge"), 1.0 if clip == "fallen" else 0.0
     for side in (-1, 1):
         for i, (z, out) in enumerate(((7.0, 49.0), (-5.0, 52.0), (-17.0, 46.0))):
             step = turn * (2 if clip == "charge" else 1) + i * 2.1 + (math.pi if side > 0 else 0)
             dz, up = (math.sin(step) * 7.0, max(0.0, math.cos(step)) * 7.0) if moving else (0.0, 0.0)
             hip = np.array([side * 18.0, 14.0 - drop * 0.6, z * 0.8])
-            knee = np.array([side * out * 0.74, 31.0 - drop + up * 0.8, z * 1.35 + dz * 0.6])
-            foot = np.array([side * out, 0.8 + up, z * 1.7 + dz])
+            knee = np.array([side * out * (0.74 + flat * 0.10), 31.0 - drop - flat * 6.0 + up * 0.8, z * 1.35 + dz * 0.6])
+            foot = np.array([side * out * (1.0 + flat * 0.22), 0.8 + up, z * 1.7 + dz])
             m.limb(hip, knee, 5.2, 4.4, LIMB)
             m.limb(knee, foot, 4.6, 0.9, LIMB)
             # Placa do joelho, da cor da casca.
@@ -187,6 +187,15 @@ def crab(clip, t, skin="shell"):
     elif clip == "recover":
         hands = [np.array([side * 43.0, 6.0, 20.0]) for side in (-1, 1)]
         ways, gape, drop, mood = [(-side * 0.70, -0.06, 0.7) for side in (-1, 1)], 4.0, 7.0 + wave * 0.8, "dizzy"
+    elif clip == "reel":
+        # O golpe que o derrota: ele empina e abre as pinças para os lados.
+        hands = [np.array([side * 52.0, 42.0, 8.0]) for side in (-1, 1)]
+        ways, opens = [(side * 0.75, 0.7, 0.1) for side in (-1, 1)], [(-side * 0.7, 0.7, 0.1) for side in (-1, 1)]
+        gape, drop, tilt, mood = 58.0, -4.0, -22.0, "dizzy"
+    elif clip == "fallen":
+        # De barriga no chão, com as pernas e as pinças largadas.
+        hands = [np.array([side * 47.0, 5.0, 25.0]) for side in (-1, 1)]
+        ways, gape, drop, tilt, mood = [(side * 0.30, -0.10, 0.95) for side in (-1, 1)], 44.0, 13.0, 7.0, "dizzy"
     bob = abs(math.cos(turn)) * 2.0 if clip in ("walk", "charge") else 0.0
     _legs(m, clip, turn, drop, horn)
     with m.push((0, 14.0 - drop + bob, 0), (tilt, 0, wave * 1.5 if clip == "walk" else 0)):

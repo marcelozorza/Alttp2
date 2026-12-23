@@ -616,9 +616,6 @@ def sled():
     return m
 
 
-FALLS = 8
-
-
 def fountain(flow=0.0):
     """Fonte de parede: a água sai da boca de um cão de pedra e cai na pia.
     flow, de 0 a 1, é o ponto do laço em que a água está."""

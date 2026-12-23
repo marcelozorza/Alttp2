@@ -104,7 +104,6 @@ func _close_in() -> void:
 
 
 func _on_retry() -> void:
-	visible = false
 	if _seed_mode():
 		Flow.go_to_overworld(get_tree())
 	else:

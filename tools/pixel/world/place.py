@@ -30,8 +30,11 @@ FACADE_MIDDLE = 20
 # O tamanho das frestas de luz embaixo das copas, em pixels, e quantas são.
 GAPS = (11, 7)
 GAPS_FROM = 0.79
-# Quantos pixels de arte tem cada ponto do mapa da sombra que o jogo lê.
-SHADE_STEP = 8
+# Quantos pixels de arte tem cada ponto dos mapas que o jogo lê, o da sombra e o do
+# chão fofo.
+MAP_STEP = 8
+# As rampas de cada chão em que a pata marca, na ordem de world/overworld/scenery.gd.
+SOILS = (("dirt",), ("ice", "ice_floor"), ("keep_floor",), ("tan",))
 # A pedra de salvamento, que o jogo põe na casa "S": o tamanho e o pé do desenho.
 STONE = (45, 78), (21, 66)
 
@@ -250,10 +253,28 @@ def _smooth(mask):
 def shade_map():
     """A sombra do sol numa imagem pequena, para o jogo escurecer quem entra nela.
     Só a transparência conta."""
-    rows, columns = (side // SHADE_STEP for side in canvas.SHAPE)
-    part = sunless().reshape(rows, SHADE_STEP, columns, SHADE_STEP).mean(axis=(1, 3))
-    out = np.full((rows, columns, 4), 255, np.uint8)
-    out[..., 3] = np.rint(part * 255)
+    return _coded(_shares(sunless()))
+
+
+def soil_map():
+    """O chão fofo numa imagem pequena, para as pegadas. A transparência vai de nenhuma,
+    onde nada marca, à do último chão de SOILS, em partes iguais."""
+    t = terrain.build()
+    parts = [_shares(np.isin(t.ramp, [canvas.NAMES.index(name) for name in names]) & ~t.hard) for names in SOILS]
+    kinds = np.select([part > 0.6 for part in parts], range(1, len(SOILS) + 1), 0)
+    return _coded(kinds / len(SOILS))
+
+
+def _shares(mask):
+    """Quanto da máscara há em cada ponto de um mapa do jogo, de 0 a 1."""
+    rows, columns = (side // MAP_STEP for side in canvas.SHAPE)
+    return mask.reshape(rows, MAP_STEP, columns, MAP_STEP).mean(axis=(1, 3))
+
+
+def _coded(values):
+    """Uma imagem branca que leva os valores na transparência."""
+    out = np.full(values.shape + (4,), 255, np.uint8)
+    out[..., 3] = np.rint(values * 255)
     return out
 
 

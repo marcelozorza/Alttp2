@@ -32,17 +32,20 @@ PEBBLES = [
 
 
 class Terrain:
-    """A tela. alpha é a água, que o shader anima (terrain.py)."""
+    """A tela. alpha é a água, que o shader anima (terrain.py), e hard, onde há uma
+    laje por cima do chão."""
 
     def __init__(self):
         self.ramp = np.zeros(SHAPE, np.int16)
         self.tone = np.zeros(SHAPE, np.int16)
         self.alpha = np.full(SHAPE, 255, np.uint8)
+        self.hard = np.zeros(SHAPE, bool)
 
     def part(self, window):
         """Um pedaço da tela, com os mesmos pincéis, que pinta nela mesma."""
         piece = copy(self)
-        piece.ramp, piece.tone, piece.alpha = self.ramp[window], self.tone[window], self.alpha[window]
+        for layer in ("ramp", "tone", "alpha", "hard"):
+            setattr(piece, layer, getattr(self, layer)[window])
         return piece
 
     def fill(self, mask, ramp, tone):

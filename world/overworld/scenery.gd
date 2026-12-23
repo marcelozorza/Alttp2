@@ -20,6 +20,10 @@ const PROPS := preload("res://art/world_props.res")
 const FLAME := preload("res://art/brazier_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
 const SHADE := preload("res://art/world_shade.res")
+## O chão em que a pata marca: a transparência diz qual dos SOILS é, do primeiro ao
+## último em partes iguais (tools/pixel/world/place.py).
+const SOIL := preload("res://art/world_soil.res")
+const SOILS: Array[StringName] = [PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand"]
 ## Meio do pé da cascata, onde a névoa nasce.
 const CASCADE_FOOT := Vector2(992.0, 434.0)
 ## Do alto do barranco ao que a água reflete dele, em pixels.
@@ -37,6 +41,7 @@ const PLANT_SWAY := 0.075
 ## Materiais do vento, um para todas as árvores e outro para toda a relva.
 var _wind := _sway(TREE_SWAY)
 var _breeze := _sway(PLANT_SWAY)
+var _soil := SOIL.get_image()
 
 
 func _ready() -> void:
@@ -48,6 +53,9 @@ func _ready() -> void:
 	var mirror := Mirror.new()
 	mirror.on_water(GROUND, BANK)
 	add_child(mirror)
+	var prints := PawPrints.new()
+	prints.soil_at = _soil_at
+	add_child(prints)
 	_breeze.set_shader_parameter(&"shade", SHADE)
 	_breeze.set_shader_parameter(&"area", GROUND.get_size())
 	_breeze.set_shader_parameter(&"dark", Lighting.SUNLESS)
@@ -68,6 +76,11 @@ func _physics_process(_delta: float) -> void:
 func _draw() -> void:
 	var place := Rect2(Vector2.ZERO, GROUND.get_size()).grow(OVERHANG)
 	draw_texture_rect_region(GROUND, place, place)
+
+
+func _soil_at(point: Vector2) -> StringName:
+	var part := point / GROUND.get_size() * Vector2(_soil.get_size())
+	return SOILS[roundi(_soil.get_pixelv(part).a * (SOILS.size() - 1))]
 
 
 ## Põe os objetos, as plantas e os pássaros de WorldLayout na camada dos

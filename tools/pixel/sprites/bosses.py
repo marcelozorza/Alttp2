@@ -41,10 +41,13 @@ GARGOYLE_ENTRIES = {
     "land": ("fly", (0.35, 0.75), 4, "perch"),
     "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly"),
 }
+WALK = "walk"
 ROOM = {"room": (330, 330), "foot": (165, 240)}
 
 
-def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None):
+def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None):
+    """falls é a pose em que ele leva o último golpe. Quem nunca cai com esta folha,
+    porque a casca não deixa, não a diz."""
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
     for clip, (count, ticks) in clips.items():
         sheet.turn(clip, lambda t, _yaw, clip=clip: model(clip, t), count, ticks, sides=sides)
@@ -53,16 +56,23 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
         sheet.leave(clip, *passage, sides=sides)
     for clip, passage in (entries or {}).items():
         sheet.enter(clip, *passage, sides=sides)
-    return sheet
+    return _defeat(sheet, model, falls, sides) if falls else sheet
+
+
+def _defeat(sheet, model, start, sides=SIDES):
+    """O recuo do último golpe e o tombo, no passo de enemies/boss_fall.gd."""
+    for clip in ("reel", "fallen"):
+        sheet.turn(clip, lambda t, _yaw, clip=clip: model(clip, t), sides=sides)
+    return sheet.enter("reel", start, (0.4, 1.1), 2, sides=sides).enter("fallen", "reel", (0.2, 0.5, 0.82), 3, sides=sides)
 
 
 def _boss(name, model, side=78.0, entries=ENTRIES, **options):
     return _sheet(name, model, ACTS, side, entries=entries, exits=EXITS, **options)
 
 
-def _hound(name, front=24.0, **looks):
+def _hound(name, front=24.0, falls=None, **looks):
     """Um cão é comprido: de frente e de costas, aparece um pouco de lado."""
-    return _boss(name, lambda clip, t: hound(clip, t, **looks), front=front, **ROOM)
+    return _boss(name, lambda clip, t: hound(clip, t, **looks), front=front, falls=falls, **ROOM)
 
 
 def _guard(clip, t):
@@ -76,7 +86,7 @@ def _mole():
     for clips, options in ((MOLE_ONCE, {"loop": False}), (MOLE_FRONT, {"sides": ("down",)})):
         for clip, (count, ticks) in clips.items():
             sheet.turn(clip, lambda t, _yaw, clip=clip: b.mole(clip, t), count, ticks, **options)
-    return sheet.enter("dizzy", "cling", (0.5,), sides=("down",))
+    return _defeat(sheet.enter("dizzy", "cling", (0.5,), sides=("down",)), b.mole, "dizzy", ("down",))
 
 
 def _furrow():
@@ -88,19 +98,19 @@ def _furrow():
 
 def items():
     return [
-        *(_boss(f"crab_{skin}", lambda clip, t, skin=skin: crab(clip, t, skin)) for skin in SHELLS),
+        *(_boss(f"crab_{skin}", lambda clip, t, skin=skin: crab(clip, t, skin), falls=WALK if skin == "core" else None) for skin in SHELLS),
         _hound("cerberus_shell", looks="cerberus", heads=3, armor=STONE, front=12.0),
-        _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0),
+        _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0, falls=WALK),
         _hound("sentinel_shell", looks="stone", collar=None),
         _hound("sentinel_frost", looks="ice", collar=None),
-        _hound("sentinel_core", looks="rottweiler"),
-        _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, **ROOM),
+        _hound("sentinel_core", looks="rottweiler", falls=WALK),
+        _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, falls=WALK, **ROOM),
         _boss("scarecrow_shell", lambda clip, t: b.scarecrow(clip, t, True), 70.0, **ROOM),
-        _boss("scarecrow_core", lambda clip, t: b.scarecrow(clip, t, False), 70.0, **ROOM),
-        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, **ROOM),
+        _boss("scarecrow_core", lambda clip, t: b.scarecrow(clip, t, False), 70.0, falls=WALK, **ROOM),
+        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", **ROOM),
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=("down",)),
         _boss("iron_king_armor", lambda clip, t: b.king(clip, t, True), 72.0, KING_ENTRIES, **ROOM),
-        _boss("iron_king_bare", lambda clip, t: b.king(clip, t, False), 72.0, KING_ENTRIES, **ROOM),
+        _boss("iron_king_bare", lambda clip, t: b.king(clip, t, False), 72.0, KING_ENTRIES, falls=WALK, **ROOM),
     ]

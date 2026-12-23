@@ -157,6 +157,7 @@ func _ready() -> void:
 	_map_view.build()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
+	($PawPrints as PawPrints).soil_at = _map_view.soil_at
 	($CastShadows as CastShadows).on_floor(_map_view)
 	_map_view.furnish($Furniture as Node2D, _objects)
 	for light: Array in _map_view.lights:

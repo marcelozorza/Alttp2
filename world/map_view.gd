@@ -75,6 +75,8 @@ var _blocks := {}
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
+## A folha das poças, para as pegadas saberem onde há água.
+var _pools := POOLS.get_image()
 ## Material das luzes, que somam em vez de cobrir.
 var _adds := CanvasItemMaterial.new()
 
@@ -258,6 +260,15 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 ## Tema de uma casa, para os bloqueios feitos da parede da sala.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return theme_at(ChapterRooms.screen_of(cell))
+
+
+## De que é o chão num ponto, para as pegadas.
+func soil_at(point: Vector2) -> StringName:
+	var cell := ChapterMap.cell_of(point)
+	for decor: RoomDecor in decors:
+		if decor.area.has_point(cell):
+			return decor.soil_at(point, _pools)
+	return PawPrints.NONE
 
 
 func _is_empty(area: Rect2i) -> bool:

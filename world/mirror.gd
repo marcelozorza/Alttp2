@@ -229,4 +229,5 @@ func _paint(one: Footing) -> void:
 	draw_set_transform_matrix(place)
 	# No ar, o reflexo já começa mais fraco.
 	var lift := maxf(place.origin.y - line, 0.0)
-	one.trace(self, Vector2(0.0, -one.foot), Color(Color.WHITE, exp(-lift / FAR)))
+	var tint := Color(Color.WHITE, exp(-lift / FAR) * one.opacity())
+	one.trace(self, Vector2(0.0, -one.foot), tint)

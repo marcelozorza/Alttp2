@@ -269,6 +269,21 @@ func has_rug(cell: Vector2i) -> bool:
 	return look.rug and emblem_at(cell) == 0
 
 
+## De que é o chão num ponto da sala, para as pegadas. pools é a imagem da folha das
+## poças.
+func soil_at(point: Vector2, pools: Image) -> StringName:
+	for puddle: Array in puddles:
+		var pool := ChapterMap.pixels_of(puddle[0])
+		var inside := point - Vector2(puddle[1]) * TileAtlas.TILE
+		if Rect2(Vector2.ZERO, pool.size).has_point(inside):
+			if pools.get_pixelv((pool.position + inside) * ArtTexture.DENSITY).a > 0.0:
+				return PawPrints.WATER
+	var cell := ChapterMap.cell_of(point)
+	if not _map.is_clear(cell):
+		return PawPrints.NONE
+	return PawPrints.HARD if _taken.has(cell) or _has_emblem(cell) else look.soil
+
+
 ## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe,
 ## tenta a outra.
 func _place_emblems() -> void:

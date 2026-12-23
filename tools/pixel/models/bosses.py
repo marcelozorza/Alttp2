@@ -64,7 +64,7 @@ def scarecrow(clip, t, lit=True):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.08)
-    lean, roll, hop, head_roll, slump = 0.0, 0.0, 0.0, 5.0, 0.0
+    lean, roll, hop, head_roll, slump, sink = 0.0, 0.0, 0.0, 5.0, 0.0, 0.0
     left, right = (-36.0, 50.0, 10.0), (36.0, 50.0, 10.0)
     if clip == "walk":
         hop, roll = abs(wave) * 5.0, wave * 7.0
@@ -81,10 +81,17 @@ def scarecrow(clip, t, lit=True):
         head_roll = -4.0
     elif clip == "recover":
         left, right, lean, slump, head_roll = (-25.0, 42.0 + wave, 20.0), (25.0, 42.0 + wave, 20.0), 14.0, 8.0, 22.0
-    with m.push((0, hop, 0), (lean, 0, roll)):
-        m.limb((0, 0, 0), (0, 80.0, 0), 3.8, 3.4, WOOD)
+    elif clip == "reel":
+        # O golpe que o derrota: os braços voam, e a cabeça vai para trás.
+        left, right, lean, hop, head_roll = (-46.0, 124.0, -14.0), (46.0, 124.0, -14.0), -20.0, 5.0, -18.0
+    elif clip == "fallen":
+        # O corpo de pano escorrega pelo poste até virar um monte no chão.
+        left, right, lean, roll = (-43.0, 37.0, 16.0), (43.0, 37.0, 16.0), 10.0, -5.0
+        sink, slump, head_roll = 33.0, 11.0, 32.0
+    with m.push((0, hop - sink, 0), (lean, 0, roll)):
+        m.limb((0, sink, 0), (0, 80.0, 0), 3.8, 3.4, WOOD)
         for y in (18.0, 33.0):
-            m.ring((0, y, 0), 3.6, 1.2, BURLAP)
+            m.ring((0, max(y, sink), 0), 3.6, 1.2, BURLAP)
         # Barra do casaco em tiras rasgadas, com palha entre elas.
         for i in range(11):
             a = i / 11 * TAU + 0.2
@@ -237,6 +244,16 @@ def gargoyle(clip, t):
         flap, lean, mouth, grip, hip = 0.8 + wave * 0.12, 66.0, 3.4, (0, -0.4, 1.0), np.array([0, 44.0, -20.0])
         left, right = (-25.0, 24.0, 56.0), (25.0, 24.0, 56.0)
         feet = [(-9.0, 22.0, -50.0), (9.0, 18.0, -46.0)]
+    elif clip == "reel":
+        # O golpe que a derrota: o peito abre, e as asas sobem.
+        flap, lean, mouth, grip, hip = 1.2, -24.0, 3.2, (0, 1.0, 0.4), np.array([0, 33.0, -2.0])
+        left, right = (-44.0, 76.0, 8.0), (44.0, 76.0, 8.0)
+        feet = [(-15.0, 0, 4.0), (15.0, 0, 9.0)]
+    elif clip == "fallen":
+        # De bruços, com as asas abertas no chão.
+        lean, mouth, nod, grip, hip = 77.0, 1.6, 6.0, (0, -0.2, 1.0), np.array([0, 13.0, -16.0])
+        left, right = (-36.0, 5.0, 34.0), (36.0, 5.0, 30.0)
+        feet = [(-19.0, 0, -42.0), (19.0, 0, -46.0)]
     for side, foot in zip((-1, 1), feet):
         beast_leg(m, side, hip + np.array([side * 8.0, 0, 0]), foot, SKIN, SKIN_DARK, SKIN, CLAW, r=9.4, upper=18.0, lower=16.0)
     turned = (lean, 0, 0)
@@ -276,6 +293,11 @@ def gargoyle(clip, t):
                 # O corpo deita, e as asas seguem para o alto, em V.
                 wrist = (side * 30.0, 34.0, -48.0 - flap * 6.0)
                 tips = [(side * 72.0, 44.0, -82.0 - flap * 10.0), (side * 70.0, 22.0, -62.0 - flap * 8.0), (side * 56.0, 8.0, -44.0), (side * 34.0, 0, -26.0)]
+            elif clip == "fallen":
+                wrist, *tips = (
+                    inside(point, hip, turned)
+                    for point in ((side * 44.0, 21.0, 4.0), (side * 90.0, 3.0, -14.0), (side * 88.0, 2.0, 8.0), (side * 74.0, 2.0, 26.0), (side * 50.0, 2.0, 34.0))
+                )
             else:
                 wrist = (side * 38.0, 58.0 + flap * 14.0, -16.0)
                 tips = [(side * 85.0, 60.0 + flap * 24.0, -22.0), (side * 78.0, 30.0 + flap * 19.0, -21.0), (side * 60.0, 12.0 + flap * 12.0, -19.0), (side * 38.0, 2.0 + flap * 6.0, -17.0)]
@@ -390,7 +412,13 @@ def mole(clip, t):
         left, right, lean = (-reach, 76.0, 4.0), (reach, 76.0, 4.0), 6.0
         depth, spin = np.interp(t, (0, 0.2, 1), (0, 14, 92)), np.interp(t, (0, 1 / 3, 1), (0, 360, 720))
     elif clip == "dizzy":
-        left, right, lean, roll, mood, depth = (-25.0, 18.0, 16.0), (25.0, 18.0, 16.0), 14.0, 8.0 + wave * 5, "dizzy", 9.0
+        left, right, lean, roll, mood, depth = (-25.0, 18.0, 16.0), (25.0, 18.0, 16.0), 14.0, 8.0 + wave * 5, "spiral", 9.0
+    elif clip == "reel":
+        # O golpe que a derrota: os braços voam, e a broca aponta para o alto.
+        left, right, lean, mood, look = (-40.0, 66.0, 2.0), (40.0, 66.0, 2.0), -20.0, "pain", -30.0
+    elif clip == "fallen":
+        # De costas no chão, com os pés para cima.
+        left, right, lean, mood, look, depth = (-42.0, 12.0, -6.0), (42.0, 12.0, -6.0), -64.0, "spiral", -20.0, 3.0
     if clip in ("burst", "dig", "sink"):
         _pit(m, 1.0 if clip == "dig" else np.interp(t, (0, 0.3), (0.6, 1.0)))
         if clip == "sink" and t > 0.55:
@@ -403,10 +431,11 @@ def mole(clip, t):
 
 def _mole_body(m, clip, hands, lean, mood, hot, t):
     lean, roll, look = lean
-    if clip == "dizzy":
+    if clip in ("dizzy", "reel", "fallen"):
+        up = 9.0 if clip == "fallen" else 0.0
         for side in (-1, 1):
-            m.limb((side * 13.0, 18.0, 6.0), (side * 18.0, 15.0, 20.0), 7.0, 5.4, MOLE, blend=2)
-            m.ball((side * 18.0, 17.0, 25.0), (5.6, 7.4, 3.6), MOLE_SKIN)
+            m.limb((side * 13.0, 18.0, 6.0), (side * 18.0, 15.0 + up, 20.0), 7.0, 5.4, MOLE, blend=2)
+            m.ball((side * 18.0, 17.0 + up * 1.2, 25.0), (5.6, 7.4, 3.6), MOLE_SKIN)
     else:
         up = 9.0 if clip == "cling" else 0.0
         for side in (-1, 1):
@@ -431,14 +460,14 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
         with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0 + look, 0, 0)):
             m.ball((0, -1.0, 2.0), (16.0, 12.4, 13.0), MOLE, blend=4)
             m.ball((0, -5.0, 12.4), (8.6, 6.2, 6.6), MOLE_SKIN, blend=1)
-            _drill(m, (0, -6.0, 17.0), (116 if clip != "dizzy" else 130, 0, 0), 25.0, hot, t * 360.0)
+            _drill(m, (0, -6.0, 17.0), (130 if clip == "dizzy" else 116, 0, 0), 25.0, hot, t * 360.0)
             for side in (-1, 1):
                 m.limb((side * 3.0, 4.6, 13.4), (side * 12.0, 6.0, 9.0), 2.6, 1.8, MOLE, blend=1.5)
             if mood == "glare":
                 for side in (-1, 1):
                     m.stamp((side * 8.4, 0.4, 13.4), MOLE_EYE, {"k": INK, "r": "#d43d40", "w": "#ffae86"}, (side * 0.4, 0.05, 1), depth=9)
             else:
-                eyes(m, 8.4, 0.4, 13.4, "spiral", {"k": "#f27057"}, spread=0.4, depth=9)
+                eyes(m, 8.4, 0.4, 13.4, mood, {"k": "#f27057"}, spread=0.4, depth=9)
             # Capacete de mina com a lanterna na frente.
             with m.push((0, 9.6, -2.0), (-14, 0, 0)):
                 m.ball((0, 2.6, 0), (16.4, 12.0, 15.6), HELMET)
@@ -624,7 +653,7 @@ def king(clip, t, armored=True):
     wave = math.sin(turn)
     m = figure(1.0)
     (lz, ll), (rz, rl), bounce, sway = gait(t, 14.0, 5.0) if clip == "walk" else ((-3.0, 0), (4.0, 0), 0, 0)
-    lean, twist, drop, mood, hot = 4.0, 0.0, 0.0, "glare", False
+    lean, twist, drop, bow, mood, hot = 4.0, 0.0, 0.0, 0.0, "glare", False
     # A mão direita dele, à esquerda da tela, segura o martelo.
     right, toward = (-37.0, 50.0, 15.0), (-0.06, -0.97, 0.22)
     left = (33.0, 41.0, 8.0)
@@ -649,6 +678,14 @@ def king(clip, t, armored=True):
         # Apoiado no cabo, com o martelo no chão.
         right, toward, left, lean, mood = (-8.0, 56.0 + wave, 30.0), (0.0, -1.0, 0.04), (7.0, 60.0 + wave, 29.0), 24.0, "tired"
         drop = 5.0 + wave
+    elif clip == "reel":
+        # O golpe que o derrota: um passo para trás, de braços abertos.
+        right, toward, left, lean, mood = (-46.0, 84.0, -4.0), (-0.55, 0.72, -0.40), (44.0, 80.0, -2.0), -18.0, "tired"
+        drop, bow, cape, lz, rz = 3.0, -16.0, 1.6, -13.0, 9.0
+    elif clip == "fallen":
+        # De joelhos, com as mãos no chão e o martelo largado.
+        right, toward, left, lean, mood = (-31.0, 9.0, 24.0), (-0.45, -0.04, 0.88), (27.0, 6.0, 25.0), 38.0, "tired"
+        drop, bow, cape, lz, rz = 22.0, 20.0, 0.6, -20.0, -23.0
     hip = np.array([0, 44.0 - drop + bounce * 1.8, 0])
     for side, z, up in ((-1, lz, ll), (1, rz, rl)):
         a = hip + np.array([side * 9.0, 0, 0])
@@ -708,7 +745,7 @@ def king(clip, t, armored=True):
                 _bare_arm(m, side, shoulder, elbow, end, side < 0)
             if side < 0:
                 _hammer(m, end, inside(toward, (0, 0, 0), turned), hot)
-        with m.push((0, 51.0, 4.0), (-lean * 0.75, -twist * 0.7, 0)):
+        with m.push((0, 51.0, 4.0), (bow - lean * 0.75, -twist * 0.7, 0)):
             _king_head(m, armored, mood)
     m.pop()
     return m
