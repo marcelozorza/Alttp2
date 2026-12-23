@@ -1,31 +1,85 @@
 class_name Mirror
 extends Node2D
-## O reflexo de quem está de pé na água, no gelo e no piso polido: o mesmo
-## quadro de cabeça para baixo, a partir do pé, só onde o chão brilha. É só
-## desenho.
+## O reflexo de quem está de pé na água, no gelo, nas poças e no piso polido: o
+## mesmo quadro de cabeça para baixo, a partir do pé, só onde o chão brilha. É
+## só desenho.
 ##
 ## Quem tem um Sprite2D se inscreve com reflect ou, se ele não sai do chão, põe
 ## o sprite no grupo já na cena. Quem se desenha a si mesmo usa paint ou stand
 ## no lugar de SpriteSheet.draw. Um nó só, logo acima do chão, desenha todos os
-## que estão perto da tela, e o shader (world/mirror.gdshader) apaga o que cai
-## fora do brilho e enfraquece o que fica longe do pé.
+## que estão perto da tela, e as paredes de cada sala ficam num nó à parte, que
+## não se redesenha. O shader (world/mirror.gdshader) apaga o que cai fora do
+## brilho e enfraquece o que fica longe do pé.
 
 const LOOK := preload("res://world/mirror.gdshader")
 const GROUP := &"mirrored"
 ## Onde cada um guarda o nó que fica no chão, a altura do pé a partir dele e,
 ## se ele se desenha a si mesmo, a folha, o quadro, o lugar e se está virado.
 const FOOTING := &"footing"
-## Quanto o gelo liso reflete. O do piso polido vem do tema.
+## Quanto o gelo liso e a poça refletem. O do piso polido vem do tema.
 const ICE_SHINE := 0.5
+const POOL_SHINE := 0.55
+## Cor que diz ao shader que a peça é da parede, que some mais depressa.
+const STILL := Color(1.0, 0.0, 1.0)
 ## Até onde, além da tela, alguém ainda pode aparecer refletido nela.
 const REACH := 96.0
 ## Altura do salto em que o reflexo cai a um terço.
 const FAR := 40.0
+## Quem anda numa poça abre um anel na água a cada tantos pixels, menos no ar.
+const STRIDE := 18.0
+const ON_FOOT := 2.0
 
 ## Quanto o piso fica acima do que reflete: na água, a altura do barranco.
 var drop := 0.0
 
 var _look := ShaderMaterial.new()
+## Casas com poça, o último passo de cada um na água e os anéis: [ponto, tick].
+var _wet := {}
+var _treads := {}
+var _rings: Array[Array] = []
+
+
+## As paredes de uma sala e o que há nelas e em pé no chão, de cabeça para
+## baixo. As chamas, que se mexem, vêm à parte.
+class Walls:
+	extends Node2D
+
+	var view: MapView
+	var decor: RoomDecor
+
+	func _draw() -> void:
+		var area := decor.area
+		for y: int in range(area.position.y, area.end.y):
+			for x: int in range(area.position.x, area.end.x):
+				var cell := Vector2i(x, y)
+				if view.map.is_face(cell):
+					_stamp(view.face_at(cell), Vector2(cell) * TileAtlas.TILE)
+		for corner: Vector2 in decor.piers:
+			_stamp(TileAtlas.PIER, corner)
+		for prop: Array in decor.strewn + decor.hangings:
+			_hang(prop[0], prop[1])
+		for corner: Vector2 in decor.torches:
+			_hang(decor.look.sconce, corner)
+
+	func _stamp(from: Vector2i, corner: Vector2) -> void:
+		_flip(decor.look.atlas, TileAtlas.region(from), corner)
+
+	func _hang(texture: Texture2D, corner: Vector2) -> void:
+		_flip(texture, Rect2(Vector2.ZERO, texture.get_size()), corner)
+
+	## O pé, que é a linha do reflexo, fica no zero de quem desenha.
+	func _flip(texture: Texture2D, piece: Rect2, corner: Vector2) -> void:
+		var foot := corner.y + piece.size.y
+		if view.map.is_wall(ChapterMap.cell_of(corner + piece.size / 2.0)):
+			foot = Mirror.foot_of_wall(corner.y + piece.size.y / 2.0)
+		draw_set_transform(Vector2(corner.x, foot), 0.0, Vector2(1.0, -1.0))
+		var place := Rect2(Vector2(0.0, corner.y - foot), piece.size)
+		draw_texture_rect_region(texture, place, piece, STILL)
+
+
+## O pé da parede que passa por esta altura.
+static func foot_of_wall(y: float) -> float:
+	return (floorf(y / TileAtlas.TILE) + 1.0) * TileAtlas.TILE
 
 
 ## Põe um desenho entre os que se refletem. ground é o nó dele que nunca sai
@@ -71,8 +125,8 @@ func on_water(ground: Texture2D, bank: float) -> void:
 	_look.set_shader_parameter(&"water", true)
 
 
-## Reflete nos pisos da dungeon que brilham: o gelo liso e o polido do tema,
-## fora dos tapetes. Sem nenhum, o nó sai de cena.
+## Reflete nos pisos da dungeon que brilham: o gelo liso, as poças e o polido do
+## tema, fora dos tapetes. Sem nenhum, o nó sai de cena.
 func on_floor(view: MapView) -> void:
 	var map := view.map
 	var ground := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
@@ -83,10 +137,52 @@ func on_floor(view: MapView) -> void:
 			var shine := ICE_SHINE if map.tile(cell) == MapLegend.ICE else view.shine_at(cell)
 			shines = shines or shine > 0.0
 			ground.set_pixelv(cell, Color(0.0, 0.0, 0.0, 1.0 - shine))
+	for decor: RoomDecor in view.decors:
+		for puddle: Array in decor.puddles:
+			_flood(ground, puddle[0], puddle[1])
+		if decor.look.shine > 0.0 or decor.puddles:
+			shines = true
+			_add_walls(view, decor)
 	if shines:
 		_shine_on(ImageTexture.create_from_image(ground), map.area().size)
+		_look.set_shader_parameter(&"pools", MapView.POOLS)
 	else:
 		queue_free()
+
+
+## Numa poça, cada casa guarda também de que casa da folha ela é, porque só a
+## água reflete.
+func _flood(ground: Image, pool: Rect2i, corner: Vector2i) -> void:
+	for y: int in pool.size.y:
+		for x: int in pool.size.x:
+			var step := Vector2i(x, y)
+			var from := pool.position + step
+			var shine := Color8(from.x, from.y, 255)
+			shine.a = 1.0 - POOL_SHINE
+			ground.set_pixelv(corner + step, shine)
+			_wet[corner + step] = true
+
+
+func _add_walls(view: MapView, decor: RoomDecor) -> void:
+	var walls := Walls.new()
+	walls.view = view
+	walls.decor = decor
+	_put_behind(walls)
+	if not decor.look.flame:
+		return
+	var wicks := decor.wicks()
+	for i: int in wicks.size():
+		wicks[i].y = 2.0 * foot_of_wall(wicks[i].y) - wicks[i].y
+	var flames := Loops.of(decor.look.flame, wicks, decor.pixels())
+	flames.upended = true
+	_put_behind(flames)
+
+
+## Quem anda fica na frente das paredes também no reflexo.
+func _put_behind(canvas: Node2D) -> void:
+	canvas.material = _look
+	canvas.show_behind_parent = true
+	add_child(canvas)
 
 
 func _shine_on(ground: Texture2D, area: Vector2) -> void:
@@ -96,7 +192,27 @@ func _shine_on(ground: Texture2D, area: Vector2) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_look.set_shader_parameter(&"ticks", float(Clock.tick))
+	if _wet:
+		_open_rings()
 	queue_redraw()
+
+
+func _open_rings() -> void:
+	var lasts := MapView.LEAK.duration(&"tread")
+	while _rings and Clock.tick - int(_rings[0][1]) >= lasts:
+		_rings.pop_front()
+	for body: Node2D in get_tree().get_nodes_in_group(GROUP):
+		var footing: Array = body.get_meta(FOOTING, [])
+		# Só quem tem pés, e não o que é jogado ou fica parado.
+		if footing.size() != 2:
+			continue
+		var ground: Vector2 = (footing[0] as Node2D).global_position
+		var at := ground + Vector2(0.0, footing[1])
+		if not _wet.has(ChapterMap.cell_of(at)) or ground.y - body.global_position.y > ON_FOOT:
+			continue
+		if at.distance_to(_treads.get(body.get_instance_id(), Vector2.INF)) >= STRIDE:
+			_treads[body.get_instance_id()] = at
+			_rings.append([ArtTexture.pixel(at), Clock.tick])
 
 
 func _draw() -> void:
@@ -104,6 +220,10 @@ func _draw() -> void:
 	for body: Node2D in get_tree().get_nodes_in_group(GROUP):
 		if view.has_point(body.global_position) and body.is_visible_in_tree():
 			_paint(body)
+	for ring: Array in _rings:
+		draw_set_transform(ring[0])
+		var index := MapView.LEAK.frame(&"tread", Clock.tick - int(ring[1]))
+		MapView.LEAK.draw(self, index)
 
 
 func _paint(body: Node2D) -> void:
@@ -119,6 +239,8 @@ func _paint(body: Node2D) -> void:
 	if not sprite:
 		var at: Vector2 = footing[4] - Vector2(0.0, foot)
 		(footing[2] as SpriteSheet).draw(self, footing[3], at, footing[5])
+		return
+	if not sprite.texture:
 		return
 	var source := sprite.region_rect
 	if not sprite.region_enabled:

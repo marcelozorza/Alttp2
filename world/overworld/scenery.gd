@@ -58,7 +58,8 @@ func _draw() -> void:
 	draw_texture(GROUND, Vector2.ZERO)
 
 
-## Põe os objetos e as plantas de WorldLayout na camada dos personagens.
+## Põe os objetos, as plantas e os pássaros de WorldLayout na camada dos
+## personagens.
 func plant(layer: Node2D) -> void:
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
@@ -73,6 +74,8 @@ func plant(layer: Node2D) -> void:
 		var clip := StringName(entry[0] as String)
 		for i: int in range(1, entry.size(), 2):
 			_add(layer, clip, Vector2(entry[i], entry[i + 1])).material = _breeze
+	for flock: Array in WorldLayout.FLOCKS:
+		Flock.settle(layer, flock[0], flock[1], flock[2])
 
 
 func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
@@ -92,10 +95,8 @@ static func _sway(strength: float) -> ShaderMaterial:
 
 
 static func _loop(parent: Node2D, sheet: SpriteSheet, clip: StringName, at: Vector2) -> void:
-	var loops := Loops.new()
-	loops.sheet = sheet
+	var loops := Loops.of(sheet, [at])
 	loops.clip = clip
-	loops.positions = [at]
 	parent.add_child(loops)
 
 

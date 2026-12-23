@@ -16,6 +16,9 @@ class_name WorldLayout
 ##
 ## WEATHER é o ar próprio de alguns terrenos: o tema dele (world/air.gd) e a área
 ## da elipse, em pixels do mundo.
+##
+## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o
+## meio do bando, em pixels do mundo, e quantos são.
 
 const MAP := [
 	"########################################",
@@ -367,4 +370,15 @@ const WEATHER := [
 	["windmill", Rect2(339, 115, 115, 77)],
 	["windmill", Rect2(506, 141, 102, 64)],
 	["windmill", Rect2(867, 544, 346, 218)],
+]
+
+const FLOCKS := [
+	["sparrow", Vector2(800, 726), 4],
+	["robin", Vector2(483, 698), 3],
+	["sparrow", Vector2(461, 221), 4],
+	["robin", Vector2(422, 275), 3],
+	["sparrow", Vector2(301, 480), 3],
+	["bluebird", Vector2(883, 336), 3],
+	["bluebird", Vector2(998, 579), 3],
+	["snowbird", Vector2(976, 147), 3],
 ]

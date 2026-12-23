@@ -34,6 +34,14 @@ const LITTER_GAP := 4.0
 ## Faixas de casas por onde se passa de uma sala à outra, dentro da tela.
 const PATH_COLUMNS := Vector2i(8, 11)
 const PATH_ROWS := Vector2i(3, 6)
+## As poças na folha delas, em casas: as grandes e as pequenas, na ordem de
+## tools/pixel/water.py. E a distância mínima entre duas na sala.
+const WIDE_POOLS: Array[Rect2i] = [Rect2i(0, 0, 3, 2), Rect2i(3, 0, 3, 2)]
+const SMALL_POOLS: Array[Rect2i] = [Rect2i(6, 0, 2, 1), Rect2i(6, 1, 2, 1)]
+const POOL_GAP := 5.0
+## Quanto a goteira cai ao lado do meio da poça, em fração da largura dela,
+## para não passar na frente da tocha.
+const LEAK_SIDE := 0.22
 
 ## Casas da sala e o tema dela.
 var area: Rect2i
@@ -46,6 +54,8 @@ var hangings: Array[Array] = []
 var strewn: Array[Array] = []
 ## A luz das janelas e do sol no piso: [desenho, canto].
 var glows: Array[Array] = []
+## Poças: [peça da folha, casa do canto].
+var puddles: Array[Array] = []
 ## Casas da peça do centro. Sem lugar para ela, não tem área.
 var emblem := Rect2i()
 
@@ -65,6 +75,8 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	for wall: Rect2i in walls:
 		_dress(wall)
 	_post_guards()
+	if look.leaks:
+		_flood()
 	_strew()
 
 
@@ -73,6 +85,40 @@ static func chance(cell: Vector2i, salt: int) -> int:
 	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (salt * 83492791)
 	h = (h ^ (h >> 13)) * 1274126177
 	return (h & 0x7fffffff) % 100
+
+
+## A sala em pixels do mundo.
+func pixels() -> Rect2:
+	return Rect2(Vector2(area.position) * TileAtlas.TILE, Vector2(area.size) * TileAtlas.TILE)
+
+
+## Onde nasce cada chama das tochas.
+func wicks() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for corner: Vector2 in torches:
+		for wick: Vector2 in look.wicks:
+			points.append(corner + wick)
+	return points
+
+
+## Os cantos das peças de parede que se mexem, pela folha de cada uma.
+func moving() -> Dictionary:
+	var corners := {}
+	for hanging: Array in hangings:
+		if look.loops.has(hanging[0]):
+			var none: Array[Vector2] = []
+			corners.get_or_add(look.loops[hanging[0]], none).append(hanging[1])
+	return corners
+
+
+## Onde bate a gota de cada poça.
+func leaks() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for puddle: Array in puddles:
+		var size := Vector2((puddle[0] as Rect2i).size)
+		var spot := Vector2(puddle[1]) + size * Vector2(0.5 + LEAK_SIDE, 0.5)
+		points.append(ArtTexture.snap(spot * TileAtlas.TILE))
+	return points
 
 
 ## Os trechos de parede vistos de frente, de uma casa de altura.
@@ -178,23 +224,29 @@ func _add_pier(x: float, y: int) -> void:
 	piers.append(ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE))
 
 
-## A peça só entra onde o chão está livre e todo na mesma altura.
-func _place_emblem() -> void:
-	var size := look.emblem
-	var place := Rect2i(area.position + (area.size - size) / 2, size)
+## Verdadeiro onde o chão está livre e todo na mesma altura.
+func _is_open(place: Rect2i) -> bool:
 	var level := _map.height_level(place.position)
 	for y: int in range(place.position.y, place.end.y):
 		for x: int in range(place.position.x, place.end.x):
 			var cell := Vector2i(x, y)
 			var character := _map.tile(cell)
-			var is_open := (
+			var is_free := (
 				_map.is_plain(cell)
 				or STANDING.contains(character)
 				or MapLegend.ENEMIES.has(character)
 				or MapLegend.BOSSES.has(character)
 			)
-			if not is_open or _map.height_level(cell) != level:
-				return
+			if not is_free or _map.height_level(cell) != level:
+				return false
+	return true
+
+
+func _place_emblem() -> void:
+	var size := look.emblem
+	var place := Rect2i(area.position + (area.size - size) / 2, size)
+	if not _is_open(place):
+		return
 	emblem = place
 	if look.sun_pool:
 		var middle := Vector2(area.position * 2 + area.size) / 2.0 * TileAtlas.TILE
@@ -229,6 +281,38 @@ func _takes_guard(x: float, y: int) -> bool:
 	return _map.is_face(cell) and _map.is_plain(cell + Vector2i.DOWN)
 
 
+## Duas poças por tela: a grande aos pés de uma tocha, que se vê nela, e a
+## pequena em qualquer lugar.
+func _flood() -> void:
+	var size := ChapterRooms.ROOM_TILES
+	for y: int in range(area.position.y, area.end.y, size.y):
+		for x: int in range(area.position.x, area.end.x, size.x):
+			var screen := Rect2i(Vector2i(x, y), size)
+			var lit: Array[Vector2i] = []
+			for corner: Vector2 in torches:
+				var cell := ChapterMap.cell_of(corner)
+				if screen.has_point(cell):
+					lit.append(cell + Vector2i(-1, 1))
+			_pour(lit, WIDE_POOLS)
+			var cells: Array[Vector2i] = []
+			for index: int in size.x * size.y:
+				cells.append(screen.position + Vector2i(index % size.x, index / size.x))
+			_pour(cells, SMALL_POOLS)
+
+
+## Abre uma poça na primeira casa sorteada em que ela cabe inteira.
+func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
+	corners.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _lot(a) < _lot(b))
+	for corner: Vector2i in corners:
+		var pool := pools[chance(corner, 6) % pools.size()]
+		var place := Rect2i(corner, pool.size)
+		if place.intersects(emblem) or not _is_open(place):
+			continue
+		if puddles.all(func(other: Array) -> bool: return corner.distance_to(other[1]) >= POOL_GAP):
+			puddles.append([pool, corner])
+			return
+
+
 ## Ossos, neve e afins: poucos, junto das paredes e fora do caminho.
 func _strew() -> void:
 	if look.floor_props.is_empty():
@@ -254,7 +338,7 @@ func _strew() -> void:
 		strewn.append([prop, Vector2(cell) * tile + ArtTexture.snap(corner)])
 
 
-## A vez da casa no sorteio dos enfeites do chão.
+## A vez da casa no sorteio do que fica no chão.
 func _lot(cell: Vector2i) -> int:
 	return chance(cell, 5) * 1000 + cell.x
 
@@ -262,6 +346,9 @@ func _lot(cell: Vector2i) -> int:
 func _takes_litter(cell: Vector2i) -> bool:
 	if not _map.is_plain(cell):
 		return false
+	for puddle: Array in puddles:
+		if Rect2i(puddle[1], (puddle[0] as Rect2i).size).has_point(cell):
+			return false
 	var place := Vector2i(
 		posmod(cell.x, ChapterRooms.ROOM_TILES.x), posmod(cell.y, ChapterRooms.ROOM_TILES.y)
 	)

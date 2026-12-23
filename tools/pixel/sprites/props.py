@@ -1,13 +1,43 @@
-"""Enfeites das dungeons. Os de parede se apoiam na base do desenho."""
+"""Enfeites das dungeons. Os de parede se apoiam na base do desenho, e os que se
+mexem têm, além do desenho parado, a folha do movimento."""
 
-from .. import sdf
+from functools import lru_cache
+
+from .. import cloth, sdf, water
 from ..models import props as p
-from ..sheet import Still
+from ..sheet import Sheet, Still
+
+# A inclinação das peças de parede e os quadros de cada laço.
+WALL = dict(pitch=0.20)
+SWAYS = 12
+TURNS = 24
 
 
 def _still(name, model, size, foot=None, **options):
     foot = foot or (size[0] / 2, size[1] - 3)
     return Still(name, lambda: sdf.render(model(), size, foot, **options))
+
+
+def _moving(name, size, foot, model, frames, ticks):
+    """O desenho parado e a folha dele em laço, com os quadros que frames faz a
+    partir do desenho parado."""
+    still = lru_cache(None)(lambda: sdf.render(model(), size, foot, **WALL))
+    sheet = Sheet(f"{name}_loop", size, (0, 0), loose=True)
+    return [Still(name, still), sheet.clip("loop", frames(still), ticks)]
+
+
+def _swaying(name, size, foot, model, held, reach, waves=0.0):
+    """Presa pelo alto, até a linha held (cloth.sway)."""
+
+    def frames(still):
+        return [lambda i=i: cloth.sway(still(), held, i / SWAYS, reach, waves) for i in range(SWAYS)]
+
+    return _moving(name, size, foot, model, frames, 7)
+
+
+def _posed(count, pose, size, foot):
+    """Quadros de um modelo que se mexe sozinho. pose recebe de 0 a 1."""
+    return lambda _still: [lambda i=i: sdf.render(pose(i / count), size, foot, **WALL) for i in range(count)]
 
 
 def _crown(x, y):
@@ -19,20 +49,22 @@ def _crown(x, y):
 
 
 def items():
-    wall = dict(pitch=0.20)
+    leak = Sheet("leak", water.LEAK_SIZE, water.LEAK_FOOT, loose=True)
     return [
-        _still("torch", p.torch, (24, 36), (12, 33), **wall),
-        _still("candelabra", p.candelabra, (42, 45), (21, 43), **wall),
-        _still("banner", p.banner, (36, 51), (18, 48), **wall),
-        _still("keep_banner", lambda: p.banner(_crown, True), (36, 51), (18, 48), **wall),
-        _still("keep_shield", p.shield, (36, 36), (18, 37), **wall),
-        _still("chain", p.chain, (18, 45), (9, 43), **wall),
-        _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **wall),
-        _still("gear", p.gear, (36, 36), (18, 35), **wall),
-        _still("sky_window", p.window, (36, 36), (18, 35), **wall),
-        _still("pennants", p.pennants, (48, 30), (24, 33), **wall),
-        _still("mine_lantern", p.lantern, (24, 36), (12, 45), **wall),
-        _still("mine_beam", p.beam, (48, 48), (24, 48), **wall),
+        Still("pools", water.pools),
+        leak.clip("leak", water.leak(), ticks=3, loop=False).clip("tread", water.tread(), ticks=3, loop=False),
+        _still("torch", p.torch, (24, 36), (12, 33), **WALL),
+        _still("candelabra", p.candelabra, (42, 45), (21, 43), **WALL),
+        *_swaying("banner", (36, 51), (18, 48), p.banner, 5, 2.4, 0.55),
+        *_swaying("keep_banner", (36, 51), (18, 48), lambda: p.banner(_crown, True), 5, 2.4, 0.55),
+        _still("keep_shield", p.shield, (36, 36), (18, 37), **WALL),
+        *_swaying("chain", (18, 45), (9, 43), p.chain, 6, 2.6),
+        _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL),
+        *_moving("gear", (36, 36), (18, 35), p.gear, _posed(TURNS, lambda t: p.gear(turn=90 * t), (36, 36), (18, 35)), 5),
+        _still("sky_window", p.window, (36, 36), (18, 35), **WALL),
+        *_moving("pennants", (48, 30), (24, 33), p.pennants, _posed(SWAYS, p.pennants, (48, 30), (24, 33)), 5),
+        _still("mine_lantern", p.lantern, (24, 36), (12, 45), **WALL),
+        _still("mine_beam", p.beam, (48, 48), (24, 48), **WALL),
         _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),
         _still("rubble", p.rubble, (36, 24), (18, 15)),
         _still("snow_pile", p.snow_pile, (42, 30), (21, 22)),

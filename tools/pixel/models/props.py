@@ -170,10 +170,11 @@ def kennel_bars():
     return m
 
 
-def gear(size=15.0):
+def gear(size=15.0, turn=0.0):
+    """Engrenagem de parede. turn é quanto ela já girou, em graus."""
     m = Model()
     brass = Material("gold", gloss=0.3, shift=-0.12)
-    with m.push((0, 18, 0), (90, 0, 8)):
+    with m.push((0, 18, 0), (90, 0, 8)), m.push(rot=(0, turn, 0)):
         m.cylinder((0, 0, 0), size * 0.74, 1.8, brass, round=0.6)
         m.cylinder((0, 1.6, 0), size * 0.50, 1.4, Material("gold", shift=-0.3), round=0.4)
         for i in range(8):
@@ -197,7 +198,8 @@ def window():
     return m
 
 
-def pennants():
+def pennants(wind=None):
+    """Bandeirolas numa corda. wind, de 0 a 1, faz cada uma tremular no vento."""
     m = Model()
     colors = ("red", "gold", "teal", "purple", "orange")
     for i in range(12):
@@ -209,7 +211,8 @@ def pennants():
         x, y = -22 + 44 * t, 28 - 26 * t * (1 - t)
         cloth = Material(color, shift=0.08, contrast=0.8)
         for j in range(7):
-            m.box((x, y - 1.6 - j * 1.7, 0.6), (3.9 - j * 0.55, 1.1, 0.7), cloth)
+            blown = 0.0 if wind is None else 1.9 * j / 6 * math.sin(math.tau * (wind - 0.09 * j + 0.23 * i))
+            m.box((x + blown, y - 1.6 - j * 1.7, 0.6), (3.9 - j * 0.55, 1.1, 0.7), cloth)
     m.ball((-22, 28, 0.4), 1.6, GOLD)
     m.ball((22, 28, 0.4), 1.6, GOLD)
     return m

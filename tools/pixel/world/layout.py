@@ -126,6 +126,19 @@ SAND = [(15.0, 3.8, 3.4, 1.9), (12.4, 4.8, 1.8, 1.2), (17.4, 5.4, 1.6, 1.0)]
 # nas ruínas e no trigal do moinho.
 WEATHER = {"ice": SNOW, "keep": ASH, "windmill": [*SAND, (32.5, 20.4, 5.4, 3.4)]}
 
+# Bandos de passarinhos: a plumagem, a coluna e a linha do meio do bando, em
+# casas, e quantos são. O chão em volta tem de estar livre.
+FLOCKS = [
+    ("sparrow", 25.0, 22.7, 4),
+    ("robin", 15.1, 21.8, 3),
+    ("sparrow", 14.4, 6.9, 4),
+    ("robin", 13.2, 8.6, 3),
+    ("sparrow", 9.4, 15.0, 3),
+    ("bluebird", 27.6, 10.5, 3),
+    ("bluebird", 31.2, 18.1, 3),
+    ("snowbird", 30.5, 4.6, 3),
+]
+
 
 def cells(characters):
     """Casas do mapa que têm um dos caracteres."""

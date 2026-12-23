@@ -272,6 +272,11 @@ def facade(chapter, part):
     return closed
 
 
+def everything():
+    """Os nós do jogo, o que fica pintado no chão e o que cresce nele."""
+    return *split(), plants(terrain.build())
+
+
 def script(nodes, painted, growing):
     """O texto de world_layout.gd."""
     logical = lambda v: v * 2 // 3
@@ -294,6 +299,9 @@ def script(nodes, painted, growing):
         "##",
         "## WEATHER é o ar próprio de alguns terrenos: o tema dele (world/air.gd) e a área",
         "## da elipse, em pixels do mundo.",
+        "##",
+        "## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o",
+        "## meio do bando, em pixels do mundo, e quantos são.",
         "",
         "const MAP := [",
         *[f'\t"{row}",' for row in L.MAP],
@@ -309,6 +317,10 @@ def script(nodes, painted, growing):
         "",
         "const WEATHER := [",
         *_weather(),
+        "]",
+        "",
+        "const FLOCKS := [",
+        *[f'\t["{kind}", Vector2({round(x * T * 2 / 3)}, {round(y * T * 2 / 3)}), {count}],' for kind, x, y, count in L.FLOCKS],
         "]",
     ]
     return "\n".join(lines) + "\n"
@@ -331,6 +343,6 @@ def _rows(points, width=14):
 
 
 if __name__ == "__main__":
-    apart = (*split(), plants(terrain.build()))
-    SCRIPT.write_text(script(*apart))
-    print("{} nós, {} pintados no chão, {} plantas".format(*map(len, apart)))
+    lists = everything()
+    SCRIPT.write_text(script(*lists))
+    print("{} nós, {} pintados no chão, {} plantas".format(*map(len, lists)))
