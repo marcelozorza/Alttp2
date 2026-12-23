@@ -597,31 +597,24 @@ class Map:
             for edge in self.edges:
                 self.edges_from.setdefault(edge[0], []).append(edge)
         reached = {start}
-        frontier = [start]
-        waiting = []
-        while frontier:
-            while frontier:
-                node = frontier.pop()
-                if node in stop:
-                    return reached
-                for edge in self.edges_from.get(node, ()):
-                    if edge[1] in reached:
-                        continue
-                    if self.can_pass(edge, tools, opened, reached, open_gates):
-                        reached.add(edge[1])
-                        frontier.append(edge[1])
-                    else:
-                        waiting.append(edge)
-            still = []
-            for edge in waiting:
+        pending = list(self.edges_from.get(start, ()))
+        grew = start not in stop
+        while grew:
+            grew = False
+            refused = []
+            while pending:
+                edge = pending.pop()
                 if edge[1] in reached:
                     continue
-                if self.can_pass(edge, tools, opened, reached, open_gates):
-                    reached.add(edge[1])
-                    frontier.append(edge[1])
-                else:
-                    still.append(edge)
-            waiting = still
+                if not self.can_pass(edge, tools, opened, reached, open_gates):
+                    refused.append(edge)
+                    continue
+                grew = True
+                reached.add(edge[1])
+                if edge[1] in stop:
+                    return reached
+                pending.extend(self.edges_from.get(edge[1], ()))
+            pending = refused
         return reached
 
     def open_gates_from(self, reached, tools):
@@ -641,6 +634,14 @@ class Map:
         reached = {start}
         nodes = {self.node_of[start]}
         frontier = [start]
+
+        def reopen(cells):
+            """Volta à busca nas casas já alcançadas em volta destas."""
+            for x, y in cells:
+                around = {(x + dx, y + dy) for dx, dy in STEPS}
+                if (x, y) not in reached:
+                    frontier.extend(around & reached - set(frontier))
+
         while True:
             while frontier:
                 cell = frontier.pop()
@@ -666,15 +667,8 @@ class Map:
             # Uma grade verde cuja placa acaba de ser alcançada reabre a
             # busca nas casas vizinhas dela.
             for node in self.plate_sources:
-                if not self.plate_reached(node, nodes, tools):
-                    continue
-                for cell in self.node_cells(node):
-                    if cell in reached:
-                        continue
-                    for dx, dy in STEPS:
-                        n = (cell[0] + dx, cell[1] + dy)
-                        if n in reached and n not in frontier:
-                            frontier.append(n)
+                if self.plate_reached(node, nodes, tools):
+                    reopen(self.node_cells(node))
             # Um puxão pela grade verde cuja placa acaba de ser alcançada
             # reabre a busca na casa de onde se lança.
             for cell, pulls in self.leash_pulls.items():
@@ -690,15 +684,8 @@ class Map:
                         frontier.append(cell)
                         break
             for slot in self.gates:
-                if self.gate_source.get(slot) not in nodes:
-                    continue
-                for cell in self.gate_cells[slot]:
-                    if cell in reached:
-                        continue
-                    for dx, dy in STEPS:
-                        n = (cell[0] + dx, cell[1] + dy)
-                        if n in reached and n not in frontier:
-                            frontier.append(n)
+                if self.gate_source.get(slot) in nodes:
+                    reopen(self.gate_cells[slot])
             if not frontier:
                 return reached
 
@@ -877,10 +864,7 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
         if blocks.get(slot) in MECH_TYPES:
             check_mech_slot(m, slot, blocks[slot], errors)
             continue
-        xs = [c[0] for c in cells]
-        ys = [c[1] for c in cells]
-        w = max(xs) - min(xs) + 1
-        h = max(ys) - min(ys) + 1
+        (left, top), w, h = bounds(cells)
         if w * h != len(cells):
             errors.append("vaga %s não é um retângulo" % slot)
         if slot not in blocks:
@@ -898,17 +882,17 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
                 errors.append(
                     "degrau %s precisa ocupar %d linha(s), ocupa %d" % (slot, LEDGES[kind], h)
                 )
-            for x in range(min(xs), max(xs) + 1):
-                above = m.tile((x, min(ys) - 1))
-                below = m.tile((x, max(ys) + 1))
+            for x in range(left, left + w):
+                above = m.tile((x, top - 1))
+                below = m.tile((x, top + h))
                 # Um inimigo em cima do chão alto toma o caractere da casa, e
                 # aí o nível fica a cargo de check_heights.
                 if above in FLOORS and LEVELS[above] < LEDGES[kind]:
-                    errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, min(ys))))
+                    errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
                 elif above not in FLOORS and above not in ACTORS and above not in PITS:
-                    errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, min(ys))))
+                    errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
                 if below in "# " or below in SLOTS or below in LOCATIONS:
-                    errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, max(ys))))
+                    errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, top + h - 1)))
     for slot in blocks:
         if slot not in "".join(m.rows):
             errors.append("BLOCKS cita a vaga %s, que não está no mapa" % slot)
@@ -932,17 +916,19 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
     return present
 
 
+def bounds(cells):
+    """O canto e os lados do menor retângulo que cobre estas casas."""
+    xs, ys = zip(*cells)
+    return (min(xs), min(ys)), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+
 def check_mech_slot(m, slot, kind, errors):
     """Porta de mecanismo: cada grupo de casas vizinhas é um retângulo cheio,
     e a sala tem o objeto que abre a porta."""
     nodes = sorted(set(n for n, s in enumerate(m.node_slot) if s == slot))
     for node in nodes:
         cells = m.node_cells(node)
-        xs = [c[0] for c in cells]
-        ys = [c[1] for c in cells]
-        w = max(xs) - min(xs) + 1
-        h = max(ys) - min(ys) + 1
-        where = (min(xs), min(ys))
+        where, w, h = bounds(cells)
         if w * h != len(cells):
             errors.append("vaga %s em %s não é um retângulo" % (slot, where))
         needs = ROOM_NEEDS.get(kind)
