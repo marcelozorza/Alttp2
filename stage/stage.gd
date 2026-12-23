@@ -35,6 +35,7 @@ var first_scene := FIRST_SCENE
 var _path := ""
 var _switching := false
 var _curtain := Spotlight.new(CURTAIN_COLOR, Spotlight.SHUT)
+var _pointer: Pointer
 ## O movimento da cortina. Um novo encerra o anterior.
 var _sweep: Tween
 
@@ -51,6 +52,8 @@ func _ready() -> void:
 	_frame.size = RENDER
 	_curtain.process_mode = Node.PROCESS_MODE_ALWAYS
 	_curtain_layer.add_child(_curtain)
+	_pointer = Pointer.new(_viewport)
+	add_child(_pointer)
 	resized.connect(_fit)
 	_fit()
 	_replace(first_scene)
@@ -145,3 +148,4 @@ func _fit() -> void:
 	var ratio := minf(size.x / RENDER.x, size.y / RENDER.y)
 	_frame.scale = Vector2.ONE * ratio
 	_frame.position = ((size - Vector2(RENDER) * ratio) / 2.0).round()
+	_pointer.fit(ratio)

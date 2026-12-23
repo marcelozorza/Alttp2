@@ -12,17 +12,10 @@ SIZE = (96, 72)
 CENTER = (48, 36)
 
 
-def _dots(rows, colors, at=(0, 0), image=None):
-    """Desenho em texto: cada letra é um pixel com a cor dela, e o ponto é vazio.
-    at desloca o meio do desenho a partir do meio do quadro."""
+def _dots(rows, colors, image=None):
+    """Um desenho em texto no meio do quadro."""
     image = fx.blank(*SIZE) if image is None else image
-    left = CENTER[0] + at[0] - len(rows[0]) // 2
-    top = CENTER[1] + at[1] - len(rows) // 2
-    for y, row in enumerate(rows):
-        for x, letter in enumerate(row):
-            if letter != ".":
-                image[top + y, left + x] = (*palette.rgb(colors[letter]), 255)
-    return image
+    return fx.dots(image, rows, colors, CENTER[0] - len(rows[0]) // 2, CENTER[1] - len(rows) // 2)
 
 
 def _tones(ramp, *steps):

@@ -10,6 +10,32 @@ PAD_CELL = (54, 54)
 FRAME = 48
 # Rampa das molduras e dos botões.
 UI = "slate"
+# A pata do Giorgino com um dedo esticado e a coleira no punho. A ponta fica no alto.
+POINTER = """
+....kk............
+...kwwk...........
+...kwwlk..........
+...kwwlk..........
+...kwwlkkkk.......
+...kwwlkwwlkkk....
+...kwwldwwlkwlk...
+.kkkwwldwwldwlgk..
+kwwkwwwlwwwlwwlgk.
+kwwlwwwwwwwwwwlgk.
+klwwwwwwwwwwwwlgk.
+.kwwwwwwwwwwwllgk.
+.klwwwwwwwwwwlgk..
+..klwwwwwwwwllgk..
+..kglwwwwwwwlgk...
+...kglwwwwwllgk...
+....klwwwwwlgk....
+....krrrpprrsk....
+....krrrrrrssk....
+....kssssssttk....
+.....klwwwlgk.....
+.....kllllggk.....
+......kkkkkk......
+"""
 
 
 def _put(image, mask, color, alpha=255):
@@ -39,6 +65,12 @@ def pad(kind):
     layer(image, disc(x, y, 23.4, 1.0), UI, 0.56, 2.4, 2.2)
     layer(image, disc(x, y, 19.8, 1.0), UI, 0.14, 4.0, -2.2)
     return image
+
+
+def pointer():
+    """O ponteiro do mouse."""
+    colors = dict(zip("dglw", palette.RAMPS["fur"][2:])) | dict(zip("tsrp", palette.RAMPS["red"][1:])) | {"k": palette.INK}
+    return fx.dots(fx.blank(18, 24), POINTER.split(), colors, 0, 0)
 
 
 def panel():
@@ -86,7 +118,7 @@ def focus():
 
 def button(kind):
     """Botão de menu com relevo. Apertado, desce para dentro da sombra."""
-    ramp, tone = {"normal": (UI, 0.30), "hover": (UI, 0.38), "pressed": ("gold", 0.36), "off": ("iron", 0.20)}[kind]
+    ramp, tone = {"normal": (UI, 0.30), "pressed": ("gold", 0.36), "off": ("iron", 0.20)}[kind]
     x, y = grid(FRAME, FRAME)
     image = fx.blank(FRAME, FRAME)
     drop = 3 if kind == "pressed" else 0

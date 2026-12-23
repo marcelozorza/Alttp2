@@ -86,26 +86,35 @@ var cells: Array[Vector2i] = []
 
 var _rows: Array[String] = []
 var _blocks := {}
+## O caractere de cada casa e o que já se procurou uma vez: as casas de um caractere
+## e o nível do chão de uma casa. Montar uma dungeon faz dezenas de milhares de
+## perguntas.
+var _tiles: Dictionary[Vector2i, String] = {}
+var _places: Dictionary[String, Array] = {}
+var _levels: Dictionary[Vector2i, int] = {}
 
 
 func _init(rows: Array, blocks: Dictionary) -> void:
+	_blocks = blocks
 	for row: String in rows:
 		_rows.append(row)
 		width = maxi(width, row.length())
 	height = _rows.size()
 	cells = cells_in(Rect2i(0, 0, width, height))
-	_blocks = blocks
+	for y: int in height:
+		for x: int in _rows[y].length():
+			_tiles[Vector2i(x, y)] = _rows[y][x]
 
 
 ## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
 ## jogo, elas seguem sendo parede.
 func to_draw() -> ChapterMap:
-	var drawn := ChapterMap.new(_rows, _blocks)
-	for wall: Rect2i in runs_in(Rect2i(0, 0, width, height), is_wall):
+	var rows := _rows.duplicate()
+	for wall: Rect2i in runs_of(find_all("#")):
 		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
 			for cell: Vector2i in cells_in(wall):
-				drawn._rows[cell.y][cell.x] = PILLAR
-	return drawn
+				rows[cell.y][cell.x] = PILLAR
+	return ChapterMap.new(rows, _blocks)
 
 
 ## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
@@ -127,18 +136,14 @@ static func cells_in(place: Rect2i) -> Array[Vector2i]:
 	return found
 
 
-## Os trechos de casas vizinhas numa linha que passam na prova, de cima para
-## baixo.
-static func runs_in(place: Rect2i, passes: Callable) -> Array[Rect2i]:
+## Junta em trechos as casas vizinhas da mesma linha. Elas vêm linha por linha.
+static func runs_of(some: Array[Vector2i]) -> Array[Rect2i]:
 	var runs: Array[Rect2i] = []
-	for y: int in range(place.position.y, place.end.y):
-		var length := 0
-		for x: int in range(place.position.x, place.end.x + 1):
-			if x < place.end.x and passes.call(Vector2i(x, y)):
-				length += 1
-			elif length > 0:
-				runs.append(Rect2i(x - length, y, length, 1))
-				length = 0
+	for cell: Vector2i in some:
+		if runs and runs[-1].end == cell + Vector2i.DOWN:
+			runs[-1].size.x += 1
+		else:
+			runs.append(Rect2i(cell, Vector2i.ONE))
 	return runs
 
 
@@ -188,9 +193,7 @@ func area() -> Rect2:
 
 ## Caractere da casa, ou espaço fora da grade.
 func tile(cell: Vector2i) -> String:
-	if cell.y < 0 or cell.y >= height or cell.x < 0 or cell.x >= _rows[cell.y].length():
-		return " "
-	return _rows[cell.y][cell.x]
+	return _tiles.get(cell, " ")
 
 
 ## Verdadeiro na casa com chão: nem parede, nem buraco, nem fora do mapa.
@@ -199,7 +202,7 @@ func is_firm(cell: Vector2i) -> bool:
 
 
 func is_wall(cell: Vector2i) -> bool:
-	return tile(cell) == "#"
+	return _tiles.get(cell) == "#"
 
 
 func is_plain(cell: Vector2i) -> bool:
@@ -211,7 +214,7 @@ func is_plain(cell: Vector2i) -> bool:
 func is_clear(cell: Vector2i) -> bool:
 	var character := tile(cell)
 	return (
-		is_plain(cell)
+		PLAIN.contains(character)
 		or SPAWNS.contains(character)
 		or MapLegend.ENEMIES.has(character)
 		or MapLegend.BOSSES.has(character)
@@ -233,24 +236,24 @@ func is_face(cell: Vector2i) -> bool:
 	return is_wall(cell) and is_inside(cell + Vector2i.DOWN)
 
 
-## As casas com o caractere, linha por linha.
+## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a
+## muda.
 func find_all(character: String) -> Array[Vector2i]:
-	var found: Array[Vector2i] = []
-	for y: int in height:
-		var x := _rows[y].find(character)
-		while x >= 0:
-			found.append(Vector2i(x, y))
-			x = _rows[y].find(character, x + 1)
-	return found
+	if not _places.has(character):
+		var found: Array[Vector2i] = []
+		for y: int in height:
+			var x := _rows[y].find(character)
+			while x >= 0:
+				found.append(Vector2i(x, y))
+				x = _rows[y].find(character, x + 1)
+		_places[character] = found
+	return _places[character]
 
 
 ## Primeira casa com o caractere, ou NO_CELL.
 func find(character: String) -> Vector2i:
-	for y: int in height:
-		var x := _rows[y].find(character)
-		if x >= 0:
-			return Vector2i(x, y)
-	return NO_CELL
+	var found := find_all(character)
+	return found[0] if found else NO_CELL
 
 
 ## Retângulos de uma vaga, um por grupo de casas vizinhas, para os tipos de
@@ -284,23 +287,15 @@ func block_type(slot: String) -> int:
 	return _blocks.get(slot, -1)
 
 
-## Nível do chão: 0 no chão comum, 1 no chão alto (":"), o topo de um degrau,
-## e 2 no chão mais alto ("^"), o topo de um degrau duplo. Um baú, um inimigo
-## ou um bloqueio toma o caractere da casa, então fica no nível do chão mais
-## alto ao lado dele.
+## Nível do chão, o lugar do caractere em PLAIN: 0 no chão comum, 1 no chão alto,
+## o topo de um degrau, e 2 no mais alto, o topo de um degrau duplo. Um baú, um
+## inimigo ou um bloqueio toma o caractere da casa, então fica no nível do chão
+## mais alto ao lado dele.
 func height_level(cell: Vector2i) -> int:
-	var character := tile(cell)
-	if character == "^":
-		return 2
-	if character == ":":
-		return 1
-	if character == "." or character == "#" or character == " ":
-		return 0
-	var level := 0
-	for step: Vector2i in STEPS:
-		var neighbor := tile(cell + step)
-		if neighbor == "^":
-			return 2
-		if neighbor == ":":
-			level = 1
-	return level
+	if not _levels.has(cell):
+		var level := PLAIN.find(tile(cell))
+		if level < 0 and is_inside(cell):
+			for step: Vector2i in STEPS:
+				level = maxi(level, PLAIN.find(tile(cell + step)))
+		_levels[cell] = maxi(level, 0)
+	return _levels[cell]

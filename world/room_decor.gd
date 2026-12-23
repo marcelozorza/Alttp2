@@ -4,10 +4,11 @@ extends RefCounted
 ## MapView pinta.
 ##
 ## Cada trecho de parede se divide em vãos iguais, com uma coluna entre eles, e
-## os vãos se enchem em espelho: tocha, bandeira, tocha. As passagens ficam
-## entre duas colunas, e as portas entre duas tochas. O centro leva a peça do
-## tema quando o chão ali está livre. Tudo sai da forma da sala e de um sorteio
-## por posição, então a mesma dungeon fica igual em toda partida.
+## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
+## seguem da ponta para o meio, e a primeira muda de parede para parede. As
+## passagens ficam entre duas colunas, e as portas entre duas tochas. O centro
+## leva a peça do tema quando o chão ali está livre. Tudo sai da forma da sala e
+## de um sorteio por posição, então a mesma dungeon fica igual em toda partida.
 
 ## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante, a largura
 ## de um vão, em casas. O número de vãos é sempre ímpar, para haver um no meio.
@@ -97,7 +98,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 		var line := MineTrack.new(map, area, _has_emblem)
 		tracks = line.pieces
 		_taken = line.cells
-	var walls := ChapterMap.runs_in(area, map.is_face)
+	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(map.is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
 	for wall: Rect2i in walls:
@@ -171,8 +172,10 @@ func _dress(wall: Rect2i) -> void:
 	for i: int in bays:
 		var order := mini(i, bays - 1 - i)
 		var texture := look.sconce
-		if order % 2 == 1 or not texture:
-			texture = _hanging(Vector2i(area.position.x + order, wall.position.y))
+		if not texture:
+			texture = _hanging(wall.position.y, order)
+		elif order % 2 == 1:
+			texture = _hanging(wall.position.y, order / 2)
 		var x := left + (i + 0.5) * width
 		if wall.position.y == area.position.y:
 			x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
@@ -192,10 +195,12 @@ func _guards_door(wall: Rect2i) -> bool:
 	return false
 
 
-func _hanging(key: Vector2i) -> Texture2D:
+## A peça de parede que vem depois de outras nesta linha da sala.
+func _hanging(y: int, others: int) -> Texture2D:
 	if look.hangings.is_empty():
 		return null
-	return look.hangings[chance(key, 7) % look.hangings.size()]
+	var first := chance(Vector2i(area.position.x, y), 7)
+	return look.hangings[(first + others) % look.hangings.size()]
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
@@ -246,10 +251,12 @@ func _add_pier(x: float, y: int) -> void:
 ## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura.
 func _is_open(place: Rect2i) -> bool:
 	var level := _map.height_level(place.position)
-	return ChapterMap.cells_in(place).all(
-		func(cell: Vector2i) -> bool:
-			return _map.is_clear(cell) and not _taken.has(cell) and _map.height_level(cell) == level
-	)
+	for y: int in range(place.position.y, place.end.y):
+		for x: int in range(place.position.x, place.end.x):
+			var cell := Vector2i(x, y)
+			if not _map.is_clear(cell) or _taken.has(cell) or _map.height_level(cell) != level:
+				return false
+	return true
 
 
 ## Qual peça do centro cobre esta casa, ou -1.
@@ -308,7 +315,10 @@ func _place_emblems() -> void:
 ## lado da sala, se houver.
 func _open_floors() -> Array[Rect2i]:
 	var widest := Rect2i()
-	for corner: Vector2i in ChapterMap.cells_in(area):
+	for corner: Vector2i in ChapterMap.cells_in(area).filter(_map.is_clear):
+		# Dali até o fim da sala, já não cabe um maior.
+		if Rect2i(corner, area.end - corner).get_area() <= widest.get_area():
+			continue
 		var place := Rect2i(corner, look.emblems[0])
 		if not _is_open(place):
 			continue

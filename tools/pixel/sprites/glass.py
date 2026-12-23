@@ -1,9 +1,10 @@
 """Vitrais dos castelos, a luz que cada janela põe no piso e o sol das ruínas."""
 
 from .. import glass
-from ..sheet import Still
+from ..sheet import Sheet, Still
 
 PANE = (21, 30)
+FRAMED = (33, 39)
 
 
 def _window(name, ramp, tones, figure):
@@ -14,11 +15,19 @@ def _window(name, ramp, tones, figure):
     ]
 
 
+def _open_arch(t):
+    return glass.framed(glass.opening(*PANE, t), 6, "sky_wall")
+
+
 def items():
+    # A nuvem anda um pixel por quadro.
+    steps = PANE[0] + 2 * glass.OFFSTAGE
     mill, kennel = glass.round_pane(96, "gold", 5, 10), glass.barred(96, 96, "gold", 5)
     return [
         *_window("castle", "castle_wall", glass.CASTLE, "paw"),
         *_window("keep", "keep_wall", glass.KEEP, "crown"),
+        Still("sky_arch", lambda: _open_arch(0.0)),
+        Sheet("sky_arch_loop", FRAMED, (0, 0), loose=True).run("loop", _open_arch, steps, 14),
         Still("mill_light", lambda: glass.cast(*mill, (57, 81), alpha=84)),
         Still("sun_pool", lambda: glass.sun_pool(192, 180)),
         Still("sunbeam", lambda: glass.sunbeam(330, 360, 150, 105)),

@@ -56,7 +56,7 @@ static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE
 	body.collision_mask = 0
-	MapWalls.build(map, body, ChapterMap.PITS)
+	MapWalls.build(map.cells.filter(map.is_pit), body)
 	field.add_child(body)
 	return field
 

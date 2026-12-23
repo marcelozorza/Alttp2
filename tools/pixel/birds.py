@@ -20,7 +20,7 @@ PLUMAGES = {
     "snowbird": dict(b="slate 4", a="slate 3", p="slate 1", c="bone 5", r="bone 5", v="bone 5", l="bone 4", o="orange 3", g="slate 2"),
     "bluebird": dict(b="blue 3", a="blue 2", p="blue 1", c="blue 3", r="bone 4", v="orange 4", l="bone 5", o="slate 1", g="slate 2"),
 }
-EYE = "coat 0"
+EYE = dict(e="coat 0")
 
 STAND = [
     "......cccc...",
@@ -151,16 +151,14 @@ DOWN = [
 
 
 def _drawn(rows, plumage):
-    body, legs = fx.blank(*SIZE), fx.blank(*SIZE)
-    left, top = FOOT[0] - len(rows[0]) // 2, FOOT[1] - len(rows)
-    for y, row in enumerate(rows):
-        for x, letter in enumerate(row):
-            if letter == ".":
-                continue
-            ramp, tone = plumage.get(letter, EYE).split()
-            # As pernas são finas demais para levar contorno.
-            layer = legs if letter == "g" else body
-            layer[top + y, left + x] = (*palette.ramp(ramp)[int(tone)], 255)
+    colors = {}
+    for letter, name in (plumage | EYE).items():
+        ramp, tone = name.split()
+        colors[letter] = palette.RAMPS[ramp][int(tone)]
+    at = (FOOT[0] - len(rows[0]) // 2, FOOT[1] - len(rows))
+    body = fx.dots(fx.blank(*SIZE), [row.replace("g", ".") for row in rows], colors, *at)
+    # As pernas são finas demais para levar contorno.
+    legs = fx.dots(fx.blank(*SIZE), ["".join(c if c == "g" else "." for c in row) for row in rows], colors, *at)
     return over(fx.outline(body), legs)
 
 

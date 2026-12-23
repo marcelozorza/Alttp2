@@ -27,8 +27,7 @@ const LIGHT_REACH := 70.0
 ## Meia largura e meia altura dos pés do personagem (player.tscn).
 const FEET_HALF := Vector2(12.0, 8.0)
 
-var _blow_ticks := 0
-var _last_blow_tick := -1000
+var _wind := SteadyWind.new(BLOW_TIME)
 var _light: Lighting.Source
 
 
@@ -37,15 +36,9 @@ func _ready() -> void:
 	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.12, size / 2.0)
 
 
-## Sopro da ventarola, uma vez por tick. Conta só o sopro seguido.
+## Sopro da ventarola, a cada tick.
 func blow(_direction: Vector2) -> void:
-	if cleared or _last_blow_tick == Clock.tick:
-		return
-	if Clock.tick - _last_blow_tick > 1:
-		_blow_ticks = 0
-	_last_blow_tick = Clock.tick
-	_blow_ticks += 1
-	if _blow_ticks >= GameMath.ticks(BLOW_TIME):
+	if not cleared and _wind.feel():
 		cleared = true
 		_clear_tick = Clock.tick
 		for foot: Vector2 in _feet():
@@ -103,9 +96,7 @@ func _away(feet: Vector2) -> Vector2:
 func _flame_height() -> float:
 	if cleared:
 		return (1.0 - BLOWN_SHRINK) * maxf(0.0, 1.0 - float(_ticks_since_clear()) / FADE_TICKS)
-	if Clock.tick - _last_blow_tick > 1:
-		return 1.0
-	return 1.0 - BLOWN_SHRINK * float(_blow_ticks) / GameMath.ticks(BLOW_TIME)
+	return 1.0 - BLOWN_SHRINK * _wind.share()
 
 
 ## Casa por casa, de cima para baixo, cada uma no próprio passo para a parede

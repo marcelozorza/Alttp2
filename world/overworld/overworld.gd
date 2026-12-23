@@ -37,7 +37,10 @@ func _ready() -> void:
 	_scenery.plant(_objects)
 	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
 	Progress.practice = false
-	MapWalls.build(map, _walls, SOLID)
+	MapWalls.build(
+		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
+		_walls
+	)
 	_build_cells()
 	_build_plates()
 	_player.restore(Progress.tools, Progress.max_health)

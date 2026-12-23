@@ -40,8 +40,7 @@ const RING_PUSH_SPEED := 260.0
 ## Dano que o espantalho aceita com o anel apagado antes de atear fogo de novo.
 @export_range(1, 40, 1) var cycle_damage := 4
 
-var _blow_ticks := 0
-var _last_blow_tick := -1000
+var _wind := SteadyWind.new(RING_BLOW_TIME)
 var _relight_tick := -1000
 var _cycle_taken := 0
 ## Lugar de cada fogueira do anel, do fundo para a frente.
@@ -67,7 +66,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	super()
-	_blow_ticks = 0
+	_wind.forget()
 	_cycle_taken = 0
 
 
@@ -76,19 +75,12 @@ func ring_lit() -> bool:
 	return _shell
 
 
-## Sopro da ventarola (items/hand_fan.gd), uma vez por tick. Conta só o sopro
-## seguido, como a parede de fogo.
+## Sopro da ventarola (items/hand_fan.gd), a cada tick.
 func blow(_direction: Vector2) -> void:
-	if _state == State.DEAD or not _shell or _last_blow_tick == Clock.tick:
-		return
-	if Clock.tick - _last_blow_tick > 1:
-		_blow_ticks = 0
-	_last_blow_tick = Clock.tick
-	_blow_ticks += 1
-	if _blow_ticks >= GameMath.ticks(RING_BLOW_TIME):
+	if _state != State.DEAD and _shell and _wind.feel():
 		_break_shell(&"fire_out")
 		_cycle_taken = 0
-		_blow_ticks = 0
+		_wind.forget()
 		for fire: Vector2 in _fires:
 			OneShot.spawn(self, SMOKE, &"rise", global_position + fire)
 
@@ -127,7 +119,7 @@ func _physics_process(delta: float) -> void:
 func _relight() -> void:
 	_shell = true
 	_relight_tick = Clock.tick
-	_blow_ticks = 0
+	_wind.forget()
 	Sfx.play(&"fire_shoot")
 
 
@@ -149,9 +141,7 @@ func _burn_player() -> void:
 func _ring_height() -> float:
 	if not _shell:
 		return 0.0
-	var height := 1.0
-	if Clock.tick - _last_blow_tick <= 1:
-		height = 1.0 - 0.6 * float(_blow_ticks) / GameMath.ticks(RING_BLOW_TIME)
+	var height := 1.0 - 0.6 * _wind.share()
 	var growing := Clock.tick - _relight_tick
 	if growing < RELIGHT_TICKS:
 		height = minf(height, float(growing + 1) / RELIGHT_TICKS)

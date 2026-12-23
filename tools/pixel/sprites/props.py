@@ -11,6 +11,7 @@ from ..sheet import Sheet, Still
 WALL = dict(pitch=0.20)
 SWAYS = 12
 TURNS = 24
+HOURS = 48
 
 
 def _still(name, model, size, foot=None, **options):
@@ -64,6 +65,9 @@ def items():
         *_moving("gear", (36, 36), (18, 35), p.gear, _posed(TURNS, lambda t: p.gear(turn=90 * t), (36, 36), (18, 35)), 5),
         _still("sky_window", p.window, (36, 36), (18, 35), **WALL),
         *_moving("pennants", (48, 30), (24, 33), p.pennants, _posed(SWAYS, p.pennants, (48, 30), (24, 33)), 5),
+        *_swaying("star_banner", (36, 51), (18, 48), p.star_banner, 5, 2.4, 0.55),
+        *_moving("sky_dial", (36, 36), (18, 35), p.dial, _posed(HOURS, p.dial, (36, 36), (18, 35)), 8),
+        *_moving("wind_chime", (33, 36), (16.5, 35), p.chime, _posed(TURNS, p.chime, (33, 36), (16.5, 35)), 5),
         _still("mine_lantern", p.lantern, (24, 36), (12, 45), **WALL),
         _still("mine_beam", p.beam, (48, 48), (24, 48), **WALL),
         _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),

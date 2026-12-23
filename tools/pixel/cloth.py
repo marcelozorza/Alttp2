@@ -11,7 +11,7 @@ import numpy as np
 from . import palette
 
 # Tons de pano que clareiam e escurecem com a onda, e o mais claro a que chegam.
-CLOTHS = (("red", 4), ("gold", 4))
+CLOTHS = (("red", 4), ("purple", 4), ("gold", 4))
 # Do meio da onda ao ponto em que o pano pega a luz, de 0 a 1, e quanto a faixa
 # de luz desce de um lado ao outro dele, em voltas.
 LIT = 0.88

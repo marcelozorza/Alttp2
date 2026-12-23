@@ -9,13 +9,21 @@ const DISABLED := Color("8290ac")
 
 ## Largura mínima dos botões grandes, para uma coluna deles ficar alinhada.
 const MIN_WIDTH := 228.0
-## Moldura de cada estado do botão. A do foco é vazada e fica por cima.
+## Moldura de cada estado do botão. A do foco é vazada e fica por cima. O mouse leva
+## o foco ao botão em que se mexe, e só o foco marca a escolha.
 const BOXES := {
 	&"normal": &"button_normal",
-	&"hover": &"button_hover",
+	&"hover": &"button_normal",
 	&"pressed": &"button_pressed",
 	&"disabled": &"button_off",
 	&"focus": &"focus",
+}
+const COLORS := {
+	&"font_color": TEXT,
+	&"font_hover_color": TEXT,
+	&"font_pressed_color": FOCUS,
+	&"font_disabled_color": DISABLED,
+	&"font_focus_color": FOCUS,
 }
 
 
@@ -40,18 +48,25 @@ static func button(text: String, action: Callable, small := false) -> Button:
 		result.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	result.add_theme_font_override("font", Fonts.SMALL if small else Fonts.BIG)
 	result.add_theme_font_size_override("font_size", Fonts.SMALL_SIZE if small else Fonts.BIG_SIZE)
-	result.add_theme_color_override("font_color", TEXT)
-	result.add_theme_color_override("font_focus_color", FOCUS)
-	result.add_theme_color_override("font_hover_color", TEXT)
-	result.add_theme_color_override("font_pressed_color", FOCUS)
-	result.add_theme_color_override("font_disabled_color", DISABLED)
+	for state: StringName in COLORS:
+		result.add_theme_color_override(state, COLORS[state])
 	var padding := Vector2(12.0, 2.0) if small else Vector2(16.0, 4.0)
 	for state: StringName in BOXES:
 		result.add_theme_stylebox_override(state, Frames.make(BOXES[state], padding))
 	result.pressed.connect(Sfx.play.bind(&"menu_confirm"))
 	result.pressed.connect(action)
 	result.focus_entered.connect(_on_focus)
+	result.gui_input.connect(_on_mouse.bind(result))
+	# O mouse pode ficar parado em cima de um botão com o foco em outro.
+	var paint := result.add_theme_color_override
+	result.focus_entered.connect(paint.bind(&"font_hover_color", FOCUS))
+	result.focus_exited.connect(paint.bind(&"font_hover_color", TEXT))
 	return result
+
+
+static func _on_mouse(event: InputEvent, button: Button) -> void:
+	if event is InputEventMouseMotion and not button.disabled and not button.has_focus():
+		button.grab_focus()
 
 
 static func _on_focus() -> void:

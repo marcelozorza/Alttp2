@@ -35,6 +35,7 @@ window/size/mode=3
 
 [gui]
 
+common/show_focus_state_on_pointer_event=2
 theme/custom_font="res://ui/font/giorgino.fnt"
 theme/default_font_size=16
 

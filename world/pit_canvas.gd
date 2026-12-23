@@ -38,8 +38,8 @@ static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 	_add(view, area, MapLegend.ABYSS, ABYSS, "", ABYSS_DRIFT)
 	if look.pit_glow == Color.BLACK:
 		return
-	for cell: Vector2i in ChapterMap.cells_in(area):
-		if view.map.tile(cell) == MapLegend.HOLE and posmod(cell.x + cell.y * 2, 5) == 0:
+	for cell: Vector2i in view.map.find_all(MapLegend.HOLE):
+		if area.has_point(cell) and posmod(cell.x + cell.y * 2, 5) == 0:
 			view.lights.append([ChapterMap.center_of(cell), GLOW_REACH, look.pit_glow, 0.2])
 
 
@@ -47,9 +47,7 @@ static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 static func _add(
 	view: MapView, area: Rect2i, character: String, bottom: String, clouds: String, drift: Vector2
 ) -> void:
-	var strips := ChapterMap.runs_in(
-		area, func(cell: Vector2i) -> bool: return view.map.tile(cell) == character
-	)
+	var strips := ChapterMap.runs_of(view.map.find_all(character).filter(area.has_point))
 	if strips.is_empty():
 		return
 	var pit := PitCanvas.new()

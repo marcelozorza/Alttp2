@@ -162,7 +162,7 @@ func _ready() -> void:
 	_map_view.furnish($Furniture as Node2D, _objects)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
-	MapWalls.build(map, _walls)
+	MapWalls.build(map.find_all("#"), _walls)
 	_holes = HoleField.build(map, rooms)
 	if _holes:
 		_switches.add_child(_holes)
