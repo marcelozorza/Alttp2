@@ -28,4 +28,10 @@ def items():
     clean.turn("blink", g.idle, 1, sides=("down", "side"), blink=True)
     clean.turn("swing", g.swing, 5, 2, loop=False)
     clean.turn("cheer", g.cheer, 8, 5, sides=("down",))
+    # As manias de quem fica parado.
+    clean.turn("look", g.look, 8, 10, loop=False)
+    clean.turn("sniff", g.sniff, 8, 9, loop=False)
+    clean.turn("scratch", g.scratch, 4, 4)
+    clean.turn("stretch", g.stretch, 8, 9, loop=False)
+    clean.turn("shake", g.shake, 4, 3)
     return [clean, _sheet("giorgino_goo", True)]

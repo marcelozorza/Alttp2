@@ -22,6 +22,12 @@ const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca por alguns ticks de tempos em tempos.
 const BLINK_EVERY := 190
 const BLINK_TICKS := 7
+## Manias de quem espera, na ordem em que vêm, e quantas vezes cada uma se
+## repete. Uma a cada tantos ticks parado, e qualquer botão o traz de volta.
+const HABITS: Array[Array] = [
+	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
+]
+const HABIT_EVERY := 330
 ## Ticks entre os sons de passo da corrida.
 const RUN_STEP_TICKS := 9
 ## Cor da espada travada. A granada do ugly usa a mesma cor.
@@ -48,6 +54,8 @@ var lag := 0.0
 var _grown_height := 0.0
 ## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
 var _last_step := 0
+## Desde que tick ele está parado e sem botão apertado.
+var _still_since := 0
 
 @onready var _player: Player = get_parent()
 @onready var _body: Sprite2D = $Art
@@ -117,8 +125,7 @@ func _tool_clip() -> StringName:
 
 ## Escolhe o quadro pela postura e pela frente: sem vida, deitado, no golpe, o
 ## braço estendido com a espada, com uma ferramenta, a pose dela, e no resto,
-## no ar, correndo, andando ou parado. Parado, ele respira e pisca de vez em
-## quando.
+## no ar, correndo, andando ou parado.
 func _show_frame() -> void:
 	var running := _player.state == Player.State.RUN
 	var moving := running or _player.state == Player.State.WALK
@@ -159,12 +166,31 @@ func _show_frame() -> void:
 		clip = &"walk"
 		if _player.is_tired():
 			elapsed /= 2
-	elif Clock.tick % BLINK_EVERY < BLINK_TICKS and toward.y >= 0.0 and sheet == SHEET:
-		clip = &"blink"
+	if clip != &"idle" or sheet != SHEET or Input.is_anything_pressed():
+		_still_since = Clock.tick
+	if clip == &"idle" and sheet == SHEET:
+		var still := Clock.tick - _still_since
+		var habit := _habit(still, toward)
+		if not habit.is_empty():
+			clip = habit
+			elapsed = still % HABIT_EVERY
+		elif Clock.tick % BLINK_EVERY < BLINK_TICKS and toward.y >= 0.0:
+			clip = &"blink"
 	sheet.apply(_body, sheet.frame(sheet.clip_for(clip, toward), elapsed), toward.x < 0.0)
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
 	_body.offset += BlockArt.shake_offset(_player.denied_tick)
 	_sound_step(running and moving and not _player.is_airborne())
+
+
+## A mania de quem está parado há tantos ticks, ou vazia: na maior parte do
+## tempo ele só respira e pisca.
+func _habit(still: int, toward: Vector2) -> StringName:
+	var turn := still / HABIT_EVERY - 1
+	if turn < 0:
+		return &""
+	var entry := HABITS[turn % HABITS.size()]
+	var ticks := SHEET.duration(SHEET.clip_for(entry[0], toward)) * (entry[1] as int)
+	return entry[0] if still % HABIT_EVERY < ticks else &""
 
 
 ## Só a corrida soa, um passo a cada troca de pata. Andar é silencioso (pedido

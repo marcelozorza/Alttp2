@@ -155,24 +155,96 @@ def _goo(m):
 GOO = Material("magenta", gloss=0.8, shift=-0.02)
 
 
-def idle(t, _yaw=0.0, goo=False, blink=False, armed=True):
-    """Parado, respirando."""
-    wave = math.sin(t * math.tau)
+REST = {"right": (-10.6, 2.6, 2.6), "left": (9.8, 2.2, 1.8), "blade": (-0.62, -0.28, 0.74), "pole": (0, -0.6, -0.8)}
+
+
+def _stand(bob=0.0, squash=1.0, lean=0.0, twist=0.0, tail=0.0, turn=(0, 0, 0), crane=(0, 0), goo=False, armed=True, hands=REST, **face):
+    """De pé, parado. turn é o giro da cabeça, crane, quanto ela desce e vai
+    para a frente, hands, onde ficam as patas e a lâmina, e face, a expressão."""
+    hands = {**REST, **hands}
     m = _figure()
     leg(m, (-4.3, 14.5, 0), 0)
     leg(m, (4.3, 14.5, 0), 0)
-    body(m, bob=wave * 0.5, squash=1.0 + wave * 0.02, tail=wave)
-    hand = arm(m, -1, (-10.6, 2.6 + wave * 0.5, 2.6))
+    body(m, lean, twist, bob, squash, tail)
+    right, left = np.array(hands["right"], float), np.array(hands["left"], float)
+    hand = arm(m, -1, right + (0, bob, 0), hands["pole"])
     if armed:
-        sword(m, hand, (-0.62, -0.28, 0.74))
-    arm(m, 1, (9.8, 2.2 + wave * 0.5, 1.8))
-    m.push((0, 27.4 + wave * 0.5, 1.2))
-    head(m, (0, 0, 0), eyes=SHUT if blink else OPEN, flop=wave * 0.12)
+        sword(m, hand, hands["blade"])
+    arm(m, 1, left + (0, bob, 0), hands["pole"])
+    m.push((0, 27.4 + bob - crane[0], 1.2 + crane[1]), turn)
+    head(m, (0, 0, 0), **face)
     if goo:
         _goo(m)
     m.pop()
     m.pop()
     return m
+
+
+def idle(t, _yaw=0.0, goo=False, blink=False, armed=True):
+    """Parado, respirando."""
+    wave = math.sin(t * math.tau)
+    eyes = SHUT if blink else OPEN
+    return _stand(wave * 0.5, 1.0 + wave * 0.02, tail=wave, goo=goo, armed=armed, eyes=eyes, flop=wave * 0.12)
+
+
+# Manias de quem espera. t vai de 0 a 1, e nas pontas ele está quase como parado.
+
+
+def _between(t, *values):
+    """O valor de agora entre os que se seguem a intervalos iguais."""
+    return float(np.interp(t * (len(values) - 1), range(len(values)), values))
+
+
+def look(t, _yaw=0.0):
+    """Olha para um lado, pisca e olha para o outro, de orelha em pé."""
+    yaw = _between(t, -14, -36, -40, -40, 4, 36, 40, 14)
+    perk = _between(t, 0.1, 0.5, 0.6, 0.4, 0.0, 0.5, 0.6, 0.1)
+    eyes = SHUT if 0.5 < t < 0.65 else OPEN
+    return _stand(twist=yaw * 0.16, tail=yaw / 40, turn=(-2, yaw, 0), eyes=eyes, ear_lift=perk, flop=-yaw / 90)
+
+
+def sniff(t, yaw=0.0):
+    """Abaixa a cabeça e fareja o chão, abanando o rabo. De lado, o focinho
+    vira um pouco para a câmera, senão a orelha o esconde."""
+    down = _between(t, 0.35, 0.85, 1.0, 1.0, 1.0, 1.0, 0.85, 0.35)
+    twitch = math.sin(t * math.tau * 3.5) * down
+    hands = {"right": (-11.4, 3.4, 1.0), "left": (10.6, 3.2, -0.6)}
+    turn = (18 * down + twitch * 4, twitch * 6 - (34 * down if yaw == 90.0 else 0), 0)
+    return _stand(-down * 0.8, lean=20 * down, tail=twitch * 1.6, turn=turn, crane=(3.4 * down, 3.4 * down), hands=hands, flop=0.4 * down)
+
+
+def scratch(t, yaw=0.0):
+    """Coça a bochecha com a pata livre, de cabeça tombada e olhos de gosto. De
+    lado a cabeça esconderia a pata, e ele arfa com a língua de fora."""
+    rub = math.sin(t * math.tau)
+    if yaw == 90.0:
+        return _stand(rub * 0.6, 1.0 + rub * 0.03, tail=rub * 1.6, turn=(-5 - rub * 2.0, -24, 0), eyes=HAPPY, mouth=1.9 + rub * 0.7, flop=rub * 0.25)
+    hands = {"left": (11.2, 22.6 + rub * 1.7, 4.2 + rub * 0.8), "pole": (1, -0.6, -0.4)}
+    turn = (2, 8, -17 + rub * 2.5)
+    return _stand(rub * 0.2, tail=rub * 0.8, turn=turn, hands=hands, eyes=HAPPY, mouth=0.35, flop=rub * 0.3, ear_lift=0.1)
+
+
+def shake(t, _yaw=0.0):
+    """Sacode a cabeça como quem sai da água, e o corpo vai atrás."""
+    now, late = math.sin(t * math.tau), math.sin(t * math.tau - 1.2)
+    hands = {"right": (-11.6, 4.0, 2.4), "left": (11.0, 3.8, 1.6)}
+    turn = (4, now * 20, now * 20)
+    return _stand(-0.6, lean=5, twist=-now * 9, tail=-now * 1.4, turn=turn, hands=hands, eyes=SHUT, flop=late * 1.5, ear_lift=0.35 + late * 0.35)
+
+
+def stretch(t, yaw=0.0):
+    """Boceja e se espreguiça, com as patas para o alto. De lado, a pata da
+    espada sobe por trás da cabeça, para a lâmina não cobrir o rosto."""
+    up = _between(t, 0.12, 0.45, 0.85, 1.0, 1.0, 0.9, 0.5, 0.15)
+    raised = {"right": (-13.6, 25.0, 1.0), "left": (12.8, 25.4, 0.6), "blade": (-0.44, 0.88, 0.10)}
+    if yaw == 90.0:
+        raised |= {"right": (-9.6, 22.4, -9.4), "blade": (-0.10, 0.74, -0.66)}
+    open_wide = {"right": (-15.0, 13.0, 4.0), "left": (14.4, 13.0, 3.0), "blade": (-0.84, 0.20, 0.50)}
+    path = [REST, open_wide, raised]
+    hands = {part: [_between(up, *values) for values in zip(*(step[part] for step in path))] for part in raised}
+    hands["pole"] = (0.6 * up, -0.6, -0.8 + 0.4 * up)
+    eyes = SHUT if up > 0.4 else OPEN
+    return _stand(up * 0.8, 1.0 + up * 0.05, lean=-6 * up, tail=up * 1.2, turn=(-15 * up, 0, 4 * up), hands=hands, eyes=eyes, mouth=2.2 * up if up > 0.4 else 0.0, ear_lift=-0.25 * up, flop=0.4 * up)
 
 
 def walk(t, _yaw=0.0, goo=False):
