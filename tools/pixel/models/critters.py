@@ -396,7 +396,7 @@ def bat(clip, t):
 
 MONKEY = fur("brown", -0.15, 0.06)
 MONKEY_SKIN = Material("tan", shift=0.06)
-HUSK = Material("brown", shift=0.04)
+HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
 TAIL_WAY = np.array([0.55, 0.0, -0.83])
