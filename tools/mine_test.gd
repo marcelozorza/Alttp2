@@ -42,10 +42,9 @@ func _throw() -> int:
 func _check_logic(data: ChapterData) -> void:
 	var tools := Item.bits(data.starting_tools)
 	var logic := ChapterLogic.new(data)
+	_expect("lógica do jogo: com a guia no baú, vence", logic.is_beatable(data.items, tools))
 	var without: Dictionary = data.items.duplicate()
 	without["L"] = Item.Id.HEART
-	# A lógica do jogo ainda não conhece a grade verde: a corrida fica de
-	# fora, então só o sem-guia é conferido aqui.
 	_expect(
 		"lógica do jogo: sem a guia, a mina não é vencível", not logic.is_beatable(without, tools)
 	)

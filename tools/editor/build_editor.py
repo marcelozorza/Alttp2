@@ -20,11 +20,10 @@ HERE = Path(__file__).resolve().parent
 SOURCE = ROOT / "art" / "source"
 # Lado de uma casa, em pixels de arte.
 TILE = 48
-# Casa de cada desenho no atlas do tema, na ordem de world/tile_atlas.gd.
+# De que constante de world/tile_atlas.gd sai cada desenho, e qual da lista.
 TILES = {
-    "wall": (12, 0), "wall_face": (0, 4), "floor": (16, 0), "floor_alt": (17, 0), "high_floor": (4, 0),
-    "high_floor_alt": (5, 0), "higher_floor": (8, 0), "higher_floor_alt": (9, 0), "cracked_wall": (11, 9),
-    "ledge": (0, 10), "tall_ledge": (4, 10),
+    "wall": ("CAP", 0), "wall_face": ("FACES", 0), "ledge": ("LEDGE", 0), "tall_ledge": ("TALL_LEDGE", 0),
+    "floor": ("FLOORS", 0), "high_floor": ("FLOORS", 1), "higher_floor": ("FLOORS", 2),
 }
 THEMES = {"": "stone", "_castle": "castle", "_ice": "ice", "_moss": "moss"}
 # Desenhos avulsos: folha e sequência, ou só a folha, quando ela é um desenho só.
@@ -66,15 +65,31 @@ def actor_sprites() -> dict:
     return result
 
 
+def atlas_cells() -> dict:
+    """Casa de cada desenho de TILES no atlas dos temas. O piso tem mais uma, a
+    vizinha da direita, para o editor alternar as duas."""
+    source = (ROOT / "world/tile_atlas.gd").read_text(encoding="utf-8")
+    result = {}
+    for name, (constant, index) in TILES.items():
+        line = re.search(rf"^const {constant}\b.*", source, re.M).group(0)
+        x, y = map(int, re.findall(r"Vector2i\((\d+), (\d+)\)", line)[index])
+        result[name] = (x, y)
+        if constant == "FLOORS":
+            result[name + "_alt"] = (x + 1, y)
+    return result
+
+
 def images() -> dict:
     result = {name: frame(*where) for name, where in SPRITES.items()}
     for sheet in actor_sprites().values():
         clips = json.loads((SOURCE / f"{sheet}.json").read_text(encoding="utf-8"))["clips"]
         result[sheet] = frame(sheet, "idle_down" if "idle_down" in clips else next(iter(clips)))
+    cells = atlas_cells()
     for suffix, theme in THEMES.items():
         atlas = Image.open(SOURCE / f"tiles_{theme}.png").convert("RGBA")
-        for name, (x, y) in TILES.items():
+        for name, (x, y) in cells.items():
             result[name + suffix] = atlas.crop((x * TILE, y * TILE, (x + 1) * TILE, (y + 1) * TILE))
+        result["cracked_wall" + suffix] = frame(f"breach_{theme}", "1x1").crop((0, 0, TILE, TILE))
     return result
 
 

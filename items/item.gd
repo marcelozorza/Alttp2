@@ -12,8 +12,7 @@ class_name Item
 ##
 ## A chama forte e a mola forte são melhorias: não ganham botão, mas mudam a
 ## ferramenta. A chama forte derrete o gelo grosso e queima mais, e a mola
-## forte dá um pulo mais alto, que sobe o degrau duplo. A partir do capítulo 2,
-## cada capítulo novo melhora uma ferramenta em vez de criar outra.
+## forte dá um pulo mais alto, que sobe o degrau duplo.
 ##
 ## As melhorias são progressivas, como no randomizer do A Link to the Past: a
 ## primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for

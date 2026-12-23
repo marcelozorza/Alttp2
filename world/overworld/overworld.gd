@@ -9,8 +9,8 @@ extends Node2D
 ##
 ## Cada entrada abre quando o capítulo anterior foi vencido, e a entrada de
 ## um capítulo vencido mostra a relíquia dele. Ao voltar de um capítulo, o
-## personagem aparece na entrada dele. Ao continuar um jogo salvo, aparece
-## na pedra de salvamento.
+## personagem aparece na entrada dele, e depois de uma derrota numa semente,
+## ao sul da pedra de salvamento.
 
 const SOLID := "#~o"
 const PLAYER_SCENE := preload("res://player/player.tscn")

@@ -6,14 +6,13 @@ extends CanvasLayer
 ## põe o item do cursor naquele botão. Se o item já estava em outro botão, os
 ## dois trocam (progression/loadout.gd). Select ou Start fecham.
 ##
-## As casas dos itens ainda não achados e as reservadas aos itens que vão
-## existir ficam vazias e escuras, sem revelar nada. Embaixo da grade, os três
-## botões de item mostram o que cada um leva, e o nome do item do cursor. Com
-## a coleira de fusão, o painel cresce e lista embaixo dos botões cada
-## combinação cujos dois itens o Giorgino tem, uma por linha
-## (items/fusion.gd): em amarelo, com os botões que a disparam, quando os dois
-## itens estão nos botões ("Y+X juntos: Bazuca"), e apagada, com o que falta
-## fazer, quando não estão ("Bazuca: Chama e Bomba nos botões").
+## As casas dos itens ainda não achados ficam vazias e escuras, sem revelar
+## nada. Embaixo da grade, os três botões de item mostram o que cada um leva, e
+## o nome do item do cursor. Com a coleira de fusão, o painel cresce e lista
+## embaixo dos botões cada combinação cujos dois itens o Giorgino tem, uma por
+## linha (items/fusion.gd): em amarelo, com os botões que a disparam, quando os
+## dois itens estão nos botões ("Y+X juntos: Bazuca"), e apagada, com o que
+## falta fazer, quando não estão ("Bazuca: Chama e Bomba nos botões").
 ##
 ## O menu não abre no meio de um item que dura (voando com as orelhas, no voo
 ## planado, no lança-chamas, soprando, com a guia fora ou caindo): o botão só

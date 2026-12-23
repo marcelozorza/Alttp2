@@ -34,7 +34,7 @@ const PUSH_SIDE := 12.0
 
 var locked := false
 ## Casas do trilho, as chaves de um dicionário de Vector2i. Vazio, o bloco
-## não anda. Quem monta a sala preenche (Chapter._add_rails).
+## não anda. Quem monta a sala preenche (world/chapter/gate_mechanism.gd).
 var rail := {}
 
 var _effort := 0

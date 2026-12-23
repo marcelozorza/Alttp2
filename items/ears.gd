@@ -7,13 +7,13 @@ extends Node2D
 ## A primeira batida, com os pés no chão, ergue o Giorgino uns pixels e o faz
 ## flutuar (soma 1 em Player.floating_sources). Cada batida seguinte tem de
 ## cair beat_ticks depois da anterior, dentro de uma janela de window_ticks
-## centrada ali: com 30 e 8, entre 26 e 34 ticks. Batida cedo demais, ou
+## centrada ali: com 30 e 12, entre 24 e 36 ticks. Batida cedo demais, ou
 ## nenhuma até o fim da janela, encerra o voo, e ele desce. Sobre um buraco,
 ## cai (world/hole_field.gd). O voo não tem limite de tempo.
 ##
 ## Voando, ele anda a speed_factor da velocidade, não usa a espada nem outro
-## item (player.gd, _is_flying) e passa por cima de buraco, fogo no chão, gelo
-## e placas de pressão, que só olham Player.is_floating.
+## item (Player.is_flying) e passa por cima de buraco, fogo no chão, gelo e
+## placas de pressão, que só olham Player.is_floating.
 ##
 ## Fica dentro do Visual do personagem, criado na primeira batida. Como filho,
 ## roda depois do personagem em cada tick e ergue o desenho que ele acabou de

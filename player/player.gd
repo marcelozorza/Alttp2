@@ -25,9 +25,8 @@ extends MomentumBody
 ## ferramenta não faz nada antes de o personagem tê-la. Uma melhoria, como a
 ## chama forte ou a mola forte, não ganha botão: muda o que a ferramenta faz. A
 ## chama e a bomba têm cargas, que voltam todas juntas depois de um tempo sem
-## uso (ver player/tool_charges.gd). A espada não tem limite. A mola tem 3
-## pulos e descansa 2 s depois do terceiro (pedido de Marcelo em 2026-11-08,
-## jogando). A mola dá um pulo vertical: o personagem sobe no eixo da câmera, cresce na tela e
+## uso (ver player/tool_charges.gd). A espada e a mola não têm limite. A mola dá
+## um pulo vertical: o personagem sobe no eixo da câmera, cresce na tela e
 ## mantém o mesmo controle do chão, sem ganhar distância. Com ela, ele sobe
 ## degraus altos, e com a mola forte o pulo é mais alto e demorado, e sobe o
 ## degrau duplo (ver obstacles/ledge.gd).
@@ -36,9 +35,9 @@ extends MomentumBody
 ## barra magenta acima da cabeça mostra quanto falta, e as ferramentas seguem
 ## funcionando.
 ##
-## Sem vida, o personagem cai e fica no chão (DEAD) até a tela de derrota
-## chamar respawn(), que o devolve ao ponto de reaparecer com a vida cheia.
-## Quando a vida cai a low_health, um aviso discreto soa.
+## Sem vida, o personagem cai e fica no chão (DEAD), e a tela de derrota recomeça
+## a dungeon (ui/defeat_screen.gd). Quando a vida cai a low_health, um aviso
+## discreto soa.
 ##
 ## No ar, o personagem passa por cima dos inimigos comuns: troca para a camada
 ## AIR, que os inimigos não veem, e deixa de ver a camada deles (ver
@@ -323,7 +322,6 @@ func _physics_process(delta: float) -> void:
 	var flicker := Clock.tick < _invincible_until_tick and Clock.tick % 6 < 3
 	# Só o corpo pisca. O sopro e o fogo que saem dele, não.
 	_art.modulate.a = 0.3 if flicker else 1.0
-	queue_redraw()
 
 
 ## Diz se o personagem tem a ferramenta. Recebe um Item.Id.
@@ -900,6 +898,7 @@ func _enter(next: State) -> void:
 		Sfx.play(&"dash")
 	state = next
 	_state_tick = Clock.tick
+	queue_redraw()
 
 
 func ticks_in_state() -> int:
