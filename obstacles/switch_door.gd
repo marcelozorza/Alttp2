@@ -21,15 +21,18 @@ var _move_tick := -1000
 var _closing := false
 
 
-func set_open(value: bool) -> void:
+## Abre ou fecha. Em silêncio, sem som nem animação, para a grade que já começa
+## a visita aberta.
+func set_open(value: bool, silently := false) -> void:
 	if value == open:
 		return
 	open = value
-	_move_tick = Clock.tick
 	_closing = not open
 	if open:
 		_shape.set_deferred("disabled", true)
-	Sfx.play(&"door_unlock" if open else &"bump")
+	if not silently:
+		_move_tick = Clock.tick
+		Sfx.play(&"door_unlock" if open else &"bump")
 	queue_redraw()
 
 
@@ -45,7 +48,8 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if _closing and not _occupied():
 		_closing = false
-		_shape.disabled = false
+		# Adiado, como o abrir: a grade que abre e fecha no mesmo tick acaba sólida.
+		_shape.set_deferred("disabled", false)
 	var moved := Clock.tick - _move_tick
 	if moved <= MOVE_TICKS:
 		queue_redraw()

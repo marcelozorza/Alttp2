@@ -97,13 +97,13 @@ func _check_eye() -> void:
 	await _frames(30)
 	eye.take_hit(1, Vector2.RIGHT, Hit.Kind.FIRE)
 	eye.take_hit(1, Vector2.RIGHT, Hit.Kind.BLAST)
-	_expect("olho: espada, chama e bomba não abrem", not eye.open)
+	_expect("olho: espada, chama e bomba não abrem", not eye.held)
 	_expect("olho: a porta segue fechada", _all_open(screen, ChapterMap.Block.EYE_DOOR, false))
 	await _go(Vector2i(25, 2), Vector2.RIGHT)
 	await _throw()
 	await _wait_return()
 	await _frames(30)
-	_expect("olho: o osso abre", eye.open)
+	_expect("olho: o osso abre", eye.held)
 	_expect("olho: a porta do olho abre", _all_open(screen, ChapterMap.Block.EYE_DOOR))
 
 

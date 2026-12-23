@@ -51,9 +51,9 @@ extends RefCounted
 ## é o conjunto de portas abertas, e os estados sem saída, em que não sobra
 ## porta alcançada para gastar chave, são os fins possíveis da visita. Um baú
 ## é garantido com um conjunto de ferramentas quando é alcançado em todos
-## esses fins, qualquer que seja a ordem. Sair da dungeon e entrar de novo
-## fecha as portas e devolve as chaves, então o pior que uma ordem ruim faz é
-## obrigar a sair e voltar.
+## esses fins, qualquer que seja a ordem. Como a dungeon fica como o jogador a
+## deixou (world/chapter/dungeon_state.gd), porta aberta e chave gasta não
+## voltam atrás, e o gerador só põe ferramenta em baú garantido.
 
 const NO_NODE := -1
 ## Casas de abismo e buraco que o voo planado atravessa, no máximo.

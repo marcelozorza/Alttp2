@@ -367,15 +367,10 @@ func _hold_toward(dir: Vector2i, ticks: int) -> void:
 
 ## Confere se as portas de mecanismo de um tipo estão abertas na sala.
 func _expect_open(screen: Vector2i, kind: ChapterMap.Block) -> void:
-	var all: Dictionary = _chapter.mechanisms.get("_doors")
-	var doors: Array = (all.get(_chapter.rooms.room_at(screen), {}) as Dictionary).get(kind, [])
-	var open := not doors.is_empty()
-	for door: MechDoor in doors:
-		open = open and door.open
 	_leg(
 		"portas %s abertas em %s" % [ChapterMap.Block.keys()[kind], screen],
-		open,
-		"%d portas, alguma fechada" % doors.size()
+		_all_open(screen, kind),
+		"nenhuma porta, ou alguma fechada"
 	)
 
 

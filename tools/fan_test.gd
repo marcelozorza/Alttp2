@@ -141,14 +141,14 @@ func _check_pinwheel() -> void:
 	await _hold(FAN_BUTTON, 40)
 	_expect(
 		"cata-vento: sopro curto não abre",
-		not pinwheel.spinning and not _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
+		not pinwheel.held and not _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
 	)
 	await _frames(RELOAD)
 	await _hold(FAN_BUTTON, 70)
 	await _frames(20)
 	_expect(
 		"cata-vento: 1 s de sopro gira e abre a porta de vez",
-		pinwheel.spinning and _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
+		pinwheel.held and _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
 	)
 
 

@@ -1,7 +1,7 @@
 class_name DungeonState
 ## Estado de uma dungeon: letras dos baús abertos, vagas dos bloqueios
-## removidos, lugar dos blocos travados, salas limpas e visitadas, chaves
-## pequenas e a chave grande.
+## removidos, blocos travados, mecanismos resolvidos, salas limpas e visitadas,
+## chaves pequenas e a chave grande.
 ##
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
 ## voltar (Progress.dungeons): Marcelo saiu de uma dungeon para buscar a bomba
@@ -23,6 +23,7 @@ static func capture(chapter: Chapter) -> Dictionary:
 		"chests": chests,
 		"slots": slots,
 		"blocks": chapter.gates.locked_blocks(),
+		"mechanisms": chapter.mechanisms.solved(),
 		"cleared": chapter.rooms.cleared.duplicate(),
 		"visited": chapter.rooms.visited.duplicate(),
 		"keys": player.keys,
@@ -45,6 +46,7 @@ static func apply(chapter: Chapter, state: Dictionary) -> void:
 		elif obstacle is Obstacle and not obstacle is SwitchDoor:
 			(obstacle as Obstacle).clear_silently()
 	chapter.gates.lock_blocks(state["blocks"])
+	chapter.mechanisms.restore(state["mechanisms"])
 	chapter.rooms.cleared.merge(state["cleared"])
 	chapter.rooms.visited.merge(state["visited"])
 	var player := chapter.player()

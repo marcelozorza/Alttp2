@@ -10,15 +10,15 @@ extends RefCounted
 var room_switches := {}
 var room_gates := {}
 
-## Casa de cada bloco pesado e as casas dos interruptores, para os trilhos.
+## Casa em que cada bloco pesado nasce, e o interruptor de cada casa.
 var _block_cells := {}
-var _switch_cells: Array[Vector2i] = []
+var _switches := {}
 
 
 func add_switch(switch: FloorSwitch, cell: Vector2i, room: Rect2i) -> void:
 	switch.changed.connect(_on_switch_changed.bind(room))
 	room_switches.get_or_add(room, []).append(switch)
-	_switch_cells.append(cell)
+	_switches[cell] = switch
 
 
 func add_gate(gate: SwitchDoor, room: Rect2i) -> void:
@@ -29,21 +29,24 @@ func add_block(block: HeavyBlock, cell: Vector2i) -> void:
 	_block_cells[block] = cell
 
 
-## Lugar de cada bloco travado num interruptor, pela casa em que ele nasce, para
-## o estado guardado da dungeon.
+## Casa do interruptor em que cada bloco travou, pela casa em que ele nasce,
+## para o estado guardado da dungeon.
 func locked_blocks() -> Dictionary:
-	var places := {}
+	var seats := {}
 	for block: HeavyBlock in _block_cells:
 		if block.locked:
-			places[_block_cells[block]] = block.global_position
-	return places
+			var seat := block.global_position - FloorSwitch.BLOCK_OFFSET
+			seats[_block_cells[block]] = ChapterMap.cell_of(seat)
+	return seats
 
 
-## Trava de novo os blocos de um estado guardado (ver locked_blocks).
-func lock_blocks(places: Dictionary) -> void:
+## Trava de novo, sem som, os blocos de um estado guardado (ver locked_blocks).
+func lock_blocks(seats: Dictionary) -> void:
 	for block: HeavyBlock in _block_cells:
-		if places.has(_block_cells[block]):
-			block.lock_at(places[_block_cells[block]])
+		if seats.has(_block_cells[block]):
+			(_switches[seats[_block_cells[block]]] as FloorSwitch).seat(block)
+	for room: Rect2i in room_switches:
+		_sync_gates(room, true)
 
 
 ## Trilho de cada bloco pesado: as casas do bloco até o interruptor mais
@@ -56,7 +59,7 @@ func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 		var from: Vector2i = _block_cells[block]
 		var path: Array = []
 		var best := -1
-		for to: Vector2i in _switch_cells:
+		for to: Vector2i in _switches:
 			if rooms.of_cell(to) != rooms.of_cell(from):
 				continue
 			var distance := absi(to.x - from.x) + absi(to.y - from.y)
@@ -74,10 +77,12 @@ func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 	return view
 
 
-## As grades de uma sala abrem enquanto algum interruptor dela está
-## pressionado.
 func _on_switch_changed(_pressed: bool, room: Rect2i) -> void:
-	FloorSwitch.sync_gates(room_switches.get(room, []), room_gates.get(room, []))
+	_sync_gates(room)
+
+
+func _sync_gates(room: Rect2i, silently := false) -> void:
+	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently)
 
 
 ## Casas de from a to, primeiro na horizontal ou primeiro na vertical. Vazio

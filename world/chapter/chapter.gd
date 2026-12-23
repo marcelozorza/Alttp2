@@ -384,8 +384,11 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
 
-## O chefe nasce desligado, preso à sala dele.
+## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica
+## como o jogador a deixou, ele não volta.
 func _add_boss(path: String, cell: Vector2i) -> void:
+	if _keeps_dungeon() and Progress.is_done(data.number):
+		return
 	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
 	boss.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)

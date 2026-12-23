@@ -8,6 +8,12 @@ extends RefCounted
 
 ## Deslocamento do centro da casa até a base de um objeto de pé.
 const BASE_OFFSET := Vector2(0.0, 8.0)
+## Script de cada objeto que abre portas de vez, e o tipo das portas.
+const TRIGGERS := {
+	&"torch": [preload("res://mechanics/timed_torch.gd"), ChapterMap.Block.TORCH_DOOR],
+	&"eye": [preload("res://mechanics/eye_switch.gd"), ChapterMap.Block.EYE_DOOR],
+	&"pinwheel": [preload("res://mechanics/pinwheel.gd"), ChapterMap.Block.PINWHEEL_DOOR],
+}
 const DIRECTIONS := {
 	"right": Vector2.RIGHT,
 	"left": Vector2.LEFT,
@@ -47,18 +53,11 @@ func add(character: String, cell: Vector2i) -> bool:
 			plate.position = center
 			_ground.add_child(plate)
 			mechanisms.add_plate(plate, room)
-		&"torch":
-			var torch := TimedTorch.new()
-			_stand(torch, center)
-			mechanisms.add_torch(torch, room)
-		&"eye":
-			var eye := EyeSwitch.new()
-			_stand(eye, center)
-			mechanisms.add_eye(eye, room)
-		&"pinwheel":
-			var pinwheel := Pinwheel.new()
-			_stand(pinwheel, center)
-			mechanisms.add_pinwheel(pinwheel, room)
+		&"torch", &"eye", &"pinwheel":
+			var parts: Array = TRIGGERS[entry[0]]
+			var trigger := (parts[0] as GDScript).new() as RoomTrigger
+			_stand(trigger, center)
+			mechanisms.add_trigger(trigger, parts[1], room)
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]
