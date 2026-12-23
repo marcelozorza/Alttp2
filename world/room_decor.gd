@@ -98,7 +98,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 		var line := MineTrack.new(map, area, _has_emblem)
 		tracks = line.pieces
 		_taken = line.cells
-	var walls := ChapterMap.runs_in(area, map.is_face)
+	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(map.is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
 	for wall: Rect2i in walls:
@@ -251,10 +251,12 @@ func _add_pier(x: float, y: int) -> void:
 ## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura.
 func _is_open(place: Rect2i) -> bool:
 	var level := _map.height_level(place.position)
-	return ChapterMap.cells_in(place).all(
-		func(cell: Vector2i) -> bool:
-			return _map.is_clear(cell) and not _taken.has(cell) and _map.height_level(cell) == level
-	)
+	for y: int in range(place.position.y, place.end.y):
+		for x: int in range(place.position.x, place.end.x):
+			var cell := Vector2i(x, y)
+			if not _map.is_clear(cell) or _taken.has(cell) or _map.height_level(cell) != level:
+				return false
+	return true
 
 
 ## Qual peça do centro cobre esta casa, ou -1.
@@ -313,7 +315,10 @@ func _place_emblems() -> void:
 ## lado da sala, se houver.
 func _open_floors() -> Array[Rect2i]:
 	var widest := Rect2i()
-	for corner: Vector2i in ChapterMap.cells_in(area):
+	for corner: Vector2i in ChapterMap.cells_in(area).filter(_map.is_clear):
+		# Dali até o fim da sala, já não cabe um maior.
+		if Rect2i(corner, area.end - corner).get_area() <= widest.get_area():
+			continue
 		var place := Rect2i(corner, look.emblems[0])
 		if not _is_open(place):
 			continue

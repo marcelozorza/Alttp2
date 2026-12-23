@@ -346,9 +346,12 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 ## A moldura junto das paredes. Cada quarto da casa olha as duas casas do lado
 ## dele e a da quina.
 func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level: int) -> void:
+	var bounds := {}
+	for step: Vector2i in ChapterMap.STEPS:
+		bounds[step] = _bounds(cell + step, level)
 	for side: Vector2i in DIAGONALS:
-		var beside := _bounds(cell + Vector2i(side.x, 0), level)
-		var ahead := _bounds(cell + Vector2i(0, side.y), level)
+		var beside: bool = bounds[Vector2i(side.x, 0)]
+		var ahead: bool = bounds[Vector2i(0, side.y)]
 		var from := TileAtlas.FRAME_OUTER
 		if beside and ahead:
 			from = TileAtlas.FRAME_INNER
@@ -361,24 +364,24 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
 
 
-## Verdadeiro onde o piso acaba: numa parede ou ao pé de um chão mais alto.
+## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
 func _bounds(cell: Vector2i, level: int) -> bool:
-	return map.is_wall(cell) or map.is_pit(cell) or map.height_level(cell) > level
+	return not map.is_firm(cell) or map.height_level(cell) > level
 
 
 ## Sombra das paredes e do chão mais alto sobre esta casa.
 func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var level := map.height_level(cell)
+	var shades := {}
 	for step: Vector2i in SIDE_SHADOWS:
-		if _shades(cell + step, level):
+		shades[step] = _shades(cell + step, level)
+		if shades[step]:
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
-	for step: Vector2i in DIAGONALS:
-		if (
-			map.is_wall(cell + step)
-			and not _shades(cell + Vector2i(step.x, 0), level)
-			and not _shades(cell + Vector2i(0, step.y), level)
-		):
-			TileAtlas.stamp(canvas, look.atlas, DIAGONALS[step], cell)
+	for side: Vector2i in DIAGONALS:
+		if shades[Vector2i(side.x, 0)] or shades[Vector2i(0, side.y)]:
+			continue
+		if map.is_wall(cell + side):
+			TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
 
 
 func _shades(cell: Vector2i, level: int) -> bool:
