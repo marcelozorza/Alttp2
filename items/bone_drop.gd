@@ -36,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 	if age >= LIFE_TICKS:
 		queue_free()
 		return
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player and not player.is_dead():
 		if global_position.distance_to(player.global_position) <= PICK_RADIUS:
 			player.heal(heal_amount)

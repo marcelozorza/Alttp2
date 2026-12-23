@@ -22,7 +22,7 @@ var cells := {}
 
 
 func _physics_process(_delta: float) -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player:
 		var cell := ChapterMap.cell_of(player.global_position)
 		player.on_ice = cells.has(cell) and not player.is_floating()

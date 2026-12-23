@@ -1,23 +1,75 @@
-"""Cenário e logotipo da tela de título.
+"""Cenário e logotipo da tela de título, e o mesmo lugar na tela de vitória.
 
-A cena é um anoitecer com a lua cheia atrás do Giorgino: céu pontilhado,
+O título é um anoitecer com a lua cheia atrás do Giorgino: céu pontilhado,
 nuvens, os castelos do jogo no horizonte, a mata ao longe e, na frente, um
-morro de relva com árvores dos dois lados."""
+morro de relva com árvores dos dois lados. A vitória é a manhã seguinte, com o
+sol nascendo atrás dele."""
 
 import math
+from dataclasses import dataclass
 
 import numpy as np
 
 from . import foliage, fx, palette
 from .ground import Rng, fbm, over, relief
-
 from .world import scenery
 from .world.terrain import blotches
 
 W, H = 960, 540
-SKY = ["#141a42", "#1b1036", "#321d5b", "#52338c", "#8f2f5f", "#c94d7d", "#f27057", "#f7b159", "#ffdf9b"]
-MOON = (480, 268, 172)
 HORIZON = 432
+
+
+@dataclass(frozen=True)
+class Scene:
+    """As cores e a posição de cada parte. Toda lista vai do escuro ao claro,
+    menos a do céu, que vai do alto ao horizonte."""
+
+    sky: tuple
+    halo: float
+    # Centro e raio da lua ou do sol.
+    disc: tuple
+    face: tuple
+    is_moon: bool
+    clouds: tuple
+    # A serra de trás, a luz e a neve dela, e a da frente com a luz.
+    ridges: tuple
+    castles: tuple
+    castle: str
+    window: str
+    # Tronco e borda de cada fileira de pinheiros, da de trás à da frente.
+    woods: tuple
+    # Quanto a relva é mais clara.
+    grass: float
+
+
+NIGHT = Scene(
+    sky=("#141a42", "#1b1036", "#321d5b", "#52338c", "#8f2f5f", "#c94d7d", "#f27057", "#f7b159", "#ffdf9b"),
+    halo=1.35,
+    disc=(480, 268, 172),
+    face=("#b5522d", "#de8037", "#f7b159", "#fbd45e", "#ffdf9b", "#fff4b8"),
+    is_moon=True,
+    clouds=("#321d5b", "#52338c", "#8f2f5f", "#c94d7d", "#f27057", "#f7b159"),
+    ridges=("#52338c", "#7c53bd", "#aa83e2", "#321d5b", "#52338c"),
+    castles=(196, 724),
+    castle="#321d5b",
+    window="#ffcf52",
+    woods=(("#1d2f70", "#2a53a8"), ("#143c3b", "#1f5c40"), ("#0e2632", "#143c3b")),
+    grass=0.0,
+)
+DAWN = Scene(
+    sky=("#3265ba", "#3f7ccd", "#5a9be0", "#84bdf0", "#b2dcfa", "#ffe0dc", "#ffdf9b", "#fff4b8", "#fffbec"),
+    halo=2.6,
+    disc=(255, 282, 150),
+    face=("#ffcf52", "#ffdf9b", "#fff4b8", "#fffbec"),
+    is_moon=False,
+    clouds=("#84bdf0", "#b2dcfa", "#fbb4bd", "#ffe0dc", "#fff4b8", "#fffdf6"),
+    ridges=("#7c95c8", "#a5bcdf", "#f4fbff", "#586da9", "#7c95c8"),
+    castles=(48, 432),
+    castle="#586da9",
+    window="#262f5e",
+    woods=(("#276849", "#3d8a4c"), ("#1a4a43", "#276849"), ("#123038", "#1a4a43")),
+    grass=0.9,
+)
 
 BAYER = np.array(
     [
@@ -46,14 +98,18 @@ def _put(image, mask, color):
     image[mask, 3] = 255
 
 
-def _sky():
+def _sky(scene):
     y, x = np.mgrid[0:H, 0:W].astype(float)
-    cx, cy, r = MOON
+    cx, cy, r = scene.disc
     d = np.hypot(x - cx, y - cy)
     t = y / HORIZON
     value = 0.15 + 3.3 * t**1.5 + 2.2 * np.clip((t - 0.72) / 0.28, 0, 1) ** 1.4
-    value += 1.35 * np.clip(1 - (d - r) / 190.0, 0, 1) ** 2.0
-    image = np.dstack([_dither(value, SKY, 1.0), np.full((H, W), 255, np.uint8)])
+    value += scene.halo * np.clip(1 - (d - r) / 190.0, 0, 1) ** 2.0
+    image = np.dstack([_dither(value, scene.sky, 1.0), np.full((H, W), 255, np.uint8)])
+    disc = d < r
+    if not scene.is_moon:
+        image[disc, :3] = _dither(3.4 - 2.2 * (d / r) ** 3, scene.face, 0.9)[disc]
+        return image
     # Estrelas pequenas, mais ralas perto da lua.
     rng = Rng(5)
     for _ in range(190):
@@ -62,21 +118,20 @@ def _sky():
             continue
         image[sy, sx, :3] = palette.rgb(["#7d7596", "#aca4c0", "#d5cedd"][rng.randint(3)])
     # Lua cheia dourada, com mares e crateras.
-    moon = d < r
     mare = blotches(11, 58)[:H, :W]
     face = 4.0 - 1.0 * np.clip((x - cx + y - cy) / (r * 1.5), -1, 1) - 0.75 * np.clip((mare - 0.62) / 0.05, 0, 1)
-    tones = ["#b5522d", "#de8037", "#f7b159", "#fbd45e", "#ffdf9b", "#fff4b8"]
-    image[moon, :3] = _dither(face, tones, 0.9)[moon]
+    tones = scene.face
+    image[disc, :3] = _dither(face, tones, 0.9)[disc]
     for px, py, pr in ((-104, -46, 17), (-128, 6, 8), (128, -30, 13), (-78, -84, 7), (120, 26, 7)):
         e = np.hypot(x - cx - px, (y - cy - py) * 1.12)
-        _put(image, (e < pr) & moon, tones[4])
-        _put(image, (np.hypot(x - cx - px + 1.5, (y - cy - py + 2) * 1.12) < pr - 1.5) & moon, tones[2])
+        _put(image, (e < pr) & disc, tones[4])
+        _put(image, (np.hypot(x - cx - px + 1.5, (y - cy - py + 2) * 1.12) < pr - 1.5) & disc, tones[2])
     _put(image, (d >= r) & (d < r + 1.6), tones[2])
     return image
 
 
-def _clouds(image):
-    """Faixas de nuvem de base reta, acesas por cima pela lua."""
+def _clouds(image, scene):
+    """Faixas de nuvem de base reta, acesas por cima pela lua ou pelo sol."""
     rng = Rng(23)
     for cx, cy, r in ((180, 336, 40), (850, 300, 46), (270, 404, 30), (690, 396, 34), (330, 176, 20), (640, 214, 18)):
         balls = []
@@ -87,9 +142,9 @@ def _clouds(image):
         top, light = foliage._volume((W, H), balls)
         solid = (top > -1e8) & (np.mgrid[0:H, 0:W][0] < cy + 3)
         y = np.mgrid[0:H, 0:W][0].astype(float)
-        toward = np.clip(1 - np.abs(np.mgrid[0:H, 0:W][1] - MOON[0]) / 460.0, 0, 1)
+        toward = np.clip(1 - np.abs(np.mgrid[0:H, 0:W][1] - scene.disc[0]) / 460.0, 0, 1)
         value = 0.7 + 1.9 * light + 1.5 * toward - 1.6 * np.clip((y - cy + r * 0.8) / (r * 0.9), 0, 1)
-        colors = _dither(value, ["#321d5b", "#52338c", "#8f2f5f", "#c94d7d", "#f27057", "#f7b159"], 0.8)
+        colors = _dither(value, scene.clouds, 0.8)
         image[solid, :3] = colors[solid]
 
 
@@ -118,25 +173,26 @@ def _towers(image, x, ground, shape, color, window):
                 image[j : j + 4, a + width // 2 - 1 : a + width // 2 + 1, :3] = palette.rgb(window)
 
 
-def _far(image):
+def _far(image, scene):
     """Serras, os castelos e a mata ao longe."""
     y = np.mgrid[0:H, 0:W][0]
+    far, far_light, snow_light, near, near_light = scene.ridges
     back = _ridge(31, 440, 104, 7)
-    _put(image, y > back, "#52338c")
+    _put(image, y > back, far)
     lit = (y > back) & (y < back + 2.5)
-    _put(image, lit, "#7c53bd")
+    _put(image, lit, far_light)
     snow = (y > back) & (y < back + 13 + 7 * np.sin(np.arange(W) * 0.31) + 4 * np.sin(np.arange(W) * 0.83)) & (back < 384)
-    _put(image, snow, "#aa83e2")
+    _put(image, snow, snow_light)
     keep = [(0, 16, 62, "teeth"), (16, 34, 40, "teeth"), (26, 12, 84, "cone"), (50, 16, 58, "teeth"), (-16, 16, 30, "teeth"), (66, 14, 28, "teeth")]
     spire = [(0, 12, 104, "cone"), (-9, 9, 52, "cone"), (12, 9, 66, "cone"), (-18, 9, 26, "teeth"), (21, 10, 34, "teeth")]
-    _towers(image, 196, 384, keep, "#321d5b", "#ffcf52")
-    _towers(image, 724, 372, spire, "#321d5b", "#ffcf52")
+    _towers(image, scene.castles[0], 384, keep, scene.castle, scene.window)
+    _towers(image, scene.castles[1], 372, spire, scene.castle, scene.window)
     front = _ridge(8, 446, 58, 9)
-    _put(image, y > front, "#321d5b")
-    _put(image, (y > front) & (y < front + 2), "#52338c")
+    _put(image, y > front, near)
+    _put(image, (y > front) & (y < front + 2), near_light)
     # Mata: fileiras de pinheiros, cada uma mais escura que a de trás.
     rng = Rng(3)
-    for base, tall, color, edge in ((436, 34, "#1d2f70", "#2a53a8"), (452, 46, "#143c3b", "#1f5c40"), (478, 58, "#0e2632", "#143c3b")):
+    for base, tall, (color, edge) in zip((436, 452, 478), (34, 46, 58), scene.woods):
         _put(image, y > base, color)
         x = -10
         while x < W + 10:
@@ -152,14 +208,14 @@ def _far(image):
             x += tall * rng.uniform(0.22, 0.42)
 
 
-def back():
-    image = _sky()
-    _clouds(image)
-    _far(image)
+def back(scene=NIGHT):
+    image = _sky(scene)
+    _clouds(image, scene)
+    _far(image, scene)
     return image
 
 
-def front():
+def front(scene=NIGHT):
     """O morro da frente, com as árvores. É transparente para cima dele."""
     height = 330
     image = fx.blank(W, height)
@@ -168,9 +224,9 @@ def front():
     rng = Rng(12)
     ground = y > top
     a, b = blotches(41, 46)[:height, :W], blotches(17, 15)[:height, :W]
-    glow = np.clip(1 - np.abs(x - 480) / 520.0, 0, 1)
+    glow = np.clip(1 - np.abs(x - scene.disc[0]) / 520.0, 0, 1)
     depth = np.clip((y - top) / 110.0, 0, 1)
-    tone = 3.0 + (a > 0.62) * 0.7 - (a < 0.24) * 0.7 + (b > 0.86) * 0.6 + glow * 0.8 - depth * 1.7
+    tone = 3.0 + scene.grass + (a > 0.62) * 0.7 - (a < 0.24) * 0.7 + (b > 0.86) * 0.6 + glow * 0.8 - depth * 1.7
     colors = np.array(palette.ramp("grass"), np.uint8)
     image[ground, :3] = colors[np.clip(tone.astype(int), 0, 5)][ground]
     image[ground, 3] = 255
@@ -204,23 +260,28 @@ def front():
             if j + dy < height:
                 image[j + dy, i + dx] = (*palette.rgb(petal), 255)
         image[j, i] = (*palette.rgb(core), 255)
-    _trees(image, top)
+    _trees(image, top, scene)
     return image
 
 
-def _trees(image, top):
-    """Carvalho grande à esquerda, moitas e pinheiros nas pontas."""
+def _trees(image, top, scene):
+    """Carvalho grande à esquerda, moitas e pinheiros nas pontas. De manhã, o
+    lugar do carvalho fica livre para o Giorgino."""
 
     def put(drawn, foot, x, down=0):
         at = (int(top[int(np.clip(x, 0, W - 1))]) + down - foot[1], int(x - foot[0]))
         _paste(image, drawn, *at)
 
-    put(scenery.fir(21, height=134, width=88), scenery.TREE_FOOT, 214, 14)
-    put(_big_oak(), (150, 300), 84, 46)
+    if scene.is_moon:
+        put(scenery.fir(21, height=134, width=88), scenery.TREE_FOOT, 214, 14)
+        put(_big_oak(), (150, 300), 84, 46)
+    else:
+        put(scenery.fir(21, height=134, width=88), scenery.TREE_FOOT, 34, 14)
     put(scenery.fir(9, height=128, width=84), scenery.TREE_FOOT, 742, 12)
     put(scenery.oak(14, radius=50), scenery.TREE_FOOT, 838, 20)
     put(scenery.fir(33, height=136, width=90), scenery.TREE_FOOT, 928, 34)
-    for x, seed, down in ((262, 4, 30), (690, 8, 26), (780, 5, 52), (30, 3, 66), (900, 6, 70)):
+    bushes = ((262, 4, 30), (690, 8, 26), (780, 5, 52), (30, 3, 66), (900, 6, 70))
+    for x, seed, down in bushes if scene.is_moon else bushes[1:]:
         bush = foliage.outline(foliage.crown((90, 60), foliage.cluster((45, 34), 30, 7, seed, 0.62), "grass", seed))
         put(bush, (45, 56), x, down)
 

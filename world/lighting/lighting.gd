@@ -20,6 +20,8 @@ const BLEND_TIME := 0.5
 ## Vento das nuvens, em pixels do mundo por tick.
 const WIND := Vector2(0.22, 0.07)
 const LAYER := 90
+## Cor da luz de tudo que queima.
+const FIRE := Color("#ff942a")
 
 ## Iluminação da cena em curso, ou null nas telas sem luz.
 static var current: Lighting
@@ -115,7 +117,7 @@ func _ready() -> void:
 	z_index = LAYER
 	_shown = ambient
 	_map.disable_3d = true
-	_map.size = Vector2i((Vector2(Stage.LOGICAL) / SCALE).ceil())
+	_map.size = Vector2i((Stage.SCREEN / SCALE).ceil())
 	_map.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_map.transparent_bg = false
 	add_child(_map)
@@ -140,7 +142,7 @@ func _drop(node: Node2D) -> void:
 func _process(delta: float) -> void:
 	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
 	var to_world := get_canvas_transform().affine_inverse()
-	_view = Rect2(to_world.origin, Vector2(Stage.LOGICAL))
+	_view = Rect2(to_world.origin, Stage.SCREEN)
 	for child: Node in _map.get_children():
 		(child as CanvasItem).queue_redraw()
 	queue_redraw()

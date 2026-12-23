@@ -1,8 +1,9 @@
-"""Mundo de chegada: o chão, os objetos, as fachadas e as pás do moinho."""
+"""Mundo de chegada: o chão, os objetos, as plantas, as fachadas e as pás do
+moinho."""
 
 from ..models import entrances
 from ..sheet import Ramp, Sheet, Still
-from ..world import place, scenery
+from ..world import meadow, place, scenery
 
 
 def _singles(name, size, foot, table):
@@ -17,7 +18,7 @@ def items():
         Still("world_ground", place.ground),
         Ramp("water_ramp", "water"),
         _singles("world_trees", scenery.TREE, scenery.TREE_FOOT, scenery.TREES),
-        _singles("world_props", scenery.PROP, scenery.PROP_FOOT, scenery.PROPS),
+        _singles("world_props", scenery.PROP, scenery.PROP_FOOT, scenery.PROPS | meadow.PLANTS),
     ]
     for chapter, (name, _draw, size) in entrances.FACADES.items():
         sheet = Sheet(f"entrance_{name}", size, place.facade_foot(size))

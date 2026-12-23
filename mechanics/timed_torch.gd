@@ -21,7 +21,6 @@ const SMOKE := preload("res://art/smoke.res")
 const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
 ## Altura, a partir da origem, das brasas, onde nasce a chama.
 const FLAME_BASE := Vector2(0.0, -17.0)
-const LIGHT := Color("#ff942a")
 const LIGHT_REACH := 128.0
 
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
@@ -37,7 +36,7 @@ var _light: Lighting.Source
 func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
-	_light = Lighting.add(self, 0.0, LIGHT, 0.18, FLAME_BASE)
+	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.18, FLAME_BASE)
 
 
 func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:

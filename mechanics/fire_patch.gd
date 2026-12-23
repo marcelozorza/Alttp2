@@ -13,7 +13,6 @@ const RADIUS := 13.0
 const DAMAGE := 1
 const SHEET := preload("res://art/fire_patch.res")
 const SMOKE := preload("res://art/smoke.res")
-const LIGHT := Color("#ff942a")
 const STAGES: Array[StringName] = [&"big", &"mid", &"small"]
 ## Ticks da menor chama até a maior, ao nascer.
 const GROW_TICKS := 12
@@ -30,7 +29,7 @@ func _ready() -> void:
 	_born_tick = Clock.tick
 	_born_count += 1
 	_number = _born_count
-	Lighting.add(self, 56.0, LIGHT, 0.2)
+	Lighting.add(self, 56.0, Lighting.FIRE, 0.2)
 
 
 ## Apagada pelo sopro: some na hora.
@@ -52,7 +51,7 @@ func _physics_process(_delta: float) -> void:
 		_go_out()
 		return
 	queue_redraw()
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.is_floating():
 		return
 	if player.global_position.distance_to(global_position) <= RADIUS:

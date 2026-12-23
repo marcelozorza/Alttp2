@@ -14,7 +14,6 @@ extends Node2D
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
 const SHEET := preload("res://art/rocket.res")
-const LIGHT := Color("#ff942a")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -40,7 +39,7 @@ var _shape := RectangleShape2D.new()
 func _ready() -> void:
 	add_to_group("rockets")
 	_shape.size = Vector2(12.0, 12.0)
-	Lighting.add(self, 90.0, LIGHT, 0.2)
+	Lighting.add(self, 90.0, Lighting.FIRE, 0.2)
 
 
 func _physics_process(delta: float) -> void:

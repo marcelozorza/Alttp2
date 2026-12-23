@@ -1,4 +1,5 @@
-"""O que anda no ar das salas e do mundo, numa folha só (world/air.gd)."""
+"""O que anda no ar das salas, do mundo (world/air.gd) e da tela de vitória
+(ui/victory_art.gd), numa folha só."""
 
 from .. import air
 from ..sheet import Sheet
@@ -11,6 +12,15 @@ DUST = {
     "windmill": ("windmill_wall", 4, 5, 6),
     "mine": ("tan", 2, 3, 4),
     "moss": ("green", 3, 4, 5),
+}
+# Cores do confete e da serpentina: o verso, a frente e o brilho.
+PARTY = {
+    "red": (2, 3, 5),
+    "gold": (2, 4, 5),
+    "blue": (2, 4, 5),
+    "green": (3, 5, 6),
+    "magenta": (2, 3, 5),
+    "fur": (2, 4, 5),
 }
 
 
@@ -33,6 +43,11 @@ def _sheet():
     sheet.clip("butterfly_white", air.butterfly("bone", 3, 5, 4), 5)
     sheet.clip("breeze", air.breeze(18), 4, loop=False)
     sheet.clip("grit", air.grit(16), 4, loop=False)
+    for ramp, tones in PARTY.items():
+        sheet.clip(f"confetti_{ramp}", air.confetti(ramp, *tones), 5)
+    for ramp in ("red", "gold", "blue"):
+        sheet.clip(f"ribbon_{ramp}", air.ribbon(8, ramp, *PARTY[ramp]), 6)
+    sheet.clip("bird", air.bird(), 6)
     return sheet
 
 

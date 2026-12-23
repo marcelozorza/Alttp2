@@ -73,13 +73,13 @@ func start(at: Vector2, tall: bool) -> void:
 	if tall:
 		clearance = TALL_CLEARANCE
 		thickness = TALL_THICKNESS
-	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
+	var chapter := Chapter.find(get_tree())
 	if chapter:
 		_map = chapter.map
 	var theme := Chapter.theme_under(self, at)
 	_rubble = theme.rubble
 	_crest.shader = CREST
-	_crest.set_shader_parameter(&"dust", theme.dust)
+	_crest.set_shader_parameter(&"tones", theme.tones)
 	_crest.set_shader_parameter(&"center", at)
 	_survey()
 	material = _crest
@@ -103,7 +103,7 @@ func _pace() -> float:
 
 
 func _check_player() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.get_height() >= clearance:
 		return
 	var away := player.global_position - global_position

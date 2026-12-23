@@ -47,8 +47,7 @@ static func drop(
 	hazard._radius = radius
 	hazard._damage = damage
 	hazard._jumpable = jumpable
-	var layer := near.get_tree().get_first_node_in_group("floor_effects")
-	(layer if layer else near.get_parent()).add_child(hazard)
+	FloorEffects.of(near).add_child(hazard)
 	hazard.global_position = at
 	return hazard
 
@@ -81,7 +80,7 @@ func _land() -> void:
 	# Fincada, ela fica no chão, na frente da poeira, e quem passa a cobre.
 	_air.z_index = 0
 	move_to_front()
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or (_jumpable and player.is_airborne()):
 		return
 	var offset := player.global_position - global_position

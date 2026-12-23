@@ -118,8 +118,8 @@ func _draw() -> void:
 
 func _paint(canvas: CanvasItem, glowing: bool) -> void:
 	var corner := get_canvas_transform().affine_inverse().origin
-	var field := Rect2(corner, Stage.LOGICAL).grow(MARGIN)
-	for name: String in _places(Rect2(corner, Stage.LOGICAL)):
+	var field := Rect2(corner, Stage.SCREEN).grow(MARGIN)
+	for name: String in _places(Rect2(corner, Stage.SCREEN)):
 		for index: int in PLACES[name].size():
 			if GLOWING.has(PLACES[name][index][0]) == glowing:
 				_paint_kind(canvas, name, index, field)

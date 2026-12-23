@@ -35,7 +35,7 @@ func add(character: String, cell: Vector2i) -> bool:
 		return false
 	var entry: Array = MapLegend.MECHANISMS[character]
 	var room := _chapter.rooms.of_cell(cell)
-	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	var center := ChapterMap.center_of(cell)
 	var mechanisms := _chapter.mechanisms
 	match entry[0]:
 		&"crystal":

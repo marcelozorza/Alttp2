@@ -259,7 +259,7 @@ func _keep_in_arena() -> void:
 
 
 func _to_player() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player := Player.find(get_tree())
 	return (player.global_position - global_position) if player else Vector2.ZERO
 
 
@@ -267,8 +267,7 @@ func _to_player() -> Vector2:
 func _slam() -> void:
 	Sfx.play(&"boss_slam")
 	var wave := SHOCKWAVE_SCENE.instantiate() as Shockwave
-	var layer := get_tree().get_first_node_in_group("floor_effects")
-	(layer if layer else get_parent()).add_child(wave)
+	FloorEffects.of(self).add_child(wave)
 	wave.start(global_position, tall_waves)
 
 

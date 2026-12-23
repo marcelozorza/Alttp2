@@ -28,8 +28,7 @@ static func drop(
 	fall._middle = origin.y + sheet.bounds(frame, flipped).get_center().y
 	sheet.apply(fall._body, frame, flipped)
 	fall._body.position = origin
-	var layer := near.get_tree().get_first_node_in_group("floor_effects")
-	(layer if layer else near.get_parent()).add_child(fall)
+	FloorEffects.of(near).add_child(fall)
 	fall._from = near.global_position
 	fall._depth = depth_under(near)
 	fall._place(0.0)
@@ -64,7 +63,7 @@ static func size_at(fallen: float) -> float:
 ## fica no lugar enquanto ele encolhe, e o conjunto vai para o meio da casa e
 ## desce.
 static func shift(from: Vector2, fallen: float, middle: float) -> Vector2:
-	var tile := (Vector2(ChapterMap.cell_of(from)) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	var tile := ChapterMap.center_of(ChapterMap.cell_of(from))
 	var aside := (tile - from) * minf(fallen * 2.0, 1.0)
 	return ArtTexture.pixel(aside + Vector2(0.0, middle * (1.0 - size_at(fallen)) + SINK * fallen))
 

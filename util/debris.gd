@@ -112,7 +112,7 @@ static func spout(
 	var debris := Debris.new()
 	debris._passing = true
 	debris._veil = veil
-	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
+	var chapter := Chapter.find(near.get_tree())
 	if chapter:
 		debris._map = chapter.map
 	var theme := Chapter.theme_under(near, at)
@@ -124,8 +124,7 @@ static func spout(
 		var way := Vector2.from_angle(TAU * (i + randf()) / puffs) * Vector2(1.0, 0.6)
 		var from := way * 16.0 * force - Vector2(0.0, height)
 		debris._add_puff(from, way * randf_range(0.3, 0.8) * force, 0)
-	var layer := near.get_tree().get_first_node_in_group("floor_effects")
-	(layer if layer else near.get_parent()).add_child(debris)
+	FloorEffects.of(near).add_child(debris)
 	debris.global_position = at
 
 

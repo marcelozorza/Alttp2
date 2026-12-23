@@ -1,7 +1,8 @@
 """Fonte de pixel do Giorgino, desenhada letra a letra.
 
 Cada letra nasce numa grade de 7 pixels de altura e é ampliada com as diagonais
-alisadas: duas vezes em ui/font/giorgino e três em giorgino_big. A sombra já
+alisadas: duas vezes em ui/font/giorgino e três em giorgino_big. Um "@" é um
+canto vivo, que não se arredonda: sem ele o D ficava igual ao O. A sombra já
 vai no desenho, para o texto ler sobre qualquer fundo. O formato é o BMFont,
 que o Godot importa como fonte. Tem as letras, os números, a pontuação e os
 acentos do português.
@@ -10,6 +11,7 @@ acentos do português.
 """
 
 import pathlib
+import zlib
 
 from PIL import Image
 
@@ -22,23 +24,23 @@ HEIGHT = ABOVE + BODY + BELOW
 
 GLYPHS = {
     "A": ".###./#...#/#...#/#####/#...#/#...#/#...#",
-    "B": "####./#...#/#...#/####./#...#/#...#/####.",
+    "B": "@###./#...#/#...#/####./#...#/#...#/@###.",
     "C": ".###./#...#/#..../#..../#..../#...#/.###.",
-    "D": "####./#...#/#...#/#...#/#...#/#...#/####.",
-    "E": "#####/#..../#..../####./#..../#..../#####",
-    "F": "#####/#..../#..../####./#..../#..../#....",
-    "G": ".###./#...#/#..../#.###/#...#/#...#/.###.",
+    "D": "@###./#...#/#...#/#...#/#...#/#...#/@###.",
+    "E": "@####/#..../#..../####./#..../#..../@####",
+    "F": "@####/#..../#..../####./#..../#..../#....",
+    "G": ".###./#...#/#..../#.##@/#...#/#...#/.###.",
     "H": "#...#/#...#/#...#/#####/#...#/#...#/#...#",
     "I": "###/.#./.#./.#./.#./.#./###",
     "J": "..###/...#./...#./...#./...#./#..#./.##..",
     "K": "#...#/#..#./#.#../##.../#.#../#..#./#...#",
-    "L": "#..../#..../#..../#..../#..../#..../#####",
+    "L": "#..../#..../#..../#..../#..../#..../@####",
     "M": "#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#",
     "N": "#...#/##..#/#.#.#/#.#.#/#..##/#...#/#...#",
     "O": ".###./#...#/#...#/#...#/#...#/#...#/.###.",
-    "P": "####./#...#/#...#/####./#..../#..../#....",
+    "P": "@###./#...#/#...#/####./#..../#..../#....",
     "Q": ".###./#...#/#...#/#...#/#.#.#/#..#./.##.#",
-    "R": "####./#...#/#...#/####./#.#../#..#./#...#",
+    "R": "@###./#...#/#...#/####./#.#../#..#./#...#",
     "S": ".####/#..../#..../.###./....#/....#/####.",
     "T": "#####/..#../..#../..#../..#../..#../..#..",
     "U": "#...#/#...#/#...#/#...#/#...#/#...#/.###.",
@@ -46,45 +48,45 @@ GLYPHS = {
     "W": "#...#/#...#/#...#/#.#.#/#.#.#/##.##/#...#",
     "X": "#...#/#...#/.#.#./..#../.#.#./#...#/#...#",
     "Y": "#...#/#...#/.#.#./..#../..#../..#../..#..",
-    "Z": "#####/....#/...#./..#../.#.../#..../#####",
-    "a": "...../...../.###./....#/.####/#...#/.####",
-    "b": "#..../#..../####./#...#/#...#/#...#/####.",
+    "Z": "####@/....#/...#./..#../.#.../#..../@####",
+    "a": "...../...../.###./....#/.####/#...#/.###@",
+    "b": "#..../#..../####./#...#/#...#/#...#/@###.",
     "c": "..../..../.###/#.../#.../#.../.###",
-    "d": "....#/....#/.####/#...#/#...#/#...#/.####",
+    "d": "....#/....#/.####/#...#/#...#/#...#/.###@",
     "e": "...../...../.###./#...#/#####/#..../.###.",
     "f": "..##/.#../###./.#../.#../.#../.#..",
-    "g": "...../...../.####/#...#/#...#/#...#/.####/....#/.###.",
+    "g": "...../...../.###@/#...#/#...#/#...#/.####/....#/.###.",
     "h": "#..../#..../####./#...#/#...#/#...#/#...#",
     "i": "#/./#/#/#/#/#",
     "j": "..#/.../..#/..#/..#/..#/..#/..#/##.",
     "k": "#.../#.../#..#/#.#./##../#.#./#..#",
     "l": "#./#./#./#./#./#./.#",
-    "m": "...../...../##.#./#.#.#/#.#.#/#.#.#/#.#.#",
-    "n": "...../...../####./#...#/#...#/#...#/#...#",
+    "m": "...../...../@#.#./#.#.#/#.#.#/#.#.#/#.#.#",
+    "n": "...../...../@###./#...#/#...#/#...#/#...#",
     "o": "...../...../.###./#...#/#...#/#...#/.###.",
-    "p": "...../...../####./#...#/#...#/#...#/####./#..../#....",
-    "q": "...../...../.####/#...#/#...#/#...#/.####/....#/....#",
+    "p": "...../...../@###./#...#/#...#/#...#/####./#..../#....",
+    "q": "...../...../.###@/#...#/#...#/#...#/.####/....#/....#",
     "r": "..../..../#.##/##../#.../#.../#...",
     "s": "..../..../.###/#.../.##./...#/###.",
     "t": ".#../.#../###./.#../.#../.#../..##",
-    "u": "...../...../#...#/#...#/#...#/#...#/.####",
+    "u": "...../...../#...#/#...#/#...#/#...#/.###@",
     "v": "...../...../#...#/#...#/#...#/.#.#./..#..",
     "w": "...../...../#...#/#.#.#/#.#.#/#.#.#/.#.#.",
     "x": "...../...../#...#/.#.#./..#../.#.#./#...#",
     "y": "...../...../#...#/#...#/#...#/#...#/.####/....#/.###.",
-    "z": "...../...../#####/...#./..#../.#.../#####",
+    "z": "...../...../####@/...#./..#../.#.../@####",
     "0": ".###./#...#/#...#/#...#/#...#/#...#/.###.",
     "1": "..#../.##../..#../..#../..#../..#../.###.",
     "2": ".###./#...#/....#/...#./..#../.#.../#####",
     "3": ".###./#...#/....#/..##./....#/#...#/.###.",
     "4": "...#./..##./.#.#./#..#./#####/...#./...#.",
-    "5": "#####/#..../####./....#/....#/#...#/.###.",
+    "5": "@####/#..../####./....#/....#/#...#/.###.",
     "6": ".###./#..../#..../####./#...#/#...#/.###.",
-    "7": "#####/....#/...#./..#../..#../..#../..#..",
+    "7": "####@/....#/...#./..#../..#../..#../..#..",
     "8": ".###./#...#/#...#/.###./#...#/#...#/.###.",
     "9": ".###./#...#/#...#/.####/....#/....#/.###.",
-    ".": "././././././/#",
-    ",": "../../../../../../.#/#.",
+    ".": "././././././#",
+    ",": "../../../../../.#/.#/#.",
     ":": "./././#/././#",
     "!": "#/#/#/#/#/./#",
     "?": ".###./#...#/....#/...#./..#../...../..#..",
@@ -99,11 +101,7 @@ GLYPHS = {
     "%": "##..#/##.#./...#./..#../.#.../.#.##/#..##",
     "<": "...#/..#./.#../#.../.#../..#./...#",
     ">": "#.../.#../..#./...#/..#./.#../#...",
-    "x2": "",
 }
-GLYPHS[","] = "../../../../../.#/.#/#."
-GLYPHS["."] = "./././././././#"[2:]
-del GLYPHS["x2"]
 
 ACCENTS = {
     "acute": ["..#", ".#."],
@@ -165,54 +163,51 @@ def glyph_rows(ch):
     return rows
 
 
-def scale2x(rows):
-    """Dobra uma letra alisando as diagonais (regra Scale2x)."""
+def _double(_a, b, _c, d, e, f, _g, k, _i):
+    """Os 4 pixels do ponto e, pela regra Scale2x."""
+    return [
+        b if d == b and d != k and b != f else e,
+        f if b == f and b != d and f != k else e,
+        d if k == d and k != f and d != b else e,
+        k if f == k and f != b and k != d else e,
+    ]
+
+
+def _triple(a, b, c, d, e, f, g, k, i):
+    """Os 9 pixels do ponto e, pela regra Scale3x."""
+    if b == k or d == f:
+        return [e] * 9
+    return [
+        d if d == b else e,
+        b if (d == b and e != c) or (b == f and e != a) else e,
+        f if b == f else e,
+        d if (d == b and e != g) or (d == k and e != a) else e,
+        e,
+        f if (b == f and e != i) or (k == f and e != c) else e,
+        d if d == k else e,
+        k if (d == k and e != i) or (k == f and e != g) else e,
+        f if k == f else e,
+    ]
+
+
+RULES = {1: lambda *near: [near[4]], 2: _double, 3: _triple}
+
+
+def enlarged(rows, scale):
+    """Amplia uma letra alisando as diagonais, menos nos cantos vivos."""
     h, w = len(rows), len(rows[0])
+    solid = [row.replace("@", "#") for row in rows]
 
     def at(x, y):
-        return rows[y][x] if 0 <= x < w and 0 <= y < h else "."
+        return solid[y][x] if 0 <= x < w and 0 <= y < h else "."
 
-    out = [["."] * (w * 2) for _ in range(h * 2)]
+    out = [["."] * (w * scale) for _ in range(h * scale)]
     for y in range(h):
         for x in range(w):
-            p, a, b, c, d = at(x, y), at(x, y - 1), at(x + 1, y), at(x - 1, y), at(x, y + 1)
-            e = [p, p, p, p]
-            if c == a and c != d and a != b:
-                e[0] = a
-            if a == b and a != c and b != d:
-                e[1] = b
-            if d == c and d != b and c != a:
-                e[2] = c
-            if b == d and b != a and d != c:
-                e[3] = d
-            out[y * 2][x * 2], out[y * 2][x * 2 + 1] = e[0], e[1]
-            out[y * 2 + 1][x * 2], out[y * 2 + 1][x * 2 + 1] = e[2], e[3]
-    return ["".join(r) for r in out]
-
-
-def scale3x(rows):
-    """Triplica uma letra alisando as diagonais (regra Scale3x)."""
-    h, w = len(rows), len(rows[0])
-
-    def at(x, y):
-        return rows[y][x] if 0 <= x < w and 0 <= y < h else "."
-
-    out = [["."] * (w * 3) for _ in range(h * 3)]
-    for y in range(h):
-        for x in range(w):
-            a, b, c, d, e, f, g, k, i = (at(x + i, y + j) for j in (-1, 0, 1) for i in (-1, 0, 1))
-            part = [e] * 9
-            if b != k and d != f:
-                part[0] = d if d == b else e
-                part[1] = b if (d == b and e != c) or (b == f and e != a) else e
-                part[2] = f if b == f else e
-                part[3] = d if (d == b and e != g) or (d == k and e != a) else e
-                part[5] = f if (b == f and e != i) or (k == f and e != c) else e
-                part[6] = d if d == k else e
-                part[7] = k if (d == k and e != i) or (k == f and e != g) else e
-                part[8] = f if k == f else e
-            for n in range(9):
-                out[y * 3 + n // 3][x * 3 + n % 3] = part[n]
+            near = [at(x + i, y + j) for j in (-1, 0, 1) for i in (-1, 0, 1)]
+            part = ["#"] * scale**2 if rows[y][x] == "@" else RULES[scale](*near)
+            for n, value in enumerate(part):
+                out[y * scale + n // scale][x * scale + n % scale] = value
     return ["".join(r) for r in out]
 
 
@@ -236,9 +231,8 @@ def _shadow(rows, reach):
 
 def build(name, scale):
     chars = sorted(list(GLYPHS) + list(COMPOSED) + list(CEDILLA))
-    grow = {2: scale2x, 3: scale3x}[scale]
     reach = scale - 1
-    glyphs = {ch: _shadow(grow(glyph_rows(ch)), reach) for ch in chars}
+    glyphs = {ch: _shadow(enlarged(glyph_rows(ch), scale), reach) for ch in chars}
     cell_h = HEIGHT * scale
     per_row = 16
     cell_w = max(len(g[0]) for g in glyphs.values()) + 1
@@ -266,6 +260,9 @@ def build(name, scale):
             "char id=%d x=%d y=%d width=%d height=%d xoffset=0 yoffset=0 xadvance=%d page=0 chnl=15"
             % (ord(ch), x0, y0, len(rows[0]), cell_h, len(rows[0]) - reach + scale)
         )
+    # O Godot guarda a imagem dentro da fonte e só a lê de novo quando o .fnt
+    # muda, então a soma dos pixels vai no cabeçalho.
+    lines[0] += " art=%08x" % zlib.crc32(image.tobytes())
     OUT.mkdir(parents=True, exist_ok=True)
     image.save(OUT / (name + ".png"))
     (OUT / (name + ".fnt")).write_text("\n".join(lines) + "\n", encoding="utf-8")

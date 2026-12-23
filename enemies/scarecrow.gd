@@ -137,7 +137,7 @@ func _relight() -> void:
 
 ## Quem pisa dentro do anel se queima e é empurrado para fora. No ar, passa.
 func _burn_player() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.is_dead() or player.is_airborne():
 		return
 	var offset := player.global_position - global_position

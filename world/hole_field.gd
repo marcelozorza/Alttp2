@@ -27,9 +27,6 @@ extends Node2D
 ##
 ## Um só nó por capítulo, criado só quando o mapa tem buraco ou abismo.
 
-## Caracteres do buraco e do abismo no mapa.
-const HOLE := ","
-const ABYSS := "`"
 ## Grupo do nó, para o voo planado (items/fusion.gd) achar os buracos.
 const GROUP := &"hole_fields"
 
@@ -49,21 +46,21 @@ static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
 	var field: HoleField = null
 	for y: int in map.height:
 		for x: int in map.width:
-			var character := map.tile(Vector2i(x, y))
-			if character != HOLE and character != ABYSS:
+			var cell := Vector2i(x, y)
+			if not map.is_pit(cell):
 				continue
 			if not field:
 				field = HoleField.new()
-			field.cells[Vector2i(x, y)] = true
-			if character == ABYSS:
-				field.abyss_cells[Vector2i(x, y)] = true
+			field.cells[cell] = true
+			if map.tile(cell) == MapLegend.ABYSS:
+				field.abyss_cells[cell] = true
 	if not field:
 		return null
 	field._rooms = rooms
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE
 	body.collision_mask = 0
-	MapWalls.build(map, body, HOLE + ABYSS)
+	MapWalls.build(map, body, ChapterMap.PITS)
 	field.add_child(body)
 	return field
 
@@ -92,13 +89,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_player() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.is_dead():
 		return
 	var cell := ChapterMap.cell_of(player.global_position)
 	if not cells.has(cell):
 		if not player.is_airborne():
-			_last_firm = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+			_last_firm = ChapterMap.center_of(cell)
 		return
 	if player.is_floating() and not abyss_cells.has(cell):
 		return

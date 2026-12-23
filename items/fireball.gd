@@ -11,7 +11,6 @@ extends Node2D
 const SHEET := preload("res://art/fireball.res")
 const STRONG_SHEET := preload("res://art/fireball_strong.res")
 const BURST := preload("res://art/fire_burst.res")
-const LIGHT := Color("#ff942a")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -37,7 +36,7 @@ var _shape := RectangleShape2D.new()
 func _ready() -> void:
 	add_to_group("fireballs")
 	_shape.size = Vector2(16.0, 16.0) if strong else Vector2(12.0, 12.0)
-	Lighting.add(self, 110.0 if strong else 84.0, LIGHT, 0.2)
+	Lighting.add(self, 110.0 if strong else 84.0, Lighting.FIRE, 0.2)
 
 
 func _physics_process(delta: float) -> void:

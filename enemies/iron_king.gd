@@ -136,7 +136,7 @@ func _reforge() -> void:
 
 ## Uma lâmina cai do alto onde o Giorgino está agora.
 func _drop_blade() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player:
 		var at := player.global_position
 		_blades.append(

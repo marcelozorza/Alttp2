@@ -41,7 +41,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if visible:
 		resume()
-	elif not get_tree().paused and not _player_is_dead():
+	elif MenuKit.can_open(get_tree()):
 		var map_screen := _map_screen()
 		if map_screen:
 			get_tree().paused = true
@@ -58,11 +58,6 @@ func open() -> void:
 	visible = true
 	Sfx.play(&"menu_confirm")
 	_buttons[0].grab_focus()
-
-
-func _player_is_dead() -> bool:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	return player != null and player.is_dead()
 
 
 func _map_screen() -> MapScreen:

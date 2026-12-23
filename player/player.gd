@@ -54,6 +54,8 @@ signal died
 
 enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
+const GROUP := &"player"
+
 ## Clarão leve em volta dele, para nunca sumir no escuro.
 const LIGHT_REACH := 110.0
 const LIGHT_COLOR := Color(0.34, 0.32, 0.36)
@@ -272,9 +274,14 @@ var _fresh_bomb: Bomb
 @onready var _feet: CollisionShape2D = $Feet
 
 
+## O personagem da cena em curso, ou null nas telas sem ele.
+static func find(tree: SceneTree) -> Player:
+	return tree.get_first_node_in_group(GROUP) as Player
+
+
 func _ready() -> void:
 	Lighting.add(self, LIGHT_REACH, LIGHT_COLOR)
-	add_to_group("player")
+	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	health = max_health

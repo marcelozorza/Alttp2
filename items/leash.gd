@@ -30,7 +30,7 @@ const LINE_SHADE := Color("#5a1c46")
 const LINE_LIGHT := Color("#ffc0c8")
 const LINE_WIDTH := 2.0
 ## Um pixel de arte, para o brilho da costura.
-const STITCH := 1.0 / ArtTexture.DENSITY
+const STITCH := ArtTexture.PIXEL
 ## Pedaços da guia desenhada, e quanto ela cede no meio quando volta solta.
 const LINE_PARTS := 14
 const LINE_SLACK := 7.0
@@ -267,8 +267,8 @@ func _move_crate() -> void:
 func _start_pull(stake: Stake) -> void:
 	var cell := stake.cell()
 	var landing := cell - Vector2i(direction)
-	_pull_target = (Vector2(landing) + Vector2(0.5, 0.5)) * ChapterMap.TILE
-	_tip = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	_pull_target = ChapterMap.center_of(landing)
+	_tip = ChapterMap.center_of(cell)
 	_state = State.PULL
 	_floating = true
 	player.floating_sources += 1

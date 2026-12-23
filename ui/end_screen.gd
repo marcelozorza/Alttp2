@@ -1,115 +1,211 @@
 class_name EndScreen
 extends CanvasLayer
-## Tela de fim do capítulo, com o tempo, o capítulo e os baús abertos.
-## Funciona com o jogo pausado. No jogo contínuo, o primeiro botão volta ao
-## mundo, na entrada da dungeon. No treino, volta ao menu de título.
+## Tela de fim do capítulo. Funciona com o jogo pausado e tem dois tempos: a
+## luz se fecha no Giorgino, que comemora com a relíquia sobre a cabeça, e
+## depois ele aparece grande, rindo, ao lado do painel com o tempo e os baús
+## abertos. No jogo contínuo, o primeiro botão volta ao mundo, na entrada da
+## dungeon. No treino, volta ao menu de título.
 ##
 ## Ao vencer a última dungeon que faltava no jogo contínuo (todas as de
-## ChapterData.SOURCES, em qualquer ordem), vira a tela de vitória: mostra
-## o tempo do jogo inteiro e convida ao modo randomizado, o jogo de verdade
-## (pedido de Marcelo em 2026-11-07). Numa seed vencida, mostra o número dela
-## e convida a outra.
+## ChapterData.SOURCES, em qualquer ordem), vira a tela de vitória
+## (ui/victory_art.gd): mostra o tempo do jogo inteiro e convida ao modo
+## randomizado, o jogo de verdade (pedido de Marcelo em 2026-11-07). Numa
+## semente vencida, mostra o número dela e convida a outra.
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
 ## que no teclado e no controle também confirma, não reinicie o capítulo por
 ## acidente.
 
-## Segundos com os botões desligados depois que a tela aparece.
-const INPUT_DELAY := 0.8
+const SHADE := Color(0.05, 0.04, 0.10, 0.90)
+## Segundos da comemoração, os que a manhã da vitória leva para aparecer e os
+## que os botões esperam depois que o painel chega.
+const CHEER_TIME := 1.3
+const DAWN_TIME := 0.9
+const INPUT_DELAY := 0.5
+## Raio da luz em volta dele, e a altura da relíquia sobre os pés.
+const LIGHT_RADIUS := 52.0
+const HERO_MIDDLE := Vector2(0.0, -34.0)
+const RELIC_OVER := Vector2(0.0, -58.0)
+## O retrato, com os ombros fora da tela, e a relíquia em cima dele.
+const PORTRAIT_AT := Vector2(128.0, 254.0)
+const PORTRAIT_RISE := 240.0
+const PRIZE_AT := Vector2(118.0, 112.0)
+const RAYS_AT := Vector2(128.0, 190.0)
+const RAYS_REACH := 330.0
+const RAYS_COLOR := Color(0.98, 0.74, 0.30, 0.34)
+const PANEL_MARGIN := 12.0
 ## O que o jogador precisa saber ao sair da dungeon de teste (pedido de
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
-	"\n\nAgora, as dungeons do mundo. Nelas, cada item fica sempre no mesmo baú."
-	+ "\nDepois vem o jogo de verdade, o Randomizado:"
-	+ "\ncada semente embaralha os itens e dá um jogo novo."
-	+ "\nQuem digitar a mesma semente joga o mesmo jogo. Disputem o tempo."
+	"Agora, as dungeons do mundo. Nelas, cada item"
+	+ "\nfica sempre no mesmo baú. Depois vem o jogo"
+	+ "\nde verdade, o Randomizado: cada semente"
+	+ "\nembaralha os itens e dá um jogo novo."
+	+ "\nQuem digitar a mesma semente joga o mesmo"
+	+ "\njogo. Disputem o tempo."
+)
+const VICTORY_PITCH := (
+	"O jogo de verdade começa agora: as"
+	+ "\nmesmas dungeons com os itens"
+	+ "\nembaralhados por uma semente."
+)
+const SEED_PITCH := (
+	"Compartilhe o número da semente: quem" + "\njogar a mesma semente joga o mesmo jogo."
 )
 
 var _title: Label
-var _summary: Label
-var _random_button: Button
+var _panel: Control
+var _veil := Spotlight.new(SHADE)
 var _buttons: Array[Button] = []
+## O que recebe o cursor quando os botões acordam.
+var _main: Button
 
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.85))
-	var title := "Capítulo concluído"
+	add_child(_veil)
+
+
+func show_results(time_text: String, chests_text: String) -> void:
+	var title := "Capítulo %d concluído" % RunSettings.chapter
 	if RunSettings.chapter == ChapterData.TUTORIAL:
 		title = "Dungeon de teste concluída"
 	elif RunSettings.chapter == ChapterData.GALLERY:
 		title = "Playtest"
 	elif ChapterData.is_test(RunSettings.chapter):
 		title = "%s concluída" % ChapterData.TEST_NAMES[RunSettings.chapter]
-	_title = MenuKit.label(title, 32)
-	column.add_child(_title)
-	_summary = MenuKit.label("", 16)
-	column.add_child(_summary)
-	_random_button = MenuKit.button("Jogar randomizado", _on_random)
-	_random_button.visible = false
-	column.add_child(_random_button)
-	if Progress.active:
-		_buttons.append(MenuKit.button("Voltar ao mundo", _on_leave))
-		_buttons.append(MenuKit.button("Jogar de novo", _on_replay))
-	else:
-		_buttons.append(MenuKit.button("Jogar de novo", _on_replay))
-		_buttons.append(MenuKit.button("Menu", _on_leave))
-	for button: Button in _buttons:
-		column.add_child(button)
-
-
-func show_results(time_text: String, chapter_text: String, chests_text: String) -> void:
-	_summary.text = "Tempo %s\n%s\nBaús abertos %s" % [time_text, chapter_text, chests_text]
-	if RunSettings.chapter == ChapterData.TUTORIAL:
-		_summary.text += TUTORIAL_PITCH
-	await _appear()
+	var note := TUTORIAL_PITCH if RunSettings.chapter == ChapterData.TUTORIAL else ""
+	_build_panel(title, [[&"clock", "Tempo", time_text], [&"chest", "Baús", chests_text]], note)
+	await _celebrate()
+	_show_portrait()
+	await _open_panel()
 
 
 ## Vitória: o tempo do jogo inteiro desde o Novo jogo, o da última dungeon e o
-## convite ao modo randomizado. Numa seed, o número dela para compartilhar.
+## convite ao modo randomizado. Numa semente, o número dela para compartilhar.
 func show_victory(
 	run_time_text: String, time_text: String, chests_text: String, seed_value: int
 ) -> void:
-	var summary := (
-		"Tempo total %s\nÚltima dungeon em %s, baús abertos %s\n\n"
-		% [run_time_text, time_text, chests_text]
-	)
+	var results := [
+		[&"clock", "Tempo total", run_time_text],
+		[&"clock", "Última dungeon", time_text],
+		[&"chest", "Baús nela", chests_text],
+	]
+	var again := Flow.open.bind(get_tree(), Flow.SEED_SCENE)
 	if seed_value == 0:
-		_title.text = "Você venceu as %d dungeons" % ChapterData.count()
-		summary += (
-			"O jogo de verdade começa agora: as mesmas dungeons\n"
-			+ "com os itens embaralhados por uma semente."
-		)
-		_random_button.text = "Jogar randomizado"
+		var title := "Você venceu as %d dungeons" % ChapterData.count()
+		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
 	else:
-		_title.text = "Semente %06d vencida" % seed_value
-		summary += "Compartilhe o número da semente: quem jogar\na mesma semente joga o mesmo jogo."
-		_random_button.text = "Jogar outra semente"
-	_summary.text = summary
-	_random_button.visible = true
-	await _appear()
+		var title := "Semente %06d vencida" % seed_value
+		_build_panel(title, results, SEED_PITCH, MenuKit.button("Jogar outra semente", again))
+	await _celebrate()
+	_show_dawn()
+	await get_tree().create_timer(DAWN_TIME).timeout
+	await _open_panel()
 
 
-func _appear() -> void:
-	visible = true
-	for button: Button in _buttons + [_random_button]:
+## Monta o painel, ainda fora da vista: o título, os resultados, a nota, o
+## convite da vitória e os botões de sempre, com o cursor no primeiro deles.
+func _build_panel(title: String, results: Array, note: String, invite: Button = null) -> void:
+	var column := MenuKit.panel_column(self)
+	_panel = column.get_parent()
+	_panel.visible = false
+	_title = MenuKit.label(title, 32)
+	column.add_child(_title)
+	for result: Array in results:
+		column.add_child(_result_line(result[0], result[1], result[2]))
+	if note:
+		column.add_child(MenuKit.label(note, Fonts.SMALL_SIZE))
+	var leave := Flow.leave_chapter.bind(get_tree())
+	var again := MenuKit.button("Jogar de novo", Flow.restart_scene.bind(get_tree()))
+	if Progress.active:
+		_buttons = [MenuKit.button("Voltar ao mundo", leave), again]
+	else:
+		_buttons = [again, MenuKit.button("Menu", leave)]
+	_main = _buttons[0]
+	if invite:
+		_buttons.push_front(invite)
+	for button: Button in _buttons:
 		button.disabled = true
+		column.add_child(button)
+
+
+## Um resultado: o sinal, o nome dele à esquerda e o valor à direita.
+func _result_line(clip: StringName, name_text: String, value: String) -> Control:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 6)
+	line.custom_minimum_size.x = MenuKit.MIN_WIDTH
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(24.0, 22.0)
+	icon.draw.connect(func() -> void: ToolIcons.draw_result(icon, clip, icon.size / 2.0))
+	line.add_child(icon)
+	var title := MenuKit.label(name_text, Fonts.SMALL_SIZE)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	line.add_child(MenuKit.label(value, Fonts.SMALL_SIZE))
+	return line
+
+
+## A luz se fecha no Giorgino, que pula com a relíquia sobre a cabeça. O dele e
+## o dela na sala dão lugar aos da tela, que se mexem com o jogo parado.
+func _celebrate() -> void:
+	visible = true
+	var player := Player.find(get_tree())
+	if player == null:
+		return
+	var feet := player.get_global_transform_with_canvas().origin
+	player.visible = false
+	var hero := SheetPlayer.new(PlayerArt.SHEET, &"cheer", ArtTexture.pixel(feet))
+	hero.draw.connect(GroundShadow.draw.bind(hero, Vector2.ZERO, 26.0))
+	add_child(hero)
+	_add_prize(hero, RELIC_OVER)
+	_veil.close_on(feet + HERO_MIDDLE, LIGHT_RADIUS, 0.5)
+	await get_tree().create_timer(CHEER_TIME).timeout
+	hero.queue_free()
+	_veil.close_on(feet + HERO_MIDDLE, Spotlight.SHUT, 0.2)
+
+
+## A relíquia girando na luz dela.
+func _add_prize(parent: Node, at: Vector2) -> void:
+	var prize := SheetPlayer.new(Relic.SHEET, &"turn", at)
+	var shine := Shine.new()
+	shine.on_screen = true
+	shine.position = Relic.CENTER + Vector2(0.0, Relic.REST_HEIGHT)
+	prize.add_child(shine)
+	parent.add_child(prize)
+
+
+## O Giorgino grande sobe do pé da tela, com os raios atrás dele.
+func _show_portrait() -> void:
+	add_child(Rays.new(RAYS_AT, 40.0, RAYS_REACH, RAYS_COLOR))
+	var sheet := load("res://art/happy_hero.res") as SpriteSheet
+	var portrait := SheetPlayer.new(sheet, &"idle", PORTRAIT_AT + Vector2(0.0, PORTRAIT_RISE))
+	add_child(portrait)
+	var tween := portrait.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(portrait, "position", PORTRAIT_AT, 0.45)
+	tween.tween_callback(_add_prize.bind(self, PRIZE_AT))
+
+
+## A manhã clareia por cima do véu.
+func _show_dawn() -> void:
+	var art := VictoryArt.new()
+	art.modulate.a = 0.0
+	add_child(art)
+	art.create_tween().tween_property(art, "modulate:a", 1.0, DAWN_TIME)
+
+
+## O painel chega pela direita, no meio da altura, e os botões acordam.
+func _open_panel() -> void:
+	move_child(_panel, -1)
+	var place := Stage.SCREEN - _panel.get_combined_minimum_size() - Vector2(PANEL_MARGIN, 0.0)
+	place.y = floorf(place.y / 4.0) * 2.0
+	MenuKit.slide_in(_panel, place, Vector2(_panel.size.x + PANEL_MARGIN, 0.0))
 	await get_tree().create_timer(INPUT_DELAY).timeout
-	for button: Button in _buttons + [_random_button]:
+	for button: Button in _buttons:
 		button.disabled = false
-	_buttons[0].grab_focus()
-
-
-func _on_random() -> void:
-	Flow.open(get_tree(), Flow.SEED_SCENE)
-
-
-func _on_replay() -> void:
-	Flow.restart_scene(get_tree())
-
-
-func _on_leave() -> void:
-	Flow.leave_chapter(get_tree())
+	_main.grab_focus()

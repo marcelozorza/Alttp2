@@ -16,12 +16,14 @@ static var _glow: CanvasItemMaterial
 
 ## Ticks acesos antes de sumir. Zero nunca some.
 var lasts := 0
+## Segue girando com o jogo parado, para as telas.
+var on_screen := false
 
 var _born_tick := 0
 
 
 func _ready() -> void:
-	_born_tick = Clock.tick
+	_born_tick = _now()
 	show_behind_parent = true
 	if not _glow:
 		_glow = CanvasItemMaterial.new()
@@ -30,14 +32,18 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if lasts > 0 and Clock.tick - _born_tick >= lasts + SHEET.duration(&"fade"):
+	if lasts > 0 and _now() - _born_tick >= lasts + SHEET.duration(&"fade"):
 		queue_free()
 	else:
 		queue_redraw()
 
 
+func _now() -> int:
+	return Engine.get_physics_frames() if on_screen else Clock.tick
+
+
 func _draw() -> void:
-	var age := Clock.tick - _born_tick
+	var age := _now() - _born_tick
 	var grown := age - SHEET.duration(&"grow")
 	if grown < 0:
 		SHEET.draw(self, SHEET.frame(&"grow", age))

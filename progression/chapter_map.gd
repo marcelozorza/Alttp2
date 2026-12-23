@@ -94,12 +94,22 @@ static func cell_of(point: Vector2) -> Vector2i:
 	return Vector2i((point / TILE).floor())
 
 
+## Meio de uma casa, em pixels do mundo.
+static func center_of(cell: Vector2i) -> Vector2:
+	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
+
+
 static func is_location(character: String) -> bool:
 	return character.length() == 1 and LOCATIONS.contains(character)
 
 
 static func is_slot(character: String) -> bool:
 	return character.length() == 1 and SLOTS.contains(character)
+
+
+## O mapa inteiro, em pixels do mundo.
+func area() -> Rect2:
+	return Rect2(Vector2.ZERO, Vector2(width, height) * TILE)
 
 
 ## Caractere da casa, ou espaço fora da grade.

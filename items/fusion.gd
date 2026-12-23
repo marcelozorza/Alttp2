@@ -67,7 +67,6 @@ const FLAME_HIT_TICKS := 12
 const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
 const JET := preload("res://art/flame_jet.res")
-const JET_LIGHT := Color("#ff942a")
 ## Distância do bico de onde o fogo sai até o Giorgino, e a altura dele acima
 ## dos pés.
 const JET_START := 12.0
@@ -112,7 +111,7 @@ var _trail: Array[Vector2] = []
 
 func _ready() -> void:
 	_sweep.over_torches = true
-	_light = Lighting.add(self, 0.0, JET_LIGHT, 0.15)
+	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.15)
 
 
 ## Itens que os botões de item usam neste tick, um por botão. Sem a coleira,

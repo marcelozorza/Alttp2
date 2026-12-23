@@ -56,15 +56,20 @@ MOUTH = Material("red", shift=-0.34, contrast=0.4)
 BLACK = Material("nose", shift=-0.40, contrast=0.2)
 IRIS = Material("orange", shift=-0.16, contrast=0.9)
 GLINT = Material("steel", glow=0.99)
+LID = Material("tan", glow=0.66)
 TOOTH = Material("bone", shift=0.2)
+CROWN = Material("gold", gloss=0.6, shift=0.06)
+GEM = Material("red", gloss=0.9, shift=0.10)
 
 
-def _eye(m, side, blink):
+def _eye(m, side, look):
     with m.push((side * 5.5, 1.5, 9.5), (4, side * 24, 0)):
-        if blink:
-            for i in range(7):
-                a = math.radians(200 + i * 140 / 6)
-                m.ball((math.cos(a) * 2.5, 0.9 + math.sin(a) * 1.3, 1.5), 0.42, BLACK)
+        if look != "open":
+            # A pálpebra cai na piscada e faz um arco para cima no sorriso.
+            curve = 1.3 if look == "shut" else -1.9
+            for i in range(9):
+                a = math.radians(200 + i * 140 / 8)
+                m.ball((math.cos(a) * 2.6, (0.9 if curve > 0 else -0.6) + math.sin(a) * curve, 1.5), 0.46, BLACK if curve > 0 else LID)
             return
         m.ball((0, 0, 0), (2.75, 2.85, 1.5), BLACK)
         m.ball((0, -0.25, 0.75), (2.1, 2.2, 1.2), IRIS)
@@ -73,8 +78,23 @@ def _eye(m, side, blink):
         m.ball((0.75, -0.85, 2.1), 0.30, GLINT)
 
 
-def bust(blink=False, ear=0.0, breath=0.0):
-    """ear levanta a orelha em pé e balança a dobrada, e breath enche o peito."""
+def _crown(m):
+    """A coroa do Rei de Ferro, grande demais para ele."""
+    with m.push((0.4, 12.6, 2.2), (-14, 0, -7)):
+        m.ring((0, 0, 0), 6.4, 1.15, CROWN)
+        m.cylinder((0, 1.6, 0), 6.7, 1.7, CROWN, round=0.4)
+        for i in range(8):
+            a = math.radians(i * 45)
+            x, z = math.sin(a) * 6.4, math.cos(a) * 6.4
+            tall = 7.4 if i % 2 == 0 else 5.6
+            m.limb((x, 2.6, z), (x * 1.12, tall, z * 1.12), 1.7, 0.45, CROWN)
+            m.ball((x * 1.13, tall + 0.7, z * 1.13), 0.95, CROWN)
+            m.ball((x * 1.13, 1.5, z * 1.13), (0.95, 0.95, 0.95), GEM)
+
+
+def bust(look="open", ear=0.0, breath=0.0, crown=False):
+    """look é a expressão dos olhos: open, shut ou happy. ear levanta a orelha
+    em pé e balança a dobrada, e breath enche o peito."""
     m = Model()
     m.push(scale=SCALE)
     # Peito e ombros, que somem atrás da grama.
@@ -105,7 +125,7 @@ def bust(blink=False, ear=0.0, breath=0.0):
         m.ball((-1.35, -2.2, 17.7), (0.65, 0.5, 0.5), BLACK)
         m.ball((1.35, -2.2, 17.7), (0.65, 0.5, 0.5), BLACK)
         for side in (-1, 1):
-            _eye(m, side, blink)
+            _eye(m, side, look)
         # Orelha em pé, do lado direito da tela, e a dobrada.
         with m.push((7.8, 8.6, -0.5), (-4 + ear * 8, -16, -17 - ear * 9)):
             m.ball((0, 6.6, 0), (5.2, 11.4, 2.6), EAR)
@@ -114,5 +134,7 @@ def bust(blink=False, ear=0.0, breath=0.0):
             m.ball((-0.6, 2.8, 0), (4.8, 5.6, 2.8), EAR, blend=2)
         with m.push((-13.4, 9.0, 1.6), (8, 0, -34 + ear * 10)):
             m.ball((-0.6, -4.6, 0.4), (4.6, 7.6, 2.6), EAR, blend=2)
+        if crown:
+            _crown(m)
     m.pop()
     return m

@@ -11,7 +11,6 @@ const ETERNAL_MELT_TICKS := 40
 ## Segundos de lança-chamas seguido para derreter.
 const SCORCH_TIME := 1.0
 ## Clarão que o gelo ganha enquanto esquenta (util/flash.gdshader).
-const GLOW_COLOR := Color("#ff942a")
 const FLASH_MATERIAL := preload("res://util/flash.tres")
 
 var _scorch_ticks := 0
@@ -43,7 +42,7 @@ func _physics_process(delta: float) -> void:
 	var heat := 0.0
 	if not cleared and Clock.tick - _last_scorch_tick <= 1:
 		heat = float(_scorch_ticks) / GameMath.ticks(SCORCH_TIME)
-	set_instance_shader_parameter(&"flash", Color(GLOW_COLOR, 0.6 * heat))
+	set_instance_shader_parameter(&"flash", Color(Lighting.FIRE, 0.6 * heat))
 
 
 func _opens_with(_kind: Hit.Kind) -> bool:

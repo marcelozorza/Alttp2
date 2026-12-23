@@ -14,7 +14,6 @@ extends MomentumBody
 const SHEET := preload("res://art/bomb.res")
 ## Centro da explosão, a partir da origem na base.
 const CENTER := Vector2(0.0, -8.0)
-const SPARK_LIGHT := Color("#ff942a")
 ## Segundos finais do pavio em que a bomba pisca, como aviso.
 const WARNING_TIME := 0.5
 
@@ -40,7 +39,7 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	_spawn_tick = Clock.tick
-	Lighting.add(self, 34.0, SPARK_LIGHT, 0.4)
+	Lighting.add(self, 34.0, Lighting.FIRE, 0.4)
 
 
 ## Fogo e explosões acendem o pavio. A bomba explode no tick seguinte, fora da

@@ -56,11 +56,8 @@ extends RefCounted
 ## obrigar a sair e voltar.
 
 const NO_NODE := -1
-const HOLE := ","
-const ABYSS := "`"
 ## Casas de abismo e buraco que o voo planado atravessa, no máximo.
 const GLIDE_GAP := 11
-const STAKE := "+"
 ## Vaga das casas de buraco no vento, que nada atravessa.
 const WINDY := ",~"
 ## Alcance da guia retrátil e do vento do ventilador, em casas.
@@ -297,9 +294,9 @@ func _can_enter_slot(
 ) -> bool:
 	if slot == "":
 		return true
-	if slot == HOLE:
+	if slot == MapLegend.HOLE:
 		return Item.has(tools, Item.Id.EARS)
-	if slot == ABYSS or slot == WINDY:
+	if slot == MapLegend.ABYSS or slot == WINDY:
 		# O abismo só o voo planado passa, por cima (_glides), e o buraco no
 		# vento só o puxão da guia.
 		return false
@@ -373,13 +370,9 @@ func _state_key(opened: Dictionary) -> String:
 ## estaca da guia retrátil é sólida, como parede.
 func _is_space(cell: Vector2i) -> bool:
 	var character := map.tile(cell)
-	if character == "#" or character == " " or character == STAKE:
+	if character == "#" or character == " " or character == MapLegend.STAKE:
 		return false
-	if ChapterMap.is_location(character):
-		return false
-	if character == MapLegend.STAKE:
-		return false
-	return not _is_ledge(cell)
+	return not ChapterMap.is_location(character) and not _is_ledge(cell)
 
 
 func _is_ledge(cell: Vector2i) -> bool:
@@ -391,9 +384,9 @@ func _is_ledge(cell: Vector2i) -> bool:
 ## para as casas de buraco formarem regiões à parte.
 func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
-	if character == HOLE:
-		return WINDY if _windy.has(cell) else HOLE
-	if ChapterMap.is_slot(character) or character == ABYSS:
+	if character == MapLegend.HOLE:
+		return WINDY if _windy.has(cell) else MapLegend.HOLE
+	if ChapterMap.is_slot(character) or character == MapLegend.ABYSS:
 		return character
 	return ""
 
@@ -500,7 +493,7 @@ func _leash_pulls() -> Dictionary:
 	for y: int in map.height:
 		for x: int in map.width:
 			var stake := Vector2i(x, y)
-			if map.tile(stake) != STAKE:
+			if map.tile(stake) != MapLegend.STAKE:
 				continue
 			for step: Vector2i in ChapterMap.STEPS:
 				var landing := stake + step
@@ -516,7 +509,7 @@ func _leash_pulls() -> Dictionary:
 						if not gates.has(_node_of[cell]):
 							gates.append(_node_of[cell])
 						continue
-					if character == HOLE:
+					if character == MapLegend.HOLE:
 						continue
 					if not _node_of.has(cell) or _slot_of(cell) != "":
 						break
@@ -545,17 +538,17 @@ func _glides() -> Dictionary:
 	for y: int in map.height:
 		for x: int in map.width:
 			var cell := Vector2i(x, y)
-			if not _is_floor(cell):
+			if not map.is_plain(cell):
 				continue
 			for step: Vector2i in ChapterMap.STEPS:
 				var next := cell + step
 				var pits := 0
 				var abyss := false
-				while _is_pit(next) and pits <= GLIDE_GAP:
-					abyss = abyss or map.tile(next) == ABYSS
+				while map.is_pit(next) and pits <= GLIDE_GAP:
+					abyss = abyss or map.tile(next) == MapLegend.ABYSS
 					pits += 1
 					next += step
-				if not abyss or pits > GLIDE_GAP or not _is_floor(next):
+				if not abyss or pits > GLIDE_GAP or not map.is_plain(next):
 					continue
 				if map.height_level(next) != map.height_level(cell):
 					continue
@@ -563,15 +556,6 @@ func _glides() -> Dictionary:
 				list.append([next, need])
 				glides[cell] = list
 	return glides
-
-
-func _is_floor(cell: Vector2i) -> bool:
-	return map.tile(cell) in [".", ":", "^"]
-
-
-func _is_pit(cell: Vector2i) -> bool:
-	var character := map.tile(cell)
-	return character == HOLE or character == ABYSS
 
 
 ## Casas de buraco na faixa de vento de um ventilador, com a geometria de
@@ -595,7 +579,7 @@ func _find_windy_holes() -> void:
 			for k: int in range(1, WIND_REACH + 1):
 				for extra: int in rows:
 					var cell := fan + direction * k + Vector2i(0, extra)
-					if map.tile(cell) == HOLE:
+					if map.tile(cell) == MapLegend.HOLE:
 						_windy[cell] = true
 
 
@@ -679,7 +663,7 @@ func _bone_sources(plate: Vector2i) -> Array[int]:
 			if BONE_STOPS.contains(map.tile(cell)):
 				break
 			var slot := _slot_of(cell)
-			if slot == HOLE or slot == WINDY or slot == ABYSS:
+			if slot == MapLegend.HOLE or slot == WINDY or slot == MapLegend.ABYSS:
 				continue
 			if slot != "":
 				break

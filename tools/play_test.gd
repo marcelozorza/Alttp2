@@ -141,7 +141,7 @@ func _joy(button: int) -> void:
 
 ## Centro de uma casa do mapa, em pixels.
 func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
+	return ChapterMap.center_of(cell)
 
 
 ## Centro de uma casa do miolo de uma tela, contada a partir de zero. Aceita

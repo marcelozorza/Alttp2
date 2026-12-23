@@ -25,7 +25,7 @@ func _run() -> void:
 	_expect("a torre abre", _player != null)
 	_expect("tema do céu", DungeonTheme.for_chapter(CHAPTER).name == "sky")
 	_player.invulnerable = true
-	_player.global_position = (Vector2(ENTRANCE) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	_player.global_position = ChapterMap.center_of(ENTRANCE)
 	await _frames(30)
 	var boss := _find(Gargoyle) as Gargoyle
 	_expect("a gárgula está na sala", boss != null)

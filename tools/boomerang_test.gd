@@ -182,7 +182,7 @@ func _check_bone_drop() -> void:
 		node.queue_free()
 	await _go(Vector2i(63, 4), Vector2.RIGHT)
 	var drop := (preload("res://items/bone_drop.tscn")).instantiate() as BoneDrop
-	get_tree().get_first_node_in_group("floor_effects").add_child(drop)
+	FloorEffects.of(self).add_child(drop)
 	drop.global_position = _center(Vector2i(68, 4))
 	_player.health = _player.max_health - 2
 	await _frames(2)

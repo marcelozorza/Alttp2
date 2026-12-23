@@ -372,7 +372,7 @@ func _check_jump_over() -> void:
 			enemy = node as Enemy
 			break
 	var cell := _floor_run(map, chapter.call("current_room"), 6)
-	var start := (Vector2(cell) + Vector2(0.5, 0.5)) * float(ChapterMap.TILE)
+	var start := ChapterMap.center_of(cell)
 	# O inimigo de outra sala está desligado. Liga a colisão e desliga o
 	# movimento, para ele ficar parado no caminho.
 	enemy.set_active(true)
@@ -562,7 +562,7 @@ func _check_practice() -> void:
 	var world: Node = get_tree().current_scene
 	var player: Player = world.get("_player")
 	var world_map: ChapterMap = world.get("map")
-	var start := (Vector2(world_map.find("@")) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	var start := ChapterMap.center_of(world_map.find("@"))
 	var world_plates: Array = world.get("_plates")
 	print(
 		(
@@ -837,7 +837,7 @@ func _play(chapter_number: int) -> void:
 		if cell == Vector2i(-1, -1):
 			print("sala sem chão livre: ", room)
 			continue
-		player.global_position = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+		player.global_position = ChapterMap.center_of(cell)
 		await _frames(10)
 		for step: int in 16:
 			var action: String = ACTIONS[step % ACTIONS.size()]
