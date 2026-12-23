@@ -33,7 +33,7 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 - Quem escolhe a faixa é a cena, com `Music.play` (`audio/music.gd`). A faixa da dungeon tem o nome do tema visual dela (`DungeonTheme.name`), e a do chefe fica na cena dele (`music` em `enemies/boss.gd`).
 - Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada, e a que ainda está sumindo volta de onde está.
 - A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Fora da sala ela leva 1,2 s para sumir, então quem é jogado para fora por um golpe e volta logo continua ouvindo a mesma luta.
-- Vencido o chefe, a música some durante a queda dele, em 1,2 s, com as três pancadas do som por cima, e o silêncio chega quando a relíquia pousa. O toque da relíquia soa sozinho, e a fanfarra entra 1,2 s depois.
+- Vencido o chefe, a música some durante a queda dele, em 1,2 s, com as três pancadas do som por cima, e o silêncio chega quando a relíquia pousa. O toque da relíquia soa sozinho enquanto o Giorgino comemora, e a fanfarra entra com o retrato dele, 1,3 s depois. Vencida a última dungeon, a música do fim do jogo entra com a manhã.
 - Na queda, a música some, e a da derrota entra junto com a tela.
 - A introdução toca uma vez e o resto se repete sem emenda. A de abertura vai até o fim e recomeça. Só a do fim do jogo toca uma vez e termina.
 - A pausa para a música, e ela volta de onde estava.

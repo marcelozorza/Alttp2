@@ -11,6 +11,8 @@ extends ImageTexture
 
 ## Pixels de arte por pixel do mundo.
 const DENSITY := 1.5
+## Lado de um pixel de arte, em pixels do mundo.
+const PIXEL := 1.0 / DENSITY
 
 @export var logical_size := Vector2i.ZERO:
 	set(value):

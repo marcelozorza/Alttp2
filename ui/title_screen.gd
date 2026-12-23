@@ -18,10 +18,7 @@ const TEST_COLUMNS := 2
 func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
-	var art := TitleArt.new()
-	art.set_anchors_preset(Control.PRESET_FULL_RECT)
-	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(art)
+	add_child(TitleArt.new())
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_theme_constant_override("separation", 6)

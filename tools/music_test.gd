@@ -21,8 +21,8 @@ const CHAPTER := 4
 const SWITCH := 40
 ## Quadros até a música da luta sumir, com o chefe vencido ou fora da sala dele.
 const BOSS_FADE := 90
-## Quadros até a música da tela de fim entrar, depois do toque da relíquia.
-const END_SCREEN := 110
+## Quadros até a música da tela de fim entrar, depois da comemoração.
+const END_SCREEN := 130
 ## Segundos ouvidos antes e depois da repetição, para procurar estalo.
 const EAR := 0.2
 ## Quantas vezes o salto entre duas amostras na repetição pode passar do maior

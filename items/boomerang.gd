@@ -24,7 +24,6 @@ extends Node2D
 ## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo.
 
 const SHEET := preload("res://art/boomerang.res")
-const LIGHT := Color("#ff942a")
 const LIGHT_RADIUS := 80.0
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
@@ -76,7 +75,7 @@ static func throw_from(player: Player) -> void:
 func _ready() -> void:
 	add_to_group("boomerangs")
 	_shape.size = Vector2(TOUCH_SIZE, TOUCH_SIZE)
-	_light = Lighting.add(self, 0.0, LIGHT, 0.2)
+	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.2)
 	_born_tick = Clock.tick
 
 

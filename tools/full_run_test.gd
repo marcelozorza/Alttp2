@@ -45,6 +45,8 @@ const SOLID_WORLD := "#~o"
 ## e depois do qual ele cai no mundo e tenta de novo.
 const DEFEAT_CHAPTER := 2
 const WORLD_DEFEAT_AFTER := 1
+## Ticks que as telas de fim e de derrota têm, no máximo, para ligar os botões.
+const END_LIMIT := 300
 
 var _driver: Node
 var _remove_world_enemies := OS.get_cmdline_user_args().has("sem-inimigos")
@@ -75,6 +77,17 @@ func _button(text: String, root: Node) -> Button:
 		if found:
 			return found
 	return null
+
+
+## Espera a tela chegar ao fim da animação e ligar o botão, até ticks.
+func _awake_button(text: String, screen: Node, ticks: int) -> Button:
+	var button := _button(text, screen)
+	for _i: int in ticks:
+		if button and not button.disabled and (screen as CanvasLayer).visible:
+			break
+		await _frames(1)
+		button = _button(text, screen)
+	return button
 
 
 ## Espera a cena atual virar a do caminho, até max ticks.
@@ -595,8 +608,7 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	else:
 		_check("tela de fim sem vitória: %s" % title, not title.begins_with("Você venceu"))
 	_driver.call("forget")
-	await _frames(70)
-	var back := _button("Voltar ao mundo", end)
+	var back := await _awake_button("Voltar ao mundo", end, END_LIMIT)
 	_check("botão Voltar ao mundo", back != null and not back.disabled)
 	if back == null:
 		return false
@@ -653,8 +665,7 @@ func _fall(scene: Node, player: Player, button_text: String) -> bool:
 	player.invulnerable = false
 	player.take_hit(999, Vector2.ZERO)
 	var defeat: DefeatScreen = scene.get_node("DefeatScreen")
-	await _frames(150)
-	var button := _button(button_text, defeat)
+	var button := await _awake_button(button_text, defeat, END_LIMIT)
 	_check(
 		"tela de derrota com %s" % button_text,
 		defeat.visible and button != null and not button.disabled

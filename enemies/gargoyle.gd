@@ -128,7 +128,7 @@ func _physics_process(delta: float) -> void:
 		Phase.CIRCLE:
 			_circle(delta)
 			if elapsed >= GameMath.ticks(circle_time):
-				_target = _player_ground()
+				_target = global_position + _to_player()
 				Sfx.play(&"boss_windup")
 				_set_phase(Phase.WINDUP)
 		Phase.WINDUP:
@@ -173,7 +173,7 @@ func _dive(delta: float) -> void:
 		return
 	_altitude = 0.0
 	Sfx.play(&"boss_slam")
-	var player := _player()
+	var player := Player.find(get_tree())
 	if player and player.global_position.distance_to(_target) <= dive_reach:
 		player.take_hit(dive_damage, (player.global_position - _target).normalized())
 	_choose_perch()
@@ -199,7 +199,7 @@ func _glide(delta: float) -> void:
 
 ## Vento das asas na decolagem: empurra o Giorgino que está perto para longe.
 func _gust(delta: float) -> void:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
 		return
 	var away := player.global_position - global_position
@@ -213,7 +213,9 @@ func _choose_perch() -> void:
 	if _perches.is_empty():
 		_perch_index = -1
 		return
-	var player_perch: int = _perch_of_cell.get(ChapterMap.cell_of(_player_ground()), -1)
+	var player_perch: int = _perch_of_cell.get(
+		ChapterMap.cell_of(global_position + _to_player()), -1
+	)
 	var current := _perch_index
 	for step: int in _perches.size():
 		var index := posmod(current + 1 + step, _perches.size())
@@ -226,12 +228,10 @@ func _choose_perch() -> void:
 ## Plataformas da sala: os grupos de casas firmes entre os buracos, lidos do
 ## mapa do capítulo, da esquerda para a direita.
 func _find_perches() -> void:
-	var chapter := get_tree().get_first_node_in_group("chapter")
+	var chapter := Chapter.find(get_tree())
 	if not chapter:
 		return
-	var map := chapter.get("map") as ChapterMap
-	if not map:
-		return
+	var map := chapter.map
 	var room := _arena_rect()
 	var first := ChapterMap.cell_of(room.position)
 	var last := ChapterMap.cell_of(room.end - Vector2.ONE)
@@ -265,7 +265,7 @@ func _find_perches() -> void:
 				best = cell
 		for cell: Vector2i in cells:
 			_perch_of_cell[cell] = _perches.size()
-		_perches.append((Vector2(best) + Vector2(0.5, 0.5)) * ChapterMap.TILE + Vector2(0.0, 12.0))
+		_perches.append(ChapterMap.center_of(best) + Vector2(0.0, 12.0))
 
 
 static func _middle(cells: Array) -> Vector2:
@@ -285,15 +285,6 @@ func _arena_center() -> Vector2:
 	return _arena_rect().get_center()
 
 
-func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
-
-
-func _player_ground() -> Vector2:
-	var player := _player()
-	return player.global_position if player else global_position
-
-
 ## Troca de fase. Só pousada (ou dormindo) o corpo tem colisão.
 func _set_phase(phase: Phase) -> void:
 	_phase = phase
@@ -308,7 +299,7 @@ func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
 	var clip := &"fly"
 	var color := Hit.NO_FLASH
-	var look := _player_ground() - global_position
+	var look := _to_player()
 	match _phase:
 		Phase.SLEEP:
 			clip = &"perch"

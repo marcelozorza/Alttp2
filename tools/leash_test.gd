@@ -103,7 +103,7 @@ func _check_bone() -> void:
 	_player.health = 1
 	var bone := BONE_SCENE.instantiate() as BoneDrop
 	bone.position = _center(Vector2i(8, 8))
-	get_tree().get_first_node_in_group("floor_effects").add_child(bone)
+	FloorEffects.of(self).add_child(bone)
 	await _frames(30)
 	await _throw()
 	await _frames(2)

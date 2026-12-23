@@ -1,5 +1,6 @@
-"""O que anda no ar: poeira, neve, pólen, vaga-lumes, brasas, penas, folhas e
-borboletas. São desenhos de poucos pixels, sem contorno, no meio do quadro."""
+"""O que anda no ar: poeira, neve, pólen, vaga-lumes, brasas, penas, folhas,
+borboletas e, na festa da vitória, pássaros e confetes. São desenhos de poucos
+pixels, sem contorno, no meio do quadro."""
 
 import math
 
@@ -245,3 +246,49 @@ def grit(count):
         return image
 
     return [lambda i=i: draw(i / (count - 1)) for i in range(count)]
+
+
+# Papel que cai girando: de frente, de quina, de costas e de quina outra vez.
+CARD = (
+    ["..bbb..", ".cbbbb.", "bbbbbbb", "bbbbbba", ".bbbaa.", "..aa..."],
+    ["..ccb..", ".cbbbb.", "bbbbba.", ".baa..."],
+    [".cccc..", "..cccc."],
+    ["...aa..", ".aaaaa.", "..aaaaa", "....a.."],
+    ["..aaa..", ".aaaaa.", "aaaaaaa", "aaaaaab", ".aaabb.", "..bb..."],
+    [".aaa...", "aaaaaa.", ".aaabb.", "...b..."],
+    ["..cccc.", ".cccc.."],
+    ["...bb..", ".bbbbb.", "bbbbba.", "..ba..."],
+)
+
+
+def confetti(ramp, *steps):
+    return [lambda rows=rows: _dots(rows, _tones(ramp, *steps)) for rows in CARD]
+
+
+def ribbon(count, ramp, *steps):
+    """Serpentina: uma fita em caracol que escorre para baixo."""
+    colors = [(*palette.ramp(ramp)[step], 255) for step in steps]
+
+    def draw(t):
+        image = fx.blank(*SIZE)
+        for j in range(24):
+            turn = j * 0.62 - t * math.tau
+            x = round(4.4 * math.sin(turn))
+            tone = colors[1 + (math.cos(turn) > 0.5)] if math.cos(turn) > -0.1 else colors[0]
+            image[CENTER[1] - 12 + j, CENTER[0] + x - 1 : CENTER[0] + x + 2] = tone
+        return image
+
+    return [lambda i=i: draw(i / count) for i in range(count)]
+
+
+BIRD = (
+    ["b.........b", ".bb.....bb.", "..bbc.cbb..", "...bccccc..", "....aa....."],
+    ["...........", ".bbb...bbb.", "bb.bbcbb.bb", "....cccc...", "....aa....."],
+    ["...........", "...........", "...bccccc..", "..bbaaabb..", ".bb.....bb."],
+    ["...........", "...........", ".bbbccccbb.", "bb..aaa..bb", "..........."],
+)
+
+
+def bird():
+    """Pássaro branco ao longe, batendo as asas: em cima, no meio e embaixo."""
+    return [lambda rows=BIRD[i]: _dots(rows, _tones("fur", 2, 4, 5)) for i in (0, 1, 3, 2, 3, 1)]

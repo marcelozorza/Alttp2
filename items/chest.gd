@@ -55,7 +55,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	_open_tick = Clock.tick
 	Sfx.play(&"chest_open")
 	Lighting.burst(global_position + Vector2(0.0, -20.0), 110.0, LIGHT, SHOW_ITEM_TICKS)
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player:
 		# O baú passa a mostrar o que de fato deu: a mola forte achada antes da
 		# mola é a mola.
@@ -105,5 +105,5 @@ func _item_place(elapsed: int) -> Vector2:
 
 
 func _player_chest() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	return player.global_position - global_position + PLAYER_CHEST if player else ITEM_TOP

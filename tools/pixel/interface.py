@@ -183,8 +183,7 @@ def tab():
 
 def words(text, scale=2, color="#fff4b8", reach=1):
     """Texto curto como imagem, na fonte do jogo, só as linhas pintadas."""
-    grow = {1: list, 2: font.scale2x, 3: font.scale3x}[scale]
-    glyphs = [font._shadow(grow(font.glyph_rows(ch)), reach) for ch in text]
+    glyphs = [font._shadow(font.enlarged(font.glyph_rows(ch), scale), reach) for ch in text]
     rows = ["".join(g[i] + "." * (scale - reach) for g in glyphs) for i in range(len(glyphs[0]))]
     image = fx.blank(len(rows[0]), len(rows))
     marks = np.array([list(r) for r in rows])

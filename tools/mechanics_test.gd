@@ -182,7 +182,7 @@ func _check_arena() -> void:
 	_player.invulnerable = true
 	await _frames(200)
 	var patches := 0
-	for node: Node in get_tree().get_first_node_in_group("floor_effects").get_children():
+	for node: Node in FloorEffects.of(self).get_children():
 		if node is FirePatch:
 			patches += 1
 	_expect("rastro: deixa fogo no chão", patches > 0)

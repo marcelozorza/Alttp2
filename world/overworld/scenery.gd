@@ -3,20 +3,29 @@ extends Node2D
 ## Chão do mundo de chegada e os objetos em cima dele. O chão é uma imagem só,
 ## com a mata fechada e as sombras já pintadas e a água viva por shader. As
 ## árvores, moitas e pedras que podem ficar na frente de um personagem são
-## nós na camada dos personagens, ordenados pelo pé. Todas saem de duas
-## folhas, então o mundo inteiro cabe em poucos pedidos de desenho.
+## nós na camada dos personagens, ordenados pelo pé, e as plantas da relva
+## também. Todas saem de duas folhas, então o mundo inteiro cabe em poucos
+## pedidos de desenho.
+##
+## O vento balança a folhagem, e as plantas da relva se abrem para quem passa
+## por elas (world/overworld/sway.gdshader).
 
 const GROUND := preload("res://art/world_ground.res")
 const RAMP := preload("res://art/water_ramp.res")
 const TREES := preload("res://art/world_trees.res")
 const PROPS := preload("res://art/world_props.res")
 const FLAME := preload("res://art/brazier_flame.res")
-const FLAME_LIGHT := Color("#ff942a")
 ## Objetos duros, que o vento não balança.
 const STIFF: Array[String] = ["rock", "column", "sign", "fence", "lantern", "ore", "campfire"]
 
-## Material do vento, igual para todas as plantas.
-var _wind := ShaderMaterial.new()
+## Quanto balança cada pixel de altura: as árvores, pouco, e as plantas da
+## relva, que são baixas, bem mais.
+const TREE_SWAY := 0.012
+const PLANT_SWAY := 0.075
+
+## Materiais do vento, um para todas as árvores e outro para toda a relva.
+var _wind := _sway(TREE_SWAY)
+var _breeze := _sway(PLANT_SWAY)
 
 
 func _ready() -> void:
@@ -24,34 +33,53 @@ func _ready() -> void:
 	water.shader = preload("res://world/overworld/ground.gdshader")
 	water.set_shader_parameter(&"ramp", RAMP)
 	material = water
-	_wind.shader = preload("res://world/overworld/sway.gdshader")
 
 
 func _physics_process(_delta: float) -> void:
 	var tick := float(Clock.tick)
 	(material as ShaderMaterial).set_shader_parameter(&"ticks", tick)
 	_wind.set_shader_parameter(&"ticks", tick)
+	_breeze.set_shader_parameter(&"ticks", tick)
+	var player := Player.find(get_tree())
+	if player:
+		_breeze.set_shader_parameter(&"walker", player.global_position)
 
 
 func _draw() -> void:
 	draw_texture(GROUND, Vector2.ZERO)
 
 
-## Põe os objetos de WorldLayout na camada dos personagens.
+## Põe os objetos e as plantas de WorldLayout na camada dos personagens.
 func plant(layer: Node2D) -> void:
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
-		var sheet: SpriteSheet = TREES if TREES.clips.has(clip) else PROPS
-		var sprite := Sprite2D.new()
-		sheet.apply(sprite, sheet.frame(clip, 0))
-		sprite.position = Vector2(entry[1], entry[2])
+		var sprite := _add(layer, clip, Vector2(entry[1], entry[2]))
 		if not STIFF.any(func(kind: String) -> bool: return clip.begins_with(kind)):
 			sprite.material = _wind
-		layer.add_child(sprite)
 		if clip == &"campfire":
 			_light_fire(sprite)
 		elif clip == &"lantern_post":
-			Lighting.add(sprite, 80.0, FLAME_LIGHT, 0.10, Vector2(10.0, -20.0))
+			Lighting.add(sprite, 80.0, Lighting.FIRE, 0.10, Vector2(10.0, -20.0))
+	for entry: Array in WorldLayout.PLANTS:
+		var clip := StringName(entry[0] as String)
+		for i: int in range(1, entry.size(), 2):
+			_add(layer, clip, Vector2(entry[i], entry[i + 1])).material = _breeze
+
+
+func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
+	var sheet: SpriteSheet = TREES if TREES.clips.has(clip) else PROPS
+	var sprite := Sprite2D.new()
+	sheet.apply(sprite, sheet.frame(clip, 0))
+	sprite.position = at
+	layer.add_child(sprite)
+	return sprite
+
+
+static func _sway(strength: float) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = preload("res://world/overworld/sway.gdshader")
+	result.set_shader_parameter(&"strength", strength)
+	return result
 
 
 func _light_fire(fire: Sprite2D) -> void:
@@ -60,4 +88,4 @@ func _light_fire(fire: Sprite2D) -> void:
 	flames.clip = &"big"
 	flames.positions = [Vector2(0.0, -2.0)]
 	fire.add_child(flames)
-	Lighting.add(fire, 120.0, FLAME_LIGHT, 0.2, Vector2(0.0, -12.0))
+	Lighting.add(fire, 120.0, Lighting.FIRE, 0.2, Vector2(0.0, -12.0))

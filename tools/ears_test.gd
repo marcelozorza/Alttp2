@@ -229,7 +229,7 @@ func _check_enemy_and_bomb() -> void:
 	minion.global_position = _center(Vector2i(47, 7))
 	await _frames(4)
 	var bones := 0
-	for node: Node in get_tree().get_first_node_in_group("floor_effects").get_children():
+	for node: Node in FloorEffects.of(self).get_children():
 		if node is BoneDrop:
 			bones += 1
 	_expect("inimigo: cai no buraco e some sem ossinho", minion.is_dead() and bones == 0)

@@ -61,8 +61,13 @@ static func _on_focus() -> void:
 			return
 
 
-## Fundo de cor sólida e, no meio da tela, um painel com a coluna de itens do
-## menu.
+## Um menu só abre com o jogo correndo e o Giorgino de pé.
+static func can_open(tree: SceneTree) -> bool:
+	var player := Player.find(tree)
+	return not tree.paused and (player == null or not player.is_dead())
+
+
+## Fundo de cor e, no meio da tela, um painel com a coluna de itens do menu.
 static func centered_column(parent: Node, background: Color) -> VBoxContainer:
 	var fill := ColorRect.new()
 	fill.color = background
@@ -72,10 +77,24 @@ static func centered_column(parent: Node, background: Color) -> VBoxContainer:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(center)
+	return panel_column(center)
+
+
+## Painel com a coluna de itens, para quem escolhe o lugar dele. O painel é o
+## pai da coluna.
+static func panel_column(parent: Node) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", Vector2(24.0, 16.0)))
-	center.add_child(panel)
+	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
 	return column
+
+
+## Faz um painel chegar deslizando ao lugar dele, vindo de shift de distância.
+static func slide_in(panel: Control, at: Vector2, shift: Vector2, time := 0.34) -> void:
+	panel.position = at + shift
+	panel.visible = true
+	var tween := panel.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(panel, "position", at, time)

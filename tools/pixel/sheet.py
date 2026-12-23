@@ -44,10 +44,10 @@ class Still:
 
 
 class Ramp(Still):
-    """Uma rampa da paleta em blocos de 3 pixels, para um shader ler."""
+    """Rampas da paleta em blocos de 3 pixels, uma por linha, para o jogo ler."""
 
-    def __init__(self, name, ramp):
-        super().__init__(name, lambda: _strip(ramp))
+    def __init__(self, name, *ramps):
+        super().__init__(name, lambda: np.vstack([_strip(ramp) for ramp in ramps]))
 
 
 def _strip(ramp):

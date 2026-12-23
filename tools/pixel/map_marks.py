@@ -1,0 +1,130 @@
+"""Sinais do mapa da dungeon: baús, cadeado, caveira, rachadura, saída e a cabeça
+do Giorgino. São pequenos, em cima de casas de uns 6 pixels, e por isso cada um
+é desenhado ponto a ponto."""
+
+from . import fx, palette
+
+SIZE = (24, 24)
+
+# Cada letra é uma cor. O ponto é vazio.
+COLORS = {
+    "k": palette.INK,
+    "w": palette.RAMPS["bone"][5],
+    "v": palette.RAMPS["bone"][3],
+    "y": palette.RAMPS["gold"][5],
+    "g": palette.RAMPS["gold"][3],
+    "b": palette.RAMPS["gold"][2],
+    "d": palette.RAMPS["gold"][1],
+    "a": palette.RAMPS["gold"][0],
+    "r": palette.RAMPS["red"][3],
+    "o": palette.RAMPS["orange"][3],
+    "p": palette.RAMPS["pink"][3],
+    "c": palette.RAMPS["coat"][2],
+    "m": palette.RAMPS["coat"][4],
+    "n": palette.RAMPS["coat"][5],
+    "f": palette.RAMPS["fur"][5],
+    "e": palette.RAMPS["fur"][3],
+}
+
+MARKS = {
+    "chest": [
+        ".yyyyyyyyy.",
+        "ygggggggggb",
+        "ggggggggggb",
+        "kkkkwwwkkkk",
+        "gbbbwkwbbbd",
+        "gbbbbwbbbbd",
+        "gbbbbbbbbbd",
+        ".ddddddddd.",
+    ],
+    "open_chest": [
+        ".ddddddddd.",
+        "dkkkkkkkkka",
+        "dkkkkkkkkka",
+        "ddddddddddd",
+        "daaaakaaaaa",
+        "daaaaaaaaaa",
+        "daaaaaaaaaa",
+        ".aaaaaaaaa.",
+    ],
+    "skull": [
+        "....wwwwwww....",
+        "..wwwwwwwwwww..",
+        ".wwwwwwwwwwwwv.",
+        ".wwwwwwwwwwwwv.",
+        "wwwwwwwwwwwwwwv",
+        "wwkkkwwwwwkkkwv",
+        "wkkkkkwwwkkkkkv",
+        "wkkrkkwwwkkrkkv",
+        "wwkkkwwkwwkkkvv",
+        ".wwwwwkkkwwwwv.",
+        "..vwwwwwwwwwv..",
+        "...wkwwkwwkv...",
+        "...wkwwkwwkv...",
+        "....vvvvvvv....",
+    ],
+    "exit": [
+        "..ggggg..",
+        ".gyyyyyg.",
+        "gyywwwyyg",
+        "gywwwwwyg",
+        "gywwwwwyg",
+        "gywwwwwyg",
+        "gywwwwwyg",
+        "bbbbbbbbb",
+    ],
+    "hero": [
+        "..........cc...",
+        ".........cmc...",
+        "..ccc....cmmc..",
+        ".cmccc..ccmmc..",
+        "cmmcccccffcccc.",
+        "cmccccccffccccc",
+        "cmc.cccfffccccc",
+        ".c..cocfffcoccc",
+        "....ckcfffckcc.",
+        "....ccfffffccc.",
+        ".....fffkfffc..",
+        ".....ffkkkff...",
+        "......fffff....",
+        ".....ppppppp...",
+    ],
+}
+# Estes ficam dentro de um bloqueio, que já tem contorno.
+INNER = {
+    "lock": [
+        ".www.",
+        ".w.w.",
+        "yyyyy",
+        "ggkgg",
+        "bbkbb",
+    ],
+    "crack": [
+        "....k....",
+        "k..kk....",
+        ".kkk..k..",
+        "...k.kk.k",
+        "...kkk.k.",
+        "....k....",
+        "....kk...",
+    ],
+}
+
+
+def _drawn(rows):
+    image = fx.blank(*SIZE)
+    top, left = (SIZE[1] - len(rows)) // 2, (SIZE[0] - len(rows[0])) // 2
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
+            if letter != ".":
+                image[top + y, left + x] = (*palette.rgb(COLORS[letter]), 255)
+    return image
+
+
+def draws():
+    """Nome e desenho de cada sinal."""
+    outlined = {name: lambda rows=rows: fx.outline(_drawn(rows)) for name, rows in MARKS.items()}
+    inner = {name: lambda rows=rows: _drawn(rows) for name, rows in INNER.items()}
+    # O Giorgino tem mais um contorno, branco, para saltar do mapa.
+    hero = {"hero": lambda: fx.outline(outlined["hero"](), palette.WHITE)}
+    return outlined | inner | hero

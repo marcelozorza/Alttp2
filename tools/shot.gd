@@ -12,7 +12,8 @@ extends Node
 ## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
 ## vencidos=N abre o mundo com a dungeon de teste e os N primeiros capítulos
 ## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
-## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas,
+## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas, visitadas=8
+## conta como vistas as oito primeiras salas da dungeon, para a tela de mapa,
 ## botoes=FAN,FIRE põe itens nos botões Y, X e A, aperta=item_y,item_x segura
 ## esses botões depois de antes= quadros e, com solta=, só por esse tanto, e
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
@@ -27,6 +28,8 @@ extends Node
 ## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
 
 const FAR_AWAY := Vector2(-9000.0, -9000.0)
+## Ticks até uma tela de fim terminar de chegar.
+const SCREEN_WAIT := 240
 
 var _args := {}
 
@@ -60,11 +63,13 @@ func _run() -> void:
 	stage.first_scene = path
 	get_tree().root.add_child(stage)
 	await _frames(4)
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player and _args.has("itens"):
 		player.restore(0x7ffffff, 12)
 	if player:
 		player.keys = int(_args.get("chaves", "0"))
+	if _args.has("visitadas"):
+		_visit(stage.scene() as Chapter, int(_args["visitadas"]))
 	if player and _args.has("casa"):
 		player.global_position = (_pair("casa") + Vector2(0.5, 0.75)) * ChapterMap.TILE
 	if player and _args.has("olhar"):
@@ -108,8 +113,9 @@ func _run() -> void:
 		_strike(stage.scene(), player, Hit.Kind[_args["golpe"]])
 	if _args.has("tela"):
 		_open_screen(stage.scene(), _args["tela"])
-		await _frames(100)
 	var count := int(_args.get("tira", "1"))
+	if _args.has("tela") and count == 1:
+		await _frames(SCREEN_WAIT)
 	var subject := _subject(stage.scene(), player)
 	for i: int in count:
 		await RenderingServer.frame_post_draw
@@ -132,6 +138,15 @@ func _run() -> void:
 		)
 	)
 	get_tree().quit()
+
+
+func _visit(chapter: Chapter, amount: int) -> void:
+	var tiles := chapter.room_tiles()
+	for y: int in range(ceili(float(chapter.map.height) / tiles.y) - 1, -1, -1):
+		for x: int in ceili(float(chapter.map.width) / tiles.x):
+			var middle := Vector2i(x, y) * tiles + tiles / 2
+			if chapter.rooms.visited.size() < amount and chapter.map.tile(middle) != " ":
+				chapter.rooms.visited[chapter.room_at(Vector2i(x, y))] = true
 
 
 ## Os dois números de uma opção, separados por vírgula.
@@ -179,11 +194,11 @@ func _open_screen(scene: Node, kind: String) -> void:
 	var ending: EndScreen = scene.get_node("EndScreen")
 	match kind:
 		"fim":
-			ending.show_results("12:34.56", "Cap. 1", "5 de 7")
+			ending.show_results("12:34.56", "5/7")
 		"vitoria":
-			ending.show_victory("1:02:03", "12:34.56", "5 de 7", 0)
+			ending.show_victory("1:02:03", "12:34.56", "5/7", 0)
 		"derrota":
-			(scene.get("_player") as Player).died.emit()
+			(scene.get("_player") as Player).take_hit(99, Vector2.ZERO)
 
 
 ## O mapa todo, sem palco, com a janela do tamanho dele.
@@ -192,7 +207,7 @@ func _whole_map(path: String) -> void:
 	get_tree().root.add_child(scene)
 	await _frames(3)
 	var map: ChapterMap = scene.get("map")
-	var size := Vector2(map.width, map.height) * ChapterMap.TILE
+	var size := map.area().size
 	var window := get_window()
 	window.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	window.size = Vector2i(size * ArtTexture.DENSITY)

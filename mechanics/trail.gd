@@ -6,14 +6,13 @@ extends Enemy
 
 ## Ticks entre uma chama da trilha e a seguinte.
 const DROP_TICKS := 12
-const GLOW := Color("#ff942a")
 
 var _last_drop_tick := 0
 
 
 func _ready() -> void:
 	super()
-	Lighting.add(self, 70.0, GLOW, 0.12)
+	Lighting.add(self, 70.0, Lighting.FIRE, 0.12)
 
 
 func _physics_process(delta: float) -> void:
@@ -23,7 +22,7 @@ func _physics_process(delta: float) -> void:
 	if Clock.tick - _last_drop_tick < DROP_TICKS:
 		return
 	_last_drop_tick = Clock.tick
-	_drop_fire(get_tree().get_first_node_in_group("floor_effects"))
+	_drop_fire(FloorEffects.of(self))
 
 
 ## Põe uma chama onde ele está. As de baixo ficam na frente das de cima.

@@ -33,7 +33,7 @@ static func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
 
 ## Empurra o personagem e as bombas que estão na faixa.
 static func push(tree: SceneTree, origin: Vector2, direction: Vector2, delta: float) -> void:
-	var player := tree.get_first_node_in_group("player") as Player
+	var player := Player.find(tree)
 	if player and not player.is_airborne() and covers(origin, direction, player.global_position):
 		player.shove(direction * PUSH_SPEED * delta)
 	for bomb: Bomb in tree.get_nodes_in_group("bombs"):

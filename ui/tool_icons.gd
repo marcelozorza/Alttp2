@@ -50,6 +50,11 @@ static func draw_sword(canvas: CanvasItem, center: Vector2, locked := false) -> 
 	_draw_clip(canvas, SMALL, &"sword_locked" if locked else &"sword", center)
 
 
+## Desenha o sinal de um resultado, o cronômetro ou o baú, centrado em center.
+static func draw_result(canvas: CanvasItem, clip: StringName, center: Vector2) -> void:
+	_draw_clip(canvas, SMALL, clip, center)
+
+
 ## Botão redondo do controle: ready com item, empty sem nada, e spent, o véu
 ## de quando as cargas acabam.
 static func draw_pad(canvas: CanvasItem, kind: StringName, center: Vector2) -> void:

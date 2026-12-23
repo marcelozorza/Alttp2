@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
-from . import giorgino, items
+from . import giorgino, items, objects
 from .items import COLLAR, GOLD, RED, STEEL
 from .props import DARK_WOOD, grain
 
@@ -144,3 +144,24 @@ def fusion():
     return m
 
 
+def chest():
+    return resized(objects.chest(0.0), 0.66, (0, -12.6, 8))
+
+
+def clock():
+    """Cronômetro de bolso, para o tempo de jogo."""
+    m = Model()
+    face, hand = Material("bone", shift=0.26), Material("coat")
+    m.cylinder((0, -2.4, -2.0), 12.6, 3.0, GOLD, rot=(90, 0, 0), round=1.8)
+    m.cylinder((0, -2.4, 0.6), 9.4, 1.8, face, rot=(90, 0, 0), round=0.4)
+    for i in range(4):
+        turn = math.radians(i * 90)
+        m.ball((math.sin(turn) * 7.4, -2.4 + math.cos(turn) * 7.4, 2.2), 0.95, hand)
+    m.limb((0, -2.4, 3.0), (0, 3.4, 3.0), 1.0, 0.8, hand)
+    m.limb((0, -2.4, 3.0), (3.8, -4.6, 3.0), 1.0, 0.8, hand)
+    m.ball((0, -2.4, 3.4), 1.5, RED)
+    m.cylinder((0, 11.6, -2.0), 1.6, 1.8, STEEL, round=0.5)
+    m.cylinder((0, 14.0, -2.0), 3.4, 1.4, GOLD, round=0.8)
+    with m.push((0, -2.4, -2.0), (0, 0, -40)):
+        m.cylinder((0, 14.0, 0), 1.9, 1.5, GOLD, round=0.7)
+    return m

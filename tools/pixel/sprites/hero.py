@@ -27,4 +27,5 @@ def items():
     clean = _sheet("giorgino", False)
     clean.turn("blink", g.idle, 1, sides=("down", "side"), blink=True)
     clean.turn("swing", g.swing, 5, 2, loop=False)
+    clean.turn("cheer", g.cheer, 8, 5, sides=("down",))
     return [clean, _sheet("giorgino_goo", True)]

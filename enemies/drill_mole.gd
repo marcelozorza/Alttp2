@@ -192,7 +192,7 @@ func _tunnel(elapsed: int) -> void:
 	if _eruptions >= ERUPTIONS_PER_CYCLE:
 		_go_to_wall()
 		return
-	var target := _player_position()
+	var target := global_position + _to_player()
 	var step := tunnel_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
 	global_position = _clamp_floor(global_position.move_toward(target, step))
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
@@ -218,7 +218,7 @@ func _erupt() -> void:
 	Sfx.play(&"boss_slam")
 	_set_phase(Phase.ERUPT)
 	_set_solid(true)
-	var player := _player()
+	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
 		return
 	var offset := player.global_position - global_position
@@ -297,7 +297,7 @@ func _advance_yank(elapsed: int) -> void:
 
 ## Uma pedra cai do teto onde o Giorgino está agora.
 func _drop_rock() -> void:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if player:
 		var at := player.global_position
 		_rocks.append(
@@ -355,15 +355,6 @@ func _set_hook(active: bool) -> void:
 	_hook.position = offset
 
 
-func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
-
-
-func _player_position() -> Vector2:
-	var player := _player()
-	return player.global_position if player else global_position
-
-
 func _sheet_now() -> SpriteSheet:
 	return MOUND if _phase == Phase.TUNNEL or _phase == Phase.WARN else core_sheet
 
@@ -372,7 +363,7 @@ func _sheet_now() -> SpriteSheet:
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
 	var clip := &"idle"
-	var look := _player_position() - global_position
+	var look := _to_player()
 	match _phase:
 		Phase.DIG:
 			clip = &"sink"
@@ -400,7 +391,7 @@ func _update_visuals() -> void:
 
 ## A guia esticada durante o puxão, da mão do Giorgino até o capacete.
 func _draw() -> void:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if _phase == Phase.YANK and player:
 		var hand := player.global_position + Leash.HAND - global_position
 		Leash.draw_strap(self, hand, Vector2(0.0, -HELMET_HEIGHT))

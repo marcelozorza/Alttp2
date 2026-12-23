@@ -32,6 +32,7 @@ RAMPS = {
     "tan": ["#3f2430", "#69403a", "#97694a", "#c1965f", "#dfbf85", "#f6e3b6"],
     "brown": ["#221420", "#3a2228", "#573530", "#7b4e39", "#a37249", "#c99a64"],
     "bone": ["#4b3f52", "#80706f", "#b5a48c", "#dccfab", "#f5edcf", "#fffbec"],
+    "paper": ["#4a2c2a", "#7c5136", "#a67b50", "#c29c6c", "#d4b485", "#e2c89d", "#edd9b4"],
     "slate": ["#181b2e", "#282f4a", "#3e486a", "#5b688b", "#8290ac", "#b2bfd0"],
     "leaf_dry": ["#3a2420", "#6a4526", "#9d702c", "#cfa03b", "#f0cd5f", "#fdf0a8"],
     # Cenário: chão, topo de parede e face de parede de cada tema.

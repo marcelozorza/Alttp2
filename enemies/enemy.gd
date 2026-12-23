@@ -238,7 +238,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _update_state() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player := Player.find(get_tree())
 	var to_player := (player.global_position - global_position) if player else Vector2.ZERO
 	var in_sight := player != null and to_player.length() <= sight_range
 	var elapsed := Clock.tick - _state_tick
@@ -333,11 +333,7 @@ func _throw(target: Vector2) -> void:
 	_next_throw_tick = Clock.tick + GameMath.ticks(throw_cooldown)
 	Sfx.play(&"grenade_throw")
 	var grenade := grenade_scene.instantiate() as Grenade
-	var layer := get_tree().get_first_node_in_group("floor_effects")
-	if layer:
-		layer.add_child(grenade)
-	else:
-		get_parent().add_child(grenade)
+	FloorEffects.of(self).add_child(grenade)
 	grenade.launch(global_position, _art.top_height() - _art.position.y, target)
 
 

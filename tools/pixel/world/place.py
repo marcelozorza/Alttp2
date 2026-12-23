@@ -8,12 +8,13 @@ import functools
 import pathlib
 
 import numpy as np
+from scipy import ndimage
 
 from .. import sdf
 from ..ground import Rng, over
 from ..models import entrances
 from . import layout as L
-from . import scenery, terrain
+from . import meadow, scenery, terrain
 
 T = L.T
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "world" / "overworld" / "world_layout.gd"
@@ -135,6 +136,38 @@ def split():
     return nodes, painted
 
 
+def plants():
+    """O que cresce na relva e na água, sem esconder nem atravessar nada."""
+    t = terrain.build()
+    y = np.arange(terrain.SHAPE[0])[:, None]
+    hill = (y > L.CLIFF_ROW * T - 16) & (y < (L.CLIFF_ROW + 2) * T + 14)
+    grass = ndimage.binary_closing(t.ramp == terrain.NAMES.index("grass"), iterations=3) & ~hill
+    wild = np.kron(L.cells("#"), np.ones((T, T), bool))
+    busy = np.zeros(terrain.SHAPE, bool)
+    for name, ox, oy in objects():
+        tree = name in scenery.TREES
+        wide = {"campfire": 62, "sign": 26}.get(name, 40 if tree else 32)
+        j, i = terrain._disc(oy - 2, ox, wide, wide * 0.6 if name == "campfire" else 15)
+        busy[j, i] = True
+        if tree:
+            busy[max(0, oy - 100) : oy, max(0, ox - 34) : ox + 34] = True
+    for _name, (w, h), (fx, fy) in facades().values():
+        busy[max(0, fy - h) : fy + 9, max(0, fx - w // 2 - 6) : fx + w // 2 + 6] = True
+    inside = ndimage.distance_transform_edt(grass)
+    free = (inside > 7) & ~wild & ~busy
+    wet = t.alpha < 128
+    lane = np.zeros(terrain.SHAPE, bool)
+    lane[:, L.STAIR[0] * T - 34 : L.STAIR[1] * T + 34] = True
+    lane[: (L.CLIFF_ROW + 3) * T + 30, L.FALL[0] * T - 20 : L.FALL[1] * T + 40] = True
+    depth = ndimage.distance_transform_edt(wet)
+    groups = terrain.blotches(419, 96) > 0.52
+    shore = wet & (depth > 2) & (depth < 8) & ~lane & ~wild & groups
+    woods = ndimage.distance_transform_edt(~wild) < 46
+    dry = np.zeros(terrain.SHAPE, bool)
+    dry[17 * T :, 30 * T :] = True
+    return meadow.garden(free, shore, inside < 20, woods, dry)
+
+
 def ground():
     """O chão com as sombras de tudo e os objetos que não viram nó."""
     t = terrain.build()
@@ -205,6 +238,7 @@ def script():
     """O texto de world_layout.gd."""
     logical = lambda v: v * 2 // 3
     nodes, painted = split()
+    growing = plants()
     lines = [
         "class_name WorldLayout",
         "## Gerado por python3 -m tools.pixel.world.place. Não editar à mão: mude",
@@ -218,6 +252,9 @@ def script():
         "## OBJECTS são os objetos que podem ficar na frente do personagem: a",
         "## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os",
         f"## outros {len(painted)} já estão pintados no chão.",
+        "##",
+        f"## PLANTS são as {len(growing)} plantas da relva e da água, que não barram ninguém:",
+        "## a sequência em world_props e o pé de cada uma, em x e y alternados.",
         "",
         "const MAP := [",
         *[f'\t"{row}",' for row in L.MAP],
@@ -226,11 +263,22 @@ def script():
         "const OBJECTS := [",
         *[f'\t["{name}", {logical(x)}, {logical(y)}],' for name, x, y in nodes],
         "]",
+        "",
+        "const PLANTS := [",
+        *_rows({name: [v for n, x, y in growing if n == name for v in (logical(x), logical(y))] for name in meadow.PLANTS}),
+        "]",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _rows(points, width=14):
+    """As plantas de cada nome em linhas curtas."""
+    for name, values in points.items():
+        for i in range(0, len(values), width):
+            yield f'\t["{name}", {", ".join(map(str, values[i : i + width]))}],'
 
 
 if __name__ == "__main__":
     SCRIPT.write_text(script())
     nodes, painted = split()
-    print(f"{len(nodes)} nós, {len(painted)} pintados no chão")
+    print(f"{len(nodes)} nós, {len(painted)} pintados no chão, {len(plants())} plantas")

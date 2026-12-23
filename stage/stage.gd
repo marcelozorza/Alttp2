@@ -10,7 +10,8 @@ extends Control
 ## Flow troca as telas por aqui, com uma cortina entre elas. Os testes rodam
 ## as cenas direto na raiz, sem palco, e Flow cobre os dois casos.
 
-const LOGICAL := Vector2i(640, 360)
+## A tela em pixels do mundo, e o quadro em que ela é desenhada.
+const SCREEN := Vector2(640.0, 360.0)
 const RENDER := Vector2i(960, 540)
 ## Um quarto de pixel da tela. Sem ele, um desenho em coordenada ímpar cai
 ## exatamente no meio de dois pixels e a escolha entre eles varia.

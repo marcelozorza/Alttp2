@@ -121,7 +121,7 @@ func _physics_process(_delta: float) -> void:
 ## estar encostado numa face, virado para o bloco e andando contra ele, e a
 ## casa seguinte tem de ser do trilho.
 func _push_direction() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
 		return Vector2.ZERO
 	var direction := player.facing

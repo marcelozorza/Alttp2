@@ -5,6 +5,9 @@ extends Control
 ## jogo em qualquer cópia. Jogar começa um jogo novo no mundo, com todas as
 ## entradas abertas e os itens da seed.
 
+## Escurece o cenário do título, que fica de fundo.
+const SHADE := Color(0.06, 0.04, 0.14, 0.45)
+
 var _field: SeedField
 var _play: Button
 ## Botões da tela comum e os da digitação, que nunca aparecem juntos.
@@ -17,7 +20,10 @@ var _kept_seed := 0
 func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
-	var column := MenuKit.centered_column(self, Color("1b1926"))
+	var art := TitleArt.new()
+	art.scenery_only = true
+	add_child(art)
+	var column := MenuKit.centered_column(self, SHADE)
 	column.add_child(MenuKit.label("Randomizado", 32))
 	column.add_child(
 		MenuKit.label(

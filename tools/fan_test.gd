@@ -87,7 +87,7 @@ func _check_fire_patch() -> void:
 	await _stand(Vector2i(0, 0), Vector2(3.0, 2.0), Vector2.RIGHT)
 	var patch := FirePatch.new()
 	patch.global_position = _player.global_position + Vector2(60.0, 0.0)
-	get_tree().get_first_node_in_group("floor_effects").add_child(patch)
+	FloorEffects.of(self).add_child(patch)
 	await _frames(2)
 	await _hold(FAN_BUTTON, 4)
 	await _frames(1)

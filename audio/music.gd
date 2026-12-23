@@ -38,9 +38,8 @@ func _exit_tree() -> void:
 	_streams.clear()
 
 
-## Troca a faixa: a anterior some em fade_time segundos, passam wait segundos
-## de silêncio e a nova entra.
-func play(track: StringName, fade_time := FADE_TIME, wait := 0.0) -> void:
+## Troca a faixa: a anterior some em fade_time segundos, e a nova entra.
+func play(track: StringName, fade_time := FADE_TIME) -> void:
 	if track == _track:
 		return
 	prepare(track)
@@ -53,7 +52,6 @@ func play(track: StringName, fade_time := FADE_TIME, wait := 0.0) -> void:
 		return
 	if _player.playing:
 		_fade.tween_property(_player, "volume_linear", 0.0, fade_time)
-	_fade.tween_interval(wait)
 	_fade.tween_callback(_start)
 
 

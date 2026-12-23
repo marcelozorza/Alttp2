@@ -1,4 +1,5 @@
-"""Atlas das casas de cada tema, os tons da poeira dele e o fundo dos buracos."""
+"""Atlas das casas de cada tema, os tons do piso e da parede dele e o fundo dos
+buracos."""
 
 from .. import themes
 from ..sheet import Ramp, Still
@@ -12,5 +13,5 @@ def items():
         Still("pit_abyss", themes.pit_abyss),
     ]
     atlases = [Still(f"tiles_{name}", lambda name=name: themes.atlas(name)) for name in themes.THEMES]
-    dusts = [Ramp(f"dust_{name}", spec["f"]) for name, spec in themes.THEMES.items()]
-    return atlases + dusts + pits
+    tones = [Ramp(f"tones_{name}", spec["f"], spec["w"]) for name, spec in themes.THEMES.items()]
+    return atlases + tones + pits

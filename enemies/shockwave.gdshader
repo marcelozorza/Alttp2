@@ -8,8 +8,8 @@ shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, filter_nearest;
 // Casas por onde a onda passa: claro no chão, escuro na parede e no buraco.
 uniform sampler2D ground : filter_nearest, repeat_disable;
-// Tons da poeira do tema, do escuro ao claro.
-uniform sampler2D dust : filter_nearest, repeat_disable;
+// Tons do tema, do escuro ao claro: os do piso na linha de cima.
+uniform sampler2D tones : filter_nearest, repeat_disable;
 // Canto dessas casas e o centro da onda, em pixels do mundo.
 uniform vec2 corner = vec2(0.0);
 uniform vec2 center = vec2(0.0);
@@ -139,7 +139,7 @@ void fragment() {
 		float puff = dust_light(at);
 		if (puff > -1.0) {
 			float tone = floor((0.5 + 0.49 * puff) * TONES);
-			COLOR = vec4(texture(dust, vec2((tone + 0.5) / TONES, 0.5)).rgb, 1.0);
+			COLOR = vec4(texture(tones, vec2((tone + 0.5) / TONES, 0.25)).rgb, 1.0);
 		}
 	}
 }

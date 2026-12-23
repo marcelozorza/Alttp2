@@ -12,7 +12,6 @@ extends Obstacle
 
 const SHEET := preload("res://art/fire_wall.res")
 const SMOKE := preload("res://art/smoke.res")
-const LIGHT := Color("#ff942a")
 ## Segundos de sopro seguido para apagar.
 const BLOW_TIME := 0.5
 ## Quanto a chama baixa com o sopro quase completo.
@@ -32,7 +31,7 @@ var _last_blow_tick := -1000
 
 func _ready() -> void:
 	super()
-	Lighting.add(self, 70.0 + maxf(size.x, size.y), LIGHT, 0.12)
+	Lighting.add(self, 70.0 + maxf(size.x, size.y), Lighting.FIRE, 0.12)
 
 
 ## Sopro da ventarola, uma vez por tick. Conta só o sopro seguido.
@@ -68,7 +67,7 @@ func _physics_process(delta: float) -> void:
 	if cleared:
 		return
 	queue_redraw()
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if player and not player.is_dead() and _touches(player.global_position):
 		var away := _away(player.global_position)
 		player.take_hit(DAMAGE, away, Hit.Kind.FIRE)

@@ -37,14 +37,11 @@ const HEALTH_ROW := 12
 const KEYS_TAB_HEIGHT := 30.0
 ## Chave e número apagados, quando não há nenhuma.
 const NO_KEY_TINT := Color(0.62, 0.62, 0.68, 1.0)
-const TEXT_COLOR := Color("f4f1ea")
 const BUTTON_RADIUS := 16.0
 const CHARGE_COLOR := Color("fbd45e")
 const SPENT_CHARGE_COLOR := Color("403f54")
 const CHARGE_EDGE := Color("120d18")
 const CHARGE_SIZE := Vector2(4.0, 4.0)
-## Um pixel de arte.
-const PIXEL := 1.0 / ArtTexture.DENSITY
 ## Distância vertical entre duas cargas.
 const CHARGE_STEP := 6.0
 ## Faísca da coleira de fusão entre dois botões que combinam.
@@ -53,7 +50,7 @@ const SPARK_CORE := Color("ffffff")
 ## Faísca de uma combinação sem carga para sair agora.
 const SPARK_SPENT := Color("5b688b")
 ## Tamanho da barra do capítulo, a largura toda da tela.
-const BAR_SIZE := Vector2(640.0, 40.0)
+const BAR_SIZE := Vector2(Stage.SCREEN.x, CameraFollow.HUD_HEIGHT)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
 ## tela, com espaço à direita para a coluna de cargas do botão da direita.
 ## Marcelo trocou o losango e o minimapa de lado em 2026-11-13.
@@ -119,8 +116,8 @@ func _draw() -> void:
 
 ## Entrega a cada parte o que ela mostra neste tick.
 func _refresh() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
+	var player := Player.find(get_tree())
+	var chapter := Chapter.find(get_tree())
 	if player:
 		_health.show_values([player.health, player.max_health])
 		_buttons.show_values(_buttons_state(player))
@@ -169,7 +166,7 @@ func _draw_clock(panel: HudPanel, text: String) -> void:
 		HORIZONTAL_ALIGNMENT_RIGHT,
 		324.0,
 		Fonts.SMALL_SIZE,
-		TEXT_COLOR
+		MenuKit.TEXT
 	)
 
 
@@ -295,7 +292,7 @@ func _draw_select_hint(panel: HudPanel, id: int) -> void:
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
 		Fonts.SMALL_SIZE,
-		TEXT_COLOR
+		MenuKit.TEXT
 	)
 
 
@@ -345,7 +342,7 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int) ->
 	for i: int in maximum:
 		var color := CHARGE_COLOR if i >= maximum - left else SPENT_CHARGE_COLOR
 		var spot := Rect2(Vector2(x, top + i * CHARGE_STEP), CHARGE_SIZE)
-		panel.draw_rect(spot.grow(PIXEL), CHARGE_EDGE)
+		panel.draw_rect(spot.grow(ArtTexture.PIXEL), CHARGE_EDGE)
 		panel.draw_rect(spot, color)
 
 

@@ -21,8 +21,7 @@ static func spawn(
 	if above:
 		effect.z_as_relative = false
 		effect.z_index = 50
-	var layer := near.get_tree().get_first_node_in_group("floor_effects")
-	(layer if layer else near.get_parent()).add_child(effect)
+	FloorEffects.of(near).add_child(effect)
 	effect.global_position = ArtTexture.pixel(at)
 
 

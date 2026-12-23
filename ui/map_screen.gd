@@ -1,96 +1,105 @@
 class_name MapScreen
 extends CanvasLayer
 ## Tela do mapa da dungeon (pedido de Marcelo em 2026-11-07). Abre com o botão
-## de mapa (M no teclado. Select passou ao menu de itens em 2026-12-04, e no
-## controle o mapa fica no Start, com a pausa) e para o jogo enquanto está
-## aberta. O mesmo botão, ou o de pausa, fecha.
-## O botão de pausa abre a mesma tela como pausa (pedido de Marcelo em
-## 2026-11-08, "redesenhar o menu para caber junto na tela de pause com o
-## mapa"): o mapa à esquerda e, no painel da direita, o título "Pausa", o modo
-## de jogo, a seed, os botões Continuar e Sair e a legenda. Aberta pelo botão
-## de mapa, o painel mostra só o título "Mapa", o modo e a legenda.
+## de mapa (M no teclado. No controle o mapa fica no Start, com a pausa) e para
+## o jogo enquanto está aberta. O mesmo botão, ou o de pausa, fecha.
 ##
-## O mapa inteiro é pintado casa por casa ao abrir (ui/map_painter.gd),
-## ampliado o máximo que cabe na tela. Nas salas em que o personagem já esteve
-## aparece o detalhe: o chão em três tons pela altura, as paredes, os baús
-## fechados em dourado e os abertos escuros, as portas trancadas, a porta do
-## chefe, as paredes rachadas, o gelo e o gelo grosso, os degraus e as grades,
-## nas cores que têm no jogo. Um
-## bloqueio já removido vira chão. As salas não vistas são blocos sombreados,
-## sem nada dentro. O chefe aparece com uma caveira desde o começo, como no
-## mapa do Link to the Past, e o personagem é um ponto que pisca. A legenda
-## fica no painel.
+## O botão de pausa abre a mesma tela como pausa (pedido de Marcelo em
+## 2026-11-08): o mapa à esquerda e, no painel da direita, o título "Pausa", o
+## modo de jogo, a semente, os botões Continuar e Sair e a legenda. Aberta pelo
+## botão de mapa, o painel mostra só o título "Mapa", o modo e a legenda.
+##
+## O mapa é um pergaminho aberto sobre o piso da dungeon. As salas em que o
+## personagem já esteve aparecem com as cores que têm no jogo, e as outras são
+## só um rascunho a lápis (ui/map_painter.gd). O chefe tem uma caveira desde o
+## começo, como no Link to the Past, a sala atual tem uma moldura dourada e a
+## cabeça do Giorgino pula onde ele está. A legenda só traz o que já apareceu
+## no mapa.
 
-## Margem em volta do mapa e largura do painel da direita, em pixels.
-const MARGIN := 8.0
-const PANEL_WIDTH := 176.0
-const LEGEND_LINE := 15.0
-const LEGEND_SAMPLE := 15
-const SCREEN := Vector2(640.0, 360.0)
+const PAPER: Texture2D = preload("res://art/map_paper.res")
+const PAPER_CORNER := Vector2(8.0, 8.0)
+## Folga entre a borda do pergaminho e o mapa.
+const PAPER_MARGIN := 16.0
+## Painel da direita e a folga dos lados dele.
+const PANEL := Rect2(464.0, 2.0, 174.0, 356.0)
+const PANEL_MARGIN := 18.0
+const LEGEND_MARGIN := 11.0
 ## Pixels de arte por casa, no mínimo e no máximo.
 const MIN_SCALE := 3
 const MAX_SCALE := 12
 
-const BACKGROUND := Color("120d18")
-const PLAYER_COLOR := Color("ffffff")
-const PLAYER_EDGE := Color("120d18")
-## Itens da legenda: texto e o que a amostra mostra.
-const LEGEND := [
-	["Baú", "chest"],
-	["Baú aberto", "open_chest"],
-	["Porta trancada", "locked"],
-	["Porta do chefe", "boss_door"],
-	["Chefe", "skull"],
-	["Parede rachada", "cracked"],
-	["Gelo", "ice"],
-	["Gelo grosso", "thick_ice"],
-	["Degrau", "ledge"],
-	["Grade", "gate"],
-	["Chão alto", "high"],
-	["Giorgino", "player"],
-]
+## O piso por baixo do pergaminho fica na penumbra.
+const DIM := Color(0.40, 0.38, 0.50)
+const SHADOW := Color(0.05, 0.03, 0.08, 0.45)
+const PAPER_DROP := Vector2(4.0, 6.0)
+const ROOM_DROP := Vector2(2.0, 2.0)
 
-var _canvas: Control
+const LEGEND_LINE := 15.0
+## Lado da amostra da legenda, em pixels de arte.
+const LEGEND_SAMPLE := 15
+## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
+## na folha deles, e os bloqueios, pelo tipo.
+const NAMES := {
+	&"hero": "Giorgino",
+	&"skull": "Chefe",
+	&"exit": "Saída",
+	&"chest": "Baú",
+	&"open_chest": "Baú aberto",
+	ChapterMap.Block.LOCKED: "Porta trancada",
+	ChapterMap.Block.BOSS_DOOR: "Porta do chefe",
+	ChapterMap.Block.CRACKED: "Parede rachada",
+	ChapterMap.Block.BOARDED: "Parede de tábua",
+	ChapterMap.Block.ICE: "Gelo",
+	ChapterMap.Block.THICK_ICE: "Gelo grosso",
+	ChapterMap.Block.ETERNAL_ICE: "Gelo eterno",
+	ChapterMap.Block.IRON_WALL: "Muralha de ferro",
+	ChapterMap.Block.FIRE_WALL: "Parede de fogo",
+	ChapterMap.Block.GATE: "Grade",
+	ChapterMap.Block.SHUTTER: "Porta da arena",
+	ChapterMap.Block.BARRIER: "Barreira azul",
+	ChapterMap.Block.BARRIER_ALT: "Barreira laranja",
+	ChapterMap.Block.TORCH_DOOR: "Porta das tochas",
+	ChapterMap.Block.TIMED_GATE: "Porta da placa",
+	ChapterMap.Block.EYE_DOOR: "Porta do olho",
+	ChapterMap.Block.PINWHEEL_DOOR: "Porta do cata-vento",
+	ChapterMap.Block.LEDGE: "Degrau",
+	ChapterMap.Block.TALL_LEDGE: "Degrau duplo",
+	&"high": "Chão alto",
+}
+
+var _canvas := Control.new()
 ## Aberto pelo botão de pausa: o painel mostra os botões do menu.
 var _as_pause := false
 ## Menu de pausa da cena, dono da ação de sair.
 var _pause_menu: PauseMenu
-var _buttons: VBoxContainer
-var _seed_label: Label
-## O mapa pintado ao abrir, o lugar dele na tela e os pixels por casa.
-var _map_image: ArtTexture
-var _map_origin := Vector2.ZERO
-var _map_scale := MIN_SCALE
-var _samples := {}
+var _buttons := VBoxContainer.new()
+## O mapa pintado ao abrir, o lugar dele na tela e o tamanho de uma casa.
+var _map: MapPainter
+var _origin := Vector2.ZERO
+var _cell := 1.0
+## Tema da sala atual, para o piso debaixo do pergaminho.
+var _theme: DungeonTheme
+## Linhas da legenda, por chave de NAMES, e as amostras de cor delas, uma
+## embaixo da outra.
+var _legend: Array = []
+var _samples: ArtTexture
+var _legend_top := 0.0
 ## Fase do pisca do último desenho.
 var _was_lit := false
-## Onde a legenda começa, abaixo do texto e dos botões do painel.
-var _legend_top := 0.0
 
 
 func _ready() -> void:
 	layer = 11
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var fill := ColorRect.new()
-	fill.color = BACKGROUND
-	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
-	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(fill)
-	_canvas = Control.new()
 	_canvas.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.draw.connect(_draw_map)
+	_canvas.draw.connect(_draw_screen)
 	add_child(_canvas)
-	_buttons = VBoxContainer.new()
 	_buttons.add_theme_constant_override("separation", 6)
-	_buttons.position = Vector2(SCREEN.x - PANEL_WIDTH + 2.0 * MARGIN, 76.0)
-	_buttons.size = Vector2(PANEL_WIDTH - 4.0 * MARGIN, 0.0)
+	_buttons.position.x = PANEL.position.x + PANEL_MARGIN
+	_buttons.size.x = PANEL.size.x - 2.0 * PANEL_MARGIN
 	add_child(_buttons)
-	_seed_label = MenuKit.label("", Fonts.SMALL_SIZE)
-	_seed_label.position = Vector2(SCREEN.x - PANEL_WIDTH, 52.0)
-	_seed_label.size = Vector2(PANEL_WIDTH, 20.0)
-	add_child(_seed_label)
 
 
 func _process(_delta: float) -> void:
@@ -103,7 +112,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("map") or event.is_action_pressed("pause"):
 			close()
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("map") and not get_tree().paused and not _player_is_dead():
+	elif event.is_action_pressed("map") and MenuKit.can_open(get_tree()):
 		open()
 		get_viewport().set_input_as_handled()
 
@@ -136,19 +145,19 @@ func _build_buttons() -> void:
 	for child: Node in _buttons.get_children():
 		_buttons.remove_child(child)
 		child.queue_free()
-	_seed_label.text = ""
-	if Progress.active and Progress.seed != 0:
-		_seed_label.text = "Semente %06d" % Progress.seed
-	var top := 74.0 if _seed_label.text != "" else 60.0
-	_buttons.position.y = top
-	_legend_top = top
+	_legend_top = 76.0 if _seed_text() else 62.0
 	if not _as_pause:
 		return
+	_buttons.position.y = _legend_top
 	var resume := MenuKit.button("Continuar", close, true)
 	_buttons.add_child(resume)
 	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
-	_legend_top = top + _buttons.get_combined_minimum_size().y + 10.0
+	_legend_top += _buttons.get_combined_minimum_size().y + 10.0
 	resume.grab_focus()
+
+
+func _seed_text() -> String:
+	return "Semente %06d" % Progress.seed if Progress.active and Progress.seed != 0 else ""
 
 
 func _on_exit() -> void:
@@ -159,24 +168,13 @@ func _on_exit() -> void:
 	menu.leave()
 
 
-func _player_is_dead() -> bool:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	return player != null and player.is_dead()
-
-
-func _chapter() -> Chapter:
-	return get_tree().get_first_node_in_group("chapter") as Chapter
-
-
-## Área do mapa: a tela à esquerda do painel, com margem.
+## Área do mapa: o pergaminho sem a margem dele.
 static func map_area() -> Rect2:
-	return Rect2(
-		Vector2(MARGIN, MARGIN), SCREEN - Vector2(PANEL_WIDTH + 2.0 * MARGIN, 2.0 * MARGIN)
-	)
+	return Rect2(PAPER_CORNER, PAPER.get_size()).grow(-PAPER_MARGIN)
 
 
 ## Pixels de arte por casa: o maior inteiro com que o mapa inteiro cabe na
-## área à esquerda do painel.
+## área dele.
 static func scale_for(map: ChapterMap) -> int:
 	var area := map_area().size * ArtTexture.DENSITY
 	var fit := minf(area.x / maxi(map.width, 1), area.y / maxi(map.height, 1))
@@ -184,65 +182,95 @@ static func scale_for(map: ChapterMap) -> int:
 
 
 func _paint_map() -> void:
-	var chapter := _chapter()
-	_map_image = null
+	var chapter := Chapter.find(get_tree())
+	_map = null
 	if chapter == null:
 		return
-	_map_scale = scale_for(chapter.map)
-	_map_image = MapPainter.paint(chapter, _map_scale)
-	var area := map_area()
-	_map_origin = ArtTexture.snap(area.position + (area.size - _map_image.get_size()) / 2.0)
+	var side := scale_for(chapter.map)
+	_cell = side / ArtTexture.DENSITY
+	_map = MapPainter.new(chapter, side)
+	_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
+	_theme = chapter.theme_of(chapter.current_room().position * chapter.room_tiles())
+	_legend = NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key))
+	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
+
+
+func _draw_screen() -> void:
+	_was_lit = Minimap.blink_on()
+	if _map:
+		var ground := Rect2(Vector2(TileAtlas.FLOORS[0]) * TileAtlas.TILE, Stage.SCREEN)
+		_canvas.draw_texture_rect_region(
+			_theme.atlas, Rect2(Vector2.ZERO, Stage.SCREEN), ground, DIM
+		)
+		_draw_map()
+	Frames.draw(_canvas, &"panel", PANEL)
+	_center(Fonts.BIG, Fonts.BIG_SIZE, "Pausa" if _as_pause else "Mapa", 32.0)
+	if _map:
+		_center(Fonts.SMALL, Fonts.SMALL_SIZE, Chapter.find(get_tree()).mode_text(), 50.0)
+		_center(Fonts.SMALL, Fonts.SMALL_SIZE, _seed_text(), 65.0)
+		_draw_legend()
 
 
 func _draw_map() -> void:
-	_was_lit = Minimap.blink_on()
-	var panel := Rect2(SCREEN.x - PANEL_WIDTH, 2.0, PANEL_WIDTH - 2.0, SCREEN.y - 4.0)
-	Frames.draw(_canvas, &"panel", panel)
-	_center(Fonts.BIG, Fonts.BIG_SIZE, "Pausa" if _as_pause else "Mapa", 32.0)
-	var chapter := _chapter()
-	if chapter == null or _map_image == null:
-		return
-	_center(Fonts.SMALL, Fonts.SMALL_SIZE, chapter.mode_text(), 50.0)
-	_canvas.draw_texture(_map_image, _map_origin)
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	if player and _was_lit:
-		var cell := (player.global_position / float(ChapterMap.TILE)).floor()
-		var side := _map_scale / ArtTexture.DENSITY
-		var pixel := 1.0 / ArtTexture.DENSITY
-		var dot := Rect2(_map_origin + cell * side, Vector2.ONE * side).grow(2.0 * pixel)
-		_canvas.draw_rect(dot, PLAYER_EDGE)
-		_canvas.draw_rect(dot.grow(-pixel), PLAYER_COLOR)
-	_draw_legend()
+	var chapter := Chapter.find(get_tree())
+	_canvas.draw_texture(PAPER, PAPER_CORNER + PAPER_DROP, SHADOW)
+	_canvas.draw_texture(PAPER, PAPER_CORNER)
+	_canvas.draw_texture(_map.sketch, _origin)
+	_canvas.draw_texture(_map.rooms, _origin + ROOM_DROP, SHADOW)
+	_canvas.draw_texture(_map.rooms, _origin)
+	var tiles := Vector2(chapter.room_tiles()) * _cell
+	var room := chapter.current_room()
+	_frame(Rect2(_origin + Vector2(room.position) * tiles, Vector2(room.size) * tiles))
+	for mark: Array in _map.marks:
+		_mark(mark[0], _origin + mark[1])
+	var player := chapter.player()
+	if player:
+		var hop := Vector2(0.0, -2.0 if _was_lit else 0.0)
+		_mark(&"hero", _origin + player.global_position / ChapterMap.TILE * _cell + hop)
+
+
+## Moldura dourada em volta da sala atual, com contorno.
+func _frame(room: Rect2) -> void:
+	_canvas.draw_rect(room.grow(ArtTexture.PIXEL), MapPainter.INK, false, 4.0 * ArtTexture.PIXEL)
+	_canvas.draw_rect(room.grow(ArtTexture.PIXEL), MenuKit.FOCUS, false, 2.0 * ArtTexture.PIXEL)
+
+
+## Um sinal da folha, com o meio num ponto da tela.
+func _mark(clip: StringName, middle: Vector2) -> void:
+	var sheet := MapPainter.MARKS
+	sheet.draw(_canvas, sheet.frame(clip, 0), ArtTexture.pixel(middle))
 
 
 ## Texto no meio do painel, com a base em y.
 func _center(font: Font, font_size: int, text: String, y: float) -> void:
 	_canvas.draw_string(
 		font,
-		Vector2(SCREEN.x - PANEL_WIDTH, y),
+		Vector2(PANEL.position.x, y),
 		text,
 		HORIZONTAL_ALIGNMENT_CENTER,
-		PANEL_WIDTH,
+		PANEL.size.x,
 		font_size,
 		MenuKit.TEXT
 	)
 
 
-## Legenda no painel da direita, um item por linha, abaixo dos botões.
+## Legenda no painel, um item por linha, abaixo dos botões. Com muitos itens,
+## as linhas se aproximam para caber. As amostras vêm antes dos sinais, e os
+## textos por último, para cada textura ir para a tela num pedido só.
 func _draw_legend() -> void:
-	var x := SCREEN.x - PANEL_WIDTH + 2.0 * MARGIN
-	for i: int in LEGEND.size():
-		var kind: String = LEGEND[i][1]
-		if not _samples.has(kind):
-			_samples[kind] = MapPainter.sample(kind, LEGEND_SAMPLE)
-		var y := roundf(_legend_top / 2.0) * 2.0 + i * LEGEND_LINE
-		_canvas.draw_texture(_samples[kind], ArtTexture.pixel(Vector2(x, y)))
-		_canvas.draw_string(
-			Fonts.SMALL,
-			Vector2(x + 18.0, y + 9.0),
-			LEGEND[i][0],
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			Fonts.SMALL_SIZE,
-			MenuKit.TEXT
-		)
+	var line := minf(LEGEND_LINE, (PANEL.end.y - 8.0 - _legend_top) / _legend.size())
+	var corner := Vector2(PANEL.position.x + LEGEND_MARGIN, _legend_top)
+	var side := Vector2.ONE * LEGEND_SAMPLE / ArtTexture.DENSITY
+	var spots: Array[Vector2] = []
+	for i: int in _legend.size():
+		spots.append(ArtTexture.pixel(corner + Vector2(0.0, line * i)))
+		var sample := Rect2(Vector2(0.0, side.y * i), side)
+		_canvas.draw_texture_rect_region(_samples, Rect2(spots[i], side), sample)
+	for i: int in _legend.size():
+		var clip: StringName = MapPainter.mark_of(_legend[i])
+		if clip:
+			_mark(clip, spots[i] + side / 2.0)
+	for i: int in _legend.size():
+		var at := spots[i] + Vector2(20.0, 10.0)
+		var text: String = NAMES[_legend[i]]
+		_canvas.draw_string(Fonts.SMALL, at, text, 0, -1, Fonts.SMALL_SIZE, MenuKit.TEXT)

@@ -36,12 +36,12 @@ BLADE = Material("steel", gloss=0.8, shift=0.12)
 HILT = Material("gold", gloss=0.5, shift=0.05)
 GRIP = Material("wood")
 
-EYE = ["kkk", "kwk", "kkk", "bkk"]
-EYE_COLORS = {"k": "#120d18", "w": "#ffffff", "b": "#4b3639"}
-CLOSED = ["kkkk"]
-
-
-HURT = (["kk..", "..kk", "kk.."], ["..kk", "kk..", "..kk"])
+EYE_COLORS = {"k": "#120d18", "w": "#ffffff", "b": "#4b3639", "l": "#dfbf85"}
+# Olho esquerdo e direito de cada expressão.
+OPEN = [["kkk", "kwk", "kkk", "bkk"]] * 2
+SHUT = [["kkkk"]] * 2
+HAPPY = [[".ll.", "l..l"]] * 2
+HURT = [["kk..", "..kk", "kk.."], ["..kk", "kk..", "..kk"]]
 
 
 def wings(m, angle):
@@ -52,7 +52,7 @@ def wings(m, angle):
             m.ball((side * 9.4, 0.2, 1.8), (8.4, 3.2, 1.6), EAR_IN)
 
 
-def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0, wing=None, hurt=False):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, wing=None):
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -66,11 +66,8 @@ def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0, w
         m.ball((0, -0.9, 17.0), (2.7, 2.1, 1.7), NOSE)
         if mouth > 0:
             m.ball((0, -8.6 - mouth, 12.2), (3.0, 1.2 + mouth, 2.6), TONGUE)
-        left = right = CLOSED if blink else EYE
-        if hurt:
-            left, right = HURT
-        m.stamp((-5.4, 1.2, 10.6), left, EYE_COLORS, (-0.35, 0.05, 1), depth=7)
-        m.stamp((5.4, 1.2, 10.6), right, EYE_COLORS, (0.35, 0.05, 1), depth=7)
+        for side, eye in zip((-1, 1), eyes):
+            m.stamp((side * 5.4, 1.2, 10.6), eye, EYE_COLORS, (side * 0.35, 0.05, 1), depth=7)
         if wing is not None:
             wings(m, wing)
             return
@@ -170,7 +167,7 @@ def idle(t, _yaw=0.0, goo=False, blink=False, armed=True):
         sword(m, hand, (-0.62, -0.28, 0.74))
     arm(m, 1, (9.8, 2.2 + wave * 0.5, 1.8))
     m.push((0, 27.4 + wave * 0.5, 1.2))
-    head(m, (0, 0, 0), blink=blink, flop=wave * 0.12)
+    head(m, (0, 0, 0), eyes=SHUT if blink else OPEN, flop=wave * 0.12)
     if goo:
         _goo(m)
     m.pop()
@@ -355,9 +352,39 @@ def hurt(_t=0.0, _yaw=0.0, goo=False):
     sword(m, hand, (-0.70, 0.60, 0.30))
     arm(m, 1, (13.6, 16.0, 5.0), pole=(0.2, -1, 0))
     m.push((0, 27.0, -3.0), (-12.0, 0, 6.0))
-    head(m, (0, 0, 0), hurt=True, mouth=1.4, ear_lift=0.8, flop=-0.6)
+    head(m, (0, 0, 0), eyes=HURT, mouth=1.4, ear_lift=0.8, flop=-0.6)
     if goo:
         _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+def cheer(t, _yaw=0.0):
+    """Comemora: pula no lugar de braços abertos para o alto. Na metade do laço
+    está no ar, e na outra dobra os joelhos."""
+    wave = math.sin(t * math.tau)
+    rise, crouch = max(0.0, wave), max(0.0, -wave)
+    m = _figure()
+    m.push((0, rise * 9.0, 0))
+    if rise:
+        _hang(m)
+    else:
+        for side in (-1, 1):
+            hip, foot = (side * 4.3, 14.5 - crouch * 3.0, 0), (side * 5.0, 2.6, 0.0)
+            knee = (side * (5.0 + crouch * 2.4), 8.6 - crouch * 1.4, 2.6 + crouch * 2.6)
+            m.limb(hip, knee, 4.4, 3.5, FUR, blend=2.5)
+            m.limb(knee, foot, 3.4, 3.1, FUR, blend=2)
+            m.ball((foot[0], 2.4, 2.0), (3.6, 2.5, 4.6), FUR, blend=1.5)
+            m.ball((foot[0], 2.2, 5.4), (3.0, 1.9, 1.7), PAW)
+    body(m, bob=-crouch * 3.0, squash=1.0 + rise * 0.06 - crouch * 0.05, tail=math.sin(t * 2 * math.tau) * 1.4)
+    lift = rise * 1.6 - crouch * 3.0
+    hand = arm(m, -1, (-15.4, 24.0 + lift, 2.4), pole=(1, -0.4, 0))
+    sword(m, hand, (-0.52, 0.82, 0.24))
+    arm(m, 1, (15.4, 24.0 + lift, 2.4), pole=(1, -0.4, 0))
+    m.push((0, 27.6, 1.2), (-5.0, 0, wave * 2.0))
+    head(m, (0, 0, 0), eyes=HAPPY, mouth=1.3, ear_lift=rise, flop=rise * 0.8)
+    m.pop()
     m.pop()
     m.pop()
     return m
@@ -414,7 +441,7 @@ def fallen(_t=0.0, _yaw=0.0, goo=False):
     m.limb((-3.0, 6.0, 5.0), (-3.4, -1.0, 12.0), 3.0, 2.8, FUR, blend=2)
     m.ball((-3.4, -2.6, 13.0), 3.0, PAW)
     m.push((1.6, 21.0, 2.0), (0, 0, -74))
-    head(m, (0, 0, 0), rot=(6, 0, -8), blink=True, flop=0.6)
+    head(m, (0, 0, 0), rot=(6, 0, -8), eyes=SHUT, flop=0.6)
     if goo:
         _goo(m)
     m.pop()

@@ -1,231 +1,335 @@
 class_name MapPainter
-## Pinta o mapa da dungeon casa por casa numa imagem só, em pixels de arte.
+extends RefCounted
+## O mapa da dungeon desenhado no pergaminho, casa por casa, em pixels de arte.
 ##
 ## O mapa muda pouco enquanto a tela está aberta, então ele é pintado uma vez,
-## ao abrir, e a tela só mostra a imagem. Desenhar cada casa a cada quadro
-## custava milhares de pedidos à placa de vídeo.
+## ao abrir, em duas imagens: as salas em que o personagem já esteve, com as
+## cores que têm no jogo, e o rascunho das que faltam. Os sinais pequenos, como
+## baú e cadeado, saem de uma folha só (MARKS), e quem mostra o mapa os desenha
+## por cima.
 
-## Chão comum, chão alto e chão mais alto.
-const FLOOR_COLORS: Array[Color] = [Color("b5a48c"), Color("dccfab"), Color("f5edcf")]
-const FLOOR_SHADE := 0.94
-const WALL_COLOR := Color("3e486a")
-const WALL_FACE := Color("5b688b")
-const WALL_DARK := Color("282f4a")
-## Buraco no chão (world/hole_field.gd).
-const HOLE_COLOR := Color("08060c")
-## Abismo, com um tom azulado da névoa, e os bloqueios da coleira de fusão:
-## muralha de ferro e gelo eterno.
-const ABYSS_COLOR := Color("1b1036")
-const UNSEEN_COLOR := Color("282736")
-const UNSEEN_LINE := Color("403f54")
+## Padrão de cada bloqueio.
+enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS }
+
+const MARKS: SpriteSheet = preload("res://art/map_marks.res")
 const INK := Color("120d18")
-const CHEST_COLOR := Color("e6a531")
-const CHEST_LIGHT := Color("fff4b8")
-## O baú aberto é o mesmo dourado bem mais escuro, pedido de Marcelo, para não
-## se confundir com o chão.
-const CHEST_OPEN_COLOR := Color("80431f")
-const SKULL_COLOR := Color("fffbec")
-const BLOCK_COLORS := {
-	ChapterMap.Block.CRACKED: Color("de8037"),
-	ChapterMap.Block.BOARDED: Color("965f3c"),
-	ChapterMap.Block.ICE: Color("8bc0e4"),
-	ChapterMap.Block.THICK_ICE: Color("33629f"),
-	ChapterMap.Block.IRON_WALL: Color("5d5f7a"),
-	ChapterMap.Block.ETERNAL_ICE: Color("1f3a72"),
-	ChapterMap.Block.LEDGE: Color("4b3f52"),
-	ChapterMap.Block.TALL_LEDGE: Color("4b3f52"),
-	ChapterMap.Block.LOCKED: Color("d43d40"),
-	ChapterMap.Block.BOSS_DOOR: Color("aa83e2"),
-	ChapterMap.Block.GATE: Color("7d7596"),
+## Padrão e tons claro, médio e escuro de cada bloqueio, na cor que ele tem no
+## jogo. As portas são exceção: a trancada em vermelho e a do chefe em roxo,
+## pedido de Marcelo. O degrau tem a cor da parede do tema.
+const BLOCKS := {
+	ChapterMap.Block.LOCKED: [Look.PLAIN, Color("f27057"), Color("d43d40"), Color("9e2439")],
+	ChapterMap.Block.BOSS_DOOR: [Look.PLAIN, Color("d9bcfb"), Color("aa83e2"), Color("7c53bd")],
+	ChapterMap.Block.CRACKED: [Look.PLAIN, Color("f7b159"), Color("de8037"), Color("b5522d")],
+	ChapterMap.Block.BOARDED: [Look.PLANKS, Color("e2b77b"), Color("be8a50"), Color("6b3f33")],
+	ChapterMap.Block.ICE: [Look.GLINT, Color("ecfaff"), Color("8bc0e4"), Color("5a93c8")],
+	ChapterMap.Block.THICK_ICE: [Look.GLINT, Color("8bc0e4"), Color("33629f"), Color("1f3a72")],
+	ChapterMap.Block.ETERNAL_ICE: [Look.GLINT, Color("bfe2f5"), Color("1f3a72"), Color("141a42")],
+	ChapterMap.Block.IRON_WALL: [Look.RIVETS, Color("b2b7cb"), Color("5d5f7a"), Color("282736")],
+	ChapterMap.Block.FIRE_WALL: [Look.FLAMES, Color("ffcf52"), Color("ff942a"), Color("e5571d")],
+	ChapterMap.Block.GATE: [Look.BARS, Color("c9d9ea"), Color("97abc9"), Color("3e4a70")],
+	ChapterMap.Block.SHUTTER: [Look.BARS, Color("f27057"), Color("d43d40"), Color("360f28")],
+	ChapterMap.Block.BARRIER: [Look.BARS, Color("b4e4ff"), Color("3f84d8"), Color("141a42")],
+	ChapterMap.Block.BARRIER_ALT: [Look.BARS, Color("ffdf9b"), Color("de8037"), Color("4a1a24")],
+	ChapterMap.Block.TORCH_DOOR: [Look.BARS, Color("fff4b8"), Color("e6a531"), Color("4a2320")],
+	ChapterMap.Block.TIMED_GATE: [Look.BARS, Color("d9ee88"), Color("62ab4a"), Color("143c3b")],
+	ChapterMap.Block.EYE_DOOR: [Look.BARS, Color("d9bcfb"), Color("7c53bd"), Color("1b1036")],
+	ChapterMap.Block.PINWHEEL_DOOR: [Look.BARS, Color("cdf7dc"), Color("3cb09a"), Color("0f2a3f")],
 }
-const BOSS_CHARACTERS := ["*", "&", "%", "$"]
-## Lado da caveira do chefe, em casas.
-const SKULL_CELLS := 3.0
+const LEDGES := {ChapterMap.Block.LEDGE: Look.PLAIN, ChapterMap.Block.TALL_LEDGE: Look.STEPS}
+## Sinal que vai no meio de um bloqueio.
+const BLOCK_MARKS := {
+	ChapterMap.Block.LOCKED: &"lock",
+	ChapterMap.Block.BOSS_DOOR: &"lock",
+	ChapterMap.Block.CRACKED: &"crack",
+}
+## Altura de cada língua da parede de fogo, em sextos da casa.
+const TONGUES: Array[int] = [3, 5, 4, 2, 4, 3]
+const CLOUD := Color("84bdf0")
+const ABYSS := [Color("7c53bd"), Color("1b1036")]
+## Traço, hachura e tom de uma sala ainda não vista.
+const PENCIL := Color("7c5136")
+const HATCH := Color(0.49, 0.32, 0.21, 0.42)
+const UNSEEN := Color(0.49, 0.32, 0.21, 0.16)
+const HATCH_STEP := 9
+## Tons do piso pela altura, e onde começam os da parede na tira do tema.
+const FLOOR_TONES: Array[int] = [4, 5, 6]
+const WALL := 7
+const RAMP := 7
+
+## As salas visitadas e o rascunho das outras, do mesmo tamanho.
+var rooms: ArtTexture
+var sketch: ArtTexture
+## Sinais por cima do mapa: a sequência em MARKS e o meio dela, em pixels do
+## mundo a partir do canto do mapa.
+var marks: Array[Array] = []
+## O que aparece no mapa, para a legenda: os bloqueios, pelo tipo, e os sinais,
+## pelo nome.
+var kinds := {&"hero": true}
+
+var _chapter: Chapter
+var _map: ChapterMap
+## Pixels de arte por casa.
+var _side := 6
+var _image: Image
+var _paper: Image
+## Cores do tema da sala que está sendo pintada: as do piso e as da parede.
+var _tones := PackedColorArray()
+var _depth := INK
+var _has_clouds := false
 
 
-## O mapa inteiro, com side pixels de arte por casa. As salas ainda não vistas
-## são blocos escuros, sem nada dentro.
-static func paint(chapter: Chapter, side: int) -> ArtTexture:
-	var map := chapter.map
+func _init(chapter: Chapter, side: int) -> void:
+	_chapter = chapter
+	_map = chapter.map
+	_side = side
 	# Um múltiplo de 3 pixels de arte, para o tamanho no mundo ser inteiro.
-	var size := Vector2i(map.width, map.height) * side
-	size = Vector2i(ceili(size.x / 3.0), ceili(size.y / 3.0)) * 3
-	var image := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	var size := Vector2i((Vector2(_map.width, _map.height) * side / 3.0).ceil()) * 3
+	_image = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	_paper = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	_paint_rooms()
+	rooms = ArtTexture.from_image(_image, size * 2 / 3)
+	sketch = ArtTexture.from_image(_paper, size * 2 / 3)
+
+
+## Cor de um bloqueio e o padrão dele, com as da parede do tema nos degraus.
+static func look_of(kind: int, tones: PackedColorArray) -> Array:
+	if LEDGES.has(kind):
+		return [LEDGES[kind], tones[WALL + 6], tones[WALL + 4], tones[WALL + 1]]
+	return BLOCKS[kind]
+
+
+## As cores do tema: a rampa do piso e, depois dela, a da parede.
+static func tones_of(theme: DungeonTheme) -> PackedColorArray:
+	var strip := theme.tones.get_image()
+	var tones := PackedColorArray()
+	for row: int in 2:
+		for step: int in RAMP:
+			tones.append(strip.get_pixel(step * 3, row * 3))
+	return tones
+
+
+## Sinal de um item da legenda, ou vazio se ele só tem amostra de cor.
+static func mark_of(key: Variant) -> StringName:
+	if key is StringName:
+		return key if MARKS.clips.has(key) else &""
+	return BLOCK_MARKS.get(key, &"")
+
+
+## Amostras de cor da legenda, uma embaixo da outra, cada uma com side pixels
+## de arte de lado. A linha de um sinal fica vazia.
+static func samples(keys: Array, theme: DungeonTheme, side: int) -> ArtTexture:
+	var image := Image.create_empty(side, side * keys.size(), false, Image.FORMAT_RGBA8)
+	var tones := tones_of(theme)
+	for i: int in keys.size():
+		var rect := Rect2i(0, side * i, side, side)
+		if keys[i] is StringName and mark_of(keys[i]):
+			continue
+		image.fill_rect(rect, INK)
+		rect = rect.grow(-1)
+		image.fill_rect(rect, tones[FLOOR_TONES[1]])
+		if LEDGES.has(keys[i]):
+			# O degrau aparece com o chão alto em cima dele.
+			rect = rect.grow_side(SIDE_TOP, -rect.size.y / 3)
+		if keys[i] is int:
+			paint_block(image, rect, look_of(keys[i], tones))
+	return ArtTexture.from_image(image, image.get_size() * 2 / 3)
+
+
+## Pinta uma casa de um bloqueio, sem o contorno.
+static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
+	var light: Color = look[1]
+	var dark: Color = look[3]
+	var at := rect.position
+	var size := rect.size
+	image.fill_rect(rect, look[2])
+	match look[0]:
+		Look.GLINT:
+			for step: int in size.y / 2:
+				image.set_pixel(at.x + size.x / 2 - step, at.y + 1 + step, light)
+		Look.RIVETS:
+			image.set_pixelv(at + size / 2, light)
+		Look.BARS:
+			for x: int in range(2, size.x, 3):
+				image.fill_rect(Rect2i(at.x + x, at.y, 1, size.y), dark)
+			image.fill_rect(Rect2i(at.x, at.y + size.y / 2, size.x, 1), look[2])
+		Look.PLANKS:
+			for y: int in range(3, size.y, 3):
+				image.fill_rect(Rect2i(at.x, at.y + y - 1, size.x, 1), dark)
+		Look.FLAMES:
+			for x: int in size.x:
+				var tall := size.y * TONGUES[x % TONGUES.size()] / 6
+				image.fill_rect(Rect2i(at.x + x, at.y, 1, size.y - tall), dark)
+				image.set_pixel(at.x + x, at.y + size.y - maxi(tall / 2, 1), light)
+			return
+		Look.STEPS:
+			image.fill_rect(Rect2i(at.x, at.y + size.y / 2 - 1, size.x, 1), dark)
+			image.fill_rect(Rect2i(at.x, at.y + size.y / 2, size.x, 1), light)
+	image.fill_rect(Rect2i(at, Vector2i(size.x, 1)), light)
+	image.fill_rect(Rect2i(at.x, rect.end.y - 1, size.x, 1), dark)
+
+
+func _paint_rooms() -> void:
 	var visited := {}
-	for room: Rect2i in chapter.visited_rooms():
+	for room: Rect2i in _chapter.visited_rooms():
 		visited[room] = true
-	var room_tiles := chapter.room_tiles()
-	var drawn := {}
-	for sy: int in ceili(float(map.height) / room_tiles.y):
-		for sx: int in ceili(float(map.width) / room_tiles.x):
-			var room := chapter.room_at(Vector2i(sx, sy))
-			var cells := Rect2i(room.position * room_tiles, room.size * room_tiles)
-			if drawn.has(room) or not _room_exists(map, cells):
+	var grid := Vector2i((Vector2(_map.width, _map.height) / Vector2(_chapter.room_tiles())).ceil())
+	var done := {}
+	for y: int in grid.y:
+		for x: int in grid.x:
+			var room := _chapter.room_at(Vector2i(x, y))
+			if done.has(room):
 				continue
-			drawn[room] = true
-			if visited.has(room):
-				_paint_room(image, chapter, cells, side)
-			else:
-				_paint_unseen(image, Rect2i(cells.position * side, cells.size * side), side)
-	for character: String in BOSS_CHARACTERS:
-		var cell := map.find(character)
-		if cell != ChapterMap.NO_CELL:
-			var skull := roundi(SKULL_CELLS * side)
-			paint_skull(
-				image, cell * side + (Vector2i(side, side) - Vector2i(skull, skull)) / 2, skull
+			done[room] = true
+			var cells := Rect2i(
+				room.position * _chapter.room_tiles(), room.size * _chapter.room_tiles()
 			)
-	return ArtTexture.from_image(image, size * 2 / 3)
+			if visited.has(room):
+				_paint_room(cells)
+			elif _exists(cells):
+				_sketch_room(Rect2i(cells.position * _side, cells.size * _side))
+	for character: String in MapLegend.BOSSES:
+		var cell := _map.find(character)
+		if cell != ChapterMap.NO_CELL:
+			_mark(&"skull", Rect2i(cell, Vector2i.ONE))
+			kinds[&"skull"] = true
 
 
 ## Se a sala tem alguma casa no mapa. Telas vazias da grade não são salas.
-static func _room_exists(map: ChapterMap, cells: Rect2i) -> bool:
+func _exists(cells: Rect2i) -> bool:
 	for y: int in range(cells.position.y, cells.end.y):
 		for x: int in range(cells.position.x, cells.end.x):
-			if map.tile(Vector2i(x, y)) != " ":
+			if _map.tile(Vector2i(x, y)) != " ":
 				return true
 	return false
 
 
-static func _paint_unseen(image: Image, rect: Rect2i, side: int) -> void:
-	image.fill_rect(rect, INK)
-	image.fill_rect(rect.grow(-1), UNSEEN_LINE)
-	image.fill_rect(rect.grow(-2), UNSEEN_COLOR)
-	# Hachura larga, para se ver que falta explorar.
-	var inner := rect.grow(-2)
-	for y: int in range(inner.position.y, inner.end.y):
-		for x: int in range(inner.position.x, inner.end.x):
-			if posmod(x + y, side * 2) < 2:
-				image.set_pixel(x, y, UNSEEN_LINE)
+## Contorno a lápis, que passa um pouco das quinas, e uma hachura.
+func _sketch_room(rect: Rect2i) -> void:
+	var inner := rect.grow(-1)
+	_paper.fill_rect(inner, UNSEEN)
+	for along: int in range(HATCH_STEP, inner.size.x + inner.size.y, HATCH_STEP):
+		for y: int in range(maxi(0, along - inner.size.x + 1), mini(along + 1, inner.size.y)):
+			_paper.set_pixel(inner.position.x + along - y, inner.position.y + y, HATCH)
+	for side: int in 2:
+		var far := side * (inner.size - Vector2i.ONE)
+		_paper.fill_rect(
+			Rect2i(rect.position.x - 1, inner.position.y + far.y, rect.size.x + 2, 1), PENCIL
+		)
+		_paper.fill_rect(
+			Rect2i(inner.position.x + far.x, rect.position.y - 1, 1, rect.size.y + 2), PENCIL
+		)
 
 
-static func _paint_room(image: Image, chapter: Chapter, cells: Rect2i, side: int) -> void:
-	var map := chapter.map
+## Uma sala visitada: primeiro o piso e as paredes, depois os bloqueios que
+## ainda estão no lugar, que têm contorno por cima dos vizinhos.
+func _paint_room(cells: Rect2i) -> void:
+	var theme := _chapter.theme_of(cells.position)
+	_tones = tones_of(theme)
+	_depth = theme.depth
+	_has_clouds = theme.pit_clouds != null
+	var blocks: Array[Vector2i] = []
 	for y: int in range(cells.position.y, cells.end.y):
 		for x: int in range(cells.position.x, cells.end.x):
 			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
+			var character := _map.tile(cell)
 			if character == " ":
 				continue
-			var rect := Rect2i(cell * side, Vector2i(side, side))
+			var rect := Rect2i(cell * _side, Vector2i(_side, _side))
 			if character == "#":
-				_paint_wall(image, map, cell, rect)
+				_paint_wall(cell, rect)
 				continue
-			var block := _block_at(chapter, map, cell)
-			if block == ChapterMap.Block.LEDGE or block == ChapterMap.Block.TALL_LEDGE:
-				image.fill_rect(rect, BLOCK_COLORS[block])
-			elif BLOCK_COLORS.has(block):
-				paint_block(image, rect, BLOCK_COLORS[block])
-			else:
-				_paint_floor(image, map, cell, rect)
+			_paint_floor(cell, rect, character)
 			if ChapterMap.is_location(character):
-				paint_chest(image, rect, chapter.chest_is_open(character))
+				var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
+				kinds[chest] = true
+				_mark(chest, Rect2i(cell, Vector2i.ONE))
+			elif ChapterMap.is_slot(character) and not _chapter.block_cleared(character, cell):
+				blocks.append(cell)
+	if cells.has_point(_chapter.exit_cell):
+		kinds[&"exit"] = true
+		_mark(&"exit", Rect2i(_chapter.exit_cell, Vector2i(1, 2)))
+	for cell: Vector2i in blocks:
+		_image.fill_rect(Rect2i(cell * _side, Vector2i(_side, _side)).grow(1), INK)
+	for cell: Vector2i in blocks:
+		var kind := _map.block_at(cell)
+		kinds[kind] = true
+		paint_block(_image, Rect2i(cell * _side, Vector2i(_side, _side)), look_of(kind, _tones))
+		if BLOCK_MARKS.has(kind) and not _continues(cell):
+			_mark(BLOCK_MARKS[kind], _span(cell))
 
 
-static func _paint_floor(image: Image, map: ChapterMap, cell: Vector2i, rect: Rect2i) -> void:
-	var character := map.tile(cell)
-	if character == MapLegend.HOLE:
-		image.fill_rect(rect, HOLE_COLOR)
+## Se a casa é a continuação do bloqueio da esquerda ou do de cima.
+func _continues(cell: Vector2i) -> bool:
+	var character := _map.tile(cell)
+	return (
+		_map.tile(cell + Vector2i.LEFT) == character or _map.tile(cell + Vector2i.UP) == character
+	)
+
+
+## O retângulo de um bloqueio, a partir da primeira casa dele.
+func _span(first: Vector2i) -> Rect2i:
+	var character := _map.tile(first)
+	var size := Vector2i.ONE
+	while _map.tile(first + Vector2i(size.x, 0)) == character:
+		size.x += 1
+	while _map.tile(first + Vector2i(0, size.y)) == character:
+		size.y += 1
+	return Rect2i(first, size)
+
+
+func _mark(clip: StringName, cells: Rect2i) -> void:
+	var middle := (Vector2(cells.position) + Vector2(cells.size) / 2.0) * _side
+	marks.append([clip, middle.round() / ArtTexture.DENSITY])
+
+
+## Piso no tom da altura, com a junta de cada par de casas, e a sombra da
+## parede de cima.
+func _paint_floor(cell: Vector2i, rect: Rect2i, character: String) -> void:
+	var above := _map.tile(cell + Vector2i.UP)
+	var top := Rect2i(rect.position, Vector2i(rect.size.x, 1))
+	if character == MapLegend.HOLE or character == MapLegend.ABYSS:
+		var is_abyss := character == MapLegend.ABYSS
+		_image.fill_rect(rect, ABYSS[1] if is_abyss else _depth)
+		if above != character:
+			top.size.y = 2
+			_image.fill_rect(top, ABYSS[0] if is_abyss else _tones[1])
+		elif _has_clouds and posmod(cell.x * 5 + cell.y * 7, 13) == 0:
+			_image.fill_rect(Rect2i(rect.position + Vector2i(1, 3), Vector2i(_side, 1)), CLOUD)
+			_image.fill_rect(Rect2i(rect.position + Vector2i(3, 2), Vector2i(_side / 2, 1)), CLOUD)
 		return
-	if character == MapLegend.ABYSS:
-		image.fill_rect(rect, ABYSS_COLOR)
-		return
-	var color := FLOOR_COLORS[map.height_level(cell)]
-	if posmod(cell.x + cell.y, 2) == 1:
-		color = Color(color.r * FLOOR_SHADE, color.g * FLOOR_SHADE, color.b * FLOOR_SHADE)
-	image.fill_rect(rect, color)
-	# Sombra da parede de cima.
-	if map.tile(cell + Vector2i.UP) == "#":
-		image.fill_rect(Rect2i(rect.position, Vector2i(rect.size.x, 1)), color.darkened(0.35))
+	var level := _map.height_level(cell)
+	if level > 0:
+		kinds[&"high"] = true
+	var tone := FLOOR_TONES[level]
+	_image.fill_rect(rect, _tones[tone])
+	var joint := _tones[tone].lerp(_tones[tone - 1], 0.5)
+	if cell.x % 2 == 0:
+		_image.fill_rect(Rect2i(rect.position, Vector2i(1, rect.size.y)), joint)
+	if cell.y % 2 == 0:
+		_image.fill_rect(top, joint)
+	if above == "#":
+		top.size.y = 2
+		_image.fill_rect(top, _tones[tone - 2])
 
 
-## Topo escuro e, onde a parede dá para a sala, a face clara embaixo.
-static func _paint_wall(image: Image, map: ChapterMap, cell: Vector2i, rect: Rect2i) -> void:
-	image.fill_rect(rect, WALL_COLOR)
-	var below := map.tile(cell + Vector2i.DOWN)
-	if below != "#" and below != " ":
+## Topo escuro, mais escuro longe da sala, e a face clara onde a parede dá para
+## ela.
+func _paint_wall(cell: Vector2i, rect: Rect2i) -> void:
+	var is_deep := true
+	for y: int in range(-1, 2):
+		for x: int in range(-1, 2):
+			is_deep = is_deep and not _map.is_inside(cell + Vector2i(x, y))
+	_image.fill_rect(rect, _tones[WALL + (1 if is_deep else 2)])
+	if _map.is_face(cell):
 		var face := maxi(rect.size.y / 2, 2)
-		var top := rect.end.y - face
-		image.fill_rect(Rect2i(rect.position.x, top, rect.size.x, face), WALL_FACE)
-		image.fill_rect(Rect2i(rect.position.x, rect.end.y - 1, rect.size.x, 1), WALL_DARK)
-	for step: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
-		if map.tile(cell + step) == " ":
+		var front := Rect2i(rect.position.x, rect.end.y - face, rect.size.x, face)
+		_image.fill_rect(front, _tones[WALL + 4])
+		front.size.y = 1
+		_image.fill_rect(front, _tones[WALL + 5])
+	for step: Vector2i in ChapterMap.STEPS:
+		if _map.tile(cell + step) == " ":
 			var edge := Rect2i(rect.position, Vector2i.ONE)
 			edge.size = Vector2i(1, rect.size.y) if step.x else Vector2i(rect.size.x, 1)
 			if step.x > 0 or step.y > 0:
 				edge.position = rect.end - edge.size
-			image.fill_rect(edge, INK)
-
-
-## Tipo do bloqueio ainda no lugar, ou -1 se a casa está livre.
-static func _block_at(chapter: Chapter, map: ChapterMap, cell: Vector2i) -> int:
-	var character := map.tile(cell)
-	if ChapterMap.is_slot(character) and not chapter.block_cleared(character, cell):
-		return map.block_type(character)
-	return -1
-
-
-## Bloqueio com borda escura e um filete claro em cima.
-static func paint_block(image: Image, rect: Rect2i, color: Color) -> void:
-	image.fill_rect(rect, color.darkened(0.45))
-	image.fill_rect(rect.grow(-1), color)
-	image.fill_rect(
-		Rect2i(rect.position + Vector2i.ONE, Vector2i(rect.size.x - 2, 1)), color.lightened(0.4)
-	)
-
-
-static func paint_chest(image: Image, rect: Rect2i, is_open: bool) -> void:
-	image.fill_rect(rect, INK)
-	var inner := rect.grow(-1)
-	image.fill_rect(inner, CHEST_OPEN_COLOR if is_open else CHEST_COLOR)
-	if not is_open:
-		image.fill_rect(Rect2i(inner.position, Vector2i(inner.size.x, 1)), CHEST_LIGHT)
-		var middle := inner.position + inner.size / 2
-		image.fill_rect(Rect2i(inner.position.x, middle.y, inner.size.x, 1), INK)
-
-
-## Caveira do chefe num quadrado de lado side: crânio, mandíbula e dois olhos.
-static func paint_skull(image: Image, corner: Vector2i, side: int) -> void:
-	var parts: Array[Rect2i] = [_share(corner, side, Rect2(0.16, 0.07, 0.68, 0.53))]
-	parts.append(_share(corner, side, Rect2(0.28, 0.58, 0.44, 0.30)))
-	for part: Rect2i in parts:
-		image.fill_rect(part.grow(1), INK)
-	for part: Rect2i in parts:
-		image.fill_rect(part, SKULL_COLOR)
-	for left: float in [0.27, 0.55]:
-		image.fill_rect(_share(corner, side, Rect2(left, 0.27, 0.18, 0.18)), INK)
-
-
-## Pedaço de um quadrado, com o lugar e o tamanho em fração do lado.
-static func _share(corner: Vector2i, side: int, part: Rect2) -> Rect2i:
-	var at := Vector2i((part.position * side).round())
-	var size := Vector2i((part.size * side).round())
-	return Rect2i(corner + at, size.max(Vector2i.ONE))
-
-
-## Amostra de um item da legenda, com side pixels de arte de lado.
-static func sample(kind: String, side: int) -> ArtTexture:
-	var image := Image.create_empty(side, side, false, Image.FORMAT_RGBA8)
-	var rect := Rect2i(0, 0, side, side)
-	var blocks := {
-		"locked": ChapterMap.Block.LOCKED,
-		"boss_door": ChapterMap.Block.BOSS_DOOR,
-		"cracked": ChapterMap.Block.CRACKED,
-		"ice": ChapterMap.Block.ICE,
-		"thick_ice": ChapterMap.Block.THICK_ICE,
-		"ledge": ChapterMap.Block.LEDGE,
-		"gate": ChapterMap.Block.GATE,
-	}
-	match kind:
-		"chest", "open_chest":
-			paint_chest(image, rect, kind == "open_chest")
-		"skull":
-			paint_skull(image, Vector2i.ZERO, side)
-		"player":
-			image.fill_rect(rect, INK)
-			image.fill_rect(rect.grow(-1), Color.WHITE)
-		"high":
-			image.fill_rect(rect, INK)
-			image.fill_rect(rect.grow(-1), FLOOR_COLORS[1])
-		_:
-			paint_block(image, rect, BLOCK_COLORS[blocks[kind]])
-	return ArtTexture.from_image(image, Vector2i(side, side) * 2 / 3)
+			_image.fill_rect(edge, INK)

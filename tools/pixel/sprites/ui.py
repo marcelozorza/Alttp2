@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import fx, interface, sdf
+from .. import fx, interface, map_marks, paper, sdf
 from ..models import icons
 from ..sheet import Sheet, Still
 
@@ -18,6 +18,8 @@ ICONS = {
     "ears": icons.ears,
     "leash": icons.leash,
     "fusion": icons.fusion,
+    "chest": icons.chest,
+    "clock": icons.clock,
 }
 
 
@@ -34,7 +36,8 @@ def _flame(cell, scale):
 
 
 def _icons(name, cell, scale):
-    """Os ícones num tamanho: o grande, do menu e do baú, e o dos botões."""
+    """Os ícones num tamanho: o grande, do menu e do baú, e o dos botões e dos
+    resultados."""
     sheet = Sheet(name, (cell, cell), (cell // 2 // 3 * 3, cell // 2 // 3 * 3), loose=True)
     for clip, model in ICONS.items():
         sheet.clip(clip, [partial(_icon, model, cell, scale)])
@@ -51,6 +54,7 @@ def items():
         "ui_focus": interface.focus,
         "ui_tab": interface.tab,
         "ui_bar": interface.bar,
+        "map_paper": paper.parchment,
     }
     for kind in ("normal", "hover", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
@@ -60,4 +64,8 @@ def items():
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
     for kind in ("ready", "empty", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
-    return [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), hearts, pads] + [Still(n, d) for n, d in frames.items()]
+    marks = Sheet("map_marks", map_marks.SIZE, (12, 12), loose=True)
+    for clip, draw in map_marks.draws().items():
+        marks.clip(clip, [draw])
+    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), hearts, pads, marks]
+    return sheets + [Still(name, draw) for name, draw in frames.items()]

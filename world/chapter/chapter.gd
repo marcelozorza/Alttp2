@@ -32,15 +32,12 @@ extends Node2D
 ## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
 ## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
 
+const GROUP := &"chapter"
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
 ## Segundos até a música da luta sumir quando o chefe é vencido ou o
 ## personagem sai da sala. Quem é jogado para fora e volta logo ainda a ouve.
 const BOSS_FADE_TIME := 1.2
-## Altura da barra do HUD no alto da tela. A sala aparece logo abaixo dela.
-const HUD_HEIGHT := 40.0
-## Metade da tela, em pixels.
-const HALF_SCREEN := Vector2(320.0, 180.0)
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const BONE_DROP_SCENE := preload("res://items/bone_drop.tscn")
 const CHEST_SCENE := preload("res://items/chest.tscn")
@@ -102,6 +99,8 @@ var elapsed_ticks := 0
 var finished := false
 var data: ChapterData
 var map: ChapterMap
+## Casa da porta de saída na parede, para a tela de mapa.
+var exit_cell := ChapterMap.NO_CELL
 
 ## Salas do capítulo e mecanismo das grades.
 var rooms: ChapterRooms
@@ -133,8 +132,13 @@ var _holes: HoleField
 @onready var _end_screen: EndScreen = $EndScreen
 
 
+## O capítulo da cena em curso, ou null fora dele.
+static func find(tree: SceneTree) -> Chapter:
+	return tree.get_first_node_in_group(GROUP) as Chapter
+
+
 func _ready() -> void:
-	add_to_group("chapter")
+	add_to_group(GROUP)
 	# Um teste pode entregar os dados antes de a cena entrar na árvore.
 	if not data:
 		data = ChapterData.load_number(RunSettings.chapter)
@@ -192,7 +196,9 @@ func _physics_process(_delta: float) -> void:
 	if room != rooms.current:
 		_enter_room(room)
 	else:
-		_camera.position = _camera_target(true)
+		_camera.position = CameraFollow.pushed(
+			_camera.position, _player.global_position, rooms.pixels(rooms.current)
+		)
 	mechanisms.tick(_player.global_position)
 
 
@@ -215,7 +221,7 @@ func _exit_tree() -> void:
 		Progress.record_dungeon(data.number, DungeonState.capture(self))
 
 
-## Nome do capítulo, para o HUD e para a tela de fim.
+## Nome do capítulo, para o HUD e para o mapa.
 func mode_text() -> String:
 	if data.number == ChapterData.TUTORIAL:
 		return "Dungeon de teste"
@@ -258,7 +264,7 @@ func theme_of(cell: Vector2i) -> DungeonTheme:
 ## Tema do chão num ponto do mundo, para a poeira e o entulho que saem dele.
 ## Fora de um capítulo, o de pedra.
 static func theme_under(near: Node, at: Vector2) -> DungeonTheme:
-	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
+	var chapter := find(near.get_tree())
 	return chapter.theme_of(ChapterMap.cell_of(at)) if chapter else DungeonTheme.stone()
 
 
@@ -352,6 +358,7 @@ func _add_exit_door() -> void:
 	door.position = Vector2(center_x - ExitDoor.SIZE.x / 2.0, cell.y * ChapterMap.TILE)
 	door.used.connect(_on_exit_door_used)
 	_obstacles.add_child(door)
+	exit_cell = cell
 
 
 func _on_exit_door_used() -> void:
@@ -360,7 +367,7 @@ func _on_exit_door_used() -> void:
 
 
 func _add_actor(character: String, cell: Vector2i) -> void:
-	var center := _cell_center(cell)
+	var center := ChapterMap.center_of(cell)
 	if MapLegend.ENEMIES.has(character):
 		_add_enemy(MapLegend.ENEMIES[character], cell)
 	elif MapLegend.BOSSES.has(character):
@@ -403,7 +410,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 func _add_boss(path: String, cell: Vector2i) -> void:
 	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
-	boss.position = _cell_center(cell) + Vector2(0.0, 12.0)
+	boss.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
 	boss.defeated.connect(_on_boss_defeated.bind(boss, room))
 	_objects.add_child(boss)
@@ -417,7 +424,7 @@ func _add_boss(path: String, cell: Vector2i) -> void:
 ## Os inimigos nascem desligados. Só a sala do personagem fica ligada.
 func _add_enemy(path: String, cell: Vector2i) -> Enemy:
 	var enemy := _scene(path).instantiate() as Enemy
-	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
+	enemy.position = ChapterMap.center_of(cell) + Vector2(0.0, 8.0)
 	enemy.respawn_time = 0.0
 	enemy.died.connect(_on_enemy_died)
 	_objects.add_child(enemy)
@@ -517,7 +524,7 @@ func _enter_room(room: Rect2i) -> void:
 	else:
 		var left_boss := rooms.boss_alive(previous) != null
 		Music.play(StringName(theme.name), BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
-	_camera.position = _camera_target()
+	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
 	_clear_floor_effects()
 	rooms.activate.call_deferred(previous, false)
 	rooms.activate.call_deferred(room, true)
@@ -582,32 +589,11 @@ func _finish() -> void:
 		Progress.record_practice()
 	elif Progress.active:
 		Progress.record_chapter(data.number, _player, _chests)
-	var opened := 0
-	for chest: Chest in _chests:
-		if chest.is_open:
-			opened += 1
-	var chests_text := "%d/%d" % [opened, _chests.size()]
+	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
+	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
 	if _keeps_progress() and Progress.all_done():
 		_end_screen.show_victory(
 			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed
 		)
 	else:
-		_end_screen.show_results(time_text(), mode_text(), chests_text)
-
-
-## Centro da câmera. Numa sala de uma tela, é o centro dela, deslocado para
-## cima pela barra do HUD. Numa sala maior, a câmera segue o personagem com
-## zona morta (CameraFollow), presa aos limites da sala, para nunca mostrar a
-## sala vizinha. Ao entrar na sala, a câmera parte centrada no personagem.
-func _camera_target(pushed := false) -> Vector2:
-	var pixels := rooms.pixels(rooms.current)
-	var low := pixels.position + Vector2(HALF_SCREEN.x, HALF_SCREEN.y - HUD_HEIGHT)
-	var high := pixels.end - HALF_SCREEN
-	var target := _player.global_position
-	if pushed:
-		return CameraFollow.pushed(_camera.position, target, low, high, HUD_HEIGHT)
-	return CameraFollow.centered(target, low, high)
-
-
-func _cell_center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+		_end_screen.show_results(time_text(), chests_text)

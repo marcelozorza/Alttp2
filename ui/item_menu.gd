@@ -20,16 +20,20 @@ extends CanvasLayer
 ## faz o som de batida. Trocar o item do botão no meio do voo derrubava o
 ## Giorgino no buraco ao fechar o menu.
 
-const SCREEN := Vector2(640.0, 360.0)
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
-const FOCUS := Color("f7c53a")
-const TEXT := Color("f4f1ea")
-const DIM := Color("8290ac")
 const CELL := 52.0
 const GAP := 8.0
-const PANEL_SIZE := Vector2(376.0, 262.0)
-## Altura de cada linha de combinação, somada ao painel.
+const PANEL_SIZE := Vector2(376.0, 248.0)
+## O que cada parte dista do alto do painel: a grade, a base do nome do item,
+## o meio dos botões e a base da primeira combinação.
+const GRID_TOP := 50.0
+const NAME_BASE := 184.0
+const SLOTS_MIDDLE := 218.0
+const COMBO_BASE := 256.0
+## Altura de cada linha de combinação, somada ao painel, e a folga embaixo da
+## última.
 const COMBO_LINE := 16.0
+const COMBO_GAP := 10.0
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
@@ -49,7 +53,6 @@ func _ready() -> void:
 	layer = 12
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	add_to_group("item_menu")
 	var fill := ColorRect.new()
 	fill.color = SHADE
 	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -65,11 +68,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		if event.is_action_pressed(&"item_menu"):
-			if _can_open():
-				open()
-				get_viewport().set_input_as_handled()
-			elif _player() != null and _busy(_player()) and not get_tree().paused:
-				Sfx.play(&"bump")
+			_try_open()
 		return
 	if event.is_action_pressed(&"item_menu") or event.is_action_pressed(&"pause"):
 		close()
@@ -90,8 +89,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Abre o menu, ou nega com um som no meio de um item que dura.
+func _try_open() -> void:
+	var player := Player.find(get_tree())
+	if player == null or get_tree().paused:
+		return
+	if _busy(player):
+		Sfx.play(&"bump")
+	elif not player.is_dead():
+		open()
+		get_viewport().set_input_as_handled()
+
+
 func open() -> void:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if player:
 		Fusion.forget_pending(player)
 		Loadout.mark_seen(player.has_tool)
@@ -109,11 +120,6 @@ func close() -> void:
 	Sfx.play(&"menu_confirm")
 
 
-func _can_open() -> bool:
-	var player := _player()
-	return player != null and not player.is_dead() and not _busy(player) and not get_tree().paused
-
-
 ## No meio de um item que dura: flutuando (orelhas, voo planado ou puxão da
 ## guia), no lança-chamas, soprando ou com a guia fora.
 func _busy(player: Player) -> bool:
@@ -123,10 +129,6 @@ func _busy(player: Player) -> bool:
 		or HandFan.holds(player)
 		or Fusion.holds(player)
 	)
-
-
-func _player() -> Player:
-	return get_tree().get_first_node_in_group("player") as Player
 
 
 ## Move o cursor pela grade, dando a volta nas bordas.
@@ -154,7 +156,7 @@ func _assign(action: StringName) -> void:
 
 ## O item se o Giorgino o tem, ou NONE.
 func _owned(id: int) -> int:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if id == Item.Id.NONE or player == null or not player.has_tool(id):
 		return Item.Id.NONE
 	return id
@@ -167,7 +169,7 @@ func _short(id: int) -> String:
 
 ## Item desenhado: a melhoria, se o Giorgino a tem, com o selo x2.
 func _shown(id: int) -> int:
-	var player := _player()
+	var player := Player.find(get_tree())
 	if player == null:
 		return id
 	for upgrade: int in Item.UPGRADES:
@@ -180,13 +182,13 @@ func _draw_menu() -> void:
 	var lines := _combo_lines()
 	var panel := PANEL_SIZE + Vector2(0.0, COMBO_LINE * lines.size())
 	if not lines.is_empty():
-		panel.y += 6.0
-	var origin := ArtTexture.snap((SCREEN - panel) / 2.0)
+		panel.y += COMBO_GAP
+	var origin := ArtTexture.snap((Stage.SCREEN - panel) / 2.0)
 	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
-	_text("Itens", origin + Vector2(0.0, 34.0), Fonts.BIG, Fonts.BIG_SIZE, TEXT)
+	_text("Itens", origin + Vector2(0.0, 34.0), Fonts.BIG, Fonts.BIG_SIZE, MenuKit.TEXT)
 	var columns := Loadout.GRID_COLUMNS
 	var grid_width := columns * CELL + (columns - 1) * GAP
-	var grid_origin := origin + Vector2((PANEL_SIZE.x - grid_width) / 2.0, 50.0)
+	var grid_origin := origin + Vector2((PANEL_SIZE.x - grid_width) / 2.0, GRID_TOP)
 	for i: int in Loadout.GRID.size():
 		var cell := Rect2(
 			grid_origin + Vector2(i % columns, floori(float(i) / columns)) * (CELL + GAP),
@@ -194,18 +196,24 @@ func _draw_menu() -> void:
 		)
 		_draw_cell(cell, _owned(Loadout.GRID[i]), i == _cursor)
 	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
-	_text(label, origin + Vector2(0.0, 196.0), Fonts.SMALL, Fonts.SMALL_SIZE, TEXT)
-	_draw_slots(origin + Vector2(0.0, 236.0))
+	_text(label, origin + Vector2(0.0, NAME_BASE), Fonts.SMALL, Fonts.SMALL_SIZE, MenuKit.TEXT)
+	_draw_slots(origin + Vector2(0.0, SLOTS_MIDDLE))
 	for i: int in lines.size():
 		var line: Array = lines[i]
-		var at := origin + Vector2(0.0, 274.0 + COMBO_LINE * i)
-		_text(line[0], at, Fonts.SMALL, Fonts.SMALL_SIZE, FOCUS if line[1] else DIM)
+		var at := origin + Vector2(0.0, COMBO_BASE + COMBO_LINE * i)
+		_text(
+			line[0],
+			at,
+			Fonts.SMALL,
+			Fonts.SMALL_SIZE,
+			MenuKit.FOCUS if line[1] else MenuKit.DISABLED
+		)
 
 
 ## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
 ## nos botões]. Vazio sem a coleira.
 func _combo_lines() -> Array[Array]:
-	var player := _player()
+	var player := Player.find(get_tree())
 	var lines: Array[Array] = []
 	if player == null:
 		return lines
@@ -235,7 +243,13 @@ func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
 		if not action.is_empty():
 			var corner := cell.position + Vector2(cell.size.x - 14.0, 16.0)
 			_canvas.draw_string(
-				Fonts.SMALL, corner, Loadout.SLOT_NAMES[action], 0, -1, Fonts.SMALL_SIZE, FOCUS
+				Fonts.SMALL,
+				corner,
+				Loadout.SLOT_NAMES[action],
+				0,
+				-1,
+				Fonts.SMALL_SIZE,
+				MenuKit.FOCUS
 			)
 	if focused:
 		Frames.draw(_canvas, &"focus", cell.grow(2.0))
@@ -255,7 +269,7 @@ func _draw_slots(middle: Vector2) -> void:
 			0,
 			-1,
 			Fonts.SMALL_SIZE,
-			TEXT
+			MenuKit.TEXT
 		)
 		var id := _owned(Loadout.item_for(action))
 		if id == Item.Id.NONE:

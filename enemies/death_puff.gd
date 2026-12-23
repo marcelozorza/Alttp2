@@ -32,10 +32,7 @@ static func spawn(art: CreatureArt) -> void:
 	puff._area = art.painted_area()
 	puff._body.position = Vector2(0.0, -art.lift)
 	art.copy_to(puff._body)
-	var layer := art.get_tree().get_first_node_in_group("floor_effects") as Node2D
-	if layer == null:
-		layer = art.get_parent().get_parent() as Node2D
-	layer.add_child(puff)
+	FloorEffects.of(art.get_parent()).add_child(puff)
 	puff.global_position = art.global_position
 
 
