@@ -495,9 +495,9 @@ func _enter_room(room: Rect2i) -> void:
 	var previous := rooms.current
 	rooms.current = room
 	rooms.visited[room] = true
+	_lighting.room = rooms.pixels(room)
 	mechanisms.room_entered(room)
 	var look := _map_view.theme_at(room.position)
-	_lighting.room = rooms.pixels(room)
 	_lighting.ambient = look.ambient
 	_lighting.clouds = look.clouds
 	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
