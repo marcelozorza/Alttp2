@@ -76,6 +76,9 @@ const PLACES := {
 const GLOWING: Array[StringName] = [&"ember", &"firefly"]
 ## O que só passa sobre o vão, para não parecer um golpe de vento no caminho.
 const OVER_PIT: Array[StringName] = [&"breeze"]
+## O que voa baixo faz sombra no chão: a largura dela e a altura do voo.
+const LOW := {&"butterfly_gold": 7.0, &"butterfly_blue": 7.0, &"butterfly_white": 7.0}
+const LOW_HEIGHT := 13.0
 ## Folga do campo em volta da tela, em pixels do mundo.
 const MARGIN := 40.0
 ## Ticks de um balanço inteiro e o quanto ele se alonga por pixel de balanço,
@@ -194,8 +197,11 @@ func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, sha
 		var lean := Vector2.ZERO
 		if not map_view:
 			lean = ((SPREAD * i).posmod(1.0) - Vector2.ONE / 2.0) * BLEND
-		if _shows(name, clip, at + lean):
-			SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
+		if not _shows(name, clip, at + lean):
+			continue
+		if LOW.has(clip):
+			GroundShadow.draw(canvas, ArtTexture.pixel(at + Vector2(0.0, LOW_HEIGHT)), LOW[clip])
+		SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
 
 
 func _shows(name: String, clip: StringName, at: Vector2) -> bool:
