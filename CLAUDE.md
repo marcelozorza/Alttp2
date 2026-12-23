@@ -18,4 +18,4 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Rode `python3 tools/check_chapter.py <arquivo de dados>` em todo capítulo alterado. Nenhuma linha `ERRO` pode aparecer.
 - Os mecanismos de sala ficam em `mechanics/`. `tools/mechanics_test.gd` confere cada um na bancada `tools/bench/bench_data.gd`, que não faz parte do jogo, e roda dentro de `tools/run_smoke_test.sh`. Todo teste que joga herda de `tools/play_test.gd`, que abre a dungeon, põe o Giorgino numa casa e aperta os botões.
 - Rode `python3 tools/check_art.py` em todo desenho alterado (precisa de `tools/pixel/requirements.txt`). Nenhuma linha `ERRO` pode aparecer.
-- Com o Godot disponível, rode também `sh tools/run_smoke_test.sh godot`, que roda os 14 testes ao mesmo tempo, numa cópia do projeto. Nenhuma linha com `FALHOU` pode aparecer. Os valores do teste de fumaça têm de bater com `tools/smoke_expected.txt`.
+- Com o Godot disponível, rode também `sh tools/run_smoke_test.sh godot`, que roda todos os testes ao mesmo tempo, numa cópia do projeto. Nenhuma linha com `FALHOU` pode aparecer. Os valores do teste de fumaça têm de bater com `tools/smoke_expected.txt`.

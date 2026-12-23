@@ -175,7 +175,7 @@ Confere a geometria das salas e das portas, as regras de leitura visual (bloquei
 
 ## Verificação automática
 
-A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor de todas as dungeons, o conferidor da pixel art (`python3 tools/check_art.py`) e os 14 testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
+A cada push e a cada pull request, o GitHub roda as conferências do projeto (`.github/workflows/verificar.yml`): formatação e lint dos scripts com o gdtoolkit, o conferidor de todas as dungeons, o conferidor da pixel art (`python3 tools/check_art.py`) e os testes do jogo no Godot 4.7.2 sem tela. O resultado aparece na aba **Actions** do repositório e na marca ao lado de cada commit: verde passou, vermelho falhou, e a página da falha mostra qual conferência quebrou e a linha do erro.
 
 Para rodar os testes no seu computador, com o Godot no PATH ou com o caminho dele:
 
@@ -184,7 +184,7 @@ sh tools/run_smoke_test.sh
 sh tools/run_smoke_test.sh "C:/caminho/do/Godot_v4.7.2-stable_win64_console.exe"
 ```
 
-Ele importa o projeto, roda ao mesmo tempo o teste de fumaça, os de cada item, mecanismo e dungeon e o do jogo inteiro, em que um piloto automático joga do Novo jogo à vitória pelos botões. Falha se aparecer `SCRIPT ERROR`, erro do motor, se um teste não chegar ao fim ou se algum valor impresso pelo de fumaça for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
+Ele importa o projeto e roda ao mesmo tempo o teste de fumaça, os de cada item, mecanismo e dungeon, o do jogo inteiro, em que um piloto automático joga do Novo jogo à vitória pelos botões, e o do jogo ao acaso, que aperta botões sorteados em cada dungeon e nos menus. Falha se aparecer `SCRIPT ERROR`, erro do motor, se um teste não chegar ao fim ou se algum valor impresso pelo de fumaça for diferente do esperado em `tools/smoke_expected.txt`. Quando uma mudança de propósito altera um valor, confira a diferença e grave o arquivo de novo com `sh tools/run_smoke_test.sh godot gravar`.
 
 Para conferir o modo randomizado em lote, `godot --headless --path . res://tools/seed_batch.tscn -- 3000` gera 3000 sementes, confere se cada uma tem saída e resume onde os itens caem.
 
