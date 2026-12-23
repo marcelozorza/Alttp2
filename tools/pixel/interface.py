@@ -93,14 +93,13 @@ def panel():
     return image
 
 
-def well(kind="item"):
-    """Casa do menu de itens: afundada, com item, ou escura, sem nada."""
+def well():
+    """Casa afundada, onde se escreve ou se guarda algo."""
     x, y = grid(FRAME, FRAME)
     image = fx.blank(FRAME, FRAME)
     out = box(x, y, 23, 23, 5)
-    tone = 0.34 if kind == "item" else 0.17
-    layer(image, out, UI, tone, 2.0, -1.2)
-    layer(image, out - 2.2, UI, 0.22 if kind == "item" else 0.03, 2.4, -1.4, line=False)
+    layer(image, out, UI, 0.34, 2.0, -1.2)
+    layer(image, out - 2.2, UI, 0.22, 2.4, -1.4, line=False)
     return image
 
 
