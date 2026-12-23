@@ -162,7 +162,7 @@ def three_heads(spec):
     lozenge = (np.abs((np.abs(c.x) + 12) % 48 - 24) + np.abs(np.abs(c.y) - 122)) < 13
     c.fill(kept & mostly(lozenge) & (wheel == 0), tone_of(2), "teal")
     far = middle(np.minimum(radius, 200))
-    c.fill(kept & mostly(wheel > 0), tone_of(2), "leaf_dry")
+    c.fill(kept & mostly(wheel > 0), tone_of(3), "slate")
     c.fill(kept & (wheel > 0) & (far < 7), tone_of(1), "teal")
     c.fill(kept & (wheel > 0) & (far >= 7) & (far < 14), tone_of(4), "moss_floor")
     c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(1), "teal")
