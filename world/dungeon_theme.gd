@@ -100,6 +100,8 @@ var loose_emblems := false
 var shine := 0.0
 ## A água que pinga do teto e fica em poças no chão.
 var water := Water.NONE
+## O chão, para as pegadas (PawPrints).
+var soil := PawPrints.HARD
 ## Cor do ambiente longe das tochas, que multiplica o que está na tela. Perto
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.70, 0.71, 0.86)
@@ -144,6 +146,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/fish_rack.res"))
 			theme._stand(load("res://art/sled.res"))
 			theme.wall_detail_chance = 34
+			theme.soil = &"frost"
 			theme.ambient = Color(0.74, 0.81, 0.92)
 			theme.torch_light = ICE_LIGHT
 		"moss":
@@ -207,6 +210,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/ore_cart.res"))
 			theme.pairs = 1
 			theme.water = Water.CLEAR
+			theme.soil = &"mine"
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.ambient = Color(0.72, 0.68, 0.77)

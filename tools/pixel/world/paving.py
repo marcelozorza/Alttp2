@@ -46,6 +46,7 @@ def lay(t, spot, ramp, seed, low=3, missing=0.08, buried=0.3):
     _cracks(view, stone, labels, seed)
     _bury(view, before, stone, cover & (labels > 0))
     _growth(view, stone & ~cover, seed)
+    view.hard[stone & ~cover] = True
     away = ndimage.distance_transform_edt(~stone)
     around = (away > 5) & (away < 18)
     pebbles(view, around, max(3, around.sum() // 1500), seed + 14, ramp, low + 2)

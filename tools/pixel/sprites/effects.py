@@ -402,6 +402,93 @@ def _sweat(t):
     return fx.outline(out)
 
 
+# A pata marcada no chão, virada para cima, para a direita e para cima à direita. As
+# outras direções saem destas, espelhadas.
+PAW_UP = """
+..dd.dd..
+..dd.dd..
+dd.....dd
+dd.ddd.dd
+..ddddd..
+.ddddddd.
+.ddd.ddd.
+"""
+PAW_SIDE = """
+....dd...
+.dd.dd.dd
+dddd...dd
+.ddddd...
+dddd...dd
+.dd.dd.dd
+....dd...
+"""
+PAW_RISE = """
+....dd...
+.dd.dd...
+.dd....dd
+...ddd.dd
+..dddd...
+.ddddd.dd
+.dddd..dd
+..dd.....
+"""
+PAW_CELL = 18
+# A rampa de cada chão, o tom do fundo da pegada e o da beirada de baixo, que pega luz.
+SOILS = {
+    "dirt": ("dirt", 2, 5),
+    "snow": ("ice", 3, 5),
+    "ash": ("keep_floor", 1, 3),
+    "sand": ("tan", 2, 4),
+    "frost": ("ice_floor", 2, 4),
+    "mine": ("mine_floor", 1, 3),
+}
+# Quanto a água da pata molhada cobre o piso e quanto brilha na beirada, de 0 a 255.
+WET, GLOSS = 165, 110
+
+
+def _paws():
+    """A pata em oito direções, da direita para baixo e dando a volta."""
+    side, rise, up = (np.array([[c == "d" for c in row] for row in paw.split()]) for paw in (PAW_SIDE, PAW_RISE, PAW_UP))
+    dip = rise[::-1]
+    for paw in (side, dip, up[::-1], dip[:, ::-1], side[:, ::-1], rise[:, ::-1], up, rise):
+        mask = np.zeros((PAW_CELL, PAW_CELL), bool)
+        top, left = ((PAW_CELL - length) // 2 for length in paw.shape)
+        mask[top : top + paw.shape[0], left : left + paw.shape[1]] = paw
+        yield mask
+
+
+def _rim(paw):
+    """A beirada de baixo da marca, onde não há outra parte dela logo depois."""
+    return sdf.move(paw, 1) & ~paw & ~sdf.move(paw, -1)
+
+
+def _dent(paw, ramp, deep, lit):
+    """A marca funda num chão fofo: a parede de cima na sombra e a beirada de baixo na
+    luz."""
+    out = fx.blank(PAW_CELL, PAW_CELL)
+    tones = palette.ramp(ramp)
+    out[_rim(paw)] = (*tones[lit], 255)
+    out[paw] = (*tones[deep], 255)
+    out[paw & ~sdf.move(paw, 1)] = (*tones[deep - 1], 255)
+    return out
+
+
+def _damp(paw):
+    """A marca da pata molhada num piso duro."""
+    out = fx.blank(PAW_CELL, PAW_CELL)
+    out[_rim(paw)] = (*palette.ramp("water")[5], GLOSS)
+    out[paw] = (*palette.ramp("water")[0], WET)
+    return out
+
+
+def _paw_print():
+    """Uma sequência para cada chão, com um quadro para cada direção."""
+    sheet = Sheet("paw_print", (PAW_CELL, PAW_CELL))
+    for soil, tones in SOILS.items():
+        sheet.clip(soil, [lambda p=paw, t=tones: _dent(p, *t) for paw in _paws()], 1)
+    return sheet.clip("wet", [lambda p=paw: _damp(p) for paw in _paws()], 1)
+
+
 def items():
     return [
         Still("light", _light),
@@ -426,4 +513,5 @@ def items():
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
         Sheet("sweat", (48, 24), loose=True).run("drip", _sweat, 6, 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
+        _paw_print(),
     ]
