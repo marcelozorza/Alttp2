@@ -40,15 +40,13 @@ const RAGE_BEAT := 0.12
 var _exposed_damage := 0
 var _stagger_until_tick := -1
 var _last_blade_tick := 0
-## Lâminas que ele chamou. As que já bateram no chão saem da lista sozinhas.
-var _blades: Array[Node] = []
 
 
 func reset() -> void:
 	super()
 	if _defeated:
 		return
-	_clear_blades()
+	FallingHazard.clear(get_tree())
 	_exposed_damage = 0
 	_stagger_until_tick = -1
 	tall_waves = false
@@ -74,13 +72,10 @@ func is_enraged() -> bool:
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD or _defeated:
 		return
-	if _shell:
-		if kind == Hit.Kind.HEAVY_BLAST:
-			_break_armor()
-		else:
-			_refuse()
+	if _shell and kind == Hit.Kind.HEAVY_BLAST:
+		_break_armor()
 		return
-	if kind != Hit.Kind.SWORD:
+	if _shell or kind != Hit.Kind.SWORD:
 		_refuse()
 		return
 	var damage := mini(amount, exposed_damage_cap - _exposed_damage)
@@ -109,19 +104,11 @@ func _physics_process(delta: float) -> void:
 			_drop_blade()
 
 
-func _refuse() -> void:
-	_immune_tick = Clock.tick
-	Sfx.play(&"immune")
-
-
 func _break_armor() -> void:
-	_shell = false
-	_shell_break_tick = Clock.tick
-	_hit_tick = Clock.tick
+	_break_shell(&"armor_break")
 	_exposed_damage = 0
 	_stagger_until_tick = Clock.tick + GameMath.ticks(stagger_time)
-	_clear_blades()
-	Sfx.play(&"armor_break")
+	FallingHazard.clear(get_tree())
 	_enter(State.CHARGE_RECOVER)
 
 
@@ -139,26 +126,19 @@ func _drop_blade() -> void:
 	var player := Player.find(get_tree())
 	if player:
 		var at := player.global_position
-		_blades.append(
-			FallingHazard.drop(self, at, BLADE, BLADE_TICKS, BLADE_RADIUS, blade_damage, false)
-		)
+		FallingHazard.drop(self, at, BLADE, BLADE_TICKS, BLADE_RADIUS, blade_damage, false)
 
 
 func _die() -> void:
-	_clear_blades()
+	FallingHazard.clear(get_tree())
 	super()
 
 
-func _clear_blades() -> void:
-	for blade: Variant in _blades:
-		if is_instance_valid(blade):
-			(blade as Node).queue_free()
-	_blades.clear()
-
-
 ## Enfurecido, um brilho vermelho vai e volta sobre a armadura.
-func _show(clip: StringName, look: Vector2, elapsed: int, color: Color, blink: bool) -> void:
+func _show(
+	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+) -> void:
 	if is_enraged() and color.a == 0.0:
 		color = RAGE_FLASH
 		color.a *= 0.6 + 0.4 * sin(Clock.tick * RAGE_BEAT)
-	super(clip, look, elapsed, color, blink)
+	super(clip, look, elapsed, color, warning)

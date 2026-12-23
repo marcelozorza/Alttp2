@@ -80,8 +80,6 @@ var _wall_side := Vector2.UP
 var _yank_from := Vector2.ZERO
 var _yank_to := Vector2.ZERO
 var _last_rock_tick := 0
-## Pedras que ela derrubou. As que já bateram no chão saem da lista sozinhas.
-var _rocks: Array[Node] = []
 var _spot_index := 0
 var _hook: Stake
 var _furrow_spot := Vector2.INF
@@ -102,7 +100,7 @@ func reset() -> void:
 	super()
 	if _defeated:
 		return
-	_clear_rocks()
+	FallingHazard.clear(get_tree())
 	_eruptions = 0
 	_spot_index = 0
 	_set_phase(Phase.DORMANT)
@@ -125,8 +123,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _phase == Phase.DEAD or _defeated:
 		return
 	if _phase != Phase.DIZZY or kind != Hit.Kind.SWORD:
-		_immune_tick = Clock.tick
-		Sfx.play(&"immune")
+		_refuse()
 		return
 	var damage := mini(amount * sword_factor, stun_damage_cap - _stun_damage)
 	_stun_damage += damage
@@ -193,7 +190,7 @@ func _tunnel(elapsed: int) -> void:
 		_go_to_wall()
 		return
 	var target := global_position + _to_player()
-	var step := tunnel_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
+	var step := tunnel_speed * SPEED_SCALE / Engine.physics_ticks_per_second
 	global_position = _clamp_floor(global_position.move_toward(target, step))
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
@@ -275,7 +272,7 @@ func _hooked_leash() -> bool:
 func _start_yank(player: Player) -> void:
 	Sfx.play(&"sword_hit")
 	_set_hook(false)
-	_clear_rocks()
+	FallingHazard.clear(get_tree())
 	_yank_from = global_position
 	_yank_to = arena.get_center() + Vector2(0.0, 24.0)
 	if _yank_to.distance_to(player.global_position) < 64.0:
@@ -300,21 +297,12 @@ func _drop_rock() -> void:
 	var player := Player.find(get_tree())
 	if player:
 		var at := player.global_position
-		_rocks.append(
-			FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
-		)
+		FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
 
 
 func _die() -> void:
-	_clear_rocks()
+	FallingHazard.clear(get_tree())
 	super()
-
-
-func _clear_rocks() -> void:
-	for rock: Variant in _rocks:
-		if is_instance_valid(rock):
-			(rock as Node).queue_free()
-	_rocks.clear()
 
 
 ## Pontos de agarrar: no meio de cada parede, acima do fosso. Cada um com a
@@ -337,10 +325,6 @@ func _wall_spots() -> Array:
 func _clamp_floor(point: Vector2) -> Vector2:
 	var inner := arena.grow(-float(ChapterMap.TILE) * 1.5)
 	return point.clamp(inner.position, inner.end)
-
-
-func _set_solid(solid: bool) -> void:
-	_base.set_deferred("disabled", not solid)
 
 
 func _set_hook(active: bool) -> void:
@@ -381,12 +365,11 @@ func _update_visuals() -> void:
 			clip = &"cling"
 		Phase.DIZZY:
 			clip = &"dizzy"
-	var warning := _phase == Phase.WARN and posmod(elapsed, 8) < 4
-	_art.dizzy = _phase == Phase.DIZZY
-	_art.bar_shown = _sheet_now() == core_sheet
+	art.dizzy = _phase == Phase.DIZZY
+	art.bar_shown = _sheet_now() == core_sheet
 	# Da parede, ela some para dentro da poeira.
-	_art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
-	_show(clip, look, elapsed, Hit.NO_FLASH, warning)
+	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
+	_show(clip, look, elapsed, Hit.NO_FLASH, _phase == Phase.WARN)
 
 
 ## A guia esticada durante o puxão, da mão do Giorgino até o capacete.

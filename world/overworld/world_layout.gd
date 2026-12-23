@@ -19,7 +19,11 @@ class_name WorldLayout
 ##
 ## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o
 ## meio do bando, em pixels do mundo, e quantos são.
+##
+## SUN é para onde vai a sombra de cada pixel de altura. As do chão já estão
+## pintadas nele, e a de quem anda sai de world/lighting/cast_shadows.gd.
 
+const SUN := Vector2(0.6, 0.45)
 const MAP := [
 	"########################################",
 	"########################################",

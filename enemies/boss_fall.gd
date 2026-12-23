@@ -46,7 +46,7 @@ static func spawn(art: CreatureArt) -> void:
 
 func _ready() -> void:
 	_born_tick = Clock.tick
-	_body.material = CreatureArt.FLASH_MATERIAL
+	_body.material = Lighting.BODY
 	add_child(_body)
 	# Os estouros ficam por cima de tudo que está de pé na sala.
 	_front.z_as_relative = false

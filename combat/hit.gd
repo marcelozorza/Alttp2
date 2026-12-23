@@ -13,7 +13,7 @@ class_name Hit
 
 enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST }
 
-## Clarões sobre o desenho do personagem (util/flash.gdshader), iguais para
+## Clarões sobre o desenho do personagem (world/lighting/body.gdshader), iguais para
 ## todos. A transparência é a força: 0 deixa o desenho como é, 1 troca todas
 ## as cores dele pelos tons do clarão.
 const NO_FLASH := Color(1.0, 1.0, 1.0, 0.0)

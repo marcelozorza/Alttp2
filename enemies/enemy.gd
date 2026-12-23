@@ -1,5 +1,5 @@
 class_name Enemy
-extends MomentumBody
+extends Creature
 ## Inimigo com um padrão de ataque legível.
 ##
 ## Encostar no inimigo não causa dano. Ele só machuca durante o bote. O ciclo
@@ -19,22 +19,12 @@ extends MomentumBody
 ## A massa decide o resto pela física. O ugly arremessa o personagem no bote e
 ## quase não se move com a espada. O minion voa longe com a espada e empurra
 ## pouco.
-##
-## Cada tipo de golpe tem um multiplicador de dano, que é a parte de pedra,
-## papel e tesoura do combate. Multiplicador zero torna o inimigo imune: o
-## golpe só o empurra, e ele pisca em cinza. A chama forte tem o próprio
-## multiplicador, para que o gelo grosso ceda só a ela.
 
 ## Emitido ao morrer, com o próprio inimigo, para o capítulo contar as mortes.
 signal died(enemy: Enemy)
 
 enum State { IDLE, APPROACH, WINDUP, LUNGE, RECOVER, THROW_WINDUP, THROW_RECOVER, STAGGER, DEAD }
 
-## Escala de velocidade de todos os inimigos e chefes: andar, bote, investida,
-## voo, túnel e a onda da pancada (pedido de Marcelo em 2026-12-05, 20% mais
-## lentos). Aplicada onde a velocidade vira movimento, para valer também com os
-## valores das cenas.
-const SPEED_SCALE := 0.8
 ## Velocidade angular do vaivém, em radianos por tick.
 const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
@@ -42,23 +32,12 @@ const WEAVE_RATE := 0.2
 const ROOT_PULL := 16.0
 
 @export_group("Vida")
-## Pontos de vida.
-@export_range(1, 50, 1) var max_health := 3
 ## Segundos atordoado e sem controle ao ser atingido. Zero significa que o
 ## golpe não interrompe o que ele estiver fazendo.
 @export_range(0.0, 2.0, 0.05) var stagger_time := 0.3
 ## Segundos até reaparecer no ponto inicial depois de derrotado. Zero desliga.
 ## No capítulo, os inimigos só voltam quando o personagem entra de novo na sala.
 @export_range(0.0, 10.0, 0.1) var respawn_time := 3.0
-## Multiplicador do dano da espada.
-@export_range(0, 10, 1) var sword_factor := 1
-## Multiplicador do dano do fogo.
-@export_range(0, 10, 1) var fire_factor := 1
-## Multiplicador do dano da chama forte. Em geral o dobro do fogo comum. Um
-## inimigo de gelo grosso tem fogo comum zero e chama forte maior que zero.
-@export_range(0, 20, 1) var strong_fire_factor := 2
-## Multiplicador do dano da explosão.
-@export_range(0, 10, 1) var blast_factor := 1
 
 @export_group("Comportamento")
 ## Distância, em pixels, a partir da qual percebe o personagem.
@@ -106,7 +85,6 @@ const ROOT_PULL := 16.0
 ## inicial, por exemplo quando o personagem entra na sala.
 @export_range(0.0, 10.0, 0.1) var first_throw_delay := 1.0
 
-var health := 0
 ## Morreu caindo num buraco, e não deixa ossinho.
 var fell_in_hole := false
 
@@ -116,16 +94,9 @@ var _approach_direction := Vector2.ZERO
 var _lunge_direction := Vector2.ZERO
 var _look_direction := Vector2.DOWN
 var _lunge_landed := false
-var _hit_tick := -1000
-var _immune_tick := -1000
 ## Tick até o qual o atordoamento do osso bumerangue segura o inimigo parado.
 var _stun_until_tick := -1000
 var _next_throw_tick := 0
-var _hurt_shape := RectangleShape2D.new()
-
-@onready var _home := global_position
-@onready var _base: CollisionShape2D = $Base
-@onready var _art: CreatureArt = $Art
 
 
 func _ready() -> void:
@@ -136,17 +107,9 @@ func _ready() -> void:
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
 
 
-## Recebe um golpe. O empurrão vem separado, pela física.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
-	if _state == State.DEAD:
+	if _state == State.DEAD or not _lose_health(amount, kind):
 		return
-	var factor := _factor(kind)
-	if factor == 0:
-		_immune_tick = Clock.tick
-		Sfx.play(&"immune")
-		return
-	health -= amount * factor
-	_hit_tick = Clock.tick
 	if health <= 0:
 		Sfx.play(&"enemy_die")
 		_die()
@@ -176,20 +139,16 @@ func is_stunned() -> bool:
 ## Volta ao ponto inicial, com a vida cheia e parado.
 func reset() -> void:
 	fell_in_hole = false
-	health = max_health
-	_art.life = 1.0
-	_art.settle()
-	global_position = _home
-	velocity = Vector2.ZERO
+	_restore()
 	visible = true
-	_base.set_deferred("disabled", false)
+	_set_solid(true)
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
 	_enter(State.IDLE)
 
 
 ## Chega numa nuvem, na leva de uma arena. É só desenho.
 func appear() -> void:
-	DeathPuff.cloud(self, _art.painted_area(), false)
+	DeathPuff.cloud(self, art.painted_area(), false)
 
 
 ## Cai num buraco (world/hole_field.gd): morre na hora, e fell_in_hole diz
@@ -211,9 +170,7 @@ func is_dead() -> bool:
 ## Nos dois casos ele volta ao ponto inicial. Desligado, ele não bloqueia nada.
 func set_active(active: bool) -> void:
 	reset()
-	visible = active
-	process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
-	_base.set_deferred("disabled", not active)
+	_set_running(active)
 
 
 func _physics_process(delta: float) -> void:
@@ -252,8 +209,7 @@ func _update_state() -> void:
 			if not in_sight:
 				_enter(State.IDLE)
 			elif to_player.length() <= attack_range and not contact_damage:
-				_lunge_direction = GameMath.snap_8(to_player)
-				_look_direction = _lunge_direction
+				_lunge_direction = _approach_direction
 				_enter(State.WINDUP)
 			elif _can_throw(to_player.length()):
 				_enter(State.THROW_WINDUP)
@@ -334,7 +290,7 @@ func _throw(target: Vector2) -> void:
 	Sfx.play(&"grenade_throw")
 	var grenade := grenade_scene.instantiate() as Grenade
 	FloorEffects.of(self).add_child(grenade)
-	grenade.launch(global_position, _art.top_height() - _art.position.y, target)
+	grenade.launch(global_position, art.top_height() - art.position.y, target)
 
 
 ## Troca de estado. A preparação do bote e da granada e o bote têm som, para
@@ -355,38 +311,31 @@ func _die() -> void:
 	velocity = Vector2.ZERO
 	# O inimigo some na hora, e a nuvem ou a queda fica no lugar dele.
 	if fell_in_hole:
-		_art.fall()
+		art.fall()
 	else:
-		DeathPuff.spawn(_art)
+		DeathPuff.spawn(art)
 	visible = false
-	_base.set_deferred("disabled", true)
+	_set_solid(false)
 	died.emit(self)
 
 
-func _factor(kind: Hit.Kind) -> int:
-	return Hit.factor(kind, sword_factor, fire_factor, strong_fire_factor, blast_factor)
-
-
-## Escolhe a sequência pelo estado e o clarão pelo aviso ou pelo golpe: amarelo
-## piscando na preparação, mais escuro parado depois de atacar, vermelho ao ser
-## atingido, cinza quando o golpe não o afeta e azulado preso pelo osso.
+## Escolhe a sequência e o clarão de cada estado: amarelo piscando na
+## preparação, mais escuro parado depois de atacar e azulado preso pelo osso.
 func _update_visuals() -> void:
 	if _state == State.DEAD:
 		return
 	var elapsed := Clock.tick - _state_tick
 	var clip := &"idle"
 	var color := Hit.NO_FLASH
-	_art.shake = Vector2.ZERO
 	match _state:
 		State.APPROACH:
 			if velocity.length() > 2.0:
 				clip = &"walk"
 				elapsed = Clock.tick
-		State.WINDUP, State.THROW_WINDUP:
-			clip = &"windup" if _state == State.WINDUP else &"throw_windup"
-			if posmod(elapsed, 8) < 4:
-				color = Hit.WINDUP_FLASH
-				_art.shake.x = 1.4
+		State.WINDUP:
+			clip = &"windup"
+		State.THROW_WINDUP:
+			clip = &"throw_windup"
 		State.LUNGE:
 			clip = &"lunge"
 		State.RECOVER:
@@ -396,14 +345,9 @@ func _update_visuals() -> void:
 			clip = &"throw"
 		State.STAGGER:
 			clip = &"hit"
-	if Clock.tick - _hit_tick < Hit.FLASH_TICKS:
-		color = Hit.HURT_FLASH
-	elif Clock.tick - _immune_tick < Hit.FLASH_TICKS:
-		color = Hit.IMMUNE_FLASH
-	elif is_stunned():
-		color = Hit.STUN_FLASH
-	_art.dizzy = is_stunned()
-	_art.lift = _hover_height()
-	_art.life = float(health) / max_health
-	_art.flash(color)
-	_art.play(clip, _look_direction, elapsed)
+			if is_stunned():
+				color = Hit.STUN_FLASH
+	var warning := _state == State.WINDUP or _state == State.THROW_WINDUP
+	art.dizzy = is_stunned()
+	art.lift = _hover_height()
+	_show(clip, _look_direction, elapsed, color, warning)

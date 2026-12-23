@@ -10,8 +10,6 @@ const ETERNAL_SHEET := preload("res://art/ice_eternal.res")
 const ETERNAL_MELT_TICKS := 40
 ## Segundos de lança-chamas seguido para derreter.
 const SCORCH_TIME := 1.0
-## Clarão que o gelo ganha enquanto esquenta (util/flash.gdshader).
-const FLASH_MATERIAL := preload("res://util/flash.tres")
 
 var _scorch_ticks := 0
 var _last_scorch_tick := -1000
@@ -19,7 +17,7 @@ var _last_scorch_tick := -1000
 
 func _ready() -> void:
 	super()
-	material = FLASH_MATERIAL
+	material = Lighting.BODY
 
 
 ## Fogo do lança-chamas, uma vez por tick. Conta só o fogo seguido: uma

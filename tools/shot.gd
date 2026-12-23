@@ -161,7 +161,7 @@ func _subject(scene: Node, player: Player) -> Node2D:
 	var chosen: Node2D = player
 	var nearest := INF
 	for node: Node in scene.find_children("*", "CharacterBody2D", true, false):
-		if not (_args.has("so") and (node is Enemy or node is Boss)):
+		if not (_args.has("so") and node is Creature):
 			continue
 		var distance := (node as Node2D).global_position.distance_to(player.global_position)
 		if distance < nearest and node.scene_file_path.contains(_args["so"]):

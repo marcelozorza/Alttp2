@@ -36,7 +36,7 @@ static func drop(
 
 func _ready() -> void:
 	_born_tick = Clock.tick
-	_body.material = CreatureArt.FLASH_MATERIAL
+	_body.material = Lighting.BODY
 	add_child(_body)
 
 

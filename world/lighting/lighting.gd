@@ -18,6 +18,9 @@ const SCALE := 4.0
 const GLOW := preload("res://art/light.res")
 const CLOUDS := preload("res://art/clouds.res")
 const SHADER := preload("res://world/lighting/lighting.gdshader")
+## O material de todo personagem, que recebe no corpo a luz do lugar e o clarão dos
+## golpes.
+const BODY := preload("res://world/lighting/body.tres")
 ## Segundos para o ambiente e as luzes mudarem de uma sala para outra.
 const BLEND_TIME := 0.5
 ## Quanto a câmera anda até as luzes fixas perto da tela serem escolhidas de
@@ -33,6 +36,8 @@ const HEADROOM := 2.0
 const PLAYER_REACH := 120.0
 ## Cor da luz de tudo que queima.
 const FIRE := Color("#ff942a")
+## O que sobra da cor onde o sol não bate.
+const SUNLESS := Color(0.58, 0.60, 0.72)
 ## De uma luz fixa, que quase sempre está na parede, ao chão embaixo dela, em pixels
 ## do mundo.
 const WALL_DROP := 24.0
@@ -40,7 +45,8 @@ const WALL_DROP := 24.0
 ## Iluminação da cena em curso, ou null nas telas sem luz.
 static var current: Lighting
 
-## Sombra de nuvens, para as cenas a céu aberto. Zero desliga.
+## Sombra de nuvens, para as cenas a céu aberto, onde o sol também faz a sombra de
+## quem está de pé (CastShadows). Zero desliga.
 @export_range(0.0, 1.0, 0.01) var clouds := 0.0
 
 ## A sala em curso, em pixels do mundo: a luz das vizinhas não atravessa a
@@ -54,9 +60,10 @@ var ambient := Color.WHITE:
 		if not is_inside_tree():
 			_shown = value
 
-## As luzes que chegam à tela neste tick, para as sombras (CastShadows): o ponto do
-## chão embaixo de cada uma, o alcance e a força.
+## As luzes que chegam à tela neste tick, para as sombras e os corpos (CastShadows): o
+## ponto do chão embaixo de cada uma, o alcance e a força, e a cor.
 var lamps := PackedVector4Array()
+var tints := PackedColorArray()
 
 var _shown := Color.WHITE
 ## As luzes presas a um nó e os clarões, as fixas num ponto do mundo e, destas,
@@ -213,6 +220,7 @@ func _physics_process(delta: float) -> void:
 		if _loose[i].is_over():
 			_loose.remove_at(i)
 	lamps.clear()
+	tints.clear()
 	for sources: Array[Source] in [_loose, _near]:
 		for source: Source in sources:
 			_weigh(source, delta / BLEND_TIME)
@@ -227,11 +235,13 @@ func _weigh(source: Source, step: float) -> void:
 	var place := source.place()
 	if room.has_area():
 		source.presence = move_toward(source.presence, float(room.has_point(place)), step)
-	var reaches := _view.grow(source.radius).has_point(place)
+	var reaches := source.radius > 0.0 and _view.grow(source.radius).has_point(place)
 	source.power = source.strength() if reaches else 0.0
 	if source.power > 0.0:
 		var foot := source.foot()
-		lamps.append(Vector4(foot.x, foot.y, source.radius, source.power * source.color.v))
+		var bright := maxf(source.color.v, 0.01)
+		lamps.append(Vector4(foot.x, foot.y, source.radius, source.power * bright))
+		tints.append(source.color / bright)
 
 
 ## O mapa de luz esticado sobre a parte do mundo que a câmera vê.

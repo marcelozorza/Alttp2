@@ -55,7 +55,7 @@ func _ready() -> void:
 	# Por cima dos objetos da sala.
 	z_as_relative = false
 	z_index = 50
-	_body.material = CreatureArt.FLASH_MATERIAL
+	_body.material = Lighting.BODY
 	add_child(_body)
 	_body.set_instance_shader_parameter(&"flash", BODY_FLASH)
 

@@ -8,6 +8,7 @@
 [ext_resource type="PackedScene" path="res://ui/item_menu.tscn" id="6_item_menu"]
 [ext_resource type="Script" path="res://world/lighting/lighting.gd" id="7_lighting"]
 [ext_resource type="Script" path="res://world/air.gd" id="8_air"]
+[ext_resource type="Script" path="res://world/lighting/cast_shadows.gd" id="9_cast"]
 
 [node name="Overworld" type="Node2D"]
 script = ExtResource("1_script")
@@ -20,6 +21,9 @@ script = ExtResource("2_scenery")
 [node name="FloorEffects" type="Node2D" parent="." groups=["floor_effects"]]
 
 [node name="Plates" type="Node2D" parent="."]
+
+[node name="CastShadows" type="Node2D" parent="."]
+script = ExtResource("9_cast")
 
 [node name="Objects" type="Node2D" parent="."]
 y_sort_enabled = true

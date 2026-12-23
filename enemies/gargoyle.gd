@@ -87,8 +87,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
 	if _phase != Phase.PERCH:
-		_immune_tick = Clock.tick
-		Sfx.play(&"immune")
+		_refuse()
 		return
 	var before := health
 	_take_damage(amount, kind)
@@ -155,7 +154,7 @@ func _circle(delta: float) -> void:
 	var radius := Vector2(room.size.x * 0.32, room.size.y * 0.16)
 	var middle := _arena_center() + Vector2(0.0, CIRCLE_DROP)
 	var goal := middle + Vector2(cos(_angle), sin(_angle)) * radius
-	global_position = global_position.move_toward(goal, glide_speed * Enemy.SPEED_SCALE * delta)
+	global_position = global_position.move_toward(goal, glide_speed * SPEED_SCALE * delta)
 	_altitude = move_toward(_altitude, fly_altitude, fly_altitude * delta)
 
 
@@ -163,11 +162,10 @@ func _circle(delta: float) -> void:
 ## chegar, uma vez, e segue planando até uma plataforma.
 func _dive(delta: float) -> void:
 	var start_distance := maxf(global_position.distance_to(_target), 1.0)
-	global_position = global_position.move_toward(_target, dive_speed * Enemy.SPEED_SCALE * delta)
+	global_position = global_position.move_toward(_target, dive_speed * SPEED_SCALE * delta)
 	var left := global_position.distance_to(_target)
 	_altitude = minf(
-		_altitude,
-		fly_altitude * left / maxf(start_distance, dive_speed * Enemy.SPEED_SCALE * delta)
+		_altitude, fly_altitude * left / maxf(start_distance, dive_speed * SPEED_SCALE * delta)
 	)
 	if left > 0.5:
 		return
@@ -186,7 +184,7 @@ func _glide(delta: float) -> void:
 		_set_phase(Phase.TAKEOFF)
 		return
 	var goal := _perches[_perch_index]
-	global_position = global_position.move_toward(goal, glide_speed * Enemy.SPEED_SCALE * delta)
+	global_position = global_position.move_toward(goal, glide_speed * SPEED_SCALE * delta)
 	var distance := global_position.distance_to(goal)
 	_altitude = minf(fly_altitude * 0.5, distance * 0.3)
 	if distance > 0.5:
@@ -225,44 +223,42 @@ func _choose_perch() -> void:
 	_perch_index = posmod(current + 1, _perches.size())
 
 
-## Plataformas da sala: os grupos de casas firmes entre os buracos, lidos do
-## mapa do capítulo, da esquerda para a direita.
+## Guarda onde ela pousa em cada plataforma, a casa mais perto do meio, e de que
+## plataforma é cada casa.
 func _find_perches() -> void:
 	var chapter := Chapter.find(get_tree())
 	if not chapter:
 		return
-	var map := chapter.map
+	for cells: Array[Vector2i] in _islands(chapter.map):
+		var middle := _middle(cells)
+		var nearest := cells[0]
+		for cell: Vector2i in cells:
+			_perch_of_cell[cell] = _perches.size()
+			if Vector2(cell).distance_to(middle) < Vector2(nearest).distance_to(middle):
+				nearest = cell
+		_perches.append(ChapterMap.center_of(nearest) + Vector2(0.0, 12.0))
+
+
+## Plataformas da sala: os grupos de casas firmes entre os buracos, lidos do
+## mapa do capítulo, da esquerda para a direita.
+func _islands(map: ChapterMap) -> Array[Array]:
 	var room := _arena_rect()
 	var first := ChapterMap.cell_of(room.position)
 	var last := ChapterMap.cell_of(room.end - Vector2.ONE)
 	var place := Rect2i(first, last - first + Vector2i.ONE)
-	var seen := {}
-	var groups: Array = []
-	for cell: Vector2i in ChapterMap.cells_in(place):
-		if seen.has(cell) or not map.is_firm(cell):
+	var firm := func(cell: Vector2i) -> bool: return place.has_point(cell) and map.is_firm(cell)
+	var islands: Array[Array] = []
+	var found := {}
+	for start: Vector2i in ChapterMap.cells_in(place):
+		if found.has(start) or not map.is_firm(start):
 			continue
-		var cells: Array[Vector2i] = [cell]
-		seen[cell] = true
-		var index := 0
-		while index < cells.size():
-			for step: Vector2i in ChapterMap.STEPS:
-				var next: Vector2i = cells[index] + step
-				if place.has_point(next) and not seen.has(next) and map.is_firm(next):
-					seen[next] = true
-					cells.append(next)
-			index += 1
-		if cells.size() >= MIN_PERCH_CELLS:
-			groups.append(cells)
-	groups.sort_custom(func(a: Array, b: Array) -> bool: return _middle(a).x < _middle(b).x)
-	for cells: Array in groups:
-		var middle := _middle(cells)
-		var best: Vector2i = cells[0]
-		for cell: Vector2i in cells:
-			if Vector2(cell).distance_to(middle) < Vector2(best).distance_to(middle):
-				best = cell
-		for cell: Vector2i in cells:
-			_perch_of_cell[cell] = _perches.size()
-		_perches.append(ChapterMap.center_of(best) + Vector2(0.0, 12.0))
+		var island := ChapterMap.spread(start, firm)
+		for cell: Vector2i in island:
+			found[cell] = true
+		if island.size() >= MIN_PERCH_CELLS:
+			islands.append(island)
+	islands.sort_custom(func(a: Array, b: Array) -> bool: return _middle(a).x < _middle(b).x)
+	return islands
 
 
 static func _middle(cells: Array) -> Vector2:
@@ -286,8 +282,7 @@ func _arena_center() -> Vector2:
 func _set_phase(phase: Phase) -> void:
 	_phase = phase
 	_phase_tick = Clock.tick
-	var solid := phase == Phase.PERCH or phase == Phase.SLEEP
-	_base.set_deferred("disabled", not solid)
+	_set_solid(phase == Phase.PERCH or phase == Phase.SLEEP)
 
 
 ## A sequência de cada fase. Voando, olha para onde vai. No aviso, no
@@ -316,8 +311,8 @@ func _update_visuals() -> void:
 			look = _perches[_perch_index] - global_position if _perch_index >= 0 else look
 	if _phase == Phase.WINDUP:
 		_aim = _target - global_position
-	_art.lift = _altitude
-	_show(clip, look, elapsed, color, _phase == Phase.WINDUP and posmod(elapsed, 8) < 4)
+	art.lift = _altitude
+	_show(clip, look, elapsed, color, _phase == Phase.WINDUP)
 
 
 func _draw() -> void:

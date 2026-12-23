@@ -17,6 +17,7 @@ restitution = 0.3
 friction = 1800.0
 max_health = 28
 shell_regrow_time = 8.0
+stone_shell = true
 sword_factor = 1
 fire_factor = 0
 blast_factor = 6

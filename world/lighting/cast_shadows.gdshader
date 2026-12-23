@@ -5,9 +5,12 @@ render_mode blend_mul;
 //
 // O vértice soma o empurrão de todas as luzes e deita o quadro para o lado
 // contrário. Entre duas tochas iguais, os empurrões se anulam e a sombra some.
-// Perto de uma só, ela é forte e curta, e longe, comprida e fraca.
+// Perto de uma só, ela é forte e curta, e longe, comprida e fraca. A do sol tem
+// sempre o mesmo lado, o mesmo tamanho e a mesma força.
 
-const int MOST = 40;
+#include "res://world/lighting/lamps.gdshaderinc"
+#include "res://world/lighting/sun.gdshaderinc"
+
 // O que sobra da cor do chão na sombra mais forte. Puxa para o roxo, como a parte
 // escura das rampas da paleta.
 const vec3 SHADE = vec3(0.42, 0.36, 0.50);
@@ -19,11 +22,6 @@ const float LONG = 1.3;
 // Quanto o chão, visto de cima e de frente, encolhe a largura de quem se deita de
 // lado.
 const float DEPTH = 0.62;
-// A sombra vai além do clarão que se vê, e perde força como ele.
-const float BEYOND = 1.5;
-const float FALLOFF = 1.6;
-// Quem está em cima da própria luz não faz sombra.
-const float OWN = 6.0;
 // Que parte da luz do lugar tem de vir de um lado só para a sombra aparecer, e para
 // ela ficar inteira.
 const float FAINT = 0.02;
@@ -32,45 +30,50 @@ const float FULL = 0.24;
 const float TALL = 70.0;
 const float TIP = 0.25;
 
-// Uma casa por ponto: a altura do chão no vermelho, zero onde não há chão, e no
-// verde, quanto da sombra aparece.
-uniform sampler2D ground : filter_nearest, repeat_disable;
-uniform vec2 area = vec2(1.0);
-// O ponto do chão embaixo de cada luz, o alcance e a força.
-uniform vec4 lamps[MOST];
-uniform int count = 0;
-uniform float ambient = 1.0;
-
 varying vec2 at;
 varying float high;
 varying flat float force;
 varying flat float level;
 
-void vertex() {
-	vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
+// Deita o ponto para longe das luzes em volta de foot, e devolve a força da sombra.
+float lay_from_lamps(vec2 foot, inout vec2 point) {
 	float lit = 0.0001;
 	float stretch = 0.0;
 	vec2 push = vec2(0.0);
 	for (int i = 0; i < count; i++) {
 		vec2 off = foot - lamps[i].xy;
 		float far = max(length(off), 1.0);
-		float power = lamps[i].w * pow(max(1.0 - far / (lamps[i].z * BEYOND), 0.0), FALLOFF);
+		float power = power_at(i, far);
 		lit += power;
 		push += off / far * power * step(OWN, far);
 		stretch += power * clamp(far / EVEN, SHORT, LONG);
 	}
 	float share = length(push) / (ambient + lit);
 	vec2 way = share > 0.001 ? normalize(push) : vec2(0.0, 1.0);
-	force = smoothstep(FAINT, FULL, share);
+	point = point.x * vec2(way.y, -way.x * DEPTH) - way * point.y * stretch / lit;
+	return smoothstep(FAINT, FULL, share);
+}
+
+void vertex() {
+	vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
 	level = textureLod(ground, (foot - vec2(0.0, 1.0)) / area, 0.0).r;
 	high = -VERTEX.y;
-	VERTEX = VERTEX.x * vec2(way.y, -way.x * DEPTH) + way * high * stretch / lit;
+	if (sun == vec2(0.0)) {
+		force = lay_from_lamps(foot, VERTEX);
+	} else {
+		force = 1.0;
+		VERTEX = vec2(VERTEX.x, 0.0) + sun * high;
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 }
 
 void fragment() {
-	// Quanto mais longe do pé, mais macia.
-	vec2 blur = TEXTURE_PIXEL_SIZE * (0.4 + max(high, 0.0) * 0.04);
+	bool sunny = sun != vec2(0.0);
+	if (sunny && is_behind_wall(at, 0.0)) {
+		discard;
+	}
+	// Quanto mais longe do pé, mais macia. A do sol é nítida como a pintada no chão.
+	vec2 blur = TEXTURE_PIXEL_SIZE * (sunny ? 0.5 : 0.4 + max(high, 0.0) * 0.04);
 	// Num quadro espelhado, o tamanho vem negativo.
 	vec2 low = REGION_RECT.xy;
 	vec2 top = low + abs(REGION_RECT.zw);
@@ -85,7 +88,11 @@ void fragment() {
 	}
 	vec2 here = texture(ground, at / area).rg;
 	// A do chão alto não cai no de baixo, nem em parede ou buraco.
-	float falls = level > 0.0 && abs(here.r - level) < 0.01 ? here.g : 0.0;
-	float depth = shape * force * falls * clamp(1.0 - high / TALL, TIP, 1.0);
-	COLOR = vec4(mix(vec3(1.0), SHADE, depth), 1.0);
+	float falls = level > 0.0 && abs(here.r - level) < 0.01 ? force : 0.0;
+	if (sunny) {
+		falls *= 1.0 - texture(shade, at / area).a;
+	} else {
+		falls *= here.g * clamp(1.0 - high / TALL, TIP, 1.0);
+	}
+	COLOR = vec4(mix(vec3(1.0), sunny ? sunless : SHADE, shape * falls), 1.0);
 }
