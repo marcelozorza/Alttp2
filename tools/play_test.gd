@@ -132,7 +132,7 @@ func _head_to(target: Vector2) -> void:
 
 
 ## Um botão do controle, apertado e solto.
-func _joy(button: int) -> void:
+func _joy(button: JoyButton) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventJoypadButton.new()
 		event.button_index = button

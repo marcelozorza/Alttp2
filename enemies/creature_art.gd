@@ -77,16 +77,16 @@ func _ready() -> void:
 ## Mostra o quadro da sequência depois de tantos ticks dela, a left ticks do
 ## fim. Sem a sequência na folha, vale a de andar ou a primeira, parada.
 func play(clip: StringName, look: Vector2, elapsed: int, left := SpriteSheet.ENDLESS) -> void:
-	var name := sheet.clip_for(clip, look)
-	if not sheet.clips.has(name):
-		name = _resting_clip(look)
+	var shown := sheet.clip_for(clip, look)
+	if not sheet.clips.has(shown):
+		shown = _resting_clip(look)
 		elapsed = 0
-	if name != _clip:
-		_clip = name
+	if shown != _clip:
+		_clip = shown
 		_foot = sheet.footing(_grounded_clip(look))
 		Footing.plant(_body, self, _foot)
-	_index = sheet.frame(name, elapsed, left)
-	_flipped = look.x < 0.0 and name.ends_with("_side")
+	_index = sheet.frame(shown, elapsed, left)
+	_flipped = look.x < 0.0 and shown.ends_with("_side")
 	_show_frame()
 
 

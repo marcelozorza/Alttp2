@@ -53,9 +53,9 @@ func _ready() -> void:
 	var mirror := Mirror.new()
 	mirror.on_water(GROUND, BANK)
 	add_child(mirror)
-	var prints := PawPrints.new()
-	prints.soil_at = _soil_at
-	add_child(prints)
+	var trail := PawPrints.new()
+	trail.soil_at = _soil_at
+	add_child(trail)
 	_breeze.set_shader_parameter(&"shade", SHADE)
 	_breeze.set_shader_parameter(&"area", GROUND.get_size())
 	_breeze.set_shader_parameter(&"dark", Lighting.SUNLESS)

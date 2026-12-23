@@ -22,9 +22,9 @@ const PIXEL := 1.0 / DENSITY
 
 
 ## Cria o recurso a partir da imagem.
-static func from_image(image: Image, size: Vector2i) -> ArtTexture:
+static func from_image(source: Image, size: Vector2i) -> ArtTexture:
 	var texture := ArtTexture.new()
-	texture.set_image(image)
+	texture.set_image(source)
 	texture.logical_size = size
 	return texture
 

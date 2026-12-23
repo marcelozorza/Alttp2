@@ -259,7 +259,7 @@ func _charge() -> void:
 ## Durante a investida, procura o personagem numa área um pouco maior que a
 ## base. Uma investida acerta no máximo uma vez.
 func _check_charge_hit() -> void:
-	var target := Hit.player_in_reach(self, _base, _hurt_shape, false)
+	var target := _player_in_reach(false)
 	if target:
 		target.take_hit(charge_damage, _charge_direction)
 		_charge_landed = true

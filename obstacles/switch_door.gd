@@ -68,12 +68,7 @@ func _opens_with(_kind: Hit.Kind) -> bool:
 func _occupied() -> bool:
 	var inner := RectangleShape2D.new()
 	inner.size = size - Vector2(OCCUPIED_MARGIN, OCCUPIED_MARGIN) * 2.0
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = inner
-	query.transform = Transform2D(0.0, global_position + size / 2.0)
-	var excluded: Array[RID] = [get_rid()]
-	query.exclude = excluded
-	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+	return not Probe.new(inner, global_position + size / 2.0, [get_rid()]).is_clear(self)
 
 
 ## Aberta, a grade fica afundada no chão, e sobra o encaixe com as pontas. Numa

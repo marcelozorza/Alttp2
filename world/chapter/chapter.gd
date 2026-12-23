@@ -446,7 +446,8 @@ func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void
 func _add_chest(location: String, cell: Vector2i) -> void:
 	var chest := CHEST_SCENE.instantiate() as Chest
 	chest.location_id = location
-	chest.item = Progress.item_at(data.number, location, data.items.get(location, Item.Id.NONE))
+	var linear: Item.Id = data.items.get(location, Item.Id.NONE)
+	chest.item = Progress.item_at(data.number, location, linear) as Item.Id
 	chest.position = Vector2(cell * ChapterMap.TILE) + Vector2(16.0, 26.0)
 	chest.opened.connect(_on_chest_opened)
 	_objects.add_child(chest)

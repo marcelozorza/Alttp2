@@ -403,15 +403,15 @@ func _use(items: Array, hold: int, full := true) -> void:
 ## uma carga da chama.
 func _wait_charges(items: Array, full := true) -> void:
 	for _i: int in 300:
-		var ready := true
+		var loaded := true
 		if Item.Id.FIRE in items:
 			# A chama sozinha gasta uma carga, e as tochas de tempo não esperam
 			# a recarga toda. As combinações gastam várias.
 			var fire := _player.belt.max_charges(Item.Id.FIRE) if full and items.size() > 1 else 1
-			ready = ready and _player.belt.charges_left(Item.Id.FIRE) >= fire
+			loaded = _player.belt.charges_left(Item.Id.FIRE) >= fire
 		if Item.Id.BOMB in items:
-			ready = ready and _player.belt.charges_left(Item.Id.BOMB) >= 1
-		if ready:
+			loaded = loaded and _player.belt.charges_left(Item.Id.BOMB) >= 1
+		if loaded:
 			return
 		await _frames(1)
 
@@ -486,7 +486,7 @@ func _scan_wind() -> void:
 			_windy[cell] = true
 
 
-func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> int:
+func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 	var character := _map.tile(cell)
 	var kind := Cell.FLOOR
 	if character == "#" or character == " " or ChapterMap.is_location(character):
@@ -504,7 +504,7 @@ func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> int:
 	return kind
 
 
-func _classify_slot(character: String, cell: Vector2i) -> int:
+func _classify_slot(character: String, cell: Vector2i) -> Cell:
 	var block := _map.block_type(character)
 	if block == ChapterMap.Block.LEDGE or block == ChapterMap.Block.TALL_LEDGE:
 		return Cell.LEDGE

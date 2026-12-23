@@ -6,7 +6,8 @@ extends StaticBody2D
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
-## Emitido quando liga ou desliga.
+## Emitido por quem herda, quando liga ou desliga.
+@warning_ignore("unused_signal")
 signal changed
 
 ## Ligado de vez. A tocha acesa apaga sozinha até a porta abrir.

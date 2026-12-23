@@ -102,8 +102,8 @@ static func hearts_before(chapter: int) -> int:
 		return 0
 	var hearts := 0
 	for index: int in chapter - 1:
-		var items: Dictionary = (SOURCES[index] as Script).get_script_constant_map()["ITEMS"]
-		for id: int in items.values():
+		var prizes: Dictionary = (SOURCES[index] as Script).get_script_constant_map()["ITEMS"]
+		for id: int in prizes.values():
 			if id == Item.Id.HEART:
 				hearts += 1
 	return hearts
@@ -117,8 +117,8 @@ static func load_number(chapter: int) -> ChapterData:
 		return from_source(TUTORIAL_SOURCE, TUTORIAL)
 	if TEST_SOURCES.has(chapter):
 		return from_source(TEST_SOURCES[chapter], chapter)
-	var number := clampi(chapter, 1, SOURCES.size())
-	return from_source(SOURCES[number - 1], number)
+	var known := clampi(chapter, 1, SOURCES.size())
+	return from_source(SOURCES[known - 1], known)
 
 
 ## Lê as constantes de um arquivo de dados. Os testes usam esta função para

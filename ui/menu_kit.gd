@@ -64,9 +64,9 @@ static func button(text: String, action: Callable, small := false) -> Button:
 	return result
 
 
-static func _on_mouse(event: InputEvent, button: Button) -> void:
-	if event is InputEventMouseMotion and not button.disabled and not button.has_focus():
-		button.grab_focus()
+static func _on_mouse(event: InputEvent, under: Button) -> void:
+	if event is InputEventMouseMotion and not under.disabled and not under.has_focus():
+		under.grab_focus()
 
 
 static func _on_focus() -> void:

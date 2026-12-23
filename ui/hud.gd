@@ -356,17 +356,17 @@ func _sparks_state(player: Player) -> Array[Array]:
 	for pair: Array in Fusion.slot_combos(player):
 		if _button_centers.has(pair[0]) and _button_centers.has(pair[1]):
 			var middle: Vector2 = (_button_centers[pair[0]] + _button_centers[pair[1]]) / 2.0
-			var ready := Fusion.combo_ready(player, pair[2])
-			var arm := 3.0 if ready and posmod(Clock.tick, 40) < 20 else 2.0
-			sparks.append([middle.floor(), arm, ready])
+			var charged := Fusion.combo_ready(player, pair[2])
+			var arm := 3.0 if charged and posmod(Clock.tick, 40) < 20 else 2.0
+			sparks.append([middle.floor(), arm, charged])
 	return sparks
 
 
-func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, ready: bool) -> void:
-	var color := SPARK_COLOR if ready else SPARK_SPENT
+func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, charged: bool) -> void:
+	var color := SPARK_COLOR if charged else SPARK_SPENT
 	panel.draw_rect(Rect2(middle - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
 	panel.draw_rect(Rect2(middle - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
-	panel.draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if ready else color)
+	panel.draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if charged else color)
 
 
 ## Coluna de cargas ao lado do botão, do lado de fora do losango. Os botões do
@@ -393,8 +393,8 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int, fr
 ## Minimapa das salas já visitadas, no canto inferior esquerdo, sobre um fundo
 ## escuro.
 func _draw_map(panel: HudPanel, chapter: Chapter, visited: Array, lit: Rect2i) -> void:
-	var size := Minimap.rooms_size(chapter, Minimap.HUD_CELL)
-	var origin := MINIMAP_CORNER - Vector2(0.0, size.y)
-	panel.area = Rect2(origin, size).grow(MINIMAP_FRAME)
+	var rooms := Minimap.rooms_size(chapter, Minimap.HUD_CELL)
+	var origin := MINIMAP_CORNER - Vector2(0.0, rooms.y)
+	panel.area = Rect2(origin, rooms).grow(MINIMAP_FRAME)
 	Frames.draw(panel, &"panel", panel.area)
 	Minimap.draw_rooms(panel, chapter, visited, lit, origin, Minimap.HUD_CELL)
