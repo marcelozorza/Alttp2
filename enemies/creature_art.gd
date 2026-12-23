@@ -7,7 +7,6 @@ extends Node2D
 ## play, e o resto acompanha: a barra segue o alto do desenho e a sombra fica
 ## no chão enquanto ele sobe.
 
-const FLASH_MATERIAL := preload("res://util/flash.tres")
 const STAR := preload("res://art/star.res")
 ## Altura da barra de vida e o espaço entre ela e o desenho.
 const BAR_HEIGHT := 4.0
@@ -62,7 +61,7 @@ var _top := Node2D.new()
 
 
 func _ready() -> void:
-	_body.material = FLASH_MATERIAL
+	_body.material = Lighting.BODY
 	add_child(_body)
 	_top.z_index = 1
 	_top.draw.connect(_draw_top)

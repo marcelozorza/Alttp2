@@ -17,6 +17,7 @@ def _singles(name, size, foot, table):
 def items():
     sheets = [
         Still("world_ground", place.ground),
+        Still("world_shade", place.shade_map),
         Ramp("water_ramp", "water"),
         _singles("world_trees", scenery.TREE, scenery.TREE_FOOT, scenery.TREES),
         _singles("world_props", scenery.PROP, scenery.PROP_FOOT, scenery.PROPS | meadow.PLANTS),

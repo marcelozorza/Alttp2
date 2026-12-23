@@ -34,6 +34,7 @@ var _stone_cell := ChapterMap.NO_CELL
 func _ready() -> void:
 	map = ChapterMap.new(WorldLayout.MAP, {})
 	_scenery.plant(_objects)
+	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
 	Progress.practice = false
 	MapWalls.build(map, _walls, SOLID)
 	_build_cells()

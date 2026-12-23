@@ -6,7 +6,7 @@ extends Node2D
 ## espada e o cansaço. Só lê o estado do personagem (player/player.gd), que
 ## chama refresh no fim de cada passo da física.
 
-## Clarão sobre o desenho sem vida (util/flash.gdshader). A corrida não tem
+## Clarão sobre o desenho sem vida (world/lighting/body.gdshader). A corrida não tem
 ## tom: o desenho inclinado e os passos rápidos bastam (pedido de Marcelo em
 ## 2026-11-08).
 const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)

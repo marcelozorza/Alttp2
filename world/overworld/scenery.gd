@@ -9,6 +9,9 @@ extends Node2D
 ##
 ## O vento balança a folhagem, e as plantas da relva se abrem para quem passa
 ## por elas (world/overworld/sway.gdshader).
+##
+## O sol também já está pintado no chão, com a sombra de tudo o que está de pé.
+## O mapa dela (SHADE) escurece as plantas que nasceram nela, e quem passa.
 
 const GROUND := preload("res://art/world_ground.res")
 const RAMP := preload("res://art/water_ramp.res")
@@ -16,6 +19,7 @@ const TREES := preload("res://art/world_trees.res")
 const PROPS := preload("res://art/world_props.res")
 const FLAME := preload("res://art/brazier_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
+const SHADE := preload("res://art/world_shade.res")
 ## Meio do pé da cascata, onde a névoa nasce.
 const CASCADE_FOOT := Vector2(992.0, 434.0)
 ## Do alto do barranco ao que a água reflete dele, em pixels.
@@ -44,6 +48,9 @@ func _ready() -> void:
 	var mirror := Mirror.new()
 	mirror.on_water(GROUND, BANK)
 	add_child(mirror)
+	_breeze.set_shader_parameter(&"shade", SHADE)
+	_breeze.set_shader_parameter(&"area", GROUND.get_size())
+	_breeze.set_shader_parameter(&"dark", Lighting.SUNLESS)
 
 
 func _physics_process(_delta: float) -> void:

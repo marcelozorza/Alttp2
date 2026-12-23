@@ -20,7 +20,6 @@ const DEBOUNCE_TICKS := 10
 ## Ticks em que a gema fica clara depois de um golpe que vale.
 const FLASH_TICKS := 6
 const SHEET := preload("res://art/crystal.res")
-const FLASH_MATERIAL := preload("res://util/flash.tres")
 const LIGHTS := {false: Color("#3f84d8"), true: Color("#de8037")}
 const LIGHT_REACH := 74.0
 
@@ -38,7 +37,7 @@ var _light: Lighting.Source
 func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
-	material = FLASH_MATERIAL
+	material = Lighting.BODY
 	_light = Lighting.add(self, LIGHT_REACH, LIGHTS[lit], 0.1, Vector2(0.0, -20.0))
 
 

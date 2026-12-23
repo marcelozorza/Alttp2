@@ -11,8 +11,9 @@ import numpy as np
 from scipy import ndimage
 
 from .. import palette, sdf
-from ..ground import Rng, over
+from ..ground import Rng, noise, over
 from ..models import entrances
+from ..models.objects import save_stone
 from . import layout as L
 from . import meadow, scenery, terrain
 
@@ -20,7 +21,19 @@ T = L.T
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "world" / "overworld" / "world_layout.gd"
 # Meia largura e altura da caixa de um personagem, em pixels de arte.
 ACTOR = (30, 84)
-SHADOWS = {"wheat": None, "fence": (34, 6), "column": (19, 9), "sign": (13, 5), "lantern_post": (10, 5)}
+SHADOWS = {"fence": (34, 6), "column": (19, 9), "sign": (13, 5), "lantern_post": (10, 5)}
+# O sol fica no alto, à esquerda: quanto a sombra anda para a direita e para baixo a
+# cada pixel de altura. A de quem anda, no jogo, é a mesma (world_layout.gd).
+SUN = (0.6, 0.45)
+# Da frente ao meio de uma fachada, de onde sai a sombra dela, em pixels de arte.
+FACADE_MIDDLE = 20
+# O tamanho das frestas de luz embaixo das copas, em pixels, e quantas são.
+GAPS = (11, 7)
+GAPS_FROM = 0.79
+# Quantos pixels de arte tem cada ponto do mapa da sombra que o jogo lê.
+SHADE_STEP = 8
+# A pedra de salvamento, que o jogo põe na casa "S": o tamanho e o pé do desenho.
+STONE = (45, 78), (21, 66)
 
 
 @functools.lru_cache(maxsize=None)
@@ -173,19 +186,18 @@ def ground():
     t = terrain.build()
     standing = objects() + plants(t)
     woods = terrain.grown(L.cells("#") & ~_cliff_cells(), 211, soft=20)
-    dark = np.zeros(terrain.SHAPE, bool)
-    for name, x, y in objects():
-        if name.startswith("wheat"):
-            continue
+    # Onde cada um encosta no chão, a luz não chega de lado nenhum.
+    under = np.zeros(terrain.SHAPE, bool)
+    for name, x, y in _casters():
         rx, ry = (44, 17) if name in scenery.TREES else SHADOWS.get(name.rsplit("_", 1)[0], SHADOWS.get(name, (28, 9)))
-        lean = 10 if name in scenery.TREES else 5
-        _shadow(dark, x + lean, y - 3, rx, ry, x + y)
+        _shadow(under, x + 5, y - 3, rx, ry, x + y)
     for _name, (w, _h), (x, y) in facades().values():
-        _shadow(dark, x + 14, y - 6, w // 2 + 6, 24, x)
+        _shadow(under, x + 8, y - 6, w // 2 + 6, 24, x)
+    shadow = sunless()
     solid = t.alpha == 255
-    t.shade(woods & solid, 1)
-    t.shade(dark & solid, 1)
-    wet = dark & (t.alpha < 128)
+    t.shade((woods | under | shadow) & solid, 1)
+    t.shade(ndimage.binary_erosion(shadow, iterations=2) & solid, 1)
+    wet = (under | shadow) & (t.alpha < 128)
     t.alpha[wet] |= 2
     image = t.image()
     for name, x, y in split()[1]:
@@ -194,6 +206,55 @@ def ground():
     water = t.alpha < 128
     image[water, :3] = _mirrored(t, water, standing)[water]
     return image
+
+
+def _casters():
+    """Os objetos que fazem sombra: o trigo é um campo só, e não faz."""
+    return [one for one in objects() if not one[0].startswith("wheat")]
+
+
+@functools.lru_cache(maxsize=None)
+def sunless():
+    """Onde o sol não bate: a silhueta de tudo o que está de pé, deitada no chão, com
+    frestas de luz embaixo das copas."""
+    leafy, hard = np.zeros(terrain.SHAPE, bool), np.zeros(terrain.SHAPE, bool)
+    for name, x, y in _casters():
+        drawn, foot, _box = picture(name)
+        _lay(leafy if name in scenery.TREES else hard, drawn, foot, x, y - 2)
+    for chapter, (_name, size, (x, y)) in facades().items():
+        _lay(hard, _open(chapter), facade_foot(size), x, y - FACADE_MIDDLE)
+    for y, x in np.argwhere(L.cells("S")):
+        _lay(hard, sdf.render(save_stone(), *STONE), STONE[1], int((x + 0.5) * T), int((y + 0.5) * T) + 18)
+    leafy, hard = _smooth(leafy), _smooth(hard)
+    grain = noise(terrain.SHAPE, (terrain.SHAPE[0] // GAPS[1], terrain.SHAPE[1] // GAPS[0]), 91)
+    gaps = (grain > GAPS_FROM) & ndimage.binary_erosion(leafy, iterations=5) & ~hard
+    return (leafy | hard) & ~(ndimage.median_filter(gaps.astype(np.uint8), size=3) > 0)
+
+
+def _lay(mask, drawn, foot, x, y):
+    """Deita a silhueta de um desenho no chão, para o lado contrário do sol."""
+    rows, columns = np.nonzero(drawn[: foot[1] + 1, :, 3])
+    tall = foot[1] - rows
+    j = y + (tall * SUN[1]).astype(int)
+    i = x + columns - foot[0] + np.rint(tall * SUN[0]).astype(int)
+    inside = (j >= 0) & (j < mask.shape[0]) & (i >= 0) & (i < mask.shape[1])
+    mask[j[inside], i[inside]] = True
+
+
+def _smooth(mask):
+    """Fecha os furos e tira as pontas soltas de uma sombra."""
+    whole = ndimage.binary_closing(mask, iterations=2) | mask
+    return ndimage.median_filter(whole.astype(np.uint8), size=5) > 0
+
+
+def shade_map():
+    """A sombra do sol numa imagem pequena, para o jogo escurecer quem entra nela.
+    Só a transparência conta."""
+    rows, columns = (side // SHADE_STEP for side in terrain.SHAPE)
+    part = sunless().reshape(rows, SHADE_STEP, columns, SHADE_STEP).mean(axis=(1, 3))
+    out = np.full((rows, columns, 4), 255, np.uint8)
+    out[..., 3] = np.rint(part * 255)
+    return out
 
 
 def _mirrored(t, water, standing):
@@ -302,7 +363,11 @@ def script(nodes, painted, growing):
         "##",
         "## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o",
         "## meio do bando, em pixels do mundo, e quantos são.",
+        "##",
+        "## SUN é para onde vai a sombra de cada pixel de altura. As do chão já estão",
+        "## pintadas nele, e a de quem anda sai de world/lighting/cast_shadows.gd.",
         "",
+        f"const SUN := Vector2{SUN}",
         "const MAP := [",
         *[f'\t"{row}",' for row in L.MAP],
         "]",
