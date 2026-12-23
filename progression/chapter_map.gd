@@ -73,6 +73,10 @@ const PITS := MapLegend.HOLE + MapLegend.ABYSS
 ## Casas sem chão: fora do mapa, parede e buracos.
 const UNFIRM := " #" + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
+## Coluna solta no meio do chão. Só existe no mapa de quem desenha (to_draw), e
+## até tantas casas de parede lado a lado viram colunas, em vez de um muro.
+const PILLAR := "‖"
+const PILLARS_ABREAST := 2
 const NO_CELL := Vector2i(-1, -1)
 
 var width := 0
@@ -91,6 +95,27 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 	height = _rows.size()
 	cells = cells_in(Rect2i(0, 0, width, height))
 	_blocks = blocks
+
+
+## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
+## jogo, elas seguem sendo parede.
+func to_draw() -> ChapterMap:
+	var drawn := ChapterMap.new(_rows, _blocks)
+	for wall: Rect2i in runs_in(Rect2i(0, 0, width, height), is_wall):
+		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
+			for cell: Vector2i in cells_in(wall):
+				drawn._rows[cell.y][cell.x] = PILLAR
+	return drawn
+
+
+## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
+func _stands_free(wall: Rect2i) -> bool:
+	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
+	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
+	return sides.all(
+		func(cell: Vector2i) -> bool:
+			return wall.has_point(cell) or (is_inside(cell) and not is_slot(tile(cell)))
+	)
 
 
 ## As casas de uma área, linha por linha.

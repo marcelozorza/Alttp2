@@ -46,6 +46,8 @@ var breach: SpriteSheet
 var rubble: SpriteSheet
 ## Tons do tema, do escuro ao claro: os do piso em cima e os da parede embaixo.
 var tones: Texture2D
+## A coluna que fica solta no meio do chão.
+var pillar: Texture2D
 ## Fundo dos buracos, as nuvens ou a névoa que correm sobre ele e quanto ele
 ## mesmo anda, em pixels do mundo por segundo (PitCanvas).
 var pit := "res://art/pit_dark.res"
@@ -224,6 +226,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	theme.rubble = load("res://art/rubble_%s.res" % theme.name)
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
+	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
 	return theme
 
 

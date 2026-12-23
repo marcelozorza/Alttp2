@@ -67,6 +67,8 @@ const LEDGE_SEARCH := [
 ## Segundos entre o som da pancada e o aviso de vida baixa, para não se
 ## misturarem.
 const LOW_HEALTH_DELAY := 0.3
+## Lugar do corpo a partir dos pés, sem a espada.
+const BODY_AREA := Rect2(-16.0, -48.0, 32.0, 50.0)
 ## Largura do desenho usada para a sombra no chão: o corpo, sem a espada.
 const SHADOW_WIDTH := 34.0
 ## Centro da sombra, na altura dos pés do desenho.
@@ -276,6 +278,11 @@ var _fresh_bomb: Bomb
 ## O personagem da cena em curso, ou null nas telas sem ele.
 static func find(tree: SceneTree) -> Player:
 	return tree.get_first_node_in_group(GROUP) as Player
+
+
+## O lugar do corpo no mundo.
+func area() -> Rect2:
+	return Rect2(global_position + BODY_AREA.position, BODY_AREA.size)
 
 
 func _ready() -> void:

@@ -70,10 +70,9 @@ const SELECT_HINT := "SELECT"
 const HINT_RIGHT := 48.0
 const HINT_TOP := -64.0
 const HINT_BLINK_TICKS := 60
-## Lugar do losango na tela, o do corpo do Giorgino a partir dos pés e a folga
-## em volta de quem passa por baixo de um painel.
+## Lugar do losango na tela e a folga em volta de quem passa por baixo de um
+## painel.
 const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))
-const HERO_AREA := Rect2(-16.0, -48.0, 32.0, 50.0)
 const BODY_MARGIN := 8.0
 ## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
 ## algarismos têm todos a mesma, e a folga até o nome da dungeon.
@@ -149,7 +148,7 @@ func _refresh() -> void:
 
 ## Lugar na tela do Giorgino e dos inimigos da sala dele.
 func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
-	var bodies: Array[Rect2] = [Rect2(player.global_position + HERO_AREA.position, HERO_AREA.size)]
+	var bodies: Array[Rect2] = [player.area()]
 	if chapter:
 		bodies.append_array(chapter.rooms.foe_areas())
 	var view := Transform2D(0.0, -position) * player.get_canvas_transform()

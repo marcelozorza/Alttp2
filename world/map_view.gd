@@ -30,6 +30,10 @@ const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
 ## Força do breu a uma casa da beirada da parede e a duas.
 const GLOOM_FORCE := [0.55, 1.0]
+## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
+## quanto um ossinho ocupa em volta do meio dele, em pixels.
+const LOOK_TICKS := 4
+const DROP_REACH := 6.0
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -61,6 +65,8 @@ var _lively: Array[Array] = []
 var _waiting: Array[Array] = []
 ## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
+## As colunas soltas de todas as salas.
+var _pillars: Array[Pillar] = []
 
 ## A quantas casas do chão fica cada parede (_depth).
 var _depths := {}
@@ -82,17 +88,25 @@ class RoomCanvas:
 		view.paint_room(self, decor)
 
 
-## As peças grandes de uma sala, com a sombra de cada uma. Ficam acima do
-## Mirror, para o reflexo da parede passar por trás delas.
+## As peças grandes de uma sala, com a sombra de cada uma, e a das colunas
+## soltas. Ficam acima do Mirror, para o reflexo da parede passar por trás.
 class FurnitureCanvas:
 	extends Node2D
 
+	const PILLAR_SHADOW := preload("res://art/pillar_shadow.res")
+	## Do canto da casa de uma coluna ao da sombra dela.
+	const PILLAR_CORNER := Vector2(-4.0, -2.0)
 	## Do pé de uma peça ao meio da sombra dela.
 	const SHADOW_DROP := Vector2(0.0, 3.0)
 
+	var map: ChapterMap
 	var decor: RoomDecor
 
 	func _draw() -> void:
+		for cell: Vector2i in decor.pillars:
+			# No meio de um buraco, a sombra cairia no vazio.
+			if map.is_firm(cell + Vector2i.RIGHT):
+				draw_texture(PILLAR_SHADOW, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
 		for piece: Array in decor.furniture:
 			var width := (piece[0] as Texture2D).get_width()
 			GroundShadow.draw(self, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
@@ -132,6 +146,8 @@ func _physics_process(_delta: float) -> void:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
+	if _pillars and Clock.tick % LOOK_TICKS == 0:
+		_make_way()
 
 
 ## Deixa para depois o desenho de um nó que fica parado numa sala. A dungeon
@@ -199,15 +215,34 @@ func refresh() -> void:
 		_build(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
-## Põe as peças grandes de todas as salas num nó acima dos reflexos.
-func furnish(parent: Node2D) -> void:
+## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as
+## colunas soltas entre os personagens, porque elas escondem quem passa atrás.
+func furnish(parent: Node2D, actors: Node2D) -> void:
 	for decor: RoomDecor in decors:
 		var canvas := FurnitureCanvas.new()
+		canvas.map = map
 		canvas.decor = decor
 		parent.add_child(canvas)
 		for one: Loops in _loops_of(decor.furniture, decor.look):
 			canvas.add_child(one)
 			enliven(decor, one)
+		for cell: Vector2i in decor.pillars:
+			var pillar := Pillar.new(cell, decor.look.pillar)
+			actors.add_child(pillar)
+			_pillars.append(pillar)
+
+
+## As colunas soltas abrem caminho para o Giorgino, os inimigos da sala dele e os
+## ossinhos.
+func _make_way() -> void:
+	var bodies := rooms.foe_areas()
+	var player := Player.find(get_tree())
+	if player:
+		bodies.append(player.area())
+	for drop: Node2D in get_tree().get_nodes_in_group("bone_drops"):
+		bodies.append(Rect2(drop.global_position, Vector2.ZERO).grow(DROP_REACH))
+	for pillar: Pillar in _pillars:
+		pillar.make_way(bodies)
 
 
 func _build(area: Rect2i, look: DungeonTheme) -> void:

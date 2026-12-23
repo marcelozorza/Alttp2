@@ -146,7 +146,7 @@ func _ready() -> void:
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
-	_map_view.map = map
+	_map_view.map = map.to_draw()
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
@@ -154,7 +154,7 @@ func _ready() -> void:
 	_map_view.refresh()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
-	_map_view.furnish($Furniture as Node2D)
+	_map_view.furnish($Furniture as Node2D, _objects)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map, _walls)

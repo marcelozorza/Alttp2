@@ -71,6 +71,8 @@ var puddles: Array[Array] = []
 var emblem := Rect2i()
 ## Os trilhos da mina: [pedaço da folha, canto].
 var tracks: Array[Array] = []
+## As colunas soltas no meio da sala, em casas.
+var pillars: Array[Vector2i] = []
 
 var _map: ChapterMap
 ## O meio das colunas entre dois vãos, em casas, por linha.
@@ -85,6 +87,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	_map = map
 	area = room
 	look = theme
+	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
 	_place_emblem()
 	if look.track:
 		var line := MineTrack.new(map, area, emblem)
@@ -121,6 +124,13 @@ func wicks() -> Array[Vector2]:
 static func foot_of(piece: Array) -> Vector2:
 	var size := (piece[0] as Texture2D).get_size()
 	return (piece[1] as Vector2) + Vector2(size.x / 2.0, size.y - BELOW)
+
+
+## O lugar de uma coluna solta, em pixels do mundo. A base dela enche a casa, e o
+## resto passa por cima da casa de trás.
+static func place_of_pillar(cell: Vector2i, pillar: Texture2D) -> Rect2:
+	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+	return place.grow_individual(0.0, pillar.get_height() - place.size.y, 0.0, 0.0)
 
 
 ## Onde bate a gota de cada poça.
@@ -346,6 +356,9 @@ func _fits(piece: Texture2D, x: float, y: int) -> bool:
 			return false
 	if not _is_open(Rect2i(wall.position + Vector2i.DOWN, wall.size)):
 		return false
+	for cell: Vector2i in pillars:
+		if place.intersects(place_of_pillar(cell, look.pillar)):
+			return false
 	return not _hung.any(func(hung: Rect2) -> bool: return place.intersects(hung))
 
 
