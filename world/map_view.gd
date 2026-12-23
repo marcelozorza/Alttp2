@@ -20,9 +20,9 @@ const LEAK_REST := 180
 ## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
 ## borda da sala de cima.
 const WAKE_MARGIN := 6.0
-## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
-const TORCH_REACH := 170.0
+## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
 const WINDOW_REACH := 76.0
+const FLICKER := 0.12
 ## Do canto do desenho dos raios de sol ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
@@ -552,7 +552,12 @@ func _add_loops(room: RoomCanvas) -> void:
 	var decor := room.decor
 	var look := decor.look
 	for corner: Vector2 in decor.torches:
-		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
+		var middle := corner + look.sconce.get_size() / 2.0
+		lights.append([middle, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
+	for piece: Array in decor.furniture:
+		if look.embers.has(piece[0]):
+			var ember: Array = look.embers[piece[0]]
+			lights.append([piece[1] + ember[0], ember[1], ember[2], FLICKER])
 	if decor.habitat.fish:
 		var lake := ChapterMap.pixels_of(decor.habitat.lake)
 		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())

@@ -6,9 +6,11 @@ extends RefCounted
 ## Cada trecho de parede se divide em vãos iguais, com uma coluna entre eles, e
 ## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
 ## seguem da ponta para o meio, e a primeira muda de parede para parede. As
-## passagens ficam entre duas colunas, e as portas entre duas tochas. O centro
-## leva a peça do tema quando o chão ali está livre. Tudo sai da forma da sala e
-## de um sorteio por posição, então a mesma dungeon fica igual em toda partida.
+## passagens ficam entre duas colunas, e as portas entre duas tochas. Uma peça grande
+## fica sozinha no meio da parede do norte, e as outras aos pares, na frente das
+## colunas. O centro leva a peça do tema quando o chão ali está livre. Tudo sai da
+## forma da sala e de um sorteio por posição, então a mesma dungeon fica igual em
+## toda partida.
 
 ## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante, a largura
 ## de um vão, em casas. O número de vãos é sempre ímpar, para haver um no meio.
@@ -48,6 +50,10 @@ const AIR := 1.0
 ## casas.
 const FURNISHED := 78
 const SWAY := 0.3
+## De cada cem salas, quantas têm uma peça grande sozinha na parede do norte, se ela tiver um
+## trecho longo, e o sal que mais alterna as peças de sala em sala nas nove dungeons.
+const FEATURED := 90
+const FEATURE_SALT := 107
 ## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles.
 const LITTER := 3
 const LITTER_GAP := 4.0
@@ -91,6 +97,8 @@ var pillars: Array[Vector2i] = []
 var habitat: Habitat
 
 var _map: ChapterMap
+## A peça que fica sozinha na parede do norte.
+var _feature: Texture2D
 ## O meio das colunas entre dois vãos, em casas, por linha.
 var _columns := {}
 ## O lugar de cada tocha, bandeira e janela, em pixels do mundo.
@@ -120,6 +128,8 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 		_place_emblems()
 	if hosts:
 		_host_boss()
+	elif look.features and chance(area.position, 10) < FEATURED:
+		_feature = look.features[pick(area.position, FEATURE_SALT, look.features.size())]
 	_shine_on_emblem()
 	if look.track:
 		var line := MineTrack.new(map, area, _has_emblem)
@@ -142,6 +152,12 @@ static func chance(cell: Vector2i, salt: int) -> int:
 	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (salt * 83492791)
 	h = (h ^ (h >> 13)) * 1274126177
 	return (h & 0x7fffffff) % 100
+
+
+## Um de count, sorteado pela casa e pelo sal. O resto da divisão não serve: os cantos das
+## salas são múltiplos de 10, e o sorteio cairia quase sempre no mesmo.
+static func pick(cell: Vector2i, salt: int, count: int) -> int:
+	return chance(cell, salt) * count / 100
 
 
 ## Onde nasce cada chama das tochas.
@@ -196,6 +212,7 @@ func _dress(wall: Rect2i) -> void:
 			bays = BAYS[limit]
 			break
 	var width := float(length) / bays
+	var featured := _featured_bay(wall, bays)
 	var before := 0.0
 	for i: int in bays:
 		var order := mini(i, bays - 1 - i)
@@ -207,12 +224,30 @@ func _dress(wall: Rect2i) -> void:
 		var x := left + (i + 0.5) * width
 		if wall.position.y == area.position.y:
 			x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
-		_hang(texture, x, wall.position.y)
+		if i == featured and _fits(_feature, x, wall.position.y, STAND):
+			_stand(_feature, x, wall.position.y, STAND)
+		else:
+			_hang(texture, x, wall.position.y)
 		if i > 0:
 			var middle := (before + x) / 2.0
 			_add_pier(middle, wall.position.y)
 			_columns.get_or_add(wall.position.y, []).append(middle)
 		before = x
+
+
+## O vão em que a peça da sala fica no lugar do que penderia ali, ou -1: o do meio do trecho
+## da parede do norte que passa pelo meio da sala. Só a que tem fogo toma o lugar de uma
+## tocha. As outras vão para o vão do lado, para o meio da sala.
+func _featured_bay(wall: Rect2i, bays: int) -> int:
+	if not _feature or bays < BAYS[10] or wall.position.y != area.position.y:
+		return -1
+	if not wall.has_point(Vector2i(area.get_center().x, wall.position.y)):
+		return -1
+	var middle := bays / 2
+	if not look.sconce or middle % 2 == 1 or look.embers.has(_feature):
+		return middle
+	var off := signi(2 * area.position.x + area.size.x - 2 * wall.position.x - wall.size.x)
+	return middle + off if off else -1
 
 
 ## Verdadeiro no batente de uma porta: o bloqueio está ao lado ou logo abaixo.
@@ -227,7 +262,7 @@ func _guards_door(wall: Rect2i) -> bool:
 func _hanging(y: int, others: int) -> Texture2D:
 	if look.hangings.is_empty():
 		return null
-	var first := chance(Vector2i(area.position.x, y), 7)
+	var first := pick(Vector2i(area.position.x, y), 7, look.hangings.size())
 	return look.hangings[(first + others) % look.hangings.size()]
 
 
@@ -461,8 +496,8 @@ func _holds_boss(cell: Vector2i) -> bool:
 
 
 ## Os dois lados da tela levam as mesmas peças: a guarda nas colunas mais perto
-## do meio da parede do norte, e as outras sorteadas pelas demais. Um par ao
-## menos entra em toda tela em que alguma couber.
+## do meio da parede do norte, e as outras nas demais, em lugares sorteados. Um
+## par ao menos entra em toda tela em que alguma couber.
 func _furnish_screen(screen: Rect2i) -> void:
 	var middle := screen.position.x + screen.size.x / 2.0
 	# Cada lugar é a distância até o meio e a linha da parede.
@@ -473,25 +508,21 @@ func _furnish_screen(screen: Rect2i) -> void:
 	if look.guard and places and int(places[0].y) == area.position.y:
 		_stand_pair(look.guard, middle, places.pop_front())
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _lot(a) < _lot(b))
-	var pieces := look.furniture.duplicate()
+	# As telas vizinhas começam em peças diferentes, nos dois sentidos.
+	var turn := screen.position / ChapterRooms.ROOM_TILES * Vector2i(look.pairs, look.pairs + 1)
+	var first := (turn.x + turn.y) % look.furniture.size()
+	var pieces := look.furniture.slice(first) + look.furniture.slice(0, first)
 	var pairs := 0
-	for place: Vector2 in places:
-		if pairs == look.pairs or pieces.is_empty():
+	for piece: Texture2D in pieces:
+		if pairs == look.pairs:
 			return
-		if pairs > 0 and _lot(place) >= FURNISHED:
-			continue
-		# A sorteada ou, se ela não couber, a seguinte.
-		var first := _pick(screen, place)
-		for i: int in pieces.size():
-			var piece: Texture2D = pieces[(first + i) % pieces.size()]
+		for place: Vector2 in places:
+			if pairs > 0 and _lot(place) >= FURNISHED:
+				break
 			if _stand_pair(piece, middle, place):
-				pieces.erase(piece)
+				places.erase(place)
 				pairs += 1
 				break
-
-
-func _pick(screen: Rect2i, place: Vector2) -> int:
-	return chance(Vector2i(screen.position.x + int(place.x), int(place.y)), 10)
 
 
 ## A vez de um lugar no sorteio das peças grandes.

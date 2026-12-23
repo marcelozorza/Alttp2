@@ -9,7 +9,7 @@ extends RefCounted
 ## em toda partida.
 
 ## De cada cem salas, quantas têm bichos, e os sais dos sorteios.
-const SETTLED := 62
+const SETTLED := 70
 const ROOM_SALT := 21
 const SPOT_SALT := 22
 ## Quantas casas o quintal da toca tem para cada lado dela e à frente, e a largura
@@ -19,7 +19,7 @@ const YARD_DEPTH := 2
 const YARD_WIDTH := 3
 ## Os lugares da toca numa casa de parede, em casas, e a folga até o que há nela, em
 ## pixels do mundo.
-const DEN_SPOTS := [0.5, 0.25, 0.75, 0.0]
+const DEN_SPOTS := [0.5, 0.25, 0.75, 0.0, 0.375, 0.625, 0.125, 0.875]
 const DEN_GAP := 3.0
 ## Quanto cada lugar de parar foge do meio da casa e a distância mínima dele à toca.
 const STRAY := Vector2(8.0, 6.0)
