@@ -134,7 +134,7 @@ func _check_torches() -> void:
 ## Com as tochas acesas de vez, o osso pega fogo e acende o pavio da bomba.
 func _check_bomb() -> void:
 	await _go(Vector2i(42, 4), Vector2.RIGHT)
-	var bomb := (preload("res://items/bomb.tscn")).instantiate() as Bomb
+	var bomb := Bomb.new()
 	_player.get_parent().add_child(bomb)
 	bomb.global_position = _center(Vector2i(48, 4))
 	await _frames(2)
@@ -181,7 +181,7 @@ func _check_bone_drop() -> void:
 	for node: Node in get_tree().get_nodes_in_group("bone_drops"):
 		node.queue_free()
 	await _go(Vector2i(63, 4), Vector2.RIGHT)
-	var drop := (preload("res://items/bone_drop.tscn")).instantiate() as BoneDrop
+	var drop := BoneDrop.new()
 	FloorEffects.of(self).add_child(drop)
 	drop.global_position = _center(Vector2i(68, 4))
 	_player.health = _player.max_health - 2

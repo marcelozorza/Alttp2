@@ -7,16 +7,16 @@
 [ext_resource type="PackedScene" path="res://enemies/minion.tscn" id="5_minion"]
 [ext_resource type="Script" path="res://ui/hud.gd" id="6_hud"]
 [ext_resource type="Script" path="res://world/test_room.gd" id="7_script"]
-[ext_resource type="PackedScene" path="res://obstacles/ledge.tscn" id="8_ledge"]
-[ext_resource type="PackedScene" path="res://obstacles/cracked_wall.tscn" id="9_cracked_wall"]
-[ext_resource type="PackedScene" path="res://obstacles/ice_block.tscn" id="10_ice_block"]
-[ext_resource type="PackedScene" path="res://obstacles/thick_ice.tscn" id="11_thick_ice"]
+[ext_resource type="Script" path="res://obstacles/ledge.gd" id="8_ledge"]
+[ext_resource type="Script" path="res://obstacles/cracked_wall.gd" id="9_cracked_wall"]
+[ext_resource type="Script" path="res://obstacles/ice_block.gd" id="10_ice_block"]
+[ext_resource type="Script" path="res://obstacles/thick_ice.gd" id="11_thick_ice"]
 [ext_resource type="PackedScene" path="res://enemies/walrus.tscn" id="12_walrus"]
 [ext_resource type="PackedScene" path="res://enemies/slinger.tscn" id="13_slinger"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="14_pause_menu"]
 [ext_resource type="PackedScene" path="res://ui/defeat_screen.tscn" id="15_defeat_screen"]
-[ext_resource type="PackedScene" path="res://objects/floor_switch.tscn" id="16_floor_switch"]
-[ext_resource type="PackedScene" path="res://obstacles/switch_door.tscn" id="17_switch_door"]
+[ext_resource type="Script" path="res://objects/floor_switch.gd" id="16_floor_switch"]
+[ext_resource type="Script" path="res://obstacles/switch_door.gd" id="17_switch_door"]
 [ext_resource type="PackedScene" path="res://ui/item_menu.tscn" id="99_item_menu"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_horizontal"]
@@ -116,30 +116,36 @@ color = Color(0.32, 0.28, 0.25, 1)
 
 [node name="Obstacles" type="Node2D" parent="."]
 
-[node name="Ledge" parent="Obstacles" instance=ExtResource("8_ledge")]
+[node name="Ledge" type="StaticBody2D" parent="Obstacles"]
 position = Vector2(112, 64)
+script = ExtResource("8_ledge")
 size = Vector2(128, 32)
 
-[node name="CrackedWall" parent="Obstacles" instance=ExtResource("9_cracked_wall")]
+[node name="CrackedWall" type="StaticBody2D" parent="Obstacles"]
 position = Vector2(400, 256)
+script = ExtResource("9_cracked_wall")
 size = Vector2(32, 72)
 
-[node name="IceBlock" parent="Obstacles" instance=ExtResource("10_ice_block")]
+[node name="IceBlock" type="StaticBody2D" parent="Obstacles"]
 position = Vector2(496, 256)
+script = ExtResource("10_ice_block")
 size = Vector2(32, 72)
 
-[node name="ThickIce" parent="Obstacles" instance=ExtResource("11_thick_ice")]
+[node name="ThickIce" type="StaticBody2D" parent="Obstacles"]
 position = Vector2(544, 256)
+script = ExtResource("11_thick_ice")
 size = Vector2(64, 64)
 
-[node name="SwitchDoor" parent="Obstacles" instance=ExtResource("17_switch_door")]
+[node name="SwitchDoor" type="StaticBody2D" parent="Obstacles"]
 position = Vector2(304, 224)
+script = ExtResource("17_switch_door")
 size = Vector2(32, 32)
 
 [node name="Switches" type="Node2D" parent="."]
 
-[node name="FloorSwitch" parent="Switches" instance=ExtResource("16_floor_switch")]
+[node name="FloorSwitch" type="Area2D" parent="Switches"]
 position = Vector2(320, 192)
+script = ExtResource("16_floor_switch")
 
 [node name="FloorEffects" type="Node2D" parent="." groups=["floor_effects"]]
 

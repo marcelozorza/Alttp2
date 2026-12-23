@@ -63,8 +63,7 @@ var _light: Lighting.Source
 static func throw_from(player: Player) -> void:
 	if not player.get_tree().get_nodes_in_group("boomerangs").is_empty():
 		return
-	var scene := load("res://items/boomerang.tscn") as PackedScene
-	var bone := scene.instantiate() as Boomerang
+	var bone := Boomerang.new()
 	bone.direction = player.facing
 	bone.thrower = player
 	bone.position = player.position + player.facing * 12.0

@@ -201,7 +201,7 @@ func _check_boss() -> void:
 	# O osso de costas: com o cão correndo para baixo, um osso que vem de
 	# cima, na mesma direção da corrida, não derruba.
 	_expect("cão: agacha para investir", await _wait_state(dog, Boss.State.CHARGE_WINDUP, 180))
-	var bone := (load("res://items/boomerang.tscn") as PackedScene).instantiate() as Boomerang
+	var bone := Boomerang.new()
 	bone.direction = Vector2.DOWN
 	bone.thrower = _player
 	_player.get_parent().add_child(bone)

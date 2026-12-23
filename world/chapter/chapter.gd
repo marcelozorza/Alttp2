@@ -38,38 +38,34 @@ const EXIT_DOOR_REACH := 4
 ## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora.
 const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM
 const PLAYER_SCENE := preload("res://player/player.tscn")
-const BONE_DROP_SCENE := preload("res://items/bone_drop.tscn")
-const CHEST_SCENE := preload("res://items/chest.tscn")
-const RELIC_SCENE := preload("res://items/relic.tscn")
-const LEDGE_SCENE := preload("res://obstacles/ledge.tscn")
-const MECH_DOOR_SCENE := preload("res://mechanics/mech_door.tscn")
-## Cena de cada tipo de bloqueio. O degrau duplo é a mesma face do degrau,
-## com duas casas de altura.
-const OBSTACLE_SCENES := {
-	ChapterMap.Block.CRACKED: preload("res://obstacles/cracked_wall.tscn"),
-	ChapterMap.Block.BOARDED: preload("res://obstacles/boarded_wall.tscn"),
-	ChapterMap.Block.ICE: preload("res://obstacles/ice_block.tscn"),
-	ChapterMap.Block.THICK_ICE: preload("res://obstacles/thick_ice.tscn"),
-	ChapterMap.Block.LEDGE: LEDGE_SCENE,
-	ChapterMap.Block.TALL_LEDGE: LEDGE_SCENE,
-	ChapterMap.Block.LOCKED: preload("res://obstacles/locked_door.tscn"),
-	ChapterMap.Block.BOSS_DOOR: preload("res://obstacles/boss_door.tscn"),
-	ChapterMap.Block.GATE: preload("res://obstacles/switch_door.tscn"),
-	ChapterMap.Block.SHUTTER: MECH_DOOR_SCENE,
-	ChapterMap.Block.BARRIER: MECH_DOOR_SCENE,
-	ChapterMap.Block.BARRIER_ALT: MECH_DOOR_SCENE,
-	ChapterMap.Block.TORCH_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.TIMED_GATE: MECH_DOOR_SCENE,
-	ChapterMap.Block.EYE_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.tscn"),
-	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.tscn"),
-	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.tscn"),
+const LEDGE := preload("res://obstacles/ledge.gd")
+const LOCKED_DOOR := preload("res://obstacles/locked_door.gd")
+const MECH_DOOR := preload("res://mechanics/mech_door.gd")
+## Classe de cada tipo de bloqueio. O degrau duplo é a mesma face do degrau, com
+## duas casas de altura.
+const OBSTACLES: Dictionary[ChapterMap.Block, GDScript] = {
+	ChapterMap.Block.CRACKED: preload("res://obstacles/cracked_wall.gd"),
+	ChapterMap.Block.BOARDED: preload("res://obstacles/boarded_wall.gd"),
+	ChapterMap.Block.ICE: preload("res://obstacles/ice_block.gd"),
+	ChapterMap.Block.THICK_ICE: preload("res://obstacles/thick_ice.gd"),
+	ChapterMap.Block.LEDGE: LEDGE,
+	ChapterMap.Block.TALL_LEDGE: LEDGE,
+	ChapterMap.Block.LOCKED: LOCKED_DOOR,
+	ChapterMap.Block.BOSS_DOOR: LOCKED_DOOR,
+	ChapterMap.Block.GATE: preload("res://obstacles/switch_door.gd"),
+	ChapterMap.Block.SHUTTER: MECH_DOOR,
+	ChapterMap.Block.BARRIER: MECH_DOOR,
+	ChapterMap.Block.BARRIER_ALT: MECH_DOOR,
+	ChapterMap.Block.TORCH_DOOR: MECH_DOOR,
+	ChapterMap.Block.TIMED_GATE: MECH_DOOR,
+	ChapterMap.Block.EYE_DOOR: MECH_DOOR,
+	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.gd"),
+	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR,
+	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.gd"),
+	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.gd"),
 }
 const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
-const FLOOR_SWITCH_SCENE := preload("res://objects/floor_switch.tscn")
-const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
 ## arredondado para cima (pedido de Marcelo em 2026-11-13). Das dungeons 4 a 8
@@ -369,7 +365,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		rooms.register(block, cell)
 		gates.add_block(block, cell)
 	elif character == MapLegend.MESSAGE:
-		var plate := MESSAGE_PLATE_SCENE.instantiate() as MessagePlate
+		var plate := MessagePlate.new()
 		plate.position = center
 		plate.text = data.messages.get(cell, "")
 		_switches.add_child(plate)
@@ -378,7 +374,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		stake.position = center + Stake.BASE_OFFSET
 		_objects.add_child(stake)
 	elif character == MapLegend.FLOOR_SWITCH:
-		var switch := FLOOR_SWITCH_SCENE.instantiate() as FloorSwitch
+		var switch := FloorSwitch.new()
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
@@ -444,7 +440,7 @@ func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void
 
 
 func _add_chest(location: String, cell: Vector2i) -> void:
-	var chest := CHEST_SCENE.instantiate() as Chest
+	var chest := Chest.new()
 	chest.location_id = location
 	var linear: Item.Id = data.items.get(location, Item.Id.NONE)
 	chest.item = Progress.item_at(data.number, location, linear) as Item.Id
@@ -461,11 +457,11 @@ func _on_chest_opened(chest: Chest) -> void:
 
 
 func _add_obstacle(slot: String, area: Rect2i) -> void:
-	var scene: PackedScene = OBSTACLE_SCENES.get(map.block_type(slot))
-	if not scene:
+	var kind := map.block_type(slot) as ChapterMap.Block
+	if not OBSTACLES.has(kind):
 		push_error("Vaga %s sem tipo de bloqueio." % slot)
 		return
-	var obstacle := scene.instantiate() as Node2D
+	var obstacle: Node2D = OBSTACLES[kind].new()
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
 	obstacle.set("size", Vector2(area.size * ChapterMap.TILE))
@@ -476,12 +472,14 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
 	elif obstacle is Ledge:
 		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
-	# A porta de mecanismo é a mesma cena para vários tipos, e o tipo decide.
-	if obstacle is MechDoor:
-		(obstacle as MechDoor).kind = map.block_type(slot) as ChapterMap.Block
+	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.
+	elif obstacle is MechDoor:
+		(obstacle as MechDoor).kind = kind
+	elif obstacle is LockedDoor:
+		(obstacle as LockedDoor).needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
 	_obstacles.add_child(obstacle)
 	_obstacle_by_slot[slot] = obstacle
-	if map.block_type(slot) in ChapterMap.SHARED:
+	if kind in ChapterMap.SHARED:
 		for y: int in area.size.y:
 			for x: int in area.size.x:
 				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
@@ -531,7 +529,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		mechanisms.room_cleared(room)
 	if enemy.fell_in_hole or not _drops_bone():
 		return
-	var bone := BONE_DROP_SCENE.instantiate() as BoneDrop
+	var bone := BoneDrop.new()
 	bone.position = enemy.global_position
 	# O ossinho cura na escala de dano da dungeon (2026-12-04): sempre o
 	# mesmo que um golpe de 2 pontos tira. Com 2 pontos fixos, no fim do jogo
@@ -555,7 +553,7 @@ func _bone_sure_health() -> int:
 
 ## A relíquia salta de onde o chefe caiu até o meio da sala.
 func _spawn_relic(room: Rect2i, from: Vector2) -> void:
-	var relic := RELIC_SCENE.instantiate() as Relic
+	var relic := Relic.new()
 	relic.position = rooms.pixels(room).get_center()
 	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)

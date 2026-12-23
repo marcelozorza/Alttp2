@@ -14,8 +14,6 @@ extends Node2D
 
 const SOLID := "#~o"
 const PLAYER_SCENE := preload("res://player/player.tscn")
-const SAVE_STONE_SCENE := preload("res://world/overworld/save_stone.tscn")
-const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 
 var map: ChapterMap
 
@@ -64,7 +62,7 @@ func _build_cells() -> void:
 			_player.position = ChapterMap.center_of(cell)
 			_objects.add_child(_player)
 		elif character == "S":
-			var stone := SAVE_STONE_SCENE.instantiate() as SaveStone
+			var stone := SaveStone.new()
 			stone.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
 			_objects.add_child(stone)
 			_stone_cell = cell
@@ -80,7 +78,7 @@ func _build_cells() -> void:
 ## cada uma fica presa ao mapa inteiro, porque o mundo não se divide em salas.
 func _build_plates() -> void:
 	for entry: Array in OverworldData.MESSAGES:
-		var plate := MESSAGE_PLATE_SCENE.instantiate() as MessagePlate
+		var plate := MessagePlate.new()
 		plate.position = (entry[0] as Vector2) * ChapterMap.TILE
 		plate.text = entry[1]
 		plate.room_pixels = map.area().size
