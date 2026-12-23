@@ -85,13 +85,16 @@ func take(cells: Array[Vector2i]) -> void:
 		_taken[cell] = true
 
 
-## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura.
-func is_open(place: Rect2i) -> bool:
+## Verdadeiro onde o chão está livre, sem nada posto, e todo na mesma altura. chest é a
+## casa do baú que pode ficar em cima do que for posto ali.
+func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
 	var level := _map.height_level(place.position)
 	for y: int in range(place.position.y, place.end.y):
 		for x: int in range(place.position.x, place.end.x):
 			var cell := Vector2i(x, y)
-			if not _map.is_clear(cell) or _taken.has(cell) or _map.height_level(cell) != level:
+			if not _map.is_clear(cell) and cell != chest:
+				return false
+			if _taken.has(cell) or _map.height_level(cell) != level:
 				return false
 	return true
 
@@ -171,8 +174,9 @@ func _lay_arena() -> void:
 
 ## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe no meio, tenta a
 ## outra, e se é por uma parede ou um buraco encostado nela, as duas tentam o meio do maior
-## piso livre e do igual a ele do outro lado. Nas ilhas da torre, cada uma leva a dela, e a
-## da mina não sai de onde os trilhos se cruzam.
+## piso livre e do igual a ele do outro lado. Se é por outra coisa, a peça vai para baixo de
+## um baú. Nas ilhas da torre, cada uma leva a dela, e a da mina não sai de onde os trilhos
+## se cruzam.
 func _place_emblems() -> void:
 	var screen := _area.position / ChapterRooms.ROOM_TILES
 	var turn := screen.x + screen.y + _look.first_emblem
@@ -181,9 +185,21 @@ func _place_emblems() -> void:
 			turn = _place_emblem(open_floor, turn, 0.0) + 1
 	elif _look.track:
 		_place_emblem(_area, turn, 0.0)
-	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0 and _emblem_for(_area, turn, 0.0) >= 0:
+	elif _place_emblem(_area, turn, EMBLEM_GAP) >= 0:
+		return
+	elif _emblem_for(_area, turn, 0.0) >= 0:
 		for open_floor: Rect2i in open_floors():
 			_place_emblem(open_floor, turn, EMBLEM_GAP)
+	else:
+		_show_off_chest(turn)
+
+
+## Põe a peça embaixo do primeiro baú da sala que tem chão livre em toda a volta.
+func _show_off_chest(turn: int) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(_area):
+		if ChapterMap.is_location(_map.tile(cell)):
+			if _place_emblem(Rect2i(cell, Vector2i.ONE), turn, EMBLEM_GAP) >= 0:
+				return
 
 
 ## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1.
@@ -200,13 +216,13 @@ func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
 
 
 ## A primeira peça, a partir da vez, que cabe no meio de um piso com gap casas de folga até
-## o que não é piso, ou -1.
+## o que não é piso, ou -1. O piso de uma casa só é o de um baú, que fica em cima da peça.
 func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 	for i: int in _look.emblems.size():
 		var kind := (turn + i) % _look.emblems.size()
 		var place := _middle_of(open_floor, _look.emblems[kind])
 		var around := ChapterMap.cells_in(_cells_under(place.grow(gap)))
-		if is_open(_cells_under(place)) and around.all(_map.is_firm):
+		if is_open(_cells_under(place), open_floor.position) and around.all(_map.is_firm):
 			return kind
 	return -1
 
