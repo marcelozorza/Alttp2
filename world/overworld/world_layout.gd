@@ -17,7 +17,7 @@ class_name WorldLayout
 ## WEATHER é o ar próprio de alguns terrenos: o tema dele (world/air.gd) e a área
 ## da elipse, em pixels do mundo.
 ##
-## FLOCKS são os bandos de passarinhos (world/overworld/bird.gd): a plumagem, o
+## FLOCKS são os bandos de passarinhos (world/wildlife/bird.gd): a plumagem, o
 ## meio do bando, em pixels do mundo, e quantos são.
 ##
 ## SUN é para onde vai a sombra de cada pixel de altura. As do chão já estão

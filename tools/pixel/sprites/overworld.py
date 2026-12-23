@@ -1,7 +1,7 @@
 """Mundo de chegada: o chão, os objetos, as plantas, as fachadas e as pás do
 moinho."""
 
-from .. import birds, water
+from .. import water
 from ..models import entrances
 from ..sheet import Ramp, Sheet, Still
 from ..world import meadow, place, scenery
@@ -33,9 +33,4 @@ def items():
     sheets.append(blades.clip("spin", turns, ticks=4))
     drift = Sheet("cascade_mist", water.MIST_SIZE, water.MIST_FOOT, loose=True)
     sheets.append(drift.run("rise", water.mist, 16, 4))
-    flock = Sheet("birds", birds.SIZE, birds.FOOT)
-    for kind in birds.PLUMAGES:
-        for clip, (poses, ticks, loop) in birds.CLIPS.items():
-            flock.clip(f"{kind}_{clip}", birds.frames(kind, poses), ticks, loop)
-    sheets.append(flock)
     return sheets

@@ -1,8 +1,9 @@
 class_name Bird
 extends Node2D
-## Um passarinho do mundo de chegada. No chão ele cisca, pula e olha em volta.
-## Assustado, voa para fora da tela, e volta a pousar no mesmo lugar depois que
-## o Giorgino se afasta. O bando (Flock) dá o passo de cada um e espalha o susto.
+## Um passarinho do mundo de chegada, da torre ou do castelo final. No chão ele cisca,
+## pula e olha em volta. Assustado, voa para fora da tela, e volta a pousar no mesmo
+## lugar depois que o Giorgino se afasta. O bando (Flock) dá o passo de cada um e
+## espalha o susto.
 ##
 ## É só desenho: não barra, não apanha e tem sorteio próprio, para não mexer no
 ## do jogo.
@@ -178,4 +179,4 @@ func _draw() -> void:
 		return
 	if _height < TREETOPS:
 		GroundShadow.draw(self, Vector2(0.0, -1.0), SHADOW * (1.0 - 0.5 * _height / TREETOPS))
-	SHEET.draw(self, _index, ArtTexture.pixel(Vector2(0.0, -_height)), _heading.x < 0.0)
+	Footing.paint(self, SHEET, _index, ArtTexture.pixel(Vector2(0.0, -_height)), _heading.x < 0.0)

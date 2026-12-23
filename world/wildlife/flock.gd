@@ -1,7 +1,7 @@
 class_name Flock
 extends Node2D
-## Um bando de passarinhos do mundo de chegada, em volta de um ponto do chão. O
-## susto de um passa para os vizinhos, e o bando que está fora da tela dorme.
+## Um bando de passarinhos em volta de um ponto do chão. O susto de um passa para os
+## vizinhos, e o bando que está fora da tela dorme.
 
 ## Até onde eles se espalham em volta do meio, em pixels do mundo.
 const SPREAD := Vector2(34.0, 16.0)
@@ -36,7 +36,7 @@ func _physics_process(_delta: float) -> void:
 	var danger := player.global_position
 	_is_flying = false
 	for bird: Bird in _birds:
-		if bird.is_startled(danger):
+		if bird.is_startled(danger) or (Shake.just_began() and bird.is_on_ground()):
 			_alarm(bird, danger)
 		bird.step(danger)
 		_is_flying = _is_flying or bird.is_flying()
