@@ -22,8 +22,10 @@ extends Resource
 ## Onde essa parte está na textura.
 @export var regions: Array[Rect2] = []
 
-## Parte pintada de cada sequência inteira, medida na primeira vez.
+## Parte pintada de cada sequência inteira e a linha do chão dela, medidas na
+## primeira vez.
 var _clip_bounds := {}
+var _footings := {}
 
 
 ## Nome da sequência para onde o personagem olha. Quem não tem aquela direção
@@ -80,6 +82,18 @@ func clip_bounds(clip: StringName, flipped := false) -> Rect2:
 	if flipped:
 		rect.position.x = -rect.end.x
 	return rect
+
+
+## A linha do chão da sequência, a partir da origem: a base do quadro que menos
+## desce. No passo, o pé que vai à frente passa dela.
+func footing(clip: StringName) -> float:
+	if not _footings.has(clip):
+		var data: PackedInt32Array = clips[clip]
+		var line := INF
+		for index: int in range(data[0], data[0] + data[1]):
+			line = minf(line, painted[index].end.y)
+		_footings[clip] = line
+	return _footings[clip]
 
 
 ## Desenha um quadro com a origem dele em at. Só vale dentro do _draw.

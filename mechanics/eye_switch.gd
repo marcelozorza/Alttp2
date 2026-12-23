@@ -51,5 +51,5 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 26.0)
-	SHEET.draw(self, SHEET.frame(&"open" if open else &"closed", Clock.tick - _open_tick))
+	var index := SHEET.frame(&"open" if open else &"closed", Clock.tick - _open_tick)
+	Mirror.stand(self, SHEET, index, 26.0)

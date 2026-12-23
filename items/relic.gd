@@ -102,4 +102,5 @@ func _draw() -> void:
 	var bob := sin(maxi(age - LEAP_TICKS, 0) * 0.08) * 4.0
 	GroundShadow.draw(self, ArtTexture.pixel(ground), 34.0)
 	var at := ground - Vector2(0.0, _height(age) - bob)
-	SHEET.draw(self, SHEET.frame(&"turn", Clock.tick), ArtTexture.pixel(at))
+	var index := SHEET.frame(&"turn", Clock.tick)
+	Mirror.paint(self, SHEET, index, ArtTexture.pixel(at), false, ground.y)

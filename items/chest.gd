@@ -80,12 +80,11 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 36.0)
 	var elapsed := Clock.tick - _open_tick
 	var clip := &"closed"
 	if is_open:
 		clip = &"open" if elapsed < SHOW_ITEM_TICKS else &"empty"
-	SHEET.draw(self, SHEET.frame(clip, elapsed))
+	Mirror.stand(self, SHEET, SHEET.frame(clip, elapsed), 36.0)
 	if is_open and elapsed >= LID_TICKS and elapsed < SHOW_ITEM_TICKS:
 		ToolIcons.draw(self, item, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
 

@@ -15,6 +15,11 @@ const RAMP := preload("res://art/water_ramp.res")
 const TREES := preload("res://art/world_trees.res")
 const PROPS := preload("res://art/world_props.res")
 const FLAME := preload("res://art/brazier_flame.res")
+const MIST := preload("res://art/cascade_mist.res")
+## Meio do pé da cascata, onde a névoa nasce.
+const CASCADE_FOOT := Vector2(992.0, 434.0)
+## Do alto do barranco ao que a água reflete dele, em pixels.
+const BANK := 10.0
 ## Objetos duros, que o vento não balança.
 const STIFF: Array[String] = ["rock", "column", "sign", "fence", "lantern", "ore", "campfire"]
 
@@ -33,6 +38,10 @@ func _ready() -> void:
 	water.shader = preload("res://world/overworld/ground.gdshader")
 	water.set_shader_parameter(&"ramp", RAMP)
 	material = water
+	_loop(self, MIST, &"rise", CASCADE_FOOT)
+	var mirror := Mirror.new()
+	mirror.on_water(GROUND, BANK)
+	add_child(mirror)
 
 
 func _physics_process(_delta: float) -> void:
@@ -49,7 +58,8 @@ func _draw() -> void:
 	draw_texture(GROUND, Vector2.ZERO)
 
 
-## Põe os objetos e as plantas de WorldLayout na camada dos personagens.
+## Põe os objetos, as plantas e os pássaros de WorldLayout na camada dos
+## personagens.
 func plant(layer: Node2D) -> void:
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
@@ -64,6 +74,8 @@ func plant(layer: Node2D) -> void:
 		var clip := StringName(entry[0] as String)
 		for i: int in range(1, entry.size(), 2):
 			_add(layer, clip, Vector2(entry[i], entry[i + 1])).material = _breeze
+	for flock: Array in WorldLayout.FLOCKS:
+		Flock.settle(layer, flock[0], flock[1], flock[2])
 
 
 func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
@@ -82,10 +94,12 @@ static func _sway(strength: float) -> ShaderMaterial:
 	return result
 
 
+static func _loop(parent: Node2D, sheet: SpriteSheet, clip: StringName, at: Vector2) -> void:
+	var loops := Loops.of(sheet, [at])
+	loops.clip = clip
+	parent.add_child(loops)
+
+
 func _light_fire(fire: Sprite2D) -> void:
-	var flames := Flames.new()
-	flames.sheet = FLAME
-	flames.clip = &"big"
-	flames.positions = [Vector2(0.0, -2.0)]
-	fire.add_child(flames)
+	_loop(fire, FLAME, &"big", Vector2(0.0, -2.0))
 	Lighting.add(fire, 120.0, Lighting.FIRE, 0.2, Vector2(0.0, -12.0))

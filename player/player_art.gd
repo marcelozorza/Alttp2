@@ -37,6 +37,8 @@ const CATCH_UP := 3.0
 const BODY_MIDDLE := -24.0
 const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]
 const TUMBLE_TICKS := 3
+## A sola das patas, a partir da origem dele.
+const SOLE := 8.0
 
 ## Quanto o desenho ainda está fora da posição real, em pixels, depois de
 ## cruzar um degrau.
@@ -53,6 +55,10 @@ var _last_step := 0
 @onready var _sweat: Sprite2D = $Sweat
 @onready var _lock_bar: ColorRect = $SwordLock
 @onready var _lock_width: float = _lock_bar.size.x
+
+
+func _ready() -> void:
+	Mirror.reflect(_body, _player, SOLE)
 
 
 func refresh() -> void:

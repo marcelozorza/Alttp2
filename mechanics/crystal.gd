@@ -57,5 +57,4 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 26.0)
-	SHEET.draw(self, SHEET.frame(&"orange" if lit else &"blue", Clock.tick))
+	Mirror.stand(self, SHEET, SHEET.frame(&"orange" if lit else &"blue", Clock.tick), 26.0)

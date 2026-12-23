@@ -43,7 +43,7 @@ MAP = [
 WIDTH, HEIGHT = len(MAP[0]), len(MAP)
 CLIFF_ROW = 11
 STAIR = (19, 21)
-FALL = (29, 32)
+FALL = (29, 33)
 BRIDGE_ROWS = (16, 19)
 
 # Enfeites: desenho, coluna e linha do pé, em casas. Os que barram ficam sobre
@@ -122,6 +122,22 @@ FIELDS = [
 SNOW = [(34.0, 3.6, 5.2, 2.6), (36.6, 5.4, 2.4, 2.2), (31.4, 3.2, 2.2, 1.6)]
 ASH = [(25.0, 3.6, 3.6, 2.0), (22.4, 4.4, 1.6, 0.9), (27.4, 4.6, 1.5, 0.9)]
 SAND = [(15.0, 3.8, 3.4, 1.9), (12.4, 4.8, 1.8, 1.2), (17.4, 5.4, 1.6, 1.0)]
+# O ar de cada terreno (world/air.gd): neve, brasas e a poeira que o vento leva,
+# nas ruínas e no trigal do moinho.
+WEATHER = {"ice": SNOW, "keep": ASH, "windmill": [*SAND, (32.5, 20.4, 5.4, 3.4)]}
+
+# Bandos de passarinhos: a plumagem, a coluna e a linha do meio do bando, em
+# casas, e quantos são. O chão em volta tem de estar livre.
+FLOCKS = [
+    ("sparrow", 25.0, 22.7, 4),
+    ("robin", 15.1, 21.8, 3),
+    ("sparrow", 14.4, 6.9, 4),
+    ("robin", 13.2, 8.6, 3),
+    ("sparrow", 9.4, 15.0, 3),
+    ("bluebird", 27.6, 10.5, 3),
+    ("bluebird", 31.2, 18.1, 3),
+    ("snowbird", 30.5, 4.6, 3),
+]
 
 
 def cells(characters):

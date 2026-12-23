@@ -154,6 +154,7 @@ func _ready() -> void:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
 	_map_view.refresh()
 	($Air as Air).map_view = _map_view
+	($Mirror as Mirror).on_floor(_map_view)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map, _walls)

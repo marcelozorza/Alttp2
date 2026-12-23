@@ -18,6 +18,8 @@ const HOLE := ","
 ## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
 ## seguram. Só o voo planado da coleira de fusão passa por cima.
 const ABYSS := "`"
+## Chão de gelo liso (mechanics/ice_field.gd).
+const ICE := "~"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"
@@ -65,7 +67,7 @@ const MECHANISMS := {
 	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],
-	"~": [&"ice"],
+	ICE: [&"ice"],
 	"⇒": [&"fan", "right"],
 	"⇐": [&"fan", "left"],
 	"⇑": [&"fan", "up"],

@@ -71,8 +71,7 @@ func _remaining() -> float:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 24.0)
-	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"cold", 0))
+	Mirror.stand(self, SHEET, SHEET.frame(&"lit" if lit else &"cold", 0), 24.0)
 	if not lit:
 		return
 	var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)

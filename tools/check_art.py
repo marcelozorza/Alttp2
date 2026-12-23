@@ -92,7 +92,7 @@ def main():
         if path.stem not in names:
             problems.append(f"{path.stem}: recurso sem desenho em art/source")
     layout = ROOT / "world" / "overworld" / "world_layout.gd"
-    if layout.read_text(encoding="utf-8") != place.script():
+    if layout.read_text(encoding="utf-8") != place.script(*place.everything()):
         problems.append("world_layout.gd: rode python3 -m tools.pixel.world.place")
     for problem in problems:
         print("ERRO", problem)
