@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material
+from ..sdf import Material, along
 from .common import arm, eyes, figure, fur, gait, inside, joint, leg, stripes
 
 TAU = math.tau
@@ -551,51 +551,90 @@ def armadillo(clip, t):
 # ------------------------------------------------------------------ bolha de lava
 
 
-def _embers(local, _model, _part):
-    """Casca escura com a lava acesa nas rachaduras."""
+def _molten(local, _model, _part):
+    """Lava com veios mais claros, que clareia para baixo, onde está mais quente."""
     x, y, z = local.T
-    a = np.arctan2(x, z)
-    crack = np.abs(np.sin(a * 2.5 + np.sin(y * 0.5) * 1.1) + np.sin(y * 0.34 + a) * 0.7) < 0.13
-    crack &= (np.abs(a) > 0.85) | (y < -5.0)
-    return {"fire": crack}, np.where(crack, 0.30, 0.0).astype(np.float32)
+    vein = np.sin(x * 0.42 + np.sin(y * 0.55 + z * 0.3) * 1.6) + np.sin(z * 0.38 - y * 0.3)
+    return {}, (np.clip(-y * 0.022, -0.16, 0.22) + np.where(vein > 0.9, 0.13, np.where(vein < -1.1, -0.12, 0.0))).astype(np.float32)
 
 
-CRUST = Material("red", shift=-0.32, gloss=0.2, paint=_embers)
-CRUST_PLAIN = Material("red", shift=-0.32)
+MAGMA = Material("fire", shift=0.10, contrast=0.55, paint=_molten)
+SPILL = Material("fire", shift=0.24, contrast=0.5)
+# Mais escura do que parece certo na folha: o fogo dela mesma a clareia no jogo.
+BASALT = Material("keep_wall", shift=-0.17, contrast=1.15)
 FLAMES = [Material("fire", glow=g) for g in (0.42, 0.62, 0.86)]
-LAVA_EYES = {"angry_l": ["ko....", "oyyo..", "oyyyo.", "oyyyo.", ".oyyo.", "..oo.."], "angry_r": ["....ok", "..oyyo", ".oyyyo", ".oyyyo", ".oyyo.", "..oo.."]}
+LAVA_EYES = {"angry_l": ["yy....", "yyyy..", ".yyyyy", ".yyyy.", "..yy.."], "angry_r": ["....yy", "..yyyy", "yyyyy.", ".yyyy.", "..yy.."]}
+# As placas da casca: giro em volta do corpo, altura e tamanho. A da frente é a máscara.
+PLATES = (
+    (58, 34, 5.6), (-58, 34, 5.8), (104, 14, 5.2), (-104, 14, 5.4), (148, 30, 5.8), (-148, 30, 5.6), (180, 2, 5.4),
+    (90, 54, 4.6), (-90, 54, 4.6), (180, 56, 4.8), (140, -14, 4.4), (-140, -14, 4.4), (66, -8, 3.8), (-66, -8, 3.8),
+)
 
 
 def lava(clip, t):
-    """Bolha de casca vermelha escura, de olhos acesos e chama na cabeça."""
+    """Bolha de lava derretida, com placas de pedra boiando em volta dela, máscara de
+    olhos acesos, boca aberta e fogo saindo do alto."""
     turn = t * TAU
-    wave = math.sin(turn)
-    m = figure(1.0)
-    (lz, ll), (rz, rl), _bounce, sway = gait(t, 5.0, 3.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    squash, lean = 1.0 + wave * 0.04, 0.0
+    m = figure(1.1)
+    squash, lean, loose = 1.0 + math.sin(turn) * 0.04, 0.0, 0.0
     if clip == "walk":
-        squash, lean = 1.0 + math.sin(turn * 2) * 0.07, 6.0
+        squash, lean = 1.0 + math.sin(turn * 2) * 0.07, 7.0
     elif clip == "hit":
-        squash, lean = 0.84, -16.0
+        squash, lean, loose = 0.86, -14.0, 2.6
     wide = 1.0 / math.sqrt(squash)
-    for side, z, up in ((-1, lz, ll), (1, rz, rl)):
-        m.ball((side * 7.4, 3.0 + up, z + 2.0), (4.8, 3.2, 5.8), CRUST_PLAIN)
-    with m.push((0, 3.0, 0), (lean, 0, sway * 4.0)):
-        m.ball((0, 12.0 * squash, 0), (16.4 * wide, 13.4 * squash, 14.4 * wide), CRUST)
-        # Cratera na cabeça, de onde sai o fogo.
-        top = 23.4 * squash
-        m.ring((0, top, -0.6), 5.6, 2.0, CRUST_PLAIN, blend=2)
-        for i, (x, z, h) in enumerate(((0, -1, 17), (-3.6, 0, 11), (3.8, -1, 12.6))):
-            flick = math.sin(turn + i * 1.9) * 2.4 - lean * 0.10
-            high = top + h * (0.88 + 0.12 * math.sin(turn * 2 + i))
-            middle = (x * 1.1 + flick * 0.4, (top + high) / 2, z)
-            m.limb((x, top - 1.0, z), middle, 4.6 - abs(x) * 0.3, 3.2, FLAMES[i % 2], blend=1.5)
-            m.limb(middle, (x * 0.8 + flick * 1.3, high, z - 1), 3.2, 0.7, FLAMES[i % 2], blend=1.5)
-        m.limb((0, top - 1.0, 3.4), (math.sin(turn + 1) * 1.2, top + 7.6, 3.0), 2.8, 0.8, FLAMES[2])
+    size = np.array([15.4 * wide, 13.0 * squash, 13.8 * wide])
+    # A barra derretida escorre em gomos, que avançam um de cada vez.
+    m.ball((0, 1.6, -1), (17.6 * wide, 3.4, 15.0 * wide), SPILL)
+    for i in range(7):
+        a = math.radians(-90 + i * 60)
+        push = 1.0 + 0.10 * math.sin(turn + i * 2.1)
+        m.ball((math.cos(a) * 14.2 * push, 1.9, math.sin(a) * 11.6 * push), (4.8, 2.7, 4.4), SPILL, blend=2)
+    with m.push((0, 1.6, 0), (lean, 0, math.sin(turn) * 3.0 if clip == "walk" else 0)):
+        middle = np.array([0, 12.6 * squash, 0])
+        m.ball(middle, size, MAGMA, blend=3)
+        for i, (around, height, big) in enumerate(PLATES):
+            a, e = math.radians(around), math.radians(height)
+            way = np.array([math.sin(a) * math.cos(e), math.sin(e), math.cos(a) * math.cos(e)])
+            drift = 0.5 * math.sin(turn + i * 2.4) + loose
+            with m.push(middle + way * (size + drift), along(way / size)):
+                m.stone((0, 0, 0), (big, 2.5, big * 0.86), BASALT, rot=(0, 47 * i, 0))
+        # A máscara, com o cenho no meio, e os dentes de pedra em volta da boca.
+        with m.push(middle + np.array([0, 3.4 * squash, size[2] - 1.6 + loose * 0.5]), (-10, 0, 0)):
+            for side in (-1, 1):
+                m.box((side * 5.2, 0.4, -1.0), (5.4, 3.9, 2.0), BASALT, rot=(0, side * 24, side * 14), round=1.0)
+            m.box((0, 2.0, 0.2), (2.6, 3.4, 2.0), BASALT, round=0.9)
+        jaw = 1.0 + 0.5 * math.sin(turn) if clip != "hit" else 2.6
+        mouth = middle + np.array([0, -4.8 * squash, size[2] - 1.2])
+        m.ball(mouth, (6.4, 2.0 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
+        for x, tall, up in ((-4.4, 2.6, 1), (0, 2.2, 1), (4.4, 2.6, 1), (-2.4, 2.2, -1), (2.4, 2.2, -1)):
+            root = mouth + np.array([x, up * (2.6 + jaw * 0.5), 0.9])
+            m.limb(root, root - np.array([0, up * tall, -0.5]), 1.5, 0.5, BASALT)
+        # A cratera, de onde sai o fogo.
+        top = middle[1] + size[1] - 1.4
+        for i in range(6):
+            a = math.tau * i / 6 + 0.4
+            m.stone((math.cos(a) * 6.0, top + 0.6, -1.0 + math.sin(a) * 5.4), (2.7, 2.7, 2.5), BASALT, rot=(20 * math.sin(a), 61 * i, 0))
+        # Línguas escuras nas quinas, claras nos lados e a comprida no meio, para o fogo ter
+        # as três cores de qualquer ângulo.
+        blow = -lean * 0.22
+        for i in range(9):
+            a = math.tau * (i - 1) / 8
+            flick = math.sin(turn + i * 1.9)
+            if i == 0:
+                far, tall, fat, tone = 0.0, 17.0, 4.2, 1
+            elif i % 2:
+                far, tall, fat, tone = 4.4, 6.0, 2.2, 2
+            else:
+                far, tall, fat, tone = 4.0, 11.4, 2.9, 0
+            x, z = math.cos(a) * far, math.sin(a) * far * 0.8 - 1.2
+            high = tall * (0.88 + 0.12 * math.sin(turn * 2 + i * 1.3))
+            waist = (x * 1.05 + flick * 0.6, top + high * 0.46, z + blow * 0.4)
+            m.limb((x, top - 1.0, z), waist, fat, fat * 0.78, FLAMES[tone], blend=0.8)
+            m.limb(waist, (x * 0.6 + flick * 2.0, top + high, z * 0.7 + blow), fat * 0.78, 0.5, FLAMES[tone], blend=0.8)
         if clip == "hit":
-            eyes(m, 6.0, 13.0 * squash, 13.6 * wide, "hurt", {"k": "#fff5b4"}, spread=0.25)
+            eyes(m, 5.4, middle[1] + 3.6 * squash, size[2] + 1.0, "hurt", {"k": "#fff5b4"}, spread=0.25)
         else:
             for side, name in ((-1, "angry_l"), (1, "angry_r")):
-                m.stamp((side * 6.0, 13.0 * squash, 13.4 * wide), LAVA_EYES[name], {"y": "#fff5b4", "o": "#ff942a", "k": "#360f28"}, (side * 0.25, 0.05, 1), depth=7)
+                m.stamp((side * 5.0, middle[1] + 3.4 * squash, size[2] + 0.6), LAVA_EYES[name], {"y": "#fff5b4"}, (side * 0.25, 0.05, 1), depth=7)
     m.pop()
     return m
