@@ -121,10 +121,9 @@ func enemies_alive(room: Rect2i) -> int:
 func foe_arts(room: Rect2i) -> Array[CreatureArt]:
 	var arts: Array[CreatureArt] = []
 	for actor: Node2D in actors.get(room, []):
-		if actor.visible and (actor is Enemy or actor is Boss):
-			var art := actor.get_node("Art") as CreatureArt
-			if art.visible:
-				arts.append(art)
+		var foe := actor as Creature
+		if foe and foe.visible and foe.art.visible:
+			arts.append(foe.art)
 	return arts
 
 

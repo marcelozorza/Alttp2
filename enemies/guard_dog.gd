@@ -63,23 +63,17 @@ func is_stunned() -> bool:
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
-	var now := Clock.tick
 	if not is_stunned():
-		_immune_tick = now
-		Sfx.play(&"immune")
-		return
-	if now - _hit_tick < GameMath.ticks(hit_cooldown):
-		return
-	_take_damage(amount, kind)
+		_refuse()
+	elif Clock.tick - _hit_tick >= GameMath.ticks(hit_cooldown):
+		_take_damage(amount, kind)
 
 
 func _update_state() -> void:
 	var now := Clock.tick
 	var moved := global_position - _last_position
 	_last_position = global_position
-	var to_player := _to_player()
-	if to_player != Vector2.ZERO:
-		_look = GameMath.snap_8(to_player)
+	_face_player()
 	_check_bones()
 	var elapsed := now - _state_tick
 	match _state:
@@ -91,11 +85,9 @@ func _update_state() -> void:
 				_start_windup()
 		State.CHARGE_WINDUP:
 			if elapsed >= GameMath.ticks(charge_windup_time):
-				_charge_landed = false
-				velocity = _charge_direction * charge_speed * Enemy.SPEED_SCALE
-				_enter(State.CHARGE)
+				_charge()
 		State.CHARGE:
-			var expected := charge_speed * Enemy.SPEED_SCALE / Engine.physics_ticks_per_second
+			var expected := charge_speed * SPEED_SCALE / Engine.physics_ticks_per_second
 			var crashed := (
 				elapsed > CRASH_GRACE_TICKS
 				and moved.dot(_charge_direction) < expected * CRASH_SPEED_FRACTION
@@ -144,8 +136,7 @@ func _check_bones() -> void:
 func _bone_hit(bone: Boomerang) -> void:
 	var charging := _state == State.CHARGE or _state == State.CHARGE_WINDUP
 	if not charging or bone.direction.dot(_charge_direction) > -0.5:
-		_immune_tick = Clock.tick
-		Sfx.play(&"immune")
+		_refuse()
 		return
 	_stun_until_tick = Clock.tick + GameMath.ticks(stun_time)
 	velocity *= 0.25
@@ -154,6 +145,8 @@ func _bone_hit(bone: Boomerang) -> void:
 
 
 ## Derrubado, fica deitado, tonto, com estrelas em volta da cabeça.
-func _show(clip: StringName, look: Vector2, elapsed: int, color: Color, blink: bool) -> void:
-	_art.dizzy = is_stunned()
-	super(&"stunned" if is_stunned() else clip, look, elapsed, color, blink)
+func _show(
+	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+) -> void:
+	art.dizzy = is_stunned()
+	super(&"stunned" if is_stunned() else clip, look, elapsed, color, warning)

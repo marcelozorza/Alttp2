@@ -482,17 +482,10 @@ func _depth(cell: Vector2i) -> int:
 func _is_block(cell: Vector2i) -> bool:
 	if not _blocks.has(cell):
 		var room := ChapterRooms.cells_of(rooms.of_cell(cell))
-		var wall := {cell: true}
-		var frontier: Array[Vector2i] = [cell]
-		var is_loose := true
-		while frontier:
-			var at: Vector2i = frontier.pop_back()
-			is_loose = is_loose and room.grow(-1).has_point(at)
-			for side: Vector2i in SIDE_SHADOWS:
-				var next := at + side
-				if room.has_point(next) and not wall.has(next) and not map.is_inside(next):
-					wall[next] = true
-					frontier.append(next)
+		var wall := ChapterMap.spread(
+			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not map.is_inside(at)
+		)
+		var is_loose := wall.all(room.grow(-1).has_point)
 		for part: Vector2i in wall:
 			_blocks[part] = is_loose
 	return _blocks[cell]

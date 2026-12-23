@@ -1,0 +1,114 @@
+class_name Creature
+extends MomentumBody
+## O que um inimigo e um chefe têm em comum: a vida, quanto cada golpe fere e o
+## desenho, com o clarão que conta o que o golpe fez.
+##
+## Cada tipo de golpe tem um multiplicador de dano, que é a parte de pedra,
+## papel e tesoura do combate. Multiplicador zero torna a criatura imune: o
+## golpe só a empurra, e ela pisca em cinza. A chama forte tem o próprio
+## multiplicador, para que o gelo grosso ceda só a ela.
+##
+## O que muda de uma para outra, como o ciclo de ataques e quando ela aceita
+## dano, fica em enemy.gd, em boss.gd e em cada chefe.
+
+## Escala de velocidade de todos os inimigos e chefes: andar, bote, investida,
+## voo, túnel e a onda da pancada (pedido de Marcelo em 2026-12-05, 20% mais
+## lentos). Aplicada onde a velocidade vira movimento, para valer também com os
+## valores das cenas.
+const SPEED_SCALE := 0.8
+## Ticks de um pisca do aviso de ataque, quantos deles são em amarelo e o
+## tremor, em pixels, que vai junto.
+const WARNING_TICKS := 8
+const WARNING_LIT_TICKS := 4
+const WARNING_SHAKE := Vector2(1.4, 0.0)
+
+@export_group("Vida")
+## Pontos de vida.
+@export_range(1, 120, 1) var max_health := 3
+## Multiplicador do dano da espada.
+@export_range(0, 10, 1) var sword_factor := 1
+## Multiplicador do dano do fogo.
+@export_range(0, 10, 1) var fire_factor := 1
+## Multiplicador do dano da chama forte. Em geral o dobro do fogo comum. Uma
+## criatura de gelo grosso tem fogo comum zero e chama forte maior que zero.
+@export_range(0, 20, 1) var strong_fire_factor := 2
+## Multiplicador do dano da explosão.
+@export_range(0, 10, 1) var blast_factor := 1
+
+var health := 0
+
+var _hit_tick := -1000
+var _immune_tick := -1000
+## Área em que um ataque dela procura o personagem.
+var _hurt_shape := RectangleShape2D.new()
+
+@onready var art: CreatureArt = $Art
+@onready var _home := global_position
+@onready var _base: CollisionShape2D = $Base
+
+
+## Recebe um golpe. O empurrão vem separado, pela física. Quem herda decide
+## quando o golpe vale.
+func take_hit(_amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
+	pass
+
+
+## Desconta o golpe da vida, conforme o multiplicador. Diz se ele feriu.
+func _lose_health(amount: int, kind: Hit.Kind) -> bool:
+	var factor := Hit.factor(kind, sword_factor, fire_factor, strong_fire_factor, blast_factor)
+	if factor == 0:
+		_refuse()
+		return false
+	health -= amount * factor
+	_hit_tick = Clock.tick
+	return true
+
+
+## O golpe não a afeta: ela só pisca em cinza.
+func _refuse() -> void:
+	_immune_tick = Clock.tick
+	Sfx.play(&"immune")
+
+
+## Volta ao ponto inicial, parada e com a vida cheia.
+func _restore() -> void:
+	health = max_health
+	art.life = 1.0
+	art.settle()
+	global_position = _home
+	velocity = Vector2.ZERO
+
+
+## Põe em jogo ou tira. Fora de jogo, ela não aparece nem bloqueia nada.
+func _set_running(running: bool) -> void:
+	visible = running
+	process_mode = Node.PROCESS_MODE_INHERIT if running else Node.PROCESS_MODE_DISABLED
+	_set_solid(running)
+
+
+func _set_solid(solid: bool) -> void:
+	_base.set_deferred("disabled", not solid)
+
+
+func _to_player() -> Vector2:
+	var player := Player.find(get_tree())
+	return (player.global_position - global_position) if player else Vector2.ZERO
+
+
+## Põe na tela o quadro, a vida e o clarão: vermelho ao levar dano, cinza
+## quando o golpe não a afeta, amarelo piscando no aviso de um ataque e, fora
+## isso, a cor pedida. O golpe vale mais que o aviso.
+func _show(
+	clip: StringName, look: Vector2, elapsed: int, color := Hit.NO_FLASH, warning := false
+) -> void:
+	var blinks := warning and posmod(elapsed, WARNING_TICKS) < WARNING_LIT_TICKS
+	if Clock.tick - _hit_tick < Hit.FLASH_TICKS:
+		color = Hit.HURT_FLASH
+	elif Clock.tick - _immune_tick < Hit.FLASH_TICKS:
+		color = Hit.IMMUNE_FLASH
+	elif blinks:
+		color = Hit.WINDUP_FLASH
+	art.shake = WARNING_SHAKE if blinks else Vector2.ZERO
+	art.life = float(health) / max_health
+	art.flash(color)
+	art.play(clip, look, elapsed)

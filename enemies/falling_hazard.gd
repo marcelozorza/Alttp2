@@ -8,6 +8,7 @@ extends Node2D
 ## folha tem a sequência fall, e quem tem também a stuck fica fincado no chão
 ## por um tempo. É só desenho: depois da batida, nada mais fere.
 
+const GROUP := &"falling_hazards"
 const AIM := preload("res://art/fall_aim.res")
 const AIR_LAYER := 40
 ## Ticks da queda à vista, e quanto ela cai em cada um.
@@ -39,7 +40,7 @@ static func drop(
 	radius: float,
 	damage: int,
 	jumpable: bool
-) -> FallingHazard:
+) -> void:
 	var hazard := FallingHazard.new()
 	hazard._look = look
 	hazard._stay = STUCK_TICKS if look.clips.has(&"stuck") else 0
@@ -49,10 +50,15 @@ static func drop(
 	hazard._jumpable = jumpable
 	FloorEffects.of(near).add_child(hazard)
 	hazard.global_position = at
-	return hazard
+
+
+## Tira do jogo tudo o que está caindo ou fincado no chão.
+static func clear(tree: SceneTree) -> void:
+	tree.call_group(GROUP, &"queue_free")
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	_born_tick = Clock.tick
 	_air.z_as_relative = false
 	_air.z_index = AIR_LAYER

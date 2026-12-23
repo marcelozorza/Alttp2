@@ -16,6 +16,7 @@ restitution = 0.3
 friction = 1800.0
 
 max_health = 36
+blast_factor = 3
 shell_sheet = ExtResource("shell")
 core_sheet = ExtResource("core")
 

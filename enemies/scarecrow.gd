@@ -86,14 +86,11 @@ func blow(_direction: Vector2) -> void:
 	_last_blow_tick = Clock.tick
 	_blow_ticks += 1
 	if _blow_ticks >= GameMath.ticks(RING_BLOW_TIME):
-		_shell = false
-		_shell_break_tick = Clock.tick
-		_hit_tick = Clock.tick
+		_break_shell(&"fire_out")
 		_cycle_taken = 0
 		_blow_ticks = 0
 		for fire: Vector2 in _fires:
 			OneShot.spawn(self, SMOKE, &"rise", global_position + fire)
-		Sfx.play(&"fire_out")
 
 
 ## Com o anel aceso, nada fere. Apagado, a chama acende o anel de novo, e a
@@ -102,8 +99,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
 	if _shell:
-		_immune_tick = Clock.tick
-		Sfx.play(&"immune")
+		_refuse()
 		return
 	if Hit.is_fire(kind):
 		_relight()

@@ -99,7 +99,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _pace() -> float:
-	return speed * Enemy.SPEED_SCALE
+	return speed * Creature.SPEED_SCALE
 
 
 func _check_player() -> void:

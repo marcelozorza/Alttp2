@@ -29,33 +29,18 @@ func reset() -> void:
 	_frost = true
 
 
-## Fechada, a armadura só cede à explosão. Aberta, o gelo do núcleo só cede ao
-## fogo. Depois disso, cada golpe causa dano conforme o multiplicador.
-func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
-	if _state == State.DEAD:
-		return
-	var now := Clock.tick
-	if _shell:
-		if Hit.is_blast(kind):
-			_shell = false
-			_frost = true
-			_shell_break_tick = now
-			_hit_tick = now
-			Sfx.play(&"armor_break")
-		else:
-			_immune_tick = now
-			Sfx.play(&"immune")
-		return
-	if _frost:
-		if Hit.is_fire(kind):
-			_frost = false
-			_hit_tick = now
-			Sfx.play(&"ice_melt")
-		else:
-			_immune_tick = now
-			Sfx.play(&"immune")
-		return
-	_take_damage(amount, kind)
+## Fechada, a armadura só cede à explosão, como a do colosso. Aberta, o gelo do
+## núcleo só cede ao fogo. Depois disso, cada golpe causa dano conforme o
+## multiplicador.
+func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
+	if _shell or not _frost or _state == State.DEAD:
+		super(amount, direction, kind)
+	elif Hit.is_fire(kind):
+		_frost = false
+		_hit_tick = Clock.tick
+		Sfx.play(&"ice_melt")
+	else:
+		_refuse()
 
 
 func _update_state() -> void:

@@ -142,6 +142,22 @@ static func runs_in(place: Rect2i, passes: Callable) -> Array[Rect2i]:
 	return runs
 
 
+## As casas ligadas a first, de vizinha em vizinha, que passam na prova. A first
+## vem junto, sem prova, e é a primeira.
+static func spread(first: Vector2i, passes: Callable) -> Array[Vector2i]:
+	var found: Array[Vector2i] = [first]
+	var seen := {first: true}
+	var index := 0
+	while index < found.size():
+		for step: Vector2i in STEPS:
+			var next := found[index] + step
+			if not seen.has(next) and passes.call(next):
+				seen[next] = true
+				found.append(next)
+		index += 1
+	return found
+
+
 ## Casa de um ponto do mundo, em pixels.
 static func cell_of(point: Vector2) -> Vector2i:
 	return Vector2i((point / TILE).floor())
@@ -241,22 +257,15 @@ func find(character: String) -> Vector2i:
 ## SHARED.
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
-	var seen := {}
+	var grouped := {}
 	for first: Vector2i in find_all(slot):
-		if seen.has(first):
+		if grouped.has(first):
 			continue
-		var area := Rect2i(first, Vector2i.ONE)
-		var pending: Array[Vector2i] = [first]
-		seen[first] = true
-		while not pending.is_empty():
-			var cell: Vector2i = pending.pop_back()
-			area = area.merge(Rect2i(cell, Vector2i.ONE))
-			for step: Vector2i in STEPS:
-				var next := cell + step
-				if not seen.has(next) and tile(next) == slot:
-					seen[next] = true
-					pending.append(next)
-		groups.append(area)
+		var group := Rect2i(first, Vector2i.ONE)
+		for cell: Vector2i in spread(first, func(at: Vector2i) -> bool: return tile(at) == slot):
+			grouped[cell] = true
+			group = group.merge(Rect2i(cell, Vector2i.ONE))
+		groups.append(group)
 	return groups
 
 

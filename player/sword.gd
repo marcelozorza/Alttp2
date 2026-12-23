@@ -218,8 +218,8 @@ func _apply_hits() -> void:
 		if _charged and node != null and node.global_position != pivot:
 			# No giro, cada alvo é empurrado para longe do Giorgino.
 			toward = _straight(node.global_position - pivot)
-		if target is Enemy or target is Boss:
-			_strike_creature(target as MomentumBody, toward, pivot)
+		if target is Creature:
+			_strike_creature(target as Creature, toward, pivot)
 		elif target.has_method("take_hit"):
 			target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
 		var body := target as MomentumBody
@@ -229,11 +229,11 @@ func _apply_hits() -> void:
 
 ## Golpe num inimigo ou chefe, com o estalo onde a lâmina encontra o corpo:
 ## dourado quando fere, prateado quando bate em algo duro.
-func _strike_creature(target: MomentumBody, toward: Vector2, pivot: Vector2) -> void:
-	var life: int = target.get("health")
-	target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
-	var hurt: bool = target.get("health") < life
-	var body := (target.get_node("Art") as CreatureArt).painted_area().get_center() - pivot
+func _strike_creature(target: Creature, toward: Vector2, pivot: Vector2) -> void:
+	var life := target.health
+	target.take_hit(_strike_damage, toward, Hit.Kind.SWORD)
+	var hurt := target.health < life
+	var body := target.art.painted_area().get_center() - pivot
 	var reached := minf(body.length() * CONTACT, reach)
 	OneShot.spawn(self, SPARK, &"hit" if hurt else &"clink", pivot + body.limit_length(reached))
 
