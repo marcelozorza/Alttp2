@@ -377,9 +377,22 @@ def piece(shape, ramp, size, seed, turn):
     return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
 
 
+def _haze(ramp, size, foot, balls, seed, t, merge):
+    """Funde as bolas em poeira, com foot no pé do quadro da folha. A beira é
+    mais rala, e com t de 0 a 1 ela se abre em furos e fica transparente."""
+    worn = 0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3
+    mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=worn, merge=merge)
+    out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
+    solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
+    out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
+    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
+    canvas[top : top + size[1], left : left + size[0]] = out
+    return canvas
+
+
 def dust(ramp, seed, t):
-    """Poeira da parede: incha depressa, sobe devagar e se abre em furos, cada
-    vez mais transparente. t vai de 0 a 1."""
+    """Poeira da parede: incha depressa, sobe devagar e some. t vai de 0 a 1."""
     size, foot, t = (126, 102), (63, 78), 0.10 + 0.80 * t
     swell = 1 - (1 - t) ** 2.4
     middle = foot[1] - 10
@@ -389,11 +402,20 @@ def dust(ramp, seed, t):
         far = (8 + 24 * swell) * (0.55 + 0.5 * b)
         r = 9 * (1 + c) * (0.62 + 0.62 * swell) * (1 - 0.76 * max(0.0, t - 0.45))
         balls.append((foot[0] + np.cos(angle) * far, middle + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
-    mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3, merge=4.5)
-    out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
-    solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
-    out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
-    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
-    canvas[top : top + size[1], left : left + size[0]] = out
-    return canvas
+    return _haze(ramp, size, foot, balls, seed, t, 4.5)
+
+
+def low_dust(ramp, t):
+    """Poeira rasteira: sai de baixo de uma base de uma casa e corre rente ao
+    chão para os dois lados. t vai de 0 a 1."""
+    size, foot, t = (138, 48), (69, 36), 0.06 + 0.86 * t
+    spread = 1 - (1 - t) ** 2.6
+    balls = []
+    for side in (-1, 1):
+        for i, (a, b, c, _d) in enumerate(fx.scatter(6, 23 + side)):
+            far = (i + 0.8 * a) / 6
+            x = foot[0] + side * (3 + 18 * far + 34 * (0.25 + 0.75 * far) * spread)
+            y = foot[1] - 3 - 2.5 * (1 - far) - (3 + 7 * b) * t
+            r = (5.2 + 3.2 * c) * (1.2 - 0.5 * far) * (0.75 + 0.45 * spread) * (1 - 0.55 * max(0.0, t - 0.45))
+            balls.append((x, y, r))
+    return _haze(ramp, size, foot, balls, 23, t, 3.0)

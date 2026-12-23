@@ -46,6 +46,8 @@ var dust: Texture2D
 ## Fundo dos buracos com as nuvens que correm sobre ele. Sem isto, é o breu.
 var pit: Texture2D
 var pit_clouds: Texture2D
+## Cor em que some quem cai num buraco.
+var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
 ## Chama das tochas e os pontos onde ela nasce. A lanterna não tem chama à
 ## vista, só a luz.
@@ -114,8 +116,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.94, 0.95, 1.0)
-			theme.pit = preload("res://art/pit_sky.res")
-			theme.pit_clouds = preload("res://art/pit_clouds.res")
+			theme.pit = load("res://art/pit_sky.res")
+			theme.pit_clouds = load("res://art/pit_clouds.res")
+			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS, 5)
 			theme._hang([preload("res://art/mine_beam.res")], 26)

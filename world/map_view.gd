@@ -21,6 +21,10 @@ const CARPET_TILES := Vector2i(6, 4)
 const WALL_PROP_GAP := 2
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
+## Quanto de uma sala tem de estar na tela para as tochas dela acenderem, em
+## pixels do mundo. A ponta das chamas passa do alto da sala, e sem isso ela
+## aparecia na borda da sala de cima.
+const LIT_MARGIN := 6.0
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -44,6 +48,8 @@ var torches: Array[Array] = []
 
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
+## Chamas de cada sala, pela área da sala no mundo.
+var _flames := {}
 
 
 ## Uma tela de 20 por 10 casas. Desenha o que é fixo.
@@ -61,6 +67,9 @@ class RoomCanvas:
 func _process(_delta: float) -> void:
 	for look: ShaderMaterial in _pit_looks.values():
 		look.set_shader_parameter(&"seconds", Clock.tick / 60.0)
+	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
+	for area: Rect2 in _flames:
+		(_flames[area] as Flames).lit = view.intersects(area.grow(-LIT_MARGIN))
 
 
 ## O material do fundo dos buracos, um só para todas as salas.
@@ -75,6 +84,7 @@ func refresh() -> void:
 	for child: Node in get_children():
 		child.queue_free()
 	torches.clear()
+	_flames.clear()
 	if not map:
 		return
 	if not theme:
@@ -290,6 +300,8 @@ func _add_flames(room: RoomCanvas) -> void:
 		flames.sheet = look.flame
 		flames.positions = points
 		room.add_child(flames)
+		var corner := Vector2(room.area.position) * TileAtlas.TILE
+		_flames[Rect2(corner, Vector2(ROOM_TILES) * TileAtlas.TILE)] = flames
 
 
 ## Vale onde há parede com face dos dois lados, para nada cair numa quina.

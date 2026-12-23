@@ -253,6 +253,13 @@ func theme_of(cell: Vector2i) -> DungeonTheme:
 	return _map_view.theme_of(cell)
 
 
+## Tema do chão num ponto do mundo, para a poeira e o entulho que saem dele.
+## Fora de um capítulo, o de pedra.
+static func theme_under(near: Node, at: Vector2) -> DungeonTheme:
+	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
+	return chapter.theme_of(ChapterMap.cell_of(at)) if chapter else DungeonTheme.stone()
+
+
 func player() -> Player:
 	return _player
 

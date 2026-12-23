@@ -16,16 +16,16 @@ extends StaticBody2D
 ## tamanho antes de adicionar a face à cena, e a altura dela é a altura do
 ## degrau.
 
-const FALLBACK_ATLAS := preload("res://art/tiles_stone.res")
-
 ## Tamanho em pixels. A altura da face é também a altura do degrau.
 @export var size := Vector2(32.0, 32.0)
 
-## Atlas do tema da sala, dado pelo capítulo.
-var atlas: Texture2D = FALLBACK_ATLAS
+## Atlas do tema da sala, dado pelo capítulo. Fora de um, o de pedra.
+var atlas: Texture2D
 
 
 func _ready() -> void:
+	if not atlas:
+		atlas = DungeonTheme.stone().atlas
 	add_child(BoxShape.make(size, size / 2.0))
 
 

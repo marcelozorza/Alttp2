@@ -6,8 +6,8 @@ extends Node2D
 ## quando algum valor muda. Assim quase todo tick passa sem desenho nenhum, e
 ## nada do que aparece depende de um valor que ficou de fora da comparação.
 ##
-## Com o Giorgino embaixo dela, a parte fica quase transparente, para não
-## esconder o canto da sala.
+## Com o Giorgino ou um inimigo embaixo dela, a parte fica quase transparente,
+## para o canto da sala não esconder ninguém.
 
 const COVERED_ALPHA := 0.3
 ## Quanto a transparência muda por tick.
@@ -31,9 +31,13 @@ func show_values(values: Array) -> void:
 		queue_redraw()
 
 
-## Abre caminho para quem está neste lugar da tela.
-func make_way(body: Rect2) -> void:
-	var goal := COVERED_ALPHA if area.intersects(body) else 1.0
+## Abre caminho para quem está num destes lugares da tela.
+func make_way(bodies: Array[Rect2]) -> void:
+	var goal := 1.0
+	for body: Rect2 in bodies:
+		if area.intersects(body):
+			goal = COVERED_ALPHA
+			break
 	if modulate.a != goal:
 		modulate.a = move_toward(modulate.a, goal, FADE_STEP)
 

@@ -121,7 +121,7 @@ func shadow_span() -> float:
 
 ## Deixa o quadro de agora cair num buraco.
 func fall() -> void:
-	PitFall.drop(self, sheet, _index, _flipped)
+	PitFall.drop(get_parent(), sheet, _index, _flipped, position)
 
 
 ## Copia o quadro de agora num canto de outro nó, para o desenho da derrota.

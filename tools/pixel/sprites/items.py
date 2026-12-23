@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from .. import fx, palette
+from .. import fire, fx, palette
 from ..models import items as m
 from ..sdf import render
 from ..sheet import Sheet, Still
@@ -34,9 +34,9 @@ def _boomerang():
 
     def burning(i):
         body = render(m.boomerang(i / 8, m.BURNT), size, foot, pitch=0.0)
-        fire = fx.blank(*size)
-        fire[:42, 6:42] = fx.flame(36, 42, i / 8, seed=0.7)
-        return fx.over(fire, body)
+        flame = fx.blank(*size)
+        flame[:42, 6:42] = fx.flame(36, 42, i / 8, seed=0.7)
+        return fx.over(flame, body)
 
     sheet.clip("spin", [_model(size, foot, lambda i=i: m.boomerang(i / 8), pitch=0.0) for i in range(8)], 2)
     return sheet.clip("burn", [lambda i=i: burning(i) for i in range(8)], 2)
@@ -47,28 +47,18 @@ def _aimed(image, side):
     return {"down": image, "up": image[::-1], "side": np.rot90(image, 1)}[side]
 
 
-def _comet(t, size, width, ramp="fire"):
-    """Bola que cai com a cauda para cima, com o miolo no centro do quadro."""
-    long = int(size * 0.86)
-    base = 1 - width * 0.42 / long
-    tail = fx.flame(width, long, t, ramp, seed=1.1, base=base, fat=0.42, sparks=3, wild=0.8)
-    out = fx.blank(size, size)
-    left, top = (size - width) // 2, int(size / 2 + 3 - long * base)
-    out[max(0, top) : top + long, left : left + width] = tail[max(0, -top) :]
-    return out
-
-
-def _fireball(name, size, width, white):
+def _fireball(name, size, radius, white):
     sheet = Sheet(name, (size, size), loose=True)
+    for side, turns in (("down", 3), ("up", 1), ("side", 0)):
+        sheet.clip(f"fly_{side}", [lambda i=i, turns=turns: np.rot90(fire.comet(i / 8, size, radius, white), turns) for i in range(8)], 2)
+    return sheet
 
-    def draw(i, side):
-        image = _comet(i / 6, size, width)
-        if white:
-            image = fx.over(image, fx.disc(size, size, width * 0.17, "#ffffff", (size / 2, size / 2 + 4)))
-        return _aimed(image, side)
 
-    for side in ("down", "up", "side"):
-        sheet.clip(f"fly_{side}", [lambda i=i, side=side: draw(i, side) for i in range(6)], 3)
+def _fire_burst():
+    """A bola de fogo que bate, a forte que bate e a que acaba no ar."""
+    sheet = Sheet("fire_burst", (108, 108), loose=True)
+    for clip, radius in (("hit", 22), ("hit_strong", 30), ("fizzle", 13)):
+        sheet.clip(clip, [lambda i=i, radius=radius: fire.burst(i / 7 * 0.96, 108, radius) for i in range(8)], 2, loop=False)
     return sheet
 
 
@@ -77,10 +67,10 @@ def _rocket():
     sheet = Sheet("rocket", (size, size), loose=True)
 
     def draw(i, side):
-        fire = fx.blank(size, size)
-        fire[0:39, 24:54] = fx.flame(30, 39, i / 6, seed=0.9, base=0.80, fat=0.36)
+        flame = fx.blank(size, size)
+        flame[0:39, 24:54] = fx.flame(30, 39, i / 6, seed=0.9, base=0.80, fat=0.36)
         body = render(m.rocket(i / 6), (size, size), (39, 39), yaw={"down": 0.0, "up": 180.0, "side": 90.0}[side], pitch=0.55)
-        return fx.over(_aimed(fire, side), body)
+        return fx.over(_aimed(flame, side), body)
 
     for side in ("down", "up", "side"):
         sheet.clip(f"fly_{side}", [lambda i=i, side=side: draw(i, side) for i in range(6)], 2)
@@ -88,38 +78,29 @@ def _rocket():
 
 
 def _jet():
-    """Labaredas do lança-chamas, pequenas e brancas perto do bico, grandes e
-    vermelhas no fim do alcance."""
-    size = (72, 72)
-    sheet = Sheet("flame_jet", size)
-
-    def draw(step, i):
-        t = i / 4
-        big = 12.5 + step * 4.4
-        balls = [(36, 36, big)]
-        for j, (a, b, c, _d) in enumerate(fx.scatter(5, 40 + step)):
-            angle = (j + a) / 5 * math.tau + t * math.tau * (1 if j % 2 else -1)
-            balls.append((36 + math.cos(angle) * big * 0.7, 36 + math.sin(angle) * big * 0.7, big * (0.4 + 0.3 * b)))
-        mask, light, thick = fx.cloud(*size, balls, 60 + step * 7 + i, rough=0.16, worn=0.25 if step == 3 else 0.0)
-        heat = 0.60 - step * 0.10 + thick * (0.62 - step * 0.06) + (light - 0.5) * 0.35
-        return fx.paint(mask, np.clip(heat, 0, 1), "fire")
-
-    for step in range(4):
-        sheet.clip(f"reach_{step}", [lambda i=i, step=step: draw(step, i) for i in range(4)], 3)
-    return sheet
+    """O lança-chamas nasce, queima e se solta do bico."""
+    sheet = Sheet("flame_jet", fire.JET_SIZE, (9, 93), loose=True)
+    sheet.clip("start", [lambda i=i, born=born: fire.jet(i / 8, born) for i, born in enumerate((0.26, 0.50, 0.76))], 3, loop=False)
+    sheet.clip("burn", [lambda i=i: fire.jet((i + 3) % 8 / 8) for i in range(8)], 3)
+    return sheet.clip("fade", [lambda i=i, gone=gone: fire.jet((i + 3) / 8, 1.0, gone) for i, gone in enumerate((0.22, 0.42, 0.58, 0.72))], 3, loop=False)
 
 
-def _breeze(seed, loop=0):
-    """Caminho de um risco de vento, de ponto em ponto: uma onda larga, com
-    uma volta inteira no meio quando loop traz o raio dela."""
+def _breeze(seed, curl=None):
+    """Caminho de um risco de vento, de ponto em ponto, com a força do traço
+    em cada um: uma onda larga ou, com o tamanho de um caracol, uma que se
+    enrola nele e termina lá dentro."""
     turn, tall, _c, _d = fx.scatter(4, seed)[1]
-    line = lambda x: 21 + loop * 0.6 + (2.2 + 2.0 * tall) * math.sin((x / 120 + turn) * math.tau)
-    points = [(x, line(x)) for x in np.arange(3, 151, 0.25)]
-    if loop:
-        half = int(len(points) * 0.44)
-        drift = [(points[half][0] + 6 * a / math.tau, a) for a in np.arange(0, math.tau, 0.25 / loop)]
-        ring = [(x + loop * math.sin(a), line(x) - loop * (1 - math.cos(a))) for x, a in drift]
-        points[half : half + 24] = ring
+    line = lambda x: 21 + (2.2 + 2.0 * tall) * math.sin((x / 120 + turn) * math.tau)
+    if not curl:
+        return [(x, line(x), 1.0) for x in np.arange(3, 151, 0.25)]
+    wide, high = curl
+    points = [(x, line(x), 1.0) for x in np.arange(3, 98, 0.25)]
+    x, y, _w = points[-1]
+    turns, angle = 1.45 * math.tau, 0.0
+    while angle < turns:
+        shrink = 1 - 0.80 * (angle / turns) ** 0.8
+        points.append((x + wide * shrink * math.sin(angle), y - high + high * shrink * math.cos(angle), 0.35 + 0.65 * shrink))
+        angle += 0.25 / (math.hypot(wide * math.cos(angle), high * math.sin(angle)) * shrink)
     return points
 
 
@@ -134,7 +115,7 @@ def _gust(path, t):
     white, pale, dark = palette.rgb("#ecfaff"), palette.rgb("#bfe0ee"), palette.rgb("#33406c")
     for i in range(int(tail), int(head)):
         u = max(0.0, i - tail) / max(1.0, head - tail)
-        body = math.sin(math.pi * u**0.75) * min(1.0, (head - tail) / last * 2.4)
+        body = math.sin(math.pi * u**0.75) * min(1.0, (head - tail) / last * 2.4) * path[i][2]
         size = 3 if body > 0.80 else 2 if body > 0.36 else 1
         x, y = int(path[i][0] - size / 2 + 0.5), int(path[i][1] - size / 2 + 0.5)
         for image, down, color, alpha in ((shadow, 2, dark, int(90 * body)), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
@@ -145,7 +126,7 @@ def _gust(path, t):
 
 def _winds():
     sheet = Sheet("gust", (156, 42), (3, 21), loose=True)
-    for name, path in (("wave_0", _breeze(3)), ("wave_1", _breeze(8)), ("wave_2", _breeze(14)), ("loop", _breeze(5, 10))):
+    for name, path in (("wave_0", _breeze(3)), ("wave_1", _breeze(8)), ("wave_2", _breeze(14)), ("curl", _breeze(5, (12, 8)))):
         sheet.clip(name, [lambda i=i, path=path: _gust(path, i / 11) for i in range(12)], 2, loop=False)
     return sheet
 
@@ -215,27 +196,41 @@ def _ring_dot():
     return sheet.clip("miss", [miss], 4)
 
 
-def _hit_spark(t):
-    """Estalo do golpe: estrela branca que abre e quebra em riscos."""
-    size = (60, 60)
-    x, y = fx.grid(*size)
-    dx, dy = x - 30, y - 30
-    r, angle = np.hypot(dx, dy), np.arctan2(dy, dx)
-    out = fx.blank(*size)
-    if t < 0.45:
-        reach = 12 + 34 * t
-        star = r < reach * (0.32 + 0.68 * np.abs(np.cos(angle * 2 + 0.5)) ** 5)
-        inner = r < reach * 0.66 * (0.32 + 0.68 * np.abs(np.cos(angle * 2 + 0.5)) ** 5)
-        out[star] = (*palette.rgb("#fbd45e"), 255)
-        out[inner] = (*palette.rgb("#ffffff"), 255)
-        return out
-    u = (t - 0.45) / 0.55
-    for i in range(8):
-        a = i / 8 * math.tau + 0.32
-        along, aside = dx * math.cos(a) + dy * math.sin(a), np.abs(-dx * math.sin(a) + dy * math.cos(a))
-        near, far = 14 + 9 * u, 20 + 8 * u
-        out[(along > near) & (along < far) & (aside < 2.2 * (1 - u * 0.7))] = (*palette.rgb("#fff4b8" if i % 2 else "#fbd45e"), 255)
+def _spark(t, ramp, scale):
+    """Estalo de um golpe: estrela de pontas finas que abre num instante e
+    quebra em riscos que voam para fora."""
+    size = 66
+    x, y = fx.grid(size, size)
+    dx, dy = (x - size / 2) / scale, (y - size / 2) / scale
+    r, angle = np.hypot(dx, dy), np.arctan2(dy, dx) + 0.42
+    out = fx.blank(size, size)
+    if t < 0.62:
+        opened, shut = 1 - (1 - min(1, t / 0.45)) ** 2, fx.ease(t, 0.30, 0.66)
+        inside = 8.5 * (1 - shut) - r
+        for turn, long, fat in ((0.0, 30, 3.8), (math.pi / 4, 17, 2.8)):
+            a, b = np.abs(r * np.cos(angle + turn)), np.abs(r * np.sin(angle + turn))
+            reach = long * (0.42 + 0.58 * opened)
+            for along, aside in ((a, b), (b, a)):
+                half = fat * (1 - np.clip(along / reach, 0, 1)) ** 1.2 * (1.15 - shut)
+                inside = np.maximum(inside, np.where(along < reach, half - aside, -9))
+        out = fx.levels(inside, ramp, (-1.5, -0.3, 0.7), (2, 4, palette.WHITE))
+    u = (t - 0.36) / 0.64
+    for i, (a, b, c, _d) in enumerate(fx.scatter(9, 12) if u >= 0 else ()):
+        turn = (i + 0.6 * a) / 9 * math.tau
+        along, aside = dx * math.cos(turn) + dy * math.sin(turn), np.abs(dy * math.cos(turn) - dx * math.sin(turn))
+        head = 19 + (8 + 5 * b) * (1 - (1 - u) ** 2)
+        tail = head - (8 + 4 * c) * (1 - u) ** 1.2 - 1.5
+        thick = 0.5 + 1.3 * (1 - u) * np.clip((along - tail) / (head - tail), 0, 1)
+        out[(along > tail) & (along < head) & (aside < thick) & (out[..., 3] == 0)] = (*palette.ramp(ramp)[-1 if u < 0.4 else -2], 255)
     return out
+
+
+def _hit_spark():
+    """O golpe que fere, dourado, e o que bate em algo duro, menor e prateado."""
+    sheet = Sheet("hit_spark", (66, 66), loose=True)
+    for clip, ramp, scale in (("hit", "gold", 1.0), ("clink", "steel", 0.66)):
+        sheet.clip(clip, [lambda i=i, ramp=ramp, scale=scale: _spark(i / 7, ramp, scale) for i in range(8)], 2, loop=False)
+    return sheet
 
 
 def _patch():
@@ -281,8 +276,9 @@ def items():
     return [
         _bomb(),
         _boomerang(),
-        _fireball("fireball", 60, 27, False),
-        _fireball("fireball_strong", 78, 39, True),
+        _fireball("fireball", 78, 10, False),
+        _fireball("fireball_strong", 108, 15, True),
+        _fire_burst(),
         _rocket(),
         _jet(),
         _patch(),
@@ -291,7 +287,7 @@ def items():
         _winds(),
         _loop("poof", (48, 36), (24, 27), "puff", _poof, 6, 3, False),
         _loop("wisp", (30, 30), (15, 15), "fade", _wisp, 6, 4, False),
-        _loop("hit_spark", (60, 60), (30, 30), "hit", _hit_spark, 6, 2, False),
+        _hit_spark(),
         Sheet("bone", (42, 42), (21, 33)).clip("bob", [_model((42, 42), (21, 33), lambda i=i: m.bone(i / 8)) for i in range(8)], 5),
         Sheet("relic", (60, 60), (30, 51)).clip("turn", [_model((60, 60), (30, 51), lambda i=i: m.paw(i / 16)) for i in range(16)], 5),
         Still("leash_tip", _model((30, 30), (15, 15), m.collar_tip)),

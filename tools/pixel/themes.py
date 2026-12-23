@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import palette
+from . import fx, palette
 from .ground import (
     T,
     Area,
@@ -302,50 +302,47 @@ def pit_dark():
     return out
 
 
-def _puffs(seed, clouds, size, stretch):
-    """Nuvens feitas de bolas, vistas de cima: cada bola nasce encostada em
-    outra, e a nuvem cresce mais para os lados. Devolve a altura de cada pixel
-    e a luz da bola que está por cima, mais alta perto do brilho dela."""
+def _clouds(seed, rows, columns, size, stretch, lumps):
+    """Nuvens vistas de cima, uma em cada pedaço de uma grade de rows por
+    columns, para nenhum canto ficar vazio. Cada bola delas nasce encostada em
+    outra, e a nuvem cresce mais para os lados. Devolve a máscara e a luz, que se
+    repetem nas bordas."""
     rng = Rng(seed)
     h, w = PIT.shape
-    top, light = np.zeros(PIT.shape), np.zeros(PIT.shape)
-    for _ in range(clouds):
-        balls = [(rng.randint(0, h), rng.randint(0, w), size * rng.uniform(0.75, 1.0))]
-        for _more in range(rng.randint(8, 16)):
-            y, x, r = balls[rng.randint(0, len(balls))]
-            angle, away = rng.rand() * 2 * np.pi, r * rng.uniform(0.6, 0.95)
-            small = max(size * 0.28, r * rng.uniform(0.6, 0.95))
-            balls.append((y + np.sin(angle) * away * 0.7, x + np.cos(angle) * away * stretch, small))
-        for y, x, r in balls:
-            reach = int(r) + 1
-            dy, dx = np.mgrid[-reach : reach + 1, -reach : reach + 1]
-            inside = r * r - dy**2 - dx**2
-            rows, cols = (int(y) + dy) % h, (int(x) + dx) % w
-            tall = np.sqrt(np.maximum(inside, 0))
-            over_it = (inside > 0) & (tall > top[rows, cols])
-            top[rows[over_it], cols[over_it]] = tall[over_it]
-            light[rows[over_it], cols[over_it]] = (1.0 - np.hypot(dy + r * 0.36, dx + r * 0.22) / r)[over_it]
-    return top, light
+    mask, light = np.zeros(PIT.shape, bool), np.zeros(PIT.shape)
+    for i in range(rows * columns):
+        balls = [(0.0, 0.0, size * rng.uniform(0.75, 1.0))]
+        for _ in range(rng.randint(*lumps)):
+            x, y, r = balls[rng.randint(0, len(balls))]
+            angle, away = rng.rand() * math.tau, r * rng.uniform(0.6, 0.95)
+            small = max(size * 0.2, r * rng.uniform(0.55, 0.92))
+            balls.append((x + math.cos(angle) * away * stretch, y + math.sin(angle) * away * 0.5, small))
+        reach = math.ceil(max(max(abs(x), abs(y)) + r for x, y, r in balls)) + 3
+        centered = [(x + reach, y + reach, r) for x, y, r in balls]
+        shape, glow, _ = fx.cloud(reach * 2, reach * 2, centered, seed + i, rough=0.06, merge=size / 5.5)
+        down, across = np.nonzero(shape)
+        down = (down + int((i // columns + rng.rand()) * h / rows)) % h
+        across = (across + int((i % columns + rng.rand()) * w / columns)) % w
+        mask[down, across], light[down, across] = True, glow[shape]
+    return mask, light
 
 
 def pit_sky():
     """O céu embaixo da torre suspensa, com as nuvens de longe, pequenas e
     apagadas. As de perto passam por cima (pit_clouds)."""
-    haze = fbm(PIT.shape, PIT.cells(0.9), 137, 3)
-    index = np.where(haze > np.quantile(haze, 0.62), 3, 2)
-    top, light = _puffs(121, 26, 12, 1.25)
-    index = np.where(top > 0, np.where(light > 0.2, 4, 3), index)
-    return paint(despeckle(index), "blue")
+    haze = fbm(PIT.shape, PIT.cells(0.9), 137, 5)
+    index = np.digitize(haze, np.quantile(haze, (0.50, 0.86)))
+    mask, light = _clouds(121, 5, 8, 16, 1.7, (8, 20))
+    return paint(despeckle(np.where(mask, 1 + np.digitize(light, (0.45, 0.80)), index)), "sky")
 
 
 def pit_clouds():
     """As nuvens de perto, com a sombra delas no céu de baixo."""
-    top, light = _puffs(150, 12, 32, 1.2)
-    cloud = top > 0
-    shade = np.roll(cloud, (14, 9), (0, 1)) & ~cloud
-    index = np.where(cloud, np.where(light > 0.40, 6, np.where(light > -0.10, 5, 4)), 1)
-    out = paint(despeckle(index), "blue")
-    out[~(cloud | shade)] = 0
+    mask, light = _clouds(151, 3, 4, 30, 1.45, (14, 34))
+    shade = np.roll(mask, (18, 11), (0, 1)) & ~mask
+    out = paint(despeckle(np.where(mask, 3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), 0)), "sky")
+    out[~mask] = 0
+    out[shade] = (*palette.ramp("blue")[0], 128)
     return out
 
 

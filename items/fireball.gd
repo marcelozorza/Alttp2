@@ -10,7 +10,7 @@ extends Node2D
 
 const SHEET := preload("res://art/fireball.res")
 const STRONG_SHEET := preload("res://art/fireball_strong.res")
-const SPARK := preload("res://art/hit_spark.res")
+const BURST := preload("res://art/fire_burst.res")
 const LIGHT := Color("#ff942a")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
@@ -41,8 +41,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _hit_something() or _traveled >= max_distance:
-		queue_free()
+	if _hit_something():
+		Sfx.play(&"fire_hit")
+		_burst(&"hit_strong" if strong else &"hit")
+		return
+	if _traveled >= max_distance:
+		_burst(&"fizzle")
 		return
 	var step := direction * speed * delta
 	position += step
@@ -70,11 +74,12 @@ func _hit_something() -> bool:
 		var target: Object = result["collider"]
 		if target.has_method("take_hit"):
 			target.call("take_hit", damage, direction, hit_kind())
-	if results.is_empty():
-		return false
-	Sfx.play(&"fire_hit")
-	OneShot.spawn(self, SPARK, &"hit", global_position + Vector2(0.0, -DRAW_HEIGHT))
-	return true
+	return not results.is_empty()
+
+
+func _burst(clip: StringName) -> void:
+	OneShot.spawn(self, BURST, clip, global_position + Vector2(0.0, -DRAW_HEIGHT))
+	queue_free()
 
 
 func _draw() -> void:

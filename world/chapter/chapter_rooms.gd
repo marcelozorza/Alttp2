@@ -89,6 +89,16 @@ func enemies_alive(room: Rect2i) -> int:
 	return alive
 
 
+## Lugar no mundo do desenho de cada inimigo e chefe que está de pé na sala
+## atual.
+func foe_areas() -> Array[Rect2]:
+	var areas: Array[Rect2] = []
+	for actor: Node2D in actors.get(current, []):
+		if actor.visible and (actor is Enemy or actor is Boss):
+			areas.append((actor.get_node("Art") as CreatureArt).painted_area())
+	return areas
+
+
 ## Marca como limpa a sala de um inimigo derrotado, se ele era o último dela.
 ## Devolve se a sala ficou limpa agora.
 func mark_cleared_by(defeated: Enemy) -> bool:

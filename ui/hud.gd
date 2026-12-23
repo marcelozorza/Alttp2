@@ -73,10 +73,11 @@ const SELECT_HINT := "SELECT"
 const HINT_RIGHT := 48.0
 const HINT_TOP := -64.0
 const HINT_BLINK_TICKS := 60
-## Lugar do losango na tela, e o do corpo do Giorgino a partir dos pés, com uma
-## folga em volta.
+## Lugar do losango na tela, o do corpo do Giorgino a partir dos pés e a folga
+## em volta de quem passa por baixo de um painel.
 const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))
-const HERO_AREA := Rect2(-24.0, -56.0, 48.0, 66.0)
+const HERO_AREA := Rect2(-16.0, -48.0, 32.0, 50.0)
+const BODY_MARGIN := 8.0
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -125,10 +126,9 @@ func _refresh() -> void:
 		_buttons.show_values(_buttons_state(player))
 		if chapter:
 			_keys.show_values([player.keys, player.has_tool(Item.Id.BOSS_KEY)])
-		var feet := player.get_global_transform_with_canvas().origin - position
-		var hero := Rect2(feet + HERO_AREA.position, HERO_AREA.size)
+		var bodies := _bodies_on_screen(player, chapter)
 		for panel: HudPanel in [_keys, _buttons, _map]:
-			panel.make_way(hero)
+			panel.make_way(bodies)
 	if chapter:
 		var room := chapter.current_room() if Minimap.blink_on() else Rect2i()
 		_map.show_values([chapter, chapter.visited_rooms(), room])
@@ -136,6 +136,17 @@ func _refresh() -> void:
 		_clock.show_values(["%s   %s" % [chapter.mode_text(), GameMath.time_text(ticks)]])
 	elif Progress.active:
 		_clock.show_values([GameMath.time_text(Progress.run_ticks)])
+
+
+## Lugar na tela do Giorgino e dos inimigos da sala dele.
+func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
+	var bodies: Array[Rect2] = [Rect2(player.global_position + HERO_AREA.position, HERO_AREA.size)]
+	if chapter:
+		bodies.append_array(chapter.rooms.foe_areas())
+	var view := Transform2D(0.0, -position) * player.get_canvas_transform()
+	for i: int in bodies.size():
+		bodies[i] = view * bodies[i].grow(BODY_MARGIN)
+	return bodies
 
 
 func _find_button_center(action: StringName) -> void:

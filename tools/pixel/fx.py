@@ -18,6 +18,12 @@ def blank(width, height):
     return np.zeros((height, width, 4), np.uint8)
 
 
+def ease(value, low, high):
+    """De 0 a 1 entre low e high, com a chegada e a saída suaves."""
+    u = np.clip((value - low) / (high - low), 0, 1)
+    return u * u * (3 - 2 * u)
+
+
 def levels(value, ramp, cuts, tones, alphas=None):
     """Pinta por faixas: acima de cuts[i] usa o tom tones[i] da rampa."""
     out = np.zeros(value.shape + (4,), np.uint8)
