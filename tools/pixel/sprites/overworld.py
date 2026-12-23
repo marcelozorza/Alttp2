@@ -30,7 +30,7 @@ def items():
     turns = [lambda i=i: entrances.mill_blades(-i * 90 / 12) for i in range(12)]
     sheets.append(blades.clip("spin", turns, ticks=7))
     drift = Sheet("cascade_mist", water.MIST_SIZE, water.MIST_FOOT, loose=True)
-    sheets.append(drift.clip("rise", [lambda i=i: water.mist(i / 16) for i in range(16)], ticks=4))
+    sheets.append(drift.run("rise", water.mist, 16, 4))
     flock = Sheet("birds", birds.SIZE, birds.FOOT)
     for kind in birds.PLUMAGES:
         for clip, (poses, ticks, loop) in birds.CLIPS.items():

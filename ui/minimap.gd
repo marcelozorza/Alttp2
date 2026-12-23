@@ -1,7 +1,7 @@
 class_name Minimap
 extends RefCounted
 ## Minimapa do HUD (pedido de Marcelo em 2026-11-07): no canto inferior
-## direito, só as salas em que o personagem já esteve, um bloco por sala de
+## esquerdo, só as salas em que o personagem já esteve, um bloco por sala de
 ## uma tela, com a sala atual piscando. Fora de um capítulo não há mapa. O
 ## mapa inteiro, casa por casa, é a tela de mapa (ui/map_screen.gd).
 ##
@@ -23,7 +23,6 @@ const LINK_THICKNESS := 2.0
 const LINK_REACH := 2.0
 ## Vão entre duas salas: dois pixels de arte.
 const GAP := 2.0 / ArtTexture.DENSITY
-const NEIGHBORS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]
 ## Pixels por sala de uma tela no HUD.
 const HUD_CELL := Vector2(20.0, 10.0)
 ## Passos de física de cada fase do pisca.
@@ -45,11 +44,7 @@ static func blink_on() -> bool:
 
 ## Tamanho em pixels da grade de salas do capítulo, com cell pixels por sala.
 static func rooms_size(chapter: Chapter, cell: Vector2) -> Vector2:
-	var map := chapter.map
-	var room_tiles := chapter.room_tiles()
-	var columns := ceili(float(map.width) / room_tiles.x)
-	var rows := ceili(float(map.height) / room_tiles.y)
-	return Vector2(columns, rows) * cell
+	return Vector2(ChapterRooms.screens_of(chapter.map)) * cell
 
 
 ## As salas visitadas, um bloco por sala de uma tela a partir de origin, com a
@@ -76,35 +71,28 @@ static func draw_rooms(
 static func _draw_links(
 	canvas: CanvasItem, chapter: Chapter, room: Rect2i, origin: Vector2, cell: Vector2
 ) -> void:
-	var map := chapter.map
-	var room_tiles := chapter.room_tiles()
-	for y in range(room.position.y, room.end.y):
-		for x in range(room.position.x, room.end.x):
-			var screen := Vector2i(x, y)
-			for side: Vector2i in NEIGHBORS:
-				if room.has_point(screen + side):
-					continue
-				for opening: float in _openings(map, room_tiles, screen, side):
-					_draw_link(canvas, origin, cell, screen, side, opening)
+	for screen: Vector2i in ChapterMap.cells_in(room):
+		for side: Vector2i in ChapterMap.STEPS:
+			if room.has_point(screen + side):
+				continue
+			for opening: float in _openings(chapter.map, screen, side):
+				_draw_link(canvas, origin, cell, screen, side, opening)
 
 
 ## Trechos abertos da divisa entre a tela e a vizinha do lado side, como a
 ## fração do lado (0 a 1) onde fica o meio de cada trecho.
-static func _openings(
-	map: ChapterMap, room_tiles: Vector2i, screen: Vector2i, side: Vector2i
-) -> Array[float]:
+static func _openings(map: ChapterMap, screen: Vector2i, side: Vector2i) -> Array[float]:
 	if map != _openings_map:
 		_openings_map = map
 		_openings_cache.clear()
 	var key := Vector4i(screen.x, screen.y, side.x, side.y)
 	if not _openings_cache.has(key):
-		_openings_cache[key] = _measure_openings(map, room_tiles, screen, side)
+		_openings_cache[key] = _measure_openings(map, screen, side)
 	return _openings_cache[key]
 
 
-static func _measure_openings(
-	map: ChapterMap, room_tiles: Vector2i, screen: Vector2i, side: Vector2i
-) -> Array[float]:
+static func _measure_openings(map: ChapterMap, screen: Vector2i, side: Vector2i) -> Array[float]:
+	var room_tiles := ChapterRooms.ROOM_TILES
 	var along := Vector2i(abs(side.y), abs(side.x))
 	var length := room_tiles.x if along.x != 0 else room_tiles.y
 	var start := screen * room_tiles
@@ -119,20 +107,13 @@ static func _measure_openings(
 		var open := false
 		if i < length:
 			var here := inner + along * i
-			open = _passable(map, here) and _passable(map, here + side)
+			open = map.is_inside(here) and map.is_inside(here + side)
 		if open and run_start < 0:
 			run_start = i
 		elif not open and run_start >= 0:
 			result.append((run_start + i) / 2.0 / length)
 			run_start = -1
 	return result
-
-
-static func _passable(map: ChapterMap, cell: Vector2i) -> bool:
-	if cell.x < 0 or cell.y < 0 or cell.x >= map.width or cell.y >= map.height:
-		return false
-	var character := map.tile(cell)
-	return character != "#" and character != " "
 
 
 ## Marca escura cruzando a divisa da tela com a vizinha, na fração at do lado.

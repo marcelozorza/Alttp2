@@ -43,8 +43,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _is_near_screen() -> bool:
-	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
-	return view.grow(MARGIN).has_point(position)
+	return Stage.view_of(self).grow(MARGIN).has_point(position)
 
 
 ## O primeiro voa na hora, e os outros um pouco depois.

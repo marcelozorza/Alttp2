@@ -11,6 +11,8 @@ extends Resource
 ## Os arquivos saem de art/source por tools/build_art.gd. As medidas ficam em
 ## pixels do mundo.
 
+const SIDES: Array[String] = ["_down", "_side", "_up"]
+
 @export var texture: Texture2D
 ## Tamanho do quadro inteiro, com a folga em volta.
 @export var cell := Vector2.ZERO
@@ -22,8 +24,9 @@ extends Resource
 ## Onde essa parte está na textura.
 @export var regions: Array[Rect2] = []
 
-## Parte pintada de cada sequência inteira e a linha do chão dela, medidas na
-## primeira vez.
+## De cada sequência, medidos na primeira vez: o nome dela em cada um dos SIDES,
+## a parte pintada dela inteira e a linha do chão.
+var _sided := {}
 var _clip_bounds := {}
 var _footings := {}
 
@@ -31,12 +34,18 @@ var _footings := {}
 ## Nome da sequência para onde o personagem olha. Quem não tem aquela direção
 ## usa a de frente, e quem não tem direção nenhuma, o nome puro.
 func clip_for(name: StringName, look: Vector2) -> StringName:
-	var side := &"_down"
+	if not _sided.has(name):
+		_sided[name] = SIDES.map(_clip_on_side.bind(name))
+	var side := 0
 	if absf(look.x) > absf(look.y):
-		side = &"_side"
+		side = 1
 	elif look.y < 0.0:
-		side = &"_up"
-	for option: StringName in [StringName(name + side), StringName(name + &"_down")]:
+		side = 2
+	return _sided[name][side]
+
+
+func _clip_on_side(side: String, name: StringName) -> StringName:
+	for option: StringName in [StringName(name + side), StringName(name + SIDES[0])]:
 		if clips.has(option):
 			return option
 	return name
@@ -53,6 +62,11 @@ func frame(clip: StringName, elapsed: int) -> int:
 ## Quantos quadros a sequência tem.
 func length(clip: StringName) -> int:
 	return (clips[clip] as PackedInt32Array)[1]
+
+
+## Ticks que cada quadro da sequência fica à vista.
+func pace(clip: StringName) -> int:
+	return (clips[clip] as PackedInt32Array)[2]
 
 
 ## Ticks que a sequência leva do começo ao fim.

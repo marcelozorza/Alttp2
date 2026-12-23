@@ -86,18 +86,13 @@ def _coconut_burst(t):
     return fx.over(render(coconut_burst(t), size, foot), fx.blobs(*size, items))
 
 
-def _sheet(name, size, foot, clip, draw, count, ticks, loop=True):
-    steps = count if loop else count - 1
-    return Sheet(name, size, foot, loose=True).clip(clip, [lambda i=i: draw(i / steps) for i in range(count)], ticks, loop)
-
-
 def items():
     return [
-        _sheet("goo_ball", (36, 36), (18, 18), "fly", _goo_ball, 8, 4),
-        _sheet("goo_burst", (144, 144), (72, 72), "burst", _goo_burst, 8, 2, False),
+        Sheet("goo_ball", (36, 36), (18, 18), loose=True).run("fly", _goo_ball, 8, 4),
+        Sheet("goo_burst", (144, 144), (72, 72), loose=True).run("burst", _goo_burst, 8, 2, loop=False),
         Still("goo_puddle", _goo_puddle),
-        _sheet("goo_aim", (144, 144), (72, 72), "aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, False),
-        _sheet("rock_aim", (48, 48), (24, 24), "aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, False),
-        _sheet("coconut", (30, 30), (15, 15), "fly", _coconut, 8, 4),
-        _sheet("coconut_burst", (90, 72), (45, 48), "burst", _coconut_burst, 9, 3, False),
+        Sheet("goo_aim", (144, 144), (72, 72), loose=True).run("aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, loop=False),
+        Sheet("rock_aim", (48, 48), (24, 24), loose=True).run("aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, loop=False),
+        Sheet("coconut", (30, 30), (15, 15), loose=True).run("fly", _coconut, 8, 4),
+        Sheet("coconut_burst", (90, 72), (45, 48), loose=True).run("burst", _coconut_burst, 9, 3, loop=False),
     ]

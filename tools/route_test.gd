@@ -471,10 +471,8 @@ func _teleport_near(cells: Array) -> void:
 func _scan() -> void:
 	_grid.clear()
 	var space := _player.get_world_2d().direct_space_state
-	for y: int in _map.height:
-		for x: int in _map.width:
-			var cell := Vector2i(x, y)
-			_grid[cell] = _classify(cell, space)
+	for cell: Vector2i in _map.cells:
+		_grid[cell] = _classify(cell, space)
 	_scan_wind()
 
 
@@ -482,16 +480,15 @@ func _scan() -> void:
 func _scan_wind() -> void:
 	_windy.clear()
 	var fans := {"⇒": Vector2i.RIGHT, "⇐": Vector2i.LEFT, "⇑": Vector2i.UP, "⇓": Vector2i.DOWN}
-	for y: int in _map.height:
-		for x: int in _map.width:
-			var dir: Vector2i = fans.get(_map.tile(Vector2i(x, y)), Vector2i.ZERO)
-			if dir == Vector2i.ZERO:
-				continue
-			for k: int in range(1, int(Wind.REACH / TILE) + 1):
-				var cell := Vector2i(x, y) + dir * k
-				if _grid.get(cell, Cell.SOLID) == Cell.SOLID:
-					break
-				_windy[cell] = true
+	for fan: Vector2i in _map.cells:
+		var dir: Vector2i = fans.get(_map.tile(fan), Vector2i.ZERO)
+		if dir == Vector2i.ZERO:
+			continue
+		for k: int in range(1, int(Wind.REACH / TILE) + 1):
+			var cell := fan + dir * k
+			if _grid.get(cell, Cell.SOLID) == Cell.SOLID:
+				break
+			_windy[cell] = true
 
 
 func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> int:

@@ -71,7 +71,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	area = room
 	look = theme
 	_place_emblem()
-	var walls := _walls()
+	var walls := ChapterMap.runs_in(area, map.is_face)
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
 	for wall: Rect2i in walls:
@@ -87,11 +87,6 @@ static func chance(cell: Vector2i, salt: int) -> int:
 	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (salt * 83492791)
 	h = (h ^ (h >> 13)) * 1274126177
 	return (h & 0x7fffffff) % 100
-
-
-## A sala em pixels do mundo.
-func pixels() -> Rect2:
-	return Rect2(Vector2(area.position) * TileAtlas.TILE, Vector2(area.size) * TileAtlas.TILE)
 
 
 ## Onde nasce cada chama das tochas.
@@ -123,20 +118,7 @@ func leaks() -> Array[Vector2]:
 	return points
 
 
-## Os trechos de parede vistos de frente, de uma casa de altura.
-func _walls() -> Array[Rect2i]:
-	var walls: Array[Rect2i] = []
-	for y: int in range(area.position.y, area.end.y):
-		var length := 0
-		for x: int in range(area.position.x, area.end.x + 1):
-			if x < area.end.x and _map.is_face(Vector2i(x, y)):
-				length += 1
-			elif length > 0:
-				walls.append(Rect2i(x - length, y, length, 1))
-				length = 0
-	return walls
-
-
+## Enche um trecho de parede visto de frente.
 func _dress(wall: Rect2i) -> void:
 	var left := float(wall.position.x)
 	var length := wall.size.x
@@ -213,11 +195,9 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 	var from := ChapterMap.cell_of(corner)
 	var to := ChapterMap.cell_of(corner + size - Vector2.ONE)
 	var level := _map.height_level(from)
-	for row: int in range(from.y, to.y + 1):
-		for column: int in range(from.x, to.x + 1):
-			var cell := Vector2i(column, row)
-			if not _map.is_firm(cell) or _map.height_level(cell) != level:
-				return
+	for cell: Vector2i in ChapterMap.cells_in(Rect2i(from, to - from + Vector2i.ONE)):
+		if not _map.is_firm(cell) or _map.height_level(cell) != level:
+			return
 	glows.append([light, corner])
 
 
@@ -229,18 +209,16 @@ func _add_pier(x: float, y: int) -> void:
 ## Verdadeiro onde o chão está livre e todo na mesma altura.
 func _is_open(place: Rect2i) -> bool:
 	var level := _map.height_level(place.position)
-	for y: int in range(place.position.y, place.end.y):
-		for x: int in range(place.position.x, place.end.x):
-			var cell := Vector2i(x, y)
-			var character := _map.tile(cell)
-			var is_free := (
-				_map.is_plain(cell)
-				or STANDING.contains(character)
-				or MapLegend.ENEMIES.has(character)
-				or MapLegend.BOSSES.has(character)
-			)
-			if not is_free or _map.height_level(cell) != level:
-				return false
+	for cell: Vector2i in ChapterMap.cells_in(place):
+		var character := _map.tile(cell)
+		var is_free := (
+			_map.is_plain(cell)
+			or STANDING.contains(character)
+			or MapLegend.ENEMIES.has(character)
+			or MapLegend.BOSSES.has(character)
+		)
+		if not is_free or _map.height_level(cell) != level:
+			return false
 	return true
 
 
@@ -296,10 +274,7 @@ func _flood() -> void:
 				if screen.has_point(cell):
 					lit.append(cell + Vector2i(-1, 1))
 			_pour(lit, WIDE_POOLS)
-			var cells: Array[Vector2i] = []
-			for index: int in size.x * size.y:
-				cells.append(screen.position + Vector2i(index % size.x, index / size.x))
-			_pour(cells, SMALL_POOLS)
+			_pour(ChapterMap.cells_in(screen), SMALL_POOLS)
 
 
 ## Abre uma poça na primeira casa sorteada em que ela cabe inteira.
@@ -320,11 +295,7 @@ func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
 func _strew() -> void:
 	if look.floor_props.is_empty():
 		return
-	var cells: Array[Vector2i] = []
-	for y: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			if _takes_litter(Vector2i(x, y)):
-				cells.append(Vector2i(x, y))
+	var cells := ChapterMap.cells_in(area).filter(_takes_litter)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _lot(a) < _lot(b))
 	var chosen: Array[Vector2i] = []
 	var most := LITTER * area.get_area() / (ChapterRooms.ROOM_TILES.x * ChapterRooms.ROOM_TILES.y)

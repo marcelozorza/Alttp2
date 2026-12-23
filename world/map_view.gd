@@ -11,12 +11,15 @@ extends Node2D
 ## e as outras mostram só o topo. O lugar das tochas, das colunas e dos outros
 ## enfeites vem do RoomDecor.
 
-const ROOM_TILES := ChapterRooms.ROOM_TILES
 ## As poças, em casas (RoomDecor), a gota que cai nelas e a pausa entre uma e
 ## outra, em ticks.
 const POOLS := preload("res://art/pools.res")
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
+## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
+## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
+## borda da sala de cima.
+const WAKE_MARGIN := 6.0
 ## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
 const TORCH_REACH := 170.0
 const WINDOW_REACH := 76.0
@@ -49,6 +52,11 @@ var rooms := ChapterRooms.new([])
 var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
+
+## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
+var _lively: Array[Array] = []
+## A parte do mundo que estava na tela no último tick.
+var _seen := Rect2()
 
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
@@ -91,6 +99,26 @@ func _process(_delta: float) -> void:
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
 
 
+func _physics_process(_delta: float) -> void:
+	var view := Stage.view_of(self)
+	if view != _seen:
+		_seen = view
+		for pair: Array in _lively:
+			_wake(pair[0], pair[1])
+
+
+## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
+func enliven(decor: RoomDecor, node: Node2D) -> void:
+	var place := ChapterMap.pixels_of(decor.area).grow(-WAKE_MARGIN)
+	_lively.append([place, node])
+	_wake(place, node)
+
+
+func _wake(place: Rect2, node: Node2D) -> void:
+	node.visible = _seen.intersects(place)
+	node.set_physics_process(node.visible)
+
+
 ## O material do fundo dos buracos, um só para todas as salas.
 func pit_look(clouds: Texture2D) -> ShaderMaterial:
 	if not _pit_looks.has(clouds):
@@ -104,18 +132,14 @@ func refresh() -> void:
 		child.queue_free()
 	lights.clear()
 	decors.clear()
+	_lively.clear()
 	_beams.clear()
 	if not map:
 		return
 	if not theme:
 		theme = DungeonTheme.stone()
-	for y: int in ceili(float(map.height) / ROOM_TILES.y):
-		for x: int in ceili(float(map.width) / ROOM_TILES.x):
-			var screen := Vector2i(x, y)
-			var room := rooms.room_at(screen)
-			# Uma sala de várias telas é montada na primeira delas.
-			if room.position == screen:
-				_build(Rect2i(room.position * ROOM_TILES, room.size * ROOM_TILES), theme_at(screen))
+	for room: Rect2i in rooms.all_of(map):
+		_build(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
 func _build(area: Rect2i, look: DungeonTheme) -> void:
@@ -138,7 +162,7 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 
 ## Tema de uma casa, para os bloqueios feitos da parede da sala.
 func theme_of(cell: Vector2i) -> DungeonTheme:
-	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor()))
+	return theme_at(ChapterRooms.screen_of(cell))
 
 
 ## Quanto o piso de uma casa reflete, de 0 a 1. O tapete não brilha.
@@ -153,42 +177,27 @@ func shine_at(cell: Vector2i) -> float:
 
 
 func _is_empty(area: Rect2i) -> bool:
-	for y: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			if map.tile(Vector2i(x, y)) != " ":
-				return false
-	return true
+	return ChapterMap.cells_in(area).all(func(cell: Vector2i) -> bool: return map.tile(cell) == " ")
 
 
 ## Pinta uma sala: primeiro o chão e as paredes, depois os enfeites.
 func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var look := decor.look
-	var cells: Array[Vector2i] = []
-	for y: int in range(decor.area.position.y, decor.area.end.y):
-		for x: int in range(decor.area.position.x, decor.area.end.x):
-			if map.tile(Vector2i(x, y)) != " ":
-				cells.append(Vector2i(x, y))
+	var cells := ChapterMap.cells_in(decor.area)
 	for cell: Vector2i in cells:
 		if map.is_wall(cell):
 			_paint_wall(canvas, look, cell)
 		elif map.is_pit(cell):
 			_paint_pit(canvas, look, cell)
-		else:
+		elif map.is_firm(cell):
 			_paint_floor(canvas, look, cell)
-	for y: int in decor.emblem.size.y:
-		for x: int in decor.emblem.size.x:
-			var step := Vector2i(x, y)
-			TileAtlas.stamp(
-				canvas, look.atlas, TileAtlas.EMBLEM + step, decor.emblem.position + step
-			)
+	for cell: Vector2i in ChapterMap.cells_in(decor.emblem):
+		var from := TileAtlas.EMBLEM + cell - decor.emblem.position
+		TileAtlas.stamp(canvas, look.atlas, from, cell)
 	for puddle: Array in decor.puddles:
 		var pool := puddle[0] as Rect2i
-		var size := Vector2(pool.size) * TileAtlas.TILE
-		canvas.draw_texture_rect_region(
-			POOLS,
-			Rect2(Vector2(puddle[1]) * TileAtlas.TILE, size),
-			Rect2(Vector2(pool.position) * TileAtlas.TILE, size)
-		)
+		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
+		canvas.draw_texture_rect_region(POOLS, place, ChapterMap.pixels_of(pool))
 	for cell: Vector2i in cells:
 		if map.is_firm(cell):
 			_paint_shadows(canvas, look, cell)
@@ -336,15 +345,18 @@ func _add_loops(room: RoomCanvas) -> void:
 	var look := decor.look
 	for corner: Vector2 in decor.torches:
 		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
+	var loops: Array[Loops] = []
 	if look.flame:
-		room.add_child(Loops.of(look.flame, decor.wicks(), decor.pixels()))
+		loops.append(Loops.of(look.flame, decor.wicks()))
 	var moving := decor.moving()
 	for sheet: SpriteSheet in moving:
-		room.add_child(Loops.of(sheet, moving[sheet], decor.pixels()))
+		loops.append(Loops.of(sheet, moving[sheet]))
 	if decor.puddles:
-		var leaks := Loops.of(LEAK, decor.leaks(), decor.pixels())
-		leaks.rest = LEAK_REST
-		room.add_child(leaks)
+		loops.append(Loops.of(LEAK, decor.leaks()))
+		loops.back().rest = LEAK_REST
+	for one: Loops in loops:
+		room.add_child(one)
+		enliven(decor, one)
 
 
 func _add_daylight(room: RoomCanvas) -> void:

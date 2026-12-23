@@ -371,7 +371,7 @@ func _check_jump_over() -> void:
 		if node is Enemy and not node.get("hover"):
 			enemy = node as Enemy
 			break
-	var cell := _floor_run(map, chapter.call("current_room"), 6)
+	var cell := _floor_run(map, chapter.rooms.current, 6)
 	var start := ChapterMap.center_of(cell)
 	# O inimigo de outra sala está desligado. Liga a colisão e desliga o
 	# movimento, para ele ficar parado no caminho.
@@ -864,7 +864,7 @@ func _play(chapter_number: int) -> void:
 			% [
 				chapter.get("finished"),
 				chapter.get("_end_screen").visible,
-				chapter.call("visited_rooms").size(),
+				(chapter as Chapter).rooms.visited.size(),
 				GameMath.time_text(Progress.run_ticks),
 			]
 		)

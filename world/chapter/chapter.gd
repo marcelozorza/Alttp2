@@ -235,25 +235,6 @@ func time_text() -> String:
 	return GameMath.time_text(elapsed_ticks)
 
 
-## Salas em que o personagem já esteve, em unidades de sala, para o minimapa.
-func visited_rooms() -> Array:
-	return rooms.visited.keys()
-
-
-func current_room() -> Rect2i:
-	return rooms.current
-
-
-func room_tiles() -> Vector2i:
-	return ChapterRooms.ROOM_TILES
-
-
-## Sala de uma tela, em unidades de sala: a sala maior que a contém, ou a
-## própria tela.
-func room_at(screen: Vector2i) -> Rect2i:
-	return rooms.room_at(screen)
-
-
 ## Visual da sala de uma casa.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return _map_view.theme_of(cell)
@@ -309,20 +290,16 @@ func block_cleared(slot: String, cell := ChapterMap.NO_CELL) -> bool:
 ## Cria o personagem, os baús, os inimigos e os bloqueios de cada casa do mapa.
 func _build_cells() -> void:
 	var slots := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if ChapterMap.is_slot(character):
-				var area := Rect2i(cell, Vector2i.ONE)
-				if slots.has(character):
-					var known: Rect2i = slots[character]
-					area = known.merge(area)
-				slots[character] = area
-			elif ChapterMap.is_location(character):
-				_add_chest(character, cell)
-			else:
-				_add_actor(character, cell)
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if ChapterMap.is_slot(character):
+			var area := Rect2i(cell, Vector2i.ONE)
+			var known: Rect2i = slots.get(character, area)
+			slots[character] = known.merge(area)
+		elif ChapterMap.is_location(character):
+			_add_chest(character, cell)
+		else:
+			_add_actor(character, cell)
 	for slot: String in slots:
 		if map.block_type(slot) in ChapterMap.SHARED:
 			for area: Rect2i in map.slot_groups(slot):

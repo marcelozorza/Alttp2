@@ -53,23 +53,21 @@ func _physics_process(_delta: float) -> void:
 
 func _build_cells() -> void:
 	var entrances := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if character == "@":
-				_player = PLAYER_SCENE.instantiate() as Player
-				_player.position = ChapterMap.center_of(cell)
-				_objects.add_child(_player)
-			elif character == "S":
-				var stone := SAVE_STONE_SCENE.instantiate() as SaveStone
-				stone.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
-				_objects.add_child(stone)
-				_stone_cell = cell
-			elif character.is_valid_int() and not entrances.has(character):
-				entrances[character] = cell
-			elif MapLegend.ENEMIES.has(character):
-				_add_enemy(MapLegend.ENEMIES[character], cell)
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if character == "@":
+			_player = PLAYER_SCENE.instantiate() as Player
+			_player.position = ChapterMap.center_of(cell)
+			_objects.add_child(_player)
+		elif character == "S":
+			var stone := SAVE_STONE_SCENE.instantiate() as SaveStone
+			stone.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
+			_objects.add_child(stone)
+			_stone_cell = cell
+		elif character.is_valid_int() and not entrances.has(character):
+			entrances[character] = cell
+		elif MapLegend.ENEMIES.has(character):
+			_add_enemy(MapLegend.ENEMIES[character], cell)
 	for character: String in entrances:
 		_add_entrance(int(character), entrances[character])
 

@@ -43,19 +43,14 @@ var _last_firm := Vector2.INF
 ## Cria o nó dos buracos do mapa, com as paredes que seguram os chefes, ou
 ## nada se o mapa não tem buraco.
 static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
-	var field: HoleField = null
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			if not map.is_pit(cell):
-				continue
-			if not field:
-				field = HoleField.new()
-			field.cells[cell] = true
-			if map.tile(cell) == MapLegend.ABYSS:
-				field.abyss_cells[cell] = true
-	if not field:
+	var pits := map.cells.filter(map.is_pit)
+	if pits.is_empty():
 		return null
+	var field := HoleField.new()
+	for cell: Vector2i in pits:
+		field.cells[cell] = true
+		if map.tile(cell) == MapLegend.ABYSS:
+			field.abyss_cells[cell] = true
 	field._rooms = rooms
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE

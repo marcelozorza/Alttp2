@@ -62,6 +62,11 @@ static func toggle_fullscreen() -> void:
 	)
 
 
+## A parte do mundo que a câmera mostra.
+static func view_of(canvas: CanvasItem) -> Rect2:
+	return canvas.get_canvas_transform().affine_inverse() * canvas.get_viewport_rect()
+
+
 ## A tela em andamento.
 func scene() -> Node:
 	return _viewport.get_child(_viewport.get_child_count() - 1)

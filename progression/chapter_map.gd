@@ -76,6 +76,8 @@ const NO_CELL := Vector2i(-1, -1)
 
 var width := 0
 var height := 0
+## Todas as casas da grade, linha por linha.
+var cells: Array[Vector2i] = []
 
 var _rows: Array[String] = []
 var _blocks := {}
@@ -86,12 +88,42 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 		_rows.append(row)
 		width = maxi(width, row.length())
 	height = _rows.size()
+	cells = cells_in(Rect2i(0, 0, width, height))
 	_blocks = blocks
+
+
+## As casas de uma área, linha por linha.
+static func cells_in(place: Rect2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for y: int in range(place.position.y, place.end.y):
+		for x: int in range(place.position.x, place.end.x):
+			found.append(Vector2i(x, y))
+	return found
+
+
+## Os trechos de casas vizinhas numa linha que passam na prova, de cima para
+## baixo.
+static func runs_in(place: Rect2i, passes: Callable) -> Array[Rect2i]:
+	var runs: Array[Rect2i] = []
+	for y: int in range(place.position.y, place.end.y):
+		var length := 0
+		for x: int in range(place.position.x, place.end.x + 1):
+			if x < place.end.x and passes.call(Vector2i(x, y)):
+				length += 1
+			elif length > 0:
+				runs.append(Rect2i(x - length, y, length, 1))
+				length = 0
+	return runs
 
 
 ## Casa de um ponto do mundo, em pixels.
 static func cell_of(point: Vector2) -> Vector2i:
 	return Vector2i((point / TILE).floor())
+
+
+## Um grupo de casas, em pixels do mundo.
+static func pixels_of(place: Rect2i) -> Rect2:
+	return Rect2(place.position * TILE, place.size * TILE)
 
 
 ## Meio de uma casa, em pixels do mundo.
@@ -109,7 +141,7 @@ static func is_slot(character: String) -> bool:
 
 ## O mapa inteiro, em pixels do mundo.
 func area() -> Rect2:
-	return Rect2(Vector2.ZERO, Vector2(width, height) * TILE)
+	return pixels_of(Rect2i(0, 0, width, height))
 
 
 ## Caractere da casa, ou espaço fora da grade.
@@ -147,6 +179,11 @@ func is_face(cell: Vector2i) -> bool:
 	return is_wall(cell) and is_inside(cell + Vector2i.DOWN)
 
 
+## As casas com o caractere, linha por linha.
+func find_all(character: String) -> Array[Vector2i]:
+	return cells.filter(func(cell: Vector2i) -> bool: return tile(cell) == character)
+
+
 ## Primeira casa com o caractere, ou NO_CELL.
 func find(character: String) -> Vector2i:
 	for y: int in height:
@@ -161,23 +198,21 @@ func find(character: String) -> Vector2i:
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
 	var seen := {}
-	for y: int in height:
-		for x: int in width:
-			var first := Vector2i(x, y)
-			if seen.has(first) or tile(first) != slot:
-				continue
-			var area := Rect2i(first, Vector2i.ONE)
-			var pending: Array[Vector2i] = [first]
-			seen[first] = true
-			while not pending.is_empty():
-				var cell: Vector2i = pending.pop_back()
-				area = area.merge(Rect2i(cell, Vector2i.ONE))
-				for step: Vector2i in STEPS:
-					var next := cell + step
-					if not seen.has(next) and tile(next) == slot:
-						seen[next] = true
-						pending.append(next)
-			groups.append(area)
+	for first: Vector2i in cells:
+		if seen.has(first) or tile(first) != slot:
+			continue
+		var area := Rect2i(first, Vector2i.ONE)
+		var pending: Array[Vector2i] = [first]
+		seen[first] = true
+		while not pending.is_empty():
+			var cell: Vector2i = pending.pop_back()
+			area = area.merge(Rect2i(cell, Vector2i.ONE))
+			for step: Vector2i in STEPS:
+				var next := cell + step
+				if not seen.has(next) and tile(next) == slot:
+					seen[next] = true
+					pending.append(next)
+		groups.append(area)
 	return groups
 
 

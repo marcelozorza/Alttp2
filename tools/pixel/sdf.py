@@ -412,13 +412,14 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
         ink = np.array(palette.rgb(palette.INK))
         edge = np.zeros_like(solid)
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-            edge |= _shift(solid, dy, dx)
+            edge |= move(solid, dy, dx)
         image[edge & ~solid, :3] = ink
         image[edge & ~solid, 3] = 255
     return image
 
 
-def _shift(mask, dy, dx):
+def move(mask, dy, dx=0):
+    """A mesma máscara andada em pixels, sem dar a volta na borda."""
     out = np.zeros_like(mask)
     h, w = mask.shape
     out[max(0, dy) : h + min(0, dy), max(0, dx) : w + min(0, dx)] = mask[

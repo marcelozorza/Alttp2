@@ -141,12 +141,12 @@ func _run() -> void:
 
 
 func _visit(chapter: Chapter, amount: int) -> void:
-	var tiles := chapter.room_tiles()
-	for y: int in range(ceili(float(chapter.map.height) / tiles.y) - 1, -1, -1):
-		for x: int in ceili(float(chapter.map.width) / tiles.x):
-			var middle := Vector2i(x, y) * tiles + tiles / 2
-			if chapter.rooms.visited.size() < amount and chapter.map.tile(middle) != " ":
-				chapter.rooms.visited[chapter.room_at(Vector2i(x, y))] = true
+	var rooms := chapter.rooms.all_of(chapter.map)
+	rooms.reverse()
+	for room: Rect2i in rooms:
+		var middle := ChapterRooms.cells_of(room).get_center()
+		if chapter.rooms.visited.size() < amount and chapter.map.tile(middle) != " ":
+			chapter.rooms.visited[room] = true
 
 
 ## Os dois números de uma opção, separados por vírgula.

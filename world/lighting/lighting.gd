@@ -17,6 +17,9 @@ const CLOUDS := preload("res://art/clouds.res")
 const SHADER := preload("res://world/lighting/lighting.gdshader")
 ## Segundos para o ambiente mudar de uma sala para outra.
 const BLEND_TIME := 0.5
+## Quanto a câmera anda até as luzes fixas perto da tela serem escolhidas de
+## novo, em pixels do mundo.
+const SLACK := 48.0
 ## Vento das nuvens, em pixels do mundo por tick.
 const WIND := Vector2(0.22, 0.07)
 const LAYER := 90
@@ -37,7 +40,12 @@ var ambient := Color.WHITE:
 			_shown = value
 
 var _shown := Color.WHITE
-var _sources: Array[Source] = []
+## As luzes presas a um nó e os clarões, as fixas num ponto do mundo e, destas,
+## as que chegam a _around, a tela com uma folga em volta.
+var _loose: Array[Source] = []
+var _fixed: Array[Source] = []
+var _near: Array[Source] = []
+var _around := Rect2()
 var _map := SubViewport.new()
 var _canvas := Node2D.new()
 var _view := Rect2()
@@ -73,7 +81,7 @@ static func add(
 	source.color = color
 	source.flicker = flicker
 	source.phase = float(node.get_instance_id() % 997)
-	current._sources.append(source)
+	current._loose.append(source)
 	if not node.tree_exiting.is_connected(current._drop.bind(node)):
 		node.tree_exiting.connect(current._drop.bind(node), CONNECT_ONE_SHOT)
 	return source
@@ -89,7 +97,7 @@ static func burst(at: Vector2, radius: float, color: Color, ticks: int) -> void:
 	source.color = color
 	source.born = Clock.tick
 	source.life = ticks
-	current._sources.append(source)
+	current._loose.append(source)
 
 
 ## Luz fixa num ponto do mundo.
@@ -100,7 +108,8 @@ func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0) -> void:
 	source.color = color
 	source.flicker = flicker
 	source.phase = at.x * 0.37 + at.y * 0.73
-	_sources.append(source)
+	_fixed.append(source)
+	_near.append(source)
 
 
 func _enter_tree() -> void:
@@ -136,13 +145,15 @@ func _ready() -> void:
 
 ## Apaga as luzes de um nó que saiu da cena.
 func _drop(node: Node2D) -> void:
-	_sources.assign(_sources.filter(func(source: Source) -> bool: return source.node != node))
+	_loose = _loose.filter(func(source: Source) -> bool: return source.node != node)
 
 
 func _process(delta: float) -> void:
 	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
-	var to_world := get_canvas_transform().affine_inverse()
-	_view = Rect2(to_world.origin, Stage.SCREEN)
+	_view = Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
+	if not _around.encloses(_view):
+		_around = _view.grow(SLACK)
+		_near = _fixed.filter(_is_near)
 	for child: Node in _map.get_children():
 		(child as CanvasItem).queue_redraw()
 	queue_redraw()
@@ -169,30 +180,38 @@ func _draw_base(base: Node2D) -> void:
 		corner.y += size.y
 
 
+func _is_near(light: Source) -> bool:
+	return _around.grow(light.radius).has_point(light.at)
+
+
 func _draw_lights() -> void:
-	var tick := Clock.tick
-	var i := _sources.size()
+	for source: Source in _near:
+		_draw_light(source, source.at, 1.0)
+	var i := _loose.size()
 	while i > 0:
 		i -= 1
-		var source := _sources[i]
+		var source := _loose[i]
 		var strength := 1.0
 		if source.life >= 0:
-			strength = 1.0 - float(tick - source.born) / source.life
+			strength = 1.0 - float(Clock.tick - source.born) / source.life
 			if strength <= 0.0:
-				_sources.remove_at(i)
+				_loose.remove_at(i)
 				continue
 		var at := source.at
 		if source.node:
 			if not source.node.is_visible_in_tree():
 				continue
 			at += source.node.global_position
-		if not _view.grow(source.radius).has_point(at):
-			continue
-		if source.flicker > 0.0:
-			var beat := tick * 0.19 + source.phase
-			var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
-			strength *= 1.0 + wave * source.flicker
-		var half := source.radius * (0.92 + 0.08 * strength) / SCALE
-		var center := (at - _view.position) / SCALE
-		var area := Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)
-		_canvas.draw_texture_rect(GLOW, area, false, source.color * strength)
+		if _view.grow(source.radius).has_point(at):
+			_draw_light(source, at, strength)
+
+
+func _draw_light(source: Source, at: Vector2, strength: float) -> void:
+	if source.flicker > 0.0:
+		var beat := Clock.tick * 0.19 + source.phase
+		var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
+		strength *= 1.0 + wave * source.flicker
+	var half := source.radius * (0.92 + 0.08 * strength) / SCALE
+	var center := (at - _view.position) / SCALE
+	var area := Rect2(center - Vector2(half, half), Vector2(half, half) * 2.0)
+	_canvas.draw_texture_rect(GLOW, area, false, source.color * strength)

@@ -181,6 +181,8 @@ func _sound_step(running: bool) -> void:
 func _show_lock() -> void:
 	var left := _player.sword_lock_left()
 	_lock_bar.visible = left > 0.0
+	if not _lock_bar.visible:
+		return
 	_lock_bar.size.x = _lock_width * left
 	_lock_bar.position.x = -_lock_bar.size.x / 2.0
 	var denied := Clock.tick - _player.sword_denied_tick < DENIED_TICKS

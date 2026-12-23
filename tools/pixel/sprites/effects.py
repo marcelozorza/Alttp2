@@ -12,9 +12,7 @@ FLAMES = 8
 
 
 def _flame_sheet(name, size, foot, ramp="fire", ticks=5, **options):
-    sheet = Sheet(name, size, foot)
-    sheet.clip("burn", [lambda i=i: fx.flame(*size, i / FLAMES, ramp, **options) for i in range(FLAMES)], ticks)
-    return sheet
+    return Sheet(name, size, foot, loose=True).run("burn", lambda t: fx.flame(*size, t, ramp, **options), FLAMES, ticks)
 
 
 def _slash():
@@ -73,10 +71,9 @@ def _clouds():
     return out
 
 
-def _once(name, size, draw, count, ticks, clip=None, foot=None):
-    """Folha de uma sequência só, que toca uma vez. draw recebe de 0 a 1."""
-    sheet = Sheet(name, size, foot or (size[0] // 2, size[1] // 2), loose=True)
-    return sheet.clip(clip or name, [lambda i=i: draw(i / (count - 1)) for i in range(count)], ticks, loop=False)
+def _once(name, size, draw, count, ticks, clip, foot=None):
+    """Folha de uma sequência só, que toca uma vez."""
+    return Sheet(name, size, foot, loose=True).run(clip, draw, count, ticks, loop=False)
 
 
 def _flash(size, radius, seed, colors):
@@ -132,7 +129,7 @@ def _shine(turn, grow=1.0):
 def _shines():
     sheet = Sheet("shine", (126, 126), (63, 63), loose=True)
     sheet.clip("grow", [lambda i=i: _shine(i / 24, (0.35, 0.72, 0.92)[i]) for i in range(3)], 2, loop=False)
-    sheet.clip("turn", [lambda i=i: _shine(i / 24) for i in range(24)], 3)
+    sheet.run("turn", _shine, 24, 3)
     return sheet.clip("fade", [lambda i=i: _shine(i / 24, (0.80, 0.52, 0.26)[i]) for i in range(3)], 3, loop=False)
 
 
@@ -356,7 +353,7 @@ def _falling_blade(tilt=0.0, depth=0.0):
 def _falling():
     """O que cai do teto: a pedra que gira e a lâmina que finca."""
     rock = Sheet("falling_rock", (60, 60), (30, 30), trim=True)
-    rock.clip("fall", [lambda i=i: chunk("rock", "mine_wall", 13.0, 12, i / 8) for i in range(8)], 2)
+    rock.run("fall", lambda t: chunk("rock", "mine_wall", 13.0, 12, t), 8, 2)
     blade = Sheet("falling_blade", (54, 90), (27, 78), trim=True)
     blade.clip("fall", [_falling_blade])
     blade.clip("stuck", [lambda a=a: _falling_blade(a, 13.0) for a in (9, -7, 5, -4, 2, -1, 0)], 2, loop=False)
@@ -423,10 +420,10 @@ def items():
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
-        Sheet("star", (21, 21), (9, 9)).clip("spin", [lambda i=i: _star(i / 6) for i in range(6)], 4),
-        Sheet("dive_target", (72, 60)).clip("aim", [lambda i=i: _dive_target(i / 12) for i in range(12)], 3),
+        Sheet("star", (21, 21), (9, 9)).run("spin", _star, 6, 4),
+        Sheet("dive_target", (72, 60)).run("aim", _dive_target, 12, 3),
         *_falling(),
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
-        Sheet("sweat", (48, 24), loose=True).clip("drip", [lambda i=i: _sweat(i / 6) for i in range(6)], 5),
+        Sheet("sweat", (48, 24), loose=True).run("drip", _sweat, 6, 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
     ]
