@@ -52,7 +52,7 @@ COATS = {
 SCALE = {"mastiff": 1.12, "cerberus": 1.1}
 
 
-def _head(m, coat, mood, mouth, ears=0.0):
+def head(m, coat, mood, mouth, ears=0.0):
     """Cabeça larga, de focinho quadrado e beiço caído. Olha para +z."""
     m.ball((0, 0, 0), (17.0, 14.4, 15.4), coat.body)
     for side in (-1, 1):
@@ -241,7 +241,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
             up = 0.56 if heads == 1 else 0.3
             _collar(m, collar, base * (1 - up) + throat * up, throat - base, 16.4 if heads == 1 else 14.6)
         with m.push(tuple(top), (p["nod"] + sway, yaw * 0.9, sway * 1.2), 1.0 if heads == 1 else 0.98):
-            _head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6)
+            head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6)
     m.pop()
     return m
 

@@ -295,13 +295,9 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.area.grow(1)):
 		if map.tile(cell) == " ":
 			_paint_cap(canvas, look.atlas, cell)
-	for one: Array in decor.emblems:
-		var place := one[1] as Rect2
-		var from := Vector2(TileAtlas.EMBLEMS[one[0]]) * TileAtlas.TILE
-		var size := place.size * TileAtlas.TILE
-		canvas.draw_texture_rect_region(
-			look.atlas, Rect2(place.position * TileAtlas.TILE, size), Rect2(from, size)
-		)
+	for one: RoomDecor.Emblem in decor.emblems:
+		var corner := ArtTexture.snap(one.place.position * TileAtlas.TILE)
+		canvas.draw_texture_rect_region(one.texture, Rect2(corner, one.piece.size), one.piece)
 	for piece: Array in decor.tracks:
 		var from: Rect2 = piece[0]
 		canvas.draw_texture_rect_region(look.track, Rect2(piece[1], from.size), from)
@@ -579,6 +575,10 @@ func _add_daylight(room: RoomCanvas) -> void:
 	canvas.glows = room.decor.glows
 	canvas.material = _adds
 	room.add_child(canvas)
+	# Os vitrais da peça do chefe acendem também a parede em volta deles.
+	if look.window_lights.has(look.lair) and room.decor.lair_place.has_area():
+		var panes := room.decor.lair_place.get_center()
+		lights.append([panes, room.decor.lair_place.size.x / 2.0, look.window_glow, 0.0])
 	for glow: Array in canvas.glows:
 		var texture := glow[0] as Texture2D
 		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
