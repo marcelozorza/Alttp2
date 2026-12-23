@@ -16,8 +16,8 @@ const RENDER := Vector2i(960, 540)
 ## Um quarto de pixel da tela. Sem ele, um desenho em coordenada ímpar cai
 ## exatamente no meio de dois pixels e a escolha entre eles varia.
 const PIXEL_BIAS := 1.0 / 6.0
-## Prioridade de quem precisa saber o que está na tela. A câmera anda uma vez por
-## quadro, e quem roda antes dela fica um quadro para trás.
+## Prioridade, no passo fixo, de quem precisa saber o que está na tela. A câmera
+## anda uma vez por tick, e quem roda antes dela fica um tick para trás.
 const AFTER_CAMERA := 1
 const FIRST_SCENE := "res://ui/title_screen.tscn"
 const CURTAIN_TIME := 0.16

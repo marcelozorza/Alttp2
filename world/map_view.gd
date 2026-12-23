@@ -63,7 +63,7 @@ var decors: Array[RoomDecor] = []
 var _lively: Array[Array] = []
 ## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
 var _waiting: Array[Array] = []
-## A parte do mundo que estava na tela no último quadro.
+## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
 ## As colunas soltas de todas as salas.
 var _pillars: Array[Pillar] = []
@@ -128,7 +128,7 @@ class GlowCanvas:
 
 func _init() -> void:
 	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	process_priority = Stage.AFTER_CAMERA
+	process_physics_priority = Stage.AFTER_CAMERA
 
 
 func _process(_delta: float) -> void:
@@ -137,16 +137,16 @@ func _process(_delta: float) -> void:
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
-	var view := Stage.view_of(self)
 	if _waiting:
-		_unveil(view)
+		_unveil(Stage.view_of(self))
+
+
+func _physics_process(_delta: float) -> void:
+	var view := Stage.view_of(self)
 	if view != _seen:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
-
-
-func _physics_process(_delta: float) -> void:
 	if _pillars and Clock.tick % LOOK_TICKS == 0:
 		_make_way()
 

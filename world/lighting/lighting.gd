@@ -122,7 +122,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
-	process_priority = Stage.AFTER_CAMERA
+	process_physics_priority = Stage.AFTER_CAMERA
 	z_as_relative = false
 	z_index = LAYER
 	_shown = ambient
@@ -149,7 +149,7 @@ func _drop(node: Node2D) -> void:
 	_loose = _loose.filter(func(source: Source) -> bool: return source.node != node)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
 	_view = Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
 	if not _around.encloses(_view):
