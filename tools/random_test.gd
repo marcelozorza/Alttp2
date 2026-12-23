@@ -13,9 +13,9 @@ extends PlayTest
 ##
 ## O erro de script ou do motor aparece no registro, e tools/run_smoke_test.sh
 ## acusa. Aqui se confere, a cada lugar, que nada ficou esquecido fora da árvore,
-## que o Giorgino não parou dentro de uma parede e que a luz acompanhou a câmera
-## em todos os quadros. A mesma semente repete o mesmo jogo. Não muda nada no
-## projeto.
+## que o Giorgino não parou dentro de uma parede, que a luz acompanhou a câmera
+## em todos os quadros e que a sala que ele deixa não se esvazia à vista. A mesma
+## semente repete o mesmo jogo. Não muda nada no projeto.
 
 ## O número do mundo na lista de lugares. Os outros são os das dungeons.
 const WORLD := 99
@@ -55,6 +55,14 @@ var _walled := 0
 var _longest_walled := 0
 ## Quadros em que a luz não estava onde a câmera estava.
 var _unlit := 0
+## As salas da dungeon no tick anterior, qual delas era a atual e quantos
+## inimigos e chefes estavam à vista nela.
+var _rooms: ChapterRooms
+var _room := Rect2i()
+var _foes := 0
+## Trocas de sala, e aquelas em que um inimigo sumiu à vista de quem saía.
+var _crossings := 0
+var _vanished := 0
 
 
 func _physics_process(_delta: float) -> void:
@@ -62,6 +70,19 @@ func _physics_process(_delta: float) -> void:
 	if light and light._view.has_area():
 		var corner := Stage.view_of(light).position
 		_unlit += int(not light._view.position.is_equal_approx(corner))
+	_watch_rooms()
+
+
+func _watch_rooms() -> void:
+	var chapter := Chapter.find(get_tree())
+	var rooms := chapter.rooms if chapter else null
+	if rooms and rooms == _rooms and rooms.current != _room:
+		_crossings += 1
+		_vanished += int(get_tree().get_nodes_in_group(StillArt.GROUP).size() < _foes)
+	_rooms = rooms
+	if rooms:
+		_room = rooms.current
+		_foes = rooms.foe_arts(_room).size()
 
 
 func _run() -> void:
@@ -94,6 +115,8 @@ func _visit(place: int, ticks: int) -> void:
 	await _enter(place)
 	_longest_walled = 0
 	_unlit = 0
+	_crossings = 0
+	_vanished = 0
 	var last := Engine.get_physics_frames() + ticks
 	while Engine.get_physics_frames() < last:
 		await _step(place)
@@ -105,6 +128,11 @@ func _visit(place: int, ticks: int) -> void:
 	var free := _longest_walled < WALLED
 	_expect("%s, nunca preso na parede (%d passos)" % [label, _longest_walled], free)
 	_expect("%s, a luz junto com a câmera (%d quadros fora)" % [label, _unlit], _unlit == 0)
+	if place != WORLD:
+		_expect(
+			"%s, ninguém some à vista na troca de sala (%d de %d)" % [label, _vanished, _crossings],
+			_crossings > 0 and _vanished == 0
+		)
 
 
 func _enter(place: int) -> void:

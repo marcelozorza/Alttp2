@@ -486,7 +486,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 
 
 ## Troca de sala: a câmera desliza até a nova sala, os inimigos da anterior
-## voltam ao início e se desligam, e os da nova se ligam.
+## voltam ao início e se desligam, com uma cópia parada de cada um no lugar
+## até a sala sair da tela, e os da nova se ligam.
 func _enter_room(room: Rect2i) -> void:
 	var previous := rooms.current
 	rooms.current = room
@@ -497,6 +498,9 @@ func _enter_room(room: Rect2i) -> void:
 	_lighting.clouds = look.clouds
 	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
 	_clear_floor_effects()
+	get_tree().call_group(StillArt.GROUP, &"queue_free")
+	for art: CreatureArt in rooms.foe_arts(previous):
+		StillArt.leave(art)
 	rooms.activate.call_deferred(previous, false)
 	rooms.activate.call_deferred(room, true)
 

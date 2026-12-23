@@ -120,13 +120,22 @@ func enemies_alive(room: Rect2i) -> int:
 	return alive
 
 
-## Lugar no mundo do desenho de cada inimigo e chefe que está de pé na sala
-## atual.
+## Desenho de cada inimigo e chefe que está à vista numa sala.
+func foe_arts(room: Rect2i) -> Array[CreatureArt]:
+	var arts: Array[CreatureArt] = []
+	for actor: Node2D in actors.get(room, []):
+		if actor.visible and (actor is Enemy or actor is Boss):
+			var art := actor.get_node("Art") as CreatureArt
+			if art.visible:
+				arts.append(art)
+	return arts
+
+
+## Lugar no mundo de cada um deles, na sala atual.
 func foe_areas() -> Array[Rect2]:
 	var areas: Array[Rect2] = []
-	for actor: Node2D in actors.get(current, []):
-		if actor.visible and (actor is Enemy or actor is Boss):
-			areas.append((actor.get_node("Art") as CreatureArt).painted_area())
+	for art: CreatureArt in foe_arts(current):
+		areas.append(art.painted_area())
 	return areas
 
 
