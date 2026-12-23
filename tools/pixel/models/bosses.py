@@ -182,7 +182,7 @@ def scarecrow(clip, t, lit=True):
             low = 38.0 + (i % 3) * 4.5
             m.limb((math.sin(a) * 11.0, 60.0, math.cos(a) * 9.0), (math.sin(a) * 19.0, low, math.cos(a) * 15.0), 5.4, 1.4, CLOTH if i % 2 else CLOTH_DARK, blend=1)
             b = a + 0.28
-            m.limb((math.sin(b) * 9.0, 56.0, math.cos(b) * 7.0), (math.sin(b) * 14.0, 41.0, math.cos(b) * 11.0), 2.4, 0.7, BURLAP)
+            m.limb((math.sin(b) * 9.0, 56.0, math.cos(b) * 7.0), (math.sin(b) * 17.0, 37.0 - (i % 2) * 5.0, math.cos(b) * 13.0), 2.6, 0.6, STRAW)
         m.ball((0, 66.0, 0), (13.6, 9.0, 10.6), CLOTH, blend=2)
         m.ball((0, 88.0 - slump, 0), (18.4, 19.0, 12.4), CLOTH, blend=6)
         m.ring((0, 69.0, 0), 12.6, 2.4, BURLAP)
@@ -197,9 +197,12 @@ def scarecrow(clip, t, lit=True):
             if np.linalg.norm(across) < 0.2:
                 across = np.array([1.0, 0, 0])
             across /= np.linalg.norm(across)
-            # Punho de palha e a mão de estopa, de dedos compridos.
-            for k in range(-2, 3):
-                m.limb(end, end + away * 7.0 + across * k * 3.6, 2.2, 0.6, STRAW)
+            # Palha que escapa da manga, em volta da mão de estopa.
+            front = np.cross(across, away)
+            for i in range(9):
+                a = i / 9 * TAU
+                out = across * math.sin(a) + front * math.cos(a)
+                m.limb(end + out * 4.0, end + away * (6.0 + (i % 2) * 4.0) + out * (13.0 - (i % 3) * 2.4), 2.3, 0.5, STRAW)
             palm = end + away * 9.0
             m.ball(palm, (6.4, 6.4, 5.6), BURLAP)
             for k in (-1.5, -0.5, 0.5, 1.5):
@@ -213,6 +216,11 @@ def scarecrow(clip, t, lit=True):
         with m.push((0, 114.0 - slump, 3.0), (-lean * 0.7 + slump, 0, head_roll)):
             m.ball((0, 0, 0), (11.4, 12.4, 11.0), FACE)
             m.limb((0, -4.0, 2.0), (0, -9.0, 4.0), 8.6, 5.4, FACE, blend=2)
+            # Cabelo de palha, dos lados e atrás, por baixo da aba.
+            for i in range(11):
+                a = math.radians(70 + i * 22)
+                x, z = math.sin(a), math.cos(a)
+                m.limb((x * 9.0, 6.0, z * 9.0), (x * (15.0 + (i % 2) * 3.0), -7.0 - (i % 3) * 3.0, z * 15.0), 2.8, 0.6, STRAW)
             with m.push((0, 8.6, -2.0), (-14, 0, 0)):
                 m.cylinder((0, 0, 0), 26.0, 1.6, HAT, rot=(0, 0, 4), round=1.3)
                 m.cylinder((0, 6.0, 0), 13.6, 6.4, HAT, top=11.0, round=1.0)
@@ -240,7 +248,17 @@ def scarecrow(clip, t, lit=True):
 SKIN = cracked("slate", -0.02, drop=0.2, width=1.1)
 SKIN_DARK = Material("slate", shift=-0.14)
 HORN = Material("slate", shift=0.16, gloss=0.4)
-WING = Material("purple", shift=-0.06, contrast=0.8)
+
+
+def _membrane(local, _model, part):
+    """Pele da asa: escura junto ao osso, clara na beira e com nervuras."""
+    fade = np.clip(local[:, 1] / 26.0, 0.0, 1.0)
+    return {}, (-0.17 + 0.24 * fade - 0.09 * (part % 5 == 0)).astype(np.float32)
+
+
+WING = Material("purple", contrast=0.8, paint=_membrane)
+# Espinhos das costas, da nuca ao rabo: altura, profundidade e tamanho.
+SPIKES = ((46.0, -9.0, 5.0), (38.0, -12.0, 6.4), (29.0, -12.6, 6.8), (20.0, -10.8, 6.0), (11.0, -9.4, 5.2), (3.0, -9.0, 4.4))
 
 
 def _wing(m, side, root, wrist, tips):
@@ -324,6 +342,10 @@ def gargoyle(clip, t):
             m.ball((side * 8.6, 29.0, 9.0), (9.6, 7.0, 4.6), SKIN, rot=(0, 0, side * -18), blend=1.5)
             for y in (6.0, 12.4, 18.6):
                 m.ball((side * 4.2, y, 8.4), (4.4, 3.4, 2.8), SKIN, blend=1)
+            # Omoplata, de onde sai a asa.
+            m.ball((side * 9.4, 33.0, -9.0), (7.0, 9.0, 5.4), SKIN, rot=(0, 0, side * 24), blend=2)
+        for y, z, size in SPIKES:
+            m.limb((0, y, z), (0, y + size * 0.5, z - size * 1.5), size * 0.72, 0.6, HORN, blend=0.8)
         # Rabo com ponta de lança.
         points = [(0, 1.0, -8.0), (4.0, -7.0, -20.0), (15.0 + wave * 3, -9.0, -26.0), (27.0 + wave * 5, -1.0, -24.0)]
         for a, b, r in zip(points, points[1:], (4.8, 3.6, 2.6)):
@@ -492,7 +514,7 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
         m.ball((0, 30.0, 1.0), (17.0, 15.0, 14.6), MOLE, blend=8)
         for hand, side in zip(hands, (-1, 1)):
             local = np.array(hand, float) - np.array([0, 16.0, 0])
-            end = arm(m, (side * 17.0, 25.0, 1.0), local, 17.0, 16.0, 7.8, MOLE, (side * 1.0, -0.6, -0.4), r2=5.0)
+            end = arm(m, (side * 17.0, 25.0, 1.0), local, 17.0, 16.0, 9.0, MOLE, (side * 0.7, -1.0, -0.2), r2=6.8, blend=4.0)
             # Mão de pá: palma chata, quatro dedos e uma garra em cada um.
             way = 1.0 if hand[1] > 40 else -0.8
             m.ball(end + np.array([0, 0, 2.0]), (10.4, 8.4, 5.0), MOLE_SKIN)
@@ -556,13 +578,17 @@ ROBE = fur("red", -0.18, 0.05)
 CAPE = Material("red", shift=-0.14)
 CAPE_DARK = Material("red", shift=-0.24)
 KING_SKIN = Material("tan", shift=-0.02)
-BEARD = fur("fur", 0.10, 0.06)
+BEARD = fur("fur", 0.06, 0.08)
+HAIR = fur("fur", -0.10, 0.10)
 LEATHER = Material("brown", shift=-0.02)
 PLATE = Material("iron", gloss=1.0, shift=0.02)
 PLATE_DARK = Material("iron", gloss=0.5, shift=-0.12)
 TRIM = Material("gold", gloss=0.7, shift=-0.05)
 VISOR = Material("coat", shift=-0.4, contrast=0.1)
 HOT_IRON = Material("fire", shift=0.06)
+SHIRT = Material("red", shift=-0.10)
+ERMINE = fur("fur", 0.12, 0.06)
+SPOT = Material("nose", shift=-0.1)
 
 
 def _hammer(m, hand, toward, hot):
@@ -592,15 +618,21 @@ def _king_head(m, armored, mood):
         m.box((0, 1.0, 9.6), (8.0, 2.0, 2.4), VISOR, round=0.6)
         m.box((0, -5.0, 10.6), (1.6, 6.0, 1.8), VISOR, round=0.6)
         m.box((0, 6.4, 10.0), (1.3, 5.0, 1.8), TRIM, round=0.6)
+        # Crista atrás e aba que protege a nuca.
+        m.limb((0, 9.0, -8.6), (0, -6.0, -10.8), 1.5, 1.5, TRIM)
+        m.cylinder((0, -9.4, -1.0), 11.6, 2.8, PLATE_DARK, top=9.6, round=0.8)
         for side in (-1, 1):
             m.stamp((side * 4.6, 1.0, 12.4), ["ry.", "yyr"] if side < 0 else [".yr", "ryy"], {"y": "#f27057", "r": "#d43d40"}, (side * 0.2, 0, 1), depth=8)
     else:
         m.ball((0, 0, 0), (10.0, 11.4, 10.4), KING_SKIN)
         # Cabelo atrás e barba comprida na frente.
-        m.ball((0, 0.6, -4.0), (11.8, 12.0, 9.0), BEARD)
+        m.ball((0, 0.6, -4.0), (11.8, 12.0, 9.0), HAIR)
+        for k in range(-3, 4):
+            low = -13.0 - (3 - abs(k)) * 1.6 - (k % 2) * 3.4
+            m.limb((k * 3.2, 1.0, -8.6 + abs(k) * 1.7), (k * 3.9, low, -13.0 + abs(k) * 2.2), 4.4, 0.8, HAIR, blend=0.6)
         m.ball((0, -8.0, 6.4), (9.4, 8.0, 6.0), BEARD)
-        for x, low in ((-4.4, -21.0), (0, -27.0), (4.4, -21.0)):
-            m.limb((x, -10.0, 8.0), (x * 0.6, low, 9.0), 5.0, 1.4, BEARD, blend=3)
+        for x, low in ((-7.6, -18.0), (7.6, -18.0), (-4.0, -24.0), (4.0, -24.0), (0, -30.0)):
+            m.limb((x, -9.0, 7.6), (x * 0.55, low, 10.4 - abs(x) * 0.2), 5.0, 1.0, BEARD, blend=1)
         m.ball((0, -1.6, 11.0), (2.3, 2.8, 2.3), KING_SKIN)
         for side in (-1, 1):
             m.limb((side * 1.8, 3.8, 10.6), (side * 7.4, 5.4, 8.4), 1.9, 1.1, BEARD)
@@ -622,6 +654,62 @@ def _pauldron(m, side, high):
     m.ball((side * 27.0, high - 8.6, 0), (9.6, 7.6, 9.8), PLATE_DARK)
     m.limb((side * 14.0, high + 8.0, 5.0), (side * 25.0, high + 12.6, 0), 1.9, 1.7, TRIM)
     m.limb((side * 25.0, high + 12.6, 0), (side * 14.0, high + 8.0, -5.0), 1.7, 1.9, TRIM)
+
+
+def _cape(m, turn, spread, armored):
+    """Capa em pregas que caem em curva, com a barra dourada e a gola de arminho."""
+    for k in range(-6, 7):
+        x, hue = k * 4.0, CAPE if k % 2 else CAPE_DARK
+        top = np.array([x * 0.85, 38.0, -10.0])
+        middle = np.array([x * 1.25, 4.0 + spread * 5.0, -13.0 - spread * 6.0])
+        end = np.array([x * 1.7, -34.0 + spread * 15.0 + (k % 2) * 2.0, -13.0 - spread * 13.0 - math.sin(turn + k * 0.9) * 1.8 - abs(k) * 0.4])
+        pull = middle * 2 - (top + end) / 2
+        curve = [top * (1 - i) ** 2 + pull * 2 * i * (1 - i) + end * i**2 for i in (0.0, 0.34, 0.67, 1.0)]
+        for a, b, r in zip(curve, curve[1:], (4.0, 4.2, 4.0)):
+            m.limb(a, b, r, r - 0.1, hue, blend=1)
+        m.limb(end + (curve[2] - end) * 0.14, end, 4.2, 4.0, TRIM)
+    wide = 15.0 if armored else 20.0
+    for side in (-1, 1):
+        m.limb((0, 41.0, -10.6), (side * wide, 38.0, -6.6), 5.6, 5.4, ERMINE, blend=2)
+    # As pontas pretas do arminho, em duas fileiras desencontradas.
+    for i in range(-5, 6):
+        x = i * 3.6
+        if abs(x) < wide:
+            y, z = (39.4 if i % 2 else 43.6) - 3.0 * abs(x) / wide, -15.8 + 4.0 * abs(x) / wide
+            m.limb((x, y, z), (x, y - 2.6, z - 0.2), 1.3, 0.8, SPOT)
+
+
+def _bare_arm(m, side, shoulder, elbow, end, holds):
+    """Braço forte do rei velho: manga rasgada, músculo, braçadeira e dedos."""
+    upper, fore = elbow - shoulder, end - elbow
+    along = fore / np.linalg.norm(fore)
+    front = np.array([0, 0.2, 1.0]) - along * along[2]
+    front /= np.linalg.norm(front)
+    across = np.cross(along, front)
+    m.ball(shoulder, (9.4, 9.0, 9.2), SHIRT, blend=2)
+    m.limb(shoulder, elbow, 8.0, 6.6, KING_SKIN, blend=1)
+    m.ball(shoulder + upper * 0.62 + front * 1.6, (7.4, 7.8, 7.4), KING_SKIN, blend=3)
+    for i in range(6):
+        a = i / 6 * TAU
+        out = front * math.cos(a) + across * math.sin(a)
+        m.limb(shoulder + upper * 0.10 + out * 4.4, shoulder + upper * (0.46 + 0.10 * (i % 2)) + out * 6.8, 5.0, 1.4, SHIRT, blend=1.5)
+    m.limb(elbow, end, 6.6, 4.6, KING_SKIN, blend=2)
+    m.ball(elbow + fore * 0.24 + front * 0.8, (7.0, 7.4, 7.0), KING_SKIN, blend=3)
+    m.limb(elbow + fore * 0.52, elbow + fore * 0.86, 6.6, 5.8, LEATHER)
+    for k, r in ((0.52, 6.0), (0.86, 5.2)):
+        m.limb(elbow + fore * k, elbow + fore * (k + 0.02), r + 1.0, r + 1.0, TRIM)
+    m.ball(end + along * 1.4, (5.4, 5.6, 5.4), KING_SKIN, blend=1)
+    if holds:
+        for i in range(4):
+            k = (i - 1.5) * 2.7
+            m.limb(end + along * 3.4 + across * k * 0.9 + front * 3.6, end + along * 3.0 + across * k + front * 6.0, 1.9, 1.7, KING_SKIN)
+    else:
+        for i in range(4):
+            k = (i - 1.5) * 2.5
+            knuckle = end + along * (6.8 - abs(k) * 0.3) + across * k
+            m.limb(end + along * 3.0 + across * k * 0.8, knuckle, 2.1, 1.9, KING_SKIN)
+            m.limb(knuckle, knuckle + along * 3.4 + front * 2.2, 1.8, 1.4, KING_SKIN)
+        m.limb(end + front * 2.0 - across * side * 3.4, end + along * 5.0 + front * 4.4 - across * side * 4.4, 2.1, 1.5, KING_SKIN)
 
 
 def king(clip, t, armored=True):
@@ -673,15 +761,7 @@ def king(clip, t, armored=True):
             m.ring(knee + np.array([0, -5.0, 0]), 6.8, 2.2, fur("brown", 0.10, 0.10))
     turned = (lean, twist, 0)
     with m.push(tuple(hip), turned):
-        # Capa atrás do corpo, em pregas.
-        for k in range(-6, 7):
-            x = k * 4.0
-            swing = -13.0 - cape * 13.0 - math.sin(turn + k * 0.9) * 1.8 - abs(k) * 0.4
-            middle = (x * 1.25, 4.0 + cape * 5.0, -13.0 - cape * 6.0)
-            end = (x * 1.7, -34.0 + cape * 15.0 + (k % 2) * 2.0, swing)
-            hue = CAPE if k % 2 else CAPE_DARK
-            m.limb((x * 0.85, 38.0, -10.0), middle, 4.0, 4.2, hue, blend=1)
-            m.limb(middle, end, 4.2, 3.6, hue, blend=1)
+        _cape(m, turn, cape, armored)
         body = PLATE if armored else ROBE
         m.ball((0, 3.0, 0), (13.6, 9.4, 10.6), PLATE_DARK if armored else ROBE)
         m.ball((0, 13.0, 0), (12.6, 11.0, 10.2), body, blend=4)
@@ -702,23 +782,24 @@ def king(clip, t, armored=True):
                 m.limb((k * 3.2, 2.0, 3.0), (k * 4.6, -16.0 - (k % 2) * 4.0, 5.0), 5.4, 2.0, ROBE, blend=2)
             for side in (-1, 1):
                 m.limb((side * 4.0, 38.0, 4.0), (side * 19.0, 33.0, 2.0), 7.0, 7.0, ROBE, blend=3)
+            # Bandoleira de couro, do ombro ao cinto.
+            m.limb((-15.0, 37.0, 9.0), (-2.0, 24.0, 14.6), 2.4, 2.4, LEATHER)
+            m.limb((-2.0, 24.0, 14.6), (11.0, 9.0, 9.6), 2.4, 2.4, LEATHER)
+            m.ball((3.6, 17.6, 13.8), (3.0, 3.0, 1.8), TRIM)
         for hand, side in ((right, -1), (left, 1)):
             goal = inside(hand, hip, turned)
             shoulder = np.array([side * (22.0 if armored else 20.0), 33.0, 0])
             elbow, end = joint(shoulder, goal, 21.0, 21.0, (side * 1.0, -0.4, -0.6))
-            skin = PLATE if armored else KING_SKIN
-            m.limb(shoulder, elbow, 8.0, 6.6, PLATE_DARK if armored else KING_SKIN, blend=2)
-            m.limb(elbow, end, 7.0 if armored else 6.8, 5.8 if armored else 4.8, skin, blend=1.5)
-            m.ball(end, (6.6, 6.4, 6.6), PLATE_DARK if armored else KING_SKIN)
-            cuff = end + (elbow - end) * 0.30
             if armored:
+                m.limb(shoulder, elbow, 8.0, 6.6, PLATE_DARK, blend=2)
+                m.limb(elbow, end, 7.0, 5.8, PLATE, blend=1.5)
+                m.ball(end, (6.6, 6.4, 6.6), PLATE_DARK)
                 m.ball(elbow, 7.4, PLATE)
-                m.ball(cuff, 7.4, PLATE)
+                m.ball(end + (elbow - end) * 0.30, 7.4, PLATE)
                 m.ball(end + (elbow - end) * 0.46, 7.4, TRIM)
                 _pauldron(m, side, 37.0)
             else:
-                m.ball(shoulder, (9.0, 8.6, 8.8), KING_SKIN, blend=2)
-                m.limb(cuff, end + (elbow - end) * 0.6, 6.4, 7.0, LEATHER)
+                _bare_arm(m, side, shoulder, elbow, end, side < 0)
             if side < 0:
                 _hammer(m, end, inside(toward, (0, 0, 0), turned), hot)
         with m.push((0, 51.0, 4.0), (-lean * 0.75, -twist * 0.7, 0)):
