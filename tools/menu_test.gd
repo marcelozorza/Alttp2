@@ -185,4 +185,5 @@ func _click(at: Vector2) -> void:
 
 func _on_window(at: Vector2) -> Vector2:
 	var frame := _stage.get_node("Frame") as Control
-	return frame.get_global_transform() * (at * Vector2(Stage.RENDER) / Stage.SCREEN)
+	var on_stage := frame.get_global_transform() * (at * Vector2(Stage.RENDER) / Stage.SCREEN)
+	return get_tree().root.get_final_transform() * on_stage

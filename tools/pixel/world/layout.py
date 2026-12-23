@@ -145,6 +145,22 @@ FLOCKS = [
     ("bluebird", 31.2, 18.1, 3),
     ("snowbird", 30.5, 4.6, 3),
 ]
+# Os bichos do chão, em casas: quem é, a porta da casa, no pé do barranco ou na água, e
+# os lugares em que ele para. O caminho de cada um deles até a porta tem de ser livre.
+CRITTERS = [
+    ("rabbit_brown", (17.0, 13.05), [(15.9, 13.6), (17.6, 13.8), (18.3, 14.4), (17.0, 14.7), (16.6, 13.9)]),
+    ("rabbit_gray", (23.4, 13.05), [(22.2, 13.7), (22.8, 14.4), (24.7, 13.6), (25.7, 13.9), (21.8, 14.5)]),
+    ("rabbit_white", (35.2, 12.95), [(34.1, 13.7), (35.6, 13.8), (36.3, 13.6), (34.8, 14.5), (35.9, 14.6)]),
+    ("frog_brown", (15.4, 18.78), [(14.4, 19.6), (15.5, 19.9), (16.6, 19.5), (15.9, 20.3)]),
+    ("frog_brown", (11.6, 8.75), [(12.7, 8.5), (13.6, 8.3), (12.9, 7.7)]),
+]
+# Os peixes, em casas: quem são, de onde a onde nadam, a meia largura da água e quantos.
+# O chão esconde o que passa por baixo da ponte, das folhas e da margem.
+SHOALS = [
+    ("koi", (6.5, 9.6), (12.4, 9.6), 1.3, 6),
+    ("silver", (3.6, 20.5), (22.5, 16.9), 0.95, 9),
+    ("silver", (16.0, 17.8), (31.2, 15.2), 0.9, 7),
+]
 
 
 def cells(characters):

@@ -1,7 +1,6 @@
-"""Os bichos que não lutam: os passarinhos, os das dungeons, a toca deles e os peixes
-embaixo do gelo."""
+"""Os bichos que não lutam: os passarinhos, os do chão, as tocas deles e os peixes."""
 
-from .. import birds, wildlife
+from .. import birds, fish, wildlife
 from ..sheet import Sheet, Still
 
 
@@ -15,11 +14,11 @@ def _animals(name, source, kinds):
 
 
 def _fish(kind):
-    width, height = wildlife.FISH_SIZE[kind]
-    sheet = Sheet(f"fish_{kind}", (width, height), (width // 2, height // 2), loose=True)
-    for turn in range(wildlife.TURNS):
-        poses = [lambda t=turn, b=beat: wildlife.fish(kind, t, b) for beat in range(wildlife.BEATS)]
-        sheet.clip(f"swim_{turn}", poses, wildlife.BEAT_TICKS[kind])
+    side, ticks = fish.KINDS[kind][1:3]
+    sheet = Sheet(f"fish_{kind}", (side, side), (side // 2, side // 2), loose=True)
+    for turn in range(fish.TURNS):
+        poses = [lambda t=turn, b=beat: fish.draw(kind, t, b) for beat in range(fish.BEATS)]
+        sheet.clip(f"swim_{turn}", poses, ticks)
     return sheet
 
 
@@ -28,5 +27,6 @@ def items():
         _animals("birds", birds, {kind: birds.CLIPS for kind in birds.PLUMAGES}),
         _animals("critters", wildlife, wildlife.KINDS),
         *(Still(f"den_{theme}", lambda t=theme: wildlife.den(t)) for theme in wildlife.DEN_WALLS),
-        *(_fish(kind) for kind in wildlife.FISH),
+        Still("den_burrow", wildlife.burrow),
+        *(_fish(kind) for kind in fish.KINDS),
     ]

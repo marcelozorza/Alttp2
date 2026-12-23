@@ -4,9 +4,9 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/wildlife_test.tscn
 ##
-## Confere o lugar deles em todas as salas das nove dungeons: piso livre, caminho reto
-## até a toca ou a poça sem nada no meio, e nenhum na sala do chefe. Depois abre a
-## dungeon de teste e vê o rato fugir do Giorgino e de um tremor, ficar escondido
+## Confere o lugar deles em todas as salas das nove dungeons e no mundo: piso livre,
+## caminho reto até a toca ou a água sem nada no meio, e nenhum na sala do chefe. Depois
+## abre a dungeon de teste e vê o rato fugir do Giorgino e de um tremor, ficar escondido
 ## enquanto ele está perto e voltar quando ele se afasta.
 
 const DUNGEONS := 9
@@ -18,11 +18,17 @@ const LEAVE_LIMIT := 1200
 ## Quanto o Giorgino fica embaixo da toca, em pixels, e o tempo que ele espera ali.
 const DOORSTEP := Vector2(0.0, 40.0)
 const STAY := 600
+## O que barra um bicho no mapa do mundo e onde um peixe pode estar: na água ou embaixo da
+## ponte. A parte da volta do cardume que passa por baixo da margem é pequena.
+const WORLD_SOLID := "#o"
+const WORLD_WATER := "~,"
+const SUNK := 0.8
 
 
 func _run() -> void:
 	for number: int in DUNGEONS:
 		_check_places(number)
+	_check_world()
 	await _open_chapter(ChapterData.load_number(ChapterData.TUTORIAL))
 	_remove_enemies()
 	await _check_mouse()
@@ -49,7 +55,7 @@ func _check_places(number: int) -> void:
 		if cells.any(func(cell: Vector2i) -> bool: return MapLegend.BOSSES.has(map.tile(cell))):
 			mistakes.append("sala do chefe %s" % room)
 		for haunt: Vector2 in habitat.haunts:
-			if not _is_way_free(map, haunt, habitat.home):
+			if not _is_way_free(map.is_clear, haunt, habitat.home):
 				mistakes.append("caminho na sala %s" % room)
 		if not ChapterMap.cells_in(habitat.lake).all(map.is_clear):
 			mistakes.append("peixe embaixo de algo na sala %s" % room)
@@ -59,10 +65,33 @@ func _check_places(number: int) -> void:
 	_expect("dungeon %d: lugares livres %s" % [number, mistakes], mistakes.is_empty())
 
 
+func _check_world() -> void:
+	var map := ChapterMap.new(WorldLayout.MAP, {})
+	var is_free := func(cell: Vector2i) -> bool: return not WORLD_SOLID.contains(map.tile(cell))
+	for entry: Array in WorldLayout.CRITTERS:
+		var home := Vector2(entry[1], entry[2])
+		var ways: Array[bool] = []
+		for i: int in range(3, entry.size(), 2):
+			ways.append(_is_way_free(is_free, Vector2(entry[i], entry[i + 1]), home))
+		_expect("mundo: %s em %s tem o caminho livre" % [entry[0], home], not ways.has(false))
+	for entry: Array in WorldLayout.SHOALS:
+		var water: Transform2D = entry[1]
+		var spots := ChapterMap.cells_in(Rect2i(-4, -4, 9, 9)).map(
+			func(at: Vector2i) -> Vector2: return water * (at / 4.0).limit_length()
+		)
+		var sunk := spots.filter(
+			func(at: Vector2) -> bool: return WORLD_WATER.contains(map.tile(ChapterMap.cell_of(at)))
+		)
+		_expect(
+			"mundo: %s na água, %d de %d" % [entry[0], sunk.size(), spots.size()],
+			sunk.size() >= SUNK * spots.size()
+		)
+
+
 ## A toca fica na linha entre a parede e o piso, e por isso a ponta não conta.
-func _is_way_free(map: ChapterMap, haunt: Vector2, home: Vector2) -> bool:
+func _is_way_free(is_free: Callable, haunt: Vector2, home: Vector2) -> bool:
 	for i: int in int(haunt.distance_to(home) / STEP):
-		if not map.is_clear(ChapterMap.cell_of(haunt.move_toward(home, i * STEP))):
+		if not is_free.call(ChapterMap.cell_of(haunt.move_toward(home, i * STEP))):
 			return false
 	return true
 

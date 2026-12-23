@@ -27,6 +27,9 @@ const HAUNT_GAP := 22.0
 ## O piso de que um bando precisa, em casas, e de quantos pássaros ele é.
 const PERCH := Vector2i(4, 2)
 const FLOCK := Vector2i(3, 5)
+## Um peixe miúdo para cada tanto de casas de gelo, e o mínimo e o máximo deles.
+const CELLS_EACH := 16
+const SCHOOL := Vector2i(4, 9)
 
 ## A boca da toca ou o meio da poça, e os lugares em que o bicho para, em pixels do
 ## mundo. Entre dois deles, e deles para casa, o caminho é livre em linha reta. Sem
@@ -36,8 +39,9 @@ var haunts: Array[Vector2] = []
 ## O meio do bando, em pixels do mundo, e quantos ele tem.
 var perch := Vector2.ZERO
 var flock := 0
-## O piso por cima dos peixes, em casas.
+## O piso por cima dos peixes, em casas, e quantos miúdos são.
 var lake := Rect2i()
+var fish := 0
 
 var _map: ChapterMap
 var _decor: RoomDecor
@@ -64,6 +68,7 @@ func _settle(look: DungeonTheme) -> void:
 		var floors := _decor.open_floors()
 		if floors:
 			lake = floors[0]
+			fish = clampi(lake.get_area() / CELLS_EACH, SCHOOL.x, SCHOOL.y)
 
 
 ## Abre a toca numa parede vazia com piso livre na frente.

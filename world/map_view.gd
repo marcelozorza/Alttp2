@@ -234,9 +234,7 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 func _populate(decor: RoomDecor, actors: Node2D) -> void:
 	var habitat := decor.habitat
 	if habitat.haunts:
-		var critter := Critter.of(decor.look.critter, habitat)
-		actors.add_child(critter)
-		enliven(decor, critter)
+		actors.add_child(Critter.of(decor.look.critter, habitat.home, habitat.haunts))
 	if habitat.flock:
 		Flock.settle(actors, decor.look.flock, habitat.perch, habitat.flock)
 
@@ -555,10 +553,11 @@ func _add_loops(room: RoomCanvas) -> void:
 	var look := decor.look
 	for corner: Vector2 in decor.torches:
 		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
-	if decor.habitat.lake.has_area():
-		var shoal := Shoal.under(decor.habitat.lake)
-		room.add_child(shoal)
-		enliven(decor, shoal)
+	if decor.habitat.fish:
+		var lake := ChapterMap.pixels_of(decor.habitat.lake)
+		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())
+		room.add_child(Shoal.of("big", water, 1))
+		room.add_child(Shoal.of("small", water, decor.habitat.fish))
 	var loops: Array[Loops] = []
 	if look.flame:
 		loops.append(Loops.of(look.flame, decor.wicks()))

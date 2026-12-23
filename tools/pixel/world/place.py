@@ -385,6 +385,12 @@ def script(nodes, painted, growing):
         "## FLOCKS são os bandos de passarinhos (world/wildlife/bird.gd): a plumagem, o",
         "## meio do bando, em pixels do mundo, e quantos são.",
         "##",
+        "## CRITTERS são os bichos do chão (world/wildlife/critter.gd): quem é, a porta da",
+        "## casa e os lugares em que ele para, em x e y alternados.",
+        "##",
+        "## SHOALS são os peixes (world/wildlife/shoal.gd): quem são, a elipse de água em que",
+        "## nadam, em pixels do mundo, e quantos.",
+        "##",
         "## SUN é para onde vai a sombra de cada pixel de altura. As do chão já estão",
         "## pintadas nele, e a de quem anda sai de world/lighting/cast_shadows.gd.",
         "",
@@ -406,19 +412,39 @@ def script(nodes, painted, growing):
         "]",
         "",
         "const FLOCKS := [",
-        *[f'\t["{kind}", Vector2({round(x * T * 2 / 3)}, {round(y * T * 2 / 3)}), {count}],' for kind, x, y, count in L.FLOCKS],
+        *[f'\t["{kind}", Vector2({_tiles(x, y)}), {count}],' for kind, x, y, count in L.FLOCKS],
+        "]",
+        "",
+        "const CRITTERS := [",
+        *[f'\t["{kind}", {_tiles(*door, *sum(spots, ()))}],' for kind, door, spots in L.CRITTERS],
+        "]",
+        "",
+        "const SHOALS := [",
+        *_shoals(),
         "]",
     ]
     return "\n".join(lines) + "\n"
 
 
+def _tiles(*values):
+    """Medidas em casas, em pixels do mundo."""
+    return ", ".join(str(round(v * T * 2 / 3)) for v in values)
+
+
+def _shoals():
+    """A água de cada grupo de layout.SHOALS: a volta, os dois raios e o meio."""
+    for kind, start, end, breadth, count in L.SHOALS:
+        along = np.subtract(end, start)
+        radii, middle = (np.hypot(*along) / 2, breadth), np.add(start, end) / 2
+        water = f"{np.arctan2(along[1], along[0]):.3f}, Vector2({_tiles(*radii)}), 0.0, Vector2({_tiles(*middle)})"
+        yield f'\t["{kind}", Transform2D({water}), {count}],'
+
+
 def _weather():
     """A área de cada elipse de layout.WEATHER, em pixels do mundo."""
-    tile = T * 2 // 3
     for theme, lands in L.WEATHER.items():
         for x, y, rx, ry in lands:
-            area = [round(v * tile) for v in (x - rx, y - ry, 2 * rx, 2 * ry)]
-            yield f'\t["{theme}", Rect2({", ".join(map(str, area))})],'
+            yield f'\t["{theme}", Rect2({_tiles(x - rx, y - ry, 2 * rx, 2 * ry)})],'
 
 
 def _rows(points, width=14):
