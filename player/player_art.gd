@@ -19,9 +19,10 @@ const SHEET := preload("res://art/giorgino.res")
 const GOO_SHEET := preload("res://art/giorgino_goo.res")
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
-## Parado, ele pisca por alguns ticks de tempos em tempos.
-const BLINK_EVERY := 190
-const BLINK_TICKS := 7
+## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
+## primeiro quadro delas, que é a pose do pisca. Fora disso, o corpo saltaria.
+const BLINK_EVERY := 192
+const BLINK_TICKS := 8
 ## Manias de quem espera, na ordem em que vêm, e quantas vezes cada uma se
 ## repete. Uma a cada tantos ticks parado, e qualquer botão o traz de volta.
 const HABITS: Array[Array] = [
@@ -43,8 +44,8 @@ const CATCH_UP := 3.0
 const BODY_MIDDLE := -24.0
 const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]
 const TUMBLE_TICKS := 3
-## O ponto da pancada em que ele cai rodando: jogado para trás, de patas abertas.
-const TUMBLE_POSE := 5
+## O tick da pancada em que ele cai rodando: jogado para trás, de patas abertas.
+const TUMBLE_POSE := 7
 ## Gestos curtos, que nada mudam no jogo: lançar o osso, cuspir a chama, pôr a bomba,
 ## tocar o chão depois do pulo, se refazer da pancada e festejar um achado. O número
 ## são os ticks que cada um resiste a quem já saiu andando.

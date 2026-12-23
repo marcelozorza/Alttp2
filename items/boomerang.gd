@@ -63,8 +63,7 @@ var _light: Lighting.Source
 static func throw_from(player: Player) -> void:
 	if not player.get_tree().get_nodes_in_group("boomerangs").is_empty():
 		return
-	var scene := load("res://items/boomerang.tscn") as PackedScene
-	var bone := scene.instantiate() as Boomerang
+	var bone := Boomerang.new()
 	bone.direction = player.facing
 	bone.thrower = player
 	bone.position = player.position + player.facing * 12.0
@@ -118,15 +117,10 @@ func _turn_back(bumped: bool) -> void:
 
 ## Toca o que estiver no ponto e diz se algo ali é sólido para o osso.
 func _touch(point: Vector2) -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, point)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [thrower.get_rid()]
-	query.exclude = excluded
+	var probe := Probe.new(_shape, point, [thrower.get_rid()])
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	var solid := false
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 16):
-		var target: Object = result["collider"]
+	for target: Object in probe.touched(self, 16):
 		if target is TimedTorch:
 			_touch_torch(target as TimedTorch)
 		elif target is Bomb:

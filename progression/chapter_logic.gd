@@ -74,6 +74,34 @@ const FREE_BLOCKS := [
 	ChapterMap.Block.SHUTTER, ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT
 ]
 
+
+## Uma visita à dungeon num certo ponto: as regiões alcançadas, as passagens recusadas
+## até ali, o que já foi ganho e as portas trancadas já abertas. Ela só cresce, e por isso
+## quem abre mais uma porta continua de onde estava, sem começar de novo.
+class Visit:
+	var reached := {}
+	var refused := []
+	var tools := 0
+	var keys := 0
+	var collected := {}
+	## Os baús na ordem em que se tornam alcançáveis, em esferas.
+	var order := []
+	var opened := {}
+
+	## A mesma visita depois de gastar uma chave nesta porta.
+	func through(door: String) -> Visit:
+		var next := Visit.new()
+		next.reached = reached.duplicate()
+		next.refused = refused.duplicate()
+		next.tools = tools
+		next.keys = keys
+		next.collected = collected.duplicate()
+		next.order = order.duplicate()
+		next.opened = opened.duplicate()
+		next.opened[door] = true
+		return next
+
+
 var map: ChapterMap
 ## Ferramentas que o chefe exige, como bits de Item.
 var goal_tools := 0
@@ -83,9 +111,8 @@ var _rooms: ChapterRooms
 var _node_of := {}
 ## Vaga de bloqueio de cada região, ou "" para chão livre.
 var _node_slot: Array[String] = []
-## Passagens entre regiões: [de, para, ferramentas exigidas como bits,
+## Passagens que saem de cada região: [de, para, ferramentas exigidas como bits,
 ## regiões das grades verdes que o puxão da guia atravessa].
-var _edges: Array[Array] = []
 var _edges_from: Array[Array] = []
 ## Primeira casa de cada região, em ordem de leitura.
 var _node_cell: Array[Vector2i] = []
@@ -106,6 +133,9 @@ var _gate_need := {}
 ## Casas de buraco na faixa de vento de um ventilador.
 var _windy := {}
 var _locked: Array[String] = []
+## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
+## estaca da guia retrátil.
+var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
 
@@ -116,13 +146,18 @@ func _init(data: ChapterData) -> void:
 	goal_tools = Item.bits(data.goal_tools)
 	for slot: String in data.slot_tools:
 		_slot_need[slot] = Item.bits(data.slot_tools[slot])
+	for location: String in ChapterMap.LOCATIONS:
+		_solid[location] = true
 	var slots: Array = data.blocks.keys()
 	slots.sort()
 	for slot: String in slots:
-		if data.blocks[slot] == ChapterMap.Block.LOCKED:
-			_locked.append(slot)
-		elif data.blocks[slot] == ChapterMap.Block.GATE:
-			_gates.append(slot)
+		match data.blocks[slot]:
+			ChapterMap.Block.LOCKED:
+				_locked.append(slot)
+			ChapterMap.Block.GATE:
+				_gates.append(slot)
+			ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE:
+				_solid[slot] = true
 	_build_graph()
 	_start_node = _node_of.get(map.find("@"), NO_NODE)
 	_goal_node = _node_of.get(map.find(data.goal), NO_NODE)
@@ -131,15 +166,10 @@ func _init(data: ChapterData) -> void:
 ## Baús alcançados em todos os fins possíveis de uma visita com as
 ## ferramentas dadas, em ordem alfabética.
 func guaranteed(items: Dictionary, tools: int) -> Array[String]:
-	var ends := dead_ends(items, tools)
+	var ends := _dead_ends(items, tools)
 	var result: Array[String] = []
 	for location: String in _locations:
-		var everywhere := true
-		for end: Dictionary in ends:
-			if not end["collected"].has(location):
-				everywhere = false
-				break
-		if everywhere:
+		if ends.all(func(end: Visit) -> bool: return end.collected.has(location)):
 			result.append(location)
 	return result
 
@@ -147,8 +177,8 @@ func guaranteed(items: Dictionary, tools: int) -> Array[String]:
 ## Vencível com as ferramentas dadas em qualquer ordem de abrir portas: todo
 ## fim de visita alcança o chefe com o que ele exige.
 func is_beatable(items: Dictionary, tools: int) -> bool:
-	for end: Dictionary in dead_ends(items, tools):
-		if not end["reached"].has(_goal_node) or (end["tools"] & goal_tools) != goal_tools:
+	for end: Visit in _dead_ends(items, tools):
+		if not end.reached.has(_goal_node) or (end.tools & goal_tools) != goal_tools:
 			return false
 	return true
 
@@ -156,141 +186,122 @@ func is_beatable(items: Dictionary, tools: int) -> bool:
 ## Ordem em que os baús se tornam alcançáveis com todas as portas abertas, em
 ## esferas, para comparar com tools/check_chapter.py.
 func spheres(items: Dictionary, tools: int) -> Array:
-	var opened := {}
+	var visit := _begin(tools)
 	for slot: String in _locked:
-		opened[slot] = true
-	return settle(items, tools, opened)["order"]
+		visit.opened[slot] = true
+	_settle(visit, items)
+	return visit.order
 
 
 ## Fins possíveis de uma visita: os estados sem porta alcançada para gastar
 ## chave, cada um com o que foi alcançado e ganho até ali.
-func dead_ends(items: Dictionary, tools: int) -> Array[Dictionary]:
-	var ends: Array[Dictionary] = []
+func _dead_ends(items: Dictionary, tools: int) -> Array[Visit]:
+	var ends: Array[Visit] = []
 	var seen := {}
-	var stack: Array[Dictionary] = [{}]
+	var stack: Array[Visit] = [_begin(tools)]
 	while not stack.is_empty():
-		var opened: Dictionary = stack.pop_back()
-		var key := _state_key(opened)
+		var visit: Visit = stack.pop_back()
+		var key := _state_key(visit.opened)
 		if seen.has(key):
 			continue
 		seen[key] = true
-		var settled := settle(items, tools, opened)
-		var doors: Array[String] = []
-		if settled["keys"] - opened.size() > 0:
-			doors = _doors_in_reach(settled["reached"], settled["tools"], opened)
+		_settle(visit, items)
+		var doors := _doors_to_open(visit)
 		if doors.is_empty():
-			ends.append(settled)
+			ends.append(visit)
 		for door: String in doors:
-			var next := opened.duplicate()
-			next[door] = true
-			stack.append(next)
+			stack.append(visit.through(door))
 	return ends
 
 
-## Abre tudo o que alcança com as portas dadas, ganha os itens e repete até
-## não haver novidade. Devolve as regiões alcançadas, as ferramentas, as
-## chaves, os baús abertos e a ordem deles em esferas.
-func settle(items: Dictionary, starting_tools: int, opened: Dictionary) -> Dictionary:
-	var tools := starting_tools
-	var keys := 0
-	var collected := {}
-	var order := []
-	var reached := {}
-	var progressed := true
-	while progressed:
-		reached = reachable_nodes(_start_node, tools, opened)
+## O começo de uma visita, com as ferramentas de quem chega.
+func _begin(tools: int) -> Visit:
+	var visit := Visit.new()
+	visit.tools = tools
+	visit.reached[_start_node] = true
+	visit.refused = _edges_from[_start_node].duplicate()
+	return visit
+
+
+## Abre tudo o que alcança com as portas já abertas, ganha os itens e repete até não
+## haver novidade.
+func _settle(visit: Visit, items: Dictionary) -> void:
+	while true:
+		_spread(visit)
 		var fresh: Array[String] = []
 		for location: String in _locations:
-			if not collected.has(location) and _touches(reached, _location_nodes[location]):
+			var known := visit.collected.has(location)
+			if not known and _touches(visit.reached, _location_nodes[location]):
 				fresh.append(location)
-		progressed = not fresh.is_empty()
-		if progressed:
-			order.append(fresh)
+		if fresh.is_empty():
+			return
+		visit.order.append(fresh)
 		for location: String in fresh:
-			collected[location] = true
+			visit.collected[location] = true
 			var item: int = items.get(location, Item.Id.NONE)
 			if item == Item.Id.KEY:
-				keys += 1
+				visit.keys += 1
 			elif item in Item.PERMANENT:
-				tools = Item.collect(tools, item)
-	return {
-		"reached": reached, "tools": tools, "keys": keys, "collected": collected, "order": order
-	}
+				visit.tools = Item.collect(visit.tools, item)
 
 
-## Regiões alcançáveis a partir de start, num dicionário usado como conjunto.
-## Uma passagem recusada fica guardada e é tentada de novo quando o alcance
-## cresce, porque a grade e a grade verde dependem do que já foi alcançado (o
-## interruptor e a placa), como em tools/check_chapter.py.
-func reachable_nodes(start: int, tools: int, opened: Dictionary) -> Dictionary:
-	var reached := {start: true}
-	var frontier: Array[int] = [start]
-	var waiting: Array[Array] = []
-	while not frontier.is_empty():
-		while not frontier.is_empty():
-			var node: int = frontier.pop_back()
-			for edge: Array in _edges_from[node]:
-				if reached.has(edge[1]):
-					continue
-				if _can_pass(edge, tools, opened, reached):
-					reached[edge[1]] = true
-					frontier.append(edge[1])
-				else:
-					waiting.append(edge)
-		var still: Array[Array] = []
-		for edge: Array in waiting:
-			if reached.has(edge[1]):
+## Passa por tudo o que está aberto. Uma passagem recusada fica guardada e é tentada de
+## novo quando o alcance cresce, porque a grade e a grade verde dependem do que já foi
+## alcançado (o interruptor e a placa), como em tools/check_chapter.py.
+func _spread(visit: Visit) -> void:
+	var grew := true
+	while grew:
+		grew = false
+		var pending := visit.refused
+		visit.refused = []
+		while not pending.is_empty():
+			var edge: Array = pending.pop_back()
+			if visit.reached.has(edge[1]):
 				continue
-			if _can_pass(edge, tools, opened, reached):
-				reached[edge[1]] = true
-				frontier.append(edge[1])
+			if _can_pass(edge, visit):
+				grew = true
+				visit.reached[edge[1]] = true
+				pending.append_array(_edges_from[edge[1]])
 			else:
-				still.append(edge)
-		waiting = still
-	return reached
+				visit.refused.append(edge)
 
 
-## Portas trancadas, ainda fechadas, vizinhas de uma região alcançada.
-func _doors_in_reach(reached: Dictionary, tools: int, opened: Dictionary) -> Array[String]:
+## Portas trancadas em que dá para gastar uma chave agora: ainda fechadas e vizinhas de
+## uma região alcançada. Sem chave sobrando, nenhuma.
+func _doors_to_open(visit: Visit) -> Array[String]:
 	var doors: Array[String] = []
-	for edge: Array in _edges:
+	if visit.keys <= visit.opened.size():
+		return doors
+	for edge: Array in visit.refused:
 		var slot := _node_slot[edge[1]]
-		if not reached.has(edge[0]) or doors.has(slot) or opened.has(slot):
-			continue
-		if map.block_type(slot) != ChapterMap.Block.LOCKED:
-			continue
-		if edge[2] != 0 and (tools & edge[2]) != edge[2]:
-			continue
-		doors.append(slot)
+		var closed := slot in _locked and not visit.opened.has(slot)
+		if closed and (visit.tools & edge[2]) == edge[2] and slot not in doors:
+			doors.append(slot)
 	return doors
 
 
-func _can_pass(edge: Array, tools: int, opened: Dictionary, reached: Dictionary) -> bool:
-	if edge[2] != 0 and (tools & edge[2]) != edge[2]:
+func _can_pass(edge: Array, visit: Visit) -> bool:
+	if (visit.tools & edge[2]) != edge[2]:
 		return false
 	for gate: int in edge[3]:
-		if not _plate_reached(gate, reached, tools):
+		if not _plate_reached(gate, visit):
 			return false
-	return _can_enter_slot(_node_slot[edge[1]], tools, opened, reached, edge[1])
+	return _can_enter(edge[1], visit)
 
 
 ## Verdadeiro se a região de alguma placa da sala da grade verde já foi
 ## alcançada, ou, com o osso bumerangue, a região de onde ele alcança a placa.
-func _plate_reached(gate: int, reached: Dictionary, tools: int) -> bool:
-	for plate: int in _plate_sources.get(gate, []):
-		if reached.has(plate):
-			return true
-	if not Item.has(tools, Item.Id.BOOMERANG):
-		return false
-	for source: int in _plate_throws.get(gate, []):
-		if reached.has(source):
-			return true
-	return false
+func _plate_reached(gate: int, visit: Visit) -> bool:
+	if _touches(visit.reached, _plate_sources.get(gate, [])):
+		return true
+	var bone := Item.has(visit.tools, Item.Id.BOOMERANG)
+	return bone and _touches(visit.reached, _plate_throws.get(gate, []))
 
 
-func _can_enter_slot(
-	slot: String, tools: int, opened: Dictionary, reached: Dictionary, node: int
-) -> bool:
+## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
+func _can_enter(node: int, visit: Visit) -> bool:
+	var slot := _node_slot[node]
+	var tools := visit.tools
 	if slot == "":
 		return true
 	if slot == MapLegend.HOLE:
@@ -309,7 +320,7 @@ func _can_enter_slot(
 	match kind:
 		ChapterMap.Block.GATE:
 			var need: int = _gate_need.get(slot, 0)
-			passes = reached.has(_gate_source.get(slot, NO_NODE)) and (tools & need) == need
+			passes = visit.reached.has(_gate_source.get(slot, NO_NODE)) and (tools & need) == need
 		ChapterMap.Block.CRACKED:
 			passes = Item.has(tools, Item.Id.BOMB)
 		ChapterMap.Block.BOARDED:
@@ -325,7 +336,7 @@ func _can_enter_slot(
 		ChapterMap.Block.ETERNAL_ICE:
 			passes = _has_all(tools, [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE])
 		ChapterMap.Block.LOCKED:
-			passes = opened.has(slot)
+			passes = visit.opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
 			passes = Item.has(tools, Item.Id.BOSS_KEY)
 		ChapterMap.Block.EYE_DOOR:
@@ -341,7 +352,7 @@ func _can_enter_slot(
 		ChapterMap.Block.TORCH_DOOR:
 			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
 		ChapterMap.Block.TIMED_GATE:
-			passes = _plate_reached(node, reached, tools)
+			passes = _plate_reached(node, visit)
 	return passes
 
 
@@ -365,13 +376,9 @@ func _state_key(opened: Dictionary) -> String:
 	return "".join(PackedStringArray(slots))
 
 
-## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau. A
-## estaca da guia retrátil é sólida, como parede.
+## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau.
 func _is_space(cell: Vector2i) -> bool:
-	var character := map.tile(cell)
-	if character == "#" or character == " " or character == MapLegend.STAKE:
-		return false
-	return not ChapterMap.is_location(character) and not map.is_ledge(cell)
+	return not _solid.has(map.tile(cell))
 
 
 ## Vaga da casa, ou "" para chão livre. O buraco conta como uma vaga própria,
@@ -386,13 +393,14 @@ func _slot_of(cell: Vector2i) -> String:
 
 
 ## Casa de chegada de um passo e as ferramentas que ele exige, ou vazio se o
-## passo não leva a lugar nenhum. A face de degrau se atravessa de uma vez até
+## passo não leva a lugar nenhum. O terceiro valor são as grades verdes no caminho, que só
+## o puxão da guia tem. A face de degrau se atravessa de uma vez até
 ## a casa do outro lado: para cima só com a mola, ou com a mola forte no degrau
 ## duplo, e para baixo sempre.
 func _step_target(cell: Vector2i, step: Vector2i) -> Array:
 	var next := cell + step
 	if not map.is_ledge(next):
-		return [next, 0] if _is_space(next) else []
+		return [next, 0, []] if _is_space(next) else []
 	if step != Vector2i.UP and step != Vector2i.DOWN:
 		return []
 	var slot := map.tile(next)
@@ -405,56 +413,44 @@ func _step_target(cell: Vector2i, step: Vector2i) -> Array:
 	if step == Vector2i.UP:
 		var tall := map.block_at(next) == ChapterMap.Block.TALL_LEDGE
 		need = Item.bit(Item.Id.STRONG_SPRING if tall else Item.Id.SPRING)
-	return [beyond, need]
+	return [beyond, need, []]
 
 
 ## Junta as casas livres em regiões e liga as regiões pelas passagens.
 func _build_graph() -> void:
 	_find_windy_holes()
-	for cell: Vector2i in map.cells:
-		if not _is_space(cell) or _node_of.has(cell):
-			continue
-		_flood(cell, _node_slot.size())
-		_node_slot.append(_slot_of(cell))
-		_node_cell.append(cell)
+	_find_regions()
 	_find_gate_sources()
 	_find_plate_sources()
 	_find_gate_needs()
-	var pulls := _leash_pulls()
-	var glides := _glides()
-	var known := {}
-	for cell: Vector2i in map.cells:
-		if not _node_of.has(cell):
-			continue
-		var targets: Array = pulls.get(cell, []).duplicate()
-		targets.append_array(glides.get(cell, []))
+	for cell: Vector2i in _node_of:
 		for step: Vector2i in ChapterMap.STEPS:
-			targets.append(_step_target(cell, step))
-		for target: Array in targets:
-			if target.is_empty():
-				continue
-			var from: int = _node_of[cell]
-			var to: int = _node_of[target[0]]
-			var gates: Array = target[2] if target.size() > 2 else []
-			var key := "%d>%d>%d>%s" % [from, to, target[1], gates]
-			if from != to and not known.has(key):
-				known[key] = true
-				_edges.append([from, to, target[1], gates])
-	for _node: int in _node_slot.size():
-		_edges_from.append([])
-	for edge: Array in _edges:
-		_edges_from[edge[0]].append(edge)
-	for cell: Vector2i in map.cells:
-		var character := map.tile(cell)
-		if not ChapterMap.is_location(character):
+			# Quase todo passo fica na própria região, e aí não há passagem.
+			if _node_of.get(cell + step, NO_NODE) != _node_of[cell]:
+				_link(cell, _step_target(cell, step))
+	for leaps: Dictionary in [_leash_pulls(), _glides()]:
+		for cell: Vector2i in leaps:
+			for target: Array in leaps[cell]:
+				_link(cell, target)
+	for location: String in ChapterMap.LOCATIONS:
+		var chest := map.find(location)
+		if chest == ChapterMap.NO_CELL:
 			continue
+		_locations.append(location)
 		var nodes: Array[int] = []
 		for step: Vector2i in ChapterMap.STEPS:
-			if _node_of.has(cell + step):
-				nodes.append(_node_of[cell + step])
-		_location_nodes[character] = nodes
-	_locations.assign(_location_nodes.keys())
-	_locations.sort()
+			if _node_of.has(chest + step):
+				nodes.append(_node_of[chest + step])
+		_location_nodes[location] = nodes
+
+
+## Liga a região de uma casa à de onde se chega dela, se ainda não estiver ligada assim.
+func _link(cell: Vector2i, target: Array) -> void:
+	if target.is_empty() or _node_of[target[0]] == _node_of[cell]:
+		return
+	var edge := [_node_of[cell], _node_of[target[0]], target[1], target[2]]
+	if edge not in _edges_from[edge[0]]:
+		_edges_from[edge[0]].append(edge)
 
 
 ## Puxões da guia retrátil, pela casa de chão de onde saem, como em
@@ -507,6 +503,8 @@ func _leash_pulls() -> Dictionary:
 ## orelhas e a ventarola.
 func _glides() -> Dictionary:
 	var glides := {}
+	if map.find_all(MapLegend.ABYSS).is_empty():
+		return glides
 	var need := Item.bit(Item.Id.FUSION) | Item.bit(Item.Id.EARS) | Item.bit(Item.Id.FAN)
 	for cell: Vector2i in map.cells:
 		if not map.is_plain(cell):
@@ -523,7 +521,7 @@ func _glides() -> Dictionary:
 				continue
 			if map.height_level(next) != map.height_level(cell):
 				continue
-			glides.get_or_add(cell, []).append([next, need])
+			glides.get_or_add(cell, []).append([next, need, []])
 	return glides
 
 
@@ -535,34 +533,42 @@ func _find_windy_holes() -> void:
 	var directions := {
 		"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "up": Vector2i.UP, "down": Vector2i.DOWN
 	}
-	for fan: Vector2i in map.cells:
-		var entry: Array = MapLegend.MECHANISMS.get(map.tile(fan), [])
-		if entry.is_empty() or entry[0] != &"fan":
+	for character: String in MapLegend.MECHANISMS:
+		var entry: Array = MapLegend.MECHANISMS[character]
+		if entry[0] != &"fan":
 			continue
 		var direction: Vector2i = directions[entry[1]]
-		var rows: Array[int] = [0]
-		if direction.y == 0:
-			rows.append(1)
-		for k: int in range(1, WIND_REACH + 1):
-			for extra: int in rows:
-				var cell := fan + direction * k + Vector2i(0, extra)
-				if map.tile(cell) == MapLegend.HOLE:
-					_windy[cell] = true
+		var rows := [0, 1] if direction.y == 0 else [0]
+		for fan: Vector2i in map.find_all(character):
+			for k: int in range(1, WIND_REACH + 1):
+				for extra: int in rows:
+					var cell := fan + direction * k + Vector2i(0, extra)
+					if map.tile(cell) == MapLegend.HOLE:
+						_windy[cell] = true
 
 
-## Marca a região que começa em first: casas livres vizinhas com a mesma vaga.
-func _flood(first: Vector2i, node: int) -> void:
-	var slot := _slot_of(first)
-	_node_of[first] = node
-	var frontier: Array[Vector2i] = [first]
-	while not frontier.is_empty():
-		var cell: Vector2i = frontier.pop_back()
-		for step: Vector2i in ChapterMap.STEPS:
-			var next := cell + step
-			if _node_of.has(next) or not _is_space(next) or _slot_of(next) != slot:
-				continue
-			_node_of[next] = node
-			frontier.append(next)
+## Reparte em regiões as casas onde dá para ficar: vizinhas com a mesma vaga.
+func _find_regions() -> void:
+	var slots := {}
+	for cell: Vector2i in map.cells:
+		if _is_space(cell):
+			slots[cell] = _slot_of(cell)
+	for first: Vector2i in slots:
+		if _node_of.has(first):
+			continue
+		var node := _node_slot.size()
+		_node_slot.append(slots[first])
+		_node_cell.append(first)
+		_edges_from.append([])
+		_node_of[first] = node
+		var frontier: Array[Vector2i] = [first]
+		while not frontier.is_empty():
+			var cell: Vector2i = frontier.pop_back()
+			for step: Vector2i in ChapterMap.STEPS:
+				var next := cell + step
+				if slots.get(next, "#") == slots[first] and not _node_of.has(next):
+					_node_of[next] = node
+					frontier.append(next)
 
 
 ## Região do interruptor de cada grade: um interruptor na mesma sala, numa

@@ -54,14 +54,11 @@ func _physics_process(delta: float) -> void:
 
 ## Diz se algo sólido, parede, bloqueio, bomba ou inimigo, toca a bomba.
 func _touches_something() -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, global_position)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var probe := Probe.new(_shape, global_position)
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	if is_instance_valid(shooter):
-		var excluded: Array[RID] = [shooter.get_rid()]
-		query.exclude = excluded
-	return not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+		probe.exclude = [shooter.get_rid()]
+	return not probe.is_clear(self)
 
 
 func _explode() -> void:

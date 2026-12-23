@@ -29,14 +29,14 @@ def _leg(m, side, foot, hip, toe, back, out):
     m.ball((end[0], end[1] - 0.4 - toe * 1.5, end[2] + 5.4 - toe * 0.7), (3.0, 1.9, 1.7), PAW)
 
 
-def _pose(feet, paws, blade, trunk, neck, turn=(0, 0, 0), hip=14.5, toe=0.0, out=0.25, pole=(0, -0.6, -0.8), tilt=0.0, goo=False, **face):
+def _pose(feet, paws, blade, trunk, neck, turn=(0, 0, 0), hip=14.5, toe=0.0, out=0.25, pole=(0, -0.6, -0.8), tilt=0.0, slide=0.0, goo=False, **face):
     """feet e paws são os pontos dos pés no chão e das patas no tronco, da direita dele
     para a esquerda, blade, para onde a lâmina aponta, ou None sem a espada na pata,
-    trunk, o que vai para o tronco, neck e turn, o lugar e o giro da cabeça, e tilt,
-    quanto o corpo todo tomba de lado."""
+    trunk, o que vai para o tronco, neck e turn, o lugar e o giro da cabeça, e tilt e
+    slide, quanto o corpo todo tomba e escorrega de lado."""
     m = _figure()
     if tilt:
-        m.push(rot=(0, 0, tilt))
+        m.push((slide, 0, 0), (0, 0, tilt))
     for side, foot in zip((-1, 1), feet):
         _leg(m, side, foot, hip, toe, trunk.get("back", 0.0), out)
     body(m, **trunk)
@@ -117,39 +117,46 @@ def hurt(t=0.0, _yaw=0.0, goo=False):
 
 
 FAINT = {
-    "right": [(-5.0, 2.6, 1.4), (-5.4, 2.6, -1.0), (-5.0, 2.4, -7.0), (-5.0, 3.4, -5.0)],
-    "left": [(5.4, 2.6, -2.4), (5.6, 2.6, 1.6), (5.4, 2.4, -5.0), (5.4, 4.4, -2.0)],
-    "hip": [13.6, 11.4, 8.0, 8.6],
-    "lean": [-12.0, 9.0, 13.0, 6.0],
-    "bob": [-0.9, -3.1, -6.6, -6.0],
-    "sword_paw": [(-13.0, 9.0, 3.0), (-10.4, 1.4, 5.0), (-9.6, 0.4, 5.0), (-11.0, 4.0, 4.0)],
-    "free_paw": [(13.4, 10.0, 2.0), (10.2, 1.2, 5.4), (9.4, 0.2, 5.0), (12.0, 8.0, 3.0)],
-    "blade": [(-0.86, 0.10, 0.46), (-0.72, -0.56, 0.42), (-0.90, -0.20, 0.42), (-0.90, 0.10, 0.42)],
-    "neck": [(0, 26.3, -0.8), (0, 24.1, 3.8), (0, 20.6, 5.4), (0, 21.2, 3.2)],
-    "turn": [(-10.0, 0, 5.0), (15.0, 0, -7.0), (22.0, 0, 10.0), (8.0, 0, 14.0)],
-    "ear_lift": [0.5, -0.5, -0.8, 0.6],
-    "tilt": [0.0, 0.0, 4.0, 46.0],
+    "right": [(-5.0, 2.6, 1.4), (-5.4, 2.6, -1.0), (-5.0, 2.4, -7.0), (-5.0, 3.4, -5.0), (-5.6, 4.4, -1.0)],
+    "left": [(5.4, 2.6, -2.4), (5.6, 2.6, 1.6), (5.4, 2.4, -5.0), (5.4, 4.4, -2.0), (4.0, 3.4, 2.0)],
+    "hip": [13.6, 11.4, 8.0, 8.6, 11.0],
+    "lean": [-12.0, 9.0, 13.0, 6.0, 1.0],
+    "bob": [-0.9, -3.1, -6.6, -6.0, -3.4],
+    "sword_paw": [(-13.0, 9.0, 3.0), (-10.4, 1.4, 5.0), (-9.6, 0.4, 5.0), (-11.0, 4.0, 4.0), (-9.0, 6.0, 7.0)],
+    "free_paw": [(13.4, 10.0, 2.0), (10.2, 1.2, 5.4), (9.4, 0.2, 5.0), (12.0, 8.0, 3.0), (9.0, 7.0, 8.0)],
+    "blade": [(-0.86, 0.10, 0.46), (-0.72, -0.56, 0.42), (-0.90, -0.20, 0.42), (-0.90, 0.10, 0.42), (-0.90, 0.10, 0.42)],
+    "neck": [(0, 26.3, -0.8), (0, 24.1, 3.8), (0, 20.6, 5.4), (0, 21.2, 3.2), (0, 23.6, 1.6)],
+    "turn": [(-10.0, 0, 5.0), (15.0, 0, -7.0), (22.0, 0, 8.0), (10.0, 0, -4.0), (6.0, 0, -52.0)],
+    "ear_lift": [0.5, -0.5, -0.8, 0.6, 1.0],
+    "tilt": [0.0, 0.0, 4.0, 40.0, 76.0],
+    "slide": [0.0, 0.0, 0.0, 1.0, 4.0],
 }
+# Os instantes do desmaio em que a espada sai da pata, em que ela para no chão e em que
+# o corpo bate nele.
+DROPS, LIES, LANDS = 0.28, 0.5, 0.84
 
 
 def faint(t, _yaw=0.0, goo=False):
     """Sem vida: cambaleia, cai de joelhos e larga a espada, tomba de lado e bate no
     chão. Depois dela vem fallen."""
-    if t == 1.0:
-        return fallen(goo=goo, rise=2.6)
-    step = round(t * 4)
-    k = _table(step / 3, FAINT)
-    standing = step < 2
-    face = {"eyes": HURT if standing else SHUT, "mouth": 1.0 if standing else 0.0, "ear_lift": k["ear_lift"], "flop": 0.6}
-    m = _pose((k["right"], k["left"]), (k["sword_paw"], k["free_paw"]), k["blade"] if standing else None, {"lean": k["lean"], "bob": k["bob"], "squash": 0.98}, k["neck"], k["turn"], k["hip"], out=0.5, tilt=k["tilt"], goo=goo, **face)
-    if not standing:
-        _dropped(m)
+    if t > LANDS:
+        return fallen(goo=goo, rise=moment((t - LANDS) / (1.0 - LANDS), 3.0, 0.8))
+    k = _table(t / LANDS, FAINT)
+    held = t < DROPS
+    face = {"eyes": HURT if held else SHUT, "mouth": 1.0 if held else 0.0, "ear_lift": k["ear_lift"], "flop": 0.6}
+    trunk = {"lean": k["lean"], "bob": k["bob"], "squash": 0.98}
+    m = _pose((k["right"], k["left"]), (k["sword_paw"], k["free_paw"]), k["blade"] if held else None, trunk, k["neck"], k["turn"], k["hip"], out=0.5, tilt=k["tilt"], slide=k["slide"], goo=goo, **face)
+    if not held:
+        _dropped(m, (t - DROPS) / (LIES - DROPS))
     return m
 
 
-def _dropped(m):
-    """A espada no chão, na frente dele."""
-    sword(m, (12.0, 1.6, 17.0), (0.94, 0.0, 0.30))
+def _dropped(m, t=1.0):
+    """A espada que ele larga: de t em 0, na pata, a 1, no chão, na frente dele. No
+    caminho ela gira pela frente, com a ponta para a câmera."""
+    at = [moment(t, *axis) for axis in zip((-11.0, 5.0, 9.0), (-1.0, 6.0, 13.0), (5.0, 6.0, 15.0), (10.0, 4.0, 16.4), (12.0, 1.6, 17.0))]
+    toward = [moment(t, *axis) for axis in zip((-0.72, -0.56, 0.42), (-0.05, 0.55, 0.83), (0.50, 0.50, 0.70), (0.86, 0.26, 0.44), (0.94, 0.0, 0.30))]
+    sword(m, at, toward)
 
 
 def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):

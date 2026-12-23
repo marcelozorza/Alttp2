@@ -204,14 +204,14 @@ func _combo_lines() -> Array[Array]:
 	for pair: Array in Fusion.slot_combos(_player):
 		formed[pair[2]] = pair
 	for combo: Fusion.Combo in Fusion.owned_combos(_player):
-		var name: String = Fusion.NAMES[combo]
+		var title: String = Fusion.NAMES[combo]
 		if formed.has(combo):
 			var pair: Array = formed[combo]
 			var keys: String = "%s+%s" % [Loadout.SLOT_NAMES[pair[0]], Loadout.SLOT_NAMES[pair[1]]]
-			lines.append(["%s juntos: %s" % [keys, name], true])
+			lines.append(["%s juntos: %s" % [keys, title], true])
 		else:
 			var items: Array = Fusion.PAIRS[combo]
-			var hint := "%s: %s e %s nos botões" % [name, _short(items[0]), _short(items[1])]
+			var hint := "%s: %s e %s nos botões" % [title, _short(items[0]), _short(items[1])]
 			lines.append([hint, false])
 	return lines
 
@@ -230,7 +230,7 @@ func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
 				Fonts.SMALL,
 				corner,
 				Loadout.SLOT_NAMES[action],
-				0,
+				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
 				Fonts.SMALL_SIZE,
 				MenuKit.FOCUS
@@ -250,7 +250,7 @@ func _draw_slots(middle: Vector2) -> void:
 			Fonts.SMALL,
 			center + Vector2(-30.0, 4.0),
 			Loadout.SLOT_NAMES[action],
-			0,
+			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			Fonts.SMALL_SIZE,
 			MenuKit.TEXT

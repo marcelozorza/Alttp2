@@ -23,6 +23,7 @@
 # - return: numa semente, resolve metade de cada dungeon, sai, volta e confere
 #   que tudo ficou como estava, em silêncio.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
+# - menu: os menus, do título à derrota, com teclas e mouse de verdade.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
 # Um teste que não carrega nunca chamaria o fim, então cada um tem um prazo.
@@ -44,6 +45,12 @@ fail() {
 if ! "$GODOT" --headless --path . -s res://tools/build_art.gd -- conferir > "$LOGS/art.log" 2>&1; then
 	grep "^ARTE" "$LOGS/art.log"
 	fail "art/ não acompanha art/source, rode tools/build_art.gd"
+fi
+
+# Nenhum script pode ter aviso do Godot, que só os escreve com o depurador ligado.
+echo c | timeout 300 "$GODOT" --headless -d --path . res://tools/warnings.tscn > "$LOGS/warnings.log" 2>&1
+if grep -B 1 "GDScript::reload" "$LOGS/warnings.log"; then
+	fail "há aviso em algum script"
 fi
 
 CORES="$(nproc 2>/dev/null || echo 2)"

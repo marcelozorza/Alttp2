@@ -58,6 +58,8 @@ var _drawn_life := 1.0
 ## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
 var _head := 0.0
 var _placed := false
+## Quanto a barra desceu para não ficar atrás do HUD.
+var _pushed := 0.0
 ## O que a barra mostrava no último desenho dela.
 var _top_shown: Array = []
 var _body := Sprite2D.new()
@@ -77,16 +79,16 @@ func _ready() -> void:
 ## Mostra o quadro da sequência depois de tantos ticks dela, a left ticks do
 ## fim. Sem a sequência na folha, vale a de andar ou a primeira, parada.
 func play(clip: StringName, look: Vector2, elapsed: int, left := SpriteSheet.ENDLESS) -> void:
-	var name := sheet.clip_for(clip, look)
-	if not sheet.clips.has(name):
-		name = _resting_clip(look)
+	var shown := sheet.clip_for(clip, look)
+	if not sheet.clips.has(shown):
+		shown = _resting_clip(look)
 		elapsed = 0
-	if name != _clip:
-		_clip = name
+	if shown != _clip:
+		_clip = shown
 		_foot = sheet.footing(_grounded_clip(look))
 		Footing.plant(_body, self, _foot)
-	_index = sheet.frame(name, elapsed, left)
-	_flipped = look.x < 0.0 and name.ends_with("_side")
+	_index = sheet.frame(shown, elapsed, left)
+	_flipped = look.x < 0.0 and shown.ends_with("_side")
 	_show_frame()
 
 
@@ -163,12 +165,21 @@ func _update_top() -> void:
 	# Quem volta a aparecer já traz a barra no lugar.
 	_placed = bar_shown
 	_drawn_life = move_toward(_drawn_life, life, BAR_DRAIN)
-	_top.position = ArtTexture.pixel(Vector2(0.0, _head - lift - BAR_GAP - BAR_HEIGHT))
+	var place := _head - lift - BAR_GAP - BAR_HEIGHT
+	_pushed = maxf(0.0, _ceiling() - place)
+	_top.position = ArtTexture.pixel(Vector2(0.0, place + _pushed))
 	# Parada, a barra fica como está. As estrelas giram o tempo todo.
 	var shown := [bar_shown, dizzy, life, _drawn_life]
 	if dizzy or shown != _top_shown:
 		_top_shown = shown
 		_top.queue_redraw()
+
+
+## Até onde a barra sobe, a partir deste nó. O HUD cobre o alto da tela, e quem tem a
+## cabeça atrás dele mostra a vida logo abaixo. Quem está todo fora da tela, não.
+func _ceiling() -> float:
+	var top := CameraFollow.ceiling(self) + BAR_GAP - global_position.y
+	return top if top < -lift else -INF
 
 
 ## Só a sombra, que fica no chão com o tamanho de sempre enquanto o corpo sobe.
@@ -193,7 +204,7 @@ func _draw_top() -> void:
 
 ## Três estrelas em volta da cabeça. As de trás ficam menores no alto da volta.
 func _draw_stars() -> void:
-	var center := Vector2(0.0, BAR_GAP + BAR_HEIGHT + 4.0)
+	var center := Vector2(0.0, BAR_GAP + BAR_HEIGHT + 4.0 - _pushed)
 	for index: int in 3:
 		var angle := TAU * (float(Clock.tick % STAR_TURN) / STAR_TURN + index / 3.0)
 		var spot := center + Vector2(cos(angle), sin(angle)) * STAR_RADIUS

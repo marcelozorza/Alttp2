@@ -156,12 +156,13 @@ def wolf(clip, t):
         left, right, grip = (-31.0, 15.0, 27.0), (31.0, 15.0, 27.0), (0, -0.7, 0.8)
         lz, rz = -10.0, -4.0
     elif clip == "lunge":
-        # Galope de quatro, com as garras à frente.
-        reach = 1.0 if t < 0.5 else 0.0
+        # Galope de quatro: estica com as garras à frente e recolhe, com as pernas de
+        # trás passando pelo ar.
+        reach, swing = (1.0 + math.cos(turn)) / 2, max(0.0, math.sin(turn)) * 5.0
         hip, lean, mouth, ears, tail = np.array([0, 36.0 + reach * 3, -16.0]), 70.0 - reach * 8, 3.0, -34.0, reach * 16 - 92.0
         left, right = (-22.0, 10.0 + reach * 16, 38.0 + reach * 12), (22.0, 6.0 + reach * 20, 44.0 + reach * 4)
         grip = (0, -0.5, 1.0)
-        (lz, ll), (rz, rl) = ((-34.0, 5.0), (-26.0, 3.0)) if reach else ((-10.0, 0.0), (-2.0, 3.0))
+        lz, ll, rz, rl = -10.0 - reach * 24, reach * 5 + swing, -2.0 - reach * 24, 3.0 + swing
     elif clip == "recover":
         hip[1] -= 3.0 - wave
         lean, mood, mouth, nod, ears = 30.0, "tired", 2.0 + wave * 0.4, 12.0, -40.0

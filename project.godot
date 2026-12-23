@@ -25,6 +25,10 @@ Music="*res://audio/music.gd"
 Sfx="*res://audio/sfx.gd"
 Clock="*res://util/clock.gd"
 
+[debug]
+
+gdscript/warnings/integer_division=0
+
 [display]
 
 window/size/viewport_width=640

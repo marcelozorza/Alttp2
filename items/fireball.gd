@@ -62,19 +62,14 @@ func hit_kind() -> Hit.Kind:
 ## Procura o que estiver na posição atual. Qualquer coisa sólida apaga a bola,
 ## e quem tem take_hit recebe o fogo.
 func _hit_something() -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, global_position)
-	var excluded: Array[RID] = spared.duplicate()
+	var excluded := spared.duplicate()
 	if is_instance_valid(shooter):
 		excluded.append(shooter.get_rid())
-	query.exclude = excluded
-	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
-	for result: Dictionary in results:
-		var target: Object = result["collider"]
+	var touched := Probe.new(_shape, global_position, excluded).touched(self, 8)
+	for target: Object in touched:
 		if target.has_method("take_hit"):
 			target.call("take_hit", damage, direction, hit_kind())
-	return not results.is_empty()
+	return not touched.is_empty()
 
 
 func _burst(clip: StringName) -> void:

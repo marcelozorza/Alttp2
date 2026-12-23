@@ -134,8 +134,8 @@ func _draw() -> void:
 ## fica parado.
 func _paint(canvas: CanvasItem, glowing: bool) -> void:
 	var field := _shown.grow(MARGIN)
-	for name: String in _places:
-		_paint_place(canvas, name, field, 1.0, glowing)
+	for place: String in _places:
+		_paint_place(canvas, place, field, 1.0, glowing)
 	if map_view:
 		return
 	for land: Array in WorldLayout.WEATHER:
@@ -156,15 +156,15 @@ func _themes() -> Array:
 
 ## Pinta os grãos de um lugar. share é quantos há, a partir dos de uma tela.
 func _paint_place(
-	canvas: CanvasItem, name: String, field: Rect2, share: float, glowing: bool
+	canvas: CanvasItem, place: String, field: Rect2, share: float, glowing: bool
 ) -> void:
-	for index: int in PLACES[name].size():
-		if GLOWING.has(PLACES[name][index][0]) == glowing:
-			_paint_kind(canvas, name, index, field, share)
+	for index: int in PLACES[place].size():
+		if GLOWING.has(PLACES[place][index][0]) == glowing:
+			_paint_kind(canvas, place, index, field, share)
 
 
-func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, share: float) -> void:
-	var kind: Array = PLACES[name][index]
+func _paint_kind(canvas: CanvasItem, place: String, index: int, field: Rect2, share: float) -> void:
+	var kind: Array = PLACES[place][index]
 	var clip: StringName = kind[0]
 	var count := ceili(kind[1] * share)
 	var life: int = kind[2]
@@ -197,18 +197,18 @@ func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, sha
 		var lean := Vector2.ZERO
 		if not map_view:
 			lean = ((SPREAD * i).posmod(1.0) - Vector2.ONE / 2.0) * BLEND
-		if not _shows(name, clip, at + lean):
+		if not _shows(place, clip, at + lean):
 			continue
 		if LOW.has(clip):
 			GroundShadow.draw(canvas, ArtTexture.pixel(at + Vector2(0.0, LOW_HEIGHT)), LOW[clip])
 		SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
 
 
-func _shows(name: String, clip: StringName, at: Vector2) -> bool:
+func _shows(place: String, clip: StringName, at: Vector2) -> bool:
 	var cell := ChapterMap.cell_of(at)
 	if not _air.has(cell):
 		_air[cell] = _place_of_room(cell) if map_view else _place_of_land(cell)
-	return _air[cell] == name and (not OVER_PIT.has(clip) or map_view.map.is_pit(cell))
+	return _air[cell] == place and (not OVER_PIT.has(clip) or map_view.map.is_pit(cell))
 
 
 ## Dentro da pedra não há ar. A face da parede fica atrás dele.

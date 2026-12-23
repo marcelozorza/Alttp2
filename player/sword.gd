@@ -144,14 +144,14 @@ func charged_time() -> float:
 	return charged_ticks / float(Engine.physics_ticks_per_second) + charged_recover_time
 
 
-## A carga conta enquanto o botão segue apertado desde o golpe comum. ready diz
+## A carga conta enquanto o botão segue apertado desde o golpe comum. firm diz
 ## se quem empunha está andando no chão: correr, pular, perder o controle ou a
 ## trava da espada desfazem a carga. Devolve verdadeiro no tick em que o botão é
 ## solto com a carga completa. Chamada uma vez por tick.
-func update_charge(ready: bool) -> bool:
+func update_charge(firm: bool) -> bool:
 	if _hold_tick == NEVER:
 		return false
-	if not ready or charge_time <= 0.0 or is_locked():
+	if not firm or charge_time <= 0.0 or is_locked():
 		_hold_tick = NEVER
 		return false
 	if Input.is_action_pressed("attack"):
@@ -267,14 +267,9 @@ func _apply_hits() -> void:
 	var elapsed := _elapsed()
 	_sector.points = _sector_points(_angle_at(elapsed - 1), _angle_at(elapsed))
 	var pivot := _wielder.global_position + BODY_CENTER
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _sector
-	query.transform = Transform2D(0.0, pivot)
-	var excluded: Array[RID] = [_wielder.get_rid()]
-	query.exclude = excluded
-	query.collide_with_areas = true
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 64):
-		var target: Object = result["collider"]
+	var probe := Probe.new(_sector, pivot, [_wielder.get_rid()])
+	probe.collide_with_areas = true
+	for target: Object in probe.touched(self):
 		if target in _already_hit:
 			continue
 		_already_hit.append(target)

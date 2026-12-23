@@ -20,9 +20,7 @@ var _kept_seed := 0
 func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
-	var art := TitleArt.new()
-	art.scenery_only = true
-	add_child(art)
+	add_child(TitleArt.new(true))
 	var column := MenuKit.centered_column(self, SHADE)
 	column.add_child(MenuKit.label("Randomizado", 32))
 	column.add_child(

@@ -284,7 +284,7 @@ func _hover_height() -> float:
 ## Durante o bote, procura o personagem numa área um pouco maior que a base.
 ## Um bote acerta no máximo uma vez.
 func _check_lunge_hit() -> void:
-	var target := Hit.player_in_reach(self, _base, _hurt_shape)
+	var target := _player_in_reach()
 	if target:
 		target.take_hit(damage, _lunge_direction)
 		_lunge_landed = true
@@ -293,7 +293,7 @@ func _check_lunge_hit() -> void:
 ## Quem machuca ao encostar acerta sempre que toca o personagem. A
 ## invencibilidade depois do dano é o que espaça os golpes.
 func _check_contact_hit() -> void:
-	var target := Hit.player_in_reach(self, _base, _hurt_shape)
+	var target := _player_in_reach()
 	if target:
 		target.take_hit(damage, _approach_direction)
 

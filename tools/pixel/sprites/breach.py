@@ -14,7 +14,7 @@ TURNS = 8
 PUFFS = 9
 LOW_PUFFS = 8
 # Quadros da poça, de cheia a quase seca, e do respingo.
-FILLS = 7
+FILLS = 12
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
 PIECES = {"big": (9.5, 8.6, 9.0), "mid": (6.4, 5.4, 5.8), "small": (3.6, 3.0, 3.3, 2.6)}

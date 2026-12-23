@@ -1,9 +1,8 @@
 class_name VictoryArt
-extends Control
+extends Vista
 ## Cena da tela de vitória: a manhã seguinte à noite do título (TitleArt). O
 ## sol nasce atrás do Giorgino grande, agora de coroa, com raios que giram,
-## pássaros e uma chuva de papel picado. Os desenhos saem de
-## tools/pixel/title.py e são grandes, então só entram na memória aqui.
+## pássaros e uma chuva de papel picado.
 
 const HERO_AT := Vector2(170.0, 212.0)
 ## Quanto ele sobe de trás do morro ao chegar.
@@ -12,6 +11,16 @@ const SUN := Vector2(170.0, 188.0)
 const SUN_RADIUS := 100.0
 const RAYS_REACH := 430.0
 const RAYS_COLOR := Color(1.0, 0.86, 0.52, 0.42)
+const GROVE: Dictionary[StringName, Vector2] = {
+	&"fir_b": Vector2(494.0, 316.0),
+	&"bush_a": Vector2(460.0, 324.0),
+	&"oak": Vector2(558.0, 324.0),
+	&"fir_a": Vector2(22.0, 328.0),
+	&"bush_b": Vector2(520.0, 338.0),
+	&"fir_c": Vector2(618.0, 340.0),
+	&"bush_d": Vector2(600.0, 360.0),
+	&"bush_c": Vector2(20.0, 364.0),
+}
 ## Papel picado: as sequências, quantos caem ao mesmo tempo e quanto cada um
 ## anda para baixo por tick, do mais lento ao mais rápido.
 const PAPERS: Array[StringName] = [
@@ -45,40 +54,21 @@ const FLOCK_START := Vector2(-20.0, 74.0)
 const FLOCK_SPEED := Vector2(0.62, -0.035)
 const FLOCK_EVERY := 1260
 
-var _ticks := 0
-var _sky := Node2D.new()
-var _party := Node2D.new()
-
 
 func _init() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_add_still("res://art/victory_back.res")
+	super()
+	_add_still(load("res://art/victory_sky.res") as Texture2D)
+	_add_clouds(load("res://art/victory_cloud_tones.res") as Texture2D, SUN.x)
+	_add_still(load("res://art/victory_far.res") as Texture2D, FAR_TOP)
 	add_child(Rays.new(SUN, SUN_RADIUS * 0.8, RAYS_REACH, RAYS_COLOR))
-	_sky.draw.connect(_draw_flock)
-	add_child(_sky)
+	_add_canvas(_draw_flock)
 	var hero := SheetPlayer.new(load("res://art/victory_hero.res") as SpriteSheet, &"idle")
 	hero.position = HERO_AT + Vector2(0.0, HERO_RISE)
 	add_child(hero)
-	var front := _add_still("res://art/victory_front.res")
-	front.position.y = Stage.SCREEN.y - front.texture.get_height()
-	_party.draw.connect(_draw_papers)
-	add_child(_party)
+	_add_still(load("res://art/victory_hill.res") as Texture2D, HILL_TOP)
+	_add_grove(load("res://art/victory_trees.res") as SpriteSheet, GROVE)
+	_add_canvas(_draw_papers)
 	hero.ready.connect(_raise.bind(hero), CONNECT_ONE_SHOT)
-
-
-func _physics_process(_delta: float) -> void:
-	_ticks += 1
-	_sky.queue_redraw()
-	_party.queue_redraw()
-
-
-func _add_still(path: String) -> Sprite2D:
-	var still := Sprite2D.new()
-	still.texture = load(path) as Texture2D
-	still.centered = false
-	add_child(still)
-	return still
 
 
 func _raise(hero: Node2D) -> void:
@@ -86,17 +76,17 @@ func _raise(hero: Node2D) -> void:
 	tween.tween_property(hero, "position", HERO_AT, 0.7).set_delay(0.25)
 
 
-func _draw_flock() -> void:
+func _draw_flock(canvas: Node2D) -> void:
 	var lead := FLOCK_START + FLOCK_SPEED * (_ticks % FLOCK_EVERY)
 	for i: int in FLOCK.size():
 		var bob := sin(_ticks * 0.05 + i * 1.9) * 2.0
 		var at := ArtTexture.pixel(lead + FLOCK[i] + Vector2(0.0, bob))
-		Air.SHEET.draw(_sky, Air.SHEET.frame(&"bird", _ticks + i * 7), at)
+		Air.SHEET.draw(canvas, Air.SHEET.frame(&"bird", _ticks + i * 7), at)
 
 
 ## Nenhum papel guarda estado: o lugar de cada um sai do número dele e do
 ## tempo, e quem passa do chão volta por cima.
-func _draw_papers() -> void:
+func _draw_papers(canvas: Node2D) -> void:
 	var tall := Stage.SCREEN.y + 2.0 * PAPER_MARGIN
 	for i: int in PAPER_COUNT:
 		var spread := Vector2(fposmod(i * Air.SPREAD.x, 1.0), fposmod(i * Air.SPREAD.y, 1.0))
@@ -107,4 +97,4 @@ func _draw_papers() -> void:
 		var sway := sin(_ticks * 0.035 + i * 2.4) * PAPER_SWAY
 		var at := Vector2(spread.y * Stage.SCREEN.x + sway, fposmod(fallen, tall) - PAPER_MARGIN)
 		var clip := PAPERS[i % PAPERS.size()]
-		Air.SHEET.draw(_party, Air.SHEET.frame(clip, _ticks + i * 11), ArtTexture.pixel(at))
+		Air.SHEET.draw(canvas, Air.SHEET.frame(clip, _ticks + i * 11), ArtTexture.pixel(at))

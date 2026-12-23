@@ -40,15 +40,11 @@ func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
 
 ## Corpos no cone que nada parado esconde, cada um uma vez.
 func targets(player: Player, direction: Vector2) -> Array[Object]:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _cone
-	query.transform = Transform2D(direction.angle(), player.global_position)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
+	var probe := Probe.new(_cone, player.global_position, [player.get_rid()])
+	probe.transform = Transform2D(direction.angle(), player.global_position)
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	var found: Array[Object] = []
-	for result: Dictionary in player.get_world_2d().direct_space_state.intersect_shape(query, 32):
-		var target: Object = result["collider"]
+	for target: Object in probe.touched(player, 32):
 		if not target in found and _in_sight(player, target as Node2D):
 			found.append(target)
 	return found

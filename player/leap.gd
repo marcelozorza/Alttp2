@@ -139,9 +139,6 @@ func _cross_ledge(target_y: float, height_change: float) -> void:
 
 ## Diz se os pés caberiam na posição, sem encostar em nada destas camadas.
 func _feet_fit(at: Vector2, layers: int) -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _feet.shape
-	query.transform = Transform2D(0.0, at + _feet.position)
-	query.collision_mask = layers
-	query.exclude = [_player.get_rid()]
-	return _player.get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var probe := Probe.new(_feet.shape, at + _feet.position, [_player.get_rid()])
+	probe.collision_mask = layers
+	return probe.is_clear(_player)

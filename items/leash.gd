@@ -177,22 +177,17 @@ func _probe() -> bool:
 		_state = State.BACK
 		Sfx.play(&"item_key")
 		return true
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, _tip)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
-	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
-	if results.is_empty():
+	var probe := Probe.new(_shape, _tip, [player.get_rid()])
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var touched := probe.touched(self, 8)
+	if touched.is_empty():
 		return false
 	# A estaca vale antes de qualquer parede que a ponta toque junto.
-	for result: Dictionary in results:
-		var stake := result["collider"] as Stake
-		if stake:
-			_start_pull(stake)
+	for target: Object in touched:
+		if target is Stake:
+			_start_pull(target as Stake)
 			return true
-	_hook(results[0]["collider"])
+	_hook(touched[0])
 	return true
 
 

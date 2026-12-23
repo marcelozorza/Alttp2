@@ -21,6 +21,8 @@ const SPEED_SCALE := 0.8
 const WARNING_TICKS := 8
 const WARNING_LIT_TICKS := 4
 const WARNING_SHAKE := Vector2(1.4, 0.0)
+## Quanto um ataque alcança além da base: 4 px de cada lado.
+const REACH_MARGIN := Vector2(8.0, 8.0)
 
 @export_group("Vida")
 ## Pontos de vida.
@@ -40,7 +42,7 @@ var health := 0
 var _hit_tick := -1000
 var _immune_tick := -1000
 ## Área em que um ataque dela procura o personagem.
-var _hurt_shape := RectangleShape2D.new()
+var _reach := RectangleShape2D.new()
 
 @onready var art: CreatureArt = $Art
 @onready var _home := global_position
@@ -88,6 +90,19 @@ func _set_running(running: bool) -> void:
 
 func _set_solid(solid: bool) -> void:
 	_base.set_deferred("disabled", not solid)
+
+
+## O personagem ao alcance do corpo dela, ou null: a base com uma margem de 4 px em
+## volta. Serve para o bote dos inimigos e a investida dos chefes. Com dodged_in_air, o
+## personagem no ar não conta: o bote de um inimigo comum passa por baixo dele. A
+## investida de um chefe acerta de qualquer jeito.
+func _player_in_reach(dodged_in_air := true) -> Player:
+	_reach.size = (_base.shape as RectangleShape2D).size + REACH_MARGIN
+	for target: Object in Probe.new(_reach, _base.global_position, [get_rid()]).touched(self, 32):
+		var player := target as Player
+		if player and not (dodged_in_air and player.is_airborne()):
+			return player
+	return null
 
 
 func _to_player() -> Vector2:

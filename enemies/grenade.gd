@@ -87,11 +87,8 @@ func _explode() -> void:
 	Sfx.play(&"grenade_burst")
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2.ONE * float(area_tiles * ChapterMap.TILE)
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = shape
-	query.transform = Transform2D(0.0, global_position)
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 64):
-		var player := result["collider"] as Player
+	for target: Object in Probe.new(shape, global_position).touched(self):
+		var player := target as Player
 		if not player:
 			continue
 		if sword_lock_time > 0.0:

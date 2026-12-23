@@ -30,16 +30,11 @@ func _init(
 func strike(source: Node2D, center: Vector2, fallback := Vector2.DOWN) -> void:
 	var shape := CircleShape2D.new()
 	shape.radius = radius
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = shape
-	query.transform = Transform2D(0.0, center)
-	var body := source as CollisionObject2D
-	if body:
-		var excluded: Array[RID] = [body.get_rid()]
-		query.exclude = excluded
+	var probe := Probe.new(shape, center)
+	if source is CollisionObject2D:
+		probe.exclude = [(source as CollisionObject2D).get_rid()]
 	var handled: Array[Object] = []
-	for result: Dictionary in source.get_world_2d().direct_space_state.intersect_shape(query, 64):
-		var target: Object = result["collider"]
+	for target: Object in probe.touched(source):
 		if not target in handled:
 			handled.append(target)
 			_hit(target, source.global_position, fallback)

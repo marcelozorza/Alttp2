@@ -5,6 +5,8 @@ shader_type canvas_item;
 // luz da inclinação. Por cima vem a poeira que a crista solta. Tudo é medido em
 // pixels de arte.
 
+#include "res://util/noise.gdshaderinc"
+
 uniform sampler2D screen : hint_screen_texture, filter_nearest;
 // Casas por onde a onda passa: claro no chão, escuro na parede e no buraco.
 uniform sampler2D ground : filter_nearest, repeat_disable;
@@ -31,23 +33,6 @@ const float LINGER = 28.0;
 const float TONES = 7.0;
 
 varying vec2 world;
-
-float hash(vec2 p) {
-	p = fract(p * vec2(0.1031, 0.1030));
-	p += dot(p, p.yx + 33.33);
-	return fract((p.x + p.y) * p.x);
-}
-
-float noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(
-		mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x),
-		mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x),
-		f.y
-	);
-}
 
 float rough(vec2 at) {
 	return noise((at + center) / 15.0);

@@ -59,7 +59,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	if player:
 		# O baú passa a mostrar o que de fato deu: a mola forte achada antes da
 		# mola é a mola.
-		item = Item.progressive(player.tool_bits(), item)
+		item = Item.progressive(player.tool_bits(), item) as Item.Id
 		player.give_item(item)
 	var shine := Shine.new()
 	shine.position = ITEM_TOP

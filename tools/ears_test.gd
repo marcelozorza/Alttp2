@@ -232,7 +232,7 @@ func _check_enemy_and_bomb() -> void:
 		if node is BoneDrop:
 			bones += 1
 	_expect("inimigo: cai no buraco e some sem ossinho", minion.is_dead() and bones == 0)
-	var bomb := Toolbelt.BOMB_SCENE.instantiate() as Bomb
+	var bomb := Bomb.new()
 	bomb.position = _center(Vector2i(48, 8))
 	_chapter.add_child(bomb)
 	await _frames(3)

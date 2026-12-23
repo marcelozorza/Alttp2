@@ -29,8 +29,8 @@ def items():
             sheet.clip(part, [lambda c=chapter, p=part: place.facade(c, p)], loop=False)
         sheets.append(sheet)
     blades = Sheet("mill_blades", (180, 180), (90, 90), pitch=0.1)
-    turns = [lambda i=i: entrances.mill_blades(-i * 90 / 12) for i in range(12)]
-    sheets.append(blades.clip("spin", turns, ticks=7))
+    turns = [lambda i=i: entrances.mill_blades(-i * 90 / 21) for i in range(21)]
+    sheets.append(blades.clip("spin", turns, ticks=4))
     drift = Sheet("cascade_mist", water.MIST_SIZE, water.MIST_FOOT, loose=True)
     sheets.append(drift.run("rise", water.mist, 16, 4))
     flock = Sheet("birds", birds.SIZE, birds.FOOT)

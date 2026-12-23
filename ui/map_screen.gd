@@ -272,4 +272,6 @@ func _draw_legend() -> void:
 	for i: int in _legend.size():
 		var at := spots[i] + Vector2(20.0, 10.0)
 		var text: String = NAMES[_legend[i]]
-		_canvas.draw_string(Fonts.SMALL, at, text, 0, -1, Fonts.SMALL_SIZE, MenuKit.TEXT)
+		_canvas.draw_string(
+			Fonts.SMALL, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, MenuKit.TEXT
+		)

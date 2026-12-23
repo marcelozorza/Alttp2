@@ -114,14 +114,14 @@ class Source:
 	func strength() -> float:
 		if node and not node.is_visible_in_tree():
 			return 0.0
-		var power := presence
+		var shine := presence
 		if life >= 0:
-			power *= 1.0 - float(Clock.tick - born) / life
+			shine *= 1.0 - float(Clock.tick - born) / life
 		if flicker > 0.0:
 			var beat := Clock.tick * 0.19 + phase
 			var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
-			power *= 1.0 + wave * flicker
-		return power
+			shine *= 1.0 + wave * flicker
+		return shine
 
 
 ## Acende uma luz presa a um nó, ou devolve null numa cena sem iluminação.

@@ -10,8 +10,9 @@ mudar o título ou a relíquia.
 import numpy as np
 from PIL import Image, ImageColor
 
+from . import title
 from .palette import INK, RAMPS
-from .sheet import SOURCE
+from .sheet import SOURCE, snapped
 
 SIZE, FINAL = 384, 256
 RADIUS = 72
@@ -35,7 +36,7 @@ def _inside(inset):
 
 def icon():
     left, top = SKY_AT
-    image = Image.open(SOURCE / "title_back.png").convert("RGBA").crop((left, top, left + SIZE, top + SIZE))
+    image = Image.fromarray(snapped(title.back())).crop((left, top, left + SIZE, top + SIZE))
     hero = Image.open(SOURCE / "title_hero.png").convert("RGBA").crop((0, 0, *HERO_CELL))
     image.alpha_composite(hero, HERO_AT)
     pixels = np.asarray(image).copy()

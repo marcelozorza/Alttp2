@@ -32,7 +32,6 @@ enum State {
 	DEAD,
 }
 
-const SHOCKWAVE_SCENE := preload("res://enemies/shockwave.tscn")
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
@@ -251,7 +250,7 @@ func _face_player() -> void:
 ## Pancada no chão: a onda nasce nos pés do chefe e corre pela sala.
 func _slam() -> void:
 	Sfx.play(&"boss_slam")
-	var wave := SHOCKWAVE_SCENE.instantiate() as Shockwave
+	var wave := Shockwave.new()
 	FloorEffects.of(self).add_child(wave)
 	wave.start(global_position, tall_waves)
 
@@ -266,7 +265,7 @@ func _charge() -> void:
 ## Durante a investida, procura o personagem numa área um pouco maior que a
 ## base. Uma investida acerta no máximo uma vez.
 func _check_charge_hit() -> void:
-	var target := Hit.player_in_reach(self, _base, _hurt_shape, false)
+	var target := _player_in_reach(false)
 	if target:
 		target.take_hit(charge_damage, _charge_direction)
 		_charge_landed = true

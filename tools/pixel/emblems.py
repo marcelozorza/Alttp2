@@ -198,26 +198,38 @@ def frost_seal(spec):
     return c.image
 
 
+def _stones(c, seed, cells, share):
+    """Pedrinhas de mosaico, com cells dizendo em qual cai cada ponto. Devolve a função que
+    dá a cada uma o valor médio dela, porque cada pedrinha tem uma cor só, a que dá volume a
+    um tom e o quanto cada uma está solta: acima de 0, a parte share que mais se soltou."""
+    _u, labels = np.unique(cells, return_inverse=True)
+    labels = labels.reshape(c.shape)
+    height, distance = bevel(labels, 1.6)
+    size = np.bincount(labels.ravel())
+    shade = relief(height * 1.4, 0.8) + (per_label(labels, seed) - 0.5) * 1.3 - (distance < 1) * 1.4
+    grain = c.noise(30, seed + 2, 4)
+    loose = grain + (per_label(labels, seed + 3) - 0.5) * 0.12 - np.quantile(grain, 1 - share)
+
+    def middle(value):
+        return (np.bincount(labels.ravel(), value.ravel()) / size)[labels]
+
+    def tone(base):
+        return np.clip(np.round(base + shade), max(0, base - 2), base + 1)
+
+    return middle, tone, loose
+
+
 def mosaic(spec):
     """Mosaico de flor, com pedrinhas que caíram e o piso no lugar delas."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
     ring = (c.r / 7).astype(int)
     count = np.maximum(6, ring * 6)
     piece = ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
-    _u, labels = np.unique(ring * 200 + piece, return_inverse=True)
-    labels = labels.reshape(c.shape)
-    height, distance = bevel(labels, 1.6)
-    # Cada pedrinha tem uma cor só, a do ponto do desenho em que ela cai.
-    size = np.bincount(labels.ravel())
-    middle = lambda value: (np.bincount(labels.ravel(), value.ravel()) / size)[labels]
+    middle, tone, loose = _stones(c, seed, ring * 200 + piece, 0.28)
     far = middle(c.r)
     petal = middle(np.abs(np.cos(c.a * 3)))
     reach = 24 + 44 * petal
-    shade = relief(height * 1.4, 0.8) + (per_label(labels, seed) - 0.5) * 1.3 - (distance < 1) * 1.4
-    grain = c.noise(30, seed + 2, 4)
-    gone = grain + (per_label(labels, seed + 3) - 0.5) * 0.12 > np.quantile(grain, 0.72)
-    kept = (c.r < 90) & ~gone
-    tone = lambda base: np.clip(np.round(base + shade), max(0, base - 2), base + 1)
+    kept = (c.r < 90) & (loose <= 0)
     c.fill(kept, tone(4), "moss_floor")
     c.fill(kept & (far < reach), tone(2), "teal")
     c.fill(kept & (far < reach - 14), tone(4), "moss_wall")
@@ -252,6 +264,16 @@ def braided_rug(spec):
     return c.image
 
 
+def _wear(c, seed):
+    """Gasta a tinta de um desenho pintado em tábuas: ela falha nas juntas, nos veios e onde
+    se pisa mais."""
+    y = np.mgrid[0 : c.shape[0], 0 : c.shape[1]][0]
+    grain = fbm(c.shape, (64, 5), seed, 2) * 0.55 + c.noise(40, seed + 3) * 0.45
+    thin = (grain > np.quantile(grain, 0.70)) | (y % 16 == 15) | (y % 16 == 0) & (grain > np.quantile(grain, 0.4))
+    c.image[thin] = 0
+    return c.image
+
+
 def wind_rose(spec):
     """Rosa dos ventos pintada nas tábuas, gasta de tanto passar gente."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
@@ -262,28 +284,26 @@ def wind_rose(spec):
         along, across = np.cos(a) * c.r, np.sin(a) * c.r
         return np.abs(across) < (1 - along / long) * wide, across > 0
 
-    paint = np.zeros(c.shape, bool)
-
-    def coat(mask, index, ramp):
-        c.fill(mask, index, ramp)
-        paint[mask] = True
-
-    coat((c.r >= 84) & (c.r < 88), 2, "red")
-    coat((c.r >= 79) & (c.r < 81), 2, "bone")
+    c.fill((c.r >= 84) & (c.r < 88), 2, "red")
+    c.fill((c.r >= 79) & (c.r < 81), 2, "bone")
     ticks = np.abs((c.a + math.pi / 32) % (math.pi / 16) - math.pi / 32) * c.r < 1.2
-    coat(ticks & (c.r >= 72) & (c.r < 79), 2, "bone")
+    c.fill(ticks & (c.r >= 72) & (c.r < 79), 2, "bone")
     points, side = star(math.pi / 4, 62, 17)
-    coat(points, np.where(side, 1, 2), "teal")
+    c.fill(points, np.where(side, 1, 2), "teal")
     points, side = star(0.0, 78, 17)
-    coat(points, np.where(side, 1, 2), "red")
-    coat(points & side, 2, "bone")
-    coat((c.r < 10), 1, "red")
-    coat((c.r < 6), 3, "bone")
-    # A tinta falha nas juntas das tábuas, nos veios e onde se pisa mais.
-    y = np.mgrid[0 : c.shape[0], 0 : c.shape[1]][0]
-    grain = fbm(c.shape, (64, 5), seed, 2) * 0.55 + c.noise(40, seed + 3) * 0.45
-    thin = (grain > np.quantile(grain, 0.70)) | (y % 16 == 15) | (y % 16 == 0) & (grain > np.quantile(grain, 0.4))
-    c.image[thin | ~paint] = 0
+    c.fill(points, np.where(side, 1, 2), "red")
+    c.fill(points & side, 2, "bone")
+    c.fill((c.r < 10), 1, "red")
+    c.fill((c.r < 6), 3, "bone")
+    return _wear(c, seed)
+
+
+def _gilt(c, spec):
+    """Os dois filetes de ouro de um azulejo redondo e o rejunte em volta."""
+    shine = np.where((c.x + c.y) % 48 < 6, 4, 3)
+    for low in (63, 87):
+        c.fill((c.r >= low) & (c.r < low + 3), shine, "gold")
+    c.fill((c.r >= 90) & (c.r < 91.5), 1, spec["f"])
     return c.image
 
 
@@ -307,11 +327,7 @@ def sun_mosaic(spec):
     c.fill(c.r < 24, 1, "gold")
     c.fill(c.r < 22, np.where(c.x + c.y < -8, 4, 3), "gold")
     c.fill((c.r > 14) & (c.r < 16), 2, "gold")
-    shine = np.where((c.x + c.y) % 48 < 6, 4, 3)
-    for low in (63, 87):
-        c.fill((c.r >= low) & (c.r < low + 3), shine, "gold")
-    c.fill((c.r >= 90) & (c.r < 91.5), 1, spec["f"])
-    return c.image
+    return _gilt(c, spec)
 
 
 def turntable(spec):
@@ -451,18 +467,10 @@ def cat_mosaic(spec):
     ring = (c.r / 7).astype(int)
     count = np.maximum(6, ring * 6)
     wedge = 20000 + ring * 200 + ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
-    _u, labels = np.unique(np.where(c.r < 63, square, wedge), return_inverse=True)
-    labels = labels.reshape(c.shape)
-    height, distance = bevel(labels, 1.6)
-    size = np.bincount(labels.ravel())
-    middle = lambda value: (np.bincount(labels.ravel(), value.ravel()) / size)[labels]
+    middle, tone, loose = _stones(c, seed, np.where(c.r < 63, square, wedge), 0.20)
     mostly = lambda mask: middle(mask.astype(float)) > 0.5
-    shade = relief(height * 1.4, 0.8) + (per_label(labels, seed) - 0.5) * 1.3 - (distance < 1) * 1.4
-    grain = c.noise(30, seed + 2, 4)
     # As que faltam são quase todas da roda de fora.
-    gone = grain + (per_label(labels, seed + 3) - 0.5) * 0.12 + c.r * 0.007 > np.quantile(grain, 0.80) + 0.47
-    kept = (c.r < 90) & ~gone
-    tone = lambda base: np.clip(np.round(base + shade), max(0, base - 2), base + 1)
+    kept = (c.r < 90) & (loose + c.r * 0.007 <= 0.47)
     far = middle(c.r)
     c.fill(kept, tone(2), "teal")
     c.fill(kept & (far > 63) & (far < 70), tone(3), "gold")
@@ -526,19 +534,13 @@ def blanket(spec):
 def barn_star(spec):
     """A flor de seis pétalas que se pinta nos celeiros para dar sorte."""
     c, seed = Canvas(ROUND), spec["seed"] + 340
-    paint = np.zeros(c.shape, bool)
-
-    def coat(mask, index, ramp):
-        c.fill(mask, index, ramp)
-        paint[mask] = True
-
-    coat((c.r >= 84) & (c.r < 88), 2, "teal")
+    c.fill((c.r >= 84) & (c.r < 88), 2, "teal")
     # A barra de meias-luas.
     count = 24
     turn = (c.a / math.tau * count) % 1 - 0.5
     along = turn * math.tau / count * 74
-    coat((np.hypot(along, c.r - 83) < 9.4) & (c.r < 82) & ~(np.hypot(along, c.r - 83) < 6), 2, "red")
-    coat((c.r >= 66) & (c.r < 68), 2, "bone")
+    c.fill((np.hypot(along, c.r - 83) < 9.4) & (c.r < 82) & ~(np.hypot(along, c.r - 83) < 6), 2, "red")
+    c.fill((c.r >= 66) & (c.r < 68), 2, "bone")
 
     def petals(turn, long, fat):
         """Seis pétalas: cada uma é o encontro de dois círculos."""
@@ -549,18 +551,14 @@ def barn_star(spec):
         return np.hypot(along - reach, np.abs(across) + round_ - fat) < round_, across > 0
 
     leaf, side = petals(math.pi / 6, 58, 7)
-    coat(leaf, np.where(side, 1, 2), "teal")
+    c.fill(leaf, np.where(side, 1, 2), "teal")
     leaf, side = petals(0.0, 63, 13)
-    coat(leaf, np.where(side, 1, 2), "red")
+    c.fill(leaf, np.where(side, 1, 2), "red")
     leaf, side = petals(0.0, 50, 5)
-    coat(leaf, np.where(side, 1, 2), "bone")
-    coat(c.r < 9, 2, "leaf_dry")
-    coat(c.r < 5, 3, "leaf_dry")
-    y = np.mgrid[0 : c.shape[0], 0 : c.shape[1]][0]
-    grain = fbm(c.shape, (64, 5), seed, 2) * 0.55 + c.noise(40, seed + 3) * 0.45
-    thin = (grain > np.quantile(grain, 0.70)) | (y % 16 == 15) | (y % 16 == 0) & (grain > np.quantile(grain, 0.4))
-    c.image[thin | ~paint] = 0
-    return c.image
+    c.fill(leaf, np.where(side, 1, 2), "bone")
+    c.fill(c.r < 9, 2, "leaf_dry")
+    c.fill(c.r < 5, 3, "leaf_dry")
+    return _wear(c, seed)
 
 
 def moon_mosaic(spec):
@@ -571,7 +569,6 @@ def moon_mosaic(spec):
     band = np.abs((c.x + c.y * 1.4) / 1.72 - 10) + (c.noise(22, seed + 1, 3) - 0.5) * 34
     c.fill((c.r < 63) & (band < 22), 2, "blue")
     c.fill((c.r < 63) & (band < 9) & (grain > 0.44), 3, "blue")
-    shine = np.where((c.x + c.y) % 48 < 6, 4, 3)
     # As fases da lua dão a volta na barra.
     for i in range(12):
         turn = i / 12 * math.tau
@@ -590,10 +587,7 @@ def moon_mosaic(spec):
         spot = np.sqrt(u / big) + np.sqrt(v / big)
         c.fill(spot < 1.0, 3, "gold")
         c.fill((spot < 1.0) & (c.x - x + (c.y - y) < 0), 4, "gold")
-    for low in (63, 87):
-        c.fill((c.r >= low) & (c.r < low + 3), shine, "gold")
-    c.fill((c.r >= 90) & (c.r < 91.5), 1, spec["f"])
-    return c.image
+    return _gilt(c, spec)
 
 
 def iron_seal(spec):

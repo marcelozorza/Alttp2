@@ -51,7 +51,7 @@ static var max_health := BASE_HEALTH
 ## de Marcelo em 2026-11-07).
 static var run_ticks := 0
 ## Número da seed do modo randomizado. Zero é o modo original.
-static var seed := 0
+@warning_ignore("shadowed_global_identifier") static var seed := 0
 ## Distribuição da seed: item de cada baú, por número de capítulo e letra.
 static var seed_items := {}
 ## Letras dos baús já abertos, por número do capítulo.

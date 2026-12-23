@@ -19,6 +19,11 @@ const HUD_HEIGHT := 40.0
 const EDGE_TILES := Vector2i(6, 4)
 
 
+## O alto do que se vê do mundo, logo abaixo da barra do HUD.
+static func ceiling(canvas: CanvasItem) -> float:
+	return Stage.view_of(canvas).position.y + HUD_HEIGHT
+
+
 ## Câmera centrada no alvo, sem mostrar fora de area, a sala ou o mundo
 ## inteiro. Serve para o primeiro quadro.
 static func centered(target: Vector2, area: Rect2) -> Vector2:

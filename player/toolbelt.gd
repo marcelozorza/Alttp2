@@ -11,8 +11,6 @@ extends Node
 ## ventarola, as orelhas, a guia e a coleira de fusão ficam cada um no seu
 ## arquivo, em items/.
 
-const BOMB_SCENE := preload("res://items/bomb.tscn")
-const FIREBALL_SCENE := preload("res://items/fireball.tscn")
 ## O que charges_left devolve para um item que não usa cargas.
 const NO_CHARGES := -1
 
@@ -147,7 +145,7 @@ func _place_bomb() -> void:
 		return
 	if get_tree().get_nodes_in_group("bombs").size() >= max_bombs:
 		return
-	var bomb := BOMB_SCENE.instantiate() as Bomb
+	var bomb := Bomb.new()
 	bomb.strong = _player.has_tool(Item.Id.STRONG_BOMB)
 	bomb.position = _player.position + _player.facing * 12.0
 	_player.get_parent().add_child(bomb)
@@ -166,7 +164,7 @@ func _shoot_fire() -> void:
 		return
 	if not get_tree().get_nodes_in_group("fireballs").is_empty():
 		return
-	var fireball := FIREBALL_SCENE.instantiate() as Fireball
+	var fireball := Fireball.new()
 	fireball.direction = _player.facing
 	fireball.shooter = _player
 	fireball.strong = _player.has_tool(Item.Id.STRONG_FIRE)

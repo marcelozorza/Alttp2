@@ -104,9 +104,9 @@ func _lie(area: Rect2, ground: Texture2D, shade: Texture2D) -> void:
 
 
 ## As sombras e os corpos leem as mesmas luzes, o mesmo sol e o mesmo mapa.
-func _tell(name: StringName, value: Variant) -> void:
-	_look.set_shader_parameter(name, value)
-	Lighting.BODY.set_shader_parameter(name, value)
+func _tell(what: StringName, value: Variant) -> void:
+	_look.set_shader_parameter(what, value)
+	Lighting.BODY.set_shader_parameter(what, value)
 
 
 func _add_still(view: MapView, decor: RoomDecor) -> void:

@@ -12,6 +12,7 @@ extends MomentumBody
 ## dano no personagem são os mesmos. Ela e a explosão dela são vermelhas.
 
 const SHEET := preload("res://art/bomb.res")
+const SIZE := Vector2(16.0, 12.0)
 ## Centro da explosão, a partir da origem na base.
 const CENTER := Vector2(0.0, -8.0)
 ## Segundos finais do pavio em que a bomba pisca, como aviso.
@@ -33,7 +34,17 @@ var strong := false
 var _spawn_tick := 0
 
 
+## Leve e pouco elástica: o golpe da espada a leva longe, e a parede a segura.
+func _init() -> void:
+	motion_mode = MOTION_MODE_FLOATING
+	mass = 0.4
+	restitution = 0.6
+	bounce_threshold = 60.0
+	friction = 600.0
+
+
 func _ready() -> void:
+	add_child(BoxShape.standing(SIZE))
 	add_to_group("bombs")
 	# Chutada, bate em paredes e em inimigos.
 	collision_layer = Layers.SCENERY

@@ -11,7 +11,6 @@ extends PlayTest
 ## projeto.
 
 const BENCH := "res://tools/bench/leash_bench_data.gd"
-const BONE_SCENE := preload("res://items/bone_drop.tscn")
 ## Botão em que o teste põe a guia.
 const SLOT := &"item_a"
 ## Quadros de espera pela volta da guia antes de desistir.
@@ -101,7 +100,7 @@ func _check_miss() -> void:
 func _check_bone() -> void:
 	await _go(Vector2i(4, 8), Vector2.RIGHT)
 	_player.health = 1
-	var bone := BONE_SCENE.instantiate() as BoneDrop
+	var bone := BoneDrop.new()
 	bone.position = _center(Vector2i(8, 8))
 	FloorEffects.of(self).add_child(bone)
 	await _frames(30)
