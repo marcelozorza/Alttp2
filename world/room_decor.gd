@@ -67,8 +67,9 @@ var strewn: Array[Array] = []
 var glows: Array[Array] = []
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
-## Casas da peça do centro. Sem lugar para ela, não tem área.
-var emblem := Rect2i()
+## As peças do centro: [qual das do tema, lugar em casas]. O canto pode cair no
+## meio de uma casa.
+var emblems: Array[Array] = []
 ## Os trilhos da mina: [pedaço da folha, canto].
 var tracks: Array[Array] = []
 ## As colunas soltas no meio da sala, em casas.
@@ -88,9 +89,9 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
-	_place_emblem()
+	_place_emblems()
 	if look.track:
-		var line := MineTrack.new(map, area, emblem)
+		var line := MineTrack.new(map, area, _has_emblem)
 		tracks = line.pieces
 		_taken = line.cells
 	var walls := ChapterMap.runs_in(area, map.is_face)
@@ -242,15 +243,63 @@ func _is_open(place: Rect2i) -> bool:
 	)
 
 
-func _place_emblem() -> void:
-	var size := look.emblem
-	var place := Rect2i(area.position + (area.size - size) / 2, size)
-	if not _is_open(place):
-		return
-	emblem = place
-	if look.sun_pool:
-		var middle := Vector2(area.position * 2 + area.size) / 2.0 * TileAtlas.TILE
+## Qual peça do centro cobre esta casa, ou -1.
+func emblem_at(cell: Vector2i) -> int:
+	for one: Array in emblems:
+		if (one[1] as Rect2).intersects(Rect2(cell, Vector2.ONE)):
+			return one[0]
+	return -1
+
+
+func _has_emblem(cell: Vector2i) -> bool:
+	return emblem_at(cell) >= 0
+
+
+## Verdadeiro na casa coberta pelo tapete, que não reflete.
+func has_rug(cell: Vector2i) -> bool:
+	return look.rug and emblem_at(cell) == 0
+
+
+## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe,
+## tenta a outra.
+func _place_emblems() -> void:
+	var screen := area.position / ChapterRooms.ROOM_TILES
+	var turn := screen.x + screen.y + look.first_emblem
+	for open_floor: Rect2i in _open_floors() if look.loose_emblems else [area]:
+		for i: int in look.emblems.size():
+			var kind := (turn + i) % look.emblems.size()
+			var margin := open_floor.size - look.emblems[kind]
+			if not _is_open(Rect2i(open_floor.position + margin / 2, look.emblems[kind])):
+				continue
+			var corner := Vector2(open_floor.position) + Vector2(margin) / 2.0
+			emblems.append([kind, Rect2(corner, look.emblems[kind])])
+			turn = kind + 1
+			break
+	if emblems and look.sun_pool:
+		var middle := (emblems[0][1] as Rect2).get_center() * TileAtlas.TILE
 		glows.append([look.sun_pool, ArtTexture.snap(middle - look.sun_pool.get_size() / 2.0)])
+
+
+## O maior pedaço de piso livre em que cabe uma peça, e o igual a ele do outro
+## lado da sala, se houver.
+func _open_floors() -> Array[Rect2i]:
+	var widest := Rect2i()
+	for corner: Vector2i in ChapterMap.cells_in(area):
+		var place := Rect2i(corner, look.emblems[0])
+		if not _is_open(place):
+			continue
+		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
+			while _is_open(place.grow_side(side, 1)):
+				place = place.grow_side(side, 1)
+		if place.get_area() > widest.get_area():
+			widest = place
+	if not widest.has_area():
+		return []
+	var across := area.position.x + area.end.x - widest.end.x
+	var twin := Rect2i(Vector2i(across, widest.position.y), widest.size)
+	if twin.intersects(widest) or not _is_open(twin):
+		return [widest]
+	return [widest, twin]
 
 
 ## Peças grandes à frente das colunas das paredes: estantes, estátuas,
@@ -397,7 +446,7 @@ func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
 	for corner: Vector2i in _by_lot(corners):
 		var pool := pools[chance(corner, 6) % pools.size()]
 		var place := Rect2i(corner, pool.size)
-		if place.intersects(emblem) or not _is_open(place):
+		if not _is_open(place) or ChapterMap.cells_in(place).any(_has_emblem):
 			continue
 		if puddles.all(func(other: Array) -> bool: return corner.distance_to(other[1]) >= POOL_GAP):
 			pool.position.y += look.water * POOL_ROWS

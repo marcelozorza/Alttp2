@@ -171,7 +171,7 @@ func on_floor(view: MapView) -> void:
 ## O piso polido de uma sala, fora do tapete.
 func _polish(ground: Image, view: MapView, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
-		if view.map.is_firm(cell) and not (decor.look.rug and decor.emblem.has_point(cell)):
+		if view.map.is_firm(cell) and not decor.has_rug(cell):
 			ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - decor.look.shine))
 
 

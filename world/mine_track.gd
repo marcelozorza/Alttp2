@@ -27,10 +27,11 @@ var cells := {}
 var _map: ChapterMap
 
 
-func _init(map: ChapterMap, area: Rect2i, emblem: Rect2i) -> void:
+## has_table diz se uma casa fica embaixo de uma plataforma giratória.
+func _init(map: ChapterMap, area: Rect2i, has_table: Callable) -> void:
 	_map = map
 	for screen: Rect2i in ChapterRooms.screens_in(area):
-		_lay_screen(screen.get_center(), emblem.has_point(screen.get_center()))
+		_lay_screen(screen.get_center(), has_table.call(screen.get_center()))
 
 
 ## As vias de uma tela. has_table diz se o meio dela tem a plataforma.

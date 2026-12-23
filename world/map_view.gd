@@ -284,9 +284,13 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 			_paint_pit(canvas, look, cell)
 		elif map.is_firm(cell):
 			_paint_floor(canvas, look, cell)
-	for cell: Vector2i in ChapterMap.cells_in(decor.emblem):
-		var from := TileAtlas.EMBLEM + cell - decor.emblem.position
-		TileAtlas.stamp(canvas, look.atlas, from, cell)
+	for one: Array in decor.emblems:
+		var place := one[1] as Rect2
+		var from := Vector2(TileAtlas.EMBLEMS[one[0]]) * TileAtlas.TILE
+		var size := place.size * TileAtlas.TILE
+		canvas.draw_texture_rect_region(
+			look.atlas, Rect2(place.position * TileAtlas.TILE, size), Rect2(from, size)
+		)
 	for piece: Array in decor.tracks:
 		var from: Rect2 = piece[0]
 		canvas.draw_texture_rect_region(look.track, Rect2(piece[1], from.size), from)

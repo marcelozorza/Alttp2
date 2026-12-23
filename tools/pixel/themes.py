@@ -578,7 +578,8 @@ def atlas(name):
         put(image, i, 9)
     put(piers.pier(name, spec), 4, 0)
     put(piers.post(name, spec), 5, 0)
-    put(emblems.emblem(name, spec), 16, 0)
+    for i, image in enumerate(emblems.pieces(name, spec)):
+        put(image, 16, i * 4)
     for image, column, row in zip(trim.frame(name, spec), (16, 16, 20, 20), (8, 9, 8, 9)):
         put(image, column, row)
     return sheet

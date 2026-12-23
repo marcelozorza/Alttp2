@@ -87,9 +87,15 @@ var throne: Texture2D
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
 var wall_detail_chance := 9
-## Casas da peça do centro da sala: redonda ou, nos castelos, um tapete.
-var emblem := Vector2i(4, 4)
+## O tamanho das peças do centro da sala, em casas. As salas vizinhas se revezam
+## entre elas, a partir da primeira ou da segunda. Nos castelos a primeira é um
+## tapete, que não reflete.
+var emblems: Array[Vector2i] = [Vector2i(4, 4), Vector2i(4, 4)]
+var first_emblem := 0
 var rug := false
+## Na torre o meio da sala quase sempre é céu, e a peça vai para o maior pedaço
+## de piso.
+var loose_emblems := false
 ## Quanto o piso polido reflete quem anda nele, de 0 a 1.
 var shine := 0.0
 ## A água que pinga do teto e fica em poças no chão.
@@ -127,6 +133,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/armchair.res"))
 			theme._stand(load("res://art/clock.res"), load("res://art/clock_loop.res"))
 			theme._lay_rug()
+			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
@@ -149,6 +156,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.water = Water.MOSSY
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
+			theme.first_emblem = 1
 			theme.ambient = Color(0.78, 0.84, 0.80)
 		"kennel":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -183,6 +191,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
 			theme.clouds = 0.24
+			theme.loose_emblems = true
 			theme.pit = "res://art/pit_sky.res"
 			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
@@ -190,6 +199,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
 			theme._hang(load("res://art/mine_beam.res"))
 			theme.track = load("res://art/mine_track.res")
+			theme.emblems = [Vector2i(4, 4)]
 			theme.floor_props = [ORE, load("res://art/mine_pick.res"), ORE]
 			theme._stand(load("res://art/tool_rack.res"))
 			theme._stand(load("res://art/winch.res"))
@@ -256,7 +266,7 @@ func _dig(bottom: String, drift: Vector2) -> void:
 
 
 func _lay_rug() -> void:
-	emblem = Vector2i(6, 4)
+	emblems[0] = Vector2i(6, 4)
 	rug = true
 
 

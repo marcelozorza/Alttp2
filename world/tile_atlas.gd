@@ -48,8 +48,8 @@ const LIPS := {
 ## A coluna da parede e o topo dela, um em cada quina da casa.
 const PIER := Vector2i(4, 0)
 const POST := Vector2i(5, 0)
-## A peça do centro da sala.
-const EMBLEM := Vector2i(16, 0)
+## As peças do centro da sala, duas por tema.
+const EMBLEMS: Array[Vector2i] = [Vector2i(16, 0), Vector2i(16, 4)]
 ## Moldura do chão, em quartos de casa: a tira de cima e a de baixo dividem uma
 ## linha, as dos lados dividem outra, e cada quina ocupa um quarto.
 const FRAME_ALONG := Vector2i(16, 8)
