@@ -87,7 +87,7 @@ func _flash() -> Color:
 	if _player.is_dead():
 		return DEAD_FLASH
 	if _player.state == Player.State.FALL:
-		return PitFall.shade(_fallen())
+		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
 	if _player.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:

@@ -112,11 +112,10 @@ static func spout(
 	var debris := Debris.new()
 	debris._passing = true
 	debris._veil = veil
-	var theme := DungeonTheme.stone()
 	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
 	if chapter:
 		debris._map = chapter.map
-		theme = chapter.theme_of(ChapterMap.cell_of(at))
+	var theme := Chapter.theme_under(near, at)
 	debris._sheet = theme.breach if height > 0.0 else theme.rubble
 	for clip: StringName in counts:
 		for i: int in counts[clip]:

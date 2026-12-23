@@ -1,7 +1,7 @@
 """Bloqueios que se desfazem. As paredes que uma explosão abre têm, por tema, a
 rachada, o que sobra dela, os pedaços que voam e a poeira. Os pedaços e a poeira
-do piso, que os chefes arrancam, também são de cada tema. As tábuas, o ferro e o
-gelo derretido servem a todos."""
+do piso, que os chefes arrancam e as portas levantam, também são de cada tema. As
+tábuas, o ferro e o gelo derretido servem a todos."""
 
 from functools import partial
 
@@ -12,6 +12,7 @@ from ..sheet import Sheet
 SIZES = [(1, 1, False), (2, 1, False), (1, 1, True), (1, 2, True)]
 TURNS = 8
 PUFFS = 9
+LOW_PUFFS = 8
 # Quadros da poça, de cheia a quase seca, e do respingo.
 FILLS = 7
 SPLASHES = 5
@@ -60,8 +61,11 @@ def _theme(name):
 
 
 def _rubble(name):
+    ramp = themes.THEMES[name]["f"]
     sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
-    return _broken(sheet, name, themes.THEMES[name]["f"], seed=11, clips=("mid", "small"))
+    _broken(sheet, name, ramp, seed=11, clips=("mid", "small"))
+    draws = [partial(breach.low_dust, ramp, step / (LOW_PUFFS - 1)) for step in range(LOW_PUFFS)]
+    return sheet.clip("low", draws, ticks=3, loop=False)
 
 
 def _boards():

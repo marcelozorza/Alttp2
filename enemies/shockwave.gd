@@ -73,11 +73,10 @@ func start(at: Vector2, tall: bool) -> void:
 	if tall:
 		clearance = TALL_CLEARANCE
 		thickness = TALL_THICKNESS
-	var theme := DungeonTheme.stone()
 	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
 	if chapter:
 		_map = chapter.map
-		theme = chapter.theme_of(ChapterMap.cell_of(at))
+	var theme := Chapter.theme_under(self, at)
 	_rubble = theme.rubble
 	_crest.shader = CREST
 	_crest.set_shader_parameter(&"dust", theme.dust)

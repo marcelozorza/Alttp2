@@ -68,12 +68,9 @@ const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
 const JET := preload("res://art/flame_jet.res")
 const JET_LIGHT := Color("#ff942a")
-## Velocidade das labaredas, por tick, distância da primeira até o Giorgino e
-## quanto do cone elas ocupam para os lados.
-const JET_SPEED := 8.0
-const JET_START := 14.0
-const JET_SPREAD := 0.7
-## Altura do bico de onde o fogo sai, acima dos pés.
+## Distância do bico de onde o fogo sai até o Giorgino, e a altura dele acima
+## dos pés.
+const JET_START := 12.0
 const BODY_HEIGHT := 10.0
 
 ## Voo planado: 10 casas por segundo, por até 12 casas.
@@ -102,6 +99,9 @@ var _direction := Vector2.DOWN
 var _flame_actions: Array[StringName] = []
 var _sweep := Sweep.new(FLAME_REACH, FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH)
 var _light: Lighting.Source
+## Quando e onde o último fogo foi solto, para ele seguir sozinho até sumir.
+var _loose_tick := -1000
+var _loose_at := Vector2.ZERO
 var _traveled := 0.0
 ## Se o voo planado já passou por cima de um buraco ou abismo.
 var _crossed := false
@@ -324,6 +324,8 @@ func _start_flame(player: Player) -> void:
 	active = Combo.FLAMETHROWER
 	_start_tick = Clock.tick
 	_direction = player.facing
+	# De costas para a câmera, o fogo sai por trás dele.
+	player.move_child(self, 0 if _direction == Vector2.UP else -1)
 	if _light:
 		_light.radius = FLAME_REACH * 1.2
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
@@ -349,7 +351,8 @@ func _physics_process(delta: float) -> void:
 		Combo.GLIDE:
 			_update_glide(player, delta)
 	_update_lift(player)
-	if active != Combo.NONE or not _trail.is_empty():
+	var is_fading := Clock.tick - _loose_tick <= JET.duration(&"fade")
+	if active != Combo.NONE or is_fading or not _trail.is_empty():
 		if active != Combo.GLIDE and not _trail.is_empty():
 			_trail.pop_front()
 		queue_redraw()
@@ -367,12 +370,12 @@ func _exit_tree() -> void:
 func _update_flame(player: Player) -> void:
 	var age := Clock.tick - _start_tick
 	if not _keeps_flaming(player) or age >= GameMath.ticks(FLAME_TIME):
-		_stop()
+		_stop_flame()
 		return
 	var charge_ticks := GameMath.ticks(FLAME_CHARGE_TIME)
 	if age > 0 and age % charge_ticks == 0:
 		if player.fire_supply.left(player.fire_charges) <= 0:
-			_stop()
+			_stop_flame()
 			return
 		player.fire_supply.spend(Clock.tick)
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
@@ -389,8 +392,10 @@ func _keeps_flaming(player: Player) -> bool:
 	return not player.is_dead() and not player.is_airborne()
 
 
-func _stop() -> void:
+func _stop_flame() -> void:
 	active = Combo.NONE
+	_loose_tick = Clock.tick
+	_loose_at = global_position
 	if _light:
 		_light.radius = 0.0
 
@@ -472,7 +477,14 @@ func _update_lift(player: Player) -> void:
 func _draw() -> void:
 	_draw_trail()
 	if active == Combo.FLAMETHROWER:
-		_draw_flame()
+		var age := Clock.tick - _start_tick
+		var rise := JET.duration(&"start")
+		if age < rise:
+			_draw_jet(&"start", age, Vector2.ZERO)
+		else:
+			_draw_jet(&"burn", age - rise, Vector2.ZERO)
+	elif Clock.tick - _loose_tick < JET.duration(&"fade"):
+		_draw_jet(&"fade", Clock.tick - _loose_tick, to_local(_loose_at))
 
 
 ## Rastro do voo: sopros claros nas posições recentes, os mais velhos menores.
@@ -484,12 +496,10 @@ func _draw_trail() -> void:
 		WISP.draw(self, WISP.frame(&"fade", age), ArtTexture.pixel(point))
 
 
-## Labaredas correndo pelo cone, cada uma na própria direção: brancas e finas
-## no bico, vermelhas e gordas no fim.
-func _draw_flame() -> void:
-	var age := Clock.tick - _start_tick
-	for flame: Vector3 in _sweep.spray(age, 1, JET_SPEED):
-		var stage := mini(int(flame.x / FLAME_REACH * 4.0), 3)
-		var at := Vector2(flame.x + JET_START, flame.y * JET_SPREAD).rotated(_direction.angle())
-		var index := JET.frame(StringName("reach_%d" % stage), age + int(flame.z) * 5)
-		JET.draw(self, index, ArtTexture.pixel(at - Vector2(0.0, BODY_HEIGHT)))
+## O fogo sai do bico, à frente de quem está em feet, e aponta para onde ele
+## olhava.
+func _draw_jet(clip: StringName, age: int, feet: Vector2) -> void:
+	var nozzle := feet + _direction * JET_START - Vector2(0.0, BODY_HEIGHT)
+	draw_set_transform_matrix(Transform2D(_direction.angle(), ArtTexture.pixel(nozzle)))
+	JET.draw(self, JET.frame(clip, age))
+	draw_set_transform_matrix(Transform2D.IDENTITY)

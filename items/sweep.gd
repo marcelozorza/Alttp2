@@ -29,19 +29,6 @@ func half_width(along: float) -> float:
 	return lerpf(near, far, along / reach)
 
 
-## O que um jato de age ticks espalhou pelo cone, do mais longe para o mais
-## perto: a distância, o desvio para o lado e o número de cada sopro. Sai um a
-## cada every ticks, e o desvio segue a razão áurea, que não forma fileiras.
-func spray(age: int, every: int, speed: float) -> PackedVector3Array:
-	var puffs := PackedVector3Array()
-	var newest := age / every
-	for number: int in range(maxi(newest - int(reach / speed) / every, 0), newest + 1):
-		var along := (age - number * every) * speed
-		var side := fposmod(number * 0.618, 1.0) * 2.0 - 1.0
-		puffs.append(Vector3(along, side * half_width(along), number))
-	return puffs
-
-
 ## Diz se o ponto está no cone que sai de origin na direção dada.
 func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
 	var offset := point - origin

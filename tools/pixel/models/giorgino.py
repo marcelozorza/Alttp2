@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
+from .common import joint
 
 
 def _brindle(seed):
@@ -84,25 +85,11 @@ def head(m, at, rot=(0, 0, 0), blink=False, mouth=0.0, ear_lift=0.0, flop=0.0, w
             m.ball((-0.6, -4.8, 0.4), (4.3, 7.4, 2.7), EAR, blend=2)
 
 
-def _elbow(a, b, upper, lower, pole):
-    """Onde fica o cotovelo entre o ombro e a pata, dobrado para pole."""
-    a, b = np.array(a, float), np.array(b, float)
-    span = b - a
-    length = max(1e-6, float(np.linalg.norm(span)))
-    reach = min(length, (upper + lower) * 0.999)
-    along = span / length
-    b = a + along * reach
-    near = (upper**2 - lower**2 + reach**2) / (2 * reach)
-    out = np.array(pole, float) - along * float(np.dot(pole, along))
-    out /= max(1e-6, float(np.linalg.norm(out)))
-    return a + along * near + out * math.sqrt(max(0.0, upper**2 - near**2)), b
-
-
 def arm(m, side, hand, pole=(0, -0.6, -0.8)):
     """Braço do ombro até a pata, em coordenadas do tronco. side é -1 para a
     direita dele, que fica na esquerda da tela. Devolve o ponto da pata."""
     shoulder = (side * 6.6, 13.8, 0.4)
-    elbow, hand = _elbow(shoulder, hand, 7.0, 7.4, (pole[0] * side, pole[1], pole[2]))
+    elbow, hand = joint(shoulder, hand, 7.0, 7.4, (pole[0] * side, pole[1], pole[2]))
     m.limb(shoulder, elbow, 3.2, 2.7, FUR, blend=2)
     m.limb(elbow, hand, 2.7, 2.8, FUR, blend=2)
     m.ball(hand, (3.1, 2.9, 3.1), PAW)

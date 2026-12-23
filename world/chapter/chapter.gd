@@ -32,8 +32,6 @@ extends Node2D
 ## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
 ## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
 
-## Alcance do clarão de uma tocha, em pixels.
-const TORCH_REACH := 170.0
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
 ## Segundos até a música da luta sumir quando o chefe é vencido ou o
@@ -146,13 +144,14 @@ func _ready() -> void:
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
 	_map_view.map = map
+	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
 	_map_view.refresh()
-	for torch: Array in _map_view.torches:
-		var look := torch[1] as DungeonTheme
-		_lighting.add_at(torch[0], TORCH_REACH, look.torch_light, 0.12)
+	($Air as Air).map_view = _map_view
+	for light: Array in _map_view.lights:
+		_lighting.add_at.callv(light)
 	MapWalls.build(map, _walls)
 	_holes = HoleField.build(map, rooms)
 	if _holes:
@@ -254,6 +253,13 @@ func room_at(screen: Vector2i) -> Rect2i:
 ## Visual da sala de uma casa.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return _map_view.theme_of(cell)
+
+
+## Tema do chão num ponto do mundo, para a poeira e o entulho que saem dele.
+## Fora de um capítulo, o de pedra.
+static func theme_under(near: Node, at: Vector2) -> DungeonTheme:
+	var chapter := near.get_tree().get_first_node_in_group("chapter") as Chapter
+	return chapter.theme_of(ChapterMap.cell_of(at)) if chapter else DungeonTheme.stone()
 
 
 func player() -> Player:
@@ -504,6 +510,7 @@ func _enter_room(room: Rect2i) -> void:
 	mechanisms.room_entered(room)
 	var theme := _map_view.theme_at(room.position)
 	_lighting.ambient = theme.ambient
+	_lighting.clouds = theme.clouds
 	var boss := rooms.boss_alive(room)
 	if boss:
 		Music.play(boss.music)

@@ -20,7 +20,8 @@ extends Node
 ## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da
 ## vida, para ver a fúria deles, e vida=0 vence chefes e inimigos, os dois
 ## também depois de antes=. so=armadillo manda para longe os inimigos que não
-## são dessa cena.
+## são dessa cena, e perto=-1.5,0 põe o Giorgino a essa distância, em casas,
+## do mais próximo que ficou.
 ## recorte=200,160 guarda só essa área da foto, em volta do inimigo ou chefe
 ## de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
 ## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
@@ -65,9 +66,7 @@ func _run() -> void:
 	if player:
 		player.keys = int(_args.get("chaves", "0"))
 	if player and _args.has("casa"):
-		var parts: PackedStringArray = (_args["casa"] as String).split(",")
-		var cell := Vector2(float(parts[0]), float(parts[1]))
-		player.global_position = (cell + Vector2(0.5, 0.75)) * ChapterMap.TILE
+		player.global_position = (_pair("casa") + Vector2(0.5, 0.75)) * ChapterMap.TILE
 	if player and _args.has("olhar"):
 		var sides := {"cima": Vector2.UP, "baixo": Vector2.DOWN, "lado": Vector2.RIGHT}
 		player.facing = sides[_args["olhar"]]
@@ -76,6 +75,9 @@ func _run() -> void:
 			if node is Enemy and not node.scene_file_path.contains(_args["so"]):
 				node.set("_home", FAR_AWAY)
 				(node as Enemy).global_position = FAR_AWAY
+	if player and _args.has("perto"):
+		var subject_place := _subject(stage.scene(), player).global_position
+		player.global_position = subject_place + _pair("perto") * ChapterMap.TILE
 	var tools: PackedStringArray = (_args.get("botoes", "") as String).split(",", false)
 	for i: int in tools.size():
 		Loadout.slots[Loadout.SLOTS[i]] = Item.Id[tools[i]]
@@ -132,6 +134,12 @@ func _run() -> void:
 	get_tree().quit()
 
 
+## Os dois números de uma opção, separados por vírgula.
+func _pair(option: String) -> Vector2:
+	var parts: PackedStringArray = (_args[option] as String).split(",")
+	return Vector2(float(parts[0]), float(parts[1]))
+
+
 ## Quem fica no meio da foto recortada: o inimigo de so= mais perto do
 ## Giorgino, ou ele mesmo.
 func _subject(scene: Node, player: Player) -> Node2D:
@@ -150,8 +158,7 @@ func _subject(scene: Node, player: Player) -> Node2D:
 ## A área recortada, com os pés de quem está no meio dela a três quartos da
 ## altura.
 func _around(subject: Node2D) -> Rect2i:
-	var parts: PackedStringArray = (_args["recorte"] as String).split(",")
-	var size := Vector2i(int(parts[0]), int(parts[1]))
+	var size := Vector2i(_pair("recorte"))
 	var feet := subject.get_global_transform_with_canvas().origin * ArtTexture.DENSITY
 	var corner := Vector2i(feet) - Vector2i(size.x / 2, size.y * 3 / 4)
 	return Rect2i(corner.clamp(Vector2i.ZERO, Stage.RENDER - size), size)

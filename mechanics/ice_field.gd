@@ -5,7 +5,7 @@ extends Node2D
 ## não perde o controle (player.gd, on_ice). No ar ou flutuando
 ## (Player.is_floating), o gelo não age.
 ##
-## O gelo liso se repete a cada 4 casas, e onde a casa vizinha não tem gelo
+## O gelo liso se repete a cada 8 casas, e onde a casa vizinha não tem gelo
 ## entra a beirada de neve daquele lado. Tudo vem de uma textura só.
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
@@ -13,7 +13,7 @@ extends Node2D
 
 const TEXTURE := preload("res://art/ice_floor.res")
 ## Lado do padrão, em casas. As beiradas ficam na coluna seguinte.
-const PATTERN := 4
+const PATTERN := 8
 ## Linha da beirada de cada lado.
 const EDGES: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
 

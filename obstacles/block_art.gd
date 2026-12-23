@@ -3,7 +3,6 @@ class_name BlockArt
 ## uma sequência por tamanho em casas ("2x1"), com a origem no meio da base da
 ## área fechada. Também guarda o tremor do golpe errado.
 
-const POOF := preload("res://art/poof.res")
 ## Ticks em que um bloqueio treme ao receber um golpe que não o afeta.
 const SHAKE_TICKS := 8
 ## Faixas da sombra no chão ao sul: altura e força de cada uma.
@@ -41,13 +40,14 @@ static func draw(
 			_draw_piece(canvas, sheet, _clip(piece, prefix), foot, minf(height, 1.0), step)
 
 
-## Poeira rasteira que a base levanta quando o bloqueio afunda ou bate no chão,
-## uma por casa de largura.
-static func raise_dust(block: Node2D, size: Vector2) -> void:
+## Poeira rasteira, da cor do piso, que a base levanta quando o bloqueio afunda
+## ou bate no chão, uma por casa de largura. corner é o canto do bloqueio a
+## partir da origem.
+static func raise_dust(block: Node2D, size: Vector2, corner := Vector2.ZERO) -> void:
 	var tile := float(ChapterMap.TILE)
 	for column: int in int(size.x / tile):
-		var foot := Vector2((column + 0.5) * tile, size.y)
-		OneShot.spawn(block, POOF, &"puff", block.global_position + foot)
+		var foot := block.global_position + corner + Vector2((column + 0.5) * tile, size.y)
+		OneShot.spawn(block, Chapter.theme_under(block, foot).rubble, &"low", foot)
 
 
 ## Sombra curta no chão logo ao sul, a mesma para todo bloqueio de pé.

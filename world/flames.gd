@@ -8,6 +8,13 @@ extends Node2D
 var clip := &"burn"
 var sheet: SpriteSheet
 var positions: Array[Vector2] = []
+## Apagadas, não aparecem nem gastam nada: é o caso das salas fora da tela.
+var lit := true:
+	set(value):
+		if value != lit:
+			lit = value
+			visible = lit
+			set_physics_process(lit)
 
 ## Quadro desenhado por último. As chamas só são redesenhadas quando ele muda.
 var _drawn := -1

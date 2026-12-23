@@ -13,8 +13,8 @@ const PUSH_SPEED := 150.0
 ## Velocidade com que o vento carrega uma bomba.
 const BOMB_SPEED := 170.0
 const GUST := preload("res://art/gust.res")
-## Desenhos dos riscos de vento, na ordem em que saem: a volta é a mais rara.
-const GUST_CLIPS: Array[StringName] = [&"wave_0", &"wave_1", &"wave_2", &"loop", &"wave_1"]
+## Desenhos dos riscos de vento, na ordem em que saem: o caracol é o mais raro.
+const GUST_CLIPS: Array[StringName] = [&"wave_0", &"wave_1", &"wave_2", &"curl", &"wave_1"]
 ## Quanto um risco vive, em ticks, e quanto ele anda nesse tempo, em pixels.
 const GUST_LIFE := 24
 const GUST_TRAVEL := 100.0

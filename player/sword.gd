@@ -25,6 +25,7 @@ extends Node2D
 
 ## Rastro do corte, com o eixo da varredura na origem.
 const SLASH := preload("res://art/slash.res")
+const SPARK := preload("res://art/hit_spark.res")
 
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
@@ -38,6 +39,8 @@ const NEVER := -1000
 const STRONG_MULTIPLIER := 1.5
 ## Tick do quadro do meio do golpe, usado no giro.
 const SPIN_BODY_TICK := 4
+## Onde fica o estalo, do eixo (0) ao meio do corpo atingido (1).
+const CONTACT := 0.8
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
 ## a lâmina nova tem uma vez e meia esse tamanho (pedido de Marcelo).
 @export_range(8.0, 80.0, 1.0) var reach := 36.0
@@ -215,11 +218,24 @@ func _apply_hits() -> void:
 		if _charged and node != null and node.global_position != pivot:
 			# No giro, cada alvo é empurrado para longe do Giorgino.
 			toward = _straight(node.global_position - pivot)
-		if target.has_method("take_hit"):
+		if target is Enemy or target is Boss:
+			_strike_creature(target as MomentumBody, toward, pivot)
+		elif target.has_method("take_hit"):
 			target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
 		var body := target as MomentumBody
 		if body:
 			body.add_impact_velocity(toward * impulse / body.mass)
+
+
+## Golpe num inimigo ou chefe, com o estalo onde a lâmina encontra o corpo:
+## dourado quando fere, prateado quando bate em algo duro.
+func _strike_creature(target: MomentumBody, toward: Vector2, pivot: Vector2) -> void:
+	var life: int = target.get("health")
+	target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
+	var hurt: bool = target.get("health") < life
+	var body := (target.get_node("Art") as CreatureArt).painted_area().get_center() - pivot
+	var reached := minf(body.length() * CONTACT, reach)
+	OneShot.spawn(self, SPARK, &"hit" if hurt else &"clink", pivot + body.limit_length(reached))
 
 
 ## Setor convexo, relativo ao eixo, entre dois ângulos da lâmina, aberto para

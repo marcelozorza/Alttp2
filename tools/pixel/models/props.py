@@ -146,9 +146,21 @@ def chain():
     return m
 
 
+def _outdoors(local, _model, _part):
+    """O céu com uma nuvem, do lado de fora de uma janela."""
+    x, y = local[:, 0], local[:, 2]
+    cloud = ((x + 3) / 6) ** 2 + ((y - 4) / 2.6) ** 2 < 1
+    cloud |= ((x - 1) / 4) ** 2 + ((y - 3) / 3.0) ** 2 < 1
+    return {"sky_floor": cloud}, np.where(cloud, 0.34, -y * 0.012).astype(np.float32)
+
+
+OUTDOORS = Material("blue", glow=0.68, paint=_outdoors)
+
+
 def kennel_bars():
     m = Model()
-    m.box((0, 18, -3.4), (15, 15, 1), Material("coat", shift=-0.4, contrast=0.2))
+    with m.push((0, 18, -3.4), (90, 0, 0)):
+        m.box((0, 0, 0), (15, 1, 15), OUTDOORS)
     for x in (-10, -3.4, 3.4, 10):
         m.limb((x, 4, 0), (x, 32, 0), 1.6, 1.6, IRON)
     for y in (4, 32):
@@ -177,15 +189,8 @@ def gear(size=15.0):
 def window():
     """Janela redonda com o céu do lado de fora."""
     m = Model()
-
-    def sky(local, _model, _part):
-        x, y = local[:, 0], local[:, 2]
-        cloud = ((x + 3) / 6) ** 2 + ((y - 4) / 2.6) ** 2 < 1
-        cloud |= ((x - 1) / 4) ** 2 + ((y - 3) / 3.0) ** 2 < 1
-        return {"sky_floor": cloud}, np.where(cloud, 0.34, -y * 0.012).astype(np.float32)
-
     with m.push((0, 18, 0), (90, 0, 0)):
-        m.cylinder((0, -1, 0), 12.4, 1.0, Material("blue", glow=0.68, paint=sky))
+        m.cylinder((0, -1, 0), 12.4, 1.0, OUTDOORS)
         m.ring((0, 0.4, 0), 12.8, 2.7, WOOD)
     m.limb((0, 7, 1), (0, 29, 1), 1.3, 1.3, DARK_WOOD)
     m.limb((-11, 18, 1), (11, 18, 1), 1.3, 1.3, DARK_WOOD)

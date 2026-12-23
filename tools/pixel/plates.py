@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from . import fx, palette
-from .ground import T, fbm, paint, quantize, relief, voronoi
+from .ground import T, Rng, despeckle, fbm, paint, relief, voronoi
 
 S = 48
 
@@ -192,35 +192,88 @@ def rail(mask):
     return image
 
 
-def ice_floor():
-    """Chão de gelo liso: 4 por 4 casas que se repetem e, na quinta coluna, as
-    beiradas de cima, da direita, de baixo e da esquerda."""
-    side = 4 * T
+def _fissures(shape, seed, count, length):
+    """Rachaduras que andam tortas, afinam e soltam ramos. Devolve a força do
+    traço em cada pixel, de 0 a 1."""
+    rng = Rng(seed)
+    h, w = shape
+    mark = np.zeros(shape)
+    todo = [(rng.rand() * h, rng.rand() * w, rng.rand() * math.tau, length * (0.6 + 0.6 * rng.rand())) for _ in range(count)]
+    while todo:
+        y, x, angle, left = todo.pop()
+        total = left
+        while left > 0:
+            at = int(y) % h, int(x) % w
+            mark[at] = max(mark[at], 0.35 + 0.65 * left / total)
+            if rng.rand() < 0.10:
+                angle += (rng.rand() - 0.5) * 1.5
+            if left > 12 and rng.rand() < 0.045:
+                side = 1 if rng.rand() < 0.5 else -1
+                todo.append((y, x, angle + (0.6 + 0.5 * rng.rand()) * side, left * 0.55))
+            y += math.sin(angle) * 0.86
+            x += math.cos(angle)
+            left -= 1
+    return mark
+
+
+# Feixes de reflexo do gelo: onde passam, meia largura e força.
+ICE_SHEEN = ((22, 15, 1.3), (47, 3, 1.4), (118, 9, 1.0), (176, 22, 1.5), (208, 4, 1.4), (218, 1, 1.4), (292, 12, 1.2), (314, 2, 1.2), (352, 5, 1.0))
+
+
+def _ice_sheet(side, seed):
+    """Lago congelado que se repete sem emenda: placas um pouco inclinadas, que
+    quebram os reflexos onde duas se encontram, e a água funda por baixo."""
     shape = (side, side)
     y, x = np.mgrid[0:side, 0:side]
-    labels, gap = voronoi(shape, 9, 5)
-    deep = fbm(shape, 4, 7, 3) - 0.5
-    wave = fbm(shape, 12, 9, 2) - 0.5
-    value = 0.66 + deep * 0.28
-    streak = (x + y + wave * 10) % 96
-    value += np.where((streak < 9) | ((streak > 14) & (streak < 17)), 0.14, 0.0)
-    value += np.where((gap < 0.9) & (wave > -0.12), 0.18, 0.0)
-    pattern = paint(quantize(value, "ice", 2, 5), "ice")
+    rng = Rng(seed + 60)
+    warp = fbm(shape, 14, seed + 2, 2) - 0.5
+    labels, gap = voronoi(shape, (5, 4), seed + 5, 1.15)
+    bend = lambda a: np.round(a * 14).astype(int)
+    bent = (y + bend(warp)) % side, (x + bend(np.roll(warp, 97, 0))) % side
+    labels, gap = labels[bent], gap[bent]
+    count = labels.max() + 1
+    tilt, slip = rng.rand(count) - 0.5, rng.rand(count) * 90
+    value = 3.25 + tilt[labels] * 0.7 + (fbm(shape, 40, seed + 3, 2) - 0.5) * 0.8
+    value -= fx.ease(fbm(shape, 4, seed, 4) + warp * 0.10, 0.46, 0.68) * 1.5
+    run = (x + y + warp * 16 + slip[labels]) % side
+    along = fbm(shape, 5, seed + 21, 2)
+    for k, (at, half, power) in enumerate(ICE_SHEEN):
+        away = np.abs((run - at + side / 2) % side - side / 2)
+        reach = fx.ease(np.roll(along, k * 61, 1), 0.36, 0.62)
+        value += power * fx.ease(half * (0.5 + 0.5 * reach) - away, -0.5, 2.5) * reach
+    index = despeckle(np.clip(np.floor(value), 0, 5).astype(int))
+    lift = lambda at, up: index.__setitem__(at, np.clip(index[at] + up, 0, 6))
+    # Emendas das placas e rachaduras: fio claro com a sombra logo abaixo.
+    seam = (gap < 0.8) & (fbm(shape, 9, seed + 31, 2) > 0.42)
+    mark = _fissures(shape, seed + 40, 7, 60)
+    line = seam | (mark > 0)
+    lift(np.roll(line, 1, 0) & ~line, -1)
+    lift(line, np.where(seam, 2, np.where(mark > 0.55, 3, 1))[line])
+    for _ in range(80):  # Riscos finos na diagonal.
+        step = np.arange(rng.randint(4, 16))
+        top, left = rng.randint(0, side, 2)
+        lift(((top - step) % side, (left + step) % side), 1)
+    for _ in range(60):  # Bolhas presas.
+        top, left = rng.randint(0, side, 2)
+        lift((top, left), 2)
+        lift(((top + 1) % side, left), -1)
+    return paint(index, "frost")
+
+
+def ice_floor():
+    """Chão de gelo liso: 8 por 8 casas que se repetem e, na nona coluna, as
+    beiradas de neve de cima, da direita, de baixo e da esquerda."""
+    side = 8 * T
     out = np.zeros((side, side + T, 4), np.uint8)
-    out[:, :side] = pattern
-    white, light, dark = palette.ramp("ice")[5], palette.ramp("ice")[4], palette.ramp("ice")[1]
-    along = np.arange(T)
+    out[:, :side] = _ice_sheet(side, 7)
+    dark, light, white = (palette.ramp("frost")[i] for i in (1, 4, 6))
     rough = np.round((fbm((T, T), (1, 6), 21, 2)[0] - 0.5) * 6).astype(int)
+    away = np.arange(T)[:, None] - (4 + rough)
     for row in range(4):
         piece = np.zeros((T, T, 4), np.uint8)
-        yy = np.mgrid[0:T, 0:T][0]
-        limit = 4 + rough[along]
-        body = yy < limit[None, :]
-        piece[body] = (*white, 255)
-        piece[(yy == limit[None, :])] = (*light, 255)
-        piece[(yy == limit[None, :] + 1)] = (*dark, 150)
-        piece = np.rot90(piece, -row)
-        out[row * T : (row + 1) * T, side:] = piece
+        for where, color in ((away < 0, (*white, 255)), (away == 0, (*light, 255)), (away == 1, (*dark, 150))):
+            piece[where] = color
+        out[row * T : (row + 1) * T, side:] = np.rot90(piece, -row)
     return out
 
 

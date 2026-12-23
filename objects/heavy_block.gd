@@ -22,8 +22,9 @@ const TUMBLE_TICKS := 22
 ## Ticks do tremor do baque.
 const THUD_TICKS := 6
 const SHEET := preload("res://art/heavy_block.res")
-## Altura do centro da base acima da origem.
+## Altura do centro da base acima da origem, e o canto da casa a partir dela.
 const CENTER_HEIGHT := 12.0
+const BASE_CORNER := Vector2(-16.0, -28.0)
 ## Distância entre o centro do bloco e o do personagem encostado nele, de
 ## lado e de cima ou de baixo, a folga dessa medida, e quanto ele pode estar
 ## fora do eixo do empurrão.
@@ -162,6 +163,7 @@ func _advance_tumble() -> void:
 		_thud_tick = Clock.tick
 		Sfx.play(&"bump")
 		Shake.start(self, 2.0)
+		BlockArt.raise_dust(self, Vector2.ONE * ChapterMap.TILE, BASE_CORNER)
 		return
 	global_position = _tumble_from + _tumble_direction * ChapterMap.TILE * _progress()
 
