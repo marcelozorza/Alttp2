@@ -57,4 +57,4 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	Mirror.stand(self, SHEET, SHEET.frame(&"orange" if lit else &"blue", Clock.tick), 26.0)
+	Footing.stand(self, SHEET, SHEET.frame(&"orange" if lit else &"blue", Clock.tick), 26.0)

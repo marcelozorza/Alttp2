@@ -77,4 +77,4 @@ func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 16.0)
 	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), Clock.tick)
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
-	Mirror.paint(self, SHEET, index, at, direction.x < 0.0)
+	Footing.paint(self, SHEET, index, at, direction.x < 0.0)

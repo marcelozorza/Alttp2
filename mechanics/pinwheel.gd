@@ -50,4 +50,4 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	Mirror.stand(self, SHEET, SHEET.frame(&"spin", int(_turn)), 18.0)
+	Footing.stand(self, SHEET, SHEET.frame(&"spin", int(_turn)), 18.0)

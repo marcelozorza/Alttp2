@@ -49,4 +49,4 @@ func _physics_process(_delta: float) -> void:
 
 func _draw() -> void:
 	var index := SHEET.frame(&"open" if held else &"closed", Clock.tick - _open_tick)
-	Mirror.stand(self, SHEET, index, 26.0)
+	Footing.stand(self, SHEET, index, 26.0)

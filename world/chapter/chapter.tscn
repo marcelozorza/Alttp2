@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://world/lighting/lighting.gd" id="9_lighting"]
 [ext_resource type="Script" path="res://world/air.gd" id="10_air"]
 [ext_resource type="Script" path="res://world/mirror.gd" id="11_mirror"]
+[ext_resource type="Script" path="res://world/lighting/cast_shadows.gd" id="12_cast"]
 
 [node name="Chapter" type="Node2D"]
 script = ExtResource("1_script")
@@ -26,6 +27,9 @@ script = ExtResource("11_mirror")
 [node name="Obstacles" type="Node2D" parent="."]
 
 [node name="Switches" type="Node2D" parent="."]
+
+[node name="CastShadows" type="Node2D" parent="."]
+script = ExtResource("12_cast")
 
 [node name="Furniture" type="Node2D" parent="."]
 

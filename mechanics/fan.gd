@@ -39,6 +39,6 @@ func _draw() -> void:
 	if _active and direction.y < 0.0:
 		Wind.draw(self, direction)
 	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
-	Mirror.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
+	Footing.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
 	if _active and direction.y >= 0.0:
 		Wind.draw(self, direction)
