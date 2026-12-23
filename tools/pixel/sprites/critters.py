@@ -5,7 +5,7 @@ from ..models.wolf import wolf
 from ..sheet import Sheet
 
 # Sequência: quadros, ticks de cada um.
-MELEE = {"idle": (4, 14), "walk": (6, 5), "windup": (4, 4), "lunge": (2, 4), "recover": (4, 8), "hit": (1, 6)}
+MELEE = {"idle": (8, 7), "walk": (10, 3), "windup": (8, 2), "lunge": (4, 2), "recover": (8, 4), "hit": (1, 6)}
 THROWER = {"throw_windup": (4, 4), "throw": (1, 6)}
 CALM = {k: MELEE[k] for k in ("idle", "walk", "hit")}
 # As passagens: de que pose se vem para cada sequência e para qual se vai no fim dela,

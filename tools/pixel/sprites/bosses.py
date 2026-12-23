@@ -6,12 +6,12 @@ from ..models.hound import STONE, hound
 from ..sheet import SIDES, Sheet
 
 # Sequência: quadros, ticks de cada um.
-ACTS = {"walk": (6, 6), "slam_windup": (4, 4), "slam": (1, 6), "charge_windup": (4, 4), "charge": (4, 4), "recover": (4, 8)}
-GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(4, 10))
-MOLE = {"idle": (4, 10), "dig": (4, 4)}
+ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (1, 6), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
+GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(8, 5))
+MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
-MOLE_FRONT = {"dizzy": (4, 8), "cling": (2, 6)}
-GARGOYLE = {"perch": (4, 14), "fly": (6, 5), "windup": (4, 4), "dive": (2, 4)}
+MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
+GARGOYLE = {"perch": (4, 14), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
 # As passagens de uma pose para outra, como em critters.py. halt é o cansaço de depois
 # da investida, com os mesmos quadros do de depois da pancada.
 EXITS = {
