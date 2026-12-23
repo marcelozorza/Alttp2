@@ -44,6 +44,15 @@ static func screen_of(cell: Vector2i) -> Vector2i:
 	return Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
 
 
+## As telas de um grupo de casas, também em casas.
+static func screens_in(area: Rect2i) -> Array[Rect2i]:
+	var screens: Array[Rect2i] = []
+	for y: int in range(area.position.y, area.end.y, ROOM_TILES.y):
+		for x: int in range(area.position.x, area.end.x, ROOM_TILES.x):
+			screens.append(Rect2i(Vector2i(x, y), ROOM_TILES))
+	return screens
+
+
 ## As casas de uma sala.
 static func cells_of(room: Rect2i) -> Rect2i:
 	return Rect2i(room.position * ROOM_TILES, room.size * ROOM_TILES)

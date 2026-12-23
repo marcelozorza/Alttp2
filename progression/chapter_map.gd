@@ -68,6 +68,8 @@ const LOCATIONS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 const SLOTS := "123456789abdefghjklnopqrtv"
 ## Chão liso: o comum, o alto e o mais alto.
 const PLAIN := ".:^"
+## Onde alguém nasce sem deixar nada no chão.
+const SPAWNS := MapLegend.PLAYER + "_"
 const PITS := MapLegend.HOLE + MapLegend.ABYSS
 ## Casas sem chão: fora do mapa, parede e buracos.
 const UNFIRM := " #" + PITS
@@ -164,6 +166,18 @@ func is_plain(cell: Vector2i) -> bool:
 	return PLAIN.contains(tile(cell))
 
 
+## Verdadeiro no chão sem nada do jogo em cima: o liso e aquele de onde sai só
+## quem anda.
+func is_clear(cell: Vector2i) -> bool:
+	var character := tile(cell)
+	return (
+		is_plain(cell)
+		or SPAWNS.contains(character)
+		or MapLegend.ENEMIES.has(character)
+		or MapLegend.BOSSES.has(character)
+	)
+
+
 func is_pit(cell: Vector2i) -> bool:
 	return PITS.contains(tile(cell))
 
@@ -219,6 +233,11 @@ func slot_groups(slot: String) -> Array[Rect2i]:
 ## Tipo do bloqueio da casa, um Block, ou -1 se não for bloqueio.
 func block_at(cell: Vector2i) -> int:
 	return _blocks.get(tile(cell), -1)
+
+
+## Verdadeiro na parede de um degrau, que o pulo sobe.
+func is_ledge(cell: Vector2i) -> bool:
+	return block_at(cell) in [Block.LEDGE, Block.TALL_LEDGE]
 
 
 ## Tipo do bloqueio de uma vaga, pelo caractere.

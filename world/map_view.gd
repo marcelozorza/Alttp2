@@ -20,6 +20,8 @@ const LEAK_REST := 180
 ## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
 ## borda da sala de cima.
 const WAKE_MARGIN := 6.0
+## Do pé de uma peça grande ao meio da sombra dela.
+const SHADOW_DROP := Vector2(0.0, 3.0)
 ## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
 const TORCH_REACH := 170.0
 const WINDOW_REACH := 76.0
@@ -194,6 +196,9 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.emblem):
 		var from := TileAtlas.EMBLEM + cell - decor.emblem.position
 		TileAtlas.stamp(canvas, look.atlas, from, cell)
+	for piece: Array in decor.tracks:
+		var from: Rect2 = piece[0]
+		canvas.draw_texture_rect_region(look.track, Rect2(piece[1], from.size), from)
 	for puddle: Array in decor.puddles:
 		var pool := puddle[0] as Rect2i
 		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
@@ -203,7 +208,10 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 			_paint_shadows(canvas, look, cell)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
-	for prop: Array in decor.strewn + decor.hangings:
+	for piece: Array in decor.furniture:
+		var width := (piece[0] as Texture2D).get_width()
+		GroundShadow.draw(canvas, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
+	for prop: Array in decor.strewn + decor.hangings + decor.furniture:
 		if not look.loops.has(prop[0]):
 			canvas.draw_texture(prop[0], prop[1])
 	for corner: Vector2 in decor.torches:

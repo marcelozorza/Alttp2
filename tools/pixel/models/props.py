@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
+from . import giorgino
 
 IRON = Material("iron", gloss=0.35, shift=0.04)
 DARK_IRON = Material("iron", shift=-0.14)
@@ -132,6 +133,28 @@ def shield():
     m.ball((0, 19.4, 1), (12.4, 12.6, 4.4), IRON)
     m.ball((0, 19.4, 2.4), (10.4, 10.8, 4.2), Material("red", paint=paint, gloss=0.4))
     m.ball((0, 21.4, 6.2), 2.6, GOLD)
+    return m
+
+
+def portrait():
+    """Retrato a óleo de um antepassado do Giorgino, de gola de renda."""
+    m = Model()
+    m.push(scale=0.92)
+    for side in (-1, 1):
+        m.box((side * 14.4, 21, 0), (2.4, 19.4, 2.0), GOLD, round=0.8)
+        m.ball((side * 14.4, 40.4, 1), 2.6, GOLD)
+        m.ball((side * 14.4, 1.6, 1), 2.6, GOLD)
+    for y in (3.0, 39.0):
+        m.box((0, y, 0), (14.4, 2.4, 2.0), GOLD, round=0.8)
+    m.ball((0, 42.6, 0.6), (5.4, 2.8, 1.8), GOLD)
+    m.box((0, 21, -2), (13.4, 17.4, 1.0), Material("teal", shift=-0.26, contrast=0.5))
+    with m.push((0, 24.4, -1.0), scale=0.60):
+        giorgino.head(m, (0, 0, 0))
+        m.ball((0, -21.0, -3.0), (17.4, 12.0, 6.0), Material("purple", shift=-0.16))
+        for i in range(9):
+            a = math.pi * (i / 8 - 0.5) * 1.1
+            m.ball((math.sin(a) * 12.4, -12.6 - math.cos(a) * 2.8, 4.0), (3.0, 3.4, 3.0), WAX)
+    m.pop()
     return m
 
 
@@ -350,20 +373,6 @@ def flour_sack():
     return m
 
 
-def column():
-    m = Model()
-    m.push(scale=1.12)
-    marble = Material("sky_wall", shift=0.16)
-    m.box((0, 3, 0), (11, 3, 9), marble, round=0.8)
-    m.cylinder((0, 7.6, 0), 9, 1.8, GOLD, round=0.8)
-    flutes = Material("sky_wall", shift=0.20, paint=lambda p, _m, _i: ({}, np.where(np.cos(np.arctan2(p[:, 2], p[:, 0]) * 12) < -0.45, -0.16, 0.0).astype(np.float32)))
-    m.cylinder((0, 31, 0), 7.6, 23, flutes, top=6.8)
-    m.cylinder((0, 54, 0), 7.4, 1.6, GOLD, top=8.4, round=0.8)
-    m.box((0, 58.4, 0), (10.6, 2.8, 8.6), marble, round=0.8)
-    m.pop()
-    return m
-
-
 def ore():
     m = Model()
     stone = Material("mine_wall", shift=0.08)
@@ -374,42 +383,19 @@ def ore():
     return m
 
 
-def cart():
+def pickaxe():
+    """Picareta esquecida, encostada num monte de pedra."""
     m = Model()
-    for x in (-10, 10):
-        for z in (-7, 8):
-            with m.push((x, 4.4, z), (90, 0, 0)):
-                m.cylinder((0, 0, 0), 4.4, 1.2, IRON, round=0.5)
-                m.cylinder((0, 1.2, 0), 1.6, 0.6, GOLD)
-    side = grain("wood", -0.06, axis=0)
-    m.box((0, 14, 0), (15.4, 7.4, 8.8), side, round=0.8)
-    for y in (8.0, 20.4):
-        m.box((0, y, 0), (16.2, 1.3, 9.6), IRON, round=0.5)
-    for x in (-15.6, 15.6):
-        m.box((x, 14, 0), (1.0, 7.6, 9.2), IRON, round=0.4)
     stone = Material("mine_wall", shift=0.10)
-    for i, (x, z) in enumerate(((-8, 0), (0, -2), (8, 1), (-3, 4), (4, 5))):
-        rock(m, (x, 19, z), 4.6, stone if i % 2 else GOLD, 20 + i)
-    return m
-
-
-def armor():
-    """Armadura vazia de guarda no castelo final."""
-    m = Model()
-    m.box((0, 2, 0), (10, 2, 8), Material("keep_wall", shift=0.05), round=0.8)
-    for x in (-4, 4):
-        m.limb((x, 5, 0), (x, 18, 0), 3.0, 3.4, STEEL)
-        m.ball((x, 5.2, 2), (3.4, 2.2, 4.4), STEEL)
-    m.ball((0, 24, 0), (8.2, 8.6, 6.2), STEEL)
-    m.box((0, 17, 0), (7, 1.6, 5.4), GOLD, round=0.8)
-    for x in (-9, 9):
-        m.ball((x, 29, 0), (4.4, 3.8, 4.4), STEEL)
-        m.limb((x, 27, 0), (x * 0.7, 18, 6), 2.8, 2.4, STEEL)
-    m.ball((0, 37, 0.4), (6.2, 7.0, 6.2), STEEL)
-    m.box((0, 37, 5.6), (4.6, 1.0, 1.2), Material("nose", shift=-0.4, contrast=0.1), round=0.4)
-    m.limb((0, 43, -1), (0, 48, -5), 2.0, 3.0, RED)
-    m.ball((0, 45, -7), (2.4, 3.4, 5), RED, blend=2)
-    m.limb((0, 3, 9), (0, 26, 8), 1.2, 1.2, WOOD)
-    m.box((0, 13, 8.6), (2.2, 9.4, 0.8), STEEL, round=0.4)
-    m.box((0, 23.4, 8.4), (6, 1.3, 1.4), GOLD, round=0.6)
+    rock(m, (-6, 0, -1), 8.4, stone, 14)
+    rock(m, (6, 0, 0), 6.4, stone, 15)
+    rock(m, (13, 0, 4), 3.4, stone, 16)
+    m.ball((-9.4, 6.6, 6.6), 1.9, GOLD)
+    m.ball((9.4, 4.4, 6.2), 1.6, GOLD)
+    with m.push((5.0, 0.8, 9.0), (-10, 0, 20)):
+        m.limb((0, 0, 0), (0, 27.0, 0), 1.9, 1.6, grain("wood", 0.06))
+        for side in (-1, 1):
+            m.limb((0, 26.0, 0), (side * 7.0, 25.2, 0), 2.1, 1.8, STEEL, blend=1)
+            m.limb((side * 7.0, 25.2, 0), (side * 12.4, 21.0, 0), 1.8, 0.7, STEEL, blend=1)
+        m.box((0, 26.0, 0), (2.4, 2.6, 2.3), IRON, round=0.6)
     return m

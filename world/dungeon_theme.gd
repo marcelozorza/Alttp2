@@ -58,7 +58,8 @@ var flame: SpriteSheet
 var wicks: Array[Vector2] = []
 ## O que fica pendurado entre as tochas e o que fica pelo chão (RoomDecor).
 var hangings: Array[Texture2D] = []
-## O que se mexe entre eles: a folha em laço, pelo desenho parado.
+## O que se mexe entre as peças de parede e as grandes: a folha em laço, pelo
+## desenho parado.
 var loops := {}
 ## A luz que cada janela põe no piso, pelo desenho da janela, e o clarão em
 ## volta dela.
@@ -68,8 +69,15 @@ var window_glow := DAY_LIGHT
 var sun_pool: Texture2D
 var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
-## Peça alta que fica aos pares junto da parede do norte.
+## Os trilhos que ligam as passagens ao meio da sala (MineTrack).
+var track: Texture2D
+## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
+## fica sempre nas colunas mais perto do meio, as que se sorteiam pelas demais e
+## quantos pares delas cabem numa tela. O trono fica na sala do chefe.
 var guard: Texture2D
+var furniture: Array[Texture2D] = []
+var pairs := 2
+var throne: Texture2D
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
 var wall_detail_chance := 9
@@ -107,19 +115,29 @@ static func by_name(theme_name: String) -> DungeonTheme:
 				load("res://art/castle_window.res"), load("res://art/castle_light.res")
 			)
 			theme._hang(load("res://art/banner.res"), load("res://art/banner_loop.res"))
+			theme._hang(load("res://art/portrait.res"))
 			theme.window_glow = Color(0.34, 0.20, 0.36)
+			theme._stand(load("res://art/bookcase.res"))
+			theme._stand(load("res://art/armchair.res"))
+			theme._stand(load("res://art/clock.res"), load("res://art/clock_loop.res"))
 			theme._lay_rug()
 			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
 			theme.floor_props = [preload("res://art/snow_pile.res")]
+			theme._stand(load("res://art/snow_hound.res"))
+			theme._stand(load("res://art/fish_rack.res"))
+			theme._stand(load("res://art/sled.res"))
 			theme.wall_detail_chance = 34
 			theme.ambient = Color(0.80, 0.88, 1.0)
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
+			theme._stand(load("res://art/cat_idol.res"))
+			theme._stand(load("res://art/broken_column.res"))
+			theme.pairs = 1
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
 			theme.water = Water.MOSSY
@@ -133,17 +151,25 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme._hang(load("res://art/chain.res"), load("res://art/chain_loop.res"))
 			theme.floor_props = [preload("res://art/dog_bowl.res"), BONES]
+			theme._stand(load("res://art/dog_house_red.res"))
+			theme._stand(load("res://art/dog_house_teal.res"))
+			theme._stand(load("res://art/kibble.res"))
 			theme.ambient = Color(0.80, 0.72, 0.76)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 			theme.floor_props = [preload("res://art/flour_sack.res")]
+			theme._stand(load("res://art/flour_stack.res"))
+			theme._stand(load("res://art/millstones.res"))
+			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.84, 0.76, 0.72)
 		"sky":
 			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
-			theme.guard = preload("res://art/sky_column.res")
+			theme.guard = load("res://art/sky_column.res")
+			theme._stand(load("res://art/armillary.res"))
+			theme._stand(load("res://art/telescope.res"))
 			theme.shine = 0.26
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
@@ -154,8 +180,13 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
-			theme.hangings = [preload("res://art/mine_beam.res")]
-			theme.floor_props = [ORE, preload("res://art/mine_cart.res"), ORE]
+			theme._hang(load("res://art/mine_beam.res"))
+			theme.track = load("res://art/mine_track.res")
+			theme.floor_props = [ORE, load("res://art/mine_pick.res"), ORE]
+			theme._stand(load("res://art/tool_rack.res"))
+			theme._stand(load("res://art/winch.res"))
+			theme._stand(load("res://art/ore_cart.res"))
+			theme.pairs = 1
 			theme.water = Water.CLEAR
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.78, 0.74, 0.84)
@@ -163,9 +194,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/keep_window.res"), load("res://art/keep_light.res"))
 			theme._hang(load("res://art/keep_banner.res"), load("res://art/keep_banner_loop.res"))
-			theme.hangings.append(preload("res://art/keep_shield.res"))
+			theme._hang(load("res://art/keep_shield.res"))
 			theme.window_glow = Color(0.40, 0.14, 0.18)
-			theme.guard = preload("res://art/keep_armor.res")
+			theme.guard = load("res://art/keep_armor.res")
+			theme._stand(load("res://art/weapon_rack.res"))
+			theme._stand(load("res://art/war_drum.res"))
+			theme.throne = load("res://art/throne.res")
 			theme._lay_rug()
 			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.78, 0.88)
@@ -173,6 +207,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.name = "stone"
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/rubble.res")]
+			theme._stand(load("res://art/stone_hound.res"))
+			theme._stand(load("res://art/fountain.res"), load("res://art/fountain_loop.res"))
+			theme.pairs = 1
 			theme.water = Water.CLEAR
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
@@ -187,9 +224,16 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	wicks = points
 
 
-func _hang(piece: Texture2D, loop: SpriteSheet) -> void:
+func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	hangings.append(piece)
-	loops[piece] = loop
+	if loop:
+		loops[piece] = loop
+
+
+func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:
+	furniture.append(piece)
+	if loop:
+		loops[piece] = loop
 
 
 func _lay_rug() -> void:

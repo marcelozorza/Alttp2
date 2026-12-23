@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import blocks, fx, palette, plates, sdf
+from .. import blocks, frozen, fx, palette, plates, sdf, track
 from ..models import doors
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -137,7 +137,8 @@ def items():
         dial,
         message,
         rail,
-        Still("ice_floor", plates.ice_floor),
+        Still("ice_floor", frozen.ice_floor),
+        Still("mine_track", track.track_sheet),
         Still("exit_door", plates.exit_door),
         Still("exit_beam", plates.exit_beam),
     ]

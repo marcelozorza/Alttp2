@@ -10,7 +10,7 @@ import math
 
 import numpy as np
 
-from . import palette
+from . import palette, track
 from .ground import T, bevel, fbm, per_label, quantize, relief
 
 ROUND, WIDE = (4 * T, 4 * T), (4 * T, 6 * T)
@@ -281,32 +281,53 @@ def sun_mosaic(spec):
     return c.image
 
 
-def pick_seal(spec):
-    """Laje redonda dos mineiros: duas picaretas cruzadas, em cobre gasto."""
+def turntable(spec):
+    """Plataforma de virar o carrinho: um tablado redondo no chão, com os trilhos
+    em cruz, a roda de ferro em volta e as picaretas dos mineiros no pino."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
-    outer = (c.r >= 66) & (c.r < 86)
-    labels = np.where(outer, 10 + c.wedges(14, 0.3), np.where(c.r < 63, 1, 0))
+    ring = (c.r >= 67) & (c.r < 88)
+    deck = c.r < 63
+    labels = np.where(ring, 100 + c.wedges(16, 0.5), np.where(deck, 1 + ((c.y + 96) // 9).astype(int), 0))
     height, distance = bevel(labels, 2.4)
     grain = c.noise(9, seed)
-    value = np.where(outer, 0.50, 0.40) + per_label(labels, seed, -0.05, 0.05)
+    value = 0.48 + per_label(labels, seed, -0.07, 0.07)
     value += relief(height * 1.8 + grain * 2.0, 0.14) + (grain - 0.5) * 0.18 - 0.16 * (distance < 1)
-    c.fill(c.r < 86, quantize(value, "mine_wall"), "mine_wall")
-    c.fill((c.r >= 63) & (c.r < 66) | (c.r >= 86) & (c.r < 88), 0, "mine_wall")
+    c.fill(c.r < 90, 0, "mine_wall")
+    c.fill(ring, quantize(value, "mine_wall"), "mine_wall")
+    # Tábuas, com o veio deitado e uma emenda em cada.
+    veins = np.sin(c.y * 2.2 + c.noise(26, seed + 1) * 16 + labels * 1.3) > 0.62
+    seam = np.abs(c.x - (per_label(labels, seed + 2, -44, 44)).round()) < 0.6
+    board = np.where(per_label(labels, seed + 3) < 0.45, 2, 3) - veins + (np.roll(labels, 1, 0) != labels)
+    board[(np.roll(labels, -1, 0) != labels) | seam] = 1
+    c.fill(deck, np.maximum(board, 1), "brown")
+    # O aro por onde a plataforma corre, com um pino a cada oitavo de volta.
+    rim = (c.r >= 60) & (c.r < 66)
+    c.fill(rim, track.tone(rim, 2), "iron")
+    bolts = rim & (np.abs((c.a / math.tau * 8 + 0.5) % 1 - 0.5) * math.tau / 8 * 63 < 2) & (np.abs(c.r - 63) < 2)
+    c.fill(bolts, track.tone(bolts, 4), "iron")
+    for across in (c.x, c.y):
+        track.rails(c.image, across, c.r < 60)
+    _picks(c)
+    return c.image
+
+
+def _picks(c):
+    """Duas picaretas cruzadas em cobre, numa chapa de ferro."""
+    plate = c.r < 24
+    c.fill(c.r < 26, 0, "mine_wall")
+    c.fill(plate, track.tone(plate, 2), "iron")
+    c.fill(c.r < 21, 1, "iron")
     shafts, heads = np.zeros(c.shape, bool), np.zeros(c.shape, bool)
     for side in (-1, 1):
         # v anda pelo cabo, do pé para a ponta. A cabeça cruza o cabo no alto.
         v = (c.x * side - c.y) / math.sqrt(2)
         u = (c.x * side + c.y) / math.sqrt(2)
-        shafts |= (np.abs(u) < 3.0) & (v > -50) & (v < 44)
-        bow = v - 40 + (u / 19) ** 2 * 9
-        heads |= (np.abs(u) < 19) & (np.abs(bow) < 5.6 * (1 - np.abs(u) / 21) + 0.8)
-    both = shafts | heads
-    c.fill(np.roll(both, (2, 1), (0, 1)) & (c.r < 63), 0, "mine_wall")
-    lit = lambda mask: mask & ~np.roll(mask, (1, 1), (0, 1))
-    c.fill(shafts, np.where(lit(shafts), 4, 3), "brown")
-    c.fill(heads, np.where(lit(heads), 3, np.where(grain > 0.5, 2, 1)), "orange")
-    c.fill(both & (grain > np.quantile(grain, 0.93)), 2, "mine_wall")
-    return c.image
+        shafts |= (np.abs(u) < 1.5) & (v > -18) & (v < 15)
+        bow = v - 13.5 + (u / 7) ** 2 * 3.4
+        heads |= (np.abs(u) < 7.4) & (np.abs(bow) < 2.0 - np.abs(u) / 14)
+    c.fill(track.shift(shafts | heads, 1, 1) & (c.r < 21), 0, "iron")
+    c.fill(shafts, track.tone(shafts, 4), "brown")
+    c.fill(heads, track.tone(heads, 3), "orange")
 
 
 EMBLEMS = {
@@ -317,7 +338,7 @@ EMBLEMS = {
     "kennel": braided_rug,
     "windmill": wind_rose,
     "sky": sun_mosaic,
-    "mine": pick_seal,
+    "mine": turntable,
     "keep": lambda spec: rug("red", crown, spec["seed"] + 300, 0),
 }
 

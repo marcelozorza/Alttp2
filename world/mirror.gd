@@ -65,20 +65,28 @@ class Walls:
 			_stamp(TileAtlas.PIER, corner)
 		for prop: Array in decor.strewn + decor.hangings:
 			_hang(prop[0], prop[1])
+		for piece: Array in decor.furniture:
+			var size := (piece[0] as Texture2D).get_size()
+			_flip(piece[0], Rect2(Vector2.ZERO, size), piece[1], RoomDecor.foot_of(piece).y)
 		for corner: Vector2 in decor.torches:
 			_hang(decor.look.sconce, corner)
 
 	func _stamp(from: Vector2i, corner: Vector2) -> void:
-		_flip(decor.look.atlas, TileAtlas.region(from), corner)
+		var piece := TileAtlas.region(from)
+		_flip(decor.look.atlas, piece, corner, _foot(piece.size, corner))
 
 	func _hang(texture: Texture2D, corner: Vector2) -> void:
-		_flip(texture, Rect2(Vector2.ZERO, texture.get_size()), corner)
+		var size := texture.get_size()
+		_flip(texture, Rect2(Vector2.ZERO, size), corner, _foot(size, corner))
+
+	## O pé do que está na parede é o dela. O do resto é a base do desenho.
+	func _foot(size: Vector2, corner: Vector2) -> float:
+		if view.map.is_wall(ChapterMap.cell_of(corner + size / 2.0)):
+			return Mirror.foot_of_wall(corner.y + size.y / 2.0)
+		return corner.y + size.y
 
 	## O pé, que é a linha do reflexo, fica no zero de quem desenha.
-	func _flip(texture: Texture2D, piece: Rect2, corner: Vector2) -> void:
-		var foot := corner.y + piece.size.y
-		if view.map.is_wall(ChapterMap.cell_of(corner + piece.size / 2.0)):
-			foot = Mirror.foot_of_wall(corner.y + piece.size.y / 2.0)
+	func _flip(texture: Texture2D, piece: Rect2, corner: Vector2, foot: float) -> void:
 		draw_set_transform(Vector2(corner.x, foot), 0.0, Vector2(1.0, -1.0))
 		var place := Rect2(Vector2(0.0, corner.y - foot), piece.size)
 		draw_texture_rect_region(texture, place, piece, STILL)
