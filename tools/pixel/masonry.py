@@ -100,9 +100,8 @@ def front(spec, value):
 # ------------------------------------------------------- o topo e as quinas
 
 
-def cap_texture(ramp, seed, style, deep=False):
-    """O topo das paredes: escuro, para o olho ficar na sala. O miolo de uma
-    parede grossa é ainda mais escuro, até sumir no breu."""
+def cap_texture(ramp, seed, style):
+    """O topo das paredes: escuro, para o olho ficar na sala."""
     grain = fbm(S4, 8, seed, 3)
     if style == "rock":
         labels, gap = voronoi(S4, 64, seed + 2)
@@ -113,12 +112,24 @@ def cap_texture(ramp, seed, style, deep=False):
     else:
         labels = slabs(S4, seed + 2, 24, 0.6, 1.2)
         line = edge_distance(labels, 2) < 1
-    if deep:
-        out = paint(np.zeros(S4, int), ramp)
-        out[line, :3] = palette.rgb(palette.INK)
-        return out
     value = 0.23 + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
     return paint(quantize(value, ramp, 0, 2), ramp)
+
+
+def gloom_pieces(color):
+    """O breu que toma aos poucos o topo de uma parede grossa. São 16 peças,
+    cada uma no encontro de quatro casas, e o número dela soma as que já são
+    miolo: 1 a do alto à esquerda, 2 a do alto à direita, 4 e 8 as de baixo."""
+    at = (np.arange(T) + 0.5) / T
+    x, y = np.meshgrid(at, at)
+    out = np.zeros((*S4, 4), np.uint8)
+    out[..., :3] = color
+    for number in range(16):
+        a, b, c, d = (number >> bit & 1 for bit in range(4))
+        depth = (a * (1 - x) + b * x) * (1 - y) + (c * (1 - x) + d * x) * y
+        j, i = divmod(number, 4)
+        out[j * T : (j + 1) * T, i * T : (i + 1) * T, 3] = np.round(np.round(depth * 8) / 8 * 255)
+    return out
 
 
 def edge_pieces(ramp):

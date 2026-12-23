@@ -26,7 +26,7 @@ from .ground import (
     slabs,
     voronoi,
 )
-from .masonry import CAP, cap_texture, edge_pieces, finish_face, front, hole_pieces, masonry, niche
+from .masonry import CAP, cap_texture, edge_pieces, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
 
 COLUMNS, ROWS = 24, 36
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
@@ -571,11 +571,11 @@ def ledges(floor, wall, face, seed):
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
-    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37),
+    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48)),
+    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32)),
 }
@@ -635,11 +635,7 @@ def atlas(name):
         for i, image in enumerate(_wall_details(name, spec, variant)):
             put(image, variant * 4 + i, 6)
     edge = edge_pieces(wall)
-    dark = np.zeros((T, T, 4), np.uint8)
-    dark[..., :3] = palette.rgb(palette.INK)
-    dark[..., 3] = 255
-    put(dark, 4, 5)
-    put(cap_texture(wall, seed + 30, spec["cap"], deep=True), 8, 4)
+    put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0]), 12, 4)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)

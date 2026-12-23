@@ -28,6 +28,8 @@ const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
+## Força do breu a uma casa da beirada da parede e a duas.
+const GLOOM_FORCE := [0.55, 1.0]
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -60,6 +62,8 @@ var _waiting: Array[Array] = []
 ## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
 
+## A quantas casas do chão fica cada parede (_depth).
+var _depths := {}
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
@@ -348,14 +352,9 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 		if RoomDecor.chance(cell, 3) < look.wall_detail_chance:
 			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
 			TileAtlas.stamp(canvas, atlas, detail, cell)
-	elif _touches_floor(cell):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
 	else:
-		var deep := TileAtlas.SOLID
-		if _touches_floor(cell, 2):
-			deep = TileAtlas.pattern(TileAtlas.DEEP_CAP, cell)
-		TileAtlas.stamp(canvas, atlas, deep, cell)
-		return
+		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
+		_paint_gloom(canvas, atlas, cell)
 	var north := map.is_inside(cell + Vector2i.UP)
 	var east := map.is_inside(cell + Vector2i.RIGHT)
 	var west := map.is_inside(cell + Vector2i.LEFT)
@@ -386,7 +385,34 @@ func face_at(cell: Vector2i) -> Vector2i:
 	return TileAtlas.FACES[variant] + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 
 
-func _touches_floor(cell: Vector2i, reach := 1) -> bool:
+## O breu no miolo de uma parede grossa, que se fecha aos poucos, de um lado ao
+## outro das casas. Cada quarto da casa olha as quatro casas da quina dele, e
+## fora do mapa vale a própria casa.
+func _paint_gloom(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+	var depths: Array[int] = []
+	for around: Vector2i in ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3))):
+		depths.append(_depth(cell if map.tile(around) == " " else around))
+	for level: int in range(1, depths.max()):
+		var tint := Color(Color.WHITE, GLOOM_FORCE[level - 1])
+		for side: Vector2i in DIAGONALS:
+			var first := side.maxi(0)
+			var piece := 0
+			for i: int in 4:
+				if depths[(first.y + i / 2) * 3 + first.x + i % 2] > level:
+					piece |= 1 << i
+			if piece:
+				var from := TileAtlas.GLOOM + Vector2i(piece % 4, piece / 4)
+				TileAtlas.stamp_quarter(canvas, atlas, from, cell, side, -side, tint)
+
+
+## A quantas casas do chão fica uma parede, até 3.
+func _depth(cell: Vector2i) -> int:
+	if not _depths.has(cell):
+		_depths[cell] = 1 if _touches_floor(cell, 1) else 2 if _touches_floor(cell, 2) else 3
+	return _depths[cell]
+
+
+func _touches_floor(cell: Vector2i, reach: int) -> bool:
 	for y: int in range(-reach, reach + 1):
 		for x: int in range(-reach, reach + 1):
 			if map.is_inside(cell + Vector2i(x, y)):
