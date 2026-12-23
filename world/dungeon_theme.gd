@@ -6,6 +6,9 @@ extends RefCounted
 ## 5 moinho, 6 torre no céu, 7 mina e 8 castelo final. Os enfeites são só
 ## desenho, nenhum tem colisão.
 
+## A água das poças, na ordem da folha delas (tools/pixel/water.py).
+enum Water { NONE = -1, CLEAR, MOSSY }
+
 const TORCH := preload("res://art/torch.res")
 const TORCH_FLAME := preload("res://art/flame.res")
 const BLUE_FLAME := preload("res://art/flame_blue.res")
@@ -75,8 +78,8 @@ var emblem := Vector2i(4, 4)
 var rug := false
 ## Quanto o piso polido reflete quem anda nele, de 0 a 1.
 var shine := 0.0
-## Se o teto pinga e deixa poças no chão.
-var leaks := false
+## A água que pinga do teto e fica em poças no chão.
+var water := Water.NONE
 ## Cor do ambiente longe das tochas. Multiplica o que está na tela.
 var ambient := Color(0.70, 0.71, 0.86)
 var torch_light := FIRE_LIGHT
@@ -119,7 +122,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
-			theme.leaks = true
+			theme.water = Water.MOSSY
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
 			theme.ambient = Color(0.78, 0.84, 0.80)
@@ -153,7 +156,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
 			theme.hangings = [preload("res://art/mine_beam.res")]
 			theme.floor_props = [ORE, preload("res://art/mine_cart.res"), ORE]
-			theme.leaks = true
+			theme.water = Water.CLEAR
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
@@ -170,7 +173,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.name = "stone"
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/rubble.res")]
-			theme.leaks = true
+			theme.water = Water.CLEAR
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	theme.rubble = load("res://art/rubble_%s.res" % theme.name)

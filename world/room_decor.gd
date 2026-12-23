@@ -35,9 +35,11 @@ const LITTER_GAP := 4.0
 const PATH_COLUMNS := Vector2i(8, 11)
 const PATH_ROWS := Vector2i(3, 6)
 ## As poças na folha delas, em casas: as grandes e as pequenas, na ordem de
-## tools/pixel/water.py. E a distância mínima entre duas na sala.
+## tools/pixel/water.py. Cada água do tema tem as suas linhas da folha. E a
+## distância mínima entre duas na sala.
 const WIDE_POOLS: Array[Rect2i] = [Rect2i(0, 0, 3, 2), Rect2i(3, 0, 3, 2)]
 const SMALL_POOLS: Array[Rect2i] = [Rect2i(6, 0, 2, 1), Rect2i(6, 1, 2, 1)]
+const POOL_ROWS := 2
 const POOL_GAP := 5.0
 ## Quanto a goteira cai ao lado do meio da poça, em fração da largura dela,
 ## para não passar na frente da tocha.
@@ -75,7 +77,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	for wall: Rect2i in walls:
 		_dress(wall)
 	_post_guards()
-	if look.leaks:
+	if look.water != DungeonTheme.Water.NONE:
 		_flood()
 	_strew()
 
@@ -309,6 +311,7 @@ func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
 		if place.intersects(emblem) or not _is_open(place):
 			continue
 		if puddles.all(func(other: Array) -> bool: return corner.distance_to(other[1]) >= POOL_GAP):
+			pool.position.y += look.water * POOL_ROWS
 			puddles.append([pool, corner])
 			return
 
