@@ -49,6 +49,8 @@ var life := 1.0:
 var _clip := &""
 var _index := 0
 var _flipped := false
+## A altura do chão a partir deste nó, na sequência de agora.
+var _foot := 0.0
 var _drawn_life := 1.0
 ## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
 var _head := 0.0
@@ -77,7 +79,8 @@ func play(clip: StringName, look: Vector2, elapsed: int) -> void:
 		elapsed = 0
 	if name != _clip:
 		_clip = name
-		Mirror.reflect(_body, self, sheet.footing(_resting_clip(look)))
+		_foot = sheet.footing(_grounded_clip(look))
+		Footing.plant(_body, self, _foot)
 	_index = sheet.frame(name, elapsed)
 	_flipped = look.x < 0.0 and name.ends_with("_side")
 	_show_frame()
@@ -126,9 +129,17 @@ func fall() -> void:
 	PitFall.drop(get_parent(), sheet, _index, _flipped, position)
 
 
-## Copia o quadro de agora num canto de outro nó, para o desenho da derrota.
-func copy_to(sprite: Sprite2D) -> void:
+## Copia o quadro de agora num sprite, para o desenho da derrota. ground é o nó que
+## fica no lugar deste, no chão.
+func copy_to(sprite: Sprite2D, ground: Node2D) -> void:
 	sheet.apply(sprite, _index, _flipped)
+	Footing.plant(sprite, ground, _foot)
+
+
+## A sequência que diz onde fica o chão. Vale a de andar, porque no golpe o corpo
+## pode sair dele, menos no preparo, em que ele se recolhe com os pés no chão.
+func _grounded_clip(look: Vector2) -> StringName:
+	return _clip if lift == 0.0 and _clip.contains("windup") else _resting_clip(look)
 
 
 func _resting_clip(look: Vector2) -> StringName:

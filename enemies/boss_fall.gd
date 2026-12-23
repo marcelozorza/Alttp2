@@ -39,7 +39,7 @@ static func spawn(art: CreatureArt) -> void:
 	fall._rect = art.bounds()
 	fall._rect.position.y -= art.lift
 	fall._shadow = art.shadow_span()
-	art.copy_to(fall._body)
+	art.copy_to(fall._body, fall)
 	art.get_parent().get_parent().add_child(fall)
 	fall.global_position = art.global_position
 

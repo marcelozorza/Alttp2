@@ -31,7 +31,7 @@ static func spawn(art: CreatureArt) -> void:
 	var puff := DeathPuff.new()
 	puff._area = art.painted_area()
 	puff._body.position = Vector2(0.0, -art.lift)
-	art.copy_to(puff._body)
+	art.copy_to(puff._body, puff)
 	FloorEffects.of(art.get_parent()).add_child(puff)
 	puff.global_position = art.global_position
 

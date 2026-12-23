@@ -58,7 +58,7 @@ var _last_step := 0
 
 
 func _ready() -> void:
-	Mirror.reflect(_body, _player, SOLE)
+	Footing.plant(_body, _player, SOLE)
 
 
 func refresh() -> void:

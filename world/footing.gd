@@ -1,0 +1,119 @@
+class_name Footing
+extends RefCounted
+## O pé de quem está de pé no chão. O reflexo (world/mirror.gd) e a sombra das luzes
+## (world/lighting/cast_shadows.gd) desenham de novo, a partir dele, o quadro em que
+## cada um está.
+##
+## Quem tem um Sprite2D se inscreve com plant ou, se ele não sai do chão, põe o
+## sprite no grupo já na cena. Quem se desenha a si mesmo usa paint ou stand no
+## lugar de SpriteSheet.draw.
+
+const GROUP := &"standing"
+## Onde cada nó guarda o pé dele.
+const SLOT := &"footing"
+## De quantos em quantos ticks quem desenha procura quem está perto da tela.
+const LOOK_TICKS := 4
+
+## De quem é, o nó dele que nunca sai do chão e a altura do pé a partir desse nó.
+var body: Node2D
+var ground: Node2D
+var foot := 0.0
+## Verdadeiro para quem anda, e não para o que é jogado ou fica parado.
+var walks := false
+
+## De quem se desenha a si mesmo: a folha, o quadro, o lugar e se está virado.
+var _sheet: SpriteSheet
+var _index := 0
+var _at := Vector2.ZERO
+var _flipped := false
+
+
+## Inscreve o sprite de quem anda. ground é o nó dele que nunca sai do chão, e foot,
+## a altura do pé a partir desse nó.
+static func plant(sprite: Sprite2D, on: Node2D, height := 0.0) -> void:
+	var one := _of(sprite)
+	one.ground = on
+	one.foot = height
+	one.walks = true
+
+
+## Desenha um quadro no _draw de node, como SpriteSheet.draw, e o inscreve. height é
+## a altura do chão a partir da origem.
+static func paint(
+	node: Node2D,
+	sheet: SpriteSheet,
+	index: int,
+	at := Vector2.ZERO,
+	flipped := false,
+	height := 0.0
+) -> void:
+	sheet.draw(node, index, at, flipped)
+	var one := _of(node)
+	one.ground = node
+	one.foot = height
+	one._sheet = sheet
+	one._index = index
+	one._at = at
+	one._flipped = flipped
+
+
+## O mesmo para um objeto pousado no chão, com a origem na base, e a sombra
+## embaixo dele, de shadow pixels de largura.
+static func stand(
+	node: Node2D,
+	sheet: SpriteSheet,
+	index: int,
+	shadow: float,
+	at := Vector2.ZERO,
+	flipped := false
+) -> void:
+	GroundShadow.draw(node, Vector2(0.0, -2.0), shadow)
+	paint(node, sheet, index, at, flipped)
+
+
+## Quem está a menos de reach pixels do que canvas mostra na tela.
+static func near(canvas: CanvasItem, reach: float) -> Array[Footing]:
+	var view := Stage.view_of(canvas).grow(reach)
+	var found: Array[Footing] = []
+	for node: Node2D in canvas.get_tree().get_nodes_in_group(GROUP):
+		if view.has_point(node.global_position):
+			found.append(_of(node))
+	return found
+
+
+static func _of(node: Node2D) -> Footing:
+	if node.has_meta(SLOT):
+		return node.get_meta(SLOT)
+	var made := Footing.new()
+	made.body = node
+	made.ground = node.get_parent()
+	node.set_meta(SLOT, made)
+	node.add_to_group(GROUP)
+	return made
+
+
+## Falso para quem saiu de cena ou se escondeu desde a última procura.
+func is_shown() -> bool:
+	return is_instance_valid(body) and body.is_visible_in_tree()
+
+
+## O ponto do chão em que ele pisa.
+func place() -> Vector2:
+	return ground.global_position + Vector2(0.0, foot)
+
+
+## Desenha em canvas o quadro em que ele está, com a origem em at.
+func trace(canvas: CanvasItem, at: Vector2, tint := Color.WHITE) -> void:
+	if _sheet:
+		_sheet.draw(canvas, _index, at + _at, _flipped, tint)
+		return
+	var sprite := body as Sprite2D
+	if not sprite.texture:
+		return
+	var source := sprite.region_rect
+	if not sprite.region_enabled:
+		source.size = sprite.texture.get_size()
+	var target := Rect2(at + sprite.offset, source.size)
+	if sprite.flip_h:
+		target.size.x = -target.size.x
+	canvas.draw_texture_rect_region(sprite.texture, target, source, tint)

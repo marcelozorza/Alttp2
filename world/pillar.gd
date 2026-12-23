@@ -20,7 +20,7 @@ func _init(cell: Vector2i, look: Texture2D) -> void:
 	position = ChapterMap.center_of(cell)
 	offset = place.position - position
 	_cover = Rect2(place.position, Vector2(place.size.x, place.size.y - TileAtlas.TILE / 2.0))
-	Mirror.reflect(self, self, TileAtlas.TILE / 2.0)
+	Footing.plant(self, self, TileAtlas.TILE / 2.0)
 
 
 ## Abre caminho para quem está atrás dela.

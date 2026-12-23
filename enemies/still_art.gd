@@ -30,6 +30,7 @@ static func leave(art: CreatureArt) -> void:
 	still._clip = art._clip
 	still._index = art._index
 	still._flipped = art._flipped
+	Footing.plant(still._body, still, art._foot)
 	still._drawn_life = art._drawn_life
 	still._head = art._head
 	still._show_frame()

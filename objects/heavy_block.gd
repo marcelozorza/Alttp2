@@ -186,10 +186,10 @@ func _draw() -> void:
 		var sink := (
 			1.0 if Clock.tick - _thud_tick <= THUD_TICKS and posmod(Clock.tick, 4) < 2 else 0.0
 		)
-		Mirror.stand(self, SHEET, SHEET.frame(&"still", 0), SHADOW_WIDTH, Vector2(0.0, sink))
+		Footing.stand(self, SHEET, SHEET.frame(&"still", 0), SHADOW_WIDTH, Vector2(0.0, sink))
 		return
 	var clip := &"side"
 	if _tumble_direction.y != 0.0:
 		clip = &"down" if _tumble_direction.y > 0.0 else &"up"
 	var index := SHEET.frame(clip, floori(_progress() * SHEET.duration(clip)))
-	Mirror.stand(self, SHEET, index, SHADOW_WIDTH, Vector2.ZERO, _tumble_direction.x < 0.0)
+	Footing.stand(self, SHEET, index, SHADOW_WIDTH, Vector2.ZERO, _tumble_direction.x < 0.0)

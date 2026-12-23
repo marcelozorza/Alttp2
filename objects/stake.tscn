@@ -9,7 +9,7 @@ size = Vector2(20, 16)
 [node name="Stake" type="StaticBody2D"]
 script = ExtResource("1_script")
 
-[node name="Art" type="Sprite2D" parent="." groups=["mirrored"]]
+[node name="Art" type="Sprite2D" parent="." groups=["standing"]]
 texture = ExtResource("2_art")
 centered = false
 offset = Vector2(-10, -30)

@@ -103,4 +103,4 @@ func _draw() -> void:
 	GroundShadow.draw(self, ArtTexture.pixel(ground), 34.0)
 	var at := ground - Vector2(0.0, _height(age) - bob)
 	var index := SHEET.frame(&"turn", Clock.tick)
-	Mirror.paint(self, SHEET, index, ArtTexture.pixel(at), false, ground.y)
+	Footing.paint(self, SHEET, index, ArtTexture.pixel(at), false, ground.y)

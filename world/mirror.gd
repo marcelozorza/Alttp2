@@ -4,27 +4,19 @@ extends Node2D
 ## mesmo quadro de cabeça para baixo, a partir do pé, só onde o chão brilha. É
 ## só desenho.
 ##
-## Quem tem um Sprite2D se inscreve com reflect ou, se ele não sai do chão, põe
-## o sprite no grupo já na cena. Quem se desenha a si mesmo usa paint ou stand
-## no lugar de SpriteSheet.draw. Um nó só, logo acima do chão, desenha todos os
-## que estão perto da tela, e as paredes de cada sala ficam num nó à parte, que
-## não se redesenha. O shader (world/mirror.gdshader) apaga o que cai fora do
-## brilho e enfraquece o que fica longe do pé.
+## Um nó só, logo acima do chão, desenha todos os que estão perto da tela
+## (world/footing.gd), e as paredes de cada sala ficam num nó à parte, que não se
+## redesenha. O shader (world/mirror.gdshader) apaga o que cai fora do brilho e
+## enfraquece o que fica longe do pé.
 
 const LOOK := preload("res://world/mirror.gdshader")
-const GROUP := &"mirrored"
-## Onde cada um guarda o nó que fica no chão, a altura do pé a partir dele e,
-## se ele se desenha a si mesmo, a folha, o quadro, o lugar e se está virado.
-const FOOTING := &"footing"
 ## Quanto o gelo liso e a poça refletem. O do piso polido vem do tema.
 const ICE_SHINE := 0.5
 const POOL_SHINE := 0.55
 ## Cor que diz ao shader que a peça é da parede, que some mais depressa.
 const STILL := Color(1.0, 0.0, 1.0)
-## Até onde, além da tela, alguém ainda pode aparecer refletido nela, e de
-## quantos em quantos ticks o espelho procura quem está por ali.
+## Até onde, além da tela, alguém ainda pode aparecer refletido nela.
 const REACH := 96.0
-const LOOK_TICKS := 4
 ## As casas em volta da do pé, para os lados e para baixo, aonde chega o reflexo
 ## do maior chefe.
 const SPILL := Rect2i(-3, 0, 7, 5)
@@ -39,7 +31,7 @@ var drop := 0.0
 
 var _look := ShaderMaterial.new()
 ## Quem está perto da tela. Algum pode ter saído de cena desde a última procura.
-var _near: Array[Node2D] = []
+var _near: Array[Footing] = []
 ## Casas do pé em que o reflexo de alguém cai em parte num piso que brilha. Sem
 ## nenhuma, o lugar inteiro brilha.
 var _bright := {}
@@ -95,37 +87,6 @@ class Walls:
 ## O pé da parede que passa por esta altura.
 static func foot_of_wall(y: float) -> float:
 	return (floorf(y / TileAtlas.TILE) + 1.0) * TileAtlas.TILE
-
-
-## Põe um desenho entre os que se refletem. ground é o nó dele que nunca sai
-## do chão, e foot, a altura do pé a partir desse nó.
-static func reflect(body: Sprite2D, ground: Node2D, foot := 0.0) -> void:
-	body.set_meta(FOOTING, [ground, foot])
-	body.add_to_group(GROUP)
-
-
-## Desenha um quadro no _draw de body, como SpriteSheet.draw, e o reflexo dele
-## onde o piso brilha. foot é a altura do chão a partir da origem.
-static func paint(
-	body: Node2D, sheet: SpriteSheet, index: int, at := Vector2.ZERO, flipped := false, foot := 0.0
-) -> void:
-	sheet.draw(body, index, at, flipped)
-	body.set_meta(FOOTING, [body, foot, sheet, index, at, flipped])
-	body.add_to_group(GROUP)
-
-
-## O mesmo para um objeto pousado no chão, com a origem na base, e a sombra
-## embaixo dele, de shadow pixels de largura.
-static func stand(
-	body: Node2D,
-	sheet: SpriteSheet,
-	index: int,
-	shadow: float,
-	at := Vector2.ZERO,
-	flipped := false
-) -> void:
-	GroundShadow.draw(body, Vector2(0.0, -2.0), shadow)
-	paint(body, sheet, index, at, flipped)
 
 
 func _init() -> void:
@@ -223,74 +184,49 @@ func _shine_on(ground: Texture2D, area: Vector2) -> void:
 
 func _physics_process(_delta: float) -> void:
 	_look.set_shader_parameter(&"ticks", float(Clock.tick))
-	if Clock.tick % LOOK_TICKS == 0:
-		_look_around()
+	if Clock.tick % Footing.LOOK_TICKS == 0:
+		_near = Footing.near(self, REACH)
 	if _wet:
 		_open_rings()
 	queue_redraw()
-
-
-func _look_around() -> void:
-	var view := Stage.view_of(self).grow(REACH)
-	_near.clear()
-	for body: Node2D in get_tree().get_nodes_in_group(GROUP):
-		if view.has_point(body.global_position):
-			_near.append(body)
 
 
 func _open_rings() -> void:
 	var lasts := MapView.LEAK.duration(&"tread")
 	while _rings and Clock.tick - int(_rings[0][1]) >= lasts:
 		_rings.pop_front()
-	for body: Variant in _near:
-		var footing: Array = body.get_meta(FOOTING, []) if is_instance_valid(body) else []
-		# Só quem tem pés, e não o que é jogado ou fica parado.
-		if footing.size() != 2:
+	for one: Footing in _near:
+		if not one.walks or not one.is_shown():
 			continue
-		var ground: Vector2 = (footing[0] as Node2D).global_position
-		var at := ground + Vector2(0.0, footing[1])
-		if not _wet.has(ChapterMap.cell_of(at)) or ground.y - body.global_position.y > ON_FOOT:
+		var at := one.place()
+		var lift := one.ground.global_position.y - one.body.global_position.y
+		if not _wet.has(ChapterMap.cell_of(at)) or lift > ON_FOOT:
 			continue
-		if at.distance_to(_treads.get(body.get_instance_id(), Vector2.INF)) >= STRIDE:
-			_treads[body.get_instance_id()] = at
+		if at.distance_to(_treads.get(one.body.get_instance_id(), Vector2.INF)) >= STRIDE:
+			_treads[one.body.get_instance_id()] = at
 			_rings.append([ArtTexture.pixel(at), Clock.tick])
 
 
 func _draw() -> void:
-	for body: Variant in _near:
-		if is_instance_valid(body) and body.is_visible_in_tree():
-			_paint(body)
+	for one: Footing in _near:
+		if one.is_shown():
+			_paint(one)
 	for ring: Array in _rings:
 		draw_set_transform(ring[0])
 		var index := MapView.LEAK.frame(&"tread", Clock.tick - int(ring[1]))
 		MapView.LEAK.draw(self, index)
 
 
-func _paint(body: Node2D) -> void:
-	var footing: Array = body.get_meta(FOOTING, [body.get_parent(), 0.0])
-	var foot: float = footing[1]
-	var ground := (footing[0] as Node2D).global_position + Vector2(0.0, foot)
+func _paint(one: Footing) -> void:
+	var ground := one.place()
 	if _bright and not _bright.has(ChapterMap.cell_of(ground)):
 		return
 	var line := ground.y + drop
 	var flip := Transform2D(Vector2.RIGHT, Vector2.UP, Vector2(0.0, 2.0 * line))
 	# O pé fica no zero de quem desenha, e o shader mede a altura a partir dele.
-	var place := (flip * body.global_transform).translated_local(Vector2(0.0, foot))
+	var place := (flip * one.body.global_transform).translated_local(Vector2(0.0, one.foot))
 	place.origin = ArtTexture.pixel(place.origin)
 	draw_set_transform_matrix(place)
-	var sprite := body as Sprite2D
-	if not sprite:
-		var at: Vector2 = footing[4] - Vector2(0.0, foot)
-		(footing[2] as SpriteSheet).draw(self, footing[3], at, footing[5])
-		return
-	if not sprite.texture:
-		return
-	var source := sprite.region_rect
-	if not sprite.region_enabled:
-		source.size = sprite.texture.get_size()
-	var target := Rect2(sprite.offset - Vector2(0.0, foot), source.size)
-	if sprite.flip_h:
-		target.size.x = -target.size.x
 	# No ar, o reflexo já começa mais fraco.
 	var lift := maxf(place.origin.y - line, 0.0)
-	draw_texture_rect_region(sprite.texture, target, source, Color(1.0, 1.0, 1.0, exp(-lift / FAR)))
+	one.trace(self, Vector2(0.0, -one.foot), Color(Color.WHITE, exp(-lift / FAR)))

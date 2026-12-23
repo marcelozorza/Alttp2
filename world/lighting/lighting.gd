@@ -33,6 +33,9 @@ const HEADROOM := 2.0
 const PLAYER_REACH := 120.0
 ## Cor da luz de tudo que queima.
 const FIRE := Color("#ff942a")
+## De uma luz fixa, que quase sempre está na parede, ao chão embaixo dela, em pixels
+## do mundo.
+const WALL_DROP := 24.0
 
 ## Iluminação da cena em curso, ou null nas telas sem luz.
 static var current: Lighting
@@ -50,6 +53,10 @@ var ambient := Color.WHITE:
 		ambient = value
 		if not is_inside_tree():
 			_shown = value
+
+## As luzes que chegam à tela neste tick, para as sombras (CastShadows): o ponto do
+## chão embaixo de cada uma, o alcance e a força.
+var lamps := PackedVector4Array()
 
 var _shown := Color.WHITE
 ## As luzes presas a um nó e os clarões, as fixas num ponto do mundo e, destas,
@@ -79,10 +86,18 @@ class Source:
 	var life := -1
 	## De 0 a 1: apaga aos poucos fora da sala em curso.
 	var presence := 1.0
+	## Com que força chega à tela neste tick.
+	var power := 0.0
 
 	## Onde está, no mundo.
 	func place() -> Vector2:
 		return at + node.global_position if node else at
+
+	## O ponto do chão embaixo dela.
+	func foot() -> Vector2:
+		if node:
+			return node.global_position
+		return at if life >= 0 else Vector2(at.x, at.y + WALL_DROP)
 
 	## O clarão que já apagou.
 	func is_over() -> bool:
@@ -197,14 +212,26 @@ func _physics_process(delta: float) -> void:
 	for i: int in range(_loose.size() - 1, -1, -1):
 		if _loose[i].is_over():
 			_loose.remove_at(i)
-	if room.has_area():
-		for sources: Array[Source] in [_near, _loose]:
-			for source: Source in sources:
-				var here := float(room.has_point(source.place()))
-				source.presence = move_toward(source.presence, here, delta / BLEND_TIME)
+	lamps.clear()
+	for sources: Array[Source] in [_loose, _near]:
+		for source: Source in sources:
+			_weigh(source, delta / BLEND_TIME)
 	for child: Node in _map.get_children():
 		(child as CanvasItem).queue_redraw()
 	queue_redraw()
+
+
+## Mede com que força uma luz chega à tela. step é quanto ela acende ou apaga por
+## tick ao trocar de sala.
+func _weigh(source: Source, step: float) -> void:
+	var place := source.place()
+	if room.has_area():
+		source.presence = move_toward(source.presence, float(room.has_point(place)), step)
+	var reaches := _view.grow(source.radius).has_point(place)
+	source.power = source.strength() if reaches else 0.0
+	if source.power > 0.0:
+		var foot := source.foot()
+		lamps.append(Vector4(foot.x, foot.y, source.radius, source.power * source.color.v))
 
 
 ## O mapa de luz esticado sobre a parte do mundo que a câmera vê.
@@ -239,13 +266,10 @@ func _is_near(light: Source) -> bool:
 func _draw_lights() -> void:
 	for sources: Array[Source] in [_near, _loose]:
 		for source: Source in sources:
-			var place := source.place()
-			if not _view.grow(source.radius).has_point(place):
-				continue
-			var strength := source.strength()
-			if strength > 0.0:
-				var area := _on_map(place, source.radius * (0.92 + 0.08 * strength))
-				_canvas.draw_texture_rect(GLOW, area, false, _stored(source.color * strength))
+			if source.power > 0.0:
+				var reach := source.radius * (0.92 + 0.08 * source.power)
+				var area := _on_map(source.place(), reach)
+				_canvas.draw_texture_rect(GLOW, area, false, _stored(source.color * source.power))
 
 
 ## Onde cai no mapa uma luz que alcança reach pixels do mundo.
