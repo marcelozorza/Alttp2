@@ -6,9 +6,10 @@ extends Node2D
 ##
 ## Nenhum grão guarda estado. O lugar dele sai do número dele e do relógio do
 ## jogo, num campo pouco maior que a tela e preso ao mundo: o que sai por um
-## lado volta pelo outro, fora da vista. Numa dungeon cada grão obedece ao tema
-## da casa em que está, então duas salas de temas diferentes não se misturam
-## quando a câmera passa de uma para a outra.
+## lado volta pelo outro, fora da vista. Cada grão obedece ao lugar da casa em
+## que está. Numa dungeon é o tema dela, e duas salas de temas diferentes não se
+## misturam quando a câmera passa de uma para a outra. No mundo é o terreno, e o
+## ar de um entra aos poucos no do vizinho.
 
 const SHEET := preload("res://art/air.res")
 ## Por lugar, os tipos de grão: a sequência, quantos há na tela, de quantos em
@@ -85,15 +86,16 @@ const BEAT_PER_PIXEL := 16.0
 const SPREAD := Vector2(0.7548776662, 0.5698402910)
 ## Ticks entre um desenho e o seguinte.
 const REDRAW := 2
+## Largura da faixa em que o ar de dois terrenos do mundo se mistura, em pixels,
+## e quantas vezes o de um terreno é mais cheio que o de uma sala.
+const BLEND := 72.0
+const DENSER := 3.5
 
-## O lugar, fora das dungeons.
-@export var place := "world"
-
-## O mapa da dungeon, com o tema de cada casa. Fora delas não há.
+## O mapa da dungeon, com o tema de cada casa. No mundo não há.
 var map_view: MapView
 
 var _glow := Node2D.new()
-## O tema do ar de cada casa já consultada, vazio dentro da pedra.
+## O lugar de cada casa já consultada, vazio dentro da pedra.
 var _air := {}
 
 
@@ -116,29 +118,43 @@ func _draw() -> void:
 	_paint(self, false)
 
 
+## O campo segue a tela. No mundo, cada terreno à vista tem também o dele, que
+## fica parado.
 func _paint(canvas: CanvasItem, glowing: bool) -> void:
-	var corner := get_canvas_transform().affine_inverse().origin
-	var field := Rect2(corner, Stage.SCREEN).grow(MARGIN)
-	for name: String in _places(Rect2(corner, Stage.SCREEN)):
-		for index: int in PLACES[name].size():
-			if GLOWING.has(PLACES[name][index][0]) == glowing:
-				_paint_kind(canvas, name, index, field)
+	var shown := Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
+	var field := shown.grow(MARGIN)
+	for name: String in _themes(shown) if map_view else ["world"]:
+		_paint_place(canvas, name, field, 1.0, glowing)
+	if map_view:
+		return
+	for land: Array in WorldLayout.WEATHER:
+		var ground: Rect2 = land[1].grow(BLEND / 2.0)
+		if shown.intersects(ground):
+			var share := DENSER * ground.get_area() / field.get_area()
+			_paint_place(canvas, land[0], ground, share, glowing)
 
 
-## Os lugares à vista: nas dungeons, os temas nos quatro cantos da tela.
-func _places(shown: Rect2) -> Array:
-	if not map_view:
-		return [place]
+## Os temas nos quatro cantos da tela.
+func _themes(shown: Rect2) -> Array:
 	var found := {}
 	for step: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN, Vector2.ONE]:
 		found[map_view.theme_of(ChapterMap.cell_of(shown.position + shown.size * step)).name] = true
 	return found.keys()
 
 
-func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2) -> void:
+## Pinta os grãos de um lugar. share é quantos há, a partir dos de uma tela.
+func _paint_place(
+	canvas: CanvasItem, name: String, field: Rect2, share: float, glowing: bool
+) -> void:
+	for index: int in PLACES[name].size():
+		if GLOWING.has(PLACES[name][index][0]) == glowing:
+			_paint_kind(canvas, name, index, field, share)
+
+
+func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2, share: float) -> void:
 	var kind: Array = PLACES[name][index]
 	var clip: StringName = kind[0]
-	var count: int = kind[1]
+	var count := ceili(kind[1] * share)
 	var life: int = kind[2]
 	var drift: Vector2 = kind[3]
 	var sway: Vector2 = kind[4]
@@ -160,21 +176,32 @@ func _paint_kind(canvas: CanvasItem, name: String, index: int, field: Rect2) -> 
 		var at := field.size * (SPREAD * number).posmod(1.0) + drift * (age * pace)
 		at += Vector2(sin(beat), sin(beat * 1.7 + i)) * sway
 		at = field.position + (at - field.position).posmodv(field.size)
-		if _shows(name, clip, at):
+		# No mundo cada grão vai um pouco além da divisa, ou para antes dela.
+		var lean := Vector2.ZERO
+		if not map_view:
+			lean = ((SPREAD * i).posmod(1.0) - Vector2.ONE / 2.0) * BLEND
+		if _shows(name, clip, at + lean):
 			SHEET.draw(canvas, SHEET.frame(clip, age), ArtTexture.pixel(at))
 
 
 func _shows(name: String, clip: StringName, at: Vector2) -> bool:
-	if not map_view:
-		return true
 	var cell := ChapterMap.cell_of(at)
 	if not _air.has(cell):
-		_air[cell] = _theme_of_air(cell)
+		_air[cell] = _place_of_room(cell) if map_view else _place_of_land(cell)
 	return _air[cell] == name and (not OVER_PIT.has(clip) or map_view.map.is_pit(cell))
 
 
 ## Dentro da pedra não há ar. A face da parede fica atrás dele.
-func _theme_of_air(cell: Vector2i) -> String:
+func _place_of_room(cell: Vector2i) -> String:
 	if map_view.map.is_wall(cell) and not map_view.map.is_face(cell):
 		return ""
 	return map_view.theme_of(cell).name
+
+
+func _place_of_land(cell: Vector2i) -> String:
+	for land: Array in WorldLayout.WEATHER:
+		var area: Rect2 = land[1]
+		var apart := (ChapterMap.center_of(cell) - area.get_center()) / area.size
+		if apart.length() < 0.5:
+			return land[0]
+	return "world"

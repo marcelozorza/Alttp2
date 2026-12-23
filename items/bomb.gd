@@ -86,4 +86,4 @@ func _clip() -> StringName:
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 20.0)
-	SHEET.draw(self, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	Mirror.paint(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))

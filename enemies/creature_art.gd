@@ -73,7 +73,9 @@ func play(clip: StringName, look: Vector2, elapsed: int) -> void:
 	if not sheet.clips.has(name):
 		name = _resting_clip(look)
 		elapsed = 0
-	_clip = name
+	if name != _clip:
+		_clip = name
+		Mirror.reflect(_body, self, sheet.footing(_resting_clip(look)))
 	_index = sheet.frame(name, elapsed)
 	_flipped = look.x < 0.0 and name.ends_with("_side")
 	sheet.apply(_body, _index, _flipped)

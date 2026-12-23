@@ -71,6 +71,9 @@ var decal_chance := 14
 var wall_detail_chance := 9
 ## Casas da peça do centro da sala: redonda ou, nos castelos, um tapete.
 var emblem := Vector2i(4, 4)
+var rug := false
+## Quanto o piso polido reflete quem anda nele, de 0 a 1.
+var shine := 0.0
 ## Cor do ambiente longe das tochas. Multiplica o que está na tela.
 var ambient := Color(0.70, 0.71, 0.86)
 var torch_light := FIRE_LIGHT
@@ -99,7 +102,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme.hangings.append(preload("res://art/banner.res"))
 			theme.window_glow = Color(0.34, 0.20, 0.36)
-			theme.emblem = Vector2i(6, 4)
+			theme._lay_rug()
+			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
@@ -133,6 +137,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 		"sky":
 			theme.hangings = [preload("res://art/pennants.res")]
 			theme.guard = preload("res://art/sky_column.res")
+			theme.shine = 0.26
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
@@ -153,7 +158,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.hangings.append(preload("res://art/keep_shield.res"))
 			theme.window_glow = Color(0.40, 0.14, 0.18)
 			theme.guard = preload("res://art/keep_armor.res")
-			theme.emblem = Vector2i(6, 4)
+			theme._lay_rug()
+			theme.shine = 0.24
 			theme.ambient = Color(0.88, 0.78, 0.88)
 		_:
 			theme.name = "stone"
@@ -170,6 +176,11 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	sconce = fixture
 	flame = sheet
 	wicks = points
+
+
+func _lay_rug() -> void:
+	emblem = Vector2i(6, 4)
+	rug = true
 
 
 func _open_window(window: Texture2D, light: Texture2D) -> void:

@@ -1,6 +1,7 @@
 """Mundo de chegada: o chão, os objetos, as plantas, as fachadas e as pás do
 moinho."""
 
+from .. import water
 from ..models import entrances
 from ..sheet import Ramp, Sheet, Still
 from ..world import meadow, place, scenery
@@ -28,4 +29,6 @@ def items():
     blades = Sheet("mill_blades", (180, 180), (90, 90), pitch=0.1)
     turns = [lambda i=i: entrances.mill_blades(-i * 90 / 12) for i in range(12)]
     sheets.append(blades.clip("spin", turns, ticks=7))
+    drift = Sheet("cascade_mist", water.MIST_SIZE, water.MIST_FOOT, loose=True)
+    sheets.append(drift.clip("rise", [lambda i=i: water.mist(i / 16) for i in range(16)], ticks=4))
     return sheets

@@ -7,7 +7,7 @@ e por isso toda sombra continua dentro da paleta.
 Onde há água, a transparência da imagem leva a profundidade para o shader
 (world/overworld/ground.gdshader), que anima a superfície: 1 a 127 são água
 (um quarto da distância da margem, vezes 4, mais o quanto escurecer), e 140 a
-143, a cachoeira.
+199, a cascata e o poço dela (_waterfall).
 """
 
 import numpy as np
@@ -16,6 +16,7 @@ from scipy import ndimage
 from .. import palette
 from ..ground import Rng, edge_distance, fbm, noise, slabs, voronoi
 from . import layout as L
+from . import scenery
 
 T = L.T
 SHAPE = (L.HEIGHT * T, L.WIDTH * T)
@@ -47,14 +48,21 @@ def blotches(seed, size, octaves=2):
     return np.searchsorted(order, total).astype(np.float32) / len(order)
 
 
+# Uma mancha solta menor que isto, em pixels, é um respingo.
+SPECK = 400
+
+
 def ellipses(spots, seed, amount=0.5):
-    """Mancha orgânica a partir de elipses em casas."""
+    """Mancha orgânica a partir de elipses em casas, sem furos nem respingos."""
     y, x = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]] / float(T)
     best = np.full(SHAPE, 9.0)
     for cx, cy, rx, ry in spots:
         best = np.minimum(best, np.hypot((x - cx) / rx, (y - cy) / ry))
     best += (fbm(SHAPE, (26, 40), seed, 3) - 0.5) * amount
-    return best < 1.0
+    whole = ndimage.binary_fill_holes(best < 1.0)
+    parts, count = ndimage.label(whole)
+    sizes = ndimage.sum_labels(whole, parts, range(count + 1))
+    return whole & (sizes > SPECK)[parts]
 
 
 def move(mask, dy, dx=0):
@@ -105,6 +113,19 @@ class Terrain:
                     else:
                         self.ramp[py, px] = NAMES.index(name)
                         self.tone[py, px] = tone
+
+    def stamp(self, image, top, left, ramps):
+        """Carimba um desenho pronto, pintado só com as rampas dadas, e devolve
+        onde ele ficou."""
+        known = {rgb: (NAMES.index(name), tone) for name in ramps for tone, rgb in enumerate(palette.ramp(name))}
+        known[palette.rgb(palette.INK)] = (NAMES.index(ramps[0]), 0)
+        mask = np.zeros(SHAPE, bool)
+        for y, x in np.argwhere(image[..., 3]):
+            at = top + y, left + x
+            self.ramp[at], self.tone[at] = known[tuple(int(v) for v in image[y, x, :3])]
+            mask[at] = True
+        self.alpha[mask] = 255
+        return mask
 
     def image(self):
         steps = max(len(r) for r in palette.RAMPS.values())
@@ -298,9 +319,8 @@ def _water(t, water):
 
 
 def _cliff(t):
-    """Paredão do barranco: rocha em blocos, um degrau no meio e relva no alto."""
+    """Paredão do barranco: rocha em blocos e um degrau no meio."""
     top = L.CLIFF_ROW * T
-    x = np.arange(SHAPE[1])
     roll = noise((8, SHAPE[1]), (1, 34), 101)[0]
     bumps = noise((8, SHAPE[1]), (1, 120), 103)[0]
     head = (top - 6 + roll * 12 + bumps * 4).astype(int)
@@ -325,13 +345,7 @@ def _cliff(t):
     level = np.where(jy >= foot[jx] - 5, level - 0.14, level)
     t.ramp[jy, jx] = NAMES.index("mine_wall")
     t.tone[jy, jx] = np.clip(level * 7, 0, 6).astype(np.int16)
-    # Relva caindo do alto e do degrau.
-    fringe = ragged(131, 5, 15) + (bumps * 4).astype(int)
-    hang = (y >= head - 5) & (y < head + fringe)
-    t.fill(hang, "grass", np.where(y < head + 1, 5, 4).astype(np.int16) * np.ones(SHAPE, np.int16))
-    t.shade(hang & (y >= head + fringe - 3), 2)
-    dark = (y >= head + fringe) & (y < head + fringe + 5)
-    t.shade(dark, 2)
+    # Relva no degrau. A do alto entra depois da cascata.
     moss = ragged(137, -7, 8)
     low = (y >= step) & (y < step + moss)
     t.fill(low, "grass", 3)
@@ -343,10 +357,20 @@ def _cliff(t):
     ring = (y >= foot - 2) & (y < foot + 7)
     _pebbles(t, ring & np.ones(SHAPE, bool), 150, 149, "mine_wall", 5)
     _tufts_on_edge(t, y >= foot, face, 151, tone=3)
-    return face, head, foot, x
+    return face, head
 
 
-def _stairs(t, head, foot):
+def _brow(t, head):
+    """A relva que cai do alto do paredão, por cima da rocha e da cascata."""
+    y = np.arange(SHAPE[0])[:, None]
+    fringe = ragged(131, 5, 17)
+    hang = (y >= head - 5) & (y < head + fringe)
+    t.fill(hang, "grass", np.where(y < head + 1, 5, 4).astype(np.int16) * np.ones(SHAPE, np.int16))
+    t.shade(hang & (y >= head + fringe - 3), 2)
+    t.shade((y >= head + fringe) & (y < head + fringe + 5), 2)
+
+
+def _stairs(t):
     x0, x1 = L.STAIR[0] * T, L.STAIR[1] * T
     y0, y1 = L.CLIFF_ROW * T - 6, (L.CLIFF_ROW + 2) * T + 6
     count = 9
@@ -379,27 +403,40 @@ def _stairs(t, head, foot):
     t.shade((slice(y0, y1), slice(x0 + 3, x0 + 10)), 1)
 
 
-def _waterfall(t, head, foot):
-    """A água sai de uma boca na rocha e cai no poço."""
-    x0, x1 = L.FALL[0] * T + 12, L.FALL[1] * T - 12
-    y0 = int(head[(x0 + x1) // 2]) + 20
-    y1 = (L.CLIFF_ROW + 2) * T + 16
+def _waterfall(t, wet):
+    """A água sai de uma boca na rocha, bate num degrau e cai no poço, entre as
+    pedras de scenery.spring. O shader anima cada parte pela transparência:
+    140, a água dentro da boca, 141, a crista, 142, a queda, e 143, a espuma. De
+    144 a 199, o poço: metade da distância da queda, vezes 2, mais 1 no fundo."""
+    middle, base = (L.FALL[0] + L.FALL[1]) * T // 2, (L.CLIFF_ROW + 2) * T + 26
+    mouth, lip, ledge = base - 116, base - 88, base - 44
     y, x = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]]
-    middle, half = (x0 + x1) / 2.0, (x1 - x0) / 2.0
-    wide = half + 1.5 * np.sin(y * 0.16) + np.clip((y - y0) / 24.0, 0, 3)
-    arch = (np.abs(x - middle) < half + 9) & (y > y0 - 14 + ((x - middle) / (half + 9)) ** 4 * 12) & (y < y0 + 12)
-    t.fill(arch, "mine_wall", 0)
-    t.light((move(arch, -2) | move(arch, -2, 1)) & ~arch & (y < y0), 2)
-    fall = (np.abs(x - middle) < wide) & (y >= y0 - 4) & (y < y1)
-    t.fill(fall, "water", 4)
-    edge = np.abs(x - middle) > wide - 4
-    t.fill(fall & edge, "water", 5)
-    t.alpha[fall] = 142
-    t.alpha[fall & (y < y0 + 6)] = 140
-    t.alpha[fall & edge] = 143
-    side = (np.abs(x - middle) < wide + 7) & ~fall & (y > y0 + 6) & (y < y1 - 10)
-    t.shade(side, 2)
-    return middle, y1
+    side = np.abs(x - middle)
+    t.fill((side < 48) & (y >= mouth) & (y < lip), "mine_wall", 0)
+    upper = (side < 43) & (y >= lip - 9) & (y < ledge)
+    lower = (side < 66 + 1.5 * np.sin(y * 0.2)) & (y >= ledge) & (y < base + 6)
+    t.fill(upper | lower, "water", 4)
+    t.alpha[upper | lower] = 142
+    t.alpha[upper & (y < lip)] = 140
+    t.alpha[upper & (y >= lip) & (y < lip + 3)] = 141
+    t.alpha[lower & (y >= ledge + 3) & (y < ledge + 6)] = 141
+    t.alpha[(upper | lower) & (np.abs(y - ledge) < 4)] = 143
+    t.alpha[lower & (y >= base - 5)] = 143
+    away = np.hypot(np.maximum(side - 52, 0), np.maximum(y - base - 4, 0) * 1.5)
+    pool = wet & ~lower & (away < 56) & (y > base - 14)
+    deep = t.tone[pool] < 3
+    t.alpha[pool] = 144 + (away[pool] / 2).astype(np.uint8) * 2 + deep
+    rocks = t.stamp(scenery.spring(), base - scenery.SPRING_FOOT[1], middle - scenery.SPRING_FOOT[0], ("mine_wall", "grass"))
+    # A água passa por cima do pé das pedras do degrau e espuma em volta das do
+    # poço.
+    crest = ledge + 5 + ragged(233, 0, 3)
+    over = rocks & (side < 40) & (y >= crest) & (y < base - 14)
+    t.alpha[over] = np.where(y < crest + 3, 143, 142)[over]
+    foot = rocks & ~move(rocks, -1) & (y > base - 12) & (side < 74)
+    ring = (move(rocks, 2) | move(rocks, 1, 1) | move(rocks, 1, -1)) & ~rocks & (t.alpha < 200) & (y > base - 8)
+    t.alpha[foot | ring] = 143
+    t.fill(over | foot | ring, "water", 5)
+    return base
 
 
 def _bridge(t, water):
@@ -512,14 +549,15 @@ def build():
     wet = _water(t, water)
     clear = ~(path | water | snow | ash | sand | plaza | door | marble)
     inner = ndimage.distance_transform_edt(clear) > 7
-    face, head, foot, _x = _cliff(t)
+    face, head = _cliff(t)
     _flowers(t, inner & ~ndimage.binary_dilation(face, iterations=12))
-    middle, base = _waterfall(t, head, foot)
+    base = _waterfall(t, wet)
+    _brow(t, head)
     _bridge(t, water)
-    _stairs(t, head, foot)
+    _stairs(t)
     lane = np.zeros(SHAPE, bool)
     lane[:, L.STAIR[0] * T - 40 : L.STAIR[1] * T + 40] = True
-    lane[: int(base) + 60, L.FALL[0] * T - 30 : L.FALL[1] * T + 60] = True
+    lane[: base + 60, L.FALL[0] * T - 30 : L.FALL[1] * T + 60] = True
     _lilies(t, wet & (t.alpha < 128), lane)
     return t
 

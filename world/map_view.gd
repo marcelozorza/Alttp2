@@ -16,6 +16,10 @@ const ROOM_TILES := ChapterRooms.ROOM_TILES
 ## pixels do mundo. A ponta das chamas passa do alto da sala, e sem isso ela
 ## aparecia na borda da sala de cima.
 const LIT_MARGIN := 6.0
+## Altura de cada faixa do reflexo da parede no piso polido, em pixels do
+## mundo, e a força de cada uma, do pé para longe.
+const GLOSS_BAND := 6.0
+const GLOSS: Array[float] = [1.2, 1.0, 0.8, 0.6, 0.4, 0.2]
 ## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
 const TORCH_REACH := 170.0
 const WINDOW_REACH := 76.0
@@ -47,9 +51,11 @@ var rooms := ChapterRooms.new([])
 ## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor].
 var lights: Array[Array] = []
 
+## Casas cobertas por um tapete, uma área por sala.
+var _rugs: Array[Rect2i] = []
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
-## Chamas de cada sala, pela área da sala no mundo.
+## Chamas de cada sala e o reflexo delas, pela área da sala no mundo.
 var _flames := {}
 var _beams: Array[Sprite2D] = []
 ## Material das luzes, que somam em vez de cobrir.
@@ -87,7 +93,8 @@ func _process(_delta: float) -> void:
 		look.set_shader_parameter(&"seconds", Clock.tick / 60.0)
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	for area: Rect2 in _flames:
-		(_flames[area] as Flames).lit = view.intersects(area.grow(-LIT_MARGIN))
+		for flames: Loops in _flames[area]:
+			flames.lit = view.intersects(area.grow(-LIT_MARGIN))
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
@@ -105,6 +112,7 @@ func refresh() -> void:
 	for child: Node in get_children():
 		child.queue_free()
 	lights.clear()
+	_rugs.clear()
 	_flames.clear()
 	_beams.clear()
 	if not map:
@@ -128,6 +136,8 @@ func _build(area: Rect2i, look: DungeonTheme) -> void:
 	room.view = self
 	room.decor = RoomDecor.new(map, area, look)
 	add_child(room)
+	if look.rug:
+		_rugs.append(room.decor.emblem)
 	_add_flames(room)
 	_add_daylight(room)
 
@@ -140,6 +150,15 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 ## Tema de uma casa, para os bloqueios feitos da parede da sala.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return theme_at(Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor()))
+
+
+## Quanto o piso de uma casa reflete, de 0 a 1. O tapete não brilha.
+func shine_at(cell: Vector2i) -> float:
+	var shine := theme_of(cell).shine
+	if shine == 0.0 or not map.is_firm(cell):
+		return 0.0
+	var is_rug := _rugs.any(func(rug: Rect2i) -> bool: return rug.has_point(cell))
+	return 0.0 if is_rug else shine
 
 
 func _is_empty(area: Rect2i) -> bool:
@@ -174,12 +193,19 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in cells:
 		if map.is_firm(cell):
 			_paint_shadows(canvas, look, cell)
+	for cell: Vector2i in cells:
+		if map.is_face(cell):
+			_reflect(
+				canvas, look.atlas, TileAtlas.region(_face(cell)), Vector2(cell) * TileAtlas.TILE
+			)
+	for corner: Vector2 in decor.piers:
+		_reflect(canvas, look.atlas, TileAtlas.region(TileAtlas.PIER), corner)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.strewn + decor.hangings:
-		canvas.draw_texture(prop[0], prop[1])
+		_draw_reflected(canvas, prop[0], prop[1])
 	for corner: Vector2 in decor.torches:
-		canvas.draw_texture(look.sconce, corner)
+		_draw_reflected(canvas, look.sconce, corner)
 
 
 # ---------------------------------------------------------------- chão
@@ -260,13 +286,11 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	var atlas := look.atlas
 	var is_face := map.is_face(cell)
 	if is_face:
-		var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
-		var variant := RoomDecor.chance(block, 13) % TileAtlas.FACES.size()
-		var column := posmod(cell.x, TileAtlas.PATTERN)
-		TileAtlas.stamp(canvas, atlas, TileAtlas.FACES[variant] + Vector2i(column, 0), cell)
+		var face := _face(cell)
+		TileAtlas.stamp(canvas, atlas, face, cell)
 		if RoomDecor.chance(cell, 3) < look.wall_detail_chance:
-			var detail := Vector2i(variant * TileAtlas.PATTERN + column, 0)
-			TileAtlas.stamp(canvas, atlas, TileAtlas.WALL_DETAILS + detail, cell)
+			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
+			TileAtlas.stamp(canvas, atlas, detail, cell)
 	elif _touches_floor(cell):
 		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.CAP, cell), cell)
 	else:
@@ -298,6 +322,13 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 				TileAtlas.stamp_quarter(canvas, atlas, TileAtlas.POST, cell, side)
 
 
+## O pedaço da parede do tema que aparece na face desta casa.
+func _face(cell: Vector2i) -> Vector2i:
+	var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
+	var variant := RoomDecor.chance(block, 13) % TileAtlas.FACES.size()
+	return TileAtlas.FACES[variant] + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
+
+
 func _touches_floor(cell: Vector2i, reach := 1) -> bool:
 	for y: int in range(-reach, reach + 1):
 		for x: int in range(-reach, reach + 1):
@@ -306,21 +337,74 @@ func _touches_floor(cell: Vector2i, reach := 1) -> bool:
 	return false
 
 
+func _draw_reflected(canvas: CanvasItem, texture: Texture2D, corner: Vector2) -> void:
+	_reflect(canvas, texture, Rect2(Vector2.ZERO, texture.get_size()), corner)
+	canvas.draw_texture(texture, corner)
+
+
+## O pé do que fica na parede ou de pé no chão: a linha onde o piso começa,
+## logo abaixo da peça que tem este canto e este tamanho.
+func _foot(corner: Vector2, size: Vector2) -> Vector2:
+	var middle := corner + size / 2.0
+	var cell := ChapterMap.cell_of(middle)
+	if map.is_wall(cell):
+		return Vector2(middle.x, (cell.y + 1) * TileAtlas.TILE)
+	return Vector2(middle.x, corner.y + size.y)
+
+
+## Uma peça de cabeça para baixo no piso polido, a partir do pé dela, mais
+## fraca a cada faixa.
+func _reflect(canvas: CanvasItem, texture: Texture2D, piece: Rect2, corner: Vector2) -> void:
+	var foot := _foot(corner, piece.size)
+	var shine := shine_at(ChapterMap.cell_of(foot))
+	if shine == 0.0:
+		return
+	var base := foot.y - corner.y - piece.size.y
+	for band: int in GLOSS.size():
+		var low := maxf(band * GLOSS_BAND, base)
+		var high := minf((band + 1) * GLOSS_BAND, base + piece.size.y)
+		if high > low:
+			# Altura negativa espelha, e o canto segue sendo o de cima.
+			canvas.draw_texture_rect_region(
+				texture,
+				Rect2(corner.x, foot.y + low, piece.size.x, low - high),
+				Rect2(piece.position.x, piece.end.y + base - high, piece.size.x, high - low),
+				Color(1.0, 1.0, 1.0, shine * GLOSS[band])
+			)
+
+
 func _add_flames(room: RoomCanvas) -> void:
 	var look := room.decor.look
 	var points: Array[Vector2] = []
+	var glints: Array[Vector2] = []
 	for corner: Vector2 in room.decor.torches:
+		var size := look.sconce.get_size()
+		var foot := _foot(corner, size)
 		for wick: Vector2 in look.wicks:
-			points.append(corner + wick)
-		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
-	if look.flame and not points.is_empty():
-		var flames := Flames.new()
-		flames.sheet = look.flame
-		flames.positions = points
-		room.add_child(flames)
-		var tile := TileAtlas.TILE
-		var area := Rect2(room.decor.area)
-		_flames[Rect2(area.position * tile, area.size * tile)] = flames
+			var point := corner + wick
+			points.append(point)
+			if shine_at(ChapterMap.cell_of(foot)) > 0.0:
+				glints.append(Vector2(point.x, 2.0 * foot.y - point.y))
+		lights.append([corner + size / 2.0, TORCH_REACH, look.torch_light, 0.12])
+	if not look.flame:
+		return
+	_burn(room, points)
+	# As mesmas chamas no piso polido, de cabeça para baixo.
+	var mirrored := _burn(room, glints)
+	mirrored.upended = true
+	mirrored.modulate.a = look.shine
+
+
+## Acende uma chama em cada ponto da sala.
+func _burn(room: RoomCanvas, points: Array[Vector2]) -> Loops:
+	var flames := Loops.new()
+	flames.sheet = room.decor.look.flame
+	flames.positions = points
+	room.add_child(flames)
+	var area := Rect2(room.decor.area)
+	area = Rect2(area.position * TileAtlas.TILE, area.size * TileAtlas.TILE)
+	_flames.get_or_add(area, []).append(flames)
+	return flames
 
 
 func _add_daylight(room: RoomCanvas) -> void:

@@ -3,15 +3,21 @@ shader_type canvas_item;
 //
 // A imagem do chão guarda na transparência onde há água
 // (tools/pixel/world/terrain.py): de 1 a 127, água, com um quarto da
-// distância da margem vezes 4 mais o quanto escurecer. De 140 a 143, a
-// cachoeira. Tudo é calculado por pixel de arte e em passos de tempo curtos,
-// para a água ter o mesmo grão do resto do desenho.
+// distância da margem vezes 4 mais o quanto escurecer. De 140 a 143, as partes
+// da cascata, e de 144 a 199, o poço dela. Tudo é calculado por pixel de arte e
+// em passos de tempo curtos, para a água ter o mesmo grão do resto do desenho.
+//
+// A cor que a água esconde é o que ela reflete da margem de cima, e o preto é
+// céu. O reflexo treme linha a linha e some onde a água clareia.
 
 uniform sampler2D ramp : filter_nearest;
 // Tick do jogo, para a água parar com ele.
 uniform float ticks = 0.0;
 
 const float TONES = 7.0;
+// Quanto do reflexo aparece e a cor que a água dá a ele.
+const float MIRROR = 0.55;
+const vec3 MIRROR_TINT = vec3(0.50, 0.74, 0.92);
 
 float hash(vec2 p) {
 	p = fract(p * vec2(0.1031, 0.1030));
@@ -67,12 +73,32 @@ float river(vec2 at, float shore, float time) {
 	return tone;
 }
 
-float waterfall(vec2 at, float kind, float time) {
-	float column = floor(at.x / 3.0);
-	float speed = 5.0 + 3.0 * hash(vec2(column, 1.0));
-	float streak = noise(vec2(column * 1.7, (at.y - time * speed) / 15.0));
-	float tone = streak > 0.66 ? 6.0 : (streak > 0.42 ? 5.0 : (streak > 0.2 ? 4.0 : 3.0));
-	return kind > 2.5 ? max(tone, 5.0) : tone - step(kind, 0.5) * 2.0;
+// A queda, por parte: a água dentro da boca, a crista, os fios que descem e a
+// espuma. Véus largos e lentos por baixo, fios estreitos e rápidos por cima.
+float waterfall(vec2 at, float part, float time) {
+	if (part < 0.5) {
+		return noise(vec2(at.x / 9.0, (at.y - time * 0.6) / 1.6)) > 0.66 ? 3.0 : 1.0;
+	}
+	if (part > 2.5) {
+		return noise(vec2(at.x / 3.0, (at.y - time * 1.5) / 2.2)) > 0.36 ? 6.0 : 5.0;
+	}
+	float column = floor(at.x / 2.0);
+	float speed = 6.0 + 3.0 * hash(vec2(column, 1.0));
+	float veil = noise(vec2(at.x / 7.0, (at.y - time * 5.0) / 40.0));
+	float thread = noise(vec2(column * 2.3, (at.y - time * speed) / 17.0));
+	float tone = 3.2 + veil * 1.8 + (thread > 0.62 ? 1.5 : (thread < 0.24 ? -1.0 : 0.0));
+	return part < 1.5 ? max(tone, 5.4) : tone;
+}
+
+// O poço: espuma que ferve ao pé da queda e ondas que se abrem dela.
+float pool(vec2 at, float away, float time) {
+	float reach = away / 28.0;
+	float boil = 0.6 * noise(vec2(at.x / 6.0, (at.y - time * 0.9) / 3.0)) + 0.4 * noise(at / 2.5 + vec2(time * 0.5, -time * 0.7));
+	if (boil > 0.30 + reach * 1.7) {
+		return boil > 0.44 + reach * 1.7 ? 6.0 : 5.0;
+	}
+	float wave = fract(away / 6.0 - time * 0.12 + noise(at / vec2(16.0, 9.0)) * 0.6);
+	return wave < 0.26 * (1.15 - reach) ? (reach < 0.4 ? 5.0 : 4.0) : 0.0;
 }
 
 void fragment() {
@@ -81,14 +107,25 @@ void fragment() {
 	if (code < 200.0) {
 		vec2 at = floor(UV * vec2(textureSize(TEXTURE, 0)));
 		float time = floor(ticks / 6.0);
+		float fast = floor(ticks / 3.0) / 2.0;
 		float tone;
-		if (code >= 140.0) {
-			tone = waterfall(at, code - 140.0, time);
+		if (code > 143.5) {
+			float away = floor((code - 144.0) / 2.0);
+			tone = max(river(at, mod(code, 2.0) > 0.5 ? 20.0 : 5.0, time), pool(at, away, fast));
+		} else if (code > 139.5) {
+			tone = waterfall(at, code - 140.0, fast);
 		} else {
 			float shore = floor((code - 1.0) / 4.0);
 			tone = river(at, shore, time) - mod(code - 1.0, 4.0) * 0.5;
 		}
-		ground.rgb = tone_color(floor(tone + 0.5));
+		vec3 color = tone_color(floor(tone + 0.5));
+		float row = floor(at.y / 2.0);
+		float lean = sin(row * 1.9 + time * 0.55) * 1.5 + sin(row * 0.47 - time * 0.33) * 1.3;
+		vec4 seen = texelFetch(TEXTURE, ivec2(at + vec2(floor(lean + 0.5), 0.0)), 0);
+		if (tone < 3.6 && seen.a < 0.5 && seen.r + seen.g + seen.b > 0.12) {
+			color = mix(color, seen.rgb * MIRROR_TINT, MIRROR);
+		}
+		ground.rgb = color;
 	}
 	COLOR = vec4(ground.rgb, 1.0);
 }

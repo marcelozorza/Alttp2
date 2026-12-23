@@ -1,8 +1,11 @@
-"""Água do gelo que derrete: a poça no chão, as gotas e o respingo.
+"""Água do gelo que derrete, que é a poça no chão, as gotas e o respingo, e a
+névoa da cascata.
 
 A poça é chata e deixa ver o chão por baixo. O que diz que é água são a beirada
 e o reflexo comprido: a margem de trás é escura, e a da frente pega a luz.
 """
+
+import math
 
 import numpy as np
 
@@ -85,4 +88,35 @@ def splash(t):
     for side in (-1, 0, 1):
         at = (wide / 2 + side * (2 + 6 * t), tall / 2 - 3 - (30 - 6 * abs(side)) * t * (1 - t))
         out = fx.over(out, fx.disc(wide, tall, 1.5 - t, TONES[6], at))
+    return out
+
+
+# Quadro da névoa e o meio do pé da queda nele.
+MIST_SIZE = (174, 78)
+MIST_FOOT = (87, 57)
+
+
+def mist(t):
+    """Névoa ao pé da cascata: flocos de espuma que saltam da água, um véu mais
+    alto e ralo por trás e gotas soltas. t de 0 a 1 fecha o laço."""
+    wide, tall = MIST_SIZE
+    cx, cy = MIST_FOOT
+    out = fx.blank(wide, tall)
+    for count, seed, reach, rise, size, alpha in ((12, 3, 50, 26, 10.0, 92), (20, 8, 51, 11, 6.4, 255)):
+        balls = []
+        for i, (a, b, c, d) in enumerate(fx.scatter(count, seed)):
+            life = (t + a) % 1.0
+            x = ((i + b) / count * 2 - 1) * reach
+            fat = size * (0.6 + 0.6 * c) * math.sin(math.pi * life) ** 0.7
+            balls.append((cx + x * (1 + 0.10 * life), cy + 3 - life * rise * (0.6 + 0.7 * d), fat))
+        mask, light, _thick = fx.cloud(wide, tall, balls, seed, rough=0.16)
+        layer = fx.paint(mask, 0.60 + 0.40 * light, "water")
+        layer[mask, 3] = alpha
+        out = fx.over(out, layer)
+    for a, b, c, d in fx.scatter(16, 21):
+        life = (t * 2 + a) % 1.0
+        x = cx + (b * 2 - 1) * 52 + (c - 0.5) * 18 * life
+        y = cy - 4 * (12 + 16 * d) * life * (1 - life)
+        if life < 0.9:
+            out[int(y) : int(y) + 1 + (d > 0.5), int(x)] = (*RAMP[6], 255)
     return out

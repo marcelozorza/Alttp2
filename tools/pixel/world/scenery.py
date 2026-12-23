@@ -14,6 +14,8 @@ TREE = (126, 156)
 TREE_FOOT = (63, 144)
 PROP = (78, 84)
 PROP_FOOT = (39, 72)
+SPRING_SIZE = (222, 168)
+SPRING_FOOT = (111, 141)
 BARK = grain("brown", 0.02)
 STONE = Material("stone_wall", shift=0.10)
 
@@ -118,6 +120,44 @@ def boulder(seed, moss=True):
         moss_stone = Material("stone_wall", shift=0.10, paint=green)
         m.materials = [moss_stone if k is STONE else k for k in m.materials]
     return sdf.render(m, PROP, PROP_FOOT)
+
+
+def spring():
+    """As pedras da nascente: a boca no alto do barranco, o degrau que parte a
+    queda e as que ficam no poço, com a água na altura zero. O vão é
+    transparente."""
+
+    def mossy(_local, model, part):
+        shift = np.where((np.abs(model[:, 0]) < 62) & (model[:, 1] < 50), -0.08, 0.0).astype(np.float32)
+        moss = np.zeros(len(part), bool)
+        for i in np.unique(part):
+            mine = part == i
+            x, y = model[mine, 0], model[mine, 1]
+            # Só o alto de algumas pedras pega musgo.
+            if i % 5 < 2:
+                moss[mine] = y > y.max() - 4.5 + 1.6 * np.sin(x * 1.3 + i)
+        shift[moss] = -0.20
+        return {"grass": moss}, shift
+
+    stone = Material("mine_wall", shift=0.05, paint=mossy)
+    rng = Rng(5)
+    m = Model()
+    m.hole = 0.0
+    # Os lados abrem para baixo: distância do meio, altura, frente e tamanho.
+    sides = (
+        (76, -2, 8, 16), (74, 16, 0, 17), (80, 38, -4, 16), (64, 44, 4, 14), (62, 62, -2, 16),
+        (74, 78, -8, 17), (57, 84, -3, 15), (66, 102, -6, 17), (52, 108, -2, 13),
+    )
+    for side in (-1, 1):
+        for i, (away, y, z, size) in enumerate(sides):
+            at = (side * (away + rng.uniform(-3, 3)), y + rng.uniform(-3, 3), z)
+            rock(m, at, size * rng.uniform(0.92, 1.08), stone, 160 + i * 2 + (side > 0))
+    for x, y, wide in ((-34, 121, 17), (-6, 124, 15), (22, 122, 17), (44, 120, 12)):
+        turn = (rng.uniform(-6, 6), rng.uniform(-12, 12), rng.uniform(-6, 6))
+        m.box((x, y, -3), (wide, 11, 12), stone, rot=turn, round=4)
+    for x, y, z, size in ((-15, 42, 7, 10), (20, 40, 8, 12), (-48, -5, 22, 11), (47, -5, 26, 13), (-67, -4, 26, 8), (69, -4, 28, 7), (10, -5, 20, 7)):
+        rock(m, (x, y, z), size, stone, 200 + abs(x))
+    return sdf.render(m, SPRING_SIZE, SPRING_FOOT)
 
 
 def _vines(local, model, _part):

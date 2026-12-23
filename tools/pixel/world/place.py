@@ -10,7 +10,7 @@ import pathlib
 import numpy as np
 from scipy import ndimage
 
-from .. import sdf
+from .. import palette, sdf
 from ..ground import Rng, over
 from ..models import entrances
 from . import layout as L
@@ -29,7 +29,7 @@ def picture(name):
     if name in scenery.TREES:
         image, foot = scenery.TREES[name](), scenery.TREE_FOOT
     else:
-        image, foot = scenery.PROPS[name](), scenery.PROP_FOOT
+        image, foot = (scenery.PROPS | meadow.PLANTS)[name](), scenery.PROP_FOOT
     ys, xs = np.nonzero(image[..., 3])
     return image, foot, (xs.min() - foot[0], ys.min() - foot[1], xs.max() + 1 - foot[0], ys.max() + 1 - foot[1])
 
@@ -136,9 +136,9 @@ def split():
     return nodes, painted
 
 
-def plants():
-    """O que cresce na relva e na água, sem esconder nem atravessar nada."""
-    t = terrain.build()
+def plants(t):
+    """O que cresce na relva e na água do terreno t, sem esconder nem atravessar
+    nada: nome e pé."""
     y = np.arange(terrain.SHAPE[0])[:, None]
     hill = (y > L.CLIFF_ROW * T - 16) & (y < (L.CLIFF_ROW + 2) * T + 14)
     grass = ndimage.binary_closing(t.ramp == terrain.NAMES.index("grass"), iterations=3) & ~hill
@@ -171,6 +171,7 @@ def plants():
 def ground():
     """O chão com as sombras de tudo e os objetos que não viram nó."""
     t = terrain.build()
+    standing = objects() + plants(t)
     woods = terrain.grown(L.cells("#") & ~_cliff_cells(), 211, soft=20)
     dark = np.zeros(terrain.SHAPE, bool)
     for name, x, y in objects():
@@ -190,7 +191,38 @@ def ground():
     for name, x, y in split()[1]:
         drawn, foot, _box = picture(name)
         _paste(image, drawn, x - foot[0], y - foot[1])
+    water = t.alpha < 128
+    image[water, :3] = _mirrored(t, water, standing)[water]
     return image
+
+
+def _mirrored(t, water, standing):
+    """O que cada ponto da água reflete da margem de cima: o barranco e quem está
+    de pé perto dela. O resto é preto, que quer dizer céu. O shader mistura isto
+    à água, que ele mesmo colore."""
+    seen = np.zeros(terrain.SHAPE + (4,), np.uint8)
+    rock = terrain.NAMES.index("mine_wall")
+    colors = np.array(palette.ramp("mine_wall"), np.uint8)
+    tops = water & ~terrain.move(water, 1)
+    # Altura do barranco acima de cada ponto em que a água começa.
+    bank = np.zeros(terrain.SHAPE, np.int16)
+    for y, x in np.argwhere(tops):
+        while bank[y, x] < y and t.ramp[y - 1 - bank[y, x], x] == rock:
+            bank[y, x] += 1
+        high = min(bank[y, x], terrain.SHAPE[0] - y)
+        seen[y : y + high, x, :3] = colors[t.tone[y - high : y, x][::-1]]
+        seen[y : y + high, x, 3] = 255
+    for name, x, y in sorted(standing, key=lambda one: one[2]):
+        drawn, foot, _box = picture(name)
+        column = min(max(x, 0), terrain.SHAPE[1] - 1)
+        below = np.nonzero(tops[y : y + 3 * T, column])[0]
+        if y >= terrain.SHAPE[0] or not (len(below) or water[y, column]):
+            continue
+        # O pé acima da água se reflete outro tanto abaixo dela.
+        drop = 0 if water[y, column] else 2 * bank[y + below[0], column]
+        _paste(seen, drawn[foot[1] :: -1], x - foot[0], y + drop)
+    seen[seen[..., 3] == 0, :3] = palette.rgb(palette.BLACK)
+    return seen[..., :3]
 
 
 def _cliff_cells():
@@ -217,10 +249,16 @@ def _paste(image, drawn, left, top):
         over(image, drawn[y0:y1, x0:x1], (top + y0, left + x0))
 
 
+def _facade(model, size):
+    """A fachada, sem o que ficaria abaixo do chão."""
+    model.hole = 0.0
+    return sdf.render(model, size, facade_foot(size))
+
+
 @functools.lru_cache(maxsize=None)
 def _open(chapter):
     _name, draw, size = entrances.FACADES[chapter]
-    return sdf.render(draw(), size, facade_foot(size), floor=0.0)
+    return _facade(draw(), size)
 
 
 def facade(chapter, part):
@@ -229,16 +267,14 @@ def facade(chapter, part):
     opened = _open(chapter)
     if part == "open":
         return opened
-    closed = sdf.render(draw(True), size, facade_foot(size), floor=0.0)
+    closed = _facade(draw(True), size)
     closed[(closed == opened).all(axis=2)] = 0
     return closed
 
 
-def script():
+def script(nodes, painted, growing):
     """O texto de world_layout.gd."""
     logical = lambda v: v * 2 // 3
-    nodes, painted = split()
-    growing = plants()
     lines = [
         "class_name WorldLayout",
         "## Gerado por python3 -m tools.pixel.world.place. Não editar à mão: mude",
@@ -255,6 +291,9 @@ def script():
         "##",
         f"## PLANTS são as {len(growing)} plantas da relva e da água, que não barram ninguém:",
         "## a sequência em world_props e o pé de cada uma, em x e y alternados.",
+        "##",
+        "## WEATHER é o ar próprio de alguns terrenos: o tema dele (world/air.gd) e a área",
+        "## da elipse, em pixels do mundo.",
         "",
         "const MAP := [",
         *[f'\t"{row}",' for row in L.MAP],
@@ -267,8 +306,21 @@ def script():
         "const PLANTS := [",
         *_rows({name: [v for n, x, y in growing if n == name for v in (logical(x), logical(y))] for name in meadow.PLANTS}),
         "]",
+        "",
+        "const WEATHER := [",
+        *_weather(),
+        "]",
     ]
     return "\n".join(lines) + "\n"
+
+
+def _weather():
+    """A área de cada elipse de layout.WEATHER, em pixels do mundo."""
+    tile = T * 2 // 3
+    for theme, lands in L.WEATHER.items():
+        for x, y, rx, ry in lands:
+            area = [round(v * tile) for v in (x - rx, y - ry, 2 * rx, 2 * ry)]
+            yield f'\t["{theme}", Rect2({", ".join(map(str, area))})],'
 
 
 def _rows(points, width=14):
@@ -279,6 +331,6 @@ def _rows(points, width=14):
 
 
 if __name__ == "__main__":
-    SCRIPT.write_text(script())
-    nodes, painted = split()
-    print(f"{len(nodes)} nós, {len(painted)} pintados no chão, {len(plants())} plantas")
+    apart = (*split(), plants(terrain.build()))
+    SCRIPT.write_text(script(*apart))
+    print("{} nós, {} pintados no chão, {} plantas".format(*map(len, apart)))

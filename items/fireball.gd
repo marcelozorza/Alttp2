@@ -85,4 +85,5 @@ func _draw() -> void:
 	var sheet := STRONG_SHEET if strong else SHEET
 	GroundShadow.draw(self, Vector2.ZERO, 22.0 if strong else 16.0)
 	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick)
-	sheet.draw(self, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)), direction.x < 0.0)
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	Mirror.paint(self, sheet, index, at, direction.x < 0.0)

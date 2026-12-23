@@ -22,4 +22,4 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -4.0), SHADOW_WIDTH)
+	GroundShadow.draw(self, Vector2(0.0, -2.0), SHADOW_WIDTH)

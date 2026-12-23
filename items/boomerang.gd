@@ -198,4 +198,4 @@ func _catch() -> void:
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 16.0)
 	var index := SHEET.frame(&"burn" if burning else &"spin", Clock.tick - _born_tick)
-	SHEET.draw(self, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)))
+	Mirror.paint(self, SHEET, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)))
