@@ -118,7 +118,7 @@ static func _measure_openings(map: ChapterMap, screen: Vector2i, side: Vector2i)
 		inner.y += room_tiles.y - 1
 	var result: Array[float] = []
 	var run_start := -1
-	for i in range(length + 1):
+	for i: int in length + 1:
 		var open := false
 		if i < length:
 			var here := inner + along * i

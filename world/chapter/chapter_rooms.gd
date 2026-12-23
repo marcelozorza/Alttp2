@@ -96,10 +96,7 @@ func interior(room: Rect2i) -> Rect2:
 
 ## Registra um ator na sala da casa dele.
 func register(actor: Node, cell: Vector2i) -> void:
-	var room := of_cell(cell)
-	var list: Array = actors.get(room, [])
-	list.append(actor)
-	actors[room] = list
+	actors.get_or_add(of_cell(cell), []).append(actor)
 
 
 ## Liga ou desliga os atores de uma sala. Todo ator tem a função set_active.

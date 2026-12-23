@@ -10,51 +10,43 @@ extends RefCounted
 var room_switches := {}
 var room_gates := {}
 
-## Casa de cada bloco pesado e as casas dos interruptores, para os trilhos.
+## Casa em que cada bloco pesado nasce, e o interruptor de cada casa.
 var _block_cells := {}
-var _switch_cells: Array[Vector2i] = []
+var _switches := {}
 
 
 func add_switch(switch: FloorSwitch, cell: Vector2i, room: Rect2i) -> void:
 	switch.changed.connect(_on_switch_changed.bind(room))
-	var switches: Array = room_switches.get(room, [])
-	switches.append(switch)
-	room_switches[room] = switches
-	_switch_cells.append(cell)
+	room_switches.get_or_add(room, []).append(switch)
+	_switches[cell] = switch
 
 
 func add_gate(gate: SwitchDoor, room: Rect2i) -> void:
-	var gates: Array = room_gates.get(room, [])
-	gates.append(gate)
-	room_gates[room] = gates
+	room_gates.get_or_add(room, []).append(gate)
 
 
 func add_block(block: HeavyBlock, cell: Vector2i) -> void:
 	_block_cells[block] = cell
 
 
-## Blocos travados num interruptor, como [casa x, casa y, x, y] de cada um,
-## em valores simples, para o estado guardado da dungeon.
-func locked_blocks() -> Array:
-	var blocks: Array = []
+## Casa do interruptor em que cada bloco travou, pela casa em que ele nasce,
+## para o estado guardado da dungeon.
+func locked_blocks() -> Dictionary:
+	var seats := {}
 	for block: HeavyBlock in _block_cells:
 		if block.locked:
-			var cell: Vector2i = _block_cells[block]
-			blocks.append([cell.x, cell.y, block.global_position.x, block.global_position.y])
-	return blocks
+			var seat := block.global_position - FloorSwitch.BLOCK_OFFSET
+			seats[_block_cells[block]] = ChapterMap.cell_of(seat)
+	return seats
 
 
-## Trava de novo os blocos de um estado guardado (ver locked_blocks).
-func lock_blocks(entries: Variant) -> void:
-	if not entries is Array:
-		return
-	for entry in entries:
-		if not entry is Array or entry.size() < 4:
-			continue
-		var cell := Vector2i(int(entry[0]), int(entry[1]))
-		for block: HeavyBlock in _block_cells:
-			if _block_cells[block] == cell:
-				block.lock_at(Vector2(float(entry[2]), float(entry[3])))
+## Trava de novo, sem som, os blocos de um estado guardado (ver locked_blocks).
+func lock_blocks(seats: Dictionary) -> void:
+	for block: HeavyBlock in _block_cells:
+		if seats.has(_block_cells[block]):
+			(_switches[seats[_block_cells[block]]] as FloorSwitch).seat(block)
+	for room: Rect2i in room_switches:
+		_sync_gates(room, true)
 
 
 ## Trilho de cada bloco pesado: as casas do bloco até o interruptor mais
@@ -67,7 +59,7 @@ func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 		var from: Vector2i = _block_cells[block]
 		var path: Array = []
 		var best := -1
-		for to: Vector2i in _switch_cells:
+		for to: Vector2i in _switches:
 			if rooms.of_cell(to) != rooms.of_cell(from):
 				continue
 			var distance := absi(to.x - from.x) + absi(to.y - from.y)
@@ -85,10 +77,12 @@ func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 	return view
 
 
-## As grades de uma sala abrem enquanto algum interruptor dela está
-## pressionado.
 func _on_switch_changed(_pressed: bool, room: Rect2i) -> void:
-	FloorSwitch.sync_gates(room_switches.get(room, []), room_gates.get(room, []))
+	_sync_gates(room)
+
+
+func _sync_gates(room: Rect2i, silently := false) -> void:
+	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently)
 
 
 ## Casas de from a to, primeiro na horizontal ou primeiro na vertical. Vazio

@@ -122,8 +122,9 @@ func _physics_process(_delta: float) -> void:
 	_lift = move_toward(_lift, lift_height if flying else 0.0, 1.0)
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
 	get_parent().position.y -= _lift
-	queue_redraw()
-	if _pulse:
+	# No chão e sem erro recente, não há marcador nem sombra a desenhar.
+	if flying or _lift > 0.0 or Clock.tick - _miss_tick <= MISS_TICKS:
+		queue_redraw()
 		_pulse.queue_redraw()
 
 

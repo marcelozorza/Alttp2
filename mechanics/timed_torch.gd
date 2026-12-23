@@ -1,17 +1,13 @@
 class_name TimedTorch
-extends StaticBody2D
+extends RoomTrigger
 ## Tocha de chão com tempo, um braseiro que a chama acende. O fogo e a luz
 ## dele encolhem em três tamanhos com o tempo que resta.
 ##
 ## Acesa, a tocha apaga sozinha depois de burn_time segundos. Com todas as
-## tochas da sala acesas ao mesmo tempo, as portas amarelas abrem de vez
-## (mechanics/room_mechanisms.gd) e as tochas ficam acesas (held). O tempo é
-## curto de propósito: é preciso correr de uma tocha à outra e não gastar
-## chamas à toa, porque a recarga da chama não cabe no tempo de uma tocha.
-##
-## A origem fica no centro da base, para a ordenação por profundidade.
-
-signal changed
+## tochas da sala acesas ao mesmo tempo, as portas amarelas abrem de vez e as
+## tochas ficam acesas. O tempo é curto de propósito: é preciso correr de uma
+## tocha à outra e não gastar chamas à toa, porque a recarga da chama não cabe
+## no tempo de uma tocha.
 
 const SIZE := Vector2(20.0, 14.0)
 const SHEET := preload("res://art/brazier.res")
@@ -26,8 +22,6 @@ const LIGHT_REACH := 128.0
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
 var burn_time := 4.0
 var lit := false
-## Ligado quando a porta já abriu: a tocha não apaga mais.
-var held := false
 
 var _lit_tick := 0
 var _light: Lighting.Source
@@ -37,6 +31,15 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
 	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.18, FLAME_BASE)
+
+
+func is_on() -> bool:
+	return lit
+
+
+func hold() -> void:
+	lit = true
+	super()
 
 
 func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:

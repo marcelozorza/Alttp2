@@ -20,6 +20,8 @@
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
+# - return: numa semente, resolve metade de cada dungeon, sai, volta e confere
+#   que tudo ficou como estava, em silêncio.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.

@@ -30,13 +30,5 @@ const SHEETS := {
 var kind := ChapterMap.Block.SHUTTER
 
 
-## Abre sem som nem animação, para a porta que começa aberta.
-func open_silently() -> void:
-	open = true
-	_closing = false
-	_shape.set_deferred("disabled", true)
-	queue_redraw()
-
-
 func _sheet() -> SpriteSheet:
 	return SHEETS[kind]

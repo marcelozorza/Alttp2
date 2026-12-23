@@ -54,15 +54,13 @@ static var run_ticks := 0
 static var seed := 0
 ## Distribuição da seed: item de cada baú, por número de capítulo e letra.
 static var seed_items := {}
-## Baús já abertos por capítulo: número do capítulo, em texto, para as letras
-## dos baús.
+## Letras dos baús já abertos, por número do capítulo.
 static var opened := {}
-## Como cada dungeon ficou quando o personagem saiu dela, no modo
-## randomizado, por número do capítulo em texto: baús abertos, bloqueios
-## removidos, blocos travados, salas limpas, salas visitadas e chaves na mão
-## (world/chapter/dungeon_state.gd). Marcelo saiu de uma dungeon para buscar a
-## bomba em outra e, na volta, achou portas, inimigos e mapa zerados: "tudo
-## fica como deixei" (2026-11-13).
+## Como cada dungeon ficou quando o personagem saiu dela, no modo randomizado,
+## por número do capítulo: baús abertos, bloqueios removidos, blocos travados,
+## salas limpas, salas visitadas e chaves na mão (world/chapter/dungeon_state.gd).
+## Marcelo saiu de uma dungeon para buscar a bomba em outra e, na volta, achou
+## portas, inimigos e mapa zerados: "tudo fica como deixei" (2026-11-13).
 static var dungeons := {}
 ## Estado guardado na última pedra de salvamento tocada nesta sessão. Só na
 ## memória: a derrota no modo randomizado volta a ele (restore_checkpoint).
@@ -158,18 +156,16 @@ static func item_at(chapter: int, location: String, linear_item: int) -> int:
 ## Estado guardado de uma dungeon, ou vazio se o personagem ainda não saiu
 ## dela nesta partida.
 static func dungeon_state(chapter: int) -> Dictionary:
-	var state = dungeons.get(str(chapter), {})
-	return state if state is Dictionary else {}
+	return dungeons.get(chapter, {})
 
 
 ## Guarda o estado de uma dungeon na saída.
 static func record_dungeon(chapter: int, state: Dictionary) -> void:
-	dungeons[str(chapter)] = state
+	dungeons[chapter] = state
 
 
 static func was_opened(chapter: int, location: String) -> bool:
-	var letters: String = opened.get(str(chapter), "")
-	return letters.contains(location)
+	return (opened.get(chapter, "") as String).contains(location)
 
 
 ## Se o jogo já começou: algum capítulo vencido, algum baú gravado ou algum
@@ -187,28 +183,31 @@ static func record_practice() -> void:
 ## Registra o capítulo vencido, com o que o personagem tem ao fim dele.
 static func record_chapter(chapter: int, player: Player, chests: Array[Chest]) -> void:
 	chapters_done |= 1 << chapter
-	tools = player.tool_bits() & ~Item.bit(Item.Id.BOSS_KEY)
-	max_health = player.max_health
-	var letters: String = opened.get(str(chapter), "")
-	for chest: Chest in chests:
-		if chest.is_open and _persists(chest.item) and not letters.contains(chest.location_id):
-			letters += chest.location_id
-	opened[str(chapter)] = letters
 	return_entrance = chapter
+	_keep_gear(player)
+	for chest: Chest in chests:
+		if chest.is_open and _persists(chest.item):
+			_mark_opened(chapter, chest)
 
 
 ## No modo randomizado, grava um baú na hora em que abre, se o item dele
 ## fica: ferramenta, melhoria ou coração. As chaves ficam com o estado da
 ## dungeon, gravado na saída (record_dungeon).
 static func record_chest(chapter: int, chest: Chest, player: Player) -> void:
-	if not _persists(chest.item):
-		return
+	if _persists(chest.item):
+		_keep_gear(player)
+		_mark_opened(chapter, chest)
+
+
+## O que o personagem leva de uma dungeon para as outras. A chave grande fica.
+static func _keep_gear(player: Player) -> void:
 	tools = player.tool_bits() & ~Item.bit(Item.Id.BOSS_KEY)
 	max_health = player.max_health
-	var letters: String = opened.get(str(chapter), "")
-	if not letters.contains(chest.location_id):
-		letters += chest.location_id
-	opened[str(chapter)] = letters
+
+
+static func _mark_opened(chapter: int, chest: Chest) -> void:
+	if not was_opened(chapter, chest.location_id):
+		opened[chapter] = opened.get(chapter, "") + chest.location_id
 
 
 ## Itens que não voltam ao baú num capítulo já vencido.

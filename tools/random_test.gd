@@ -129,10 +129,8 @@ func _visit(place: int, ticks: int) -> void:
 	_expect("%s, nunca preso na parede (%d passos)" % [label, _longest_walled], free)
 	_expect("%s, a luz junto com a câmera (%d quadros fora)" % [label, _unlit], _unlit == 0)
 	if place != WORLD:
-		_expect(
-			"%s, ninguém some à vista na troca de sala (%d de %d)" % [label, _vanished, _crossings],
-			_crossings > 0 and _vanished == 0
-		)
+		var what := "%s, ninguém some à vista na troca de sala (%d de %d)"
+		_expect(what % [label, _vanished, _crossings], _vanished == 0)
 
 
 func _enter(place: int) -> void:

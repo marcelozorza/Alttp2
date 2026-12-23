@@ -1,0 +1,24 @@
+class_name RoomTrigger
+extends StaticBody2D
+## O que abre de vez as portas de mecanismo de um tipo: a tocha com tempo, o
+## olho de pedra e o cata-vento. Com todos os do tipo ligados ao mesmo tempo na
+## sala, as portas abrem e nenhum desliga mais (mechanics/room_mechanisms.gd).
+##
+## A origem fica no centro da base, para a ordenação por profundidade.
+
+## Emitido quando liga ou desliga.
+signal changed
+
+## Ligado de vez. A tocha acesa apaga sozinha até a porta abrir.
+var held := false
+
+
+## Ligado agora, de vez ou não.
+func is_on() -> bool:
+	return held
+
+
+## Liga de vez, sem som nem animação.
+func hold() -> void:
+	held = true
+	queue_redraw()

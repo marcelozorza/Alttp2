@@ -68,8 +68,10 @@ var _seen := Rect2()
 ## As colunas soltas de todas as salas.
 var _pillars: Array[Pillar] = []
 
-## A quantas casas do chão fica cada parede (_depth).
+## A quantas casas do chão fica cada parede (_depth) e se ela é um bloco solto no
+## meio da sala (_is_block).
 var _depths := {}
+var _blocks := {}
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
@@ -198,22 +200,10 @@ func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 	return _pit_looks[key]
 
 
-## Remonta as salas. Chamado depois de definir map e theme.
-func refresh() -> void:
-	for child: Node in get_children():
-		child.queue_free()
-	lights.clear()
-	decors.clear()
-	_lively.clear()
-	_waiting.clear()
-	_depths.clear()
-	_beams.clear()
-	if not map:
-		return
-	if not theme:
-		theme = DungeonTheme.stone()
+## Monta as salas. Chamado depois de definir map e theme.
+func build() -> void:
 	for room: Rect2i in rooms.all_of(map):
-		_build(ChapterRooms.cells_of(room), theme_at(room.position))
+		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
 ## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as
@@ -246,7 +236,7 @@ func _make_way() -> void:
 		pillar.make_way(bodies)
 
 
-func _build(area: Rect2i, look: DungeonTheme) -> void:
+func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	if _is_empty(area):
 		return
 	PitCanvas.add_to(self, area, look)
@@ -479,11 +469,33 @@ func _paint_gloom(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 				TileAtlas.stamp_quarter(canvas, atlas, from, cell, side, -side, tint)
 
 
-## A quantas casas do chão fica uma parede, até 3.
+## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala é
+## todo beirada: com o miolo no breu, ele parecia um buraco.
 func _depth(cell: Vector2i) -> int:
 	if not _depths.has(cell):
-		_depths[cell] = 1 if _touches_floor(cell, 1) else 2 if _touches_floor(cell, 2) else 3
+		var is_rim := _touches_floor(cell, 1) or _is_block(cell)
+		_depths[cell] = 1 if is_rim else 2 if _touches_floor(cell, 2) else 3
 	return _depths[cell]
+
+
+## Verdadeiro na parede que não encosta na borda da sala.
+func _is_block(cell: Vector2i) -> bool:
+	if not _blocks.has(cell):
+		var room := ChapterRooms.cells_of(rooms.of_cell(cell))
+		var wall := {cell: true}
+		var frontier: Array[Vector2i] = [cell]
+		var is_loose := true
+		while frontier:
+			var at: Vector2i = frontier.pop_back()
+			is_loose = is_loose and room.grow(-1).has_point(at)
+			for side: Vector2i in SIDE_SHADOWS:
+				var next := at + side
+				if room.has_point(next) and not wall.has(next) and not map.is_inside(next):
+					wall[next] = true
+					frontier.append(next)
+		for part: Vector2i in wall:
+			_blocks[part] = is_loose
+	return _blocks[cell]
 
 
 func _touches_floor(cell: Vector2i, reach: int) -> bool:

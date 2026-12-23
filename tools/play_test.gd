@@ -71,11 +71,16 @@ func _finish(summary: String) -> void:
 	print(summary)
 	Loadout.reset()
 	# Som tocando na saída vira aviso de recurso preso.
+	_hush()
+	await _frames(10)
+	get_tree().quit()
+
+
+## Cala a música e os efeitos.
+func _hush() -> void:
 	for bus: Node in [Music, Sfx]:
 		for voice: Node in bus.find_children("*", "AudioStreamPlayer", true, false):
 			(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
 
 
 func _finish_checks(test: String) -> void:
@@ -211,8 +216,7 @@ func _in_screen(screen: Vector2i, script: Script) -> Array:
 ## open falso, fechadas. Sem porta nenhuma, falso.
 func _all_open(screen: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
 	var all: Dictionary = _chapter.mechanisms.get("_doors")
-	var by_kind: Dictionary = all.get(_chapter.rooms.room_at(screen), {})
-	var doors: Array = by_kind.get(kind, [])
+	var doors: Array = all.get([_chapter.rooms.room_at(screen), kind], [])
 	return (
 		not doors.is_empty() and doors.all(func(door: MechDoor) -> bool: return door.open == open)
 	)

@@ -380,6 +380,8 @@ func _update_flame(player: Player) -> void:
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
 		Sfx.play(&"flamethrower")
 	_direction = player.facing
+	if _light:
+		_light.at = _direction * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
 	_burn(player, age % FLAME_HIT_TICKS == 0)
 
 

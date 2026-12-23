@@ -19,7 +19,8 @@ extends RefCounted
 ## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
 ##   sala girando, as portas do cata-vento abrem de vez.
 ##
-## Sem objetos registrados, nada age.
+## A tocha, o olho e o cata-vento seguem a mesma regra e têm a mesma classe mãe,
+## RoomTrigger. Sem objetos registrados, nada age.
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
@@ -27,14 +28,13 @@ const ENTRY_TILES := 2
 var _rooms: ChapterRooms
 ## Cria um inimigo de leva: recebe o caractere, a posição e a sala.
 var _spawn: Callable
-## Portas de cada sala, por tipo: sala -> { tipo -> [MechDoor] }.
+## Portas e o que as abre de vez, por sala e tipo de porta: [sala, tipo] ->
+## [MechDoor] e [sala, tipo] -> [RoomTrigger].
 var _doors := {}
+var _triggers := {}
 var _crystals := {}
-var _torches := {}
 var _plates := {}
-var _eyes := {}
-var _pinwheels := {}
-## Estado do cristal de cada sala.
+## Estado do cristal de cada sala em que ele já foi golpeado.
 var _crystal_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
 var _spawn_points := {}
@@ -52,50 +52,37 @@ func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 
 
 func add_door(door: MechDoor, room: Rect2i) -> void:
-	var by_kind: Dictionary = _doors.get(room, {})
-	var doors: Array = by_kind.get(door.kind, [])
-	doors.append(door)
-	by_kind[door.kind] = doors
-	_doors[room] = by_kind
+	_doors.get_or_add([room, door.kind], []).append(door)
 	# Começam abertas a porta de combate e a barreira laranja.
 	if door.kind == ChapterMap.Block.SHUTTER or door.kind == ChapterMap.Block.BARRIER_ALT:
-		door.open_silently.call_deferred()
+		door.set_open(true, true)
 
 
 func add_crystal(crystal: Crystal, room: Rect2i) -> void:
-	_append(_crystals, room, crystal)
+	_crystals.get_or_add(room, []).append(crystal)
 	crystal.struck.connect(_on_crystal_struck.bind(room))
 
 
-func add_torch(torch: TimedTorch, room: Rect2i) -> void:
-	_append(_torches, room, torch)
-	torch.changed.connect(_on_torch_changed.bind(room))
+## A tocha, o olho ou o cata-vento de uma sala, e o tipo das portas que abre.
+func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> void:
+	_triggers.get_or_add([room, kind], []).append(trigger)
+	trigger.changed.connect(_on_trigger_changed.bind(room, kind))
 
 
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
-	_append(_plates, room, plate)
+	_plates.get_or_add(room, []).append(plate)
 	plate.changed.connect(_on_plate_changed.bind(room))
 
 
-func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
-	_append(_eyes, room, eye)
-	eye.opened.connect(_on_eye_opened.bind(room))
-
-
-func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
-	_append(_pinwheels, room, pinwheel)
-	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
-
-
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
-	_append(_spawn_points, room, point)
+	_spawn_points.get_or_add(room, []).append(point)
 
 
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
 ## passar das portas (tick).
 func room_entered(room: Rect2i) -> void:
 	_pending.clear()
-	if _rooms.cleared.has(room) or not _has_doors(room, ChapterMap.Block.SHUTTER):
+	if _rooms.cleared.has(room) or not _doors.has([room, ChapterMap.Block.SHUTTER]):
 		return
 	if _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0:
 		_pending[room] = true
@@ -131,6 +118,30 @@ func room_cleared(room: Rect2i) -> void:
 	_set_open(room, ChapterMap.Block.SHUTTER, true)
 
 
+## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
+## tocha, olho e cata-vento ligado de vez e o cristal de cada sala.
+func solved() -> Dictionary:
+	var held := {}
+	for triggers: Array in _triggers.values():
+		for trigger: RoomTrigger in triggers:
+			if trigger.held:
+				held[trigger.position] = true
+	return {"held": held, "crystals": _crystal_on.duplicate()}
+
+
+## Repõe, sem som, o que ficou resolvido (ver solved).
+func restore(state: Dictionary) -> void:
+	for key: Array in _triggers:
+		var triggers: Array = _triggers[key]
+		for trigger: RoomTrigger in triggers:
+			if state["held"].has(trigger.position):
+				trigger.hold()
+		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
+			_set_open(key[0], key[1], true, true)
+	for room: Rect2i in state["crystals"]:
+		_set_crystals(room, state["crystals"][room], true)
+
+
 func _waves_left(room: Rect2i) -> int:
 	var waves: Array = _waves.get(room, [])
 	return waves.size() - int(_next_wave.get(room, 0))
@@ -151,22 +162,25 @@ func _spawn_wave(room: Rect2i) -> void:
 
 
 func _on_crystal_struck(room: Rect2i) -> void:
-	var on: bool = not _crystal_on.get(room, false)
+	_set_crystals(room, not _crystal_on.get(room, false))
+
+
+## Põe a sala num dos dois estados do cristal.
+func _set_crystals(room: Rect2i, on: bool, silently := false) -> void:
 	_crystal_on[room] = on
 	for crystal: Crystal in _crystals.get(room, []):
 		crystal.lit = on
-	_set_open(room, ChapterMap.Block.BARRIER, on)
-	_set_open(room, ChapterMap.Block.BARRIER_ALT, not on)
+	_set_open(room, ChapterMap.Block.BARRIER, on, silently)
+	_set_open(room, ChapterMap.Block.BARRIER_ALT, not on, silently)
 
 
-func _on_torch_changed(room: Rect2i) -> void:
-	var torches: Array = _torches.get(room, [])
-	for torch: TimedTorch in torches:
-		if not torch.lit:
-			return
-	for torch: TimedTorch in torches:
-		torch.held = true
-	_set_open(room, ChapterMap.Block.TORCH_DOOR, true)
+## Com todos ligados ao mesmo tempo, as portas abrem e nenhum desliga mais.
+func _on_trigger_changed(room: Rect2i, kind: ChapterMap.Block) -> void:
+	var triggers: Array = _triggers[[room, kind]]
+	if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.is_on()):
+		for trigger: RoomTrigger in triggers:
+			trigger.hold()
+		_set_open(room, kind, true)
 
 
 func _on_plate_changed(_active: bool, room: Rect2i) -> void:
@@ -176,32 +190,6 @@ func _on_plate_changed(_active: bool, room: Rect2i) -> void:
 	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
 
 
-func _on_eye_opened(room: Rect2i) -> void:
-	for eye: EyeSwitch in _eyes.get(room, []):
-		if not eye.open:
-			return
-	_set_open(room, ChapterMap.Block.EYE_DOOR, true)
-
-
-func _on_pinwheel_spun(room: Rect2i) -> void:
-	for pinwheel: Pinwheel in _pinwheels.get(room, []):
-		if not pinwheel.spinning:
-			return
-	_set_open(room, ChapterMap.Block.PINWHEEL_DOOR, true)
-
-
-func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:
-	var by_kind: Dictionary = _doors.get(room, {})
-	return by_kind.has(kind)
-
-
-func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool) -> void:
-	var by_kind: Dictionary = _doors.get(room, {})
-	for door: MechDoor in by_kind.get(kind, []):
-		door.set_open(open)
-
-
-static func _append(table: Dictionary, room: Rect2i, item: Variant) -> void:
-	var list: Array = table.get(room, [])
-	list.append(item)
-	table[room] = list
+func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool, silently := false) -> void:
+	for door: MechDoor in _doors.get([room, kind], []):
+		door.set_open(open, silently)

@@ -262,7 +262,8 @@ func _slot_state(player: Player, action: StringName) -> Array:
 		center += BlockArt.shake_offset(player.denied_tick)
 	if id == Item.Id.NONE or not player.has_tool(id):
 		return [center, Item.Id.NONE, 0, 0]
-	return [center, _shown_item(player, id), player.charges_left(id), player.max_charges(id)]
+	var shown := Item.shown(player.tool_bits(), id)
+	return [center, shown, player.charges_left(id), player.max_charges(id)]
 
 
 func _draw_buttons(
@@ -346,17 +347,6 @@ func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, ready: bool) -> v
 	panel.draw_rect(Rect2(middle - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
 	panel.draw_rect(Rect2(middle - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
 	panel.draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if ready else color)
-
-
-## Item desenhado no botão da ferramenta: a melhoria, se o personagem a tem.
-func _shown_item(player: Player, id: int) -> int:
-	if id == Item.Id.BOMB and player.has_tool(Item.Id.STRONG_BOMB):
-		return Item.Id.STRONG_BOMB
-	if id == Item.Id.FIRE and player.has_tool(Item.Id.STRONG_FIRE):
-		return Item.Id.STRONG_FIRE
-	if id == Item.Id.SPRING and player.has_tool(Item.Id.STRONG_SPRING):
-		return Item.Id.STRONG_SPRING
-	return id
 
 
 ## Coluna de cargas ao lado do botão, do lado de fora do losango. Os botões do

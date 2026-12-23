@@ -113,3 +113,11 @@ static func progressive(tools: int, id: int) -> int:
 ## As ferramentas depois de ganhar o item, já progressivo.
 static func collect(tools: int, id: int) -> int:
 	return tools | bit(progressive(tools, id))
+
+
+## O item que aparece no botão e no menu: a melhoria, para quem já a tem.
+static func shown(tools: int, id: int) -> int:
+	for upgrade: int in UPGRADES:
+		if UPGRADES[upgrade] == id and has(tools, upgrade):
+			return upgrade
+	return id

@@ -29,7 +29,8 @@ func _ready() -> void:
 	_born_tick = Clock.tick
 	_born_count += 1
 	_number = _born_count
-	Lighting.add(self, 56.0, Lighting.FIRE, 0.2)
+	# Fraca, porque as chamas da trilha ficam umas sobre as outras.
+	Lighting.add(self, 56.0, Lighting.FIRE * 0.4, 0.2)
 
 
 ## Apagada pelo sopro: some na hora.

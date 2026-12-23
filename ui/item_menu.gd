@@ -46,6 +46,8 @@ const NAMES := {
 
 var _canvas: Control
 var _cursor := 0
+## Quem abriu o menu.
+var _player: Player
 
 
 func _ready() -> void:
@@ -70,7 +72,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_try_open()
 		return
 	if event.is_action_pressed(&"item_menu") or event.is_action_pressed(&"pause"):
-		close()
+		_close()
 	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"move_left"):
 		_move(Vector2i.LEFT)
 	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"move_right"):
@@ -96,15 +98,14 @@ func _try_open() -> void:
 	if _busy(player):
 		Sfx.play(&"bump")
 	elif not player.is_dead():
-		open()
+		_open(player)
 		get_viewport().set_input_as_handled()
 
 
-func open() -> void:
-	var player := Player.find(get_tree())
-	if player:
-		Fusion.forget_pending(player)
-		Loadout.mark_seen(player.has_tool)
+func _open(player: Player) -> void:
+	_player = player
+	Fusion.forget_pending(player)
+	Loadout.mark_seen(player.has_tool)
 	get_tree().paused = true
 	Music.set_paused(true)
 	visible = true
@@ -112,7 +113,7 @@ func open() -> void:
 	_canvas.queue_redraw()
 
 
-func close() -> void:
+func _close() -> void:
 	visible = false
 	Music.set_paused(false)
 	get_tree().paused = false
@@ -155,26 +156,12 @@ func _assign(action: StringName) -> void:
 
 ## O item se o Giorgino o tem, ou NONE.
 func _owned(id: int) -> int:
-	var player := Player.find(get_tree())
-	if id == Item.Id.NONE or player == null or not player.has_tool(id):
-		return Item.Id.NONE
-	return id
+	return id if _player.has_tool(id) else Item.Id.NONE
 
 
 ## Nome curto do item, para a linha da combinação caber no painel.
 func _short(id: int) -> String:
 	return "Orelhas" if id == Item.Id.EARS else NAMES[id]
-
-
-## Item desenhado: a melhoria, se o Giorgino a tem, com o selo x2.
-func _shown(id: int) -> int:
-	var player := Player.find(get_tree())
-	if player == null:
-		return id
-	for upgrade: int in Item.UPGRADES:
-		if Item.UPGRADES[upgrade] == id and player.has_tool(upgrade):
-			return upgrade
-	return id
 
 
 func _draw_menu() -> void:
@@ -212,14 +199,11 @@ func _draw_menu() -> void:
 ## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
 ## nos botões]. Vazio sem a coleira.
 func _combo_lines() -> Array[Array]:
-	var player := Player.find(get_tree())
 	var lines: Array[Array] = []
-	if player == null:
-		return lines
 	var formed := {}
-	for pair: Array in Fusion.slot_combos(player):
+	for pair: Array in Fusion.slot_combos(_player):
 		formed[pair[2]] = pair
-	for combo: Fusion.Combo in Fusion.owned_combos(player):
+	for combo: Fusion.Combo in Fusion.owned_combos(_player):
 		var name: String = Fusion.NAMES[combo]
 		if formed.has(combo):
 			var pair: Array = formed[combo]
@@ -237,7 +221,8 @@ func _draw_cell(cell: Rect2, id: int, focused: bool) -> void:
 	# baixo, que repetem o HUD (moldura dupla pedida fora em 2026-12-09).
 	Frames.draw(_canvas, &"well" if id != Item.Id.NONE else &"well_empty", cell)
 	if id != Item.Id.NONE:
-		ToolIcons.draw(_canvas, _shown(id), cell.get_center(), Color.WHITE, ToolIcons.LARGE)
+		var shown := Item.shown(_player.tool_bits(), id)
+		ToolIcons.draw(_canvas, shown, cell.get_center(), Color.WHITE, ToolIcons.LARGE)
 		var action := Loadout.slot_of(id)
 		if not action.is_empty():
 			var corner := cell.position + Vector2(cell.size.x - 14.0, 16.0)
@@ -275,7 +260,7 @@ func _draw_slots(middle: Vector2) -> void:
 			ToolIcons.draw_pad(_canvas, &"empty", center)
 		else:
 			ToolIcons.draw_pad(_canvas, &"ready", center)
-			ToolIcons.draw(_canvas, _shown(id), center)
+			ToolIcons.draw(_canvas, Item.shown(_player.tool_bits(), id), center)
 
 
 ## Texto centrado na largura do painel, com a base em at.y.

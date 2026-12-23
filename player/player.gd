@@ -55,9 +55,6 @@ enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
 const GROUP := &"player"
 
-## Clarão leve em volta dele, para nunca sumir no escuro.
-const LIGHT_REACH := 110.0
-const LIGHT_COLOR := Color(0.34, 0.32, 0.36)
 const BOMB_SCENE := preload("res://items/bomb.tscn")
 const FIREBALL_SCENE := preload("res://items/fireball.tscn")
 ## Desvios laterais, em pixels, tentados ao cruzar um degrau desalinhado.
@@ -286,7 +283,6 @@ func area() -> Rect2:
 
 
 func _ready() -> void:
-	Lighting.add(self, LIGHT_REACH, LIGHT_COLOR)
 	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY

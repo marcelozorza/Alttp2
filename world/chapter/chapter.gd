@@ -154,7 +154,7 @@ func _ready() -> void:
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	for screen: Vector2i in data.room_themes:
 		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
-	_map_view.refresh()
+	_map_view.build()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
 	_map_view.furnish($Furniture as Node2D, _objects)
@@ -387,8 +387,11 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
 
-## O chefe nasce desligado, preso à sala dele.
+## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica
+## como o jogador a deixou, ele não volta.
 func _add_boss(path: String, cell: Vector2i) -> void:
+	if _keeps_dungeon() and Progress.is_done(data.number):
+		return
 	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
 	boss.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
@@ -496,6 +499,7 @@ func _enter_room(room: Rect2i) -> void:
 	var previous := rooms.current
 	rooms.current = room
 	rooms.visited[room] = true
+	_lighting.room = rooms.pixels(room)
 	mechanisms.room_entered(room)
 	var theme := _map_view.theme_at(room.position)
 	_lighting.ambient = theme.ambient
