@@ -376,8 +376,8 @@ def bat(clip, t):
 
 # ------------------------------------------------------------------ macaco
 
-MONKEY = fur("brown", -0.04, 0.06)
-MONKEY_SKIN = Material("tan", shift=0.0)
+MONKEY = fur("brown", -0.15, 0.06)
+MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = Material("brown", shift=0.04)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
@@ -424,7 +424,7 @@ def monkey(clip, t):
     wave = math.sin(t * TAU)
     m = figure(1.18)
     drop, lean, stride, mood, mouth, ball = 0.0, 4.0, 0.0, "grumpy", 0.0, False
-    left, right = (-12.6, 8.0 + wave * 0.6, 4.6), (12.6, 8.0 + wave * 0.6, 4.6)
+    left, right = (-12.8, 10.4 + wave * 0.6, 6.6), (12.8, 10.4 + wave * 0.6, 6.6)
     if clip == "throw_windup":
         lean, ball, drop = -10.0, True, 1.5
         left, right = (-6.4, 37.0 + wave, -1.0), (6.4, 37.0 + wave, -1.0)
