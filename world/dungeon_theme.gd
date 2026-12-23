@@ -100,7 +100,8 @@ var loose_emblems := false
 var shine := 0.0
 ## A água que pinga do teto e fica em poças no chão.
 var water := Water.NONE
-## Cor do ambiente longe das tochas. Multiplica o que está na tela.
+## Cor do ambiente longe das tochas, que multiplica o que está na tela. Perto
+## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.70, 0.71, 0.86)
 var torch_light := FIRE_LIGHT
 ## Sombra das nuvens, nos lugares a céu aberto.
@@ -135,7 +136,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._lay_rug()
 			theme.first_emblem = 1
 			theme.shine = 0.24
-			theme.ambient = Color(0.88, 0.82, 0.98)
+			theme.ambient = Color(0.81, 0.75, 0.90)
 		"ice":
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
 			theme.floor_props = [preload("res://art/snow_pile.res")]
@@ -143,7 +144,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/fish_rack.res"))
 			theme._stand(load("res://art/sled.res"))
 			theme.wall_detail_chance = 34
-			theme.ambient = Color(0.80, 0.88, 1.0)
+			theme.ambient = Color(0.74, 0.81, 0.92)
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -157,7 +158,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.sun_pool = load("res://art/sun_pool.res")
 			theme.sunbeam = load("res://art/sunbeam.res")
 			theme.first_emblem = 1
-			theme.ambient = Color(0.78, 0.84, 0.80)
+			theme.ambient = Color(0.72, 0.77, 0.74)
 		"kennel":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(
@@ -169,7 +170,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/dog_house_teal.res"))
 			theme._stand(load("res://art/kibble.res"))
 			theme._dig("res://art/pit_bones.res", Vector2.ZERO)
-			theme.ambient = Color(0.80, 0.72, 0.76)
+			theme.ambient = Color(0.74, 0.66, 0.70)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
@@ -180,7 +181,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_beams.res", Vector2.ZERO)
-			theme.ambient = Color(0.84, 0.76, 0.72)
+			theme.ambient = Color(0.77, 0.70, 0.66)
 		"sky":
 			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
 			theme.guard = load("res://art/sky_column.res")
@@ -208,7 +209,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.water = Water.CLEAR
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
-			theme.ambient = Color(0.78, 0.74, 0.84)
+			theme.ambient = Color(0.72, 0.68, 0.77)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/keep_window.res"), load("res://art/keep_light.res"))
@@ -223,7 +224,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.shine = 0.24
 			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
 			theme.pit_glow = Color(0.22, 0.05, 0.03)
-			theme.ambient = Color(0.88, 0.78, 0.88)
+			theme.ambient = Color(0.81, 0.72, 0.81)
 		_:
 			theme.name = "stone"
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
