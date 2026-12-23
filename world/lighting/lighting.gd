@@ -197,10 +197,11 @@ func _physics_process(delta: float) -> void:
 	for i: int in range(_loose.size() - 1, -1, -1):
 		if _loose[i].is_over():
 			_loose.remove_at(i)
-	for sources: Array[Source] in [_near, _loose]:
-		for source: Source in sources:
-			var here := not room.has_area() or room.has_point(source.place())
-			source.presence = move_toward(source.presence, float(here), delta / BLEND_TIME)
+	if room.has_area():
+		for sources: Array[Source] in [_near, _loose]:
+			for source: Source in sources:
+				var here := float(room.has_point(source.place()))
+				source.presence = move_toward(source.presence, here, delta / BLEND_TIME)
 	for child: Node in _map.get_children():
 		(child as CanvasItem).queue_redraw()
 	queue_redraw()
@@ -238,9 +239,11 @@ func _is_near(light: Source) -> bool:
 func _draw_lights() -> void:
 	for sources: Array[Source] in [_near, _loose]:
 		for source: Source in sources:
-			var strength := source.strength()
 			var place := source.place()
-			if strength > 0.0 and _view.grow(source.radius).has_point(place):
+			if not _view.grow(source.radius).has_point(place):
+				continue
+			var strength := source.strength()
+			if strength > 0.0:
 				var area := _on_map(place, source.radius * (0.92 + 0.08 * strength))
 				_canvas.draw_texture_rect(GLOW, area, false, _stored(source.color * strength))
 
