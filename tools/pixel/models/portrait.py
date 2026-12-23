@@ -3,6 +3,7 @@
 É o mesmo cachorro dos quadros do jogo, com o que só cabe neste tamanho: íris
 castanha, boca aberta, pelo com mechas e a medalha da coleira gravada."""
 
+import copy
 import math
 
 import numpy as np
@@ -64,12 +65,20 @@ GEM = Material("red", gloss=0.9, shift=0.10)
 
 def _eye(m, side, look):
     with m.push((side * 5.5, 1.5, 9.5), (4, side * 24, 0)):
-        if look != "open":
+        if look in ("shut", "happy"):
             # A pálpebra cai na piscada e faz um arco para cima no sorriso.
             curve = 1.3 if look == "shut" else -1.9
             for i in range(9):
                 a = math.radians(200 + i * 140 / 8)
                 m.ball((math.cos(a) * 2.6, (0.9 if curve > 0 else -0.6) + math.sin(a) * curve, 1.5), 0.46, BLACK if curve > 0 else LID)
+            return
+        if look == "half":
+            # Só a metade de baixo à vista, sob a borda escura da pálpebra.
+            m.ball((0, -1.0, 0), (2.7, 1.7, 1.4), BLACK)
+            m.ball((0, -1.2, 0.75), (2.0, 1.2, 1.1), IRIS)
+            m.ball((0, -0.9, 1.2), (1.4, 1.1, 0.9), BLACK)
+            for side in (-1, 1):
+                m.limb((side * 2.5, -0.5, 1.0), (0, 0.5, 1.7), 0.42, 0.5, BLACK)
             return
         m.ball((0, 0, 0), (2.75, 2.85, 1.5), BLACK)
         m.ball((0, -0.25, 0.75), (2.1, 2.2, 1.2), IRIS)
@@ -92,9 +101,37 @@ def _crown(m):
             m.ball((x * 1.13, 1.5, z * 1.13), (0.95, 0.95, 0.95), GEM)
 
 
-def bust(look="open", ear=0.0, breath=0.0, crown=False):
-    """look é a expressão dos olhos: open, shut ou happy. ear levanta a orelha
-    em pé e balança a dobrada, e breath enche o peito."""
+def bust(look="open", ear=0.0, breath=0.0, lift=None, sway=0.0, pant=0.0, crown=False):
+    """look é a expressão dos olhos: open, half, shut ou happy. ear levanta a orelha
+    em pé e balança a dobrada, breath enche o peito, lift ergue a cabeça, sway a
+    inclina, em graus, e pant abre a boca e põe a língua para fora."""
+    lift = breath if lift is None else lift
+    pose = _bust(look, ear, breath, lift, sway, pant, crown)
+    return _stuck(pose, _bust(look, 0.0, 0.0, 0.0, 0.0, 0.0, crown))
+
+
+def _stuck(model, rest):
+    """Prende o pelo às peças: a pintura lê cada ponto onde ele estaria na pose de
+    repouso, e as mechas não escorregam quando a cabeça se mexe."""
+
+    def at_rest(paint):
+        def painted(local, _model, part):
+            spots = np.empty_like(local)
+            for i in np.unique(part):
+                _kind, turn, at = rest.parts[i][:3]
+                spots[part == i] = local[part == i] @ turn.T + at
+            return paint(local, spots, part)
+
+        return painted
+
+    model.materials = [copy.copy(material) for material in model.materials]
+    for material in model.materials:
+        if material.paint:
+            material.paint = at_rest(material.paint)
+    return model
+
+
+def _bust(look, ear, breath, lift, sway, pant, crown):
     m = Model()
     m.push(scale=SCALE)
     # Peito e ombros, que somem atrás da grama.
@@ -105,16 +142,17 @@ def bust(look="open", ear=0.0, breath=0.0, crown=False):
     m.ring((0, -14.6 + breath * 0.15, 0.4), 9.3, 1.75, COLLAR, rot=(14, 0, 0))
     m.ball((0, -18.8 + breath * 0.15, 10.4), (2.9, 3.0, 1.1), TAG)
     m.ball((0, -16.2 + breath * 0.15, 10.3), 0.9, TAG)
-    with m.push((0, breath * 0.35, 0.6), (0, 0, -4)):
+    with m.push((0, lift * 0.35, 0.6), (0, 0, -4 + sway)):
         # Crânio largo, bochechas e focinho.
         m.ball((0, 0.4, 0), (13.0, 11.4, 10.8), COAT)
         m.ball((0, -3.2, 5.6), (9.8, 7.4, 6.4), COAT, blend=5)
         m.ball((-6.4, -5.2, 5.0), (5.6, 5.6, 5.2), FUR, blend=2)
         m.ball((6.4, -5.2, 5.0), (5.6, 5.6, 5.2), FUR, blend=2)
         # Boca aberta, com a língua, por trás do focinho.
-        m.ball((0, -9.8, 7.6), (5.0, 3.9, 4.6), MUZZLE, blend=2)
-        m.ball((0, -8.7, 10.0), (4.3, 3.1, 3.2), MOUTH)
-        m.ball((0, -9.9, 11.6), (3.0, 2.0, 2.2), TONGUE)
+        jaw = pant * 0.5
+        m.ball((0, -9.8 - jaw, 7.6), (5.0, 3.9, 4.6), MUZZLE, blend=2)
+        m.ball((0, -8.7 - jaw * 0.6, 10.0), (4.3, 3.1 + jaw * 0.3, 3.2), MOUTH)
+        m.ball((0, -9.9 - jaw * 1.3, 11.6 + jaw * 0.4), (3.0, 2.0 + jaw * 0.4, 2.2), TONGUE)
         for side in (-1, 1):
             m.ball((side * 3.3, -5.0, 11.2), (4.2, 3.5, 4.4), MUZZLE, blend=2.2)
             m.ball((side * 2.9, -7.7, 12.4), (0.55, 0.9, 0.5), TOOTH)

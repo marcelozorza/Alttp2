@@ -132,6 +132,32 @@ def outline(image, color=palette.INK):
     return out
 
 
+def backlight(image, behind, color, reach=4, strength=0.8):
+    """Contraluz: por dentro do contorno, a borda do desenho recebe a cor da luz que
+    está atrás dele, que entra mais fundo aqui e menos ali, como em pelo ou folha.
+    behind é o quanto cada ponto do fundo brilha, de 0 a 1."""
+    solid = image[..., 3] > 0
+    height, width = solid.shape
+    edge = reach + 1
+    wide = np.pad(solid, edge)
+    glare = np.pad(np.where(solid, 0.0, behind), edge)
+
+    def beside(mask, down, across):
+        return mask[edge + down : edge + down + height, edge + across : edge + across + width]
+
+    inner = solid & beside(wide, 1, 0) & beside(wide, -1, 0) & beside(wide, 0, 1) & beside(wide, 0, -1)
+    deep = 1 + (reach - 1) * (0.5 + 0.5 * noise(width, height, 9, 7))
+    gain = np.zeros(solid.shape)
+    for away in range(2, reach + 1):
+        fall = strength * np.clip(1 - (away - 2) / deep, 0, 1)
+        for down, across in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)):
+            gain = np.maximum(gain, fall * beside(glare, down * away, across * away))
+    out = image.copy()
+    mix = gain[inner][:, None]
+    out[inner, :3] = np.round(image[inner, :3] * (1 - mix) + np.array(palette.rgb(color)) * mix)
+    return out
+
+
 def blobs(width, height, items, rim=None):
     """Bolas macias pintadas da de trás para a da frente: poeira, fumaça, fogo,
     gosma. Cada item é (x, y, raio, rampa, escuro, claro). A luz vem de cima, à
