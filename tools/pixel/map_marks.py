@@ -112,13 +112,7 @@ INNER = {
 
 
 def _drawn(rows):
-    image = fx.blank(*SIZE)
-    top, left = (SIZE[1] - len(rows)) // 2, (SIZE[0] - len(rows[0])) // 2
-    for y, row in enumerate(rows):
-        for x, letter in enumerate(row):
-            if letter != ".":
-                image[top + y, left + x] = (*palette.rgb(COLORS[letter]), 255)
-    return image
+    return fx.dots(fx.blank(*SIZE), rows, COLORS, (SIZE[0] - len(rows[0])) // 2, (SIZE[1] - len(rows)) // 2)
 
 
 def draws():

@@ -65,9 +65,10 @@ def items():
         "ui_focus": interface.focus,
         "ui_tab": interface.tab,
         "ui_bar": interface.bar,
+        "ui_pointer": interface.pointer,
         "map_paper": paper.parchment,
     }
-    for kind in ("normal", "hover", "pressed", "off"):
+    for kind in ("normal", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
     for kind in ("ready", "held", "empty", "spent"):

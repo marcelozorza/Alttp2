@@ -18,6 +18,16 @@ def blank(width, height):
     return np.zeros((height, width, 4), np.uint8)
 
 
+def dots(image, rows, colors, left, top):
+    """Desenho em texto por cima de outro: cada letra é um pixel com a cor dela, e o
+    ponto é vazio."""
+    for y, row in enumerate(rows):
+        for x, letter in enumerate(row):
+            if letter != ".":
+                image[top + y, left + x] = (*palette.rgb(colors[letter]), 255)
+    return image
+
+
 def ease(value, low, high):
     """De 0 a 1 entre low e high, com a chegada e a saída suaves."""
     u = np.clip((value - low) / (high - low), 0, 1)

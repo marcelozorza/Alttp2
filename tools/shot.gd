@@ -117,12 +117,15 @@ func _run() -> void:
 	var count := int(_args.get("tira", "1"))
 	if _args.has("tela") and count == 1:
 		await _frames(SCREEN_WAIT)
-	var subject := _subject(stage.scene(), player)
+	var subject: Node2D = null
 	for i: int in count:
 		await RenderingServer.frame_post_draw
 		var file := output if count == 1 else output.replace(".png", "_%02d.png" % i)
 		var photo := get_window().get_texture().get_image()
 		if _args.has("recorte"):
+			# Na troca de tela no meio da tira, o Giorgino de antes já saiu.
+			if not is_instance_valid(subject):
+				subject = _subject(stage.scene(), Player.find(get_tree()))
 			photo = photo.get_region(_around(subject))
 		photo.save_png(file)
 		await _frames(int(_args.get("passo", "4")))
