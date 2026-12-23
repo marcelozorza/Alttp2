@@ -45,8 +45,6 @@ const SOLID_WORLD := "#~o"
 ## e depois do qual ele cai no mundo e tenta de novo.
 const DEFEAT_CHAPTER := 2
 const WORLD_DEFEAT_AFTER := 1
-## Ticks que as telas de fim e de derrota têm, no máximo, para ligar os botões.
-const END_LIMIT := 300
 
 var _driver: Node
 var _remove_world_enemies := OS.get_cmdline_user_args().has("sem-inimigos")
@@ -62,32 +60,6 @@ func _check(what: String, passed: bool, detail := "") -> void:
 	else:
 		_failures += 1
 		print("FALHOU: %s %s" % [what, detail])
-
-
-func _scene() -> Node:
-	return get_tree().current_scene
-
-
-func _button(text: String, root: Node) -> Button:
-	var button := root as Button
-	if button and button.text == text and button.visible:
-		return button
-	for child: Node in root.get_children():
-		var found := _button(text, child)
-		if found:
-			return found
-	return null
-
-
-## Espera a tela chegar ao fim da animação e ligar o botão, até ticks.
-func _awake_button(text: String, screen: Node, ticks: int) -> Button:
-	var button := _button(text, screen)
-	for _i: int in ticks:
-		if button and not button.disabled and (screen as CanvasLayer).visible:
-			break
-		await _frames(1)
-		button = _button(text, screen)
-	return button
 
 
 ## Espera a cena atual virar a do caminho, até max ticks.
@@ -109,7 +81,7 @@ func _run() -> void:
 	add_child(_driver)
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _wait_scene(Flow.TITLE_SCENE, 60)
-	var new_game := _button("Novo jogo", _scene())
+	var new_game := _button("Novo jogo")
 	_check("botão Novo jogo na tela de título", new_game != null)
 	if new_game:
 		new_game.pressed.emit()
@@ -435,12 +407,11 @@ func _print_difficulty(chapter: Chapter, number: int) -> void:
 	var player := chapter.player()
 	var by_damage := {}
 	var bosses: Array[String] = []
-	for node: Node in _all(chapter):
-		if node is Enemy and not node is Trail:
-			var damage := (node as Enemy).damage
-			by_damage[damage] = by_damage.get(damage, 0) + 1
-		elif node is Boss:
-			bosses.append("%s %d" % [node.name, (node as Boss).max_health])
+	for enemy: Enemy in _in_chapter(Enemy, chapter):
+		if not enemy is Trail:
+			by_damage[enemy.damage] = by_damage.get(enemy.damage, 0) + 1
+	for boss: Boss in _in_chapter(Boss, chapter):
+		bosses.append("%s %d" % [boss.name, boss.max_health])
 	var light := ceili(1 * player.damage_scale)
 	var heavy := ceili(2 * player.damage_scale)
 	print(
@@ -464,29 +435,13 @@ func _print_difficulty(chapter: Chapter, number: int) -> void:
 	)
 
 
-func _all(node: Node) -> Array[Node]:
-	var found: Array[Node] = []
-	for child: Node in node.get_children():
-		found.append(child)
-		found.append_array(_all(child))
-	return found
-
-
 ## Atalho da dungeon de teste e dos capítulos 1 a 3: cada baú aberto com a
 ## espada, encostado nele, como no teste de fumaça, e o Giorgino na sala do
 ## chefe.
 func _shortcut(chapter: Chapter) -> void:
 	var player := chapter.player()
 	player.invulnerable = true
-	var opened := 0
-	for chest: Chest in chapter.chests():
-		player.global_position = chest.global_position + Vector2(0, 28)
-		player.velocity = Vector2.ZERO
-		await _frames(4)
-		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-		await _frames(4)
-		if chest.is_open:
-			opened += 1
+	var opened := await _open_chests(chapter)
 	_check(
 		"atalho: baús abertos %d/%d" % [opened, chapter.chests().size()],
 		opened == chapter.chests().size()
@@ -517,15 +472,11 @@ func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
 	return near + Vector2i.DOWN * 3
 
 
-## Os chefes caem como no teste de fumaça: os antigos pelos golpes, os novos,
-## que só caem do jeito deles (testes próprios), direto.
+## Com o Giorgino já na sala deles, vence os chefes do capítulo.
 func _beat_bosses(chapter: Chapter, number: int) -> void:
 	var player := chapter.player()
 	player.invulnerable = true
-	var bosses: Array[Boss] = []
-	for node: Node in _all(chapter):
-		if node is Boss:
-			bosses.append(node as Boss)
+	var bosses := _in_chapter(Boss, chapter)
 	_check("capítulo %d tem chefe" % number, not bosses.is_empty())
 	var goal_room := chapter.rooms.of_cell(chapter.map.find(chapter.data.goal))
 	_check(
@@ -533,48 +484,23 @@ func _beat_bosses(chapter: Chapter, number: int) -> void:
 		chapter.rooms.of_point(player.global_position) == goal_room,
 		"sala %s" % chapter.rooms.of_point(player.global_position)
 	)
-	var kinds := [
-		Hit.Kind.BLAST,
-		Hit.Kind.FIRE,
-		Hit.Kind.STRONG_FIRE,
-		Hit.Kind.SWORD,
-		Hit.Kind.SWORD,
-		Hit.Kind.BLAST,
-	]
 	for boss: Boss in bosses:
-		var special := (
-			boss is GuardDog
-			or boss is Scarecrow
-			or boss is Gargoyle
-			or boss is DrillMole
-			or boss is IronKing
-		)
-		var guard := 0
-		while boss.health > 0 and guard < 400 and not special:
-			for kind: int in kinds:
-				boss.take_hit(1, Vector2.DOWN, kind)
-				await _frames(2)
-			guard += 1
-		if boss.health > 0:
-			boss.health = 0
-			boss.call("_die")
-		await _frames(2)
+		await _beat(boss)
 		print("  chefe %s vencido" % boss.name)
 
 
 ## Vai à relíquia: pelos botões quando o capítulo tem rota, senão encostado.
 func _take_relic(chapter: Chapter, number: int) -> bool:
-	var relic: Relic = null
+	var relics := []
 	for _i: int in 180:
 		await _frames(1)
-		for node: Node in _all(chapter):
-			if node is Relic:
-				relic = node as Relic
-		if relic:
+		relics = _in_chapter(Relic, chapter)
+		if not relics.is_empty():
 			break
-	_check("relíquia apareceu no capítulo %d" % number, relic != null)
-	if relic == null:
+	_check("relíquia apareceu no capítulo %d" % number, not relics.is_empty())
+	if relics.is_empty():
 		return false
+	var relic: Relic = relics[0]
 	var player := chapter.player()
 	if number >= ROUTED_FROM:
 		var cell := ChapterMap.cell_of(relic.global_position)
@@ -606,8 +532,8 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	else:
 		_check("tela de fim sem vitória: %s" % title, not title.begins_with("Você venceu"))
 	_driver.call("forget")
-	var back := await _awake_button("Voltar ao mundo", end, END_LIMIT)
-	_check("botão Voltar ao mundo", back != null and not back.disabled)
+	var back := await _awake_button("Voltar ao mundo", end)
+	_check("botão Voltar ao mundo", back != null)
 	if back == null:
 		return false
 	back.pressed.emit()
@@ -663,11 +589,8 @@ func _fall(scene: Node, player: Player, button_text: String) -> bool:
 	player.invulnerable = false
 	player.take_hit(999, Vector2.ZERO)
 	var defeat: DefeatScreen = scene.get_node("DefeatScreen")
-	var button := await _awake_button(button_text, defeat, END_LIMIT)
-	_check(
-		"tela de derrota com %s" % button_text,
-		defeat.visible and button != null and not button.disabled
-	)
+	var button := await _awake_button(button_text, defeat)
+	_check("tela de derrota com %s" % button_text, defeat.visible and button != null)
 	if button == null:
 		return false
 	button.pressed.emit()

@@ -12,6 +12,27 @@ const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"mov
 const REST := 24
 ## Distância do ponto, em cada eixo, abaixo da qual o botão é solto.
 const SLACK := 2.0
+## Quadros que um botão pode levar para aparecer e ligar: a tela de vitória é a mais longa.
+const AWAKE_LIMIT := 600
+## Os chefes que só caem do jeito deles (o osso na cara, o anel apagado pela ventarola,
+## pousada, arrancada pela guia), que os testes próprios conferem pelos botões.
+const OWN_WAY: Array[Script] = [
+	preload("res://enemies/guard_dog.gd"),
+	preload("res://enemies/scarecrow.gd"),
+	preload("res://enemies/gargoyle.gd"),
+	preload("res://enemies/drill_mole.gd"),
+	preload("res://enemies/iron_king.gd"),
+]
+## Os golpes que derrubam qualquer outro, na ordem: um deles quebra a casca, e outro
+## fere o que há dentro.
+const BEATING: Array[Hit.Kind] = [
+	Hit.Kind.BLAST,
+	Hit.Kind.FIRE,
+	Hit.Kind.STRONG_FIRE,
+	Hit.Kind.SWORD,
+	Hit.Kind.SWORD,
+	Hit.Kind.BLAST,
+]
 
 var _chapter: Chapter
 var _player: Player
@@ -131,6 +152,24 @@ func _head_to(target: Vector2) -> void:
 		Input.action_press(&"move_down")
 
 
+## Uma tecla do teclado que desce, sobe ou, com echo, segue apertada.
+func _send_key(key: Key, pressed: bool, echo := false) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	event.echo = echo
+	Input.parse_input_event(event)
+	await _frames(1)
+
+
+## Uma tecla do teclado, apertada e solta.
+func _key(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		await _send_key(key, pressed)
+		await _frames(2)
+
+
 ## Um botão do controle, apertado e solto.
 func _joy(button: JoyButton) -> void:
 	for pressed: bool in [true, false]:
@@ -185,6 +224,32 @@ func _go(cell: Vector2i, facing := Vector2.ZERO, rest := REST) -> void:
 	await _place(_center(cell), facing, rest)
 
 
+# --- A tela em andamento --------------------------------------------------
+
+
+func _scene() -> Node:
+	return get_tree().current_scene
+
+
+## O primeiro botão à vista com o texto, na tela em andamento ou dentro de root.
+func _button(text: String, root: Node = null) -> Button:
+	var screen := root if root else _scene()
+	for button: Button in screen.find_children("*", "Button", true, false):
+		if button.text == text and button.is_visible_in_tree():
+			return button
+	return null
+
+
+## O mesmo botão, já ligado, no fim da animação da tela em que ele está.
+func _awake_button(text: String, root: Node = null) -> Button:
+	for _i: int in AWAKE_LIMIT:
+		var button := _button(text, root)
+		if button and not button.disabled:
+			return button
+		await _frames(1)
+	return null
+
+
 # --- O que há no capítulo -------------------------------------------------
 
 
@@ -196,6 +261,36 @@ func _in_chapter(script: Script, node: Node = _chapter) -> Array:
 			found.append(child)
 		found.append_array(_in_chapter(script, child))
 	return found
+
+
+## Encosta em cada baú e o abre com a espada. Devolve quantos abriram.
+func _open_chests(chapter: Chapter) -> int:
+	var player := chapter.player()
+	var opened := 0
+	for chest: Chest in chapter.chests():
+		player.global_position = chest.global_position + Vector2(0, 28)
+		player.velocity = Vector2.ZERO
+		await _frames(4)
+		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+		await _frames(4)
+		if chest.is_open:
+			opened += 1
+	return opened
+
+
+## Vence um chefe com golpes de todo tipo. Os que só caem do jeito deles caem direto.
+func _beat(boss: Boss) -> void:
+	if OWN_WAY.any(func(kind: Script) -> bool: return is_instance_of(boss, kind)):
+		boss.health = 0
+		boss.call("_die")
+		await _frames(2)
+		return
+	for _round: int in 400:
+		for kind: Hit.Kind in BEATING:
+			boss.take_hit(1, Vector2.DOWN, kind)
+			await _frames(2)
+		if boss.health <= 0:
+			return
 
 
 ## Primeiro objeto de uma classe no capítulo, ou null.

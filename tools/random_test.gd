@@ -224,18 +224,18 @@ func _check_walls() -> void:
 
 
 func _press(action: StringName, ticks: int) -> void:
-	_send(action, true)
+	_send_action(action, true)
 	_held[action] = Engine.get_physics_frames() + ticks
 
 
 func _release_held(all := false) -> void:
 	for action: StringName in _held.keys():
 		if all or Engine.get_physics_frames() >= _held[action]:
-			_send(action, false)
+			_send_action(action, false)
 			_held.erase(action)
 
 
-func _send(action: StringName, pressed: bool) -> void:
+func _send_action(action: StringName, pressed: bool) -> void:
 	var event := InputEventAction.new()
 	event.action = action
 	event.pressed = pressed

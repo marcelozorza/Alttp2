@@ -21,6 +21,10 @@ const NOWHERE := Vector2(40.0, 330.0)
 var _stage := STAGE.instantiate() as Stage
 
 
+func _scene() -> Node:
+	return _stage.scene()
+
+
 func _run() -> void:
 	get_tree().root.add_child(_stage)
 	await _frames(CHANGE)
@@ -37,15 +41,15 @@ func _run() -> void:
 
 func _check_title() -> void:
 	_focus_is("o título abre em", "Novo jogo")
-	await _press(KEY_DOWN)
+	await _key(KEY_DOWN)
 	_focus_is("para baixo leva a", "Randomizado")
-	await _press(KEY_UP)
+	await _key(KEY_UP)
 	_focus_is("para cima volta a", "Novo jogo")
 	await _point_at("Templo")
 	_focus_is("o mouse leva o foco a", "Templo")
 	await _click(NOWHERE)
 	_focus_is("o clique fora dos botões deixa o foco em", "Templo")
-	await _press(KEY_RIGHT)
+	await _key(KEY_RIGHT)
 	_focus_is("e as teclas seguem dali para", "Lago gelado")
 
 
@@ -53,68 +57,68 @@ func _check_title() -> void:
 func _check_way_out() -> void:
 	await _open_temple()
 	_expect("o clique no Templo abre a dungeon", _chapter != null)
-	await _send(KEY_DOWN, true)
+	await _send_key(KEY_DOWN, true)
 	for _i: int in CHANGE * 4:
 		if not is_instance_valid(_chapter):
 			break
-		await _send(KEY_DOWN, true, true)
+		await _send_key(KEY_DOWN, true, true)
 	await _repeat(KEY_DOWN, CHANGE)
 	_focus_is("quem sai segurando para baixo acha o título em", "Novo jogo")
-	await _send(KEY_DOWN, false)
-	await _send(KEY_DOWN, true)
+	await _send_key(KEY_DOWN, false)
+	await _send_key(KEY_DOWN, true)
 	await _repeat(KEY_DOWN, 1)
-	await _send(KEY_DOWN, false)
+	await _send_key(KEY_DOWN, false)
 	await _frames(2)
 	_focus_is("a tecla apertada de novo anda e se repete até", "Playtest")
 
 
 func _check_pause() -> void:
 	await _open_temple()
-	await _press(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 	_expect("a pausa para o jogo", get_tree().paused)
 	_focus_is("a pausa abre em", "Continuar")
-	await _press(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 	_expect("a mesma tecla solta o jogo", not get_tree().paused)
-	await _press(KEY_ESCAPE)
-	await _press(KEY_ENTER)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
 	_expect("Continuar solta o jogo", not get_tree().paused)
 
 
 func _check_defeat() -> void:
-	await _send(KEY_DOWN, true)
+	await _send_key(KEY_DOWN, true)
 	_player.take_hit(1000, Vector2.DOWN)
 	await _repeat(KEY_DOWN, DEFEAT)
 	_focus_is("quem cai segurando para baixo acha a derrota em", "Tentar de novo")
-	await _send(KEY_DOWN, false)
-	await _press(KEY_ENTER)
+	await _send_key(KEY_DOWN, false)
+	await _key(KEY_ENTER)
 	await _frames(CHANGE)
 	_enter_chapter()
 	_expect("tentar de novo recomeça a dungeon", _player != null and _player.health > 0)
-	await _press(KEY_ESCAPE)
-	await _press(KEY_DOWN)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
 	_focus_is("na pausa, para baixo leva a", "Sair do capítulo")
-	await _press(KEY_ENTER)
+	await _key(KEY_ENTER)
 	await _frames(CHANGE)
 	_focus_is("e sair volta ao título, em", "Novo jogo")
 
 
 func _check_seed() -> void:
-	await _press(KEY_DOWN)
-	await _press(KEY_ENTER)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
 	await _frames(CHANGE)
 	_focus_is("o randomizado abre em", "Jogar")
-	var field := _stage.scene().find_children("*", "SeedField", true, false)[0] as SeedField
+	var field := _scene().find_children("*", "SeedField", true, false)[0] as SeedField
 	var before := field.value
-	await _press(KEY_DOWN)
-	await _press(KEY_DOWN)
-	await _press(KEY_ENTER)
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
 	_expect("digitar põe o foco nos dígitos", field.has_focus())
-	await _press(KEY_UP)
+	await _key(KEY_UP)
 	_expect("para cima muda o primeiro dígito", absi(field.value - before) >= 100000)
-	await _press(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 	_expect("cancelar devolve a semente", field.value == before)
 	_focus_is("e o foco volta a", "Jogar")
-	await _press(KEY_ESCAPE)
+	await _key(KEY_ESCAPE)
 	await _frames(CHANGE)
 	_focus_is("cancelar de novo volta ao título, em", "Novo jogo")
 
@@ -135,16 +139,9 @@ func _enter_chapter() -> void:
 
 
 func _focus_is(what: String, text: String) -> void:
-	var focused := _stage.scene().get_viewport().gui_get_focus_owner() as Button
+	var focused := _scene().get_viewport().gui_get_focus_owner() as Button
 	var found := focused.text if focused else "nada"
 	_expect("%s %s (%s)" % [what, text, found], found == text)
-
-
-func _button(text: String) -> Button:
-	for button: Button in _stage.scene().find_children("*", "Button", true, false):
-		if button.text == text and button.is_visible_in_tree():
-			return button
-	return null
 
 
 ## O meio de um botão, em pixels do mundo.
@@ -156,26 +153,10 @@ func _middle_of(text: String) -> Vector2:
 # --- Teclas e mouse -------------------------------------------------------
 
 
-func _send(key: Key, pressed: bool, echo := false) -> void:
-	var event := InputEventKey.new()
-	event.keycode = key
-	event.physical_keycode = key
-	event.pressed = pressed
-	event.echo = echo
-	Input.parse_input_event(event)
-	await _frames(1)
-
-
-func _press(key: Key) -> void:
-	await _send(key, true)
-	await _send(key, false)
-	await _frames(2)
-
-
 ## O sistema repete a tecla que segue apertada.
 func _repeat(key: Key, times := REPEATS) -> void:
 	for _i: int in times:
-		await _send(key, true, true)
+		await _send_key(key, true, true)
 
 
 func _point_at(text: String) -> void:
