@@ -16,6 +16,14 @@ const ROOM_TILES := ChapterRooms.ROOM_TILES
 ## pixels do mundo. A ponta das chamas passa do alto da sala, e sem isso ela
 ## aparecia na borda da sala de cima.
 const LIT_MARGIN := 6.0
+## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
+const TORCH_REACH := 170.0
+const WINDOW_REACH := 76.0
+## Do canto do desenho dos raios de sol ao ponto em que eles batem.
+const BEAM_FOOT := Vector2(150.0, 200.0)
+## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
+const BEAM_BEAT := 420.0
+const BEAM_FADE := 0.35
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -36,13 +44,16 @@ var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
 var rooms := ChapterRooms.new([])
-## Luzes das tochas, para a iluminação: [posição, tema].
-var torches: Array[Array] = []
+## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor].
+var lights: Array[Array] = []
 
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 ## Chamas de cada sala, pela área da sala no mundo.
 var _flames := {}
+var _beams: Array[Sprite2D] = []
+## Material das luzes, que somam em vez de cobrir.
+var _adds := CanvasItemMaterial.new()
 
 
 ## Uma sala. Desenha o que é fixo.
@@ -56,12 +67,30 @@ class RoomCanvas:
 		view.paint_room(self, decor)
 
 
+## A luz das janelas e do sol numa sala, somada ao piso.
+class GlowCanvas:
+	extends Node2D
+
+	var glows: Array[Array] = []
+
+	func _draw() -> void:
+		for glow: Array in glows:
+			draw_texture(glow[0], glow[1])
+
+
+func _init() -> void:
+	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+
+
 func _process(_delta: float) -> void:
 	for look: ShaderMaterial in _pit_looks.values():
 		look.set_shader_parameter(&"seconds", Clock.tick / 60.0)
 	var view := get_canvas_transform().affine_inverse() * get_viewport_rect()
 	for area: Rect2 in _flames:
 		(_flames[area] as Flames).lit = view.intersects(area.grow(-LIT_MARGIN))
+	for beam: Sprite2D in _beams:
+		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
+		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
 
 
 ## O material do fundo dos buracos, um só para todas as salas.
@@ -75,8 +104,9 @@ func pit_look(clouds: Texture2D) -> ShaderMaterial:
 func refresh() -> void:
 	for child: Node in get_children():
 		child.queue_free()
-	torches.clear()
+	lights.clear()
 	_flames.clear()
+	_beams.clear()
 	if not map:
 		return
 	if not theme:
@@ -99,6 +129,7 @@ func _build(area: Rect2i, look: DungeonTheme) -> void:
 	room.decor = RoomDecor.new(map, area, look)
 	add_child(room)
 	_add_flames(room)
+	_add_daylight(room)
 
 
 ## Tema de uma tela, na posição dela em telas.
@@ -281,7 +312,7 @@ func _add_flames(room: RoomCanvas) -> void:
 	for corner: Vector2 in room.decor.torches:
 		for wick: Vector2 in look.wicks:
 			points.append(corner + wick)
-		torches.append([corner + look.sconce.get_size() / 2.0, look])
+		lights.append([corner + look.sconce.get_size() / 2.0, TORCH_REACH, look.torch_light, 0.12])
 	if look.flame and not points.is_empty():
 		var flames := Flames.new()
 		flames.sheet = look.flame
@@ -290,3 +321,27 @@ func _add_flames(room: RoomCanvas) -> void:
 		var tile := TileAtlas.TILE
 		var area := Rect2(room.decor.area)
 		_flames[Rect2(area.position * tile, area.size * tile)] = flames
+
+
+func _add_daylight(room: RoomCanvas) -> void:
+	var look := room.decor.look
+	if room.decor.glows.is_empty():
+		return
+	var canvas := GlowCanvas.new()
+	canvas.glows = room.decor.glows
+	canvas.material = _adds
+	room.add_child(canvas)
+	for glow: Array in canvas.glows:
+		var texture := glow[0] as Texture2D
+		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
+		lights.append([middle, maxf(texture.get_width(), WINDOW_REACH), look.window_glow, 0.0])
+		if texture == look.sun_pool:
+			var beam := Sprite2D.new()
+			beam.texture = look.sunbeam
+			beam.centered = false
+			beam.position = ArtTexture.snap(middle - BEAM_FOOT)
+			beam.material = _adds
+			beam.z_as_relative = false
+			beam.z_index = Lighting.LAYER + 1
+			room.add_child(beam)
+			_beams.append(beam)

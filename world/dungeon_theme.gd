@@ -34,6 +34,7 @@ const BY_CHAPTER := {
 }
 const FIRE_LIGHT := Color(0.98, 0.56, 0.20)
 const ICE_LIGHT := Color(0.30, 0.52, 0.62)
+const DAY_LIGHT := Color(0.34, 0.31, 0.22)
 
 var name := "stone"
 var atlas: Texture2D
@@ -55,6 +56,13 @@ var flame: SpriteSheet
 var wicks: Array[Vector2] = []
 ## O que fica pendurado entre as tochas e o que fica pelo chão (RoomDecor).
 var hangings: Array[Texture2D] = []
+## A luz que cada janela põe no piso, pelo desenho da janela, e o clarão em
+## volta dela.
+var window_lights := {}
+var window_glow := DAY_LIGHT
+## O sol que entra por um furo do teto e bate na peça do centro da sala.
+var sun_pool: Texture2D
+var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
 ## Peça alta que fica aos pares junto da parede do norte.
 var guard: Texture2D
@@ -66,6 +74,8 @@ var emblem := Vector2i(4, 4)
 ## Cor do ambiente longe das tochas. Multiplica o que está na tela.
 var ambient := Color(0.70, 0.71, 0.86)
 var torch_light := FIRE_LIGHT
+## Sombra das nuvens, nos lugares a céu aberto.
+var clouds := 0.0
 
 
 static func for_chapter(chapter: int) -> DungeonTheme:
@@ -84,7 +94,11 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	match theme_name:
 		"castle":
 			theme._light_with(preload("res://art/candelabra.res"), CANDLE_FLAME, CANDLE_WICKS)
-			theme.hangings = [preload("res://art/banner.res")]
+			theme._open_window(
+				load("res://art/castle_window.res"), load("res://art/castle_light.res")
+			)
+			theme.hangings.append(preload("res://art/banner.res"))
+			theme.window_glow = Color(0.34, 0.20, 0.36)
 			theme.emblem = Vector2i(6, 4)
 			theme.ambient = Color(0.88, 0.82, 0.98)
 		"ice":
@@ -98,15 +112,21 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
+			theme.sun_pool = load("res://art/sun_pool.res")
+			theme.sunbeam = load("res://art/sunbeam.res")
 			theme.ambient = Color(0.78, 0.84, 0.80)
 		"kennel":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
-			theme.hangings = [preload("res://art/kennel_bars.res"), CHAIN, CHAIN]
+			theme._open_window(
+				load("res://art/kennel_bars.res"), load("res://art/kennel_light.res")
+			)
+			theme.hangings.append(CHAIN)
 			theme.floor_props = [preload("res://art/dog_bowl.res"), BONES]
 			theme.ambient = Color(0.80, 0.72, 0.76)
 		"windmill":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
-			theme.hangings = [preload("res://art/gear.res"), preload("res://art/sky_window.res")]
+			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
+			theme.hangings.append(preload("res://art/gear.res"))
 			theme.floor_props = [preload("res://art/flour_sack.res")]
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(0.84, 0.76, 0.72)
@@ -115,7 +135,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.guard = preload("res://art/sky_column.res")
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
-			theme.ambient = Color(0.94, 0.95, 1.0)
+			theme.ambient = Color(1.0, 1.0, 1.0)
+			theme.clouds = 0.24
 			theme.pit = load("res://art/pit_sky.res")
 			theme.pit_clouds = load("res://art/pit_clouds.res")
 			theme.depth = Color(0.20, 0.40, 0.73)
@@ -127,9 +148,10 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.78, 0.74, 0.84)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
-			theme.hangings = [
-				preload("res://art/keep_banner.res"), preload("res://art/keep_shield.res")
-			]
+			theme._open_window(load("res://art/keep_window.res"), load("res://art/keep_light.res"))
+			theme.hangings.append(preload("res://art/keep_banner.res"))
+			theme.hangings.append(preload("res://art/keep_shield.res"))
+			theme.window_glow = Color(0.40, 0.14, 0.18)
 			theme.guard = preload("res://art/keep_armor.res")
 			theme.emblem = Vector2i(6, 4)
 			theme.ambient = Color(0.88, 0.78, 0.88)
@@ -148,3 +170,8 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	sconce = fixture
 	flame = sheet
 	wicks = points
+
+
+func _open_window(window: Texture2D, light: Texture2D) -> void:
+	hangings.append(window)
+	window_lights[window] = light

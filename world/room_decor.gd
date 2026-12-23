@@ -12,14 +12,18 @@ extends RefCounted
 ## Quem fica sobre a peça do centro sem a esconder: personagens e as marcas de
 ## onde eles nascem.
 const STANDING := MapLegend.PLAYER + "_"
-## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante são 7.
+## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante, a largura
+## de um vão, em casas. O número de vãos é sempre ímpar, para haver um no meio.
 const BAYS := {5: 1, 10: 3, 15: 5}
+const BAY := 2.6
 ## Distância mínima entre duas tochas, em casas.
 const TORCH_GAP := 2.6
 ## Do fim do trecho ao meio da coluna que fica na ponta, em casas.
 const PIER_INSET := 0.25
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
+## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
+const LIGHT_GAP := 6.0
 ## Distância mínima das peças altas ao meio da tela, em casas, e o pé delas
 ## dentro da casa. Rente à parede, ninguém passa por trás.
 const GUARD_REACH := 2.0
@@ -40,6 +44,8 @@ var piers: Array[Vector2] = []
 ## Bandeiras e o que fica no chão: [desenho, canto].
 var hangings: Array[Array] = []
 var strewn: Array[Array] = []
+## A luz das janelas e do sol no piso: [desenho, canto].
+var glows: Array[Array] = []
 ## Casas da peça do centro. Sem lugar para ela, não tem área.
 var emblem := Rect2i()
 
@@ -96,7 +102,7 @@ func _dress(wall: Rect2i) -> void:
 		_add_pier(wall.end.x - PIER_INSET, wall.position.y)
 	if length < 3:
 		return
-	var bays := 7
+	var bays := int(length / BAY) | 1
 	for limit: int in BAYS:
 		if length <= limit:
 			bays = BAYS[limit]
@@ -139,12 +145,32 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + top))
 	if texture != look.sconce:
 		hangings.append([texture, corner])
+		_cast_light(texture, x, y + 1)
 		return
 	for other: Vector2 in torches:
 		var apart := (other - corner).abs() / tile
 		if maxf(apart.x, apart.y) < TORCH_GAP:
 			return
 	torches.append(corner)
+
+
+## A luz da janela no piso, só onde ele é livre e plano até onde ela chega.
+func _cast_light(window: Texture2D, x: float, y: int) -> void:
+	var light: Texture2D = look.window_lights.get(window)
+	if not light:
+		return
+	var tile := TileAtlas.TILE
+	var size := light.get_size()
+	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + LIGHT_GAP))
+	var from := ChapterMap.cell_of(corner)
+	var to := ChapterMap.cell_of(corner + size - Vector2.ONE)
+	var level := _map.height_level(from)
+	for row: int in range(from.y, to.y + 1):
+		for column: int in range(from.x, to.x + 1):
+			var cell := Vector2i(column, row)
+			if not _map.is_firm(cell) or _map.height_level(cell) != level:
+				return
+	glows.append([light, corner])
 
 
 ## Põe uma coluna com o meio em x, medido em casas.
@@ -170,6 +196,9 @@ func _place_emblem() -> void:
 			if not is_open or _map.height_level(cell) != level:
 				return
 	emblem = place
+	if look.sun_pool:
+		var middle := Vector2(area.position * 2 + area.size) / 2.0 * TileAtlas.TILE
+		glows.append([look.sun_pool, ArtTexture.snap(middle - look.sun_pool.get_size() / 2.0)])
 
 
 ## Um par de peças altas, armadura ou coluna, à frente das colunas da parede do
