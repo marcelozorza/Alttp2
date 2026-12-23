@@ -94,7 +94,8 @@ func _run() -> void:
 				if (node as Boss).health == 0:
 					node.call("_die")
 			elif node is Enemy and float(_args["vida"]) == 0.0:
-				node.call("_die")
+				var foe := node as Enemy
+				node.call("_die", foe.global_position - player.global_position)
 	for action: String in (_args.get("aperta", "") as String).split(",", false):
 		Input.action_press(action)
 	if _args.has("solta"):

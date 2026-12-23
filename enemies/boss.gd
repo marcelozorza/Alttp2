@@ -285,7 +285,7 @@ func _die() -> void:
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
 	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
-	BossFall.spawn(art)
+	BossFall.spawn(art, core_sheet, _look)
 	visible = false
 	_set_solid(false)
 	defeated.emit()

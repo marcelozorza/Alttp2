@@ -22,6 +22,10 @@ const BAR_DRAIN := 0.012
 ## Ticks de uma volta das estrelas de tonto, e o tamanho da volta.
 const STAR_TURN := 60
 const STAR_RADIUS := Vector2(16.0, 5.0)
+## O que, no nome de uma sequência, diz que os pés ficam no chão o tempo todo.
+const PLANTED: Array[String] = [
+	"windup", "hit", "slam", "recover", "halt", "kneel", "stunned", "reel", "fallen"
+]
 
 ## Folha com as sequências. Um chefe troca de folha com a casca.
 @export var sheet: SpriteSheet
@@ -129,17 +133,11 @@ func fall() -> void:
 	PitFall.drop(get_parent(), sheet, _index, _flipped, position)
 
 
-## Copia o quadro de agora num sprite, para o desenho da derrota. ground é o nó que
-## fica no lugar deste, no chão.
-func copy_to(sprite: Sprite2D, ground: Node2D) -> void:
-	sheet.apply(sprite, _index, _flipped)
-	Footing.plant(sprite, ground, _foot)
-
-
-## A sequência que diz onde fica o chão. Vale a de andar, porque no golpe o corpo
-## pode sair dele, menos no preparo, em que ele se recolhe com os pés no chão.
+## A sequência que diz onde fica o chão. Vale a de andar, porque no bote e na investida
+## o corpo sai dele, menos nas que têm os pés plantados.
 func _grounded_clip(look: Vector2) -> StringName:
-	return _clip if lift == 0.0 and _clip.contains("windup") else _resting_clip(look)
+	var planted := PLANTED.any(func(part: String) -> bool: return _clip.contains(part))
+	return _clip if planted and lift == 0.0 else _resting_clip(look)
 
 
 func _resting_clip(look: Vector2) -> StringName:

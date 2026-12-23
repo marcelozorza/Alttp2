@@ -171,6 +171,14 @@ def _pose(clip, t, wave):
     elif clip == "stunned":
         p.update(rump=np.array([0, 21.0, -30.0]), chest=np.array([0, 22.0, 15.0]), head=np.array([0, 3.0 + wave, 33.0]), mood="spiral", mouth=1.4, nod=10.0)
         p["paws"] = [(-27.0, 0, 38.0), (27.0, 0, 38.0), (-29.0, 0, -20.0), (29.0, 0, -20.0)]
+    elif clip == "reel":
+        # O golpe que o derrota: o peito sobe, e a cabeça vai para trás.
+        p.update(rump=np.array([0, 42.0, -34.0]), chest=np.array([0, 62.0, 6.0]), head=np.array([0, 35.0, 15.0]), mood="pain", mouth=2.4, nod=-22.0)
+        p["paws"] = [(-23.0, 18.0, 32.0), (23.0, 27.0, 29.0), (-18.0, 0, -34.0), (18.0, 0, -40.0)]
+    elif clip == "fallen":
+        # De bruços, de patas abertas, com o queixo no chão.
+        p.update(rump=np.array([0, 16.0, -30.0]), chest=np.array([0, 17.0, 13.0]), head=np.array([0, 0.0, 32.0]), mood="spiral", mouth=1.0, nod=-12.0)
+        p["paws"] = [(-37.0, 0, 30.0), (37.0, 0, 24.0), (-35.0, 0, -24.0), (35.0, 0, -30.0)]
     return p
 
 

@@ -30,6 +30,10 @@ const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
 ## segundo.
 const ROOT_PULL := 16.0
+## Quanto o último golpe joga o desenho de quem tem massa 1, em pixels, e entre que
+## limites isso fica para os leves e os pesados.
+const LAST_PUSH := 10.0
+const PUSH_RANGE := Vector2(4.0, 16.0)
 
 @export_group("Vida")
 ## Segundos atordoado e sem controle ao ser atingido. Zero significa que o
@@ -107,12 +111,12 @@ func _ready() -> void:
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
 
 
-func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
+func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD or not _lose_health(amount, kind):
 		return
 	if health <= 0:
 		Sfx.play(&"enemy_die")
-		_die()
+		_die(direction)
 		return
 	Sfx.play(&"enemy_hit")
 	if stagger_time > 0.0:
@@ -197,8 +201,13 @@ func _physics_process(delta: float) -> void:
 func _update_state() -> void:
 	var player := Player.find(get_tree())
 	var to_player := (player.global_position - global_position) if player else Vector2.ZERO
-	var in_sight := player != null and to_player.length() <= sight_range
+	var fighting := player != null and not player.is_dead()
+	var in_sight := fighting and to_player.length() <= sight_range
 	var over := Clock.tick - _state_tick >= _state_ticks()
+	# Com o Giorgino no chão, quem vinha para de vir, e ninguém cobre o desenho dele
+	# na tela de derrota.
+	if not fighting and _state in [State.APPROACH, State.WINDUP, State.THROW_WINDUP]:
+		_enter(State.IDLE)
 	match _state:
 		State.IDLE:
 			if in_sight:
@@ -224,8 +233,7 @@ func _update_state() -> void:
 		State.THROW_WINDUP:
 			_look_direction = GameMath.snap_8(to_player)
 			if over:
-				if player:
-					_throw(player.global_position)
+				_throw(player.global_position)
 				_enter(State.THROW_RECOVER)
 		State.RECOVER, State.THROW_RECOVER, State.STAGGER:
 			if over:
@@ -324,17 +332,28 @@ func _enter(state: State) -> void:
 	_state_tick = Clock.tick
 
 
-func _die() -> void:
+## toward é para onde o último golpe foi. O inimigo some na hora, e a nuvem ou a
+## queda no buraco fica no lugar dele.
+func _die(toward := Vector2.ZERO) -> void:
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
-	# O inimigo some na hora, e a nuvem ou a queda fica no lugar dele.
 	if fell_in_hole:
 		art.fall()
 	else:
-		DeathPuff.spawn(art)
+		DeathPuff.spawn(art, _look_direction, _free_path(toward))
 	visible = false
 	_set_solid(false)
 	died.emit(self)
+
+
+## Até onde o último golpe joga o desenho dele, sem entrar na parede de trás. Quem tem
+## raiz não sai do lugar.
+func _free_path(toward: Vector2) -> Vector2:
+	if rooted or toward == Vector2.ZERO:
+		return Vector2.ZERO
+	var path := toward.normalized() * clampf(LAST_PUSH / mass, PUSH_RANGE.x, PUSH_RANGE.y)
+	var wall := move_and_collide(path, true)
+	return wall.get_travel() if wall else path
 
 
 ## Escolhe a sequência e o clarão de cada estado: amarelo piscando na
