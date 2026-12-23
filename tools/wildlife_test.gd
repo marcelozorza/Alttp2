@@ -4,7 +4,7 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/wildlife_test.tscn
 ##
-## Confere o lugar deles em todas as salas das nove dungeons e no mundo: piso livre,
+## Confere o lugar deles em todas as salas de todas as dungeons e no mundo: piso livre,
 ## caminho reto até a toca ou a água sem nada no meio, e nenhum na sala do chefe. Depois
 ## abre a dungeon de teste e vê o rato fugir do Giorgino e de um tremor, ficar escondido
 ## enquanto ele está perto e voltar quando ele se afasta.
@@ -26,7 +26,7 @@ const SUNK := 0.8
 
 
 func _run() -> void:
-	for number: int in DUNGEONS:
+	for number: int in range(DUNGEONS) + ChapterData.TEST_SOURCES.keys():
 		_check_places(number)
 	_check_world()
 	await _open_chapter(ChapterData.load_number(ChapterData.TUTORIAL))
@@ -38,7 +38,6 @@ func _run() -> void:
 func _check_places(number: int) -> void:
 	var data := ChapterData.load_number(number)
 	var map := ChapterMap.new(data.rows, data.blocks).to_draw()
-	var theme := DungeonTheme.for_chapter(number)
 	var rooms := 0
 	var homes := 0
 	var mistakes: Array[String] = []
@@ -48,6 +47,9 @@ func _check_places(number: int) -> void:
 		if not cells.any(map.is_firm):
 			continue
 		rooms += 1
+		var theme := DungeonTheme.for_chapter(number)
+		if data.room_themes.has(room.position):
+			theme = DungeonTheme.by_name(data.room_themes[room.position])
 		var habitat := RoomDecor.new(map, area, theme).habitat
 		if not (habitat.haunts or habitat.flock or habitat.lake.has_area()):
 			continue
@@ -62,7 +64,9 @@ func _check_places(number: int) -> void:
 		var perch := ChapterMap.cell_of(habitat.perch)
 		if habitat.flock and not (area.grow(-1).has_point(perch) and map.is_clear(perch)):
 			mistakes.append("bando fora do piso na sala %s" % room)
-	_expect("dungeon %d: %d de %d salas com bichos" % [number, homes, rooms], homes * 4 >= rooms)
+	# As de teste são pequenas e cheias, e podem ter menos.
+	var settled := homes * 4 >= rooms or ChapterData.is_test(number)
+	_expect("dungeon %d: %d de %d salas com bichos" % [number, homes, rooms], settled)
 	_expect("dungeon %d: lugares livres %s" % [number, mistakes], mistakes.is_empty())
 
 
