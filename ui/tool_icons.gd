@@ -55,8 +55,8 @@ static func draw_result(canvas: CanvasItem, clip: StringName, center: Vector2) -
 	_draw_clip(canvas, SMALL, clip, center)
 
 
-## Botão redondo do controle: ready com item, empty sem nada, e spent, o véu
-## de quando as cargas acabam.
+## Botão redondo do controle: ready com item, held apertado, empty sem nada, e
+## spent, o véu de quando as cargas acabam.
 static func draw_pad(canvas: CanvasItem, kind: StringName, center: Vector2) -> void:
 	_draw_clip(canvas, PADS, kind, center)
 

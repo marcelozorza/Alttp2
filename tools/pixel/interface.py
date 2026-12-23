@@ -1,12 +1,11 @@
-"""Peças da interface: corações, botões redondos, molduras que esticam, barra
-do alto e selo das melhorias. Mesma luz e mesma paleta do resto do jogo."""
+"""Peças da interface: botões redondos, molduras que esticam, barra do alto e selo
+das melhorias. Mesma luz e mesma paleta do resto do jogo."""
 
 import numpy as np
 
 from . import font, fx, palette
 from .plates import box, disc, grid, layer
 
-HEART_CELL = (27, 27)
 PAD_CELL = (54, 54)
 FRAME = 48
 # Rampa das molduras e dos botões.
@@ -18,60 +17,9 @@ def _put(image, mask, color, alpha=255):
     image[mask, 3] = alpha
 
 
-def _heart_edge(x, y, r):
-    """Quanto o ponto está para dentro de um coração de lóbulos de raio r."""
-    side = np.abs(x)
-    lobe = r - np.hypot(side - r * 0.86, y + r * 0.62)
-    # Do lóbulo à ponta, pela reta que encosta no círculo.
-    flank = (r * 1.72 - y * 0.98 - side * 1.0) * 0.71
-    body = np.minimum(flank, np.minimum(y + r * 0.62, (r * 1.75 - side)))
-    return np.maximum(lobe, body)
-
-
-def heart_shape(cell, r, ramp="red", shine=True):
-    """Coração roliço, com brilho no lóbulo da esquerda."""
-    width, height = cell
-    x, y = grid(width, height)
-    y = y + r * 0.02
-    d = _heart_edge(x, y, r)
-    image = fx.blank(width, height)
-    _put(image, (d <= 0) & (d > -1.05), palette.INK)
-    side = np.abs(x)
-    # Em cima, cada lóbulo é uma bola. Embaixo, o corpo é um só.
-    apart = np.clip((r * 0.35 - y) / (r * 0.9), 0, 1)
-    nx, ny = (side - r * 0.80) * np.sign(x) * apart + x * 0.55 * (1 - apart), y + r * 0.55
-    round_x, round_y = nx / (r * 1.1), ny / (r * 1.5)
-    light = 0.56 - 0.30 * round_x - 0.42 * round_y - 0.34 * np.clip(1 - d / (r * 0.34), 0, 1) * (round_x + round_y > -0.35)
-    if not shine:
-        light = np.where(d < 1.4, 0.55, 0.22) - 0.10 * round_y
-    colors = np.array(palette.ramp(ramp), np.uint8)
-    tone = np.clip((light * len(colors)).astype(int), 1, len(colors) - 2)
-    image[d > 0, :3] = colors[tone[d > 0]]
-    image[d > 0, 3] = 255
-    if shine:
-        spot = np.hypot((x + r * 0.98) / 1.25, y + r * 0.86) < r * 0.30
-        _put(image, spot & (d > 1), "#fffdf6")
-    return image
-
-
-def heart(points):
-    """Coração de dois pontos de vida: cheio, pela metade e vazio."""
-    full = heart_shape(HEART_CELL, 6.4)
-    if points == 2:
-        return full
-    empty = heart_shape(HEART_CELL, 6.4, "iron", False)
-    if points == 1:
-        half = HEART_CELL[0] // 2
-        empty[:, : half + 1] = full[:, : half + 1]
-        ink = full[:, half, 3] > 0
-        empty[ink, half, :3] = palette.rgb(palette.RAMPS["red"][1])
-        empty[ink & (full[:, half, 0] < 60), half, :3] = palette.rgb(palette.INK)
-    return empty
-
-
 def pad(kind):
-    """Botão redondo do controle. ready tem item, empty não, e spent é o véu de
-    quando as cargas acabam."""
+    """Botão redondo do controle. ready tem item, held é o mesmo apertado, empty não tem
+    nada, e spent é o véu de quando as cargas acabam."""
     x, y = grid(*PAD_CELL)
     image = fx.blank(*PAD_CELL)
     if kind == "spent":
@@ -79,6 +27,11 @@ def pad(kind):
         return image
     under = disc(x, y - 1.5, 24.4, 1.0)
     _put(image, under > 0, palette.INK, 210)
+    if kind == "held":
+        # Ele desce até a sombra, e a borda passa a tomar luz por baixo.
+        layer(image, disc(x, y - 2, 23.0, 1.0), UI, 0.40, 2.4, -1.8)
+        layer(image, disc(x, y - 2, 19.8, 1.0), UI, 0.08, 4.0, -2.6)
+        return image
     if kind == "empty":
         layer(image, disc(x, y, 22.4, 1.0), "iron", 0.20, 2.0, 1.0)
         layer(image, disc(x, y, 19.4, 1.0), "iron", 0.06, 3.0, -1.6, line=False)

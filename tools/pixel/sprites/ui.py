@@ -2,8 +2,9 @@
 
 from functools import partial
 
-from .. import fx, interface, map_marks, paper, sdf
+from .. import fx, hearts, interface, map_marks, paper, sdf
 from ..models import icons
+from ..plates import grid
 from ..sheet import Sheet, Still
 
 ICONS = {
@@ -41,9 +42,19 @@ def _icons(name, cell, scale):
     sheet = Sheet(name, (cell, cell), (cell // 2 // 3 * 3, cell // 2 // 3 * 3), loose=True)
     for clip, model in ICONS.items():
         sheet.clip(clip, [partial(_icon, model, cell, scale)])
-    sheet.clip("heart", [lambda: interface.heart_shape((cell, cell), 6.9 * scale)])
+    sheet.clip("heart", [lambda: hearts.shape(grid(cell, cell), 6.9 * scale)])
     sheet.clip("fire", [lambda: _flame(cell, scale)])
     return sheet.clip("x2", [partial(interface.badge, cell, 2 if scale > 1 else 1)])
+
+
+def _hearts():
+    """Os corações da barra. crack e fill passam por cima do coração que mudou."""
+    sheet = Sheet("hearts", hearts.CELL, hearts.CORNER, loose=True)
+    for clip, points in (("empty", 0), ("half", 1), ("full", 2)):
+        sheet.clip(clip, [partial(hearts.heart, points)])
+    for clip, points in (("half_beat", 1), ("full_beat", 2)):
+        sheet.clip(clip, [partial(hearts.heart, points, r) for r in hearts.BEATS], 4, loop=False)
+    return sheet.run("crack", hearts.crack, 6, 3, loop=False).run("fill", hearts.fill, 8, 3, loop=False)
 
 
 def items():
@@ -58,14 +69,11 @@ def items():
     }
     for kind in ("normal", "hover", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
-    hearts = Sheet("hearts", interface.HEART_CELL, (0, 0), loose=True)
-    for clip, points in (("empty", 0), ("half", 1), ("full", 2)):
-        hearts.clip(clip, [partial(interface.heart, points)])
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
-    for kind in ("ready", "empty", "spent"):
+    for kind in ("ready", "held", "empty", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
     marks = Sheet("map_marks", map_marks.SIZE, (12, 12), loose=True)
     for clip, draw in map_marks.draws().items():
         marks.clip(clip, [draw])
-    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), hearts, pads, marks]
+    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, marks]
     return sheets + [Still(name, draw) for name, draw in frames.items()]

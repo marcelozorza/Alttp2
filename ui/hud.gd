@@ -11,11 +11,7 @@ extends Control
 ## apagado, e uma melhoria ganha o selo x2. Ao lado do botão de uma ferramenta
 ## com cargas, do lado de fora do losango, uma coluna de pontos mostra as
 ## cargas, que se apagam de cima para baixo, e o botão escurece quando elas
-## acabam.
-##
-## A vida são corações de dois pontos, cheios, pela metade ou vazios, e com
-## mais de HEALTH_ROW corações passa a ocupar duas linhas (pedido de Marcelo
-## em 2026-11-07: "corações na barra lá em cima, mas ossos que dão a energia").
+## acabam. As cargas que voltam acendem em branco, e o botão apertado afunda.
 ##
 ## O cronômetro mostra, no jogo contínuo, o tempo do jogo inteiro desde o Novo
 ## jogo, e no treino o do capítulo (pedidos de Marcelo em 2026-11-07).
@@ -23,27 +19,24 @@ extends Control
 ## Cada parte é um HudPanel. Aqui se junta o que ela mostra (as funções que
 ## terminam em _state) e se desenha isso (as funções _draw_).
 
-const HEARTS := preload("res://art/hearts.res")
 const BAR := preload("res://art/ui_bar.res")
-## Passo entre dois corações na linha e entre as duas linhas.
-const HEART_STEP := Vector2(18.0, 16.0)
-const HEART_CLIPS: Array[StringName] = [&"empty", &"half", &"full"]
-## Canto do primeiro coração, com uma linha só e com duas.
-const HEARTS_TOP := Vector2(0.0, 2.0)
-const HEARTS_TOP_TWO_ROWS := Vector2(0.0, -6.0)
-## Corações que cabem numa linha, antes do cronômetro.
-const HEALTH_ROW := 12
 ## Altura da aba das chaves, pendurada sob a barra, embaixo dos corações.
 const KEYS_TAB_HEIGHT := 30.0
 ## Chave e número apagados, quando não há nenhuma.
 const NO_KEY_TINT := Color(0.62, 0.62, 0.68, 1.0)
+## Do meio do ícone de uma chave ganha à cintilação dela.
+const GLINT_AT := Vector2(6.0, -6.0)
 const BUTTON_RADIUS := 16.0
 const CHARGE_COLOR := Color("fbd45e")
 const SPENT_CHARGE_COLOR := Color("403f54")
 const CHARGE_EDGE := Color("120d18")
 const CHARGE_SIZE := Vector2(4.0, 4.0)
-## Distância vertical entre duas cargas.
+## Distância vertical entre duas cargas e os ticks em que as que voltam ficam brancas.
 const CHARGE_STEP := 6.0
+const FRESH_TICKS := 14
+const FRESH_COLOR := Color("fffdf6")
+## Quanto o ícone desce com o botão apertado.
+const HELD_DROP := Vector2(0.0, 2.0 * ArtTexture.PIXEL)
 ## Faísca da coleira de fusão entre dois botões que combinam.
 const SPARK_COLOR := Color("fff4b8")
 const SPARK_CORE := Color("ffffff")
@@ -93,12 +86,16 @@ var _button_centers := {}
 var _drawn_frame := -1
 ## Os botões são conferidos num passo, e o resto, no outro.
 var _is_buttons_turn := false
-var _health := HudPanel.new(_draw_health)
+var _health := LifePanel.new()
 var _keys := HudPanel.new(_draw_keys)
 var _buttons := HudPanel.new(_draw_buttons)
 var _map := HudPanel.new(_draw_map)
 var _clock := HudPanel.new(_draw_clock)
 var _hundredths := HudPanel.new(_draw_hundredths)
+## Quantas chaves pequenas e quantas do chefe ele tem, e as cargas de cada item.
+var _small_keys := HudCount.new()
+var _boss_keys := HudCount.new()
+var _charges := {}
 
 
 func _ready() -> void:
@@ -135,9 +132,11 @@ func _refresh() -> void:
 		_clock.show_values([chapter, ticks / Engine.physics_ticks_per_second])
 		_hundredths.show_values([GameMath.hundredths(ticks)])
 	if player:
-		_health.show_values([player.health, player.max_health])
+		_health.show_life(player.health, player.max_health)
 		if chapter:
-			_keys.show_values([player.keys, player.has_tool(Item.Id.BOSS_KEY)])
+			_small_keys.follow(player.keys)
+			_boss_keys.follow(int(player.has_tool(Item.Id.BOSS_KEY)))
+			_keys.show_values([_key_state(_small_keys), _key_state(_boss_keys)])
 		var bodies := _bodies_on_screen(player, chapter)
 		for panel: HudPanel in [_keys, _buttons, _map]:
 			panel.make_way(bodies)
@@ -200,14 +199,9 @@ func _write_clock(panel: HudPanel, text: String, right: float) -> void:
 	)
 
 
-## Um coração a cada dois pontos de vida máxima, cheio, pela metade ou vazio.
-func _draw_health(panel: HudPanel, health: int, max_health: int) -> void:
-	var hearts := ceili(max_health / 2.0)
-	var top := HEARTS_TOP if hearts <= HEALTH_ROW else HEARTS_TOP_TWO_ROWS
-	for i: int in hearts:
-		var points := clampi(health - i * 2, 0, 2)
-		var cell := Vector2(i % HEALTH_ROW, floori(float(i) / HEALTH_ROW))
-		HEARTS.draw(panel, HEARTS.frame(HEART_CLIPS[points], 0), top + cell * HEART_STEP)
+## Quantas chaves há, quanto o ícone delas sai do lugar e a cintilação dele.
+func _key_state(count: HudCount) -> Array:
+	return [count.value, count.jolt(), count.glint()]
 
 
 ## O ícone da chave com o número de chaves ao lado, apagado quando é zero, e a
@@ -215,16 +209,16 @@ func _draw_health(panel: HudPanel, health: int, max_health: int) -> void:
 ## pendurada sob a barra do alto, embaixo dos corações, para ler bem sobre
 ## qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma passagem
 ## pela aba acima do minimapa no mesmo dia).
-func _draw_keys(panel: HudPanel, keys: int, boss_key: bool) -> void:
-	var tint := Color.WHITE if keys > 0 else NO_KEY_TINT
+func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
+	var tint := Color.WHITE if small[0] > 0 else NO_KEY_TINT
 	var font := Fonts.SMALL
-	var text := "x%d" % keys
+	var text := "x%d" % small[0]
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
-	var width := ceilf((36.0 + text_width + (28.0 if boss_key else 8.0)) / 2.0) * 2.0
+	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
 	panel.area = Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
 	Frames.draw(panel, &"tab", panel.area)
 	var middle := panel.area.get_center().y
-	ToolIcons.draw(panel, Item.Id.KEY, Vector2(18.0, middle), tint)
+	_draw_key(panel, Item.Id.KEY, Vector2(18.0, middle), small, tint)
 	panel.draw_string(
 		font,
 		Vector2(32.0, middle + 5.0),
@@ -234,8 +228,16 @@ func _draw_keys(panel: HudPanel, keys: int, boss_key: bool) -> void:
 		Fonts.SMALL_SIZE,
 		tint
 	)
-	if boss_key:
-		ToolIcons.draw(panel, Item.Id.BOSS_KEY, Vector2(46.0 + text_width, middle))
+	if boss[0]:
+		_draw_key(panel, Item.Id.BOSS_KEY, Vector2(46.0 + text_width, middle), boss, Color.WHITE)
+
+
+## O ícone de uma chave, com o que _key_state disse dela.
+func _draw_key(panel: HudPanel, id: int, middle: Vector2, state: Array, tint: Color) -> void:
+	var center: Vector2 = middle + state[1]
+	ToolIcons.draw(panel, id, center, tint)
+	if state[2] >= 0:
+		HudCount.TWINKLE.draw(panel, state[2], ArtTexture.pixel(center + GLINT_AT))
 
 
 ## O que os quatro botões mostram: a espada, os itens, as faíscas e o lembrete.
@@ -245,6 +247,7 @@ func _buttons_state(player: Player) -> Array:
 		if _button_centers.has(action):
 			slots.append(_slot_state(player, action))
 	return [
+		Input.is_action_pressed(&"attack"),
 		player.sword.is_locked(),
 		player.has_tool(Item.Id.STRONG_SWORD),
 		slots,
@@ -254,46 +257,63 @@ func _buttons_state(player: Player) -> Array:
 
 
 ## Botão de item: onde ele está, já com o tremor de quando a ferramenta é
-## negada, o item que o menu pôs nele, as cargas que restam e o máximo delas.
+## negada, se está apertado, o item que o menu pôs nele, as cargas que restam, o
+## máximo delas e quantas acabaram de voltar.
 func _slot_state(player: Player, action: StringName) -> Array:
 	var center: Vector2 = _button_centers[action]
 	var id := Loadout.item_for(action)
 	if id != Item.Id.NONE and id == player.belt.denied_item:
 		center += BlockArt.shake_offset(player.belt.denied_tick)
 	if id == Item.Id.NONE or not player.has_tool(id):
-		return [center, Item.Id.NONE, 0, 0]
-	var shown := Item.shown(player.tool_bits(), id)
-	return [center, shown, player.belt.charges_left(id), player.belt.max_charges(id)]
+		return [center, false, Item.Id.NONE, 0, 0, 0]
+	if not _charges.has(id):
+		_charges[id] = HudCount.new()
+	var charges: HudCount = _charges[id]
+	charges.follow(player.belt.charges_left(id))
+	return [
+		center,
+		Input.is_action_pressed(action),
+		Item.shown(player.tool_bits(), id),
+		charges.value,
+		player.belt.max_charges(id),
+		charges.value - charges.before if charges.since_rise() < FRESH_TICKS else 0,
+	]
 
 
 func _draw_buttons(
-	panel: HudPanel, locked: bool, strong: bool, slots: Array, sparks: Array, hint: int
+	panel: HudPanel, held: bool, locked: bool, strong: bool, slots: Array, sparks: Array, hint: int
 ) -> void:
 	panel.area = BUTTONS_AREA
 	if _button_centers.has(&"attack"):
-		var sword_center: Vector2 = _button_centers[&"attack"]
-		ToolIcons.draw_pad(panel, &"ready", sword_center)
+		var sword_center := _draw_pad(panel, _button_centers[&"attack"], held)
 		ToolIcons.draw_sword(panel, sword_center, locked)
 		# A espada forte mostra o selo x2, como as outras melhorias.
 		if strong and not locked:
 			ToolIcons.draw(panel, Item.Id.STRONG_SWORD, sword_center)
 	for slot: Array in slots:
-		_draw_slot(panel, slot[0], slot[1], slot[2], slot[3])
+		_draw_slot.callv([panel] + slot)
 	for spark: Array in sparks:
 		_draw_spark(panel, spark[0], spark[1], spark[2])
 	if hint != Item.Id.NONE:
 		_draw_select_hint(panel, hint)
 
 
-func _draw_slot(panel: HudPanel, center: Vector2, id: int, left: int, maximum: int) -> void:
+## O botão, em cima ou apertado, e devolve o meio do ícone dele.
+func _draw_pad(panel: HudPanel, center: Vector2, held: bool) -> Vector2:
+	ToolIcons.draw_pad(panel, &"held" if held else &"ready", center)
+	return center + HELD_DROP if held else center
+
+
+func _draw_slot(
+	panel: HudPanel, center: Vector2, held: bool, id: int, left: int, maximum: int, fresh: int
+) -> void:
 	if id == Item.Id.NONE:
 		ToolIcons.draw_pad(panel, &"empty", center)
 		return
-	ToolIcons.draw_pad(panel, &"ready", center)
-	ToolIcons.draw(panel, id, center)
+	ToolIcons.draw(panel, id, _draw_pad(panel, center, held))
 	if left == 0:
 		ToolIcons.draw_pad(panel, &"spent", center)
-	_draw_charges(panel, center, left, maximum)
+	_draw_charges(panel, center, left, maximum, fresh)
 
 
 ## Item novo fora dos botões, ainda não visto no menu, na metade acesa do
@@ -351,8 +371,8 @@ func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, ready: bool) -> v
 
 ## Coluna de cargas ao lado do botão, do lado de fora do losango. Os botões do
 ## meio, de cima e de baixo, usam o lado direito. As cargas gastas ficam no
-## alto da coluna.
-func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int) -> void:
+## alto da coluna, e as que acabaram de voltar, logo abaixo, em branco.
+func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int, fresh: int) -> void:
 	if maximum <= 0:
 		return
 	var x := center.x + BUTTON_RADIUS + 4.0
@@ -360,7 +380,11 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int) ->
 		x = center.x - BUTTON_RADIUS - 4.0 - CHARGE_SIZE.x
 	var top := floorf(center.y - ((maximum - 1) * CHARGE_STEP + CHARGE_SIZE.y) / 2.0)
 	for i: int in maximum:
-		var color := CHARGE_COLOR if i >= maximum - left else SPENT_CHARGE_COLOR
+		var color := CHARGE_COLOR
+		if i < maximum - left:
+			color = SPENT_CHARGE_COLOR
+		elif i < maximum - left + fresh:
+			color = FRESH_COLOR
 		var spot := Rect2(Vector2(x, top + i * CHARGE_STEP), CHARGE_SIZE)
 		panel.draw_rect(spot.grow(ArtTexture.PIXEL), CHARGE_EDGE)
 		panel.draw_rect(spot, color)
