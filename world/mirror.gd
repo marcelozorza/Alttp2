@@ -145,14 +145,15 @@ func on_water(ground: Texture2D, bank: float) -> void:
 func on_floor(view: MapView) -> void:
 	var map := view.map
 	var ground := Image.create_empty(map.width, map.height, false, Image.FORMAT_RGBA8)
+	ground.fill(Color.BLACK)
 	var polished := false
-	for cell: Vector2i in map.cells:
-		var shine := view.shine_at(cell)
-		polished = polished or shine > 0.0
-		if map.tile(cell) == MapLegend.ICE:
-			shine = ICE_SHINE
-			_brighten(cell)
-		ground.set_pixelv(cell, Color(0.0, 0.0, 0.0, 1.0 - shine))
+	for decor: RoomDecor in view.decors:
+		if decor.look.shine > 0.0:
+			polished = true
+			_polish(ground, view, decor)
+	for cell: Vector2i in map.find_all(MapLegend.ICE):
+		_brighten(cell)
+		ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - ICE_SHINE))
 	for decor: RoomDecor in view.decors:
 		for puddle: Array in decor.puddles:
 			_flood(ground, puddle[0], puddle[1])
@@ -165,6 +166,13 @@ func on_floor(view: MapView) -> void:
 		_bright.clear()
 	_shine_on(ImageTexture.create_from_image(ground), map.area().size)
 	_look.set_shader_parameter(&"pools", MapView.POOLS)
+
+
+## O piso polido de uma sala, fora do tapete.
+func _polish(ground: Image, view: MapView, decor: RoomDecor) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(decor.area):
+		if view.map.is_firm(cell) and not (decor.look.rug and decor.emblem.has_point(cell)):
+			ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - decor.look.shine))
 
 
 ## Numa poça, cada casa guarda também de que casa da folha ela é, porque só a
@@ -189,6 +197,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	walls.view = view
 	walls.decor = decor
 	_put_behind(walls)
+	view.postpone(decor, walls)
 	if not decor.look.flame:
 		return
 	var wicks := decor.wicks()

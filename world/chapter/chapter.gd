@@ -35,6 +35,8 @@ extends Node2D
 const GROUP := &"chapter"
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
+## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora.
+const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const BONE_DROP_SCENE := preload("res://items/bone_drop.tscn")
 const CHEST_SCENE := preload("res://items/chest.tscn")
@@ -152,6 +154,7 @@ func _ready() -> void:
 	_map_view.refresh()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
+	_map_view.furnish($Furniture as Node2D)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map, _walls)
@@ -292,6 +295,8 @@ func _build_cells() -> void:
 	var slots := {}
 	for cell: Vector2i in map.cells:
 		var character := map.tile(cell)
+		if BARE.contains(character):
+			continue
 		if ChapterMap.is_slot(character):
 			var area := Rect2i(cell, Vector2i.ONE)
 			var known: Rect2i = slots.get(character, area)
@@ -375,9 +380,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
-	elif character == MapLegend.HOLE or character == MapLegend.ABYSS:
-		pass
-	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
+	elif not _builder.add(character, cell):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
 

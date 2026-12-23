@@ -195,7 +195,13 @@ func is_face(cell: Vector2i) -> bool:
 
 ## As casas com o caractere, linha por linha.
 func find_all(character: String) -> Array[Vector2i]:
-	return cells.filter(func(cell: Vector2i) -> bool: return tile(cell) == character)
+	var found: Array[Vector2i] = []
+	for y: int in height:
+		var x := _rows[y].find(character)
+		while x >= 0:
+			found.append(Vector2i(x, y))
+			x = _rows[y].find(character, x + 1)
+	return found
 
 
 ## Primeira casa com o caractere, ou NO_CELL.
@@ -212,8 +218,8 @@ func find(character: String) -> Vector2i:
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
 	var seen := {}
-	for first: Vector2i in cells:
-		if seen.has(first) or tile(first) != slot:
+	for first: Vector2i in find_all(slot):
+		if seen.has(first):
 			continue
 		var area := Rect2i(first, Vector2i.ONE)
 		var pending: Array[Vector2i] = [first]

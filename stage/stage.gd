@@ -18,6 +18,7 @@ const RENDER := Vector2i(960, 540)
 const PIXEL_BIAS := 1.0 / 6.0
 const FIRST_SCENE := "res://ui/title_screen.tscn"
 const CURTAIN_TIME := 0.16
+const FIRST_FRAMES := 4
 
 static var current: Stage
 
@@ -25,6 +26,8 @@ static var current: Stage
 var first_scene := FIRST_SCENE
 var _path := ""
 var _switching := false
+## O movimento da cortina. Um novo encerra o anterior.
+var _sweep: Tween
 
 @onready var _frame: SubViewportContainer = $Frame
 @onready var _viewport: SubViewport = $Frame/View
@@ -78,9 +81,8 @@ func open(path: String) -> void:
 		return
 	_switching = true
 	get_tree().paused = true
-	var tween := create_tween()
-	tween.tween_property(_curtain, "color:a", 1.0, CURTAIN_TIME)
-	await tween.finished
+	_draw_curtain(1.0, CURTAIN_TIME)
+	await _sweep.finished
 	_replace(path)
 	get_tree().paused = false
 	_switching = false
@@ -100,10 +102,21 @@ func _replace(path: String) -> void:
 	_viewport.add_child((load(path) as PackedScene).instantiate())
 
 
+## O primeiro quadro de uma tela nova demora mais que os outros. A cortina
+## espera por ele, para não abrir aos saltos.
 func _raise_curtain() -> void:
 	_curtain.color.a = 1.0
-	var tween := create_tween()
-	tween.tween_property(_curtain, "color:a", 0.0, CURTAIN_TIME * 1.5)
+	for _i: int in FIRST_FRAMES:
+		await get_tree().process_frame
+	if not _switching:
+		_draw_curtain(0.0, CURTAIN_TIME * 1.5)
+
+
+func _draw_curtain(to: float, time: float) -> void:
+	if _sweep:
+		_sweep.kill()
+	_sweep = create_tween()
+	_sweep.tween_property(_curtain, "color:a", to, time)
 
 
 ## Amplia o quadro ao máximo que cabe na janela, centralizado.

@@ -20,8 +20,6 @@ const LEAK_REST := 180
 ## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
 ## borda da sala de cima.
 const WAKE_MARGIN := 6.0
-## Do pé de uma peça grande ao meio da sombra dela.
-const SHADOW_DROP := Vector2(0.0, 3.0)
 ## Alcance do clarão de uma tocha e o da luz de uma janela, em pixels.
 const TORCH_REACH := 170.0
 const WINDOW_REACH := 76.0
@@ -57,6 +55,8 @@ var decors: Array[RoomDecor] = []
 
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
 var _lively: Array[Array] = []
+## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
+var _waiting: Array[Array] = []
 ## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
 
@@ -76,6 +76,25 @@ class RoomCanvas:
 
 	func _draw() -> void:
 		view.paint_room(self, decor)
+
+
+## As peças grandes de uma sala, com a sombra de cada uma. Ficam acima do
+## Mirror, para o reflexo da parede passar por trás delas.
+class FurnitureCanvas:
+	extends Node2D
+
+	## Do pé de uma peça ao meio da sombra dela.
+	const SHADOW_DROP := Vector2(0.0, 3.0)
+
+	var decor: RoomDecor
+
+	func _draw() -> void:
+		for piece: Array in decor.furniture:
+			var width := (piece[0] as Texture2D).get_width()
+			GroundShadow.draw(self, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
+		for piece: Array in decor.furniture:
+			if not decor.look.loops.has(piece[0]):
+				draw_texture(piece[0], piece[1])
 
 
 ## A luz das janelas e do sol numa sala, somada ao piso.
@@ -99,6 +118,8 @@ func _process(_delta: float) -> void:
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
+	if _waiting:
+		_unveil(Stage.view_of(self))
 
 
 func _physics_process(_delta: float) -> void:
@@ -107,6 +128,33 @@ func _physics_process(_delta: float) -> void:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
+
+
+## Deixa para depois o desenho de um nó que fica parado numa sala. A dungeon
+## inteira num quadro só travava a entrada.
+func postpone(decor: RoomDecor, node: Node2D) -> void:
+	node.visible = false
+	_waiting.append([ChapterMap.pixels_of(decor.area), node])
+
+
+## Desenha o que espera e está na tela e, do resto, o mais perto dela, um por
+## quadro. Cada nó se desenha uma vez só, ao aparecer.
+func _unveil(view: Rect2) -> void:
+	var middle := view.get_center()
+	var nearest := []
+	var closest := INF
+	for pair: Array in _waiting.duplicate():
+		var place: Rect2 = pair[0]
+		var distance := place.get_center().distance_to(middle)
+		if place.intersects(view):
+			_waiting.erase(pair)
+			(pair[1] as Node2D).visible = true
+		elif distance < closest:
+			closest = distance
+			nearest = pair
+	if nearest:
+		_waiting.erase(nearest)
+		(nearest[1] as Node2D).visible = true
 
 
 ## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
@@ -135,6 +183,7 @@ func refresh() -> void:
 	lights.clear()
 	decors.clear()
 	_lively.clear()
+	_waiting.clear()
 	_beams.clear()
 	if not map:
 		return
@@ -142,6 +191,17 @@ func refresh() -> void:
 		theme = DungeonTheme.stone()
 	for room: Rect2i in rooms.all_of(map):
 		_build(ChapterRooms.cells_of(room), theme_at(room.position))
+
+
+## Põe as peças grandes de todas as salas num nó acima dos reflexos.
+func furnish(parent: Node2D) -> void:
+	for decor: RoomDecor in decors:
+		var canvas := FurnitureCanvas.new()
+		canvas.decor = decor
+		parent.add_child(canvas)
+		for one: Loops in _loops_of(decor.furniture, decor.look):
+			canvas.add_child(one)
+			enliven(decor, one)
 
 
 func _build(area: Rect2i, look: DungeonTheme) -> void:
@@ -152,6 +212,7 @@ func _build(area: Rect2i, look: DungeonTheme) -> void:
 	room.view = self
 	room.decor = RoomDecor.new(map, area, look)
 	add_child(room)
+	postpone(room.decor, room)
 	decors.append(room.decor)
 	_add_loops(room)
 	_add_daylight(room)
@@ -165,17 +226,6 @@ func theme_at(screen: Vector2i) -> DungeonTheme:
 ## Tema de uma casa, para os bloqueios feitos da parede da sala.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return theme_at(ChapterRooms.screen_of(cell))
-
-
-## Quanto o piso de uma casa reflete, de 0 a 1. O tapete não brilha.
-func shine_at(cell: Vector2i) -> float:
-	var shine := theme_of(cell).shine
-	if shine == 0.0 or not map.is_firm(cell):
-		return 0.0
-	for decor: RoomDecor in decors:
-		if decor.look.rug and decor.emblem.has_point(cell):
-			return 0.0
-	return shine
 
 
 func _is_empty(area: Rect2i) -> bool:
@@ -208,10 +258,7 @@ func paint_room(canvas: CanvasItem, decor: RoomDecor) -> void:
 			_paint_shadows(canvas, look, cell)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
-	for piece: Array in decor.furniture:
-		var width := (piece[0] as Texture2D).get_width()
-		GroundShadow.draw(canvas, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
-	for prop: Array in decor.strewn + decor.hangings + decor.furniture:
+	for prop: Array in decor.strewn + decor.hangings:
 		if not look.loops.has(prop[0]):
 			canvas.draw_texture(prop[0], prop[1])
 	for corner: Vector2 in decor.torches:
@@ -356,15 +403,26 @@ func _add_loops(room: RoomCanvas) -> void:
 	var loops: Array[Loops] = []
 	if look.flame:
 		loops.append(Loops.of(look.flame, decor.wicks()))
-	var moving := decor.moving()
-	for sheet: SpriteSheet in moving:
-		loops.append(Loops.of(sheet, moving[sheet]))
+	loops.append_array(_loops_of(decor.hangings, look))
 	if decor.puddles:
 		loops.append(Loops.of(LEAK, decor.leaks()))
 		loops.back().rest = LEAK_REST
 	for one: Loops in loops:
 		room.add_child(one)
 		enliven(decor, one)
+
+
+## Um laço para cada folha das peças que se mexem.
+func _loops_of(pieces: Array[Array], look: DungeonTheme) -> Array[Loops]:
+	var corners := {}
+	for piece: Array in pieces:
+		if look.loops.has(piece[0]):
+			var none: Array[Vector2] = []
+			corners.get_or_add(look.loops[piece[0]], none).append(piece[1])
+	var loops: Array[Loops] = []
+	for sheet: SpriteSheet in corners:
+		loops.append(Loops.of(sheet, corners[sheet]))
+	return loops
 
 
 func _add_daylight(room: RoomCanvas) -> void:

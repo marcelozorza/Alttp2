@@ -34,6 +34,8 @@ COLUMNS, ROWS = 24, 36
 # mostra outro pedaço, sem emenda. O fundo dos buracos segue a mesma conta.
 FLOOR, HIGH_FLOOR = Area(12, 22), Area(12, 12)
 PIT = Area(12, 22)
+# Altura e comprimento de uma tábua do moinho.
+PLANK = (16, 96)
 
 
 # ---------------------------------------------------------------- chãos
@@ -56,6 +58,14 @@ def level(value, labels, ramp):
     e só o relevo e o desgaste a mudam."""
     steps = len(palette.RAMPS[ramp])
     return (np.floor(even_out(value, labels) * steps) + 0.5) / steps
+
+
+def two_tones(score, labels, base, ramp, share):
+    """O tom de base em quase todas as peças e o seguinte numa parte delas, as
+    de nota mais alta. O piso fica calmo, e o olho acha quem anda nele."""
+    steps = len(palette.RAMPS[ramp])
+    score = even_out(score, labels)
+    return (np.floor(base * steps) + (score > np.quantile(score, 1.0 - share)) + 0.5) / steps
 
 
 def wear(area, seed, strength=0.22):
@@ -180,35 +190,46 @@ def floor_kennel(ramp, seed, base, area):
     labels = labels.reshape(area.shape)
     slope, distance = bevel(labels, 2.0)
     grain = fbm(area.shape, area.cells(10), seed, 3)
-    worn = fbm(area.shape, area.cells(1.8), seed + 3, 4)
-    value = level(base + per_label(labels, seed + 1, -0.05, 0.04) + (worn - 0.5) * 0.16, labels, ramp)
+    worn = fbm(area.shape, area.cells(2.0), seed + 3, 2) + per_label(labels, seed + 1, 0.0, 0.12)
+    value = two_tones(worn, labels, base, ramp, 0.16)
     value += relief(slope * 1.3 + grain, 0.13) - 0.15 * (distance < 1)
     return paint(chips(quantize(value, ramp), seed + 9, area.amount(12), 1, 4), ramp)
 
 
 def floor_wood(ramp, seed, base, area):
-    """Tábuas largas com veio, pregos e emendas."""
+    """Tábuas largas, de um tom só cada uma, com riscos de veio, pregos e
+    emendas."""
     h, w = area.shape
     y, x = area.grid()
-    plank = y // 16
-    offsets = Rng(seed).randint(0, w, h // 16)
-    labels = plank * (w // 96) + ((x + offsets[plank]) % w) // 96
-    grain = noise(area.shape, area.cells(96, 6), seed + 2) * 0.6 + noise(area.shape, area.cells(48, 12), seed + 4) * 0.4
-    value = base + per_label(labels, seed + 1, -0.07, 0.07) + (grain - 0.5) * 0.24
-    value += even_out(wear(area, seed, 0.18), labels)
-    inside = y % 16
-    value += np.where(inside == 0, 0.10, 0.0) - np.where(inside == 15, 0.24, 0.0) - np.where(inside == 14, 0.05, 0.0)
-    seam = ((x + offsets[plank]) % 96) == 0
-    value -= np.where(seam, 0.2, 0.0)
-    index = quantize(value, ramp)
-    for p in range(h // 16):
-        for s in range(w // 96):
-            at = (-offsets[p] + s * 96) % w
-            for dy in (4, 11):
-                for dx in (4, 92):
-                    index[p * 16 + dy, (at + dx) % w] = 1
-                    index[p * 16 + dy + 1, (at + dx) % w] = min(6, index[p * 16 + dy + 1, (at + dx) % w] + 1)
-    return paint(index, ramp)
+    plank = y // PLANK[0]
+    offsets = Rng(seed).randint(0, w, h // PLANK[0])
+    labels = plank * (w // PLANK[1]) + ((x + offsets[plank]) % w) // PLANK[1]
+    worn = wear(area, seed, 1.0) + per_label(labels, seed + 1, 0.0, 0.5)
+    index = quantize(two_tones(worn, labels, base, ramp, 0.28), ramp)
+    rng = Rng(seed + 2)
+    for top in range(0, h, PLANK[0]):
+        for start in range(0, w, PLANK[1]):
+            at = start - offsets[top // PLANK[0]]
+            _grain(index, rng, top, at)
+            for down in (4, 11):
+                for along in (4, 92):
+                    index[top + down, (at + along) % w] = 1
+    inside = y % PLANK[0]
+    index += np.where(inside == 0, 1, 0) - np.where(inside == PLANK[0] - 1, 2, 0)
+    index -= np.where((x + offsets[plank]) % PLANK[1] == 0, 2, 0)
+    return paint(np.clip(index, 0, 6), ramp)
+
+
+def _grain(index, rng, top, left):
+    """Os veios de uma tábua: riscos finos ao comprido, um tom abaixo, que às
+    vezes descem uma linha."""
+    tone = index[top + 1, left % index.shape[1]]
+    for row in rng.choice(np.arange(2, PLANK[0] - 2), rng.randint(2, 5), replace=False):
+        start = rng.randint(6, PLANK[1] - 30)
+        for along in range(start, min(start + rng.randint(12, 46), PLANK[1] - 6)):
+            index[top + row, (left + along) % index.shape[1]] = tone - 1
+            if rng.rand() < 0.04 and row < PLANK[0] - 3:
+                row += 1
 
 
 def _veins(index, seed, side=48):
@@ -246,14 +267,14 @@ def floor_sky(ramp, seed, base, area):
 
 
 def floor_mine(ramp, seed, base, area):
-    """Terra batida com pedrisco e sulcos."""
-    ground = fbm(area.shape, area.cells(3.4), seed, 5)
+    """Terra batida, com covas rasas e pedrisco."""
+    ground = fbm(area.shape, area.cells(3.0), seed, 4)
     labels, gap = voronoi(area.shape, area.cells(12), seed + 3)
     size = per_label(labels, seed + 4) + (fbm(area.shape, area.cells(1.5), seed + 6, 2) - 0.5) * 0.5
-    stone = (gap > 3.2) & (even_out(size, labels) > 0.82)
+    stone = (gap > 3.2) & (even_out(size, labels) > 0.94)
     height = ground * 14 + np.where(stone, np.minimum(gap - 3.2, 4) * 1.2, 0)
     value = base + relief(height, 0.12) + (ground - 0.5) * 0.24 + np.where(stone, 0.10, 0.0)
-    index = quantize(value, ramp)
+    index = np.where(stone, quantize(value, ramp), chips(quantize(value, ramp), seed + 9, area.amount(14), 1, 4))
     under = np.roll(stone, 1, 0) & ~stone
     index[under] = np.maximum(0, index[under] - 1)
     return paint(index, ramp)

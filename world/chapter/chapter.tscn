@@ -27,6 +27,8 @@ script = ExtResource("2_map_view")
 [node name="Mirror" type="Node2D" parent="."]
 script = ExtResource("11_mirror")
 
+[node name="Furniture" type="Node2D" parent="."]
+
 [node name="FloorEffects" type="Node2D" parent="." groups=["floor_effects"]]
 
 [node name="Objects" type="Node2D" parent="."]
