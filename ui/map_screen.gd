@@ -65,6 +65,9 @@ const NAMES := {
 	ChapterMap.Block.LEDGE: "Degrau",
 	ChapterMap.Block.TALL_LEDGE: "Degrau duplo",
 	&"high": "Chão alto",
+	&"stairway": "Escadaria",
+	&"stairwell": "Escada",
+	&"drop": "Queda",
 }
 
 var _canvas := Control.new()

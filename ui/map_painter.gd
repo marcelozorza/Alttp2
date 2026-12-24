@@ -9,7 +9,7 @@ extends RefCounted
 ## por cima.
 
 ## Padrão de cada bloqueio.
-enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS }
+enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS, FLIGHT, RIM }
 
 const MARKS: SpriteSheet = preload("res://art/map_marks.res")
 const INK := Color("120d18")
@@ -36,6 +36,13 @@ const BLOCKS := {
 	ChapterMap.Block.PINWHEEL_DOOR: [Look.BARS, Color("cdf7dc"), Color("3cb09a"), Color("0f2a3f")],
 }
 const LEDGES := {ChapterMap.Block.LEDGE: Look.PLAIN, ChapterMap.Block.TALL_LEDGE: Look.STEPS}
+## As passagens que não são porta, no mesmo formato: os dois jeitos de escada e o buraco
+## que leva ao andar de baixo.
+const PLACES := {
+	&"stairway": [Look.FLIGHT, Color("fff4b8"), Color("e6a531"), Color("6b3f33")],
+	&"stairwell": [Look.FLIGHT, Color("fff4b8"), Color("e6a531"), Color("6b3f33")],
+	&"drop": [Look.RIM, Color("fff4b8"), Color("120d18"), Color("e6a531")],
+}
 ## Sinal que vai no meio de um bloqueio.
 const BLOCK_MARKS := {
 	ChapterMap.Block.LOCKED: &"lock",
@@ -120,6 +127,8 @@ static func samples(keys: Array, theme: DungeonTheme, side: int) -> ArtTexture:
 			rect = rect.grow_side(SIDE_TOP, -rect.size.y / 3)
 		if keys[i] is int:
 			paint_block(image, rect, look_of(keys[i], theme.colors))
+		elif PLACES.has(keys[i]):
+			paint_block(image, rect, PLACES[keys[i]])
 	return ArtTexture.from_image(image, image.get_size() * 2 / 3)
 
 
@@ -152,6 +161,16 @@ static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
 		Look.STEPS:
 			image.fill_rect(Rect2i(at.x, at.y + size.y / 2 - 1, size.x, 1), dark)
 			image.fill_rect(Rect2i(at.x, at.y + size.y / 2, size.x, 1), light)
+		Look.FLIGHT:
+			for y: int in range(0, size.y, 2):
+				image.fill_rect(Rect2i(at.x, at.y + y, size.x, 1), light)
+				image.fill_rect(Rect2i(at.x, at.y + y + 1, size.x, 1), dark)
+			return
+		Look.RIM:
+			image.fill_rect(rect, light)
+			image.fill_rect(rect.grow(-1), dark)
+			image.fill_rect(rect.grow(-2), look[2])
+			return
 	image.fill_rect(Rect2i(at, Vector2i(size.x, 1)), light)
 	image.fill_rect(Rect2i(at.x, rect.end.y - 1, size.x, 1), dark)
 
@@ -202,6 +221,11 @@ func _paint_room(cells: Rect2i) -> void:
 		if character == "#":
 			_paint_wall(cell, rect)
 			continue
+		var place := _place_of(character)
+		if place:
+			kinds[place] = true
+			_paint_place(cell, rect, place)
+			continue
 		_paint_floor(cell, rect, character)
 		if ChapterMap.is_location(character):
 			var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
@@ -220,6 +244,31 @@ func _paint_room(cells: Rect2i) -> void:
 		paint_block(_image, Rect2i(cell * _side, Vector2i(_side, _side)), look_of(kind, _tones))
 		if BLOCK_MARKS.has(kind) and not _continues(cell):
 			_mark(BLOCK_MARKS[kind], _span(cell))
+
+
+## Nome em PLACES do que há na casa, ou vazio.
+static func _place_of(character: String) -> StringName:
+	if character == MapLegend.DROP:
+		return &"drop"
+	if character == MapLegend.STAIRWAY:
+		return &"stairway"
+	return &"stairwell" if MapLegend.STAIRWELLS.contains(character) else &""
+
+
+## A borda do buraco só aparece onde ele acaba.
+func _paint_place(cell: Vector2i, rect: Rect2i, place: StringName) -> void:
+	var look: Array = PLACES[place]
+	if place != &"drop":
+		paint_block(_image, rect, look)
+		return
+	_image.fill_rect(rect, look[2])
+	for step: Vector2i in ChapterMap.STEPS:
+		if _map.tile(cell + step) != MapLegend.DROP:
+			var edge := Rect2i(rect.position, rect.size)
+			edge.size = Vector2i(1, rect.size.y) if step.x else Vector2i(rect.size.x, 1)
+			if step.x > 0 or step.y > 0:
+				edge.position = rect.end - edge.size
+			_image.fill_rect(edge, look[1])
 
 
 ## Se a casa é a continuação do bloqueio da esquerda ou do de cima.
