@@ -29,13 +29,15 @@ const GOLDEN_TURN := 2.399963
 ## Altura dos pés que a onda alta exige, acima do pico do pulo comum.
 const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
+## Casas em volta da sala que o desenho ainda lê, sob a barra do HUD.
+const ROOM_MARGIN := 2
 ## Segundos que o desenho de prepare fica na tela.
 const PREPARE_TIME := 1.0
 
 ## Velocidade da frente da onda, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 240.0
 ## Raio em que a onda some, em pixels.
-@export_range(32.0, 800.0, 1.0) var max_radius := 380.0
+@export_range(32.0, 2000.0, 1.0) var max_radius := 380.0
 ## Espessura da frente da onda, em pixels.
 @export_range(4.0, 40.0, 1.0) var thickness := 16.0
 ## Dano em quem estiver no chão.
@@ -49,6 +51,7 @@ var _tall := false
 var _radius := 0.0
 var _hit := false
 var _map: ChapterMap
+var _room := Rect2i()
 var _rubble: SpriteSheet
 var _crest := ShaderMaterial.new()
 var _loose := Node2D.new()
@@ -76,6 +79,7 @@ func start(at: Vector2, tall: bool) -> void:
 	var chapter := Chapter.find(get_tree())
 	if chapter:
 		_map = chapter.map
+		_room = chapter.rooms.of_point(at)
 	var theme := Chapter.theme_under(self, at)
 	_rubble = theme.rubble
 	_crest.shader = CREST
@@ -115,18 +119,20 @@ func _check_player() -> void:
 	player.add_impact_velocity(direction * impulse)
 
 
-## Marca para o shader as casas de chão que a onda alcança.
+## Marca para o shader as casas de chão que a onda alcança. Numa sala, só as dela e as que
+## a tela mostra em volta: a onda que corre uma sala grande inteira tem raio para milhares.
 func _survey() -> void:
 	var first := ChapterMap.cell_of(global_position - Vector2.ONE * max_radius)
 	var side := ceili(max_radius * 2.0 / ChapterMap.TILE) + 1
-	var cells := Image.create_empty(side, side, false, Image.FORMAT_L8)
-	for y: int in side:
-		for x: int in side:
-			cells.set_pixel(
-				x, y, Color.WHITE if _is_ground(first + Vector2i(x, y)) else Color.BLACK
-			)
+	var area := Rect2i(first, Vector2i.ONE * side)
+	if _room.has_area():
+		area = area.intersection(_room.grow(ROOM_MARGIN))
+	var cells := Image.create_empty(area.size.x, area.size.y, false, Image.FORMAT_L8)
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var spot := cell - area.position
+		cells.set_pixelv(spot, Color.WHITE if _is_ground(cell) else Color.BLACK)
 	_crest.set_shader_parameter(&"ground", ImageTexture.create_from_image(cells))
-	_crest.set_shader_parameter(&"corner", Vector2(first * ChapterMap.TILE))
+	_crest.set_shader_parameter(&"corner", Vector2(area.position * ChapterMap.TILE))
 
 
 func _is_ground(cell: Vector2i) -> bool:

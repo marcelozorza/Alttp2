@@ -31,6 +31,7 @@ charge_speed = 460.0
 charge_time = 0.6
 charge_recover_time = 1.1
 charge_damage = 2
+fills_arena = true
 shell_sheet = ExtResource("shell")
 core_sheet = ExtResource("core")
 

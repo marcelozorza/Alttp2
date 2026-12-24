@@ -16,6 +16,11 @@ extends Creature
 ## casca é de pedra rachada e só a bomba a abre, e a pancada solta a onda alta,
 ## que só o pulo da mola forte passa. É o exame da mola forte.
 ##
+## Com fills_arena ligado, que é como estão os quatro chefes antigos, ele luta na sala
+## inteira: a onda corre até a parede mais longe, e a investida só sai contra quem ela
+## alcança. Em quem foge para longe ou se esconde no vão da porta, ele repete a pancada.
+## O golpe dele também não joga o personagem para fora da sala.
+##
 ## Não há dano por contato. Encostar nele só troca momento pela física, e ele
 ## é muito mais pesado que o personagem.
 
@@ -36,6 +41,19 @@ enum State {
 const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
 const SLAM_POSE_TICKS := 24
+## Folga, em pixels, entre a base e a borda da arena. Encostada na linha exata da parede, a
+## base descia no vão da porta, prendia nas quinas dele e não saía mais para os lados: com
+## o personagem ao lado, o chefe ficava ali a luta inteira (2026-12-24).
+const ARENA_GAP := 0.5
+## Quanto a investida alcança os pés de quem está fora da arena, no vão da porta.
+const DOORWAY_REACH := 11.0
+## Distância, em pixels, em que a tela sempre mostra o chefe inteiro o bastante para o
+## aviso da investida ser visto (world/camera_follow.gd).
+const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
+## Quanto o personagem precisa passar da divisa entre duas direções para o desenho virar,
+## em radianos. Sem isso, o chefe que anda na divisa trocava de lado dezenas de vezes por
+## segundo.
+const TURN_SLACK := 0.12
 
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
@@ -78,6 +96,9 @@ const SLAM_POSE_TICKS := 24
 @export_range(0.1, 5.0, 0.1) var charge_recover_time := 1.0
 ## Dano da investida.
 @export_range(1, 10, 1) var charge_damage := 2
+## Ligado, a onda corre até a parede mais longe, quem está fora do alcance da investida
+## leva outra pancada no lugar dela, e nenhum golpe joga o personagem para fora da sala.
+@export var fills_arena := false
 
 ## Interior da sala, em coordenadas globais. A base do chefe nunca sai dele,
 ## nem pela porta. Vazio, sem limite.
@@ -92,6 +113,8 @@ var _charge_direction := Vector2.DOWN
 var _charge_landed := false
 var _defeated := false
 var _look := Vector2.DOWN
+## O lado em que ele está desenhado, que só muda quando o personagem passa bem da divisa.
+var _drawn_look := Vector2.DOWN
 
 
 func _ready() -> void:
@@ -182,6 +205,8 @@ func _physics_process(delta: float) -> void:
 	_keep_in_arena()
 	if _state == State.CHARGE and not _charge_landed:
 		_check_charge_hit()
+	if fills_arena:
+		_keep_player_in()
 	_update_visuals()
 
 
@@ -198,8 +223,9 @@ func _update_state() -> void:
 			_enter(State.APPROACH)
 		State.APPROACH:
 			_charge_direction = _look
-			_enter(State.SLAM_WINDUP if _next_is_slam else State.CHARGE_WINDUP)
-			_next_is_slam = not _next_is_slam
+			var slams := _next_is_slam or (fills_arena and not _charge_reaches())
+			_enter(State.SLAM_WINDUP if slams else State.CHARGE_WINDUP)
+			_next_is_slam = not slams
 		State.SLAM_WINDUP:
 			_slam()
 			_enter(State.SLAM_RECOVER)
@@ -230,30 +256,61 @@ func _state_ticks() -> int:
 	return GameMath.ticks(seconds)
 
 
-## Segura a base dentro da arena. As paredes já fazem isso, então na prática
-## só a porta muda alguma coisa: o chefe não sai da sala atrás do personagem.
+## Segura a base dentro da arena, sem encostar na borda. As paredes já fazem isso, então na
+## prática só a porta muda alguma coisa: o chefe não sai da sala atrás do personagem.
 func _keep_in_arena() -> void:
 	if not arena.has_area():
 		return
-	var half := (_base.shape as RectangleShape2D).size / 2.0
+	var half := (_base.shape as RectangleShape2D).size / 2.0 + Vector2.ONE * ARENA_GAP
 	var low := arena.position + half - _base.position
 	var high := arena.end - half - _base.position
 	global_position = global_position.clamp(low, high)
+
+
+## Para no vão da porta o personagem arremessado por um golpe. Sair da sala repõe o chefe
+## inteiro, e um golpe tomado perto da porta custava a luta toda. Andando, ele sai.
+func _keep_player_in() -> void:
+	var player := Player.find(get_tree())
+	if not player or not player.is_knocked_back() or not arena.has_area():
+		return
+	if not arena.grow(DOORWAY_REACH).has_point(player.global_position):
+		player.velocity = Vector2.ZERO
 
 
 func _face_player() -> void:
 	var to_player := _to_player()
 	if to_player != Vector2.ZERO:
 		_look = GameMath.snap_8(to_player)
+		if absf(_drawn_look.angle_to(to_player)) > PI / 8.0 + TURN_SLACK:
+			_drawn_look = _look
+
+
+## Diz se a investida pega quem ficar parado: perto o bastante, à vista e fora do vão da
+## porta, onde a base dele não entra.
+func _charge_reaches() -> bool:
+	var to_player := _to_player()
+	var run := charge_speed * SPEED_SCALE * charge_time
+	var reach := minf(run + (_base.shape as RectangleShape2D).size.x / 2.0, SEEN_FROM)
+	if to_player.length() > reach:
+		return false
+	return not arena.has_area() or arena.grow(DOORWAY_REACH).has_point(global_position + to_player)
 
 
 ## Pancada no chão: a onda nasce nos pés do chefe e corre pela sala.
 func _slam() -> void:
 	Sfx.play(&"boss_slam")
 	var wave := Shockwave.new()
+	if fills_arena and arena.has_area():
+		wave.max_radius = _farthest_corner()
 	FloorEffects.of(self).add_child(wave)
 	wave.start(global_position, tall_waves)
 	Scars.crack(self, global_position)
+
+
+## Distância até o canto mais longe da arena.
+func _farthest_corner() -> float:
+	var middle := arena.get_center()
+	return ((global_position - middle).abs() + arena.size / 2.0).length()
 
 
 ## Sai em linha reta, na direção travada durante o aviso.
@@ -297,7 +354,7 @@ func _die() -> void:
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
 	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
-	BossFall.spawn(art, core_sheet, _look)
+	BossFall.spawn(art, core_sheet, _drawn_look)
 	visible = false
 	_set_solid(false)
 	defeated.emit()
@@ -326,7 +383,7 @@ func _update_visuals() -> void:
 	var elapsed := Clock.tick - _state_tick
 	var left := _state_ticks() - elapsed
 	var clip := &"walk"
-	var look := _look
+	var look := _drawn_look
 	var color := Hit.NO_FLASH
 	match _state:
 		State.DORMANT:
