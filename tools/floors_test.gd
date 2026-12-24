@@ -7,6 +7,7 @@ extends PlayTest
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
 ## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
 ## Confere também quem cai de novo ao pousar e o osso no ar durante a troca de andar.
+## No fim, solta a chama por cima do buraco, que não é parede.
 
 const BENCH := "res://tools/bench/floors_data.gd"
 const UPSTAIRS := Rect2i(0, 0, 24, 12)
@@ -25,6 +26,7 @@ func _run() -> void:
 	await _check_fall()
 	await _check_second_fall()
 	await _check_bone()
+	await _check_fire_over_hole()
 	await _finish_checks("ANDARES")
 
 
@@ -120,3 +122,17 @@ func _check_bone() -> void:
 	_release_all()
 	_expect("osso: mudou de andar", _chapter.rooms.current == DOWNSTAIRS)
 	_expect("osso: chega na mão", _bone() == null)
+
+
+func _check_fire_over_hole() -> void:
+	await _go(Vector2i(9, 7), Vector2.RIGHT)
+	_player.give_item(Item.Id.FIRE)
+	await _hold(&"item_y", 2)
+	var fires := get_tree().get_nodes_in_group("fireballs")
+	_expect("fogo: a bola sai", fires.size() == 1)
+	var reached := 0.0
+	while not get_tree().get_nodes_in_group("fireballs").is_empty():
+		reached = (get_tree().get_nodes_in_group("fireballs")[0] as Node2D).global_position.x
+		await _frames(1)
+	var far := ChapterMap.cell_of(Vector2(reached, 0.0)).x
+	_expect("fogo: passa por cima do buraco, até a casa %d" % far, far > 13)
