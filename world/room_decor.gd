@@ -32,6 +32,11 @@ const PIER_INSET := 0.25
 const PIER_SIDE := 6.0
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
+## Quanto a ombreira de um portão ou de uma escada entre andares passa do vão dela, em
+## pixels do mundo.
+const JAMB := 14.0 * ArtTexture.PIXEL
+## Do lado da casa de um objeto alto ao do desenho dele, com folga, em pixels do mundo.
+const TALL_SIDE := 8.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
 const LIGHT_GAP := 6.0
 ## Distância mínima das peças grandes ao meio da tela e o pé delas a partir do
@@ -83,6 +88,8 @@ var _feature: Texture2D
 var _columns := {}
 ## O lugar de cada tocha, bandeira e janela, em pixels do mundo.
 var _hung: Array[Rect2] = []
+## E das casas de portão e de escada entre andares, com as ombreiras.
+var _arches: Array[Rect2] = []
 
 
 func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape) -> void:
@@ -90,6 +97,10 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
+			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
 	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
 	ground = RoomFloor.new(map, area, look, hosts)
 	if hosts:
@@ -239,35 +250,53 @@ func _guards_door(wall: Rect2i) -> bool:
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
 ## a face se apoia no pé dela.
 func _hang(texture: Texture2D, x: float, y: int) -> void:
-	if not texture or _is_covered(Vector2i(floori(x), y + 1)):
+	if not texture:
 		return
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()
 	var room := tile - CAP_HEIGHT - size.y
 	var top := CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
 	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + top))
-	if lair_place.intersects(Rect2(corner, size)):
+	var place := Rect2(corner, size)
+	if lair_place.intersects(place) or _is_covered(place, Vector2i(floori(x), y + 1)):
 		return
 	if texture != look.sconce:
 		hangings.append([texture, corner])
-		_hung.append(Rect2(corner, size))
+		_hung.append(place)
 		_cast_light(texture, x, y + 1)
 		return
 	if not _is_near_torch(corner):
 		torches.append(corner)
-		_hung.append(Rect2(corner, size))
+		_hung.append(place)
 
 
-## Verdadeiro onde a face da parede fica atrás de algo alto: um cata-vento, as estacas de
-## uma grade ou um portão de lado, que se inclina para as casas vizinhas. front é a casa
-## logo ao sul da parede.
-func _is_covered(front: Vector2i) -> bool:
-	if _map.tile(front) == MapLegend.PINWHEEL or _map.is_fence(front):
+## Verdadeiro onde a face da parede fica atrás de algo alto. place é o lugar do que
+## penderia nela, e front, a casa logo ao sul da parede, na frente do meio dele.
+func _is_covered(place: Rect2, front: Vector2i) -> bool:
+	if _map.is_fence(front):
 		return true
+	# Um portão de lado se inclina para as casas vizinhas.
 	for aside: int in [-1, 0, 1]:
 		if _map.is_locked(front + Vector2i(aside, 0)):
 			return true
+	for x: int in range(
+		ChapterMap.cell_of(place.position).x, ChapterMap.cell_of(place.end - Vector2.ONE).x + 1
+	):
+		var cell := Vector2i(x, front.y)
+		# As labaredas ao norte da parede descem até ela e se juntariam às da tocha.
+		for burning: Vector2i in [cell, cell + Vector2i.UP * 2]:
+			if _map.block_at(burning) == ChapterMap.Block.FIRE_WALL:
+				return true
+		var thing := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+		thing = thing.grow_individual(-TALL_SIDE, TileAtlas.TILE, -TALL_SIDE, 0.0)
+		if ground.has_tall(cell) and thing.intersects(place):
+			return true
 	return false
+
+
+## Verdadeiro onde a ombreira de um portão ou de uma escada taparia o que se pusesse ali.
+func _meets_arch(place: Rect2) -> bool:
+	return _arches.any(place.intersects)
 
 
 func _is_near_torch(corner: Vector2) -> bool:
@@ -298,8 +327,14 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 ## Põe uma coluna com o meio em x, medido em casas.
 func _add_pier(x: float, y: int) -> void:
 	var corner := ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE)
-	if not lair_place.has_point(corner + TileAtlas.TILE * Vector2(0.5, 0.5)):
+	var place := _place_of_pier(corner)
+	if not lair_place.has_point(place.get_center()) and not _meets_arch(place):
 		piers.append(corner)
+
+
+static func _place_of_pier(corner: Vector2) -> Rect2:
+	var place := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
+	return place.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0)
 
 
 ## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte.
@@ -326,7 +361,7 @@ func _light_sides(shape: WallShape) -> void:
 					foot, run.position.x * tile + (i + 0.5) * run.size.x * tile / count
 				)
 				var corner := middle - lamp.get_size() * Vector2(0.0 if side > 0 else 1.0, 0.5)
-				if not _is_near_torch(corner):
+				if not (_is_near_torch(corner) or _meets_arch(Rect2(corner, lamp.get_size()))):
 					brackets.append([lamp, ArtTexture.snap(corner)])
 
 
@@ -334,12 +369,11 @@ static func _turned(cell: Vector2i) -> Vector2i:
 	return Vector2i(cell.y, cell.x)
 
 
-## Verdadeiro na parede em que não há coluna nem nada pendurado ou na frente.
+## Verdadeiro na parede em que não há coluna, arco nem nada pendurado ou na frente.
 func is_bare(place: Rect2) -> bool:
-	var filled := _hung.duplicate()
+	var filled := _hung + _arches
 	for corner: Vector2 in piers:
-		var house := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
-		filled.append(house.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0))
+		filled.append(_place_of_pier(corner))
 	for piece: Array in furniture:
 		filled.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	return not filled.any(place.intersects)
@@ -458,7 +492,7 @@ func _reaches(screen: Rect2i, y: int) -> Array[float]:
 
 
 ## Verdadeiro onde a peça cabe sem tapar passagem, tocha, janela nem nada do
-## jogo.
+## jogo, e sem a ombreira de um arco por cima dela.
 func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	var place := _place_of(piece, x, y, foot).grow_individual(AIR, 0.0, AIR, 0.0)
 	var from := ChapterMap.cell_of(place.position).x
@@ -471,7 +505,7 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for cell: Vector2i in pillars:
 		if place.intersects(place_of_pillar(cell, look.pillar)):
 			return false
-	return not _hung.any(func(hung: Rect2) -> bool: return place.intersects(hung))
+	return not (_meets_arch(place) or _hung.any(place.intersects))
 
 
 func _place_of(piece: Texture2D, x: float, y: int, foot: float) -> Rect2:

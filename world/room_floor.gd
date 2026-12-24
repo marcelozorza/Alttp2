@@ -101,6 +101,15 @@ func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
 	return true
 
 
+## Verdadeiro na casa de um objeto mais alto que ela, que tapa o que fica logo atrás: um
+## cata-vento, um ventilador ou um bloco pesado.
+func has_tall(cell: Vector2i) -> bool:
+	var character := _map.tile(cell)
+	if character == MapLegend.PINWHEEL or character == MapLegend.HEAVY_BLOCK:
+		return true
+	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] == &"fan"
+
+
 ## Verdadeiro na casa coberta pelo tapete, que não reflete.
 func has_rug(cell: Vector2i) -> bool:
 	return emblems.any(func(one: Emblem) -> bool: return one.is_rug and one.covers(cell))
