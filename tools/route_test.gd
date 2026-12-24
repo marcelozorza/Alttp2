@@ -187,7 +187,10 @@ func _step(step: Array) -> void:
 		"bomb":
 			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
 		"blow":
-			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], step[3])
+			# Com o quinto argumento, sopra andando para o alvo, contra o vento.
+			var walking := step.size() > 4
+			var pause: int = 20 if walking else step[3]
+			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], pause, true, walking)
 		"jet":
 			var flame := [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE]
 			await _act_at(step[1], step[2], flame, step[3], 20)
@@ -314,7 +317,13 @@ func _leg_to(cells: Array, what: String) -> void:
 ## Vai à casa, vira para a direção e usa o item (ou a combinação) pelo botão,
 ## segurando-o por hold ticks, e espera wait ticks.
 func _act_at(
-	cell: Vector2i, dir: Vector2i, items: Array, hold: int, wait: int, full := true
+	cell: Vector2i,
+	dir: Vector2i,
+	items: Array,
+	hold: int,
+	wait: int,
+	full := true,
+	walking := false
 ) -> void:
 	var what := "%s em %s para %s" % [_item_names(items), cell, dir]
 	var reached := await _travel([cell])
@@ -322,7 +331,10 @@ func _act_at(
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
+	if walking:
+		Input.action_press(_action_for(dir))
 	await _use(items, hold, full)
+	Input.action_release(_action_for(dir))
 	await _frames(wait)
 	await _settle_tools()
 	_leg("%s, Giorgino em %s" % [what, _here()], reached, _why)

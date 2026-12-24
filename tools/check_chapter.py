@@ -133,6 +133,9 @@ ROOM_NEEDS = {
     "PINWHEEL_DOOR": "✱",
     "EYE_DOOR": "◎",
 }
+# Portas que abrem de vez com todos os objetos da sala ligados: a ferramenta que os liga
+# e o alcance dela, em casas.
+TRIGGER_TOOLS = {"EYE_DOOR": ("BOOMERANG", 6), "PINWHEEL_DOOR": ("FAN", 4)}
 PLATE = ";"
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
@@ -407,15 +410,14 @@ class Map:
             return bool(tools & bit("BOSS_KEY"))
         if kind in FREE_TYPES:
             return True
-        if kind in ("FIRE_WALL", "PINWHEEL_DOOR"):
-            # A parede de fogo e a porta do cata-vento passam com a
-            # ventarola. A porta exige o cata-vento na sala (ROOM_NEEDS).
+        if kind == "FIRE_WALL":
             return bool(tools & bit("FAN"))
+        if kind in TRIGGER_TOOLS:
+            # A porta do olho e a do cata-vento abrem de vez com todos os da sala
+            # ligados, e cada um só liga de onde o osso ou o sopro o alcança.
+            return node in open_gates or self.triggers_reached(node, reached_nodes, tools)
         if kind == "TORCH_DOOR":
             return bool(tools & (bit("FIRE") | bit("STRONG_FIRE")))
-        if kind == "EYE_DOOR":
-            # O olho de pedra da sala só abre com o osso bumerangue.
-            return bool(tools & bit("BOOMERANG"))
         if kind == "TIMED_GATE":
             # A grade verde abre com a placa da sala pisada: passa quando a
             # região de alguma placa da sala é alcançada.
@@ -432,6 +434,13 @@ class Map:
             return True
         throws = self.plate_throws.get(door, ())
         return bool(tools & bit("BOOMERANG")) and any(t in reached_nodes for t in throws)
+
+    def triggers_reached(self, node, reached_nodes, tools):
+        """Verdadeiro se cada olho ou cata-vento da sala da porta já pôde ser ligado."""
+        if reached_nodes is None:
+            return False
+        need, sources = self.trigger_sources[node % self.count]
+        return bool(tools & need) and all(source & reached_nodes for source in sources)
 
     def block_reaches(self, block, switch):
         """Como o bloco chega ao interruptor em linha reta: "push" se há chão
@@ -499,6 +508,7 @@ class Map:
         self.find_gate_sources()
         self.find_gate_needs()
         self.find_plate_sources()
+        self.find_trigger_sources()
         self.find_leash_pulls()
         self.find_glides()
         self.find_stairs()
@@ -720,22 +730,40 @@ class Map:
                 source for plate in plates for source in self.bone_sources(plate)
             }
 
+    def find_trigger_sources(self):
+        """Para cada porta do olho ou do cata-vento, a ferramenta e, por objeto da sala
+        dela, as regiões de onde ele se liga."""
+        self.trigger_sources = {}
+        for node, slot in enumerate(self.node_slot):
+            kind = self.blocks.get(slot)
+            if kind not in TRIGGER_TOOLS:
+                continue
+            tool, reach = TRIGGER_TOOLS[kind]
+            cell = next(c for c, n in self.node_of.items() if n == node)
+            room = self.room_of_cell(cell)
+            triggers = [c for c in self.cells_of(ROOM_NEEDS[kind]) if self.room_of_cell(c) == room]
+            self.trigger_sources[node] = (bit(tool), [self.line_sources(c, reach) for c in triggers])
+
     def bone_sources(self, plate):
-        """Regiões de onde o osso alcança a placa: as casas de chão da mesma
-        sala na linha ou na coluna dela, a até BONE_REACH casas, com buraco,
-        abismo ou chão no meio. Parede, bloqueio e os objetos em que o osso
-        bate (BONE_STOPS) cortam a linha."""
+        """Regiões de onde o osso alcança a placa."""
+        return self.line_sources(plate, BONE_REACH)
+
+    def line_sources(self, target, reach):
+        """Regiões de onde o osso ou o sopro alcança uma casa: as casas de chão da
+        mesma sala na linha ou na coluna dela, a até reach casas, com buraco, abismo ou
+        chão no meio. Parede, bloqueio e os objetos em que o osso bate (BONE_STOPS)
+        cortam a linha. A parede de fogo não, porque o próprio sopro a apaga."""
         sources = set()
-        room = self.room_of_cell(plate)
+        room = self.room_of_cell(target)
         for dx, dy in STEPS:
-            for k in range(1, BONE_REACH + 1):
-                cell = (plate[0] + dx * k, plate[1] + dy * k)
+            for k in range(1, reach + 1):
+                cell = (target[0] + dx * k, target[1] + dy * k)
                 if cell not in self.node_of or self.room_of_cell(cell) != room:
                     break
                 if self.tile(cell) in BONE_STOPS:
                     break
                 slot = self.slot_of(cell)
-                if slot in (HOLE, WINDY, ABYSS, DROP):
+                if slot in (HOLE, WINDY, ABYSS, DROP) or self.blocks.get(slot) == "FIRE_WALL":
                     continue
                 if slot:
                     break
@@ -841,14 +869,16 @@ class Map:
         return reached
 
     def open_gates_from(self, reached, tools):
-        """Grades que já abriram de vez, com a região do interruptor alcançada
-        e a ferramenta que o bloco exige."""
-        return {
+        """O que já abriu de vez: as grades com a região do interruptor alcançada e a
+        ferramenta que o bloco exige, e as regiões das portas do olho e do cata-vento."""
+        gates = {
             slot
             for slot in self.gates
             if self.gate_source.get(slot) in reached
             and tools & self.gate_need.get(slot, 0) == self.gate_need.get(slot, 0)
         }
+        doors = {n for n in self.trigger_sources if self.triggers_reached(n, reached, tools)}
+        return gates | {n + k * self.count for n in doors for k in range(3)}
 
     def reachable_cells(self, start, tools, opened):
         """Alcance casa por casa, só para conferir o grafo. Uma grade cujo
@@ -898,6 +928,9 @@ class Map:
             # busca nas casas vizinhas dela.
             for node in self.plate_sources:
                 if self.plate_reached(node, nodes, tools):
+                    reopen(self.node_cells(node))
+            for node in self.trigger_sources:
+                if self.triggers_reached(node, nodes, tools):
                     reopen(self.node_cells(node))
             # Um puxão pela grade verde cuja placa acaba de ser alcançada
             # reabre a busca na casa de onde se lança.
@@ -1214,6 +1247,9 @@ def check_mech_slot(m, slot, kind, errors):
             )
             if not found:
                 errors.append("vaga %s em %s: a sala não tem o que abre (%s)" % (slot, where, needs))
+        _, sources = m.trigger_sources.get(node, (0, []))
+        if not all(sources):
+            errors.append("vaga %s em %s: algo que a abre não se alcança de nenhuma casa" % (slot, where))
 
 
 def check_switches(m, errors):

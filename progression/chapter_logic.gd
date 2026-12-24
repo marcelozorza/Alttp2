@@ -29,8 +29,9 @@ extends RefCounted
 ##
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
 ## barreiras do cristal) passam sem ferramenta, e a porta das tochas passa com
-## a chama, como no conferidor. No canil, o que de fato exige o osso nessas
-## salas fica atrás das portas do olho, que a lógica conhece.
+## a chama, como no conferidor. A porta do olho e a do cata-vento abrem de vez quando
+## todos os olhos ou cata-ventos da sala já puderam ser ligados, cada um da linha de onde
+## o osso ou o sopro o alcança (2026-12-24).
 ##
 ## Com o osso bumerangue, a placa da grade verde também é alcançada de longe
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
@@ -81,6 +82,12 @@ const FLAME_REACH := 7
 ## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
 const CRYSTAL := "!"
+## Portas que abrem de vez com todos os objetos da sala ligados: o caractere do objeto, a
+## ferramenta que o liga e o alcance dela, em casas.
+const TRIGGERS := {
+	ChapterMap.Block.EYE_DOOR: ["◎", Item.Id.BOOMERANG, 6],
+	ChapterMap.Block.PINWHEEL_DOOR: ["✱", Item.Id.FAN, 4],
+}
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
 ## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
@@ -134,6 +141,8 @@ var _node_cell: Array[Vector2i] = []
 var _plate_sources := {}
 ## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
 var _plate_throws := {}
+## Regiões de onde se liga cada olho ou cata-vento da sala, pela região da porta.
+var _trigger_sources := {}
 ## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
 var _slot_need := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
@@ -330,6 +339,13 @@ func _plate_reached(gate: int, visit: Visit) -> bool:
 	return bone and _touches(visit.reached, _plate_throws.get(door, []))
 
 
+## Se cada olho ou cata-vento da sala da porta já pôde ser ligado.
+func _triggers_reached(door: int, visit: Visit) -> bool:
+	return _trigger_sources[door % _count].all(
+		func(sources: Array) -> bool: return _touches(visit.reached, sources)
+	)
+
+
 ## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
 func _can_enter(node: int, visit: Visit) -> bool:
 	var slot := _node_slot[node]
@@ -371,13 +387,9 @@ func _can_enter(node: int, visit: Visit) -> bool:
 			passes = visit.opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
 			passes = Item.has(tools, Item.Id.BOSS_KEY)
-		ChapterMap.Block.EYE_DOOR:
-			# O olho de pedra da sala só abre com o osso bumerangue.
-			passes = Item.has(tools, Item.Id.BOOMERANG)
-		# A parede de fogo e a porta do cata-vento passam com a ventarola. A
-		# porta precisa de um cata-vento na sala, o que tools/check_chapter.py
-		# confere.
-		ChapterMap.Block.FIRE_WALL, ChapterMap.Block.PINWHEEL_DOOR:
+		ChapterMap.Block.EYE_DOOR, ChapterMap.Block.PINWHEEL_DOOR:
+			passes = Item.has(tools, TRIGGERS[kind][1]) and _triggers_reached(node, visit)
+		ChapterMap.Block.FIRE_WALL:
 			passes = Item.has(tools, Item.Id.FAN)
 		# A porta das tochas abre com a chama, e a grade verde de tempo com a
 		# placa da sala pisada.
@@ -454,6 +466,7 @@ func _build_graph() -> void:
 	_find_regions()
 	_find_gate_sources()
 	_find_plate_sources()
+	_find_trigger_sources()
 	_find_gate_needs()
 	for cell: Vector2i in _node_of:
 		var falling := map.tile(cell) == MapLegend.DROP
@@ -724,21 +737,37 @@ func _find_plate_sources() -> void:
 		for cell: Vector2i in map.find_all(PLATE):
 			if _rooms.of_cell(cell) == room and _node_of.has(cell):
 				plates.append(_node_of[cell])
-				throws.append_array(_bone_sources(cell))
+				throws.append_array(_line_sources(cell, BONE_REACH))
 		_plate_sources[node] = plates
 		_plate_throws[node] = throws
 
 
-## Regiões de onde o osso alcança a placa, como em tools/check_chapter.py: as
-## casas de chão da mesma sala na linha ou na coluna dela, a até BONE_REACH
-## casas, com buraco, abismo ou chão no meio. Parede, bloqueio e os objetos
-## em que o osso bate (BONE_STOPS) cortam a linha.
-func _bone_sources(plate: Vector2i) -> Array[int]:
+## Regiões de onde se liga cada olho ou cata-vento da sala de cada porta deles.
+func _find_trigger_sources() -> void:
+	for node: int in _node_slot.size():
+		var kind := map.block_type(_node_slot[node])
+		if not TRIGGERS.has(kind):
+			continue
+		var room := _rooms.of_cell(_node_cell[node])
+		var all := []
+		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
+			if _rooms.of_cell(cell) == room:
+				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+		_trigger_sources[node] = all
+
+
+## Regiões de onde o osso ou o sopro alcança uma casa, como em tools/check_chapter.py:
+## as casas de chão da mesma sala na linha ou na coluna dela, a até reach casas, com
+## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o osso bate
+## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga.
+func _line_sources(target: Vector2i, reach: int) -> Array[int]:
 	var sources: Array[int] = []
-	var room := _rooms.of_cell(plate)
+	var room := _rooms.of_cell(target)
 	for step: Vector2i in ChapterMap.STEPS:
-		for k: int in range(1, BONE_REACH + 1):
-			var cell := plate + step * k
+		for k: int in range(1, reach + 1):
+			var cell := target + step * k
+			if map.block_at(cell) == ChapterMap.Block.FIRE_WALL:
+				continue
 			if not _in_line(cell, room):
 				break
 			if _slot_of(cell) == "" and not sources.has(_node_of[cell]):

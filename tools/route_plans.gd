@@ -9,7 +9,8 @@ class_name RoutePlans
 ##   que o osso abriu na placa).
 ## - ["fire", casa, direção], ["bomb", casa, direção]: chama e bomba.
 ## - ["flame", casa, direção]: chama sem esperar a recarga, nas tochas.
-## - ["blow", casa, direção, ticks]: sopra a ventarola.
+## - ["blow", casa, direção, ticks]: sopra a ventarola. Um quinto argumento, true,
+##   sopra andando para o alvo, contra o vento.
 ## - ["leash", casa, direção]: lança a guia. Um quarto argumento encurta a
 ##   espera, como no osso.
 ## - ["jet", casa, direção, ticks]: o lança-chamas (coleira, ventarola e
@@ -209,40 +210,30 @@ const KENNEL := [
 
 const WINDMILL := [
 	["chest", "A"],
-	# Engrenagens (3,3): o olho na ilha de buracos.
-	["throw", Vector2i(74, 34), DOWN],
-	["expect", Vector2i(60, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
-	["chest", "H"],
+	# Ala oeste: o olho na ilha.
+	["throw", Vector2i(28, 15), DOWN],
+	["expect", Vector2i(20, 2), ChapterMap.Block.EYE_DOOR],
 	["chest", "F"],
 	["chest", "D"],
-	# Depósito (0,1): o osso liga a placa da ilha no meio do gelo, e a volta
-	# pelo chão firme chega à grade verde a tempo.
-	["throw", Vector2i(9, 18), UP, 5],
-	["go", Vector2i(3, 12)],
+	# Eixo: os quatro cata-ventos, um por ala. O do sudoeste, atrás da parede de fogo.
+	["blow", Vector2i(42, 30), RIGHT, 80],
+	# O do noroeste, do outro lado do buraco.
+	["blow", Vector2i(43, 16), DOWN, 80],
 	["chest", "C"],
-	["go", Vector2i(1, 13)],
-	# Cata-ventos (1,1): um atrás da parede de fogo, outro na ilha.
-	["blow", Vector2i(22, 14), UP, 50],
-	["blow", Vector2i(22, 14), UP, 80],
-	["blow", Vector2i(35, 11), RIGHT, 80],
-	["expect", Vector2i(20, 10), ChapterMap.Block.PINWHEEL_DOOR],
-	# Trilhas (2,2): o cata-vento abre a porta do eixo.
-	["blow", Vector2i(42, 24), UP, 80],
-	["expect", Vector2i(40, 20), ChapterMap.Block.PINWHEEL_DOOR],
-	# Polias (3,2): o cata-vento da ilha.
-	["blow", Vector2i(75, 21), RIGHT, 80],
-	["expect", Vector2i(60, 20), ChapterMap.Block.PINWHEEL_DOOR],
-	# Engrenagem leste (4,1): o vento leva a bomba à parede rachada.
-	["bomb", Vector2i(88, 16), UP],
-	["wait", 60],
-	["cleared", "9"],
+	["expect", Vector2i(76, 0), ChapterMap.Block.SHUTTER],
+	# O do nordeste, no gelo, com as costas na parede.
+	["blow", Vector2i(62, 16), LEFT, 80],
+	# Depósito: o osso liga a placa da ilha.
+	["throw", Vector2i(96, 37), LEFT, 5],
+	["go", Vector2i(100, 35)],
 	["chest", "E"],
-	# Sótão (3,0): o cata-vento da ilha e o do nicho atrás da parede de fogo.
-	["blow", Vector2i(77, 3), UP, 80],
-	["blow", Vector2i(66, 4), DOWN, 50],
-	["blow", Vector2i(66, 4), DOWN, 80],
-	["expect", Vector2i(60, 0), ChapterMap.Block.PINWHEEL_DOOR],
+	["go", Vector2i(104, 35)],
+	["go", Vector2i(100, 37)],
+	# O do sudeste, contra o vento.
+	["blow", Vector2i(59, 30), UP, 80, true],
+	["expect", Vector2i(40, 14), ChapterMap.Block.PINWHEEL_DOOR],
+	["chest", "H"],
 	["chest", "K"],
 	["boss"],
 ]
