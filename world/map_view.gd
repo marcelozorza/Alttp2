@@ -7,6 +7,9 @@ extends Node2D
 ## RoomDecor. O fundo dos buracos fica embaixo, num nó à parte (PitCanvas), porque se
 ## mexe. O que se repete dorme fora da tela, e a luz de cada coisa vai para lights.
 
+## Uma parede rachada se ergueu ou caiu.
+signal sealed(place: Rect2i)
+
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
@@ -196,6 +199,12 @@ func seal(place: Rect2i, shut: bool) -> void:
 	for canvas: RoomCanvas in _canvases:
 		if canvas.decor.area.intersects(place.grow(1)):
 			canvas.queue_redraw()
+	sealed.emit(place)
+
+
+## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
+func is_wall(cell: Vector2i) -> bool:
+	return _shape.is_wall(cell)
 
 
 ## Põe as peças grandes e as chamas de todas as salas num nó acima dos reflexos, e as
