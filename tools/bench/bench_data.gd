@@ -3,7 +3,8 @@ class_name BenchData
 ## jogo: fica em tools/, fora do exe, e só o teste tools/mechanics_test.gd a
 ## abre. São seis salas de uma tela em fila, uma ou duas mecânicas por sala:
 ##
-## 0. Cristal, barreira azul na porta e barreira laranja no nicho do baú.
+## 0. Cristal, barreira azul na porta e barreira laranja no nicho do baú, com outro
+##    cristal dentro.
 ## 1. Placa de pressão com tempo e a grade verde, com um desvio no caminho.
 ## 2. Três tochas com tempo e a porta amarela.
 ## 3. Arena de duas levas, a segunda com o rastro de fogo.
@@ -15,7 +16,7 @@ class_name BenchData
 # gdlint: disable=max-line-length
 const MAP := [
 	"########################################################################################################################",
-	"#............#A.g..##..............#...##..................##..................##...........#⇓#....##..................#",
+	"#............#A!g..##..............#...##..................##..................##...........#⇓#....##..................#",
 	"#............#..g..##..............#.;.##./............/...##............_.....##.~~~~~~~.....#....##..................#",
 	"#.....!......####.###..............#...##.................####................###.~~~~~~~...#.#...###..................#",
 	"#.................f................k......................h..e................e...~~~~~~~...#.#...f...........*........#",

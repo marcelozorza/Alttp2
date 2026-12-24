@@ -236,7 +236,7 @@ def _veins(image, seed, w):
 
 
 def _snow_cap(image, x, y, line, seed):
-    """A neve em cima do bloco: junta nos cantos, deixa o gelo à vista no meio e
+    """A neve em cima do bloco: junta na beira, deixa o gelo à vista no meio e
     escorre pela face em pingentes."""
     tall, wide = shape = image.shape[:2]
     rng = Rng(seed)
@@ -250,8 +250,9 @@ def _snow_cap(image, x, y, line, seed):
     away = np.stack([x, wide - 1 - x, y, np.maximum(line - y, 0)]).astype(float)
     away = -6.0 * np.log(np.exp(-away / 6.0).sum(axis=0))
     rough = fbm(shape, (6, 3 + wide // 24), seed + 3, 2)
-    heap = fbm(shape, (3, 2 + wide // 40), seed + 13, 2)
-    snow = np.where(y < line, (away < 4 + rough * 9) | (heap > 0.70) | (line < 24), y - line < 2 + drip[x])
+    # Os montes nascem na beira e avançam para o meio. Soltos, pareceriam um desenho.
+    heap = fx.ease(fbm(shape, (3, 2 + wide // 40), seed + 13, 2), 0.45, 0.80) * min(15.0, wide / 8)
+    snow = np.where(y < line, (away < 4 + rough * 9 + heap) | (line < 24), y - line < 2 + drip[x])
     # A neve incha no meio e afina na beirada.
     swell = 6.0 - sum(_spread(~snow, step) for step in range(1, 7))
     grain = fbm(shape, tuple(s // 9 for s in shape), seed + 5, 2)

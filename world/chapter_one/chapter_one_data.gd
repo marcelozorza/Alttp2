@@ -13,10 +13,11 @@ class_name ChapterOneData
 ## Mecanismos de sala (2026-12-05): na sala (0,2), a chave P fica atrás de
 ## duas barreiras de cristal em série. A laranja começa aberta e leva a um
 ## cristal que abre a azul da chave (e fecha a laranja). O cristal de fora
-## só troca as duas de volta. Na galeria oeste (1,4), o coração B fica atrás
-## da porta amarela de três tochas de 4 s, em cantos que não se acertam de
-## um lugar só. No corredor do meio da antessala (2,1), um rastro deixa fogo
-## no chão antes do chefe.
+## só troca as duas de volta, e o que fica ao lado da chave é a saída de quem
+## for trancado lá dentro. Na galeria oeste (1,4), o coração B fica atrás da
+## porta amarela de três tochas de 4 s, em cantos que não se acertam de um
+## lugar só. No corredor do meio da antessala (2,1), um rastro deixa fogo no
+## chão antes do chefe.
 
 # O mapa tem 100 casas de largura, uma linha por fileira de casas.
 # gdlint: disable=max-line-length
@@ -44,7 +45,7 @@ const MAP := [
 	"#################################################..##################::#############################",
 	"#.P.....#..........##::::::::L:::::::::##.......#ff#.......##::::::::::::::::::#####################",
 	"#.......#..........##::::::::::::::::::##..#............#..##::::::::::::::::::#######.......#######",
-	"#.......#....!.....##gggggggggggggggggg###.................###dddddddddddddddd########...J...#######",
+	"#...!...#....!.....##gggggggggggggggggg###.................###dddddddddddddddd########...J...#######",
 	"#.......l.....m....##....................e........K..........a................b..............#######",
 	"#.......l..........##....................e...................a..I.............b..............#######",
 	"##########nn#########...u..........m...###.m............m..###.............i..########.......#######",

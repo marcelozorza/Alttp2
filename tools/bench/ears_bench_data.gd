@@ -8,7 +8,8 @@ class_name EarsBenchData
 ## 1. Dois chãos altos com 6 casas de buraco entre eles, no mesmo nível, e os
 ##    degraus para o chão de baixo.
 ## 2. Placa de pressão, chão de gelo, um buraco de 4 por 2 e um minion, para
-##    ver o voo por cima da placa e do gelo e o inimigo que cai.
+##    ver o voo por cima da placa e do gelo e o inimigo que cai. A porta verde
+##    da placa fica na beira de outro buraco, com uma placa também do lado de lá.
 ## 3. O chefe, alvo da lógica, que nunca entra em buraco.
 ##
 ## Confira com: python3 tools/check_chapter.py tools/bench/ears_bench_data.gd
@@ -20,10 +21,10 @@ const MAP := [
 	"#..A....,,,,.......##::::::,,,,,,::::::##.........~~~......##..................#",
 	"#.......,,,,.......##::::::,,,,,,::::::##....;....~~~......##..................#",
 	"#.......,,,,.......##::::::,,,,,,::::::##..................##.........*........#",
-	"#..@....,,,,.......##111111######222222##..................##..................#",
-	"#.......,,,,...................................................................#",
-	"#.......,,,,..................................,,,,.............................#",
-	"#.......,,,,.......##..................##.....,,,,.....m...##..................#",
+	"#..@....,,,,.......##111111######222222##.................###..................#",
+	"#.......,,,,............................................,,3....................#",
+	"#.......,,,,..................................,,,,........3;...................#",
+	"#.......,,,,.......##..................##.....,,,,.....m..###..................#",
 	"################################################################################",
 ]
 # gdlint: enable=max-line-length
@@ -32,6 +33,7 @@ const MAP := [
 const BLOCKS := {
 	"1": ChapterMap.Block.LEDGE,
 	"2": ChapterMap.Block.LEDGE,
+	"3": ChapterMap.Block.TIMED_GATE,
 }
 
 ## Item de cada baú.

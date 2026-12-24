@@ -4,6 +4,8 @@ uma imagem RGBA só com cores da paleta. Sem contorno, porque luz não tem."""
 import math
 
 import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
 
 from . import palette
 
@@ -58,10 +60,11 @@ def over(below, above):
 
 
 def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0):
-    """Chama que sobe e se desmancha. t de 0 a 1 fecha o laço."""
+    """Chama que sobe e se desmancha, com a ponta logo abaixo do alto do quadro. t de 0
+    a 1 fecha o laço."""
     x, y = grid(width, height)
     floor = height * base
-    h = (floor - y) / floor
+    h = (floor - y) / (floor - 1.5)
     turn = t * math.tau
     sway = (
         np.sin(turn + h * 4.2 + seed) * 0.10 + np.sin(turn * 2 - h * 7.0 + seed * 1.7) * 0.05
@@ -303,9 +306,9 @@ def ring(width, height, radius, thick, color, flat=1.0, dashes=0, turn=0.0, fill
     return out
 
 
-def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
-    """Poça grossa no chão: bolas fundidas numa mancha só, com a borda abaulada.
-    shine é a cor do reflexo no alto."""
+def pool_edge(width, height, balls, seed, rough):
+    """O quanto cada ponto está para dentro da borda de uma poça: bolas fundidas numa
+    mancha só. Fora dela, é negativo."""
     x, y = grid(width, height)
     largest = max(b[2] for b in balls)
     edge = np.full((height, width), -1e3)
@@ -314,7 +317,13 @@ def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
         k = largest * 0.35
         h = np.clip(k - np.abs(edge - d), 0, None) / k
         edge = np.maximum(edge, d) + h * h * k * 0.25
-    edge = edge + noise(width, height, max(4.0, largest * 0.45), seed) * largest * rough
+    return edge + noise(width, height, max(4.0, largest * 0.45), seed) * largest * rough
+
+
+def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
+    """Poça grossa no chão, com a borda abaulada. shine é a cor do reflexo no alto."""
+    largest = max(b[2] for b in balls)
+    edge = pool_edge(width, height, balls, seed, rough)
     mask = edge > 0
     dome = depth * (1 - (1 - np.clip(edge / depth, 0, 1)) ** 2) + noise(width, height, max(4.0, largest * 0.4), seed + 1) * 0.8
     gy, gx = np.gradient(dome)
@@ -323,6 +332,48 @@ def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
     out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][0])
     spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
     out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
+    return out
+
+
+def walk_rim(mask):
+    """O contorno de uma mancha inteira, sem furos: para cada ponto da imagem, a fração
+    da volta em que está o ponto da borda mais perto dele, e o tamanho da volta."""
+    ways = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
+    y, x = next(zip(*np.nonzero(mask)))
+    start, spot, way = (x, y), (x, y), 0
+    path = [start]
+    while True:
+        for turn in range(8):
+            way_now = (way + 6 + turn) % 8
+            dx, dy = ways[way_now]
+            nx, ny = spot[0] + dx, spot[1] + dy
+            if 0 <= ny < mask.shape[0] and 0 <= nx < mask.shape[1] and mask[ny, nx]:
+                spot, way = (nx, ny), way_now
+                break
+        if spot == start:
+            break
+        path.append(spot)
+    points = np.array(path, float)
+    steps = np.hypot(*(np.roll(points, -1, axis=0) - points).T)
+    along = np.concatenate([[0.0], np.cumsum(steps)[:-1]])
+    gx, gy = grid(mask.shape[1], mask.shape[0])
+    _far, near = cKDTree(points + 0.5).query(np.stack([gx.ravel(), gy.ravel()], axis=1))
+    return (along[near] / steps.sum()).reshape(mask.shape), steps.sum()
+
+
+def pool_aim(whole, grown, t, edge, fill, dash=12.0):
+    """Aviso de uma poça que vai se abrir: a borda dela tracejada, que corre, e a poça
+    crescendo transparente por dentro. whole e grown são as manchas inteiras."""
+    grown = grown & whole
+    out = blank(whole.shape[1], whole.shape[0])
+    out[whole] = (*palette.rgb(fill), 52)
+    out[grown] = (*palette.rgb(fill), 118)
+    out[grown & (ndimage.distance_transform_edt(grown) < 2.2)] = (*palette.rgb(edge), 190)
+    along, length = walk_rim(whole)
+    phase = (along * max(1, round(length / dash / 2)) - t * 3) % 1.0
+    ring = np.abs(ndimage.distance_transform_edt(whole) - 3.0)
+    out[whole & (ring < 2.5) & (phase < 0.68)] = (*palette.rgb(palette.INK), 255)
+    out[whole & (ring < 1.2) & (phase > 0.06) & (phase < 0.62)] = (*palette.rgb(edge), 255)
     return out
 
 

@@ -160,7 +160,6 @@ func _physics_process(_delta: float) -> void:
 			if elapsed >= GameMath.ticks(dizzy_time):
 				_dig()
 	_update_visuals()
-	queue_redraw()
 
 
 func _set_phase(phase: Phase) -> void:
@@ -178,9 +177,10 @@ func _dig() -> void:
 	_set_phase(Phase.DIG)
 
 
-## Joga pedaços do chão em volta dela. height é a altura de onde eles saem.
-func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0) -> void:
-	Debris.spout(self, global_position, counts, puffs, force, height)
+## Joga pedaços do chão em volta dela. height é a altura de onde eles saem, e a
+## poeira de veil cobre quem está ali.
+func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0, veil := true) -> void:
+	Debris.spout(self, global_position, counts, puffs, force, height, veil)
 
 
 ## Debaixo do chão, o monte corre atrás do Giorgino. Depois de algumas saídas
@@ -208,10 +208,11 @@ func _turn_soil() -> void:
 		_throw_dirt({&"small": 1}, 0, 0.6)
 
 
-## Sai do chão com a broca, ferindo quem estiver perto e no chão.
+## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
+## por trás: esta é a hora de acertá-la, e ela precisa estar à vista.
 func _erupt() -> void:
 	_eruptions += 1
-	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2)
+	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2, 0.0, false)
 	Sfx.play(&"boss_slam")
 	_set_phase(Phase.ERUPT)
 	_set_solid(true)
@@ -251,32 +252,31 @@ func _cling(elapsed: int) -> void:
 		_dig()
 
 
-## Procura uma guia que acabou de prender na estaca do capacete. Desliga a
-## guia antes que ela puxe o Giorgino e começa o voo até o meio da sala.
+## Procura uma guia que acabou de prender na estaca do capacete. Em vez de puxar o
+## Giorgino, ela a arranca da parede, e começa o voo até o meio da sala.
 func _hooked_leash() -> bool:
 	for node: Node in get_tree().get_nodes_in_group(Leash.GROUP):
 		var leash := node as Leash
 		if not leash or not leash.is_pulling() or leash.is_queued_for_deletion():
 			continue
-		var player := leash.player
-		var toward := global_position - player.global_position
-		if toward.normalized().dot(player.facing) < 0.6:
+		var toward := global_position - leash.player.global_position
+		if toward.normalized().dot(leash.direction) < 0.6:
 			continue
-		leash.process_mode = Node.PROCESS_MODE_DISABLED
-		leash.queue_free()
-		_start_yank(player)
+		_start_yank(leash)
 		return true
 	return false
 
 
-func _start_yank(player: Player) -> void:
+func _start_yank(leash: Leash) -> void:
 	Sfx.play(&"sword_hit")
 	_set_hook(false)
 	FallingHazard.clear(get_tree())
+	leash.haul(self, Vector2(0.0, -HELMET_HEIGHT), GameMath.ticks(yank_time))
+	var player := leash.player.global_position
 	_yank_from = global_position
 	_yank_to = arena.get_center() + Vector2(0.0, 24.0)
-	if _yank_to.distance_to(player.global_position) < 64.0:
-		var side := signf(_yank_to.x - player.global_position.x)
+	if _yank_to.distance_to(player) < 64.0:
+		var side := signf(_yank_to.x - player.x)
 		_yank_to.x += (side if side != 0.0 else 1.0) * 72.0
 	_set_phase(Phase.YANK)
 
@@ -370,11 +370,3 @@ func _update_visuals() -> void:
 	# Da parede, ela some para dentro da poeira.
 	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
 	_show(clip, look, elapsed, SpriteSheet.ENDLESS, Hit.NO_FLASH, _phase == Phase.WARN)
-
-
-## A guia esticada durante o puxão, da mão do Giorgino até o capacete.
-func _draw() -> void:
-	var player := Player.find(get_tree())
-	if _phase == Phase.YANK and player:
-		var hand := player.global_position + Leash.HAND - global_position
-		Leash.draw_strap(self, hand, Vector2(0.0, -HELMET_HEIGHT))

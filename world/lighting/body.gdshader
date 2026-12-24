@@ -36,9 +36,11 @@ instance uniform vec2 foot = vec2(-9999.0);
 varying vec2 at;
 // A luz que chega de cima, de baixo, da esquerda e da direita, em colunas.
 varying flat mat4 sides;
+varying flat float level;
 
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	level = level_under(foot);
 	sides = mat4(0.0);
 	for (int i = 0; i < count; i++) {
 		vec2 off = lamps[i].xy - foot;
@@ -53,7 +55,7 @@ void fragment() {
 	if (sun != vec2(0.0) && foot.y > 0.0) {
 		float high = max(foot.y - at.y, 0.0);
 		vec2 ray = vec2(at.x, foot.y) + sun * high;
-		if (is_behind_wall(ray, high) || textureLod(shade, ray / area, 0.0).a > 0.5) {
+		if (is_behind_wall(ray, high, level) || textureLod(shade, ray / area, 0.0).a > 0.5) {
 			COLOR.rgb *= sunless;
 		}
 	}

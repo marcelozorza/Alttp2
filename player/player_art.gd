@@ -31,11 +31,11 @@ const HABITS: Array[Array] = [
 const HABIT_EVERY := 330
 ## Ticks entre os sons de passo da corrida.
 const RUN_STEP_TICKS := 9
-## Cor da espada travada. A granada do ugly usa a mesma cor.
-const LOCK_COLOR := Color(0.95, 0.35, 0.85, 1.0)
-## Cor da barra da trava ao apertar o ataque com a espada travada, e por
-## quantos ticks.
-const DENIED_COLOR := Color(1.0, 1.0, 1.0, 1.0)
+## Barra da espada travada, na cor da gosma, e o branco dela ao apertar o ataque
+## sem efeito, por tantos ticks.
+const LOCK_WIDTH := 24.0
+const LOCK_COLOR := Color("#f259d9")
+const DENIED_COLOR := Color.WHITE
 const DENIED_TICKS := 6
 ## Quanto o desenho alcança a posição real por tick depois de cruzar um degrau.
 const CATCH_UP := 3.0
@@ -95,12 +95,13 @@ var _push_until := 0
 @onready var _body: Sprite2D = $Art
 @onready var _sword: Sword = $Sword
 @onready var _sweat: Sprite2D = $Sweat
-@onready var _lock_bar: ColorRect = $SwordLock
-@onready var _lock_width: float = _lock_bar.size.x
+@onready var _lock_bar: Node2D = $SwordLock
 
 
 func _ready() -> void:
 	Footing.plant(_body, _player, SOLE)
+	_lock_bar.z_index = Lighting.LAYER + 1
+	_lock_bar.draw.connect(_draw_lock)
 
 
 ## Faz um gesto, a partir deste tick (GESTURES). elapsed é o quanto dele já passou.
@@ -249,7 +250,9 @@ func _pose_tool() -> bool:
 		return _pose(&"glide", Clock.tick)
 	if Fusion.holds(_player) or HandFan.holds(_player):
 		return _pose(&"blow", Clock.tick)
-	if Leash.is_out(_player):
+	var leash := Leash.of(_player)
+	if leash and not (leash.is_hauling() and _is_moving()):
+		_toward = leash.direction
 		return _pose(&"reach", Clock.tick)
 	if _player.belt.is_flying():
 		var whole := SHEET.duration(&"flap_down")
@@ -321,14 +324,14 @@ func _sound_step(running: bool) -> void:
 	_last_step = step
 
 
-## A barra acima da cabeça encolhe até a trava da espada acabar, e fica branca
-## num aperto sem efeito.
 func _show_lock() -> void:
-	var left := _sword.lock_left()
-	_lock_bar.visible = left > 0.0
-	if not _lock_bar.visible:
-		return
-	_lock_bar.size.x = _lock_width * left
-	_lock_bar.position.x = -_lock_bar.size.x / 2.0
+	_lock_bar.visible = _sword.lock_left() > 0.0
+	if _lock_bar.visible:
+		_lock_bar.queue_redraw()
+
+
+## A barra acima da cabeça esvazia até a trava da espada acabar, e fica branca num
+## aperto sem efeito.
+func _draw_lock() -> void:
 	var denied := Clock.tick - _sword.denied_tick < DENIED_TICKS
-	_lock_bar.color = DENIED_COLOR if denied else LOCK_COLOR
+	Gauge.draw(_lock_bar, LOCK_WIDTH, _sword.lock_left(), DENIED_COLOR if denied else LOCK_COLOR)

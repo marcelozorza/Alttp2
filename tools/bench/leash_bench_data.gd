@@ -5,7 +5,7 @@ class_name LeashBenchData
 ##
 ## 0. A estaca, com chão livre na frente, e um corredor vazio para a guia
 ##    voltar sem prender em nada.
-## 1. O bloco pesado no trilho até o interruptor da grade.
+## 1. O bloco pesado no trilho até o interruptor da grade, com uma parede atrás dele.
 ## 2. A grade verde de tempo, com a estaca do outro lado, na mesma linha, a 7
 ##    casas de onde o Giorgino lança. A placa fica do lado de quem lança, a
 ##    duas casas: pisada, abre a grade por alguns segundos, e a guia puxa o
@@ -19,7 +19,7 @@ class_name LeashBenchData
 const MAP := [
 	"############################################################",
 	"#..................##..................##.........#........#",
-	"#..................##..=.....0.........##.........#........#",
+	"#..................##..=.....0#........##.........#........#",
 	"#..............+...##.................###.........#........#",
 	"#..@..................................g...........k....+...#",
 	"#.....................................g...........#.....?..#",

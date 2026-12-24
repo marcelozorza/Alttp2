@@ -3,14 +3,24 @@ ponta da guia e os ícones."""
 
 import math
 
+import numpy as np
+
 from ..sdf import Material, Model
 
-IRON = Material("iron", gloss=0.9, shift=-0.12)
+
+def _ember(local, _world, _chosen):
+    """O ferro em brasa: claro no meio e vermelho na borda."""
+    away = np.linalg.norm(local[:, :2] - np.array([-1.6, 1.6]), axis=1) / 9.6
+    return {}, 0.66 * np.clip(1.0 - away, 0, 1)
+
+
+IRON = Material("slate", gloss=1.4, shift=-0.36, contrast=1.3)
+STRONG_IRON = Material("red", gloss=1.2, shift=-0.08, contrast=1.2)
 STEEL = Material("steel", gloss=0.8, shift=0.05)
 GOLD = Material("gold", gloss=0.7, shift=0.03)
 RED = Material("red", gloss=0.7, shift=0.02)
 COLLAR = Material("red", gloss=0.7, shift=-0.22, contrast=0.85)
-HOT = Material("red", glow=0.72)
+HOT = Material("fire", glow=0.34, paint=_ember)
 ROPE = Material("tan", shift=0.05)
 BONE = Material("bone", shift=0.10, gloss=0.3)
 BURNT = Material("orange", shift=0.16, gloss=0.3)

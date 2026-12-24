@@ -439,9 +439,13 @@ def tree(scene, name):
 
 
 # Logotipo: cada letra é um traço grosso em volta de um esqueleto, numa grade
-# de 0 a 1 na altura. As duas letras I são ossos.
+# de 0 a 1 na altura. As duas letras I são ossos, e o nome termina numa patinha.
 LETTER = 90
 STROKE = 25
+PAW = "*"
+# As almofadas da patinha, com o meio e o raio, e quanto pelo há em volta delas.
+PADS = ((13, 41, 8.0), (33, 21, 9.0), (59, 21, 9.0), (79, 41, 8.0), (46, 56, 13.5), (34, 66, 10.5), (58, 66, 10.5))
+FUR = 8.5
 
 
 def _segment(x, y, ax, ay, bx, by):
@@ -476,6 +480,8 @@ def _letter(char, x, y):
     if char == "N":
         d = np.minimum(_segment(x, y, s, s, s, t - s), _segment(x, y, 64, s, 64, t - s))
         return s - np.minimum(d, _segment(x, y, s, s + 2, 64, t - s - 2))
+    if char == PAW:
+        return np.maximum(_pads(x, y) + FUR, 20 - np.hypot(x - 46, y - 42))
     # O osso: haste fina e duas bolas em cada ponta.
     d = 9.5 - _segment(x, y, 22, 14, 22, t - 14)
     for bx, by in ((11.5, 10), (32.5, 10), (11.5, t - 10), (32.5, t - 10)):
@@ -483,12 +489,24 @@ def _letter(char, x, y):
     return d
 
 
-WIDTHS = {"G": 81, "I": 46, "O": 84, "R": 76, "N": 79}
+def _pads(x, y):
+    return np.max([r - np.hypot(x - px, y - py) for px, py, r in PADS], axis=0)
+
+
+WIDTHS = {"G": 81, "I": 46, "O": 84, "R": 76, "N": 79, PAW: 92}
+
+
+def _face(image, d, ramp, light):
+    """Pinta a face de uma letra, abaulada na borda. Devolve o relevo."""
+    lift = relief(np.clip(d / 6.0, 0, 1) * 5.0, 0.10)
+    colors = _dither(light + lift * 3.2, palette.RAMPS[ramp], 0.75)
+    image[d > 0, :3] = colors[d > 0]
+    return lift
 
 
 def logo():
-    word = "GIORGINO"
-    width, height = 660, 153
+    word = "GIORGINO" + PAW
+    width, height = 756, 153
     y, x = np.mgrid[0:height, 0:width].astype(float)
     image = fx.blank(width, height)
     left = (width - sum(WIDTHS[c] + 3 for c in word)) / 2 + 1
@@ -501,9 +519,9 @@ def logo():
         px, py = x - middle, y - (22 + rise + LETTER / 2)
         lx = px * math.cos(tilt) + py * math.sin(tilt) + WIDTHS[char] / 2 - 1
         ly = -px * math.sin(tilt) + py * math.cos(tilt) + LETTER / 2
-        letters.append((char, _letter(char, lx, ly), ly))
+        letters.append((char, _letter(char, lx, ly), lx, ly))
         left += WIDTHS[char] + 3
-    every = np.max([d for _, d, _ in letters], axis=0)
+    every = np.max([d for _, d, _, _ in letters], axis=0)
     # Corpo grosso para baixo, contorno, friso dourado e a face.
     body = every + 7
     for step in range(1, 13):
@@ -518,16 +536,14 @@ def logo():
     light = 0.62 + relief(np.clip(rim / 4.0, 0, 1) * 3.2, 0.20)
     image[rim > 0, :3] = gold[np.clip((light * 6).astype(int), 1, 5)][rim > 0]
     _put(image, every + 1.4 > 0, palette.INK)
-    for char, d, ly in letters:
-        inside = d > 0
-        ramp = "bone" if char == "I" else "pink"
-        tones = palette.RAMPS[ramp]
-        lift = relief(np.clip(d / 6.0, 0, 1) * 5.0, 0.10)
-        shine = 4.75 - 2.4 * ly / LETTER if char != "I" else 4.6 - 1.2 * ly / LETTER
-        value = shine + lift * 3.2
-        colors = _dither(value, tones, 0.75)
-        image[inside, :3] = colors[inside]
+    for char, d, lx, ly in letters:
+        if char == "I" or char == PAW:
+            _face(image, d, "bone", 4.6 - 1.2 * ly / LETTER)
+        if char == PAW:
+            d = _pads(lx, ly)
+            _put(image, d + 1.5 > 0, palette.RAMPS["pink"][1])
         if char != "I":
-            gloss = inside & (d > 4.0) & (d < 8.0) & (lift > -0.02) & (ly < LETTER * 0.36)
+            lift = _face(image, d, "pink", 4.75 - 2.4 * ly / LETTER)
+            gloss = (d > 4.0) & (d < 8.0) & (lift > -0.02) & (ly < LETTER * 0.36)
             _put(image, gloss, "#fffdf6")
     return image

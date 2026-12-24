@@ -144,14 +144,27 @@ func foe_areas() -> Array[Rect2]:
 	return areas
 
 
-## Marca como limpa a sala de um inimigo derrotado, se ele era o último dela.
-## Devolve se a sala ficou limpa agora.
-func mark_cleared_by(defeated: Enemy) -> bool:
+## Sala em que um ator foi registrado, mesmo que ele esteja fora dela agora.
+func home_of(actor: Node) -> Rect2i:
 	for room: Rect2i in actors:
-		if defeated not in actors[room]:
-			continue
-		if enemies_alive(room) > 0:
-			return false
-		cleared[room] = true
-		return true
-	return false
+		if actor in actors[room]:
+			return room
+	return current
+
+
+## Marca uma sala como limpa, se nenhum inimigo dela sobrou. Devolve se ficou.
+func mark_cleared(room: Rect2i) -> bool:
+	if enemies_alive(room) > 0:
+		return false
+	cleared[room] = true
+	return true
+
+
+## Traz de volta os inimigos de uma sala trancada que ficaram do lado de fora das
+## portas dela.
+func call_back_strays(room: Rect2i) -> void:
+	var inside := interior(room)
+	for actor: Node in actors.get(room, []):
+		var enemy := actor as Enemy
+		if enemy and not enemy.is_dead() and not inside.has_point(enemy.global_position):
+			enemy.call_back()

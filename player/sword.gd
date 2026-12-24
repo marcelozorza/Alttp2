@@ -206,7 +206,7 @@ func blade_angle() -> float:
 func body_direction() -> Vector2:
 	if not _charged:
 		return direction
-	return _straight(Vector2.from_angle(blade_angle()))
+	return GameMath.snap_4(Vector2.from_angle(blade_angle()))
 
 
 ## Tick do golpe para o desenho do corpo. No giro do golpe carregado, sempre o
@@ -277,7 +277,7 @@ func _apply_hits() -> void:
 		var node := target as Node2D
 		if _charged and node != null and node.global_position != pivot:
 			# No giro, cada alvo é empurrado para longe do Giorgino.
-			toward = _straight(node.global_position - pivot)
+			toward = GameMath.snap_4(node.global_position - pivot)
 		if target is Creature:
 			_strike_creature(target as Creature, toward, pivot)
 		elif target.has_method("take_hit"):
@@ -310,10 +310,3 @@ func _sector_points(from: float, to: float) -> PackedVector2Array:
 	for step: int in steps + 1:
 		points.append(Vector2.from_angle(lerpf(low, high, float(step) / steps)) * radius)
 	return points
-
-
-## A direção reta (uma das 4) mais perto do vetor.
-static func _straight(vector: Vector2) -> Vector2:
-	if absf(vector.x) >= absf(vector.y):
-		return Vector2(signf(vector.x), 0.0)
-	return Vector2(0.0, signf(vector.y))

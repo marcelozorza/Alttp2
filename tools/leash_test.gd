@@ -28,6 +28,7 @@ func _run() -> void:
 	await _check_miss()
 	await _check_bone()
 	await _check_block()
+	await _check_crush()
 	await _check_timed_gate()
 	await _finish_checks("GUIA")
 
@@ -122,6 +123,24 @@ func _check_block() -> void:
 	_expect(
 		"bloco: a guia puxa o bloco pesado uma casa",
 		before == Vector2i(29, 2) and _block_cell(block) == Vector2i(28, 2)
+	)
+
+
+## O bloco, agora em (28, 2), não tomba para cima do Giorgino com a parede de (30, 2)
+## atrás dele: ele ficaria dentro dela para sempre. Com lugar atrás, o bloco vem e o
+## empurra.
+func _check_crush() -> void:
+	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
+	await _go(Vector2i(29, 2), Vector2.LEFT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	_expect("bloco: não esmaga quem puxa contra a parede", _block_cell(block) == Vector2i(28, 2))
+	await _go(Vector2i(27, 2), Vector2.RIGHT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	_expect(
+		"bloco: com lugar atrás, vem e empurra quem puxa",
+		_block_cell(block) == Vector2i(27, 2) and _here() == Vector2i(26, 2)
 	)
 
 

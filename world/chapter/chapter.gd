@@ -535,9 +535,9 @@ func _on_boss_defeated(boss: Boss, room: Rect2i) -> void:
 ## Sorteia um ossinho onde o inimigo caiu, sempre quando a vida está baixa. O
 ## ossinho fica com os efeitos do chão e some ao trocar de sala.
 func _on_enemy_died(enemy: Enemy) -> void:
-	var room := rooms.of_point(enemy.global_position)
+	var room := rooms.home_of(enemy)
 	mechanisms.enemy_died(room)
-	if rooms.mark_cleared_by(enemy):
+	if rooms.mark_cleared(room):
 		mechanisms.room_cleared(room)
 	if enemy.fell_in_hole or not _drops_bone():
 		return

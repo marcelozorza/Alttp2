@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 import numpy as np
 from numba import njit
+from scipy import ndimage
 
 from . import palette
 
@@ -94,6 +95,8 @@ class Model:
         # Raio do buraco aberto no chão, em volta da origem. Com ele, o que
         # está abaixo do chão só aparece por dentro do buraco.
         self.hole = None
+        # Um corpo não mostra o chão por uma fresta (ver close_gaps).
+        self.body = False
         # As transformações em árvore, de cabeça, tronco e membros. homes diz em
         # qual está cada peça, e stamp_homes, cada carimbo, para tween.py achar o
         # meio de duas poses.
@@ -457,7 +460,26 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
             edge |= move(solid, dy, dx)
         image[edge & ~solid, :3] = ink
         image[edge & ~solid, 3] = 255
+        if model.body:
+            close_gaps(image)
     return image
+
+
+def close_gaps(image, small=12):
+    """Fecha com tinta a fresta no meio do desenho: o chão que aparece por um vão de
+    um ou dois pixels parece um furo no corpo."""
+    hollow = np.pad(image[..., 3] == 0, 1, constant_values=True)
+    regions, count = ndimage.label(hollow)
+    if count < 2:
+        return
+    sizes = np.bincount(regions.ravel())
+    middles = np.bincount(regions[ndimage.binary_erosion(hollow)], minlength=len(sizes))
+    shut = (middles == 0) | (sizes <= small)
+    # O zero é o próprio desenho, e a região da quina, o lado de fora.
+    shut[[0, regions[0, 0]]] = False
+    gaps = shut[regions][1:-1, 1:-1]
+    image[gaps, :3] = palette.rgb(palette.INK)
+    image[gaps, 3] = 255
 
 
 def move(mask, dy, dx=0):

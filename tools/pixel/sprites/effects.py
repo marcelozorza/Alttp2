@@ -223,7 +223,7 @@ def _death_puff(t):
 
 def _boss_pop(t, seed):
     """Estouro pequeno no corpo do chefe que cai."""
-    size = (66, 66)
+    size = (78, 78)
     c = size[0] / 2
     if t == 0:
         return _flash(size, 24, seed, ("#fbd45e", "#fff4b8", palette.WHITE))
@@ -237,7 +237,7 @@ def _boss_pop(t, seed):
 
 
 def _boss_pops():
-    sheet = Sheet("boss_pop", (66, 66), (33, 33), loose=True)
+    sheet = Sheet("boss_pop", (78, 78), (39, 39), loose=True)
     for i, seed in enumerate((5, 12, 23)):
         sheet.clip(f"pop_{i}", [lambda j=j, seed=seed: _boss_pop(j / 7, seed) for j in range(8)], 2, loop=False)
     return sheet
@@ -246,7 +246,7 @@ def _boss_pops():
 def _boss_burst(t):
     """O último estouro do chefe, que leva o corpo: clarão, onda de ar, nuvem
     que sai dourada e esfria, riscos e estrelas que voam e caem."""
-    size = (222, 222)
+    size = (234, 234)
     c = size[0] / 2
     if t == 0:
         return _flash(size, 100, 8, ("#fbd45e", "#fff4b8", palette.WHITE))
@@ -500,7 +500,7 @@ def items():
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
         _boss_pops(),
         _once("ground_ring", (144, 78), _ground_ring, 11, 4, "open", (72, 39)),
-        _once("boss_burst", (222, 222), _boss_burst, 13, 3, "burst"),
+        _once("boss_burst", (234, 234), _boss_burst, 13, 3, "burst"),
         _shines(),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),

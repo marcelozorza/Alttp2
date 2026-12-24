@@ -86,6 +86,8 @@ func _check_boss() -> void:
 	var before := _player.health
 	await _frames(2)
 	_expect("o anel queima quem entra", _player.health < before)
+	await _check_cornered(boss)
+	boss.global_position = start
 	await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
 	var cycles := 0
 	while boss.health > 0 and cycles < 8:
@@ -101,6 +103,20 @@ func _check_boss() -> void:
 	_expect("vencido em 3 ou 4 ciclos de soprar e bater", boss.health <= 0 and cycles in [3, 4])
 	await _frames(10)
 	_expect("vencido, ele some", not boss.visible)
+
+
+## Encurralado entre o anel e a parede de baixo, o Giorgino se queima, mas sai andando.
+## Antes o anel o jogava contra ela a cada quadro, e ele não tinha controle.
+func _check_cornered(boss: Scarecrow) -> void:
+	var foot := float(ChapterMap.TILE * 9)
+	await _place(Vector2(44.5 * TILE, foot - 8.5), Vector2.UP)
+	boss.global_position = _player.global_position + Vector2(0.0, -9.0)
+	await _frames(4)
+	var from := _player.global_position
+	await _hold(&"move_left", 30)
+	var walked := from.x - _player.global_position.x
+	print("  encurralado: anda %.1f px em 30 ticks" % walked)
+	_expect("encurralado pelo anel, ele sai andando", walked > 60.0)
 
 
 func _blow(frames: int) -> void:
