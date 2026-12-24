@@ -2,7 +2,7 @@
 
 Lê o arquivo de dados em GDScript (MAP, BLOCKS, ITEMS, GOAL, GOAL_TOOLS e, se
 houver, STARTING_TOOLS, as ferramentas com que o personagem chega, e ROOMS, as
-salas maiores que uma tela), confere a geometria das salas e repete as regras
+salas de tamanho livre, em casas), confere a geometria das salas e repete as regras
 de alcance do jogo para garantir que o capítulo é vencível em qualquer ordem
 de abrir as portas trancadas e que nenhuma combinação de ferramentas e portas
 abertas prende o jogador num lugar sem volta.
@@ -49,6 +49,12 @@ A grade verde de tempo passa com a placa da sala alcançada, a pé, ou, com o
 osso bumerangue (BOOMERANG), de uma casa de chão alcançada na mesma linha
 ou coluna da placa, a até BONE_REACH casas, por cima de buraco, abismo e
 chão (2026-12-05): o osso liga a placa de longe.
+
+A escadaria ("≡", 2026-12-24) é chão: liga os dois níveis de uma face de degrau
+sem ferramenta. A escada entre andares ("①" a "⑨") tem duas pontas, e a casa ao pé
+de uma leva à casa ao pé da outra. O buraco que leva ao andar de baixo ("▽") forma
+regiões próprias em que sempre se entra. De cada casa dele se cai na casa do andar
+de baixo que DROPS diz, sem volta, e só com as orelhas se sai dele voando.
 
 SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
 tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
@@ -131,9 +137,13 @@ PLATE = ";"
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
 ABYSS = "`"
-PITS = HOLE + ABYSS
+# Buraco que leva ao andar de baixo, escadaria e escada entre andares (2026-12-24).
+DROP = "▽"
+STAIRWAY = "≡"
+STAIRWELLS = "①②③④⑤⑥⑦⑧⑨"
+PITS = HOLE + ABYSS + DROP
 STAKE = "+"
-SOLID = "# " + STAKE
+SOLID = "# " + STAKE + STAIRWELLS
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
 # Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
@@ -210,21 +220,41 @@ def parse(path):
     if found:
         for match in re.findall(r"Rect2i\((\d+), (\d+), (\d+), (\d+)\)", found.group(1)):
             rooms.append(tuple(int(v) for v in match))
+    drops = {}
+    found = re.search(r"const DROPS := \{(.*?)\}", text, re.S)
+    if found:
+        pair = r"Vector2i\((-?\d+), (-?\d+)\)"
+        for match in re.findall(pair + ": " + pair, found.group(1)):
+            x, y, dx, dy = (int(v) for v in match)
+            drops[x, y] = (dx, dy)
+    ways_down = []
+    found = re.search(r"const WAYS_DOWN := \[(.*?)\]", text, re.S)
+    if found:
+        for x, y in re.findall(r"Vector2i\((\d+), (\d+)\)", found.group(1)):
+            ways_down.append((int(x), int(y)))
     slot_tools = {}
     found = re.search(r"const SLOT_TOOLS := \{(.*?)\n\}", text, re.S)
     if found:
         for slot, names in re.findall(r'"(\w)": \[(.*?)\]', found.group(1), re.S):
             slot_tools[slot] = sum(bit(n) for n in re.findall(r"Item\.Id\.(\w+)", names))
-    return rows, blocks, items, goal, goal_mask, starting, rooms, slot_tools
+    m = Map(rows, blocks, starting, rooms, slot_tools, drops)
+    return m, items, goal, goal_mask, ways_down
 
 
 class Map:
-    def __init__(self, rows, blocks, starting=0, rooms=(), slot_tools=None):
+    def __init__(self, rows, blocks, starting=0, rooms=(), slot_tools=None, drops=None):
         self.rows = rows
         self.blocks = blocks
         self.slot_tools = slot_tools or {}
         self.starting = starting
         self.rooms = list(rooms)
+        self.drops = drops or {}
+        self.room_by_cell = {
+            (x + dx, y + dy): (x, y, w, h)
+            for x, y, w, h in self.rooms
+            for dy in range(h)
+            for dx in range(w)
+        }
         self.height = len(rows)
         self.width = max(len(r) for r in rows)
         self.locked = sorted(s for s, t in blocks.items() if t == "LOCKED")
@@ -249,7 +279,40 @@ class Map:
         return windy
 
     def room_of_cell(self, cell):
-        return room_of((cell[0] // ROOM_W, cell[1] // ROOM_H), self.rooms)
+        """Sala da casa, como (x, y, w, h) em casas: a de ROOMS ou a tela dela."""
+        if cell in self.room_by_cell:
+            return self.room_by_cell[cell]
+        return (cell[0] // ROOM_W * ROOM_W, cell[1] // ROOM_H * ROOM_H, ROOM_W, ROOM_H)
+
+    def all_rooms(self):
+        """As salas que têm alguma coisa, na ordem de leitura."""
+        return list(dict.fromkeys(
+            self.room_of_cell((x, y))
+            for y, row in enumerate(self.rows)
+            for x, character in enumerate(row)
+            if character != " "
+        ))
+
+    def groups_of(self, character):
+        """Grupos de casas vizinhas com o mesmo caractere."""
+        groups, seen = [], set()
+        for first in self.cells_of(character):
+            if first in seen:
+                continue
+            group, seen = [first], seen | {first}
+            for x, y in group:
+                for dx, dy in STEPS:
+                    cell = (x + dx, y + dy)
+                    if cell not in seen and self.tile(cell) == character:
+                        seen.add(cell)
+                        group.append(cell)
+            groups.append(group)
+        return groups
+
+    def landing_of(self, cell):
+        """Onde cai quem entra num buraco que leva ao andar de baixo."""
+        dx, dy = self.drops.get(self.room_of_cell(cell)[:2], (0, 0))
+        return (cell[0] + dx, cell[1] + dy)
 
     def cells_of(self, character):
         return [(x, y) for y, row in enumerate(self.rows) for x, c in enumerate(row) if c == character]
@@ -292,6 +355,8 @@ class Map:
             return True
         if slot == HOLE:
             return bool(tools & bit("EARS"))
+        if slot == DROP:
+            return True
         if slot == ABYSS or slot == WINDY:
             # O abismo só o voo planado passa, por cima (find_glides), e o
             # buraco no vento só o puxão da guia.
@@ -424,6 +489,7 @@ class Map:
         self.find_plate_sources()
         self.find_leash_pulls()
         self.find_glides()
+        self.find_stairs()
         self.find_leaps()
         edges = set()
         for cell, node in self.node_of.items():
@@ -443,14 +509,34 @@ class Map:
                     ]
 
     def targets(self, cell):
-        """Passos que saem da casa: os quatro vizinhos e, com a guia, o
-        puxão até a estaca."""
+        """Passos que saem da casa: os quatro vizinhos, a escada ao pé da qual ela
+        está, a queda para o andar de baixo e, com a guia, o puxão até a estaca."""
+        falling = self.tile(cell) == DROP
         found = []
         for step in STEPS:
             target = self.step_target(cell, step)
-            if target is not None:
-                found.append(target)
+            if target is None:
+                continue
+            if falling and self.tile(target[0]) != DROP:
+                # De cima do buraco só se sai voando.
+                target = (target[0], target[1] | bit("EARS"), target[2])
+            found.append(target)
+        if falling and self.landing_of(cell) in self.node_of:
+            found.append((self.landing_of(cell), 0, ()))
+        found += self.stairs.get(cell, [])
         return found + self.leash_pulls.get(cell, []) + self.glides.get(cell, [])
+
+    def find_stairs(self):
+        """Escadas entre andares: da casa ao pé de uma ponta à casa ao pé da outra."""
+        self.stairs = {}
+        for character in STAIRWELLS:
+            groups = self.groups_of(character)
+            if len(groups) != 2:
+                continue
+            for here, there in (groups, groups[::-1]):
+                for (x, y), (to_x, to_y) in zip(here, there):
+                    if (to_x, to_y + 1) in self.node_of:
+                        self.stairs[x, y + 1] = [((to_x, to_y + 1), 0, ())]
 
     def find_leash_pulls(self):
         """Puxões da guia até uma estaca. A guia puxa o Giorgino em linha reta
@@ -478,7 +564,7 @@ class Map:
                         stop = (cell[0] + dx, cell[1] + dy)
                         gates.append(self.node_of[cell])
                         continue
-                    if character == HOLE:
+                    if character in (HOLE, DROP):
                         continue
                     if cell not in self.node_of or self.slot_of(cell):
                         break
@@ -518,7 +604,7 @@ class Map:
         LEAPS casas. O abismo derruba quem pula."""
         self.leaps = set()
         for cell, node in self.node_of.items():
-            if self.slot_of(cell) in (HOLE, WINDY, ABYSS):
+            if self.slot_of(cell) in (HOLE, WINDY, ABYSS, DROP):
                 continue
             walked = {cell: 0.0}
             frontier = [(0.0, cell)]
@@ -529,7 +615,7 @@ class Map:
                     corners = ((to[0], at[1]), (at[0], to[1]))
                     if to not in self.node_of or any(c not in self.node_of for c in corners):
                         continue
-                    if self.slot_of(to) not in (HOLE, WINDY):
+                    if self.slot_of(to) not in (HOLE, WINDY, DROP):
                         if at != cell and self.node_of[to] != node and self.slot_of(to) != ABYSS:
                             need = min(bit(t) for t, reach in LEAPS.items() if walk <= reach)
                             self.leaps.add((node, self.node_of[to], need, ()))
@@ -569,7 +655,7 @@ class Map:
                 if self.tile(cell) in BONE_STOPS:
                     break
                 slot = self.slot_of(cell)
-                if slot in (HOLE, WINDY, ABYSS):
+                if slot in (HOLE, WINDY, ABYSS, DROP):
                     continue
                 if slot:
                     break
@@ -832,7 +918,7 @@ class Map:
                 x, y = stack.pop()
                 for dx, dy in STEPS:
                     cell = (x + dx, y + dy)
-                    free = free or self.tile(cell) == CRYSTAL
+                    free = free or self.tile(cell) in CRYSTAL + DROP + STAIRWELLS
                     if cell in seen or not self.is_clear(cell, closed):
                         continue
                     if self.room_of_cell(cell) != room:
@@ -854,87 +940,89 @@ class Map:
         return not slot or kind in FREE_TYPES and kind != closed
 
 
-def room_of(screen, rooms):
-    """Sala maior que contém a tela, como (x, y, w, h), ou a própria tela."""
-    for room in rooms:
+def check_rooms(m, errors):
+    """Cada sala é um retângulo cheio de pelo menos uma tela, com lados pares, para
+    a porta de duas casas ficar no meio e o enfeite ser simétrico. A volta dela é
+    parede, menos nas passagens, que continuam na sala vizinha, e nas escadas."""
+    for i, (x, y, w, h) in enumerate(m.rooms):
+        if w < ROOM_W or h < ROOM_H or w % 2 or h % 2:
+            errors.append("sala %s menor que uma tela ou com lado ímpar" % ((x, y, w, h),))
+        for a, b, c, d in m.rooms[:i]:
+            if x < a + c and a < x + w and y < b + d and b < y + h:
+                errors.append("salas %s e %s se cruzam" % ((x, y, w, h), (a, b, c, d)))
+    for room in m.all_rooms():
         x, y, w, h = room
-        if x <= screen[0] < x + w and y <= screen[1] < y + h:
-            return room
-    return (screen[0], screen[1], 1, 1)
+        cells = [(x + dx, y + dy) for dy in range(h) for dx in range(w)]
+        if any(m.tile(c) == " " or m.room_of_cell(c) != room for c in cells):
+            errors.append("sala %s tem casas vazias ou de outra sala" % (room,))
+            continue
+        for cell in cells:
+            for step in STEPS:
+                other = (cell[0] + step[0], cell[1] + step[1])
+                if x <= other[0] < x + w and y <= other[1] < y + h:
+                    continue
+                character = m.tile(cell)
+                if character == "#" or step == UP and character in STAIRWELLS:
+                    continue
+                # Abertura na borda: precisa continuar na sala vizinha.
+                if m.tile(other) in "# ":
+                    errors.append("porta sem continuação em %s" % (cell,))
+                # Bloqueio na borda fica na beira da tela, onde não se vê
+                # direito. Ele vai uma casa para dentro, num nicho.
+                if character in SLOTS:
+                    errors.append(
+                        "bloqueio %s na borda da sala em %s: ponha uma casa para dentro"
+                        % (character, cell)
+                    )
 
 
-def check_geometry(m, blocks, items, goal, rooms, errors):
-    rooms_x = (m.width + ROOM_W - 1) // ROOM_W
-    rooms_y = m.height // ROOM_H
-    if m.height % ROOM_H:
-        errors.append("altura do mapa não é múltipla de %d" % ROOM_H)
+def check_ways(m, ways_down, errors):
+    """As passagens que não são porta: a escadaria, com um chão mais alto ao norte e
+    o mais baixo ao sul, a escada entre andares, com as duas pontas numa parede do
+    norte, e o buraco que leva ao andar de baixo, com chão livre onde se cai."""
+    for cells in m.groups_of(STAIRWAY):
+        (left, top), w, h = bounds(cells)
+        where = (left, top)
+        if w * h != len(cells) or h > 2:
+            errors.append("escadaria em %s não é um lance de uma ou duas casas de altura" % (where,))
+        for y in range(top, top + h):
+            for side in ((left - 1, y), (left + w, y)):
+                if m.tile(side) != "#" and not m.is_ledge(side):
+                    errors.append("escadaria em %s aberta do lado em %s" % (where, side))
+    ends = set()
+    for character in STAIRWELLS:
+        groups = m.groups_of(character)
+        if len(groups) not in (0, 2):
+            errors.append("escada %s com %d pontas, e não duas" % (character, len(groups)))
+        for cells in groups:
+            where, w, h = bounds(cells)
+            ends.add(where)
+            if (w, h, len(cells)) != (2, 1, 2):
+                errors.append("escada %s em %s não tem duas casas de largura" % (character, where))
+            for x, y in cells:
+                if m.tile((x, y - 1)) not in "# " or m.tile((x, y + 1)) not in FLOORS:
+                    errors.append("escada %s em %s fora da parede do norte" % (character, (x, y)))
+        if len(groups) == 2 and sum(bounds(g)[0] in ways_down for g in groups) != 1:
+            errors.append("escada %s precisa de uma ponta, e só uma, em WAYS_DOWN" % character)
+    for where in ways_down:
+        if where not in ends:
+            errors.append("WAYS_DOWN cita %s, que não é uma escada" % (where,))
+    for cell in m.cells_of(DROP):
+        if m.tile(m.landing_of(cell)) not in FLOORS:
+            errors.append("buraco em %s sem chão livre embaixo, em %s" % (cell, m.landing_of(cell)))
+
+
+def check_geometry(m, blocks, items, goal, errors):
     counts = Counter("".join(m.rows))
     for character in counts:
-        allowed = SOLID + PITS + FLOORS + LOCATIONS + SLOTS + ACTORS
+        allowed = SOLID + PITS + FLOORS + LOCATIONS + SLOTS + ACTORS + STAIRWELLS
         if character not in allowed:
             errors.append("caractere desconhecido %r" % character)
     if counts["@"] != 1:
         errors.append("o mapa precisa de exatamente um @")
     if counts[goal] != 1:
         errors.append("o mapa precisa de exatamente um alvo %r" % goal)
-    present = set()
-    for ry in range(rooms_y):
-        for rx in range(rooms_x):
-            cells = [
-                (rx * ROOM_W + x, ry * ROOM_H + y)
-                for y in range(ROOM_H)
-                for x in range(ROOM_W)
-            ]
-            if all(m.tile(c) == " " for c in cells):
-                continue
-            present.add((rx, ry))
-            if any(m.tile(c) == " " for c in cells):
-                errors.append("sala %s tem casas vazias" % ((rx, ry),))
-            room = room_of((rx, ry), rooms)
-            for x in range(ROOM_W):
-                for y in range(ROOM_H):
-                    border = x in (0, ROOM_W - 1) or y in (0, ROOM_H - 1)
-                    cell = (rx * ROOM_W + x, ry * ROOM_H + y)
-                    if not border or m.tile(cell) == "#":
-                        continue
-                    # Abertura na borda: precisa continuar na sala vizinha.
-                    if x == 0:
-                        other, neighbor = (cell[0] - 1, cell[1]), (rx - 1, ry)
-                    elif x == ROOM_W - 1:
-                        other, neighbor = (cell[0] + 1, cell[1]), (rx + 1, ry)
-                    elif y == 0:
-                        other, neighbor = (cell[0], cell[1] - 1), (rx, ry - 1)
-                    else:
-                        other, neighbor = (cell[0], cell[1] + 1), (rx, ry + 1)
-                    if room_of(neighbor, rooms) == room:
-                        # Dentro de uma sala maior, a borda da tela não é borda.
-                        continue
-                    if m.tile(other) in "# ":
-                        errors.append("porta sem continuação em %s" % (cell,))
-                    # Bloqueio na borda fica na beira da tela, onde não se vê
-                    # direito. Ele vai uma casa para dentro, num nicho.
-                    if m.tile(cell) in SLOTS:
-                        errors.append(
-                            "bloqueio %s na borda da sala em %s: ponha uma casa para dentro"
-                            % (m.tile(cell), cell)
-                        )
-    # Salas maiores: todas as telas existem, e cada duas telas vizinhas se
-    # comunicam por dentro da sala.
-    for room in rooms:
-        x, y, w, h = room
-        screens = [(x + dx, y + dy) for dy in range(h) for dx in range(w)]
-        for screen in screens:
-            if screen not in present:
-                errors.append("sala maior %s inclui a tela vazia %s" % (room, screen))
-        for sx, sy in screens:
-            if sx + 1 < x + w:
-                column = (sx + 1) * ROOM_W - 1
-                if all(m.tile((column, sy * ROOM_H + i)) == "#" for i in range(ROOM_H)):
-                    errors.append("sala maior %s tem parede inteira entre as telas em x=%d" % (room, column))
-            if sy + 1 < y + h:
-                line = (sy + 1) * ROOM_H - 1
-                if all(m.tile((sx * ROOM_W + i, line)) == "#" for i in range(ROOM_W)):
-                    errors.append("sala maior %s tem parede inteira entre as telas em y=%d" % (room, line))
+    check_rooms(m, errors)
     # Vagas: cada caractere forma um retângulo cheio, e o tipo existe.
     # Chão alto só se alcança pelo degrau: ele nunca encosta no chão de outro
     # nível (pedido de Marcelo em 2026-11-12, depois de subir por trás numa
@@ -949,11 +1037,15 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
                         errors.append("chão de níveis diferentes encostado em (%d, %d)" % (x, y))
 
     for slot in sorted(set(c for c in "".join(m.rows) if c in SLOTS)):
-        cells = [(x, y) for y, row in enumerate(m.rows) for x, c in enumerate(row) if c == slot]
         if blocks.get(slot) in MECH_TYPES:
             check_mech_slot(m, slot, blocks[slot], errors)
             continue
-        (left, top), w, h = bounds(cells)
+        if blocks.get(slot) in LEDGES:
+            for cells in m.groups_of(slot):
+                check_ledge(m, slot, blocks[slot], cells, errors)
+            continue
+        cells = m.cells_of(slot)
+        _, w, h = bounds(cells)
         if w * h != len(cells):
             errors.append("vaga %s não é um retângulo" % slot)
         if slot not in blocks:
@@ -966,22 +1058,6 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
             errors.append("gelo grosso %s precisa de duas casas de fundo" % slot)
         if kind == "ETERNAL_ICE" and (w < 2 or h < 2):
             errors.append("gelo eterno %s precisa de pelo menos 2 por 2 casas" % slot)
-        if kind in LEDGES:
-            if h != LEDGES[kind]:
-                errors.append(
-                    "degrau %s precisa ocupar %d linha(s), ocupa %d" % (slot, LEDGES[kind], h)
-                )
-            for x in range(left, left + w):
-                above = m.tile((x, top - 1))
-                below = m.tile((x, top + h))
-                # Um inimigo em cima do chão alto toma o caractere da casa, e
-                # aí o nível fica a cargo de check_heights.
-                if above in FLOORS and LEVELS[above] < LEDGES[kind]:
-                    errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
-                elif above not in FLOORS and above not in ACTORS and above not in PITS:
-                    errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
-                if below in "# " or below in SLOTS or below in LOCATIONS:
-                    errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, top + h - 1)))
     for slot in blocks:
         if slot not in "".join(m.rows):
             errors.append("BLOCKS cita a vaga %s, que não está no mapa" % slot)
@@ -1002,13 +1078,33 @@ def check_geometry(m, blocks, items, goal, rooms, errors):
     for location, item in items.items():
         if item not in ITEM_IDS:
             errors.append("baú %s com item desconhecido %s" % (location, item))
-    return present
 
 
 def bounds(cells):
     """O canto e os lados do menor retângulo que cobre estas casas."""
     xs, ys = zip(*cells)
     return (min(xs), min(ys)), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+
+def check_ledge(m, slot, kind, cells, errors):
+    """Face de degrau: um retângulo da altura do tipo, com chão alto ao norte e chão
+    ao sul. O mesmo caractere serve a várias faces separadas."""
+    (left, top), w, h = bounds(cells)
+    if w * h != len(cells):
+        errors.append("degrau %s em %s não é um retângulo" % (slot, (left, top)))
+    if h != LEDGES[kind]:
+        errors.append("degrau %s precisa ocupar %d linha(s), ocupa %d" % (slot, LEDGES[kind], h))
+    for x in range(left, left + w):
+        above = m.tile((x, top - 1))
+        below = m.tile((x, top + h))
+        # Um inimigo em cima do chão alto toma o caractere da casa, e
+        # aí o nível fica a cargo de check_heights.
+        if above in FLOORS and LEVELS[above] < LEDGES[kind]:
+            errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
+        elif above not in FLOORS and above not in ACTORS and above not in PITS:
+            errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
+        if below in SOLID or below in SLOTS or below in LOCATIONS:
+            errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, top + h - 1)))
 
 
 def check_mech_slot(m, slot, kind, errors):
@@ -1079,14 +1175,19 @@ def check_crystals(m, errors):
 
 def check_heights(m, errors):
     """As alturas fecham: casas vizinhas sem face de degrau entre elas estão
-    no mesmo nível, e cada face separa dois níveis com a diferença certa."""
+    no mesmo nível, e cada face e cada escadaria separa dois níveis com a
+    diferença certa."""
+
+    def is_flat(cell):
+        return m.tile(cell) not in SOLID + STAIRWAY and not m.is_ledge(cell)
+
     component = {}
     levels = []
     firsts = []
     for y, row in enumerate(m.rows):
         for x, character in enumerate(row):
             cell = (x, y)
-            if character in SOLID or m.is_ledge(cell) or cell in component:
+            if not is_flat(cell) or cell in component:
                 continue
             index = len(levels)
             found = set()
@@ -1098,7 +1199,7 @@ def check_heights(m, errors):
                     found.add(LEVELS[m.tile(c)])
                 for dx, dy in STEPS:
                     n = (c[0] + dx, c[1] + dy)
-                    if n in component or m.tile(n) in SOLID or m.is_ledge(n):
+                    if n in component or not is_flat(n):
                         continue
                     component[n] = index
                     frontier.append(n)
@@ -1109,24 +1210,23 @@ def check_heights(m, errors):
                 )
             levels.append(found.pop() if len(found) == 1 else None)
             firsts.append(cell)
-    for slot in sorted(set(c for c in "".join(m.rows) if c in SLOTS)):
-        kind = m.blocks.get(slot)
-        if kind not in LEDGES:
-            continue
-        cells = [(x, y) for y, row in enumerate(m.rows) for x, c in enumerate(row) if c == slot]
-        top = min(c[1] for c in cells)
-        bottom = max(c[1] for c in cells)
-        for x in sorted(set(c[0] for c in cells)):
+    rises = [("escadaria", cells, None) for cells in m.groups_of(STAIRWAY)]
+    for slot, kind in sorted(m.blocks.items()):
+        if kind in LEDGES:
+            rises += [("degrau %s" % slot, cells, LEDGES[kind]) for cells in m.groups_of(slot)]
+    for name, cells, rise in rises:
+        (left, top), w, h = bounds(cells)
+        for x in range(left, left + w):
             above = component.get((x, top - 1))
-            below = component.get((x, bottom + 1))
+            below = component.get((x, top + h))
             if above is None or below is None:
-                continue
-            if levels[above] is None or levels[below] is None:
-                errors.append("degrau %s entre regiões sem nível de chão em %s" % (slot, (x, top)))
-            elif levels[above] - levels[below] != LEDGES[kind]:
+                errors.append("%s sem chão ao norte ou ao sul em %s" % (name, (x, top)))
+            elif levels[above] is None or levels[below] is None:
+                errors.append("%s entre regiões sem nível de chão em %s" % (name, (x, top)))
+            elif levels[above] - levels[below] != (rise or h):
                 errors.append(
-                    "degrau %s sobe de %d para %d em %s, precisa subir %d"
-                    % (slot, levels[below], levels[above], (x, top), LEDGES[kind])
+                    "%s sobe de %d para %d em %s, precisa subir %d"
+                    % (name, levels[below], levels[above], (x, top), rise or h)
                 )
 
 
@@ -1188,15 +1288,16 @@ def check_logic(m, items, goal, goal_mask, errors):
 
 
 def main(path):
-    rows, blocks, items, goal, goal_mask, starting, rooms, slot_tools = parse(path)
-    m = Map(rows, blocks, starting, rooms, slot_tools)
+    m, items, goal, goal_mask, ways_down = parse(path)
     errors = []
-    present = check_geometry(m, blocks, items, goal, rooms, errors)
+    check_geometry(m, m.blocks, items, goal, errors)
+    check_ways(m, ways_down, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
-    big = sum(r[2] * r[3] for r in rooms)
-    print("telas: %d, salas: %d, maiores: %s" % (len(present), len(present) - big + len(rooms), rooms))
+    rooms = m.all_rooms()
+    big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]
+    print("salas: %d, maiores: %s" % (len(rooms), big))
     print(
         "regiões: %d, passagens: %d, portas trancadas: %d, chaves: %d"
         % (len(m.node_slot), len(m.edges), len(m.locked), keys)

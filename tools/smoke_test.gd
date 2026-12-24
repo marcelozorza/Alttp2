@@ -434,10 +434,8 @@ func _check_charged_attack() -> void:
 
 ## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
 func _floor_run(map: ChapterMap, room: Rect2i, length: int) -> Vector2i:
-	var origin := room.position * Vector2i(20, 10)
-	var size := room.size * Vector2i(20, 10)
-	for y: int in range(origin.y + 1, origin.y + size.y - 1):
-		for x: int in range(origin.x + 1, origin.x + size.x - length):
+	for y: int in range(room.position.y + 1, room.end.y - 1):
+		for x: int in range(room.position.x + 1, room.end.x - length):
 			var free := true
 			for i: int in length:
 				if map.tile(Vector2i(x + i, y)) != ".":
@@ -844,7 +842,7 @@ func _beat_boss(boss: Boss) -> void:
 
 ## Casa de chão mais perto do centro da sala, que pode ter mais de uma tela.
 func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
-	var center := (room.position * 2 + room.size) * Vector2i(20, 10) / 2
+	var center := room.get_center()
 	for radius: int in 20:
 		for dy: int in range(-radius, radius + 1):
 			for dx: int in range(-radius, radius + 1):

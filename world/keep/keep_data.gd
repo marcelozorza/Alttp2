@@ -123,7 +123,7 @@ const MAP := [
 # gdlint: enable=max-line-length
 
 ## A sala do trono tem duas telas de altura.
-const ROOMS := [Rect2i(2, 0, 1, 2)]
+const ROOMS := [Rect2i(40, 0, 20, 20)]
 
 ## Ferramentas com que o personagem chega, das sete dungeons anteriores.
 const STARTING_TOOLS := [

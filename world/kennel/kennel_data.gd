@@ -161,7 +161,7 @@ const ITEMS := {
 
 ## Levas da arena dos lobos, pela tela: um inimigo por marcador.
 const WAVES := {
-	Vector2i(4, 1): ["uu", "mumu"],
+	Vector2i(80, 10): ["uu", "mumu"],
 }
 
 ## Casa do alvo, o cão de guarda, e o que ele exige: o osso bumerangue, que o

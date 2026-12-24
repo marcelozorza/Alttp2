@@ -46,6 +46,12 @@ extends RefCounted
 ## o gelo eterno com o lança-chamas (coleira, ventarola e chama). Uma
 ## passagem que exige várias ferramentas exige todas.
 ##
+## A escadaria ("≡", 2026-12-24) é chão, e liga os dois níveis de uma face de degrau
+## sem ferramenta. A escada entre andares ("①" a "⑨") leva da casa ao pé de uma ponta
+## à casa ao pé da outra. O buraco que leva ao andar de baixo ("▽") forma regiões
+## próprias em que sempre se entra: de cada casa dele se cai na do andar de baixo, sem
+## volta, e só com as orelhas se sai dele voando.
+##
 ## Numa visita à dungeon, cada chave pequena pode ser gasta em qualquer porta
 ## alcançada, e a ordem importa. A lógica percorre todas as ordens: um estado
 ## é o conjunto de portas abertas, e os estados sem saída, em que não sobra
@@ -136,6 +142,8 @@ var _locked: Array[String] = []
 ## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
 ## estaca da guia retrátil.
 var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
+## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
+var _drops := {}
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
 
@@ -144,10 +152,11 @@ func _init(data: ChapterData) -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
 	_rooms = ChapterRooms.new(data.rooms)
 	goal_tools = Item.bits(data.goal_tools)
+	_drops = data.drops
 	for slot: String in data.slot_tools:
 		_slot_need[slot] = Item.bits(data.slot_tools[slot])
-	for location: String in ChapterMap.LOCATIONS:
-		_solid[location] = true
+	for character: String in ChapterMap.LOCATIONS + MapLegend.STAIRWELLS:
+		_solid[character] = true
 	var slots: Array = data.blocks.keys()
 	slots.sort()
 	for slot: String in slots:
@@ -302,7 +311,7 @@ func _plate_reached(gate: int, visit: Visit) -> bool:
 func _can_enter(node: int, visit: Visit) -> bool:
 	var slot := _node_slot[node]
 	var tools := visit.tools
-	if slot == "":
+	if slot == "" or slot == MapLegend.DROP:
 		return true
 	if slot == MapLegend.HOLE:
 		return Item.has(tools, Item.Id.EARS)
@@ -387,7 +396,7 @@ func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
 	if character == MapLegend.HOLE:
 		return WINDY if _windy.has(cell) else MapLegend.HOLE
-	if ChapterMap.is_slot(character) or character == MapLegend.ABYSS:
+	if ChapterMap.is_slot(character) or character in [MapLegend.ABYSS, MapLegend.DROP]:
 		return character
 	return ""
 
@@ -424,11 +433,17 @@ func _build_graph() -> void:
 	_find_plate_sources()
 	_find_gate_needs()
 	for cell: Vector2i in _node_of:
+		var falling := map.tile(cell) == MapLegend.DROP
 		for step: Vector2i in ChapterMap.STEPS:
 			# Quase todo passo fica na própria região, e aí não há passagem.
-			if _node_of.get(cell + step, NO_NODE) != _node_of[cell]:
-				_link(cell, _step_target(cell, step))
-	for leaps: Dictionary in [_leash_pulls(), _glides()]:
+			if _node_of.get(cell + step, NO_NODE) == _node_of[cell]:
+				continue
+			var target := _step_target(cell, step)
+			if falling and target:
+				# De cima do buraco só se sai voando.
+				target[1] |= Item.bit(Item.Id.EARS)
+			_link(cell, target)
+	for leaps: Dictionary in [_leash_pulls(), _glides(), _stairs(), _falls()]:
 		for cell: Vector2i in leaps:
 			for target: Array in leaps[cell]:
 				_link(cell, target)
@@ -479,7 +494,7 @@ func _leash_pulls() -> Dictionary:
 					if not gates.has(_node_of[cell]):
 						gates.append(_node_of[cell])
 					continue
-				if character == MapLegend.HOLE:
+				if character in [MapLegend.HOLE, MapLegend.DROP]:
 					continue
 				if not _node_of.has(cell) or _slot_of(cell) != "":
 					break
@@ -495,6 +510,31 @@ func _leash_pulls() -> Dictionary:
 				):
 					list.append([stop, leash, []])
 	return pulls
+
+
+## Escadas entre andares, pela casa ao pé de cada ponta: levam à casa ao pé da outra.
+func _stairs() -> Dictionary:
+	var stairs := {}
+	for character: String in MapLegend.STAIRWELLS:
+		var ends := map.slot_groups(character)
+		if ends.size() != 2:
+			continue
+		for end: int in 2:
+			var here := ends[end]
+			for cell: Vector2i in ChapterMap.cells_in(here):
+				var there := ends[1 - end].position + (cell - here.position) + Vector2i.DOWN
+				stairs[cell + Vector2i.DOWN] = [[there, 0, []]]
+	return stairs
+
+
+## Quedas para o andar de baixo, por casa de buraco que leva a ele.
+func _falls() -> Dictionary:
+	var falls := {}
+	for cell: Vector2i in map.find_all(MapLegend.DROP):
+		var landing: Vector2i = cell + _drops.get(_rooms.of_cell(cell).position, Vector2i.ZERO)
+		if _node_of.has(landing):
+			falls[cell] = [[landing, 0, []]]
+	return falls
 
 
 ## Voos planados, pela casa de chão de onde saem: em linha reta, por até
@@ -624,7 +664,7 @@ func _bone_sources(plate: Vector2i) -> Array[int]:
 			if BONE_STOPS.contains(map.tile(cell)):
 				break
 			var slot := _slot_of(cell)
-			if slot == MapLegend.HOLE or slot == WINDY or slot == MapLegend.ABYSS:
+			if slot in [MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]:
 				continue
 			if slot != "":
 				break

@@ -312,11 +312,21 @@ func _in_screen(screen: Vector2i, script: Script) -> Array:
 	)
 
 
+## A sala de uma tela da grade.
+func _room_at(screen: Vector2i) -> Rect2i:
+	return _chapter.rooms.of_cell(screen * ChapterRooms.ROOM_TILES)
+
+
 ## Se todas as portas de um tipo, na sala de uma tela, estão abertas ou, com
 ## open falso, fechadas. Sem porta nenhuma, falso.
 func _all_open(screen: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
+	return _doors_are(_room_at(screen), kind, open)
+
+
+## O mesmo, numa sala qualquer.
+func _doors_are(room: Rect2i, kind: ChapterMap.Block, open := true) -> bool:
 	var all: Dictionary = _chapter.mechanisms.get("_doors")
-	var doors: Array = all.get([_chapter.rooms.room_at(screen), kind], [])
+	var doors: Array = all.get([room, kind], [])
 	return (
 		not doors.is_empty() and doors.all(func(door: MechDoor) -> bool: return door.open == open)
 	)

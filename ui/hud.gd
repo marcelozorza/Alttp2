@@ -393,8 +393,9 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int, fr
 ## Minimapa das salas já visitadas, no canto inferior esquerdo, sobre um fundo
 ## escuro.
 func _draw_map(panel: HudPanel, chapter: Chapter, visited: Array, lit: Rect2i) -> void:
-	var rooms := Minimap.rooms_size(chapter, Minimap.HUD_CELL)
+	var zoom := Minimap.scale_for(chapter.map)
+	var rooms := ArtTexture.pixel(Vector2(chapter.map.width, chapter.map.height) * zoom)
 	var origin := MINIMAP_CORNER - Vector2(0.0, rooms.y)
 	panel.area = Rect2(origin, rooms).grow(MINIMAP_FRAME)
 	Frames.draw(panel, &"panel", panel.area)
-	Minimap.draw_rooms(panel, chapter, visited, lit, origin, Minimap.HUD_CELL)
+	Minimap.draw_rooms(panel, chapter, visited, lit, origin, zoom)

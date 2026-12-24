@@ -35,7 +35,7 @@ func _run() -> void:
 
 
 func _kill_room(screen: Vector2i) -> void:
-	var actors: Array = _chapter.rooms.actors.get(_chapter.rooms.room_at(screen), [])
+	var actors: Array = _chapter.rooms.actors.get(_room_at(screen), [])
 	# Cópia da lista: a leva seguinte entra nela durante o laço.
 	for actor: Node in actors.duplicate():
 		var enemy := actor as Enemy
@@ -169,7 +169,7 @@ func _check_torches() -> void:
 
 func _check_arena() -> void:
 	var screen := Vector2i(3, 0)
-	var room := _chapter.rooms.room_at(screen)
+	var room := _room_at(screen)
 	_expect("arena: portas abertas antes", _all_open(screen, ChapterMap.Block.SHUTTER))
 	await _place(_spot(screen, Vector2(9, 4)))
 	_expect("arena: portas fecham", _all_open(screen, ChapterMap.Block.SHUTTER, false))

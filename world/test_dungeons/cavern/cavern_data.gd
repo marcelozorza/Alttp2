@@ -130,21 +130,21 @@ const ITEMS := {
 ## Tema de cada sala de uma tela, pela posição da sala: a caverna inteira é
 ## de pedra.
 const ROOM_THEMES := {
-	Vector2i(2, 4): "stone",
-	Vector2i(1, 4): "stone",
-	Vector2i(0, 4): "stone",
-	Vector2i(0, 3): "stone",
-	Vector2i(0, 2): "stone",
-	Vector2i(0, 1): "stone",
-	Vector2i(1, 1): "stone",
-	Vector2i(2, 1): "stone",
-	Vector2i(3, 1): "stone",
-	Vector2i(3, 2): "stone",
-	Vector2i(3, 3): "stone",
-	Vector2i(2, 3): "stone",
-	Vector2i(1, 3): "stone",
-	Vector2i(1, 2): "stone",
-	Vector2i(2, 2): "stone",
+	Vector2i(40, 40): "stone",
+	Vector2i(20, 40): "stone",
+	Vector2i(0, 40): "stone",
+	Vector2i(0, 30): "stone",
+	Vector2i(0, 20): "stone",
+	Vector2i(0, 10): "stone",
+	Vector2i(20, 10): "stone",
+	Vector2i(40, 10): "stone",
+	Vector2i(60, 10): "stone",
+	Vector2i(60, 20): "stone",
+	Vector2i(60, 30): "stone",
+	Vector2i(40, 30): "stone",
+	Vector2i(20, 30): "stone",
+	Vector2i(20, 20): "stone",
+	Vector2i(40, 20): "stone",
 }
 
 ## Casa do alvo, o colosso, e as ferramentas que ele exige, como no capítulo

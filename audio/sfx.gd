@@ -27,6 +27,7 @@ const SOUNDS := {
 	&"land": [-12.0, 0.08],
 	&"ledge_drop": [-12.0, 0.05],
 	&"fall": [-8.0, 0.0],
+	&"stairs": [-10.0, 0.03],
 	# Orelhas de voo
 	&"ears_flap": [-10.0, 0.03],
 	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.

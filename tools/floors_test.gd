@@ -1,0 +1,86 @@
+extends PlayTest
+## Teste das passagens que não são porta, rodado pelo Godot sem tela, junto com o teste
+## de fumaça (tools/run_smoke_test.sh):
+##
+##     godot --headless --fixed-fps 60 --path . res://tools/floors_test.tscn
+##
+## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
+## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
+
+const BENCH := "res://tools/bench/floors_data.gd"
+const UPSTAIRS := Rect2i(0, 0, 24, 12)
+const DOWNSTAIRS := Rect2i(26, 0, 20, 10)
+## Quadros para escurecer, mudar de andar e clarear.
+const PASSAGE := 60
+## Quadros para andar quatro casas.
+const CLIMB := 44
+
+
+func _run() -> void:
+	await _open_bench(BENCH)
+	_check_layout()
+	await _check_stairway()
+	await _check_stairwell()
+	await _check_fall()
+	await _finish_checks("ANDARES")
+
+
+func _check_layout() -> void:
+	_expect("sala: a atual tem o tamanho dos dados", _chapter.rooms.current == UPSTAIRS)
+	_expect("degrau: um caractere serve a duas faces", _in_chapter(Ledge).size() == 2)
+	_expect("escadaria: um lance", _in_chapter(Stairway).size() == 1)
+	var wells := _in_chapter(Stairwell)
+	var ups := wells.filter(func(well: Stairwell) -> bool: return well.goes_up)
+	_expect("escada: duas pontas, e uma sobe", wells.size() == 2 and ups.size() == 1)
+	var logic := ChapterLogic.new(_bench_data(BENCH))
+	_expect("lógica: baú e alvo sem ferramenta", logic.guaranteed({}, 0) == ["A"])
+	_expect("lógica: vencível", logic.is_beatable({}, 0))
+
+
+func _check_stairway() -> void:
+	await _go(Vector2i(11, 6))
+	await _hold(&"move_up", CLIMB)
+	_expect("escadaria: sobe andando, sem a mola", _here().y <= 3)
+	await _go(Vector2i(5, 6))
+	await _hold(&"move_up", CLIMB)
+	_expect("degrau: ao lado dela, a face segura", _here().y == 5)
+	await _go(Vector2i(11, 2))
+	await _hold(&"move_down", CLIMB)
+	_expect("escadaria: desce andando", _here().y >= 5)
+
+
+func _check_stairwell() -> void:
+	await _go(Vector2i(8, 2))
+	Input.action_press(&"move_up")
+	await _frames(PASSAGE)
+	var rooms := _chapter.rooms
+	_expect("escada: chega ao pé da outra ponta, %s" % _here(), _here() == Vector2i(32, 1))
+	_expect("escada: a sala é a de baixo", rooms.current == DOWNSTAIRS)
+	_expect("escada: o jogo volta a correr", not get_tree().paused)
+	await _frames(PASSAGE)
+	_expect("escada: com o botão segurado, não volta", rooms.current == DOWNSTAIRS)
+	_release_all()
+	await _frames(4)
+	await _hold(&"move_up", 8)
+	await _frames(PASSAGE)
+	_expect("escada: apertando de novo, volta", rooms.current == UPSTAIRS)
+	_expect("escada: sai virado para o sul", _player.facing == Vector2.DOWN)
+
+
+func _check_fall() -> void:
+	await _go(Vector2i(9, 8))
+	_player.invulnerable = false
+	var health := _player.health
+	Input.action_press(&"move_right")
+	for _i: int in PASSAGE:
+		await _frames(1)
+		if _falling():
+			break
+	_release_all()
+	_expect("queda: o buraco engole", _falling())
+	await _frames(Player.FALL_TICKS + PASSAGE)
+	_expect("queda: cai no andar de baixo", _chapter.rooms.current == DOWNSTAIRS)
+	_expect("queda: embaixo do buraco", _here() == Vector2i(33, 4))
+	_expect("queda: sem perder vida", _player.health == health)
+	_expect("queda: volta a andar", _player.state == Player.State.WALK)
+	_expect("queda: pousa", not _player.is_airborne())

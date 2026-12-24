@@ -34,6 +34,8 @@ extends MomentumBody
 
 ## Perdeu toda a vida. A cena mostra a tela de derrota.
 signal died
+## Caiu por um buraco e já está no andar de baixo, no ar.
+signal fell_through
 
 enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
@@ -51,6 +53,8 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
 const FALL_TICKS := PitFall.TICKS
+## Altura de que chega quem caiu no andar de baixo, em pixels.
+const DROP_HEIGHT := 72.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -131,8 +135,9 @@ var _invincible_until_tick := 0
 ## Tick em que o aviso de vida baixa toca. Zero quando não há aviso à espera.
 var _low_health_tick := 0
 var _tools := 0
-## Onde o Giorgino volta depois de cair num buraco.
+## Onde o Giorgino volta depois de cair num buraco, e se é no andar de baixo.
 var _fall_back := Vector2.ZERO
+var _falls_through := false
 
 @onready var art: PlayerArt = $Visual
 @onready var sword: Sword = $Visual/Sword
@@ -357,11 +362,13 @@ func _charged_attack() -> void:
 
 ## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
 ## controle, e volta em back, com hole_damage pontos a menos e a
-## invencibilidade de um golpe.
-func fall_into_hole(back: Vector2) -> void:
+## invencibilidade de um golpe. Com through, o buraco leva ao andar de baixo: back é
+## onde se cai nele, e a queda não custa vida.
+func fall_into_hole(back: Vector2, through := false) -> void:
 	if state == State.DEAD or state == State.FALL:
 		return
 	_fall_back = back
+	_falls_through = through
 	velocity = Vector2.ZERO
 	Sfx.play(&"fall")
 	_enter(State.FALL)
@@ -371,7 +378,10 @@ func _end_fall() -> void:
 	global_position = _fall_back
 	velocity = Vector2.ZERO
 	_enter(State.WALK)
-	if not invulnerable and hole_damage > 0:
+	if _falls_through:
+		leap.height = DROP_HEIGHT
+		fell_through.emit()
+	elif not invulnerable and hole_damage > 0:
 		_lose_health(hole_damage)
 
 

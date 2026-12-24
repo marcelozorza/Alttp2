@@ -14,8 +14,8 @@ extends RefCounted
 ##   de pedras, "x" tatu de pedra, "y" morcego, "z" planta de espinhos, "c"
 ##   caixa leve, "0" bloco pesado, "=" interruptor no chão e "?" placa de
 ##   mensagem, que mostra um texto enquanto o personagem está em cima.
-## - Os outros inimigos e os objetos de mecanismo estão em
-##   progression/map_legend.gd.
+## - Os outros inimigos, os buracos, as escadas e os objetos de mecanismo estão
+##   em progression/map_legend.gd.
 ## - "*" guardião de gelo, "&" sentinela, "%" guardião antigo e "$" colosso, os
 ##   chefes.
 ##
@@ -59,6 +59,8 @@ const SHARED := [
 	Block.TIMED_GATE,
 	Block.EYE_DOOR,
 	Block.PINWHEEL_DOOR,
+	Block.LEDGE,
+	Block.TALL_LEDGE,
 ]
 
 ## Tamanho de uma casa, em pixels.
@@ -69,9 +71,9 @@ const SLOTS := "123456789abdefghjklnopqrtv"
 const PLAIN := ".:^"
 ## Onde alguém nasce sem deixar nada no chão.
 const SPAWNS := MapLegend.PLAYER + "_"
-const PITS := MapLegend.HOLE + MapLegend.ABYSS
-## Casas sem chão: fora do mapa, parede e buracos.
-const UNFIRM := " #" + PITS
+const PITS := MapLegend.HOLE + MapLegend.ABYSS + MapLegend.DROP
+## Casas sem chão: fora do mapa, parede, escada entre andares e buracos.
+const UNFIRM := " #" + MapLegend.STAIRWELLS + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 ## Coluna solta no meio do chão. Só existe no mapa de quem desenha (to_draw), e
 ## até tantas casas de parede lado a lado viram colunas, em vez de um muro.
@@ -235,13 +237,18 @@ func is_inside(cell: Vector2i) -> bool:
 	return character != "#" and character != " "
 
 
+## Verdadeiro na escada entre andares, que fica na face da parede.
+func is_stairwell(cell: Vector2i) -> bool:
+	return MapLegend.STAIRWELLS.contains(tile(cell))
+
+
 ## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma
-## parede rachada não conta: até esta cair, as duas são uma só.
+## escada ou de uma parede rachada não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
-	return (
-		is_wall(cell) and is_inside(below) and block_at(below) not in [Block.CRACKED, Block.BOARDED]
-	)
+	if not is_wall(cell) or not is_inside(below) or is_stairwell(below):
+		return false
+	return block_at(below) not in [Block.CRACKED, Block.BOARDED]
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a
@@ -264,8 +271,8 @@ func find(character: String) -> Vector2i:
 	return found[0] if found else NO_CELL
 
 
-## Retângulos de uma vaga, um por grupo de casas vizinhas, para os tipos de
-## SHARED.
+## Retângulos de um caractere, um por grupo de casas vizinhas: as vagas dos tipos de
+## SHARED, as escadarias e as pontas das escadas.
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
 	var grouped := {}

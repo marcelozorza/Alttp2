@@ -16,10 +16,9 @@ extends Node2D
 ## - mechanics/: os mecanismos de sala. mechanism_builder.gd monta os objetos
 ##   e room_mechanisms.gd decide quando cada porta de mecanismo abre.
 ##
-## O mapa é dividido em salas de uma tela, de 20 por 10 casas. Um capítulo
-## pode juntar várias delas numa sala maior (ROOMS nos dados): nela a câmera
-## segue o personagem, sem nunca mostrar nada fora da sala, e todos os
-## inimigos da sala agem juntos.
+## O mapa é dividido em salas, de uma tela de 20 por 10 casas para cima (ROOMS nos
+## dados). Na sala maior que a tela, a câmera segue o personagem, sem nunca mostrar
+## nada fora dela, e todos os inimigos da sala agem juntos.
 ##
 ## Os inimigos só agem na sala em que o personagem está. Ao entrar ou sair de
 ## uma sala, os inimigos dela voltam ao ponto inicial, e as ondas do chefe que
@@ -38,8 +37,9 @@ const EXIT_DOOR_REACH := 4
 ## Segundos até a música da luta sumir quando o chefe é vencido ou o
 ## personagem sai da sala. Quem é jogado para fora e volta logo ainda a ouve.
 const BOSS_FADE_TIME := 1.2
-## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora.
-const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM
+## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora. As
+## escadas são montadas à parte, em _add_stairs.
+const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM + MapLegend.STAIRWAY
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const LEDGE := preload("res://obstacles/ledge.gd")
 const LOCKED_DOOR := preload("res://obstacles/locked_door.gd")
@@ -118,6 +118,8 @@ var _builder: MechanismBuilder
 var _scenes := {}
 ## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
 var _holes: HoleField
+## Escadas entre andares.
+var _stairwells: Stairwells
 
 @onready var _map_view: MapView = $MapView
 @onready var _walls: StaticBody2D = $Walls
@@ -149,8 +151,8 @@ func _ready() -> void:
 	_map_view.map = map.to_draw()
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
-	for screen: Vector2i in data.room_themes:
-		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
+	for corner: Vector2i in data.room_themes:
+		_map_view.room_themes[corner] = DungeonTheme.by_name(data.room_themes[corner])
 	_map_view.build()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
@@ -160,11 +162,12 @@ func _ready() -> void:
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map.find_all("#"), _walls)
-	_holes = HoleField.build(map, rooms)
+	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
 	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
+	_add_stairs()
 	if _keeps_progress():
 		_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
@@ -195,6 +198,10 @@ func _physics_process(_delta: float) -> void:
 	elapsed_ticks += 1
 	if Progress.active:
 		Progress.run_ticks += 1
+	var landing := _stairwells.landing_for(_player)
+	if landing != Vector2.INF:
+		_take_stairs(landing)
+		return
 	var room := rooms.of_point(_player.global_position)
 	if room != rooms.current:
 		_enter_room(room)
@@ -346,6 +353,53 @@ func _add_exit_door() -> void:
 func _on_exit_door_used() -> void:
 	if not finished:
 		Flow.leave_chapter(get_tree())
+
+
+## As escadarias, no chão, e as escadas entre andares, na parede.
+func _add_stairs() -> void:
+	for place: Rect2i in map.slot_groups(MapLegend.STAIRWAY):
+		var steps := Stairway.new()
+		steps.position = Vector2(place.position * ChapterMap.TILE)
+		steps.size = Vector2(place.size * ChapterMap.TILE)
+		steps.atlas = _map_view.theme_of(place.position).atlas
+		_obstacles.add_child(steps)
+	for character: String in MapLegend.STAIRWELLS:
+		for place: Rect2i in map.slot_groups(character):
+			var well := Stairwell.new()
+			well.position = Vector2(place.position * ChapterMap.TILE)
+			well.size = Vector2(place.size * ChapterMap.TILE)
+			well.goes_up = place.position not in data.ways_down
+			_obstacles.add_child(well)
+	_stairwells = Stairwells.new(map)
+	# Antes do HUD na cena, para o escuro ficar embaixo dele.
+	add_child(_stairwells)
+	move_child(_stairwells, ($HudLayer as Node).get_index())
+	_player.fell_through.connect(_on_player_fell_through)
+
+
+## Leva o Giorgino ao pé da outra ponta de uma escada.
+func _take_stairs(landing: Vector2) -> void:
+	Sfx.play(&"stairs")
+	var step_in := Vector2.UP * Stairwells.STEP_IN
+	_stairwells.pass_through(_player, _step_out.bind(landing), step_in)
+
+
+func _step_out(landing: Vector2) -> void:
+	_player.global_position = landing
+	_player.velocity = Vector2.ZERO
+	_player.facing = Vector2.DOWN
+	_change_floor()
+
+
+func _on_player_fell_through() -> void:
+	_stairwells.pass_through(_player, _change_floor)
+
+
+## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa.
+func _change_floor() -> void:
+	_enter_room(rooms.of_point(_player.global_position))
+	get_tree().call_group(StillArt.GROUP, &"queue_free")
+	_camera.reset_smoothing()
 
 
 func _add_actor(character: String, cell: Vector2i) -> void:
@@ -507,7 +561,7 @@ func _enter_room(room: Rect2i) -> void:
 	rooms.visited[room] = true
 	_lighting.room = rooms.pixels(room)
 	mechanisms.room_entered(room)
-	var theme := _map_view.theme_at(room.position)
+	var theme := _map_view.theme_at(room)
 	_lighting.ambient = theme.ambient
 	_lighting.clouds = theme.clouds
 	var boss := rooms.boss_alive(room)

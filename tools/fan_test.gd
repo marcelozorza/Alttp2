@@ -181,7 +181,7 @@ func _check_enemies() -> void:
 	await _stand(screen, Vector2(12.0, 4.0), Vector2.RIGHT)
 	var minion: Enemy
 	var walrus: Enemy
-	for actor: Node in _chapter.rooms.actors.get(_chapter.rooms.room_at(screen), []):
+	for actor: Node in _chapter.rooms.actors.get(_room_at(screen), []):
 		var enemy := actor as Enemy
 		if not enemy:
 			continue

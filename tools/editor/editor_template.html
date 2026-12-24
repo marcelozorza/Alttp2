@@ -629,8 +629,10 @@ function drawDungeon(c, d, view, opts) {
   d.notes.forEach((n, i) => drawPin(c, n.x * T + T / 2, n.y * T + T / 2, i + 1, selected && selected.x === n.x && selected.y === n.y));
 }
 function sameRoom(d, ax, ay, bx, by) {
-  return (d.rooms || []).some(r => ax >= r[0] && ax < r[0] + r[2] && ay >= r[1] && ay < r[1] + r[3]
-    && bx >= r[0] && bx < r[0] + r[2] && by >= r[1] && by < r[1] + r[3]);
+  // As telas vêm contadas em telas, e as salas, em casas.
+  const has = (r, x, y) => x * SCREEN_W >= r[0] && x * SCREEN_W < r[0] + r[2]
+    && y * SCREEN_H >= r[1] && y * SCREEN_H < r[1] + r[3];
+  return (d.rooms || []).some(r => has(r, ax, ay) && has(r, bx, by));
 }
 function drawPin(c, cx, cy, num, sel) {
   c.fillStyle = "#e0457b"; c.strokeStyle = sel ? "#ffd400" : "#fff"; c.lineWidth = sel ? 4 : 2;
@@ -920,7 +922,7 @@ function resize(side, grow) {
   }
   D.labels = move(D.labels); D.messages = move(D.messages);
   D.notes = D.notes.map(n => ({ x: n.x + ox, y: n.y + oy, text: n.text })).filter(n => n.x >= 0 && n.y >= 0 && n.x < nw && n.y < nh);
-  D.rooms = (D.rooms || []).map(r => [r[0] + ox / SCREEN_W, r[1] + oy / SCREEN_H, r[2], r[3]]).filter(r => r[0] >= 0 && r[1] >= 0);
+  D.rooms = (D.rooms || []).map(r => [r[0] + ox, r[1] + oy, r[2], r[3]]).filter(r => r[0] >= 0 && r[1] >= 0);
   D.cells = cells; D.w = nw; D.h = nh;
   if (side === "left" || side === "top") { panX -= ox * T * zoom; panY -= oy * T * zoom; }
   changed();

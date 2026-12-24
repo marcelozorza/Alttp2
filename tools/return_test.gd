@@ -156,9 +156,8 @@ func _clear_room(room: Rect2i) -> void:
 ## O chão livre, ou o gelo, mais perto do meio da sala.
 func _floor_of(room: Rect2i) -> Vector2:
 	var map := _chapter.map
-	var area := ChapterRooms.cells_of(room)
-	var middle := area.get_center()
-	var cells := ChapterMap.cells_in(area).filter(
+	var middle := room.get_center()
+	var cells := ChapterMap.cells_in(room).filter(
 		func(cell: Vector2i) -> bool: return map.is_plain(cell) or map.tile(cell) == MapLegend.ICE
 	)
 	cells.sort_custom(

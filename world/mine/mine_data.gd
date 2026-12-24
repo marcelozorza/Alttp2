@@ -151,7 +151,7 @@ const SLOT_TOOLS := {
 ## Levas da arena da encruzilhada (1,1), em volta do poço: um inimigo por
 ## marcador. A guia traz os minions e os morcegos para a espada.
 const WAVES := {
-	Vector2i(1, 1): ["mmmm", "ymym"],
+	Vector2i(20, 10): ["mmmm", "ymym"],
 }
 
 ## Item de cada baú. A chave A, no alto das escoras, abre a porta da galeria

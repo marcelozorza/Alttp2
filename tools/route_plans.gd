@@ -18,8 +18,8 @@ class_name RoutePlans
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
 ## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
 ## - ["wait", ticks].
-## - ["expect", tela, tipo]: confere que as portas de mecanismo do tipo, na
-##   sala da tela, estão abertas.
+## - ["expect", casa, tipo]: confere que as portas de mecanismo do tipo, na
+##   sala da casa, estão abertas.
 ## - ["boss"]: chega à sala do chefe.
 ## O caminho entre os passos, os degraus, os buracos, o abismo, as estacas e
 ## os bloqueios de ferramenta, o piloto resolve sozinho.
@@ -42,7 +42,7 @@ const CHAPTER_ONE := [
 	["flame", Vector2i(21, 45), UP],
 	["flame", Vector2i(21, 45), DOWN],
 	["wait", 30],
-	["expect", Vector2i(1, 4), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(20, 40), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
 	# Nicho da chave (4,3): o bloco vai ao interruptor.
 	["push", Vector2i(89, 37), LEFT, 400],
@@ -51,7 +51,7 @@ const CHAPTER_ONE := [
 	# Sala dos cristais (0,2): pela laranja aberta até o cristal de dentro,
 	# que abre a azul da chave; de novo, para sair.
 	["sword", Vector2i(13, 24), UP],
-	["expect", Vector2i(0, 2), ChapterMap.Block.BARRIER],
+	["expect", Vector2i(0, 20), ChapterMap.Block.BARRIER],
 	["chest", "P"],
 	["sword", Vector2i(13, 24), UP],
 	["chest", "I"],
@@ -85,7 +85,7 @@ const CHAPTER_TWO := [
 	["flame", Vector2i(61, 44), UP],
 	["flame", Vector2i(61, 44), DOWN],
 	["wait", 30],
-	["expect", Vector2i(3, 4), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(60, 40), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
 	["chest", "H"],
 	["chest", "D"],
@@ -123,7 +123,7 @@ const CHAPTER_THREE := [
 	["chest", "I"],
 	# Nicho norte (1,0): a arena das levas guarda a espada forte.
 	["chest", "M"],
-	["expect", Vector2i(1, 0), ChapterMap.Block.SHUTTER],
+	["expect", Vector2i(20, 0), ChapterMap.Block.SHUTTER],
 	["boss"],
 ]
 
@@ -136,19 +136,19 @@ const KENNEL := [
 	["chest", "B"],
 	# Canil central (2,2): o olho do outro lado do buraco.
 	["throw", Vector2i(41, 24), UP],
-	["expect", Vector2i(2, 2), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(40, 20), ChapterMap.Block.EYE_DOOR],
 	# Depósito (0,2): a chama na tocha do canto, o osso em brasa leva o fogo
 	# às duas tochas do fundo dos corredores, uma para cima e outra para o
 	# lado, antes que a primeira apague.
 	["fire", Vector2i(8, 26), UP],
 	["throw", Vector2i(8, 26), UP],
 	["throw", Vector2i(7, 25), RIGHT],
-	["expect", Vector2i(0, 2), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(0, 20), ChapterMap.Block.TORCH_DOOR],
 	["chest", "C"],
 	# Pátio das tochas (2,1): a chama na boca, o osso leva o fogo ao fundo.
 	["fire", Vector2i(55, 16), UP],
 	["throw", Vector2i(55, 16), UP],
-	["expect", Vector2i(2, 1), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(40, 10), ChapterMap.Block.TORCH_DOOR],
 	# Sala dos cristais (1,1): o cristal leste abre a azul, o oeste a laranja.
 	["throw", Vector2i(35, 15), UP],
 	["throw", Vector2i(25, 15), DOWN],
@@ -163,9 +163,9 @@ const KENNEL := [
 	["throw", Vector2i(77, 14), UP],
 	["push", Vector2i(73, 17), LEFT, 360],
 	["throw", Vector2i(62, 15), DOWN],
-	["expect", Vector2i(3, 1), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(60, 10), ChapterMap.Block.EYE_DOOR],
 	["chest", "H"],
-	["expect", Vector2i(4, 1), ChapterMap.Block.SHUTTER],
+	["expect", Vector2i(80, 10), ChapterMap.Block.SHUTTER],
 	# Torre (3,0): o cristal atrás da barreira laranja.
 	["throw", Vector2i(64, 6), UP],
 	["chest", "I"],
@@ -176,7 +176,7 @@ const WINDMILL := [
 	["chest", "A"],
 	# Engrenagens (3,3): o olho na ilha de buracos.
 	["throw", Vector2i(74, 34), DOWN],
-	["expect", Vector2i(3, 3), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(60, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
 	["chest", "H"],
 	["chest", "F"],
@@ -191,13 +191,13 @@ const WINDMILL := [
 	["blow", Vector2i(22, 14), UP, 50],
 	["blow", Vector2i(22, 14), UP, 80],
 	["blow", Vector2i(35, 11), RIGHT, 80],
-	["expect", Vector2i(1, 1), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(20, 10), ChapterMap.Block.PINWHEEL_DOOR],
 	# Trilhas (2,2): o cata-vento abre a porta do eixo.
 	["blow", Vector2i(42, 24), UP, 80],
-	["expect", Vector2i(2, 2), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(40, 20), ChapterMap.Block.PINWHEEL_DOOR],
 	# Polias (3,2): o cata-vento da ilha.
 	["blow", Vector2i(75, 21), RIGHT, 80],
-	["expect", Vector2i(3, 2), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(60, 20), ChapterMap.Block.PINWHEEL_DOOR],
 	# Engrenagem leste (4,1): o vento leva a bomba à parede rachada.
 	["bomb", Vector2i(88, 16), UP],
 	["wait", 60],
@@ -207,7 +207,7 @@ const WINDMILL := [
 	["blow", Vector2i(77, 3), UP, 80],
 	["blow", Vector2i(66, 4), DOWN, 50],
 	["blow", Vector2i(66, 4), DOWN, 80],
-	["expect", Vector2i(3, 0), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(60, 0), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "K"],
 	["boss"],
 ]
@@ -216,11 +216,11 @@ const SKY_TOWER := [
 	["chest", "A"],
 	# Entrada oeste (0,4): o olho do outro lado do buraco.
 	["throw", Vector2i(7, 43), LEFT],
-	["expect", Vector2i(0, 4), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(0, 40), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
 	# Sala do cata-vento (4,4).
 	["blow", Vector2i(93, 47), RIGHT, 80],
-	["expect", Vector2i(4, 4), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(80, 40), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "E"],
 	["chest", "C"],
 	["chest", "D"],
@@ -231,7 +231,7 @@ const SKY_TOWER := [
 	["chest", "G"],
 	# O olho do outro lado do buraco (3,1) abre a porta do olho.
 	["throw", Vector2i(70, 13), UP],
-	["expect", Vector2i(3, 1), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(60, 10), ChapterMap.Block.EYE_DOOR],
 	["chest", "H"],
 	["boss"],
 ]
@@ -242,11 +242,11 @@ const MINE := [
 	["chest", "B"],
 	# O olho na ilha de buracos (2,3).
 	["throw", Vector2i(49, 37), UP],
-	["expect", Vector2i(2, 3), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(40, 30), ChapterMap.Block.EYE_DOOR],
 	# Os dois cata-ventos (3,3).
 	["blow", Vector2i(64, 33), UP, 80],
 	["blow", Vector2i(64, 35), DOWN, 80],
-	["expect", Vector2i(3, 3), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(60, 30), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "D"],
 	["chest", "L"],
 	# Ventilação (4,2): a chama na tocha do lado de cá, a guia até a ilha e a
@@ -254,7 +254,7 @@ const MINE := [
 	["fire", Vector2i(91, 23), UP],
 	["leash", Vector2i(91, 25), RIGHT, 5],
 	["fire", Vector2i(98, 23), UP],
-	["expect", Vector2i(4, 2), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(80, 20), ChapterMap.Block.TORCH_DOOR],
 	["chest", "C"],
 	# O bloco encostado (4,3): a guia o puxa, e ele vai ao interruptor.
 	["leash", Vector2i(92, 34), RIGHT],
@@ -273,14 +273,14 @@ const KEEP := [
 	# Galeria dos olhos (1,4).
 	["throw", Vector2i(28, 44), UP],
 	["throw", Vector2i(26, 48), LEFT],
-	["expect", Vector2i(1, 4), ChapterMap.Block.EYE_DOOR],
+	["expect", Vector2i(20, 40), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
 	# Galeria do fogo (3,4): dois cata-ventos, um atrás da parede de fogo.
 	["blow", Vector2i(64, 44), UP, 80],
 	["blow", Vector2i(73, 42), RIGHT, 50],
 	["cleared", "5"],
 	["blow", Vector2i(73, 42), RIGHT, 80],
-	["expect", Vector2i(3, 4), ChapterMap.Block.PINWHEEL_DOOR],
+	["expect", Vector2i(60, 40), ChapterMap.Block.PINWHEEL_DOOR],
 	# Torre leste (4,3): a guia puxa o bloco, e ele vai ao interruptor.
 	["leash", Vector2i(92, 34), RIGHT],
 	["push", Vector2i(98, 34), LEFT, 700],
@@ -297,7 +297,7 @@ const KEEP := [
 	["go", Vector2i(77, 25)],
 	# Antessala (2,2): do píer, o lança-chamas acende as três tochas juntas.
 	["jet", Vector2i(43, 24), UP, 40],
-	["expect", Vector2i(2, 2), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(40, 20), ChapterMap.Block.TORCH_DOOR],
 	["boss"],
 ]
 

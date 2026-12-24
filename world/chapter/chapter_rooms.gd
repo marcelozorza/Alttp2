@@ -1,11 +1,11 @@
 class_name ChapterRooms
 extends RefCounted
-## Salas de um capítulo: que tela pertence a que sala, a sala atual, as já
+## Salas de um capítulo: que casa pertence a que sala, a sala atual, as já
 ## visitadas, as já limpas e os atores de cada uma.
 ##
-## O mapa é dividido em telas de 20 por 10 casas. Uma sala é uma tela, ou
-## várias telas juntas (ROOMS nos dados do capítulo). Uma sala é um Rect2i em
-## unidades de tela.
+## Uma sala é um Rect2i em casas, com as paredes dela. As que estão em ROOMS, nos
+## dados do capítulo, têm o tamanho e o lugar que quiserem, de uma tela de 20 por
+## 10 casas para cima (2026-12-24). O resto do mapa se divide em salas de uma tela.
 ##
 ## Os atores só agem na sala em que o personagem está. Numa sala limpa, em
 ## que todos os inimigos foram derrotados, eles não voltam mais (pedido de
@@ -24,59 +24,43 @@ var cleared := {}
 ## Atores de cada sala: inimigos, chefes e blocos pesados.
 var actors := {}
 
-## Sala maior de cada tela que faz parte de uma.
-var _rects := {}
+## Sala de cada casa das que estão nos dados.
+var _room_of: Dictionary[Vector2i, Rect2i] = {}
 
 
 func _init(rooms: Array) -> void:
-	for rect: Rect2i in rooms:
-		for screen: Vector2i in ChapterMap.cells_in(rect):
-			_rects[screen] = rect
+	for room: Rect2i in rooms:
+		for cell: Vector2i in ChapterMap.cells_in(room):
+			_room_of[cell] = room
 
 
-## Quantas telas um mapa tem de cada lado.
-static func screens_of(map: ChapterMap) -> Vector2i:
-	return Vector2i((Vector2(map.width, map.height) / Vector2(ROOM_TILES)).ceil())
-
-
-## Tela de uma casa do mapa.
-static func screen_of(cell: Vector2i) -> Vector2i:
-	return Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
-
-
-## As telas de um grupo de casas, também em casas.
-static func screens_in(area: Rect2i) -> Array[Rect2i]:
+## Uma sala repartida em pedaços iguais, do tamanho de uma tela ou pouco mais, para
+## quem enfeita. A menor que duas telas fica inteira.
+static func screens_in(room: Rect2i) -> Array[Rect2i]:
 	var screens: Array[Rect2i] = []
-	for y: int in range(area.position.y, area.end.y, ROOM_TILES.y):
-		for x: int in range(area.position.x, area.end.x, ROOM_TILES.x):
-			screens.append(Rect2i(Vector2i(x, y), ROOM_TILES))
+	var count := (room.size / ROOM_TILES).max(Vector2i.ONE)
+	for at: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, count)):
+		var from := room.size * at / count
+		screens.append(Rect2i(room.position + from, room.size * (at + Vector2i.ONE) / count - from))
 	return screens
 
 
-## As casas de uma sala.
-static func cells_of(room: Rect2i) -> Rect2i:
-	return Rect2i(room.position * ROOM_TILES, room.size * ROOM_TILES)
-
-
-## Sala de uma tela: a sala maior que a contém, ou a própria tela.
-func room_at(screen: Vector2i) -> Rect2i:
-	return _rects.get(screen, Rect2i(screen, Vector2i.ONE))
-
-
-## Todas as salas de um mapa, cada uma uma vez.
+## Todas as salas de um mapa, cada uma uma vez, na ordem de leitura do canto delas.
 func all_of(map: ChapterMap) -> Array[Rect2i]:
-	var found: Array[Rect2i] = []
-	for screen: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, screens_of(map))):
-		var room := room_at(screen)
-		# Uma sala de várias telas conta na primeira delas.
-		if room.position == screen:
-			found.append(room)
-	return found
+	var found := {}
+	for cell: Vector2i in map.cells:
+		found[of_cell(cell)] = true
+	var rooms: Array[Rect2i] = []
+	rooms.assign(found.keys())
+	return rooms
 
 
 ## Sala de uma casa do mapa.
 func of_cell(cell: Vector2i) -> Rect2i:
-	return room_at(screen_of(cell))
+	if _room_of.has(cell):
+		return _room_of[cell]
+	var screen := Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
+	return Rect2i(screen * ROOM_TILES, ROOM_TILES)
 
 
 ## Sala de um ponto do mundo, em pixels.
@@ -86,7 +70,7 @@ func of_point(point: Vector2) -> Rect2i:
 
 ## Área da sala em pixels, com as paredes em volta.
 func pixels(room: Rect2i) -> Rect2:
-	return ChapterMap.pixels_of(cells_of(room))
+	return ChapterMap.pixels_of(room)
 
 
 ## Área da sala sem as paredes em volta, em pixels.

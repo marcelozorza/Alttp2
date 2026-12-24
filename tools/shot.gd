@@ -151,7 +151,7 @@ func _visit(chapter: Chapter, amount: int) -> void:
 	var rooms := chapter.rooms.all_of(chapter.map)
 	rooms.reverse()
 	for room: Rect2i in rooms:
-		var middle := ChapterRooms.cells_of(room).get_center()
+		var middle := room.get_center()
 		if chapter.rooms.visited.size() < amount and chapter.map.tile(middle) != " ":
 			chapter.rooms.visited[room] = true
 

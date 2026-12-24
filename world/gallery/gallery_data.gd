@@ -69,9 +69,9 @@ const STARTING_TOOLS := [
 ## Tema de cada sala de uma tela, pela posição da sala.
 const ROOM_THEMES := {
 	Vector2i(0, 0): "stone",
-	Vector2i(1, 0): "castle",
-	Vector2i(0, 1): "ice",
-	Vector2i(1, 1): "moss",
+	Vector2i(20, 0): "castle",
+	Vector2i(0, 10): "ice",
+	Vector2i(20, 10): "moss",
 }
 
 ## Texto da placa de mensagem ("?" no mapa), pela casa dela.

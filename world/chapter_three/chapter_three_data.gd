@@ -79,11 +79,11 @@ const MAP := [
 	"                    ############################################################",
 ]
 
-## Telas que formam uma sala maior, em unidades de tela.
+## Salas maiores que uma tela, em casas.
 const ROOMS := [
-	Rect2i(2, 0, 2, 1),
-	Rect2i(2, 1, 2, 2),
-	Rect2i(2, 3, 2, 1),
+	Rect2i(40, 0, 40, 10),
+	Rect2i(40, 10, 40, 20),
+	Rect2i(40, 30, 40, 10),
 ]
 
 ## Ferramentas com que o personagem chega.
@@ -143,7 +143,7 @@ const ITEMS := {
 ## portas vermelhas fecham quando o personagem entra, e a espada forte só
 ## sai depois da última leva.
 const WAVES := {
-	Vector2i(1, 0): ["us", "muu"],
+	Vector2i(20, 0): ["us", "muu"],
 }
 
 ## Alvo da lógica, para tools/check_chapter.py: o colosso e o que ele exige.

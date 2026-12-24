@@ -16,6 +16,7 @@
 #   propósito altera um valor, confira a diferença e grave o arquivo de novo.
 # - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
+# - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos

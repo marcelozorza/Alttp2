@@ -46,7 +46,7 @@ const STARTING_TOOLS := [Item.Id.BOMB, Item.Id.FIRE]
 
 ## Levas de inimigos da arena, pela tela: um inimigo por letra.
 const WAVES := {
-	Vector2i(3, 0): ["mm", ")m"],
+	Vector2i(60, 0): ["mm", ")m"],
 }
 
 ## Alvo da lógica, para tools/check_chapter.py.

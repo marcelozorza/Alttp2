@@ -25,12 +25,15 @@ var pieces: Array[Array] = []
 var cells := {}
 
 var _map: ChapterMap
+## Metade da tela que está recebendo as vias, em casas.
+var _half := ChapterRooms.ROOM_TILES / 2
 
 
 ## has_table diz se uma casa fica embaixo de uma plataforma giratória.
 func _init(map: ChapterMap, area: Rect2i, has_table: Callable) -> void:
 	_map = map
 	for screen: Rect2i in ChapterRooms.screens_in(area):
+		_half = screen.size / 2
 		_lay_screen(screen.get_center(), has_table.call(screen.get_center()))
 
 
@@ -39,7 +42,7 @@ func _lay_screen(middle: Vector2i, has_table: bool) -> void:
 	# Até que distância do meio cada via chega, em casas. Zero é o meio.
 	var ends := {}
 	for way: Vector2i in WAYS:
-		var from := _half(way)
+		var from := _reach(way)
 		var to := from
 		while to > 0 and _carries(_spot(middle, way, to - 1)):
 			to -= 1
@@ -74,9 +77,8 @@ static func _passes(way: Vector2i, whole: Array[Vector2i]) -> bool:
 
 
 ## Do meio da tela à borda dela, em casas.
-static func _half(way: Vector2i) -> int:
-	var half := ChapterRooms.ROOM_TILES / 2
-	return half.x if way.x != 0 else half.y
+func _reach(way: Vector2i) -> int:
+	return _half.x if way.x != 0 else _half.y
 
 
 ## O canto da peça que fica a away casas do meio, em casas do mapa. A via tem uma
@@ -109,7 +111,7 @@ static func _corner_of(middle: Vector2i, turn: Vector2i) -> Rect2i:
 ## As retas da borda da tela até to casas do meio. Com end, a última peça é essa
 ## ponta da folha.
 func _lay(middle: Vector2i, way: Vector2i, to: int, end := -1) -> void:
-	for away: int in range(to, _half(way)):
+	for away: int in range(to, _reach(way)):
 		var spot := _spot(middle, way, away)
 		var cell := Vector2i(spot.floor())
 		var from := Vector2i(CellLot.chance(cell, 11) % STRAIGHTS, 0 if way.x == 0 else 1)

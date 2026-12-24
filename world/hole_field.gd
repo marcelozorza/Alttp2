@@ -25,6 +25,10 @@ extends Node2D
 ## de fusão (Fusion.is_gliding) passa por cima. Para o resto, inclusive bombas,
 ## inimigos e chefes, é um buraco comum.
 ##
+## O buraco que leva ao andar de baixo ("▽", 2026-12-24) derruba como o comum, mas
+## sem dano: o Giorgino cai na casa que fica embaixo dele, no outro andar (DROPS, nos
+## dados do capítulo).
+##
 ## Um só nó por capítulo, criado só quando o mapa tem buraco ou abismo.
 
 ## Grupo do nó, para o voo planado (items/fusion.gd) achar os buracos.
@@ -34,6 +38,8 @@ const GROUP := &"hole_fields"
 var cells := {}
 ## Só as casas de abismo.
 var abyss_cells := {}
+## A casa do andar de baixo, por casa de buraco que leva a ele.
+var landings: Dictionary[Vector2i, Vector2i] = {}
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
@@ -43,13 +49,15 @@ var _last_firm := Vector2.INF
 
 
 ## Cria o nó dos buracos do mapa, com as paredes que seguram os chefes, ou
-## nada se o mapa não tem buraco.
-static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
+## nada se o mapa não tem buraco. drops é o DROPS dos dados.
+static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
 	var field := HoleField.new()
+	for cell: Vector2i in map.find_all(MapLegend.DROP):
+		field.landings[cell] = cell + drops.get(rooms.of_cell(cell).position, Vector2i.ZERO)
 	for cell: Vector2i in map.find_all(MapLegend.ABYSS):
 		field.abyss_cells[cell] = true
 	field.cells = field.abyss_cells.duplicate()
-	for cell: Vector2i in map.find_all(MapLegend.HOLE):
+	for cell: Vector2i in map.find_all(MapLegend.HOLE) + map.find_all(MapLegend.DROP):
 		field.cells[cell] = true
 	if field.cells.is_empty():
 		field.free()
@@ -99,6 +107,9 @@ func _check_player() -> void:
 	if player.is_floating() and not abyss_cells.has(cell):
 		return
 	if abyss_cells.has(cell) and Fusion.is_gliding(player):
+		return
+	if landings.has(cell):
+		player.fall_into_hole(ChapterMap.center_of(landings[cell]), true)
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)

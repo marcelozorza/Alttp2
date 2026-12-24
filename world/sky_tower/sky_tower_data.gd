@@ -95,7 +95,7 @@ const MAP := [
 # gdlint: enable=max-line-length
 
 ## A sala do chefe tem duas telas de largura.
-const ROOMS := [Rect2i(2, 0, 2, 1)]
+const ROOMS := [Rect2i(40, 0, 40, 10)]
 
 ## Ferramentas com que o personagem chega: as três primeiras, as melhorias e
 ## os itens das dungeons 4 e 5.
@@ -135,7 +135,7 @@ const BLOCKS := {
 ## Levas da arena do anel (1,4), em volta do poço: um inimigo por marcador. O
 ## sopro da ventarola joga os minions no buraco, e os morcegos voam por cima.
 const WAVES := {
-	Vector2i(1, 4): ["mmmm", "yuyu"],
+	Vector2i(20, 40): ["mmmm", "yuyu"],
 }
 
 ## Item de cada baú. São 3 chaves para 3 portas trancadas, as orelhas de voo

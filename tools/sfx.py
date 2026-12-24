@@ -562,6 +562,13 @@ def ice_melt():
     return finish(mix(sizzle, drips))
 
 
+@recipe
+def stairs():
+    """Três passos na pedra, cada um mais fundo, da escada entre andares."""
+    steps = [mix(burst(0.07, 900.0 - 200.0 * i, 0.018), 0.8 * thud(150.0 - 20.0 * i, 80.0, 0.07, 0.02)) for i in range(3)]
+    return finish(mix(*(at((1.0 - 0.2 * i) * step, 0.11 * i) for i, step in enumerate(steps))), 0.8)
+
+
 # Inimigos -----------------------------------------------------------------------
 
 

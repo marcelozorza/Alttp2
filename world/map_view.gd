@@ -28,8 +28,8 @@ const LOOK_TICKS := 4
 const DROP_REACH := 6.0
 
 var map: ChapterMap
-## Tema da dungeon e, em room_themes, o das telas que fogem dele, por posição
-## da tela em telas de 20 por 10.
+## Tema da dungeon e, em room_themes, o das salas que fogem dele, pela primeira
+## casa da sala.
 var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
@@ -186,7 +186,7 @@ func build() -> void:
 	_shape = WallShape.new(map, rooms)
 	_painter = RoomPainter.new(map, _shape)
 	for room: Rect2i in rooms.all_of(map):
-		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
+		_build_room(room, theme_at(room))
 
 
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
@@ -253,14 +253,14 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	_add_daylight(room)
 
 
-## Tema de uma tela, na posição dela em telas.
-func theme_at(screen: Vector2i) -> DungeonTheme:
-	return room_themes.get(screen, theme)
+## Tema de uma sala.
+func theme_at(room: Rect2i) -> DungeonTheme:
+	return room_themes.get(room.position, theme)
 
 
 ## Tema de uma casa, para os bloqueios feitos da parede da sala.
 func theme_of(cell: Vector2i) -> DungeonTheme:
-	return theme_at(ChapterRooms.screen_of(cell))
+	return theme_at(rooms.of_cell(cell))
 
 
 ## De que é o chão num ponto, para as pegadas.

@@ -455,18 +455,11 @@ func _shortcut(chapter: Chapter) -> void:
 
 ## Casa de chão da sala mais perto da casa dada.
 func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
-	var origin := room.position * ChapterRooms.ROOM_TILES
-	var end := room.end * ChapterRooms.ROOM_TILES
 	for radius: int in 30:
 		for dy: int in range(-radius, radius + 1):
 			for dx: int in range(-radius, radius + 1):
 				var cell := near + Vector2i(dx, dy)
-				var inside := (
-					cell.x > origin.x
-					and cell.y > origin.y
-					and cell.x < end.x - 1
-					and cell.y < end.y - 1
-				)
+				var inside := room.grow(-1).has_point(cell)
 				if inside and absi(dy) >= 2 and map.tile(cell) in [".", ":", "^"]:
 					return cell
 	return near + Vector2i.DOWN * 3
@@ -475,7 +468,7 @@ func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
 ## Numa sala de uma tela só, o chefe descansa até a hora da luta e se levanta antes dela.
 ## Nas de duas telas, ele acorda fora da vista, de pé.
 func _check_waking(chapter: Chapter, boss: Boss) -> void:
-	var in_view := chapter.rooms.of_point(boss.global_position).size == Vector2i.ONE
+	var in_view := chapter.rooms.of_point(boss.global_position).size == ChapterRooms.ROOM_TILES
 	boss.set_active(true)
 	await _frames(2)
 	_check("chefe %s descansa antes da luta" % boss.name, _is_resting(boss) == in_view)

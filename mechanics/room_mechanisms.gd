@@ -51,8 +51,8 @@ var _locked := Rect2i()
 func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 	_rooms = rooms
 	_spawn = spawn
-	for screen: Vector2i in waves:
-		_waves[rooms.room_at(screen)] = waves[screen]
+	for corner: Vector2i in waves:
+		_waves[rooms.of_cell(corner)] = waves[corner]
 
 
 func add_door(door: MechDoor, room: Rect2i) -> void:

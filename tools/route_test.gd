@@ -17,11 +17,12 @@ extends PilotTest
 ## a sala do chefe, só pelos botões, como o jogador faria. O caminho entre dois
 ## pontos sai de uma busca sobre as casas do mapa, com o estado do jogo naquele
 ## instante (o que é sólido vem da própria física): andar, descer e subir
-## degrau com a mola, voar sobre o buraco no ritmo das orelhas, o voo planado
-## sobre o abismo, o puxão da guia até uma estaca e abrir cada bloqueio com a
-## ferramenta dele (bomba, bomba forte, chama, chama forte, ventarola, bazuca,
-## lança-chamas, chave e chave grande). Os mecanismos de sala (olho, cristal,
-## tocha, cata-vento, placa, bloco) são passos escritos na rota.
+## degrau com a mola, a escada e a queda entre andares, voar sobre o buraco no
+## ritmo das orelhas, o voo planado sobre o abismo, o puxão da guia até uma
+## estaca e abrir cada bloqueio com a ferramenta dele (bomba, bomba forte,
+## chama, chama forte, ventarola, bazuca, lança-chamas, chave e chave grande).
+## Os mecanismos de sala (olho, cristal, tocha, cata-vento, placa, bloco) são
+## passos escritos na rota.
 ##
 ## Cada trecho da rota imprime uma linha. Quando o Giorgino não chega, o
 ## trecho sai como "TRAVA" com o lugar e o motivo, o piloto o põe no destino e
@@ -37,9 +38,9 @@ extends PilotTest
 ## projeto.
 
 ## Classes de casa para a busca.
-enum Cell { SOLID, FLOOR, HOLE, ABYSS, OBSTACLE, LEDGE }
+enum Cell { SOLID, FLOOR, HOLE, DROP, ABYSS, OBSTACLE, LEDGE }
 ## Passos de um caminho.
-enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN }
+enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN, STAIRS, FALL }
 
 const CHAPTERS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -64,6 +65,8 @@ const FLAP_TICKS := 30
 var _map: ChapterMap
 var _grid := {}
 var _windy := {}
+## Onde leva cada escada entre andares, pela casa ao pé dela.
+var _stairs := {}
 ## Motivo da última trava, para o relato.
 var _why := ""
 var _label := ""
@@ -100,6 +103,7 @@ func _play(number: int) -> void:
 	_chapter.bone_drop_chance = 0
 	_chapter.bone_drop_sure_health = -1
 	_map = _chapter.map
+	_find_stairs()
 	_player.invulnerable = true
 	# Sem corrida: o piloto solta e aperta direções a toda hora.
 	_player.sprint.double_tap_window = 0.0
@@ -278,13 +282,10 @@ func _sweep() -> void:
 	print("  varredura: %d casas sem volta à entrada" % stuck.size())
 	var by_room := {}
 	for cell: Vector2i in stuck:
-		var screen := cell / ChapterRooms.ROOM_TILES
-		if not by_room.has(screen):
-			by_room[screen] = []
-		(by_room[screen] as Array).append(cell)
-	for screen: Vector2i in by_room:
-		var cells: Array = by_room[screen]
-		print("    sala %s: %d casas, como %s" % [screen, cells.size(), cells[0]])
+		by_room.get_or_add(_chapter.rooms.of_cell(cell), []).append(cell)
+	for room: Rect2i in by_room:
+		var cells: Array = by_room[room]
+		print("    sala %s: %d casas, como %s" % [room, cells.size(), cells[0]])
 
 
 ## Chega à sala do chefe e confere que ele está lá.
@@ -365,11 +366,12 @@ func _hold_toward(dir: Vector2i, ticks: int) -> void:
 	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _here()], true)
 
 
-## Confere se as portas de mecanismo de um tipo estão abertas na sala.
-func _expect_open(screen: Vector2i, kind: ChapterMap.Block) -> void:
+## Confere se as portas de mecanismo de um tipo estão abertas na sala da casa.
+func _expect_open(cell: Vector2i, kind: ChapterMap.Block) -> void:
+	var room := _chapter.rooms.of_cell(cell)
 	_leg(
-		"portas %s abertas em %s" % [ChapterMap.Block.keys()[kind], screen],
-		_all_open(screen, kind),
+		"portas %s abertas em %s" % [ChapterMap.Block.keys()[kind], room.position],
+		_doors_are(room, kind),
 		"nenhuma porta, ou alguma fechada"
 	)
 
@@ -471,6 +473,16 @@ func _scan() -> void:
 	_scan_wind()
 
 
+func _find_stairs() -> void:
+	_stairs.clear()
+	for character: String in MapLegend.STAIRWELLS:
+		var ends := _map.slot_groups(character)
+		for end: int in ends.size():
+			var there := ends[1 - end].position + Vector2i.DOWN
+			for cell: Vector2i in ChapterMap.cells_in(ends[end]):
+				_stairs[cell + Vector2i.DOWN] = there + cell - ends[end].position
+
+
 ## Casas no vento de um ventilador de sala, que o piloto evita.
 func _scan_wind() -> void:
 	_windy.clear()
@@ -493,6 +505,8 @@ func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 		kind = Cell.SOLID
 	elif character == MapLegend.HOLE:
 		kind = Cell.HOLE
+	elif character == MapLegend.DROP:
+		kind = Cell.DROP
 	elif character == MapLegend.ABYSS:
 		kind = Cell.ABYSS
 	elif ChapterMap.is_slot(character):
@@ -537,10 +551,12 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 		var kind: int = _grid.get(next, Cell.SOLID)
 		if kind == Cell.FLOOR:
 			result.append([next, 3 if flying else 1, Move.FLY if flying else Move.WALK, dir])
-		elif kind == Cell.HOLE and ears:
+		elif kind in [Cell.HOLE, Cell.DROP] and ears:
 			result.append([next, 3, Move.FLY, dir])
-		elif flying:
+		if flying:
 			continue
+		if kind == Cell.DROP:
+			result.append([_landing_under(next), 4, Move.FALL, dir])
 		elif kind == Cell.OBSTACLE:
 			result.append([next, 12, Move.OPEN, dir])
 		elif kind == Cell.LEDGE and dir.x == 0:
@@ -555,6 +571,8 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 				result.append([far, 4, Move.LEDGE_UP, dir])
 	if flying:
 		return result
+	if _stairs.has(cell):
+		result.append([_stairs[cell], 4, Move.STAIRS, Vector2i.UP])
 	if _player.has_tool(Item.Id.LEASH):
 		for dir: Vector2i in DIRS:
 			var landing := _leash_landing(cell, dir)
@@ -570,6 +588,11 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 			if landing != ChapterMap.NO_CELL:
 				result.append([landing, 8, Move.GLIDE, dir])
 	return result
+
+
+## Casa em que se cai por um buraco que leva ao andar de baixo.
+func _landing_under(cell: Vector2i) -> Vector2i:
+	return cell + _chapter.data.drops.get(_chapter.rooms.of_cell(cell).position, Vector2i.ZERO)
 
 
 ## Casa em que o puxão da guia deixa o Giorgino, ou NO_CELL. Só vale quando
@@ -633,7 +656,8 @@ func _plan(targets: Array[Vector2i]) -> Array:
 			var flying: bool = key[1]
 			for move: Array in _moves(cell, flying):
 				var next: Vector2i = move[0]
-				var next_flying: bool = move[2] == Move.FLY and _grid[next] == Cell.HOLE
+				var above_pit: bool = _grid[next] in [Cell.HOLE, Cell.DROP]
+				var next_flying: bool = move[2] == Move.FLY and above_pit
 				var next_key := [next, next_flying]
 				var total: int = index + move[1] + (12 if _windy.has(next) else 0)
 				if total < cost.get(next_key, 1 << 30):
@@ -701,6 +725,8 @@ func _follow(path: Array) -> bool:
 				ok = await _glide(cell, dir)
 			Move.LEASH:
 				ok = await _leash(cell, dir)
+			Move.STAIRS, Move.FALL:
+				ok = await _change_floor(cell, dir)
 		if not ok:
 			return false
 		i += 1
@@ -805,9 +831,10 @@ func _steer_both(offset: Vector2) -> void:
 
 ## Bate as orelhas quando o caminho, daqui a pouco, passa por buraco.
 func _flap(path: Array, index: int) -> void:
-	var near_hole := _map.tile(_here()) == MapLegend.HOLE
+	const FLOWN := MapLegend.HOLE + MapLegend.DROP
+	var near_hole := FLOWN.contains(_map.tile(_here()))
 	for k: int in range(index, mini(index + 2, path.size())):
-		if _map.tile(path[k][0]) == MapLegend.HOLE:
+		if path[k][1] != Move.FALL and FLOWN.contains(_map.tile(path[k][0])):
 			near_hole = true
 	var ears: Ears = _player.belt.ears
 	var flying := ears != null and ears.flying
@@ -892,6 +919,26 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 		_why = (
 			"o bloqueio %s (%s) em %s não abriu" % [character, ChapterMap.Block.keys()[block], cell]
 		)
+		return false
+	return true
+
+
+## Entra na escada ou no buraco que leva a outro andar e espera chegar lá.
+func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
+	_release_all()
+	var room := _chapter.rooms.of_cell(cell)
+	var action := _action_for(dir)
+	Input.action_press(action)
+	for _i: int in 90:
+		await _frames(1)
+		if _falling() or get_tree().paused:
+			Input.action_release(action)
+		if _chapter.rooms.current == room and not get_tree().paused:
+			break
+	Input.action_release(action)
+	await _frames(40)
+	if _here() != cell:
+		_why = "a passagem para %s deixou o Giorgino em %s" % [cell, _here()]
 		return false
 	return true
 

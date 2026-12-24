@@ -297,7 +297,8 @@ func _takes_litter(cell: Vector2i) -> bool:
 	if not _map.is_plain(cell) or _taken.has(cell):
 		return false
 	var place := Vector2i(
-		posmod(cell.x, ChapterRooms.ROOM_TILES.x), posmod(cell.y, ChapterRooms.ROOM_TILES.y)
+		posmod(cell.x - _area.position.x, ChapterRooms.ROOM_TILES.x),
+		posmod(cell.y - _area.position.y, ChapterRooms.ROOM_TILES.y)
 	)
 	if place.x >= PATH_COLUMNS.x and place.x <= PATH_COLUMNS.y:
 		return false

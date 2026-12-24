@@ -18,6 +18,15 @@ const HOLE := ","
 ## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
 ## seguram. Só o voo planado da coleira de fusão passa por cima.
 const ABYSS := "`"
+## Buraco que leva ao andar de baixo, sem dano (world/hole_field.gd), de
+## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
+const DROP := "▽"
+## Escadaria (obstacles/stairway.gd), de 2026-12-24: degraus na face de um chão
+## alto, que se sobem andando.
+const STAIRWAY := "≡"
+## Escadas entre andares (world/chapter/stairwells.gd), de 2026-12-24: cada
+## algarismo aparece em dois lugares do mapa, as duas pontas de uma escada.
+const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).

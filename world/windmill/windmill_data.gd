@@ -131,7 +131,7 @@ const BLOCKS := {
 ## Levas da arena da ventania (4,2), no chão de gelo: um inimigo por marcador.
 ## Os inimigos são leves, e o sopro da ventarola os empurra pelo gelo.
 const WAVES := {
-	Vector2i(4, 2): ["mumu", "iuiu"],
+	Vector2i(80, 20): ["mumu", "iuiu"],
 }
 
 ## Item de cada baú. A ventarola no meio, três chaves para duas portas, a

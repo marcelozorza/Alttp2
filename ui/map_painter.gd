@@ -170,11 +170,10 @@ static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
 
 func _paint_rooms() -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_map):
-		var cells := ChapterRooms.cells_of(room)
 		if _chapter.rooms.visited.has(room):
-			_paint_room(cells)
-		elif _exists(cells):
-			_sketch_room(Rect2i(cells.position * _side, cells.size * _side))
+			_paint_room(room)
+		elif _exists(room):
+			_sketch_room(Rect2i(room.position * _side, room.size * _side))
 	for character: String in MapLegend.BOSSES:
 		var cell := _map.find(character)
 		if cell != ChapterMap.NO_CELL:
