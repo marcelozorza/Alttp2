@@ -17,6 +17,8 @@ const HUD_HEIGHT := 40.0
 ## vertical, 4 é o mais perto de 6 que a tela de 10 casas de altura permite sem
 ## perder a zona morta.
 const EDGE_TILES := Vector2i(6, 4)
+## Espaço livre acima e abaixo de quem a câmera procura mostrar inteiro.
+const SUBJECT_GAP := 12.0
 
 
 ## O alto do que se vê do mundo, logo abaixo da barra do HUD.
@@ -38,3 +40,11 @@ static func pushed(camera: Vector2, target: Vector2, area: Rect2) -> Vector2:
 	var before := HALF_SCREEN - edge - Vector2(0.0, HUD_HEIGHT)
 	var after := HALF_SCREEN - edge
 	return centered(camera.clamp(target - after, target + before), area)
+
+
+## Câmera que usa a folga da zona morta para deixar inteiro na tela, na altura,
+## quem ocupa subject. O alvo continua a EDGE_TILES casas da borda.
+static func showing(camera: Vector2, target: Vector2, subject: Rect2, area: Rect2) -> Vector2:
+	var lowest := subject.end.y + SUBJECT_GAP - HALF_SCREEN.y
+	var highest := subject.position.y - SUBJECT_GAP + HALF_SCREEN.y - HUD_HEIGHT
+	return pushed(Vector2(camera.x, clampf(camera.y, lowest, highest)), target, area)

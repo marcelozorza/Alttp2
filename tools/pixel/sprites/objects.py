@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import frozen, fx, plates, sdf, track
+from .. import frozen, fx, plates, sdf, stairs, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -21,13 +21,20 @@ def _gate_clips():
 
 
 def _doorway(theme):
-    """O arco dos portões de um tema. O de lado tem a metade do norte e a do sul."""
+    """O arco dos portões de um tema, em que o de lado tem a metade do norte e a do sul, e o
+    das escadas entre andares."""
     sheet = Sheet(f"doorway_{theme}", doors.CELL, doors.FOOT, loose=True)
     for name, boss, side, tiles in _gate_clips():
         draw = partial(doors.frame, theme, boss, side, tiles)
         halves = [partial(doors.half_of, draw, side, tiles, north) for north in (True, False)]
         sheet.clip(name, [draw] if side == "front" else halves)
+    sheet.clip("stairs_up", [partial(_well, theme, True)])
+    sheet.clip("stairs_down", [partial(_well, theme, False)])
     return sheet
+
+
+def _well(theme, up):
+    return stairs.well(THEMES[theme], doors.frame(theme, False, "front", 2), doors.FOOT, up)
 
 
 def _door_leaves():
