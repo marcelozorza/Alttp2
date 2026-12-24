@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import blocks, frozen, fx, plates, sdf, track
+from .. import frozen, fx, plates, sdf, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -93,7 +93,7 @@ def _flames():
     for name, fat, base, seed in (("big", 0.36, 0.86, 1.0), ("mid", 0.27, 0.86, 2.0), ("small", 0.19, 0.86, 3.0)):
         tall = {"big": 48, "mid": 36, "small": 24}[name]
         draws = [
-            lambda i=i, tall=tall, fat=fat, base=base, seed=seed: blocks.placed(
+            lambda i=i, tall=tall, fat=fat, base=base, seed=seed: fx.placed(
                 fx.flame(36, tall, i / 8, seed=seed, base=base, fat=fat), (36, 48)
             )
             for i in range(8)
@@ -114,7 +114,7 @@ def items():
     chest.clip("closed", [partial(o.chest, 0)])
     chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.9, 1.0)], ticks=3, loop=False)
     chest.clip("empty", [partial(o.chest, 1.0, False)])
-    eye = Sheet("eye_switch", (36, 57), (18, 48))
+    eye = Sheet("eye_switch", (48, 69), (24, 60))
     eye.clip("closed", [partial(o.eye_switch, 0)])
     eye.clip("open", [partial(o.eye_switch, t) for t in (0.4, 0.75, 1.0)], ticks=4, loop=False)
     brazier = Sheet("brazier", (36, 45), (18, 36))

@@ -9,7 +9,7 @@ const SHEET := preload("res://art/eye_switch.res")
 const TWINKLE := preload("res://art/twinkle.res")
 const LIGHT := Color("#7c53bd")
 ## Meio do olho.
-const EYE := Vector2(0.0, -18.0)
+const EYE := Vector2(0.0, -19.0)
 
 var _open_tick := -1000
 

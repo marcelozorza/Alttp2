@@ -5,7 +5,7 @@ tábuas, o ferro e o gelo derretido servem a todos."""
 
 from functools import partial
 
-from .. import blocks, breach, themes, water
+from .. import breach, themes, water
 from ..sheet import Sheet
 
 # Tamanhos em casas, e se a passagem corre de leste a oeste.
@@ -68,20 +68,12 @@ def _rubble(name):
     return sheet.clip("low", draws, ticks=3, loop=False)
 
 
-def _boards():
-    sheet = Sheet("boards", breach.CELL, breach.FOOT, loose=True)
-    for w, h, sideways in SIZES:
-        sheet.clip(_name(w, h, sideways), [partial(breach.boards, w, h, sideways)])
-    return _pieces(sheet, ("board", "planks"), "wood", 1.3, 21)
-
-
-def _iron():
-    sheet = Sheet("iron_wall", breach.CELL, breach.FOOT, loose=True)
-    for w, h, sideways in SIZES:
-        sheet.clip(_name(w, h, sideways), [lambda w=w, h=h: breach.seated(blocks.iron(w, h))])
-        sheet.clip("rest_" + _name(w, h, sideways), [partial(breach.scrap, w, h, sideways)])
-    _pieces(sheet, ("plate",), "iron", 1.15, 31)
-    return _dust(sheet, "iron")
+def _cover(name, draw, shapes, ramp, scale, seed):
+    """O que vai pregado por cima da parede rachada, e os pedaços dele."""
+    sheet = Sheet(name, breach.CELL, breach.FOOT, loose=True)
+    for size in SIZES:
+        sheet.clip(_name(*size), [partial(draw, *size)])
+    return _pieces(sheet, shapes, ramp, scale, seed)
 
 
 def _melt():
@@ -97,4 +89,6 @@ def _melt():
 
 def items():
     broken = [make(name) for make in (_theme, _rubble) for name in themes.THEMES]
-    return [*broken, _boards(), _iron(), _melt()]
+    boards = _cover("boards", breach.boards, ("board", "planks"), "wood", 1.3, 21)
+    plates = _cover("iron_plates", breach.plates, ("plate",), "iron", 1.15, 31)
+    return [*broken, boards, plates, _melt()]

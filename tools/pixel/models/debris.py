@@ -1,15 +1,32 @@
-"""Pedaços de parede: tijolo, pedra, lasca, tábua e chapa de ferro. E as
-tábuas pregadas que seguram a parede mais forte."""
+"""Pedaços de parede: tijolo, pedra, lasca, tábua e chapa de ferro. E o que segura uma
+parede rachada: as tábuas pregadas e, na mais forte, as chapas de ferro."""
 
 import math
 
 import numpy as np
 
+from ..ground import T, fbm
 from ..sdf import Material, Model
 from .doors import GOLD, IRON, up
 from .props import grain
 
 PLANK = grain("wood", shift=0.03, axis=0, strength=0.20)
+BOLT = Material("iron", gloss=1.0, shift=0.18)
+# A face de uma parede de lado, vista de cima: o pé fica na borda da casa, e ela se inclina
+# um pouco para dentro. As colunas dizem para onde vão o comprimento, a altura e a frente.
+TILT = math.radians(13)
+WEST_FACE = np.array([[0, math.cos(TILT), -math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [1, 0, 0]])
+EAST_FACE = np.array([[0, -math.cos(TILT), math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [-1, 0, 0]])
+# As chapas por comprimento em casas, de frente e de lado: o meio, ao longo da face e a
+# partir do chão, metade de cada lado, a inclinação e o tom. A última fica por cima.
+PLATES = {
+    2: ((-25, 19.5, 22, 14.0, -5, 0.0), (26, 17.5, 21, 14.5, 4, -0.05), (1, 18.0, 19, 15.0, 2, 0.05)),
+    1: ((0, 26.0, 21, 8.5, -7, -0.04), (0, 11.5, 21.5, 9.5, 4, 0.04)),
+}
+SIDE_PLATES = {
+    2: ((-27, 10.5, 19, 8.0, -5, 0.0), (28, 10.5, 18, 8.0, 5, -0.05), (0, 11.0, 17, 8.8, 3, 0.05)),
+    1: ((-8, 11.0, 14, 7.8, -7, -0.04), (9, 10.0, 13, 8.2, 6, 0.04)),
+}
 
 
 def _brick(m, s, material, rng):
@@ -77,3 +94,50 @@ def _nailed(m, material, half, wide, thick):
     for s in (-1, 1):
         for y in (-0.42, 0.42):
             m.ball((s * (half - 4.5), y * wide, thick), 1.25, IRON)
+
+
+def plates(w):
+    """Chapas de ferro rebitadas, uma por cima da outra, na parede vista de frente."""
+    m = Model()
+    _bolted(m, PLATES[w], up(1.0))
+    return m
+
+
+def side_plates(h):
+    """As mesmas chapas nas duas faces da parede vista de lado, de cima."""
+    m = Model()
+    for turn, x in ((WEST_FACE, -T / 2), (EAST_FACE, T / 2)):
+        with m.push((x, 0, 0), turn):
+            _bolted(m, SIDE_PLATES[h], 1.0)
+    return m
+
+
+def _bolted(m, spots, tall):
+    for i, (x, y, long, high, turn, tone) in enumerate(spots):
+        with m.push((x, y * tall, 1.6 + 1.9 * i), (0, 0, turn)):
+            top = i == len(spots) - 1
+            m.box((0, 0, 0), (long, high * tall, 1.6), _worn_iron(41 + i * 7, tone, 13.0 * top), round=1.0)
+            for along in (-1, 0, 1) if long > 18 else (-1, 1):
+                for side in (-1, 1):
+                    at = along * (long - 3.4), side * (high - 3.0) * tall, 1.5
+                    m.ball(at, (1.9, 1.9 * tall, 1.4), BOLT)
+
+
+def _worn_iron(seed, tone, blast):
+    """Ferro com manchas e ferrugem. blast é o raio da marca de uma explosão que só
+    amassou a chapa: ela diz que ali é preciso uma mais forte."""
+
+    def paint(local, _model, _part):
+        x, y = local[:, 0], local[:, 1]
+        at = tuple(np.floor(v + 480).astype(int) % 96 for v in (y, x))
+        rust = fbm((96, 96), (7, 12), seed + 5, 2)[at] > 0.70
+        value = (fbm((96, 96), 12, seed, 3)[at] - 0.5) * 0.18 - 0.20 * rust
+        if blast:
+            far = np.hypot(x, y) / blast * (0.65 + 0.7 * fbm((96, 96), 8, 47, 2)[at])
+            # O amassado: sombra do lado da luz e brilho do outro.
+            slope = (0.55 * x - 0.8 * y) / blast * 0.7
+            value += np.where(far < 0.6, slope * np.sqrt(np.clip(1 - far / 0.6, 0, 1)), 0) - 0.36 * np.exp(-(far**2) * 1.5)
+            rust &= far > 1.1
+        return {"orange": rust}, value.astype(np.float32)
+
+    return Material("iron", gloss=0.30, shift=0.02 + tone, paint=paint)
