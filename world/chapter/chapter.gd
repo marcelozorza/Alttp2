@@ -408,9 +408,11 @@ func _on_player_fell_through() -> void:
 	_stairwells.pass_through(_player, _change_floor)
 
 
-## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa.
+## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa. O osso que voava
+## no andar de antes já chega na mão, porque de lá ele não teria caminho de volta.
 func _change_floor() -> void:
 	_enter_room(rooms.of_point(_player.global_position))
+	get_tree().call_group(&"boomerangs", &"return_to_hand")
 	get_tree().call_group(StillArt.GROUP, &"queue_free")
 	_camera.reset_smoothing()
 

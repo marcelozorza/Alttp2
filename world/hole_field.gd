@@ -109,7 +109,9 @@ func _check_player() -> void:
 	if abyss_cells.has(cell) and Fusion.is_gliding(player):
 		return
 	if landings.has(cell):
-		player.fall_into_hole(ChapterMap.center_of(landings[cell]), true)
+		# Quem cai logo depois num buraco comum volta para o andar em que está agora.
+		_last_firm = ChapterMap.center_of(landings[cell])
+		player.fall_into_hole(_last_firm, true)
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)

@@ -6,6 +6,7 @@ extends PlayTest
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
 ## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
+## Confere também quem cai de novo ao pousar e o osso no ar durante a troca de andar.
 
 const BENCH := "res://tools/bench/floors_data.gd"
 const UPSTAIRS := Rect2i(0, 0, 24, 12)
@@ -22,6 +23,8 @@ func _run() -> void:
 	await _check_stairway()
 	await _check_stairwell()
 	await _check_fall()
+	await _check_second_fall()
+	await _check_bone()
 	await _finish_checks("ANDARES")
 
 
@@ -84,3 +87,40 @@ func _check_fall() -> void:
 	_expect("queda: sem perder vida", _player.health == health)
 	_expect("queda: volta a andar", _player.state == Player.State.WALK)
 	_expect("queda: pousa", not _player.is_airborne())
+
+
+## Quem pousa andando para dentro de um buraco comum volta para onde pousou, e não para o
+## andar de cima.
+func _check_second_fall() -> void:
+	await _go(Vector2i(13, 6))
+	Input.action_press(&"move_down")
+	for _i: int in PASSAGE:
+		await _frames(1)
+		if _falling():
+			break
+	_release_all()
+	Input.action_press(&"move_right")
+	var falls := 1
+	for _i: int in 4 * PASSAGE:
+		var was := _falling()
+		await _frames(1)
+		if _falling() and not was:
+			falls += 1
+			_release_all()
+	_expect("queda dupla: cai de novo ao pousar", falls == 2)
+	_expect("queda dupla: volta ao andar de baixo, %s" % _here(), _here() == Vector2i(35, 3))
+
+
+func _check_bone() -> void:
+	await _go(Vector2i(8, 2), Vector2.RIGHT)
+	Boomerang.throw_from(_player)
+	_expect("osso: no ar", _flying())
+	Input.action_press(&"move_up")
+	await _frames(PASSAGE)
+	_release_all()
+	_expect("osso: mudou de andar", _chapter.rooms.current == DOWNSTAIRS)
+	_expect("osso: chega na mão", not _flying())
+
+
+func _flying() -> bool:
+	return get_tree().get_first_node_in_group("boomerangs") != null
