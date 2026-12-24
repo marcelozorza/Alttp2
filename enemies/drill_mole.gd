@@ -5,11 +5,12 @@ extends Boss
 ##
 ## O ciclo: ela se enterra, e um monte de terra corre debaixo do chão atrás
 ## do Giorgino. O monte treme e pisca em amarelo, e ela sai do chão com a
-## broca, ferindo quem estiver em cima (o pulo da mola escapa). Enterra-se de
-## novo e reaparece agarrada a uma parede da sala, acima do fosso de buraco,
-## fora do alcance da espada. De lá derruba pedras do teto sobre o Giorgino,
-## com a sombra no chão de aviso. Se ninguém a tira de lá, ela volta para
-## debaixo do chão e o ciclo recomeça.
+## broca, ferindo quem estiver em cima (o pulo da mola escapa). O tranco solta
+## uma pedra do teto sobre quem fugiu. Enterra-se de novo e reaparece agarrada
+## a uma parede da sala, acima do fosso de buraco, fora do alcance da espada. De
+## lá derruba mais pedras, com a sombra no chão de aviso. Ferida, ela solta duas
+## por vez: uma onde o Giorgino está e outra para onde ele vai. Se ninguém a tira
+## de lá, ela volta para debaixo do chão e o ciclo recomeça.
 ##
 ## A guia presa no capacete a arranca da parede: ela voa até o meio da sala e
 ## fica tonta, de olhos em xis, e só aí a espada fere. Cada vez que fica
@@ -35,12 +36,17 @@ const CHEST_HEIGHT := 26.0
 ## Ticks da pedra caindo do teto, com a sombra crescendo.
 const ROCK_TICKS := 48
 const ROCK_RADIUS := 16.0
+## Quanto do caminho do Giorgino, enquanto a pedra cai, a segunda pedra adianta.
+const ROCK_LEAD := 0.6
 ## Raio em que a saída da broca fere.
 const ERUPT_RADIUS := 34.0
 ## Vezes que ela sai do chão atrás do Giorgino antes de subir na parede.
 const ERUPTIONS_PER_CYCLE := 2
 ## Quanto o monte anda entre um pedaço e outro da terra que ele revira.
 const FURROW_STEP := 9.0
+## Distância, em pixels, do monte até a beira do chão: ela alcança quem está encostado na
+## parede ou no fosso, e entre a base dela e a parede ainda cabe o Giorgino.
+const EDGE_ROOM := 17.0
 ## Ticks da descida que já passaram quando ela afunda do buraco em que está, e
 ## não de pé no chão.
 const SUNK_TICKS := 9
@@ -82,6 +88,8 @@ var _yank_to := Vector2.ZERO
 var _last_rock_tick := 0
 var _spot_index := 0
 var _hook: Stake
+## O chão da sala, sem o fosso, em pixels: por onde o monte corre.
+var _floor := Rect2()
 var _furrow_spot := Vector2.INF
 var _furrows := 0
 ## De onde ela se enterrou: do buraco, da parede ou de pé no chão.
@@ -101,6 +109,7 @@ func reset() -> void:
 	if _defeated:
 		return
 	FallingHazard.clear(get_tree())
+	_floor = _firm_ground()
 	_eruptions = 0
 	_spot_index = 0
 	_set_phase(Phase.DORMANT)
@@ -183,13 +192,17 @@ func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0, ve
 	Debris.spout(self, global_position, counts, puffs, force, height, veil)
 
 
-## Debaixo do chão, o monte corre atrás do Giorgino. Depois de algumas saídas
-## com a broca, vai para uma parede.
+## Debaixo do chão, o monte corre atrás do Giorgino. Da segunda vez, corre para onde ele
+## vai estar no fim do aviso, e quem foge sempre em frente dá com a broca. Depois de
+## algumas saídas, vai para uma parede.
 func _tunnel(elapsed: int) -> void:
 	if _eruptions >= ERUPTIONS_PER_CYCLE:
 		_go_to_wall()
 		return
-	var target := global_position + _to_player()
+	var player := Player.find(get_tree())
+	var target := player.global_position if player else global_position
+	if player and _eruptions > 0:
+		target += player.velocity * warn_time
 	var step := tunnel_speed * SPEED_SCALE / Engine.physics_ticks_per_second
 	global_position = _clamp_floor(global_position.move_toward(target, step))
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
@@ -209,9 +222,10 @@ func _turn_soil() -> void:
 
 
 ## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
-## por trás: esta é a hora de acertá-la, e ela precisa estar à vista.
+## por trás, para ela ficar à vista.
 func _erupt() -> void:
 	_eruptions += 1
+	_drop_rocks()
 	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2, 0.0, false)
 	Sfx.play(&"boss_slam")
 	_set_phase(Phase.ERUPT)
@@ -247,7 +261,7 @@ func _cling(elapsed: int) -> void:
 		return
 	if Clock.tick - _last_rock_tick >= GameMath.ticks(rock_interval):
 		_last_rock_tick = Clock.tick
-		_drop_rock()
+		_drop_rocks()
 	if elapsed >= GameMath.ticks(cling_time):
 		_dig()
 
@@ -292,12 +306,19 @@ func _advance_yank(elapsed: int) -> void:
 		_set_phase(Phase.DIZZY)
 
 
-## Uma pedra cai do teto onde o Giorgino está agora.
-func _drop_rock() -> void:
+## Uma pedra cai do teto onde o Giorgino está agora. Com ela já ferida, mais uma cai à
+## frente dele, se ele estiver andando.
+func _drop_rocks() -> void:
 	var player := Player.find(get_tree())
-	if player:
-		var at := player.global_position
-		FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
+	if not player:
+		return
+	var spots: Array[Vector2] = [player.global_position]
+	var fall := float(ROCK_TICKS) / Engine.physics_ticks_per_second
+	var ahead := _clamp_floor(spots[0] + player.velocity * fall * ROCK_LEAD)
+	if health < max_health and ahead.distance_to(spots[0]) > 2.0 * ROCK_RADIUS:
+		spots.append(ahead)
+	for spot: Vector2 in spots:
+		FallingHazard.drop(self, spot, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
 
 
 func _die() -> void:
@@ -321,10 +342,24 @@ func _wall_spots() -> Array:
 	]
 
 
-## Segura o monte no chão da sala, longe do fosso junto das paredes.
+## Segura o monte no chão da sala.
 func _clamp_floor(point: Vector2) -> Vector2:
-	var inner := arena.grow(-float(ChapterMap.TILE) * 1.5)
+	var inner := _floor.grow(-EDGE_ROOM)
 	return point.clamp(inner.position, inner.end)
+
+
+## O retângulo de chão da sala, que do lado sem fosso vai até a parede.
+func _firm_ground() -> Rect2:
+	var chapter := Chapter.find(get_tree())
+	if not chapter:
+		return arena
+	var tile := float(ChapterMap.TILE)
+	var cells := Rect2i(arena.position / tile, arena.size / tile)
+	var ground := Rect2()
+	for cell: Vector2i in ChapterMap.cells_in(cells).filter(chapter.map.is_firm):
+		var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+		ground = ground.merge(place) if ground.has_area() else place
+	return ground if ground.has_area() else arena
 
 
 func _set_hook(active: bool) -> void:

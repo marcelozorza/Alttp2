@@ -84,15 +84,22 @@ func _check_boss() -> void:
 	_player.invulnerable = false
 	_player.global_position = boss.global_position + Vector2(0.0, 10.0)
 	var before := _player.health
-	await _frames(2)
-	_expect("o anel queima quem entra", _player.health < before)
+	await _frames(20)
+	_expect("o anel que reacende dá tempo de sair", _player.health == before)
+	await _frames(Scarecrow.RELIGHT_TICKS - 20)
+	_expect("crescido, o anel queima quem ficou", _player.health < before)
 	await _check_cornered(boss)
 	boss.global_position = start
-	await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+	# Sem atacar, para a onda não jogar o Giorgino para longe no meio do sopro.
+	boss.approach_time = 600.0
 	var cycles := 0
 	while boss.health > 0 and cycles < 8:
-		await _frames(70)
-		await _blow(50)
+		await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+		if cycles == 1:
+			await _blow(45)
+			_expect("no segundo ciclo, o sopro do primeiro já não basta", boss.ring_lit())
+			await _frames(40)
+		await _blow(80)
 		if boss.ring_lit():
 			break
 		cycles += 1
