@@ -50,10 +50,6 @@ const DOORWAY_REACH := 11.0
 ## Distância, em pixels, em que a tela sempre mostra o chefe inteiro o bastante para o
 ## aviso da investida ser visto (world/camera_follow.gd).
 const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
-## Quanto o personagem precisa passar da divisa entre duas direções para o desenho virar,
-## em radianos. Sem isso, o chefe que anda na divisa trocava de lado dezenas de vezes por
-## segundo.
-const TURN_SLACK := 0.12
 
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
@@ -281,8 +277,7 @@ func _face_player() -> void:
 	var to_player := _to_player()
 	if to_player != Vector2.ZERO:
 		_look = GameMath.snap_8(to_player)
-		if absf(_drawn_look.angle_to(to_player)) > PI / 8.0 + TURN_SLACK:
-			_drawn_look = _look
+		_drawn_look = turned(_drawn_look, to_player)
 
 
 ## Diz se a investida pega quem ficar parado: perto o bastante, à vista e fora do vão da
