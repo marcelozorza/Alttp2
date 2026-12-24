@@ -75,6 +75,17 @@ const FRAME_OUTER := Vector2i(20, 9)
 ## Faces de degrau, quatro casas que se repetem. A dupla tem duas de altura.
 const LEDGE := Vector2i(0, 10)
 const TALL_LEDGE := Vector2i(4, 10)
+## O lance de degraus que cabe em cada uma: a ponta do oeste, duas casas que se revezam no
+## meio e a ponta do leste. O mais estreito tem só as pontas.
+const STAIRS := Vector2i(20, 10)
+const TALL_STAIRS := Vector2i(16, 10)
+## O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele.
+const WELL_SHADES := {
+	Vector2i.UP: Vector2i(20, 11),
+	Vector2i.RIGHT: Vector2i(21, 11),
+	Vector2i.DOWN: Vector2i(22, 11),
+	Vector2i.LEFT: Vector2i(23, 11),
+}
 
 
 ## Região de uma casa do atlas.
