@@ -27,7 +27,8 @@ class_name MineData
 ## 3. A corrida (1,2): placa de tempo do lado de quem lança, grade verde no
 ##    meio do buraco ventado e a estaca do outro lado. Pisa-se na placa e
 ##    lança-se a guia antes que a grade feche. Do outro lado, o depósito (0,2)
-##    guarda a chave grande atrás da parede com tábua (bomba forte).
+##    guarda a chave grande atrás da parede com tábua (bomba forte). Quem pula
+##    o poço com a mola forte, sem a guia, acha lá outra placa para voltar.
 ## 4. A escadaria de estacas (0,1): dois puxões seguidos, em ziguezague, cada
 ##    um sobre um buraco ventado, até a encruzilhada (1,1), que leva de volta
 ##    à corrida e, pela porta da chave C, à antessala (2,1) e ao chefe.
@@ -81,7 +82,7 @@ const MAP := [
 	"#........................⇒#####...............,,,..,,,.+...........#........................,,,,...#",
 	"#.......................+.,,,k................,,,,,,,,.............####⇐#...................,,,,..+#",
 	"#....m.......m.....##.....####.........##.....,,,,,,,,.....##......,,,,.+......##.........+.,,,,...#",
-	"#..................##....#####.....;...##..y...........y...##..m...####........##....s......,,,,...#",
+	"#..................##...;#####.....;...##..y...........y...##..m...####........##....s......,,,,...#",
 	"#.........u........##....#####..?......##..................##......#.......y...##...........,,,,...#",
 	"#################################################..######################################..#########",
 	"                    #############################..######################################..#########",

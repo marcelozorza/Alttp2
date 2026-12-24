@@ -1,6 +1,7 @@
 extends PlayTest
 const LEASH_SLOT := &"item_a"
 const EARS_SLOT := &"item_y"
+const SPRING_SLOT := &"item_x"
 const LEASH_LIMIT := 240
 
 
@@ -17,9 +18,11 @@ func _run() -> void:
 	_remove_enemies()
 	Loadout.assign(LEASH_SLOT, Item.Id.LEASH)
 	Loadout.assign(EARS_SLOT, Item.Id.EARS)
+	Loadout.assign(SPRING_SLOT, Item.Id.SPRING)
 	await _check_windy_pit()
 	await _check_block()
 	await _check_race()
+	await _check_leap()
 	await _check_stairs()
 	await _check_boss()
 	await _finish_checks("MINA")
@@ -116,6 +119,28 @@ func _check_race() -> void:
 	await _go(Vector2i(31, 25), Vector2.LEFT, 4)
 	await _throw()
 	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(25, 25)))
+
+
+## A corrida sem a guia: a mola forte também vence os três buracos. Do outro lado, com
+## a grade já fechada, a placa em (24, 27) a abre, e ele volta voando, com o vento a favor.
+func _check_leap() -> void:
+	var door := _chapter.obstacle_at("k") as MechDoor
+	await _go(Vector2i(35, 27), Vector2.LEFT, 12)
+	await _go(Vector2i(31, 25), Vector2.LEFT, 4)
+	Input.action_press(&"move_left")
+	while _player.global_position.x > 29.4 * TILE:
+		await _frames(1)
+	await _tap([&"move_left", SPRING_SLOT])
+	await _hold(&"move_left", 50)
+	_expect("corrida: a mola forte passa o poço sem a guia", _here() == Vector2i(25, 25))
+	await _go(Vector2i(22, 26), Vector2.LEFT, GameMath.ticks(4.0))
+	_expect("corrida: a grade fecha com ele do outro lado", not door.open)
+	await _go(Vector2i(24, 27), Vector2.UP, 12)
+	_expect("corrida: a placa de lá abre a grade", door.open)
+	await _go(Vector2i(25, 25), Vector2.RIGHT, 4)
+	await _tap([EARS_SLOT])
+	await _hold(&"move_right", 40)
+	_expect("corrida: e ele volta para o lado de onde veio", _here().x > 29)
 
 
 ## A escadaria de estacas (0,1): de (9, 17) para oeste até (4, 17), e de

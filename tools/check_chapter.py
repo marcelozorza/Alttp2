@@ -24,6 +24,11 @@ mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois.
 Na sala do cristal, com a barreira azul fechada ou com a laranja, cada pedaço
 de chão precisa de uma saída ou de um cristal ao lado (2026-12-24).
 
+Quem anda durante o pulo passa por cima de duas casas de buraco com a mola, e
+de três com a mola forte, no vento também. A lógica não conta com isso para
+abrir caminho, mas quem chega assim a um lugar também precisa ter volta dele
+(2026-12-24).
+
 O buraco (",", 2026-12-04) fica num nível de chão: ele entra na conta das
 alturas como o chão, então só liga regiões do mesmo nível. As casas de
 buraco formam regiões próprias, que se atravessam com as orelhas de voo
@@ -65,6 +70,7 @@ Uso: python3 tools/check_chapter.py world/chapter_one/chapter_one_data.gd
      python3 tools/check_chapter.py world/tutorial/tutorial_data.gd
 """
 
+import heapq
 import itertools
 import re
 import sys
@@ -91,6 +97,7 @@ ACTORS = legend_actors()
 FLOORS = ".:^"
 LEVELS = {".": 0, ":": 1, "^": 2}
 STEPS = [(0, -1), (0, 1), (-1, 0), (1, 0)]
+SLANTS = [(-1, -1), (1, -1), (-1, 1), (1, 1)]
 UP, DOWN = (0, -1), (0, 1)
 # A ordem de Item.Id em items/item.gd.
 ITEM_IDS = ["NONE", "BOMB", "FIRE", "SPRING", "STRONG_FIRE", "STRONG_SPRING", "HEART", "KEY", "BOSS_KEY", "STRONG_BOMB", "STRONG_SWORD", "BOOMERANG", "FAN", "EARS", "LEASH", "FUSION"]
@@ -147,6 +154,9 @@ FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
 # Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
 WIND_REACH = 7
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
+# Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo, por 0,5 s
+# com a mola e 0,65 s com a mola forte (player/leap.gd).
+LEAPS = {"SPRING": 90 / 32, "STRONG_SPRING": 117 / 32}
 
 
 def bit(name):
@@ -414,6 +424,7 @@ class Map:
         self.find_plate_sources()
         self.find_leash_pulls()
         self.find_glides()
+        self.find_leaps()
         edges = set()
         for cell, node in self.node_of.items():
             for target in self.targets(cell):
@@ -500,6 +511,33 @@ class Map:
                 if self.tile(n) not in FLOORS or LEVELS[self.tile(n)] != LEVELS[self.tile(cell)]:
                     continue
                 self.glides.setdefault(cell, []).append((n, need, ()))
+
+    def find_leaps(self):
+        """Pulos por cima de buraco, como passagens entre regiões: de cada casa de
+        chão até as outras que ficam depois de buraco, comum ou no vento, a até
+        LEAPS casas. O abismo derruba quem pula."""
+        self.leaps = set()
+        for cell, node in self.node_of.items():
+            if self.slot_of(cell) in (HOLE, WINDY, ABYSS):
+                continue
+            walked = {cell: 0.0}
+            frontier = [(0.0, cell)]
+            while frontier:
+                walk, at = heapq.heappop(frontier)
+                for step in STEPS + SLANTS:
+                    to = (at[0] + step[0], at[1] + step[1])
+                    corners = ((to[0], at[1]), (at[0], to[1]))
+                    if to not in self.node_of or any(c not in self.node_of for c in corners):
+                        continue
+                    if self.slot_of(to) not in (HOLE, WINDY):
+                        if at != cell and self.node_of[to] != node and self.slot_of(to) != ABYSS:
+                            need = min(bit(t) for t, reach in LEAPS.items() if walk <= reach)
+                            self.leaps.add((node, self.node_of[to], need, ()))
+                        continue
+                    length = walk + (step[0] ** 2 + step[1] ** 2) ** 0.5
+                    if length <= max(LEAPS.values()) and length < walked.get(to, length + 1):
+                        walked[to] = length
+                        heapq.heappush(frontier, (length, to))
 
     def find_plate_sources(self):
         """Para cada grade verde, as regiões das placas da sala dela."""
@@ -595,17 +633,25 @@ class Map:
             return False
         return self.can_enter_slot(self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1])
 
-    def reachable_nodes(self, start, tools, opened, open_gates=(), stop=()):
+    def edges_out(self, node, leaping):
+        """Passagens que saem da região, com as do pulo se leaping."""
+        if not hasattr(self, "edges_from"):
+            self.edges_from = {}
+            self.leaps_from = {}
+            for edge in self.edges:
+                self.edges_from.setdefault(edge[0], []).append(edge)
+            for edge in self.leaps:
+                self.leaps_from.setdefault(edge[0], []).append(edge)
+        out = self.edges_from.get(node, [])
+        return out + self.leaps_from.get(node, []) if leaping else out
+
+    def reachable_nodes(self, start, tools, opened, open_gates=(), stop=(), leaping=False):
         """Regiões alcançadas a partir de start. Uma passagem recusada fica
         guardada e é tentada de novo quando o alcance cresce, porque uma
         grade depende do que já foi alcançado. Com stop, a busca para assim
-        que chega a uma região de stop."""
-        if not hasattr(self, "edges_from"):
-            self.edges_from = {}
-            for edge in self.edges:
-                self.edges_from.setdefault(edge[0], []).append(edge)
+        que chega a uma região de stop. Com leaping, ele também pula buracos."""
         reached = {start}
-        pending = list(self.edges_from.get(start, ()))
+        pending = list(self.edges_out(start, leaping))
         grew = start not in stop
         while grew:
             grew = False
@@ -621,7 +667,7 @@ class Map:
                 reached.add(edge[1])
                 if edge[1] in stop:
                     return reached
-                pending.extend(self.edges_from.get(edge[1], ()))
+                pending.extend(self.edges_out(edge[1], leaping))
             pending = refused
         return reached
 
@@ -1095,8 +1141,8 @@ def check_logic(m, items, goal, goal_mask, errors):
     relevant = [t for t in PERMANENT if t in found or m.starting & bit(t)]
     permanent_bits = [bit(t) for t in relevant]
     # Para toda combinação de ferramentas e portas abertas: o grafo concorda
-    # com o alcance casa por casa, e de toda casa alcançável dá para voltar ao
-    # início, ou seja, nada prende o jogador.
+    # com o alcance casa por casa, e de toda casa alcançável, mesmo pulando por
+    # cima de buraco, dá para voltar ao início, ou seja, nada prende o jogador.
     trap_found = False
     tested = set()
     for count in range(len(relevant) + 1):
@@ -1114,12 +1160,13 @@ def check_logic(m, items, goal, goal_mask, errors):
                         errors.append("grafo e casas discordam com %s %s" % (tools, opened))
                     if trap_found:
                         continue
+                    nodes = m.reachable_nodes(start_node, tools, opened, leaping=True)
                     open_gates = m.open_gates_from(nodes, tools)
                     # Quem chega a uma região que volta ao início também
                     # volta, então a busca para na primeira dessas.
                     returns = {start_node}
                     for node in sorted(nodes):
-                        back = m.reachable_nodes(node, tools, opened, open_gates, returns)
+                        back = m.reachable_nodes(node, tools, opened, open_gates, returns, True)
                         if back & returns:
                             returns.add(node)
                         else:
