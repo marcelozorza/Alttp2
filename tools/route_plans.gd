@@ -29,37 +29,56 @@ const DOWN := Vector2i.DOWN
 const LEFT := Vector2i.LEFT
 const RIGHT := Vector2i.RIGHT
 
+# --- Tutorial, a pedra --------------------------------------------------
+
+const TUTORIAL := [
+	["push", Vector2i(39, 43), LEFT, 400],
+	["chest", "A"],
+	["chest", "B"],
+	["chest", "C"],
+	["chest", "D"],
+	["chest", "E"],
+	["chest", "F"],
+	["boss"],
+]
+
 # --- Capítulo 1, o castelo ---------------------------------------------
 
 const CHAPTER_ONE := [
 	["chest", "A"],
-	["chest", "C"],
-	["chest", "D"],
-	["chest", "E"],
-	["chest", "G"],
-	# Galeria oeste (1,4): três tochas de 4 s e a porta amarela do coração.
-	["flame", Vector2i(31, 48), RIGHT],
-	["flame", Vector2i(21, 45), UP],
-	["flame", Vector2i(21, 45), DOWN],
-	["wait", 30],
-	["expect", Vector2i(20, 40), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
-	# Nicho da chave (4,3): o bloco vai ao interruptor.
-	["push", Vector2i(89, 37), LEFT, 400],
-	["chest", "H"],
+	# Arsenal: o bloco vai ao interruptor.
+	["push", Vector2i(10, 30), RIGHT, 400],
+	["chest", "C"],
+	# Cozinha: o cristal de fora abre a azul, e o de dentro, a laranja.
+	["sword", Vector2i(65, 32), UP],
+	["expect", Vector2i(62, 28), ChapterMap.Block.BARRIER],
+	["chest", "D"],
+	["sword", Vector2i(79, 32), RIGHT],
+	["expect", Vector2i(62, 28), ChapterMap.Block.BARRIER_ALT],
 	["chest", "O"],
-	# Sala dos cristais (0,2): pela laranja aberta até o cristal de dentro,
-	# que abre a azul da chave; de novo, para sair.
-	["sword", Vector2i(13, 24), UP],
-	["expect", Vector2i(0, 20), ChapterMap.Block.BARRIER],
-	["chest", "P"],
-	["sword", Vector2i(13, 24), UP],
-	["chest", "I"],
-	["chest", "K"],
-	["chest", "J"],
+	["sword", Vector2i(79, 32), RIGHT],
+	# Adega e brasas: três tochas de 4 s.
+	["chest", "G"],
 	["chest", "N"],
-	["chest", "F"],
+	["chest", "E"],
+	["flame", Vector2i(58, 64), RIGHT],
+	["flame", Vector2i(56, 59), UP],
+	["flame", Vector2i(56, 59), DOWN],
+	["wait", 30],
+	["expect", Vector2i(42, 54), ChapterMap.Block.TORCH_DOOR],
+	["chest", "H"],
+	["chest", "I"],
+	# Torre dos cristais: laranja, troca, azul, troca, laranja.
+	["sword", Vector2i(6, 24), DOWN],
+	["expect", Vector2i(0, 14), ChapterMap.Block.BARRIER],
+	["sword", Vector2i(3, 19), DOWN],
+	["expect", Vector2i(0, 14), ChapterMap.Block.BARRIER_ALT],
+	["chest", "K"],
 	["chest", "L"],
+	["chest", "F"],
+	["chest", "J"],
+	["chest", "Q"],
 	["boss"],
 ]
 
@@ -302,6 +321,7 @@ const KEEP := [
 ]
 
 const ROUTES := {
+	0: TUTORIAL,
 	1: CHAPTER_ONE,
 	2: CHAPTER_TWO,
 	3: CHAPTER_THREE,

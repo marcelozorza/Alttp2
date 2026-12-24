@@ -1,11 +1,11 @@
 extends PilotTest
 # gdlint: disable=max-file-lines
-## Piloto automático das dungeons 1 a 8, rodado pelo Godot sem tela:
+## Piloto automático do tutorial e das dungeons 1 a 8, rodado pelo Godot sem tela:
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn -- 8
 ##
-## O número depois de "--" escolhe um capítulo só. Sem ele, joga os oito.
+## O número depois de "--" escolhe um capítulo só, 0 para o tutorial. Sem ele, joga os nove.
 ## Dois extras, fora do teste de fumaça: "varredura" procura, no fim de cada
 ## capítulo, de toda casa de chão um caminho de volta à entrada e lista as
 ## salas com casas presas (as barreiras do cristal fechadas no fim dão falso
@@ -42,7 +42,7 @@ enum Cell { SOLID, FLOOR, HOLE, DROP, ABYSS, OBSTACLE, LEDGE }
 ## Passos de um caminho.
 enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN, STAIRS, FALL }
 
-const CHAPTERS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+const CHAPTERS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
 ## Bloqueios que o piloto abre sozinho, com a ferramenta de cada um.
 const OPENERS := {

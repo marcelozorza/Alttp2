@@ -1278,6 +1278,8 @@ def check_logic(m, items, goal, goal_mask, errors):
                             trap_found = True
                             break
     _, _, _, order = m.settle(items, frozenset(m.locked))
+    for location in sorted(set(items) - set(sum(order, []))):
+        errors.append("baú %s nunca é alcançado" % location)
     stuck = []
     if not m.is_beatable(items, goal, goal_mask, stuck):
         errors.append("o capítulo não é vencível, preso com as portas %s" % stuck)
