@@ -10,9 +10,10 @@ FOOT = (63, 90)
 # No pulo ele cresce, por estar mais perto da câmera. Cada uma das dez poses é desenhada
 # nos tamanhos por que ele passa nela, de 4 em 4 por cento, no pulo comum e no da mola
 # forte. As alturas são as de player/leap.gd, e o crescimento, o de player/player_art.gd.
-LEAP_SIZE = (153, 174)
-LEAP_FOOT = (75, 144)
+LEAP_SIZE = (174, 183)
+LEAP_FOOT = (87, 144)
 POSES = 10
+SWING = 5
 STEP = 0.04
 HEIGHTS = (44.0, 80.0)
 GROWTH = 0.25 / 44.0
@@ -29,6 +30,12 @@ def _leap():
             sizes.update(range(round(ends[0]), round(ends[1]) + 1))
         steps += [(pose / (POSES - 1), (pose + 0.5) / POSES, 1.0 + size * STEP) for size in sorted(sizes)]
     return steps
+
+
+def _air_swing():
+    """O golpe no ar: os cinco quadros dele em cada tamanho, de 8 em 8 por cento."""
+    sizes = range(int(max(HEIGHTS) * GROWTH / STEP / 2) + 1)
+    return [(k / (SWING - 1), (k + 0.5) / SWING, 1.0 + size * STEP * 2) for k in range(SWING) for size in sizes]
 
 
 def _sheet(name, goo):
@@ -56,7 +63,7 @@ def _sheet(name, goo):
 def items():
     clean = _sheet("giorgino", False)
     clean.turn("blink", g.idle, 1, sides=("down", "side"), blink=True)
-    clean.turn("swing", g.swing, 5, 2, loop=False)
+    clean.turn("swing", g.swing, SWING, 2, loop=False)
     clean.turn("cheer", g.cheer, 8, 5, sides=("down",))
     # As manias de quem fica parado.
     clean.turn("look", g.look, 16, 5, loop=False)
@@ -67,4 +74,5 @@ def items():
     leap = Sheet("giorgino_leap", LEAP_SIZE, LEAP_FOOT, drop=9, trim=True)
     leap.sized("clean", a.jump, _leap())
     leap.sized("goo", a.jump, _leap(), goo=True)
+    leap.sized("swing", g.swing, _air_swing())
     return [clean, _sheet("giorgino_goo", True), leap]

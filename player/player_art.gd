@@ -17,8 +17,8 @@ const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
 ## Marcelo em 2026-11-08: a gosma tem que ser desenho).
 const GOO_SHEET := preload("res://art/giorgino_goo.res")
-## O pulo, limpo e sujo, desenhado em cada tamanho por que ele passa: ampliado, um pixel
-## sai maior que o outro, e os olhos, um diferente do outro.
+## O pulo, limpo e sujo, e o golpe no ar, desenhados em cada tamanho por que ele passa:
+## ampliado, um pixel sai maior que o outro, e os olhos, um diferente do outro.
 const LEAP_SHEET := preload("res://art/giorgino_leap.res")
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
@@ -209,7 +209,10 @@ func _show_frame() -> void:
 	if not busy:
 		_pose_rest(goo)
 	if _clip == &"leap":
-		_show_leap(goo)
+		# Do impulso ao alto do pulo e à queda, pela velocidade.
+		_show_sized(&"goo" if goo else &"clean", _player.leap.progress())
+	elif _clip == &"swing" and _grown_height > 0.0:
+		_show_sized(&"swing", (_elapsed + 0.5) / SHEET.duration(&"swing_down"))
 	else:
 		var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
 		var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
@@ -220,11 +223,10 @@ func _show_frame() -> void:
 	_sound_step(_clip == &"run" and _is_moving())
 
 
-## No ar, o quadro sai da velocidade, do impulso ao alto do pulo e à queda, e da altura. Ele
-## já tem o tamanho certo, então o corpo desfaz a ampliação do nó.
-func _show_leap(goo: bool) -> void:
-	var clip := LEAP_SHEET.clip_for(&"goo" if goo else &"clean", _toward)
-	var index := LEAP_SHEET.sized_frame(clip, _player.leap.progress(), scale.x)
+## No ar, o quadro sai do momento da pose, de 0 a 1, e do tamanho, que vem da altura. Ele já
+## tem o tamanho certo, então o corpo desfaz a ampliação do nó.
+func _show_sized(clip: StringName, moment: float) -> void:
+	var index := LEAP_SHEET.sized_frame(LEAP_SHEET.clip_for(clip, _toward), moment, scale.x)
 	LEAP_SHEET.apply(_body, index, _toward.x < 0.0)
 	_body.scale = Vector2.ONE / scale
 
