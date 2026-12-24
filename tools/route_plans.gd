@@ -138,7 +138,7 @@ const CHAPTER_THREE := [
 	["chest", "A"],
 	["chest", "K"],
 	# Pedreira: a placa no estrado, e a descida até a grade verde.
-	["go", Vector2i(78, 46)],
+	["go", Vector2i(80, 46)],
 	["go", Vector2i(94, 54)],
 	["chest", "B"],
 	["go", Vector2i(94, 54)],
@@ -220,32 +220,61 @@ const KENNEL := [
 ]
 
 const WINDMILL := [
-	["chest", "A"],
-	["chest", "B"],
-	# Ala oeste: o olho na ilha.
-	["throw", Vector2i(28, 15), DOWN],
-	["expect", Vector2i(20, 2), ChapterMap.Block.EYE_DOOR],
-	["chest", "F"],
-	["chest", "D"],
-	# Eixo: os quatro cata-ventos, um por ala. O do sudoeste, atrás da parede de fogo.
-	["blow", Vector2i(42, 30), RIGHT, 80],
-	# O do noroeste, do outro lado do buraco.
-	["blow", Vector2i(43, 16), DOWN, 80],
-	["chest", "C"],
-	["expect", Vector2i(76, 0), ChapterMap.Block.SHUTTER],
-	# O do nordeste, no gelo, com as costas na parede.
-	["blow", Vector2i(62, 16), LEFT, 80],
-	# Depósito: o osso liga a placa da ilha.
-	["throw", Vector2i(96, 37), LEFT, 5],
-	["go", Vector2i(100, 35)],
-	["chest", "E"],
-	["go", Vector2i(104, 35)],
-	["go", Vector2i(100, 37)],
-	# O do sudeste, contra o vento.
-	["blow", Vector2i(59, 30), UP, 80, true],
-	["expect", Vector2i(40, 14), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "H"],
+	# Ala sul: a placa, e a corrida com o vento nas costas até a grade.
+	["go", Vector2i(31, 54)],
+	["hold", LEFT, 52],
+	["hold", Vector2i(-1, -1), 16],
+	["hold", LEFT, 24],
+	["hold", DOWN, 12],
+	["hold", LEFT, 70],
+	["go", Vector2i(2, 51)],
+	["chest", "A"],
+	["go", Vector2i(2, 51)],
+	# Ala oeste: o olho no meio do redemoinho.
+	["throw", Vector2i(9, 23), DOWN],
+	["expect", Vector2i(0, 14), ChapterMap.Block.EYE_DOOR],
+	["chest", "B"],
+	["chest", "F"],
+	# Celeiro: o primeiro cata-vento abre a grade, e o primeiro fogo.
+	["blow", Vector2i(16, 7), UP, 80],
+	["expect", Vector2i(0, 0), ChapterMap.Block.PINWHEEL_DOOR],
+	["chest", "D"],
+	["chest", "C"],
+	["expect", Vector2i(64, 2), ChapterMap.Block.SHUTTER],
+	["go", Vector2i(76, 12)],
+	# Os quatro cata-ventos da mó, um por ala. O do nordeste, no gelo, com as costas
+	# na parede.
+	["blow", Vector2i(50, 17), DOWN, 80],
+	# O do noroeste, do outro lado do buraco.
+	["blow", Vector2i(23, 19), RIGHT, 80],
+	# O do sudoeste, atrás da parede de fogo.
+	["blow", Vector2i(23, 40), UP, 110],
+	# Lago: atravessar as três faixas longe dos buracos.
+	["go", Vector2i(58, 21)],
+	["go", Vector2i(63, 20)],
+	["go", Vector2i(68, 20)],
+	["go", Vector2i(73, 21)],
+	# Depósito: o osso liga a placa da ilha.
+	["throw", Vector2i(88, 34), LEFT, 5],
+	["go", Vector2i(93, 35)],
+	["chest", "E"],
+	["go", Vector2i(95, 35)],
+	["go", Vector2i(93, 38)],
+	# O do sudeste, contra o vento.
+	["blow", Vector2i(51, 38), LEFT, 80, true],
+	["hold", DOWN, 30],
+	["expect", Vector2i(20, 16), ChapterMap.Block.PINWHEEL_DOOR],
+	["go", Vector2i(73, 21)],
+	["go", Vector2i(68, 20)],
+	["go", Vector2i(63, 20)],
+	["go", Vector2i(58, 21)],
 	["chest", "K"],
+	# Sótão: apagar o fogo antes de o vento levar até ele.
+	["blow", Vector2i(66, 60), RIGHT, 50],
+	["go", Vector2i(72, 63)],
+	["hold", UP, 200],
+	["blow", Vector2i(70, 56), LEFT, 50],
 	["boss"],
 ]
 
