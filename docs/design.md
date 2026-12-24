@@ -474,14 +474,25 @@ Os inimigos comuns seguem o mesmo padrão: percebe o personagem, se aproxima, pr
 
 ## Capítulo 2, a geleira, o antigo capítulo 3
 
-- **Mapa.** 15 salas de uma tela numa grade de 5 por 5, com 11 baús: a chama forte, a chave grande, 5 chaves pequenas para 4 portas trancadas e 4 corações. O personagem chega com a bomba, a chama e a mola.
-- **Ordem linear.** Na entrada, um coração à vista atrás de gelo grosso, ao lado da porta trancada do salão: a chama comum só faz o gelo tremer. A galeria oeste tem uma chave e, atrás de uma parede rachada, a cripta oeste, com um coração num estrado e o primeiro gelo grosso que leva ao salão. A galeria leste tem outra chave atrás de gelo comum e uma porta trancada para a galeria leste alta, que também dá no salão. Com duas chaves e duas portas à vista, o jogador escolhe, e as duas levam ao salão, onde uma morsa de gelo imune a tudo mostra o que vem. O salão dá na encruzilhada, com a porta do chefe e um gelo grosso a leste. A ala oeste leva, por uma porta trancada, à forja: a chama forte, guardada por dois uglies, com uma chave atrás de gelo grosso logo ao lado. Dali tudo abre: o gelo grosso da encruzilhada e da galeria leste alta dá na ala leste, onde morsas guardam o cofre com a chave grande, e um nicho opcional com coração. A antessala é a rampa: morsas, ugly e inimigos de gelo em volta de mais um gelo grosso, e então o guardião antigo.
-- **Regras das referências aplicadas.** Item visto como bloqueio desde a entrada, uso logo ao lado do baú e vários depois, chave grande atrás do item, escolha entre portas com duas chaves na mão, chaves a mais sem risco de ficar preso, rampa de inimigos antes do chefe, estrados com prêmio à vista e tema único de gelo (ver referencias.md).
-- **Mecanismo.** Um só, o gelo grosso, repetido em versões mais difíceis: sozinho na entrada, com inimigos na ala leste, com morsas no cofre e na antessala, e como casca do chefe.
-- **Mecanismos de sala** (2026-12-05). Dois usos, nas duas galerias ao lado da entrada:
-  - Galeria oeste (1,4), a ventania: a chave A fica num nicho atrás da grade verde de tempo, e a placa fica no canto oposto, do outro lado de uma ilha de pedra. A pé, o caminho em volta da ilha (22 casas) não cabe nos 4 s. Dois ventiladores fazem a esteira: o do chão de baixo empurra para oeste e o da coluna da grade empurra para cima, através dela. Com o vento a favor dá tempo, perto de 3 s. Uma placa dentro do nicho abre a grade para sair, e a volta é pela fileira de cima do chão de baixo, fora do vento. O nicho rachado do norte ficou fora de qualquer vento, porque o vento leva a bomba embora (um primeiro desenho, com vento contra no corredor de cima, deixava a parede rachada impossível de explodir).
-  - Galeria leste (3,4): o gelo comum da chave B virou a porta amarela de três tochas, e o meio da sala virou um lago de chão de gelo. Duas tochas ficam a oeste do lago, acesas da mesma casa (para cima e para baixo), e uma a leste. Entre uma margem e a outra, a travessia escorrega: demora a pegar velocidade e a parar.
-- **Grade do coração** (2026-11-06). Na galeria leste alta, um coração num armário de uma casa fechou com uma grade, com o interruptor e o bloco pesado na mesma sala, e a morsa saiu do caminho do bloco. Duas plantas de espinhos guardam o estrado dos atiradores do salão, um morcego voa na galeria oeste e um tatu de pedra anda na sala ao sul do salão.
+"O lago congelado". Redesenhada do zero em 2026-12-24, a pedido de Marcelo ("o layout mais criativo, mais interessante"). As 15 salas de uma tela numa grade de 5 por 5 saíram.
+
+- **Mapa.** 10 salas de tamanhos diferentes em volta de um lago de 44 por 32 casas. 11 baús: a chama forte, a chave grande, 5 chaves pequenas para 4 portas trancadas e 4 corações. O personagem chega com a bomba, a chama e a mola.
+- **Ideia central.** Uma muralha de gelo grosso corta o lago em dois e segue pela galeria leste. A chama comum só a faz tremer. Do outro lado ficam a porta do chefe, a toca das morsas e um coração numa ilha. A chama forte chega pelo lado de trás e abre a muralha. Derretida no meio, sobra uma linha reta da entrada até a porta do chefe. Derretida na galeria leste, dá direto na toca, sem a porta trancada.
+- **Gelo.** As margens são recortadas. As ilhas de neve são os lugares de parar, e as colunas freiam quem escorrega. Cada inimigo guarda uma ilha, uma porta ou um baú, a 5 casas ou mais da porta por onde se entra.
+- **Ordem linear.** Entrada, as duas grutas (chaves A e K), o lago (chave B), as duas portas trancadas do lago em qualquer ordem, a galeria oeste, a forja com a chama forte, o alto do lago, a toca com a chave grande, a antessala e o guardião antigo.
+- **Sala por sala.**
+  - Entrada: o primeiro gelo, pequeno e sem perigo, e o coração C atrás do gelo grosso, o bloqueio mostrado antes do item.
+  - Gruta da geada: a grade verde de tempo na versão que ensina, com um lago entre a placa e a grade (chave A).
+  - Gruta do vento: a mesma grade no fim de uma volta que não cabe nos 4 s a pé. Três ventiladores levam a tempo (chave K).
+  - Lago, lado de cá: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as outras duas. O cofre da chave B se abre com um escorregão entre as duas. Um lobo guarda a ilha no caminho da porta oeste.
+  - Lago, lado de lá: o coração H numa ilha entre duas morsas, com atiradores na varanda da porta do chefe.
+  - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e a volta pelo gelo tem três ventiladores a favor (chave E). Uma parede rachada esconde o coração F.
+  - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave G fica à vista na casa de gelo grosso do meio do lago pequeno. Uma parede rachada no andar de cima guarda o coração J.
+  - Forja: a chama forte num altar no alto de uma escadaria, atrás da porta amarela. As três tochas em volta do altar se acendem numa corrida só. A saída, ao lado, é o primeiro gelo grosso a derreter.
+  - Toca das morsas: três tocas na parede do norte. A do meio, atrás de gelo grosso, guarda a chave grande.
+  - Antessala: dois caminhos diferentes até o chefe. O da esquerda pede a chama forte e tem duas morsas. O da direita é um degrau à beira do gelo, embaixo de dois atiradores.
+- **O que os mecanismos ensinam.** A grade de tempo aparece três vezes: com gelo, com vento e com os dois. As tochas aparecem duas vezes: uma com um escorregão no lago e outra com uma corrida na forja.
+- **Decisão.** Não há buraco no gelo. O buraco só aparece a partir da dungeon 4. Aqui escorregar custa tempo e posição.
 
 ## Capítulo 3, a pedreira, o antigo capítulo 4
 
