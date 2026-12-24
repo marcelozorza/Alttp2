@@ -237,9 +237,9 @@ func _guards_door(wall: Rect2i) -> bool:
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
-## a face se apoia no pé dela.
+## a face se apoia no pé dela. Atrás de um cata-vento, que o taparia, nada pende.
 func _hang(texture: Texture2D, x: float, y: int) -> void:
-	if not texture:
+	if not texture or _map.tile(Vector2i(floori(x), y + 1)) == MapLegend.PINWHEEL:
 		return
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()

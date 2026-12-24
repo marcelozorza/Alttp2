@@ -20,6 +20,8 @@ const HOLE := ","
 const ABYSS := "`"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"
+## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
+const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"
@@ -72,6 +74,5 @@ const MECHANISMS := {
 	"⇐": [&"fan", "left"],
 	"⇑": [&"fan", "up"],
 	"⇓": [&"fan", "down"],
-	# Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
-	"✱": [&"pinwheel"],
+	PINWHEEL: [&"pinwheel"],
 }
