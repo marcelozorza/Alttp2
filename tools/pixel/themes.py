@@ -28,7 +28,7 @@ from .ground import (
 )
 from .masonry import CAP, cap_texture, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
 
-COLUMNS, ROWS = 24, 36
+COLUMNS, ROWS = 24, 38
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
 # pouco maior que a sala, então nada se repete dentro dela e a sala ao lado
 # mostra outro pedaço, sem emenda. O fundo dos buracos (pits.py) segue a mesma
@@ -567,8 +567,10 @@ def atlas(name):
         put(image, i % 4, i // 4)
     for i, image in enumerate(sides.edges(wall)):
         put(image, i, 8)
-    for i, image in enumerate(sides.walls(spec, seed + 121)):
+    for i, image in enumerate(sides.narrow_walls(spec, seed + 121)):
         put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
+    for i, side in enumerate("we"):
+        put(sides.wide_walls(spec, seed + 141 + i, side), 0, 36 + i)
     for i in range(2):
         put(sides.back(spec, seed + 131 + i), 8 + i * 4, 11)
     shadows = shadow_pieces()

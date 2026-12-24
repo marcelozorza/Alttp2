@@ -172,12 +172,12 @@ def _chip_front(index, back, ramp, seed):
 
 def _chip_rim(index, back, ramp, seed):
     """O mesmo na quina de uma parede de lado, deitada, que é mais fina."""
-    raw = _raw(index.shape, ramp, seed)
+    raw, rim = _raw(index.shape, ramp, seed), sides.NARROW[1]
     for x in np.nonzero(back)[0]:
-        deep = min(sides.EDGE, back[x])
-        index[sides.EDGE - deep : sides.EDGE + 1, x] = raw[sides.EDGE - deep : sides.EDGE + 1, x]
-        index[sides.EDGE - deep, x] = 1
-        index[sides.EDGE + 1, x] = min(index[sides.EDGE + 1, x] + 1, 4)
+        deep = min(rim, back[x])
+        index[rim - deep : rim + 1, x] = raw[rim - deep : rim + 1, x]
+        index[rim - deep, x] = 1
+        index[rim + 1, x] = min(index[rim + 1, x] + 1, 4)
 
 
 # --------------------------------------------------------- a parede rachada
@@ -209,23 +209,23 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     return index, hole, groove
 
 
-def _side(theme, tall, side, seed):
-    """Uma das faces da parede de lado, com tall casas de comprido, já no lugar
-    em que aparece. O estrago se faz com a face deitada, do alto ao pé."""
+def _side(theme, cells, side, seed):
+    """Uma das faces da parede de lado, a estreita, com cells casas de comprido, já no
+    lugar em que aparece. O estrago se faz com a face deitada, do alto ao pé."""
     spec = THEMES[theme]
-    ramp, long = spec["w"], tall * T
-    index = sides.laid(sides.strip(spec, seed, side), side)[:, :long].copy()
-    high, rim = index.shape[0], sides.EDGE
-    pieces = np.zeros((high, long), int)
-    pieces[rim:] = sides.labels(spec, seed)[:, :long] + 1
+    ramp, long = spec["w"], cells * T
+    index = sides.laid(sides.strip(spec, seed, side, sides.NARROW), side)[:, :long].copy()
+    tall, rim = sides.NARROW
+    pieces = np.zeros(index.shape, int)
+    pieces[rim:] = sides.labels(spec, seed, tall)[:, :long] + 1
     face = np.zeros_like(pieces, bool)
-    face[rim + 1 : high - 2] = True
+    face[rim + 1 : -2] = True
     center, radius = (rim + 11.0, long / 2), (7.5, long * 0.16 + 7)
     hole = _hole(pieces, face, center, radius, seed + 7, spec["face"] == "planks")
     index[~hole & face & (_away(hole) < 3) & (index > 0)] -= 1
     middle = int(center[1])
     _chip_rim(index, _teeth(long, ((middle - 11, middle + 9, 3),), seed + 15), ramp, seed)
-    groove = _cracks(hole, pieces, (12, 168, 205, 335, 270), long * 0.2, seed, (0, high - 1))
+    groove = _cracks(hole, pieces, (12, 168, 205, 335, 270), long * 0.2, seed, (0, tall + rim - 1))
     top = np.zeros_like(hole)
     top[:rim] = True
     return sides.turned(carve(index, hole, groove, ramp, seed, top), side)
@@ -353,16 +353,16 @@ def boards(w, h, sideways):
 
 def _side_boards(tall, side):
     """O xis de tábuas pregado numa das faces da parede de lado."""
-    high, long = sides.HALF, tall * T
+    high, long, rim = sum(sides.NARROW), tall * T, sides.NARROW[1]
     image = np.zeros((high, long, 4), np.uint8)
     y, x = np.mgrid[0:high, 0:long]
     wood, iron = (np.array(palette.ramp(name) + [palette.rgb(palette.INK)], np.uint8) for name in ("wood", "iron"))
-    middle, half = sides.EDGE + 10.5, long / 2 - 5
+    middle, half = rim + 10.5, long / 2 - 5
     for turn in (-1, 1):
         along = x - long / 2 + 0.5
         off = y - middle - turn * along * 6.0 / half
         board = (np.abs(along) < half) & (np.abs(off) < 3)
-        cast = np.roll(board, (2, 1), (0, 1)) & ~board & (y > sides.EDGE)
+        cast = np.roll(board, (2, 1), (0, 1)) & ~board & (y > rim)
         image[cast & (image[..., 3] == 0)] = (*palette.rgb(palette.INK), 120)
         tone = np.select([off < -2, off < -1, off < 1, off < 2], [6, 5, 4, 3], 2)
         tone[(np.abs(along) > half - 1) | (np.abs(off) > 2.5) & (off > 0)] = 1

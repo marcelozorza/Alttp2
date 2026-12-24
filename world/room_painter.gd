@@ -5,8 +5,8 @@ extends RefCounted
 ## inteira é um pedido de desenho só, montado uma vez.
 ##
 ## A câmera olha do meio da sala, como numa caixa aberta: toda parede mostra a face, com
-## o pé no chão. A do norte é a mais alta. As dos lados ocupam meia casa, e a do sul
-## também, menos onde ela é fina: ali a face do outro lado já enche a casa.
+## o pé no chão. As dos lados são mais estreitas onde há chão dos dois lados e nas portas.
+## A do sul que é fina não mostra a face: a do outro lado já enche a casa.
 
 ## A folha das poças (tools/pixel/water.py).
 const POOLS := preload("res://art/pools.res")
@@ -19,6 +19,8 @@ const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 ## Onde começa a quina clara na casa da face do norte, em pixels do mundo: acima dela é o
 ## topo da parede.
 const FACE_TOP := 8.0 * ArtTexture.PIXEL
+## A largura de uma porta, em casas.
+const DOORWAY := 2
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -38,8 +40,10 @@ var _rooms: ChapterRooms
 ## meio da sala (_is_block).
 var _depths := {}
 var _blocks := {}
-## Se cada casa da parede do sul mostra a face de dentro (_shows_back).
+## Se cada casa da parede do sul mostra a face de dentro (_shows_back), e a largura das
+## paredes dos lados, com o chão a oeste e a leste (_width_of).
 var _backs := {}
+var _widths := {-1: {}, 1: {}}
 ## As casas das paredes rachadas que estão de pé. Até caírem, elas são parede.
 var _sealed := {}
 
@@ -221,8 +225,8 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 			_paint_nooks(canvas, atlas, cell, side)
 
 
-## A parede com chão de um lado, na metade da casa que dá para ele. Ela vira na quina com
-## a face do norte ou com a do sul.
+## A parede com chão de um lado, na parte da casa que dá para ele. Ela vira na quina com a
+## face do norte ou com a do sul.
 func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
 	var north := _is_open(cell + Vector2i.UP)
 	var turn := TileAtlas.Turn.STRAIGHT
@@ -230,9 +234,10 @@ func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int
 		turn = TileAtlas.Turn.FRONT_CORNER
 	elif north and _shows_back(cell):
 		turn = TileAtlas.Turn.BACK_CORNER
-	TileAtlas.stamp_half(canvas, atlas, _side_at(cell, turn), cell, side)
+	var width := _width_of(cell, side)
+	TileAtlas.stamp_side(canvas, atlas, _side_at(cell, turn, side, width), cell, side, width)
 	if north and not _shows_back(cell):
-		TileAtlas.stamp_half(canvas, atlas, TileAtlas.EDGE_END, cell, side)
+		TileAtlas.stamp_side(canvas, atlas, TileAtlas.EDGE_END, cell, side, width)
 
 
 ## Os cantos de dentro da sala: as faces das duas casas vizinhas continuam nesta e se
@@ -240,16 +245,50 @@ func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int
 func _paint_nooks(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
 	var beside := cell + Vector2i(side, 0)
 	if not _is_open(cell + Vector2i.DOWN) and _is_open(beside + Vector2i.DOWN):
-		TileAtlas.stamp_half(canvas, atlas, face_at(cell), cell, side, FACE_TOP)
-		var nook := _side_at(cell, TileAtlas.Turn.FRONT_NOOK)
-		TileAtlas.stamp_half(canvas, atlas, nook, cell, side)
+		var width := _width_of(cell + Vector2i.DOWN, side)
+		var nook := _side_at(cell, TileAtlas.Turn.FRONT_NOOK, side, width)
+		TileAtlas.stamp_side(canvas, atlas, face_at(cell), cell, side, width, FACE_TOP)
+		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
 	if not _is_open(cell + Vector2i.UP) and _is_open(beside + Vector2i.UP):
+		var width := _width_of(cell + Vector2i.UP, side)
+		var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK, side, width)
 		if _shows_back(beside):
-			TileAtlas.stamp_half(canvas, atlas, _back_at(cell), cell, side)
-			var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK)
-			TileAtlas.stamp_half(canvas, atlas, nook, cell, side)
+			TileAtlas.stamp_side(canvas, atlas, _back_at(cell), cell, side, width)
+		elif width == TileAtlas.WIDE:
+			nook = TileAtlas.WIDE_EDGE_TURN + Vector2i(maxi(side, 0), 0)
 		else:
-			TileAtlas.stamp_half(canvas, atlas, TileAtlas.EDGE_TURN, cell, side)
+			nook = TileAtlas.NARROW_EDGE_TURN
+		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
+
+
+## A largura da parede de um lado, a mesma no trecho inteiro. Ela é estreita onde há chão
+## também do outro lado, na ponta de uma parede e na ombreira de uma porta. Vale a
+## passagem aberta, mesmo com a parede rachada de pé, para nada mudar de largura quando
+## ela cai.
+func _width_of(cell: Vector2i, side: int) -> float:
+	var ahead := Vector2i(side, 0)
+	var known: Dictionary = _widths[side]
+	if not known.has(cell):
+		var run: Array[Vector2i] = [cell]
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN]:
+			var at := cell + step
+			while _map.is_wall(at) and _map.is_inside(at + ahead):
+				run.append(at)
+				at += step
+		var is_thin := run.any(func(at: Vector2i) -> bool: return _map.is_inside(at - ahead))
+		var sees_room := run.any(func(at: Vector2i) -> bool: return _sees_far(at, ahead))
+		var is_wide := run.size() > 1 and sees_room and not is_thin
+		for at: Vector2i in run:
+			known[at] = TileAtlas.WIDE if is_wide else TileAtlas.NARROW
+	return known[cell]
+
+
+## Verdadeiro se, daquele lado, há mais do que a largura de uma porta até a outra parede.
+func _sees_far(cell: Vector2i, ahead: Vector2i) -> bool:
+	for reach: int in range(1, DOORWAY + 2):
+		if not _map.is_inside(cell + ahead * reach):
+			return false
+	return true
 
 
 ## Verdadeiro na parede do sul que mostra a face de dentro. Ela aparece no trecho inteiro
@@ -303,8 +342,11 @@ static func _back_at(cell: Vector2i) -> Vector2i:
 
 
 ## O pedaço da parede de um lado que aparece nesta casa.
-static func _side_at(cell: Vector2i, turn: TileAtlas.Turn) -> Vector2i:
-	return TileAtlas.SIDES[turn] + Vector2i(posmod(cell.y, TileAtlas.PATTERN), 0)
+static func _side_at(cell: Vector2i, turn: TileAtlas.Turn, side: int, width: float) -> Vector2i:
+	var phase := Vector2i(posmod(cell.y, TileAtlas.PATTERN), 0)
+	if width == TileAtlas.WIDE:
+		return TileAtlas.WIDE_SIDES + phase + Vector2i(turn * TileAtlas.PATTERN, maxi(side, 0))
+	return TileAtlas.NARROW_SIDES[turn] + phase
 
 
 ## O breu no miolo de uma parede grossa, que se fecha aos poucos, de um lado ao

@@ -28,18 +28,26 @@ const DEEP_FACE := Vector2i(12, 5)
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
 const DECAL_COUNT := 16
+## Quanto da casa ocupa a parede de um lado: a larga tem a altura da do norte, e a
+## estreita cabe em meia casa.
+const WIDE := 40.0 * ArtTexture.PIXEL
+const NARROW := TILE / 2.0
 ## As paredes dos lados (tools/pixel/sides.py), quatro casas que se repetem para cada
-## virada, na ordem de Turn. A metade da direita da casa é a da parede com chão a leste,
-## e a da esquerda, a da com chão a oeste.
-const SIDES: Array[Vector2i] = [
+## virada, na ordem de Turn. Duas estreitas dividem a casa: a com chão a oeste fica na
+## metade da esquerda, e a com chão a leste, na da direita. As largas têm uma linha para
+## cada lado, nessa ordem.
+const NARROW_SIDES: Array[Vector2i] = [
 	Vector2i(4, 9), Vector2i(8, 9), Vector2i(12, 9), Vector2i(8, 10), Vector2i(12, 10)
 ]
+const WIDE_SIDES := Vector2i(0, 36)
 ## A face de dentro da parede do sul, em duas versões de quatro casas. Na parede fina,
-## só a beira do topo, a ponta dela sobre a face do lado e o canto com ela.
+## só a beira do topo, a ponta dela sobre a face do lado e o canto com ela, que muda com a
+## largura do lado: a estreita, a larga com chão a oeste e a com chão a leste.
 const BACKS: Array[Vector2i] = [Vector2i(8, 11), Vector2i(12, 11)]
 const EDGE_N := Vector2i(0, 8)
 const EDGE_END := Vector2i(1, 8)
-const EDGE_TURN := Vector2i(2, 8)
+const NARROW_EDGE_TURN := Vector2i(2, 8)
+const WIDE_EDGE_TURN := Vector2i(3, 8)
 const SHADOW_N := Vector2i(8, 8)
 const SHADOW_E := Vector2i(9, 8)
 const SHADOW_S := Vector2i(10, 8)
@@ -105,13 +113,19 @@ static func stamp_quarter(
 	)
 
 
-## Desenha a metade da casa de um lado: -1 é o de oeste e 1 o de leste. skip é quanto do
-## alto dela fica de fora, em pixels do mundo.
-static func stamp_half(
-	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i, side: int, skip := 0.0
+## Desenha só a parte da casa que fica de um lado, com a largura dada: -1 é o de oeste e 1
+## o de leste. skip é quanto do alto dela fica de fora, em pixels do mundo.
+static func stamp_side(
+	canvas: CanvasItem,
+	atlas: Texture2D,
+	from: Vector2i,
+	cell: Vector2i,
+	side: int,
+	width: float,
+	skip := 0.0
 ) -> void:
-	var corner := Vector2(maxi(side, 0) * TILE / 2.0, skip)
-	var size := Vector2(TILE / 2.0, TILE - skip)
+	var corner := Vector2((TILE - width) * maxi(side, 0), skip)
+	var size := Vector2(width, TILE - skip)
 	var source := Rect2(Vector2(from) * TILE + corner, size)
 	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
 
