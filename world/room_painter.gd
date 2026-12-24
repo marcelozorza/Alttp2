@@ -151,6 +151,10 @@ func _shades(cell: Vector2i, level: int) -> bool:
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 	var above := cell + Vector2i.UP
+	if _map.tile(cell) == MapLegend.DROP:
+		for side: Vector2i in TileAtlas.WELL_SHADES:
+			if not _map.is_pit(cell + side):
+				TileAtlas.stamp(canvas, look.atlas, TileAtlas.WELL_SHADES[side], cell)
 	if not _map.is_pit(above):
 		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
 		TileAtlas.stamp(canvas, look.atlas, face + column, cell)

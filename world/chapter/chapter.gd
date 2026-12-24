@@ -381,6 +381,7 @@ func _add_stairs() -> void:
 			well.position = Vector2(place.position * ChapterMap.TILE)
 			well.size = Vector2(place.size * ChapterMap.TILE)
 			well.goes_up = place.position not in data.ways_down
+			well.doorway = _map_view.theme_of(place.position).doorway()
 			_obstacles.add_child(well)
 	_stairwells = Stairwells.new(map)
 	# Antes do HUD na cena, para o escuro ficar embaixo dele.
