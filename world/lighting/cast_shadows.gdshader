@@ -56,7 +56,7 @@ float lay_from_lamps(vec2 foot, inout vec2 point) {
 
 void vertex() {
 	vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
-	level = textureLod(ground, (foot - vec2(0.0, 1.0)) / area, 0.0).r;
+	level = level_under(foot);
 	high = -VERTEX.y;
 	if (sun == vec2(0.0)) {
 		force = lay_from_lamps(foot, VERTEX);
@@ -69,7 +69,7 @@ void vertex() {
 
 void fragment() {
 	bool sunny = sun != vec2(0.0);
-	if (sunny && is_behind_wall(at, 0.0)) {
+	if (sunny && is_behind_wall(at, 0.0, 0.0)) {
 		discard;
 	}
 	// Quanto mais longe do pé, mais macia. A do sol é nítida como a pintada no chão.

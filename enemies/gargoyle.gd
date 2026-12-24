@@ -23,6 +23,11 @@ extends Boss
 
 enum Phase { SLEEP, CIRCLE, WINDUP, DIVE, GLIDE, PERCH, TAKEOFF }
 
+## O que a batida do mergulho arranca do piso.
+const RUBBLE := {&"mid": 4, &"small": 10}
+## Riscos de vento que as asas soltam em roda na decolagem.
+const GUSTS := 14
+
 ## Menor plataforma, em casas, em que ela pousa.
 const MIN_PERCH_CELLS := 4
 ## Alvo vermelho do mergulho, no chão.
@@ -68,6 +73,23 @@ var _perch_damage := 0
 var _aim := Vector2.DOWN
 
 
+## O alvo do mergulho. Fica no chão, embaixo de quem está nele, do aviso à batida.
+class Mark:
+	extends Node2D
+
+	var diver: Gargoyle
+	var _born_tick := Clock.tick
+
+	func _physics_process(_delta: float) -> void:
+		if is_instance_valid(diver) and diver.is_aiming():
+			queue_redraw()
+		else:
+			queue_free()
+
+	func _draw() -> void:
+		TARGET.draw(self, TARGET.frame(&"aim", Clock.tick - _born_tick))
+
+
 func reset() -> void:
 	super()
 	_altitude = 0.0
@@ -93,7 +115,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	_take_damage(amount, kind)
 	_perch_damage += before - health
 	if _state != State.DEAD and _perch_damage >= perch_damage_limit:
-		_set_phase(Phase.TAKEOFF)
+		_take_off()
 
 
 ## Verdadeiro voando, para os testes.
@@ -103,6 +125,10 @@ func is_flying() -> bool:
 
 func is_perched() -> bool:
 	return _phase == Phase.PERCH
+
+
+func is_aiming() -> bool:
+	return _phase == Phase.WINDUP or _phase == Phase.DIVE
 
 
 func perches() -> Array[Vector2]:
@@ -117,7 +143,7 @@ func _physics_process(delta: float) -> void:
 		Phase.SLEEP:
 			if elapsed >= GameMath.ticks(wake_time):
 				Sfx.play(&"boss_wake")
-				_set_phase(Phase.TAKEOFF)
+				_take_off()
 		Phase.TAKEOFF:
 			_altitude = move_toward(_altitude, fly_altitude, fly_altitude / takeoff_time * delta)
 			_gust(delta)
@@ -130,6 +156,7 @@ func _physics_process(delta: float) -> void:
 				_target = global_position + _to_player()
 				Sfx.play(&"boss_windup")
 				_set_phase(Phase.WINDUP)
+				_mark_target()
 		Phase.WINDUP:
 			if elapsed >= GameMath.ticks(dive_windup_time):
 				Sfx.play(&"boss_charge")
@@ -140,7 +167,7 @@ func _physics_process(delta: float) -> void:
 			_glide(delta)
 		Phase.PERCH:
 			if elapsed >= GameMath.ticks(perch_time):
-				_set_phase(Phase.TAKEOFF)
+				_take_off()
 	_update_visuals()
 	queue_redraw()
 
@@ -158,6 +185,13 @@ func _circle(delta: float) -> void:
 	_altitude = move_toward(_altitude, fly_altitude, fly_altitude * delta)
 
 
+func _mark_target() -> void:
+	var mark := Mark.new()
+	mark.diver = self
+	FloorEffects.of(self).add_child(mark)
+	mark.global_position = _target
+
+
 ## Mergulho em linha reta até o alvo, descendo. Acerta quem estiver nele ao
 ## chegar, uma vez, e segue planando até uma plataforma.
 func _dive(delta: float) -> void:
@@ -171,6 +205,7 @@ func _dive(delta: float) -> void:
 		return
 	_altitude = 0.0
 	Sfx.play(&"boss_slam")
+	_kick_up(RUBBLE, 5)
 	var player := Player.find(get_tree())
 	if player and player.global_position.distance_to(_target) <= dive_reach:
 		player.take_hit(dive_damage, (player.global_position - _target).normalized())
@@ -192,7 +227,20 @@ func _glide(delta: float) -> void:
 	_altitude = 0.0
 	_perch_damage = 0
 	Sfx.play(&"boss_slam")
+	_kick_up({}, 4)
 	_set_phase(Phase.PERCH)
+
+
+## Pedaços e poeira do piso em que ela bate. Sobre o buraco não há piso.
+func _kick_up(counts: Dictionary, puffs: int) -> void:
+	var chapter := Chapter.find(get_tree())
+	if not chapter or chapter.map.is_firm(ChapterMap.cell_of(global_position)):
+		Debris.spout(self, global_position, counts, puffs, 0.9, 0.0, false)
+
+
+func _take_off() -> void:
+	_kick_up({}, 6)
+	_set_phase(Phase.TAKEOFF)
 
 
 ## Vento das asas na decolagem: empurra o Giorgino que está perto para longe.
@@ -318,5 +366,10 @@ func _update_visuals() -> void:
 
 
 func _draw() -> void:
-	if _phase == Phase.WINDUP or _phase == Phase.DIVE:
-		TARGET.draw(self, TARGET.frame(&"aim", Clock.tick - _phase_tick), _target - global_position)
+	if _phase != Phase.TAKEOFF:
+		return
+	for number: int in GUSTS:
+		var age := Clock.tick - _phase_tick - number % 3 * 2
+		if age >= 0 and age < Wind.GUST_LIFE:
+			var way := Vector2.from_angle(TAU * (number + 0.5) / GUSTS)
+			Wind.streak(self, way, number, age, Vector2(Wind.GUST_START, 0.0))

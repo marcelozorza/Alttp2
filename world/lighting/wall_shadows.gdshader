@@ -12,5 +12,5 @@ void vertex() {
 }
 
 void fragment() {
-	COLOR = vec4(is_behind_wall(at, 0.0) ? sunless : vec3(1.0), 1.0);
+	COLOR = vec4(is_behind_wall(at, 0.0, 0.0) ? sunless : vec3(1.0), 1.0);
 }

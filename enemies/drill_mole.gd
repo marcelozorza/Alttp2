@@ -178,9 +178,10 @@ func _dig() -> void:
 	_set_phase(Phase.DIG)
 
 
-## Joga pedaços do chão em volta dela. height é a altura de onde eles saem.
-func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0) -> void:
-	Debris.spout(self, global_position, counts, puffs, force, height)
+## Joga pedaços do chão em volta dela. height é a altura de onde eles saem, e a
+## poeira de veil cobre quem está ali.
+func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0, veil := true) -> void:
+	Debris.spout(self, global_position, counts, puffs, force, height, veil)
 
 
 ## Debaixo do chão, o monte corre atrás do Giorgino. Depois de algumas saídas
@@ -208,10 +209,11 @@ func _turn_soil() -> void:
 		_throw_dirt({&"small": 1}, 0, 0.6)
 
 
-## Sai do chão com a broca, ferindo quem estiver perto e no chão.
+## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
+## por trás: esta é a hora de acertá-la, e ela precisa estar à vista.
 func _erupt() -> void:
 	_eruptions += 1
-	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2)
+	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2, 0.0, false)
 	Sfx.play(&"boss_slam")
 	_set_phase(Phase.ERUPT)
 	_set_solid(true)
