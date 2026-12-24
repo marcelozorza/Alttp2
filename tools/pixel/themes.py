@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import emblems, palette, piers, sides, trim
+from . import emblems, palette, piers, sides, stairs, trim
 from .ground import (
     T,
     Area,
@@ -300,29 +300,42 @@ def floor_keep(ramp, seed, base, area):
     return out
 
 
+def _shade(alpha, strength=150):
+    """Sombra em degraus, da cor da tinta."""
+    image = np.zeros((T, T, 4), np.uint8)
+    image[..., :3] = palette.rgb(palette.INK)
+    image[..., 3] = (np.round(np.clip(alpha, 0, 1) * 6) / 6 * strength).astype(np.uint8)
+    return image
+
+
+def _fall(away, reach):
+    """A força de uma sombra que acaba a reach pixels de onde nasce."""
+    return np.clip(1 - away / reach, 0, 1) ** 1.3
+
+
 def shadow_pieces():
-    """Sombras suaves no chão, em degraus, da cor da tinta."""
-    ink = palette.rgb(palette.INK)
-    levels = lambda a: np.round(np.clip(a, 0, 1) * 6) / 6
-
-    def make(alpha):
-        image = np.zeros((T, T, 4), np.uint8)
-        image[..., :3] = ink
-        image[..., 3] = (levels(alpha) * 150).astype(np.uint8)
-        return image
-
+    """Sombras suaves no chão."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
-    fall = lambda d, reach: np.clip(1 - d / reach, 0, 1) ** 1.3
     return {
-        "n": make(fall(y, 26)),
-        "w": make(fall(x, 20) * 0.85),
-        "e": make(fall(T - 1 - x, 9) * 0.55),
-        "s": make(fall(T - 1 - y, 8) * 0.5),
-        "nw": make(fall(np.hypot(x, y), 22) * 0.8),
-        "ne": make(fall(np.hypot(T - 1 - x, y), 12) * 0.5),
-        "sw": make(fall(np.hypot(x, T - 1 - y), 14) * 0.5),
-        "se": make(fall(np.hypot(T - 1 - x, T - 1 - y), 8) * 0.4),
+        "n": _shade(_fall(y, 26)),
+        "w": _shade(_fall(x, 20) * 0.85),
+        "e": _shade(_fall(T - 1 - x, 9) * 0.55),
+        "s": _shade(_fall(T - 1 - y, 8) * 0.5),
+        "nw": _shade(_fall(np.hypot(x, y), 22) * 0.8),
+        "ne": _shade(_fall(np.hypot(T - 1 - x, y), 12) * 0.5),
+        "sw": _shade(_fall(np.hypot(x, T - 1 - y), 14) * 0.5),
+        "se": _shade(_fall(np.hypot(T - 1 - x, T - 1 - y), 8) * 0.4),
     }
+
+
+def well_pieces():
+    """O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele: a norte, a leste,
+    a sul e a oeste. O do norte começa atrás da face, onde ela se desfaz."""
+    y, x = np.mgrid[0:T, 0:T].astype(float)
+    return [
+        _shade(_fall(away, reach), 236)
+        for away, reach in ((y - 20, 34), (T - 1 - x, 28), (T - 1 - y, 16), (x, 28))
+    ]
 
 
 def lip_pieces(ramp):
@@ -579,6 +592,10 @@ def atlas(name):
     low, tall = ledges(floor, wall, faces[1], seed + 90)
     put(low, 0, 10)
     put(tall, 4, 10)
+    put(stairs.flight(spec, 2), 16, 10)
+    put(stairs.flight(spec, 1), 20, 10)
+    for i, image in enumerate(well_pieces()):
+        put(image, 20 + i, 11)
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
     put(piers.pier(name, spec), 4, 0)

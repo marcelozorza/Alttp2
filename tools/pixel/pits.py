@@ -1,7 +1,8 @@
 """O fundo dos buracos, visto de muito alto: cada tema mostra o que há embaixo
 dele, sempre escuro, para o vão continuar com cara de vão. O desenho se repete
 sem emenda e corre devagar dentro do jogo (world/pit_canvas.gd), com nuvens ou
-com a névoa por cima.
+com a névoa por cima. O do buraco que leva ao andar de baixo é o chão desse
+andar, parado.
 """
 
 import math
@@ -11,9 +12,16 @@ import numpy as np
 from . import fx, palette
 from .emblems import bone
 from .ground import Area, Rng, despeckle, fbm, paint, per_label, voronoi
+from .themes import FLOOR, THEMES
 
 # Um pouco maior que a sala, como o chão (themes.py).
 AREA = Area(12, 22)
+
+
+# O chão do andar de baixo: quantas vezes menor que o de cima ele aparece e, em cada tema que
+# tem um buraco desses, quantos tons ele sobe ou desce.
+FAR = 2
+BELOW = {"sky": -1}
 
 
 def _tint(index, colors):
@@ -21,6 +29,20 @@ def _tint(index, colors):
     out = np.full(index.shape + (4,), 255, np.uint8)
     out[..., :3] = np.array([palette.rgb(color) for color in colors], np.uint8)[index]
     return out
+
+
+def below(theme):
+    """O andar de baixo, por um buraco que leva a ele: o chão do tema, longe, com a luz em
+    poças. O escuro em volta vem do atlas (themes.well_pieces)."""
+    spec = THEMES[theme]
+    ramp = np.array(palette.ramp(spec["f"]), int)
+    floor = spec["floor"](spec["f"], spec["seed"], 0.42, FLOOR)[..., :3].astype(int)
+    h, w = floor.shape[0] // FAR, floor.shape[1] // FAR
+    small = floor.reshape(h, FAR, w, FAR, 3).mean((1, 3))
+    nearest = ((small[:, :, None] - ramp) ** 2).sum(-1).argmin(-1)
+    lamps = fbm((h, w), (3, 5), spec["seed"] + 7, 2)
+    lit = np.digitize(lamps, np.quantile(lamps, (0.55, 0.86)))
+    return paint(np.clip(nearest + BELOW[theme] + lit, 0, len(ramp) - 1), spec["f"])
 
 
 def dark():
