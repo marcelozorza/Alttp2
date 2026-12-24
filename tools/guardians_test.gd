@@ -1,0 +1,205 @@
+extends PlayTest
+## Teste dos quatro chefes antigos, os que partem de enemies/boss.gd sem regra própria de
+## movimento: o guardião de gelo, a sentinela, o guardião antigo e o colosso. Rodado pelo
+## Godot sem tela, junto com o teste de fumaça (tools/run_smoke_test.sh):
+##
+##     godot --headless --fixed-fps 60 --path . res://tools/guardians_test.tscn
+##
+## Na sala de verdade de cada um, confere que casca cede a que golpe, que a investida
+## corre na direção travada, que a onda se pula (a alta, só com a mola forte) e que ele
+## luta na sala inteira: a onda chega ao canto mais longe, quem está longe ou no vão da
+## porta leva outra pancada no lugar da investida, a porta não prende o chefe, e o golpe
+## tomado junto dela não joga o Giorgino para fora. Confere também que o desenho não pisca
+## de lado enquanto ele anda. Cada conferência imprime uma linha, e a última diz quantas
+## falharam. Não muda nada no projeto.
+
+## Golpes que tiram a casca de cada chefe, na ordem, por capítulo.
+const KEYS := {
+	0: [Hit.Kind.FIRE],
+	1: [Hit.Kind.BLAST, Hit.Kind.FIRE],
+	2: [Hit.Kind.STRONG_FIRE],
+	3: [Hit.Kind.BLAST],
+}
+const COLOSSUS := 3
+const JUMP := &"item_a"
+## Lado a lado com ele, em pixels: dentro do alcance da investida, sem encostar.
+const BESIDE := Vector2(100.0, 0.0)
+## Longe o bastante para o pulo caber entre a pancada e a chegada da onda.
+const APART := Vector2(200.0, 0.0)
+## Velocidade da onda (enemies/shockwave.gd), em pixels por segundo.
+const WAVE_SPEED := 240.0
+## Ticks do aperto até o meio do pulo, na mola comum e na forte.
+const RISE := 16
+const STRONG_RISE := 21
+## Ticks que qualquer ciclo de ataque leva, e a volta inteira da onda na sala maior.
+const CYCLE := 300
+const LONG_WAVE := 480
+
+var _boss: Boss
+var _room := Rect2i()
+var _name := ""
+
+
+func _run() -> void:
+	for number: int in KEYS:
+		RunSettings.chapter = number
+		await _open_chapter(ChapterData.load_number(number))
+		_boss = _in_chapter(Boss)[0]
+		_room = _room_of(ChapterMap.cell_of(_boss.global_position))
+		_name = _boss.name
+		_player.restore(Item.bits([Item.Id.SPRING]), _player.max_health_cap)
+		# A primeira pancada não pode pegar a entrada na sala.
+		await _place(_boss.arena.get_center())
+		_check_shell(KEYS[number])
+		await _check_charge()
+		await _check_turning()
+		await _check_waves(number == COLOSSUS)
+		await _check_corners()
+		await _check_door()
+		_chapter.queue_free()
+		await _frames(4)
+	await _finish_checks("GUARDIÕES")
+
+
+## Repõe o chefe acordado num ponto, com o Giorgino em outro, e escolhe o próximo ataque.
+func _face_off(boss_at: Vector2, hero_at: Vector2, slam: bool) -> void:
+	_chapter.rooms.activate(_room, false)
+	for wave: Node in _in_chapter(Shockwave):
+		wave.queue_free()
+	await _place(hero_at, Vector2.ZERO, 1)
+	_player.set("_invincible_until_tick", 0)
+	_chapter.rooms.activate(_room, true)
+	_boss.global_position = boss_at
+	_boss.set("_next_is_slam", slam)
+	_boss.call("_enter", Boss.State.APPROACH)
+
+
+## Espera um estado do chefe com o Giorgino preso no lugar.
+func _wait_state(state: Boss.State, hero_at: Vector2) -> bool:
+	for _i: int in CYCLE:
+		if _boss.get("_state") == state:
+			return true
+		_player.global_position = hero_at
+		await get_tree().physics_frame
+	return false
+
+
+## O próximo aviso que ele dá: a pancada ou a investida.
+func _next_warning(hero_at: Vector2) -> Boss.State:
+	for _i: int in CYCLE:
+		_player.global_position = hero_at
+		await get_tree().physics_frame
+		if _boss.get("_state") in [Boss.State.SLAM_WINDUP, Boss.State.CHARGE_WINDUP]:
+			return _boss.get("_state")
+	return Boss.State.DORMANT
+
+
+func _check_shell(keys: Array) -> void:
+	var full := _boss.health
+	for key: Hit.Kind in keys:
+		for kind: Hit.Kind in [Hit.Kind.SWORD, Hit.Kind.FIRE, Hit.Kind.BLAST]:
+			if kind != key:
+				_boss.take_hit(1, Vector2.UP, kind)
+		_expect("%s: com a casca, o golpe errado não fere" % _name, _boss.health == full)
+		_boss.take_hit(1, Vector2.UP, key)
+	_boss.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	_expect("%s: sem a casca, a espada fere" % _name, _boss.health == full - 1)
+
+
+## A direção trava no aviso: parado, ele leva, e com um passo para o lado, não.
+func _check_charge() -> void:
+	var middle := _boss.arena.get_center()
+	for step: Vector2 in [Vector2.ZERO, Vector2(0.0, 48.0)]:
+		var hero := middle + BESIDE
+		await _face_off(middle, hero, false)
+		var warned := await _wait_state(Boss.State.CHARGE_WINDUP, hero)
+		await _wait_state(Boss.State.CHARGE_RECOVER, hero + step)
+		var hurt := _player.health < _player.max_health
+		if step == Vector2.ZERO:
+			_expect("%s: investe em quem está perto e parado" % _name, warned and hurt)
+		else:
+			_expect("%s: um passo para o lado evita a investida" % _name, warned and not hurt)
+
+
+## Quem anda para o Giorgino na divisa entre duas direções não fica trocando de lado.
+func _check_turning() -> void:
+	var from := _boss.arena.position + Vector2(60.0, 60.0)
+	var hero := from + Vector2.from_angle(PI / 8.0) * 260.0
+	await _face_off(from, hero, true)
+	var clips: Array[StringName] = []
+	while _boss.get("_state") == Boss.State.APPROACH:
+		_player.global_position = hero
+		await get_tree().physics_frame
+		var clip: StringName = _boss.art.get("_clip")
+		if clips.is_empty() or clips[-1] != clip:
+			clips.append(clip)
+	_expect("%s: andando, o desenho não pisca de lado" % _name, clips.size() <= 3)
+
+
+## A onda comum se pula com a mola. A alta, só com a mola forte.
+func _check_waves(tall: bool) -> void:
+	await _check_jump("a mola", RISE, not tall)
+	if tall:
+		_player.give_item(Item.Id.STRONG_SPRING)
+		await _check_jump("a mola forte", STRONG_RISE, true)
+
+
+## Pula para estar no alto quando a frente da onda passa.
+func _check_jump(spring: String, rise: int, passes: bool) -> void:
+	var middle := _boss.arena.get_center()
+	var hero := middle + APART
+	await _face_off(middle, hero, true)
+	await _wait_state(Boss.State.SLAM_RECOVER, hero)
+	var pace := WAVE_SPEED * Creature.SPEED_SCALE / Engine.physics_ticks_per_second
+	await _frames(roundi(hero.distance_to(_boss.global_position) / pace) - rise)
+	await _tap([JUMP])
+	await _frames(60)
+	var hurt := _player.health < _player.max_health
+	_expect("%s: %s %s a onda" % [_name, spring, "pula" if passes else "não pula"], hurt != passes)
+
+
+## Do outro canto da sala, a onda chega, e no lugar da investida vem outra pancada. Perto,
+## os dois ataques se alternam.
+func _check_corners() -> void:
+	var arena := _boss.arena.grow_individual(-40.0, -40.0, -40.0, -16.0)
+	var hero := arena.end
+	await _face_off(arena.position, hero, true)
+	await _wait_state(Boss.State.SLAM_RECOVER, hero)
+	var warning := await _next_warning(hero)
+	_expect("%s: de longe, repete a pancada" % _name, warning == Boss.State.SLAM_WINDUP)
+	for _i: int in LONG_WAVE:
+		if _player.health < _player.max_health:
+			break
+		_player.global_position = hero
+		await get_tree().physics_frame
+	_expect("%s: a onda chega ao canto mais longe" % _name, _player.health < _player.max_health)
+	hero = _boss.arena.get_center() + BESIDE
+	await _face_off(_boss.arena.get_center(), hero, true)
+	await _wait_state(Boss.State.SLAM_RECOVER, hero)
+	warning = await _next_warning(hero)
+	_expect("%s: de perto, depois da pancada investe" % _name, warning == Boss.State.CHARGE_WINDUP)
+
+
+func _check_door() -> void:
+	var sill := Vector2(_boss.arena.get_center().x, _boss.arena.end.y)
+	# Atrás do Giorgino, ele desce até a boca da porta, e a pancada é o que alcança o vão.
+	var hero := sill + Vector2(0.0, 16.0)
+	await _face_off(sill + Vector2(0.0, -20.0), hero, false)
+	var warning := await _next_warning(hero)
+	_expect("%s: no vão da porta, dá a pancada" % _name, warning == Boss.State.SLAM_WINDUP)
+	# Com o Giorgino ao lado, ele sai de lá.
+	hero = sill + Vector2(160.0, -10.0)
+	var from := _boss.global_position
+	_boss.call("_enter", Boss.State.APPROACH)
+	await _wait_state(Boss.State.CHARGE_WINDUP, hero)
+	var walked := _boss.global_position.x - from.x
+	_expect("%s: a boca da porta não o prende" % _name, walked > 40.0)
+	# A investida que acerta junto da porta não o joga na outra sala.
+	hero = sill + Vector2(0.0, -10.0)
+	await _face_off(hero + Vector2(0.0, -100.0), hero, false)
+	await _wait_state(Boss.State.CHARGE, hero)
+	_boss.health = 1
+	await _frames(60)
+	_expect("%s: a investida acerta junto da porta" % _name, _player.health < _player.max_health)
+	_expect("%s: e o Giorgino não sai da sala" % _name, _room.has_point(_here()))
+	_expect("%s: nem o chefe se cura" % _name, _boss.health == 1)

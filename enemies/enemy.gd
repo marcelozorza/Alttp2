@@ -224,11 +224,12 @@ func _update_state() -> void:
 				_enter(State.APPROACH)
 		State.APPROACH:
 			_approach_direction = GameMath.snap_8(to_player)
-			_look_direction = _approach_direction
+			_look_direction = turned(_look_direction, to_player)
 			if not in_sight:
 				_enter(State.IDLE)
 			elif to_player.length() <= attack_range and not contact_damage:
 				_lunge_direction = _approach_direction
+				_look_direction = _approach_direction
 				_enter(State.WINDUP)
 			elif _can_throw(to_player.length()):
 				_enter(State.THROW_WINDUP)
