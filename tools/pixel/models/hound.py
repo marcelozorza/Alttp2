@@ -26,6 +26,9 @@ IRON_COLLAR = Material("iron", gloss=0.4, shift=0.0)
 STONE = cracked("iron", 0.08, contrast=1.1, drop=0.4)
 ICE = cracked("ice", 0.02, 0.8, drop=-0.24, contrast=1.1)
 ICICLE = Material("ice", gloss=0.9, shift=0.14)
+# A armadura do Cérbero é clara, para se ver de longe no pelo preto.
+ARMOR = Material("slate", shift=0.2, gloss=0.35)
+ARMOR_CRACK = {"k": "#17151f", "w": "#f6fcff"}
 BLACK = fur("iron", -0.32, 0.04, 0.9)
 TAN = fur("orange", -0.1, 0.03, 0.9)
 FAWN = fur("gold", -0.22, 0.03, 0.72)
@@ -129,10 +132,11 @@ def _front_leg(m, coat, shoulder, paw, armor):
     m.limb(middle, wrist, 7.0, 6.2, coat.points, blend=1)
     _foot(m, coat, wrist - np.array([0, 7.0, -1.0]))
     if armor:
-        m.limb(middle + np.array([0, 2.0, 1.4]), wrist + np.array([0, 2.0, 1.4]), 8.2, 7.4, armor)
+        m.limb(middle + np.array([0, 2.0, 1.4]), wrist + np.array([0, 2.0, 1.4]), 8.6, 7.6, ARMOR)
+        m.ball(middle + np.array([0, 2.4, 1.4]), (9.6, 3.4, 9.6), ARMOR)
 
 
-def _back_leg(m, coat, hip, paw):
+def _back_leg(m, coat, hip, paw, armor):
     side = np.sign(hip[0])
     paw = np.array(paw, float)
     heel = paw + np.array([0, 15.0, -9.0])
@@ -140,6 +144,8 @@ def _back_leg(m, coat, hip, paw):
     m.limb(hip, knee, 15.0, 9.4, coat.body, blend=5)
     m.limb(knee, heel, 8.6, 5.6, coat.body, blend=2)
     m.limb(heel, heel - np.array([0, 9.0, -6.0]), 5.4, 5.8, coat.points, blend=1.5)
+    if armor:
+        m.limb(knee * 0.35 + heel * 0.65, heel, 8.0, 7.2, ARMOR)
     _foot(m, coat, heel - np.array([0, 15.0, -9.0]))
 
 
@@ -205,8 +211,9 @@ def _pose(clip, t, wave):
     return p
 
 
-def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=False):
-    """Cão de guarda enorme, de quatro, com uma ou três cabeças."""
+def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember=False):
+    """Cão de guarda enorme, de quatro, com uma ou três cabeças. armor veste as placas
+    de pedra, e ember mostra a brasa do peito."""
     turn = t * TAU
     wave = math.sin(turn)
     coat = COATS[looks]
@@ -221,7 +228,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
         if i < 2:
             _front_leg(m, coat, chest + np.array([side * 15.0, -3.0, 2.0]), paw, armor)
         else:
-            _back_leg(m, coat, rump + np.array([side * 11.0, -2.0, -1.0]), paw)
+            _back_leg(m, coat, rump + np.array([side * 11.0, -2.0, -1.0]), paw, armor)
     # Tronco: garupa, lombo mais fino e peito fundo.
     m.ball(rump, (17.4, 16.4, 18.0), coat.body, rot=(pitch, 0, 0))
     waist = rump * 0.5 + chest * 0.5 + np.array([0, 1.6, 0])
@@ -232,12 +239,6 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
         for side in (-1, 1):
             m.ball((side * 14.6, -1.0, 3.0), (10.0, 16.0, 13.0), coat.body, rot=(12, 0, 0), blend=3)
         m.ball((0, -6.0, 13.0), (12.0, 11.0, 8.0), coat.chest, blend=2)
-        if armor:
-            m.ball((0, -3.0, 13.4), (17.0, 15.0, 9.4), armor, blend=0)
-            m.box((0, -3.0, 22.6), (1.3, 11.0, 1.4), GOLD, round=0.8)
-            for side in (-1, 1):
-                m.ball((side * 17.0, 4.0, 2.0), (9.4, 11.4, 12.4), armor)
-                m.ball((side * 25.0, 6.0, 4.0), 2.6, GOLD)
         if ember:
             m.ball((0, -5.0, 19.0), (8.6, 9.6, 4.6), GLOW)
             m.ball((0, -4.0, 22.0), (4.6, 5.4, 3.0), CORE)
@@ -251,6 +252,8 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
             m.limb((swing * 0.5, 13.0, -24.0), (swing, 22.0, -34.0), 3.4, 1.6, coat.body, blend=2)
         else:
             m.limb((0, 11.0, -12.0), (wave * 1.4, 17.0, -18.0), 4.6, 3.6, coat.body, blend=2)
+    if armor:
+        _armor(m, rump, chest, pitch)
     if coat.cracks:
         _body_cracks(m, coat.cracks, rump, waist, chest, pitch)
     if coat.icicles:
@@ -272,6 +275,28 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
             head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6)
     m.pop()
     return m
+
+
+def _armor(m, rump, chest, pitch):
+    """Armadura de placas de pedra com espigões: peito, ombros, lombo e ancas, rachada
+    como a parede que a bomba abre."""
+    with m.push(tuple(rump * 0.5 + chest * 0.5 + np.array([0, 4.0, 0])), (pitch, 0, 0)):
+        m.stone((0, 0, 0), (21.0, 18.0, 20.0), ARMOR)
+        for side in (-1, 1):
+            crack(m, "wide", (side * 19.0, 4.0, 0.0), (side, 0.3, 0), ARMOR_CRACK, side > 0)
+        for z in (-24.0, -11.0, 2.0, 15.0):
+            m.cylinder((0, 19.0 - abs(z + 4.0) * 0.12, z), 5.4, 7.6, ARMOR, rot=(-16, 0, 0), top=0.5, round=0.4)
+    with m.push(tuple(rump), (pitch, 0, 0)):
+        for side in (-1, 1):
+            m.stone((side * 15.6, 2.0, 0.0), (14.0, 16.4, 16.4), ARMOR, rot=(0, side * 90, 0))
+            crack(m, "middle", (side * 28.4, 2.0, 1.0), (side, 0.1, 0), ARMOR_CRACK, side < 0)
+    with m.push(tuple(chest), (pitch, 0, 0)):
+        m.stone((0, -4.0, 13.4), (19.0, 17.0, 11.0), ARMOR)
+        crack(m, "middle", (-4.0, -4.0, 22.8), (-0.1, 0, 1), ARMOR_CRACK)
+        for side in (-1, 1):
+            m.stone((side * 18.0, 3.0, 1.0), (14.6, 17.0, 16.4), ARMOR, rot=(0, side * 90, 0))
+            m.cylinder((side * 26.0, 17.0, -2.0), 5.0, 7.4, ARMOR, rot=(-14, 0, side * -34), top=0.5, round=0.4)
+            crack(m, "middle", (side * 31.0, 3.0, 1.0), (side, 0.2, 0.1), ARMOR_CRACK, side > 0)
 
 
 def _body_cracks(m, colors, rump, waist, chest, pitch):

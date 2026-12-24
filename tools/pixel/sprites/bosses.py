@@ -2,7 +2,7 @@
 
 from ..models import bosses as b
 from ..models.crab import SHELLS, crab
-from ..models.hound import STONE, hound
+from ..models.hound import hound
 from ..sheet import SIDES, Sheet
 
 # Sequência: quadros, ticks de cada um.
@@ -99,7 +99,7 @@ def _furrow():
 def items():
     return [
         *(_boss(f"crab_{skin}", lambda clip, t, skin=skin: crab(clip, t, skin), falls=WALK if skin == "core" else None) for skin in SHELLS),
-        _hound("cerberus_shell", looks="cerberus", heads=3, armor=STONE, front=12.0),
+        _hound("cerberus_shell", looks="cerberus", heads=3, armor=True, front=12.0),
         _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0, falls=WALK),
         _hound("sentinel_shell", looks="stone", collar="carved"),
         _hound("sentinel_frost", looks="ice", collar="carved"),
