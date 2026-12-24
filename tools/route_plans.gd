@@ -85,37 +85,49 @@ const CHAPTER_ONE := [
 # --- Capítulo 2, a geleira ---------------------------------------------
 
 const CHAPTER_TWO := [
-	# Galeria oeste (1,4): a placa longe, e três ventiladores levam o Giorgino
-	# em volta da ilha até a grade verde, a tempo. Por cima, pelo gelo, o
-	# vento contra não deixa chegar.
-	["go", Vector2i(37, 42)],
-	["hold", DOWN, 52],
-	["hold", LEFT, 92],
-	["hold", UP, 6],
-	["hold", LEFT, 8],
-	["hold", UP, 40],
+	# Gruta da geada: da placa, por cima do lago, até a grade verde.
+	["go", Vector2i(58, 56)],
+	["go", Vector2i(59, 56)],
+	["hold", Vector2i(1, -1), 42],
+	["hold", RIGHT, 120],
 	["chest", "A"],
-	# A placa de dentro abre a grade para sair.
-	["go", Vector2i(23, 41)],
-	["go", Vector2i(23, 45)],
-	# Galeria leste (3,4): três tochas, duas de um lado do lago de gelo e
-	# uma do outro, e a porta amarela da chave.
-	["flame", Vector2i(72, 44), UP],
-	["flame", Vector2i(61, 44), UP],
-	["flame", Vector2i(61, 44), DOWN],
-	["wait", 30],
-	["expect", Vector2i(60, 40), ChapterMap.Block.TORCH_DOOR],
-	["chest", "B"],
-	["chest", "H"],
-	["chest", "D"],
-	["chest", "E"],
+	["go", Vector2i(77, 54)],
+	["go", Vector2i(78, 54)],
+	["go", Vector2i(74, 58)],
+	# Gruta do vento: os três ventiladores levam o Giorgino a tempo.
+	["go", Vector2i(24, 58)],
+	["go", Vector2i(23, 59)],
+	["hold", RIGHT, 90],
+	["hold", UP, 60],
+	["hold", LEFT, 110],
 	["chest", "K"],
-	["chest", "F"],
-	["chest", "C"],
-	["chest", "G"],
-	["chest", "I"],
-	["push", Vector2i(89, 26), LEFT, 400],
+	["go", Vector2i(19, 54)],
+	["go", Vector2i(20, 54)],
+	["go", Vector2i(24, 53)],
+	# Lago: as três tochas de um lugar só.
+	["flame", Vector2i(45, 41), LEFT],
+	["flame", Vector2i(45, 41), RIGHT],
+	["flame", Vector2i(45, 41), DOWN],
+	["wait", 30],
+	["expect", Vector2i(24, 22), ChapterMap.Block.TORCH_DOOR],
+	["chest", "B"],
+	# Galeria leste: as três tochas longe umas das outras, por cima do gelo.
+	["flame", Vector2i(81, 38), RIGHT],
+	["flame", Vector2i(76, 38), DOWN],
+	["flame", Vector2i(76, 34), LEFT],
+	["wait", 30],
+	["expect", Vector2i(68, 22), ChapterMap.Block.TORCH_DOOR],
+	["chest", "E"],
+	# Galeria oeste: o bloco pesado abre a grade do coração.
+	["push", Vector2i(13, 34), RIGHT, 400],
 	["chest", "J"],
+	# Do outro lado da muralha.
+	["chest", "D"],
+	["chest", "H"],
+	["chest", "F"],
+	["chest", "I"],
+	["chest", "G"],
+	["chest", "C"],
 	["boss"],
 ]
 

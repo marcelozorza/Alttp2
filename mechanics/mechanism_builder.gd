@@ -70,7 +70,8 @@ func add(character: String, cell: Vector2i) -> bool:
 				_ice = IceField.new()
 				_ground.add_child(_ice)
 				_chapter.get_node("Mirror").add_child(_ice.snow)
-			_ice.cells[cell] = true
+				for iced: Vector2i in _chapter.map.iced_cells():
+					_ice.cells[iced] = true
 	return true
 
 

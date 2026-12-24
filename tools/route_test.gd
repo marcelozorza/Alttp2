@@ -359,10 +359,11 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 ## antes: no vento, o caminho até uma casa empaca.
 func _hold_toward(dir: Vector2i, ticks: int) -> void:
 	_release_all()
-	var action := _action_for(dir)
-	Input.action_press(action)
+	for side: Vector2i in [Vector2i(dir.x, 0), Vector2i(0, dir.y)]:
+		if side != Vector2i.ZERO:
+			Input.action_press(_action_for(side))
 	await _frames(ticks)
-	Input.action_release(action)
+	_release_all()
 	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _here()], true)
 
 
@@ -501,7 +502,8 @@ func _scan_wind() -> void:
 func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 	var character := _map.tile(cell)
 	var kind := Cell.FLOOR
-	if character == "#" or character == " " or ChapterMap.is_location(character):
+	var solid := "# " + MapLegend.TORCH
+	if solid.contains(character) or ChapterMap.is_location(character):
 		kind = Cell.SOLID
 	elif character == MapLegend.HOLE:
 		kind = Cell.HOLE
@@ -748,7 +750,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 			await _frames(40)
 			return false
 		var offset := target - _player.global_position
-		var close := ARRIVE if index < path.size() - 1 else DEADZONE + 1.0
+		var close := ARRIVE if index < path.size() - 1 or _player.on_ice else DEADZONE + 1.0
 		if offset.length() <= close:
 			return true
 		# No vento, vale chegar à linha da casa: o vento empurra de lado, e o
@@ -761,6 +763,8 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 		_flap(path, index)
 		if windy:
 			_steer_both(offset)
+		elif _player.on_ice:
+			_steer_both(offset - _slide(path, index))
 		else:
 			_steer(offset)
 		await _frames(1)
@@ -782,6 +786,18 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 				_release_all()
 				return false
 	return false
+
+
+## Quanto o Giorgino ainda desliza no gelo se virar agora para o outro lado. No meio de
+## uma reta e na última casa antes do chão firme, ele só cuida de não sair da linha.
+func _slide(path: Array, index: int) -> Vector2:
+	var grip := _player.walk_speed / _player.ice_acceleration_time
+	var drift := _player.velocity * _player.velocity.length() / (2.0 * grip)
+	var step: Vector2i = path[index][2]
+	var goes_on: bool = index < path.size() - 1 and path[index + 1][2] == step
+	if goes_on or _map.tile(path[index][0]) != MapLegend.ICE:
+		drift -= drift.project(Vector2(step))
+	return drift
 
 
 ## Um inimigo no caminho, como o rastro no corredor: a espada o tira.

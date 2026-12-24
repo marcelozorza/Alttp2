@@ -96,7 +96,8 @@ static func _rail_path(
 		while path.back() != target:
 			var last: Vector2i = path.back()
 			var cell: Vector2i = last + (target - last).sign()
-			if not ".=0".contains(map.tile(cell)) or map.height_level(cell) != 0:
+			var is_free := map.is_plain(cell) or "=0".contains(map.tile(cell))
+			if not is_free or map.height_level(cell) != map.height_level(from):
 				return []
 			path.append(cell)
 	return path

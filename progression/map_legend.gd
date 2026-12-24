@@ -29,6 +29,8 @@ const STAIRWAY := "≡"
 const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"
+## Tocha de tempo (mechanics/timed_torch.gd).
+const TORCH := "/"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
 const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
@@ -73,7 +75,7 @@ const BOSSES := {
 const MECHANISMS := {
 	"!": [&"crystal"],
 	";": [&"plate"],
-	"/": [&"torch"],
+	TORCH: [&"torch"],
 	# Olho de pedra: só o osso bumerangue o abre.
 	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.

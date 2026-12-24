@@ -112,7 +112,7 @@ func on_floor(view: MapView) -> void:
 		if decor.look.shine > 0.0:
 			polished = true
 			_polish(ground, view, decor)
-	for cell: Vector2i in map.find_all(MapLegend.ICE):
+	for cell: Vector2i in map.iced_cells():
 		_brighten(cell)
 		ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - ICE_SHINE))
 	for decor: RoomDecor in view.decors:

@@ -80,6 +80,8 @@ const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 const PILLAR := "‖"
 const PILLARS_ABREAST := 2
 const NO_CELL := Vector2i(-1, -1)
+## Com tantas casas de gelo liso ao lado, uma casa ocupada também é de gelo.
+const AMID_ICE := 3
 
 var width := 0
 var height := 0
@@ -263,6 +265,20 @@ func find_all(character: String) -> Array[Vector2i]:
 				x = _rows[y].find(character, x + 1)
 		_places[character] = found
 	return _places[character]
+
+
+## As casas de gelo liso. Um inimigo ou uma tocha no meio do lago toma o caractere da
+## casa, e o gelo continua embaixo dele.
+func iced_cells() -> Array[Vector2i]:
+	var iced := find_all(MapLegend.ICE).duplicate()
+	for character: String in MapLegend.ENEMIES.keys() + [MapLegend.TORCH]:
+		for cell: Vector2i in find_all(character):
+			var around := STEPS.filter(
+				func(step: Vector2i) -> bool: return tile(cell + step) == MapLegend.ICE
+			)
+			if around.size() >= AMID_ICE:
+				iced.append(cell)
+	return iced
 
 
 ## Primeira casa com o caractere, ou NO_CELL.
