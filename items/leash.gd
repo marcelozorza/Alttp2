@@ -16,12 +16,14 @@ extends Node2D
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
 ##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
 ## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
+## - O capacete da toupeira (enemies/drill_mole.gd): a guia a arranca da parede e
+##   fica presa nela durante o voo.
 ## - Qualquer outra coisa sólida: a guia volta.
 ##
 ## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
 ## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
 
-enum State { OUT, BACK, PULL }
+enum State { OUT, BACK, PULL, HAUL }
 
 const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
@@ -43,9 +45,15 @@ const OUT_TICKS := 15
 const SUBSTEPS := 2
 ## Velocidade do puxão até a estaca, em pixels por segundo: 8 casas.
 const PULL_SPEED := 256.0
-## De onde a guia sai, em relação aos pés do Giorgino, e a altura do desenho
-## da ponta acima do chão.
-const HAND := Vector2(0.0, -14.0)
+## De onde a guia sai: a pata estendida, em relação aos pés do Giorgino. De costas o
+## corpo tapa a pata, e a guia só aparece acima da cabeça.
+const HANDS := {
+	Vector2.DOWN: Vector2(0.0, -4.0),
+	Vector2.UP: Vector2(0.0, -30.0),
+	Vector2.LEFT: Vector2(-10.0, -7.0),
+	Vector2.RIGHT: Vector2(10.0, -7.0),
+}
+## Altura do desenho da ponta acima do chão.
 const TIP_HEIGHT := 10.0
 ## Tamanho da ponta para a colisão.
 const TIP_SIZE := Vector2(12.0, 12.0)
@@ -73,6 +81,10 @@ var _carried: Node2D
 var _crate: Pushable
 var _crate_ticks := 0
 var _pull_target := Vector2.ZERO
+## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
+var _hauled: Node2D
+var _grip := Vector2.ZERO
+var _haul_ticks := 0
 var _floating := false
 var _shape := RectangleShape2D.new()
 
@@ -88,13 +100,20 @@ static func launch(thrower: Player) -> Leash:
 	return leash
 
 
-## Verdadeiro enquanto a guia do Giorgino está fora: ele não anda.
-static func is_out(thrower: Player) -> bool:
+## A última guia que o Giorgino lançou, enquanto ela está em cena.
+static func of(thrower: Player) -> Leash:
+	var last: Leash
 	for node: Node in thrower.get_tree().get_nodes_in_group(GROUP):
 		var leash := node as Leash
 		if leash and leash.player == thrower and not leash.is_queued_for_deletion():
-			return true
-	return false
+			last = leash
+	return last
+
+
+## Verdadeiro enquanto a guia do Giorgino está fora: ele não anda.
+static func is_out(thrower: Player) -> bool:
+	var leash := of(thrower)
+	return leash != null and not leash.is_hauling()
 
 
 func _ready() -> void:
@@ -115,6 +134,21 @@ func is_pulling() -> bool:
 	return _state == State.PULL
 
 
+## Verdadeiro enquanto ela traz alguém pelo ar. O Giorgino já está livre.
+func is_hauling() -> bool:
+	return _state == State.HAUL
+
+
+## Larga a estaca e fica presa em who, que voa por conta própria durante ticks ticks.
+## grip é onde ela o segura, a partir dos pés dele.
+func haul(who: Node2D, grip: Vector2, ticks: int) -> void:
+	_release_floating()
+	_state = State.HAUL
+	_hauled = who
+	_grip = grip
+	_haul_ticks = ticks
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or player.is_dead():
 		_finish()
@@ -126,6 +160,8 @@ func _physics_process(delta: float) -> void:
 			_advance_back()
 		State.PULL:
 			_advance_pull(delta)
+		State.HAUL:
+			_advance_haul()
 	queue_redraw()
 
 
@@ -167,6 +203,17 @@ func _advance_pull(delta: float) -> void:
 		return
 	if player.move_and_collide(to_target.normalized() * step):
 		_finish()
+
+
+## O Giorgino acompanha com o corpo quem voa preso na ponta.
+func _advance_haul() -> void:
+	_haul_ticks -= 1
+	if _haul_ticks <= 0 or not is_instance_valid(_hauled):
+		_finish()
+		return
+	var way := _hauled.global_position - player.global_position
+	if way != Vector2.ZERO:
+		direction = GameMath.snap_4(way)
 
 
 ## Procura o que a ponta toca agora. Devolve verdadeiro se a ida acabou.
@@ -281,27 +328,36 @@ func _finish() -> void:
 	queue_free()
 
 
-## A guia entre dois pontos de canvas: contorno, fita e o brilho da costura.
-## slack é quanto ela cede no meio, e em 0 ela está esticada.
-static func draw_strap(canvas: CanvasItem, from: Vector2, to: Vector2, slack := 0.0) -> void:
+func _draw() -> void:
+	if not is_instance_valid(player):
+		return
+	var paw := ArtTexture.pixel(player.global_position + HANDS[direction])
+	var tip := ArtTexture.pixel(_drawn_tip())
+	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
+		return
+	if _state == State.OUT or _state == State.BACK:
+		GroundShadow.draw(self, _tip, 14.0)
+	_draw_strap(paw, tip, LINE_SLACK if _state == State.BACK else 0.0)
+	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
+
+
+## A ponta fica um pouco acima do chão, ou em quem ela traz pelo ar.
+func _drawn_tip() -> Vector2:
+	if is_instance_valid(_hauled):
+		return _hauled.global_position + _grip
+	return _tip + Vector2(0.0, -TIP_HEIGHT)
+
+
+## A guia entre a pata e a ponta: contorno, fita e o brilho da costura. slack é quanto
+## ela cede no meio, e em 0 ela está esticada.
+func _draw_strap(from: Vector2, to: Vector2, slack: float) -> void:
 	var points := PackedVector2Array()
 	for part: int in LINE_PARTS + 1:
 		var t := float(part) / LINE_PARTS
 		var sag := Vector2(0.0, slack * 4.0 * t * (1.0 - t))
 		points.append(ArtTexture.pixel(from.lerp(to, t) + sag))
-	canvas.draw_polyline(points, LINE_SHADE, LINE_WIDTH * 2.0)
-	canvas.draw_polyline(points, LINE_COLOR, LINE_WIDTH)
+	draw_polyline(points, LINE_SHADE, LINE_WIDTH * 2.0)
+	draw_polyline(points, LINE_COLOR, LINE_WIDTH)
 	for part: int in range(0, LINE_PARTS, 2):
 		var lift := Vector2(0.0, -STITCH)
-		canvas.draw_line(points[part] + lift, points[part + 1] + lift, LINE_LIGHT, STITCH)
-
-
-func _draw() -> void:
-	if not is_instance_valid(player):
-		return
-	var hand := ArtTexture.pixel(player.global_position + HAND)
-	var tip := ArtTexture.pixel(_tip + Vector2(0.0, -TIP_HEIGHT))
-	if _state != State.PULL:
-		GroundShadow.draw(self, _tip, 14.0)
-	draw_strap(self, hand, tip, LINE_SLACK if _state == State.BACK else 0.0)
-	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
+		draw_line(points[part] + lift, points[part + 1] + lift, LINE_LIGHT, STITCH)

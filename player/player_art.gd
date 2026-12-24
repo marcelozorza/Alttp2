@@ -250,7 +250,9 @@ func _pose_tool() -> bool:
 		return _pose(&"glide", Clock.tick)
 	if Fusion.holds(_player) or HandFan.holds(_player):
 		return _pose(&"blow", Clock.tick)
-	if Leash.is_out(_player):
+	var leash := Leash.of(_player)
+	if leash and not (leash.is_hauling() and _is_moving()):
+		_toward = leash.direction
 		return _pose(&"reach", Clock.tick)
 	if _player.belt.is_flying():
 		var whole := SHEET.duration(&"flap_down")
