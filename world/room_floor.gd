@@ -10,6 +10,8 @@ extends RefCounted
 ## casas.
 const SKIRT := 0.4
 const EMBLEM_GAP := 0.5
+## O menor piso livre, em casas, que pede uma peça no meio, mesmo fora do centro da sala.
+const LANDMARK := 65
 ## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles.
 const LITTER := 3
 const LITTER_GAP := 4.0
@@ -175,8 +177,8 @@ func _lay_arena() -> void:
 ## A peça do centro troca de uma sala para a vizinha. Se a da vez não cabe no meio, tenta a
 ## outra, e se é por uma parede ou um buraco encostado nela, as duas tentam o meio do maior
 ## piso livre e do igual a ele do outro lado. Se é por outra coisa, a peça vai para baixo de
-## um baú. Nas ilhas da torre, cada uma leva a dela, e a da mina não sai de onde os trilhos
-## se cruzam.
+## um baú e, sem baú para isso, para o meio do piso livre, se ele é bem largo. Nas ilhas da
+## torre, cada uma leva a dela, e a da mina não sai de onde os trilhos se cruzam.
 func _place_emblems() -> void:
 	var screen := _area.position / ChapterRooms.ROOM_TILES
 	var turn := screen.x + screen.y + _look.first_emblem
@@ -185,21 +187,22 @@ func _place_emblems() -> void:
 			turn = _place_emblem(open_floor, turn, 0.0) + 1
 	elif _look.track:
 		_place_emblem(_area, turn, 0.0)
-	elif _place_emblem(_area, turn, EMBLEM_GAP) >= 0:
-		return
-	elif _emblem_for(_area, turn, 0.0) >= 0:
+	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0:
+		var least := 0 if _emblem_for(_area, turn, 0.0) >= 0 else LANDMARK
+		if least > 0 and _show_off_chest(turn):
+			return
 		for open_floor: Rect2i in open_floors():
-			_place_emblem(open_floor, turn, EMBLEM_GAP)
-	else:
-		_show_off_chest(turn)
+			if open_floor.get_area() >= least:
+				_place_emblem(open_floor, turn, EMBLEM_GAP)
 
 
-## Põe a peça embaixo do primeiro baú da sala que tem chão livre em toda a volta.
-func _show_off_chest(turn: int) -> void:
+## Põe a peça embaixo do primeiro baú da sala que tem chão livre em toda a volta, se houver.
+func _show_off_chest(turn: int) -> bool:
 	for cell: Vector2i in ChapterMap.cells_in(_area):
 		if ChapterMap.is_location(_map.tile(cell)):
 			if _place_emblem(Rect2i(cell, Vector2i.ONE), turn, EMBLEM_GAP) >= 0:
-				return
+				return true
+	return false
 
 
 ## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1.
