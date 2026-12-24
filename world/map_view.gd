@@ -40,6 +40,7 @@ var lights: Array[Array] = []
 var decors: Array[RoomDecor] = []
 
 var _painter: RoomPainter
+var _canvases: Array[RoomCanvas] = []
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
 var _lively: Array[Array] = []
 ## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
@@ -186,6 +187,15 @@ func build() -> void:
 		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
 
+## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
+## cai, as salas em volta se pintam de novo, com a passagem.
+func seal(place: Rect2i, shut: bool) -> void:
+	_painter.seal(place, shut)
+	for canvas: RoomCanvas in _canvases:
+		if canvas.decor.area.intersects(place.grow(1)):
+			canvas.queue_redraw()
+
+
 ## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as colunas
 ## soltas e os bichos do chão entre os personagens, porque elas escondem quem passa
 ## atrás.
@@ -234,6 +244,7 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	room.painter = _painter
 	room.decor = RoomDecor.new(map, area, look)
 	add_child(room)
+	_canvases.append(room)
 	postpone(room.decor, room)
 	decors.append(room.decor)
 	_add_loops(room)

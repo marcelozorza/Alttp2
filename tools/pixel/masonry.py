@@ -9,8 +9,8 @@ from . import palette
 from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
 
 S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
-# Quanto do topo da parede aparece na casa da face.
-CAP = 12
+# Quanto do topo da parede aparece na casa da face, e quanto disso é a quina clara.
+CAP, RIM = 12, 4
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
 
@@ -79,7 +79,7 @@ def _with_cap(face, cap, ramp):
     quina clara e a sombra que ela joga no alto da face."""
     out = np.concatenate([cap[-CAP:], face[: T - CAP - 2], face[-2:]])
     colors = palette.ramp(ramp)
-    for y, tone in ((CAP - 4, 3), (CAP - 3, 4), (CAP - 2, 5), (CAP - 1, 4)):
+    for y, tone in zip(range(CAP - RIM, CAP), (3, 4, 5, 4)):
         out[y, :, :3] = colors[tone]
     out[CAP, :, :3] = palette.rgb(palette.INK)
     index = np.arange(CAP + 1, CAP + 4)
@@ -98,7 +98,7 @@ def front(spec, value):
     return _with_cap(finish_face(value, ramp), cap, ramp)
 
 
-# ------------------------------------------------------- o topo e as quinas
+# -------------------------------------------------------------------- o topo
 
 
 def cap_texture(ramp, seed, style):
@@ -131,45 +131,6 @@ def gloom_pieces(color):
         j, i = divmod(number, 4)
         out[j * T : (j + 1) * T, i * T : (i + 1) * T, 3] = np.round(np.round(depth * 8) / 8 * 255)
     return out
-
-
-def edge_pieces(ramp):
-    """Bordas do topo da parede, uma casa por lado, e as quinas de dentro."""
-    colors = palette.ramp(ramp)
-    ink = palette.rgb(palette.INK)
-    pieces = {}
-    empty = lambda: np.zeros((T, T, 4), np.uint8)
-    # (cor, posição a partir da borda)
-    lines = [ink, colors[5], colors[4], colors[3], colors[1]]
-    widths = [1, 1, 2, 1, 2]
-    profile = [c for c, w in zip(lines, widths) for _ in range(w)]
-    dim = [ink, colors[3], colors[3], colors[2], colors[1], colors[1]]
-
-    def strip(side, tones):
-        image = empty()
-        for i, color in enumerate(tones):
-            target = {"n": (i, slice(None)), "s": (T - 1 - i, slice(None)), "w": (slice(None), i), "e": (slice(None), T - 1 - i)}[side]
-            image[target] = (*color, 255)
-        return image
-
-    pieces["n"] = strip("n", dim)
-    pieces["s"] = strip("s", profile)
-    pieces["w"] = strip("w", dim)
-    pieces["e"] = strip("e", profile[:6])
-    for name in "we":
-        low = pieces[name].copy()
-        low[: CAP - 4] = 0
-        pieces[name + "_low"] = low
-    for name, (sy, sx) in {"nw": (0, 0), "ne": (0, 1)}.items():
-        image = empty()
-        tones = profile[:6] if sy else dim
-        for i in range(6):
-            for j in range(6):
-                y = T - 1 - i if sy else i
-                x = T - 1 - j if sx else j
-                image[y, x] = (*tones[max(i, j)], 255)
-        pieces[name] = image
-    return pieces
 
 
 def hole_pieces(ramp, seed, face, deep=2, glow=None):

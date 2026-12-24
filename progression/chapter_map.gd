@@ -231,9 +231,13 @@ func is_inside(cell: Vector2i) -> bool:
 	return character != "#" and character != " "
 
 
-## Verdadeiro na parede que se vê de frente, com a sala ao sul.
+## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma
+## parede rachada não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
-	return is_wall(cell) and is_inside(cell + Vector2i.DOWN)
+	var below := cell + Vector2i.DOWN
+	return (
+		is_wall(cell) and is_inside(below) and block_at(below) not in [Block.CRACKED, Block.BOARDED]
+	)
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a

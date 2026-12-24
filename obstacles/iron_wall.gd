@@ -13,5 +13,9 @@ func dress(_theme: DungeonTheme) -> void:
 	sheet = SHEET
 
 
+func is_masonry() -> bool:
+	return false
+
+
 func _opens_with(kind: Hit.Kind) -> bool:
 	return kind == Hit.Kind.HEAVY_BLAST

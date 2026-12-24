@@ -135,8 +135,8 @@ def _weave(c, seed, field):
 
 
 def carpet(c, ramp, seed, bar=1, field=2, fringes=("left", "right")):
-    """Tapete de sala nobre: malha fina com losangos e a barra entre dois filetes de
-    ouro. field é o tom da malha, e fringes, os lados que levam franja. Devolve a
+    """Tapete de sala nobre: malha fina com losangos e a barra entre dois filetes de ouro
+    velho. field é o tom da malha, e fringes, os lados que levam franja. Devolve a
     distância de cada ponto à beira do pano e o brilho do ouro."""
     h, w = c.shape
     sides = {"left": c.x + w / 2, "right": w / 2 - c.x, "top": c.y + h / 2, "bottom": h / 2 - c.y}
@@ -149,7 +149,7 @@ def carpet(c, ramp, seed, bar=1, field=2, fringes=("left", "right")):
     lozenge = np.abs((np.where(level, c.x, c.y) + 8) % 16 - 7.5) + np.abs(away - 11.5)
     c.fill(cloth & (lozenge < 6), bar + 1, ramp)
     c.fill(cloth & (lozenge < 3), bar + 2, ramp)
-    shine = np.where((c.x + c.y) % 60 < 7, 4, 3)
+    shine = np.where((c.x + c.y) % 60 < 7, 3, 2)
     for low in (3, 18):
         c.fill((away >= low) & (away < low + 2), shine, "gold")
     c.fill((away >= 0) & (away < 1), 0, ramp)
@@ -158,7 +158,7 @@ def carpet(c, ramp, seed, bar=1, field=2, fringes=("left", "right")):
         across = c.y if name in ("left", "right") else c.x
         long = (h if name in ("left", "right") else w) / 2 - 2
         threads = (sides[name] < 0) & (sides[name] > -6) & (np.abs(across) < long) & (across.astype(int) % 4 < 2)
-        c.fill(threads, np.where(sides[name] > -4, 3, 2), "gold")
+        c.fill(threads, np.where(sides[name] > -4, 2, 1), "gold")
     return away, shine
 
 
@@ -172,7 +172,7 @@ def medallion(c, ramp, emblem, shine):
     mark = emblem(c.x, c.y, 27)
     c.fill(np.roll(mark, (2, 1), (0, 1)), 0, ramp)
     c.fill(ring, shine, "gold")
-    c.fill(mark, np.where(np.roll(mark, (2, 2), (0, 1)), 3, 4) - (c.y > 12), "gold")
+    c.fill(mark, np.where(np.roll(mark, (2, 2), (0, 1)), 2, 3), "gold")
 
 
 def rug(ramp, emblem, seed, bar=1):
@@ -620,19 +620,19 @@ def iron_seal(spec):
     c.fill((c.r >= 60) & (c.r < 65), track.tone((c.r >= 60) & (c.r < 65), 3), "iron")
     enamel = c.r < 60
     rays = np.abs((c.a / math.tau * 16) % 1 - 0.5) < 0.25
-    c.fill(enamel, 1 + rays, "red")
-    c.fill(enamel & (c.r > 55), 0, "red")
+    c.fill(enamel, 2 + rays, "wine")
+    c.fill(enamel & (c.r > 55), 0, "wine")
     turn = c.a / math.tau * 12
     bolts = np.hypot((turn % 1 - 0.5) * math.tau / 12 * 77, c.r - 77) < 4
     c.fill(np.roll(bolts, (2, 1), (0, 1)), 1, "keep_floor")
     c.fill(bolts, track.tone(bolts, 4), "iron")
     blades, edges, hilts = swords(c.x, c.y - 2, 52)
     whole = blades | hilts
-    c.fill(np.roll(whole, (3, 2), (0, 1)) & enamel, 0, "red")
+    c.fill(np.roll(whole, (3, 2), (0, 1)) & enamel, 0, "wine")
     c.fill(blades, np.where(edges, 4, 3), "steel")
     c.fill(hilts, track.tone(hilts, 3), "gold")
     top = crown(c.x, c.y + 36, 13)
-    c.fill(np.roll(top, (2, 1), (0, 1)), 0, "red")
+    c.fill(np.roll(top, (2, 1), (0, 1)), 0, "wine")
     c.fill(top, track.tone(top, 3), "gold")
     return c.image
 
@@ -641,14 +641,14 @@ def iron_seal(spec):
 # encontram na plataforma.
 EMBLEMS = {
     "stone": (seal, bone_slab),
-    "castle": (lambda spec: rug("red", paw, spec["seed"] + 300), marble_star),
+    "castle": (lambda spec: rug("wine", paw, spec["seed"] + 300), marble_star),
     "ice": (frost_seal, fossil),
     "moss": (mosaic, cat_mosaic),
     "kennel": (braided_rug, blanket),
     "windmill": (wind_rose, barn_star),
     "sky": (sun_mosaic, moon_mosaic),
     "mine": (turntable,),
-    "keep": (lambda spec: rug("red", crown, spec["seed"] + 300, 0), iron_seal),
+    "keep": (lambda spec: rug("wine", crown, spec["seed"] + 300, 0), iron_seal),
 }
 
 

@@ -71,7 +71,7 @@ def _rubble(name):
 def _boards():
     sheet = Sheet("boards", breach.CELL, breach.FOOT, loose=True)
     for w, h, sideways in SIZES:
-        sheet.clip(_name(w, h, sideways), [partial(breach.boards, w, h)])
+        sheet.clip(_name(w, h, sideways), [partial(breach.boards, w, h, sideways)])
     return _pieces(sheet, ("board", "planks"), "wood", 1.3, 21)
 
 

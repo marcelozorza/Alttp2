@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import emblems, palette, piers, trim
+from . import emblems, palette, piers, sides, trim
 from .ground import (
     T,
     Area,
@@ -26,7 +26,7 @@ from .ground import (
     slabs,
     voronoi,
 )
-from .masonry import CAP, cap_texture, edge_pieces, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
+from .masonry import CAP, cap_texture, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
 
 COLUMNS, ROWS = 24, 36
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
@@ -560,14 +560,17 @@ def atlas(name):
         put(front(spec, faces[-1]), variant * 4, 4)
         for i, image in enumerate(_wall_details(name, spec, variant)):
             put(image, variant * 4 + i, 6)
-    edge = edge_pieces(wall)
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
     put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)
-    for i, side in enumerate(("n", "e", "s", "w", "ne", "e_low", "w_low", "nw")):
-        put(edge[side], i, 8)
+    for i, image in enumerate(sides.edges(wall)):
+        put(image, i, 8)
+    for i, image in enumerate(sides.walls(spec, seed + 121)):
+        put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
+    for i in range(2):
+        put(sides.back(spec, seed + 131 + i), 8 + i * 4, 11)
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
@@ -577,7 +580,6 @@ def atlas(name):
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
     put(piers.pier(name, spec), 4, 0)
-    put(piers.post(name, spec), 5, 0)
     for i, image in enumerate(emblems.pieces(name, spec)):
         put(image, 16, i * 4)
     for image, column, row in zip(trim.frame(name, spec), (16, 16, 20, 20), (8, 9, 8, 9)):

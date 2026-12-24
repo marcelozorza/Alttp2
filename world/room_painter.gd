@@ -4,8 +4,9 @@ extends RefCounted
 ## enfeites parados. Todas as casas vêm do atlas do tema (TileAtlas), então a sala
 ## inteira é um pedido de desenho só, montado uma vez.
 ##
-## A parede é vista de cima e de frente: a casa com chão ao sul mostra a face, e as
-## outras mostram só o topo.
+## A câmera olha do meio da sala, como numa caixa aberta: toda parede mostra a face, com
+## o pé no chão. A do norte é a mais alta. As dos lados ocupam meia casa, e a do sul
+## também, menos onde ela é fina: ali a face do outro lado já enche a casa.
 
 ## A folha das poças (tools/pixel/water.py).
 const POOLS := preload("res://art/pools.res")
@@ -15,6 +16,9 @@ const GLOOM_FORCE := [0.55, 1.0]
 ## força.
 const HUNG_CAST := Vector2(2.0, 3.0) * ArtTexture.PIXEL
 const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
+## Onde começa a quina clara na casa da face do norte, em pixels do mundo: acima dela é o
+## topo da parede.
+const FACE_TOP := 8.0 * ArtTexture.PIXEL
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -34,6 +38,10 @@ var _rooms: ChapterRooms
 ## meio da sala (_is_block).
 var _depths := {}
 var _blocks := {}
+## Se cada casa da parede do sul mostra a face de dentro (_shows_back).
+var _backs := {}
+## As casas das paredes rachadas que estão de pé. Até caírem, elas são parede.
+var _sealed := {}
 
 
 func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
@@ -41,12 +49,23 @@ func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
 	_rooms = rooms
 
 
+## Uma parede rachada se ergue (shut) ou cai, e as casas dela viram parede ou passagem.
+func seal(place: Rect2i, shut: bool) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(place):
+		if shut:
+			_sealed[cell] = true
+		else:
+			_sealed.erase(cell)
+	for known: Dictionary in [_depths, _blocks, _backs]:
+		known.clear()
+
+
 ## Pinta uma sala: primeiro o chão e as paredes, depois os enfeites.
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var look := decor.look
 	var cells := ChapterMap.cells_in(decor.area)
 	for cell: Vector2i in cells:
-		if _map.is_wall(cell):
+		if _is_wall(cell):
 			_paint_wall(canvas, look, cell)
 		elif _map.is_pit(cell):
 			_paint_pit(canvas, look, cell)
@@ -68,7 +87,7 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
 		canvas.draw_texture_rect_region(POOLS, place, ChapterMap.pixels_of(pool))
 	for cell: Vector2i in cells:
-		if _map.is_firm(cell):
+		if _map.is_firm(cell) and not _sealed.has(cell):
 			_paint_shadows(canvas, look, cell)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
@@ -124,7 +143,7 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 
 ## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
 func _bounds(cell: Vector2i, level: int) -> bool:
-	return not _map.is_firm(cell) or _map.height_level(cell) > level
+	return not _map.is_firm(cell) or _sealed.has(cell) or _map.height_level(cell) > level
 
 
 ## Sombra das paredes e do chão mais alto sobre esta casa.
@@ -138,12 +157,12 @@ func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> v
 	for side: Vector2i in DIAGONALS:
 		if shades[Vector2i(side.x, 0)] or shades[Vector2i(0, side.y)]:
 			continue
-		if _map.is_wall(cell + side):
+		if _is_wall(cell + side):
 			TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
 
 
 func _shades(cell: Vector2i, level: int) -> bool:
-	return _map.is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
+	return _is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
 
 
 ## A parede do buraco, que some no escuro, e a sombra dos lados. O fundo é do
@@ -184,8 +203,7 @@ func _is_brink(cell: Vector2i) -> bool:
 
 func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var atlas := look.atlas
-	var is_face := _map.is_face(cell)
-	if is_face:
+	if _is_open(cell + Vector2i.DOWN):
 		var face := face_at(cell)
 		TileAtlas.stamp(canvas, atlas, face, cell)
 		if CellLot.chance(cell, 3) < look.wall_detail_chance:
@@ -193,27 +211,75 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 			TileAtlas.stamp(canvas, atlas, detail, cell)
 	else:
 		_paint_cap(canvas, atlas, cell)
-	var north := _map.is_inside(cell + Vector2i.UP)
-	var east := _map.is_inside(cell + Vector2i.RIGHT)
-	var west := _map.is_inside(cell + Vector2i.LEFT)
-	if north:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_N, cell)
-	if east:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_E, cell)
-	elif not is_face and _map.is_face(cell + Vector2i.RIGHT):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_E_LOW, cell)
-	if west:
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_W, cell)
-	elif not is_face and _map.is_face(cell + Vector2i.LEFT):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_W_LOW, cell)
-	if not north and not east and _map.is_inside(cell + Vector2i(1, -1)):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_NE, cell)
-	if not north and not west and _map.is_inside(cell + Vector2i(-1, -1)):
-		TileAtlas.stamp(canvas, atlas, TileAtlas.EDGE_NW, cell)
-	if north and not is_face:
-		for side: Vector2i in [Vector2i(-1, -1), Vector2i(1, -1)]:
-			if west if side.x < 0 else east:
-				TileAtlas.stamp_quarter(canvas, atlas, TileAtlas.POST, cell, side)
+	if _is_open(cell + Vector2i.UP):
+		var back := _back_at(cell) if _shows_back(cell) else TileAtlas.EDGE_N
+		TileAtlas.stamp(canvas, atlas, back, cell)
+	for side: int in [-1, 1]:
+		if _is_open(cell + Vector2i(side, 0)):
+			_paint_side(canvas, atlas, cell, side)
+		else:
+			_paint_nooks(canvas, atlas, cell, side)
+
+
+## A parede com chão de um lado, na metade da casa que dá para ele. Ela vira na quina com
+## a face do norte ou com a do sul.
+func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
+	var north := _is_open(cell + Vector2i.UP)
+	var turn := TileAtlas.Turn.STRAIGHT
+	if _is_open(cell + Vector2i.DOWN):
+		turn = TileAtlas.Turn.FRONT_CORNER
+	elif north and _shows_back(cell):
+		turn = TileAtlas.Turn.BACK_CORNER
+	TileAtlas.stamp_half(canvas, atlas, _side_at(cell, turn), cell, side)
+	if north and not _shows_back(cell):
+		TileAtlas.stamp_half(canvas, atlas, TileAtlas.EDGE_END, cell, side)
+
+
+## Os cantos de dentro da sala: as faces das duas casas vizinhas continuam nesta e se
+## encontram na diagonal.
+func _paint_nooks(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
+	var beside := cell + Vector2i(side, 0)
+	if not _is_open(cell + Vector2i.DOWN) and _is_open(beside + Vector2i.DOWN):
+		TileAtlas.stamp_half(canvas, atlas, face_at(cell), cell, side, FACE_TOP)
+		var nook := _side_at(cell, TileAtlas.Turn.FRONT_NOOK)
+		TileAtlas.stamp_half(canvas, atlas, nook, cell, side)
+	if not _is_open(cell + Vector2i.UP) and _is_open(beside + Vector2i.UP):
+		if _shows_back(beside):
+			TileAtlas.stamp_half(canvas, atlas, _back_at(cell), cell, side)
+			var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK)
+			TileAtlas.stamp_half(canvas, atlas, nook, cell, side)
+		else:
+			TileAtlas.stamp_half(canvas, atlas, TileAtlas.EDGE_TURN, cell, side)
+
+
+## Verdadeiro na parede do sul que mostra a face de dentro. Ela aparece no trecho inteiro
+## ou em lugar nenhum dele: basta uma casa fina, com chão também do outro lado, para o
+## trecho mostrar só a beira do topo.
+func _shows_back(cell: Vector2i) -> bool:
+	if not _backs.has(cell):
+		var run: Array[Vector2i] = [cell]
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+			var at := cell + step
+			while _is_wall(at) and _is_open(at + Vector2i.UP):
+				run.append(at)
+				at += step
+			# O canto em que o trecho acaba também leva um pedaço da face.
+			if _is_wall(at):
+				run.append(at)
+		var is_thick := not run.any(func(at: Vector2i) -> bool: return _is_open(at + Vector2i.DOWN))
+		for at: Vector2i in run:
+			if _is_open(at + Vector2i.UP):
+				_backs[at] = is_thick
+	return _backs[cell]
+
+
+func _is_wall(cell: Vector2i) -> bool:
+	return _map.is_wall(cell) or _sealed.has(cell)
+
+
+## Verdadeiro onde há sala: chão, buraco ou passagem.
+func _is_open(cell: Vector2i) -> bool:
+	return _map.is_inside(cell) and not _sealed.has(cell)
 
 
 ## O topo da parede.
@@ -227,6 +293,18 @@ static func face_at(cell: Vector2i) -> Vector2i:
 	var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
 	var variant := CellLot.chance(block, 13) % TileAtlas.FACES.size()
 	return TileAtlas.FACES[variant] + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
+
+
+## O pedaço da face de dentro da parede do sul que aparece nesta casa.
+static func _back_at(cell: Vector2i) -> Vector2i:
+	var block := Vector2i(floori(float(cell.x) / TileAtlas.PATTERN), cell.y)
+	var variant := CellLot.chance(block, 14) % TileAtlas.BACKS.size()
+	return TileAtlas.BACKS[variant] + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
+
+
+## O pedaço da parede de um lado que aparece nesta casa.
+static func _side_at(cell: Vector2i, turn: TileAtlas.Turn) -> Vector2i:
+	return TileAtlas.SIDES[turn] + Vector2i(posmod(cell.y, TileAtlas.PATTERN), 0)
 
 
 ## O breu no miolo de uma parede grossa, que se fecha aos poucos, de um lado ao
@@ -271,7 +349,7 @@ func _is_between(cell: Vector2i) -> bool:
 ## Diz se, andando para um lado, a parede acaba em chão antes de a sala acabar.
 func _sees_floor(cell: Vector2i, side: Vector2i, room: Rect2i) -> bool:
 	while room.has_point(cell):
-		if _map.is_inside(cell):
+		if _is_open(cell):
 			return true
 		cell += side
 	return false
@@ -282,7 +360,7 @@ func _is_block(cell: Vector2i) -> bool:
 	if not _blocks.has(cell):
 		var room := ChapterRooms.cells_of(_rooms.of_cell(cell))
 		var wall := ChapterMap.spread(
-			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not _map.is_inside(at)
+			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not _is_open(at)
 		)
 		var is_loose := wall.all(room.grow(-1).has_point)
 		for part: Vector2i in wall:
@@ -293,6 +371,6 @@ func _is_block(cell: Vector2i) -> bool:
 func _touches_floor(cell: Vector2i, reach: int) -> bool:
 	for y: int in range(-reach, reach + 1):
 		for x: int in range(-reach, reach + 1):
-			if _map.is_inside(cell + Vector2i(x, y)):
+			if _is_open(cell + Vector2i(x, y)):
 				return true
 	return false

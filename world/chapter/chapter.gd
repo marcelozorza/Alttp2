@@ -470,6 +470,9 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		var wall := obstacle as CrackedWall
 		wall.dress(_map_view.theme_of(area.position))
 		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
+		if wall.is_masonry():
+			_map_view.seal(area, true)
+			wall.fell.connect(_map_view.seal.bind(area, false))
 	elif obstacle is Ledge:
 		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
 	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.

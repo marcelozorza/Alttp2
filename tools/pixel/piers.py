@@ -1,5 +1,5 @@
-"""As colunas encostadas na face das paredes e o topo delas nas quinas, uma de
-cada tema. Elas dividem a parede em vãos e guardam as passagens.
+"""As colunas encostadas na face das paredes, uma de cada tema. Elas dividem a
+parede em vãos e guardam as passagens.
 """
 
 import numpy as np
@@ -11,7 +11,6 @@ from .masonry import CAP
 # A coluna ocupa o meio da casa. O capitel e a base passam um pouco dela.
 SHAFT, WIDE = (15, 33), (12, 36)
 FOOT = T
-POST = 18
 
 
 class Piece:
@@ -160,40 +159,3 @@ def _creeper(piece, seed):
             side = int(rng.choice([-1, 1]))
             for dy, dx, tone in ((0, side, 4), (0, 2 * side, 3), (1, side, 2), (-1, side, 3)):
                 piece.image[y + dy, x + dx] = (*colors[tone], 255)
-
-
-def post(name, spec):
-    """O topo da coluna visto de cima, um por quina da casa."""
-    ramp = {"windmill": "windmill_floor", "mine": "wood", "kennel": "kennel_floor"}.get(name, spec["w"])
-    colors = palette.ramp(ramp)
-    lift = {"windmill": -1, "mine": -1}.get(name, 0)
-    block = np.zeros((POST, POST, 4), np.uint8)
-    block[..., 3] = 255
-    y, x = np.mgrid[0:POST, 0:POST]
-    away = np.minimum(np.minimum(x, POST - 1 - x), np.minimum(y, POST - 1 - y))
-    index = np.full((POST, POST), 3 + lift)
-    index[away == 0] = 0
-    lit = (np.minimum(x, y) == away) & (away > 0)
-    index[(away > 0) & (away < 3)] = np.where(lit, 5 + lift, 2 + lift)[(away > 0) & (away < 3)]
-    index[(away == 4)] = np.where(lit, 2 + lift, 4 + lift)[away == 4]
-    block[..., :3] = np.array(colors, np.uint8)[index]
-    if name in ("castle", "keep", "sky"):
-        gold = np.array(palette.ramp("gold"), np.uint8)
-        stud = np.abs(x - (POST - 1) / 2) + np.abs(y - (POST - 1) / 2)
-        block[stud < 4, :3] = gold[2]
-        block[(stud < 4) & (x + y < POST - 1), :3] = gold[3]
-    image = np.zeros((T, T, 4), np.uint8)
-    for sy in (0, T - POST):
-        for sx in (0, T - POST):
-            image[sy : sy + POST, sx : sx + POST] = block
-    if name == "ice":
-        snow = np.array(palette.ramp("ice_floor"), np.uint8)
-        for sy in (0, T - POST):
-            for sx in (0, T - POST):
-                part = image[sy + 2 : sy + POST - 2, sx + 2 : sx + POST - 2]
-                y, x = np.mgrid[0 : part.shape[0], 0 : part.shape[1]]
-                part[..., :3] = snow[5]
-                part[(x + y < 12) & (x > 0) & (y > 0), :3] = snow[6]
-                part[-2:, :, :3] = snow[4]
-                part[:, -2:, :3] = snow[4]
-    return image
