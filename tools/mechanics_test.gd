@@ -173,7 +173,7 @@ func _check_arena() -> void:
 	_expect("arena: portas fecham", _all_open(screen, ChapterMap.Block.SHUTTER, false))
 	var first := _in_screen(screen, Enemy)
 	var stray := first.back() as Enemy
-	stray.global_position = _spot(screen, Vector2(0, 4))
+	stray.global_position = _spot(screen, Vector2(-1, 4))
 	await _frames(2)
 	var inside := _chapter.rooms.interior(room)
 	_expect("arena: quem ficou fora da porta volta", inside.has_point(stray.global_position))
@@ -187,6 +187,7 @@ func _check_arena() -> void:
 		"arena: portas fechadas entre as levas", _all_open(screen, ChapterMap.Block.SHUTTER, false)
 	)
 	_player.invulnerable = true
+	await _check_locked_out(screen)
 	await _frames(200)
 	var patches := 0
 	for node: Node in FloorEffects.of(self).get_children():
@@ -200,6 +201,20 @@ func _check_arena() -> void:
 	_expect(
 		"arena: portas abrem depois da última leva",
 		cleared and _all_open(screen, ChapterMap.Block.SHUTTER)
+	)
+
+
+## Quem entra pulando numa arena com buraco pode cair e voltar para o lado de
+## fora das portas, que já fecharam.
+func _check_locked_out(screen: Vector2i) -> void:
+	await _place(_spot(screen, Vector2(-1, 4)))
+	_expect(
+		"arena: do lado de fora, as portas abrem de novo",
+		_all_open(screen, ChapterMap.Block.SHUTTER)
+	)
+	await _place(_spot(screen, Vector2(9, 4)))
+	_expect(
+		"arena: entrando outra vez, elas fecham", _all_open(screen, ChapterMap.Block.SHUTTER, false)
 	)
 
 

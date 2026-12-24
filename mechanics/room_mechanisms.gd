@@ -7,8 +7,9 @@ extends RefCounted
 ## - Arena: as portas vermelhas fecham quando o personagem entra numa sala
 ##   com inimigos vivos ou com levas por vir e passa das portas. Com levas
 ##   (WAVES nos dados do capítulo), cada leva nasce nos marcadores da sala
-##   quando a anterior acaba, e as portas só abrem depois da última. Quem
-##   ficou do lado de fora delas volta para dentro.
+##   quando a anterior acaba, e as portas só abrem depois da última. O inimigo
+##   que ficou do lado de fora delas volta para dentro, e o personagem que
+##   foi parar lá as encontra abertas de novo.
 ## - Cristal: cada golpe troca o estado da sala. As barreiras azuis abrem
 ##   num estado e as laranja no outro.
 ## - Tochas: cada tocha apaga sozinha depois de alguns segundos. Com todas
@@ -41,8 +42,10 @@ var _crystal_on := {}
 var _spawn_points := {}
 var _waves := {}
 var _next_wave := {}
-## Sala que vai trancar quando o personagem passar das portas.
-var _pending := {}
+## A sala atual vai trancar quando o personagem passar das portas.
+var _pending := false
+## Arena trancada, com o personagem dentro. Vazia sem nenhuma.
+var _locked := Rect2i()
 
 
 func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
@@ -82,28 +85,29 @@ func add_spawn_point(point: Vector2, room: Rect2i) -> void:
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
 ## passar das portas (tick).
 func room_entered(room: Rect2i) -> void:
-	_pending.clear()
-	if _rooms.cleared.has(room) or not _doors.has([room, ChapterMap.Block.SHUTTER]):
-		return
-	if _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0:
-		_pending[room] = true
+	var fights := _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
+	_pending = (
+		fights and _doors.has([room, ChapterMap.Block.SHUTTER]) and not _rooms.cleared.has(room)
+	)
 
 
 ## A cada tick, com a posição do personagem.
 func tick(player_position: Vector2) -> void:
+	if _locked.has_area():
+		if _rooms.interior(_locked).has_point(player_position):
+			_rooms.call_back_strays(_locked)
+			return
+		_unlock()
 	var room := _rooms.current
-	if not _pending.has(room):
-		if _doors.has([room, ChapterMap.Block.SHUTTER]) and not _rooms.cleared.has(room):
-			_rooms.call_back_strays(room)
-		return
 	var inner := _rooms.pixels(room).grow(-float(ENTRY_TILES * ChapterMap.TILE))
-	if not inner.has_point(player_position):
+	if not _pending or not inner.has_point(player_position):
 		return
-	_pending.erase(room)
+	_pending = false
 	# A sala pode ter ficado limpa antes de ele passar das portas, com os
 	# inimigos derrotados de longe: aí ela não tranca mais.
 	if _rooms.cleared.has(room):
 		return
+	_locked = room
 	_set_open(room, ChapterMap.Block.SHUTTER, false)
 	if _rooms.enemies_alive(room) == 0:
 		_spawn_wave(room)
@@ -118,6 +122,8 @@ func enemy_died(room: Rect2i) -> void:
 
 ## A sala ficou limpa: as portas de combate abrem.
 func room_cleared(room: Rect2i) -> void:
+	if room == _locked:
+		_locked = Rect2i()
 	_set_open(room, ChapterMap.Block.SHUTTER, true)
 
 
@@ -143,6 +149,15 @@ func restore(state: Dictionary) -> void:
 			_set_open(key[0], key[1], true, true)
 	for room: Rect2i in state["crystals"]:
 		_set_crystals(room, state["crystals"][room], true)
+
+
+## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
+## buraco e voltou ao último chão em que pisou. As portas abrem, e ela tranca
+## quando ele entrar de novo.
+func _unlock() -> void:
+	_set_open(_locked, ChapterMap.Block.SHUTTER, true)
+	_pending = _pending or _locked == _rooms.current
+	_locked = Rect2i()
 
 
 func _waves_left(room: Rect2i) -> int:
