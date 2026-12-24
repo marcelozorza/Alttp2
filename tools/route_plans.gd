@@ -265,32 +265,35 @@ const SKY_TOWER := [
 
 const MINE := [
 	["chest", "A"],
-	["chest", "E"],
-	["chest", "B"],
-	# O olho na ilha de buracos (2,3).
-	["throw", Vector2i(49, 37), UP],
-	["expect", Vector2i(40, 30), ChapterMap.Block.EYE_DOOR],
-	# Os dois cata-ventos (3,3).
-	["blow", Vector2i(64, 33), UP, 80],
-	["blow", Vector2i(64, 35), DOWN, 80],
-	["expect", Vector2i(60, 30), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "D"],
+	["chest", "B"],
 	["chest", "L"],
-	# Ventilação (4,2): a chama na tocha do lado de cá, a guia até a ilha e a
-	# chama na tocha de lá, antes que a primeira apague.
-	["fire", Vector2i(91, 23), UP],
-	["leash", Vector2i(91, 25), RIGHT, 5],
-	["fire", Vector2i(98, 23), UP],
-	["expect", Vector2i(80, 20), ChapterMap.Block.TORCH_DOOR],
+	# Cata-ventos: o olho no meio do buraco abre a sala do segundo.
+	["throw", Vector2i(69, 22), DOWN],
+	["expect", Vector2i(56, 16), ChapterMap.Block.EYE_DOOR],
+	["blow", Vector2i(61, 21), UP, 80],
+	["blow", Vector2i(78, 20), UP, 80],
+	["expect", Vector2i(56, 16), ChapterMap.Block.PINWHEEL_DOOR],
+	["chest", "E"],
+	# Ventilação: a tocha do lado de cá, a guia por cima do vento e a tocha de lá,
+	# antes que a primeira apague.
+	["flame", Vector2i(65, 36), DOWN],
+	["leash", Vector2i(65, 36), RIGHT, 5],
+	["flame", Vector2i(71, 36), DOWN],
+	["expect", Vector2i(56, 30), ChapterMap.Block.TORCH_DOOR],
 	["chest", "C"],
-	# O bloco encostado (4,3): a guia o puxa, e ele vai ao interruptor.
-	["leash", Vector2i(92, 34), RIGHT],
-	["push", Vector2i(98, 34), LEFT, 700],
+	# O bloco colado na parede: a guia o puxa, e ele vai ao interruptor.
+	["leash", Vector2i(7, 33), LEFT],
+	["push", Vector2i(1, 33), RIGHT, 700],
 	["cleared", "g"],
-	# A corrida (1,2): a placa longe e a guia pela grade verde.
-	["go", Vector2i(35, 27)],
-	["leash", Vector2i(30, 25), LEFT],
+	# A corrida: a placa e a guia pela grade verde.
+	["go", Vector2i(18, 46)],
+	["leash", Vector2i(14, 44), LEFT],
 	["chest", "G"],
+	["go", Vector2i(4, 46)],
+	["leash", Vector2i(9, 44), RIGHT],
+	["go", Vector2i(26, 46)],
+	["go", Vector2i(30, 45)],
 	["boss"],
 ]
 

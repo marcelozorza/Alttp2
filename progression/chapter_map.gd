@@ -240,7 +240,7 @@ func is_inside(cell: Vector2i) -> bool:
 
 
 ## Verdadeiro na escada entre andares, que fica na face da parede.
-func is_stairwell(cell: Vector2i) -> bool:
+func _is_stairwell(cell: Vector2i) -> bool:
 	return MapLegend.STAIRWELLS.contains(tile(cell))
 
 
@@ -248,7 +248,7 @@ func is_stairwell(cell: Vector2i) -> bool:
 ## escada ou de uma parede rachada não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
-	if not is_wall(cell) or not is_inside(below) or is_stairwell(below):
+	if not is_wall(cell) or not is_inside(below) or _is_stairwell(below):
 		return false
 	return block_at(below) not in [Block.CRACKED, Block.BOARDED]
 

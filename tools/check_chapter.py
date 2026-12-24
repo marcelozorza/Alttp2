@@ -947,7 +947,8 @@ class Map:
                         frontier.append((cell, state))
                         break
             for slot in self.gates:
-                if self.gate_source.get(slot) in nodes:
+                need = self.gate_need.get(slot, 0)
+                if self.gate_source.get(slot) in nodes and tools & need == need:
                     reopen(self.gate_cells[slot])
             if not frontier:
                 return {cell for cell, _ in reached}

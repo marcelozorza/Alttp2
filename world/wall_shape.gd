@@ -38,7 +38,7 @@ func seal(place: Rect2i, shut: bool) -> void:
 
 ## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
 func is_wall(cell: Vector2i) -> bool:
-	return _map.is_wall(cell) or _sealed.has(cell) or _map.is_stairwell(cell)
+	return _map.is_wall(cell) or _sealed.has(cell) or MapLegend.STAIRWELLS.contains(_map.tile(cell))
 
 
 ## Verdadeiro onde há sala: chão, buraco ou passagem.
