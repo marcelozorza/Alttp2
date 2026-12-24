@@ -33,11 +33,16 @@ const RIGHT := Vector2i.RIGHT
 # --- Tutorial, a pedra --------------------------------------------------
 
 const TUTORIAL := [
-	["push", Vector2i(39, 43), LEFT, 400],
+	# Entrada: o bloco vai ao botão e a grade abre.
+	["push", Vector2i(39, 36), LEFT, 400],
+	# O cofre da bomba e, com ela, o armário do coração ao lado.
 	["chest", "A"],
 	["chest", "B"],
+	# A capela da chama, a oeste, e o gelo do coração.
 	["chest", "C"],
 	["chest", "D"],
+	# A mola, a leste, e a volta por cima até o terraço do salão. O coração F fica
+	# atrás da parede rachada do terraço.
 	["chest", "E"],
 	["chest", "F"],
 	["boss"],
