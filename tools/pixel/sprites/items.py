@@ -286,6 +286,7 @@ def items():
         Sheet("wisp", (30, 30), (15, 15), loose=True).run("fade", _wisp, 6, 4, loop=False),
         _hit_spark(),
         Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
-        Sheet("relic", (60, 60), (30, 51)).run("turn", m.paw, 16, 5),
+        Sheet("relic", (84, 78), (42, 69)).run("turn", functools.partial(m.paw, scale=1.32), 16, 5),
+        Sheet("relic_small", (60, 60), (30, 51)).run("turn", m.paw, 16, 5),
         Still("leash_tip", lambda: render(m.collar_tip(), (30, 30), (15, 15))),
     ]

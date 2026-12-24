@@ -9,7 +9,7 @@ const SHEET := preload("res://art/relic.res")
 const TWINKLE := preload("res://art/twinkle.res")
 const LIGHT := Color("#fff1c4")
 ## Meio da relíquia, que flutua acima do chão.
-const CENTER := Vector2(0.0, -28.0)
+const CENTER := Vector2(0.0, -32.0)
 ## Altura dos pés dela em repouso, e a de onde ela sai no corpo do chefe.
 const REST_HEIGHT := 14.0
 const LEAP_START := 34.0
@@ -102,7 +102,7 @@ func _draw() -> void:
 	var ground := _ground(age)
 	# Flutua só depois de chegar.
 	var bob := sin(maxi(age - LEAP_TICKS, 0) * 0.08) * 4.0
-	GroundShadow.draw(self, ArtTexture.pixel(ground), 34.0)
+	GroundShadow.draw(self, ArtTexture.pixel(ground), 42.0)
 	var at := ground - Vector2(0.0, _height(age) - bob)
 	var index := SHEET.frame(&"turn", Clock.tick)
 	Footing.paint(self, SHEET, index, ArtTexture.pixel(at), false, ground.y)

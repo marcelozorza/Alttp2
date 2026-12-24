@@ -1,6 +1,7 @@
 """O guardião de gelo, o primeiro chefe: um eremita de casca espinhuda, olhos em
-hastes e duas pinças desiguais, a grande de esmagar e a menor de cortar. O que muda
-entre as fases é só a cor da casca e das pinças: gelo, gelo grosso ou a carne nua."""
+hastes e duas pinças desiguais, sempre levantadas, a grande de esmagar e a menor de
+cortar. O que muda entre as fases é só a cor da casca e das pinças: gelo, gelo grosso
+ou a carne nua."""
 
 import math
 
@@ -167,8 +168,9 @@ def crab(clip, t, skin="shell"):
     hands = [np.array([side * 39.0, 12.0, 25.0]) for side in (-1, 1)]
     ways, opens = [(-side * 0.62, 0.16, 0.76) for side in (-1, 1)], [(-side * 0.3, 1.0, 0) for side in (-1, 1)]
     if clip == "walk":
-        hands[0][1] += wave * 3.0
-        hands[1][1] -= wave * 3.0
+        # Anda com as pinças levantadas, uma de cada lado da cara.
+        hands = [np.array([side * 47.0, 33.0 - side * wave * 2.6, 9.0]) for side in (-1, 1)]
+        ways, opens = [(-side * 0.16, 1.0, 0.30) for side in (-1, 1)], [(-side, 0.0, 0.9) for side in (-1, 1)]
         gape = 26.0 + wave * 8.0
     elif clip == "slam_windup":
         hands = [np.array([side * 39.0, 60.0 + wave, 8.0]) for side in (-1, 1)]
@@ -178,9 +180,9 @@ def crab(clip, t, skin="shell"):
         hands = [np.array([side * 33.0, 7.0, 36.0]) for side in (-1, 1)]
         ways, gape, drop, tilt = [(-side * 0.45, -0.12, 0.9) for side in (-1, 1)], 2.0, 6.0, 10.0
     elif clip == "charge_windup":
-        hands = [np.array([side * 46.0, 27.0, 10.0]) for side in (-1, 1)]
-        ways, opens = [(side * 0.35, 0.9, 0.35) for side in (-1, 1)], [(-side, 0.2, 0.2) for side in (-1, 1)]
-        gape, drop, tilt = 48.0, 5.0 + wave, -8.0
+        hands = [np.array([side * 53.0, 20.0, 6.0]) for side in (-1, 1)]
+        ways, opens = [(side * 0.80, 0.55, 0.45) for side in (-1, 1)], [(-side * 0.4, 0.8, 0.5) for side in (-1, 1)]
+        gape, drop, tilt = 52.0, 7.0 + wave, -8.0
     elif clip == "charge":
         hands = [np.array([side * 31.0, 14.0, 36.0]) for side in (-1, 1)]
         ways, gape, tilt = [(-side * 0.35, 0.05, 0.95) for side in (-1, 1)], 34.0 + wave * 12.0, 11.0

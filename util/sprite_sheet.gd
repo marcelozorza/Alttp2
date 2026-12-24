@@ -26,6 +26,9 @@ const ENDLESS := 1 << 30
 @export var painted: Array[Rect2] = []
 ## Onde essa parte está na textura.
 @export var regions: Array[Rect2] = []
+## Só de quem tem direção, por sequência: a beira da esquerda e a da direita da quarta
+## parte de baixo do corpo, que é onde ele pisa, a partir da origem.
+@export var stances := {}
 
 ## De cada sequência, medidos na primeira vez: o nome dela em cada um dos SIDES,
 ## a parte pintada dela inteira e a linha do chão.
@@ -119,6 +122,14 @@ func clip_bounds(clip: StringName, flipped := false) -> Rect2:
 	if flipped:
 		rect.position.x = -rect.end.x
 	return rect
+
+
+## Onde o corpo pisa na sequência, da esquerda (x) à direita (y), já espelhado se for o
+## caso. Quem não tem direção, como o monte de terra da toupeira, pisa na largura toda.
+func stance(clip: StringName, flipped := false) -> Vector2:
+	var body := clip_bounds(clip)
+	var edges: Vector2 = stances.get(clip, Vector2(body.position.x, body.end.x))
+	return Vector2(-edges.y, -edges.x) if flipped else edges
 
 
 ## A linha do chão da sequência, a partir da origem: a base do quadro que menos

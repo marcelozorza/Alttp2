@@ -46,13 +46,15 @@ def boomerang():
 
 
 def spring():
-    """Mola vermelha entre dois pratos de aço."""
+    """Mola de arame grosso, em espiral e com as pontas soltas. As voltas de trás são
+    mais escuras, para o olho separar uma da outra."""
     m = Model()
-    coil = Material("red", gloss=0.9, shift=0.10)
-    m.cylinder((0, -12.0, 0), 9.6, 1.5, STEEL, round=0.8)
-    for i in range(5):
-        m.ring((0, -8.6 + i * 4.3, 0), 7.6, 1.9, coil, rot=(9, 0, 8))
-    m.cylinder((0, 12.0, 0), 10.4, 1.9, STEEL, round=0.9)
+    near, far = Material("red", gloss=0.9, shift=0.10), Material("red", shift=-0.22)
+    turns = [math.radians(95 + 22.5 * i) for i in range(54)]
+    coil = [(math.cos(a) * 9.2, 13.8 - 8.4 * (a - turns[0]) / math.tau, math.sin(a) * 9.2) for a in turns]
+    with m.push((0, 0, 0), (18, 0, 0)):
+        for start, end in zip(coil, coil[1:]):
+            m.limb(start, end, 2.1, 2.1, far if start[2] < -2.0 else near)
     return m
 
 
@@ -112,8 +114,8 @@ def boss_key():
 def ears():
     """O Giorgino de orelhas abertas, pronto para planar."""
     head = Model()
-    giorgino.head(head, (0, 0, 0), eyes=giorgino.TINY, wing=16, freckled=False)
-    return resized(head, 0.70, (0, 0.6, 0))
+    giorgino.head(head, (0, 0, 0), eyes=giorgino.TINY, wing=28, freckled=False)
+    return resized(head, 0.66, (0, -1.0, 0))
 
 
 def leash():

@@ -37,6 +37,7 @@ core_sheet = ExtResource("core")
 position = Vector2(0, -4)
 script = ExtResource("art")
 sheet = ExtResource("shell")
+shadow_at_origin = true
 bar_width = 72.0
 bar_color = Color(0.894, 0.341, 0.31, 1)
 

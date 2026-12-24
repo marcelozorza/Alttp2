@@ -96,13 +96,12 @@ def _face(_local, model, _part):
 
 
 def _throat(_local, model, _part):
-    """O branco do pescoço, com as dobras compridas do pelo e algumas pintinhas."""
+    """O branco do pescoço, com as dobras compridas do pelo."""
     p = model / SCALE
     x, y, _z = p.T
     rough = _tufts(p, 0.4, across=0.7, along=0.16)
     fold = np.sin(x * 0.95 + np.sin(y * 0.22 + 0.7) * 1.3 + 0.4) + rough * 0.25
-    spots = np.sin(x * 1.9 + 1.0) * np.sin(y * 1.3 + 0.4) > 0.985
-    return {}, (np.where(fold > 0.75, 0.10, np.where(fold < -0.80, -0.12, 0.0)) - np.where(spots, 0.26, 0.0)).astype(np.float32)
+    return {}, np.where(fold > 0.75, 0.10, np.where(fold < -0.80, -0.12, 0.0)).astype(np.float32)
 
 
 def _upright(_local, model, _part):

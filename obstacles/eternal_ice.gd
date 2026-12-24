@@ -1,6 +1,6 @@
 class_name EternalIce
 extends IceBlock
-## Gelo eterno (bloqueio do lança-chamas, decisão de 2026-12-04): um bloco de
+## Gelo eterno (bloqueio do lança-chamas, decisão de 2026-12-04): uma pilha de
 ## gelo enorme, azul-escuro quase preto com veios brancos, sempre com pelo
 ## menos 2 por 2 casas. A chama e a chama forte só o fazem tremer. Só o
 ## lança-chamas, a combinação da ventarola com a chama pela coleira de fusão

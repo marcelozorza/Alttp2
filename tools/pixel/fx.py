@@ -135,6 +135,13 @@ def outline(image, color=palette.INK):
     return out
 
 
+def rim(image, color):
+    """Filete de um pixel por fora do desenho. O vão no meio dele não ganha filete."""
+    regions, _ = ndimage.label(np.pad(image[..., 3] == 0, 1, constant_values=True))
+    outside = (regions == regions[0, 0])[1:-1, 1:-1]
+    return np.where(outside[..., None], outline(image, color), image)
+
+
 def backlight(image, behind, color, reach=4, strength=0.8):
     """Contraluz: por dentro do contorno, a borda do desenho recebe a cor da luz que
     está atrás dele, que entra mais fundo aqui e menos ali, como em pelo ou folha.

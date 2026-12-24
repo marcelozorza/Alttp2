@@ -52,7 +52,7 @@ static func spawn(art: CreatureArt, sheet: SpriteSheet, look: Vector2) -> void:
 	fall._look = look
 	fall._height = art.lift
 	fall._body.sheet = sheet
-	fall._body.shadow_width = art.shadow_width
+	fall._body.shadow_at_origin = art.shadow_at_origin
 	fall._body.bar_shown = false
 	art.get_parent().get_parent().add_child(fall)
 	fall.global_position = art.global_position

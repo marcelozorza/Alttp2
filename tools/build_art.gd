@@ -13,6 +13,8 @@ const OUTPUT := "res://art"
 ## Pixels vazios entre um quadro e outro na textura, para o desenho ampliado
 ## não puxar a beirada do vizinho.
 const GAP := 2
+## A parte de baixo do corpo que diz onde ele pisa.
+const STANCE := 0.25
 
 var _problems := 0
 
@@ -70,6 +72,9 @@ func _sheet(source: Image, table: Dictionary) -> SpriteSheet:
 	sheet.cell = Vector2(cell) / ArtTexture.DENSITY
 	for name: String in table["clips"]:
 		sheet.clips[StringName(name)] = PackedInt32Array(table["clips"][name] as Array)
+	if table["clips"].keys().any(func(name: String) -> bool: return name.ends_with("_down")):
+		for name: StringName in sheet.clips:
+			sheet.stances[name] = _stance(source, table, sheet.clips[name] as PackedInt32Array)
 	# Pedaços diferentes e, por quadro, qual deles é o seu.
 	var pieces: Array[Image] = []
 	var piece_of: Array[int] = []
@@ -107,6 +112,28 @@ func _sheet(source: Image, table: Dictionary) -> SpriteSheet:
 		)
 	sheet.texture = ArtTexture.from_image(packed, size * 2 / 3)
 	return sheet
+
+
+## Da beira da esquerda à da direita da parte de baixo de uma sequência.
+func _stance(source: Image, table: Dictionary, clip: PackedInt32Array) -> Vector2:
+	var cell := Vector2i(table["cell"][0], table["cell"][1])
+	var columns := int(table["columns"])
+	var frames := range(clip[0], clip[0] + clip[1])
+	var body := Rect2i()
+	for index: int in frames:
+		var box: Array = table["painted"][index]
+		var rect := Rect2i(box[0], box[1], box[2], box[3])
+		body = body.merge(rect) if body.has_area() else rect
+	var band := Rect2i(0, body.end.y, cell.x, 0).grow_side(SIDE_TOP, roundi(body.size.y * STANCE))
+	var feet := Rect2i()
+	for index: int in frames:
+		var at := Vector2i(index % columns, index / columns) * cell
+		var rect := source.get_region(Rect2i(at + band.position, band.size)).get_used_rect()
+		if rect.has_area():
+			feet = feet.merge(rect) if feet.has_area() else rect
+	return (
+		(Vector2(feet.position.x, feet.end.x) - Vector2.ONE * table["foot"][0]) / ArtTexture.DENSITY
+	)
 
 
 ## Lugar de cada pedaço na textura: em prateleiras, do mais alto para o mais
@@ -151,6 +178,7 @@ func _same(current: Resource, made: Resource) -> bool:
 			and old.clips == new.clips
 			and old.painted == new.painted
 			and old.regions == new.regions
+			and old.stances == new.stances
 			and _same(old.texture, new.texture)
 		)
 	if not (current is ArtTexture and made is ArtTexture):

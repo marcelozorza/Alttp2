@@ -6,13 +6,28 @@ class_name GroundShadow
 const TEXTURE := preload("res://art/ground_shadow.res")
 ## Altura da oval em relação à largura.
 const FLATNESS := 0.38
-## Altura máxima da oval. Sem o teto, a sombra de um bicho largo e baixo fica
-## alta demais e ele parece flutuar.
+## Altura máxima da oval presa pelo meio. Sem o teto, a sombra de algo largo e
+## baixo fica alta demais e ele parece flutuar.
 const MAX_HEIGHT := 11.0
+## Quanto a oval passa da linha dos pés de um bicho.
+const PAST_FEET := 3.0
 
 
 ## Desenha a sombra centrada em center, para um desenho com art_width pixels
 ## de largura. Só pode ser chamado dentro do _draw de canvas.
 static func draw(canvas: CanvasItem, center: Vector2, art_width: float) -> void:
+	canvas.draw_texture_rect(TEXTURE, around(center, art_width), false)
+
+
+## Lugar da sombra centrada em center.
+static func around(center: Vector2, art_width: float) -> Rect2:
 	var size := Vector2(art_width, minf(art_width * FLATNESS, MAX_HEIGHT))
-	canvas.draw_texture_rect(TEXTURE, Rect2(center - size / 2.0, size), false)
+	return Rect2(center - size / 2.0, size)
+
+
+## Lugar da sombra de quem tem os pés em feet: a beira de baixo aparece logo depois
+## deles e o resto fica debaixo do corpo. Presa pelo meio, ela sumia atrás de um bicho
+## baixo, e ele parecia flutuar.
+static func under(feet: Vector2, art_width: float) -> Rect2:
+	var size := Vector2(art_width, art_width * FLATNESS)
+	return Rect2(feet + Vector2(-size.x / 2.0, PAST_FEET - size.y), size)

@@ -193,32 +193,13 @@ def rail(mask):
 
 
 def exit_door():
-    """Vão da saída, com a luz de fora: 108 por 48."""
+    """Vão da saída, 108 por 48: um corte na parede, com a luz de fora numa cor só."""
     w, h = 108, 48
-    y, x = np.mgrid[0:h, 0:w].astype(float)
     image = fx.blank(w, h)
-    gold, stone = palette.ramp("gold"), palette.ramp("slate")
-    inside = (x >= 12) & (x < w - 12)
-    dither = ((x.astype(int) + y.astype(int)) % 2) * 0.5
-    # Mais claro embaixo, de onde vem o dia, com dois degraus.
-    tone = 3.2 + y / h * 2.6 - np.abs(x - w / 2) / w * 1.6 + dither * 0.7
-    image[inside, :3] = np.array(gold, np.uint8)[np.clip(tone.astype(int), 2, 5)][inside]
-    image[inside, 3] = 255
-    white = inside & (tone > 5.4)
-    image[white, :3] = palette.rgb(palette.WHITE)
-    for at in (14, 30):
-        image[inside & (y == at), :3] = gold[2]
-        image[inside & (y == at + 1), :3] = palette.rgb(palette.WHITE)
-    for left in (2, w - 12):
-        for i in range(10):
-            color = [palette.rgb(palette.INK), stone[4], stone[5], stone[4], stone[3], stone[3], stone[2], stone[2], stone[1], palette.rgb(palette.INK)]
-            tone_index = i if left == 2 else i
-            image[:, left + i, :3] = color[tone_index]
-            image[:, left + i, 3] = 255
-        for at in (0, 15, 31, 47):
-            image[at, left : left + 10, :3] = palette.rgb(palette.INK)
-            if at + 1 < h:
-                image[at + 1, left + 1 : left + 9, :3] = stone[5]
+    gold = palette.ramp("gold")
+    # De fora para dentro: o contorno, a quina da parede que a luz pega e a luz.
+    for margin, color in ((10, palette.rgb(palette.INK)), (12, gold[4]), (14, gold[5])):
+        image[:, margin : w - margin] = (*color, 255)
     return image
 
 

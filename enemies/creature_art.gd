@@ -21,14 +21,17 @@ const STAR_RADIUS := Vector2(16.0, 5.0)
 const PLANTED: Array[String] = [
 	"windup", "hit", "slam", "recover", "halt", "kneel", "stunned", "reel", "fallen"
 ]
+## Largura da sombra presa pela origem em relação à do corpo parado.
+const SHADOW_SHARE := 0.86
 
 ## Folha com as sequências. Um chefe troca de folha com a casca.
 @export var sheet: SpriteSheet
 ## Largura da barra de vida.
 @export_range(8.0, 96.0, 1.0) var bar_width := 26.0
 @export var bar_color := Color("#6fcf5f")
-## Largura da sombra. Zero mede pelo desenho.
-@export_range(0.0, 160.0, 1.0) var shadow_width := 0.0
+## A sombra tem o meio na origem, e não debaixo dos pés: vale para quem voa e para o
+## espantalho, que se apoia numa vara.
+@export var shadow_at_origin := false
 
 ## Altura acima do chão, para quem voa.
 var lift := 0.0
@@ -47,8 +50,9 @@ var life := 1.0:
 var _clip := &""
 var _index := 0
 var _flipped := false
-## A altura do chão a partir deste nó, na sequência de agora.
+## A altura do chão a partir deste nó, na sequência de agora, e o lugar da sombra.
 var _foot := 0.0
+var _shadow := Rect2()
 var _drawn_life := 1.0
 ## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
 var _head := 0.0
@@ -78,12 +82,14 @@ func play(clip: StringName, look: Vector2, elapsed: int, left := SpriteSheet.END
 	if not sheet.clips.has(shown):
 		shown = _resting_clip(look)
 		elapsed = 0
-	if shown != _clip:
+	var flipped := look.x < 0.0 and shown.ends_with("_side")
+	if shown != _clip or flipped != _flipped:
 		_clip = shown
+		_flipped = flipped
 		_foot = sheet.footing(_grounded_clip(look))
 		Footing.plant(_body, self, _foot)
+		_lay_shadow(look)
 	_index = sheet.frame(shown, elapsed, left)
-	_flipped = look.x < 0.0 and shown.ends_with("_side")
 	_show_frame()
 
 
@@ -118,13 +124,6 @@ func settle() -> void:
 	queue_redraw()
 
 
-## Largura da sombra no chão.
-func shadow_span() -> float:
-	if shadow_width > 0.0:
-		return shadow_width
-	return sheet.clip_bounds(_resting_clip(Vector2.DOWN)).size.x * 0.86
-
-
 ## Deixa o quadro de agora cair num buraco.
 func fall() -> void:
 	PitFall.drop(get_parent(), sheet, _index, _flipped, position)
@@ -144,6 +143,25 @@ func _resting_clip(look: Vector2) -> StringName:
 		if sheet.clips.has(walk)
 		else sheet.clip_for((sheet.clips.keys()[0] as String).get_slice("_", 0), look)
 	)
+
+
+## Põe a sombra no chão. Ela vai até o meio do caminho entre onde ele pisa e a beira do
+## corpo parado, de cada lado: a cabeça de um cachorro passa das patas.
+func _lay_shadow(look: Vector2) -> void:
+	var place := Rect2()
+	if shadow_at_origin:
+		var body := sheet.clip_bounds(_resting_clip(Vector2.DOWN))
+		place = GroundShadow.around(Vector2.ZERO, body.size.x * SHADOW_SHARE)
+	else:
+		var clip := _resting_clip(look)
+		var body := sheet.clip_bounds(clip, _flipped)
+		var feet := sheet.stance(clip, _flipped)
+		var left := (body.position.x + feet.x) / 2.0
+		var right := (body.end.x + feet.y) / 2.0
+		place = GroundShadow.under(Vector2((left + right) / 2.0, _foot), right - left)
+	if place != _shadow:
+		_shadow = place
+		queue_redraw()
 
 
 ## Põe o quadro de agora no corpo, na altura e com o tremor de agora, e a barra
@@ -179,7 +197,7 @@ func _ceiling() -> float:
 
 ## Só a sombra, que fica no chão com o tamanho de sempre enquanto o corpo sobe.
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2.ZERO, shadow_span())
+	draw_texture_rect(GroundShadow.TEXTURE, _shadow, false)
 
 
 func _draw_top() -> void:

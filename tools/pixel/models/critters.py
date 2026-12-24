@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, along
+from . import ice
 from .common import arm, crack, eyes, figure, fur, gait, inside, joint, leg, stripes
 
 TAU = math.tau
@@ -115,52 +116,6 @@ def cat(clip, t):
 # ------------------------------------------------------------------ cubo de gelo
 
 
-BUBBLES = ((-12.0, -8.6, 2.0), (-7.4, -11.0, 1.1), (-15.0, -4.6, 1.1), (13.0, -9.8, 1.1), (-3.0, -8.8, 1.1))
-CRACK = ((15.0, 12.0), (9.0, 6.5), (11.0, 2.5), (4.5, -3.0), (6.0, -6.0), (2.0, -10.0))
-
-
-def _bubbles(u, v, tone):
-    """Bolhas de ar presas no gelo: claras do lado da luz e fundas do outro."""
-    for x, y, r in BUBBLES:
-        lit = (v - y) - (u - x) > -0.6
-        tone = np.where(np.hypot(u - x, v - y) < r, tone + np.where(lit, 0.26, -0.12), tone)
-    return tone
-
-
-def _split(u, v):
-    """Quanto falta de cada ponto até a trinca."""
-    near = np.full(u.shape, 99.0)
-    for (ax, ay), (bx, by) in zip(CRACK, CRACK[1:]):
-        along_it = np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
-        near = np.minimum(near, np.hypot(u - ax - along_it * (bx - ax), v - ay - along_it * (by - ay)))
-    return near
-
-
-def block(half):
-    """Gelo de um bloco com esta metade: as quinas foscas, o miolo fundo, que clareia
-    embaixo, onde a luz se junta, bolhas, dois reflexos na frente e uma trinca atrás."""
-    wide, tall, deep = half
-
-    def paint(local, _model, _part):
-        x, y, z = local.T
-        aside = np.abs(x) / wide > np.abs(z) / deep
-        u = np.where(aside, -z * np.sign(x), x * np.where(z < 0, -1.0, 1.0))
-        edge = np.minimum(np.where(aside, deep, wide) - np.abs(u), tall - np.abs(y))
-        inner = edge > 4.4
-        low = np.clip(0.5 - y / tall * 0.5, 0, 1)
-        tone = np.where(inner, -0.15 + 0.26 * low**2, 0.06)
-        tone = np.where(inner & (edge < 5.6), tone - 0.08, tone)
-        tone = np.where(inner, _bubbles(u, y, tone), tone)
-        front = ~aside & (z > 0)
-        band = (x * 0.9 - y + 60.0) % 34.0
-        tone = np.where(front & ((band < 3.4) | ((band > 5.6) & (band < 7.0))), tone + 0.17, tone)
-        gap = np.where(front, 99.0, _split(u, y))
-        tone = np.where(gap < 0.7, 0.30, np.where(gap < 1.7, tone - 0.10, tone))
-        return {}, tone.astype(np.float32)
-
-    return Material("ice", shift=0.0, gloss=0.6, paint=paint, contrast=0.72)
-
-
 def _rills(local, _model, _part):
     """Água que congelou escorrendo: sulcos de alto a baixo, mais fracos embaixo da cara,
     e o pé mais claro."""
@@ -245,7 +200,7 @@ def cube(clip, t):
     with m.push((0, 7.0 - drop + bounce * 1.6, 0), (lean, 0, roll)):
         height = 15.6 * squash
         wide = 20.6 / math.sqrt(squash)
-        m.box((0, height, 0), (wide, height, 15.4), block((wide, height, 15.4)), round=5.4)
+        m.box((0, height, 0), (wide, height, 15.4), ice.cube((wide, height, 15.4)), round=5.4)
         _snow_cap(m, wide, height * 2.0, 15.4)
         for hand, side in zip(hands, (-1, 1)):
             palm = (hand[0], height + hand[1], hand[2])
@@ -326,7 +281,7 @@ def _scales(local, _model, _part):
 SNAKE = Material("green", shift=-0.29, gloss=0.45, paint=_scales)
 SNAKE_PLAIN = Material("green", shift=-0.27, gloss=0.5)
 BELLY = stripes("tan", 1.2, 0.55, 0.13, 0.22, contrast=0.7)
-TONGUE = Material("red", shift=0.1)
+TONGUE = Material("red", shift=-0.02, contrast=0.6)
 
 
 def _hood_marks(local, _model, _part):
@@ -393,13 +348,14 @@ def snake(clip, t):
         if mouth:
             m.ball((0, -2.8 - mouth * 0.5, 7.2), (4.9, 1.4 + mouth * 0.9, 5.4), MOUTH)
             m.ball((0, -4.2 - mouth * 1.2, 6.2), (4.7, 1.7, 5.4), BELLY)
+        # As presas aparecem até de boca fechada, e a língua passa quase o tempo todo de fora.
+        for side in (-1, 1):
+            m.limb((side * 2.9, -1.6, 11.0), (side * 2.7, -5.6 if mouth else -4.7, 11.4), 1.1, 0.4, FANG)
+        if mouth > 2 or (not mouth and t < 0.7):
+            low, flick = -mouth * 1.4, math.sin(turn * 2) * 1.2
+            m.limb((0, -2.0 + low, 11.0), (0, -4.6 + low, 16.0), 1.0, 0.9, TONGUE)
             for side in (-1, 1):
-                m.limb((side * 2.9, -1.6, 11.0), (side * 2.7, -5.6, 11.0), 1.1, 0.4, FANG)
-        if mouth > 2 or (not mouth and t < 0.35):
-            low = -mouth * 1.4
-            m.limb((0, -1.4 + low, 11.0), (0, -2.6 + low, 16.4), 0.9, 0.8, TONGUE)
-            for side in (-1, 1):
-                m.limb((0, -2.6 + low, 16.4), (side * 2.0, -2.2 + low, 19.0), 0.8, 0.6, TONGUE)
+                m.limb((0, -4.6 + low, 16.0), (side * 2.4, -7.4 + low + flick, 18.6), 0.9, 0.7, TONGUE)
         eyes(m, 5.2, 4.2, 5.8, mood, None, spread=0.5, depth=6)
     m.pop()
     return m

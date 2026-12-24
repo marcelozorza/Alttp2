@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import case, fx, hearts, interface, map_marks, paper, sdf
+from .. import case, fx, hearts, interface, map_marks, palette, paper, sdf
 from ..models import icons
 from ..plates import grid
 from ..sheet import Sheet, Still
@@ -24,8 +24,13 @@ ICONS = {
 }
 
 
+# Filete claro por fora do contorno escuro. Sem ele, a bomba some no botão.
+RIM = palette.RAMPS["steel"][4]
+
+
 def _icon(model, cell, scale):
-    return sdf.render(icons.resized(model(), scale), (cell, cell), (cell // 2, cell // 2), pitch=0.12)
+    image = sdf.render(icons.resized(model(), scale), (cell, cell), (cell // 2, cell // 2), pitch=0.12)
+    return fx.rim(image, RIM)
 
 
 def _flame(cell, scale):
@@ -33,7 +38,7 @@ def _flame(cell, scale):
     image = fx.blank(cell, cell)
     top, left = (cell - h) // 2, (cell - w) // 2
     image[top : top + h, left : left + w] = fx.flame(w, h, 0.30, base=0.80, fat=0.40, sparks=0)
-    return fx.outline(image)
+    return fx.rim(fx.outline(image), RIM)
 
 
 def _icons(name, cell, scale):
@@ -42,7 +47,7 @@ def _icons(name, cell, scale):
     sheet = Sheet(name, (cell, cell), (cell // 2 // 3 * 3, cell // 2 // 3 * 3), loose=True)
     for clip, model in ICONS.items():
         sheet.clip(clip, [partial(_icon, model, cell, scale)])
-    sheet.clip("heart", [lambda: hearts.shape(grid(cell, cell), 6.9 * scale)])
+    sheet.clip("heart", [lambda: fx.rim(hearts.shape(grid(cell, cell), 6.9 * scale), RIM)])
     sheet.clip("fire", [lambda: _flame(cell, scale)])
     return sheet.clip("x2", [partial(interface.badge, cell, 2 if scale > 1 else 1)])
 

@@ -48,10 +48,12 @@ HURT = [["ll...", "..ll.", "ll..."], ["...ll", ".ll..", "...ll"]]
 
 
 TINY = [["wkb", "kkb", "bIb"]] * 2
-# As sardas do focinho e as pintinhas cinza da barriga e das patas.
-FRECKLE = {"f": "#97694a", "g": "#8b83a4"}
+# As sardas do focinho. O corpo é todo branco, sem pintinhas, a pedido de Marcelo.
+FRECKLE = {"f": "#97694a"}
 FRECKLES = {-1: ["f..", "..f", ".f."], 1: ["..f", "f..", ".f."]}
-SPECKS = ["ggg.....", ".gg.....", "........", ".....gg.", "..g..ggg", ".gg....."]
+# As duas pintas pretas em cima da coluna, a do meio das costas e a de onde sai o rabo.
+SPINE = [["..ccc..", ".cKKcc.", "cKKcccc", "ccccccc", "kcccccc", ".kkccc."], [".cccc.", "cKKccc", "cccccc", "kccccc", ".kkcc."]]
+SPINE_COLORS = {"k": "#140f18", "c": "#211a24", "K": "#322730"}
 
 
 def wings(m, angle):
@@ -121,7 +123,6 @@ def leg(m, hip, swing, lift=0.0):
     m.limb(knee, foot, 3.4, 3.1, FUR, blend=2)
     m.ball((foot[0], foot[1] - 0.2, foot[2] + 2.0), (3.6, 2.5, 4.6), FUR, blend=1.5)
     m.ball((foot[0], foot[1] - 0.4, foot[2] + 5.4), (3.0, 1.9, 1.7), PAW)
-    m.stamp((knee[0], knee[1] - 2.0, knee[2] + 3.6), ["gg", "gg"], FRECKLE, (0, 0, 1), depth=5)
 
 
 def sword(m, hand, toward, length=23.0, blade=BLADE):
@@ -144,9 +145,11 @@ def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0
     m.push((0, 13.5 + bob, back), (lean, twist, 0))
     m.ball((0, 1.5, 0), (7.2, 7.4 * squash, 6.2), FUR)
     m.ball((0, 9.5, 0.2), (6.3, 8.8 * squash, 5.5), FUR, blend=5)
-    # Duas manchas pretas nas costas.
-    m.ball((-3.0, 10.0, -4.4), (3.4, 3.4, 2.2), SPOT)
-    m.ball((3.4, 3.2, -5.2), (3.6, 3.3, 2.3), SPOT)
+    # As pintas são carimbos redondos. As bolas embaixo delas aparecem de lado, na
+    # beira das costas.
+    for spot, y, z in zip(SPINE, (10.7, 3.6), (-4.8, -5.6)):
+        m.ball((0, y, z), (2.2, 2.2, 1.5), SPOT)
+        m.stamp((0, y, z - 0.6), spot, SPINE_COLORS, (0, 0.1, -1), depth=2.5)
     with m.push((0, 1.0, -5.6), (-50 - tail * 8 - curl * 40, tail * 26, 0)):
         m.limb((0, 0, 0), (0, 0, -6), 1.9, 1.6, FUR, blend=2)
         m.limb((0, 0, -6), (0, 3.4, -11.5), 1.6, 1.2, FUR, blend=2)
@@ -155,7 +158,6 @@ def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0
     # quem vê de frente, e o ombro, de quem vê de lado.
     m.ring((0, 14.0, 1.0), 7.6, 1.5, COLLAR, rot=(24, 0, 0))
     m.ball((0, 8.5, 8.5), 2.1, TAG)
-    m.stamp((-0.4, 2.8, 6.6), SPECKS, FRECKLE, (0, 0, 1), depth=5)
 
 
 SCALE = 1.08
@@ -294,7 +296,9 @@ def swing(t, yaw=0.0, charged=False):
     turn = math.degrees(angle) * 0.34
     x, z = -math.sin(angle), math.cos(angle)
     back = {0.0: z, 180.0: -z, 90.0: -x}[yaw]
-    toward = (x, 0.10 - 0.42 * back, z)
+    # De costas, no meio do golpe, a lâmina passa por cima da cabeça, que a esconderia.
+    over = max(0.0, -back) ** 3 if yaw == 180.0 and not charged else 0.0
+    toward = (x, 0.10 - 0.42 * back + over * 0.9, z)
     lunge = math.sin(min(1.0, ease * 1.25) * math.pi) * 0.7 + ease * 0.5
     m = _figure()
     m.push((0, 0, lunge * 2.2))
@@ -307,7 +311,7 @@ def swing(t, yaw=0.0, charged=False):
     lx = math.cos(local) * x - math.sin(local) * z
     lz = math.sin(local) * x + math.cos(local) * z
     shoulder = -5.0
-    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * 6.0, 2.0 + lz * 11.0), pole=(0.3, -1, -0.2))
+    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * (6.0 + 3.0 * over), 2.0 + lz * (11.0 - 4.0 * over)), pole=(0.3, -1, -0.2))
     sword(m, hand, (lx, toward[1], lz), length=29.0)
     arm(m, 1, (11.0, 8.0, -4.0 + 3.0 * ease))
     m.push((0, 27.0, 2.2), (-4.0, turn * 0.7, 0))
@@ -458,8 +462,8 @@ def run(t, _yaw=0.0, goo=False):
     m.push((0, 15.0 + bob, 0), (-stretch * 5.0, 0, 0))
     m.ball((0, 0, -7.0), (6.6, 6.6, 8.2), FUR)
     m.ball((0, 0.8, 5.0), (6.8, 7.2, 8.4), FUR, blend=5)
-    m.ball((-3.4, 4.6, 1.6), (3.6, 2.6, 4.0), SPOT)
-    m.ball((3.0, 4.2, -8.6), (3.6, 2.6, 4.0), SPOT)
+    m.ball((0, 6.6, 0.4), (3.0, 1.8, 3.2), SPOT)
+    m.ball((0, 5.4, -9.6), (2.9, 1.8, 2.9), SPOT)
     with m.push((0, 3.0, -14.0), (28 + stretch * 14, 0, 0)):
         m.limb((0, 0, 0), (0, 1.0, -9.0), 1.9, 1.2, FUR, blend=2)
     m.limb((0, 3.0, 10.0), (0, 8.0, 13.0), 5.4, 5.0, FUR, blend=3)

@@ -26,6 +26,8 @@ BONE = Material("bone", shift=0.10, gloss=0.3)
 BURNT = Material("orange", shift=0.16, gloss=0.3)
 SPARK = Material("fire", glow=0.99)
 EMBER = Material("fire", glow=0.70)
+# Altura do meio do ossinho de vida.
+BONE_AT = 12.0
 
 
 def spark(m, at, t, size=3.0):
@@ -60,10 +62,26 @@ def _knobs(m, at, along, r, material):
         m.ball((at[0] + x * r * 0.35 - y * s * r * 0.95, at[1] + y * r * 0.35 + x * s * r * 0.95, 0), r * 1.12, material)
 
 
-def bone(t=0.0, material=BONE):
+def _marrow(lean):
+    """Creme, com a sombra lilás ao longo da borda de baixo do osso inclinado."""
+    lean = math.radians(lean)
+
+    def paint(_local, at, _chosen):
+        x, y = at[:, 0], at[:, 1] - BONE_AT
+        along, down = x * math.cos(lean) + y * math.sin(lean), x * math.sin(lean) - y * math.cos(lean)
+        # Nas pontas a bola é mais larga, e a sombra dela começa mais embaixo.
+        start = np.interp(np.abs(along), (7.6, 9.6), (1.0, 3.8))
+        return {}, -0.34 * np.clip((down - start) / 2.6, 0, 1)
+
+    return Material("marrow", shift=0.17, contrast=0.8, paint=paint)
+
+
+def bone(t=0.0):
     """Ossinho de vida, inclinado, balançando de leve."""
+    lean = 8 * math.sin(t * math.tau) - 42
+    material = _marrow(lean)
     m = Model()
-    m.push((0, 10.8, 0), (0, 0, 35 + 8 * math.sin(t * math.tau)), 1.36)
+    m.push((0, BONE_AT, 0), (0, 0, lean), 1.46)
     m.limb((-6.4, 0, 0), (6.4, 0, 0), 2.7, 2.7, material)
     _knobs(m, (-6.8, 0), (-1, 0), 3.0, material)
     _knobs(m, (6.8, 0), (1, 0), 3.0, material)
@@ -115,12 +133,12 @@ WHITE_FUR = Material("fur", shift=0.30, gloss=0.2)
 PAD = Material("coat", shift=-0.02, gloss=0.6)
 
 
-def paw(t=0.0, turn=True):
+def paw(t=0.0, scale=1.0):
     """Relíquia: a pata branca do Giorgino de almofadas escuras, a mesma do
     letreiro do título."""
     m = Model()
     # Deitada para trás na mesma medida da câmera, para as almofadas aparecerem.
-    m.push((0, 21, 0), (-20, 24 * math.sin(t * math.tau) if turn else 0, 0))
+    m.push((0, 21 * scale, 0), (-20, 24 * math.sin(t * math.tau), 0), scale)
     m.ball((0, -6.0, 0), (17.0, 13.6, 7.0), WHITE_FUR)
     for s in (-1, 1):
         m.ball((s * 8.0, -10.0, 0), (9.6, 8.4, 6.4), WHITE_FUR, blend=3)

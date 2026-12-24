@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from .common import joint, moment
-from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, SPOT, _figure, _goo, arm, body, head, sword
+from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, body, head, sword
 
 
 def _table(t, table):
@@ -165,7 +165,6 @@ def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):
     m.push((-4.0, 6.0 + rise, 0), (0, 0, 90 - rise * 4))
     m.ball((0, -6.0, 0), (6.6, 8.0, 6.2), FUR)
     m.ball((0, 3.0, 0), (6.2, 9.0, 5.6), FUR, blend=5)
-    m.ball((3.2, 1.0, 3.8), (3.4, 3.6, 2.6), SPOT)
     m.limb((0, 8.0, 0), (0, 12.0, 0.6), 5.0, 5.0, FUR, blend=3)
     m.ring((0, 6.6, 0.4), 6.6, 1.6, COLLAR)
     for z, x in ((4.0, -3.0), (-3.0, -4.6)):

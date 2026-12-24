@@ -3,7 +3,7 @@
 from functools import partial
 
 from .. import blocks, frozen, fx, palette, plates, sdf, track
-from ..models import doors
+from ..models import doors, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
 
@@ -49,10 +49,10 @@ def _gate(name, kind=None, wide=False):
     return sheet
 
 
-def _block(name, draw, sizes, cell=BLOCK_CELL, foot=BLOCK_FOOT):
+def _ice(name, kind, sizes, cell=BLOCK_CELL, foot=BLOCK_FOOT):
     sheet = Sheet(name, cell, foot, loose=True)
     for w, h in sizes:
-        sheet.clip(f"{w}x{h}", [lambda w=w, h=h: blocks.placed(draw(w, h), cell, 3)])
+        sheet.clip(f"{w}x{h}", [partial(ice.barrier, kind, w, h, cell, foot)])
     return sheet
 
 
@@ -116,9 +116,9 @@ def items():
         _door("door_boss", True),
         _gate("gate", wide=True),
         *(_gate(f"gate_{kind}", kind, wide=kind == "pinwheel") for kind in KINDS),
-        _block("ice_block", partial(frozen.block, "common"), ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _block("ice_thick", partial(frozen.block, "thick"), ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
-        _block("ice_eternal", partial(frozen.block, "eternal"), ((1, 1), (2, 1), (1, 2), (2, 2))),
+        _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),
+        _ice("ice_thick", "thick", ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2)), (192, 108), (96, 105)),
+        _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2))),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
         _still("stake", o.stake, (36, 57), (18, 48)),

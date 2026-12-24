@@ -19,7 +19,6 @@ static func leave(art: CreatureArt) -> void:
 	still.sheet = art.sheet
 	still.bar_width = art.bar_width
 	still.bar_color = art.bar_color
-	still.shadow_width = art.shadow_width
 	still.bar_shown = art.bar_shown
 	still.dizzy = art.dizzy
 	still.lift = art.lift
@@ -30,6 +29,7 @@ static func leave(art: CreatureArt) -> void:
 	still._clip = art._clip
 	still._index = art._index
 	still._flipped = art._flipped
+	still._shadow = art._shadow
 	Footing.plant(still._body, still, art._foot)
 	still._drawn_life = art._drawn_life
 	still._head = art._head

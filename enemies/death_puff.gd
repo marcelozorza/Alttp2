@@ -38,7 +38,7 @@ static func spawn(art: CreatureArt, look: Vector2, thrown: Vector2) -> void:
 	puff._thrown = thrown
 	puff._height = art.lift
 	puff._body.sheet = art.sheet
-	puff._body.shadow_width = art.shadow_width
+	puff._body.shadow_at_origin = art.shadow_at_origin
 	puff._body.bar_shown = false
 	FloorEffects.of(art.get_parent()).add_child(puff)
 	puff.global_position = art.global_position
