@@ -467,6 +467,24 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
 	obstacle.set("size", Vector2(area.size * ChapterMap.TILE))
+	_dress(obstacle, kind, area)
+	# A chama fica acima das sombras do chão, porque nenhuma a escurece.
+	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).plant(_objects)
+	_obstacle_by_slot[slot] = obstacle
+	if kind in ChapterMap.SHARED:
+		for y: int in area.size.y:
+			for x: int in area.size.x:
+				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
+	if obstacle is MechDoor:
+		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
+	elif obstacle is SwitchDoor:
+		gates.add_gate(obstacle as SwitchDoor, rooms.of_cell(area.position))
+
+
+## Diz ao bloqueio o que ele precisa saber da sala antes de entrar nela.
+func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
 	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
 	if obstacle is CrackedWall:
 		var wall := obstacle as CrackedWall
@@ -482,17 +500,16 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		(obstacle as MechDoor).kind = kind
 	elif obstacle is LockedDoor:
 		(obstacle as LockedDoor).needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
-	# A chama fica acima das sombras do chão, porque nenhuma a escurece.
-	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
-	_obstacle_by_slot[slot] = obstacle
-	if kind in ChapterMap.SHARED:
-		for y: int in area.size.y:
-			for x: int in area.size.x:
-				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
-	if obstacle is MechDoor:
-		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
-	elif obstacle is SwitchDoor:
-		gates.add_gate(obstacle as SwitchDoor, rooms.of_cell(area.position))
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).sideways = _runs_east(area)
+
+
+## Verdadeiro para o vão que se atravessa de leste a oeste. Quando ele tem uma casa só, a
+## parede em cima dele é que diz.
+func _runs_east(area: Rect2i) -> bool:
+	if area.size.x != area.size.y:
+		return area.size.y > area.size.x
+	return map.tile(area.position + Vector2i.UP) == "#"
 
 
 ## Troca de sala: a câmera desliza até a nova sala, os inimigos da anterior

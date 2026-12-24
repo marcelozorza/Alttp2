@@ -162,35 +162,6 @@ def save_stone(lit=0.0):
     return m
 
 
-def _facets(turn):
-    """Seis faces que giram: o tom de cada uma vem de para onde ela olha."""
-
-    def paint(local, _model, _part):
-        angle = np.arctan2(local[:, 0], local[:, 2]) / math.tau * 6 + turn
-        side = np.floor(angle)
-        toward = (side + 0.5 - turn) * math.tau / 6
-        shift = 0.24 * np.cos(toward + 0.9) - 0.04
-        edge = (angle - side) < 0.10
-        return {}, (shift + np.where(edge, 0.24, 0.0)).astype(np.float32)
-
-    return paint
-
-
-def crystal(t, lit=False):
-    """Gema lapidada que gira devagar sobre o pedestal. Azul ou laranja, a cor
-    da barreira que está aberta."""
-    m = Model()
-    z = -8
-    gem = Material("orange" if lit else "blue", shift=-0.12, gloss=0.6, contrast=0.6, paint=_facets(t))
-    m.box((0, 2.4, z), (13, 2.4, 9.5), STONE_LOW, round=1.4)
-    m.cylinder((0, 8, z), 8.4, 4.2, STONE, top=6.6, round=1.0)
-    m.cylinder((0, 13.4, z), 9.4, 1.6, GOLD, round=0.9)
-    lift = 1.2 * math.sin(t * math.tau)
-    m.cylinder((0, 24.0 + lift, z), 1.6, 9.0, gem, top=11.6)
-    m.cylinder((0, 42.4 + lift, z), 11.6, 9.4, gem, top=0.6)
-    return m
-
-
 def eye_switch(t):
     """Olho de pedra numa coluna: t é quanto a pálpebra abriu."""
     m = Model()

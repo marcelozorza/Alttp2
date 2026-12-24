@@ -1,34 +1,35 @@
 class_name MechDoor
 extends SwitchDoor
-## Porta de mecanismo: a grade de ferro com as travessas na cor do que a abre
-## e um medalhão com o emblema.
+## Porta de mecanismo: a grade com as estacas esmaltadas na cor do que a abre e a
+## cabeça que diz o que é.
 ## Quem decide quando ela abre é mechanics/room_mechanisms.gd.
 ##
-## - SHUTTER (vermelha): fecha quando o personagem entra numa arena e abre
+## - SHUTTER (vermelha, com a bola de espinhos): fecha quando o personagem entra numa arena e abre
 ##   quando o último inimigo da última leva morre.
-## - BARRIER (azul) e BARRIER_ALT (laranja): trocam de estado a cada golpe no
+## - BARRIER (gema azul) e BARRIER_ALT (gema laranja): trocam de estado a cada golpe no
 ##   cristal da sala. Uma abre quando a outra fecha.
-## - TORCH_DOOR (amarela): abre com todas as tochas da sala acesas.
-## - TIMED_GATE (verde): aberta por alguns segundos depois de a placa de
+## - TORCH_DOOR (dourada, com a chama): abre com todas as tochas da sala acesas.
+## - TIMED_GATE (verde, com o mostrador): aberta por alguns segundos depois de a placa de
 ##   pressão da sala ser pisada.
 ## - EYE_DOOR (lilás, com o olho): abre de vez com os olhos de pedra
 ##   da sala abertos pelo osso bumerangue.
-## - PINWHEEL_DOOR (verde-água): abre de vez quando todos os
+## - PINWHEEL_DOOR (verde-água, com o cata-vento): abre de vez quando todos os
 ##   cata-ventos da sala giram.
 
-const SHEETS := {
-	ChapterMap.Block.SHUTTER: preload("res://art/gate_shutter.res"),
-	ChapterMap.Block.BARRIER: preload("res://art/gate_barrier.res"),
-	ChapterMap.Block.BARRIER_ALT: preload("res://art/gate_barrier_alt.res"),
-	ChapterMap.Block.TORCH_DOOR: preload("res://art/gate_torch.res"),
-	ChapterMap.Block.TIMED_GATE: preload("res://art/gate_timed.res"),
-	ChapterMap.Block.EYE_DOOR: preload("res://art/gate_eye.res"),
-	ChapterMap.Block.PINWHEEL_DOOR: preload("res://art/gate_pinwheel.res"),
+## Começo do nome dos desenhos de cada tipo.
+const STYLES := {
+	ChapterMap.Block.SHUTTER: &"shutter",
+	ChapterMap.Block.BARRIER: &"barrier",
+	ChapterMap.Block.BARRIER_ALT: &"barrier_alt",
+	ChapterMap.Block.TORCH_DOOR: &"torch",
+	ChapterMap.Block.TIMED_GATE: &"timed",
+	ChapterMap.Block.EYE_DOOR: &"eye",
+	ChapterMap.Block.PINWHEEL_DOOR: &"pinwheel",
 }
 
 ## Tipo do bloqueio, um ChapterMap.Block.
 var kind := ChapterMap.Block.SHUTTER
 
 
-func _sheet() -> SpriteSheet:
-	return SHEETS[kind]
+func _style() -> StringName:
+	return STYLES[kind]

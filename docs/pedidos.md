@@ -56,6 +56,8 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Parede rachada** (2026-11-11 e 2026-12-22). Rachadura de borda clara, que se vê em qualquer tema. A parede tem a mesma maciez de sombra do resto, inclusive de lado.
 - **Parede que explode** (2026-12-22). Voam pedras. "Um monte de quadrados do bitmap da parede" foi a queixa.
 - **Porta de lado** (2026-12-22). "Que sejam duas portas lado a lado." Está como uma porta alta de duas folhas, leitura que ele ainda não confirmou.
+- **Cristal e cerca que sobe e desce** (2026-12-24). "Ela também está errada, a perspectiva dela, está muito esquisito, enfim, precisa de uma outra solução. Tem que redesenhar esse asset." A cerca é uma fila de estacas de ferro que sobem do chão, a mesma de frente e de lado, e a gema no alto de cada uma é a do cristal.
+- **O que se mexe nas dungeons mais adiante** (2026-12-24). Ele tinha jogado só até o cristal. "Provavelmente deve ter mais coisa para frente no jogo errado sim também. Quero que redesenhe isso." Vale para toda porta, grade, bloqueio e mecanismo.
 - **Piso do castelo** (2026-11-11). Pouca diferença entre os quadrados. "Quero o claro bem mais escuro."
 - **Tapete do castelo** (2026-11-11). Vinho-escuro com o ouro apagado.
 - **Chão alto** (2026-11-06 e 2026-11-12). Parece alto pela sombra, e só o degrau leva a ele.
