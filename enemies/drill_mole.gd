@@ -346,9 +346,15 @@ func _sheet_now() -> SpriteSheet:
 ## A sequência de cada fase. Debaixo do chão, só o monte de terra aparece.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
+	var left := SpriteSheet.ENDLESS
 	var clip := &"idle"
 	var look := _to_player()
 	match _phase:
+		Phase.DORMANT:
+			clip = &"rest"
+			left = GameMath.ticks(wake_time) - elapsed
+			if left == core_sheet.exit_ticks(clip):
+				_stir()
 		Phase.DIG:
 			clip = &"sink"
 			if _dug_from == Phase.ERUPT:
@@ -369,4 +375,4 @@ func _update_visuals() -> void:
 	art.bar_shown = _sheet_now() == core_sheet
 	# Da parede, ela some para dentro da poeira.
 	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
-	_show(clip, look, elapsed, SpriteSheet.ENDLESS, Hit.NO_FLASH, _phase == Phase.WARN)
+	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)

@@ -73,7 +73,7 @@ def scarecrow(clip, t, lit=True):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.08)
-    lean, roll, hop, head_roll, slump, sink = 0.0, 0.0, 0.0, 5.0, 0.0, 0.0
+    lean, roll, hop, head_roll, slump, sink, fire = 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 1.0
     left, right = (-36.0, 50.0, 10.0), (36.0, 50.0, 10.0)
     if clip == "walk":
         hop, roll = abs(wave) * 5.0, wave * 7.0
@@ -90,6 +90,11 @@ def scarecrow(clip, t, lit=True):
         head_roll = -4.0
     elif clip == "recover":
         left, right, lean, slump, head_roll = (-25.0, 42.0 + wave, 20.0), (25.0, 42.0 + wave, 20.0), 14.0, 8.0, 22.0
+    elif clip == "rest":
+        # Um espantalho como outro qualquer: pendurado no poste, de cabeça caída, com os
+        # olhos vazios e só uma brasa no chapéu e nas mãos.
+        left, right, lean = (-25.0, 36.0, 6.0), (25.0, 36.0, 6.0), 7.0 + wave * 0.6
+        slump, head_roll, fire = 8.0 + wave * 0.5, 27.0, 0.36 + wave * 0.05
     elif clip == "reel":
         # O golpe que o derrota: os braços voam, e a cabeça vai para trás.
         left, right, lean, hop, head_roll = (-46.0, 124.0, -14.0), (46.0, 124.0, -14.0), -20.0, 5.0, -18.0
@@ -133,7 +138,7 @@ def scarecrow(clip, t, lit=True):
             for k in (-1.5, -0.5, 0.5, 1.5):
                 m.limb(palm + across * k * 3.0, palm + away * (15.0 - abs(k)) + across * k * 4.6, 2.5, 1.0, BURLAP, blend=1)
             if lit:
-                _flame(m, end + across * side * 7.0 + away * 3.0, 13.0 + wave * side, 3.4, side * 3.0)
+                _flame(m, end + across * side * 7.0 + away * 3.0, (13.0 + wave * side) * fire, 3.4 * fire, side * 3.0 * fire)
         # Gola de estopa em bicos.
         for i in range(12):
             a = i / 12 * TAU
@@ -153,10 +158,12 @@ def scarecrow(clip, t, lit=True):
                 m.limb((0, 12.0, 0), (-3.0, 24.0, -1.0), 10.6, 6.0, HAT, blend=3)
                 m.limb((-3.0, 24.0, -1.0), (-13.0, 31.0, -2.0), 6.0, 1.8, HAT, blend=2)
                 if lit:
-                    _flame(m, (5.0, 19.0, 6.0), 17.0 + wave * 1.6, 5.2, 2.0 + wave * 1.4)
+                    _flame(m, (5.0, 19.0, 6.0), (17.0 + wave * 1.6) * fire, 5.2 * fire, (2.0 + wave * 1.4) * fire)
                 else:
                     _wisp(m, (-13.0, 31.0, -2.0), 27.0, t)
             glow = {"y": "#ffcf52", "w": "#fff5b4", "k": INK} if lit else {"y": "#d43d40", "w": "#f27057", "k": INK}
+            if clip == "rest":
+                glow = dict.fromkeys("ywk", INK)
             eye = ["kkk...", "kyykk.", "kywyyk", ".kyyyk", "..kkk."]
             for side in (-1, 1):
                 rows = eye if side < 0 else [r[::-1] for r in eye]
@@ -323,6 +330,7 @@ PIT = Material("mine_wall", shift=-0.4, contrast=0.2)
 MOLE_EYE = ["kkkkkk", "krrrrk", "krwrrk", "krrrrk", ".kkkk."]
 MOLE_SKIN = Material("pink", shift=0.04)
 HELMET = Material("gold", gloss=0.8, shift=0.05)
+UNLIT = Material("tan", shift=-0.2, gloss=0.6)
 LAMP = Material("bone", glow=0.95)
 
 
@@ -420,6 +428,10 @@ def mole(clip, t):
         depth, spin = np.interp(t, (0, 0.2, 1), (0, 14, 92)), np.interp(t, (0, 1 / 3, 1), (0, 360, 720))
     elif clip == "dizzy":
         left, right, lean, roll, mood, depth = (-25.0, 18.0, 16.0), (25.0, 18.0, 16.0), 14.0, 8.0 + wave * 5, "spiral", 9.0
+    elif clip == "rest":
+        # Dorme sentada, com o queixo no peito, a broca no chão e a lanterna apagada.
+        left, right, lean, mood = (-25.0, 11.0, 15.0), (23.0, 11.0, 17.0), 16.0 + wave * 1.2, "asleep"
+        roll, look, depth = 5.0, 17.0, 5.0 + wave * 0.8
     elif clip == "reel":
         # O golpe que a derrota: os braços voam, e a broca aponta para o alto.
         left, right, lean, mood, look = (-40.0, 66.0, 2.0), (40.0, 66.0, 2.0), -20.0, "pain", -30.0
@@ -481,7 +493,7 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
                 m.cylinder((0, 0, 0.8), 18.4, 1.5, HELMET, round=1.3)
                 m.limb((0, 13.6, -12.0), (0, 14.4, 7.0), 2.6, 2.6, HELMET, blend=2)
                 m.cylinder((0, 7.0, 14.0), 5.4, 2.6, IRON, rot=(84, 0, 0), round=0.8)
-                m.cylinder((0, 7.2, 16.4), 3.9, 1.0, LAMP, rot=(84, 0, 0))
+                m.cylinder((0, 7.2, 16.4), 3.9, 1.0, UNLIT if mood == "asleep" else LAMP, rot=(84, 0, 0))
 
 
 def mound(clip, t):

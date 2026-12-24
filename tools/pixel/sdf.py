@@ -19,7 +19,7 @@ from scipy import ndimage
 
 from . import palette
 
-ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS, STONE = range(6)
+ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS, STONE, VAULT = range(7)
 # Luz do alto, da esquerda e um pouco da frente, no espaço da câmera.
 LIGHT = np.array([-0.46, 0.74, 0.50])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
@@ -161,6 +161,10 @@ class Model:
         top = radius if top is None else top
         self._add(CYLINDER, at, rotation(*rot), (radius, half_height, top), material, blend, round)
 
+    def vault(self, at, half_width, radius, material, rot=(0, 0, 0), round=0.0):
+        """Meio cilindro deitado, de base plana, como a tampa de um baú."""
+        self._add(VAULT, at, rotation(*rot), (half_width, radius, 0), material, 0.0, round)
+
     def ring(self, at, radius, thickness, material, rot=(0, 0, 0), blend=0.0):
         self._add(TORUS, at, rotation(*rot), (radius, thickness, 0), material, blend)
 
@@ -231,6 +235,9 @@ def _part(kind, m, o, s, r, px, py, pz):
             away = max(away, FACETS[i, 0] * x + FACETS[i, 1] * y + FACETS[i, 2] * z - CUTS[i])
         away *= min(s[0], s[1], s[2])
         return max(away, -dy - r) if r > 0.0 else away
+    if kind == 6:
+        qx, qy = abs(x) - s[0] + r, math.sqrt(y * y + z * z) - s[1] + r
+        return max(math.sqrt(max(qx, 0.0) ** 2 + max(qy, 0.0) ** 2) + min(max(qx, qy), 0.0) - r, -y)
     q = math.sqrt(x * x + z * z) - s[0]
     return math.sqrt(q * q + y * y) - s[1]
 

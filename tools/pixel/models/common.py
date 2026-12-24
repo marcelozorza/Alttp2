@@ -32,6 +32,8 @@ EYES = {
     "squint_r": ["....kk", "..kkk.", "kkk...", "..kkk.", "....kk"],
     "spiral": [".kkkkk.", "k.....k", "k.kkk.k", "k.k.k.k", "k.k..k.", "k..kk..", ".k....."],
     "drowsy": ["kkkkk", "kkkkk", ".yky."],
+    "asleep_l": ["k....k", "kk..kk", ".kkkk."],
+    "asleep_r": ["k....k", "kk..kk", ".kkkk."],
     "pain_l": ["kk...", ".kkk.", "...kk", ".kkk.", "kk..."],
     "pain_r": ["...kk", ".kkk.", "kk...", ".kkk.", "...kk"],
 }

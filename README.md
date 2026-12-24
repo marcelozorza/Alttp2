@@ -163,7 +163,7 @@ Cada chefe é o exame do item da dungeon dele:
 - `stage/` o palco, que desenha o jogo em 960x540 e amplia para a tela.
 - `art/` os desenhos prontos para o Godot. `art/source/` tem os PNGs de onde eles saem, gerados por `tools/pixel/`.
 - `tools/` testes, conferidores e geradores.
-- `docs/` documentação de design.
+- `docs/` as decisões (`design.md`), os pedidos de Marcelo sobre cada desenho (`pedidos.md`) e o estudo das dungeons de referência (`referencias.md`).
 
 ## Conferir uma dungeon sem o Godot
 
