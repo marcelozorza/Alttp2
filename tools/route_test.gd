@@ -885,6 +885,13 @@ func _land() -> void:
 
 ## Sobe o degrau: pula com a mola e segura para cima.
 func _ledge_up(cell: Vector2i, dir: Vector2i) -> bool:
+	# Fora do meio da casa, a quina da parede ao lado segura o pulo.
+	for _i: int in 30:
+		var aside := _center(cell).x - _player.global_position.x
+		if absf(aside) <= DEADZONE:
+			break
+		_steer_both(Vector2(aside, 0.0))
+		await _frames(1)
 	await _stop()
 	Loadout.assign(&"item_x", Item.Id.SPRING)
 	Input.action_press(&"item_x")
