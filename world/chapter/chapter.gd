@@ -573,7 +573,7 @@ func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
 func _wall_side(area: Rect2i) -> StringName:
 	if not _runs_east(area):
 		return LockedDoor.FRONT
-	var room := ChapterRooms.cells_of(rooms.of_cell(area.position))
+	var room := rooms.of_cell(area.position)
 	var is_west := area.position.x - room.position.x < room.end.x - area.end.x
 	return LockedDoor.WEST if is_west else LockedDoor.EAST
 
