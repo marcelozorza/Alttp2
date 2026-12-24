@@ -441,6 +441,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		var plate := MessagePlate.new()
 		plate.position = center
 		plate.text = data.messages.get(cell, "")
+		plate.place = rooms.pixels(rooms.of_cell(cell))
 		_switches.add_child(plate)
 	elif character == MapLegend.STAKE:
 		var stake := STAKE_SCENE.instantiate() as Node2D
