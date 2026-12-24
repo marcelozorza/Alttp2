@@ -117,6 +117,38 @@ def cap_texture(ramp, seed, style):
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
+def lid_texture(ramp, seed, style):
+    """A laje que cobre um bloco solto e baixo. Ela é mais clara que o topo das paredes: com
+    ele, o bloco parecia uma caixa aberta."""
+    if style == "rock":
+        labels, _gap = voronoi(S4, 40, seed + 2)
+    elif style == "planks":
+        labels = np.mgrid[0 : S4[0], 0 : S4[1]][1] // 16
+    else:
+        labels = slabs(S4, seed + 2, 24, 0.7, 1.0)
+    height, distance = bevel(labels, 2.0)
+    grain = fbm(S4, 12, seed, 3)
+    value = 0.42 + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
+    return paint(quantize(value + relief(height * 1.2 + grain * 1.2, 0.13), ramp, 0, 5), ramp)
+
+
+def lid_rims(ramp):
+    """A quina em volta da laje, clara no alto e à esquerda: a dos lados, a do alto e as duas
+    juntas. O jogo usa cada metade da casa em separado."""
+    out = []
+    for above, beside in ((0, 1), (1, 0), (1, 1)):
+        index = np.full((T, T), -1)
+        for i, (light, dark) in reversed(list(enumerate(((INK, INK), (5, 2), (4, 3))))):
+            if beside:
+                index[:, i], index[:, T - 1 - i] = light, dark
+            if above:
+                index[i, i * beside : T - i * beside] = light
+        image = colored(np.maximum(index, 0), ramp)
+        image[index < 0, 3] = 0
+        out.append(image)
+    return out
+
+
 def gloom_pieces(color):
     """O breu que toma aos poucos o topo de uma parede grossa. São 16 peças,
     cada uma no encontro de quatro casas, e o número dela soma as que já são
