@@ -39,6 +39,7 @@ var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
 
+var _shape: WallShape
 var _painter: RoomPainter
 var _canvases: Array[RoomCanvas] = []
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
@@ -182,7 +183,8 @@ func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 
 ## Monta as salas. Chamado depois de definir map e theme.
 func build() -> void:
-	_painter = RoomPainter.new(map, rooms)
+	_shape = WallShape.new(map, rooms)
+	_painter = RoomPainter.new(map, _shape)
 	for room: Rect2i in rooms.all_of(map):
 		_build_room(ChapterRooms.cells_of(room), theme_at(room.position))
 
@@ -190,7 +192,7 @@ func build() -> void:
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
 ## cai, as salas em volta se pintam de novo, com a passagem.
 func seal(place: Rect2i, shut: bool) -> void:
-	_painter.seal(place, shut)
+	_shape.seal(place, shut)
 	for canvas: RoomCanvas in _canvases:
 		if canvas.decor.area.intersects(place.grow(1)):
 			canvas.queue_redraw()
@@ -242,7 +244,7 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	PitCanvas.add_to(self, area, look)
 	var room := RoomCanvas.new()
 	room.painter = _painter
-	room.decor = RoomDecor.new(map, area, look)
+	room.decor = RoomDecor.new(map, area, look, _shape)
 	add_child(room)
 	_canvases.append(room)
 	postpone(room.decor, room)
@@ -279,9 +281,8 @@ func _is_empty(area: Rect2i) -> bool:
 func _add_loops(room: RoomCanvas) -> void:
 	var decor := room.decor
 	var look := decor.look
-	for corner: Vector2 in decor.torches:
-		var middle := corner + look.sconce.get_size() / 2.0
-		lights.append([middle, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
+	for lamp: Vector2 in decor.lamps():
+		lights.append([lamp, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
 	for piece: Array in decor.furniture:
 		if look.embers.has(piece[0]):
 			var ember: Array = look.embers[piece[0]]
@@ -293,7 +294,7 @@ func _add_loops(room: RoomCanvas) -> void:
 		room.add_child(Shoal.of("small", water, decor.habitat.fish))
 	var loops: Array[Loops] = []
 	if look.flame:
-		loops.append(Loops.of(look.flame, decor.wicks()))
+		loops.append(Loops.of(look.flame, decor.wicks() + decor.side_wicks()))
 	loops.append_array(_loops_of(decor.hangings, look))
 	if decor.ground.puddles:
 		loops.append(Loops.of(LEAK, decor.ground.leaks()))

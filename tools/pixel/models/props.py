@@ -39,13 +39,17 @@ def torch():
     """Tocheiro de ferro em forma de cálice, com dois aros de ouro."""
     m = Model()
     m.box((0, 13, -1), (5.4, 10.4, 1.2), DARK_IRON, round=1.6)
-    m.ball((0, 3.4, 5), (2.4, 2.8, 2.4), GOLD)
-    m.cylinder((0, 7.0, 5), 3.0, 2.6, IRON, top=5.2, round=0.8)
-    m.cylinder((0, 15.4, 5), 6.0, 6.4, IRON, top=9.2, round=0.8)
-    m.cylinder((0, 10.0, 5), 6.6, 1.2, GOLD, round=0.6)
-    m.cylinder((0, 21.4, 5), 10.2, 1.7, GOLD, round=0.8)
-    m.cylinder((0, 22.8, 5), 8.0, 0.9, EMBER)
+    _cup(m, 0, 5)
     return m
+
+
+def _cup(m, x, z):
+    m.ball((x, 3.4, z), (2.4, 2.8, 2.4), GOLD)
+    m.cylinder((x, 7.0, z), 3.0, 2.6, IRON, top=5.2, round=0.8)
+    m.cylinder((x, 15.4, z), 6.0, 6.4, IRON, top=9.2, round=0.8)
+    m.cylinder((x, 10.0, z), 6.6, 1.2, GOLD, round=0.6)
+    m.cylinder((x, 21.4, z), 10.2, 1.7, GOLD, round=0.8)
+    m.cylinder((x, 22.8, z), 8.0, 0.9, EMBER)
 
 
 def candelabra():
@@ -62,9 +66,51 @@ def candelabra():
             m.limb((x * 0.62, 7.4, 4), (x, 14, 6), 1.7, 1.5, GOLD, blend=1)
         else:
             m.limb((0, 11, 1), (0, 15, 8), 1.9, 1.6, GOLD, blend=1)
-        top = 15 if x else 17
-        m.cylinder((x, top, z), 2.6, 1.4, GOLD, top=4.4, round=0.5)
-        m.cylinder((x, top + 7.0, z), 2.7, 6.0, WAX, round=0.6)
+        _candle(m, x, 15 if x else 17, z)
+    return m
+
+
+def _candle(m, x, y, z):
+    m.cylinder((x, y, z), 2.6, 1.4, GOLD, top=4.4, round=0.5)
+    m.cylinder((x, y + 7.0, z), 2.7, 6.0, WAX, round=0.6)
+
+
+def side_torch(side):
+    """O tocheiro visto de lado, com a base na parede e a taça na ponta do braço, que
+    aponta para side."""
+    m = Model()
+    m.box((side * -9.4, 12, 0), (1.5, 9.6, 5.0), DARK_IRON, round=1.0)
+    m.ball((side * -7.6, 15.6, 2.4), 1.5, GOLD)
+    m.limb((side * -8.0, 8.0, 0), (side * -2.0, 4.4, 0), 1.7, 1.6, IRON)
+    m.limb((side * -2.0, 4.4, 0), (side * 4.0, 6.0, 0), 1.6, 2.2, IRON, blend=1)
+    _cup(m, side * 4.0, 0)
+    return m
+
+
+def side_candelabra(side):
+    """O castiçal visto de lado: o espelho de perfil e duas velas, uma na frente da outra."""
+    m = Model()
+    m.ball((side * -12.0, 20, 0), (1.9, 18.0, 9.0), GOLD)
+    m.ball((side * -11.0, 40.0, 0), (2.4, 2.4, 2.4), GOLD)
+    m.ball((side * -8.6, 10, 2.4), 2.6, Material("red", gloss=0.9, shift=0.1))
+    m.limb((side * -11.0, 10, 0), (side * -4.0, 6.8, 0), 2.0, 1.8, GOLD, blend=1)
+    m.limb((side * -4.0, 6.8, 0), (side * -1.6, 14, 0), 1.8, 1.5, GOLD, blend=1)
+    m.limb((side * -4.0, 6.8, 0), (side * 6.6, 7.0, 0), 1.8, 1.7, GOLD, blend=1)
+    m.limb((side * 6.6, 7.0, 0), (side * 11.0, 14, 0), 1.7, 1.5, GOLD, blend=1)
+    for x, top in ((-1.6, 17), (11.0, 15)):
+        _candle(m, side * x, top, 0)
+    return m
+
+
+def side_lantern(side):
+    """A lanterna na ponta de um gancho preso na parede do lado."""
+    m = Model()
+    m.push(scale=1.16)
+    m.box((side * -9.4, 31, 0), (1.1, 6.4, 2.8), DARK_IRON, round=0.6)
+    m.limb((side * -9.0, 34, 0), (side * 4.0, 34, 0), 1.4, 1.3, IRON)
+    m.limb((side * -8.8, 27, 0), (side * -2.6, 33.4, 0), 1.2, 1.1, IRON)
+    _lamp(m, side * 4.0, 0)
+    m.pop()
     return m
 
 
@@ -324,16 +370,21 @@ def lantern():
     m.push(scale=1.16)
     m.limb((0, 34, -1), (0, 34, 7), 1.5, 1.4, IRON)
     m.box((0, 32, -1.4), (2.6, 4.6, 1), DARK_IRON, round=0.6)
-    m.ring((0, 30.6, 7), 2.4, 0.8, IRON, rot=(90, 0, 0))
-    m.cylinder((0, 26.4, 7), 5.4, 1.6, IRON, top=2.4, round=0.6)
-    m.cylinder((0, 19.4, 7), 4.6, 5.6, Material("fire", glow=0.70), round=1.6)
-    m.ball((0, 18.0, 9.4), (2.2, 3.6, 2.6), Material("fire", glow=0.95))
-    for a in range(4):
-        t = math.radians(45 + a * 90)
-        m.limb((math.cos(t) * 4.8, 13.6, 7 + math.sin(t) * 4.8), (math.cos(t) * 4.8, 25.4, 7 + math.sin(t) * 4.8), 0.8, 0.8, IRON)
-    m.cylinder((0, 12.8, 7), 5.2, 1.6, IRON, round=0.6)
+    _lamp(m, 0, 7)
     m.pop()
     return m
+
+
+def _lamp(m, x, z):
+    m.ring((x, 30.6, z), 2.4, 0.8, IRON, rot=(90, 0, 0))
+    m.cylinder((x, 26.4, z), 5.4, 1.6, IRON, top=2.4, round=0.6)
+    m.cylinder((x, 19.4, z), 4.6, 5.6, Material("fire", glow=0.70), round=1.6)
+    m.ball((x, 18.0, z + 2.4), (2.2, 3.6, 2.6), Material("fire", glow=0.95))
+    for a in range(4):
+        t = math.radians(45 + a * 90)
+        post = x + math.cos(t) * 4.8, z + math.sin(t) * 4.8
+        m.limb((post[0], 13.6, post[1]), (post[0], 25.4, post[1]), 0.8, 0.8, IRON)
+    m.cylinder((x, 12.8, z), 5.2, 1.6, IRON, round=0.6)
 
 
 def beam():

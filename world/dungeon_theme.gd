@@ -10,12 +10,36 @@ extends RefCounted
 enum Water { NONE = -1, CLEAR, MOSSY }
 
 const TORCH := preload("res://art/torch.res")
+const CANDELABRA := preload("res://art/candelabra.res")
+const LANTERN := preload("res://art/mine_lantern.res")
 const TORCH_FLAME := preload("res://art/flame.res")
 const BLUE_FLAME := preload("res://art/flame_blue.res")
 const CANDLE_FLAME := preload("res://art/candle_flame.res")
 ## Onde a chama nasce, a partir do canto do enfeite.
 const TORCH_WICKS: Array[Vector2] = [Vector2(8.0, 6.0)]
 const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 10.0), Vector2(14.0, 10.0), Vector2(24.0, 10.0)]
+## As mesmas luminárias nas paredes dos lados, pela de frente: a que sai da parede do oeste, a
+## que sai da do leste e onde a chama nasce na primeira.
+const SIDE_LAMPS := {
+	TORCH:
+	[
+		preload("res://art/torch_west.res"),
+		preload("res://art/torch_east.res"),
+		[Vector2(19.0, 9.0) * ArtTexture.PIXEL],
+	],
+	CANDELABRA:
+	[
+		preload("res://art/candelabra_west.res"),
+		preload("res://art/candelabra_east.res"),
+		[Vector2(16.0, 12.0) * ArtTexture.PIXEL, Vector2(29.0, 14.0) * ArtTexture.PIXEL],
+	],
+	LANTERN:
+	[
+		preload("res://art/mine_lantern_west.res"),
+		preload("res://art/mine_lantern_east.res"),
+		[],
+	],
+}
 const BONES := preload("res://art/bones_pile.res")
 const ORE := preload("res://art/mine_ore.res")
 ## Tema de cada capítulo e das salas de teste dele. O resto é de pedra.
@@ -69,6 +93,8 @@ var sconce: Texture2D
 ## vista, só a luz.
 var flame: SpriteSheet
 var wicks: Array[Vector2] = []
+var brackets: Array[Texture2D] = []
+var side_wicks: Array[Vector2] = []
 ## O que fica pendurado entre as tochas (RoomDecor) e o que fica pelo chão (RoomFloor).
 var hangings: Array[Texture2D] = []
 ## O que se mexe entre as peças de parede e as grandes: a folha em laço, pelo
@@ -148,7 +174,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.name = theme_name
 	match theme_name:
 		"castle":
-			theme._light_with(preload("res://art/candelabra.res"), CANDLE_FLAME, CANDLE_WICKS)
+			theme._light_with(CANDELABRA, CANDLE_FLAME, CANDLE_WICKS)
 			theme._open_window(
 				load("res://art/castle_window.res"), load("res://art/castle_light.res")
 			)
@@ -276,7 +302,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
-			theme._light_with(preload("res://art/mine_lantern.res"), null, TORCH_WICKS)
+			theme._light_with(LANTERN, null, TORCH_WICKS)
 			theme._hang(load("res://art/mine_beam.res"))
 			theme.track = load("res://art/mine_track.res")
 			theme.emblems = [Vector2i(4, 4)]
@@ -348,6 +374,9 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	sconce = fixture
 	flame = sheet
 	wicks = points
+	var sides: Array = SIDE_LAMPS[fixture]
+	brackets.assign(sides.slice(0, 2))
+	side_wicks.assign(sides[2])
 
 
 func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
