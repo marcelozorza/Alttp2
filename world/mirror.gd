@@ -158,7 +158,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	walls.view = view
 	walls.decor = decor
 	_put_behind(walls)
-	view.postpone(decor, walls)
+	view.postpone(decor.area, walls)
 	if not decor.look.flame:
 		return
 	var wicks := decor.wicks()
