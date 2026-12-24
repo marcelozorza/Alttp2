@@ -1,7 +1,7 @@
 class_name Blast
 ## Explosão, a mesma para a bomba, a bomba forte e a bazuca: atinge tudo num
-## raio, empurra os corpos pela física e mostra a bola de fogo, com o clarão e
-## o tremor da tela.
+## raio, empurra os corpos pela física e mostra a bola de fogo, com o clarão, o
+## tremor da tela e a fuligem no chão.
 
 const SHEET := preload("res://art/explosion.res")
 const STRONG_SHEET := preload("res://art/explosion_strong.res")
@@ -61,3 +61,4 @@ func _show(source: Node2D, center: Vector2) -> void:
 	OneShot.spawn(source, sheet, &"boom", center)
 	Lighting.burst(center, radius * 4.0, LIGHT, LIGHT_TICKS)
 	Shake.start(source, radius / 20.0)
+	Scars.burn(source, center, kind)

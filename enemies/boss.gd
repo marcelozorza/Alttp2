@@ -253,6 +253,7 @@ func _slam() -> void:
 	var wave := Shockwave.new()
 	FloorEffects.of(self).add_child(wave)
 	wave.start(global_position, tall_waves)
+	Scars.crack(self, global_position)
 
 
 ## Sai em linha reta, na direção travada durante o aviso.

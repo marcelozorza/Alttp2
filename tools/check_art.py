@@ -38,7 +38,7 @@ FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
-    r"gate\w*|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
+    r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
     r"(\w+_)?flame(_blue)?|fire_wall|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.

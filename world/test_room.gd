@@ -10,6 +10,9 @@ extends Node2D
 
 func _ready() -> void:
 	Music.play(&"stone")
+	for node: Node in $Obstacles.get_children():
+		if node is SwitchDoor:
+			(node as SwitchDoor).plant($Objects)
 	for node: Node in $Switches.get_children():
 		if node is FloorSwitch:
 			(node as FloorSwitch).changed.connect(_on_switch_changed)

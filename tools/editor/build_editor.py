@@ -29,7 +29,7 @@ THEMES = {"": "stone", "_castle": "castle", "_ice": "ice", "_moss": "moss"}
 # Desenhos avulsos: folha e sequência, ou só a folha, quando ela é um desenho só.
 SPRITES = {
     "ice": ("ice_block", "1x1"), "thick_ice": ("ice_thick", "1x1"), "locked_door": ("door_locked", "1x1"),
-    "boss_door": ("door_boss", "1x1"), "gate": ("gate", "1x1"), "chest": ("chest", "closed"),
+    "boss_door": ("door_boss", "1x1"), "gate": ("fence", "gate_down"), "chest": ("chest", "closed"),
     "icon_bomb": ("icons", "bomb"), "icon_fire": ("icons", "fire"), "icon_spring": ("icons", "spring"),
     "icon_heart": ("icons", "heart"), "icon_key": ("icons", "key"), "icon_boss_key": ("icons", "boss_key"),
     "giorgino_stand_down": ("giorgino", "idle_down"), "heavy_block": ("heavy_block", "still"),

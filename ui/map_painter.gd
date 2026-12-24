@@ -53,8 +53,7 @@ const UNSEEN := Color(0.49, 0.32, 0.21, 0.16)
 const HATCH_STEP := 9
 ## Tons do piso pela altura, e onde começam os da parede na tira do tema.
 const FLOOR_TONES: Array[int] = [4, 5, 6]
-const WALL := 7
-const RAMP := 7
+const WALL := DungeonTheme.RAMP
 
 ## As salas visitadas e o rascunho das outras, do mesmo tamanho.
 var rooms: ArtTexture
@@ -98,16 +97,6 @@ static func look_of(kind: int, tones: PackedColorArray) -> Array:
 	return BLOCKS[kind]
 
 
-## As cores do tema: a rampa do piso e, depois dela, a da parede.
-static func tones_of(theme: DungeonTheme) -> PackedColorArray:
-	var strip := theme.tones.get_image()
-	var tones := PackedColorArray()
-	for row: int in 2:
-		for step: int in RAMP:
-			tones.append(strip.get_pixel(step * 3, row * 3))
-	return tones
-
-
 ## Sinal de um item da legenda, ou vazio se ele só tem amostra de cor.
 static func mark_of(key: Variant) -> StringName:
 	if key is StringName:
@@ -119,19 +108,18 @@ static func mark_of(key: Variant) -> StringName:
 ## de arte de lado. A linha de um sinal fica vazia.
 static func samples(keys: Array, theme: DungeonTheme, side: int) -> ArtTexture:
 	var image := Image.create_empty(side, side * keys.size(), false, Image.FORMAT_RGBA8)
-	var tones := tones_of(theme)
 	for i: int in keys.size():
 		var rect := Rect2i(0, side * i, side, side)
 		if keys[i] is StringName and mark_of(keys[i]):
 			continue
 		image.fill_rect(rect, INK)
 		rect = rect.grow(-1)
-		image.fill_rect(rect, tones[FLOOR_TONES[1]])
+		image.fill_rect(rect, theme.colors[FLOOR_TONES[1]])
 		if LEDGES.has(keys[i]):
 			# O degrau aparece com o chão alto em cima dele.
 			rect = rect.grow_side(SIDE_TOP, -rect.size.y / 3)
 		if keys[i] is int:
-			paint_block(image, rect, look_of(keys[i], tones))
+			paint_block(image, rect, look_of(keys[i], theme.colors))
 	return ArtTexture.from_image(image, image.get_size() * 2 / 3)
 
 
@@ -209,7 +197,7 @@ func _sketch_room(rect: Rect2i) -> void:
 ## ainda estão no lugar, que têm contorno por cima dos vizinhos.
 func _paint_room(cells: Rect2i) -> void:
 	var theme := _chapter.theme_of(cells.position)
-	_tones = tones_of(theme)
+	_tones = theme.colors
 	_depth = theme.depth
 	_has_clouds = theme.clouds > 0.0
 	var blocks: Array[Vector2i] = []

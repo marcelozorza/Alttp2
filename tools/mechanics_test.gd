@@ -24,6 +24,7 @@ func _run() -> void:
 	await _open_bench(BENCH)
 	_expect("a bancada abre", _player != null)
 	await _check_crystal()
+	await _check_scars()
 	await _check_plate()
 	await _check_torches()
 	await _check_arena()
@@ -108,6 +109,28 @@ func _check_crystal() -> void:
 	crystal.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
 	await _frames(40)
 	_expect("cristal: outro golpe destroca", _all_open(screen, ChapterMap.Block.BARRIER, false))
+
+
+## A fuligem não passa para o outro lado da parede, não se acumula e some sozinha.
+func _check_scars() -> void:
+	var wall := Vector2i(13, 2)
+	var scars := _chapter.get_node(^"Scars") as Scars
+	for _i: int in 2:
+		var blast := Blast.new(52.0, 0, 0.0, Hit.Kind.HEAVY_BLAST)
+		blast.strike(_player, _center(wall + Vector2i.LEFT))
+		await _frames(4)
+	_expect("marcas: uma explosão no mesmo lugar troca a fuligem", scars._scars.size() == 1)
+	var cells: Array = scars._scars[0].places.map(
+		func(place: Rect2) -> Vector2i:
+			return ChapterMap.cell_of(scars._scars[0].at + place.get_center())
+	)
+	_expect("marcas: a fuligem chega à parede", cells.has(wall + Vector2i.LEFT))
+	_expect(
+		"marcas: e não passa para o outro lado",
+		cells.all(_chapter.map.is_firm) and not cells.has(wall + Vector2i.RIGHT)
+	)
+	await _frames(Scars.LIFE)
+	_expect("marcas: some sozinha", scars._scars.is_empty())
 
 
 ## A placa fica no sul, e a grade no fim de um corredor que dá a volta pelo

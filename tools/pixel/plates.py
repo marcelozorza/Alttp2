@@ -1,5 +1,5 @@
-"""O que fica deitado no chão: placas, interruptores, trilho, encaixes das
-grades e a soleira da saída. Pintado de cima, em camadas com bisel, com a mesma
+"""O que fica deitado no chão: placas, interruptores, trilho, soleira das
+grades e a da saída. Pintado de cima, em camadas com bisel, com a mesma
 luz do resto. O gelo liso está em frozen.py e os trilhos da mina em track.py."""
 
 import math
@@ -123,30 +123,28 @@ def message(t, lit=False):
     return image
 
 
-def slot(w, h, ramp):
-    """Encaixe da grade no chão, o que se vê dela aberta: uma calha que atravessa a
-    passagem, com as pontas recolhidas, alinhadas com as barras."""
-    wide, tall = w * T, h * T
-    x, y = grid(wide, tall)
-    image = fx.blank(wide, tall)
-    if h == 1:
-        d = box(x, y - tall / 2 + 11, wide / 2 - 2, 6.5, 3)
-    else:
-        d = box(x, y - 1, 7.5, tall / 2 - 5, 3)
-    layer(image, d, "iron", 0.40, 1.6, 1.4)
-    if ramp:
-        layer(image, d - 2.6, ramp, 0.40, 1.2, 1.0, line=False)
-    layer(image, d - 4.2, "iron", 0.02, 1.0, -0.6, line=False)
-    colors = palette.ramp(ramp or "steel")
-    long = max(wide, tall)
-    count = max(4, round(long / 13))
-    half = long / 2 - (5 if h == 1 else 9)
-    for i in range(count):
-        along = -half + i * 2 * half / (count - 1)
-        px, py = (along, tall / 2 - 11) if h == 1 else (0, along + 1)
-        d = np.hypot(x - px, (y - py) * 1.2)
-        image[d < 2.6, :3] = colors[2]
-        image[np.hypot(x - px + 0.5, (y - py + 0.6) * 1.2) < 1.6, :3] = colors[4]
+def sill(lying, first, last):
+    """Soleira de ferro da grade numa casa: a chapa baixa em que se abrem os buracos das
+    estacas. lying é a que atravessa de lado a lado, e first e last dizem se ela acaba
+    ali."""
+    x, y = grid(T, T)
+    along, across = (x, y) if lying else (y, x)
+    near, far = -T if not first else -T / 2 + 1.5, T if not last else T / 2 - 1.5
+    middle, half = (near + far) / 2, (far - near) / 2
+    wide = 9.0 if lying else 13.5
+    image = fx.blank(T, T)
+    d = box(along - middle, across, half, wide, 2.5)
+    layer(image, d, "iron", 0.50, 2.0, 1.6, grain=_grain(12))
+    layer(image, d - 3.0, "iron", 0.36, 1.2, -1.0, line=False, grain=_grain(12))
+    return image
+
+
+def socket(ramp):
+    """Buraco de uma estaca, com o aro esmaltado na cor dela."""
+    x, y = grid()
+    image = fx.blank(S, S)
+    layer(image, disc(x, y, 11.6, 0.55), ramp, 0.55, 1.2, 1.4)
+    layer(image, disc(x, y, 10.0, 0.42), "iron", 0.0, 1.0, 0.0, line=False)
     return image
 
 
