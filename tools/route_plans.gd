@@ -320,32 +320,48 @@ const MINE := [
 const KEEP := [
 	["chest", "B"],
 	["chest", "E"],
-	# Galeria oeste: um olho do outro lado do buraco e outro no fundo do corredor.
-	["throw", Vector2i(14, 53), UP],
-	["throw", Vector2i(14, 56), LEFT],
+	# Galeria oeste: um olho no meio da lava e outro no fundo do corredor. A guia
+	# volta contra o vento, e a torre se sobe até a chave.
+	["throw", Vector2i(12, 53), LEFT],
+	["throw", Vector2i(12, 57), LEFT],
 	["expect", Vector2i(0, 38), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
-	# Galeria leste: dois cata-ventos, um atrás da parede de fogo.
-	["blow", Vector2i(89, 52), UP, 80],
-	["blow", Vector2i(96, 54), DOWN, 50],
+	# Pelo alto da muralha: o olho abre a escadaria de volta ao salão.
+	["throw", Vector2i(42, 48), UP],
+	["expect", Vector2i(24, 46), ChapterMap.Block.EYE_DOOR],
+	# Galeria leste: dois cata-ventos, um na lava e um atrás da parede de fogo.
+	["blow", Vector2i(96, 52), RIGHT, 80],
+	["blow", Vector2i(95, 54), DOWN, 50],
 	["cleared", "5"],
-	["blow", Vector2i(96, 56), DOWN, 80],
+	["blow", Vector2i(95, 56), DOWN, 80],
 	["expect", Vector2i(84, 38), ChapterMap.Block.PINWHEEL_DOOR],
-	# Torre leste: a guia puxa o bloco, e ele vai ao interruptor.
-	["leash", Vector2i(100, 26), UP],
-	["push", Vector2i(100, 20), DOWN, 700],
+	# Torre leste: a guia puxa o bloco, e ele vai pela ponte ao interruptor.
+	["leash", Vector2i(102, 28), UP],
+	["push", Vector2i(102, 22), DOWN, 700],
 	["cleared", "g"],
 	["chest", "C"],
+	# Pelo alto da muralha: o cata-vento abre a outra escadaria.
+	["blow", Vector2i(65, 48), UP, 80],
+	["expect", Vector2i(24, 46), ChapterMap.Block.PINWHEEL_DOOR],
+	# A coleira, e o coração à vista desde a primeira passada pelo salão.
 	["chest", "F"],
-	# Pela muralha de ferro: os quatro voos da ponte quebrada.
-	["chest", "H"],
 	["chest", "D"],
-	# Pelo gelo eterno: a chave K, e a placa e o voo de dez casas até a grade verde.
+	# Pela muralha de ferro: a ponte quebrada, com o coração na torrinha.
+	["chest", "H"],
+	# Pelo gelo eterno: a câmara fria, a chave K, a placa e o voo de dez casas até a
+	# grade verde.
 	["chest", "K"],
-	["go", Vector2i(66, 18)],
+	["go", Vector2i(68, 19)],
 	["chest", "G"],
-	# De volta à coleira: do píer, o lança-chamas acende as três tochas juntas.
-	["jet", Vector2i(45, 36), LEFT, 40],
+	# De volta pelo fosso: o olho abre o caminho rente ao trono, em três voos até o
+	# terraço do rei.
+	["throw", Vector2i(70, 15), UP],
+	["expect", Vector2i(64, 12), ChapterMap.Block.EYE_DOOR],
+	["go", Vector2i(65, 22)],
+	["go", Vector2i(65, 27)],
+	["go", Vector2i(65, 35)],
+	# Do píer, o lança-chamas acende as três tochas juntas.
+	["jet", Vector2i(47, 36), LEFT, 40],
 	["expect", Vector2i(24, 32), ChapterMap.Block.TORCH_DOOR],
 	["boss"],
 ]
