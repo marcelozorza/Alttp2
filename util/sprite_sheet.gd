@@ -147,6 +147,16 @@ func draw(
 	canvas.draw_texture_rect_region(texture, target, regions[index], tint)
 
 
+## Desenha só o pedaço do quadro que cai em part, medido a partir da origem.
+func draw_part(canvas: CanvasItem, index: int, part: Rect2, tint := Color.WHITE) -> void:
+	var target := painted[index].intersection(part)
+	if not target.has_area():
+		return
+	var source := Rect2(target.position - painted[index].position, target.size)
+	source.position += regions[index].position
+	canvas.draw_texture_rect_region(texture, target, source, tint)
+
+
 ## Desenha um quadro afundando no chão: ele desce, e só aparece o alto dele,
 ## na fração height da altura.
 func draw_sunk(canvas: CanvasItem, index: int, at: Vector2, height: float) -> void:

@@ -4,11 +4,11 @@
 [ext_resource type="Resource" path="res://art/goo_ball.res" id="ball"]
 [ext_resource type="Resource" path="res://art/goo_aim.res" id="aim"]
 [ext_resource type="Resource" path="res://art/goo_burst.res" id="burst"]
-[ext_resource type="Texture2D" path="res://art/goo_puddle.res" id="remains"]
+[ext_resource type="Resource" path="res://art/goo_pool.res" id="pool"]
 
 [node name="Grenade" type="Node2D"]
 script = ExtResource("1_script")
 ball = ExtResource("ball")
 aim = ExtResource("aim")
 burst = ExtResource("burst")
-remains = ExtResource("remains")
+pool = ExtResource("pool")

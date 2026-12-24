@@ -9,10 +9,14 @@ extends Node2D
 ## A bola de gosma (grenade.tscn) pega três por três casas e trava a espada. A
 ## poça que fica é só desenho: o efeito acontece todo no estouro. O coco do
 ## macaco (rock.tscn) cai numa casa só e machuca.
+##
+## O aviso e a poça são pintados no chão: a parede esconde o que passa por baixo
+## dela, e a poça não cobre buraco.
 
-## Ticks em que os restos ficam no chão, e quantos deles são de sumir.
-const REMAINS_TICKS := 90
-const REMAINS_FADE_TICKS := 30
+## Ticks em que a poça fica no chão depois do estouro, e quantos deles são de
+## sumir.
+const POOL_TICKS := 90
+const POOL_FADE_TICKS := 30
 
 ## Segundos no ar, da mão até o chão. É o tempo para sair da área.
 @export_range(0.1, 2.0, 0.05) var flight_time := 0.7
@@ -30,13 +34,17 @@ const REMAINS_FADE_TICKS := 30
 @export var ball: SpriteSheet
 @export var aim: SpriteSheet
 @export var burst: SpriteSheet
-## O que fica no chão depois do estouro. Vazio, nada fica.
-@export var remains: Texture2D
+## A poça que se abre no chão (spread) e fica. Vazia, nada fica.
+@export var pool: SpriteSheet
 
 var _from := Vector2.ZERO
 var _from_height := 0.0
 var _launch_tick := 0
 var _burst_tick := -1
+## Casas da área, a partir do centro dela: as que o aviso ocupa, menos a parede,
+## e as que a poça ocupa, só de chão.
+var _aimed: Array[Rect2] = []
+var _firm: Array[Rect2] = []
 var _air := Node2D.new()
 
 
@@ -49,11 +57,24 @@ func _ready() -> void:
 ## Lança a granada. Ela sai de from, os pés de quem joga, à altura from_height,
 ## e cai no centro da casa de target. Chamar depois de entrar na árvore.
 func launch(from: Vector2, from_height: float, target: Vector2) -> void:
-	var tile := float(ChapterMap.TILE)
-	global_position = ((target / tile).floor() + Vector2(0.5, 0.5)) * tile
+	var middle := ChapterMap.cell_of(target)
+	global_position = ChapterMap.center_of(middle)
 	_from = from
 	_from_height = from_height
 	_launch_tick = Clock.tick
+	_survey(Rect2i(middle, Vector2i.ONE).grow(area_tiles / 2))
+
+
+## Separa as casas da área em que há chão das que a parede tapa.
+func _survey(area: Rect2i) -> void:
+	var chapter := Chapter.find(get_tree())
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+		place.position -= global_position
+		if not chapter or chapter.map.is_inside(cell) and not chapter.map.is_ledge(cell):
+			_aimed.append(place)
+			if not chapter or chapter.map.is_firm(cell):
+				_firm.append(place)
 
 
 func _physics_process(_delta: float) -> void:
@@ -79,7 +100,7 @@ func _ground_offset() -> Vector2:
 
 ## Ticks entre o estouro e o fim, com o que fica no chão.
 func _burst_ticks() -> int:
-	return burst.duration(&"burst") + (REMAINS_TICKS if remains else 0)
+	return burst.duration(&"burst") + (POOL_TICKS if pool else 0)
 
 
 func _explode() -> void:
@@ -98,16 +119,20 @@ func _explode() -> void:
 			player.take_hit(damage, away.normalized() if away != Vector2.ZERO else Vector2.DOWN)
 
 
-## No chão: o aviso da área e a sombra durante o voo, e depois os restos.
+## No chão: o aviso da área e a sombra durante o voo, e depois a poça.
 func _draw() -> void:
 	if _burst_tick < 0:
-		aim.draw(self, aim.frame(&"aim", int(_progress() * aim.duration(&"aim"))))
+		var frame := aim.frame(&"aim", int(_progress() * aim.duration(&"aim")))
+		for place: Rect2 in _aimed:
+			aim.draw_part(self, frame, place)
 		GroundShadow.draw(self, _ground_offset(), ball.cell.x)
-		return
-	var left := _burst_ticks() - (Clock.tick - _burst_tick)
-	if remains and left <= REMAINS_TICKS:
-		var tint := Color(Color.WHITE, minf(float(left) / REMAINS_FADE_TICKS, 1.0))
-		draw_texture(remains, -remains.get_size() / 2.0, tint)
+	elif pool:
+		var age := Clock.tick - _burst_tick
+		var fade := float(_burst_ticks() - age) / POOL_FADE_TICKS
+		for place: Rect2 in _firm:
+			pool.draw_part(
+				self, pool.frame(&"spread", age), place, Color(Color.WHITE, minf(fade, 1.0))
+			)
 
 
 ## No ar: a bola segue em linha reta no chão, sobe e desce num arco, e estoura.

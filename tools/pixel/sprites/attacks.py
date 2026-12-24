@@ -5,7 +5,7 @@ import math
 from .. import fx, palette
 from ..models.critters import coconut, coconut_burst
 from ..sdf import Model, render
-from ..sheet import Sheet, Still
+from ..sheet import Sheet
 
 GOO = "magenta"
 
@@ -25,22 +25,28 @@ def _goo_ball(t):
 
 
 def _goo_shape(grow):
-    """Poça de três por três casas, com braços e gotas soltas em volta."""
+    """Poça que toma as três por três casas do estouro: um miolo e oito braços, os dos
+    cantos mais longos."""
     c = 72
-    balls = [(c, c, 36 * grow)]
-    for i, (a, b, d, _e) in enumerate(fx.scatter(9, 31)):
-        angle = (i + a * 0.6) / 9 * math.tau
-        far = (36 + 17 * b) * grow
-        balls.append((c + math.cos(angle) * far, c + math.sin(angle) * far, (10 + 7 * d) * grow))
+    balls = [(c, c, 42 * grow)]
+    for i, (a, b, d, _e) in enumerate(fx.scatter(8, 31)):
+        angle = (i + (a - 0.5) * 0.4) / 8 * math.tau
+        far, thick = (50 + 7 * b, 15 + 5 * d) if i % 2 else (43 + 7 * b, 14 + 5 * d)
+        balls.append((c + math.cos(angle) * far * grow, c + math.sin(angle) * far * grow, thick * grow))
+    return balls
+
+
+def _goo_drops(grow):
+    """Gotas soltas em volta da poça."""
     for i, (a, b, d, _e) in enumerate(fx.scatter(6, 47)):
         angle = (i + a * 0.8) / 6 * math.tau
-        balls.append((c + math.cos(angle) * 63 * grow, c + math.sin(angle) * 63 * grow, (3.4 + 3.0 * d) * grow))
-    return balls
+        yield 72 + math.cos(angle) * 66 * grow, 72 + math.sin(angle) * 66 * grow, (3.4 + 3.0 * d) * grow
 
 
 def _goo_puddle(grow=1.0):
     """Gosma escura e brilhante, com bolhas quando a poça já se abriu."""
-    out = fx.pool(144, 144, _goo_shape(grow), 12, GOO, depth=8, rough=0.04, low=0.14, high=0.66, shine=palette.RAMPS[GOO][4])
+    balls = _goo_shape(grow) + list(_goo_drops(grow))
+    out = fx.pool(144, 144, balls, 12, GOO, depth=8, rough=0.04, low=0.14, high=0.66, shine=palette.RAMPS[GOO][4])
     if grow == 1:
         for x, y, r in ((52, 56, 5), (92, 60, 4), (76, 92, 6), (44, 84, 3.4), (100, 88, 3.4), (70, 44, 3.4)):
             bubble = fx.over(fx.disc(144, 144, r, palette.RAMPS[GOO][1], (x, y)), fx.disc(144, 144, r - 1.2, palette.RAMPS[GOO][3], (x, y)))
@@ -48,10 +54,20 @@ def _goo_puddle(grow=1.0):
     return out
 
 
+def _goo_aim(t):
+    """A marca é a borda tracejada da poça, com ela crescendo por dentro (pedido de
+    Marcelo em 2026-11-08)."""
+    whole, grown = (fx.pool_edge(144, 144, _goo_shape(size), 12, 0.04) > 0 for size in (1.0, max(t, 0.08)))
+    return fx.pool_aim(whole, grown, t, "#f796e4", "#a92c9c")
+
+
+def _goo_spread(t):
+    return _goo_puddle(min(1.0, 0.42 + 0.75 * t))
+
+
 def _goo_burst(t):
-    out = _goo_puddle(min(1.0, 0.42 + 0.75 * t))
-    if t >= 1:
-        return out
+    """O que voa: a coroa e os pingos. A poça se abre no chão, embaixo deles."""
+    out = fx.blank(144, 144)
     items = []
     for i, (a, b, c, d) in enumerate(fx.scatter(18, 5)):
         angle = (i + a) / 18 * math.tau
@@ -90,8 +106,8 @@ def items():
     return [
         Sheet("goo_ball", (36, 36), (18, 18), loose=True).run("fly", _goo_ball, 8, 4),
         Sheet("goo_burst", (144, 144), (72, 72), loose=True).run("burst", _goo_burst, 8, 2, loop=False),
-        Still("goo_puddle", _goo_puddle),
-        Sheet("goo_aim", (144, 144), (72, 72), loose=True).run("aim", lambda t: fx.square_aim(144, t, "#f796e4", "#a92c9c", corner=18), 18, 3, loop=False),
+        Sheet("goo_pool", (144, 144), (72, 72), loose=True).run("spread", _goo_spread, 8, 2, loop=False),
+        Sheet("goo_aim", (144, 144), (72, 72), loose=True).run("aim", _goo_aim, 18, 3, loop=False),
         Sheet("rock_aim", (48, 48), (24, 24), loose=True).run("aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, loop=False),
         Sheet("coconut", (30, 30), (15, 15), loose=True).run("fly", _coconut, 8, 4),
         Sheet("coconut_burst", (90, 72), (45, 48), loose=True).run("burst", _coconut_burst, 9, 3, loop=False),

@@ -8,13 +8,8 @@ extends Node2D
 ## no chão enquanto ele sobe.
 
 const STAR := preload("res://art/star.res")
-## Altura da barra de vida e o espaço entre ela e o desenho.
-const BAR_HEIGHT := 4.0
+## Espaço entre a barra de vida e o desenho.
 const BAR_GAP := 5.0
-const BAR_EDGE := 4.0 / 3.0
-const BAR_LINE := Color("#1b1626")
-const BAR_EMPTY := Color("#4a3f56")
-const BAR_LOST := Color("#fff1c4")
 ## Quanto a barra anda por tick quando a pose muda de altura, e quanto da vida
 ## perdida ela apaga por tick.
 const BAR_SPEED := 2.5
@@ -165,7 +160,7 @@ func _update_top() -> void:
 	# Quem volta a aparecer já traz a barra no lugar.
 	_placed = bar_shown
 	_drawn_life = move_toward(_drawn_life, life, BAR_DRAIN)
-	var place := _head - lift - BAR_GAP - BAR_HEIGHT
+	var place := _head - lift - BAR_GAP - Gauge.HEIGHT
 	_pushed = maxf(0.0, _ceiling() - place)
 	_top.position = ArtTexture.pixel(Vector2(0.0, place + _pushed))
 	# Parada, a barra fica como está. As estrelas giram o tempo todo.
@@ -190,21 +185,14 @@ func _draw() -> void:
 func _draw_top() -> void:
 	if not bar_shown:
 		return
-	var bar := Rect2(-bar_width / 2.0, 0.0, bar_width, BAR_HEIGHT)
-	_top.draw_rect(bar.grow(BAR_EDGE), BAR_LINE)
-	_top.draw_rect(bar, BAR_EMPTY)
-	if _drawn_life > life:
-		_top.draw_rect(Rect2(bar.position, Vector2(bar_width * _drawn_life, BAR_HEIGHT)), BAR_LOST)
-	var full := Vector2(bar_width * life, BAR_HEIGHT)
-	_top.draw_rect(Rect2(bar.position, full), bar_color.darkened(0.22))
-	_top.draw_rect(Rect2(bar.position, full * Vector2(1.0, 0.5)), bar_color.lightened(0.18))
+	Gauge.draw(_top, bar_width, life, bar_color, _drawn_life)
 	if dizzy:
 		_draw_stars()
 
 
 ## Três estrelas em volta da cabeça. As de trás ficam menores no alto da volta.
 func _draw_stars() -> void:
-	var center := Vector2(0.0, BAR_GAP + BAR_HEIGHT + 4.0 - _pushed)
+	var center := Vector2(0.0, BAR_GAP + Gauge.HEIGHT + 4.0 - _pushed)
 	for index: int in 3:
 		var angle := TAU * (float(Clock.tick % STAR_TURN) / STAR_TURN + index / 3.0)
 		var spot := center + Vector2(cos(angle), sin(angle)) * STAR_RADIUS
