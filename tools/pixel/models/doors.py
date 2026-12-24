@@ -1,44 +1,48 @@
-"""Portas e grades. Cada uma tem um desenho por tamanho em casas.
+"""Os portões trancados: um arco de pedra, da parede de cada dungeon, e duas folhas que
+correm para dentro dela. O portão é um objeto em pé nos dois sentidos. De frente a câmera é
+a dos outros modelos. Numa passagem lateral ele aparece quase de quina, com o fundo do chão
+na medida do mapa, e por isso tem a mesma perspectiva dos pilares e de quem anda ali.
 
-Todas aparecem de frente para quem joga, como tudo na sala. A que fecha uma
-passagem lateral (uma casa de largura, duas de fundo) é alta e estreita, e a
-porta dela tem duas folhas lado a lado. As medidas de altura e de fundo são em
-pixels da imagem, e up() e deep() as convertem para o modelo, que a câmera vê
-inclinado.
+As medidas são em pixels da imagem, e View as leva para o modelo.
 """
 
 import math
+from functools import lru_cache
+from typing import NamedTuple
 
+import numpy as np
+
+from .. import palette, sdf
 from ..sdf import PITCH, Material, Model
+from ..themes import THEMES
 from .props import grain
 
 SIN, COS = math.sin(PITCH), math.cos(PITCH)
 IRON = Material("iron", gloss=0.35, shift=0.02)
 DARK_IRON = Material("iron", shift=-0.12)
 GOLD = Material("gold", gloss=0.7, shift=0.03)
-BRASS = Material("gold", gloss=0.4, shift=-0.17)
+BRASS = Material("gold", gloss=0.4, shift=-0.10)
 SKULL_GOLD = Material("gold", gloss=0.8, shift=0.10)
 HOLLOW = Material("nose", shift=-0.4, contrast=0.1)
 RED_EYE = Material("red", glow=0.72)
-BONE = Material("bone", shift=0.10, gloss=0.2)
-PLANKS = grain("wood", shift=0.02, axis=1)
-EBONY = grain("red", shift=-0.08, axis=1)
-
+GEM = Material("red", gloss=0.9, shift=0.10)
 KEYHOLE = [".kkk.", "kkkkk", "kkkkk", ".kkk.", ".kkk.", "kkkkk", "kkkkk"]
+INK = {"k": "#120d18"}
 
-
-def _skull(m, at, tilt=0.0):
-    """Caveira de ouro do chefe, em relevo."""
-    with m.push(at, (tilt, 0, 0)):
-        m.ball((0, 3.4, 0), (14.0, 12.4, 6.6), SKULL_GOLD)
-        m.box((0, -8.4, 0.6), (8.4, 5.2, 4.8), SKULL_GOLD, round=2.0, blend=2.0)
-        for s in (-1, 1):
-            m.ball((s * 9.4, -3.0, 2.0), (4.6, 3.4, 4.0), SKULL_GOLD, blend=2.0)
-            m.ball((s * 5.7, 1.2, 6.2), (4.1, 4.5, 2.2), HOLLOW)
-            m.ball((s * 5.7, 1.0, 8.0), (1.3, 1.3, 0.9), RED_EYE)
-        m.ball((0, -4.4, 6.4), (1.7, 2.2, 1.6), HOLLOW)
-        for x in (-4.8, -1.6, 1.6, 4.8):
-            m.box((x, -11.0, 5.2), (0.6, 2.8, 0.9), HOLLOW)
+T = 48
+SIDES = ("front", "west", "east")
+# O quadro de todas as peças e onde fica nele o meio da área fechada: de frente, no pé dela,
+# e de lado, no centro.
+CELL, FOOT = (132, 207), (66, 147)
+# Altura do arco na ponta do vão e no meio, e a grossura dele.
+SPRING, PEAK, THICK = 43.0, 69.0, 9.0
+# Quanto de cada folha já entrou na parede, de um vão de duas casas, em cada quadro.
+GONE = (0, 5, 14, 25, 35, 42, 46)
+# Quanto o portão de lado, de duas casas, anda de uma ponta à outra. A ponta do norte fica
+# na beira da sala, e a do sul passa um pouco da área fechada, para o lado de fora.
+SLANT = 60.0
+# Para onde vai a sombra no chão, por pixel de altura, e a força dela.
+SHADE, SHADE_ALPHA = (0.34, 0.20), 74
 
 
 def up(pixels):
@@ -49,84 +53,270 @@ def deep(pixels):
     return pixels / SIN
 
 
-def _slab(m, x, base, half_wide, tall, long, material, round=1.4, lift=0.0):
-    """Caixa com a ponta em base pixels acima do pé, long pixels de fundo."""
-    z = -deep(base) - deep(long) / 2
-    m.box((x, up(lift + tall / 2), z), (half_wide, up(tall / 2), deep(long) / 2), material, round=round)
+class View(NamedTuple):
+    """De onde se olha o portão. along e up dizem quanto um pixel ao longo dele e um de
+    altura medem no modelo, body, a grossura do arco, e light, quanto a madeira clareia:
+    o portão do oeste dá as costas para a luz."""
+
+    pitch: float
+    yaw: float
+    along: float
+    up: float
+    body: float
+    light: float
 
 
-def _planks(m, wide, tall, long, material, count, gap=0.8):
-    step = wide / count
-    for i in range(count):
-        x = -wide / 2 + step * (i + 0.5)
-        _slab(m, x, 1, step / 2 - gap / 2, tall - (i % 2), long - 2, material, round=1.2)
+def _slant(tiles):
+    return SLANT * (tiles + 2) / 4
 
 
-def _rivets(m, xs, y, z, r=1.5):
-    for x in xs:
-        m.ball((x, up(y), z), r, GOLD)
+def view_of(side, tiles):
+    """Um portão na parede do norte, na do oeste ou na do leste da sala."""
+    if side == "front":
+        return View(PITCH, 0.0, 1.0, 1 / COS, 6.0, 0.0)
+    pitch = math.radians(45)
+    far, slant = tiles * T / math.sin(pitch), _slant(tiles)
+    turn, light = (1, 0.25) if side == "west" else (-1, 0.14)
+    return View(pitch, turn * math.degrees(math.atan2(far, slant)), math.hypot(slant, far) / (tiles * T), 1 / math.cos(pitch), 3.8, light)
 
 
-def _lock(m, y, z, half=(9.0, 9.5)):
-    m.box((0, up(y), z), (*half, 2.6), GOLD, round=2.6)
-    m.stamp((0, up(y), z + 4), KEYHOLE, {"k": "#120d18"}, depth=9)
+def _middle(side, tiles):
+    """A coluna do quadro em que fica o meio do portão."""
+    aside = max(0, _slant(tiles) - T) / 2
+    return FOOT[0] + {"front": 0, "west": -aside, "east": aside}[side]
 
 
-def timber(wide, boss=False):
-    """Porta de madeira com cintas de ferro e fechadura de ouro. A do chefe é
-    de madeira escura e avermelhada, com a caveira."""
-    m = Model()
-    tall = 44
-    band = BRASS if boss else IRON
-    _planks(m, wide, tall, 9, EBONY if boss else PLANKS, max(4, round(wide / 11)))
-    half = wide / 2
-    front = deep(1) * 0.2
-    for y in (8, 36):
-        m.box((0, up(y), front), (half + 0.8, 3.2, 2.4), band, round=0.9)
-        count = max(2, round(wide / 22)) * 2
-        _rivets(m, [-half + 5 + i * (wide - 10) / (count - 1) for i in range(count)], y, 3.4)
-    m.box((0, up(tall + 0.5), -deep(4)), (half + 1.4, 2.6, deep(3.6)), BRASS if boss else DARK_IRON, round=1.0)
-    if wide > 60:
-        # Junta das duas folhas.
-        m.box((0, up(tall / 2), 1.0), (1.0, up(tall / 2), 1.0), DARK_IRON)
-    if boss:
-        _skull(m, (0, up(24), 4.0))
+class Gate:
+    """As peças de um portão num modelo só."""
+
+    def __init__(self, side, tiles):
+        self.view = view_of(side, tiles)
+        self.front = side == "front"
+        self.half = tiles * T / 2
+        self.model = Model()
+        self.model.push(rot=(0, self.view.yaw, 0))
+
+    def rise(self, x):
+        """A altura do vão a x pixels do meio: um arco baixo, com uma ponta de leve."""
+        u = min(1.0, abs(x) / self.half)
+        return SPRING + (PEAK - SPRING) * (0.34 * (1 - u) + 0.66 * math.sqrt(1 - u * u))
+
+    def box(self, x, y, z, half, material, round=1.0, turn=0.0):
+        """Caixa com o meio em x ao longo do portão e y do chão. A grossura já é do modelo."""
+        A, U = self.view.along, self.view.up
+        self.model.box((x * A, y * U, z), (half[0] * A, half[1] * U, half[2]), material, rot=(0, 0, turn), round=round)
+
+    # --------------------------------------------------------------- o arco
+
+    def arch(self, theme, boss):
+        spec = THEMES[theme]
+        ramp, face = spec["w"], spec["face"]
+        wide = THICK / 2
+        # De lado o batente fica dentro do vão, para não tapar a parede do fundo.
+        x = self.half + (wide + 0.5 if self.front else 1.0 - wide)
+        trim = GOLD if boss else Material(ramp, shift=0.13)
         for s in (-1, 1):
-            if wide > 60:
-                m.ball((s * 31, up(22), 3.2), (4.2, 4.2, 3.0), GOLD)
-                m.ring((s * 31, up(18), 5.6), 4.6, 1.1, GOLD, rot=(90, 0, 0))
-    else:
-        _lock(m, 22, 2.2)
-        if wide > 60:
+            self._jamb(s * x, wide, ramp, face)
+            for y, high in ((3.0, 3.0), (SPRING - 1.6, 2.4)):
+                self.box(s * x, y, 0, (wide + 2, high, self.view.body + 1.5), trim)
+        self._curve(ramp, face, boss)
+        self._keystone(trim, boss)
+        return self.model
+
+    def _jamb(self, x, wide, ramp, face):
+        body = self.view.body
+        if face == "planks":
+            self.box(x, SPRING / 2, 0, (wide + 0.3, SPRING / 2, body), grain(ramp, shift=0.06, axis=1))
+            return
+        rows = 3
+        tall = (SPRING - 10) / rows
+        for i in range(rows):
+            middle = 6 + (i + 0.5) * tall
+            if face == "rock":
+                A, U = self.view.along, self.view.up
+                stone = Material(ramp, shift=0.06)
+                half = (wide + 2.2) * A, tall * 0.70 * U, (wide + 2.2) * A
+                self.model.stone((x * A, middle * U, 0), half, stone, rot=(0, 80 * i + 25, 0))
+            else:
+                self.box(x, middle, -0.6 * (i % 2), (wide + 0.5, tall / 2 - 0.4, body), Material(ramp, shift=0.06), round=1.2)
+
+    def _stretch(self):
+        """A curva de um lado do arco, da imposta à ponta, e o quanto se andou nela."""
+        A, U = self.view.along, self.view.up
+        xs = np.linspace(self.half, 0, 400)
+        curve = np.array([(x * A, self.rise(x) * U) for x in xs])
+        return curve, np.concatenate([[0], np.cumsum(np.hypot(*np.diff(curve, axis=0).T))])
+
+    def _curve(self, ramp, face, boss):
+        """As pedras do arco, em pedaços iguais da curva, ou as vigas dele."""
+        curve, long = self._stretch()
+        high = THICK * self.view.up * COS / 2
+        count = 2 if face == "planks" else round(5 * self.half / T) + (self.half < T)
+        marks = np.linspace(0, long[-1] - 5.0 * self.view.along, count + 1)
+        at = [np.array([np.interp(mark, long, curve[:, i]) for i in (0, 1)]) for mark in marks]
+        for i, (a, b) in enumerate(zip(at, at[1:])):
+            run = b - a
+            length = np.linalg.norm(run)
+            out = np.array([run[1], -run[0]]) / length
+            turn = math.degrees(math.atan2(run[1], -run[0]))
+            spot = (a + b) / 2 + out * high
             for s in (-1, 1):
-                m.ring((s * 24, up(20), 3.4), 5.0, 1.2, IRON, rot=(90, 0, 0))
-    return m
+                self._voussoir(s, spot, length / 2, high, turn, i, ramp, face)
+                if boss and (i % 2 == 1 or count < 4):
+                    self._spike(s, spot + out * high, out)
+
+    def _voussoir(self, s, spot, half, high, turn, i, ramp, face):
+        at, rot, body = (s * spot[0], spot[1], -0.6 * (i % 2)), (0, 0, -s * turn), self.view.body
+        if face == "rock":
+            long = half * (1.32 if self.front else 1.5)
+            self.model.stone(at, (long, high * 1.32, high * 1.32), Material(ramp, shift=0.07), rot=(70 * i, 0, -s * turn))
+        elif face == "planks":
+            self.model.box(at, (half + 1.6, high, body), grain(ramp, shift=0.07, axis=0), rot=rot, round=1.0)
+        else:
+            self.model.box(at, (half + 0.4, high, body), Material(ramp, shift=0.06), rot=rot, round=1.2)
+
+    def _spike(self, s, at, out):
+        """Espinho de ouro do portão do chefe, apontado para fora do arco."""
+        tilt = math.degrees(math.atan2(out[0], out[1]))
+        size = self.view.up * COS
+        spot = at + out * 3.4 * size
+        self.model.cylinder((s * spot[0], spot[1], 0), 3.6, 4.6 * size, GOLD, rot=(0, 0, -s * tilt), top=0.5, round=0.4)
+
+    def _keystone(self, trim, boss):
+        high = THICK * COS / 2
+        self.box(0, PEAK + high + 0.4, 0.8, (5.6, high + 2.4, self.view.body + 1), trim, round=1.4)
+        if boss:
+            A, U = self.view.along, self.view.up
+            self.model.ball((0, (PEAK + high + 0.4) * U, self.view.body + 1.6), (3.4 * A, 4.0 * U, 2.6), GEM)
+            self.model.cylinder((0, (PEAK + 2 * high + 6.4) * U, 0.8), 4.4, 5.0 * U, GOLD, top=0.5, round=0.4)
+
+    # ------------------------------------------------------------- as folhas
+
+    def leaves(self, boss, gone):
+        """As duas folhas, com gone pixels de cada uma já dentro da parede. O que passou da
+        parede ou do arco não aparece, e o próprio arco faz sombra nelas."""
+        ramp, shift = ("red", -0.06) if boss else ("wood", 0.0)
+        woods = [grain(ramp, shift=shift + tone + self.view.light, axis=1) for tone in (0.02, -0.05)]
+        count = round(self.half / 12)
+        step = self.half / count
+        for s in (-1, 1):
+            for i in range(count):
+                high = self.rise((i + 0.35) * step) + 3
+                self.box(s * ((i + 0.5) * step + gone), high / 2, -1, (step / 2 - 0.35, high / 2, 2.6), woods[i % 2], round=1.1)
+            self._straps(s, gone, boss)
+            seam = self.rise(0) / 2
+            self.box(s * (1.2 + gone), 1 + seam, 0.6, (1.3, seam, 2.4), BRASS if boss else DARK_IRON, round=0.5)
+            if boss:
+                self._skull(s, gone)
+            else:
+                self._ring(s, 13.0 + gone, 23.0, IRON)
+        if not boss and not gone:
+            self._lock()
+        self.arch("castle", False)
+        self.model.ghosts = [m for m in self.model.materials if m.ramp == THEMES["castle"]["w"]]
+        self.model.window = self._opening
+        return self.model
+
+    def _opening(self, points):
+        """Os pontos que não entraram na parede nem no arco. De lado, o relevo das folhas
+        também não aparece depois do batente do norte."""
+        local = points @ self.model.nodes[1].turn
+        x, y = local[..., 0] / self.view.along, local[..., 1] / self.view.up
+        u = np.minimum(1.0, np.abs(x) / self.half)
+        rise = SPRING + (PEAK - SPRING) * (0.34 * (1 - u) + 0.66 * np.sqrt(1 - u * u))
+        inside = y < rise + 4
+        if self.front:
+            return inside & (np.abs(x) < self.half + 3)
+        slope = math.tan(math.radians(self.view.yaw))
+        seen = (local[..., 0] + local[..., 2] * slope) / self.view.along
+        return inside & (np.abs(x) < self.half - 4) & (math.copysign(1, slope) * seen < self.half + 6)
+
+    def _straps(self, s, gone, boss):
+        """Cintas de ferro, da parede quase até a emenda, com a ponta em lança."""
+        band = BRASS if boss else IRON
+        A, U = self.view.along, self.view.up
+        size = U * COS
+        near = 13.0 if self.half >= T else 8.0
+        for y in (12.0, 38.0):
+            self.box(s * ((near + self.half) / 2 + gone), y, 1.4, ((self.half - near) / 2, 2.5, 1.7), band, round=0.8)
+            self.model.ball((s * (near + gone) * A, y * U, 1.4), (4.6 * A, 4.4 * size, 1.9), band)
+            for x in np.arange(self.half - 5, near + 3, -12):
+                self.model.ball((s * (x + gone) * A, y * U, 3.0), 1.5 * size**0.5, GOLD)
+
+    def _ring(self, s, x, y, metal):
+        if self.half < T:
+            return
+        A, U = self.view.along, self.view.up
+        self.model.ring((s * x * A, y * U, 3.0), 4.8 * U * COS, 1.25, metal, rot=(90, 0, 0))
+        self.model.ball((s * x * A, (y + 5) * U, 2.6), (2.2, 2.0, 1.8), metal)
+
+    def _lock(self):
+        """A fechadura de ouro na emenda. De lado ela é grossa e se vira para quem joga."""
+        size = self.view.up * COS
+        with self.model.push((0, 24.5 * self.view.up, 2.4 if self.front else 5.0), (0, -self.view.yaw * 0.42, 0)):
+            self.model.box((0, 0, 0), (8.0 * size, 9.2 * size, 2.6 if self.front else 4.5), GOLD, round=2.4)
+            self.model.stamp((0, 0, 4 if self.front else 5), KEYHOLE, INK, depth=9)
+
+    def _skull(self, s, gone):
+        """Meia caveira de ouro, presa na folha de cada lado: ela se parte quando o portão
+        abre. De lado, ela também se vira para quem joga."""
+        size = 1.08 * self.view.up * COS
+        spot = (s * gone * self.view.along, 31.0 * self.view.up, 2.6)
+        with self.model.push(spot, (0, -self.view.yaw * 0.30, 0), size):
+            m = self.model
+            m.ball((0, 3.4, 0), (14.0, 12.4, 6.6), SKULL_GOLD, half=s)
+            m.box((s * 4.2, -8.4, 0.6), (4.2, 5.2, 4.8), SKULL_GOLD, round=1.2, blend=2.0)
+            m.ball((s * 9.4, -3.0, 2.0), (4.6, 3.4, 4.0), SKULL_GOLD, blend=2.0)
+            m.ball((s * 5.7, 1.2, 6.2), (4.1, 4.5, 2.2), HOLLOW)
+            m.ball((s * 5.7, 1.0, 8.0), (1.3, 1.3, 0.9), RED_EYE)
+            m.ball((0, -4.4, 6.4), (1.7, 2.2, 1.6), HOLLOW, half=s)
+            for x in (1.6, 4.8):
+                m.box((s * x, -11.0, 5.2), (0.6, 2.8, 0.9), HOLLOW)
 
 
-def double(boss=False):
-    """A mesma porta numa passagem lateral: duas folhas altas, lado a lado,
-    entre batentes de ferro, com dobradiças compridas, uma tranca que segura as
-    duas e uma argola em cada uma."""
-    m = Model()
-    half, tall = 22.0, 86
-    leaf = half - 2.6
-    band, pull = (BRASS, GOLD) if boss else (IRON, IRON)
-    plank = (leaf - 0.7) / 2
-    for s in (-1, 1):
-        for i in range(2):
-            _slab(m, s * (0.7 + plank * (i + 0.5)), 1, plank / 2 - 0.35, tall - 3, 6, EBONY if boss else PLANKS, round=1.1)
-        _slab(m, s * (half - 0.9), 0, 1.7, tall, 7, DARK_IRON, round=0.6)
-        for y in (15, 70):
-            m.box((s * (half - 8.6), up(y), 1.0), (6.8, 2.9, 1.9), band, round=0.9)
-            m.ball((s * (half - 15.6), up(y), 1.0), (3.0, 3.8, 2.0), band)
-            _rivets(m, (s * (half - 5), s * (half - 11)), y, 3.0, 1.4)
-        m.ring((s * 7.2, up(27), 2.6), 4.0, 1.15, pull, rot=(90, 0, 0))
-        m.ball((s * 7.2, up(27) + 4.4, 2.8), (1.8, 1.7, 1.6), pull)
-    m.box((0, up(tall + 2), -deep(2.4)), (half + 1.6, 3.6, deep(3.2)), band, round=1.0)
-    m.box((0, up(46), 1.4), (leaf + 0.4, 3.4, 2.2), band, round=0.9)
-    if boss:
-        _skull(m, (0, up(49), 4.4))
-    else:
-        _rivets(m, (3.6 - leaf, leaf - 3.6), 46, 3.6, 1.4)
-        _lock(m, 46, 3.0, (8.6, 9.4))
-    return m
+# --------------------------------------------------------------- os desenhos
+
+
+@lru_cache(maxsize=None)
+def frame(theme, boss, side, tiles):
+    """O arco de um tema, sem as folhas."""
+    gate = Gate(side, tiles)
+    return sdf.render(gate.arch(theme, boss), CELL, (_middle(side, tiles), FOOT[1]), pitch=gate.view.pitch)
+
+
+@lru_cache(maxsize=None)
+def leaves(boss, side, tiles, step):
+    """As folhas em cada quadro da abertura."""
+    gate = Gate(side, tiles)
+    model = gate.leaves(boss, GONE[step] * tiles / 2)
+    return sdf.render(model, CELL, (_middle(side, tiles), FOOT[1]), pitch=gate.view.pitch)
+
+
+def half_of(draw, side, tiles, north):
+    """A metade de um portão de lado que fica ao norte, ou a do sul. Cada uma é um objeto
+    na camada dos personagens, porque quem atravessa passa entre elas."""
+    out = draw().copy()
+    right = (side == "west") == north
+    middle = int(_middle(side, tiles))
+    out[:, :middle] *= not right
+    out[:, middle:] *= right
+    return out
+
+
+def shadow(side, tiles, shut):
+    """A sombra de um portão de lado no chão, com a forma dele: a do arco, ou a de tudo."""
+    gate = Gate(side, tiles)
+    turn = 1 if side == "west" else -1
+    lean = turn * _slant(tiles) / (tiles * T)
+    y, x = np.mgrid[0 : CELL[1], 0 : CELL[0]] + 0.5
+    x, y = x - _middle(side, tiles), y - FOOT[1]
+    # Um ponto do portão fica a along do meio, para o norte, e a high do chão.
+    high = (x + lean * y) / (SHADE[0] + lean * SHADE[1])
+    along = np.abs(high * SHADE[1] - y)
+    rise = np.vectorize(gate.rise)(np.minimum(along, gate.half))
+    inside = (high >= 0) & (high < rise + THICK) & (along < gate.half + 1)
+    if not shut:
+        inside &= (high > rise) | (along > gate.half - THICK)
+    out = np.zeros((CELL[1], CELL[0], 4), np.uint8)
+    out[inside] = (*palette.rgb(palette.INK), SHADE_ALPHA)
+    return out

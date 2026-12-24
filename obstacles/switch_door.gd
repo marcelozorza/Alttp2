@@ -1,7 +1,7 @@
 class_name SwitchDoor
 extends Obstacle
 ## Grade: uma fila de estacas de ferro que sobem do chão pelos buracos de uma soleira.
-## Cada estaca é um objeto de pé (obstacles/fence_post.gd), e por isso a grade tem a
+## Cada estaca é um objeto de pé (obstacles/block_part.gd), e por isso a grade tem a
 ## perspectiva certa numa passagem de frente e numa lateral, de qualquer comprimento.
 ##
 ## Nenhuma ferramenta a abre: qualquer golpe só a faz tremer. Ela abre enquanto um
@@ -14,6 +14,9 @@ extends Obstacle
 ## de adicionar a grade à cena e depois chama plant.
 
 const SILL := preload("res://art/fence_sill.res")
+const FENCE := preload("res://art/fence.res")
+## Largura da sombra de cada estaca no chão.
+const POST_SHADOW := 14.0
 ## Estacas por casa. De lado, elas ficam uma atrás da outra e pedem mais espaço, para a
 ## coluna de cada uma aparecer.
 const POSTS := 2.0
@@ -29,7 +32,7 @@ var sideways := false
 
 ## O meio da base de cada estaca, a partir da origem.
 var _spots := PackedVector2Array()
-var _posts: Array[FencePost] = []
+var _posts: Array[BlockPart] = []
 var _move_tick := -1000
 var _closing := false
 
@@ -47,7 +50,7 @@ func _ready() -> void:
 ## Põe as estacas em layer, a camada dos personagens.
 func plant(layer: Node2D) -> void:
 	for spot: Vector2 in _spots:
-		var post := FencePost.new()
+		var post := BlockPart.new(FENCE, Vector2.ZERO, POST_SHADOW)
 		post.position = position + spot
 		layer.add_child(post)
 		_posts.append(post)
@@ -110,7 +113,7 @@ func _occupied() -> bool:
 
 ## Ticks que a grade inteira leva para subir ou descer.
 func _travel_ticks() -> int:
-	return FencePost.SHEET.duration(_clip()) + _delay(0)
+	return FENCE.duration(_clip()) + _delay(0)
 
 
 func _clip() -> StringName:
@@ -120,16 +123,16 @@ func _clip() -> StringName:
 ## Põe cada estaca na altura do momento.
 func _pose_posts() -> void:
 	for index: int in _posts.size():
-		var frame := FencePost.BURIED
+		var frame := BlockPart.GONE
 		if not _is_buried(index):
-			frame = FencePost.SHEET.frame(_clip(), _elapsed(index))
+			frame = FENCE.frame(_clip(), _elapsed(index))
 		_posts[index].pose(frame, _shake_offset())
 	queue_redraw()
 
 
 ## Verdadeiro para a estaca que já desceu inteira.
 func _is_buried(index: int) -> bool:
-	return open and _elapsed(index) >= FencePost.SHEET.duration(_clip())
+	return open and _elapsed(index) >= FENCE.duration(_clip())
 
 
 ## Ticks desde que a estaca começou a andar.

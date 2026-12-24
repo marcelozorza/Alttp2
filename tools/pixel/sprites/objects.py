@@ -6,18 +6,44 @@ from .. import blocks, frozen, fx, plates, sdf, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
+from ..themes import THEMES
 
-# A origem de porta e bloqueio é o meio da base da área que ele fecha.
-DOOR_CELL, DOOR_FOOT = (96, 114), (48, 111)
-WIDE_CELL, WIDE_FOOT = (144, 114), (72, 111)
+# A origem de um bloqueio é o meio da base da área que ele fecha.
 BLOCK_CELL, BLOCK_FOOT = (96, 108), (48, 105)
 
 
-def _door(name, boss):
-    sheet = Sheet(name, DOOR_CELL, DOOR_FOOT, loose=True)
-    sheet.clip("1x1", [partial(doors.timber, 44, boss)])
-    sheet.clip("2x1", [partial(doors.timber, 92, boss)])
-    sheet.clip("1x2", [partial(doors.double, boss)])
+def _gate_clips():
+    """Os portões que há: o tipo, se é o do chefe, o lado e o comprimento em casas."""
+    for kind, boss in (("locked", False), ("boss", True)):
+        for side in doors.SIDES:
+            for tiles in (1, 2):
+                yield f"{kind}_{side}_{tiles}", boss, side, tiles
+
+
+def _doorway(theme):
+    """O arco dos portões de um tema. O de lado tem a metade do norte e a do sul."""
+    sheet = Sheet(f"doorway_{theme}", doors.CELL, doors.FOOT, loose=True)
+    for name, boss, side, tiles in _gate_clips():
+        draw = partial(doors.frame, theme, boss, side, tiles)
+        halves = [partial(doors.half_of, draw, side, tiles, north) for north in (True, False)]
+        sheet.clip(name, [draw] if side == "front" else halves)
+    return sheet
+
+
+def _door_leaves():
+    """As folhas dos portões, de fechadas a quase dentro da parede, e a sombra dos de lado,
+    fechados e abertos."""
+    sheet = Sheet("door_leaves", doors.CELL, doors.FOOT, loose=True)
+    for name, boss, side, tiles in _gate_clips():
+        ticks = 3 if boss else 2
+        draws = [partial(doors.leaves, boss, side, tiles, step) for step in range(len(doors.GONE))]
+        if side == "front":
+            sheet.clip(name, draws, ticks, loop=False)
+            continue
+        for end, north in (("north", True), ("south", False)):
+            sheet.clip(f"{name}_{end}", [partial(doors.half_of, draw, side, tiles, north) for draw in draws], ticks, loop=False)
+        if not boss:
+            sheet.clip(f"shadow_{side}_{tiles}", [partial(doors.shadow, side, tiles, shut) for shut in (True, False)])
     return sheet
 
 
@@ -110,8 +136,8 @@ def items():
     rail = Sheet("rail", (48, 48), (0, 0), loose=True)
     rail.clip("rail", [partial(plates.rail, mask) for mask in range(16)])
     return [
-        _door("door_locked", False),
-        _door("door_boss", True),
+        _door_leaves(),
+        *(_doorway(theme) for theme in THEMES),
         _fence(),
         _fence_sill(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),

@@ -1,7 +1,7 @@
 class_name BlockArt
-## Desenho comum das portas, das grades e dos bloqueios de parede: a folha tem
-## uma sequência por tamanho em casas ("2x1"), com a origem no meio da base da
-## área fechada. Também guarda o tremor do golpe errado.
+## Desenho comum dos bloqueios de parede: a folha tem uma sequência por tamanho em casas
+## ("2x1"), com a origem no meio da base da área fechada. Também guarda o que todo bloqueio
+## usa: a sombra no chão, a poeira e o tremor do golpe errado.
 
 ## Ticks em que um bloqueio treme ao receber um golpe que não o afeta.
 const SHAKE_TICKS := 8

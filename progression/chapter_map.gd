@@ -286,9 +286,14 @@ func block_at(cell: Vector2i) -> int:
 
 
 ## Verdadeiro na passagem de uma grade, a comum ou a de mecanismo.
-func is_gate(cell: Vector2i) -> bool:
+func is_fence(cell: Vector2i) -> bool:
 	var kind := block_at(cell)
 	return kind == Block.GATE or kind in SHARED
+
+
+## Verdadeiro na passagem de um portão trancado.
+func is_locked(cell: Vector2i) -> bool:
+	return block_at(cell) in [Block.LOCKED, Block.BOSS_DOOR]
 
 
 ## Verdadeiro na parede de um degrau, que o pulo sobe.
