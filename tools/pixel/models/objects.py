@@ -25,6 +25,8 @@ GLOW_GOLD = Material("gold", glow=0.95)
 WARM = Material("gold", glow=0.72)
 COAL = Material("iron", shift=-0.27)
 LID = Material("red", gloss=0.35, shift=-0.12)
+LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
+MOUTH = Material("coat", shift=-0.6)
 EMBER = Material("fire", glow=0.62)
 
 PAW = [
@@ -48,17 +50,23 @@ def chest(t, full=True):
     for x in (-wide + 2.4, wide - 2.4):
         m.box((x, 8.6, z), (3.0, 9.2, half + 0.8), GOLD, round=1.2)
     m.box((0, 1.8, z), (wide + 0.6, 1.8, half + 0.8), GOLD, round=0.9)
-    if t > 0.05:
-        m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), DARK)
+    if t > 0:
+        m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), MOUTH)
         if t > 0.5 and full:
             m.ball((0, 16.0, z), (11, 3.4, 7), WARM)
     m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), GOLD, round=0.7)
     # Tampa arredondada, com a dobradiça atrás.
     with m.push((0, 17.4, z - half + 1), (-112 * t, 0, 0)):
-        m.cylinder((0, 0.6, half - 1), half + 0.2, wide, LID, rot=(0, 0, 90), round=1.4)
+        m.vault((0, 0.6, half - 1), wide, half + 0.2, LID, round=1.4)
         for x in (-wide + 2.4, wide - 2.4):
-            m.cylinder((x, 0.6, half - 1), half + 1.0, 3.0, GOLD, rot=(0, 0, 90), round=1.0)
-        m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), DARK if t > 0.3 else RED)
+            m.vault((x, 0.4, half - 1), 3.0, half + 1.0, GOLD, round=1.0)
+        if t > 0:
+            # Por dentro, o forro escuro, com a moldura de ouro em volta.
+            for edge in (0.4, 2 * half - 2.4):
+                m.box((0, 0.8, edge), (wide, 1.2, 1.6), GOLD, round=0.6)
+            m.box((0, 0.9, half - 1), (wide - 5.4, 1.0, half - 2.6), LINING)
+        else:
+            m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
         m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), GOLD, round=1.3)
         if t < 0.3:
             m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)

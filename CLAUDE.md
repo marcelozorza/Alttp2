@@ -10,6 +10,7 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Movimento e física rodam em `_physics_process` (passo fixo). Nada que afete o resultado de uma ação pode depender da taxa de quadros.
 - Ferramentas, locais de item e bloqueios são dados separados do mapa. A versão linear do jogo é uma distribuição fixa desses dados.
 - O mundo é medido em 640x360 pixels e desenhado em 960x540. Uma casa tem 32 pixels do mundo e 48 de arte, e todo desenho tem lados múltiplos de 3. O que se move passa por `ArtTexture.pixel` ou `ArtTexture.snap`.
+- Antes de redesenhar uma peça, leia a linha dela em `docs/pedidos.md`, que guarda o que Marcelo pediu para cada desenho. Pedido novo entra lá no mesmo dia.
 - A pixel art é gerada por `tools/pixel/`: `python3 -m tools.pixel.build nome` grava o PNG em `art/source/`, e `tools/build_art.gd` monta `art/*.res`. Nunca edite o PNG à mão. Toda cor vem da paleta mestra (`tools/pixel/palette.py`).
 
 ## Verificação
