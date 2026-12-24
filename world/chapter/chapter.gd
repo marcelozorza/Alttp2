@@ -197,10 +197,20 @@ func _physics_process(_delta: float) -> void:
 	if room != rooms.current:
 		_enter_room(room)
 	else:
-		_camera.position = CameraFollow.pushed(
-			_camera.position, _player.global_position, rooms.pixels(rooms.current)
-		)
+		_move_camera()
 	mechanisms.tick(_player.global_position)
+
+
+## A câmera acompanha o Giorgino dentro da sala. Na do chefe, a folga dela também
+## serve para mostrar o chefe inteiro.
+func _move_camera() -> void:
+	var area := rooms.pixels(rooms.current)
+	var target := _player.global_position
+	var camera := CameraFollow.pushed(_camera.position, target, area)
+	var boss := rooms.boss_area()
+	if boss.has_area():
+		camera = CameraFollow.showing(camera, target, boss, area)
+	_camera.position = camera
 
 
 ## Jogo contínuo fora da dungeon de teste: o que acontece no capítulo vale
