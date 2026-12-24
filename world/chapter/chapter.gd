@@ -531,6 +531,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
 	if obstacle is SwitchDoor:
 		(obstacle as SwitchDoor).plant(_objects)
+	elif obstacle is LockedDoor:
+		(obstacle as LockedDoor).plant(_objects)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
 		for y: int in area.size.y:
@@ -558,9 +560,22 @@ func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
 	elif obstacle is MechDoor:
 		(obstacle as MechDoor).kind = kind
 	elif obstacle is LockedDoor:
-		(obstacle as LockedDoor).needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
+		var door := obstacle as LockedDoor
+		door.needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
+		door.side = _wall_side(area)
+		door.doorway = _map_view.theme_of(area.position).doorway()
 	if obstacle is SwitchDoor:
 		(obstacle as SwitchDoor).sideways = _runs_east(area)
+
+
+## A parede da sala em que um portão está: a do norte, ou a do oeste ou a do leste quando o
+## vão se atravessa de lado.
+func _wall_side(area: Rect2i) -> StringName:
+	if not _runs_east(area):
+		return LockedDoor.FRONT
+	var room := ChapterRooms.cells_of(rooms.of_cell(area.position))
+	var is_west := area.position.x - room.position.x < room.end.x - area.end.x
+	return LockedDoor.WEST if is_west else LockedDoor.EAST
 
 
 ## Verdadeiro para o vão que se atravessa de leste a oeste. Quando ele tem uma casa só, a

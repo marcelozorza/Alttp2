@@ -375,6 +375,11 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	return theme
 
 
+## O arco dos portões trancados, na pedra do tema. Só carrega onde há portão.
+func doorway() -> SpriteSheet:
+	return load("res://art/doorway_%s.res" % name)
+
+
 ## A tira traz cada tom num bloco de 3 pixels.
 func _list_colors() -> void:
 	var strip := tones.get_image()

@@ -19,7 +19,7 @@ from scipy import ndimage
 
 from . import palette
 
-ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS, STONE, VAULT = range(7)
+ELLIPSOID, CAPSULE, BOX, CYLINDER, TORUS, STONE, VAULT, HALF = range(8)
 # Luz do alto, da esquerda e um pouco da frente, no espaço da câmera.
 LIGHT = np.array([-0.46, 0.74, 0.50])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
@@ -102,6 +102,10 @@ class Model:
         self.hole = None
         # Um corpo não mostra o chão por uma fresta (ver close_gaps).
         self.body = False
+        # Materiais que tapam e fazem sombra sem aparecer, de uma peça que tem desenho
+        # próprio e passa pela frente, e a função que diz quais pontos do modelo ficam.
+        self.ghosts = []
+        self.window = None
         # As transformações em árvore, de cabeça, tronco e membros. homes diz em
         # qual está cada peça, e stamp_homes, cada carimbo, para tween.py achar o
         # meio de duas poses.
@@ -144,9 +148,10 @@ class Model:
             )
         )
 
-    def ball(self, at, size, material, rot=(0, 0, 0), blend=0.0):
+    def ball(self, at, size, material, rot=(0, 0, 0), blend=0.0, half=0):
+        """Elipsoide. half, 1 ou -1, deixa só a metade desse lado do eixo x."""
         size = (size, size, size) if np.isscalar(size) else size
-        self._add(ELLIPSOID, at, rotation(*rot), size, material, blend)
+        self._add(HALF if half else ELLIPSOID, at, rotation(*rot), size, material, blend, half)
 
     def limb(self, a, b, ra, rb, material, blend=0.0):
         """Cápsula de a até b, com raio ra numa ponta e rb na outra."""
@@ -202,17 +207,22 @@ def _enlarged(rows, size):
 
 
 @njit(cache=True, fastmath=True)
+def _ellipsoid(x, y, z, s):
+    k0 = math.sqrt((x / s[0]) ** 2 + (y / s[1]) ** 2 + (z / s[2]) ** 2)
+    k1 = math.sqrt((x / s[0] ** 2) ** 2 + (y / s[1] ** 2) ** 2 + (z / s[2] ** 2) ** 2)
+    if k1 < 1e-9:
+        return -min(s[0], s[1], s[2])
+    return k0 * (k0 - 1.0) / k1
+
+
+@njit(cache=True, fastmath=True)
 def _part(kind, m, o, s, r, px, py, pz):
     dx, dy, dz = px - o[0], py - o[1], pz - o[2]
     x = m[0, 0] * dx + m[1, 0] * dy + m[2, 0] * dz
     y = m[0, 1] * dx + m[1, 1] * dy + m[2, 1] * dz
     z = m[0, 2] * dx + m[1, 2] * dy + m[2, 2] * dz
     if kind == 0:
-        k0 = math.sqrt((x / s[0]) ** 2 + (y / s[1]) ** 2 + (z / s[2]) ** 2)
-        k1 = math.sqrt((x / s[0] ** 2) ** 2 + (y / s[1] ** 2) ** 2 + (z / s[2] ** 2) ** 2)
-        if k1 < 1e-9:
-            return -min(s[0], s[1], s[2])
-        return k0 * (k0 - 1.0) / k1
+        return _ellipsoid(x, y, z, s)
     if kind == 1:
         t = y / s[1] if s[1] > 1e-6 else 0.0
         t = min(1.0, max(0.0, t))
@@ -238,6 +248,8 @@ def _part(kind, m, o, s, r, px, py, pz):
     if kind == 6:
         qx, qy = abs(x) - s[0] + r, math.sqrt(y * y + z * z) - s[1] + r
         return max(math.sqrt(max(qx, 0.0) ** 2 + max(qy, 0.0) ** 2) + min(max(qx, qy), 0.0) - r, -y)
+    if kind == 7:
+        return max(_ellipsoid(x, y, z, s), -x * r)
     q = math.sqrt(x * x + z * z) - s[0]
     return math.sqrt(q * q + y * y) - s[1]
 
@@ -386,7 +398,7 @@ def _arrays(parts):
     mids = os + np.where(long, ss[:, 1] / 2, 0.0)[:, None] * ms[:, :, 1]
     reach = np.where(long, ss[:, 1] / 2 + np.maximum(ss[:, 0], ss[:, 2]), np.sqrt((ss**2).sum(axis=1)) + 0.5)
     reach = np.where(kinds == TORUS, ss[:, 0] + ss[:, 1], reach)
-    reach = np.where(kinds == ELLIPSOID, ss.max(axis=1), reach) + 0.2
+    reach = np.where((kinds == ELLIPSOID) | (kinds == HALF), ss.max(axis=1), reach) + 0.2
     return kinds, ms, os, ss, blends, rounds, mids, reach
 
 
@@ -407,6 +419,10 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
         z = point[..., 2] - point[..., 1] / math.tan(pitch)
         part[(point[..., 1] < 0) & (np.hypot(point[..., 0], z) > model.hole)] = -1
     owner = np.array([p[4] for p in parts])
+    for material in model.ghosts:
+        part[(part >= 0) & (owner[part] == model.materials.index(material))] = -1
+    if model.window is not None:
+        part[(part >= 0) & ~model.window(point @ turn)] = -1
     tones = np.full(part.shape, -1.0, np.float32)
     ramps = np.zeros(part.shape, np.int32)
     names = sorted(palette.RAMPS)
