@@ -30,6 +30,7 @@ func _run() -> void:
 	await _check_ice()
 	await _check_wind()
 	await _check_cornered()
+	await _check_leap()
 	await _finish_checks("MECANISMOS")
 
 
@@ -279,3 +280,22 @@ func _check_cornered() -> void:
 	_expect("encurralado: ele anda ao longo da parede", walked > 60.0)
 	beast.queue_free()
 	_player.invulnerable = false
+
+
+## No ar, o desenho não é ampliado: cada tamanho por que o Giorgino passa tem o seu, no
+## pulo da mola comum e no da forte. Mudou a altura do pulo, a folha precisa ser refeita.
+func _check_leap() -> void:
+	var sheet := PlayerArt.LEAP_SHEET
+	var clip := sheet.clip_for(&"clean", _player.facing)
+	var first: int = sheet.clips[clip][0]
+	var farthest := 0.0
+	for strong: bool in [false, true]:
+		_player.leap.jump(strong)
+		await _frames(1)
+		while _player.leap.is_airborne():
+			var size := _player.art.scale.x
+			var index := sheet.sized_frame(clip, _player.leap.progress(), size) - first
+			farthest = maxf(farthest, absf(sheet.sizes[clip][index].y - size))
+			await _frames(1)
+	print("  pulo: o desenho fica no máximo a %.3f do tamanho certo" % farthest)
+	_expect("pulo: cada tamanho tem desenho", farthest < 0.05)

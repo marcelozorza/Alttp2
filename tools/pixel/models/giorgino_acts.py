@@ -69,12 +69,17 @@ JUMP = {
     "swept": [0.75, 0.6, 0.15, 0.0, -0.1, -0.15],
     "mouth": [0.0, 0.2, 0.6, 0.6, 0.9, 1.1],
 }
+# De lado, a espada erguida na queda passaria na frente dos olhos: ali ela vai à frente.
+JUMP_SIDE = JUMP | {
+    "sword_paw": [(-11.0, 3.6, -3.4), (-13.0, 9.0, 0.6), (-14.6, 14.0, 3.0), (-14.6, 15.0, 4.0), (-13.8, 16.6, 4.6), (-13.8, 15.4, 4.6)],
+    "blade": [(-0.62, -0.62, -0.46), (-0.80, -0.16, 0.40), (-0.80, 0.24, 0.42), (-0.70, 0.10, 0.62), (-0.60, 0.00, 0.80), (-0.60, -0.10, 0.80)],
+}
 
 
-def jump(t, _yaw=0.0, goo=False):
+def jump(t, yaw=0.0, goo=False):
     """No ar. t vai do impulso (0) ao instante de tocar o chão (1), com o alto do pulo no
     meio. As patas, o rabo e as orelhas ficam sempre para trás do movimento."""
-    k = _table(t, JUMP)
+    k = _table(t, JUMP_SIDE if yaw == 90.0 else JUMP)
     trunk = {name: k[name] for name in ("lean", "bob", "squash", "curl")}
     face = {name: k[name] for name in ("ear_lift", "swept", "mouth")}
     neck = (0, 27.2 + k["bob"], 1.4 + k["lean"] * 0.12)

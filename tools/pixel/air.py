@@ -59,7 +59,7 @@ def _halo(radius, ramp, tones):
     """Luz redonda em dois degraus, em volta do meio do quadro."""
     x, y = fx.grid(*SIZE)
     away = np.hypot(x - CENTER[0], y - CENTER[1])
-    return fx.levels(radius - away, ramp, (0, radius * 0.45), tones, (52, 96))
+    return fx.levels(radius - away, ramp, (0, radius * 0.45), tones, (32, 56))
 
 
 def firefly(count):

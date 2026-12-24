@@ -75,6 +75,11 @@ func _sheet(source: Image, table: Dictionary) -> SpriteSheet:
 	if table["clips"].keys().any(func(name: String) -> bool: return name.ends_with("_down")):
 		for name: StringName in sheet.clips:
 			sheet.stances[name] = _stance(source, table, sheet.clips[name] as PackedInt32Array)
+	for name: String in table.get("sizes", {}):
+		var steps: Array = table["sizes"][name]
+		sheet.sizes[StringName(name)] = PackedVector2Array(
+			steps.map(func(step: Array) -> Vector2: return Vector2(step[0], step[1]))
+		)
 	# Pedaços diferentes e, por quadro, qual deles é o seu.
 	var pieces: Array[Image] = []
 	var piece_of: Array[int] = []
@@ -179,6 +184,7 @@ func _same(current: Resource, made: Resource) -> bool:
 			and old.painted == new.painted
 			and old.regions == new.regions
 			and old.stances == new.stances
+			and old.sizes == new.sizes
 			and _same(old.texture, new.texture)
 		)
 	if not (current is ArtTexture and made is ArtTexture):

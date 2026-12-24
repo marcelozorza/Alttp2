@@ -7,6 +7,29 @@ from ..sheet import Sheet
 SIZE = (126, 114)
 FOOT = (63, 90)
 
+# No pulo ele cresce, por estar mais perto da câmera. Cada uma das dez poses é desenhada
+# nos tamanhos por que ele passa nela, de 4 em 4 por cento, no pulo comum e no da mola
+# forte. As alturas são as de player/leap.gd, e o crescimento, o de player/player_art.gd.
+LEAP_SIZE = (153, 174)
+LEAP_FOOT = (75, 144)
+POSES = 10
+STEP = 0.04
+HEIGHTS = (44.0, 80.0)
+GROWTH = 0.25 / 44.0
+
+
+def _leap():
+    """As poses do pulo: o t de cada uma, o momento em que ela aparece e o tamanho."""
+    steps = []
+    for pose in range(POSES):
+        # Quem flutua sem pular fica no meio do pulo, sem crescer.
+        sizes = {0} if pose in (POSES // 2 - 1, POSES // 2) else set()
+        for height in HEIGHTS:
+            ends = sorted(4.0 * p * (1.0 - p) * height * GROWTH / STEP for p in (pose / POSES, (pose + 1) / POSES))
+            sizes.update(range(round(ends[0]), round(ends[1]) + 1))
+        steps += [(pose / (POSES - 1), (pose + 0.5) / POSES, 1.0 + size * STEP) for size in sorted(sizes)]
+    return steps
+
 
 def _sheet(name, goo):
     sheet = Sheet(name, SIZE, FOOT, drop=9)
@@ -18,8 +41,6 @@ def _sheet(name, goo):
     sheet.turn("glide", g.glide, 4, 5, goo=goo)
     sheet.turn("blow", g.blow, 4, 3, goo=goo)
     sheet.turn("reach", g.reach, 1, goo=goo)
-    # O quadro do pulo sai da velocidade, e não do relógio.
-    sheet.turn("jump", a.jump, 10, 3, loop=False, goo=goo)
     sheet.turn("land", a.land, 3, 3, loop=False, goo=goo)
     sheet.turn("hurt", a.hurt, 5, 3, loop=False, goo=goo)
     sheet.turn("push", a.push, 6, 5, goo=goo)
@@ -43,4 +64,7 @@ def items():
     clean.turn("scratch", g.scratch, 4, 4)
     clean.turn("stretch", g.stretch, 18, 4, loop=False)
     clean.turn("shake", g.shake, 4, 3)
-    return [clean, _sheet("giorgino_goo", True)]
+    leap = Sheet("giorgino_leap", LEAP_SIZE, LEAP_FOOT, drop=9, trim=True)
+    leap.sized("clean", a.jump, _leap())
+    leap.sized("goo", a.jump, _leap(), goo=True)
+    return [clean, _sheet("giorgino_goo", True), leap]
