@@ -117,13 +117,17 @@ func to_draw() -> ChapterMap:
 	return ChapterMap.new(rows, _blocks)
 
 
-## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
+## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta. A que se
+## ergue de um buraco pode encostar na do sul.
 func _stands_free(wall: Rect2i) -> bool:
 	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
-	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
+	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 0)))
+	sides = sides.filter(func(cell: Vector2i) -> bool: return not wall.has_point(cell))
+	if sides.all(is_pit):
+		return true
+	sides.append_array(cells_in(Rect2i(wall.position + Vector2i.DOWN, wall.size)))
 	return sides.all(
-		func(cell: Vector2i) -> bool:
-			return wall.has_point(cell) or (is_inside(cell) and not is_slot(tile(cell)))
+		func(cell: Vector2i) -> bool: return is_inside(cell) and not is_slot(tile(cell))
 	)
 
 

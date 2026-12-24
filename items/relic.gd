@@ -23,6 +23,7 @@ const BURST_TICKS := 3
 
 var _collected := false
 var _landed := false
+var _shine: Shine
 ## Chão de onde ela salta, em pontos do mundo, e o tick do salto.
 var _from := Vector2.ZERO
 var _leap_tick := 0
@@ -67,17 +68,20 @@ func _land() -> void:
 	z_index = 0
 	Lighting.add(self, 150.0, LIGHT, 0.06)
 	Lighting.burst(global_position, 120.0, LIGHT, 16)
-	var shine := Shine.new()
-	shine.position = CENTER
-	add_child(shine)
+	_shine = Shine.new()
+	_shine.position = CENTER
+	add_child(_shine)
 
 
-## Caído, ele não a leva: a tela de derrota já vem vindo.
+## Caído, ele não a leva: a tela de derrota já vem vindo. A do chão some, porque a tela de
+## fim (ui/end_screen.gd) desenha a que ele ergue, e a luz dela fica.
 func _on_body_entered(body: Node2D) -> void:
 	var player := body as Player
 	if _collected or not player or player.is_dead():
 		return
 	_collected = true
+	_shine.hide()
+	queue_redraw()
 	Sfx.play(&"relic")
 	collected.emit()
 
@@ -97,7 +101,7 @@ func _height(age: int) -> float:
 
 func _draw() -> void:
 	var age := Clock.tick - _leap_tick
-	if age < 0:
+	if age < 0 or _collected:
 		return
 	var ground := _ground(age)
 	# Flutua só depois de chegar.

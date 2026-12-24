@@ -112,11 +112,13 @@ func depth_of(cell: Vector2i) -> int:
 	return _depths[cell]
 
 
-## Verdadeiro na parede com chão da mesma sala dos dois lados, ou em cima e embaixo.
+## Verdadeiro na parede com chão da mesma sala dos dois lados, ou em cima e embaixo. A da
+## beirada da sala segue a casa ao lado dela, mais para dentro.
 func _is_between(cell: Vector2i) -> bool:
 	var room := ChapterRooms.cells_of(_rooms.of_cell(cell))
+	var inner := cell.clamp(room.position + Vector2i.ONE, room.end - Vector2i.ONE * 2)
 	for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
-		if _sees_floor(cell, side, room) and _sees_floor(cell, -side, room):
+		if _sees_floor(inner, side, room) and _sees_floor(inner, -side, room):
 			return true
 	return false
 
