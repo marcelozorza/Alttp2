@@ -2,9 +2,9 @@ class_name Grenade
 extends Node2D
 ## O que um inimigo joga de longe. Voa em arco até o centro de uma casa e
 ## estoura numa área em volta dela. A área aparece no chão assim que a coisa
-## sai da mão, e um quadrado cresce dentro dela até o estouro, como aviso.
-## Quem estiver com os pés na área no estouro sofre o efeito. Só afeta o
-## personagem e não empurra.
+## sai da mão, e a poça cresce dentro dela até o estouro, como aviso. Quem
+## estiver com os pés na área no estouro sofre o efeito. Só afeta o personagem
+## e não empurra.
 ##
 ## A bola de gosma (grenade.tscn) pega três por três casas e trava a espada. A
 ## poça que fica é só desenho: o efeito acontece todo no estouro. O coco do

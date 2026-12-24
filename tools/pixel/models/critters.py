@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, along
-from .common import arm, eyes, figure, fur, gait, inside, joint, leg, stripes
+from .common import arm, crack, eyes, figure, fur, gait, inside, joint, leg, stripes
 
 TAU = math.tau
 
@@ -534,6 +534,8 @@ def monkey(clip, t):
     turned = (lean, 0, 0)
     with m.push(tuple(hip), turned):
         m.ball((0, 5.0, 0), (8.0, 8.6, 7.0), MONKEY)
+        # O pescoço só aparece quando o corpo se estica entre duas poses.
+        m.limb((0, 9.0, 0), (0, 19.0, 0.6), 5.4, 5.8, MONKEY)
         m.ball((0, 4.4, 3.6), (5.8, 6.6, 4.2), MONKEY_SKIN)
         # O rabo sai para trás e enrola de lado, à vista de frente e de perfil.
         points, radii = [(0, 0, -5.6)], [2.1]
@@ -583,6 +585,8 @@ def _plates(local, _model, _part):
 PLATES = Material("iron", shift=0.06, gloss=0.35, paint=_plates)
 PLATE = Material("iron", shift=0.04, gloss=0.3)
 PLATE_EDGE = Material("iron", shift=-0.08)
+# As rachaduras da parede que a bomba abre: de longe já se sabe o que quebra a casca.
+SHELL_CRACK = {"k": "#17151f", "w": "#c9d9ea"}
 SKIN = Material("tan", shift=0.04)
 ARMADILLO_EYE = {"k": "#120d18", "w": "#ffffff"}
 
@@ -607,6 +611,10 @@ def armadillo(clip, t):
     with m.push((0, 9.4 - drop + bob, 0)):
         m.ball((0, 3.0, 0), (13.0, 11.6, 16.0), PLATES)
         m.ring((0, -1.4, 0), 12.0, 1.8, PLATE_EDGE)
+        for side in (-1, 1):
+            crack(m, "short", (side * 12.0, 6.0, 3.0), (side, 0.5, 0.1), SHELL_CRACK, side < 0)
+            crack(m, "short", (side * 6.6, 11.4, -6.0), (side * 0.5, 1, -0.3), SHELL_CRACK, side > 0)
+        crack(m, "short", (-1.0, 13.4, 5.0), (0, 1, 0.5), SHELL_CRACK)
         m.limb((0, 0, -14.0), (2.0 + wave, -5.4, -24.0), 3.4, 1.0, PLATE, blend=1)
         with m.push((0, 1.4 - drop * 0.8, 15.0), (6 + drop * 4, 0, wave * 2 if walking else 0)):
             m.ball((0, 1.8, 0), (7.6, 6.8, 7.0), SKIN)

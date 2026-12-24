@@ -157,6 +157,34 @@ def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
     return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast)
 
 
+def _split(size, *paths):
+    """Uma rachadura em pixels, a partir do caminho dela e dos galhos: k é a fenda, mais
+    larga no meio do caminho, e w, a beira da direita, que pega luz."""
+    width, height = size
+    dark = np.zeros((height + 1, width + 2), bool)
+    for path in paths:
+        steps = [np.linspace(a, b, 24) for a, b in zip(np.array(path[:-1], float), np.array(path[1:], float))]
+        points = np.concatenate(steps)
+        for i, (x, y) in enumerate(np.round(points).astype(int)):
+            dark[y, x] = True
+            if 0.15 < i / len(points) < 0.7 and path is paths[0]:
+                dark[y, x + 1] = True
+    light = np.roll(dark, 1, axis=1) & ~dark
+    return tuple("".join("k" if d else "w" if w else "." for d, w in zip(*row)) for row in zip(dark, light))
+
+
+CRACKS = {
+    "tall": _split((18, 34), ((9, 0), (6, 5), (10, 10), (7, 16), (12, 21), (9, 27), (11, 33)), ((10, 10), (15, 13), (16, 18)), ((7, 16), (2, 19), (0, 24))),
+    "wide": _split((37, 16), ((0, 4), (6, 7), (11, 4), (18, 9), (24, 7), (30, 11), (35, 10)), ((11, 4), (14, 0)), ((18, 9), (16, 15)), ((24, 7), (28, 2))),
+    "short": _split((12, 18), ((5, 0), (3, 4), (7, 8), (5, 12), (6, 17)), ((7, 8), (11, 11)), ((3, 4), (0, 7))),
+}
+
+
+def crack(m, kind, at, normal, colors, flip=False):
+    """Uma rachadura funda na superfície da peça, como as da parede que a bomba abre."""
+    m.stamp(at, CRACKS[kind], colors, normal=normal, depth=9, flip=flip)
+
+
 def inside(point, at, rot):
     """O ponto do mundo visto de dentro de push(at, rot)."""
     return rotation(*rot).T @ (np.array(point, float) - np.array(at, float))
@@ -172,6 +200,8 @@ def claws(m, at, toward, across, material, count=4, gap=2.8, reach=8.0, r=1.9, f
 
 
 def figure(scale=1.0):
+    """O modelo de um corpo, no tamanho dele."""
     m = Model()
+    m.body = True
     m.push(scale=scale)
     return m

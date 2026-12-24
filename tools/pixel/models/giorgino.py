@@ -7,8 +7,8 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, Model
-from .common import joint, moment
+from ..sdf import Material
+from .common import figure, joint, moment
 
 
 def _brindle(seed):
@@ -141,9 +141,7 @@ SCALE = 1.08
 
 
 def _figure():
-    m = Model()
-    m.push(scale=SCALE)
-    return m
+    return figure(SCALE)
 
 
 def _goo(m):

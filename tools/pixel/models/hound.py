@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from ..sdf import Material
-from .common import claws, cracked, eyes, figure, fur, joint
+from .common import claws, crack, cracked, eyes, figure, fur, joint
 
 TAU = math.tau
 MOUTH = Material("red", shift=-0.18, contrast=0.3)
@@ -25,6 +25,7 @@ IRON_COLLAR = Material("iron", gloss=0.4, shift=0.0)
 
 STONE = cracked("iron", 0.08, contrast=1.1, drop=0.4)
 ICE = cracked("ice", 0.02, 0.8, drop=-0.24, contrast=1.1)
+ICICLE = Material("ice", gloss=0.9, shift=0.14)
 BLACK = fur("iron", -0.32, 0.04, 0.9)
 TAN = fur("orange", -0.1, 0.03, 0.9)
 FAWN = fur("gold", -0.22, 0.03, 0.72)
@@ -33,16 +34,25 @@ MASK = Material("coat", shift=0.06, contrast=0.8)
 
 
 class Coat:
-    """Os materiais de um cão e a cor do olho."""
+    """Os materiais de um cão e a cor do olho. Uma casca leva a cor das rachaduras, e a
+    de gelo, pingentes."""
 
-    def __init__(self, body, points, chest, muzzle, eye=None, tail=False, folded=True, nose=NOSE):
+    def __init__(self, body, points, chest, muzzle, eye=None, tail=False, folded=True):
         self.body, self.points, self.chest, self.muzzle = body, points, chest, muzzle
-        self.eye, self.tail, self.folded, self.nose = eye or {}, tail, folded, nose
+        self.eye, self.tail, self.folded = eye or {}, tail, folded
+        self.nose, self.cracks, self.icicles = NOSE, None, False
+
+    @classmethod
+    def shell(cls, material, eye, cracks, icicles=False):
+        """O cão inteiro num material só."""
+        coat = cls(material, material, material, material, eye)
+        coat.nose, coat.cracks, coat.icicles = material, cracks, icicles
+        return coat
 
 
 COATS = {
-    "stone": Coat(STONE, STONE, STONE, STONE, {"y": "#ecfaff", "k": "#282736"}, nose=STONE),
-    "ice": Coat(ICE, ICE, ICE, ICE, {"y": "#ffffff", "k": "#1f3a72"}, nose=ICE),
+    "stone": Coat.shell(STONE, {"y": "#ecfaff", "k": "#282736"}, {"k": "#17151f", "w": "#c9d9ea"}),
+    "ice": Coat.shell(ICE, {"y": "#ffffff", "k": "#1f3a72"}, {"k": "#5a93c8", "w": "#ffffff"}, icicles=True),
     "rottweiler": Coat(BLACK, TAN, TAN, TAN),
     "mastiff": Coat(FAWN, CREAM, CREAM, MASK, tail=True),
     "cerberus": Coat(BLACK, TAN, TAN, TAN, {"y": "#f27057"}, tail=True, folded=False),
@@ -85,7 +95,20 @@ def head(m, coat, mood, mouth, ears=0.0):
     else:
         m.limb((0, -13.0, 6.0), (0, -12.0, 18.6), 7.0, 5.4, coat.muzzle, blend=2)
         m.stamp((0, -10.0, 25.0), ["k....k....k", ".kkkkkkkkk.", "..w.....w.."], {"k": "#120d18", "w": "#fffbec"}, depth=10)
+    if coat.cracks:
+        crack(m, "short", (-5.0, 13.4, 3.0), (-0.3, 1, 0.4), coat.cracks)
+        for side in (-1, 1):
+            crack(m, "short", (side * 16.8, -6.0, 3.0), (side, 0, 0.2), coat.cracks, side < 0)
     eyes(m, 7.8, 3.8, 13.4, mood, coat.eye, spread=0.36, depth=10)
+    if coat.icicles:
+        chin = -16.6 - mouth * 1.9
+        _drip(m, [(-4.6, chin, 11.0), (4.6, chin, 11.0), (-2.6, chin - 0.6, 17.6), (3.0, chin - 0.6, 18.6)], (6.0, 7.6, 8.4, 5.4))
+
+
+def _drip(m, places, lengths):
+    """Pingentes de gelo pendurados."""
+    for (x, y, z), length in zip(places, lengths):
+        m.limb((x, y + 2.0, z), (x, y - length, z), 2.0, 0.4, ICICLE)
 
 
 def _foot(m, coat, at, turned=0.0):
@@ -228,6 +251,11 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
             m.limb((swing * 0.5, 13.0, -24.0), (swing, 22.0, -34.0), 3.4, 1.6, coat.body, blend=2)
         else:
             m.limb((0, 11.0, -12.0), (wave * 1.4, 17.0, -18.0), 4.6, 3.6, coat.body, blend=2)
+    if coat.cracks:
+        _body_cracks(m, coat.cracks, rump, waist, chest, pitch)
+    if coat.icicles:
+        belly = [waist + np.array([x, -12.6, z]) for x, z in ((-7.0, -10.0), (6.0, -7.0), (-3.0, -1.0), (8.0, 3.0), (-8.0, 6.0), (2.0, 11.0))]
+        _drip(m, belly, (8.0, 11.0, 13.0, 8.0, 10.0, 7.0))
     # A cabeça do meio por último, na frente das outras.
     spots = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)]
     for lane, yaw in spots:
@@ -239,22 +267,37 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=None, ember=
         if collar:
             # Com três cabeças, mais embaixo, para os focinhos não a cobrirem.
             up = 0.56 if heads == 1 else 0.3
-            _collar(m, collar, base * (1 - up) + throat * up, throat - base, 16.4 if heads == 1 else 14.6)
+            _collar(m, collar, coat, base * (1 - up) + throat * up, throat - base, 16.4 if heads == 1 else 14.6)
         with m.push(tuple(top), (p["nod"] + sway, yaw * 0.9, sway * 1.2), 1.0 if heads == 1 else 0.98):
             head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6)
     m.pop()
     return m
 
 
-def _collar(m, kind, at, way, radius):
-    """Coleira em volta do pescoço, perpendicular a ele."""
+def _body_cracks(m, colors, rump, waist, chest, pitch):
+    """As rachaduras do corpo, que dizem qual ferramenta quebra a casca."""
+    with m.push(tuple(rump), (pitch, 0, 0)):
+        crack(m, "wide", (2.0, 15.4, 0.0), (0, 1, 0), colors)
+        for side in (-1, 1):
+            crack(m, "tall", (side * 25.0, 1.0, 2.0), (side, 0.1, 0), colors, side < 0)
+    for side in (-1, 1):
+        crack(m, "wide", tuple(waist + np.array([side * 14.6, 4.0, 4.0])), (side, 0.3, 0), colors, side > 0)
+    with m.push(tuple(chest), (pitch, 0, 0)):
+        crack(m, "tall", (-5.0, -4.0, 20.6), (-0.2, 0.1, 1), colors)
+        for side in (-1, 1):
+            crack(m, "tall", (side * 24.6, 6.0, 4.0), (side, 0.2, 0.1), colors, side > 0)
+
+
+def _collar(m, kind, coat, at, way, radius):
+    """Coleira em volta do pescoço, perpendicular a ele. A da casca é do material dela."""
     way = way / np.linalg.norm(way)
     tilt = math.degrees(math.atan2(math.hypot(way[0], way[2]), way[1]))
     yaw = math.degrees(math.atan2(way[0], way[2]))
+    band, tag = {"red": (COLLAR, GOLD), "carved": (coat.body, coat.body), "spiked": (IRON_COLLAR, None)}[kind]
     with m.push(tuple(at), (0, yaw, 0)), m.push(rot=(tilt, 0, 0)):
-        m.cylinder((0, 0, 0), radius + 1.0, 3.4, COLLAR if kind == "red" else IRON_COLLAR, round=1.2)
-        if kind == "red":
-            m.ball((0, -2.0, radius + 2.6), 3.6, GOLD)
+        m.cylinder((0, 0, 0), radius + 1.0, 3.4, band, round=1.2)
+        if tag:
+            m.ball((0, -2.0, radius + 2.6), 3.6, tag)
             return
         for i in range(10):
             a = i / 10 * TAU

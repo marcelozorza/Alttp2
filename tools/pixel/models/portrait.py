@@ -8,7 +8,8 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, Model
+from ..sdf import Material
+from .common import figure
 from .giorgino import TAG, TONGUE
 
 SCALE = 6.6
@@ -131,8 +132,7 @@ def _stuck(model, rest):
 
 
 def _bust(look, ear, breath, lift, sway, pant, crown):
-    m = Model()
-    m.push(scale=SCALE)
+    m = figure(SCALE)
     # Peito e ombros, que somem atrás da grama.
     m.ball((0, -30.0, -2), (13.5 + breath * 0.3, 14.0, 9.5), FUR)
     m.ball((-8.2, -26.0, -1), (6.2, 8.6, 6.4), FUR, blend=4)

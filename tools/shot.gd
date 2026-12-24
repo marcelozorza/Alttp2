@@ -16,9 +16,9 @@ extends Node
 ## conta como vistas as oito primeiras salas da dungeon, para a tela de mapa,
 ## botoes=FAN,FIRE põe itens nos botões Y, X e A, aperta=item_y,item_x segura
 ## esses botões depois de antes= quadros e, com solta=, só por esse tanto, e
-## toca=pause,ui_down aperta e solta um de cada vez antes da foto. golpe=BLAST
-## acerta com esse tipo de golpe (combat/hit.gd) tudo o que está a até
-## alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da
+## toca=pause,ui_down aperta e solta um de cada vez antes da foto.
+## golpe=BLAST,FIRE acerta em ordem com esses tipos de golpe (combat/hit.gd) tudo
+## o que está a até alcance= casas do Giorgino. vida=0.4 deixa os chefes com essa fração da
 ## vida, para ver a fúria deles, e vida=0 vence chefes e inimigos, os dois
 ## também depois de antes=. so=armadillo manda para longe os inimigos que não
 ## são dessa cena, e perto=-1.5,0 põe o Giorgino a essa distância, em casas,
@@ -30,6 +30,8 @@ extends Node
 const FAR_AWAY := Vector2(-9000.0, -9000.0)
 ## Ticks até uma tela de fim terminar de chegar.
 const SCREEN_WAIT := 240
+## Ticks para um golpe passar antes do seguinte.
+const BETWEEN_STRIKES := 24
 
 var _args := {}
 
@@ -110,8 +112,9 @@ func _run() -> void:
 			event.pressed = pressed
 			Input.parse_input_event(event)
 			await _frames(6)
-	if player and _args.has("golpe"):
-		_strike(stage.scene(), player, Hit.Kind[_args["golpe"]])
+	for kind: String in (_args.get("golpe", "") as String).split(",", false):
+		_strike(stage.scene(), player, Hit.Kind[kind])
+		await _frames(BETWEEN_STRIKES)
 	if _args.has("tela"):
 		_open_screen(stage.scene(), _args["tela"])
 	var count := int(_args.get("tira", "1"))

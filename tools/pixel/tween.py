@@ -25,7 +25,7 @@ def between(a, b, share):
     late = share >= 0.5
     source, other = (b, a) if late else (a, b)
     out = Model()
-    out.materials, out.hole, out.homes = source.materials, b.hole, source.homes
+    out.materials, out.hole, out.body, out.homes = source.materials, b.hole, b.body, source.homes
     _Passage(source, other, 1.0 - share if late else share, out).run()
     for (at, normal, *rest), home in zip(source.stamps, source.stamp_homes):
         node = out.nodes[home]
