@@ -7,7 +7,7 @@ extends Node2D
 ## O buraco não tem colisão para o personagem nem para os inimigos comuns. O
 ## Giorgino cai quando o centro dos pés fica sobre um buraco e ele não está
 ## flutuando (Player.is_floating: pulo, orelhas de voo ou puxão da guia).
-## Caindo, encolhe, perde vida e volta à última casa firme em que pisou (ver
+## Caindo, encolhe, perde vida e volta à última casa de chão em que pisou (ver
 ## Player.fall_into_hole). Uma bomba que cai some, e um inimigo comum que cai
 ## morre sem deixar ossinho. Quem voa (Enemy.hover) passa por cima.
 ##
@@ -35,8 +35,10 @@ var cells := {}
 ## Só as casas de abismo.
 var abyss_cells := {}
 
+var _map: ChapterMap
 var _rooms: ChapterRooms
-## Centro da última casa firme em que o personagem pisou.
+## Centro da última casa de chão em que o personagem pisou. A de uma porta aberta não
+## conta: ela pode fechar durante a queda, e ele voltaria para dentro das barras.
 var _last_firm := Vector2.INF
 
 
@@ -52,6 +54,7 @@ static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
 	if field.cells.is_empty():
 		field.free()
 		return null
+	field._map = map
 	field._rooms = rooms
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE
@@ -90,7 +93,7 @@ func _check_player() -> void:
 		return
 	var cell := ChapterMap.cell_of(player.global_position)
 	if not cells.has(cell):
-		if not player.is_airborne():
+		if not player.is_airborne() and not ChapterMap.is_slot(_map.tile(cell)):
 			_last_firm = ChapterMap.center_of(cell)
 		return
 	if player.is_floating() and not abyss_cells.has(cell):

@@ -24,7 +24,8 @@ class_name KennelData
 ##   atrás da grade que o bloco pesado abre;
 ## - arena dos lobos (4,1): duas levas, e o osso atordoa;
 ## - torre (3,0), atrás da segunda porta trancada: o cristal atrás da barreira
-##   laranja abre a barreira azul do baú da chave grande;
+##   laranja abre a barreira azul do baú da chave grande, e outro ao lado do baú
+##   é a saída de quem for trancado lá dentro;
 ## - o cão de guarda (2,0): só o osso na cara, durante a investida, o derruba;
 ## - canil dos fundos (0,1): a chave F fica num cercado de grade verde, e a
 ##   placa, numa ilha no meio de um poço, que só o osso liga de longe;
@@ -49,7 +50,7 @@ class_name KennelData
 # gdlint: disable=max-line-length
 const MAP := [
 	"                                        ########################################",
-	"                                        #..................##..#!#.......#..I..#",
+	"                                        #..................##..#!#.......#..I.!#",
 	"                                        #..................##..#,#.......#.....#",
 	"                                        #..................##..#n#.......##ll###",
 	"                                        #.........Ç........##..#,#.............#",

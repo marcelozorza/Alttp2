@@ -21,6 +21,9 @@ alturas fecham. O chão tem três níveis, "." o comum, ":" o alto e "^" o mais
 alto. Casas vizinhas sem uma face de degrau entre elas precisam estar no
 mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois.
 
+Na sala do cristal, com a barreira azul fechada ou com a laranja, cada pedaço
+de chão precisa de uma saída ou de um cristal ao lado (2026-12-24).
+
 O buraco (",", 2026-12-04) fica num nível de chão: ele entra na conta das
 alturas como o chão, então só liga regiões do mesmo nível. As casas de
 buraco formam regiões próprias, que se atravessam com as orelhas de voo
@@ -105,7 +108,9 @@ MECH_TYPES += ["EYE_DOOR"]
 MECH_TYPES += ["PINWHEEL_DOOR"]
 # Portas de mecanismo que a sala resolve sozinha, sem ferramenta: a porta da
 # arena e as barreiras do cristal. O chão de gelo entra como chão comum.
-FREE_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT"]
+BARRIERS = ["BARRIER", "BARRIER_ALT"]
+FREE_TYPES = ["SHUTTER"] + BARRIERS
+CRYSTAL = "!"
 # Objeto que a sala de cada porta de mecanismo precisa ter.
 ROOM_NEEDS = {
     "BARRIER": "!",
@@ -128,6 +133,9 @@ LEASH_REACH = 7
 BONE_REACH = 6
 # Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 BONE_STOPS = "!◎⇒⇐⇑⇓✱"
+# Tudo que fica de pé no chão e não deixa passar: a tocha apara o fogo, mas o
+# osso passa por cima dela.
+STANDING = BONE_STOPS + "/"
 # Casas de abismo e buraco que o voo planado atravessa, no máximo.
 GLIDE_GAP = 11
 # Buraco no vento de um ventilador (2026-12-04, dungeon 7): as orelhas de voo
@@ -764,6 +772,41 @@ class Map:
                 stack.append(opened | {door})
         return True
 
+    def sealed_corners(self, room, closed):
+        """Uma casa de cada pedaço de chão da sala sem saída nem cristal ao
+        lado, com as barreiras do tipo closed fechadas."""
+        seen, corners = set(), []
+        floor = [c for c in self.node_of if not self.slot_of(c) and self.room_of_cell(c) == room]
+        for start in sorted(floor):
+            if start in seen or not self.is_clear(start, closed):
+                continue
+            seen.add(start)
+            stack, free = [start], False
+            while stack:
+                x, y = stack.pop()
+                for dx, dy in STEPS:
+                    cell = (x + dx, y + dy)
+                    free = free or self.tile(cell) == CRYSTAL
+                    if cell in seen or not self.is_clear(cell, closed):
+                        continue
+                    if self.room_of_cell(cell) != room:
+                        free = True
+                        continue
+                    seen.add(cell)
+                    stack.append(cell)
+            if not free:
+                corners.append(start)
+        return corners
+
+    def is_clear(self, cell, closed):
+        """Chão em que se anda sem ferramenta, com as barreiras do tipo closed
+        fechadas."""
+        if not self.is_space(cell) or self.tile(cell) in STANDING:
+            return False
+        slot = self.slot_of(cell)
+        kind = self.blocks.get(slot)
+        return not slot or kind in FREE_TYPES and kind != closed
+
 
 def room_of(screen, rooms):
     """Sala maior que contém a tela, como (x, y, w, h), ou a própria tela."""
@@ -976,6 +1019,18 @@ def check_switches(m, errors):
             errors.append("bloco pesado em %s sem interruptor que ele alcance" % (block,))
 
 
+def check_crystals(m, errors):
+    """Sala do cristal: com a barreira azul fechada ou com a laranja, cada
+    pedaço de chão da sala tem uma saída ou um cristal ao lado. O cristal pode
+    trocar com o jogador em qualquer canto dela, por uma bomba deixada para
+    trás ou por um golpe de inimigo, e um canto sem nenhum dos dois o prende."""
+    slots = [slot for slot, kind in m.blocks.items() if kind in BARRIERS]
+    rooms = {m.room_of_cell(cell) for slot in slots for cell in m.cells_of(slot)}
+    for room, closed in itertools.product(sorted(rooms), BARRIERS):
+        for cell in m.sealed_corners(room, closed):
+            errors.append("%s fechada prende o jogador perto de %s" % (closed, cell))
+
+
 def check_heights(m, errors):
     """As alturas fecham: casas vizinhas sem face de degrau entre elas estão
     no mesmo nível, e cada face separa dois níveis com a diferença certa."""
@@ -1091,6 +1146,7 @@ def main(path):
     errors = []
     present = check_geometry(m, blocks, items, goal, rooms, errors)
     check_heights(m, errors)
+    check_crystals(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     big = sum(r[2] * r[3] for r in rooms)
     print("telas: %d, salas: %d, maiores: %s" % (len(present), len(present) - big + len(rooms), rooms))

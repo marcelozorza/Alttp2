@@ -37,6 +37,7 @@ func _run() -> void:
 	await _check_high_ground()
 	await _check_enemy_and_bomb()
 	await _check_plate_and_ice()
+	await _check_gate_edge()
 	_check_boss()
 	await _finish_checks("ORELHAS")
 
@@ -265,6 +266,23 @@ func _check_plate_and_ice() -> void:
 	await _go(Vector2i(42, 3))
 	await _walk_to(_center(Vector2i(46, 3)))
 	_expect("placa: andando, liga", plate != null and plate.active)
+
+
+## Passa a porta verde, cai no buraco que vem logo depois, e ela fecha durante a queda.
+func _check_gate_edge() -> void:
+	var plate := _in_chapter(TimedPlate)[0] as TimedPlate
+	var gate := _in_chapter(MechDoor)[0] as MechDoor
+	await _frames(GameMath.ticks(plate.hold_time))
+	plate.press()
+	var closing := Clock.tick + GameMath.ticks(plate.hold_time)
+	await _go(Vector2i(59, 6))
+	await _go(Vector2i(58, 6), Vector2.LEFT)
+	_expect("porta na beira: aberta, ele está na passagem", gate.open and _here().x == 58)
+	await _frames(closing - Clock.tick - Player.FALL_TICKS / 2)
+	_player.global_position = _center(Vector2i(57, 6))
+	await _frames(2)
+	_expect("porta na beira: volta ao chão antes dela", await _fell_back_to(Vector2i(59, 6)))
+	_expect("porta na beira: ela fechou", not gate.open)
 
 
 func _check_boss() -> void:
