@@ -471,18 +471,25 @@ Os inimigos comuns seguem o mesmo padrão: percebe o personagem, se aproxima, pr
   - Galeria leste (3,4): o gelo comum da chave B virou a porta amarela de três tochas, e o meio da sala virou um lago de chão de gelo. Duas tochas ficam a oeste do lago, acesas da mesma casa (para cima e para baixo), e uma a leste. Entre uma margem e a outra, a travessia escorrega: demora a pegar velocidade e a parar.
 - **Grade do coração** (2026-11-06). Na galeria leste alta, um coração num armário de uma casa fechou com uma grade, com o interruptor e o bloco pesado na mesma sala, e a morsa saiu do caminho do bloco. Duas plantas de espinhos guardam o estrado dos atiradores do salão, um morcego voa na galeria oeste e um tatu de pedra anda na sala ao sul do salão.
 
-## Capítulo 3, a pedreira, o antigo capítulo 4
+## Capítulo 3, as ruínas, o antigo capítulo 4
 
-- **Mapa.** 22 telas numa grade de 6 por 5, em 17 salas: a arena (2 telas), a pedreira (4 telas) e o pátio (2 telas) são salas maiores que a tela, e a câmera acompanha o personagem dentro delas. 13 baús: a mola forte, a chave grande, 6 chaves pequenas para 5 portas trancadas e 5 corações. O personagem chega com a bomba, a chama, a mola e a chama forte.
-- **Três níveis.** A entrada e o sul são chão comum. Estrados de chão alto, com degrau comum, aparecem desde a entrada. O norte inteiro, a pedreira, a arena e o corredor do chefe, é um platô dois níveis acima, e só se chega a ele pelos degraus duplos.
-- **Ordem linear.** Na entrada, um coração à vista num nicho de chão mais alto, atrás de um degrau duplo que o pulo comum não vence: é o bloqueio novo mostrado antes do item. A oeste, a galeria com uma chave e, atrás de uma parede rachada, um nicho escondido. A leste, a galeria com uma chave atrás de gelo e um estrado. As duas galerias levam, por portas trancadas, ao poço e ao depósito, cada um com mais uma chave. A oficina tem um estrado com um coração. O pátio, de duas telas, tem um estrado no meio com atiradores e, a leste, um nicho de chão mais alto com uma chave atrás de outro degrau duplo. A forja, a oeste, guarda a mola forte num platô, atrás de uma porta trancada e do terceiro degrau duplo. Com ela, os dois nichos abrem, e os degraus duplos da pedreira levam ao platô: a pedreira tem atiradores em dois estrados, o cofre com a chave grande fica a leste, atrás de uma porta trancada, e o mirante a oeste tem mais um coração. A porta do chefe fica num corredor ao norte, e a arena de duas telas é do colosso.
-- **Regras das referências aplicadas.** Item visto como bloqueio desde a entrada, uso logo ao lado do baú e vários depois, chave grande atrás do item, chaves a mais sem risco de ficar preso, salas maiores para o chefe correr, prêmios à vista nos nichos de chão mais alto e tema único de pedra.
-- **Mecanismo.** Um só, o degrau duplo, repetido: sozinho na entrada, com atiradores no pátio, antes do item na forja, em dois na pedreira, e a onda alta do chefe, que só a mola forte pula.
-- **Mecanismos de sala** (2026-12-05). Três usos:
-  - Galeria leste (3,4): o gelo comum da chave B virou a grade verde de tempo, e a placa fica no canto do estrado alto da sala. Pisar, descer o degrau e correr até a grade em 4 s. Uma placa dentro do nicho abre a grade para sair.
-  - Nicho norte (1,0), o da espada forte, virou arena: as portas vermelhas fecham quando o personagem passa da entrada, e depois dos inimigos da sala vêm duas levas (`WAVES`) antes de elas abrirem. Para a porta vermelha caber, o gelo comum que fechava o nicho saiu (o capítulo não tinha letra de bloqueio livre).
-  - Pátio: um dos tatus virou rastro, que corta o pátio com fogo no chão.
-- **Grade da ala oeste** (2026-11-06). Na sala a noroeste da entrada, o gelo do nicho oeste, que leva à sala de uma chave, virou grade, com o interruptor e o bloco pesado na mesma sala, o bloco quatro casas a leste do interruptor. Dois tatus de pedra andam nas salas ao sul, duas plantas de espinhos guardam um estrado e o corredor do depósito, e um morcego voa na sala do canto leste.
+Refeito do zero em 2026-12-24 ("A pirâmide em degraus"), a pedido de Marcelo de redesenhar todas as dungeons. Dados em `world/chapter_three/chapter_three_data.gd`.
+
+- **Mapa.** 10 salas de tamanho livre em volta da praça da pirâmide. 13 baús: a mola forte, a espada forte, a chave grande, 6 chaves pequenas para 5 portas trancadas e 4 corações. O Giorgino chega com a bomba, a chama forte e a mola.
+- **A pirâmide.** Ela avança para dentro da praça em três alturas. Uma escadaria larga sobe do chão ao patamar, e do patamar já se vê o templo com a porta do chefe. As escadas do templo ficam nas pontas, então a subida vai em zigue-zague, com atiradores em cima, uma planta no pé da escada do oeste e um buraco antes da escada do leste. Os terraços dos lados têm a altura do templo e só o degrau duplo leva a eles.
+- **Uma ideia por sala.**
+  - Entrada: um coração à vista no alto de um degrau duplo, o bloqueio mostrado antes do item.
+  - Praça: a oeste, fundações em L e o estrado da primeira chave. No meio, a avenida de colunas quebradas com um tatu. A leste, o chão que desabou em volta da porta trancada.
+  - Oficina: o bloco pesado tapa a passagem. Empurrar abre o caminho e, no fim do trilho, a grade da chave.
+  - Pedreira: a placa no alto do estrado e a corrida até a grade verde, com um buraco no meio do caminho.
+  - Forja: a mola forte dentro da fornalha, e os degraus duplos logo acima dela.
+  - Atiradores: um anel quebrado em volta de um fosso, com uma chave no fundo, de onde só a mola forte tira.
+  - Cofre: a prova final. A chave grande aparece do outro lado de um vão. A volta desce ao pátio, sobe ao estrado da placa, abre a parede rachada e corre até a grade verde.
+  - Arena, opcional: buracos nos quatro cantos, duas levas (`WAVES`) e a espada forte.
+  - Nave: a passarela quebrada sobre o poço, com um tatu de frente e atiradores em ilhas. A pedra que só cede à bomba prepara o colosso.
+- **Ordem.** A primeira chave abre a oficina ou a pedreira. A porta de cima da oficina leva à mola forte. Dali as duas saídas altas, a da forja e a dos atiradores, dão nos terraços da praça, e a descida deles volta ao centro. Toda ordem de abrir as portas vence, também com a mola forte desde a entrada.
+- **Segredos.** Um coração no beco entre o terraço do oeste e o templo, e outro atrás da parede rachada da oficina.
+- **Regras das referências aplicadas.** Item visto como bloqueio desde a entrada, uso logo ao lado do baú e vários depois, chave grande atrás do item, uma chave a mais que as portas e tema único de pedra.
 
 ## Dungeon 4, o canil abandonado
 

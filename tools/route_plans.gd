@@ -138,14 +138,14 @@ const CHAPTER_THREE := [
 	["chest", "A"],
 	["chest", "K"],
 	# Pedreira: a placa no estrado, e a descida até a grade verde.
-	["go", Vector2i(78, 38)],
+	["go", Vector2i(78, 46)],
+	["go", Vector2i(94, 54)],
 	["chest", "B"],
-	["go", Vector2i(88, 39)],
-	["go", Vector2i(87, 39)],
-	["go", Vector2i(86, 42)],
+	["go", Vector2i(94, 54)],
+	["go", Vector2i(92, 51)],
 	["chest", "F"],
 	# Oficina: o bloco desce até o interruptor.
-	["push", Vector2i(5, 38), DOWN, 400],
+	["push", Vector2i(8, 50), DOWN, 400],
 	["chest", "H"],
 	["chest", "L"],
 	["chest", "G"],
@@ -153,10 +153,13 @@ const CHAPTER_THREE := [
 	["chest", "C"],
 	["chest", "D"],
 	["chest", "J"],
+	# Cofre: abre a parede rachada, liga a placa e corre até a chave grande.
+	["go", Vector2i(111, 39)],
+	["go", Vector2i(119, 36)],
 	["chest", "I"],
 	# Arena: as levas guardam a espada forte.
 	["chest", "M"],
-	["expect", Vector2i(8, 4), ChapterMap.Block.SHUTTER],
+	["expect", Vector2i(2, 12), ChapterMap.Block.SHUTTER],
 	["boss"],
 ]
 
