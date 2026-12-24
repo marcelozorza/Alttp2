@@ -28,10 +28,10 @@ extends RefCounted
 ## bloco para fora.
 ##
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
-## barreiras do cristal) passam sem ferramenta, e a porta das tochas passa com
-## a chama, como no conferidor. A porta do olho e a do cata-vento abrem de vez quando
-## todos os olhos ou cata-ventos da sala já puderam ser ligados, cada um da linha de onde
-## o osso ou o sopro o alcança (2026-12-24).
+## barreiras do cristal) passam sem ferramenta, como no conferidor. A porta do olho e a do
+## cata-vento abrem de vez quando todos os olhos ou cata-ventos da sala já puderam ser
+## ligados, cada um da linha de onde o osso ou o sopro o alcança (2026-12-24). A porta das
+## tochas, quando a chama já alcança uma delas: o que as outras pedem está em SLOT_TOOLS.
 ##
 ## Com o osso bumerangue, a placa da grade verde também é alcançada de longe
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
@@ -82,11 +82,13 @@ const FLAME_REACH := 7
 ## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
 const CRYSTAL := "!"
-## Portas que abrem de vez com todos os objetos da sala ligados: o caractere do objeto, a
-## ferramenta que o liga e o alcance dela, em casas.
+## Portas que abrem de vez com os objetos da sala ligados: o caractere do objeto, as
+## ferramentas que servem para ligá-lo e o alcance delas, em casas.
 const TRIGGERS := {
-	ChapterMap.Block.EYE_DOOR: ["◎", Item.Id.BOOMERANG, 6],
-	ChapterMap.Block.PINWHEEL_DOOR: ["✱", Item.Id.FAN, 4],
+	ChapterMap.Block.EYE_DOOR: ["◎", [Item.Id.BOOMERANG], BONE_REACH],
+	ChapterMap.Block.PINWHEEL_DOOR: ["✱", [Item.Id.FAN], 4],
+	ChapterMap.Block.TORCH_DOOR:
+	[MapLegend.TORCH, [Item.Id.FIRE, Item.Id.STRONG_FIRE], FLAME_REACH],
 }
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
@@ -141,7 +143,8 @@ var _node_cell: Array[Vector2i] = []
 var _plate_sources := {}
 ## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
 var _plate_throws := {}
-## Regiões de onde se liga cada olho ou cata-vento da sala, pela região da porta.
+## Regiões de onde se liga cada olho ou cata-vento da sala, pela região da porta. As tochas
+## contam como uma só.
 var _trigger_sources := {}
 ## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
 var _slot_need := {}
@@ -339,8 +342,11 @@ func _plate_reached(gate: int, visit: Visit) -> bool:
 	return bone and _touches(visit.reached, _plate_throws.get(door, []))
 
 
-## Se cada olho ou cata-vento da sala da porta já pôde ser ligado.
+## Se o que abre a porta já pôde ser ligado.
 func _triggers_reached(door: int, visit: Visit) -> bool:
+	var tools := Item.bits(TRIGGERS[map.block_type(_node_slot[door])][1])
+	if (visit.tools & tools) == 0:
+		return false
 	return _trigger_sources[door % _count].all(
 		func(sources: Array) -> bool: return _touches(visit.reached, sources)
 	)
@@ -387,14 +393,11 @@ func _can_enter(node: int, visit: Visit) -> bool:
 			passes = visit.opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
 			passes = Item.has(tools, Item.Id.BOSS_KEY)
-		ChapterMap.Block.EYE_DOOR, ChapterMap.Block.PINWHEEL_DOOR:
-			passes = Item.has(tools, TRIGGERS[kind][1]) and _triggers_reached(node, visit)
+		ChapterMap.Block.EYE_DOOR, ChapterMap.Block.PINWHEEL_DOOR, ChapterMap.Block.TORCH_DOOR:
+			passes = _triggers_reached(node, visit)
 		ChapterMap.Block.FIRE_WALL:
 			passes = Item.has(tools, Item.Id.FAN)
-		# A porta das tochas abre com a chama, e a grade verde de tempo com a
-		# placa da sala pisada.
-		ChapterMap.Block.TORCH_DOOR:
-			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
+		# A grade verde de tempo abre com a placa da sala pisada.
 		ChapterMap.Block.TIMED_GATE:
 			passes = _plate_reached(node, visit)
 	return passes
@@ -742,7 +745,8 @@ func _find_plate_sources() -> void:
 		_plate_throws[node] = throws
 
 
-## Regiões de onde se liga cada olho ou cata-vento da sala de cada porta deles.
+## Regiões de onde se liga cada olho ou cata-vento da sala de cada porta deles, e de onde se
+## acende alguma tocha.
 func _find_trigger_sources() -> void:
 	for node: int in _node_slot.size():
 		var kind := map.block_type(_node_slot[node])
@@ -753,6 +757,11 @@ func _find_trigger_sources() -> void:
 		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
 			if _rooms.of_cell(cell) == room:
 				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+		if kind == ChapterMap.Block.TORCH_DOOR:
+			var any := []
+			for sources: Array in all:
+				any.append_array(sources)
+			all = [any]
 		_trigger_sources[node] = all
 
 

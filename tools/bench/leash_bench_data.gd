@@ -47,3 +47,8 @@ const STARTING_TOOLS := [Item.Id.LEASH]
 ## lado da grade verde.
 const GOAL := "?"
 const GOAL_TOOLS := []
+
+## Placas de mensagem, pela casa.
+const MESSAGES := {
+	Vector2i(56, 5): "O outro lado da grade verde.",
+}
