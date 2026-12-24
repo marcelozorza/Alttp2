@@ -13,11 +13,19 @@ extends Boss
 ## refaz na hora. Sem chegar ao limite, ela volta depois de shell_regrow_time,
 ## como a casca do chefe comum. Sem a armadura, só a espada fere.
 ##
+## Refeita, a armadura sai em brasa por ember_time, e em brasa nem o foguete a
+## parte (2026-12-24). No limite de dano, ele responde na hora com a pancada.
+## Sem isso, a bazuca recarregava a tempo de o derrubar de novo antes de todo
+## ataque, e ele caía em 15 s sem dar um golpe.
+##
 ## Os ataques são os do chefe comum (enemies/boss.gd), avisados em amarelo: a
-## pancada do martelo, que solta a onda de choque, e a investida. Com metade
-## da vida, ele se enfurece: a onda passa a ser a alta, que só a mola forte
-## pula, e, de armadura, lâminas caem do alto sobre o Giorgino, com a sombra
-## no chão de aviso.
+## pancada do martelo, que solta a onda de choque, e a investida. A sala do
+## trono tem duas telas de altura: a onda corre até o canto mais longe, a
+## investida passa um pouco de onde o Giorgino estava, e ele só ataca à vista
+## dele. Andando, ele dá a volta nas colunas. Com metade da vida, ele se
+## enfurece: a onda passa a ser a alta, que só a mola forte pula, e, de
+## armadura, lâminas caem do alto sobre o Giorgino, com a sombra no chão de
+## aviso.
 
 const BLADE := preload("res://art/falling_blade.res")
 ## Ticks da lâmina caindo, com a sombra crescendo.
@@ -26,12 +34,33 @@ const BLADE_RADIUS := 16.0
 ## Brilho avermelhado que vai e volta depois que ele se enfurece.
 const RAGE_FLASH := Color(1.0, 0.16, 0.1, 0.4)
 const RAGE_BEAT := 0.12
+## Laranja da armadura em brasa, que esfria até o fim de ember_time.
+const EMBER_FLASH := Color(1.0, 0.36, 0.04, 0.72)
+const EMBER_COLD := 0.5
+## Quanto do alto da tela não mostra o aviso dele: a barra do HUD e meio corpo.
+const HIDDEN_TOP := CameraFollow.HUD_HEIGHT + 40.0
+## Quanto a investida passa de onde o Giorgino estava, em pixels.
+const CHARGE_PAST := 64.0
+## Fração da velocidade da investida abaixo da qual ela acabou numa parede.
+const CHARGE_STOPPED := 0.5
+## Ticks de caminhada que ainda faltam, para o desenho, enquanto ele está fora da tela.
+const MORE_STEPS := 60
+## Distância em que ele procura uma coluna à frente, em pixels.
+const PILLAR_AHEAD := 20.0
+## Perto assim do Giorgino, ele não dá volta em nada.
+const PILLAR_NEAR := 72.0
+## O que ele experimenta quando há uma coluna no caminho, em voltas de 45 graus.
+const PILLAR_TURNS: Array[int] = [1, 2, 3]
 
 @export_group("Rei de Ferro")
 ## Segundos de joelhos depois que a armadura parte, sem atacar.
 @export_range(0.5, 10.0, 0.5) var stagger_time := 3.5
 ## Dano máximo por vez sem a armadura.
 @export_range(1, 60, 1) var exposed_damage_cap := 6
+## Segundos em brasa depois que a armadura se refaz, em que nada a parte.
+@export_range(0.0, 10.0, 0.5) var ember_time := 4.0
+## Duração máxima da investida, em segundos. A mínima é charge_time.
+@export_range(0.05, 3.0, 0.05) var charge_time_max := 1.2
 ## Segundos entre uma lâmina e outra, enfurecido e de armadura.
 @export_range(0.3, 5.0, 0.1) var blade_interval := 1.6
 ## Dano de cada lâmina.
@@ -40,6 +69,10 @@ const RAGE_BEAT := 0.12
 var _exposed_damage := 0
 var _stagger_until_tick := -1
 var _last_blade_tick := 0
+var _ember_until_tick := -1
+var _charge_ticks := 0
+## Lado por que ele dá a volta na coluna: 1, -1, ou 0 sem coluna no caminho.
+var _detour := 0
 
 
 func reset() -> void:
@@ -49,6 +82,8 @@ func reset() -> void:
 	FallingHazard.clear(get_tree())
 	_exposed_damage = 0
 	_stagger_until_tick = -1
+	_ember_until_tick = -1
+	_detour = 0
 	tall_waves = false
 
 
@@ -62,17 +97,22 @@ func is_staggered() -> bool:
 	return not _shell and Clock.tick < _stagger_until_tick
 
 
+## Verdadeiro com a armadura recém-refeita, ainda em brasa.
+func is_ember() -> bool:
+	return _shell and Clock.tick < _ember_until_tick
+
+
 ## Verdadeiro com metade da vida ou menos.
 func is_enraged() -> bool:
 	return health * 2 <= max_health
 
 
-## De armadura, só o foguete da bazuca tem efeito, e ele parte a armadura.
+## De armadura, só o foguete da bazuca tem efeito, e ele parte a armadura fria.
 ## Sem ela, só a espada fere, até o limite de dano da vez.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD or _defeated:
 		return
-	if _shell and kind == Hit.Kind.HEAVY_BLAST:
+	if _shell and kind == Hit.Kind.HEAVY_BLAST and not is_ember():
 		_break_armor()
 		return
 	if _shell or kind != Hit.Kind.SWORD:
@@ -97,7 +137,12 @@ func _physics_process(delta: float) -> void:
 		_keep_in_arena()
 		_update_visuals()
 		return
+	var bare := not _shell
 	super(delta)
+	if bare and _shell and not is_ember():
+		_kindle()
+	if _state == State.CHARGE and _charge_is_over():
+		_enter(State.CHARGE_RECOVER)
 	if _shell and is_enraged() and _state != State.DORMANT:
 		if Clock.tick - _last_blade_tick >= GameMath.ticks(blade_interval):
 			_last_blade_tick = Clock.tick
@@ -112,13 +157,94 @@ func _break_armor() -> void:
 	_enter(State.CHARGE_RECOVER)
 
 
-## A armadura se refaz antes da hora, e ele volta a andar.
+## A armadura se refaz antes da hora, e ele responde com a pancada. A investida
+## vem depois.
 func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
-	_last_blade_tick = Clock.tick
+	_kindle()
 	Sfx.play(&"shell_regrow")
-	_enter(State.APPROACH)
+	_next_is_slam = false
+	_enter(State.SLAM_WINDUP)
+
+
+## A armadura refeita sai em brasa, e a conta das lâminas recomeça.
+func _kindle() -> void:
+	_ember_until_tick = Clock.tick + GameMath.ticks(ember_time)
+	_last_blade_tick = Clock.tick
+
+
+func _is_in_view() -> bool:
+	var camera := get_viewport().get_camera_2d()
+	if not camera:
+		return true
+	var view := Rect2(camera.global_position - Stage.SCREEN / 2.0, Stage.SCREEN)
+	return view.grow_side(SIDE_TOP, -HIDDEN_TOP).has_point(global_position)
+
+
+## O aviso só começa com ele à vista do Giorgino: fora da tela, ele segue andando.
+func _state_ticks() -> int:
+	if _state == State.CHARGE:
+		return _charge_ticks
+	if _state == State.APPROACH and not _is_in_view():
+		return Clock.tick - _state_tick + MORE_STEPS
+	return super()
+
+
+## A onda corre até o canto mais longe da sala.
+func _slam() -> void:
+	Sfx.play(&"boss_slam")
+	var wave := Shockwave.new()
+	var corner := (global_position - arena.position).max(arena.end - global_position)
+	if arena.has_area():
+		wave.max_radius = corner.length()
+	FloorEffects.of(self).add_child(wave)
+	wave.start(global_position, tall_waves)
+	Scars.crack(self, global_position)
+
+
+## A investida dura o bastante para passar um pouco de onde o Giorgino estava.
+func _charge() -> void:
+	var seconds := (_to_player().length() + CHARGE_PAST) / (charge_speed * SPEED_SCALE)
+	_charge_ticks = GameMath.ticks(clampf(seconds, charge_time, charge_time_max))
+	super()
+
+
+## Parado por uma coluna ou parede, ele não segue investindo de costas.
+func _charge_is_over() -> bool:
+	var pace := velocity.dot(_charge_direction)
+	return pace < charge_speed * SPEED_SCALE * CHARGE_STOPPED
+
+
+## Andando, ele desvia do que há de sólido no caminho.
+func move_with_impacts() -> void:
+	if _state == State.APPROACH:
+		velocity = _around_pillars(velocity)
+	super()
+
+
+## A direção mais perto da pedida que está livre, sempre pelo mesmo lado até o
+## caminho abrir.
+func _around_pillars(way: Vector2) -> Vector2:
+	if _to_player().length() < PILLAR_NEAR or not _is_blocked(way):
+		_detour = 0
+		return way
+	if _detour == 0:
+		_detour = 1 if way.cross(_to_player()) >= 0.0 else -1
+	for side: int in [_detour, -_detour]:
+		for turns: int in PILLAR_TURNS:
+			var other := way.rotated(side * turns * PI / 4.0)
+			if not _is_blocked(other):
+				_detour = side
+				return other
+	return way
+
+
+func _is_blocked(way: Vector2) -> bool:
+	var touch := KinematicCollision2D.new()
+	if not test_move(global_transform, way.normalized() * PILLAR_AHEAD, touch):
+		return false
+	return not touch.get_collider() is Player
 
 
 ## Uma lâmina cai do alto onde o Giorgino está agora.
@@ -143,7 +269,8 @@ func _update_visuals() -> void:
 	_show(&"kneel", _look, Clock.tick - _shell_break_tick, left, Hit.TIRED_FLASH)
 
 
-## Enfurecido, um brilho vermelho vai e volta sobre a armadura.
+## Enfurecido, um brilho vermelho vai e volta sobre a armadura. Em brasa, ela é
+## laranja e esfria aos poucos, e o aviso de ataque segue em amarelo.
 func _show(
 	clip: StringName,
 	look: Vector2,
@@ -152,7 +279,11 @@ func _show(
 	color := Hit.NO_FLASH,
 	warning := false
 ) -> void:
-	if is_enraged() and color.a == 0.0:
+	if is_ember() and not warning:
+		color = EMBER_FLASH
+		var left_hot := float(_ember_until_tick - Clock.tick) / GameMath.ticks(ember_time)
+		color.a *= lerpf(EMBER_COLD, 1.0, left_hot)
+	elif is_enraged() and color.a == 0.0:
 		color = RAGE_FLASH
 		color.a *= 0.6 + 0.4 * sin(Clock.tick * RAGE_BEAT)
 	super(clip, look, elapsed, left, color, warning)

@@ -15,8 +15,17 @@ extends Boss
 ## perto, o que perto de um buraco é perigo.
 ##
 ## As plataformas saem do mapa: cada grupo de casas firmes da sala, entre os
-## buracos, é uma plataforma, e ela pousa no meio dele. A ordem de pouso é a
-## das plataformas da esquerda para a direita, pulando a do Giorgino.
+## buracos, é uma plataforma, e ela pousa no meio dele. Das que o Giorgino
+## alcança num voo (PERCH_REACH), menos a dele, ela escolhe a que não usa há
+## mais tempo, e assim leva a luta pela sala inteira (2026-12-24). A ordem era
+## da esquerda para a direita, e quem perdia um pouso via o seguinte a duas
+## telas dali.
+##
+## A sala tem duas telas de largura, e os círculos são em volta do que a tela
+## mostra, não da sala: o aviso do mergulho é sempre dado à vista.
+##
+## Com metade da vida, ela mergulha duas vezes seguidas: sobe de onde bateu e
+## trava o alvo de novo, com o mesmo aviso.
 ##
 ## Voando, o corpo não tem colisão: ela passa por cima do Giorgino e dos
 ## buracos. A altura é só desenho, com a sombra no chão.
@@ -34,6 +43,13 @@ const MIN_PERCH_CELLS := 4
 const TARGET := preload("res://art/dive_target.res")
 ## Quanto o centro do voo em círculos fica abaixo do meio da sala, em pixels.
 const CIRCLE_DROP := 40.0
+## Até onde, no vão da porta, o vento das asas empurra, em pixels.
+const DOORWAY := 16.0
+## Raio do voo em círculos, como fração da tela ou da sala, a que for menor.
+const CIRCLE_RADIUS := Vector2(0.32, 0.16)
+## Distância, em pixels, da plataforma mais longe que o Giorgino alcança voando
+## enquanto ela plana e pousa: 13 casas.
+const PERCH_REACH := 13.0 * ChapterMap.TILE
 
 @export_group("Gárgula")
 ## Dano que ela aceita numa pousada antes de decolar assustada.
@@ -69,7 +85,11 @@ var _perches: Array[Vector2] = []
 ## Casa firme de cada plataforma, para saber em qual está o Giorgino.
 var _perch_of_cell := {}
 var _perch_index := -1
+## Tick do último pouso em cada plataforma.
+var _perch_ticks := {}
 var _perch_damage := 0
+## Mergulhos já dados desde o último voo em círculos.
+var _dives := 0
 var _aim := Vector2.DOWN
 
 
@@ -78,10 +98,12 @@ class Mark:
 	extends Node2D
 
 	var diver: Gargoyle
+	## De que mergulho ele é, dos que ela dá em seguida.
+	var dive := 0
 	var _born_tick := Clock.tick
 
 	func _physics_process(_delta: float) -> void:
-		if is_instance_valid(diver) and diver.is_aiming():
+		if is_instance_valid(diver) and diver.is_aiming(dive):
 			queue_redraw()
 		else:
 			queue_free()
@@ -95,6 +117,7 @@ func reset() -> void:
 	_altitude = 0.0
 	_perch_damage = 0
 	_perch_index = -1
+	_perch_ticks.clear()
 	_set_phase(Phase.SLEEP)
 
 
@@ -127,8 +150,8 @@ func is_perched() -> bool:
 	return _phase == Phase.PERCH
 
 
-func is_aiming() -> bool:
-	return _phase == Phase.WINDUP or _phase == Phase.DIVE
+func is_aiming(dive: int) -> bool:
+	return dive == _dives and (_phase == Phase.WINDUP or _phase == Phase.DIVE)
 
 
 func perches() -> Array[Vector2]:
@@ -148,16 +171,18 @@ func _physics_process(delta: float) -> void:
 			_altitude = move_toward(_altitude, fly_altitude, fly_altitude / takeoff_time * delta)
 			_gust(delta)
 			if elapsed >= GameMath.ticks(takeoff_time):
-				_angle = (global_position - _arena_center() - Vector2(0.0, CIRCLE_DROP)).angle()
+				_angle = (global_position - _circle_center()).angle()
 				_set_phase(Phase.CIRCLE)
 		Phase.CIRCLE:
 			_circle(delta)
 			if elapsed >= GameMath.ticks(circle_time):
-				_target = global_position + _to_player()
-				Sfx.play(&"boss_windup")
-				_set_phase(Phase.WINDUP)
-				_mark_target()
+				_dives = 0
+				_aim_dive()
 		Phase.WINDUP:
+			# No segundo mergulho, ela sobe de novo enquanto avisa.
+			_altitude = move_toward(
+				_altitude, fly_altitude, fly_altitude / dive_windup_time * delta
+			)
 			if elapsed >= GameMath.ticks(dive_windup_time):
 				Sfx.play(&"boss_charge")
 				_set_phase(Phase.DIVE)
@@ -172,22 +197,34 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
-## Voo em elipse sobre o centro da sala, chegando aos poucos à órbita.
+## Voo em elipse sobre o meio da tela, chegando aos poucos à órbita.
 func _circle(delta: float) -> void:
 	_angle += TAU * circle_turns * delta
-	var room := _arena_rect()
-	# A elipse fica um pouco abaixo do meio, para o desenho, que sobe pela
-	# altura do voo, não sumir atrás da parede de cima.
-	var radius := Vector2(room.size.x * 0.32, room.size.y * 0.16)
-	var middle := _arena_center() + Vector2(0.0, CIRCLE_DROP)
-	var goal := middle + Vector2(cos(_angle), sin(_angle)) * radius
+	var radius := _arena_rect().size.min(Stage.SCREEN) * CIRCLE_RADIUS
+	var goal := _circle_center() + Vector2(cos(_angle), sin(_angle)) * radius
 	global_position = global_position.move_toward(goal, glide_speed * SPEED_SCALE * delta)
 	_altitude = move_toward(_altitude, fly_altitude, fly_altitude * delta)
 
 
-func _mark_target() -> void:
+## O centro da elipse acompanha a câmera, que para nas paredes da sala. Ele fica
+## um pouco abaixo do meio, para o desenho, que sobe pela altura do voo, não
+## sumir atrás da parede de cima.
+func _circle_center() -> Vector2:
+	var middle := _arena_center() + Vector2(0.0, CIRCLE_DROP)
+	var camera := get_viewport().get_camera_2d()
+	if camera:
+		middle.x = camera.global_position.x
+	return middle
+
+
+## Trava o alvo onde o Giorgino está e começa o aviso.
+func _aim_dive() -> void:
+	_target = global_position + _to_player()
+	Sfx.play(&"boss_windup")
+	_set_phase(Phase.WINDUP)
 	var mark := Mark.new()
 	mark.diver = self
+	mark.dive = _dives
 	FloorEffects.of(self).add_child(mark)
 	mark.global_position = _target
 
@@ -210,8 +247,16 @@ func _dive(delta: float) -> void:
 	var player := Player.find(get_tree())
 	if player and player.global_position.distance_to(_target) <= dive_reach:
 		player.take_hit(dive_damage, (player.global_position - _target).normalized())
+	_dives += 1
+	if _dives < _dives_now():
+		_aim_dive()
+		return
 	_choose_perch()
 	_set_phase(Phase.GLIDE)
+
+
+func _dives_now() -> int:
+	return 2 if health * 2 <= max_health else 1
 
 
 ## Voo baixo até a plataforma escolhida, onde pousa.
@@ -244,7 +289,8 @@ func _take_off() -> void:
 	_set_phase(Phase.TAKEOFF)
 
 
-## Vento das asas na decolagem: empurra o Giorgino que está perto para longe.
+## Vento das asas na decolagem: empurra o Giorgino que está perto para longe, mas não
+## para fora da sala. Uma das plataformas dá na porta, e sair repunha a vida dela.
 func _gust(delta: float) -> void:
 	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
@@ -252,24 +298,29 @@ func _gust(delta: float) -> void:
 	var away := player.global_position - global_position
 	if away.length() > gust_reach or away == Vector2.ZERO:
 		return
-	player.shove(away.normalized() * gust_speed * delta)
+	var push := away.normalized() * gust_speed * delta
+	if _arena_rect().grow(DOORWAY).has_point(player.global_position + push):
+		player.shove(push)
 
 
-## Próxima plataforma da fila, pulando a do Giorgino e a de agora.
+## A plataforma do próximo pouso, que não é a do Giorgino nem a de agora: das que
+## ele alcança, a que ela não usa há mais tempo, e a mais perto no empate. Sem
+## nenhuma ao alcance, a mais perto dele.
 func _choose_perch() -> void:
-	if _perches.is_empty():
-		_perch_index = -1
-		return
-	var player_perch: int = _perch_of_cell.get(
-		ChapterMap.cell_of(global_position + _to_player()), -1
-	)
-	var current := _perch_index
-	for step: int in _perches.size():
-		var index := posmod(current + 1 + step, _perches.size())
-		if index != player_perch and (index != current or _perches.size() == 1):
+	var here := global_position + _to_player()
+	var player_perch: int = _perch_of_cell.get(ChapterMap.cell_of(here), -1)
+	var before := _perch_index
+	var best := Vector2(INF, INF)
+	for index: int in _perches.size():
+		if index == player_perch or (index == before and _perches.size() > 2):
+			continue
+		var gap := _perches[index].distance_to(here)
+		var rest: float = _perch_ticks.get(index, -1.0) if gap <= PERCH_REACH else INF
+		var rank := Vector2(rest, gap)
+		if rank < best:
+			best = rank
 			_perch_index = index
-			return
-	_perch_index = posmod(current + 1, _perches.size())
+	_perch_ticks[_perch_index] = Clock.tick
 
 
 ## Guarda onde ela pousa em cada plataforma, a casa mais perto do meio, e de que
