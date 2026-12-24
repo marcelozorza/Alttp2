@@ -353,7 +353,7 @@ func _update_visuals() -> void:
 		Phase.DORMANT:
 			clip = &"rest"
 			left = GameMath.ticks(wake_time) - elapsed
-			if left == core_sheet.leaving(clip):
+			if left == core_sheet.exit_ticks(clip):
 				_stir()
 		Phase.DIG:
 			clip = &"sink"

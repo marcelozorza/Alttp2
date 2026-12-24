@@ -323,7 +323,7 @@ func _update_visuals() -> void:
 	match _state:
 		State.DORMANT:
 			clip = &"rest"
-			if left == _sheet_now().leaving(clip):
+			if left == _sheet_now().exit_ticks(clip):
 				_stir()
 		State.APPROACH:
 			# Do primeiro passo, que é a pose a que as outras levam.

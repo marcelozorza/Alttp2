@@ -117,11 +117,11 @@ func duration(clip: StringName) -> int:
 func span(clip: StringName) -> int:
 	var data: PackedInt32Array = clips[clip]
 	var entrance := data[5] * data[6] if data.size() > 4 else 0
-	return data[1] * data[2] + entrance + leaving(clip)
+	return data[1] * data[2] + entrance + exit_ticks(clip)
 
 
 ## Ticks da saída da sequência, que passa no fim dela.
-func leaving(clip: StringName) -> int:
+func exit_ticks(clip: StringName) -> int:
 	var data: PackedInt32Array = clips.get(clip, PackedInt32Array())
 	return data[8] * data[9] if data.size() > 4 else 0
 
