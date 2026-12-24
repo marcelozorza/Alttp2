@@ -767,7 +767,7 @@ func _strike_blocker(offset: Vector2) -> void:
 	if not enemy or enemy.is_dead():
 		return
 	_release_all()
-	_player.facing = GameMath.snap_8(enemy.global_position - _player.global_position)
+	_player.facing = GameMath.snap_4(enemy.global_position - _player.global_position)
 	for _i: int in 3:
 		Input.action_press(&"attack")
 		await _frames(3)
