@@ -8,7 +8,7 @@ extends Vista
 ## Só com o cenário, é o fundo da tela de semente.
 
 const HERO_AT := Vector2(320.0, 212.0)
-const LOGO_AT := Vector2(100.0, 4.0)
+const LOGO_AT := Vector2(68.0, 4.0)
 ## Ticks entre uma piscada e outra, e entre um movimento de orelha e outro. São
 ## múltiplos da respiração, que é a sequência idle, para um desenho emendar no
 ## outro.

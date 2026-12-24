@@ -97,14 +97,15 @@ def key():
 
 
 def boss_key():
-    """A chave do chefe: caveira de ouro e haste vermelha."""
+    """A chave do chefe, toda de ouro, com os furos da cabeça formando uma caveira."""
     m = Model()
-    m.box((0, -7.6, 0), (2.3, 8.4, 1.8), RED, round=0.9)
-    for y in (-14.0, -8.8):
-        m.box((4.6, y, 0), (3.6, 1.7, 1.7), RED, round=0.7)
-    m.ball((0, 8.0, 0), (9.0, 8.2, 6.0), GOLD)
-    m.box((0, 0.6, 0.6), (5.4, 3.0, 4.2), GOLD, round=1.6, blend=1.5)
-    m.stamp((0, 5.2, 7), ["kkk..kkk", "krk..krk", "kkk..kkk", "...kk...", "........", ".k.k.k.k"], {"k": "#120d18", "r": "#d43d40"}, depth=9)
+    m.limb((0, -3.0, 0), (0, -16.0, 0), 2.1, 2.1, GOLD)
+    m.cylinder((0, -4.6, 0), 4.0, 1.1, GOLD, round=0.8)
+    for y in (-15.2, -10.6):
+        m.box((4.4, y, 0), (3.4, 1.5, 1.5), GOLD, round=0.6)
+    m.ball((0, 9.2, 0), (9.8, 8.0, 6.0), GOLD)
+    m.box((0, 0.6, 1.0), (4.6, 3.4, 4.0), GOLD, round=1.0)
+    m.stamp((0, 5.4, 7), [".kk...kk.", "kkkk.kkkk", "kkkk.kkkk", ".kk...kk.", "....k....", "...k.k...", ".........", ".k.k.k.k.", ".k.k.k.k."], {"k": "#120d18"}, depth=9)
     return m
 
 
