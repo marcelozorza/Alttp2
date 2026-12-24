@@ -12,6 +12,28 @@ extends Obstacle
 
 const SHEET := preload("res://art/fire_wall.res")
 const SMOKE := preload("res://art/smoke.res")
+## As línguas de fogo da folha, da maior à menor. Soprada, cada uma passa às menores.
+const TONGUES: Array[StringName] = [&"tall", &"wide", &"mid", &"low", &"small", &"ember"]
+## As línguas de uma casa, de trás para a frente: o pé, a partir do canto dela (x e y), e
+## o tamanho em TONGUES (z). De frente elas formam uma fileira, que passa dos lados da casa
+## para emendar na vizinha.
+const ABREAST: Array[Vector3] = [
+	Vector3(1.0, 29.0, 2.0),
+	Vector3(31.0, 29.0, 2.0),
+	Vector3(16.0, 29.0, 0.0),
+	Vector3(8.0, 33.0, 3.0),
+	Vector3(25.0, 33.0, 3.0),
+]
+## De lado elas vão em zigue-zague, com a frente de cada uma à vista. A casa de baixo é a
+## de cima virada ao contrário, para a passagem não mostrar o mesmo fogo repetido.
+const UPPER: Array[Vector3] = [
+	Vector3(7.0, 5.0, 2.0), Vector3(25.0, 12.0, 2.0), Vector3(12.0, 24.0, 1.0)
+]
+const LOWER: Array[Vector3] = [
+	Vector3(25.0, 5.0, 2.0), Vector3(7.0, 13.0, 2.0), Vector3(21.0, 25.0, 1.0)
+]
+## Ticks entre o tremular de uma língua e o da seguinte.
+const STAGGER := 13
 ## Segundos de sopro seguido para apagar.
 const BLOW_TIME := 0.5
 ## Quanto a chama baixa com o sopro quase completo.
@@ -41,8 +63,10 @@ func blow(_direction: Vector2) -> void:
 	if not cleared and _wind.feel():
 		cleared = true
 		_clear_tick = Clock.tick
-		for foot: Vector2 in _feet():
-			OneShot.spawn(self, SMOKE, &"rise", global_position + foot)
+		var tiles := Vector2i(size / ChapterMap.TILE)
+		for tile: int in tiles.x * tiles.y:
+			var at := Vector2(tile % tiles.x + 0.5, tile / tiles.x + 0.9) * ChapterMap.TILE
+			OneShot.spawn(self, SMOKE, &"rise", global_position + at)
 		Sfx.play(_clear_sound())
 
 
@@ -99,27 +123,26 @@ func _flame_height() -> float:
 	return 1.0 - BLOWN_SHRINK * _wind.share()
 
 
-## Casa por casa, de cima para baixo, cada uma no próprio passo para a parede
-## não parecer carimbo. Soprada, só o alto da chama aparece, como se afundasse.
+## Língua por língua, de trás para a frente, cada uma no próprio passo e uma sim, uma não
+## espelhada, para a parede não parecer carimbo.
 func _draw() -> void:
 	var height := _flame_height()
 	if height <= 0.0:
 		return
-	var step := 0
-	for foot: Vector2 in _feet():
-		var index := SHEET.frame(&"burn", Clock.tick + step)
-		step += 13
-		if height >= 1.0:
-			SHEET.draw(self, index, _shake_offset() + foot)
-		else:
-			SHEET.draw_sunk(self, index, _shake_offset() + foot, height)
+	var tiles := Vector2i(size / ChapterMap.TILE)
+	var smaller := roundi((1.0 - height) * TONGUES.size())
+	var count := 0
+	for y: int in tiles.y:
+		for tongue: Vector3 in _tongues(tiles, y):
+			for x: int in tiles.x:
+				var foot := Vector2(x, y) * ChapterMap.TILE + Vector2(tongue.x, tongue.y)
+				var clip := TONGUES[mini(int(tongue.z) + smaller, TONGUES.size() - 1)]
+				var index := SHEET.frame(clip, Clock.tick + count * STAGGER)
+				SHEET.draw(self, index, _shake_offset() + ArtTexture.pixel(foot), count % 2 == 1)
+				count += 1
 
 
-## O pé da chama de cada casa da parede, de cima para baixo.
-func _feet() -> PackedVector2Array:
-	var feet := PackedVector2Array()
-	var tile := float(ChapterMap.TILE)
-	for y: int in int(size.y / tile):
-		for x: int in int(size.x / tile):
-			feet.append(Vector2(x + 0.5, y + 1.0) * tile - Vector2(0.0, 4.0))
-	return feet
+func _tongues(tiles: Vector2i, row: int) -> Array[Vector3]:
+	if tiles.x >= tiles.y:
+		return ABREAST
+	return UPPER if row % 2 == 0 else LOWER

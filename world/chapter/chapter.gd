@@ -549,11 +549,10 @@ func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
 	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
 	if obstacle is CrackedWall:
 		var wall := obstacle as CrackedWall
-		wall.dress(_map_view.theme_of(area.position))
+		wall.sheet = _map_view.theme_of(area.position).breach
 		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
-		if wall.is_masonry():
-			_map_view.seal(area, true)
-			wall.fell.connect(_map_view.seal.bind(area, false))
+		_map_view.seal(area, true)
+		wall.fell.connect(_map_view.seal.bind(area, false))
 	elif obstacle is Ledge:
 		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
 	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.

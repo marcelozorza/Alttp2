@@ -48,6 +48,8 @@ enum Block {
 	ETERNAL_ICE,
 }
 
+## As paredes que uma explosão abre. Até cair, cada uma é um pedaço da parede da sala.
+const BREAKABLE: Array[Block] = [Block.CRACKED, Block.BOARDED, Block.IRON_WALL]
 ## Tipos de bloqueio em que o mesmo caractere serve a vários bloqueios
 ## separados: cada grupo de casas vizinhas forma um bloqueio. Nos outros
 ## tipos, todas as casas do caractere formam um bloqueio só.
@@ -245,12 +247,12 @@ func _is_stairwell(cell: Vector2i) -> bool:
 
 
 ## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma
-## escada ou de uma parede rachada não conta: até esta cair, as duas são uma só.
+## escada ou de uma parede que quebra não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
 	if not is_wall(cell) or not is_inside(below) or _is_stairwell(below):
 		return false
-	return block_at(below) not in [Block.CRACKED, Block.BOARDED]
+	return block_at(below) not in BREAKABLE
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a

@@ -122,6 +122,17 @@ def soft_shadow(width, height, alphas=(46, 78, 104)):
     return out
 
 
+def placed(image, cell, base=0):
+    """Encosta o desenho no meio da base do quadro."""
+    w, h = cell
+    out = np.zeros((h, w, 4), np.uint8)
+    ih, iw = image.shape[:2]
+    left, top = (w - iw) // 2, h - base - ih
+    crop = max(0, -top)
+    out[top + crop : top + ih, left : left + iw] = image[crop:]
+    return out
+
+
 def outline(image, color=palette.INK):
     """Contorno de um pixel em volta do que está pintado."""
     solid = image[..., 3] > 0

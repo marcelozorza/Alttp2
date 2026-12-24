@@ -60,12 +60,13 @@ def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72):
 
 # Rampa, tom e brilho de cada tipo, do mais claro ao mais escuro.
 KINDS = {"common": ("ice", -0.10, 0.6), "thick": ("blue", -0.20, 0.6), "eternal": ("blue", -0.40, 0.0)}
-# A semente do arranjo de cada tamanho em casas, escolhida olhando.
-SEEDS = {(1, 1): 2, (2, 1): 2, (1, 2): 8, (2, 2): 2, (4, 2): 3}
-VEINS = {(1, 1): 14, (2, 1): 14, (1, 2): 57, (2, 2): 15}
+# De cada tamanho em casas: quantos blocos há em cada fileira, da frente para o fundo,
+# e a semente do arranjo. A dos veios vem depois. Todas escolhidas olhando.
+PILES = {(1, 1): ((1, 2), 5), (2, 1): ((2, 3), 4), (1, 2): ((1, 2, 1), 8), (2, 2): ((3, 2, 3), 6), (4, 2): ((4, 5, 4), 6)}
+VEINS = {(1, 1): 1, (2, 1): 1, (1, 2): 10, (2, 2): 8}
 # Metade da fundura de um bloco, a altura dos blocos e quanto a pilha passa acima
 # da primeira casa.
-DEEP, HEIGHTS, RISE = 15.0, (23.0, 31.0), 7.0
+DEEP, HEIGHTS, RISE = 15.0, (24.0, 34.0), 7.0
 
 
 def _spread(mask, steps):
@@ -100,25 +101,29 @@ def _veins(image, seed, w):
 
 
 def barrier(kind, w, h, cell, foot):
-    """Barreira de w por h casas: blocos arredondados, empilhados sem ordem. Nada em
-    cima dela é plano, para não parecer um lugar em que dá para subir. Os três tipos
-    têm o mesmo arranjo, e o eterno tem veios acesos."""
+    """Barreira de w por h casas: blocos grandes e arredondados, cada um de um tamanho e
+    virado para um lado. Fileira certa de blocos iguais parece muro de tijolo, e alto
+    plano parece um lugar em que dá para subir. Os três tipos têm o mesmo arranjo, e o
+    eterno tem veios acesos."""
     ramp, tone, gloss = KINDS[kind]
-    rng = np.random.default_rng(SEEDS[w, h])
+    rows, seed = PILES[w, h]
+    rng = np.random.default_rng(seed)
     deep, tall = math.sin(sdf.PITCH), math.cos(sdf.PITCH)
     wide = w * T - 7
     near, far = 8.0, h * T + RISE - HEIGHTS[1] * tall - DEEP * deep
     m = Model()
-    for row in range(2 * h):
-        z = -(near + (far - near) * row / (2 * h - 1)) / deep
-        count = 2 - row % 2 if w == 1 else round(wide / (41 if row % 2 else 32))
-        share = rng.uniform(0.72, 1.28, count)
-        share *= wide / share.sum()
-        left = -wide / 2
+    for row, count in enumerate(rows):
+        z = -(near + (far - near) * row / (len(rows) - 1)) / deep
+        # O bloco que está sozinho na fileira não chega aos dois lados dela.
+        full = wide * (1.0 if count > 1 else rng.uniform(0.86, 1.0))
+        share = rng.uniform(0.62, 1.38, count)
+        share *= full / share.sum()
+        left = -full / 2 + rng.uniform(-1, 1) * (wide - full) / 2
         for size in share:
-            half = (size / 2 - 0.4, rng.uniform(*HEIGHTS) / 2, DEEP)
-            ice = cube(half, ramp, tone + rng.uniform(-0.04, 0.04), gloss, 0.8)
-            m.box((left + size / 2, half[1] + 0.5, z), half, ice, rot=rng.uniform((-5, -9, -5), (5, 9, 5)), round=5.0)
+            half = (size / 2 - 0.4, rng.uniform(*HEIGHTS) / 2, DEEP * rng.uniform(0.9, 1.1))
+            at = (left + size / 2, half[1] + 0.5, z + rng.uniform(-6, 6))
+            ice = cube(half, ramp, tone + rng.uniform(-0.05, 0.05), gloss, 0.8)
+            m.box(at, half, ice, rot=rng.uniform((-6, -12, -6), (6, 12, 6)), round=5.0)
             left += size
     image = sdf.render(m, cell, foot)
     if kind == "eternal":
