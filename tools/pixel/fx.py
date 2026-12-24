@@ -60,10 +60,11 @@ def over(below, above):
 
 
 def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0):
-    """Chama que sobe e se desmancha. t de 0 a 1 fecha o laço."""
+    """Chama que sobe e se desmancha, com a ponta logo abaixo do alto do quadro. t de 0
+    a 1 fecha o laço."""
     x, y = grid(width, height)
     floor = height * base
-    h = (floor - y) / floor
+    h = (floor - y) / (floor - 1.5)
     turn = t * math.tau
     sway = (
         np.sin(turn + h * 4.2 + seed) * 0.10 + np.sin(turn * 2 - h * 7.0 + seed * 1.7) * 0.05

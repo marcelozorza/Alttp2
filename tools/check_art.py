@@ -5,6 +5,7 @@
 - Toda cor vem da paleta mestra (tools/pixel/palette.py).
 - Cada folha tem a tabela dela, com os quadros dentro da imagem e a origem em
   pixel par do mundo.
+- Nenhum desenho acaba num corte reto na borda do quadro dele.
 - Cada desenho tem o recurso art/<nome>.res, e nenhum recurso sobra. Se o
   recurso acompanha o PNG quem confere é o Godot:
   godot --headless --path . -s res://tools/build_art.gd -- conferir
@@ -34,10 +35,37 @@ SOURCE = ROOT / "art" / "source"
 OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
 FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble", "tones", "pillar", "den", "fish", "ui")}
+# Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
+# peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
+OPEN_SIDES = {
+    r"gate\w*|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
+    r"(\w+_)?flame(_blue)?|fire_wall|\w+_hero": ("baixo",),
+}
+# Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
+TOUCHING = 3
+OUTLINE = 45
 
 
 def codes(rgb):
     return (rgb[..., 0].astype(int) << 16) | (rgb[..., 1].astype(int) << 8) | rgb[..., 2]
+
+
+def cut_problems(name, image, across, down):
+    """Os lados do quadro em que o desenho foi cortado, com o primeiro quadro em que isso acontece."""
+    rows, columns = image.shape[0] // down, image.shape[1] // across
+    cells = image[: rows * down, : columns * across].reshape(rows, down, columns, across, 4)
+    inside = (cells[..., 3] > 0) & (cells[..., :3] @ np.array([0.299, 0.587, 0.114]) > OUTLINE)
+    edges = {
+        "cima": inside[:, 0],
+        "baixo": inside[:, -1],
+        "esquerda": inside[..., 0].transpose(0, 2, 1),
+        "direita": inside[..., -1].transpose(0, 2, 1),
+    }
+    meant = [side for family, sides in OPEN_SIDES.items() if re.fullmatch(family, name) for side in sides]
+    for side, touching in edges.items():
+        cut = np.flatnonzero(touching.sum(axis=2) > TOUCHING)
+        if len(cut) and side not in meant:
+            yield f"o quadro {cut[0]} está cortado na borda ({side})"
 
 
 def image_problems(path, allowed):
@@ -57,6 +85,8 @@ def image_problems(path, allowed):
         yield f"a origem {table['foot']} não é múltipla de 3"
     if table["columns"] * across != width or height % down:
         yield f"a tabela não bate com a imagem de {width}x{height}"
+        return
+    yield from cut_problems(path.stem, image, across, down)
     count = table["columns"] * (height // down)
     for name, clip in table["clips"].items():
         # O miolo e, em quem tem passagens, a entrada e a saída.

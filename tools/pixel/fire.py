@@ -57,7 +57,7 @@ def jet(t, born=1.0, gone=0.0):
     if born < 1:
         heat -= fx.ease(far, born - 0.25, born + 0.03) * 1.3
     else:
-        heat -= fx.ease(far, 0.70, 1.05) * 0.85
+        heat -= fx.ease(far, 0.70, 1.05) * 0.85 + fx.ease(x, JET_SIZE[0] - 18, JET_SIZE[0] - 3) * 1.2
     if gone:
         heat -= (1 - fx.ease(far, gone - 0.35, gone + 0.12)) * 1.4 + gone * gone * 0.16
     heat[(core < -0.6) | (x < JET_NOZZLE)] = -1

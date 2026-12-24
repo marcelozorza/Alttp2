@@ -14,7 +14,7 @@ from ..sheet import Sheet, Still
 
 def _bomb():
     sheet = Sheet("bomb", (39, 42), (18, 36))
-    for clip, shell, swell in (("tick", m.IRON, 0), ("strong", m.RED, 0), ("hot", m.HOT, 0.10)):
+    for clip, shell, swell in (("tick", m.IRON, 0), ("strong", m.STRONG_IRON, 0), ("hot", m.HOT, 0.10)):
         sheet.run(clip, lambda t, shell=shell, swell=swell: m.bomb(t, shell, True, swell), 4, 3)
     return sheet
 

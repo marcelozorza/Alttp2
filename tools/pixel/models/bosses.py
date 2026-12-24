@@ -58,6 +58,15 @@ def _flame(m, at, high, r, sway):
     m.limb(at + np.array([0, 0, r * 0.6]), middle + np.array([0, 0, r * 0.5]), r * 0.6, 0.7, GLOW)
 
 
+def _wisp(m, at, high, t):
+    """Fio de fumaça: sai fino, engrossa ao subir em ondas e acaba em ponta."""
+    steps = [i / 10 for i in range(11)]
+    spots = [np.array(at) + (math.sin(u * 7.0 - t * TAU) * 6.0 * u, u * high, 0.0) for u in steps]
+    thick = [0.9 + 2.9 * math.sin(math.pi * u**1.3) for u in steps]
+    for i in range(10):
+        m.limb(spots[i], spots[i + 1], thick[i], thick[i + 1], SMOKE, blend=1)
+
+
 def scarecrow(clip, t, lit=True):
     """Espantalho num poste, de chapéu torto. Aceso, tem brasa no chapéu e nas
     mãos. Apagado, solta fumaça."""
@@ -146,9 +155,7 @@ def scarecrow(clip, t, lit=True):
                 if lit:
                     _flame(m, (5.0, 19.0, 6.0), 17.0 + wave * 1.6, 5.2, 2.0 + wave * 1.4)
                 else:
-                    for i in range(3):
-                        a = (t + i / 3) % 1.0
-                        m.ball((-13.0 + math.sin(a * 6) * 3, 35.0 + a * 17, -2.0), 1.4 + a * 2.4, SMOKE)
+                    _wisp(m, (-13.0, 31.0, -2.0), 27.0, t)
             glow = {"y": "#ffcf52", "w": "#fff5b4", "k": INK} if lit else {"y": "#d43d40", "w": "#f27057", "k": INK}
             eye = ["kkk...", "kyykk.", "kywyyk", ".kyyyk", "..kkk."]
             for side in (-1, 1):

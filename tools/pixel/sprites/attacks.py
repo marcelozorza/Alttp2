@@ -67,20 +67,21 @@ def _goo_spread(t):
 
 def _goo_burst(t):
     """O que voa: a coroa e os pingos. A poça se abre no chão, embaixo deles."""
-    out = fx.blank(144, 144)
+    size, floor = (144, 168), 96
+    out = fx.blank(*size)
     items = []
     for i, (a, b, c, d) in enumerate(fx.scatter(18, 5)):
         angle = (i + a) / 18 * math.tau
         far = 66 * t * (0.45 + 0.6 * b)
         height = 46 * 4 * t * (1 - t) * (0.4 + 0.8 * d)
         r = (4.0 + 5.0 * c) * (1.05 - 0.5 * t)
-        items.append((72 + math.cos(angle) * far, 72 + math.sin(angle) * far * 0.9 - height, r, GOO, 0.10, 0.80))
+        items.append((72 + math.cos(angle) * far, floor + math.sin(angle) * far * 0.9 - height, r, GOO, 0.10, 0.80))
     items.sort(key=lambda i: i[1])
     if t < 0.3:
-        crown = fx.puff_balls((144, 144), 0.3 + t, 9, 9, 0.42, 0.30, flat=0.8, rise=0.4, center=(72, 66))
-        mask, light, _ = fx.cloud(144, 144, crown, 9, rough=0.06)
+        crown = fx.puff_balls((144, 144), 0.3 + t, 9, 9, 0.42, 0.30, flat=0.8, rise=0.4, center=(72, floor - 6))
+        mask, light, _ = fx.cloud(*size, crown, 9, rough=0.06)
         out = fx.over(out, fx.paint(mask, 0.12 + 0.66 * light, GOO, palette.INK))
-    return fx.over(out, fx.blobs(144, 144, items, palette.INK))
+    return fx.over(out, fx.blobs(*size, items, palette.INK))
 
 
 def _coconut(t):
@@ -105,7 +106,7 @@ def _coconut_burst(t):
 def items():
     return [
         Sheet("goo_ball", (36, 36), (18, 18), loose=True).run("fly", _goo_ball, 8, 4),
-        Sheet("goo_burst", (144, 144), (72, 72), loose=True).run("burst", _goo_burst, 8, 2, loop=False),
+        Sheet("goo_burst", (144, 168), (72, 96), loose=True).run("burst", _goo_burst, 8, 2, loop=False),
         Sheet("goo_pool", (144, 144), (72, 72), loose=True).run("spread", _goo_spread, 8, 2, loop=False),
         Sheet("goo_aim", (144, 144), (72, 72), loose=True).run("aim", _goo_aim, 18, 3, loop=False),
         Sheet("rock_aim", (48, 48), (24, 24), loose=True).run("aim", lambda t: fx.square_aim(48, t, "#f27057", "#9e2439", corner=9), 14, 3, loop=False),
