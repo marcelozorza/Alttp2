@@ -320,7 +320,7 @@ func _strew() -> void:
 
 
 func _takes_litter(cell: Vector2i) -> bool:
-	if not _map.is_plain(cell) or _taken.has(cell):
+	if not _map.is_plain(cell) or _taken.has(cell) or _hides_behind(cell + Vector2i.DOWN):
 		return false
 	var place := Vector2i(
 		posmod(cell.x - _area.position.x, ChapterRooms.ROOM_TILES.x),
@@ -334,3 +334,10 @@ func _takes_litter(cell: Vector2i) -> bool:
 		if _map.is_wall(cell + step):
 			return true
 	return false
+
+
+## Verdadeiro na casa de algo em pé, que tapa a casa logo ao norte. A parede que quebra e o
+## degrau não passam da altura da casa deles.
+func _hides_behind(front: Vector2i) -> bool:
+	var is_low := _map.is_ledge(front) or _map.block_at(front) in ChapterMap.BREAKABLE
+	return has_tall(front) or (ChapterMap.is_slot(_map.tile(front)) and not is_low)
