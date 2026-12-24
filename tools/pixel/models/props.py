@@ -171,7 +171,7 @@ def portrait():
     m.ball((0, 42.6, 0.6), (5.4, 2.8, 1.8), GOLD)
     m.box((0, 21, -2), (13.4, 17.4, 1.0), Material("teal", shift=-0.26, contrast=0.5))
     with m.push((0, 24.4, -1.0), scale=0.60):
-        giorgino.head(m, (0, 0, 0))
+        giorgino.head(m, (0, 0, 0), eyes=giorgino.TINY, freckled=False)
         m.ball((0, -21.0, -3.0), (17.4, 12.0, 6.0), Material("purple", shift=-0.16))
         for i in range(9):
             a = math.pi * (i / 8 - 0.5) * 1.1

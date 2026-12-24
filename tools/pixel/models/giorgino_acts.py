@@ -167,7 +167,7 @@ def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):
     m.ball((0, 3.0, 0), (6.2, 9.0, 5.6), FUR, blend=5)
     m.ball((3.2, 1.0, 3.8), (3.4, 3.6, 2.6), SPOT)
     m.limb((0, 8.0, 0), (0, 12.0, 0.6), 5.0, 5.0, FUR, blend=3)
-    m.ring((0, 11.0, 0.6), 5.4, 1.6, COLLAR)
+    m.ring((0, 6.6, 0.4), 6.6, 1.6, COLLAR)
     for z, x in ((4.0, -3.0), (-3.0, -4.6)):
         m.limb((x * 0.5, -10.0, z), (x - 1.0 + rise, -18.0, z + 2.0), 4.0, 3.0, FUR, blend=2)
         m.ball((x - 1.4 + rise, -21.0, z + 3.0), (3.4, 3.0, 3.4), PAW, blend=1)

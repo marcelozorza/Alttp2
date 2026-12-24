@@ -112,7 +112,7 @@ def boss_key():
 def ears():
     """O Giorgino de orelhas abertas, pronto para planar."""
     head = Model()
-    giorgino.head(head, (0, 0, 0), wing=16)
+    giorgino.head(head, (0, 0, 0), eyes=giorgino.TINY, wing=16, freckled=False)
     return resized(head, 0.70, (0, 0.6, 0))
 
 

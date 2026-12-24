@@ -510,6 +510,12 @@ def _tidy(chosen, tone, solid):
     return out
 
 
+def project(points, foot, yaw=0.0, pitch=PITCH):
+    """Em que pixel de render() cai cada ponto do modelo."""
+    x, y, z = (np.asarray(points, float) @ rotation(0, yaw, 0).T).T
+    return np.stack([foot[0] + x, foot[1] - (y * math.cos(pitch) - z * math.sin(pitch))], axis=-1)
+
+
 def _stamp(image, depth, model, turn, foot, pitch):
     cp, sp = math.cos(pitch), math.sin(pitch)
     h, w = depth.shape

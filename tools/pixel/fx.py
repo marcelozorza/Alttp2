@@ -161,6 +161,23 @@ def backlight(image, behind, color, reach=4, strength=0.8):
     return out
 
 
+def thread(image, root, middle, tip, colors):
+    """Um fio de um pixel, como um bigode: a curva da raiz até a ponta, que sai na direção
+    do meio. As cores vão da raiz para a ponta."""
+    t = np.linspace(0, 1, 160)[:, None]
+    curve = np.round((1 - t) ** 2 * root + 2 * t * (1 - t) * middle + t**2 * tip).astype(int)
+    path = []
+    for point in curve:
+        # O canto da escada sai, senão engrossa o fio.
+        if len(path) > 1 and np.abs(point - path[-2]).max() == 1:
+            path.pop()
+        if not path or (point != path[-1]).any():
+            path.append(point)
+    for i, (x, y) in enumerate(path):
+        if 0 <= y < image.shape[0] and 0 <= x < image.shape[1]:
+            image[y, x] = (*palette.rgb(colors[i * len(colors) // len(path)]), 255)
+
+
 def blobs(width, height, items, rim=None):
     """Bolas macias pintadas da de trás para a da frente: poeira, fumaça, fogo,
     gosma. Cada item é (x, y, raio, rampa, escuro, claro). A luz vem de cima, à
