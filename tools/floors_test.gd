@@ -6,6 +6,7 @@ extends PlayTest
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
 ## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
+## No fim, solta a chama por cima do buraco, que não é parede.
 
 const BENCH := "res://tools/bench/floors_data.gd"
 const UPSTAIRS := Rect2i(0, 0, 24, 12)
@@ -22,6 +23,7 @@ func _run() -> void:
 	await _check_stairway()
 	await _check_stairwell()
 	await _check_fall()
+	await _check_fire_over_hole()
 	await _finish_checks("ANDARES")
 
 
@@ -84,3 +86,17 @@ func _check_fall() -> void:
 	_expect("queda: sem perder vida", _player.health == health)
 	_expect("queda: volta a andar", _player.state == Player.State.WALK)
 	_expect("queda: pousa", not _player.is_airborne())
+
+
+func _check_fire_over_hole() -> void:
+	await _go(Vector2i(9, 7), Vector2.RIGHT)
+	_player.give_item(Item.Id.FIRE)
+	await _hold(&"item_y", 2)
+	var fires := get_tree().get_nodes_in_group("fireballs")
+	_expect("fogo: a bola sai", fires.size() == 1)
+	var reached := 0.0
+	while not get_tree().get_nodes_in_group("fireballs").is_empty():
+		reached = (get_tree().get_nodes_in_group("fireballs")[0] as Node2D).global_position.x
+		await _frames(1)
+	var far := ChapterMap.cell_of(Vector2(reached, 0.0)).x
+	_expect("fogo: passa por cima do buraco, até a casa %d" % far, far > 13)
