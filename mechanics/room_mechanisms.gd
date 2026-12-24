@@ -10,8 +10,9 @@ extends RefCounted
 ##   quando a anterior acaba, e as portas só abrem depois da última. O inimigo
 ##   que ficou do lado de fora delas volta para dentro, e o personagem que
 ##   foi parar lá as encontra abertas de novo.
-## - Cristal: cada golpe troca o estado da sala. As barreiras azuis abrem
-##   num estado e as laranja no outro.
+## - Cristal: cada golpe troca o estado da sala, ou o da dungeon inteira quando os
+##   dados dela pedem (ONE_CRYSTAL). As barreiras azuis abrem num estado e as laranja no
+##   outro.
 ## - Tochas: cada tocha apaga sozinha depois de alguns segundos. Com todas
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
@@ -26,6 +27,12 @@ extends RefCounted
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
+## A "sala" dos cristais e das barreiras quando valem para a dungeon inteira.
+const EVERYWHERE := Rect2i()
+
+## O golpe num cristal troca as barreiras de todas as salas. Vale para o que se
+## registra depois.
+var one_crystal := false
 
 var _rooms: ChapterRooms
 ## Cria um inimigo de leva: recebe o caractere, a posição e a sala.
@@ -56,15 +63,21 @@ func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 
 
 func add_door(door: MechDoor, room: Rect2i) -> void:
-	_doors.get_or_add([room, door.kind], []).append(door)
+	_doors.get_or_add([_scope(room, door.kind), door.kind], []).append(door)
 	# Começam abertas a porta de combate e a barreira laranja.
 	if door.kind == ChapterMap.Block.SHUTTER or door.kind == ChapterMap.Block.BARRIER_ALT:
 		door.set_open(true, true)
 
 
+## As portas de um tipo que abrem junto com as da sala.
+func doors_of(room: Rect2i, kind: ChapterMap.Block) -> Array:
+	return _doors.get([_scope(room, kind), kind], [])
+
+
 func add_crystal(crystal: Crystal, room: Rect2i) -> void:
-	_crystals.get_or_add(room, []).append(crystal)
-	crystal.struck.connect(_on_crystal_struck.bind(room))
+	var scope := EVERYWHERE if one_crystal else room
+	_crystals.get_or_add(scope, []).append(crystal)
+	crystal.struck.connect(_on_crystal_struck.bind(scope))
 
 
 ## A tocha, o olho ou o cata-vento de uma sala, e o tipo das portas que abre.
@@ -209,5 +222,12 @@ func _on_plate_changed(_active: bool, room: Rect2i) -> void:
 
 
 func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool, silently := false) -> void:
-	for door: MechDoor in _doors.get([room, kind], []):
+	for door: MechDoor in doors_of(room, kind):
 		door.set_open(open, silently)
+
+
+## A sala por que uma porta responde: a dela, ou todas, a barreira de um cristal que
+## vale para a dungeon inteira.
+func _scope(room: Rect2i, kind: ChapterMap.Block) -> Rect2i:
+	var barrier := kind in [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
+	return EVERYWHERE if one_crystal and barrier else room

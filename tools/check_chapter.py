@@ -148,6 +148,9 @@ SOLID = "# " + STAKE + STAIRWELLS
 LEASH_REACH = 7
 # Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
 BONE_REACH = 6
+# Alcance da bola de fogo, em casas (240 px), que para na tocha.
+FLAME_REACH = 7
+TORCH = "/"
 # Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 BONE_STOPS = "!◎⇒⇐⇑⇓✱"
 # Tudo que fica de pé no chão e não deixa passar: a tocha apara o fogo, mas o
@@ -237,18 +240,26 @@ def parse(path):
     if found:
         for slot, names in re.findall(r'"(\w)": \[(.*?)\]', found.group(1), re.S):
             slot_tools[slot] = sum(bit(n) for n in re.findall(r"Item\.Id\.(\w+)", names))
-    m = Map(rows, blocks, starting, rooms, slot_tools, drops)
+    one_crystal = bool(re.search(r"^const ONE_CRYSTAL := true$", text, re.M))
+    m = Map(rows, blocks, starting, rooms, slot_tools, drops, one_crystal)
     return m, items, goal, goal_mask, ways_down
 
 
 class Map:
-    def __init__(self, rows, blocks, starting=0, rooms=(), slot_tools=None, drops=None):
+    def __init__(
+        self, rows, blocks, starting=0, rooms=(), slot_tools=None, drops=None, one_crystal=False
+    ):
         self.rows = rows
         self.blocks = blocks
         self.slot_tools = slot_tools or {}
         self.starting = starting
         self.rooms = list(rooms)
         self.drops = drops or {}
+        self.one_crystal = one_crystal
+        # O cristal também troca com o jogador longe dele, por uma bomba deixada ao
+        # lado ou por um golpe de inimigo. Vale nas contas de quem pode ficar preso, e
+        # não nas do que a dungeon garante.
+        self.flips_anywhere = False
         self.room_by_cell = {
             (x + dx, y + dy): (x, y, w, h)
             for x, y, w, h in self.rooms
@@ -416,9 +427,10 @@ class Map:
         foi alcançada, ou, com o osso, a região de onde ele alcança a placa."""
         if reached_nodes is None:
             return False
-        if any(p in reached_nodes for p in self.plate_sources.get(node, ())):
+        door = node % self.count
+        if any(p in reached_nodes for p in self.plate_sources.get(door, ())):
             return True
-        throws = self.plate_throws.get(node, ())
+        throws = self.plate_throws.get(door, ())
         return bool(tools & bit("BOOMERANG")) and any(t in reached_nodes for t in throws)
 
     def block_reaches(self, block, switch):
@@ -498,6 +510,10 @@ class Map:
                 if to != node:
                     edges.add((node, to, target[1], target[2]))
         self.edges = sorted(edges)
+        self.count = len(self.node_slot)
+        self.home = self.node_of[self.find("@")]
+        if self.one_crystal:
+            self.split_by_crystal()
         self.location_nodes = {}
         for y, row in enumerate(self.rows):
             for x, character in enumerate(row):
@@ -507,6 +523,70 @@ class Map:
                         for dx, dy in STEPS
                         if (x + dx, y + dy) in self.node_of
                     ]
+
+    # Com um cristal para a dungeon inteira (ONE_CRYSTAL), a barreira de uma sala
+    # depende do golpe dado em outra. Cada região vale por duas, uma por estado do
+    # cristal: a de número n é count + n com a azul fechada, como no começo, e
+    # 2 * count + n com a laranja fechada. O número n sozinho só marca que alguma das
+    # duas foi alcançada, para quem não depende do cristal: os baús, o alvo, os
+    # interruptores e as placas.
+
+    def split_by_crystal(self):
+        """Reparte as regiões e as passagens pelos dois estados do cristal."""
+        self.find_hits()
+        self.node_slot = self.node_slot * 3
+        self.edges = sorted(self.in_both_states(self.edges) | self.hit_edges())
+        self.leaps = self.in_both_states(self.leaps)
+        self.home = self.in_state(self.home, 0)
+
+    def in_state(self, node, state):
+        return self.count * (1 + state) + node
+
+    def in_both_states(self, edges):
+        """As passagens, em cada estado do cristal em que o destino está aberto."""
+        return {
+            (self.in_state(node, state), self.in_state(to, state), need, gates)
+            for node, to, need, gates in edges
+            for state in (0, 1)
+            if self.blocks.get(self.node_slot[to]) != BARRIERS[state]
+        }
+
+    def hit_edges(self):
+        """Os golpes no cristal: quem está na região troca de estado."""
+        return {
+            (self.in_state(node, state), self.in_state(node, 1 - state), need, ())
+            for node, need in {(self.node_of[c], n) for c, needs in self.hits.items() for n in needs}
+            for state in (0, 1)
+        }
+
+    def find_hits(self):
+        """De onde se acerta um cristal, e com quê: da casa ao lado com a espada, e de
+        longe, em linha reta na mesma sala, com o osso, que passa por cima das tochas,
+        ou com a chama, que para nelas."""
+        self.hits = {}
+        for crystal in self.cells_of(CRYSTAL):
+            room = self.room_of_cell(crystal)
+            for dx, dy in STEPS:
+                lit = False
+                for k in range(1, max(BONE_REACH, FLAME_REACH) + 1):
+                    cell = (crystal[0] + dx * k, crystal[1] + dy * k)
+                    if cell not in self.node_of or self.room_of_cell(cell) != room:
+                        break
+                    if self.tile(cell) in BONE_STOPS:
+                        break
+                    lit = lit or self.tile(cell) == TORCH
+                    slot = self.slot_of(cell)
+                    if slot in (HOLE, WINDY, ABYSS, DROP) or self.tile(cell) == TORCH:
+                        continue
+                    if slot:
+                        break
+                    needs = self.hits.setdefault(cell, set())
+                    if k == 1:
+                        needs.add(0)
+                    if k <= BONE_REACH:
+                        needs.add(bit("BOOMERANG"))
+                    if k <= FLAME_REACH and not lit:
+                        needs.add(bit("FIRE"))
 
     def targets(self, cell):
         """Passos que saem da casa: os quatro vizinhos, a escada ao pé da qual ela
@@ -729,6 +809,9 @@ class Map:
             for edge in self.leaps:
                 self.leaps_from.setdefault(edge[0], []).append(edge)
         out = self.edges_from.get(node, [])
+        if self.flips_anywhere and node >= self.count:
+            state = node // self.count - 1
+            out = out + [(node, self.in_state(node % self.count, 1 - state), 0, ())]
         return out + self.leaps_from.get(node, []) if leaping else out
 
     def reachable_nodes(self, start, tools, opened, open_gates=(), stop=(), leaping=False):
@@ -736,7 +819,7 @@ class Map:
         guardada e é tentada de novo quando o alcance cresce, porque uma
         grade depende do que já foi alcançado. Com stop, a busca para assim
         que chega a uma região de stop. Com leaping, ele também pula buracos."""
-        reached = {start}
+        reached = {start, start % self.count}
         pending = list(self.edges_out(start, leaping))
         grew = start not in stop
         while grew:
@@ -750,7 +833,7 @@ class Map:
                     refused.append(edge)
                     continue
                 grew = True
-                reached.add(edge[1])
+                reached |= {edge[1], edge[1] % self.count}
                 if edge[1] in stop:
                     return reached
                 pending.extend(self.edges_out(edge[1], leaping))
@@ -771,24 +854,31 @@ class Map:
         """Alcance casa por casa, só para conferir o grafo. Uma grade cujo
         interruptor acaba de ser alcançado reabre a busca a partir das casas
         vizinhas dela."""
-        reached = {start}
+        # Cada casa vem com o estado do cristal, que só muda com ONE_CRYSTAL.
+        reached = {(start, 0)}
         nodes = {self.node_of[start]}
-        frontier = [start]
+        frontier = [(start, 0)]
 
         def reopen(cells):
             """Volta à busca nas casas já alcançadas em volta destas."""
-            for x, y in cells:
-                around = {(x + dx, y + dy) for dx, dy in STEPS}
-                if (x, y) not in reached:
+            for (x, y), state in itertools.product(cells, (0, 1)):
+                around = {((x + dx, y + dy), state) for dx, dy in STEPS}
+                if ((x, y), state) not in reached:
                     frontier.extend(around & reached - set(frontier))
 
         while True:
             while frontier:
-                cell = frontier.pop()
+                cell, state = frontier.pop()
+                hits = self.hits.get(cell, ()) if self.one_crystal else ()
+                if (cell, 1 - state) not in reached and any(tools & n == n for n in hits):
+                    reached.add((cell, 1 - state))
+                    frontier.append((cell, 1 - state))
                 for target in self.targets(cell):
-                    if target[0] in reached:
+                    if (target[0], state) in reached:
                         continue
                     if tools & target[1] != target[1]:
+                        continue
+                    if self.one_crystal and self.block_at(target[0]) == BARRIERS[state]:
                         continue
                     if not self.gates_open(target[2], nodes, tools):
                         continue
@@ -801,9 +891,9 @@ class Map:
                         self.node_of[target[0]],
                     ):
                         continue
-                    reached.add(target[0])
+                    reached.add((target[0], state))
                     nodes.add(self.node_of[target[0]])
-                    frontier.append(target[0])
+                    frontier.append((target[0], state))
             # Uma grade verde cuja placa acaba de ser alcançada reabre a
             # busca nas casas vizinhas dela.
             for node in self.plate_sources:
@@ -811,23 +901,23 @@ class Map:
                     reopen(self.node_cells(node))
             # Um puxão pela grade verde cuja placa acaba de ser alcançada
             # reabre a busca na casa de onde se lança.
-            for cell, pulls in self.leash_pulls.items():
-                if cell not in reached or cell in frontier:
+            for (cell, pulls), state in itertools.product(self.leash_pulls.items(), (0, 1)):
+                if (cell, state) not in reached or (cell, state) in frontier:
                     continue
                 for target in pulls:
                     if (
                         target[2]
-                        and target[0] not in reached
+                        and (target[0], state) not in reached
                         and tools & target[1]
                         and self.gates_open(target[2], nodes, tools)
                     ):
-                        frontier.append(cell)
+                        frontier.append((cell, state))
                         break
             for slot in self.gates:
                 if self.gate_source.get(slot) in nodes:
                     reopen(self.gate_cells[slot])
             if not frontier:
-                return reached
+                return {cell for cell, _ in reached}
 
     def node_cells(self, node):
         if not hasattr(self, "cells_by_node"):
@@ -840,7 +930,7 @@ class Map:
         """Abre tudo o que alcança com as portas dadas, ganha os itens e
         repete até não haver novidade. Devolve também a ordem em que os baús
         se tornam alcançáveis, em esferas."""
-        start = self.node_of[self.find("@")]
+        start = self.home
         tools, keys, collected = self.starting, 0, set()
         order = []
         while True:
@@ -1110,14 +1200,14 @@ def check_ledge(m, slot, kind, cells, errors):
 def check_mech_slot(m, slot, kind, errors):
     """Porta de mecanismo: cada grupo de casas vizinhas é um retângulo cheio,
     e a sala tem o objeto que abre a porta."""
-    nodes = sorted(set(n for n, s in enumerate(m.node_slot) if s == slot))
+    nodes = [n for n, s in enumerate(m.node_slot[: m.count]) if s == slot]
     for node in nodes:
         cells = m.node_cells(node)
         where, w, h = bounds(cells)
         if w * h != len(cells):
             errors.append("vaga %s em %s não é um retângulo" % (slot, where))
         needs = ROOM_NEEDS.get(kind)
-        if needs:
+        if needs and not (m.one_crystal and kind in BARRIERS):
             room = m.room_of_cell(cells[0])
             found = any(
                 m.room_of_cell(c) == room for character in needs for c in m.cells_of(character)
@@ -1166,6 +1256,11 @@ def check_crystals(m, errors):
     pedaço de chão da sala tem uma saída ou um cristal ao lado. O cristal pode
     trocar com o jogador em qualquer canto dela, por uma bomba deixada para
     trás ou por um golpe de inimigo, e um canto sem nenhum dos dois o prende."""
+    if m.one_crystal:
+        # O golpe pode vir de outra sala: check_logic olha a dungeon inteira.
+        if not m.cells_of(CRYSTAL):
+            errors.append("um cristal para a dungeon inteira, e nenhum cristal no mapa")
+        return
     slots = [slot for slot, kind in m.blocks.items() if kind in BARRIERS]
     rooms = {m.room_of_cell(cell) for slot in slots for cell in m.cells_of(slot)}
     for room, closed in itertools.product(sorted(rooms), BARRIERS):
@@ -1232,7 +1327,6 @@ def check_heights(m, errors):
 
 def check_logic(m, items, goal, goal_mask, errors):
     start = m.find("@")
-    start_node = m.node_of[start]
     # Só as ferramentas que o capítulo dá, ou com que o personagem chega,
     # mudam o alcance. Testar as outras só multiplicaria as combinações
     # (com os itens novos de 2026-12-04 eram 2 elevado a 13).
@@ -1255,22 +1349,25 @@ def check_logic(m, items, goal, goal_mask, errors):
                 for opened in itertools.combinations(m.locked, size):
                     opened = set(opened)
                     cells = m.reachable_cells(start, tools, opened)
-                    nodes = m.reachable_nodes(start_node, tools, opened)
-                    if {m.node_of[c] for c in cells} != nodes:
+                    nodes = m.reachable_nodes(m.home, tools, opened)
+                    if {m.node_of[c] for c in cells} != {n % m.count for n in nodes}:
                         errors.append("grafo e casas discordam com %s %s" % (tools, opened))
                     if trap_found:
                         continue
-                    nodes = m.reachable_nodes(start_node, tools, opened, leaping=True)
+                    m.flips_anywhere = m.one_crystal
+                    nodes = m.reachable_nodes(m.home, tools, opened, leaping=True)
+                    m.flips_anywhere = False
                     open_gates = m.open_gates_from(nodes, tools)
                     # Quem chega a uma região que volta ao início também
                     # volta, então a busca para na primeira dessas.
-                    returns = {start_node}
-                    for node in sorted(nodes):
+                    returns = {m.home}
+                    # As marcas, sem estado do cristal, não têm passagens.
+                    for node in sorted(n for n in nodes if n >= m.home - m.home % m.count):
                         back = m.reachable_nodes(node, tools, opened, open_gates, returns, True)
                         if back & returns:
                             returns.add(node)
                         else:
-                            cell = next(c for c, n in m.node_of.items() if n == node)
+                            cell = next(c for c, n in m.node_of.items() if n == node % m.count)
                             errors.append(
                                 "armadilha perto de %s com ferramentas %d e portas %s"
                                 % (cell, tools, sorted(opened))
@@ -1283,6 +1380,12 @@ def check_logic(m, items, goal, goal_mask, errors):
     stuck = []
     if not m.is_beatable(items, goal, goal_mask, stuck):
         errors.append("o capítulo não é vencível, preso com as portas %s" % stuck)
+    # A bomba ao lado do cristal deixa passar por uma cerca sem o osso, e a chave gasta
+    # antes da hora também não pode trancar ninguém para fora.
+    m.flips_anywhere = m.one_crystal
+    if not stuck and not m.is_beatable(items, goal, goal_mask, stuck):
+        errors.append("com a bomba no cristal, dá para ficar preso com as portas %s" % stuck)
+    m.flips_anywhere = False
     keys = sum(1 for item in items.values() if item == "KEY")
     if keys < len(m.locked):
         errors.append("%d chaves para %d portas trancadas" % (keys, len(m.locked)))
@@ -1302,7 +1405,7 @@ def main(path):
     print("salas: %d, maiores: %s" % (len(rooms), big))
     print(
         "regiões: %d, passagens: %d, portas trancadas: %d, chaves: %d"
-        % (len(m.node_slot), len(m.edges), len(m.locked), keys)
+        % (m.count, len(m.edges), len(m.locked), keys)
     )
     print("esferas dos baús, com todas as portas abertas:")
     for i, sphere in enumerate(order):

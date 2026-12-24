@@ -88,6 +88,9 @@ var ways_down: Array = []
 ## Ferramentas que uma vaga exige além da regra do tipo dela (SLOT_TOOLS),
 ## como Item.Id, pela vaga: as tochas que só o osso alcança, por exemplo.
 var slot_tools := {}
+## O golpe em qualquer cristal troca as barreiras da dungeon inteira, e não só as da
+## sala dele (ONE_CRYSTAL).
+var one_crystal := false
 
 
 ## Verdadeiro para as dungeons de teste do menu (TEST_SOURCES).
@@ -147,4 +150,5 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.ways_down = constants.get("WAYS_DOWN", [])
 	data.drops = constants.get("DROPS", {})
 	data.slot_tools = constants.get("SLOT_TOOLS", {})
+	data.one_crystal = constants.get("ONE_CRYSTAL", false)
 	return data

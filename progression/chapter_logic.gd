@@ -38,6 +38,11 @@ extends RefCounted
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
 ## as tochas que só o osso alcança.
 ##
+## Com um cristal só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
+## barreira de uma sala depende do golpe dado em outra, e cada região vale por duas, uma
+## por estado do cristal. De onde se acerta um cristal se troca de estado: da casa ao lado
+## com a espada e de longe com o osso, que passa por cima das tochas, ou com a chama.
+##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
 ## GLIDE_GAP casas entre duas casas de chão do mesmo nível passa com o voo
@@ -71,8 +76,11 @@ const LEASH_REACH := 7
 const WIND_REACH := 7
 ## Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
 const BONE_REACH := 6
+## Alcance da bola de fogo, em casas (240 px), que para na tocha.
+const FLAME_REACH := 7
 ## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
+const CRYSTAL := "!"
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
 ## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
@@ -144,6 +152,11 @@ var _locked: Array[String] = []
 var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
 ## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
 var _drops := {}
+## Quantas regiões o mapa tem. Com um cristal para a dungeon inteira, a região n é
+## _count + n com a barreira azul fechada, como no começo, e 2 * _count + n com a
+## laranja fechada. O número n sozinho só marca que alguma das duas foi alcançada, para
+## quem não depende do cristal: os baús, o chefe, os interruptores e as placas.
+var _count := 0
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
 
@@ -168,7 +181,11 @@ func _init(data: ChapterData) -> void:
 			ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE:
 				_solid[slot] = true
 	_build_graph()
+	_count = _node_slot.size()
 	_start_node = _node_of.get(map.find("@"), NO_NODE)
+	if data.one_crystal:
+		_split_by_crystal()
+		_start_node += _count
 	_goal_node = _node_of.get(map.find(data.goal), NO_NODE)
 
 
@@ -227,7 +244,7 @@ func _dead_ends(items: Dictionary, tools: int) -> Array[Visit]:
 func _begin(tools: int) -> Visit:
 	var visit := Visit.new()
 	visit.tools = tools
-	visit.reached[_start_node] = true
+	_reach(visit, _start_node)
 	visit.refused = _edges_from[_start_node].duplicate()
 	return visit
 
@@ -269,10 +286,15 @@ func _spread(visit: Visit) -> void:
 				continue
 			if _can_pass(edge, visit):
 				grew = true
-				visit.reached[edge[1]] = true
+				_reach(visit, edge[1])
 				pending.append_array(_edges_from[edge[1]])
 			else:
 				visit.refused.append(edge)
+
+
+func _reach(visit: Visit, node: int) -> void:
+	visit.reached[node] = true
+	visit.reached[node % _count] = true
 
 
 ## Portas trancadas em que dá para gastar uma chave agora: ainda fechadas e vizinhas de
@@ -301,10 +323,11 @@ func _can_pass(edge: Array, visit: Visit) -> bool:
 ## Verdadeiro se a região de alguma placa da sala da grade verde já foi
 ## alcançada, ou, com o osso bumerangue, a região de onde ele alcança a placa.
 func _plate_reached(gate: int, visit: Visit) -> bool:
-	if _touches(visit.reached, _plate_sources.get(gate, [])):
+	var door := gate % _count
+	if _touches(visit.reached, _plate_sources.get(door, [])):
 		return true
 	var bone := Item.has(visit.tools, Item.Id.BOOMERANG)
-	return bone and _touches(visit.reached, _plate_throws.get(gate, []))
+	return bone and _touches(visit.reached, _plate_throws.get(door, []))
 
 
 ## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
@@ -457,6 +480,63 @@ func _build_graph() -> void:
 			if _node_of.has(chest + step):
 				nodes.append(_node_of[chest + step])
 		_location_nodes[location] = nodes
+
+
+## Reparte as regiões e as passagens pelos dois estados do cristal, como em
+## tools/check_chapter.py.
+func _split_by_crystal() -> void:
+	var closed := [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
+	var edges := _edges_from
+	var kinds: Array = _node_slot.map(func(slot: String) -> int: return map.block_type(slot))
+	_node_slot = _node_slot + _node_slot + _node_slot
+	_edges_from = []
+	for node: int in _count:
+		_edges_from.append([])
+	for state: int in 2:
+		var base := _count * (1 + state)
+		for node: int in _count:
+			var ways := []
+			for edge: Array in edges[node]:
+				if kinds[edge[1]] != closed[state]:
+					ways.append([base + node, base + edge[1], edge[2], edge[3]])
+			_edges_from.append(ways)
+	for hit: Array in _crystal_hits():
+		for state: int in 2:
+			var from := _count * (1 + state) + int(hit[0])
+			_edges_from[from].append([from, _count * (2 - state) + int(hit[0]), hit[1], []])
+
+
+## Regiões de onde se acerta um cristal, com a ferramenta que o golpe exige.
+func _crystal_hits() -> Array:
+	var hits := []
+	for crystal: Vector2i in map.find_all(CRYSTAL):
+		for step: Vector2i in ChapterMap.STEPS:
+			var lit := false
+			for k: int in range(1, maxi(BONE_REACH, FLAME_REACH) + 1):
+				var cell := crystal + step * k
+				if not _in_line(cell, _rooms.of_cell(crystal)):
+					break
+				var torch := map.tile(cell) == MapLegend.TORCH
+				lit = lit or torch
+				if torch or _slot_of(cell) != "":
+					continue
+				if k == 1:
+					hits.append([_node_of[cell], 0])
+				if k <= BONE_REACH:
+					hits.append([_node_of[cell], Item.bit(Item.Id.BOOMERANG)])
+				if k <= FLAME_REACH and not lit:
+					hits.append([_node_of[cell], Item.bit(Item.Id.FIRE)])
+	return hits
+
+
+## Se o osso segue pela casa, na sala em que foi lançado: a parede, os bloqueios e os
+## objetos em que ele bate (BONE_STOPS) cortam a linha.
+func _in_line(cell: Vector2i, room: Rect2i) -> bool:
+	if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
+		return false
+	var slot := _slot_of(cell)
+	var open := slot in ["", MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]
+	return open and not BONE_STOPS.contains(map.tile(cell))
 
 
 ## Liga a região de uma casa à de onde se chega dela, se ainda não estiver ligada assim.
@@ -659,16 +739,9 @@ func _bone_sources(plate: Vector2i) -> Array[int]:
 	for step: Vector2i in ChapterMap.STEPS:
 		for k: int in range(1, BONE_REACH + 1):
 			var cell := plate + step * k
-			if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
+			if not _in_line(cell, room):
 				break
-			if BONE_STOPS.contains(map.tile(cell)):
-				break
-			var slot := _slot_of(cell)
-			if slot in [MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]:
-				continue
-			if slot != "":
-				break
-			if not sources.has(_node_of[cell]):
+			if _slot_of(cell) == "" and not sources.has(_node_of[cell]):
 				sources.append(_node_of[cell])
 	return sources
 

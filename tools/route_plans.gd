@@ -164,43 +164,46 @@ const CHAPTER_THREE := [
 const KENNEL := [
 	["chest", "A"],
 	["chest", "D"],
-	["chest", "E"],
+	# Rua: o cristal da entrada abre a cerca azul.
+	["sword", Vector2i(34, 50), UP],
+	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	["chest", "B"],
-	# Canil central (2,2): o olho do outro lado do buraco.
-	["throw", Vector2i(41, 24), UP],
-	["expect", Vector2i(40, 20), ChapterMap.Block.EYE_DOOR],
-	# Depósito (0,2): a chama na tocha do canto, o osso em brasa leva o fogo
-	# às duas tochas do fundo dos corredores, uma para cima e outra para o
-	# lado, antes que a primeira apague.
-	["fire", Vector2i(8, 26), UP],
-	["throw", Vector2i(8, 26), UP],
-	["throw", Vector2i(7, 25), RIGHT],
-	["expect", Vector2i(0, 20), ChapterMap.Block.TORCH_DOOR],
-	["chest", "C"],
-	# Pátio das tochas (2,1): a chama na boca, o osso leva o fogo ao fundo.
-	["fire", Vector2i(55, 16), UP],
-	["throw", Vector2i(55, 16), UP],
-	["expect", Vector2i(40, 10), ChapterMap.Block.TORCH_DOOR],
-	# Sala dos cristais (1,1): o cristal leste abre a azul, o oeste a laranja.
-	["throw", Vector2i(35, 15), UP],
-	["throw", Vector2i(25, 15), DOWN],
-	# Canil dos fundos (0,1): o osso liga a placa da ilha, e a grade verde
-	# abre o cercado da chave. A placa de dentro abre a saída.
-	["throw", Vector2i(6, 14), RIGHT, 5],
-	["go", Vector2i(3, 13)],
+	# Casa do osso: o olho do outro lado do buraco.
+	["throw", Vector2i(62, 38), RIGHT],
+	["expect", Vector2i(48, 34), ChapterMap.Block.EYE_DOOR],
+	# Rua: o osso por cima da tocha da casinha. Abre a laranja, e depois a azul do
+	# norte.
+	["throw", Vector2i(33, 40), UP],
+	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER_ALT],
+	["throw", Vector2i(39, 26), LEFT],
+	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
+	["chest", "E"],
+	["expect", Vector2i(48, 22), ChapterMap.Block.SHUTTER],
+	# Poço: o bloco abre a volta para os canis, e o osso liga a placa da ilha.
+	["push", Vector2i(24, 25), LEFT, 400],
+	["throw", Vector2i(13, 27), DOWN, 5],
+	["go", Vector2i(9, 24)],
+	# Tochas: a chama na do canto, e o osso leva o fogo às duas do fundo.
+	["fire", Vector2i(18, 14), UP],
+	["throw", Vector2i(18, 14), UP],
+	["throw", Vector2i(20, 12), LEFT],
+	["expect", Vector2i(0, 8), ChapterMap.Block.TORCH_DOOR],
 	["chest", "F"],
-	["go", Vector2i(2, 14)],
-	["throw", Vector2i(25, 15), DOWN],
-	# Jaula do olho (3,1).
-	["throw", Vector2i(77, 14), UP],
-	["push", Vector2i(73, 17), LEFT, 360],
-	["throw", Vector2i(62, 15), DOWN],
-	["expect", Vector2i(60, 10), ChapterMap.Block.EYE_DOOR],
 	["chest", "H"],
-	["expect", Vector2i(80, 10), ChapterMap.Block.SHUTTER],
-	# Torre (3,0): o cristal atrás da barreira laranja.
-	["throw", Vector2i(64, 6), UP],
+	["go", Vector2i(11, 24)],
+	["go", Vector2i(12, 24)],
+	["go", Vector2i(9, 26)],
+	["chest", "C"],
+	# Torre: o olho, e um cristal depois de cada cerca.
+	["throw", Vector2i(33, 13), LEFT],
+	["expect", Vector2i(28, 10), ChapterMap.Block.EYE_DOOR],
+	["throw", Vector2i(61, 13), UP],
+	["expect", Vector2i(48, 8), ChapterMap.Block.BARRIER_ALT],
+	["throw", Vector2i(70, 10), RIGHT],
+	["expect", Vector2i(48, 8), ChapterMap.Block.BARRIER],
 	["chest", "I"],
+	["throw", Vector2i(70, 10), RIGHT],
+	["throw", Vector2i(61, 13), UP],
 	["boss"],
 ]
 

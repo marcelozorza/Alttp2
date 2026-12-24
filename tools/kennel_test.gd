@@ -5,21 +5,26 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/kennel_test.tscn
 ##
-## Abre o canil, dá o osso ao Giorgino e resolve, pelos botões, cada sala que
-## pede o osso: o olho do canil central, as tochas do pátio (a chama para na
-## tocha da boca do corredor e só o osso leva o fogo ao fundo), os dois
-## cristais da sala dos cristais (a chama não passa da tocha), a jaula do
-## olho com a grade do bloco e o cristal da torre. Depois confere o cão de
-## guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
-## cara durante a investida derruba, e derrubado a espada fere. Cada
-## conferência imprime uma linha, e a última diz quantas falharam. Não muda
-## nada no projeto.
+## Abre o canil, dá o osso ao Giorgino e resolve, pelos botões, o que pede o osso: o
+## olho da casa do osso, o cristal da rua, que troca as cercas da dungeon inteira (a
+## chama para na tocha da casinha), as tochas (a chama acende só a do canto e o osso leva
+## o fogo ao fundo dos corredores), a placa da ilha e os cristais da torre. Depois confere
+## o cão de guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
+## cara durante a investida derruba, e derrubado a espada fere. Cada conferência imprime
+## uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const KENNEL := "res://world/kennel/kennel_data.gd"
 ## Botão em que o teste põe o osso. A chama fica no Y, como num jogo novo.
 const BONE_BUTTON := &"item_a"
 const FIRE_BUTTON := &"item_y"
 const FLIGHT_LIMIT := 240
+## Primeira casa de cada sala (ROOMS, nos dados).
+const STREET := Vector2i(28, 10)
+const BONE_HOUSE := Vector2i(48, 34)
+const WELL := Vector2i(4, 22)
+const TORCHES := Vector2i(0, 8)
+const TOWER := Vector2i(48, 8)
+const DEN := Vector2i(28, 0)
 
 
 func _run() -> void:
@@ -30,10 +35,11 @@ func _run() -> void:
 	Loadout.assign(FIRE_BUTTON, Item.Id.FIRE)
 	Loadout.assign(BONE_BUTTON, Item.Id.BOOMERANG)
 	_player.invulnerable = true
-	await _check_center_eye()
+	_remove_enemies()
+	await _check_eye()
+	await _check_street()
+	await _check_well()
 	await _check_torches()
-	await _check_crystals()
-	await _check_cage()
 	await _check_tower()
 	await _check_boss()
 	await _finish_checks("CANIL")
@@ -58,123 +64,92 @@ func _fire() -> void:
 	await _frames(45)
 
 
-## Canil central: o olho do outro lado do buraco abre a porta norte.
-func _check_center_eye() -> void:
-	var screen := Vector2i(2, 2)
-	await _place(_spot(screen, Vector2(0, 3)), Vector2.UP)
-	_expect(
-		"canil central: a porta do olho começa fechada",
-		_all_open(screen, ChapterMap.Block.EYE_DOOR, false)
+## Se as portas de um tipo, na sala que começa numa casa, estão abertas ou fechadas.
+func _doors(corner: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
+	return _doors_are(_room_of(corner), kind, open)
+
+
+## Se as cercas estão no estado do cristal: a azul e a laranja nunca ficam iguais.
+func _fences(corner: Vector2i, blue_open: bool) -> bool:
+	return (
+		_doors(corner, ChapterMap.Block.BARRIER, blue_open)
+		and _doors(corner, ChapterMap.Block.BARRIER_ALT, not blue_open)
 	)
+
+
+## Casa do osso: o olho do outro lado do buraco abre a porta do atalho.
+func _check_eye() -> void:
+	await _go(BONE_HOUSE + Vector2i(14, 4), Vector2.RIGHT)
+	var kind := ChapterMap.Block.EYE_DOOR
+	_expect("casa do osso: a porta do olho começa fechada", _doors(BONE_HOUSE, kind, false))
 	await _hold(&"attack", 2)
 	await _frames(20)
-	_expect(
-		"canil central: a espada não abre o olho",
-		_all_open(screen, ChapterMap.Block.EYE_DOOR, false)
-	)
+	_expect("casa do osso: a espada não abre o olho", _doors(BONE_HOUSE, kind, false))
 	await _throw()
-	_expect(
-		"canil central: o osso abre o olho e a porta", _all_open(screen, ChapterMap.Block.EYE_DOOR)
-	)
+	_expect("casa do osso: o osso abre o olho e a porta", _doors(BONE_HOUSE, kind))
+	_expect("casa do osso: a porta do olho da rua segue fechada", _doors(STREET, kind, false))
 
 
-## Pátio das tochas: a chama acende só a tocha da boca do corredor, e o osso
-## leva o fogo às duas do fundo.
-func _check_torches() -> void:
-	var screen := Vector2i(2, 1)
-	var torches := _in_screen(screen, TimedTorch)
-	torches.sort_custom(
-		func(a: Node2D, b: Node2D) -> bool: return a.global_position.y > b.global_position.y
-	)
-	_expect("tochas: três no corredor", torches.size() == 3)
-	await _place(_spot(screen, Vector2(14, 5)), Vector2.UP)
-	await _fire()
-	var mouth: TimedTorch = torches[0]
-	var deep := torches.slice(1)
-	_expect("tochas: a chama acende a da boca", mouth.lit)
-	_expect(
-		"tochas: a chama não chega às do fundo",
-		not (deep[0] as TimedTorch).lit and not (deep[1] as TimedTorch).lit
-	)
-	_expect("tochas: a porta segue fechada", _all_open(screen, ChapterMap.Block.TORCH_DOOR, false))
-	await _throw()
-	_expect(
-		"tochas: o osso acende as do fundo",
-		(deep[0] as TimedTorch).lit and (deep[1] as TimedTorch).lit
-	)
-	_expect("tochas: a porta amarela abre", _all_open(screen, ChapterMap.Block.TORCH_DOOR))
-
-
-## Sala dos cristais: do lado leste, o cristal abre a barreira azul e fecha a
-## laranja; do lado oeste, o outro cristal faz o contrário.
-func _check_crystals() -> void:
-	var screen := Vector2i(1, 1)
-	_expect(
-		"cristais: azul fechada e laranja aberta no início",
-		(
-			_all_open(screen, ChapterMap.Block.BARRIER, false)
-			and _all_open(screen, ChapterMap.Block.BARRIER_ALT)
-		)
-	)
-	await _place(_spot(screen, Vector2(14, 4)), Vector2.UP)
-	await _fire()
-	_expect(
-		"cristais: a chama para na tocha e não troca o cristal",
-		_all_open(screen, ChapterMap.Block.BARRIER, false)
-	)
-	await _throw()
-	_expect(
-		"cristais: o osso troca, a azul abre e a laranja fecha",
-		(
-			_all_open(screen, ChapterMap.Block.BARRIER)
-			and _all_open(screen, ChapterMap.Block.BARRIER_ALT, false)
-		)
-	)
-	await _place(_spot(screen, Vector2(4, 4)), Vector2.DOWN)
-	await _throw()
-	_expect(
-		"cristais: o cristal oeste abre a saída laranja",
-		(
-			_all_open(screen, ChapterMap.Block.BARRIER, false)
-			and _all_open(screen, ChapterMap.Block.BARRIER_ALT)
-		)
-	)
-
-
-## Jaula do olho: um olho do outro lado do buraco e outro atrás da grade, que
-## o bloco pesado abre.
-func _check_cage() -> void:
-	var screen := Vector2i(3, 1)
-	await _place(_spot(screen, Vector2(16, 3)), Vector2.UP)
-	await _throw()
-	_expect(
-		"jaula: um olho só não abre a porta", _all_open(screen, ChapterMap.Block.EYE_DOOR, false)
-	)
-	await _place(_spot(screen, Vector2(12, 6)), Vector2.LEFT)
-	await _hold(&"move_left", 360)
+## Rua: a espada bate no cristal da entrada e só o osso alcança o da casinha. Cada golpe
+## troca as cercas das outras salas também.
+func _check_street() -> void:
+	_expect("rua: azul fechada e laranja aberta no início", _fences(STREET, false))
+	await _go(STREET + Vector2i(6, 40), Vector2.UP)
+	await _hold(&"attack", 2)
 	await _frames(20)
-	var gate_open := false
-	for gate: Node in _in_screen(screen, SwitchDoor):
-		gate_open = (gate as SwitchDoor).open
-	_expect("jaula: o bloco no interruptor abre a grade", gate_open)
-	await _place(_spot(screen, Vector2(1, 4)), Vector2.DOWN)
-	await _throw()
-	_expect(
-		"jaula: o osso pela grade abre o segundo olho e a porta",
-		_all_open(screen, ChapterMap.Block.EYE_DOOR)
-	)
-
-
-## Torre: o cristal atrás da barreira laranja abre a azul do baú.
-func _check_tower() -> void:
-	var screen := Vector2i(3, 0)
-	await _place(_spot(screen, Vector2(3, 5)), Vector2.UP)
+	_expect("rua: a espada no cristal abre a azul e fecha a laranja", _fences(STREET, true))
+	_expect("rua: o golpe vale para a torre", _fences(TOWER, true))
+	await _go(STREET + Vector2i(5, 30), Vector2.UP)
 	await _fire()
-	_expect(
-		"torre: a chama não chega ao cristal", _all_open(screen, ChapterMap.Block.BARRIER, false)
-	)
+	_expect("rua: a chama para na tocha da casinha", _fences(STREET, true))
 	await _throw()
-	_expect("torre: o osso abre a barreira azul", _all_open(screen, ChapterMap.Block.BARRIER))
+	_expect("rua: o osso passa por cima da tocha e troca as cercas", _fences(STREET, false))
+	_expect("rua: o golpe de longe também vale para a torre", _fences(TOWER, false))
+
+
+## Poço: o osso liga de longe a placa da ilha, e a grade verde fecha sozinha.
+func _check_well() -> void:
+	await _go(WELL + Vector2i(9, 5), Vector2.DOWN)
+	await _throw()
+	_expect("poço: o osso liga a placa da ilha", _doors(WELL, ChapterMap.Block.TIMED_GATE))
+	await _frames(300)
+	_expect("poço: a grade verde fecha", _doors(WELL, ChapterMap.Block.TIMED_GATE, false))
+
+
+## Tochas: a chama acende só a do canto, e o osso em brasa leva o fogo às do fundo dos
+## dois corredores.
+func _check_torches() -> void:
+	var kind := ChapterMap.Block.TORCH_DOOR
+	var torches := {}
+	for torch: TimedTorch in _in_room(_room_of(TORCHES), TimedTorch):
+		torches[ChapterMap.cell_of(torch.global_position) - TORCHES] = torch
+	_expect("tochas: três nos corredores", torches.size() == 3)
+	var corner: TimedTorch = torches[Vector2i(18, 4)]
+	var north: TimedTorch = torches[Vector2i(18, 1)]
+	var west: TimedTorch = torches[Vector2i(14, 4)]
+	await _go(TORCHES + Vector2i(18, 6), Vector2.UP)
+	await _fire()
+	_expect("tochas: a chama acende a do canto", corner.lit)
+	_expect("tochas: a chama não chega às do fundo", not north.lit and not west.lit)
+	await _throw()
+	_expect("tochas: o osso acende a do norte", north.lit)
+	_expect("tochas: a porta segue fechada", _doors(TORCHES, kind, false))
+	await _go(TORCHES + Vector2i(20, 4), Vector2.LEFT, 2)
+	await _throw()
+	_expect("tochas: o osso acende a do oeste e a porta abre", _doors(TORCHES, kind))
+
+
+## Torre: o olho do alto da rua abre a porta, e o cristal de cada cerca abre a seguinte.
+func _check_tower() -> void:
+	await _go(STREET + Vector2i(6, 3), Vector2.LEFT)
+	await _throw()
+	_expect("torre: o olho da rua abre a porta", _doors(STREET, ChapterMap.Block.EYE_DOOR))
+	await _go(TOWER + Vector2i(22, 2), Vector2.RIGHT)
+	await _throw()
+	_expect("torre: o cristal do leste abre a cerca azul", _fences(TOWER, true))
+	await _go(TOWER + Vector2i(13, 5), Vector2.UP)
+	await _throw()
+	_expect("torre: o cristal do meio a fecha de novo", _fences(TOWER, false))
 
 
 ## Espera o cão chegar a um estado, até um limite de quadros.
@@ -187,9 +162,9 @@ func _wait_state(dog: GuardDog, state: Boss.State, limit: int) -> bool:
 
 
 func _check_boss() -> void:
-	var screen := Vector2i(2, 0)
-	await _place(_spot(screen, Vector2(9, 7)), Vector2.UP)
-	var dogs := _in_screen(screen, GuardDog)
+	var front := DEN + Vector2i(10, 8)
+	await _go(front, Vector2.UP)
+	var dogs := _in_room(_room_of(DEN), GuardDog)
 	_expect("cão: está na sala", dogs.size() == 1)
 	if dogs.is_empty():
 		return
@@ -210,7 +185,7 @@ func _check_boss() -> void:
 	_expect("cão: o osso de costas não derruba", not dog.is_stunned())
 	await _frames(60)
 	# Agora de frente: o Giorgino embaixo, virado para cima, joga no aviso.
-	await _place(_spot(screen, Vector2(9, 7)), Vector2.UP)
+	await _go(front, Vector2.UP)
 	var stunned := false
 	if await _wait_state(dog, Boss.State.CHARGE_WINDUP, 240):
 		var direction: Vector2 = dog.get("_charge_direction")

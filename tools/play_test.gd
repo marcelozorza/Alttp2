@@ -312,6 +312,18 @@ func _in_screen(screen: Vector2i, script: Script) -> Array:
 	)
 
 
+## A sala de uma casa.
+func _room_of(cell: Vector2i) -> Rect2i:
+	return _chapter.rooms.of_cell(cell)
+
+
+## Objetos de uma classe dentro de uma sala qualquer.
+func _in_room(room: Rect2i, script: Script) -> Array:
+	return _in_chapter(script).filter(
+		func(node: Node2D) -> bool: return room.has_point(ChapterMap.cell_of(node.global_position))
+	)
+
+
 ## A sala de uma tela da grade.
 func _room_at(screen: Vector2i) -> Rect2i:
 	return _chapter.rooms.of_cell(screen * ChapterRooms.ROOM_TILES)
@@ -325,8 +337,7 @@ func _all_open(screen: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
 
 ## O mesmo, numa sala qualquer.
 func _doors_are(room: Rect2i, kind: ChapterMap.Block, open := true) -> bool:
-	var all: Dictionary = _chapter.mechanisms.get("_doors")
-	var doors: Array = all.get([room, kind], [])
+	var doors := _chapter.mechanisms.doors_of(room, kind)
 	return (
 		not doors.is_empty() and doors.all(func(door: MechDoor) -> bool: return door.open == open)
 	)

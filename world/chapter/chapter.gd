@@ -146,6 +146,7 @@ func _ready() -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
+	mechanisms.one_crystal = data.one_crystal
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
 	_map_view.map = map.to_draw()
