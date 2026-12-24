@@ -19,11 +19,13 @@ func _run() -> void:
 	Loadout.assign(LEASH_SLOT, Item.Id.LEASH)
 	Loadout.assign(EARS_SLOT, Item.Id.EARS)
 	Loadout.assign(SPRING_SLOT, Item.Id.SPRING)
+	await _check_collapse()
 	await _check_windy_pit()
+	await _check_descent()
+	await _check_bottom()
 	await _check_block()
 	await _check_race()
 	await _check_leap()
-	await _check_descent()
 	await _check_boss()
 	await _finish_checks("MINA")
 
@@ -53,13 +55,26 @@ func _check_logic(data: ChapterData) -> void:
 	)
 
 
-## A primeira descida do poço: os ventiladores em (44, 29) e (44, 31) sopram para oeste
-## sobre os buracos de (40, 30) a (43, 30). Voando com as orelhas, o Giorgino não passa.
-## A guia, lançada de (39, 30), o puxa até (45, 30), diante da estaca.
+## O piso desabado da entrada: o buraco grande cai na galeria das escoras, e o do
+## quartinho atrás da parede rachada, na prateleira da chave A. Cair não fere.
+func _check_collapse() -> void:
+	await _fall(Vector2i(16, 6), Vector2i(16, 18), "entrada: o piso desabado cai na galeria")
+	await _fall(Vector2i(23, 1), Vector2i(23, 13), "entrada: o buraco escondido cai na prateleira")
+
+
+## Solta o Giorgino numa casa de buraco e confere onde ele cai, sem perder vida.
+func _fall(from: Vector2i, to: Vector2i, what: String) -> void:
+	await _go(from, Vector2.DOWN, 90)
+	_expect(what, _here() == to and _player.health == _player.max_health)
+
+
+## O primeiro patamar do poço: os ventiladores em (46, 26) e (46, 28) sopram para oeste
+## sobre os buracos de (42, 27) a (45, 27). Voando com as orelhas, o Giorgino não passa.
+## A guia, lançada de (41, 27), o puxa até (47, 27), diante da estaca.
 func _check_windy_pit() -> void:
 	# No vento, o Giorgino parado é empurrado para oeste: o teste lança logo
 	# depois de chegar, como o jogador que segue segurando a direção.
-	await _go(Vector2i(39, 30), Vector2.RIGHT, 2)
+	await _go(Vector2i(41, 27), Vector2.RIGHT, 2)
 	var best := _player.global_position.x
 	var flew := false
 	Input.action_press(&"move_right")
@@ -76,43 +91,46 @@ func _check_windy_pit() -> void:
 	print("  vento: as orelhas chegaram até x=%.0f" % best)
 	_expect(
 		"vento: as orelhas voam, mas não atravessam o poço",
-		flew and best < _center(Vector2i(41, 30)).x
+		flew and best < _center(Vector2i(43, 27)).x
 	)
-	await _go(Vector2i(39, 30), Vector2.RIGHT, 2)
+	await _go(Vector2i(41, 27), Vector2.RIGHT, 2)
 	var frames := await _throw()
 	print("  vento: %d ticks com a guia fora, em %s" % [frames, _player.global_position / TILE])
-	_expect("vento: a guia puxa o Giorgino contra o vento até a estaca", _near(Vector2i(45, 30)))
+	_expect("vento: a guia puxa o Giorgino contra o vento até a estaca", _near(Vector2i(47, 27)))
 
 
-## A galeria do bloco: o bloco em (1, 33), colado na parede, e o interruptor em (16, 33).
-## A guia o puxa uma casa, e aí ele se empurra até o interruptor.
+## A galeria do bloco: o bloco em (10, 29), na ponta de um píer, com buraco atrás, e o
+## interruptor em (15, 29). De (16, 29), a guia o traz uma casa por puxão até travar.
 func _check_block() -> void:
 	var gate := _chapter.obstacle_at("g") as SwitchDoor
 	var block := _find(HeavyBlock) as HeavyBlock
-	await _go(Vector2i(6, 33), Vector2.LEFT)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	await _pull_block()
 	var cell := ChapterMap.cell_of(block.global_position - Vector2(0.0, HeavyBlock.CENTER_HEIGHT))
 	print("  bloco: na casa %s" % cell)
-	_expect("bloco: a guia o tira de perto da parede", cell == Vector2i(2, 33))
-	await _go(Vector2i(1, 33), Vector2.RIGHT)
-	Input.action_press(&"move_right")
-	for _i: int in 900:
-		if block.locked:
-			break
-		await _frames(1)
-	Input.action_release(&"move_right")
-	await _frames(30)
-	_expect("bloco: empurrado até o interruptor, a grade abre", block.locked and gate.open)
+	_expect("bloco: a guia o tira da ponta do píer", cell == Vector2i(11, 29))
+	for _i: int in 4:
+		_expect("bloco: longe do interruptor, a grade segue fechada", not gate.open)
+		await _pull_block()
+	_expect("bloco: puxado até o interruptor, a grade abre", block.locked and gate.open)
 
 
-## A corrida: placa em (18, 46), grade verde em (13, 44), estaca em (8, 44). Pisa-se na
-## placa e lança-se a guia de (14, 44).
+func _pull_block() -> void:
+	await _go(Vector2i(16, 29), Vector2.LEFT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+
+
+## A corrida: placa em (20, 42), grade verde em (13, 44), estaca em (8, 44). Pisa-se na
+## placa, corre-se por fora do vento e lança-se a guia de (14, 44).
 func _check_race() -> void:
-	await _go(Vector2i(18, 46), Vector2.LEFT, 12)
+	await _go(Vector2i(20, 42), Vector2.DOWN, 12)
 	var door := _chapter.obstacle_at("k") as MechDoor
 	_expect("corrida: a placa abre a grade verde", door != null and door.open)
-	await _go(Vector2i(14, 44), Vector2.LEFT, 4)
+	await _walk(&"move_down", Vector2i(20, 45))
+	await _walk(&"move_left", Vector2i(14, 45))
+	await _walk(&"move_up", Vector2i(14, 44))
+	_player.facing = Vector2.LEFT
+	print("  corrida: %s ao chegar à grade" % ("aberta" if door.open else "fechada"))
 	await _throw()
 	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(9, 44)))
 
@@ -121,7 +139,7 @@ func _check_race() -> void:
 ## a grade já fechada, a placa em (4, 46) a abre, e ele volta voando, com o vento a favor.
 func _check_leap() -> void:
 	var door := _chapter.obstacle_at("k") as MechDoor
-	await _go(Vector2i(18, 46), Vector2.LEFT, 12)
+	await _go(Vector2i(20, 42), Vector2.LEFT, 12)
 	await _go(Vector2i(14, 44), Vector2.LEFT, 4)
 	Input.action_press(&"move_left")
 	while _player.global_position.x > 13.4 * TILE:
@@ -139,12 +157,35 @@ func _check_leap() -> void:
 	_expect("corrida: e ele volta para o lado de onde veio", _here().x >= 13)
 
 
-## A segunda descida do poço, do outro lado: de (46, 38) para oeste até (40, 38).
+## O resto da descida: do primeiro patamar para o sul, de (48, 29) a (48, 34), e do segundo
+## para oeste, contra o vento, de (46, 35) a (40, 35).
 func _check_descent() -> void:
-	await _go(Vector2i(46, 38), Vector2.LEFT, 2)
+	await _go(Vector2i(48, 29), Vector2.DOWN, 2)
+	await _throw()
+	_expect("descida: o puxão para o sul chega ao segundo patamar", _near(Vector2i(48, 34)))
+	await _go(Vector2i(46, 35), Vector2.LEFT, 2)
 	var frames := await _throw()
 	print("  descida: %d ticks com a guia fora, em %s" % [frames, _player.global_position / TILE])
-	_expect("descida: o puxão de volta chega ao outro lado", _near(Vector2i(40, 38)))
+	_expect("descida: o puxão para oeste chega ao último patamar", _near(Vector2i(40, 35)))
+
+
+## Os dois buracos do último patamar: um cai no fundo do poço, e o outro, no cercado do
+## coração. O da ventilação devolve ao segundo patamar.
+func _check_bottom() -> void:
+	await _fall(Vector2i(38, 36), Vector2i(38, 43), "último patamar: um buraco cai no fundo")
+	await _fall(Vector2i(34, 36), Vector2i(34, 43), "último patamar: o outro cai no cercado")
+	await _fall(Vector2i(58, 39), Vector2i(52, 36), "ventilação: o buraco devolve ao poço")
+
+
+## Anda numa direção até o meio da casa.
+func _walk(action: StringName, cell: Vector2i) -> void:
+	Input.action_press(action)
+	for _i: int in 200:
+		var way := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if (_center(cell) - _player.global_position).dot(way) <= 2.0 and way != Vector2.ZERO:
+			break
+		await _frames(1)
+	Input.action_release(action)
 
 
 ## A toupeira: espera ela se agarrar à parede, lança a guia alinhado

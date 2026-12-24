@@ -265,35 +265,55 @@ const SKY_TOWER := [
 
 const MINE := [
 	["chest", "A"],
+	# Fornalha: do cruzamento das passarelas, a chama alcança as duas tochas.
+	["flame", Vector2i(71, 8), LEFT],
+	["flame", Vector2i(71, 8), RIGHT],
+	["expect", Vector2i(56, 0), ChapterMap.Block.TORCH_DOOR],
 	["chest", "D"],
-	["chest", "B"],
 	["chest", "L"],
-	# Cata-ventos: o olho no meio do buraco abre a sala do segundo.
-	["throw", Vector2i(69, 22), DOWN],
-	["expect", Vector2i(56, 16), ChapterMap.Block.EYE_DOOR],
-	["blow", Vector2i(61, 21), UP, 80],
-	["blow", Vector2i(78, 20), UP, 80],
-	["expect", Vector2i(56, 16), ChapterMap.Block.PINWHEEL_DOOR],
+	# Cata-ventos: um depois do buraco, e o outro atrás da porta do olho.
+	["blow", Vector2i(60, 18), UP, 80],
+	["throw", Vector2i(68, 22), RIGHT],
+	["expect", Vector2i(56, 14), ChapterMap.Block.EYE_DOOR],
+	["blow", Vector2i(79, 18), UP, 80],
+	["expect", Vector2i(56, 14), ChapterMap.Block.PINWHEEL_DOOR],
 	["chest", "E"],
 	# Ventilação: a tocha do lado de cá, a guia por cima do vento e a tocha de lá,
 	# antes que a primeira apague.
-	["flame", Vector2i(65, 36), DOWN],
-	["leash", Vector2i(65, 36), RIGHT, 5],
-	["flame", Vector2i(71, 36), DOWN],
+	["flame", Vector2i(63, 33), DOWN],
+	["leash", Vector2i(63, 33), RIGHT, 5],
+	["flame", Vector2i(69, 33), DOWN],
 	["expect", Vector2i(56, 30), ChapterMap.Block.TORCH_DOOR],
+	["leash", Vector2i(70, 38), LEFT],
 	["chest", "C"],
-	# O bloco colado na parede: a guia o puxa, e ele vai ao interruptor.
-	["leash", Vector2i(7, 33), LEFT],
-	["push", Vector2i(1, 33), RIGHT, 700],
+	# O último patamar do poço, contra o vento.
+	["leash", Vector2i(46, 35), LEFT],
+	# O bloco na ponta do píer: a guia o traz, um puxão por casa, até o interruptor.
+	["leash", Vector2i(16, 29), LEFT, 30],
+	["leash", Vector2i(16, 29), LEFT, 30],
+	["leash", Vector2i(16, 29), LEFT, 30],
+	["leash", Vector2i(16, 29), LEFT, 30],
+	["leash", Vector2i(16, 29), LEFT, 30],
 	["cleared", "g"],
 	# A corrida: a placa e a guia pela grade verde.
-	["go", Vector2i(18, 46)],
+	["go", Vector2i(20, 42)],
+	["go", Vector2i(14, 45)],
+	["hold", UP, 12],
 	["leash", Vector2i(14, 44), LEFT],
 	["chest", "G"],
 	["go", Vector2i(4, 46)],
 	["leash", Vector2i(9, 44), RIGHT],
-	["go", Vector2i(26, 46)],
-	["go", Vector2i(30, 45)],
+	["go", Vector2i(25, 46)],
+	["go", Vector2i(30, 46)],
+	# Do lado de fora, com a grade já fechada, volta-se pelo poço e pela galeria do
+	# bloco.
+	["wait", 260],
+	["go", Vector2i(20, 39)],
+	# O cercado do fundo, pelo buraco do último patamar que cai dentro dele.
+	["go", Vector2i(33, 36)],
+	["hold", RIGHT, 30],
+	["wait", 60],
+	["chest", "B"],
 	["boss"],
 ]
 
