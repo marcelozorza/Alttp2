@@ -21,6 +21,10 @@ const REACH := 64.0
 ## Quanto do brilho do piso polido se tira da sombra das tochas: ali o reflexo já
 ## ocupa o lugar dela.
 const GLARE := 1.4
+## A partir desta largura, um móvel é largo demais para a sombra dele girar com a luz,
+## e esta cor diz isso ao shader. A dos outros é branca.
+const WIDE := 64.0
+const BROAD := Color.BLACK
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
@@ -39,9 +43,11 @@ class Still:
 
 	func _draw() -> void:
 		for piece: Array in decor.furniture:
+			var drawing := piece[0] as Texture2D
 			var foot := RoomDecor.foot_of(piece)
+			var mark := BROAD if drawing.get_width() > WIDE else Color.WHITE
 			draw_set_transform(foot)
-			draw_texture(piece[0], (piece[1] as Vector2) - foot)
+			draw_texture(drawing, (piece[1] as Vector2) - foot, mark)
 
 
 ## A sombra que o sol faz das paredes e dos degraus de uma sala. Só as casas que têm

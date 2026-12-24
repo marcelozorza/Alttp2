@@ -22,6 +22,9 @@ const float LONG = 1.3;
 // Quanto o chão, visto de cima e de frente, encolhe a largura de quem se deita de
 // lado.
 const float DEPTH = 0.62;
+// A base de um móvel largo não gira com a luz, e só a altura dele se deita. Esta é a
+// metade da fundura dele, em pixels do mundo.
+const float THICK = 8.0;
 // Que parte da luz do lugar tem de vir de um lado só para a sombra aparecer, e para
 // ela ficar inteira.
 const float FAINT = 0.02;
@@ -36,7 +39,8 @@ varying flat float force;
 varying flat float level;
 
 // Deita o ponto para longe das luzes em volta de foot, e devolve a força da sombra.
-float lay_from_lamps(vec2 foot, inout vec2 point) {
+// broad é verdadeiro no desenho de um móvel largo.
+float lay_from_lamps(vec2 foot, bool broad, inout vec2 point) {
 	float lit = 0.0001;
 	float stretch = 0.0;
 	vec2 push = vec2(0.0);
@@ -50,7 +54,11 @@ float lay_from_lamps(vec2 foot, inout vec2 point) {
 	}
 	float share = length(push) / (ambient + lit);
 	vec2 way = share > 0.001 ? normalize(push) : vec2(0.0, 1.0);
-	point = point.x * vec2(way.y, -way.x * DEPTH) - way * point.y * stretch / lit;
+	vec2 base = point.x * vec2(way.y, -way.x * DEPTH);
+	if (broad) {
+		base = vec2(point.x, sign(point.x) * way.x * THICK);
+	}
+	point = base - way * point.y * stretch / lit;
 	return smoothstep(FAINT, FULL, share);
 }
 
@@ -59,7 +67,7 @@ void vertex() {
 	level = level_under(foot);
 	high = -VERTEX.y;
 	if (sun == vec2(0.0)) {
-		force = lay_from_lamps(foot, VERTEX);
+		force = lay_from_lamps(foot, COLOR.r < 0.5, VERTEX);
 	} else {
 		force = 1.0;
 		VERTEX = vec2(VERTEX.x, 0.0) + sun * high;
