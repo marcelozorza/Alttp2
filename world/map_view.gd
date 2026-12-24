@@ -198,16 +198,19 @@ func seal(place: Rect2i, shut: bool) -> void:
 			canvas.queue_redraw()
 
 
-## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as colunas
-## soltas e os bichos do chão entre os personagens, porque elas escondem quem passa
-## atrás.
+## Põe as peças grandes e as chamas de todas as salas num nó acima dos reflexos, e as
+## colunas soltas e os bichos do chão entre os personagens, porque elas escondem quem
+## passa atrás. A chama de uma parede fina sobe até o chão da sala de cima.
 func furnish(parent: Node2D, actors: Node2D) -> void:
 	for decor: RoomDecor in decors:
 		var canvas := FurnitureCanvas.new()
 		canvas.map = map
 		canvas.decor = decor
 		parent.add_child(canvas)
-		for one: Loops in _loops_of(decor.furniture, decor.look):
+		var loops := _loops_of(decor.furniture, decor.look)
+		if decor.look.flame:
+			loops.append(Loops.of(decor.look.flame, decor.wicks() + decor.side_wicks()))
+		for one: Loops in loops:
 			canvas.add_child(one)
 			enliven(decor, one)
 		for cell: Vector2i in decor.pillars:
@@ -270,8 +273,8 @@ func soil_at(point: Vector2) -> StringName:
 	return PawPrints.NONE
 
 
-## O que se mexe na sala: os peixes embaixo do piso, as chamas, o que balança na parede
-## e as goteiras.
+## O que se mexe na sala: os peixes embaixo do piso, o que balança na parede e as
+## goteiras. As chamas vêm depois, em furnish.
 func _add_loops(room: RoomCanvas) -> void:
 	var decor := room.decor
 	var look := decor.look
@@ -286,10 +289,7 @@ func _add_loops(room: RoomCanvas) -> void:
 		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())
 		room.add_child(Shoal.of("big", water, 1))
 		room.add_child(Shoal.of("small", water, decor.habitat.fish))
-	var loops: Array[Loops] = []
-	if look.flame:
-		loops.append(Loops.of(look.flame, decor.wicks() + decor.side_wicks()))
-	loops.append_array(_loops_of(decor.hangings, look))
+	var loops := _loops_of(decor.hangings, look)
 	if decor.ground.puddles:
 		loops.append(Loops.of(LEAK, decor.ground.leaks()))
 		loops.back().rest = LEAK_REST
