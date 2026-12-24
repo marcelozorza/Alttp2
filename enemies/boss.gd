@@ -253,6 +253,7 @@ func _slam() -> void:
 	var wave := Shockwave.new()
 	FloorEffects.of(self).add_child(wave)
 	wave.start(global_position, tall_waves)
+	Scars.crack(self, global_position)
 
 
 ## Sai em linha reta, na direção travada durante o aviso.
@@ -269,6 +270,11 @@ func _check_charge_hit() -> void:
 	if target:
 		target.take_hit(charge_damage, _charge_direction)
 		_charge_landed = true
+
+
+## O corpo começa a se levantar, e a poeira de quem estava parado faz tempo sobe.
+func _stir() -> void:
+	Debris.spout(self, global_position, {&"small": 3}, 4, 0.8, 0.0, false)
 
 
 ## Troca de estado. O despertar, os avisos e a investida têm som.
@@ -314,7 +320,8 @@ func _exposed_sheet() -> SpriteSheet:
 
 
 ## Escolhe a sequência e o clarão de cada estado: amarelo piscando no aviso de
-## cada ataque e mais escuro parado depois de atacar.
+## cada ataque e mais escuro parado depois de atacar. Antes da luta, ele descansa, e
+## se levanta nos últimos ticks da espera.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _state_tick
 	var left := _state_ticks() - elapsed
@@ -323,9 +330,13 @@ func _update_visuals() -> void:
 	var color := Hit.NO_FLASH
 	match _state:
 		State.DORMANT:
-			elapsed = 0
+			clip = &"rest"
+			if left == _sheet_now().exit_ticks(clip):
+				_stir()
 		State.APPROACH:
-			elapsed = Clock.tick if velocity.length() > 2.0 else 0
+			# Do primeiro passo, que é a pose a que as outras levam.
+			if velocity.length() <= 2.0:
+				elapsed = 0
 		State.SLAM_WINDUP:
 			clip = &"slam_windup"
 		State.SLAM_RECOVER:

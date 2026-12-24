@@ -1,5 +1,5 @@
 """Paredes que uma explosão abre: a rachada de cada tema, o que sobra dela, as
-tábuas que seguram a mais forte e os pedaços que voam.
+tábuas e as chapas que seguram as mais fortes e os pedaços que voam.
 
 A rachadura nasce da própria parede do tema, antes de a luz virar tom: peças
 soltas e tortas, um buraco com a pedra de dentro na sombra, fendas que ora
@@ -11,10 +11,11 @@ rachadura aparece nas duas, deitada como o resto da parede (sides.py).
 """
 
 import heapq
+import math
 
 import numpy as np
 
-from . import blocks, fx, palette, sdf, sides
+from . import fx, palette, sdf, sides
 from .ground import T, Rng, even_out, fbm, noise, per_label, quantize, relief, voronoi
 from .masonry import CAP, carve, colored, front, masonry, shift, tones
 from .models import debris
@@ -260,7 +261,7 @@ def _stones(theme):
 
 def seated(image):
     """Põe o desenho no quadro da folha, com o meio da base no pé."""
-    return blocks.placed(image, CELL, CELL[1] - FOOT[1])
+    return fx.placed(image, CELL, CELL[1] - FOOT[1])
 
 
 def cracked(theme, w, h, sideways):
@@ -320,13 +321,6 @@ def _heaps(w, h, sideways):
     return left + [(wide - 5, 3, 4.0), (wide - 14, 6, 2.8), (wide - 11, -6, 3.8)]
 
 
-def scrap(w, h, sideways):
-    """O que sobra da muralha de ferro: chapas rasgadas dos dois lados."""
-    canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    spots = [(x, y, size * 1.3) for x, y, size in _heaps(w, h, sideways)]
-    return _litter(canvas, ("plate",), "iron", spots, 60 + w * 3 + h)
-
-
 def _whole(spec, w):
     """A parede inteira, antes de rachar."""
     return front(spec, masonry(spec, spec["seed"] + 31)[0][:, : w * T])
@@ -348,6 +342,17 @@ def boards(w, h, sideways):
     inside = np.zeros_like(solid)
     inside[FOOT[1] - h * T : FOOT[1], FOOT[0] - w * 24 + 1 : FOOT[0] + w * 24 - 1] = True
     image[shadow & inside] = (*palette.rgb(palette.INK), 120)
+    return image
+
+
+def plates(w, h, sideways):
+    """As chapas de ferro da parede que só a bazuca abre, com a sombra delas."""
+    if sideways:
+        image = sdf.render(debris.side_plates(h), CELL, (FOOT[0], FOOT[1] - h * T // 2), pitch=math.pi / 2)
+    else:
+        image = sdf.render(debris.plates(w), CELL, FOOT)
+    solid = image[..., 3] > 0
+    image[shift(solid, 2, 1) & ~solid] = (*palette.rgb(palette.INK), 120)
     return image
 
 

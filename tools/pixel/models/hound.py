@@ -162,6 +162,8 @@ def _pose(clip, t, wave):
         "mood": "fierce",
         "mouth": 0.0,
         "nod": 0.0,
+        # Do começo do rabo, o meio e a ponta.
+        "tail": [(wave * 2.5, 13.0, -24.0), (wave * 5.0, 22.0, -34.0)],
     }
     if clip == "walk":
         for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
@@ -200,6 +202,15 @@ def _pose(clip, t, wave):
     elif clip == "stunned":
         p.update(rump=np.array([0, 21.0, -30.0]), chest=np.array([0, 22.0, 15.0]), head=np.array([0, 3.0 + wave, 33.0]), mood="spiral", mouth=1.4, nod=10.0)
         p["paws"] = [(-27.0, 0, 38.0), (27.0, 0, 38.0), (-29.0, 0, -20.0), (29.0, 0, -20.0)]
+    elif clip == "sit":
+        # Sentado, de peito erguido, como a estátua que guarda uma porta.
+        p.update(rump=np.array([0, 20.0, -20.0]), chest=np.array([0, 50.0, 6.0]), head=np.array([0, 32.0, 20.0]), mood="asleep", nod=2.0)
+        p["paws"] = [(-11.0, 0, 20.0), (11.0, 0, 20.0), (-23.0, 0, 6.0), (23.0, 0, 6.0)]
+    elif clip == "asleep":
+        # Deitado, com o queixo entre as patas. Só o corpo respira.
+        p.update(rump=np.array([0, 19.0 + wave * 0.8, -32.0]), chest=np.array([0, 19.0 + wave * 1.6, 8.0]), head=np.array([0, -2.0, 34.0]), mood="asleep", nod=-10.0)
+        p["paws"] = [(-23.0, 0, 34.0), (23.0, 0, 34.0), (-27.0, 0, -14.0), (27.0, 0, -14.0)]
+        p["tail"] = [(-13.0, -7.0, -22.0), (-28.0, -14.0, -13.0)]
     elif clip == "reel":
         # O golpe que o derrota: o peito sobe, e a cabeça vai para trás.
         p.update(rump=np.array([0, 42.0, -34.0]), chest=np.array([0, 62.0, 6.0]), head=np.array([0, 35.0, 15.0]), mood="pain", mouth=2.4, nod=-22.0)
@@ -247,9 +258,9 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
                     m.limb((side * a[0], a[1], a[2]), (side * b[0], b[1], b[2]), 1.7, 0.8, GLOW)
     with m.push(tuple(rump), (pitch, 0, 0)):
         if coat.tail:
-            swing = wave * 5.0
-            m.limb((0, 10.0, -12.0), (swing * 0.5, 13.0, -24.0), 4.6, 3.4, coat.body, blend=2)
-            m.limb((swing * 0.5, 13.0, -24.0), (swing, 22.0, -34.0), 3.4, 1.6, coat.body, blend=2)
+            middle, tip = p["tail"]
+            m.limb((0, 10.0, -12.0), middle, 4.6, 3.4, coat.body, blend=2)
+            m.limb(middle, tip, 3.4, 1.6, coat.body, blend=2)
         else:
             m.limb((0, 11.0, -12.0), (wave * 1.4, 17.0, -18.0), 4.6, 3.6, coat.body, blend=2)
     if armor:

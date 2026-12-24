@@ -10,13 +10,18 @@ const BOARDS := preload("res://art/boards.res")
 func _draw() -> void:
 	super()
 	if not cleared:
-		BlockArt.draw(self, BOARDS, size, _shake_offset(), 1.0, _prefix())
+		BlockArt.draw(self, _cover(), size, _shake_offset(), 1.0, _prefix())
 
 
 func _clear() -> void:
 	super()
-	_scatter(BOARDS)
+	_scatter(_cover())
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
 	return Hit.is_strong_blast(kind)
+
+
+## A folha do que vai pregado por cima da rachadura, com os pedaços dele.
+func _cover() -> SpriteSheet:
+	return BOARDS

@@ -254,19 +254,26 @@ def _patch():
     return sheet
 
 
-def _fire_wall(t):
-    """Uma casa da parede de fogo. Sobra dos lados para emendar na vizinha."""
-    size = (72, 84)
-    out = fx.disc(*size, 27, "#a92c22", (36, 72), 0.34, 200)
-    for x, y, w, h, seed in ((14, 74, 30, 58, 0.5), (58, 74, 30, 56, 2.2), (36, 74, 38, 74, 1.4), (24, 80, 26, 40, 3.1), (49, 80, 26, 42, 4.0)):
-        flame = fx.flame(w, h, (t + seed * 0.21) % 1, seed=seed, sparks=1)
-        top, left = int(y - h * 0.86), int(x - w / 2)
-        layer = fx.blank(*size)
-        a, b = max(0, left), min(size[0], left + w)
-        low = min(size[1], top + h)
-        layer[max(0, top) : low, a:b] = flame[max(0, -top) : low - top, a - left : b - left]
-        out = fx.over(out, layer)
-    return out
+# As línguas da parede de fogo, da maior à menor: largura, altura e semente do tremular.
+TONGUES = {
+    "tall": (38, 74, 1.4),
+    "wide": (38, 62, 2.7),
+    "mid": (30, 56, 0.5),
+    "low": (26, 42, 4.0),
+    "small": (18, 28, 2.2),
+    "ember": (12, 16, 3.1),
+}
+
+
+def _fire_wall():
+    """As línguas soltas da parede de fogo. O jogo põe cada uma no lugar dela, e a que o
+    vento baixa troca de tamanho sem sair do próprio pé."""
+    cell, foot, base = (48, 78), (24, 66), 0.84
+    sheet = Sheet("fire_wall", cell, foot, loose=True)
+    for name, (w, h, seed) in TONGUES.items():
+        gap = cell[1] - foot[1] - round(h * (1 - base))
+        sheet.run(name, lambda t, w=w, h=h, seed=seed, gap=gap: fx.placed(fx.flame(w, h, t, seed=seed, base=base, sparks=1), cell, gap), 8, 4)
+    return sheet
 
 
 def items():
@@ -280,7 +287,7 @@ def items():
         _jet(),
         _patch(),
         _ring_dot(),
-        Sheet("fire_wall", (72, 84), (36, 72), loose=True).run("burn", _fire_wall, 8, 4),
+        _fire_wall(),
         _winds(),
         Sheet("poof", (48, 36), (24, 27), loose=True).run("puff", _poof, 6, 3, loop=False),
         Sheet("wisp", (30, 30), (15, 15), loose=True).run("fade", _wisp, 6, 4, loop=False),

@@ -237,9 +237,9 @@ func _guards_door(wall: Rect2i) -> bool:
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
-## a face se apoia no pé dela. Atrás de um cata-vento, que o taparia, nada pende.
+## a face se apoia no pé dela.
 func _hang(texture: Texture2D, x: float, y: int) -> void:
-	if not texture or _map.tile(Vector2i(floori(x), y + 1)) == MapLegend.PINWHEEL:
+	if not texture or _is_covered(Vector2i(floori(x), y + 1)):
 		return
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()
@@ -256,6 +256,18 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 	if not _is_near_torch(corner):
 		torches.append(corner)
 		_hung.append(Rect2(corner, size))
+
+
+## Verdadeiro onde a face da parede fica atrás de algo alto: um cata-vento, as estacas de
+## uma grade ou um portão de lado, que se inclina para as casas vizinhas. front é a casa
+## logo ao sul da parede.
+func _is_covered(front: Vector2i) -> bool:
+	if _map.tile(front) == MapLegend.PINWHEEL or _map.is_fence(front):
+		return true
+	for aside: int in [-1, 0, 1]:
+		if _map.is_locked(front + Vector2i(aside, 0)):
+			return true
+	return false
 
 
 func _is_near_torch(corner: Vector2) -> bool:

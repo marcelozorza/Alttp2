@@ -25,6 +25,8 @@ GLOW_GOLD = Material("gold", glow=0.95)
 WARM = Material("gold", glow=0.72)
 COAL = Material("iron", shift=-0.27)
 LID = Material("red", gloss=0.35, shift=-0.12)
+LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
+MOUTH = Material("coat", shift=-0.6)
 EMBER = Material("fire", glow=0.62)
 
 PAW = [
@@ -48,17 +50,23 @@ def chest(t, full=True):
     for x in (-wide + 2.4, wide - 2.4):
         m.box((x, 8.6, z), (3.0, 9.2, half + 0.8), GOLD, round=1.2)
     m.box((0, 1.8, z), (wide + 0.6, 1.8, half + 0.8), GOLD, round=0.9)
-    if t > 0.05:
-        m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), DARK)
+    if t > 0:
+        m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), MOUTH)
         if t > 0.5 and full:
             m.ball((0, 16.0, z), (11, 3.4, 7), WARM)
     m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), GOLD, round=0.7)
     # Tampa arredondada, com a dobradiça atrás.
     with m.push((0, 17.4, z - half + 1), (-112 * t, 0, 0)):
-        m.cylinder((0, 0.6, half - 1), half + 0.2, wide, LID, rot=(0, 0, 90), round=1.4)
+        m.vault((0, 0.6, half - 1), wide, half + 0.2, LID, round=1.4)
         for x in (-wide + 2.4, wide - 2.4):
-            m.cylinder((x, 0.6, half - 1), half + 1.0, 3.0, GOLD, rot=(0, 0, 90), round=1.0)
-        m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), DARK if t > 0.3 else RED)
+            m.vault((x, 0.4, half - 1), 3.0, half + 1.0, GOLD, round=1.0)
+        if t > 0:
+            # Por dentro, o forro escuro, com a moldura de ouro em volta.
+            for edge in (0.4, 2 * half - 2.4):
+                m.box((0, 0.8, edge), (wide, 1.2, 1.6), GOLD, round=0.6)
+            m.box((0, 0.9, half - 1), (wide - 5.4, 1.0, half - 2.6), LINING)
+        else:
+            m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
         m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), GOLD, round=1.3)
         if t < 0.3:
             m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)
@@ -154,58 +162,53 @@ def save_stone(lit=0.0):
     return m
 
 
-def _facets(turn):
-    """Seis faces que giram: o tom de cada uma vem de para onde ela olha."""
+# Metade da largura e da altura do olho de pedra, e onde os cílios nascem, de -1 a 1.
+EYE_WIDE, EYE_HIGH = 14.5, 9.8
+LASHES = (-0.74, -0.40, 0.0, 0.40, 0.74)
+
+
+def _stone_eye(t):
+    """O olho de pedra num relevo só: o aro de ouro, as pálpebras, o branco, a íris e a
+    fenda. t é quanto ele abriu. Fechado, a linha das pálpebras é um arco com cílios."""
 
     def paint(local, _model, _part):
-        angle = np.arctan2(local[:, 0], local[:, 2]) / math.tau * 6 + turn
-        side = np.floor(angle)
-        toward = (side + 0.5 - turn) * math.tau / 6
-        shift = 0.24 * np.cos(toward + 0.9) - 0.04
-        edge = (angle - side) < 0.10
-        return {}, (shift + np.where(edge, 0.24, 0.0)).astype(np.float32)
+        x, y = local[:, 0], local[:, 1]
+        u = np.clip(np.abs(x) / EYE_WIDE, 0, 1)
+        half = EYE_HIGH * (1 - u**1.9)
+        shut = -3.4 + 3.4 * u * u
+        top, low = shut + (half * 0.92 - shut) * t, shut + (-half * 0.90 - shut) * t
+        eye = (np.abs(y) < half) & (np.abs(x) < EYE_WIDE)
+        frame = ~eye & (np.abs(y) < half + 2.6) & (np.abs(x) < EYE_WIDE + 2.4)
+        white = eye & (y < top) & (y > low) & (t > 0.1)
+        iris, slit = np.hypot(x, y * 0.92) < 5.4, (np.abs(x) < 1.7 * np.sqrt(np.clip(1 - (y / 5.0) ** 2, 0, 1)))
+        line = eye & (np.minimum(np.abs(y - top), np.abs(y - low)) < 1.0)
+        for root in LASHES if t < 0.1 else ():
+            far = np.clip((-3.4 + 3.4 * root * root - y) / 5.2, 0, 1)
+            line |= (np.abs(x - (root + 0.16 * root * far) * EYE_WIDE) < 0.95) & (far > 0) & (far < 1) & (np.abs(y) < half + 1.0)
+        fold = eye & (np.abs(y - top - (half - top) * 0.60) < 0.6) & (t < 0.9)
+        tone = np.zeros(len(x))
+        tone[eye] = np.where(y > top, 0.10, 0.02)[eye]
+        tone[fold] = -0.12
+        tone[white] = 0.40 - 0.030 * np.clip(y - top + 4, 0, 4)[white] * 4
+        tone[white & iris] = 0.06 + 0.10 * (y < 0)[white & iris]
+        tone[line | (white & iris & slit)] = -0.9
+        tone[frame] = 0.02
+        lids = eye & ~white
+        return {"purple": lids | line, "gold": frame & ~line, "bone": white & ~iris, "magenta": white & iris}, tone.astype(np.float32)
 
-    return paint
-
-
-def crystal(t, lit=False):
-    """Gema lapidada que gira devagar sobre o pedestal. Azul ou laranja, a cor
-    da barreira que está aberta."""
-    m = Model()
-    z = -8
-    gem = Material("orange" if lit else "blue", shift=-0.12, gloss=0.6, contrast=0.6, paint=_facets(t))
-    m.box((0, 2.4, z), (13, 2.4, 9.5), STONE_LOW, round=1.4)
-    m.cylinder((0, 8, z), 8.4, 4.2, STONE, top=6.6, round=1.0)
-    m.cylinder((0, 13.4, z), 9.4, 1.6, GOLD, round=0.9)
-    lift = 1.2 * math.sin(t * math.tau)
-    m.cylinder((0, 24.0 + lift, z), 1.6, 9.0, gem, top=11.6)
-    m.cylinder((0, 42.4 + lift, z), 11.6, 9.4, gem, top=0.6)
-    return m
+    return Material("slate", shift=0.04, gloss=0.35, paint=paint)
 
 
 def eye_switch(t):
-    """Olho de pedra numa coluna: t é quanto a pálpebra abriu."""
+    """Marco de pedra com um olho só. t é quanto ele abriu."""
     m = Model()
     z = -8
-    m.box((0, 2.2, z), (13, 2.2, 9.5), STONE_LOW, round=1.4)
-    m.cylinder((0, 10, z), 7.4, 7.0, STONE, top=6.0, round=0.8)
-    m.ball((0, 28, z), (14.6, 13.6, 11.0), STONE)
-    lid = 1.0 - t
-    white = Material("purple", shift=0.36, gloss=0.8, contrast=0.6) if t > 0.3 else STONE_LOW
-    m.ball((0, 28, z + 5.4), (9.8, 8.0 * max(0.18, t), 8.0), white)
-    if t > 0.3:
-        m.ball((0, 28, z + 11.4), (4.2, 4.2 * min(1.0, t + 0.2), 2.8), Material("magenta", glow=0.62))
-        m.ball((0, 28, z + 13.4), (1.6, 3.2 * t, 1.4), Material("coat", shift=-0.4))
-    if lid > 0.1:
-        m.ball((0, 28 + 7 * t, z + 5.0), (11.4, 8.6 * lid + 1.0, 8.0), STONE_LIGHT)
-        # A fenda da pálpebra, em arco para baixo.
-        low = 26.0 - 2.5 * lid
-        for s in (-1, 1):
-            m.limb((0, low - 1.6, z + 12.6), (s * 6.4, low - 0.4, z + 10.8), 1.0, 1.0, DARK)
-            m.limb((s * 6.4, low - 0.4, z + 10.8), (s * 10.6, low + 2.4, z + 7.6), 1.0, 0.8, DARK)
-    # Sobrancelha de pedra.
-    m.limb((-11, 37, z + 6), (0, 40.4, z + 8.4), 2.4, 2.8, STONE_LIGHT, blend=2)
-    m.limb((0, 40.4, z + 8.4), (11, 37, z + 6), 2.8, 2.4, STONE_LIGHT, blend=2)
+    m.box((0, 2.4, z), (19.0, 2.4, 9.5), STONE_LOW, round=1.4)
+    m.box((0, 6.4, z), (16.6, 2.2, 8.0), STONE, round=1.0)
+    m.box((0, 20.0, z), (17.2, 13.0, 5.8), STONE, round=2.2)
+    m.cylinder((0, 32.0, z), 17.6, 5.8, STONE, rot=(90, 0, 0), round=2.0)
+    m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t))
+    m.ball((0, 13.2, z + 5.6), (2.8, 3.6, 2.0), Material("magenta" if t else "purple", glow=0.62 if t else None, gloss=0.8, shift=0.05))
     return m
 
 

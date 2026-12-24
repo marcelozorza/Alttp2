@@ -9,6 +9,8 @@ extends RefCounted
 ## A água das poças, na ordem da folha delas (tools/pixel/water.py).
 enum Water { NONE = -1, CLEAR, MOSSY }
 
+## Quantos tons há na rampa do piso e na da parede.
+const RAMP := 7
 const TORCH := preload("res://art/torch.res")
 const CANDELABRA := preload("res://art/candelabra.res")
 const LANTERN := preload("res://art/mine_lantern.res")
@@ -75,8 +77,10 @@ var atlas: Texture2D
 var breach: SpriteSheet
 ## Pedaços e poeira do piso.
 var rubble: SpriteSheet
-## Tons do tema, do escuro ao claro: os do piso em cima e os da parede embaixo.
+## Tons do tema, do escuro ao claro: os do piso em cima e os da parede embaixo. E as mesmas
+## cores numa lista, RAMP de cada, na mesma ordem.
 var tones: Texture2D
+var colors := PackedColorArray()
 ## A coluna que fica solta no meio do chão.
 var pillar: Texture2D
 ## Fundo dos buracos, as nuvens ou a névoa que correm sobre ele e quanto ele
@@ -366,8 +370,22 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	theme.rubble = load("res://art/rubble_%s.res" % theme.name)
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
+	theme._list_colors()
 	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
 	return theme
+
+
+## O arco dos portões trancados, na pedra do tema. Só carrega onde há portão.
+func doorway() -> SpriteSheet:
+	return load("res://art/doorway_%s.res" % name)
+
+
+## A tira traz cada tom num bloco de 3 pixels.
+func _list_colors() -> void:
+	var strip := tones.get_image()
+	for row: int in 2:
+		for step: int in RAMP:
+			colors.append(strip.get_pixel(step * 3, row * 3))
 
 
 func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2]) -> void:

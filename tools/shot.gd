@@ -25,7 +25,8 @@ extends Node
 ## do mais próximo que ficou.
 ## recorte=200,160 guarda só essa área da foto, em volta do inimigo ou chefe
 ## de so= mais perto do Giorgino, ou do próprio Giorgino sem so=.
-## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo.
+## tira=N salva N fotos em sequência, uma a cada passo= quadros de jogo. Com
+## golpe=, elas começam no tick do último golpe.
 
 const FAR_AWAY := Vector2(-9000.0, -9000.0)
 ## Ticks até uma tela de fim terminar de chegar.
@@ -112,12 +113,15 @@ func _run() -> void:
 			event.pressed = pressed
 			Input.parse_input_event(event)
 			await _frames(6)
-	for kind: String in (_args.get("golpe", "") as String).split(",", false):
-		_strike(stage.scene(), player, Hit.Kind[kind])
-		await _frames(BETWEEN_STRIKES)
+	var count := int(_args.get("tira", "1"))
+	var blows: PackedStringArray = (_args.get("golpe", "") as String).split(",", false)
+	for index: int in blows.size():
+		_strike(stage.scene(), player, Hit.Kind[blows[index]])
+		# Numa tira, a primeira foto é a do tick do último golpe.
+		if count == 1 or index < blows.size() - 1:
+			await _frames(BETWEEN_STRIKES)
 	if _args.has("tela"):
 		_open_screen(stage.scene(), _args["tela"])
-	var count := int(_args.get("tira", "1"))
 	if _args.has("tela") and count == 1:
 		await _frames(SCREEN_WAIT)
 	var subject: Node2D = null

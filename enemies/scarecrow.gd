@@ -33,6 +33,8 @@ const RING_FLAMES := 14
 const RING_BLOW_TIME := 0.6
 ## Ticks em que o anel cresce ao acender de novo.
 const RELIGHT_TICKS := 12
+## Altura do anel em brasas, antes de ele acordar.
+const EMBERS := 0.3
 ## Dano do anel em quem entra nele, e o empurrão para fora.
 const RING_DAMAGE := 1
 const RING_PUSH_SPEED := 260.0
@@ -70,6 +72,8 @@ func reset() -> void:
 	super()
 	_wind.forget()
 	_cycle_taken = 0
+	# Até acordar, só brasas.
+	_relight_tick = Clock.tick + GameMath.ticks(wake_time)
 
 
 ## Diz se o anel de fogo está aceso.
@@ -142,6 +146,11 @@ func _burn_player() -> void:
 		player.add_impact_velocity(away * RING_PUSH_SPEED - player.velocity)
 
 
+## Ele se levanta com o anel de brasas pegando fogo em volta.
+func _stir() -> void:
+	_relight_tick = Clock.tick
+
+
 ## Altura do anel, de 0 a 1: baixa com o sopro e cresce ao acender.
 func _ring_height() -> float:
 	if not _shell:
@@ -149,7 +158,7 @@ func _ring_height() -> float:
 	var height := 1.0 - 0.6 * _wind.share()
 	var growing := Clock.tick - _relight_tick
 	if growing < RELIGHT_TICKS:
-		height = minf(height, float(growing + 1) / RELIGHT_TICKS)
+		height = minf(height, maxf(EMBERS, float(growing + 1) / RELIGHT_TICKS))
 	return height
 
 

@@ -1,38 +1,47 @@
 class_name LockedDoor
 extends StaticBody2D
-## Porta trancada. Abre quando o personagem encosta nela com a chave certa.
+## Portão trancado. Abre quando o personagem encosta nele com a chave certa: as duas folhas
+## correm para dentro da parede, e o arco fica.
 ##
-## A porta comum gasta uma chave pequena. A porta do chefe pede a chave grande,
-## que nunca se gasta. Sem a chave, encostar só faz a porta tremer, como os
-## outros bloqueios fazem com o golpe errado.
+## O comum gasta uma chave pequena. O do chefe pede a chave grande, que nunca se gasta, e
+## a caveira dele se parte ao meio. Sem a chave, encostar só faz as folhas tremerem, como
+## os outros bloqueios fazem com o golpe errado.
 ##
-## A origem fica no canto superior esquerdo. O construtor do mapa define o
-## tamanho antes de adicionar a porta à cena.
+## O portão é um objeto em pé (obstacles/block_part.gd). De lado ele aparece quase de quina,
+## e cada metade é uma peça, porque quem atravessa passa entre elas.
+##
+## A origem fica no canto superior esquerdo. O construtor do mapa define o tamanho, o lado e
+## o arco antes de adicionar o portão à cena e depois chama plant.
 
-## Ticks entre duas tremidas, para a porta não tremer sem parar com o
-## personagem encostado.
-const SHAKE_COOLDOWN_TICKS := 30
-## Ticks da animação de abrir.
-const OPEN_TICKS := 12
-## Quanto a área de toque passa da porta, em pixels.
-const TOUCH_MARGIN := 4.0
-const SHEET := preload("res://art/door_locked.res")
-const BOSS_SHEET := preload("res://art/door_boss.res")
+const LEAVES := preload("res://art/door_leaves.res")
 const TWINKLE := preload("res://art/twinkle.res")
 const LOCK_LIGHT := Color(0.62, 0.5, 0.24)
-## Altura da fechadura acima da base, na porta de frente e na lateral.
-const LOCK_HEIGHT := 17.0
-const SIDE_LOCK_HEIGHT := 31.0
+## Altura da fechadura acima do chão.
+const LOCK_HEIGHT := 16.0
+## Ticks entre duas tremidas, para o portão não tremer sem parar com o personagem encostado.
+const SHAKE_COOLDOWN_TICKS := 30
+## Quanto a área de toque passa do portão, em pixels.
+const TOUCH_MARGIN := 4.0
+## A parede em que o portão está, como nos nomes dos desenhos.
+const FRONT := &"front"
+const WEST := &"west"
+const EAST := &"east"
+## As metades do portão de lado, de cima para baixo.
+const ENDS: Array[String] = ["_north", "_south"]
 
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)
-## Ligado, é a porta do chefe, que pede a chave grande.
+## Ligado, é o portão do chefe, que pede a chave grande.
 @export var needs_boss_key := false
 
 var opened := false
+var side := FRONT
+## O arco, da pedra do tema da sala.
+var doorway: SpriteSheet
 
 var _shape: CollisionShape2D
 var _touch: Area2D
+var _leaves: Array[BlockPart] = []
 var _shake_tick := -1000
 var _open_tick := -1000
 
@@ -45,12 +54,22 @@ func _ready() -> void:
 	add_child(_touch)
 
 
-## Abre a porta sem som nem animação e sem gastar chave, para a dungeon
-## voltar como o jogador a deixou.
+## Põe o arco e as folhas em layer, a camada dos personagens.
+func plant(layer: Node2D) -> void:
+	if side == FRONT:
+		_add_part(layer, Vector2(size.x / 2.0, size.y), 0)
+	else:
+		for end: int in ENDS.size():
+			_add_part(layer, Vector2(size.x / 2.0, size.y * end), end)
+	_pose_leaves()
+
+
+## Abre o portão sem som nem animação e sem gastar chave, para a dungeon voltar como o
+## jogador a deixou.
 func open_silently() -> void:
 	opened = true
 	_shape.set_deferred("disabled", true)
-	queue_redraw()
+	_pose_leaves()
 
 
 func _physics_process(_delta: float) -> void:
@@ -60,9 +79,8 @@ func _physics_process(_delta: float) -> void:
 			var player := body as Player
 			if player:
 				_try_open(player, now)
-	var shaking := now - _shake_tick <= BlockArt.SHAKE_TICKS
-	if shaking or (opened and now - _open_tick <= OPEN_TICKS):
-		queue_redraw()
+	if now - _shake_tick <= BlockArt.SHAKE_TICKS or now - _open_tick <= _travel_ticks():
+		_pose_leaves()
 
 
 func _try_open(player: Player, now: int) -> void:
@@ -78,12 +96,13 @@ func _try_open(player: Player, now: int) -> void:
 		Sfx.play(&"door_unlock")
 		_flash_lock()
 		if needs_boss_key:
-			# A porta do chefe é pesada, e o chão sente.
-			var base := global_position + Vector2(size.x / 2.0, size.y - 2.0)
-			Debris.spout(self, base, {&"small": 5}, 4, 1.0, 0.0, false)
+			# O portão do chefe é pesado, e o chão sente.
+			Debris.spout(self, global_position + _middle(), {&"small": 5}, 4, 1.0, 0.0, false)
 			Shake.start(self, 2.0)
 		else:
 			BlockArt.raise_dust(self, size)
+			if side != FRONT:
+				BlockArt.raise_dust(self, Vector2(size.x, 0.0))
 	elif now - _shake_tick > SHAKE_COOLDOWN_TICKS:
 		_shake_tick = now
 		Sfx.play(&"door_locked")
@@ -91,18 +110,63 @@ func _try_open(player: Player, now: int) -> void:
 
 ## A fechadura brilha quando a chave entra.
 func _flash_lock() -> void:
-	var height := SIDE_LOCK_HEIGHT if size.y > size.x else LOCK_HEIGHT
-	var at := global_position + Vector2(size.x / 2.0, size.y - height)
+	var at := global_position + _middle() - Vector2(0.0, LOCK_HEIGHT)
 	OneShot.spawn(self, TWINKLE, &"pop", at)
 	Lighting.burst(at, 60.0, LOCK_LIGHT, 12)
 
 
-## Ao abrir, a porta afunda no chão.
+## O meio do portão no chão, onde fica a origem dos desenhos.
+func _middle() -> Vector2:
+	return Vector2(size.x / 2.0, size.y if side == FRONT else size.y / 2.0)
+
+
+## Uma folha com o arco dela por cima. De frente a peça tem as duas folhas.
+func _add_part(layer: Node2D, foot: Vector2, end: int) -> void:
+	var upright := side == FRONT
+	var leaf := BlockPart.new(LEAVES, _middle() - foot, 0.0, upright)
+	leaf.position = position + foot
+	layer.add_child(leaf)
+	_leaves.append(leaf)
+	var arch := BlockPart.new(doorway, _middle() - foot, 0.0, upright)
+	leaf.add_child(arch)
+	arch.pose(doorway.frame(_clip(), 0) + end)
+
+
+## O nome dos desenhos deste portão, com o comprimento em casas.
+func _clip() -> StringName:
+	var kind := "boss" if needs_boss_key else "locked"
+	return StringName("%s_%s_%d" % [kind, side, _tiles()])
+
+
+func _tiles() -> int:
+	return roundi(maxf(size.x, size.y) / ChapterMap.TILE)
+
+
+## O nome da sequência de uma das peças.
+func _leaf_clip(index: int) -> StringName:
+	return _clip() if side == FRONT else StringName(_clip() + ENDS[index])
+
+
+## Ticks que as folhas levam para sumir na parede.
+func _travel_ticks() -> int:
+	return LEAVES.duration(_leaf_clip(0))
+
+
+## Põe cada folha no lugar do momento.
+func _pose_leaves() -> void:
+	var moved := Clock.tick - _open_tick if opened else 0
+	for index: int in _leaves.size():
+		var frame := BlockPart.GONE
+		if moved < _travel_ticks():
+			frame = LEAVES.frame(_leaf_clip(index), moved)
+		_leaves[index].pose(frame, BlockArt.shake_offset(_shake_tick))
+	queue_redraw()
+
+
+## A sombra no chão. A do portão de lado tem a forma dele, e aberto fica a do arco.
 func _draw() -> void:
-	var height := 1.0
-	if opened:
-		height = 1.0 - float(Clock.tick - _open_tick) / OPEN_TICKS
-	else:
+	if side != FRONT:
+		var clip := StringName("shadow_%s_%d" % [side, _tiles()])
+		LEAVES.draw(self, LEAVES.frame(clip, 0) + int(opened), _middle())
+	elif not opened:
 		BlockArt.draw_shadow(self, size)
-	var sheet := BOSS_SHEET if needs_boss_key else SHEET
-	BlockArt.draw(self, sheet, size, BlockArt.shake_offset(_shake_tick), height)

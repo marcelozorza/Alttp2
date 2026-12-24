@@ -155,6 +155,7 @@ func _ready() -> void:
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
 	($PawPrints as PawPrints).soil_at = _map_view.soil_at
+	($Scars as Scars).map_view = _map_view
 	($CastShadows as CastShadows).on_floor(_map_view)
 	_map_view.furnish(_furniture, _objects)
 	for light: Array in _map_view.lights:
@@ -470,23 +471,13 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
 	obstacle.set("size", Vector2(area.size * ChapterMap.TILE))
-	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
-	if obstacle is CrackedWall:
-		var wall := obstacle as CrackedWall
-		wall.dress(_map_view.theme_of(area.position))
-		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
-		if wall.is_masonry():
-			_map_view.seal(area, true)
-			wall.fell.connect(_map_view.seal.bind(area, false))
-	elif obstacle is Ledge:
-		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
-	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.
-	elif obstacle is MechDoor:
-		(obstacle as MechDoor).kind = kind
-	elif obstacle is LockedDoor:
-		(obstacle as LockedDoor).needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
+	_dress(obstacle, kind, area)
 	# A chama fica acima das sombras do chão, porque nenhuma a escurece.
 	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).plant(_objects)
+	elif obstacle is LockedDoor:
+		(obstacle as LockedDoor).plant(_objects)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
 		for y: int in area.size.y:
@@ -496,6 +487,47 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
 	elif obstacle is SwitchDoor:
 		gates.add_gate(obstacle as SwitchDoor, rooms.of_cell(area.position))
+
+
+## Diz ao bloqueio o que ele precisa saber da sala antes de entrar nela.
+func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
+	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
+	if obstacle is CrackedWall:
+		var wall := obstacle as CrackedWall
+		wall.sheet = _map_view.theme_of(area.position).breach
+		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
+		_map_view.seal(area, true)
+		wall.fell.connect(_map_view.seal.bind(area, false))
+	elif obstacle is Ledge:
+		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
+	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.
+	elif obstacle is MechDoor:
+		(obstacle as MechDoor).kind = kind
+	elif obstacle is LockedDoor:
+		var door := obstacle as LockedDoor
+		door.needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
+		door.side = _wall_side(area)
+		door.doorway = _map_view.theme_of(area.position).doorway()
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).sideways = _runs_east(area)
+
+
+## A parede da sala em que um portão está: a do norte, ou a do oeste ou a do leste quando o
+## vão se atravessa de lado.
+func _wall_side(area: Rect2i) -> StringName:
+	if not _runs_east(area):
+		return LockedDoor.FRONT
+	var room := ChapterRooms.cells_of(rooms.of_cell(area.position))
+	var is_west := area.position.x - room.position.x < room.end.x - area.end.x
+	return LockedDoor.WEST if is_west else LockedDoor.EAST
+
+
+## Verdadeiro para o vão que se atravessa de leste a oeste. Quando ele tem uma casa só, a
+## parede em cima dele é que diz.
+func _runs_east(area: Rect2i) -> bool:
+	if area.size.x != area.size.y:
+		return area.size.y > area.size.x
+	return map.tile(area.position + Vector2i.UP) == "#"
 
 
 ## Troca de sala: a câmera desliza até a nova sala, os inimigos da anterior

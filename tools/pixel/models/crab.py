@@ -104,15 +104,16 @@ def _pincer(m, at, turn, gape, shell, size):
 
 
 def _legs(m, clip, turn, drop, shell):
-    """Três pares de pernas em arco, de joelho alto e ponta fina. Caído, elas abrem."""
-    moving, flat = clip in ("walk", "charge"), 1.0 if clip == "fallen" else 0.0
+    """Três pares de pernas em arco, de joelho alto e ponta fina. Caído, elas abrem.
+    Recolhido, elas se dobram debaixo da casca."""
+    moving, flat, tuck = clip in ("walk", "charge"), 1.0 if clip == "fallen" else 0.0, 1.0 if clip == "rest" else 0.0
     for side in (-1, 1):
         for i, (z, out) in enumerate(((7.0, 49.0), (-5.0, 52.0), (-17.0, 46.0))):
             step = turn * (2 if clip == "charge" else 1) + i * 2.1 + (math.pi if side > 0 else 0)
             dz, up = (math.sin(step) * 7.0, max(0.0, math.cos(step)) * 7.0) if moving else (0.0, 0.0)
             hip = np.array([side * 18.0, 14.0 - drop * 0.6, z * 0.8])
-            knee = np.array([side * out * (0.74 + flat * 0.10), 31.0 - drop - flat * 6.0 + up * 0.8, z * 1.35 + dz * 0.6])
-            foot = np.array([side * out * (1.0 + flat * 0.22), 0.8 + up, z * 1.7 + dz])
+            knee = np.array([side * out * (0.74 + flat * 0.10 - tuck * 0.10), 31.0 - drop - flat * 6.0 - tuck * 3.0 + up * 0.8, z * 1.35 + dz * 0.6])
+            foot = np.array([side * out * (1.0 + flat * 0.22 - tuck * 0.34), 0.8 + up, z * (1.7 - tuck * 0.3) + dz])
             m.limb(hip, knee, 5.2, 4.4, LIMB)
             m.limb(knee, foot, 4.6, 0.9, LIMB)
             # Placa do joelho, da cor da casca.
@@ -141,7 +142,7 @@ def _face(m, mood, wave):
     """Olhos pretos em hastes, na frente da casca, e a boca de lâminas."""
     m.ball((0, 9.0, 19.0), (15.0, 7.0, 9.0), BODY)
     for side in (-1, 1):
-        eye = np.array([side * 14.0, 25.0, 28.0]) if mood == "dizzy" else np.array([side * 12.0, 22.0, 30.0])
+        eye = np.array({"dizzy": (side * 14.0, 25.0, 28.0), "asleep": (side * 8.0, 15.0, 25.0)}.get(mood, (side * 12.0, 22.0, 30.0)))
         m.limb((side * 5.6, 9.0, 24.0), eye, 3.4, 3.2, LIMB)
         m.ball(eye, (5.4, 5.6, 5.0), EYE)
         glance = (side * 0.2, 0.1, 1)
@@ -189,6 +190,11 @@ def crab(clip, t, skin="shell"):
     elif clip == "recover":
         hands = [np.array([side * 43.0, 6.0, 20.0]) for side in (-1, 1)]
         ways, gape, drop, mood = [(-side * 0.70, -0.06, 0.7) for side in (-1, 1)], 4.0, 7.0 + wave * 0.8, "dizzy"
+    elif clip == "rest":
+        # Recolhido na casca, no chão, com as pinças fechando a entrada.
+        hands = [np.array([side * 16.0, 7.0, 34.0]) for side in (-1, 1)]
+        ways, opens = [(-side * 0.74, 0.36, 0.20) for side in (-1, 1)], [(-side * 0.2, 0.7, 0.7) for side in (-1, 1)]
+        gape, drop, mood = 2.0, 12.6 + wave * 1.4, "asleep"
     elif clip == "reel":
         # O golpe que o derrota: ele empina e abre as pinças para os lados.
         hands = [np.array([side * 52.0, 42.0, 8.0]) for side in (-1, 1)]
