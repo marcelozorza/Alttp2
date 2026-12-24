@@ -19,7 +19,7 @@ const STAR_TURN := 60
 const STAR_RADIUS := Vector2(16.0, 5.0)
 ## O que, no nome de uma sequência, diz que os pés ficam no chão o tempo todo.
 const PLANTED: Array[String] = [
-	"windup", "hit", "slam", "recover", "halt", "kneel", "stunned", "reel", "fallen"
+	"windup", "hit", "slam", "recover", "halt", "kneel", "stunned", "reel", "fallen", "rest"
 ]
 ## Largura da sombra presa pela origem em relação à do corpo parado.
 const SHADOW_SHARE := 0.86
@@ -173,7 +173,8 @@ func _show_frame() -> void:
 
 
 func _update_top() -> void:
-	var head := bounds().position.y
+	# Na passagem de uma pose para outra, o quadro pode ser mais alto que a sequência.
+	var head := minf(bounds().position.y, sheet.bounds(_index).position.y)
 	_head = move_toward(_head, head, BAR_SPEED) if _placed else head
 	# Quem volta a aparecer já traz a barra no lugar.
 	_placed = bar_shown

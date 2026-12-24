@@ -472,6 +472,21 @@ func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
 	return near + Vector2i.DOWN * 3
 
 
+## Numa sala de uma tela só, o chefe descansa até a hora da luta e se levanta antes dela.
+## Nas de duas telas, ele acorda fora da vista, de pé.
+func _check_waking(chapter: Chapter, boss: Boss) -> void:
+	var in_view := chapter.rooms.of_point(boss.global_position).size == Vector2i.ONE
+	boss.set_active(true)
+	await _frames(2)
+	_check("chefe %s descansa antes da luta" % boss.name, _is_resting(boss) == in_view)
+	await _frames(GameMath.ticks(boss.wake_time))
+	_check("chefe %s de pé na hora da luta" % boss.name, not _is_resting(boss))
+
+
+func _is_resting(boss: Boss) -> bool:
+	return boss.art.get("_clip") == &"rest"
+
+
 ## Com o Giorgino já na sala deles, vence os chefes do capítulo.
 func _beat_bosses(chapter: Chapter, number: int) -> void:
 	var player := chapter.player()
@@ -485,6 +500,7 @@ func _beat_bosses(chapter: Chapter, number: int) -> void:
 		"sala %s" % chapter.rooms.of_point(player.global_position)
 	)
 	for boss: Boss in bosses:
+		await _check_waking(chapter, boss)
 		await _beat(boss)
 		print("  chefe %s vencido" % boss.name)
 

@@ -116,8 +116,14 @@ func duration(clip: StringName) -> int:
 ## Ticks da sequência com a entrada e a saída.
 func span(clip: StringName) -> int:
 	var data: PackedInt32Array = clips[clip]
-	var passages := data[5] * data[6] + data[8] * data[9] if data.size() > 4 else 0
-	return data[1] * data[2] + passages
+	var entrance := data[5] * data[6] if data.size() > 4 else 0
+	return data[1] * data[2] + entrance + leaving(clip)
+
+
+## Ticks da saída da sequência, que passa no fim dela.
+func leaving(clip: StringName) -> int:
+	var data: PackedInt32Array = clips.get(clip, PackedInt32Array())
+	return data[8] * data[9] if data.size() > 4 else 0
 
 
 ## Parte pintada do quadro, a partir da origem, já espelhada se for o caso.
