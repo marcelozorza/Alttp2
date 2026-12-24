@@ -88,6 +88,8 @@ var pillar: Texture2D
 var pit := "res://art/pit_dark.res"
 var pit_clouds := ""
 var pit_drift := Vector2(2.0, 0.6)
+## O andar de baixo, visto pelos buracos que levam a ele.
+var pit_below := "res://art/pit_dark.res"
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
@@ -304,6 +306,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.loose_emblems = true
 			theme.pit = "res://art/pit_sky.res"
 			theme.pit_clouds = "res://art/pit_clouds.res"
+			theme.pit_below = "res://art/pit_below_sky.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme._light_with(LANTERN, null, TORCH_WICKS)

@@ -4,13 +4,12 @@ extends Node2D
 ## sobe e desce andando, sem a mola (2026-12-24).
 ##
 ## Tem a altura da face em que está: uma casa ao lado do degrau comum e duas ao lado
-## do degrau duplo. É só desenho, porque as casas dela são chão. A origem fica no
-## canto superior esquerdo.
+## do degrau duplo. A largura é livre, a partir de duas casas, com uma guarda de pedra em
+## cada ponta. É só desenho, porque as casas dela são chão. A origem fica no canto superior
+## esquerdo.
 
-## Altura de cada degrau, em pixels, e o tom da quina e da sombra dele.
-const TREAD := 8.0
-const EDGE := Color(1.0, 1.0, 1.0, 0.34)
-const RISER := Color(0.0, 0.0, 0.0, 0.30)
+## A coluna da ponta do leste no atlas. As do meio são a 1 e a 2, que se revezam.
+const LAST := 3
 
 ## Tamanho em pixels.
 var size := Vector2(64.0, 32.0)
@@ -19,14 +18,11 @@ var atlas: Texture2D
 
 
 func _draw() -> void:
-	var from := Rect2(Vector2(TileAtlas.LEDGE) * TileAtlas.TILE, Vector2.ONE * TileAtlas.TILE)
-	for y: int in int(size.y / TileAtlas.TILE):
-		for x: int in int(size.x / TileAtlas.TILE):
-			var source := from
-			source.position.x += x % TileAtlas.PATTERN * TileAtlas.TILE
-			var corner := Vector2(x, y) * TileAtlas.TILE
-			draw_texture_rect_region(atlas, Rect2(corner, from.size), source)
-	for step: int in int(size.y / TREAD):
-		var top := step * TREAD
-		draw_rect(Rect2(0.0, top, size.x, 2.0), EDGE)
-		draw_rect(Rect2(0.0, top + TREAD - 3.0, size.x, 3.0), RISER)
+	var tiles := Vector2i(size / TileAtlas.TILE)
+	var from := TileAtlas.STAIRS if tiles.y == 1 else TileAtlas.TALL_STAIRS
+	for x: int in tiles.x:
+		var column := 0
+		if x > 0:
+			column = LAST if x == tiles.x - 1 else 1 + (x - 1) % 2
+		for y: int in tiles.y:
+			TileAtlas.stamp(self, atlas, from + Vector2i(column, y), Vector2i(x, y))

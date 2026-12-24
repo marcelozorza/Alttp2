@@ -208,10 +208,20 @@ func _physics_process(_delta: float) -> void:
 	if room != rooms.current:
 		_enter_room(room)
 	else:
-		_camera.position = CameraFollow.pushed(
-			_camera.position, _player.global_position, rooms.pixels(rooms.current)
-		)
+		_move_camera()
 	mechanisms.tick(_player.global_position)
+
+
+## A câmera acompanha o Giorgino dentro da sala. Na do chefe, a folga dela também
+## serve para mostrar o chefe inteiro.
+func _move_camera() -> void:
+	var area := rooms.pixels(rooms.current)
+	var target := _player.global_position
+	var camera := CameraFollow.pushed(_camera.position, target, area)
+	var boss := rooms.boss_area()
+	if boss.has_area():
+		camera = CameraFollow.showing(camera, target, boss, area)
+	_camera.position = camera
 
 
 ## Jogo contínuo fora da dungeon de teste: o que acontece no capítulo vale
@@ -371,6 +381,7 @@ func _add_stairs() -> void:
 			well.position = Vector2(place.position * ChapterMap.TILE)
 			well.size = Vector2(place.size * ChapterMap.TILE)
 			well.goes_up = place.position not in data.ways_down
+			well.doorway = _map_view.theme_of(place.position).doorway()
 			_obstacles.add_child(well)
 	_stairwells = Stairwells.new(map)
 	# Antes do HUD na cena, para o escuro ficar embaixo dele.

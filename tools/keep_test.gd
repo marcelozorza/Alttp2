@@ -209,6 +209,7 @@ func _check_boss() -> void:
 	_expect("chefe: o Rei de Ferro está na sala do trono", king != null)
 	if not king:
 		return
+	await _check_king_in_view(king)
 	var cycles := 0
 	var rage_seen := false
 	while king.health > 0 and cycles < 6:
@@ -272,6 +273,17 @@ func _check_boss() -> void:
 	# de 2026-12-04; eram 18 de vida e 3 ciclos).
 	var expected := ceili(float(king.max_health) / king.exposed_damage_cap)
 	_expect("chefe: vencido em %d ciclos" % expected, king.health <= 0 and cycles == expected)
+
+
+## Vindo da porta, ao sul, o Giorgino vê o rei inteiro três casas à frente, abaixo
+## da barra do alto. Antes o primeiro golpe dele saía com meio corpo escondido.
+func _check_king_in_view(king: IronKing) -> void:
+	await _place(king.global_position + Vector2(0.0, 260.0), Vector2.UP, 2)
+	await _place(king.global_position + Vector2(0.0, 104.0), Vector2.UP, 40)
+	_expect(
+		"chefe: a câmera mostra o rei inteiro",
+		king.art.painted_area().position.y >= CameraFollow.ceiling(king)
+	)
 
 
 ## Lado do rei com mais sala livre, para cima ou para baixo: o teste nunca

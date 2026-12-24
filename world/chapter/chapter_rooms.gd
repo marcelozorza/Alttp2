@@ -130,6 +130,14 @@ func foe_areas() -> Array[Rect2]:
 	return areas
 
 
+## Lugar no mundo do chefe da sala atual, ou vazio sem chefe à vista.
+func boss_area() -> Rect2:
+	for actor: Node in actors.get(current, []):
+		if actor is Boss and (actor as Boss).visible:
+			return (actor as Boss).art.painted_area()
+	return Rect2()
+
+
 ## Sala em que um ator foi registrado, mesmo que ele esteja fora dela agora.
 func home_of(actor: Node) -> Rect2i:
 	for room: Rect2i in actors:
