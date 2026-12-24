@@ -4,6 +4,7 @@ mexem têm, além do desenho parado, a folha do movimento."""
 from functools import lru_cache
 
 from .. import cloth, sdf, water
+from ..models import pastimes, trades
 from ..models import props as p
 from ..sheet import Sheet, Still
 
@@ -73,8 +74,14 @@ def items():
         _still("keep_shield", p.shield, (36, 36), (18, 37), **WALL),
         *_swaying("chain", (18, 45), (9, 43), p.chain, 6, 2.6),
         _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL),
+        _still("collar_rack", pastimes.collar_rack, (57, 36), (28.5, 34), **WALL),
+        _still("wanted_poster", pastimes.wanted_poster, (33, 39), (16.5, 36), **WALL),
+        *_moving("mitten_line", (57, 36), (28.5, 34), pastimes.mitten_line, _posed(SWAYS, pastimes.mitten_line, (57, 36), (28.5, 34)), 7),
+        _still("snowshoes", pastimes.snowshoes, (45, 36), (22.5, 35), **WALL),
+        _still("trophy_fish", pastimes.trophy_fish, (54, 36), (27, 34), **WALL),
         *_moving("gear", (36, 36), (18, 35), p.gear, _posed(TURNS, lambda t: p.gear(turn=90 * t), (36, 36), (18, 35)), 5),
         _still("sky_window", p.window, (36, 36), (18, 35), **WALL),
+        *_moving("cuckoo_clock", (36, 51), (18, 49), trades.cuckoo_clock, _posed(TURNS, trades.cuckoo_clock, (36, 51), (18, 49)), 5),
         *_moving("pennants", (48, 30), (24, 33), p.pennants, _posed(SWAYS, p.pennants, (48, 30), (24, 33)), 5),
         *_swaying("star_banner", (36, 51), (18, 48), p.star_banner, 5, 2.4, 0.55),
         *_moving("sky_dial", (36, 36), (18, 35), p.dial, _posed(HOURS, p.dial, (36, 36), (18, 35)), 8),
@@ -82,6 +89,9 @@ def items():
         _still("mine_lantern", p.lantern, (24, 36), (12, 45), **WALL),
         *_sided("mine_lantern", p.side_lantern, (30, 36), (12, 45)),
         _still("mine_beam", p.beam, (48, 48), (24, 48), **WALL),
+        _still("helmet_pegs", trades.helmet_pegs, (57, 36), (29, 34), **WALL),
+        *_moving("gold_vein", (60, 36), (30, 34), trades.gold_vein, _posed(TURNS, trades.gold_vein, (60, 36), (30, 34)), 6),
+        *_moving("glow_shrooms", (48, 36), (24, 34), trades.glow_shrooms, _posed(SWAYS, trades.glow_shrooms, (48, 36), (24, 34)), 9),
         _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),
         _still("rubble", p.rubble, (36, 24), (18, 15)),
         _still("snow_pile", p.snow_pile, (42, 30), (21, 22)),
