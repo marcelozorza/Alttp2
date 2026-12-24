@@ -42,7 +42,7 @@ const FLICKER := 0.12
 const BLADES := preload("res://art/mill_blades.res")
 const BLADES_CHAPTER := 5
 const BLADES_HUB := Vector2(0.0, -70.0)
-const RELIC := preload("res://art/relic.res")
+const RELIC := preload("res://art/relic_small.res")
 ## Onde a relíquia flutua, no vão da porta.
 const RELIC_BASE := Vector2(0.0, -8.0)
 const SIZE := Vector2(64.0, 32.0)

@@ -1,8 +1,9 @@
 class_name ThickIce
 extends IceBlock
-## Gelo grosso. Azul profundo com a borda branca de geada, e nos mapas sempre
-## com duas casas de fundo, para ser maior que o gelo comum à primeira vista.
-## A chama comum só o faz tremer. Só a chama forte derrete, e demora mais.
+## Gelo grosso. A mesma pilha do gelo comum, de um azul mais escuro (pedido de
+## Marcelo em 2026-11-08), e nos mapas sempre com duas casas de fundo, para ser
+## maior que ele à primeira vista. A chama comum só o faz tremer. Só a chama
+## forte derrete, e demora mais.
 
 const THICK_SHEET := preload("res://art/ice_thick.res")
 const THICK_MELT_TICKS := 30

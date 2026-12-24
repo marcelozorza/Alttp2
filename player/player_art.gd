@@ -17,6 +17,9 @@ const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
 ## Marcelo em 2026-11-08: a gosma tem que ser desenho).
 const GOO_SHEET := preload("res://art/giorgino_goo.res")
+## O pulo, limpo e sujo, e o golpe no ar, desenhados em cada tamanho por que ele passa:
+## ampliado, um pixel sai maior que o outro, e os olhos, um diferente do outro.
+const LEAP_SHEET := preload("res://art/giorgino_leap.res")
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
@@ -205,12 +208,27 @@ func _show_frame() -> void:
 		_still_since = Clock.tick
 	if not busy:
 		_pose_rest(goo)
-	var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
-	var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
-	sheet.apply(_body, index, _toward.x < 0.0)
+	if _clip == &"leap":
+		# Do impulso ao alto do pulo e à queda, pela velocidade.
+		_show_sized(&"goo" if goo else &"clean", _player.leap.progress())
+	elif _clip == &"swing" and _grown_height > 0.0:
+		_show_sized(&"swing", (_elapsed + 0.5) / SHEET.duration(&"swing_down"))
+	else:
+		var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
+		var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
+		sheet.apply(_body, index, _toward.x < 0.0)
+		_body.scale = Vector2.ONE
 	# Ferramenta pedida sem carga: o Giorgino treme de lado por um instante.
 	_body.offset += BlockArt.shake_offset(_player.belt.denied_tick)
 	_sound_step(_clip == &"run" and _is_moving())
+
+
+## No ar, o quadro sai do momento da pose, de 0 a 1, e do tamanho, que vem da altura. Ele já
+## tem o tamanho certo, então o corpo desfaz a ampliação do nó.
+func _show_sized(clip: StringName, moment: float) -> void:
+	var index := LEAP_SHEET.sized_frame(LEAP_SHEET.clip_for(clip, _toward), moment, scale.x)
+	LEAP_SHEET.apply(_body, index, _toward.x < 0.0)
+	_body.scale = Vector2.ONE / scale
 
 
 func _pose(clip: StringName, elapsed: int, left := SpriteSheet.ENDLESS) -> bool:
@@ -260,11 +278,8 @@ func _pose_tool() -> bool:
 	return false
 
 
-## No ar, o quadro sai da velocidade: do impulso ao alto do pulo e à queda.
 func _pose_jump() -> bool:
-	if not _player.is_floating():
-		return false
-	return _pose(&"jump", int(_player.leap.progress() * SHEET.duration(&"jump_down")))
+	return _player.is_floating() and _pose(&"leap", 0)
 
 
 ## O gesto em curso, que acaba quando ele sai andando. A festa só existe limpa.

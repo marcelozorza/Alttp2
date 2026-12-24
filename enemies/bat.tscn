@@ -33,6 +33,7 @@ weave = 140.0
 position = Vector2(0, 0)
 script = ExtResource("art")
 sheet = ExtResource("sheet")
+shadow_at_origin = true
 bar_width = 20.0
 bar_color = Color(0.435, 0.812, 0.373, 1)
 

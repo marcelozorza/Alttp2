@@ -46,7 +46,7 @@ def shape(points, r, ramp="red", shine=True):
     round_x, round_y = nx / (r * 1.1), ny / (r * 1.5)
     light = 0.56 - 0.30 * round_x - 0.42 * round_y - 0.34 * np.clip(1 - d / (r * 0.34), 0, 1) * (round_x + round_y > -0.35)
     if not shine:
-        light = np.where(d < 1.4, 0.55, 0.22) - 0.10 * round_y
+        light = np.where(d < 1.4, 0.74, 0.34) - 0.10 * round_y
     colors = np.array(palette.ramp(ramp), np.uint8)
     tone = np.clip((light * len(colors)).astype(int), 1, len(colors) - 2)
     image[d > 0, :3] = colors[tone[d > 0]]

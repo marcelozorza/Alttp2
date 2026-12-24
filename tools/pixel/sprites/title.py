@@ -5,11 +5,14 @@ from functools import partial
 
 import numpy as np
 
-from .. import fx, sdf, title
+from .. import fx, palette, sdf, title
 from ..models import portrait
 from ..sheet import Sheet, Still
 
 CELL, FOOT = (330, 384), (165, 216)
+# De onde se olha para ele: um pouco de lado e quase da altura dos olhos.
+VIEW = (-8, 0.10)
+WHISKER = (palette.RAMPS["fur"][5], palette.RAMPS["fur"][5], palette.RAMPS["fur"][5], palette.RAMPS["fur"][3])
 # Ticks de uma respiração no título. ui/title_art.gd pisca e mexe a orelha em
 # múltiplos dela, para os três desenhos se emendarem.
 BREATH, SLOW, QUICK = 108, 9, 3
@@ -27,12 +30,15 @@ def _wave(t):
     return 0.5 - 0.5 * math.cos(2 * math.pi * t)
 
 
-def _hero(light, **pose):
-    image = sdf.render(portrait.bust(**pose), CELL, FOOT, yaw=-8, pitch=0.10, inner=9.0)
+def _hero(light, lift, sway, **pose):
+    image = sdf.render(portrait.bust(lift=lift, sway=sway, **pose), CELL, FOOT, *VIEW, inner=9.0)
     x, y, radius, fade, color = light
     down, across = np.mgrid[0 : CELL[1], 0 : CELL[0]]
     behind = np.clip(1 - (np.hypot(across - x, down - y) - radius) / fade, 0, 1)
-    return fx.backlight(image, behind, color, reach=6)
+    image = fx.backlight(image, behind, color, reach=6)
+    for line in portrait.whiskers(lift, sway):
+        fx.thread(image, *sdf.project(line, FOOT, *VIEW), WHISKER)
+    return image
 
 
 def _calm(tick, look="open", ear=0.0):

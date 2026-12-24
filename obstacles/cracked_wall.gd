@@ -5,6 +5,9 @@ extends Obstacle
 ## que o jogador aprende a procurar. Aberta, sobram os tocos dos dois lados e
 ## o entulho.
 
+## A parede caiu, agora ou numa visita anterior.
+signal fell
+
 ## Folha do tema da sala: a parede, o que sobra dela e os pedaços que voam.
 var sheet: SpriteSheet = preload("res://art/breach_stone.res")
 ## Ligado, a passagem corre de leste a oeste.
@@ -18,16 +21,28 @@ func dress(theme: DungeonTheme) -> void:
 	sheet = theme.breach
 
 
+## Verdadeiro na que é um pedaço da parede da sala. O RoomPainter pinta a parede em volta
+## dela sem quina nem vão, e a sombra ao pé também é dele.
+func is_masonry() -> bool:
+	return true
+
+
 func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	_blow = direction
 	super(amount, direction, kind)
+
+
+func clear_silently() -> void:
+	super()
+	fell.emit()
 
 
 func _draw() -> void:
 	if cleared:
 		BlockArt.draw(self, sheet, size, Vector2.ZERO, 1.0, "rest_" + _prefix())
 		return
-	_draw_shadow()
+	if not is_masonry():
+		_draw_shadow()
 	BlockArt.draw(self, sheet, size, _shake_offset(), 1.0, _prefix())
 
 
@@ -35,6 +50,7 @@ func _draw() -> void:
 func _clear() -> void:
 	super()
 	_scatter(sheet)
+	fell.emit()
 
 
 func _scatter(from: SpriteSheet) -> void:

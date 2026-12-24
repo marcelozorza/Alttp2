@@ -1,5 +1,5 @@
-"""O gelo: a chapa lisa, em que o Giorgino escorrega, e os blocos que fecham
-passagem.
+"""O gelo liso do chão, em que o Giorgino escorrega. O que fecha passagem está em
+models/ice.py.
 
 A chapa se repete a cada oito casas, e a neve se junta na beirada dela, de
 contorno solto. A neve cobre a quina das casas, então o campo de gelo parece um
@@ -12,7 +12,6 @@ import math
 import numpy as np
 
 from . import fx, palette
-from .blocks import FACE, block_frame, inked
 from .ground import T, Rng, despeckle, fbm, paint, relief, voronoi
 from .track import shift
 
@@ -26,7 +25,7 @@ RUN = 4 * T
 CORNER = 16.0
 
 
-def _fissures(shape, rng, starts, pull=0.0, forks=0.045):
+def fissures(shape, rng, starts, pull=0.0, forks=0.045):
     """Rachaduras que andam tortas, afinam e soltam ramos. starts tem o começo,
     o rumo e o comprimento de cada uma. pull de 1 faz cada desvio partir do rumo
     dela, e forks é a chance de um ramo sair a cada passo. Devolve a força do traço em cada pixel, de 0 a 1."""
@@ -81,7 +80,7 @@ def _sheet(side, seed):
     seam = (gap < 0.8) & (fbm(shape, 9, seed + 31, 2) > 0.42)
     turn = Rng(seed + 40)
     starts = [(turn.rand() * side, turn.rand() * side, turn.rand() * math.tau, 60 * (0.6 + 0.6 * turn.rand())) for _ in range(7)]
-    mark = _fissures(shape, turn, starts)
+    mark = fissures(shape, turn, starts)
     line = seam | (mark > 0)
     lift(np.roll(line, 1, 0) & ~line, -1)
     lift(line, np.where(seam, 2, np.where(mark > 0.55, 3, 1))[line])
@@ -164,102 +163,3 @@ def ice_floor():
     for piece, left, top in ((along, 0, 0), (down, 0, wide), (corners, wide, wide), (hollows, wide, 2 * wide)):
         out[top : top + piece.shape[0], SIDE + left : SIDE + left + piece.shape[1]] = piece
     return out
-
-
-# Os blocos: rampa, tom do topo e tons da face, no alto e no pé.
-BLOCKS = {
-    "common": ("ice", 4.35, 3.7, 2.3),
-    "thick": ("blue", 4.35, 3.2, 1.6),
-    "eternal": ("blue", 2.7, 1.75, 0.35),
-}
-
-
-def block(kind, w, h):
-    """Bloco de gelo de w por h casas. common é o comum, claro. thick é azul e
-    tem uma capa de neve. eternal é quase preto, com veios que brilham."""
-    ramp, top, high, low = BLOCKS[kind]
-    seed = 5 + w * 7 + h * 13
-    mask, x, y, line = block_frame(w, h, 5)
-    shape, face = mask.shape, y >= line
-    # Facetas grandes, umas mais fundas que as outras, e a luz que some no pé.
-    labels, gap = voronoi(shape, max(3, 2 * w * h + 1), seed, 0.8)
-    wave = fbm(shape, 5, seed + 2, 2) - 0.5
-    value = np.where(face, high + (low - high) * np.clip((y - line) / FACE + wave * 0.5, 0, 1), top)
-    value += (Rng(seed + 1).rand(labels.max() + 1)[labels] - 0.5) * 0.8
-    # Reflexos na diagonal, que quebram na quina entre o topo e a face.
-    slant = (x + (y - line) * 0.9 + 9 * face) % 82
-    reach = fbm(shape, 4, seed + 6, 2)
-    value += 0.9 * ((slant < 9) & (reach > 0.36) | (slant > 12) & (slant < 15) & (reach > 0.42))
-    index = despeckle(np.clip(np.floor(value), 0, 5).astype(int))
-    lift = lambda at, up: index.__setitem__(at, index[at] + up)
-    # As emendas das facetas aparecem só em parte do caminho.
-    seam = (gap < 1.0) & (fbm(shape, 7, seed + 31, 2) > 0.44)
-    lift(np.roll(seam, 1, 0) & ~seam, -1)
-    lift(seam, 1)
-    # A luz pega as quinas do alto e da esquerda.
-    lift((y == line) | (y == line + 1) & (fbm((1, shape[1]), (1, 9), seed + 8, 2)[0][x] > 0.42), 1)
-    lift((y == line) | (y == 0) | (x < 2), 1)
-    lift(x > shape[1] - 4, -1)
-    lift(y > shape[0] - 4, -1)
-    image = paint(np.clip(index, 0, len(palette.RAMPS[ramp]) - 1), ramp)
-    if kind == "eternal":
-        _veins(image, seed + 71, w)
-    if kind == "thick":
-        _snow_cap(image, x, y, line, seed + 20)
-    image[~mask, 3] = 0
-    return inked(image)
-
-
-def _spread(mask, steps=1):
-    for _ in range(steps):
-        mask = mask | shift(mask, 1) | shift(mask, -1) | shift(mask, 0, 1) | shift(mask, 0, -1)
-    return mask
-
-
-def _veins(image, seed, w):
-    """Veios brancos que sobem do pé do bloco e acendem o gelo em volta."""
-    tall, wide = image.shape[:2]
-    rng, room = Rng(seed), 20
-    roots = np.linspace(0.16, 0.84, w + 1) + (rng.rand(w + 1) - 0.5) * 0.12
-    starts = [
-        (room + tall - 2, room + wide * at, (0.5 - at) * 0.7 - math.pi / 2, tall * (0.75 + 0.45 * rng.rand())) for at in roots
-    ]
-    mark = _fissures((tall + 2 * room, wide + 2 * room), rng, starts, 1.0, 0.028)[room:-room, room:-room]
-    colors = np.array(palette.ramp("blue"), np.uint8)
-    core = mark > 0
-    glow = _spread(core, 3)
-    for tone in (3, 2, 1, 0):
-        image[glow & (image[..., :3] == colors[tone]).all(-1), :3] = colors[tone + 1]
-    image[(shift(core, 0, 1) | shift(core, 1)) & ~core, :3] = colors[4]
-    image[shift(mark > 0.7, 0, 1), :3] = colors[5]
-    image[core, :3] = colors[np.where(mark > 0.45, 6, 5)[core]]
-
-
-def _snow_cap(image, x, y, line, seed):
-    """A neve em cima do bloco: junta na beira, deixa o gelo à vista no meio e
-    escorre pela face em pingentes."""
-    tall, wide = shape = image.shape[:2]
-    rng = Rng(seed)
-    drip, at = np.zeros(wide), 0
-    while at < wide:
-        size = min(rng.randint(6, 15), wide - at)
-        u = (np.arange(size) + 0.5) / size * 2 - 1
-        drip[at : at + size] = rng.randint(3, 16) * np.sqrt(1 - u * u)
-        at += size
-    # Distância da beira do topo, arredondada nos cantos.
-    away = np.stack([x, wide - 1 - x, y, np.maximum(line - y, 0)]).astype(float)
-    away = -6.0 * np.log(np.exp(-away / 6.0).sum(axis=0))
-    rough = fbm(shape, (6, 3 + wide // 24), seed + 3, 2)
-    # Os montes nascem na beira e avançam para o meio. Soltos, pareceriam um desenho.
-    heap = fx.ease(fbm(shape, (3, 2 + wide // 40), seed + 13, 2), 0.45, 0.80) * min(15.0, wide / 8)
-    snow = np.where(y < line, (away < 4 + rough * 9 + heap) | (line < 24), y - line < 2 + drip[x])
-    # A neve incha no meio e afina na beirada.
-    swell = 6.0 - sum(_spread(~snow, step) for step in range(1, 7))
-    grain = fbm(shape, tuple(s // 9 for s in shape), seed + 5, 2)
-    value = 5.95 + relief(swell * 0.9 + grain * 4.0, 0.8, wrap_y=False) - np.where(y >= line, 0.55, 0.0)
-    index = despeckle(np.clip(np.floor(value), 3, 6).astype(int))
-    index[snow & ~shift(snow, -1) & (y >= line)] = 4
-    image[shift(snow, 2) & ~snow, :3] = palette.ramp("blue")[3]
-    image[shift(snow, 2) & ~snow & (y >= line), :3] = palette.ramp("blue")[1]
-    image[snow, :3] = np.array(palette.ramp("ice_floor"), np.uint8)[index[snow]]
-    image[snow & ~shift(snow, 1), :3] = palette.ramp("frost")[6]

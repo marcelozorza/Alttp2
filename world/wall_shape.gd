@@ -1,0 +1,153 @@
+class_name WallShape
+extends RefCounted
+## A forma das paredes de uma dungeon, para quem as desenha: quais estão de pé, a largura
+## da face de cada lado, onde a do sul aparece e a quantas casas do chão cada uma fica.
+## Cada resposta é calculada uma vez.
+
+## A largura de uma porta, em casas.
+const DOORWAY := 2
+
+var _map: ChapterMap
+var _rooms: ChapterRooms
+## As casas das paredes rachadas que estão de pé. Até caírem, elas são parede.
+var _sealed := {}
+## O que já se sabe de cada casa: a distância do chão, se é um bloco solto no meio da sala,
+## se mostra a face de dentro da parede do sul e a largura da face, com o chão a oeste e a
+## leste.
+var _depths := {}
+var _blocks := {}
+var _backs := {}
+var _widths := {-1: {}, 1: {}}
+
+
+func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
+	_map = map
+	_rooms = rooms
+
+
+## Uma parede rachada se ergue (shut) ou cai, e as casas dela viram parede ou passagem.
+func seal(place: Rect2i, shut: bool) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(place):
+		if shut:
+			_sealed[cell] = true
+		else:
+			_sealed.erase(cell)
+	for known: Dictionary in [_depths, _blocks, _backs]:
+		known.clear()
+
+
+## Verdadeiro na parede, com as rachadas que estão de pé.
+func is_wall(cell: Vector2i) -> bool:
+	return _map.is_wall(cell) or _sealed.has(cell)
+
+
+## Verdadeiro onde há sala: chão, buraco ou passagem.
+func is_open(cell: Vector2i) -> bool:
+	return _map.is_inside(cell) and not _sealed.has(cell)
+
+
+## Verdadeiro no chão livre de parede.
+func is_floor(cell: Vector2i) -> bool:
+	return _map.is_firm(cell) and not _sealed.has(cell)
+
+
+## A largura da parede de um lado, a mesma no trecho inteiro. Ela é estreita onde há chão
+## também do outro lado, na ponta de uma parede e na ombreira de uma porta. Vale a
+## passagem aberta, mesmo com a parede rachada de pé, para nada mudar de largura quando
+## ela cai.
+func width_of(cell: Vector2i, side: int) -> float:
+	var ahead := Vector2i(side, 0)
+	var known: Dictionary = _widths[side]
+	if not known.has(cell):
+		var run: Array[Vector2i] = [cell]
+		for step: Vector2i in [Vector2i.UP, Vector2i.DOWN]:
+			var at := cell + step
+			while _map.is_wall(at) and _map.is_inside(at + ahead):
+				run.append(at)
+				at += step
+		var is_thin := run.any(func(at: Vector2i) -> bool: return _map.is_inside(at - ahead))
+		var sees_room := run.any(func(at: Vector2i) -> bool: return _sees_far(at, ahead))
+		var is_wide := run.size() > 1 and sees_room and not is_thin
+		for at: Vector2i in run:
+			known[at] = TileAtlas.WIDE if is_wide else TileAtlas.NARROW
+	return known[cell]
+
+
+## Verdadeiro se, daquele lado, há mais do que a largura de uma porta até a outra parede.
+func _sees_far(cell: Vector2i, ahead: Vector2i) -> bool:
+	for reach: int in range(1, DOORWAY + 2):
+		if not _map.is_inside(cell + ahead * reach):
+			return false
+	return true
+
+
+## Verdadeiro na parede do sul que mostra a face de dentro. Ela aparece no trecho inteiro
+## ou em lugar nenhum dele: basta uma casa fina, com chão também do outro lado, para o
+## trecho mostrar só a beira do topo.
+func shows_back(cell: Vector2i) -> bool:
+	if not _backs.has(cell):
+		var run: Array[Vector2i] = [cell]
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+			var at := cell + step
+			while is_wall(at) and is_open(at + Vector2i.UP):
+				run.append(at)
+				at += step
+			# O canto em que o trecho acaba também leva um pedaço da face.
+			if is_wall(at):
+				run.append(at)
+		var is_thick := not run.any(func(at: Vector2i) -> bool: return is_open(at + Vector2i.DOWN))
+		for at: Vector2i in run:
+			if is_open(at + Vector2i.UP):
+				_backs[at] = is_thick
+	return _backs[cell]
+
+
+## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala e a
+## parede entre dois lados dela são só beirada: com o miolo no breu, pareciam um
+## buraco.
+func depth_of(cell: Vector2i) -> int:
+	if not _depths.has(cell):
+		var is_rim := _touches_floor(cell, 1) or _is_block(cell) or _is_between(cell)
+		_depths[cell] = 1 if is_rim else 2 if _touches_floor(cell, 2) else 3
+	return _depths[cell]
+
+
+## Verdadeiro na parede com chão da mesma sala dos dois lados, ou em cima e embaixo. A da
+## beirada da sala segue a casa ao lado dela, mais para dentro.
+func _is_between(cell: Vector2i) -> bool:
+	var room := ChapterRooms.cells_of(_rooms.of_cell(cell))
+	var inner := cell.clamp(room.position + Vector2i.ONE, room.end - Vector2i.ONE * 2)
+	for side: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		if _sees_floor(inner, side, room) and _sees_floor(inner, -side, room):
+			return true
+	return false
+
+
+## Diz se, andando para um lado, a parede acaba em chão antes de a sala acabar.
+func _sees_floor(cell: Vector2i, side: Vector2i, room: Rect2i) -> bool:
+	while room.has_point(cell):
+		if is_open(cell):
+			return true
+		cell += side
+	return false
+
+
+## Verdadeiro na parede que não encosta na borda da sala.
+func _is_block(cell: Vector2i) -> bool:
+	if not _blocks.has(cell):
+		var room := ChapterRooms.cells_of(_rooms.of_cell(cell))
+		var wall := ChapterMap.spread(
+			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not is_open(at)
+		)
+		var is_loose := wall.all(room.grow(-1).has_point)
+		for part: Vector2i in wall:
+			_blocks[part] = is_loose
+	return _blocks[cell]
+
+
+func _touches_floor(cell: Vector2i, reach: int) -> bool:
+	for y: int in range(-reach, reach + 1):
+		for x: int in range(-reach, reach + 1):
+			if is_open(cell + Vector2i(x, y)):
+				return true
+	return false

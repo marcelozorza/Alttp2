@@ -37,25 +37,39 @@ BLADE = Material("steel", gloss=0.8, shift=0.12)
 HILT = Material("gold", gloss=0.5, shift=0.05)
 GRIP = Material("wood")
 
-EYE_COLORS = {"k": "#120d18", "w": "#ffffff", "b": "#4b3639", "l": "#dfbf85"}
-# Olho esquerdo e direito de cada expressão. A pálpebra é clara, senão some no preto.
-OPEN = [["kkk", "kwk", "kkk", "bkk"]] * 2
-SHUT = [["llll"]] * 2
-HAPPY = [[".ll.", "l..l"]] * 2
-HURT = [["ll..", "..ll", "ll.."], ["..ll", "ll..", "..ll"]]
+EYE_COLORS = {"k": "#120d18", "w": "#ffffff", "i": "#7d2f28", "I": "#b5522d", "b": "#996440", "l": "#dfbf85"}
+# Olho esquerdo e direito de cada expressão. Os abertos são castanhos, de pupila grande e
+# brilho no alto, como no retrato do título, e o aro os separa do pelo preto. A pálpebra é
+# clara, senão some.
+OPEN = [[".bbb.", "bwkkb", "bkkkb", "biIib", ".bbb."]] * 2
+SHUT = [["l...l", ".lll."]] * 2
+HAPPY = [[".lll.", "l...l"]] * 2
+HURT = [["ll...", "..ll.", "ll..."], ["...ll", ".ll..", "...ll"]]
+
+
+TINY = [["wkb", "kkb", "bIb"]] * 2
+# As sardas do focinho. O corpo é todo branco, sem pintinhas, a pedido de Marcelo.
+FRECKLE = {"f": "#97694a"}
+FRECKLES = {-1: ["f..", "..f", ".f."], 1: ["..f", "f..", ".f."]}
+# As duas pintas pretas em cima da coluna, a do meio das costas e a de onde sai o rabo.
+SPINE = [["..ccc..", ".cKKcc.", "cKKcccc", "ccccccc", "kcccccc", ".kkccc."], [".cccc.", "cKKccc", "cccccc", "kccccc", ".kkcc."]]
+SPINE_COLORS = {"k": "#140f18", "c": "#211a24", "K": "#322730"}
 
 
 def wings(m, angle):
     """Orelhas abertas como asas. angle em graus, positivo para cima."""
     for side in (-1, 1):
         with m.push((side * 9.4, 6.4, 0), (0, side * 10, side * angle)):
-            m.ball((side * 9.6, 0.6, 0), (11.4, 5.2, 2.6), EAR)
-            m.ball((side * 9.4, 0.2, 1.8), (8.4, 3.2, 1.6), EAR_IN)
+            m.ball((side * 7.0, 0.8, 0), (9.0, 5.8, 2.6), EAR)
+            m.ball((side * 13.0, 1.0, 0), (7.8, 4.2, 2.2), EAR, blend=2)
+            m.limb((side * 17.0, 1.4, 0), (side * 22.4, 2.4, 0), 1.9, 0.7, EAR, blend=1.5)
+            m.ball((side * 8.0, 0.4, 1.7), (6.8, 3.4, 1.6), EAR_IN)
+            m.ball((side * 13.6, 0.8, 1.3), (5.2, 2.0, 1.3), EAR_IN, blend=1)
 
 
-def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, wing=None):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, wing=None, freckled=True):
     """As orelhas sobem com ear_lift, a dobrada balança com flop, e as duas deitam para
-    trás com swept."""
+    trás com swept. Num rosto menor, os olhos são TINY e as sardas não cabem."""
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -65,19 +79,24 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
         m.ball((0, -5.2, 10.6), (6.9, 5.2, 6.2), FUR, blend=3)
         m.ball((0, -3.0, 13.6), (4.6, 3.6, 3.8), FUR, blend=3)
         # Risca branca da testa até o focinho.
-        m.limb((0, 8.2, 7.2), (0, -1.0, 12.4), 1.7, 3.0, FUR)
+        m.limb((0, 7.7, 7.4), (0, -1.0, 12.4), 1.5, 3.0, FUR)
         m.ball((0, -0.9, 17.0), (2.7, 2.1, 1.7), NOSE)
         if mouth > 0:
             m.ball((0, -8.6 - mouth, 12.2), (3.0, 1.2 + mouth, 2.6), TONGUE)
+        for side in (-1, 1) if freckled else ():
+            m.stamp((side * 4.8, -5.6, 15.2), FRECKLES[side], FRECKLE, (side * 0.35, -0.1, 1), depth=6)
         for side, eye in zip((-1, 1), eyes):
-            m.stamp((side * 5.4, 1.2, 10.6), eye, EYE_COLORS, (side * 0.35, 0.05, 1), depth=7)
+            m.stamp((side * 5.4, 2.0, 10.6), eye, EYE_COLORS, (side * 0.35, 0.05, 1), depth=7)
         if wing is not None:
             wings(m, wing)
             return
-        # Orelha em pé, do lado esquerdo dele (direita da tela).
-        with m.push((8.2, 8.4, -0.5), (-6 + ear_lift * 10 - swept * 52, -14, -13 - ear_lift * 10 - swept * 8)):
-            m.ball((0, 6.6, 0), (4.9, 10.4, 2.6), EAR)
-            m.ball((0.3, 6.4, 1.7), (2.9, 7.4, 1.6), EAR_IN)
+        # Orelha em pé, grande e pontuda, do lado esquerdo dele (direita da tela).
+        with m.push((8.0, 7.6, -0.5), (-6 + ear_lift * 10 - swept * 52, -14, -17 - ear_lift * 10 - swept * 8)):
+            m.ball((0, 4.6, 0), (5.6, 7.4, 2.7), EAR)
+            m.ball((0.2, 10.4, 0), (3.9, 7.4, 2.1), EAR, blend=2)
+            m.limb((0.4, 14.0, 0), (0.9, 19.6, 0), 1.7, 0.7, EAR, blend=1.5)
+            m.ball((0.1, 5.6, 1.7), (3.3, 6.4, 1.6), EAR_IN)
+            m.ball((0.3, 10.8, 1.3), (1.9, 5.4, 1.3), EAR_IN, blend=1)
         # Orelha dobrada, que balança.
         with m.push((-9.2, 7.4, 0), (4 - swept * 30, 12, 32 + ear_lift * 20)):
             m.ball((-0.6, 2.6, 0), (4.6, 5.6, 2.8), EAR)
@@ -88,7 +107,7 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
 def arm(m, side, hand, pole=(0, -0.6, -0.8)):
     """Braço do ombro até a pata, em coordenadas do tronco. side é -1 para a
     direita dele, que fica na esquerda da tela. Devolve o ponto da pata."""
-    shoulder = (side * 6.6, 13.8, 0.4)
+    shoulder = (side * 6.0, 12.4, 0.4)
     elbow, hand = joint(shoulder, hand, 7.0, 7.4, (pole[0] * side, pole[1], pole[2]))
     m.limb(shoulder, elbow, 3.2, 2.7, FUR, blend=2)
     m.limb(elbow, hand, 2.7, 2.8, FUR, blend=2)
@@ -126,15 +145,19 @@ def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0
     m.push((0, 13.5 + bob, back), (lean, twist, 0))
     m.ball((0, 1.5, 0), (7.2, 7.4 * squash, 6.2), FUR)
     m.ball((0, 9.5, 0.2), (6.3, 8.8 * squash, 5.5), FUR, blend=5)
-    # Duas manchas pretas nas costas.
-    m.ball((-3.0, 10.0, -4.4), (3.4, 3.4, 2.2), SPOT)
-    m.ball((3.4, 3.2, -5.2), (3.6, 3.3, 2.3), SPOT)
+    # As pintas são carimbos redondos. As bolas embaixo delas aparecem de lado, na
+    # beira das costas.
+    for spot, y, z in zip(SPINE, (10.7, 3.6), (-4.8, -5.6)):
+        m.ball((0, y, z), (2.2, 2.2, 1.5), SPOT)
+        m.stamp((0, y, z - 0.6), spot, SPINE_COLORS, (0, 0.1, -1), depth=2.5)
     with m.push((0, 1.0, -5.6), (-50 - tail * 8 - curl * 40, tail * 26, 0)):
         m.limb((0, 0, 0), (0, 0, -6), 1.9, 1.6, FUR, blend=2)
         m.limb((0, 0, -6), (0, 3.4, -11.5), 1.6, 1.2, FUR, blend=2)
     m.limb((0, 14.5, 0.4), (0, 18.5, 0.8), 5.2, 5.0, FUR, blend=3)
-    m.ring((0, 17.2, 0.6), 5.5, 1.6, COLLAR, rot=(6, 0, 0))
-    m.ball((0, 14.9, 6.4), 1.8, TAG)
+    # A coleira passa por fora dos ombros e desce no peito, senão o queixo a esconde de
+    # quem vê de frente, e o ombro, de quem vê de lado.
+    m.ring((0, 14.0, 1.0), 7.6, 1.5, COLLAR, rot=(24, 0, 0))
+    m.ball((0, 8.5, 8.5), 2.1, TAG)
 
 
 SCALE = 1.08
@@ -273,7 +296,9 @@ def swing(t, yaw=0.0, charged=False):
     turn = math.degrees(angle) * 0.34
     x, z = -math.sin(angle), math.cos(angle)
     back = {0.0: z, 180.0: -z, 90.0: -x}[yaw]
-    toward = (x, 0.10 - 0.42 * back, z)
+    # De costas, no meio do golpe, a lâmina passa por cima da cabeça, que a esconderia.
+    over = max(0.0, -back) ** 3 if yaw == 180.0 and not charged else 0.0
+    toward = (x, 0.10 - 0.42 * back + over * 0.9, z)
     lunge = math.sin(min(1.0, ease * 1.25) * math.pi) * 0.7 + ease * 0.5
     m = _figure()
     m.push((0, 0, lunge * 2.2))
@@ -286,7 +311,7 @@ def swing(t, yaw=0.0, charged=False):
     lx = math.cos(local) * x - math.sin(local) * z
     lz = math.sin(local) * x + math.cos(local) * z
     shoulder = -5.0
-    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * 6.0, 2.0 + lz * 11.0), pole=(0.3, -1, -0.2))
+    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * (6.0 + 3.0 * over), 2.0 + lz * (11.0 - 4.0 * over)), pole=(0.3, -1, -0.2))
     sword(m, hand, (lx, toward[1], lz), length=29.0)
     arm(m, 1, (11.0, 8.0, -4.0 + 3.0 * ease))
     m.push((0, 27.0, 2.2), (-4.0, turn * 0.7, 0))
@@ -339,11 +364,11 @@ def glide(t, _yaw=0.0, goo=False):
             m.limb((side * 3.6, 0, 0), (side * 4.4, -9.0, 1.0 + wave * side), 4.2, 3.2, FUR, blend=2.5)
             m.limb((side * 4.4, -9.0, 1.0 + wave * side), (side * 4.6, -16.0, -1.0), 3.2, 2.8, FUR, blend=2)
             m.ball((side * 4.6, -18.4, -1.0), (3.0, 3.6, 3.0), PAW)
-        body(m, bob=-13.5, tail=wave)
-        m.limb((-6.6, 13.8, 0.4), (-8.4, 25.0, 4.0), 3.2, 2.8, FUR, blend=2)
-        m.ball((-8.4, 26.6, 4.4), (3.1, 2.9, 3.1), PAW)
-        m.limb((6.6, 13.8, 0.4), (8.4, 25.0, 4.0), 3.2, 2.8, FUR, blend=2)
-        m.ball((8.4, 26.6, 4.4), (3.1, 2.9, 3.1), PAW)
+        body(m, bob=-13.5, tail=wave, curl=0.6)
+        # As patas vão esticadas embaixo do queixo.
+        for side in (-1, 1):
+            m.limb((side * 6.0, 12.4, 0.4), (side * 7.2, 19.4, 12.2), 3.2, 2.8, FUR, blend=2)
+            m.ball((side * 7.2, 20.6, 13.6), (3.1, 2.9, 3.1), PAW)
         m.pop()
     m.push((0, 27.0, 15.0), (6.0, 0, 0))
     head(m, (0, 0, 0), wing=14.0 + wave * 7.0)
@@ -437,8 +462,8 @@ def run(t, _yaw=0.0, goo=False):
     m.push((0, 15.0 + bob, 0), (-stretch * 5.0, 0, 0))
     m.ball((0, 0, -7.0), (6.6, 6.6, 8.2), FUR)
     m.ball((0, 0.8, 5.0), (6.8, 7.2, 8.4), FUR, blend=5)
-    m.ball((-3.4, 4.6, 1.6), (3.6, 2.6, 4.0), SPOT)
-    m.ball((3.0, 4.2, -8.6), (3.6, 2.6, 4.0), SPOT)
+    m.ball((0, 6.6, 0.4), (3.0, 1.8, 3.2), SPOT)
+    m.ball((0, 5.4, -9.6), (2.9, 1.8, 2.9), SPOT)
     with m.push((0, 3.0, -14.0), (28 + stretch * 14, 0, 0)):
         m.limb((0, 0, 0), (0, 1.0, -9.0), 1.9, 1.2, FUR, blend=2)
     m.limb((0, 3.0, 10.0), (0, 8.0, 13.0), 5.4, 5.0, FUR, blend=3)

@@ -54,17 +54,17 @@ def runner(spec):
     """O tapete do Rei de Ferro, do portão ao trono, com a coroa no meio da sala e as espadas
     dele antes e depois. O pé leva a franja, e a outra ponta sobe os degraus do trono."""
     c = Canvas((33 * T // 2, 4 * T))
-    _away, shine = carpet(c, "red", spec["seed"] + 420, bar=0, fringes=("bottom",))
-    medallion(c, "red", crown, shine)
+    _away, shine = carpet(c, "wine", spec["seed"] + 420, bar=0, fringes=("bottom",))
+    medallion(c, "wine", crown, shine)
     for side in (-1, 1):
         y = c.y - side * 4.5 * T
         spot = np.abs(c.x) + np.abs(y)
-        c.fill(spot < 50, 1, "red")
+        c.fill(spot < 50, 1, "wine")
         c.fill((spot >= 48) & (spot < 50), shine - 1, "gold")
-        c.fill((spot >= 42) & (spot < 44), 2, "red")
+        c.fill((spot >= 42) & (spot < 44), 2, "wine")
         blades, edges, hilts = swords(c.x, y - 2, 27)
-        c.fill(np.roll(blades | hilts, (2, 1), (0, 1)), 0, "red")
-        c.fill(blades, np.where(edges, 4, 3), "red")
+        c.fill(np.roll(blades | hilts, (2, 1), (0, 1)), 0, "wine")
+        c.fill(blades, np.where(edges, 4, 3), "wine")
         c.fill(hilts, 3, "gold")
     return c.image
 

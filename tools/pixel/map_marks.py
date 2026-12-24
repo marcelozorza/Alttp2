@@ -119,6 +119,6 @@ def draws():
     """Nome e desenho de cada sinal."""
     outlined = {name: lambda rows=rows: fx.outline(_drawn(rows)) for name, rows in MARKS.items()}
     inner = {name: lambda rows=rows: _drawn(rows) for name, rows in INNER.items()}
-    # O Giorgino tem mais um contorno, branco, para saltar do mapa.
-    hero = {"hero": lambda: fx.outline(outlined["hero"](), palette.WHITE)}
+    # O Giorgino é o mais claro do mapa: tem uma borda branca com um fio preto em volta.
+    hero = {"hero": lambda: fx.outline(fx.outline(outlined["hero"](), palette.WHITE))}
     return outlined | inner | hero

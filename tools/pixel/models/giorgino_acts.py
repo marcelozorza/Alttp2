@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 from .common import joint, moment
-from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, SPOT, _figure, _goo, arm, body, head, sword
+from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, body, head, sword
 
 
 def _table(t, table):
@@ -69,12 +69,17 @@ JUMP = {
     "swept": [0.75, 0.6, 0.15, 0.0, -0.1, -0.15],
     "mouth": [0.0, 0.2, 0.6, 0.6, 0.9, 1.1],
 }
+# De lado, a espada erguida na queda passaria na frente dos olhos: ali ela vai à frente.
+JUMP_SIDE = JUMP | {
+    "sword_paw": [(-11.0, 3.6, -3.4), (-13.0, 9.0, 0.6), (-14.6, 14.0, 3.0), (-14.6, 15.0, 4.0), (-13.8, 16.6, 4.6), (-13.8, 15.4, 4.6)],
+    "blade": [(-0.62, -0.62, -0.46), (-0.80, -0.16, 0.40), (-0.80, 0.24, 0.42), (-0.70, 0.10, 0.62), (-0.60, 0.00, 0.80), (-0.60, -0.10, 0.80)],
+}
 
 
-def jump(t, _yaw=0.0, goo=False):
+def jump(t, yaw=0.0, goo=False):
     """No ar. t vai do impulso (0) ao instante de tocar o chão (1), com o alto do pulo no
     meio. As patas, o rabo e as orelhas ficam sempre para trás do movimento."""
-    k = _table(t, JUMP)
+    k = _table(t, JUMP_SIDE if yaw == 90.0 else JUMP)
     trunk = {name: k[name] for name in ("lean", "bob", "squash", "curl")}
     face = {name: k[name] for name in ("ear_lift", "swept", "mouth")}
     neck = (0, 27.2 + k["bob"], 1.4 + k["lean"] * 0.12)
@@ -165,9 +170,8 @@ def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):
     m.push((-4.0, 6.0 + rise, 0), (0, 0, 90 - rise * 4))
     m.ball((0, -6.0, 0), (6.6, 8.0, 6.2), FUR)
     m.ball((0, 3.0, 0), (6.2, 9.0, 5.6), FUR, blend=5)
-    m.ball((3.2, 1.0, 3.8), (3.4, 3.6, 2.6), SPOT)
     m.limb((0, 8.0, 0), (0, 12.0, 0.6), 5.0, 5.0, FUR, blend=3)
-    m.ring((0, 11.0, 0.6), 5.4, 1.6, COLLAR)
+    m.ring((0, 6.6, 0.4), 6.6, 1.6, COLLAR)
     for z, x in ((4.0, -3.0), (-3.0, -4.6)):
         m.limb((x * 0.5, -10.0, z), (x - 1.0 + rise, -18.0, z + 2.0), 4.0, 3.0, FUR, blend=2)
         m.ball((x - 1.4 + rise, -21.0, z + 3.0), (3.4, 3.0, 3.4), PAW, blend=1)

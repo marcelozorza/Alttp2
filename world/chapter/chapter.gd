@@ -123,6 +123,7 @@ var _holes: HoleField
 @onready var _walls: StaticBody2D = $Walls
 @onready var _obstacles: Node2D = $Obstacles
 @onready var _switches: Node2D = $Switches
+@onready var _furniture: Node2D = $Furniture
 @onready var _floor_effects: Node2D = $FloorEffects
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
@@ -155,7 +156,7 @@ func _ready() -> void:
 	($Mirror as Mirror).on_floor(_map_view)
 	($PawPrints as PawPrints).soil_at = _map_view.soil_at
 	($CastShadows as CastShadows).on_floor(_map_view)
-	_map_view.furnish($Furniture as Node2D, _objects)
+	_map_view.furnish(_furniture, _objects)
 	for light: Array in _map_view.lights:
 		_lighting.add_at.callv(light)
 	MapWalls.build(map.find_all("#"), _walls)
@@ -474,6 +475,9 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		var wall := obstacle as CrackedWall
 		wall.dress(_map_view.theme_of(area.position))
 		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
+		if wall.is_masonry():
+			_map_view.seal(area, true)
+			wall.fell.connect(_map_view.seal.bind(area, false))
 	elif obstacle is Ledge:
 		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
 	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.
@@ -481,7 +485,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		(obstacle as MechDoor).kind = kind
 	elif obstacle is LockedDoor:
 		(obstacle as LockedDoor).needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
-	_obstacles.add_child(obstacle)
+	# A chama fica acima das sombras do chão, porque nenhuma a escurece.
+	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
 		for y: int in area.size.y:

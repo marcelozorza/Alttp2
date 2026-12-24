@@ -1,7 +1,7 @@
 class_name IceBlock
 extends Obstacle
-## Parede de gelo. Só o fogo derrete, comum ou forte. O azul claro é o mesmo do
-## inimigo de gelo, que também só cai com fogo.
+## Pilha de blocos de gelo que fecha a passagem. Só o fogo derrete, comum ou
+## forte. O azul claro é o mesmo do inimigo de gelo, que também só cai com fogo.
 
 const SHEET := preload("res://art/ice_block.res")
 ## Gelo derretido: a poça de cada tamanho, de cheia a quase seca, as gotas, o

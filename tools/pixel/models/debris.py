@@ -6,12 +6,10 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
-from .doors import GOLD, IRON, deep, up
+from .doors import GOLD, IRON, up
 from .props import grain
 
 PLANK = grain("wood", shift=0.03, axis=0, strength=0.20)
-# Deitada no topo da parede, a tábua pega mais luz.
-PLANK_FLAT = grain("wood", shift=-0.13, axis=0, strength=0.15)
 
 
 def _brick(m, s, material, rng):
@@ -63,19 +61,14 @@ def chunk(shape, ramp, size, seed, turn):
     return m
 
 
-def boards(w, h):
-    """Tábuas pregadas: um xis na frente e, na parede comprida, mais duas
-    atravessadas no topo."""
+def boards(w):
+    """Tábuas pregadas: um xis na frente."""
     m = Model()
     half = w * 24 - 4
     rise = 20 if w > 1 else 19
     for i, side in enumerate((-1, 1)):
         with m.push((0, up(18.5), 2.2 + i * 2.6), (0, 0, side * math.degrees(math.atan2(up(rise), half * 2)))):
             _nailed(m, PLANK, math.hypot(half, up(rise) / 2), 4.4, 1.5)
-    if h > 1:
-        for y, turn in ((60, 5), (79, -6)):
-            with m.push((0, up(36) + 1.5, -deep(y - 36)), (0, turn, 0)), m.push((0, 0, 0), (-90, 0, 0)):
-                _nailed(m, PLANK_FLAT, half + 0.6, deep(4.4), 1.5)
     return m
 
 

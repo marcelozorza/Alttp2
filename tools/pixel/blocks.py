@@ -1,9 +1,8 @@
-"""Bloqueios pintados: a muralha de ferro e as medidas que ela divide com os
-blocos de gelo (frozen.py).
+"""A muralha de ferro.
 
-Cada um é pintado inteiro, no tamanho em casas em que aparece no jogo, com o
-topo nas casas de trás e a face na da frente. A folha tem uma sequência por
-tamanho, com o nome "LxA", e o pé fica no meio da base.
+É pintada inteira, no tamanho em casas em que aparece no jogo, com o topo nas
+casas de trás e a face na da frente. A folha tem uma sequência por tamanho, com
+o nome "LxA", e o pé fica no meio da base.
 """
 
 import numpy as np
@@ -16,26 +15,13 @@ RISE = 9
 FACE = 38
 
 
-def block_frame(w, h, cut=4):
-    """Máscara do bloco com cantos cortados, e a linha entre topo e face."""
-    wide, tall = w * T - 2, h * T + RISE - 2
-    y, x = np.mgrid[0:tall, 0:wide]
-    corner = np.minimum(x, wide - 1 - x) + np.minimum(y, tall - 1 - y)
-    return corner >= cut, x, y, tall - FACE
-
-
-def inked(image):
-    """Contorno de tinta por fora, com a imagem um pixel maior de cada lado."""
-    h, w = image.shape[:2]
-    out = np.zeros((h + 2, w + 2, 4), np.uint8)
-    out[1:-1, 1:-1] = image
-    return fx.outline(out)
-
-
 def iron(w, h, seed=3):
     """Muralha de ferro: chapas rebitadas, com ferrugem escorrendo."""
-    mask, x, y, line = block_frame(w, h, 3)
-    shape = mask.shape
+    shape = tall, wide = h * T + RISE - 2, w * T - 2
+    y, x = np.mgrid[0:tall, 0:wide]
+    # Os cantos cortados, e a linha entre o topo e a face.
+    mask = np.minimum(x, wide - 1 - x) + np.minimum(y, tall - 1 - y) >= 3
+    line = tall - FACE
     face = y >= line
     row = np.where(face, 1000 + (y - line) // 20, y // 24)
     offset = np.where(face & ((y - line) // 20 % 2 == 1), 24, 0)
@@ -66,7 +52,8 @@ def iron(w, h, seed=3):
                     if ry + dy < shape[0] and rx + dx < shape[1]:
                         image[ry + dy, rx + dx, :3] = colors[tone]
     image[..., 3] = np.where(mask, 255, 0)
-    return inked(image)
+    # O contorno fica por fora, e o desenho cresce um pixel de cada lado.
+    return fx.outline(np.pad(image, ((1, 1), (1, 1), (0, 0))))
 
 
 def placed(image, cell, base=0):

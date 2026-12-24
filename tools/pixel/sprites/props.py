@@ -19,6 +19,15 @@ def _still(name, model, size, foot=None, **options):
     return Still(name, lambda: sdf.render(model(), size, foot, **options))
 
 
+def _sided(name, model, size, foot):
+    """A peça que sai da parede do oeste e a que sai da do leste, uma o espelho da outra
+    menos na luz."""
+    return [
+        _still(f"{name}_west", lambda: model(1), size, foot, **WALL),
+        _still(f"{name}_east", lambda: model(-1), size, (size[0] - foot[0], foot[1]), **WALL),
+    ]
+
+
 def _moving(name, size, foot, model, frames, ticks):
     """O desenho parado e a folha dele em laço, com os quadros que frames faz a
     partir do desenho parado."""
@@ -55,7 +64,9 @@ def items():
         Still("pools", water.pools),
         leak.clip("leak", water.leak(), ticks=3, loop=False).clip("tread", water.tread(), ticks=3, loop=False),
         _still("torch", p.torch, (24, 36), (12, 33), **WALL),
+        *_sided("torch", p.side_torch, (36, 36), (15, 33)),
         _still("candelabra", p.candelabra, (42, 45), (21, 43), **WALL),
+        *_sided("candelabra", p.side_candelabra, (36, 45), (18, 43)),
         *_swaying("banner", (36, 51), (18, 48), p.banner, 5, 2.4, 0.55),
         *_swaying("keep_banner", (36, 51), (18, 48), lambda: p.banner(_crown, True), 5, 2.4, 0.55),
         _still("portrait", p.portrait, (36, 45), (18, 42), **WALL),
@@ -69,6 +80,7 @@ def items():
         *_moving("sky_dial", (36, 36), (18, 35), p.dial, _posed(HOURS, p.dial, (36, 36), (18, 35)), 8),
         *_moving("wind_chime", (33, 36), (16.5, 35), p.chime, _posed(TURNS, p.chime, (33, 36), (16.5, 35)), 5),
         _still("mine_lantern", p.lantern, (24, 36), (12, 45), **WALL),
+        *_sided("mine_lantern", p.side_lantern, (30, 36), (12, 45)),
         _still("mine_beam", p.beam, (48, 48), (24, 48), **WALL),
         _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),
         _still("rubble", p.rubble, (36, 24), (18, 15)),

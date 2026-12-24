@@ -5,15 +5,18 @@ A rachadura nasce da própria parede do tema, antes de a luz virar tom: peças
 soltas e tortas, um buraco com a pedra de dentro na sombra, fendas que ora
 seguem as juntas, ora cortam as peças, e a quina do alto lascada. O tom mais
 escuro é o primeiro da rampa da parede, e nunca a tinta do contorno.
+
+Na passagem de lado, a parede mostra as duas faces, uma para cada sala, e a
+rachadura aparece nas duas, deitada como o resto da parede (sides.py).
 """
 
 import heapq
 
 import numpy as np
 
-from . import blocks, fx, palette, sdf
-from .ground import T, Rng, even_out, fbm, per_label, quantize, relief, voronoi
-from .masonry import CAP, INK, cap_texture, carve, colored, front, masonry, shift, tones
+from . import blocks, fx, palette, sdf, sides
+from .ground import T, Rng, even_out, fbm, noise, per_label, quantize, relief, voronoi
+from .masonry import CAP, carve, colored, front, masonry, shift, tones
 from .models import debris
 from .themes import THEMES
 
@@ -167,21 +170,14 @@ def _chip_front(index, back, ramp, seed):
     index[row - 4 : row, np.nonzero(ends)[0] + 1] = np.array([4, 5, 6, 5])[:, None]
 
 
-def _chip_side(index, back, ramp, seed):
-    """Lasca a quina da esquerda. A da direita usa o desenho espelhado."""
-    raw = _raw(index.shape, ramp, seed + 9)
-    for y in np.nonzero(back)[0]:
-        deep = back[y] + 3
-        index[y, 1 : deep + 1] = raw[y, 1 : deep + 1]
-        index[y, deep + 1] = 3
-        if y and not back[y - 1]:
-            index[y, 1:4] = 0
-
-
-def _rims(index):
-    """Quina clara dos dois lados da parede que fica solta no corredor."""
-    for i, tone in enumerate((INK, 4, 3, 1)):
-        index[:, i] = index[:, -1 - i] = tone
+def _chip_rim(index, back, ramp, seed):
+    """O mesmo na quina de uma parede de lado, deitada, que é mais fina."""
+    raw, rim = _raw(index.shape, ramp, seed), sides.NARROW[1]
+    for x in np.nonzero(back)[0]:
+        deep = min(rim, back[x])
+        index[rim - deep : rim + 1, x] = raw[rim - deep : rim + 1, x]
+        index[rim - deep, x] = 1
+        index[rim + 1, x] = min(index[rim + 1, x] + 1, 4)
 
 
 # --------------------------------------------------------- a parede rachada
@@ -213,35 +209,26 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     return index, hole, groove
 
 
-def _long(theme, seed):
-    """Uma casa de largura e duas de fundo: o topo comprido, com um poço, e a
-    ponta. Uma fenda larga desce do poço até o buraco da ponta."""
+def _side(theme, cells, side, seed):
+    """Uma das faces da parede de lado, a estreita, com cells casas de comprido, já no
+    lugar em que aparece. O estrago se faz com a face deitada, do alto ao pé."""
     spec = THEMES[theme]
-    ramp, tall = spec["w"], 2 * T
-    rng = Rng(seed + 40)
-    low, niche, below = _front(theme, seed, 1, (30, 24), (12, 14), (335, 150, 30, 205), 12, ((11, 35, 4),), 2)
-    cap = np.roll(cap_texture(ramp, spec["seed"] + 30, spec["cap"]), CAP - T, 0)[:T, :T]
-    index = np.concatenate([tones(cap, ramp), low])
-    _rims(index)
-    left, right = _teeth(tall, ((36, 49, 6),), seed + 70), _teeth(tall, ((14, 30, 6),), seed + 71)
-    _chip_side(index, left, ramp, seed)
-    _chip_side(index[:, ::-1], right, ramp, seed + 1)
-    y, x = np.mgrid[0:tall, 0:T].astype(float)
-    pit = np.hypot((y - 25) / 13, (x - 24) / 13) + (fbm((tall, T), (16, 8), seed + 31, 2) - 0.5) * 1.1 < 0.86
-    pit &= (x > 7) & (x < 40)
-    hole = pit.copy()
-    hole[T:] |= niche
-    groove = _cracks(pit, np.zeros((tall, T), int), (8, 172, 285), 12, seed + 1, (1, T))
-    groove[T:] = np.maximum(groove[T:], below)
-    start, end = np.nonzero(pit.any(1))[0].max(), T + np.nonzero(niche.any(1))[0].min()
-    at, goal = np.nonzero(pit[start])[0].mean(), np.nonzero(niche[end - T])[0].mean()
-    for row in range(start - 1, end + 1):
-        done = np.clip((row - start) / max(1, end - start), 0, 1)
-        at += (goal - at) * 0.12 + rng.uniform(-1.3, 1.3)
-        wide = int(round(5.5 - 2 * np.sin(np.pi * done)))
-        groove[row, int(at - wide / 2) : int(at - wide / 2) + wide] = 1.0
-    groove[hole] = 0
-    return index, hole, groove
+    ramp, long = spec["w"], cells * T
+    index = sides.laid(sides.strip(spec, seed, side, sides.NARROW), side)[:, :long].copy()
+    tall, rim = sides.NARROW
+    pieces = np.zeros(index.shape, int)
+    pieces[rim:] = sides.labels(spec, seed, tall)[:, :long] + 1
+    face = np.zeros_like(pieces, bool)
+    face[rim + 1 : -2] = True
+    center, radius = (rim + 11.0, long / 2), (7.5, long * 0.16 + 7)
+    hole = _hole(pieces, face, center, radius, seed + 7, spec["face"] == "planks")
+    index[~hole & face & (_away(hole) < 3) & (index > 0)] -= 1
+    middle = int(center[1])
+    _chip_rim(index, _teeth(long, ((middle - 11, middle + 9, 3),), seed + 15), ramp, seed)
+    groove = _cracks(hole, pieces, (12, 168, 205, 335, 270), long * 0.2, seed, (0, tall + rim - 1))
+    top = np.zeros_like(hole)
+    top[:rim] = True
+    return sides.turned(carve(index, hole, groove, ramp, seed, top), side)
 
 
 def _litter(canvas, shapes, ramp, spots, seed):
@@ -278,24 +265,23 @@ def seated(image):
 
 def cracked(theme, w, h, sideways):
     """Parede rachada, no tamanho dado em casas. sideways diz que a passagem
-    corre de leste a oeste, e as pedras caídas ficam dos lados dela."""
+    corre de leste a oeste: a parede aparece de lado, e as pedras caídas ficam
+    ao pé das duas faces."""
     ramp = THEMES[theme]["w"]
     seed = THEMES[theme]["seed"] + 80
-    if h > 1:
-        index, hole, groove = _long(theme, seed)
-        spots = [(-29, -58, 4.4), (-33, -50, 2.8), (-28, -14, 3.0), (29, -76, 3.2), (32, -36, 4.6), (28, -28, 2.6)]
-    elif w > 1:
-        index, hole, groove = _front(theme, seed, 2, (29, 48), (13, 23), (205, 335, 20, 160, 95, 250), 22, ((30, 56, 4),), 3)
-        spots = [(-22, 4, 3.0), (-9, 6, 5.0), (0, 9, 2.8), (12, 5, 4.0), (24, 3, 2.6)]
+    if sideways:
+        index = np.concatenate([_side(theme, h, "w", seed), _side(theme, h, "e", seed + 1)], 1)
+        middle = -h * T // 2
+        spots = [(-28, 9, 4.0), (-33, -2, 2.8), (-28, -11, 3.2), (28, 11, 2.8), (32, 3, 4.2), (28, -9, 2.8)]
+        spots = [(x, middle + y, size) for x, y, size in spots]
     else:
-        index, hole, groove = _front(theme, seed, 1, (30, 24), (12, 14), (200, 340, 30, 150, 265), 13, ((11, 35, 4),), 2)
-        _rims(index)
-        spots = [(-10, 4, 4.0), (1, 7, 2.8), (10, 4, 3.4)]
-        if sideways:
-            spots = [(-30, -20, 3.8), (-28, -9, 2.6), (29, -26, 2.8), (31, -12, 4.0)]
-    top = np.zeros(index.shape, bool)
-    top[: h * T - T + CAP - 3] = h > 1
-    index = carve(index, hole, groove, ramp, seed, top)
+        if w > 1:
+            index, hole, groove = _front(theme, seed, 2, (29, 48), (13, 23), (205, 335, 20, 160, 95, 250), 22, ((30, 56, 4),), 3)
+            spots = [(-22, 4, 3.0), (-9, 6, 5.0), (0, 9, 2.8), (12, 5, 4.0), (24, 3, 2.6)]
+        else:
+            index, hole, groove = _front(theme, seed, 1, (30, 24), (12, 14), (200, 340, 30, 150, 265), 13, ((11, 35, 4),), 2)
+            spots = [(-10, 4, 4.0), (1, 7, 2.8), (10, 4, 3.4)]
+        index = carve(index, hole, groove, ramp, seed, np.zeros(index.shape, bool))
     return _litter(seated(colored(index, ramp)), _stones(theme), ramp, spots, seed)
 
 
@@ -352,15 +338,41 @@ def _stub(w, seed):
     return np.round((4 if w > 1 else 3) + (7 if w > 1 else 3) * (np.arange(T) / T) ** 2 + rough).astype(int)
 
 
-def boards(w, h):
+def boards(w, h, sideways):
     """As tábuas da parede mais forte, com a sombra delas, para qualquer tema."""
-    image = sdf.render(debris.boards(w, h), CELL, FOOT)
+    if sideways:
+        return seated(np.concatenate([_side_boards(h, side) for side in "we"], 1))
+    image = sdf.render(debris.boards(w), CELL, FOOT)
     solid = image[..., 3] > 0
     shadow = shift(solid, 3, 1) & ~solid
     inside = np.zeros_like(solid)
     inside[FOOT[1] - h * T : FOOT[1], FOOT[0] - w * 24 + 1 : FOOT[0] + w * 24 - 1] = True
     image[shadow & inside] = (*palette.rgb(palette.INK), 120)
     return image
+
+
+def _side_boards(tall, side):
+    """O xis de tábuas pregado numa das faces da parede de lado."""
+    high, long, rim = sum(sides.NARROW), tall * T, sides.NARROW[1]
+    image = np.zeros((high, long, 4), np.uint8)
+    y, x = np.mgrid[0:high, 0:long]
+    wood, iron = (np.array(palette.ramp(name) + [palette.rgb(palette.INK)], np.uint8) for name in ("wood", "iron"))
+    middle, half = rim + 10.5, long / 2 - 5
+    for turn in (-1, 1):
+        along = x - long / 2 + 0.5
+        off = y - middle - turn * along * 6.0 / half
+        board = (np.abs(along) < half) & (np.abs(off) < 3)
+        cast = np.roll(board, (2, 1), (0, 1)) & ~board & (y > rim)
+        image[cast & (image[..., 3] == 0)] = (*palette.rgb(palette.INK), 120)
+        tone = np.select([off < -2, off < -1, off < 1, off < 2], [6, 5, 4, 3], 2)
+        tone[(np.abs(along) > half - 1) | (np.abs(off) > 2.5) & (off > 0)] = 1
+        grain = noise(board.shape, (high, max(4, long // 12)), 7 + turn)
+        tone = np.where((grain > 0.68) & (np.abs(off) < 2), tone - 1, tone)
+        image[board, :3], image[board, 3] = wood[tone][board], 255
+        for end in (-1, 1):
+            nail = np.hypot(along - end * (half - 4), off) < 1.5
+            image[nail & board, :3] = iron[np.where(off < 0, 5, 2)][nail & board]
+    return sides.turned(image, side)
 
 
 def centered(image):

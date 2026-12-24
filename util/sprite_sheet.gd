@@ -14,6 +14,9 @@ extends Resource
 const SIDES: Array[String] = ["_down", "_side", "_up"]
 ## O que falta de uma sequência que só acaba por algo de fora.
 const ENDLESS := 1 << 30
+## Quanto o tamanho pesa na escolha do quadro, em relação ao momento. Quem sobe um degrau no
+## meio do pulo volta ao tamanho do chão com o pulo pela metade.
+const SIZE_WEIGHT := 1.25
 
 @export var texture: Texture2D
 ## Tamanho do quadro inteiro, com a folga em volta.
@@ -26,6 +29,12 @@ const ENDLESS := 1 << 30
 @export var painted: Array[Rect2] = []
 ## Onde essa parte está na textura.
 @export var regions: Array[Rect2] = []
+## Só de quem tem direção, por sequência: a beira da esquerda e a da direita da quarta
+## parte de baixo do corpo, que é onde ele pisa, a partir da origem.
+@export var stances := {}
+## Só de quem é desenhado em vários tamanhos, por sequência: o momento em que cada quadro
+## aparece (x), de 0 a 1, e o tamanho dele (y).
+@export var sizes := {}
 
 ## De cada sequência, medidos na primeira vez: o nome dela em cada um dos SIDES,
 ## a parte pintada dela inteira e a linha do chão.
@@ -75,6 +84,19 @@ func frame(clip: StringName, elapsed: int, left := ENDLESS) -> int:
 	return data[0] + (step % count if data[3] else mini(step, count - 1))
 
 
+## Quadro de uma sequência com vários tamanhos: o mais parecido em momento e tamanho.
+func sized_frame(clip: StringName, moment: float, size: float) -> int:
+	var chosen := 0
+	var least := INF
+	var steps: PackedVector2Array = sizes[clip]
+	for index: int in steps.size():
+		var apart := absf(steps[index].x - moment) + absf(steps[index].y - size) * SIZE_WEIGHT
+		if apart < least:
+			least = apart
+			chosen = index
+	return (clips[clip] as PackedInt32Array)[0] + chosen
+
+
 ## Quantos quadros a sequência tem.
 func length(clip: StringName) -> int:
 	return (clips[clip] as PackedInt32Array)[1]
@@ -119,6 +141,14 @@ func clip_bounds(clip: StringName, flipped := false) -> Rect2:
 	if flipped:
 		rect.position.x = -rect.end.x
 	return rect
+
+
+## Onde o corpo pisa na sequência, da esquerda (x) à direita (y), já espelhado se for o
+## caso. Quem não tem direção, como o monte de terra da toupeira, pisa na largura toda.
+func stance(clip: StringName, flipped := false) -> Vector2:
+	var body := clip_bounds(clip)
+	var edges: Vector2 = stances.get(clip, Vector2(body.position.x, body.end.x))
+	return Vector2(-edges.y, -edges.x) if flipped else edges
 
 
 ## A linha do chão da sequência, a partir da origem: a base do quadro que menos

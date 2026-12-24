@@ -75,6 +75,11 @@ class Material:
         self.paint = paint
         self.contrast = contrast
 
+    def grown(self, size):
+        """O material de uma peça maior, com as manchas dele também maiores."""
+        paint = self.paint and (lambda local, point, part: self.paint(local / size, point / size, part))
+        return Material(self.ramp, self.gloss, self.glow, self.shift, paint, self.contrast)
+
 
 class Node(NamedTuple):
     """Uma transformação: a de fora, o giro, o lugar e o tamanho no mundo, e quantas
@@ -172,6 +177,24 @@ class Model:
         self.stamps.append(
             (node.at + node.turn @ (np.array(at, float) * node.scale), node.turn @ np.array(normal, float), rows, colors, depth, flip)
         )
+
+    def grown(self, size):
+        """O mesmo modelo desenhado maior, com o pixel do mesmo tamanho."""
+        big = Model()
+        big.body = self.body
+        big.materials = [material.grown(size) for material in self.materials]
+        big.parts = [(kind, turn, at * size, half * size, own, blend * size, extra * size) for kind, turn, at, half, own, blend, extra in self.parts]
+        big.stamps = [(at * size, normal, _enlarged(rows, size), colors, depth * size, flip) for at, normal, rows, colors, depth, flip in self.stamps]
+        return big
+
+
+def _enlarged(rows, size):
+    """Um carimbo maior. Os de até três pixels são pontos soltos e ficam como estão."""
+    high, wide = len(rows), len(rows[0])
+    if max(high, wide) <= 3:
+        return rows
+    down, across = ([int((i + 0.5) * old / new) for i in range(new)] for old, new in ((n, round(n * size)) for n in (high, wide)))
+    return ["".join(rows[y][x] for x in across) for y in down]
 
 
 @njit(cache=True, fastmath=True)
@@ -508,6 +531,12 @@ def _tidy(chosen, tone, solid):
             if len(near) >= 3 and tone[y, x] not in near:
                 out[y, x] = sorted(near)[len(near) // 2]
     return out
+
+
+def project(points, foot, yaw=0.0, pitch=PITCH):
+    """Em que pixel de render() cai cada ponto do modelo."""
+    x, y, z = (np.asarray(points, float) @ rotation(0, yaw, 0).T).T
+    return np.stack([foot[0] + x, foot[1] - (y * math.cos(pitch) - z * math.sin(pitch))], axis=-1)
 
 
 def _stamp(image, depth, model, turn, foot, pitch):

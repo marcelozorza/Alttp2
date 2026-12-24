@@ -17,6 +17,12 @@ const BAYS := {5: 1, 10: 3, 15: 5}
 const BAY := 2.6
 ## Distância mínima entre duas tochas, em casas.
 const TORCH_GAP := 2.6
+## As luminárias das paredes dos lados ficam no meio de cada trecho largo, a partir deste
+## tamanho, e nos compridos cada uma cuida de um pedaço, em casas. SIDE_LIFT é a distância do
+## pé da parede às costas delas, em pixels do mundo.
+const SIDE_RUN := 4
+const SIDE_REACH := 6.0
+const SIDE_LIFT := 18.0
 ## Do lado da sala ao meio da primeira tocha do alto, em casas. Mais perto, ela
 ## ficaria cortada pela aba das chaves (ui/hud.gd).
 const KEYS_TAB := 2.62
@@ -56,8 +62,9 @@ var look: DungeonTheme
 ## Cantos das tochas e das colunas, em pixels do mundo.
 var torches: Array[Vector2] = []
 var piers: Array[Vector2] = []
-## Bandeiras e peças grandes: [desenho, canto].
+## Bandeiras, luminárias das paredes dos lados e peças grandes: [desenho, canto].
 var hangings: Array[Array] = []
+var brackets: Array[Array] = []
 var furniture: Array[Array] = []
 ## A luz das janelas e do sol no piso: [desenho, canto].
 var glows: Array[Array] = []
@@ -78,7 +85,7 @@ var _columns := {}
 var _hung: Array[Rect2] = []
 
 
-func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
+func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape) -> void:
 	_map = map
 	area = room
 	look = theme
@@ -95,6 +102,8 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme) -> void:
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
 	for wall: Rect2i in walls:
 		_dress(wall)
+	if look.brackets:
+		_light_sides(shape)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
 	ground.scatter(torches)
@@ -108,6 +117,28 @@ func wicks() -> Array[Vector2]:
 		for wick: Vector2 in look.wicks:
 			points.append(corner + wick)
 	return points
+
+
+## E das luminárias das paredes dos lados. A do leste é o espelho da do oeste.
+func side_wicks() -> Array[Vector2]:
+	var points: Array[Vector2] = []
+	for piece: Array in brackets:
+		var lamp: Texture2D = piece[0]
+		for wick: Vector2 in look.side_wicks:
+			if lamp == look.brackets[1]:
+				wick.x = lamp.get_width() - wick.x
+			points.append(piece[1] + wick)
+	return points
+
+
+## O meio de cada tocha e luminária, de onde sai a luz.
+func lamps() -> Array[Vector2]:
+	var middles: Array[Vector2] = []
+	for corner: Vector2 in torches:
+		middles.append(corner + look.sconce.get_size() / 2.0)
+	for piece: Array in brackets:
+		middles.append(piece[1] + (piece[0] as Texture2D).get_size() / 2.0)
+	return middles
 
 
 ## O pé de uma peça grande no chão, no meio dela.
@@ -206,9 +237,9 @@ func _guards_door(wall: Rect2i) -> bool:
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
-## a face se apoia no pé dela.
+## a face se apoia no pé dela. Atrás de um cata-vento, que o taparia, nada pende.
 func _hang(texture: Texture2D, x: float, y: int) -> void:
-	if not texture:
+	if not texture or _map.tile(Vector2i(floori(x), y + 1)) == MapLegend.PINWHEEL:
 		return
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()
@@ -222,12 +253,17 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 		_hung.append(Rect2(corner, size))
 		_cast_light(texture, x, y + 1)
 		return
+	if not _is_near_torch(corner):
+		torches.append(corner)
+		_hung.append(Rect2(corner, size))
+
+
+func _is_near_torch(corner: Vector2) -> bool:
 	for other: Vector2 in torches:
-		var apart := (other - corner).abs() / tile
+		var apart := (other - corner).abs() / TileAtlas.TILE
 		if maxf(apart.x, apart.y) < TORCH_GAP:
-			return
-	torches.append(corner)
-	_hung.append(Rect2(corner, size))
+			return true
+	return false
 
 
 ## A luz da janela no piso, só onde ele é livre e plano até onde ela chega.
@@ -252,6 +288,38 @@ func _add_pier(x: float, y: int) -> void:
 	var corner := ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE)
 	if not lair_place.has_point(corner + TileAtlas.TILE * Vector2(0.5, 0.5)):
 		piers.append(corner)
+
+
+## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte.
+func _light_sides(shape: WallShape) -> void:
+	var tile := TileAtlas.TILE
+	for side: int in [1, -1]:
+		# De pé, um trecho é uma coluna de casas. Trocando x por y, ele é uma linha.
+		var walls: Array[Vector2i] = []
+		for cell: Vector2i in ChapterMap.cells_in(
+			Rect2i(_turned(area.position), _turned(area.size))
+		):
+			var wall := _turned(cell)
+			if _map.is_wall(wall) and _map.is_inside(wall + Vector2i(side, 0)):
+				if shape.width_of(wall, side) == TileAtlas.WIDE:
+					walls.append(cell)
+		var lamp := look.brackets[0 if side > 0 else 1]
+		for run: Rect2i in ChapterMap.runs_of(walls):
+			if run.size.x < SIDE_RUN:
+				continue
+			var foot := (run.position.y + maxi(side, 0)) * tile - side * SIDE_LIFT
+			var count := maxi(1, roundi(run.size.x / SIDE_REACH))
+			for i: int in count:
+				var middle := Vector2(
+					foot, run.position.x * tile + (i + 0.5) * run.size.x * tile / count
+				)
+				var corner := middle - lamp.get_size() * Vector2(0.0 if side > 0 else 1.0, 0.5)
+				if not _is_near_torch(corner):
+					brackets.append([lamp, ArtTexture.snap(corner)])
+
+
+static func _turned(cell: Vector2i) -> Vector2i:
+	return Vector2i(cell.y, cell.x)
 
 
 ## Verdadeiro na parede em que não há coluna nem nada pendurado ou na frente.

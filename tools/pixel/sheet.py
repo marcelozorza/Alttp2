@@ -80,6 +80,7 @@ class Sheet:
         self.frames = []
         self.clips = {}
         self.poses = {}
+        self.sizes = {}
         # Fogo e fumaça podem encostar na borda do quadro sem parecer cortados.
         self.loose = loose
         self.options = options
@@ -109,6 +110,16 @@ class Sheet:
             self.clips[_key(name, side, sides)] = [len(self.frames), count, ticks, int(loop)]
             for t in _moments(count, loop):
                 self.frames.append(lambda t=t, yaw=yaw: self._image(pose(t, yaw, **values), yaw))
+        return self
+
+    def sized(self, name, pose, steps, **values):
+        """A mesma pose em vários tamanhos, para quem cresce sem esticar o pixel. Cada
+        passo traz o t da pose, de 0 a 1, o momento em que ela aparece e o tamanho."""
+        for side, yaw in self.yaws.items():
+            key = _key(name, side, SIDES)
+            self.clips[key] = [len(self.frames), len(steps), 1, 0]
+            self.sizes[key] = [[round(moment, 4), round(size, 4)] for _t, moment, size in steps]
+            self.frames += [lambda t=t, size=size, yaw=yaw: self._image(pose(t, yaw, **values).grown(size), yaw) for t, _moment, size in steps]
         return self
 
     def enter(self, name, start, shares, ticks=3, body=None, sides=SIDES):
@@ -178,6 +189,8 @@ class Sheet:
             painted.append([int(v) for v in box])
         Image.fromarray(snapped(sheet)).save(SOURCE / f"{self.name}.png")
         table = {"cell": [w, h], "foot": list(self.origin), "columns": columns, "clips": self.clips, "painted": painted}
+        if self.sizes:
+            table["sizes"] = self.sizes
         (SOURCE / f"{self.name}.json").write_text(json.dumps(table, separators=(",", ":")) + "\n")
 
 

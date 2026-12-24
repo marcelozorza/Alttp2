@@ -23,7 +23,7 @@ HERO_CELL = (330, 384)
 EDGE = [(0, INK), (6, RAMPS["gold"][5]), (10, RAMPS["gold"][3]), (18, RAMPS["gold"][1]), (22, INK)]
 EDGE_END = 27
 # O quadro do jogo, para a pata ter na abertura o mesmo grão que tem nele.
-FRAME, PAW = (960, 540), 60
+FRAME, PAW = (960, 540), (84, 78)
 
 
 def _inside(inset):
@@ -49,8 +49,8 @@ def icon():
 
 def boot():
     image = Image.new("RGBA", FRAME, INK)
-    paw = Image.open(SOURCE / "relic.png").convert("RGBA").crop((0, 0, PAW, PAW))
-    image.alpha_composite(paw, tuple((side - PAW) // 2 for side in FRAME))
+    paw = Image.open(SOURCE / "relic.png").convert("RGBA").crop((0, 0, *PAW))
+    image.alpha_composite(paw, tuple((full - side) // 2 for full, side in zip(FRAME, PAW)))
     return image.convert("RGB")
 
 

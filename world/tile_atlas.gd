@@ -3,6 +3,10 @@ class_name TileAtlas
 ## mesma ordem, a de tools/pixel/themes.py. Com um atlas só, a sala inteira
 ## vai para a placa de vídeo num pedido de desenho.
 
+## As viradas de uma parede do lado: reta, a quina com a face do norte ou com a do sul, e
+## o canto de dentro com cada uma.
+enum Turn { STRAIGHT, FRONT_CORNER, BACK_CORNER, FRONT_NOOK, BACK_NOOK }
+
 const TILE := float(ChapterMap.TILE)
 ## Lado do padrão que se repete no chão e no topo das paredes, em casas.
 const PATTERN := 4
@@ -24,13 +28,26 @@ const DEEP_FACE := Vector2i(12, 5)
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
 const DECAL_COUNT := 16
+## Quanto da casa ocupa a parede de um lado: a larga tem a altura da do norte, e a
+## estreita cabe em meia casa.
+const WIDE := 40.0 * ArtTexture.PIXEL
+const NARROW := TILE / 2.0
+## As paredes dos lados (tools/pixel/sides.py), quatro casas que se repetem para cada
+## virada, na ordem de Turn. Duas estreitas dividem a casa: a com chão a oeste fica na
+## metade da esquerda, e a com chão a leste, na da direita. As largas têm uma linha para
+## cada lado, nessa ordem.
+const NARROW_SIDES: Array[Vector2i] = [
+	Vector2i(4, 9), Vector2i(8, 9), Vector2i(12, 9), Vector2i(8, 10), Vector2i(12, 10)
+]
+const WIDE_SIDES := Vector2i(0, 36)
+## A face de dentro da parede do sul, em duas versões de quatro casas. Na parede fina,
+## só a beira do topo, a ponta dela sobre a face do lado e o canto com ela, que muda com a
+## largura do lado: a estreita, a larga com chão a oeste e a com chão a leste.
+const BACKS: Array[Vector2i] = [Vector2i(8, 11), Vector2i(12, 11)]
 const EDGE_N := Vector2i(0, 8)
-const EDGE_E := Vector2i(1, 8)
-const EDGE_W := Vector2i(3, 8)
-const EDGE_NE := Vector2i(4, 8)
-const EDGE_E_LOW := Vector2i(5, 8)
-const EDGE_W_LOW := Vector2i(6, 8)
-const EDGE_NW := Vector2i(7, 8)
+const EDGE_END := Vector2i(1, 8)
+const NARROW_EDGE_TURN := Vector2i(2, 8)
+const WIDE_EDGE_TURN := Vector2i(3, 8)
 const SHADOW_N := Vector2i(8, 8)
 const SHADOW_E := Vector2i(9, 8)
 const SHADOW_S := Vector2i(10, 8)
@@ -45,9 +62,8 @@ const LIPS := {
 	Vector2i.DOWN: Vector2i(2, 9),
 	Vector2i.LEFT: Vector2i(3, 9),
 }
-## A coluna da parede e o topo dela, um em cada quina da casa.
+## A coluna da parede.
 const PIER := Vector2i(4, 0)
-const POST := Vector2i(5, 0)
 ## As peças do centro da sala, duas por tema.
 const EMBLEMS: Array[Vector2i] = [Vector2i(16, 0), Vector2i(16, 4)]
 ## Moldura do chão, em quartos de casa: a tira de cima e a de baixo dividem uma
@@ -95,6 +111,23 @@ static func stamp_quarter(
 		Rect2(Vector2(from) * TILE + corner, half),
 		tint
 	)
+
+
+## Desenha só a parte da casa que fica de um lado, com a largura dada: -1 é o de oeste e 1
+## o de leste. skip é quanto do alto dela fica de fora, em pixels do mundo.
+static func stamp_side(
+	canvas: CanvasItem,
+	atlas: Texture2D,
+	from: Vector2i,
+	cell: Vector2i,
+	side: int,
+	width: float,
+	skip := 0.0
+) -> void:
+	var corner := Vector2((TILE - width) * maxi(side, 0), skip)
+	var size := Vector2(width, TILE - skip)
+	var source := Rect2(Vector2(from) * TILE + corner, size)
+	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
 
 
 ## A casa do padrão que cabe nesta casa do mapa.

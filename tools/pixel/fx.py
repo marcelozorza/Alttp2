@@ -135,6 +135,13 @@ def outline(image, color=palette.INK):
     return out
 
 
+def rim(image, color):
+    """Filete de um pixel por fora do desenho. O vão no meio dele não ganha filete."""
+    regions, _ = ndimage.label(np.pad(image[..., 3] == 0, 1, constant_values=True))
+    outside = (regions == regions[0, 0])[1:-1, 1:-1]
+    return np.where(outside[..., None], outline(image, color), image)
+
+
 def backlight(image, behind, color, reach=4, strength=0.8):
     """Contraluz: por dentro do contorno, a borda do desenho recebe a cor da luz que
     está atrás dele, que entra mais fundo aqui e menos ali, como em pelo ou folha.
@@ -159,6 +166,23 @@ def backlight(image, behind, color, reach=4, strength=0.8):
     mix = gain[inner][:, None]
     out[inner, :3] = np.round(image[inner, :3] * (1 - mix) + np.array(palette.rgb(color)) * mix)
     return out
+
+
+def thread(image, root, middle, tip, colors):
+    """Um fio de um pixel, como um bigode: a curva da raiz até a ponta, que sai na direção
+    do meio. As cores vão da raiz para a ponta."""
+    t = np.linspace(0, 1, 160)[:, None]
+    curve = np.round((1 - t) ** 2 * root + 2 * t * (1 - t) * middle + t**2 * tip).astype(int)
+    path = []
+    for point in curve:
+        # O canto da escada sai, senão engrossa o fio.
+        if len(path) > 1 and np.abs(point - path[-2]).max() == 1:
+            path.pop()
+        if not path or (point != path[-1]).any():
+            path.append(point)
+    for i, (x, y) in enumerate(path):
+        if 0 <= y < image.shape[0] and 0 <= x < image.shape[1]:
+            image[y, x] = (*palette.rgb(colors[i * len(colors) // len(path)]), 255)
 
 
 def blobs(width, height, items, rim=None):
