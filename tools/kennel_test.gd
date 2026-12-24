@@ -10,8 +10,9 @@ extends PlayTest
 ## chama para na tocha da casinha), as tochas (a chama acende só a do canto e o osso leva
 ## o fogo ao fundo dos corredores), a placa da ilha e os cristais da torre. Depois confere
 ## o cão de guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
-## cara durante a investida derruba, e derrubado a espada fere. Cada conferência imprime
-## uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## cara durante a investida derruba, derrubado a espada fere, levantado o aviso é mais
+## curto, e parado em nenhum canto o Giorgino escapa dele. Cada conferência imprime uma
+## linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const KENNEL := "res://world/kennel/kennel_data.gd"
 ## Botão em que o teste põe o osso. A chama fica no Y, como num jogo novo.
@@ -187,9 +188,11 @@ func _check_boss() -> void:
 	# Agora de frente: o Giorgino embaixo, virado para cima, joga no aviso.
 	await _go(front, Vector2.UP)
 	var stunned := false
+	var warning := 0
 	if await _wait_state(dog, Boss.State.CHARGE_WINDUP, 240):
 		var direction: Vector2 = dog.get("_charge_direction")
 		_expect("cão: investe na direção do Giorgino", direction == Vector2.DOWN)
+		warning = dog.call("_state_ticks")
 		await _hold(BONE_BUTTON, 2)
 		for _i: int in 90:
 			if dog.is_stunned():
@@ -203,3 +206,30 @@ func _check_boss() -> void:
 	_expect("cão: um golpe por vez", dog.health == full - 1)
 	await _frames(GameMath.ticks(dog.stun_time) + 10)
 	_expect("cão: levanta depois do tempo", not dog.is_stunned())
+	await _wait_state(dog, Boss.State.CHARGE_WINDUP, 240)
+	var shorter: int = dog.call("_state_ticks")
+	print("  cão: aviso de %d ticks, e depois de cair, %d" % [warning, shorter])
+	_expect("cão: depois de cair, avisa por menos tempo", shorter < warning and shorter >= 36)
+	await _check_reach(dog)
+
+
+## Parado de lado, longe da linha em que o cão corre, ou encolhido no vão da porta, o
+## Giorgino apanha: o cão trota até a reta dele, e o focinho entra no vão.
+func _check_reach(dog: GuardDog) -> void:
+	_player.invulnerable = false
+	var corner := Vector2(DEN) * TILE
+	var spots := {
+		"de lado": corner + Vector2(4.5, 7.5) * TILE,
+		"no canto": corner + Vector2(1.5, 1.5) * TILE,
+		"no vão da porta": corner + Vector2(10.0, 9.9) * TILE,
+	}
+	for spot: String in spots:
+		dog.reset()
+		await _place(spots[spot])
+		var waited := 0
+		while _player.health == _player.max_health and waited < 600:
+			waited += 1
+			await _frames(1)
+		_expect("cão: alcança quem fica parado %s" % spot, _player.health < _player.max_health)
+		await _frames(GameMath.ticks(_player.invincibility_time))
+	_player.invulnerable = true

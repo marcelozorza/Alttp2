@@ -156,6 +156,7 @@ func _check_boss() -> void:
 	_expect("chefe: a toupeira está na sala", mole != null)
 	if not mole:
 		return
+	await _check_eruption(mole)
 	var cycles := 0
 	var immune_checked := false
 	while not mole.is_queued_for_deletion() and mole.health > 0 and cycles < 5:
@@ -205,3 +206,18 @@ func _check_boss() -> void:
 		await _place(_center(Vector2i(75, 49)), Vector2.UP, 2)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: vencido em 3 a 4 ciclos", mole.health <= 0 and cycles >= 3 and cycles <= 4)
+
+
+## Encostado na parede do sul, sem fosso, o Giorgino também é alcançado pela broca, e o
+## tranco da saída solta uma pedra do teto sobre ele.
+func _check_eruption(mole: DrillMole) -> void:
+	await _place(Vector2(mole.arena.get_center().x + TILE * 3.0, mole.arena.end.y - 8.5))
+	_player.invulnerable = false
+	for _i: int in 600:
+		if mole.get("_phase") == DrillMole.Phase.ERUPT:
+			break
+		await _frames(1)
+	_expect("chefe: a broca alcança quem está na parede", _player.health < _player.max_health)
+	var rocks := get_tree().get_nodes_in_group(FallingHazard.GROUP).size()
+	_expect("chefe: ao sair do chão, solta uma pedra do teto", rocks == 1)
+	_player.invulnerable = true

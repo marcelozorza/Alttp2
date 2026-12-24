@@ -11,7 +11,11 @@ extends Boss
 ## bomba. A chama, em vez de ferir, acende o anel de novo na hora: palha
 ## queima. Ele mesmo ateia fogo de novo depois de shell_regrow_time segundos,
 ## ou assim que leva cycle_damage pontos de dano, então são alguns ciclos de
-## soprar e bater. Com 14 de vida e 4 por ciclo, são 4 ciclos.
+## soprar e bater. Com 14 de vida e 4 por ciclo, são 4 ciclos, e cada um pede
+## um sopro BLOW_STEP segundos mais longo que o anterior.
+##
+## O anel que reacende já o protege, mas só queima quando acaba de crescer: é o
+## tempo de quem estava batendo nele sair de dentro.
 ##
 ## Os ataques são os do guardião de gelo: a pancada que solta a onda, que se
 ## pula com a mola, e a investida em linha reta. O anel é desenhado em duas
@@ -29,10 +33,12 @@ const LIGHT_REACH := 170.0
 const RING_RADIUS := Vector2(52.0, 26.0)
 ## Labaredas no anel.
 const RING_FLAMES := 14
-## Segundos de sopro seguido para apagar o anel.
+## Segundos de sopro seguido para apagar o anel, e quantos a mais a cada ciclo de
+## cycle_damage pontos que ele já perdeu.
 const RING_BLOW_TIME := 0.6
-## Ticks em que o anel cresce ao acender de novo.
-const RELIGHT_TICKS := 12
+const BLOW_STEP := 0.2
+## Ticks em que o anel cresce ao acender de novo, ainda sem queimar.
+const RELIGHT_TICKS := 40
 ## Altura do anel em brasas, antes de ele acordar.
 const EMBERS := 0.3
 ## Dano do anel em quem entra nele, e o empurrão para fora.
@@ -70,7 +76,7 @@ func _ready() -> void:
 
 func reset() -> void:
 	super()
-	_wind.forget()
+	_feed_ring()
 	_cycle_taken = 0
 	# Até acordar, só brasas.
 	_relight_tick = Clock.tick + GameMath.ticks(wake_time)
@@ -117,7 +123,7 @@ func _update_state() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if _state != State.DEAD and _shell:
+	if _state != State.DEAD and _shell and _ring_growth() >= 1.0:
 		_burn_player()
 
 
@@ -125,8 +131,14 @@ func _physics_process(delta: float) -> void:
 func _relight() -> void:
 	_shell = true
 	_relight_tick = Clock.tick
-	_wind.forget()
+	_feed_ring()
 	Sfx.play(&"fire_shoot")
+
+
+## Quanto mais ferido, mais palha solta: cada ciclo pede um sopro mais longo.
+func _feed_ring() -> void:
+	var cycles := (max_health - health) / cycle_damage
+	_wind = SteadyWind.new(RING_BLOW_TIME + BLOW_STEP * cycles)
 
 
 ## Quem pisa dentro do anel se queima e é empurrado para fora. No ar, passa.
@@ -151,15 +163,14 @@ func _stir() -> void:
 	_relight_tick = Clock.tick
 
 
+## Quanto o anel já cresceu desde que acendeu, das brasas a 1.
+func _ring_growth() -> float:
+	return clampf(float(Clock.tick - _relight_tick) / RELIGHT_TICKS, EMBERS, 1.0)
+
+
 ## Altura do anel, de 0 a 1: baixa com o sopro e cresce ao acender.
 func _ring_height() -> float:
-	if not _shell:
-		return 0.0
-	var height := 1.0 - 0.6 * _wind.share()
-	var growing := Clock.tick - _relight_tick
-	if growing < RELIGHT_TICKS:
-		height = minf(height, maxf(EMBERS, float(growing + 1) / RELIGHT_TICKS))
-	return height
+	return minf(1.0 - 0.6 * _wind.share(), _ring_growth()) if _shell else 0.0
 
 
 func _update_visuals() -> void:
