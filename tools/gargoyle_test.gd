@@ -8,10 +8,11 @@ extends PlayTest
 ## -10 até 2026-12-04), põe o
 ## Giorgino na entrada da sala do chefe e confere: o tema do céu, as
 ## plataformas lidas do mapa, que no ar ela não apanha, que ela mergulha e
-## pousa numa plataforma que não é a dele, que decola depois do limite de dano
-## e que a vida dá de 3 a 4 ciclos com a espada comum. Os golpes são chamados
-## direto em take_hit, como a espada faria. Cada conferência imprime uma
-## linha, e a última diz quantas falharam. Não muda nada no projeto.
+## pousa numa plataforma que não é a dele, que decola depois do limite de dano,
+## que a vida dá de 3 a 4 ciclos com a espada comum e que o Giorgino caído não
+## leva a relíquia. Os golpes são chamados direto em take_hit, como a espada
+## faria. Cada conferência imprime uma linha, e a última diz quantas falharam. Não
+## muda nada no projeto.
 
 const CHAPTER := 6
 ## Entrada da sala do chefe, em casas.
@@ -66,6 +67,24 @@ func _check_boss(boss: Gargoyle) -> void:
 	_expect("vencida em 3 a 4 ciclos (%d)" % cycles, boss.health <= 0 and cycles in [3, 4])
 	await _frames(20)
 	_expect("a relíquia aparece", _find(Relic) != null)
+	await _check_fallen()
+
+
+## Quem cai com a relíquia ainda no ar, bem onde ela pousa, não a leva. Até
+## 2026-12-24 ela o levantava, e a derrota virava capítulo concluído.
+func _check_fallen() -> void:
+	var taken: Array[Relic] = []
+	var relic := Relic.new()
+	relic.position = _player.position
+	relic.leap_from(_player.global_position)
+	relic.collected.connect(taken.append.bind(relic))
+	_player.get_parent().add_child(relic)
+	await _frames(BossFall.LAST_BLAST)
+	_player.invulnerable = false
+	_player.take_hit(_player.max_health, Vector2.ZERO)
+	_expect("cai com a relíquia no ar", _player.is_dead() and not relic.monitoring)
+	await _frames(Relic.LEAP_TICKS + REST / 2)
+	_expect("caído, não leva a relíquia", relic.monitoring and taken.is_empty())
 
 
 func _until(condition: Callable) -> bool:

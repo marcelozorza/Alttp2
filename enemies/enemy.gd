@@ -150,6 +150,16 @@ func reset() -> void:
 	_enter(State.IDLE)
 
 
+## Volta ao lugar onde nasceu, com a vida que tem: a arena trancou com ele do lado de
+## fora, e sem ele nunca mais abriria.
+func call_back() -> void:
+	appear()
+	global_position = _home
+	velocity = Vector2.ZERO
+	_enter(State.IDLE)
+	appear()
+
+
 ## Chega numa nuvem, na leva de uma arena. É só desenho.
 func appear() -> void:
 	DeathPuff.cloud(self, art.painted_area(), false)

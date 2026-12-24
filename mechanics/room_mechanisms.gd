@@ -7,7 +7,8 @@ extends RefCounted
 ## - Arena: as portas vermelhas fecham quando o personagem entra numa sala
 ##   com inimigos vivos ou com levas por vir e passa das portas. Com levas
 ##   (WAVES nos dados do capítulo), cada leva nasce nos marcadores da sala
-##   quando a anterior acaba, e as portas só abrem depois da última.
+##   quando a anterior acaba, e as portas só abrem depois da última. Quem
+##   ficou do lado de fora delas volta para dentro.
 ## - Cristal: cada golpe troca o estado da sala. As barreiras azuis abrem
 ##   num estado e as laranja no outro.
 ## - Tochas: cada tocha apaga sozinha depois de alguns segundos. Com todas
@@ -92,6 +93,8 @@ func room_entered(room: Rect2i) -> void:
 func tick(player_position: Vector2) -> void:
 	var room := _rooms.current
 	if not _pending.has(room):
+		if _doors.has([room, ChapterMap.Block.SHUTTER]) and not _rooms.cleared.has(room):
+			_rooms.call_back_strays(room)
 		return
 	var inner := _rooms.pixels(room).grow(-float(ENTRY_TILES * ChapterMap.TILE))
 	if not inner.has_point(player_position):

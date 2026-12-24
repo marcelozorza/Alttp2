@@ -197,14 +197,15 @@ func _travel() -> void:
 		_player.global_position = _center(_any(free))
 
 
-## Acerta um inimigo ou chefe da sala com um golpe de cada tipo, para algum ser
-## o que o fere.
+## Acerta um inimigo ou chefe em jogo na sala com um golpe de cada tipo, para algum ser
+## o que o fere. Os de uma sala já vencida ficam desligados, e nada os alcança.
 func _strike() -> void:
 	if not _chapter:
 		return
 	var rooms := _chapter.rooms
 	var foes := (_in_chapter(Enemy) + _in_chapter(Boss)).filter(
-		func(foe: Node2D) -> bool: return rooms.of_point(foe.global_position) == rooms.current
+		func(foe: Node2D) -> bool:
+			return foe.can_process() and rooms.of_point(foe.global_position) == rooms.current
 	)
 	if not foes.is_empty():
 		var foe: Node2D = _any(foes)

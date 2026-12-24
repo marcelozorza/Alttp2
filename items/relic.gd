@@ -72,8 +72,10 @@ func _land() -> void:
 	add_child(shine)
 
 
+## Caído, ele não a leva: a tela de derrota já vem vindo.
 func _on_body_entered(body: Node2D) -> void:
-	if _collected or not (body is Player):
+	var player := body as Player
+	if _collected or not player or player.is_dead():
 		return
 	_collected = true
 	Sfx.play(&"relic")

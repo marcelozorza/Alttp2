@@ -221,7 +221,7 @@ Pedidos de Marcelo em 2026-11-07, jogando o modo original inteiro em uns 10 minu
   Nenhuma das sete estava nas dungeons até 2026-12-04, quando as dungeons 4 a 8 passaram a usá-las (ver Mecanismos com os itens novos, abaixo).
   - Cristal (`!`): cada golpe, de espada, chama ou explosão, troca o estado da sala. A barreira azul (`BARRIER`) abre num estado e a laranja (`BARRIER_ALT`) no outro.
   - Chão de gelo (`~`): o personagem escorrega. Leva 0,6 s para pegar velocidade e 1,2 s para parar, sem perder o controle. O gelo em que se deslizava reto até bater, sem controle, saiu: Marcelo disse que odeia a sala do print, que era essa.
-  - Arena de levas: as portas vermelhas (`SHUTTER`) fecham quando o personagem entra, cada leva (`WAVES` nos dados) nasce nos marcadores (`_`) quando a anterior acaba, e as portas abrem depois da última.
+  - Arena de levas: as portas vermelhas (`SHUTTER`) fecham quando o personagem entra, cada leva (`WAVES` nos dados) nasce nos marcadores (`_`) quando a anterior acaba, e as portas abrem depois da última. O inimigo que ficou do lado de fora quando elas fecharam volta para o lugar dele numa nuvem, e o que é derrotado fora da sala conta para ela (2026-12-24). Sem isso a arena podia nunca mais abrir.
   - Rastro (`)`): inimigo lento que deixa fogo no chão por uns 3 segundos. O fogo fere quem pisa.
   - Vento que carrega bomba: o ventilador (`⇒⇐⇑⇓`) sopra uma faixa de 7 casas e meia, empurra o personagem e leva a bomba solta. Marcelo quer pensar no que mais o vento pode carregar.
   - Tochas com tempo (`/`): cada tocha acesa apaga em 4 segundos. Com todas as da sala acesas ao mesmo tempo, a porta amarela (`TORCH_DOOR`) abre de vez. A ideia de Marcelo: correr de uma tocha à outra, sem gastar chama à toa, porque a recarga da chama (3 s por carga) não cabe no tempo.
@@ -430,7 +430,7 @@ Os inimigos comuns seguem o mesmo padrão: percebe o personagem, se aproxima, pr
 - **Lógica.** Parede rachada passa com a bomba, gelo com a chama, e o degrau sobe com a mola e desce sempre. Um baú conta como alcançado se alguma casa vizinha for alcançada.
 - **Regra dos baús.** Todo baú tem chão logo ao sul. A estocada para cima é a única que passa um pouco além de uma parede de uma casa, e a regra impede abrir um baú através dela.
 - **Grade na sala de entrada** (2026-11-06). A porta norte da sala de entrada, que leva à sala sul da ala norte, é uma grade. O interruptor fica à vista no canto noroeste da sala e o bloco pesado logo abaixo dele, alinhado, então o jogador aprende o mecanismo antes de qualquer ferramenta: pisar abre a grade só enquanto fica ali, e empurrar o bloco quatro casas para o norte abre de vez. Um morcego voa na sala logo depois da grade, o primeiro alvo que não para.
-- **Fim.** Derrotado o chefe, uma relíquia salta do último estouro para o meio da sala e só pode ser pega depois de pousar, pouco mais de 1 s depois do golpe final (2026-12-22). Tocar nela encerra o capítulo e mostra o tempo, o capítulo e os baús abertos, com as opções de jogar de novo ou voltar ao menu.
+- **Fim.** Derrotado o chefe, uma relíquia salta do último estouro para o meio da sala e só pode ser pega depois de pousar, pouco mais de 1 s depois do golpe final (2026-12-22). Quem cai sem vida antes disso não a leva, nem deitado onde ela pousa: vale a derrota (2026-12-24). Tocar nela encerra o capítulo e mostra o tempo, o capítulo e os baús abertos, com as opções de jogar de novo ou voltar ao menu.
 
 ## Capítulo 1, a dungeon grande, o antigo capítulo 2
 
