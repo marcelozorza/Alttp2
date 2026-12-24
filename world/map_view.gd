@@ -239,8 +239,6 @@ func _make_way() -> void:
 
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
-	if _is_empty(area):
-		return
 	PitCanvas.add_to(self, area, look)
 	var room := RoomCanvas.new()
 	room.painter = _painter
@@ -270,10 +268,6 @@ func soil_at(point: Vector2) -> StringName:
 		if decor.area.has_point(cell):
 			return decor.ground.soil_at(point, _pools)
 	return PawPrints.NONE
-
-
-func _is_empty(area: Rect2i) -> bool:
-	return ChapterMap.cells_in(area).all(func(cell: Vector2i) -> bool: return map.tile(cell) == " ")
 
 
 ## O que se mexe na sala: os peixes embaixo do piso, as chamas, o que balança na parede

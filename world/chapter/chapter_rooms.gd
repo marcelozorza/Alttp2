@@ -49,7 +49,9 @@ static func screens_in(room: Rect2i) -> Array[Rect2i]:
 func all_of(map: ChapterMap) -> Array[Rect2i]:
 	var found := {}
 	for cell: Vector2i in map.cells:
-		found[of_cell(cell)] = true
+		# O espaço em volta das salas não é de nenhuma.
+		if map.tile(cell) != " ":
+			found[of_cell(cell)] = true
 	var rooms: Array[Rect2i] = []
 	rooms.assign(found.keys())
 	return rooms

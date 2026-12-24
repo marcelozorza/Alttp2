@@ -160,20 +160,13 @@ func _paint_rooms() -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_map):
 		if _chapter.rooms.visited.has(room):
 			_paint_room(room)
-		elif _exists(room):
+		else:
 			_sketch_room(Rect2i(room.position * _side, room.size * _side))
 	for character: String in MapLegend.BOSSES:
 		var cell := _map.find(character)
 		if cell != ChapterMap.NO_CELL:
 			_mark(&"skull", Rect2i(cell, Vector2i.ONE))
 			kinds[&"skull"] = true
-
-
-## Se a sala tem alguma casa no mapa. Telas vazias da grade não são salas.
-func _exists(cells: Rect2i) -> bool:
-	return ChapterMap.cells_in(cells).any(
-		func(cell: Vector2i) -> bool: return _map.tile(cell) != " "
-	)
 
 
 ## Contorno a lápis, que passa um pouco das quinas, e uma hachura.
