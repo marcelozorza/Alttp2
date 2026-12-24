@@ -112,10 +112,12 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 			_tiles[Vector2i(x, y)] = _rows[y][x]
 
 
-## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
-## jogo, elas seguem sendo parede.
+## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas, que no
+## jogo seguem sendo parede, e a casa de quem nasce no meio do lago é de gelo.
 func to_draw() -> ChapterMap:
 	var rows := _rows.duplicate()
+	for cell: Vector2i in iced_cells():
+		rows[cell.y][cell.x] = MapLegend.ICE
 	for wall: Rect2i in runs_of(find_all("#")):
 		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
 			for cell: Vector2i in cells_in(wall):

@@ -95,12 +95,13 @@ def _sheet(side, seed):
     return paint(index, "frost")
 
 
-def _snow(deep, run, seed, solid=None):
+def _snow(deep, run, seed, solid=None, lumps=1.0):
     """A neve de uma beirada. deep é a distância para dentro do gelo e run anda
     ao longo dela. Ela só incha no meio de cada meia casa, para casar com a peça
-    do lado, seja qual for. solid é o que ela cobre de todo jeito."""
+    do lado, seja qual for. solid é o que ela cobre de todo jeito, e lumps é
+    quanto o contorno dela é torto."""
     shape = deep.shape
-    swell = 0.4 + 0.6 * np.sin(math.pi * run / (T / 2)) ** 2
+    swell = (0.4 + 0.6 * np.sin(math.pi * run / (T / 2)) ** 2) * lumps
     lump = lambda salt, size: ((fbm((1, RUN), (1, 11), seed + salt, 2)[0] - 0.5) * 2 * size)[run.astype(int) % RUN] * swell
     out, reach = OUT + lump(0, 7.0), IN + lump(9, 11.0)
     snow = (deep > -out) & (deep < reach)
@@ -148,9 +149,11 @@ def _rims():
     qx, qy = np.abs(x) - (T / 2 - CORNER), np.abs(y) - (T / 2 - CORNER)
     outer = CORNER - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
     cell = (np.abs(x) < T / 2) & (np.abs(y) < T / 2)
-    inner = np.hypot(T / 2 - np.abs(x), T / 2 - np.abs(y))
     corners = _snow(outer, turn, 74, cell)
-    hollows = _snow(np.where(cell, inner, 99.0), turn, 75)
+    # A distância até a casa da ponta, que é a que não tem gelo.
+    dx, dy = T / 2 - np.abs(x), T / 2 - np.abs(y)
+    inner = np.hypot(np.maximum(dx, 0), np.maximum(dy, 0)) + np.minimum(np.maximum(dx, dy), 0)
+    hollows = _snow(inner, turn, 75, lumps=0.3)
     return along, down, corners, hollows
 
 
