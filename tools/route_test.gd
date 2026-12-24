@@ -511,6 +511,16 @@ func _scan_wind() -> void:
 			_windy[cell] = true
 
 
+## Se o vento pega o Giorgino onde ele está. A faixa do vento passa um pouco da casa.
+func _feels_wind() -> bool:
+	var spill := Wind.HALF_WIDTH - TILE / 2.0
+	for aside: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var near := _player.global_position + aside * spill
+		if _windy.has(Vector2i((near / TILE).floor())):
+			return true
+	return false
+
+
 func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 	var character := _map.tile(cell)
 	var kind := Cell.FLOOR
@@ -767,7 +777,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 			return true
 		# No vento, vale chegar à linha da casa: o vento empurra de lado, e o
 		# piloto segura a diagonal contra ele, como o jogador faria.
-		var windy := _windy.has(cell) or _windy.has(_here())
+		var windy := _windy.has(cell) or _feels_wind()
 		var step := Vector2(path[index][2])
 		var along := absf(offset.dot(step))
 		if windy and along <= ARRIVE and index < path.size() - 1 and offset.length() < TILE * 2.0:
@@ -835,8 +845,9 @@ func _debug_stall(offset: Vector2) -> void:
 	var what: Object = collision.get_collider() if hit else null
 	print(
 		(
-			"  empacou: velocidade %s, direções %s, batendo em %s"
+			"  empacou em %s: velocidade %s, direções %s, batendo em %s"
 			% [
+				_player.global_position / TILE,
 				_player.velocity,
 				[
 					Input.is_action_pressed(&"move_left"),

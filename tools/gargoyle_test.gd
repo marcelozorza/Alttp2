@@ -16,7 +16,7 @@ extends PlayTest
 
 const CHAPTER := 6
 ## Entrada da sala do chefe, em casas.
-const ENTRANCE := Vector2i(49, 8)
+const ENTRANCE := Vector2i(57, 10)
 ## Limite de quadros esperando cada fase.
 const WAIT := 900
 

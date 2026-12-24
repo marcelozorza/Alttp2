@@ -239,26 +239,27 @@ const WINDMILL := [
 ]
 
 const SKY_TOWER := [
-	["chest", "A"],
-	# Entrada oeste (0,4): o olho do outro lado do buraco.
-	["throw", Vector2i(7, 43), LEFT],
-	["expect", Vector2i(0, 40), ChapterMap.Block.EYE_DOOR],
-	["chest", "B"],
-	# Sala do cata-vento (4,4).
-	["blow", Vector2i(93, 47), RIGHT, 80],
-	["expect", Vector2i(80, 40), ChapterMap.Block.PINWHEEL_DOOR],
-	["chest", "E"],
-	["chest", "C"],
+	# Andar 1: o olho do outro lado do buraco abre a escada.
+	["throw", Vector2i(28, 40), UP],
+	["expect", Vector2i(0, 36), ChapterMap.Block.EYE_DOOR],
 	["chest", "D"],
-	["chest", "F"],
-	# A ilha da placa (4,2): pousar nela e voar até a grade verde aberta.
-	["go", Vector2i(89, 25)],
-	["go", Vector2i(94, 25)],
+	# Andar 2: o buraco em cima do cercado da chave A.
+	["go", Vector2i(4, 49)],
+	["chest", "A"],
+	["go", Vector2i(7, 52)],
+	["go", Vector2i(11, 49)],
+	["chest", "B"],
+	# Ventos: o cata-vento da ilha.
+	["blow", Vector2i(92, 46), DOWN, 80],
+	["expect", Vector2i(76, 38), ChapterMap.Block.PINWHEEL_DOOR],
+	["chest", "E"],
+	# Andar 3: a queda na ilha das orelhas.
+	["chest", "C"],
 	["chest", "G"],
-	# O olho do outro lado do buraco (3,1) abre a porta do olho.
-	["throw", Vector2i(70, 13), UP],
-	["expect", Vector2i(60, 10), ChapterMap.Block.EYE_DOOR],
+	["chest", "F"],
 	["chest", "H"],
+	["go", Vector2i(33, 28)],
+	["go", Vector2i(24, 26)],
 	["boss"],
 ]
 
