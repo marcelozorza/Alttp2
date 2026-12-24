@@ -37,12 +37,17 @@ func _init(rooms: Array) -> void:
 ## Uma sala repartida em pedaços iguais, do tamanho de uma tela ou pouco mais, para
 ## quem enfeita. A menor que duas telas fica inteira.
 static func screens_in(room: Rect2i) -> Array[Rect2i]:
-	var screens: Array[Rect2i] = []
-	var count := (room.size / ROOM_TILES).max(Vector2i.ONE)
+	return split(room, ROOM_TILES)
+
+
+## Uma área repartida em pedaços iguais, de tantas casas ou pouco mais.
+static func split(area: Rect2i, tiles: Vector2i) -> Array[Rect2i]:
+	var pieces: Array[Rect2i] = []
+	var count := (area.size / tiles).max(Vector2i.ONE)
 	for at: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, count)):
-		var from := room.size * at / count
-		screens.append(Rect2i(room.position + from, room.size * (at + Vector2i.ONE) / count - from))
-	return screens
+		var from := area.size * at / count
+		pieces.append(Rect2i(area.position + from, area.size * (at + Vector2i.ONE) / count - from))
+	return pieces
 
 
 ## Todas as salas de um mapa, cada uma uma vez, na ordem de leitura do canto delas.
