@@ -32,9 +32,7 @@ func _run() -> void:
 
 ## Lança a guia pelo botão e espera ela voltar ou acabar o puxão.
 func _throw() -> int:
-	Input.action_press(LEASH_SLOT)
-	await _frames(2)
-	Input.action_release(LEASH_SLOT)
+	await _hold(LEASH_SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -79,9 +77,7 @@ func _check_windy_pit() -> void:
 	var flew := false
 	Input.action_press(&"move_right")
 	for beat: int in 8:
-		Input.action_press(EARS_SLOT)
-		await _frames(2)
-		Input.action_release(EARS_SLOT)
+		await _hold(EARS_SLOT, 2)
 		for _i: int in 28:
 			best = maxf(best, _player.global_position.x)
 			flew = flew or _player.is_floating()
@@ -237,9 +233,7 @@ func _check_boss() -> void:
 		for _i: int in 12:
 			if not mole.is_dizzy():
 				break
-			Input.action_press(&"attack")
-			await _frames(3)
-			Input.action_release(&"attack")
+			await _hold(&"attack", 3)
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, mole.health])
 		_expect("chefe: tonta, a espada fere", mole.health < before)

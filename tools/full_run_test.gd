@@ -19,11 +19,11 @@ extends PilotTest
 ##   capítulos anteriores deram, que têm de cobrir as ferramentas de chegada
 ##   dos dados do capítulo (STARTING_TOOLS) e a vida de
 ##   ChapterData.hearts_before. Imprime a conta da dificuldade (DIFICULDADE).
-## - Completa o capítulo. Nos capítulos 4 a 8, segue a rota do piloto
+## - Completa o capítulo. Nos capítulos 1 a 8, segue a rota do piloto
 ##   automático (tools/route_plans.gd), pelos botões, de baú em baú até a sala
-##   do chefe (tools/full_run_driver.gd). Na dungeon de teste e nos capítulos
-##   1 a 3, que estão mudando de mapa, usa um atalho: abre cada baú com a
-##   espada, encostado nele, como o teste de fumaça faz, e vai à sala do chefe.
+##   do chefe (tools/full_run_driver.gd). Na dungeon de teste, usa um atalho:
+##   abre cada baú com a espada, encostado nele, como o teste de fumaça faz, e
+##   vai à sala do chefe.
 ##   O chefe cai como no teste de fumaça (a luta de cada chefe novo tem teste
 ##   próprio). Vai à relíquia (pelos botões, quando há rota) e confere a tela
 ##   de fim.
@@ -435,9 +435,8 @@ func _print_difficulty(chapter: Chapter, number: int) -> void:
 	)
 
 
-## Atalho da dungeon de teste e dos capítulos 1 a 3: cada baú aberto com a
-## espada, encostado nele, como no teste de fumaça, e o Giorgino na sala do
-## chefe.
+## Atalho da dungeon de teste: cada baú aberto com a espada, encostado nele, como
+## no teste de fumaça, e o Giorgino na sala do chefe.
 func _shortcut(chapter: Chapter) -> void:
 	var player := chapter.player()
 	player.invulnerable = true

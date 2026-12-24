@@ -66,7 +66,7 @@ const STARTING_TOOLS := [
 	Item.Id.STRONG_BOMB,
 ]
 
-## Tema de cada sala de uma tela, pela posição da sala.
+## Tema de cada sala, pela primeira casa dela.
 const ROOM_THEMES := {
 	Vector2i(0, 0): "stone",
 	Vector2i(20, 0): "castle",

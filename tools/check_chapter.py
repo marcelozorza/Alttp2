@@ -88,18 +88,22 @@ SLOTS = "123456789abdefghjklnopqrtv"
 
 
 def legend_actors():
-    """Caracteres de ator do mapa, lidos de progression/map_legend.gd, a
-    única tabela de letra do mapa para cena."""
+    """Caracteres de ator do mapa e, à parte, os de inimigo, lidos de
+    progression/map_legend.gd, a única tabela de letra do mapa para cena."""
     import os
     path = os.path.join(os.path.dirname(__file__), "..", "progression", "map_legend.gd")
     with open(path, encoding="utf-8") as legend:
         text = legend.read()
     found = re.findall(r'^\t"(.)": (?:"res|\[)', text, re.M)
     found += re.findall(r'^const [A-Z_]+ := "(.)"$', text, re.M)
-    return "".join(found)
+    enemies = re.search(r"const ENEMIES := \{(.*?)\n\}", text, re.S).group(1)
+    return "".join(found), re.findall(r'^\t"(.)":', enemies, re.M)
 
 
-ACTORS = legend_actors()
+ACTORS, ENEMIES = legend_actors()
+# Placa de mensagem e ponto de chegada das levas da arena.
+MESSAGE = "?"
+SPAWN = "_"
 FLOORS = ".:^"
 LEVELS = {".": 0, ":": 1, "^": 2}
 STEPS = [(0, -1), (0, 1), (-1, 0), (1, 0)]
@@ -133,9 +137,13 @@ ROOM_NEEDS = {
     "PINWHEEL_DOOR": "✱",
     "EYE_DOOR": "◎",
 }
-# Portas que abrem de vez com todos os objetos da sala ligados: a ferramenta que os liga
-# e o alcance dela, em casas.
-TRIGGER_TOOLS = {"EYE_DOOR": ("BOOMERANG", 6), "PINWHEEL_DOOR": ("FAN", 4)}
+# Portas que abrem de vez com os objetos da sala ligados: as ferramentas que servem para
+# ligá-los e o alcance delas, em casas.
+TRIGGER_TOOLS = {
+    "EYE_DOOR": (("BOOMERANG",), 6),
+    "PINWHEEL_DOOR": (("FAN",), 4),
+    "TORCH_DOOR": (("FIRE", "STRONG_FIRE"), 7),
+}
 PLATE = ";"
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
@@ -414,10 +422,9 @@ class Map:
             return bool(tools & bit("FAN"))
         if kind in TRIGGER_TOOLS:
             # A porta do olho e a do cata-vento abrem de vez com todos os da sala
-            # ligados, e cada um só liga de onde o osso ou o sopro o alcança.
+            # ligados, e cada um só liga de onde o osso ou o sopro o alcança. A das
+            # tochas, com a chama ao alcance de uma delas (SLOT_TOOLS diz o resto).
             return node in open_gates or self.triggers_reached(node, reached_nodes, tools)
-        if kind == "TORCH_DOOR":
-            return bool(tools & (bit("FIRE") | bit("STRONG_FIRE")))
         if kind == "TIMED_GATE":
             # A grade verde abre com a placa da sala pisada: passa quando a
             # região de alguma placa da sala é alcançada.
@@ -436,7 +443,7 @@ class Map:
         return bool(tools & bit("BOOMERANG")) and any(t in reached_nodes for t in throws)
 
     def triggers_reached(self, node, reached_nodes, tools):
-        """Verdadeiro se cada olho ou cata-vento da sala da porta já pôde ser ligado."""
+        """Verdadeiro se o que abre a porta já pôde ser ligado."""
         if reached_nodes is None:
             return False
         need, sources = self.trigger_sources[node % self.count]
@@ -731,18 +738,22 @@ class Map:
             }
 
     def find_trigger_sources(self):
-        """Para cada porta do olho ou do cata-vento, a ferramenta e, por objeto da sala
-        dela, as regiões de onde ele se liga."""
+        """Para cada porta do olho ou do cata-vento, as ferramentas que servem e, por
+        objeto da sala dela, as regiões de onde ele se liga. As tochas contam como uma
+        só: o lança-chamas acende três de um lugar que só tem a do meio na linha."""
         self.trigger_sources = {}
         for node, slot in enumerate(self.node_slot):
             kind = self.blocks.get(slot)
             if kind not in TRIGGER_TOOLS:
                 continue
-            tool, reach = TRIGGER_TOOLS[kind]
+            names, reach = TRIGGER_TOOLS[kind]
             cell = next(c for c, n in self.node_of.items() if n == node)
             room = self.room_of_cell(cell)
             triggers = [c for c in self.cells_of(ROOM_NEEDS[kind]) if self.room_of_cell(c) == room]
-            self.trigger_sources[node] = (bit(tool), [self.line_sources(c, reach) for c in triggers])
+            sources = [self.line_sources(c, reach) for c in triggers]
+            if kind == "TORCH_DOOR":
+                sources = [set().union(*sources)]
+            self.trigger_sources[node] = (sum(bit(name) for name in names), sources)
 
     def bone_sources(self, plate):
         """Regiões de onde o osso alcança a placa."""
@@ -870,7 +881,8 @@ class Map:
 
     def open_gates_from(self, reached, tools):
         """O que já abriu de vez: as grades com a região do interruptor alcançada e a
-        ferramenta que o bloco exige, e as regiões das portas do olho e do cata-vento."""
+        ferramenta que o bloco exige, e as regiões das portas do olho, do cata-vento e das
+        tochas."""
         gates = {
             slot
             for slot in self.gates
@@ -1136,6 +1148,39 @@ def check_ways(m, ways_down, errors):
             errors.append("buraco em %s sem chão livre embaixo, em %s" % (cell, m.landing_of(cell)))
 
 
+def cells_in_table(text, name):
+    """As casas de uma tabela dos dados que vai de casa a texto ou a lista, com o que
+    vem depois de cada uma na linha."""
+    found = re.search(r"const %s := \{(.*?)\n\}" % name, text, re.S)
+    lines = re.findall(r"^\tVector2i\((\d+), (\d+)\):(.*)$", found.group(1), re.M) if found else []
+    return {(int(x), int(y)): rest for x, y, rest in lines}
+
+
+def check_tables(m, text, errors):
+    """As tabelas que o jogo lê pela casa, e ignora em silêncio quando ela não bate: o
+    texto de cada placa (MESSAGES) e as levas (WAVES), pelo canto da sala da arena, com
+    inimigos que existem, pontos de chegada e uma porta que fecha."""
+    messages = set(cells_in_table(text, "MESSAGES"))
+    for cell in sorted(messages ^ set(m.cells_of(MESSAGE))):
+        errors.append("placa em %s sem texto, ou texto sem placa" % (cell,))
+    waves = cells_in_table(text, "WAVES")
+    spawns = {m.room_of_cell(cell)[:2] for cell in m.cells_of(SPAWN)}
+    for corner in sorted(spawns ^ set(waves)):
+        errors.append("levas em %s sem ponto de chegada, ou ponto sem levas" % (corner,))
+    shutters = {
+        m.room_of_cell(cell)[:2]
+        for slot, kind in m.blocks.items()
+        for cell in m.cells_of(slot)
+        if kind == "SHUTTER"
+    }
+    for corner, enemies in waves.items():
+        if corner not in shutters:
+            errors.append("levas em %s numa sala sem porta de arena" % (corner,))
+        strange = set("".join(re.findall(r'"(.*?)"', enemies))) - set(ENEMIES)
+        if strange:
+            errors.append("levas em %s com inimigo que não existe: %s" % (corner, sorted(strange)))
+
+
 def check_geometry(m, blocks, items, goal, errors):
     counts = Counter("".join(m.rows))
     for character in counts:
@@ -1151,13 +1196,12 @@ def check_geometry(m, blocks, items, goal, errors):
     # Chão alto só se alcança pelo degrau: ele nunca encosta no chão de outro
     # nível (pedido de Marcelo em 2026-11-12, depois de subir por trás numa
     # plataforma da Galeria).
-    levels = {".": 0, ":": 1, "^": 2}
     for y, row in enumerate(m.rows):
         for x, c in enumerate(row):
             for nx, ny in ((x + 1, y), (x, y + 1)):
                 if ny < len(m.rows) and nx < len(m.rows[ny]):
                     d = m.rows[ny][nx]
-                    if c in levels and d in levels and levels[c] != levels[d]:
+                    if c in LEVELS and d in LEVELS and LEVELS[c] != LEVELS[d]:
                         errors.append("chão de níveis diferentes encostado em (%d, %d)" % (x, y))
 
     for slot in sorted(set(c for c in "".join(m.rows) if c in SLOTS)):
@@ -1315,7 +1359,6 @@ def check_heights(m, errors):
 
     component = {}
     levels = []
-    firsts = []
     for y, row in enumerate(m.rows):
         for x, character in enumerate(row):
             cell = (x, y)
@@ -1341,7 +1384,6 @@ def check_heights(m, errors):
                     % (sorted(found), cell)
                 )
             levels.append(found.pop() if len(found) == 1 else None)
-            firsts.append(cell)
     rises = [("escadaria", cells, None) for cells in m.groups_of(STAIRWAY)]
     for slot, kind in sorted(m.blocks.items()):
         if kind in LEDGES:
@@ -1433,6 +1475,8 @@ def main(path):
     m, items, goal, goal_mask, ways_down = parse(path)
     errors = []
     check_geometry(m, m.blocks, items, goal, errors)
+    with open(path, encoding="utf-8") as data:
+        check_tables(m, data.read(), errors)
     check_ways(m, ways_down, errors)
     check_heights(m, errors)
     check_crystals(m, errors)

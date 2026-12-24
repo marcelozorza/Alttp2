@@ -120,7 +120,5 @@ func _check_cornered(boss: Scarecrow) -> void:
 
 
 func _blow(frames: int) -> void:
-	Input.action_press(FAN_BUTTON)
-	await _frames(frames)
-	Input.action_release(FAN_BUTTON)
+	await _hold(FAN_BUTTON, frames)
 	await _frames(2)

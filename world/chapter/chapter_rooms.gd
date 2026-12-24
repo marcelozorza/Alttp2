@@ -72,7 +72,16 @@ func of_cell(cell: Vector2i) -> Rect2i:
 
 ## Sala de um ponto do mundo, em pixels.
 func of_point(point: Vector2) -> Rect2i:
-	return of_cell(Vector2i((point / float(ChapterMap.TILE)).floor()))
+	return of_cell(ChapterMap.cell_of(point))
+
+
+## A casa do andar de baixo a que cada casa de buraco que leva a ele leva. drops é o DROPS
+## dos dados: o que somar à casa, pelo canto da sala.
+func drop_landings(map: ChapterMap, drops: Dictionary) -> Dictionary[Vector2i, Vector2i]:
+	var landings: Dictionary[Vector2i, Vector2i] = {}
+	for cell: Vector2i in map.find_all(MapLegend.DROP):
+		landings[cell] = cell + drops.get(of_cell(cell).position, Vector2i.ZERO)
+	return landings
 
 
 ## Área da sala em pixels, com as paredes em volta.

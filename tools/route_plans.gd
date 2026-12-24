@@ -33,11 +33,16 @@ const RIGHT := Vector2i.RIGHT
 # --- Tutorial, a pedra --------------------------------------------------
 
 const TUTORIAL := [
-	["push", Vector2i(39, 43), LEFT, 400],
+	# Entrada: o bloco vai ao botão e a grade abre.
+	["push", Vector2i(39, 36), LEFT, 400],
+	# O cofre da bomba e, com ela, o armário do coração ao lado.
 	["chest", "A"],
 	["chest", "B"],
+	# A capela da chama, a oeste, e o gelo do coração.
 	["chest", "C"],
 	["chest", "D"],
+	# A mola, a leste, e a volta por cima até o terraço do salão. O coração F fica
+	# atrás da parede rachada do terraço.
 	["chest", "E"],
 	["chest", "F"],
 	["boss"],
@@ -49,32 +54,35 @@ const CHAPTER_ONE := [
 	["chest", "A"],
 	["chest", "B"],
 	# Arsenal: o bloco vai ao interruptor.
-	["push", Vector2i(10, 30), RIGHT, 400],
+	["push", Vector2i(13, 35), LEFT, 400],
 	["chest", "C"],
 	# Cozinha: o cristal de fora abre a azul, e o de dentro, a laranja.
-	["sword", Vector2i(65, 32), UP],
-	["expect", Vector2i(62, 28), ChapterMap.Block.BARRIER],
+	["sword", Vector2i(69, 37), UP],
+	["expect", Vector2i(60, 29), ChapterMap.Block.BARRIER],
 	["chest", "D"],
-	["sword", Vector2i(79, 32), RIGHT],
-	["expect", Vector2i(62, 28), ChapterMap.Block.BARRIER_ALT],
+	["sword", Vector2i(69, 32), DOWN],
+	["expect", Vector2i(60, 29), ChapterMap.Block.BARRIER_ALT],
 	["chest", "O"],
-	["sword", Vector2i(79, 32), RIGHT],
+	["sword", Vector2i(69, 32), DOWN],
 	# Adega e brasas: três tochas de 4 s.
 	["chest", "G"],
-	["chest", "N"],
 	["chest", "E"],
-	["flame", Vector2i(58, 64), RIGHT],
-	["flame", Vector2i(56, 59), UP],
-	["flame", Vector2i(56, 59), DOWN],
+	["flame", Vector2i(46, 61), DOWN],
+	["flame", Vector2i(36, 61), DOWN],
+	["flame", Vector2i(36, 60), UP],
 	["wait", 30],
-	["expect", Vector2i(42, 54), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(30, 56), ChapterMap.Block.TORCH_DOOR],
 	["chest", "H"],
 	["chest", "I"],
-	# Torre dos cristais: laranja, troca, azul, troca, laranja.
-	["sword", Vector2i(6, 24), DOWN],
-	["expect", Vector2i(0, 14), ChapterMap.Block.BARRIER],
-	["sword", Vector2i(3, 19), DOWN],
-	["expect", Vector2i(0, 14), ChapterMap.Block.BARRIER_ALT],
+	# O poço por trás da parede rachada do pátio.
+	["chest", "N"],
+	# Torre dos cristais: a volta inteira, três trocas.
+	["sword", Vector2i(8, 20), UP],
+	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER],
+	["sword", Vector2i(2, 20), UP],
+	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER_ALT],
+	["sword", Vector2i(2, 24), UP],
+	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER],
 	["chest", "K"],
 	["chest", "L"],
 	["chest", "F"],
@@ -87,46 +95,55 @@ const CHAPTER_ONE := [
 
 const CHAPTER_TWO := [
 	# Gruta da geada: da placa, por cima do lago, até a grade verde.
-	["go", Vector2i(58, 56)],
-	["go", Vector2i(59, 56)],
+	["go", Vector2i(56, 60)],
+	["go", Vector2i(57, 60)],
 	["hold", Vector2i(1, -1), 42],
 	["hold", RIGHT, 120],
 	["chest", "A"],
-	["go", Vector2i(77, 54)],
-	["go", Vector2i(78, 54)],
-	["go", Vector2i(74, 58)],
+	["go", Vector2i(75, 58)],
+	["go", Vector2i(76, 58)],
+	["go", Vector2i(72, 62)],
 	# Gruta do vento: os três ventiladores levam o Giorgino a tempo.
-	["go", Vector2i(24, 58)],
-	["go", Vector2i(23, 59)],
+	["go", Vector2i(22, 62)],
+	["go", Vector2i(21, 63)],
 	["hold", RIGHT, 90],
 	["hold", UP, 60],
 	["hold", LEFT, 110],
 	["chest", "K"],
-	["go", Vector2i(19, 54)],
-	["go", Vector2i(20, 54)],
-	["go", Vector2i(24, 53)],
-	# Lago: as três tochas de um lugar só.
-	["flame", Vector2i(45, 41), LEFT],
-	["flame", Vector2i(45, 41), RIGHT],
-	["flame", Vector2i(45, 41), DOWN],
+	["go", Vector2i(17, 58)],
+	["go", Vector2i(18, 58)],
+	["go", Vector2i(22, 57)],
+	# Lago: uma tocha da ponta do píer, e as outras duas da ilhota do outro lado do
+	# gelo.
+	["flame", Vector2i(44, 47), LEFT],
+	["flame", Vector2i(52, 47), RIGHT],
+	["flame", Vector2i(52, 47), DOWN],
 	["wait", 30],
-	["expect", Vector2i(24, 22), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(22, 22), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
-	# Galeria leste: as três tochas longe umas das outras, por cima do gelo.
-	["flame", Vector2i(81, 38), RIGHT],
-	["flame", Vector2i(76, 38), DOWN],
-	["flame", Vector2i(76, 34), LEFT],
-	["wait", 30],
-	["expect", Vector2i(68, 22), ChapterMap.Block.TORCH_DOOR],
+	# Galeria leste: a volta com o vento a favor, da placa até a grade.
+	["go", Vector2i(69, 43)],
+	["go", Vector2i(70, 43)],
+	["hold", UP, 45],
+	["hold", RIGHT, 92],
+	["hold", DOWN, 60],
 	["chest", "E"],
-	# Galeria oeste: o bloco pesado abre a grade do coração.
-	["push", Vector2i(13, 34), RIGHT, 400],
+	["go", Vector2i(86, 47)],
+	["go", Vector2i(83, 44)],
+	# Galeria oeste: o bloco pesado abre a grade da escadaria.
+	["push", Vector2i(4, 36), RIGHT, 480],
 	["chest", "J"],
-	# Do outro lado da muralha.
+	# Forja: as três tochas numa corrida em volta do altar.
+	["flame", Vector2i(4, 21), UP],
+	["flame", Vector2i(6, 21), RIGHT],
+	["flame", Vector2i(17, 21), UP],
+	["wait", 30],
+	["expect", Vector2i(0, 12), ChapterMap.Block.TORCH_DOOR],
 	["chest", "D"],
+	# Do outro lado da muralha.
 	["chest", "H"],
-	["chest", "F"],
 	["chest", "I"],
+	["chest", "F"],
 	["chest", "G"],
 	["chest", "C"],
 	["boss"],

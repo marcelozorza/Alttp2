@@ -307,9 +307,7 @@ func _check_boss() -> void:
 		for _i: int in 14:
 			if king.is_armored() or king.health <= 0:
 				break
-			Input.action_press(&"attack")
-			await _frames(3)
-			Input.action_release(&"attack")
+			await _hold(&"attack", 3)
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, king.health])
 		_expect("chefe: sem a armadura, a espada fere", king.health < before)

@@ -7,9 +7,9 @@ extends Area2D
 ##
 ## A origem fica no centro da casa. Ela fica na camada dos interruptores,
 ## acima do chão e abaixo dos objetos, e a caixa de texto fica por cima de
-## tudo. A caixa nunca sai da sala de uma tela em que a placa está. No mundo
-## de chegada, que não tem salas, room_pixels é o mapa inteiro. Quem para entre
-## duas placas vizinhas lê a que pisou primeiro, para um texto não cobrir o outro.
+## tudo. A caixa nunca sai do lugar da placa (place): a sala dela ou, no mundo de
+## chegada, que não tem salas, o mapa inteiro. Quem para entre duas placas vizinhas
+## lê a que pisou primeiro, para um texto não cobrir o outro.
 
 const SHEET := preload("res://art/message_plate.res")
 const SIZE := Vector2(26.0, 26.0)
@@ -22,15 +22,14 @@ const GAP := 26.0
 const GAP_ABOVE := 54.0
 ## Ticks para a caixa aparecer ou sumir por inteiro.
 const FADE_TICKS := 10
-const ROOM_PIXELS := Vector2(640.0, 320.0)
 const LIGHT := Color("#7a5a24")
 
 ## A placa que está sendo lida.
 static var _read: MessagePlate
 
 var text := ""
-## Tamanho da sala que prende a caixa de texto, em pixels.
-var room_pixels := ROOM_PIXELS
+## O lugar que prende a caixa de texto, em pixels do mapa.
+var place := Rect2()
 
 var _shown := 0
 var _stood := false
@@ -92,11 +91,11 @@ func _draw_box() -> void:
 		text, HORIZONTAL_ALIGNMENT_LEFT, TEXT_WIDTH, Fonts.SMALL_SIZE
 	)
 	var size := Vector2(TEXT_WIDTH, ceilf(lines.y / 2.0) * 2.0) + PADDING * 2.0
-	var room := (global_position / room_pixels).floor() * room_pixels
+	var room := place.grow(-8.0)
 	var corner := global_position + Vector2(-size.x / 2.0, -GAP_ABOVE - size.y)
-	if corner.y < room.y + 8.0:
+	if corner.y < room.position.y:
 		corner.y = global_position.y + GAP
-	corner.x = clampf(corner.x, room.x + 8.0, room.x + room_pixels.x - size.x - 8.0)
+	corner.x = clampf(corner.x, room.position.x, room.end.x - size.x)
 	# A caixa sobe um pouco enquanto aparece.
 	corner.y += (1.0 - alpha) * 4.0
 	var rect := Rect2(ArtTexture.pixel(corner - global_position), size)
