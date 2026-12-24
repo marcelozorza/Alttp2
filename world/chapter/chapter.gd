@@ -152,6 +152,7 @@ func _ready() -> void:
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
 	($PawPrints as PawPrints).soil_at = _map_view.soil_at
+	($Scars as Scars).map_view = _map_view
 	($CastShadows as CastShadows).on_floor(_map_view)
 	_map_view.furnish(_furniture, _objects)
 	for light: Array in _map_view.lights:

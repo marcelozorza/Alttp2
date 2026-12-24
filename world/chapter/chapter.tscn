@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://world/mirror.gd" id="11_mirror"]
 [ext_resource type="Script" path="res://world/lighting/cast_shadows.gd" id="12_cast"]
 [ext_resource type="Script" path="res://world/paw_prints.gd" id="13_prints"]
+[ext_resource type="Script" path="res://world/scars.gd" id="14_scars"]
 
 [node name="Chapter" type="Node2D"]
 script = ExtResource("1_script")
@@ -21,6 +22,9 @@ script = ExtResource("1_script")
 script = ExtResource("2_map_view")
 
 [node name="Walls" type="StaticBody2D" parent="."]
+
+[node name="Scars" type="Node2D" parent="."]
+script = ExtResource("14_scars")
 
 [node name="PawPrints" type="Node2D" parent="."]
 script = ExtResource("13_prints")

@@ -206,6 +206,7 @@ func _dive(delta: float) -> void:
 	_altitude = 0.0
 	Sfx.play(&"boss_slam")
 	_kick_up(RUBBLE, 5)
+	Scars.crack(self, global_position)
 	var player := Player.find(get_tree())
 	if player and player.global_position.distance_to(_target) <= dive_reach:
 		player.take_hit(dive_damage, (player.global_position - _target).normalized())
