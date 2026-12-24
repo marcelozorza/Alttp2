@@ -12,7 +12,9 @@ extends PlayTest
 ## voos da ponte quebrada, da passarela, do fosso rente ao trono, do salão e do
 ## cofre, o foguete que abre uma muralha do outro lado do abismo, as três tochas
 ## do rei, que a chama não acende juntas, e o Rei de Ferro: de armadura nada o
-## fere, o foguete da bazuca parte a armadura e só então a espada fere.
+## fere, o foguete da bazuca parte a armadura e só então a espada fere. Refeita, ela
+## sai em brasa e ele responde com a pancada. A onda dele cobre a sala, ele dá a volta
+## nas colunas e só ataca à vista.
 ## Confere também a lógica do jogo (progression/chapter_logic.gd): sem a
 ## coleira, o castelo não é vencível. Cada conferência imprime uma linha, e a
 ## última diz quantas falharam. Não muda nada no projeto.
@@ -21,6 +23,8 @@ const CHAPTER := 8
 ## Quadros de espera que cobrem a recarga da chama e da bomba.
 const RELOAD := 200
 const LEASH_LIMIT := 240
+## Empurrão do foguete em quem está perto (items/rocket_bomb.gd).
+const BLAST_PUSH := 960.0
 
 
 func _run() -> void:
@@ -302,6 +306,11 @@ func _check_boss() -> void:
 		if cycles == 1:
 			king.take_hit(1, Vector2.UP, Hit.Kind.STRONG_FIRE)
 			_expect("chefe: sem a armadura, a chama não fere", king.health == before)
+			var room := _chapter.rooms.current
+			await _place(_center(Vector2i(54, 28)), Vector2.UP, 2)
+			_player.add_impact_velocity(Vector2.DOWN * BLAST_PUSH)
+			await _frames(REST)
+			_expect("chefe: a explosão não joga pela porta", _chapter.rooms.current == room)
 		var near := _free_side(king)
 		await _place(king.global_position + near * 30.0 + Vector2(0.0, -12.0), -near, 2)
 		for _i: int in 14:
@@ -319,6 +328,9 @@ func _check_boss() -> void:
 				king.is_armored() and before - king.health == king.exposed_damage_cap
 			)
 			rage_seen = rage_seen or (king.is_enraged() and king.tall_waves)
+		if cycles == 1:
+			await _check_embers(king)
+			await _check_throne_room(king)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: com metade da vida, ele se enfurece", rage_seen)
 	# 24 de vida e no máximo 6 por vez sem a armadura: 4 ciclos (balanceamento
@@ -335,6 +347,47 @@ func _check_king_in_view(king: IronKing) -> void:
 	_expect(
 		"chefe: a câmera mostra o rei inteiro",
 		king.art.painted_area().position.y >= CameraFollow.ceiling(king)
+	)
+
+
+## A armadura refeita sai em brasa, e nem o foguete a parte até ela esfriar. Ele responde
+## na hora com a pancada, e a onda corre até o canto mais longe da sala.
+func _check_embers(king: IronKing) -> void:
+	king.take_hit(1, Vector2.UP, Hit.Kind.HEAVY_BLAST)
+	_expect(
+		"chefe: em brasa, o foguete não parte a armadura", king.is_ember() and king.is_armored()
+	)
+	_expect("chefe: refeito, ele responde com a pancada", king._state == Boss.State.SLAM_WINDUP)
+	await _frames(GameMath.ticks(king.slam_windup_time) + 2)
+	var wave := _find(Shockwave) as Shockwave
+	var reaches := wave != null
+	for corner: Vector2 in [king.arena.position, king.arena.end]:
+		reaches = reaches and wave.global_position.distance_to(corner) <= wave.max_radius + 1.0
+	_expect("chefe: a onda alcança a sala inteira", reaches)
+	await _frames(GameMath.ticks(king.ember_time))
+	_expect("chefe: a armadura esfria", not king.is_ember())
+
+
+## Com uma coluna entre os dois, ele dá a volta nela. Fora da tela, ele anda e não ataca.
+func _check_throne_room(king: IronKing) -> void:
+	await _place(_center(Vector2i(48, 22)))
+	king.global_position = _center(Vector2i(48, 28))
+	king._enter(Boss.State.APPROACH)
+	for _i: int in GameMath.ticks(4.0):
+		king._state_tick = Clock.tick
+		await _frames(1)
+	_expect(
+		"chefe: ele dá a volta na coluna",
+		king.global_position.distance_to(_player.global_position) < 80.0
+	)
+	await _place(_center(Vector2i(54, 29)))
+	king.global_position = _center(Vector2i(54, 15))
+	king._enter(Boss.State.APPROACH)
+	var from := king.global_position.y
+	await _frames(GameMath.ticks(king.approach_time) + 20)
+	_expect(
+		"chefe: fora da tela, ele se aproxima antes de atacar",
+		king._state == Boss.State.APPROACH and king.global_position.y > from + 40.0
 	)
 
 

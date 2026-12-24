@@ -182,6 +182,7 @@ func _face_player() -> void:
 		_look = _retreat_way
 	elif _off_lane() != Vector2.ZERO:
 		_look = _off_lane().normalized()
+	_drawn_look = _look
 
 
 ## A mordida vai do corpo até a ponta do focinho.
@@ -234,4 +235,4 @@ func _update_visuals() -> void:
 		super()
 		return
 	var elapsed := Clock.tick - _state_tick
-	_show(&"stunned", _look, elapsed, _state_ticks() - elapsed, Hit.TIRED_FLASH)
+	_show(&"stunned", _drawn_look, elapsed, _state_ticks() - elapsed, Hit.TIRED_FLASH)
