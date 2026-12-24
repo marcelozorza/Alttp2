@@ -79,10 +79,12 @@ func is_tumbling() -> bool:
 
 
 ## Puxão da guia retrátil (items/leash.gd): tomba uma casa na direção dada,
-## com o mesmo tombo do empurrão, se a casa seguinte for do trilho. Diz se
-## tombou.
+## com o mesmo tombo do empurrão, se a casa seguinte for do trilho e o
+## Giorgino não estiver espremido nela. Diz se tombou.
 func pull(direction: Vector2) -> bool:
 	if locked or is_tumbling() or not rail.has(_cell() + Vector2i(direction)):
+		return false
+	if _would_crush(direction):
 		return false
 	_effort = 0
 	Sfx.play(&"block_drag")
@@ -138,6 +140,20 @@ func _push_direction() -> Vector2:
 	if not rail.has(_cell() + Vector2i(direction)):
 		return Vector2.ZERO
 	return direction
+
+
+## Diz se o tombo espremeria o Giorgino: ele está na casa seguinte, e atrás dele falta
+## lugar para o tanto que o bloco o empurraria. Dentro da parede, ele não sairia mais.
+func _would_crush(direction: Vector2) -> bool:
+	var player := Player.find(get_tree())
+	if not player:
+		return false
+	var landing := global_position + Vector2(0.0, -CENTER_HEIGHT) + direction * ChapterMap.TILE
+	var offset := player.global_position - landing
+	if absf(offset.x) >= TOUCH_DISTANCE.x or absf(offset.y) >= TOUCH_DISTANCE.y:
+		return false
+	var push := TOUCH_DISTANCE.dot(direction.abs()) - offset.dot(direction)
+	return player.test_move(player.global_transform, direction * push)
 
 
 ## Casa do trilho em que o bloco está.

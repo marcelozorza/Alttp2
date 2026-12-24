@@ -241,8 +241,7 @@ func _probe() -> bool:
 func _hook(target: Object) -> void:
 	_state = State.BACK
 	if target is HeavyBlock:
-		(target as HeavyBlock).pull(-direction)
-		Sfx.play(&"sword_hit")
+		Sfx.play(&"sword_hit" if (target as HeavyBlock).pull(-direction) else &"bump")
 	elif target is Pushable:
 		_crate = target as Pushable
 		_crate_ticks = CRATE_TICKS

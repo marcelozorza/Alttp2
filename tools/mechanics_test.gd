@@ -29,6 +29,7 @@ func _run() -> void:
 	await _check_arena()
 	await _check_ice()
 	await _check_wind()
+	await _check_cornered()
 	await _finish_checks("MECANISMOS")
 
 
@@ -258,3 +259,23 @@ func _check_wind() -> void:
 	var from := _player.global_position.y
 	await _frames(6)
 	_expect("vento: empurra o personagem", _player.global_position.y > from + 10.0)
+
+
+## Apertado pelo tatu contra a parede de baixo, e depois de empurrá-lo de volta, o
+## Giorgino ainda anda ao longo da parede. Antes ele ficava colado nela.
+func _check_cornered() -> void:
+	var spot := _center(Vector2i(6, 8)) + Vector2(0.0, 7.5)
+	await _place(spot)
+	_player.invulnerable = true
+	var beast := (load("res://enemies/armadillo.tscn") as PackedScene).instantiate() as Enemy
+	beast.position = spot - Vector2(0.0, 40.0)
+	_chapter.add_child(beast)
+	await _hold(&"move_down", 60)
+	await _hold(&"move_up", 20)
+	var from := _player.global_position
+	await _hold(&"move_left", 30)
+	var walked := from.x - _player.global_position.x
+	print("  encurralado: anda %.1f px em 30 ticks" % walked)
+	_expect("encurralado: ele anda ao longo da parede", walked > 60.0)
+	beast.queue_free()
+	_player.invulnerable = false

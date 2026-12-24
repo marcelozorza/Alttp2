@@ -23,6 +23,11 @@ const WARNING_LIT_TICKS := 4
 const WARNING_SHAKE := Vector2(1.4, 0.0)
 ## Quanto um ataque alcança além da base: 4 px de cada lado.
 const REACH_MARGIN := Vector2(8.0, 8.0)
+## Folga, em pixels, que quem encosta no Giorgino deixa para ele quando há algo sólido do
+## outro lado. Sem ela, o aperto enfiava o corpo dele um décimo de pixel na parede, e o
+## Godot não move quem começa o passo dentro de algo: ele ficava colado, apanhando, sem
+## andar para lado nenhum, até o inimigo sair.
+const ELBOW_ROOM := 0.25
 
 @export_group("Vida")
 ## Pontos de vida.
@@ -47,6 +52,23 @@ var _reach := RectangleShape2D.new()
 @onready var art: CreatureArt = $Art
 @onready var _home := global_position
 @onready var _base: CollisionShape2D = $Base
+
+
+func move_with_impacts() -> void:
+	super()
+	_leave_room()
+
+
+## Recua um triz de quem está encurralado entre ela e outra coisa.
+func _leave_room() -> void:
+	for i: int in get_slide_collision_count():
+		var touch := get_slide_collision(i)
+		var player := touch.get_collider() as Player
+		if player:
+			var back := touch.get_normal() * ELBOW_ROOM
+			if player.test_move(player.global_transform, -back):
+				move_and_collide(back)
+			return
 
 
 ## Recebe um golpe. O empurrão vem separado, pela física. Quem herda decide

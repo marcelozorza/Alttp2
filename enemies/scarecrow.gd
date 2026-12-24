@@ -36,6 +36,8 @@ const RELIGHT_TICKS := 12
 ## Dano do anel em quem entra nele, e o empurrão para fora.
 const RING_DAMAGE := 1
 const RING_PUSH_SPEED := 260.0
+## Distância, em pixels, em que uma parede atrás dele segura o empurrão do anel.
+const WALL_BEHIND := 2.0
 
 ## Dano que o espantalho aceita com o anel apagado antes de atear fogo de novo.
 @export_range(1, 40, 1) var cycle_damage := 4
@@ -134,7 +136,10 @@ func _burn_player() -> void:
 		return
 	var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
 	player.take_hit(RING_DAMAGE, away, Hit.Kind.FIRE)
-	player.add_impact_velocity(away * RING_PUSH_SPEED - player.velocity)
+	# Jogado contra a parede a cada quadro, ele ficaria preso no fogo, sem controle. Com ela
+	# nas costas, o anel só queima, e ele sai andando.
+	if not player.test_move(player.global_transform, away * WALL_BEHIND):
+		player.add_impact_velocity(away * RING_PUSH_SPEED - player.velocity)
 
 
 ## Altura do anel, de 0 a 1: baixa com o sopro e cresce ao acender.
