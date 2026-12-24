@@ -27,6 +27,7 @@ func _run() -> void:
 	_expect("a bancada abre", _player != null)
 	_check_logic()
 	await _check_fall_without_ears()
+	await _check_fire_over_hole()
 	_player.give_item(Item.Id.EARS)
 	await _check_no_sword()
 	await _check_rhythm()
@@ -220,6 +221,20 @@ func _check_high_ground() -> void:
 	var high := map.height_level(from) == 1 and map.height_level(cell) == 1
 	_expect("chão alto: atravessa e chega ao chão alto do outro lado", high and not fell)
 	_expect("chão alto: desce lá sem cair", not _falling() and not _flying())
+
+
+## A bola de fogo passa por cima do buraco, como o osso e a bomba da bazuca. Até 2026-12-24
+## ela se apagava na beira, e a lógica contava com ela do outro lado.
+func _check_fire_over_hole() -> void:
+	var fireball := Fireball.new()
+	fireball.shooter = _player
+	fireball.position = _center(Vector2i(6, 3))
+	_chapter.add_child(fireball)
+	var farthest := 0
+	while is_instance_valid(fireball) and not fireball.is_queued_for_deletion():
+		farthest = ChapterMap.cell_of(fireball.global_position).x
+		await get_tree().physics_frame
+	_expect("chama: passa por cima do buraco (até a casa %d)" % farthest, farthest > 11)
 
 
 func _check_enemy_and_bomb() -> void:

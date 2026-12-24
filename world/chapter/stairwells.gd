@@ -59,6 +59,11 @@ func landing_for(player: Player) -> Vector2:
 	return ChapterMap.center_of(_landings[cell]) + Vector2(aside, 0.0)
 
 
+## Verdadeiro com a tela toda escura, quando a troca de andar não se vê.
+func is_dark() -> bool:
+	return is_equal_approx(_veil.color.a, 1.0)
+
+
 ## Escurece, chama arrive com a tela escura e clareia. lead é quanto o Giorgino anda
 ## enquanto escurece.
 func pass_through(player: Player, arrive: Callable, lead := Vector2.ZERO) -> void:
