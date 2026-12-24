@@ -300,34 +300,33 @@ const MINE := [
 const KEEP := [
 	["chest", "B"],
 	["chest", "E"],
-	# Galeria dos olhos (1,4).
-	["throw", Vector2i(28, 44), UP],
-	["throw", Vector2i(26, 48), LEFT],
-	["expect", Vector2i(20, 40), ChapterMap.Block.EYE_DOOR],
+	# Galeria oeste: um olho do outro lado do buraco e outro no fundo do corredor.
+	["throw", Vector2i(14, 53), UP],
+	["throw", Vector2i(14, 56), LEFT],
+	["expect", Vector2i(0, 38), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
-	# Galeria do fogo (3,4): dois cata-ventos, um atrás da parede de fogo.
-	["blow", Vector2i(64, 44), UP, 80],
-	["blow", Vector2i(73, 42), RIGHT, 50],
+	# Galeria leste: dois cata-ventos, um atrás da parede de fogo.
+	["blow", Vector2i(89, 52), UP, 80],
+	["blow", Vector2i(96, 54), DOWN, 50],
 	["cleared", "5"],
-	["blow", Vector2i(73, 42), RIGHT, 80],
-	["expect", Vector2i(60, 40), ChapterMap.Block.PINWHEEL_DOOR],
-	# Torre leste (4,3): a guia puxa o bloco, e ele vai ao interruptor.
-	["leash", Vector2i(92, 34), RIGHT],
-	["push", Vector2i(98, 34), LEFT, 700],
+	["blow", Vector2i(96, 56), DOWN, 80],
+	["expect", Vector2i(84, 38), ChapterMap.Block.PINWHEEL_DOOR],
+	# Torre leste: a guia puxa o bloco, e ele vai ao interruptor.
+	["leash", Vector2i(100, 26), UP],
+	["push", Vector2i(100, 20), DOWN, 700],
+	["cleared", "g"],
 	["chest", "C"],
 	["chest", "F"],
-	["chest", "D"],
+	# Pela muralha de ferro: os quatro voos da ponte quebrada.
 	["chest", "H"],
+	["chest", "D"],
+	# Pelo gelo eterno: a chave K, e a placa e o voo de dez casas até a grade verde.
 	["chest", "K"],
-	# Passarela (3,2): a placa do alto da coluna oeste abre a grade verde da
-	# saída leste, e o voo planado de dez casas chega a ela a tempo. A placa
-	# do corredor abre a volta.
-	["go", Vector2i(61, 21)],
+	["go", Vector2i(66, 18)],
 	["chest", "G"],
-	["go", Vector2i(77, 25)],
-	# Antessala (2,2): do píer, o lança-chamas acende as três tochas juntas.
-	["jet", Vector2i(43, 24), UP, 40],
-	["expect", Vector2i(40, 20), ChapterMap.Block.TORCH_DOOR],
+	# De volta à coleira: do píer, o lança-chamas acende as três tochas juntas.
+	["jet", Vector2i(45, 36), LEFT, 40],
+	["expect", Vector2i(24, 32), ChapterMap.Block.TORCH_DOOR],
 	["boss"],
 ]
 

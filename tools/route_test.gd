@@ -990,6 +990,15 @@ func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
 
 
 func _glide(cell: Vector2i, dir: Vector2i) -> bool:
+	# No meio da casa: rente à parede, a quina seguinte prende o voo.
+	for _i: int in 12:
+		var aside := (
+			(_center(_here()) - _player.global_position) * Vector2(absi(dir.y), absi(dir.x))
+		)
+		if aside.length() <= DEADZONE:
+			break
+		_steer_both(aside)
+		await _frames(1)
 	await _stop()
 	_player.facing = Vector2(dir)
 	await _use([Item.Id.EARS, Item.Id.FAN], 2)
