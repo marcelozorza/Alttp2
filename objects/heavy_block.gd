@@ -158,8 +158,7 @@ func _would_crush(direction: Vector2) -> bool:
 
 ## Casa do trilho em que o bloco está.
 func _cell() -> Vector2i:
-	var center := global_position + Vector2(0.0, -CENTER_HEIGHT)
-	return Vector2i((center / ChapterMap.TILE).floor())
+	return ChapterMap.cell_of(global_position + Vector2(0.0, -CENTER_HEIGHT))
 
 
 func _start_tumble(direction: Vector2) -> void:

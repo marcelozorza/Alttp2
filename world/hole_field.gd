@@ -52,8 +52,7 @@ var _last_firm := Vector2.INF
 ## nada se o mapa não tem buraco. drops é o DROPS dos dados.
 static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
 	var field := HoleField.new()
-	for cell: Vector2i in map.find_all(MapLegend.DROP):
-		field.landings[cell] = cell + drops.get(rooms.of_cell(cell).position, Vector2i.ZERO)
+	field.landings = rooms.drop_landings(map, drops)
 	for cell: Vector2i in map.find_all(MapLegend.ABYSS):
 		field.abyss_cells[cell] = true
 	field.cells = field.abyss_cells.duplicate()

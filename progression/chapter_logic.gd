@@ -611,25 +611,19 @@ func _leash_pulls() -> Dictionary:
 ## Escadas entre andares, pela casa ao pé de cada ponta: levam à casa ao pé da outra.
 func _stairs() -> Dictionary:
 	var stairs := {}
-	for character: String in MapLegend.STAIRWELLS:
-		var ends := map.slot_groups(character)
-		if ends.size() != 2:
-			continue
-		for end: int in 2:
-			var here := ends[end]
-			for cell: Vector2i in ChapterMap.cells_in(here):
-				var there := ends[1 - end].position + (cell - here.position) + Vector2i.DOWN
-				stairs[cell + Vector2i.DOWN] = [[there, 0, []]]
+	var landings := Stairwells.landings_in(map)
+	for cell: Vector2i in landings:
+		stairs[cell + Vector2i.DOWN] = [[landings[cell], 0, []]]
 	return stairs
 
 
 ## Quedas para o andar de baixo, por casa de buraco que leva a ele.
 func _falls() -> Dictionary:
 	var falls := {}
-	for cell: Vector2i in map.find_all(MapLegend.DROP):
-		var landing: Vector2i = cell + _drops.get(_rooms.of_cell(cell).position, Vector2i.ZERO)
-		if _node_of.has(landing):
-			falls[cell] = [[landing, 0, []]]
+	var landings := _rooms.drop_landings(map, _drops)
+	for cell: Vector2i in landings:
+		if _node_of.has(landings[cell]):
+			falls[cell] = [[landings[cell], 0, []]]
 	return falls
 
 
@@ -817,7 +811,7 @@ func _block_reaches(block: Vector2i, switch: Vector2i) -> String:
 	var step := delta.sign()
 	var cell := block + step
 	while cell != switch:
-		if not ".:^".contains(map.tile(cell)):
+		if not map.is_plain(cell):
 			return ""
 		cell += step
-	return "push" if ".:^".contains(map.tile(block - step)) else "pull"
+	return "push" if map.is_plain(block - step) else "pull"

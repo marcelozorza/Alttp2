@@ -9,6 +9,7 @@ extends Node2D
 ## Esta cena monta o mapa e liga as partes. O resto fica em arquivos ao lado:
 ## - chapter_rooms.gd: as salas, a sala atual, as visitadas, as limpas e os
 ##   atores de cada uma.
+## - stairwells.gd: a escada entre andares e a tela que escurece na troca.
 ## - gate_mechanism.gd: o bloco pesado, o interruptor, a grade e os trilhos.
 ## - dungeon_state.gd: o estado da dungeon guardado ao sair, no modo
 ##   randomizado.
@@ -527,7 +528,7 @@ func _add_chest(location: String, cell: Vector2i) -> void:
 
 ## No modo randomizado, o baú aberto fica gravado na hora.
 func _on_chest_opened(chest: Chest) -> void:
-	if _keeps_progress() and Progress.seed != 0:
+	if _keeps_dungeon():
 		Progress.record_chest(data.number, chest, _player)
 
 
@@ -549,9 +550,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		(obstacle as LockedDoor).plant(_objects)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
-		for y: int in area.size.y:
-			for x: int in area.size.x:
-				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
+		for cell: Vector2i in ChapterMap.cells_in(area):
+			_obstacle_by_cell[cell] = obstacle
 	if obstacle is MechDoor:
 		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
 	elif obstacle is SwitchDoor:

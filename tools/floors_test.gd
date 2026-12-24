@@ -114,13 +114,9 @@ func _check_second_fall() -> void:
 func _check_bone() -> void:
 	await _go(Vector2i(8, 2), Vector2.RIGHT)
 	Boomerang.throw_from(_player)
-	_expect("osso: no ar", _flying())
+	_expect("osso: no ar", _bone() != null)
 	Input.action_press(&"move_up")
 	await _frames(PASSAGE)
 	_release_all()
 	_expect("osso: mudou de andar", _chapter.rooms.current == DOWNSTAIRS)
-	_expect("osso: chega na mão", not _flying())
-
-
-func _flying() -> bool:
-	return get_tree().get_first_node_in_group("boomerangs") != null
+	_expect("osso: chega na mão", _bone() == null)

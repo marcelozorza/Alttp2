@@ -304,12 +304,14 @@ func _find(script: Script) -> Node:
 	return null if found.is_empty() else found[0]
 
 
-## Objetos de uma classe dentro de uma tela.
+## Objetos de uma classe dentro de uma tela da grade.
 func _in_screen(screen: Vector2i, script: Script) -> Array:
-	return _in_chapter(script).filter(
-		func(node: Node2D) -> bool:
-			return ChapterMap.cell_of(node.global_position) / ChapterRooms.ROOM_TILES == screen
-	)
+	return _in_room(_room_at(screen), script)
+
+
+## O osso bumerangue no ar, ou null.
+func _bone() -> Boomerang:
+	return get_tree().get_first_node_in_group("boomerangs") as Boomerang
 
 
 ## A sala de uma casa.

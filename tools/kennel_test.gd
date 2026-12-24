@@ -45,10 +45,6 @@ func _run() -> void:
 	await _finish_checks("CANIL")
 
 
-func _bone() -> Boomerang:
-	return get_tree().get_first_node_in_group("boomerangs") as Boomerang
-
-
 ## Joga o osso pelo botão e espera ele voltar à mão.
 func _throw() -> void:
 	await _hold(BONE_BUTTON, 2)
