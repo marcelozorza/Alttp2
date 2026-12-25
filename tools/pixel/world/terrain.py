@@ -202,27 +202,55 @@ def _water(t, water):
     base = np.select([away < 5, away < 14, away < 34], [4, 3, 3], 2)
     t.fill(water, "water", base.astype(np.int16))
     t.alpha[water] = 1 + depth[water] * 4
-    wobble = ragged(61, 0, 3, 3)
-    bank = np.zeros(SHAPE, np.int16)
-    for step in range(1, 19):
-        reach = water & ~move(water, step) & (bank == 0)
-        bank[reach & (step <= 13 + wobble)[None, :]] = step
-    face = bank > 0
-    stone = noise(SHAPE, (156, 160), 67)
-    tone = np.select([bank <= 2, bank <= 6, bank <= 10], [5, 4, 3], 2) - (stone < 0.36)
-    t.fill(face, "mine_wall", tone.astype(np.int16))
-    t.alpha[face] = 255
-    wet = water & ~face
+    face, wet = _bank(t, water)
     # Sombra do barranco e da relva sobre a água.
     under = wet & (move(face, 5) | move(face, 3) | move(face, 1))
     t.alpha[under] += 2
     t.shade(under, 1)
+    # A água lambe o pé do barranco, com espuma num trecho e no outro não.
+    lap = fbm(SHAPE, (52, 80), 71, 2)
+    t.alpha[wet & (move(face, 1) | move(face, 2) | move(face, 3)) & (lap > 0.47)] = 5
+    t.alpha[wet & move(face, 1) & (lap > 0.52)] = 1
     shore = ~water & (ndimage.distance_transform_edt(~water) < 4) & ~move(water, -4)
     t.shade(~water & move(water, -2) & ~shore, 1)
     beach = ~water & (ndimage.distance_transform_edt(~water) < 5) & (move(water, 5) | move(water, 3, 3) | move(water, 3, -3))
     t.fill(beach, "dirt", 3)
     t.fill(beach & (move(water, 1) | move(water, 1, 1) | move(water, 1, -1)), "dirt", 1)
     return wet
+
+
+def _bank(t, water):
+    """O barranco da margem de cima: a mesma rocha do paredão, com o pé que sobe e desce e a
+    relva que cai da beira. Devolve onde ele está e a água que sobra."""
+    roll = noise((8, SHAPE[1]), (1, 44), 163)[0]
+    tall = (8 + roll * 9 + ragged(61, 0, 3, 3)).astype(int)
+    fringe = ragged(167, 1, 7)
+    green = t.ramp == NAMES.index("grass")
+    bank, turf = np.zeros(SHAPE, np.int16), np.zeros(SHAPE, bool)
+    for step in range(1, 21):
+        reach = water & ~move(water, step) & (bank == 0) & (step <= tall)
+        bank[reach] = step
+        turf |= reach & (step <= fringe) & move(green, step)
+    face = bank > 0
+    y, x = np.nonzero(face)
+    level = np.select([bank <= 2, bank <= 6, bank <= 10], [0.78, 0.64, 0.52], 0.38)[y, x] + _blocks(y, x)
+    t.fill(face, "mine_wall", 0)
+    t.tone[y, x] = np.clip(level * 7, 0, 6).astype(np.int16)
+    t.shade(face & ~turf & (move(turf, 1) | move(turf, 2)), 1)
+    t.fill(turf, "grass", np.where(bank <= 1, 5, 4).astype(np.int16))
+    t.shade(turf & (bank >= fringe - 1) & (bank > 1), 2)
+    t.alpha[face] = 255
+    return face, water & ~face
+
+
+def _blocks(y, x):
+    """Os blocos da rocha do barranco: quanto cada ponto clareia ou escurece, com a fresta
+    entre um e outro."""
+    labels, seam = voronoi((192, 384), 170, 113, 0.62)
+    tilt = Rng(127).uniform(-1, 1, (labels.max() + 1, 2))
+    piece, crack = labels[y % 192, x % 384], seam[y % 192, x % 384]
+    level = 0.12 * tilt[piece, 0] + np.where(crack > 5, 0.0, 0.07) * np.sign(tilt[piece, 1])
+    return np.where(crack < 1.6, level - 0.20, level)
 
 
 def _cliff(t):
@@ -235,17 +263,9 @@ def _cliff(t):
     step = (head + 42 + noise((8, SHAPE[1]), (1, 19), 109)[0] * 16).astype(int)
     y = np.arange(SHAPE[0])[:, None]
     face = (y >= head) & (y < foot)
-    labels, seam = voronoi((192, 384), 170, 113, 0.62)
-    rng = Rng(127)
-    tilt = rng.uniform(-1, 1, (labels.max() + 1, 2))
     jy, jx = np.nonzero(face)
-    ly, lx = jy % 192, jx % 384
-    piece = labels[ly, lx]
-    crack = seam[ly, lx]
     drop = (jy - head[jx]) / np.maximum(1, foot[jx] - head[jx])
-    level = 0.62 + 0.12 * tilt[piece, 0] - 0.24 * drop
-    level += np.where(crack > 5, 0.0, 0.07) * np.sign(tilt[piece, 1])
-    level = np.where(crack < 1.6, level - 0.20, level)
+    level = 0.62 - 0.24 * drop + _blocks(jy, jx)
     ledge = jy - step[jx]
     level = np.where((ledge >= 0) & (ledge < 4), 0.80, level)
     level = np.where((ledge >= 4) & (ledge < 11), level - 0.16, level)

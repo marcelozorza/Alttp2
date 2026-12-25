@@ -267,7 +267,7 @@ def campfire():
 
 # Quanto o trigo passa da casa do lado em que há mais trigo, para a emenda não aparecer, e
 # até onde a beira do campo entra na casa, em pixels.
-JOIN, BITE = 4, 14
+JOIN, BITE = 7, 14
 # A distância entre dois pés de trigo, de lado e para o fundo.
 SOWN = (4.2, 6.0)
 
@@ -285,7 +285,7 @@ def wheat(sides, seed):
         x, y = -10 + (i + 0.5 * (j % 2)) * SOWN[0] * 1.05 + rng.uniform(-1.4, 1.4), -8 + j * SOWN[1] + rng.uniform(-1.8, 1.8)
         away = {"n": y, "s": 45 - y, "w": x, "e": 48 - x}
         room = [
-            away[side] - edges[side][int(x if side in "ns" else y) + 14] if side in sides else away[side] + JOIN
+            away[side] - edges[side][int(x if side in "ns" else y) + 14] if side in sides else BITE + 24
             for side in "nswe"
         ]
         inside = min(room)
@@ -322,20 +322,25 @@ def _smooth_line(rng, long, step=9):
 
 
 def _ear(image, x, foot, tall, rng):
-    """Um pé de trigo: a haste, que se curva com o peso, e a espiga, com a luz da esquerda."""
+    """Um pé de trigo: a haste, que se curva com o peso, e a espiga, com os grãos trançados em
+    dois lados, a luz da esquerda e a barba na ponta."""
     stalk, gold = palette.ramp("leaf_dry"), palette.ramp("gold")
     lean, bright = rng.randint(-2, 4), rng.randint(0, 3) == 0
-    long = min(10, max(5, tall // 2))
+    long = min(11, max(5, tall // 2))
     for i in range(tall):
         at = x + round(lean * (i / tall) ** 2)
-        _dot(image, foot - i, at, stalk[1 if i < tall * 0.6 else 2])
-        _dot(image, foot - i, at + 1, stalk[0 if i < tall * 0.6 else 1])
-    for i in range(long + 1):
-        y, at = foot - tall - i + 2, x + lean
-        tip = i == long
-        for side, tone in ((1, 1), (0, 2 if i % 3 == 2 else 3), (-1, 3 if i % 3 == 2 else 4)):
-            if not (tip and side):
-                _dot(image, y, at + side, gold[min(5, tone + (bright and side < 1)) if not tip else 4])
+        _dot(image, foot - i, at, stalk[1 if i < tall * 0.5 else 2])
+        _dot(image, foot - i, at + 1, stalk[0 if i < tall * 0.5 else 1])
+    nod = rng.choice((0, 1, 2)) if lean > 0 else -rng.choice((0, 0, 1))
+    for i in range(long + 3):
+        y, at = foot - tall - i + 2, x + lean + round(nod * (i / long) ** 2)
+        if i >= long:
+            _dot(image, y, at, gold[4 if i == long else 3])
+            continue
+        for side, tones in ((1, (None, 1, 2)), (0, (2, 3, 3)), (-1, (4, 4, None))):
+            tone = tones[i % 3]
+            if tone is not None:
+                _dot(image, y, at + side, gold[min(5, tone + (bright and side < 1))])
 
 
 def _dot(image, y, x, color):
@@ -364,12 +369,16 @@ TREES = {
     "oak_d": lambda: oak(21, radius=50, count=10, lift=-0.05),
     "gold_a": lambda: oak(9, "leaf_dry", lift=-0.10),
     "gold_b": lambda: oak(17, "orange", radius=45, count=8, lift=-0.04),
+    "gold_c": lambda: oak(29, "leaf_dry", radius=44, count=8, lift=-0.06),
     "fir_a": lambda: fir(4),
     "fir_b": lambda: fir(8, height=118, width=76),
+    "fir_c": lambda: fir(15, height=102, width=72),
     "snow_a": lambda: fir(4, 1.0),
     "snow_b": lambda: fir(8, 1.2, 118, 76),
+    "snow_c": lambda: fir(15, 1.1, 102, 72),
     "dead_a": lambda: dead(3),
     "dead_b": lambda: dead(11),
+    "dead_c": lambda: dead(19),
 }
 PROPS = {
     "bush_a": lambda: bush(1),

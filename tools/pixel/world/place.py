@@ -5,6 +5,7 @@ no chão. Só vira nó o objeto que pode ficar na frente do personagem.
 """
 
 import functools
+import math
 import pathlib
 
 import numpy as np
@@ -72,6 +73,17 @@ def _kind(x, y, rng):
     return ("oak_a", "oak_b", "oak_c", "oak_d")[rng.randint(4)]
 
 
+def _unlike(name, x, y, found):
+    """A árvore sorteada ou, se já há uma igual por perto, a da mesma família que está mais
+    longe dali, para duas iguais não ficarem lado a lado."""
+    near = [(other, math.hypot(x - u, 1.6 * (y - v))) for other, u, v in found if abs(x - u) < 160 and y - v < 90]
+    away = {kind: 160.0 for kind in scenery.TREES if kind.split("_")[0] == name.split("_")[0]}
+    for other, far in near:
+        if other in away:
+            away[other] = min(away[other], far)
+    return name if away[name] > 120 else max(away, key=away.get)
+
+
 def _forest():
     """Mata fechada nas casas "#", em fileiras desencontradas."""
     rng = Rng(77)
@@ -84,18 +96,18 @@ def _forest():
             cx, cy = int(np.clip(fx // T, 0, L.WIDTH - 1)), int((fy - 8) // T)
             if cy >= L.HEIGHT:
                 if fy > L.HEIGHT * T + 48:
-                    found.append((_kind(fx / T, fy / T, rng), fx, fy))
+                    found.append((_unlike(_kind(fx / T, fy / T, rng), fx, fy, found), fx, fy))
                 continue
             # Na linha de baixo a mata não pode esconder o caminho.
             if not wild[cy, cx] or (cy >= L.HEIGHT - 3 and 2 < cx < L.WIDTH - 3):
                 continue
             if cy == L.HEIGHT - 1:
                 continue
-            found.append((_kind(fx / T, fy / T, rng), fx, fy))
+            found.append((_unlike(_kind(fx / T, fy / T, rng), fx, fy, found), fx, fy))
     # Moitas fecham as casas de mata da penúltima linha.
     for x in range(2, L.WIDTH - 2):
         if wild[L.HEIGHT - 2, x]:
-            found.append((("bush_a", "bush_b")[x % 2], _grid((x + 0.5) * T), (L.HEIGHT - 1) * T - 9))
+            found.append((("bush_a", "bush_b", "bush_flower")[x % 3], _grid((x + 0.5) * T), (L.HEIGHT - 1) * T - 9))
     return found
 
 

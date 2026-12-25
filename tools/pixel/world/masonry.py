@@ -330,7 +330,6 @@ def _stair_guards():
     rng = Rng(229)
     long = BOTTOM - TOP
     count = 5
-    m.materials = []
     for side in (-1, 1):
         x = side * (WIDE / 2 + GUARD - INSIDE)
         for k in range(count):
