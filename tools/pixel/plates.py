@@ -130,10 +130,10 @@ def message(t, sunk=0):
     ring = np.abs(np.hypot(x, y / 0.90) - 15.8) < 1.4
     # Em dois lugares o ouro já caiu do filete.
     bare = ring & ((np.abs(turn - 0.36) < 0.022) | (np.abs(turn - 0.905) < 0.014))
-    _engrave(image, ring, x, y, lit)
+    _engrave(image, ring, lit)
     image[bare, :3] = palette.ramp("slate")[1]
     stem = (np.abs(x) < 3.5 - (y + 9.5) * 0.10) & (y > -10.5) & (y < 2.2)
-    _engrave(image, stem | (np.hypot(x, y - 6.4) < 2.7), x, y, lit, 1)
+    _engrave(image, stem | (np.hypot(x, y - 6.4) < 2.7), lit, 1)
     if not lit:
         # O brilho dá uma volta no filete, com um rastro.
         behind = (t - turn) % 1.0
@@ -143,7 +143,7 @@ def message(t, sunk=0):
     return image
 
 
-def _engrave(image, mask, x, y, lit, shine=0):
+def _engrave(image, mask, lit, shine=0):
     """Um entalhe cheio de ouro: a beira de cima na sombra, e a de baixo, na luz. lit, de 0 a
     1, acende o ouro, e shine clareia o ouro apagado."""
     gold, stone = palette.ramp("gold"), palette.ramp("slate")
