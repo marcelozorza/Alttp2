@@ -125,13 +125,15 @@ func to_draw() -> ChapterMap:
 	return ChapterMap.new(rows, _blocks)
 
 
-## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
+## Verdadeiro na parede que não encosta em outra nem em nada do jogo. Ao lado de uma porta
+## ela é o batente, e a coluna, mais alta que a casa dela, taparia o que está logo atrás.
 func _stands_free(wall: Rect2i) -> bool:
 	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
 	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
 	return sides.all(
 		func(cell: Vector2i) -> bool:
-			return wall.has_point(cell) or (is_inside(cell) and not is_slot(tile(cell)))
+			var is_free := is_clear(cell) or is_pit(cell) or tile(cell) == MapLegend.ICE
+			return is_free or wall.has_point(cell)
 	)
 
 

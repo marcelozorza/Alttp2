@@ -525,12 +525,20 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for cell: Vector2i in ChapterMap.cells_in(wall):
 		if not _map.is_face(cell):
 			return false
-	if not ground.is_open(Rect2i(wall.position + Vector2i.DOWN, wall.size)):
+	var feet := Rect2i(wall.position + Vector2i.DOWN, wall.size)
+	# Ao lado do que gira com o vento, a peça se passaria por parte dele.
+	if not ground.is_open(feet) or ChapterMap.cells_in(feet.grow(1)).any(_has_wind):
 		return false
 	for cell: Vector2i in pillars:
 		if place.intersects(place_of_pillar(cell, look.pillar)):
 			return false
 	return not (_meets_arch(place) or _hung.any(place.intersects))
+
+
+## Verdadeiro na casa de um ventilador ou de um cata-vento.
+func _has_wind(cell: Vector2i) -> bool:
+	var entry: Array = MapLegend.MECHANISMS.get(_map.tile(cell), [&""])
+	return entry[0] == &"fan" or entry[0] == &"pinwheel"
 
 
 func _place_of(piece: Texture2D, x: float, y: int, foot: float) -> Rect2:
