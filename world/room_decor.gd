@@ -7,7 +7,7 @@ extends RefCounted
 ## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
 ## seguem da ponta para o meio, e a primeira muda de parede para parede. As
 ## passagens ficam entre duas colunas, e as portas entre duas tochas. Uma peça grande
-## fica sozinha no meio da parede do norte, e as outras aos pares, na frente das
+## fica sozinha no meio da parede do norte, e as outras aos pares, no lugar das
 ## colunas. O que fica rente ao chão é do RoomFloor. Tudo sai da forma da sala e de um
 ## sorteio por posição (CellLot), então a mesma dungeon fica igual em toda partida.
 
@@ -117,6 +117,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 		_light_sides(shape)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
+	piers = piers.filter(func(corner: Vector2) -> bool: return not _is_replaced(corner))
 	ground.scatter(torches)
 	habitat = Habitat.new(map, self, hosts)
 
@@ -347,6 +348,16 @@ func _add_pier(x: float, y: int) -> void:
 static func _place_of_pier(corner: Vector2) -> Rect2:
 	var place := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
 	return place.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0)
+
+
+## Verdadeiro na coluna atrás de uma peça grande, que toma o lugar dela: dali só sairiam as
+## sobras.
+func _is_replaced(corner: Vector2) -> bool:
+	var middle := _place_of_pier(corner).get_center()
+	return furniture.any(
+		func(piece: Array) -> bool:
+			return Rect2(piece[1], (piece[0] as Texture2D).get_size()).has_point(middle)
+	)
 
 
 ## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte.
