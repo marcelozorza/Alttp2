@@ -19,7 +19,7 @@ extends RefCounted
 const PAPER: ArtTexture = preload("res://art/minimap_paper.res")
 ## A tinta do contorno e os dois lados de uma dobra do papel.
 const INK := Color("4a2c2a")
-const FOLD: Array[Color] = [Color("c29c6c"), Color("e2c89d")]
+const FOLD: Array[Color] = [Color("a67b50"), Color("d4b485")]
 ## Os tons do piso da sala, da sombra à luz, no tema dela, e os da sala atual acesa.
 const TONES: Array[int] = [2, 3, 5]
 const CURRENT: Array[Color] = [Color("b97322"), Color("fbd45e"), Color("fff4b8")]
@@ -34,6 +34,8 @@ const DOOR_DEPTH := 3
 const GAP := Vector2i(4, 3)
 const CORRIDOR := 6
 const MARGIN := 9
+## Entre duas passagens, o pilar mais fino que ainda se vê como pilar.
+const PILLAR := 4
 ## Pixels do mundo por casa no HUD, e o maior tamanho do mapa, que encolhe para caber.
 const HUD_SCALE := 1.0
 const HUD_SIZE := Vector2(100.0, 60.0)
@@ -77,10 +79,15 @@ func _init(chapter: Chapter) -> void:
 	var rooms: Array = chapter.rooms.visited.keys()
 	for room: Rect2i in rooms:
 		_fill_room(_block(room), _tones_of(room), INK, image.fill_rect)
-	# As portas por último, para o corredor da sala vizinha não as cobrir.
-	for doors: bool in [false, true]:
-		for room: Rect2i in rooms:
-			_paint_ways_out(image, room, doors)
+	# A tinta de todos os corredores antes do chão, para um não riscar o do lado, e as
+	# portas por último, para o corredor da sala vizinha não as cobrir.
+	var floors := {}
+	var doors := {}
+	for room: Rect2i in rooms:
+		_ink_ways_out(image, room, floors, doors)
+	for ways: Dictionary in [floors, doors]:
+		for way: Rect2i in ways:
+			image.fill_rect(way, ways[way])
 	texture = _to_texture(image)
 
 
@@ -125,24 +132,30 @@ func _fill_room(block: Rect2i, tones: Array[Color], ink: Color, fill: Callable) 
 	fill.call(Rect2i(inner.position.x, inner.end.y - 1, inner.size.x, 1), tones[0])
 
 
-## Os corredores que saem de uma sala, para quem não passou por eles saber que existem: só
-## os que têm uma porta fechada, ou só os outros.
-func _paint_ways_out(image: Image, room: Rect2i, doors: bool) -> void:
+## A tinta dos corredores que saem de uma sala, para quem não passou por eles saber que
+## existem. O lugar e a cor do chão de cada um vão para floors, ou para doors se uma porta
+## o fecha.
+func _ink_ways_out(image: Image, room: Rect2i, floors: Dictionary, doors: Dictionary) -> void:
 	var block := _block(room)
 	var floor_tone := _tones_of(room)[1]
 	for side: Vector2i in ChapterMap.STEPS:
+		# O chão entra pelo contorno das duas salas.
+		var reach := side.abs() * 2 - Vector2i.ONE
+		var last := Rect2i()
 		for opening: Opening in _openings(_chapter.map, room, side):
+			var next := _block(_chapter.rooms.of_cell(opening.beyond))
+			var place := _corridor(block, next, side, opening.at * _side)
+			image.fill_rect(place, INK)
+			var way := place.grow_individual(reach.x, reach.y, reach.x, reach.y)
 			var tone := _door_tone(opening.door)
-			if (tone.a > 0.0) == doors:
-				var next := _block(_chapter.rooms.of_cell(opening.beyond))
-				var place := _corridor(block, next, side, opening.at * _side)
-				image.fill_rect(place, INK)
-				# O chão dele entra pelo contorno das duas salas.
-				var along := side.abs()
-				var way := place.grow_individual(
-					2 * along.x - 1, 2 * along.y - 1, 2 * along.x - 1, 2 * along.y - 1
-				)
-				image.fill_rect(way, tone if doors else floor_tone)
+			if tone.a > 0.0:
+				doors[way] = tone
+				continue
+			# Duas passagens com um pilar fino no meio viram uma, ou ele seria só um risco.
+			if way.grow(PILLAR).intersects(last):
+				way = way.merge(last)
+			floors[way] = floor_tone
+			last = way
 
 
 ## A cor da porta de uma casa, ou transparente se ela já se abriu ou não há nenhuma.

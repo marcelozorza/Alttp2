@@ -1,6 +1,7 @@
 """O que fica por cima do jogo o tempo todo, na madeira da caixa de itens: a barra do
-alto, os rebaixos da vida e do relógio, a aba das chaves, o pergaminho do minimapa e as
-tachas das cargas."""
+alto, os rebaixos da vida e do relógio, a aba das chaves, o pergaminho do minimapa, as
+tachas das cargas e a aba do lembrete do Select. Também a medalha do voo, que marca o
+tempo de bater as orelhas."""
 
 import numpy as np
 from scipy import ndimage
@@ -156,11 +157,12 @@ def paper(seed=5):
     deep = inner - fbm(shape, (12, 18), seed, 2) * 5.0 + 0.6
     for along, across, at in ((x, y, 31), (y, x, 22), (x, height - 1 - y, 127), (y, width - 1 - x, 71), (x, height - 1 - y, 24), (x, y, 140)):
         deep = np.minimum(deep, np.abs(along - at) * 1.1 + across - 4.2)
-    value = 0.66 + (fbm(shape, (4, 6), seed + 1, 3) - 0.5) * 0.30
+    # Mais escuro que o da tela de mapa, para não ser a coisa mais clara da sala.
+    value = 0.55 + (fbm(shape, (4, 6), seed + 1, 3) - 0.5) * 0.30
     # A borda é mais escura, queimada de tempo.
     value -= 0.26 * np.clip(1 - deep / 9, 0, 1) ** 1.6
     value[inner == 6] -= 0.13
-    index = quantize(np.clip(value, 0.30, 0.80), "paper", 2)
+    index = quantize(np.clip(value, 0.16, 0.80), "paper", 1)
     image = fx.blank(width, height)
     inside = deep > 0
     image[inside, :3] = np.array(palette.ramp("paper"), np.uint8)[index][inside]

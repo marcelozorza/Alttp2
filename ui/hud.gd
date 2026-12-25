@@ -9,7 +9,7 @@ extends Control
 ## A espada fica sempre no seu botão, com a lâmina magenta enquanto está
 ## travada. O botão de uma ferramenta que o personagem ainda não tem aparece
 ## apagado, e uma melhoria ganha o selo x2. Ao lado do botão de uma ferramenta
-## com cargas, do lado de fora do losango, uma coluna de pontos mostra as
+## com cargas, do lado de fora do losango, uma coluna de tachas mostra as
 ## cargas, que se apagam de cima para baixo, e o botão escurece quando elas
 ## acabam. As cargas que voltam acendem em branco, e o botão apertado afunda.
 ##
