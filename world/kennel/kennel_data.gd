@@ -16,8 +16,8 @@ class_name KennelData
 ##   a parede rachada soltam uma jaula de cada vez.
 ## - Rua do meio: a jaula é a passagem. O mesmo cristal tem uma janela para a rua, que a
 ##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o osso passa da tocha.
-## - Rua de cima: sempre uma matilha solta e outra presa. O golpe escolhe, e quem desce o
-##   degrau de uma baia deixa a matilha para trás.
+## - Rua de cima: uma matilha solta e outra presa. O golpe escolhe, e quem desce o degrau
+##   de uma baia ganha tempo, porque a matilha vem pela escadaria.
 ## - Depósito: dois corredores entre as prateleiras, um entupido de caixas e outro com a
 ##   planta de espinhos. O coração C.
 ## - Canis: a casa do gelo, com o cristal na parede que a separa da casa de grades, a casa

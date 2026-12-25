@@ -26,6 +26,8 @@ const FLIGHT_LIMIT := 240
 const STREET_SOUTH := Vector2i(28, 42)
 const STREET_MIDDLE := Vector2i(28, 26)
 const STREET_NORTH := Vector2i(28, 10)
+## Ticks para a matilha dar a volta pela escadaria.
+const WAY_DOWN := 600
 const BONE_HOUSE := Vector2i(48, 30)
 const WELL := Vector2i(4, 20)
 const TORCHES := Vector2i(0, 6)
@@ -80,13 +82,16 @@ func _fences(corner: Vector2i, blue_open: bool) -> bool:
 	)
 
 
-## Quantos inimigos vivos da sala estão num retângulo dela, em casas.
+## Os inimigos vivos da sala que estão num retângulo dela, em casas.
+func _pack(corner: Vector2i, pen: Rect2i) -> Array:
+	return _in_room(_room_of(corner), Enemy).filter(
+		func(enemy: Enemy) -> bool:
+			return pen.has_point(ChapterMap.cell_of(enemy.global_position) - corner)
+	)
+
+
 func _caged(corner: Vector2i, pen: Rect2i) -> int:
-	var count := 0
-	for enemy: Enemy in _in_room(_room_of(corner), Enemy):
-		if pen.has_point(ChapterMap.cell_of(enemy.global_position) - corner):
-			count += 1
-	return count
+	return _pack(corner, pen).size()
 
 
 ## Rua de baixo: com a azul aberta, as baias de cerca laranja prendem a matilha, e o golpe
@@ -121,17 +126,13 @@ func _check_cages() -> void:
 	await _check_terrace()
 
 
-## Rua de cima: com a laranja aberta, a matilha do leste para no degrau da baia dela, atrás
-## do Giorgino que está embaixo, e o golpe a tranca ali e solta a do oeste.
+## Rua de cima: o golpe no cristal tranca a matilha do leste e solta a do oeste. Solta, a
+## do leste não pula o degrau da baia dela: vem pela escadaria, e quem desceu ganha tempo.
 func _check_terrace() -> void:
 	var west := Rect2i(1, 6, 5, 2)
 	var east := Rect2i(14, 6, 5, 2)
 	await _go(STREET_NORTH + Vector2i(9, 12), Vector2.UP)
 	_expect("rua de cima: a laranja começa aberta", _fences(STREET_NORTH, false))
-	await _go(STREET_NORTH + Vector2i(16, 10), Vector2.UP)
-	await _frames(240)
-	_expect("jaulas: o degrau segura a matilha solta", _caged(STREET_NORTH, east) == 2)
-	await _go(STREET_NORTH + Vector2i(9, 12), Vector2.UP)
 	await _hold(&"attack", 2)
 	await _frames(20)
 	_expect("jaulas: o golpe na rua de cima troca as cercas", _fences(STREET_NORTH, true))
@@ -140,7 +141,29 @@ func _check_terrace() -> void:
 	_expect("jaulas: a matilha do leste fica trancada", _caged(STREET_NORTH, east) == 2)
 	_expect("jaulas: a do oeste sai", _caged(STREET_NORTH, west) == 0)
 	_strike_crystal(STREET_NORTH)
+	await _check_way_down(east)
 	await _frames(20)
+
+
+## Com o Giorgino embaixo do degrau, segue a matilha até um deles preparar o bote.
+func _check_way_down(pen: Rect2i) -> void:
+	var stand := STREET_NORTH + Vector2i(16, 10)
+	var face := Rect2i(STREET_NORTH + Vector2i(13, 8), Vector2i(6, 1))
+	var pack := _pack(STREET_NORTH, pen)
+	var jumped := false
+	var ticks := 0
+	while ticks < WAY_DOWN and not pack.any(_is_striking):
+		await _place(_center(stand), Vector2.UP, 1)
+		for foe: Enemy in pack:
+			jumped = jumped or face.has_point(ChapterMap.cell_of(foe.global_position))
+		ticks += 1
+	print("  matilha pela escadaria: %d ticks" % ticks)
+	_expect("jaulas: a matilha solta não pula o degrau", not jumped)
+	_expect("jaulas: ela vem pela escadaria, com atraso", ticks > 90 and ticks < WAY_DOWN)
+
+
+func _is_striking(foe: Enemy) -> bool:
+	return foe.get("_state") == Enemy.State.WINDUP
 
 
 func _held(west: Rect2i, east: Rect2i) -> int:
