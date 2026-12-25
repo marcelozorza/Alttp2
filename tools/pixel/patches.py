@@ -550,8 +550,7 @@ def clay_prints(spec):
         u = (c.x - x) * math.cos(turn) + (c.y - y) * math.sin(turn)
         v = (c.y - y) * math.cos(turn) - (c.x - x) * math.sin(turn)
         prints |= paw(v, -u, 9.4)
-    # Dois barros que se revezam, dos dois tons do piso.
-    _hew(c, ramp, seed, row * 10 + column + 1, np.where((column + row) % 2, 0.49, 0.36), prints * 0.8, 2.0)
+    _hew(c, ramp, seed, row * 10 + column + 1, 0.36, prints * 0.8, 2.0)
     return c.image
 
 

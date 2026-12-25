@@ -44,9 +44,8 @@ def _dust(sheet, ramp, name="dust"):
     return sheet
 
 
-def _broken(sheet, name, ramp, **options):
-    """Os pedaços e a poeira de um tema, na rampa da parede ou do piso."""
-    face = themes.THEMES[name]["face"]
+def _broken(sheet, face, ramp, **options):
+    """Os pedaços e a poeira do que é feito disto, na rampa da parede ou do piso."""
     shapes = {"bricks": ("bricks", "rock"), "rock": ("rock",), "planks": ("planks",)}[face]
     return _dust(_pieces(sheet, shapes, ramp, 1.25 if face == "planks" else 1.0, **options), ramp)
 
@@ -56,13 +55,13 @@ def _theme(name):
     for size in SIZES:
         sheet.clip(_name(*size), [partial(breach.cracked, name, *size)])
         sheet.clip("rest_" + _name(*size), [partial(breach.rest, name, *size)])
-    return _broken(sheet, name, themes.THEMES[name]["w"])
+    return _broken(sheet, breach.matter(name), themes.THEMES[name]["w"])
 
 
 def _rubble(name):
-    ramp = themes.THEMES[name]["f"]
+    face, ramp = themes.THEMES[name]["face"], themes.THEMES[name]["f"]
     sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
-    _broken(sheet, name, ramp, seed=11, clips=("mid", "small"))
+    _broken(sheet, face, ramp, seed=11, clips=("mid", "small"))
     draws = [partial(breach.low_dust, ramp, step / (LOW_PUFFS - 1)) for step in range(LOW_PUFFS)]
     return sheet.clip("low", draws, ticks=3, loop=False)
 

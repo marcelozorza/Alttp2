@@ -242,9 +242,11 @@ def floor_kennel(ramp, seed, base, area):
     labels = labels.reshape(area.shape)
     slope, distance = bevel(labels, 2.0)
     grain = fbm(area.shape, area.cells(10), seed, 3)
-    worn = fbm(area.shape, area.cells(2.0), seed + 3, 2) + per_label(labels, seed + 1, 0.0, 0.12)
-    value = two_tones(worn, labels, base, ramp, 0.16)
-    value += relief(slope * 1.3 + grain, 0.13) - 0.15 * (distance < 1)
+    # Um tom só. O que muda de um trecho para o outro é a quina do ladrilho, que some onde as
+    # patas mais passam. Manchas de ladrilho claro faziam uma escada no meio da sala.
+    worn = even_out(fbm(area.shape, area.cells(1.6), seed + 3, 2), labels)
+    edge = np.where(worn > np.quantile(worn, 0.55), 0.35, 1.0)
+    value = level(np.full(area.shape, base), labels, ramp) + relief(slope * 1.3 * edge + grain, 0.13) - 0.15 * (distance < 1)
     return paint(chips(quantize(value, ramp), seed + 9, area.amount(12), 1, 4), ramp)
 
 
@@ -257,7 +259,7 @@ def floor_wood(ramp, seed, base, area):
     offsets = Rng(seed).randint(0, w, h // PLANK[0])
     labels = plank * (w // PLANK[1]) + ((x + offsets[plank]) % w) // PLANK[1]
     worn = wear(area, seed, 1.0) + per_label(labels, seed + 1, 0.0, 0.5)
-    index = quantize(two_tones(worn, labels, base, ramp, 0.28), ramp)
+    index = quantize(two_tones(worn, labels, base, ramp, 0.16), ramp)
     rng = Rng(seed + 2)
     for top in range(0, h, PLANK[0]):
         for start in range(0, w, PLANK[1]):
@@ -658,13 +660,15 @@ def ledges(floor, wall, face):
     return crown(low), crown(tall)
 
 
+# plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos: no moinho,
+# mais escuro que o de agora, uma tábua em cada bloco sai salpicada.
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
-    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
+    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
@@ -714,7 +718,10 @@ def _face_seed(spec, variant):
 
 
 def atlas(name):
-    spec = THEMES[name]
+    # A cal cobre só as paredes das salas. O degrau e as paredes do buraco são do que segura o
+    # piso, que no moinho é tábua.
+    walls = THEMES[name]
+    spec = dict(walls, plaster=False)
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
     sheet = np.zeros((ROWS * T, COLUMNS * T, 4), np.uint8)
     put = lambda image, column, row: over(sheet, image, (row * T, column * T))
@@ -725,11 +732,10 @@ def atlas(name):
     put(lid_texture(wall, seed + 300, spec["cap"], spec.get("lid", 0.42)), 5, 0)
     for i, image in enumerate(lid_rims(wall)):
         put(image, 9 + i, 0)
-    faces = []
+    faces = [masonry(spec, _face_seed(spec, variant))[0] for variant in range(2)]
     for variant in range(2):
-        faces.append(masonry(spec, _face_seed(spec, variant))[0])
-        put(front(spec, faces[-1]), variant * 4, 4)
-        for i, image in enumerate(_wall_details(name, spec, variant)):
+        put(front(walls, masonry(walls, _face_seed(walls, variant))[0]), variant * 4, 4)
+        for i, image in enumerate(_wall_details(name, walls, variant)):
             put(image, variant * 4 + i, 6)
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
@@ -744,12 +750,12 @@ def atlas(name):
         put(image, i % 4, i // 4)
     for i, image in enumerate(sides.edges(wall)):
         put(image, i, 8)
-    for i, image in enumerate(sides.narrow_walls(spec, seed + 121)):
+    for i, image in enumerate(sides.narrow_walls(walls, seed + 121)):
         put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
     for i, side in enumerate("we"):
-        put(sides.wide_walls(spec, seed + 141 + i, side), 0, 36 + i)
+        put(sides.wide_walls(walls, seed + 141 + i, side), 0, 36 + i)
     for i in range(2):
-        put(sides.back(spec, seed + 131 + i), 8 + i * 4, 11)
+        put(sides.back(walls, seed + 131 + i), 8 + i * 4, 11)
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)

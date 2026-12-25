@@ -24,6 +24,12 @@ from .themes import THEMES
 CELL, FOOT = (144, 132), (72, 108)
 
 
+def matter(theme):
+    """No que a parede de um tema se parte. A de cal é de pedra por baixo do reboco."""
+    spec = THEMES[theme]
+    return "rock" if spec.get("plaster") else spec["face"]
+
+
 def _away(mask, limit=14):
     """Distância de cada ponto até a máscara, em passos."""
     distance = np.where(mask, 0, 99)
@@ -38,21 +44,12 @@ def _away(mask, limit=14):
 # ---------------------------------------------------------------- o estrago
 
 
-def _hole(labels, face, center, radius, seed, planks):
+def _hole(labels, face, center, radius, seed):
     """Onde a parede caiu. A beira segue as peças, com um pouco de quebra: a
-    peça que está quase toda dentro sai inteira. A tábua quebra em lascas."""
+    peça que está quase toda dentro sai inteira."""
     h, w = labels.shape
     y, x = np.mgrid[0:h, 0:w].astype(float)
     near = 1 - np.hypot((x - center[1]) / radius[1], (y - center[0]) / radius[0])
-    if planks:
-        rng = Rng(seed)
-        round_ = np.sqrt(np.clip(1 - ((x - center[1]) / radius[1]) ** 2, 0, 1)) * radius[0]
-        reach = per_label(labels - labels.min(), seed, 0.6, 1.2) * round_
-        # Lascas de altura e largura sorteadas, uma série em cada ponta.
-        knots = np.cumsum(rng.randint(2, 5, w))
-        up, down = (np.interp(np.arange(w), knots, rng.uniform(0, 9, w)) for _ in range(2))
-        spike = np.where(y < center[0], up, down)
-        return face & (reach > 4) & (np.abs(y - center[0]) < reach + 3 - spike)
     rough = fbm((h, w), (h // 6, w // 6), seed, 2) - 0.5
     whole = even_out(np.where(face, near, -1), labels - labels.min())
     return face & (0.45 * near + 0.55 * whole + rough * 0.45 > 0.10)
@@ -188,7 +185,7 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     """Uma casa de fundo, de frente: índices da rampa, buraco, fendas e quanto a quina do alto
     recuou em cada coluna."""
     spec = THEMES[theme]
-    ramp, planks, wide = spec["w"], spec["face"] == "planks", w * T
+    ramp, wide = spec["w"], w * T
     rng = Rng(seed + 3)
     value, labels = (part[:, :wide] for part in masonry(spec, seed))
     # A face começa abaixo do topo, que conta como uma peça à parte.
@@ -196,11 +193,11 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     pieces[CAP:], light[CAP:] = labels[: T - CAP], value[: T - CAP]
     face = np.zeros((T, wide), bool)
     face[CAP + 1 : T - 4] = True
-    hole = _hole(pieces, face, center, radius, seed + 7, planks)
+    hole = _hole(pieces, face, center, radius, seed + 7)
     near = face & (_away(hole) <= 2) & ~hole
     around = [p for p in np.unique(pieces[near]) if (hole & (pieces == p)).sum() < 0.3 * (pieces == p).sum()]
     rng.shuffle(around)
-    light, moved = _loosen(light, pieces, around[:loose], rng, 1.2 if planks else 2.6)
+    light, moved = _loosen(light, pieces, around[:loose], rng, 2.6)
     hole |= face & (moved == -2) & (_away(hole) <= 3)
     # A parede escurece de leve em volta do buraco.
     light -= 0.11 * np.exp(-_away(hole) / 4.0) * ~hole
@@ -224,7 +221,7 @@ def _side(theme, cells, side, seed):
     face = np.zeros_like(pieces, bool)
     face[rim + 1 : -2] = True
     center, radius = (rim + 11.0, long / 2), (7.5, long * 0.16 + 7)
-    hole = _hole(pieces, face, center, radius, seed + 7, spec["face"] == "planks")
+    hole = _hole(pieces, face, center, radius, seed + 7)
     index[~hole & face & (_away(hole) < 3) & (index > 0)] -= 1
     middle = int(center[1])
     _chip_rim(index, _teeth(long, ((middle - 11, middle + 9, 3),), seed + 15), ramp, seed)
@@ -257,7 +254,7 @@ def _litter(canvas, shapes, ramp, spots, seed):
 
 def _stones(theme):
     """Do que é feito o entulho de um tema."""
-    face = THEMES[theme]["face"]
+    face = matter(theme)
     return ("rock", "bricks", "bricks") if face == "bricks" else (face,)
 
 

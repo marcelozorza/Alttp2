@@ -142,27 +142,21 @@ def frame_sky(plan, spec):
 
 
 def frame_kennel(plan, spec):
-    """Tijolos de topo, lado a lado."""
+    """Fiada estreita de tijolos de topo, na sombra da parede, com um filete de barro vermelho."""
     ramp, seed = spec["f"], spec["seed"]
-    grain = plan.grain(24, seed + 200)
-    height, tone, joint = _blocks(plan, 8, 0, 15, seed, 0.07, 1.6)
-    value = 0.52 + tone + relief(height * 1.5 + grain, 0.13) - 0.19 * joint + (grain - 0.5) * 0.10
-    _band(plan, 0, 15, value, ramp)
-    _band(plan, 15, 17, 0.05, ramp)
+    height, tone, joint = _blocks(plan, 8, 0, 9, seed, 0.05, 1.0)
+    _band(plan, 0, 9, 0.24 + tone + relief(height, 0.10) - 0.14 * joint, ramp)
+    plan.fill((plan.square >= 9) & (plan.square < 11), 3, "kennel_wall")
 
 
 def frame_windmill(plan, spec):
-    """Tábua larga ao longo da parede, pregada nas pontas."""
+    """Rodapé de tábua escura, na sombra da parede, com um filete de madeira clara."""
     ramp, seed = spec["f"], spec["seed"]
     lying = np.tile(noise((4 * T, 4 * T), (96, 6), seed + 201), (PLAN // 4, PLAN // 4))
     grain = np.where(plan.upright, lying.T, lying)
-    height, tone, joint = _blocks(plan, 96, 0, 15, seed, 0.03, 1.0)
-    value = 0.50 + tone + (grain - 0.5) * 0.22 + relief(height, 0.16) - 0.20 * joint
-    _band(plan, 0, 15, value, ramp)
-    _band(plan, 15, 17, 0.10, ramp)
-    at = plan.along % 96
-    nails = np.isin(at, (5, 6, 89, 90)) & np.isin(plan.square, (4, 5, 9, 10))
-    plan.fill(nails, np.where(np.isin(plan.square, (4, 9)), 1, 0), ramp)
+    _height, tone, joint = _blocks(plan, 96, 0, 9, seed, 0.03, 1.0)
+    _band(plan, 0, 9, 0.21 + tone + (grain - 0.5) * 0.14 - 0.12 * (joint & (plan.square < 8)), ramp)
+    plan.fill((plan.square >= 9) & (plan.square < 11), 3, ramp)
 
 
 def _drift(plan, seed, depth, rough, lumps=9):

@@ -10,7 +10,7 @@ import numpy as np
 
 from . import palette
 from .ground import T, bevel, bricks, fbm, noise, per_label, quantize, relief, voronoi
-from .masonry import CAP, INK, RIM, colored, timbered
+from .masonry import CAP, INK, RIM, colored, plaster, timbered
 
 FRONT, LONG = T - CAP, 4 * T
 # O tamanho de uma face: a altura dela e a da quina clara, que fica por cima.
@@ -36,6 +36,8 @@ FAR_LIFT = {"e": 3.6, "w": 2.6, "n": 4.4}
 def labels(spec, seed, tall):
     """As peças da face, vistas de longe: a do norte, encolhida até a altura
     dada. Cada linha é uma altura, do alto ao pé."""
+    if spec.get("plaster"):
+        return plaster(seed, tall, True)[1]
     if spec["face"] == "bricks":
         whole = bricks((T, LONG), seed, *spec.get("brick", (12, 24)), 4, spec.get("wobble", 1.2))
         return whole[((np.arange(tall) + 0.5) * FRONT / tall).astype(int)]
@@ -68,7 +70,8 @@ def laid(image, side):
 
 
 def _planks(seed, tall):
-    """O risco e o veio de cada tábua, antes de a parede virar."""
+    """O risco e o veio de cada tábua, antes de a parede virar. No moinho as salas têm parede de
+    cal, e a tábua fica para o que segura o piso, como as beiras do buraco."""
     at, along = np.mgrid[0:tall, 0:LONG]
     high = _beam(tall)
     plank = np.where(along % 12 == 0, 0.09, 0) - np.where(along % 12 == 11, 0.22, 0)
@@ -87,7 +90,7 @@ def face(spec, seed, side, tall):
     light = LIGHT[side] + spec.get("far", 0)
     value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + light
     if spec["face"] == "planks":
-        value += turned(_planks(seed, tall), side)
+        value = turned(plaster(seed, tall, True)[0], side) + LIGHT[side] if spec.get("plaster") else value + turned(_planks(seed, tall), side)
     else:
         slope, distance = bevel(seen, 2.4)
         cells = (4, 16) if side == "n" else (16, 4)
