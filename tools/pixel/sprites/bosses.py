@@ -66,10 +66,11 @@ RISING = ((0.05, 0.18, 0.40, 0.66, 0.90, 1.06, 1.03), 4)
 ROOM = {"room": (330, 330), "foot": (165, 240)}
 
 
-def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None, aside=False):
+def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None, aside=False, falls_aside=False):
     """falls é a pose em que ele leva o último golpe. Quem nunca cai com esta folha,
     porque a casca não deixa, não a diz. rest é como ele espera a luta. Com aside, o
-    modelo também recebe se é visto de lado, para fazer outra pose."""
+    modelo também recebe se é visto de lado, para fazer outra pose, e com falls_aside,
+    também no tombo."""
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
     seen = (lambda clip, t, yaw, **more: model(clip, t, yaw == side, **more)) if aside else (lambda clip, t, _yaw: model(clip, t))
     for clip, (count, ticks) in clips.items():
@@ -81,7 +82,7 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
     for clip, passage in (entries or {}).items():
         sheet.enter(clip, *passage, sides=sides)
     if falls:
-        _defeat(sheet, model, falls, sides)
+        _defeat(sheet, model, falls, sides, seen if falls_aside else None)
     return _waiting(sheet, model, rest) if rest else sheet
 
 
@@ -92,10 +93,11 @@ def _waiting(sheet, model, rest):
     return sheet.leave("rest", up, *RISING, sides=FRONT)
 
 
-def _defeat(sheet, model, start, sides=SIDES):
+def _defeat(sheet, model, start, sides=SIDES, seen=None):
     """O recuo do último golpe e o tombo, no passo de enemies/boss_fall.gd."""
+    seen = seen or (lambda clip, t, _yaw: model(clip, t))
     for clip in ("reel", "fallen"):
-        sheet.turn(clip, lambda t, _yaw, clip=clip: model(clip, t), sides=sides)
+        sheet.turn(clip, lambda t, yaw, clip=clip: seen(clip, t, yaw), sides=sides)
     return sheet.enter("reel", start, (0.4, 1.1), 2, sides=sides).enter("fallen", "reel", (0.2, 0.5, 0.82), 3, sides=sides)
 
 
@@ -131,7 +133,7 @@ def _furrow():
 
 def items():
     return [
-        *(_boss(f"crab_{skin}", lambda clip, t, aside=False, skin=skin: crab(clip, t, skin, aside), aside=True, **({"falls": WALK} if skin == "core" else {"rest": TUCKED})) for skin in SHELLS),
+        *(_boss(f"crab_{skin}", lambda clip, t, aside=False, skin=skin: crab(clip, t, skin, aside), aside=True, **({"falls": WALK, "falls_aside": True} if skin == "core" else {"rest": TUCKED})) for skin in SHELLS),
         _hound("cerberus_shell", looks="cerberus", heads=3, armor=True, front=12.0),
         _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0, falls=WALK),
         _hound("sentinel_shell", looks="stone", collar="carved", rest=STATUE),
@@ -143,7 +145,8 @@ def items():
         _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", aside=True, **ROOM),
         _mole(),
         _furrow(),
-        _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),
+        # De lado ele é visto como de frente, e o jogo vira a broca para onde ele corre.
+        _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, side=0.0, sides=("down", "side")),
         _boss("iron_king_armor", partial(b.king, armored=True), 72.0, KING_ENTRIES, aside=True, **ROOM),
         _boss("iron_king_bare", partial(b.king, armored=False), 72.0, KING_ENTRIES, falls=WALK, aside=True, **ROOM),
     ]

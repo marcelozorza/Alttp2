@@ -10,6 +10,7 @@ import numpy as np
 
 from ..palette import INK
 from ..sdf import Material, scattered
+from . import elder
 from .common import figure, flap, joint, squash
 
 TAU = math.tau
@@ -34,7 +35,7 @@ def _sides(count=30, seed=4):
 PLATES, PLATE_TONES = _sides()
 
 
-def _plated(ramp, shift, gloss, height, contrast=1.0):
+def _plated(ramp, shift, gloss, height, contrast=1.0, sheen=None):
     """Casca de placas: cada uma de um tom, com a quina clara e o vão escuro. height é
     a altura da peça, para as placas seguirem de uma peça para a outra."""
 
@@ -48,20 +49,20 @@ def _plated(ramp, shift, gloss, height, contrast=1.0):
         plate = np.take_along_axis(order, two.argmax(axis=1)[:, None], axis=1)[:, 0]
         return {}, (PLATE_TONES[plate] + np.where(gap < 0.030, -0.26, np.where(gap < 0.075, 0.08, 0.0))).astype(np.float32)
 
-    return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast)
+    return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast, sheen=sheen)
 
 
-def _skin(ramp, shift, gloss, darker, contrast=1.0):
+def _skin(ramp, shift, gloss, darker, contrast=1.0, sheen=None):
     """As cores de uma fase: a parte de baixo e a de cima da casca, os espinhos, as
     pinças, um tom mais escuras para não se confundirem com ela, e a ponta dos dedos,
     mais escura ainda."""
-    plates = [_plated(ramp, shift, gloss, height, contrast) for height in (LOW, HIGH)]
-    return *plates, *(Material(ramp, shift=tone, gloss=gloss, contrast=contrast) for tone in (shift, darker, darker - 0.16))
+    plates = [_plated(ramp, shift, gloss, height, contrast, sheen) for height in (LOW, HIGH)]
+    return *plates, *(Material(ramp, shift=tone, gloss=gloss, contrast=contrast, sheen=sheen) for tone in (shift, darker, darker - 0.16))
 
 
 SHELLS = {
     "shell": _skin("ice", -0.05, 0.6, -0.14, 1.1),
-    "thick": _skin("blue", 0.02, 1.0, -0.08),
+    "thick": _skin(**elder.SHELL),
     "core": _skin("red", -0.08, 0.8, -0.14),
 }
 # O brilho do olho aberto e o risco da pálpebra fechada, de sono e de esforço.
@@ -135,10 +136,12 @@ def _legs(m, clip, turn, drop, press, shell):
 
 def _shell(m, low, high, horn, press):
     """Casca em cúpula, com a borda em dentes e os espinhos curvos para trás. press é
-    quanto a pancada a amassa: mais baixa e mais larga, e o contrário no rebote."""
+    quanto a pancada a amassa: mais baixa e mais larga, e o contrário no rebote. Devolve o
+    meio e os raios da cúpula."""
     wide = press * 1.4
     m.cylinder((0, LOW, -2.0), 28.0 + wide, 9.0, low, top=25.6 + wide, round=6.0)
-    m.ball((0, HIGH - press * 0.8, -2.0), (26.4 + wide, 22.6 - press * 1.2, 24.4 + wide), high, blend=6)
+    dome = np.array([0, HIGH - press * 0.8, -2.0]), np.array([26.4 + wide, 22.6 - press * 1.2, 24.4 + wide])
+    m.ball(*dome, high, blend=6)
     for i in range(16):
         a = TAU * (i + 0.5) / 16
         away = np.array([math.sin(a), 0, math.cos(a)])
@@ -151,11 +154,12 @@ def _shell(m, low, high, horn, press):
         middle = base + out * size * 0.5
         m.limb(base, middle, r, r * 0.62, horn, blend=1.5)
         m.limb(middle, middle + out * size * 0.5 + np.array([0, 1.0, -2.0]), r * 0.62, 0.6, horn)
+    return dome
 
 
-def _face(m, mood, wave, rise):
+def _face(m, mood, wave, rise, aside, blind):
     """Olhos pretos em hastes, na frente da casca, e a boca de lâminas. rise é quanto as
-    hastes sobem com o tranco da pancada."""
+    hastes sobem com o tranco da pancada. blind é o guardião antigo, que só vê de um."""
     # Dormindo, a boca se recolhe, para as lâminas não aparecerem por baixo das pinças.
     jaw = 7.0 if mood == "asleep" else 0.0
     m.ball((0, 9.0, 19.0), (15.0, 7.0, 9.0), BODY)
@@ -164,11 +168,19 @@ def _face(m, mood, wave, rise):
         m.limb((side * 5.6, 9.0, 24.0), eye, 3.4, 3.2, LIMB)
         m.ball(eye, (5.4, 5.6, 5.0), EYE)
         glance = (side * 0.2, 0.1, 1)
-        if mood == "dizzy":
-            m.stamp(eye + np.array([0, 0, 4.8]), [".wwww.", "w....w", "w.ww.w", "w.w..w", "w..ww.", ".w...."], {"w": "#ffffff"}, glance, depth=9)
+        frozen = blind and side > 0
+        if frozen:
+            elder.crust(m, eye)
+        if mood == "dizzy" and not frozen:
+            # De lado, as duas espirais se viram para quem vê. Sem a dela, o olho de longe
+            # era só uma bola preta em cima da pinça.
+            if aside:
+                glance = (-0.76, 0.0, 0.65)
+            m.stamp(eye + (np.array(glance) if aside else np.array([0, 0, 1.0])) * 4.8, [".wwww.", "w....w", "w.ww.w", "w.w..w", "w..ww.", ".w...."], {"w": "#ffffff"}, glance, depth=9)
         else:
-            shut = mood != "angry"
-            m.stamp(eye + np.array([side * 1.4, 0.4 + shut * 2.0 + (mood == "braced") * 2.0, 4.6 + shut * 1.6]), LOOKS[mood], {"w": "#ffffff", "k": INK}, glance, depth=9, flip=side > 0)
+            shut = mood not in ("angry", "dizzy")
+            if not frozen:
+                m.stamp(eye + np.array([side * 1.4, 0.4 + shut * 2.0 + (mood == "braced") * 2.0, 4.6 + shut * 1.6]), LOOKS[mood], {"w": "#ffffff", "k": INK}, glance, depth=9, flip=side > 0)
             # A pálpebra cai para dentro e deixa o olho bravo. Dormindo ou no choque da
             # pancada, ela o tapa.
             m.ball(eye + np.array([side * -0.8 * (1 - shut), 3.4 - shut * 3.0, -0.9 + shut * 1.1]), (6.3, 4.7 + shut * 1.6, 5.7), LIMB, rot=(0, 0, side * 20 * (1 - shut)))
@@ -184,6 +196,10 @@ def crab(clip, t, skin="shell", aside=False):
     turn = t * TAU
     wave = math.sin(turn)
     low, high, horn, claw, tip = SHELLS[skin]
+    old = skin == "thick"
+    # O que pende da casca antiga chega um quadro depois do corpo.
+    late = turn - TAU / 12
+    lag, hop, lean = (math.sin(late) * 2.4, 0.0, math.cos(late) * 1.2), 0.0, 0.0
     m = figure(1.16)
     drop, tilt, mood, gape, press, rise = 0.0, 0.0, "angry", 26.0, 0.0, 0.0
     # Cada pinça: onde fica, para onde aponta e para que lado abre.
@@ -201,7 +217,8 @@ def crab(clip, t, skin="shell", aside=False):
     elif clip == "slam_windup":
         hands = [np.array([side * 39.0, 60.0 + wave, 8.0]) for side in (-1, 1)]
         ways, opens = [(-side * 0.30, 1.0, 0.16) for side in (-1, 1)], [(-side, 0, 0.7) for side in (-1, 1)]
-        gape, tilt = 46.0, -9.0
+        # O ombro que sobe empurra o arpão para o meio, e ele não passa por dentro da pinça.
+        gape, tilt, lean = 46.0, -9.0, 27.0
         if aside:
             hands = [np.array([-32.0, 62.0 + wave, 36.0]), np.array([32.0, 66.0 + wave, 30.0])]
             ways, opens = [(0.0, 0.94, 0.20), (0.0, 0.96, 0.10)], [(0.2, -0.2, 0.9), (0.2, -0.1, 0.9)]
@@ -212,6 +229,7 @@ def crab(clip, t, skin="shell", aside=False):
         press = squash(t)
         dig, loose = min(1.0, max(0.0, press * 1.5)), max(0.0, -press)
         rise = flap(t) * 3.0 + dig * 5.0
+        lag, hop = (flap(t) * 2.6, 0.0, flap(t) * 1.6), flap(t) * 4.0
         hands = [np.array([side * 33.0, 7.0 - dig * 1.4 + loose * 4.0, 36.0 + dig * 5.0]) for side in (-1, 1)]
         ways = [(-side * 0.72, -0.14 - dig * 0.22 + loose * 0.14, 0.66) for side in (-1, 1)]
         opens = [(-side * (0.3 + dig * 0.4), 1.0 - dig * 0.3, dig * 0.2) for side in (-1, 1)]
@@ -243,6 +261,10 @@ def crab(clip, t, skin="shell", aside=False):
         hands = [np.array([side * 52.0, 42.0, 8.0]) for side in (-1, 1)]
         ways, opens = [(side * 0.75, 0.7, 0.1) for side in (-1, 1)], [(-side * 0.7, 0.7, 0.1) for side in (-1, 1)]
         gape, drop, tilt, mood = 58.0, -4.0, -22.0, "dizzy"
+        if aside:
+            # Vista de quina, a pinça erguida parecia um lápis.
+            hands = [np.array([-40.0, 26.0, 36.0]), np.array([40.0, 48.0, 26.0])]
+            ways, opens = [(-0.2, 0.66, 0.72), (0.2, 0.92, 0.20)], [(0.3, -0.5, 0.8), (0.4, -0.2, 0.86)]
     elif clip == "fallen":
         # De barriga no chão, com as pernas e as pinças largadas.
         hands = [np.array([side * 47.0, 5.0, 25.0]) for side in (-1, 1)]
@@ -252,8 +274,10 @@ def crab(clip, t, skin="shell", aside=False):
     with m.push((0, 14.0 - drop + bob, 0), (tilt, 0, wave * 1.5 if clip == "walk" else 0)):
         with m.push((0, -14.0, 0)):
             m.ball((0, 14.0, 2.0), (25.0, 9.4, 21.0), BODY)
-            _shell(m, low, high, horn, press)
-            _face(m, mood, wave, rise)
+            dome = _shell(m, low, high, horn, press)
+            _face(m, mood, wave, rise, aside, old)
+            if old:
+                elder.dress(m, dome, lag, hop, lean)
     for side, hand, way, opening, size in zip((-1, 1), hands, ways, opens, (1.0, 1.24)):
         hand = hand - np.array([0, drop * 0.2, 0])
         shoulder = np.array([side * 20.0, 13.0 - drop + bob, 14.0])
@@ -263,5 +287,9 @@ def crab(clip, t, skin="shell", aside=False):
         m.limb(elbow, wrist, 5.6, 5.0, LIMB)
         m.ball(elbow, (6.2, 5.8, 6.2), claw)
         _pincer(m, tuple(wrist + back), _aim(way, opening), gape, claw, tip, size)
+        if old:
+            elder.old_claw(m, wrist + back, _aim(way, opening), size, lag, hop, gape)
+    if old and clip == "slam":
+        elder.shaken(m, t)
     m.pop()
     return m
