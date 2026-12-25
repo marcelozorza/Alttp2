@@ -20,7 +20,10 @@ const DEBOUNCE_TICKS := 10
 ## Ticks em que a gema fica clara depois de mudar de cor.
 const FLASH_TICKS := 6
 const SHEET := preload("res://art/crystal.res")
-const LIGHTS := {false: Color("#3f84d8"), true: Color("#e5571d")}
+const LIGHTS := {
+	false: MechDoor.LIGHTS[ChapterMap.Block.BARRIER],
+	true: MechDoor.LIGHTS[ChapterMap.Block.BARRIER_ALT],
+}
 const LIGHT_REACH := 84.0
 const SHADOW := 28.0
 ## Meio da gema, de onde sai a luz.
@@ -63,7 +66,7 @@ func turn(on: bool, silently := false) -> void:
 		_light.color = LIGHTS[lit]
 	if not silently:
 		_turn_tick = Clock.tick
-		Lighting.burst(heart(), 120.0, LIGHTS[lit], 14)
+		Lighting.flash(heart(), LIGHTS[lit])
 
 
 ## O meio da gema no mundo, de onde sai o fio de centelhas.

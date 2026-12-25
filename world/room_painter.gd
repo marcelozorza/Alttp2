@@ -102,6 +102,8 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var floors := ChapterMap.cells_in(decor.area).filter(_shape.is_floor)
 	for cell: Vector2i in floors:
 		_paint_shadows(canvas, look, cell)
+	for cell: Vector2i in floors:
+		_shade_ledge(canvas, cell)
 	_cast_blocks(canvas, look, floors)
 	for one: Array in decor.pedestals:
 		Pedestal.paint_base(canvas, look, one[0], one[1])
@@ -219,15 +221,20 @@ func _is_islet(cell: Vector2i) -> bool:
 	return is_islet
 
 
+## Sombra do degrau que passa por cima desta casa, na ponta de uma parede.
+func _shade_ledge(canvas: CanvasItem, cell: Vector2i) -> void:
+	var above := cell + Vector2i.UP
+	if _shape.ledge_of(above) == above:
+		return
+	canvas.draw_set_transform(Vector2(above) * TileAtlas.TILE)
+	BlockArt.draw_shadow(canvas, Vector2(TileAtlas.TILE, TileAtlas.TILE))
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
 ## Sombra das paredes e do chão mais alto sobre esta casa.
 func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var level := _map.height_level(cell)
 	var shades := {}
-	var above := cell + Vector2i.UP
-	if _shape.ledge_of(above) != above:
-		canvas.draw_set_transform(Vector2(above) * TileAtlas.TILE)
-		BlockArt.draw_shadow(canvas, Vector2(TileAtlas.TILE, TileAtlas.TILE))
-		canvas.draw_set_transform(Vector2.ZERO)
 	for step: Vector2i in SIDE_SHADOWS:
 		shades[step] = _shades(cell + step, level)
 		if not shades[step]:

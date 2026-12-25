@@ -18,7 +18,7 @@ signal ticked(left: int)
 
 const SIZE := Vector2(24.0, 24.0)
 const SHEET := preload("res://art/timed_plate.res")
-const LIGHT := Color("#62ab4a")
+const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.TIMED_GATE]
 const LIGHT_REACH := 60.0
 ## As marcas do mostrador, e quantas, no fim, tocam mais agudo.
 const MARKS := 12

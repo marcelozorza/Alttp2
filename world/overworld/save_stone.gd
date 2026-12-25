@@ -12,7 +12,7 @@ const SIZE := Vector2(24.0, 12.0)
 const TOUCH_MARGIN := 6.0
 const RING := preload("res://art/ground_ring.res")
 const LIT_TICKS := 60
-const LIGHT := Color("#e6a531")
+const LIGHT := Lighting.GOLD
 ## Meio da pata gravada, de onde saem os raios.
 const PAW := Vector2(0.0, -30.0)
 

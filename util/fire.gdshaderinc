@@ -48,10 +48,15 @@ vec4 luck_of(vec2 place) {
 	);
 }
 
+// O ponto do balanço em que a língua está, em radianos. Cada uma tem o seu passo.
+float turn_of(vec4 luck) {
+	return (seconds * (1.05 + 0.5 * luck.x) + luck.y) * TAU;
+}
+
 // Quanto da altura dela uma língua tem agora: ela sobe e desce sem parar, e o vento que vem
 // para perto de quem olha a encurta.
 float height_now(vec4 luck, vec2 blown) {
-	float beat = 0.86 + 0.14 * sin((seconds * (1.05 + 0.5 * luck.x) + luck.y) * TAU + luck.z * 9.0);
+	float beat = 0.86 + 0.14 * sin(turn_of(luck) + luck.z * 9.0);
 	return beat * (1.0 - blown.y * (blown.y < 0.0 ? 0.2 : 0.5));
 }
 
@@ -62,7 +67,7 @@ float tongue_heat(vec2 at, vec2 foot, vec2 size, float lean, vec4 luck, out floa
 	if (high > 1.0 || at.y > foot.y + 5.0) {
 		return -1.0;
 	}
-	float turn = (seconds * (1.05 + 0.5 * luck.x) + luck.y) * TAU;
+	float turn = turn_of(luck);
 	float sway = sin(turn - up * 4.2 + luck.z * 6.0) * 0.45;
 	sway += sin(turn * 2.0 - up * 7.0 + luck.x * 9.0) * 0.22;
 	float middle = foot.x + sway * up * size.x + lean * pow(up, 1.5) * size.y;

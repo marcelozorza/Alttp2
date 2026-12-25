@@ -7,7 +7,7 @@ extends RoomTrigger
 const SIZE := Vector2(22.0, 14.0)
 const SHEET := preload("res://art/eye_switch.res")
 const TWINKLE := preload("res://art/twinkle.res")
-const LIGHT := Color("#7c53bd")
+const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.EYE_DOOR]
 ## Meio do olho.
 const EYE := Vector2(0.0, -19.0)
 
@@ -31,7 +31,7 @@ func strike() -> void:
 	_open_tick = Clock.tick
 	hold()
 	OneShot.spawn(self, TWINKLE, &"pop", heart())
-	Lighting.burst(heart(), 120.0, LIGHT, 14)
+	Lighting.flash(heart(), LIGHT)
 	Sfx.play(&"eye_open", self)
 	changed.emit()
 

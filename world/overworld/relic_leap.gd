@@ -59,7 +59,7 @@ func _physics_process(_delta: float) -> void:
 func _strike() -> void:
 	Sfx.play(&"medal_gold", self)
 	OneShot.spawn(self, STRIKE, &"strike", global_position)
-	Lighting.burst(global_position, 120.0, LIGHT, 16)
+	Lighting.flash(global_position, LIGHT)
 	struck.emit()
 	queue_free()
 

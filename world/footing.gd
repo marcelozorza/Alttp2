@@ -27,8 +27,8 @@ var row := Vector2.ZERO
 ## De um objeto pousado no chão, a largura da base: as luzes só esticam a sombra dela. Zero em
 ## quem deita a silhueta inteira.
 var base := 0.0
-## Falso para a peça que faz parte da parede, como o portão de frente: a sombra dela já vem
-## desenhada no chão, e as luzes não a esticam nem acendem a borda da peça.
+## Falso para a peça que faz parte da parede, como o portão de frente, que já vem com a sombra
+## desenhada no chão, e para o que é fogo: as luzes não esticam a sombra nem acendem a borda.
 var casts := true
 ## Quanto do corpo aparece (fade).
 var solid := 1.0
@@ -97,7 +97,8 @@ static func rest(node: Node2D, width: float) -> void:
 	_of(node).base = width
 
 
-## Diz que node, já inscrito, faz parte da parede, e que outro desenha a sombra dele no chão.
+## Diz que node, já inscrito, faz parte da parede ou é fogo, e que as luzes não esticam a sombra
+## dele.
 static func shade_apart(node: Node2D) -> void:
 	_of(node).casts = false
 

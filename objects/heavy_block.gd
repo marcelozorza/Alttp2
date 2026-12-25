@@ -27,7 +27,7 @@ const TWINKLE := preload("res://art/twinkle.res")
 ## O losango da face da frente, a partir da origem, e o clarão dele ao acender. Nenhuma luz
 ## fica depois: a do ouro deixaria cinza a pedra azul do bloco.
 const GEM := Vector2(0.0, -12.0)
-const LIGHT := Color("#e6a531")
+const LIGHT := Lighting.GOLD
 ## Altura do centro da base acima da origem, e o canto da casa a partir dela.
 const CENTER_HEIGHT := 12.0
 const BASE_CORNER := Vector2(-16.0, -28.0)
@@ -83,7 +83,7 @@ func lock_at(point: Vector2) -> void:
 ## O losango acende agora, com o bloco que acabou de travar.
 func shine() -> void:
 	OneShot.spawn(self, TWINKLE, &"pop", global_position + GEM)
-	Lighting.burst(global_position + GEM, 120.0, LIGHT, 16)
+	Lighting.flash(global_position + GEM, LIGHT)
 
 
 func is_tumbling() -> bool:
