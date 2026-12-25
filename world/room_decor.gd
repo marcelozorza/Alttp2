@@ -498,7 +498,9 @@ func _light_from_above(hosts: bool) -> void:
 ## O meio da peça do centro, se ela está longe das chamas, ou a quina entre quatro casas mais
 ## longe delas, com o chão vazio em volta. NOWHERE na sala em que nada fica a DIM casas de uma.
 func _dim_spot() -> Vector2:
-	var fires: Array[Vector2] = lamps().keys()
+	var fires: Array[Vector2] = []
+	for lamp: Vector2 in lamps():
+		fires.append(lamp / TileAtlas.TILE)
 	for one: RoomFloor.Emblem in ground.emblems:
 		var middle := one.place.get_center()
 		var dark := _from_fires(middle, fires, DIM) > DIM
@@ -506,7 +508,8 @@ func _dim_spot() -> Vector2:
 			return middle
 	var best := NOWHERE
 	var most := DIM
-	for cell: Vector2i in ChapterMap.cells_in(area):
+	# A menos de três casas da beirada, a luz encostaria na parede, e ali nada se mede.
+	for cell: Vector2i in ChapterMap.cells_in(area.grow(-3)):
 		var far := _from_fires(cell, fires, most)
 		if far > most and _is_hall(_beam_at(cell)):
 			best = cell
@@ -514,12 +517,12 @@ func _dim_spot() -> Vector2:
 	return best
 
 
-## A distância de um ponto à chama mais perto, em casas. Para de medir quando já é menor que
-## least.
+## A distância de um ponto à chama mais perto, tudo em casas. Para de medir quando já é menor
+## que least.
 func _from_fires(spot: Vector2, fires: Array[Vector2], least: float) -> float:
 	var near := 0.0 if fires.is_empty() else INF
 	for fire: Vector2 in fires:
-		near = minf(near, spot.distance_to(fire / TileAtlas.TILE))
+		near = minf(near, spot.distance_to(fire))
 		if near <= least:
 			break
 	return near
