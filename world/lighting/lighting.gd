@@ -7,7 +7,8 @@ extends Node2D
 ## Assim cem luzes custam quase o mesmo que uma, e nenhuma quebra o lote dos
 ## outros desenhos. O ambiente e os degraus de cada luz são do shader
 ## (world/lighting/lighting.gdshader), que corta a soma em três tons. Duas
-## poças que se tocam viram uma só.
+## poças que se tocam viram uma só. A de uma luminária de parede nasce no pé
+## da parede e se deita no chão.
 ##
 ## Luz 1 mostra o desenho com a cor dele. Mais que isso clareia, e é o que faz
 ## a parede em volta de uma tocha acender. O mapa guarda até HEADROOM.
@@ -18,6 +19,23 @@ extends Node2D
 ## Pixels do mundo por pixel do mapa de luz.
 const SCALE := 4.0
 const GLOW := preload("res://art/light.res")
+## A poça deitada de uma luz presa à parede do fundo e à de um lado. A da direita é a mesma,
+## espelhada. O desenho tem um terço do tamanho dela no mundo.
+const FLOOR_GLOW := preload("res://art/light_pool.res")
+const SIDE_GLOW := preload("res://art/light_pool_side.res")
+const FLOOR_SCALE := 3.0
+## Da luz ao pé da parede, no chão, e o lugar do pé em cada desenho, em pixels do mundo.
+const WALL_FOOT: Dictionary[Vector2, Vector2] = {
+	Vector2.UP: Vector2(0.0, 12.0),
+	Vector2.LEFT: Vector2(6.0, 20.0),
+	Vector2.RIGHT: Vector2(-6.0, 20.0),
+}
+const FLOOR_FOOT := Vector2(129.0, 44.0)
+const SIDE_FOOT := Vector2(40.0, 60.0)
+## Duas luzes da mesma parede a até esta distância se emendam numa faixa: cada poça se alarga
+## este tanto vezes a distância entre as duas. Mais longe, cada uma fica sozinha.
+const JOINED := 270.0
+const SPAN := 1.7
 const CLOUDS := preload("res://art/clouds.res")
 const SHADER := preload("res://world/lighting/lighting.gdshader")
 ## O material de todo personagem, que recebe no corpo a luz do lugar e o clarão dos
@@ -36,12 +54,9 @@ const HEADROOM := 2.0
 ## Clareira em volta do personagem, em pixels do mundo: ali o escuro do ambiente
 ## some. De dia, não muda nada.
 const PLAYER_REACH := 120.0
-## Até onde vai a poça das luzes fixas, com a beira, em pixels do mundo. A luz em si vai mais
-## longe, e é ela que estica as sombras.
+## Até onde vai a poça das luzes fixas sem parede, com a beira, em pixels do mundo. A luz em si
+## vai mais longe, e é ela que estica as sombras.
 const POOL := 96.0
-## E do lado da parede em que a luz está presa: a face e a beira do topo, sem passar para o
-## chão que há atrás.
-const BEHIND := 30.0
 ## A clareira das cenas sem ele.
 const NOWHERE := Vector2(-9999.0, -9999.0)
 ## Cor da luz de tudo que queima.
@@ -85,6 +100,8 @@ var _loose: Array[Source] = []
 var _fixed: Array[Source] = []
 var _near: Array[Source] = []
 var _around := Rect2()
+## As luzes de cada parede do fundo, pela altura delas no mundo.
+var _rows: Dictionary[int, Array] = {}
 var _map := SubViewport.new()
 var _base := Node2D.new()
 var _canvas := Node2D.new()
@@ -102,12 +119,11 @@ class Source:
 	var at := Vector2.ZERO
 	var radius := 96.0
 	var color := Color.WHITE
-	## Até onde vai a poça dela, ou zero na solta.
-	var pool := 0.0
-	## Na que está presa numa parede, as duas metades do clarão: o lugar de cada uma no mapa,
-	## contado da luz, e o pedaço de GLOW que ela mostra.
-	var halves: Array[Rect2] = []
-	var cuts: Array[Rect2] = []
+	## Na fixa, o desenho da poça, se ele sai espelhado e o lugar dele no mapa, contado da luz.
+	## A solta muda de tamanho, e a dela se mede a cada tick.
+	var pool: Texture2D
+	var mirrored := false
+	var spot := Rect2()
 	## Quanto a luz treme, de 0 a 1.
 	var flicker := 0.0
 	var phase := 0.0
@@ -119,6 +135,11 @@ class Source:
 	## Com que força chega à tela neste tick, sem o tremor, e o tremor dela.
 	var steady := 0.0
 	var wave := 0.0
+
+	## Alarga a poça deitada, sem tirar o meio dela do lugar.
+	func widen(width: float) -> void:
+		spot = spot.grow_individual(0.0, 0.0, maxf(width - spot.size.x, 0.0), 0.0)
+		spot.position.x = -spot.size.x / 2.0
 
 	## Onde está, no mundo.
 	func place() -> Vector2:
@@ -192,26 +213,39 @@ func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0, wall := Ve
 	var source := Source.new()
 	source.at = at
 	source.radius = radius
-	source.pool = minf(radius, POOL)
-	if wall != Vector2.ZERO:
-		_halve(source, wall)
 	source.color = color
 	source.flicker = flicker
 	source.phase = at.x * 0.37 + at.y * 0.73
+	if wall == Vector2.ZERO:
+		var reach := Vector2.ONE * minf(radius, POOL) / SCALE
+		source.pool = GLOW
+		source.spot = Rect2(-reach, reach * 2.0)
+	else:
+		_lay(source, wall)
 	_fixed.append(source)
 	_near.append(source)
 
 
-## Mede uma vez só as duas metades do clarão, a do lado da parede encolhida.
-func _halve(source: Source, wall: Vector2) -> void:
-	var across := Vector2(wall.y, wall.x).abs()
-	var wide := across * source.pool / SCALE
-	var radius := GLOW.get_size() / 2.0
-	for side: Vector2 in [wall, -wall]:
-		var deep := (BEHIND if side == wall else source.pool) / SCALE
-		source.halves.append(Rect2(-wide, wide * 2.0 + side * deep).abs())
-		var from := radius - across * radius
-		source.cuts.append(Rect2(from, across * radius * 2.0 + side * radius).abs())
+## Deita uma vez só a poça de uma luz presa a uma parede.
+func _lay(source: Source, wall: Vector2) -> void:
+	source.pool = FLOOR_GLOW if wall == Vector2.UP else SIDE_GLOW
+	var size := source.pool.get_size() * FLOOR_SCALE
+	var foot := FLOOR_FOOT if wall == Vector2.UP else SIDE_FOOT
+	if wall == Vector2.RIGHT:
+		foot.x = size.x - foot.x
+	source.spot = Rect2((WALL_FOOT[wall] - foot) / SCALE, size / SCALE)
+	source.mirrored = wall == Vector2.RIGHT
+	if wall != Vector2.UP:
+		return
+	# Um sorteio pelo lugar, para as poças de uma fila não saírem todas iguais.
+	source.mirrored = fposmod(source.phase, 2.0) < 1.0
+	var row: Array = _rows.get_or_add(roundi(source.at.y), [])
+	for other: Source in row:
+		var apart := absf(other.at.x - source.at.x)
+		if apart <= JOINED:
+			source.widen(apart * SPAN / SCALE)
+			other.widen(apart * SPAN / SCALE)
+	row.append(source)
 
 
 func _enter_tree() -> void:
@@ -351,19 +385,17 @@ func _draw_lights() -> void:
 				_draw_pool(source)
 
 
-## A poça de uma luz: redonda ou, na que está presa numa parede, curta do lado dela.
+## A poça de uma luz: a que já foi medida ou, na solta, redonda, do tamanho que ela tem agora.
 func _draw_pool(source: Source) -> void:
-	var color := _stored(source.glow())
-	var middle := (source.place() - _covered.position) / SCALE
-	if source.halves.is_empty():
-		var reach := source.pool if source.pool > 0.0 else source.radius
-		var half := Vector2(reach, reach) / SCALE
-		_canvas.draw_texture_rect(GLOW, Rect2(middle - half, half * 2.0), false, color)
-		return
-	for i: int in source.halves.size():
-		var place := source.halves[i]
-		place.position += middle
-		_canvas.draw_texture_rect_region(GLOW, place, source.cuts[i], color)
+	var spot := source.spot
+	if not source.pool:
+		var reach := Vector2.ONE * source.radius / SCALE
+		spot = Rect2(-reach, reach * 2.0)
+	spot.position += (source.place() - _covered.position) / SCALE
+	if source.mirrored:
+		spot.size.x = -spot.size.x
+	var drawing := source.pool if source.pool else GLOW
+	_canvas.draw_texture_rect(drawing, spot, false, _stored(source.glow()))
 
 
 ## Uma luz como o mapa a guarda.
