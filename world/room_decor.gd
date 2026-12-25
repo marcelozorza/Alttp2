@@ -88,12 +88,16 @@ var overhead := NOWHERE
 var lair_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
+## Os pedestais: [casas, qual dos desenhos do tema, se há uma estátua nele].
+var pedestals: Array[Array] = []
 ## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
 var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
+## As casas dos pedestais, que são parede e não têm face.
+var _plinths := {}
 ## O vão que uma peça grande sozinha toma, pela primeira casa do trecho de parede dele.
 var _featured := {}
 ## O meio das colunas entre dois vãos, em casas, por linha.
@@ -110,6 +114,8 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
+	if look.pedestals:
+		_raise_pedestals(shape)
 	for cell: Vector2i in ChapterMap.cells_in(area):
 		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
 			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
@@ -118,7 +124,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	ground = RoomFloor.new(map, area, look, hosts)
 	if hosts:
 		_host_boss()
-	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(map.is_face))
+	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
 	if not hosts:
@@ -183,6 +189,42 @@ static func foot_of(piece: Array) -> Vector2:
 static func place_of_pillar(cell: Vector2i, pillar: Texture2D) -> Rect2:
 	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 	return place.grow_individual(0.0, pillar.get_height() - place.size.y, 0.0, 0.0)
+
+
+## Verdadeiro na parede que se vê de frente, onde se pendura algo. O pedestal não é uma.
+func is_face(cell: Vector2i) -> bool:
+	return _map.is_face(cell) and not _plinths.has(cell)
+
+
+# --- Os pedestais ---------------------------------------------------------
+
+
+## Põe um pedestal em cada bloco solto de 2x2 casas. Os desenhos do tema se revezam pelo mapa,
+## como as peças de parede.
+func _raise_pedestals(shape: WallShape) -> void:
+	var kinds := range(look.pedestals.length(&"base"))
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var place := shape.pedestal_at(cell)
+		if not place.has_area() or place.position != cell:
+			continue
+		var kind: int = look.turns.order(kinds, place.get_center())[0]
+		look.turns.take(kind, place.get_center())
+		pedestals.append([place, kind, _is_clear_behind(place)])
+		for part: Vector2i in ChapterMap.cells_in(place):
+			_plinths[part] = true
+
+
+## Verdadeiro se atrás de um pedestal não há nada do jogo, que a estátua taparia: chão livre,
+## gelo ou buraco na fileira que ela esconde. Na de trás dela pode haver também uma parede.
+func _is_clear_behind(place: Rect2i) -> bool:
+	for cell: Vector2i in ChapterMap.cells_in(Rect2i(place.position + Vector2i.UP * 2, place.size)):
+		var is_vacant := (
+			_map.is_plain(cell) or _map.is_pit(cell) or _map.tile(cell) == MapLegend.ICE
+		)
+		var is_wall := _map.is_wall(cell) and cell.y < place.position.y - 1
+		if _map.used_ice.get(cell, false) or not (is_vacant or is_wall):
+			return false
+	return true
 
 
 # --- As paredes -----------------------------------------------------------
@@ -628,7 +670,7 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	var from := ChapterMap.cell_of(place.position).x
 	var wall := Rect2i(from, y, ChapterMap.cell_of(place.end).x - from + 1, 1)
 	for cell: Vector2i in ChapterMap.cells_in(wall):
-		if not _map.is_face(cell):
+		if not is_face(cell):
 			return false
 	var feet := Rect2i(wall.position + Vector2i.DOWN, wall.size)
 	# Ao lado do que gira com o vento, a peça se passaria por parte dele.
@@ -636,6 +678,9 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 		return false
 	for cell: Vector2i in pillars:
 		if place.intersects(place_of_pillar(cell, look.pillar)):
+			return false
+	for one: Array in pedestals:
+		if place.intersects(Pedestal.place_of(one[0])):
 			return false
 	return not (_meets_arch(place) or _hung.any(place.intersects))
 

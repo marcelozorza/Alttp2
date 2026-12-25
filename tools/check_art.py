@@ -36,7 +36,7 @@ OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
 FAMILIES = {
     f"{name}_": f"{name}_%s.res"
-    for name in ("tiles", "breach", "rubble", "corners", "patches", "doorway", "tones", "pillar", "sconce", "den", "fish", "ui")
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "doorway", "tones", "pillar", "pedestal", "sconce", "den", "fish", "ui")
 }
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.

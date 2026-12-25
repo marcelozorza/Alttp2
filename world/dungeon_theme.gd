@@ -72,6 +72,8 @@ const PATCHES := {
 	"mine": [[Vector2i(4, 2)], [Vector2i(4, 3), Vector2i(3, 2), Vector2i(2, 2)]],
 	"keep": [[Vector2i(4, 2), Vector2i(3, 3)], [Vector2i(3, 3), Vector2i(3, 2)]],
 }
+## Os temas que têm pedestais para os blocos soltos de 2x2 casas (Pedestal).
+const WITH_PEDESTALS: Array[String] = ["ice", "moss", "kennel", "sky", "mine", "keep"]
 ## Quantas casas tem cada faixa dessa folha. Há uma para cada altura do piso, que fica um tom
 ## mais claro a cada andar.
 const PATCH_ROW := 3
@@ -100,6 +102,9 @@ var tones: Texture2D
 var colors := PackedColorArray()
 ## A coluna que fica solta no meio do chão.
 var pillar: Texture2D
+## Os pedestais que tomam o lugar dos blocos soltos de 2x2 casas (Pedestal), ou nada, no tema
+## em que esse bloco é de parede.
+var pedestals: SpriteSheet
 ## Fundo dos buracos, as nuvens ou a névoa que correm sobre ele e quanto ele
 ## mesmo anda, em pixels do mundo por segundo (PitCanvas).
 var pit := "res://art/pit_dark.res"
@@ -575,6 +580,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
 	theme._list_colors()
 	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
+	if theme.name in WITH_PEDESTALS:
+		theme.pedestals = load("res://art/pedestal_%s.res" % theme.name)
 	theme._cut_patches()
 	return theme
 

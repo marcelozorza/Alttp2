@@ -22,6 +22,13 @@ const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 const FACE_TOP := 8.0 * ArtTexture.PIXEL
 ## Até quantas casas de largura uma ilha da torre fica sem a moldura do chão.
 const ISLET := 2
+## Um tom a menos nas faces do norte e dos lados de um bloco solto. A luz vem do alto e da
+## frente, e a do sul fica como está.
+const TURNED_SHADE := Color(0.76, 0.74, 0.80)
+## A sombra de um bloco solto no piso, para o leste e para o sul: a largura de cada faixa, em
+## pixels do mundo, da mais comprida à mais curta, e a força de cada uma. Elas se somam.
+const BLOCK_CAST: Array[float] = [20.0, 14.0]
+const BLOCK_CAST_FORCE := 0.20
 ## De cada cem pedras da borda de um buraco, quantas estão lascadas.
 const CHIPPED_CHANCE := 22
 const DIAGONALS := {
@@ -88,6 +95,9 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		if _shape.is_floor(cell):
 			_paint_shadows(canvas, look, cell)
+			_cast_block(canvas, look, cell)
+	for one: Array in decor.pedestals:
+		Pedestal.paint_base(canvas, look, one[0], one[1])
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.ground.strewn:
@@ -227,6 +237,28 @@ func _starts_shade(cell: Vector2i, step: Vector2i, level: int) -> bool:
 	return not (_shades(cell + before, level) or _shades(cell + before + step, level))
 
 
+## A sombra comprida de um bloco solto. Com as quatro faces à vista, só a de toda parede não
+## bastava, e ele se lia como um buraco. Ela começa um pouco abaixo da quina do norte e um pouco
+## à direita da do oeste, porque a luz vem do alto e da esquerda.
+func _cast_block(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	var west := _shape.is_loose(cell + Vector2i.LEFT)
+	var north := _shape.is_loose(cell + Vector2i.UP)
+	var corner := _shape.is_loose(cell - Vector2i.ONE)
+	if not (west or north or corner):
+		return
+	var shade := Color(look.colors[0], BLOCK_CAST_FORCE)
+	var tile := TileAtlas.TILE
+	for reach: float in BLOCK_CAST:
+		var place := Rect2(Vector2.ZERO, Vector2(reach, reach))
+		if north:
+			place = Rect2(0.0 if corner else reach, 0.0, tile, reach)
+		elif west:
+			place = Rect2(0.0, 0.0 if corner else reach, reach, tile)
+		place = place.intersection(Rect2(Vector2.ZERO, Vector2(tile, tile)))
+		place.position += Vector2(cell) * tile
+		canvas.draw_rect(place, shade)
+
+
 func _shades(cell: Vector2i, level: int) -> bool:
 	return _shape.is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
 
@@ -347,24 +379,42 @@ func _is_brink(cell: Vector2i) -> bool:
 
 func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var atlas := look.atlas
+	if look.pedestals and _shape.pedestal_at(cell).has_area():
+		_paint_under(canvas, look, cell)
+		return
 	var is_low := _shape.is_low(cell)
+	var is_loose := _shape.is_loose(cell)
 	if is_low:
 		_paint_lid(canvas, atlas, cell)
+	elif is_loose:
+		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.LID, cell), cell)
 	if _shape.is_open(cell + Vector2i.DOWN):
-		_paint_face(canvas, look, cell, FACE_TOP if is_low else 0.0)
-	elif not is_low:
+		_paint_face(canvas, look, cell, FACE_TOP if is_loose else 0.0)
+	elif not is_loose:
 		_paint_cap(canvas, atlas, cell)
 	if is_low:
 		return
+	var tint := TURNED_SHADE if is_loose else Color.WHITE
 	if _shape.is_open(cell + Vector2i.UP):
-		_paint_back(canvas, atlas, cell)
+		_paint_back(canvas, atlas, cell, tint)
 	if _shape.is_stub(cell):
 		return
 	for side: int in [-1, 1]:
 		if _shape.is_open(cell + Vector2i(side, 0)):
-			_paint_side(canvas, atlas, cell, side)
+			_paint_side(canvas, atlas, cell, side, tint)
 		else:
-			_paint_nooks(canvas, atlas, cell, side)
+			_paint_nooks(canvas, atlas, cell, side, tint)
+
+
+## O piso embaixo de um pedestal, que aparece nas quinas dele, na altura do que há ao lado. No
+## céu aberto não há piso.
+func _paint_under(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	var beside := _shape.pedestal_at(cell).position + Vector2i.LEFT
+	if _map.is_pit(beside):
+		return
+	var level := _map.height_level(beside)
+	var from := TileAtlas.pattern(TileAtlas.FLOORS[level], cell, TileAtlas.FLOOR_PATTERNS[level])
+	TileAtlas.stamp(canvas, look.atlas, from, cell)
 
 
 ## A face do norte. skip é quanto do alto da casa fica como está, em pixels do mundo.
@@ -376,7 +426,7 @@ func _paint_face(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, skip: f
 		TileAtlas.stamp(canvas, look.atlas, detail, cell)
 
 
-## A laje de um bloco baixo, com a quina onde ele acaba. Cada metade da casa olha o lado
+## A laje de um bloco solto e baixo, com a quina onde ele acaba. Cada metade da casa olha o lado
 ## dela.
 func _paint_lid(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 	TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.LID, cell), cell)
@@ -390,11 +440,12 @@ func _paint_lid(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 
 ## A face do sul. Ela é baixa na parede fina e em cima do canto de outra sala: a quina dele sobe
 ## até ela, e a face inteira acaba ali, com uma sombra.
-func _paint_back(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+func _paint_back(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, tint: Color) -> void:
 	if not _shape.shows_back(cell):
-		TileAtlas.stamp_low(canvas, atlas, TileAtlas.Low.PLAIN, cell, -1, TileAtlas.TILE)
+		var plain := TileAtlas.Low.PLAIN
+		TileAtlas.stamp_low(canvas, atlas, plain, cell, -1, TileAtlas.TILE, TileAtlas.LOW, tint)
 		return
-	TileAtlas.stamp(canvas, atlas, _back_at(cell), cell)
+	TileAtlas.stamp(canvas, atlas, _back_at(cell), cell, tint)
 	for side: int in [-1, 1]:
 		var nook := _shape.nook_below(cell, side)
 		if nook:
@@ -404,7 +455,9 @@ func _paint_back(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 
 ## A parede com chão de um lado, na parte da casa que dá para ele. Ela vira na quina com a
 ## face do norte ou com a do sul.
-func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
+func _paint_side(
+	canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int, tint: Color
+) -> void:
 	var north := _shape.is_open(cell + Vector2i.UP)
 	var turn := TileAtlas.Turn.STRAIGHT
 	if _shape.is_open(cell + Vector2i.DOWN):
@@ -412,33 +465,38 @@ func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int
 	elif north and _shape.shows_back(cell):
 		turn = TileAtlas.Turn.BACK_CORNER
 	var width := _shape.width_of(cell, side)
-	TileAtlas.stamp_side(canvas, atlas, _side_at(cell, turn, side, width), cell, side, width)
+	var from := _side_at(cell, turn, side, width)
+	var tile := TileAtlas.TILE
+	TileAtlas.stamp_side(canvas, atlas, from, cell, side, width, 0.0, tile, tint)
 	if north and not _shape.shows_back(cell):
-		TileAtlas.stamp_low(
-			canvas, atlas, _low_at(TileAtlas.Low.CORNER, side, width), cell, side, width
-		)
+		var strip := _low_at(TileAtlas.Low.CORNER, side, width)
+		TileAtlas.stamp_low(canvas, atlas, strip, cell, side, width, TileAtlas.LOW, tint)
 
 
 ## Os cantos de dentro da sala: as faces das duas casas vizinhas continuam nesta e se
 ## encontram na diagonal.
-func _paint_nooks(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
+func _paint_nooks(
+	canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int, tint: Color
+) -> void:
 	var beside := cell + Vector2i(side, 0)
+	var tile := TileAtlas.TILE
+	var low := TileAtlas.LOW
 	if not _shape.is_open(cell + Vector2i.DOWN) and _shape.is_open(beside + Vector2i.DOWN):
 		var width := _shape.width_of(cell + Vector2i.DOWN, side)
 		var nook := _side_at(cell, TileAtlas.Turn.FRONT_NOOK, side, width)
 		TileAtlas.stamp_side(canvas, atlas, face_at(cell), cell, side, width, FACE_TOP)
-		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
+		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width, 0.0, tile, tint)
 	if not _shape.is_open(cell + Vector2i.UP) and _shape.is_open(beside + Vector2i.UP):
 		var width := _shape.width_of(cell + Vector2i.UP, side)
 		if _shape.shows_back_beside(beside, -side):
 			var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK, side, width)
-			TileAtlas.stamp_side(canvas, atlas, _back_at(cell), cell, side, width)
-			TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
+			TileAtlas.stamp_side(canvas, atlas, _back_at(cell), cell, side, width, 0.0, tile, tint)
+			TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width, 0.0, tile, tint)
 		else:
 			var from := _side_at(cell, TileAtlas.Turn.STRAIGHT, side, width)
-			TileAtlas.stamp_side(canvas, atlas, from, cell, side, width, 0.0, TileAtlas.LOW)
+			TileAtlas.stamp_side(canvas, atlas, from, cell, side, width, 0.0, low, tint)
 			var strip := _low_at(TileAtlas.Low.NOOK, side, width)
-			TileAtlas.stamp_low(canvas, atlas, strip, cell, side, width)
+			TileAtlas.stamp_low(canvas, atlas, strip, cell, side, width, low, tint)
 
 
 ## O topo da parede.

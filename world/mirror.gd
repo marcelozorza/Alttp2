@@ -51,8 +51,10 @@ class Walls:
 
 	func _draw() -> void:
 		for cell: Vector2i in ChapterMap.cells_in(decor.area):
-			if view.map.is_face(cell):
+			if decor.is_face(cell):
 				_stamp(RoomPainter.face_at(cell), Vector2(cell) * TileAtlas.TILE)
+		for one: Array in decor.pedestals:
+			Pedestal.reflect(self, decor.look, one, STILL)
 		for corner: Vector2 in decor.piers:
 			_stamp(TileAtlas.PIER, corner)
 		for prop: Array in decor.ground.strewn + decor.hangings:

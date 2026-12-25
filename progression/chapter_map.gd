@@ -90,6 +90,9 @@ var height := 0
 ## Todas as casas da grade, linha por linha.
 var cells: Array[Vector2i] = []
 
+## Só no mapa de quem desenha: as casas do lago, e se o gelo tomou nelas o lugar de um inimigo ou
+## de uma tocha.
+var used_ice: Dictionary[Vector2i, bool] = {}
 var _rows: Array[String] = []
 var _blocks := {}
 ## O caractere de cada casa e o que já se procurou uma vez: as casas de um caractere
@@ -122,7 +125,10 @@ func to_draw() -> ChapterMap:
 		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
 			for cell: Vector2i in cells_in(wall):
 				rows[cell.y][cell.x] = PILLAR
-	return ChapterMap.new(rows, _blocks)
+	var drawn := ChapterMap.new(rows, _blocks)
+	for cell: Vector2i in iced_cells():
+		drawn.used_ice[cell] = tile(cell) != MapLegend.ICE
+	return drawn
 
 
 ## Verdadeiro na parede que não encosta em outra nem em nada do jogo. Ao lado de uma porta
