@@ -1,5 +1,6 @@
 """O que os gatos da caverna de gelo e os do canil deixaram pelas paredes: o barco preso na
-neve, o acampamento, o arranhador, a roda de correr. Peças grandes, como as de furniture.py.
+neve, o acampamento, o arranhador, a roda de correr. Peças grandes, como as de furniture.py, e
+o pouco que ficou pelo chão da caverna, meio coberto de neve.
 t, de 0 a 1, é o ponto do laço das que se mexem."""
 
 import math
@@ -255,6 +256,64 @@ def _knit(local, _model, _part):
     """Ponto de tricô."""
     x, y = local[:, 0], local[:, 1]
     return {}, np.where((x * 1.1 + np.abs((y + 60) % 3.0 - 1.5) * 0.9 + 60) % 2.4 < 0.8, -0.12, 0.02).astype(np.float32)
+
+
+def lost_mitten():
+    """Uma luva que alguém perdeu, deitada no chão com o punho para o fundo."""
+    m = Model()
+    wool = Material("wine", shift=0.10, paint=_knit)
+    with m.push((0, 1.6, 0), (0, 24, 0)):
+        m.box((0, 0, 3.0), (5.0, 2.0, 6.6), wool, round=2.0)
+        m.limb((4.0, 0.2, 4.0), (8.6, 0, 0.6), 2.3, 2.0, wool)
+        m.box((0, 0.2, -6.4), (4.6, 2.3, 2.4), Material("bone", shift=0.02), round=1.2)
+    return m
+
+
+# A neve que assentou em cima das coisas pequenas e as pedras de cada grupo: onde fica, o
+# tamanho e o giro.
+CAPPED = Material("ice_floor", shift=0.20, contrast=0.7)
+STONES = (
+    (((-9, -1), 7.4, 14), ((5.5, -4), 5.6, 200), ((14.5, 3), 4.2, 100), ((3.5, 6), 2.8, 40)),
+    (((7.5, -2), 6.6, 310), ((-6, 1.5), 4.8, 60), ((-14, 5), 2.6, 170)),
+)
+
+
+def capped_stones(group):
+    """Pedras com um gorro de neve em cima."""
+    m = Model()
+    stone = Material("ice_wall", shift=-0.02)
+    for (x, z), size, turn in STONES[group]:
+        m.stone((x, size * 0.42, z), (size * 1.12, size * 0.92, size), stone, (12, turn, -8), size * 0.42)
+        m.ball((x - size * 0.16, size * 1.18, z - size * 0.1), (size * 0.80, size * 0.30, size * 0.74), CAPPED, blend=2)
+    return m
+
+
+# Os galhos secos: a haste, os ramos que saem dela e a neve deitada por cima.
+BRANCHES = (
+    (
+        ((-19, 2.0, 4), (-9, 3.4, 2), (2, 3.0, 0), (12, 4.6, -3), (20, 6.4, -6)),
+        (((-7, 3.4, 2), (-1, 9.5, -4), (4, 11.5, -5)), ((5, 3.2, 0), (13, 2.4, 7), (14, 2.4, 7.6))),
+        (((-16, 4.2, 3.4), (-8, 5.4, 1.4), 1.7), ((0, 5.0, -0.6), (8, 5.8, -2.4), 1.5), ((-4, 8.0, -1.6), (-1, 10.6, -3.8), 1.0)),
+    ),
+    (
+        ((18, 2.0, 5), (9, 3.2, 1), (0, 3.0, 0), (-9, 4.0, 2), (-17, 5.0, -1)),
+        (((1, 3.2, 0), (-6, 7.0, -6), (-9, 10.0, -8)), ((9, 3.2, 1), (3, 2.4, 7), (0, 2.2, 8.4))),
+        (((15, 4.0, 3.6), (8, 5.2, 0.8), 1.6), ((-2, 5.0, 0.4), (-9, 5.8, 1.4), 1.4)),
+    ),
+)
+
+
+def dry_branch(kind):
+    """Galho seco caído, com a neve que assentou em cima."""
+    m = Model()
+    bark = Material("brown", shift=0.02)
+    stem, twigs, snow = BRANCHES[kind]
+    _path(m, stem, 2.3, 0.8, bark, blend=1)
+    for twig in twigs:
+        _path(m, twig, 1.3, 0.4, bark)
+    for a, b, r in snow:
+        m.limb(a, b, r, r * 0.7, CAPPED)
+    return m
 
 
 def snowshoes():

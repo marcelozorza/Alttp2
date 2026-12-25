@@ -10,6 +10,8 @@ import numpy as np
 from . import fx, palette
 
 T = 48
+# O pontilhado de 4 por 4 com que um tom vira outro (stipple).
+DOTS = (np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) + 0.5) / 16
 
 
 class Rng(np.random.RandomState):
@@ -171,6 +173,13 @@ def _around(count, reach):
 def per_label(labels, seed, low=0.0, high=1.0):
     values = Rng(seed).rand(labels.max() + 1) * (high - low) + low
     return values[labels]
+
+
+def stipple(shape):
+    """O pontilhado num pedaço de chão: a partir de que força, de 0 a 1, cada pixel passa para o
+    tom seguinte."""
+    h, w = shape
+    return np.tile(DOTS, (h // 4 + 1, w // 4 + 1))[:h, :w]
 
 
 def even_out(value, labels):

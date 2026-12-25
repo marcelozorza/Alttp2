@@ -8,13 +8,13 @@ extends Node2D
 ## A chapa se repete a cada 12 casas, e a neve do piso acaba num barranco baixo na
 ## beirada dela, com a sombra do lado do lago. A neve passa um pouco para fora e cobre a
 ## quina das casas, então o campo parece um lago. Ao lado de uma parede, mesmo a rachada que
-## ainda está de pé, ela para no pé dela. Tudo vem de uma textura só (tools/pixel/frozen.py).
+## ainda está de pé, ela para no pé dela. Tudo vem de uma textura só, a do tema da sala
+## (DungeonTheme.ice), desenhada em tools/pixel/frozen.py. No moinho a beirada é de geada.
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, logo acima do chão das
 ## salas e abaixo do reflexo (world/mirror.gd). A neve fica num nó à parte, que
 ## vai por cima do reflexo.
 
-const TEXTURE := preload("res://art/ice_floor.res")
 ## Lado do padrão da chapa e o das beiradas retas, em casas.
 const PATTERN := 12
 const RIM_PATTERN := 4
@@ -58,7 +58,7 @@ func _physics_process(_delta: float) -> void:
 func _draw() -> void:
 	for cell: Vector2i in cells:
 		var from := Vector2i(posmod(cell.x, PATTERN), posmod(cell.y, PATTERN))
-		TileAtlas.stamp(self, TEXTURE, from, cell)
+		TileAtlas.stamp(self, _view.theme_of(cell).ice, from, cell)
 
 
 func _paint_snow() -> void:
@@ -88,9 +88,8 @@ func _paint_rim(cell: Vector2i, side: Vector2i) -> void:
 	var quarter := Vector2(side.maxi(0))
 	var corner := quarter * tile / 2.0 - over * (Vector2.ONE - quarter)
 	var size := Vector2(tile, tile) / 2.0 + over
-	snow.draw_texture_rect_region(
-		TEXTURE, Rect2(Vector2(cell) * tile + corner, size), Rect2(from + corner, size)
-	)
+	var place := Rect2(Vector2(cell) * tile + corner, size)
+	snow.draw_texture_rect_region(_view.theme_of(cell).ice, place, Rect2(from + corner, size))
 
 
 ## Quanto a neve passa para a casa ao lado: nada no gelo, que emenda, nem na parede.

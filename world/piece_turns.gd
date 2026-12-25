@@ -1,6 +1,6 @@
 class_name PieceTurns
 extends RefCounted
-## O revezamento das peças de parede de um tema (RoomDecor): guarda onde cada uma já está no
+## O revezamento das peças de um tema (RoomDecor e RoomFloor): guarda onde cada uma já está no
 ## mapa e põe na frente a que tem a igual mais longe. Assim uma peça só se repete em paredes
 ## vizinhas quando nenhuma outra cabe. A que o tema lista mais de uma vez volta mais cedo.
 

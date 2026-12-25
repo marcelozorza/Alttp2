@@ -205,13 +205,26 @@ func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> v
 	var shades := {}
 	for step: Vector2i in SIDE_SHADOWS:
 		shades[step] = _shades(cell + step, level)
-		if shades[step]:
-			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
+		if not shades[step]:
+			continue
+		var from: Vector2i = SIDE_SHADOWS[step]
+		if look.slants_shade and _starts_shade(cell, step, level):
+			from = TileAtlas.SHADOW_STARTS[step]
+		TileAtlas.stamp(canvas, look.atlas, from, cell)
 	for side: Vector2i in DIAGONALS:
 		if shades[Vector2i(side.x, 0)] or shades[Vector2i(0, side.y)]:
 			continue
 		if _shape.is_wall(cell + side):
 			TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
+
+
+## Verdadeiro na primeira casa da sombra de um muro, do lado da luz, que vem do alto e da
+## esquerda.
+func _starts_shade(cell: Vector2i, step: Vector2i, level: int) -> bool:
+	if not TileAtlas.SHADOW_STARTS.has(step):
+		return false
+	var before := -Vector2i.ONE - step
+	return not (_shades(cell + before, level) or _shades(cell + before + step, level))
 
 
 func _shades(cell: Vector2i, level: int) -> bool:

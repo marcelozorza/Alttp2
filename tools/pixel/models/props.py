@@ -468,14 +468,6 @@ def rubble():
     return m
 
 
-def snow_pile():
-    m = Model()
-    m.ball((-4, 3, 0), (11.5, 13, 9), SNOW)
-    m.ball((8, 1, 2), (10, 9, 7), SNOW, blend=3)
-    m.ball((-13.4, 0, 4), (6.4, 6, 5), SNOW, blend=2)
-    return m
-
-
 def tuft(m, at, height=9.0, count=7, seed=0, material=GRASS, spread=4.0):
     r = np.random.default_rng(seed)
     for i in range(count):

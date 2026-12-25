@@ -3,7 +3,7 @@ mexem têm, além do desenho parado, a folha do movimento."""
 
 from functools import lru_cache
 
-from .. import cloth, sdf, water
+from .. import cloth, drifts, fx, palette, sdf, water
 from ..models import heirlooms as h
 from ..models import pastimes, trades
 from ..models import props as p
@@ -19,6 +19,17 @@ HOURS = 48
 def _still(name, model, size, foot=None, **options):
     foot = foot or (size[0] / 2, size[1] - 3)
     return Still(name, lambda: sdf.render(model(), size, foot, **options))
+
+
+def _settled(name, model, size, foot, ink, snow, seed, **options):
+    """O que ficou esquecido na neve: o contorno é o tom mais escuro da peça, e a neve cobre o pé
+    dela, na linha snow."""
+
+    def draw():
+        image = sdf.render(model(), size, foot, outline=False, **options)
+        return drifts.settled(fx.outline(image, palette.RAMPS[ink][0]), snow, seed)
+
+    return Still(name, draw)
 
 
 def _sided(name, model, size, foot):
@@ -103,7 +114,12 @@ def items():
         *_moving("glow_shrooms", (48, 36), (24, 34), trades.glow_shrooms, _posed(SWAYS, trades.glow_shrooms, (48, 36), (24, 34)), 9),
         _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),
         _still("rubble", p.rubble, (36, 24), (18, 15)),
-        _still("snow_pile", p.snow_pile, (42, 30), (21, 22)),
+        *[Still(name, lambda kind=kind: drifts.drift(*kind)) for name, kind in drifts.KINDS.items()],
+        _settled("stones_capped", lambda: pastimes.capped_stones(0), (51, 33), (24, 22), "ice_wall", 26, 3),
+        _settled("stones_few", lambda: pastimes.capped_stones(1), (48, 30), (24, 20), "ice_wall", 24, 11),
+        _settled("branch_dry", lambda: pastimes.dry_branch(0), (51, 33), (24, 21), "brown", 25, 5),
+        _settled("branch_bent", lambda: pastimes.dry_branch(1), (48, 33), (24, 21), "brown", 25, 9),
+        _settled("mitten_lost", pastimes.lost_mitten, (33, 27), (15, 14), "wine", 24, 7, pitch=0.95),
         _still("grass_tuft", p.grass_tuft, (36, 27), (18, 20)),
         _still("dog_bowl", p.dog_bowl, (30, 18), (15, 12)),
         _still("flour_sack", p.flour_sack, (36, 36), (15, 30)),

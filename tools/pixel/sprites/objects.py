@@ -186,6 +186,7 @@ def items():
         message,
         rail,
         Still("ice_floor", frozen.ice_floor),
+        Still("ice_boards", frozen.ice_boards),
         Still("mine_track", track.track_sheet),
         Still("runner", lambda: runner.runner_sheet(seed=310)),
         Still("exit_door", plates.exit_door),
