@@ -35,7 +35,7 @@ const LINE_WIDTH := 2.0
 ## Um pixel de arte, para o brilho da costura.
 const STITCH := ArtTexture.PIXEL
 ## A sombra dela no chão, e a mesma na neve, azul como as outras de lá.
-const LINE_SHADOW := Color("#120d18", 0.30)
+const LINE_SHADOW := Color("#120d18", 0.46)
 const LINE_SHADOW_SNOW := Color("#37608f", 0.46)
 ## Pedaços da guia desenhada, quanto ela cede no meio quando volta solta e quanto disso cede
 ## por tick, para não passar de esticada a frouxa de um quadro para o outro.
