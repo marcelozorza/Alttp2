@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
-from .bosses import PLATE, PLATE_DARK, STEEL, TRIM, VISOR
+from .bosses import PLATE, STEEL, TRIM, VISOR
 from .common import chip, crack, stripes
 from .crab import SHELLS
 from .hound import ARMOR, ARMOR_CHIP, ARMOR_CRACK, ICICLE, MOSSY, STONE, STONE_CHIP, Coat, head
@@ -16,6 +16,8 @@ from .props import grain
 STONE_CLAW = Material("cement", shift=0.26)
 # A estátua sem a luz dos olhos.
 BLIND = Coat.shell(STONE, {"y": "#717073", "k": "#1e1c23"}, {"k": "#17151f", "w": "#d4d1ca"}, 0.0, chips=STONE_CHIP)
+# O ferro do Rei sem o vermelho do tapete que ele reflete de pé.
+PLAIN_IRON = Material("iron", shift=0.05, gloss=0.8)
 # O avesso de uma peça oca, que aparece quando ela vira no ar.
 HOLLOW = Material("iron", shift=-0.40, contrast=0.2)
 # O gelo do guardião antigo, escuro e fosco: a luz para no quinto tom da rampa. A neve e os
@@ -42,6 +44,8 @@ def _axis(way, turn):
 
 # ------------------------------------------------------------ guardiões de gelo
 
+LOW, HIGH, HORN, CLAW, TIP = SHELLS["shell"]
+
 
 def _horn(m, plate, horn, tip, snow=False):
     """O gelo que cobria um espinho da casca, ainda com a placa de onde ele saía."""
@@ -55,15 +59,14 @@ def _horn(m, plate, horn, tip, snow=False):
             m.ball((-3.4, 7.4, 1.6), (2.0, 3.4, 2.6), SNOW, blend=2)
 
 
-def _claw(m, skin):
+def _claw(m):
     """Um dedo da pinça, curvo, com os dentes de dentro e a ponta escura."""
-    _low, high, _horn_, claw, tip = SHELLS[skin]
     points = ((-9.6, -7.0, 0), (-8.6, -0.4, 0), (-4.0, 4.6, 0), (2.8, 5.0, 0), (8.4, 1.0, 0), (11.6, -5.4, 0))
     with m.push((0, 0, 0), (-10, 0, 10)):
-        for a, b, ra, rb, hue in zip(points, points[1:], (4.6, 5.2, 5.0, 4.2, 2.9), (5.2, 5.0, 4.2, 2.9, 0.6), (claw, claw, claw, claw, tip)):
+        for a, b, ra, rb, hue in zip(points, points[1:], (4.6, 5.2, 5.0, 4.2, 2.9), (5.2, 5.0, 4.2, 2.9, 0.6), (CLAW, CLAW, CLAW, CLAW, TIP)):
             m.limb(a, b, ra, rb, hue, blend=1.5)
         for x, y, u, v in ((-4.0, -1.0, 2.0, -3.6), (0.6, 0.6, 1.2, -4.4), (4.8, -0.6, 0.0, -4.0)):
-            m.limb((x, y, 1.0), (x + u, y + v, 1.6), 2.0, 0.5, high)
+            m.limb((x, y, 1.0), (x + u, y + v, 1.6), 2.0, 0.5, HIGH)
 
 
 def _icicle(m, long=1.0):
@@ -148,15 +151,15 @@ def _pauldron(m):
 
 
 def _helm(m):
-    """O elmo vazio, tombado, com a fenda em T escura. A coroa fica na cabeça dele."""
-    with m.push((0, 0, 0), (4, 12, 17)):
-        m.ball((0, 1.0, 0), (9.8, 11.0, 10.2), PLATE)
-        m.limb((0, -4.4, 3.0), (0, -8.8, 4.8), 7.2, 5.0, PLATE, blend=2)
+    """O elmo vazio, tombado de costas, com a fenda em T escura. A coroa fica na cabeça dele."""
+    with m.push((0, 0, 0), (-30, 10, 26)):
+        m.ball((0, 1.0, 0), (9.8, 11.0, 10.2), PLAIN_IRON)
+        m.limb((0, -4.4, 3.0), (0, -8.8, 4.8), 7.2, 5.0, PLAIN_IRON, blend=2)
         m.box((0, 1.2, 9.2), (7.4, 1.9, 2.2), VISOR, round=0.6)
         m.box((0, -4.0, 10.0), (1.5, 5.4, 1.8), VISOR, round=0.6)
         m.box((0, 7.0, 8.8), (1.4, 4.6, 1.8), TRIM, round=0.6)
         m.limb((0, 9.6, -6.0), (0, -4.0, -9.8), 1.5, 1.5, TRIM)
-        m.cylinder((0, -7.8, -0.8), 10.8, 2.4, PLATE_DARK, top=9.0, round=0.8)
+        m.cylinder((0, -7.8, -0.8), 10.8, 2.4, PLAIN_IRON, top=9.0, round=0.8)
         m.cylinder((0, -9.8, -0.8), 9.2, 1.4, HOLLOW)
 
 
@@ -208,11 +211,9 @@ def _sheeting(m, size, material, rng):
 
 FROST = Material("ice", shift=-0.06, gloss=0.6, contrast=1.1)
 CLEAR = Material("ice", shift=-0.02, gloss=0.6, contrast=1.1)
-PLAIN_IRON = Material("iron", shift=0.05, gloss=0.8)
-LOW, _HIGH, HORN, _CLAW, TIP = SHELLS["shell"]
 # De cada casca: as peças dela, com a parte do corpo de que saem, e o que o resto dela vira.
 KINDS = {
-    "crab": ({"head": lambda m: _horn(m, LOW, HORN, TIP), "body": lambda m: _claw(m, "shell")}, _splinter, CLEAR),
+    "crab": ({"head": lambda m: _horn(m, LOW, HORN, TIP), "body": _claw}, _splinter, CLEAR),
     "elder": (
         {"head": _harpoon, "body": _icicle, "body_low": lambda m: _icicle(m, 0.7), "head_back": lambda m: _horn(m, OLD_ICE, OLD_ICE, OLD_TIP, True)},
         _splinter,
