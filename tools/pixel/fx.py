@@ -102,7 +102,8 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     grossura na lâmina, de quantos a quantos graus atrás dela ele vai e o quanto ele já
     nasce escuro. O que não começa na lâmina é um pedaço solto, fino nas duas pontas. taper
     diz quão depressa os riscos afinam. light é a luz que estica a lâmina até o alcance: a
-    que distância da pata ela começa, a meia largura ali e a da ponta."""
+    que distância da pata ela começa, a meia largura ali e a de perto da ponta, que é
+    afiada."""
     width, height = size
     y, x = (np.mgrid[0 : height * samples, 0 : width * samples] + 0.5) / samples
     x, y = x - center[0], y - center[1]
@@ -118,13 +119,13 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     behind = (edge - np.degrees(np.arctan2(y, x))) * (1 if clockwise else -1)
     behind = (behind + 60.0) % 360.0 - 60.0
     tone = np.full(r.shape, -1.0)
-    fade = max([32.0, *(0.42 * streak[4] for streak in streaks)])
+    fade = max([23.0, *(0.42 * streak[4] for streak in streaks)])
     for i, (outer, far, thick, start, stop, *look) in enumerate(streaks):
         u = (behind - start) / (stop - start)
         rim = outer + (far - outer) * np.clip(u, 0, 1) ** 0.8
         if start <= 0 and outer >= reach:
             # Junto da lâmina o rastro fica mais curto, e a ponta dela aparece.
-            rim -= 5.0 * np.clip(1 - behind / 12.0, 0, 1) ** 1.6
+            rim -= 11.0 * np.clip(1 - behind / 15.0, 0, 1) ** 1.6
         body = thick * np.clip(1 - u, 0, 1) ** taper
         if start > 0:
             body = thick * np.clip(u / 0.3, 0, 1) ** 0.6 * np.clip((1 - u) / 0.7, 0, 1) ** taper
@@ -134,14 +135,18 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
         whole = wave > 0.9 - 1.3 * body
         body = np.maximum(body, 1.2)
         inside = (u >= 0) & (u <= 1) & (r <= rim) & (r > rim - body) & whole
-        shade = (look[0] if look else 0.0) + behind / fade + 1.3 * np.clip((rim - r) / body, 0, 1)
-        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 3))), tone)
+        # Na cauda, a beira de dentro escurece mais: ela aparece até no gelo claro.
+        old = np.clip(behind / fade, 0, 1.2)
+        shade = (look[0] if look else 0.0) + behind / fade + (1.3 + 1.2 * old) * np.clip((rim - r) / body, 0, 1)
+        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 4))), tone)
     if light:
         begin, base, tip = light
         out = (x - grip[0]) * along[0] + (y - grip[1]) * along[1]
         side = np.abs((x - grip[0]) * along[1] - (y - grip[1]) * along[0])
         share = np.clip((out - begin) / (length - begin), 0, 1)
-        tone = np.where((out >= begin) & (out <= length) & (side <= base + (tip - base) * share), 5.0, tone)
+        sharp = np.clip((length - out) / 15.0, 0, 1) ** 0.85 * np.clip(0.4 + (out - begin) / 7.0, 0, 1)
+        half = np.maximum((base + (tip - base) * share) * sharp, 0.55)
+        tone = np.where((out >= begin) & (out <= length) & (side <= half), 5.0, tone)
     blocks = tone.reshape(height, samples, width, samples).transpose(0, 2, 1, 3).reshape(height, width, -1)
     full = blocks >= 0
     count = full.sum(axis=2)
