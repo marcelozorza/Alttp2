@@ -346,12 +346,14 @@ TONGUE = Material("red", shift=-0.02, contrast=0.6)
 
 
 def _hood_marks(local, _model, _part):
-    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo."""
+    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. A aba dele tem
+    um fio claro, que a solta do piso escuro das ruínas."""
     x, y, z = local.T
     wide = np.abs(x)
     chest = (z > 0) & (wide < 8.4 - 0.045 * (y - 1.0) ** 2) & (y < 0.05 * wide**1.5 - 0.8)
     scales = 0.44 - 0.17 * (np.sin(y * 1.2 + 0.8) > 0.4)
-    return {"tan": chest}, np.where(chest, scales, 0.0).astype(np.float32)
+    edge = (np.abs(z) < 1.4) & (y > -6.0)
+    return {"tan": chest}, np.where(chest, scales, np.where(edge, 0.38, 0.0)).astype(np.float32)
 
 
 HOOD = Material("green", shift=-0.19, contrast=0.72, paint=_hood_marks)
@@ -414,9 +416,11 @@ def snake(clip, t, view):
     high, far = (27.0, 0.78) if away else (22.4, 0.7)
     m.ball((sway * 0.8, high * rear, 2.0 + ahead * far), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
     m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 4.2 if away else 5.2, BELLY)
-    lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
-    lying /= np.linalg.norm(lying)
-    m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
+    if view == "up":
+        # Só de costas: de lado, no bote, aparecia metade dele, um V solto no pescoço.
+        lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
+        lying /= np.linalg.norm(lying)
+        m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
         m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
         m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
