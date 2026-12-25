@@ -296,27 +296,39 @@ const WINDMILL := [
 ]
 
 const SKY_TOWER := [
-	# Andar 1: o olho do outro lado do buraco abre a escada.
-	["throw", Vector2i(28, 40), UP],
-	["expect", Vector2i(0, 36), ChapterMap.Block.EYE_DOOR],
+	# Andar 1: a parede de fogo, e a primeira queda, para o jardim do térreo.
 	["chest", "D"],
-	# Andar 2: o buraco em cima do cercado da chave A.
-	["go", Vector2i(4, 49)],
-	["chest", "A"],
-	["go", Vector2i(7, 52)],
-	["go", Vector2i(11, 49)],
-	["chest", "B"],
-	# Ventos: o cata-vento da ilha.
-	["blow", Vector2i(92, 46), DOWN, 80],
-	["expect", Vector2i(76, 38), ChapterMap.Block.PINWHEEL_DOOR],
+	["throw", Vector2i(68, 64), RIGHT],
+	["expect", Vector2i(44, 54), ChapterMap.Block.EYE_DOOR],
+	# A arena, e o olho da torrinha, que abre a escada.
 	["chest", "E"],
-	# Andar 3: a queda na ilha das orelhas.
+	["throw", Vector2i(10, 54), RIGHT],
+	["expect", Vector2i(0, 44), ChapterMap.Block.EYE_DOOR],
+	# Andar 2: a queda no cercado da chave A.
+	["chest", "A"],
+	["go", Vector2i(5, 59)],
+	["go", Vector2i(8, 58)],
+	# Os dois cata-ventos, um de cada beira do poço.
+	["blow", Vector2i(50, 45), RIGHT, 80],
+	["blow", Vector2i(63, 49), UP, 80],
+	["expect", Vector2i(40, 32), ChapterMap.Block.PINWHEEL_DOOR],
+	# Andar 3: do trampolim se cai na ilha das orelhas.
 	["chest", "C"],
-	["chest", "G"],
+	# Das nuvens do andar 3, o cercado do coração do andar 2.
+	["chest", "B"],
+	["throw", Vector2i(58, 33), RIGHT],
+	["expect", Vector2i(40, 32), ChapterMap.Block.EYE_DOOR],
+	# As colunas, e as duas tochas do andar 3 num voo só.
 	["chest", "F"],
+	["flame", Vector2i(10, 20), UP],
+	["flame", Vector2i(12, 29), DOWN],
+	["expect", Vector2i(0, 10), ChapterMap.Block.TORCH_DOOR],
+	# Andar 4: a queda do alto da torre até o chão, pela chaminé.
+	["chest", "G"],
+	# As duas portas e os ventos, até a chave grande.
 	["chest", "H"],
-	["go", Vector2i(33, 28)],
-	["go", Vector2i(24, 26)],
+	["go", Vector2i(30, 29)],
+	["go", Vector2i(34, 22)],
 	["boss"],
 ]
 
