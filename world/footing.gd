@@ -24,7 +24,8 @@ var walks := false
 var row := Vector2.ZERO
 ## Verdadeiro para um objeto pousado no chão: as luzes só esticam a sombra da base dele.
 var rests := false
-## Falso para quem já tem a sombra desenhada no chão.
+## Falso para a peça que faz parte da parede, como o portão de frente: a sombra dela já vem
+## desenhada no chão, e as luzes não a esticam nem acendem a borda da peça.
 var casts := true
 ## Quanto do corpo aparece (fade).
 var solid := 1.0
@@ -90,7 +91,7 @@ static func rest(node: Node2D) -> void:
 	_of(node).rests = true
 
 
-## Diz que node, já inscrito, tem a sombra dele desenhada no chão por outro.
+## Diz que node, já inscrito, faz parte da parede, e que outro desenha a sombra dele no chão.
 static func shade_apart(node: Node2D) -> void:
 	_of(node).casts = false
 
