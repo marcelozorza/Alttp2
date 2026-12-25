@@ -75,6 +75,7 @@ func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) ->
 ## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites.
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var look := decor.look
+	_paint_trail(canvas, decor)
 	# A passadeira passa embaixo do tapete do centro, e os trilhos, em cima da plataforma.
 	if look.rug:
 		_paint_tracks(canvas, decor)
@@ -118,6 +119,16 @@ func _paint_tracks(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for piece: Array in decor.ground.tracks:
 		var from: Rect2 = piece[0]
 		canvas.draw_texture_rect_region(decor.look.track, Rect2(piece[1], from.size), from)
+
+
+## O piso gasto fica embaixo da moldura do chão, que a sala já pintou.
+func _paint_trail(canvas: CanvasItem, decor: RoomDecor) -> void:
+	for piece: Array in decor.ground.trail:
+		var from := ChapterMap.pixels_of(Rect2i(piece[0], Vector2i.ONE))
+		var place := ChapterMap.pixels_of(Rect2i(piece[1], Vector2i.ONE))
+		canvas.draw_texture_rect_region(decor.look.trail, place, from)
+	for piece: Array in decor.ground.trail:
+		_paint_frame(canvas, decor.look, piece[1], _map.height_level(piece[1]))
 
 
 func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:

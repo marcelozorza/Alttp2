@@ -230,8 +230,7 @@ func build() -> void:
 		_build_room(room, theme_at(room))
 	var floors: Array[RoomFloor] = []
 	floors.assign(decors.map(func(decor: RoomDecor) -> RoomFloor: return decor.ground))
-	for one: RoomFloor in floors:
-		one.tuck_in(floors)
+	RoomFloor.tuck_in(floors)
 
 
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
