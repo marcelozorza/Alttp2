@@ -8,6 +8,7 @@ andar, parado.
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from . import fx, palette
 from .emblems import bone
@@ -37,6 +38,12 @@ VEILS = (
 CLEARING = (6, 4)
 MARGIN = 42
 PUFFS = ((16.5, 6), (12.5, -3), (17.5, 9), (13.5, 1), (15.5, -5), (17.5, 4))
+# O abismo: quantas vezes menor o gás é calculado, a largura do pontilhado entre um tom e outro,
+# em pixels, a matriz dele, de 0 a 1, e em quantos degraus o shader divide a transparência da
+# poeira (VEIL_STEPS em world/pit.gdshader).
+GAS, STIPPLE = 3, 11
+BAYER = (np.array(((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))) + 0.5) / 16
+VEIL_STEPS = 5
 
 
 def _tint(index, colors):
@@ -283,21 +290,88 @@ def clearing(t):
     return out
 
 
-def abyss():
-    """Abismo sem fundo: um céu de estrelas lá embaixo, com névoa violeta,
-    diferente do buraco comum."""
-    h, w = AREA.shape
-    haze = fbm(AREA.shape, AREA.cells(2.0), 73, 4)
-    low, middle, high = np.quantile(haze, (0.42, 0.74, 0.93))
-    out = paint(despeckle(np.where(haze > high, 2, np.where(haze > middle, 1, 0))), "purple")
-    out[haze < low, :3] = palette.rgb(palette.BLACK)
-    rng = Rng(74)
-    stars = palette.ramp("blue")
-    for i in range(AREA.amount(80)):
-        y, x = rng.randint(0, h), rng.randint(0, w)
-        out[y, x, :3] = stars[rng.randint(3, 6)]
-        if i % 11 == 0:
-            out[y, x, :3] = stars[6]
-            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                out[(y + dy) % h, (x + dx) % w, :3] = stars[3]
+def _combed(grain, turn, reach):
+    """Penteia um ruído: cada ponto fica com a média dos que vêm antes e depois dele no caminho
+    que turn aponta, e as manchas viram fios de gás."""
+    rows, columns = grain.shape
+    look = lambda field, y, x: ndimage.map_coordinates(field, (y % rows, x % columns), order=1, mode="grid-wrap")
+    out = grain.copy()
+    for way in (-1, 1):
+        y, x = np.mgrid[0:rows, 0:columns].astype(float)
+        for step in range(1, reach + 1):
+            angle = look(turn, y, x)
+            y, x = y + way * np.sin(angle), x + way * np.cos(angle)
+            out += (1 - step / (reach + 1)) * look(grain, y, x)
     return out
+
+
+def _gas(seed, half, spots, threads):
+    """Gás de nebulosa: a força de cada ponto e o quanto ele está dentro da faixa, que tem half
+    pixels do meio à beira. Ela vai de um canto ao outro da folha, e por isso se repete sem
+    emenda. Os fios correm no sentido dela. Sai pequeno e cresce, porque pentear é lento."""
+    shape = tuple(side // GAS for side in AREA.shape)
+
+    def level(cells, extra, octaves=3):
+        field = fbm(shape, AREA.cells(cells), seed + extra, octaves)
+        return (field - field.mean()) / field.std()
+
+    h, w = AREA.shape
+    y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
+    long = math.hypot(1 / w, 1 / h)
+    along = (x / shape[1] + y / shape[0] + 26 * long * level(1.2, 1) + 0.22) % 1.0
+    band = np.clip(1 - np.abs(along - 0.5) / long / half, -1.2, 1)
+    combed = _combed(level(13, 5, 2), math.atan2(-h, w) + 0.42 * level(1.6, 3, 2), 26)
+    fine = (combed - combed.mean()) / combed.std()
+    force = 1.15 * band + spots * level(2.0, 0) + (threads + 0.16 * np.clip(band, 0, 1)) * fine
+    return [ndimage.zoom(field, GAS, order=1, mode="grid-wrap", grid_mode=True) for field in (force, band)]
+
+
+def _steps(value, cuts):
+    """O tom de cada ponto. De um ao outro há uma ladeira de STIPPLE pixels, para pontilhar, da
+    mesma largura onde o valor muda devagar e onde ele muda depressa."""
+    out = np.zeros(value.shape)
+    for cut in cuts:
+        # Com uma folga em volta, para a distância valer também do outro lado da emenda.
+        inside = np.pad(value > cut, STIPPLE, mode="wrap")
+        away = ndimage.distance_transform_edt(inside) - ndimage.distance_transform_edt(~inside)
+        out += np.clip(away[STIPPLE:-STIPPLE, STIPPLE:-STIPPLE] / STIPPLE + 0.5, 0, 1)
+    return out
+
+
+def _stars(out, count, chance, seed):
+    """Estrelas: a maioria é um ponto apagado, algumas são um ponto claro, poucas são uma cruz e
+    raras têm a ponta comprida. chance é o quanto cada lugar as aceita, de 0 a 1."""
+    h, w = AREA.shape
+    rng, blue = Rng(seed), palette.ramp("blue")
+    while count:
+        y, x, luck = rng.randint(0, h), rng.randint(0, w), rng.rand()
+        if luck > chance[y, x]:
+            continue
+        count -= 1
+        size = luck / chance[y, x]
+        rays = (4, 2) if size > 0.99 else (3,) if size > 0.91 else ()
+        out[y, x] = (*blue[6 if rays else 5 if size > 0.60 else 2], 255)
+        for far, tone in enumerate(rays, 1):
+            for dy, dx in ((0, far), (0, -far), (far, 0), (-far, 0)):
+                out[(y + dy) % h, (x + dx) % w] = (*blue[tone], 255)
+    return out
+
+
+def abyss():
+    """Abismo sem fundo, diferente do buraco comum: um céu lá embaixo, com uma nebulosa violeta
+    que o atravessa e a maior parte das estrelas em cima dela. O que passa mais perto é veil."""
+    force, band = _gas(173, 118, 0.36, 0.18)
+    y, x = AREA.grid()
+    tone = _steps(ndimage.gaussian_filter(force, 1.0, mode="wrap"), np.quantile(force, (0.44, 0.68, 0.89, 0.992)))
+    out = _tint((tone + BAYER[y % 4, x % 4]).astype(int), (palette.INK, *palette.RAMPS["purple"][:4]))
+    return _stars(out, AREA.amount(74), 0.12 + 0.88 * np.clip(band + 0.3, 0, 1), 74)
+
+
+def veil():
+    """A poeira que passa por cima do abismo, mais perto e por isso mais depressa, com umas poucas
+    estrelas. A transparência vem lisa, e é o shader que a pontilha, preso ao fundo
+    (world/pit.gdshader): dois pontilhados que andam um sobre o outro ferveriam."""
+    force, _band = _gas(473, 90, 0.8, 0.30)
+    out = _tint(np.zeros(AREA.shape, int), (palette.RAMPS["purple"][2],))
+    out[..., 3] = np.round(_steps(ndimage.gaussian_filter(force, 1.0, mode="wrap"), np.quantile(force, (0.66, 0.88))) * 255 / VEIL_STEPS)
+    return _stars(out, AREA.amount(6), np.ones(AREA.shape), 77)
