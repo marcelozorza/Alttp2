@@ -24,6 +24,9 @@ RIM_TONES = {RIM: (3, 4, 5, 4), 3: (3, 5, 4)}
 THIN = (INK, 3, 3, 2, 1, 1)
 # Quanto cada parede clareia ou escurece: a luz vem do alto e da esquerda.
 LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
+# Na mina, os lampiões ficam quase todos na parede do norte. A rocha das outras clareia mais que
+# a dela, tantas vezes, para as quatro faces se lerem contra o piso.
+FAR_LIFT = {"e": 2.6, "w": 2.0, "n": 3.4}
 
 
 # ------------------------------------------------------- a face, deitada
@@ -90,7 +93,7 @@ def face(spec, seed, side, tall):
         rough = 5.0 if spec["face"] == "rock" else 1.4
         value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
     if "timber" in spec:
-        value = turned(timbered(laid(value, side), tall, seed), side)
+        value = turned(timbered(laid(value + spec["timber"] * FAR_LIFT[side], side), tall, seed), side)
     index = quantize(value, spec["w"], 0, 6)
     # A quina joga sombra no alto da face, e o pé acaba no escuro.
     for row, drop in ((1, 2), (2, 1), (3, 1)):

@@ -191,7 +191,7 @@ def floor_moss(ramp, seed, base, area):
     joints = np.argwhere(distance < 1)
     rng = Rng(seed + 12)
     y, x = area.grid()
-    for size, count in ((46, area.amount(0.36)), (20, area.amount(0.9))):
+    for size, count in ((46, area.amount(0.36)), (20, area.amount(0.36))):
         for row, column in joints[rng.randint(0, len(joints), count)]:
             down = (y - row + area.shape[0] // 2) % area.shape[0] - area.shape[0] // 2
             across = (x - column + area.shape[1] // 2) % area.shape[1] - area.shape[1] // 2
@@ -649,7 +649,7 @@ THEMES = {
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
-    "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=True),
+    "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
 }
 
@@ -664,7 +664,7 @@ def _decals(name, spec):
         "stone": [decal_patch("stone_floor", seed + 8, 1, 2, 0.35), decal_patch("green", seed + 9, 1, 2, 0.2)],
         "castle": [decal_patch(floor, seed + 8, 2, 3, 0.3), decal_patch(floor, seed + 9, 4, 5, 0.25)],
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
-        "moss": [decal_moss(seed + 8, 15), decal_moss(seed + 9, 11)],
+        "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],

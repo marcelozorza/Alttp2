@@ -62,7 +62,7 @@ def _planks(seed):
 
 def timbered(value, tall, seed):
     """A viga que escora a rocha no alto da face, em linhas do alto ao pé. O tom dela é o de uma
-    madeira escura, e o veio corre ao comprido. A rocha logo abaixo fica na sombra."""
+    madeira escura, e o veio corre ao comprido. A rocha fica na sombra logo abaixo dela."""
     out = value.copy()
     high = BEAM * tall // (T - CAP)
     grain = noise(value.shape, (value.shape[0] // 3, 10), seed + 12)
@@ -81,7 +81,7 @@ def masonry(spec, seed):
     if spec["face"] == "bricks":
         return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
     value, labels = (_rock if spec["face"] == "rock" else _planks)(seed)
-    return (timbered(value, T - CAP, seed) if "timber" in spec else value), labels
+    return (timbered(value + spec["timber"], T - CAP, seed) if "timber" in spec else value), labels
 
 
 def finish_face(value, ramp):
