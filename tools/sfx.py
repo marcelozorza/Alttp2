@@ -1991,14 +1991,16 @@ def boss_charge():
 
 @recipe
 def boss_hit():
-    """Golpe que fere o chefe: a lâmina morde, o corpo grande afunda, e um arquejo sai dele."""
-    seconds = 0.26
-    bite = band(noise(0.07), ramp(6500.0, 2000.0, 0.07), 0.9) * attack_decay(0.07, 0.003, 0.014)
-    flesh = mix(1.4 * weight(74.0, 950.0, 0.28, 0.042), 0.9 * burst(0.08, 1600.0, 0.017))
-    jaw = hump(seconds)
-    mouth = ((310.0 + 230.0 * jaw, 1.0), (860.0 + 320.0 * jaw, 0.6))
-    gasp = low(roar(ramp(112.0, 82.0, seconds), seconds, mouth, 1.3, 0.5), 2000.0) * jaw
-    return finish(crush(mix(0.9 * bite, at(flesh, 0.012), at(0.45 * gasp, 0.03)), 1.6))
+    """Golpe que fere o chefe: a lâmina corta com um fio de aço, o corpo afunda, e ele geme."""
+    seconds = 0.3
+    cut = 0.7 * band(noise(0.09), ramp(5200.0, 1500.0, 0.09), 1.3) * attack_decay(0.09, 0.006, 0.022)
+    edge = 0.1 * tone(ramp(2950.0, 2700.0, 0.16), 0.16) * decay(0.16, 0.03)
+    flesh = 1.3 * weight(82.0, 520.0, 0.26, 0.05)
+    jaw = hump(seconds, 0.35)
+    mouth = ((330.0 + 210.0 * jaw, 1.0), (900.0 + 300.0 * jaw, 0.6))
+    pitch = curve(seconds, (0.0, 104.0), (0.3, 126.0), (1.0, 78.0))
+    groan = low(roar(pitch, seconds, mouth, 1.3, 0.5), 2200.0) * jaw
+    return finish(mix(cut, edge, at(flesh, 0.014), at(0.7 * groan, 0.03)))
 
 
 @recipe
