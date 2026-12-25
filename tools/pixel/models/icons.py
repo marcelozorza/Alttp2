@@ -7,11 +7,12 @@ import numpy as np
 from ..sdf import Material, Model
 from . import giorgino, items, objects
 from .items import COLLAR, GOLD, RED, STEEL
-from .props import DARK_WOOD, grain
+from .props import grain
 
 BLADE = Material("steel", gloss=0.6, shift=0.18)
 CURSED = Material("magenta", gloss=0.6, shift=0.12)
-LEATHER = Material("brown", shift=0.18, gloss=0.3)
+# A mesma fita da guia lançada (items/leash.gd).
+STRAP = Material("pink", shift=-0.06, gloss=0.3)
 
 
 def sword(blade=BLADE):
@@ -28,8 +29,8 @@ def sword(blade=BLADE):
     return m
 
 
-def bomb():
-    return resized(items.bomb(0.12), 1.12, (-1.4, -12.4, 0))
+def bomb(shell=items.IRON):
+    return resized(items.bomb(0.12, shell), 1.12, (-1.4, -12.4, 0))
 
 
 def resized(model, scale, at=(0, 0, 0)):
@@ -59,28 +60,12 @@ def spring():
 
 
 def fan():
-    """Ventarola de papel azul, com varetas."""
     m = Model()
-
-    def paper(local, _model, _part):
-        x, y = local[:, 0], local[:, 1] + 13
-        a = np.arctan2(x, y)
-        far = np.hypot(x, y)
-        ribs = np.abs((a / 0.30) % 1.0 - 0.5) > 0.38
-        band = far > 24.6
-        light = (far > 15.5) & (far < 18.5)
-        return {"bone": band}, np.where(band, 0.08, np.where(ribs, -0.16, np.where(light, 0.20, 0.02))).astype(np.float32)
-
-    leaf = Material("blue", shift=0.06, paint=paper, contrast=0.8)
     m.push((1.0, 1.0, 0), (0, 0, 24), 0.88)
-    for i in range(9):
-        a = math.radians(-52 + i * 13)
-        m.limb((math.sin(a) * 8, -13 + math.cos(a) * 8, 0), (math.sin(a) * 24.4, -13 + math.cos(a) * 24.4, 0), 1.4, 3.3, leaf)
-    for side in (-1, 1):
-        a = math.radians(side * 56)
-        m.limb((0, -13, 0.6), (math.sin(a) * 25, -13 + math.cos(a) * 25, 0.6), 1.3, 1.5, DARK_WOOD)
-    m.ball((0, -13, 1.6), 2.6, GOLD)
     m.limb((0, -14, 0), (0, -18, 0), 1.4, 1.2, RED)
+    m.push((0, -13, 0))
+    items.fan(m)
+    m.pop()
     m.pop()
     return m
 
@@ -122,10 +107,10 @@ def leash():
     """Guia enrolada, com a coleira vermelha na ponta."""
     m = Model()
     m.push((3.4, 3.8, 0), (74, 0, 0))
-    m.ring((0, 0, 0), 9.0, 1.7, LEATHER)
-    m.ring((0.8, -1.8, 0.8), 7.4, 1.6, LEATHER)
+    m.ring((0, 0, 0), 9.0, 1.7, STRAP)
+    m.ring((0.8, -1.8, 0.8), 7.4, 1.6, STRAP)
     m.pop()
-    m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, LEATHER)
+    m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, STRAP)
     m.push((-8.4, -9.4, 2), (60, 0, 0))
     m.ring((0, 0, 0), 5.2, 2.0, COLLAR)
     m.pop()

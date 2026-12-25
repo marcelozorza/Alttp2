@@ -176,6 +176,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+		BODY.set_shader_parameter(&"glow", null)
 
 
 func _ready() -> void:
@@ -199,6 +200,8 @@ func _ready() -> void:
 	look.shader = SHADER
 	look.set_shader_parameter("headroom", HEADROOM)
 	material = look
+	BODY.set_shader_parameter(&"glow", _map.get_texture())
+	BODY.set_shader_parameter(&"headroom", HEADROOM)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	# A onda de choque (enemies/shockwave.gd) também lê a tela. Sem uma cópia
 	# própria, a luz receberia a dela, sem o que foi desenhado depois.

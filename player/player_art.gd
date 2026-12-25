@@ -13,6 +13,10 @@ const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
 ## Tom e ritmo do pisca do golpe carregado.
 const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.7)
 const CHARGED_BLINK_TICKS := 8
+## Quanto do corpo aparece, por dentro do contorno, no pisca de quem acabou de apanhar, e
+## os ticks do pisca. O contorno fica, senão ele some no piso claro.
+const FADED := 0.3
+const FADE_TICKS := 6
 const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
 ## Marcelo em 2026-11-08: a gosma tem que ser desenho).
@@ -120,6 +124,9 @@ func refresh() -> void:
 	_settle()
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
+	var fades := _player.is_invincible() and not _player.is_dead()
+	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
+	Footing.fade(_body, FADED if fades else 1.0)
 	_show_lock()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:

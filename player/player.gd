@@ -189,9 +189,6 @@ func _physics_process(delta: float) -> void:
 	move_with_impacts()
 	leap.fall(delta)
 	art.refresh()
-	var flicker := is_invincible() and not is_dead() and Clock.tick % 6 < 3
-	# Só o corpo pisca. O sopro e o fogo que saem dele, não.
-	art.modulate.a = 0.3 if flicker else 1.0
 
 
 ## Diz se o personagem tem a ferramenta. Recebe um Item.Id.

@@ -26,6 +26,8 @@ var row := Vector2.ZERO
 var rests := false
 ## Falso para quem já tem a sombra desenhada no chão.
 var casts := true
+## Quanto do corpo aparece (fade).
+var solid := 1.0
 
 ## De quem se desenha a si mesmo: a folha, o quadro, o lugar e se está virado.
 var _sheet: SpriteSheet
@@ -93,6 +95,13 @@ static func shade_apart(node: Node2D) -> void:
 	_of(node).casts = false
 
 
+## Quanto aparece do corpo de node, já inscrito. O contorno segue inteiro
+## (world/lighting/body.gdshader), e o reflexo some na mesma medida.
+static func fade(node: Node2D, amount: float) -> void:
+	_of(node).solid = amount
+	node.set_instance_shader_parameter(&"solid", amount)
+
+
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.
 static func leave(node: Node2D) -> void:
 	if node.has_meta(SLOT):
@@ -128,7 +137,7 @@ func is_shown() -> bool:
 
 ## Quanto do corpo aparece. O Giorgino some em parte ao piscar depois de uma pancada.
 func opacity() -> float:
-	return body.modulate.a * (body.get_parent() as CanvasItem).modulate.a
+	return body.modulate.a * solid
 
 
 ## O ponto do chão em que ele pisa.
