@@ -432,14 +432,16 @@ def well_pieces():
     return [_shade(_fall(away, 1), 236) for away in (north, east, south, west, *bends)]
 
 
-def lip_pieces(ramp):
-    """Borda do chão alto sobre o chão baixo, vista da casa mais alta."""
+def lip_pieces(ramp, drop):
+    """Borda do chão alto sobre o chão baixo, vista da casa mais alta. drop é quantos tons a parte
+    clara dela desce: num piso escuro, o tom mais claro da rampa vira um fio branco."""
     colors = palette.ramp(ramp)
     out = []
     for side in "nesw":
         image = np.zeros((T, T, 4), np.uint8)
         tones = {"n": [6, 5, 4], "w": [6, 5], "e": [1, 3], "s": [6, 4, 2, 1, 1, 1]}[side]
         for i, tone in enumerate(tones):
+            tone -= drop if tone > 2 else 0
             i2 = len(tones) - 1 - i if side == "s" else i
             target = {"n": (i, slice(None)), "s": (T - 1 - i2, slice(None)), "w": (slice(None), i), "e": (slice(None), T - 1 - i)}[side]
             image[target] = (*colors[tone], 255)
@@ -667,7 +669,7 @@ THEMES = {
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
-    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
+    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), lip=2),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
@@ -766,7 +768,7 @@ def atlas(name):
     put(stairs.flight(spec, 1), 20, 10)
     for i, image in enumerate(well_pieces()):
         put(image, *((20 + i, 11) if i < 4 else (i - 4, 11)))
-    for i, image in enumerate(lip_pieces(floor)):
+    for i, image in enumerate(lip_pieces(floor, spec.get("lip", 0))):
         put(image, i, 9)
     # Em volta do céu da torre não há buraco, e sim ilhas.
     if name != "sky":
