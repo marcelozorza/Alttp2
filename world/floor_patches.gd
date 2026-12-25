@@ -109,14 +109,12 @@ func _across(place: Rect2i) -> Rect2i:
 
 ## Põe peças até haver until na sala, enquanto couber alguma.
 func _fill(kinds: Array, until: int, order: Array[Vector2i]) -> void:
-	var uses := _look.patch_uses
+	var places := _look.patch_places
 	while pieces.size() < until and kinds:
 		var rarest: int = kinds.reduce(
-			func(a: int, b: int) -> int: return b if uses[b] < uses[a] else a
+			func(a: int, b: int) -> int: return b if places[b].size() < places[a].size() else a
 		)
-		if _settle(rarest, order):
-			uses[rarest] += 1
-		else:
+		if not _settle(rarest, order):
 			kinds.erase(rarest)
 
 
@@ -134,16 +132,18 @@ func _settle(kind: int, order: Array[Vector2i]) -> bool:
 func _lay(kind: int, cell: Vector2i, air: int) -> bool:
 	var piece := _look.patch_pieces[kind]
 	var place := Rect2i(cell, piece.size)
-	if not _has_air(place.grow(air)) or _is_crowded(place, piece):
+	if not _has_air(place.grow(air)) or _is_crowded(place, kind):
 		return false
 	var twin := _across(place)
 	if _in_pairs and kind < _look.patch_pairs and twin != place:
 		if twin.grow(GAP).intersects(place):
 			return false
-		if not _has_air(twin.grow(air)) or _is_crowded(twin, piece):
+		if not _has_air(twin.grow(air)) or _is_crowded(twin, kind):
 			return false
 		pieces.append([piece, twin.position])
+		_look.patch_places[kind].append(twin)
 	pieces.append([piece, cell])
+	_look.patch_places[kind].append(place)
 	return true
 
 
@@ -158,13 +158,13 @@ func _has_air(place: Rect2i) -> bool:
 	return _squares[at] >= tall and _squares[at + place.size.x - tall] >= tall
 
 
-## Verdadeiro perto demais da peça do centro, de outra destas ou de uma igual.
-func _is_crowded(place: Rect2i, piece: Rect2i) -> bool:
-	for centre: Rect2i in _centres:
-		if place.grow(GAP).intersects(centre):
-			return true
-	for other: Array in pieces:
-		var gap := REPEAT_GAP if other[0] == piece else GAP
-		if place.grow(gap).intersects(Rect2i(other[1], (other[0] as Rect2i).size)):
-			return true
-	return false
+## Verdadeiro perto demais da peça do centro, de outra destas ou de uma igual, que pode estar na
+## sala do lado.
+func _is_crowded(place: Rect2i, kind: int) -> bool:
+	var others := pieces.map(
+		func(other: Array) -> Rect2i: return Rect2i(other[1], (other[0] as Rect2i).size)
+	)
+	return (
+		(_centres + others).any(place.grow(GAP).intersects)
+		or _look.patch_places[kind].any(place.grow(REPEAT_GAP).intersects)
+	)

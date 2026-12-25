@@ -13,6 +13,8 @@ signal sealed(place: Rect2i)
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
+## O fio de fumaça das velas apagadas do castelo.
+const CANDLE_SMOKE := preload("res://art/candle_smoke.res")
 ## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
 ## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
 ## borda da sala de cima.
@@ -274,6 +276,8 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 		var loops := _loops_of(decor.furniture, decor.look)
 		if decor.look.flame:
 			loops.append(Loops.of(decor.look.flame, decor.wicks() + decor.side_wicks()))
+		if decor.smokes():
+			loops.append(Loops.of(CANDLE_SMOKE, decor.smokes()))
 		for one: Loops in loops:
 			canvas.add_child(one)
 			enliven(decor.area, one)

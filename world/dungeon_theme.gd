@@ -20,6 +20,22 @@ const CANDLE_FLAME := preload("res://art/candle_flame.res")
 ## Onde a chama nasce, a partir do canto do enfeite.
 const TORCH_WICKS: Array[Vector2] = [Vector2(8.0, 6.0)]
 const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 10.0), Vector2(14.0, 10.0), Vector2(24.0, 10.0)]
+## Os outros castiçais do castelo, que se revezam com o inteiro para uma parede comprida não
+## parecer um carimbo: o de uma vela mais gasta, o de uma apagada e o de duas. Depois do desenho,
+## onde nasce cada chama e onde sobe a fumaça. A luz é a mesma em todos.
+const WORN_CANDELABRAS: Array[Array] = [
+	[
+		preload("res://art/candelabra_short.res"),
+		[Vector2(4.0, 14.0), Vector2(14.0, 10.0), Vector2(24.0, 10.0)],
+		[],
+	],
+	[
+		preload("res://art/candelabra_out.res"),
+		[Vector2(4.0, 10.0), Vector2(14.0, 10.0)],
+		[Vector2(24.0, 12.0)],
+	],
+	[preload("res://art/candelabra_pair.res"), [Vector2(4.0, 10.0), Vector2(24.0, 10.0)], []],
+]
 const SIDE_WICK := Vector2(19.0, 9.0) * ArtTexture.PIXEL
 ## Quanto o pavio do lampião do moinho, que fica dentro do vidro, está abaixo do da tocha.
 const LAMP_DROP := 15.0 * ArtTexture.PIXEL
@@ -46,7 +62,6 @@ const SIDE_LAMPS := {
 	],
 }
 const BONES := preload("res://art/bones_pile.res")
-const ORE := preload("res://art/mine_ore.res")
 const LAKE := preload("res://art/ice_floor.res")
 ## Tema de cada capítulo. O resto é de pedra.
 const BY_CHAPTER := {
@@ -129,10 +144,11 @@ var lit_abyss := false
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
-## Chama das tochas e os pontos onde ela nasce. A lanterna não tem chama à
-## vista, só a luz.
+## Chama das tochas. A lanterna não tem chama à vista, só a luz.
 var flame: SpriteSheet
-var wicks: Array[Vector2] = []
+## As luminárias que se revezam na parede do norte, todas do tamanho de sconce, com o desenho,
+## os pavios acesos e os que só soltam fumaça de cada uma.
+var sconces: Array[Array] = []
 var brackets: Array[Texture2D] = []
 var side_wicks: Array[Vector2] = []
 ## O que fica pendurado entre as tochas (RoomDecor), em quantos de cada cem vãos, e o que
@@ -159,10 +175,10 @@ var floor_props: Array[Texture2D] = []
 ## Os montes de neve encostados no pé da parede do norte, onde há neve (RoomFloor).
 var drifts: Array[Texture2D] = []
 ## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
-## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
+## casas, onde cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
 var patches: Texture2D
 var patch_pieces: Array[Rect2i] = []
-var patch_uses: Array[int] = []
+var patch_places: Array[Array] = []
 var patch_pairs := 0
 ## O que se junta nos cantos da sala (RoomCorners) e a folha com os desenhos.
 var corners: Array[StringName] = []
@@ -263,6 +279,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 		"castle":
 			theme.corners = [&"drape", &"web", &"roses"]
 			theme._light_with(CANDELABRA, CANDLE_FLAME, CANDLE_WICKS)
+			# O inteiro vem duas vezes, e a vela apagada, uma.
+			theme.sconces += WORN_CANDELABRAS + theme.sconces
 			var window: Texture2D = load("res://art/castle_window.res")
 			theme._open_window(window, load("res://art/castle_light.res"))
 			theme._hang(load("res://art/banner.res"), load("res://art/banner_loop.res"))
@@ -352,7 +370,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 		"moss":
 			theme.corners = [&"roots", &"fern", &"mushrooms"]
 			theme._light_own()
-			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
+			theme.floor_props = [
+				BONES,
+				load("res://art/grass_tuft.res"),
+				load("res://art/idol_shard.res"),
+				load("res://art/root_loop.res"),
+			]
 			theme._stand(load("res://art/cat_idol.res"))
 			theme._stand(load("res://art/broken_column.res"))
 			theme._stand(load("res://art/seated_cat.res"))
@@ -392,7 +415,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/chain.res"), load("res://art/chain_loop.res"))
 			theme._hang(load("res://art/collar_rack.res"))
 			theme._hang(load("res://art/wanted_poster.res"))
-			theme.floor_props = [preload("res://art/dog_bowl.res"), BONES]
+			theme.floor_props = [
+				load("res://art/dog_bowl.res"),
+				BONES,
+				load("res://art/newspaper.res"),
+				load("res://art/slipper.res"),
+			]
 			theme._stand(load("res://art/dog_house_red.res"))
 			theme._stand(load("res://art/kibble.res"))
 			theme._stand(load("res://art/hydrant.res"))
@@ -414,7 +442,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._open_roof(load("res://art/mill_skylight.res"), DAY_SHAFT)
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 			theme._hang(load("res://art/cuckoo_clock.res"), load("res://art/cuckoo_clock_loop.res"))
-			theme.floor_props = [preload("res://art/flour_sack.res")]
+			theme.floor_props = [
+				load("res://art/flour_sack.res"),
+				load("res://art/fallen_sheaf.res"),
+				load("res://art/sieve.res"),
+				load("res://art/flour_shovel.res"),
+			]
 			theme.ice = load("res://art/ice_boards.res")
 			theme._stand(load("res://art/flour_stack.res"))
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
@@ -447,7 +480,11 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/star_banner.res"), load("res://art/star_banner_loop.res"))
 			theme._hang(load("res://art/sky_dial.res"), load("res://art/sky_dial_loop.res"))
 			theme._hang(load("res://art/wind_chime.res"), load("res://art/wind_chime_loop.res"))
-			theme._alternate(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
+			theme._hang(load("res://art/star_string.res"), load("res://art/star_string_loop.res"))
+			theme._hang(load("res://art/laurel_wreath.res"))
+			theme._hang(load("res://art/pennants.res"), load("res://art/pennants_loop.res"))
+			# Não há tocha entre as peças, e a parede cheia de ponta a ponta cansava.
+			theme.hanging_chance = 78
 			theme.guard = load("res://art/sky_column.res")
 			theme._stand(load("res://art/armillary.res"))
 			theme._stand(load("res://art/dovecote.res"))
@@ -488,7 +525,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ceiling_lamp = load("res://art/ceiling_lamp.res")
 			theme.track = load("res://art/mine_track.res")
 			theme.emblems = [Vector2i(4, 4)]
-			theme.floor_props = [ORE, load("res://art/mine_pick.res"), ORE]
+			theme.floor_props = [
+				load("res://art/mine_ore.res"),
+				load("res://art/mine_pick.res"),
+				load("res://art/scree.res"),
+				load("res://art/rope_coil.res"),
+			]
 			theme._stand(load("res://art/tool_rack.res"))
 			theme._stand(load("res://art/winch.res"))
 			theme._stand(load("res://art/gold_scale.res"), load("res://art/gold_scale_loop.res"))
@@ -557,7 +599,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.name = "stone"
 			theme.corners = [&"web", &"leaves", &"damp"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
-			theme.floor_props = [BONES, preload("res://art/rubble.res")]
+			theme.floor_props = [
+				BONES, load("res://art/rubble.res"), load("res://art/old_helm.res")
+			]
 			theme._stand(load("res://art/stone_hound.res"))
 			theme._stand(load("res://art/fountain.res"), load("res://art/fountain_loop.res"))
 			theme._stand(load("res://art/lectern.res"))
@@ -615,14 +659,14 @@ func _cut_patches() -> void:
 	var left := 0
 	for size: Vector2i in PATCHES[name][0] + PATCHES[name][1]:
 		patch_pieces.append(Rect2i(Vector2i(left, 0), size))
-		patch_uses.append(0)
+		patch_places.append([])
 		left += size.x
 
 
 func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2]) -> void:
 	sconce = fixture
 	flame = sheet
-	wicks = points
+	sconces = [[fixture, points, []]]
 	var sides: Array = SIDE_LAMPS[fixture]
 	brackets.assign(sides.slice(0, 2))
 	side_wicks.assign(sides[2])
@@ -637,7 +681,7 @@ func _light_own(drop := 0.0) -> void:
 		load("res://art/sconce_%s_west.res" % name), load("res://art/sconce_%s_east.res" % name)
 	]
 	flame = load("res://art/sconce_%s_flame.res" % name)
-	wicks = [TORCH_WICKS[0] + Vector2(0.0, drop)]
+	sconces = [[sconce, [TORCH_WICKS[0] + Vector2(0.0, drop)], []]]
 	side_wicks = [SIDE_WICK + Vector2(0.0, drop)]
 
 
@@ -645,7 +689,7 @@ func _light_as(other: DungeonTheme) -> void:
 	sconce = other.sconce
 	brackets = other.brackets
 	flame = other.flame
-	wicks = other.wicks
+	sconces = other.sconces
 	side_wicks = other.side_wicks
 
 
@@ -653,13 +697,6 @@ func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
 	hangings.append(piece)
 	if loop:
 		loops[piece] = loop
-
-
-## Põe uma peça antes de cada uma das outras.
-func _alternate(piece: Texture2D, loop: SpriteSheet) -> void:
-	for i: int in hangings.size():
-		hangings.insert(2 * i, piece)
-	loops[piece] = loop
 
 
 func _stand(piece: Texture2D, loop: SpriteSheet = null) -> void:

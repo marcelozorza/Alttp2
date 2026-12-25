@@ -71,6 +71,18 @@ func is_floor(cell: Vector2i) -> bool:
 	return _floors.has(cell)
 
 
+## Verdadeiro onde um piso nesse nível acaba: na parede, no buraco ou ao pé de um chão mais alto.
+func ends_floor(cell: Vector2i, level: int) -> bool:
+	var at := ledge_of(cell)
+	return not is_floor(at) or _map.height_level(at) > level
+
+
+## Verdadeiro na casa de piso com moldura em algum lado, que cortaria uma mancha ao meio.
+func is_framed(cell: Vector2i) -> bool:
+	var around := ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3)))
+	return around.any(ends_floor.bind(_map.height_level(cell)))
+
+
 ## A largura da parede de um lado, a mesma no trecho inteiro. Ela é estreita onde há chão
 ## também do outro lado, na ponta de uma parede e na ombreira de uma porta. Vale a
 ## passagem aberta, mesmo com a parede rachada de pé, para nada mudar de largura quando
@@ -193,6 +205,15 @@ func pedestal_at(cell: Vector2i) -> Rect2i:
 ## face dos lados, ela só mostra a da frente.
 func is_stub(cell: Vector2i) -> bool:
 	return _block_of(cell).size == Vector2i.ONE
+
+
+## A casa de degrau alto que uma casa de parede sozinha entre dois deles continua: a do oeste. Em
+## qualquer outra, é a própria casa.
+func ledge_of(cell: Vector2i) -> Vector2i:
+	var west := cell + Vector2i.LEFT
+	if not (_map.is_ledge(west) and _map.is_ledge(cell + Vector2i.RIGHT)):
+		return cell
+	return west if is_wall(cell) and is_stub(cell) else cell
 
 
 ## As casas em volta do bloco solto de que a parede faz parte, ou nada, na que encosta na

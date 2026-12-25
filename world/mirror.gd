@@ -63,7 +63,7 @@ class Walls:
 			var size := (piece[0] as Texture2D).get_size()
 			_flip(piece[0], Rect2(Vector2.ZERO, size), piece[1], RoomDecor.foot_of(piece).y)
 		for corner: Vector2 in decor.torches:
-			_hang(decor.look.sconce, corner)
+			_hang(decor.sconces[corner][0], corner)
 		decor.corners.reflect(self, STILL)
 
 	func _stamp(from: Vector2i, corner: Vector2) -> void:

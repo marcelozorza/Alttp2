@@ -54,8 +54,10 @@ func is_tall() -> bool:
 func _draw() -> void:
 	var from := TileAtlas.TALL_LEDGE if is_tall() else TileAtlas.LEDGE
 	var strip := Rect2(Vector2(from) * TileAtlas.TILE, Vector2(TileAtlas.TILE, size.y))
+	# Os tijolos seguem a casa do mapa, e as faces de um lado e do outro de uma parede se emendam.
+	var first := roundi(global_position.x / TileAtlas.TILE)
 	for x: int in int(size.x / TileAtlas.TILE):
 		var source := strip
-		source.position.x += (x % TileAtlas.PATTERN) * TileAtlas.TILE
+		source.position.x += posmod(first + x, TileAtlas.PATTERN) * TileAtlas.TILE
 		draw_texture_rect_region(atlas, Rect2(Vector2(x * TileAtlas.TILE, 0.0), strip.size), source)
 	BlockArt.draw_shadow(self, size, 1.5 if is_tall() else 1.0)

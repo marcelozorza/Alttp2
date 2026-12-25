@@ -56,27 +56,43 @@ def _cup(m, x, z):
     m.cylinder((x, 22.8, z), 8.0, 0.9, EMBER)
 
 
-def candelabra():
-    """Três velas em braços de ouro, com um espelho oval atrás."""
+# As velas de cada castiçal da parede do norte: a do oeste, a do meio e a do leste, em quanto
+# elas ainda têm de altura. None é o braço sem vela. O castelo reveza os quatro
+# (world/dungeon_theme.gd), e o pavio de cada um tem de bater com o que está lá.
+TALL = 13.0
+CANDLES = {"": (TALL, TALL, TALL), "short": (7.0, TALL, TALL), "out": (TALL, TALL, 10.0), "pair": (TALL, None, TALL)}
+
+
+def candelabra(kind=""):
+    """Três velas em braços de ouro, com um espelho oval atrás. As variações são do uso: a que
+    queimou mais que as outras, a que se apagou e a que falta."""
     m = Model()
     m.ball((0, 20, -2), (12.6, 18.4, 1.8), GOLD)
     m.ball((0, 20, -0.8), (9.4, 15.0, 1.6), Material("gold", shift=-0.34, gloss=0.5))
     m.ball((0, 40.4, 0), (3.0, 2.4, 1.8), GOLD)
     m.ball((0, 10, 2.4), 2.8, Material("red", gloss=0.9, shift=0.1))
-    for x in (-15.6, 0, 15.6):
+    for x, tall in zip((-15.6, 0, 15.6), CANDLES[kind]):
         z = 6 if x else 8
         if x:
             m.limb((0, 10, 1), (x * 0.62, 7.4, 4), 1.9, 1.7, GOLD, blend=1)
             m.limb((x * 0.62, 7.4, 4), (x, 14, 6), 1.7, 1.5, GOLD, blend=1)
-        else:
+        elif tall:
             m.limb((0, 11, 1), (0, 15, 8), 1.9, 1.6, GOLD, blend=1)
-        _candle(m, x, 15 if x else 17, z)
+        if tall:
+            _candle(m, x, 15 if x else 17, z, tall)
+    if kind == "short":
+        # A cera que escorreu dela passa do pratinho.
+        m.limb((-17.0, 17.0, 9.0), (-17.0, 11.4, 9.4), 1.4, 1.0, WAX)
+    if kind == "pair":
+        m.ball((0, 15.4, 5), (2.2, 3.0, 2.2), GOLD)
+    if kind == "out":
+        m.limb((15.6, 24.0, 6), (16.2, 27.4, 6), 0.8, 0.7, Material("coat", shift=-0.1))
     return m
 
 
-def _candle(m, x, y, z):
+def _candle(m, x, y, z, tall=TALL):
     m.cylinder((x, y, z), 2.6, 1.4, GOLD, top=4.4, round=0.5)
-    m.cylinder((x, y + 7.0, z), 2.7, 6.0, WAX, round=0.6)
+    m.cylinder((x, y + tall / 2 + 0.5, z), 2.7, tall / 2 - 0.5, WAX, round=0.6)
 
 
 def side_torch(side):
