@@ -26,7 +26,18 @@ from .ground import (
     slabs,
     voronoi,
 )
-from .masonry import CAP, cap_texture, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
+from .masonry import (
+    CAP,
+    cap_texture,
+    finish_face,
+    front,
+    gloom_pieces,
+    hole_pieces,
+    lid_rims,
+    lid_texture,
+    masonry,
+    niche,
+)
 
 COLUMNS, ROWS = 24, 38
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
@@ -567,6 +578,9 @@ def atlas(name):
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
+    put(lid_texture(wall, seed + 300, spec["cap"]), 5, 0)
+    for i, image in enumerate(lid_rims(wall)):
+        put(image, 9 + i, 0)
     faces = []
     for variant in range(2):
         faces.append(masonry(spec, _face_seed(spec, variant))[0])

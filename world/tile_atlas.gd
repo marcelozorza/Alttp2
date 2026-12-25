@@ -16,6 +16,10 @@ const PATTERN := 4
 const FLOORS: Array[Vector2i] = [Vector2i(0, 12), Vector2i(0, 24), Vector2i(12, 24)]
 const FLOOR_PATTERNS: Array[Vector2i] = [Vector2i(22, 12), Vector2i(12, 12), Vector2i(12, 12)]
 const CAP := Vector2i(12, 0)
+## A laje de um bloco solto e baixo, e a quina em volta dela: a dos lados, a do alto e as
+## duas juntas.
+const LID := Vector2i(5, 0)
+const LID_RIMS := Vector2i(9, 0)
 const FACES: Array[Vector2i] = [Vector2i(0, 4), Vector2i(4, 4)]
 ## O breu que toma aos poucos o topo de uma parede grossa: 16 peças, cada uma
 ## no encontro de quatro casas (tools/pixel/masonry.py, gloom_pieces).

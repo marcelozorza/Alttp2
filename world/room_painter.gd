@@ -193,14 +193,15 @@ func _is_brink(cell: Vector2i) -> bool:
 
 func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var atlas := look.atlas
+	var is_low := _shape.is_low(cell)
+	if is_low:
+		_paint_lid(canvas, atlas, cell)
 	if _shape.is_open(cell + Vector2i.DOWN):
-		var face := face_at(cell)
-		TileAtlas.stamp(canvas, atlas, face, cell)
-		if CellLot.chance(cell, 3) < look.wall_detail_chance:
-			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
-			TileAtlas.stamp(canvas, atlas, detail, cell)
-	else:
+		_paint_face(canvas, look, cell, FACE_TOP if is_low else 0.0)
+	elif not is_low:
 		_paint_cap(canvas, atlas, cell)
+	if is_low:
+		return
 	if _shape.is_open(cell + Vector2i.UP):
 		var back := _back_at(cell) if _shape.shows_back(cell) else TileAtlas.EDGE_N
 		TileAtlas.stamp(canvas, atlas, back, cell)
@@ -209,6 +210,27 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 			_paint_side(canvas, atlas, cell, side)
 		else:
 			_paint_nooks(canvas, atlas, cell, side)
+
+
+## A face do norte. skip é quanto do alto da casa fica como está, em pixels do mundo.
+func _paint_face(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, skip: float) -> void:
+	var face := face_at(cell)
+	TileAtlas.stamp_side(canvas, look.atlas, face, cell, -1, TileAtlas.TILE, skip)
+	if CellLot.chance(cell, 3) < look.wall_detail_chance:
+		var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
+		TileAtlas.stamp(canvas, look.atlas, detail, cell)
+
+
+## A laje de um bloco baixo, com a quina onde ele acaba. Cada metade da casa olha o lado
+## dela.
+func _paint_lid(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+	TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.LID, cell), cell)
+	var above := 2 * int(_shape.is_open(cell + Vector2i.UP))
+	for side: int in [-1, 1]:
+		var rims := above + int(_shape.is_open(cell + Vector2i(side, 0)))
+		if rims:
+			var from := TileAtlas.LID_RIMS + Vector2i(rims - 1, 0)
+			TileAtlas.stamp_side(canvas, atlas, from, cell, side, TileAtlas.TILE / 2.0)
 
 
 ## A parede com chão de um lado, na parte da casa que dá para ele. Ela vira na quina com a

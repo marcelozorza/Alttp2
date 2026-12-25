@@ -12,6 +12,8 @@ const SKIRT := 0.4
 const EMBLEM_GAP := 0.5
 ## O menor piso livre, em casas, que pede uma peça no meio, mesmo fora do centro da sala.
 const LANDMARK := 65
+## Até quantas casas a peça do centro se afasta do trilho de um bloco pesado.
+const DODGE := 2
 ## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles.
 const LITTER := 3
 const LITTER_GAP := 4.0
@@ -43,7 +45,8 @@ var strewn: Array[Array] = []
 var _map: ChapterMap
 var _area: Rect2i
 var _look: DungeonTheme
-## Casas embaixo de uma peça grande, de uma poça ou de um trilho.
+## Casas embaixo de uma peça grande, de uma poça, de um trilho da mina ou de um de bloco
+## pesado.
 var _taken := {}
 
 
@@ -63,6 +66,8 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	_map = map
 	_area = area
 	_look = look
+	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
+		take(GateMechanism.rail_of(map, block, area))
 	if hosts_boss and look.arena:
 		_lay_arena()
 	if not emblems:
@@ -70,7 +75,7 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	if look.track:
 		var line := MineTrack.new(map, area, _has_emblem)
 		tracks = line.pieces
-		_taken = line.cells
+		_taken.merge(line.cells)
 
 
 ## Enche o chão que sobrou. torches são os cantos das tochas da sala, em pixels do mundo.
@@ -99,6 +104,15 @@ func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
 			if _taken.has(cell) or _map.height_level(cell) != level:
 				return false
 	return true
+
+
+## Verdadeiro na casa de um objeto mais alto que ela, que tapa o que fica logo atrás: um
+## cata-vento, um ventilador ou um bloco pesado.
+func has_tall(cell: Vector2i) -> bool:
+	var character := _map.tile(cell)
+	if character == MapLegend.PINWHEEL or character == MapLegend.HEAVY_BLOCK:
+		return true
+	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] == &"fan"
 
 
 ## Verdadeiro na casa coberta pelo tapete, que não reflete.
@@ -193,13 +207,25 @@ func _place_emblems() -> void:
 			turn = _place_emblem(open_floor, turn, 0.0) + 1
 	elif _look.track:
 		_place_emblem(_area, turn, 0.0)
-	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0:
+	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0 and not _dodge_rail(turn):
 		var least := 0 if _emblem_for(_area, turn, 0.0) >= 0 else LANDMARK
 		if least > 0 and _show_off_chest(turn):
 			return
 		for open_floor: Rect2i in open_floors():
 			if open_floor.get_area() >= least:
 				_place_emblem(open_floor, turn, EMBLEM_GAP)
+
+
+## Põe a peça ao lado do trilho que passa pelo meio da sala, se houver um.
+func _dodge_rail(turn: int) -> bool:
+	if _taken.is_empty():
+		return false
+	for reach: int in range(1, DODGE + 1):
+		for side: Vector2i in ChapterMap.STEPS:
+			var aside := Rect2i(_area.position + side * reach, _area.size)
+			if _place_emblem(aside, turn, EMBLEM_GAP) >= 0:
+				return true
+	return false
 
 
 ## Põe a peça embaixo do primeiro baú da sala que tem chão livre em toda a volta, se houver.
@@ -300,7 +326,7 @@ func _strew() -> void:
 
 
 func _takes_litter(cell: Vector2i) -> bool:
-	if not _map.is_plain(cell) or _taken.has(cell):
+	if not _map.is_plain(cell) or _taken.has(cell) or _hides_behind(cell + Vector2i.DOWN):
 		return false
 	var place := Vector2i(
 		posmod(cell.x - _area.position.x, ChapterRooms.ROOM_TILES.x),
@@ -314,3 +340,10 @@ func _takes_litter(cell: Vector2i) -> bool:
 		if _map.is_wall(cell + step):
 			return true
 	return false
+
+
+## Verdadeiro na casa de algo em pé, que tapa a casa logo ao norte. A parede que quebra e o
+## degrau não passam da altura da casa deles.
+func _hides_behind(front: Vector2i) -> bool:
+	var is_low := _map.is_ledge(front) or _map.block_at(front) in ChapterMap.BREAKABLE
+	return has_tall(front) or (ChapterMap.is_slot(_map.tile(front)) and not is_low)

@@ -112,10 +112,12 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 			_tiles[Vector2i(x, y)] = _rows[y][x]
 
 
-## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
-## jogo, elas seguem sendo parede.
+## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas, que no
+## jogo seguem sendo parede, e a casa de quem nasce no meio do lago é de gelo.
 func to_draw() -> ChapterMap:
 	var rows := _rows.duplicate()
+	for cell: Vector2i in iced_cells():
+		rows[cell.y][cell.x] = MapLegend.ICE
 	for wall: Rect2i in runs_of(find_all("#")):
 		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
 			for cell: Vector2i in cells_in(wall):
@@ -123,17 +125,13 @@ func to_draw() -> ChapterMap:
 	return ChapterMap.new(rows, _blocks)
 
 
-## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta. A que se
-## ergue de um buraco pode encostar na do sul.
+## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta.
 func _stands_free(wall: Rect2i) -> bool:
 	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
-	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 0)))
-	sides = sides.filter(func(cell: Vector2i) -> bool: return not wall.has_point(cell))
-	if sides.all(is_pit):
-		return true
-	sides.append_array(cells_in(Rect2i(wall.position + Vector2i.DOWN, wall.size)))
+	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
 	return sides.all(
-		func(cell: Vector2i) -> bool: return is_inside(cell) and not is_slot(tile(cell))
+		func(cell: Vector2i) -> bool:
+			return wall.has_point(cell) or (is_inside(cell) and not is_slot(tile(cell)))
 	)
 
 
