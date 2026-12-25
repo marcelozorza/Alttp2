@@ -3,7 +3,7 @@ mexem têm, além do desenho parado, a folha do movimento."""
 
 from functools import lru_cache
 
-from .. import cloth, sdf, water
+from .. import cloth, fx, sdf, water
 from ..models import heirlooms as h
 from ..models import pastimes, trades
 from ..models import props as p
@@ -14,11 +14,35 @@ WALL = dict(pitch=0.20)
 SWAYS = 12
 TURNS = 24
 HOURS = 48
+# O escuro embaixo do que está assentado no chão, em letras: a fresta de onde saem os ossos e
+# a sombra da tigela.
+CREVICE = [
+    "..................................k.",
+    ".kk.............................kk..",
+    "...kkk.........kkk..kkk..kkk..kk....",
+    ".....kkk.....kkkkkk.kkkk.kkkkk......",
+    "......kkkkkkkk....kkk..kkk..........",
+    ".....k..............k...............",
+    "....k................kk.............",
+]
+BOWL_SHADE = ["........................kk....", "......kkk............kkkk.....", ".........kkkkkkkkkkkkk........"]
 
 
 def _still(name, model, size, foot=None, **options):
     foot = foot or (size[0] / 2, size[1] - 3)
     return Still(name, lambda: sdf.render(model(), size, foot, **options))
+
+
+def _settled(name, model, size, foot, below, top):
+    """Enfeite que faz parte do chão: sem contorno, só com o escuro de below embaixo dele, a
+    partir da linha top. O contorno preto fica para o que salta do piso, como o ossinho que
+    se pega."""
+
+    def draw():
+        ground = fx.dots(fx.blank(*size), below, {"k": p.CREVICE}, 0, top)
+        return fx.over(ground, sdf.render(model(), size, foot, outline=False, rim=0.0))
+
+    return Still(name, draw)
 
 
 def _sided(name, model, size, foot):
@@ -101,11 +125,11 @@ def items():
         _still("helmet_pegs", trades.helmet_pegs, (57, 36), (29, 34), **WALL),
         *_moving("gold_vein", (60, 36), (30, 34), trades.gold_vein, _posed(TURNS, trades.gold_vein, (60, 36), (30, 34)), 6),
         *_moving("glow_shrooms", (48, 36), (24, 34), trades.glow_shrooms, _posed(SWAYS, trades.glow_shrooms, (48, 36), (24, 34)), 9),
-        _still("bones_pile", p.bones_pile, (36, 24), (18, 15)),
+        _settled("bones_pile", p.bones_pile, (36, 24), (18, 15), CREVICE, 14),
         _still("rubble", p.rubble, (36, 24), (18, 15)),
         _still("snow_pile", p.snow_pile, (42, 30), (21, 22)),
         _still("grass_tuft", p.grass_tuft, (36, 27), (18, 20)),
-        _still("dog_bowl", p.dog_bowl, (30, 18), (15, 12)),
+        _settled("dog_bowl", p.dog_bowl, (30, 18), (15, 12), BOWL_SHADE, 14),
         _still("flour_sack", p.flour_sack, (36, 36), (15, 30)),
         _still("mine_ore", p.ore, (36, 30), (18, 21)),
         _still("mine_pick", p.pickaxe, (42, 45), (19, 38)),
