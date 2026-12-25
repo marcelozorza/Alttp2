@@ -46,12 +46,13 @@ const WALL_BEHIND := 2.0
 var _wind := SteadyWind.new(RING_BLOW_TIME)
 var _relight_tick := -1000
 var _cycle_taken := 0
-var _ring := FireRing.new(RING_RADIUS)
+var _ring: FireRing
 var _light: Lighting.Source
 
 
 func _ready() -> void:
 	super()
+	_ring = FireRing.new(RING_RADIUS)
 	add_child(_ring)
 	move_child(_ring, 0)
 	add_child(_ring.front)
