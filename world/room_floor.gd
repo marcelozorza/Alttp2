@@ -337,10 +337,9 @@ func _takes_litter(cell: Vector2i) -> bool:
 		return false
 	if place.y >= PATH_ROWS.x and place.y <= PATH_ROWS.y:
 		return false
-	for step: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
-		if _map.is_wall(cell + step):
-			return true
-	return false
+	var around: Array[Vector2i] = [cell + Vector2i.UP, cell + Vector2i.LEFT, cell + Vector2i.RIGHT]
+	# Um portão de lado se inclina para as casas vizinhas.
+	return around.any(_map.is_wall) and not around.any(_map.is_locked)
 
 
 ## Verdadeiro na casa de algo em pé, que tapa a casa logo ao norte. A parede que quebra e o
