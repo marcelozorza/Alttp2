@@ -56,6 +56,7 @@ func kindle(from: Vector2) -> void:
 	_opened = 0.0
 	_bend = Vector2.ZERO
 	_set_both(&"kindled", from.normalized())
+	_show(0.0)
 	visible = true
 	front.visible = true
 
@@ -72,13 +73,8 @@ func burn(growth: float, share: float, velocity: Vector2) -> void:
 	_opened = maxf(share, _opened - 1.0 / RECOVERY)
 	var bend := _blown * share * BLOWN_BEND - velocity / FLAT_OUT
 	_bend = _bend.move_toward(bend, BEND_SPEED)
-	if Clock.tick % PACE != 0:
-		return
-	_set_both(&"seconds", Clock.tick / 60.0)
-	_set_both(&"caught", clampf(growth, 0.0, 1.0))
-	_set_both(&"surge", clampf(1.0 - (growth - 1.0) * SURGE, 0.0, 1.0) if growth >= 1.0 else 0.0)
-	_set_both(&"opened", _opened)
-	_set_both(&"wind", _bend)
+	if Clock.tick % PACE == 0:
+		_show(growth)
 
 
 ## O anel apaga. No chão ficam as brasas, e a fumaça sai primeiro do lado de onde veio o vento.
@@ -90,6 +86,14 @@ func go_out() -> void:
 		var way := Vector2.from_angle(TAU * i / PUFFS)
 		var wait := roundi((1.0 + way.dot(_blown)) / 2.0 * PUFF_TICKS)
 		OneShot.spawn(self, SMOKE, &"rise", global_position + way * _radius, true, wait)
+
+
+func _show(growth: float) -> void:
+	_set_both(&"seconds", Clock.tick / 60.0)
+	_set_both(&"caught", clampf(growth, 0.0, 1.0))
+	_set_both(&"surge", clampf(1.0 - (growth - 1.0) * SURGE, 0.0, 1.0) if growth >= 1.0 else 0.0)
+	_set_both(&"opened", _opened)
+	_set_both(&"wind", _bend)
 
 
 func _set_both(parameter: StringName, value: Variant) -> void:
