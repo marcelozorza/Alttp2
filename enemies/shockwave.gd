@@ -31,8 +31,6 @@ const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
 ## Casas em volta da sala que o desenho ainda lê, sob a barra do HUD.
 const ROOM_MARGIN := 2
-## Segundos que o desenho de prepare fica na tela.
-const PREPARE_TIME := 1.0
 
 ## Velocidade da frente da onda, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 240.0
@@ -55,18 +53,6 @@ var _room := Rect2i()
 var _rubble: SpriteSheet
 var _crest := ShaderMaterial.new()
 var _loose := Node2D.new()
-
-
-## Põe na tela um ponto transparente com o shader da onda, para a placa de vídeo
-## montá-lo quando o chefe acorda, e não no meio da primeira pancada.
-static func prepare(near: Node2D) -> void:
-	var dot := Node2D.new()
-	var paint := ShaderMaterial.new()
-	paint.shader = CREST
-	dot.material = paint
-	dot.draw.connect(dot.draw_rect.bind(Rect2(0.0, 0.0, 1.0, 1.0), Color.WHITE))
-	near.add_child(dot)
-	near.get_tree().create_timer(PREPARE_TIME).timeout.connect(dot.queue_free)
 
 
 ## Solta a onda dos pés do chefe. tall é a onda alta.
