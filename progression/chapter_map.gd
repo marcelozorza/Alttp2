@@ -332,11 +332,14 @@ func block_type(slot: String) -> int:
 ## Nível do chão, o lugar do caractere em PLAIN: 0 no chão comum, 1 no chão alto,
 ## o topo de um degrau, e 2 no mais alto, o topo de um degrau duplo. Um baú, um
 ## inimigo ou um bloqueio toma o caractere da casa, então fica no nível do chão
-## mais alto ao lado dele.
+## mais alto ao lado dele. A parede de um degrau fica no do chão em cima dela, com
+## o que houver nele.
 func height_level(cell: Vector2i) -> int:
 	if not _levels.has(cell):
 		var level := PLAIN.find(tile(cell))
-		if level < 0 and is_inside(cell):
+		if is_ledge(cell):
+			level = height_level(cell + Vector2i.UP)
+		elif level < 0 and is_inside(cell):
 			for step: Vector2i in STEPS:
 				level = maxi(level, PLAIN.find(tile(cell + step)))
 		_levels[cell] = maxi(level, 0)

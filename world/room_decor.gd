@@ -319,7 +319,7 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 	var to := ChapterMap.cell_of(corner + size - Vector2.ONE)
 	var level := _map.height_level(from)
 	for cell: Vector2i in ChapterMap.cells_in(Rect2i(from, to - from + Vector2i.ONE)):
-		if not _map.is_firm(cell) or _map.height_level(cell) != level:
+		if not _map.is_firm(cell) or _map.is_ledge(cell) or _map.height_level(cell) != level:
 			return
 	glows.append([light, corner])
 
