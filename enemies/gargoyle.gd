@@ -117,6 +117,7 @@ class Mark:
 
 func reset() -> void:
 	super()
+	_take_back_shadow()
 	_altitude = 0.0
 	_perch_damage = 0
 	_perch_index = -1
@@ -428,6 +429,29 @@ func _update_visuals() -> void:
 		_aim = _target - global_position
 	art.lift = _altitude
 	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, _phase == Phase.WINDUP)
+	if is_flying():
+		_lend_shadow()
+	else:
+		_take_back_shadow()
+
+
+## No ar, a sombra fica na camada dos efeitos do chão, e a nuvem que as asas levantam passa
+## por cima dela.
+func _lend_shadow() -> void:
+	if not is_instance_valid(art.shadow_layer):
+		var shade := Node2D.new()
+		shade.draw.connect(art.draw_shadow.bind(shade))
+		var layer := FloorEffects.of(self)
+		layer.add_child(shade)
+		layer.move_child(shade, 0)
+		art.shadow_layer = shade
+	art.shadow_layer.global_position = art.global_position
+
+
+func _take_back_shadow() -> void:
+	if is_instance_valid(art.shadow_layer):
+		art.shadow_layer.queue_free()
+	art.shadow_layer = null
 
 
 func _draw() -> void:

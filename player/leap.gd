@@ -18,6 +18,16 @@ const LEDGE_SEARCH := [
 	0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7, -8, 8, -9, 9, -10, 10, -11, 11, -12, 12
 ]
 
+## A mola do ícone, que aparece sob os pés e se solta no ar, e a poeira que as patas levantam
+## na saída e no pouso, uma sequência para cada piso. DIRT é a do mundo aberto.
+const SPRING := preload("res://art/boing.res")
+const DUST := preload("res://art/step_dust.res")
+const DIRT := &"dirt"
+## Onde a poeira sobe, a partir das patas: num ponto só na saída, e dos dois lados no pouso,
+## que o corpo esconde.
+const LIFTOFF: Array[Vector2] = [Vector2.ZERO]
+const TOUCHDOWN: Array[Vector2] = [Vector2(-9.0, 1.0), Vector2(9.0, 1.0)]
+
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
 ## pouco abaixo (41 px para 44). Precisa passar da altura dos degraus, que é
 ## de 32 pixels.
@@ -68,6 +78,8 @@ func jump(strong: bool) -> void:
 	_air_time = strong_jump_time if strong else jump_time
 	_speed = 4.0 * _peak / _air_time
 	Sfx.play(&"jump_strong" if strong else &"jump")
+	_raise_dust(LIFTOFF)
+	OneShot.spawn(_player, SPRING, &"pop", _soles(), false)
 
 
 ## Chega do andar de cima, com os pés a esta altura do chão.
@@ -90,6 +102,24 @@ func fall(delta: float) -> void:
 		_air_time = jump_time
 		Sfx.play(_landing)
 		_landing = &"land"
+		_raise_dust(TOUCHDOWN)
+
+
+func _soles() -> Vector2:
+	return _player.global_position + Vector2(0.0, PlayerArt.SOLE)
+
+
+## Poeira rasteira, da cor do piso. Sobre um buraco não há piso.
+func _raise_dust(places: Array[Vector2]) -> void:
+	var chapter := Chapter.find(get_tree())
+	var clip := DIRT
+	if chapter:
+		var cell := ChapterMap.cell_of(_player.global_position)
+		if not chapter.map.is_firm(cell):
+			return
+		clip = StringName(chapter.theme_of(cell).name)
+	for place in places:
+		OneShot.spawn(_player, DUST, clip, _soles() + place, false)
 
 
 ## Degraus altos. Encostado na face vindo do sul, com a mola e alto o bastante,

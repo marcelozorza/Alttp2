@@ -41,6 +41,12 @@ var shake := Vector2.ZERO
 var dizzy := false
 ## Desligada, a barra de vida some, para quem está debaixo do chão.
 var bar_shown := true
+## Onde a sombra é desenhada no lugar deste nó, para quem a quer embaixo dos efeitos do chão.
+var shadow_layer: Node2D:
+	set(value):
+		if shadow_layer != value:
+			shadow_layer = value
+			queue_redraw()
 ## Vida que resta, de 0 a 1.
 var life := 1.0:
 	set(value):
@@ -198,7 +204,12 @@ func _ceiling() -> float:
 
 ## Só a sombra, que fica no chão com o tamanho de sempre enquanto o corpo sobe.
 func _draw() -> void:
-	draw_texture_rect(GroundShadow.TEXTURE, _shadow, false)
+	if not is_instance_valid(shadow_layer):
+		draw_shadow(self)
+
+
+func draw_shadow(canvas: CanvasItem) -> void:
+	canvas.draw_texture_rect(GroundShadow.TEXTURE, _shadow, false)
 
 
 func _draw_top() -> void:
