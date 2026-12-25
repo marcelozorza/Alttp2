@@ -166,7 +166,7 @@ var furniture: Array[Texture2D] = []
 var pairs := 2
 ## As que ficam sozinhas no meio da parede do norte, uma por sala.
 var features: Array[Texture2D] = []
-## A vez de cada peça pendurada ou em pé, de sala em sala.
+## A vez de cada peça pendurada, em pé ou solta no chão, de sala em sala.
 var turns := PieceTurns.new()
 ## O fogo das peças grandes, pelo desenho: onde ele fica, a partir do canto dela, até onde
 ## a luz chega, em pixels do mundo, e a cor.
@@ -301,7 +301,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 				load("res://art/branch_bent.res"),
 				load("res://art/stones_few.res"),
 			]
-			# A luva é uma só para cada oito dos outros.
+			# A luva aparece menos.
 			theme.floor_props = litter + litter
 			theme.floor_props.append(load("res://art/mitten_lost.res"))
 			theme._stand(load("res://art/snow_hound.res"))
