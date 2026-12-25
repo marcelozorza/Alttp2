@@ -158,10 +158,10 @@ func _burn_player() -> void:
 		player.add_impact_velocity(away * RING_PUSH_SPEED - player.velocity)
 
 
-## Ele se levanta com o anel de brasas pegando fogo em volta.
+## Ele se levanta com o anel de brasas pegando fogo em volta. O fogo já está no som de
+## acordar dele.
 func _stir() -> void:
 	_relight_tick = Clock.tick
-	Sfx.play(&"ring_relight", self)
 
 
 ## Quanto o anel já cresceu desde que acendeu, das brasas a 1.

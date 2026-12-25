@@ -36,6 +36,9 @@ enum Phase { SLEEP, CIRCLE, WINDUP, DIVE, GLIDE, PERCH, TAKEOFF }
 const RUBBLE := {&"mid": 4, &"small": 10}
 ## Riscos de vento que as asas soltam em roda na decolagem.
 const GUSTS := 14
+## Ticks de uma volta das asas no desenho do voo, e o tick dela em que elas descem.
+const WING_TICKS := 30
+const WING_DOWN := 12
 
 ## Menor plataforma, em casas, em que ela pousa.
 const MIN_PERCH_CELLS := 4
@@ -175,6 +178,7 @@ func _physics_process(delta: float) -> void:
 				_angle = (global_position - _circle_center()).angle()
 				_set_phase(Phase.CIRCLE)
 		Phase.CIRCLE:
+			_flap(elapsed)
 			_circle(delta)
 			if elapsed >= GameMath.ticks(circle_time):
 				_dives = 0
@@ -190,12 +194,19 @@ func _physics_process(delta: float) -> void:
 		Phase.DIVE:
 			_dive(delta)
 		Phase.GLIDE:
+			_flap(elapsed)
 			_glide(delta)
 		Phase.PERCH:
 			if elapsed >= GameMath.ticks(perch_time):
 				_take_off()
 	_update_visuals()
 	queue_redraw()
+
+
+## O couro das asas, no tick em que elas descem no desenho.
+func _flap(elapsed: int) -> void:
+	if elapsed % WING_TICKS == WING_DOWN:
+		Sfx.play(&"wing_flap", self)
 
 
 ## Voo em elipse sobre o meio da tela, chegando aos poucos à órbita.

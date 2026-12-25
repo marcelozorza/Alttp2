@@ -86,6 +86,16 @@ def hump(seconds, peak=0.3):
     return np.where(x < peak, up, down)
 
 
+def curve(seconds, *points):
+    """Curva macia que passa pelos pontos. Cada um é a fração do tempo e o valor que a curva tem
+    ali."""
+    fractions, values = zip(*points)
+    line = np.interp(np.linspace(0.0, 1.0, samples(seconds)), fractions, values)
+    wide = max(3, samples(seconds) // 12) | 1
+    soft = np.hanning(wide + 2)[1:-1]
+    return np.convolve(np.pad(line, wide // 2, mode="edge"), soft / soft.sum(), mode="valid")
+
+
 def tone(frequency, seconds, shape="sine"):
     """Oscilador com frequência fixa ou variando, em Hz."""
     n = samples(seconds)
@@ -260,16 +270,17 @@ def struck(frequencies, seconds, half_life, damping, slope):
     return out * np.clip(t / 0.0004, 0.0, 1.0) * tail(len(t))
 
 
-def roar(pitch, seconds, mouth, grit, rasp):
+def roar(pitch, seconds, mouth, grit, rasp, loose=1.0, q=2.2, chest=0.0):
     """Rugido e rosnado: as pregas da garganta batem com força desigual (rasp), a boca abre e
-    fecha (mouth, a curva e a força de cada tom dela) e o ar arranha junto (grit)."""
-    wobble = np.clip(1.0 + 9.0 * low(noise(seconds), 45.0), 0.82, 1.2)
+    fecha (mouth, a curva e a força de cada tom dela) e o ar arranha junto (grit). loose é o quanto
+    o tom treme, q o aperto da boca, que deixa a voz mais limpa, e chest o corpo por baixo."""
+    wobble = np.clip(1.0 + loose * 9.0 * low(noise(seconds), 45.0), 0.82, 1.2)
     turns = np.cumsum(pitch * wobble) / SR
     fold = turns % 1.0
     force = _rng.uniform(1.0 - rasp, 1.0, int(turns[-1]) + 2)[turns.astype(int)]
     throat = (np.exp(-5.0 * fold) - 0.2) * force
     throat += grit * noise(seconds) * (0.35 + 0.65 * np.exp(-3.0 * fold))
-    voice = mix(*(level * band(throat, curve, 2.2) for curve, level in mouth))
+    voice = mix(*(level * band(throat, curve, q) for curve, level in mouth), chest * low(throat, 420.0))
     return np.tanh(1.6 * voice / np.max(np.abs(voice)))
 
 
@@ -278,6 +289,68 @@ def snarl(pitch, seconds, throat, jaw, grit, rasp, tremor=0.28, rate=26.0):
     quando a boca se abre (jaw) e a força dele."""
     mouth = tuple((start + rise * jaw, level) for start, rise, level in throat)
     return roar(pitch, seconds, mouth, grit, rasp) * (1.0 - tremor + tremor * tone(rate, seconds))
+
+
+def pulses(rate, loose):
+    """Batidas em fila, cada uma com o tamanho dela. Devolve, em cada amostra, o número da batida e
+    quanto dela já passou, de 0 a 1. rate são as batidas por segundo e loose, o quanto o tamanho de
+    cada uma foge do certo."""
+    edges = [0.0]
+    while edges[-1] < len(rate):
+        edges.append(edges[-1] + SR / rate[int(edges[-1])] * _rng.uniform(1.0 - loose, 1.0 + loose))
+    edges, now = np.array(edges), np.arange(len(rate))
+    index = np.searchsorted(edges, now, side="right") - 1
+    return index, (now - edges[index]) / np.diff(edges)[index]
+
+
+def throat(pitch, mouth, grit, loose=0.12, uneven=0.45, chest=0.6):
+    """Garganta de bicho: nenhuma batida das pregas é igual à outra, nem no tamanho (loose) nem na
+    força (uneven), e de vez em quando uma falha, o que põe a rouquidão embaixo do tom. mouth são os
+    tons da boca, com a força e o aperto de cada um, grit o ar que arranha e chest o corpo."""
+    index, fold = pulses(pitch, loose)
+    force = _rng.uniform(1.0 - uneven, 1.0, index[-1] + 1)
+    force[1::2] *= np.where(_rng.random(len(force[1::2])) < 0.6, 0.45, 1.0)
+    air = grit * noise(len(pitch) / SR) * (0.3 + 0.7 * np.exp(-3.0 * fold))
+    folds = (np.exp(-5.0 * fold) - 0.2 + air) * force[index]
+    voice = mix(*(level * band(folds, center, q) for center, level, q in mouth))
+    voice = mix(voice, chest * low(folds, 1.6 * float(np.median(pitch))))
+    return np.tanh(1.6 * voice / np.max(np.abs(voice)))
+
+
+def shudder(seconds, rate, depth):
+    """O ronco por cima da voz: a garganta solta e prende umas rate vezes por segundo, fora de
+    compasso, e depth é o quanto ela prende."""
+    index, fold = pulses(np.full(samples(seconds), rate), 0.3)
+    force = _rng.uniform(0.35, 1.0, index[-1] + 1)[index]
+    swell = np.minimum(fold / 0.12, 1.0) * np.exp(-2.8 * np.maximum(fold - 0.12, 0.0))
+    soft = np.hanning(131)
+    return np.convolve(1.0 - depth + depth * swell * force, soft / soft.sum(), mode="same")
+
+
+def beast(seconds, notes, shut, wide, grit=1.6, dark=3600.0):
+    """Rugido de fera, largo e rouco: a boca abre no primeiro terço e fecha no fim. notes são os
+    pontos da curva do tom, shut e wide os três tons da boca fechada e aberta, e dark o corte de
+    quem ruge de dentro de alguma coisa."""
+    jaw = curve(seconds, (0.0, 0.1), (0.3, 1.0), (0.65, 0.8), (1.0, 0.0))
+    tones = (closed + (opened - closed) * jaw for closed, opened in zip(shut, wide))
+    mouth = tuple(zip(tones, (1.0, 0.95, 0.5), (2.2, 2.6, 3.0)))
+    voice = throat(curve(seconds, *notes), mouth, grit, 0.26, 0.8, 0.7) * shudder(seconds, 45.0, 0.45)
+    return np.tanh(1.8 * low(voice, dark)) * curve(seconds, (0.0, 0.2), (0.22, 1.0), (0.62, 0.9), (1.0, 0.0))
+
+
+def bark(top, size, seconds=0.17, puff=0.35):
+    """Latido: a boca abre de uma vez, a voz sobe até top e despenca, e o ar estala na frente
+    (puff). size é o tamanho do focinho, e quanto menor, mais fundo o cão."""
+    jaw = hump(seconds, 0.4)
+    pitch = curve(seconds, (0.0, 0.72 * top), (0.35, top), (1.0, 0.58 * top))
+    mouth = (
+        ((430.0 + 420.0 * jaw) * size, 1.0),
+        ((1080.0 + 420.0 * jaw) * size, 0.9),
+        ((2500.0 + 300.0 * jaw) * size, 0.35),
+    )
+    voice = roar(pitch, seconds, mouth, 0.3, 0.3, 0.14, 2.8, 0.25) * hump(seconds, 0.3) ** 0.7
+    air = puff * band(noise(seconds), 1500.0 * size, 0.7) * attack_decay(seconds, 0.006, 0.018)
+    return mix(voice, air)
 
 
 def hush(seconds, bands, attack, hold, half_life, flutter=0.0):
@@ -1206,17 +1279,27 @@ def bonk():
     return finish(mix(knock, at(0.9 * drop, 0.26)))
 
 
+def wing(seconds, deep, sweep, level, snap):
+    """Asa de couro: o ar empurrado, fundo, a pele que treme, e o estalo dela no fim da batida."""
+    push = curve(seconds, (0.0, 0.0), (0.28, 1.0), (0.45, 0.5), (1.0, 0.0))
+    air = low(band(high(noise(seconds), 60.0), deep + sweep * hump(seconds), 0.7), 1200.0)
+    skin = band(noise(seconds), 900.0, 0.8) * shudder(seconds, 44.0, 0.9)
+    skin *= curve(seconds, (0.0, 0.0), (0.3, 1.0), (0.6, 0.3), (1.0, 0.0))
+    pop = snap * band(noise(0.04), 1100.0, 0.8) * decay(0.04, 0.007)
+    return level * mix(1.7 * air * push, 0.45 * skin, at(pop, 0.24 * seconds))
+
+
 @recipe
 def wing_beat():
     """Decolagem da gárgula: duas batidas fundas de asa de couro."""
-    seconds = 0.42
+    return finish(mix(wing(0.34, 130.0, 300.0, 1.0, 0.5), at(wing(0.34, 120.0, 260.0, 0.9, 0.5), 0.27)))
 
-    def beat(top):
-        air = low(band(high(noise(seconds), 70.0), 170.0 + top * hump(seconds), 0.7), 1500.0)
-        snap = 0.35 * band(noise(0.05), 1300.0, 0.8) * decay(0.05, 0.01)
-        return mix(1.5 * air * attack_decay(seconds, 0.09, 0.06), at(snap, 0.075))
 
-    return finish(mix(beat(330.0), at(0.9 * beat(290.0), 0.29)))
+@recipe
+def wing_flap():
+    """Gárgula no ar: uma batida de asa. Ela soa de novo a cada volta do desenho (WING_TICKS em
+    enemies/gargoyle.gd)."""
+    return finish(wing(0.3, 130.0, 260.0, 1.0, 0.35))
 
 
 @recipe
@@ -1231,18 +1314,30 @@ def perch_land():
 
 @recipe
 def burrow():
-    """Toupeira que some no chão: a broca morde, perde o giro e se abafa, com a terra que ela joga
-    para cima."""
-    seconds = 0.85
+    """Toupeira que some no chão: a broca segue no mesmo giro, e é a terra que vai abafando ela, com
+    a que ela joga para cima."""
+    seconds = 0.9
     left = ramp(1.0, 0.0, seconds, "lin")
-    spin = low(teeth(ramp(66.0, 13.0, seconds)), 420.0 + 3000.0 * left) * left**0.55
-    dirt = []
-    for i in range(4):
-        scoop = scrape(0.12, 1400.0 - 230.0 * i, 700.0 - 90.0 * i, 0.9, 55.0) * hump(0.12, 0.35)
-        clods = 0.5 * crackle(0.1, 5, 400.0, 1500.0 - 200.0 * i, 0.9)
-        dirt.append(at((0.7 - 0.12 * i) * mix(scoop, clods), 0.05 + 0.13 * i))
-    ground = 1.2 * low(high(noise(seconds), 60.0), ramp(420.0, 150.0, seconds)) * hump(seconds)
-    return finish(mix(1.1 * spin, *dirt, ground))
+    turns = 104.0 * (1.0 + 0.03 * tone(9.0, seconds))
+    spin = drill_motor(turns, 320.0 + 3600.0 * left**1.6)
+    spin *= curve(seconds, (0.0, 0.5), (0.08, 1.0), (0.6, 0.8), (1.0, 0.0))
+    scoops = (scrape(0.13, 1300.0 - 200.0 * i, 650.0 - 80.0 * i, 0.9, 55.0) for i in range(5))
+    dirt = mix(*(at(scoop * hump(0.13, 0.35), 0.15 * i) for i, scoop in enumerate(scoops)))
+    clods = 0.9 * stones(seconds, 18, 260.0, 1300.0, 1.2)
+    ground = 1.3 * low(high(noise(seconds), 55.0), 200.0) * hump(seconds, 0.35)
+    return finish(mix(0.75 * spin, 0.6 * dirt, clods, ground))
+
+
+@recipe
+def tunnel():
+    """Toupeira que corre debaixo do chão: a broca abafada, e a terra que rola por cima do monte. Soa
+    de novo enquanto ela corre (TUNNEL_TICKS em enemies/drill_mole.gd), uma volta por cima da outra."""
+    seconds = 0.8
+    spin = drill_motor(104.0 * (1.0 + 0.03 * tone(7.0, seconds)), 520.0)
+    ground = 1.7 * low(high(noise(seconds), 55.0), 230.0) * (0.75 + 0.25 * tone(13.0, seconds))
+    clods = 0.9 * stones(seconds, 14, 260.0, 1200.0)
+    swell = np.sin(np.pi * np.linspace(0.0, 1.0, samples(seconds))) ** 2
+    return finish(mix(1.1 * spin, ground, clods) * swell)
 
 
 def drill(pitch_from, pitch_to, seconds):
@@ -1251,6 +1346,16 @@ def drill(pitch_from, pitch_to, seconds):
     motor = tone(pitch, seconds, "saw") + 0.7 * tone(pitch * 1.52, seconds, "square")
     teeth = 0.6 + 0.4 * tone(pitch / 4.0, seconds, "square")
     return band(motor, pitch * 5.0, 0.7) * teeth
+
+
+def drill_motor(turns, bright):
+    """Broca ligada: o ronco do motor, um fio de engrenagem e o dente que morde a pedra. turns são
+    as voltas por segundo e bright, o corte do som, os dois em cada amostra."""
+    seconds = len(turns) / SR
+    hum = tone(turns, seconds, "saw") + 0.5 * tone(2.0 * turns, seconds, "square")
+    gear = 0.1 * tone(7.03 * turns, seconds) + 0.07 * tone(11.1 * turns, seconds)
+    bite = band(noise(seconds), 1700.0, 0.7) * np.exp(-4.0 * ((np.cumsum(turns / 2.0) / SR) % 1.0))
+    return low(mix(0.45 * high(hum, 160.0), gear, 1.9 * bite), bright)
 
 
 @recipe
@@ -1429,14 +1534,19 @@ def enemy_die():
 
 
 @recipe
-def cat_hiss():
-    """Minion: a bufada do gato, com o rosnado da garganta por baixo."""
-    seconds = 0.42
-    air = hush(seconds, ((1700.0, 0.8, 2.6), (3100.0, 1.0, 3.2), (5000.0, 0.35, 2.4)), 0.06, 0.12, 0.045, 0.7)
-    jaw = hump(seconds, 0.4)
-    tones = ((620.0, 500.0, 1.0), (1500.0, 500.0, 0.7), (2900.0, 200.0, 0.4))
-    throat = snarl(185.0 + 70.0 * jaw, seconds, tones, jaw, 0.8, 0.5, 0.2, 34.0)
-    return finish(mix(air, 0.3 * throat * hump(seconds)))
+def cat_yowl():
+    """Minion: o miado curto e bravo do gato, que acaba numa bufada."""
+    seconds = 0.3
+    pitch = curve(seconds, (0.0, 560.0), (0.35, 820.0), (1.0, 600.0))
+    mouth = (
+        (curve(seconds, (0.0, 600.0), (0.4, 1150.0), (1.0, 800.0)), 0.7),
+        (curve(seconds, (0.0, 2200.0), (0.4, 1850.0), (1.0, 1300.0)), 1.0),
+        (3000.0, 0.6),
+    )
+    voice = roar(pitch, seconds, mouth, 0.12, 0.3, 0.06, 3.2)
+    voice *= curve(seconds, (0.0, 0.3), (0.12, 1.0), (0.7, 0.8), (1.0, 0.0))
+    spit = hush(0.17, ((3200.0, 0.8, 1.6), (5200.0, 1.0, 1.6)), 0.015, 0.04, 0.03, 0.4)
+    return finish(mix(voice, at(0.55 * spit, 0.25)))
 
 
 @recipe
@@ -1463,14 +1573,15 @@ def ice_rattle():
 
 @recipe
 def walrus_grunt():
-    """Morsa: dois grunhidos ocos, o segundo mais forte."""
-
-    def grunt(pitch, seconds):
-        jaw = hump(seconds, 0.35)
-        mouth = ((260.0 + 190.0 * jaw, 1.0), (720.0 + 260.0 * jaw, 0.55), (1900.0, 0.12))
-        return roar(ramp(1.1 * pitch, 0.85 * pitch, seconds, "lin"), seconds, mouth, 0.8, 0.45) * jaw
-
-    return finish(low(mix(0.6 * grunt(96.0, 0.2), at(grunt(84.0, 0.42), 0.24)), 2200.0))
+    """Morsa: ela bufa pelo focinho e ronca fundo, de papo mole."""
+    seconds = 0.6
+    jaw = hump(seconds, 0.4)
+    pitch = curve(seconds, (0.0, 128.0), (0.35, 176.0), (1.0, 98.0))
+    mouth = ((340.0 + 160.0 * jaw, 1.0, 3.0), (860.0 + 140.0 * jaw, 0.8, 4.5), (1700.0, 0.35, 5.0))
+    voice = low(throat(pitch, mouth, 0.45, 0.16, 0.55) * shudder(seconds, 23.0, 0.85), 2100.0)
+    voice *= curve(seconds, (0.0, 0.2), (0.2, 1.0), (0.6, 0.85), (1.0, 0.0))
+    snort = 0.5 * band(noise(0.09), 900.0, 0.9) * hump(0.09, 0.4)
+    return finish(mix(snort, at(voice, 0.07)))
 
 
 @recipe
@@ -1487,23 +1598,25 @@ def monkey_cry():
 
 @recipe
 def bat_screech():
-    """Morcego: o guincho em trinado."""
-    seconds = 0.28
-    pitch = (2300.0 + 520.0 * hump(seconds, 0.6)) * (1.0 + 0.15 * tone(24.0, seconds, "triangle"))
-    voice = tone(pitch, seconds) + 0.28 * tone(2.02 * pitch, seconds)
-    trill = np.clip(0.55 + 0.75 * tone(24.0, seconds), 0.1, 1.0)
-    return finish(low(voice + 0.3 * band(noise(seconds), 2800.0, 1.5), 5200.0) * trill * hump(seconds, 0.5))
+    """Morcego: três guinchos curtos e ásperos, e cada um despenca."""
+
+    def squeak(top, level):
+        seconds = 0.08
+        pitch = curve(seconds, (0.0, 0.8 * top), (0.25, top), (1.0, 0.55 * top))
+        voice = roar(pitch, seconds, ((3000.0, 1.0), (4800.0, 0.7)), 0.5, 0.4, 0.3, 2.0)
+        return level * voice * hump(seconds, 0.25)
+
+    return finish(mix(squeak(2500.0, 0.7), at(squeak(2950.0, 1.0), 0.1), at(squeak(2650.0, 0.85), 0.2)))
 
 
 @recipe
-def snake_rattle():
-    """Cobra: o chocalho da cauda em dois ímpetos, e o silvo curto no fim."""
-    seconds = 0.6
-    shake = np.exp(-8.0 * ((np.cumsum(ramp(24.0, 34.0, seconds)) / SR) % 1.0))
-    seeds = band(noise(seconds), 3000.0, 1.5) + 0.7 * band(noise(seconds), 4900.0, 2.0)
-    swell = mix(0.7 * hump(0.24, 0.5), at(hump(0.36, 0.6), 0.24))
-    hiss = hush(0.26, ((4200.0, 0.8, 1.6), (6200.0, 0.7, 1.6)), 0.12, 0.03, 0.03)
-    return finish(mix(1.4 * seeds * shake * swell, at(0.3 * hiss, 0.34)))
+def snake_hiss():
+    """Cobra: o silvo longo, com o chocalho da cauda por baixo."""
+    seconds = 0.62
+    shake = np.exp(-6.0 * ((np.cumsum(ramp(26.0, 34.0, seconds)) / SR) % 1.0))
+    seeds = band(noise(seconds), 3600.0, 1.4) * shake * hump(seconds, 0.5)
+    hiss = hush(seconds, ((5200.0, 1.0, 1.4), (7600.0, 0.9, 1.2)), 0.09, 0.3, 0.07, 0.15)
+    return finish(mix(hiss, 0.9 * seeds))
 
 
 @recipe
@@ -1543,6 +1656,23 @@ def grenade_burst():
     return finish(mix(1.2 * slap, 0.8 * squelch, 0.6 * weight(95.0, 700.0, 0.12, 0.022), at(drops, 0.06)))
 
 
+@recipe
+def coconut_crack():
+    """Coco que parte no chão: a casca estala, a fibra rasga, e as duas metades rolam."""
+
+    def fiber():
+        return band(noise(0.007), _rng.uniform(900.0, 3800.0), 1.1) * decay(0.007, 0.0018)
+
+    snap = 0.5 * high(noise(0.008), 1400.0) * decay(0.008, 0.002)
+    shell = mix(
+        1.2 * wood(410.0, 0.14, 0.02), 0.7 * wood(655.0, 0.1, 0.013), 0.6 * weight(130.0, 700.0, 0.08, 0.015)
+    )
+    crunch = grains(0.12, 26, fiber, 1.3)
+    halves = mix(at(0.6 * wood(540.0, 0.1, 0.015), 0.15), at(0.5 * wood(615.0, 0.1, 0.014), 0.235))
+    last = at(0.35 * wood(560.0, 0.09, 0.012), 0.3)
+    return finish(mix(snap, shell, at(crunch, 0.012), halves, last))
+
+
 # Chefes -------------------------------------------------------------------------
 
 
@@ -1560,27 +1690,35 @@ def claw(pitch, level):
     return level * mix(0.55 * shell, snap, 0.8 * weight(120.0, 1100.0, 0.08, 0.014))
 
 
+def crab_voice(seconds):
+    """O bicho de dentro da casca de gelo."""
+    notes = ((0.0, 138.0), (0.35, 224.0), (1.0, 118.0))
+    return beast(seconds, notes, (470.0, 1180.0, 2700.0), (960.0, 1850.0, 3500.0), 1.6, 4600.0)
+
+
 @recipe
 def crab_wake():
-    """Os dois guardiões de gelo acordam: o gelo racha, a casca chocalha, e o bicho ruge fundo."""
-    seconds = 1.0
-    jaw = hump(seconds, 0.45)
-    mouth = ((230.0 + 190.0 * jaw, 1.0), (640.0 + 380.0 * jaw, 0.85), (2000.0, 0.3))
-    throat = roar(58.0 + 40.0 * jaw, seconds, mouth, 1.4, 0.7) * hump(seconds, 0.42)
-    shell = chitter(seconds, 24.0, 58.0, ((620.0, 1.0), (1500.0, 0.8), (2900.0, 0.4)), 3.0)
-    voice = mix(low(throat, 2800.0), 0.45 * shell * hump(seconds, 0.5))
-    return finish(mix(ice_split(0.7), at(ice_split(0.95), 0.21), at(voice, 0.36)))
+    """Os dois guardiões de gelo acordam: o gelo racha em dois lances, as lascas caem, e o bicho
+    ruge lá de dentro."""
+
+    def shard():
+        modes = (1700.0 * _rng.uniform(0.7, 1.6), 3900.0 * _rng.uniform(0.8, 1.4))
+        return struck(modes, 0.05, 0.007, 0.4, 0.3)
+
+    def pane(level):
+        splinters = 0.6 * crackle(0.2, 18, 900.0, 4200.0, 1.5)
+        return level * mix(ice_split(0.95), 0.22 * grains(0.26, 12, shard, 1.8), splinters)
+
+    crumbs = 0.5 * stones(0.5, 9, 900.0, 3000.0, 1.2)
+    voice = 0.6 * crab_voice(0.6)
+    return finish(mix(pane(0.8), at(pane(1.0), 0.2), at(voice, 0.34), at(crumbs, 0.24)))
 
 
 @recipe
 def crab_warn():
-    """As duas pinças batem, duas vezes, o gelo da casca estala, e o bicho range."""
-    seconds = 0.78
-    snaps = ((410.0, 0.9, 0.0), (470.0, 0.75, 0.13), (410.0, 0.85, 0.42), (470.0, 1.0, 0.53))
-    claws = mix(*(at(claw(pitch, level), when) for pitch, level, when in snaps))
-    shell = chitter(seconds, 26.0, 54.0, ((620.0, 1.0), (1500.0, 0.8), (2900.0, 0.4)), 3.0)
-    chips = 0.5 * grains(seconds, 16, lambda: flake(1800.0, 4600.0), 0.9)
-    return finish(crush(mix(claws, 0.55 * shell * hump(seconds, 0.8), chips), 1.6))
+    """As duas pinças batem, o gelo da casca estala, e o bicho ruge."""
+    claws = mix(claw(380.0, 0.6), at(claw(330.0, 0.7), 0.11))
+    return finish(crush(mix(claws, at(ice_split(0.22), 0.11), at(crab_voice(0.6), 0.18)), 1.3))
 
 
 def grind(seconds, center_from, center_to):
@@ -1591,27 +1729,25 @@ def grind(seconds, center_from, center_to):
 
 @recipe
 def sentinel_wake():
-    """Sentinela que acorda: a pedra racha, solta farelo, e o rosnado sobe de dentro."""
+    """Sentinela que acorda: a pedra racha, solta farelo, e o rosnado do leão sobe de dentro."""
     seconds = 0.95
-    crack = mix(1.2 * high(noise(0.05), 700.0) * decay(0.05, 0.01), thud(130.0, 60.0, 0.14, 0.03))
-    slabs = grind(0.75, 330.0, 620.0) * hump(0.75, 0.4)
-    crumbs = stones(1.1, 16, 500.0, 2200.0, 1.2)
-    jaw = hump(seconds, 0.5)
-    tones = ((230.0, 230.0, 1.0), (620.0, 380.0, 0.75), (1700.0, 300.0, 0.22))
-    voice = snarl(60.0 + 40.0 * jaw, seconds, tones, jaw, 0.7, 0.5) * hump(seconds, 0.45)
-    hall = echo(low(voice, 2600.0), 0.13, 0.35, 0.25, 2)
-    return finish(mix(0.8 * crack, 0.3 * at(slabs, 0.05), 0.5 * at(crumbs, 0.03), at(hall, 0.32)))
+    crack = mix(1.2 * high(noise(0.05), 700.0) * decay(0.05, 0.01), 1.2 * weight(62.0, 700.0, 0.2, 0.04))
+    slabs = grind(0.6, 330.0, 560.0) * hump(0.6, 0.4)
+    crumbs = stones(1.1, 16, 400.0, 1800.0, 1.2)
+    pitch = curve(seconds, (0.0, 96.0), (0.5, 168.0), (1.0, 118.0))
+    mouth = ((290.0, 1.0, 2.5), (600.0, 0.8, 3.5), (1200.0, 0.5, 7.0))
+    voice = low(throat(pitch, mouth, 0.35, chest=0.9) * shudder(seconds, 31.0, 0.85), 1800.0)
+    voice *= curve(seconds, (0.0, 0.0), (0.25, 0.5), (0.55, 1.0), (1.0, 0.0))
+    hall = echo(voice, 0.13, 0.35, 0.25, 2)
+    return finish(mix(crack, 0.35 * slabs, 0.55 * at(crumbs, 0.03), at(hall, 0.28)))
 
 
 @recipe
 def sentinel_warn():
-    """Sentinela que se ergue: a pedra range, e a garganta oca rosna."""
-    seconds = 0.85
-    jaw = hump(seconds, 0.8)
-    tones = ((210.0, 150.0, 1.0), (560.0, 260.0, 0.7), (1500.0, 200.0, 0.2))
-    voice = snarl(58.0 + 26.0 * jaw, seconds, tones, jaw, 0.6, 0.6) * hump(seconds, 0.75)
-    slabs = grind(seconds, 420.0, 760.0) * ramp(0.4, 1.0, seconds, "lin") * jaw
-    return finish(mix(0.9 * voice, 0.32 * slabs, 0.45 * stones(seconds, 9, 700.0, 2400.0, 0.7)))
+    """Sentinela que se ergue: o rugido do leão de pedra, rouco e aberto, que a sala devolve."""
+    notes = ((0.0, 74.0), (0.3, 112.0), (0.6, 96.0), (1.0, 58.0))
+    voice = beast(0.9, notes, (330.0, 780.0, 2050.0), (700.0, 1240.0, 2550.0))
+    return finish(mix(echo(voice, 0.1, 0.35, 0.22, 2), 0.25 * stones(0.9, 8, 500.0, 1700.0, 0.8)))
 
 
 @recipe
@@ -1632,84 +1768,97 @@ def cerberus_wake():
 
 @recipe
 def cerberus_warn():
-    """Colosso que avisa: três rosnados, da cabeça menor à maior, e o golpe vem no terceiro."""
-
-    def head(pitch, seconds, level, size):
-        jaw = hump(seconds, 0.7)
-        tones = ((260.0 * size, 300.0 * size, 1.0), (760.0 * size, 460.0 * size, 0.7), (2000.0, 300.0, 0.25))
-        voice = snarl(pitch * (1.0 + 0.4 * jaw), seconds, tones, jaw, 0.9, 0.7, 0.25)
-        return level * voice * hump(seconds, 0.68) ** 0.8
-
-    big = at(head(62.0, 0.46, 1.1, 0.86), 0.45)
-    heads = mix(head(100.0, 0.3, 0.65, 1.15), at(head(82.0, 0.32, 0.8, 1.0), 0.22), big)
-    return finish(mix(low(heads, 2900.0), 0.4 * stones(0.85, 9, 600.0, 2200.0, 0.7)))
+    """Colosso que avisa: três latidos, um de cada cabeça, da menor à maior."""
+    return finish(
+        mix(
+            0.8 * bark(385.0, 1.04, 0.14),
+            at(0.95 * bark(280.0, 0.84, 0.17), 0.19),
+            at(1.15 * bark(190.0, 0.64, 0.27, 0.45), 0.41),
+        )
+    )
 
 
 @recipe
 def hound_wake():
-    """Cão de guarda que acorda: a corrente se arrasta, e o rosnado cresce até o rugido. É curto,
+    """Cão de guarda que acorda: a corrente se arrasta, o rosnado cresce, e ele late. É curto,
     porque ele já avisa a primeira investida assim que se levanta."""
-    seconds = 0.9
-    links = ((560.0, 0.9, 0.0), (640.0, 0.6, 0.06), (520.0, 0.8, 0.13), (610.0, 0.5, 0.2))
-    chain = mix(
-        *(
-            at(level * mix(0.5 * iron(pitch, 0.18, 0.026), 0.3 * clang(2.6 * pitch, 0.14, 0.02)), when)
-            for pitch, level, when in links
-        )
-    )
-    jaw = hump(seconds, 0.55)
-    tones = ((290.0, 360.0, 1.0), (880.0, 560.0, 0.8), (2300.0, 300.0, 0.3))
-    voice = snarl(64.0 + 74.0 * jaw**1.5, seconds, tones, jaw, 1.0, 0.7, 0.24) * hump(seconds, 0.52) ** 0.8
-    return finish(mix(0.75 * chain, at(echo(low(voice, 3200.0), 0.12, 0.3, 0.2, 2), 0.16)))
+    seconds = 0.62
+    links = ((330.0, 0.9, 0.0), (375.0, 0.6, 0.07), (300.0, 0.8, 0.15), (350.0, 0.5, 0.23))
+    chain = mix(*(at(level * 0.7 * iron(pitch, 0.14, 0.022), when) for pitch, level, when in links))
+    mouth = ((400.0, 1.0, 4.0), (715.0, 0.8, 5.0), (1115.0, 0.55, 6.0), (1910.0, 0.2, 5.0))
+    growl = throat(ramp(92.0, 150.0, seconds), mouth, 0.4, 0.14, 0.5) * shudder(seconds, 34.0, 0.85)
+    growl = low(growl, 2600.0) * curve(seconds, (0.0, 0.2), (0.7, 1.0), (1.0, 0.8))
+    return finish(mix(0.8 * low(chain, 3500.0), at(growl, 0.12), at(1.1 * bark(285.0, 0.82, 0.19), 0.72)))
 
 
 @recipe
 def hound_warn():
-    """Cão de guarda de dentes à mostra: o rosnado sobe até a investida."""
-    seconds = 0.8
-    jaw = hump(seconds, 0.8)
-    tones = ((300.0, 260.0, 1.0), (950.0, 480.0, 0.75), (2300.0, 300.0, 0.3))
-    voice = snarl(74.0 + 40.0 * jaw, seconds, tones, jaw, 1.1, 0.75)
-    return finish(low(voice, 3000.0) * jaw**0.8)
+    """Cão de guarda de dentes à mostra: o rosnado sobe, e ele late duas vezes."""
+    chest = ((170.0, 1.0), (390.0, 0.9), (820.0, 0.55), (1500.0, 0.25))
+    growl = chitter(0.46, 31.0, 44.0, chest, 2.6, 5.0) * curve(0.46, (0.0, 0.35), (0.7, 1.0), (1.0, 0.5))
+    return finish(mix(0.8 * growl, at(0.9 * bark(265.0, 0.82), 0.37), at(bark(285.0, 0.82, 0.19), 0.59)))
+
+
+def cackle(syllables):
+    """Risada de garganta seca. Cada sílaba tem o tom, a duração, a força e a hora dela."""
+
+    def heh(top, seconds, level):
+        pitch = curve(seconds, (0.0, 0.92 * top), (0.3, top), (1.0, 0.78 * top))
+        mouth = ((560.0, 1.0, 4.0), (1650.0, 0.8, 5.0), (2500.0, 0.5, 5.0))
+        voice = throat(pitch, mouth, 0.8, 0.1, 0.5, 0.25) * attack_decay(seconds, 0.014, 0.034)
+        puff = 0.7 * band(noise(0.04), 1500.0, 1.0) * hump(0.04, 0.7)
+        return level * mix(puff, at(voice, 0.02))
+
+    return mix(*(at(heh(top, seconds, level), when) for top, seconds, level, when in syllables))
 
 
 @recipe
 def scarecrow_wake():
-    """Espantalho que acorda: a estaca estala, os braços rangem, e a palha sacode."""
-    seconds = 1.0
-
-    def snap(level):
-        splinter = high(noise(0.04), 700.0) * decay(0.04, 0.007)
-        return level * mix(0.9 * wood(150.0, 0.2, 0.03), splinter, 0.8 * weight(85.0, 800.0, 0.16, 0.026))
-
-    jaw = hump(seconds, 0.5)
-    mouth = ((210.0 + 150.0 * jaw, 1.0), (600.0 + 280.0 * jaw, 0.7), (1800.0, 0.25))
-    throat = roar(54.0 + 30.0 * jaw, seconds, mouth, 1.4, 0.8) * hump(seconds, 0.45)
-    pole = chitter(seconds, 15.0, 38.0, ((410.0, 1.0), (880.0, 0.9), (1750.0, 0.6))) * hump(seconds, 0.6)
-    body = mix(0.7 * low(throat, 2200.0), 0.75 * pole)
-    hay = mix(straw(0.3, 60), at(straw(0.4, 80), 0.55))
-    return finish(mix(snap(0.8), at(snap(0.6), 0.2), at(body, 0.32), at(0.45 * hay, 0.3)))
+    """Espantalho que acorda: o anel pega fogo de uma vez, a estaca estala, e a risada sai de
+    dentro da chama."""
+    fire = 0.8 * flame(1.0, 0.09, 0.3, 0.2, 1.25)
+    pops = 0.5 * crackle(0.9, 16, 900.0, 3000.0, 1.0)
+    pole = mix(0.6 * wood(165.0, 0.2, 0.03), 0.45 * weight(80.0, 600.0, 0.16, 0.03))
+    syllables = (
+        (142.0, 0.2, 0.85, 0.0),
+        (156.0, 0.2, 1.0, 0.22),
+        (128.0, 0.26, 0.95, 0.45),
+    )
+    laugh = 1.3 * low(cackle(syllables), 3600.0)
+    return finish(mix(pole, at(fire, 0.04), pops, at(laugh, 0.34)))
 
 
 @recipe
 def scarecrow_warn():
-    """Espantalho que ergue os braços: a madeira torce aos trancos, a palha se junta, e ela estala."""
-    seconds = 0.8
-    rise = ramp(0.6, 1.0, seconds, "lin")
-    pole = chitter(seconds, 9.0, 24.0, ((215.0, 1.0), (420.0, 1.0), (770.0, 0.8), (1310.0, 0.5)), 8.0, 10.0)
-    hay = straw(seconds, 70, 0.6) * ramp(0.1, 1.0, seconds, "lin")
-    snap = 0.8 * wood(240.0, 0.12, 0.018)
-    return finish(mix(1.2 * pole * rise, 0.55 * hay, at(snap, 0.66)) * tail(samples(seconds)))
+    """Espantalho que ergue os braços: ele ri, e o fogo sobe com a risada."""
+    syllables = (
+        (178.0, 0.17, 0.8, 0.0),
+        (192.0, 0.17, 1.0, 0.19),
+        (170.0, 0.17, 1.0, 0.38),
+        (138.0, 0.24, 0.9, 0.57),
+    )
+    fire = 0.35 * flame(0.8, 0.62, 0.06, 0.05, 1.0)
+    return finish(mix(low(cackle(syllables), 4200.0), 0.3 * straw(0.75, 40), fire))
 
 
 @recipe
 def gargoyle_wake():
-    """Gárgula que acorda: a boca se abre, o rugido sobe do peito, e a sala responde."""
-    seconds = 1.2
-    jaw = hump(seconds, 0.36)
-    mouth = ((290.0 + 410.0 * jaw, 1.0), (740.0 + 570.0 * jaw, 0.75), (2200.0 + 300.0 * jaw, 0.28))
-    voice = roar(92.0 + 58.0 * jaw, seconds, mouth, 1.2, 0.35) * hump(seconds, 0.34)
-    return finish(echo(low(voice, 3900.0), 0.12, 0.35, 0.25, 3))
+    """Gárgula que acorda: a pedra racha duas vezes, as lajes se arrastam, e o rugido sai rouco."""
+
+    def crack(level):
+        splinter = 1.3 * high(noise(0.05), 700.0) * decay(0.05, 0.01)
+        return level * mix(splinter, 1.1 * weight(66.0, 800.0, 0.18, 0.035))
+
+    seconds = 0.8
+    slabs = 0.6 * grind(0.6, 340.0, 620.0) * hump(0.6, 0.5)
+    crumbs = 0.8 * stones(0.8, 20, 450.0, 2000.0, 1.3)
+    jaw = hump(seconds, 0.4)
+    pitch = curve(seconds, (0.0, 140.0), (0.3, 205.0), (0.6, 176.0), (1.0, 112.0))
+    mouth = ((420.0 + 330.0 * jaw, 1.0, 3.0), (980.0 + 420.0 * jaw, 0.9, 4.0), (2400.0, 0.4, 5.0))
+    voice = low(throat(pitch, mouth, 0.9, 0.2, 0.65), 3000.0)
+    voice *= curve(seconds, (0.0, 0.0), (0.2, 0.9), (0.6, 1.0), (1.0, 0.0))
+    hall = 0.95 * echo(voice, 0.12, 0.35, 0.22, 2)
+    return finish(mix(crack(0.8), at(crack(1.0), 0.15), slabs, crumbs, at(hall, 0.3)))
 
 
 @recipe
@@ -1739,48 +1888,69 @@ def gargoyle_dive():
 
 @recipe
 def mole_wake():
-    """Toupeira que acorda: ela bufa, e a broca pega no tranco e gira."""
-    jaw = hump(0.5, 0.35)
-    mouth = ((280.0 + 230.0 * jaw, 1.0), (780.0 + 320.0 * jaw, 0.7), (1900.0, 0.25))
-    snort = roar(ramp(86.0, 72.0, 0.5, "lin"), 0.5, mouth, 1.8, 0.5) * jaw
+    """Toupeira que acorda: a terra salta, e a broca pega em dois trancos e dispara. É curto,
+    porque ela se enterra assim que se levanta."""
+    seconds = 0.62
+    turns = curve(
+        seconds,
+        (0.0, 60.0),
+        (0.12, 95.0),
+        (0.24, 55.0),
+        (0.38, 100.0),
+        (0.48, 70.0),
+        (0.8, 168.0),
+        (1.0, 160.0),
+    )
+    push = curve(
+        seconds, (0.0, 0.2), (0.12, 0.9), (0.24, 0.15), (0.38, 1.0), (0.48, 0.25), (0.75, 1.0), (1.0, 0.0)
+    )
+    dirt = mix(0.6 * weight(66.0, 460.0, 0.16, 0.03), 0.9 * stones(0.5, 18, 250.0, 1400.0, 1.2))
+    return finish(mix(0.85 * drill_motor(turns, 3800.0) * push, dirt))
 
-    def spin(seconds, top):
-        turn = hump(seconds, 0.45)
-        return teeth(14.0 + (top - 14.0) * turn) * turn
 
-    return finish(mix(low(snort, 2500.0), at(0.8 * spin(0.26, 32.0), 0.44), at(spin(0.62, 70.0), 0.68)))
+def mail(seconds, count):
+    """Malha de ferro que sacode: argolas que raspam umas nas outras, sem nota."""
+
+    def ring():
+        length = _rng.uniform(0.006, 0.02)
+        scratch = band(noise(length), _rng.uniform(1300.0, 2900.0), 2.2) * decay(length, length / 4.0)
+        return scratch * _rng.uniform(0.3, 1.0)
+
+    return grains(seconds, count, ring)
 
 
 @recipe
 def king_wake():
-    """Rei de Ferro que se levanta: três placas batem, e a voz sai de dentro do elmo."""
-    seconds = 0.95
-    steps = ((330.0, 0.7, 0.0), (385.0, 0.8, 0.2), (300.0, 1.0, 0.42))
-    plates = mix(
-        *(
-            at(level * mix(0.55 * iron(pitch, 0.4, 0.07), 0.8 * weight(70.0, 420.0, 0.2, 0.04)), when)
-            for pitch, level, when in steps
-        )
-    )
-    jaw = hump(seconds, 0.4)
-    mouth = ((240.0 + 160.0 * jaw, 1.0), (640.0 + 250.0 * jaw, 0.8), (1900.0, 0.2))
-    voice = roar(62.0 + 26.0 * jaw, seconds, mouth, 0.8, 0.3) * hump(seconds, 0.35)
-    helmet = echo(low(voice, 2300.0), 0.021, 0.55, 0.5, 5)
-    return finish(mix(0.8 * plates, at(echo(helmet, 0.14, 0.3, 0.2, 2), 0.5)))
+    """Rei de Ferro que se levanta: três placas batem, a ombreira range, a malha sacode, e a voz sai
+    de dentro do elmo."""
+
+    def plate(pitch, level):
+        thump = mix(1.1 * weight(58.0, 420.0, 0.26, 0.05), 0.4 * burst(0.04, 2200.0, 0.008))
+        return level * mix(0.6 * iron(pitch, 0.5, 0.075), thump)
+
+    plates = mix(plate(150.0, 0.75), at(plate(172.0, 0.8), 0.21), at(plate(128.0, 1.0), 0.43))
+    hinge = 0.7 * creak(0.5, 16.0, 34.0, (210.0, 455.0, 860.0, 1400.0), 9.0) * hump(0.5, 0.6)
+    seconds = 0.5
+    pitch = curve(seconds, (0.0, 120.0), (0.2, 150.0), (1.0, 75.0))
+    mouth = ((480.0, 0.7, 2.5), (930.0, 1.0, 5.0), (1480.0, 0.7, 6.0), (2320.0, 0.4, 9.0))
+    voice = low(throat(pitch, mouth, 0.35, 0.07, 0.45, 0.7), 1700.0)
+    voice *= curve(seconds, (0.0, 0.0), (0.1, 1.0), (0.45, 0.75), (1.0, 0.0))
+    helmet = 0.8 * echo(echo(voice, 0.014, 0.5, 0.45, 5), 0.13, 0.3, 0.2, 2)
+    return finish(mix(low(plates, 3000.0), hinge, 0.6 * mail(0.7, 60), at(helmet, 0.59)))
 
 
 @recipe
 def king_warn():
-    """Rei de Ferro que puxa o golpe: a manopla fecha no cabo, e a voz cresce dentro do elmo."""
-    seconds = 0.85
-    grip = mix(
-        0.5 * iron(370.0, 0.3, 0.045), 0.35 * clang(1240.0, 0.25, 0.03), 0.7 * weight(90.0, 700.0, 0.1, 0.02)
-    )
-    jaw = hump(seconds, 0.75)
-    mouth = ((250.0 + 260.0 * jaw, 1.0), (680.0 + 420.0 * jaw, 0.85), (2000.0, 0.25))
-    voice = roar(66.0 + 48.0 * jaw, seconds, mouth, 0.9, 0.35) * hump(seconds, 0.72)
-    helmet = echo(low(voice, 2600.0), 0.021, 0.5, 0.45, 5)[: samples(seconds)]
-    return finish(mix(0.7 * grip, at(helmet, 0.02), 0.3 * flame(seconds, 0.6, 0.06, 0.05, 1.3)))
+    """Rei de Ferro que puxa o golpe: a manopla fecha no cabo, a armadura inteira se arma, e ele ruge
+    dentro do elmo."""
+    grip = mix(0.7 * iron(190.0, 0.3, 0.05), weight(72.0, 520.0, 0.16, 0.032))
+    shoulder = mix(0.45 * iron(245.0, 0.25, 0.04), 0.3 * mail(0.4, 40))
+    chest = mix(0.8 * iron(160.0, 0.4, 0.075), 0.9 * weight(64.0, 460.0, 0.2, 0.04))
+    armor = 0.85 * mix(grip, at(shoulder, 0.08), at(chest, 0.21))
+    notes = ((0.0, 84.0), (0.25, 142.0), (0.65, 124.0), (1.0, 64.0))
+    voice = beast(0.66, notes, (380.0, 860.0, 2050.0), (680.0, 1080.0, 2400.0), 1.0, 3200.0)
+    helmet = echo(echo(voice, 0.014, 0.5, 0.45, 5), 0.11, 0.3, 0.2, 2)
+    return finish(mix(armor, at(helmet, 0.2)))
 
 
 @recipe
@@ -1811,12 +1981,12 @@ def boss_charge():
     """Investida: uma volta do galope, com as patas da frente e as de trás. Ela soa de novo enquanto
     o chefe corre (STRIDE_TICKS em enemies/boss.gd)."""
 
-    def paw(pitch, level):
-        claws = 0.2 * scrape(0.05, 1300.0, 800.0) * hump(0.05)
-        return level * mix(weight(pitch, 850.0, 0.11, 0.02), 0.7 * burst(0.04, 1500.0, 0.008), claws)
+    def paws(cutoff, level):
+        flesh = 3.0 * low(high(noise(0.2), 45.0), cutoff) * attack_decay(0.2, 0.008, 0.03)
+        nails = 0.3 * scrape(0.09, 1100.0, 600.0, 1.0, 70.0) * hump(0.09, 0.4)
+        return level * mix(flesh, at(nails, 0.012))
 
-    steps = ((84.0, 0.75, 0.0), (76.0, 1.0, 0.062), (88.0, 0.6, 0.147), (80.0, 0.7, 0.191))
-    return finish(mix(*(at(paw(pitch, level), when) for pitch, level, when in steps)))
+    return finish(mix(paws(240.0, 1.0), at(paws(300.0, 0.6), 0.1)))
 
 
 @recipe

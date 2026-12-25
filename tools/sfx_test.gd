@@ -30,8 +30,10 @@ const PASSAGE := 60
 const COLOSSUS := 3
 const GUARD_DOG := 4
 const SCARECROW := 5
+const GARGOYLE := 6
+const MOLE := 7
 const KING := 8
-const OTHER_LAIRS: Array[int] = [1, 2, 6, 7]
+const OTHER_LAIRS: Array[int] = [1, 2]
 ## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
 const FIRST_WARNING := 240
 
@@ -58,6 +60,7 @@ func _run() -> void:
 	await _check_fan()
 	await _check_bomb()
 	await _check_enemies()
+	await _check_bursts()
 	_chapter.free()
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
@@ -68,6 +71,8 @@ func _run() -> void:
 	await _check_colossus()
 	await _check_guard_dog()
 	await _check_scarecrow()
+	await _check_gargoyle()
+	await _check_mole()
 	await _check_king()
 	for number: int in OTHER_LAIRS:
 		await _expect_warning(await _open_lair(number))
@@ -389,6 +394,22 @@ func _expect_voice(enemy: Enemy, owners: Dictionary) -> void:
 	_claim(owners, enemy.warning_sound, enemy.art.sheet)
 
 
+## A gosma estoura molhada, e o coco do macaco parte seco.
+func _check_bursts() -> void:
+	await _expect_burst("grenade.tscn", &"grenade_burst", &"coconut_crack")
+	await _expect_burst("rock.tscn", &"coconut_crack", &"grenade_burst")
+
+
+func _expect_burst(scene: String, sound: StringName, other: StringName) -> void:
+	var thrown := (load(ENEMIES + scene) as PackedScene).instantiate() as Grenade
+	_chapter.add_child(thrown)
+	_listen()
+	var target := _player.global_position + Vector2(0.0, 3.0 * TILE)
+	thrown.launch(_player.global_position, 0.0, target)
+	await _frames(GameMath.ticks(thrown.flight_time) + 1)
+	await _expect_heard("estouro de %s" % scene, [sound], [other])
+
+
 ## Uma voz é de um desenho só. Os dois guardiões de gelo são o mesmo caranguejo.
 func _claim(owners: Dictionary, sound: StringName, sheet: SpriteSheet) -> void:
 	_expect("%s é só dele" % sound, owners.get_or_add(sound, sheet) == sheet)
@@ -478,10 +499,11 @@ func _check_shell(
 	_expect("um segundo depois, fechada", boss.get("_shell"))
 
 
-## O anel do espantalho volta de uma vez, sem o som de casca nenhuma antes.
+## O fogo do anel já está no som de acordar. O anel apagado volta de uma vez, sem o som de casca
+## nenhuma antes.
 func _check_scarecrow() -> void:
 	var boss := await _open_lair(SCARECROW)
-	await _expect_heard("anel que acende com ele", [&"ring_relight"])
+	await _expect_heard("anel que acende com ele", [], [&"ring_relight"])
 	_listen()
 	boss.call("_break_shell", &"fire_out")
 	await _frames(GameMath.ticks(boss.shell_regrow_time) - 2)
@@ -491,6 +513,35 @@ func _check_scarecrow() -> void:
 	_listen()
 	await _frames(2)
 	await _expect_heard("anel que volta", [&"ring_relight"])
+
+
+## As asas soam a cada volta do desenho enquanto a gárgula voa, e calam quando ela pousa.
+func _check_gargoyle() -> void:
+	var boss := await _open_lair(GARGOYLE) as Gargoyle
+	var cycle := boss.core_sheet.duration(&"fly_down")
+	_expect("uma batida por volta do desenho", cycle == Gargoyle.WING_TICKS)
+	await _expect_warning(boss)
+	var flaps := _heard.count(&"wing_flap")
+	_expect(
+		"%d batidas de asa em círculos" % flaps, flaps == GameMath.ticks(boss.circle_time) / cycle
+	)
+	while not boss.is_perched():
+		await _frames(1)
+	_listen()
+	await _frames(2 * cycle)
+	await _expect_heard("gárgula pousada", [], [&"wing_flap"])
+
+
+## A broca soa debaixo do chão enquanto o monte corre, e cala quando ele para e treme.
+func _check_mole() -> void:
+	var boss := await _open_lair(MOLE) as DrillMole
+	await _expect_warning(boss)
+	var rounds := _heard.count(&"tunnel")
+	var length := GameMath.ticks(boss.tunnel_time)
+	_expect("%d voltas da broca" % rounds, rounds == length / DrillMole.TUNNEL_TICKS)
+	_listen()
+	await _frames(GameMath.ticks(boss.warn_time) - 2)
+	await _expect_heard("monte que treme", [], [&"tunnel"])
 
 
 ## A armadura do Rei de Ferro parte e se refaz como ferro, e chia quando esfria, que é

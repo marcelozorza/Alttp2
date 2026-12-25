@@ -42,6 +42,9 @@ const ROCK_LEAD := 0.6
 const ERUPT_RADIUS := 34.0
 ## Vezes que ela sai do chão atrás do Giorgino antes de subir na parede.
 const ERUPTIONS_PER_CYCLE := 2
+## De quantos em quantos ticks o som da corrida debaixo do chão recomeça: metade dele, para uma
+## volta entrar enquanto a outra some.
+const TUNNEL_TICKS := 24
 ## Quanto o monte anda entre um pedaço e outro da terra que ele revira.
 const FURROW_STEP := 9.0
 ## Distância, em pixels, do monte até a beira do chão: ela alcança quem está encostado na
@@ -200,6 +203,8 @@ func _tunnel(elapsed: int) -> void:
 	if _eruptions >= ERUPTIONS_PER_CYCLE:
 		_go_to_wall()
 		return
+	if elapsed % TUNNEL_TICKS == 1:
+		Sfx.play(&"tunnel", self)
 	var player := Player.find(get_tree())
 	var target := player.global_position if player else global_position
 	if player and _eruptions > 0:
