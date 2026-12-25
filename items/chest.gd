@@ -77,7 +77,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	var shine := Shine.new()
 	shine.position = ITEM_TOP
 	shine.lasts = SHOW_ITEM_TICKS - TAKE_TICKS
-	shine.veiled = true
+	shine.shade = Chapter.theme_under(self, global_position).colors[0]
 	add_child(shine)
 	opened.emit(self)
 	queue_redraw()

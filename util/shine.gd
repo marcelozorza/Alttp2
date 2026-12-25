@@ -18,9 +18,9 @@ static var _glow: CanvasItemMaterial
 var lasts := 0
 ## Segue girando com o jogo parado, para as telas.
 var on_screen := false
-## Escurece em pontos o que está atrás dos raios, para o prêmio não se misturar com o que
-## brilha na parede.
-var veiled := false
+## Com uma cor, escurece em pontos com ela o que está atrás dos raios, para o prêmio não se
+## misturar com o que brilha na parede.
+var shade := Color.TRANSPARENT
 
 var _born_tick := 0
 var _veil: Node2D
@@ -33,7 +33,7 @@ func _ready() -> void:
 		_glow = CanvasItemMaterial.new()
 		_glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	material = _glow
-	if veiled:
+	if shade.a > 0.0:
 		# Um nó à parte, porque este soma luz e não escurece nada.
 		_veil = Node2D.new()
 		_veil.show_behind_parent = true
@@ -55,7 +55,7 @@ func _now() -> int:
 
 
 func _draw_veil() -> void:
-	SHEET.draw(_veil, _frame(_now() - _born_tick, "veil_"))
+	SHEET.draw(_veil, _frame(_now() - _born_tick, "veil_"), Vector2.ZERO, false, shade)
 
 
 ## Quadro da idade dada: cresce, gira enquanto dura e some. O véu cresce e some com os raios.

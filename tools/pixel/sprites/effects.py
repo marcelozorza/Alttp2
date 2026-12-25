@@ -234,13 +234,14 @@ def _shine(turn, grow=1.0):
 
 
 def _veil(grow=1.0):
-    """O escuro atrás dos raios do baú: um disco de tinta que rareia em pontos até a beira, para
-    o prêmio não se misturar com as velas e os quadros da parede de trás."""
+    """O escuro atrás dos raios do baú: um disco que rareia em pontos até a beira, para o prêmio
+    não se misturar com as velas e os quadros da parede de trás. Sai em branco, e o jogo o pinta
+    com o tom mais escuro do piso."""
     size = 126
     x, y = fx.grid(size, size)
     out = fx.blank(size, size)
     cover = np.clip((46 - np.hypot(x - size / 2, y - size / 2) / grow) / 20, 0, 1)
-    out[cover > ground.stipple((size, size))] = (*palette.rgb(palette.INK), 185)
+    out[cover > ground.stipple((size, size))] = (*palette.rgb(palette.WHITE), 185)
     return out
 
 
