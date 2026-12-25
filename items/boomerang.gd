@@ -14,9 +14,9 @@ extends Node2D
 ## osso bate e volta. Na volta ele atravessa tudo, como no Zelda, mas ainda
 ## aciona o que não tinha tocado.
 ##
-## A tocha e a bomba são baixas, e o osso passa por cima delas. Ao passar por
-## uma tocha acesa ele pega fogo, e em chamas acende a tocha apagada e o
-## pavio da bomba que tocar. O fogo dura até o osso voltar à mão.
+## O osso passa por cima da bomba, que é baixa, e sobe para passar pela boca da
+## pira. Ao passar por uma tocha acesa ele pega fogo, e em chamas acende a tocha
+## apagada e o pavio da bomba que tocar. O fogo dura até o osso voltar à mão.
 ##
 ## O ossinho de vida (items/bone_drop.gd) que ele encostar vem junto e cai aos
 ## pés do Giorgino, que o pega.
@@ -32,6 +32,11 @@ const GLOW := Color(0.25, 0.24, 0.21)
 const GLOW_RADIUS := 28.0
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
+## Altura em que ele passa por uma pira, e a que distância dela, em pixels, começa a subir e já
+## está lá em cima.
+const OVER_HEIGHT := 32.0
+const LIFT_FROM := 60.0
+const LIFT_TO := 18.0
 ## Lado da área que toca as coisas, em pixels.
 const TOUCH_SIZE := 12.0
 ## Distância do Giorgino em que o osso volta à mão.
@@ -128,7 +133,7 @@ func _turn_back(bumped: bool) -> void:
 	_returning = true
 	if bumped:
 		Sfx.play(&"bone_clack", self)
-		var tip := direction * TOUCH_SIZE - Vector2(0.0, DRAW_HEIGHT)
+		var tip := direction * TOUCH_SIZE - Vector2(0.0, _height())
 		OneShot.spawn(self, SPARK, &"clink", global_position + tip)
 
 
@@ -197,13 +202,30 @@ func _carry_bones() -> void:
 		if bone.global_position.distance_to(global_position) <= CARRY_RADIUS:
 			bone.towed = bone.global_position - global_position
 			_carried.append(bone)
-	var back := direction
-	if _returning and thrower.global_position != global_position:
-		back = global_position.direction_to(thrower.global_position)
+	var back := _heading()
 	for i: int in _carried.size():
 		if is_instance_valid(_carried[i]):
 			_carried[i].global_position = global_position
 			_carried[i].towed = _carried[i].towed.lerp(back * -TOW * (i + 1), TOW_PULL)
+
+
+## Para onde ele voa agora.
+func _heading() -> Vector2:
+	if _returning and thrower.global_position != global_position:
+		return global_position.direction_to(thrower.global_position)
+	return direction
+
+
+## Altura do desenho neste ponto. Só a pira que está no caminho faz o osso subir.
+func _height() -> float:
+	var heading := _heading()
+	var nearest := LIFT_FROM
+	for torch: TimedTorch in get_tree().get_nodes_in_group(TimedTorch.GROUP):
+		var middle := torch.global_position - Vector2(0.0, TimedTorch.SIZE.y / 2.0)
+		var offset := middle - global_position
+		if absf(offset.cross(heading)) <= (TimedTorch.SIZE.x + TOUCH_SIZE) / 2.0:
+			nearest = minf(nearest, absf(offset.dot(heading)))
+	return lerpf(OVER_HEIGHT, DRAW_HEIGHT, smoothstep(LIFT_TO, LIFT_FROM, nearest))
 
 
 ## Volta à mão: o fogo apaga, e o ossinho carregado cai aos pés do Giorgino.
@@ -219,7 +241,7 @@ func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 16.0)
 	var clip := &"burn" if burning else &"spin"
 	var age := Clock.tick - _born_tick
-	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	var at := ArtTexture.pixel(Vector2(0.0, -_height()))
 	SHEET.draw(self, SHEET.frame(clip + &"_trail", age), at)
 	Footing.paint(self, SHEET, SHEET.frame(clip, age), at)
 	# Em chamas ele é luz, como a bola de fogo.

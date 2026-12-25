@@ -1,7 +1,7 @@
 class_name TimedTorch
 extends RoomTrigger
-## Tocha de chão com tempo, um braseiro que a chama acende. O fogo e a luz
-## dele encolhem em três tamanhos com o tempo que resta.
+## Tocha de chão com tempo, uma pira de lenha que a chama acende. O fogo e a
+## luz dela encolhem em três tamanhos com o tempo que resta.
 ##
 ## Acesa, a tocha apaga sozinha depois de burn_time segundos. Com todas as
 ## tochas da sala acesas ao mesmo tempo, as portas amarelas abrem de vez e as
@@ -9,14 +9,15 @@ extends RoomTrigger
 ## tocha à outra e não gastar chamas à toa, porque a recarga da chama não cabe
 ## no tempo de uma tocha.
 
-const SIZE := Vector2(20.0, 14.0)
+const GROUP := &"torches"
+const SIZE := Vector2(28.0, 18.0)
 const SHEET := preload("res://art/brazier.res")
-const FLAME := preload("res://art/brazier_flame.res")
 const SMOKE := preload("res://art/smoke.res")
-## Sequências da chama, da maior à menor.
-const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
-## Altura, a partir da origem, das brasas, onde nasce a chama.
-const FLAME_BASE := Vector2(0.0, -17.0)
+## A pira acesa, do fogo maior ao menor.
+const FIRES: Array[StringName] = [&"big", &"mid", &"small"]
+## A boca do cesto, a partir da origem, de onde saem a luz e a fumaça.
+const EMBERS := Vector2(0.0, -28.0)
+const SHADOW := 30.0
 const LIGHT_REACH := 128.0
 ## Ticks que o fogo que pega passa em cada um dos dois tamanhos menores.
 const CATCH_TICKS := 4
@@ -32,9 +33,10 @@ var _light: Lighting.Source
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
-	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.18, FLAME_BASE)
+	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.18, EMBERS)
 
 
 func is_on() -> bool:
@@ -42,7 +44,7 @@ func is_on() -> bool:
 
 
 func heart() -> Vector2:
-	return global_position + FLAME_BASE
+	return global_position + EMBERS
 
 
 func hold() -> void:
@@ -84,9 +86,10 @@ func _remaining() -> float:
 
 
 func _draw() -> void:
-	Footing.stand(self, SHEET, SHEET.frame(&"lit" if lit else &"cold", 0), 24.0)
-	if not lit:
-		return
-	var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)
-	size = maxi(size, 2 - (Clock.tick - _caught_tick) / CATCH_TICKS)
-	FLAME.draw(self, FLAME.frame(FLAMES[size], Clock.tick + int(position.x)), FLAME_BASE)
+	var clip := &"cold"
+	if lit:
+		var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)
+		clip = FIRES[maxi(size, 2 - (Clock.tick - _caught_tick) / CATCH_TICKS)]
+	# Cada fogo tem o momento dele, e os de uma coluna não dançam juntos.
+	var moment := Clock.tick + int(position.x + 3.0 * position.y)
+	Footing.stand(self, SHEET, SHEET.frame(clip, moment), SHADOW)

@@ -17,7 +17,7 @@ const GROUND := preload("res://art/world_ground.res")
 const RAMP := preload("res://art/water_ramp.res")
 const TREES := preload("res://art/world_trees.res")
 const PROPS := preload("res://art/world_props.res")
-const FLAME := preload("res://art/brazier_flame.res")
+const FLAME := preload("res://art/campfire_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
 const SHADE := preload("res://art/world_shade.res")
 const BURROW := preload("res://art/den_burrow.res")
@@ -156,5 +156,5 @@ static func _loop(parent: Node2D, sheet: SpriteSheet, clip: StringName, at: Vect
 
 
 func _light_fire(fire: Sprite2D) -> void:
-	_loop(fire, FLAME, &"big", Vector2(0.0, -2.0))
+	_loop(fire, FLAME, &"burn", Vector2(0.0, -2.0))
 	Lighting.add(fire, 120.0, Lighting.FIRE, 0.2, Vector2(0.0, -12.0))
