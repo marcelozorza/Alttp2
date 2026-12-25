@@ -10,9 +10,16 @@ WALL = dict(pitch=0.20)
 # Quanto o pavio fica acima do pé do modelo, como na tocha.
 WICK = 24
 FLAMES = 8
+
+
+def _tones(*tones):
+    """As faixas de calor de toda chama com outros tons da rampa."""
+    return fx.BLAZE[0], tones
+
+
 # O miolo quase branco do fogo é do braseiro, que se acende. O fogo solto de uma luminária para
 # no amarelo.
-SOFT = (1, 2, 3, 3, 4)
+SOFT = _tones(1, 2, 3, 3, 4)
 
 
 def _views(theme, model):
@@ -52,14 +59,14 @@ def _burning(theme, size, foot, frame):
 
 def _low(w, h, t):
     """A da tigela de pedra, baixa."""
-    return fx.flame(w, h, t, seed=0.9, base=0.80, fat=0.31, tones=SOFT)
+    return fx.flame(w, h, t, seed=0.9, base=0.80, fat=0.31, heat=SOFT)
 
 
 def _three(w, h, t):
     """Três línguas, a do meio mais alta."""
     image = fx.blank(w, h)
     for left, wide, tall, seed in ((2, 10, 17, 0.2), (w - 12, 10, 14, 2.6), (w // 2 - 8, 16, h, 1.3)):
-        tongue = fx.flame(wide, tall, (t + seed) % 1.0, seed=seed, base=0.80, fat=0.38, sparks=int(tall == h), tones=SOFT)
+        tongue = fx.flame(wide, tall, (t + seed) % 1.0, seed=seed, base=0.80, fat=0.38, sparks=int(tall == h), heat=SOFT)
         place = image[h - tall :, left : left + wide]
         place[:] = fx.over(place, tongue)
     return image
@@ -67,16 +74,17 @@ def _three(w, h, t):
 
 def _tall(w, h, t):
     """A da coroa, alta, estreita e vermelha."""
-    return fx.flame(w, h, t, seed=1.7, base=0.80, fat=0.30, tones=(0, 1, 2, 3, 4))
+    return fx.flame(w, h, t, seed=1.7, base=0.80, fat=0.30, heat=_tones(0, 1, 2, 3, 4))
 
 
 def _cold(w, h, t):
+    """A azul da geleira guarda o miolo claro: sem ele, sumia na parede azul."""
     return fx.flame(w, h, t, "blue_fire", seed=1.3, base=0.80, fat=0.28, wild=0.9)
 
 
 def _behind_glass(t):
     """A do lampião, miúda e quieta."""
-    return fx.flame(12, 15, t, seed=0.6, fat=0.28, sparks=0, wild=0.7, tones=(3, 4, 5, 5, 5))
+    return fx.flame(12, 15, t, seed=0.6, fat=0.28, sparks=0, wild=0.7, heat=_tones(3, 4, 5, 5, 5))
 
 
 def items():

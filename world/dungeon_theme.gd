@@ -215,14 +215,17 @@ static func stone() -> DungeonTheme:
 
 
 ## Os temas das salas que fogem do da dungeon, pela primeira casa de cada uma. As que pedem o
-## mesmo dividem um só, e com ele a vez das peças.
-static func for_rooms(names: Dictionary) -> Dictionary:
+## mesmo dividem um só, e com ele a vez das peças. As de pedra debaixo do castelo usam a
+## luminária dele: a tocha tem o copo do braseiro, e a sala das brasas é uma delas.
+static func for_rooms(names: Dictionary, home: DungeonTheme) -> Dictionary:
 	var made := {}
 	var themes := {}
 	for corner: Vector2i in names:
 		var theme_name: String = names[corner]
 		if not made.has(theme_name):
 			made[theme_name] = by_name(theme_name)
+			if theme_name == "stone":
+				made[theme_name]._light_as(home)
 		themes[corner] = made[theme_name]
 	return themes
 
@@ -582,6 +585,14 @@ func _light_own(drop := 0.0) -> void:
 	flame = load("res://art/sconce_%s_flame.res" % name)
 	wicks = [TORCH_WICKS[0] + Vector2(0.0, drop)]
 	side_wicks = [SIDE_WICK + Vector2(0.0, drop)]
+
+
+func _light_as(other: DungeonTheme) -> void:
+	sconce = other.sconce
+	brackets = other.brackets
+	flame = other.flame
+	wicks = other.wicks
+	side_wicks = other.side_wicks
 
 
 func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
