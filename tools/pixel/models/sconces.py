@@ -92,33 +92,6 @@ def enamel_cup(side=0):
     return m
 
 
-def ember_basket(side=0):
-    """Cesto de ferro com a brasa aparecendo entre as barras."""
-    m = Model()
-    x = side * ARM
-    rust = Material("orange", shift=-0.24)
-    if side:
-        _wall_plate(m, side, 13, 9.0, 5.0, DARK_IRON)
-        m.limb((side * -8.0, 7.0, OUT), (x, 4.6, OUT), 1.6, 1.8, IRON)
-    else:
-        m.box((0, 13, -1), (5.0, 10.0, 1.2), DARK_IRON, round=1.4)
-    m.cylinder((x, 12.6, OUT), 4.2, 7.6, Material("fire", glow=0.30), top=8.2, round=1.0)
-    rng = np.random.default_rng(4)
-    for i in range(16):
-        turn, y = rng.uniform(0, math.tau), rng.uniform(8, 19)
-        r = 4.0 + 4.0 * (y - 5) / 15
-        m.box((x + math.sin(turn) * r, y, OUT + math.cos(turn) * r), (1.7, 1.5, 1.5), Material("fire", glow=(0.42, 0.60, 0.18)[i % 3]), rot=(20 * i, 31 * i, 0), round=0.6)
-    for i in range(8):
-        turn = math.tau * (i + 0.5) / 8
-        a, b = math.sin(turn), math.cos(turn)
-        m.limb((x + a * 4.6, 4.6, OUT + b * 4.6), (x + a * 9.4, 20.6, OUT + b * 9.4), 1.0, 1.0, rust if i == 1 else IRON)
-    m.cylinder((x, 21.6, OUT), 10.4, 1.3, IRON, round=0.8)
-    m.cylinder((x, 22.6, OUT), 8.4, 0.9, COALS)
-    m.cylinder((x, 4.0, OUT), 5.4, 1.4, IRON, round=0.6)
-    m.ball((x, 1.6, OUT), (2.0, 1.8, 2.0), DARK_IRON)
-    return m
-
-
 # ------------------------------------------------------------- moinho
 
 TIN = Material("iron", gloss=0.5, shift=0.12)
@@ -129,11 +102,11 @@ MILL_WICK = 12.4
 
 
 def _pane(local, _model, _part):
-    """Vidro âmbar: aceso no meio, escuro na beira e com um reflexo do lado da luz."""
+    """Vidro escuro, para a chama aparecer dentro dele, com um reflexo do lado da luz."""
     x, y = local[:, 0], local[:, 1]
     far = np.hypot(x / 4.8, (y + 1.5) / 7.0)
     shine = (x < -2.0) & (x > -3.6) & (y > -1.6) & (y < 4.6)
-    return {}, np.where(shine, 0.50, 0.20 - 0.34 * far).astype(np.float32)
+    return {}, np.where(shine, 0.56, 0.16 - 0.22 * far).astype(np.float32)
 
 
 def _dish(local, _model, _part):
@@ -146,7 +119,7 @@ def mill_lamp(side=0):
     m = Model()
     x = side * ARM
     wood = grain("wood", -0.06, axis=0)
-    glass = Material("orange", glow=0.46, paint=_pane)
+    glass = Material("orange", glow=0.24, paint=_pane)
     if side:
         m.box((side * -9.6, 12, OUT), (1.4, 11.0, 2.6), grain("wood", -0.12), round=0.6)
         m.ball((side * -6.6, 18.4, OUT), (1.6, 10.4, 9.6), TIN)
@@ -155,11 +128,11 @@ def mill_lamp(side=0):
         m.cylinder((0, 18.0, -1.0), 10.9, 1.2, Material("iron", gloss=0.5, shift=0.12, paint=_dish), rot=(90, 0, 0), round=0.8)
         m.ring((0, 18.0, 0.2), 10.0, 0.9, TIN_LIP, rot=(90, 0, 0))
     m.cylinder((x, 4.2, OUT), 6.6, 1.2, wood, round=0.5)
-    m.cylinder((x, 7.4, OUT), 5.4, 2.2, BRASS, round=1.2)
-    m.cylinder((x, 10.2, OUT), 3.6, 1.0, BRASS, round=0.4)
+    m.cylinder((x, 7.4, OUT), 5.6, 2.2, TIN, round=1.2)
+    m.cylinder((x, 10.2, OUT), 4.0, 1.0, BRASS, round=0.4)
     m.cylinder((x, 17.0, OUT), 4.8, 6.6, glass, round=2.4)
-    m.cylinder((x, 24.4, OUT), 4.6, 1.2, BRASS, top=3.4, round=0.4)
-    m.cylinder((x, 26.4, OUT), 2.4, 1.2, TIN, round=0.4)
+    m.cylinder((x, 24.4, OUT), 5.0, 1.2, TIN, top=3.4, round=0.4)
+    m.cylinder((x, 26.4, OUT), 2.4, 1.2, BRASS, round=0.4)
     for way in (-1, 1):
         m.limb((x + way * 5.6, 8.4, OUT), (x + way * 6.0, 20.0, OUT), 0.6, 0.6, DARK_IRON)
         m.limb((x + way * 6.0, 20.0, OUT), (x + way * 3.0, 29.4, OUT), 0.6, 0.6, DARK_IRON)
