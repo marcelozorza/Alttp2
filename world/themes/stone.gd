@@ -25,5 +25,11 @@ func _furnish() -> void:
 		load("res://art/lair_stone_loop.res")
 	)
 	_house("mouse_gray")
+	# O luar entra pela grade redonda do teto, em cima do selo.
+	_open_roof(load("res://art/stone_skylight.res"), load("res://art/moon_shaft.res"))
+	wall_shaft = load("res://art/moon_wall_shaft.res")
+	lair_skylight = load("res://art/lair_stone_light.res")
+	sky_glow = MOON_LIGHT
+	lights_emblem = true
 	pairs = 1
 	water = Water.CLEAR

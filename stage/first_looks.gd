@@ -17,14 +17,19 @@ const SHADERS: Array[Shader] = [
 	preload("res://world/mirror.gdshader"),
 	preload("res://world/pit.gdshader"),
 ]
+## O material da sombra que desconta luz, que também se monta à parte.
+const SHADE := preload("res://world/lighting/shade.tres")
 const CORNER: PackedVector2Array = [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]
 
 
 func _init() -> void:
+	var looks: Array[Material] = [SHADE]
 	for shader: Shader in SHADERS:
-		var dot := Node2D.new()
 		var look := ShaderMaterial.new()
 		look.shader = shader
+		looks.append(look)
+	for look: Material in looks:
+		var dot := Node2D.new()
 		dot.material = look
 		dot.draw.connect(dot.draw_rect.bind(Rect2(Vector2.ZERO, Vector2.ONE), Color.WHITE))
 		add_child(dot)

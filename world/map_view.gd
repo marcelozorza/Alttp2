@@ -13,6 +13,8 @@ signal sealed(place: Rect2i)
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
+## O material da sombra que desconta a luz já somada.
+const SHADE := preload("res://world/lighting/shade.tres")
 ## O fio de fumaça das velas apagadas do castelo.
 const CANDLE_SMOKE := preload("res://art/candle_smoke.res")
 ## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
@@ -22,6 +24,8 @@ const WAKE_MARGIN := 6.0
 ## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
 const WINDOW_REACH := 76.0
 const FLICKER := 0.12
+## Cor da luz dos faróis da tuneladora.
+const HEADLIGHT := Color(1.0, 0.95, 0.50)
 ## Do canto do desenho dos raios do teto ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
@@ -29,6 +33,11 @@ const LAMP_HEIGHT := 20.0
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
+## Ticks entre uma pá do moinho e outra na claraboia, quanto cada uma tira dos raios e em
+## quantos degraus.
+const SAIL_REST := 175
+const SAIL_FADE := 0.4
+const SAIL_STEPS := 3
 ## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
 ## quanto um ossinho ocupa em volta do meio dele, em pixels. Também quanto uma delas passa do
 ## lugar que esconde, para a que está na beira da tela contar.
@@ -47,7 +56,7 @@ var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
 var rooms := ChapterRooms.new([])
-## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor, lado da parede].
+## O que clareia as salas, para a iluminação: o que Lighting.add_at pede, na mesma ordem.
 var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
@@ -68,6 +77,8 @@ var _seen := Rect2()
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
+## A pá do moinho que passa na frente de cada um deles.
+var _sails: Dictionary[Sprite2D, Loops] = {}
 ## A folha das poças, para as pegadas saberem onde há água.
 var _pools := RoomPainter.POOLS.get_image()
 ## Material das luzes, que somam em vez de cobrir.
@@ -137,7 +148,11 @@ class GlowCanvas:
 
 	func _draw() -> void:
 		for glow: Array in glows:
-			draw_texture(glow[0], glow[1])
+			var size := (glow[0] as Texture2D).get_size()
+			# Com a largura negativa, o desenho sai espelhado no mesmo lugar.
+			draw_texture_rect(
+				glow[0], Rect2(glow[1], Vector2(-size.x if glow[2] else size.x, size.y)), false
+			)
 
 
 ## A sombra do lampião pendurado, que diz a que altura ele está.
@@ -161,6 +176,8 @@ func _process(_delta: float) -> void:
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
+		if _sails.has(beam):
+			beam.modulate.a *= 1.0 - SAIL_FADE * _shade_of(_sails[beam])
 	if _waiting:
 		_unveil(Stage.view_of(self))
 	elif _stale:
@@ -398,12 +415,16 @@ func _add_daylight(room: RoomCanvas) -> void:
 	var look := room.decor.look
 	if room.decor.overhead != RoomDecor.NOWHERE:
 		_add_overhead(room, look)
+	if room.decor.headlight_place.has_area():
+		_add_headlights(room, look)
 	if room.decor.glows.is_empty():
 		return
 	var canvas := GlowCanvas.new()
 	canvas.glows = room.decor.glows
 	canvas.material = _adds
 	room.add_child(canvas)
+	if look.sail and room.decor.overhead != RoomDecor.NOWHERE:
+		_add_sail(room, look)
 	# Os vitrais da peça do chefe acendem também a parede em volta deles.
 	if look.window_lights.has(look.lair) and room.decor.lair_place.has_area():
 		var panes := room.decor.lair_place.get_center()
@@ -411,8 +432,44 @@ func _add_daylight(room: RoomCanvas) -> void:
 	for glow: Array in canvas.glows:
 		var texture := glow[0] as Texture2D
 		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
-		var color := look.sky_glow if texture == look.skylight else look.window_glow
-		lights.append([middle, maxf(texture.get_width(), WINDOW_REACH), color, 0.0])
+		var reach := maxf(texture.get_width(), WINDOW_REACH)
+		lights.append([middle, reach, look.glow_of(texture), 0.0])
+
+
+## A pá do moinho que gira lá fora: a sombra dela cruza a luz da claraboia no piso, e só ela.
+func _add_sail(room: RoomCanvas, look: DungeonTheme) -> void:
+	var sail := Loops.of(look.sail, [room.decor.overhead])
+	sail.rest = SAIL_REST
+	sail.material = SHADE
+	room.add_child(sail)
+	enliven(room.decor.area, sail)
+	_sails[_beams.back()] = sail
+
+
+## Quanto da claraboia a pá tapa neste tick, de 0 a 1, em degraus.
+func _shade_of(sail: Loops) -> float:
+	var count := sail.sheet.length(sail.clip)
+	var turn := sail.sheet.duration(sail.clip) + sail.rest
+	var step := Clock.tick % turn / sail.sheet.pace(sail.clip)
+	var depth := mini(step + 1, count - step) * 2.0 / count
+	return maxf(ceilf(depth * SAIL_STEPS), 0.0) / SAIL_STEPS
+
+
+## Os faróis da peça do chefe: a poça no piso e o facho no ar, do vidro até ela.
+func _add_headlights(room: RoomCanvas, look: DungeonTheme) -> void:
+	var lamps := room.decor.lair_place.position + look.headlights
+	var place := room.decor.headlight_place
+	# A luz sai dos faróis, e o alcance dela cobre a poça inteira.
+	var reach := lamps.distance_to(place.end)
+	lights.append([lamps, reach, HEADLIGHT, 0.0, Vector2.ZERO, look.headlight_pool, place])
+	var beam := Sprite2D.new()
+	beam.texture = look.headlight_beams
+	beam.centered = false
+	beam.position = ArtTexture.snap(lamps - Vector2(beam.texture.get_width() / 2.0, 0.0))
+	beam.z_as_relative = false
+	beam.z_index = Lighting.LAYER + 1
+	beam.material = _adds
+	room.add_child(beam)
 
 
 ## Os raios que descem pela abertura do teto ou o lampião pendurado nele, com a sombra
@@ -433,7 +490,14 @@ func _add_overhead(room: RoomCanvas, look: DungeonTheme) -> void:
 		lights.append([spot, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
 	else:
 		piece.texture = look.sky_shaft
-		piece.position = ArtTexture.snap(spot - BEAM_FOOT)
+		var skipped := 0.0
+		if room.decor.overhead_rise > 0.0:
+			piece.texture = look.wall_shaft
+			skipped = maxf(BEAM_FOOT.y - room.decor.overhead_rise, 0.0)
+			var size := piece.texture.get_size()
+			piece.region_enabled = true
+			piece.region_rect = Rect2(0.0, skipped, size.x, size.y - skipped)
+		piece.position = ArtTexture.snap(spot - BEAM_FOOT + Vector2(0.0, skipped))
 		piece.z_index = Lighting.LAYER + 1
 		piece.material = _adds
 		_beams.append(piece)

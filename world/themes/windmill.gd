@@ -7,6 +7,7 @@ func _furnish() -> void:
 	_light_own(LAMP_DROP)
 	_open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
 	_open_roof(load("res://art/mill_skylight.res"), DAY_SHAFT)
+	sail = load("res://art/mill_sail.res")
 	_hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 	_hang(load("res://art/cuckoo_clock.res"), load("res://art/cuckoo_clock_loop.res"))
 	floor_props = [
