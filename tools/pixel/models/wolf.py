@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material
-from .common import beast_leg, claws, eyes, figure, fur, gait, inside, joint
+from .common import beast_leg, claws, eyes, figure, fur, inside, joint, tread
 
 TAU = math.tau
 FUR = fur("iron", -0.02, 0.06)
@@ -134,11 +134,13 @@ def _arm(m, side, goal, way):
     claws(m, wrist + way * 6.0, way + np.array([0, 0, 0.25]), (1, 0, 0), CLAW, gap=3.6, reach=8.6, r=2.0)
 
 
-def wolf(clip, t):
+def wolf(clip, t, view):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.1)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 16.0, 7.0) if clip == "walk" else ((-3, 0), (3, 0), 0, 0)
+    # A mesma conta dos outros comuns (critters.py).
+    stride = 10.0 if view == "side" else 20.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 7.0) if clip == "walk" else ((-3, 0), (3, 0), 0, 0)
     hip, lean, twist, roll = np.array([0, 40.0, 0]), 12.0, 0.0, 0.0
     mood, mouth, nod, ears = "fierce", 1.6, 0.0, -14.0
     left, right = (-32.0, 35.0, 8.0), (32.0, 35.0, 8.0)

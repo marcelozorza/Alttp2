@@ -94,7 +94,7 @@ def _twice(pen):
 
 def _tail(pen):
     """A perna do g e do y, que volta para a esquerda."""
-    return pen.loop(0, 18, 17, DEEP, ("bl", "br"), (0, 18, 17 - STEM, DEEP - BAR)).cut(0, 0, 0, 0)
+    return pen.loop(0, 18, 17, DEEP, ("bl", "br"), (0, 18, 17 - STEM, DEEP - BAR))
 
 
 def _capitals():

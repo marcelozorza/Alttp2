@@ -31,6 +31,9 @@ RAMPS = {
     "purple": ["#1b1036", "#321d5b", "#52338c", "#7c53bd", "#aa83e2", "#d9bcfb"],
     "magenta": ["#3c0f45", "#6d1a6e", "#a92c9c", "#dd55c6", "#f796e4", "#ffd4f4"],
     "orange": ["#4a1a24", "#7d2f28", "#b5522d", "#de8037", "#f7b159", "#ffdf9b"],
+    # O laranja do cristal e das estacas dele, em brasa: longe do ouro e do fogo, que há em
+    # toda sala, e do vermelho da porta trancada.
+    "ember": ["#4a1a24", "#7d2f28", "#b5522d", "#e5571d", "#ff942a", "#ffae86"],
     "tan": ["#3f2430", "#69403a", "#97694a", "#c1965f", "#dfbf85", "#f6e3b6"],
     "brown": ["#221420", "#3a2228", "#573530", "#7b4e39", "#a37249", "#c99a64"],
     "bone": ["#4b3f52", "#80706f", "#b5a48c", "#dccfab", "#f5edcf", "#fffbec"],
@@ -41,6 +44,9 @@ RAMPS = {
     "clay": ["#2d1d28", "#452d33", "#62433f", "#81604e", "#a08164", "#bfa480", "#dcc7a2"],
     # Cenário: chão, topo de parede e face de parede de cada tema.
     "stone_floor": ["#1d2036", "#2a2f49", "#3a415e", "#4c5573", "#606b89", "#7985a1", "#98a4bb"],
+    # A parede das salas de pedra é de um cinza quente, para se separar da ardósia do chão.
+    # stone_wall segue no mundo e nos móveis.
+    "stone_brick": ["#141527", "#20223a", "#38364e", "#675f62", "#857d7d", "#a9a19e", "#d3ccc6"],
     "stone_wall": ["#141527", "#20223a", "#30334f", "#454a69", "#606786", "#838ca7", "#aeb8cb"],
     "castle_floor": ["#241f3a", "#342e51", "#474069", "#5c5582", "#736d9a", "#8f8bb3", "#b2b0cd"],
     "castle_wall": ["#1c1230", "#2d1e4a", "#432f67", "#5d4586", "#7c62a6", "#a088c3", "#c9b6df"],
@@ -58,6 +64,10 @@ RAMPS = {
     "sky": ["#2a53a8", "#3265ba", "#3f7ccd", "#5a9be0", "#84bdf0", "#b2dcfa", "#daf0fe", "#f8fdff"],
     "sky_floor": ["#33406c", "#4d5f8f", "#6d83ae", "#90a8c9", "#b4cade", "#d5e4ee", "#f3fafb"],
     "sky_wall": ["#262f5e", "#3c4a85", "#586da9", "#7c95c8", "#a5bcdf", "#cee0f0", "#f4fbff"],
+    # As salas da torre: mármore de dois azuis quase iguais e, na parede, a pedra clara da
+    # fachada, de sombra azul. sky_floor e sky_wall seguem nas peças, no mundo e no pé das ilhas.
+    "sky_marble": ["#33406c", "#4d5f8f", "#6d83ae", "#7b91b9", "#94aaca", "#bccfe0", "#ecf4f8"],
+    "sky_stone": ["#262f5e", "#3c4a85", "#8089b2", "#b0b7cb", "#c7ccd8", "#dee0e3", "#f0efe9"],
     # Na mina, terra fria e escura embaixo de rocha ocre. mine_floor e mine_wall seguem na
     # terra e na pedra do mundo, dos objetos e da toupeira.
     "mine_earth": ["#1c141c", "#30252c", "#45383d", "#524243", "#64514d", "#80695e", "#a38b77"],

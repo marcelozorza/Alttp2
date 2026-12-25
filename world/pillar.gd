@@ -14,4 +14,4 @@ func _init(cell: Vector2i, look: Texture2D) -> void:
 	place.size.y -= TileAtlas.TILE / 2.0
 	Cover.over(self, place)
 	Footing.plant(self, self, TileAtlas.TILE / 2.0)
-	Footing.rest(self)
+	Footing.rest(self, TileAtlas.TILE - 2.0)

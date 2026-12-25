@@ -1,7 +1,8 @@
 """Giorgino: cachorro branco e esguio, cabeça preta tigrada de marrom, risca
 branca na testa, uma orelha em pé e outra dobrada, duas manchas pretas nas
 costas, coleira rosa. Anda sempre de pé e carrega uma espada curta. Aqui ficam as
-peças dele, os passos, as manias, o golpe e o voo. O resto está em giorgino_acts.py."""
+peças dele, as manias, o golpe e o voo. O andar e o correr estão em giorgino_steps.py, e o
+resto, em giorgino_acts.py."""
 
 import math
 
@@ -78,9 +79,10 @@ def wings(m, angle):
             m.ball((side * 13.6, 0.8, 1.3), (5.2, 2.0, 1.3), EAR_IN, blend=1)
 
 
-def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, wing=None, freckled=True):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, freckled=True):
     """As orelhas sobem com ear_lift, a dobrada balança com flop, e as duas deitam para
-    trás com swept. Num rosto menor, os olhos são TINY e as sardas não cabem."""
+    trás com swept. bend é quanto a ponta da que fica em pé verga para trás. Num rosto
+    menor, os olhos são TINY e as sardas não cabem."""
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -104,10 +106,10 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
         # Orelha em pé, grande e pontuda, do lado esquerdo dele (direita da tela).
         with m.push((8.0, 7.6, -0.5), (-6 + ear_lift * 10 - swept * 52, -14, -17 - ear_lift * 10 - swept * 8)):
             m.ball((0, 4.6, 0), (5.6, 7.4, 2.7), EAR)
-            m.ball((0.2, 10.4, 0), (3.9, 7.4, 2.1), EAR, blend=2)
-            m.limb((0.4, 14.0, 0), (0.9, 19.6, 0), 1.7, 0.7, EAR, blend=1.5)
+            m.ball((0.2, 10.4, -bend * 0.25), (3.9, 7.4, 2.1), EAR, blend=2)
+            m.limb((0.4, 14.0, -bend * 0.45), (0.9, 19.6, -bend), 1.7, 0.7, EAR, blend=1.5)
             m.ball((0.1, 5.6, 1.7), (3.3, 6.4, 1.6), EAR_IN)
-            m.ball((0.3, 10.8, 1.3), (1.9, 5.4, 1.3), EAR_IN, blend=1)
+            m.ball((0.3, 10.8, 1.3 - bend * 0.25), (1.9, 5.4, 1.3), EAR_IN, blend=1)
         # Orelha dobrada, que balança.
         with m.push((-9.2, 7.4, 0), (4 - swept * 30, 12, 32 + ear_lift * 20)):
             m.ball((-0.6, 2.6, 0), (4.6, 5.6, 2.8), EAR)
@@ -283,26 +285,6 @@ def stretch(t, yaw=0.0):
     return _stand(up * 0.8, 1.0 + up * 0.05, lean=-6 * up, tail=up * 1.2, turn=(-15 * up, 0, 4 * up), hands=hands, eyes=eyes, mouth=2.2 * up if up > 0.4 else 0.0, ear_lift=-0.25 * up, flop=0.4 * up)
 
 
-def walk(t, _yaw=0.0, goo=False):
-    turn = t * math.tau
-    swing = math.sin(turn)
-    bob = abs(math.cos(turn)) * 2.0 - 1.0
-    m = _figure()
-    leg(m, (-4.3, 14.5 + bob, 0), swing * 32, max(0.0, math.cos(turn)) * 3.6)
-    leg(m, (4.3, 14.5 + bob, 0), -swing * 32, max(0.0, -math.cos(turn)) * 3.6)
-    body(m, lean=4.0, twist=swing * 7.0, bob=bob, tail=math.sin(turn * 2))
-    hand = arm(m, -1, (-10.4, 2.8 + abs(swing) * 0.8, 2.0 - swing * 5.0))
-    sword(m, hand, (-0.55, -0.30 - swing * 0.10, 0.76))
-    arm(m, 1, (9.4, 2.6 + abs(swing) * 1.2, 1.2 + swing * 6.0))
-    m.push((0, 27.4, 1.2), (3.0, 0, math.sin(turn) * 1.8))
-    head(m, (0, 0, 0), flop=math.sin(turn * 2 + 0.6) * 0.5, ear_lift=max(0.0, -bob) * 0.2)
-    if goo:
-        _goo(m)
-    m.pop()
-    m.pop()
-    return m
-
-
 # O golpe visto pela câmera, em pixels de arte: a altura do eixo da varredura acima do pé e
 # o alcance dela, que são os de player/sword.gd. A lâmina e o rastro (sprites/effects.py)
 # saem das mesmas contas, e por isso se encostam em cada quadro.
@@ -381,16 +363,19 @@ def swing(t, yaw=0.0):
 DRAWN = {0.0: 187.0, 90.0: 152.0, 180.0: 32.0}
 
 
-def brace(t, yaw=0.0, stride=0.0):
-    """Segura a carga: de joelhos dobrados, o corpo torcido e a espada recuada, com a ponta
-    sempre no mesmo lugar, para o brilho da carga ficar nela. stride é o tamanho do passo."""
-    turn = t * math.tau
-    step = math.sin(turn)
-    bob = abs(math.cos(turn)) * 1.4 - 2.6 if stride else step * 0.35 - 2.4
+def brace(t, yaw=0.0):
+    """Segura a carga, parado: de joelhos dobrados, com um pé na frente do outro."""
+    step = math.sin(t * math.tau)
+    bob = step * 0.35 - 2.4
     m = _figure()
     for side, way in ((-1, 1), (1, -1)):
-        lift = max(0.0, way * math.cos(turn)) * 3.0 * stride
-        leg(m, (side * 5.0, 14.5 + bob, 0), way * (step * 26 * stride - 14 * (1 - stride)), lift)
+        leg(m, (side * 5.0, 14.5 + bob, 0), way * -14)
+    return coiled(m, yaw, bob, step)
+
+
+def coiled(m, yaw, bob, step):
+    """Do quadril para cima, quem segura a carga: o corpo torcido e a espada recuada, com a
+    ponta sempre no mesmo lugar, para o brilho da carga ficar nela."""
     body(m, lean=11.0, twist=-26.0, bob=bob, tail=0.5 + step * 0.4)
     _wield(m, yaw, DRAWN[yaw], 4.0 if yaw == 90.0 else 0.0, 15.0, drop=9.0 if yaw == 0.0 else 0.0)
     arm(m, 1, (7.0, 9.0, 9.0), pole=(0.6, -1, 0))
@@ -399,11 +384,6 @@ def brace(t, yaw=0.0, stride=0.0):
     m.pop()
     m.pop()
     return m
-
-
-def prowl(t, yaw=0.0):
-    """Anda segurando a carga."""
-    return brace(t, yaw, 1.0)
 
 
 def spin(t):
@@ -493,12 +473,13 @@ def blow(t, yaw=0.0, goo=False, fan=True):
     """Pés firmes e os braços para a frente, com a ventarola que abana. De lado ela vira
     para a câmera, senão só se veria a borda. Sem ela, é o Giorgino segurando a guia."""
     wave = math.sin(t * math.tau)
+    tug, late = (0.0, 0.0) if fan else (wave, math.sin(t * math.tau - math.pi / 2))
     m = _figure()
     leg(m, (-4.6, 13.6, 0), 20)
     leg(m, (4.6, 13.6, 0), -20)
-    body(m, lean=7.0, bob=-0.8, tail=wave * 0.4)
-    left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.4), pole=(0.4, -1, 0))
-    arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 12.0), pole=(0.4, -1, 0))
+    body(m, lean=7.0 - tug * 3.0, bob=-0.8, tail=wave * 0.4, back=-tug)
+    left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.0 + tug), pole=(0.4, -1, 0))
+    arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 11.6 + tug), pole=(0.4, -1, 0))
     if fan:
         aside = (-62, -58) if yaw == 90.0 else (0, 30)
         with m.push((left[0], left[1], left[2] + 1.4), (4 + wave * 20, *aside)):
@@ -507,7 +488,7 @@ def blow(t, yaw=0.0, goo=False, fan=True):
             items.fan(m, FAN_PAPER)
             m.pop()
     m.push((0, 27.0, 2.4), (2.0, 0, 0))
-    head(m, (0, 0, 0), flop=-0.5 + wave * 0.2, ear_lift=0.2)
+    head(m, (0, 0, 0), flop=-0.5 + wave * 0.2 + late * 0.3, ear_lift=0.2, swept=late * 0.12, bend=late * 1.5)
     if goo:
         _goo(m)
     m.pop()
@@ -543,42 +524,6 @@ def cheer(t, _yaw=0.0):
     arm(m, 1, (15.4, 24.0 + lift, 2.4), pole=(1, -0.4, 0))
     m.push((0, 27.6, 1.2), (-5.0, 0, wave * 2.0))
     head(m, (0, 0, 0), eyes=HAPPY, mouth=1.3, ear_lift=rise, flop=rise * 0.8)
-    m.pop()
-    m.pop()
-    m.pop()
-    return m
-
-
-def run(t, _yaw=0.0, goo=False):
-    """Galope nas quatro patas, com a espada presa na coleira."""
-    turn = t * math.tau
-    stretch = math.sin(turn)
-    bob = math.cos(turn * 2) * 1.2
-    m = _figure()
-    for z, phase in ((-9.0, 0.0), (9.5, 0.45)):
-        for side in (-1, 1):
-            step = turn + phase * math.tau + side * 0.35
-            ahead, lift = math.sin(step) * 9.0, max(0.0, math.cos(step)) * 4.0
-            hip = (side * 4.0, 13.0 + bob, z)
-            foot = (side * 4.2, 2.4 + lift, z + ahead)
-            knee = (side * 4.8, 8.0 + lift * 0.6, z + ahead * 0.4 + (1.8 if z > 0 else -1.8))
-            m.limb(hip, knee, 4.0, 3.0, FUR, blend=2.5)
-            m.limb(knee, foot, 2.9, 2.7, FUR, blend=2)
-            m.ball((foot[0], foot[1] - 0.4, foot[2] + 1.6), (2.9, 2.1, 3.6), PAW, blend=1)
-    m.push((0, 15.0 + bob, 0), (-stretch * 5.0, 0, 0))
-    m.ball((0, 0, -7.0), (6.6, 6.6, 8.2), FUR)
-    m.ball((0, 0.8, 5.0), (6.8, 7.2, 8.4), FUR, blend=5)
-    m.ball((0, 6.6, 0.4), (3.0, 1.8, 3.2), SPOT)
-    m.ball((0, 5.4, -9.6), (2.9, 1.8, 2.9), SPOT)
-    with m.push((0, 3.0, -14.0), (28 + stretch * 14, 0, 0)):
-        m.limb((0, 0, 0), (0, 1.0, -9.0), 1.9, 1.2, FUR, blend=2)
-    m.limb((0, 3.0, 10.0), (0, 8.0, 13.0), 5.4, 5.0, FUR, blend=3)
-    m.ring((0, 7.4, 12.6), 5.6, 1.6, COLLAR, rot=(52, 0, 0))
-    sword(m, (-6.6, 6.6, 7.0), (-0.1, 0.05, -1.0), length=20.0)
-    m.push((0, 14.4, 17.0), (stretch * 5.0, 0, 0))
-    head(m, (0, 0, 0), ear_lift=0.9, flop=-0.8 + stretch * 0.5)
-    if goo:
-        _goo(m)
     m.pop()
     m.pop()
     m.pop()

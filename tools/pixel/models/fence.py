@@ -3,6 +3,7 @@ garras. Cada estaca é uma peça em pé, que sobe de um buraco no chão, e por i
 perspectiva da grade está certa em qualquer sentido. A cabeça diz o que a abre."""
 
 import math
+from functools import partial
 
 import numpy as np
 
@@ -29,7 +30,7 @@ ENAMEL = {
     "gate": "steel",
     "shutter": "red",
     "barrier": "blue",
-    "barrier_alt": "orange",
+    "barrier_alt": "ember",
     "torch": "gold",
     "timed": "green",
     "eye": "purple",
@@ -84,16 +85,18 @@ def _mace(m, y):
     m.limb((0, y + 9.4, 5), (0, y + 11.4, 12), 3.0, 0.6, STEEL)
 
 
-def _flame(m, y):
-    """Chama de ouro, das tochas."""
-    gold = _paint("gold", 0.0)
-    m.ball((0, y + 6.2, 0), (8.2, 6.8, 7.0), gold)
-    m.limb((-1.0, y + 9, 0), (2.6, y + 16, 0), 5.0, 2.6, gold, blend=2)
-    m.limb((2.6, y + 16, 0), (-0.6, y + 23, 0), 2.6, 0.4, gold, blend=1.5)
-    m.limb((-5.4, y + 8, 1), (-7.4, y + 16, 1), 2.8, 0.4, gold, blend=1)
-    m.limb((5.6, y + 7, 1), (7.8, y + 13.5, 1), 2.6, 0.4, gold, blend=1)
-    m.ball((0, y + 5.4, 6.0), (4.0, 4.6, 2.0), Material("fire", glow=0.86))
-    m.limb((0, y + 8, 6.4), (0.8, y + 13, 4.6), 2.4, 0.6, Material("fire", glow=0.86))
+def _flame(m, y, lit=False):
+    """Chama das tochas. Apagada, ela é de ferro, com uma miúda de ouro na frente: toda de
+    ouro, a fila parecia acesa e se juntava ao que há de ouro atrás dela."""
+    body = _paint("gold", 0.0) if lit else Material("iron", gloss=0.5, shift=-0.08)
+    heart = Material("fire", glow=0.86) if lit else Material("gold", gloss=0.4, shift=-0.16)
+    m.ball((0, y + 6.2, 0), (8.2, 6.8, 7.0), body)
+    m.limb((-1.0, y + 9, 0), (2.6, y + 16, 0), 5.0, 2.6, body, blend=2)
+    m.limb((2.6, y + 16, 0), (-0.6, y + 23, 0), 2.6, 0.4, body, blend=1.5)
+    m.limb((-5.4, y + 8, 1), (-7.4, y + 16, 1), 2.8, 0.4, body, blend=1)
+    m.limb((5.6, y + 7, 1), (7.8, y + 13.5, 1), 2.6, 0.4, body, blend=1)
+    m.ball((0, y + 5.4, 6.0), (4.0, 4.6, 2.0), heart)
+    m.limb((0, y + 8, 6.4), (0.8, y + 13, 4.6), 2.4, 0.6, heart)
 
 
 def _clock(m, y):
@@ -140,21 +143,24 @@ HEADS = {
     "gate": (_block, 13.6),
     "shutter": (_mace, 22.2),
     "barrier": (_gem("blue"), 22.0),
-    "barrier_alt": (_gem("orange"), 22.0),
+    "barrier_alt": (_gem("ember"), 22.0),
     "torch": (_flame, 23.4),
     "timed": (_clock, 18.4),
     "eye": (_eye, 19.8),
     "pinwheel": (_wheel, 23.0),
 }
+# A cabeça que muda quando a grade abre: a chama pega fogo e desce acesa.
+OPENED = {"torch": partial(_flame, lit=True)}
 
 
-def post(kind, out=1.0):
+def post(kind, out=1.0, opened=False):
     """Coluna de ferro canelada com a cabeça do tipo. out é quanto dela já saiu do
     chão, e passa de 1 no tranco da subida."""
     m = Model()
     m.hole = SOCKET
     enamel = _paint(ENAMEL[kind])
     head, tall = HEADS[kind]
+    head = OPENED.get(kind, head) if opened else head
     # Toda recolhida, a ponta fica logo abaixo do chão.
     with m.push((0, (out - 1.0) * (up(TALL) + tall + 1.5), 0)):
         m.cylinder((0, up(TALL / 2) - 8, 0), COLUMN, up(TALL / 2) + 8, IRON, round=0.6)
@@ -178,11 +184,11 @@ def crystal(t, lit=False):
         m.cylinder((0, 7.6, 0), 13.2, 2.8, STONE, round=1.2)
         m.cylinder((0, 12.6, 0), 7.2, 3.4, IRON, round=0.8)
         m.cylinder((0, 16.4, 0), 9.4, 2.0, GOLD, round=1.0)
-        for side, ramp in ((-1, "blue"), (1, "orange")):
+        for side, ramp in ((-1, "blue"), (1, "ember")):
             on = lit == (side > 0)
             stone = Material(ramp, shift=0.16, gloss=0.9) if on else Material(ramp, shift=-0.34)
             m.ball((side * 6.0, 7.4, 11.8), (3.5, 3.3, 2.6), stone)
-        gem = Material("orange" if lit else "blue", shift=-0.08, gloss=0.7, contrast=0.7, paint=facets(t))
+        gem = Material("ember" if lit else "blue", shift=-0.08, gloss=0.7, contrast=0.7, paint=facets(t))
         y = 20.4 + 1.2 * math.sin(t * math.tau)
         m.cylinder((0, y + 8.0, 0), 2.2, 8.4, gem, top=14.4)
         m.cylinder((0, y + 27.6, 0), 14.4, 11.4, gem, top=0.8)

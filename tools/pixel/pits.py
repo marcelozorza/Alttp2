@@ -8,6 +8,7 @@ andar, parado.
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from . import fx, palette
 from .emblems import bone
@@ -23,20 +24,24 @@ AREA = Area(12, 22)
 # se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
 BELOW = {"stone": 0, "sky": -1, "mine": 0}
-# O tom do ar embaixo da torre na rampa do céu e o mundo que se vê por ele (_country): pasto,
-# mata, duas lavouras, estrada e rio. Cada linha é um passo da névoa, do ar fechado ao limpo.
+# O tom do ar embaixo da torre na rampa do céu, as ilhas que passam por ele, muito longe (o meio
+# de cada uma, em fração da folha, e metade da largura dela), e as cores delas, todas perto do
+# azul do ar: pasto, mata e a sombra dela, duas lavouras, o rio e a rocha que segura tudo.
 AIR = 2
-VEILS = (
-    (palette.RAMPS["sky"][AIR],) * 6,
-    ("#547fbe", "#3a7bd0", "#547fbe", "#547fbe", "#547fbe", "#5a93c8"),
-    ("#547fbe", "#3265ba", "#5283b0", "#547fbe", "#5a93c8", "#7ba7d8"),
-    ("#547fbe", "#3265ba", "#5283b0", "#5a93c8", "#7ba7d8", "#84bdf0"),
-)
+ISLES = ((0.25, 0.30, 138), (0.44, 0.53, 30), (0.73, 0.72, 104), (0.91, 0.47, 40), (0.60, 0.13, 24))
+ISLE_TONES = ("#5a93c8", "#547fbe", "#3a7bd0", "#5283b0", "#7ba7d8", "#84bdf0", "#3265ba")
+PASTURE, WOOD, WOOD_SHADE, FIELD, CROP, RIVER, CLIFF = range(7)
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)
 MARGIN = 42
 PUFFS = ((16.5, 6), (12.5, -3), (17.5, 9), (13.5, 1), (15.5, -5), (17.5, 4))
+# O abismo: quantas vezes menor o gás é calculado, a largura do pontilhado entre um tom e outro,
+# em pixels, a matriz dele, de 0 a 1, e em quantos degraus o shader divide a transparência da
+# poeira (VEIL_STEPS em world/pit.gdshader).
+GAS, STIPPLE = 3, 11
+BAYER = (np.array(((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))) + 0.5) / 16
+VEIL_STEPS = 5
 
 
 def _tint(index, colors):
@@ -173,53 +178,65 @@ def _cloud_field(seed, rows, columns, size, stretch, lumps):
     return mask, light
 
 
-def _country():
-    """O mundo visto do alto da torre, sem sair do azul do ar: campos lavrados, mata, um rio e
-    uma estrada. Cada lugar é uma coluna de VEILS. Devolve também a distância ao rio ou à
-    estrada, o que estiver mais perto.
+def _largest(mask, share=1.0):
+    """Só as manchas que têm pelo menos esta parte do tamanho da maior."""
+    parts, _count = ndimage.label(mask)
+    sizes = np.bincount(parts.ravel())
+    sizes[0] = 0
+    return (sizes >= share * sizes.max())[parts] & mask
 
-    Longe assim, a divisa entre duas lavouras não é uma linha: ela ondula um pouco, e cada
-    ponto olha para um lado dela ou para o outro, em xadrez."""
-    h, w = AREA.shape
-    y, x = AREA.grid()
-    out = np.zeros(AREA.shape, int)
-    stipple = (x + y) % 2 - 0.5
-    waver = [3.2 * (fbm(AREA.shape, AREA.cells(50), seed, 2) - 0.5) + 2 * stipple for seed in (331, 337)]
-    # Os campos são faixas de lavoura, cada bairro virado para um lado.
-    town, _gap = voronoi(AREA.shape, (5, 9), 307, 1.2)
-    town = town[np.rint(y + waver[1]).astype(int) % h, np.rint(x + waver[0]).astype(int) % w]
-    turn = Rng(309).rand(town.max() + 1)[town] * math.pi
-    east, south = x + waver[0], y + waver[1]
-    along, across = east * np.cos(turn) + south * np.sin(turn), south * np.cos(turn) - east * np.sin(turn)
-    plot = town * 977 + np.floor(along / 24).astype(int) * 31 + np.floor(across / 14).astype(int)
-    tone = Rng(311).rand(997)[plot % 997]
-    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) + 0.05 * stipple > 0.36
-    out[farmed] = np.where(tone < 0.40, 0, np.where(tone < 0.74, 2, 3))[farmed]
-    # A mata é feita de copas, mais juntas no meio dela.
-    wood = fbm(AREA.shape, AREA.cells(4.5), 317, 4)
-    crowns = fbm(AREA.shape, AREA.cells(34, 26), 319, 2)
-    out[wood + (crowns - 0.5) * 0.34 + 0.03 * stipple > np.quantile(wood, 0.80)] = 1
-    around, down = math.tau * x / w, math.tau * y / h
-    road = np.abs(x - w * 0.36 - 60 * np.sin(down + 1.0) - 22 * np.sin(2 * down + 0.4)) % w
-    out[road < 1.6] = 4
-    river = np.abs(y - h * 0.52 - 74 * np.sin(around + 0.6) - 30 * np.sin(3 * around + 2.0) - 9 * np.sin(7 * around)) % h
-    out[river < 5.5] = 5
-    return out, np.minimum(river, road)
+
+def _isle(half, seed):
+    """Uma ilha solta no ar, vista do alto e de muito longe: em cima, pasto com mata, e embaixo a
+    rocha que a segura, que se desfaz na névoa. As grandes têm lavouras e um rio, que cai pela
+    beira. Devolve o número de cada ponto em ISLE_TONES, ou -1 onde só há ar."""
+    flat, is_big = 0.46 * half, half > 60
+    shape, middle = (round(2.7 * flat + half), round(2.8 * half)), 1.35 * flat
+    y, x = np.mgrid[0 : shape[0], 0 : shape[1]].astype(float)
+    across, down = (x - shape[1] / 2) / half, (y - middle) / flat
+    cells = max(6, half // 12)
+    blur = lambda number, *grid: fbm(shape, grid, seed + number, 2) - 0.5
+    coast = np.hypot(across, down) + blur(0, cells // 2, cells) * 0.9 < 0.86
+    top = _largest(ndimage.binary_opening(coast, np.ones((3, 5))))
+    out = np.where(top, PASTURE, -1)
+    if is_big:
+        # Faixas de lavoura, num bairro só.
+        along, aside = x + y * 0.6 + blur(7, 9, 9) * 10, y - x * 0.22 + blur(8, 9, 9) * 7
+        tone = Rng(seed + 1).rand(97)[(np.floor(along / 30).astype(int) * 7 + np.floor(aside / 9).astype(int)) % 97]
+        farmed = top & (blur(2, 2, 2) - 0.25 * across > 0.02)
+        out[farmed & (tone < 0.38)], out[farmed & (tone > 0.76)] = FIELD, CROP
+    grove = blur(3, max(2, cells // 2), cells) + blur(4, shape[0] // 6, shape[1] // 7) * 0.45
+    wood = _largest(ndimage.binary_opening(top & (grove > np.quantile(grove[top], 0.74)), np.ones((3, 4))), 0.02)
+    out[wood] = WOOD
+    out[wood & ~shift(wood, -1, 0)] = WOOD_SHADE
+    # A rocha pende da beira de baixo, mais funda no meio, e as pontas dela somem em xadrez.
+    edge = np.where(top.any(0), shape[0] - 1 - top[::-1].argmax(0), -shape[0])
+    teeth = fbm((8, shape[1]), (1, max(4, half // 9)), seed + 5, 2)[0]
+    deep = 0.95 * half * np.clip(1 - (across[0] / 1.1) ** 2, 0, 1) ** 0.9 * (0.95 * teeth + 0.18)
+    below = y - edge
+    solid = (below < deep * 0.55) | ((x + y) % 2 == 0)
+    out[(below > 0) & (below < deep) & solid] = CLIFF
+    if is_big:
+        # O rio sai de uma lagoa, dá duas voltas e cai em linha reta.
+        run = shape[1] / 2 + half * (0.12 * np.sin(y / half * 6.0 + seed) - 0.10)
+        fall = next(column for row, column in enumerate(run[:, 0].astype(int)) if row >= edge[column])
+        stream = np.where(y < edge[fall], run, fall + 0.5)
+        spring = middle - 0.2 * flat
+        wet = (np.abs(x - stream) < 1.6) & (y > spring) | (np.hypot((x - stream) * 0.4, y - spring) < 3)
+        out[wet & (out >= 0) & solid] = RIVER
+    return out
 
 
 def sky():
-    """O que se vê embaixo da torre suspensa: o ar, o mundo muito longe nos vãos da névoa e as
-    nuvens de baixo, pequenas e pálidas. As de perto passam por cima, mais depressa (clouds)."""
-    land, away = _country()
-    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada, e aos
-    # poucos: entre um passo de VEILS e o seguinte há uma faixa de xadrez.
-    haze = fbm(AREA.shape, AREA.cells(1.3), 137, 2) + 0.12 * (fbm(AREA.shape, AREA.cells(14), 139, 2) - 0.5)
-    haze -= 0.10 * np.minimum(away, 80) / 80
-    shut, clear = np.quantile(haze, (0.64, 0.90))
-    y, x = AREA.grid()
-    seen = np.clip((haze - shut) / (clear - shut), 0, 1) * (len(VEILS) - 1) + (x + y) % 2 * 0.5
-    seen = np.clip(seen.astype(int), 0, len(VEILS) - 1)
-    out = _tint(seen * len(VEILS[0]) + land, sum(VEILS, ()))
+    """O que se vê embaixo da torre suspensa: o ar, poucas ilhas muito longe e as nuvens de baixo,
+    pequenas e pálidas. As de perto passam por cima, mais depressa (clouds)."""
+    h, w = AREA.shape
+    out = _tint(np.zeros(AREA.shape, int), (palette.RAMPS["sky"][AIR],))
+    for number, (across, down, half) in enumerate(ISLES):
+        isle = _isle(half, 307 + number * 11)
+        y, x = np.nonzero(isle >= 0)
+        spot = (y + int(down * h) - isle.shape[0] // 2) % h, (x + int(across * w) - isle.shape[1] // 2) % w
+        out[spot] = _tint(isle[y, x], ISLE_TONES)
     mask, light = _cloud_field(121, 5, 8, 15, 1.7, (8, 20))
     out[mask] = paint(despeckle(AIR + 1 + np.digitize(light, (0.40, 0.74))), "sky")[mask]
     return out.astype(np.uint8)
@@ -283,21 +300,88 @@ def clearing(t):
     return out
 
 
-def abyss():
-    """Abismo sem fundo: um céu de estrelas lá embaixo, com névoa violeta,
-    diferente do buraco comum."""
-    h, w = AREA.shape
-    haze = fbm(AREA.shape, AREA.cells(2.0), 73, 4)
-    low, middle, high = np.quantile(haze, (0.42, 0.74, 0.93))
-    out = paint(despeckle(np.where(haze > high, 2, np.where(haze > middle, 1, 0))), "purple")
-    out[haze < low, :3] = palette.rgb(palette.BLACK)
-    rng = Rng(74)
-    stars = palette.ramp("blue")
-    for i in range(AREA.amount(80)):
-        y, x = rng.randint(0, h), rng.randint(0, w)
-        out[y, x, :3] = stars[rng.randint(3, 6)]
-        if i % 11 == 0:
-            out[y, x, :3] = stars[6]
-            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
-                out[(y + dy) % h, (x + dx) % w, :3] = stars[3]
+def _combed(grain, turn, reach):
+    """Penteia um ruído: cada ponto fica com a média dos que vêm antes e depois dele no caminho
+    que turn aponta, e as manchas viram fios de gás."""
+    rows, columns = grain.shape
+    look = lambda field, y, x: ndimage.map_coordinates(field, (y % rows, x % columns), order=1, mode="grid-wrap")
+    out = grain.copy()
+    for way in (-1, 1):
+        y, x = np.mgrid[0:rows, 0:columns].astype(float)
+        for step in range(1, reach + 1):
+            angle = look(turn, y, x)
+            y, x = y + way * np.sin(angle), x + way * np.cos(angle)
+            out += (1 - step / (reach + 1)) * look(grain, y, x)
     return out
+
+
+def _gas(seed, half, spots, threads):
+    """Gás de nebulosa: a força de cada ponto e o quanto ele está dentro da faixa, que tem half
+    pixels do meio à beira. Ela vai de um canto ao outro da folha, e por isso se repete sem
+    emenda. Os fios correm no sentido dela. Sai pequeno e cresce, porque pentear é lento."""
+    shape = tuple(side // GAS for side in AREA.shape)
+
+    def level(cells, extra, octaves=3):
+        field = fbm(shape, AREA.cells(cells), seed + extra, octaves)
+        return (field - field.mean()) / field.std()
+
+    h, w = AREA.shape
+    y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
+    long = math.hypot(1 / w, 1 / h)
+    along = (x / shape[1] + y / shape[0] + 26 * long * level(1.2, 1) + 0.22) % 1.0
+    band = np.clip(1 - np.abs(along - 0.5) / long / half, -1.2, 1)
+    combed = _combed(level(13, 5, 2), math.atan2(-h, w) + 0.42 * level(1.6, 3, 2), 26)
+    fine = (combed - combed.mean()) / combed.std()
+    force = 1.15 * band + spots * level(2.0, 0) + (threads + 0.16 * np.clip(band, 0, 1)) * fine
+    return [ndimage.zoom(field, GAS, order=1, mode="grid-wrap", grid_mode=True) for field in (force, band)]
+
+
+def _steps(value, cuts):
+    """O tom de cada ponto. De um ao outro há uma ladeira de STIPPLE pixels, para pontilhar, da
+    mesma largura onde o valor muda devagar e onde ele muda depressa."""
+    out = np.zeros(value.shape)
+    for cut in cuts:
+        # Com uma folga em volta, para a distância valer também do outro lado da emenda.
+        inside = np.pad(value > cut, STIPPLE, mode="wrap")
+        away = ndimage.distance_transform_edt(inside) - ndimage.distance_transform_edt(~inside)
+        out += np.clip(away[STIPPLE:-STIPPLE, STIPPLE:-STIPPLE] / STIPPLE + 0.5, 0, 1)
+    return out
+
+
+def _stars(out, count, chance, seed):
+    """Estrelas: a maioria é um ponto apagado, algumas são um ponto claro, poucas são uma cruz e
+    raras têm a ponta comprida. chance é o quanto cada lugar as aceita, de 0 a 1."""
+    h, w = AREA.shape
+    rng, blue = Rng(seed), palette.ramp("blue")
+    while count:
+        y, x, luck = rng.randint(0, h), rng.randint(0, w), rng.rand()
+        if luck > chance[y, x]:
+            continue
+        count -= 1
+        size = luck / chance[y, x]
+        rays = (4, 2) if size > 0.99 else (3,) if size > 0.91 else ()
+        out[y, x] = (*blue[6 if rays else 5 if size > 0.60 else 2], 255)
+        for far, tone in enumerate(rays, 1):
+            for dy, dx in ((0, far), (0, -far), (far, 0), (-far, 0)):
+                out[(y + dy) % h, (x + dx) % w] = (*blue[tone], 255)
+    return out
+
+
+def abyss():
+    """Abismo sem fundo, diferente do buraco comum: um céu lá embaixo, com uma nebulosa violeta
+    que o atravessa e a maior parte das estrelas em cima dela. O que passa mais perto é veil."""
+    force, band = _gas(173, 118, 0.36, 0.18)
+    y, x = AREA.grid()
+    tone = _steps(ndimage.gaussian_filter(force, 1.0, mode="wrap"), np.quantile(force, (0.44, 0.68, 0.89, 0.992)))
+    out = _tint((tone + BAYER[y % 4, x % 4]).astype(int), (palette.INK, *palette.RAMPS["purple"][:4]))
+    return _stars(out, AREA.amount(74), 0.12 + 0.88 * np.clip(band + 0.3, 0, 1), 74)
+
+
+def veil():
+    """A poeira que passa por cima do abismo, mais perto e por isso mais depressa, com umas poucas
+    estrelas. A transparência vem lisa, e é o shader que a pontilha, preso ao fundo
+    (world/pit.gdshader): dois pontilhados que andam um sobre o outro ferveriam."""
+    force, _band = _gas(473, 90, 0.8, 0.30)
+    out = _tint(np.zeros(AREA.shape, int), (palette.RAMPS["purple"][2],))
+    out[..., 3] = np.round(_steps(ndimage.gaussian_filter(force, 1.0, mode="wrap"), np.quantile(force, (0.66, 0.88))) * 255 / VEIL_STEPS)
+    return _stars(out, AREA.amount(6), np.ones(AREA.shape), 77)

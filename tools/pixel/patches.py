@@ -13,8 +13,9 @@ import numpy as np
 
 from . import palette
 from .arenas import straw
-from .emblems import Canvas, bone, crown, paw, stones
-from .ground import T, bevel, fbm, per_label, quantize, relief, voronoi
+from .emblems import Canvas, bone, crown, hew, paw, stones
+from .ground import T, even_out, fbm, per_label, quantize, relief, voronoi
+from .themes import bare_slabs
 from .track import shift, tone
 
 
@@ -25,17 +26,6 @@ def _sized(columns, rows):
 def _box(c, inset=0):
     """Distância de cada ponto à beira de um retângulo, para dentro, com inset de folga."""
     return np.minimum(c.shape[1] / 2 - inset - np.abs(c.x), c.shape[0] / 2 - inset - np.abs(c.y))
-
-
-def _hew(c, ramp, seed, labels, base, carved=0.0, width=2.4):
-    """Pedra lavrada: cada peça de labels com a quina clara e a junta escura, e o que está em
-    carved afundado nela."""
-    height, distance = bevel(labels, width)
-    grain = c.noise(8, seed)
-    value = base + per_label(labels, seed, -0.04, 0.04)
-    value += relief(height * 1.7 - carved * 2.2 + grain * 1.5, 0.14) + (grain - 0.5) * 0.12
-    value -= 0.18 * (distance < 1) + 0.11 * carved
-    c.fill(labels > 0, quantize(value, ramp), ramp)
 
 
 def _segment(c, a, b):
@@ -141,7 +131,7 @@ def worn_seal(spec):
     flower = (np.hypot((along - 22) / 12.5, across / 5.4) < 1) | (c.r < 6.4) | (np.abs(c.r - 38) < 1.1)
     # De um lado os pés apagaram a flor.
     faded = c.noise(40, seed + 1, 2) + (c.x * 0.5 + c.y) * 0.006
-    _hew(c, ramp, seed, labels, 0.50, flower & (faded < np.quantile(faded, 0.72)))
+    hew(c, ramp, seed, labels, 0.50, flower & (faded < np.quantile(faded, 0.72)))
     c.fill((c.r >= 43) & (c.r < 46) | (c.r >= 68) & (c.r < 69.3), 1, ramp)
     _snap(c, _break(c, seed + 2, 60, -30, 25) | _break(c, seed + 3, -34, 62, 17), ramp)
     return c.image
@@ -153,7 +143,7 @@ def paw_slab(spec):
     c, ramp, seed = _sized(2, 2), spec["f"], spec["seed"] + 510
     side = np.maximum(np.maximum(np.abs(c.x), np.abs(c.y)), (np.abs(c.x) + np.abs(c.y)) / 1.72)
     carved = paw(c.x, c.y - 2, 21) | (np.abs(side - 36) < 1.2)
-    _hew(c, ramp, seed, np.where(side < 43, 1, 0), 0.50, carved)
+    hew(c, ramp, seed, np.where(side < 43, 1, 0), 0.50, carved)
     c.fill((side >= 43) & (side < 44.3), 1, ramp)
     depth, _trunk = _rift(c, seed + 1, (-46, 20), (-2, 46), 0.8, 2, 4.0)
     _open(c, np.where(side < 43, depth, -1), ramp)
@@ -169,7 +159,7 @@ def old_grate(spec):
     side = np.where(np.abs(c.x) / 1.5 > np.abs(c.y), np.where(c.x > 0, 2, 3), np.where(c.y > 0, 4, 5))
     split = np.where(side > 3, (c.x > np.where(side == 4, 10, -14)) * 4, 0)
     labels = np.where(corner, 20 + (c.x > 0) * 2 + (c.y > 0), side + split)
-    _hew(c, ramp, seed, np.where((away >= 0) & (away < 13), labels, 0), 0.50)
+    hew(c, ramp, seed, np.where((away >= 0) & (away < 13), labels, 0), 0.50)
     bed, silt = away >= 13, c.noise(7, seed + 1)
     c.fill(bed, np.where(silt > 0.40, 2, 1), ramp)
     bars, ties = bed & (np.abs((c.x + 6) % 12 - 6) < 2.6), bed & (np.abs(np.abs(c.y) - 13) < 2.4)
@@ -288,7 +278,7 @@ def tile_carpet(spec):
     labels = row * 10 + column + 1
     u, v = (c.x + 72) % 24 - 12, (c.y + 48) % 24 - 12
     odd = (row + column) % 2 == 1
-    _hew(c, ramp, seed, labels, np.where(odd, 0.36, 0.50), width=2.0)
+    hew(c, ramp, seed, labels, np.where(odd, 0.36, 0.50), width=2.0)
     worn = c.noise(16, seed + 2, 3) + per_label(labels, seed + 3, -0.10, 0.10)
     paint = worn < np.quantile(worn, 0.78)
     spot = np.abs(u) + np.abs(v)
@@ -404,22 +394,19 @@ def tail_chase(spec):
 
 
 def swept_paving(spec):
-    """Calçada antiga que alguém varreu: as lajes aparecem no meio da neve, que ficou juntada em
-    volta."""
-    c, ramp, seed = _sized(4, 3), "ice_floor", spec["seed"] + 540
+    """Calçada antiga que alguém varreu: as pedras aparecem inteiras no meio da neve, uma delas
+    com uma pata gravada. Redondo, no chão da geleira, é só o contorno do lago."""
+    c, seed = _sized(4, 3), spec["seed"] + 540
     row = np.floor((c.y + 72) / 24).astype(int)
     along = c.x + 96 + (row % 2) * 16
     labels = row * 20 + np.floor(along / 32).astype(int) + 1
-    u, v = along % 32 - 16, (c.y + 72) % 24 - 12
-    carved = (labels == 64) & paw(u, v - 0.5, 8.6)
-    _hew(c, ramp, seed, labels, 0.40, carved)
-    swept = np.hypot(c.x / 1.42, c.y * 1.02) + (c.noise(34, seed + 1, 3) - 0.5) * 34 < 54
-    c.image[~swept] = 0
-    c.fill(swept & ~shift(swept, 3, 1), 1, ramp)
-    c.fill(swept & shift(swept, 3, 1) & ~shift(swept, 5, 2), 2, ramp)
-    bank = ~swept & (shift(swept, 2, 1) | shift(swept, 1))
-    c.fill(bank, 5, ramp)
-    c.fill(~swept & ~bank & shift(swept, -2, -1), 4, ramp)
+    far = even_out(np.hypot(c.x / 1.42, c.y * 1.02), labels) + per_label(labels, seed + 1, -14, 14)
+    swept = far < 54
+    c.image[swept] = bare_slabs(labels, seed + 10)[swept]
+    carved = (labels == 64) & paw(along % 32 - 16, (c.y + 72) % 24 - 12.5, 8.6)
+    c.fill(shift(carved, 1) & ~carved, 5, "ice_floor")
+    c.fill(carved, 3, "sky_floor")
+    c.fill(~swept & (shift(swept, 1) | shift(swept, 0, 1)), 5, "ice_floor")
     return c.image
 
 
@@ -466,7 +453,7 @@ def fish_slab(spec):
     scales = (np.abs((u + np.abs(v) * 0.75) % 11 - 5.5) < 0.9) & (np.abs(v) < width - 4) & (u > -18) & (u < 22)
     carved = outline | tail | gill | scales | (np.hypot(u + 33, v + 4) < 2.2)
     carved |= (np.abs(away - 6) < 1.1)
-    _hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.45, carved)
+    hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.45, carved)
     c.fill((away >= -1.3) & (away < 0), 1, ramp)
     grain = c.noise(10, seed + 1, 3)
     _snap(c, _break(c, seed + 4, 70, 40, 17) | _break(c, seed + 5, -70, -42, 13), ramp)
@@ -550,7 +537,7 @@ def clay_prints(spec):
         u = (c.x - x) * math.cos(turn) + (c.y - y) * math.sin(turn)
         v = (c.y - y) * math.cos(turn) - (c.x - x) * math.sin(turn)
         prints |= paw(v, -u, 9.4)
-    _hew(c, ramp, seed, row * 10 + column + 1, 0.36, prints * 0.8, 2.0)
+    hew(c, ramp, seed, row * 10 + column + 1, 0.36, prints * 0.8, 2.0)
     return c.image
 
 
@@ -927,7 +914,7 @@ def knight_slab(spec):
     blade = (u > -32) & (u < 78) & (v < 7.4 - np.clip(u - 58, 0, 20) * 0.37)
     hilt = (np.abs(u + 35) < 3.6) & (v < 25) | (u > -60) & (u < -38) & (v < 3.8) | (np.hypot(u + 66, c.y) < 7.4)
     carved = (blade | hilt) & ~((u > -28) & (u < 56) & (v < 1.0)) | (np.abs(away - 7) < 1.1)
-    _hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.37, carved)
+    hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.37, carved)
     c.fill((away >= -1.3) & (away < 0), 0, ramp)
     _snap(c, _break(c, seed + 3, 94, 44, 20) | _break(c, seed + 4, -96, -46, 15), ramp)
     return c.image
@@ -946,7 +933,7 @@ def worn_crest(spec):
         arms |= (np.abs(y - low - 9 + x * 0.42) < 3.0) & (shield > 7)
     worn = c.noise(38, seed + 1, 3) - (c.x * 0.4 - c.y) * 0.003
     carved = line | arms & (worn < np.quantile(worn, 0.78)) | (np.abs(side - 60) < 1.1)
-    _hew(c, ramp, seed, np.where(side < 67, 1, 0), 0.37, carved)
+    hew(c, ramp, seed, np.where(side < 67, 1, 0), 0.37, carved)
     c.fill((side >= 67) & (side < 68.4), 0, ramp)
     depth, _trunk = _rift(c, seed + 2, (-70, 34), (30, 70), 0.9, 3, 5.0)
     _open(c, np.where(side < 67, depth, -1), ramp)

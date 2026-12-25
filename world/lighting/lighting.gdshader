@@ -8,11 +8,15 @@ render_mode blend_disabled;
 // O mapa guarda a soma das luzes, lisa. Aqui ela vira três tons, com um pontilhado
 // estreito na passagem de um ao outro, preso ao mundo. Onde duas poças se tocam, a
 // soma as emenda numa só.
+//
+// A luz do fogo também esquenta a pedra: somada ao azul, ela só o deixava cinza. Dentro da
+// poça, a cor fria do desenho cede à da brasa, tanto mais quanto mais perto da chama. A
+// água, o gelo e as cores vivas ficam como são, e o pelo branco também.
 
 #include "res://ui/bayer.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
-uniform float headroom = 2.0;
+uniform float headroom = 3.0;
 // A cor do ambiente, que some na clareira em volta do Giorgino: o meio e o alcance
 // dela, em pixels do mundo.
 uniform vec3 ambient : source_color = vec3(1.0);
@@ -23,9 +27,16 @@ const float VIGNETTE = 0.22;
 // Pixels de arte por pixel do mundo.
 const float DENSITY = 1.5;
 // A força em que cada tom começa, em raiz, que cai quase em linha reta do meio até a
-// beira da poça, e o quanto ele clareia além do anterior.
+// beira da poça, e o quanto ele clareia e esquenta além do anterior.
 const vec3 EDGES = vec3(0.25, 0.55, 0.79);
-const vec3 TONES = vec3(0.26, 0.40, 0.54);
+const vec3 TONES = vec3(0.22, 0.32, 0.46);
+const vec3 HEATS = vec3(0.26, 0.16, 0.14);
+// A cor da pedra ao lado do fogo, para um desenho claro como 1.
+const vec3 EMBER = vec3(0.96, 0.76, 0.58);
+// Quem esquenta: a cor que puxa para o azul, a pouco viva e a que não é quase branca. Cada
+// uma é uma reta, cortada em 0 e 1.
+const vec3 COLD = vec3(7.0, -4.0, 4.0);
+const vec3 COLD_FROM = vec3(0.3, 2.45, -0.5);
 // A largura do pontilhado, na mesma medida.
 const float BLEND = 0.09;
 
@@ -40,11 +51,19 @@ void fragment() {
 	vec3 lamps = max(light - 1.0, vec3(0.0));
 	float most = max(lamps.r, max(lamps.g, lamps.b));
 	float force = sqrt(most) + (bayer4(mod(at * DENSITY, 4.0)) - 0.47) * BLEND;
-	lamps *= dot(step(EDGES, vec3(force)), TONES) / max(most, 0.001);
+	vec3 reached = step(EDGES, vec3(force));
+	lamps /= max(most, 0.001);
+	float heat = dot(reached, HEATS) * clamp((lamps.r - lamps.b) * 1.25, 0.0, 1.0);
+	lamps *= dot(reached, TONES);
 	float near = max(1.0 - distance(at, clearing) / reach, 0.0);
 	light = min(light, vec3(1.0)) * mix(ambient, vec3(1.0), near * sqrt(near)) + lamps;
 	vec3 drawn = texture(screen, SCREEN_UV).rgb;
-	float slack = 1.0 - max(drawn.r, max(drawn.g, drawn.b));
+	float peak = max(drawn.r, max(drawn.g, drawn.b));
+	float slack = 1.0 - peak;
+	float low = min(drawn.r, min(drawn.g, drawn.b));
+	vec3 trait = vec3(vec2(drawn.b - drawn.r, peak - low) / max(peak, 0.02), slack);
+	vec3 cold = clamp(trait * COLD + COLD_FROM, 0.0, 1.0);
+	drawn = mix(drawn, EMBER * peak, heat * cold.x * cold.y * cold.z);
 	vec3 lit = drawn * (min(light, vec3(1.0)) + slack * max(light - 1.0, vec3(0.0)));
 	vec2 off = (SCREEN_UV - 0.5) * vec2(1.0, 0.8);
 	lit *= 1.0 - VIGNETTE * smoothstep(0.32, 0.72, length(off));

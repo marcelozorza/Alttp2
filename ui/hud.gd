@@ -150,10 +150,7 @@ func _refresh() -> void:
 			panel.make_way(bodies)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
-		# Uma chave a menos é uma porta que se abriu.
-		_map.show_values(
-			[chapter, chapter.rooms.visited.size(), player.keys if player else 0, room]
-		)
+		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
 
 
 ## Lugar na tela do Giorgino e dos inimigos da sala dele.
@@ -188,18 +185,15 @@ func _draw_clock(panel: HudPanel, chapter: Chapter, seconds: int) -> void:
 	# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
 	# dos dois pontos tem fração.
 	var right := CLOCK_AT.x - HUNDREDTHS_WIDTH + ArtTexture.PIXEL
-	var left := right - _text_width(time)
+	var left := right - Fonts.width_of(Fonts.SMALL, time)
 	if place:
 		left -= CLOCK_GAP
-		panel.draw_slot(left - _text_width(place) - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
+		var begin := left - Fonts.width_of(Fonts.SMALL, place)
+		panel.draw_slot(begin - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
 		_write_clock(panel, place, left)
 	else:
 		panel.draw_slot(left - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
 	_write_clock(panel, time, right)
-
-
-static func _text_width(text: String) -> float:
-	return Fonts.SMALL.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
 
 
 func _draw_hundredths(panel: HudPanel, hundredths: int) -> void:
@@ -232,7 +226,7 @@ func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
 	var tint := Color.WHITE if small[0] > 0 else NO_KEY_TINT
 	var font := Fonts.SMALL
 	var text := "x%d" % small[0]
-	var text_width := _text_width(text)
+	var text_width := Fonts.width_of(font, text)
 	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
 	panel.area = Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
 	Frames.draw(panel, &"tab", panel.area)
@@ -400,9 +394,9 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int, fr
 
 ## Minimapa das salas já visitadas, no canto inferior esquerdo. O papel com elas é
 ## pintado de novo quando aparece uma sala ou se abre uma porta.
-func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, keys: int, lit: Rect2i) -> void:
-	if _mapped != [chapter, visited, keys]:
-		_mapped = [chapter, visited, keys]
+func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, doors: int, lit: Rect2i) -> void:
+	if _mapped != [chapter, visited, doors]:
+		_mapped = [chapter, visited, doors]
 		_minimap = Minimap.new(chapter)
 	panel.area = Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
 	_minimap.draw(panel, panel.area.position, lit)

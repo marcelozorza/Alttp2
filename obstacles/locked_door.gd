@@ -16,6 +16,9 @@ extends StaticBody2D
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o tamanho, o lado e
 ## o arco antes de adicionar o portão à cena e depois chama plant.
 
+## O Giorgino abriu o portão agora, com a chave.
+signal unlocked
+
 const LEAVES := preload("res://art/door_leaves.res")
 const TWINKLE := preload("res://art/twinkle.res")
 const LOCK_LIGHT := Color(0.62, 0.5, 0.24)
@@ -52,6 +55,8 @@ var _leaves: Array[BlockPart] = []
 var _arches: Array[BlockPart] = []
 ## O que fica no chão depois de aberto, só no portão de lado.
 var _sill: BlockPart
+## Ticks que as folhas levam para sumir na parede.
+var _travel := 0
 var _shake_tick := -1000
 var _open_tick := -1000
 
@@ -78,6 +83,7 @@ func plant(layer: Node2D) -> void:
 		_sill.material = null
 		_sill.pose(doorway.frame(StringName("sill_%d" % _tiles()), 0))
 		add_child(_sill)
+	_travel = LEAVES.duration(_leaf_clip(0))
 	_pose_leaves()
 
 
@@ -97,32 +103,28 @@ func _physics_process(_delta: float) -> void:
 			if player:
 				_try_open(player, now)
 	var moved := now - _open_tick
-	if now - _shake_tick <= BlockArt.SHAKE_TICKS or moved <= _travel_ticks() + FADE_TICKS:
+	if now - _shake_tick <= BlockArt.SHAKE_TICKS or moved <= _travel + FADE_TICKS:
 		_pose_leaves()
-	if _sill and moved == _travel_ticks():
-		BlockArt.raise_dust(self, size)
 
 
 func _try_open(player: Player, now: int) -> void:
-	var unlocked := false
+	var has_key := false
 	if needs_boss_key:
-		unlocked = player.has_tool(Item.Id.BOSS_KEY)
+		has_key = player.has_tool(Item.Id.BOSS_KEY)
 	else:
-		unlocked = player.use_key()
-	if unlocked:
+		has_key = player.use_key()
+	if has_key:
 		opened = true
 		_open_tick = now
 		_shape.set_deferred("disabled", true)
+		unlocked.emit()
 		Sfx.play(&"boss_gate_open" if needs_boss_key else &"gate_open", self, size)
 		_flash_lock()
+		var middle := global_position.x + size.x / 2.0
+		add_child(GateBurst.new(self, _middle(), player.global_position.x > middle))
 		if needs_boss_key:
 			# O portão do chefe é pesado, e o chão sente.
-			Debris.spout(self, global_position + _middle(), {&"small": 5}, 4, 1.0, 0.0, false)
 			Shake.start(self, 2.0)
-		else:
-			BlockArt.raise_dust(self, size)
-			if side != FRONT:
-				BlockArt.raise_dust(self, Vector2(size.x, 0.0))
 	elif now - _shake_tick > SHAKE_COOLDOWN_TICKS:
 		_shake_tick = now
 		Sfx.play(&"boss_gate_locked" if needs_boss_key else &"door_locked", self, size)
@@ -168,14 +170,9 @@ func _leaf_clip(index: int) -> StringName:
 	return _clip() if side == FRONT else StringName(_clip() + ENDS[index])
 
 
-## Ticks que as folhas levam para sumir na parede.
-func _travel_ticks() -> int:
-	return LEAVES.duration(_leaf_clip(0))
-
-
 ## Quanto do arco do portão de lado já deu lugar à soleira, de 0 a 1.
 func _faded() -> float:
-	var late := Clock.tick - _open_tick - _travel_ticks()
+	var late := Clock.tick - _open_tick - _travel
 	return clampf(late / FADE_TICKS, 0.0, 1.0) if _sill and opened else 0.0
 
 
@@ -184,7 +181,7 @@ func _pose_leaves() -> void:
 	var moved := Clock.tick - _open_tick if opened else 0
 	for index: int in _leaves.size():
 		var frame := BlockPart.GONE
-		if moved < _travel_ticks():
+		if moved < _travel:
 			frame = LEAVES.frame(_leaf_clip(index), moved)
 		_leaves[index].pose(frame, BlockArt.shake_offset(_shake_tick))
 	if _sill:
@@ -199,5 +196,5 @@ func _pose_leaves() -> void:
 func _draw() -> void:
 	var moved := Clock.tick - _open_tick if opened else 0
 	var clip := StringName("shadow_%s_%d" % [side, _tiles()])
-	var index := LEAVES.frame(clip, 0) + int(side == FRONT and moved >= _travel_ticks())
+	var index := LEAVES.frame(clip, 0) + int(side == FRONT and moved >= _travel)
 	LEAVES.draw(self, index, _middle(), false, Color(Color.WHITE, 1.0 - _faded()))

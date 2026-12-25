@@ -40,13 +40,30 @@ const GLOOM := Vector2i(8, 4)
 ## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
 const DEEP_FACE := Vector2i(12, 5)
-## Na torre, o pé do que está solto no céu, no lugar da que desce duas: o do meio e o das
-## pontas, em que cada metade da casa some para fora. Embaixo dos dois vai o de uma casa só.
-const FOOT := Vector2i(12, 5)
-const FOOT_ENDS := Vector2i(20, 5)
-const LOW_FOOT := Vector2i(0, 2)
+## Na torre, o pé do que está solto no céu, no lugar da que desce duas: doze casas que se
+## repetem, guardadas de duas em duas, e as mesmas doze para as pontas, um par embaixo do
+## outro, em que cada metade da casa some para fora.
+const FEET: Array[Vector2i] = [
+	Vector2i(12, 5),
+	Vector2i(14, 5),
+	Vector2i(20, 5),
+	Vector2i(22, 5),
+	Vector2i(20, 0),
+	Vector2i(22, 0),
+]
+const FOOT_ENDS := Vector2i(22, 12)
+## O pé que cabe numa casa só, o do meio e o das pontas, quatro casas que se repetem.
+const LOW_FOOT := Vector2i(12, 7)
+const LOW_FOOT_ENDS := Vector2i(20, 7)
+## O chão das ilhas estreitas da torre, duas casas por duas, sem a cruz de ouro.
+const ISLET_FLOOR := Vector2i(20, 2)
 const BRINKS := Vector2i(22, 12)
 const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL
+## A parede do abismo, que a luz dele pega no pé: a do norte e, a partir de ABYSS_BRINKS, quatro
+## por linha, as outras peças de Brink que ele usa. Só no castelo final, o único que tem um.
+const ABYSS_FACE := Vector2i(20, 4)
+const ABYSS_BRINKS := Vector2i(20, 5)
+const ABYSS_PIECES: Array[int] = [0, 1, 2, 3, Brink.CORNER, Brink.BEND, Brink.FOOT, 11, 12, 13, 14]
 const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]
 const CHIP_COUNT := 2
 ## Um enfeite para cada casa de cada face, na ordem delas.
@@ -85,6 +102,12 @@ const SHADOW_NE := Vector2i(12, 8)
 const SHADOW_SE := Vector2i(13, 8)
 const SHADOW_SW := Vector2i(14, 8)
 const SHADOW_NW := Vector2i(15, 8)
+## Onde a sombra do norte e a do oeste começam, na ponta do muro, nos temas em que ela se inclina
+## (DungeonTheme.slants_shade).
+const SHADOW_STARTS := {
+	Vector2i.UP: Vector2i(21, 8),
+	Vector2i.LEFT: Vector2i(22, 8),
+}
 const LIPS := {
 	Vector2i.UP: Vector2i(0, 9),
 	Vector2i.RIGHT: Vector2i(1, 9),
@@ -128,13 +151,17 @@ static func region(from: Vector2i) -> Rect2:
 
 
 ## Desenha uma casa do atlas numa casa do mapa.
-static func stamp(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i) -> void:
-	stamp_at(canvas, atlas, from, Vector2(cell) * TILE)
+static func stamp(
+	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i, tint := Color.WHITE
+) -> void:
+	stamp_at(canvas, atlas, from, Vector2(cell) * TILE, tint)
 
 
 ## Desenha uma casa do atlas com o canto num ponto qualquer do mundo.
-static func stamp_at(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corner: Vector2) -> void:
-	canvas.draw_texture_rect_region(atlas, Rect2(corner, Vector2(TILE, TILE)), region(from))
+static func stamp_at(
+	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corner: Vector2, tint := Color.WHITE
+) -> void:
+	canvas.draw_texture_rect_region(atlas, Rect2(corner, Vector2(TILE, TILE)), region(from), tint)
 
 
 ## Desenha só um quarto da casa. side aponta para a quina dele: (-1, -1) é a de
@@ -169,12 +196,13 @@ static func stamp_side(
 	side: int,
 	width: float,
 	skip := 0.0,
-	until := TILE
+	until := TILE,
+	tint := Color.WHITE
 ) -> void:
 	var corner := Vector2((TILE - width) * maxi(side, 0), skip)
 	var size := Vector2(width, until - skip)
 	var source := Rect2(Vector2(from) * TILE + corner, size)
-	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
+	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source, tint)
 
 
 ## Desenha uma tira da face baixa, no alto da casa: a parte que fica de um lado, com a largura
@@ -186,7 +214,8 @@ static func stamp_low(
 	cell: Vector2i,
 	side: int,
 	width: float,
-	height := LOW
+	height := LOW,
+	tint := Color.WHITE
 ) -> void:
 	var column := strip / LOW_STRIPS * PATTERN + posmod(cell.x, PATTERN)
 	var from := Vector2(LOW_BACKS + Vector2i(column, 0)) * TILE
@@ -194,7 +223,7 @@ static func stamp_low(
 	var corner := Vector2((TILE - width) * maxi(side, 0), 0.0)
 	var size := Vector2(width, height)
 	canvas.draw_texture_rect_region(
-		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from + corner, size)
+		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from + corner, size), tint
 	)
 
 
@@ -211,9 +240,20 @@ static func stamp_end(
 	)
 
 
-## Onde está uma peça das beiras dos buracos, na ordem de Brink.
-static func brink(piece: int) -> Vector2i:
+## Onde está uma peça das beiras dos buracos, na ordem de Brink. lit pede a do abismo.
+static func brink(piece: int, lit := false) -> Vector2i:
+	var place := ABYSS_PIECES.find(piece) if lit else -1
+	if place >= 0:
+		return ABYSS_BRINKS + Vector2i(place % PATTERN, place / PATTERN)
 	return BRINKS + Vector2i(piece % 2, piece / 2)
+
+
+## A casa do pé das ilhas que fica nesta altura do desenho dele, do meio ou das pontas. row é a
+## de cima, 0, ou a de baixo, 1.
+static func foot(along: int, row: int, is_end: bool) -> Vector2i:
+	var pair := along / 2 % FEET.size()
+	var from := FOOT_ENDS + Vector2i(0, pair * 2) if is_end else FEET[pair]
+	return from + Vector2i(along % 2, row)
 
 
 ## A casa do padrão que cabe nesta casa do mapa.

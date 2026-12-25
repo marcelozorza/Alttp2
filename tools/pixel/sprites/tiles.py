@@ -7,7 +7,7 @@ from .. import patches, pits, themes
 from ..ground import T
 from ..sheet import Ramp, Sheet, Still
 
-PITS = (pits.dark, pits.mist, pits.lava, pits.lake, pits.bones, pits.beams, pits.sky, pits.clouds, pits.abyss)
+PITS = (pits.dark, pits.mist, pits.lava, pits.lake, pits.bones, pits.beams, pits.sky, pits.clouds, pits.abyss, pits.veil)
 
 
 def items():

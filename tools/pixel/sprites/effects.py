@@ -137,13 +137,34 @@ def _burst(grip, tip, step):
 
 
 def _light():
-    """Clarão redondo e macio, branco, para o mapa de luz. É a única imagem
-    fora da paleta, porque o jogo só usa a transparência dela."""
+    """Clarão redondo e macio, branco, para o mapa de luz. Ele e as poças das luminárias são
+    as únicas imagens fora da paleta, porque o jogo só usa a transparência delas."""
     x, y = fx.grid(96, 96)
     d = np.hypot(x - 48, y - 48) / 48
-    out = np.full((96, 96, 4), 255, np.uint8)
-    out[..., 3] = np.rint(np.clip(1 - d, 0, 1) ** 1.55 * 255)
+    return _glow(np.clip(1 - d, 0, 1) ** 1.55)
+
+
+def _glow(force):
+    out = np.full((*force.shape, 4), 255, np.uint8)
+    out[..., 3] = np.rint(force * 255)
     return out
+
+
+def _light_pool(size, foot, out, along, seed):
+    """Poça de uma luminária de parede, deitada no chão, para o mapa de luz: o ponto mais claro
+    é o pé da parede. Um ponto do desenho vale dois pixels do mundo.
+
+    out é o alcance para dentro da sala, na direção em que a parede olha, e along, ao longo
+    dela. A face em volta da chama acende inteira, e a luz morre na beira do topo. A queda é
+    um sino: a soma de duas vizinhas não tem bico, porque a beira das duas chega reta à
+    emenda. O ruído entorta a beira, para ela não sair de compasso."""
+    x, y = fx.grid(*size)
+    x, y = (x - foot[0]) * 2, (y - foot[1]) * 2
+    into, side = (x, y) if out[0] else (y, x)
+    reach = max(out)
+    deep = np.where(into < 0, np.maximum(-into - 9, 0) / 21, into / reach)
+    d = np.hypot(deep, side / along) * (1 + 0.16 * fx.noise(*size, 9, seed))
+    return _glow(np.exp(-2 * d * d))
 
 
 def _clouds():
@@ -286,6 +307,24 @@ def _death_puff(t):
     bites.insert(0, (c, c, 0.0))
     mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6, bites=bites)
     return fx.over(_rays(size, t, 7, 11, 17, 24, 11), fx.paint(mask, 0.30 + 0.74 * light, "fur"))
+
+
+def _medal_strike(t):
+    """A relíquia que vira o medalhão de ouro da porta: o clarão, um aro que se abre e, em
+    volta, riscos e brilhos."""
+    size = (102, 102)
+    c = size[0] / 2
+    if t < 0.2:
+        return _flash(size, 28 + 60 * t, 9, ("#e6a531", "#fff4b8", palette.WHITE))
+    u = (t - 0.2) / 0.8
+    out = _rays(size, u, 10, 5, 18, 28, 14)
+    radius, thick = 16 + 24 * (1 - (1 - u) ** 2), 5.0 * (1 - u) + 0.8
+    for color, share in (("#e6a531", 1.0), ("#fff4b8", 0.5)):
+        out = fx.over(out, fx.ring(*size, radius, thick * share, color, dashes=9 if u > 0.4 else 0, turn=u, fill=1.0 - 0.7 * u))
+    for i in range(6):
+        turn = (i + 0.3 * u) / 6 * math.tau
+        _glint(out, c + math.cos(turn) * (radius + 3), c + math.sin(turn) * (radius + 3), 6.5 * (1 - u) + 1)
+    return out
 
 
 def _boss_pop(t, seed):
@@ -604,16 +643,18 @@ def _paw_print():
 def items():
     return [
         Still("light", _light),
+        Still("light_pool", lambda: _light_pool((129, 54), (64.5, 22), (0, 40), 80, 11)),
+        Still("light_pool_side", lambda: _light_pool((78, 60), (20, 30), (72, 0), 39, 23)),
         Still("clouds", _clouds),
         _flame_sheet("flame", (30, 42), (15, 36), seed=0.4),
-        _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
-        _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
+        _flame_sheet("candle_flame", (18, 21), (9, 18), seed=2.1, fat=0.34, sparks=0, wild=0.7, heat=fx.CANDLE),
         _slash(),
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
         _boss_pops(),
         _once("ground_ring", (144, 78), _ground_ring, 11, 4, "open", (72, 39)),
         _once("boss_burst", (234, 234), _boss_burst, 13, 3, "burst"),
         _shines(),
+        _once("medal_strike", (102, 102), _medal_strike, 11, 3, "strike"),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
@@ -626,5 +667,7 @@ def items():
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
         Sheet("sweat", (48, 24), loose=True).run("drip", _sweat, 6, 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
+        # Na neve, a tinta escura virava um cinza sujo ao lado das outras sombras, que são azuis.
+        Still("ground_shadow_snow", lambda: fx.soft_shadow(60, 24, (62, 118, 182), palette.RAMPS["ice_floor"][1])),
         _paw_print(),
     ]

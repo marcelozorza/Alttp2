@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import frozen, fx, plates, runner, sdf, stairs, track
+from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -60,12 +60,24 @@ def _door_leaves():
     return sheet
 
 
+def _gate_light():
+    """A luz que sai do portão do chefe que se abre, nos quadros das folhas dele e mais alguns: a
+    do vão e a do piso. A do portão do leste é a do oeste, espelhada."""
+    sheet = Sheet("gate_light", gate_light.CELL, gate_light.FOOT, loose=True)
+    steps = range(len(gate_light.FORCE))
+    for side in ("front", "west"):
+        sheet.clip(side, [partial(gate_light.gap, side, step) for step in steps], ticks=3, loop=False)
+    for name, side, way in (("front_floor", "front", 1), ("west_floor_left", "west", -1), ("west_floor_right", "west", 1)):
+        sheet.clip(name, [partial(gate_light.floor, side, way, step) for step in steps], ticks=3, loop=False)
+    return sheet
+
+
 def _fence():
     """As estacas da grade, de cada tipo: subindo e descendo."""
     sheet = Sheet("fence", (36, 84), (18, 69))
     for kind in fence.ENAMEL:
         sheet.clip(f"{kind}_up", [partial(fence.post, kind, out) for out in fence.RISE], ticks=1, loop=False)
-        sheet.clip(f"{kind}_down", [partial(fence.post, kind, out) for out in fence.SINK], ticks=1, loop=False)
+        sheet.clip(f"{kind}_down", [partial(fence.post, kind, out, True) for out in fence.SINK], ticks=1, loop=False)
     return sheet
 
 
@@ -82,7 +94,7 @@ def _fence_sill():
 
 
 def _plugged(kind, ramp):
-    tip = sdf.render(fence.post(kind, fence.REST), (48, 48), (24, 24), outline=False)
+    tip = sdf.render(fence.post(kind, fence.REST, True), (48, 48), (24, 24), outline=False)
     return fx.over(plates.socket(ramp), tip)
 
 
@@ -125,7 +137,8 @@ def items():
         crystal.clip(name, [partial(fence.crystal, i / 8, lit) for i in range(8)], ticks=6)
     chest = Sheet("chest", (51, 69), (24, 60))
     chest.clip("closed", [partial(o.chest, 0)])
-    chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.9, 1.0)], ticks=3, loop=False)
+    # A tampa passa um pouco do ponto, bate atrás e volta.
+    chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.94, 1.05, 1.0)], ticks=3, loop=False)
     chest.clip("empty", [partial(o.chest, 1.0, False)])
     eye = Sheet("eye_switch", (48, 69), (24, 60))
     eye.clip("closed", [partial(o.eye_switch, 0)])
@@ -152,6 +165,7 @@ def items():
     return [
         _door_leaves(),
         *(_doorway(theme) for theme in THEMES),
+        _gate_light(),
         _fence(),
         _fence_sill(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),
@@ -173,6 +187,7 @@ def items():
         message,
         rail,
         Still("ice_floor", frozen.ice_floor),
+        Still("ice_boards", frozen.ice_boards),
         Still("mine_track", track.track_sheet),
         Still("runner", lambda: runner.runner_sheet(seed=310)),
         Still("exit_door", plates.exit_door),

@@ -118,7 +118,7 @@ func _raise_dust(places: Array[Vector2]) -> void:
 		if not chapter.map.is_firm(cell):
 			return
 		clip = StringName(chapter.theme_of(cell).name)
-	for place in places:
+	for place: Vector2 in places:
 		OneShot.spawn(_player, DUST, clip, _soles() + place, false)
 
 

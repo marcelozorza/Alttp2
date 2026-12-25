@@ -36,13 +36,13 @@ OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
 FAMILIES = {
     f"{name}_": f"{name}_%s.res"
-    for name in ("tiles", "breach", "rubble", "corners", "patches", "doorway", "tones", "pillar", "den", "fish", "ui")
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "doorway", "tones", "pillar", "pedestal", "sconce", "den", "fish", "ui")
 }
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
     r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
-    r"(\w+_)?flame(_blue)?|\w+_hero": ("baixo",),
+    r"(\w+_)?flame|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
 TOUCHING = 3

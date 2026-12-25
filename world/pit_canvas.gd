@@ -2,12 +2,14 @@ class_name PitCanvas
 extends Node2D
 ## O fundo dos buracos e dos abismos de uma sala, desenhado embaixo do chão. O
 ## que há lá embaixo depende do tema: o céu, na torre suspensa, lava ao longe no
-## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele, e
-## o abismo mostra estrelas em qualquer tema. Pelo buraco que leva ao andar de baixo
-## se vê o chão dele, parado, e no meio das nuvens da torre ele tem uma orla (PitClearing).
+## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele. O
+## abismo mostra estrelas em qualquer tema, com uma poeira que passa mais perto. Pelo
+## buraco que leva ao andar de baixo se vê o chão dele, parado, e no meio das nuvens da
+## torre ele tem uma orla (PitClearing).
 
 const SHADER := preload("res://world/pit.gdshader")
 const ABYSS := "res://art/pit_abyss.res"
+const VEIL := "res://art/pit_veil.res"
 ## Quanto o abismo e o que passa por cima do fundo andam, em pixels do mundo
 ## por segundo.
 const ABYSS_DRIFT := Vector2(2.0, 0.6)
@@ -27,6 +29,7 @@ static func make_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 	look.shader = SHADER
 	look.set_shader_parameter(&"drift", drift)
 	look.set_shader_parameter(&"cloud_drift", CLOUD_DRIFT)
+	look.set_shader_parameter(&"endless", clouds == VEIL)
 	if clouds:
 		look.set_shader_parameter(&"clouds", load(clouds))
 	return look
@@ -37,7 +40,7 @@ static func make_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 	_add(view, area, MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift)
 	_add(view, area, MapLegend.DROP, look.pit_below, "", Vector2.ZERO)
-	_add(view, area, MapLegend.ABYSS, ABYSS, "", ABYSS_DRIFT)
+	_add(view, area, MapLegend.ABYSS, ABYSS, VEIL, ABYSS_DRIFT)
 	if look.pit_clearing:
 		_add_clearings(view, area, look)
 	if look.pit_glow == Color.BLACK:

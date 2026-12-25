@@ -25,6 +25,7 @@ from .ground import (
     quantize,
     relief,
     slabs,
+    stipple,
     voronoi,
 )
 from .masonry import (
@@ -174,22 +175,44 @@ def floor_ice(ramp, seed, base, area):
     index = np.clip(index, 3, 6)
     fresh = rank >= 1 - (tone % 1)
     index[fresh & ~np.roll(fresh, 1, 0)] = np.minimum(6, int(tone) + 2)
-    index[np.roll(fresh, 1, 0) & ~fresh] -= 1
-    # As lajes que o vento varreu.
-    bare = fbm(area.shape, area.cells(1.5), seed + 31, 4)
-    bare = bare > np.quantile(bare, 0.90)
-    labels, gap = voronoi(area.shape, area.cells(7), seed + 4)
-    low = int(tone) - 1
-    index[bare] = np.where(gap < 1.3, low - 1, low)[bare]
-    index[bare & np.roll(~bare, 1, 0)] = low - 1
-    index[~bare & np.roll(bare, 1, 0)] = low + 2
+    worn = fresh.mean() > 0.5
+    if not worn:
+        index[np.roll(fresh, 1, 0) & ~fresh] -= 1
+    # As lajes que o vento varreu saem inteiras da neve, e por isso o contorno delas é reto.
+    # Redondo é só o do lago.
+    labels, _gap = voronoi(area.shape, area.cells(7), seed + 4)
+    swept = even_out(fbm(area.shape, area.cells(1.7), seed + 31, 3), labels) + per_label(labels, seed + 33, 0.0, 0.08)
+    swept[np.bincount(labels.ravel())[labels] < 420] = 0
+    bare = swept > np.quantile(swept, 0.92)
+    # A neve em volta é mais alta que elas, e a beira de baixo pega a luz.
+    index[~bare & (np.roll(bare, 1, 0) | np.roll(bare, 1, 1))] = int(tone) + 1
     index = despeckle(np.clip(index, 0, 6))
     rng = Rng(seed + 9)
     for _ in range(area.amount(7)):  # Um cristal de neve que brilha.
         y, x = rng.randint(0, area.shape[0]), rng.randint(0, area.shape[1])
-        if not bare[y, x]:
-            index[y, x] = 6
-    return paint(index, ramp)
+        index[y, x] = 6
+    out = paint(index, ramp)
+    if worn:
+        # No chão alto a neve velha é a menor parte. Um tom inteiro abaixo da nova, as manchas
+        # redondas dela pareciam poças.
+        out[index == 4, :3] = palette.ramp("ice")[4]
+    out[bare] = bare_slabs(labels, seed + 35, round(tone))[bare]
+    return out
+
+
+def bare_slabs(labels, seed, snow=4):
+    """As lajes do piso da geleira, com junta de um pixel. São quase da cor da neve, só mais
+    cinzas, e ela ainda cobre uma ou outra, no tom snow. Escuras e azuis, elas pareciam poça, no
+    tema em que o gelo muda o andar."""
+    joint = (labels != np.roll(labels, 1, 0)) | (labels != np.roll(labels, 1, 1))
+    grain = fbm(labels.shape, tuple(side // 16 for side in labels.shape), seed, 2)
+    tone = np.where(per_label(labels, seed + 1) + (grain - 0.5) * 0.5 < 0.2, 1, 2)
+    tone[(np.roll(joint, 1, 0) | np.roll(joint, 1, 1)) & ~joint] = 3
+    tone[joint] = 0
+    stone, white = palette.ramp("sky_floor"), palette.ramp("ice_floor")
+    out = np.full(labels.shape + (4,), 255, np.uint8)
+    out[..., :3] = np.array([stone[3], white[snow], stone[4], white[5]], np.uint8)[tone]
+    return out
 
 
 def floor_moss(ramp, seed, base, area):
@@ -305,9 +328,9 @@ def _veins(index, seed, side=48):
     return out
 
 
-def floor_sky(ramp, seed, base, area):
-    """Mármore claro em xadrez, com uma cruz de ouro onde as placas se
-    encontram."""
+def floor_sky(ramp, seed, base, area, crosses=True):
+    """Mármore em placas de dois azuis quase iguais, para o olho achar primeiro quem anda nele. O
+    ouro é contado: uma cruz em cada quatro encontros de placas."""
     y, x = area.grid()
     big = (y // 48) * area.columns + x // 48
     slope, distance = bevel(big, 2.0)
@@ -316,7 +339,8 @@ def floor_sky(ramp, seed, base, area):
     out = paint(_veins(quantize(value, ramp), seed + 6), ramp)
     line = distance < 1
     line &= np.minimum(x % 48, 47 - x % 48) + np.minimum(y % 48, 47 - y % 48) < 9
-    out[line, :3] = palette.ramp("gold")[3]
+    line &= ((x + 24) // 48 % 2 == 0) & ((y + 24) // 48 % 2 == 0)
+    out[line & crosses, :3] = palette.ramp("gold")[3]
     return out
 
 
@@ -416,6 +440,46 @@ def shadow_pieces():
         "ne": _shade(_fall(np.hypot(T - 1 - x, y), 12) * 0.5),
         "sw": _shade(_fall(np.hypot(x, T - 1 - y), 14) * 0.5),
         "se": _shade(_fall(np.hypot(T - 1 - x, T - 1 - y), 8) * 0.4),
+    }
+
+
+# A sombra das paredes na neve: a cor, na rampa do piso, e a força de cada um dos três tons.
+SNOW_SHADE = 1
+SNOW_FORCES = (0, 62, 118, 182)
+
+
+def _snow_shade(force):
+    """Sombra azul, com o pontilhado das luzes entre um tom e o outro."""
+    image = np.zeros((T, T, 4), np.uint8)
+    image[..., :3] = palette.ramp("ice_floor")[SNOW_SHADE]
+    level = np.clip(force, 0, 1) * 3
+    step = np.floor(level)
+    blend = np.clip((level - step - 0.5) * 1.5 + 0.5, 0, 1)
+    step += blend > stipple((T, T))
+    image[..., 3] = np.array(SNOW_FORCES, np.uint8)[step.astype(int)]
+    return image
+
+
+def snow_shadows():
+    """As sombras das paredes na neve, com o alcance das outras (shadow_pieces). A luz vem do alto
+    e da esquerda, então a da face do norte começa na ponta do muro e se afasta dela na diagonal,
+    e a do lado do leste também. Nas quinas, uma vira a outra."""
+    y, x = np.mgrid[0:T, 0:T].astype(float)
+    right, down = T - 1 - x, T - 1 - y
+    north, west = _fall(y, 26), _fall(x, 20) * 0.85
+    turn = np.hypot(x / 20, y / 26)
+    slant = lambda ahead, away: np.clip((ahead - away * 0.8) / 6 + 0.5, 0, 1)
+    return {
+        "n": _snow_shade(north),
+        "e": _snow_shade(_fall(right, 9) * 0.55),
+        "s": _snow_shade(_fall(down, 8) * 0.5),
+        "w": _snow_shade(west),
+        "ne": _snow_shade(_fall(np.hypot(right, y), 9) * 0.55),
+        "se": _snow_shade(_fall(np.hypot(right, down), 8) * 0.4),
+        "sw": _snow_shade(_fall(np.hypot(x, down), 8) * 0.5),
+        "nw": _snow_shade(_fall(turn, 1) * (0.85 + 0.15 * y / np.maximum(x + y, 1))),
+        "n_start": _snow_shade(north * slant(x, y)),
+        "w_start": _snow_shade(west * slant(y, x)),
     }
 
 
@@ -661,19 +725,20 @@ def ledges(floor, wall, face, dim):
     return crown(low), crown(tall)
 
 
-# plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos: no moinho,
-# mais escuro que o de agora, uma tábua em cada bloco sai salpicada. dim é quantos tons descem as
-# quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco.
+# plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos, mais claro
+# que o piso ao lado: escuro, com as quatro faces à vista, o bloco parecia um buraco. dim é
+# quantos tons descem as quinas claras do chão: num piso escuro, a cor mais clara da rampa dele
+# vira um fio branco. abyss é a rampa da luz que sobe do abismo, no tema que tem um.
 THEMES = {
-    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
-    "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
-    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
-    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
-    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2),
-    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
-    "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
-    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), dim=1),
+    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_brick", face="bricks", cap="slabs", seed=11, lid=0.58),
+    "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32), lid=0.58),
+    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue", lid=0.80),
+    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11, lid=0.50),
+    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2, lid=0.54),
+    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.50),
+    "sky": dict(floor=floor_sky, f="sky_marble", w="sky_stone", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", lid=0.62),
+    "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.50),
+    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), abyss="purple", dim=1, lid=0.60),
 }
 
 
@@ -692,7 +757,7 @@ def _decals(name, spec):
         "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
-        "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
+        "sky": [decal_patch(floor, seed + 8, 4, 5, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
@@ -731,7 +796,7 @@ def atlas(name):
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
-    put(lid_texture(wall, seed + 300, spec["cap"], spec.get("lid", 0.42)), 5, 0)
+    put(lid_texture(wall, seed + 300, spec["cap"], spec["lid"]), 5, 0)
     for i, image in enumerate(lid_rims(wall)):
         put(image, 9 + i, 0)
     faces = [masonry(spec, _face_seed(spec, variant))[0] for variant in range(2)]
@@ -742,10 +807,17 @@ def atlas(name):
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
     if name == "sky":
-        for image, column in zip(foot_pieces(spec, seed + 51, faces[0]), (12, 20)):
-            put(image, column, 5)
+        # O pé das ilhas tem doze casas, guardadas de duas em duas nos lugares de TileAtlas.FEET, e
+        # as das pontas ficam onde os outros temas têm as beiras do buraco.
+        middle, ends = foot_pieces(spec, seed + 51, np.hstack([faces[0], faces[1], faces[0]]))
+        for i, (column, row) in enumerate(((12, 5), (14, 5), (20, 5), (22, 5), (20, 0), (22, 0))):
+            piece = np.s_[:, i * 2 * T : (i + 1) * 2 * T]
+            put(middle[piece], column, row)
+            put(ends[piece], 22, 12 + i * 2)
         for image, column in zip(foot_pieces(spec, seed + 57, faces[0], 40), (12, 20)):
             put(image[:T], column, 7)
+        # O piso das ilhas estreitas, sem a cruz, que a beira cortaria ao meio.
+        put(floor_sky(floor, seed + 9, 0.42, Area(2, 2), crosses=False), 20, 2)
     else:
         put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
@@ -758,9 +830,12 @@ def atlas(name):
         put(sides.wide_walls(walls, seed + 141 + i, side), 0, 36 + i)
     for i in range(2):
         put(sides.back(walls, seed + 131 + i), 8 + i * 4, 11)
-    shadows = shadow_pieces()
+    shadows = snow_shadows() if name == "ice" else shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
+    if name == "ice":
+        for i, side in enumerate(("n_start", "w_start")):
+            put(shadows[side], 21 + i, 8)
     dim = spec.get("dim", 0)
     low, tall = ledges(floor, wall, faces[1], dim)
     put(low, 0, 10)
@@ -775,6 +850,12 @@ def atlas(name):
     if name != "sky":
         for i, image in enumerate(brinks.pieces(spec, seed + 61, **spec.get("hole", {}))):
             put(image, 22 + i % 2, 12 + i // 2)
+    if "abyss" in spec:
+        north = hole_pieces(wall, seed + 51, faces[0], 1, spec["abyss"])
+        put(brinks.underlit(north, spec["abyss"], 1), 20, 4)
+        around = brinks.pieces(spec, seed + 61, spec["abyss"], endless=True)
+        for i, piece in enumerate(brinks.ENDLESS):
+            put(around[piece], 20 + i % 4, 5 + i // 4)
     put(piers.pier(name, spec), 4, 0)
     for i, image in enumerate(emblems.pieces(name, spec)):
         put(image, 16, i * 4)

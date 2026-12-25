@@ -28,9 +28,11 @@ const LAMP_HEIGHT := 20.0
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
 ## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
-## quanto um ossinho ocupa em volta do meio dele, em pixels.
+## quanto um ossinho ocupa em volta do meio dele, em pixels. Também quanto uma delas passa do
+## lugar que esconde, para a que está na beira da tela contar.
 const LOOK_TICKS := 4
 const DROP_REACH := 6.0
+const COVER_REACH := 64.0
 ## Tamanho de um pedaço do chão, em casas, e a quantas casas de uma parede que cai estão os
 ## que se pintam de novo no mesmo quadro. O resto da sala muda pouco e espera a vez.
 const PATCH := Vector2i(8, 8)
@@ -100,6 +102,7 @@ class FurnitureCanvas:
 	extends Node2D
 
 	const PILLAR_SHADOW := preload("res://art/pillar_shadow.res")
+	const PILLAR_SHADOW_SNOW := preload("res://art/pillar_shadow_snow.res")
 	## Do canto da casa de uma coluna ao da sombra dela.
 	const PILLAR_CORNER := Vector2(-4.0, -2.0)
 	## Do pé de uma peça ao meio da sombra dela.
@@ -110,10 +113,12 @@ class FurnitureCanvas:
 
 	func _draw() -> void:
 		decor.corners.paint(self)
+		var on_snow := decor.look.name == CastShadows.SNOW
+		var shade := PILLAR_SHADOW_SNOW if on_snow else PILLAR_SHADOW
 		for cell: Vector2i in decor.pillars:
 			# No meio de um buraco, a sombra cairia no vazio.
 			if map.is_firm(cell + Vector2i.RIGHT):
-				draw_texture(PILLAR_SHADOW, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
+				draw_texture(shade, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
 		for piece: Array in decor.furniture:
 			var width := (piece[0] as Texture2D).get_width()
 			GroundShadow.draw(self, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
@@ -275,6 +280,8 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 			enliven(decor.area, one)
 		for cell: Vector2i in decor.pillars:
 			actors.add_child(Pillar.new(cell, decor.look.pillar))
+		for one: Array in decor.pedestals.filter(func(some: Array) -> bool: return some[2]):
+			actors.add_child(Pedestal.new(one[0], decor.look, one[1]))
 		_populate(decor, actors)
 
 
@@ -295,8 +302,9 @@ func _make_way() -> void:
 		bodies.append(player.area())
 	for drop: Node2D in get_tree().get_nodes_in_group("bone_drops"):
 		bodies.append(Rect2(drop.global_position, Vector2.ZERO).grow(DROP_REACH))
+	var around := _seen.grow(COVER_REACH)
 	for piece: Node2D in get_tree().get_nodes_in_group(Cover.GROUP):
-		Cover.of(piece).make_way(bodies)
+		Cover.of(piece).make_way(bodies, around)
 
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:

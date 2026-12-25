@@ -41,7 +41,7 @@ func _check_places(number: int) -> void:
 	var layout := ChapterRooms.new(data.rooms)
 	var shape := WallShape.new(map, layout)
 	var theme := DungeonTheme.for_chapter(number)
-	var others := DungeonTheme.for_rooms(data.room_themes)
+	var others := DungeonTheme.for_rooms(data.room_themes, theme)
 	var rooms := 0
 	var homes := 0
 	var mistakes: Array[String] = []

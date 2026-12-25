@@ -37,8 +37,6 @@ const HABITS: Array[Array] = [
 	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
 ]
 const HABIT_EVERY := 330
-## Ticks entre os sons de passo da corrida.
-const RUN_STEP_TICKS := 9
 ## Barra da espada travada, na cor da gosma, e o branco dela ao apertar o ataque
 ## sem efeito, por tantos ticks.
 const LOCK_WIDTH := 24.0
@@ -77,8 +75,6 @@ var lag := 0.0
 
 ## Altura que o tamanho do desenho acompanha, com um pequeno atraso.
 var _grown_height := 0.0
-## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
-var _last_step := 0
 ## Desde que tick ele está parado e sem botão apertado.
 var _still_since := 0
 
@@ -98,6 +94,13 @@ var _thrown := 0
 ## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
 var _stuck := 0
 var _push_until := 0
+## Há quantos ticks ele anda ou corre sem parar. Os passos contam daqui, e não do relógio,
+## para o primeiro ser sempre o do pé que chega ao chão. Cansado, cada tick vale meio.
+var _stride := 0.0
+## Quanto ele já desceu para as quatro patas, em ticks da passagem (rise).
+var _crouch := 0
+## O último tick em que ele andou, para a freada (halt) contar dali.
+var _walked_tick := NEVER
 
 @onready var _player: Player = get_parent()
 @onready var _body: Sprite2D = $Art
@@ -215,7 +218,12 @@ func _show_frame() -> void:
 	var busy := _pose_harm() or _pose_swing() or _pose_tool() or _pose_jump()
 	if busy:
 		_gesture_tick = NEVER
-	busy = busy or _pose_gesture(goo) or _pose_push() or _pose_walk()
+	busy = busy or _pose_gesture(goo) or _pose_push()
+	if busy:
+		_stride = 0.0
+		_crouch = 0
+		_walked_tick = NEVER
+	busy = busy or _pose_walk()
 	if busy or goo or Input.is_anything_pressed():
 		_still_since = Clock.tick
 	if not busy:
@@ -320,12 +328,28 @@ func _pose_push() -> bool:
 	return pushing and _pose(&"push", Clock.tick)
 
 
+## Entre correr nas quatro patas e ficar em pé há uma passagem, a mesma na ida e na volta,
+## e quem para de andar ainda freia o corpo. É só desenho: a velocidade já mudou no tick
+## em que o botão mandou.
 func _pose_walk() -> bool:
-	if _player.state == Player.State.RUN:
-		return _pose(&"run", Clock.tick)
-	var pace := 2 if _player.sprint.is_tired() else 1
-	var clip := &"prowl" if _sword.is_charging() else &"walk"
-	return _is_moving() and _pose(clip, Clock.tick / pace)
+	var running := _player.state == Player.State.RUN
+	var passage := SHEET.duration(&"rise_down")
+	_crouch = clampi(_crouch + (1 if running else -1), 0, passage + 1)
+	if _crouch > 0 and _crouch <= passage:
+		_stride = 0.0
+		_walked_tick = Clock.tick
+		return _pose(&"rise", passage - _crouch)
+	if not running and not _is_moving():
+		_stride = 0.0
+		var stopped := Clock.tick - _walked_tick - 1
+		var brakes := stopped < SHEET.duration(&"halt_down") and not _sword.is_charging()
+		return brakes and _pose(&"halt", stopped)
+	var elapsed := int(_stride)
+	_stride += 0.5 if _player.sprint.is_tired() else 1.0
+	_walked_tick = Clock.tick
+	if running:
+		return _pose(&"run", elapsed)
+	return _pose(&"prowl" if _sword.is_charging() else &"walk", elapsed)
 
 
 ## Parado, ele respira, pisca e, limpo, tem as suas manias. Com o botão do ataque
@@ -353,13 +377,12 @@ func _habit(still: int, toward: Vector2) -> StringName:
 	return entry[0] if still % HABIT_EVERY < ticks else &""
 
 
-## Só a corrida soa, um passo a cada troca de pata. Andar é silencioso (pedido
-## de Marcelo em 2026-11-06).
+## Só a corrida soa, um passo a cada volta do galope, no meio dela, quando as patas de trás
+## pisam. Andar é silencioso (pedido de Marcelo em 2026-11-06).
 func _sound_step(running: bool) -> void:
-	var step := Clock.tick / RUN_STEP_TICKS % 2
-	if running and step == 1 and _last_step == 0:
+	var lap := SHEET.duration(&"run_down")
+	if running and _elapsed % lap == lap / 2:
 		Sfx.play(&"step")
-	_last_step = step
 
 
 func _show_lock() -> void:

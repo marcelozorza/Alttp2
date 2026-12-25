@@ -10,46 +10,60 @@ THROWER = {"throw_windup": (4, 4), "throw": (1, 6)}
 CALM = {k: MELEE[k] for k in ("idle", "walk", "hit")}
 # As passagens: de que pose se vem para cada sequência e para qual se vai no fim dela,
 # quanto do caminho cada quadro já andou e os ticks deles. Acima de 1, passa do ponto
-# e volta. REST é a pose de antes e de depois de um ataque.
+# e volta. Abaixo de 0, puxa para trás antes de ir. REST é a pose de antes e de depois de
+# um ataque.
 REST = "rest"
 ENTRIES = {
     "windup": (REST, (0.4, 0.8, 1.06), 3),
     "lunge": ("windup", (0.5,), 3),
     "recover": ("lunge", (0.35, 0.75), 4),
-    "throw_windup": (REST, (0.4, 0.8, 1.06), 3),
+    # Quem ergue algo passa depressa pela altura do rosto, para as mãos não o taparem.
+    "throw_windup": (REST, (0.4, 0.92, 1.06), 3),
     "throw": ("throw_windup", (0.7,), 2),
     "hit": (REST, (1.2,), 3),
 }
 EXITS = {
     "recover": (REST, (0.35, 0.75), 3),
-    "throw_windup": ("throw", (0.35,), 2),
+    # E puxa para trás antes de jogar, com a mão ainda no que segura.
+    "throw_windup": ("throw", (-0.15,), 2),
     "throw": (REST, (0.35, 0.75), 4),
     "hit": (REST, (0.5,), 3),
 }
 
+# No bote a estalactite deita, e a cara dá meia volta no corpo. Na metade do caminho ela não
+# tem lado certo: de frente sumia, e de costas e de lado aparecia na nuca, de cabeça para
+# baixo. O quadro do meio fica do lado da pose em pé, com a cara no lugar. Só na volta vista
+# de lado a cara ainda está em cima do corpo deitado, à vista.
+FLIPPED = {
+    "lunge": (0.45,),
+    "recover": {"down": (0.55, 0.78), "up": (0.55, 0.78), "side": (0.35, 0.75)},
+}
 
-def _sheet(name, model, clips, side=72.0, room=(150, 150), foot=(75, 111), front=0.0, rest="walk", aside=False):
-    """Quem não anda, como a planta e o atirador, vem de idle e volta para ele. aside é
-    para o modelo que muda quando visto de lado."""
-    sheet = Sheet(name, room, foot, drop=3, side=side, front=front, trim=True)
+
+def _sheet(name, model, clips, side=72.0, room=(150, 150), foot=(75, 111), front=0.0, rest="walk", sided=True, entries=None, **options):
+    """Quem não anda, como a planta e o atirador, vem de idle e volta para ele. sided é para
+    o modelo que muda conforme o lado de que é visto. entries troca, por sequência, as partes
+    do caminho que estão em ENTRIES."""
+    sheet = Sheet(name, room, foot, drop=3, side=side, front=front, trim=True, **options)
+    views = {yaw: view for view, yaw in sheet.yaws.items()}
     for clip, (count, ticks) in clips.items():
-        sheet.turn(clip, lambda t, yaw, clip=clip: model(clip, t, yaw == side) if aside else model(clip, t), count, ticks)
-    for passages, add in ((ENTRIES, sheet.enter), (EXITS, sheet.leave)):
+        sheet.turn(clip, lambda t, yaw, clip=clip: model(clip, t, views[yaw]) if sided else model(clip, t), count, ticks)
+    for passages, own, add in ((ENTRIES, entries or {}, sheet.enter), (EXITS, {}, sheet.leave)):
         for clip, (other, shares, ticks) in passages.items():
             if clip in clips:
-                add(clip, rest if other == REST else other, shares, ticks)
+                add(clip, rest if other == REST else other, own.get(clip, shares), ticks)
     return sheet
 
 
 def items():
     return [
-        _sheet("minion", c.cat, MELEE),
+        _sheet("minion", c.cat, MELEE, sided=False),
         _sheet("wolf", wolf, dict(MELEE, **THROWER), room=(222, 240), foot=(111, 180)),
-        _sheet("ice_cube", c.cube, MELEE, 52.0),
-        _sheet("stalactite", c.icicle, MELEE, 62.0, room=(210, 150), foot=(105, 111)),
+        _sheet("ice_cube", c.cube, MELEE, 52.0, flat=True),
+        _sheet("stalactite", c.icicle, MELEE, 62.0, room=(210, 150), foot=(105, 111), entries=FLIPPED),
         _sheet("snake", c.snake, MELEE, rest="idle"),
-        _sheet("bat", c.bat, MELEE, 50.0, aside=True),
-        _sheet("monkey", c.monkey, {"idle": MELEE["idle"], "hit": MELEE["hit"], **THROWER}, rest="idle"),
+        _sheet("bat", c.bat, MELEE, 50.0),
+        _sheet("monkey", c.monkey, {"idle": MELEE["idle"], "hit": MELEE["hit"], **THROWER}, rest="idle", sided=False),
         _sheet("armadillo", c.armadillo, CALM),
-        _sheet("lava_blob", c.lava, CALM, 33.0),
+        _sheet("lava_blob", c.lava, CALM, 33.0, sided=False),
     ]
