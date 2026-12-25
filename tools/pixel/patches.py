@@ -14,7 +14,8 @@ import numpy as np
 from . import palette
 from .arenas import straw
 from .emblems import Canvas, bone, crown, hew, paw, stones
-from .ground import T, fbm, per_label, quantize, relief, voronoi
+from .ground import T, even_out, fbm, per_label, quantize, relief, voronoi
+from .themes import bare_slabs
 from .track import shift, tone
 
 
@@ -393,22 +394,19 @@ def tail_chase(spec):
 
 
 def swept_paving(spec):
-    """Calçada antiga que alguém varreu: as lajes aparecem no meio da neve, que ficou juntada em
-    volta."""
-    c, ramp, seed = _sized(4, 3), "ice_floor", spec["seed"] + 540
+    """Calçada antiga que alguém varreu: as pedras aparecem inteiras no meio da neve, uma delas
+    com uma pata gravada. Redondo, no chão da geleira, é só o contorno do lago."""
+    c, seed = _sized(4, 3), spec["seed"] + 540
     row = np.floor((c.y + 72) / 24).astype(int)
     along = c.x + 96 + (row % 2) * 16
     labels = row * 20 + np.floor(along / 32).astype(int) + 1
-    u, v = along % 32 - 16, (c.y + 72) % 24 - 12
-    carved = (labels == 64) & paw(u, v - 0.5, 8.6)
-    hew(c, ramp, seed, labels, 0.40, carved)
-    swept = np.hypot(c.x / 1.42, c.y * 1.02) + (c.noise(34, seed + 1, 3) - 0.5) * 34 < 54
-    c.image[~swept] = 0
-    c.fill(swept & ~shift(swept, 3, 1), 1, ramp)
-    c.fill(swept & shift(swept, 3, 1) & ~shift(swept, 5, 2), 2, ramp)
-    bank = ~swept & (shift(swept, 2, 1) | shift(swept, 1))
-    c.fill(bank, 5, ramp)
-    c.fill(~swept & ~bank & shift(swept, -2, -1), 4, ramp)
+    far = even_out(np.hypot(c.x / 1.42, c.y * 1.02), labels) + per_label(labels, seed + 1, -14, 14)
+    swept = far < 54
+    c.image[swept] = bare_slabs(labels, seed + 10)[swept]
+    carved = (labels == 64) & paw(along % 32 - 16, (c.y + 72) % 24 - 12.5, 8.6)
+    c.fill(shift(carved, 1) & ~carved, 5, "ice_floor")
+    c.fill(carved, 3, "sky_floor")
+    c.fill(~swept & (shift(swept, 1) | shift(swept, 0, 1)), 5, "ice_floor")
     return c.image
 
 

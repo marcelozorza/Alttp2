@@ -85,6 +85,12 @@ const SHADOW_NE := Vector2i(12, 8)
 const SHADOW_SE := Vector2i(13, 8)
 const SHADOW_SW := Vector2i(14, 8)
 const SHADOW_NW := Vector2i(15, 8)
+## Onde a sombra do norte e a do oeste começam, na ponta do muro, nos temas em que ela se inclina
+## (DungeonTheme.slants_shade).
+const SHADOW_STARTS := {
+	Vector2i.UP: Vector2i(21, 8),
+	Vector2i.LEFT: Vector2i(22, 8),
+}
 const LIPS := {
 	Vector2i.UP: Vector2i(0, 9),
 	Vector2i.RIGHT: Vector2i(1, 9),
