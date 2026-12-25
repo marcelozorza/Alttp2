@@ -61,10 +61,15 @@ const SELECT_HINT := "SELECT"
 const HINT_AREA := Rect2(BUTTONS_CENTER + Vector2(-38.0, -56.0), Vector2(76.0, 20.0))
 const HINT_ICON := Vector2(17.0, 15.0) * ArtTexture.PIXEL
 const HINT_TEXT := Vector2(24.0, 14.0)
-## Lugar do losango na tela e a folga em volta de quem passa por baixo de um
-## painel.
-const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))
+## O que cada botão cobre, a partir do meio dele, com a coluna de cargas, e a folga em volta de
+## quem passa por baixo de um painel.
+const BUTTON_AREA := Rect2(-22.0, -22.0, 44.0, 44.0)
 const BODY_MARGIN := 8.0
+## Os mecanismos do mapa em que se mexe (MapLegend.MECHANISMS), que nenhum painel pode
+## esconder, como as placas e os baús. De cada um conta o miolo, em volta do meio da casa: o
+## que só encosta num painel se vê bem.
+const TOUCHED: Array[StringName] = [&"crystal", &"plate", &"torch", &"eye", &"pinwheel"]
+const TOUCHED_CORE := Rect2(-8.0, -12.0, 16.0, 16.0)
 ## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
 ## algarismos têm todos a mesma, a folga até o nome da dungeon e a que há em volta do
 ## texto, no rebaixo da barra.
@@ -100,6 +105,10 @@ var _charges := {}
 var _minimap: Minimap
 ## O que o minimapa mostrava quando foi pintado.
 var _mapped := []
+## O miolo do que se aciona na sala atual e os baús dela. Só são relidos na troca de sala.
+var _things: Array[Rect2] = []
+var _chests: Array[Chest] = []
+var _things_room := Rect2i()
 
 
 func _ready() -> void:
@@ -153,15 +162,52 @@ func _refresh() -> void:
 		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
 
 
-## Lugar na tela do Giorgino e dos inimigos da sala dele.
+## Lugar na tela do Giorgino, dos inimigos e do que se aciona na sala dele.
 func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
 	var bodies: Array[Rect2] = [player.area()]
 	if chapter:
 		bodies.append_array(chapter.rooms.foe_areas())
+	for i: int in bodies.size():
+		bodies[i] = bodies[i].grow(BODY_MARGIN)
+	bodies.append_array(_things_around(chapter))
 	var view := Transform2D(0.0, -position) * player.get_canvas_transform()
 	for i: int in bodies.size():
-		bodies[i] = view * bodies[i].grow(BODY_MARGIN)
+		bodies[i] = view * bodies[i]
 	return bodies
+
+
+## O miolo do que se aciona na sala atual, ou no mundo de chegada, que é uma sala só. O baú
+## sai da lista depois de entregar o item.
+func _things_around(chapter: Chapter) -> Array[Rect2]:
+	var room := chapter.rooms.current if chapter else Rect2i(Vector2i.ZERO, Vector2i.ONE)
+	if room != _things_room:
+		_things_room = room
+		_list_things(chapter)
+	var things: Array[Rect2] = _things.duplicate()
+	for chest: Chest in _chests:
+		if not chest.is_spent():
+			things.append(chest.area())
+	return things
+
+
+func _list_things(chapter: Chapter) -> void:
+	_things.clear()
+	_chests.clear()
+	var spots: Array[Vector2] = []
+	if chapter:
+		for cell: Vector2i in ChapterMap.cells_in(_things_room):
+			var character := chapter.map.tile(cell)
+			var kind: Array = MapLegend.MECHANISMS.get(character, [&""])
+			if character in [MapLegend.MESSAGE, MapLegend.FLOOR_SWITCH] or kind[0] in TOUCHED:
+				spots.append(ChapterMap.center_of(cell))
+		for chest: Chest in chapter.chests():
+			if chapter.rooms.of_point(chest.position) == _things_room:
+				_chests.append(chest)
+	elif Progress.active:
+		for entry: Array in OverworldData.MESSAGES:
+			spots.append(entry[0] * ChapterMap.TILE)
+	for spot: Vector2 in spots:
+		_things.append(Rect2(spot + TOUCHED_CORE.position, TOUCHED_CORE.size))
 
 
 func _find_button_center(action: StringName) -> void:
@@ -228,9 +274,10 @@ func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
 	var text := "x%d" % small[0]
 	var text_width := Fonts.width_of(font, text)
 	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
-	panel.area = Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
-	Frames.draw(panel, &"tab", panel.area)
-	var middle := panel.area.get_center().y
+	var area := Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
+	panel.covers = [area]
+	Frames.draw(panel, &"tab", area)
+	var middle := area.get_center().y
 	_draw_key(panel, Item.Id.KEY, Vector2(18.0, middle), small, tint)
 	panel.draw_string(
 		font,
@@ -335,10 +382,14 @@ func _hint_state(player: Player) -> Array:
 ## Acima do losango, o lembrete de que o Select abre o menu de itens, com o
 ## ícone do item novo.
 func _draw_select_hint(panel: HudPanel, id: int, glow: int) -> void:
-	_buttons.area = BUTTONS_AREA
+	_buttons.covers.clear()
+	for offset: Vector2 in FACE_BUTTON_OFFSETS:
+		_buttons.covers.append(
+			Rect2(BUTTONS_CENTER + offset + BUTTON_AREA.position, BUTTON_AREA.size)
+		)
 	if id == Item.Id.NONE:
 		return
-	_buttons.area = BUTTONS_AREA.merge(HINT_AREA)
+	_buttons.covers.append(HINT_AREA)
 	var corner := HINT_AREA.position
 	SELECT_TAB.draw(panel, glow, corner)
 	ToolIcons.draw(panel, id, corner + HINT_ICON)
@@ -398,5 +449,6 @@ func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, doors: int, lit:
 	if _mapped != [chapter, visited, doors]:
 		_mapped = [chapter, visited, doors]
 		_minimap = Minimap.new(chapter)
-	panel.area = Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
-	_minimap.draw(panel, panel.area.position, lit)
+	var area := Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
+	panel.covers = [area]
+	_minimap.draw(panel, area.position, lit)
