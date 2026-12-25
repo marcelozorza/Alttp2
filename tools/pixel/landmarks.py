@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import palette, track
+from . import track
 from .emblems import (
     Canvas,
     _weave,
@@ -26,7 +26,7 @@ from .emblems import (
     swords,
     wind_rose,
 )
-from .ground import T, bevel, per_label, quantize, relief
+from .ground import T, per_label, quantize, relief
 from .patches import _box, _raised
 from .track import shift, tone
 
@@ -127,10 +127,11 @@ def prowler(spec):
     body |= _limb(c, (-60, -8), (-30, -2), 9, 13)
     for a, b in (((-36, 6), (-56, 38)), ((-26, 6), (-20, 38)), ((38, 2), (26, 38)), ((48, 0), (62, 38))):
         body |= _limb(c, a, b, 8, 5)
-    tail = _limb(c, (52, -8), (82, -4), 6, 5) | _limb(c, (82, -4), (100, -22), 5, 5) | _limb(c, (100, -22), (94, -38), 5, 4)
+    body |= _limb(c, (52, -8), (82, -4), 6, 5) | _limb(c, (82, -4), (100, -22), 5)
+    body |= _limb(c, (100, -22), (94, -38), 5, 4)
     ears = _limb(c, (-74, -18), (-78, -34), 7, 2) | _limb(c, (-54, -20), (-50, -35), 7, 2)
     mostly = lambda mask: middle(mask.astype(float)) > 0.5
-    whole = body | tail | ears
+    whole = body | ears
     c.fill(kept & mostly(whole), tone_of(3), "gold")
     stripes = (np.abs((c.x + c.y * 0.3) % 20 - 10) < 3) & (c.y < 4) & (c.x > -40)
     c.fill(kept & mostly(whole & stripes), tone_of(3), "brown")
@@ -149,15 +150,9 @@ def patchwork(spec):
     u, v = (x + 130) % 52 - 26, (y + 62) % 62 - 31
     kinds = (column + line * 2).astype(int) % 5
     checks = ((u + 60) % 13 < 6).astype(int) + ((v + 60) % 13 < 6)
-    for kind, (ramp, index) in enumerate(
-        (
-            ("teal", 1 + (checks == 2)),
-            ("tan", 2 - (np.abs((u - v) % 14 - 7) < 1.5)),
-            ("red", 1),
-            ("brown", 3 - (np.abs(v % 12 - 6) < 1.5)),
-            ("teal", 1),
-        )
-    ):
+    slanted, level = np.abs((u - v) % 14 - 7) < 1.5, np.abs(v % 12 - 6) < 1.5
+    cuts = (("teal", 1 + (checks == 2)), ("tan", 2 - slanted), ("red", 1), ("brown", 3 - level), ("teal", 1))
+    for kind, (ramp, index) in enumerate(cuts):
         c.fill(cloth & (kinds == kind), index, ramp)
     c.fill(cloth & (kinds == 2) & paw(u, v - 1, 15), 3, "tan")
     c.fill(cloth & (kinds == 4) & bone(u * 0.92 + v * 0.39, v * 0.92 - u * 0.39, 17), 2, "bone")
@@ -283,8 +278,10 @@ def yard(spec):
     c, seed = Canvas((3 * T, 4 * T)), spec["seed"] + 390
     lump, grain = c.noise(34, seed, 3), c.noise(7, seed + 1)
     far = np.hypot(c.x, c.y * 1.42)
-    away = 88 - far + (lump - 0.5) * 26
-    c.fill(away > 0, np.where(away > 9, 3, 2) + (grain > 0.62) - (grain < 0.36), "mine_earth")
+    away = 90 - far + (lump - 0.5) * 22
+    # O meio é a parte mais clara. Mais escuro que a beira, ele parecia um buraco.
+    index = 2 + (away > 7) + (away + (lump - 0.5) * 24 > 20)
+    c.fill(away > 0, index + (grain > 0.66) - (grain < 0.36), "mine_earth")
     draw = np.random.default_rng(seed)
     for i in range(22):
         turn = (i + draw.uniform(-0.2, 0.2)) / 22 * math.tau
@@ -293,7 +290,7 @@ def yard(spec):
         along, across = y * math.cos(turn) - x * math.sin(turn), x * math.cos(turn) + y * math.sin(turn)
         boot = np.hypot(along / 5.2, across / 2.6) < 1
         c.fill(shift(boot, 1, 1) & (away > 0), 5, "mine_earth")
-        c.fill(boot & (away > 0), 1, "mine_earth")
+        c.fill(boot & (away > 0), 2, "mine_earth")
     for _ in range(9):
         turn, reach, lean = draw.uniform(0, math.tau), draw.uniform(30, 78), draw.uniform(-0.8, 0.8)
         x, y = c.x - math.cos(turn) * reach, c.y - math.sin(turn) * reach / 1.42
