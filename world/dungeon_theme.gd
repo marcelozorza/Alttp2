@@ -245,6 +245,8 @@ var has_fish := false
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.75, 0.76, 0.92)
 var torch_light := FIRE_LIGHT
+## Cor da barra do alto da tela (ui/hud.gd), que escurece onde a sala é mais escura que ela.
+var bar_tint := Color.WHITE
 ## Cor da luz que sai da sala do chefe quando o portão dela se abre (GateBurst), da paleta. Onde o
 ## piso é claro ela é mais escura, porque se soma a ele e estouraria no branco.
 var gate_light := Color(0.97, 0.69, 0.35)

@@ -38,4 +38,5 @@ func _furnish() -> void:
 	pit_glow = Color(0.22, 0.05, 0.03)
 	lit_abyss = true
 	ambient = Color(0.85, 0.77, 0.87)
+	bar_tint = ambient
 	gate_light = Color(0.67, 0.51, 0.89)
