@@ -43,6 +43,38 @@ PUFFS = ((16.5, 6), (12.5, -3), (17.5, 9), (13.5, 1), (15.5, -5), (17.5, 4))
 GAS, STIPPLE = 3, 11
 BAYER = (np.array(((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))) + 0.5) / 16
 VEIL_STEPS = 5
+# As naves do templo alagado: o alto de cada uma na folha e onde ela começa, em pixels, e o que
+# restou das colunas, da esquerda para a direita, na fileira de trás e na da frente. O número é
+# quanto a coluna sai da água, 0 é o toco à flor dela, x, a que tombou, e -, a que sumiu. gato é
+# a estátua, entre as duas fileiras. BAY e AISLE são os vãos entre as colunas e entre as fileiras.
+NAVES = (
+    (30, 62, "17 13 x 16 5 -", "15 0 9 17 - 12", 2),
+    (38, 514, "12 17 6 - 16 14 x 3", "16 - 14 0 17 8 15 -", None),
+    (226, 262, "- 15 17 4 x 11 16", "13 17 - 12 0 15 6", None),
+    (236, 748, "16 7 - 14 17", "0 15 12 x 16", 3),
+    (420, 26, "15 - 11 17 6", "17 4 15 - 13", None),
+    (428, 436, "5 16 13 x 17 9", "14 17 - 6 15 0", 4),
+    (414, 856, "17 12 -", "9 16 14", None),
+)
+BAY, AISLE = 50, 72
+CAT = (
+    ".2.....2...",
+    ".32...32...",
+    ".3222222...",
+    ".3222211...",
+    ".2222211...",
+    "..22111....",
+    "..322211...",
+    ".32222111..",
+    ".32222111..",
+    ".32222111.1",
+    ".22222111.1",
+    ".222211111.",
+    "11111111110",
+    "32222222211",
+    "11111111100",
+    "11111111100",
+)
 
 
 def _tint(index, colors):
@@ -101,6 +133,152 @@ def lake():
     light = (deep - deep.min()) / (deep.max() - deep.min()) * 0.62 + waves * 0.55 + swell * 0.25
     index = despeckle(np.digitize(light, np.quantile(light, (0.34, 0.66, 0.90, 0.985))))
     return _tint(index, (palette.BLACK, palette.INK, palette.RAMPS["slate"][0], *palette.RAMPS["water"][:2]))
+
+
+def tarn():
+    """Embaixo da pedra: um lago de ardósia, mais parado que o da mina, com os anéis das gotas que
+    caem do teto."""
+    deep = fbm(AREA.shape, AREA.cells(1.6, 0.8), 281, 3)
+    waves = fbm(AREA.shape, AREA.cells(20, 2.2), 283, 2)
+    swell = fbm(AREA.shape, AREA.cells(8, 1.4), 285, 2)
+    light = (deep - deep.min()) / (deep.max() - deep.min()) * 0.7 + waves * 0.5 + swell * 0.3
+    index = despeckle(np.digitize(light, np.quantile(light, (0.14, 0.38, 0.66, 0.92))))
+    rng = Rng(287)
+    _glints(index, 26, 5, rng)
+    for _ in range(AREA.amount(2)):
+        y, x, wide = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1]), rng.uniform(9, 17)
+        for scale, tone in ((1.0, 5), (0.45, 4)):
+            _ring(index, y, x, wide * scale, rng, tone)
+    slate, brick, wall = (palette.RAMPS[name] for name in ("slate", "stone_brick", "stone_wall"))
+    return _tint(index, (palette.BLACK, slate[0], brick[1], slate[1], wall[2], slate[2]))
+
+
+def _stamp(out, spots, y, x, value):
+    """Pinta os pontos de spots, com o meio dele em (y, x) e a emenda da folha."""
+    down, across = np.nonzero(spots)
+    h, w = spots.shape
+    out[(down + int(y) - h // 2) % out.shape[0], (across + int(x) - w // 2) % out.shape[1]] = value
+
+
+def _glints(index, many, top, rng):
+    """Os fios de luz deitados na água, um tom acima do que há embaixo deles, até o tom top."""
+    for _ in range(AREA.amount(many)):
+        row, start, long = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1]), rng.randint(6, 23)
+        along = (start + np.arange(long)) % AREA.shape[1]
+        index[row, along] = np.minimum(index[row, along] + 1, top)
+
+
+def _ring(out, y, x, wide, rng, value):
+    """Um anel na água, deitado e quebrado em pedaços, com wide pixels do meio à beira."""
+    reach = math.ceil(wide) + 1
+    dy, dx = np.mgrid[-reach : reach + 1, -reach : reach + 1].astype(float)
+    away, turn = np.hypot(dx, dy * 2) - wide, np.arctan2(dy * 2, dx)
+    _stamp(out, (np.abs(away) < 0.8) & (np.sin(turn * 3 + rng.uniform(0, 6)) > -0.5), y, x, value)
+
+
+def temple():
+    """Embaixo das ruínas: um templo alagado, muito abaixo, com as colunas da sala do tamanho de
+    um dedo. As naves é que dizem que aquilo foi construído: colunas soltas pareciam estacas."""
+    sea, stone = palette.RAMPS["sump"], palette.RAMPS["moss_slab"]
+    y, x = AREA.grid()
+    deep = fbm(AREA.shape, AREA.cells(1.7, 1.1), 263, 3)
+    tone = _steps(ndimage.gaussian_filter(deep, 1.0, mode="wrap"), np.quantile(deep, (0.18, 0.46, 0.82)))
+    index = np.clip((tone + BAYER[y % 4, x % 4]).astype(int), 0, 3)
+    rng = Rng(265)
+    for top, left, back, front, _cat in NAVES:
+        _paving(index, top - 16, left - 24, (len(back.split()) - 1) * BAY + 48)
+    _glints(index, 36, 4, rng)
+    out = _tint(index, sea)[..., :3]
+    for _ in range(AREA.amount(3.4)):
+        row, column = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1])
+        for _leaf in range(rng.randint(2, 5)):
+            _lily(out, row + rng.randint(-7, 8), column + rng.randint(-14, 15), rng.randint(3, 6))
+    for top, left, *rows, cat in NAVES:
+        for line, row in enumerate(rows):
+            for i, rest in enumerate(row.split()):
+                at = top + line * AISLE + rng.randint(-2, 3), left + i * BAY + rng.randint(-2, 3)
+                if rest == "x":
+                    _drums(out, *at, rng)
+                elif rest != "-":
+                    _column(out, *at, int(rest), rng)
+            if cat and not line:
+                pose = np.array([list(cells) for cells in CAT])
+                at = top + AISLE // 2 + 6, left + cat * BAY - BAY // 2
+                _ring(out, at[0] + 8, at[1], 15, rng, palette.rgb(sea[4]))
+                for tone in range(4):
+                    _stamp(out, pose == str(tone), *at, palette.rgb(stone[tone]))
+    return np.dstack([out, np.full(AREA.shape, 255, np.uint8)])
+
+
+def _paving(index, top, left, long):
+    """O piso de uma nave, embaixo da água: as juntas das lajes e os dois degraus da frente, que
+    aparecem aqui e somem ali."""
+    tall = AISLE + 40
+    y, x = np.mgrid[0:tall, 0:long]
+    spot = (y + top) % index.shape[0], (x + left) % index.shape[1]
+    seen = fbm(AREA.shape, AREA.cells(8), 267, 3)[spot]
+    joint = (y % 24 == 0) | ((x + y // 24 % 2 * 12) % 24 == 0)
+    index[spot] = np.where((seen > 0.52) & joint & (y < tall - 14), np.maximum(index[spot] - 1, 0), index[spot])
+    edge = (y == 0) | (x == 0) | (x == long - 1) | (y == tall - 14) | (y == tall - 7) | (y == tall - 1)
+    index[spot] = np.where((seen > 0.44) & edge, np.minimum(index[spot] + 1, 4), index[spot])
+
+
+def _column(out, y, x, tall, rng):
+    """Uma coluna que sai da água, a mesma da sala: o capitel quadrado, se ela está inteira, ou a
+    ponta quebrada. (y, x) é o meio do alto dela."""
+    sea = [palette.rgb(color) for color in palette.RAMPS["sump"]]
+    stone = [palette.rgb(color) for color in palette.RAMPS["moss_slab"]]
+    foot = y + tall + 2
+    _ring(out, foot, x, 19, rng, sea[3])
+    _ring(out, foot, x, 12.5, rng, sea[4])
+    dy, dx = np.mgrid[-28:29, -12:13].astype(float)
+    is_whole = tall > 13
+    slope = 0 if is_whole else rng.uniform(-0.3, 0.3)
+    teeth = 0 if is_whole else np.round(np.repeat(rng.uniform(-1.6, 1.6, 9), 3)[:25])
+    down = dy - slope * dx - teeth
+    shaft = (np.abs(dx) < 6) & (down > -1) & (dy < tall + 3.2 * np.sqrt(np.clip(1 - (dx / 6.4) ** 2, 0, 1)))
+    layers = [(shaft, sea[1]), (shaft & (dx < 3), stone[0]), (shaft & (dx < -1), stone[1])]
+    layers += [(shaft & (dx == -4), stone[2]), (shaft & ((dy - tall) % 7 == 0) & (np.abs(dx) < 5), sea[1])]
+    layers += [(shaft & ~shift(shaft, -1, 0) & (dy > tall - 2), sea[4])]
+    if is_whole:
+        flat = lambda wide, first, last: (np.abs(dx) <= wide) & (dy >= first) & (dy <= last)
+        layers += [(flat(6, 4, 5), sea[1]), (flat(8, -4, 3), stone[0]), (flat(8, -4, 1), stone[2]), (flat(6, -3, 0), stone[1])]
+        layers += [(flat(8, 1, 1) & (dx < 3), stone[3]), (flat(8, -4, -4) & (dx < 0), stone[3])]
+    else:
+        core = (np.abs(dx) < 6) & (np.hypot(dx / 6, down / 3) <= 1)
+        layers += [(core, stone[2]), (core & shift(core, 1, 0) & shift(core, 0, 1), stone[0])]
+    for spots, color in layers:
+        _stamp(out, spots, y, x, color)
+
+
+def _drums(out, y, x, rng):
+    """Uma coluna tombada: três tambores em fila, meio dentro da água."""
+    sea = [palette.rgb(color) for color in palette.RAMPS["sump"]]
+    stone = [palette.rgb(color) for color in palette.RAMPS["moss_slab"]]
+    turn = rng.uniform(-0.35, 0.35)
+    dy, dx = np.mgrid[-24:25, -36:37].astype(float)
+    along, aside = dx * math.cos(turn) + dy * math.sin(turn) * 1.6, dy * 1.25 - dx * math.sin(turn)
+    for start, long in ((-31, 17), (-11, 15), (7, 19)):
+        run = along - start
+        drum = (run >= 0) & (run < long) & (np.abs(aside) < 5.6)
+        for spots, color in (
+            (shift(drum, 2, 0), sea[4]),
+            (drum, sea[1]),
+            (drum & (aside < 3), stone[0]),
+            (drum & (aside < 0), stone[1]),
+            (drum & (aside < -3.2), stone[2]),
+            (drum & (run < 2), stone[1]),
+        ):
+            _stamp(out, spots, y + 8, x, color)
+
+
+def _lily(out, y, x, wide):
+    """Uma folha que boia, com o corte dela."""
+    moss = palette.RAMPS["moss_wall"]
+    dy, dx = np.mgrid[-4:5, -8:9].astype(float)
+    leaf = (np.hypot(dx / (wide + 0.4), dy / (wide * 0.52 + 0.3)) <= 1) & ~((dx > 0) & (np.abs(dy - dx * 0.2) < 0.7))
+    for spots, color in ((shift(leaf, 1, 0), palette.BLACK), (leaf, moss[1]), (leaf & ~shift(leaf, 1, 0) & (dx < 1), moss[2])):
+        _stamp(out, spots, y, x, palette.rgb(color))
 
 
 def bones():

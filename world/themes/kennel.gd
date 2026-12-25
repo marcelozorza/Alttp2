@@ -31,4 +31,5 @@ func _furnish() -> void:
 	_house("mouse_gray")
 	_dig("res://art/pit_bones.res", Vector2.ZERO)
 	_host_boss(load("res://art/lair_kennel.res"), load("res://art/arena_kennel.res"))
+	has_cover = true
 	ambient = Color(0.79, 0.72, 0.78)

@@ -44,6 +44,7 @@ func _furnish() -> void:
 	slants_shade = true
 	wall_detail_chance = 34
 	soil = &"frost"
+	has_cover = true
 	ambient = Color(0.65, 0.72, 0.88)
 	gate_light = Color(0.35, 0.58, 0.78)
 	torch_light = ICE_LIGHT
