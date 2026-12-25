@@ -1,27 +1,30 @@
-"""A cobertura do bloco solto, nos temas em que o topo dele não é laje: o telhado de casinha do canil,
-o canteiro das ruínas e o monte de neve da geleira. Com laje, o topo parecia uma saleta sem porta ou um
-piso em cima da parede, e no canil há chão alto de verdade, com baú. O que cobre passa da quina e cai
-por cima da face do sul, e nada em que se pisa transborda.
+"""O que cobre o bloco solto nos temas em que o topo dele não é de laje: o telhado de casinha do canil,
+a hera das ruínas e o monte de neve da geleira. Com laje, o topo parecia uma saleta sem porta, e no
+canil há chão alto de verdade, com baú em cima. A cobertura passa da quina e cai por cima da face do
+sul, e nada em que se pisa transborda.
 
-Cada cobertura são nove peças: o miolo, que se repete a cada quatro casas, uma faixa para cada lado e
-um remate para cada quina. Assim ela serve a um bloco de qualquer tamanho e recorte (RoomPainter).
+Cada uma são nove peças: o miolo, que se repete a cada quatro casas, uma faixa para cada lado e um
+remate para cada quina. Assim ela serve a um bloco de qualquer tamanho e recorte
+(world/block_cover.gd).
 """
 
 import numpy as np
 
 from . import palette
 from .foliage import LEAVES
-from .ground import T, Rng, fbm, noise
+from .ground import T, Rng
 from .masonry import S4, shift
 
 LONG = 4 * T
-# As faixas do norte e do sul e os remates têm BAND de altura. As dos lados e os remates, SIDE de
-# largura. A quina do bloco fica a tantos pixels do alto da faixa do sul e da do norte, e no meio das
-# outras.
+# As faixas do norte e do sul têm BAND de altura, as dos lados, SIDE de largura, e os remates, os
+# dois. A quina do bloco fica no meio de SIDE e a tantos pixels do alto das peças do sul e das do norte.
 BAND, SIDE = 36, 24
 SOUTH_AT, NORTH_AT = 18, 8
-# O quanto a sombra da beira escurece a face.
-SHADE = 118
+# Os lados e as quinas: o nome da peça, para que lado ela vira e, nas quinas, se é a do sul.
+SIDES = (("west", -1), ("east", 1))
+CORNERS = (("southwest", -1, 1), ("southeast", 1, 1), ("northwest", -1, -1), ("northeast", 1, -1))
+# O quanto a sombra da beira escurece a face, e a do beiral, que passa mais dela.
+SHADE, DEEP_SHADE = 118, 150
 
 
 def _sheet(height, width):
@@ -29,7 +32,7 @@ def _sheet(height, width):
 
 
 def _put(image, mask, color, alpha=255):
-    image[mask] = (*(palette.rgb(color) if isinstance(color, str) else color), alpha)
+    image[mask] = (*color, alpha)
 
 
 def _tinted(index, ramp):
@@ -41,232 +44,203 @@ def _tinted(index, ramp):
     return image
 
 
-def _shaded(image, color, drop, side=0, force=SHADE):
-    """A sombra que a beira deixa na face, por baixo do que já está na faixa."""
+def _shaded(image, ramp, drop, side=0, force=SHADE):
+    """A sombra que a beira deixa na parede, no tom mais escuro dela, embaixo do que já está na peça."""
     solid = image[..., 3] > 0
     cast = np.zeros(solid.shape, bool)
     for step in range(1, drop + 1):
         cast |= shift(solid, step, round(side * step / drop))
-    _put(image, cast & ~solid, color, force)
+    _put(image, cast & ~solid, palette.ramp(ramp)[0], force)
     return image
 
 
-# ---------------------------------------------------------------- telhado
+# ---------------------------------------------------------------- o telhado
 
+ROOF, WOOD, BONE = "wine", "kennel_wall", "bone"
 TILE, ROW = 16, 12
 # Quanto falta da ponta redonda da telha em cada coluna.
 TIP = np.array([5, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 5])
-ROOF = "wine"
-# O beiral passa da face do sul, e a tabeira, dos lados. A água do norte aparece curta, e depois dela
-# vem a cumeeira.
-EAVE, SLOPE, RIDGE = 6, 12, 7
+# O beiral passa EAVE da face do sul. A água do norte aparece curta, e a cumeeira fica a SLOPE da beira.
+EAVE, SLOPE = 6, 12
+# Os tons da cumeeira, do alto ao pé, e o comprimento de cada peça dela.
+CREST, SPAN = (0, 3, 4, 3, 2, 2, 1, 0), 24
+# Os tons da tabeira, a tábua ao longo da beira de cada lado, de oeste para leste, e as juntas dela.
+VERGES = {-1: (0, 5, 4, 4, 3, 1), 1: (1, 4, 3, 3, 2, 0)}
+SEAMS = (31, 127)
 
 
-def _shingle(y, x, seed, row, columns=LONG // TILE):
+def _shingle(y, x, seed, row):
     """O tom de um ponto do telhado. row é a fileira, contada do alto, e y, a altura nela."""
-    along = (x + (row % 2) * (TILE // 2)) % LONG
-    tile, i = along // TILE, along % TILE
+    tile, i = divmod((x + row % 2 * (TILE // 2)) % LONG, TILE)
     left = ROW - TIP[i] - 1 - y
     draw = Rng(seed + row * 37 + tile).rand()
     base = 3 if draw < 0.74 else 2 if draw < 0.93 else 4
     if left < 0:
         return 0
-    if left == 0:
-        return 1
-    if i == 0:
+    if left == 0 or i == 0:
         return 1
     if y < 3 - (4 < i < 12):
         return base - 1
-    if left <= 2 and 2 < i < 9 and base < 4:
-        return base + 1 if left == 1 or i < 6 else base
-    return base
+    # A luz pega a ponta de cada telha, mais à esquerda.
+    return base + (base < 4 and (left == 1 and 2 < i < 9 or left == 2 and 2 < i < 6))
 
 
 def _roof_field(seed):
-    index = np.zeros(S4, int)
-    for y in range(LONG):
-        row = (y - 2) % LONG // ROW
-        for x in range(LONG):
-            index[y, x] = _shingle((y - 2) % ROW, x, seed, row)
-    return _tinted(index, ROOF)
+    """As fileiras acabam na altura do beiral, que cai sempre no mesmo ponto da casa."""
+    rows = [(y - EAVE + ROW // 3) % LONG for y in range(LONG)]
+    index = [[_shingle(y % ROW, x, seed, y // ROW) for x in range(LONG)] for y in rows]
+    return _tinted(np.array(index), ROOF)
 
 
-def _roof_south(seed):
-    """A última fileira, com a ponta de cada telha solta por cima da face."""
-    image = _sheet(BAND, LONG)
+def _eave(seed):
+    """A última fileira, com a ponta de cada telha solta por cima da face, no contorno mais escuro."""
     index = np.full((BAND, LONG), -1)
     top = SOUTH_AT + EAVE - ROW
     for y in range(ROW):
         for x in range(LONG):
             tone = _shingle(y, x, seed + 900, 0)
             index[top + y, x] = tone if tone or y < ROW - 4 else -1
-    # O contorno da ponta das telhas, mais escuro que o das outras fileiras.
     solid = index >= 0
     index[solid & ~shift(solid, -1, 0)] = 0
-    image = _tinted(index, ROOF)
-    return _shaded(image, palette.ramp("kennel_wall")[0], 5, force=150)
+    return _shaded(_tinted(index, ROOF), WOOD, 5, force=DEEP_SHADE)
 
 
-def _roof_north(seed):
-    """A água do norte, de telhas curtas e no escuro, com a ponta para o norte, e a cumeeira."""
+def _north_slope(seed):
+    """A água do norte, em duas fileiras curtas e no escuro com a ponta para o norte, e a cumeeira, em
+    peças cor de osso, com a sombra dela na água do sul."""
     index = np.full((BAND, LONG), -1)
-    rng = Rng(seed + 5)
-    draws = rng.rand(3, LONG // TILE)
-    short = np.maximum(TIP - 1, 0)
-    top = NORTH_AT - 3
-    for row, high in enumerate((8, 7)):
-        start = top + (0 if row == 0 else 8)
+    draws = Rng(seed + 5).rand(2, LONG // TILE)
+    for row, (start, high) in enumerate(((NORTH_AT - 3, 8), (NORTH_AT + 5, 7))):
         for x in range(LONG):
-            along = (x + row * (TILE // 2)) % LONG
-            tile, i = along // TILE, along % TILE
+            tile, i = divmod((x + row * (TILE // 2)) % LONG, TILE)
             for y in range(high):
-                deep = y - short[i]
-                tone = 2 if draws[row, tile] < 0.75 else 3
+                deep = y - max(TIP[i] - 1, 0)
                 if deep < 0:
                     tone = 0 if row else -1
                 elif deep == 0 or i == 0:
                     tone = 1
-                elif y > high - 3:
-                    tone -= 1
+                else:
+                    tone = (2 if draws[row, tile] < 0.75 else 3) - (y > high - 3)
                 index[start + y, x] = tone
-    image = _tinted(index, ROOF)
-    _ridge(image, NORTH_AT + SLOPE, 0, LONG)
+    image, bone = _tinted(index, ROOF), palette.ramp(BONE)
+    top = NORTH_AT + SLOPE
+    for y, tone in enumerate(CREST):
+        image[top + y] = (*bone[tone], 255)
+    image[top + 1 : top + 7, ::SPAN, :3] = bone[1]
+    image[top + 1 : top + 4, 1::SPAN, :3] = bone[4]
+    image[top + 4 : top + 7, 1::SPAN, :3] = bone[3]
+    for y in range(3):
+        image[top + len(CREST) + y] = (*palette.ramp(ROOF)[0], DEEP_SHADE - y * 30)
     return image
 
 
-BONE_TONES = (0, 3, 4, 3, 2, 2, 1, 0)
-
-
-def _ridge(image, top, left, right, seams=True):
-    """A cumeeira, em peças cor de osso que se encaixam, com a sombra dela na água do sul."""
-    bone = palette.ramp("bone")
-    for x in range(left, right):
-        k = x % 24
-        for y, tone in enumerate(BONE_TONES):
-            image[top + y, x] = (*bone[tone], 255)
-        if seams and k in (0, 1):
-            image[top + 1 : top + 7, x, :3] = bone[1] if k == 0 else bone[4]
-            if k == 1:
-                image[top + 4 : top + 7, x, :3] = bone[3]
-        for y in range(3):
-            image[top + 8 + y, x] = (*palette.ramp(ROOF)[0], 150 - y * 30)
-
-
-def _verge(seed, side):
-    """A tabeira do lado, uma tábua ao longo da beira do telhado."""
-    image = _sheet(LONG, SIDE)
-    wood = palette.ramp("kennel_wall")
-    middle = SIDE // 2
-    tones = (0, 5, 4, 4, 3, 1) if side < 0 else (1, 4, 3, 3, 2, 0)
-    left = middle - 4 if side < 0 else middle - 2
-    for i, tone in enumerate(tones):
+def _verge(side):
+    image, wood = _sheet(LONG, SIDE), palette.ramp(WOOD)
+    left = SIDE // 2 - (4 if side < 0 else 2)
+    for i, tone in enumerate(VERGES[side]):
         image[:, left + i] = (*wood[tone], 255)
-    # A junta das tábuas, uma a cada duas casas.
-    for y in (31, 127):
-        image[y, left + 1 : left + 5] = (*wood[1], 255)
-        image[y + 1, left + 1 : left + 5] = (*wood[min(tones[1] + 0, 5)], 255)
+    for y in SEAMS:
+        image[y, left + 1 : left + 5, :3] = wood[1]
+        image[y + 1, left + 1 : left + 5, :3] = wood[VERGES[side][1]]
     if side > 0:
         for i in range(3):
             image[:, left + 6 + i] = (*wood[0], SHADE - i * 20)
     return image
 
 
-def _roof_corner(seed, side, north):
-    image = _sheet(BAND, SIDE)
-    verge = _verge(seed, side)
-    if not north:
-        end = SOUTH_AT + EAVE + 1
-        image[:end] = verge[60 : 60 + end]
-        solid = image[..., 3] == 255
-        rows = np.arange(BAND)[:, None]
-        _put(image, solid & (rows == end - 1), palette.ramp("kennel_wall")[0])
-        return _shaded(image, palette.ramp("kennel_wall")[0], 4, force=150)
-    top = NORTH_AT - 4
-    image[top:] = verge[60 : 60 + BAND - top]
-    rows = np.arange(BAND)[:, None]
-    _put(image, (image[..., 3] == 255) & (rows == top), palette.ramp("kennel_wall")[0])
-    image[BAND - 1 - 0 :] = verge[60:61]
-    _knob(image, NORTH_AT + SLOPE + 3, SIDE // 2 - 2 * -side, side)
-    return image
+def _roof_corner(side, down):
+    """A ponta da tabeira. A do norte leva também a da cumeeira."""
+    image, plain = _sheet(BAND, SIDE), _verge(side)[SEAMS[0] + 2 :][:BAND]
+    end = SOUTH_AT + EAVE if down > 0 else NORTH_AT - 4
+    rows = np.s_[: end + 1] if down > 0 else np.s_[end:]
+    image[rows] = plain[rows]
+    image[end, plain[end, :, 3] == 255, :3] = palette.ramp(WOOD)[0]
+    if down > 0:
+        return _shaded(image, WOOD, 4, force=DEEP_SHADE)
+    return _knob(image, NORTH_AT + SLOPE + 3, SIDE // 2 + 2 * side, side)
 
 
 def _knob(image, y, x, side):
     """A ponta da cumeeira, com os dois nós de um osso."""
-    bone = palette.ramp("bone")
-    ys, xs = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
-    whole = np.zeros(ys.shape, bool)
-    light = np.zeros(ys.shape)
-    for dy in (-3, 4):
-        d = np.hypot(ys - (y + dy) + 0.0, xs - (x + side * 2))
-        whole |= d < 4.4
-        light = np.where(d < 4.4, np.maximum(light, 1 - np.hypot(ys - (y + dy - 1.5), xs - (x + side * 2 - 1.2)) / 5.0), light)
-    inner = slice(x - 2, SIDE) if side < 0 else slice(0, x + 3)
-    neck = np.zeros(ys.shape, bool)
-    neck[y - 2 : y + 4, inner] = True
-    rim = np.zeros(ys.shape, bool)
-    body = whole | neck
-    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        rim |= shift(body, dy, dx)
-    _put(image, rim & ~body & ~_ahead(xs, x, side), bone[0])
-    tone = np.clip(np.round(light * 5.2), 1, 4).astype(int)
-    colors = np.array(bone, np.uint8)
-    image[whole, :3], image[whole, 3] = colors[tone[whole]], 255
-    only = neck & ~whole
-    for i, tone in enumerate((4, 3, 3, 2, 2, 1)):
-        row = np.zeros(ys.shape, bool)
-        row[y - 2 + i] = True
-        _put(image, only & row, bone[tone])
-
-
-def _ahead(xs, x, side):
-    """O lado de dentro, em que o contorno da cumeeira continua na faixa."""
-    return (xs - x) * -side > 8
+    bone = np.array(palette.ramp(BONE), np.uint8)
+    ys, xs = np.mgrid[0:BAND, 0:SIDE]
+    ends, light = np.zeros(ys.shape, bool), np.zeros(ys.shape)
+    for top in (y - 3, y + 4):
+        ends |= np.hypot(ys - top, xs - x - side * 2) < 4.4
+        light = np.maximum(light, 1 - np.hypot(ys - top + 1.5, xs - x - side * 2 + 1.2) / 5.0)
+    neck = (ys >= y - 2) & (ys < y + 4) & ((x - xs) * side >= -2) & ~ends
+    body = ends | neck
+    rim = shift(body, 1, 0) | shift(body, -1, 0) | shift(body, 0, 1) | shift(body, 0, -1)
+    # Para dentro, o contorno é o da faixa.
+    _put(image, rim & ~body & ((x - xs) * side <= 8), bone[0])
+    tones = np.where(ends, np.clip(np.round(light * 5.2), 1, 4).astype(int), 0)
+    for row, tone in enumerate((4, 3, 3, 2, 2, 1)):
+        tones[neck & (ys == y - 2 + row)] = tone
+    image[body, :3], image[body, 3] = bone[tones[body]], 255
+    return image
 
 
 def roof(seed):
-    return dict(
-        field=_roof_field(seed),
-        south=_roof_south(seed),
-        north=_roof_north(seed),
-        west=_verge(seed, -1),
-        east=_verge(seed, 1),
-        southwest=_roof_corner(seed, -1, False),
-        southeast=_roof_corner(seed, 1, False),
-        northwest=_roof_corner(seed, -1, True),
-        northeast=_roof_corner(seed, 1, True),
-    )
+    pieces = dict(field=_roof_field(seed), south=_eave(seed), north=_north_slope(seed))
+    pieces.update({name: _verge(side) for name, side in SIDES})
+    pieces.update({name: _roof_corner(side, down) for name, side, down in CORNERS})
+    return pieces
 
 
-# ---------------------------------------------------------------- neve e folhagem
+# ---------------------------------------------------------------- a beira mole
 
 
-def _lobes(seed, notches, low, high, dip=0.0):
+def _lobes(seed, notches, low, high, dip):
     """Quanto a beira passa da quina em cada ponto, em gomos que acabam nos pontos dados."""
     rng = Rng(seed)
     out = np.zeros(LONG)
     for start, end in zip(notches, notches[1:]):
-        deep = rng.uniform(low, high)
-        lean = rng.uniform(0.75, 1.3)
-        t = (np.arange(end - start) + 0.5) / (end - start)
-        out[start:end] = dip + (deep - dip) * np.sin(np.pi * t**lean) ** 0.55
+        deep, lean = rng.uniform(low, high), rng.uniform(0.75, 1.3)
+        along = (np.arange(end - start) + 0.5) / (end - start)
+        out[start:end] = dip + (deep - dip) * np.sin(np.pi * along**lean) ** 0.55
     return np.round(out).astype(int)
 
 
+def _gaps(lobes, name):
+    """A quantos pixels da beira, para dentro, fica cada ponto de uma faixa. Fora dela é negativo."""
+    if name in ("south", "north"):
+        rows, lobes = np.arange(BAND)[:, None], lobes[None, :]
+        return SOUTH_AT + lobes - 1 - rows if name == "south" else rows - NORTH_AT + lobes
+    columns, lobes = np.arange(SIDE)[None, :], lobes[:, None]
+    return SIDE // 2 + lobes - 1 - columns if name == "east" else columns - SIDE // 2 + lobes
+
+
+def _bend(side, down, out, over, radius):
+    """O mesmo num remate, em que a beira de um lado encontra a do outro num arco: ela passa out do
+    lado e over do norte ou do sul. Devolve também se o ponto olha mais para o lado."""
+    ys, xs = np.mgrid[0:BAND, 0:SIDE] + 0.5
+    across = (xs - SIDE / 2) * side - (out - radius)
+    along = (ys - (SOUTH_AT if down > 0 else NORTH_AT)) * down - (over - radius)
+    round_off = (across > 0) & (along > 0)
+    gap = np.where(round_off, radius - np.hypot(across, along), radius - np.maximum(across, along))
+    return gap, across * (side > 0) > along * (down > 0)
+
+
+# ---------------------------------------------------------------- a neve
+
 SNOW = "ice_floor"
+# Onde acaba cada gomo da beira do sul, da do norte e das dos lados.
+HANGING = (0, 22, 50, 74, 96, 122, 144, 170, 192)
+RISING = (0, 30, 58, 96, 120, 156, 192)
+BESIDE = (0, 34, 60, 96, 132, 158, 192)
+# Os trechos da crista que acendem: o meio e a metade do comprimento.
+GLINTS = ((26, 21), (74, 14), (113, 17), (160, 24))
+WHITE = palette.ramp("frost")[-1]
 
 
-def _dither(value):
-    """O tom inteiro de um valor, com a passagem em xadrez."""
-    ys, xs = np.mgrid[0 : value.shape[0], 0 : value.shape[1]]
-    low = np.floor(value)
-    part = value - low
-    checker = (xs + ys) % 2 == 0
-    return (low + (part > 0.62) + ((part > 0.38) & (part <= 0.62) & checker)).astype(int)
+def _swell(middle, half, tall):
+    """Uma onda baixa ao longo de uma faixa, que afina nas pontas."""
+    return tall * (1 - ((np.arange(LONG) - middle) / half) ** 2)
 
 
 def _snow_field(seed):
-    """Neve lisa, com poucas ondas baixas que o vento deixou. Ela tem o tom da neve clara do piso e não
-    passa dele."""
+    """Neve lisa, com poucas ondas que o vento deixou. Ela tem o tom da neve clara do piso e não passa
+    dele."""
     index = np.full(S4, 5)
     rng = Rng(seed + 40)
     ys, xs = np.mgrid[0:LONG, 0:LONG]
@@ -274,88 +248,67 @@ def _snow_field(seed):
         for column in range(2):
             y = row * 32 + rng.uniform(6, 26)
             x = (column + row % 2 * 0.5) * 96 + rng.uniform(-20, 20)
-            wide, tall, bend = rng.uniform(16, 27), rng.uniform(3.0, 4.6), rng.uniform(-0.006, 0.010)
+            half, tall, bend = rng.uniform(16, 27), rng.uniform(3.0, 4.6), rng.uniform(-0.006, 0.010)
             along = (xs - x + LONG / 2) % LONG - LONG / 2
             down = (ys - y + LONG / 2) % LONG - LONG / 2 - bend * along**2
-            swell = tall * np.clip(1 - (along / wide) ** 2, 0, 1)
+            swell = tall * np.clip(1 - (along / half) ** 2, 0, 1)
             index[(swell > 0.5) & (down <= 0) & (down > -swell)] = 6
-            index[(swell > tall * 0.35) & (down > 0) & (down <= 1.2) & (along > -wide * 0.4)] = 4
+            index[(swell > tall * 0.35) & (down > 0) & (down <= 1.2) & (along > -half * 0.4)] = 4
     return _tinted(index, SNOW)
 
 
-def _snow_edge(gap, lit):
-    """O tom da neve a tantos pixels da beira. lit diz se é um lado que a luz pega."""
-    if lit:
-        return np.select([gap < 1, gap < 4], [4, 6], 5)
-    return np.select([gap < 1, gap < 3, gap < 7], [1, 3, 4], 5)
+def _snow_edge(gap, lit, reach):
+    """O tom da neve a tantos pixels da beira, até reach dela. lit marca o lado que a luz pega."""
+    bright = np.select([gap < 1, gap < 4], [4, 6], 5)
+    dark = np.select([gap < 1, gap < 3, gap < 7], [1, 3, 4], 5)
+    return np.where((gap < 0) | (gap > reach), -1, np.where(lit, bright, dark))
 
 
 def snow(seed):
-    ys, xs = np.mgrid[0:BAND, 0:LONG]
-    notches = [0, 22, 50, 74, 96, 122, 144, 170, 192]
-    hang = _lobes(seed, notches, 6.5, 10.5, 3.0)
-    gap = SOUTH_AT + hang[None, :] - ys - 1
-    index = np.where(gap < 0, -1, _snow_edge(gap, False))
+    pieces = dict(field=_snow_field(seed))
+    gap = _gaps(_lobes(seed, HANGING, 5.5, 11.5, 2.5), "south")
+    index = _snow_edge(gap, False, BAND)
     # O alto de um ou outro gomo pega a luz.
-    for start, end in ((22, 50), (96, 122), (144, 170)):
-        middle, wide = start + (end - start) * 0.42, (end - start) * 0.27
-        swell = 2.6 * (1 - ((np.arange(LONG) - middle) / wide) ** 2)
-        index[(gap >= 8) & (gap < 8 + swell[None, :])] = 6
-    index[ys < 5] = -1
-    south = _shaded(_tinted(index, SNOW), palette.ramp("ice_wall")[0], 4)
-    rise = _lobes(seed + 1, [0, 30, 58, 96, 120, 156, 192], 3.0, 5.0, 1.0)
-    gap = ys - (NORTH_AT - rise[None, :])
-    index = np.where(gap < 0, -1, _snow_edge(gap, True))
-    wave = np.round(1.8 * np.sin(np.arange(LONG) * 2 * np.pi / 96) + 1.2 * np.sin(np.arange(LONG) * 2 * np.pi / 64 + 1)).astype(int)
-    crest = ys - (NORTH_AT + 11 + wave[None, :])
+    for start, end in zip(HANGING[1::3], HANGING[2::3]):
+        swell = _swell(start + (end - start) * 0.42, (end - start) * 0.27, 2.6)
+        index[(gap >= 8) & (gap < 8 + swell)] = 6
+    index[:5] = -1
+    pieces["south"] = _shaded(_tinted(index, SNOW), "ice_wall", 4)
+    gap = _gaps(_lobes(seed + 1, RISING, 3.0, 5.0, 1.0), "north")
+    index = _snow_edge(gap, True, BAND)
+    turn = np.arange(LONG) * 2 * np.pi / LONG
+    wave = np.round(1.8 * np.sin(turn * 2) + 1.2 * np.sin(turn * 3 + 1))
+    crest = np.arange(BAND)[:, None] - (NORTH_AT + 11 + wave)
     index[(gap >= 4) & (crest < 0)] = 6
-    index[(crest >= 6) | (ys > BAND - 3)] = -1
-    north = _tinted(index, SNOW)
-    # O branco puro fica só na crista, em trechos que afinam nas pontas.
-    for middle, wide in ((26, 21), (74, 14), (113, 17), (160, 24)):
-        swell = 4.0 * (1 - ((np.arange(LONG) - middle) / wide) ** 2)
-        _put(north, (crest >= 0) & (crest < swell[None, :]), "#ffffff")
-    side_rows, side_cols = np.mgrid[0:LONG, 0:SIDE]
-    sides = {}
-    for name, side in (("west", -1), ("east", 1)):
-        out = _lobes(seed + 2 + side, [0, 34, 60, 96, 132, 158, 192], 3.4, 5.0, 2.6)
-        gap = (side_cols - (SIDE // 2 - out[:, None])) if side < 0 else (SIDE // 2 + out[:, None] - 1 - side_cols)
-        index = np.where(gap < 0, -1, _snow_edge(gap, side < 0))
-        index[gap > 8] = -1
-        sides[name] = _tinted(index, SNOW)
+    index[crest >= 6] = -1
+    pieces["north"] = _tinted(index, SNOW)
+    # O branco puro fica só na crista. Na prova o monte inteiro era branco e estourava ao lado do piso.
+    for middle, half in GLINTS:
+        _put(pieces["north"], (crest >= 0) & (crest < _swell(middle, half, 4.0)), WHITE)
+    for name, side in SIDES:
+        gap = _gaps(_lobes(seed + 2 + side, BESIDE, 3.4, 5.0, 2.6), name)
+        pieces[name] = _tinted(_snow_edge(gap, side < 0, 8), SNOW)
         if side > 0:
-            _shaded(sides[name], palette.ramp("ice_wall")[0], 2, 2)
-    corners = {}
-    for name, side, down in (("southwest", -1, 1), ("southeast", 1, 1), ("northwest", -1, -1), ("northeast", 1, -1)):
-        corners[name] = _snow_corner(side, down)
-    return dict(field=_snow_field(seed), south=south, north=north, **sides, **corners)
+            _shaded(pieces[name], "ice_wall", 2, 2)
+    for name, side, down in CORNERS:
+        gap, faces_side = _bend(side, down, 5.0, 9.0 if down > 0 else 4.0, 9.0)
+        lit = np.where(faces_side, side < 0, down < 0)
+        pieces[name] = _tinted(_snow_edge(gap, lit, 8), SNOW)
+        if down > 0:
+            _shaded(pieces[name], "ice_wall", 4)
+    return pieces
 
 
-def _snow_corner(side, down):
-    ys, xs = np.mgrid[0:BAND, 0:SIDE].astype(float)
-    y0 = SOUTH_AT if down > 0 else NORTH_AT
-    out, over = 5.0, 9.0 if down > 0 else 4.0
-    # Uma quina redonda: a beira de um lado encontra a do outro num arco.
-    u = (xs - SIDE / 2 + 0.5) * side
-    v = (ys - y0 + 0.5) * down
-    radius = 9.0
-    du, dv = u - (out - radius), v - (over - radius)
-    gap = np.where((du > 0) & (dv > 0), radius - np.hypot(du, dv), np.minimum(out - u, over - v))
-    lit = side < 0 and down < 0
-    shade = np.where(du * (side > 0) + 0 > dv * (down > 0) + 0, side > 0, down > 0)
-    index = np.where(shade & ~np.bool_(lit), _snow_edge(gap, False), _snow_edge(gap, True))
-    index = np.where(gap < 0, -1, index)
-    index[gap > 8] = -1
-    image = _tinted(index, SNOW)
-    return _shaded(image, palette.ramp("ice_wall")[0], 4) if down > 0 else image
+# ---------------------------------------------------------------- a hera
+
+IVY = "moss_wall"
+# Os gomos dela são curtos, de um tufo cada.
+TUFTS = (0, 12, 25, 35, 48, 61, 71, 84, 96, 107, 120, 133, 144, 156, 169, 179, 192)
 
 
-LEAF = "moss_wall"
-
-
-def _leaves(mask, seed, lift=0.0):
-    """Hera baixa e fechada, folha a folha, da de trás para a da frente. Ela emenda de quatro em quatro
-    casas nos lados que têm esse tamanho."""
+def _leaves(mask, seed, lift=0):
+    """Hera baixa e fechada, folha a folha, da de trás para a da frente. Cada folha entra inteira ou não
+    entra. O desenho emenda de quatro em quatro casas nos lados que têm esse tamanho."""
     high, wide = mask.shape
     rng = Rng(seed)
     tone = np.full(mask.shape, -1)
@@ -370,64 +323,48 @@ def _leaves(mask, seed, lift=0.0):
             base = 1 + (draw > 0.30) + (draw > 0.86) + lift * (draw > 0.5)
             for a, line in enumerate(leaf):
                 for b, char in enumerate(line[::-1] if turned else line):
-                    if char != ".":
-                        spot = y + a - len(leaf) // 2, (x + b - len(line) // 2) % wide
-                        if high == LONG or 0 <= spot[0] < high:
-                            tone[spot[0] % high, spot[1]] = max(0, int(base) + int(char) - 1)
+                    top = y + a - len(leaf) // 2
+                    if char != "." and (high == LONG or 0 <= top < high):
+                        tone[top % high, (x + b - len(line) // 2) % wide] = base + int(char) - 1
     return tone
 
 
-def planter(seed):
-    base = np.maximum(_leaves(np.ones(S4, bool), seed), 0)
-    ys, xs = np.mgrid[0:BAND, 0:LONG]
-    hang = _lobes(seed, [0, 11, 24, 34, 48, 58, 71, 84, 96, 107, 120, 131, 144, 156, 167, 180, 192], 4.5, 7.5, 2.0)
-    mask = (ys < SOUTH_AT + hang[None, :]) & (ys > 5)
-    index = _leaves(mask, seed + 1)
-    south = _bordered(index, 4)
-    rise = _lobes(seed + 1, [0, 12, 23, 36, 48, 61, 72, 84, 96, 109, 120, 133, 144, 157, 168, 181, 192], 3.5, 5.5, 1.5)
-    mask = (ys >= NORTH_AT - rise[None, :]) & (ys < BAND - 6)
-    north = _bordered(_leaves(mask, seed + 2, 1), 0)
-    rows, cols = np.mgrid[0:LONG, 0:SIDE]
-    sides = {}
-    for name, side in (("west", -1), ("east", 1)):
-        out = _lobes(seed + 4 + side, [0, 13, 24, 37, 48, 60, 72, 85, 96, 108, 120, 132, 144, 157, 168, 180, 192], 3.5, 6.0, 1.5)
-        mask = (cols - SIDE // 2) * side - (side < 0) < out[:, None]
-        mask &= (cols - SIDE // 2) * side > -8
-        sides[name] = _bordered(_leaves(mask, seed + 6 + side), 2 if side > 0 else 0, side)
-    corners = {}
-    for name, side, down in (("southwest", -1, 1), ("southeast", 1, 1), ("northwest", -1, -1), ("northeast", 1, -1)):
-        ys, xs = np.mgrid[0:BAND, 0:SIDE].astype(float)
-        u, v = (xs - SIDE / 2 + 0.5) * side, (ys - (SOUTH_AT if down > 0 else NORTH_AT) + 0.5) * down
-        out, over, radius = 5.0, 6.0 if down > 0 else 4.0, 7.0
-        du, dv = u - (out - radius), v - (over - radius)
-        gap = np.where((du > 0) & (dv > 0), radius - np.hypot(du, dv), np.minimum(out - u, over - v))
-        mask = (gap > 0) & (u > -9) & (v > -9)
-        corners[name] = _bordered(_leaves(mask, seed + 20 + side + 3 * down), 4 if down > 0 else 0)
-    return dict(field=_tinted(base, LEAF), south=south, north=north, **sides, **corners)
-
-
-def _bordered(index, drop, side=0):
-    """A folhagem de uma beira: o tom mais escuro em volta das folhas e a sombra na face."""
+def _bordered(index, drop=0, side=0):
+    """A folhagem de uma beira, com o tom mais escuro em volta das folhas e a sombra na parede."""
     solid = index >= 0
-    ring = np.zeros(solid.shape, bool)
-    for dy, dx in ((1, 0), (0, 1), (0, -1), (-1, 0)):
-        ring |= shift(solid, dy, dx)
-    index = np.where(ring & ~solid, 0, index)
-    image = _tinted(index, LEAF)
-    return _shaded(image, palette.ramp("moss_wall")[0], drop, side) if drop else image
+    ring = shift(solid, 1, 0) | shift(solid, -1, 0) | shift(solid, 0, 1) | shift(solid, 0, -1)
+    image = _tinted(np.where(ring & ~solid, 0, index), IVY)
+    return _shaded(image, IVY, drop, side) if drop else image
 
 
-COVERS = {"kennel": roof, "moss": planter, "ice": snow}
+def ivy(seed):
+    pieces = dict(field=_tinted(np.maximum(_leaves(np.ones(S4, bool), seed), 0), IVY))
+    rows = np.arange(BAND)[:, None]
+    mask = (_gaps(_lobes(seed, TUFTS, 4.5, 7.5, 2.0), "south") >= 0) & (rows > 5)
+    pieces["south"] = _bordered(_leaves(mask, seed + 1), 4)
+    mask = (_gaps(_lobes(seed + 1, TUFTS, 3.5, 5.5, 1.5), "north") >= 0) & (rows < BAND - 6)
+    pieces["north"] = _bordered(_leaves(mask, seed + 2, 1))
+    for name, side in SIDES:
+        gap = _gaps(_lobes(seed + 4 + side, TUFTS, 3.5, 6.0, 1.5), name)
+        leaves = _leaves((gap >= 0) & (gap < 12), seed + 6 + side)
+        pieces[name] = _bordered(leaves, 2 if side > 0 else 0, side)
+    for name, side, down in CORNERS:
+        gap, _faces = _bend(side, down, 5.0, 6.0 if down > 0 else 4.0, 7.0)
+        leaves = _leaves((gap > 0) & (gap < 14), seed + 20 + side + 3 * down)
+        pieces[name] = _bordered(leaves, 4 if down > 0 else 0)
+    return pieces
+
+
+COVERS = {"kennel": roof, "moss": ivy, "ice": snow}
 
 
 def edges(pieces):
-    """As peças menos o miolo, na ordem em que BlockCover as procura: a faixa do sul, a do norte, os
-    quatro remates numa linha e as duas dos lados, em pé."""
+    """As peças menos o miolo, onde BlockCover as procura: a faixa do sul, a do norte, os quatro remates
+    numa linha e as duas dos lados, em pé."""
     out = _sheet(2 * LONG, LONG)
-    out[:BAND] = pieces["south"]
-    out[BAND : 2 * BAND] = pieces["north"]
-    for i, name in enumerate(("southwest", "southeast", "northwest", "northeast")):
+    out[:BAND], out[BAND : 2 * BAND] = pieces["south"], pieces["north"]
+    for i, (name, _side, _down) in enumerate(CORNERS):
         out[2 * BAND : 3 * BAND, i * SIDE : (i + 1) * SIDE] = pieces[name]
-    for i, name in enumerate(("west", "east")):
+    for i, (name, _side) in enumerate(SIDES):
         out[3 * BAND : 3 * BAND + LONG, i * SIDE : (i + 1) * SIDE] = pieces[name]
     return out

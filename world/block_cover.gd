@@ -44,53 +44,60 @@ func _init(shape: WallShape, cells: Array) -> void:
 
 ## Desenha as beiras, as dos lados primeiro e a do sul por último, que é a da frente.
 func paint(canvas: CanvasItem, atlas: Texture2D) -> void:
-	var stamp := func(from: Vector2i, at: Vector2i, size: Vector2i) -> void:
-		var place := Rect2(Vector2(at) * ArtTexture.PIXEL, Vector2(size) * ArtTexture.PIXEL)
-		var source := Rect2(Vector2(PLACE + from) * ArtTexture.PIXEL, place.size)
-		canvas.draw_texture_rect_region(atlas, place, source)
 	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
 		for edge: Vector3i in _edges[side]:
-			var from := Vector2i(SIDE * maxi(side.x, 0), 3 * BAND + posmod(edge.y, LONG))
-			stamp.call(from, Vector2i(edge.x - SIDE / 2, edge.y), Vector2i(SIDE, edge.z - edge.y))
+			var corner := Vector2i(SIDE * maxi(side.x, 0), 3 * BAND + posmod(edge.y, LONG))
+			var from := Rect2i(corner, Vector2i(SIDE, edge.z - edge.y))
+			_stamp(canvas, atlas, from, Vector2i(edge.x - SIDE / 2, edge.y))
 	for edge: Vector3i in _edges[Vector2i.UP]:
 		var middle := Vector2i((edge.y + edge.z) / 2, edge.x)
 		if _reach(Vector2i.LEFT, middle) + _reach(Vector2i.RIGHT, middle) < THIN:
 			continue
 		var deep := _reach(Vector2i.DOWN, middle)
-		var high := NORTH_AT + mini(BAND - NORTH_AT, deep)
-		var top := edge.x - NORTH_AT
-		stamp.call(
-			Vector2i(posmod(edge.y, LONG), BAND),
-			Vector2i(edge.y, top),
-			Vector2i(edge.z - edge.y, high)
-		)
-		high = NORTH_AT + mini(BAND - NORTH_AT, deep / 2)
-		for side: int in _corners(edge, Vector2i.UP):
-			var x := (edge.y if side < 0 else edge.z) - SIDE / 2
-			stamp.call(
-				Vector2i(SIDE * (2 + maxi(side, 0)), 2 * BAND),
-				Vector2i(x, top),
-				Vector2i(SIDE, high)
-			)
+		var last := mini(BAND, NORTH_AT + deep)
+		_lay(canvas, atlas, edge, Vector2i.UP, Vector2i(0, last))
+		_turn(canvas, atlas, edge, Vector2i.UP, Vector2i(0, mini(BAND, NORTH_AT + deep / 2)))
 	for edge: Vector3i in _edges[Vector2i.DOWN]:
-		# No topo curto a faixa do sul não sobe até a do norte.
-		var skip := (
-			SOUTH_AT
-			- mini(SOUTH_AT, _reach(Vector2i.UP, Vector2i((edge.y + edge.z) / 2, edge.x)) / 2)
-		)
-		var top := edge.x - SOUTH_AT + skip
-		stamp.call(
-			Vector2i(posmod(edge.y, LONG), skip),
-			Vector2i(edge.y, top),
-			Vector2i(edge.z - edge.y, BAND - skip)
-		)
-		for side: int in _corners(edge, Vector2i.DOWN):
-			var x := (edge.y if side < 0 else edge.z) - SIDE / 2
-			stamp.call(
-				Vector2i(SIDE * maxi(side, 0), 2 * BAND + skip),
-				Vector2i(x, top),
-				Vector2i(SIDE, BAND - skip)
-			)
+		var deep := _reach(Vector2i.UP, Vector2i((edge.y + edge.z) / 2, edge.x))
+		var rows := Vector2i(maxi(0, SOUTH_AT - deep / 2), BAND)
+		_lay(canvas, atlas, edge, Vector2i.DOWN, rows)
+		_turn(canvas, atlas, edge, Vector2i.DOWN, rows)
+
+
+## Uma faixa do norte ou do sul. Dela só entram as linhas de rows.x a rows.y, porque num topo curto
+## uma cobriria a outra.
+func _lay(
+	canvas: CanvasItem, atlas: Texture2D, edge: Vector3i, side: Vector2i, rows: Vector2i
+) -> void:
+	var corner := Vector2i(posmod(edge.y, LONG), BAND * int(side == Vector2i.UP) + rows.x)
+	var from := Rect2i(corner, Vector2i(edge.z - edge.y, rows.y - rows.x))
+	_stamp(canvas, atlas, from, Vector2i(edge.y, _top_line(edge, side) + rows.x))
+
+
+## Os remates dela, nas pontas em que o topo faz uma quina para fora.
+func _turn(
+	canvas: CanvasItem, atlas: Texture2D, edge: Vector3i, side: Vector2i, rows: Vector2i
+) -> void:
+	for beside: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
+		var end := edge.y if beside == Vector2i.LEFT else edge.z
+		var meets := func(other: Vector3i) -> bool:
+			return other.x == end and (other.y if side == Vector2i.UP else other.z) == edge.x
+		if not _edges[beside].any(meets):
+			continue
+		var column := maxi(beside.x, 0) + 2 * int(side == Vector2i.UP)
+		var from := Rect2i(SIDE * column, 2 * BAND + rows.x, SIDE, rows.y - rows.x)
+		_stamp(canvas, atlas, from, Vector2i(end - SIDE / 2, _top_line(edge, side) + rows.x))
+
+
+## Onde fica a primeira linha das peças de uma beira.
+static func _top_line(edge: Vector3i, side: Vector2i) -> int:
+	return edge.x - (NORTH_AT if side == Vector2i.UP else SOUTH_AT)
+
+
+static func _stamp(canvas: CanvasItem, atlas: Texture2D, from: Rect2i, at: Vector2i) -> void:
+	var size := Vector2(from.size) * ArtTexture.PIXEL
+	var source := Rect2(Vector2(PLACE + from.position) * ArtTexture.PIXEL, size)
+	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(at) * ArtTexture.PIXEL, size), source)
 
 
 ## O que as faces deixam à vista do topo de um bloco numa casa. No canto de dentro, as faces das
@@ -156,17 +163,6 @@ static func _edges_of(top: Rect2i, side: Vector2i, others: Array) -> Array[Vecto
 	var out: Array[Vector3i] = []
 	for span: Vector2i in free:
 		out.append(Vector3i(at, span.x, span.y))
-	return out
-
-
-## Os lados em que uma beira do norte ou do sul acaba numa quina para fora.
-func _corners(edge: Vector3i, side: Vector2i) -> Array[int]:
-	var out: Array[int] = []
-	for beside: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
-		var at := edge.y if beside.x < 0 else edge.z
-		for other: Vector3i in _edges[beside]:
-			if other.x == at and (other.y if side.y < 0 else other.z) == edge.x:
-				out.append(beside.x)
 	return out
 
 
