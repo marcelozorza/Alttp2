@@ -591,7 +591,9 @@ def _ember(heat, *half):
         near = np.sort(half - np.abs(local), axis=1)[:, 1]
         x, y, z = local.T
         rough = np.sin(x * 0.9 + z * 0.7 + part) * np.sin(y * 0.8 + x * 0.5 + part * 2.0)
-        near = near + rough * 0.9
+        # Ao esfriar, a mancha se desfaz torta: inteira, virava um losango no meio da face.
+        torn = np.sin(z * 0.52 + y * 0.35 + x * 0.6 + part) * np.sin(y * 0.60 - z * 0.31 + x * 0.4 + part * 2.3)
+        near = near + rough * 0.9 + torn * (1.0 - heat) * 4.5
         tone = np.select([near < 1.1, near < 2.2, near < 3.6, near < 5.4], [-0.70, -0.52, -0.36, -0.20], 0.0)
         crust = np.sin(x * 0.42 + y * 0.31 + part * 1.7) * np.sin(z * 0.46 - y * 0.38 + part) > 0.80
         if heat == 1.0:

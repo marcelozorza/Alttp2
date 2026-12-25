@@ -216,7 +216,7 @@ def crab(clip, t, skin="shell", aside=False):
         press = squash(t)
         dig, loose = min(1.0, max(0.0, press * 1.5)), max(0.0, -press)
         rise = flap(t) * 3.0 + dig * 5.0
-        hands = [np.array([side * 33.0, 7.0 - dig * 1.4 + loose * 4.0, 36.0]) for side in (-1, 1)]
+        hands = [np.array([side * 33.0, 7.0 - dig * 1.4 + loose * 4.0, 36.0 + dig * 5.0]) for side in (-1, 1)]
         ways = [(-side * 0.72, -0.14 - dig * 0.22 + loose * 0.14, 0.66) for side in (-1, 1)]
         opens = [(-side * (0.3 + dig * 0.4), 1.0 - dig * 0.3, dig * 0.2) for side in (-1, 1)]
         gape, drop, tilt = 6.0 + dig * 14.0 + loose * 14.0, 6.0 + press * 2.6, 10.0 + press * 1.5
