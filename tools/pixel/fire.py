@@ -124,7 +124,7 @@ def burst(t, size, radius):
     image = fx.blank(size, size)
     if t >= 0.2:
         u = (t - 0.2) / 0.8
-        balls, bites = fx.lobes(u, (c, c), 6, 7, 6 * k, (6 * k, 17 * k), (6.0 * k, 10.5 * k), 13 * k, slow=0.55, shut=0.10)
+        balls, bites = fx.lobes(u, (c, c), 6, 7, 6 * k, (6 * k, 17 * k), (6.0 * k, 10.5 * k), 10.5 * k, slow=0.55, shut=0.10)
         mask, light, _ = fx.cloud(size, size, balls, 7, rough=0.10, merge=1.8 * k, bites=bites, frayed=0.15)
         image = fx.paint(mask, 0.03 + 0.60 * light**1.8, "fur")
     image = fx.over(image, fx.levels(heat, "fire", (0.06, 0.20, 0.38, 0.58, 0.82), (1, 2, 3, 4, 5)))
