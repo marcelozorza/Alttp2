@@ -629,7 +629,6 @@ def items():
         Still("light_pool_side", lambda: _light_pool((78, 60), (20, 30), (72, 0), 39, 23)),
         Still("clouds", _clouds),
         _flame_sheet("flame", (30, 42), (15, 36), seed=0.4),
-        _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
         _flame_sheet("candle_flame", (18, 24), (9, 21), seed=2.1, sparks=0, wild=0.7),
         _slash(),
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),

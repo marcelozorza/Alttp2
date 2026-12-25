@@ -77,7 +77,7 @@ def _fence():
     sheet = Sheet("fence", (36, 84), (18, 69))
     for kind in fence.ENAMEL:
         sheet.clip(f"{kind}_up", [partial(fence.post, kind, out) for out in fence.RISE], ticks=1, loop=False)
-        sheet.clip(f"{kind}_down", [partial(fence.post, kind, out) for out in fence.SINK], ticks=1, loop=False)
+        sheet.clip(f"{kind}_down", [partial(fence.post, kind, out, True) for out in fence.SINK], ticks=1, loop=False)
     return sheet
 
 
@@ -94,7 +94,7 @@ def _fence_sill():
 
 
 def _plugged(kind, ramp):
-    tip = sdf.render(fence.post(kind, fence.REST), (48, 48), (24, 24), outline=False)
+    tip = sdf.render(fence.post(kind, fence.REST, True), (48, 48), (24, 24), outline=False)
     return fx.over(plates.socket(ramp), tip)
 
 
