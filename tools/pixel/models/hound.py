@@ -176,7 +176,7 @@ def _back_leg(m, coat, hip, paw, hock, bend, armor):
     ankle = heel - shin
     m.limb(heel, ankle, 4.5, 4.3, coat.points, blend=1.2)
     if armor:
-        m.limb(knee * 0.3 + heel * 0.7, heel * 0.72 + ankle * 0.28, 7.6, 6.4, ARMOR)
+        m.limb(knee * 0.3 + heel * 0.7, heel * 0.9 + ankle * 0.1, 7.6, 7.0, ARMOR)
     _foot(m, coat, ankle, bend, 0.9)
 
 
@@ -332,8 +332,8 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
                     m.limb((side * a[0], a[1], a[2]), (side * b[0], b[1], b[2]), 1.7, 0.8, GLOW)
     if coat.chest is not coat.body:
         # A mancha do peito desce até o ventre.
-        m.limb(chest - up * 15.0 + ahead * 6.0, waist - up * 7.4, 9.0, 6.4, coat.chest, blend=2)
-        m.limb(waist - up * 7.4, rump - up * 8.0 + ahead * 6.0, 6.4, 5.0, coat.chest, blend=2)
+        m.limb(chest - up * 17.0 + ahead * 6.0, waist - up * 10.0, 9.6, 7.0, coat.chest, blend=2)
+        m.limb(waist - up * 10.0, rump - up * 11.0 + ahead * 6.0, 7.0, 5.6, coat.chest, blend=2)
     root = rump + up * 9.0 - ahead * 13.0
     _tail(m, coat, root, *(rump + np.array(spot) for spot in p["tail"]))
     if armor:
