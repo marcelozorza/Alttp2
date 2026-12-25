@@ -72,6 +72,9 @@ const FEATURE_GAP := 1.5
 ## quer em volta, em casas, e o ponto que não existe.
 const DIM := 4.0
 const BEAM := Vector2i(4, 4)
+## Até quantas casas os raios dela sobem do piso, e quanto pendem para o oeste a cada casa.
+const BEAM_RISE := 6
+const BEAM_LEAN := 150.0 / 360.0
 const NOWHERE := Vector2(-1.0, -1.0)
 
 ## Casas da sala e o tema dela.
@@ -90,8 +93,10 @@ var furniture: Array[Array] = []
 var panes: Array[Array] = []
 ## A luz das janelas e do teto no piso: [desenho, canto, se sai espelhada].
 var glows: Array[Array] = []
-## Onde bate a que vem do teto, em pixels do mundo, ou NOWHERE.
+## Onde bate a que vem do teto, em pixels do mundo, ou NOWHERE, e quanto ela sobe dali até o alto
+## da parede em que nasce, ou zero.
 var overhead := NOWHERE
+var overhead_rise := 0.0
 ## O lugar da peça da sala do chefe, em pixels do mundo. O que ficaria atrás dela não entra.
 var lair_place := Rect2()
 ## Onde cai a luz dos faróis dela, ou vazio.
@@ -636,8 +641,20 @@ func _light_from_above(hosts: bool) -> void:
 	if spot == NOWHERE:
 		return
 	overhead = spot * TileAtlas.TILE
+	if look.wall_shaft:
+		overhead_rise = _rise_to_wall(spot)
 	if patch:
 		glows.append([patch, ArtTexture.snap(overhead - patch.get_size() / 2.0), false])
+
+
+## Do ponto em que a luz bate ao alto da primeira parede que os raios cruzam, em pixels do mundo,
+## ou zero.
+func _rise_to_wall(spot: Vector2) -> float:
+	for up: int in range(1, BEAM_RISE + 1):
+		var cell := Vector2i((spot - Vector2(BEAM_LEAN, 1.0) * up).floor())
+		if is_face(cell):
+			return (spot.y - cell.y) * TileAtlas.TILE - RoomPainter.FACE_TOP
+	return 0.0
 
 
 ## O meio da peça do centro, se ela está longe das chamas, ou a quina entre quatro casas mais

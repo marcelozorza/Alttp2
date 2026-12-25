@@ -454,7 +454,14 @@ func _add_overhead(room: RoomCanvas, look: DungeonTheme) -> void:
 		lights.append([spot, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
 	else:
 		piece.texture = look.sky_shaft
-		piece.position = ArtTexture.snap(spot - BEAM_FOOT)
+		var skipped := 0.0
+		if room.decor.overhead_rise > 0.0:
+			piece.texture = look.wall_shaft
+			skipped = BEAM_FOOT.y - room.decor.overhead_rise
+			var size := piece.texture.get_size()
+			piece.region_enabled = true
+			piece.region_rect = Rect2(0.0, skipped, size.x, size.y - skipped)
+		piece.position = ArtTexture.snap(spot - BEAM_FOOT + Vector2(0.0, skipped))
 		piece.z_index = Lighting.LAYER + 1
 		piece.material = _adds
 		_beams.append(piece)

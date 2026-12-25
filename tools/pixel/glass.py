@@ -352,19 +352,22 @@ def sun_pool(width, height, spots=46, seed=12):
 RAYS = ((-0.62, 0.20, 0.6), (-0.30, 0.34, 1.0), (0.10, 0.16, 0.55), (0.34, 0.30, 0.9), (0.72, 0.14, 0.5))
 
 
-def sunbeam(width, height, lean, reach, ramp="gold"):
+def sunbeam(width, height, lean, reach, ramp="gold", from_wall=False):
     """Raios de luz que descem inclinados. lean é quanto o alto fica à esquerda
-    do pé, e reach, a metade da largura onde eles batem."""
+    do pé, e reach, a metade da largura onde eles batem. Eles surgem aos poucos, do teto,
+    ou, com from_wall, já nascem fortes, para o jogo cortar o desenho no alto de uma parede."""
     x, y = fx.grid(width, height)
     down = y / height
     at = (x - (width - reach) + lean * (1 - down)) / (reach * (0.62 + 0.38 * down))
     force = np.zeros((height, width))
     for middle, wide, strength in RAYS:
         force = np.maximum(force, strength * np.clip((wide / 2 - np.abs(at - middle)) / (wide * 0.22), 0, 1))
-    force *= fx.ease(down, 0.0, 0.25) * (1 - fx.ease(down, 0.66, 1.0))
+    force *= (1.0 if from_wall else fx.ease(down, 0.0, 0.25)) * (1 - fx.ease(down, 0.66, 1.0))
+    # Em cima do tijolo, que é claro, a mesma força sumia.
+    alpha = 40 + (44 * (1 - fx.ease(down, 0.10, 0.50)) if from_wall else 0)
     image = fx.blank(width, height)
     image[..., :3] = palette.ramp(ramp)[5]
-    image[..., 3] = np.rint(40 * _dithered(force, 4))
+    image[..., 3] = np.rint(alpha * _dithered(force, 4))
     return image
 
 

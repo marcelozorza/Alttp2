@@ -172,6 +172,9 @@ var window_glow := DAY_LIGHT
 var skylight: Texture2D
 var lair_skylight: Texture2D
 var sky_shaft: Texture2D
+## Os raios que nascem de uma vez, no alto da parede que cruzam. Sem eles, os do teto passam
+## por cima dela.
+var wall_shaft: Texture2D
 var sky_glow := DAY_LIGHT
 var lights_emblem := false
 ## As janelas altas das paredes dos lados, só na sala do chefe: a do oeste, a do leste e a luz

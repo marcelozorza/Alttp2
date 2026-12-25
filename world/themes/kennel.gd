@@ -7,6 +7,7 @@ func _furnish() -> void:
 	_light_own()
 	_open_window(load("res://art/kennel_bars.res"), load("res://art/kennel_light.res"))
 	_open_roof(load("res://art/kennel_skylight.res"), DAY_SHAFT)
+	wall_shaft = load("res://art/wall_shaft.res")
 	_hang(load("res://art/chain.res"), load("res://art/chain_loop.res"))
 	_hang(load("res://art/collar_rack.res"))
 	_hang(load("res://art/wanted_poster.res"))

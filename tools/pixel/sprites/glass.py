@@ -36,6 +36,7 @@ def items():
         Still("kennel_skylight", lambda: glass.skylight(150, 108, 6, 1, 8)),
         Still("keep_skylight", lambda: glass.skylight(150, 120, 3, 3, 6, "purple")),
         Still("day_shaft", lambda: glass.sunbeam(300, 360, 150, 75)),
+        Still("wall_shaft", lambda: glass.sunbeam(300, 360, 150, 75, from_wall=True)),
         Still("night_shaft", lambda: glass.sunbeam(300, 360, 150, 75, "purple")),
         Still("keep_window_west", lambda: glass.side_window((33, 33), -1, "keep_wall")),
         Still("keep_window_east", lambda: glass.side_window((33, 33), 1, "keep_wall")),
