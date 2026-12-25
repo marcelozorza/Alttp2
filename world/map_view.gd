@@ -246,6 +246,8 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 		canvas.map = map
 		canvas.decor = decor
 		parent.add_child(canvas)
+		# A ponta das peças mais altas passa do alto da sala, como a das chamas.
+		enliven(decor, canvas)
 		var loops := _loops_of(decor.furniture, decor.look)
 		if decor.look.flame:
 			loops.append(Loops.of(decor.look.flame, decor.wicks() + decor.side_wicks()))

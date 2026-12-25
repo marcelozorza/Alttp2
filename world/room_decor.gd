@@ -256,8 +256,10 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()
 	var room := tile - CAP_HEIGHT - size.y
-	var top := CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
-	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + top))
+	var top := y * tile + CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
+	# A ponta que passasse do alto da sala apareceria na borda de baixo da sala de cima.
+	var corner := Vector2(x * tile - size.x / 2.0, maxf(top, area.position.y * tile))
+	corner = ArtTexture.snap(corner)
 	var place := Rect2(corner, size)
 	if lair_place.intersects(place) or _is_covered(place, Vector2i(floori(x), y + 1)):
 		return
