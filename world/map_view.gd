@@ -22,6 +22,8 @@ const WAKE_MARGIN := 6.0
 ## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
 const WINDOW_REACH := 76.0
 const FLICKER := 0.12
+## Cor da luz dos faróis da tuneladora.
+const HEADLIGHT := Color(1.0, 0.86, 0.55)
 ## Do canto do desenho dos raios do teto ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
@@ -47,7 +49,7 @@ var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
 var rooms := ChapterRooms.new([])
-## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor, lado da parede].
+## O que clareia as salas, para a iluminação: o que Lighting.add_at pede, na mesma ordem.
 var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
@@ -137,7 +139,11 @@ class GlowCanvas:
 
 	func _draw() -> void:
 		for glow: Array in glows:
-			draw_texture(glow[0], glow[1])
+			var size := (glow[0] as Texture2D).get_size()
+			# Com a largura negativa, o desenho sai espelhado no mesmo lugar.
+			draw_texture_rect(
+				glow[0], Rect2(glow[1], Vector2(-size.x if glow[2] else size.x, size.y)), false
+			)
 
 
 ## A sombra do lampião pendurado, que diz a que altura ele está.
@@ -394,6 +400,8 @@ func _add_daylight(room: RoomCanvas) -> void:
 	var look := room.decor.look
 	if room.decor.overhead != RoomDecor.NOWHERE:
 		_add_overhead(room, look)
+	if room.decor.headlight_place.has_area():
+		_add_headlights(room, look)
 	if room.decor.glows.is_empty():
 		return
 	var canvas := GlowCanvas.new()
@@ -407,8 +415,25 @@ func _add_daylight(room: RoomCanvas) -> void:
 	for glow: Array in canvas.glows:
 		var texture := glow[0] as Texture2D
 		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
-		var color := look.sky_glow if texture == look.skylight else look.window_glow
-		lights.append([middle, maxf(texture.get_width(), WINDOW_REACH), color, 0.0])
+		var reach := maxf(texture.get_width(), WINDOW_REACH)
+		lights.append([middle, reach, look.glow_of(texture), 0.0])
+
+
+## Os faróis da peça do chefe: a poça no piso e o facho no ar, do vidro até ela.
+func _add_headlights(room: RoomCanvas, look: DungeonTheme) -> void:
+	var lamps := room.decor.lair_place.position + look.headlights
+	var place := room.decor.headlight_place
+	# A luz sai dos faróis, e o alcance dela cobre a poça inteira.
+	var reach := lamps.distance_to(place.end)
+	lights.append([lamps, reach, HEADLIGHT, 0.0, Vector2.ZERO, look.headlight_pool, place])
+	var beam := Sprite2D.new()
+	beam.texture = look.headlight_beams
+	beam.centered = false
+	beam.position = ArtTexture.snap(lamps - Vector2(beam.texture.get_width() / 2.0, 0.0))
+	beam.z_as_relative = false
+	beam.z_index = Lighting.LAYER + 1
+	beam.material = _adds
+	room.add_child(beam)
 
 
 ## Os raios que descem pela abertura do teto ou o lampião pendurado nele, com a sombra

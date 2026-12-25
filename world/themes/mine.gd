@@ -33,6 +33,9 @@ func _furnish() -> void:
 	_feature(load("res://art/pit_props.res"))
 	_feature(load("res://art/drill_cart.res"), load("res://art/drill_cart_loop.res"))
 	_host_over_pit(load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res"))
+	headlight_pool = load("res://art/headlight_pool.res")
+	headlight_beams = load("res://art/headlight_beams.res")
+	headlights = Vector2(74.0, 21.0)
 	burrows = load("res://art/burrows.res")
 	_house("beetle")
 	pairs = 1

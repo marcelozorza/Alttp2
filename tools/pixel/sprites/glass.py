@@ -37,4 +37,11 @@ def items():
         Still("keep_skylight", lambda: glass.skylight(150, 120, 3, 3, 6, "purple")),
         Still("day_shaft", lambda: glass.sunbeam(300, 360, 150, 75)),
         Still("night_shaft", lambda: glass.sunbeam(300, 360, 150, 75, "purple")),
+        Still("keep_window_west", lambda: glass.side_window((33, 33), -1, "keep_wall")),
+        Still("keep_window_east", lambda: glass.side_window((33, 33), 1, "keep_wall")),
+        Still("keep_moonlight", lambda: glass.moonlight(291, 123, 60)),
+        Still("stone_skylight", lambda: glass.oculus(240, 195)),
+        Still("lair_stone_light", lambda: glass.oculus(300, 243)),
+        Still("moon_shaft", lambda: glass.sunbeam(330, 360, 150, 105, "sky_wall")),
+        Still("headlight_beams", lambda: glass.beams(360, 252, (151, 209), 170, tone=4, alpha=52)),
     ]

@@ -167,6 +167,23 @@ def _light_pool(size, foot, out, along, seed):
     return _glow(np.exp(-2 * d * d))
 
 
+def _headlights(size, apart, spread):
+    """A poça de dois faróis no chão, para o mapa de luz, com a parede em que eles estão no alto do
+    desenho. Um ponto dele vale dois pixels do mundo. Cada farol faz uma língua que se abre para o
+    lado de fora, e as duas se juntam no meio. apart é a distância entre eles no pé da parede, e
+    spread, o quanto cada uma se afasta do meio até a ponta."""
+    x, y = fx.grid(*size)
+    x, along = np.abs(x - size[0] / 2), y / size[1]
+    force = np.zeros(x.shape)
+    for side in (-1, 1):
+        middle = side * (apart / 2 + spread * along)
+        off = (x - middle) / (size[0] * (0.10 + 0.20 * along))
+        force += np.exp(-2.2 * off * off)
+    # Começa de uma vez na beira do piso e morre redonda na ponta.
+    far = np.hypot(np.maximum(along - 0.52, 0) / 0.48, x / (size[0] / 2) * 0.72)
+    return _glow(np.clip(force, 0, 1) * fx.ease(along, 0.0, 0.07) * (1 - fx.ease(far, 0.35, 1.0)))
+
+
 def _clouds():
     """Sombra de nuvens que se repete, no tamanho do mapa de luz."""
     n = 240
@@ -690,6 +707,7 @@ def items():
         Still("light", _light),
         Still("light_pool", lambda: _light_pool((129, 54), (64.5, 22), (0, 40), 80, 11)),
         Still("light_pool_side", lambda: _light_pool((78, 60), (20, 30), (72, 0), 39, 23)),
+        Still("headlight_pool", lambda: _headlights((174, 105), 30, 26)),
         Still("clouds", _clouds),
         _flame_sheet("flame", (30, 42), (15, 36), seed=0.4),
         _flame_sheet("candle_flame", (18, 21), (9, 18), seed=2.1, fat=0.34, sparks=0, wild=0.7, heat=fx.CANDLE),

@@ -102,6 +102,7 @@ const ICE_LIGHT := Color(0.46, 0.80, 0.96)
 const MUSHROOM_LIGHT := Color(0.24, 0.66, 0.54)
 const DAY_LIGHT := Color(0.34, 0.31, 0.22)
 const NIGHT_LIGHT := Color(0.26, 0.22, 0.36)
+const MOON_LIGHT := Color(0.26, 0.33, 0.44)
 ## Até onde chega a luz de uma tocha e a de uma fornalha, em pixels do mundo, e onde fica o
 ## fogo na lareira.
 const TORCH_REACH := 170.0
@@ -166,12 +167,22 @@ var loops := {}
 var window_lights := {}
 var window_glow := DAY_LIGHT
 ## A luz que vem do teto (RoomDecor): a mancha dela no piso, os raios que descem até ali e o
-## clarão. Uma vez por salão, no meio escuro dele. Nas ruínas ela procura antes a peça do
-## centro da sala.
+## clarão. Uma vez por salão, no meio escuro dele. Nas ruínas e na pedra ela procura antes a
+## peça do centro da sala. A da sala do chefe só entra onde o tema tem uma mancha para ela.
 var skylight: Texture2D
+var lair_skylight: Texture2D
 var sky_shaft: Texture2D
 var sky_glow := DAY_LIGHT
 var lights_emblem := false
+## As janelas altas das paredes dos lados, só na sala do chefe: a do oeste, a do leste e a luz
+## que a primeira deita no piso.
+var side_windows: Array[Texture2D] = []
+var side_light: Texture2D
+## Os faróis da peça da sala do chefe: a poça deles no mapa de luz, o facho no ar e o meio dos
+## dois, a partir do canto da peça, em pixels do mundo.
+var headlight_pool: Texture2D
+var headlight_beams: Texture2D
+var headlights := Vector2.ZERO
 ## O lampião pendurado que faz a mesma coisa onde não há céu por cima.
 var ceiling_lamp: Texture2D
 var floor_props: Array[Texture2D] = []
@@ -418,6 +429,13 @@ func _lay_rug() -> void:
 func _open_roof(light: Texture2D, shaft: Texture2D) -> void:
 	skylight = light
 	sky_shaft = shaft
+
+
+## O clarão em volta de uma mancha de luz do piso.
+func glow_of(light: Texture2D) -> Color:
+	if light == skylight or light == lair_skylight:
+		return sky_glow
+	return MOON_LIGHT if light == side_light else window_glow
 
 
 ## A janela fica para dentro da parede, e a luz dela, quando há, cai no piso.

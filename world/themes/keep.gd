@@ -31,6 +31,8 @@ func _furnish() -> void:
 	_feature(war_map, load("res://art/war_map_loop.res"))
 	_kindle(war_map, Vector2(37.0, 38.0), TORCH_REACH)
 	_host_boss(load("res://art/lair_keep.res"), load("res://art/arena_keep.res"))
+	side_windows = [load("res://art/keep_window_west.res"), load("res://art/keep_window_east.res")]
+	side_light = load("res://art/keep_moonlight.res")
 	_lay_rug()
 	flock = "raven"
 	shine = 0.24

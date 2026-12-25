@@ -219,15 +219,27 @@ static func flash(at: Vector2, color: Color) -> void:
 	burst(at, FLASH_REACH, color, FLASH_TICKS)
 
 
-## Luz fixa num ponto do mundo. wall é o lado em que fica a parede que a segura.
-func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0, wall := Vector2.ZERO) -> void:
+## Luz fixa num ponto do mundo. wall é o lado em que fica a parede que a segura. A que tem um
+## desenho só dela, como a de um farol, traz a poça e o lugar dela no mundo.
+func add_at(
+	at: Vector2,
+	radius: float,
+	color: Color,
+	flicker := 0.0,
+	wall := Vector2.ZERO,
+	pool: Texture2D = null,
+	place := Rect2()
+) -> void:
 	var source := Source.new()
 	source.at = at
 	source.radius = radius
 	source.color = color
 	source.flicker = flicker
 	source.phase = at.x * 0.37 + at.y * 0.73
-	if wall == Vector2.ZERO:
+	if pool:
+		source.pool = pool
+		source.spot = Rect2((place.position - at) / SCALE, place.size / SCALE)
+	elif wall == Vector2.ZERO:
 		var reach := Vector2.ONE * minf(radius, POOL) / SCALE
 		source.pool = GLOW
 		source.spot = Rect2(-reach, reach * 2.0)

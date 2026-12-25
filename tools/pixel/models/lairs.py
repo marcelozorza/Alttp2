@@ -642,6 +642,10 @@ def _hanging_vines(m):
 # As duas últimas ficam presas na parede, porque a sala não tem chão ao pé dela.
 
 
+# O meio de cada farol da tuneladora, a partir do dela.
+HEADLIGHT = (29.0, 29.0)
+
+
 def boring_head(turn=0.0):
     """A máquina que abriu a mina, parada no fim do túnel que ela fez, com a cabeça ainda
     girando. turn, de 0 a 1, é o ponto do laço: um braço no lugar do vizinho."""
@@ -679,10 +683,18 @@ def boring_head(turn=0.0):
                 with m.push((at[0], at[1], 2.6), (0, 0, math.degrees(a))):
                     m.limb((0, -1.0, 0), (0.4, 4.6, 3.4), 2.0, 0.5, STEEL)
     bosses.drill(m, (0, middle, 2), (90, 0, 0), 26.0, False, turn * 72.0)
+    # Os dois faróis em cima do aro, acesos: é deles a luz no meio da sala.
+    for side in (-1, 1):
+        x, y = side * HEADLIGHT[0], middle + HEADLIGHT[1]
+        m.cylinder((x, y, 4), 9.4, 6, DARK_IRON, rot=(90, 0, 0), round=1.4)
+        m.ring((x, y, 9.6), 8.0, 1.7, GOLD, rot=(90, 0, 0))
+        m.ball((x, y, 8.6), (7.0, 7.0, 3.4), Material("fire", glow=0.80))
+        m.ball((x, y, 10.6), (5.0, 5.0, 3.0), Material("fire", glow=0.97))
+        m.box((x, y + 9.4, 7), (7.6, 1.5, 6.0), IRON, rot=(0, 0, -side * 14), round=0.8)
     # As pedras que caíram em volta quando ela parou.
     for at, size, spin in (
         ((-34, 5, 6), 9.0, 20), ((-22, 1, 11), 6.0, 70), ((30, 4, 8), 8.0, 130), ((41, 9, 2), 6.6, 200),
-        ((-46, 12, 1), 5.8, 260), ((14, -1, 12), 4.6, 10), ((-8, -2, 12), 3.8, 310), ((37, 74, 0), 6.4, 40), ((-36, 73, 0), 7.0, 160),
+        ((-46, 12, 1), 5.8, 260), ((14, -1, 12), 4.6, 10), ((-8, -2, 12), 3.8, 310),
     ):
         m.stone(at, (size, size * 0.82, size * 0.8), Material("mine_wall", shift=0.06), rot=(spin * 0.3, spin, 0))
     return m

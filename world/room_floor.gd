@@ -152,6 +152,13 @@ func has_rug(cell: Vector2i) -> bool:
 	return emblems.any(func(one: Emblem) -> bool: return one.is_rug and one.covers(cell))
 
 
+## Verdadeiro na casa com um pedaço de poça.
+func has_puddle(cell: Vector2i) -> bool:
+	return puddles.any(
+		func(one: Array) -> bool: return Rect2i(one[1], (one[0] as Rect2i).size).has_point(cell)
+	)
+
+
 ## O maior pedaço de piso livre em que cabe a menor das peças, e o igual a ele do outro
 ## lado da sala, se houver.
 func open_floors() -> Array[Rect2i]:

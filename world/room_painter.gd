@@ -114,6 +114,8 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var torches := decor.torches.map(
 		func(corner: Vector2) -> Array: return [decor.sconces[corner][0], corner]
 	)
+	for pane: Array in decor.panes:
+		canvas.draw_texture(pane[0], pane[1])
 	for prop: Array in decor.hangings + torches + decor.brackets:
 		# As janelas e a toca ficam para dentro da parede.
 		if not (look.window_lights.has(prop[0]) or prop[0] == look.den):

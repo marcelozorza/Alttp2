@@ -40,6 +40,10 @@ const JAMB := 14.0 * ArtTexture.PIXEL
 const TALL_SIDE := 4.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
 const LIGHT_GAP := 6.0
+## Do alto do desenho da luz de uma janela do lado ao meio dela, onde nasce, e do pé da parede
+## ao meio da janela, em pixels do mundo.
+const SIDE_LIGHT_TOP := 21.0
+const SIDE_PANE := 13.0
 ## Distância mínima das peças grandes ao meio da tela e o pé delas a partir do
 ## da parede, em casas. Rente à parede, ninguém passa por trás. A da sala do
 ## chefe, que é mais alta, fica mais à frente, ou meia casa abaixo da parede, se
@@ -82,12 +86,16 @@ var piers: Array[Vector2] = []
 var hangings: Array[Array] = []
 var brackets: Array[Array] = []
 var furniture: Array[Array] = []
-## A luz das janelas e do teto no piso: [desenho, canto].
+## As janelas altas das paredes dos lados da sala do chefe: [desenho, canto].
+var panes: Array[Array] = []
+## A luz das janelas e do teto no piso: [desenho, canto, se sai espelhada].
 var glows: Array[Array] = []
 ## Onde bate a que vem do teto, em pixels do mundo, ou NOWHERE.
 var overhead := NOWHERE
 ## O lugar da peça da sala do chefe, em pixels do mundo. O que ficaria atrás dela não entra.
 var lair_place := Rect2()
+## Onde cai a luz dos faróis dela, ou vazio.
+var headlight_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
 ## Os pedestais: [casas, qual dos desenhos do tema, se há uma estátua nele].
@@ -137,11 +145,11 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	for wall: Rect2i in walls:
 		_dress(wall)
 	if look.brackets:
-		_light_sides(shape)
+		_light_sides(shape, hosts)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
 	piers = piers.filter(func(corner: Vector2) -> bool: return not _is_replaced(corner))
-	for piece: Array in furniture + brackets:
+	for piece: Array in furniture + brackets + panes:
 		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	corners = RoomCorners.new(map, shape, self, _hung)
 	_stain(shape)
@@ -471,7 +479,7 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(Rect2i(from, to - from + Vector2i.ONE)):
 		if not _map.is_firm(cell) or _map.is_ledge(cell) or _map.height_level(cell) != level:
 			return
-	glows.append([light, corner])
+	glows.append([light, corner, false])
 
 
 ## Põe uma coluna com o meio em x, medido em casas.
@@ -498,8 +506,10 @@ func _is_replaced(corner: Vector2) -> bool:
 	)
 
 
-## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte.
-func _light_sides(shape: WallShape) -> void:
+## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte. Na sala
+## do chefe com janelas altas, elas tomam o meio de cada pedaço, e as luminárias ficam entre
+## uma e outra.
+func _light_sides(shape: WallShape, hosts: bool) -> void:
 	var tile := TileAtlas.TILE
 	for side: int in [1, -1]:
 		# De pé, um trecho é uma coluna de casas. Trocando x por y, ele é uma linha.
@@ -517,13 +527,48 @@ func _light_sides(shape: WallShape) -> void:
 				continue
 			var foot := (run.position.y + maxi(side, 0)) * tile - side * SIDE_LIFT
 			var count := maxi(1, roundi(run.size.x / SIDE_REACH))
-			for i: int in count:
-				var middle := Vector2(
-					foot, run.position.x * tile + (i + 0.5) * run.size.x * tile / count
-				)
+			var part := run.size.x * tile / count
+			var spots := range(count).map(func(i: int) -> float: return (i + 0.5) * part)
+			if hosts and look.side_windows and _open_sides(run, side, spots):
+				spots = range(1, count).map(func(i: int) -> float: return i * part)
+			for spot: float in spots:
+				var middle := Vector2(foot, run.position.x * tile + spot)
 				var corner := middle - lamp.get_size() * Vector2(0.0 if side > 0 else 1.0, 0.5)
 				if not (_is_near_torch(corner) or _meets_arch(Rect2(corner, lamp.get_size()))):
 					brackets.append([lamp, ArtTexture.snap(corner)])
+
+
+## Abre janelas altas numa parede do lado, se a luz de todas cai em piso livre e plano. Ela não
+## chega ao tapete. run é o trecho de parede em pé, e spots, a altura de cada uma nele.
+func _open_sides(run: Rect2i, side: int, spots: Array) -> bool:
+	var foot := (run.position.y + maxi(side, 0)) * TileAtlas.TILE
+	var window := look.side_windows[0 if side > 0 else 1]
+	var size := look.side_light.get_size()
+	var lights: Array[Rect2] = []
+	for spot: float in spots:
+		var y := run.position.x * TileAtlas.TILE + spot
+		var x := foot + side * LIGHT_GAP - (0.0 if side > 0 else size.x)
+		lights.append(Rect2(ArtTexture.snap(Vector2(x, y - SIDE_LIGHT_TOP)), size))
+		if not _is_level(lights.back()):
+			return false
+	for light: Rect2 in lights:
+		glows.append([look.side_light, light.position, side < 0])
+		var middle := Vector2(foot - side * SIDE_PANE, light.position.y + SIDE_LIGHT_TOP)
+		panes.append([window, ArtTexture.snap(middle - window.get_size() / 2.0)])
+	return true
+
+
+## Verdadeiro se um lugar, em pixels do mundo, é chão livre, plano e sem tapete nem poça, onde a
+## luz pode cair.
+func _is_level(place: Rect2) -> bool:
+	var first := ChapterMap.cell_of(place.position)
+	var last := ChapterMap.cell_of(place.end - Vector2.ONE)
+	var level := _map.height_level(first)
+	return ChapterMap.cells_in(Rect2i(first, last - first + Vector2i.ONE)).all(
+		func(cell: Vector2i) -> bool:
+			var is_free := _map.is_clear(cell) and _map.height_level(cell) == level
+			return is_free and not (ground.has_rug(cell) or ground.has_puddle(cell))
+	)
 
 
 static func _turned(cell: Vector2i) -> Vector2i:
@@ -558,15 +603,32 @@ func _host_boss() -> void:
 		_cast_light(look.lair, middle, y + 2)
 	if lair_place.has_area():
 		_hung.append(lair_place)
+		if look.headlight_pool:
+			_aim_headlights()
+
+
+## Os faróis da peça da sala do chefe acendem o piso na frente dela, a partir da beira do que
+## houver de buraco no meio. A luz só cai se tudo ali é chão plano.
+func _aim_headlights() -> void:
+	var size := look.headlight_pool.get_size() * Lighting.FLOOR_SCALE
+	var middle := lair_place.get_center().x
+	var cell := ChapterMap.cell_of(lair_place.get_center()) + Vector2i.DOWN
+	while _map.is_pit(cell):
+		cell += Vector2i.DOWN
+	var place := Rect2(Vector2(middle - size.x / 2.0, cell.y * TileAtlas.TILE), size)
+	if _is_level(place):
+		headlight_place = place
 
 
 ## A luz do teto: um raio que entra por uma claraboia ou, na mina, um lampião pendurado. Ela
-## cai no meio escuro do salão, uma por sala, e a do chefe fica sem. O sol das ruínas procura
-## antes a peça do centro.
+## cai no meio escuro do salão, uma por sala. O sol das ruínas e o luar da pedra procuram antes
+## a peça do centro. A sala do chefe só leva a dela (DungeonTheme.lair_skylight), em cima da do
+## chão.
 func _light_from_above(hosts: bool) -> void:
 	if not look.skylight and not look.ceiling_lamp:
 		return
 	var spot := NOWHERE
+	var patch := look.lair_skylight if hosts and look.lair_skylight else look.skylight
 	if look.lights_emblem and ground.emblems:
 		spot = ground.emblems[0].place.get_center()
 	elif not hosts:
@@ -574,8 +636,8 @@ func _light_from_above(hosts: bool) -> void:
 	if spot == NOWHERE:
 		return
 	overhead = spot * TileAtlas.TILE
-	if look.skylight:
-		glows.append([look.skylight, ArtTexture.snap(overhead - look.skylight.get_size() / 2.0)])
+	if patch:
+		glows.append([patch, ArtTexture.snap(overhead - patch.get_size() / 2.0), false])
 
 
 ## O meio da peça do centro, se ela está longe das chamas, ou a quina entre quatro casas mais
