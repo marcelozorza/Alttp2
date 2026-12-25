@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import frozen, fx, plates, sdf, stairs, track
+from .. import frozen, fx, plates, runner, sdf, stairs, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -167,6 +167,7 @@ def items():
         rail,
         Still("ice_floor", frozen.ice_floor),
         Still("mine_track", track.track_sheet),
+        Still("runner", lambda: runner.runner_sheet(seed=310)),
         Still("exit_door", plates.exit_door),
         Still("exit_beam", plates.exit_beam),
     ]

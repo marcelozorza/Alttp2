@@ -32,10 +32,13 @@ const POOL_GAP := 5.0
 ## Quanto a goteira cai ao lado do meio da poça, em fração da largura dela,
 ## para não passar na frente da tocha.
 const LEAK_SIDE := 0.22
+## Variantes da passadeira, uma por linha da folha (tools/pixel/runner.py).
+const RUNNERS := 3
 
 ## As peças do centro.
 var emblems: Array[Emblem] = []
-## Os trilhos da mina: [pedaço da folha, canto], em pixels do mundo.
+## Os trilhos da mina ou a passadeira dos castelos: [pedaço da folha, canto], em pixels do
+## mundo.
 var tracks: Array[Array] = []
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
@@ -71,7 +74,7 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
 		take(GateMechanism.rail_of(map, block, area))
 	if look.track:
-		_path = FloorPath.new(map, area, _taken, true)
+		_path = FloorPath.new(map, area, _taken, not look.rug)
 	if hosts_boss and look.arena:
 		_lay_arena()
 	if not emblems:
@@ -117,8 +120,10 @@ func has_tall(cell: Vector2i) -> bool:
 	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] == &"fan"
 
 
-## Verdadeiro na casa coberta pelo tapete, que não reflete.
+## Verdadeiro na casa coberta pelo tapete ou pela passadeira, que não refletem.
 func has_rug(cell: Vector2i) -> bool:
+	if _look.rug and _path and _path.cells.has(cell):
+		return true
 	return emblems.any(func(one: Emblem) -> bool: return one.is_rug and one.covers(cell))
 
 
@@ -207,7 +212,7 @@ func _place_emblems() -> void:
 	if _look.loose_emblems:
 		for open_floor: Rect2i in open_floors():
 			turn = _place_emblem(open_floor, turn, 0.0) + 1
-	elif _look.track:
+	elif _look.track and not _look.rug:
 		_place_emblem(_area, turn, 0.0)
 	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0 and not _dodge_rail(turn):
 		var least := 0 if _emblem_for(_area, turn, 0.0) >= 0 else LANDMARK
@@ -271,18 +276,28 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 	return -1
 
 
-## Liga as passagens e a plataforma giratória do centro com os trilhos. Ela só fica onde chega
-## uma via.
+## Liga as passagens e as peças do centro, com os trilhos ou com a passadeira. A plataforma
+## giratória da mina só fica onde chega uma via.
 func _lay_path() -> void:
 	var places: Array[Rect2] = []
 	places.assign(emblems.map(func(one: Emblem) -> Rect2: return one.place))
 	_path.link(places)
-	if emblems and not _path.docks:
+	if emblems and not _look.rug and not _path.docks:
 		emblems.clear()
 		_path = FloorPath.new(_map, _area, _taken, true)
 		_path.link([])
 	_taken.merge(_path.cells)
-	tracks = MineTrack.new(_path).pieces
+	if not _look.rug:
+		tracks = MineTrack.new(_path).pieces
+		return
+	for vertex: Vector2i in _path.links:
+		var arms := _path.links[vertex]
+		# Ela continua um pouco embaixo do tapete do centro.
+		if _path.docks.has(vertex):
+			arms |= 1 << _path.docks[vertex]
+		var from := Vector2i(arms, CellLot.pick(vertex, 11, RUNNERS))
+		var corner := (Vector2(vertex) - Vector2(0.5, 0.5)) * TileAtlas.TILE
+		tracks.append([ChapterMap.pixels_of(Rect2i(from, Vector2i.ONE)), corner])
 
 
 func _has_emblem(cell: Vector2i) -> bool:

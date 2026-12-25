@@ -109,7 +109,8 @@ var window_glow := DAY_LIGHT
 var sun_pool: Texture2D
 var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
-## Os trilhos que ligam as passagens ao meio da sala (MineTrack).
+## O que liga as passagens da sala (FloorPath): os trilhos da mina ou, nos castelos, a
+## passadeira.
 var track: Texture2D
 ## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
 ## fica sempre nas colunas mais perto do meio, as que se revezam pelas demais e
@@ -454,9 +455,11 @@ func _house(kind: String) -> void:
 	den = load("res://art/den_%s.res" % name)
 
 
+## O tapete do centro das salas e a passadeira, que vai das portas até ele.
 func _lay_rug() -> void:
 	emblems[0] = Vector2i(6, 4)
 	rug = true
+	track = load("res://art/runner.res")
 
 
 ## A janela fica para dentro da parede, e a luz dela, quando há, cai no piso.
