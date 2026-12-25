@@ -601,15 +601,16 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
 
 
 def mound(clip, t):
-    """O monte que corre debaixo do chão, com a ponta da broca de fora. No
-    aviso, ele incha e a broca sobe em brasa."""
+    """O monte que corre debaixo do chão, com a ponta da broca de fora. No aviso, ele incha
+    e a broca sobe em brasa. Ela sai pela beira, inclinada: o monte para embaixo do Giorgino,
+    e no meio dele a ponta parecia um chifre na cabeça de quem está em cima."""
     m = figure(1.24)
     m.hole = 0.0
     warn = clip == "warn"
     swell = math.sin(t * TAU) * 0.8 if warn else 0.0
     high = (19.0 if warn else 15.0) + swell
     _heap(m, 29.0 if warn else 27.0, high, t)
-    drill(m, (0, high - (4.0 if warn else 9.0), 0), (-8, 0, 0), 25.0, warn, t * 144.0)
+    drill(m, (18.0 if warn else 17.0, high - (8.0 if warn else 12.0), 5.0), (0, 0, -30), 25.0, warn, t * 144.0)
     m.pop()
     return m
 

@@ -98,6 +98,9 @@ var _furrows := 0
 ## De onde ela se enterrou: do buraco, da parede ou de pé no chão.
 var _dug_from := Phase.DORMANT
 
+## O desenho do corpo. Debaixo do chão, art é o do monte.
+@onready var _body := art
+
 
 func _ready() -> void:
 	super()
@@ -108,6 +111,7 @@ func _ready() -> void:
 
 
 func reset() -> void:
+	_surface()
 	super()
 	if _defeated:
 		return
@@ -180,13 +184,15 @@ func _set_phase(phase: Phase) -> void:
 	_phase_tick = Clock.tick
 
 
-## Some debaixo do chão, ou para dentro da parede em que está agarrada.
+## Some debaixo do chão, ou para dentro da parede em que está agarrada. A poeira só a cobre
+## na parede: no chão, ela tapava o Giorgino, que está ao lado.
 func _dig() -> void:
 	Sfx.play(&"burrow", self)
 	_set_solid(false)
 	_set_hook(false)
 	_dug_from = _phase
-	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8, CHEST_HEIGHT if _phase == Phase.CLING else 0.0)
+	var clings := _phase == Phase.CLING
+	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8, CHEST_HEIGHT if clings else 0.0, clings)
 	_set_phase(Phase.DIG)
 
 
@@ -194,6 +200,27 @@ func _dig() -> void:
 ## poeira de veil cobre quem está ali.
 func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0, veil := true) -> void:
 	Debris.spout(self, global_position, counts, puffs, force, height, veil)
+
+
+## Põe o monte na camada dos efeitos de chão, embaixo de quem está de pé. Ele persegue o
+## Giorgino e para embaixo dele, e por cima o tapava bem na hora de sair dali.
+func _burrow() -> void:
+	if art == _body:
+		art = CreatureArt.new()
+		art.sheet = MOUND
+		art.bar_shown = false
+		_body.visible = false
+		FloorEffects.of(self).add_child(art)
+	art.global_position = _body.global_position
+
+
+## Tira o monte do chão e devolve o corpo dela.
+func _surface() -> void:
+	if art == _body:
+		return
+	art.queue_free()
+	art = _body
+	art.settle()
 
 
 ## Debaixo do chão, o monte corre atrás do Giorgino. Da segunda vez, corre para onde ele
@@ -225,6 +252,8 @@ func _turn_soil() -> void:
 	OneShot.spawn(self, FURROW, StringName("rest_%d" % (_furrows % 3)), global_position, false)
 	if _furrows % 2 == 0:
 		_throw_dirt({&"small": 1}, 0, 0.6)
+	# A terra que ele acabou de virar fica debaixo dele.
+	art.move_to_front()
 
 
 ## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
@@ -412,8 +441,11 @@ func _update_visuals() -> void:
 			clip = &"cling"
 		Phase.DIZZY:
 			clip = &"dizzy"
-	art.dizzy = _phase == Phase.DIZZY
-	art.bar_shown = _sheet_now() == core_sheet
-	# Da parede, ela some para dentro da poeira.
-	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
+	if _sheet_now() == MOUND:
+		_burrow()
+	else:
+		_surface()
+		art.dizzy = _phase == Phase.DIZZY
+		# Da parede, ela some para dentro da poeira.
+		art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
 	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)
