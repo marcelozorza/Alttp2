@@ -5,11 +5,12 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/sfx_test.tscn
 ##
 ## Confere que cada som da tabela tem a receita, o arquivo e quem o peça, sem sobra em
-## nenhum dos três, e que as tomadas de um som se revezam. Confere de que lado e com que
-## volume se ouve o que está na tela e fora dela. Depois aciona, nas bancadas, os
-## mecanismos de sala, ouve a voz de cada inimigo e de cada chefe, luta com os que têm
-## som próprio e confere o que se ouve e o que tem de ficar em silêncio. Cada conferência
-## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## nenhum dos três, que todos abrem e que as tomadas de um som se revezam. Confere de
+## que lado e com que volume se ouve o que está na tela e fora dela. Depois aciona, nas
+## bancadas, os mecanismos de sala, ouve a voz de cada inimigo e de cada chefe, luta
+## com os que têm som próprio e confere o que se ouve e o que tem de ficar em silêncio.
+## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada
+## no projeto.
 
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
@@ -118,6 +119,14 @@ func _check_table() -> void:
 	_expect("sons sem arquivo: %s" % [_missing(takes, files)], files.has_all(takes.keys()))
 	_expect("arquivos sem uso: %s" % [_missing(files, takes)], takes.has_all(files.keys()))
 	_expect("sons que ninguém pede: %s" % [_missing(table, asked)], asked.has_all(table.keys()))
+	var silent: Array = takes.keys().filter(_is_silent)
+	_expect("sons que não abrem: %s" % [silent], silent.is_empty())
+
+
+## A importação do Godot pode cair no meio e deixar o WAV na lista sem o som dele.
+func _is_silent(file: StringName) -> bool:
+	var stream := load("%s%s.wav" % [Sfx.FOLDER, file]) as AudioStream
+	return stream == null or stream.get_length() == 0.0
 
 
 ## Os nomes que o padrão acha no texto, como chaves.
