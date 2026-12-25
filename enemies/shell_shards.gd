@@ -8,8 +8,9 @@ extends Node2D
 ## É só desenho: nada no jogo o lê. O lugar de cada caco sai da casa e do tick da quebra
 ## (world/cell_lot.gd), porque um sorteio do Godot mudaria os que vêm depois dele no jogo.
 ##
-## No chão, os cacos ficam na camada dos efeitos dele, embaixo de todos. No ar, os que vão
-## cair na frente do chefe passam por cima dele, e os outros, por trás.
+## Os cacos ficam na camada dos efeitos de chão, embaixo de todos, e nunca tapam o Giorgino
+## nem o aviso de um golpe. Só na queda, os que vão cair na frente do chefe passam por cima
+## dele. Na volta, somem atrás do corpo.
 
 const GROUP := &"shell_shards"
 const STEP_DUST := preload("res://art/step_dust.res")
@@ -32,6 +33,10 @@ const REACH := Vector2(54.0, 96.0)
 const DEPTH := 0.56
 ## Folga entre um caco e a parede.
 const WALL_GAP := 9.0
+## Meia largura de um caco no chão, do miúdo à peça inteira. Um não cai em cima do outro, e
+## quem não acha lugar livre tenta outro, tantas vezes.
+const RADIUS := Vector2(3.0, 13.0)
+const TRIES := 6
 ## Ticks da volta para o corpo, e a parte dela em que cada um ainda espera a sua vez.
 const RETURN_TICKS := 12
 const RETURN_STAGGER := 0.42
@@ -63,6 +68,7 @@ class Shard:
 	## Primeiro quadro dele na folha.
 	var first := 0
 	var heavy := false
+	var radius := 0.0
 	## De onde sai: o lado, em pixels, e a altura.
 	var start := 0.0
 	var height := 0.0
@@ -151,13 +157,12 @@ func _has_crumbled() -> bool:
 # --- A quebra ---------------------------------------------------------------
 
 
-## As peças que se reconhecem caem à vista, uma de cada lado e na frente dele. As soltas se
-## espalham em roda, poucas atrás, onde o corpo as taparia.
+## As peças que se reconhecem caem à vista, uma de cada lado e na frente dele, e as soltas, em
+## roda delas.
 func _throw_all() -> void:
 	_salt = Clock.tick
 	_dust_clip = StringName(Chapter.theme_under(self, global_position).name)
 	var mirror := 1.0 if _lot(0) < 0.5 else -1.0
-	var first := _lot(1)
 	var whole := 0
 	var loose := 0
 	for clip: StringName in _sheet.clips:
@@ -165,14 +170,13 @@ func _throw_all() -> void:
 		if PARTS.has(part):
 			var side := mirror if whole % 2 == 0 else -mirror
 			var way := Vector2(side, 0.66 - 0.5 * (whole / 2)).normalized()
-			_throw(clip, way.rotated((_lot(whole + 2) - 0.5) * 0.4), 0.4, 1.0, PARTS[part])
+			way = way.rotated((_lot(whole + 2) - 0.5) * 0.4)
+			_throw(clip, _floor_at(way, 0.4), 1.0, PARTS[part])
 			whole += 1
 		for copy: int in LOOSE.get(part, [0])[0]:
 			loose += 1
-			# A razão áurea espalha por igual qualquer quantidade.
-			var around := 0.5 + 1.6 * (fposmod(first + loose * 0.618, 1.0) - 0.5)
-			var height := lerpf(0.25, 0.85, _lot(loose + 40))
-			_throw(clip, Vector2.from_angle(PI * around), _lot(loose + 20), LOOSE[part][1], height)
+			var weight: float = LOOSE[part][1]
+			_throw(clip, _free_spot(loose, weight), weight, lerpf(0.25, 0.85, _lot(loose + 40)))
 	# Os da frente cobrem os do fundo.
 	_shards.sort_custom(func(one: Shard, other: Shard) -> bool: return one.rest.y < other.rest.y)
 	for shard: Shard in _shards:
@@ -181,26 +185,48 @@ func _throw_all() -> void:
 	_settle_ticks += STEP_DUST.duration(_dust_clip)
 
 
-## Um caco para o lado de way, tão longe quanto far diz, de 0 a 1. weight vai do miúdo, 0, à
-## peça inteira, 1, e height é de que altura do corpo ele sai.
-func _throw(clip: StringName, way: Vector2, far: float, weight: float, height: float) -> void:
+## Um caco que para em rest. weight vai do miúdo, 0, à peça inteira, 1, e height é de que
+## altura do corpo ele sai.
+func _throw(clip: StringName, rest: Vector2, weight: float, height: float) -> void:
 	var shard := Shard.new()
 	var order := _shards.size()
 	shard.first = (_sheet.clips[clip] as PackedInt32Array)[0]
 	shard.heavy = weight > 0.6
+	shard.radius = lerpf(RADIUS.x, RADIUS.y, weight)
 	shard.height = -_body.position.y * height
-	shard.start = way.x * _body.size.x * 0.3
-	shard.rest = _floor_at(way * Vector2(1.0, DEPTH) * lerpf(REACH.x, REACH.y, far))
-	shard.landing = shard.rest.lerp(Vector2(shard.start, 0.0), HOP_SHARE)
+	shard.start = rest.x / REACH.y * _body.size.x * 0.4
+	shard.rest = rest
+	shard.landing = rest.lerp(Vector2(shard.start, 0.0), HOP_SHARE)
 	shard.flight = roundi(lerpf(FLIGHT.x, FLIGHT.y, weight) + 4.0 * _lot(order + 60))
 	shard.spins = lerpf(2.6, 1.2, weight) * (1.0 if _lot(order + 80) < 0.5 else -1.0)
 	shard.turn = clampf(weight * 0.8 + 0.2 * _lot(order + 100), 0.0, 1.0)
 	_shards.append(shard)
 
 
-## O ponto do chão mais perto do pedido em que um caco cabe: dentro da sala e em cima do piso.
-func _floor_at(spot: Vector2) -> Vector2:
+## O lugar de um pedaço solto, sem outro caco embaixo. Poucos caem atrás do chefe, onde o corpo
+## os taparia.
+func _free_spot(order: int, weight: float) -> Vector2:
+	var radius := lerpf(RADIUS.x, RADIUS.y, weight)
+	var spot := Vector2.ZERO
+	for attempt: int in TRIES:
+		# A razão áurea espalha por igual qualquer quantidade.
+		var turn := fposmod(_lot(1) + (order + attempt * 5) * 0.618, 1.0)
+		var way := Vector2.from_angle(PI * (0.5 + 1.6 * (turn - 0.5)))
+		spot = _floor_at(way, _lot(order + attempt * 29 + 20))
+		if _shards.all(_is_clear_of.bind(spot, radius)):
+			break
+	return spot
+
+
+func _is_clear_of(shard: Shard, spot: Vector2, radius: float) -> bool:
+	return shard.rest.distance_to(spot) > shard.radius + radius
+
+
+## Um ponto do chão para o lado de way, tão longe quanto far diz, de 0 a 1. Ele encurta até
+## caber na sala e cair em cima do piso.
+func _floor_at(way: Vector2, far: float) -> Vector2:
 	var chapter := Chapter.find(get_tree())
+	var spot := way * Vector2(1.0, DEPTH) * lerpf(REACH.x, REACH.y, far)
 	for share: float in [1.0, 0.8, 0.6, 0.4]:
 		var point := global_position + spot * share
 		if _who.arena.has_area():
@@ -273,12 +299,12 @@ func _draw_flecks(age: int) -> void:
 		)
 
 
-## Os cacos de uma das camadas: a de cima leva os que voam na frente do chefe.
+## Os cacos de uma das camadas. A de cima leva os que caem na frente do chefe.
 func _draw_shards(canvas: Node2D, age: int, left: int, above: bool) -> void:
 	for index: int in _shards.size():
 		var shard := _shards[index]
 		var back := _return_share(shard, left)
-		var flying := back > 0.0 or age < shard.flight + HOP_TICKS
+		var flying := age < shard.flight + HOP_TICKS
 		if back >= 1.0 or above != (flying and shard.rest.y > 0.0):
 			continue
 		if back > 0.0:

@@ -104,17 +104,9 @@ def _harpoon(m):
 
 
 def _face(m):
-    """A cara da estátua, de olhos apagados, sem a bochecha e a ponta da orelha de um lado, que
-    se perderam na quebra."""
+    """A cara da estátua, de olhos apagados e rachada."""
     with m.push((1.4, 0.6, -3.0), (6, 20, -15), 0.70):
         head(m, BLIND, "fierce", 0.0)
-        at, turn = m.here().at, m.here().turn
-
-    def window(point):
-        x, y, z = ((np.asarray(point, np.float32) - at) @ turn).T / 0.70
-        return (z < 0) | (x - np.maximum(y, -4.0) * 0.35 < 12.0 + 1.9 * np.sign(np.sin(y * 0.46 + 0.9)) + np.sin(y * 0.9))
-
-    m.window = window
 
 
 def _paw(m, material, claw):
