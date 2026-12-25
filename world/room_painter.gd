@@ -92,10 +92,13 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		var place := ChapterMap.pixels_of(Rect2i(patch[1], piece.size))
 		piece.position.y += DungeonTheme.PATCH_ROW * _map.height_level(patch[1])
 		canvas.draw_texture_rect_region(look.patches, place, ChapterMap.pixels_of(piece))
-	for cell: Vector2i in ChapterMap.cells_in(decor.area):
-		if _shape.is_floor(cell):
-			_paint_shadows(canvas, look, cell)
-			_cast_block(canvas, look, cell)
+	# Uma volta para cada sombra. A do bloco solto não tem textura, e revezar as duas casa por casa
+	# partia o desenho da sala em centenas de pedidos.
+	var floors := ChapterMap.cells_in(decor.area).filter(_shape.is_floor)
+	for cell: Vector2i in floors:
+		_paint_shadows(canvas, look, cell)
+	for cell: Vector2i in floors:
+		_cast_block(canvas, look, cell)
 	for one: Array in decor.pedestals:
 		Pedestal.paint_base(canvas, look, one[0], one[1])
 	for corner: Vector2 in decor.piers:
