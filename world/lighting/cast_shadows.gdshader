@@ -32,11 +32,20 @@ const float FULL = 0.24;
 // Altura do corpo em que a sombra cai ao mínimo, e o mínimo.
 const float TALL = 70.0;
 const float TIP = 0.25;
+// A de um objeto parado é só a da base e do corpo baixo, até esta altura: deitado inteiro, um
+// baú aberto parecia uma laje solta ao lado dele. Ela sai da base na largura toda e se fecha
+// em curva, em dois degraus: até onde vai o miolo, e a força dele e a da beira.
+const float LOW = 20.0;
+const float CORE = 0.72;
+const vec2 STEPS = vec2(0.68, 0.34);
 
 varying vec2 at;
 varying float high;
 varying flat float force;
 varying flat float level;
+// De um objeto parado, o lugar na base, de -1 a 1.
+varying float across;
+varying flat float rests;
 
 // Deita o ponto para longe das luzes em volta de foot, e devolve a força da sombra.
 // broad é verdadeiro no desenho de um móvel largo, e row é o lado para onde segue a fila
@@ -74,6 +83,8 @@ void vertex() {
 	vec2 foot = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy;
 	level = level_under(foot);
 	high = -VERTEX.y;
+	across = sign(VERTEX.x);
+	rests = step(COLOR.a, 0.75);
 	if (sun == vec2(0.0)) {
 		bool broad = COLOR.r < 0.5;
 		force = lay_from_lamps(foot, broad, broad ? vec2(0.0) : 1.0 - COLOR.gb, VERTEX);
@@ -109,7 +120,13 @@ void fragment() {
 	if (sunny) {
 		falls *= 1.0 - texture(shade, at / area).a;
 	} else {
-		falls *= here.g * clamp(1.0 - high / TALL, TIP, 1.0);
+		falls *= here.g;
+		if (rests > 0.5) {
+			float away = length(vec2(across, max(high, 0.0) / LOW));
+			shape = step(0.5, shape) * (away < CORE ? STEPS.x : away < 1.0 ? STEPS.y : 0.0);
+		} else {
+			falls *= clamp(1.0 - high / TALL, TIP, 1.0);
+		}
 	}
 	COLOR = vec4(mix(vec3(1.0), sunny ? sunless : SHADE, shape * falls), 1.0);
 }

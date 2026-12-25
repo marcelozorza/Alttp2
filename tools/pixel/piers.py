@@ -93,15 +93,16 @@ def pier(name, spec):
         elif name == "moss":
             _creeper(piece, seed)
     elif name in ("castle", "keep", "sky"):
-        metal, inlay = {"castle": (3, None), "keep": (2, "red"), "sky": (3, None)}[name]
+        # O painel do castelo final é do vinho da parede, e sem cravo no meio: vermelho e com um
+        # ponto claro, ele parecia uma portinha com maçaneta.
+        metal, inlay = {"castle": (3, None), "keep": (2, ramp), "sky": (3, None)}[name]
         piece.slab(SHAFT, (16, FOOT - 5), ramp, 4)
         for x in (19, 23, 27):
             piece.down(x, (20, FOOT - 7), ramp, 2)
             piece.down(x + 1, (20, FOOT - 7), ramp, 5)
         if inlay:
             for x in range(20, 28):
-                piece.down(x, (22, FOOT - 9), inlay, 1 if x in (20, 27) else 2 if x > 21 else 3)
-            piece.dot(23, 27, "gold", (1, 3, 4))
+                piece.down(x, (22, FOOT - 9), inlay, 1 if x == 20 else 2 if x < 27 else 3)
         piece.slab(WIDE, (FOOT - 7, FOOT), ramp, 4)
         piece.slab(WIDE, (9, 16), ramp, 5 if name == "sky" else 4)
         for y in (17, FOOT - 9):

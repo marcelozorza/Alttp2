@@ -22,6 +22,10 @@ var foot := 0.0
 var walks := false
 ## De quem é uma peça de uma fila, como a estaca de uma grade, o lado para onde ela segue.
 var row := Vector2.ZERO
+## Verdadeiro para um objeto pousado no chão: as luzes só esticam a sombra da base dele.
+var rests := false
+## Falso para quem já tem a sombra desenhada no chão.
+var casts := true
 
 ## De quem se desenha a si mesmo: a folha, o quadro, o lugar e se está virado.
 var _sheet: SpriteSheet
@@ -71,11 +75,22 @@ static func stand(
 ) -> void:
 	GroundShadow.draw(node, Vector2(0.0, -2.0), shadow)
 	paint(node, sheet, index, at, flipped)
+	rest(node)
 
 
 ## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de side.
 static func line_up(node: Node2D, side: Vector2) -> void:
 	_of(node).row = side
+
+
+## Diz que node, já inscrito, é um objeto pousado no chão.
+static func rest(node: Node2D) -> void:
+	_of(node).rests = true
+
+
+## Diz que node, já inscrito, tem a sombra dele desenhada no chão por outro.
+static func shade_apart(node: Node2D) -> void:
+	_of(node).casts = false
 
 
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.

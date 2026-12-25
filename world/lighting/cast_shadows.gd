@@ -27,6 +27,8 @@ const WIDE := 64.0
 const BROAD := Color.BLACK
 ## A cor da peça de uma fila, que diz ao shader para que lado a fila segue.
 const LINED := {Vector2.RIGHT: Color.MAGENTA, Vector2.DOWN: Color.YELLOW}
+## O alfa da cor de um objeto pousado no chão, que diz ao shader que a sombra é só a da base.
+const RESTING := 0.5
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
@@ -195,7 +197,7 @@ func _physics_process(_delta: float) -> void:
 	if not visible:
 		return
 	if Clock.tick % Footing.LOOK_TICKS == 0:
-		_near = Footing.near(self, REACH)
+		_near = Footing.near(self, REACH).filter(func(one: Footing) -> bool: return one.casts)
 	for one: Footing in _near:
 		if one.is_shown():
 			one.body.set_instance_shader_parameter(&"foot", one.place())
@@ -219,4 +221,5 @@ func _draw() -> void:
 func _lay(one: Footing) -> void:
 	var place := one.place()
 	draw_set_transform(ArtTexture.pixel(place))
-	one.trace(self, one.body.global_position - place, LINED.get(one.row, Color.WHITE))
+	var mark := Color(LINED.get(one.row, Color.WHITE), RESTING if one.rests else 1.0)
+	one.trace(self, one.body.global_position - place, mark)

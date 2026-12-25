@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import emblems, palette, piers, sides, stairs, trim
+from . import brinks, emblems, palette, piers, sides, stairs, trim
 from .foliage import moss
 from .ground import (
     T,
@@ -438,7 +438,7 @@ def lip_pieces(ramp):
     out = []
     for side in "nesw":
         image = np.zeros((T, T, 4), np.uint8)
-        tones = {"n": [5, 4], "w": [6, 5], "e": [1, 3], "s": [6, 4, 2, 1, 1, 1]}[side]
+        tones = {"n": [6, 5, 4], "w": [6, 5], "e": [1, 3], "s": [6, 4, 2, 1, 1, 1]}[side]
         for i, tone in enumerate(tones):
             i2 = len(tones) - 1 - i if side == "s" else i
             target = {"n": (i, slice(None)), "s": (T - 1 - i2, slice(None)), "w": (slice(None), i), "e": (slice(None), T - 1 - i)}[side]
@@ -768,6 +768,10 @@ def atlas(name):
         put(image, *((20 + i, 11) if i < 4 else (i - 4, 11)))
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
+    # Em volta do céu da torre não há buraco, e sim ilhas.
+    if name != "sky":
+        for i, image in enumerate(brinks.pieces(spec, seed + 61, **spec.get("hole", {}))):
+            put(image, 22 + i % 2, 12 + i // 2)
     put(piers.pier(name, spec), 4, 0)
     for i, image in enumerate(emblems.pieces(name, spec)):
         put(image, 16, i * 4)
