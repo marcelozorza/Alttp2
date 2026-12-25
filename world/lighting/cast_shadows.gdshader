@@ -139,22 +139,6 @@ float left_of_base() {
 	return 1.0 - max(along - sqrt(inside / whole), 0.0);
 }
 
-// Quanto do quadro de alguém cai neste ponto, com a beira mais macia quanto mais longe do
-// pé. A do sol é nítida como a pintada no chão.
-float shape_of_body(sampler2D sheet, vec2 uv, vec2 texel, vec2 low, vec2 top) {
-	vec2 blur = texel * (sun != vec2(0.0) ? 0.5 : 0.4 + max(high, 0.0) * 0.04);
-	float shape = 0.0;
-	for (int y = -1; y <= 1; y++) {
-		for (int x = -1; x <= 1; x++) {
-			vec2 from = uv + vec2(float(x), float(y)) * blur;
-			if (all(greaterThan(from, low)) && all(lessThan(from, top))) {
-				shape += texture(sheet, from).a / 9.0;
-			}
-		}
-	}
-	return shape;
-}
-
 void fragment() {
 	bool sunny = sun != vec2(0.0);
 	if (sunny && is_behind_wall(at, 0.0, 0.0)) {
@@ -168,10 +152,22 @@ void fragment() {
 		float left = left_of_base() + (dots - 0.47) * BLEND;
 		falls *= here.g * (left > 0.5 ? STEPS.x : left > 0.0 ? STEPS.y : 0.0);
 	} else {
+		// Quanto do quadro de alguém cai neste ponto, com a beira mais macia quanto mais longe do
+		// pé. A do sol é nítida como a pintada no chão.
+		vec2 blur = TEXTURE_PIXEL_SIZE * (sunny ? 0.5 : 0.4 + max(high, 0.0) * 0.04);
 		// Num quadro espelhado, o tamanho vem negativo.
 		vec2 low = REGION_RECT.xy;
 		vec2 top = low + abs(REGION_RECT.zw);
-		falls *= shape_of_body(TEXTURE, UV, TEXTURE_PIXEL_SIZE, low, top);
+		float shape = 0.0;
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec2 from = UV + vec2(float(x), float(y)) * blur;
+				if (all(greaterThan(from, low)) && all(lessThan(from, top))) {
+					shape += texture(TEXTURE, from).a / 9.0;
+				}
+			}
+		}
+		falls *= shape;
 		if (sunny) {
 			falls *= 1.0 - texture(shade, at / area).a;
 		} else if (heavy > 0.5) {
