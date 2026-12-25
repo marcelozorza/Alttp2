@@ -116,15 +116,17 @@ def _pincer(m, at, turn, gape, shell, tip, size):
         m.box((0, 0.2, 9.0 + 8.0 * shut), (2.4, 2.0 + 1.0 * bow, 1.0 + 9.0 * shut), SLIT)
 
 
-def _legs(m, clip, turn, drop, press, shell):
+def _legs(m, clip, turn, drop, press, shell, fan=0.0):
     """Três pares de pernas em arco, de joelho alto e ponta fina. Caído, elas abrem.
     Recolhido, elas se dobram debaixo da casca. Na pancada, os joelhos abrem com o peso, e
-    as pontas ficam no lugar."""
+    as pontas ficam no lugar. Com fan, elas abrem em leque e erguem mais as pontas, para
+    aparecerem por baixo das pinças."""
     moving, flat, tuck = clip in ("walk", "charge"), 1.0 if clip == "fallen" else 0.0, 1.0 if clip == "rest" else 0.0
     for side in (-1, 1):
         for i, (z, out) in enumerate(((7.0, 49.0), (-5.0, 52.0), (-17.0, 46.0))):
             step = turn * (2 if clip == "charge" else 1) + i * 2.1 + (math.pi if side > 0 else 0)
-            dz, up = (math.sin(step) * 7.0, max(0.0, math.cos(step)) * 7.0) if moving else (0.0, 0.0)
+            dz, up = (math.sin(step) * 7.0, max(0.0, math.cos(step)) * (7.0 + fan * 4.0)) if moving else (0.0, 0.0)
+            out += fan * ((1.0, 5.0, 13.0)[i] + math.sin(step) * 3.0)
             hip = np.array([side * 18.0, 14.0 - drop * 0.6, z * 0.8])
             knee = np.array([side * out * (0.74 + flat * 0.10 - tuck * 0.10 + press * 0.11), 31.0 - drop - press * 2.0 - flat * 6.0 - tuck * 3.0 + up * 0.8, z * (1.35 + press * 0.15) + dz * 0.6])
             foot = np.array([side * out * (1.0 + flat * 0.22 - tuck * 0.34), 0.8 + up, z * (1.7 - tuck * 0.3) + dz])
@@ -270,7 +272,8 @@ def crab(clip, t, skin="shell", aside=False):
         hands = [np.array([side * 47.0, 5.0, 25.0]) for side in (-1, 1)]
         ways, gape, drop, tilt, mood = [(side * 0.30, -0.10, 0.95) for side in (-1, 1)], 44.0, 13.0, 7.0, "dizzy"
     bob = abs(math.cos(turn)) * 2.0 if clip in ("walk", "charge") else 0.0
-    _legs(m, clip, turn, drop, press, horn)
+    # De frente e de costas, as pinças levantadas tapavam as pernas de quem anda.
+    _legs(m, clip, turn, drop, press, horn, 1.0 if clip == "walk" and not aside else 0.0)
     with m.push((0, 14.0 - drop + bob, 0), (tilt, 0, wave * 1.5 if clip == "walk" else 0)):
         with m.push((0, -14.0, 0)):
             m.ball((0, 14.0, 2.0), (25.0, 9.4, 21.0), BODY)
