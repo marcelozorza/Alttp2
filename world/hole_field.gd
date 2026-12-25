@@ -43,8 +43,8 @@ var landings: Dictionary[Vector2i, Vector2i] = {}
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
-## Centro da última casa de chão em que o personagem pisou. A de uma porta aberta não
-## conta: ela pode fechar durante a queda, e ele voltaria para dentro das barras.
+## Centro da última casa de chão em que o personagem pisou, das que servem para voltar
+## (_is_safe).
 var _last_firm := Vector2.INF
 
 
@@ -100,7 +100,7 @@ func _check_player() -> void:
 		return
 	var cell := ChapterMap.cell_of(player.global_position)
 	if not cells.has(cell):
-		if not player.is_airborne() and not ChapterMap.is_slot(_map.tile(cell)):
+		if not player.is_airborne() and _is_safe(cell):
 			_last_firm = ChapterMap.center_of(cell)
 		return
 	if player.is_floating() and not abyss_cells.has(cell):
@@ -114,3 +114,16 @@ func _check_player() -> void:
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)
+
+
+## Diz se dá para voltar à casa depois de cair. A de uma porta aberta não serve: ela
+## pode fechar durante a queda, e ele voltaria para dentro das barras. A que está no
+## vento também não: ele seria levado de novo para o buraco, sem parar.
+func _is_safe(cell: Vector2i) -> bool:
+	if ChapterMap.is_slot(_map.tile(cell)):
+		return false
+	var center := ChapterMap.center_of(cell)
+	for fan: Fan in get_tree().get_nodes_in_group(Fan.GROUP):
+		if fan.reaches(center):
+			return false
+	return true
