@@ -14,6 +14,21 @@ WOOD = "wood"
 # Uma carga, e a aba do lembrete do Select, com o meio do ícone dela.
 CHARGE = 9
 HINT, HINT_ICON = (114, 30), 18
+# A medalha do voo, com a folga dos raios em volta, e até onde a luz vai antes de a batida
+# valer. Ela só chega ao alto no tempo exato, no meio da janela.
+MEDAL = 48
+VALID = 0.8
+# A pata gravada nela, pequena demais para sair da conta.
+MARK = """
+..##..##..
+..##..##..
+##......##
+##.####.##
+..######..
+.########.
+.########.
+..##..##..
+"""
 BAR = (960, 60)
 # A última linha da viga, antes do fio escuro de baixo, e o meio das tábuas.
 BEAM, MIDDLE = 56, 27.5
@@ -224,3 +239,56 @@ def hint(glow):
     halo = (hollow > 0) & (lit >= 0) & (glow > 0)
     image[halo, :3] = colors[np.clip(lit, 0, 3)][halo]
     return image
+
+
+def medal(level, rays=0.0, mood="calm"):
+    """A medalha da coleira, que marca o ritmo do voo: o fundo dela se enche de luz de baixo
+    para cima, até level, de 0 a 1. rays é o comprimento dos raios em volta, em pixels. mood
+    é calm, open, na janela, struck, no acerto, e missed, no erro."""
+    x, y = grid(MEDAL, MEDAL)
+    image = fx.blank(MEDAL, MEDAL)
+    ramp = "red" if mood == "missed" else "gold"
+    colors = palette.ramp(ramp)
+    r = 12.4 if mood in ("open", "struck") else 11.4
+    loop = np.minimum(disc(x, y + r + 1.6, 3.6, 1.0), 2.2 - disc(x, y + r + 1.6, 3.6, 1.0))
+    layer(image, loop, ramp, 0.60, 1.4, 1.2)
+    layer(image, disc(x, y, r, 1.0), ramp, 0.86 if mood == "open" else 0.56, 2.6, 2.0)
+    face = disc(x, y, r - 2.9, 1.0)
+    layer(image, face, ramp, 0.05, 2.0, 0.0)
+    inside, half = face > 0, r - 2.9
+    mark = np.array([[dot == "#" for dot in row] for row in MARK.split()])
+    paw = np.zeros_like(inside)
+    paw[MEDAL // 2 - 4 : MEDAL // 2 + 4, MEDAL // 2 - 5 : MEDAL // 2 + 5] = mark & (mood != "missed")
+    image[paw, :3] = colors[1]
+    # A luz: a beira branca, uma faixa clara e o ouro no fundo.
+    under = y - (half - 2 * half * level)
+    lit = inside & (under > 0) & (level > 0)
+    image[lit, :3] = colors[3 if mood == "missed" else 4]
+    if mood != "missed":
+        image[lit & (under < 5), :3] = colors[5]
+        image[lit & (under < 1.2), :3] = palette.rgb(palette.WHITE)
+    image[lit & paw, :3] = colors[3]
+    # Dois cortes no aro dizem de que altura em diante a batida vale.
+    notch = (np.abs(y - (half - 2 * half * VALID)) < 0.8) & (disc(x, y, r, 1.0) > 0) & ~inside & (np.abs(x) > 5)
+    image[notch, :3] = palette.rgb(palette.INK)
+    if mood == "struck":
+        image[disc(x, y, r, 1.0) > 0, :3] = colors[5]
+        image[inside, :3] = palette.rgb(palette.WHITE)
+        image[paw, :3] = colors[4]
+    if mood == "missed":
+        cross = inside & (np.abs(np.abs(x) - np.abs(y)) < 1.6) & (np.abs(x) < 6)
+        image[cross, :3] = colors[5]
+    return fx.over(_rays(x, y, r, rays), image) if rays > 0 else image
+
+
+def _rays(x, y, r, reach):
+    """Oito pontas de luz que saem de trás de um disco, com contorno, para se ler em
+    qualquer piso."""
+    away = ((np.arctan2(y, x) / (np.pi / 4) + 0.5) % 1 - 0.5) * np.pi / 4
+    along, across = np.hypot(x, y) * np.cos(away), np.abs(np.hypot(x, y) * np.sin(away))
+    share = (along - r) / (reach + 1.5)
+    ray = fx.blank(*x.shape[::-1])
+    body = (share <= 1) & (across < 3.0 * (1 - share)) & (along > r - 3)
+    ray[body] = (*palette.ramp("gold")[4], 255)
+    ray[body & (across < 1.0)] = (*palette.ramp("gold")[5], 255)
+    return fx.outline(ray)

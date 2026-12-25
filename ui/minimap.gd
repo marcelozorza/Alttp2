@@ -57,10 +57,11 @@ var _chapter: Chapter
 var _side := 1.0
 
 
-## Uma passagem da divisa: a distância em casas do canto da sala ao meio dela, e a casa da
-## porta que a fecha, se há uma.
+## Uma passagem da divisa: a distância em casas do canto da sala ao meio dela, a casa do
+## meio, do lado de fora, e a da porta que a fecha, se há uma.
 class Opening:
 	var at := 0.0
+	var beyond := ChapterMap.NO_CELL
 	var door := ChapterMap.NO_CELL
 
 
@@ -133,7 +134,8 @@ func _paint_ways_out(image: Image, room: Rect2i, doors: bool) -> void:
 		for opening: Opening in _openings(_chapter.map, room, side):
 			var tone := _door_tone(opening.door)
 			if (tone.a > 0.0) == doors:
-				var place := _corridor(block, side, opening.at * _side)
+				var next := _block(_chapter.rooms.of_cell(opening.beyond))
+				var place := _corridor(block, next, side, opening.at * _side)
 				image.fill_rect(place, INK)
 				# O chão dele entra pelo contorno das duas salas.
 				var along := side.abs()
@@ -150,10 +152,14 @@ func _door_tone(cell: Vector2i) -> Color:
 	return DOORS[_chapter.map.block_at(cell)]
 
 
-## O corredor que sai de um bloco pelo lado side, a at pixels do canto dele.
-static func _corridor(block: Rect2i, side: Vector2i, at: float) -> Rect2i:
+## O corredor que sai de um bloco para o vizinho pelo lado side, a at pixels do canto
+## dele. Perto de uma quina, ele se afasta dela até caber na frente dos dois.
+static func _corridor(block: Rect2i, next: Rect2i, side: Vector2i, at: float) -> Rect2i:
 	var middle := roundi(at) - CORRIDOR / 2
 	var place := Rect2i(block.position + Vector2i(middle, middle), Vector2i.ONE * CORRIDOR)
+	var low := block.position.max(next.position)
+	var high := (block.end.min(next.end) - place.size).max(low)
+	place.position = place.position.clamp(low, high)
 	if side.x != 0:
 		place.size.x = GAP.x
 		place.position.x = block.end.x if side.x > 0 else block.position.x - GAP.x
@@ -216,8 +222,10 @@ static func _measure_openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> 
 			run_start = i
 		elif not open and run_start >= 0:
 			var opening := Opening.new()
+			var middle := inner + along * ((run_start + i) / 2)
 			opening.at = (run_start + i) / 2.0
-			opening.door = _door_near(map, inner + along * ((run_start + i) / 2), side)
+			opening.beyond = middle + side
+			opening.door = _door_near(map, middle, side)
 			result.append(opening)
 			run_start = -1
 	return result
