@@ -61,7 +61,9 @@ func _check_stairwell() -> void:
 	Input.action_press(&"move_up")
 	await _frames(PASSAGE)
 	var rooms := _chapter.rooms
-	_expect("escada: chega ao pé da outra ponta, %s" % _here(), _here() == Vector2i(32, 1))
+	# A escada tem duas casas de largura, e ele sai pelo meio dela, na divisa das duas.
+	var foot := _here() in [Vector2i(32, 1), Vector2i(33, 1)]
+	_expect("escada: chega ao pé da outra ponta, %s" % _here(), foot)
 	_expect("escada: a sala é a de baixo", rooms.current == DOWNSTAIRS)
 	_expect("escada: o jogo volta a correr", not get_tree().paused)
 	await _frames(PASSAGE)

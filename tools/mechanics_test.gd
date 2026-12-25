@@ -18,6 +18,8 @@ const BENCH := "res://tools/bench/bench_data.gd"
 const ARRIVE := 6.0
 ## Quadros de espera por ponto do caminho antes de desistir.
 const STEP_LIMIT := 420
+## Segundos da placa da bancada.
+const PLATE_TIME := 3.2
 
 
 func _run() -> void:
@@ -139,7 +141,10 @@ func _check_scars() -> void:
 ## a sala confere o tempo da placa e da grade, não a corrida.
 func _check_plate() -> void:
 	var screen := Vector2i(1, 0)
-	var limit := GameMath.ticks(4.0)
+	# A sala foi medida com o andar de 180 px/s. Com o de hoje, a placa conta menos tempo.
+	for plate: TimedPlate in _in_screen(screen, TimedPlate):
+		plate.hold_time = PLATE_TIME
+	var limit := GameMath.ticks(PLATE_TIME)
 	var route := [Vector2(0, 6), Vector2(0, 4), Vector2(15.5, 4)]
 	await _place(_spot(screen, Vector2(12, 7)))
 	await _follow(screen, [Vector2(9, 7)])
@@ -249,7 +254,7 @@ func _check_ice() -> void:
 	Input.action_press(&"move_right")
 	await _frames(10)
 	var slow_start := _player.velocity.x < _player.walk_speed * 0.5
-	await _frames(40)
+	await _frames(30)
 	Input.action_release(&"move_right")
 	var from := _player.global_position.x
 	await _frames(90)

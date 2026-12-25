@@ -179,8 +179,8 @@ FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
 # Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
 WIND_REACH = 7
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
-# Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo, por 0,5 s
-# com a mola e 0,65 s com a mola forte (player/leap.gd).
+# Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo (air_speed, em
+# player/player.gd), por 0,5 s com a mola e 0,65 s com a mola forte (player/leap.gd).
 LEAPS = {"SPRING": 90 / 32, "STRONG_SPRING": 117 / 32}
 
 
