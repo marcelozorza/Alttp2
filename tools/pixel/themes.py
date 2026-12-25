@@ -609,7 +609,10 @@ def _face_seed(spec, variant):
 
 
 def atlas(name):
-    spec = THEMES[name]
+    # A cal cobre só as paredes das salas. O degrau e as paredes do buraco são do que segura o
+    # piso, que no moinho é tábua.
+    walls = THEMES[name]
+    spec = dict(walls, plaster=False)
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
     sheet = np.zeros((ROWS * T, COLUMNS * T, 4), np.uint8)
     put = lambda image, column, row: over(sheet, image, (row * T, column * T))
@@ -620,12 +623,10 @@ def atlas(name):
     put(lid_texture(wall, seed + 300, spec["cap"]), 5, 0)
     for i, image in enumerate(lid_rims(wall)):
         put(image, 9 + i, 0)
-    # O degrau e a parede do buraco são do que segura o piso, que no moinho é tábua, sem cal.
-    bare = dict(spec, plaster=False)
-    faces = [masonry(bare, _face_seed(spec, variant))[0] for variant in range(2)]
+    faces = [masonry(spec, _face_seed(spec, variant))[0] for variant in range(2)]
     for variant in range(2):
-        put(front(spec, masonry(spec, _face_seed(spec, variant))[0]), variant * 4, 4)
-        for i, image in enumerate(_wall_details(name, spec, variant)):
+        put(front(walls, masonry(walls, _face_seed(walls, variant))[0]), variant * 4, 4)
+        for i, image in enumerate(_wall_details(name, walls, variant)):
             put(image, variant * 4 + i, 6)
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
@@ -634,12 +635,12 @@ def atlas(name):
         put(image, i % 4, i // 4)
     for i, image in enumerate(sides.edges(wall)):
         put(image, i, 8)
-    for i, image in enumerate(sides.narrow_walls(spec, seed + 121)):
+    for i, image in enumerate(sides.narrow_walls(walls, seed + 121)):
         put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
     for i, side in enumerate("we"):
-        put(sides.wide_walls(spec, seed + 141 + i, side), 0, 36 + i)
+        put(sides.wide_walls(walls, seed + 141 + i, side), 0, 36 + i)
     for i in range(2):
-        put(sides.back(spec, seed + 131 + i), 8 + i * 4, 11)
+        put(sides.back(walls, seed + 131 + i), 8 + i * 4, 11)
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
