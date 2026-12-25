@@ -397,45 +397,65 @@ def piece(shape, ramp, size, seed, turn):
     return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
 
 
-def _haze(ramp, size, foot, balls, seed, t, merge):
-    """Funde as bolas em poeira, com foot no pé do quadro da folha. A beira é
-    mais rala, e com t de 0 a 1 ela se abre em furos e fica transparente."""
-    worn = 0.95 * max(0.0, (t - 0.42) / 0.58) ** 1.3
-    mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, worn=worn, merge=merge)
-    out = fx.paint(mask, 0.50 + 0.50 * light, ramp)
-    solid = np.interp(t, (0.0, 0.25, 0.6, 1.0), (240, 215, 165, 80))
-    out[..., 3] = np.where(mask, np.where(thick < 0.22, solid * 0.55, solid), 0).astype(np.uint8)
+def _settled(ramp, size, foot, balls, bites, seed, merge):
+    """Funde os gomos em poeira do chão, com a base assentada em foot."""
+    mask, light, _ = fx.cloud(*size, balls, seed, rough=0.07, merge=merge, bites=bites, frayed=0.14)
+    _, y = fx.grid(*size)
+    ground = foot[1] + 2 + 2.5 * fx.noise(*size, 7, seed)
+    return fx.paint(mask & (y < ground), 0.45 + 0.44 * light**1.4, ramp)
+
+
+def _footed(image, foot):
+    """Um desenho com o pé dele no pé do quadro da folha."""
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
-    canvas[top : top + size[1], left : left + size[0]] = out
+    canvas[top : top + image.shape[0], left : left + image.shape[1]] = image
     return canvas
 
 
 def dust(ramp, seed, t):
-    """Poeira da parede: incha depressa, sobe devagar e some. t vai de 0 a 1."""
-    size, foot, t = (126, 102), (63, 78), 0.10 + 0.80 * t
-    swell = 1 - (1 - t) ** 2.4
-    middle = foot[1] - 10
-    balls = [(foot[0], middle - 10 * t, 17 * (1 - 0.5 * t))]
-    for i, (a, b, c, d) in enumerate(fx.scatter(7, seed)):
-        angle = (i + a * 0.6) / 7 * 2 * np.pi
-        far = (8 + 24 * swell) * (0.55 + 0.5 * b)
-        r = 9 * (1 + c) * (0.62 + 0.62 * swell) * (1 - 0.76 * max(0.0, t - 0.45))
-        balls.append((foot[0] + np.cos(angle) * far, middle + np.sin(angle) * far * 0.55 - t * 9 * (1 + d), r))
-    return _haze(ramp, size, foot, balls, seed, t, 4.5)
+    """Poeira da parede e do piso: os gomos da fumaça das bombas (fx.lobes), que incham
+    depressa, sobem devagar e se abrem cedo, para não tapar quem está ali. t vai de 0 a 1."""
+    size, foot = (126, 102), (63, 78)
+    middle = (foot[0], foot[1] - 14)
+    balls, bites = fx.lobes(t, middle, 6, seed, 9, (8, 31), (9.0, 17.0), 14, slow=0.7, flat=0.46, shut=0.06)
+    more, eaten = fx.lobes(t, (middle[0], middle[1] - 5), 3, seed + 3, 3, (4, 15), (13.0, 18.0), 24, slow=0.7, flat=0.46, shut=0.14)
+    return _footed(_settled(ramp, size, foot, balls + more, bites + eaten, seed, 1.5), foot)
 
 
 def low_dust(ramp, t):
-    """Poeira rasteira: sai de baixo de uma base de uma casa e corre rente ao
-    chão para os dois lados. t vai de 0 a 1."""
-    size, foot, t = (138, 48), (69, 36), 0.06 + 0.86 * t
+    """Poeira rasteira: sai de baixo de uma base de uma casa e corre rente ao chão para os
+    dois lados, se abrindo do meio para fora. t vai de 0 a 1."""
+    size, foot = (138, 48), (69, 36)
     spread = 1 - (1 - t) ** 2.6
-    balls = []
+    balls, bites = [], []
     for side in (-1, 1):
-        for i, (a, b, c, _d) in enumerate(fx.scatter(6, 23 + side)):
-            far = (i + 0.8 * a) / 6
+        for i, (a, b, c, d) in enumerate(fx.scatter(5, 23 + side)):
+            far = (i + 0.8 * a) / 5
+            r = (6.0 + 4.0 * c) * (1.25 - 0.5 * far) * (0.72 + 0.4 * spread) * (1 - 0.25 * t)
             x = foot[0] + side * (3 + 18 * far + 34 * (0.25 + 0.75 * far) * spread)
-            y = foot[1] - 3 - 2.5 * (1 - far) - (3 + 7 * b) * t
-            r = (5.2 + 3.2 * c) * (1.2 - 0.5 * far) * (0.75 + 0.45 * spread) * (1 - 0.55 * max(0.0, t - 0.45))
+            y = foot[1] - r * 0.55 - (2 + 7 * b) * t
+            gone = min(1.0, max(0.0, (t - 0.12 - 0.22 * far - 0.12 * d) / 0.58))
             balls.append((x, y, r))
-    return _haze(ramp, size, foot, balls, 23, t, 3.0)
+            bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -side * 0.8, 0.6))
+    return _footed(_settled(ramp, size, foot, balls, bites, 23, 1.8), foot)
+
+
+STEP, STEP_FOOT = (72, 30), (36, 21)
+
+
+def step_dust(ramp, t):
+    """A poeira que as patas levantam na saída e no pouso do pulo: a rasteira, do tamanho
+    do Giorgino. t vai de 0 a 1."""
+    spread = 1 - (1 - t) ** 2.8
+    balls, bites = [], []
+    for side in (-1, 1):
+        for i, (a, b, c, d) in enumerate(fx.scatter(4, 41 + side)):
+            far = (i + 0.8 * a) / 4
+            r = (4.2 + 2.6 * c) * (1.2 - 0.45 * far) * (0.8 + 0.3 * spread) * (1 - 0.25 * t)
+            x = STEP_FOOT[0] + side * (4 + 7 * far + 18 * (0.3 + 0.7 * far) * spread)
+            y = STEP_FOOT[1] - r * 0.5 - (1 + 6 * b) * t
+            gone = min(1.0, max(0.0, (t - 0.12 - 0.2 * far - 0.12 * d) / 0.62))
+            balls.append((x, y, r))
+            bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -side * 0.8, 0.6))
+    return _settled(ramp, STEP, STEP_FOOT, balls, bites, 41, 1.4)

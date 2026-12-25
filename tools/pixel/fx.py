@@ -102,7 +102,8 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     grossura na lâmina, de quantos a quantos graus atrás dela ele vai e o quanto ele já
     nasce escuro. O que não começa na lâmina é um pedaço solto, fino nas duas pontas. taper
     diz quão depressa os riscos afinam. light é a luz que estica a lâmina até o alcance: a
-    que distância da pata ela começa, a meia largura ali e a da ponta."""
+    que distância da pata ela começa, a meia largura ali e a de perto da ponta, que é
+    afiada."""
     width, height = size
     y, x = (np.mgrid[0 : height * samples, 0 : width * samples] + 0.5) / samples
     x, y = x - center[0], y - center[1]
@@ -118,13 +119,13 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     behind = (edge - np.degrees(np.arctan2(y, x))) * (1 if clockwise else -1)
     behind = (behind + 60.0) % 360.0 - 60.0
     tone = np.full(r.shape, -1.0)
-    fade = max([32.0, *(0.42 * streak[4] for streak in streaks)])
+    fade = max([23.0, *(0.42 * streak[4] for streak in streaks)])
     for i, (outer, far, thick, start, stop, *look) in enumerate(streaks):
         u = (behind - start) / (stop - start)
         rim = outer + (far - outer) * np.clip(u, 0, 1) ** 0.8
         if start <= 0 and outer >= reach:
             # Junto da lâmina o rastro fica mais curto, e a ponta dela aparece.
-            rim -= 5.0 * np.clip(1 - behind / 12.0, 0, 1) ** 1.6
+            rim -= 11.0 * np.clip(1 - behind / 15.0, 0, 1) ** 1.6
         body = thick * np.clip(1 - u, 0, 1) ** taper
         if start > 0:
             body = thick * np.clip(u / 0.3, 0, 1) ** 0.6 * np.clip((1 - u) / 0.7, 0, 1) ** taper
@@ -134,14 +135,18 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
         whole = wave > 0.9 - 1.3 * body
         body = np.maximum(body, 1.2)
         inside = (u >= 0) & (u <= 1) & (r <= rim) & (r > rim - body) & whole
-        shade = (look[0] if look else 0.0) + behind / fade + 1.3 * np.clip((rim - r) / body, 0, 1)
-        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 3))), tone)
+        # Na cauda, a beira de dentro escurece mais: ela aparece até no gelo claro.
+        old = np.clip(behind / fade, 0, 1.2)
+        shade = (look[0] if look else 0.0) + behind / fade + (1.3 + 1.2 * old) * np.clip((rim - r) / body, 0, 1)
+        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 4))), tone)
     if light:
         begin, base, tip = light
         out = (x - grip[0]) * along[0] + (y - grip[1]) * along[1]
         side = np.abs((x - grip[0]) * along[1] - (y - grip[1]) * along[0])
         share = np.clip((out - begin) / (length - begin), 0, 1)
-        tone = np.where((out >= begin) & (out <= length) & (side <= base + (tip - base) * share), 5.0, tone)
+        sharp = np.clip((length - out) / 15.0, 0, 1) ** 0.85 * np.clip(0.4 + (out - begin) / 7.0, 0, 1)
+        half = np.maximum((base + (tip - base) * share) * sharp, 0.55)
+        tone = np.where((out >= begin) & (out <= length) & (side <= half), 5.0, tone)
     blocks = tone.reshape(height, samples, width, samples).transpose(0, 2, 1, 3).reshape(height, width, -1)
     full = blocks >= 0
     count = full.sum(axis=2)
@@ -295,11 +300,11 @@ def noise(width, height, scale, seed):
     return top * (1 - fy) + low * fy
 
 
-def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=()):
+def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=(), frayed=0.0):
     """Massa de nuvem: bolas (x, y, raio) fundidas numa superfície só, com um
     pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. bites traz uma
-    mordida (x, y, raio) por bola, que só come o gomo dela. Devolve a máscara,
-    a luz de 0 a 1 e a espessura."""
+    mordida (x, y, raio) por bola, que só come o gomo dela, e frayed é o quanto a beira
+    dela sai torta. Devolve a máscara, a luz de 0 a 1 e a espessura."""
     x, y = grid(width, height)
     largest = max([b[2] for b in balls] + [1.0])
     grain = noise(width, height, max(3.0, largest * 0.55), seed) + 0.5 * noise(width, height, max(2.0, largest * 0.25), seed + 1)
@@ -311,7 +316,7 @@ def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=())
             d = np.hypot(x - bx, y - by)
             if bites:
                 ax, ay, a = bites[i]
-                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a, eaten)
+                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a + grain * r * frayed, eaten)
             edge = np.maximum(edge, r - d)
             total += np.exp(np.minimum(np.sqrt(np.clip(r * r - d * d, 0, None)), 60) / merge) - 1
     inside = edge + grain * largest * rough
@@ -330,6 +335,27 @@ def bite(x, y, r, gone, dx, dy):
     (dx, dy) e, com gone em 1, só sobra um fio do outro lado."""
     reach = r * (1.6 - 1.42 * gone)
     return x + dx * reach, y + dy * reach, r * (0.5 + 0.7 * gone)
+
+
+def lobes(t, center, count, seed, near, far, big, rise, slow=0.74, flat=0.86, shut=0.16):
+    """Gomos de uma nuvem que estoura, a forma de toda fumaça e poeira do jogo: saem em
+    tamanhos e ritmos diferentes, e cada um se esvazia por dentro até virar um fio. near é a
+    distância do meio de onde eles saem, far e big são a menor e a maior corrida e o menor
+    e o maior raio, rise é quanto sobem, slow é quanto do caminho falta no primeiro quadro,
+    flat achata a roda, e shut é até quando o primeiro gomo fica inteiro. Devolve as bolas e
+    as mordidas de cloud."""
+    out = 1 - slow * (1 - t) ** 2.2
+    balls, bites = [], []
+    for i, (a, b, d, e) in enumerate(scatter(count, seed)):
+        angle = (i + a * 0.7) / count * math.tau
+        ax, ay = math.cos(angle), math.sin(angle)
+        reach = near + (far[0] + (far[1] - far[0]) * b) * out
+        r = (big[0] + (big[1] - big[0]) * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
+        x, y = center[0] + ax * reach, center[1] + ay * reach * flat - rise * t * (0.4 + e)
+        gone = min(1.0, max(0.0, (t - shut - 0.24 * e) / (0.94 - shut - 0.24 * e)))
+        balls.append((x, y, r))
+        bites.append(bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    return balls, bites
 
 
 def paint(mask, tone, ramp, rim=None):
