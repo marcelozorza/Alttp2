@@ -30,8 +30,11 @@ static func of(piece: Node2D) -> Cover:
 	return piece.get_meta(SLOT)
 
 
-## Abre caminho para quem está atrás dele.
-func make_way(bodies: Array[Rect2]) -> void:
+## Abre caminho para quem está atrás dele. Longe de view, a parte do mundo que a tela mostra,
+## só faz a conta quem ainda não voltou a aparecer inteiro.
+func make_way(bodies: Array[Rect2], view: Rect2) -> void:
+	if _goal == 1.0 and not _place.intersects(view):
+		return
 	var is_hidden := func(body: Rect2) -> bool:
 		return body.end.y < _piece.global_position.y and _place.intersects(body)
 	var goal := COVERED_ALPHA if bodies.any(is_hidden) else 1.0

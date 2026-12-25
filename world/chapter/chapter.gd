@@ -95,6 +95,8 @@ const DAMAGE_SCALE := {2: 1.5, 3: 2.0, 4: 2.5, 5: 2.5, 6: 3.0, 7: 3.0, 8: 3.0}
 
 ## Ticks de jogo desde o início do capítulo, para o cronômetro.
 var elapsed_ticks := 0
+## Portões que o Giorgino já abriu com a chave, para o minimapa saber de cada um.
+var doors_opened := 0
 var finished := false
 var data: ChapterData
 var map: ChapterMap
@@ -555,6 +557,7 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		(obstacle as SwitchDoor).plant(_objects)
 	elif obstacle is LockedDoor:
 		(obstacle as LockedDoor).plant(_objects)
+		(obstacle as LockedDoor).unlocked.connect(func() -> void: doors_opened += 1)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
 		for cell: Vector2i in ChapterMap.cells_in(area):

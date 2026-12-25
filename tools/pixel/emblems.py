@@ -43,6 +43,17 @@ class Canvas:
         return ((self.a / math.tau * count + turn) % count).astype(int)
 
 
+def hew(c, ramp, seed, labels, base, carved=0.0, width=2.4):
+    """Pedra lavrada: cada peça de labels com a quina clara e a junta escura, e o que está em
+    carved afundado nela."""
+    height, distance = bevel(labels, width)
+    grain = c.noise(8, seed)
+    value = base + per_label(labels, seed, -0.04, 0.04)
+    value += relief(height * 1.7 - carved * 2.2 + grain * 1.5, 0.14) + (grain - 0.5) * 0.12
+    value -= 0.18 * (distance < 1) + 0.11 * carved
+    c.fill(labels > 0, quantize(value, ramp), ramp)
+
+
 def paw(x, y, size):
     """Pata de cachorro: a almofada e os quatro dedos."""
     x, y = x / size, y / size
@@ -109,13 +120,7 @@ def seal(spec):
     inner = c.r < 63
     around = np.where(c.y + c.x * 0.25 > 0, 1, 2) * 2 + (c.x - c.y * 0.25 > 0)
     labels = np.where(outer, 10 + c.wedges(18, 0.5), np.where(inner, np.where(c.r < 47, 1, 2 + around), 0))
-    height, distance = bevel(labels, 2.4)
-    grain = c.noise(8, seed)
-    carved = paw(c.x, c.y - 3, 30)
-    value = np.where(outer, 0.56, 0.49) + per_label(labels, seed, -0.04, 0.04)
-    value += relief(height * 1.7 - carved * 2.2 + grain * 1.5, 0.14) + (grain - 0.5) * 0.12
-    value -= 0.18 * (distance < 1) + 0.11 * carved
-    c.fill(c.r < 90, quantize(value, ramp), ramp)
+    hew(c, ramp, seed, labels, np.where(outer, 0.56, 0.49), paw(c.x, c.y - 3, 30))
     c.fill((c.r >= 63) & (c.r < 66) | (c.r >= 90) & (c.r < 91.5), 1, ramp)
     return c.image
 
@@ -401,14 +406,8 @@ def bone_slab(spec):
     side = np.maximum(np.maximum(np.abs(c.x), np.abs(c.y)), (np.abs(c.x) + np.abs(c.y)) / 1.42)
     outer, inner = (side >= 64) & (side < 86), side < 60
     labels = np.where(outer, 10 + c.wedges(8, 0.5), np.where(inner, 1 + (side < 41), 0))
-    height, distance = bevel(labels, 2.4)
-    grain = c.noise(8, seed)
     lean = c.x * 0.92 + c.y * 0.39, c.y * 0.92 - c.x * 0.39
-    carved = bone(*lean, 29)
-    value = np.where(outer, 0.57, np.where(side < 41, 0.52, 0.45)) + per_label(labels, seed, -0.04, 0.04)
-    value += relief(height * 1.7 - carved * 2.2 + grain * 1.5, 0.14) + (grain - 0.5) * 0.12
-    value -= 0.18 * (distance < 1) + 0.11 * carved
-    c.fill(side < 86, quantize(value, ramp), ramp)
+    hew(c, ramp, seed, labels, np.where(outer, 0.57, np.where(side < 41, 0.52, 0.45)), bone(*lean, 29))
     c.fill((side >= 60) & (side < 64) | (side >= 86) & (side < 87.5), 1, ramp)
     return c.image
 

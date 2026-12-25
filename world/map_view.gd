@@ -28,9 +28,11 @@ const LAMP_HEIGHT := 20.0
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
 ## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
-## quanto um ossinho ocupa em volta do meio dele, em pixels.
+## quanto um ossinho ocupa em volta do meio dele, em pixels. Também quanto uma delas passa do
+## lugar que esconde, para a que está na beira da tela contar.
 const LOOK_TICKS := 4
 const DROP_REACH := 6.0
+const COVER_REACH := 64.0
 ## Tamanho de um pedaço do chão, em casas, e a quantas casas de uma parede que cai estão os
 ## que se pintam de novo no mesmo quadro. O resto da sala muda pouco e espera a vez.
 const PATCH := Vector2i(8, 8)
@@ -295,8 +297,9 @@ func _make_way() -> void:
 		bodies.append(player.area())
 	for drop: Node2D in get_tree().get_nodes_in_group("bone_drops"):
 		bodies.append(Rect2(drop.global_position, Vector2.ZERO).grow(DROP_REACH))
+	var around := _seen.grow(COVER_REACH)
 	for piece: Node2D in get_tree().get_nodes_in_group(Cover.GROUP):
-		Cover.of(piece).make_way(bodies)
+		Cover.of(piece).make_way(bodies, around)
 
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:

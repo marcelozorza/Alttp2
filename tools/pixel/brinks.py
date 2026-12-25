@@ -100,7 +100,7 @@ def _chip(ramp, seed, side):
     return image
 
 
-def pieces(spec, seed, deep=2, glow=None):
+def pieces(spec, seed, glow=None):
     """As casas das beiras, na ordem de TileAtlas.BRINKS. As dos lados trazem a do oeste na
     esquerda da casa e a do leste na direita."""
     ramp = spec["w"]
@@ -122,7 +122,7 @@ def pieces(spec, seed, deep=2, glow=None):
     foot = pair(lambda flank: _creased(flank[:T], across, (T - y) / NEAR))
     # Onde o piso faz quina para dentro do buraco, a face do lado acaba na diagonal, e a do
     # norte da casa vizinha segue até ela.
-    bends = [pair(lambda flank, far=far, at=at: _bend(flank, near, across, (y + at * T) / far, ramp)) for far, at in ((T, 0), (2 * T, 0), (2 * T, 1))]
+    bends = [pair(lambda flank, far=far, at=at: _bend(flank, across, (y + at * T) / far, ramp)) for far, at in ((T, 0), (2 * T, 0), (2 * T, 1))]
     south = []
     for phase in range(4):
         image = np.zeros((T, T, 4), np.uint8)
@@ -132,7 +132,7 @@ def pieces(spec, seed, deep=2, glow=None):
     return straight + corners + bends + [foot] + south + chips
 
 
-def _bend(flank, near, across, down, ramp):
+def _bend(flank, across, down, ramp):
     """A quina do piso para dentro do buraco: do lado de fora da diagonal, a face do lado, e do
     lado de dentro, a do norte, um tom mais clara que ela."""
     out = flank[:T].copy()

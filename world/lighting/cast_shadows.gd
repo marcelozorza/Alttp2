@@ -14,8 +14,10 @@ extends Node2D
 
 const LOOK := preload("res://world/lighting/cast_shadows.gdshader")
 const WALL_LOOK := preload("res://world/lighting/wall_shadows.gdshader")
-## Quantas luzes o shader soma. A tela mais acesa das dungeons tem 31.
-const MOST := 40
+## Quantas luzes o shader soma, o mesmo número de lamps.gdshaderinc. A tela mais acesa, a da
+## sala do Rei, tem 50, quase todas do brilho da lava nos buracos, e o que sobra é das
+## chamas soltas. As que passam da conta não fazem sombra nem borda.
+const MOST := 64
 ## Até onde, além da tela, a sombra de alguém ainda chega nela.
 const REACH := 64.0
 ## Quanto do brilho do piso polido se tira da sombra das tochas: ali o reflexo já

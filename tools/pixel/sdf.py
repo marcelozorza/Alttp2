@@ -29,16 +29,20 @@ PITCH = math.radians(24.0)
 SAMPLES = 3
 
 
-def _facets(count=18, seed=9):
-    """As faces de uma pedra lascada: para onde cada uma olha e a que distância
-    do centro ela corta. As direções se espalham por igual, com um desvio."""
-    rng = np.random.default_rng(seed)
+def scattered(count, sway, rng):
+    """Direções espalhadas por igual em volta de um centro, com um desvio de até sway."""
     i = np.arange(count) + 0.5
     down, turn = np.arccos(1 - 2 * i / count), math.pi * (1 + 5**0.5) * i
     away = np.stack([np.cos(turn) * np.sin(down), np.cos(down), np.sin(turn) * np.sin(down)], axis=1)
-    away += rng.uniform(-0.30, 0.30, away.shape)
-    away /= np.linalg.norm(away, axis=1, keepdims=True)
-    return away, rng.uniform(0.76, 0.97, count)
+    away += rng.uniform(-sway, sway, away.shape)
+    return away / np.linalg.norm(away, axis=1, keepdims=True)
+
+
+def _facets(count=18, seed=9):
+    """As faces de uma pedra lascada: para onde cada uma olha e a que distância
+    do centro ela corta."""
+    rng = np.random.default_rng(seed)
+    return scattered(count, 0.30, rng), rng.uniform(0.76, 0.97, count)
 
 
 FACETS, CUTS = _facets()
