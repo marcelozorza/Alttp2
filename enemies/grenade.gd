@@ -128,7 +128,8 @@ func _pool_frame(age: int) -> int:
 		if age < pool.duration(clip):
 			return pool.frame(clip, age)
 		age -= pool.duration(clip)
-	return pool.frame(&"dry_a", pool.duration(&"dry_a"))
+	var last: StringName = POOL_LIFE[_shape].back()
+	return pool.frame(last, pool.duration(last))
 
 
 func _explode() -> void:

@@ -20,14 +20,15 @@ const float DEEP = 15.0;
 const float STEP = 21.0;
 // De onde para dentro a poça é inteira, com ou sem gomo.
 const float WHOLE = 11.0;
-// A largura do pescoço entre dois gomos, a do contorno, a da curva em que a beira encontra o
-// resto da borda da poça e a da fita de gosma que já não se aguenta.
+// A largura do pescoço entre dois gomos, a do contorno e a da faixa em que a beira mexe no
+// desenho da poça.
 const float SOFT = 5.0;
 const float LINE = 1.3;
-const float TURN = 6.0;
-const float THIN = 6.0;
-// O lado do quadrado em volta do ponto em que se procura a borda.
-const int NEAR = 11;
+const float BAND = 6.0;
+// O raio do círculo em que se mede quanta gosma há em volta de um ponto, e quantos pixels vale
+// cada parte dela a mais do que a metade.
+const int AROUND = 5;
+const float WEIGHT = 7.0;
 // Onde a luz bate e onde ela falta: a mesma beira, empurrada para um lado e para o outro.
 const vec2 LIT = vec2(-2.0, -3.0);
 const vec2 SHADED = vec2(3.0, 3.0);
@@ -90,20 +91,24 @@ float tone_of(vec3 color) {
 
 void fragment() {
 	vec2 at = floor(world) + 0.5;
-	if (COLOR.a > 0.0 && hole(at) < WHOLE + TURN) {
+	if (COLOR.a > 0.0 && hole(at) < WHOLE + BAND) {
 		float inside = shore(at);
-		// Quanto falta até a borda desenhada mais perto, se ela está a menos de uma curva.
-		float other = TURN;
-		for (int i = 0; i < NEAR * NEAR && inside > 0.0 && inside < TURN; i++) {
-			vec2 off = vec2(float(i % NEAR), float(i / NEAR)) - 5.0;
-			if (textureLod(TEXTURE, UV + off * TEXTURE_PIXEL_SIZE, 0.0).a < 0.5) {
-				other = min(other, length(off) - 0.5);
+		if (inside > 0.0 && inside < BAND) {
+			// Onde menos da metade do círculo em volta é gosma, ela acaba. Isso arredonda o
+			// encontro da beira com a borda desenhada e corta a fita fina entre as duas.
+			vec2 slope = vec2(shore(at + vec2(1.0, 0.0)), shore(at + vec2(0.0, 1.0))) - inside;
+			int side = 2 * AROUND + 1;
+			float goo = 0.0;
+			float spots = 0.0;
+			for (int i = 0; i < side * side; i++) {
+				vec2 off = vec2(float(i % side), float(i / side)) - float(AROUND);
+				if (length(off) < float(AROUND) + 0.1) {
+					float drawn = textureLod(TEXTURE, UV + off * TEXTURE_PIXEL_SIZE, 0.0).a;
+					goo += step(0.5, drawn) * clamp(inside + dot(slope, off) + 0.5, 0.0, 1.0);
+					spots++;
+				}
 			}
-		}
-		if (other < TURN) {
-			// As duas bordas se encontram em curva, e a fita fina entre elas some.
-			float curve = TURN - length(TURN - vec2(inside, other));
-			inside = min(curve, 0.7 * (inside + other - THIN));
+			inside = min(inside, WEIGHT * (goo / spots - 0.5));
 		}
 		if (inside <= 0.0) {
 			COLOR.a = 0.0;
