@@ -85,8 +85,8 @@ def flour_shovel():
 
 
 def old_helm():
-    """Elmo de um cavaleiro de outro tempo, de viseira em T e penacho murcho, assentado numa
-    fresta do piso."""
+    """Elmo de um cavaleiro de outro tempo, de viseira em T e penacho murcho e desbotado,
+    assentado numa fresta do piso. Vermelho, o penacho parecia coisa de pegar."""
     m = Model()
     rust = Material("iron", shift=-0.06, contrast=0.9, paint=_rusty)
     slit = Material("iron", shift=-0.55, contrast=0.3)
@@ -98,7 +98,7 @@ def old_helm():
         m.limb((0, 16.4, -2.0), (0, 9.4, 9.0), 1.3, 1.3, Material("iron", shift=0.08))
         plume = [(0.6, 16.0, -1.6), (5.0, 19.0, -2.4), (9.6, 17.2, -2.8), (12.8, 12.0, -2.8)]
         for i, r in enumerate((2.3, 2.6, 1.6)):
-            m.limb(plume[i], plume[i + 1], 2.0 + 0.3 * i, r, Material("wine", shift=-0.08 - 0.03 * i))
+            m.limb(plume[i], plume[i + 1], 2.0 + 0.3 * i, r, Material("slate", shift=-0.14 - 0.03 * i))
     m.hole = 0.0
     return m
 
@@ -198,11 +198,12 @@ def slipper():
 
 
 def rope_coil():
-    """Rolo de corda deitado no chão, com a ponta solta."""
+    """Rolo de corda velha deitado no chão, com a ponta solta. Na cor da terra: clara, ela
+    parecia coisa de pegar."""
     m = Model()
     for i, r in enumerate((3.4, 8.0, 12.6)):
-        m.ring((0, 1.8, 0), r, 2.1, Material("tan", shift=-0.20 - 0.02 * i, paint=_twist(8 + 6 * i)))
-    _line(m, [(11.6, 1.8, 3.0), (16.6, 1.6, 6.4), (21.0, 1.4, 4.4), (24.2, 1.4, 7.0)], 2.0, 1.7, Material("tan", shift=-0.22))
+        m.ring((0, 1.8, 0), r, 2.1, Material("mine_wall", shift=-0.20 - 0.02 * i, paint=_twist(8 + 6 * i)))
+    _line(m, [(11.6, 1.8, 3.0), (16.6, 1.6, 6.4), (21.0, 1.4, 4.4), (24.2, 1.4, 7.0)], 2.0, 1.7, Material("mine_wall", shift=-0.22))
     return m
 
 
