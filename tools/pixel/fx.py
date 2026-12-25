@@ -295,11 +295,11 @@ def noise(width, height, scale, seed):
     return top * (1 - fy) + low * fy
 
 
-def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=()):
+def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=(), frayed=0.0):
     """Massa de nuvem: bolas (x, y, raio) fundidas numa superfície só, com um
     pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. bites traz uma
-    mordida (x, y, raio) por bola, que só come o gomo dela. Devolve a máscara,
-    a luz de 0 a 1 e a espessura."""
+    mordida (x, y, raio) por bola, que só come o gomo dela, e frayed é o quanto a beira
+    dela sai torta. Devolve a máscara, a luz de 0 a 1 e a espessura."""
     x, y = grid(width, height)
     largest = max([b[2] for b in balls] + [1.0])
     grain = noise(width, height, max(3.0, largest * 0.55), seed) + 0.5 * noise(width, height, max(2.0, largest * 0.25), seed + 1)
@@ -311,7 +311,7 @@ def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=())
             d = np.hypot(x - bx, y - by)
             if bites:
                 ax, ay, a = bites[i]
-                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a, eaten)
+                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a + grain * r * frayed, eaten)
             edge = np.maximum(edge, r - d)
             total += np.exp(np.minimum(np.sqrt(np.clip(r * r - d * d, 0, None)), 60) / merge) - 1
     inside = edge + grain * largest * rough
@@ -330,6 +330,27 @@ def bite(x, y, r, gone, dx, dy):
     (dx, dy) e, com gone em 1, só sobra um fio do outro lado."""
     reach = r * (1.6 - 1.42 * gone)
     return x + dx * reach, y + dy * reach, r * (0.5 + 0.7 * gone)
+
+
+def lobes(t, center, count, seed, near, far, big, rise, slow=0.74, flat=0.86, shut=0.16):
+    """Gomos de uma nuvem que estoura, a forma de toda fumaça e poeira do jogo: saem em
+    tamanhos e ritmos diferentes, e cada um se esvazia por dentro até virar um fio. near é a
+    distância do meio de onde eles saem, far e big são a menor e a maior corrida e o menor
+    e o maior raio, rise é quanto sobem, slow é quanto do caminho falta no primeiro quadro,
+    flat achata a roda, e shut é até quando o primeiro gomo fica inteiro. Devolve as bolas e
+    as mordidas de cloud."""
+    out = 1 - slow * (1 - t) ** 2.2
+    balls, bites = [], []
+    for i, (a, b, d, e) in enumerate(scatter(count, seed)):
+        angle = (i + a * 0.7) / count * math.tau
+        ax, ay = math.cos(angle), math.sin(angle)
+        reach = near + (far[0] + (far[1] - far[0]) * b) * out
+        r = (big[0] + (big[1] - big[0]) * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
+        x, y = center[0] + ax * reach, center[1] + ay * reach * flat - rise * t * (0.4 + e)
+        gone = min(1.0, max(0.0, (t - shut - 0.24 * e) / (0.94 - shut - 0.24 * e)))
+        balls.append((x, y, r))
+        bites.append(bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    return balls, bites
 
 
 def paint(mask, tone, ramp, rim=None):

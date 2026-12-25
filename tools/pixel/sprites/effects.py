@@ -256,25 +256,6 @@ def _twinkle(step):
     return _glint(fx.blank(30, 30), 14, 14, (1, 3, 6, 10, 7, 4, 2)[step])
 
 
-def _lobes(t, middle, count, seed, near, far, big, rise, slow=0.74):
-    """Gomos de uma nuvem que estoura: saem em tamanhos e ritmos diferentes, e
-    cada um se esvazia por dentro até virar um fio. far e big são o menor e o
-    maior, e slow é quanto do caminho falta no primeiro quadro. Devolve as
-    bolas e as mordidas de fx.cloud."""
-    out = 1 - slow * (1 - t) ** 2.2
-    balls, bites = [], []
-    for i, (a, b, d, e) in enumerate(fx.scatter(count, seed)):
-        angle = (i + a * 0.7) / count * math.tau
-        ax, ay = math.cos(angle), math.sin(angle)
-        reach = near + (far[0] + (far[1] - far[0]) * b) * out
-        r = (big[0] + (big[1] - big[0]) * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
-        x, y = middle + ax * reach, middle + ay * reach * 0.86 - rise * t * (0.4 + e)
-        gone = min(1.0, max(0.0, (t - 0.16 - 0.24 * e) / (0.78 - 0.24 * e)))
-        balls.append((x, y, r))
-        bites.append(fx.bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
-    return balls, bites
-
-
 def _rays(size, t, count, seed, start, reach, long, thick=2):
     """Riscos dourados que correm à frente de um estouro, finos atrás e com
     thick pixels na frente, na direção do voo."""
@@ -300,7 +281,7 @@ def _death_puff(t):
     c = size[0] / 2
     if t == 0:
         return _flash(size, 29, 5, ("#fbd45e", "#fff4b8", palette.WHITE))
-    balls, bites = _lobes(t, c, 9, 5, 5, (12, 29), (7.0, 13.5), 8)
+    balls, bites = fx.lobes(t, (c, c), 9, 5, 5, (12, 29), (7.0, 13.5), 8)
     balls.insert(0, (c, c - 3 * t, 17 * max(0.0, 1 - t * 2.2)))
     bites.insert(0, (c, c, 0.0))
     mask, light, _ = fx.cloud(*size, balls, 5, rough=0.05, merge=1.6, bites=bites)
@@ -313,7 +294,7 @@ def _boss_pop(t, seed):
     c = size[0] / 2
     if t == 0:
         return _flash(size, 24, seed, ("#fbd45e", "#fff4b8", palette.WHITE))
-    balls, bites = _lobes(t, c, 7, seed, 3, (7, 18), (5.0, 9.5), 8)
+    balls, bites = fx.lobes(t, (c, c), 7, seed, 3, (7, 18), (5.0, 9.5), 8)
     balls.insert(0, (c, c - 3 * t, 13 * max(0.0, 1 - t * 2.2)))
     bites.insert(0, (c, c, 0.0))
     mask, light, thick = fx.cloud(*size, balls, seed, rough=0.05, merge=1.4, bites=bites)
@@ -336,8 +317,8 @@ def _boss_burst(t):
     c = size[0] / 2
     if t == 0:
         return _flash(size, 100, 8, ("#fbd45e", "#fff4b8", palette.WHITE))
-    balls, bites = _lobes(t, c, 15, 8, 18, (38, 78), (11.0, 23.0), 16, slow=0.5)
-    more, eaten = _lobes(t, c, 8, 9, 8, (12, 40), (13.0, 21.0), 26, slow=0.5)
+    balls, bites = fx.lobes(t, (c, c), 15, 8, 18, (38, 78), (11.0, 23.0), 16, slow=0.5)
+    more, eaten = fx.lobes(t, (c, c), 8, 9, 8, (12, 40), (13.0, 21.0), 26, slow=0.5)
     balls += [*more, (c, c - 6 * t, 54 * max(0.0, 1 - t * 2.4))]
     bites += [*eaten, (c, c, 0.0)]
     mask, light, thick = fx.cloud(*size, balls, 8, rough=0.05, merge=1.8, bites=bites)
@@ -374,13 +355,17 @@ def _smoke(t):
     return fx.paint(mask, 0.34 + 0.50 * light, "iron")
 
 
-def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
-    """Clarão branco, bola de fogo que esfria de fora para dentro e fumaça que
-    sobe e se desfaz. O raio do fogo é o do dano, 78 pixels no
-    quadro de 192."""
+# Os tons do fogo, do que esfria ao miolo. O da bomba forte é vermelho, com o miolo em brasa
+# amarela: só de vermelhos, ele parecia carne.
+BLAZE = palette.RAMPS["fire"]
+RED_BLAZE = (*palette.RAMPS["red"][1:5], *palette.RAMPS["fire"][4:])
+
+
+def _explosion(t, size=(192, 192), tones=BLAZE, seed=21):
+    """Clarão branco, bola de fogo que esfria de fora para dentro e a fumaça que sai de
+    trás dela, sobe e se abre. O raio do fogo é o do dano, 78 pixels no quadro de 192."""
     w, h = size
     k = w / 192
-    tones = palette.RAMPS[ramp]
     if t < 0.08:
         return _flash(size, 92 * k, seed, (tones[3], tones[5], palette.WHITE))
     balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
@@ -388,9 +373,11 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
     grain = fx.noise(w, h, 17, seed + 5)
     # O fogo é mais quente no miolo desde o começo, e a beirada esfria primeiro.
     heat = 0.92 - t * 1.60 + thick * (0.62 - t * 0.20) + grain * 0.24
-    burning = heat > 0.36
-    out = fx.paint(mask & ~burning, 0.10 + 0.62 * light, smoke)
-    out = fx.over(out, fx.paint(mask & burning, np.clip(heat * 0.74 + (light - 0.55) * 0.55, 0, 1), ramp))
+    burning = mask & (heat > 0.36)
+    out = _blast_smoke(t, size, seed)
+    level = np.clip((heat * 0.74 + (light - 0.55) * 0.55) * len(tones), 0, len(tones) - 1).astype(int)
+    out[burning, :3] = np.array([palette.rgb(tone) for tone in tones], np.uint8)[level[burning]]
+    out[burning, 3] = 255
     if t < 0.4:
         # Corre à frente do fogo.
         out = fx.over(_wave(size, (58 + 34 * t / 0.4) * k, t / 0.4, tones[5], seed), out)
@@ -400,6 +387,27 @@ def _explosion(t, size=(192, 192), ramp="fire", smoke="iron", seed=21):
             spot = (w / 2 + math.cos(a * math.tau) * far, h / 2 + math.sin(a * math.tau) * far * 0.9 + 20 * t * t)
             out = fx.spark(out, *spot, 1 if t > 0.45 else 2, tones[4])
     return out
+
+
+def _blast_smoke(t, size, seed):
+    """A fumaça da explosão: gomos grandes que nascem na roda do fogo, outros menores em
+    volta e os do meio, que sobem mais e são os últimos a se abrir."""
+    w, h = size
+    k = w / 192
+    u = max(0.0, (t - 0.16) / 0.84)
+    middle = (w / 2, h / 2 - 2 * k)
+    balls, bites = [], []
+    for count, near, far, big, rise, shut in (
+        (5, 22, (18, 34), (22, 31), 18, 0.20),
+        (6, 34, (22, 42), (10, 19), 12, 0.10),
+        (4, 4, (8, 24), (20, 28), 30, 0.34),
+    ):
+        far, big = [v * k for v in far], [v * k for v in big]
+        more, eaten = fx.lobes(u, middle, count, seed + count, near * k, far, big, rise * k, slow=0.4, shut=shut)
+        balls += more
+        bites += eaten
+    mask, light, _ = fx.cloud(w, h, balls, seed, rough=0.10, merge=4.0 * k, bites=bites, frayed=0.16)
+    return fx.paint(mask, 0.03 + 0.60 * light**1.8, "fur")
 
 
 def _star(t):
@@ -591,7 +599,7 @@ def items():
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
-        _once("explosion_strong", (192, 192), lambda t: _explosion(t, ramp="red", seed=27), 12, 2, "boom"),
+        _once("explosion_strong", (192, 192), lambda t: _explosion(t, tones=RED_BLAZE, seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).run("spin", _star, 6, 4),
         Sheet("dive_target", (72, 60)).run("aim", _dive_target, 12, 3),
