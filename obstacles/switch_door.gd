@@ -9,8 +9,9 @@ extends Obstacle
 ## num interruptor. Ao abrir, as estacas descem, e no buraco sobra a ponta de cada uma.
 ## Nos dois sentidos as estacas clareiam, o aro dos buracos arde e a luz bate no chão, na cor
 ## do que a moveu, e dali vem um fio de centelhas (mechanics/spark_thread.gd).
-## Fechando com alguém na passagem, elas esperam só com a ponta de fora, e a grade só
-## volta a ser sólida quando a passagem esvazia, para não prender ninguém.
+## Fechando com alguém na passagem, elas esperam só com a ponta de fora, batendo de vez em
+## quando (warn), e a grade só volta a ser sólida quando a passagem esvazia, para não prender
+## ninguém.
 ##
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o tamanho antes
 ## de adicionar a grade à cena e depois chama plant.
@@ -35,9 +36,11 @@ const HOT_TICKS := 14
 const WARM_TICKS := 34
 ## Quanto a luz da grade que se move passa das pontas dela, em pixels.
 const GLOW_REACH := 60.0
-## Os quadros da subida que cada um dos últimos avisos da grade de tempo mostra, um por tick: a
-## ponta das estacas dá um salto curto e volta ao buraco.
+## Os quadros da subida que o aviso mostra, um por tick: a ponta das estacas dá um salto curto e
+## volta ao buraco.
 const PEEK: Array[int] = [1, 2, 2, 2, 2, 1, 1, 0, 0]
+## Ticks entre dois avisos da grade que espera a passagem esvaziar.
+const KNOCK_TICKS := 30
 ## Altura da cabeça das estacas, aonde o fio de centelhas chega.
 const HEAD_HEIGHT := 14.0
 
@@ -51,7 +54,7 @@ var _posts: Array[BlockPart] = []
 var _move_tick := -1000
 var _stir_tick := -1000
 var _warn_tick := -1000
-## O aviso é dos últimos, em que a ponta das estacas aparece.
+## No aviso em curso, a ponta das estacas salta.
 var _peeks := false
 var _closing := false
 
@@ -98,8 +101,9 @@ func set_open(value: bool, silently := false, causes := PackedVector2Array()) ->
 	_pose_posts()
 
 
-## A grade de tempo avisa que vai fechar: o aro dos buracos pisca e, nos últimos avisos, a ponta
-## das estacas aparece neles e a luz bate no chão.
+## Avisa que vai fechar: o aro dos buracos pisca e, com last, a ponta das estacas salta neles e a
+## luz bate no chão. Assim a grade de tempo conta as marcas da placa, e a que não consegue subir
+## mostra a quem está em cima dela que quer fechar.
 func warn(last: bool) -> void:
 	_warn_tick = Clock.tick
 	_peeks = last
@@ -119,6 +123,8 @@ func _physics_process(_delta: float) -> void:
 	if _closing:
 		if _occupied():
 			_move_tick = Clock.tick
+			if Clock.tick - maxi(_stir_tick, _warn_tick) >= KNOCK_TICKS:
+				warn(true)
 		else:
 			_closing = false
 			# Em silêncio, a grade já está de pé há muito tempo.
@@ -205,10 +211,10 @@ func _pose_posts() -> void:
 	var flash := FLASH * maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
 	for index: int in _posts.size():
 		var frame := BlockPart.GONE
-		if not _is_buried(index):
-			frame = FENCE.frame(_clip(), _elapsed(index))
-		elif _peeks and _is_warning():
+		if _peeks and _is_warning() and (_closing or _is_buried(index)):
 			frame = FENCE.frame(StringName(_style() + "_up"), PEEK[Clock.tick - _warn_tick])
+		elif not _is_buried(index):
+			frame = FENCE.frame(_clip(), _elapsed(index))
 		_posts[index].pose(frame, _shake_offset())
 		_posts[index].set_instance_shader_parameter(&"flash", Color(_light(), flash))
 	queue_redraw()
