@@ -13,8 +13,7 @@ SIZES = [(1, 1, False), (2, 1, False), (1, 1, True), (1, 2, True)]
 TURNS = 8
 PUFFS = 9
 LOW_PUFFS = 8
-# Quadros da poça, de cheia a quase seca, e do respingo.
-FILLS = 12
+# Quadros do respingo.
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
 PIECES = {"big": (9.5, 8.6, 9.0), "mid": (6.4, 5.4, 5.8), "small": (3.6, 3.0, 3.3, 2.6)}
@@ -77,11 +76,8 @@ def _cover(name, draw, shapes, ramp, scale, seed):
 
 
 def _melt():
-    """Gelo derretido: a poça que seca, as gotas, o respingo e o vapor."""
+    """Gelo derretido: as gotas, o respingo e o vapor. A poça é um shader (obstacles/puddle.gdshader)."""
     sheet = Sheet("melt", breach.CELL, breach.FOOT, loose=True)
-    for w, h in ((1, 1), (2, 1), (1, 2), (2, 2)):
-        fills = [1 - i / FILLS for i in range(FILLS)]
-        sheet.clip(f"{w}x{h}", [lambda w=w, h=h, fill=fill: breach.seated(water.puddle(w, h, fill)) for fill in fills])
     sheet.clip("drop", [lambda size=size: breach.centered(water.drop(size)) for size in (3.0, 2.2, 1.6)])
     sheet.clip("splash", [lambda t=i / (SPLASHES - 1): breach.centered(water.splash(t)) for i in range(SPLASHES)], ticks=3, loop=False)
     return _dust(sheet, "ice", "steam")
