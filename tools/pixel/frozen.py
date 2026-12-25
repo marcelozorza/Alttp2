@@ -6,14 +6,19 @@ de relance onde se escorrega. Ela se repete a cada doze casas, e a neve acaba nu
 baixo na beirada dela, com a sombra toda do lado do lago. A neve cobre a quina das casas,
 então o campo de gelo parece um lago e não um retângulo. O jogo monta a beirada por quartos
 de casa (mechanics/ice_field.gd).
+
+No moinho não há lago: é o próprio chão de tábuas que congelou. Elas aparecem escuras embaixo do
+mesmo gelo, e em vez de neve a beirada tem geada.
 """
 
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from . import fx, palette
-from .ground import T, Rng, despeckle, fbm, relief, voronoi
+from .ground import T, Area, Rng, despeckle, fbm, relief, voronoi
+from .themes import THEMES
 from .track import shift
 
 SIDE = 12 * T
@@ -28,6 +33,13 @@ CORNER = T / 2
 BANK, CAST = 3, 4
 # As cores do lago: a fresta, a chapa, o reflexo, a emenda dentro dele e o fio das rachaduras.
 LAKE_TONES = ("#25609f", "#3488c2", "#56b1dc", "#74b7ef", "#93d9ee", "#dcf8fb")
+# As das tábuas do moinho embaixo do gelo, da junta ao fio de luz, na chapa e no reflexo. E a
+# fresta, a emenda e o fio das rachaduras por cima delas.
+BOARDS = ("#181b2e", "#282f4a", "#33406c", "#37608f", "#4d5f8f")
+BOARDS_LIT = ("#24406f", "#37608f", "#5283b0", "#5a93c8", "#74a5cb")
+BOARD_CRACKS = ("#152750", "#74a5cb", "#9bc5de", "#dcf8fb")
+# Raio das quinas do chão que congelou, menor que o do lago.
+FROST_CORNER = 15
 
 
 def fissures(shape, rng, starts, pull=0.0, forks=0.045):
@@ -59,8 +71,9 @@ SHEEN = ((60, 24), (98, 3), (352, 17), (326, 3))
 
 
 def _sheet(side, seed):
-    """Lago congelado que se repete sem emenda: uma chapa lisa e funda, de um tom só, com o fio
-    onde duas placas se encontram, um reflexo largo a cada seis casas, mais ou menos, e as rachaduras."""
+    """Gelo que se repete sem emenda: uma chapa lisa e funda, de um tom só, com o fio onde duas
+    placas se encontram, um reflexo largo a cada seis casas, mais ou menos, e as rachaduras.
+    Devolve o lugar de cada pixel em LAKE_TONES."""
     shape = (side, side)
     y, x = np.mgrid[0:side, 0:side]
     warp = fbm(shape, 21, seed + 2, 2) - 0.5
@@ -96,21 +109,22 @@ def _sheet(side, seed):
         top, left = turn.randint(0, side, 2)
         if not line[top, left]:
             index[top, left], index[(top + 1) % side, left] = 4, 0
-    colors = np.array([palette.rgb(color) for color in LAKE_TONES], np.uint8)
-    out = np.full(shape + (4,), 255, np.uint8)
-    out[..., :3] = colors[index]
-    return out
+    return index
+
+
+def _uneven(run, seed, size, lumps):
+    """Quanto a beirada sai da reta em cada ponto dela. Ela só incha no meio de cada meia casa,
+    para casar com a peça do lado, seja qual for."""
+    swell = (0.4 + 0.6 * np.sin(math.pi * run / (T / 2)) ** 2) * lumps
+    return ((fbm((1, RUN), (1, 11), seed, 2)[0] - 0.5) * 2 * size)[run.astype(int) % RUN] * swell
 
 
 def _snow(deep, run, seed, solid=None, lumps=1.0):
     """A neve de uma beirada. deep é a distância para dentro do gelo e run anda
-    ao longo dela. Ela só incha no meio de cada meia casa, para casar com a peça
-    do lado, seja qual for. solid é o que ela cobre de todo jeito, e lumps é
-    quanto o contorno dela é torto."""
+    ao longo dela. solid é o que ela cobre de todo jeito, e lumps é quanto o
+    contorno dela é torto."""
     shape = deep.shape
-    swell = (0.4 + 0.6 * np.sin(math.pi * run / (T / 2)) ** 2) * lumps
-    lump = lambda salt, size: ((fbm((1, RUN), (1, 11), seed + salt, 2)[0] - 0.5) * 2 * size)[run.astype(int) % RUN] * swell
-    out, reach = OUT + lump(0, 9.0), IN + lump(9, 7.0)
+    out, reach = OUT + _uneven(run, seed, 9.0, lumps), IN + _uneven(run, seed + 9, 7.0, lumps)
     snow = (deep > -out) & (deep < reach)
     if solid is not None:
         snow |= solid & (deep < reach)
@@ -144,50 +158,123 @@ def _snow(deep, run, seed, solid=None, lumps=1.0):
     return image
 
 
-def _bent(along, across):
-    """Distância para dentro do gelo na quina da neve, arredondada: along e across contam a
+def _needles(seed):
+    """As agulhas de uma beirada de geada: onde cada uma começa e acaba, ao longo dela e para
+    dentro do gelo, e a meia largura no pé. As compridas têm farpas. Nenhuma passa de uma meia
+    casa para a outra, porque a peça do lado pode ser outra."""
+    rng, half = Rng(seed), T // 2
+    lines = []
+    for left in range(0, RUN, half):
+        for foot in rng.uniform(1.5, half - 1.5, rng.randint(4, 7)):
+            long = 5 + 17 * rng.rand() ** 2.4
+            tip = np.clip(foot + rng.uniform(-0.55, 0.55) * long, 1, half - 1)
+            lines.append((left + foot, 0, left + tip, long, 1.5))
+            for way in (0.35, 0.6) if long > 9 else ():
+                at, start = foot + (tip - foot) * way, long * way
+                for side in (-3.2, 3.2):
+                    barb = np.clip(at + side, 0.5, half - 0.5)
+                    lines.append((left + at, start, left + barb, start + 3, 0.7))
+    return lines
+
+
+def _frost(deep, run, seed, solid=None, lumps=1.0):
+    """A geada na beirada de um piso que congelou, com os argumentos de _snow: uma crosta fina em
+    cima da borda das casas, as agulhas que crescem dela para dentro do gelo e os grãos soltos no
+    piso em volta. Ela não tem altura nem sombra."""
+    shape = deep.shape
+    out, reach = 3.5 + _uneven(run, seed, 5.0, lumps), 3.2 + _uneven(run, seed + 9, 5.0, lumps)
+    crust = (deep > -out) & (deep < reach)
+    if solid is not None:
+        crust |= solid & (deep < reach)
+    needles = np.zeros(shape, bool)
+    for foot, start, tip, end, half in _needles(seed + 20):
+        way = (deep - start) / (end - start)
+        aside = np.abs(run % RUN - foot - (tip - foot) * way)
+        needles |= (way >= 0) & (way <= 1) & (aside < half * (1 - way) + 0.45)
+    # Nas quinas de dentro a conta ao longo da beirada se aperta, e sobra farpa sem agulha.
+    groups, _count = ndimage.label(needles | crust, np.ones((3, 3)))
+    needles &= np.isin(groups, groups[crust])
+    colors = np.array(palette.ramp("ice_floor"), np.uint8)
+    image = np.zeros(shape + (4,), np.uint8)
+
+    def put(mask, tone, alpha=255):
+        image[mask, :3] = colors[tone]
+        image[mask, 3] = alpha
+
+    # O gelo turvo perto da crosta e os grãos, que rareiam para longe dela.
+    put((deep > 0) & (deep < reach + 4.5), 3, 120)
+    far = 6 + _uneven(run, seed + 31, 9.0, 1.0)
+    put((Rng(seed + 40).rand(*shape) < 0.5 * np.clip(1 + (deep + out) / np.maximum(far, 1), 0, 1) ** 1.5) & (deep < 0), 5)
+    put(needles, 4)
+    put(needles & (deep < reach + 5), 5)
+    grain = fbm(shape, tuple(side // 6 for side in shape), seed + 5, 2)
+    put(crust, 4)
+    put(crust & (grain >= 0.40), 5)
+    put(crust & (grain > 0.56), 6)
+    return image
+
+
+def _bent(along, across, corner):
+    """Distância para dentro do gelo na quina de dentro, arredondada: along e across contam a
     partir da ponta da casa que não tem gelo, para fora dela."""
-    x, y = along + CORNER - IN, across + CORNER - IN
-    return np.hypot(np.maximum(x, 0), np.maximum(y, 0)) + np.minimum(np.maximum(x, y), 0) - CORNER + IN
+    x, y = along + corner - IN, across + corner - IN
+    return np.hypot(np.maximum(x, 0), np.maximum(y, 0)) + np.minimum(np.maximum(x, y), 0) - corner + IN
 
 
-def _rims():
+def _rims(edge, corner):
     """As beiradas retas de cima e de baixo, as dos lados, as quinas de fora, as de dentro e as
     beiradas que chegam a uma quina de dentro, deitadas e em pé, cada grupo em volta de uma casa
-    com a folga."""
+    com a folga. edge pinta a beirada, _snow ou _frost, e corner é o raio das quinas."""
     wide = T + 2 * MARGIN
     # Distância da borda da casa, contada dos dois lados, e o lugar ao longo.
     y, x = np.mgrid[0:wide, 0:RUN] + 0.5
     deep = np.minimum(y - MARGIN, wide - MARGIN - y)
     half = y < wide / 2
-    along = np.where(half[..., None], _snow(deep, x, 70), _snow(deep, x, 71))
+    along = np.where(half[..., None], edge(deep, x, 70), edge(deep, x, 71))
     y, x = np.mgrid[0:RUN, 0:wide] + 0.5
     deep = np.minimum(x - MARGIN, wide - MARGIN - x)
     half = x < wide / 2
-    down = np.where(half[..., None], _snow(deep, y, 72), _snow(deep, y, 73))
+    down = np.where(half[..., None], edge(deep, y, 72), edge(deep, y, 73))
     y, x = np.mgrid[0:wide, 0:wide] + 0.5 - wide / 2
     turn = np.arctan2(np.abs(y), np.abs(x)) / (math.pi / 2) * (T / 2 - 0.01)
     turn += T / 2 * ((x > 0) * 1 + (y > 0) * 2)
-    qx, qy = np.abs(x) - (T / 2 - CORNER), np.abs(y) - (T / 2 - CORNER)
-    outer = CORNER - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
+    qx, qy = np.abs(x) - (T / 2 - corner), np.abs(y) - (T / 2 - corner)
+    outer = corner - np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) - np.minimum(np.maximum(qx, qy), 0)
     cell = (np.abs(x) < T / 2) & (np.abs(y) < T / 2)
-    corners = _snow(outer, turn, 74, cell)
+    corners = edge(outer, turn, 74, cell)
     # A distância até a casa da ponta, que é a que não tem gelo.
     dx, dy = T / 2 - np.abs(x), T / 2 - np.abs(y)
-    hollows = _snow(_bent(dx, dy), turn, 75, lumps=0.3)
+    hollows = edge(_bent(dx, dy, corner), turn, 75, lumps=0.3)
     side = T / 2 * ((x > 0) * 1 + (y > 0) * 2)
-    level = _snow(_bent(-dx, dy), np.abs(x) + side, 76, lumps=0.3)
-    upright = _snow(_bent(dx, -dy), np.abs(y) + side, 77, lumps=0.3)
+    level = edge(_bent(-dx, dy, corner), np.abs(x) + side, 76, lumps=0.3)
+    upright = edge(_bent(dx, -dy, corner), np.abs(y) + side, 77, lumps=0.3)
     return along, down, corners, hollows, level, upright
 
 
-def ice_floor():
+def _laid_out(sheet, rims):
     """A chapa, de 12 por 12 casas, e as peças da beirada na coluna do lado."""
     out = np.zeros((SIDE, SIDE + RUN, 4), np.uint8)
-    out[:, :SIDE] = _sheet(SIDE, 7)
-    along, down, *turns = _rims()
+    out[:, :SIDE, :3] = sheet
+    out[:, :SIDE, 3] = 255
+    along, down, *turns = rims
     wide = along.shape[0]
     places = [(along, 0, 0), (down, 0, wide)] + [(piece, wide, wide * (i + 1)) for i, piece in enumerate(turns)]
     for piece, left, top in places:
         out[top : top + piece.shape[0], SIDE + left : SIDE + left + piece.shape[1]] = piece
     return out
+
+
+def ice_floor():
+    """O lago da geleira, com a neve do piso na beirada."""
+    tones = np.array([palette.rgb(color) for color in LAKE_TONES], np.uint8)
+    return _laid_out(tones[_sheet(SIDE, 7)], _rims(_snow, CORNER))
+
+
+def ice_boards():
+    """O chão do moinho que congelou, com as fiadas de tábuas na linha das do piso em volta."""
+    mill = THEMES["windmill"]
+    boards = mill["floor"](mill["f"], mill["seed"], 0.42, Area(12, 12))[..., :3]
+    step = (boards[:, :, None] == np.array(palette.ramp(mill["f"]))).all(-1).argmax(-1)
+    crack, *lines = [(color,) * len(BOARDS) for color in BOARD_CRACKS]
+    tones = np.array([[palette.rgb(color) for color in row] for row in (crack, BOARDS, BOARDS_LIT, *lines)], np.uint8)
+    return _laid_out(tones[_sheet(SIDE, 7), np.minimum(step, len(BOARDS) - 1)], _rims(_frost, FROST_CORNER))

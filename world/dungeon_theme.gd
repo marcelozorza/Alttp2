@@ -45,6 +45,7 @@ const SIDE_LAMPS := {
 }
 const BONES := preload("res://art/bones_pile.res")
 const ORE := preload("res://art/mine_ore.res")
+const LAKE := preload("res://art/ice_floor.res")
 ## Tema de cada capítulo. O resto é de pedra.
 const BY_CHAPTER := {
 	1: "castle",
@@ -190,6 +191,9 @@ var rug := false
 var loose_emblems := false
 ## Quanto o piso polido reflete quem anda nele, de 0 a 1.
 var shine := 0.0
+## O gelo liso do chão, a chapa e a beirada dela (IceField): um lago ou, no moinho, as próprias
+## tábuas congeladas.
+var ice: Texture2D = LAKE
 ## A água que pinga do teto e fica em poças no chão.
 var water := Water.NONE
 ## O chão, para as pegadas (PawPrints).
@@ -386,6 +390,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 			theme._hang(load("res://art/cuckoo_clock.res"), load("res://art/cuckoo_clock_loop.res"))
 			theme.floor_props = [preload("res://art/flour_sack.res")]
+			theme.ice = load("res://art/ice_boards.res")
 			theme._stand(load("res://art/flour_stack.res"))
 			theme._stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 			theme._stand(load("res://art/dough_table.res"))
