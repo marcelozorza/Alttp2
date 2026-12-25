@@ -217,10 +217,10 @@ def mine(c):
     """Terra batida, com cascalho nas beiras, para onde os pés e as rodas o empurraram."""
     lumps, crumbs = c.noise(26, 1), c.noise(6, 2, 2)
     edge = c.far + (lumps - 0.5) * 16 + (crumbs - 0.5) * 10
-    c.veil(edge < HALF - 2, 5, 26)
-    c.veil(edge < HALF - 13, 5, 44)
+    c.veil(edge < HALF - 2, 5, 36)
+    c.veil(edge < HALF - 13, 5, 60)
     c.veil(c.prints(5.2, 0.5), 0, 84)
-    for row, column, turn, pick in c.strewn(330, HALF - 7, HALF + 7, 5):
+    for row, column, turn, pick in c.strewn(520, HALF - 8, HALF + 7, 5):
         wide, tall = 2 + round(pick * 1.6), 2 + (turn > 0.75)
         for b in range(wide):
             c.dot((row + tall, column + b), 1, None, 200)
