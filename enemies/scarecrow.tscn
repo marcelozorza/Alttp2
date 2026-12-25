@@ -14,6 +14,7 @@ script = ExtResource("1_script")
 music = &"boss_late"
 wake_sound = &"scarecrow_wake"
 warning_sound = &"scarecrow_warn"
+charge_warning_sound = &"scarecrow_charge_warn"
 charge_sound = &"charge_stake"
 mass = 8.0
 restitution = 0.3

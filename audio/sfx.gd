@@ -69,7 +69,7 @@ const SOUNDS := {
 	&"fire_hit": [-10.5, 0.06],
 	&"bomb_place": [-2.6, 0.04],
 	&"bomb_hiss": [-9.5, 0.0],
-	&"explosion": [-2.1, 0.05],
+	&"explosion": [-3.6, 0.05],
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-14.0, 0.06],
 	&"fire_out": [-6.0, 0.04],
@@ -148,20 +148,25 @@ const SOUNDS := {
 	# mesmo caranguejo.
 	&"crab_wake": [-1.7, 0.0],
 	&"crab_warn": [-6.8, 0.03],
+	&"crab_charge_warn": [-7.0, 0.03],
 	&"sentinel_wake": [-1.5, 0.0],
 	&"sentinel_warn": [-7.4, 0.03],
+	&"sentinel_charge_warn": [-3.4, 0.03],
 	&"cerberus_wake": [-3.0, 0.0],
 	&"cerberus_warn": [-6.3, 0.03],
+	&"cerberus_charge_warn": [-5.2, 0.03],
 	&"hound_wake": [-6.0, 0.0],
 	&"hound_warn": [-7.6, 0.03],
 	&"scarecrow_wake": [-6.0, 0.0],
 	&"scarecrow_warn": [-5.0, 0.03],
+	&"scarecrow_charge_warn": [-7.7, 0.03],
 	&"gargoyle_wake": [-1.2, 0.0],
 	&"gargoyle_warn": [-6.5, 0.03],
 	&"mole_wake": [-3.2, 0.0],
 	&"drill_warn": [-4.5, 0.0],
 	&"king_wake": [-1.5, 0.0],
 	&"king_warn": [-2.2, 0.03],
+	&"king_charge_warn": [-5.8, 0.03],
 	# Chefes
 	&"boss_slam": [-2.7, 0.03],
 	&"slam_ice": [-0.6, 0.03],
@@ -172,7 +177,7 @@ const SOUNDS := {
 	&"charge_legs": [-5.8, 0.05],
 	&"charge_stake": [-10.5, 0.05],
 	&"charge_boots": [-7.4, 0.05],
-	&"boss_hit": [-7.5, 0.12],
+	&"boss_hit": [-8.7, 0.12],
 	&"shell_break": [-3.0, 0.03],
 	&"armor_break": [-3.5, 0.03],
 	&"shell_regrow": [-3.5, 0.0],
@@ -185,17 +190,17 @@ const SOUNDS := {
 	&"bonk": [0.0, 0.0],
 	&"ring_relight": [-5.0, 0.03],
 	&"wing_beat": [-4.0, 0.03],
-	&"wing_flap": [-8.5, 0.06],
+	&"wing_flap": [-11.3, 0.06],
 	&"gargoyle_dive": [-5.0, 0.03],
 	&"perch_land": [-2.0, 0.03],
 	&"burrow": [-6.0, 0.04],
-	&"tunnel": [-8.0, 0.03],
-	&"drill_burst": [-2.5, 0.02],
+	&"tunnel": [-10.0, 0.03],
+	&"drill_burst": [-4.0, 0.02],
 	&"yank": [-2.5, 0.0],
 	&"rock_fall": [-8.8, 0.0],
-	&"rock_crash": [-5.5, 0.06],
+	&"rock_crash": [-7.5, 0.06],
 	&"blade_fall": [-11.2, 0.0],
-	&"blade_stick": [-0.5, 0.04],
+	&"blade_stick": [-3.0, 0.04],
 	&"armor_forge": [-1.5, 0.0],
 	&"armor_cool": [-1.0, 0.0],
 	&"relic": [-4.0, 0.0],
@@ -205,8 +210,16 @@ const SOUNDS := {
 	&"menu_confirm": [-8.0, 0.0],
 	&"menu_close": [-8.0, 0.0],
 }
+## Sons que se repetem depressa têm mais de uma tomada, nome, nome_2 e nome_3, que se revezam.
+## Iguais, noventa golpes por minuto no chefe cansavam e soavam a máquina.
+const TAKES := {
+	&"boss_hit": 3,
+	&"wing_flap": 3,
+}
 
+## As tomadas de cada som, e a próxima a tocar.
 var _streams := {}
+var _turns := {}
 var _voices: Array[Voice] = []
 var _pitch := RandomNumberGenerator.new()
 
@@ -222,7 +235,9 @@ class Voice:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for sound: StringName in SOUNDS:
-		_streams[sound] = load("%s%s.wav" % [FOLDER, sound])
+		_streams[sound] = files(sound).map(
+			func(file: StringName) -> AudioStream: return load("%s%s.wav" % [FOLDER, file])
+		)
 	for _i: int in VOICES:
 		var voice := Voice.new()
 		add_child(voice)
@@ -253,11 +268,19 @@ func play(sound: StringName, source: Node2D = null, size := Vector2.ZERO) -> voi
 	var spread: float = settings[1]
 	voice.sound = sound
 	voice.tick = now
-	voice.stream = _streams[sound]
+	voice.stream = _next_take(sound)
 	voice.bus = bus
 	voice.volume_db = volume
 	voice.pitch_scale = 1.0 + _pitch.randf_range(-spread, spread)
 	voice.play()
+
+
+## Os arquivos de um som, sem a extensão, um por tomada.
+func files(sound: StringName) -> Array[StringName]:
+	var names: Array[StringName] = [sound]
+	for take: int in range(2, TAKES.get(sound, 1) + 1):
+		names.append(StringName("%s_%d" % [sound, take]))
+	return names
 
 
 ## Cala um som que perdeu quem o fazia, como o de uma lâmina que some antes de bater.
@@ -265,6 +288,13 @@ func hush(sound: StringName) -> void:
 	for voice: Voice in _voices:
 		if voice.sound == sound:
 			voice.stop()
+
+
+func _next_take(sound: StringName) -> AudioStream:
+	var takes: Array = _streams[sound]
+	var turn: int = _turns.get(sound, 0)
+	_turns[sound] = (turn + 1) % takes.size()
+	return takes[turn]
 
 
 ## A voz que já toca este som neste tick, a primeira livre ou, com todas ocupadas, a que

@@ -65,9 +65,11 @@ const STRIDE_TICKS := 16
 @export var music := &"boss_early"
 
 @export_group("Voz")
-## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus.
+## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus. A
+## pancada pede um pulo, e a investida, sair da frente, então cada uma avisa de um jeito.
 @export var wake_sound := &"crab_wake"
 @export var warning_sound := &"crab_warn"
+@export var charge_warning_sound := &"crab_charge_warn"
 ## Uma volta da corrida na investida, do que toca o chão: pernas, patas, estaca ou botas.
 @export var charge_sound := &"charge_legs"
 
@@ -393,8 +395,10 @@ func _stir() -> void:
 
 ## Troca de estado. Os avisos têm som.
 func _enter(state: State) -> void:
-	if state != _state and state in [State.SLAM_WINDUP, State.CHARGE_WINDUP]:
+	if state != _state and state == State.SLAM_WINDUP:
 		Sfx.play(warning_sound, self)
+	elif state != _state and state == State.CHARGE_WINDUP:
+		Sfx.play(charge_warning_sound, self)
 	_state = state
 	_state_tick = Clock.tick
 
