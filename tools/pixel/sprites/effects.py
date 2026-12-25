@@ -102,15 +102,15 @@ def _charge(grip, tip, t):
     if t > 0.3:
         _on_blade(out, grip, tip, 0.7 * (t - 0.3), 1.1, "#fff4b8")
     x, y = 81 + tip[0], 81 + tip[1]
-    for i in range(5):
+    for i in range(6):
         phase = (t * 3.0 + i * 0.4) % 1.0
         turn = i * 2.4 + 0.7
-        far = 17 * (1 - phase)
+        far = 21 * (1 - phase)
         px, py = int(x + math.cos(turn) * far), int(y + math.sin(turn) * far)
-        if far > 3:
-            grain = 2 if phase > 0.5 else 1
+        if far > 4:
+            grain = 1 + int(phase * 1.6 + t * 0.8)
             out[py : py + grain, px : px + grain] = (*palette.rgb("#fff4b8" if phase > 0.5 else "#fbd45e"), 255)
-    return _glint(out, x, y, 1.0 + 5.0 * t + (0.8 if int(t * 9 + 0.5) % 2 else 0.0))
+    return _glint(out, x, y, 1.6 + 7.4 * t + (1.4 if round(t * (CHARGE - 1)) % 2 else 0.0))
 
 
 def _ready(grip, tip, t):
