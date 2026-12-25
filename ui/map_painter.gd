@@ -36,13 +36,14 @@ const BLOCKS := {
 	ChapterMap.Block.PINWHEEL_DOOR: [Look.BARS, Color("cdf7dc"), Color("3cb09a"), Color("0f2a3f")],
 }
 const LEDGES := {ChapterMap.Block.LEDGE: Look.PLAIN, ChapterMap.Block.TALL_LEDGE: Look.STEPS}
-## As passagens que não são porta, no mesmo formato: os dois jeitos de escada e o buraco
-## que leva ao andar de baixo.
+## As passagens que não são porta, no mesmo formato: a escadaria e o buraco que leva ao
+## andar de baixo.
 const PLACES := {
 	&"stairway": [Look.FLIGHT, Color("fff4b8"), Color("e6a531"), Color("6b3f33")],
-	&"stairwell": [Look.FLIGHT, Color("fff4b8"), Color("e6a531"), Color("6b3f33")],
 	&"drop": [Look.RIM, Color("fff4b8"), Color("120d18"), Color("e6a531")],
 }
+## Sinal de uma escada entre andares: o número dela, o mesmo nas duas pontas.
+const STAIRS := "stairs_%d"
 ## Sinal que vai no meio de um bloqueio.
 const BLOCK_MARKS := {
 	ChapterMap.Block.LOCKED: &"lock",
@@ -82,6 +83,9 @@ var _paper: Image
 var _tones := PackedColorArray()
 var _depth := INK
 var _has_clouds := false
+## As escadas entre andares na ordem dos números delas. A 1 é a que tem a ponta mais
+## embaixo no mapa, onde costuma ficar a entrada.
+var _stairs: Array[String] = []
 
 
 func _init(chapter: Chapter, side: int) -> void:
@@ -92,6 +96,8 @@ func _init(chapter: Chapter, side: int) -> void:
 	var size := Vector2i((Vector2(_map.width, _map.height) * side / 3.0).ceil()) * 3
 	_image = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	_paper = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	_stairs.assign(MapLegend.STAIRWELLS.split(""))
+	_stairs.sort_custom(func(a: String, b: String) -> bool: return _lowest(a) > _lowest(b))
 	_paint_rooms()
 	rooms = ArtTexture.from_image(_image, size * 2 / 3)
 	sketch = ArtTexture.from_image(_paper, size * 2 / 3)
@@ -107,6 +113,8 @@ static func look_of(kind: int, tones: PackedColorArray) -> Array:
 ## Sinal de um item da legenda, ou vazio se ele só tem amostra de cor.
 static func mark_of(key: Variant) -> StringName:
 	if key is StringName:
+		if key == &"stairwell":
+			return StringName(STAIRS % 1)
 		return key if MARKS.clips.has(key) else &""
 	return BLOCK_MARKS.get(key, &"")
 
@@ -221,6 +229,12 @@ func _paint_room(cells: Rect2i) -> void:
 		if character == "#":
 			_paint_wall(cell, rect)
 			continue
+		if MapLegend.STAIRWELLS.contains(character):
+			_paint_wall(cell, rect)
+			if not _continues(cell):
+				kinds[&"stairwell"] = true
+				_mark(StringName(STAIRS % (_stairs.find(character) + 1)), _span(cell))
+			continue
 		var place := _place_of(character)
 		if place:
 			kinds[place] = true
@@ -250,9 +264,13 @@ func _paint_room(cells: Rect2i) -> void:
 static func _place_of(character: String) -> StringName:
 	if character == MapLegend.DROP:
 		return &"drop"
-	if character == MapLegend.STAIRWAY:
-		return &"stairway"
-	return &"stairwell" if MapLegend.STAIRWELLS.contains(character) else &""
+	return &"stairway" if character == MapLegend.STAIRWAY else &""
+
+
+## A linha da ponta mais embaixo de uma escada entre andares, ou -1 se o mapa não a tem.
+func _lowest(stairs: String) -> int:
+	var cells := _map.find_all(stairs)
+	return cells[-1].y if cells else -1
 
 
 ## A borda do buraco só aparece onde ele acaba.

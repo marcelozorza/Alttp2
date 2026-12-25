@@ -1,6 +1,6 @@
-"""Sinais do mapa da dungeon: baús, cadeado, caveira, rachadura, saída e a cabeça
-do Giorgino. São pequenos, em cima de casas de uns 6 pixels, e por isso cada um
-é desenhado ponto a ponto."""
+"""Sinais do mapa da dungeon: baús, cadeado, caveira, rachadura, saída, o número de
+cada escada entre andares e a cabeça do Giorgino. São pequenos, em cima de casas de
+uns 6 pixels, e por isso cada um é desenhado ponto a ponto."""
 
 from . import fx, palette
 
@@ -110,6 +110,25 @@ INNER = {
     ],
 }
 
+# Os algarismos das escadas entre andares, de 1 a 9.
+DIGITS = [
+    ["..k..", ".kk..", "..k..", "..k..", "..k..", "..k..", ".kkk."],
+    [".kkk.", "k...k", "....k", "...k.", "..k..", ".k...", "kkkkk"],
+    ["kkkk.", "....k", "....k", ".kkk.", "....k", "....k", "kkkk."],
+    ["...k.", "..kk.", ".k.k.", "k..k.", "kkkkk", "...k.", "...k."],
+    ["kkkkk", "k....", "kkkk.", "....k", "....k", "k...k", ".kkk."],
+    ["..kk.", ".k...", "k....", "kkkk.", "k...k", "k...k", ".kkk."],
+    ["kkkkk", "....k", "...k.", "..k..", "..k..", ".k...", ".k..."],
+    [".kkk.", "k...k", "k...k", ".kkk.", "k...k", "k...k", ".kkk."],
+    [".kkk.", "k...k", "k...k", ".kkkk", "....k", "...k.", ".kk.."],
+]
+
+
+def _plate(digit):
+    """Plaquinha clara com um algarismo."""
+    middle = ["ww" + row.replace(".", "w") + "wwv" for row in digit]
+    return [".wwwwwwww.", *middle, ".vvvvvvvv."]
+
 
 def _drawn(rows):
     return fx.dots(fx.blank(*SIZE), rows, COLORS, (SIZE[0] - len(rows[0])) // 2, (SIZE[1] - len(rows)) // 2)
@@ -117,7 +136,8 @@ def _drawn(rows):
 
 def draws():
     """Nome e desenho de cada sinal."""
-    outlined = {name: lambda rows=rows: fx.outline(_drawn(rows)) for name, rows in MARKS.items()}
+    marks = MARKS | {f"stairs_{i + 1}": _plate(digit) for i, digit in enumerate(DIGITS)}
+    outlined = {name: lambda rows=rows: fx.outline(_drawn(rows)) for name, rows in marks.items()}
     inner = {name: lambda rows=rows: _drawn(rows) for name, rows in INNER.items()}
     # O Giorgino é o mais claro do mapa: tem uma borda branca com um fio preto em volta.
     hero = {"hero": lambda: fx.outline(fx.outline(outlined["hero"](), palette.WHITE))}
