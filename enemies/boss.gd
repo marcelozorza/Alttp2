@@ -57,7 +57,7 @@ const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
 ## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
 ## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.
 const WAKE_LEAD := 28
-## Ticks de uma volta do galope no desenho da investida. O som dela soa de novo a cada uma.
+## Ticks de uma volta da corrida no desenho da investida. O som dela soa de novo a cada uma.
 const STRIDE_TICKS := 16
 
 ## Faixa da luta, em audio/music/.
@@ -67,6 +67,8 @@ const STRIDE_TICKS := 16
 ## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus.
 @export var wake_sound := &"crab_wake"
 @export var warning_sound := &"crab_warn"
+## Uma volta da corrida na investida, do que toca o chão: pernas, patas, estaca ou botas.
+@export var charge_sound := &"charge_legs"
 
 @export_group("Vida")
 ## Segundos até a casca de gelo voltar depois de quebrada.
@@ -246,13 +248,13 @@ func _physics_process(delta: float) -> void:
 	_update_visuals()
 
 
-## O que soa no meio de um estado: ele acorda enquanto se levanta e galopa enquanto investe.
+## O que soa no meio de um estado: ele acorda enquanto se levanta e corre enquanto investe.
 func _play_state_sounds() -> void:
 	var elapsed := Clock.tick - _state_tick
 	if _state == State.DORMANT and elapsed == _state_ticks() - WAKE_LEAD:
 		Sfx.play(wake_sound, self)
 	elif _state == State.CHARGE and elapsed % STRIDE_TICKS == 0:
-		Sfx.play(&"boss_charge", self)
+		Sfx.play(charge_sound, self)
 
 
 func _update_state() -> void:

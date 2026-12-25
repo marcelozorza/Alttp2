@@ -15,6 +15,9 @@ extends CharacterBody2D
 ## Velocidade de afastamento, em pixels por segundo, a partir da qual a batida
 ## soa.
 const BUMP_SOUND_SPEED := 100.0
+## Ticks sem batida até a próxima soar. Prensado entre um chefe e a parede, o Giorgino bate
+## nela a cada tick, e isso é uma pancada só.
+const BUMP_REST := 6
 
 @export_group("Física")
 ## Massa. O personagem tem massa 1, e os objetos são medidos em relação a ele.
@@ -27,6 +30,8 @@ const BUMP_SOUND_SPEED := 100.0
 ## Desaceleração quando o corpo se move sem controle, em pixels por segundo
 ## ao quadrado.
 @export_range(0.0, 6000.0, 10.0) var friction := 1200.0
+
+var _bump_tick := -BUMP_REST
 
 
 ## Calcula a troca de momento entre um corpo A que se move e um corpo B em que
@@ -92,8 +97,14 @@ func move_with_impacts() -> void:
 		rebound = maxf(rebound, (pre_velocity + deltas[0]).dot(normal))
 	if not handled.is_empty():
 		if rebound > BUMP_SOUND_SPEED:
-			Sfx.play(&"bump", self)
+			_sound_bump()
 		_on_impacts(pre_velocity + change, rebound)
+
+
+func _sound_bump() -> void:
+	if Clock.tick - _bump_tick >= BUMP_REST:
+		Sfx.play(&"bump", self)
+	_bump_tick = Clock.tick
 
 
 ## Chamado depois das batidas de um movimento, com a velocidade resultante e a

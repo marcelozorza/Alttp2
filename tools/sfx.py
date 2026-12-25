@@ -2049,8 +2049,8 @@ def wave_roll():
 
 @recipe
 def boss_charge():
-    """Investida: uma volta do galope, com as patas da frente e as de trás. Ela soa de novo enquanto
-    o chefe corre (STRIDE_TICKS em enemies/boss.gd)."""
+    """Investida dos cães: uma volta do galope, com as patas da frente e as de trás. Ela soa de novo
+    enquanto o chefe corre (STRIDE_TICKS em enemies/boss.gd), como a corrida dos outros."""
 
     def paws(cutoff, level):
         flesh = 3.0 * low(high(noise(0.2), 45.0), cutoff) * attack_decay(0.2, 0.008, 0.03)
@@ -2058,6 +2058,59 @@ def boss_charge():
         return level * mix(flesh, at(nails, 0.012))
 
     return finish(mix(paws(240.0, 1.0), at(paws(300.0, 0.6), 0.1)))
+
+
+@recipe
+def charge_legs():
+    """Investida dos guardiões de gelo: o peso do bicho cai duas vezes por volta, e as pernas duras
+    batem na pedra em volta dele, fora de compasso. Em compasso, soavam a rajada."""
+
+    def leg(pitch, level):
+        shell = struck([pitch * ratio for ratio in (1.0, 1.58, 2.37, 3.4)], 0.05, 0.0075, 0.55, 0.3)
+        tip = band(noise(0.008), 2300.0, 0.7) * decay(0.008, 0.002)
+        return level * mix(0.5 * shell, 0.45 * tip)
+
+    def fall(level):
+        chips = 0.3 * grains(0.06, 5, lambda: flake(1800.0, 4600.0))
+        return level * mix(1.1 * weight(82.0, 640.0, 0.11, 0.02), at(chips, 0.006))
+
+    steps = (
+        (390.0, 1.0, 0.0),
+        (505.0, 0.7, 0.017),
+        (585.0, 0.55, 0.064),
+        (430.0, 0.85, 0.131),
+        (540.0, 0.6, 0.151),
+        (640.0, 0.45, 0.204),
+    )
+    legs = mix(*(at(leg(pitch, level), when) for pitch, level, when in steps))
+    return finish(crush(mix(1.15 * legs, fall(1.0), at(fall(0.8), 0.133)), 1.2))
+
+
+@recipe
+def charge_stake():
+    """Investida do espantalho: a estaca desliza inclinada no assoalho, prende e solta na tábua, e
+    bate em duas emendas. Entra e sai macia, para uma volta emendar na outra."""
+    seconds = 0.38
+    rub = low(scrape(seconds, 760.0, 620.0, 1.1, 46.0), 3200.0)
+    caught = creak(seconds, 40.0, 36.0, (185.0, 330.0, 590.0, 1080.0), 5.0)
+    under = 1.35 * band(noise(seconds), 170.0, 2.2) * (0.6 + 3.2 * np.abs(low(noise(seconds), 30.0)))
+    slide = mix(0.7 * rub / np.max(np.abs(rub)), 0.6 * caught / np.max(np.abs(caught)), under)
+    slide *= curve(seconds, (0.0, 0.0), (0.2, 1.0), (0.7, 1.0), (1.0, 0.0))
+    seams = mix(at(0.55 * wood(138.0, 0.12, 0.02), 0.06), at(0.5 * wood(158.0, 0.12, 0.02), 0.193))
+    return finish(crush(mix(slide, seams), 1.0))
+
+
+@recipe
+def charge_boots():
+    """Investida do Rei de Ferro: dois passos por volta, nos quadros em que a bota pisa. Em cada um
+    batem o calcanhar e a ponta, e a malha sacode."""
+
+    def boot(pitch, level):
+        heel = mix(1.3 * weight(58.0, 520.0, 0.16, 0.03), 0.5 * iron(pitch, 0.14, 0.019))
+        toe = mix(0.5 * weight(80.0, 900.0, 0.08, 0.012), 0.38 * iron(pitch * 1.5, 0.1, 0.014))
+        return level * mix(heel, at(toe, 0.034), at(0.3 * mail(0.07, 7), 0.02))
+
+    return finish(crush(mix(at(boot(168.0, 1.0), 0.026), at(boot(190.0, 0.85), 0.159)), 1.4))
 
 
 @recipe

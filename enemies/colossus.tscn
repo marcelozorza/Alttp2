@@ -13,6 +13,7 @@ motion_mode = 1
 script = ExtResource("1_script")
 wake_sound = &"cerberus_wake"
 warning_sound = &"cerberus_warn"
+charge_sound = &"boss_charge"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0

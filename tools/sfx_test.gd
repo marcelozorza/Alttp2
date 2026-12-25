@@ -34,14 +34,14 @@ const GARGOYLE := 6
 const MOLE := 7
 const KING := 8
 const OTHER_LAIRS: Array[int] = [1, 2]
-## O som da pancada de cada chefe que solta a onda.
-const SLAMS := {
-	"boss": &"slam_ice",
-	"elder_guardian": &"slam_ice",
-	"sentinel": &"boss_slam",
-	"colossus": &"boss_slam",
-	"scarecrow": &"slam_wood",
-	"iron_king": &"slam_iron",
+## O som da pancada e o da corrida de cada chefe que solta a onda.
+const BODIES := {
+	"boss": [&"slam_ice", &"charge_legs"],
+	"elder_guardian": [&"slam_ice", &"charge_legs"],
+	"sentinel": [&"boss_slam", &"boss_charge"],
+	"colossus": [&"boss_slam", &"boss_charge"],
+	"scarecrow": [&"slam_wood", &"charge_stake"],
+	"iron_king": [&"slam_iron", &"charge_boots"],
 }
 ## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
 const FIRST_WARNING := 240
@@ -68,6 +68,7 @@ func _run() -> void:
 	await _check_arena()
 	await _check_fan()
 	await _check_bomb()
+	await _check_bump()
 	await _check_enemies()
 	await _check_bursts()
 	_chapter.free()
@@ -372,6 +373,34 @@ func _expect_fall(
 	await _expect_heard(what, expected, silent)
 
 
+## Prensado contra a parede, um corpo bate nela a cada tick, e só a primeira batida soa.
+## Solto por um instante, ele volta a soar.
+func _check_bump() -> void:
+	var body := MomentumBody.new()
+	body.motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	body.collision_mask = Layers.SCENERY
+	var wall := StaticBody2D.new()
+	wall.collision_layer = Layers.SCENERY
+	for side: CollisionObject2D in [body, wall]:
+		var shape := CollisionShape2D.new()
+		shape.shape = RectangleShape2D.new()
+		side.add_child(shape)
+		_chapter.add_child(side)
+	body.global_position = _player.global_position
+	wall.global_position = body.global_position + Vector2(24.0, 0.0)
+	for times: int in [1, 2]:
+		if times == 1:
+			_listen()
+		for _i: int in 5:
+			body.velocity = Vector2(600.0, 0.0)
+			body.move_with_impacts()
+			await _frames(1)
+		await _frames(MomentumBody.BUMP_REST)
+		_expect("prensado na parede, %d batida" % times, _heard.count(&"bump") == times)
+	body.free()
+	wall.free()
+
+
 # --- Vozes -------------------------------------------------------------------
 
 
@@ -388,12 +417,19 @@ func _check_enemies() -> void:
 			var boss := actor as Boss
 			_claim(owners, boss.wake_sound, boss.core_sheet)
 			_claim(owners, boss.warning_sound, boss.core_sheet)
-			var slam: StringName = SLAMS.get(file.get_basename(), &"")
-			if slam:
-				_expect("%s bate com %s" % [boss.name, slam], boss.call("_slam_sound") == slam)
+			if BODIES.has(file.get_basename()):
+				_expect_body(boss, BODIES[file.get_basename()])
 		elif actor is Enemy and not (actor as Enemy).contact_damage:
 			await _expect_voice(actor as Enemy, owners)
 		actor.free()
+
+
+## A corrida soa uma vez por volta do desenho dela, nas duas folhas dele.
+func _expect_body(boss: Boss, sounds: Array) -> void:
+	_expect("%s bate com %s" % [boss.name, sounds[0]], boss.call("_slam_sound") == sounds[0])
+	_expect("e corre com %s" % sounds[1], boss.charge_sound == sounds[1])
+	for sheet: SpriteSheet in [boss.shell_sheet, boss.core_sheet]:
+		_expect("uma volta de cada vez", sheet.duration(&"charge_down") == Boss.STRIDE_TICKS)
 
 
 func _expect_voice(enemy: Enemy, owners: Dictionary) -> void:

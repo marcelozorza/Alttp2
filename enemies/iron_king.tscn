@@ -14,6 +14,7 @@ script = ExtResource("1_script")
 music = &"boss_final"
 wake_sound = &"king_wake"
 warning_sound = &"king_warn"
+charge_sound = &"charge_boots"
 mass = 12.0
 restitution = 0.3
 friction = 1800.0
