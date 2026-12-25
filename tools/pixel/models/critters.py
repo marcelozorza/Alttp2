@@ -265,8 +265,9 @@ def cube(clip, t, view):
 
 
 # O vão do capuz em que fica a cara, com o meio e o tamanho: em pé e no bote, em que o corpo
-# deita e a cara fica na parte mais larga dele.
-HOOD_UP = ((0, -3.8, 5.0), (11.8, 11.2, 9.0))
+# deita e a cara fica na parte mais larga dele. Em pé ele desce até embaixo da boca, porque
+# com ela em cima dos pingos claros eles pareciam barba.
+HOOD_UP = ((0, -5.2, 5.8), (11.4, 11.6, 9.2))
 HOOD_DOWN = ((0, -0.2, 5.8), (12.4, 12.8, 10.2))
 
 
