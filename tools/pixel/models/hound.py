@@ -271,6 +271,8 @@ def _pose(clip, t, wave, soft):
         # Quanto as costas sobem quando ele enche o peito, e a língua de fora.
         "heave": 0.0,
         "tongue": None,
+        # Com três cabeças, a coleira fica embaixo no pescoço, para os focinhos não a cobrirem.
+        "collar": 0.3,
         # O que muda em cada cabeça, para quem tem três.
         "heads": {},
         # Do começo do rabo, o meio e a ponta, a partir da garupa. Erguido e jogado para o
@@ -424,7 +426,7 @@ def _three(p, clip, t, wave):
         doze = (t / 0.72) ** 2 if t < 0.72 else 0.0
         jolt = 1.0 if t >= 0.72 else 0.0
         p["heads"] = {
-            0: {"head": np.array([0, 13.0 - wave * 1.4, 24.0]), "nod": 5.0 + wave * 2.0},
+            0: {"head": np.array([0, 13.0 - wave * 1.4, 24.0]), "nod": 5.0 + wave * 2.0, "collar": 0.8},
             -1: {"head": np.array([-5.0, 14.0 - p["chest"][1], 34.0]), "mood": "weary", "mouth": 0.0, "nod": -4.0, "roll": 10.0, "tongue": None},
             1: {"head": np.array([4.0, 13.0 - doze * 15.0 + jolt * 3.0, 27.0]), "mood": "round" if jolt else "asleep", "mouth": 0.0, "nod": 2.0 + doze * 18.0 - jolt * 8.0, "roll": -8.0 - doze * 10.0, "tongue": None},
         }
@@ -528,7 +530,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
         belly = [waist + np.array([x, 0, 0]) - up * 11.4 + ahead * z for x, z in ((-7.0, -10.0), (6.0, -7.0), (-3.0, -1.0), (8.0, 3.0), (-8.0, 6.0), (2.0, 11.0))]
         _drip(m, belly, (10.0, 14.0, 17.0, 11.0, 14.0, 9.0))
     # A cabeça do meio por último, na frente das outras.
-    spots = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)]
+    spots, crowns = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)], []
     for lane, yaw in spots:
         own = {**p, **p["heads"].get(lane, {})}
         sway = math.sin(turn + lane * 1.9) * (1.6 if clip != "charge" else 0.6)
@@ -538,10 +540,10 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
         throat = top + np.array([0, -4.0, -6.0])
         m.limb(base, throat, 17.0 if heads == 1 else 14.0, 14.4 if heads == 1 else 11.6, coat.body, blend=5)
         if collar:
-            # Com três cabeças, mais embaixo, para os focinhos não a cobrirem.
-            high = 0.56 if heads == 1 else 0.3
+            high = 0.56 if heads == 1 else own["collar"]
             _collar(m, collar, coat, base * (1 - high) + throat * high, throat - base, 16.4 if heads == 1 else 14.6)
         tilt = (own["nod"] + sway, yaw * 0.9, sway * 1.2 + own["roll"])
+        crowns.append((tuple(top), tilt, lane > 0))
         with m.push(tuple(top), tilt, 1.0 if heads == 1 else 0.98):
             head(m, coat, own["mood"], own["mouth"] if not lane or lane in p["heads"] else own["mouth"] * 0.6, press, p["hang"], own["tongue"])
         if ember:
@@ -554,6 +556,9 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
             nape /= np.linalg.norm(nape)
             start = chest + up * 22.4 + ahead * 7.0 + np.array([lane * 7.0, 0, 0])
             _ember_crack(m, (start, base * 0.6 + throat * 0.4 + back * 13.6, throat + nape * 13.6, top + facing @ (0, 3.0, -15.6)), nape)
+    if armor:
+        for crown in crowns:
+            _brow_plate(m, *crown)
     m.pop()
     return m
 
@@ -573,7 +578,7 @@ def _ember_crack(m, points, out, cold=0):
 
 def _armor(m, rump, chest, pitch, reared):
     """Armadura de placas de pedra com espigões: peito, ombros, lombo e garupa, rachada
-    como a parede que a bomba abre. O ventre fica de fora."""
+    como a parede que a bomba abre. O ventre fica de fora. As testas são de _brow_plate."""
     with m.push(tuple(rump * 0.5 + chest * 0.5), (pitch, 0, 0)):
         m.stone((0, 8.6, 0), (20.4, 14.4, 25.0), MOSSY)
         for side in (-1, 1):
@@ -598,6 +603,16 @@ def _armor(m, rump, chest, pitch, reared):
             m.cylinder((out + side * 8.0, 17.0, -2.0), 5.0, 7.4, ARMOR, rot=(-14, 0, side * -34), top=0.5, round=0.4)
             crack(m, "middle", (out + side * 13.0, 3.0, 1.0), (side, 0.2, 0.1), ARMOR_CRACK, side > 0)
             chip(m, "small", (out + side * 11.0, 13.0, 7.0), (side, 0.7, 0.5), ARMOR_CHIP, side > 0)
+
+
+def _brow_plate(m, at, tilt, flip):
+    """A testeira de pedra de cada cabeça, com a tira que desce pelo focinho. De frente, é
+    por ela que se vê se ele está de armadura. As pintas das sobrancelhas ficam de fora."""
+    side = -1 if flip else 1
+    with m.push(at, tilt, 0.98):
+        m.stone((0, 9.0, 3.0), (11.6, 7.4, 12.6), ARMOR, rot=(16, 0, 0))
+        m.box((0, 6.0, 16.4), (3.0, 2.2, 6.4), ARMOR, rot=(34, 0, 0), round=1.0)
+        crack(m, "tiny", (side * 4.0, 13.0, 9.0), (side * 0.1, 0.8, 1), ARMOR_CRACK, flip)
 
 
 def _body_cracks(m, coat, rump, waist, chest, pitch):
