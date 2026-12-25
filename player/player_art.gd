@@ -60,6 +60,8 @@ const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0,
 ## que a pose dura depois do último toque num bloco ou caixote.
 const STUCK_TICKS := 12
 const PUSH_HOLD := 6
+## As poses de quem segura a carga: a que cresce, parado e andando, e a completa.
+const CHARGING: Array[StringName] = [&"brace", &"prowl", &"brim", &"stalk"]
 ## Tick de um gesto que não está em curso.
 const NEVER := -1000
 ## A sola das patas, a partir da origem dele.
@@ -91,6 +93,9 @@ var _gesture_tick := NEVER
 var _was_airborne := false
 ## Há quantos ticks ele voa de uma pancada.
 var _thrown := 0
+## Há quantos ticks ele abana a ventarola. Todo sopro começa com ela no alto, e o som dela
+## (HandFan.SOUND_TICKS) sai de duas em duas abanadas.
+var _fanned := 0
 ## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
 var _stuck := 0
 var _push_until := 0
@@ -228,7 +233,7 @@ func _show_frame() -> void:
 		_still_since = Clock.tick
 	if not busy:
 		_pose_rest(goo)
-	_sword.drawn_back = _toward if _clip == &"brace" or _clip == &"prowl" else Vector2.ZERO
+	_sword.drawn_back = _toward if _clip in CHARGING else Vector2.ZERO
 	if _clip == &"leap":
 		# Do impulso ao alto do pulo e à queda, pela velocidade.
 		_show_sized(&"goo" if goo else &"clean", _player.leap.progress())
@@ -294,7 +299,8 @@ func _pose_tool() -> bool:
 	if Fusion.is_gliding(_player):
 		return _pose(&"glide", Clock.tick)
 	if Fusion.holds(_player) or HandFan.holds(_player):
-		return _pose(&"blow", Clock.tick)
+		_fanned = _fanned + 1 if _clip == &"blow" else 0
+		return _pose(&"blow", _fanned)
 	var leash := Leash.of(_player)
 	if leash and not (leash.is_hauling() and _is_moving()):
 		_toward = leash.direction
@@ -349,14 +355,23 @@ func _pose_walk() -> bool:
 	_walked_tick = Clock.tick
 	if running:
 		return _pose(&"run", elapsed)
-	return _pose(&"prowl" if _sword.is_charging() else &"walk", elapsed)
+	if not _sword.is_charging():
+		return _pose(&"walk", elapsed)
+	return _pose(&"stalk" if _sword.is_charged() else &"prowl", elapsed)
 
 
 ## Parado, ele respira, pisca e, limpo, tem as suas manias. Com o botão do ataque
-## apertado, segura a espada recuada.
+## apertado, segura a espada recuada e se encolhe com a carga. Completa, ele treme.
 func _pose_rest(goo: bool) -> void:
-	_pose(&"brace" if _sword.is_charging() else &"idle", Clock.tick)
-	if goo or _sword.is_charging():
+	if _sword.is_charging():
+		var ready := _sword.ready_for()
+		if ready < 0:
+			_pose(&"brace", SHEET.duration(&"brace_down") + ready)
+		else:
+			_pose(&"brim", ready)
+		return
+	_pose(&"idle", Clock.tick)
+	if goo:
 		return
 	var still := Clock.tick - _still_since
 	var habit := _habit(still, _toward)

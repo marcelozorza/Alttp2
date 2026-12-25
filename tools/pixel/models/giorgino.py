@@ -138,6 +138,16 @@ def leg(m, hip, swing, lift=0.0):
     m.ball((foot[0], foot[1] - 0.4, foot[2] + 5.4), (3.0, 1.9, 1.7), PAW)
 
 
+def bent_leg(m, side, foot, hip, toe=0.0, back=0.0, out=0.25):
+    """Perna do quadril até o pé, de joelho para a frente. toe baixa a ponta do pé."""
+    top = (side * 4.3, hip, back)
+    knee, end = joint(top, foot, 6.8, 6.8, (side * out, 0.0, 1.0))
+    m.limb(top, knee, 4.4, 3.5, FUR, blend=2.5)
+    m.limb(knee, end, 3.4, 3.1, FUR, blend=2)
+    m.ball((end[0], end[1] - 0.2 - toe * 0.5, end[2] + 2.0 - toe * 0.2), (3.6, 2.5, 4.6), FUR, blend=1.5)
+    m.ball((end[0], end[1] - 0.4 - toe * 1.5, end[2] + 5.4 - toe * 0.7), (3.0, 1.9, 1.7), PAW)
+
+
 def sword(m, hand, toward, length=23.0, blade=BLADE):
     """Espada curta na pata, com a lâmina apontada para toward."""
     toward = np.array(toward, float)
@@ -363,26 +373,36 @@ def swing(t, yaw=0.0):
 DRAWN = {0.0: 187.0, 90.0: 152.0, 180.0: 32.0}
 
 
-def brace(t, yaw=0.0):
-    """Segura a carga, parado: de joelhos dobrados, com um pé na frente do outro."""
-    step = math.sin(t * math.tau)
-    bob = step * 0.35 - 2.4
+def brace(t, yaw=0.0, shiver=0):
+    """Segura a carga, parado. t é quanto dela já veio: ele se encolhe como uma mola, com o
+    peso no pé de trás, até o golpe ficar pronto."""
+    bob, back = -1.5 - 3.0 * t, -2.4 * t
     m = _figure()
-    for side, way in ((-1, 1), (1, -1)):
-        leg(m, (side * 5.0, 14.5 + bob, 0), way * -14)
-    return coiled(m, yaw, bob, step)
+    for side, ahead in ((-1, -3.4), (1, 4.4)):
+        bent_leg(m, side, (side * 5.4, 2.6, ahead), 14.5 + bob, back=back, out=0.25 + 0.35 * t)
+    return coiled(m, yaw, bob, t, back, shiver)
 
 
-def coiled(m, yaw, bob, step):
+def brim(t, yaw=0.0):
+    """A carga completa: ele fica embaixo, e o corpo treme, com os pés e a espada firmes."""
+    return brace(1.0, yaw, shiver=round(t * 2) % 2)
+
+
+def coiled(m, yaw, bob, coil, back=0.0, shiver=0):
     """Do quadril para cima, quem segura a carga: o corpo torcido e a espada recuada, com a
-    ponta sempre no mesmo lugar, para o brilho da carga ficar nela."""
-    body(m, lean=11.0, twist=-26.0, bob=bob, tail=0.5 + step * 0.4)
+    ponta sempre no mesmo lugar, para o brilho da carga ficar nela. coil é quanto a mola já
+    apertou, e shiver, quantos pixels o tremor o leva para o lado."""
+    m.push(rotation(0, yaw, 0).T @ (shiver / SCALE, 0, 0))
+    # O rabo sobe pelo lado, sem tapar a pinta. De lado ele fica atrás do corpo: a ponta que
+    # passava da pata parecia um esporão no punho da espada.
+    up = 0.0 if yaw == 90.0 else coil
+    body(m, lean=9.0 + 6.0 * coil, twist=-22.0 - 12.0 * coil, bob=bob, back=back, tail=-1.7 * up, curl=-1.1 * up)
     _wield(m, yaw, DRAWN[yaw], 4.0 if yaw == 90.0 else 0.0, 15.0, drop=9.0 if yaw == 0.0 else 0.0)
     arm(m, 1, (7.0, 9.0, 9.0), pole=(0.6, -1, 0))
-    m.push((0, 26.4, 3.0), (2.0, 20.0, 0))
-    head(m, (0, 0, 0), ear_lift=-0.15, flop=0.15 * step, swept=0.35)
-    m.pop()
-    m.pop()
+    m.push((0, 26.8 - 1.0 * coil, 2.6 + 1.2 * coil), (2.0 - 2.0 * coil, 15.0 + 13.0 * coil, 0))
+    head(m, (0, 0, 0), ear_lift=-0.15 * coil, flop=0.3 * coil, swept=0.25 + 0.6 * coil, bend=2.4 * coil)
+    for _ in range(3):
+        m.pop()
     return m
 
 
@@ -467,28 +487,37 @@ def glide(t, _yaw=0.0, goo=False):
 # A ventarola do ícone, na mão dele.
 FAN_SIZE = 0.58
 FAN_PAPER = items.PAPER.grown(FAN_SIZE)
+# A ventarola em cada quadro do sopro, no alto, descendo, embaixo e subindo: onde fica a pata,
+# para que lado ela aponta na tela, em graus, quanto a ponta deita e quanto o papel vira de
+# quina, e quanto ela vai para trás do rosto, que assim nunca some.
+FANNING = {
+    0.0: [((-11.6, 10.6, 8.0), 118.0, 0.0, 0.0, 0.0), ((-12.0, 7.4, 10.4), 152.0, 12.0, 0.0, 0.0), ((-10.6, 1.6, 10.6), 200.0, 44.0, 0.0, 0.0), ((-11.6, 4.6, 9.4), 176.0, 16.0, -40.0, 0.0)],
+    90.0: [((-8.4, 9.8, 12.0), 44.0, 0.0, 0.0, 18.0), ((-8.4, 7.4, 13.4), 14.0, 0.0, 0.0, 18.0), ((-9.4, 1.8, 12.6), -36.0, 14.0, 0.0, 0.0), ((-9.0, 4.4, 12.4), -14.0, 0.0, -44.0, 0.0)],
+    180.0: [((-12.4, 10.6, 8.0), 60.0, 0.0, 0.0, 8.0), ((-12.8, 7.4, 9.0), 28.0, 0.0, 0.0, 6.0), ((-13.0, 1.6, 8.0), -22.0, -20.0, 0.0, 0.0), ((-12.8, 4.6, 8.0), 2.0, 0.0, 40.0, 0.0)],
+}
 
 
-def blow(t, yaw=0.0, goo=False, fan=True):
-    """Pés firmes e os braços para a frente, com a ventarola que abana. De lado ela vira
-    para a câmera, senão só se veria a borda. Sem ela, é o Giorgino segurando a guia."""
-    wave = math.sin(t * math.tau)
-    tug, late = (0.0, 0.0) if fan else (wave, math.sin(t * math.tau - math.pi / 2))
+def blow(t, yaw=0.0, goo=False):
+    """Abana a ventarola com força: ela desce do alto do focinho até o quadril, e o corpo vai
+    junto. A orelha e o rabo chegam depois."""
+    high, late = math.cos(t * math.tau), math.sin(t * math.tau - 0.4)
+    paw, way, nod, edge, behind = FANNING[yaw][round(t * 4) % 4]
+    bob = -1.4 + high * 1.1
     m = _figure()
-    leg(m, (-4.6, 13.6, 0), 20)
-    leg(m, (4.6, 13.6, 0), -20)
-    body(m, lean=7.0 - tug * 3.0, bob=-0.8, tail=wave * 0.4, back=-tug)
-    left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.0 + tug), pole=(0.4, -1, 0))
-    arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 11.6 + tug), pole=(0.4, -1, 0))
-    if fan:
-        aside = (-62, -58) if yaw == 90.0 else (0, 30)
-        with m.push((left[0], left[1], left[2] + 1.4), (4 + wave * 20, *aside)):
-            m.limb((0, -4.0, 0), (0, 3.0, 0), 1.4, 1.4, GRIP)
-            m.push((0, 3.0, 0), scale=FAN_SIZE)
-            items.fan(m, FAN_PAPER)
-            m.pop()
-    m.push((0, 27.0, 2.4), (2.0, 0, 0))
-    head(m, (0, 0, 0), flop=-0.5 + wave * 0.2 + late * 0.3, ear_lift=0.2, swept=late * 0.12, bend=late * 1.5)
+    leg(m, (-4.6, 14.4 + bob, 0), 20)
+    leg(m, (4.6, 14.4 + bob, 0), -20)
+    body(m, lean=6.5 - high * 5.5, twist=high * 5.0, bob=bob, tail=late * 0.6, curl=-late * 0.5)
+    hand = arm(m, -1, paw, pole=(0.4, -1, 0))
+    arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
+    way, view = math.radians(way), EYE @ rotation(0, yaw, 0) @ m.here().turn
+    turn = np.array([[math.sin(way), math.cos(way), 0], [-math.cos(way), math.sin(way), 0], [0, 0, 1]])
+    with m.push(hand - view.T @ (0, 0, behind), view.T @ turn @ rotation(nod, edge, 0)):
+        m.limb((0, -4.0, 0), (0, 3.0, 0), 1.4, 1.4, GRIP)
+        m.push((0, 3.0, 0), scale=FAN_SIZE)
+        items.fan(m, FAN_PAPER)
+        m.pop()
+    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4), (2.0 + (1.0 - high) * 3.0, -high * 5.0, 0))
+    head(m, (0, 0, 0), flop=-0.5 - late * 0.5, ear_lift=0.2, swept=late * 0.24, bend=late * 3.0)
     if goo:
         _goo(m)
     m.pop()
@@ -497,7 +526,21 @@ def blow(t, yaw=0.0, goo=False, fan=True):
 
 
 def reach(t, _yaw=0.0, goo=False):
-    return blow(t, _yaw, goo, fan=False)
+    """Segura a guia com as duas patas, de pés firmes, e o corpo cede com cada puxão."""
+    tug, late = math.sin(t * math.tau), math.sin(t * math.tau - math.pi / 2)
+    m = _figure()
+    leg(m, (-4.6, 13.6, 0), 20)
+    leg(m, (4.6, 13.6, 0), -20)
+    body(m, lean=7.0 - tug * 3.0, bob=-0.8, tail=tug * 0.4, back=-tug)
+    arm(m, -1, (-4.6, 9.6, 12.0 + tug), pole=(0.4, -1, 0))
+    arm(m, 1, (3.6, 9.0, 11.6 + tug), pole=(0.4, -1, 0))
+    m.push((0, 27.0, 2.4), (2.0, 0, 0))
+    head(m, (0, 0, 0), flop=-0.5 + tug * 0.2 + late * 0.3, ear_lift=0.2, swept=late * 0.12, bend=late * 1.5)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
 
 
 def cheer(t, _yaw=0.0):

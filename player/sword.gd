@@ -168,7 +168,7 @@ func update_charge(firm: bool) -> bool:
 
 ## Verdadeiro com o botão de ataque apertado há mais de charge_time.
 func is_charged() -> bool:
-	return _hold_tick != NEVER and _ready_for() >= 0
+	return _hold_tick != NEVER and ready_for() >= 0
 
 
 ## Verdadeiro enquanto ele segura o botão depois da varredura, com ou sem a carga
@@ -178,7 +178,7 @@ func is_charging() -> bool:
 
 
 ## Ticks desde que a carga ficou completa, negativos antes disso.
-func _ready_for() -> int:
+func ready_for() -> int:
 	return Clock.tick - _hold_tick - GameMath.ticks(charge_time) - 1
 
 
@@ -257,10 +257,10 @@ func _draw() -> void:
 ## um clarão, e a lâmina segue acesa.
 func _draw_charge() -> void:
 	var clip := SLASH.clip_for(&"charge", drawn_back)
-	var elapsed := _ready_for() + SLASH.duration(clip)
+	var elapsed := ready_for() + SLASH.duration(clip)
 	if is_charged():
 		clip = SLASH.clip_for(&"ready", drawn_back)
-		elapsed = _ready_for()
+		elapsed = ready_for()
 	SLASH.draw(self, SLASH.frame(clip, elapsed), BODY_CENTER, drawn_back.x < 0.0)
 
 

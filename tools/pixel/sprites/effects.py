@@ -50,7 +50,7 @@ def _slash():
         sheet.clip(f"cut_{side}", draws, 2, loop=False)
     sheet.clip("spin", [functools.partial(_whirl, i) for i in range(ROUND + FADE)], 1, loop=False)
     for side, yaw in sides:
-        pose = giorgino.brace(0.0, yaw)
+        pose = giorgino.brace(1.0, yaw)
         sheet.run(f"charge_{side}", functools.partial(_charge, pose.grip, pose.tip), CHARGE, 3, loop=False)
         sheet.run(f"ready_{side}", functools.partial(_ready, pose.grip, pose.tip), 4, 4)
         sheet.born(f"ready_{side}", [functools.partial(_burst, pose.grip, pose.tip, i) for i in range(4)], 2)

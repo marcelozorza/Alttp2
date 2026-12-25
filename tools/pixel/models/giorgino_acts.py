@@ -5,8 +5,8 @@ import math
 
 import numpy as np
 
-from .common import joint, moment
-from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, body, head, sword
+from .common import footfall, inside, moment
+from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, bent_leg, body, head, sword
 
 
 def _table(t, table):
@@ -19,16 +19,6 @@ def _table(t, table):
     return now
 
 
-def _leg(m, side, foot, hip, toe, back, out):
-    """Perna do quadril até o pé, de joelho para a frente. toe baixa a ponta do pé."""
-    top = (side * 4.3, hip, back)
-    knee, end = joint(top, foot, 6.8, 6.8, (side * out, 0.0, 1.0))
-    m.limb(top, knee, 4.4, 3.5, FUR, blend=2.5)
-    m.limb(knee, end, 3.4, 3.1, FUR, blend=2)
-    m.ball((end[0], end[1] - 0.2 - toe * 0.5, end[2] + 2.0 - toe * 0.2), (3.6, 2.5, 4.6), FUR, blend=1.5)
-    m.ball((end[0], end[1] - 0.4 - toe * 1.5, end[2] + 5.4 - toe * 0.7), (3.0, 1.9, 1.7), PAW)
-
-
 def _pose(feet, paws, blade, trunk, neck, turn=(0, 0, 0), hip=14.5, toe=0.0, out=0.25, pole=(0, -0.6, -0.8), tilt=0.0, slide=0.0, goo=False, **face):
     """feet e paws são os pontos dos pés no chão e das patas no tronco, da direita dele
     para a esquerda, blade, para onde a lâmina aponta, ou None sem a espada na pata,
@@ -38,7 +28,7 @@ def _pose(feet, paws, blade, trunk, neck, turn=(0, 0, 0), hip=14.5, toe=0.0, out
     if tilt:
         m.push((slide, 0, 0), (0, 0, tilt))
     for side, foot in zip((-1, 1), feet):
-        _leg(m, side, foot, hip, toe, trunk.get("back", 0.0), out)
+        bent_leg(m, side, foot, hip, toe, trunk.get("back", 0.0), out)
     body(m, **trunk)
     hand = arm(m, -1, paws[0], pole)
     if blade:
@@ -187,17 +177,22 @@ def fallen(_t=0.0, _yaw=0.0, goo=False, rise=0.0):
     return m
 
 
+# Onde as patas ficam na face do bloco, da direita dele para a esquerda.
+HOLD = ((-5.6, 15.8, 13.0), (5.6, 15.8, 13.0))
+
+
 def push(t, yaw=0.0, goo=False):
-    """Empurra um bloco: as duas patas na face dele, o corpo deitado e os pés cavando. De
-    lado, o rosto vira para a câmera, senão o focinho esconde as patas."""
+    """Empurra um bloco: as duas patas firmes na face dele, e atrás delas o corpo deitado, que
+    cai em cada pé que pisa e sobe quando ele cava. A cabeça e a orelha chegam depois. De lado,
+    o rosto vira para a câmera, senão o focinho esconde as patas."""
     turn = t * math.tau
-    heave = math.cos(turn * 2) * 0.7
-    steps = turn + np.array([0.0, math.pi])
-    feet = [(side * 4.9, 2.6 + max(0.0, math.cos(step)) * 3.0, -7.4 + math.sin(step) * 5.4) for side, step in zip((-1, 1), steps)]
-    trunk = {"lean": 20.0 + heave * 1.5, "bob": -1.0 + heave * 0.6, "tail": math.sin(turn) * 0.8, "back": -2.4}
-    nod = (9.0 + heave * 2.0, -40.0 if yaw == 90.0 else 0.0, math.sin(turn) * 2.4)
-    face = {"eyes": HURT, "ear_lift": -0.2 - heave * 0.2, "flop": 0.3 + heave * 0.3, "swept": 0.35}
-    return _pose(feet, ((-5.6, 8.4, 13.4), (5.6, 8.4, 13.4)), None, trunk, (0, 25.4 + heave * 0.6, 1.6), nod, 13.4 + heave * 0.6, pole=(0.5, -1, 0), goo=goo, **face)
+    heave, late, sway = math.cos(turn * 2 - 0.5), math.cos(turn * 2 - 1.5), math.sin(turn + 0.5)
+    feet = [(side * 4.9, 2.6 + height, -7.4 + ahead) for side, (ahead, height) in ((-1, footfall(t, 5.4, 3.0)), (1, footfall(t + 0.5, 5.4, 3.0)))]
+    trunk = {"lean": 20.0 + heave * 2.0, "bob": -1.0 + heave * 0.8, "tail": sway * 0.8, "back": -2.4 + heave * 0.4}
+    paws = [inside(paw, (0, 13.5 + trunk["bob"], trunk["back"]), (trunk["lean"], 0, 0)) for paw in HOLD]
+    nod = (9.0 - late * 3.0, *((-40.0, sway * 1.2) if yaw == 90.0 else (0.0, sway * 2.4)))
+    face = {"eyes": HURT, "ear_lift": -0.2 - late * 0.3, "flop": 0.3 + late * 0.4, "swept": 0.35, "bend": 1.0 - late}
+    return _pose(feet, paws, None, trunk, (0, 25.4 + late * 0.6, 1.6), nod, 13.4 + heave * 0.8, pole=(0.5, -1, 0), goo=goo, **face)
 
 
 # O uso de cada item começa no instante em que ele sai, e a passagem para a pose de
