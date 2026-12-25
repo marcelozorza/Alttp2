@@ -34,7 +34,7 @@ const SOUNDS := {
 	&"step": [-9.0, 0.1],
 	&"dash": [-9.5, 0.05],
 	&"bump": [-9.5, 0.08],
-	&"hurt": [-2.0, 0.05],
+	&"hurt": [-2.5, 0.05],
 	&"low_health": [-16.0, 0.0],
 	&"down": [-1.0, 0.0],
 	&"jump": [-6.0, 0.03],
@@ -204,6 +204,9 @@ const SOUNDS := {
 	&"armor_forge": [-1.5, 0.0],
 	&"armor_cool": [-1.0, 0.0],
 	&"relic": [-4.0, 0.0],
+	# Na volta ao mundo, a relíquia salta e doura o medalhão da porta.
+	&"relic_leap": [-12.5, 0.0],
+	&"medal_gold": [-4.8, 0.0],
 	&"save": [-5.0, 0.0],
 	# Menus
 	&"menu_move": [-12.0, 0.0],

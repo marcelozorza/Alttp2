@@ -43,6 +43,7 @@ func _physics_process(_delta: float) -> void:
 		position = ArtTexture.pixel(HELD + Vector2(0.0, sin(age * 0.12) * 2.0))
 		return
 	if age == 0:
+		Sfx.play(&"relic_leap", self)
 		var player := Player.find(get_tree())
 		if player:
 			player.art.gesture(&"cheer")
@@ -56,6 +57,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _strike() -> void:
+	Sfx.play(&"medal_gold", self)
 	OneShot.spawn(self, STRIKE, &"strike", global_position)
 	Lighting.burst(global_position, 120.0, LIGHT, 16)
 	struck.emit()

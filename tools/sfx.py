@@ -663,11 +663,12 @@ def dash():
 
 @recipe
 def hurt():
-    """Dano: a pancada no corpo e o ganido, que cai em dois tempos."""
-    cry = yelp(0.13, ((0.0, 620.0), (0.3, 800.0), (1.0, 540.0)), 3400.0, 0.6)
-    sob = yelp(0.1, ((0.0, 540.0), (0.3, 570.0), (1.0, 400.0)), 3000.0, 0.5)
-    blow = mix(weight(110.0, 900.0, 0.14, 0.026), 0.65 * burst(0.05, 2000.0, 0.01))
-    return finish(mix(blow, at(0.7 * cry, 0.025), at(0.36 * sob, 0.14)))
+    """Dano: a pancada no corpo e o ganido curto, em duas sílabas, a segunda de boca quase fechada. Quem
+    diz que doeu é a pancada: um ganido mais longo cansa onde ele apanha várias vezes seguidas."""
+    cry = yelp(0.09, ((0.0, 680.0), (0.25, 760.0), (1.0, 560.0)), 2800.0, 0.5)
+    sob = yelp(0.09, ((0.0, 520.0), (0.3, 520.0), (1.0, 380.0)), 1500.0, 0.4)
+    blow = mix(weight(120.0, 950.0, 0.13, 0.024), 0.8 * burst(0.045, 2200.0, 0.009))
+    return finish(mix(blow, at(0.5 * cry, 0.02), at(0.24 * sob, 0.11)))
 
 
 @recipe
@@ -838,16 +839,16 @@ def explosion():
 
 @recipe
 def chest_open():
-    """Baú que abre: o fecho salta, a tampa range e bate no fim do curso, os 5 ticks do
-    desenho (LID_TICKS em items/chest.gd)."""
+    """Baú que abre: o fecho salta, a tampa range, passa do ponto e bate atrás no nono tick, como no
+    desenho (o clipe open de tools/pixel/sprites/objects.py)."""
     clasp = mix(
-        0.7 * click(0.004, 2400.0), 0.4 * iron(860.0, 0.05, 0.007), at(0.5 * click(0.003, 3000.0), 0.018)
+        0.35 * click(0.004, 2400.0), 0.35 * iron(860.0, 0.05, 0.007), at(0.25 * click(0.003, 3000.0), 0.018)
     )
-    lid = creak(0.09, 120.0, 210.0, (420.0, 690.0, 1120.0, 1750.0), 4.0) * hump(0.09, 0.6)
+    lid = creak(0.15, 85.0, 190.0, (420.0, 690.0, 1120.0, 1750.0), 4.0) * hump(0.15, 0.7)
     stop = mix(
         wood(236.0, 0.12, 0.017), 0.5 * weight(112.0, 900.0, 0.08, 0.013), 0.16 * iron(520.0, 0.07, 0.011)
     )
-    return finish(mix(clasp, at(0.8 * lid, 0.008), at(0.85 * stop, 0.085)))
+    return finish(mix(clasp, at(0.8 * lid, 0.008), at(0.85 * stop, 0.15)))
 
 
 @recipe
@@ -2553,6 +2554,38 @@ def relic():
         return ping(_rng.uniform(3000.0, 7000.0), 0.08, 0.02) * 0.35
 
     return finish(echo(mix(melody, grains(1.1, 18, sparkle, 1.0)), 0.13, 0.45, 0.35, 4))
+
+
+@recipe
+def relic_leap():
+    """A relíquia que salta da cabeça do Giorgino para a porta da dungeon vencida: um tom que sobe com
+    o voo e um brilho a cada três ticks, os mesmos do desenho (world/overworld/relic_leap.gd)."""
+    rise = tone(ramp(520.0, 1180.0, 0.5), 0.5, "triangle") * hump(0.5, 0.3)
+
+    def spark():
+        return ping(_rng.uniform(2600.0, 5200.0), 0.07, 0.016)
+
+    trail = mix(*(at((0.4 + 0.05 * i) * spark(), 0.05 * i) for i in range(11)))
+    return finish(mix(0.5 * low(rise, 2400.0), 0.5 * trail))
+
+
+@recipe
+def medal_gold():
+    """A relíquia bate no medalhão de pedra, que vira ouro: a pancada do cunho com a quinta e, logo
+    depois, a oitava aberta, no ré em que o mundo toca, e os brilhos do aro que se abre."""
+
+    def glint():
+        return 0.2 * ping(_rng.uniform(2600.0, 5200.0), 0.08, 0.02)
+
+    stamp = mix(0.9 * weight(128.0, 1000.0, 0.16, 0.026), 0.45 * burst(0.04, 2600.0, 0.007))
+    fifth = 0.55 * gem(880.0, 0.4, 0.08)
+    octave = mix(
+        0.8 * gem(1174.66, 1.0, 0.24),
+        0.45 * gem(1479.98, 0.9, 0.2),
+        0.35 * tone(587.33, 0.9) * decay(0.9, 0.24),
+    )
+    ring = low(mix(fifth, at(octave, 0.1)), 5200.0)
+    return finish(echo(mix(stamp, ring, at(grains(0.5, 12, glint, 1.4), 0.12)), 0.12, 0.42, 0.3, 4))
 
 
 @recipe
