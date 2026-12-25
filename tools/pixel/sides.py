@@ -80,21 +80,18 @@ def _planks(seed, tall):
 def face(spec, seed, side, tall):
     """A face de uma parede, em índices da rampa, com quatro casas de comprido: a
     leste ("e") e a oeste ("w") de pé, com T * 4 linhas, e a do sul ("n") deitada."""
+    pieces = np.unique(labels(spec, seed, tall), return_inverse=True)[1].reshape(tall, LONG)
+    seen = turned(pieces, side)
     at = turned(np.mgrid[0:tall, 0:LONG][0], side)
-    if spec.get("plaster"):
-        value = turned(plaster(seed, tall, True)[0], side) + LIGHT[side]
+    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + LIGHT[side]
+    if spec["face"] == "planks":
+        value = turned(plaster(seed, tall, True)[0], side) + LIGHT[side] if spec.get("plaster") else value + turned(_planks(seed, tall), side)
     else:
-        pieces = np.unique(labels(spec, seed, tall), return_inverse=True)[1].reshape(tall, LONG)
-        seen = turned(pieces, side)
-        value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + LIGHT[side]
-        if spec["face"] == "planks":
-            value += turned(_planks(seed, tall), side)
-        else:
-            slope, distance = bevel(seen, 2.4)
-            cells = (4, 16) if side == "n" else (16, 4)
-            grain = fbm(seen.shape, cells, seed + 3, 3)
-            rough = 5.0 if spec["face"] == "rock" else 1.4
-            value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
+        slope, distance = bevel(seen, 2.4)
+        cells = (4, 16) if side == "n" else (16, 4)
+        grain = fbm(seen.shape, cells, seed + 3, 3)
+        rough = 5.0 if spec["face"] == "rock" else 1.4
+        value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
     index = quantize(value, spec["w"], 0, 6)
     # A quina joga sombra no alto da face, e o pé acaba no escuro.
     for row, drop in ((1, 2), (2, 1), (3, 1)):

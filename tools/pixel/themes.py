@@ -557,13 +557,15 @@ def ledges(floor, wall, face):
     return crown(low), crown(tall)
 
 
+# plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos: no moinho,
+# mais escuro que o de agora, uma tábua em cada bloco sai salpicada.
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
-    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True),
+    "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
     "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
@@ -620,7 +622,7 @@ def atlas(name):
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
-    put(lid_texture(wall, seed + 300, spec["cap"]), 5, 0)
+    put(lid_texture(wall, seed + 300, spec["cap"], spec.get("lid", 0.42)), 5, 0)
     for i, image in enumerate(lid_rims(wall)):
         put(image, 9 + i, 0)
     faces = [masonry(spec, _face_seed(spec, variant))[0] for variant in range(2)]

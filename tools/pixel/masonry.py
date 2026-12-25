@@ -162,23 +162,21 @@ def cap_texture(ramp, seed, style):
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
-def lid_texture(ramp, seed, style):
+def lid_texture(ramp, seed, style, base=0.42):
     """A laje que cobre um bloco solto e baixo. Ela é mais clara que o topo das paredes: com
     ele, o bloco parecia uma caixa aberta. As pedras são pequenas, porque num bloco de uma
     casa de largura uma pedra grande parece um painel liso."""
-    tone = 0.42
     if style == "rock":
         labels, _gap = voronoi(S4, 40, seed + 2)
     elif style == "planks":
-        # Deitadas, como num tampo de mesa, e na sombra: de pé e claras, pareciam outra face.
-        # Abaixo deste tom, uma tábua em cada bloco sai salpicada.
+        # Deitadas, como num tampo de mesa: de pé, pareciam outra face.
         y, x = np.mgrid[0 : S4[0], 0 : S4[1]]
-        labels, tone = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96, 0.335
+        labels = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96
     else:
         labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
     height, distance = bevel(labels, 2.0)
     grain = fbm(S4, 12, seed, 3)
-    value = tone + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
+    value = base + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
     return paint(quantize(value + relief(height * 1.2 + grain * 1.2, 0.13), ramp, 0, 5), ramp)
 
 
