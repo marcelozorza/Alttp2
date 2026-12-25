@@ -140,7 +140,17 @@ def moss():
     y = _drums(m, y, rock, 13.2, (13, 12, 13, 12), 9)
     _capital(m, y, rock, rock)
     ivy(m, ((-8.0, 60, 16), (6.0, 62, 32)), 14.0)
+    # O musgo do piso sobe no pedestal, mais de um lado que do outro.
+    for x, z, size, rise in ((-15.0, 27.0, 7.6, 3.4), (-6.0, 29.0, 5.4, 2.6), (-19.0, 14.0, 5.0, 3.6), (15.0, 29.0, 5.6, 2.8), (19.0, 20.0, 4.0, 3.0)):
+        m.ball((x, 8.0, z), (size, rise, size * 0.9), Material("moss_wall", shift=-0.02, paint=_tufted))
     return m
+
+
+def _tufted(_local, model, _part):
+    """Almofadas de musgo: pontos claros e escuros bem miúdos."""
+    x, y, z = model.T
+    bumps = np.sin(x * 1.7 + z * 0.5) * np.sin(y * 1.9 + z * 1.1 + x * 0.4)
+    return {}, (np.where(bumps > 0.45, 0.13, 0.0) - np.where(bumps < -0.45, 0.13, 0.0)).astype(np.float32)
 
 
 def ice():

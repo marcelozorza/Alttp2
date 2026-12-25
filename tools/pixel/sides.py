@@ -10,7 +10,7 @@ import numpy as np
 
 from . import palette
 from .ground import T, bevel, bricks, fbm, noise, per_label, quantize, relief, voronoi
-from .masonry import CAP, INK, RIM, colored
+from .masonry import CAP, INK, RIM, colored, timbered
 
 FRONT, LONG = T - CAP, 4 * T
 # O tamanho de uma face: a altura dela e a da quina clara, que fica por cima.
@@ -24,6 +24,10 @@ RIM_TONES = {RIM: (3, 4, 5, 4), 3: (3, 5, 4)}
 THIN = (INK, 3, 3, 2, 1, 1)
 # Quanto cada parede clareia ou escurece: a luz vem do alto e da esquerda.
 LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
+# Na mina, os lampiões ficam quase todos na parede do norte. A rocha das outras clareia mais que
+# a dela, tantas vezes, para as quatro faces se lerem contra o piso. Nas ruínas, quem clareia as
+# três é o "far" do tema.
+FAR_LIFT = {"e": 3.6, "w": 2.6, "n": 4.4}
 
 
 # ------------------------------------------------------- a face, deitada
@@ -80,7 +84,8 @@ def face(spec, seed, side, tall):
     pieces = np.unique(labels(spec, seed, tall), return_inverse=True)[1].reshape(tall, LONG)
     seen = turned(pieces, side)
     at = turned(np.mgrid[0:tall, 0:LONG][0], side)
-    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + LIGHT[side]
+    light = LIGHT[side] + spec.get("far", 0)
+    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + light
     if spec["face"] == "planks":
         value += turned(_planks(seed, tall), side)
     else:
@@ -89,6 +94,8 @@ def face(spec, seed, side, tall):
         grain = fbm(seen.shape, cells, seed + 3, 3)
         rough = 5.0 if spec["face"] == "rock" else 1.4
         value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
+    if "timber" in spec:
+        value = turned(timbered(laid(value + spec["timber"] * FAR_LIFT[side], side), tall, seed), side)
     index = quantize(value, spec["w"], 0, 6)
     # A quina joga sombra no alto da face, e o pé acaba no escuro.
     for row, drop in ((1, 2), (2, 1), (3, 1)):

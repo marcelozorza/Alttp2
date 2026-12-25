@@ -96,11 +96,11 @@ class Line:
         bed = self.inside & (np.abs(self.across) < 22 + (self.grain - 0.5) * 14 * wave)
         if self.broken:
             bed &= self.along < 34 + self.grain * 16
-        paint(image, bed, 1, "mine_floor", 140)
+        paint(image, bed, 1, "mine_earth", 140)
         stones = self.rng.rand(*self.across.shape) > 0.985
         stones = (stones | shift(stones, 0, 1)) & bed
         paint(image, shift(stones, 1) & bed, 0, "mine_wall")
-        paint(image, stones, 4, "mine_floor")
+        paint(image, stones, 4, "mine_earth")
 
     def ties(self, image, kept=None, reach=None):
         """Dormentes: cada um com o seu tamanho, tom e folga. kept diz quais existem, e

@@ -440,7 +440,7 @@ SOILS = {
     "ash": ("keep_floor", 1, 3),
     "sand": ("tan", 2, 4),
     "frost": ("ice_floor", 2, 4),
-    "mine": ("mine_floor", 1, 3),
+    "mine": ("mine_earth", 1, 3),
 }
 # Quanto a água da pata molhada cobre o piso e quanto brilha na beirada, de 0 a 255.
 WET, GLOSS = 165, 110

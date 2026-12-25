@@ -44,6 +44,9 @@ RAMPS = {
     "castle_wall": ["#1c1230", "#2d1e4a", "#432f67", "#5d4586", "#7c62a6", "#a088c3", "#c9b6df"],
     "ice_floor": ["#24406f", "#37608f", "#5283b0", "#74a5cb", "#9bc5de", "#c2dfee", "#e6f5fa"],
     "ice_wall": ["#182450", "#253c77", "#38599c", "#547fbe", "#7ba7d8", "#abcfec", "#def3fb"],
+    # O chão das ruínas é quase cinza, e o verde fica para a parede. moss_floor segue nas
+    # peças de pedra delas: o mosaico, as colunas e os ídolos.
+    "moss_slab": ["#1b2227", "#2b3435", "#414a48", "#555f59", "#6c7568", "#8c937c", "#b4b698"],
     "moss_floor": ["#1f2c30", "#2f3f3f", "#43564f", "#5c6f60", "#7a8a74", "#9ca68c", "#c1c6a9"],
     "moss_wall": ["#14211f", "#1f332b", "#304a37", "#476544", "#658455", "#8ba56c", "#b8c98d"],
     "kennel_floor": ["#2d1d28", "#452d33", "#62433f", "#81604e", "#a08164", "#bfa480", "#dcc7a2"],
@@ -53,6 +56,10 @@ RAMPS = {
     "sky": ["#2a53a8", "#3265ba", "#3f7ccd", "#5a9be0", "#84bdf0", "#b2dcfa", "#daf0fe", "#f8fdff"],
     "sky_floor": ["#33406c", "#4d5f8f", "#6d83ae", "#90a8c9", "#b4cade", "#d5e4ee", "#f3fafb"],
     "sky_wall": ["#262f5e", "#3c4a85", "#586da9", "#7c95c8", "#a5bcdf", "#cee0f0", "#f4fbff"],
+    # Na mina, terra fria e escura embaixo de rocha ocre. mine_floor e mine_wall seguem na
+    # terra e na pedra do mundo, dos objetos e da toupeira.
+    "mine_earth": ["#1c141c", "#30252c", "#45383d", "#524243", "#64514d", "#80695e", "#a38b77"],
+    "mine_rock": ["#1e1319", "#3a2422", "#593a2d", "#7e573c", "#a27850", "#c29c6a", "#dfc38f"],
     "mine_floor": ["#21171f", "#33232a", "#4a3435", "#644a41", "#80634f", "#9d8064", "#bba181"],
     "mine_wall": ["#1a1119", "#2b1c24", "#412b30", "#5b3f3c", "#77574a", "#96755c", "#b89a78"],
     "keep_floor": ["#17151f", "#252431", "#383747", "#4e4d61", "#68677c", "#86869a", "#ababb9"],

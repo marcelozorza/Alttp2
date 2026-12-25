@@ -11,6 +11,8 @@ from .ground import T, Rng, bevel, bricks, edge_distance, fbm, noise, paint, per
 S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
 # Quanto do topo da parede aparece na casa da face, e quanto disso é a quina clara.
 CAP, RIM = 12, 4
+# A altura da viga que escora a rocha da mina, numa face inteira.
+BEAM = 8
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
 
@@ -58,12 +60,28 @@ def _planks(seed):
     return value, np.where(beam, 16 + (y > 41), plank)
 
 
+def timbered(value, tall, seed):
+    """A viga que escora a rocha no alto da face, em linhas do alto ao pé. O tom dela é o de uma
+    madeira escura, e o veio corre ao comprido. A rocha fica na sombra logo abaixo dela."""
+    out = value.copy()
+    high = BEAM * tall // (T - CAP)
+    grain = noise(value.shape, (value.shape[0] // 3, 10), seed + 12)
+    lines = np.arange(high)[:, None]
+    wood = 0.36 + (grain[:high] - 0.5) * 0.12 - 0.12 * (grain[:high] > 0.70)
+    wood = wood + 0.14 * (lines == 0) - 0.14 * (lines == high - 1)
+    out[2 : high + 2] = wood
+    for row, drop in ((0, 0.24), (1, 0.16), (2, 0.07)):
+        out[high + 2 + row] -= drop
+    return out
+
+
 def masonry(spec, seed):
     """A face da parede de um tema: o valor de cada ponto, de 0 a 1, e o número
     da peça (tijolo, pedra ou tábua) em que ele está."""
     if spec["face"] == "bricks":
         return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
-    return (_rock if spec["face"] == "rock" else _planks)(seed)
+    value, labels = (_rock if spec["face"] == "rock" else _planks)(seed)
+    return (timbered(value + spec["timber"], T - CAP, seed) if "timber" in spec else value), labels
 
 
 def finish_face(value, ramp):
@@ -117,7 +135,7 @@ def cap_texture(ramp, seed, style):
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
-def lid_texture(ramp, seed, style):
+def lid_texture(ramp, seed, style, base=0.42):
     """A laje que cobre um bloco solto e baixo. Ela é mais clara que o topo das paredes: com
     ele, o bloco parecia uma caixa aberta. As pedras são pequenas, porque num bloco de uma
     casa de largura uma pedra grande parece um painel liso."""
@@ -129,7 +147,7 @@ def lid_texture(ramp, seed, style):
         labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
     height, distance = bevel(labels, 2.0)
     grain = fbm(S4, 12, seed, 3)
-    value = 0.42 + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
+    value = base + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
     return paint(quantize(value + relief(height * 1.2 + grain * 1.2, 0.13), ramp, 0, 5), ramp)
 
 
