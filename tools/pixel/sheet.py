@@ -126,15 +126,17 @@ class Sheet:
             self.frames += [lambda t=t, size=size, yaw=yaw: self._image(pose(t, yaw, **values).grown(size), yaw) for t, _moment, size in steps]
         return self
 
-    def enter(self, name, start, shares, ticks=3, body=None, during=None, sides=SIDES):
+    def enter(self, name, start, shares, ticks=3, body=None, since=0, during=None, sides=SIDES):
         """Põe antes de uma sequência a passagem que vem da pose de start. Com body, name
-        é uma sequência nova, com os quadros dele e outra entrada. shares vale para todo
-        lado ou, num dicionário, para cada um. during recebe cada parte do caminho e devolve
-        o que as duas poses levam a mais nela, para algo mudar no meio da passagem."""
+        é uma sequência nova, com os quadros dele, a partir do de número since, e outra
+        entrada. shares vale para todo lado ou, num dicionário, para cada um. during recebe
+        cada parte do caminho e devolve o que as duas poses levam a mais nela, para algo
+        mudar no meio da passagem."""
         body = body or name
         for side in sides:
-            main, _entry, leaving = self._parts(_key(body, side, sides))
-            self.clips[_key(name, side, sides)] = main + self._passage(start, body, shares, ticks, side, during) + leaving
+            (first, count, pace, loop), _entry, leaving = self._parts(_key(body, side, sides))
+            passage = self._passage(start, body, shares, ticks, side, since / count, during)
+            self.clips[_key(name, side, sides)] = [first + since, count - since, pace, loop] + passage + leaving
         return self
 
     def leave(self, name, end, shares, ticks=3, sides=SIDES):
@@ -149,16 +151,16 @@ class Sheet:
         clip = self.clips[key] + [0, 0, 1] * 2
         return clip[:4], clip[4:7], clip[7:10]
 
-    def _passage(self, start, end, shares, ticks, side, during=None):
-        """Um quadro para cada parte do caminho entre as duas poses. Devolve onde eles
-        ficam na folha, quantos são e os ticks de cada um."""
+    def _passage(self, start, end, shares, ticks, side, arrives=0.0, during=None):
+        """Um quadro para cada parte do caminho entre as duas poses, a de end no t em que
+        ela chega. Devolve onde eles ficam na folha, quantos são e os ticks de cada um."""
         shares = shares[side] if isinstance(shares, dict) else shares
         first, last, yaw = self.poses[start], self.poses[end], self.yaws[side]
         leaves = self.ends[start]
         at = len(self.frames)
         for k in shares:
             more = during(k) if during else {}
-            self.frames.append(lambda k=k, more=more: self._image(between(first(leaves, yaw, **more), last(0.0, yaw, **more), k), yaw))
+            self.frames.append(lambda k=k, more=more: self._image(between(first(leaves, yaw, **more), last(arrives, yaw, **more), k), yaw))
         return [at, len(shares), ticks]
 
     def _image(self, drawn, yaw):

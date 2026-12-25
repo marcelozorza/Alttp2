@@ -31,7 +31,7 @@ ENTRIES = {
 # O martelo do Rei corre em brasa e esfria enquanto ele para.
 KING_ENTRIES = dict(
     ENTRIES,
-    halt=(*ENTRIES["halt"], lambda share: {"ember": 1.0 - share}),
+    halt=(*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share}),
     kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"),
 )
 # O cão de guarda investe de novo assim que recupera o fôlego.
@@ -47,7 +47,9 @@ GARGOYLE_ENTRIES = {
     "dive": ("windup", (0.5,), 3),
     "glide": ("dive", (0.4, 0.8), 4, "fly"),
     "land": ("fly", (0.35, 0.75), 4, "perch"),
-    "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly"),
+    # Da pousada ela abre as asas até o alto da batida e desce. Os 30 ticks da decolagem acabam
+    # no fim da volta, onde o voo em círculos começa.
+    "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly", 4),
 }
 WALK = "walk"
 FRONT = ("down",)

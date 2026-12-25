@@ -195,7 +195,8 @@ func _physics_process(delta: float) -> void:
 		Phase.DIVE:
 			_dive(delta)
 		Phase.GLIDE:
-			_flap(elapsed)
+			# Antes de bater asa, o desenho sai do mergulho.
+			_flap(elapsed - core_sheet.entrance_ticks(&"glide_down"))
 			_glide(delta)
 		Phase.PERCH:
 			if elapsed >= GameMath.ticks(perch_time):
