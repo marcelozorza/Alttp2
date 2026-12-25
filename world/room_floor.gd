@@ -198,13 +198,15 @@ func _lay_arena() -> void:
 ## outra, e se é por uma parede ou um buraco encostado nela, as duas tentam o meio do maior
 ## piso livre e do igual a ele do outro lado. Se é por outra coisa, a peça vai para baixo de
 ## um baú e, sem baú para isso, para o meio do piso livre, se ele é bem largo. Nas ilhas da
-## torre, cada uma leva a dela, e a da mina não sai de onde os trilhos se cruzam.
+## torre, cada uma leva a dela, que só cobre a moldura do chão se for do tamanho da ilha. A da
+## mina não sai de onde os trilhos se cruzam.
 func _place_emblems() -> void:
 	var screen := _area.position / ChapterRooms.ROOM_TILES
 	var turn := screen.x + screen.y + _look.first_emblem
 	if _look.loose_emblems:
 		for open_floor: Rect2i in open_floors():
-			turn = _place_emblem(open_floor, turn, 0.0) + 1
+			var gap := 0.0 if open_floor.size in _look.emblems else EMBLEM_GAP
+			turn = _place_emblem(open_floor, turn, gap) + 1
 	elif _look.track:
 		_place_emblem(_area, turn, 0.0)
 	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0 and not _dodge_rail(turn):
