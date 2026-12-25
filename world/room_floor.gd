@@ -357,14 +357,18 @@ func _lay_path() -> void:
 
 
 ## Acerta os caminhos das salas uns com os outros, com todas elas já prontas, e põe no lugar as
-## peças da passadeira e do piso gasto.
+## peças da passadeira e do piso gasto. Um não segue pelo outro: na divisa de dois temas, os dois
+## acabam.
 static func tuck_in(floors: Array[RoomFloor]) -> void:
-	var paths: Array[FloorPath] = []
+	var rugs: Array[FloorPath] = []
+	var walks: Array[FloorPath] = []
 	for one: RoomFloor in floors:
-		var path := one._path if one._look.rug else one._walk
-		if path:
-			paths.append(path)
-	var whole := FloorPath.settle(paths)
+		if one._look.rug:
+			rugs.append(one._path)
+		if one._walk:
+			walks.append(one._walk)
+	var whole := FloorPath.settle(rugs)
+	FloorPath.settle(walks)
 	for one: RoomFloor in floors:
 		if one._look.rug:
 			one._roll_out(whole)
