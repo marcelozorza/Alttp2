@@ -275,29 +275,30 @@ def crossed(x, y, size):
 
 def yard(spec):
     """O chão pisado em roda de umas escoras: terra clara, pegadas e lascas de madeira."""
-    c, seed = Canvas((3 * T, 4 * T)), spec["seed"] + 390
+    c, seed = Canvas(LONG), spec["seed"] + 390
     lump, grain = c.noise(34, seed, 3), c.noise(7, seed + 1)
-    far = np.hypot(c.x, c.y * 1.42)
-    away = 90 - far + (lump - 0.5) * 22
+    away = 90 - np.hypot(c.x * 0.66, c.y * 1.40) + (lump - 0.5) * 26
     # O meio é a parte mais clara. Mais escuro que a beira, ele parecia um buraco.
     index = 2 + (away > 7) + (away + (lump - 0.5) * 24 > 20)
     c.fill(away > 0, index + (grain > 0.66) - (grain < 0.36), "mine_earth")
     draw = np.random.default_rng(seed)
-    for i in range(22):
-        turn = (i + draw.uniform(-0.2, 0.2)) / 22 * math.tau
-        reach = 62 + (6 if i % 2 else -6)
-        x, y = c.x - math.cos(turn) * reach, c.y - math.sin(turn) * reach / 1.42
-        along, across = y * math.cos(turn) - x * math.sin(turn), x * math.cos(turn) + y * math.sin(turn)
-        boot = np.hypot(along / 5.2, across / 2.6) < 1
+
+    def around(turn, reach):
+        """Os eixos de um ponto da roda: ao longo dela e para fora."""
+        x, y = c.x - math.cos(turn) * reach / 0.66, c.y - math.sin(turn) * reach / 1.40
+        way = math.atan2(math.cos(turn) / 1.40, -math.sin(turn) / 0.66)
+        return x * math.cos(way) + y * math.sin(way), y * math.cos(way) - x * math.sin(way)
+
+    for i in range(30):
+        along, across = around((i + draw.uniform(-0.2, 0.2)) / 30 * math.tau, 66 if i % 2 else 57)
+        boot = (np.hypot(along / 5.2, across / 2.6) < 1) & (away > 0)
         c.fill(shift(boot, 1, 1) & (away > 0), 5, "mine_earth")
-        c.fill(boot & (away > 0), 2, "mine_earth")
-    for _ in range(9):
-        turn, reach, lean = draw.uniform(0, math.tau), draw.uniform(30, 78), draw.uniform(-0.8, 0.8)
-        x, y = c.x - math.cos(turn) * reach, c.y - math.sin(turn) * reach / 1.42
-        u, v = x * math.cos(lean) + y * math.sin(lean), y * math.cos(lean) - x * math.sin(lean)
-        chip = (np.abs(u) < 5) & (np.abs(v) < 1.4)
+        c.fill(boot, 2, "mine_earth")
+    for _ in range(12):
+        along, across = around(draw.uniform(0, math.tau), draw.uniform(24, 80))
+        chip = (np.abs(along * 0.8 + across * 0.6) < 5) & (np.abs(across * 0.8 - along * 0.6) < 1.4)
         c.fill(shift(chip, 1, 1), 1, "mine_earth")
-        c.fill(chip, np.where(v < 0, 4, 3), "brown")
+        c.fill(chip, np.where(shift(chip, 1), 3, 4), "brown")
     return c.image
 
 

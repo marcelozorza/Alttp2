@@ -11,11 +11,15 @@ extends RefCounted
 const SKIRT := 0.4
 const EMBLEM_GAP := 0.5
 ## O menor piso livre, em casas, que pede uma peça no meio, mesmo fora do centro da sala, e o
-## menor salão que leva uma se ainda não há outra na tela dele. Para a tela ter um foco só, elas
-## ficam a tantas casas para o lado ou para baixo, e a meia tela de um trilho ou passadeira.
+## menor salão, em que só cabe a comprida, que leva uma se ainda não há outra na tela dele. Para a
+## tela ter um foco só, elas ficam a tantas casas para o lado, mais ainda se não há parede entre as
+## duas, ou a tantas para baixo, e a meia tela de um trilho ou de uma passadeira. Duas iguais, em
+## salas vizinhas, ficam a pelo menos tantas telas uma da outra.
 const LANDMARK := 65
 const HALL := 28
 const APART := Vector2(14.0, 11.0)
+const IN_SIGHT := 16.0
+const TWIN_GAP := 0.7
 ## Até quantas casas a peça do centro se afasta do trilho de um bloco pesado.
 const DODGE := 2
 ## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles, em casas.
@@ -49,7 +53,7 @@ const LONG := Rect2i(0, 0, 6, 3)
 const DOORSTEPS: Array[Rect2i] = [Rect2i(6, 0, 4, 2), Rect2i(6, 2, 4, 1)]
 const LANDMARK_ROW := 3
 ## Só na folha da mina: o chão pisado em volta de um par de escoras, que são as colunas dela.
-const YARD := Rect2i(10, 0, 4, 3)
+const YARD := Rect2i(10, 0, 6, 3)
 const PROPS := Vector2i(2, 1)
 ## Da passagem do chefe ao piso na frente dela, com o portão e o que mais a fecha, em casas, e
 ## quantas casas de fundo tem o piso em que cabe a peça do centro no lugar da soleira.
@@ -367,6 +371,7 @@ func _centrepiece(kind: int) -> Rect2i:
 	return Rect2i(TileAtlas.EMBLEMS[kind], _look.emblems[kind])
 
 
+## As que não são redondas clareiam com a altura do piso, como ele.
 func _emblem(piece: Rect2i, place: Rect2) -> Emblem:
 	var one := Emblem.new()
 	one.texture = _look.atlas
@@ -396,12 +401,11 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 func _announce(way: Vector2i, doorsteps: Array[Emblem]) -> void:
 	for y: int in range(way.y, way.y + DOOR_DEPTH):
 		var front := Rect2i(way.x - 2, y, 6, FORECOURT)
-		if is_open(front):
+		if is_open(front) and not _is_seen(front, emblems):
 			while is_open(front.grow_side(SIDE_BOTTOM, 1)):
 				front.size.y += 1
-			if not _is_seen(front, emblems):
-				_place_emblem(front, _turn(), EMBLEM_GAP)
-			return
+			if _place_emblem(front, _turn(), EMBLEM_GAP) >= 0:
+				return
 		for piece: Rect2i in DOORSTEPS:
 			var place := Rect2i(Vector2i(way.x - 1, y), piece.size)
 			if is_open(place) and not ChapterMap.cells_in(place).any(_has_emblem):
@@ -444,9 +448,9 @@ func _fill_alike(halls: Array[Rect2i]) -> void:
 	var pieces: Array[Rect2i] = [LONG]
 	if not _has_rails():
 		pieces.append_array(range(_look.emblems.size()).map(_centrepiece))
-	for i: int in _look.turns.order(pieces, Rect2(halls[0]).get_center()):
-		var gap := Rect2(_middle_of(halls[0], pieces[i].size)).grow(EMBLEM_GAP)
-		if Rect2(halls[0]).encloses(gap):
+	for i: int in _look.turns.order(pieces, Rect2(halls[0]).get_center(), TWIN_GAP):
+		var place := _middle_of(halls[0], pieces[i].size)
+		if Rect2(halls[0]).encloses(place.grow(EMBLEM_GAP)):
 			for hall: Rect2i in halls:
 				emblems.append(_emblem(pieces[i], _middle_of(hall, pieces[i].size)))
 				_look.turns.take(pieces[i], Rect2(hall).get_center())
@@ -456,32 +460,47 @@ func _fill_alike(halls: Array[Rect2i]) -> void:
 ## Verdadeiro no salão de que já se vê uma dessas peças, um trilho ou uma passadeira.
 func _is_seen(hall: Rect2i, others: Array[Emblem]) -> bool:
 	var middle := Rect2(hall).get_center()
-	var reach := PieceTurns.VIEW / 2.0
-	for cell: Vector2i in _path.cells if _path else {}:
-		if Rect2(middle - reach, 2.0 * reach).has_point(cell):
-			return true
-	return others.any(
-		func(one: Emblem) -> bool:
-			return Rect2(middle - APART, 2.0 * APART).has_point(one.place.get_center())
+	# Na beirinha da tela o caminho não conta.
+	var reach := PieceTurns.VIEW / 2.0 - Vector2.ONE
+	# O trecho curto some depois (FloorPath.settle).
+	if _path and _path.cells.size() > 2 * FloorPath.SHORTEST:
+		for cell: Vector2i in _path.cells:
+			if Rect2(middle - reach, 2.0 * reach).has_point(cell):
+				return true
+	for one: Emblem in others:
+		var other := one.place.get_center()
+		var apart := (other - middle).abs()
+		if apart.y < APART.y and apart.x < IN_SIGHT:
+			if apart.x < APART.x or not _is_wall_between(middle, other):
+				return true
+	return false
+
+
+func _is_wall_between(from: Vector2, to: Vector2) -> bool:
+	var steps := ceili(from.distance_to(to) * 2.0)
+	return range(steps).any(
+		func(i: int) -> bool: return _map.is_wall(Vector2i(from.lerp(to, float(i) / steps)))
 	)
 
 
-## Pisa o chão em volta das escoras da mina que ficam no meio de um piso livre. O piso gasto pode
-## ir até lá.
+## Pisa o chão em volta das escoras da mina que ficam no meio de um piso livre, um pouco para o
+## lado se de um deles há um buraco. O piso gasto pode ir até lá.
 func _tread_yards() -> void:
 	var is_prop := func(at: Vector2i) -> bool: return _map.tile(at) == ChapterMap.PILLAR
 	for cell: Vector2i in ChapterMap.cells_in(_area):
 		var props := Rect2i(cell, PROPS)
 		if not ChapterMap.cells_in(props).all(is_prop):
 			continue
-		var around := props.grow(1).grow_side(SIDE_BOTTOM, 1)
-		var level := _map.height_level(around.position)
+		var level := _map.height_level(cell + Vector2i.LEFT)
 		var is_free := func(at: Vector2i) -> bool:
 			var is_even := _map.is_clear(at) and _map.height_level(at) == level
 			return props.has_point(at) or is_even and not _path.cells.has(at)
-		if ChapterMap.cells_in(around).all(is_free):
-			var middle := Rect2(around).get_center()
-			emblems.append(_emblem(YARD, Rect2(middle - YARD.size / 2.0, YARD.size)))
+		for aside: int in [0, -1, 1]:
+			# De baixo, porque o que se vê das escoras no chão é o pé delas.
+			var place := Rect2(Vector2(cell) + Vector2(aside - 2.0, -0.5), YARD.size)
+			if ChapterMap.cells_in(_cells_under(place)).all(is_free):
+				emblems.append(_emblem(YARD, place))
+				break
 
 
 func _find_way() -> void:
@@ -637,7 +656,7 @@ func _pile_up(torches: Array[Vector2]) -> Array[Vector2i]:
 func _takes_drift(cell: Vector2i) -> bool:
 	for x: int in [-1, 0, 1]:
 		var beside := cell + Vector2i(x, 0)
-		if not _map.is_plain(beside) or _taken.has(beside):
+		if not _is_bare(beside):
 			return false
 		if not _map.is_wall(beside + Vector2i.UP):
 			return false
@@ -679,8 +698,13 @@ static func _is_near(cell: Vector2i, others: Array[Vector2i], gap: float) -> boo
 	return others.any(func(other: Vector2i) -> bool: return other.distance_to(cell) < gap)
 
 
+## Verdadeiro no piso comum sem nada em cima, nem uma peça grande.
+func _is_bare(cell: Vector2i) -> bool:
+	return _map.is_plain(cell) and not _taken.has(cell) and not _has_emblem(cell)
+
+
 func _takes_litter(cell: Vector2i) -> bool:
-	if not _map.is_plain(cell) or _taken.has(cell) or _hides_behind(cell + Vector2i.DOWN):
+	if not _is_bare(cell) or _hides_behind(cell + Vector2i.DOWN):
 		return false
 	var place := Vector2i(
 		posmod(cell.x - _area.position.x, ChapterRooms.ROOM_TILES.x),
