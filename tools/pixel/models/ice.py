@@ -62,7 +62,15 @@ def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72):
 KINDS = {"common": ("ice", -0.10, 0.6), "thick": ("blue", -0.20, 0.6), "eternal": ("blue", -0.40, 0.0)}
 # De cada tamanho em casas: quantos blocos há em cada fileira, da frente para o fundo,
 # e a semente do arranjo. A dos veios vem depois. Todas escolhidas olhando.
-PILES = {(1, 1): ((1, 2), 5), (2, 1): ((2, 3), 4), (1, 2): ((1, 2, 1), 8), (2, 2): ((3, 2, 3), 6), (4, 2): ((4, 5, 4), 6)}
+PILES = {
+    (1, 1): ((1, 2), 5),
+    (2, 1): ((2, 3), 4),
+    (1, 2): ((1, 2, 1), 8),
+    (2, 2): ((3, 2, 3), 6),
+    (4, 2): ((4, 5, 4), 6),
+    (6, 2): ((6, 7, 6), 2),
+    (10, 2): ((10, 12, 10), 6),
+}
 VEINS = {(1, 1): 1, (2, 1): 1, (1, 2): 10, (2, 2): 8}
 # Metade da fundura de um bloco, a altura dos blocos e quanto a pilha passa acima
 # da primeira casa.
