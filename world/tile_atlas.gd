@@ -85,12 +85,17 @@ const TALL_LEDGE := Vector2i(4, 10)
 ## meio e a ponta do leste. O mais estreito tem só as pontas.
 const STAIRS := Vector2i(20, 10)
 const TALL_STAIRS := Vector2i(16, 10)
-## O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele.
+## O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele: o dos lados e o das
+## quinas onde o buraco dobra.
 const WELL_SHADES := {
 	Vector2i.UP: Vector2i(20, 11),
 	Vector2i.RIGHT: Vector2i(21, 11),
 	Vector2i.DOWN: Vector2i(22, 11),
 	Vector2i.LEFT: Vector2i(23, 11),
+	Vector2i(1, -1): Vector2i(0, 11),
+	Vector2i(1, 1): Vector2i(1, 11),
+	Vector2i(-1, 1): Vector2i(2, 11),
+	Vector2i(-1, -1): Vector2i(3, 11),
 }
 
 

@@ -22,7 +22,7 @@ AREA = Area(12, 22)
 # O chão do andar de baixo: quantas vezes menor que o de cima ele aparece e, em cada tema que
 # se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
-BELOW = {"stone": 0, "sky": -1, "mine": 1}
+BELOW = {"stone": 0, "sky": -1, "mine": 0}
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)

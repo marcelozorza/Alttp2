@@ -341,12 +341,15 @@ def shadow_pieces():
 
 def well_pieces():
     """O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele: a norte, a leste,
-    a sul e a oeste. O do norte começa atrás da face, onde ela se desfaz."""
+    a sul e a oeste, e nas quinas onde o buraco dobra, de nordeste a noroeste. O do norte começa
+    atrás da face, onde ela se desfaz."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
-    return [
-        _shade(_fall(away, reach), 236)
-        for away, reach in ((y - 20, 34), (T - 1 - x, 28), (T - 1 - y, 16), (x, 28))
+    north, east, south, west = (y - 20) / 34, (T - 1 - x) / 28, (T - 1 - y) / 16, x / 28
+    bends = [
+        np.hypot(np.maximum(ahead, 0), beside)
+        for ahead, beside in ((north, east), (south, east), (south, west), (north, west))
     ]
+    return [_shade(_fall(away, 1), 236) for away in (north, east, south, west, *bends)]
 
 
 def lip_pieces(ramp):
@@ -643,7 +646,7 @@ def atlas(name):
     put(stairs.flight(spec, 2), 16, 10)
     put(stairs.flight(spec, 1), 20, 10)
     for i, image in enumerate(well_pieces()):
-        put(image, 20 + i, 11)
+        put(image, *((20 + i, 11) if i < 4 else (i - 4, 11)))
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
     put(piers.pier(name, spec), 4, 0)
