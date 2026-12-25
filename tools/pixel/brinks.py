@@ -11,7 +11,7 @@ import numpy as np
 
 from . import palette
 from .ground import T, Rng, noise
-from .masonry import INK, colored
+from .masonry import colored
 from .sides import face
 
 # Quanto aparece da face de um lado e da do sul, e quantos tons cada uma fica abaixo da do
@@ -138,7 +138,8 @@ def _bend(flank, near, across, down, ramp):
     out = flank[:T].copy()
     north = across < down
     away = np.clip(down, 0, 1)
-    index = np.maximum(-1, 3 - (away * 4.6).astype(int))
+    # No ritmo em que a face do norte some, para as duas acabarem juntas.
+    index = np.maximum(-1, 3 - (away * 6.0).astype(int))
     face_of = colored(np.maximum(index, 0), ramp)
     face_of[index < 0] = 0
     out[north] = face_of[north]

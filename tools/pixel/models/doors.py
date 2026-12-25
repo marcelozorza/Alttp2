@@ -16,7 +16,7 @@ import numpy as np
 from scipy import ndimage
 
 from .. import fx, palette, sdf, sides
-from ..ground import noise, per_label
+from ..ground import Rng, noise, per_label
 from ..masonry import CAP, INK, cap_texture, colored, finish_face, masonry, tones
 from ..sdf import PITCH, Material, Model
 from ..themes import THEMES
@@ -52,10 +52,9 @@ SHADE, SHADE_ALPHA = (0.34, 0.20), 74
 # A beira do topo é a de uma parede fina, vista do outro lado.
 SHOULDER, BELT, CROWN = 12, 36, 96
 BRINK = (INK, 3, 3, 2, 1, 1)
-# O topo da parede sobre o vão de lado: metade da largura dele, o quanto antes das pontas ele
-# se alarga até a da parede, quanto entra na do sul, a fiada de pedra da beira e o tamanho de
-# uma pedra dela.
-NARROWEST, FLARE, OVERLAP, COURSE, STONE = 14, 12, 6, 7, 16
+# O topo da parede sobre o vão de lado: metade da largura dele, o quanto antes do sul ele se
+# alarga até a da parede, quanto entra nela, e o tamanho de uma pedra dele.
+NARROWEST, FLARE, OVERLAP, STONE = 15, 12, 6, 16
 
 
 def up(pixels):
@@ -323,38 +322,40 @@ def portal(gate, spec):
 
 def lintel(theme, boss, tiles):
     """O portão de lado depois de aberto: o topo da parede passa por cima do vão, reto, com a
-    quina clara no meio, e a beira dele tem as pedras do arco. Só nas pontas ele se alarga até
-    a parede: com a curva do arco no comprimento todo, pareciam dois chifres."""
+    quina clara no meio e as pedras do arco dos dois lados. Só no sul ele se alarga até a
+    parede: com a curva do arco no comprimento todo, pareciam dois chifres."""
     spec = THEMES[theme]
     ramp, long = spec["w"], tiles * T + sides.FRONT
     index = np.concatenate([sides.strip(spec, spec["seed"] + 121 + i, side, sides.NARROW) for i, side in enumerate("we")], 1)
     index = index[: long + OVERLAP].copy()
     y, x = np.mgrid[0 : len(index), 0:T]
-    turn = np.clip(1 - np.minimum(y, long - 1 - y) / FLARE, 0, 1)
+    turn = np.clip(1 - (long - 1 - y) / FLARE, 0, 1)
     key = np.abs(y - long // 2) < 6
     wide = np.round(NARROWEST + (T / 2 - NARROWEST) * (1 - np.sqrt(1 - turn**2)))
     edge = wide + 2 * key - np.abs(x - (T - 1) / 2) - 0.5
-    lit, stone = x < T // 2, (y - long // 2 + 6 + STONE * 20) // STONE
+    lit = x < T // 2
+    if spec["face"] == "rock":
+        cuts = np.cumsum(Rng(spec["seed"] + 3).randint(10, 21, 2 * T))
+    else:
+        cuts = np.arange((long // 2 - 6) % STONE, len(index), STONE)
+    stone = np.searchsorted(cuts, y, side="right")
     if spec["face"] == "planks":
         tone = 3.4 + (noise((4 * T, T), (6, 24), spec["seed"] + 7)[: len(index)] - 0.5) * 3
         joint = key & (np.abs(y - long // 2) == 5)
     else:
-        shift = (per_label(stone[:, 0], spec["seed"] + 3, -3, 3)[:, None] if spec["face"] == "rock" else 0) + 0 * y
-        stone = (y + shift.astype(int) - long // 2 + 6 + STONE * 20) // STONE
         tone = 3.6 + per_label(stone * 2 + lit, spec["seed"] + 5, -0.6, 0.6)
         joint = np.diff(stone, axis=0, prepend=stone[:1]) != 0
-    course = (edge >= 1) & (edge < 1 + COURSE)
-    ring = np.round(tone + key + np.where(edge < 2, np.where(lit, 1.2, -1.2), 0)).astype(int)
+    # O meio é a quina da parede, com o fio escuro dela, que faz sombra na pedra ao lado.
+    aside = np.abs(x - (T - 1) / 2) - sides.NARROW[1]
+    ring = tone + key + np.where(edge < 2, np.where(lit, 1.2, -1.2), 0) - (aside < 2)
     ring = np.where(joint, ring - 2, np.where(np.roll(joint, 1, 0), ring + 1, ring))
-    ridge = np.abs(x - (T - 1) / 2) < sides.NARROW[1]
-    index = np.where(course & ~ridge, np.clip(ring, 0, 6), index)
-    index = np.where((edge >= 1 + COURSE) & (edge < 2 + COURSE) & ~ridge, 1, index)
+    index = np.where(aside < 1, index, np.clip(np.round(ring), 0, 6).astype(int))
     index = np.where((edge >= 0) & (edge < 1), INK, index)
     piece = colored(index, ramp)
     if boss:
         last = len(palette.ramp("gold"))
-        gold = colored(np.where(index == INK, last, np.minimum(last - 1, index + 1)), "gold")
-        piece = np.where((key & ~ridge)[..., None], gold, piece)
+        gold = colored(np.where(index == INK, last, np.clip(index - 1, 0, last - 1)), "gold")
+        piece = np.where((key & (aside >= 1))[..., None], gold, piece)
     piece[edge < 0] = 0
     out = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     top = FOOT[1] - tiles * T // 2 - sides.FRONT
