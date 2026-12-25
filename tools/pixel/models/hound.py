@@ -341,8 +341,8 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
     if coat.cracks:
         _body_cracks(m, coat, rump, waist, chest, pitch)
     if coat.icicles:
-        belly = [waist + np.array([x, 0, 0]) - up * 9.4 + ahead * z for x, z in ((-7.0, -10.0), (6.0, -7.0), (-3.0, -1.0), (8.0, 3.0), (-8.0, 6.0), (2.0, 11.0))]
-        _drip(m, belly, (8.0, 11.0, 13.0, 8.0, 10.0, 7.0))
+        belly = [waist + np.array([x, 0, 0]) - up * 11.4 + ahead * z for x, z in ((-7.0, -10.0), (6.0, -7.0), (-3.0, -1.0), (8.0, 3.0), (-8.0, 6.0), (2.0, 11.0))]
+        _drip(m, belly, (10.0, 14.0, 17.0, 11.0, 14.0, 9.0))
     # A cabeça do meio por último, na frente das outras.
     spots = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)]
     for lane, yaw in spots:
