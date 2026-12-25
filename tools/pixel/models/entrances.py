@@ -5,17 +5,112 @@ de largura. Cada fachada recebe closed: com ele, a grade de ferro aparece na
 abertura, e a diferença entre os dois desenhos vira a peça que treme.
 """
 
+import functools
 import math
 
 import numpy as np
 
+from .. import palette, sdf
 from ..ground import Rng
-from ..sdf import Material, Model
+from ..sdf import PITCH, Material, Model
 from .props import DARK_WOOD, GOLD, GRASS, IRON, RED, grain, rock, tuft
 
 VOID = Material("nose", shift=-0.5, contrast=0.05)
+SOCKET = Material("nose", shift=-0.5, contrast=0.05)
 EMBER = Material("fire", glow=0.80)
 FLAME = Material("fire", glow=0.92)
+
+# O medalhão em cima de cada porta: o meio dele na tela, em pixels de arte acima da soleira,
+# e quanto ele sai da parede. As alturas estão também em world/overworld/entrance.gd, porque
+# o de ouro da dungeon vencida é um desenho à parte, posto em cima do de pedra. O do moinho
+# fica no eixo das pás, que varrem o resto da fachada (mill_blades).
+MEDALS = {"cave": (66, 13), "castle": (65, 15), "ice": (63, 20), "ruins": (74, 20), "kennel": (60, 24), "sky_tower": (60, 28), "mine": (60, 14), "keep": (84, 18)}
+MEDAL_STONE = Material("stone_wall", shift=0.10)
+MEDAL_GOLD = Material("gold", shift=0.02, gloss=0.4, contrast=1.15)
+MEDAL_SIZE = 36
+MEDAL_GLINT = (27, 8)
+MEDAL_PAW = [
+    "...kkk.kkk...",
+    "..kkkk.kkkk..",
+    "..kkkk.kkkk..",
+    "kk.kk...kk.kk",
+    "kkk..kkk..kkk",
+    "kkk.kkkkk.kkk",
+    "...kkkkkkk...",
+    "..kkkkkkkkk..",
+    "..kkkkkkkkk..",
+    "...kkk.kkk...",
+]
+# O que é escuro dentro de cada porta, com o que brilha no fundo da gruta de gelo e da boca
+# do castelo final. Na dungeon vencida, a luz acesa toma o lugar de tudo isso.
+ICE_DARK = [Material("ice_wall", glow=0.05), Material("ice_wall", glow=0.30), Material("ice", glow=0.60)]
+THROAT = Material("red", glow=0.22)
+MARK = Material("magenta", glow=0.9)
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
+
+
+def medal(m, at, material=MEDAL_STONE, paw="#30334f", pitch=PITCH):
+    """O medalhão, de frente para a câmera: um disco abaulado, com beira e a pata gravada."""
+    front = np.array([0, math.sin(pitch), math.cos(pitch)])
+    with m.push(at, (90 - math.degrees(pitch), 0, 0)):
+        m.cylinder((0, 0, 0), 12, 2.4, material, round=0.8)
+        m.ball((0, 1.6, 0), (10, 2.4, 10), material)
+        m.ring((0, 2.4, 0), 10.4, 1.6, material)
+    m.stamp(np.array(at) + front * 4, MEDAL_PAW, {"k": paw}, front, depth=12)
+
+
+@functools.lru_cache(maxsize=None)
+def _gold_medal():
+    model = Model()
+    medal(model, (0, 0, 0), MEDAL_GOLD, "#80431f")
+    return sdf.render(model, (MEDAL_SIZE, MEDAL_SIZE), (MEDAL_SIZE // 2, MEDAL_SIZE // 2))
+
+
+def gold_medal(sweep=None):
+    """O medalhão de ouro da dungeon vencida. sweep, de 0 a 1, é onde está o brilho que passa
+    por ele, da esquerda para a direita: uma faixa larga e um fio atrás dela. No fim, uma
+    estrela pisca na beira por onde ele saiu."""
+    image, gold = _gold_medal().copy(), np.array(palette.ramp("gold"), np.uint8)
+    if sweep is None:
+        return image
+    y, x = np.mgrid[0:MEDAL_SIZE, 0:MEDAL_SIZE]
+    ahead = x + y * 0.6 - (6 + 44 * sweep)
+    lift = 2 * (np.abs(ahead) < 3) + 1 * (np.abs(ahead + 7) < 1.2)
+    for tone, color in enumerate(gold):
+        here = (_gold_medal()[..., :3] == color).all(axis=2) & (image[..., 3] > 0)
+        image[here, :3] = gold[np.minimum(5, tone + lift[here])]
+    arm = round(6 * math.sin(math.pi * max(0, sweep - 0.4) / 0.6))
+    if arm:
+        x, y = MEDAL_GLINT
+        image[y, x - arm : x + arm + 1] = image[y - arm : y + arm + 1, x] = (*gold[5], 255)
+        image[y - arm // 4 : y + arm // 4 + 1, x - arm // 4 : x + arm // 4 + 1] = (*palette.rgb(palette.WHITE), 255)
+    return image
+
+
+def _crown(m, name):
+    """Põe o medalhão de pedra na fachada, com o meio dele num pixel inteiro."""
+    up, out = MEDALS[name]
+    medal(m, (0, (up + out * math.sin(PITCH)) / math.cos(PITCH), out))
+
+
+def hollow(model):
+    """A mesma fachada com o escuro de dentro da porta marcado."""
+    model.materials = [MARK if one in (VOID, *ICE_DARK, THROAT) else one for one in model.materials]
+    return model
+
+
+def lamplight(dark, foot, grown=1.0):
+    """A luz acesa lá dentro: três tons do meio do chão para as beiras, com um pontilhado na
+    passagem de um ao outro. dark é o escuro da porta, e grown, de 0 a 1, o quanto ela já
+    acendeu."""
+    rows, columns = np.mgrid[0 : dark.shape[0], 0 : dark.shape[1]]
+    far = np.hypot((columns + 0.5 - foot[0]) / 38, (foot[1] - rows - 4) / 54)
+    force = 3.7 * grown - 3.5 * far + (BAYER[rows % 4, columns % 4] - 0.5) * 0.8
+    tone = np.floor(force).clip(0, 3).astype(int) * dark
+    image = np.zeros(dark.shape + (4,), np.uint8)
+    for step in (1, 2, 3):
+        image[tone == step] = (*palette.ramp("gold")[step - 1], 255)
+    return image
 
 
 def _hash(a, b, seed=0.0):
@@ -203,6 +298,7 @@ def castle(closed=False):
         _banner(m, x, 61, 25.4, "orange", 32, 8.4, PAW)
     _archway(m, 29, 36, 4.6)
     _arch_stones(m, 29, 36, 5.4, trim, 11, 5.4, GOLD)
+    _crown(m, "castle")
     if closed:
         _gate(m, 27, 38, 7.4)
     for x in (-42, 42):
@@ -238,7 +334,7 @@ def ice(closed=False):
         y = 96 - abs(x) * 0.50 + rng.uniform(-4, 4)
         z = 13 - (x / 86) ** 2 * 14
         m.limb((x, y, z - 2), (x, y - rng.uniform(8, 20), z), rng.uniform(5, 8), 1.0, white, blend=5)
-    void = Material("ice_wall", glow=0.05)
+    void, deep, core = ICE_DARK
     _archway(m, 30, 34, 15.4, void)
     ring = [(math.cos(math.pi * i / 10) * 34, 34 + math.sin(math.pi * i / 10) * 34, 15) for i in range(11)]
     for a, b in zip(ring, ring[1:]):
@@ -246,9 +342,10 @@ def ice(closed=False):
     for side in (-1, 1):
         m.limb((side * 34, 0, 15), (side * 34, 34, 15), 7.4, 6.2, face, blend=3)
         m.ball((side * 44, 0, 20), (16, 12, 11), white, blend=5)
+    _crown(m, "ice")
     # Luz azul no fundo do vão.
-    m.ball((0, 15, 16.0), (17, 15, 0.8), Material("ice_wall", glow=0.30))
-    m.ball((0, 10, 16.4), (9, 9, 0.8), Material("ice", glow=0.60))
+    m.ball((0, 15, 16.0), (17, 15, 0.8), deep)
+    m.ball((0, 10, 16.4), (9, 9, 0.8), core)
     if closed:
         _gate(m, 27, 36, 19.4, material=Material("steel", gloss=0.5, shift=0.06))
     for i in range(7):
@@ -305,6 +402,7 @@ def ruins(closed=False):
         m.cylinder((x, 91, 14), 8, 3.4, trim, top=11.6, round=1.0)
     m.box((0, 38, 3), (32, 32, 1.4), VOID)
     m.box((0, 73, 4), (37, 4.6, 4), trim, round=1.0)
+    _crown(m, "ruins")
     for side in (-1, 1):
         m.box((side * 34, 38, 4), (4.0, 32, 4), trim, round=1.0)
     m.box((0, 3, 27), (40, 2.6, 5), trim, round=0.8)
@@ -350,6 +448,7 @@ def kennel(closed=False):
     for side in (-1, 1):
         for up in (-5, 5):
             m.ball((side * 20, 86 + up, 13), 6.2, bone, blend=2)
+    _crown(m, "kennel")
     if closed:
         _gate(m, 27, 38, 13.4)
     # Chaminé, tigela e uma bola.
@@ -398,8 +497,9 @@ def windmill(closed=False):
     return m
 
 
-def mill_blades(turn):
-    """As quatro pás do moinho, giradas de turn graus."""
+def mill_blades(turn, pitch):
+    """As quatro pás do moinho, giradas de turn graus, e o medalhão no eixo delas, que não
+    gira."""
     m = Model()
     frame = grain("wood", 0.06, axis=1)
 
@@ -415,8 +515,9 @@ def mill_blades(turn):
                 for y in (19, 32.5, 46, 59.5, 73):
                     m.box((9, y, 0.8), (10, 1.3, 0.9), frame)
                 m.box((18.4, 46, 0.8), (1.3, 28, 0.9), frame)
-    m.ball((0, 0, 2), (8, 8, 5), Material("red", gloss=0.5, shift=0.04))
-    m.ball((0, 0, 6), 3.0, GOLD)
+    with m.push((0, 0, 3), (90 - math.degrees(pitch), 0, 0)):
+        m.cylinder((0, 0, 0), 14.6, 2.4, Material("red", gloss=0.5, shift=0.04), round=1.6)
+    medal(m, (0, 7 * math.tan(pitch), 7), pitch=pitch)
     return m
 
 
@@ -451,6 +552,7 @@ def sky_tower(closed=False):
             m.box((0, -9.4, 1), (6.4, 1.6, 2.4), GOLD, round=0.6)
     _archway(m, 27, 34, 23)
     _arch_stones(m, 27, 34, 24, marble, 9, 5.0, GOLD)
+    _crown(m, "sky_tower")
     for side in (-1, 1):
         m.box((side * 32, 18, 19), (6, 18, 6), marble, round=1.0)
     if closed:
@@ -486,6 +588,7 @@ def mine(closed=False):
     m.box((0, 84, 2), (48, 4.6, 5.4), grain("wood", -0.06, axis=0), round=1.4)
     for x in (-50, -38, 38, 50):
         m.ball((x, 72, 10.6), 1.8, IRON)
+    _crown(m, "mine")
     # Placa com a picareta.
     m.box((0, 92, 8), (19, 11, 2), grain("wood", 0.14, axis=0), round=1.6)
     m.stamp((0, 92, 11), ["..iiiiiii..", ".ii..w..ii.", "ii...w...ii", "i....w....i", ".....w.....", ".....w.....", ".....w....."], {"i": "#403f54", "w": "#45272a"}, depth=9)
@@ -542,12 +645,13 @@ def keep(closed=False):
     m.ball((0, 78, 4), (37, 24, 11), iron)
     for side in (-1, 1):
         m.ball((side * 31, 50, 5), (10, 24, 8), iron, blend=6)
-        m.ball((side * 14.6, 80, 13), (8.4, 7.4, 4), VOID)
+        m.ball((side * 14.6, 80, 13), (8.4, 7.4, 4), SOCKET)
         m.ball((side * 14.6, 79, 16), (3.4, 3.0, 2), glow)
         m.limb((side * 30, 96, 4), (side * 48, 122, 6), 6.6, 0.8, iron, blend=4)
-    m.ball((0, 68, 14.6), (3.4, 4.0, 2.4), VOID)
+    m.ball((0, 68, 14.6), (3.4, 4.0, 2.4), SOCKET)
+    _crown(m, "keep")
     m.box((0, 30, 8.6), (28, 30, 1.0), VOID)
-    m.ball((0, 14, 9), (19, 15, 0.8), Material("red", glow=0.22))
+    m.ball((0, 14, 9), (19, 15, 0.8), THROAT)
     for i in range(5):
         x = -22 + i * 11
         m.limb((x, 62, 12), (x, 49, 12.6), 4.2, 0.5, Material("bone", shift=0.10))
@@ -580,9 +684,7 @@ def cave(closed=False):
     _archway(m, 30, 32, 5.6)
     m.box((0, 30, -4), (40, 34, 8), stone, round=4)
     _arch_stones(m, 30, 32, 8.0, Material("stone_wall", shift=0.14), 9, 6.0)
-    with m.push((0, 77, 11), (78, 0, 0)):
-        m.cylinder((0, 0, 0), 13, 2, Material("stone_wall", shift=0.16), round=0.8)
-    m.stamp((0, 77, 15), ["..gg.gg..", "g.gg.gg.g", "gg.....gg", "...ggg...", "..ggggg..", ".ggggggg.", ".ggg.ggg."], {"g": "#fbd45e"}, (0, 0.2, 1), depth=12)
+    _crown(m, "cave")
     for x in (-48, 48):
         _torch(m, x, 36, 16)
     if closed:

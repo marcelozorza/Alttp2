@@ -7,8 +7,8 @@ extends Node2D
 ## inimigos, mas uma letra de inimigo no mapa ainda põe um, que não volta
 ## depois de derrotado até o personagem sair e voltar ao mundo.
 ##
-## Cada entrada abre quando o capítulo anterior foi vencido, e a entrada de
-## um capítulo vencido mostra a relíquia dele. Ao voltar de um capítulo, o
+## Cada entrada abre quando o capítulo anterior foi vencido, e a de um capítulo
+## vencido fica com o medalhão de ouro e a luz acesa. Ao voltar de um capítulo, o
 ## personagem aparece na entrada dele, e depois de uma derrota numa semente,
 ## ao sul da pedra de salvamento.
 
@@ -104,6 +104,7 @@ func _add_entrance(chapter: int, cell: Vector2i) -> void:
 		entrance.mode = DungeonEntrance.Mode.OPEN
 	else:
 		entrance.mode = DungeonEntrance.Mode.LOCKED
+	entrance.just_left = chapter == Progress.return_entrance
 	entrance.entered.connect(_on_entrance_entered)
 	_objects.add_child(entrance)
 	_entrances.append(entrance)

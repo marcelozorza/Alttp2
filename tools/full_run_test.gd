@@ -141,7 +141,7 @@ func _entrance(world: Node, number: int) -> DungeonEntrance:
 	return null
 
 
-## A entrada da vez aberta, as vencidas com a relíquia e as seguintes
+## A entrada da vez aberta, as vencidas com o medalhão de ouro e as seguintes
 ## trancadas. A dungeon de teste não tranca o capítulo 1.
 func _check_entrance_modes(world: Node, number: int) -> void:
 	var modes := []
@@ -552,7 +552,7 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	var player: Player = world.get("_player")
 	var own := _entrance(world, number)
 	_check(
-		"capítulo %d vencido, entrada com a relíquia" % number,
+		"capítulo %d vencido, entrada em ouro" % number,
 		Progress.is_done(number) and own.mode == DungeonEntrance.Mode.DONE
 	)
 	var next := _entrance(world, number + 1)

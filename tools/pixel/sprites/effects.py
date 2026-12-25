@@ -288,6 +288,24 @@ def _death_puff(t):
     return fx.over(_rays(size, t, 7, 11, 17, 24, 11), fx.paint(mask, 0.30 + 0.74 * light, "fur"))
 
 
+def _medal_strike(t):
+    """A relíquia que vira o medalhão de ouro da porta: o clarão, um aro que se abre e, em
+    volta, riscos e brilhos."""
+    size = (102, 102)
+    c = size[0] / 2
+    if t < 0.2:
+        return _flash(size, 28 + 60 * t, 9, ("#e6a531", "#fff4b8", palette.WHITE))
+    u = (t - 0.2) / 0.8
+    out = _rays(size, u, 10, 5, 18, 28, 14)
+    radius, thick = 16 + 24 * (1 - (1 - u) ** 2), 5.0 * (1 - u) + 0.8
+    for color, share in (("#e6a531", 1.0), ("#fff4b8", 0.5)):
+        out = fx.over(out, fx.ring(*size, radius, thick * share, color, dashes=9 if u > 0.4 else 0, turn=u, fill=1.0 - 0.7 * u))
+    for i in range(6):
+        turn = (i + 0.3 * u) / 6 * math.tau
+        _glint(out, c + math.cos(turn) * (radius + 3), c + math.sin(turn) * (radius + 3), 6.5 * (1 - u) + 1)
+    return out
+
+
 def _boss_pop(t, seed):
     """Estouro pequeno no corpo do chefe que cai."""
     size = (78, 78)
@@ -614,6 +632,7 @@ def items():
         _once("ground_ring", (144, 78), _ground_ring, 11, 4, "open", (72, 39)),
         _once("boss_burst", (234, 234), _boss_burst, 13, 3, "burst"),
         _shines(),
+        _once("medal_strike", (102, 102), _medal_strike, 11, 3, "strike"),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
