@@ -41,6 +41,7 @@ func _furnish() -> void:
 	_house("mouse_brown")
 	# O poço do pátio dá na adega, que é de pedra.
 	pit_below = "res://art/pit_below_stone.res"
+	_dig("res://art/pit_tarn.res", Vector2(1.5, 0.0))
 	first_emblem = 1
 	shine = 0.24
 	ambient = Color(0.85, 0.79, 0.95)
