@@ -29,19 +29,30 @@ const WIDE := 64.0
 const BROAD := Color.BLACK
 ## A cor da peça de uma fila, que diz ao shader para que lado a fila segue.
 const LINED := {Vector2.RIGHT: Color.MAGENTA, Vector2.DOWN: Color.YELLOW}
-## O alfa da cor de um objeto pousado no chão, que diz ao shader que a sombra é só a da base.
+## O alfa da cor diz ao shader o que é a peça: a base de um objeto pousado no chão ou o corpo de
+## alguém grande como um chefe. O dos outros é 1.
 const RESTING := 0.5
+const HEAVY := 0.8
+## O corpo grande tem mais que isto no maior lado, em pixels do mundo.
+const BULK := 60.0
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
+## O tema em que a sombra das luzes cai na neve, e é azul.
+const SNOW := "ice"
 ## As casas que o sol cruza antes de chegar a uma.
 const SUNWARD: Array[Vector2i] = [Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]
 
 var _look := ShaderMaterial.new()
 var _near: Array[Footing] = []
+## Verdadeiro a céu aberto, onde quem faz a sombra é o sol.
+var _sunny := false
 ## O mapa que os shaders leem, uma casa por ponto. Ele muda quando uma parede cai.
 var _ground: Image
 var _sheet: ImageTexture
+## A primeira casa de duas colunas lado a lado, que faz a sombra das duas, e a segunda, que não
+## faz nenhuma.
+var _twins: Dictionary[Vector2i, bool] = {}
 
 
 ## As sombras dos móveis de uma sala. O desenho é um só, e quem as move é a luz.
@@ -78,15 +89,19 @@ func _init() -> void:
 	process_physics_priority = Stage.AFTER_CAMERA + 1
 
 
-## Diz ao shader onde a sombra cai: em cada casa, a altura do chão e quanto dela
-## aparece.
+## Diz ao shader onde a sombra cai: em cada casa, a altura do chão, quanto dela
+## aparece e se o chão é de neve.
 func on_floor(view: MapView) -> void:
 	var map := view.map
-	_ground = Image.create_empty(map.width, map.height, false, Image.FORMAT_RG8)
+	_ground = Image.create_empty(map.width, map.height, false, Image.FORMAT_RGB8)
 	_measure(Rect2i(0, 0, map.width, map.height), view)
 	_sheet = ImageTexture.create_from_image(_ground)
 	_lie(map.area(), _sheet, null)
 	for decor: RoomDecor in view.decors:
+		for cell: Vector2i in decor.pillars:
+			if cell + Vector2i.RIGHT in decor.pillars:
+				_twins[cell] = true
+				_twins[cell + Vector2i.RIGHT] = false
 		if decor.furniture:
 			_add_still(view, decor)
 	for decor: RoomDecor in view.decors:
@@ -95,17 +110,18 @@ func on_floor(view: MapView) -> void:
 	view.sealed.connect(_on_wall_sealed.bind(view))
 
 
-## A altura de cada casa de um lugar e quanto da sombra aparece nela.
+## A altura de cada casa de um lugar, quanto da sombra aparece nela e se ela é de neve.
 func _measure(place: Rect2i, view: MapView) -> void:
 	var map := view.map
 	for decor: RoomDecor in view.decors:
 		var force := 1.0 - decor.look.shine * GLARE
+		var snow := float(decor.look.name == SNOW)
 		for cell: Vector2i in ChapterMap.cells_in(place.intersection(decor.area)):
 			if view.is_wall(cell):
 				_ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
 			elif map.is_firm(cell):
 				var shown := 1.0 if decor.ground.has_rug(cell) else force
-				_ground.set_pixelv(cell, Color(_level_of(map, cell), shown, 0.0))
+				_ground.set_pixelv(cell, Color(_level_of(map, cell), shown, snow))
 
 
 static func _level_of(map: ChapterMap, cell: Vector2i) -> float:
@@ -193,9 +209,9 @@ func _physics_process(_delta: float) -> void:
 	var light := Lighting.current
 	var lamps := light.lamps.slice(0, MOST)
 	var tints := light.tints.slice(0, MOST)
-	var sunny := light.clouds > 0.0
+	_sunny = light.clouds > 0.0
 	_tell(&"count", lamps.size())
-	visible = sunny or not lamps.is_empty()
+	visible = _sunny or not lamps.is_empty()
 	if not visible:
 		return
 	if Clock.tick % Footing.LOOK_TICKS == 0:
@@ -208,7 +224,7 @@ func _physics_process(_delta: float) -> void:
 	_tell(&"lamps", lamps)
 	_tell(&"tints", tints)
 	_tell(&"ambient", light.ambient.v)
-	_tell(&"sun", WorldLayout.SUN if sunny else Vector2.ZERO)
+	_tell(&"sun", WorldLayout.SUN if _sunny else Vector2.ZERO)
 	queue_redraw()
 
 
@@ -222,6 +238,27 @@ func _draw() -> void:
 ## salto e no voo, o quadro começa mais alto, e a sombra se solta do pé.
 func _lay(one: Footing) -> void:
 	var place := one.place()
+	if one.base > 0.0 and not _sunny:
+		_lay_base(place, one.base, LINED.get(one.row, Color.WHITE))
+		return
 	draw_set_transform(ArtTexture.pixel(place))
-	var mark := Color(LINED.get(one.row, Color.WHITE), RESTING if one.rests else 1.0)
+	var mark: Color = LINED.get(one.row, Color.WHITE)
+	if one.heft == 0.0 and one.body is Sprite2D:
+		var size := (one.body as Sprite2D).region_rect.size
+		one.heft = maxf(size.x, size.y)
+	if one.heft > BULK:
+		mark.a = HEAVY
 	one.trace(self, one.body.global_position - place, mark)
+
+
+## A de um objeto pousado no chão é a da base dele, uma caixa baixa, e o shader a estica. Duas
+## colunas lado a lado têm uma base só.
+func _lay_base(place: Vector2, width: float, mark: Color) -> void:
+	var cell := ChapterMap.cell_of(place + Vector2.UP)
+	if _twins.has(cell):
+		if not _twins[cell]:
+			return
+		place.x += TileAtlas.TILE / 2.0
+		width += TileAtlas.TILE
+	draw_set_transform(ArtTexture.pixel(place))
+	draw_rect(Rect2(-width / 2.0, -1.0, width, 1.0), Color(mark, RESTING))

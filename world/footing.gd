@@ -13,6 +13,8 @@ const GROUP := &"standing"
 const SLOT := &"footing"
 ## De quantos em quantos ticks quem desenha procura quem está perto da tela.
 const LOOK_TICKS := 4
+## Quanto a base de um objeto tem da largura do desenho dele, ou da mancha embaixo dele.
+const BASE := 0.9
 
 ## De quem é, o nó dele que nunca sai do chão e a altura do pé a partir desse nó.
 var body: Node2D
@@ -22,13 +24,17 @@ var foot := 0.0
 var walks := false
 ## De quem é uma peça de uma fila, como a estaca de uma grade, o lado para onde ela segue.
 var row := Vector2.ZERO
-## Verdadeiro para um objeto pousado no chão: as luzes só esticam a sombra da base dele.
-var rests := false
+## De um objeto pousado no chão, a largura da base: as luzes só esticam a sombra dela. Zero em
+## quem deita a silhueta inteira.
+var base := 0.0
 ## Falso para a peça que faz parte da parede, como o portão de frente: a sombra dela já vem
 ## desenhada no chão, e as luzes não a esticam nem acendem a borda da peça.
 var casts := true
 ## Quanto do corpo aparece (fade).
 var solid := 1.0
+## O maior lado do corpo no primeiro quadro que a sombra dele mostrou, ou zero antes disso. O
+## quadro muda de tamanho a cada pose, e a força da sombra não pode mudar com ele.
+var heft := 0.0
 
 ## De quem se desenha a si mesmo: a folha, o quadro, o lugar e se está virado.
 var _sheet: SpriteSheet
@@ -78,7 +84,7 @@ static func stand(
 ) -> void:
 	GroundShadow.draw(node, Vector2(0.0, -2.0), shadow)
 	paint(node, sheet, index, at, flipped)
-	rest(node)
+	rest(node, minf(shadow, sheet.painted[index].size.x) * BASE)
 
 
 ## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de side.
@@ -86,9 +92,9 @@ static func line_up(node: Node2D, side: Vector2) -> void:
 	_of(node).row = side
 
 
-## Diz que node, já inscrito, é um objeto pousado no chão.
-static func rest(node: Node2D) -> void:
-	_of(node).rests = true
+## Diz que node, já inscrito, é um objeto pousado no chão, com a base de width pixels.
+static func rest(node: Node2D, width: float) -> void:
+	_of(node).base = width
 
 
 ## Diz que node, já inscrito, faz parte da parede, e que outro desenha a sombra dele no chão.
