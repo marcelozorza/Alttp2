@@ -25,6 +25,8 @@ const GLARE := 1.4
 ## e esta cor diz isso ao shader. A dos outros é branca.
 const WIDE := 64.0
 const BROAD := Color.BLACK
+## A cor da peça de uma fila, que diz ao shader para que lado a fila segue.
+const LINED := {Vector2.RIGHT: Color.MAGENTA, Vector2.DOWN: Color.YELLOW}
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
@@ -217,4 +219,4 @@ func _draw() -> void:
 func _lay(one: Footing) -> void:
 	var place := one.place()
 	draw_set_transform(ArtTexture.pixel(place))
-	one.trace(self, one.body.global_position - place)
+	one.trace(self, one.body.global_position - place, LINED.get(one.row, Color.WHITE))
