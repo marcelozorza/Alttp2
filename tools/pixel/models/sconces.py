@@ -67,9 +67,10 @@ def _drip(m, x, top, drop):
 
 # ------------------------------------------------------------- canil
 
-ENAMEL = Material("teal", gloss=0.5, shift=-0.08)
-ENAMEL_LIP = Material("teal", gloss=0.4, shift=0.10)
-ENAMEL_DARK = Material("teal", shift=-0.26)
+# Fundo o bastante para a lata não saltar do tijolo, que é da cor oposta.
+ENAMEL = Material("teal", gloss=0.35, shift=-0.20)
+ENAMEL_LIP = Material("teal", gloss=0.35, shift=-0.04)
+ENAMEL_DARK = Material("teal", shift=-0.32)
 
 
 def enamel_cup(side=0):
@@ -87,7 +88,7 @@ def enamel_cup(side=0):
     m.cylinder((x, 22.0, OUT), 10.4, 1.3, ENAMEL_LIP, round=0.8)
     m.cylinder((x, 23.0, OUT), 8.2, 0.9, COALS)
     glow = {"a": palette.RAMPS["fire"][2], "b": palette.RAMPS["fire"][3], "c": palette.RAMPS["fire"][4], "k": palette.RAMPS["teal"][0]}
-    bone = ["..kk.....kk..", ".kcck...kcck.", "kcccckkkcccck", ".kccccccccck.", ".kbbbbbbbbbk.", "kbbbbkkkbbbbk", ".kaak...kaak.", "..kk.....kk.."]
+    bone = ["..kk.......kk..", ".kcck.....kcck.", "kccckkkkkkkccck", ".kccccccccccck.", ".kbbbbbbbbbbbk.", "kbbbkkkkkkkbbbk", ".kaak.....kaak.", "..kk.......kk.."]
     m.stamp((x, 13.8, OUT + 9), bone, glow, depth=9)
     return m
 
@@ -97,8 +98,6 @@ def enamel_cup(side=0):
 TIN = Material("iron", gloss=0.5, shift=0.12)
 TIN_LIP = Material("iron", gloss=0.6, shift=0.24)
 BRASS = Material("gold", gloss=0.6, shift=-0.12)
-# O pavio do lampião fica no meio do vidro.
-MILL_WICK = 12.4
 
 
 def _pane(local, _model, _part):
@@ -204,10 +203,8 @@ def iron_crown(side=0):
             foot = max(-9.4, min(9.4, along + root))
             m.limb((x + foot, 17.0, OUT + _round_at(foot) - 0.2), tip, 0.9, 0.5, BLACK_IRON)
         m.ball(tip, 1.5, IRON_TIP)
-    red, iron = palette.RAMPS["red"], palette.RAMPS["iron"]
+    red = palette.RAMPS["red"]
     m.stamp((x, 15.0, OUT + 9), [".r.", "rRr", ".d."], {"r": red[3], "R": red[4], "d": red[1]}, depth=9)
-    for way in (-1, 1):
-        m.stamp((x + way * 5.6, 14.6, OUT + 9), ["i"], {"i": iron[5]}, depth=9)
     return m
 
 

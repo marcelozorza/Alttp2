@@ -7,11 +7,12 @@ from ..models import sconces as s
 from ..sheet import Sheet, Still
 
 WALL = dict(pitch=0.20)
-# Quanto o pavio fica acima do pé do modelo, como na tocha, e no lampião do moinho, que o
-# tem dentro do vidro.
+# Quanto o pavio fica acima do pé do modelo, como na tocha.
 WICK = 24
-LAMP_WICK = 9
 FLAMES = 8
+# O miolo quase branco do fogo é do braseiro, que se acende. O fogo solto de uma luminária para
+# no amarelo.
+SOFT = (1, 2, 3, 3, 4)
 
 
 def _views(theme, model):
@@ -50,15 +51,15 @@ def _burning(theme, size, foot, frame):
 
 
 def _low(w, h, t):
-    """A da tigela de pedra, baixa. Só a tocha e o braseiro têm o miolo quase branco."""
-    return fx.flame(w, h, t, seed=0.9, base=0.80, fat=0.31, tones=(1, 2, 3, 3, 4))
+    """A da tigela de pedra, baixa."""
+    return fx.flame(w, h, t, seed=0.9, base=0.80, fat=0.31, tones=SOFT)
 
 
 def _three(w, h, t):
     """Três línguas, a do meio mais alta."""
     image = fx.blank(w, h)
     for left, wide, tall, seed in ((2, 10, 17, 0.2), (w - 12, 10, 14, 2.6), (w // 2 - 8, 16, h, 1.3)):
-        tongue = fx.flame(wide, tall, (t + seed) % 1.0, seed=seed, base=0.80, fat=0.38, sparks=int(tall == h), tones=(1, 2, 3, 3, 4))
+        tongue = fx.flame(wide, tall, (t + seed) % 1.0, seed=seed, base=0.80, fat=0.38, sparks=int(tall == h), tones=SOFT)
         place = image[h - tall :, left : left + wide]
         place[:] = fx.over(place, tongue)
     return image
