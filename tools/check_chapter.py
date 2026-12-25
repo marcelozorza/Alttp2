@@ -1257,20 +1257,22 @@ def bounds(cells):
 
 
 def check_openings(m, errors):
-    """Todo bloqueio dá passagem: em dois lados opostos dele não há parede em casa
-    nenhuma. Em 2026-12-25 a saída da forja da geleira estava murada atrás do gelo, e uma
-    parede rachada, uma casa ao lado da passagem. Também acusa a casa de chão sozinha
-    entre buraco e parede."""
+    """Todo bloqueio dá passagem: dois lados opostos dele são livres na largura toda, sem
+    parede nem mecanismo de pé. Em 2026-12-25 a saída da forja da geleira estava murada
+    atrás do gelo, uma parede rachada estava uma casa ao lado da passagem, e um ventilador
+    cobria metade da porta do chefe da mina. O cristal pode encostar na barreira que ele
+    troca. Também acusa a casa de chão sozinha entre buraco e parede."""
     for slot, kind in m.blocks.items():
         if kind in LEDGES:
             continue
+        shut = "# " + STAKE + (STANDING.replace(CRYSTAL, "") if kind in BARRIERS else STANDING)
         for cells in m.groups_of(slot):
             (left, top), w, h = bounds(cells)
             columns, rows = range(left, left + w), range(top, top + h)
             across = [(x, y) for x in (left - 1, left + w) for y in rows]
             along = [(x, y) for x in columns for y in (top - 1, top + h)]
-            if all(any(m.tile(c) in "# " for c in side) for side in (across, along)):
-                errors.append("vaga %s em %s dá em parede" % (slot, (left, top)))
+            if all(any(m.tile(cell) in shut for cell in side) for side in (across, along)):
+                errors.append("vaga %s em %s: o vão não é livre dos dois lados" % (slot, (left, top)))
     for y, row in enumerate(m.rows):
         for x, c in enumerate(row):
             around = [m.tile((x + dx, y + dy)) for dx, dy in STEPS]
@@ -1319,24 +1321,6 @@ def check_mech_slot(m, slot, kind, errors):
         _, sources = m.trigger_sources.get(node, (0, []))
         if not all(sources):
             errors.append("vaga %s em %s: algo que a abre não se alcança de nenhuma casa" % (slot, where))
-
-
-def check_openings(m, errors):
-    """O vão de um bloqueio dá em chão dos dois lados, na largura toda. Parede ou
-    mecanismo de pé encostado nele deixa uma saída que não leva a lugar nenhum, ou uma
-    passagem torta (2026-12-25, a saída da forja da geleira). O cristal pode encostar na
-    barreira que ele troca."""
-    for slot in sorted(m.blocks):
-        kind = m.blocks[slot]
-        if kind in LEDGES:
-            continue
-        shut = "# " + STAKE + (STANDING.replace(CRYSTAL, "") if kind in BARRIERS else STANDING)
-        for cells in m.groups_of(slot):
-            (left, top), w, h = bounds(cells)
-            across = [(x, y) for x in range(left, left + w) for y in (top - 1, top + h)]
-            along = [(x, y) for y in range(top, top + h) for x in (left - 1, left + w)]
-            if all(any(m.tile(cell) in shut for cell in side) for side in (across, along)):
-                errors.append("vaga %s em %s: o vão não é livre dos dois lados" % (slot, (left, top)))
 
 
 def check_arenas(m, errors):
@@ -1551,7 +1535,6 @@ def main(path):
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
-    check_openings(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     rooms = m.all_rooms()
     big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]
