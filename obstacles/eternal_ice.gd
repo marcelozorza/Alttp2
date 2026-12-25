@@ -1,10 +1,11 @@
 class_name EternalIce
 extends IceBlock
 ## Gelo eterno (bloqueio do lança-chamas, decisão de 2026-12-04): uma pilha de
-## gelo enorme, azul-escuro quase preto com veios brancos, sempre com pelo
-## menos 2 por 2 casas. A chama e a chama forte só o fazem tremer. Só o
-## lança-chamas, a combinação da ventarola com a chama pela coleira de fusão
-## (items/fusion.gd), derrete, com SCORCH_TIME segundos de fogo seguido.
+## gelo enorme, azul-escuro quase preto, com trincas curtas e geada no alto,
+## sempre com pelo menos 2 por 2 casas. A chama e a chama forte só o fazem
+## tremer. Só o lança-chamas, a combinação da ventarola com a chama pela
+## coleira de fusão (items/fusion.gd), derrete, com SCORCH_TIME segundos de
+## fogo seguido.
 
 const ETERNAL_SHEET := preload("res://art/ice_eternal.res")
 const ETERNAL_MELT_TICKS := 40
@@ -13,6 +14,9 @@ const SCORCH_TIME := 1.0
 ## Esquentando, o gelo clareia até a cor do gelo comum. Sem fogo, escurece nestes ticks.
 const THAW := Color("#6fbaf1")
 const COOLING := 24
+## O clarão tinge o desenho e deixa escuro o que já é escuro, e este gelo quase preto mal
+## mudava. Então a luz dele também cresce, até esta parte a mais.
+const BRIGHTEN := 0.8
 ## De quantos em quantos ticks ele solta uma nuvem de vapor e um pingo, e a parte do calor
 ## em que começa a tremer.
 const STEAM_EVERY := 10
@@ -55,6 +59,8 @@ func _physics_process(delta: float) -> void:
 	elif not cleared:
 		_heat = move_toward(_heat, 0.0, 1.0 / COOLING)
 	set_instance_shader_parameter(&"flash", Color(THAW, 0.8 * _heat))
+	var light := 1.0 + BRIGHTEN * _heat
+	self_modulate = Color(light, light, light)
 	if _is_shivering() != _shivering:
 		_shivering = not _shivering
 		if _shivering:

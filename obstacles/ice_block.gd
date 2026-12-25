@@ -1,7 +1,7 @@
 class_name IceBlock
 extends Obstacle
 ## Pilha de blocos de gelo que fecha a passagem. Só o fogo derrete, comum ou
-## forte. O azul claro é o mesmo do inimigo de gelo, que também só cai com fogo.
+## forte, como o inimigo de gelo.
 
 const SHEET := preload("res://art/ice_block.res")
 ## Gelo derretido: as gotas, o respingo e o vapor.
