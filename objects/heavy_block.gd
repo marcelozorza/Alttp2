@@ -24,11 +24,10 @@ const TUMBLE_TICKS := 22
 const THUD_TICKS := 6
 const SHEET := preload("res://art/heavy_block.res")
 const TWINKLE := preload("res://art/twinkle.res")
-## O losango da face da frente, a partir da origem, a luz dele ao acender e a que fica. A que
-## fica é fraca, senão a pedra azul do bloco vira areia.
+## O losango da face da frente, a partir da origem, e o clarão dele ao acender. Nenhuma luz
+## fica depois: a do ouro deixaria cinza a pedra azul do bloco.
 const GEM := Vector2(0.0, -12.0)
 const LIGHT := Color("#e6a531")
-const EMBER := Color("#80431f")
 ## Altura do centro da base acima da origem, e o canto da casa a partir dela.
 const CENTER_HEIGHT := 12.0
 const BASE_CORNER := Vector2(-16.0, -28.0)
@@ -75,8 +74,6 @@ func reset() -> void:
 
 ## Trava o bloco em cima do interruptor.
 func lock_at(point: Vector2) -> void:
-	if not locked:
-		Lighting.add(self, 58.0, EMBER, 0.0, GEM)
 	locked = true
 	global_position = point
 	velocity = Vector2.ZERO

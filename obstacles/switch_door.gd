@@ -124,16 +124,18 @@ func _physics_process(_delta: float) -> void:
 			# Em silêncio, a grade já está de pé há muito tempo.
 			if Clock.tick - _move_tick <= 1:
 				Sfx.play(&"fence_up", self, size)
-				_stir()
+				# A que esperou a passagem esvaziar acende de novo ao subir.
+				if Clock.tick - _stir_tick > 1:
+					_stir()
 			# Adiado, como o abrir: a grade que abre e fecha no mesmo tick acaba sólida.
 			_shape.set_deferred("disabled", false)
 	var moved := Clock.tick - _move_tick
 	if _is_moving() or Clock.tick - _shake_tick <= BlockArt.SHAKE_TICKS:
 		_pose_posts()
 	# As estacas levantam a poeira ao sair do chão e ao bater no fundo do buraco.
-	if moved == (FENCE.duration(_clip()) if open else WAVE_TICKS) and not _closing:
-		if _is_on_screen():
-			_raise_dust()
+	var landing := FENCE.duration(_clip()) if open else WAVE_TICKS
+	if moved == landing and not _closing and _is_on_screen():
+		_raise_dust()
 
 
 func _deny_sound() -> StringName:

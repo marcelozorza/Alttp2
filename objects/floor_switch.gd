@@ -41,6 +41,9 @@ func seat(block: HeavyBlock) -> void:
 	block.lock_at(global_position + BLOCK_OFFSET)
 	held = true
 	pressed = true
+	# O bloco cobre a gema, e quem brilha é a dele.
+	if _light:
+		_light.radius = 0.0
 	queue_redraw()
 
 

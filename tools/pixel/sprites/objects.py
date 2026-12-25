@@ -100,7 +100,7 @@ def _fence_spark():
     sheet = Sheet("fence_spark", (27, 27), (12, 12), loose=True)
     for kind, ramp in fence.LIGHT.items():
         steps = ((6, 11), (5, 0), (4, 0), (3, 0), (2, 0), (1, 0))
-        sheet.clip(kind, [partial(fx.shard, 27, ramp, *step) for step in steps], ticks=3, loop=False)
+        sheet.clip(kind, [partial(fx.shard, 27, ramp, *step) for step in steps], ticks=4, loop=False)
     return sheet
 
 

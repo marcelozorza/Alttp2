@@ -10,7 +10,7 @@ extends SwitchDoor
 ##   cristal da sala. Uma abre quando a outra fecha.
 ## - TORCH_DOOR (dourada, com a chama): abre com todas as tochas da sala acesas.
 ## - TIMED_GATE (verde, com o mostrador): aberta por alguns segundos depois de a placa de
-##   pressão da sala ser pisada.
+##   pressão da sala ser pisada, e avisa antes de fechar (warn).
 ## - EYE_DOOR (lilás, com o olho): abre de vez com os olhos de pedra
 ##   da sala abertos pelo osso bumerangue.
 ## - PINWHEEL_DOOR (verde-água, com o cata-vento): abre de vez quando todos os
