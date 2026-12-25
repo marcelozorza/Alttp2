@@ -659,39 +659,46 @@ def door_locked():
 
 @recipe
 def gate_open():
-    """Portão que abre: a chave gira, o ferrolho sai e as duas folhas correm para a parede."""
-    key = mix(click(0.004, 3000.0), 0.4 * iron(900.0, 0.05, 0.008), at(0.8 * click(0.004, 2500.0), 0.05))
+    """Portão que abre: a chave gira, o ferrolho sai e as duas folhas correm e param na parede,
+    logo que somem do vão (14 ticks)."""
+    key = mix(click(0.004, 3000.0), 0.4 * iron(900.0, 0.05, 0.008), at(0.8 * click(0.004, 2500.0), 0.035))
     bolt = mix(
         0.8 * iron(185.0, 0.16, 0.026), 0.9 * wood(130.0, 0.14, 0.024), 0.7 * weight(88.0, 900.0, 0.1, 0.02)
     )
-    roll = low(scrape(0.32, 300.0, 210.0, 0.7, 24.0), 1100.0) * hump(0.32, 0.4)
-    groan = creak(0.3, 46.0, 72.0, (310.0, 520.0, 830.0)) * hump(0.3, 0.45)
+    roll = low(scrape(0.24, 320.0, 220.0, 0.7, 24.0), 1200.0) * hump(0.24, 0.45)
+    groan = creak(0.24, 50.0, 76.0, (310.0, 520.0, 830.0)) * hump(0.24, 0.5)
     stop = mix(wood(118.0, 0.2, 0.034), 1.1 * weight(74.0, 800.0, 0.2, 0.034), 0.25 * iron(210.0, 0.12, 0.02))
     return finish(
-        mix(0.7 * key, at(bolt, 0.09), at(1.5 * roll, 0.13), at(0.7 * groan, 0.14), at(1.2 * stop, 0.42))
+        mix(
+            0.7 * key,
+            at(0.9 * bolt, 0.05),
+            at(2.1 * roll, 0.075),
+            at(1.1 * groan, 0.075),
+            at(0.8 * stop, 0.29),
+        )
     )
 
 
 @recipe
 def boss_gate_open():
-    """Portão do chefe: o ferrolho enorme corre, a caveira se parte, as folhas gemem e batem
-    na parede, e o eco da sala que espera do outro lado."""
+    """Portão do chefe: o ferrolho enorme corre, a caveira se parte, as folhas gemem e batem na
+    parede quando somem do vão (21 ticks), e fica o eco da sala que espera do outro lado."""
     bolt = mix(iron(112.0, 0.45, 0.06), 0.9 * wood(92.0, 0.2, 0.03), weight(64.0, 1100.0, 0.2, 0.034))
-    skull = mix(*(at(0.6 * burst(0.05, 3200.0, 0.008), time) for time in (0.0, 0.045, 0.075)))
-    groan = creak(0.62, 27.0, 44.0, (190.0, 330.0, 560.0, 910.0), 4.0) * hump(0.62, 0.4)
-    grind = low(high(scrape(0.62, 420.0, 260.0, 0.6, 22.0), 110.0), 1300.0) * hump(0.62, 0.5)
+    skull = mix(*(at(0.6 * burst(0.05, 3200.0, 0.008), time) for time in (0.0, 0.03, 0.05)))
+    groan = creak(0.3, 30.0, 52.0, (190.0, 330.0, 560.0, 910.0), 4.0) * hump(0.3, 0.6)
+    grind = low(high(scrape(0.3, 420.0, 260.0, 0.6, 22.0), 110.0), 1300.0) * hump(0.3, 0.65)
     slam = crush(
-        mix(weight(52.0, 800.0, 0.5, 0.07), 0.6 * wood(82.0, 0.3, 0.045), 0.35 * iron(128.0, 0.4, 0.05)), 1.4
+        mix(weight(52.0, 800.0, 0.6, 0.085), 0.6 * wood(82.0, 0.3, 0.045), 0.35 * iron(128.0, 0.5, 0.06)), 1.4
     )
     parts = (
-        bolt,
-        at(0.75 * bolt, 0.13),
-        at(skull, 0.15),
-        at(0.6 * groan, 0.2),
-        at(1.8 * grind, 0.2),
-        at(slam, 0.76),
+        0.8 * bolt,
+        at(0.6 * bolt, 0.075),
+        at(skull, 0.08),
+        at(0.9 * groan, 0.07),
+        at(2.2 * grind, 0.07),
+        at(slam, 0.36),
     )
-    return finish(echo(mix(*parts), 0.13, 0.4, 0.22, 3))
+    return finish(echo(mix(*parts), 0.14, 0.46, 0.27, 5))
 
 
 @recipe
@@ -771,43 +778,40 @@ def wall_break():
 
 @recipe
 def boards_break():
-    """Tábuas que se partem: estalos secos, lascas e as tábuas caindo, uma em cima da outra.
-    Sai junto com uma explosão, e por isso é a madeira que fica no ouvido."""
+    """Tábuas que se partem: poucos estalos, fora de compasso, as fibras rasgando e as tábuas
+    caindo, uma em cima da outra. Sai junto com uma explosão, e é a madeira que fica no ouvido."""
+
+    def splinter():
+        return burst(0.01, _rng.uniform(1700.0, 3600.0), 0.0025)
 
     def snap(frequency):
-        splinters = grains(0.1, 13, lambda: burst(0.01, _rng.uniform(2000.0, 4600.0), 0.0025), 1.5)
         return mix(
-            1.2 * wood(frequency, 0.16, 0.02),
-            high(noise(0.02), 900.0) * decay(0.02, 0.0045),
-            1.2 * splinters,
-            0.7 * weight(frequency * 0.45, 1200.0, 0.08, 0.014),
+            1.4 * wood(frequency, 0.18, 0.024),
+            0.35 * high(noise(0.02), 900.0) * decay(0.02, 0.004),
+            0.9 * grains(0.12, 16, splinter, 1.4),
+            0.7 * weight(frequency * 0.45, 1000.0, 0.08, 0.014),
         )
 
     def plank(frequency):
         return mix(
             1.1 * wood(frequency, 0.16, 0.02),
-            0.4 * burst(0.04, 2200.0, 0.006),
+            0.35 * burst(0.04, 2000.0, 0.006),
             0.6 * weight(95.0, 900.0, 0.06, 0.012),
         )
 
-    snaps = (
-        (220.0, 0.0, 1.0),
-        (294.0, 0.07, 0.8),
-        (196.0, 0.14, 0.95),
-        (330.0, 0.22, 0.6),
-        (262.0, 0.3, 0.75),
-    )
+    snaps = ((220.0, 0.0, 1.0), (311.0, 0.035, 0.6), (196.0, 0.15, 0.9), (262.0, 0.27, 0.6))
     planks = (
-        (233.0, 0.42, 0.85),
-        (294.0, 0.49, 0.55),
-        (196.0, 0.56, 0.8),
-        (262.0, 0.66, 0.5),
-        (220.0, 0.72, 0.42),
-        (311.0, 0.81, 0.25),
+        (233.0, 0.38, 0.8),
+        (294.0, 0.43, 0.4),
+        (196.0, 0.55, 0.75),
+        (262.0, 0.6, 0.45),
+        (330.0, 0.7, 0.25),
+        (220.0, 0.79, 0.35),
     )
-    breaks = mix(*(at(level * snap(frequency), time) for frequency, time, level in snaps))
+    tear = 0.5 * creak(0.3, 60.0, 150.0, (420.0, 760.0, 1250.0), 4.0) * hump(0.3, 0.3)
+    breaks = mix(at(tear, 0.04), *(at(level * snap(frequency), time) for frequency, time, level in snaps))
     falls = mix(*(at(level * plank(frequency), time) for frequency, time, level in planks))
-    return finish(crush(mix(breaks, falls, 0.3 * rubble(0.8, 16, 0.12, 400.0, 1800.0)), 1.4))
+    return finish(crush(mix(breaks, falls, 0.3 * rubble(0.8, 16, 0.12, 400.0, 1800.0)), 1.2))
 
 
 @recipe
@@ -1402,10 +1406,26 @@ def shell_break():
 
 @recipe
 def armor_break():
-    crack = high(noise(0.04), 800.0) * decay(0.04, 0.01)
-    rubble = crackle(0.7, 45, 180.0, 1500.0, 1.8)
-    boom = crush(thud(90.0, 40.0, 0.4, 0.07), 2.0)
-    return finish(mix(crack, rubble, 0.8 * boom))
+    """Casca de pedra que se parte: a rachadura corre, e os pedaços grandes caem e rolam."""
+
+    def crack(cutoff):
+        return low(high(noise(0.05), 450.0), cutoff) * decay(0.05, 0.009)
+
+    def slab(cutoff, pitch):
+        stone = low(high(noise(0.14), 130.0), cutoff) * decay(0.14, 0.018)
+        return mix(1.8 * stone, 0.7 * weight(pitch, 700.0, 0.14, 0.024), 0.2 * click(0.003, 2000.0))
+
+    falls = (
+        (1300.0, 92.0, 0.1, 0.75),
+        (850.0, 74.0, 0.19, 1.0),
+        (1500.0, 104.0, 0.3, 0.55),
+        (1000.0, 82.0, 0.41, 0.7),
+        (1350.0, 98.0, 0.56, 0.35),
+    )
+    cracks = mix(crack(2800.0), at(0.7 * crack(2200.0), 0.03), at(0.5 * crack(2500.0), 0.07))
+    slabs = mix(*(at(level * slab(cutoff, pitch), time) for cutoff, pitch, time, level in falls))
+    rolling = 0.8 * low(stones(0.9, 26, 380.0, 1700.0, 1.3), 3200.0)
+    return finish(crush(mix(1.2 * cracks, 0.8 * weight(70.0, 600.0, 0.3, 0.05), slabs, rolling), 1.1))
 
 
 @recipe
