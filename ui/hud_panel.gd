@@ -12,6 +12,9 @@ extends Node2D
 const COVERED_ALPHA := 0.3
 ## Quanto a transparência muda a cada vez que o HUD confere.
 const FADE_STEP := 0.14
+## Alto e altura do rebaixo na madeira da barra, a partir do canto do HUD.
+const SLOT_TOP := -2.0
+const SLOT_HEIGHT := 26.0
 
 ## Lugar que a parte cobre na tela, medido pelo desenho dela.
 var area := Rect2()
@@ -45,3 +48,14 @@ func make_way(bodies: Array[Rect2]) -> void:
 func _draw() -> void:
 	if not _shown.is_empty():
 		_paint.callv([self] + _shown)
+
+
+## Rebaixo da barra de left a right, atrás do que a parte mostra. As bordas vão
+## para fora até o par de pixels, que cai na grade da arte.
+func draw_slot(left: float, right: float) -> void:
+	var frame := Frames.box(&"slot")
+	# O pontilhado do fundo se repete, no lugar de esticar.
+	frame.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE
+	var from := floorf(left / 2.0) * 2.0
+	var width := ceilf(right / 2.0) * 2.0 - from
+	draw_style_box(frame, Rect2(from, SLOT_TOP, width, SLOT_HEIGHT))

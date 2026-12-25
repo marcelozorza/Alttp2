@@ -18,18 +18,20 @@ extends Node2D
 ## Fica dentro do Visual do personagem, criado na primeira batida. Como filho,
 ## roda depois do personagem em cada tick e ergue o desenho que ele acabou de
 ## posicionar. O próprio desenho do Giorgino bate as orelhas (sequência flap,
-## no passo de since_flap). Aqui fica o marcador de ritmo: um mostrador acima
-## da cabeça que enche até a janela e acende nela. A sombra que pulsa a cada
-## batida fica num nó irmão, atrás do personagem.
+## no passo de since_flap). Aqui fica o marcador de ritmo: a medalha da coleira,
+## acima da cabeça, que se enche de luz de baixo para cima. Ela brilha enquanto a
+## batida vale, e a luz chega ao alto no tempo exato, o meio da janela, para quem
+## segue a subida dela não bater cedo demais. A sombra que pulsa a cada batida
+## fica num nó irmão, atrás do personagem.
 
-const DOT := preload("res://art/rhythm_dot.res")
+const MEDAL := preload("res://art/flight_medal.res")
 const POOF := preload("res://art/poof.res")
-## Ticks em que o ponto fica vermelho depois de um erro de ritmo, e claro
+## Ticks em que a medalha fica vermelha depois de um erro de ritmo, e clara
 ## depois de uma batida na janela.
 const MISS_TICKS := 24
 const HIT_TICKS := 5
-## Centro do indicador de ritmo, acima da cabeça.
-const DOT_CENTER := Vector2(0.0, -54.0)
+## Centro da medalha, 6 pixels de arte acima da orelha mais alta do voo.
+const MEDAL_CENTER := Vector2(0.0, -86.0 * ArtTexture.PIXEL)
 
 ## Ticks entre uma batida e a seguinte.
 @export_range(10, 120, 1) var beat_ticks := 30
@@ -44,7 +46,7 @@ var player: Player
 var flying := false
 
 var _last_flap_tick := 0
-## Tick do último erro de ritmo, para o ponto vermelho, e se o toque da
+## Tick do último erro de ritmo, para a medalha vermelha, e se o toque da
 ## janela já soou nesta batida.
 var _miss_tick := -1000
 var _cue_played := false
@@ -136,7 +138,7 @@ func _exit_tree() -> void:
 		_pulse.queue_free()
 
 
-## Erro de ritmo, cedo demais ou tarde demais: som de erro, ponto vermelho
+## Erro de ritmo, cedo demais ou tarde demais: som de erro, medalha vermelha
 ## e o voo acaba.
 func _miss() -> void:
 	_miss_tick = Clock.tick
@@ -160,18 +162,20 @@ func _window_end() -> int:
 	return beat_ticks + window_ticks / 2
 
 
-## O mostrador acima da cabeça: enche até o começo da janela, acende dentro
-## dela, pisca depois de uma batida certa e fica vermelho no erro.
+## A medalha acima da cabeça: enche até o começo da janela, brilha dentro dela, pisca
+## depois de uma batida certa e fica vermelha no erro.
 func _draw() -> void:
 	var clip := &"fill"
-	var elapsed := int(beat_progress() * DOT.duration(&"fill"))
+	var elapsed := int(beat_progress() * MEDAL.duration(&"fill"))
 	if not flying:
-		if Clock.tick - _miss_tick >= MISS_TICKS or player.is_dead():
+		elapsed = Clock.tick - _miss_tick
+		if elapsed >= MISS_TICKS or player.is_dead():
 			return
 		clip = &"miss"
 	elif since_flap() < HIT_TICKS:
 		clip = &"flash"
+		elapsed = since_flap()
 	elif in_window():
 		clip = &"ready"
-		elapsed = Clock.tick
-	DOT.draw(self, DOT.frame(clip, elapsed), DOT_CENTER)
+		elapsed = (since_flap() - _window_start()) * MEDAL.duration(&"ready") / (window_ticks + 1)
+	MEDAL.draw(self, MEDAL.frame(clip, elapsed), MEDAL_CENTER)
