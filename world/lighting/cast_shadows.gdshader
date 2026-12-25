@@ -15,7 +15,7 @@ render_mode blend_mul;
 // O que sobra da cor do chão na sombra mais forte. Puxa para o roxo, como a parte
 // escura das rampas da paleta, e, na neve, para o azul.
 const vec3 SHADE = vec3(0.42, 0.36, 0.50);
-const vec3 SNOW_SHADE = vec3(0.50, 0.66, 0.86);
+const vec3 SNOW_SHADE = vec3(0.49, 0.63, 0.80);
 // A distância em que a sombra tem a altura do corpo, e o menor e o maior comprimento
 // dela, em alturas.
 const float EVEN = 80.0;

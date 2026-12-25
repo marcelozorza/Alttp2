@@ -38,10 +38,13 @@ const BULK := 60.0
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
-## O tema em que a sombra das luzes cai na neve, e é azul.
+## O tema em que a sombra cai na neve, e é azul.
 const SNOW := "ice"
 ## As casas que o sol cruza antes de chegar a uma.
 const SUNWARD: Array[Vector2i] = [Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]
+
+## As sombras da cena em curso, ou null nas telas sem elas.
+static var current: CastShadows
 
 var _look := ShaderMaterial.new()
 var _near: Array[Footing] = []
@@ -82,11 +85,25 @@ class Walls:
 			draw_rect(ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE)), Color.WHITE)
 
 
+## Verdadeiro se o ponto at de canvas cai na neve. canvas pode ser de uma tela por cima do
+## mundo, como o Giorgino que festeja no fim do capítulo.
+static func is_on_snow(canvas: CanvasItem, at: Vector2) -> bool:
+	if not current or not current._ground:
+		return false
+	var seen := canvas.get_global_transform_with_canvas() * at
+	var place := current.get_canvas_transform().affine_inverse() * seen
+	return current._read(ChapterMap.cell_of(place)).b > 0.5
+
+
 func _init() -> void:
 	_look.shader = LOOK
 	_tell(&"sunless", Lighting.SUNLESS)
 	material = _look
 	process_physics_priority = Stage.AFTER_CAMERA + 1
+
+
+func _enter_tree() -> void:
+	current = self
 
 
 ## Diz ao shader onde a sombra cai: em cada casa, a altura do chão, quanto dela
@@ -110,18 +127,20 @@ func on_floor(view: MapView) -> void:
 	view.sealed.connect(_on_wall_sealed.bind(view))
 
 
-## A altura de cada casa de um lugar, quanto da sombra aparece nela e se ela é de neve.
+## A altura de cada casa de um lugar, quanto da sombra aparece nela e se a sala é de neve.
 func _measure(place: Rect2i, view: MapView) -> void:
 	var map := view.map
 	for decor: RoomDecor in view.decors:
 		var force := 1.0 - decor.look.shine * GLARE
 		var snow := float(decor.look.name == SNOW)
 		for cell: Vector2i in ChapterMap.cells_in(place.intersection(decor.area)):
+			var here := Color(0.0, 0.0, snow)
 			if view.is_wall(cell):
-				_ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
+				here.r = WALL
 			elif map.is_firm(cell):
-				var shown := 1.0 if decor.ground.has_rug(cell) else force
-				_ground.set_pixelv(cell, Color(_level_of(map, cell), shown, snow))
+				here.r = _level_of(map, cell)
+				here.g = 1.0 if decor.ground.has_rug(cell) else force
+			_ground.set_pixelv(cell, here)
 
 
 static func _level_of(map: ChapterMap, cell: Vector2i) -> float:
@@ -140,6 +159,8 @@ func on_land(shade: Texture2D, land: Rect2) -> void:
 
 
 func _exit_tree() -> void:
+	if current == self:
+		current = null
 	Lighting.BODY.set_shader_parameter(&"count", 0)
 	Lighting.BODY.set_shader_parameter(&"sun", Vector2.ZERO)
 
@@ -190,13 +211,14 @@ func _is_shaded(view: MapView, cell: Vector2i) -> bool:
 		func(side: Vector2i) -> bool:
 			var next := cell + side
 			var stands := view.map.block_at(next) in ChapterMap.BREAKABLE
-			return stands or _height(next) > here
+			return stands or _read(next).r > here
 	)
 
 
-func _height(cell: Vector2i) -> float:
+## O que o mapa diz de uma casa. Fora dele, nada.
+func _read(cell: Vector2i) -> Color:
 	var inside := Rect2i(Vector2i.ZERO, _ground.get_size()).has_point(cell)
-	return _ground.get_pixelv(cell).r if inside else 0.0
+	return _ground.get_pixelv(cell) if inside else Color.BLACK
 
 
 ## O shader leva o desenho para fora do lugar dele, e o motor esconderia o que, sem

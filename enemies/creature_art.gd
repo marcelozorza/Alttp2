@@ -209,7 +209,7 @@ func _draw() -> void:
 
 
 func draw_shadow(canvas: CanvasItem) -> void:
-	canvas.draw_texture_rect(GroundShadow.TEXTURE, _shadow, false)
+	GroundShadow.lay(canvas, _shadow)
 
 
 func _draw_top() -> void:

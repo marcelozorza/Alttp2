@@ -4,6 +4,8 @@ class_name GroundShadow
 ## que altura está.
 
 const TEXTURE := preload("res://art/ground_shadow.res")
+## A mesma na neve, azul como as outras sombras dela.
+const SNOWY := preload("res://art/ground_shadow_snow.res")
 ## Altura da oval em relação à largura.
 const FLATNESS := 0.38
 ## Altura máxima da oval presa pelo meio. Sem o teto, a sombra de algo largo e
@@ -18,7 +20,13 @@ const PAST_SHARE := 0.1
 ## Desenha a sombra centrada em center, para um desenho com art_width pixels
 ## de largura. Só pode ser chamado dentro do _draw de canvas.
 static func draw(canvas: CanvasItem, center: Vector2, art_width: float) -> void:
-	canvas.draw_texture_rect(TEXTURE, around(center, art_width), false)
+	lay(canvas, around(center, art_width))
+
+
+## O mesmo, com o lugar da sombra já medido.
+static func lay(canvas: CanvasItem, place: Rect2) -> void:
+	var on_snow := CastShadows.is_on_snow(canvas, place.get_center())
+	canvas.draw_texture_rect(SNOWY if on_snow else TEXTURE, place, false)
 
 
 ## Lugar da sombra centrada em center.

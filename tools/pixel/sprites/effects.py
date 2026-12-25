@@ -649,5 +649,7 @@ def items():
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
         Sheet("sweat", (48, 24), loose=True).run("drip", _sweat, 6, 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
+        # Na neve, a tinta escura virava um cinza sujo ao lado das outras sombras, que são azuis.
+        Still("ground_shadow_snow", lambda: fx.soft_shadow(60, 24, (62, 118, 182), palette.RAMPS["ice_floor"][1])),
         _paw_print(),
     ]
