@@ -491,9 +491,11 @@ MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
-# Para onde sai o rabo. De frente ele fica mais de lado, senão o corpo o esconde.
-TAIL_WAY = {"down": np.array([0.93, 0.0, -0.37]), "side": np.array([0.55, 0.0, -0.83]), "up": np.array([0.55, 0.0, -0.83])}
-
+# De costas e de perfil o rabo sai para trás e fecha um caracol. De frente o corpo o esconderia,
+# e o caracol ao lado do braço parecia a asa de uma xícara: ele sobe de lado e a ponta vira para
+# fora. São os pontos dele, para o lado e para cima.
+TAIL_BEHIND = np.array([0.55, 0.0, -0.83])
+TAIL_BESIDE = ((8.0, 1.0), (14.0, 3.0), (18.0, 7.0), (19.2, 12.0), (19.6, 16.6), (21.4, 20.2), (24.8, 21.2), (27.4, 18.8), (26.8, 15.6), (24.2, 15.4))
 
 FLESH = Material("bone", shift=0.26, contrast=0.6)
 HOLLOW = Material("bone", shift=0.02, contrast=0.6)
@@ -565,13 +567,13 @@ def monkey(clip, t, view, lifted=None):
         # O pescoço só aparece quando o corpo se estica entre duas poses.
         m.limb((0, 9.0, 0), (0, 19.0, 0.6), 5.4, 5.8, MONKEY)
         m.ball((0, 4.4 + breath * 0.3, 3.6 + breath * 0.4), (5.8 + breath * 0.3, 6.6 + breath * 0.3, 4.2), MONKEY_SKIN)
-        # O rabo sai para trás e enrola de lado, à vista de frente e de perfil.
+        # O rabo balança mais quanto mais perto da ponta.
         points, radii = [(0, 0, -5.6)], [2.1]
-        for i in range(11):
-            a = -1.1 + i * (0.60 + later * 0.03) + later * 0.18
-            r = 7.4 - i * 0.46
-            points.append(tuple(TAIL_WAY[view] * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0])))
-            radii.append(2.1 - i * 0.05)
+        for i, (aside, high) in enumerate(TAIL_BESIDE):
+            a, r = -1.1 + i * (0.66 + later * 0.03) + later * 0.18, 7.4 - i * 0.5
+            behind = tuple(TAIL_BEHIND * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0]))
+            points.append((aside + later * i * 0.14, high - abs(later) * i * 0.05, -4.0) if view == "down" else behind)
+            radii.append(2.1 - i * 0.06)
         _tube(m, points, radii, MONKEY, 1.0)
         ends = []
         for hand, side in ((left, -1), (right, 1)):

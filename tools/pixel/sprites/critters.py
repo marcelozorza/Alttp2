@@ -35,7 +35,7 @@ EXITS = {
 
 def _brewing(share):
     """A gosma brota já no alto, entre as garras do lobo."""
-    return {"brew": float(np.interp(share, (0.4, 0.92, 1.06), (0.0, 0.34, 0.66)))}
+    return {"brew": float(np.interp(share, (0.4, 0.92, 1.06), (0.0, 0.5, 0.78)))}
 
 
 def _lifting(share):

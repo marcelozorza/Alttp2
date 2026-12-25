@@ -135,10 +135,10 @@ def _arm(m, side, goal, way):
 
 
 def _goo(m, at, size, t):
-    """A gosma entre as garras, mole: os calombos rodam nela, ela achata e estica, e um fio
-    escorre pela garra e pinga. size é quanto dela já brotou, até 1. As peças ficam soltas no
-    tronco, sem transformação própria: a mais, ela trocaria de lugar com a da cabeça nas
-    passagens (tween.py)."""
+    """A gosma entre as garras, mole: os calombos rodam nela, ela achata e estica, e dois
+    pingos se formam embaixo, um de cada vez. size é quanto dela já brotou, até 1. As peças
+    ficam soltas no tronco, sem transformação própria: a mais, ela trocaria de lugar com a da
+    cabeça nas passagens (tween.py)."""
     turn = t * TAU
     wide = 1 + 0.09 * math.sin(turn)
 
@@ -149,9 +149,9 @@ def _goo(m, at, size, t):
     for share, r in ((0.0, 8.6), (0.38, 6.8), (0.70, 7.8)):
         a = turn + share * TAU
         m.ball(spot(math.cos(a) * 6.4, math.sin(a) * 5.4, 2.4 * math.sin(a + 1.0)), size * r, GOO, blend=2.0)
-    run = 1.0 + 7.0 * t
-    m.limb(spot(-10.0, -4.0, 6.0), spot(-15.6, -7.0 - run, 9.8), size * 3.0, size * 1.4, GOO, blend=2)
-    m.ball(spot(-15.6, -7.6 - run, 9.8), size * 2.6, GOO, blend=1)
+    for x, y, run in ((-7.4, -4.6, 4.0 + 5.0 * t), (6.0, -7.0, 0.6 + 2.0 * ((t + 0.5) % 1.0))):
+        m.limb(spot(x, y, 7.0), spot(x, y - run, 8.0), size * 2.4, size * 1.3, GOO, blend=2.5)
+        m.ball(spot(x, y - run - 0.6, 8.0), size * 1.9, GOO, blend=1)
 
 
 def wolf(clip, t, view, brew=1.0):
