@@ -223,6 +223,10 @@ func build() -> void:
 	_painter = RoomPainter.new(map, _shape)
 	for room: Rect2i in rooms.all_of(map):
 		_build_room(room, theme_at(room))
+	var floors: Array[RoomFloor] = []
+	floors.assign(decors.map(func(decor: RoomDecor) -> RoomFloor: return decor.ground))
+	for one: RoomFloor in floors:
+		one.tuck_in(floors)
 
 
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela

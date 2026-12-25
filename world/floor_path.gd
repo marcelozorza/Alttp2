@@ -35,6 +35,8 @@ const STRAY := 6
 const OPENING := 2
 ## O piso da escadaria, que só se sobe de frente.
 const STAIRS := 9
+## Até quantas casas da ponta de um caminho fica o portão que a recolhe.
+const NEAR_GATE := 3
 ## Os sentidos de um vértice na ponta de uma reta, na ordem de Way, e no meio dela.
 const PLAIN_ARMS: Array[int] = [1, 2, 4, 8, 5, 10]
 
@@ -124,6 +126,44 @@ func link(places: Array[Rect2]) -> void:
 			_seek_door(first)
 		left = rest
 	_write_down()
+
+
+## Recolhe a ponta solta que acaba no vão de um portão trancado, atrás dele ou logo depois:
+## aberto, ele mostraria a passadeira cortada ali. A que segue por um caminho de outra sala, dos
+## de others, fica. O pedaço curto que sobra, solto dos dois lados, sai inteiro.
+func draw_in(others: Array[FloorPath]) -> void:
+	for vertex: Vector2i in links.keys():
+		if not _is_loose(vertex, others):
+			continue
+		var way := PLAIN_ARMS.find(links[vertex])
+		var line := _straight_from(vertex, way)
+		var extra := 0
+		for i: int in mini(NEAR_GATE, line.size() - 1):
+			var cell := _beside(line[i], way)[0]
+			var is_behind := way == Way.UP and _map.is_locked(cell + Vector2i.DOWN)
+			if is_behind or _map.is_locked(cell):
+				extra = i + 1
+		if extra > 0 and line.size() - extra <= RUN * 2 and _is_loose(line[-1], others):
+			extra = line.size() - 1
+		for i: int in extra:
+			links[line[i]] ^= 1 << way
+			links[line[i + 1]] ^= 1 << (way ^ 2)
+	_mark_cells()
+
+
+## Verdadeiro na ponta de um caminho que não chega a uma peça do centro nem segue por outro.
+func _is_loose(vertex: Vector2i, others: Array[FloorPath]) -> bool:
+	var is_end := PLAIN_ARMS.find(links.get(vertex, 0)) in range(WAYS.size())
+	var goes_on := func(other: FloorPath) -> bool: return other != self and other.links.has(vertex)
+	return is_end and not docks.has(vertex) and not others.any(goes_on)
+
+
+## Os vértices que seguem em linha reta de uma ponta, com ela.
+func _straight_from(vertex: Vector2i, way: int) -> Array[Vector2i]:
+	var line: Array[Vector2i] = [vertex]
+	while links[line[-1]] >> way & 1:
+		line.append(line[-1] + WAYS[way])
+	return line
 
 
 # --- O chão ---------------------------------------------------------------
@@ -388,7 +428,7 @@ func _leave_broken(from: Vector3i) -> void:
 
 
 ## Tira da rede o que passa pela escadaria, em que o caminho não aparece, e o resto de uma casa
-## só que fica entre ela e uma passagem. Marca as casas do que sobra.
+## só que fica entre ela e uma passagem.
 func _write_down() -> void:
 	for vertex: Vector2i in links:
 		for way: int in WAYS.size():
@@ -401,6 +441,12 @@ func _write_down() -> void:
 		if links[vertex + WAYS[way]] == 1 << (way ^ 2):
 			links[vertex + WAYS[way]] = 0
 			links[vertex] = 0
+	_mark_cells()
+
+
+## Tira os vértices que ficaram sem caminho e marca as casas dos outros.
+func _mark_cells() -> void:
+	cells.clear()
 	for vertex: Vector2i in links.keys():
 		if links[vertex] == 0:
 			links.erase(vertex)
