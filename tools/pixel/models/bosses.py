@@ -47,6 +47,10 @@ FACE = fur("tan", -0.06, 0.05)
 HAT = fur("wood", -0.02, 0.05)
 
 
+# Onde as mãos batem na pancada, no chão da frente dele.
+PALMS = np.array([22.27, 36.46, 54.39])
+
+
 def _blaze(m, at, size, t, seed=1.0):
     """A chama das tochas e do anel de fogo dele, com a largura e a altura de size."""
     m.air(at, partial(fx.flame, seed=seed, sparks=1), size, t)
@@ -59,6 +63,8 @@ def scarecrow(clip, t, lit=True):
     wave = math.sin(turn)
     m = figure(1.08)
     lean, roll, hop, head_roll, slump, sink, fire = 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 1.0
+    # Na pancada: quanto o corpo amassa, no choque e no rebote, e quanto voa o que é solto.
+    press, dig, hang = 0.0, 0.0, 0.0
     left, right = (-36.0, 50.0, 10.0), (36.0, 50.0, 10.0)
     if clip == "walk":
         hop, roll = abs(wave) * 5.0, wave * 7.0
@@ -67,7 +73,14 @@ def scarecrow(clip, t, lit=True):
         left, right, lean = (-31.0, 150.0 + wave * 2, 2.0), (31.0, 150.0 + wave * 2, 2.0), -8.0
         head_roll = 0.0
     elif clip == "slam":
-        left, right, lean, slump = (-24.0, 46.0, 42.0), (24.0, 46.0, 42.0), 26.0, 4.0
+        # Palha e pano: no choque o corpo escorrega pelo poste, a cabeça bate no peito e o
+        # chapéu afunda até os olhos. No rebote a cabeça volta, o chapéu pula, e os trapos,
+        # a palha dos punhos e as chamas sobem. As mãos ficam onde bateram.
+        press, hang = squash(t), flap(t)
+        dig = max(0.0, press)
+        lean, slump, head_roll = 26.0 + press * 4.0, 4.0 + press * 6.0, 5.0 - hang * 13.0
+        left, right = (inside(PALMS * (side, 1.0, 1.0), (0, 0, 0), (lean, 0, 0)) for side in (-1, 1))
+        fire = np.array([1.0 + dig * 0.25 - hang * 0.10, 1.0 - dig * 0.35 + hang * 0.45])
     elif clip == "charge_windup":
         left, right, lean = (-44.0, 104.0 + wave * 2, -16.0), (44.0, 104.0 + wave * 2, -16.0), -16.0
     elif clip == "charge":
@@ -94,14 +107,14 @@ def scarecrow(clip, t, lit=True):
         # Barra do casaco em tiras rasgadas, com palha entre elas.
         for i in range(11):
             a = i / 11 * TAU + 0.2
-            low = 38.0 + (i % 3) * 4.5
-            m.limb((math.sin(a) * 11.0, 60.0, math.cos(a) * 9.0), (math.sin(a) * 19.0, low, math.cos(a) * 15.0), 5.4, 1.4, CLOTH if i % 2 else CLOTH_DARK, blend=1)
+            low, wide = 38.0 + (i % 3) * 4.5 + hang * (12.0 + (i % 2) * 5.0), 1.0 + hang * 0.45 + dig * 0.18
+            m.limb((math.sin(a) * 11.0, 60.0 - dig * 3.0, math.cos(a) * 9.0), (math.sin(a) * 19.0 * wide, low, math.cos(a) * 15.0 * wide), 5.4, 1.4, CLOTH if i % 2 else CLOTH_DARK, blend=1)
             b = a + 0.28
-            m.limb((math.sin(b) * 9.0, 56.0, math.cos(b) * 7.0), (math.sin(b) * 17.0, 37.0 - (i % 2) * 5.0, math.cos(b) * 13.0), 2.6, 0.6, STRAW)
-        m.ball((0, 66.0, 0), (13.6, 9.0, 10.6), CLOTH, blend=2)
-        m.ball((0, 88.0 - slump, 0), (18.4, 19.0, 12.4), CLOTH, blend=6)
-        m.ring((0, 69.0, 0), 12.6, 2.4, BURLAP)
-        m.limb((3.0, 68.0, 13.4), (5.0, 58.0, 14.0), 1.6, 1.0, BURLAP)
+            m.limb((math.sin(b) * 9.0, 56.0 - dig * 3.0, math.cos(b) * 7.0), (math.sin(b) * 17.0 * wide, 37.0 - (i % 2) * 5.0 + hang * 13.0, math.cos(b) * 13.0 * wide), 2.6, 0.6, STRAW)
+        m.ball((0, 66.0 - dig * 4.0, 0), (13.6 + dig * 1.6, 9.0, 10.6 + dig * 1.6), CLOTH, blend=2)
+        m.ball((0, 88.0 - slump, 0), (18.4 + press * 3.0, 19.0 - press * 3.4, 12.4 + press * 2.4), CLOTH, blend=6)
+        m.ring((0, 69.0 - dig * 4.0, 0), 12.6 + dig * 1.6, 2.4, BURLAP)
+        m.limb((3.0, 68.0 - dig * 4.0, 13.4), (5.0 + hang * 4.0, 58.0 - dig * 3.0 + hang * 7.0, 14.0 + hang * 5.0), 1.6, 1.0, BURLAP)
         for hand, side in ((left, -1), (right, 1)):
             shoulder = np.array([side * 16.0, 99.0 - slump, 0])
             elbow, end = joint(shoulder, hand, 26.0, 25.0, (side * 1.0, -0.2, -0.6))
@@ -117,36 +130,40 @@ def scarecrow(clip, t, lit=True):
             for i in range(9):
                 a = i / 9 * TAU
                 out = across * math.sin(a) + front * math.cos(a)
-                m.limb(end + out * 4.0, end + away * (6.0 + (i % 2) * 4.0) + out * (13.0 - (i % 3) * 2.4), 2.3, 0.5, STRAW)
+                m.limb(end + out * 4.0, end + away * (6.0 + (i % 2) * 4.0 - hang * 11.0) + out * (13.0 - (i % 3) * 2.4 + dig * 3.0), 2.3, 0.5, STRAW)
             palm = end + away * 9.0
             m.ball(palm, (6.4, 6.4, 5.6), BURLAP)
             for k in (-1.5, -0.5, 0.5, 1.5):
-                m.limb(palm + across * k * 3.0, palm + away * (15.0 - abs(k)) + across * k * 4.6, 2.5, 1.0, BURLAP, blend=1)
+                m.limb(palm + across * k * 3.0, palm + away * (15.0 - abs(k)) + across * k * (4.6 + dig * 2.4), 2.5, 1.0, BURLAP, blend=1)
             if lit:
                 _blaze(m, end + across * side * -3.0 + away * 5.0 + np.array([0, 0, 8.0]), np.array([15.0, 25.0]) * fire, t, 2.0 + side)
         # Gola de estopa em bicos.
         for i in range(12):
             a = i / 12 * TAU
-            m.limb((0, 107.0 - slump, 0), (math.sin(a) * 16.0, 97.0 - slump - (i % 2) * 5.0, 1.0 + math.cos(a) * 13.0), 6.0, 1.2, BURLAP, blend=1)
-        with m.push((0, 114.0 - slump, 3.0), (-lean * 0.7 + slump, 0, head_roll)):
+            m.limb((0, 107.0 - slump, 0), (math.sin(a) * (16.0 + hang * 3.0), 97.0 - slump - (i % 2) * 5.0 + hang * 9.0, 1.0 + math.cos(a) * (13.0 + hang * 3.0)), 6.0, 1.2, BURLAP, blend=1)
+        with m.push((0, 114.0 - slump - press * 4.0, 3.0 + dig * 4.0), (-lean * 0.7 + slump + press * 7.0 - hang * 6.0, 0, head_roll)):
             m.ball((0, 0, 0), (11.4, 12.4, 11.0), FACE)
             m.limb((0, -4.0, 2.0), (0, -9.0, 4.0), 8.6, 5.4, FACE, blend=2)
             # Cabelo de palha, dos lados e atrás, por baixo da aba.
             for i in range(11):
                 a = math.radians(70 + i * 22)
                 x, z = math.sin(a), math.cos(a)
-                m.limb((x * 9.0, 6.0, z * 9.0), (x * (15.0 + (i % 2) * 3.0), -7.0 - (i % 3) * 3.0, z * 15.0), 2.8, 0.6, STRAW)
-            with m.push((0, 10.0, -3.2), (-21, 0, 0)):
+                m.limb((x * 9.0, 6.0, z * 9.0), (x * (15.0 + (i % 2) * 3.0 + hang * 4.0), -7.0 - (i % 3) * 3.0 + hang * 9.0, z * (15.0 + hang * 4.0)), 2.8, 0.6, STRAW)
+            with m.push((0, 10.0 - dig * 4.6 + hang * 10.0, -3.2 + dig * 2.0), (-21 + dig * 6.0 - hang * 6.0, 0, hang * 7.0)):
                 m.cylinder((0, 0, 0), 25.0, 1.6, HAT, rot=(0, 0, 4), round=1.3)
                 m.cylinder((0, 6.0, 0), 13.6, 6.4, HAT, top=11.0, round=1.0)
                 m.ring((0, 3.0, 0), 13.0, 2.6, RED)
                 m.limb((0, 12.0, 0), (-3.0, 24.0, -1.0), 10.6, 6.0, HAT, blend=3)
                 m.limb((-3.0, 24.0, -1.0), (-13.0, 31.0, -2.0), 6.0, 1.8, HAT, blend=2)
                 if lit:
+                    # O pulo do chapéu já leva a chama para o alto, e ela estica menos que a
+                    # das mãos, para o quadro não crescer.
+                    fire = fire * np.array([1.0, 1.0 - hang * 0.17])
                     _blaze(m, (-3.0, 17.0, 9.0), np.array([15.0, 25.0]) * fire, t + 0.4, 4.0)
                     _blaze(m, (5.0, 14.0, 10.0), np.array([22.0, 38.0]) * fire, t)
                 else:
-                    m.air((-13.0, 31.0, -2.0), fx.wisp, (22.0, 38.0), t)
+                    # O chapéu pula para dentro da fumaça, que fica onde estava.
+                    m.air((-13.0, 31.0, -2.0), fx.wisp, (22.0, 38.0 - hang * 12.0), t)
             glow = {"y": "#ffcf52", "w": "#fff5b4", "k": INK} if lit else {"y": "#d43d40", "w": "#f27057", "k": INK}
             if clip == "rest":
                 glow = dict.fromkeys("ywk", INK)
