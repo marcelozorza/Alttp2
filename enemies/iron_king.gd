@@ -178,6 +178,11 @@ func _regrow_sound() -> StringName:
 	return &"armor_forge"
 
 
+## O martelo é de ferro, com ou sem a armadura.
+func _slam_sound() -> StringName:
+	return &"slam_iron"
+
+
 ## As placas voltam uma a uma e travam logo, porque ele também se refaz de repente.
 func _regrow_lead() -> float:
 	return FORGE_TIME

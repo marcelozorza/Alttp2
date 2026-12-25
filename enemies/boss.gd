@@ -208,6 +208,11 @@ func _regrow_lead() -> float:
 	return REGROW_WARNING_TIME
 
 
+## O som da pancada, da matéria que bate no chão. O guardião só tem gelo nas pinças com a casca.
+func _slam_sound() -> StringName:
+	return &"slam_ice" if _shell and not stone_shell else &"boss_slam"
+
+
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
 func _take_damage(amount: int, kind: Hit.Kind) -> void:
 	if not _lose_health(amount, kind):
@@ -336,7 +341,7 @@ func _charge_reaches() -> bool:
 
 ## Pancada no chão: a onda nasce nos pés do chefe e corre pela sala.
 func _slam() -> void:
-	Sfx.play(&"boss_slam", self)
+	Sfx.play(_slam_sound(), self)
 	var wave := Shockwave.new()
 	if fills_arena and arena.has_area():
 		wave.max_radius = _farthest_corner()

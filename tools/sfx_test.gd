@@ -34,6 +34,15 @@ const GARGOYLE := 6
 const MOLE := 7
 const KING := 8
 const OTHER_LAIRS: Array[int] = [1, 2]
+## O som da pancada de cada chefe que solta a onda.
+const SLAMS := {
+	"boss": &"slam_ice",
+	"elder_guardian": &"slam_ice",
+	"sentinel": &"boss_slam",
+	"colossus": &"boss_slam",
+	"scarecrow": &"slam_wood",
+	"iron_king": &"slam_iron",
+}
 ## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
 const FIRST_WARNING := 240
 
@@ -379,6 +388,9 @@ func _check_enemies() -> void:
 			var boss := actor as Boss
 			_claim(owners, boss.wake_sound, boss.core_sheet)
 			_claim(owners, boss.warning_sound, boss.core_sheet)
+			var slam: StringName = SLAMS.get(file.get_basename(), &"")
+			if slam:
+				_expect("%s bate com %s" % [boss.name, slam], boss.call("_slam_sound") == slam)
 		elif actor is Enemy and not (actor as Enemy).contact_damage:
 			await _expect_voice(actor as Enemy, owners)
 		actor.free()
@@ -463,10 +475,22 @@ func _check_guard_dog() -> void:
 	await _expect_heard("e parado", [], [&"boss_charge"])
 
 
-## A casca de gelo parte e volta como gelo.
+## A casca de gelo parte e volta como gelo, e só com ela a pancada das pinças tem gelo.
 func _check_guardian() -> void:
 	var boss := await _open_lair(ChapterData.TUTORIAL)
 	await _check_shell("casca de gelo", boss, Hit.Kind.FIRE, &"shell_break", &"shell_regrow")
+	await _expect_slam(boss, "com a casca", [&"slam_ice", &"wave_roll"], [&"boss_slam"])
+	boss.take_hit(1, Vector2.DOWN, Hit.Kind.FIRE)
+	await _expect_slam(boss, "e sem ela", [&"boss_slam", &"wave_roll"], [&"slam_ice"])
+
+
+func _expect_slam(
+	boss: Boss, what: String, expected: Array[StringName], silent: Array[StringName]
+) -> void:
+	_listen()
+	boss.call("_slam")
+	await _frames(1)
+	await _expect_heard("pancada %s" % what, expected, silent)
 
 
 ## A de pedra, como pedra, e a pancada solta a onda que corre a sala.

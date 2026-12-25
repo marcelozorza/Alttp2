@@ -162,6 +162,9 @@ const SOUNDS := {
 	&"king_warn": [-2.2, 0.03],
 	# Chefes
 	&"boss_slam": [-2.7, 0.03],
+	&"slam_ice": [-0.6, 0.03],
+	&"slam_wood": [-0.7, 0.03],
+	&"slam_iron": [-2.5, 0.03],
 	&"wave_roll": [-7.0, 0.03],
 	&"boss_charge": [-6.0, 0.05],
 	&"boss_hit": [-7.5, 0.12],

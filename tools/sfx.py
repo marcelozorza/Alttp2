@@ -1696,6 +1696,13 @@ def coconut_crack():
 # Chefes -------------------------------------------------------------------------
 
 
+def ice_lump(pitch, level):
+    """Pedaço de gelo grosso que cai no chão."""
+    ice = 1.3 * low(high(noise(0.1), 250.0), 2600.0) * decay(0.1, 0.014)
+    ring = 0.45 * struck((pitch, 1.63 * pitch, 2.41 * pitch), 0.09, 0.012, 0.6, 0.4)
+    return level * mix(ice, ring, 0.5 * weight(120.0, 900.0, 0.1, 0.018))
+
+
 def ice_split(level):
     """Gelo grosso que racha, com o peso do bicho embaixo dele."""
     crack = 1.4 * high(noise(0.05), 600.0) * decay(0.05, 0.009)
@@ -1973,13 +1980,56 @@ def king_warn():
     return finish(mix(armor, at(helmet, 0.2)))
 
 
+def slam_body(snap):
+    """O peso da pancada de todo chefe. É o mesmo em todos, para o ouvido saber que vem onda. O
+    que muda de um para o outro é a matéria que bate."""
+    boom = crush(thud(62.0, 28.0, 0.9, 0.16), 3.0)
+    hit = crush(mix(1.3 * weight(58.0, 800.0, 0.5, 0.075), burst(0.07, snap, 0.012)), 1.9)
+    return mix(0.6 * boom, 0.8 * hit)
+
+
 @recipe
 def boss_slam():
-    """Pancada do chefe no chão: o peso, a pedra que cede e os pedaços que caem."""
-    boom = crush(thud(62.0, 28.0, 0.9, 0.16), 3.0)
-    hit = crush(mix(1.3 * weight(58.0, 800.0, 0.5, 0.075), burst(0.07, 2600.0, 0.012)), 1.9)
+    """Pancada do chefe na pedra: a laje que cede e os pedaços que caem."""
+    body = slam_body(2600.0)
     pieces = 0.8 * stones(0.55, 12, 260.0, 1400.0, 1.4)
-    return finish(mix(0.6 * boom, 0.8 * hit, at(pieces, 0.06), 0.3 * rubble(0.7, 20, 0.14)))
+    return finish(mix(body, at(pieces, 0.06), 0.3 * rubble(0.7, 20, 0.14)))
+
+
+@recipe
+def slam_ice():
+    """Pancada das duas pinças de gelo: elas racham quase juntas, e as lascas saltam."""
+    claws = 0.65 * mix(ice_split(1.0), at(ice_split(0.7), 0.03))
+    falls = ((1250.0, 0.6, 0.13), (980.0, 0.7, 0.21), (1430.0, 0.4, 0.3), (1600.0, 0.25, 0.41))
+    lumps = mix(*(at(ice_lump(pitch, level), when) for pitch, level, when in falls))
+    chips = 0.6 * grains(0.55, 26, lambda: flake(1500.0, 4400.0), 1.6)
+    return finish(crush(mix(slam_body(2800.0), claws, lumps, at(chips, 0.03)), 0.4))
+
+
+@recipe
+def slam_wood():
+    """Pancada do espantalho no assoalho: uma tábua racha, o oco embaixo dela responde, as
+    vizinhas pulam e a palha se espalha."""
+    hollow = 0.45 * struck([88.0, 143.0, 201.0, 268.0, 352.0], 0.6, 0.085, 0.7, 0.35)
+    floor = mix(0.6 * wood(92.0, 0.45, 0.07), split(150.0, 0.75))
+    jumps = ((174.0, 0.1, 0.55), (139.0, 0.17, 0.45), (208.0, 0.24, 0.3), (156.0, 0.32, 0.2))
+    boards = mix(
+        *(
+            at(level * mix(wood(pitch, 0.12, 0.018), 0.4 * weight(110.0, 900.0, 0.08, 0.012)), when)
+            for pitch, when, level in jumps
+        )
+    )
+    dry = 0.3 * straw(0.5, 60, 1.6)
+    return finish(crush(mix(0.75 * slam_body(2400.0), hollow, floor, boards, at(dry, 0.03)), 0.4))
+
+
+@recipe
+def slam_iron():
+    """Pancada do martelo do Rei: a cabeça maciça canta como bigorna, e a laje racha embaixo."""
+    head = 0.32 * struck([311.0, 853.0, 1290.0, 1934.0, 2870.0], 1.0, 0.16, 0.3, 0.3)
+    strike = 0.8 * band(noise(0.03), 2600.0, 0.6) * decay(0.03, 0.005)
+    pieces = 0.6 * stones(0.5, 10, 260.0, 1400.0, 1.4)
+    return finish(mix(slam_body(2600.0), head, strike, at(pieces, 0.07)))
 
 
 @recipe
@@ -2028,11 +2078,6 @@ def shell_break():
     def crack(cutoff):
         return low(high(noise(0.05), 700.0), cutoff) * decay(0.05, 0.008)
 
-    def lump(pitch, level):
-        ice = 1.3 * low(high(noise(0.1), 250.0), 2600.0) * decay(0.1, 0.014)
-        ring = 0.45 * struck((pitch, 1.63 * pitch, 2.41 * pitch), 0.09, 0.012, 0.6, 0.4)
-        return level * mix(ice, ring, 0.5 * weight(120.0, 900.0, 0.1, 0.018))
-
     falls = (
         (1250.0, 0.9, 0.07),
         (980.0, 1.0, 0.15),
@@ -2041,7 +2086,7 @@ def shell_break():
         (1600.0, 0.35, 0.42),
     )
     cracks = mix(crack(5200.0), at(0.8 * crack(4200.0), 0.024), at(0.6 * crack(4800.0), 0.06))
-    lumps = mix(*(at(lump(pitch, level), when) for pitch, level, when in falls))
+    lumps = mix(*(at(ice_lump(pitch, level), when) for pitch, level, when in falls))
     chips = 0.9 * grains(0.6, 26, lambda: flake(1500.0, 4600.0), 1.7)
     tinks = ((2650.0, 0.16, 0.1), (3480.0, 0.13, 0.19), (3010.0, 0.1, 0.34))
     rings = mix(*(at(level * ping(pitch, 0.1, 0.014), when) for pitch, level, when in tinks))

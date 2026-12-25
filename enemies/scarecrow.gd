@@ -135,6 +135,11 @@ func _relight() -> void:
 	Sfx.play(&"ring_relight", self)
 
 
+## Os braços são de pau, e o chão do moinho, de tábua.
+func _slam_sound() -> StringName:
+	return &"slam_wood"
+
+
 ## Quanto mais ferido, mais palha solta: cada ciclo pede um sopro mais longo.
 func _feed_ring() -> void:
 	var cycles := (max_health - health) / cycle_damage
