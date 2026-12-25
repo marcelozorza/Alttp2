@@ -126,6 +126,8 @@ var on_ice := false
 ## voo enquanto o ritmo dura, a guia retrátil enquanto puxa. O buraco só
 ## derruba quem não está flutuando (is_floating).
 var floating_sources := 0
+## Verdadeiro com o céu aberto embaixo dele, onde não há sombra (GroundShadow).
+var over_sky := false
 var state := State.WALK
 
 var _state_tick := 0
@@ -189,6 +191,7 @@ func _physics_process(delta: float) -> void:
 	move_with_impacts()
 	leap.fall(delta)
 	art.refresh()
+	_look_down()
 
 
 ## Diz se o personagem tem a ferramenta. Recebe um Item.Id.
@@ -496,7 +499,22 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Sombra no chão, sob os pés. No pulo ela fica no chão enquanto o corpo sobe.
+## O lugar da sombra no chão, sob os pés. Voando, ela salta a cada batida das orelhas e
+## encolhe até a seguinte.
+func _shadow() -> Rect2:
+	var beat := belt.ears.shadow_beat() if belt.is_flying() else 1.0
+	return GroundShadow.around(SHADOW_CENTER, SHADOW_WIDTH * beat)
+
+
+## No ar, o piso acaba embaixo dele sem que ele mude de estado, e a sombra tem de sumir ali.
+func _look_down() -> void:
+	var over := GroundShadow.is_over_sky(self, _shadow())
+	if over != over_sky:
+		over_sky = over
+		queue_redraw()
+
+
+## A sombra. No pulo ela fica no chão enquanto o corpo sobe.
 func _draw() -> void:
 	if not is_dead() and state != State.FALL:
-		GroundShadow.draw(self, SHADOW_CENTER, SHADOW_WIDTH)
+		GroundShadow.lay(self, _shadow())

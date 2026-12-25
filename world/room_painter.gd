@@ -334,6 +334,9 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 		if lit:
 			face = TileAtlas.ABYSS_FACE
 		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
+	elif look.open_sky:
+		# A rocha que pende da parede acaba aqui dentro, na frente das nuvens.
+		_paint_foot(canvas, look, cell)
 	elif _is_deep(above):
 		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:

@@ -735,27 +735,47 @@ def marble_star(spec):
     return c.image
 
 
+# As nuvens do piso: onde cada uma fica e as bolas dela, da esquerda para a direita, com o raio e a
+# voluta de quem tem uma (raio, voltas e para que lado ela sai).
+CLOUDS = (
+    (-26, 10, ((-38, 3, 11, None), (-21, -6, 16, (9, 1.25, -1)), (2, -12, 20, (17, 1.55, 1)), (23, -4, 15, (10, 1.3, 1)), (40, 4, 10, None))),
+    (50, -22, ((-22, 2, 8, None), (-8, -4, 11, (7.5, 1.2, -1)), (9, -1, 10, (6.5, 1.1, 1)), (22, 3, 7, None))),
+)
+
+
+def _volute(c, x, y, size, turns, side):
+    """Um risco que sai do lado e se enrola até o meio."""
+    mark = np.zeros(c.shape, bool)
+    for turn in np.arange(0, turns * math.tau, 0.02):
+        far = size + (1.6 - size) * turn / (turns * math.tau)
+        along, down = far * math.cos(turn - 0.17), far * math.sin(turn - 0.17)
+        mark[math.floor(y + down + c.shape[0] / 2), math.floor(x + side * along + c.shape[1] / 2)] = True
+    return mark
+
+
 def cloud_inlay(spec):
-    """Nuvens de mármore claro embutidas no piso."""
-    c, ramp = _sized(4, 2), "sky_floor"
-    for x, y, puffs in (
-        (-26, 10, ((-38, 3, 11), (-21, -6, 16), (2, -12, 20), (23, -4, 15), (40, 4, 10))),
-        (50, -22, ((-22, 2, 8), (-8, -4, 11), (9, -1, 10), (22, 3, 7))),
-    ):
-        base = y + max(dy + r for _dx, dy, r in puffs) - 3
-        cloud, rolls = np.zeros(c.shape, bool), np.zeros(c.shape, bool)
-        for dx, dy, r in puffs:
+    """Nuvens embutidas no piso, do mesmo mármore dele, só um tom acima. O que as desenha é o
+    sulco da beira e das volutas, com a luz na borda de baixo."""
+    c, ramp = _sized(4, 2), spec["f"]
+    for x, y, puffs in CLOUDS:
+        base = y + max(dy + r for _dx, dy, r, _scroll in puffs) - 3
+        cloud, carved = np.zeros(c.shape, bool), np.zeros(c.shape, bool)
+        for dx, dy, r, scroll in puffs:
             far = np.hypot(c.x - x - dx, c.y - y - dy)
             # Só o alto de cada bola se vê: o resto se funde nas do lado.
-            rolls = rolls & ~(far < r) | (np.abs(far - r + 1) < 0.7) & (c.y - y - dy < -r * 0.25)
+            carved = carved & ~(far < r) | (np.abs(far - r + 1) < 0.7) & (c.y - y - dy < -r * 0.25)
+            if scroll:
+                carved |= _volute(c, x + dx, y + dy + 1, *scroll) & (far < r - 1)
             cloud |= far < r
         flat = (c.x > x + puffs[0][0]) & (c.x < x + puffs[-1][0]) & (c.y > y)
         cloud = (cloud | flat) & (c.y < base)
-        inner = shift(cloud, 1) & shift(cloud, -1) & shift(cloud, 0, 1) & shift(cloud, 0, -1)
+        rim = cloud & ~(shift(cloud, 1, 0) & shift(cloud, -1, 0) & shift(cloud, 0, 1) & shift(cloud, 0, -1))
+        carved = carved & ~rim & (c.y < base - 4)
         c.fill(cloud, 4, ramp)
-        c.fill(cloud & (rolls | ~inner), 5, ramp)
+        c.fill(shift(carved | rim, 1, 1) & cloud, 5, ramp)
         c.fill(cloud & (c.y > base - 4), 3, ramp)
-        c.fill(shift(cloud, 1, 1) & ~cloud, 1, ramp)
+        c.fill(carved & cloud, 2, ramp)
+        c.fill(rim, 1, ramp)
     return c.image
 
 

@@ -24,12 +24,13 @@ AREA = Area(12, 22)
 # se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
 BELOW = {"stone": 0, "sky": -1, "mine": 0}
-# O tom do ar embaixo da torre na rampa do céu, as ilhas que passam por ele, muito longe (o meio
-# de cada uma, em fração da folha, e metade da largura dela), e as cores delas, todas perto do
-# azul do ar: pasto, mata e a sombra dela, duas lavouras, o rio e a rocha que segura tudo.
-AIR = 2
+# O tom do ar embaixo da torre na rampa do céu, mais escuro que o piso para o vão ir para o fundo,
+# as ilhas que passam por ele, muito longe (o meio de cada uma, em fração da folha, e metade da
+# largura dela), e as cores delas, todas perto do azul do ar: pasto, mata e a sombra dela, duas
+# lavouras, o rio e a rocha que segura tudo.
+AIR = 1
 ISLES = ((0.25, 0.30, 138), (0.44, 0.53, 30), (0.73, 0.72, 104), (0.91, 0.47, 40), (0.60, 0.13, 24))
-ISLE_TONES = ("#5a93c8", "#547fbe", "#3a7bd0", "#5283b0", "#7ba7d8", "#84bdf0", "#3265ba")
+ISLE_TONES = ("#547fbe", "#33629f", "#2a53a8", "#5283b0", "#5a93c8", "#7ba7d8", "#2a53a8")
 PASTURE, WOOD, WOOD_SHADE, FIELD, CROP, RIVER, CLIFF = range(7)
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
@@ -175,6 +176,11 @@ def _cloud_field(seed, rows, columns, size, stretch, lumps):
         down = (down + int((i // columns + rng.rand()) * h / rows)) % h
         across = (across + int((i % columns + rng.rand()) * w / columns)) % w
         mask[down, across], light[down, across] = True, glow[shape]
+    # Do lado da sombra, embaixo e à direita, a beira nunca é mais clara que o vizinho de dentro:
+    # uma bola que mal aparecia atrás de outra deixava ali um fiapo branco.
+    for axis, width in ((0, 2), (0, 1), (1, 2), (1, 1)):
+        hem = mask & ~np.roll(mask, -width, axis)
+        light[hem] = np.minimum(light, np.roll(light, 1, axis))[hem]
     return mask, light
 
 
@@ -283,8 +289,8 @@ def _wreath(t):
 
 def clearing(t):
     """A abertura nas nuvens por onde se vê o andar de baixo da torre, sem o chão dele, que é o
-    de below: a orla, que infla e murcha devagar, a sombra dela e a distância, que escurece e
-    azula o que está dentro."""
+    de below: a orla, que infla e murcha devagar, a sombra dela no chão de lá e a distância, que
+    escurece e azula o que está dentro. Do lado de fora é céu, e ela não faz sombra nele."""
     width, height = (side * T + 2 * MARGIN for side in CLEARING)
     balls = [(x + MARGIN, y + MARGIN, size) for x, y, size in _wreath(t)]
     mask, light, _ = fx.cloud(width, height, balls, 5, rough=0.0, merge=4.2)
@@ -295,7 +301,6 @@ def clearing(t):
     out[inside, 3] = 96
     near = np.any([shift(mask, step, step * 2 // 3) for step in range(1, 10)], 0)
     out[near & inside, 3] = 176
-    out[shift(mask, 12, 7) & ~inside, 3] = 128
     out[mask] = paint(3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), "sky")[mask]
     return out
 

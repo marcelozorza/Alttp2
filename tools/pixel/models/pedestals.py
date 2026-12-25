@@ -115,7 +115,9 @@ def _eye(x, y):
 
 
 def sky(m):
-    block(m, "sky_wall", -0.04, _rays(8, 5.0, 7.6, 14.0, 1.0), trim=GOLD)
+    # A pedra branca do tamanho de quatro casas puxava o olho antes do Giorgino, que é branco. Ela
+    # fica dois tons abaixo da estátua, e o painel da frente, já na sombra, só um.
+    block(m, "sky_wall", -0.32, _rays(8, 5.0, 7.6, 14.0, 1.0), trim=GOLD, body=_panelled("sky_wall", -0.20))
     _mark(m, SUN, _gold())
 
 
@@ -189,8 +191,8 @@ def _socle(m, half, deep, material, tall=5.0):
 
 def leaping_hound(m):
     """Cão alado de mármore no salto, por cima de uma nuvem."""
-    marble = aged("sky_wall", 0.24, seed=0.7)
-    cloud = Material("sky_wall", shift=0.12, contrast=0.9)
+    marble = aged("sky_wall", 0.10, seed=0.7)
+    cloud = Material("sky_wall", shift=0.0, contrast=0.9)
     with m.push((3.0, 0, 2.0)):
         for x, y, z, r in ((-15, 4.6, 6, 8.6), (-5, 6.0, 4, 9.6), (7, 6.6, 4, 10.4), (18, 4.6, 4, 8.6), (26, 2.6, 6, 5.6), (-24, 2.4, 7, 5.4), (5, 13.0, 0, 8.4), (3, 19.0, -1, 5.4)):
             m.ball((x, y, z), (r, r * 0.86, r), cloud, blend=1.5)
@@ -212,7 +214,7 @@ def leaping_hound(m):
                 m.limb((26, 12, z), (36, 9 + z * 0.4, z), 3.6, 2.8, marble, blend=1)
             m.limb((20, 24, 0), (32, 33, 0), 3.4, 1.8, marble, blend=1)
             # A asa: o braço sobe do ombro, e as penas saem dele para trás, cada vez mais curtas.
-            for z, tone in ((-7.0, 0.04), (7.0, 0.24)):
+            for z, tone in ((-7.0, -0.10), (7.0, 0.10)):
                 arm = [(-7.0, 27.0), (-10.0, 38.0), (-4.0, 50.0)]
                 for i in range(7):
                     k = i / 6 * 2
@@ -229,8 +231,8 @@ def leaping_hound(m):
 
 def howling_hound(m):
     """Cão de mármore sentado, que uiva para o céu."""
-    marble = aged("sky_wall", 0.22, seed=0.7)
-    base = _socle(m, 25.0, 21.0, aged("sky_wall", 0.02, seed=2.9))
+    marble = aged("sky_wall", 0.08, seed=0.7)
+    base = _socle(m, 25.0, 21.0, aged("sky_wall", -0.12, seed=2.9))
     with m.push((6.0, base, 0), rot=(0, -58, 0), scale=1.3):
         seated(m, marble)
         m.ball((0, 39.6, 4.0), (9.8, 9.6, 9.8), marble, blend=3)

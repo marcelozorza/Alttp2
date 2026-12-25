@@ -21,11 +21,13 @@ extends Node2D
 ## no passo de since_flap). Aqui fica o marcador de ritmo: a medalha da coleira,
 ## acima da cabeça, que se enche de luz de baixo para cima. Ela brilha enquanto a
 ## batida vale, e a luz chega ao alto no tempo exato, o meio da janela, para quem
-## segue a subida dela não bater cedo demais. A sombra que pulsa a cada batida
-## fica num nó irmão, atrás do personagem.
+## segue a subida dela não bater cedo demais. Cada batida também faz a sombra dele saltar
+## (shadow_beat), e em cima do céu aberto, onde não há sombra, ela sopra o ar para baixo.
 
 const MEDAL := preload("res://art/flight_medal.res")
 const POOF := preload("res://art/poof.res")
+## O sopro da batida em cima do céu aberto, onde não há chão que levante poeira.
+const DRAFT := preload("res://art/draft.res")
 ## Ticks em que a medalha fica vermelha depois de um erro de ritmo, e clara
 ## depois de uma batida na janela.
 const MISS_TICKS := 24
@@ -51,28 +53,6 @@ var _last_flap_tick := 0
 var _miss_tick := -1000
 var _cue_played := false
 var _lift := 0.0
-var _pulse: EarsPulse
-
-
-## Sombra extra sob o personagem, que cresce a cada batida e encolhe até a
-## seguinte. Fica atrás do desenho, como a sombra comum.
-class EarsPulse:
-	extends Node2D
-
-	var ears: Ears
-
-	func _draw() -> void:
-		if not ears.flying:
-			return
-		var beat := ears.beat_progress()
-		GroundShadow.draw(self, Player.SHADOW_CENTER, Player.SHADOW_WIDTH * (1.25 - 0.35 * beat))
-
-
-func _ready() -> void:
-	_pulse = EarsPulse.new()
-	_pulse.ears = self
-	_pulse.show_behind_parent = true
-	player.add_child.call_deferred(_pulse)
 
 
 ## Uma batida, a cada aperto do botão. No chão, começa o voo. Voando, mantém
@@ -90,7 +70,15 @@ func flap() -> void:
 	_last_flap_tick = now
 	_cue_played = false
 	Sfx.play(&"ears_flap")
-	OneShot.spawn(player, POOF, &"puff", player.global_position, false)
+	_blow()
+
+
+## O que a batida levanta: poeira no chão e, no céu aberto, só ar.
+func _blow() -> void:
+	if player.over_sky:
+		OneShot.under(player, DRAFT, &"open", player.global_position + Player.SHADOW_CENTER)
+	else:
+		OneShot.spawn(player, POOF, &"puff", player.global_position, false)
 
 
 ## Ticks desde a última batida.
@@ -101,6 +89,11 @@ func since_flap() -> int:
 ## Fração do ritmo desde a última batida, de 0 a 1 no começo da janela.
 func beat_progress() -> float:
 	return clampf(float(Clock.tick - _last_flap_tick) / _window_start(), 0.0, 1.0)
+
+
+## Quanto a sombra dele cresce ou encolhe com o ritmo, em relação à de quem anda.
+func shadow_beat() -> float:
+	return 1.25 - 0.35 * beat_progress()
 
 
 ## Verdadeiro dentro da janela da próxima batida.
@@ -130,15 +123,13 @@ func _physics_process(_delta: float) -> void:
 	# No chão e sem erro recente, não há marcador nem sombra a desenhar.
 	if flying or _lift > 0.0 or Clock.tick - _miss_tick <= MISS_TICKS:
 		queue_redraw()
-		_pulse.queue_redraw()
+		player.queue_redraw()
 
 
 func _exit_tree() -> void:
 	if flying:
 		flying = false
 		player.floating_sources -= 1
-	if _pulse:
-		_pulse.queue_free()
 
 
 ## Erro de ritmo, cedo demais ou tarde demais: som de erro, medalha vermelha

@@ -194,6 +194,50 @@ def _poof(t):
     return fx.paint(mask, 0.42 + 0.66 * light, "fur")
 
 
+# O sopro da batida, quadro a quadro: até onde a cauda e a cabeça de cada risco já correram, e os
+# fiapos soltos na frente (x, y e comprimento, a partir do meio).
+DRAFT = (
+    (0.0, 0.44, ()),
+    (0.13, 0.84, ((-9, 11, 4), (1, 13, 3))),
+    (0.50, 1.0, ((-13, 12, 2), (3, 15, 2), (19, 12, 2))),
+    (0.82, 1.0, ()),
+)
+
+
+def _swirl(side, wide, high, start, hook):
+    """O caminho de um dos riscos do sopro: vem da frente, contorna a oval e se enrola na ponta."""
+    turns = 0.95 * math.pi
+    path = [(side * wide * math.cos(math.radians(a)), high * math.sin(math.radians(a))) for a in np.arange(start, 8, -0.5)]
+    x, y = path[-1]
+    for turn in np.arange(0, turns, 0.06):
+        near = 1 - 0.35 * turn / turns
+        path.append((x + side * hook * (near * math.cos(turn) - 1), y - 0.9 * hook * near * math.sin(turn)))
+    return path
+
+
+def _draft(step):
+    """O ar que a batida das orelhas empurra para baixo, em cima do céu aberto: um risco para
+    cada lado, que corre e se enrola, como o vento do leque. Em arcos parados, parecia uma mira."""
+    tail, head, wisps = DRAFT[step]
+    lit, low = np.zeros((33, 72), bool), np.zeros((33, 72), bool)
+    for path in (_swirl(1, 28, 9, 84, 5.0), _swirl(-1, 26, 8, 66, 4.4)):
+        first, last = (int(share * (len(path) - 1)) for share in (tail, head))
+        for i in range(first, last + 1):
+            body = math.sin(math.pi * ((i - first) / (last - first)) ** 0.8)
+            fat = 2 if step < 2 and body > 0.7 else 1
+            x, y = math.floor(36 + path[i][0]), math.floor(12 + path[i][1])
+            lit[y : y + fat, x] = True
+            low[y + fat, x] |= body > 0.35
+    for x, y, size in wisps:
+        lit[12 + y, 36 + x : 36 + x + size] = True
+        low[13 + y, 37 + x : 36 + x + size] = True
+    lit[:, 1:-1] |= lit[:, :-2] & lit[:, 2:]
+    out = fx.blank(72, 33)
+    out[low] = (*palette.ramp("frost")[3], 255)
+    out[lit] = (*palette.ramp("blue")[6], 255)
+    return out
+
+
 def _flight_medal():
     """O ritmo das orelhas. fill vai da batida ao começo da janela, e ready a atravessa,
     com os raios mais compridos no tempo exato."""
@@ -281,6 +325,7 @@ def items():
         Ramp("fire_ramp", "fire"),
         _winds(),
         Sheet("poof", (48, 36), (24, 27), loose=True).run("puff", _poof, 6, 3, loop=False),
+        Sheet("draft", (72, 33), (36, 12), loose=True).clip("open", [functools.partial(_draft, i) for i in range(4)], 3, loop=False),
         _hit_spark(),
         Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
         Sheet("relic", (84, 78), (42, 69)).run("turn", functools.partial(m.paw, scale=1.32), 16, 5),
