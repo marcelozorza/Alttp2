@@ -105,6 +105,8 @@ var rooms: ChapterRooms
 var gates := GateMechanism.new()
 ## Mecanismos de sala (mechanics/room_mechanisms.gd).
 var mechanisms: RoomMechanisms
+## Por onde os inimigos chegam ao Giorgino na sala atual.
+var paths := RoomPaths.new(self)
 
 var _player: Player
 var _chests: Array[Chest] = []
