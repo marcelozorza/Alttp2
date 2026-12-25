@@ -34,7 +34,7 @@ from tools.pixel.world import place  # noqa: E402
 SOURCE = ROOT / "art" / "source"
 OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
-FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble", "doorway", "tones", "pillar", "den", "fish", "ui")}
+FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble", "corners", "doorway", "tones", "pillar", "den", "fish", "ui")}
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
