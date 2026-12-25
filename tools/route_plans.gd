@@ -140,6 +140,9 @@ const CHAPTER_TWO := [
 	["wait", 30],
 	["expect", Vector2i(0, 12), ChapterMap.Block.TORCH_DOOR],
 	["chest", "D"],
+	# A saída da forja, o primeiro gelo grosso que a chama forte derrete.
+	["go", Vector2i(14, 23)],
+	["go", Vector2i(20, 23)],
 	# Do outro lado da muralha.
 	["chest", "H"],
 	["chest", "I"],

@@ -19,7 +19,8 @@ Também confere a leitura visual que o jogo não impõe: todo bloqueio de porta
 fica uma casa para dentro da sala, o gelo grosso tem duas casas de fundo, e as
 alturas fecham. O chão tem três níveis, "." o comum, ":" o alto e "^" o mais
 alto. Casas vizinhas sem uma face de degrau entre elas precisam estar no
-mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois.
+mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois. Nenhum bloqueio dá em
+parede, e nenhuma casa de chão fica sozinha entre buracos (2026-12-25).
 
 Na sala do cristal, com a barreira azul fechada ou com a laranja, cada pedaço
 de chão precisa de uma saída ou de um cristal ao lado (2026-12-24).
@@ -1229,6 +1230,7 @@ def check_geometry(m, blocks, items, goal, errors):
     for slot in blocks:
         if slot not in "".join(m.rows):
             errors.append("BLOCKS cita a vaga %s, que não está no mapa" % slot)
+    check_openings(m, errors)
     check_switches(m, errors)
     # Baús: chão logo ao sul, para que a espada nunca alcance um baú através de
     # uma parede ou de um bloqueio.
@@ -1252,6 +1254,30 @@ def bounds(cells):
     """O canto e os lados do menor retângulo que cobre estas casas."""
     xs, ys = zip(*cells)
     return (min(xs), min(ys)), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+
+def check_openings(m, errors):
+    """Todo bloqueio dá passagem: dois lados opostos dele são livres na largura toda, sem
+    parede nem mecanismo de pé. Em 2026-12-25 a saída da forja da geleira estava murada
+    atrás do gelo, uma parede rachada estava uma casa ao lado da passagem, e um ventilador
+    cobria metade da porta do chefe da mina. O cristal pode encostar na barreira que ele
+    troca. Também acusa a casa de chão sozinha entre buraco e parede."""
+    for slot, kind in m.blocks.items():
+        if kind in LEDGES:
+            continue
+        shut = "# " + STAKE + (STANDING.replace(CRYSTAL, "") if kind in BARRIERS else STANDING)
+        for cells in m.groups_of(slot):
+            (left, top), w, h = bounds(cells)
+            columns, rows = range(left, left + w), range(top, top + h)
+            across = [(x, y) for x in (left - 1, left + w) for y in rows]
+            along = [(x, y) for x in columns for y in (top - 1, top + h)]
+            if all(any(m.tile(cell) in shut for cell in side) for side in (across, along)):
+                errors.append("vaga %s em %s: o vão não é livre dos dois lados" % (slot, (left, top)))
+    for y, row in enumerate(m.rows):
+        for x, c in enumerate(row):
+            around = [m.tile((x + dx, y + dy)) for dx, dy in STEPS]
+            if c in FLOORS and all(near in "# " + PITS for near in around):
+                errors.append("casa de chão sozinha em (%d, %d)" % (x, y))
 
 
 def check_ledge(m, slot, kind, cells, errors):
