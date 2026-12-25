@@ -7,14 +7,15 @@ class_name ToolIcons
 ## espada com a lâmina magenta.
 ##
 ## As melhorias (chama forte e mola forte) usam o ícone da ferramenta comum com
-## o selo x2 no canto, pedido de Marcelo em 2026-11-08.
+## o selo x2 no canto, pedido de Marcelo em 2026-11-08. A bomba forte é vermelha também no
+## ícone, como a que cai no chão.
 
 const SMALL := preload("res://art/icons_small.res")
 const LARGE := preload("res://art/icons.res")
 const PADS := preload("res://art/pads.res")
 const CLIPS := {
 	Item.Id.BOMB: &"bomb",
-	Item.Id.STRONG_BOMB: &"bomb",
+	Item.Id.STRONG_BOMB: &"strong_bomb",
 	Item.Id.FIRE: &"fire",
 	Item.Id.STRONG_FIRE: &"fire",
 	Item.Id.SPRING: &"spring",

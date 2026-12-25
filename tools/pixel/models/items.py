@@ -119,6 +119,33 @@ def rocket(t):
     return m
 
 
+def _paper(local, _world, _chosen):
+    """O papel de cada gomo do leque, do cabo para a ponta: as varetas nas beiras, uma
+    faixa clara e a borda creme."""
+    x, y = local[:, 0], local[:, 1] + 13
+    far = np.hypot(x, y)
+    ribs = np.abs((np.arctan2(x, y) / 0.30) % 1.0 - 0.5) > 0.38
+    band = far > 24.6
+    light = (far > 15.5) & (far < 18.5)
+    return {"bone": band}, np.where(band, 0.08, np.where(ribs, -0.16, np.where(light, 0.20, 0.02))).astype(np.float32)
+
+
+PAPER = Material("blue", shift=0.06, paint=_paper, contrast=0.8)
+STICK = Material("wood", shift=-0.18)
+
+
+def fan(m, paper=PAPER):
+    """A ventarola aberta, de papel azul, com o cabo na origem. É a mesma no ícone e na
+    pata do Giorgino."""
+    for i in range(9):
+        a = math.radians(-52 + i * 13)
+        m.limb((math.sin(a) * 8, math.cos(a) * 8, 0), (math.sin(a) * 24.4, math.cos(a) * 24.4, 0), 1.4, 3.3, paper)
+    for side in (-1, 1):
+        a = math.radians(side * 56)
+        m.limb((0, 0, 0.6), (math.sin(a) * 25, math.cos(a) * 25, 0.6), 1.3, 1.5, STICK)
+    m.ball((0, 0, 1.6), 2.6, GOLD)
+
+
 def collar_tip():
     """Coleira vermelha na ponta da guia, com a fivela de ouro para a frente."""
     m = Model()

@@ -4,6 +4,7 @@ from functools import partial
 
 from .. import case, fx, hearts, interface, map_marks, palette, paper, sdf
 from ..models import icons
+from ..models import items as item_models
 from ..plates import grid
 from ..sheet import Sheet, Still
 
@@ -11,6 +12,7 @@ ICONS = {
     "sword": icons.sword,
     "sword_locked": partial(icons.sword, icons.CURSED),
     "bomb": icons.bomb,
+    "strong_bomb": partial(icons.bomb, item_models.STRONG_IRON),
     "spring": icons.spring,
     "fan": icons.fan,
     "key": icons.key,
