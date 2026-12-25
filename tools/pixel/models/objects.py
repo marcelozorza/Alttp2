@@ -28,6 +28,20 @@ LID = Material("red", gloss=0.35, shift=-0.12)
 LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
 MOUTH = Material("coat", shift=-0.6)
 
+
+def _gleaming(at):
+    """O ouro com um risco de luz inclinado, que cruza a peça parada da esquerda para a direita.
+    at é onde ele toca o chão, e sem ele o ouro está em repouso."""
+    if at is None:
+        return GOLD
+
+    def paint(_local, point, _part):
+        away = np.abs(point[:, 0] + point[:, 1] * 0.5 - at)
+        return {}, np.select([away < 1.7, away < 3.4], [0.50, 0.18], 0.0).astype(np.float32)
+
+    return Material("gold", gloss=0.7, shift=0.03, paint=paint)
+
+
 PAW = [
     "..kk..kk..",
     "..kk..kk..",
@@ -118,12 +132,13 @@ def _open_lid(m, t, wide, deep, gold, full):
         m.box((0, -1.4, 2 * deep - 1.6), (4.2, 2.4, 2.6), gold, round=0.9)
 
 
-def chest(t, full=True):
+def chest(t, full=True, gleam=None):
     """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1. full é o que
-    ainda tem o prêmio dentro, e sem ele o ouro e o vermelho descem um tom."""
+    ainda tem o prêmio dentro, e sem ele o ouro e o vermelho descem um tom. gleam é o lugar do
+    risco de luz no ouro."""
     m = Model()
     wide, half, z = 20.0, 13.5, -13.5
-    gold = GOLD if full else Material("gold", gloss=0.18, shift=-0.17, contrast=0.85)
+    gold = _gleaming(gleam) if full else Material("gold", gloss=0.18, shift=-0.17, contrast=0.85)
     red = _panel(0.0 if full else -0.17) if t > 0 else RED
     m.box((0, 8.6, z), (wide, 8.6, half), red, round=1.6)
     for x in (-wide + 2.4, wide - 2.4):
@@ -142,9 +157,9 @@ def chest(t, full=True):
     with m.push((0, 17.4, z - half + 1)):
         m.vault((0, 0.6, half - 1), wide, half + 0.2, LID, round=1.4)
         for x in (-wide + 2.4, wide - 2.4):
-            m.vault((x, 0.4, half - 1), 3.0, half + 1.0, GOLD, round=1.0)
+            m.vault((x, 0.4, half - 1), 3.0, half + 1.0, gold, round=1.0)
         m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
-        m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), GOLD, round=1.3)
+        m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), gold, round=1.3)
         m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)
     return m
 
@@ -223,17 +238,19 @@ def stake():
     return m
 
 
-def save_stone(lit=0.0):
-    """Totem com a pata gravada. Aceso, a pata e a bacia brilham em ouro."""
+def save_stone(lit=0.0, gleam=None):
+    """Totem com a pata gravada. Aceso, a pata e a bacia brilham em ouro. gleam é o lugar do
+    risco de luz no ouro do que está em repouso."""
     m = Model()
     z = -8
+    gold = _gleaming(gleam)
     m.box((0, 2.2, z), (19, 2.2, 13), STONE_LOW, round=1.4)
     m.box((0, 6.0, z), (15.5, 2.4, 9.5), STONE, round=1.4)
     m.box((0, 25, z), (12.5, 18, 5.6), STONE_LIGHT, round=2.4)
     m.cylinder((0, 43, z), 12.6, 5.6, STONE_LIGHT, rot=(90, 0, 0), round=2.2)
-    m.ring((0, 43, z + 4.4), 9.4, 1.5, GOLD if not lit else GLOW_GOLD, rot=(90, 0, 0))
-    m.box((0, 17, z + 5.0), (8.6, 1.4, 1.3), GOLD, round=0.6)
-    m.box((0, 12.6, z + 5.0), (8.6, 1.4, 1.3), GOLD, round=0.6)
+    m.ring((0, 43, z + 4.4), 9.4, 1.5, gold if not lit else GLOW_GOLD, rot=(90, 0, 0))
+    m.box((0, 17, z + 5.0), (8.6, 1.4, 1.3), gold, round=0.6)
+    m.box((0, 12.6, z + 5.0), (8.6, 1.4, 1.3), gold, round=0.6)
     color = {"k": "#fff4b8" if lit > 0.5 else "#fbd45e" if lit else "#282f4a"}
     m.stamp((0, 42.4, z + 8), PAW, color, depth=9)
     m.stamp((0, 28.4, z + 8), ["..k..", ".kkk.", "kkkkk", ".kkk.", "..k.."], color, depth=9)
@@ -247,15 +264,19 @@ EYE_WIDE, EYE_HIGH = 14.5, 9.8
 LASHES = (-0.74, -0.40, 0.0, 0.40, 0.74)
 
 
-def _stone_eye(t):
+def _stone_eye(t, stir=0.0):
     """O olho de pedra num relevo só: o aro de ouro, as pálpebras, o branco, a íris e a
-    fenda. t é quanto ele abriu. Fechado, a linha das pálpebras é um arco com cílios."""
+    fenda. t é quanto ele abriu. Fechado, a linha das pálpebras é um arco com cílios, que
+    treme de quem sonha: stir é quanto ela sobe."""
+
+    def lid(u):
+        return (stir - 3.4) * (1 - u * u)
 
     def paint(local, _model, _part):
         x, y = local[:, 0], local[:, 1]
         u = np.clip(np.abs(x) / EYE_WIDE, 0, 1)
         half = EYE_HIGH * (1 - u**1.9)
-        shut = -3.4 + 3.4 * u * u
+        shut = lid(u)
         top, low = shut + (half * 0.92 - shut) * t, shut + (-half * 0.90 - shut) * t
         eye = (np.abs(y) < half) & (np.abs(x) < EYE_WIDE)
         frame = ~eye & (np.abs(y) < half + 2.6) & (np.abs(x) < EYE_WIDE + 2.4)
@@ -263,7 +284,7 @@ def _stone_eye(t):
         iris, slit = np.hypot(x, y * 0.92) < 5.4, (np.abs(x) < 1.7 * np.sqrt(np.clip(1 - (y / 5.0) ** 2, 0, 1)))
         line = eye & (np.minimum(np.abs(y - top), np.abs(y - low)) < 1.0)
         for root in LASHES if t < 0.1 else ():
-            far = np.clip((-3.4 + 3.4 * root * root - y) / 5.2, 0, 1)
+            far = np.clip((lid(root) - y) / 5.2, 0, 1)
             line |= (np.abs(x - (root + 0.16 * root * far) * EYE_WIDE) < 0.95) & (far > 0) & (far < 1) & (np.abs(y) < half + 1.0)
         fold = eye & (np.abs(y - top - (half - top) * 0.60) < 0.6) & (t < 0.9)
         tone = np.zeros(len(x))
@@ -279,15 +300,16 @@ def _stone_eye(t):
     return Material("slate", shift=0.04, gloss=0.35, paint=paint)
 
 
-def eye_switch(t):
-    """Marco de pedra com um olho só. t é quanto ele abriu."""
+def eye_switch(t, stir=0.0):
+    """Marco de pedra com um olho só. t é quanto ele abriu, e stir, quanto a pálpebra do
+    fechado treme."""
     m = Model()
     z = -8
     m.box((0, 2.4, z), (19.0, 2.4, 9.5), STONE_LOW, round=1.4)
     m.box((0, 6.4, z), (16.6, 2.2, 8.0), STONE, round=1.0)
     m.box((0, 20.0, z), (17.2, 13.0, 5.8), STONE, round=2.2)
     m.cylinder((0, 32.0, z), 17.6, 5.8, STONE, rot=(90, 0, 0), round=2.0)
-    m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t))
+    m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t, stir))
     m.ball((0, 13.2, z + 5.6), (2.8, 3.6, 2.0), Material("magenta" if t else "purple", glow=0.62 if t else None, gloss=0.8, shift=0.05))
     return m
 

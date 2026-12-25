@@ -75,14 +75,14 @@ func _physics_process(delta: float) -> void:
 	elif remaining <= 0:
 		_explode()
 	if _light:
-		_light.radius = HOT_GLOW if _clip() == &"hot" else FUSE_GLOW
+		_light.radius = HOT_GLOW if _is_hot() else FUSE_GLOW
 	queue_redraw()
 
 
 ## Cai num buraco (world/hole_field.gd): some sem explodir.
 func fall_into_hole() -> void:
 	remove_from_group("bombs")
-	PitFall.drop(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	PitFall.drop(self, SHEET, _frame())
 	Sfx.play(&"fall", self)
 	queue_free()
 
@@ -102,13 +102,19 @@ func _remaining() -> int:
 	return GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
 
 
-func _clip() -> StringName:
-	var remaining := _remaining()
-	if remaining <= GameMath.ticks(WARNING_TIME) and posmod(remaining, 6) < 3:
-		return &"hot"
-	return &"strong" if strong else &"tick"
+## No aviso a bola vira brasa e incha, de três em três ticks.
+func _is_hot() -> bool:
+	return _remaining() <= GameMath.ticks(WARNING_TIME) and posmod(_remaining(), 6) < 3
+
+
+## O pavio queima com o tempo que falta: a faísca chega à tampa na hora de estourar. Quem o
+## fogo acende antes da hora já aparece com o pavio no fim.
+func _frame() -> int:
+	if _is_hot():
+		return SHEET.frame(&"hot", GameMath.ticks(WARNING_TIME) - _remaining())
+	return SHEET.frame(&"strong" if strong else &"tick", Clock.tick - _spawn_tick)
 
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 20.0)
-	Footing.paint(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	Footing.paint(self, SHEET, _frame())

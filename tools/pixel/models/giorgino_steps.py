@@ -98,14 +98,23 @@ def walk(t, yaw=0.0, goo=False):
     return m
 
 
-def prowl(t, yaw=0.0):
+# Quem anda abaixado levanta menos o pé.
+CROUCHED = FOOT[:4] + [(ahead, height * 0.7, tilt) for ahead, height, tilt in FOOT[4:]]
+
+
+def prowl(t, yaw=0.0, coil=0.4, shiver=0):
     """Anda segurando a carga, com os passos da corridinha e os joelhos mais dobrados."""
-    bob = float(_around(t * 2, BOB)) * 0.6 - 2.4
+    bob = float(_around(t * 2, BOB)) * 0.6 - 1.4 - 2.6 * coil
     m = _figure()
     for side, own in ((-1, t), (1, t + 0.5)):
-        ahead, height, tilt = _around(own, FOOT)
+        ahead, height, tilt = _around(own, CROUCHED)
         _leg(m, side, (side * 4.6, 14.5 + bob, ahead * 0.12), (side * 4.6, height, ahead), tilt)
-    return coiled(m, yaw, bob, math.sin(t * math.tau))
+    return coiled(m, yaw, bob, coil, shiver=shiver)
+
+
+def stalk(t, yaw=0.0):
+    """O mesmo andar com a carga completa: mais baixo e tremendo."""
+    return prowl(t, yaw, 1.0, round(t * WALK_FRAMES) // 2 % 2)
 
 
 def _paw(m, side, hip, wrist, tilt, bend):

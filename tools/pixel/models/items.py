@@ -40,16 +40,28 @@ def spark(m, at, t, size=3.0):
         m.ball((0, 0, 0.6), size * 0.55, SPARK)
 
 
-def bomb(t, shell=IRON, lit=True, swell=0.0):
+# O caminho do pavio, da tampa até a ponta, e o quanto dele resta na bomba do ícone.
+FUSE = ((0.0, 11.4), (0.6, 14.6), (3.2, 16.8), (5.0, 19.3), (4.6, 22.3), (2.5, 24.7))
+HALF_BURNT = 6.66164
+
+
+def bomb(t, shell=IRON, swell=0.0, fuse=HALF_BURNT):
+    """A bomba de pé. fuse é o comprimento do pavio, com a faísca na ponta dele, e swell, o
+    quanto a bola incha."""
     m = Model()
     m.push(scale=1.0 + swell)
     m.ball((0, 9.6, 0), (9.6, 9.6, 9.6), shell)
     m.push((0, 9.6, 0), (12, 0, -22))
     m.cylinder((0, 9.8, 0), 3.8, 1.8, STEEL, round=0.6)
-    m.limb((0, 11.4, 0), (0.6, 14.6, 0), 1.2, 1.1, ROPE)
-    m.limb((0.6, 14.6, 0), (3.2, 16.8, 0), 1.1, 1.0, ROPE, blend=1)
-    if lit:
-        spark(m, (4.0, 17.6, 1.0), t)
+    for k, (start, end) in enumerate(zip(np.array(FUSE), np.array(FUSE[1:]))):
+        long = np.linalg.norm(end - start)
+        way = (end - start) / long
+        end = start + way * min(fuse, long)
+        m.limb((*start, 0), (*end, 0), max(1.0, 1.2 - k * 0.1), max(1.0, 1.1 - k * 0.1), ROPE, blend=min(k, 1))
+        fuse -= long
+        if fuse <= 0:
+            break
+    spark(m, (*(end + way * (1.048, 1.2385)), 1.0), t)
     m.pop()
     m.pop()
     return m

@@ -70,9 +70,12 @@ def items():
     clean = _sheet("giorgino", CLEAN_SIZE, False)
     clean.turn("blink", g.idle, 1, sides=("down", "side"), blink=True)
     clean.turn("swing", g.swing, SWING, 2, loop=False)
-    # A carga, parado e andando, e o giro, com um quadro por tick e sem lado.
-    clean.turn("brace", g.brace, 4, 8)
+    # A carga que cresce e a completa, parado e andando, e o giro, com um quadro por tick e
+    # sem lado.
+    clean.turn("brace", g.brace, 5, 4, loop=False)
+    clean.turn("brim", g.brim, 2, 4)
     clean.turn("prowl", s.prowl, s.WALK_FRAMES, s.WALK_TICKS)
+    clean.turn("stalk", s.stalk, s.WALK_FRAMES, s.WALK_TICKS)
     clean.run("spin", g.spin, 16, 1)
     clean.turn("cheer", g.cheer, 8, 5, sides=("down",))
     # As manias de quem fica parado.

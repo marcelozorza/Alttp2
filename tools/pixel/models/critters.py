@@ -416,7 +416,13 @@ def bat(clip, t, view):
     flap = math.sin(turn)
     m = figure(1.12)
     lean, mood, mouth, spread = 10.0, "glare", 1.0, 1.0
-    if clip == "windup":
+    # A ponta da asa chega depois do punho.
+    late = 0.0
+    if clip in ("idle", "walk"):
+        # Na subida a asa se recolhe, e na descida ela se abre inteira e empurra o ar.
+        late = math.sin(turn - 1.0) - flap
+        spread = 1.0 - 0.20 * math.cos(turn)
+    elif clip == "windup":
         flap, spread, lean = 1.1 + math.sin(turn) * 0.15, 0.7, -10.0
     elif clip == "lunge":
         flap, lean, mouth = 0.6 + math.sin(turn) * 0.7, 30.0, 2.4
@@ -431,8 +437,8 @@ def bat(clip, t, view):
             # Asa em três dedos, com a membrana recortada entre eles.
             shoulder = np.array([side * 5.4, 3.0, -1.0])
             wrist = shoulder + np.array([side * 8.0 * spread, 7.0 * flap + 2.0, -2.0])
-            tip = wrist + np.array([side * 11.0 * spread, 6.0 * flap - 3.0, -4.0])
-            middle = wrist + np.array([side * 7.0 * spread, 1.0 * flap - 9.0, -3.0])
+            tip = wrist + np.array([side * 11.0 * spread, 6.0 * flap - 3.0 + 7.0 * late, -4.0])
+            middle = wrist + np.array([side * 7.0 * spread, 1.0 * flap - 9.0 + 3.5 * late, -3.0])
             low = wrist + np.array([side * 1.0 * spread, flap * 1.0 - 11.0, -1.5])
             inner = shoulder + np.array([side * 1.0, -9.0, -1.0])
             skin = MEMBRANE

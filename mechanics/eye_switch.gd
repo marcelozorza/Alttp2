@@ -10,6 +10,8 @@ const TWINKLE := preload("res://art/twinkle.res")
 const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.EYE_DOOR]
 ## Meio do olho.
 const EYE := Vector2(0.0, -19.0)
+## De quantos em quantos ticks a pálpebra do olho fechado treme.
+const STIR_EVERY := 150
 
 var _open_tick := -1000
 
@@ -48,10 +50,20 @@ func hold() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if held and Clock.tick - _open_tick <= SHEET.duration(&"open"):
+	if _elapsed() <= SHEET.duration(_clip()):
 		queue_redraw()
 
 
 func _draw() -> void:
-	var index := SHEET.frame(&"open" if held else &"closed", Clock.tick - _open_tick)
-	Footing.stand(self, SHEET, index, 26.0)
+	Footing.stand(self, SHEET, SHEET.frame(_clip(), _elapsed()), 26.0)
+
+
+func _clip() -> StringName:
+	return &"open" if held else &"closed"
+
+
+## Ticks desde que o olho abriu ou, no fechado, desde que a pálpebra tremeu.
+func _elapsed() -> int:
+	if held:
+		return Clock.tick - _open_tick
+	return CellLot.since_turn(ChapterMap.cell_of(global_position), STIR_EVERY)
