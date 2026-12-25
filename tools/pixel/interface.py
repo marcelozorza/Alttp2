@@ -1,6 +1,8 @@
 """Peças da interface: botões redondos, molduras que esticam e selo das melhorias. A barra
 do alto e o que vai com ela ficam em hud.py. Mesma luz e mesma paleta do resto do jogo."""
 
+import math
+
 import numpy as np
 
 from . import case, font, fx, palette
@@ -41,7 +43,7 @@ kwwpprwwwpppppppppwlk...
 .......kwwwwlllllgk.....
 ........kkkkkkkkkk......
 """
-# A mesma pata deitada, que aponta para a direita a opção escolhida do título.
+# A mesma pata deitada, que aponta para a direita as opções de letra pequena do título.
 PAW = """
 ..............kkkk.........
 ............kkwwwwk........
@@ -65,6 +67,19 @@ kllrrssllwprrllllldwwppprlk
 ............kkllggk........
 ..............kkkk.........
 """
+
+
+# E a das três opções grandes, do tamanho da letra delas, em ovais (centro, raios e giro): a
+# palma e os quatro dedos, a almofada do meio e a de cada dedo.
+BIG_PAW = (36, 30)
+FINGERS = ((16.5, 15.3, 9.8, 10.0, 0), (20.0, 5.6, 5.2, 4.6, 0.5), (28.4, 9.8, 6.2, 4.7, 0.16), (28.6, 20.6, 6.2, 4.7, -0.16), (20.4, 25.0, 5.2, 4.2, -0.5))
+PADS = (
+    ((16.4, 15.3, 4.6, 5.4, 0), (20.0, 15.3, 4.3, 4.0, 0), (14.0, 11.2, 3.3, 3.2, 0), (14.0, 19.4, 3.3, 3.2, 0)),
+    ((21.0, 5.4, 2.7, 2.2, 0.5),),
+    ((30.2, 9.7, 3.0, 2.4, 0.1),),
+    ((30.4, 20.5, 3.0, 2.4, -0.1),),
+    ((21.4, 24.8, 2.7, 2.0, -0.5),),
+)
 
 
 def _put(image, mask, color, alpha=255):
@@ -98,6 +113,53 @@ def pointer(art=POINTER):
     colors = {"k": palette.INK} | dict(zip("dglw", palette.RAMPS["fur"][2:]))
     colors |= dict(zip("srpP", palette.RAMPS["pink"][1:])) | dict(zip("oy", palette.RAMPS["gold"][3:]))
     return fx.dots(fx.blank(len(rows[0]), -(-len(rows) // 3) * 3), rows, colors, 0, 0)
+
+
+def _ovals(x, y, ovals):
+    """O quanto cada ponto está para dentro de cada oval."""
+    out = []
+    for cx, cy, rx, ry, turn in ovals:
+        dx, dy = x - cx, y - cy
+        c, s = math.cos(turn), math.sin(turn)
+        out.append(1 - np.hypot((dx * c + dy * s) / rx, (dy * c - dx * s) / ry))
+    return np.array(out)
+
+
+def big_paw():
+    """A pata que aponta as três opções grandes do título."""
+    x, y = fx.grid(*BIG_PAW)
+    image = fx.blank(*BIG_PAW)
+    fur, pink, gold = palette.RAMPS["fur"], palette.RAMPS["pink"], palette.RAMPS["gold"]
+    aside = np.abs(y - 15.3)
+    wrist = (x > 1) & (x < 12) & (aside < np.where(x < 2, 6.4, 7.6 - 0.1 * np.maximum(0, 6 - x)))
+    # De quem é cada ponto: do dedo, onde ele passa da palma, da palma ou do punho.
+    parts = _ovals(x, y, FINGERS)
+    owner = np.where(wrist, 0, -1)
+    tone = np.select([y < 12, y < 19.5], [5, 4], 3)
+    for index, (cx, cy, _rx, ry, _turn) in enumerate(FINGERS):
+        mine = (parts[index] > 0) & ((index == 0) | (parts[index] > parts[0]) | (parts[0] <= 0))
+        owner[mine] = index + 1
+        fall = ((x - cx) * 0.35 + (y - cy) * 0.94) / ry
+        tone[mine] = np.select([fall < 0.28, fall < 0.74], [5, 4], 3)[mine]
+    body = owner >= 0
+    # A dobra entre um dedo e outro, e entre eles e a palma.
+    under = np.roll(owner, -1, 0)
+    tone[(owner > 0) & (under > 0) & (owner != under)] = 2
+    image[body, :3] = np.array([palette.rgb(color) for color in fur], np.uint8)[tone[body]]
+    image[body, 3] = 255
+    for pad_ovals in PADS:
+        mask = _ovals(x, y, pad_ovals).max(0) > 0
+        rows, columns = np.nonzero(mask)
+        fall = ((x - columns.mean() - 0.5) * 0.35 + (y - rows.mean() - 0.5) * 0.94) / (np.ptp(rows) + 1) * 2
+        for part, color in ((mask, pink[3]), (mask & (fall > 0.42), pink[2]), (mask & (fall < -0.5), pink[4])):
+            _put(image, part, color)
+    collar = body & (x > 3) & (x < 8)
+    for part, color in ((collar, pink[3]), (collar & (y > 18.5), pink[2]), (collar & (y < 10.5), pink[4]), (collar & (x > 7), pink[1])):
+        _put(image, part, color)
+    stud = np.hypot(x - 5.5, aside) < 2.3
+    _put(image, stud, gold[3])
+    _put(image, stud & (y < 15) & (x < 6), gold[4])
+    return fx.outline(image)
 
 
 def panel():

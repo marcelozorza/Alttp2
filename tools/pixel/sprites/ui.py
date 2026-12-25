@@ -78,6 +78,7 @@ def items():
         "ui_slot": hud.slot,
         "ui_pointer": interface.pointer,
         "ui_paw": partial(interface.pointer, interface.PAW),
+        "ui_paw_big": interface.big_paw,
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
