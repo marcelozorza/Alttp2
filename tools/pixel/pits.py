@@ -141,15 +141,15 @@ def tarn():
     waves = fbm(AREA.shape, AREA.cells(20, 2.2), 283, 2)
     swell = fbm(AREA.shape, AREA.cells(8, 1.4), 285, 2)
     light = (deep - deep.min()) / (deep.max() - deep.min()) * 0.7 + waves * 0.5 + swell * 0.3
-    index = despeckle(np.digitize(light, np.quantile(light, (0.22, 0.50, 0.78, 0.955))))
+    index = despeckle(np.digitize(light, np.quantile(light, (0.14, 0.38, 0.66, 0.92))))
     h, w = AREA.shape
     rng = Rng(287)
     for _ in range(AREA.amount(0.8)):
         y, x, wide = rng.randint(0, h), rng.randint(0, w), rng.uniform(9, 17)
-        for scale, tone in ((1.0, 4), (0.45, 3)):
+        for scale, tone in ((1.0, 5), (0.45, 4)):
             _ring(index, y, x, wide * scale, rng, tone)
-    slate, stone = palette.RAMPS["slate"], palette.RAMPS["stone_brick"]
-    return _tint(index, (palette.BLACK, slate[0], stone[1], slate[1], stone[2]))
+    slate, brick, wall = (palette.RAMPS[name] for name in ("slate", "stone_brick", "stone_wall"))
+    return _tint(index, (palette.BLACK, slate[0], brick[1], slate[1], wall[2], slate[2]))
 
 
 def _stamp(out, spots, y, x, value):
