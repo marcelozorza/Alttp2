@@ -160,8 +160,8 @@ def items():
     stone.clip("idle", [o.save_stone]).clip("lit", [partial(o.save_stone, 1.0)])
     wheel = Sheet("pinwheel", (57, 69), (27, 60))
     wheel.clip("spin", [partial(o.pinwheel, i / 16) for i in range(16)], ticks=2)
-    fan = Sheet("fan", (54, 69), (27, 57))
-    fan.turn("spin", lambda t, _yaw: o.fan(t), 6, 2)
+    fan = Sheet("fan", (54, 69), (27, 57), side=o.FAN_SIDE)
+    fan.turn("spin", o.fan, 6, 2)
     switch = Sheet("floor_switch", (48, 48), (24, 24), loose=True)
     switch.clip("up", [partial(plates.switch, 0.0)])
     # A pedra afunda em dois tempos, a gema acende em branco e assenta no ouro. Solta, ela volta.
