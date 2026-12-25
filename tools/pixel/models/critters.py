@@ -120,22 +120,29 @@ def cat(clip, t):
 # ------------------------------------------------------------------ cubo de gelo
 
 
-def _rills(local, _model, _part):
-    """Água que congelou escorrendo: sulcos de alto a baixo, mais fracos embaixo da cara,
-    e o pé mais claro."""
+def _ridges(local, _model, _part):
+    """Pingos que congelaram colados uns nos outros, de alto a baixo: cada um tem a crista
+    acesa do lado da luz, que falha aqui e ali, e o sulco fundo do outro. O pé é mais claro,
+    onde a luz se junta."""
     x, y, z = local.T
     around = np.arctan2(x, z)
-    wave = np.sin(around * 8.0 + np.sin(y * 0.34 + around * 2.0) * 0.9)
-    tone = np.where(wave > 0.72, 0.13, np.where(wave < -0.80, -0.10, 0.0))
-    tone = np.where((np.abs(around) < 1.1) & (y > -1.0), tone * 0.35, tone)
-    return {}, (tone + np.clip(-y * 0.016, -0.12, 0.16)).astype(np.float32)
+    turn = (around + 0.16 * np.sin(around * 3.0 + 1.0)) * 13.0 / TAU + 0.62 + np.sin(y * 0.24 + around * 2.0) * 0.14
+    place, own = turn % 1.0, np.floor(turn) % 13.0
+    foot = np.clip((np.sin(own * 2.4) * 2.0 - y) * 0.09, 0.0, 0.40)
+    lit = (np.sin(y * 0.36 + own * 2.4) > -0.62) & ~((np.abs(x) < 6.0) & (z > 0) & (y > -2.0))
+    tone = np.where((place < 0.34) & lit, 0.28, np.where(place > 0.72, foot * 0.4 - 0.26, foot))
+    return {}, tone.astype(np.float32)
 
 
-def _twist(local, _model, _part):
-    """Ponta torcida como uma broca."""
-    x, y, z = local.T
-    wave = np.sin(y * 1.02 - np.arctan2(x, z))
-    return {}, np.where(wave > 0.45, 0.13, np.where(wave < -0.45, -0.17, 0.0)).astype(np.float32)
+def _twist(spin):
+    """Ponta torcida como uma broca, que no bote gira. spin conta as voltas."""
+
+    def paint(local, _model, _part):
+        x, y, z = local.T
+        wave = np.sin(y * 1.02 - np.arctan2(x, z) - spin * TAU)
+        return {}, np.where(wave > 0.35, 0.08, np.where(wave < -0.45, -0.58, 0.0)).astype(np.float32)
+
+    return Material("rime", shift=0.02, gloss=0.1, paint=paint, contrast=0.9)
 
 
 def _drifts(local, _model, _part):
@@ -147,42 +154,63 @@ def _drifts(local, _model, _part):
     return {}, np.where(low & some & (y > 1.2), -0.2, 0.0).astype(np.float32)
 
 
-# Mais fundos do que parece certo na folha, porque as tochas da geleira os clareiam.
-ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
-ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
-ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
+ICE_PLAIN = Material("rime", shift=0.06, gloss=0.3, contrast=0.9)
+ICE_DROP = Material("rime", shift=-0.10, gloss=0.1, paint=_ridges)
+ICE_FACE = Material("rime", contrast=0.8, sheen=lambda value, *_: ({}, np.clip(value - 0.14, 0.2, 0.49)))
 SNOW = Material("frost", shift=0.16, contrast=0.9)
 SNOW_TOP = Material("frost", shift=0.16, contrast=0.9, paint=_drifts)
+WOOL = Material("red", shift=-0.02, contrast=0.8)
+CUFF = Material("bone", shift=0.10, contrast=0.6)
 CHEEK = [".sss.", "sssss", ".sss."]
-# A estalactite é corada. O cubo tem a maçã do rosto cavada, em sombra, porque corado ele
-# não ameaçava.
-BLUSH, HOLLOW_CHEEK = "#fbb4bd", "#33629f"
+HOLLOW_CHEEK = "#1f3a72"
 FROWN = {
-    "grumpy": [".kkkkk.", "kk...kk"],
+    "grumpy": ["..kkkkk..", ".kwkwkwk.", "kk.....kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
-    "spiral": ["kk..kk..k", "..kk..kk."],
-    "tired": ["..kkk..", ".k...k."],
+    "spiral": ["ww..ww..w", "..ww..ww."],
 }
-FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d"}
+FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d", "w": "#ecfaff"}
+ICE_EYES = {
+    "grumpy_l": ["kk.....", "wkkkk..", "wwwkkk.", ".wwkw..", ".wwkw..", "..ww..."],
+    "grumpy_r": [".....kk", "..kkkkw", ".kkkwww", "..wkww.", "..wkww.", "...ww.."],
+}
 
 
-def _frozen_face(m, mood, spread, z, cheek, tint, turn=0.1, rise=0.05):
+def _frozen_face(m, mood, spread, z, turn=0.1, rise=0.05, hollow=None):
     """Cara brava dos dois inimigos de gelo, à altura da origem."""
-    eyes(m, spread, 0, z, mood, spread=turn, rise=rise, depth=7)
-    for side in (-1, 1):
-        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"s": tint}, (side * turn * 1.4, rise, 1), depth=7)
+    if hollow:
+        m.ball(hollow[0], hollow[1], ICE_FACE, blend=1)
+    if mood == "grumpy":
+        for side, name in ((-1, "grumpy_l"), (1, "grumpy_r")):
+            m.stamp((side * spread, 0, z), ICE_EYES[name], {"k": "#120d18", "w": "#ecfaff"}, (side * turn, rise, 1), depth=7)
+    else:
+        eyes(m, spread, 0, z, mood, {"k": "#ecfaff"}, spread=turn, rise=rise, depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
 
 
-def _snow_cap(m, wide, top, deep):
-    """Neve em cima do bloco, que transborda em gomos."""
-    m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW_TOP, round=2.8)
-    for x, drop, r in ((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4)):
-        for way in (-1, 1):
-            m.ball((x * wide / 20.6 * way, top - drop, (deep - 2.4) * way), (r, 4.4, 3.8), SNOW, blend=2)
-    for z, drop in ((-7.0, 1.4), (4.6, 3.4)):
-        for way in (-1, 1):
-            m.ball((way * (wide - 2.4), top - drop, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
+def _mitten(m, shoulder, hand, side):
+    """Luva de lã do tamanho da mão, com punho e polegar, na ponta do braço."""
+    shoulder, hand = np.array(shoulder, float), np.array(hand, float)
+    way = (hand - shoulder) / np.linalg.norm(hand - shoulder)
+    m.limb(shoulder, hand - way * 3.4, 3.4, 2.9, ICE_PLAIN, blend=2)
+    m.limb(hand - way * 3.6, hand - way * 2.4, 3.1, 3.1, CUFF)
+    m.limb(hand - way * 1.0, hand + way * 1.8, 3.1, 3.4, WOOL)
+    m.limb(hand - way * 0.6 + np.array([0, 0.6, 1.8]), hand + way * 0.8 + np.array([-side * 0.4, 1.8, 4.2]), 1.6, 1.4, WOOL)
+
+
+def _snow_cap(m, wide, top, deep, blown=0.0, turn=0.0):
+    """Neve em cima do bloco, que transborda em gomos. blown, de 0 a 1, é o vento do bote: a
+    capa fica para trás do bloco, e os gomos de trás se esticam e batem."""
+    flap = lambda i: blown * max(0.0, math.sin(turn + i * 1.9))
+    with m.push((0, blown * (0.9 + 0.7 * math.sin(turn)), -blown * (2.6 + 0.8 * math.cos(turn)))):
+        m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW_TOP, round=2.8)
+        for i, (x, drop, r) in enumerate(((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4))):
+            for way in (-1, 1):
+                tail = 1 - way
+                at = (x * wide / 20.6 * way, top - drop - flap(i) * (0.6 + tail), (deep - 2.4) * way - blown * tail)
+                m.ball(at, (r, 4.4, 3.8), SNOW, blend=2)
+        for i, (z, drop) in enumerate(((-7.0, 1.4), (4.6, 3.4))):
+            for way in (-1, 1):
+                m.ball((way * (wide - 2.4), top - drop - flap(i + way) * 1.4, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
 
 
 def cube(clip, t, view):
@@ -192,7 +220,7 @@ def cube(clip, t, view):
     m = figure(1.0)
     stride = 11.4 if view == "side" else 14.0
     (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    mood, squash, lean, roll, drop = "grumpy", 1.0, 0.0, 0.0, 0.0
+    mood, squash, lean, roll, drop, blown = "grumpy", 1.0, 0.0, 0.0, 0.0, 0.0
     hands = [(-25.5, -6.0, 4.0), (25.5, -6.0, 4.0)]
     if clip == "idle":
         squash = 1.0 + wave * 0.03
@@ -203,7 +231,7 @@ def cube(clip, t, view):
         squash, drop, lean = 0.82 + wave * 0.02, 2.0, -8.0
         hands = [(-27.0, 2.0, -6.0), (27.0, 2.0, -6.0)]
     elif clip == "lunge":
-        lean, squash = 15.0, 1.04
+        lean, squash, blown = 15.0, 1.04, 1.0
         hands = [(-24.0, 1.0, -13.0), (24.0, 1.0, -13.0)]
         lz, rz, ll, rl = -14.0, -9.0, 3.0 + wave, 3.0 - wave
     elif clip == "recover":
@@ -218,19 +246,30 @@ def cube(clip, t, view):
     with m.push((0, 7.0 - drop + bounce * 1.6, 0), (lean, 0, roll)):
         height = 15.6 * squash
         wide = 20.6 / math.sqrt(squash)
-        m.box((0, height, 0), (wide, height, 15.4), ice.cube((wide, height, 15.4)), round=5.4)
-        _snow_cap(m, wide, height * 2.0, 15.4)
+        m.box((0, height, 0), (wide, height, 15.4), ice.cube((wide, height, 15.4), "rime", frost=0.14, creep=4.0, calm=((-0.6, -0.6), (12.6, 8.6))), round=5.4)
+        _snow_cap(m, wide, height * 2.0, 15.4, blown, turn)
+        if clip == "lunge":
+            # Duas lascas de neve que ficam para trás, uma de cada lado.
+            for side, high, late in ((-1, 23.0, 0.0), (1, 15.0, 0.5)):
+                gone = (t + late) % 1.0
+                at = (side * (wide - 1.0 + 4.0 * gone), high + 8.0 * gone * (1 - gone), -15.0 - 12.0 * gone)
+                m.box(at, (1.9, 1.6, 1.7), SNOW, rot=(360 * gone, 40, 200 * gone), round=0.4)
         for hand, side in zip(hands, (-1, 1)):
             palm = (hand[0], height + hand[1], hand[2])
-            m.limb((side * (wide - 1.6), height - 1.0, 1.0), palm, 4.0, 4.0, ICE_PLAIN, blend=2)
-            m.ball(palm, 4.9, SNOW)
+            _mitten(m, (side * (wide - 1.6), height - 1.0, 1.0), palm, side)
         with m.push((0, height + 3.6, 0)):
-            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0), HOLLOW_CHEEK)
+            _frozen_face(m, mood, 8.0, 15.4)
     m.pop()
     return m
 
 
 # ------------------------------------------------------------------ estalactite
+
+
+# O vão do capuz em que fica a cara, com o meio e o tamanho: em pé e no bote, em que o corpo
+# deita e a cara fica na parte mais larga dele.
+HOOD_UP = ((0, -3.8, 5.0), (11.8, 11.2, 9.0))
+HOOD_DOWN = ((0, -0.2, 5.8), (12.4, 12.8, 10.2))
 
 
 def icicle(clip, t, view):
@@ -242,20 +281,24 @@ def icicle(clip, t, view):
     (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
     mood, lean, roll, drop, curl = "grumpy", 0.0, 0.0, 0.0, 1.0
     hands = [(-19.0, 9.0, 5.0), (19.0, 9.0, 5.0)]
-    stretch, up = 1.0, 0.0
+    stretch, up, spin = 1.0, 0.0, 0.0
+    # A ponta pende um quadro depois do resto.
+    late = math.sin(turn - TAU / 8)
+    hang = 0.0
     if clip == "idle":
-        curl = 1.0 + wave * 0.2
+        curl, hang, stretch = 1.05 + wave * 0.16, late * 0.32, 1.0 - wave * 0.03
+        hands = [(-19.0, 9.0 - late * 0.9, 5.0), (19.0, 9.0 - late * 0.9, 5.0)]
     elif clip == "walk":
-        roll, curl = sway * 6.0, 1.0 - sway * 0.5
+        roll, curl, hang = sway * 6.0, 1.0 - sway * 0.5, -late * 0.3
         hands = [(-19.0, 9.0, 5.0 - sway * 7), (19.0, 9.0, 5.0 + sway * 7)]
     elif clip == "windup":
-        drop, curl, stretch, lean = 3.0, 1.5 + wave * 0.2, 0.88, -10.0
+        drop, curl, hang, stretch, lean = 3.0, 1.5 + wave * 0.2, late * 0.3, 0.88, -10.0
         hands = [(-20.0, 25.0, 4.0), (20.0, 25.0, 4.0)]
     elif clip == "lunge":
-        lean, curl, stretch, up = 82.0, 0.0, 1.52, 13.0
+        lean, curl, stretch, up, spin = 82.0, 0.0, 1.52, 13.0, t
         hands = [(-19.0, 5.0, -5.0), (19.0, 5.0, -5.0)]
     elif clip == "recover":
-        mood, roll, curl = "spiral", wave * 5.0, 1.7
+        mood, roll, curl, hang = "spiral", wave * 5.0, 1.7, late * 0.3
         hands = [(-18.0, 3.0, 7.0), (18.0, 3.0, 7.0)]
     elif clip == "hit":
         mood, lean, curl = "squint", -16.0, 0.4
@@ -269,21 +312,22 @@ def icicle(clip, t, view):
                 m.limb((side * 7.0, 2.0, 0), (side * 8.6, -9.0 + wave * side * 2, -2.0), 4.6, 4.0, ICE_PLAIN, blend=2)
         m.ball((0, 11.0, 0), (16.0, 13.0, 13.6), ICE_DROP)
         m.limb((0, 14.0, 0), (0, 30.0 * stretch, -0.6), 13.8, 8.6, ICE_DROP, blend=6)
-        # A gola de neve, em gomos, no pé da ponta.
+        # A gola de neve, em gomos, no pé da ponta. No bote ela e a ponta giram como uma broca, cada
+        # uma um quarto do passo dela por quadro.
         neck = np.array([0, 32.0 * stretch, -0.6])
         for i in range(8):
-            around = math.tau * i / 8 + 0.3
+            around = TAU * i / 8 + 0.3 + spin * TAU / 4
             m.ball(neck + np.array([math.sin(around) * 7.6, (i % 2) * 1.2 - 2.2, math.cos(around) * 7.4]), (4.2, 3.4, 4.0), SNOW, blend=2)
         tip = neck + np.array([curl * 5.0, 10.0 * stretch, -0.4])
-        m.limb(neck, tip, 8.0, 5.0, ICE_HORN, blend=2)
-        end = tip + np.array([curl * 9.0, 4.0 + (1 - min(1.0, curl)) * 14.0 * stretch - curl * 4.0, 0])
-        m.limb(tip, end, 5.0, 0.8, ICE_HORN, blend=3)
+        horn, droop = _twist(spin), curl + hang
+        m.limb(neck, tip, 8.0, 5.0, horn, blend=2)
+        end = tip + np.array([droop * 9.0, 4.0 + (1 - min(1.0, droop)) * 14.0 * stretch - droop * 4.0, 0])
+        m.limb(tip, end, 5.0, 0.8, horn, blend=3)
         for hand, side in zip(hands, (-1, 1)):
-            m.limb((side * 13.0, 14.0, 1.0), hand, 3.9, 3.8, ICE_PLAIN, blend=2)
-            m.ball(hand, 4.5, SNOW)
+            _mitten(m, (side * 13.0, 14.0, 1.0), hand, side)
         # No bote o corpo deita, e a cara passa para o lado de cima.
         with m.push((0, 20.6, 0), (180.0 if up else 0.0, 0, 0)):
-            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), BLUSH, 0.3, -0.7 if up else 0.05)
+            _frozen_face(m, mood, 5.8, 12.0, 0.3, -0.7 if up else 0.05, HOOD_DOWN if up else HOOD_UP)
     m.pop()
     return m
 

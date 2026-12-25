@@ -31,9 +31,10 @@ def _split(u, v):
     return near
 
 
-def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72):
+def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72, frost=0.06, creep=0.0, calm=None):
     """Gelo de um bloco com esta metade: as quinas foscas, o miolo fundo, que clareia
-    embaixo, onde a luz se junta, bolhas, dois reflexos na frente e uma trinca atrás."""
+    embaixo, onde a luz se junta, bolhas, dois reflexos na frente e uma trinca atrás. frost é
+    quanto as quinas clareiam, e calm, o meio e a metade da área da frente sem reflexo."""
     wide, tall, deep = half
 
     def paint(local, _model, _part):
@@ -42,13 +43,22 @@ def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72):
         u = np.where(aside, -z * np.sign(x), x * np.where(z < 0, -1.0, 1.0))
         edge = np.minimum(np.where(aside, deep, wide) - np.abs(u), tall - np.abs(y))
         inner = edge > 4.4
+        if creep:
+            # A geada entra das quinas para o miolo em pontas, e mais fundo nos cantos.
+            ends = np.hypot(np.maximum(np.abs(u) - np.where(aside, deep, wide) + 9.0, 0), np.maximum(np.abs(y) - tall + 9.0, 0))
+            tips = np.abs(np.sin(u * 0.47 + np.sin(y * 0.41) * 1.2)) * np.abs(np.sin(y * 0.52 + np.sin(u * 0.36) * 1.4))
+            inner = (edge > 2.2 + creep * tips) & (ends < 8.4 - creep * 0.4 * tips)
         low = np.clip(0.5 - y / tall * 0.5, 0, 1)
-        lit = np.where(inner, -0.15 + 0.26 * low**2, 0.06)
+        lit = np.where(inner, -0.15 + 0.26 * low**2, frost)
         lit = np.where(inner & (edge < 5.6), lit - 0.08, lit)
         lit = np.where(inner, _bubbles(u, y, lit), lit)
         front = ~aside & (z > 0)
         band = (x * 0.9 - y + 60.0) % 34.0
         lit = np.where(front & ((band < 3.4) | ((band > 5.6) & (band < 7.0))), lit + 0.17, lit)
+        if calm:
+            (at, up), (across, high) = calm
+            face = front & (np.hypot((x - at) / across, (y - up) / high) < 1)
+            lit = np.where(face, np.minimum(lit, -0.12), lit)
         gap = np.where(front, 99.0, _split(u, y))
         lit = np.where(gap < 0.7, 0.30, np.where(gap < 1.7, lit - 0.10, lit))
         return {}, lit.astype(np.float32)

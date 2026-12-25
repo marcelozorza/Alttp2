@@ -28,6 +28,9 @@ RAMPS = {
     "blue": ["#141a42", "#1d2f70", "#2a53a8", "#3f84d8", "#6fbaf1", "#b4e4ff", "#ecfbff"],
     "frost": ["#3a7bd0", "#5399e0", "#74b7ef", "#97d0f8", "#bde5fd", "#e0f5ff", "#ffffff"],
     "ice": ["#1f3a72", "#33629f", "#5a93c8", "#8bc0e4", "#bfe2f5", "#ecfaff"],
+    # O gelo dos bichos: do sulco fundo pula para a crista branca. Os tons do meio são os do
+    # lago e da neve da geleira, e com eles o corpo sumia no chão.
+    "rime": ["#182450", "#1f3a72", "#38599c", "#cee0f0", "#ecfaff", "#ffffff"],
     "purple": ["#1b1036", "#321d5b", "#52338c", "#7c53bd", "#aa83e2", "#d9bcfb"],
     "magenta": ["#3c0f45", "#6d1a6e", "#a92c9c", "#dd55c6", "#f796e4", "#ffd4f4"],
     "orange": ["#4a1a24", "#7d2f28", "#b5522d", "#de8037", "#f7b159", "#ffdf9b"],
