@@ -84,6 +84,8 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		if _shape.is_floor(cell):
 			_paint_shadows(canvas, look, cell)
+	for one: Array in decor.pedestals:
+		Pedestal.paint_base(canvas, look, one[0], one[1])
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.ground.strewn:
@@ -283,6 +285,9 @@ func _is_brink(cell: Vector2i) -> bool:
 
 func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var atlas := look.atlas
+	if look.pedestals and _shape.pedestal_at(cell).has_area():
+		_paint_under(canvas, look, cell)
+		return
 	var is_low := _shape.is_low(cell)
 	if is_low:
 		_paint_lid(canvas, atlas, cell)
@@ -301,6 +306,17 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 			_paint_side(canvas, atlas, cell, side)
 		else:
 			_paint_nooks(canvas, atlas, cell, side)
+
+
+## O piso embaixo de um pedestal, que aparece nas quinas dele, na altura do que há ao lado. No
+## céu aberto não há piso.
+func _paint_under(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	var beside := _shape.pedestal_at(cell).position + Vector2i.LEFT
+	if _map.is_pit(beside):
+		return
+	var level := _map.height_level(beside)
+	var from := TileAtlas.pattern(TileAtlas.FLOORS[level], cell, TileAtlas.FLOOR_PATTERNS[level])
+	TileAtlas.stamp(canvas, look.atlas, from, cell)
 
 
 ## A face do norte. skip é quanto do alto da casa fica como está, em pixels do mundo.

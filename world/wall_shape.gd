@@ -173,6 +173,16 @@ func is_low(cell: Vector2i) -> bool:
 	return block.size.y == LOW_BLOCK and ChapterMap.cells_in(block).all(is_wall)
 
 
+## O bloco solto e quadrado de LOW_BLOCK casas de lado de que a parede faz parte, ou nada. Ele
+## não encosta em outra parede nem na borda da sala, e nele cabe um pedestal (Pedestal).
+func pedestal_at(cell: Vector2i) -> Rect2i:
+	if not is_wall(cell):
+		return Rect2i()
+	var block := _block_of(cell)
+	var fits := block.size == Vector2i.ONE * LOW_BLOCK and is_low(cell)
+	return block if fits else Rect2i()
+
+
 ## Verdadeiro na casa de parede sozinha, entre dois degraus ou duas grades. Sem espaço para a
 ## face dos lados, ela só mostra a da frente.
 func is_stub(cell: Vector2i) -> bool:

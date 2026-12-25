@@ -277,6 +277,8 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 			enliven(decor.area, one)
 		for cell: Vector2i in decor.pillars:
 			actors.add_child(Pillar.new(cell, decor.look.pillar))
+		for one: Array in decor.pedestals.filter(func(some: Array) -> bool: return some[2]):
+			actors.add_child(Pedestal.new(one[0], decor.look, one[1]))
 		_populate(decor, actors)
 
 

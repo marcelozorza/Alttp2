@@ -85,7 +85,7 @@ func _dig_den(den: Texture2D) -> void:
 			var hole := Rect2(foot - Vector2(size.x / 2.0, size.y), size)
 			var around := hole.grow_individual(DEN_GAP, 0.0, DEN_GAP, 0.0)
 			var ends := [around.position, Vector2(around.end.x, around.position.y)]
-			if ends.map(ChapterMap.cell_of).all(_map.is_face) and _decor.is_bare(around):
+			if ends.map(ChapterMap.cell_of).all(_decor.is_face) and _decor.is_bare(around):
 				_decor.hangings.append([den, hole.position])
 				_move_in(foot, yard)
 				return
@@ -97,7 +97,7 @@ func _is_in_sight(wall: Vector2i) -> bool:
 	var area := _decor.area
 	var from_side := mini(wall.x - area.position.x, area.end.x - 1 - wall.x)
 	var least := RoomDecor.KEYS_TAB if wall.y == area.position.y else 1.0
-	return _map.is_face(wall) and from_side >= least
+	return _decor.is_face(wall) and from_side >= least
 
 
 ## O piso livre em frente à toca, que fica na linha de cima dele.
