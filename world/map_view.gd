@@ -31,6 +31,11 @@ const LAMP_HEIGHT := 20.0
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
+## Ticks entre uma pá do moinho e outra na claraboia, quanto cada uma tira dos raios e em
+## quantos degraus.
+const SAIL_REST := 175
+const SAIL_FADE := 0.4
+const SAIL_STEPS := 3
 ## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
 ## quanto um ossinho ocupa em volta do meio dele, em pixels. Também quanto uma delas passa do
 ## lugar que esconde, para a que está na beira da tela contar.
@@ -70,10 +75,13 @@ var _seen := Rect2()
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
+## A pá do moinho que passa na frente de cada um deles.
+var _sails: Dictionary[Sprite2D, Loops] = {}
 ## A folha das poças, para as pegadas saberem onde há água.
 var _pools := RoomPainter.POOLS.get_image()
-## Material das luzes, que somam em vez de cobrir.
+## Material das luzes, que somam em vez de cobrir, e o da sombra que desconta uma delas.
 var _adds := CanvasItemMaterial.new()
+var _takes := CanvasItemMaterial.new()
 
 
 ## Um pedaço do chão e das paredes de uma sala.
@@ -158,6 +166,7 @@ class LampShadow:
 
 func _init() -> void:
 	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_takes.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
 	process_physics_priority = Stage.AFTER_CAMERA
 
 
@@ -167,6 +176,8 @@ func _process(_delta: float) -> void:
 	for beam: Sprite2D in _beams:
 		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
+		if _sails.has(beam):
+			beam.modulate.a *= 1.0 - SAIL_FADE * _shade_of(_sails[beam])
 	if _waiting:
 		_unveil(Stage.view_of(self))
 	elif _stale:
@@ -408,6 +419,8 @@ func _add_daylight(room: RoomCanvas) -> void:
 	canvas.glows = room.decor.glows
 	canvas.material = _adds
 	room.add_child(canvas)
+	if look.sail and room.decor.overhead != RoomDecor.NOWHERE:
+		_add_sail(room, look)
 	# Os vitrais da peça do chefe acendem também a parede em volta deles.
 	if look.window_lights.has(look.lair) and room.decor.lair_place.has_area():
 		var panes := room.decor.lair_place.get_center()
@@ -417,6 +430,25 @@ func _add_daylight(room: RoomCanvas) -> void:
 		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
 		var reach := maxf(texture.get_width(), WINDOW_REACH)
 		lights.append([middle, reach, look.glow_of(texture), 0.0])
+
+
+## A pá do moinho que gira lá fora: a sombra dela cruza a luz da claraboia no piso, e só ela.
+func _add_sail(room: RoomCanvas, look: DungeonTheme) -> void:
+	var sail := Loops.of(look.sail, [room.decor.overhead])
+	sail.rest = SAIL_REST
+	sail.material = _takes
+	room.add_child(sail)
+	enliven(room.decor.area, sail)
+	_sails[_beams.back()] = sail
+
+
+## Quanto da claraboia a pá tapa neste tick, de 0 a 1, em degraus.
+func _shade_of(sail: Loops) -> float:
+	var count := sail.sheet.length(sail.clip)
+	var turn := sail.sheet.duration(sail.clip) + sail.rest
+	var step := Clock.tick % turn / sail.sheet.pace(sail.clip)
+	var depth := mini(step + 1, count - step) * 2.0 / count
+	return maxf(ceilf(depth * SAIL_STEPS), 0.0) / SAIL_STEPS
 
 
 ## Os faróis da peça do chefe: a poça no piso e o facho no ar, do vidro até ela.

@@ -1,5 +1,7 @@
 """Vitrais dos castelos, a luz que cada janela põe no piso e o sol das ruínas."""
 
+import functools
+
 from .. import glass
 from ..sheet import Sheet, Still
 
@@ -35,6 +37,7 @@ def items():
         Still("mill_skylight", lambda: glass.skylight(150, 108, 2, 2, 8)),
         Still("kennel_skylight", lambda: glass.skylight(150, 108, 6, 1, 8)),
         Still("keep_skylight", lambda: glass.skylight(150, 120, 3, 3, 6, "purple")),
+        Sheet("mill_sail", (150, 108), (75, 54), loose=True).run("pass", functools.partial(glass.sail_shadow, glass.skylight(150, 108, 2, 2, 8)), 18, 3, loop=False),
         Still("day_shaft", lambda: glass.sunbeam(300, 360, 150, 75)),
         Still("wall_shaft", lambda: glass.sunbeam(300, 360, 150, 75, from_wall=True)),
         Still("night_shaft", lambda: glass.sunbeam(300, 360, 150, 75, "purple")),

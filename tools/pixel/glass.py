@@ -390,6 +390,32 @@ def skylight(width, height, columns, rows, bar, ramp="gold", alpha=66, slant=0.2
     return image
 
 
+# A pá do moinho: a longarina e, atrás dela, a treliça, com a largura, a distância entre as ripas
+# de través e o lugar das que vão ao comprido.
+SPAR = 4.5
+LATTICE = 38.0
+RUNG = 16.0
+RAILS = (20.0, 36.0)
+
+
+def sail_shadow(light, t, hub=400, slant=0.24):
+    """O pedaço de light, a luz de uma claraboia no piso, que a pá do moinho tapa ao passar lá em
+    cima. O jogo desconta esse pedaço do que já somou. A pá gira no sentido do relógio, com o eixo
+    hub pixels abaixo da luz, e t a leva de um lado ao outro."""
+    height, width = light.shape[:2]
+    x, y = fx.grid(width, height)
+    x, y = x - width / 2 - slant * (y - height / 2), height + hub - y
+    turn = np.radians(-9.5 + 21.0 * t)
+    along, aside = y * np.cos(turn) + x * np.sin(turn), x * np.cos(turn) - y * np.sin(turn)
+    rungs = 2.0 - np.abs(np.mod(along, RUNG) - RUNG / 2)
+    rails = np.maximum.reduce([2.0 - np.abs(aside + rail) for rail in RAILS])
+    lattice = np.minimum(np.maximum(rungs, rails), np.minimum(-aside, aside + LATTICE))
+    wood = np.maximum(SPAR - np.abs(aside), lattice)
+    image = light.copy()
+    image[..., 3] = np.rint(light[..., 3] * 0.86 * np.clip(wood / 2 + 0.5, 0, 1))
+    return image
+
+
 def moonlight(width, height, fall, ramp="sky_wall", tone=4, alpha=96):
     """O luar de uma janela alta da parede do oeste, deitado no piso: nasce no pé da parede, desce
     fall pixels até a ponta do arco e traz a sombra do caixilho, um ferro ao comprido e dois de
