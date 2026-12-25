@@ -375,6 +375,19 @@ def lantern():
     return m
 
 
+def ceiling_lamp():
+    """O lampião pendurado no teto da mina, com a corrente que sobe dele."""
+    m = Model()
+    m.push(scale=1.16)
+    _lamp(m, 0, 0)
+    # Um elo de frente, um de lado, até sumir no escuro do teto.
+    for i in range(9):
+        y, iron = 34.6 + i * 3.6, IRON if i < 4 else DARK_IRON
+        m.limb((0, y - 1.0, 0), (0, y + 1.0, 0), 0.7 if i % 2 else 1.6, 0.7 if i % 2 else 1.6, iron)
+    m.pop()
+    return m
+
+
 def _lamp(m, x, z):
     m.ring((x, 30.6, z), 2.4, 0.8, IRON, rot=(90, 0, 0))
     m.cylinder((x, 26.4, z), 5.4, 1.6, IRON, top=2.4, round=0.6)

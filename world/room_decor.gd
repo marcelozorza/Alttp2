@@ -64,6 +64,11 @@ const PAIR_GAP := 3.0
 ## longo, e a menor distância entre duas iguais, em telas, que deixa a sala vizinha sem ela.
 const FEATURED := 90
 const FEATURE_GAP := 1.5
+## A quantas casas das chamas o meio de uma sala pede a luz do teto, o chão livre que ela
+## quer em volta, em casas, e o ponto que não existe.
+const DIM := 4.0
+const BEAM := Vector2i(4, 4)
+const NOWHERE := Vector2(-1.0, -1.0)
 
 ## Casas da sala e o tema dela.
 var area: Rect2i
@@ -75,8 +80,10 @@ var piers: Array[Vector2] = []
 var hangings: Array[Array] = []
 var brackets: Array[Array] = []
 var furniture: Array[Array] = []
-## A luz das janelas e do sol no piso: [desenho, canto].
+## A luz das janelas e do teto no piso: [desenho, canto].
 var glows: Array[Array] = []
+## Onde bate a que vem do teto, em pixels do mundo, ou NOWHERE.
+var overhead := NOWHERE
 ## O lugar da peça da sala do chefe, em pixels do mundo. O que ficaria atrás dela não entra.
 var lair_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
@@ -111,7 +118,6 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	ground = RoomFloor.new(map, area, look, hosts)
 	if hosts:
 		_host_boss()
-	_shine_on_emblem()
 	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(map.is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
@@ -129,6 +135,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	corners = RoomCorners.new(map, shape, self, _hung)
 	ground.scatter(torches)
+	_light_from_above(hosts)
 	habitat = Habitat.new(map, self, hosts)
 
 
@@ -153,13 +160,15 @@ func side_wicks() -> Array[Vector2]:
 	return points
 
 
-## O meio de cada tocha e luminária, de onde sai a luz.
-func lamps() -> Array[Vector2]:
-	var middles: Array[Vector2] = []
+## O meio de cada tocha e luminária, de onde sai a luz, e o lado em que fica a parede dela.
+func lamps() -> Dictionary[Vector2, Vector2]:
+	var middles: Dictionary[Vector2, Vector2] = {}
 	for corner: Vector2 in torches:
-		middles.append(corner + look.sconce.get_size() / 2.0)
+		middles[corner + look.sconce.get_size() / 2.0] = Vector2.UP
 	for piece: Array in brackets:
-		middles.append(piece[1] + (piece[0] as Texture2D).get_size() / 2.0)
+		var lamp: Texture2D = piece[0]
+		var wall := Vector2.LEFT if lamp == look.brackets[0] else Vector2.RIGHT
+		middles[piece[1] + lamp.get_size() / 2.0] = wall
 	return middles
 
 
@@ -468,11 +477,66 @@ func _host_boss() -> void:
 		_hung.append(lair_place)
 
 
-## O sol que entra pelo teto bate na peça do centro.
-func _shine_on_emblem() -> void:
-	if ground.emblems and look.sun_pool:
-		var middle := ground.emblems[0].place.get_center() * TileAtlas.TILE
-		glows.append([look.sun_pool, ArtTexture.snap(middle - look.sun_pool.get_size() / 2.0)])
+## A luz do teto: um raio que entra por uma claraboia ou, na mina, um lampião pendurado. Ela
+## cai no meio escuro do salão, uma por sala, e a do chefe fica sem. O sol das ruínas procura
+## antes a peça do centro.
+func _light_from_above(hosts: bool) -> void:
+	if not look.skylight and not look.ceiling_lamp:
+		return
+	var spot := NOWHERE
+	if look.lights_emblem and ground.emblems:
+		spot = ground.emblems[0].place.get_center()
+	elif not hosts:
+		spot = _dim_spot()
+	if spot == NOWHERE:
+		return
+	overhead = spot * TileAtlas.TILE
+	if look.skylight:
+		glows.append([look.skylight, ArtTexture.snap(overhead - look.skylight.get_size() / 2.0)])
+
+
+## O meio da peça do centro, se ela está longe das chamas, ou a quina entre quatro casas mais
+## longe delas, com o chão vazio em volta. NOWHERE na sala em que nada fica a DIM casas de uma.
+func _dim_spot() -> Vector2:
+	var fires: Array[Vector2] = lamps().keys()
+	for one: RoomFloor.Emblem in ground.emblems:
+		var middle := one.place.get_center()
+		var dark := _from_fires(middle, fires, DIM) > DIM
+		if dark and ChapterMap.cells_in(_beam_at(middle)).all(_map.is_clear):
+			return middle
+	var best := NOWHERE
+	var most := DIM
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var far := _from_fires(cell, fires, most)
+		if far > most and _is_hall(_beam_at(cell)):
+			best = cell
+			most = far
+	return best
+
+
+## A distância de um ponto à chama mais perto, em casas. Para de medir quando já é menor que
+## least.
+func _from_fires(spot: Vector2, fires: Array[Vector2], least: float) -> float:
+	var near := 0.0 if fires.is_empty() else INF
+	for fire: Vector2 in fires:
+		near = minf(near, spot.distance_to(fire / TileAtlas.TILE))
+		if near <= least:
+			break
+	return near
+
+
+## As casas que a luz do teto cobre em volta de um ponto.
+static func _beam_at(spot: Vector2) -> Rect2i:
+	return Rect2i(Vector2i(spot.floor()) - BEAM / 2, BEAM)
+
+
+## Verdadeiro no chão livre, plano e vazio, sem parede por perto.
+func _is_hall(beam: Rect2i) -> bool:
+	if not ground.is_open(beam) or ChapterMap.cells_in(beam.grow(1)).any(_map.is_wall):
+		return false
+	return ground.emblems.all(
+		func(one: RoomFloor.Emblem) -> bool: return not one.place.intersects(beam)
+	)
 
 
 func _holds_boss(cell: Vector2i) -> bool:

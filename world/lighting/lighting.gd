@@ -3,9 +3,11 @@ extends Node2D
 ## Luz da tela: escuro do ambiente, clarão das tochas e sombra das nuvens.
 ##
 ## O mapa de luz é uma imagem pequena, de um quarto da tela em cada lado, com
-## a cor do ambiente e as luzes somadas por cima. Ela ilumina o mundo num
-## desenho só, abaixo da interface. Assim cem luzes custam quase o mesmo que
-## uma, e nenhuma quebra o lote dos outros desenhos.
+## as luzes somadas. Ela ilumina o mundo num desenho só, abaixo da interface.
+## Assim cem luzes custam quase o mesmo que uma, e nenhuma quebra o lote dos
+## outros desenhos. O ambiente e os degraus de cada luz são do shader
+## (world/lighting/lighting.gdshader), que corta a soma em três tons. Duas
+## poças que se tocam viram uma só.
 ##
 ## Luz 1 mostra o desenho com a cor dele. Mais que isso clareia, e é o que faz
 ## a parede em volta de uma tocha acender. O mapa guarda até HEADROOM.
@@ -34,6 +36,14 @@ const HEADROOM := 2.0
 ## Clareira em volta do personagem, em pixels do mundo: ali o escuro do ambiente
 ## some. De dia, não muda nada.
 const PLAYER_REACH := 120.0
+## Até onde vai a poça das luzes fixas, com a beira, em pixels do mundo. A luz em si vai mais
+## longe, e é ela que estica as sombras.
+const POOL := 96.0
+## E do lado da parede em que a luz está presa: a face e a beira do topo, sem passar para o
+## chão que há atrás.
+const BEHIND := 30.0
+## A clareira das cenas sem ele.
+const NOWHERE := Vector2(-9999.0, -9999.0)
 ## Cor da luz de tudo que queima.
 const FIRE := Color("#ff942a")
 ## O que sobra da cor onde o sol não bate.
@@ -75,6 +85,9 @@ var _around := Rect2()
 var _map := SubViewport.new()
 var _canvas := Node2D.new()
 var _view := Rect2()
+## O que o mapa cobre: a tela, a partir de um múltiplo de SCALE. Assim cada ponto dele cai
+## sempre no mesmo lugar do mundo, e a beira das poças não anda com a câmera.
+var _covered := Rect2()
 
 
 ## Uma luz: um ponto do mundo ou um nó que ela acompanha.
@@ -85,6 +98,9 @@ class Source:
 	var at := Vector2.ZERO
 	var radius := 96.0
 	var color := Color.WHITE
+	## Até onde vai a poça dela e para que lado fica a parede que a segura, ou zero na solta.
+	var pool := 0.0
+	var wall := Vector2.ZERO
 	## Quanto a luz treme, de 0 a 1.
 	var flicker := 0.0
 	var phase := 0.0
@@ -93,7 +109,8 @@ class Source:
 	var life := -1
 	## De 0 a 1: apaga aos poucos fora da sala em curso.
 	var presence := 1.0
-	## Com que força chega à tela neste tick.
+	## Com que força chega à tela neste tick, sem o tremor e com ele.
+	var steady := 0.0
 	var power := 0.0
 
 	## Onde está, no mundo.
@@ -110,18 +127,25 @@ class Source:
 	func is_over() -> bool:
 		return life >= 0 and Clock.tick - born >= life
 
-	## Com que força brilha neste tick.
+	## Com que força brilha neste tick, sem o tremor.
 	func strength() -> float:
 		if node and not node.is_visible_in_tree():
 			return 0.0
-		var shine := presence
-		if life >= 0:
-			shine *= 1.0 - float(Clock.tick - born) / life
-		if flicker > 0.0:
-			var beat := Clock.tick * 0.19 + phase
-			var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
-			shine *= 1.0 + wave * flicker
-		return shine
+		return presence * (1.0 - float(Clock.tick - born) / life if life >= 0 else 1.0)
+
+	## O tremor da chama neste tick, em volta de zero.
+	func tremor() -> float:
+		if flicker <= 0.0:
+			return 0.0
+		var beat := Clock.tick * 0.19 + phase
+		var wave := sin(beat) * 0.5 + sin(beat * 2.3 + 1.0) * 0.3 + sin(beat * 5.1) * 0.2
+		return wave * flicker
+
+	## A cor dela no mapa. O canal mais forte, que marca a beira dos degraus, fica parado. No
+	## tremor só os outros mudam: a chama esquenta e esfria, e a poça não ferve.
+	func glow() -> Color:
+		var peak := color.v
+		return color.lerp(Color(peak, peak, peak), tremor()) * steady
 
 
 ## Acende uma luz presa a um nó, ou devolve null numa cena sem iluminação.
@@ -157,11 +181,13 @@ static func burst(at: Vector2, radius: float, color: Color, ticks: int) -> void:
 	current._loose.append(source)
 
 
-## Luz fixa num ponto do mundo.
-func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0) -> void:
+## Luz fixa num ponto do mundo. wall é o lado em que fica a parede que a segura.
+func add_at(at: Vector2, radius: float, color: Color, flicker := 0.0, wall := Vector2.ZERO) -> void:
 	var source := Source.new()
 	source.at = at
 	source.radius = radius
+	source.pool = minf(radius, POOL)
+	source.wall = wall
 	source.color = color
 	source.flicker = flicker
 	source.phase = at.x * 0.37 + at.y * 0.73
@@ -185,12 +211,13 @@ func _ready() -> void:
 	z_index = LAYER
 	_shown = ambient
 	_map.disable_3d = true
-	_map.size = Vector2i((Stage.SCREEN / SCALE).ceil())
+	_map.size = Vector2i((Stage.SCREEN / SCALE).ceil()) + Vector2i.ONE
 	_map.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_map.transparent_bg = false
 	add_child(_map)
 	_canvas.material = CanvasItemMaterial.new()
 	(_canvas.material as CanvasItemMaterial).blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_canvas.draw.connect(_draw_lights)
 	var base := Node2D.new()
 	base.draw.connect(_draw_base.bind(base))
@@ -198,7 +225,8 @@ func _ready() -> void:
 	_map.add_child(_canvas)
 	var look := ShaderMaterial.new()
 	look.shader = SHADER
-	look.set_shader_parameter("headroom", HEADROOM)
+	look.set_shader_parameter(&"headroom", HEADROOM)
+	look.set_shader_parameter(&"reach", PLAYER_REACH)
 	material = look
 	BODY.set_shader_parameter(&"glow", _map.get_texture())
 	BODY.set_shader_parameter(&"headroom", HEADROOM)
@@ -216,6 +244,7 @@ func _drop(node: Node2D) -> void:
 func _physics_process(delta: float) -> void:
 	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
 	_view = Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
+	_covered = Rect2((_view.position / SCALE).floor() * SCALE, Vector2(_map.size) * SCALE)
 	if not _around.encloses(_view):
 		_around = _view.grow(SLACK)
 		_near = _fixed.filter(_is_near)
@@ -230,6 +259,20 @@ func _physics_process(delta: float) -> void:
 	for child: Node in _map.get_children():
 		(child as CanvasItem).queue_redraw()
 	queue_redraw()
+	_tell_shaders()
+
+
+## O que os shaders leem neste tick: o ambiente, onde fica a clareira do Giorgino e que parte
+## do mundo o mapa cobre.
+func _tell_shaders() -> void:
+	var player := Player.find(get_tree())
+	var look := material as ShaderMaterial
+	look.set_shader_parameter(&"ambient", _shown)
+	look.set_shader_parameter(&"clearing", player.global_position if player else NOWHERE)
+	BODY.set_shader_parameter(
+		&"covered",
+		Vector4(_covered.position.x, _covered.position.y, _covered.size.x, _covered.size.y)
+	)
 
 
 ## Mede com que força uma luz chega à tela. step é quanto ela acende ou apaga por
@@ -239,7 +282,8 @@ func _weigh(source: Source, step: float) -> void:
 	if room.has_area():
 		source.presence = move_toward(source.presence, float(room.has_point(place)), step)
 	var reaches := source.radius > 0.0 and _view.grow(source.radius).has_point(place)
-	source.power = source.strength() if reaches else 0.0
+	source.steady = source.strength() if reaches else 0.0
+	source.power = source.steady * (1.0 + source.tremor())
 	if source.power > 0.0:
 		var foot := source.foot()
 		var bright := maxf(source.color.v, 0.01)
@@ -249,20 +293,16 @@ func _weigh(source: Source, step: float) -> void:
 
 ## O mapa de luz esticado sobre a parte do mundo que a câmera vê.
 func _draw() -> void:
-	draw_texture_rect(_map.get_texture(), _view, false)
+	draw_texture_rect(_map.get_texture(), _covered, false)
 
 
 func _draw_base(base: Node2D) -> void:
 	var area := Rect2(Vector2.ZERO, Vector2(_map.size))
-	base.draw_rect(area, _stored(_shown))
-	var player := Player.find(get_tree())
-	if player:
-		var clearing := _on_map(player.global_position, PLAYER_REACH)
-		base.draw_texture_rect(GLOW, clearing, false, _stored(Color.WHITE))
+	base.draw_rect(area, _stored(Color.WHITE))
 	if clouds <= 0.0:
 		return
 	var size := CLOUDS.get_size()
-	var from := (_view.position + WIND * Clock.tick) / SCALE
+	var from := (_covered.position + WIND * Clock.tick) / SCALE
 	var corner := Vector2(-fposmod(from.x, size.x), -fposmod(from.y, size.y))
 	while corner.y < area.size.y:
 		var x := corner.x
@@ -279,16 +319,33 @@ func _is_near(light: Source) -> bool:
 func _draw_lights() -> void:
 	for sources: Array[Source] in [_near, _loose]:
 		for source: Source in sources:
-			if source.power > 0.0:
-				var reach := source.radius * (0.92 + 0.08 * source.power)
-				var area := _on_map(source.place(), reach)
-				_canvas.draw_texture_rect(GLOW, area, false, _stored(source.color * source.power))
+			if source.steady > 0.0:
+				_draw_pool(source)
+
+
+## A poça de uma luz: redonda ou, na que está presa numa parede, curta do lado dela.
+func _draw_pool(source: Source) -> void:
+	var color := _stored(source.glow())
+	var reach := source.pool if source.pool > 0.0 else source.radius
+	if source.wall == Vector2.ZERO:
+		_canvas.draw_texture_rect(GLOW, _on_map(source.place(), reach), false, color)
+		return
+	# As duas metades do clarão, a da parede encolhida.
+	var middle := (source.place() - _covered.position) / SCALE
+	var across := Vector2(source.wall.y, source.wall.x).abs()
+	var radius := GLOW.get_size() / 2.0
+	for side: Vector2 in [source.wall, -source.wall]:
+		var deep := (BEHIND if side == source.wall else reach) / SCALE
+		var from := middle - across * reach / SCALE
+		var place := Rect2(from, across * reach / SCALE * 2.0 + side * deep).abs()
+		var cut := Rect2(radius - across * radius, across * radius * 2.0 + side * radius).abs()
+		_canvas.draw_texture_rect_region(GLOW, place, cut, color)
 
 
 ## Onde cai no mapa uma luz que alcança reach pixels do mundo.
 func _on_map(at: Vector2, reach: float) -> Rect2:
 	var half := Vector2(reach, reach) / SCALE
-	return Rect2((at - _view.position) / SCALE - half, half * 2.0)
+	return Rect2((at - _covered.position) / SCALE - half, half * 2.0)
 
 
 ## Uma luz como o mapa a guarda.
