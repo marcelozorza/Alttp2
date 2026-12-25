@@ -137,6 +137,8 @@ var pit_clearing: SpriteSheet
 var open_sky := false
 ## A sombra das paredes começa na diagonal na ponta delas, em vez de um corte reto (RoomPainter).
 var slants_shade := false
+## O topo dos blocos soltos tem telhado, hera ou neve em vez de laje (BlockCover).
+var has_cover := false
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
 ## O atlas traz a parede do abismo, com a luz dele no pé (TileAtlas.ABYSS_FACE).

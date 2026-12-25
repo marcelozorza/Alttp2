@@ -37,5 +37,6 @@ func _furnish() -> void:
 	_open_roof(load("res://art/sun_pool.res"), load("res://art/sunbeam.res"))
 	lights_emblem = true
 	first_emblem = 1
+	has_cover = true
 	ambient = Color(0.77, 0.83, 0.81)
 	gate_light = Color(0.76, 0.89, 0.48)
