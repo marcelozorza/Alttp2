@@ -117,9 +117,10 @@ func open_floors() -> Array[Rect2i]:
 		var place := Rect2i(corner, _look.emblems.back())
 		if not is_open(place):
 			continue
-		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
-			while is_open(place.grow_side(side, 1)):
-				place = place.grow_side(side, 1)
+		while _continues(place, Rect2i(place.end.x, corner.y, 1, place.size.y)):
+			place.size.x += 1
+		while _continues(place, Rect2i(corner.x, place.end.y, place.size.x, 1)):
+			place.size.y += 1
 		if place.get_area() > widest.get_area():
 			widest = place
 	if not widest.has_area():
@@ -129,6 +130,11 @@ func open_floors() -> Array[Rect2i]:
 	if twin.intersects(widest) or not is_open(twin):
 		return [widest]
 	return [widest, twin]
+
+
+## Verdadeiro se a fileira de casas ao lado de um piso livre continua o mesmo piso.
+func _continues(place: Rect2i, row: Rect2i) -> bool:
+	return is_open(row) and _map.height_level(row.position) == _map.height_level(place.position)
 
 
 ## Onde bate a gota de cada poça.

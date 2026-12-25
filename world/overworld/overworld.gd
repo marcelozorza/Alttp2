@@ -82,7 +82,7 @@ func _build_plates() -> void:
 		var plate := MessagePlate.new()
 		plate.position = (entry[0] as Vector2) * ChapterMap.TILE
 		plate.text = entry[1]
-		plate.room_pixels = map.area().size
+		plate.place = map.area()
 		_plate_layer.add_child(plate)
 		_plates.append(plate)
 

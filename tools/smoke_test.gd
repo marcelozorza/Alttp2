@@ -130,9 +130,7 @@ func _entrance(chapter: int) -> DungeonEntrance:
 ## Anda para o norte a partir da frente da entrada, até encostar nela.
 func _walk_into(entrance: DungeonEntrance, player: Player) -> void:
 	player.global_position = entrance.exit_position()
-	Input.action_press("move_up")
-	await _frames(20)
-	Input.action_release("move_up")
+	await _hold("move_up", 20)
 	await _frames(10)
 
 
@@ -357,9 +355,7 @@ func _check_jump_over() -> void:
 	player.global_position = start
 	player.velocity = Vector2.ZERO
 	await _frames(2)
-	Input.action_press("move_right")
-	await _frames(30)
-	Input.action_release("move_right")
+	await _hold("move_right", 30)
 	var blocked := player.global_position.x - start.x
 	player.global_position = start
 	player.velocity = Vector2.ZERO
@@ -369,9 +365,7 @@ func _check_jump_over() -> void:
 	var health := player.health
 	player.give_item(Item.Id.SPRING)
 	Input.action_press("move_right")
-	Input.action_press("item_a")
-	await _frames(2)
-	Input.action_release("item_a")
+	await _hold("item_a", 2)
 	await _frames(38)
 	Input.action_release("move_right")
 	await _frames(10)
@@ -805,9 +799,7 @@ func _play(chapter_number: int) -> void:
 		await _frames(10)
 		for step: int in 16:
 			var action: String = ACTIONS[step % ACTIONS.size()]
-			Input.action_press(action)
-			await _frames(4)
-			Input.action_release(action)
+			await _hold(action, 4)
 			await _frames(4)
 		for actor: Node in rooms[room]:
 			if actor is Boss and is_instance_valid(actor):

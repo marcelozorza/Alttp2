@@ -5,7 +5,7 @@ extends CanvasLayer
 ## Cada algarismo de MapLegend.STAIRWELLS aparece em dois lugares do mapa, sempre na
 ## parede do norte de uma sala: as duas pontas. Quem anda para o norte contra uma sai
 ## da outra, virado para o sul. O buraco que leva ao andar de baixo usa a mesma
-## passagem (Chapter.change_floor).
+## passagem.
 ##
 ## A tela escurece e clareia, sem deslizar, porque os andares ficam longe um do outro
 ## no mapa. O jogo para enquanto isso, e o HUD segue à vista, por cima.
@@ -20,7 +20,7 @@ const REACH := 4.0
 const FEET_HALF := 6.0
 
 ## A casa ao pé da outra ponta, por casa do vão.
-var _landings: Dictionary[Vector2i, Vector2i] = {}
+var _landings: Dictionary[Vector2i, Vector2i]
 ## Quem acaba de sair de um vão só entra em outro depois de soltar o botão de subir,
 ## senão voltava na hora.
 var _held := false
@@ -28,11 +28,7 @@ var _veil := ColorRect.new()
 
 
 func _init(map: ChapterMap) -> void:
-	for character: String in MapLegend.STAIRWELLS:
-		var ends := map.slot_groups(character)
-		if ends.size() == 2:
-			_join(ends[0], ends[1])
-			_join(ends[1], ends[0])
+	_landings = landings_in(map)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_veil.color = Color(Stage.CURTAIN_COLOR, 0.0)
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -40,9 +36,18 @@ func _init(map: ChapterMap) -> void:
 	add_child(_veil)
 
 
-func _join(here: Rect2i, there: Rect2i) -> void:
-	for cell: Vector2i in ChapterMap.cells_in(here):
-		_landings[cell] = there.position + (cell - here.position) + Vector2i.DOWN
+## A casa a que cada casa de escada entre andares leva: a que fica ao pé da outra ponta.
+static func landings_in(map: ChapterMap) -> Dictionary[Vector2i, Vector2i]:
+	var landings: Dictionary[Vector2i, Vector2i] = {}
+	for character: String in MapLegend.STAIRWELLS:
+		var ends := map.slot_groups(character)
+		if ends.size() != 2:
+			continue
+		for end: int in 2:
+			var there := ends[1 - end].position + Vector2i.DOWN
+			for cell: Vector2i in ChapterMap.cells_in(ends[end]):
+				landings[cell] = there + cell - ends[end].position
+	return landings
 
 
 ## Onde o Giorgino sai, se ele está entrando numa escada, ou Vector2.INF.
@@ -57,6 +62,11 @@ func landing_for(player: Player) -> Vector2:
 		return Vector2.INF
 	var aside := player.global_position.x - ChapterMap.center_of(cell).x
 	return ChapterMap.center_of(_landings[cell]) + Vector2(aside, 0.0)
+
+
+## Verdadeiro com a tela toda escura, quando a troca de andar não se vê.
+func is_dark() -> bool:
+	return is_equal_approx(_veil.color.a, 1.0)
 
 
 ## Escurece, chama arrive com a tela escura e clareia. lead é quanto o Giorgino anda
