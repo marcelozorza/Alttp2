@@ -40,6 +40,7 @@ const SOUNDS := {
 	&"jump": [-6.0, 0.03],
 	&"jump_strong": [-5.0, 0.03],
 	&"land": [-4.0, 0.08],
+	&"land_strong": [-5.0, 0.05],
 	&"ledge_drop": [-9.0, 0.05],
 	&"fall": [-8.0, 0.0],
 	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
@@ -110,6 +111,7 @@ const SOUNDS := {
 	&"ice_strain": [-3.0, 0.0],
 	&"fence_down": [-7.5, 0.03],
 	&"fence_up": [-7.5, 0.03],
+	&"fence_knock": [-7.8, 0.03],
 	# Mecanismos de sala
 	&"crystal_orange": [-8.5, 0.0],
 	&"crystal_blue": [-8.0, 0.0],
@@ -160,7 +162,7 @@ const SOUNDS := {
 	&"cerberus_charge_warn": [-3.7, 0.03],
 	&"hound_wake": [-6.0, 0.0],
 	&"hound_warn": [-7.6, 0.03],
-	&"scarecrow_wake": [-6.0, 0.0],
+	&"scarecrow_wake": [-5.6, 0.0],
 	&"scarecrow_warn": [-5.0, 0.03],
 	&"scarecrow_charge_warn": [-7.7, 0.03],
 	&"gargoyle_wake": [-1.2, 0.0],
@@ -178,7 +180,7 @@ const SOUNDS := {
 	&"wave_roll": [-7.0, 0.03],
 	&"boss_charge": [-6.0, 0.05],
 	&"charge_legs": [-5.8, 0.05],
-	&"charge_stake": [-10.5, 0.05],
+	&"charge_stake": [-8.2, 0.05],
 	&"charge_boots": [-7.4, 0.05],
 	&"boss_hit": [-8.7, 0.12],
 	&"shell_break": [-3.0, 0.03],

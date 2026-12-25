@@ -766,6 +766,24 @@ def fall_through():
     return finish(mix(slip, at(air, 0.04), at(0.75 * whistle, 0.07)))
 
 
+def soft_paws(pitch, cutoff, seconds, half_life, body):
+    """Patas no chão: o ar abafado que elas empurram, com a entrada arredondada, e o corpo que pesa
+    atrás dele."""
+    air = low(high(noise(seconds), 130.0), cutoff) * attack_decay(seconds, 0.004, half_life)
+    fall = thud(1.25 * pitch, 0.85 * pitch, seconds, 1.2 * half_life)
+    return mix(air / np.max(np.abs(air)), body * fall)
+
+
+@recipe
+def land_strong():
+    """Pouso do pulo da mola forte, do dobro da altura: as patas da frente, as de trás e a poeira que se
+    abre dos lados."""
+    front = crush(soft_paws(78.0, 460.0, 0.16, 0.028, 0.9), 1.6)
+    back = 0.45 * soft_paws(98.0, 600.0, 0.09, 0.015, 0.6)
+    dust = 0.2 * low(high(noise(0.28), 200.0), ramp(1100.0, 450.0, 0.28)) * attack_decay(0.28, 0.055, 0.055)
+    return finish(mix(front, at(back, 0.036), at(dust, 0.024)))
+
+
 @recipe
 def land_deep():
     """Chegada ao andar de baixo: as quatro patas no chão e a poeira em volta."""
@@ -1235,6 +1253,24 @@ def fence_up():
     return finish(mix(slide, *(at(level * post(frequency), time) for frequency, time, level in stops)))
 
 
+@recipe
+def fence_knock():
+    """A ponta de duas estacas salta do buraco e cai de volta nele: a grade avisa que vai subir, ou quer
+    subir com alguém na passagem."""
+
+    def tip(frequency, level):
+        knock = mix(
+            0.75 * iron(frequency, 0.09, 0.013),
+            0.6 * weight(112.0, 900.0, 0.06, 0.011),
+            0.2 * click(0.003, 2600.0),
+        )
+        return level * low(knock, 6500.0)
+
+    rise = mix(at(tip(294.0, 0.5), 0.014), at(tip(330.0, 0.5), 0.03))
+    drop = mix(at(tip(220.0, 1.0), 0.112), at(tip(247.0, 0.7), 0.134))
+    return finish(mix(rise, drop))
+
+
 def gem(frequency, seconds, half_life):
     """Pedra preciosa batida: vidro grosso e claro."""
     glass = bell(frequency, seconds, half_life, ((1.0, 1.0), (2.32, 0.4), (4.25, 0.22), (6.63, 0.1)))
@@ -1466,8 +1502,11 @@ def wing(seconds, deep, sweep, level, snap):
 
 @recipe
 def wing_beat():
-    """Decolagem da gárgula: duas batidas fundas de asa de couro."""
-    return finish(mix(wing(0.34, 130.0, 300.0, 1.0, 0.5), at(wing(0.34, 120.0, 260.0, 0.9, 0.5), 0.27)))
+    """Decolagem da gárgula: a asa se abre no salto e, quando desce, dá a batida mais funda e mais
+    forte de todas."""
+    opens = wing(0.3, 150.0, 260.0, 0.7, 0.35)
+    beat = wing(0.4, 104.0, 280.0, 1.0, 0.55)
+    return finish(mix(opens, at(beat, 0.19)))
 
 
 @recipe
@@ -2077,18 +2116,18 @@ def cackle(syllables):
 
 @recipe
 def scarecrow_wake():
-    """Espantalho que acorda: o anel pega fogo de uma vez, a estaca estala, e a risada sai de
-    dentro da chama."""
-    fire = 0.8 * flame(1.0, 0.09, 0.3, 0.2, 1.25)
-    pops = 0.5 * crackle(0.9, 16, 900.0, 3000.0, 1.0)
+    """Espantalho que acorda: a estaca estala, o fogo cresce com o anel e fecha a volta aos 40 ticks
+    (RELIGHT_TICKS em enemies/scarecrow.gd), e só então a risada sai de dentro dele."""
+    fire = 0.85 * flame(1.1, 0.6, 0.06, 0.13, 1.35)
+    pops = 0.5 * crackle(1.0, 22, 900.0, 3200.0, 0.8)
     pole = mix(0.6 * wood(165.0, 0.2, 0.03), 0.45 * weight(80.0, 600.0, 0.16, 0.03))
     syllables = (
-        (142.0, 0.2, 0.85, 0.0),
-        (156.0, 0.2, 1.0, 0.22),
-        (128.0, 0.26, 0.95, 0.45),
+        (142.0, 0.18, 0.85, 0.0),
+        (156.0, 0.18, 1.0, 0.17),
+        (128.0, 0.24, 0.95, 0.35),
     )
     laugh = 1.3 * low(cackle(syllables), 3600.0)
-    return finish(mix(pole, at(fire, 0.04), pops, at(laugh, 0.34)))
+    return finish(mix(pole, at(fire, 0.02), pops, at(laugh, 0.62)))
 
 
 @recipe
@@ -2359,18 +2398,25 @@ def charge_legs():
     return finish(crush(mix(1.15 * legs, fall(1.0), at(fall(0.8), 0.133)), 1.2))
 
 
+def hop(pitch, level, skid):
+    """A estaca do espantalho pisa na tábua: a madeira bate, o peso cai atrás dela, e a ponta escorrega
+    um palmo (skid)."""
+    knock = mix(0.75 * wood(pitch, 0.13, 0.022), 0.8 * weight(0.56 * pitch, 640.0, 0.12, 0.02))
+    slip = low(scrape(0.09, 820.0, 560.0, 1.1, 46.0), 2800.0) * attack_decay(0.09, 0.012, 0.022)
+    return level * mix(knock, at(skid * slip / np.max(np.abs(slip)), 0.006))
+
+
 @recipe
 def charge_stake():
-    """Investida do espantalho: a estaca desliza inclinada no assoalho, prende e solta na tábua, e
-    bate em duas emendas. Entra e sai macia, para uma volta emendar na outra."""
+    """Investida do espantalho, aos saltos: a estaca bate no assoalho duas vezes por volta, nos quadros
+    em que pisa, e o fogo que o vento deita sopra no alto de cada salto."""
     seconds = 0.38
-    rub = low(scrape(seconds, 760.0, 620.0, 1.1, 46.0), 3200.0)
-    caught = creak(seconds, 40.0, 36.0, (185.0, 330.0, 590.0, 1080.0), 5.0)
-    under = 1.35 * band(noise(seconds), 170.0, 2.2) * (0.6 + 3.2 * np.abs(low(noise(seconds), 30.0)))
-    slide = mix(0.7 * rub / np.max(np.abs(rub)), 0.6 * caught / np.max(np.abs(caught)), under)
-    slide *= curve(seconds, (0.0, 0.0), (0.2, 1.0), (0.7, 1.0), (1.0, 0.0))
-    seams = mix(at(0.55 * wood(138.0, 0.12, 0.02), 0.06), at(0.5 * wood(158.0, 0.12, 0.02), 0.193))
-    return finish(crush(mix(slide, seams), 1.0))
+    hops = mix(at(hop(152.0, 0.8, 0.6), 0.045), at(hop(171.0, 0.65, 0.55), 0.178))
+    fire = low(high(noise(seconds), 220.0), 1500.0) * shudder(seconds, 24.0, 0.5)
+    gusts = curve(
+        seconds, (0.0, 0.2), (0.12, 0.4), (0.3, 1.0), (0.48, 0.4), (0.66, 1.0), (0.85, 0.3), (1.0, 0.0)
+    )
+    return finish(crush(mix(hops, 0.3 * fire / np.max(np.abs(fire)) * gusts), 1.1))
 
 
 @recipe

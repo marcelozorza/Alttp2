@@ -7,8 +7,8 @@ extends PlayTest
 ## Confere que cada som da tabela tem a receita, o arquivo e quem o peça, sem sobra em
 ## nenhum dos três, que todos abrem e que as tomadas de um som se revezam. Confere de
 ## que lado e com que volume se ouve o que está na tela e fora dela. Depois aciona, nas
-## bancadas, os mecanismos de sala, ouve a voz de cada inimigo e de cada chefe, luta
-## com os que têm som próprio e confere o que se ouve e o que tem de ficar em silêncio.
+## bancadas, os mecanismos de sala, pula e voa, ouve a voz de cada inimigo e de cada chefe,
+## luta com os que têm som próprio e confere o que se ouve e o que tem de ficar em silêncio.
 ## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada
 ## no projeto.
 
@@ -85,6 +85,7 @@ func _run() -> void:
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
+	await _check_landings()
 	await _check_guardian()
 	await _check_colossus()
 	await _check_guard_dog()
@@ -282,6 +283,13 @@ func _check_crystal() -> void:
 	crystal.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
 	await _expect_heard("com ele na passagem", [&"fence_down"], [&"fence_up"])
+	_listen()
+	await _frames(SwitchDoor.KNOCK_TICKS)
+	await _expect_heard("a ponta das estacas bate", [&"fence_knock"], [&"fence_up"])
+	await _frames(SwitchDoor.KNOCK_HEARD)
+	_listen()
+	await _frames(SwitchDoor.KNOCK_TICKS)
+	await _expect_heard("e cansa de bater", [], [&"fence_knock", &"fence_up"])
 	await _place(_spot(screen, Vector2(9, 4)), Vector2.ZERO, TRAVEL)
 	await _expect_heard("quando ele sai", [&"fence_up"])
 
@@ -297,7 +305,8 @@ func _check_plate() -> void:
 	_listen()
 	await _frames(GameMath.ticks(BURN) / 2 + 2)
 	await _expect_heard("placa no fim", [&"plate_last", &"switch_release", &"fence_up"])
-	_expect("três tiques agudos", _heard.count(&"plate_last") == TimedPlate.LAST_MARKS)
+	for sound: StringName in [&"plate_last", &"fence_knock"]:
+		_expect("%s nas três últimas marcas" % sound, _heard.count(sound) == TimedPlate.LAST_MARKS)
 
 
 func _check_torches() -> void:
@@ -399,6 +408,39 @@ func _check_floors() -> void:
 	await _expect_fall(
 		"queda que fere", &"move_up", [&"fall", &"hurt"], [&"fall_through", &"land_deep"]
 	)
+
+
+## O pouso soa quando as patas encostam, e não quando o voo acaba. O da mola forte é mais fundo, e
+## sobre um buraco não há pouso.
+func _check_landings() -> void:
+	await _go(Vector2i(30, 2))
+	await _expect_jump(false, [&"jump", &"land"], [&"land_strong"])
+	await _expect_jump(true, [&"jump_strong", &"land_strong"], [&"land"])
+	_player.give_item(Item.Id.EARS)
+	Loadout.assign(&"item_x", Item.Id.EARS)
+	_listen()
+	await _hold(&"item_x", 2)
+	var ears := _player.belt.ears
+	while ears.flying:
+		await _frames(1)
+	await _expect_heard("voo que acaba", [&"ears_flap", &"ears_miss"], [&"land"])
+	await _frames(ceili(ears.lift_height))
+	await _expect_heard("e patas no chão", [&"land"])
+	_listen()
+	_player.leap.jump(false)
+	await _frames(2)
+	_player.global_position = _center(Vector2i(37, 4))
+	await _frames(PASSAGE)
+	await _expect_heard("pulo que acaba num buraco", [&"jump", &"fall"], [&"land"])
+
+
+func _expect_jump(strong: bool, expected: Array[StringName], silent: Array[StringName]) -> void:
+	_listen()
+	_player.leap.jump(strong)
+	while _player.is_airborne():
+		await _frames(1)
+	_expect("no ar, ainda sem pouso", not _heard.has(expected[1]))
+	await _expect_heard("e patas no chão", expected, silent)
 
 
 func _expect_steps(what: String, expected: Array[StringName], silent: Array[StringName]) -> void:

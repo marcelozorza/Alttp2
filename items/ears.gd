@@ -124,7 +124,7 @@ func _physics_process(_delta: float) -> void:
 	var was_up := _lift > 0.0
 	_lift = move_toward(_lift, lift_height if flying else 0.0, 1.0)
 	if was_up and _lift <= 0.0:
-		player.leap.kick_dust()
+		player.leap.touch_down()
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
 	get_parent().position.y -= _lift
 	# No chão e sem erro recente, não há marcador nem sombra a desenhar.
@@ -149,12 +149,11 @@ func _miss() -> void:
 	_land()
 
 
-## Fim do voo: ele desce. Sobre um buraco, o buraco o derruba.
+## Fim do voo: ele desce, e o som do pouso espera as patas encostarem. Sobre um buraco, o buraco
+## o derruba.
 func _land() -> void:
 	flying = false
 	player.floating_sources -= 1
-	if not player.is_dead():
-		Sfx.play(&"land")
 
 
 func _window_start() -> int:

@@ -81,6 +81,7 @@ func jump(strong: bool) -> void:
 	_peak = strong_jump_height if strong else jump_height
 	_air_time = strong_jump_time if strong else jump_time
 	_speed = 4.0 * _peak / _air_time
+	_landing = &"land_strong" if strong else &"land"
 	Sfx.play(&"jump_strong" if strong else &"jump")
 	_raise_dust(STRONG_LIFTOFF if strong else LIFTOFF)
 	OneShot.under(_player, SPRING, &"pop_strong" if strong else &"pop", _soles())
@@ -102,31 +103,48 @@ func fall(delta: float) -> void:
 	if height <= 0.0:
 		height = 0.0
 		_speed = 0.0
-		_raise_dust(STRONG_TOUCHDOWN if _peak > jump_height else TOUCHDOWN)
+		_touch(STRONG_TOUCHDOWN if _peak > jump_height else TOUCHDOWN, _landing)
 		_peak = jump_height
 		_air_time = jump_time
-		Sfx.play(_landing)
 		_landing = &"land"
 
 
-## A poeira de quem sai do chão ou volta a ele sem pular, nas orelhas e no voo planado.
+## A poeira de quem sai do chão sem pular, no voo planado.
 func kick_dust() -> void:
 	_raise_dust(TOUCHDOWN)
+
+
+## Volta ao chão de quem voava, das orelhas ou do voo planado, no tick em que as patas encostam.
+func touch_down() -> void:
+	if not _player.is_dead():
+		_touch(TOUCHDOWN, &"land")
+
+
+## A poeira e o som das patas saem juntos. Sobre um buraco, ele cai, e não há pouso.
+func _touch(places: Array[Vector2], sound: StringName) -> void:
+	if _is_over_floor():
+		_raise_dust(places)
+		Sfx.play(sound)
 
 
 func _soles() -> Vector2:
 	return _player.global_position + Vector2(0.0, PlayerArt.SOLE)
 
 
+## Diz se há piso embaixo dele. O mundo aberto não tem buraco.
+func _is_over_floor() -> bool:
+	var chapter := Chapter.find(get_tree())
+	return not chapter or chapter.map.is_firm(ChapterMap.cell_of(_player.global_position))
+
+
 ## Poeira rasteira, da cor do piso. Sobre um buraco não há piso.
 func _raise_dust(places: Array[Vector2]) -> void:
+	if not _is_over_floor():
+		return
 	var chapter := Chapter.find(get_tree())
 	var clip := DIRT
 	if chapter:
-		var cell := ChapterMap.cell_of(_player.global_position)
-		if not chapter.map.is_firm(cell):
-			return
-		clip = StringName(chapter.theme_of(cell).name)
+		clip = StringName(chapter.theme_of(ChapterMap.cell_of(_player.global_position)).name)
 	for place: Vector2 in places:
 		OneShot.spawn(_player, DUST, clip, _soles() + place, false)
 

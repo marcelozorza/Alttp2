@@ -39,8 +39,10 @@ const GLOW_REACH := 60.0
 ## Os quadros da subida que o aviso mostra, um por tick: a ponta das estacas dá um salto curto e
 ## volta ao buraco.
 const PEEK: Array[int] = [1, 2, 2, 2, 2, 1, 1, 0, 0]
-## Ticks entre dois avisos da grade que espera a passagem esvaziar.
+## Ticks entre dois avisos da grade que espera a passagem esvaziar, e os ticks em que ainda se
+## ouve cada um: a que um bloco segura aberta não pode bater para sempre.
 const KNOCK_TICKS := 30
+const KNOCK_HEARD := 300
 ## Altura da cabeça das estacas, aonde o fio de centelhas chega.
 const HEAD_HEIGHT := 14.0
 
@@ -109,6 +111,8 @@ func warn(last: bool) -> void:
 	_peeks = last
 	if last:
 		_glow(PEEK.size() * 2)
+		if not _closing or Clock.tick - _stir_tick < KNOCK_HEARD:
+			Sfx.play(&"fence_knock", self, size)
 
 
 ## Aberta, a grade não reage a golpes. Fechada, só treme, como todo bloqueio
@@ -123,7 +127,7 @@ func _physics_process(_delta: float) -> void:
 	if _closing:
 		if _occupied():
 			_move_tick = Clock.tick
-			if Clock.tick - maxi(_stir_tick, _warn_tick) >= KNOCK_TICKS:
+			if _is_on_screen() and Clock.tick - maxi(_stir_tick, _warn_tick) >= KNOCK_TICKS:
 				warn(true)
 		else:
 			_closing = false

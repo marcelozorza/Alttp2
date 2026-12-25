@@ -474,8 +474,6 @@ func _landing_ahead(player: Player) -> bool:
 func _land(player: Player) -> void:
 	active = Combo.NONE
 	player.floating_sources -= 1
-	if not player.is_dead():
-		Sfx.play(&"land")
 
 
 ## O desenho sobe GLIDE_LIFT pixels no voo. O personagem posicionou o desenho
@@ -486,7 +484,7 @@ func _update_lift(player: Player) -> void:
 	if _lift > 0.0:
 		player.art.position.y -= _lift
 	elif was_up:
-		player.leap.kick_dust()
+		player.leap.touch_down()
 
 
 # Desenho -------------------------------------------------------------------------
