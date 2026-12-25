@@ -168,7 +168,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	var flames := Loops.of(decor.look.flame, wicks)
 	flames.upended = true
 	_put_behind(flames)
-	view.enliven(decor, flames)
+	view.enliven(decor.area, flames)
 
 
 ## Quem anda fica na frente das paredes também no reflexo.

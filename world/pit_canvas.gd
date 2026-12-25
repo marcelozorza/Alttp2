@@ -4,7 +4,7 @@ extends Node2D
 ## que há lá embaixo depende do tema: o céu, na torre suspensa, lava ao longe no
 ## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele, e
 ## o abismo mostra estrelas em qualquer tema. Pelo buraco que leva ao andar de baixo
-## se vê o chão dele, parado.
+## se vê o chão dele, parado, e no meio das nuvens da torre ele tem uma orla (PitClearing).
 
 const SHADER := preload("res://world/pit.gdshader")
 const ABYSS := "res://art/pit_abyss.res"
@@ -38,6 +38,8 @@ static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 	_add(view, area, MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift)
 	_add(view, area, MapLegend.DROP, look.pit_below, "", Vector2.ZERO)
 	_add(view, area, MapLegend.ABYSS, ABYSS, "", ABYSS_DRIFT)
+	if look.pit_clearing:
+		_add_clearings(view, area, look)
 	if look.pit_glow == Color.BLACK:
 		return
 	for cell: Vector2i in view.map.find_all(MapLegend.HOLE):
@@ -58,6 +60,18 @@ static func _add(
 	pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	pit.material = view.pit_look(clouds, drift)
 	view.add_child(pit)
+
+
+## A orla dos buracos que ficam soltos no meio de um vão, longe de todo chão.
+static func _add_clearings(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
+	var places := view.map.slot_groups(MapLegend.DROP).filter(
+		func(place: Rect2i) -> bool:
+			return area.encloses(place) and ChapterMap.cells_in(place.grow(1)).all(view.map.is_pit)
+	)
+	if places:
+		var clearing := PitClearing.over(look.pit_clearing, places)
+		view.add_child(clearing)
+		view.enliven(area, clearing)
 
 
 func _draw() -> void:

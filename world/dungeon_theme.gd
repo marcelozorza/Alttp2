@@ -100,8 +100,10 @@ var pillar: Texture2D
 var pit := "res://art/pit_dark.res"
 var pit_clouds := ""
 var pit_drift := Vector2(2.0, 0.6)
-## O andar de baixo, visto pelos buracos que levam a ele.
+## O andar de baixo, visto pelos buracos que levam a ele, e a orla dos que ficam soltos no
+## meio de um vão (PitClearing).
 var pit_below := "res://art/pit_dark.res"
+var pit_clearing: SpriteSheet
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
@@ -256,6 +258,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme._lay_rug()
 			theme._house("mouse_brown")
+			# O poço do pátio dá na adega, que é de pedra.
+			theme.pit_below = "res://art/pit_below_stone.res"
 			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.81, 0.75, 0.90)
@@ -406,6 +410,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.pit = "res://art/pit_sky.res"
 			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.pit_below = "res://art/pit_below_sky.res"
+			theme.pit_clearing = load("res://art/pit_clearing.res")
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
 			theme.corners = [&"rocks", &"brace", &"web"]
@@ -440,6 +445,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.soil = &"mine"
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
+			theme.pit_below = "res://art/pit_below_mine.res"
 			theme.ambient = Color(0.72, 0.68, 0.77)
 		"keep":
 			theme.corners = [&"spears", &"chain", &"web"]

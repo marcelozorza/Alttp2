@@ -11,7 +11,8 @@ import numpy as np
 
 from . import fx, palette
 from .emblems import bone
-from .ground import Area, Rng, despeckle, fbm, paint, per_label, voronoi
+from .ground import Area, Rng, T, despeckle, fbm, paint, per_label, voronoi
+from .masonry import shift
 from .themes import FLOOR, THEMES
 
 # Um pouco maior que a sala, como o chão (themes.py).
@@ -19,9 +20,14 @@ AREA = Area(12, 22)
 
 
 # O chão do andar de baixo: quantas vezes menor que o de cima ele aparece e, em cada tema que
-# tem um buraco desses, quantos tons ele sobe ou desce.
+# se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
-BELOW = {"sky": -1}
+BELOW = {"stone": 0, "sky": -1, "mine": 1}
+# A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
+# e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
+CLEARING = (6, 4)
+MARGIN = 42
+PUFFS = ((16.5, 6), (12.5, -3), (17.5, 9), (13.5, 1), (15.5, -5), (17.5, 4))
 
 
 def _tint(index, colors):
@@ -174,6 +180,56 @@ def clouds():
     out = paint(despeckle(np.where(mask, 3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), 0)), "sky")
     out[~mask] = 0
     out[shade] = (*palette.ramp("blue")[0], 128)
+    return out
+
+
+def _wreath(t):
+    """As bolas de nuvem em volta da clareira, em pixels a partir do canto dela. Cada casa tem
+    uma bola na emenda, uma que muda de casa para casa e uma pequena, sempre no mesmo lugar:
+    assim qualquer casa emenda com qualquer outra, e a clareira pode ter vários tamanhos."""
+    width, height = (side * T for side in CLEARING)
+    beat = lambda phase: math.sin(math.tau * (t + phase))
+    balls = []
+    for turn, (length, put) in enumerate(
+        (
+            (width, lambda along, out: (along, -out)),
+            (height, lambda along, out: (-out, along)),
+            (width, lambda along, out: (along, height + out)),
+            (height, lambda along, out: (width + out, along)),
+        )
+    ):
+        for k in range(length // T):
+            size, out = PUFFS[(k + turn * 5) % len(PUFFS)]
+            if k:
+                balls.append((*put(k * T, 0.5 + 0.8 * beat(0.1)), 13.5 + 0.6 * beat(0.35)))
+                balls.append((*put(k * T + 18, out + 0.9 * beat(0.5 + k * 0.17)), size + 0.5 * beat(k * 0.23)))
+            if (k + 1) * T < length:
+                balls.append((*put(k * T + 36, 2.0 + 0.8 * beat(0.8)), 11.4 + 0.6 * beat(0.6)))
+    corner = ((4, 4, 21, 0), (22, -3, 15, 0.4), (-3, 23, 14, 0.65), (15, 14, 13, 0.2), (-12, -8, 10, 0.85), (33, 1, 12, 0.1))
+    for x, y, phase in ((0, 0, 0.0), (width, 0, 0.3), (0, height, 0.55), (width, height, 0.8)):
+        across, down = 1 if x == 0 else -1, 1 if y == 0 else -1
+        for dx, dy, size, late in corner:
+            sway = 0.8 * beat(phase + late)
+            balls.append((x + across * (dx + sway), y + down * dy, size + 0.6 * beat(phase + late + 0.25)))
+    return balls
+
+
+def clearing(t):
+    """A abertura nas nuvens por onde se vê o andar de baixo da torre, sem o chão dele, que é o
+    de below: a orla, que infla e murcha devagar, a sombra dela e a distância, que escurece e
+    azula o que está dentro."""
+    width, height = (side * T + 2 * MARGIN for side in CLEARING)
+    balls = [(x + MARGIN, y + MARGIN, size) for x, y, size in _wreath(t)]
+    mask, light, _ = fx.cloud(width, height, balls, 5, rough=0.0, merge=4.2)
+    inside = np.zeros((height, width), bool)
+    inside[MARGIN:-MARGIN, MARGIN:-MARGIN] = True
+    out = np.zeros((height, width, 4), np.uint8)
+    out[..., :3] = palette.ramp("blue")[0]
+    out[inside, 3] = 96
+    near = np.any([shift(mask, step, step * 2 // 3) for step in range(1, 10)], 0)
+    out[near & inside, 3] = 176
+    out[shift(mask, 12, 7) & ~inside, 3] = 128
+    out[mask] = paint(3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), "sky")[mask]
     return out
 
 

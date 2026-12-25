@@ -189,8 +189,8 @@ func _unveil(view: Rect2) -> void:
 
 
 ## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
-func enliven(decor: RoomDecor, node: Node2D) -> void:
-	var place := ChapterMap.pixels_of(decor.area).grow(-WAKE_MARGIN)
+func enliven(area: Rect2i, node: Node2D) -> void:
+	var place := ChapterMap.pixels_of(area).grow(-WAKE_MARGIN)
 	_lively.append([place, node])
 	_wake(place, node)
 
@@ -253,13 +253,13 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 		parent.add_child(canvas)
 		_furnishings.append(canvas)
 		# A ponta das peças mais altas passa do alto da sala, como a das chamas.
-		enliven(decor, canvas)
+		enliven(decor.area, canvas)
 		var loops := _loops_of(decor.furniture, decor.look)
 		if decor.look.flame:
 			loops.append(Loops.of(decor.look.flame, decor.wicks() + decor.side_wicks()))
 		for one: Loops in loops:
 			canvas.add_child(one)
-			enliven(decor, one)
+			enliven(decor.area, one)
 		for cell: Vector2i in decor.pillars:
 			var pillar := Pillar.new(cell, decor.look.pillar)
 			actors.add_child(pillar)
@@ -351,7 +351,7 @@ func _add_loops(room: RoomCanvas) -> void:
 		loops.back().rest = LEAK_REST
 	for one: Loops in loops:
 		room.add_child(one)
-		enliven(decor, one)
+		enliven(decor.area, one)
 
 
 ## Um laço para cada folha das peças que se mexem.
