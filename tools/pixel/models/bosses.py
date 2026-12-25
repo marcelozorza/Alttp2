@@ -429,8 +429,9 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
                 wrist = (side * 27.0, 70.0, -20.0)
                 tips = [(side * 46.0, 22.0, -18.0), (side * 43.0, 7.0, -18.0), (side * 36.0, -5.0, -18.0), (side * 24.0, -14.0, -17.0)]
             elif clip == "land":
-                # Largadas dos dois lados, com as pontas arrastadas no chão.
-                draped = ((45.0, 31.0 + wave * 1.4, -14.0), (73.0, 2.0, -14.0), (70.0, 1.0, 2.0), (58.0, 1.0, 13.0), (43.0, 1.0, 17.0))
+                # Largadas dos dois lados, com as pontas arrastadas no chão. Mais abertas, elas
+                # prometiam o golpe a quem ainda não alcança o corpo.
+                draped = ((36.0, 41.0 + wave * 1.6, -18.0), (50.0, 2.0, -27.0), (51.0, 1.0, -9.0), (46.0, 1.0, 5.0), (37.0, 1.0, 13.0))
                 high = hip + rotation(*turned) @ root
                 wrist, *tips = (
                     inside(np.array(point) * (side, 1.0, 1.0) * (1.0 - unfurl) + (high + reach) * unfurl, hip, turned)
