@@ -60,7 +60,7 @@ const BY_CHAPTER := {
 const PATCHES := {
 	"stone": [[Vector2i(3, 3), Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(4, 2)]],
 	"castle": [[Vector2i(3, 3), Vector2i(4, 2), Vector2i(3, 2)], [Vector2i(4, 2)]],
-	"ice": [[Vector2i(4, 3)], [Vector2i(3, 2), Vector2i(4, 3), Vector2i(3, 3)]],
+	"ice": [[Vector2i(4, 3)], [Vector2i(4, 2), Vector2i(3, 2), Vector2i(3, 3)]],
 	"moss": [[Vector2i(4, 3), Vector2i(3, 2)], [Vector2i(4, 3), Vector2i(4, 2)]],
 	"kennel": [[Vector2i(3, 2)], [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 3)]],
 	"windmill": [[Vector2i(3, 3), Vector2i(2, 2)], [Vector2i(4, 3), Vector2i(3, 2)]],
@@ -68,6 +68,9 @@ const PATCHES := {
 	"mine": [[Vector2i(4, 2)], [Vector2i(4, 3), Vector2i(3, 2), Vector2i(2, 2)]],
 	"keep": [[Vector2i(4, 2), Vector2i(3, 3)], [Vector2i(3, 3), Vector2i(3, 2)]],
 }
+## Quantas casas tem cada faixa dessa folha. Há uma para cada altura do piso, que fica um tom
+## mais claro a cada andar.
+const PATCH_ROW := 3
 const FIRE_LIGHT := Color(0.98, 0.56, 0.20)
 ## A da lareira e a do forno, mais forte que a das tochas dos lados.
 const HEARTH_LIGHT := Color(1.60, 0.84, 0.28)

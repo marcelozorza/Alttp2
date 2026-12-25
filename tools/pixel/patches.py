@@ -14,7 +14,7 @@ import numpy as np
 from . import palette
 from .arenas import straw
 from .emblems import Canvas, bone, crown, paw, stones
-from .ground import T, bevel, per_label, quantize, relief, voronoi
+from .ground import T, bevel, fbm, per_label, quantize, relief, voronoi
 from .track import shift, tone
 
 
@@ -311,7 +311,7 @@ def gilded_rift(spec):
 
 
 def _blot(c, seed, spots, lump=9.0):
-    """Distância à margem de uma poça feita de manchas redondas, cada uma com o lugar e o raio."""
+    """Distância à beira de uma mancha feita de outras redondas, cada uma com o lugar e o raio."""
     depth = np.full(c.shape, -1e3)
     for x, y, r in spots:
         near = r - np.hypot(c.x - x, (c.y - y) / 0.8)
@@ -320,58 +320,59 @@ def _blot(c, seed, spots, lump=9.0):
     return depth + (c.noise(17, seed, 3) - 0.5) * lump
 
 
-def _frozen(c, depth, seed):
-    """Uma poça de gelo liso no meio da neve, com um fio de luz na margem e reflexos na
-    diagonal."""
-    ice = depth > 0
-    slopes = (c.x + c.y + (c.noise(30, seed + 1) - 0.5) * 12) % 82
-    shine = ((slopes < 6) | (slopes > 9) & (slopes < 11.5)) & (depth > 6)
-    rim = (depth > 3) & (depth < 4.4) & (c.noise(16, seed + 2) > 0.40)
-    c.fill(ice, 2 + (shine | rim), "ice_floor")
-    # A neve em volta tem altura: joga sombra no gelo, e a beira dela pega luz.
-    c.fill(ice & ~shift(ice, 2), 1, "ice_floor")
-    c.fill(~ice & shift(ice, 1), 5, "ice_floor")
-    return ice
+def _snowed(c, seed, spots):
+    """Neve batida por cima do que houver no piso, para o que se risca nela aparecer inteiro."""
+    bed = _blot(c, seed, spots) > 0
+    waves = fbm(c.shape, (round(c.shape[0] / 9), round(c.shape[1] / 30)), seed + 1, 3)
+    c.fill(bed, np.where(waves > 0.61, 4, 3), "ice_floor")
+    return bed
 
 
-def leaf_pool(spec):
-    """Poça congelada com uma folha seca presa dentro."""
+def _score(c, groove):
+    """Sulco na neve: escuro no alto, que faz sombra nele, e com a beira de baixo na luz."""
+    c.fill(shift(groove, 1) & ~groove, 5, "ice_floor")
+    c.fill(groove, np.where(shift(groove, 1), 2, 1), "ice_floor")
+
+
+def snow_doodle(spec):
+    """Um peixe riscado na neve com um graveto, que ficou caído ali do lado."""
     c, seed = _sized(3, 2), spec["seed"] + 500
-    depth = _blot(c, seed, ((-20, 2, 34), (22, -2, 32), (44, 14, 16), (-50, -4, 14)), 7.0)
-    ice = _frozen(c, depth, seed)
-    turn = 0.50
-    x, y = c.x + 1, c.y
-    u, v = x * math.cos(turn) + y * math.sin(turn), y * math.cos(turn) - x * math.sin(turn)
-    # Folha de carvalho: a beira entra e sai em gomos.
-    lobes = (7.4 + 2.2 * np.cos(u * 0.72)) * np.sqrt(np.clip(1 - (u / 17) ** 2, 0, 1)) ** 0.8
-    leaf = np.abs(v) < lobes
-    whole = leaf | (np.abs(v + (u - 14) * 0.08) < 0.9) & (u >= 14) & (u < 25)
-    veins = leaf & ((np.abs(v) < 0.8) | (np.abs((u + np.abs(v) * 0.9 + 2) % 8.7 - 4.3) < 0.6) & (np.abs(v) < lobes - 2))
-    c.fill(shift(whole, 2, 1) & ice, 1, "ice_floor")
-    c.fill(whole, np.where(v > 0, 1, 2), "dirt")
-    c.fill(veins, np.where(v > 0, 0, 1), "dirt")
+    bed = _snowed(c, seed, ((-34, -2, 40), (8, -2, 46), (44, 6, 30), (-58, 8, 16)))
+    u, v = c.x + 16, c.y + 6 + c.x * 0.12 + np.sin(c.x / 6)
+    body = np.hypot(u / 35, v / 18)
+    lines = np.abs(body - 1) * 18 < 1.5
+    lines |= (body < 1) & (np.abs(np.hypot(u + 36, v) - 20) < 1.3) | (np.hypot(u + 24, v + 4) < 2.1)
+    for x in (-13, 3):
+        lines |= (body < 0.94) & (u > x + 5) & (np.abs(np.hypot(u - x, v * 1.2) - 14) < 1.2)
+    tail = (17, -8), (36, -26), (31, -9), (39, 7), (17, -8)
+    for a, b in zip(tail, tail[1:]):
+        lines |= _segment(c, a, b)[0] < 1.4
+    _score(c, lines & bed)
+    stick = np.zeros(c.shape, bool)
+    for a, b, wide in (((18, 39), (62, 25), 2.0), ((46, 30), (53, 20), 1.4)):
+        far, along = _segment(c, a, b)
+        stick |= far < wide * (1 - 0.3 * along)
+    c.fill(shift(stick, 2, 1) & bed, 2, "ice_floor")
+    c.fill(stick, np.where(shift(stick, 1), 2, 3), "wood")
     return c.image
 
 
-def fish_pool(spec):
-    """Poça congelada maior, com um peixe e umas bolhas de ar presos no gelo."""
-    c, seed = _sized(4, 3), spec["seed"] + 510
-    depth = _blot(c, seed, ((-34, 2, 42), (24, -8, 40), (52, 20, 24), (-62, 20, 16), (2, 26, 30)))
-    ice = _frozen(c, depth, seed)
-    turn = -0.30
-    x, y = c.x + 4, c.y - 3
-    u, v = x * math.cos(turn) + y * math.sin(turn), y * math.cos(turn) - x * math.sin(turn)
-    v = v - 4.0 * np.sin(u / 22)
-    body = np.abs(v) < 13 * np.clip(1 - ((u + 6) / 34) ** 2, 0, 1) ** 0.75
-    tail = (u > 22) & (u < 44) & (np.abs(v) < (u - 20) * 0.62) & (np.abs(v) > (u - 36) * 0.9)
-    fins = (np.abs(v) < 19 - np.abs(u + 4) * 0.55) & (np.abs(v) > 8) & (u > -10) & (u < 14)
-    fish = ice & (body | tail | fins)
-    c.fill(fish, 1, "ice_floor")
-    scales = body & (np.abs((u + np.abs(v) * 0.6) % 7 - 3.5) < 0.6) & (u > -14) & (u < 20)
-    c.fill(scales | body & (np.abs(u + 20 - np.abs(v) * 0.25) < 0.8), 2, "ice_floor")
-    c.fill(np.hypot(u + 30, v + 2.5) < 2.0, 3, "ice_floor")
-    for bx, by, r in ((-50, -14, 2.6), (-44, -23, 1.8), (-54, -25, 1.4), (46, 14, 2.2), (53, 5, 1.5)):
-        c.fill(ice & (np.abs(np.hypot(c.x - bx, c.y - by) - r) < 0.7), 3, "ice_floor")
+def sled_ruts(spec):
+    """O rastro de um trenó: os sulcos dos dois esquis e, no meio, as patas de quem o puxou."""
+    c, seed = _sized(4, 2), spec["seed"] + 510
+    bed = _snowed(c, seed, ((-62, 5, 34), (-24, 2, 46), (22, -2, 46), (62, -4, 34)))
+    draw = np.random.default_rng(seed)
+    sway = 6 * np.sin(c.x / 40)
+    blown = np.abs(c.x) + (c.noise(12, seed + 2) - 0.5) * 60 < 80
+    ruts = (np.abs(np.abs(c.y - sway) - 21) < 2.0) & blown
+    prints = np.zeros(c.shape, bool)
+    for i, x in enumerate(range(-74, 80, 11)):
+        heading = math.atan(6 / 40 * math.cos(x / 40))
+        y = 6 * math.sin(x / 40) + (5 if i % 2 else -5) + draw.uniform(-1, 1)
+        u = (c.x - x) * math.cos(heading) + (c.y - y) * math.sin(heading)
+        v = (c.y - y) * math.cos(heading) - (c.x - x) * math.sin(heading)
+        prints |= paw(v, -u, 5.6)
+    _score(c, (ruts | prints) & bed)
     return c.image
 
 
@@ -465,7 +466,7 @@ def fish_slab(spec):
     scales = (np.abs((u + np.abs(v) * 0.75) % 11 - 5.5) < 0.9) & (np.abs(v) < width - 4) & (u > -18) & (u < 22)
     carved = outline | tail | gill | scales | (np.hypot(u + 33, v + 4) < 2.2)
     carved |= (np.abs(away - 6) < 1.1)
-    _hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.52, carved)
+    _hew(c, ramp, seed, np.where(away >= 0, half, 0), 0.45, carved)
     c.fill((away >= -1.3) & (away < 0), 1, ramp)
     grain = c.noise(10, seed + 1, 3)
     _snap(c, _break(c, seed + 4, 70, 40, 17) | _break(c, seed + 5, -70, -42, 13), ramp)
@@ -1008,7 +1009,7 @@ def claw_gash(spec):
 PATCHES = {
     "stone": (worn_seal, paw_slab, old_grate, grass_rift),
     "castle": (marble_rose, strapwork, tile_carpet, gilded_rift),
-    "ice": (swept_paving, leaf_pool, fish_pool, tail_chase),
+    "ice": (swept_paving, sled_ruts, snow_doodle, tail_chase),
     "moss": (lost_mosaic, fish_slab, root_slabs, ruin_rift),
     "kennel": (clay_prints, dug_bone, claw_marks, strewn_straw),
     "windmill": (set_millstone, patched_boards, spilled_flour, spilled_grain),
@@ -1018,12 +1019,25 @@ PATCHES = {
 }
 
 
+def _raised(piece, ramp):
+    """A mesma peça no andar de cima, onde o piso é um tom mais claro (themes.atlas)."""
+    colors = np.array(palette.ramp(ramp), np.uint8)
+    out = piece.copy()
+    for low, high in zip(colors, colors[1:]):
+        out[(piece[..., 3] == 255) & (piece[..., :3] == low).all(-1), :3] = high
+    return out
+
+
 def sheet(name, spec):
-    """As quatro peças de um tema, lado a lado, rentes ao alto da folha."""
+    """As quatro peças de um tema, lado a lado, rentes ao alto da faixa. Há uma faixa para cada
+    altura do piso."""
     pieces = [paint(spec) for paint in PATCHES[name]]
-    out = np.zeros((3 * T, sum(p.shape[1] for p in pieces), 4), np.uint8)
+    row = np.zeros((3 * T, sum(p.shape[1] for p in pieces), 4), np.uint8)
     left = 0
     for piece in pieces:
-        out[: piece.shape[0], left : left + piece.shape[1]] = piece
+        row[: piece.shape[0], left : left + piece.shape[1]] = piece
         left += piece.shape[1]
-    return out
+    rows = [row]
+    for _ in range(2):
+        rows.append(_raised(rows[-1], spec["f"]))
+    return np.vstack(rows)
