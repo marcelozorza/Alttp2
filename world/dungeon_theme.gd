@@ -123,9 +123,10 @@ var sun_pool: Texture2D
 var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
 ## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
-## casas, e quantas, das primeiras, vão aos pares.
+## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
 var patches: Texture2D
 var patch_pieces: Array[Rect2i] = []
+var patch_uses: Array[int] = []
 var patch_pairs := 0
 ## Os trilhos que ligam as passagens ao meio da sala (MineTrack).
 var track: Texture2D
@@ -411,6 +412,7 @@ func _cut_patches() -> void:
 	var left := 0
 	for size: Vector2i in PATCHES[name][0] + PATCHES[name][1]:
 		patch_pieces.append(Rect2i(Vector2i(left, 0), size))
+		patch_uses.append(0)
 		left += size.x
 
 

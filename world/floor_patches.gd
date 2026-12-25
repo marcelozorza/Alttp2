@@ -5,14 +5,15 @@ extends RefCounted
 ## tema tem as suas (DungeonTheme.PATCHES).
 ##
 ## Elas vão para onde sobra chão, primeiro nos trechos mais largos, longe umas das outras e da
-## peça do centro. Na sala igual dos dois lados, dois terços são das que alguém assentou ali, em
-## pares, em espelho, e o resto é do que o tempo fez, que fica onde o sorteio cair. Nas outras,
-## todas se revezam. A sala pequena não leva nenhuma.
+## peça do centro, e a da vez é sempre a que menos saiu na dungeon. Na sala igual dos dois
+## lados, dois terços são das que alguém assentou ali, em pares, em espelho, e o resto é do que
+## o tempo fez, que fica onde o sorteio cair. Nas outras, todas se revezam. A sala pequena não
+## leva nenhuma.
 
 ## Menos casas que isto, com as paredes, é uma sala pequena.
 const SMALL := 300
 ## Uma casa é larga se dela sai um quadrado livre deste lado, e há uma peça para cada tantas
-## casas largas.
+## casas largas. A sala com metade disso já leva uma.
 const WIDE := 4
 const SHARE := 15
 ## Casas livres em volta de uma peça, do trecho mais largo ao mais justo.
@@ -22,7 +23,6 @@ const GAP := 3
 const REPEAT_GAP := 12
 ## Quanto do chão livre tem outro igual do lado oposto, na sala simétrica.
 const MIRRORED := 0.9
-const SALT := 47
 
 ## [pedaço da folha, canto], em casas.
 var pieces: Array[Array] = []
@@ -52,7 +52,7 @@ func _init(
 		for cell: Vector2i in ChapterMap.cells_in(centre):
 			blocked[cell] = true
 	var wide := _measure(blocked)
-	var most := wide.size() / SHARE
+	var most := (wide.size() + SHARE / 2) / SHARE
 	if most == 0:
 		return
 	var order := CellLot.in_turn(wide)
@@ -107,13 +107,17 @@ func _across(place: Rect2i) -> Rect2i:
 	return Rect2i(Vector2i(left, place.position.y), place.size)
 
 
-## Põe peças até haver until na sala, uma de cada por vez, enquanto couber alguma.
+## Põe peças até haver until na sala, enquanto couber alguma.
 func _fill(kinds: Array, until: int, order: Array[Vector2i]) -> void:
-	var turn := CellLot.pick(_area.position, SALT, kinds.size())
-	var misses := 0
-	while pieces.size() < until and misses < kinds.size():
-		misses = 0 if _settle(kinds[turn % kinds.size()], order) else misses + 1
-		turn += 1
+	var uses := _look.patch_uses
+	while pieces.size() < until and kinds:
+		var rarest: int = kinds.reduce(
+			func(a: int, b: int) -> int: return b if uses[b] < uses[a] else a
+		)
+		if _settle(rarest, order):
+			uses[rarest] += 1
+		else:
+			kinds.erase(rarest)
 
 
 ## Acha um lugar para uma peça, no trecho mais largo que houver.
