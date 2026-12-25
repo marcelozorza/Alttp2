@@ -4,8 +4,6 @@ sombra que joga no tampo: quase transparente, ela deixa ver o pedestal inteiro."
 
 import functools
 
-import numpy as np
-
 from ..models import pedestals as models
 from ..sdf import Model, render
 from ..sheet import Sheet
