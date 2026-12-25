@@ -305,9 +305,9 @@ def _veins(index, seed, side=48):
     return out
 
 
-def floor_sky(ramp, seed, base, area):
-    """Mármore claro em xadrez, com uma cruz de ouro onde as placas se
-    encontram."""
+def floor_sky(ramp, seed, base, area, crosses=True):
+    """Mármore em placas de dois azuis quase iguais, para o olho achar primeiro quem anda nele. O
+    ouro é contado: uma cruz em cada quatro encontros de placas."""
     y, x = area.grid()
     big = (y // 48) * area.columns + x // 48
     slope, distance = bevel(big, 2.0)
@@ -316,7 +316,8 @@ def floor_sky(ramp, seed, base, area):
     out = paint(_veins(quantize(value, ramp), seed + 6), ramp)
     line = distance < 1
     line &= np.minimum(x % 48, 47 - x % 48) + np.minimum(y % 48, 47 - y % 48) < 9
-    out[line, :3] = palette.ramp("gold")[3]
+    line &= ((x + 24) // 48 % 2 == 0) & ((y + 24) // 48 % 2 == 0)
+    out[line & crosses, :3] = palette.ramp("gold")[3]
     return out
 
 
@@ -666,13 +667,13 @@ def ledges(floor, wall, face, dim):
 # quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco. abyss
 # é a rampa da luz que sobe do abismo, no tema que tem um.
 THEMES = {
-    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
+    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_brick", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
+    "sky": dict(floor=floor_sky, f="sky_marble", w="sky_stone", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), abyss="purple", dim=1),
 }
@@ -693,7 +694,7 @@ def _decals(name, spec):
         "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
-        "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
+        "sky": [decal_patch(floor, seed + 8, 4, 5, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
@@ -743,10 +744,17 @@ def atlas(name):
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
     if name == "sky":
-        for image, column in zip(foot_pieces(spec, seed + 51, faces[0]), (12, 20)):
-            put(image, column, 5)
+        # O pé das ilhas tem doze casas, guardadas de duas em duas nos lugares de TileAtlas.FEET, e
+        # as das pontas ficam onde os outros temas têm as beiras do buraco.
+        middle, ends = foot_pieces(spec, seed + 51, np.hstack([faces[0], faces[1], faces[0]]))
+        for i, (column, row) in enumerate(((12, 5), (14, 5), (20, 5), (22, 5), (20, 0), (22, 0))):
+            piece = np.s_[:, i * 2 * T : (i + 1) * 2 * T]
+            put(middle[piece], column, row)
+            put(ends[piece], 22, 12 + i * 2)
         for image, column in zip(foot_pieces(spec, seed + 57, faces[0], 40), (12, 20)):
             put(image[:T], column, 7)
+        # O piso das ilhas estreitas, sem a cruz, que a beira cortaria ao meio.
+        put(floor_sky(floor, seed + 9, 0.42, Area(2, 2), crosses=False), 20, 2)
     else:
         put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):

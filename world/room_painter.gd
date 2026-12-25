@@ -20,6 +20,8 @@ const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 ## Onde começa a quina clara na casa da face do norte, em pixels do mundo: acima dela é o
 ## topo da parede.
 const FACE_TOP := 8.0 * ArtTexture.PIXEL
+## Até quantas casas de largura uma ilha da torre fica sem a moldura do chão.
+const ISLET := 2
 ## De cada cem pedras da borda de um buraco, quantas estão lascadas.
 const CHIPPED_CHANCE := 22
 const DIAGONALS := {
@@ -37,6 +39,8 @@ const SIDE_SHADOWS := {
 
 var _map: ChapterMap
 var _shape: WallShape
+## As casas de piso já conferidas, e se são de uma ilha estreita (_is_islet).
+var _islets: Dictionary[Vector2i, bool] = {}
 
 
 func _init(map: ChapterMap, shape: WallShape) -> void:
@@ -110,17 +114,22 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 	var level := _map.height_level(cell)
 	var atlas := look.atlas
 	var from := TileAtlas.pattern(TileAtlas.FLOORS[level], cell, TileAtlas.FLOOR_PATTERNS[level])
+	var is_islet := look.open_sky and _is_islet(cell)
+	if is_islet:
+		from = TileAtlas.pattern(TileAtlas.ISLET_FLOOR, cell, Vector2i(2, 2))
 	TileAtlas.stamp(canvas, atlas, from, cell)
 	if _map.is_plain(cell) and CellLot.chance(cell, 4) < look.decal_chance:
 		var index := CellLot.chance(cell, 9) % TileAtlas.DECAL_COUNT
 		if not (index in TileAtlas.STAINS and _is_framed(cell, level)):
 			TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
-	_paint_frame(canvas, look, cell, level)
+	if not is_islet:
+		_paint_frame(canvas, look, cell, level)
 	for step: Vector2i in TileAtlas.LIPS:
 		var other := cell + step
 		if _map.is_pit(other) or (_map.is_plain(other) and _map.height_level(other) < level):
 			TileAtlas.stamp(canvas, atlas, TileAtlas.LIPS[step], cell)
-		if _map.is_pit(other) and CellLot.chance(cell + step, 17) < CHIPPED_CHANCE:
+		var is_chipped := not look.open_sky and CellLot.chance(cell + step, 17) < CHIPPED_CHANCE
+		if is_chipped and _map.is_pit(other):
 			var chip := TileAtlas.CHIPPED.find(step) * TileAtlas.CHIP_COUNT
 			chip += TileAtlas.Brink.CHIPS + CellLot.chance(cell, 18) % TileAtlas.CHIP_COUNT
 			TileAtlas.stamp(canvas, atlas, TileAtlas.brink(chip), cell)
@@ -145,6 +154,38 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 		elif not _bounds(cell + side, level):
 			continue
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
+
+
+## Verdadeiro na ilha da torre com ISLET casas de largura ou menos num dos lados. Ela fica só com
+## a beira: com a moldura dos dois lados, o que sobrava do piso parecia uma gaveta. A grade separa
+## da sala o piso na frente dela, e a passagem dela vai com a ilha. A procura para assim que o
+## piso passa disso nos dois lados, e o que ela viu fica guardado.
+func _is_islet(cell: Vector2i) -> bool:
+	if _map.is_fence(cell):
+		var beside := ChapterMap.STEPS.map(func(step: Vector2i) -> Vector2i: return cell + step)
+		return beside.any(
+			func(at: Vector2i) -> bool: return not _map.is_fence(at) and _is_islet(at)
+		)
+	if _islets.has(cell) or not _shape.is_floor(cell):
+		return _islets.get(cell, false)
+	var seen := {cell: true}
+	var place := Rect2i(cell, Vector2i.ONE)
+	var over_pit := false
+	var next: Array[Vector2i] = [cell]
+	while next and mini(place.size.x, place.size.y) <= ISLET:
+		var at: Vector2i = next.pop_back()
+		for step: Vector2i in ChapterMap.STEPS:
+			var other := at + step
+			over_pit = over_pit or _map.is_pit(other)
+			if seen.has(other) or not _shape.is_floor(other) or _map.is_fence(other):
+				continue
+			seen[other] = true
+			place = place.merge(Rect2i(other, Vector2i.ONE))
+			next.append(other)
+	var is_islet := over_pit and mini(place.size.x, place.size.y) <= ISLET
+	for one: Vector2i in seen:
+		_islets[one] = is_islet
+	return is_islet
 
 
 ## Verdadeiro na casa com moldura em algum lado, que cortaria uma mancha ao meio.
@@ -202,6 +243,9 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
 	for side: Vector2i in bends:
 		TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
+	# Na torre só o buraco que desce um andar passa daqui, e o atlas dela não tem as beiras.
+	if look.open_sky:
+		return
 	if _ends_pit(Vector2i.DOWN, cell):
 		var near := TileAtlas.brink(TileAtlas.Brink.NEAR + column.x, lit)
 		TileAtlas.stamp(canvas, look.atlas, near, cell)
@@ -236,19 +280,22 @@ func _brink_at(cell: Vector2i, side: int) -> int:
 
 
 ## No céu aberto não há parede que escureça nem sombra dos lados: só o pé do chão de cima, que
-## afina para baixo e some para fora nas pontas de uma ilha.
+## afina para baixo e some para fora nas pontas de uma ilha. Cada linha começa o desenho numa
+## casa, para as pedras de uma ilha não se repetirem na de baixo.
 func _paint_foot(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var brink := cell if _is_brink(cell) else cell + Vector2i.UP
-	if not _is_brink(brink) or (brink != cell and not _is_deep(brink)):
+	var is_deep := _is_deep(brink)
+	if not _is_brink(brink) or (brink != cell and not is_deep):
 		return
-	var from := Vector2i(posmod(cell.x, TileAtlas.PATTERN), cell.y - brink.y)
-	if not _is_deep(brink):
-		from += TileAtlas.LOW_FOOT
+	var along := cell.x + CellLot.chance(Vector2i(0, brink.y), 19)
 	for side: int in [-1, 1]:
 		var beside := brink + Vector2i(side, 0)
 		var is_end := _map.is_pit(beside) and _map.is_pit(beside + Vector2i.UP)
-		var piece := TileAtlas.FOOT_ENDS if is_end else TileAtlas.FOOT
-		TileAtlas.stamp_side(canvas, look.atlas, piece + from, cell, side, TileAtlas.TILE / 2.0)
+		var from := TileAtlas.foot(along, cell.y - brink.y, is_end)
+		if not is_deep:
+			from = TileAtlas.LOW_FOOT_ENDS if is_end else TileAtlas.LOW_FOOT
+			from.x += posmod(cell.x, TileAtlas.PATTERN)
+		TileAtlas.stamp_side(canvas, look.atlas, from, cell, side, TileAtlas.TILE / 2.0)
 
 
 ## Se o buraco acaba deste lado da casa.
