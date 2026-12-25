@@ -26,7 +26,7 @@ from .emblems import (
     swords,
     wind_rose,
 )
-from .ground import T, per_label, quantize, relief
+from .ground import T, bevel, per_label, quantize, relief, slabs
 from .patches import _box, _raised
 from .track import shift, tone
 
@@ -96,8 +96,11 @@ def narwhal(spec):
     for x, y, big in ((-22, -5, 3), (-6, -9, 4), (10, -4, 3), (24, -8, 3.4), (38, -4, 2.4), (-34, -8, 2)):
         marks |= _disc(c, x, y, big, big * 0.7)
     grain, snow = c.noise(8, seed), c.noise(30, seed + 4, 3)
-    cracks = np.abs(c.noise(46, seed + 1, 3) - 0.5) < 0.008
-    value = 0.34 + relief(grain * 1.6 - cracks * 1.5, 0.12) + (grain - 0.5) * 0.12 - 0.10 * cracks
+    # As juntas dizem que é laje. Sem elas, um azul redondo na neve parecia o lago.
+    labels = slabs(c.shape, seed + 1, T, 0.35)
+    height, distance = bevel(labels, 2.2)
+    value = 0.40 + per_label(labels, seed, -0.04, 0.04) + relief(height * 1.6 + grain * 1.6, 0.13)
+    value += (grain - 0.5) * 0.12 - 0.15 * (distance < 1)
     bare = np.hypot(c.x, c.y * 2.0) + (snow - 0.5) * 46 < 130
     c.fill(bare, quantize(value, "ice_floor"), "ice_floor")
     whole = (whale | horn & ~twist) & bare
