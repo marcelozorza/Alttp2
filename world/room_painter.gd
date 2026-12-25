@@ -158,10 +158,15 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 
 ## Verdadeiro na ilha da torre com ISLET casas de largura ou menos num dos lados. Ela fica só com
 ## a beira: com a moldura dos dois lados, o que sobrava do piso parecia uma gaveta. A grade separa
-## da sala o piso na frente dela. A procura para assim que o piso passa disso nos dois lados, e o
-## que ela viu fica guardado.
+## da sala o piso na frente dela, e a passagem dela vai com a ilha. A procura para assim que o
+## piso passa disso nos dois lados, e o que ela viu fica guardado.
 func _is_islet(cell: Vector2i) -> bool:
-	if _islets.has(cell) or _map.is_fence(cell):
+	if _map.is_fence(cell):
+		var beside := ChapterMap.STEPS.map(func(step: Vector2i) -> Vector2i: return cell + step)
+		return beside.any(
+			func(at: Vector2i) -> bool: return not _map.is_fence(at) and _is_islet(at)
+		)
+	if _islets.has(cell) or not _shape.is_floor(cell):
 		return _islets.get(cell, false)
 	var seen := {cell: true}
 	var place := Rect2i(cell, Vector2i.ONE)
