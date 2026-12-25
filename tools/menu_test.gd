@@ -17,6 +17,20 @@ const DEFEAT := 130
 const REPEATS := 8
 ## Um ponto da tela sem botão nenhum.
 const NOWHERE := Vector2(40.0, 330.0)
+## Os shaders que já estão na tela quando a cortina abre: os da janela, do título, do mundo
+## e da luz.
+const AT_OPENING: Array[String] = [
+	"res://stage/present.gdshader",
+	"res://ui/clouds.gdshader",
+	"res://ui/gleam.gdshader",
+	"res://ui/spotlight.gdshader",
+	"res://world/lighting/body.gdshader",
+	"res://world/lighting/lighting.gdshader",
+	"res://world/lighting/wall_shadows.gdshader",
+	"res://world/overworld/fish.gdshader",
+	"res://world/overworld/ground.gdshader",
+	"res://world/overworld/sway.gdshader",
+]
 
 var _stage := STAGE.instantiate() as Stage
 
@@ -28,6 +42,7 @@ func _scene() -> Node:
 func _run() -> void:
 	get_tree().root.add_child(_stage)
 	await _frames(CHANGE)
+	_check_first_looks("res://")
 	await _check_title()
 	await _check_way_out()
 	await _check_pause()
@@ -37,6 +52,17 @@ func _run() -> void:
 
 
 # --- As telas -------------------------------------------------------------
+
+
+## Um shader novo entra em FirstLooks ou, se já aparece com a cortina fechada, em AT_OPENING.
+func _check_first_looks(folder: String) -> void:
+	for file: String in DirAccess.get_files_at(folder):
+		var path := folder.path_join(file)
+		if file.ends_with(".gdshader") and not path in AT_OPENING:
+			_expect("%s é montado antes de aparecer" % file, load(path) in FirstLooks.SHADERS)
+	for child: String in DirAccess.get_directories_at(folder):
+		if not child.begins_with("."):
+			_check_first_looks(folder.path_join(child))
 
 
 func _check_title() -> void:

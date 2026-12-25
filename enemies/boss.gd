@@ -148,10 +148,7 @@ func reset() -> void:
 ## Liga ou desliga o chefe quando o personagem entra ou sai da sala.
 func set_active(active: bool) -> void:
 	reset()
-	var running := active and not _defeated
-	_set_running(running)
-	if running:
-		Shockwave.prepare(self)
+	_set_running(active and not _defeated)
 
 
 ## Com a casca, só o fogo tem efeito, e ele quebra a casca. Sem a casca, cada

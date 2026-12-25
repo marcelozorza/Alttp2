@@ -42,7 +42,7 @@ FAMILIES = {
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
     r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
-    r"(\w+_)?flame(_blue)?|fire_wall|\w+_hero": ("baixo",),
+    r"(\w+_)?flame(_blue)?|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
 TOUCHING = 3
