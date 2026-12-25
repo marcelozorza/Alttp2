@@ -222,3 +222,6 @@ func _draw() -> void:
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
 	SHEET.draw(self, SHEET.frame(clip + &"_trail", age), at)
 	Footing.paint(self, SHEET, SHEET.frame(clip, age), at)
+	# Em chamas ele é luz, como a bola de fogo.
+	if burning:
+		Footing.shade_apart(self)

@@ -108,6 +108,7 @@ var _light: Lighting.Source
 ## Quando e onde o último fogo foi solto, para ele seguir sozinho até sumir.
 var _loose_tick := -1000
 var _loose_at := Vector2.ZERO
+var _loose_way := Vector2.DOWN
 var _traveled := 0.0
 ## Se o voo planado já passou por cima de um buraco ou abismo.
 var _crossed := false
@@ -322,7 +323,7 @@ func _start_flame(player: Player) -> void:
 	_direction = player.facing
 	# De costas para a câmera, o fogo sai por trás dele.
 	player.move_child(self, 0 if _direction == Vector2.UP else -1)
-	_shine(FLAME_GLOW, Vector2.ZERO)
+	_shine(FLAME_GLOW, Vector2.ZERO, _direction)
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
 	Sfx.play(&"flamethrower")
 
@@ -380,7 +381,7 @@ func _update_flame(player: Player) -> void:
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
 		Sfx.play(&"flamethrower")
 	_direction = player.facing
-	_shine(FLAME_GLOW, Vector2.ZERO)
+	_shine(FLAME_GLOW, Vector2.ZERO, _direction)
 	_burn(player, age % FLAME_HIT_TICKS == 0)
 
 
@@ -396,6 +397,7 @@ func _stop_flame() -> void:
 	active = Combo.NONE
 	_loose_tick = Clock.tick
 	_loose_at = global_position
+	_loose_way = _direction
 	for i: int in FLAME_SMOKE.size():
 		var place := FLAME_SMOKE[i]
 		var at := _direction * place.x + _direction.orthogonal() * place.y
@@ -407,15 +409,15 @@ func _stop_flame() -> void:
 ## O fogo solto ilumina enquanto queima. Sem a luz, ele ficava cinza no escuro.
 func _dim(age: int) -> void:
 	var gone := float(age) / JET.duration(&"fade")
-	var drift := _direction * FLAME_REACH * 0.35 * gone
-	_shine(FLAME_GLOW * (1.0 - gone * gone), to_local(_loose_at) + drift)
+	var drift := _loose_way * FLAME_REACH * 0.35 * gone
+	_shine(FLAME_GLOW * (1.0 - gone * gone), to_local(_loose_at) + drift, _loose_way)
 
 
 ## A luz do fogo de quem está em feet, no meio do jato.
-func _shine(reach: float, feet: Vector2) -> void:
+func _shine(reach: float, feet: Vector2, way: Vector2) -> void:
 	if _light:
 		_light.radius = reach
-		_light.at = feet + _direction * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
+		_light.at = feet + way * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
 
 
 ## Queima o que está no cone e à vista. O gelo eterno esquenta todo tick, e o
@@ -496,11 +498,11 @@ func _draw() -> void:
 		var age := Clock.tick - _start_tick
 		var rise := JET.duration(&"start")
 		if age < rise:
-			_draw_jet(&"start", age, Vector2.ZERO)
+			_draw_jet(&"start", age, Vector2.ZERO, _direction)
 		else:
-			_draw_jet(&"burn", age - rise, Vector2.ZERO)
+			_draw_jet(&"burn", age - rise, Vector2.ZERO, _direction)
 	elif Clock.tick - _loose_tick < JET.duration(&"fade"):
-		_draw_jet(&"fade", Clock.tick - _loose_tick, to_local(_loose_at))
+		_draw_jet(&"fade", Clock.tick - _loose_tick, to_local(_loose_at), _loose_way)
 
 
 ## Rastro do voo: riscos de vento, os da ventarola, que nascem atrás dele e quase o alcançam.
@@ -516,8 +518,8 @@ func _draw_trail() -> void:
 
 ## O fogo sai do bico, à frente de quem está em feet, e aponta para onde ele
 ## olhava.
-func _draw_jet(clip: StringName, age: int, feet: Vector2) -> void:
-	var nozzle := feet + _direction * JET_START - Vector2(0.0, BODY_HEIGHT)
-	draw_set_transform_matrix(Transform2D(_direction.angle(), ArtTexture.pixel(nozzle)))
+func _draw_jet(clip: StringName, age: int, feet: Vector2, way: Vector2) -> void:
+	var nozzle := feet + way * JET_START - Vector2(0.0, BODY_HEIGHT)
+	draw_set_transform_matrix(Transform2D(way.angle(), ArtTexture.pixel(nozzle)))
 	JET.draw(self, JET.frame(clip, age))
 	draw_set_transform_matrix(Transform2D.IDENTITY)

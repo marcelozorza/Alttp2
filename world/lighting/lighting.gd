@@ -62,6 +62,11 @@ const POOL := 96.0
 const NOWHERE := Vector2(-9999.0, -9999.0)
 ## Cor da luz de tudo que queima.
 const FIRE := Color("#ff942a")
+## O ouro do que o jogador acaba de acionar: o botão, a grade, o bloco no lugar, o baú.
+const GOLD := Color("#e6a531")
+## Alcance e ticks do clarão de um mecanismo ou de um prêmio (flash).
+const FLASH_REACH := 120.0
+const FLASH_TICKS := 15
 ## O que sobra da cor onde o sol não bate.
 const SUNLESS := Color(0.58, 0.60, 0.72)
 ## De uma luz fixa, que quase sempre está na parede, ao chão embaixo dela, em pixels
@@ -207,6 +212,11 @@ static func burst(at: Vector2, radius: float, color: Color, ticks: int) -> void:
 	source.born = Clock.tick
 	source.life = ticks
 	current._loose.append(source)
+
+
+## O clarão do que acaba de ser acionado ou ganho.
+static func flash(at: Vector2, color: Color) -> void:
+	burst(at, FLASH_REACH, color, FLASH_TICKS)
 
 
 ## Luz fixa num ponto do mundo. wall é o lado em que fica a parede que a segura.
