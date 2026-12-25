@@ -20,7 +20,7 @@ const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 ## Onde começa a quina clara na casa da face do norte, em pixels do mundo: acima dela é o
 ## topo da parede.
 const FACE_TOP := 8.0 * ArtTexture.PIXEL
-## Até quantas casas de largura uma ilha fica sem a moldura do chão.
+## Até quantas casas de largura uma ilha da torre fica sem a moldura do chão.
 const ISLET := 2
 ## De cada cem pedras da borda de um buraco, quantas estão lascadas.
 const CHIPPED_CHANCE := 22
@@ -114,32 +114,30 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 	var level := _map.height_level(cell)
 	var atlas := look.atlas
 	var from := TileAtlas.pattern(TileAtlas.FLOORS[level], cell, TileAtlas.FLOOR_PATTERNS[level])
-	if look.open_sky and _is_islet(cell):
+	var is_islet := look.open_sky and _is_islet(cell)
+	if is_islet:
 		from = TileAtlas.pattern(TileAtlas.ISLET_FLOOR, cell, Vector2i(2, 2))
 	TileAtlas.stamp(canvas, atlas, from, cell)
 	if _map.is_plain(cell) and CellLot.chance(cell, 4) < look.decal_chance:
 		var index := CellLot.chance(cell, 9) % TileAtlas.DECAL_COUNT
 		if not (index in TileAtlas.STAINS and _is_framed(cell, level)):
 			TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
-	_paint_frame(canvas, look, cell, level)
+	if not is_islet:
+		_paint_frame(canvas, look, cell, level)
 	for step: Vector2i in TileAtlas.LIPS:
 		var other := cell + step
 		if _map.is_pit(other) or (_map.is_plain(other) and _map.height_level(other) < level):
 			TileAtlas.stamp(canvas, atlas, TileAtlas.LIPS[step], cell)
-		if look.open_sky:
-			continue
-		if _map.is_pit(other) and CellLot.chance(cell + step, 17) < CHIPPED_CHANCE:
+		var is_chipped := not look.open_sky and CellLot.chance(cell + step, 17) < CHIPPED_CHANCE
+		if is_chipped and _map.is_pit(other):
 			var chip := TileAtlas.CHIPPED.find(step) * TileAtlas.CHIP_COUNT
 			chip += TileAtlas.Brink.CHIPS + CellLot.chance(cell, 18) % TileAtlas.CHIP_COUNT
 			TileAtlas.stamp(canvas, atlas, TileAtlas.brink(chip), cell)
 
 
 ## A moldura junto das paredes. Cada quarto da casa olha as duas casas do lado
-## dele e a da quina. A ilha estreita fica só com a beira: com a moldura dos dois lados, o que
-## sobrava do piso parecia uma gaveta.
+## dele e a da quina.
 func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level: int) -> void:
-	if _is_islet(cell):
-		return
 	var bounds := {}
 	for step: Vector2i in ChapterMap.STEPS:
 		bounds[step] = _bounds(cell + step, level)
@@ -158,11 +156,13 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
 
 
-## Verdadeiro na ilha de um buraco com ISLET casas de largura ou menos num dos lados. A
-## procura para assim que o piso passa disso nos dois, e o que ela viu fica guardado.
+## Verdadeiro na ilha da torre com ISLET casas de largura ou menos num dos lados. Ela fica só com
+## a beira: com a moldura dos dois lados, o que sobrava do piso parecia uma gaveta. A grade separa
+## da sala o piso na frente dela. A procura para assim que o piso passa disso nos dois lados, e o
+## que ela viu fica guardado.
 func _is_islet(cell: Vector2i) -> bool:
-	if _islets.has(cell):
-		return _islets[cell]
+	if _islets.has(cell) or _map.is_fence(cell):
+		return _islets.get(cell, false)
 	var seen := {cell: true}
 	var place := Rect2i(cell, Vector2i.ONE)
 	var over_pit := false
@@ -172,10 +172,11 @@ func _is_islet(cell: Vector2i) -> bool:
 		for step: Vector2i in ChapterMap.STEPS:
 			var other := at + step
 			over_pit = over_pit or _map.is_pit(other)
-			if _shape.is_floor(other) and not seen.has(other):
-				seen[other] = true
-				place = place.merge(Rect2i(other, Vector2i.ONE))
-				next.append(other)
+			if seen.has(other) or not _shape.is_floor(other) or _map.is_fence(other):
+				continue
+			seen[other] = true
+			place = place.merge(Rect2i(other, Vector2i.ONE))
+			next.append(other)
 	var is_islet := over_pit and mini(place.size.x, place.size.y) <= ISLET
 	for one: Vector2i in seen:
 		_islets[one] = is_islet
