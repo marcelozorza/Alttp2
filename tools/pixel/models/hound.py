@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, along, rotation
-from .common import chip, claws, crack, cracked, eyes, figure, flap, fur, joint, squash, weathered
+from .common import chip, claws, crack, cracked, eyes, figure, flap, fur, joint, moment, squash, weathered
 
 TAU = math.tau
 MOUTH = Material("red", shift=-0.18, contrast=0.3)
@@ -91,9 +91,10 @@ COATS = {
 SCALE = {"mastiff": 1.12, "cerberus": 1.1}
 
 
-def head(m, coat, mood, mouth, press=0.0, hang=0.0):
+def head(m, coat, mood, mouth, press=0.0, hang=0.0, tongue=None):
     """Cabeça larga, de focinho quadrado e beiço caído. Olha para +z. Na pancada, press é
-    quanto ela amassa, e hang, quanto as orelhas, as bochechas e o beiço voam."""
+    quanto ela amassa, e hang, quanto as orelhas, as bochechas e o beiço voam. tongue é
+    quanto a língua pende para fora da boca e quanto a ponta dela vai para o lado."""
     m.ball((0, 0, 0), (17.0, 14.4, 15.4), coat.body)
     for side in (-1, 1):
         # Bochecha musculosa, sobrancelha e orelha.
@@ -115,7 +116,9 @@ def head(m, coat, mood, mouth, press=0.0, hang=0.0):
     m.box((0, -3.6, 17.4), (7.8, 5.6, 9.4), coat.muzzle, round=4.4, blend=3)
     m.limb((0, 2.4, 11.0), (0, 0.6, 22.0), 5.0, 4.0, coat.body, blend=2)
     m.ball((0, 0.4, 26.4), (4.8, 3.5, 3.0), coat.nose)
-    if mouth:
+    if tongue:
+        _pant(m, coat, mouth * 1.9, *tongue)
+    elif mouth:
         gape = mouth * 1.9
         m.ball((0, -10.4 - gape * 0.4, 15.4), (8.0, 2.4 + gape * 0.6, 9.4), MOUTH)
         m.limb((0, -13.0 - gape * 0.9, 6.0), (0, -12.4 - gape, 20.0), 7.0, 5.2, coat.muzzle, blend=2)
@@ -141,6 +144,18 @@ def head(m, coat, mood, mouth, press=0.0, hang=0.0):
     if coat.icicles:
         chin = -16.6 - mouth * 1.9
         _drip(m, [(-4.6, chin, 11.0), (4.6, chin, 11.0), (-2.6, chin - 0.6, 17.6), (3.0, chin - 0.6, 18.6)], (6.0, 7.6, 8.4, 5.4))
+
+
+def _pant(m, coat, gape, reach, swing):
+    """A boca de quem está sem fôlego: o beiço cobre os dentes, o queixo cai e a língua
+    passa por cima dele e pende."""
+    m.ball((0, -10.4 - gape * 0.5, 13.6), (7.4, 2.4 + gape * 0.7, 8.4), MOUTH)
+    m.limb((0, -13.0 - gape * 0.9, 6.0), (0, -12.6 - gape, 14.6), 6.6, 5.0, coat.muzzle, blend=2)
+    lip = np.array([0, -9.2 - gape * 0.9, 21.6])
+    m.limb((0, -10.0 - gape * 0.6, 12.0), lip, 4.4, 4.2, TONGUE)
+    fold = lip + np.array([swing * 0.4, -reach * 0.5, 2.6])
+    m.limb(lip, fold, 4.2, 4.0, TONGUE)
+    m.limb(fold, lip + np.array([swing, -reach, 2.0]), 4.0, 2.8, TONGUE)
 
 
 def _tail(m, coat, root, middle, tip):
@@ -204,6 +219,14 @@ def _back_leg(m, coat, hip, paw, hock, bend, armor):
     _foot(m, coat, ankle, bend, 0.9)
 
 
+# A pata que raspa o chão, nos seis quadros de uma volta: onde ela está, da frente para trás, a
+# altura e quanto dobra no punho.
+PAW_BACK = (3.0, 1.0, 22.0, 42.0, 31.0, 16.0, 3.0)
+PAW_LIFT = (0.0, 9.0, 15.0, 2.0, 0.0, 0.0, 0.0)
+PAW_BEND = (16.0, 62.0, 40.0, -10.0, 0.0, 8.0, 16.0)
+# Onde dorme cada cabeça dos lados do Cérbero, com o queixo no chão.
+SLEEPER = np.array([4.0, 14.0, 42.0])
+
 # O trote do mastim. Quanto o chão passa numa volta dele, em unidades do modelo, e a parte da
 # volta em que cada pata o toca. As patas andam aos pares, em diagonal, meia volta um par
 # depois do outro: com menos de meia volta no chão, sobra um instante com as quatro no ar.
@@ -241,14 +264,21 @@ def _pose(clip, t, wave, soft):
         "mood": "fierce",
         "mouth": 0.0,
         "nod": 0.0,
+        "roll": 0.0,
         # Quanto a pancada no chão amassa o corpo, e quanto o que pende dele voa.
         "press": 0.0,
         "hang": 0.0,
+        # Quanto as costas sobem quando ele enche o peito, e a língua de fora.
+        "heave": 0.0,
+        "tongue": None,
+        # O que muda em cada cabeça, para quem tem três.
+        "heads": {},
         # Do começo do rabo, o meio e a ponta, a partir da garupa. Erguido e jogado para o
         # lado, para se ler também de costas.
         "tail": [(5.0 + wave * 1.4, 22.0, -34.0), (14.0 + wave * 3.0, 38.0, -22.0)],
     }
-    if clip == "walk":
+    if clip in ("walk", "rouse"):
+        turn *= clip == "walk"
         for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
             a = turn + phase * TAU
             x, _y, z = p["paws"][i]
@@ -308,6 +338,14 @@ def _pose(clip, t, wave, soft):
         p.update(rump=np.array([0, 46.0, -38.0]), chest=np.array([0, 34.0 + wave, 10.0]), head=np.array([0, 17.0, 32.0]), mouth=1.8 + wave * 0.4)
         p["paws"] = [(-19.0, 0, 34.0), (19.0, 0, 26.0), (-16.0, 0, -42.0), (16.0, 0, -36.0)]
         p["hocks"] = [58.0, 58.0]
+    elif clip == "paw":
+        # O touro que vai investir: a pata da frente raspa o chão para trás e volta pelo alto.
+        # Começa com ela atrás, que é onde a entrada do aviso acaba.
+        dig, high = moment(t, *PAW_BACK), moment(t, *PAW_LIFT)
+        p.update(rump=np.array([0, 47.0, -38.0]), chest=np.array([1.6, 35.0 + high * 0.24, 9.0 + (dig - 22.0) * 0.12]), head=np.array([-1.6, 14.0 - high * 0.2, 33.0]), mouth=2.0 + wave * 0.4, nod=6.0)
+        p["paws"] = [(-19.0, high, dig), (19.0, 0, 28.0), (-16.0, 0, -42.0), (16.0, 0, -34.0)]
+        p["bend"] = [moment(t, *PAW_BEND), 0.0, 0.0, 0.0]
+        p["hocks"] = [58.0, 58.0]
     elif clip == "charge":
         # Galope: estica no ar e recolhe as quatro patas sob o corpo.
         reach = math.cos(turn)
@@ -329,6 +367,15 @@ def _pose(clip, t, wave, soft):
         p["chest"][1], p["rump"][1] = 45.0 + wave, 45.0
         p["paws"] = [(-20.0, 0, 24.0), (20.0, 0, 20.0), (-18.0, 0, -36.0), (18.0, 0, -32.0)]
         p["tail"] = [(9.0, 9.0, -36.0), (20.0 + wave * 2.0, -8.0, -34.0)]
+    elif clip == "spent":
+        # Sem fôlego, que é a hora de bater: ele desaba sobre os cotovelos, a cabeça pende e
+        # as costas arfam. A língua balança atrasada.
+        late = math.sin(turn - 1.1)
+        p.update(rump=np.array([0, 20.0, -28.0]), chest=np.array([0, 31.0 + wave * 2.0, 8.0]), head=np.array([0, 9.0 - wave * 1.4, 29.0]), nod=7.0 + wave * 2.0)
+        p.update(mood="weary", mouth=2.0 + wave * 0.5, heave=0.6 + wave * 2.2, tongue=(10.0 + wave * 1.4, late * 2.6))
+        p["paws"] = [(-22.0, 0, 34.0), (22.0, 0, 29.0), (-28.0, 0, -8.0), (28.0, 0, -8.0)]
+        p["hocks"] = [4.0, 4.0]
+        p["tail"] = [(12.0, -13.0, -24.0), (28.0 + wave * 1.4, -15.0, -20.0)]
     elif clip == "stunned":
         p.update(rump=np.array([0, 21.0, -30.0]), chest=np.array([0, 22.0, 15.0]), head=np.array([0, 3.0 + wave, 33.0]), mood="spiral", mouth=1.4, nod=10.0)
         p["paws"] = [(-27.0, 0, 38.0), (27.0, 0, 38.0), (-29.0, 0, -12.0), (29.0, 0, -12.0)]
@@ -346,6 +393,12 @@ def _pose(clip, t, wave, soft):
         p["paws"] = [(-23.0, 0, 34.0), (23.0, 0, 34.0), (-27.0, 0, -8.0), (27.0, 0, -8.0)]
         p["hocks"] = [4.0, 4.0]
         p["tail"] = [(-15.0, -7.0, -22.0), (-30.0, -14.0, -13.0)]
+    elif clip == "guard":
+        # Deitado como uma esfinge, com as patas da frente juntas.
+        p.update(rump=np.array([0, 19.0, -30.0]), chest=np.array([0, 25.0 + wave * 1.4, 8.0]))
+        p["paws"] = [(-14.0, 0, 42.0), (14.0, 0, 42.0), (-27.0, 0, -8.0), (27.0, 0, -8.0)]
+        p["hocks"] = [4.0, 4.0]
+        p["tail"] = [(-15.0, -7.0, -22.0), (-30.0, -14.0, -13.0)]
     elif clip == "reel":
         # O golpe que o derrota: o peito sobe, e a cabeça vai para trás.
         p.update(rump=np.array([0, 42.0, -34.0]), chest=np.array([0, 62.0, 6.0]), head=np.array([0, 35.0, 15.0]), mood="pain", mouth=2.4, nod=-22.0)
@@ -361,6 +414,48 @@ def _pose(clip, t, wave, soft):
     return p
 
 
+def _three(p, clip, t, wave):
+    """O papel de cada cabeça do Cérbero quando as três não fazem a mesma coisa. head é o
+    lugar dela a partir do peito, fora o que as separa."""
+    if clip == "spent":
+        # A do meio arfa. A da esquerda larga o queixo no chão, ao lado da pata, e a outra
+        # cochila: vai caindo e se assusta.
+        p["paws"][0] = (-13.0, 0, 36.0)
+        doze = (t / 0.72) ** 2 if t < 0.72 else 0.0
+        jolt = 1.0 if t >= 0.72 else 0.0
+        p["heads"] = {
+            0: {"head": np.array([0, 13.0 - wave * 1.4, 24.0]), "nod": 5.0 + wave * 2.0},
+            -1: {"head": np.array([-5.0, 14.0 - p["chest"][1], 34.0]), "mood": "weary", "mouth": 0.0, "nod": -4.0, "roll": 10.0, "tongue": None},
+            1: {"head": np.array([4.0, 13.0 - doze * 15.0 + jolt * 3.0, 27.0]), "mood": "round" if jolt else "asleep", "mouth": 0.0, "nod": 2.0 + doze * 18.0 - jolt * 8.0, "roll": -8.0 - doze * 10.0, "tongue": None},
+        }
+    elif clip == "guard":
+        asleep = {"mood": "asleep", "nod": -6.0}
+        p["heads"] = {
+            0: {"head": np.array([0, 17.0 + wave * 0.6, 22.0]), "mood": "wary", "nod": 3.0},
+            -1: {"head": SLEEPER * (-1, 1, 1) - p["chest"], "roll": 7.0, **asleep},
+            1: {"head": SLEEPER - p["chest"], "roll": -7.0, **asleep},
+        }
+    elif clip == "rouse":
+        # A do meio sobe primeiro e cutuca a da esquerda, que acorda num susto. A da direita
+        # vem por último, no meio de um bocejo.
+        lying, rise = _pose("guard", 0.0, 0.0, 1.0), moment(t, 0.0, 0.05, 0.18, 0.42, 0.74, 1.06, 1.03)
+        for part in ("rump", "chest", "paws", "bend", "hocks", "tail"):
+            low, high = np.array(lying[part], float), np.array(p[part], float)
+            p[part] = low + (high - low) * rise
+        place = p["chest"] + p["head"]
+
+        def waking(low, share, **more):
+            return {"head": low + (place - low) * share - p["chest"], **more}
+
+        first = np.array([0, 17.0, 22.0]) + lying["chest"] + (0, moment(t, 5.0, 13.0, 15.0, 9.0, 3.0, 0.0, 0.0), 0)
+        startled, yawn = "round" if 0.4 < t < 0.6 else "fierce" if t > 0.5 else "asleep", moment(t, 0.0, 0.0, 0.0, 0.3, 1.0, 0.9, 0.2)
+        p["heads"] = {
+            0: waking(first + (moment(t, 0, 0, -9.0, -4.0, 0, 0, 0), 0, 0), moment(t, 0.0, 0.0, 0.1, 0.4, 0.8, 1.05, 1.0), mood="fierce", mouth=moment(t, 0.0, 0.5, 1.8, 1.2, 0.8, 0.7, 0.7), roll=moment(t, 0, 0, 12.0, 5.0, 0, 0, 0)),
+            -1: waking(SLEEPER * (-1, 1, 1), moment(t, 0.0, 0.0, 0.04, 0.55, 1.0, 1.05, 1.0), mood=startled, mouth=moment(t, 0, 0, 0, 0.4, 1.4, 0.9, 0.42), roll=moment(t, 7.0, 7.0, 12.0, -4.0, 0, 0, 0)),
+            1: waking(SLEEPER, moment(t, 0.0, 0.0, 0.0, 0.12, 0.45, 0.9, 1.0), mood="fierce" if t > 0.9 else "asleep", mouth=yawn * 3.0, nod=-yawn * 16.0, roll=moment(t, -7.0, -7.0, -7.0, -7.0, -10.0, -4.0, 0)),
+        }
+
+
 def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember=False):
     """Cão de guarda enorme, de quatro, com uma ou três cabeças. armor veste as placas
     de pedra, e ember mostra a brasa do peito."""
@@ -368,6 +463,8 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
     wave = math.sin(turn)
     coat = COATS[looks]
     p = _pose(clip, t, wave, coat.soft)
+    if heads == 3:
+        _three(p, clip, t, wave)
     rump, chest, press = p["rump"], p["chest"], p["press"]
     m = figure(SCALE.get(looks, 1.0))
     ahead = chest - rump
@@ -389,7 +486,7 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
         m.ball((0, 0, 0), (15.6, 16.4, 18.0), coat.body, blend=8)
         m.ball((0, -5.0, -7.0 + reared * 6.0), (14.0, 13.0, 11.0), coat.body, blend=9)
     # Lombo: largo de cima e fino de lado, com o ventre recolhido, e a linha da coluna.
-    waist = rump * 0.5 + chest * 0.5 + up * (4.4 - press * 2.0)
+    waist = rump * 0.5 + chest * 0.5 + up * (4.4 - press * 2.0 + p["heave"])
     for side in (-1, 1):
         x = np.array([side * 4.6, 0, 0])
         m.limb(rump + x + up * 1.6, waist + x, 13.0, 11.0, coat.body, blend=7)
@@ -433,9 +530,10 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
     # A cabeça do meio por último, na frente das outras.
     spots = [(0.0, 0.0)] if heads == 1 else [(-1.0, -34.0), (1.0, 34.0), (0.0, 0.0)]
     for lane, yaw in spots:
+        own = {**p, **p["heads"].get(lane, {})}
         sway = math.sin(turn + lane * 1.9) * (1.6 if clip != "charge" else 0.6)
         # Na pancada, as cabeças dos lados caem e sobem mais que a do meio.
-        top = chest + p["head"] + np.array([lane * 33.0, sway * 0.6 + (9.0 if heads == 3 and not lane else 0.0) - abs(lane) * press * 2.0, -abs(lane) * 8.0])
+        top = chest + own["head"] + np.array([lane * 33.0, sway * 0.6 + (9.0 if heads == 3 and not lane else 0.0) - abs(lane) * press * 2.0, -abs(lane) * 8.0])
         base = chest + ahead * 9.0 + np.array([lane * 11.0, 8.0, 0])
         throat = top + np.array([0, -4.0, -6.0])
         m.limb(base, throat, 17.0 if heads == 1 else 14.0, 14.4 if heads == 1 else 11.6, coat.body, blend=5)
@@ -443,9 +541,9 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
             # Com três cabeças, mais embaixo, para os focinhos não a cobrirem.
             high = 0.56 if heads == 1 else 0.3
             _collar(m, collar, coat, base * (1 - high) + throat * high, throat - base, 16.4 if heads == 1 else 14.6)
-        tilt = (p["nod"] + sway, yaw * 0.9, sway * 1.2)
+        tilt = (own["nod"] + sway, yaw * 0.9, sway * 1.2 + own["roll"])
         with m.push(tuple(top), tilt, 1.0 if heads == 1 else 0.98):
-            head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6, press, p["hang"])
+            head(m, coat, own["mood"], own["mouth"] if not lane or lane in p["heads"] else own["mouth"] * 0.6, press, p["hang"], own["tongue"])
         if ember:
             # A brasa sobe pelas três nucas, por baixo das coleiras.
             facing = rotation(*tilt)

@@ -33,12 +33,18 @@ EYES = {
     "squint_r": ["....kk", "..kkk.", "kkk...", "..kkk.", "....kk"],
     "spiral": [".kkkkk.", "k.....k", "k.kkk.k", "k.k.k.k", "k.k..k.", "k..kk..", ".k....."],
     "drowsy": ["kkkkk", "kkkkk", ".yky."],
+    # Pálpebra pela metade, caída para fora, de quem está sem fôlego.
+    "weary_l": ["...kkk", ".kklll", "klllll", "kkkkkk", ".kykyk", "..yyy."],
+    "weary_r": ["kkk...", "lllkk.", "lllllk", "kkkkkk", "kykyk.", ".yyy.."],
+    # Um olho só aberto, de quem dorme de guarda.
+    "wary_l": ["kkk...", "kyykkk", "yywkyy", "yykkyy", ".yyyy."],
+    "wary_r": ["k....k", "kk..kk", ".kkkk."],
     "asleep_l": ["k....k", "kk..kk", ".kkkk."],
     "asleep_r": ["k....k", "kk..kk", ".kkkk."],
     "pain_l": ["kk...", ".kkk.", "...kk", ".kkk.", "kk..."],
     "pain_r": ["...kk", ".kkk.", "kk...", ".kkk.", "...kk"],
 }
-EYE_COLORS = {"k": K, "w": W, "y": "#fbd45e"}
+EYE_COLORS = {"k": K, "w": W, "y": "#fbd45e", "l": "#5d5f7a"}
 
 
 def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, rise=0.05, depth=7):

@@ -64,6 +64,12 @@ def _theme(name):
     return _broken(sheet, breach.matter(name), themes.THEMES[name]["w"], DUST.get(name))
 
 
+# O piso de quem raspa a pata antes de investir, que é a Sentinela, e para onde a poeira voa em
+# cada lado do desenho dela: para trás do corpo, que de frente e de costas está um pouco virado.
+SCRAPED = ("castle",)
+AWAY = {"down": (-0.6, -0.42), "up": (0.2, 0.32), "side": (-1.0, 0.0)}
+
+
 def _rubble(name):
     face, ramp = themes.THEMES[name]["face"], themes.THEMES[name]["f"]
     sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
@@ -74,6 +80,9 @@ def _rubble(name):
     for kind, size, ticks in (("boss", 1.0, 4), ("locked", 0.66, 3)):
         draws = [partial(breach.heap, ramp, step / (HEAP_PUFFS - 1), size) for step in range(HEAP_PUFFS)]
         sheet.clip(f"heap_{kind}", draws, ticks=ticks, loop=False)
+    for side, way in AWAY.items() if name in SCRAPED else ():
+        draws = [partial(breach.scraped, ramp, step / (LOW_PUFFS - 1), way) for step in range(LOW_PUFFS)]
+        sheet.clip(f"scrape_{side}", draws, ticks=3, loop=False)
     return sheet
 
 
