@@ -31,6 +31,8 @@ func _ready() -> void:
 		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
 	_buttons.append(MenuKit.button("Continuar", resume))
 	_buttons.append(MenuKit.button(exit_text, leave))
+	_buttons.append(VolumeRow.make("Música", Levels.MUSIC))
+	_buttons.append(VolumeRow.make("Efeitos", Levels.SOUNDS))
 	for button: Button in _buttons:
 		column.add_child(button)
 

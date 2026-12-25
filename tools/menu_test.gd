@@ -46,6 +46,7 @@ func _run() -> void:
 	await _check_title()
 	await _check_way_out()
 	await _check_pause()
+	await _check_volume()
 	await _check_defeat()
 	await _check_seed()
 	await _finish_checks("MENUS")
@@ -108,6 +109,44 @@ func _check_pause() -> void:
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ENTER)
 	_expect("Continuar solta o jogo", not get_tree().paused)
+
+
+## A pausa acerta o volume da música e o dos efeitos, e a música só toca, com o jogo
+## parado, enquanto a linha dela é a escolhida.
+func _check_volume() -> void:
+	var mix := _loudness(Levels.MUSIC)
+	await _key(KEY_ESCAPE)
+	_expect("a pausa para a música", _music_waits())
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	_focus_is("duas vezes para baixo leva a", "Música")
+	_expect("na linha dela a música se ouve", not _music_waits())
+	await _key(KEY_LEFT)
+	_expect("para a esquerda baixa um passo", Levels.of(Levels.MUSIC) == Levels.TOP - 1)
+	_expect("e a música sai mais baixa", _loudness(Levels.MUSIC) < mix)
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	_expect("no dez a música volta à mixagem", is_equal_approx(_loudness(Levels.MUSIC), mix))
+	await _key(KEY_DOWN)
+	_focus_is("para baixo leva a", "Efeitos")
+	_expect("e a música para de novo", _music_waits())
+	await _key(KEY_ENTER)
+	_expect("confirmar no dez leva os efeitos ao zero", _loudness(Levels.SOUNDS) == 0.0)
+	await _key(KEY_LEFT)
+	_expect("e abaixo do zero não há nada", Levels.of(Levels.SOUNDS) == 0)
+	var row := _button("Efeitos").get_global_rect()
+	await _click(Vector2(row.end.x - 2.0, row.get_center().y))
+	_expect("o clique na última barra volta ao dez", Levels.of(Levels.SOUNDS) == Levels.TOP)
+	await _key(KEY_ESCAPE)
+	_expect("fechar a pausa devolve a música", not _music_waits())
+
+
+func _loudness(bus: StringName) -> float:
+	return AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
+
+
+func _music_waits() -> bool:
+	return (Music.get_child(0) as AudioStreamPlayer).stream_paused
 
 
 func _check_defeat() -> void:

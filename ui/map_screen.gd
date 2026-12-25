@@ -36,6 +36,9 @@ const PAPER_DROP := Vector2(4.0, 6.0)
 const ROOM_DROP := Vector2(2.0, 2.0)
 
 const LEGEND_LINE := 15.0
+## Na pausa a legenda divide o painel com os botões e o volume. Com linhas mais baixas que
+## isto, o chão sai dela e fica só na tela de mapa.
+const LEGEND_TIGHT := 10.0
 ## O vão entre dois grupos da legenda, com o fio no meio, e o tom do último.
 const LEGEND_GAP := 5.0
 const LEGEND_THREAD := Color("3e486a")
@@ -165,6 +168,8 @@ func _build_buttons() -> void:
 	var resume := MenuKit.button("Continuar", close, true)
 	_buttons.add_child(resume)
 	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
+	_buttons.add_child(VolumeRow.make("Música", Levels.MUSIC))
+	_buttons.add_child(VolumeRow.make("Efeitos", Levels.SOUNDS))
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
 	resume.grab_focus()
 
@@ -205,6 +210,8 @@ func _paint_map() -> void:
 	_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
 	_theme = chapter.theme_of(chapter.rooms.current.position)
 	_legend = NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key))
+	if _as_pause and _legend_line() < LEGEND_TIGHT:
+		_legend = _legend.filter(func(key: Variant) -> bool: return _group_of(key) != 2)
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
 
 
@@ -274,12 +281,17 @@ static func _group_of(key: Variant) -> int:
 	return 0 if MapPainter.MARKS.clips.has(key) else 2
 
 
+## Altura de cada linha da legenda, no espaço que sobra no painel.
+func _legend_line() -> float:
+	var room := PANEL.end.y - 6.0 - _legend_top
+	return minf(LEGEND_LINE, (room - 2.0 * LEGEND_GAP) / _legend.size())
+
+
 ## Legenda no painel, um item por linha, abaixo dos botões. Com muitos itens,
 ## as linhas se aproximam para caber. As amostras vêm antes dos sinais, e os
 ## textos por último, para cada textura ir para a tela num pedido só.
 func _draw_legend() -> void:
-	var room := PANEL.end.y - 6.0 - _legend_top
-	var line := minf(LEGEND_LINE, (room - 2.0 * LEGEND_GAP) / _legend.size())
+	var line := _legend_line()
 	var corner := Vector2(PANEL.position.x + LEGEND_MARGIN, _legend_top)
 	var side := Vector2.ONE * LEGEND_SAMPLE / ArtTexture.DENSITY
 	var spots: Array[Vector2] = []
