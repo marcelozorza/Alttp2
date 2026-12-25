@@ -118,8 +118,10 @@ var rubble: SpriteSheet
 ## cores numa lista, RAMP de cada, na mesma ordem.
 var tones: Texture2D
 var colors := PackedColorArray()
-## A coluna que fica solta no meio do chão.
+## A coluna que fica solta no meio do chão, e os desenhos que se revezam onde há duas lado a lado,
+## no tema em que o par é uma peça só.
 var pillar: Texture2D
+var pillar_pairs: Array[Texture2D] = []
 ## Os pedestais que tomam o lugar dos blocos soltos de 2x2 casas (Pedestal), ou nada, no tema
 ## em que esse bloco é de parede.
 var pedestals: SpriteSheet

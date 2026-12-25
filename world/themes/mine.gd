@@ -10,6 +10,10 @@ func _furnish() -> void:
 	_hang(load("res://art/gold_vein.res"), load("res://art/gold_vein_loop.res"))
 	_hang(load("res://art/glow_shrooms.res"), load("res://art/glow_shrooms_loop.res"))
 	ceiling_lamp = load("res://art/ceiling_lamp.res")
+	pillar_pairs = [
+		load("res://art/pillar_mine_pair.res"),
+		load("res://art/pillar_mine_pair_cracked.res"),
+	]
 	track = load("res://art/mine_track.res")
 	emblems = [Vector2i(4, 4)]
 	floor_props = [

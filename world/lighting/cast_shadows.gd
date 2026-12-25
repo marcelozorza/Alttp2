@@ -54,7 +54,7 @@ var _sunny := false
 var _ground: Image
 var _sheet: ImageTexture
 ## A primeira casa de duas colunas lado a lado, que faz a sombra das duas, e a segunda, que não
-## faz nenhuma.
+## faz nenhuma. O par que é uma peça só faz a dele sozinho.
 var _twins: Dictionary[Vector2i, bool] = {}
 
 
@@ -116,7 +116,7 @@ func on_floor(view: MapView) -> void:
 	_lie(map.area(), _sheet, null)
 	for decor: RoomDecor in view.decors:
 		for cell: Vector2i in decor.pillars:
-			if cell + Vector2i.RIGHT in decor.pillars:
+			if cell + Vector2i.RIGHT in decor.pillars and not decor.look.pillar_pairs:
 				_twins[cell] = true
 				_twins[cell + Vector2i.RIGHT] = false
 		if decor.furniture:
