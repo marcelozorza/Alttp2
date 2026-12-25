@@ -53,7 +53,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 		return
 	is_open = true
 	_open_tick = Clock.tick
-	Sfx.play(&"chest_open")
+	Sfx.play(&"chest_open", self)
 	Lighting.burst(global_position + Vector2(0.0, -20.0), 110.0, LIGHT, SHOW_ITEM_TICKS)
 	var player := Player.find(get_tree())
 	if player:

@@ -219,7 +219,7 @@ O primeiro comando só é preciso uma vez. O segundo gera os desenhos cujo nome 
 
 **Música.** Cada lugar do jogo tem a faixa dele em `audio/music/`: abertura, mundo, uma por dungeon, três de chefe, vitória, fim e derrota. A lista, a ideia de cada uma e o passo a passo para trocar uma faixa estão em `docs/trilha.md`. O volume da música fica no barramento Music, na aba Áudio, embaixo no editor.
 
-**Efeitos.** Os 51 efeitos são originais, montados por receitas de ruído, osciladores e filtros em `tools/sfx.py`, a 32 kHz, como o chip de som do Super Nintendo. Para mudar um som, edite a receita e gere de novo:
+**Efeitos.** Todos os efeitos são originais, montados por receitas de ruído, osciladores e filtros em `tools/sfx.py`, a 32 kHz, como o chip de som do Super Nintendo. Para mudar um som, edite a receita e gere de novo:
 
 ```
 python3 tools/sfx.py              todos os sons
@@ -227,7 +227,7 @@ python3 tools/sfx.py jump land    só os nomes dados
 python3 tools/sfx.py --reel x.wav todos num arquivo só, para ouvir em sequência
 ```
 
-O volume e a variação de tom de cada efeito ficam na tabela `SOUNDS` de `audio/sfx.gd`. O volume geral dos efeitos fica no barramento Sfx. Os sons tocam em 8 vozes, como no Super Nintendo, e com as 8 ocupadas o som novo corta o mais antigo.
+O volume e a variação de tom de cada efeito ficam na tabela `SOUNDS` de `audio/sfx.gd`. O volume geral dos efeitos fica no barramento Sfx. Os sons tocam em 8 vozes, como no Super Nintendo, e com as 8 ocupadas o som novo corta o mais antigo. O que faz som no mundo sai do lado da tela em que está e enfraquece fora dela: quem toca se apresenta, `Sfx.play(&"nome", self)`.
 
 ## Ajustar a sensação do andar
 

@@ -374,7 +374,7 @@ func fall_into_hole(back: Vector2, through := false) -> void:
 	_fall_back = back
 	_falls_through = through
 	velocity = Vector2.ZERO
-	Sfx.play(&"fall")
+	Sfx.play(&"fall_through" if through else &"fall")
 	_enter(State.FALL)
 
 
@@ -383,7 +383,7 @@ func _end_fall() -> void:
 	velocity = Vector2.ZERO
 	_enter(State.WALK)
 	if _falls_through:
-		leap.height = DROP_HEIGHT
+		leap.drop_from(DROP_HEIGHT)
 		fell_through.emit()
 	elif not invulnerable and hole_damage > 0:
 		_lose_health(hole_damage)

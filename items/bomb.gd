@@ -74,12 +74,12 @@ func _physics_process(delta: float) -> void:
 func fall_into_hole() -> void:
 	remove_from_group("bombs")
 	PitFall.drop(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
-	Sfx.play(&"fall")
+	Sfx.play(&"fall", self)
 	queue_free()
 
 
 func _explode() -> void:
-	Sfx.play(&"explosion")
+	Sfx.play(&"explosion", self)
 	for body: PhysicsBody2D in get_collision_exceptions():
 		body.remove_collision_exception_with(self)
 	var kind := Hit.Kind.STRONG_BLAST if strong else Hit.Kind.BLAST

@@ -171,7 +171,7 @@ func _break_shell(sound: StringName) -> void:
 	_shell = false
 	_shell_break_tick = Clock.tick
 	_hit_tick = Clock.tick
-	Sfx.play(sound)
+	Sfx.play(sound, self)
 
 
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
@@ -179,10 +179,10 @@ func _take_damage(amount: int, kind: Hit.Kind) -> void:
 	if not _lose_health(amount, kind):
 		return
 	if health <= 0:
-		Sfx.play(&"boss_die")
+		Sfx.play(&"boss_die", self)
 		_die()
 	else:
-		Sfx.play(&"boss_hit")
+		Sfx.play(&"boss_hit", self)
 
 
 func _physics_process(delta: float) -> void:
@@ -210,7 +210,7 @@ func _update_state() -> void:
 	var now := Clock.tick
 	if not _shell and now - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
 		_shell = true
-		Sfx.play(&"shell_regrow")
+		Sfx.play(&"shell_regrow", self)
 	_face_player()
 	if now - _state_tick < _state_ticks():
 		return
@@ -293,7 +293,7 @@ func _charge_reaches() -> bool:
 
 ## Pancada no chão: a onda nasce nos pés do chefe e corre pela sala.
 func _slam() -> void:
-	Sfx.play(&"boss_slam")
+	Sfx.play(&"boss_slam", self)
 	var wave := Shockwave.new()
 	if fills_arena and arena.has_area():
 		wave.max_radius = _farthest_corner()
@@ -335,11 +335,11 @@ func _enter(state: State) -> void:
 		match state:
 			State.APPROACH:
 				if _state == State.DORMANT:
-					Sfx.play(&"boss_wake")
+					Sfx.play(&"boss_wake", self)
 			State.SLAM_WINDUP, State.CHARGE_WINDUP:
-				Sfx.play(&"boss_windup")
+				Sfx.play(&"boss_windup", self)
 			State.CHARGE:
-				Sfx.play(&"boss_charge")
+				Sfx.play(&"boss_charge", self)
 	_state = state
 	_state_tick = Clock.tick
 

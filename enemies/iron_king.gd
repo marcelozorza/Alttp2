@@ -164,7 +164,7 @@ func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
 	_kindle()
-	Sfx.play(&"shell_regrow")
+	Sfx.play(&"shell_regrow", self)
 	_next_is_slam = false
 	_enter(State.SLAM_WINDUP)
 

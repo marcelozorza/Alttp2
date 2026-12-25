@@ -46,8 +46,12 @@ func _physics_process(_delta: float) -> void:
 			pressed = pressed or not (body as Player).is_airborne()
 		elif body is HeavyBlock and _fits(body as HeavyBlock):
 			seat(body as HeavyBlock)
+	if held:
+		Sfx.play(&"switch_lock", self)
+		Sfx.play(&"solved")
+	elif pressed != was_pressed:
+		Sfx.play(&"switch_press" if pressed else &"switch_release", self)
 	if pressed != was_pressed:
-		Sfx.play(&"switch_press" if pressed else &"switch_release")
 		queue_redraw()
 		changed.emit(pressed)
 

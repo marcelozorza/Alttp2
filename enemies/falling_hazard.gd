@@ -81,7 +81,7 @@ func _age() -> int:
 
 
 func _land() -> void:
-	Sfx.play(&"bump")
+	Sfx.play(&"blade_stick" if _stay > 0 else &"rock_crash", self)
 	Debris.spout(self, global_position, {&"mid": 3, &"small": 9}, 4, 0.75, 0.0, false)
 	Scars.crack(self, global_position, true)
 	# Fincada, ela fica no chão, na frente da poeira, e quem passa a cobre.

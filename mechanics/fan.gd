@@ -14,6 +14,8 @@ extends StaticBody2D
 const GROUP := &"fans"
 const SIZE := Vector2(24.0, 16.0)
 const SHEET := preload("res://art/fan.res")
+## Ticks entre uma lufada e a seguinte, que emenda nela.
+const GUST_TICKS := 60
 
 var direction := Vector2.RIGHT
 
@@ -40,6 +42,8 @@ func _physics_process(delta: float) -> void:
 	if not _active:
 		return
 	Wind.push(get_tree(), global_position, direction, delta)
+	if Clock.tick % GUST_TICKS == 0:
+		Sfx.play(&"fan_gust", self)
 	queue_redraw()
 
 

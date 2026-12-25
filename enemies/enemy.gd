@@ -118,10 +118,10 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD or not _lose_health(amount, kind):
 		return
 	if health <= 0:
-		Sfx.play(&"enemy_die")
+		Sfx.play(&"enemy_die", self)
 		_die(direction)
 		return
-	Sfx.play(&"enemy_hit")
+	Sfx.play(&"enemy_hit", self)
 	if stagger_time > 0.0:
 		_enter(State.STAGGER)
 
@@ -134,7 +134,7 @@ func stun(seconds: float) -> void:
 		return
 	_stun_until_tick = Clock.tick + GameMath.ticks(seconds)
 	velocity = Vector2.ZERO
-	Sfx.play(&"enemy_hit")
+	Sfx.play(&"enemy_hit", self)
 	_enter(State.STAGGER)
 
 
@@ -175,7 +175,7 @@ func fall_into_hole() -> void:
 	if _state == State.DEAD:
 		return
 	fell_in_hole = true
-	Sfx.play(&"fall")
+	Sfx.play(&"fall", self)
 	_die()
 
 
@@ -341,7 +341,7 @@ func _can_throw(distance: float) -> bool:
 ## Ela fica com os efeitos do chão, que somem ao trocar de sala.
 func _throw(target: Vector2) -> void:
 	_next_throw_tick = Clock.tick + GameMath.ticks(throw_cooldown)
-	Sfx.play(&"grenade_throw")
+	Sfx.play(&"grenade_throw", self)
 	var grenade := grenade_scene.instantiate() as Grenade
 	FloorEffects.of(self).add_child(grenade)
 	grenade.launch(global_position, art.top_height() - art.position.y, target)
@@ -353,9 +353,9 @@ func _enter(state: State) -> void:
 	if state != _state:
 		match state:
 			State.WINDUP, State.THROW_WINDUP:
-				Sfx.play(&"enemy_windup")
+				Sfx.play(&"enemy_windup", self)
 			State.LUNGE:
-				Sfx.play(&"enemy_lunge")
+				Sfx.play(&"enemy_lunge", self)
 	_state = state
 	_state_tick = Clock.tick
 

@@ -48,7 +48,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	_lit_tick = Clock.tick
 	if not lit:
 		lit = true
-		Sfx.play(&"fire_hit")
+		Sfx.play(&"torch_lit", self)
 		changed.emit()
 	queue_redraw()
 
@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 	if not held and Clock.tick - _lit_tick >= GameMath.ticks(burn_time):
 		lit = false
 		OneShot.spawn(self, SMOKE, &"rise", global_position + FLAME_BASE)
-		Sfx.play(&"ice_melt")
+		Sfx.play(&"torch_out", self)
 		changed.emit()
 
 

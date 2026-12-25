@@ -132,7 +132,7 @@ func _relight() -> void:
 	_shell = true
 	_relight_tick = Clock.tick
 	_feed_ring()
-	Sfx.play(&"fire_shoot")
+	Sfx.play(&"ring_relight", self)
 
 
 ## Quanto mais ferido, mais palha solta: cada ciclo pede um sopro mais longo.
