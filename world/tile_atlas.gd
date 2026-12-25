@@ -41,9 +41,10 @@ const GLOOM := Vector2i(8, 4)
 const HOLE_FACE := Vector2i(12, 4)
 const DEEP_FACE := Vector2i(12, 5)
 ## Na torre, o pé do que está solto no céu, no lugar da que desce duas: o do meio e o das
-## pontas, em que cada metade da casa some para fora. Embaixo dos dois vai o de uma casa só.
-const FOOT := Vector2i(12, 5)
-const FOOT_ENDS := Vector2i(20, 5)
+## pontas, em que cada metade da casa some para fora. São dois pedaços de quatro casas, que
+## emendam em qualquer ordem, e embaixo do primeiro vai o de uma casa só.
+const FEET: Array[Vector2i] = [Vector2i(12, 5), Vector2i(20, 0)]
+const FOOT_ENDS: Array[Vector2i] = [Vector2i(20, 5), Vector2i(20, 2)]
 const LOW_FOOT := Vector2i(0, 2)
 const BRINKS := Vector2i(22, 12)
 const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL

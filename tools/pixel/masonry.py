@@ -15,6 +15,8 @@ CAP, RIM = 12, 4
 BEAM = 8
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
+# A rampa da rocha que segura as ilhas da torre.
+ROCK = "sky_wall"
 # Onde começa o esteio da parede de cal, em cada duas casas: longe das quinas, que cortam a casa.
 STUD = 19
 
@@ -258,19 +260,23 @@ def hole_pieces(ramp, seed, face, deep=2, glow=None):
 def foot_pieces(spec, seed, face, reach=88):
     """O pé das ilhas da torre, solto no céu: a fiada de cima da parede e, embaixo dela, a rocha
     que a segura, que afina em pedras penduradas. Ele não some no escuro, porque ali não há
-    escuro. São quatro casas que se repetem, cada uma com as suas pedras. Devolve o pé do meio e o
-    das pontas, em que cada metade da casa some para o lado de fora."""
+    escuro, e a rocha fica no azul da sombra. São quatro casas, cada uma com as suas pedras, e
+    nas duas pontas delas não pende nenhuma: assim um pedaço emenda com outro, e o jogo os
+    embaralha (RoomPainter). Devolve o pé do meio e o das pontas, em que cada metade da casa some
+    para o lado de fora."""
     shape, ramp = (2 * T, 4 * T), spec["w"]
     y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
     draw = Rng(seed)
     course = min(T // 2, round(reach * 0.45))
-    depth, at = np.full(shape[1], course + 3.0), draw.uniform(0, 20)
-    while at < shape[1] - 12:
-        half, long = draw.uniform(15, 32), draw.uniform(0.50, 1.0) * reach
-        away = np.abs((np.arange(shape[1]) - at - half + 2 * T) % shape[1] - 2 * T)
-        depth = np.maximum(depth, long * np.clip(1 - (away / half) ** 2, 0, 1) ** 0.75)
+    depth, at = np.full(shape[1], course + 3.0), draw.uniform(1, 8)
+    while at < shape[1] - 14:
+        half, long = draw.uniform(11, 34), draw.uniform(0.50, 1.0) * reach
+        half = min(half, (shape[1] - 1 - at) / 2)
+        away = np.abs(np.arange(shape[1]) - at - half)
+        depth = np.maximum(depth, min(long, half * 3.6) * np.clip(1 - (away / half) ** 2, 0, 1) ** 0.75)
         at += half * draw.uniform(1.1, 1.7)
-    jag = np.round((fbm(shape, (12, 24), seed + 1, 2) - 0.5) * 11)
+    tied = np.clip(np.minimum(np.arange(shape[1]), shape[1] - 1 - np.arange(shape[1])) / 8, 0, 1)
+    jag = np.round((fbm(shape, (12, 24), seed + 1, 2) - 0.5) * 11 * tied)
     labels, gap = voronoi(shape, (7, 12), seed + 2)
     pieces = []
     for ends in (False, True):
@@ -279,7 +285,8 @@ def foot_pieces(spec, seed, face, reach=88):
             outside = np.minimum(np.arange(shape[1]) % T, T - 1 - np.arange(shape[1]) % T)
             reaches = np.minimum(depth, course * 0.6 + outside * 2.3)
         left = reaches[None] + jag * (y > 6) - y
-        body = left > 0
+        # Sem as pontas de um pixel só, que pareciam fios.
+        body = ndimage.binary_opening(np.pad(left > 0, ((3, 0), (3, 3)), "wrap"), np.ones((1, 3)))[3:, 3:-3]
         # A pedra solta: volume de gomo, com a luz da esquerda, e cada vez mais escura.
         round_ = np.sqrt(np.clip(left, 0, 46)) * 1.5 + np.minimum(gap, 3) * 0.4
         value = 0.40 + per_label(labels, seed + 3, -0.05, 0.05) + relief(round_, 0.15, False)
@@ -288,8 +295,10 @@ def foot_pieces(spec, seed, face, reach=88):
         index = quantize(value, ramp, 1, 4)
         index[course] = np.maximum(index[course] - 2, 0)
         index[course + 1] = np.maximum(index[course + 1] - 1, 1)
-        index[body & ~(shift(body, -1, 0) & shift(body, 0, -1))] = 0
-        out = colored(index, ramp)
+        index[body & ~(shift(body, -1, 0) & np.roll(body, -1, 1))] = 0
+        if ends:
+            index[body & (x % T == T - 1)] = 0
+        out = np.where((y < course)[..., None], colored(index, ramp), colored(index, ROCK))
         out[0, :, :3], out[1, :, :3] = palette.ramp(ramp)[5], palette.ramp(ramp)[3]
         out[~body] = 0
         pieces.append(out)

@@ -306,8 +306,8 @@ def _veins(index, seed, side=48):
 
 
 def floor_sky(ramp, seed, base, area):
-    """Mármore claro em xadrez, com uma cruz de ouro onde as placas se
-    encontram."""
+    """Mármore em placas de dois azuis quase iguais, para o olho achar primeiro quem anda nele. O
+    ouro é contado: uma cruz em cada quatro encontros de placas."""
     y, x = area.grid()
     big = (y // 48) * area.columns + x // 48
     slope, distance = bevel(big, 2.0)
@@ -316,6 +316,7 @@ def floor_sky(ramp, seed, base, area):
     out = paint(_veins(quantize(value, ramp), seed + 6), ramp)
     line = distance < 1
     line &= np.minimum(x % 48, 47 - x % 48) + np.minimum(y % 48, 47 - y % 48) < 9
+    line &= ((x + 24) // 48 % 2 == 0) & ((y + 24) // 48 % 2 == 0)
     out[line, :3] = palette.ramp("gold")[3]
     return out
 
@@ -665,13 +666,13 @@ def ledges(floor, wall, face, dim):
 # mais escuro que o de agora, uma tábua em cada bloco sai salpicada. dim é quantos tons descem as
 # quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco.
 THEMES = {
-    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
+    "stone": dict(floor=floor_stone, f="stone_floor", w="stone_brick", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
+    "sky": dict(floor=floor_sky, f="sky_marble", w="sky_stone", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), dim=1),
 }
@@ -742,8 +743,10 @@ def atlas(name):
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
     if name == "sky":
-        for image, column in zip(foot_pieces(spec, seed + 51, faces[0]), (12, 20)):
-            put(image, column, 5)
+        for number, column, row in ((51, 12, 5), (65, 20, 0)):
+            middle, ends = foot_pieces(spec, seed + number, faces[0])
+            put(middle, column, row)
+            put(ends, 20, row if row else 2)
         for image, column in zip(foot_pieces(spec, seed + 57, faces[0], 40), (12, 20)):
             put(image[:T], column, 7)
     else:
