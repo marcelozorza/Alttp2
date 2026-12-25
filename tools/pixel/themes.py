@@ -195,7 +195,7 @@ def floor_ice(ramp, seed, base, area):
     if worn:
         # No chão alto a neve velha é a menor parte. Um tom inteiro abaixo da nova, as manchas
         # redondas dela pareciam poças.
-        out[index == 4, :3] = palette.ramp("sky")[5]
+        out[index == 4, :3] = palette.ramp("ice")[4]
     out[bare] = bare_slabs(labels, seed + 35, round(tone))[bare]
     return out
 
