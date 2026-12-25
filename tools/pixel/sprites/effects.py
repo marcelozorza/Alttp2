@@ -422,6 +422,24 @@ def _star(t):
     return render(m, (21, 21), (10, 16), yaw=-50 + 100 * t, pitch=0.0)
 
 
+# A mola do ícone nos primeiros ticks do pulo: a altura do pé dela, o comprimento, a
+# largura, a grossura do arame e as voltas em cada quadro. Apertada, esticada, e depois
+# solta no ar, encolhendo.
+BOING = ((0, 7.0, 10.0, 1.25, 2.4), (0, 25.0, 7.8, 1.8, 3.4), (10, 17.0, 6.6, 1.5, 3.4), (19, 9.0, 5.0, 1.1, 2.4))
+
+
+def _coil(foot, tall, wide, wire, rounds):
+    """A mola do pulo, em pé: as voltas de arame vermelho do ícone."""
+    m = sdf.Model()
+    near, far = sdf.Material("red", gloss=0.9, shift=0.10), sdf.Material("red", shift=-0.22)
+    turns = np.radians(95 + 22.5 * np.arange(round(rounds * 16)))
+    share = (turns - turns[0]) / (turns[-1] - turns[0])
+    spots = np.stack([np.cos(turns) * wide, foot + wire + tall * share, np.sin(turns) * wide], axis=1)
+    for start, end in zip(spots, spots[1:]):
+        m.limb(tuple(start), tuple(end), wire, wire, far if start[2] < -0.25 * wide else near)
+    return m
+
+
 FLOOR = sdf.Material("keep_floor", shift=0.10)
 
 
@@ -602,6 +620,7 @@ def items():
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, tones=RED_BLAZE, seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).run("spin", _star, 6, 4),
+        Sheet("boing", (36, 48), (18, 39), pitch=math.radians(18)).clip("pop", [functools.partial(_coil, *pose) for pose in BOING], 2, loop=False),
         Sheet("dive_target", (72, 60)).run("aim", _dive_target, 12, 3),
         *_falling(),
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),

@@ -398,15 +398,18 @@ def piece(shape, ramp, size, seed, turn):
 
 
 def _settled(ramp, size, foot, balls, bites, seed, merge):
-    """Funde os gomos em poeira do chão, com a base assentada e foot no pé do quadro da
-    folha."""
+    """Funde os gomos em poeira do chão, com a base assentada em foot."""
     mask, light, _ = fx.cloud(*size, balls, seed, rough=0.07, merge=merge, bites=bites, frayed=0.14)
     _, y = fx.grid(*size)
     ground = foot[1] + 2 + 2.5 * fx.noise(*size, 7, seed)
-    out = fx.paint(mask & (y < ground), 0.45 + 0.44 * light**1.4, ramp)
+    return fx.paint(mask & (y < ground), 0.45 + 0.44 * light**1.4, ramp)
+
+
+def _footed(image, foot):
+    """Um desenho com o pé dele no pé do quadro da folha."""
     canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     top, left = FOOT[1] - foot[1], FOOT[0] - foot[0]
-    canvas[top : top + size[1], left : left + size[0]] = out
+    canvas[top : top + image.shape[0], left : left + image.shape[1]] = image
     return canvas
 
 
@@ -415,9 +418,9 @@ def dust(ramp, seed, t):
     depressa, sobem devagar e se abrem cedo, para não tapar quem está ali. t vai de 0 a 1."""
     size, foot = (126, 102), (63, 78)
     middle = (foot[0], foot[1] - 14)
-    balls, bites = fx.lobes(t, middle, 6, seed, 9, (8, 31), (9.0, 17.0), 14, slow=0.7, flat=0.46, shut=0.12)
-    more, eaten = fx.lobes(t, (middle[0], middle[1] - 5), 3, seed + 3, 3, (4, 15), (13.0, 18.0), 24, slow=0.7, flat=0.46, shut=0.22)
-    return _settled(ramp, size, foot, balls + more, bites + eaten, seed, 1.5)
+    balls, bites = fx.lobes(t, middle, 6, seed, 9, (8, 31), (9.0, 17.0), 14, slow=0.7, flat=0.46, shut=0.06)
+    more, eaten = fx.lobes(t, (middle[0], middle[1] - 5), 3, seed + 3, 3, (4, 15), (13.0, 18.0), 24, slow=0.7, flat=0.46, shut=0.14)
+    return _footed(_settled(ramp, size, foot, balls + more, bites + eaten, seed, 1.5), foot)
 
 
 def low_dust(ramp, t):
@@ -435,4 +438,24 @@ def low_dust(ramp, t):
             gone = min(1.0, max(0.0, (t - 0.12 - 0.22 * far - 0.12 * d) / 0.58))
             balls.append((x, y, r))
             bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -side * 0.8, 0.6))
-    return _settled(ramp, size, foot, balls, bites, 23, 1.8)
+    return _footed(_settled(ramp, size, foot, balls, bites, 23, 1.8), foot)
+
+
+STEP, STEP_FOOT = (72, 30), (36, 21)
+
+
+def step_dust(ramp, t):
+    """A poeira que as patas levantam na saída e no pouso do pulo: a rasteira, do tamanho
+    do Giorgino. t vai de 0 a 1."""
+    spread = 1 - (1 - t) ** 2.8
+    balls, bites = [], []
+    for side in (-1, 1):
+        for i, (a, b, c, d) in enumerate(fx.scatter(4, 41 + side)):
+            far = (i + 0.8 * a) / 4
+            r = (4.2 + 2.6 * c) * (1.2 - 0.45 * far) * (0.8 + 0.3 * spread) * (1 - 0.25 * t)
+            x = STEP_FOOT[0] + side * (4 + 7 * far + 18 * (0.3 + 0.7 * far) * spread)
+            y = STEP_FOOT[1] - r * 0.5 - (1 + 6 * b) * t
+            gone = min(1.0, max(0.0, (t - 0.12 - 0.2 * far - 0.12 * d) / 0.62))
+            balls.append((x, y, r))
+            bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -side * 0.8, 0.6))
+    return _settled(ramp, STEP, STEP_FOOT, balls, bites, 41, 1.4)
