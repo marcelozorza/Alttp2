@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://enemies/creature_art.gd" id="art"]
 [ext_resource type="Resource" path="res://art/cerberus_shell.res" id="shell"]
 [ext_resource type="Resource" path="res://art/cerberus_core.res" id="core"]
+[ext_resource type="Resource" path="res://art/shards_colossus.res" id="shards"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(56, 24)
@@ -38,6 +39,7 @@ charge_damage = 2
 fills_arena = true
 shell_sheet = ExtResource("shell")
 core_sheet = ExtResource("core")
+shards_sheet = ExtResource("shards")
 
 [node name="Art" type="Node2D" parent="."]
 position = Vector2(0, -10)

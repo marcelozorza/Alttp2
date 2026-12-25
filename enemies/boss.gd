@@ -89,6 +89,8 @@ const STRIDE_TICKS := 16
 ## não tem casca usa só a do núcleo.
 @export var shell_sheet: SpriteSheet
 @export var core_sheet: SpriteSheet
+## Folha dos cacos em que a casca parte (enemies/shell_shards.gd).
+@export var shards_sheet: SpriteSheet
 
 @export_group("Comportamento")
 ## Segundos parado depois que o personagem entra na sala.
@@ -147,6 +149,7 @@ func is_dead() -> bool:
 func reset() -> void:
 	if _defeated:
 		return
+	ShellShards.clear(get_tree())
 	_restore()
 	_shell = true
 	_next_is_slam = true
@@ -187,6 +190,7 @@ func _break_shell(sound: StringName) -> void:
 	_shell = false
 	_shell_break_tick = Clock.tick
 	_hit_tick = Clock.tick
+	ShellShards.scatter(self, shards_sheet)
 	Sfx.play(sound, self)
 
 
@@ -200,6 +204,11 @@ func _regrow(left: int) -> void:
 
 func _regrow_ticks_left() -> int:
 	return GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+
+
+## Ticks até a casca fechar, zero com ela inteira. É o relógio dos cacos dela no chão.
+func shell_ticks_left() -> int:
+	return 0 if _shell else _regrow_ticks_left()
 
 
 ## O som da casca que volta, do material dela.
@@ -409,6 +418,7 @@ func _die() -> void:
 	velocity = Vector2.ZERO
 	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
 	BossFall.spawn(art, core_sheet, _drawn_look)
+	get_tree().call_group(ShellShards.GROUP, &"crumble")
 	visible = false
 	_set_solid(false)
 	defeated.emit()

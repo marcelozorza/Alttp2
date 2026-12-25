@@ -19,6 +19,8 @@ extends Boss
 ## Corpo preso no gelo, entre a estátua (shell_sheet) e a forma original
 ## (core_sheet).
 @export var frost_sheet: SpriteSheet
+## Folha dos cacos do gelo, que caem por cima dos de cimento.
+@export var frost_shards: SpriteSheet
 
 ## Ligado enquanto o núcleo está congelado, depois que a armadura caiu.
 var _frost := true
@@ -38,6 +40,7 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	elif Hit.is_fire(kind):
 		_frost = false
 		_hit_tick = Clock.tick
+		ShellShards.scatter(self, frost_shards)
 		Sfx.play(&"ice_melt", self)
 	else:
 		_refuse()

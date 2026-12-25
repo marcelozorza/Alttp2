@@ -10,8 +10,8 @@ extends PlayTest
 ## luta na sala inteira: a onda chega ao canto mais longe, quem está longe ou no vão da
 ## porta leva outra pancada no lugar da investida, a porta não prende o chefe, e o golpe
 ## tomado junto dela não joga o Giorgino para fora. Confere também que o desenho não pisca
-## de lado enquanto ele anda. Cada conferência imprime uma linha, e a última diz quantas
-## falharam. Não muda nada no projeto.
+## de lado enquanto ele anda e que os cacos da casca nunca sobram no chão. Cada conferência
+## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 ## Golpes que tiram a casca de cada chefe, na ordem, por capítulo.
 const KEYS := {
@@ -31,6 +31,8 @@ const WAVE_SPEED := 240.0
 ## Ticks do aperto até o meio do pulo, na mola comum e na forte.
 const RISE := 16
 const STRONG_RISE := 21
+## Segundos de uma casca que volta logo, para a conferência dos cacos não esperar a inteira.
+const SHORT_REGROW := 1.2
 ## Ticks que qualquer ciclo de ataque leva, e a volta inteira da onda na sala maior.
 const CYCLE := 300
 const LONG_WAVE := 480
@@ -51,11 +53,13 @@ func _run() -> void:
 		# A primeira pancada não pode pegar a entrada na sala.
 		await _place(_boss.arena.get_center())
 		_check_shell(KEYS[number])
+		await _check_shards(KEYS[number])
 		await _check_charge()
 		await _check_turning()
 		await _check_waves(number == COLOSSUS)
 		await _check_corners()
 		await _check_door()
+		await _check_defeat(KEYS[number])
 		_chapter.queue_free()
 		await _frames(4)
 	await _finish_checks("GUARDIÕES")
@@ -104,6 +108,47 @@ func _check_shell(keys: Array) -> void:
 		_boss.take_hit(1, Vector2.UP, key)
 	_boss.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("%s: sem a casca, a espada fere" % _name, _boss.health == full - 1)
+
+
+## Com a casca aberta há pouco, os cacos ficam até o tick em que ela fecha. A luta que
+## recomeça os leva antes disso.
+func _check_shards(keys: Array) -> void:
+	_player.invulnerable = true
+	var whole_time := _boss.shell_regrow_time
+	_boss.shell_regrow_time = SHORT_REGROW
+	var steady := true
+	while _boss.shell_ticks_left() > 0:
+		steady = steady and _shards() == keys.size()
+		await get_tree().physics_frame
+	_expect("%s: os cacos somem no tick em que a casca fecha" % _name, steady and _shards() == 0)
+	_boss.shell_regrow_time = whole_time
+	await _break_open(keys)
+	_boss.reset()
+	await _frames(1)
+	_expect("%s: a luta recomeça sem cacos" % _name, _shards() == 0)
+	_player.invulnerable = false
+
+
+## Morto de casca aberta, ele leva os cacos no último estouro.
+func _check_defeat(keys: Array) -> void:
+	await _break_open(keys)
+	_boss.health = 1
+	_boss.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	await _frames(BossFall.LAST_BLAST)
+	var waiting := _shards() == keys.size()
+	await _frames(BossFall.LAST_BLAST + 2)
+	_expect("%s: na derrota, os cacos viram pó" % _name, waiting and _shards() == 0)
+
+
+func _break_open(keys: Array) -> void:
+	for key: Hit.Kind in keys:
+		_boss.take_hit(1, Vector2.UP, key)
+	await _frames(REST)
+
+
+## Quantas cascas estão em cacos no chão.
+func _shards() -> int:
+	return get_tree().get_node_count_in_group(ShellShards.GROUP)
 
 
 ## A direção trava no aviso: parado, ele leva, e com um passo para o lado, não.
