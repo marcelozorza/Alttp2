@@ -218,9 +218,11 @@ func _raise_pedestals(shape: WallShape) -> void:
 ## gelo ou buraco na fileira que ela esconde. Na de trás dela pode haver também uma parede.
 func _is_clear_behind(place: Rect2i) -> bool:
 	for cell: Vector2i in ChapterMap.cells_in(Rect2i(place.position + Vector2i.UP * 2, place.size)):
-		var is_bare := _map.is_plain(cell) or _map.is_pit(cell) or _map.tile(cell) == MapLegend.ICE
+		var is_vacant := (
+			_map.is_plain(cell) or _map.is_pit(cell) or _map.tile(cell) == MapLegend.ICE
+		)
 		var is_wall := _map.is_wall(cell) and cell.y < place.position.y - 1
-		if _map.used_ice.get(cell, false) or not (is_bare or is_wall):
+		if _map.used_ice.get(cell, false) or not (is_vacant or is_wall):
 			return false
 	return true
 
