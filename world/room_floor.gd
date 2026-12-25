@@ -417,10 +417,11 @@ func _pile_up(torches: Array[Vector2]) -> Array[Vector2i]:
 	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_drift)):
 		if cell in warm or _is_near(cell, chosen, DRIFT_GAP):
 			continue
-		chosen.append(cell)
 		# O pé da parede passa no meio do desenho.
 		var aside := (CellLot.chance(cell, 9) / 99.0 - 0.5) * DRIFT_SWAY
-		_drop(_look.drifts, cell, Vector2(TileAtlas.TILE / 2.0 + aside, 0.0), Vector2(0.5, 0.5))
+		var spot := Vector2(TileAtlas.TILE / 2.0 + aside, 0.0)
+		if _drop(_look.drifts, cell, spot, Vector2(0.5, 0.5)):
+			chosen.append(cell)
 	return chosen
 
 
@@ -440,23 +441,28 @@ func _takes_drift(cell: Vector2i) -> bool:
 func _strew(drifts: Array[Vector2i]) -> void:
 	var chosen: Array[Vector2i] = []
 	var most := LITTER * ChapterRooms.screens_in(_area).size()
+	var foot := Vector2(TileAtlas.TILE / 2.0, TileAtlas.TILE - LITTER_FOOT)
 	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_litter)):
 		if chosen.size() >= most:
 			break
-		if not _is_near(cell, chosen + drifts, LITTER_GAP):
+		if _is_near(cell, chosen + drifts, LITTER_GAP):
+			continue
+		if _drop(_look.floor_props, cell, foot, Vector2(0.5, 1.0)):
 			chosen.append(cell)
-	var foot := Vector2(TileAtlas.TILE / 2.0, TileAtlas.TILE - LITTER_FOOT)
-	for cell: Vector2i in chosen:
-		_drop(_look.floor_props, cell, foot, Vector2(0.5, 1.0))
 
 
-## Põe numa casa o enfeite da vez, o que tem o igual mais longe. spot é o ponto dela em que fica
-## o pé dele, e foot, onde é o pé no desenho, em fração do tamanho.
-func _drop(props: Array[Texture2D], cell: Vector2i, spot: Vector2, foot: Vector2) -> void:
-	var prop := props[_look.turns.order(props, Vector2(cell))[0]]
+## Põe numa casa o enfeite da vez, ou nenhum, se todos já estão por perto (PieceTurns.fresh).
+## spot é o ponto dela em que fica o pé dele, e foot, onde é o pé no desenho, em fração do
+## tamanho.
+func _drop(props: Array[Texture2D], cell: Vector2i, spot: Vector2, foot: Vector2) -> bool:
+	var turn := _look.turns.fresh(props, Vector2(cell))
+	if turn.is_empty():
+		return false
+	var prop := props[turn[0]]
 	_look.turns.take(prop, Vector2(cell))
 	var corner := ArtTexture.snap(spot - prop.get_size() * foot)
 	strewn.append([prop, Vector2(cell) * TileAtlas.TILE + corner])
+	return true
 
 
 static func _is_near(cell: Vector2i, others: Array[Vector2i], gap: float) -> bool:

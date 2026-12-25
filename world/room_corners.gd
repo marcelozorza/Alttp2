@@ -5,9 +5,8 @@ extends RefCounted
 ##
 ## Um canto é a casa livre com parede em dois lados que se encontram, e a peça se prende na
 ## quina do chão. Cada tema tem as suas (DungeonTheme.corners), com um desenho para cada canto
-## e cada largura da parede do lado (tools/pixel/corners.py). Entra a que menos se repete por
-## perto, nunca a mesma da mais próxima, e o sorteio por posição (CellLot) desempata. Ela fica
-## de fora onde taparia uma tocha, uma janela, um portão ou outra coisa da sala.
+## e cada largura da parede do lado (tools/pixel/corners.py). Entra a da vez (PieceTurns), e ela
+## fica de fora onde taparia uma tocha, uma janela, um portão ou outra coisa da sala.
 
 const SIDES: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 ## De cada cem cantos, quantos levam uma peça, e os sais dos sorteios.
@@ -19,10 +18,8 @@ const KIND_SALT := 32
 const HUNG: Array[StringName] = [
 	&"web", &"drape", &"roses", &"chain", &"leash", &"laurel", &"garland", &"brace"
 ]
-## Do canto ao meio da coluna que fica encostada nele, no máximo, e a distância em que uma
-## peça igual já não conta como repetida, que é a largura da tela, em pixels do mundo.
+## Do canto ao meio da coluna que fica encostada nele, no máximo, em pixels do mundo.
 const PIER_REACH := 24.0
-const FAR := 640.0
 ## O que a aba das chaves (ui/hud.gd) cobre no alto da sala, a partir do canto dela.
 const KEYS := Rect2(0.0, -8.0, 68.0, 36.0)
 
@@ -124,25 +121,21 @@ func _dress(
 		if piece.place.intersects(keys) or taken.any(piece.place.intersects):
 			continue
 		pieces.append(piece)
+		_look.turns.take(kind, spot / TileAtlas.TILE)
 		taken.append(piece.place)
 		if not kind in HUNG:
 			decor.ground.take([cell])
 		return
 
 
-## As peças do tema na ordem em que se tentam num canto: da que está mais longe de outra igual
-## à que está mais perto, que é a do canto vizinho e fica de fora.
+## As peças do tema na ordem em que se tentam num canto: a da vez primeiro, sem as que já estão
+## por perto (PieceTurns.fresh). Entre as que nunca saíram, vale o sorteio.
 func _choices(lot: Vector2i, spot: Vector2) -> Array:
 	var count := _look.corners.size()
 	var first := CellLot.pick(lot, KIND_SALT, count)
-	var apart := {}
-	for i: int in count:
-		apart[_look.corners[(first + i) % count]] = FAR - i
-	for piece: Piece in pieces:
-		apart[piece.kind] = minf(apart[piece.kind], piece.spot.distance_to(spot))
-	var kinds := apart.keys()
-	kinds.sort_custom(func(a: StringName, b: StringName) -> bool: return apart[a] > apart[b])
-	return kinds.slice(0, -1)
+	var kinds := _look.corners.slice(first) + _look.corners.slice(0, first)
+	var turn := _look.turns.fresh(kinds, spot / TileAtlas.TILE)
+	return turn.map(func(i: int) -> StringName: return kinds[i])
 
 
 ## Verdadeiro no chão livre, sem nada posto nem a peça do centro da sala.

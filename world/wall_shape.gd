@@ -195,6 +195,15 @@ func is_stub(cell: Vector2i) -> bool:
 	return _block_of(cell).size == Vector2i.ONE
 
 
+## A casa de degrau alto que uma casa de parede sozinha entre dois deles continua: a do oeste. Em
+## qualquer outra, é a própria casa.
+func ledge_of(cell: Vector2i) -> Vector2i:
+	var west := cell + Vector2i.LEFT
+	if not (_map.is_ledge(west) and _map.is_ledge(cell + Vector2i.RIGHT)):
+		return cell
+	return west if is_wall(cell) and is_stub(cell) else cell
+
+
 ## As casas em volta do bloco solto de que a parede faz parte, ou nada, na que encosta na
 ## borda da sala.
 func _block_of(cell: Vector2i) -> Rect2i:

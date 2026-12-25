@@ -4,8 +4,8 @@ extends RefCounted
 ## RoomPainter pinta.
 ##
 ## Cada trecho de parede se divide em vãos iguais, com uma coluna entre eles, e
-## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
-## seguem da ponta para o meio, e a primeira é a da vez. As passagens ficam entre duas
+## os vãos se enchem em espelho: tocha, bandeira, tocha. Cada vão leva a peça da vez, a mesma
+## dos dois lados se elas ficam longe uma da outra. As passagens ficam entre duas
 ## colunas, e as portas entre duas tochas. Em cada tela, uma peça grande fica sozinha no
 ## meio de um trecho longo, e as outras aos pares, na frente das colunas. A vez de cada uma
 ## pelo mapa é do PieceTurns, e o que fica rente ao chão é do RoomFloor. Tudo sai da forma da
@@ -73,8 +73,10 @@ const NOWHERE := Vector2(-1.0, -1.0)
 ## Casas da sala e o tema dela.
 var area: Rect2i
 var look: DungeonTheme
-## Cantos das tochas e das colunas, em pixels do mundo.
+## Cantos das tochas e das colunas, em pixels do mundo, e qual das luminárias do tema
+## (DungeonTheme.sconces) está em cada tocha.
 var torches: Array[Vector2] = []
+var sconces: Dictionary[Vector2, Array] = {}
 var piers: Array[Vector2] = []
 ## Bandeiras, luminárias das paredes dos lados e peças grandes: [desenho, canto].
 var hangings: Array[Array] = []
@@ -147,10 +149,20 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 
 ## Onde nasce cada chama das tochas.
 func wicks() -> Array[Vector2]:
+	return _on_torches(1)
+
+
+## E o fio de fumaça das velas que se apagaram.
+func smokes() -> Array[Vector2]:
+	return _on_torches(2)
+
+
+## Os pontos que cada luminária do tema guarda no lugar index dela, em todas as tochas.
+func _on_torches(index: int) -> Array[Vector2]:
 	var points: Array[Vector2] = []
 	for corner: Vector2 in torches:
-		for wick: Vector2 in look.wicks:
-			points.append(corner + wick)
+		for spot: Vector2 in sconces[corner][index]:
+			points.append(corner + spot)
 	return points
 
 
@@ -250,19 +262,39 @@ func _fill_bays(wall: Rect2i) -> void:
 	var y := wall.position.y
 	var bays := _bays_in(wall.size.x)
 	var featured: int = _featured.get(wall.position, -1)
-	var first := 0
-	if look.hangings:
-		first = look.turns.order(look.hangings, Vector2(wall.get_center()))[0]
 	var before := 0.0
 	for i: int in bays:
 		var x := _middle_of(wall, i, bays)
-		if i != featured:
-			_hang(_piece_for(first, y, mini(i, bays - 1 - i)), x, y)
+		if look.sconce and i != featured and mini(i, bays - 1 - i) % 2 == 0:
+			_hang(look.sconce, x, y)
 		if i > 0:
 			var middle := (before + x) / 2.0
 			_add_pier(middle, y)
 			_columns.get_or_add(y, []).append(middle)
 		before = x
+	for reach: int in bays / 2 + 1:
+		if not look.sconce or reach % 2 == 1:
+			_hang_pair(wall, bays, reach)
+
+
+## Enche os dois vãos que ficam à mesma distância das pontas do trecho, ou o do meio, com a
+## peça da vez que cabe nos dois ou, se nenhuma cabe, com uma para cada. Alguns temas deixam
+## vãos vazios, e fica vazio também o que não tem peça que caiba nele.
+func _hang_pair(wall: Rect2i, bays: int, reach: int) -> void:
+	var y := wall.position.y
+	if CellLot.chance(Vector2i(area.position.x + reach, y), 7) >= look.hanging_chance:
+		return
+	var spots: Array[Vector2] = []
+	for bay: int in [reach] if 2 * reach == bays - 1 else [reach, bays - 1 - reach]:
+		if bay != _featured.get(wall.position, -1):
+			spots.append(Vector2(_middle_of(wall, bay, bays), y))
+	var both := -1
+	if spots.size() == 2:
+		both = look.turns.twin(look.hangings, spots[0], spots[1])
+	for spot: Vector2 in spots:
+		var turn := look.turns.fresh(look.hangings, spot)
+		if turn:
+			_hang(look.hangings[both if both in turn else turn[0]], spot.x, y)
 
 
 static func _bays_in(length: int) -> int:
@@ -278,19 +310,6 @@ func _middle_of(wall: Rect2i, bay: int, bays: int) -> float:
 	if wall.position.y == area.position.y:
 		x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
 	return x
-
-
-## O que pende num vão, contado da ponta do trecho: tocha sim, tocha não, ou só as outras
-## peças, no tema que não tem tochas. Elas se seguem a partir da peça first, e alguns temas
-## deixam vãos vazios.
-func _piece_for(first: int, y: int, order: int) -> Texture2D:
-	if look.sconce and order % 2 == 0:
-		return look.sconce
-	var lot := CellLot.chance(Vector2i(area.position.x + order, y), 7)
-	if look.hangings.is_empty() or lot >= look.hanging_chance:
-		return null
-	var others := order / 2 if look.sconce else order
-	return look.hangings[(first + others) % look.hangings.size()]
 
 
 ## Põe a peça grande que fica sozinha numa tela, no primeiro trecho de parede em que uma
@@ -364,6 +383,10 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 		_cast_light(texture, x, y + 1)
 		return
 	if not _is_near_torch(corner):
+		var kinds := look.sconces.map(func(one: Array) -> Texture2D: return one[0])
+		var turn := look.turns.order(kinds, Vector2(x, y))[0]
+		look.turns.take(kinds[turn], Vector2(x, y))
+		sconces[corner] = look.sconces[turn]
 		torches.append(corner)
 		_hung.append(place)
 

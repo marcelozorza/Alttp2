@@ -102,7 +102,9 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.ground.strewn:
 		canvas.draw_texture(prop[0], prop[1])
-	var torches := decor.torches.map(func(corner: Vector2) -> Array: return [look.sconce, corner])
+	var torches := decor.torches.map(
+		func(corner: Vector2) -> Array: return [decor.sconces[corner][0], corner]
+	)
 	for prop: Array in decor.hangings + torches + decor.brackets:
 		# As janelas e a toca ficam para dentro da parede.
 		if not (look.window_lights.has(prop[0]) or prop[0] == look.den):
@@ -206,7 +208,8 @@ func _is_framed(cell: Vector2i, level: int) -> bool:
 
 ## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
 func _bounds(cell: Vector2i, level: int) -> bool:
-	return not _shape.is_floor(cell) or _map.height_level(cell) > level
+	var at := _shape.ledge_of(cell)
+	return not _shape.is_floor(at) or _map.height_level(at) > level
 
 
 ## Sombra das paredes e do chão mais alto sobre esta casa.
@@ -260,7 +263,9 @@ func _cast_block(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 
 
 func _shades(cell: Vector2i, level: int) -> bool:
-	return _shape.is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
+	if _shape.is_wall(cell):
+		return _shape.ledge_of(cell) == cell
+	return _map.is_plain(cell) and _map.height_level(cell) > level
 
 
 ## As paredes do buraco, que somem no escuro, e a sombra dos lados e das quinas. O fundo é do
@@ -381,6 +386,11 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	var atlas := look.atlas
 	if look.pedestals and _shape.pedestal_at(cell).has_area():
 		_paint_under(canvas, look, cell)
+		return
+	# Os tijolos da face da parede são outros, e entre dois degraus a emenda aparecia.
+	if _shape.ledge_of(cell) != cell:
+		var along := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
+		TileAtlas.stamp(canvas, atlas, TileAtlas.LEDGE + along, cell)
 		return
 	var is_low := _shape.is_low(cell)
 	var is_loose := _shape.is_loose(cell)

@@ -290,6 +290,7 @@ PLATE = ["..000..", ".04330.", "0433220", "0330220", "0322210", ".02210.", "..00
 # mosquetão da guia, cada um com as cores dele.
 COLLAR = ["..0000..", ".011110.", "01....10", "01....10", "01....10", ".011110.", "..0220..", "...23...", "...33..."], inks("red 1 3", "gold 2 4")
 HOOK = [".0000...", ".0210...", ".0110...", "..010...", "..020...", "..0110..", "0..0110.", "10..0110", "210.0110", ".011110.", "..0110..", "...00..."], inks("iron 0 3 5")
+RING = ["..0000..", ".013210.", "03....10", "02....10", "02....10", "01....10", ".011110.", "..0000.."], inks("iron 0 2 4 5")
 CLIP = [".020.", "02.20", "02120", ".010.", "02110", "02.10", "02..0", "02110", ".000."], inks("gold 0 2 4")
 
 
@@ -332,21 +333,18 @@ def links(image, line, size):
 
 
 def chains(nook, size, end):
-    """Corrente presa no alto da dobra: uma volta vai pela parede do fundo e a ponta solta
-    pende, com end nela. Nos cantos do sul é só a volta entre as duas paredes."""
+    """Corrente que pende reta na parede do fundo, com uma argola na ponta, antes da dobra. Na
+    dobra larga há outra do lado, mais curta, com end nela."""
     image = blank()
-    w = nook.wide
-    if nook.sy > 0:
-        high, loose = nook.path((-w + 8, -HIGH + 9), (-w + 8, -14))
-        links(image, np.linspace(high, loose, 40), size)
-        charm(image, *end, loose[0], loose[1] + 1)
-        far = nook.path((-4, -HIGH + 8))[0]
-        ends = high, (high + far) / 2 + (0, 30 if w == HIGH else 26), far
-    else:
-        ends = nook.path((-5, -HIGH + 7), (-w * 0.18, -9), (-w + 7, -3))
-    links(image, curve(*ends, 60), size)
-    plate(image, *ends[0])
-    plate(image, *ends[2])
+    if nook.wide == HIGH:
+        high, low = nook.path((-18, -HIGH + 7), (-18, -HIGH + 14))
+        links(image, np.linspace(high, low, 20), size)
+        charm(image, *end, low[0], low[1] + 2)
+        plate(image, *high)
+    high, low = nook.path((-6, -HIGH + 7), (-6, -15))
+    links(image, np.linspace(high, low, 40), size)
+    charm(image, *RING, low[0], low[1] + 1)
+    plate(image, *high)
     return image
 
 
@@ -387,7 +385,7 @@ PIECES = {
 }
 # As que sobem pela parede do fundo e só servem aos cantos do norte, e as que mudam de forma
 # quando há uma coluna encostada no canto.
-NORTH_ONLY = {"drape", "seep", "leash", "pulley", "broom", "brace", "spears"}
+NORTH_ONLY = {"drape", "seep", "leash", "chain", "pulley", "broom", "brace", "spears"}
 BESIDE_PIER = {"drape", "spears"}
 
 
