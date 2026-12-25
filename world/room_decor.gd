@@ -634,9 +634,9 @@ func _light_from_above(hosts: bool) -> void:
 		return
 	var spot := NOWHERE
 	var patch := look.lair_skylight if hosts and look.lair_skylight else look.skylight
-	if ground.emblems and (look.lights_emblem or hosts and look.lair_skylight):
-		spot = ground.emblems[0].place.get_center()
-	elif not hosts:
+	if look.lights_emblem or hosts and look.lair_skylight:
+		spot = _spot_on_emblem(patch)
+	if spot == NOWHERE and not hosts:
 		spot = _dim_spot()
 	if spot == NOWHERE:
 		return
@@ -655,6 +655,16 @@ func _rise_to_wall(spot: Vector2) -> float:
 		if is_face(cell):
 			return (spot.y - cell.y) * TileAtlas.TILE - RoomPainter.FACE_TOP
 	return 0.0
+
+
+## O meio da primeira peça do chão em que a mancha de luz cai inteira no piso livre e plano.
+func _spot_on_emblem(patch: Texture2D) -> Vector2:
+	var size := patch.get_size()
+	for one: RoomFloor.Emblem in ground.emblems:
+		var middle := one.place.get_center()
+		if _is_level(Rect2(middle * TileAtlas.TILE - size / 2.0, size)):
+			return middle
+	return NOWHERE
 
 
 ## O meio da peça do centro, se ela está longe das chamas, ou a quina entre quatro casas mais
