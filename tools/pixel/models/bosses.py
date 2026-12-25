@@ -700,8 +700,8 @@ def _pauldron(m, side, high):
 
 
 def _draped(shift, spread):
-    """O pano da capa: o tom vem do lado para onde a prega olha, e não de cada emenda
-    dela, que na luz comum virava uma mancha clara. Solta no ar, a capa clareia."""
+    """O pano da capa. O tom vem do lado para onde a prega olha, porque na luz comum cada
+    emenda dela virava uma mancha clara. Solta no ar, a capa clareia."""
 
     def sheen(_value, normal, lit, _toward, _point):
         side = normal @ np.array([-0.80, 0.0, 0.60], np.float32)
