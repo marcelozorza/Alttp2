@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material
+from ..sdf import PITCH, Material, rotation
 from .common import figure, joint, moment
 
 
@@ -132,11 +132,16 @@ def sword(m, hand, toward, length=23.0, blade=BLADE):
     x, y, z = toward
     pitch = math.degrees(math.acos(max(-1.0, min(1.0, y))))
     with m.push(hand, (0, math.degrees(math.atan2(x, z)), 0)), m.push(rot=(pitch, 0, 0)):
-        m.limb((0, -4.4, 0), (0, 1.5, 0), 1.3, 1.3, GRIP)
-        m.ball((0, -5.2, 0), 1.9, HILT)
-        m.box((0, 2.4, 0), (1.7, 1.1, 4.6), HILT, round=0.8)
-        m.box((0, 3.4 + length / 2, 0), (0.9, length / 2, 2.4), blade, round=0.5)
-        m.ball((0, 3.6 + length, 0), (0.9, 3.4, 2.3), blade)
+        _sword(m, length, blade)
+
+
+def _sword(m, length, blade=BLADE):
+    """A espada em pé, com o punho na origem."""
+    m.limb((0, -4.4, 0), (0, 1.5, 0), 1.3, 1.3, GRIP)
+    m.ball((0, -5.2, 0), 1.9, HILT)
+    m.box((0, 2.4, 0), (1.7, 1.1, 4.6), HILT, round=0.8)
+    m.box((0, 3.4 + length / 2, 0), (0.9, length / 2, 2.4), blade, round=0.5)
+    m.ball((0, 3.6 + length, 0), (0.9, 3.4, 2.3), blade)
 
 
 def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0.0):
@@ -287,35 +292,124 @@ def walk(t, _yaw=0.0, goo=False):
     return m
 
 
-def swing(t, yaw=0.0, charged=False):
+# O golpe visto pela câmera, em pixels de arte: a altura do eixo da varredura acima do pé e
+# o alcance dela, que são os de player/sword.gd. A lâmina e o rastro (sprites/effects.py)
+# saem das mesmas contas, e por isso se encostam em cada quadro.
+PIVOT = 21.0
+REACH = 75.0
+EYE = np.array([[1, 0, 0], [0, math.cos(PITCH), -math.sin(PITCH)], [0, math.sin(PITCH), math.cos(PITCH)]])
+# Para onde a frente dele aponta na tela, em graus, no sentido do relógio.
+FRONTS = {0.0: 90.0, 90.0: 0.0, 180.0: -90.0}
+# Os graus da lâmina a partir da frente, em cada quadro do golpe. No primeiro, o preparo,
+# ela está recuada, atrás dele.
+CUT = (-112.0, -38.0, 18.0, 62.0, 74.0)
+# Em cada quadro, o quanto a pata da espada vem para a câmera, a partir do ombro, e onde
+# fica a cabeça. Ela abre caminho para a lâmina, que senão sumiria atrás dela.
+NEAR = {0.0: (0, 6, 8, 5, 3), 90.0: (-7, 5, 4, 7, 7), 180.0: (3, 9, -8, -6, -4)}
+NECK = {
+    0.0: [(0, 27.0, 2.2, 0)] * 5,
+    90.0: [(0, 27.0, 1.6, 0), (0, 27.4, -2.6, 0), (0, 27.0, 2.2, 0), (0, 27.0, 2.2, 0), (0, 27.0, 2.0, 0)],
+    180.0: [(0, 27.0, 2.2, 0), (1.0, 27.0, 2.2, -4), (-6.4, 25.4, 2.2, 22), (-2.0, 26.6, 2.2, 8), (0, 27.0, 2.2, 0)],
+}
+
+
+def cut_angle(step, yaw):
+    """O ângulo da lâmina na tela. De lado, a varredura desce, e de frente e de costas ela
+    vai da pata da espada para o outro lado."""
+    return FRONTS[yaw] + (CUT[step] if yaw == 90.0 else -CUT[step])
+
+
+def _wield(m, yaw, angle, near, out=14.0, drop=0.0, length=29.0, roll=24.0, pole=(0.3, -1, -0.2)):
+    """O braço da espada com a lâmina na reta que acaba no alcance dela, no ângulo da tela.
+    near é o quanto a pata vem para a câmera, a partir do ombro, out, o quanto ela sai do
+    eixo da varredura, e drop, o quanto desce. O modelo guarda em grip e tip onde a pata e
+    a ponta aparecem, a partir do eixo."""
+    here = m.here()
+    camera = EYE @ rotation(0, yaw, 0)
+    view = camera @ here.turn
+    spot = lambda local: camera @ here.at + view @ (np.array(local, float) * here.scale) - (0, PIVOT, 0)
+    ray = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
+    goal = np.array([*ray * out - (0, drop), spot((-6.0, 12.4, 0.4))[2] + near])
+    hand = arm(m, -1, view.T @ (goal - spot((0, 0, 0))) / here.scale, pole)
+    along = np.array([*ray * REACH - spot(hand)[:2], 0.0])
+    along /= np.linalg.norm(along)
+    # A face larga da lâmina olha para a câmera, um pouco virada, para um gume pegar luz.
+    turn = np.stack([(0, 0, 1), along, np.cross((0, 0, 1), along)], axis=1) @ rotation(0, roll, 0)
+    m.grip = spot(hand)[:2] * (1, -1)
+    m.tip = m.grip + along[:2] * (1, -1) * (length + 6.0) * here.scale
+    with m.push(hand, view.T @ turn):
+        _sword(m, length)
+
+
+def swing(t, yaw=0.0):
     """O golpe. t de 0 (preparo) a 1 (fim), com a lâmina varrendo de um lado
-    ao outro no plano do chão. De lado, a varredura desce na tela."""
+    ao outro no plano do chão."""
+    step = round(t * 4)
     first = -1.0 if yaw == 90.0 else 1.0
-    ease = [0.0, 0.22, 0.55, 0.86, 1.0][round(t * 4)] if not charged else 0.55
-    angle = math.radians(first * (96.0 - 186.0 * ease))
-    turn = math.degrees(angle) * 0.34
-    x, z = -math.sin(angle), math.cos(angle)
-    back = {0.0: z, 180.0: -z, 90.0: -x}[yaw]
-    # De costas, no meio do golpe, a lâmina passa por cima da cabeça, que a esconderia.
-    over = max(0.0, -back) ** 3 if yaw == 180.0 and not charged else 0.0
-    toward = (x, 0.10 - 0.42 * back + over * 0.9, z)
+    ease = (0.0, 0.22, 0.55, 0.86, 1.0)[step]
+    turn = first * (96.0 - 186.0 * ease) * 0.34
     lunge = math.sin(min(1.0, ease * 1.25) * math.pi) * 0.7 + ease * 0.5
     m = _figure()
     m.push((0, 0, lunge * 2.2))
     leg(m, (-4.6, 13.8 - lunge * 0.8, 0), 22 * lunge, 0)
     leg(m, (4.6, 13.8 - lunge * 0.8, 0), -26 * lunge, 0)
     body(m, lean=3.0 + 9.0 * lunge, twist=-turn, bob=-lunge, tail=-first * (1 - 2 * ease))
-    # A pata acompanha a lâmina na frente do peito. O giro do tronco entra na
-    # conta, para a lâmina apontar para onde o golpe acerta.
-    local = math.radians(-turn)
-    lx = math.cos(local) * x - math.sin(local) * z
-    lz = math.sin(local) * x + math.cos(local) * z
-    shoulder = -5.0
-    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * (6.0 + 3.0 * over), 2.0 + lz * (11.0 - 4.0 * over)), pole=(0.3, -1, -0.2))
-    sword(m, hand, (lx, toward[1], lz), length=29.0)
+    _wield(m, yaw, cut_angle(step, yaw), NEAR[yaw][step], drop=9.0 if step == 0 and yaw == 0.0 else 0.0)
     arm(m, 1, (11.0, 8.0, -4.0 + 3.0 * ease))
-    m.push((0, 27.0, 2.2), (-4.0, turn * 0.7, 0))
+    *neck, roll = NECK[yaw][step]
+    m.push(neck, (-4.0, turn * 0.7, roll))
     head(m, (0, 0, 0), flop=0.8 * (ease - 0.4), ear_lift=0.5 * lunge, mouth=0.8 if 0 < t < 1 else 0.0)
+    m.pop()
+    m.pop()
+    m.pop()
+    return m
+
+
+# Os graus da lâmina na tela enquanto ele segura a carga: recuada, atrás dele, do lado de
+# onde o giro sai.
+DRAWN = {0.0: 187.0, 90.0: 152.0, 180.0: 32.0}
+
+
+def brace(t, yaw=0.0, stride=0.0):
+    """Segura a carga: de joelhos dobrados, o corpo torcido e a espada recuada, com a ponta
+    sempre no mesmo lugar, para o brilho da carga ficar nela. stride é o tamanho do passo."""
+    turn = t * math.tau
+    step = math.sin(turn)
+    bob = abs(math.cos(turn)) * 1.4 - 2.6 if stride else step * 0.35 - 2.4
+    m = _figure()
+    for side, way in ((-1, 1), (1, -1)):
+        lift = max(0.0, way * math.cos(turn)) * 3.0 * stride
+        leg(m, (side * 5.0, 14.5 + bob, 0), way * (step * 26 * stride - 14 * (1 - stride)), lift)
+    body(m, lean=11.0, twist=-26.0, bob=bob, tail=0.5 + step * 0.4)
+    _wield(m, yaw, DRAWN[yaw], 4.0 if yaw == 90.0 else 0.0, 15.0, drop=9.0 if yaw == 0.0 else 0.0)
+    arm(m, 1, (7.0, 9.0, 9.0), pole=(0.6, -1, 0))
+    m.push((0, 26.4, 3.0), (2.0, 20.0, 0))
+    head(m, (0, 0, 0), ear_lift=-0.15, flop=0.15 * step, swept=0.35)
+    m.pop()
+    m.pop()
+    return m
+
+
+def prowl(t, yaw=0.0):
+    """Anda segurando a carga."""
+    return brace(t, yaw, 1.0)
+
+
+def spin(t):
+    """O giro do golpe carregado, com a lâmina da direita da tela para cima e em volta. Ela
+    vem estendida à direita dele, e o corpo gira na frente, de orelhas soltas."""
+    angle = -360.0 * t
+    m = _figure()
+    m.push(rot=(0, 180.0 - angle, 0))
+    m.push((0, 0, 0), (0, 0, -7.0))
+    leg(m, (-4.8, 13.2, 0), 16)
+    leg(m, (4.8, 13.2, 0), -30, 2.6)
+    body(m, lean=9.0, twist=-14.0, bob=-1.0, tail=1.4, curl=-0.6)
+    _wield(m, 0.0, angle, 10.0 * math.sin(math.radians(angle)), 16.0)
+    arm(m, 1, (13.4, 12.0, -4.0), pole=(0.4, -1, 0))
+    m.push((1.0, 26.4, 4.6), (4.0, 24.0, 0))
+    head(m, (0, 0, 0), ear_lift=0.8, flop=0.9, swept=0.3, mouth=0.8)
+    m.pop()
     m.pop()
     m.pop()
     m.pop()
