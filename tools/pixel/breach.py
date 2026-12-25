@@ -17,7 +17,7 @@ import numpy as np
 
 from . import fx, palette, sdf, sides
 from .ground import T, Rng, even_out, fbm, noise, per_label, quantize, relief, voronoi
-from .masonry import CAP, carve, colored, front, masonry, shift, tones
+from .masonry import CAP, RIM, carve, colored, front, masonry, shift, tones
 from .models import debris
 from .themes import THEMES
 
@@ -185,7 +185,8 @@ def _chip_rim(index, back, ramp, seed):
 
 
 def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
-    """Uma casa de fundo, de frente: índices da rampa, buraco e fendas."""
+    """Uma casa de fundo, de frente: índices da rampa, buraco, fendas e quanto a quina do alto
+    recuou em cada coluna."""
     spec = THEMES[theme]
     ramp, planks, wide = spec["w"], spec["face"] == "planks", w * T
     rng = Rng(seed + 3)
@@ -205,9 +206,10 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     light -= 0.11 * np.exp(-_away(hole) / 4.0) * ~hole
     value = np.concatenate([light[CAP:], value[T - CAP :]])
     index = tones(front(spec, value), ramp)
-    _chip_front(index, _teeth(wide, chips, seed + 15), ramp, seed)
+    back = _teeth(wide, chips, seed + 15)
+    _chip_front(index, back, ramp, seed)
     groove = _cracks(hole, moved + 3, angles, reach, seed, (CAP - 3, T - 1))
-    return index, hole, groove
+    return index, hole, groove, back
 
 
 def _side(theme, cells, side, seed):
@@ -267,7 +269,8 @@ def seated(image):
 def cracked(theme, w, h, sideways):
     """Parede rachada, no tamanho dado em casas. sideways diz que a passagem
     corre de leste a oeste: a parede aparece de lado, e as pedras caídas ficam
-    ao pé das duas faces."""
+    ao pé das duas faces. O topo da que se vê de frente é o que o jogo pinta por baixo dela,
+    com a beira onde há sala dos dois lados. Daqui vai só o pedaço lascado."""
     ramp = THEMES[theme]["w"]
     seed = THEMES[theme]["seed"] + 80
     if sideways:
@@ -275,15 +278,18 @@ def cracked(theme, w, h, sideways):
         middle = -h * T // 2
         spots = [(-28, 9, 4.0), (-33, -2, 2.8), (-28, -11, 3.2), (28, 11, 2.8), (32, 3, 4.2), (28, -9, 2.8)]
         spots = [(x, middle + y, size) for x, y, size in spots]
+        image = colored(index, ramp)
     else:
         if w > 1:
-            index, hole, groove = _front(theme, seed, 2, (29, 48), (13, 23), (205, 335, 20, 160, 95, 250), 22, ((30, 56, 4),), 3)
+            index, hole, groove, back = _front(theme, seed, 2, (29, 48), (13, 23), (205, 335, 20, 160, 95, 250), 22, ((30, 56, 4),), 3)
             spots = [(-22, 4, 3.0), (-9, 6, 5.0), (0, 9, 2.8), (12, 5, 4.0), (24, 3, 2.6)]
         else:
-            index, hole, groove = _front(theme, seed, 1, (30, 24), (12, 14), (200, 340, 30, 150, 265), 13, ((11, 35, 4),), 2)
+            index, hole, groove, back = _front(theme, seed, 1, (30, 24), (12, 14), (200, 340, 30, 150, 265), 13, ((11, 35, 4),), 2)
             spots = [(-10, 4, 4.0), (1, 7, 2.8), (10, 4, 3.4)]
-        index = carve(index, hole, groove, ramp, seed, np.zeros(index.shape, bool))
-    return _litter(seated(colored(index, ramp)), _stones(theme), ramp, spots, seed)
+        image = colored(carve(index, hole, groove, ramp, seed, np.zeros(index.shape, bool)), ramp)
+        rows = np.arange(CAP - RIM)[:, None]
+        image[: CAP - RIM][(back == 0) | (rows < CAP - RIM - 1 - back)] = 0
+    return _litter(seated(image), _stones(theme), ramp, spots, seed)
 
 
 def rest(theme, w, h, sideways):

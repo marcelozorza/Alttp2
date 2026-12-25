@@ -5,11 +5,12 @@ extends RefCounted
 ##
 ## Cada trecho de parede se divide em vãos iguais, com uma coluna entre eles, e
 ## os vãos se enchem em espelho: tocha, bandeira, tocha. As peças do tema se
-## seguem da ponta para o meio, e a primeira muda de parede para parede. As
-## passagens ficam entre duas colunas, e as portas entre duas tochas. Uma peça grande
-## fica sozinha no meio da parede do norte, e as outras aos pares, na frente das
-## colunas. O que fica rente ao chão é do RoomFloor. Tudo sai da forma da sala e de um
-## sorteio por posição (CellLot), então a mesma dungeon fica igual em toda partida.
+## seguem da ponta para o meio, e a primeira é a da vez. As passagens ficam entre duas
+## colunas, e as portas entre duas tochas. Em cada tela, uma peça grande fica sozinha no
+## meio de um trecho longo, e as outras aos pares, na frente das colunas. A vez de cada uma
+## pelo mapa é do PieceTurns, e o que fica rente ao chão é do RoomFloor. Tudo sai da forma da
+## sala, da ordem das salas e de um sorteio por posição (CellLot), então a mesma dungeon
+## fica igual em toda partida.
 
 ## Até quantas casas de parede levam 1, 3 e 5 vãos. Daí em diante, a largura
 ## de um vão, em casas. O número de vãos é sempre ímpar, para haver um no meio.
@@ -32,6 +33,11 @@ const PIER_INSET := 0.25
 const PIER_SIDE := 6.0
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
+## Quanto a ombreira de um portão ou de uma escada entre andares passa do vão dela, em
+## pixels do mundo.
+const JAMB := 14.0 * ArtTexture.PIXEL
+## Do lado da casa de um objeto alto ao do desenho dele, com folga, em pixels do mundo.
+const TALL_SIDE := 4.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
 const LIGHT_GAP := 6.0
 ## Distância mínima das peças grandes ao meio da tela e o pé delas a partir do
@@ -51,10 +57,13 @@ const AIR := 1.0
 ## casas.
 const FURNISHED := 78
 const SWAY := 0.3
-## De cada cem salas, quantas têm uma peça grande sozinha na parede do norte, se ela tiver um
-## trecho longo, e o sal que mais alterna as peças de sala em sala nas nove dungeons.
+## Mais perto do meio da tela que isto, em casas, a peça fica de um lado só: as duas do par
+## estariam lado a lado, sem nada entre elas.
+const PAIR_GAP := 3.0
+## De cada cem telas, quantas têm uma peça grande sozinha, se houver nelas um trecho de parede
+## longo, e a menor distância entre duas iguais, em telas, que deixa a sala vizinha sem ela.
 const FEATURED := 90
-const FEATURE_SALT := 107
+const FEATURE_GAP := 1.5
 
 ## Casas da sala e o tema dela.
 var area: Rect2i
@@ -72,17 +81,21 @@ var glows: Array[Array] = []
 var lair_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
-## O que fica rente ao chão e os bichinhos que moram na sala.
+## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
+var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
-## A peça que fica sozinha na parede do norte.
-var _feature: Texture2D
+## O vão que uma peça grande sozinha toma, pela primeira casa do trecho de parede dele.
+var _featured := {}
 ## O meio das colunas entre dois vãos, em casas, por linha.
 var _columns := {}
-## O lugar de cada tocha, bandeira e janela, em pixels do mundo.
+## O lugar de cada tocha, bandeira e janela, em pixels do mundo. No fim entram os das peças
+## grandes, das luminárias dos lados e dos enfeites de canto.
 var _hung: Array[Rect2] = []
+## E das casas de portão e de escada entre andares, com as ombreiras.
+var _arches: Array[Rect2] = []
 
 
 func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape) -> void:
@@ -90,22 +103,31 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
+			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
 	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
 	ground = RoomFloor.new(map, area, look, hosts)
 	if hosts:
 		_host_boss()
-	elif look.features and CellLot.chance(area.position, 10) < FEATURED:
-		_feature = look.features[CellLot.pick(area.position, FEATURE_SALT, look.features.size())]
 	_shine_on_emblem()
 	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(map.is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
 	walls.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return a.size.x < b.size.x)
+	if not hosts:
+		for screen: Rect2i in ChapterRooms.screens_in(area):
+			_feature_in(screen, walls)
 	for wall: Rect2i in walls:
 		_dress(wall)
 	if look.brackets:
 		_light_sides(shape)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
+	piers = piers.filter(func(corner: Vector2) -> bool: return not _is_replaced(corner))
+	for piece: Array in furniture + brackets:
+		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
+	corners = RoomCorners.new(map, shape, self, _hung)
 	ground.scatter(torches)
 	habitat = Habitat.new(map, self, hosts)
 
@@ -176,17 +198,15 @@ func _dress(wall: Rect2i) -> void:
 func _fill_bays(wall: Rect2i) -> void:
 	var y := wall.position.y
 	var bays := _bays_in(wall.size.x)
-	var width := float(wall.size.x) / bays
-	var featured := _featured_bay(wall, bays)
+	var featured: int = _featured.get(wall.position, -1)
+	var first := 0
+	if look.hangings:
+		first = look.turns.order(look.hangings, Vector2(wall.get_center()))[0]
 	var before := 0.0
 	for i: int in bays:
-		var x := wall.position.x + (i + 0.5) * width
-		if y == area.position.y:
-			x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
-		if i == featured and _fits(_feature, x, y, STAND):
-			_stand(_feature, x, y, STAND)
-		else:
-			_hang(_piece_for(y, mini(i, bays - 1 - i)), x, y)
+		var x := _middle_of(wall, i, bays)
+		if i != featured:
+			_hang(_piece_for(first, y, mini(i, bays - 1 - i)), x, y)
 		if i > 0:
 			var middle := (before + x) / 2.0
 			_add_pier(middle, y)
@@ -201,31 +221,66 @@ static func _bays_in(length: int) -> int:
 	return int(length / BAY) | 1
 
 
+## O meio de um vão, em casas. Os da parede do norte ficam longe da aba das chaves.
+func _middle_of(wall: Rect2i, bay: int, bays: int) -> float:
+	var x := wall.position.x + (bay + 0.5) * wall.size.x / bays
+	if wall.position.y == area.position.y:
+		x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
+	return x
+
+
 ## O que pende num vão, contado da ponta do trecho: tocha sim, tocha não, ou só as outras
-## peças, no tema que não tem tochas.
-func _piece_for(y: int, order: int) -> Texture2D:
+## peças, no tema que não tem tochas. Elas se seguem a partir da peça first, e alguns temas
+## deixam vãos vazios.
+func _piece_for(first: int, y: int, order: int) -> Texture2D:
 	if look.sconce and order % 2 == 0:
 		return look.sconce
-	if look.hangings.is_empty():
+	var lot := CellLot.chance(Vector2i(area.position.x + order, y), 7)
+	if look.hangings.is_empty() or lot >= look.hanging_chance:
 		return null
 	var others := order / 2 if look.sconce else order
-	var first := CellLot.pick(Vector2i(area.position.x, y), 7, look.hangings.size())
 	return look.hangings[(first + others) % look.hangings.size()]
 
 
-## O vão em que a peça da sala fica no lugar do que penderia ali, ou -1: o do meio do trecho
-## da parede do norte que passa pelo meio da sala. Só a que tem fogo toma o lugar de uma
-## tocha. As outras vão para o vão do lado, para o meio da sala.
-func _featured_bay(wall: Rect2i, bays: int) -> int:
-	if not _feature or bays < BAYS[10] or wall.position.y != area.position.y:
-		return -1
-	if not wall.has_point(Vector2i(area.get_center().x, wall.position.y)):
-		return -1
-	var middle := bays / 2
-	if not look.sconce or middle % 2 == 1 or look.embers.has(_feature):
-		return middle
-	var off := signi(2 * area.position.x + area.size.x - 2 * wall.position.x - wall.size.x)
-	return middle + off if off else -1
+## Põe a peça grande que fica sozinha numa tela, no primeiro trecho de parede em que uma
+## couber: o do alto da sala que passa pelo meio da tela e, depois dele, do mais longo ao mais
+## curto. walls vem do mais curto ao mais longo.
+func _feature_in(screen: Rect2i, walls: Array[Rect2i]) -> void:
+	if CellLot.chance(screen.position, 10) >= FEATURED:
+		return
+	var stages := walls.filter(
+		func(wall: Rect2i) -> bool:
+			return screen.has_point(wall.get_center()) and _bays_in(wall.size.x) >= BAYS[10]
+	)
+	stages.reverse()
+	var top := Vector2i(screen.get_center().x, area.position.y)
+	var first := stages.find_custom(func(wall: Rect2i) -> bool: return wall.has_point(top))
+	if first > 0:
+		stages.push_front(stages.pop_at(first))
+	for wall: Rect2i in stages:
+		for i: int in look.turns.order(look.features, wall.get_center(), FEATURE_GAP):
+			var piece := look.features[i]
+			var bay := _bay_for(piece, wall, screen)
+			if bay >= 0:
+				var x := _middle_of(wall, bay, _bays_in(wall.size.x))
+				_stand(piece, x, wall.position.y, STAND)
+				_featured[wall.position] = bay
+				return
+
+
+## O vão em que uma peça grande fica no lugar do que penderia ali, ou -1: o do meio do
+## trecho. Só a que tem fogo toma o lugar de uma tocha. As outras vão para o vão do lado, para
+## o meio da tela.
+func _bay_for(piece: Texture2D, wall: Rect2i, screen: Rect2i) -> int:
+	var bays := _bays_in(wall.size.x)
+	var bay := bays / 2
+	if look.sconce and bay % 2 == 0 and not look.embers.has(piece):
+		var off := 2 * (screen.position.x - wall.position.x) + screen.size.x - wall.size.x
+		if off == 0:
+			return -1
+		bay += signi(off)
+	var fits := _fits(piece, _middle_of(wall, bay, bays), wall.position.y, STAND)
+	return bay if fits else -1
 
 
 ## Verdadeiro no batente de uma porta: o bloqueio está ao lado ou logo abaixo.
@@ -239,35 +294,67 @@ func _guards_door(wall: Rect2i) -> bool:
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
 ## a face se apoia no pé dela.
 func _hang(texture: Texture2D, x: float, y: int) -> void:
-	if not texture or _is_covered(Vector2i(floori(x), y + 1)):
+	if not texture:
 		return
 	var tile := TileAtlas.TILE
 	var size := texture.get_size()
 	var room := tile - CAP_HEIGHT - size.y
-	var top := CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
-	var corner := ArtTexture.snap(Vector2(x * tile - size.x / 2.0, y * tile + top))
-	if lair_place.intersects(Rect2(corner, size)):
+	var top := y * tile + CAP_HEIGHT + (room / 2.0 if room > 0.0 else room)
+	# A ponta que passasse do alto da sala apareceria na borda de baixo da sala de cima.
+	var corner := Vector2(x * tile - size.x / 2.0, maxf(top, area.position.y * tile))
+	corner = ArtTexture.snap(corner)
+	var place := Rect2(corner, size)
+	if lair_place.intersects(place) or _is_covered(place, Vector2i(floori(x), y + 1)):
 		return
 	if texture != look.sconce:
+		look.turns.take(texture, Vector2(x, y))
 		hangings.append([texture, corner])
-		_hung.append(Rect2(corner, size))
+		_hung.append(place)
 		_cast_light(texture, x, y + 1)
 		return
 	if not _is_near_torch(corner):
 		torches.append(corner)
-		_hung.append(Rect2(corner, size))
+		_hung.append(place)
 
 
-## Verdadeiro onde a face da parede fica atrás de algo alto: um cata-vento, as estacas de
-## uma grade ou um portão de lado, que se inclina para as casas vizinhas. front é a casa
-## logo ao sul da parede.
-func _is_covered(front: Vector2i) -> bool:
-	if _map.tile(front) == MapLegend.PINWHEEL or _map.is_fence(front):
+## Verdadeiro onde a face da parede fica atrás de algo alto. place é o lugar do que
+## penderia nela, e front, a casa logo ao sul da parede, na frente do meio dele.
+func _is_covered(place: Rect2, front: Vector2i) -> bool:
+	if _map.is_fence(front):
 		return true
+	# Um portão de lado se inclina para as casas vizinhas.
 	for aside: int in [-1, 0, 1]:
 		if _map.is_locked(front + Vector2i(aside, 0)):
 			return true
+	for cell: Vector2i in _cells_before(place, front.y):
+		# As labaredas ao norte da parede descem até ela e se juntariam às da tocha.
+		for burning: Vector2i in [cell, cell + Vector2i.UP * 2]:
+			if _map.block_at(burning) == ChapterMap.Block.FIRE_WALL:
+				return true
+	return _meets_tall(place, front.y)
+
+
+## Verdadeiro onde um objeto alto da fileira y, a do pé da parede, taparia o que se pusesse
+## nela.
+func _meets_tall(place: Rect2, y: int) -> bool:
+	for cell: Vector2i in _cells_before(place, y).filter(ground.has_tall):
+		var thing := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+		thing = thing.grow_individual(-TALL_SIDE, TileAtlas.TILE, -TALL_SIDE, 0.0)
+		if thing.intersects(place):
+			return true
 	return false
+
+
+## As casas da fileira y na frente de um lugar da parede.
+static func _cells_before(place: Rect2, y: int) -> Array[Vector2i]:
+	var from := ChapterMap.cell_of(place.position).x
+	var to := ChapterMap.cell_of(place.end - Vector2.ONE).x
+	return ChapterMap.cells_in(Rect2i(from, y, to - from + 1, 1))
+
+
+## Verdadeiro onde a ombreira de um portão ou de uma escada taparia o que se pusesse ali.
+func _meets_arch(place: Rect2) -> bool:
+	return _arches.any(place.intersects)
 
 
 func _is_near_torch(corner: Vector2) -> bool:
@@ -290,7 +377,7 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 	var to := ChapterMap.cell_of(corner + size - Vector2.ONE)
 	var level := _map.height_level(from)
 	for cell: Vector2i in ChapterMap.cells_in(Rect2i(from, to - from + Vector2i.ONE)):
-		if not _map.is_firm(cell) or _map.height_level(cell) != level:
+		if not _map.is_firm(cell) or _map.is_ledge(cell) or _map.height_level(cell) != level:
 			return
 	glows.append([light, corner])
 
@@ -298,8 +385,25 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 ## Põe uma coluna com o meio em x, medido em casas.
 func _add_pier(x: float, y: int) -> void:
 	var corner := ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE)
-	if not lair_place.has_point(corner + TileAtlas.TILE * Vector2(0.5, 0.5)):
-		piers.append(corner)
+	var place := _place_of_pier(corner)
+	if lair_place.has_point(place.get_center()) or _meets_arch(place) or _meets_tall(place, y + 1):
+		return
+	piers.append(corner)
+
+
+static func _place_of_pier(corner: Vector2) -> Rect2:
+	var place := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
+	return place.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0)
+
+
+## Verdadeiro na coluna atrás de uma peça grande, que toma o lugar dela: dali só sairiam as
+## sobras.
+func _is_replaced(corner: Vector2) -> bool:
+	var middle := _place_of_pier(corner).get_center()
+	return furniture.any(
+		func(piece: Array) -> bool:
+			return Rect2(piece[1], (piece[0] as Texture2D).get_size()).has_point(middle)
+	)
 
 
 ## Prende luminárias nas paredes largas dos lados, longe das tochas da parede do norte.
@@ -326,7 +430,7 @@ func _light_sides(shape: WallShape) -> void:
 					foot, run.position.x * tile + (i + 0.5) * run.size.x * tile / count
 				)
 				var corner := middle - lamp.get_size() * Vector2(0.0 if side > 0 else 1.0, 0.5)
-				if not _is_near_torch(corner):
+				if not (_is_near_torch(corner) or _meets_arch(Rect2(corner, lamp.get_size()))):
 					brackets.append([lamp, ArtTexture.snap(corner)])
 
 
@@ -334,14 +438,11 @@ static func _turned(cell: Vector2i) -> Vector2i:
 	return Vector2i(cell.y, cell.x)
 
 
-## Verdadeiro na parede em que não há coluna nem nada pendurado ou na frente.
+## Verdadeiro na parede em que não há coluna, arco nem nada pendurado ou na frente.
 func is_bare(place: Rect2) -> bool:
-	var filled := _hung.duplicate()
+	var filled := _hung + _arches
 	for corner: Vector2 in piers:
-		var house := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
-		filled.append(house.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0))
-	for piece: Array in furniture:
-		filled.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
+		filled.append(_place_of_pier(corner))
 	return not filled.any(place.intersects)
 
 
@@ -383,8 +484,8 @@ func _holds_boss(cell: Vector2i) -> bool:
 
 ## Estantes, estátuas e máquinas na frente das colunas das paredes. Os dois lados da tela
 ## levam as mesmas: a guarda nas colunas mais perto do meio da parede do norte, e as outras
-## nas demais, em lugares sorteados. Um par ao menos entra em toda tela em que alguma
-## couber.
+## nas demais, em lugares sorteados. Uma ao menos entra em toda tela em que couber, e o lugar
+## que só tem um dos lados conta meio par.
 func _furnish(screen: Rect2i) -> void:
 	var middle := screen.position.x + screen.size.x / 2.0
 	# Cada lugar é a distância até o meio e a linha da parede.
@@ -395,20 +496,16 @@ func _furnish(screen: Rect2i) -> void:
 	if look.guard and places and int(places[0].y) == area.position.y:
 		_stand_pair(look.guard, middle, places.pop_front())
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _lot(a) < _lot(b))
-	# As telas vizinhas começam em peças diferentes, nos dois sentidos.
-	var turn := screen.position / ChapterRooms.ROOM_TILES * Vector2i(look.pairs, look.pairs + 1)
-	var first := (turn.x + turn.y) % look.furniture.size()
-	var pieces := look.furniture.slice(first) + look.furniture.slice(0, first)
-	var pairs := 0
-	for piece: Texture2D in pieces:
-		if pairs == look.pairs:
+	var pieces := look.furniture.duplicate()
+	var stood := 0
+	for place: Vector2 in places:
+		if stood >= 2 * look.pairs or (stood and _lot(place) >= FURNISHED):
 			return
-		for place: Vector2 in places:
-			if pairs > 0 and _lot(place) >= FURNISHED:
-				break
-			if _stand_pair(piece, middle, place):
-				places.erase(place)
-				pairs += 1
+		for i: int in look.turns.order(pieces, Vector2(middle, place.y)):
+			var pair := _stand_pair(pieces[i], middle, place)
+			if pair:
+				pieces.remove_at(i)
+				stood += pair
 				break
 
 
@@ -417,15 +514,15 @@ func _lot(place: Vector2) -> int:
 	return CellLot.chance(Vector2i(area.position.x + int(place.x), int(place.y)), 5)
 
 
-## Põe a peça dos dois lados do meio, onde couber. Verdadeiro se alguma entrou.
-func _stand_pair(piece: Texture2D, middle: float, place: Vector2) -> bool:
-	var stands := false
+## Põe a peça dos dois lados do meio, onde couber, e devolve quantas entraram.
+func _stand_pair(piece: Texture2D, middle: float, place: Vector2) -> int:
+	var stood := 0
 	for side: float in [-1.0, 1.0]:
 		var x := _amid(middle + side * place.x, int(place.y))
-		if _fits(piece, x, int(place.y), STAND):
+		if _fits(piece, x, int(place.y), STAND) and (not stood or place.x >= PAIR_GAP):
 			_stand(piece, x, int(place.y), STAND)
-			stands = true
-	return stands
+			stood += 1
+	return stood
 
 
 ## O meio do espaço livre na parede em volta de uma coluna, em casas.
@@ -458,7 +555,7 @@ func _reaches(screen: Rect2i, y: int) -> Array[float]:
 
 
 ## Verdadeiro onde a peça cabe sem tapar passagem, tocha, janela nem nada do
-## jogo.
+## jogo, e sem a ombreira de um arco por cima dela.
 func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	var place := _place_of(piece, x, y, foot).grow_individual(AIR, 0.0, AIR, 0.0)
 	var from := ChapterMap.cell_of(place.position).x
@@ -466,12 +563,20 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for cell: Vector2i in ChapterMap.cells_in(wall):
 		if not _map.is_face(cell):
 			return false
-	if not ground.is_open(Rect2i(wall.position + Vector2i.DOWN, wall.size)):
+	var feet := Rect2i(wall.position + Vector2i.DOWN, wall.size)
+	# Ao lado do que gira com o vento, a peça se passaria por parte dele.
+	if not ground.is_open(feet) or ChapterMap.cells_in(feet.grow(1)).any(_has_wind):
 		return false
 	for cell: Vector2i in pillars:
 		if place.intersects(place_of_pillar(cell, look.pillar)):
 			return false
-	return not _hung.any(func(hung: Rect2) -> bool: return place.intersects(hung))
+	return not (_meets_arch(place) or _hung.any(place.intersects))
+
+
+## Verdadeiro na casa de um ventilador ou de um cata-vento.
+func _has_wind(cell: Vector2i) -> bool:
+	var entry: Array = MapLegend.MECHANISMS.get(_map.tile(cell), [&""])
+	return entry[0] == &"fan" or entry[0] == &"pinwheel"
 
 
 func _place_of(piece: Texture2D, x: float, y: int, foot: float) -> Rect2:
@@ -484,6 +589,7 @@ func _place_of(piece: Texture2D, x: float, y: int, foot: float) -> Rect2:
 ## pé da parede.
 func _stand(piece: Texture2D, x: float, y: int, foot: float) -> void:
 	var place := _place_of(piece, x, y, foot)
+	look.turns.take(piece, Vector2(x, y))
 	furniture.append([piece, place.position])
 	var from := ChapterMap.cell_of(Vector2(place.position.x, (y + 1.5) * TileAtlas.TILE))
 	var to := ChapterMap.cell_of(Vector2(place.end.x - 1.0, (y + 1.5) * TileAtlas.TILE))

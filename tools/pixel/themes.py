@@ -26,7 +26,18 @@ from .ground import (
     slabs,
     voronoi,
 )
-from .masonry import CAP, cap_texture, finish_face, front, gloom_pieces, hole_pieces, masonry, niche
+from .masonry import (
+    CAP,
+    cap_texture,
+    finish_face,
+    front,
+    gloom_pieces,
+    hole_pieces,
+    lid_rims,
+    lid_texture,
+    masonry,
+    niche,
+)
 
 COLUMNS, ROWS = 24, 38
 # O chão comum cobre a sala inteira, de 20 por 10 casas. O padrão dele é um
@@ -330,12 +341,15 @@ def shadow_pieces():
 
 def well_pieces():
     """O escuro que cerca o andar de baixo, visto pelo buraco que leva a ele: a norte, a leste,
-    a sul e a oeste. O do norte começa atrás da face, onde ela se desfaz."""
+    a sul e a oeste, e nas quinas onde o buraco dobra, de nordeste a noroeste. O do norte começa
+    atrás da face, onde ela se desfaz."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
-    return [
-        _shade(_fall(away, reach), 236)
-        for away, reach in ((y - 20, 34), (T - 1 - x, 28), (T - 1 - y, 16), (x, 28))
+    north, east, south, west = (y - 20) / 34, (T - 1 - x) / 28, (T - 1 - y) / 16, x / 28
+    bends = [
+        np.hypot(np.maximum(ahead, 0), beside)
+        for ahead, beside in ((north, east), (south, east), (south, west), (north, west))
     ]
+    return [_shade(_fall(away, 1), 236) for away in (north, east, south, west, *bends)]
 
 
 def lip_pieces(ramp):
@@ -398,43 +412,77 @@ def decal_dust(ramp, seed):
     return image
 
 
+def _strand(image, colors, start, turn, long, tone):
+    """Um fio de palha, com a ponta mais clara e a sombra embaixo."""
+    for shade in (True, False):
+        for i in range(long * 2):
+            along = i / 2 - long / 2
+            x, y = int(start[0] + math.cos(turn) * along), int(start[1] + math.sin(turn) * along)
+            if shade and image[y + 1, x, 3] < 255:
+                image[y + 1, x] = (*palette.rgb(palette.INK), 90)
+            elif not shade:
+                image[y, x] = (*colors[tone + (along > long * 0.3)], 255)
+
+
 def decal_straw(seed):
-    """Fios de palha caídos, cada um com a sombra embaixo."""
+    """Fios de palha caídos."""
     rng = Rng(seed)
     image = np.zeros((T, T, 4), np.uint8)
-    colors = palette.ramp("wood")
     for _ in range(8):
         turn, long = rng.uniform(-0.7, 0.7) + rng.choice([0.4, 2.2]), rng.randint(9, 17)
-        x0, y0 = rng.uniform(14, 34), rng.uniform(14, 34)
-        tone = rng.choice([3, 4, 4, 5])
-        for shade in (True, False):
-            for i in range(long * 2):
-                along = i / 2 - long / 2
-                x, y = int(x0 + math.cos(turn) * along), int(y0 + math.sin(turn) * along)
-                if shade and image[y + 1, x, 3] < 255:
-                    image[y + 1, x] = (*palette.rgb(palette.INK), 90)
-                elif not shade:
-                    image[y, x] = (*colors[tone + (along > long * 0.3)], 255)
+        start = rng.uniform(14, 34), rng.uniform(14, 34)
+        _strand(image, palette.ramp("wood"), start, turn, long, rng.choice([3, 4, 4, 5]))
     return image
 
 
-def decal_scatter(ramp, seed, count, size=3):
-    """Pedrinhas soltas com sombra."""
+def decal_hay(seed):
+    """Um punhado de palha, com os fios quase todos deitados e os escuros por baixo dos claros."""
+    rng = Rng(seed)
+    image = np.zeros((T, T, 4), np.uint8)
+    for tone in [1] * 6 + [2] * 13 + [3] * 7:
+        turn, long = rng.choice([-0.35, 0.1, 0.45, 1.1]) + rng.uniform(-0.2, 0.2), rng.randint(6, 14)
+        start = np.clip(rng.normal(24, 6), 12, 36), np.clip(rng.normal(25, 3.5), 16, 34)
+        _strand(image, palette.ramp("leaf_dry"), start, turn, long, tone)
+    return image
+
+
+# As lascas soltas, das miúdas às graúdas. Cada algarismo é um tom da rampa, com o topo na luz
+# e a face na sombra, e o traço é a sombra no chão.
+CHIPS = (
+    (("54.", "433", ".--"), (".54", "443", "332", ".--"), ("554.", "3332", ".---")),
+    (
+        (".554..", "54443.", "443332", ".32222", "..----"),
+        ("..5554.", ".554443", "5444332", "3332222", ".------"),
+        ("..5..", ".554.", "55443", "44332", "33222", ".----"),
+    ),
+    (
+        ("...555...", "..55544..", ".5554443.", "555444433", "444433332", "433332222", ".32222222", "..-------"),
+        ("....5555..", "..55554444", ".555444443", "4444333332", "3333322222", ".222222222", "..--------"),
+        (".5555...", "5555544.", "44444443", "34443332", "33333322", "23332222", ".2222222", ".-------"),
+    ),
+)
+
+
+def decal_scatter(ramp, seed, counts):
+    """Lascas caídas, com as miúdas em volta das graúdas. counts é quantas há de cada tamanho,
+    na ordem de CHIPS."""
     rng = Rng(seed)
     image = np.zeros((T, T, 4), np.uint8)
     colors = palette.ramp(ramp)
-    for _ in range(count):
-        r = rng.randint(1, size + 1)
-        y, x = rng.randint(6, T - 8), rng.randint(6, T - 8)
-        for dy in range(-r, r + 1):
-            for dx in range(-r - 1, r + 2):
-                if (dy / r) ** 2 + (dx / (r + 1)) ** 2 > 1.05:
+    for size in (2, 1, 0):
+        for _ in range(counts[size]):
+            rows = CHIPS[size][rng.randint(len(CHIPS[size]))]
+            tones = np.array([list(row) for row in rows])
+            h, w = tones.shape
+            for _try in range(12):
+                y, x = (int(np.clip(rng.normal(T / 2, 9) - span / 2, 3, T - 3 - span)) for span in (h, w))
+                if image[y - 1 : y + h + 1, x - 1 : x + w + 1, 3].any():
                     continue
-                tone = 5 if dy < 0 and dx < 1 else 4 if dy <= 0 else 2
-                image[y + dy, x + dx] = (*colors[tone], 255)
-        for dx in range(-r, r + 2):
-            if image[y + r + 1, x + dx, 3] == 0:
-                image[y + r + 1, x + dx] = (*palette.rgb(palette.INK), 90)
+                spot = image[y : y + h, x : x + w]
+                spot[tones == "-"] = (*palette.rgb(palette.INK), 90)
+                for tone in "2345":
+                    spot[tones == tone] = (*colors[int(tone)], 255)
+                break
     return image
 
 
@@ -523,16 +571,16 @@ THEMES = {
 def _decals(name, spec):
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
     cracked = [decal_cracks(floor, seed + i) for i in range(3)]
-    rubble = [decal_scatter(wall, seed + 5, 7), decal_scatter(wall, seed + 6, 4, 4)]
+    rubble = [decal_scatter(wall, seed + 5, (4, 2, 0)), decal_scatter(wall, seed + 6, (3, 1, 1))]
     soft = {
         "stone": [decal_patch("stone_floor", seed + 8, 1, 2, 0.35), decal_patch("green", seed + 9, 1, 2, 0.2)],
         "castle": [decal_patch(floor, seed + 8, 2, 3, 0.3), decal_patch(floor, seed + 9, 4, 5, 0.25)],
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
         "moss": [decal_patch("green", seed + 8, 2, 4, 0.55), decal_patch("green", seed + 9, 2, 5, 0.4)],
-        "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_patch("leaf_dry", seed + 9, 2, 4, 0.35)],
+        "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
-        "mine": [decal_scatter("slate", seed + 8, 12), decal_patch("mine_floor", seed + 9, 1, 2, 0.5)],
+        "mine": [decal_scatter("slate", seed + 8, (5, 3, 1)), decal_patch("mine_floor", seed + 9, 1, 2, 0.5)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
     return cracked + rubble + soft + [decal_cracks(floor, seed + 20)]
@@ -567,6 +615,9 @@ def atlas(name):
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
+    put(lid_texture(wall, seed + 300, spec["cap"]), 5, 0)
+    for i, image in enumerate(lid_rims(wall)):
+        put(image, 9 + i, 0)
     faces = []
     for variant in range(2):
         faces.append(masonry(spec, _face_seed(spec, variant))[0])
@@ -595,7 +646,7 @@ def atlas(name):
     put(stairs.flight(spec, 2), 16, 10)
     put(stairs.flight(spec, 1), 20, 10)
     for i, image in enumerate(well_pieces()):
-        put(image, 20 + i, 11)
+        put(image, *((20 + i, 11) if i < 4 else (i - 4, 11)))
     for i, image in enumerate(lip_pieces(floor)):
         put(image, i, 9)
     put(piers.pier(name, spec), 4, 0)

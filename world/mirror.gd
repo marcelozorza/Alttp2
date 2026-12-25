@@ -62,6 +62,7 @@ class Walls:
 			_flip(piece[0], Rect2(Vector2.ZERO, size), piece[1], RoomDecor.foot_of(piece).y)
 		for corner: Vector2 in decor.torches:
 			_hang(decor.look.sconce, corner)
+		decor.corners.reflect(self, STILL)
 
 	func _stamp(from: Vector2i, corner: Vector2) -> void:
 		var piece := TileAtlas.region(from)
@@ -167,7 +168,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	var flames := Loops.of(decor.look.flame, wicks)
 	flames.upended = true
 	_put_behind(flames)
-	view.enliven(decor, flames)
+	view.enliven(decor.area, flames)
 
 
 ## Quem anda fica na frente das paredes também no reflexo.

@@ -62,16 +62,23 @@ func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) ->
 ## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites.
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var look := decor.look
+	# A passadeira passa embaixo do tapete do centro, e os trilhos, em cima da plataforma.
+	if look.rug:
+		_paint_tracks(canvas, decor)
 	for one: RoomFloor.Emblem in decor.ground.emblems:
 		var corner := ArtTexture.snap(one.place.position * TileAtlas.TILE)
 		canvas.draw_texture_rect_region(one.texture, Rect2(corner, one.piece.size), one.piece)
-	for piece: Array in decor.ground.tracks:
-		var from: Rect2 = piece[0]
-		canvas.draw_texture_rect_region(look.track, Rect2(piece[1], from.size), from)
+	if not look.rug:
+		_paint_tracks(canvas, decor)
 	for puddle: Array in decor.ground.puddles:
 		var pool := puddle[0] as Rect2i
 		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
 		canvas.draw_texture_rect_region(POOLS, place, ChapterMap.pixels_of(pool))
+	for patch: Array in decor.ground.patches:
+		var piece := patch[0] as Rect2i
+		var place := ChapterMap.pixels_of(Rect2i(patch[1], piece.size))
+		piece.position.y += DungeonTheme.PATCH_ROW * _map.height_level(patch[1])
+		canvas.draw_texture_rect_region(look.patches, place, ChapterMap.pixels_of(piece))
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		if _shape.is_floor(cell):
 			_paint_shadows(canvas, look, cell)
@@ -91,6 +98,12 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 # ---------------------------------------------------------------- chão
 
 
+func _paint_tracks(canvas: CanvasItem, decor: RoomDecor) -> void:
+	for piece: Array in decor.ground.tracks:
+		var from: Rect2 = piece[0]
+		canvas.draw_texture_rect_region(decor.look.track, Rect2(piece[1], from.size), from)
+
+
 func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var level := _map.height_level(cell)
 	var atlas := look.atlas
@@ -98,7 +111,8 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 	TileAtlas.stamp(canvas, atlas, from, cell)
 	if _map.is_plain(cell) and CellLot.chance(cell, 4) < look.decal_chance:
 		var index := CellLot.chance(cell, 9) % TileAtlas.DECAL_COUNT
-		TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
+		if not (index in TileAtlas.STAINS and _is_framed(cell, level)):
+			TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
 	_paint_frame(canvas, look, cell, level)
 	for step: Vector2i in TileAtlas.LIPS:
 		var other := cell + step
@@ -127,6 +141,12 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
 
 
+## Verdadeiro na casa com moldura em algum lado, que cortaria uma mancha ao meio.
+func _is_framed(cell: Vector2i, level: int) -> bool:
+	var around := ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3)))
+	return around.any(_bounds.bind(level))
+
+
 ## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
 func _bounds(cell: Vector2i, level: int) -> bool:
 	return not _shape.is_floor(cell) or _map.height_level(cell) > level
@@ -151,29 +171,44 @@ func _shades(cell: Vector2i, level: int) -> bool:
 	return _shape.is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
 
 
-## A parede do buraco, que some no escuro, e a sombra dos lados. O fundo é do
+## A parede do buraco, que some no escuro, e a sombra dos lados e das quinas. O fundo é do
 ## PitCanvas, que fica embaixo.
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 	var above := cell + Vector2i.UP
+	var bends: Array = DIAGONALS.keys().filter(_bends_pit.bind(cell))
 	if _map.tile(cell) == MapLegend.DROP:
-		for side: Vector2i in TileAtlas.WELL_SHADES:
-			if not _map.is_pit(cell + side):
-				TileAtlas.stamp(canvas, look.atlas, TileAtlas.WELL_SHADES[side], cell)
+		for side: Vector2i in ChapterMap.STEPS.filter(_ends_pit.bind(cell)) + bends:
+			TileAtlas.stamp(canvas, look.atlas, TileAtlas.WELL_SHADES[side], cell)
 	if not _map.is_pit(above):
 		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
 		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
 	elif _is_deep(above):
 		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
-		if not _map.is_pit(cell + step):
+		if _ends_pit(step, cell):
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
+	for side: Vector2i in bends:
+		TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
+
+
+## Se o buraco acaba deste lado da casa.
+func _ends_pit(side: Vector2i, cell: Vector2i) -> bool:
+	return not _map.is_pit(cell + side)
+
+
+## Se o buraco dobra nesta quina da casa: segue pelos dois lados dela, e a quina é chão.
+func _bends_pit(side: Vector2i, cell: Vector2i) -> bool:
+	var sides := [Vector2i(side.x, 0), Vector2i(0, side.y)]
+	return _ends_pit(side, cell) and not sides.any(_ends_pit.bind(cell))
 
 
 ## Se a parede que passa por esta casa desce duas: na maior parte do trecho, o
 ## buraco continua embaixo dela. Num vão raso, a segunda casa faria falta, e ele
 ## pareceria um degrau.
 func _is_deep(cell: Vector2i) -> bool:
+	if not _is_brink(cell):
+		return false
 	while _is_brink(cell + Vector2i.LEFT):
 		cell += Vector2i.LEFT
 	var balance := 0
@@ -193,22 +228,46 @@ func _is_brink(cell: Vector2i) -> bool:
 
 func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var atlas := look.atlas
+	var is_low := _shape.is_low(cell)
+	if is_low:
+		_paint_lid(canvas, atlas, cell)
 	if _shape.is_open(cell + Vector2i.DOWN):
-		var face := face_at(cell)
-		TileAtlas.stamp(canvas, atlas, face, cell)
-		if CellLot.chance(cell, 3) < look.wall_detail_chance:
-			var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
-			TileAtlas.stamp(canvas, atlas, detail, cell)
-	else:
+		_paint_face(canvas, look, cell, FACE_TOP if is_low else 0.0)
+	elif not is_low:
 		_paint_cap(canvas, atlas, cell)
+	if is_low:
+		return
 	if _shape.is_open(cell + Vector2i.UP):
 		var back := _back_at(cell) if _shape.shows_back(cell) else TileAtlas.EDGE_N
 		TileAtlas.stamp(canvas, atlas, back, cell)
+	if _shape.is_stub(cell):
+		return
 	for side: int in [-1, 1]:
 		if _shape.is_open(cell + Vector2i(side, 0)):
 			_paint_side(canvas, atlas, cell, side)
 		else:
 			_paint_nooks(canvas, atlas, cell, side)
+
+
+## A face do norte. skip é quanto do alto da casa fica como está, em pixels do mundo.
+func _paint_face(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, skip: float) -> void:
+	var face := face_at(cell)
+	TileAtlas.stamp_side(canvas, look.atlas, face, cell, -1, TileAtlas.TILE, skip)
+	if CellLot.chance(cell, 3) < look.wall_detail_chance:
+		var detail := TileAtlas.WALL_DETAILS + Vector2i(face.x - TileAtlas.FACES[0].x, 0)
+		TileAtlas.stamp(canvas, look.atlas, detail, cell)
+
+
+## A laje de um bloco baixo, com a quina onde ele acaba. Cada metade da casa olha o lado
+## dela.
+func _paint_lid(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+	TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.LID, cell), cell)
+	var above := 2 * int(_shape.is_open(cell + Vector2i.UP))
+	for side: int in [-1, 1]:
+		var rims := above + int(_shape.is_open(cell + Vector2i(side, 0)))
+		if rims:
+			var from := TileAtlas.LID_RIMS + Vector2i(rims - 1, 0)
+			TileAtlas.stamp_side(canvas, atlas, from, cell, side, TileAtlas.TILE / 2.0)
 
 
 ## A parede com chão de um lado, na parte da casa que dá para ele. Ela vira na quina com a
