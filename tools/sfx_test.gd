@@ -56,6 +56,7 @@ func _run() -> void:
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
+	await _check_guardian()
 	await _check_colossus()
 	await _check_scarecrow()
 	await _check_king()
@@ -336,22 +337,55 @@ func _open_lair(number: int) -> Boss:
 	return boss
 
 
-## A casca de pedra parte e volta como pedra, e a pancada solta a onda que corre a sala.
+## A casca de gelo parte e volta como gelo.
+func _check_guardian() -> void:
+	var boss := await _open_lair(ChapterData.TUTORIAL)
+	await _check_shell("casca de gelo", boss, Hit.Kind.FIRE, &"shell_break", &"shell_regrow")
+
+
+## A de pedra, como pedra, e a pancada solta a onda que corre a sala.
 func _check_colossus() -> void:
 	var boss := await _open_lair(COLOSSUS)
+	await _check_shell("casca de pedra", boss, Hit.Kind.BLAST, &"armor_break", &"stone_regrow")
 	_listen()
-	boss.take_hit(1, Vector2.DOWN, Hit.Kind.BLAST)
-	await _frames(GameMath.ticks(boss.shell_regrow_time) + 2)
-	await _expect_heard(
-		"casca de pedra que parte e volta",
-		[&"armor_break", &"boss_slam", &"wave_roll", &"stone_regrow"],
-		[&"shell_break", &"shell_regrow"]
-	)
+	await _frames(GameMath.ticks(boss.approach_time + boss.slam_windup_time) * 3)
+	await _expect_heard("pancada do colosso", [&"boss_slam", &"wave_roll"])
 
 
+## O som da casca que volta começa quando ela pisca, com ela ainda aberta, e só então.
+func _check_shell(
+	what: String, boss: Boss, kind: Hit.Kind, breaks: StringName, returns: StringName
+) -> void:
+	var others: Array[StringName] = [
+		&"shell_break", &"armor_break", &"shell_regrow", &"stone_regrow"
+	]
+	others.erase(breaks)
+	var warning := GameMath.ticks(Boss.REGROW_WARNING_TIME)
+	_listen()
+	boss.take_hit(1, Vector2.DOWN, kind)
+	await _frames(GameMath.ticks(boss.shell_regrow_time) - warning - 2)
+	await _expect_heard("%s que parte" % what, [breaks], others)
+	_listen()
+	await _frames(4)
+	await _expect_heard("%s que pisca" % what, [returns])
+	_expect("e ainda aberta", not boss.get("_shell"))
+	await _frames(warning)
+	_expect("um segundo depois, fechada", boss.get("_shell"))
+
+
+## O anel do espantalho volta de uma vez, sem o som de casca nenhuma antes.
 func _check_scarecrow() -> void:
-	await _open_lair(SCARECROW)
+	var boss := await _open_lair(SCARECROW)
 	await _expect_heard("espantalho que acorda", [&"ring_relight", &"boss_wake"])
+	_listen()
+	boss.call("_break_shell", &"fire_out")
+	await _frames(GameMath.ticks(boss.shell_regrow_time) - 2)
+	await _expect_heard(
+		"anel apagado", [&"fire_out"], [&"ring_relight", &"shell_regrow", &"stone_regrow"]
+	)
+	_listen()
+	await _frames(2)
+	await _expect_heard("anel que volta", [&"ring_relight"])
 
 
 ## A armadura do Rei de Ferro parte e se refaz como ferro, e chia quando esfria, que é
@@ -371,3 +405,8 @@ func _check_king() -> void:
 	await _frames(2)
 	await _expect_heard("armadura que esfria", [&"armor_cool"])
 	_expect("e já fria", not boss.is_ember())
+	_listen()
+	boss.take_hit(1, Vector2.DOWN, Hit.Kind.HEAVY_BLAST)
+	await _frames(GameMath.ticks(boss.shell_regrow_time) + 2)
+	await _expect_heard("armadura que volta sozinha", [&"iron_break"], [&"shell_regrow"])
+	_expect("um som só para ela voltar", _heard.count(&"armor_forge") == 1 and boss.is_armored())

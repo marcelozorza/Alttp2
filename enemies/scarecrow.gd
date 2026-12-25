@@ -115,10 +115,10 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_relight()
 
 
-func _update_state() -> void:
-	if not _shell and Clock.tick - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
+## O anel volta de uma vez, sem aviso antes: quem avisa é ele mesmo, que cresce.
+func _regrow(left: int) -> void:
+	if left <= 0:
 		_relight()
-	super()
 
 
 func _physics_process(delta: float) -> void:

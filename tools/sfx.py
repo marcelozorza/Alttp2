@@ -583,9 +583,15 @@ def fire_hit():
 
 @recipe
 def bomb_place():
-    drop = mix(thud(170.0, 95.0, 0.1, 0.025), 0.5 * burst(0.03, 1500.0, 0.006))
-    fuse = high(noise(0.22), 5000.0) * hump(0.22, 0.15) * (0.6 + 0.4 * np.abs(low(noise(0.22), 60.0)) * 5)
-    return finish(mix(drop, at(0.22 * fuse, 0.04)))
+    """Bomba no chão: o baque e o pavio que chia e cospe, mais comprido desde 2026-12-25."""
+    drop = mix(thud(170.0, 95.0, 0.1, 0.025), 0.6 * burst(0.03, 1500.0, 0.006))
+    flutter = 0.5 + 0.5 * np.clip(np.abs(low(noise(0.55), 45.0)) * 9.0, 0.0, 1.4)
+    fuse = band(high(noise(0.55), 2600.0), 4600.0, 0.6) * attack_decay(0.55, 0.05, 0.16) * flutter
+
+    def spit():
+        return band(noise(0.008), _rng.uniform(2600.0, 5200.0)) * decay(0.008, 0.002)
+
+    return finish(mix(drop, at(mix(0.42 * fuse, 0.24 * grains(0.5, 9, spit, 1.2)), 0.05)))
 
 
 @recipe
@@ -626,10 +632,21 @@ def item_heart():
 
 @recipe
 def item_key():
-    def make():
-        return ping(_rng.uniform(2800.0, 5200.0), 0.12, 0.025)
+    """Chave que tilinta na argola."""
 
-    return finish(mix(grains(0.25, 6, make, 1.2), 0.3 * click()))
+    def tooth(frequency):
+        modes = [frequency * ratio for ratio in (1.0, 1.51, 2.24, 2.87)]
+        return mix(0.5 * struck(modes, 0.2, 0.024, 0.35, 0.5), 0.3 * click(0.002, 4000.0))
+
+    hits = (
+        (2150.0, 0.0, 1.0),
+        (2890.0, 0.05, 0.55),
+        (2390.0, 0.085, 0.8),
+        (3120.0, 0.14, 0.4),
+        (2230.0, 0.185, 0.5),
+        (2760.0, 0.25, 0.25),
+    )
+    return finish(mix(*(at(level * tooth(frequency), time) for frequency, time, level in hits)))
 
 
 @recipe
@@ -709,28 +726,36 @@ def leave_dungeon():
     return finish(mix(*paces, at(0.24 * breeze, 0.1)))
 
 
-def flight(cutoffs, pitches):
-    """Quatro passos numa escada de pedra, com o eco do vão. O brilho e o grave de cada passo
-    dizem se ele sobe ou desce."""
+def flight(brightness, force):
+    """Quatro passos de pata numa escada de pedra: a almofada, um pouco de areia e as unhas, no
+    eco do vão. brightness diz até que frequência se ouve cada passo, que é o que conta se ele se
+    afasta ou chega, e force, a força dele."""
     steps = []
-    for i, (cutoff, pitch) in enumerate(zip(cutoffs, pitches)):
-        sole = 1.5 * band(noise(0.09), cutoff, 0.8) * attack_decay(0.09, 0.004, 0.013)
-        claws = mix(*(at(0.22 * click(0.003, 3000.0), time) for time in (0.0, 0.011, 0.019)))
-        paw = mix(sole, claws, weight(pitch, 0.7 * cutoff + 200.0, 0.1, 0.016))
-        steps.append(at((1.0 - 0.07 * i) * paw, 0.135 * i + 0.012 * (i % 2)))
-    return echo(mix(*steps), 0.12, 0.45, 0.34, 3)
+    for cutoff, level, time in zip(brightness, force, (0.0, 0.152, 0.281, 0.436)):
+        pad = 2.4 * low(high(noise(0.1), 70.0), 230.0) * attack_decay(0.1, 0.008, 0.017)
+        sand = 0.25 * band(noise(0.07), 3300.0, 0.6) * attack_decay(0.07, 0.012, 0.011)
+        nails = (
+            at(nail * high(noise(0.004), 2600.0) * decay(0.004, 0.0009), when)
+            for when, nail in ((0.0, 1.0), (0.013, 1.3), (0.027, 0.8), (0.038, 0.5))
+        )
+        steps.append(at(level * low(mix(pad, sand, *nails), cutoff), time))
+    walk = mix(*steps)
+    # Três ecos curtos, de tempos que não casam, fazem a pedra em volta.
+    walls = mix(*(echo(walk, delay, 0.7, 1.0, 9) for delay in (0.029, 0.041, 0.053)))
+    walls -= 3.0 * np.pad(walk, (0, len(walls) - len(walk)))
+    return finish(mix(walk, 0.24 * low(high(walls, 200.0), 4600.0)))
 
 
 @recipe
 def stairs_down():
-    """Escada para o andar de baixo: cada passo mais fundo."""
-    return finish(flight((1900.0, 1250.0, 820.0, 540.0), (124.0, 104.0, 88.0, 74.0)))
+    """Escada para o andar de baixo: cada passo mais abafado e mais longe."""
+    return flight((5200.0, 3900.0, 2900.0, 2100.0), (1.0, 0.92, 0.8, 0.66))
 
 
 @recipe
 def stairs_up():
     """Escada para o andar de cima: cada passo mais claro."""
-    return finish(flight((600.0, 950.0, 1500.0, 2300.0), (82.0, 98.0, 116.0, 138.0)))
+    return flight((2100.0, 2900.0, 3900.0, 5200.0), (0.85, 0.92, 1.0, 0.85))
 
 
 # Bloqueios ----------------------------------------------------------------------
@@ -746,33 +771,43 @@ def wall_break():
 
 @recipe
 def boards_break():
-    """Tábuas que se partem, e a parede rachada caindo atrás delas."""
+    """Tábuas que se partem: estalos secos, lascas e as tábuas caindo, uma em cima da outra.
+    Sai junto com uma explosão, e por isso é a madeira que fica no ouvido."""
 
-    def split(frequency):
-        fibres = grains(0.07, 9, lambda: burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003), 1.3)
+    def snap(frequency):
+        splinters = grains(0.1, 13, lambda: burst(0.01, _rng.uniform(2000.0, 4600.0), 0.0025), 1.5)
         return mix(
-            1.3 * wood(frequency, 0.14, 0.02),
-            1.5 * fibres,
-            0.8 * weight(frequency * 0.5, 1300.0, 0.08, 0.014),
+            1.2 * wood(frequency, 0.16, 0.02),
+            high(noise(0.02), 900.0) * decay(0.02, 0.0045),
+            1.2 * splinters,
+            0.7 * weight(frequency * 0.45, 1200.0, 0.08, 0.014),
         )
 
     def plank(frequency):
         return mix(
-            0.6 * wood(frequency, 0.12, 0.012),
-            0.9 * burst(0.05, 1600.0, 0.008),
-            0.5 * weight(95.0, 900.0, 0.06, 0.012),
+            1.1 * wood(frequency, 0.16, 0.02),
+            0.4 * burst(0.04, 2200.0, 0.006),
+            0.6 * weight(95.0, 900.0, 0.06, 0.012),
         )
 
-    crack = mix(1.3 * split(174.0), at(split(147.0), 0.05), at(0.8 * split(220.0), 0.12))
-    planks = (
-        (205.0, 0.27, 0.7),
-        (160.0, 0.35, 0.6),
-        (238.0, 0.4, 0.4),
-        (182.0, 0.51, 0.35),
-        (216.0, 0.55, 0.2),
+    snaps = (
+        (220.0, 0.0, 1.0),
+        (294.0, 0.07, 0.8),
+        (196.0, 0.14, 0.95),
+        (330.0, 0.22, 0.6),
+        (262.0, 0.3, 0.75),
     )
+    planks = (
+        (233.0, 0.42, 0.85),
+        (294.0, 0.49, 0.55),
+        (196.0, 0.56, 0.8),
+        (262.0, 0.66, 0.5),
+        (220.0, 0.72, 0.42),
+        (311.0, 0.81, 0.25),
+    )
+    breaks = mix(*(at(level * snap(frequency), time) for frequency, time, level in snaps))
     falls = mix(*(at(level * plank(frequency), time) for frequency, time, level in planks))
-    return finish(mix(crack, falls, 0.5 * rubble(0.75, 22, 0.12, 250.0, 1300.0)))
+    return finish(crush(mix(breaks, falls, 0.3 * rubble(0.8, 16, 0.12, 400.0, 1800.0)), 1.4))
 
 
 @recipe
@@ -803,9 +838,9 @@ def iron_break():
 
 @recipe
 def fan_blow():
-    """Sopro da ventarola: ar chiando, que sobe e desce. Repete enquanto o
+    """Sopro da ventarola: ar macio, que sobe e desce. Repete enquanto o
     sopro dura."""
-    return finish(0.9 * whoosh(0.4, 600.0, 1600.0, 1.1, 0.35))
+    return finish(low(whoosh(0.42, 480.0, 1250.0, 0.9, 0.4), 2600.0))
 
 
 @recipe
@@ -864,31 +899,33 @@ def ice_melt():
 
 @recipe
 def fence_down():
-    """Estacas que descem: o ferro corre na soleira e afunda no chão, uma atrás da outra."""
-    slide = mix(*(band(noise(0.22), frequency, 8.0) for frequency in (1130.0, 1890.0, 2950.0, 4300.0)))
-    slide *= 0.4 * attack_decay(0.22, 0.02, 0.05)
+    """Estacas que descem: o ferro corre na soleira, cada vez mais grave, e some no chão, uma
+    atrás da outra."""
+    run = mix(*(band(noise(0.2), ramp(f, f * 0.55, 0.2), 6.0) for f in (1300.0, 2100.0, 3300.0)))
+    slide = 0.42 * mix(run, 0.3 * scrape(0.2, 1500.0, 700.0, 0.8, 55.0)) * attack_decay(0.2, 0.05, 0.05)
 
     def post(frequency):
         return mix(
-            0.7 * clang(frequency, 0.24, 0.028),
+            0.4 * clang(frequency, 0.24, 0.026),
             0.5 * iron(frequency / 5.0, 0.2, 0.03),
-            weight(80.0, 900.0, 0.14, 0.024),
+            weight(80.0, 800.0, 0.14, 0.024),
         )
 
-    sinks = ((1240.0, 0.05, 0.75), (1090.0, 0.095, 0.8), (930.0, 0.145, 0.95))
+    sinks = ((1240.0, 0.105, 0.75), (1090.0, 0.145, 0.8), (930.0, 0.19, 0.95))
     return finish(mix(slide, *(at(level * post(frequency), time) for frequency, time, level in sinks)))
 
 
 @recipe
 def fence_up():
-    """Estacas que sobem: o ferro corre na pedra e cada uma trava com um tranco."""
-    slide = mix(*(band(noise(0.17), frequency, 9.0) for frequency in (640.0, 1130.0, 1890.0, 2950.0)))
-    slide *= 0.55 * hump(0.17, 0.8)
-    stops = ((220.0, 0.12, 1.0), (247.0, 0.155, 0.75), (277.0, 0.19, 0.55), (311.0, 0.225, 0.35))
+    """Estacas que sobem: o ferro corre na pedra, cada vez mais forte, e cada uma trava com um
+    tranco quando para de subir (10 ticks)."""
+    run = mix(*(band(noise(0.21), frequency, 7.0) for frequency in (560.0, 980.0, 1640.0, 2500.0)))
+    slide = 0.42 * mix(run, 0.35 * scrape(0.21, 800.0, 1500.0, 0.8, 55.0)) * hump(0.21, 0.8)
+    stops = ((220.0, 0.165, 1.0), (247.0, 0.2, 0.72), (277.0, 0.235, 0.52), (311.0, 0.27, 0.32))
 
     def post(frequency):
         return mix(
-            iron(frequency, 0.26, 0.036), 0.8 * weight(92.0, 1000.0, 0.09, 0.016), 0.5 * click(0.004, 2500.0)
+            iron(frequency, 0.26, 0.036), 0.7 * weight(92.0, 900.0, 0.09, 0.016), 0.25 * click(0.004, 2500.0)
         )
 
     return finish(mix(slide, *(at(level * post(frequency), time) for frequency, time, level in stops)))
@@ -942,11 +979,16 @@ def pinwheel_turn():
 
 @recipe
 def pinwheel_lock():
-    """Cata-vento que pega embalo e não para mais: o estalo da vareta e duas notas de caixinha
-    de música."""
+    """Cata-vento que pega embalo e não para mais: o estalo da vareta, duas notas de caixinha
+    de música e o pano das pás que segue batendo."""
     catch = mix(wood(440.0, 0.1, 0.02), 0.5 * click(0.003, 3500.0))
     notes = mix(0.7 * ping(880.0, 0.4, 0.09), at(0.9 * ping(1318.5, 0.5, 0.12), 0.08))
-    return finish(echo(mix(catch, at(notes, 0.03)), 0.1, 0.35, 0.25, 3))
+    seconds = 1.1
+    pace = ramp(13.0, 8.0, seconds) * np.clip(1.0 + 7.0 * low(noise(seconds), 5.0), 0.75, 1.3)
+    turn = 0.5 + 0.5 * np.sin(2.0 * np.pi * np.cumsum(pace) / SR)
+    sails = low(band(noise(seconds), 380.0 + 330.0 * turn, 0.9), 1500.0) * (0.45 + 0.55 * turn)
+    music = echo(mix(catch, at(notes, 0.03)), 0.1, 0.35, 0.25, 3)
+    return finish(mix(music, 0.75 * sails * hump(seconds, 0.12) ** 1.5))
 
 
 @recipe
@@ -1134,11 +1176,16 @@ def yank():
 @recipe
 def ring_relight():
     """Anel do espantalho que volta a pegar fogo: cresce pelos 40 ticks que ele leva para
-    queimar (RELIGHT_TICKS em enemies/scarecrow.gd) e fecha num baque de ar."""
-    climb = flame(1.3, 0.62, 0.05, 0.09, 1.0)
-    sparks = 0.35 * grains(0.6, 26, lambda: burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003), 0.5)
-    close = mix(0.9 * flame(0.8, 0.035, 0.06, 0.09, 1.5), 0.8 * weight(78.0, 520.0, 0.25, 0.045))
-    return finish(mix(climb, sparks, at(close, 0.62)))
+    queimar (RELIGHT_TICKS em enemies/scarecrow.gd), fecha a volta e segue ardendo."""
+
+    def spark():
+        return burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003) * _rng.uniform(0.3, 1.0)
+
+    climb = flame(1.6, 0.62, 0.12, 0.16, 1.05)
+    rise = 0.6 * band(noise(0.66), ramp(260.0, 1300.0, 0.66), 2.0) * hump(0.66, 0.9)
+    close = mix(flame(0.9, 0.06, 0.1, 0.14, 1.7), 0.35 * weight(92.0, 520.0, 0.25, 0.05))
+    pops = 0.75 * crackle(0.95, 26, 900.0, 3200.0, 1.0) * ramp(1.0, 0.3, 0.95)
+    return finish(mix(climb, rise, 0.8 * grains(0.62, 34, spark, 0.45), at(mix(close, pops), 0.6)))
 
 
 # Itens de lançar -----------------------------------------------------------------
@@ -1363,41 +1410,56 @@ def armor_break():
 
 @recipe
 def shell_regrow():
-    def sparkle():
-        frequency = _rng.uniform(2500.0, 6000.0)
-        return tone(ramp(frequency, frequency * 1.3, 0.04), 0.04) * hump(0.04) * 0.6
+    """Casca de gelo que se refaz: por um segundo a geada estala e cresce, e no fim dele, com a
+    casca de volta, o gelo grosso fecha e solta lascas."""
 
-    rising = grains(0.5, 26, sparkle, 0.6)
-    frost = high(noise(0.5), 5000.0) * ramp(0.05, 0.4, 0.5, "lin")
-    return finish(mix(rising, frost) * hump(0.5, 0.85))
+    def crystal():
+        frequency = _rng.uniform(2100.0, 4800.0)
+        return tone(ramp(frequency, frequency * 1.3, 0.04), 0.04) * hump(0.04) * _rng.uniform(0.2, 0.6)
+
+    def snap(low_hz, high_hz, seconds):
+        ice = band(noise(seconds), _rng.uniform(low_hz, high_hz), 1.5)
+        return ice * decay(seconds, seconds / 4.0) * _rng.uniform(0.2, 1.0)
+
+    def crunch(cutoff):
+        return low(high(noise(0.05), 500.0), cutoff) * decay(0.05, 0.009)
+
+    rising = grains(1.0, 38, crystal, 0.6) * ramp(0.25, 0.45, 1.0)
+    cracks = 1.3 * grains(1.0, 44, lambda: snap(1300.0, 3800.0, 0.014), 0.7) * ramp(0.5, 0.9, 1.0)
+    frost = high(noise(1.0), 4200.0) * ramp(0.03, 0.12, 1.0)
+    close = 2.2 * mix(crunch(3800.0), at(0.8 * crunch(2600.0), 0.018), at(0.6 * crunch(3200.0), 0.041))
+    body = 2.4 * low(high(noise(0.2), 120.0), 520.0) * decay(0.2, 0.024)
+    shards = 0.9 * grains(0.4, 12, lambda: snap(2200.0, 5200.0, 0.016), 1.7)
+    return finish(mix(rising, cracks, frost, at(mix(close, body, at(shards, 0.03)), 1.0)))
 
 
 @recipe
 def stone_regrow():
-    """Casca de pedra que se refaz: três lajes se arrastam, cada uma bate na seguinte, e a
-    última trava."""
+    """Casca de pedra que se refaz: por um segundo os cacos tremem e três lajes se arrastam, e
+    no fim dele, com a casca de volta, a última trava (_regrow_lead em enemies/boss.gd)."""
 
     def chip():
-        stone = band(noise(0.02), _rng.uniform(700.0, 2300.0), 1.2) * decay(0.02, 0.004)
-        return stone * _rng.random() ** 2
+        return (
+            band(noise(0.024), _rng.uniform(600.0, 2000.0), 1.2) * decay(0.024, 0.005) * _rng.random() ** 1.5
+        )
 
     def slide(seconds, center, push):
         rumble = 1.5 * low(noise(seconds), center * 0.45, 1.2)
         scratch = 0.45 * band(noise(seconds), ramp(center, center * 1.35, seconds))
-        sand = 0.08 * high(noise(seconds), 1800.0)
-        drag = mix(rumble, scratch, sand, 0.6 * grains(seconds, 5, chip))
-        return push * drag * hump(seconds, 0.7)
+        return push * mix(rumble, scratch, 0.6 * grains(seconds, 5, chip)) * hump(seconds, 0.7)
 
     def slab(cutoff, seconds, half_life):
         stone = 1.5 * low(high(noise(seconds), 110.0), cutoff) * decay(seconds, half_life)
         return mix(stone, 0.5 * weight(cutoff / 6.0, cutoff, seconds, half_life), 0.25 * click(0.003, 2200.0))
 
-    steps = ((0.0, 0.27, 520.0, 0.5), (0.21, 0.25, 760.0, 0.6), (0.41, 0.3, 610.0, 0.85))
+    tremble = 1.5 * grains(1.0, 60, chip, 0.75) * ramp(0.6, 1.0, 1.0)
+    ground = 1.6 * low(high(noise(1.0), 60.0), 210.0) * ramp(0.2, 0.8, 1.0)
+    steps = ((0.28, 0.3, 520.0, 0.45), (0.53, 0.27, 760.0, 0.6), (0.74, 0.28, 610.0, 0.85))
     slides = mix(*(at(slide(seconds, center, push), time) for time, seconds, center, push in steps))
-    knocks = mix(at(0.85 * slab(820.0, 0.09, 0.012), 0.21), at(slab(980.0, 0.09, 0.012), 0.41))
+    knocks = mix(at(0.7 * slab(820.0, 0.09, 0.012), 0.54), at(0.85 * slab(980.0, 0.09, 0.012), 0.76))
     settle = 0.4 * rubble(0.5, 11, 0.08, 300.0, 1500.0)
     lock = mix(weight(68.0, 760.0, 0.36, 0.05), 0.9 * slab(1500.0, 0.12, 0.014), at(settle, 0.04))
-    return finish(mix(slides, knocks, at(1.2 * lock, 0.67)))
+    return finish(crush(mix(tremble, ground, slides, knocks, at(1.25 * lock, 1.0)), 1.2))
 
 
 @recipe

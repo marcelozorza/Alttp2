@@ -67,7 +67,7 @@ const SOUNDS := {
 	# Ferramentas
 	&"fire_shoot": [-9.0, 0.05],
 	&"fire_hit": [-10.5, 0.06],
-	&"bomb_place": [-8.0, 0.04],
+	&"bomb_place": [-6.0, 0.04],
 	&"explosion": [-2.0, 0.05],
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-12.0, 0.06],
@@ -83,35 +83,35 @@ const SOUNDS := {
 	# Coleira de fusão: a bazuca, a explosão dela, o lança-chamas e o voo
 	# planado.
 	&"bazooka_shot": [-6.0, 0.04],
-	&"big_explosion": [0.0, 0.03],
+	&"big_explosion": [-1.5, 0.03],
 	&"flamethrower": [-8.0, 0.05],
 	&"glide": [-8.0, 0.03],
 	# Baús, chaves e portas
 	&"chest_open": [-4.5, 0.03],
 	&"item_tool": [-4.0, 0.0],
 	&"item_heart": [-4.0, 0.0],
-	&"item_key": [-6.0, 0.0],
+	&"item_key": [-5.5, 0.0],
 	&"door_locked": [-8.0, 0.04],
 	&"gate_open": [0.0, 0.0],
 	&"boss_gate_locked": [-3.5, 0.03],
 	&"boss_gate_open": [0.0, 0.0],
 	&"enter_dungeon": [0.0, 0.0],
 	&"leave_dungeon": [0.0, 0.0],
-	&"stairs_down": [-1.0, 0.02],
-	&"stairs_up": [-2.5, 0.02],
+	&"stairs_down": [-4.0, 0.02],
+	&"stairs_up": [-5.0, 0.02],
 	# Bloqueios
 	&"wall_break": [-4.0, 0.04],
-	&"boards_break": [0.0, 0.03],
-	&"iron_break": [-7.5, 0.02],
+	&"boards_break": [-3.5, 0.03],
+	&"iron_break": [-8.5, 0.02],
 	&"ice_melt": [-6.0, 0.04],
-	&"fence_down": [-3.5, 0.03],
-	&"fence_up": [-3.0, 0.03],
+	&"fence_down": [-6.5, 0.03],
+	&"fence_up": [-6.5, 0.03],
 	# Mecanismos de sala
 	&"crystal_orange": [-7.0, 0.0],
 	&"crystal_blue": [-6.5, 0.0],
 	&"switch_press": [-4.5, 0.0],
 	&"switch_release": [-6.0, 0.0],
-	&"switch_lock": [0.0, 0.0],
+	&"switch_lock": [-1.0, 0.0],
 	&"plate_tick": [-4.0, 0.0],
 	&"plate_last": [-4.0, 0.0],
 	&"torch_lit": [-8.0, 0.05],
@@ -123,7 +123,7 @@ const SOUNDS := {
 	&"block_drag": [-10.0, 0.08],
 	&"block_drop": [-3.0, 0.04],
 	# A sala resolvida e a leva de inimigos que chega.
-	&"solved": [-4.5, 0.0],
+	&"solved": [-6.5, 0.0],
 	&"ambush": [-1.5, 0.0],
 	# Inimigos
 	&"enemy_hit": [-6.0, 0.06],
@@ -135,21 +135,21 @@ const SOUNDS := {
 	# Chefes
 	&"boss_wake": [-4.5, 0.0],
 	&"boss_windup": [-8.0, 0.0],
-	&"boss_slam": [-2.0, 0.03],
+	&"boss_slam": [-3.0, 0.03],
 	&"wave_roll": [-5.5, 0.03],
 	&"boss_charge": [-6.0, 0.03],
 	&"boss_hit": [-4.0, 0.04],
 	&"shell_break": [-4.0, 0.03],
 	&"armor_break": [-4.0, 0.03],
-	&"shell_regrow": [-8.0, 0.0],
-	&"stone_regrow": [-3.0, 0.03],
+	&"shell_regrow": [-5.0, 0.0],
+	&"stone_regrow": [-5.0, 0.03],
 	&"boss_die": [-2.0, 0.0],
 	# O que é só de um chefe: o cão que bate na parede e o osso na cara dele, o anel do
 	# espantalho, as asas e o pouso da gárgula, a toupeira, o que cai do teto e a armadura do
 	# Rei de Ferro, que se refaz em brasa e chia quando esfria.
 	&"wall_slam": [-2.0, 0.03],
 	&"bonk": [0.0, 0.0],
-	&"ring_relight": [-3.0, 0.03],
+	&"ring_relight": [-4.0, 0.03],
 	&"wing_beat": [-5.0, 0.03],
 	&"perch_land": [-2.0, 0.03],
 	&"burrow": [-3.0, 0.04],

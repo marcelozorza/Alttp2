@@ -174,9 +174,27 @@ func _break_shell(sound: StringName) -> void:
 	Sfx.play(sound, self)
 
 
+## Conta os ticks que faltam para a casca voltar. O som começa antes e fecha com ela: quem
+## está batendo ouve que o tempo acaba.
+func _regrow(left: int) -> void:
+	if left == GameMath.ticks(_regrow_lead()):
+		Sfx.play(_regrow_sound(), self)
+	_shell = left <= 0
+
+
+func _regrow_ticks_left() -> int:
+	return GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+
+
 ## O som da casca que volta, do material dela.
 func _regrow_sound() -> StringName:
 	return &"stone_regrow" if stone_shell else &"shell_regrow"
+
+
+## Segundos entre o começo desse som e o instante em que a casca fecha nele. Os dois de casca
+## correm enquanto ela pisca.
+func _regrow_lead() -> float:
+	return REGROW_WARNING_TIME
 
 
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
@@ -213,9 +231,8 @@ func _physics_process(delta: float) -> void:
 
 func _update_state() -> void:
 	var now := Clock.tick
-	if not _shell and now - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
-		_shell = true
-		Sfx.play(_regrow_sound(), self)
+	if not _shell:
+		_regrow(_regrow_ticks_left())
 	_face_player()
 	if now - _state_tick < _state_ticks():
 		return
@@ -366,7 +383,7 @@ func _sheet_now() -> SpriteSheet:
 		return core_sheet
 	var returning := false
 	if not _shell:
-		var left := GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+		var left := _regrow_ticks_left()
 		returning = left < GameMath.ticks(REGROW_WARNING_TIME) and posmod(left, 10) < 4
 	return shell_sheet if _shell or returning else _exposed_sheet()
 
