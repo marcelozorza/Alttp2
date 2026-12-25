@@ -146,7 +146,9 @@ def _paving(c, tones, share, gone):
     full = np.mean([shift(laid, a, b) for a in (-3, 0, 3) for b in (-3, 0, 3)], axis=0)
     laid &= (full > 0.5) | (c.far < 6)
     low, high = tones[c.level]
-    base = np.where((per_label(labels, c.seed + 2) < share[c.level]) & bool(c.sides), high, low)
+    # Cada fiada tem as mesmas tantas claras, para um lado do caminho não pesar mais que o outro.
+    turns = np.random.default_rng(c.seed + 2).uniform(0, 1, (4, 6)).argsort(axis=1)
+    base = np.where((turns[side, course] < round(share[c.level] * 6)) & bool(c.sides), high, low)
     joint = laid & (distance < 1)
     # O meio, onde mais se pisa, é liso.
     value = (base + 0.5) / 7 + relief(slope * 1.2 + c.noise(9, 7) * 0.9, 0.11) + np.where(c.far < 18, 0.03, 0)
@@ -159,12 +161,12 @@ def _paving(c, tones, share, gone):
 
 def stone(c):
     """Lajes gastas."""
-    _paving(c, ((3, 4), (4, 4), (5, 5)), (0.12, 0.0, 0.0), 0.10)
+    _paving(c, ((3, 4), (4, 4), (5, 5)), (0.17, 0.0, 0.0), 0.10)
 
 
 def moss(c):
     """Lajes claras com capim nas juntas. Uma ou outra já se soltou."""
-    _laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.52, 0.52, 0.45), 0.2)
+    _laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.5, 0.5, 0.5), 0.2)
     c.fill(joint & (c.noise(16, 20) > 0.5), 2, "moss_wall")
 
 
