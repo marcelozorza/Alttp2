@@ -768,7 +768,7 @@ def _decals(name, spec):
         "castle": [decal_patch(floor, seed + 8, 2, 3, 0.3), decal_patch(floor, seed + 9, 4, 5, 0.25)],
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
         "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
-        "kennel": [decal_damp("kennel_floor", seed + 54), decal_hay(seed + 9)],
+        "kennel": [decal_damp("kennel_floor", seed + 81), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch(floor, seed + 8, 4, 5, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
