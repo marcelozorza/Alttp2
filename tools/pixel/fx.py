@@ -177,16 +177,23 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
 def wisp(width, height, t, ramp="iron", puffs=7, lean=0.0):
     """Fio de fumaça que não para de subir: os gomos nascem miúdos na base, engordam,
     balançam e se soltam no alto. Com t em 1, cada um chegou ao lugar do seguinte. lean é o
-    vento, como em flame. O fio estica e afina, e leva mais gomos para não se partir em contas."""
+    vento, como em flame. Esticado e liso, o fio parecia uma pena no chapéu: o vento o rasga em
+    gomos grandes e pequenos, que correm três lugares por volta, o passo em que o padrão deles
+    se repete."""
     room = swept(lean, height)
-    puffs = round(puffs * (1 + 1.4 * abs(lean)))
+    torn = min(1.0, abs(lean))
+    puffs = round(puffs * (1 + abs(lean)))
+    step = 1 + round(2 * torn)
     balls = []
-    for i in range(puffs):
-        u = (i + t) / puffs
+    for i in range(1 - step, puffs):
+        u = (i + step * t) / puffs
+        if not 0 <= u <= 1:
+            continue
+        kick = torn * math.cos(math.tau * i / 3 + 0.5) * min(1.0, 2 * u)
         sway = math.sin(u * 6.6 - t * math.tau) * (0.03 + 0.20 * u)
-        fat = min(1.0, 0.22 + u * 1.9) * min(1.0, (1.0 - u) * 2.6 + 0.02)
-        fat *= 1 - 0.25 * min(1.0, abs(lean)) * u
-        balls.append((room + width * (0.5 + sway) + lean * u**BOW * height, height * (0.97 - 0.86 * u), width * 0.20 * fat + 0.5))
+        fat = min(1.0, 0.22 + u * 1.9) * min(1.0, (1.0 - u) * 2.6 + 0.02) * (1 + 0.6 * kick)
+        across = room + width * (0.5 + sway) + lean * u**BOW * height
+        balls.append((across, height * (0.97 - 0.86 * u - 0.16 * kick), width * 0.20 * fat + 0.5))
     mask, light, _thick = cloud(width + 2 * room, height, balls, 9, rough=0.06, merge=1.3)
     return paint(mask, 0.42 + 0.62 * light, ramp)
 
