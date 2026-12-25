@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cb3wn72cvnarc"
-path="res://.godot/imported/stairs.wav-f74db688cbd30c467b49a9150bfdb5f8.sample"
+uid="uid://diifb5bsbfwol"
+path="res://.godot/imported/stairs_down.wav-b804c4c1c2012b6e00aff261280ed071.sample"
 
 [deps]
 
-source_file="res://audio/sfx/stairs.wav"
-dest_files=["res://.godot/imported/stairs.wav-f74db688cbd30c467b49a9150bfdb5f8.sample"]
+source_file="res://audio/sfx/stairs_down.wav"
+dest_files=["res://.godot/imported/stairs_down.wav-b804c4c1c2012b6e00aff261280ed071.sample"]
 
 [params]
 

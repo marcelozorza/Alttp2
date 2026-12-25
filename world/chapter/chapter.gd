@@ -384,7 +384,7 @@ func _add_stairs() -> void:
 			well.goes_up = place.position not in data.ways_down
 			well.doorway = _map_view.theme_of(place.position).doorway()
 			_obstacles.add_child(well)
-	_stairwells = Stairwells.new(map)
+	_stairwells = Stairwells.new(map, data.ways_down)
 	# Antes do HUD na cena, para o escuro ficar embaixo dele.
 	add_child(_stairwells)
 	move_child(_stairwells, ($HudLayer as Node).get_index())
@@ -393,7 +393,7 @@ func _add_stairs() -> void:
 
 ## Leva o Giorgino ao pé da outra ponta de uma escada.
 func _take_stairs(landing: Vector2) -> void:
-	Sfx.play(&"stairs")
+	Sfx.play(&"stairs_down" if _stairwells.goes_down(_player) else &"stairs_up")
 	var step_in := Vector2.UP * Stairwells.STEP_IN
 	_stairwells.pass_through(_player, _step_out.bind(landing), step_in)
 

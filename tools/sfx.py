@@ -546,6 +546,26 @@ def fall():
     return finish(mix(0.6 * whistle, 0.4 * whoosh(0.3, 1200.0, 300.0, 1.2, 0.3)))
 
 
+@recipe
+def fall_through():
+    """Queda para o andar de baixo: o escorregão na borda, o ar passando e um assobio que
+    desce, mais grave e mais solto que o da queda que fere."""
+    slip = 0.5 * mix(burst(0.05, 1100.0, 0.012), at(burst(0.05, 900.0, 0.012), 0.06))
+    air = 0.7 * low(noise(0.85), ramp(1700.0, 320.0, 0.85)) * attack_decay(0.85, 0.2, 0.22)
+    pitch = ramp(740.0, 175.0, 0.8) * (1.0 + 0.01 * tone(6.0, 0.8))
+    whistle = (tone(pitch, 0.8) + 0.08 * tone(2.0 * pitch, 0.8)) * attack_decay(0.8, 0.06, 0.26)
+    return finish(mix(slip, at(air, 0.04), at(0.75 * whistle, 0.07)))
+
+
+@recipe
+def land_deep():
+    """Chegada ao andar de baixo: as quatro patas no chão e a poeira em volta."""
+    body = mix(weight(68.0, 620.0, 0.3, 0.036), 0.7 * burst(0.09, 1700.0, 0.014))
+    dust = 0.4 * low(noise(0.45), ramp(1500.0, 500.0, 0.45)) * attack_decay(0.45, 0.07, 0.09)
+    paws = mix(*(at(0.6 * burst(0.05, 1500.0, 0.01), time) for time in (0.018, 0.04, 0.075)))
+    return finish(echo(mix(body, paws, at(dust, 0.03)), 0.1, 0.3, 0.16, 2))
+
+
 # Ferramentas ------------------------------------------------------------------
 
 
@@ -689,14 +709,28 @@ def leave_dungeon():
     return finish(mix(*paces, at(0.24 * breeze, 0.1)))
 
 
+def flight(cutoffs, pitches):
+    """Quatro passos numa escada de pedra, com o eco do vão. O brilho e o grave de cada passo
+    dizem se ele sobe ou desce."""
+    steps = []
+    for i, (cutoff, pitch) in enumerate(zip(cutoffs, pitches)):
+        sole = 1.5 * band(noise(0.09), cutoff, 0.8) * attack_decay(0.09, 0.004, 0.013)
+        claws = mix(*(at(0.22 * click(0.003, 3000.0), time) for time in (0.0, 0.011, 0.019)))
+        paw = mix(sole, claws, weight(pitch, 0.7 * cutoff + 200.0, 0.1, 0.016))
+        steps.append(at((1.0 - 0.07 * i) * paw, 0.135 * i + 0.012 * (i % 2)))
+    return echo(mix(*steps), 0.12, 0.45, 0.34, 3)
+
+
 @recipe
-def stairs():
-    """Três passos na pedra, cada um mais fundo, da escada entre andares."""
-    steps = [
-        mix(burst(0.07, 900.0 - 200.0 * i, 0.018), 0.8 * thud(150.0 - 20.0 * i, 80.0, 0.07, 0.02))
-        for i in range(3)
-    ]
-    return finish(mix(*(at((1.0 - 0.2 * i) * step, 0.11 * i) for i, step in enumerate(steps))), 0.8)
+def stairs_down():
+    """Escada para o andar de baixo: cada passo mais fundo."""
+    return finish(flight((1900.0, 1250.0, 820.0, 540.0), (124.0, 104.0, 88.0, 74.0)))
+
+
+@recipe
+def stairs_up():
+    """Escada para o andar de cima: cada passo mais claro."""
+    return finish(flight((600.0, 950.0, 1500.0, 2300.0), (82.0, 98.0, 116.0, 138.0)))
 
 
 # Bloqueios ----------------------------------------------------------------------

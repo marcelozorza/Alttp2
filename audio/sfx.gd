@@ -42,7 +42,9 @@ const SOUNDS := {
 	&"land": [-12.0, 0.08],
 	&"ledge_drop": [-12.0, 0.05],
 	&"fall": [-8.0, 0.0],
-	&"stairs": [-10.0, 0.03],
+	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
+	&"fall_through": [-9.0, 0.0],
+	&"land_deep": [-5.5, 0.03],
 	# Orelhas de voo
 	&"ears_flap": [-7.0, 0.03],
 	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
@@ -95,6 +97,8 @@ const SOUNDS := {
 	&"boss_gate_open": [0.0, 0.0],
 	&"enter_dungeon": [0.0, 0.0],
 	&"leave_dungeon": [0.0, 0.0],
+	&"stairs_down": [-1.0, 0.02],
+	&"stairs_up": [-2.5, 0.02],
 	# Bloqueios
 	&"wall_break": [-4.0, 0.04],
 	&"boards_break": [0.0, 0.03],

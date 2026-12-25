@@ -12,6 +12,7 @@ extends PlayTest
 
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
+const FLOORS_BENCH := "res://tools/bench/floors_data.gd"
 const RECIPES := "res://tools/sfx.py"
 const PLAYER := "res://audio/sfx.gd"
 ## O som das conferências de lugar, e quanto se perde a três casas da tela, em dB.
@@ -20,6 +21,8 @@ const THREE_TILES := 6.0
 ## Quadros até uma cerca acabar de andar, e segundos de uma tocha e de uma placa.
 const TRAVEL := 24
 const BURN := 4.0
+## Quadros para a tela escurecer, mudar de andar e clarear.
+const PASSAGE := 60
 
 ## Os sons que começaram desde _listen, na ordem.
 var _heard: Array[StringName] = []
@@ -45,6 +48,9 @@ func _run() -> void:
 	_chapter.free()
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
+	_chapter.free()
+	await _open_bench(FLOORS_BENCH)
+	await _check_floors()
 	await _finish_checks("EFEITOS")
 
 
@@ -265,3 +271,42 @@ func _check_block() -> void:
 		block.pull(Vector2.LEFT)
 		await _frames(HeavyBlock.TUMBLE_TICKS + 4)
 	await _expect_heard("bloco no interruptor", [&"switch_lock", &"solved", &"fence_down"])
+
+
+## A escada soa para o lado a que leva. O buraco do andar de baixo, que não fere, soa
+## diferente do que fere.
+func _check_floors() -> void:
+	await _go(Vector2i(8, 2))
+	await _expect_steps("escada que desce", [&"stairs_down"], [&"stairs_up"])
+	await _expect_steps("escada que sobe", [&"stairs_up"], [&"stairs_down"])
+	await _go(Vector2i(9, 8))
+	await _expect_fall(
+		"queda de um andar", &"move_right", [&"fall_through", &"land_deep"], [&"fall"]
+	)
+	_player.invulnerable = false
+	await _go(Vector2i(37, 6))
+	await _expect_fall(
+		"queda que fere", &"move_up", [&"fall", &"hurt"], [&"fall_through", &"land_deep"]
+	)
+
+
+func _expect_steps(what: String, expected: Array[StringName], silent: Array[StringName]) -> void:
+	_listen()
+	await _hold(&"move_up", PASSAGE)
+	await _frames(4)
+	await _expect_heard(what, expected, silent)
+
+
+## Anda para um buraco até cair nele.
+func _expect_fall(
+	what: String, action: StringName, expected: Array[StringName], silent: Array[StringName]
+) -> void:
+	_listen()
+	Input.action_press(action)
+	for _i: int in PASSAGE:
+		await _frames(1)
+		if _falling():
+			break
+	_release_all()
+	await _frames(Player.FALL_TICKS + PASSAGE)
+	await _expect_heard(what, expected, silent)

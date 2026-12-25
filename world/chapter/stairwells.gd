@@ -21,14 +21,21 @@ const FEET_HALF := 6.0
 
 ## A casa ao pé da outra ponta, por casa do vão.
 var _landings: Dictionary[Vector2i, Vector2i]
+## As casas dos vãos que descem.
+var _descents: Array[Vector2i] = []
 ## Quem acaba de sair de um vão só entra em outro depois de soltar o botão de subir,
 ## senão voltava na hora.
 var _held := false
 var _veil := ColorRect.new()
 
 
-func _init(map: ChapterMap) -> void:
+## ways_down traz o canto de cada vão que desce, como nos dados da dungeon.
+func _init(map: ChapterMap, ways_down: Array) -> void:
 	_landings = landings_in(map)
+	for character: String in MapLegend.STAIRWELLS:
+		for place: Rect2i in map.slot_groups(character):
+			if place.position in ways_down:
+				_descents.append_array(ChapterMap.cells_in(place))
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_veil.color = Color(Stage.CURTAIN_COLOR, 0.0)
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -56,12 +63,21 @@ func landing_for(player: Player) -> Vector2:
 	_held = _held and wants
 	if _held or not wants or player.state != Player.State.WALK or player.is_floating():
 		return Vector2.INF
-	var feet := player.global_position + Vector2.UP * (FEET_HALF + REACH)
-	var cell := ChapterMap.cell_of(feet)
+	var cell := _cell_ahead(player)
 	if player.facing != Vector2.UP or not _landings.has(cell):
 		return Vector2.INF
 	var aside := player.global_position.x - ChapterMap.center_of(cell).x
 	return ChapterMap.center_of(_landings[cell]) + Vector2(aside, 0.0)
+
+
+## Diz se a escada diante do Giorgino desce.
+func goes_down(player: Player) -> bool:
+	return _cell_ahead(player) in _descents
+
+
+## A casa logo acima dos pés dele.
+func _cell_ahead(player: Player) -> Vector2i:
+	return ChapterMap.cell_of(player.global_position + Vector2.UP * (FEET_HALF + REACH))
 
 
 ## Verdadeiro com a tela toda escura, quando a troca de andar não se vê.
