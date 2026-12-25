@@ -20,6 +20,8 @@ const HUNG: Array[StringName] = [
 ]
 ## Do canto ao meio da coluna que fica encostada nele, no máximo, em pixels do mundo.
 const PIER_REACH := 24.0
+## Duas quinas a menos disto uma da outra, dos dois lados de uma parede fina, levam uma peça só.
+const APART := 2.0 * TileAtlas.TILE
 ## O que a aba das chaves (ui/hud.gd) cobre no alto da sala, a partir do canto dela.
 const KEYS := Rect2(0.0, -8.0, 68.0, 36.0)
 
@@ -105,6 +107,8 @@ func _dress(
 	cell: Vector2i, side: Vector2i, decor: RoomDecor, taken: Array[Rect2], keys: Rect2
 ) -> void:
 	var spot := Vector2(cell + (side + Vector2i.ONE) / 2) * TileAtlas.TILE
+	if pieces.any(func(one: Piece) -> bool: return one.spot.distance_to(spot) < APART):
+		return
 	var has_floor := _has_floor(cell, decor.ground)
 	for kind: StringName in _choices(cell + side, spot):
 		var clip := _clip_for(kind, cell, side, spot, decor.piers)

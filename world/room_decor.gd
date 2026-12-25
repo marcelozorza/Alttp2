@@ -92,6 +92,8 @@ var lair_place := Rect2()
 var pillars: Array[Vector2i] = []
 ## Os pedestais: [casas, qual dos desenhos do tema, se há uma estátua nele].
 var pedestals: Array[Array] = []
+## As manchas do piso: [casa do atlas, casa do mapa].
+var stains: Array[Array] = []
 ## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
 var corners: RoomCorners
@@ -142,9 +144,25 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	for piece: Array in furniture + brackets:
 		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	corners = RoomCorners.new(map, shape, self, _hung)
+	_stain(shape)
 	ground.scatter(torches)
 	_light_from_above(hosts)
 	habitat = Habitat.new(map, self, hosts)
+
+
+## Põe as manchas onde o sorteio do piso pede uma, dentro do limite das peças pequenas. O sorteio
+## sozinho punha duas iguais lado a lado.
+func _stain(shape: WallShape) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		if not (_map.is_plain(cell) and shape.is_floor(cell)):
+			continue
+		if TileAtlas.decal_of(cell, look.decal_chance) not in TileAtlas.STAINS:
+			continue
+		var turn := look.turns.fresh(TileAtlas.STAINS, Vector2(cell))
+		if turn and not shape.is_framed(cell):
+			var stain := TileAtlas.STAINS[turn[0]]
+			stains.append([stain, cell])
+			look.turns.take(stain, Vector2(cell))
 
 
 ## Onde nasce cada chama das tochas.

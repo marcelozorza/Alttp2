@@ -68,10 +68,11 @@ const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vec
 const CHIP_COUNT := 2
 ## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
+## As marcas do piso e, delas, as que são uma mancha de meia casa: palha, neve, musgo, farinha.
 const DECALS := Vector2i(0, 0)
 const DECAL_COUNT := 16
-## Os que são uma mancha de meia casa: palha, neve, musgo, farinha.
-const STAINS: Array[int] = [5, 6, 13, 14]
+const STAINS: Array[Vector2i] = [Vector2i(1, 1), Vector2i(2, 1), Vector2i(1, 3), Vector2i(2, 3)]
+const NO_DECAL := Vector2i(-1, -1)
 ## Quanto da casa ocupa a parede de um lado: a larga tem a altura da do norte, e a
 ## estreita cabe em meia casa.
 const WIDE := 40.0 * ArtTexture.PIXEL
@@ -143,6 +144,15 @@ const WELL_SHADES := {
 	Vector2i(-1, 1): Vector2i(2, 11),
 	Vector2i(-1, -1): Vector2i(3, 11),
 }
+
+
+## A marca que o sorteio dá ao piso de uma casa, com tantas chances em cem de haver uma, ou
+## NO_DECAL.
+static func decal_of(cell: Vector2i, chance: int) -> Vector2i:
+	if CellLot.chance(cell, 4) >= chance:
+		return NO_DECAL
+	var index := CellLot.chance(cell, 9) % DECAL_COUNT
+	return DECALS + Vector2i(index % 4, index / 4)
 
 
 ## Região de uma casa do atlas.

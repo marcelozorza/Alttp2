@@ -74,6 +74,8 @@ func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) ->
 
 ## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites.
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
+	for stain: Array in decor.stains:
+		TileAtlas.stamp(canvas, decor.look.atlas, stain[0], stain[1])
 	var look := decor.look
 	# A passadeira passa embaixo do tapete do centro, e os trilhos, em cima da plataforma.
 	if look.rug:
@@ -130,10 +132,12 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 	if is_islet:
 		from = TileAtlas.pattern(TileAtlas.ISLET_FLOOR, cell, Vector2i(2, 2))
 	TileAtlas.stamp(canvas, atlas, from, cell)
-	if _map.is_plain(cell) and CellLot.chance(cell, 4) < look.decal_chance:
-		var index := CellLot.chance(cell, 9) % TileAtlas.DECAL_COUNT
-		if not (index in TileAtlas.STAINS and _is_framed(cell, level)):
-			TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
+	var decal := TileAtlas.NO_DECAL
+	if _map.is_plain(cell):
+		decal = TileAtlas.decal_of(cell, look.decal_chance)
+	# As manchas são da sala inteira (RoomDecor.stains).
+	if decal != TileAtlas.NO_DECAL and decal not in TileAtlas.STAINS:
+		TileAtlas.stamp(canvas, atlas, decal, cell)
 	if not is_islet:
 		_paint_frame(canvas, look, cell, level)
 	for step: Vector2i in TileAtlas.LIPS:
@@ -152,7 +156,7 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level: int) -> void:
 	var bounds := {}
 	for step: Vector2i in ChapterMap.STEPS:
-		bounds[step] = _bounds(cell + step, level)
+		bounds[step] = _shape.ends_floor(cell + step, level)
 	for side: Vector2i in DIAGONALS:
 		var beside: bool = bounds[Vector2i(side.x, 0)]
 		var ahead: bool = bounds[Vector2i(0, side.y)]
@@ -163,7 +167,7 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 			from = TileAtlas.FRAME_DOWN + Vector2i(posmod(cell.y, TileAtlas.PATTERN), 0)
 		elif ahead:
 			from = TileAtlas.FRAME_ALONG + Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
-		elif not _bounds(cell + side, level):
+		elif not _shape.ends_floor(cell + side, level):
 			continue
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
 
@@ -198,18 +202,6 @@ func _is_islet(cell: Vector2i) -> bool:
 	for one: Vector2i in seen:
 		_islets[one] = is_islet
 	return is_islet
-
-
-## Verdadeiro na casa com moldura em algum lado, que cortaria uma mancha ao meio.
-func _is_framed(cell: Vector2i, level: int) -> bool:
-	var around := ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3)))
-	return around.any(_bounds.bind(level))
-
-
-## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.
-func _bounds(cell: Vector2i, level: int) -> bool:
-	var at := _shape.ledge_of(cell)
-	return not _shape.is_floor(at) or _map.height_level(at) > level
 
 
 ## Sombra das paredes e do chão mais alto sobre esta casa.
