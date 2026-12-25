@@ -25,5 +25,6 @@ func _furnish() -> void:
 		load("res://art/lair_stone_loop.res")
 	)
 	_house("mouse_gray")
+	_dig("res://art/pit_tarn.res", Vector2(1.5, 0.0))
 	pairs = 1
 	water = Water.CLEAR

@@ -79,6 +79,9 @@ RAMPS = {
     "grass": ["#123038", "#1a4a43", "#276849", "#3d8a4c", "#5fa950", "#8dc75c", "#c3e27a"],
     "dirt": ["#3e2a34", "#5f4240", "#85614e", "#aa835f", "#c9a677", "#e3c899", "#f6e6c0"],
     "water": ["#152750", "#1c3f78", "#25609f", "#3488c2", "#56b1dc", "#93d9ee", "#dcf8fb"],
+    # A água parada embaixo das ruínas, quase breu. Com a tinta do contorno no meio, que é roxa,
+    # as manchas dela pareciam camuflagem.
+    "sump": ["#0b1116", "#0e1a1f", "#12262a", "#1a3638", "#2a4f4b"],
 }
 
 BLACK = "#08060c"

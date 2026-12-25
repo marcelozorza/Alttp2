@@ -32,6 +32,7 @@ func _furnish() -> void:
 	decal_chance = 20
 	water = Water.MOSSY
 	critter = "frog"
+	_dig("res://art/pit_temple.res", Vector2.ZERO)
 	_host_boss(load("res://art/lair_moss.res"), load("res://art/arena_moss.res"))
 	_open_roof(load("res://art/sun_pool.res"), load("res://art/sunbeam.res"))
 	lights_emblem = true
