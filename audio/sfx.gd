@@ -164,7 +164,7 @@ const SOUNDS := {
 	&"boss_slam": [-3.0, 0.03],
 	&"wave_roll": [-7.0, 0.03],
 	&"boss_charge": [-6.0, 0.05],
-	&"boss_hit": [-2.5, 0.08],
+	&"boss_hit": [-7.5, 0.12],
 	&"shell_break": [-3.0, 0.03],
 	&"armor_break": [-3.5, 0.03],
 	&"shell_regrow": [-3.5, 0.0],
