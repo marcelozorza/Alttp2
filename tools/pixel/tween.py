@@ -20,7 +20,8 @@ FAR = 27.0
 
 
 def between(a, b, share):
-    """A pose a tanto do caminho de a para b. Acima de 1, passa do ponto."""
+    """A pose a tanto do caminho de a para b. Acima de 1, passa do ponto, e abaixo de 0,
+    puxa para trás."""
     # O que só uma das duas tem, como a boca aberta, vem da que está mais perto.
     late = share >= 0.5
     source, other = (b, a) if late else (a, b)

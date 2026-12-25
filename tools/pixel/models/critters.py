@@ -1,6 +1,10 @@
 """Os oito inimigos comuns. Cada função recebe a sequência e o tempo dela, de 0
 a 1, e devolve o modelo naquela pose. São pequenos, cabeçudos e com cara
-clara, para o jogador ler a intenção de longe."""
+clara, para o jogador ler a intenção de longe.
+
+view é o lado de que ele é visto, para quem muda com ele. A passada é um caso: de lado, o
+pé recua o mesmo tanto que o chão passa. De frente e de costas ele encurta na tela, e a
+passada é a mais larga que as pernas dão."""
 
 import math
 
@@ -8,7 +12,7 @@ import numpy as np
 
 from ..sdf import Material, along, rotation
 from . import ice
-from .common import arm, crack, eyes, figure, fur, gait, inside, joint, leg, stripes
+from .common import arm, crack, eyes, figure, footfall, fur, inside, joint, leg, stripes, tread
 
 TAU = math.tau
 
@@ -134,11 +138,21 @@ def _twist(local, _model, _part):
     return {}, np.where(wave > 0.45, 0.13, np.where(wave < -0.45, -0.17, 0.0)).astype(np.float32)
 
 
+def _drifts(local, _model, _part):
+    """Neve de cima: ondas rasas que o vento deixou, um tom abaixo do branco."""
+    x, y, z = local.T
+    wave = z + np.sin(x * 0.22) * 3.0 + 60.0
+    low = np.abs(wave % 10.5 - 5.25) < 2.2
+    some = np.sin(x * 0.27 + np.floor(wave / 10.5) * 2.3) > 0
+    return {}, np.where(low & some & (y > 1.2), -0.2, 0.0).astype(np.float32)
+
+
 # Mais fundos do que parece certo na folha, porque as tochas da geleira os clareiam.
 ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
 ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
 ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
 SNOW = Material("frost", shift=0.16, contrast=0.9)
+SNOW_TOP = Material("frost", shift=0.16, contrast=0.9, paint=_drifts)
 CHEEK = [".sss.", "sssss", ".sss."]
 # A estalactite é corada. O cubo tem a maçã do rosto cavada, em sombra, porque corado ele
 # não ameaçava.
@@ -162,7 +176,7 @@ def _frozen_face(m, mood, spread, z, cheek, tint, turn=0.1, rise=0.05):
 
 def _snow_cap(m, wide, top, deep):
     """Neve em cima do bloco, que transborda em gomos."""
-    m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW, round=2.8)
+    m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW_TOP, round=2.8)
     for x, drop, r in ((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4)):
         for way in (-1, 1):
             m.ball((x * wide / 20.6 * way, top - drop, (deep - 2.4) * way), (r, 4.4, 3.8), SNOW, blend=2)
@@ -171,12 +185,13 @@ def _snow_cap(m, wide, top, deep):
             m.ball((way * (wide - 2.4), top - drop, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
 
 
-def cube(clip, t):
+def cube(clip, t, view):
     """Cubo de gelo zangado, que desliza de cabeça."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.0)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
+    stride = 11.4 if view == "side" else 14.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
     mood, squash, lean, roll, drop = "grumpy", 1.0, 0.0, 0.0, 0.0
     hands = [(-25.5, -6.0, 4.0), (25.5, -6.0, 4.0)]
     if clip == "idle":
@@ -218,12 +233,13 @@ def cube(clip, t):
 # ------------------------------------------------------------------ estalactite
 
 
-def icicle(clip, t):
+def icicle(clip, t, view):
     """Pingo de gelo de ponta torta, que dá o bote de cabeça."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.04)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
+    stride = 8.5 if view == "side" else 12.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
     mood, lean, roll, drop, curl = "grumpy", 0.0, 0.0, 0.0, 1.0
     hands = [(-19.0, 9.0, 5.0), (19.0, 9.0, 5.0)]
     stretch, up = 1.0, 0.0
@@ -317,7 +333,7 @@ def _tube(m, points, radii, material, blend=2.0):
         m.limb(a, b, ra, rb, material, blend=blend)
 
 
-def snake(clip, t):
+def snake(clip, t, view):
     """Naja verde enrolada, de peito claro, que estica o pescoço no bote."""
     turn = t * TAU
     wave = math.sin(turn)
@@ -333,6 +349,11 @@ def snake(clip, t):
         hood, rear, ahead, mood, mouth = 0.6, 0.66, 9.0, "tired", 0.8
     elif clip == "hit":
         hood, rear, ahead, mood, mouth = 0.7, 0.94, -10.0, "hurt", 1.4
+    # De costas, quem se estica para a frente encolhe na tela, e o bote parecia um recuo. A
+    # cabeça vai mais alto e mais longe, com o capelo colado nela, e a língua sai por cima.
+    away = clip == "lunge" and view == "up"
+    if away:
+        hood, rear, ahead = 0.5, 0.98, 46.0 + wave * 3
     # Rolo no chão, em espiral, com a ponta do rabo no ar.
     points, radii = [], []
     for i in range(25):
@@ -344,12 +365,13 @@ def snake(clip, t):
     _tube(m, points, radii, SNAKE, 1.0)
     start = np.array(points[-1])
     neck = [start, np.array([start[0] * 0.3, 12.0, -3.0]), np.array([sway * 0.6, 22.0 * rear, -3.0 + ahead * 0.35]), np.array([sway, 32.0 * rear, 3.0 + ahead])]
-    _tube(m, neck, [4.4, 5.4, 5.0, 4.2], SNAKE_PLAIN, 2.0)
+    _tube(m, neck, [4.6, 5.6, 4.6, 3.4] if away else [4.4, 5.4, 5.0, 4.2], SNAKE_PLAIN, 2.0)
     top = neck[-1]
     tilt = -12 + ahead * 1.7
     # Capelo aberto atrás da cabeça, com o peito claro na frente.
-    m.ball((sway * 0.8, 22.4 * rear, 2.0 + ahead * 0.7), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
-    m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
+    high, far = (27.0, 0.78) if away else (22.4, 0.7)
+    m.ball((sway * 0.8, high * rear, 2.0 + ahead * far), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
+    m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 4.2 if away else 5.2, BELLY)
     lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
     lying /= np.linalg.norm(lying)
     m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
@@ -367,9 +389,10 @@ def snake(clip, t):
             m.limb((side * 2.9, -1.6, 11.0), (side * 2.7, -5.6 if mouth else -4.7, 11.4), 1.1, 0.4, FANG)
         if mouth > 2 or (not mouth and t < 0.7):
             low, flick = -mouth * 1.4, math.sin(turn * 2) * 1.2
-            m.limb((0, -2.0 + low, 11.0), (0, -4.6 + low, 16.0), 1.0, 0.9, TONGUE)
+            fork = np.array([0, 4.0, 18.0]) if away else np.array([0, -4.6 + low, 16.0])
+            m.limb((0, -2.0 + low, 11.0), fork, 1.0, 0.9, TONGUE)
             for side in (-1, 1):
-                m.limb((0, -4.6 + low, 16.0), (side * 2.4, -7.4 + low + flick, 18.6), 0.9, 0.7, TONGUE)
+                m.limb(fork, fork + np.array([side * 2.4, (4.0 if away else -2.8) + flick, 2.6]), 0.9, 0.7, TONGUE)
         eyes(m, 5.2, 4.2, 5.8, mood, None, spread=0.5, depth=6)
     m.pop()
     return m
@@ -384,11 +407,11 @@ MEMBRANE = Material("pink", shift=0.02, contrast=0.8)
 MEMBRANE_FAR = Material("pink", shift=-0.16, contrast=0.8)
 
 
-def bat(clip, t, aside=False):
+def bat(clip, t, view):
     """Morcego roxo com a membrana da asa rosada, da cor de dentro da orelha, para a batida
-    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. aside diz
-    que ele é visto de lado: a asa de longe vem para a frente, porque de quina ela era uma
-    ponta fina encostada na orelha."""
+    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. De lado, a
+    asa de longe vem para a frente, porque de quina ela era uma ponta fina encostada na
+    orelha."""
     turn = t * TAU
     flap = math.sin(turn)
     m = figure(1.12)
@@ -413,7 +436,7 @@ def bat(clip, t, aside=False):
             low = wrist + np.array([side * 1.0 * spread, flap * 1.0 - 11.0, -1.5])
             inner = shoulder + np.array([side * 1.0, -9.0, -1.0])
             skin = MEMBRANE
-            if aside and side > 0:
+            if view == "side" and side > 0:
                 ahead = rotation(0, -45)
                 wrist, tip, middle, low = (shoulder + ahead @ (point - shoulder) for point in (wrist, tip, middle, low))
                 skin = MEMBRANE_FAR
@@ -432,7 +455,7 @@ def bat(clip, t, aside=False):
             m.ball((0, 2.0, 0), (8.6, 7.6, 7.2), BAT)
             for side in (-1, 1):
                 m.limb((side * 5.0, -1.0, 1.0), (side * 10.0, -3.6, -0.6), 3.4, 0.7, BAT, blend=1.5)
-                with m.push((side * 5.4, 7.4, -0.6), (0, 0, side * (-20 if mood != "hurt" else 24))):
+                with m.push((side * 5.4, 7.4, -0.6), (0, 0, side * (-20 if mood != "hurt" else -42))):
                     m.cylinder((0, 3.8, 0), 4.0, 5.8, BAT, top=0.5, round=0.5, blend=1.5)
                     m.cylinder((0, 3.2, 1.4), 2.5, 4.2, Material("pink", shift=-0.05), top=0.4, round=0.3)
             m.ball((0, -0.4, 6.0), (3.6, 2.4, 2.4), BAT_CHEST, blend=2)
@@ -584,7 +607,7 @@ SKIN = Material("tan", shift=0.04)
 ARMADILLO_EYE = {"k": "#120d18", "w": "#ffffff"}
 
 
-def armadillo(clip, t):
+def armadillo(clip, t, view):
     """Tatu de placas de pedra, de quatro, com o focinho comprido."""
     turn = t * TAU
     wave = math.sin(turn)
@@ -593,10 +616,10 @@ def armadillo(clip, t):
     drop = 2.6 if clip == "hit" else 0.0
     mood = "hurt" if clip == "hit" else "angry"
     bob = abs(math.cos(turn)) * 1.2 if walking else wave * 0.4
+    stride = 7.4 if view == "side" else 11.0
     for z, phase in ((8.0, 0.0), (-8.0, 0.5)):
         for side in (-1, 1):
-            step = turn + phase * TAU + (math.pi if side > 0 else 0)
-            dz, up = (math.sin(step) * 4.6, max(0.0, math.cos(step)) * 2.8) if walking else (0, 0)
+            dz, up = footfall(t + phase + (0.5 if side > 0 else 0.0), stride, 2.8) if walking else (0, 0)
             m.limb((side * 7.6, 8.0 - drop, z), (side * 8.2, 2.6 + up, z + dz), 3.6, 3.0, SKIN)
             m.ball((side * 8.2, 2.2 + up, z + dz + 1.6), (3.5, 2.3, 4.2), SKIN)
             for k in (-1, 1):

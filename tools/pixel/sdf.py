@@ -424,11 +424,12 @@ def _arrays(parts):
     return kinds, ms, os, ss, blends, rounds, mids, reach
 
 
-def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55):
+def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55, flat=False):
     """Desenha o modelo. foot é o pixel da imagem onde fica a origem.
 
-    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo. Devolve
-    uma imagem RGBA em numpy, uint8.
+    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo. flat é para quem tem
+    um plano visto quase de quina, como o alto de uma caixa. Devolve uma imagem RGBA em
+    numpy, uint8.
     """
     width, height = size
     turn = rotation(0, yaw, 0)
@@ -490,10 +491,10 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
                 current[sel] = names.index(name)
             ramps[mask] = current
         tones[mask] = np.clip(value, 0.0, 0.999)
-    return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot)
+    return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot, flat)
 
 
-def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, model, turn, foot):
+def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, model, turn, foot, flat):
     """Das amostras para o pixel: rampa da maioria, tom médio, linhas e carimbos."""
     width, height = size
     image = np.zeros((height, width, 4), np.uint8)
@@ -522,6 +523,11 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
             other = np.roll(depth, (dy, dx), (0, 1))
             near = np.roll(solid, (dy, dx), (0, 1))
             edge = solid & near & (other - depth > inner)
+            if flat:
+                # Num plano, a fundura já vinha andando no mesmo passo. Sem isto, o alto
+                # inteiro da caixa virava borda e escurecia quando ela pendia para trás.
+                behind = np.roll(depth, (-dy, -dx), (0, 1))
+                edge &= other - depth > 2.0 * np.where(behind > -1e8, depth - behind, 0.0)
             tone[edge] = np.minimum(tone[edge], np.maximum(0, tone[edge] - 2))
     for index in np.unique(chosen[solid]):
         mask = chosen == index
