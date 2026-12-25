@@ -59,9 +59,9 @@ def over(below, above):
     return out
 
 
-def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0):
+def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0, tones=(1, 2, 3, 4, 5)):
     """Chama que sobe e se desmancha, com a ponta logo abaixo do alto do quadro. t de 0
-    a 1 fecha o laço."""
+    a 1 fecha o laço. tones são os da rampa, da beira ao miolo."""
     x, y = grid(width, height)
     floor = height * base
     h = (floor - y) / (floor - 1.5)
@@ -79,7 +79,7 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     side = np.abs(x - center) / half
     value = (1 - side**2) * (1.05 - up * 0.62)
     value[(half < 0.6)] = -1
-    out = levels(value, ramp, (0.0, 0.24, 0.46, 0.68, 0.86), (1, 2, 3, 4, 5))
+    out = levels(value, ramp, (0.0, 0.24, 0.46, 0.68, 0.86), tones)
     colors = palette.ramp(ramp)
     for i in range(sparks):
         phase = (t + i / max(1, sparks) + seed * 0.37) % 1.0

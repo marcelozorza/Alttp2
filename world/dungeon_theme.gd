@@ -16,11 +16,13 @@ const CANDELABRA := preload("res://art/candelabra.res")
 const DAY_SHAFT := preload("res://art/day_shaft.res")
 const LANTERN := preload("res://art/mine_lantern.res")
 const TORCH_FLAME := preload("res://art/flame.res")
-const BLUE_FLAME := preload("res://art/flame_blue.res")
 const CANDLE_FLAME := preload("res://art/candle_flame.res")
 ## Onde a chama nasce, a partir do canto do enfeite.
 const TORCH_WICKS: Array[Vector2] = [Vector2(8.0, 6.0)]
 const CANDLE_WICKS: Array[Vector2] = [Vector2(4.0, 10.0), Vector2(14.0, 10.0), Vector2(24.0, 10.0)]
+const SIDE_WICK := Vector2(19.0, 9.0) * ArtTexture.PIXEL
+## Quanto o pavio do lampião do moinho, que fica dentro do vidro, está abaixo do da tocha.
+const LAMP_DROP := 15.0 * ArtTexture.PIXEL
 ## As mesmas luminárias nas paredes dos lados, pela de frente: a que sai da parede do oeste, a
 ## que sai da do leste e onde a chama nasce na primeira.
 const SIDE_LAMPS := {
@@ -28,7 +30,7 @@ const SIDE_LAMPS := {
 	[
 		preload("res://art/torch_west.res"),
 		preload("res://art/torch_east.res"),
-		[Vector2(19.0, 9.0) * ArtTexture.PIXEL],
+		[SIDE_WICK],
 	],
 	CANDELABRA:
 	[
@@ -276,7 +278,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.85, 0.79, 0.95)
 		"ice":
 			theme.corners = [&"snow", &"seep", &"shrub"]
-			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
+			theme._light_own()
 			theme._hang(load("res://art/mitten_line.res"), load("res://art/mitten_line_loop.res"))
 			theme._hang(load("res://art/trophy_fish.res"))
 			theme._hang(load("res://art/snowshoes.res"))
@@ -303,7 +305,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme.corners = [&"roots", &"fern", &"mushrooms"]
-			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
+			theme._light_own()
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
 			theme._stand(load("res://art/cat_idol.res"))
 			theme._stand(load("res://art/broken_column.res"))
@@ -335,7 +337,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.77, 0.83, 0.81)
 		"kennel":
 			theme.corners = [&"hay", &"leash", &"chain"]
-			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
+			theme._light_own()
 			theme._open_window(
 				load("res://art/kennel_bars.res"), load("res://art/kennel_light.res")
 			)
@@ -360,7 +362,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.79, 0.72, 0.78)
 		"windmill":
 			theme.corners = [&"flour", &"pulley", &"broom", &"web"]
-			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
+			theme._light_own(LAMP_DROP)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
 			theme._open_roof(load("res://art/mill_skylight.res"), DAY_SHAFT)
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
@@ -465,7 +467,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.73, 0.74, 0.89)
 		"keep":
 			theme.corners = [&"spears", &"chain", &"web"]
-			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
+			theme._light_own()
 			var window: Texture2D = load("res://art/keep_window.res")
 			theme._open_window(window, load("res://art/keep_light.res"))
 			theme._open_roof(load("res://art/keep_skylight.res"), load("res://art/night_shaft.res"))
@@ -567,6 +569,19 @@ func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2])
 	var sides: Array = SIDE_LAMPS[fixture]
 	brackets.assign(sides.slice(0, 2))
 	side_wicks.assign(sides[2])
+
+
+## A luminária que só este tema tem (tools/pixel/sprites/sconces.py), nas três vistas, e a
+## chama dela. A caixa é a da tocha, e o pavio fica no mesmo ponto ou, no lampião do moinho,
+## drop abaixo dele.
+func _light_own(drop := 0.0) -> void:
+	sconce = load("res://art/sconce_%s.res" % name)
+	brackets = [
+		load("res://art/sconce_%s_west.res" % name), load("res://art/sconce_%s_east.res" % name)
+	]
+	flame = load("res://art/sconce_%s_flame.res" % name)
+	wicks = [TORCH_WICKS[0] + Vector2(0.0, drop)]
+	side_wicks = [SIDE_WICK + Vector2(0.0, drop)]
 
 
 func _hang(piece: Texture2D, loop: SpriteSheet = null) -> void:
