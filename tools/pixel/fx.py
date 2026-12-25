@@ -63,20 +63,30 @@ def over(below, above):
 # vela queima clara: quase toda creme e ouro, com um fio de laranja na beira.
 BLAZE = ((0.0, 0.24, 0.46, 0.68, 0.86), (1, 2, 3, 4, 5))
 CANDLE = ((0.0, 0.17, 0.74), (3, 4, 5))
+# No vento, o que sobe sai em pé da base e se deita mais quanto mais alto está.
+BOW = 1.4
+
+
+def swept(lean, height):
+    """Quanto cresce, de cada lado, o quadro do que o vento deita."""
+    return int(math.ceil(abs(lean) * height))
 
 
 def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0, heat=BLAZE):
     """Chama que sobe e se desmancha, com a ponta logo abaixo do alto do quadro. t de 0
-    a 1 fecha o laço."""
-    x, y = grid(width, height)
+    a 1 fecha o laço. lean é o vento: com 1, a ponta vai para a direita tanto quanto a chama
+    sobe, e com -1, para a esquerda. Deitada, o quadro cresce dos dois lados para ela caber."""
+    room = swept(lean, height)
+    x, y = grid(width + 2 * room, height)
+    x = x - room
     floor = height * base
     h = (floor - y) / (floor - 1.5)
     turn = t * math.tau
     sway = (
         np.sin(turn + h * 4.2 + seed) * 0.10 + np.sin(turn * 2 - h * 7.0 + seed * 1.7) * 0.05
     ) * np.clip(h, 0, 1) * width * wild
-    center = width / 2 + sway + lean * np.clip(h, 0, 1) * width
     up = np.clip(h, 0, 1)
+    center = width / 2 + sway + lean * up**BOW * floor
     body = np.sqrt(np.clip(1 - ((up - 0.22) / 0.80) ** 2, 0, 1)) * np.clip(1.18 - up, 0, 1) ** 0.75
     lick = 1 + 0.22 * np.sin(turn * 2 + up * 11 + seed * 2.3) * up
     half = np.maximum(width * fat * body * lick, 0.01)
@@ -89,10 +99,10 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     colors = palette.ramp(ramp)
     for i in range(sparks):
         phase = (t + i / max(1, sparks) + seed * 0.37) % 1.0
-        sx = width / 2 + math.sin(phase * 5 + i * 2.4 + seed) * width * 0.26 + lean * width * phase
+        sx = room + width / 2 + math.sin(phase * 5 + i * 2.4 + seed) * width * 0.26 + lean * phase**BOW * floor
         sy = floor * (0.55 - phase * 0.55)
         px, py = int(sx), int(sy)
-        if 0 <= px < width and 0 <= py < height and out[py, px, 3] == 0:
+        if 0 <= px < out.shape[1] and 0 <= py < height and out[py, px, 3] == 0:
             out[py, px] = (*colors[4 if phase < 0.5 else 3], 255)
             if phase < 0.4 and py + 1 < height and out[py + 1, px, 3] == 0:
                 out[py + 1, px] = (*colors[3], 255)
@@ -164,16 +174,20 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     return image
 
 
-def wisp(width, height, t, ramp="iron", puffs=7):
+def wisp(width, height, t, ramp="iron", puffs=7, lean=0.0):
     """Fio de fumaça que não para de subir: os gomos nascem miúdos na base, engordam,
-    balançam e se soltam no alto. Com t em 1, cada um chegou ao lugar do seguinte."""
+    balançam e se soltam no alto. Com t em 1, cada um chegou ao lugar do seguinte. lean é o
+    vento, como em flame. O fio estica e afina, e leva mais gomos para não se partir em contas."""
+    room = swept(lean, height)
+    puffs = round(puffs * (1 + 1.4 * abs(lean)))
     balls = []
     for i in range(puffs):
         u = (i + t) / puffs
         sway = math.sin(u * 6.6 - t * math.tau) * (0.03 + 0.20 * u)
         fat = min(1.0, 0.22 + u * 1.9) * min(1.0, (1.0 - u) * 2.6 + 0.02)
-        balls.append((width * (0.5 + sway), height * (0.97 - 0.86 * u), width * 0.20 * fat + 0.5))
-    mask, light, _thick = cloud(width, height, balls, 9, rough=0.06, merge=1.3)
+        fat *= 1 - 0.25 * min(1.0, abs(lean)) * u
+        balls.append((room + width * (0.5 + sway) + lean * u**BOW * height, height * (0.97 - 0.86 * u), width * 0.20 * fat + 0.5))
+    mask, light, _thick = cloud(width + 2 * room, height, balls, 9, rough=0.06, merge=1.3)
     return paint(mask, 0.42 + 0.62 * light, ramp)
 
 
