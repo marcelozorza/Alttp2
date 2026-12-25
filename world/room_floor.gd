@@ -1,9 +1,9 @@
 class_name RoomFloor
 extends RefCounted
 ## O que fica rente ao chão de uma sala: a peça do centro, o caminho de porta a porta, as
-## poças e os enfeites soltos. Guarda também as casas já ocupadas, para uma coisa
-## não cair em cima da outra. O RoomDecor o cria antes de compor as paredes, põe as
-## peças grandes com take e pede as poças e os enfeites no fim (scatter), porque as
+## poças, as peças dos trechos largos e os enfeites soltos. Guarda também as casas já
+## ocupadas, para uma coisa não cair em cima da outra. O RoomDecor o cria antes de compor
+## as paredes, põe as peças grandes com take e pede o resto no fim (scatter), porque as
 ## grandes ficam aos pés das tochas.
 
 ## Altura do rodapé que corre pelo piso ao pé das paredes e a folga da peça do centro, em
@@ -44,12 +44,15 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
+## As peças dos trechos largos, do mesmo jeito.
+var patches: Array[Array] = []
 ## Os enfeites soltos: [desenho, canto].
 var strewn: Array[Array] = []
 
 var _map: ChapterMap
 var _area: Rect2i
 var _look: DungeonTheme
+var _is_lair: bool
 ## Casas embaixo de uma peça grande, de uma poça, de um caminho ou do trilho de um bloco
 ## pesado.
 var _taken := {}
@@ -73,6 +76,7 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	_map = map
 	_area = area
 	_look = look
+	_is_lair = hosts_boss
 	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
 		take(GateMechanism.rail_of(map, block, area))
 	if look.track:
@@ -89,6 +93,9 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 func scatter(torches: Array[Vector2]) -> void:
 	if _look.water != DungeonTheme.Water.NONE:
 		_flood(torches)
+	# O chão da luta com o chefe fica limpo.
+	if not _is_lair:
+		_lay_patches()
 	if _look.floor_props:
 		_strew()
 
@@ -345,6 +352,15 @@ func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
 			puddles.append([pool, corner])
 			take(ChapterMap.cells_in(place))
 			return
+
+
+func _lay_patches() -> void:
+	var centres: Array[Rect2i] = []
+	for one: Emblem in emblems:
+		centres.append(_cells_under(one.place))
+	patches = FloorPatches.new(_map, _area, _look, _taken, centres).pieces
+	for patch: Array in patches:
+		take(ChapterMap.cells_in(Rect2i(patch[1], (patch[0] as Rect2i).size)))
 
 
 ## Ossos, neve e afins: poucos, junto das paredes e fora do caminho.

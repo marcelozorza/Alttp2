@@ -74,6 +74,11 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		var pool := puddle[0] as Rect2i
 		var place := ChapterMap.pixels_of(Rect2i(puddle[1], pool.size))
 		canvas.draw_texture_rect_region(POOLS, place, ChapterMap.pixels_of(pool))
+	for patch: Array in decor.ground.patches:
+		var piece := patch[0] as Rect2i
+		var place := ChapterMap.pixels_of(Rect2i(patch[1], piece.size))
+		piece.position.y += DungeonTheme.PATCH_ROW * _map.height_level(patch[1])
+		canvas.draw_texture_rect_region(look.patches, place, ChapterMap.pixels_of(piece))
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		if _shape.is_floor(cell):
 			_paint_shadows(canvas, look, cell)

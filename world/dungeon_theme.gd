@@ -55,6 +55,22 @@ const BY_CHAPTER := {
 	7: "mine",
 	8: "keep",
 }
+## As peças dos trechos largos de piso de cada tema, em casas, na ordem da folha delas
+## (tools/pixel/patches.py): primeiro as que alguém assentou ali e depois as do tempo.
+const PATCHES := {
+	"stone": [[Vector2i(3, 3), Vector2i(2, 2), Vector2i(3, 2)], [Vector2i(4, 2)]],
+	"castle": [[Vector2i(3, 3), Vector2i(4, 2), Vector2i(3, 2)], [Vector2i(4, 2)]],
+	"ice": [[Vector2i(4, 3)], [Vector2i(4, 2), Vector2i(3, 2), Vector2i(3, 3)]],
+	"moss": [[Vector2i(4, 3), Vector2i(3, 2)], [Vector2i(4, 3), Vector2i(4, 2)]],
+	"kennel": [[Vector2i(3, 2)], [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 3)]],
+	"windmill": [[Vector2i(3, 3), Vector2i(2, 2)], [Vector2i(4, 3), Vector2i(3, 2)]],
+	"sky": [[Vector2i(3, 3), Vector2i(4, 2)], [Vector2i(4, 3), Vector2i(2, 2)]],
+	"mine": [[Vector2i(4, 2)], [Vector2i(4, 3), Vector2i(3, 2), Vector2i(2, 2)]],
+	"keep": [[Vector2i(4, 2), Vector2i(3, 3)], [Vector2i(3, 3), Vector2i(3, 2)]],
+}
+## Quantas casas tem cada faixa dessa folha. Há uma para cada altura do piso, que fica um tom
+## mais claro a cada andar.
+const PATCH_ROW := 3
 const FIRE_LIGHT := Color(0.98, 0.56, 0.20)
 ## A da lareira e a do forno, mais forte que a das tochas dos lados.
 const HEARTH_LIGHT := Color(1.60, 0.84, 0.28)
@@ -112,6 +128,12 @@ var window_glow := DAY_LIGHT
 var sun_pool: Texture2D
 var sunbeam: Texture2D
 var floor_props: Array[Texture2D] = []
+## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
+## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
+var patches: Texture2D
+var patch_pieces: Array[Rect2i] = []
+var patch_uses: Array[int] = []
+var patch_pairs := 0
 ## O que liga as passagens da sala (FloorPath): os trilhos da mina ou, nos castelos, a
 ## passadeira.
 var track: Texture2D
@@ -474,6 +496,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
 	theme._list_colors()
 	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
+	theme._cut_patches()
 	return theme
 
 
@@ -488,6 +511,16 @@ func _list_colors() -> void:
 	for row: int in 2:
 		for step: int in RAMP:
 			colors.append(strip.get_pixel(step * 3, row * 3))
+
+
+func _cut_patches() -> void:
+	patches = load("res://art/patches_%s.res" % name)
+	patch_pairs = PATCHES[name][0].size()
+	var left := 0
+	for size: Vector2i in PATCHES[name][0] + PATCHES[name][1]:
+		patch_pieces.append(Rect2i(Vector2i(left, 0), size))
+		patch_uses.append(0)
+		left += size.x
 
 
 func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2]) -> void:
