@@ -58,6 +58,7 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		Sfx.play(&"menu_close")
 		if _field.focus_mode == Control.FOCUS_ALL:
 			_on_type_cancelled()
 		else:

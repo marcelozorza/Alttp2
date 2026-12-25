@@ -22,6 +22,7 @@ var _scorch_ticks := 0
 var _last_scorch_tick := -1000
 ## Quanto o gelo já esquentou, de 0 a 1, para o desenho.
 var _heat := 0.0
+var _shivering := false
 
 
 func _ready() -> void:
@@ -44,6 +45,7 @@ func scorch() -> void:
 
 
 ## O gelo clareia e solta vapor enquanto o lança-chamas o esquenta, e sem fogo escurece.
+## Ao começar a tremer ele estala por dentro, e cala se o fogo para antes de ele ceder.
 func _physics_process(delta: float) -> void:
 	super(delta)
 	if _is_heating():
@@ -53,10 +55,20 @@ func _physics_process(delta: float) -> void:
 	elif not cleared:
 		_heat = move_toward(_heat, 0.0, 1.0 / COOLING)
 	set_instance_shader_parameter(&"flash", Color(THAW, 0.8 * _heat))
+	if _is_shivering() != _shivering:
+		_shivering = not _shivering
+		if _shivering:
+			Sfx.play(&"ice_strain", self, size)
+		else:
+			Sfx.hush(&"ice_strain")
 
 
 func _is_heating() -> bool:
 	return not cleared and Clock.tick - _last_scorch_tick <= 1
+
+
+func _is_shivering() -> bool:
+	return _is_heating() and _heat > SHIVER
 
 
 ## Uma nuvem sai do alto do gelo, e um pingo cai na frente dele.
@@ -69,7 +81,7 @@ func _steam_off(turn: int) -> void:
 
 ## Quase derretido, o gelo treme sem parar.
 func _shake_offset() -> Vector2:
-	if _is_heating() and _heat > SHIVER:
+	if _is_shivering():
 		return Vector2(ArtTexture.PIXEL * (1.0 if Clock.tick % 6 < 3 else -1.0), 0.0)
 	return super()
 

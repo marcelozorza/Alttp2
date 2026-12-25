@@ -150,7 +150,7 @@ func _close() -> void:
 	set_process(false)
 	Music.set_paused(false)
 	get_tree().paused = false
-	Sfx.play(&"menu_confirm")
+	Sfx.play(&"menu_close")
 
 
 ## No meio de um item que dura: flutuando (orelhas, voo planado ou puxão da

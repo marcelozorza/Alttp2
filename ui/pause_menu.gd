@@ -40,6 +40,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("pause"):
 		return
 	if visible:
+		Sfx.play(&"menu_close")
 		resume()
 	elif MenuKit.can_open(get_tree()):
 		var map_screen := _map_screen()

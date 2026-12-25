@@ -105,6 +105,7 @@ const SOUNDS := {
 	&"boards_break": [-4.0, 0.03],
 	&"iron_break": [-8.5, 0.02],
 	&"ice_melt": [-6.0, 0.04],
+	&"ice_strain": [-3.0, 0.0],
 	&"fence_down": [-7.5, 0.03],
 	&"fence_up": [-7.5, 0.03],
 	# Mecanismos de sala
@@ -139,6 +140,7 @@ const SOUNDS := {
 	&"bat_screech": [-12.0, 0.08],
 	&"snake_hiss": [-13.0, 0.05],
 	&"enemy_lunge": [-11.0, 0.06],
+	&"lava_bubble": [-19.0, 0.12],
 	&"grenade_throw": [-11.0, 0.05],
 	&"grenade_burst": [-2.0, 0.04],
 	&"coconut_crack": [-1.5, 0.05],
@@ -201,6 +203,7 @@ const SOUNDS := {
 	# Menus
 	&"menu_move": [-12.0, 0.0],
 	&"menu_confirm": [-8.0, 0.0],
+	&"menu_close": [-8.0, 0.0],
 }
 
 var _streams := {}

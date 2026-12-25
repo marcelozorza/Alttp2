@@ -14,6 +14,7 @@ extends PlayTest
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
 const FLOORS_BENCH := "res://tools/bench/floors_data.gd"
+const FUSION_BENCH := "res://tools/bench/fusion_bench_data.gd"
 const RECIPES := "res://tools/sfx.py"
 const PLAYER := "res://audio/sfx.gd"
 const ENEMIES := "res://enemies/"
@@ -71,9 +72,14 @@ func _run() -> void:
 	await _check_bump()
 	await _check_enemies()
 	await _check_bursts()
+	await _check_lava()
+	await _check_menus()
 	_chapter.free()
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
+	_chapter.free()
+	await _open_bench(FUSION_BENCH)
+	await _check_ice()
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
@@ -212,6 +218,13 @@ func _expect_heard(
 			and not silent.any(func(sound: StringName) -> bool: return _heard.has(sound))
 		)
 	)
+
+
+func _is_playing(sound: StringName) -> bool:
+	for voice: AudioStreamPlayer in Sfx.get_children():
+		if voice.playing and voice.get("sound") == sound:
+			return true
+	return false
 
 
 func _check_crystal() -> void:
@@ -458,6 +471,57 @@ func _expect_burst(scene: String, sound: StringName, other: StringName) -> void:
 	await _expect_heard("estouro de %s" % scene, [sound], [other])
 
 
+## A bolha de lava borbulha enquanto anda e, parada, cala.
+func _check_lava() -> void:
+	var trail := (load("res://mechanics/trail.tscn") as PackedScene).instantiate() as Trail
+	trail.position = _player.position + Vector2(5.0 * TILE, 0.0)
+	_player.get_parent().add_child(trail)
+	var round_ticks := Trail.DROP_TICKS * Trail.BUBBLE_EVERY
+	_listen()
+	await _frames(2 * round_ticks)
+	await _expect_heard("bolha de lava que anda", [&"lava_bubble"])
+	_expect("uma vez a cada %d ticks" % round_ticks, _heard.count(&"lava_bubble") == 2)
+	trail.walk_speed = 0.0
+	await _frames(2)
+	_listen()
+	await _frames(round_ticks)
+	await _expect_heard("bolha de lava parada", [], [&"lava_bubble"])
+	trail.free()
+
+
+## O gelo eterno estala quando começa a tremer no lança-chamas, e cala se o fogo para antes.
+func _check_ice() -> void:
+	var ice := _chapter.obstacle_at("2") as EternalIce
+	await _place(_center(Vector2i(34, 4)))
+	var melting := GameMath.ticks(EternalIce.SCORCH_TIME)
+	for ticks: int in [melting - 10, melting]:
+		_listen()
+		for _i: int in ticks:
+			ice.scorch()
+			await _frames(1)
+		_expect("gelo eterno que treme", _heard.count(&"ice_strain") == 1)
+		await _frames(3)
+		_expect("sem fogo, ele cala", not _is_playing(&"ice_strain"))
+	await _expect_heard("e cede", [&"ice_melt"])
+
+
+## O botão que abre um menu também o fecha, e cada um dos dois soa. O Continuar soa uma vez.
+func _check_menus() -> void:
+	for key: Key in [KEY_ESCAPE, KEY_M, KEY_I]:
+		var menu := OS.get_keycode_string(key)
+		_listen()
+		await _key(key)
+		await _expect_heard("%s abre" % menu, [&"menu_confirm"], [&"menu_close"])
+		_listen()
+		await _key(key)
+		await _expect_heard("%s fecha" % menu, [&"menu_close"], [&"menu_confirm"])
+	await _key(KEY_ESCAPE)
+	_listen()
+	await _key(KEY_ENTER)
+	await _expect_heard("Continuar", [&"menu_confirm"], [&"menu_close"])
+	_expect("e solta o jogo", not get_tree().paused)
+
+
 ## Uma voz é de um desenho só. Os dois guardiões de gelo são o mesmo caranguejo.
 func _claim(owners: Dictionary, sound: StringName, sheet: SpriteSheet) -> void:
 	_expect("%s é só dele" % sound, owners.get_or_add(sound, sheet) == sheet)
@@ -620,9 +684,7 @@ func _expect_drop(
 	boss.call(drop)
 	await _frames(2)
 	FallingHazard.clear(get_tree())
-	var falls := func(voice: AudioStreamPlayer) -> bool:
-		return voice.playing and voice.get("sound") == fall
-	_expect("sumiu no ar, calou", not Sfx.get_children().any(falls))
+	_expect("sumiu no ar, calou", not _is_playing(fall))
 
 
 ## A armadura do Rei de Ferro parte e se refaz como ferro, e chia quando esfria, que é

@@ -1060,6 +1060,21 @@ def big_explosion():
     return finish(echo(mix(blast(60.0, 1.4, 0.26), 0.45 * debris), 0.12, 0.4, 0.3, 4))
 
 
+def gulp(low_hz, high_hz, seconds, level):
+    """Bolha grossa que incha e estoura: a nota sobe depressa."""
+    pitch = ramp(low_hz, high_hz, seconds)
+    body = tone(pitch, seconds) + 0.45 * tone(2.0 * pitch, seconds) + 0.2 * tone(3.0 * pitch, seconds)
+    return level * body * curve(seconds, (0.0, 0.0), (0.25, 0.7), (0.7, 1.0), (1.0, 0.0))
+
+
+@recipe
+def lava_bubble():
+    """Bolha de lava que anda: um gole só, mole, com o ar quente que sai dele e o fogo que fica."""
+    air = 2.2 * band(high(noise(0.2), 120.0), ramp(260.0, 900.0, 0.2), 2.6) * hump(0.2, 0.55)
+    burn = 0.3 * flame(0.42, 0.05, 0.05, 0.06, 1.3)
+    return finish(mix(gulp(160.0, 360.0, 0.14, 0.7), 0.6 * air, at(burn, 0.12)))
+
+
 @recipe
 def flamethrower():
     """Lança-chamas: um rugido de fogo com estalos. Enquanto o fogo dura, um novo começa a cada
@@ -1086,6 +1101,27 @@ def ice_melt():
     sizzle = high(noise(0.6), 3200.0) * rough * attack_decay(0.6, 0.02, 0.18)
     drips = mix(*(at(0.5 * tone(ramp(1200.0, 2600.0, 0.025), 0.025) * hump(0.025), d) for d in (0.32, 0.45)))
     return finish(mix(sizzle, drips))
+
+
+def split_ice(top, level):
+    """Um estalo por dentro do gelo grosso, em que o agudo chega antes do grave."""
+    chirp = 0.7 * tone(ramp(top, 380.0, 0.08), 0.08, "triangle") * decay(0.08, 0.016)
+    return level * mix(
+        0.9 * band(noise(0.05), 2600.0, 0.5) * decay(0.05, 0.007), chirp, weight(140.0, 1300.0, 0.09, 0.018)
+    )
+
+
+@recipe
+def ice_strain():
+    """Gelo eterno que treme no lança-chamas: três estalos fundos que apressam até ele ceder."""
+    return finish(
+        mix(
+            *(
+                at(split_ice(top, level), beat)
+                for beat, level, top in ((0.0, 0.7, 3400.0), (0.19, 0.85, 3900.0), (0.34, 1.0, 4500.0))
+            )
+        )
+    )
 
 
 # Mecanismos ---------------------------------------------------------------------
@@ -2383,6 +2419,14 @@ def menu_confirm():
     first = bell(880.0, 0.12, 0.04, ((1.0, 1.0), (2.0, 0.25)))
     second = bell(1318.5, 0.2, 0.06, ((1.0, 1.0), (2.0, 0.25)))
     return finish(mix(first, at(second, 0.06)))
+
+
+@recipe
+def menu_close():
+    """O contrário de menu_confirm: as duas notas descem, mais fundas."""
+    first = bell(1174.7, 0.1, 0.035, ((1.0, 1.0), (2.0, 0.25)))
+    second = bell(784.0, 0.18, 0.05, ((1.0, 1.0), (2.0, 0.25)))
+    return finish(mix(0.8 * first, at(second, 0.06)))
 
 
 # Saída -------------------------------------------------------------------------

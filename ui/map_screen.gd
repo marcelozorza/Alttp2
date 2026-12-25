@@ -113,6 +113,7 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if visible:
 		if event.is_action_pressed("map") or event.is_action_pressed("pause"):
+			Sfx.play(&"menu_close")
 			close()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("map") and MenuKit.can_open(get_tree()):
