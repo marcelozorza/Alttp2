@@ -97,10 +97,10 @@ func _measure(place: Rect2i, view: MapView) -> void:
 	for decor: RoomDecor in view.decors:
 		var force := 1.0 - decor.look.shine * GLARE
 		for cell: Vector2i in ChapterMap.cells_in(place.intersection(decor.area)):
-			var shown := 1.0 if decor.ground.has_rug(cell) else force
 			if view.is_wall(cell):
 				_ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
 			elif map.is_firm(cell):
+				var shown := 1.0 if decor.ground.has_rug(cell) else force
 				_ground.set_pixelv(cell, Color(_level_of(map, cell), shown, 0.0))
 
 
