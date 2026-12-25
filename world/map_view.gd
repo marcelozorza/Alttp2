@@ -41,7 +41,7 @@ var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
 var rooms := ChapterRooms.new([])
-## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor].
+## O que clareia as salas, para a iluminação: [posição, alcance, cor, tremor, lado da parede].
 var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
 var decors: Array[RoomDecor] = []
@@ -329,12 +329,13 @@ func soil_at(point: Vector2) -> StringName:
 func _add_loops(room: RoomCanvas) -> void:
 	var decor := room.decor
 	var look := decor.look
-	for lamp: Vector2 in decor.lamps():
-		lights.append([lamp, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
+	var lamps := decor.lamps()
+	for lamp: Vector2 in lamps:
+		lights.append([lamp, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER, lamps[lamp]])
 	for piece: Array in decor.furniture:
 		if look.embers.has(piece[0]):
 			var ember: Array = look.embers[piece[0]]
-			lights.append([piece[1] + ember[0], ember[1], ember[2], FLICKER])
+			lights.append([piece[1] + ember[0], ember[1], ember[2], FLICKER, Vector2.UP])
 	if decor.habitat.fish:
 		var lake := ChapterMap.pixels_of(decor.habitat.lake)
 		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())

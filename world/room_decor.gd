@@ -153,13 +153,15 @@ func side_wicks() -> Array[Vector2]:
 	return points
 
 
-## O meio de cada tocha e luminária, de onde sai a luz.
-func lamps() -> Array[Vector2]:
-	var middles: Array[Vector2] = []
+## O meio de cada tocha e luminária, de onde sai a luz, e o lado em que fica a parede dela.
+func lamps() -> Dictionary[Vector2, Vector2]:
+	var middles: Dictionary[Vector2, Vector2] = {}
 	for corner: Vector2 in torches:
-		middles.append(corner + look.sconce.get_size() / 2.0)
+		middles[corner + look.sconce.get_size() / 2.0] = Vector2.UP
 	for piece: Array in brackets:
-		middles.append(piece[1] + (piece[0] as Texture2D).get_size() / 2.0)
+		var lamp: Texture2D = piece[0]
+		var wall := Vector2.LEFT if lamp == look.brackets[0] else Vector2.RIGHT
+		middles[piece[1] + lamp.get_size() / 2.0] = wall
 	return middles
 
 
