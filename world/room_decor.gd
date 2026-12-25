@@ -634,7 +634,7 @@ func _light_from_above(hosts: bool) -> void:
 		return
 	var spot := NOWHERE
 	var patch := look.lair_skylight if hosts and look.lair_skylight else look.skylight
-	if look.lights_emblem and ground.emblems:
+	if ground.emblems and (look.lights_emblem or hosts and look.lair_skylight):
 		spot = ground.emblems[0].place.get_center()
 	elif not hosts:
 		spot = _dim_spot()

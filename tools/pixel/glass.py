@@ -183,7 +183,7 @@ def triptych_light(size):
             image[mask, :3] = np.array(palette.ramp(ramp), np.uint8)[np.clip(tone[mask], 0, 5).astype(int)]
             image[mask, 3] = 255
         clear |= inside & ~lead
-    return cast(image, clear, size, spread=1.35, alpha=104)
+    return cast(image, clear, size, spread=1.35, alpha=156)
 
 
 def round_pane(size, ramp, tone, bar=3):
