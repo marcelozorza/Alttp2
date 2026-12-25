@@ -23,14 +23,25 @@ def _fluted(ramp, shift, count=14, depth=0.17):
 
 
 def _marble(m, ramp, shift):
-    """Coluna canelada, com aros de ouro no pé e no alto e um cravo no topo."""
+    """Coluna canelada, com aros de ouro no pé e no alto."""
     stone = Material(ramp, shift=shift)
     y = _base(m, stone, stone)
     m.cylinder((0, y + 1.6, 0), 14.8, 1.8, GOLD, round=0.8)
     m.cylinder((0, y + 26.0, 0), 13.0, 23.0, _fluted(ramp, shift + 0.08), top=11.8)
     m.cylinder((0, y + 49.6, 0), 12.6, 1.7, GOLD, top=14.0, round=0.8)
-    top = _capital(m, y + 51.0, stone, stone)
-    m.ball((0, top + 0.4, 0), (4.2, 1.6, 5.0), GOLD)
+    _under(m, y + 46.6, stone)
+    _crest(m, _capital(m, y + 51.0, stone, stone), stone)
+
+
+def _under(m, y, stone):
+    """A sombra que o capitel joga no alto do fuste."""
+    m.box((0, y, 0), (13.4, 1.5, 15.0), Material(stone.ramp, shift=stone.shift - 0.40), round=0.4)
+
+
+def _crest(m, y, stone):
+    """A pedra em degraus que fecha o capitel. Um cravo redondo ali parecia um botão."""
+    m.box((0, y + 1.0, 0), (11.4, 1.6, 9.4), stone, round=0.5)
+    m.box((0, y + 3.4, 0), (7.0, 1.4, 5.4), Material(stone.ramp, shift=stone.shift + 0.08), round=0.5)
 
 
 def _base(m, stone, trim, height=8.0):
@@ -67,8 +78,8 @@ def keep():
     for up in (13.0, 39.0):
         m.ball((0, y + up, 15.4), (2.2, 2.2, 1.4), GOLD)
     m.box((0, y + 49.8, 0), (14.4, 1.8, 16.0), GOLD, round=0.6)
-    top = _capital(m, y + 51.0, stone, stone)
-    m.ball((0, top + 0.4, 0), (4.2, 1.6, 5.0), GOLD)
+    _under(m, y + 46.6, stone)
+    _crest(m, _capital(m, y + 51.0, stone, stone), stone)
     return m
 
 
