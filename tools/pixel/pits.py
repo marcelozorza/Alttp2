@@ -26,7 +26,7 @@ BELOW = {"stone": 0, "sky": -1, "mine": 0}
 # O tom do ar embaixo da torre na rampa do céu e o mundo que se vê por ele (_country): pasto,
 # mata, duas lavouras, estrada, rio e, no fim, o próprio ar.
 AIR = 2
-COUNTRY = ("#3488c2", "#25609f", "#5283b0", "#5a93c8", "#8bc0e4", "#6fbaf1", palette.RAMPS["sky"][AIR])
+COUNTRY = ("#3488c2", "#25609f", "#5283b0", "#5a93c8", "#7ba7d8", "#5a9be0", palette.RAMPS["sky"][AIR])
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)
@@ -183,8 +183,10 @@ def _country():
     tone = Rng(311).rand(997)[plot % 997]
     farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) > 0.50
     out[farmed] = np.where(tone < 0.40, 0, np.where(tone < 0.75, 2, 3))[farmed]
+    # A mata é feita de copas, mais juntas no meio dela.
     wood = fbm(AREA.shape, AREA.cells(4.5), 317, 4)
-    out[wood > np.quantile(wood, 0.66)] = 1
+    crowns = fbm(AREA.shape, AREA.cells(34, 26), 319, 2)
+    out[wood + (crowns - 0.5) * 0.34 > np.quantile(wood, 0.70)] = 1
     around, down = math.tau * x / w, math.tau * y / h
     road = np.abs(x - w * 0.36 - 60 * np.sin(down + 1.0) - 22 * np.sin(2 * down + 0.4)) % w
     out[road < 1.6] = 4
@@ -197,10 +199,12 @@ def sky():
     """O que se vê embaixo da torre suspensa: o ar, o mundo muito longe nos vãos da névoa e as
     nuvens de baixo, pequenas e pálidas. As de perto passam por cima, mais depressa (clouds)."""
     land, away = _country()
-    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada.
-    haze = fbm(AREA.shape, AREA.cells(1.3), 137, 5) + 0.10 * (fbm(AREA.shape, AREA.cells(14), 139, 2) - 0.5)
+    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada. Na beira de
+    # cada vão só se vê a cor do pasto, que tem a claridade do ar.
+    haze = fbm(AREA.shape, AREA.cells(1.3), 137, 2) + 0.12 * (fbm(AREA.shape, AREA.cells(14), 139, 2) - 0.5)
     haze -= 0.10 * np.minimum(away, 80) / 80
-    out = _tint(np.where(haze > np.quantile(haze, 0.78), land, len(COUNTRY) - 1), COUNTRY)
+    seen = np.digitize(haze, np.quantile(haze, (0.75, 0.83)))
+    out = _tint(np.choose(seen, (len(COUNTRY) - 1, np.where(land == 5, 5, 0), land)), COUNTRY)
     mask, light = _cloud_field(121, 5, 8, 15, 1.7, (8, 20))
     out[mask] = paint(despeckle(AIR + 1 + np.digitize(light, (0.40, 0.74))), "sky")[mask]
     return out.astype(np.uint8)
