@@ -16,6 +16,8 @@ const BENCH := "res://tools/bench/pursuit_bench_data.gd"
 const LIMIT := 900
 ## Ticks em que quem não tem caminho é observado.
 const WATCH := 300
+## Ticks em que quem estava preso tem de perceber que a cerca abriu.
+const NOTICE := 60
 ## Distância do lugar dele, em pixels, em que um inimigo conta como de volta.
 const AT_HOME := 8.0
 
@@ -112,9 +114,10 @@ func _check_island() -> void:
 	_expect("ilha: e fica olhando", minion.get("_look_direction") == Vector2.LEFT)
 
 
-## A cerca fechada segura o minion no lugar. Aberta pelo cristal, ele vem por ela.
+## A cerca fechada segura o minion no lugar. Aberta pelo cristal, ele vem por ela, também
+## com o Giorgino fora da linha dela, em que só o caminho pelas casas serve.
 func _check_fence() -> void:
-	var stand := Vector2i(86, 4)
+	var stand := Vector2i(86, 2)
 	await _go(stand, Vector2.ZERO, 1)
 	var minion := _born_at(Vector2i(93, 4))
 	for _i: int in WATCH:
@@ -123,6 +126,11 @@ func _check_fence() -> void:
 	_expect("cerca: fechada, o minion não sai do lugar", away < STILL)
 	var crystal: Crystal = _in_screen(Vector2i(4, 0), Crystal)[0]
 	crystal.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	var noticed := 0
+	while noticed < WATCH and minion.global_position.distance_to(minion.home()) < STILL:
+		await _stand(_center(stand))
+		noticed += 1
+	_expect("cerca: ele logo percebe que ela abriu", noticed < NOTICE)
 	var ticks := await _arrival(minion, stand)
-	print("  cerca aberta: %d ticks" % ticks)
+	print("  cerca aberta: percebe em %d ticks e chega em mais %d" % [noticed, ticks])
 	_expect("cerca: aberta, ele vem por ela", ticks > 0)

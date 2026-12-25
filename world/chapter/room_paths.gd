@@ -6,7 +6,8 @@ extends RefCounted
 ##
 ## Cada jeito de andar tem a sua grade de casas, feita na primeira vez que alguém a pede na
 ## sala. As casas em que há alguma coisa (porta, degrau, baú, bloco) podem abrir ou fechar
-## no meio da luta, e são conferidas de novo, algumas por tick.
+## no meio da luta, e são conferidas de novo: todas na entrada da sala e, depois, algumas por
+## tick que passou desde a última pergunta.
 
 ## Quem anda, quem anda e não cabe num corredor de uma casa de largura, e quem voa.
 enum Gait { WALK, WIDE, FLY }
@@ -113,7 +114,8 @@ func _grid(gait: Gait) -> AStarGrid2D:
 	if _room != _chapter.rooms.current:
 		_change_room()
 	elif _checked_tick != Clock.tick:
-		_check(CHECKS_PER_TICK)
+		_mark_anchored()
+		_check(CHECKS_PER_TICK * (Clock.tick - _checked_tick))
 	_checked_tick = Clock.tick
 	if not _grids.has(gait):
 		_grids[gait] = _build(gait)
@@ -165,19 +167,17 @@ func _build(gait: Gait) -> AStarGrid2D:
 	return grid
 
 
-## Confere algumas das casas que mudam, em rodízio.
+## Confere algumas das casas que mudam, em rodízio, cada uma no máximo uma vez.
 func _check(count: int) -> void:
 	var cells := _shifting.keys()
-	if _turn >= cells.size():
-		_turn = 0
-		_mark_anchored()
-	for cell: Vector2i in cells.slice(_turn, _turn + count):
+	for _i: int in mini(count, cells.size()):
+		_turn = (_turn + 1) % cells.size()
+		var cell: Vector2i = cells[_turn]
 		var shut := _holds_something(cell)
 		if shut != _shifting[cell]:
 			_shifting[cell] = shut
 			for gait: Gait in _grids:
 				_refresh(_grids[gait], gait, cell)
-	_turn += count
 
 
 ## Põe na grade uma casa que mudou e as do lado, que podem ter ficado estreitas.

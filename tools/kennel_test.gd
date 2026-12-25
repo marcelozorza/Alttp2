@@ -128,6 +128,7 @@ func _check_cages() -> void:
 
 ## Rua de cima: o golpe no cristal tranca a matilha do leste e solta a do oeste. Solta, a
 ## do leste não pula o degrau da baia dela: vem pela escadaria, e quem desceu ganha tempo.
+## Ela sai assim que o Giorgino chega, e por isso volta à baia na hora do golpe.
 func _check_terrace() -> void:
 	var west := Rect2i(1, 6, 5, 2)
 	var east := Rect2i(14, 6, 5, 2)
@@ -136,6 +137,8 @@ func _check_terrace() -> void:
 	await _hold(&"attack", 2)
 	await _frames(20)
 	_expect("jaulas: o golpe na rua de cima troca as cercas", _fences(STREET_NORTH, true))
+	for foe: Enemy in _pack(STREET_NORTH, east):
+		foe.reset()
 	await _go(STREET_NORTH + Vector2i(9, 7), Vector2.LEFT)
 	await _frames(150)
 	_expect("jaulas: a matilha do leste fica trancada", _caged(STREET_NORTH, east) == 2)
