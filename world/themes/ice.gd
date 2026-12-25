@@ -27,7 +27,7 @@ func _furnish() -> void:
 	_stand(load("res://art/snow_hound.res"))
 	_stand(load("res://art/fish_rack.res"))
 	var lantern: Texture2D = load("res://art/snow_lantern.res")
-	solemn.assign(litter + [lantern])
+	solemn.append(lantern)
 	_stand(lantern, load("res://art/snow_lantern_loop.res"))
 	_kindle(lantern, Vector2(19.0, 27.0), TORCH_REACH)
 	_stand(load("res://art/ski_rack.res"))
