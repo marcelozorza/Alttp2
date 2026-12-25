@@ -265,9 +265,11 @@ def campfire():
     return sdf.render(m, PROP, PROP_FOOT)
 
 
-# Quanto o trigo passa da casa do lado em que há mais trigo, para a emenda não aparecer, e
-# até onde a beira do campo entra na casa, em pixels.
-JOIN, BITE = 7, 14
+# Quanto o trigo passa da casa de cada lado em que há mais trigo, em pixels. A casa de trás
+# avança sobre a da frente, que começa mais abaixo, porque ali a espiga não caberia no quadro.
+JOIN = {"n": -6, "s": 9, "w": 4, "e": 4}
+# Até onde a beira do campo entra na casa.
+BITE = 14
 # A distância entre dois pés de trigo, de lado e para o fundo.
 SOWN = (4.2, 6.0)
 
@@ -281,7 +283,7 @@ def wheat(sides, seed):
     x0, y0 = PROP_FOOT[0] - 24, PROP_FOOT[1] - 45
     edges = {side: BITE * _smooth_line(rng, 80) for side in "nswe"}
     plants = []
-    for i, j in np.ndindex(16, 10):
+    for i, j in np.ndindex(16, 11):
         x, y = -10 + (i + 0.5 * (j % 2)) * SOWN[0] * 1.05 + rng.uniform(-1.4, 1.4), -8 + j * SOWN[1] + rng.uniform(-1.8, 1.8)
         away = {"n": y, "s": 45 - y, "w": x, "e": 48 - x}
         room = [
@@ -293,15 +295,17 @@ def wheat(sides, seed):
         for one, other in ((0, 2), (0, 3), (1, 2), (1, 3)):
             if "nswe"[one] in sides and "nswe"[other] in sides and room[one] < 14 and room[other] < 14:
                 inside = min(inside, 14 - math.hypot(14 - room[one], 14 - room[other]))
-        joined = min([away[side] + JOIN for side in "nswe" if side not in sides], default=1)
+        joined = min([away[side] + JOIN[side] for side in "nswe" if side not in sides], default=1)
         if joined < 0 or inside < -10 or (inside < 0 and rng.rand() > 0.34):
             continue
         tall = rng.uniform(17, 23) * (0.58 if inside < 0 else min(1.0, 0.64 + inside * 0.03))
+        # A espiga, que tem metade da altura da haste, não passa do alto do quadro.
+        tall = min(tall, (y0 + y - 5) / 1.5)
         plants.append((y, x, tall))
         if inside < 0:
             plants.append((y + 0.1, x + rng.choice((-3, 3)), tall * rng.uniform(0.6, 0.9)))
     for y, x, tall in sorted(plants):
-        _ear(image, round(x0 + x), round(y0 + y), round(tall), rng)
+        _ear(image, round(x0 + min(max(x, -9), 53)), round(y0 + y), round(tall), rng)
     whole = F.outline(image.copy(), palette.RAMPS["leaf_dry"][0])
     # Entre duas casas de trigo não há contorno.
     line = (image[..., 3] == 0) & (whole[..., 3] > 0)
