@@ -18,6 +18,8 @@
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
 # - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
+# - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
+# - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
