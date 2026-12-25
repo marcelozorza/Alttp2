@@ -441,6 +441,23 @@ def low_dust(ramp, t):
     return _footed(_settled(ramp, size, foot, balls, bites, 23, 1.8), foot)
 
 
+def heap(ramp, t, size):
+    """A poeira de um batente: um monte baixo no pé dele, que corre para a direita, se achata e
+    se abre. size é o tamanho dela, 1 no portão do chefe. t vai de 0 a 1."""
+    cell, foot = (99, 48), (27, 36)
+    run = 1 - (1 - t) ** 2.4
+    balls, bites = [], []
+    for i, (a, b, c, d) in enumerate(fx.scatter(7, 57)):
+        far = (i + 0.7 * a) / 7
+        r = size * (7.6 + 4.2 * c) * (1.16 - 0.5 * far) * min(1.0, 0.5 + 2.6 * t) * (1 - 0.34 * t)
+        x = foot[0] - 3 + size * (22 * far + 38 * (0.2 + 0.8 * far) * run)
+        y = foot[1] - r * 0.55 - size * (7 * b) * (1 - far) * (1 - 0.5 * t)
+        gone = min(1.0, max(0.0, (t - 0.16 - 0.24 * (1 - far) - 0.12 * d) / 0.5))
+        balls.append((x, y, r))
+        bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -0.8, 0.6))
+    return _footed(_settled(ramp, cell, foot, balls, bites, 57, 1.8), foot)
+
+
 STEP, STEP_FOOT = (72, 30), (36, 21)
 
 
