@@ -2,10 +2,19 @@ class_name GroundShadow
 ## Sombra no chão sob os pés de um personagem: uma mancha oval macia,
 ## proporcional à largura dele. Mostra onde ele pisa e, no pulo e no voo, a
 ## que altura está.
+##
+## Em cima do céu aberto da torre nada faz sombra, porque ela dizia que ali tinha piso.
+## No lugar dela, um pontilhado leve diz onde ele está.
 
 const TEXTURE := preload("res://art/ground_shadow.res")
 ## A mesma na neve, azul como as outras sombras dela.
 const SNOWY := preload("res://art/ground_shadow_snow.res")
+## O pontilhado, num tamanho para gente e bicho e noutro para chefe.
+const TRACE := preload("res://art/air_trace.res")
+## A partir desta largura de sombra vale o pontilhado de chefe. Abaixo da outra, a de uma
+## bomba ou de um caco no ar, não há nenhum.
+const BIG := 48.0
+const SMALL := 24.0
 ## Altura da oval em relação à largura.
 const FLATNESS := 0.38
 ## Altura máxima da oval presa pelo meio. Sem o teto, a sombra de algo largo e
@@ -25,8 +34,26 @@ static func draw(canvas: CanvasItem, center: Vector2, art_width: float) -> void:
 
 ## O mesmo, com o lugar da sombra já medido.
 static func lay(canvas: CanvasItem, place: Rect2) -> void:
+	if is_over_sky(canvas, place):
+		_mark(canvas, place)
+		return
 	var on_snow := CastShadows.is_on_snow(canvas, place.get_center())
 	canvas.draw_texture_rect(SNOWY if on_snow else TEXTURE, place, false)
+
+
+## Verdadeiro se o lugar da sombra já passou da beira do piso, a céu aberto. Vale o alto da
+## oval: quem para no último pixel do piso ainda tem sombra.
+static func is_over_sky(canvas: CanvasItem, place: Rect2) -> bool:
+	return CastShadows.is_over_sky(canvas, Vector2(place.get_center().x, place.position.y))
+
+
+## O pontilhado, com cada ponto num pixel da tela: fora dele, os pontos se juntavam em listras.
+static func _mark(canvas: CanvasItem, place: Rect2) -> void:
+	if place.size.x < SMALL:
+		return
+	var clip := &"big" if place.size.x >= BIG else &"small"
+	var here := canvas.get_global_transform().origin
+	TRACE.draw(canvas, TRACE.frame(clip, 0), ArtTexture.pixel(here + place.get_center()) - here)
 
 
 ## Lugar da sombra centrada em center.

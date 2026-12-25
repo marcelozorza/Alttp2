@@ -176,6 +176,9 @@ func _show_frame() -> void:
 	sheet.apply(_body, _index, _flipped)
 	_body.position = ArtTexture.pixel(shake - Vector2(0.0, lift))
 	_update_top()
+	if lift > 0.0:
+		# Quem voa passa do piso ao céu aberto, onde a sombra some (GroundShadow).
+		(shadow_layer if is_instance_valid(shadow_layer) else self).queue_redraw()
 
 
 func _update_top() -> void:

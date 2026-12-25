@@ -56,6 +56,8 @@ var _sheet: ImageTexture
 ## A primeira casa de duas colunas lado a lado, que faz a sombra das duas, e a segunda, que não
 ## faz nenhuma.
 var _twins: Dictionary[Vector2i, bool] = {}
+## As casas de buraco que dão para o céu aberto.
+var _sky: Dictionary[Vector2i, bool] = {}
 
 
 ## As sombras dos móveis de uma sala. O desenho é um só, e quem as move é a luz.
@@ -90,9 +92,12 @@ class Walls:
 static func is_on_snow(canvas: CanvasItem, at: Vector2) -> bool:
 	if not current or not current._ground:
 		return false
-	var seen := canvas.get_global_transform_with_canvas() * at
-	var place := current.get_canvas_transform().affine_inverse() * seen
-	return current._read(ChapterMap.cell_of(place)).b > 0.5
+	return current._read(current._cell_under(canvas, at)).b > 0.5
+
+
+## Verdadeiro se o ponto at de canvas está em cima do céu aberto, onde nada faz sombra.
+static func is_over_sky(canvas: CanvasItem, at: Vector2) -> bool:
+	return current != null and current._sky.has(current._cell_under(canvas, at))
 
 
 func _init() -> void:
@@ -140,6 +145,8 @@ func _measure(place: Rect2i, view: MapView) -> void:
 			elif map.is_firm(cell):
 				here.r = _level_of(map, cell)
 				here.g = 1.0 if decor.ground.has_rug(cell) else force
+			elif decor.look.open_sky and map.tile(cell) == MapLegend.HOLE:
+				_sky[cell] = true
 			_ground.set_pixelv(cell, here)
 
 
@@ -213,6 +220,12 @@ func _is_shaded(view: MapView, cell: Vector2i) -> bool:
 			var stands := view.map.block_at(next) in ChapterMap.BREAKABLE
 			return stands or _read(next).r > here
 	)
+
+
+## A casa do mundo embaixo do ponto at de canvas.
+func _cell_under(canvas: CanvasItem, at: Vector2) -> Vector2i:
+	var seen := canvas.get_global_transform_with_canvas() * at
+	return ChapterMap.cell_of(get_canvas_transform().affine_inverse() * seen)
 
 
 ## O que o mapa diz de uma casa. Fora dele, nada.

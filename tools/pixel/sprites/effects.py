@@ -685,6 +685,19 @@ def _paw_print():
     return sheet.clip("wet", [lambda p=paw: _damp(p) for paw in _paws()], 1)
 
 
+def _air_trace(wide, high, cell=(90, 24)):
+    """O que diz onde está quem voa em cima do céu aberto: fileiras de pontos, com riscos curtos
+    no meio. O xadrez cheio, escuro, voltava a ser uma sombra e, um tom abaixo do ar, sumia."""
+    out = fx.blank(*cell)
+    x, y = fx.grid(*cell)
+    away = np.hypot((x - cell[0] / 2) / (wide / 2), (y - cell[1] / 2) / (high / 2))
+    x, y = x.astype(int), y.astype(int)
+    along = (x + y) % 4
+    dots = (along == 0) & (away < 1.0) | (along == 1) & (away < 0.62)
+    out[dots & (y % 2 == 0)] = (*palette.ramp("ice")[0], 255)
+    return out
+
+
 def items():
     return [
         Still("light", _light),
@@ -715,5 +728,6 @@ def items():
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
         # Na neve, a tinta escura virava um cinza sujo ao lado das outras sombras, que são azuis.
         Still("ground_shadow_snow", lambda: fx.soft_shadow(60, 24, (62, 118, 182), palette.RAMPS["ice_floor"][1])),
+        Sheet("air_trace", (90, 24)).clip("small", [lambda: _air_trace(45, 14)], 1).clip("big", [lambda: _air_trace(78, 22)], 1),
         _paw_print(),
     ]
