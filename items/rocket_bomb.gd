@@ -14,11 +14,12 @@ extends Node2D
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
 const SHEET := preload("res://art/rocket.res")
-const SMOKE := preload("res://art/rocket_smoke.res")
-## De quantos em quantos ticks ela larga um rolo de fumaça, e quanto atrás do meio dela, em
-## pixels: na ponta do fogo.
-const SMOKE_TICKS := 4
-const TAIL := 26.0
+const SMOKE := preload("res://art/smoke_puff.res")
+const PUFFS: Array[StringName] = [&"puff_0", &"puff_1"]
+## De quantos em quantos ticks ela larga um rolo de fumaça, um de cada lado do caminho, e a
+## que distância do meio dela, em pixels: na ponta do fogo.
+const SMOKE_TICKS := 2
+const TAIL := Vector2(-26.0, 3.0)
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -55,9 +56,11 @@ func _physics_process(delta: float) -> void:
 	var step := direction * speed * delta
 	position += step
 	_traveled += step.length()
-	if _traveled > TAIL and Clock.tick % SMOKE_TICKS == 0:
-		var tail := global_position - direction * TAIL - Vector2(0.0, DRAW_HEIGHT)
-		OneShot.spawn(self, SMOKE, &"puff", tail, false)
+	if _traveled > -TAIL.x and Clock.tick % SMOKE_TICKS == 0:
+		var turn := Clock.tick / SMOKE_TICKS % 2
+		var tail := direction * TAIL.x + direction.orthogonal() * TAIL.y * (turn * 2 - 1)
+		var at := global_position + tail - Vector2(0.0, DRAW_HEIGHT)
+		OneShot.spawn(self, SMOKE, PUFFS[turn], at, false)
 
 
 ## Diz se algo sólido, parede, bloqueio, bomba ou inimigo, toca a bomba.

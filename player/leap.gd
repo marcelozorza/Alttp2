@@ -109,8 +109,8 @@ func fall(delta: float) -> void:
 		_landing = &"land"
 
 
-## A poeira do pouso de quem desce das orelhas ou do voo planado, sem pular.
-func touch_down() -> void:
+## A poeira de quem sai do chão ou volta a ele sem pular, nas orelhas e no voo planado.
+func kick_dust() -> void:
 	_raise_dust(TOUCHDOWN)
 
 

@@ -100,12 +100,20 @@ def _rocket():
     return sheet
 
 
-def _rocket_smoke(t):
-    """O rolo de fumaça que o foguete larga: incha, sobe e se esvazia por dentro, como a
-    fumaça da explosão."""
-    balls, bites = fx.lobes(t, (18, 21), 6, 71, 1.0, (3.0, 7.5), (2.6, 5.6), 9, slow=0.8, shut=0.06, flat=0.8)
-    mask, light, _ = fx.cloud(36, 36, balls, 71, rough=0.08, merge=1.5, bites=bites, frayed=0.2)
-    return fx.paint(mask, 0.16 + 0.66 * light**1.5, "fur")
+def _smoke_puff():
+    """Os rolos de fumaça que o foguete larga e que sobram do lança-chamas: incham, sobem e se
+    esvaziam por dentro, como a fumaça da explosão. São dois, porque um só, repetido, virava uma
+    linha de contas."""
+
+    def draw(t, seed):
+        balls, bites = fx.lobes(t, (21, 27), 6, seed, 1.0, (4.0, 9.5), (3.4, 7.4), 11, slow=0.8, shut=0.06, flat=0.8)
+        mask, light, _ = fx.cloud(42, 42, balls, seed, rough=0.08, merge=1.8, bites=bites, frayed=0.2)
+        return fx.paint(mask, 0.16 + 0.66 * light**1.5, "fur")
+
+    sheet = Sheet("smoke_puff", (42, 42), (21, 27), loose=True)
+    for clip, seed in (("puff_0", 71), ("puff_1", 5)):
+        sheet.run(clip, functools.partial(draw, seed=seed), 8, 3, loop=False)
+    return sheet
 
 
 def _jet():
@@ -180,14 +188,6 @@ def _poof(t):
             bites.append(fx.bite(x, y, r, gone, -side * 0.75, 0.65))
     mask, light, _ = fx.cloud(48, 36, balls, 14, rough=0.05, merge=1.6, bites=bites)
     return fx.paint(mask, 0.42 + 0.66 * light, "fur")
-
-
-def _wisp(t):
-    size = (30, 30)
-    r = 9.5 * (1 - t * 0.72)
-    balls = [(15 - r * 0.4, 16, r * 0.8), (15 + r * 0.5, 15, r * 0.7), (15, 13 - r * 0.2, r * 0.6)]
-    mask, light, _ = fx.cloud(*size, balls, 8, rough=0.05)
-    return fx.paint(mask, 0.55 + 0.6 * light, "ice")
 
 
 def _flight_medal():
@@ -269,7 +269,7 @@ def items():
         _fireball("fireball_strong", 108, 15, True),
         _fire_burst(),
         _rocket(),
-        Sheet("rocket_smoke", (36, 36), (18, 21), loose=True).run("puff", _rocket_smoke, 8, 3, loop=False),
+        _smoke_puff(),
         _jet(),
         _patch(),
         _flight_medal(),
@@ -277,7 +277,6 @@ def items():
         Ramp("fire_ramp", "fire"),
         _winds(),
         Sheet("poof", (48, 36), (24, 27), loose=True).run("puff", _poof, 6, 3, loop=False),
-        Sheet("wisp", (30, 30), (15, 15), loose=True).run("fade", _wisp, 6, 4, loop=False),
         _hit_spark(),
         Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
         Sheet("relic", (84, 78), (42, 69)).run("turn", functools.partial(m.paw, scale=1.32), 16, 5),
