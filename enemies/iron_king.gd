@@ -52,6 +52,11 @@ const MORE_STEPS := 60
 const PILLAR_AHEAD := 20.0
 ## Perto assim do Giorgino, ele não dá volta em nada.
 const PILLAR_NEAR := 72.0
+## No aviso da investida: de quantos em quantos ticks o martelo que raspa solta poeira, a que
+## distância dos pés dele ela começa e quanto ela se afasta por tick, em pixels.
+const SCRAPE_TICKS := 10
+const SCRAPE_FROM := 26.0
+const SCRAPE_PACE := 0.6
 ## O que ele experimenta quando há uma coluna no caminho, em voltas de 45 graus.
 const PILLAR_TURNS: Array[int] = [1, 2, 3]
 
@@ -74,6 +79,8 @@ var _stagger_until_tick := -1
 var _last_blade_tick := 0
 var _ember_until_tick := -1
 var _charge_ticks := 0
+## Último tick em que ele apareceu de joelhos.
+var _knelt_tick := -1
 ## Lado por que ele dá a volta na coluna: 1, -1, ou 0 sem coluna no caminho.
 var _detour := 0
 
@@ -149,10 +156,20 @@ func _physics_process(delta: float) -> void:
 		Sfx.play(&"armor_cool", self)
 	if _state == State.CHARGE and _charge_is_over():
 		_enter(State.CHARGE_RECOVER)
+	if _state == State.CHARGE_WINDUP:
+		_scrape()
 	if _shell and is_enraged() and _state != State.DORMANT:
 		if Clock.tick - _last_blade_tick >= GameMath.ticks(blade_interval):
 			_last_blade_tick = Clock.tick
 			_drop_blade()
+
+
+## No aviso da investida, a poeira sai de trás dele e se afasta, contra o lado para onde ele
+## vai. A primeira e a terceira são as das botas que fincam, com o som.
+func _scrape() -> void:
+	var elapsed := Clock.tick - _state_tick
+	if elapsed % SCRAPE_TICKS == 0:
+		_puff(-_charge_direction * (SCRAPE_FROM + SCRAPE_PACE * elapsed))
 
 
 func _break_armor() -> void:
@@ -277,11 +294,13 @@ func _update_visuals() -> void:
 		super()
 		return
 	var left := _state_ticks() - (Clock.tick - _state_tick)
+	_knelt_tick = Clock.tick
 	_show(&"kneel", _drawn_look, Clock.tick - _shell_break_tick, left, Hit.TIRED_FLASH)
 
 
 ## Enfurecido, um brilho vermelho vai e volta sobre a armadura. Em brasa, ela é
-## laranja e esfria aos poucos, e o aviso de ataque segue em amarelo.
+## laranja e esfria aos poucos, e o aviso de ataque segue em amarelo. Se ela se refaz com
+## ele de joelhos, é do chão que ele ergue o martelo.
 func _show(
 	clip: StringName,
 	look: Vector2,
@@ -290,6 +309,8 @@ func _show(
 	color := Hit.NO_FLASH,
 	warning := false
 ) -> void:
+	if clip == &"slam_windup" and _state_tick - _knelt_tick <= 1:
+		clip = &"rise_windup"
 	if is_ember() and not warning:
 		color = EMBER_FLASH
 		var left_hot := float(_ember_until_tick - Clock.tick) / GameMath.ticks(ember_time)

@@ -29,11 +29,7 @@ ENTRIES = {
     "halt": ("charge", (0.35, 0.75), 4, "recover"),
 }
 # O martelo do Rei corre em brasa e esfria enquanto ele para.
-KING_ENTRIES = dict(
-    ENTRIES,
-    halt=(*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share}),
-    kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"),
-)
+KING_ENTRIES = ENTRIES | {"halt": (*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share})}
 # O cão de guarda investe de novo assim que recupera o fôlego.
 GUARD_EXITS = {"stunned": ("walk", (0.35, 0.75), 4)}
 GUARD_ENTRIES = {
@@ -100,8 +96,20 @@ def _defeat(sheet, model, start, sides=SIDES):
     return sheet.enter("reel", start, (0.4, 1.1), 2, sides=sides).enter("fallen", "reel", (0.2, 0.5, 0.82), 3, sides=sides)
 
 
-def _boss(name, model, side=78.0, entries=ENTRIES, **options):
-    return _sheet(name, model, ACTS, side, entries=entries, exits=EXITS, **options)
+def _boss(name, model, side=78.0, **options):
+    return _sheet(name, model, ACTS, side, entries=ENTRIES, exits=EXITS, **options)
+
+
+def _king(name, armored):
+    """Sem a armadura ele cai de joelhos e se levanta. Quando ela se refaz com ele ainda no
+    chão, é dali que ele ergue o martelo, e a folha dela só tem essa pose para isso."""
+    model, clips, exits, falls = partial(b.king, armored=armored), ACTS | {"kneel": (1, 36)}, EXITS, None
+    entries = KING_ENTRIES | {"rise_windup": ("kneel", *ENTRIES["slam_windup"][1:], "slam_windup")}
+    if not armored:
+        clips, falls = ACTS | {"kneel": (6, 6)}, WALK
+        entries = KING_ENTRIES | {"kneel": (WALK, (0.35, 0.75, 1.05), 4)}
+        exits = EXITS | {"kneel": (WALK, (0.25, 0.55, 0.85), 4)}
+    return _sheet(name, model, clips, 72.0, entries=entries, exits=exits, falls=falls, aside=True, **ROOM)
 
 
 def _hound(name, front=24.0, falls=None, rest=None, **looks):
@@ -145,6 +153,6 @@ def items():
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),
-        _boss("iron_king_armor", partial(b.king, armored=True), 72.0, KING_ENTRIES, aside=True, **ROOM),
-        _boss("iron_king_bare", partial(b.king, armored=False), 72.0, KING_ENTRIES, falls=WALK, aside=True, **ROOM),
+        _king("iron_king_armor", True),
+        _king("iron_king_bare", False),
     ]

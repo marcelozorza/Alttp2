@@ -32,6 +32,11 @@ const SHADOW_SHARE := 0.86
 ## A sombra tem o meio na origem, e não debaixo dos pés: vale para quem voa e para o
 ## espantalho, que se apoia numa vara.
 @export var shadow_at_origin := false
+## Anda aos pulos: o chão é o da pose de cansaço, porque andando o corpo todo sai dele.
+@export var hops := false
+## Quanto da cabeça a barra pode cobrir, em quem está colado no alto da tela, antes de cortar
+## a cara. Daí ela vai para baixo dos pés. Zero para quem não precisa disso.
+@export_range(0.0, 60.0, 1.0) var brow := 0.0
 
 ## Altura acima do chão, para quem voa.
 var lift := 0.0
@@ -58,6 +63,8 @@ var _index := 0
 var _flipped := false
 ## A altura do chão a partir deste nó, na sequência de agora, e o lugar da sombra.
 var _foot := 0.0
+## O alto da cabeça de quem está de pé, a partir deste nó.
+var _crown := 0.0
 var _shadow := Rect2()
 var _drawn_life := 1.0
 ## Alto do desenho, sem contar a altura do salto, que a barra acompanha na hora.
@@ -93,6 +100,7 @@ func play(clip: StringName, look: Vector2, elapsed: int, left := SpriteSheet.END
 		_clip = shown
 		_flipped = flipped
 		_foot = sheet.footing(_grounded_clip(look))
+		_crown = sheet.clip_bounds(_resting_clip(look)).position.y
 		Footing.plant(_body, self, _foot)
 		_lay_shadow(look)
 	_index = sheet.frame(shown, elapsed, left)
@@ -139,7 +147,9 @@ func fall() -> void:
 ## o corpo sai dele, menos nas que têm os pés plantados.
 func _grounded_clip(look: Vector2) -> StringName:
 	var planted := PLANTED.any(func(part: String) -> bool: return _clip.contains(part))
-	return _clip if planted and lift == 0.0 else _resting_clip(look)
+	if planted and lift == 0.0:
+		return _clip
+	return sheet.clip_for(&"recover", look) if hops else _resting_clip(look)
 
 
 func _resting_clip(look: Vector2) -> StringName:
@@ -186,7 +196,10 @@ func _update_top() -> void:
 	_placed = bar_shown
 	_drawn_life = move_toward(_drawn_life, life, BAR_DRAIN)
 	var place := _head - lift - BAR_GAP - Gauge.HEIGHT
-	_pushed = maxf(0.0, _ceiling() - place)
+	var ceiling := _ceiling()
+	_pushed = maxf(0.0, ceiling - place)
+	if brow > 0.0 and ceiling + Gauge.HEIGHT > _crown - lift + brow:
+		_pushed = _foot - lift + BAR_GAP - place
 	_top.position = ArtTexture.pixel(Vector2(0.0, place + _pushed))
 	# Parada, a barra fica como está. As estrelas giram o tempo todo.
 	var shown := [bar_shown, dizzy, life, _drawn_life]

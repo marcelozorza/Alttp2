@@ -264,9 +264,13 @@ func _play_state_sounds() -> void:
 
 ## A poeira do piso que as patas deixam para trás na investida.
 func _kick_dust() -> void:
-	if (Clock.tick - _state_tick) % (STRIDE_TICKS / 2) != 0:
-		return
-	var foot := _base.global_position
+	if (Clock.tick - _state_tick) % (STRIDE_TICKS / 2) == 0:
+		_puff()
+
+
+## Um tufo baixo da poeira do piso, a away pixels dos pés dele.
+func _puff(away := Vector2.ZERO) -> void:
+	var foot := _base.global_position + away
 	foot.y += (_base.shape as RectangleShape2D).size.y / 2.0
 	OneShot.spawn(self, Chapter.theme_under(self, foot).rubble, &"low", foot, false)
 
