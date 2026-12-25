@@ -179,8 +179,8 @@ FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
 # Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
 WIND_REACH = 7
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
-# Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo, por 0,5 s
-# com a mola e 0,65 s com a mola forte (player/leap.gd).
+# Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo (air_speed, em
+# player/player.gd), por 0,5 s com a mola e 0,65 s com a mola forte (player/leap.gd).
 LEAPS = {"SPRING": 90 / 32, "STRONG_SPRING": 117 / 32}
 
 
@@ -1295,7 +1295,8 @@ def check_ledge(m, slot, kind, cells, errors):
         # aí o nível fica a cargo de check_heights.
         if above in FLOORS and LEVELS[above] < LEDGES[kind]:
             errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
-        elif above not in FLOORS and above not in ACTORS and above not in PITS:
+        # A cerca do cristal pode acabar no degrau: erguida, ela mesma barra o pulo.
+        elif above not in FLOORS + PITS and above not in ACTORS and m.block_at((x, top - 1)) not in BARRIERS:
             errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
         if below in SOLID or below in SLOTS or below in LOCATIONS:
             errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, top + h - 1)))

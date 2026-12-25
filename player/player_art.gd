@@ -66,6 +66,9 @@ const CHARGING: Array[StringName] = [&"brace", &"prowl", &"brim", &"stalk"]
 const NEVER := -1000
 ## A sola das patas, a partir da origem dele.
 const SOLE := 8.0
+## A velocidade para a qual os passos foram desenhados (tools/pixel/models/giorgino_steps.py).
+## Andando mais depressa, a folha passa mais depressa, e o pé continua grudado no chão.
+const DRAWN_SPEED := 180.0
 
 ## Quanto ele cresce no alto do pulo comum, por estar mais perto da câmera. O
 ## pulo da mola forte cresce na mesma proporção, logo mais.
@@ -100,7 +103,8 @@ var _fanned := 0
 var _stuck := 0
 var _push_until := 0
 ## Há quantos ticks ele anda ou corre sem parar. Os passos contam daqui, e não do relógio,
-## para o primeiro ser sempre o do pé que chega ao chão. Cansado, cada tick vale meio.
+## para o primeiro ser sempre o do pé que chega ao chão. Andando, cada tick vale quanto a
+## velocidade dele passa de DRAWN_SPEED. Cansado, vale meio.
 var _stride := 0.0
 ## Quanto ele já desceu para as quatro patas, em ticks da passagem (rise).
 var _crouch := 0
@@ -351,10 +355,11 @@ func _pose_walk() -> bool:
 		var brakes := stopped < SHEET.duration(&"halt_down") and not _sword.is_charging()
 		return brakes and _pose(&"halt", stopped)
 	var elapsed := int(_stride)
-	_stride += 0.5 if _player.sprint.is_tired() else 1.0
 	_walked_tick = Clock.tick
 	if running:
+		_stride += 1.0
 		return _pose(&"run", elapsed)
+	_stride += 0.5 if _player.sprint.is_tired() else _player.walk_speed / DRAWN_SPEED
 	if not _sword.is_charging():
 		return _pose(&"walk", elapsed)
 	return _pose(&"stalk" if _sword.is_charged() else &"prowl", elapsed)

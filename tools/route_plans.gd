@@ -124,8 +124,8 @@ const CHAPTER_TWO := [
 	# Galeria leste: a volta com o vento a favor, da placa até a grade.
 	["go", Vector2i(69, 43)],
 	["go", Vector2i(70, 43)],
-	["hold", UP, 45],
-	["hold", RIGHT, 92],
+	["hold", UP, 38],
+	["hold", RIGHT, 84],
 	["hold", DOWN, 60],
 	["chest", "E"],
 	["go", Vector2i(86, 47)],

@@ -21,6 +21,7 @@ const KENNEL := "res://world/kennel/kennel_data.gd"
 ## Botão em que o teste põe o osso. A chama fica no Y, como num jogo novo.
 const BONE_BUTTON := &"item_a"
 const FIRE_BUTTON := &"item_y"
+const SPRING_BUTTON := &"item_x"
 const FLIGHT_LIMIT := 240
 ## Primeira casa de cada sala (ROOMS, nos dados).
 const STREET_SOUTH := Vector2i(28, 42)
@@ -45,6 +46,7 @@ func _run() -> void:
 	Loadout.assign(FIRE_BUTTON, Item.Id.FIRE)
 	Loadout.assign(BONE_BUTTON, Item.Id.BOOMERANG)
 	_remove_enemies()
+	await _check_fence_foot()
 	await _check_eye()
 	await _check_street()
 	await _check_well()
@@ -163,6 +165,23 @@ func _check_way_down(pen: Rect2i) -> void:
 	print("  matilha pela escadaria: %d ticks" % ticks)
 	_expect("jaulas: a matilha solta não pula o degrau", not jumped)
 	_expect("jaulas: ela vem pela escadaria, com atraso", ticks > 90 and ticks < WAY_DOWN)
+
+
+## O degrau segue por baixo da cerca: baixa, ela deixa subir com a mola, e erguida barra.
+func _check_fence_foot() -> void:
+	var blue := STREET_NORTH + Vector2i(5, 9)
+	Loadout.assign(SPRING_BUTTON, Item.Id.SPRING)
+	_player.give_item(Item.Id.SPRING)
+	for _i: int in 2:
+		var is_open := _doors(STREET_NORTH, ChapterMap.Block.BARRIER)
+		await _go(blue, Vector2.UP)
+		await _tap([&"move_up", SPRING_BUTTON], 30)
+		await _frames(20)
+		var is_up := _here().y < blue.y - 1
+		_expect("cerca no degrau: aberta %s, sobe %s" % [is_open, is_up], is_up == is_open)
+		await _go(STREET_NORTH + Vector2i(9, 12))
+		_strike_crystal(STREET_NORTH)
+		await _frames(30)
 
 
 func _is_striking(foe: Enemy) -> bool:

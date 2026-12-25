@@ -85,6 +85,7 @@ func _run() -> void:
 	_check("botão Novo jogo na tela de título", new_game != null)
 	if new_game:
 		new_game.pressed.emit()
+		_button("Com dicas").pressed.emit()
 	var in_world := await _wait_scene(Flow.OVERWORLD_SCENE, 60)
 	_check("Novo jogo leva ao mundo, jogo contínuo", in_world and Progress.active)
 	if in_world:

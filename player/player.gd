@@ -58,15 +58,18 @@ const DROP_HEIGHT := 72.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
-@export_range(20.0, 600.0, 1.0) var walk_speed := 180.0
+@export_range(20.0, 600.0, 1.0) var walk_speed := 216.0
+## Velocidade no pulo e no voo das orelhas. Separada da do andar porque a largura dos buracos
+## e a força do vento contam com ela: é o que decide até onde cada item leva.
+@export_range(20.0, 600.0, 1.0) var air_speed := 180.0
 ## Segundos para ir do repouso à velocidade máxima. Zero é arranque instantâneo.
 @export_range(0.0, 1.0, 0.01) var acceleration_time := 0.0
 ## Segundos para parar a partir da velocidade máxima. Zero é parada instantânea.
 @export_range(0.0, 1.0, 0.01) var deceleration_time := 0.0
 ## No chão de gelo: segundos para ir do repouso à velocidade máxima, e para
 ## parar a partir dela.
-@export_range(0.0, 3.0, 0.01) var ice_acceleration_time := 0.6
-@export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.2
+@export_range(0.0, 3.0, 0.01) var ice_acceleration_time := 0.5
+@export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.0
 
 @export_group("Batidas")
 ## Velocidade, em pixels por segundo, abaixo da qual o personagem recupera o
@@ -391,7 +394,9 @@ func _end_fall() -> void:
 
 func _steer(direction: Vector2, delta: float) -> void:
 	var move_direction := direction
-	var speed := sprint.speed if state == State.RUN else walk_speed
+	var speed := air_speed if is_floating() else walk_speed
+	if state == State.RUN:
+		speed = sprint.speed
 	if sprint.is_tired():
 		speed = sprint.tired_speed
 	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)

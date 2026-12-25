@@ -13,8 +13,9 @@ from .common import joint, moment
 from .giorgino import COLLAR, FUR, PAW, SCALE, SPOT, _figure, _goo, arm, body, coiled, head, sword
 
 # Quantos quadros tem cada volta, os ticks de cada um e quanto o chão anda por quadro, nas
-# medidas do modelo. Ele anda 4,5 pixels de arte por tick e corre 7,5 (player/player.gd e
-# player/sprint.gd).
+# medidas do modelo. O andar foi desenhado para 4,5 pixels de arte por tick, e o jogo passa a
+# folha mais depressa quando ele anda mais (DRAWN_SPEED, em player/player_art.gd). A corrida é
+# de 7,5 (player/sprint.gd).
 WALK_FRAMES, WALK_TICKS = 10, 2
 RUN_FRAMES, RUN_TICKS = 9, 2
 WALK_GROUND = 4.5 * WALK_TICKS / SCALE
