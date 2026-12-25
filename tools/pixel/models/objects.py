@@ -24,11 +24,9 @@ WOOD_UP = grain("wood", shift=0.0, axis=1)
 WOOD_DEEP = grain("wood", shift=-0.02, axis=2)
 GLOW_GOLD = Material("gold", glow=0.95)
 WARM = Material("gold", glow=0.72)
-COAL = Material("iron", shift=-0.27)
 LID = Material("red", gloss=0.35, shift=-0.12)
 LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
 MOUTH = Material("coat", shift=-0.6)
-EMBER = Material("fire", glow=0.62)
 
 PAW = [
     "..kk..kk..",
@@ -291,21 +289,6 @@ def eye_switch(t):
     m.cylinder((0, 32.0, z), 17.6, 5.8, STONE, rot=(90, 0, 0), round=2.0)
     m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t))
     m.ball((0, 13.2, z + 5.6), (2.8, 3.6, 2.0), Material("magenta" if t else "purple", glow=0.62 if t else None, gloss=0.8, shift=0.05))
-    return m
-
-
-def brazier(lit):
-    """Braseiro de ferro no pé de pedra."""
-    m = Model()
-    z = -8
-    m.cylinder((0, 1.8, z), 11.4, 1.8, STONE_LOW, round=1.2)
-    m.cylinder((0, 7.2, z), 4.2, 4.6, STONE, top=5.6, round=0.6)
-    m.cylinder((0, 16.2, z), 7.4, 4.6, IRON, top=13.0, round=1.2)
-    m.cylinder((0, 21.4, z), 14.0, 1.6, GOLD, round=0.8)
-    m.cylinder((0, 22.8, z), 11.6, 0.8, EMBER if lit else Material("iron", shift=-0.30))
-    live = Material("fire", glow=0.40)
-    for i, (x, d) in enumerate(((-6, 2), (1, -3), (6, 3), (-1, 5), (-3, -3), (7, -2))):
-        m.box((x, 23.4, z + d), (2.7, 1.9, 2.5), live if lit and i % 3 else COAL, rot=(12 * i, 40 * i, 9 * i), round=0.9)
     return m
 
 

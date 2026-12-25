@@ -3,7 +3,7 @@
 from functools import partial
 
 from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
-from ..models import doors, fence, ice
+from ..models import brazier, doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
 from ..themes import THEMES
@@ -124,18 +124,10 @@ def _heavy_block():
     return sheet
 
 
-def _flames():
-    sheet = Sheet("brazier_flame", (36, 48), (18, 42), loose=True)
-    for name, fat, base, seed in (("big", 0.36, 0.86, 1.0), ("mid", 0.27, 0.86, 2.0), ("small", 0.19, 0.86, 3.0)):
-        tall = {"big": 48, "mid": 36, "small": 24}[name]
-        draws = [
-            lambda i=i, tall=tall, fat=fat, base=base, seed=seed: fx.placed(
-                fx.flame(36, tall, i / 8, seed=seed, base=base, fat=fat), (36, 48)
-            )
-            for i in range(8)
-        ]
-        sheet.clip(name, draws, ticks=4)
-    return sheet
+def _campfire():
+    """A chama da fogueira do mundo de chegada."""
+    sheet = Sheet("campfire_flame", (36, 48), (18, 42), loose=True)
+    return sheet.run("burn", lambda t: fx.flame(36, 48, t, seed=1.0, base=0.86), 8, ticks=4)
 
 
 def _still(name, model, size, foot):
@@ -154,8 +146,10 @@ def items():
     eye = Sheet("eye_switch", (48, 69), (24, 60))
     eye.clip("closed", [partial(o.eye_switch, 0)])
     eye.clip("open", [partial(o.eye_switch, t) for t in (0.4, 0.75, 1.0)], ticks=4, loop=False)
-    brazier = Sheet("brazier", (36, 45), (18, 36))
-    brazier.clip("cold", [partial(o.brazier, False)]).clip("lit", [partial(o.brazier, True)])
+    pyre = Sheet("brazier", (54, 108), (27, 96))
+    pyre.clip("cold", [brazier.brazier])
+    for fire in brazier.FIRES:
+        pyre.run(fire, partial(brazier.brazier, fire), 8, ticks=4)
     stone = Sheet("save_stone", (45, 78), (21, 66))
     stone.clip("idle", [o.save_stone]).clip("lit", [partial(o.save_stone, 1.0)])
     wheel = Sheet("pinwheel", (57, 69), (27, 60))
@@ -196,8 +190,8 @@ def items():
         stone,
         crystal,
         eye,
-        brazier,
-        _flames(),
+        pyre,
+        _campfire(),
         wheel,
         fan,
         switch,
