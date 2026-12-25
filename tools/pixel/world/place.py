@@ -103,10 +103,7 @@ def objects():
     """Todos os objetos, de trás para a frente: nome e pé, em pixels de arte."""
     found = _forest()
     found += [(name, _grid(x * T), _grid(y * T)) for name, x, y in L.PROPS]
-    for x0, y0, w, h in L.WHEAT:
-        for y in range(y0, y0 + h):
-            for x in range(x0, x0 + w):
-                found.append((("wheat_a", "wheat_b")[(x + y) % 2], _grid((x + 0.5) * T), (y + 1) * T))
+    found += [(name, _grid((x + 0.5) * T), (y + 1) * T) for (x, y), name in scenery.WHEAT.items()]
     return sorted(found, key=lambda o: (o[2], o[1]))
 
 
@@ -198,6 +195,10 @@ def ground():
         _shadow(under, x + 5, y - 3, rx, ry, x + y)
     for _name, (w, _h), (x, y) in facades().values():
         _shadow(under, x + 8, y - 6, w // 2 + 6, 24, x)
+    field = np.zeros((L.HEIGHT, L.WIDTH), bool)
+    for x, y in scenery.WHEAT:
+        field[y, x] = True
+    under |= terrain.grown(field, 467, soft=9)
     shadow = sunless()
     solid = t.alpha == 255
     t.shade((woods | under | shadow) & solid, 1)

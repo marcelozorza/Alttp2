@@ -17,7 +17,7 @@ from scipy.interpolate import CubicSpline
 from ..ground import Rng, fbm, noise, voronoi
 from ..sdf import move
 from . import layout as L
-from . import paving, scenery
+from . import masonry, paving, scenery
 from .canvas import BLADES, NAMES, SHAPE, Terrain, disc, pebbles, tufts_on_edge
 
 T = L.T
@@ -277,39 +277,6 @@ def _brow(t, head):
     t.shade((y >= head + fringe) & (y < head + fringe + 5), 2)
 
 
-def _stairs(t):
-    x0, x1 = L.STAIR[0] * T, L.STAIR[1] * T
-    y0, y1 = L.CLIFF_ROW * T - 6, (L.CLIFF_ROW + 2) * T + 6
-    count = 9
-    rise = (y1 - y0) / count
-    for i in range(count):
-        a, b = int(y0 + i * rise), int(y0 + (i + 1) * rise)
-        t.tone[a:b, x0:x1] = 5
-        t.ramp[a:b, x0:x1] = NAMES.index("stone_floor")
-        t.tone[a, x0:x1] = 6
-        t.tone[b - 5 : b, x0:x1] = 3
-        t.tone[b - 1, x0:x1] = 1
-        rng = Rng(200 + i)
-        for _ in range(3):
-            c = rng.randint(x0 + 6, x1 - 6)
-            t.tone[a : b - 1, c] = 2
-            t.tone[a + 1 : b - 5, c + 1] = 6
-    # Guardas de pedra dos dois lados.
-    for left, inner in ((x0 - 9, 1), (x1 - 3, -1)):
-        t.ramp[y0 - 6 : y1, left : left + 12] = NAMES.index("stone_wall")
-        t.tone[y0 - 6 : y1, left : left + 12] = 4
-        t.tone[y0 - 6 : y1, left : left + 2] = 6
-        t.tone[y0 - 6 : y1, left + 9 : left + 12] = 2
-        t.tone[y0 - 6 : y1, [left - 1, left + 12]] = 0
-        for y in range(y0 + 8, y1, 24):
-            t.tone[y, left : left + 12] = 1
-            t.tone[y + 1, left : left + 10] = 6
-        t.tone[y0 - 7, left : left + 12] = 0
-        t.tone[y1 : y1 + 10, left : left + 12] = [[3], [3], [3], [3], [2], [2], [2], [1], [1], [0]]
-        t.ramp[y1 : y1 + 10, left : left + 12] = NAMES.index("stone_wall")
-    t.shade((slice(y0, y1), slice(x0 + 3, x0 + 10)), 1)
-
-
 def _waterfall(t, wet):
     """A água sai de uma boca na rocha, bate num degrau e cai no poço, entre as
     pedras de scenery.spring. O shader anima cada parte pela transparência:
@@ -344,57 +311,6 @@ def _waterfall(t, wet):
     t.alpha[foot | ring] = 143
     t.fill(over | foot | ring, "water", 5)
     return base
-
-
-def _bridge(t):
-    """Ponte de pedra de duas casas, com parapeito, e a sombra na água."""
-    x0, x1 = L.STAIR[0] * T, L.STAIR[1] * T
-    y0, y1 = L.BRIDGE_ROWS[0] * T - 10, L.BRIDGE_ROWS[1] * T + 10
-    y, x = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]]
-    cast = (x >= x1 + 10) & (x < x1 + 24) & (y > y0 + 12) & (y < y1 + 6) & (t.alpha < 128)
-    t.alpha[cast] = np.minimum(t.alpha[cast] // 4 * 4 + 3, 127)
-    deck = (x >= x0) & (x < x1) & (y >= y0) & (y < y1)
-    h, w = y1 - y0, x1 - x0
-    labels = np.zeros((h, w), int)
-    rng = Rng(211)
-    for row, a in enumerate(range(0, h, 16)):
-        joints = np.sort(rng.randint(-5, 6, 4) + np.arange(4) * 28 + (row % 2) * 14)
-        labels[a : a + 16] = row * 8 + np.searchsorted(joints, np.arange(w))
-    tint = rng.randint(3, 5, labels.max() + 1)
-    tone = tint[labels]
-    lit = np.roll(labels, 1, 0) != labels
-    dark = np.roll(labels, -1, 0) != labels
-    seam = (np.roll(labels, -1, 1) != labels) | dark
-    tone = np.where(lit, tone + 1, tone)
-    tone = np.where(seam, 1, tone)
-    grain = blotches(217, 14)[y0:y1, x0:x1]
-    tone = np.where((grain > 0.86) & ~seam, tone - 1, tone)
-    t.ramp[deck] = NAMES.index("stone_floor")
-    t.tone[deck] = tone.ravel()
-    t.alpha[deck] = 255
-    for left in (x0 - 12, x1 - 3):
-        wall = (x >= left) & (x < left + 15) & (y >= y0 - 9) & (y < y1)
-        t.fill(wall, "stone_wall", 4)
-        t.alpha[wall] = 255
-        t.fill(wall & (x < left + 2), "stone_wall", 6)
-        t.fill(wall & (x >= left + 11), "stone_wall", 2)
-        t.fill(wall & ((y - y0) % 24 == 0), "stone_wall", 1)
-        t.fill(wall & ((y - y0) % 24 == 1) & (x < left + 11), "stone_wall", 6)
-        t.fill((x == left - 1) & (y >= y0 - 9) & (y < y1), "stone_wall", 0)
-        t.fill((x == left + 15) & (y >= y0 - 9) & (y < y1), "stone_wall", 0)
-        t.alpha[((x == left - 1) | (x == left + 15)) & (y >= y0 - 9) & (y < y1)] = 255
-        # Pilares das pontas, mais altos.
-        for foot in (y0 + 6, y1 + 8):
-            post = (x >= left - 2) & (x < left + 17) & (y >= foot - 26) & (y < foot)
-            t.fill(post, "stone_wall", np.where(y < foot - 12, 5, 3).astype(np.int16))
-            t.fill(post & (x < left), "stone_wall", np.where(y < foot - 12, 6, 4).astype(np.int16))
-            t.fill(post & (x >= left + 13), "stone_wall", np.where(y < foot - 12, 3, 1).astype(np.int16))
-            t.fill(post & ((y == foot - 13) | (y == foot - 26)), "stone_wall", np.where(y == foot - 13, 1, 6).astype(np.int16))
-            frame = (x >= left - 3) & (x < left + 18) & (y >= foot - 27) & (y <= foot) & ~post
-            t.fill(frame, "stone_wall", 0)
-            t.alpha[post | frame] = 255
-    t.shade(deck & (x >= x0 + 3) & (x < x0 + 11), 1)
-    t.shade(~deck & (t.alpha == 255) & (y >= y1 + 8) & (y < y1 + 14) & (x >= x1 - 3) & (x < x1 + 18), 1)
 
 
 def _lilies(t, wet, forbidden):
@@ -451,6 +367,7 @@ def build():
     paving.lay(t, door, "castle_floor", 191)
     marble = ellipses([(36.0, 10.3, 2.6, 1.6)], 193, 0.15)
     paving.lay(t, marble, "sky_floor", 404)
+    earth = t.ramp.copy(), t.tone.copy()
     wet = _water(t, water)
     clear = ~(path | water | snow | ash | sand | plaza | door | marble)
     inner = ndimage.distance_transform_edt(clear) > 7
@@ -458,8 +375,8 @@ def build():
     _flowers(t, inner & ~ndimage.binary_dilation(face, iterations=12))
     base = _waterfall(t, wet)
     _brow(t, head)
-    _bridge(t)
-    _stairs(t)
+    masonry.bridge(t, earth)
+    masonry.stairs(t)
     lane = np.zeros(SHAPE, bool)
     lane[:, L.STAIR[0] * T - 40 : L.STAIR[1] * T + 40] = True
     lane[: base + 60, L.FALL[0] * T - 30 : L.FALL[1] * T + 60] = True
