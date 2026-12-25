@@ -48,5 +48,6 @@ def items():
         Still("lair_stone_light", lambda: glass.oculus(300, 243)),
         Still("lair_kennel_light", lambda: glass.skylight(210, 150, 6, 1, 11)),
         Still("moon_shaft", lambda: glass.sunbeam(330, 360, 150, 105, "sky_wall")),
+        Still("moon_wall_shaft", lambda: glass.sunbeam(330, 360, 150, 105, "sky_wall", from_wall=True)),
         Still("headlight_beams", lambda: glass.beams(360, 252, (151, 209), 170, tone=4, alpha=52)),
     ]
