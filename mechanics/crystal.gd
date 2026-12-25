@@ -20,7 +20,7 @@ const DEBOUNCE_TICKS := 10
 ## Ticks em que a gema fica clara depois de um golpe que vale.
 const FLASH_TICKS := 6
 const SHEET := preload("res://art/crystal.res")
-const LIGHTS := {false: Color("#3f84d8"), true: Color("#de8037")}
+const LIGHTS := {false: Color("#3f84d8"), true: Color("#e5571d")}
 const LIGHT_REACH := 84.0
 const SHADOW := 28.0
 ## Meio da gema, de onde sai a luz.

@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from .. import palette
 from ..sdf import Material, Model
 from . import giorgino
 
@@ -14,6 +15,7 @@ GOLD = Material("gold", gloss=0.7, shift=0.02)
 WOOD = Material("wood", shift=-0.02)
 DARK_WOOD = Material("wood", shift=-0.18)
 BONE = Material("bone", shift=0.04)
+OLD_BONE = Material("bone", shift=-0.31, contrast=0.7)
 RED = Material("red")
 WAX = Material("bone", shift=0.12)
 SNOW = Material("ice", shift=0.22, contrast=0.8)
@@ -21,6 +23,8 @@ GRASS = Material("green", shift=0.02)
 SACK = Material("tan", shift=0.02)
 ROPE = Material("brown", shift=0.1)
 EMBER = Material("fire", glow=0.45)
+# O escuro das frestas do piso, perto do rejunte de todos os temas.
+CREVICE = palette.RAMPS["kennel_floor"][0]
 
 
 def grain(ramp="wood", shift=0.0, scale=0.9, axis=1, strength=0.13):
@@ -416,14 +420,6 @@ def beam():
 # ------------------------------------------------------------------ no chão
 
 
-def skull(m, at, rot=(0, 0, 0), scale=1.0):
-    with m.push(at, rot, scale):
-        m.ball((0, 5.4, 0), (5.6, 5.0, 5.4), BONE)
-        m.ball((0, 3.0, 3.4), (3.6, 2.8, 3.6), BONE, blend=1.5)
-        m.stamp((-2.4, 5.0, 4.6), ["kk", "kk"], {"k": "#120d18"}, (-0.2, 0, 1), depth=6)
-        m.stamp((2.4, 5.0, 4.6), ["kk", "kk"], {"k": "#120d18"}, (0.2, 0, 1), depth=6)
-
-
 def bone(m, a, b, r=1.5):
     m.limb(a, b, r, r, BONE)
     a, b = np.array(a, float), np.array(b, float)
@@ -436,11 +432,18 @@ def bone(m, a, b, r=1.5):
 
 
 def bones_pile():
+    """Caveira e costelas velhas, enterradas até a metade numa fresta do piso.
+
+    Ficam nos três tons escuros da rampa. O creme é só do ossinho que devolve vida.
+    """
     m = Model()
-    bone(m, (-13, 1.6, 4), (0, 1.6, 9))
-    bone(m, (3, 1.8, 8), (14, 1.6, 2))
-    bone(m, (-10, 1.6, -2), (4, 3.2, 1))
-    skull(m, (5, 0.4, -1), (0, 18, 0))
+    with m.push((-8.0, -1.0, 0), (0, 0, -10)):
+        m.ball((0, 4.0, 0), (6.2, 5.2, 6.0), OLD_BONE)
+        m.ball((0, 1.4, 2.4), (4.6, 4.0, 4.4), OLD_BONE, blend=1.4)
+        m.stamp((0, 5.0, 5.4), ["kk.kk", "kk.kk", "..k..", "k.k.k"], {"k": CREVICE}, (0, 0.1, 1), depth=7)
+    for x, radius in ((4.4, 6.6), (9.2, 6.0), (13.4, 4.8)):
+        m.ring((x, 0, 0), radius, 1.0, OLD_BONE, rot=(90, 62, 0))
+    m.hole = 0.0
     return m
 
 
@@ -492,12 +495,13 @@ def grass_tuft():
 
 
 def dog_bowl():
+    """Tigela de ração, de esmalte gasto: o vermelho vivo é dos corações."""
     m = Model()
-    m.cylinder((0, 3, 0), 11, 3.2, Material("red", gloss=0.6), top=8.6, round=1.0)
-    m.cylinder((0, 5.6, 0), 7.4, 1.0, Material("brown", shift=-0.05), round=0.4)
+    m.cylinder((0, 3, 0), 11, 3.2, Material("wine", gloss=0.2, shift=-0.12), top=8.6, round=1.0)
+    m.cylinder((0, 5.6, 0), 7.4, 1.0, Material("brown", shift=-0.14), round=0.4)
     for x, z in ((-3, 1), (2, 2), (0, -2), (4, -1), (-1, 3)):
-        m.ball((x, 6.8, z), 1.7, Material("tan"))
-    m.stamp((0, 2.6, 10.4), ["www.www", ".wwwww.", "www.www"], {"w": "#ffe0dc"}, (0, 0.3, 1), depth=5)
+        m.ball((x, 6.8, z), 1.7, Material("tan", shift=-0.14))
+    m.stamp((0, 2.6, 10.4), ["www.www", ".wwwww.", "www.www"], {"w": palette.RAMPS["bone"][2]}, (0, 0.3, 1), depth=5)
     return m
 
 

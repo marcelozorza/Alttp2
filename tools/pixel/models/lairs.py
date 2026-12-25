@@ -169,14 +169,16 @@ def _bowl(m, at):
 
 
 def _leftovers(m, at):
-    """Ossos grandes empilhados, com as pontas roídas."""
+    """Ossos grandes empilhados, com as pontas roídas. Velhos, mais escuros que o ossinho que
+    se pega."""
+    old = Material("bone", shift=-0.22)
     with m.push(at):
         for i, (x, y, z, turn, long) in enumerate(((-6, 3.6, 7, 10, 14), (5, 3.8, -1, -20, 15), (0, 9.4, 2, 8, 13))):
             with m.push((x, y, z), (0, turn, (-5, 4, 9)[i])):
-                m.limb((-long, 0, 0), (long, 0, 0), 2.5, 2.5, BONE)
+                m.limb((-long, 0, 0), (long, 0, 0), 2.5, 2.5, old)
                 for side in (-1, 1):
                     for up in (-2.2, 2.2):
-                        m.ball((side * (long + 1), up, up * 0.4), 3.4, BONE)
+                        m.ball((side * (long + 1), up, up * 0.4), 3.4, old)
 
 
 # A engrenagem mestra do moinho: dentes e raios da roda grande e das duas pequenas, e o

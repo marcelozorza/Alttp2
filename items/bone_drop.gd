@@ -11,6 +11,14 @@ const TWINKLE := preload("res://art/twinkle.res")
 ## Ticks do pulo ao aparecer e altura dele, em pixels.
 const POP_TICKS := 24
 const POP_HEIGHT := 24.0
+## De quanto em quanto tempo um brilho passa por ele depois de cair, e as duas pontas do osso,
+## que brilham uma de cada vez. É o que o separa dos ossos velhos do chão.
+const GLINT_TICKS := 90
+const GLINTS: Array[Vector2] = [Vector2(-7.0, -17.0), Vector2(6.0, -8.0)]
+## Uma luz fraca e curta, no meio dele, que devolve a cor que o escuro da sala tira.
+const LIGHT := Color(0.29, 0.28, 0.25)
+const LIGHT_REACH := 28.0
+const MIDDLE := Vector2(0.0, -12.0)
 ## Ticks até sumir, e quantos antes do fim ele pisca.
 const LIFE_TICKS := 600
 const BLINK_TICKS := 120
@@ -22,6 +30,7 @@ const PICK_RADIUS := 20.0
 @export_range(1, 12, 1) var heal_amount := 2
 
 var _born_tick := 0
+var _light: Lighting.Source
 
 
 func _ready() -> void:
@@ -29,6 +38,7 @@ func _ready() -> void:
 	# este grupo.
 	add_to_group("bone_drops")
 	_born_tick = Clock.tick
+	_light = Lighting.add(self, LIGHT_REACH, LIGHT, 0.0, MIDDLE)
 
 
 func _physics_process(_delta: float) -> void:
@@ -43,7 +53,15 @@ func _physics_process(_delta: float) -> void:
 			OneShot.spawn(self, TWINKLE, &"pop", global_position + Vector2(0.0, -10.0))
 			queue_free()
 			return
+	if _light:
+		_light.at = MIDDLE + Vector2.UP * _rise(age)
 	queue_redraw()
+
+
+## A altura dele no pulo, em pixels.
+func _rise(age: int) -> float:
+	var t := minf(float(age) / POP_TICKS, 1.0)
+	return POP_HEIGHT * 4.0 * t * (1.0 - t)
 
 
 ## Pula ao aparecer e pisca antes de sumir. A origem fica nos pés do inimigo
@@ -52,9 +70,9 @@ func _draw() -> void:
 	var age := Clock.tick - _born_tick
 	if age > LIFE_TICKS - BLINK_TICKS and floori(age / 4.0) % 2 == 1:
 		return
-	var rise := 0.0
-	if age < POP_TICKS:
-		var t := float(age) / POP_TICKS
-		rise = POP_HEIGHT * 4.0 * t * (1.0 - t)
 	GroundShadow.draw(self, Vector2.ZERO, 18.0)
-	SHEET.draw(self, SHEET.frame(&"bob", age), ArtTexture.pixel(Vector2(0.0, -2.0 - rise)))
+	SHEET.draw(self, SHEET.frame(&"bob", age), ArtTexture.pixel(Vector2(0.0, -2.0 - _rise(age))))
+	var rested := age - POP_TICKS
+	if rested >= 0 and rested % GLINT_TICKS < TWINKLE.duration(&"pop"):
+		var end := GLINTS[rested / GLINT_TICKS % GLINTS.size()]
+		TWINKLE.draw(self, TWINKLE.frame(&"pop", rested % GLINT_TICKS), ArtTexture.pixel(end))

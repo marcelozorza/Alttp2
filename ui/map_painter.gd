@@ -29,7 +29,7 @@ const BLOCKS := {
 	ChapterMap.Block.GATE: [Look.BARS, Color("c9d9ea"), Color("97abc9"), Color("3e4a70")],
 	ChapterMap.Block.SHUTTER: [Look.BARS, Color("f27057"), Color("d43d40"), Color("360f28")],
 	ChapterMap.Block.BARRIER: [Look.BARS, Color("b4e4ff"), Color("3f84d8"), Color("141a42")],
-	ChapterMap.Block.BARRIER_ALT: [Look.BARS, Color("ffdf9b"), Color("de8037"), Color("4a1a24")],
+	ChapterMap.Block.BARRIER_ALT: [Look.BARS, Color("ffae86"), Color("e5571d"), Color("4a1a24")],
 	ChapterMap.Block.TORCH_DOOR: [Look.BARS, Color("fff4b8"), Color("e6a531"), Color("4a2320")],
 	ChapterMap.Block.TIMED_GATE: [Look.BARS, Color("d9ee88"), Color("62ab4a"), Color("143c3b")],
 	ChapterMap.Block.EYE_DOOR: [Look.BARS, Color("d9bcfb"), Color("7c53bd"), Color("1b1036")],

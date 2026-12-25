@@ -30,7 +30,7 @@ ENAMEL = {
     "gate": "steel",
     "shutter": "red",
     "barrier": "blue",
-    "barrier_alt": "orange",
+    "barrier_alt": "ember",
     "torch": "gold",
     "timed": "green",
     "eye": "purple",
@@ -143,7 +143,7 @@ HEADS = {
     "gate": (_block, 13.6),
     "shutter": (_mace, 22.2),
     "barrier": (_gem("blue"), 22.0),
-    "barrier_alt": (_gem("orange"), 22.0),
+    "barrier_alt": (_gem("ember"), 22.0),
     "torch": (_flame, 23.4),
     "timed": (_clock, 18.4),
     "eye": (_eye, 19.8),
@@ -184,11 +184,11 @@ def crystal(t, lit=False):
         m.cylinder((0, 7.6, 0), 13.2, 2.8, STONE, round=1.2)
         m.cylinder((0, 12.6, 0), 7.2, 3.4, IRON, round=0.8)
         m.cylinder((0, 16.4, 0), 9.4, 2.0, GOLD, round=1.0)
-        for side, ramp in ((-1, "blue"), (1, "orange")):
+        for side, ramp in ((-1, "blue"), (1, "ember")):
             on = lit == (side > 0)
             stone = Material(ramp, shift=0.16, gloss=0.9) if on else Material(ramp, shift=-0.34)
             m.ball((side * 6.0, 7.4, 11.8), (3.5, 3.3, 2.6), stone)
-        gem = Material("orange" if lit else "blue", shift=-0.08, gloss=0.7, contrast=0.7, paint=facets(t))
+        gem = Material("ember" if lit else "blue", shift=-0.08, gloss=0.7, contrast=0.7, paint=facets(t))
         y = 20.4 + 1.2 * math.sin(t * math.tau)
         m.cylinder((0, y + 8.0, 0), 2.2, 8.4, gem, top=14.4)
         m.cylinder((0, y + 27.6, 0), 14.4, 11.4, gem, top=0.8)
