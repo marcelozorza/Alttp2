@@ -79,7 +79,6 @@ var _flap_tick := -1000
 ## Com "inimigos" na linha de comando, os inimigos ficam, e o piloto os tira
 ## do caminho com a espada.
 var _keep_enemies := false
-var _ways_back := 0
 
 
 func _run() -> void:
@@ -242,9 +241,7 @@ func _open_chest(location: String) -> void:
 	var side := Vector2(cell - _here()).normalized()
 	_player.facing = side
 	for _try: int in 3:
-		Input.action_press(&"attack")
-		await _frames(3)
-		Input.action_release(&"attack")
+		await _hold(&"attack", 3)
 		await _frames(12)
 		if chest.is_open:
 			break
@@ -264,7 +261,6 @@ func _open_chest(location: String) -> void:
 func _check_way_back(location: String) -> void:
 	var start := _map.find(MapLegend.PLAYER)
 	if _plan([start]).is_empty():
-		_ways_back += 1
 		print("  AVISO: do baú %s não há caminho de volta à entrada" % location)
 
 
@@ -346,9 +342,7 @@ func _sword_at(cell: Vector2i, dir: Vector2i) -> void:
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
-	Input.action_press(&"attack")
-	await _frames(3)
-	Input.action_release(&"attack")
+	await _hold(&"attack", 3)
 	await _frames(20)
 	_leg("espada em %s para %s" % [cell, dir], reached, _why)
 
@@ -360,9 +354,7 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 		_teleport_near([cell])
 	_release_all()
 	var action := _action_for(dir)
-	Input.action_press(action)
-	await _frames(ticks)
-	Input.action_release(action)
+	await _hold(action, ticks)
 	await _frames(10)
 	_leg("empurrar de %s para %s" % [cell, dir], reached, _why)
 
@@ -488,12 +480,9 @@ func _scan() -> void:
 
 func _find_stairs() -> void:
 	_stairs.clear()
-	for character: String in MapLegend.STAIRWELLS:
-		var ends := _map.slot_groups(character)
-		for end: int in ends.size():
-			var there := ends[1 - end].position + Vector2i.DOWN
-			for cell: Vector2i in ChapterMap.cells_in(ends[end]):
-				_stairs[cell + Vector2i.DOWN] = there + cell - ends[end].position
+	var landings := Stairwells.landings_in(_map)
+	for cell: Vector2i in landings:
+		_stairs[cell + Vector2i.DOWN] = landings[cell]
 
 
 ## Casas no vento de um ventilador de sala, que o piloto evita.
@@ -516,7 +505,7 @@ func _feels_wind() -> bool:
 	var spill := Wind.HALF_WIDTH - TILE / 2.0
 	for aside: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		var near := _player.global_position + aside * spill
-		if _windy.has(Vector2i((near / TILE).floor())):
+		if _windy.has(ChapterMap.cell_of(near)):
 			return true
 	return false
 
@@ -833,9 +822,7 @@ func _strike_blocker(offset: Vector2) -> void:
 	_release_all()
 	_player.facing = GameMath.snap_4(enemy.global_position - _player.global_position)
 	for _i: int in 3:
-		Input.action_press(&"attack")
-		await _frames(3)
-		Input.action_release(&"attack")
+		await _hold(&"attack", 3)
 		await _frames(12)
 
 
@@ -917,9 +904,7 @@ func _ledge_up(cell: Vector2i, dir: Vector2i) -> bool:
 		await _frames(1)
 	await _stop()
 	Loadout.assign(&"item_x", Item.Id.SPRING)
-	Input.action_press(&"item_x")
-	await _frames(2)
-	Input.action_release(&"item_x")
+	await _hold(&"item_x", 2)
 	Input.action_press(_action_for(dir))
 	for _i: int in 50:
 		await _frames(1)
@@ -957,9 +942,7 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 			await _frames(50)
 		ChapterMap.Block.LOCKED, ChapterMap.Block.BOSS_DOOR:
 			var action := _action_for(dir)
-			Input.action_press(action)
-			await _frames(20)
-			Input.action_release(action)
+			await _hold(action, 20)
 			await _frames(20)
 	if not _chapter.block_cleared(character, cell):
 		_why = (

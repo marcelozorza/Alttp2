@@ -28,15 +28,15 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 
 | | Dungeon | Salas | O que ela dá | Chefe |
 |---|---|---|---|---|
-| | Dungeon de teste | 8 | é um treino, nada passa para o jogo | Guardião de gelo |
-| 1 | Castelo | 17 | bomba, chama e mola | Sentinela |
-| 2 | Geleira | 15 | chama forte | Guardião antigo |
-| 3 | Ruínas | 17 | mola forte e espada forte | Colosso |
-| 4 | Canil abandonado | 16 | osso bumerangue e bomba forte | Cão de guarda |
-| 5 | Moinho dos ventos | 16 | ventarola | Espantalho em chamas |
-| 6 | Torre suspensa | 17 | orelhas de voo | Gárgula |
-| 7 | Mina Funda | 16 | guia retrátil | Toupeira de broca |
-| 8 | Castelo final | 19 | coleira de fusão | Rei de Ferro |
+| | Dungeon de teste | 7 | é um treino, nada passa para o jogo | Guardião de gelo |
+| 1 | Castelo | 12 | bomba, chama e mola | Sentinela |
+| 2 | Geleira | 10 | chama forte | Guardião antigo |
+| 3 | Ruínas | 10 | mola forte e espada forte | Colosso |
+| 4 | Canil abandonado | 11 | osso bumerangue e bomba forte | Cão de guarda |
+| 5 | Moinho dos ventos | 11 | ventarola | Espantalho em chamas |
+| 6 | Torre suspensa | 9 | orelhas de voo | Gárgula |
+| 7 | Mina Funda | 11 | guia retrátil | Toupeira de broca |
+| 8 | Castelo final | 13 | coleira de fusão | Rei de Ferro |
 
 Todas têm também corações, que aumentam a vida, chaves pequenas e a chave grande da porta do chefe. Nenhuma ordem de abrir as portas prende o jogador.
 
@@ -100,7 +100,7 @@ As melhorias valem assim que são achadas e não ocupam botão.
 | Abismo | buraco com estrelas no fundo | voo planado |
 | Porta de madeira | cadeado dourado | chave pequena, que se gasta |
 | Porta do chefe | vermelha, com a caveira | chave grande |
-| Grade de ferro | barras escuras | interruptor da sala: pisar abre enquanto se está em cima, e o bloco pesado abre de vez |
+| Grade de ferro | fila de estacas com um bloco no alto | interruptor da sala: pisar abre enquanto se está em cima, e o bloco pesado abre de vez |
 | Grade vermelha | fecha quando se entra na sala | vencer os inimigos |
 | Grades azul e laranja | uma abre quando a outra fecha | golpe no cristal |
 | Grade amarela | há tochas apagadas na sala | todas acesas ao mesmo tempo |

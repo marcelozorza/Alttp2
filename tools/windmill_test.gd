@@ -18,7 +18,7 @@ const FAN_BUTTON := &"item_a"
 ## Quadros de espera que cobrem o descanso do sopro.
 const RELOAD := 70
 ## Primeira casa da sala do chefe.
-const LAIR := Vector2i(0, 16)
+const LAIR := Vector2i(56, 44)
 
 
 func _run() -> void:
@@ -127,7 +127,5 @@ func _check_cornered(boss: Scarecrow) -> void:
 
 
 func _blow(frames: int) -> void:
-	Input.action_press(FAN_BUTTON)
-	await _frames(frames)
-	Input.action_release(FAN_BUTTON)
+	await _hold(FAN_BUTTON, frames)
 	await _frames(2)

@@ -81,8 +81,7 @@ const DROP_HEIGHT := 72.0
 @export_group("Vida")
 ## Pontos de vida.
 @export_range(1, 40, 1) var max_health := 6
-## Teto da vida máxima. Passado o teto, um coração só enche a vida. Duas
-## linhas de HEALTH_ROW pontos no HUD.
+## Teto da vida máxima. Passado o teto, um coração só enche a vida.
 @export_range(6, 40, 1) var max_health_cap := 24
 ## Pontos de vida ganhos com cada coração.
 @export_range(1, 6, 1) var heart_bonus := 2

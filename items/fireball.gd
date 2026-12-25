@@ -66,8 +66,8 @@ func _hit_something() -> bool:
 	if is_instance_valid(shooter):
 		excluded.append(shooter.get_rid())
 	var probe := Probe.new(_shape, global_position, excluded)
-	# Por cima dos buracos ela passa: a parede deles é só para os chefes.
-	probe.collision_mask = ~Layers.HOLE
+	# Sem a camada dos buracos: a bola passa por cima deles, como o bumerangue.
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	var touched := probe.touched(self, 8)
 	for target: Object in touched:
 		if target.has_method("take_hit"):

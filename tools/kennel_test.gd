@@ -5,10 +5,13 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/kennel_test.tscn
 ##
-## Abre o canil, dá o osso ao Giorgino e resolve, pelos botões, o que pede o osso: o
-## olho da casa do osso, o cristal da rua, que troca as cercas da dungeon inteira (a
-## chama para na tocha da casinha), as tochas (a chama acende só a do canto e o osso leva
-## o fogo ao fundo dos corredores), a placa da ilha e os cristais da torre. Depois confere
+## Abre o canil e confere as jaulas da rua: a cerca fechada prende os inimigos mesmo com o
+## Giorgino à vista, a aberta solta, e a que fecha com alguém embaixo espera ele sair.
+## Depois, sem inimigos, dá o osso ao Giorgino e resolve, pelos botões, o que pede o osso:
+## o olho da casa do osso, o cristal da rua do meio, que tem uma janela para a rua e outra
+## para dentro da jaula (a chama para nas tochas delas), as tochas (a chama acende só a do
+## canto e o osso leva o fogo ao fundo dos corredores), a placa da ilha e o cristal das duas
+## janelas da torre. Cada golpe troca as cercas da dungeon inteira. Por fim, confere
 ## o cão de guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
 ## cara durante a investida derruba, derrubado a espada fere, levantado o aviso é mais
 ## curto, e parado em nenhum canto o Giorgino escapa dele. Cada conferência imprime uma
@@ -20,11 +23,13 @@ const BONE_BUTTON := &"item_a"
 const FIRE_BUTTON := &"item_y"
 const FLIGHT_LIMIT := 240
 ## Primeira casa de cada sala (ROOMS, nos dados).
-const STREET := Vector2i(28, 10)
-const BONE_HOUSE := Vector2i(48, 34)
-const WELL := Vector2i(4, 22)
-const TORCHES := Vector2i(0, 8)
-const TOWER := Vector2i(48, 8)
+const STREET_SOUTH := Vector2i(28, 42)
+const STREET_MIDDLE := Vector2i(28, 26)
+const STREET_NORTH := Vector2i(28, 10)
+const BONE_HOUSE := Vector2i(48, 30)
+const WELL := Vector2i(4, 20)
+const TORCHES := Vector2i(0, 6)
+const TOWER := Vector2i(48, 3)
 const DEN := Vector2i(28, 0)
 
 
@@ -32,10 +37,11 @@ func _run() -> void:
 	await _open_chapter(ChapterData.from_source(load(KENNEL) as Script, 4))
 	_expect("o canil abre", _player != null)
 	_expect("o Giorgino chega sem o osso", not _player.has_tool(Item.Id.BOOMERANG))
+	_player.invulnerable = true
+	await _check_cages()
 	_player.give_item(Item.Id.BOOMERANG)
 	Loadout.assign(FIRE_BUTTON, Item.Id.FIRE)
 	Loadout.assign(BONE_BUTTON, Item.Id.BOOMERANG)
-	_player.invulnerable = true
 	_remove_enemies()
 	await _check_eye()
 	await _check_street()
@@ -44,10 +50,6 @@ func _run() -> void:
 	await _check_tower()
 	await _check_boss()
 	await _finish_checks("CANIL")
-
-
-func _bone() -> Boomerang:
-	return get_tree().get_first_node_in_group("boomerangs") as Boomerang
 
 
 ## Joga o osso pelo botão e espera ele voltar à mão.
@@ -78,9 +80,82 @@ func _fences(corner: Vector2i, blue_open: bool) -> bool:
 	)
 
 
-## Casa do osso: o olho do outro lado do buraco abre a porta do atalho.
+## Quantos inimigos vivos da sala estão num retângulo dela, em casas.
+func _caged(corner: Vector2i, pen: Rect2i) -> int:
+	var count := 0
+	for enemy: Enemy in _in_room(_room_of(corner), Enemy):
+		if pen.has_point(ChapterMap.cell_of(enemy.global_position) - corner):
+			count += 1
+	return count
+
+
+## Rua de baixo: com a azul aberta, as baias de cerca laranja prendem a matilha, e o golpe
+## no cristal a solta. Rua de cima: quem está na passagem de uma cerca que fecha não fica
+## preso nela.
+func _check_cages() -> void:
+	var west := Rect2i(1, 2, 5, 4)
+	var east := Rect2i(14, 2, 5, 4)
+	_expect("rua de baixo: azul fechada e laranja aberta no início", _fences(STREET_SOUTH, false))
+	_strike_crystal(STREET_NORTH)
+	await _go(STREET_SOUTH + Vector2i(9, 9), Vector2.UP)
+	await _frames(240)
+	_expect("jaulas: a cerca laranja fechada prende os três", _held(west, east) == 3)
+	await _go(STREET_SOUTH + Vector2i(9, 7), Vector2.UP)
+	await _hold(&"attack", 2)
+	await _frames(20)
+	_expect("jaulas: a espada no cristal troca as cercas", _fences(STREET_SOUTH, false))
+	await _go(STREET_SOUTH + Vector2i(9, 4), Vector2.UP)
+	await _frames(120)
+	_expect("jaulas: a laranja aberta solta a matilha", _held(west, east) == 0)
+	var foe: Enemy = _in_room(_room_of(STREET_SOUTH), Enemy)[0]
+	foe.global_position = _center(STREET_SOUTH + Vector2i(6, 4))
+	_strike_crystal(STREET_SOUTH)
+	await _frames(180)
+	var cell := ChapterMap.cell_of(foe.global_position) - STREET_SOUTH
+	_expect("jaulas: quem estava na passagem sai dela", cell.x != 6 or foe.is_queued_for_deletion())
+	_expect(
+		"jaulas: a cerca fecha depois", _doors(STREET_SOUTH, ChapterMap.Block.BARRIER_ALT, false)
+	)
+	_strike_crystal(STREET_SOUTH)
+	await _frames(20)
+	await _check_terrace()
+
+
+## Rua de cima: com a laranja aberta, a matilha do leste para no degrau da baia dela, atrás
+## do Giorgino que está embaixo, e o golpe a tranca ali e solta a do oeste.
+func _check_terrace() -> void:
+	var west := Rect2i(1, 6, 5, 2)
+	var east := Rect2i(14, 6, 5, 2)
+	await _go(STREET_NORTH + Vector2i(9, 12), Vector2.UP)
+	_expect("rua de cima: a laranja começa aberta", _fences(STREET_NORTH, false))
+	await _go(STREET_NORTH + Vector2i(16, 10), Vector2.UP)
+	await _frames(240)
+	_expect("jaulas: o degrau segura a matilha solta", _caged(STREET_NORTH, east) == 2)
+	await _go(STREET_NORTH + Vector2i(9, 12), Vector2.UP)
+	await _hold(&"attack", 2)
+	await _frames(20)
+	_expect("jaulas: o golpe na rua de cima troca as cercas", _fences(STREET_NORTH, true))
+	await _go(STREET_NORTH + Vector2i(9, 7), Vector2.LEFT)
+	await _frames(150)
+	_expect("jaulas: a matilha do leste fica trancada", _caged(STREET_NORTH, east) == 2)
+	_expect("jaulas: a do oeste sai", _caged(STREET_NORTH, west) == 0)
+	_strike_crystal(STREET_NORTH)
+	await _frames(20)
+
+
+func _held(west: Rect2i, east: Rect2i) -> int:
+	return _caged(STREET_SOUTH, west) + _caged(STREET_SOUTH, east)
+
+
+## Um golpe no cristal de uma sala, sem passar pelos botões.
+func _strike_crystal(corner: Vector2i) -> void:
+	var crystal: Crystal = _in_room(_room_of(corner), Crystal)[0]
+	crystal.take_hit(0, Vector2.UP)
+
+
+## Casa do osso: do palco do osso, o olho do outro lado do buraco abre a porta do atalho.
 func _check_eye() -> void:
-	await _go(BONE_HOUSE + Vector2i(14, 4), Vector2.RIGHT)
+	await _go(BONE_HOUSE + Vector2i(11, 3), Vector2.RIGHT)
 	var kind := ChapterMap.Block.EYE_DOOR
 	_expect("casa do osso: a porta do olho começa fechada", _doors(BONE_HOUSE, kind, false))
 	await _hold(&"attack", 2)
@@ -88,29 +163,32 @@ func _check_eye() -> void:
 	_expect("casa do osso: a espada não abre o olho", _doors(BONE_HOUSE, kind, false))
 	await _throw()
 	_expect("casa do osso: o osso abre o olho e a porta", _doors(BONE_HOUSE, kind))
-	_expect("casa do osso: a porta do olho da rua segue fechada", _doors(STREET, kind, false))
+	_expect("casa do osso: a porta do olho da rua segue fechada", _doors(STREET_NORTH, kind, false))
 
 
-## Rua: a espada bate no cristal da entrada e só o osso alcança o da casinha. Cada golpe
-## troca as cercas das outras salas também.
+## Rua do meio: só o osso alcança o cristal, pela janela da rua, que abre a jaula, e pela de
+## dentro dela, que abre a saída do norte.
 func _check_street() -> void:
-	_expect("rua: azul fechada e laranja aberta no início", _fences(STREET, false))
-	await _go(STREET + Vector2i(6, 40), Vector2.UP)
+	var street := STREET_MIDDLE
+	_expect("rua do meio: a jaula começa fechada", _fences(street, false))
+	await _go(street + Vector2i(2, 7), Vector2.UP)
+	await _fire()
 	await _hold(&"attack", 2)
 	await _frames(20)
-	_expect("rua: a espada no cristal abre a azul e fecha a laranja", _fences(STREET, true))
-	_expect("rua: o golpe vale para a torre", _fences(TOWER, true))
-	await _go(STREET + Vector2i(5, 30), Vector2.UP)
-	await _fire()
-	_expect("rua: a chama para na tocha da casinha", _fences(STREET, true))
+	_expect("rua do meio: a chama e a espada param na tocha", _fences(street, false))
 	await _throw()
-	_expect("rua: o osso passa por cima da tocha e troca as cercas", _fences(STREET, false))
-	_expect("rua: o golpe de longe também vale para a torre", _fences(TOWER, false))
+	_expect("rua do meio: o osso passa por cima da tocha e abre a jaula", _fences(street, true))
+	_expect("rua do meio: o golpe vale para a torre", _fences(TOWER, true))
+	await _go(street + Vector2i(6, 3), Vector2.LEFT)
+	await _fire()
+	_expect("rua do meio: a chama para na tocha de dentro", _fences(street, true))
+	await _throw()
+	_expect("rua do meio: o osso de dentro da jaula abre a saída dela", _fences(street, false))
 
 
 ## Poço: o osso liga de longe a placa da ilha, e a grade verde fecha sozinha.
 func _check_well() -> void:
-	await _go(WELL + Vector2i(9, 5), Vector2.DOWN)
+	await _go(WELL + Vector2i(11, 8), Vector2.UP)
 	await _throw()
 	_expect("poço: o osso liga a placa da ilha", _doors(WELL, ChapterMap.Block.TIMED_GATE))
 	await _frames(300)
@@ -125,32 +203,33 @@ func _check_torches() -> void:
 	for torch: TimedTorch in _in_room(_room_of(TORCHES), TimedTorch):
 		torches[ChapterMap.cell_of(torch.global_position) - TORCHES] = torch
 	_expect("tochas: três nos corredores", torches.size() == 3)
-	var corner: TimedTorch = torches[Vector2i(18, 4)]
-	var north: TimedTorch = torches[Vector2i(18, 1)]
-	var west: TimedTorch = torches[Vector2i(14, 4)]
-	await _go(TORCHES + Vector2i(18, 6), Vector2.UP)
+	var corner: TimedTorch = torches[Vector2i(14, 4)]
+	var north: TimedTorch = torches[Vector2i(14, 1)]
+	var west: TimedTorch = torches[Vector2i(10, 4)]
+	await _go(TORCHES + Vector2i(14, 6), Vector2.UP)
 	await _fire()
 	_expect("tochas: a chama acende a do canto", corner.lit)
 	_expect("tochas: a chama não chega às do fundo", not north.lit and not west.lit)
 	await _throw()
 	_expect("tochas: o osso acende a do norte", north.lit)
 	_expect("tochas: a porta segue fechada", _doors(TORCHES, kind, false))
-	await _go(TORCHES + Vector2i(20, 4), Vector2.LEFT, 2)
+	await _go(TORCHES + Vector2i(16, 4), Vector2.LEFT, 2)
 	await _throw()
 	_expect("tochas: o osso acende a do oeste e a porta abre", _doors(TORCHES, kind))
 
 
-## Torre: o olho do alto da rua abre a porta, e o cristal de cada cerca abre a seguinte.
+## Torre: o olho do alto da rua abre a porta, e o mesmo cristal se acerta pelas duas
+## janelas, a do corredor do norte e a do sul.
 func _check_tower() -> void:
-	await _go(STREET + Vector2i(6, 3), Vector2.LEFT)
+	await _go(STREET_NORTH + Vector2i(6, 2), Vector2.LEFT)
 	await _throw()
-	_expect("torre: o olho da rua abre a porta", _doors(STREET, ChapterMap.Block.EYE_DOOR))
-	await _go(TOWER + Vector2i(22, 2), Vector2.RIGHT)
+	_expect("torre: o olho da rua abre a porta", _doors(STREET_NORTH, ChapterMap.Block.EYE_DOOR))
+	await _go(TOWER + Vector2i(18, 3), Vector2.DOWN)
 	await _throw()
-	_expect("torre: o cristal do leste abre a cerca azul", _fences(TOWER, true))
-	await _go(TOWER + Vector2i(13, 5), Vector2.UP)
+	_expect("torre: a janela do norte abre a cerca azul", _fences(TOWER, true))
+	await _go(TOWER + Vector2i(18, 9), Vector2.UP)
 	await _throw()
-	_expect("torre: o cristal do meio a fecha de novo", _fences(TOWER, false))
+	_expect("torre: a janela do sul a fecha de novo", _fences(TOWER, false))
 
 
 ## Espera o cão chegar a um estado, até um limite de quadros.

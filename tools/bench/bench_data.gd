@@ -44,7 +44,7 @@ const ITEMS := {
 
 const STARTING_TOOLS := [Item.Id.BOMB, Item.Id.FIRE]
 
-## Levas de inimigos da arena, pela tela: um inimigo por letra.
+## Levas de inimigos da arena, pela primeira casa da sala: um inimigo por letra.
 const WAVES := {
 	Vector2i(60, 0): ["mm", ")m"],
 }
