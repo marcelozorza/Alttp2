@@ -55,6 +55,18 @@ def moment(t, *values):
     return float(np.interp(t * (len(values) - 1), range(len(values)), values))
 
 
+def squash(t):
+    """A pancada no chão, com t de 0 a 1: quanto o corpo está amassado. Cheio no choque,
+    negativo no rebote, zero ao assentar."""
+    return moment(t, 1.0, 0.55, -0.75, -0.25, 0.15, 0.0)
+
+
+def flap(t):
+    """O que pende do corpo (capa, orelha, bochecha) na mesma pancada: sobe com o rebote e
+    chega embaixo por último."""
+    return moment(t, 0.0, 0.5, 1.0, 0.75, 0.25, 0.0)
+
+
 def joint(a, b, upper, lower, pole):
     """Cotovelo ou joelho entre a e b, dobrado para pole. Devolve a dobra e a
     ponta, puxada para o alcance."""
