@@ -1297,6 +1297,34 @@ def check_mech_slot(m, slot, kind, errors):
             errors.append("vaga %s em %s: algo que a abre não se alcança de nenhuma casa" % (slot, where))
 
 
+def check_arenas(m, errors):
+    """Do lado de fora de uma porta de arena, a caminho da saída, não sobra chão da sala
+    além da beirada. O jogo conta como arena a sala inteira, menos a volta dela, e um
+    inimigo empurrado para lá ficaria vivo fora das portas fechadas."""
+    for x, y, w, h in m.all_rooms():
+        inside = {(x + dx, y + dy) for dx in range(w) for dy in range(h)} & set(m.node_of)
+        doors = {cell for cell in inside if m.block_at(cell) == "SHUTTER"}
+        if not doors:
+            continue
+        inner = {(x + dx, y + dy) for dx in range(1, w - 1) for dy in range(1, h - 1)}
+        seen = set()
+        for start in sorted(inside - doors - inner):
+            if start in seen:
+                continue
+            outside, stack = {start}, [start]
+            while stack:
+                cell = stack.pop()
+                around = {(cell[0] + dx, cell[1] + dy) for dx, dy in STEPS}
+                fresh = around & inside - doors - outside
+                outside |= fresh
+                stack += fresh
+            seen |= outside
+            if any(m.tile(cell) in SPAWN + "".join(ENEMIES) for cell in outside):
+                continue
+            for cell in sorted(outside & inner):
+                errors.append("chão da arena em %s do lado de fora da porta dela" % (cell,))
+
+
 def check_switches(m, errors):
     """Mecanismo do bloco sobre o interruptor. Toda grade tem na mesma sala
     um interruptor numa região vizinha dela e um bloco pesado alinhado com o
@@ -1480,6 +1508,7 @@ def main(path):
     check_ways(m, ways_down, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
+    check_arenas(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     rooms = m.all_rooms()
     big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]
