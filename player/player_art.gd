@@ -364,11 +364,11 @@ func _pose_walk() -> bool:
 ## apertado, segura a espada recuada e se encolhe com a carga. Completa, ele treme.
 func _pose_rest(goo: bool) -> void:
 	if _sword.is_charging():
-		var ready := _sword.ready_for()
-		if ready < 0:
-			_pose(&"brace", SHEET.duration(&"brace_down") + ready)
+		var charged := _sword.ready_for()
+		if charged < 0:
+			_pose(&"brace", SHEET.duration(&"brace_down") + charged)
 		else:
-			_pose(&"brim", ready)
+			_pose(&"brim", charged)
 		return
 	_pose(&"idle", Clock.tick)
 	if goo:

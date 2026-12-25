@@ -3,8 +3,6 @@ Cada pose diz onde ficam os pés, as patas, a lâmina, o tronco e a cabeça."""
 
 import math
 
-import numpy as np
-
 from .common import footfall, inside, moment
 from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, bent_leg, body, head, sword
 
