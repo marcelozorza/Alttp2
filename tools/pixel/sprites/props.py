@@ -4,6 +4,7 @@ mexem têm, além do desenho parado, a folha do movimento."""
 from functools import lru_cache
 
 from .. import cloth, sdf, water
+from ..models import heirlooms as h
 from ..models import pastimes, trades
 from ..models import props as p
 from ..sheet import Sheet, Still
@@ -72,6 +73,13 @@ def items():
         *_swaying("keep_banner", (36, 51), (18, 48), lambda: p.banner(_crown, True), 5, 2.4, 0.55),
         _still("portrait", p.portrait, (36, 45), (18, 42), **WALL),
         _still("keep_shield", p.shield, (36, 36), (18, 37), **WALL),
+        *_swaying("fish_tapestry", (36, 51), (18, 48), h.fish_tapestry, 5, 2.4, 0.55),
+        _still("duchess", h.duchess, (36, 45), (18, 42), **WALL),
+        *_swaying("bone_tapestry", (36, 51), (18, 48), h.bone_tapestry, 5, 2.4, 0.55),
+        _still("hound_medallion", h.hound_medallion, (36, 36), (18, 35), **WALL),
+        *_swaying("hanging_vines", (42, 54), (21, 50), h.hanging_vines, 2, 3.4, 0.8),
+        _still("fossil", h.fossil, (48, 36), (24, 35), **WALL),
+        _still("keep_poster", h.keep_poster, (36, 45), (18, 42), **WALL),
         *_swaying("chain", (18, 45), (9, 43), p.chain, 6, 2.6),
         _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL),
         _still("collar_rack", pastimes.collar_rack, (57, 36), (28.5, 34), **WALL),
