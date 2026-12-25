@@ -97,10 +97,12 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		var place := ChapterMap.pixels_of(Rect2i(patch[1], piece.size))
 		piece.position.y += DungeonTheme.PATCH_ROW * _map.height_level(patch[1])
 		canvas.draw_texture_rect_region(look.patches, place, ChapterMap.pixels_of(piece))
-	for cell: Vector2i in ChapterMap.cells_in(decor.area):
-		if _shape.is_floor(cell):
-			_paint_shadows(canvas, look, cell)
-			_cast_block(canvas, look, cell)
+	# Uma volta para cada sombra. A do bloco solto não tem textura, e revezar as duas casa por casa
+	# partia o desenho da sala em centenas de pedidos.
+	var floors := ChapterMap.cells_in(decor.area).filter(_shape.is_floor)
+	for cell: Vector2i in floors:
+		_paint_shadows(canvas, look, cell)
+	_cast_blocks(canvas, look, floors)
 	for one: Array in decor.pedestals:
 		Pedestal.paint_base(canvas, look, one[0], one[1])
 	for corner: Vector2 in decor.piers:
@@ -250,33 +252,48 @@ func _starts_shade(cell: Vector2i, step: Vector2i, level: int) -> bool:
 	return not (_shades(cell + before, level) or _shades(cell + before + step, level))
 
 
-## A sombra comprida de um bloco solto. Com as quatro faces à vista, só a de toda parede não
-## bastava, e ele se lia como um buraco. A luz vem do alto e da esquerda, e por isso a sombra sai
-## na diagonal da quina do norte e da do oeste, e no canto de dentro a de cima emenda na do lado.
-func _cast_block(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+## A sombra comprida dos blocos soltos. Com as quatro faces à vista, só a de toda parede não
+## bastava, e eles se liam como buracos. Vai num pedido só para a sala inteira, porque cada
+## polígono à parte seria um.
+func _cast_blocks(canvas: CanvasItem, look: DungeonTheme, floors: Array) -> void:
+	var points := PackedVector2Array()
+	var triangles := PackedInt32Array()
+	for cell: Vector2i in floors:
+		for reach: float in BLOCK_CAST:
+			var outline := _block_cast(cell, reach)
+			for i: int in range(2, outline.size()):
+				triangles.append_array([points.size(), points.size() + i - 1, points.size() + i])
+			points.append_array(outline)
+	if triangles:
+		var shade := PackedColorArray([Color(look.colors[0], BLOCK_CAST_FORCE)])
+		RenderingServer.canvas_item_add_triangle_array(
+			canvas.get_canvas_item(), triangles, points, shade
+		)
+
+
+## O pedaço dessa sombra que cai numa casa, até reach da parede, a partir do canto do noroeste,
+## de onde se vê todos os outros. A luz vem do alto e da esquerda, e por isso a sombra sai na
+## diagonal da quina do norte e da do oeste, e no canto de dentro a de cima emenda na do lado.
+func _block_cast(cell: Vector2i, reach: float) -> PackedVector2Array:
 	var west := _casts(cell + Vector2i.LEFT)
 	var north := _casts(cell + Vector2i.UP)
 	var corner := _casts(cell - Vector2i.ONE)
 	if not (west or north or corner):
-		return
-	var shade := Color(look.colors[0], BLOCK_CAST_FORCE)
+		return PackedVector2Array()
 	var tile := float(TileAtlas.TILE)
-	canvas.draw_set_transform(Vector2(cell) * tile)
-	for reach: float in BLOCK_CAST:
-		var start := 0.0 if corner else reach
-		var outline := PackedVector2Array([Vector2.ZERO])
-		if north:
-			outline.append_array([Vector2(tile, 0.0), Vector2(tile, reach)])
-		else:
-			outline.append(Vector2(reach, start))
-		if north == west:
-			outline.append(Vector2(reach, reach))
-		if west:
-			outline.append_array([Vector2(reach, tile), Vector2(0.0, tile)])
-		else:
-			outline.append(Vector2(start, reach))
-		canvas.draw_colored_polygon(outline, shade)
-	canvas.draw_set_transform(Vector2.ZERO)
+	var start := 0.0 if corner else reach
+	var outline := PackedVector2Array([Vector2.ZERO])
+	if north:
+		outline.append_array([Vector2(tile, 0.0), Vector2(tile, reach)])
+	else:
+		outline.append(Vector2(reach, start))
+	if north == west:
+		outline.append(Vector2(reach, reach))
+	if west:
+		outline.append_array([Vector2(reach, tile), Vector2(0.0, tile)])
+	else:
+		outline.append(Vector2(start, reach))
+	return Transform2D(0.0, Vector2(cell) * tile) * outline
 
 
 ## O bloco solto que faz essa sombra. A parede que continua um degrau faz só a dele.
