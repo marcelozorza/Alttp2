@@ -32,7 +32,7 @@ const MIDDLE_SHARE := 0.25
 const SOUNDS := {
 	# Giorgino
 	&"step": [-9.0, 0.1],
-	&"dash": [-10.0, 0.05],
+	&"dash": [-9.5, 0.05],
 	&"bump": [-10.0, 0.08],
 	&"hurt": [-4.0, 0.05],
 	&"low_health": [-16.0, 0.0],
@@ -43,7 +43,7 @@ const SOUNDS := {
 	&"ledge_drop": [-12.0, 0.05],
 	&"fall": [-8.0, 0.0],
 	# Orelhas de voo
-	&"ears_flap": [-10.0, 0.03],
+	&"ears_flap": [-7.0, 0.03],
 	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
 	&"ears_ready": [-18.0, 0.0],
 	&"ears_miss": [-8.0, 0.0],
@@ -62,13 +62,13 @@ const SOUNDS := {
 	&"deny_ice": [-2.0, 0.04],
 	&"deny_fire": [-10.5, 0.05],
 	# Ferramentas
-	&"fire_shoot": [-8.0, 0.05],
-	&"fire_hit": [-10.0, 0.06],
+	&"fire_shoot": [-9.0, 0.05],
+	&"fire_hit": [-10.5, 0.06],
 	&"bomb_place": [-8.0, 0.04],
 	&"explosion": [-2.0, 0.05],
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-12.0, 0.06],
-	&"fire_out": [-6.0, 0.04],
+	&"fire_out": [-4.5, 0.04],
 	# Osso bumerangue: o lance, a batida no que é duro e a volta à pata.
 	&"boomerang_throw": [-7.5, 0.03],
 	&"bone_clack": [-3.0, 0.05],
@@ -84,7 +84,7 @@ const SOUNDS := {
 	&"flamethrower": [-8.0, 0.05],
 	&"glide": [-8.0, 0.03],
 	# Baús, chaves e portas
-	&"chest_open": [-6.0, 0.03],
+	&"chest_open": [-4.5, 0.03],
 	&"item_tool": [-4.0, 0.0],
 	&"item_heart": [-4.0, 0.0],
 	&"item_key": [-6.0, 0.0],
@@ -104,8 +104,8 @@ const SOUNDS := {
 	# Mecanismos de sala
 	&"crystal_orange": [-7.0, 0.0],
 	&"crystal_blue": [-6.5, 0.0],
-	&"switch_press": [-8.0, 0.0],
-	&"switch_release": [-10.0, 0.0],
+	&"switch_press": [-4.5, 0.0],
+	&"switch_release": [-6.0, 0.0],
 	&"switch_lock": [0.0, 0.0],
 	&"plate_tick": [-4.0, 0.0],
 	&"plate_last": [-3.0, 0.0],
@@ -123,12 +123,12 @@ const SOUNDS := {
 	# Inimigos
 	&"enemy_hit": [-6.0, 0.06],
 	&"enemy_die": [-6.0, 0.06],
-	&"enemy_windup": [-10.0, 0.05],
-	&"enemy_lunge": [-10.0, 0.06],
-	&"grenade_throw": [-10.0, 0.05],
+	&"enemy_windup": [-12.0, 0.05],
+	&"enemy_lunge": [-11.0, 0.06],
+	&"grenade_throw": [-11.0, 0.05],
 	&"grenade_burst": [-6.0, 0.04],
 	# Chefes
-	&"boss_wake": [-4.0, 0.0],
+	&"boss_wake": [-4.5, 0.0],
 	&"boss_windup": [-8.0, 0.0],
 	&"boss_slam": [-2.0, 0.03],
 	&"boss_charge": [-6.0, 0.03],
