@@ -32,6 +32,9 @@ var _is_planted := false
 ## cima do chão atrás de uma parede fina vai à parte, pela linha de casas.
 var _stands: Array[Array] = []
 var _tips: Dictionary[int, Array] = {}
+## Os nós das pontas, pela linha de casas, e o pai deles.
+var _rows: Dictionary[int, Tips] = {}
+var _front: Node2D
 
 
 ## Uma lança: o pé dela, em pixels do mundo, e se na mesma casa há face da parede logo atrás, logo
@@ -71,6 +74,10 @@ func _init(
 ## Uma parede rachada se ergueu ou caiu: as lanças mudam na próxima pintura.
 func uproot() -> void:
 	_is_planted = false
+	if _front:
+		_add_rows()
+	for tips: Tips in _rows.values():
+		tips.queue_redraw()
 
 
 func paint(canvas: CanvasItem) -> void:
@@ -83,19 +90,35 @@ func paint_tips(canvas: CanvasItem, row: int) -> void:
 	_stamp(canvas, _tips.get(row, []))
 
 
+## O pé de cada lança, em pixels do mundo.
+func feet() -> Array[Vector2]:
+	_plant()
+	var all: Array[Vector2] = []
+	for piece: Array in _stands:
+		var place: Rect2 = piece[0]
+		all.append(Vector2(place.get_center().x, place.end.y))
+	return all
+
+
 ## Um nó com as pontas de cada linha em que pode haver alguma, para ficar entre os personagens.
 func make_tips() -> Node2D:
-	var all := Node2D.new()
-	all.y_sort_enabled = true
+	_front = Node2D.new()
+	_front.y_sort_enabled = true
+	_add_rows()
+	return _front
+
+
+func _add_rows() -> void:
 	for y: int in range(_room.position.y + 1, _room.end.y):
 		var cells := ChapterMap.cells_in(Rect2i(_room.position.x, y, _room.size.x, 1))
-		if cells.any(_backs_onto_floor):
-			var tips := Tips.new()
-			tips.railing = self
-			tips.row = y
-			tips.position.y = (y + 0.5) * TileAtlas.TILE
-			all.add_child(tips)
-	return all
+		if _rows.has(y) or not cells.any(_backs_onto_floor):
+			continue
+		var tips := Tips.new()
+		tips.railing = self
+		tips.row = y
+		tips.position.y = (y + 0.5) * TileAtlas.TILE
+		_front.add_child(tips)
+		_rows[y] = tips
 
 
 func _backs_onto_floor(cell: Vector2i) -> bool:
