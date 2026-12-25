@@ -583,6 +583,9 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 			elif _player.has_tool(Item.Id.STRONG_SPRING if _is_tall(next) else Item.Id.SPRING):
 				result.append([far, 4, Move.LEDGE_UP, dir])
 	if flying:
+		if _grid[cell] == Cell.DROP:
+			# Parar de voar em cima do buraco leva ao andar de baixo.
+			result.append([_landing_under(cell), 4, Move.FALL, Vector2i.ZERO])
 		return result
 	if _stairs.has(cell):
 		result.append([_stairs[cell], 4, Move.STAIRS, Vector2i.UP])
@@ -956,15 +959,13 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
 	_release_all()
 	var room := _chapter.rooms.of_cell(cell)
-	var action := _action_for(dir)
-	Input.action_press(action)
 	for _i: int in 90:
+		for each: Vector2i in DIRS:
+			_press(_action_for(each), each == dir and not _falling() and not get_tree().paused)
 		await _frames(1)
-		if _falling() or get_tree().paused:
-			Input.action_release(action)
 		if _chapter.rooms.current == room and not get_tree().paused:
 			break
-	Input.action_release(action)
+	_release_all()
 	await _frames(40)
 	if _here() != cell:
 		_why = "a passagem para %s deixou o Giorgino em %s" % [cell, _here()]
