@@ -76,6 +76,8 @@ func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) ->
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	var look := decor.look
 	_paint_trail(canvas, decor)
+	if decor.ground.burrows.is_finite():
+		canvas.draw_texture(look.burrows, decor.ground.burrows)
 	# A passadeira passa embaixo do tapete do centro, e os trilhos, em cima da plataforma.
 	if look.rug:
 		_paint_tracks(canvas, decor)

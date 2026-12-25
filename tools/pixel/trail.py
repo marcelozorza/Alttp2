@@ -28,6 +28,8 @@ COLUMNS = len(SIDES) + 4
 # Do meio do caminho à beira dele, e o raio da curva por dentro.
 HALF = 33
 TURN = 16
+# Onde começa cada laje das duas fiadas, uma de cada lado do caminho.
+COURSES = ((12, 41, 76, 104, 141, 170), (0, 37, 66, 101, 131, 167))
 
 
 class Tread:
@@ -40,6 +42,11 @@ class Tread:
         self.y, self.x = np.mgrid[0:SPAN, 0:SPAN]
         self.far = self.reach(self.x + 0.5, self.y + 0.5)
         self.image = np.zeros((SPAN, SPAN, 4), np.uint8)
+
+    def away(self, side):
+        """A que distância de um dos lados da casa fica cada pixel."""
+        u, v = self.x % T + 0.5, self.y % T + 0.5
+        return (v, T - u, T - v, u)[side]
 
     def reach(self, x, y):
         """A que distância do meio do caminho fica um ponto, pela casa de cada pixel."""
@@ -75,6 +82,10 @@ class Tread:
         """Um tom por cima do piso, que o deixa ver embaixo."""
         self.image[mask, :3] = palette.ramp(ramp or self.floor)[index]
         self.image[mask, 3] = alpha
+
+    def dot(self, spot, index, ramp=None, alpha=255):
+        """Um ponto só, que dá a volta no quadrado."""
+        self.image[spot[0] % SPAN, spot[1] % SPAN] = (*palette.ramp(ramp or self.floor)[index], alpha)
 
     def fill(self, mask, index, ramp=None):
         colors = np.array(palette.ramp(ramp or self.floor), np.uint8)
@@ -114,59 +125,47 @@ class Tread:
                 yield row, column, turn, pick
 
 
-def _flags(seed):
-    """Lajes de uma a duas meias casas de lado, num quadrado que se repete."""
-    side = SPAN // 24
-    grid = -np.ones((side, side), int)
-    draw = np.random.default_rng(seed)
-    for count, spot in enumerate(np.ndindex(side, side)):
-        if grid[spot] >= 0:
-            continue
-        sizes = [(2, 2), (1, 2), (2, 1), (2, 2), (1, 2)] if draw.uniform() < 0.7 else []
-        for tall, wide in [*(sizes[i] for i in draw.permutation(len(sizes))), (1, 1)]:
-            cells = [((spot[0] + a) % side, (spot[1] + b) % side) for a in range(tall) for b in range(wide)]
-            if all(grid[cell] < 0 for cell in cells):
-                for cell in cells:
-                    grid[cell] = count
-                break
-    return grid
-
-
-def _paving(c, tones, share, loose=26):
-    """Lajes do próprio caminho, no lugar das do piso, com a junta rasa e a quina redonda. tones
-    são os dois tons delas em cada altura, e share, quantas ficam com o mais claro. Devolve onde
-    elas estão e o que é junta."""
-    wave = [np.round((c.noise(24, salt, 2) - 0.5) * 3.4).astype(int) for salt in (5, 6)]
-    grid = _flags(c.seed)
-    labels = grid[(c.y + wave[0]) % SPAN // 24, (c.x + wave[1]) % SPAN // 24]
-    labels, far = c.pieces(labels)
+def _paving(c, tones, share, gone):
+    """Lajes atravessadas, no lugar das do piso, uma fiada de cada lado do caminho. Cada uma vai até
+    onde quer, umas se partiram em duas e de outras, gone de cada uma, só ficou o buraco, que o piso
+    tapou. tones são os dois tons delas em cada altura, e share, quantas ficam com o mais claro.
+    Devolve onde elas estão e o que é junta."""
+    wave = [(c.noise(26, salt, 2) - 0.5) * 7 for salt in (5, 6)]
+    near = np.argmin([c.away(side) for side in c.sides], axis=0) if c.sides else np.zeros(c.x.shape, int)
+    side = np.array(c.sides or [c.corner])[near]
+    along = np.where(side % 2 == 0, c.x + wave[0], c.y + wave[1]) % SPAN
+    course = np.where(side % 3 == 0, *(np.searchsorted(starts, along, "right") % 6 for starts in COURSES))
+    slab = side * 10 + course if c.sides else side
+    draw = np.random.default_rng(c.seed).uniform(0, 1, (4, 60))[:, slab]
+    split = (draw[0] < 0.4) & (c.far > 12 + 8 * draw[1] + wave[0] * 0.3)
+    labels = slab * 2 + split
     slope, distance = bevel(labels, 2.5)
-    laid = far + (per_label(labels, c.seed + 1) - 0.5) * loose < HALF - 3
+    laid = c.far + wave[1] * 0.6 < HALF - 9 * draw[2] ** 2
+    laid &= (per_label(labels, c.seed + 3) > gone) | (c.far < 5)
     # A quina de fora some, como numa laje gasta.
     full = np.mean([shift(laid, a, b) for a in (-3, 0, 3) for b in (-3, 0, 3)], axis=0)
     laid &= (full > 0.5) | (c.far < 6)
     low, high = tones[c.level]
-    base = np.where(per_label(labels, c.seed + 2) < share[c.level], high, low)
-    grain = c.noise(9, 7)
-    # O meio, onde mais se pisa, é liso, e a junta quase some.
-    deep = np.where(c.far < 16, 0.07, 0.13)
-    value = (base + 0.5) / 7 + relief(slope * 1.3 + grain * 1.0, 0.11) - deep * (distance < 1)
+    base = np.where((per_label(labels, c.seed + 2) < share[c.level]) & bool(c.sides), high, low)
+    joint = laid & (distance < 1)
+    # O meio, onde mais se pisa, é liso.
+    value = (base + 0.5) / 7 + relief(slope * 1.2 + c.noise(9, 7) * 0.9, 0.11) + np.where(c.far < 18, 0.03, 0)
     c.fill(laid, quantize(value, c.floor))
+    c.fill(joint, low - 1 - (c.far > 20))
     rim = laid & ~(shift(laid, 1) & shift(laid, -1) & shift(laid, 0, 1) & shift(laid, 0, -1)) & (c.far > 6)
-    c.fill(rim, np.maximum(low - 2, 0))
-    return laid, laid & (distance < 1)
+    c.fill(rim, low - 1)
+    return laid, joint | rim
 
 
 def stone(c):
-    """Lajes gastas, um pouco mais claras."""
-    _paving(c, ((3, 3), (3, 4), (4, 5)), (0.0, 0.7, 0.4))
+    """Lajes gastas."""
+    _paving(c, ((3, 4), (4, 4), (5, 5)), (0.12, 0.0, 0.0), 0.10)
 
 
 def moss(c):
     """Lajes claras com capim nas juntas. Uma ou outra já se soltou."""
-    laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.6, 0.6, 0.5), 34)
-    green = joint & (c.noise(16, 20) > 0.52)
-    c.fill(green, 2, "moss_wall")
+    _laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.72, 0.72, 0.6), 0.2)
+    c.fill(joint & (c.noise(16, 20) > 0.5), 2, "moss_wall")
 
 
 def kennel(c):
@@ -179,10 +178,14 @@ def kennel(c):
     joint = edge_distance(labels, 2) < 1
     worn = far + (per_label(labels, c.seed) - 0.5) * 24 < HALF - 1
     smooth = far + (per_label(labels, c.seed + 1) - 0.5) * 20 < HALF - 17
-    c.veil(worn, 6, 16)
-    c.veil(smooth, 6, 30)
-    c.veil(worn & joint, 4, 60)
-    c.veil(smooth & joint, 4, 100)
+    c.veil(worn, 6, 14)
+    c.veil(smooth, 6, 26)
+    c.veil(worn & joint, 4, 50)
+    c.veil(smooth & joint, 4, 86)
+    for row, column, turn, pick in c.strewn(70, HALF - 15, HALF + 4):
+        for step in range(round(5 + 5 * pick)):
+            spot = row + round(math.sin(turn * 3) * step), column + round(math.cos(turn * 3) * step)
+            c.dot(spot, 3 if pick > 0.4 else 2, "leaf_dry", 170)
 
 
 def windmill(c):
@@ -192,11 +195,11 @@ def windmill(c):
     lying = [side for side in c.sides if side % 2 == 0]
     far = c.reach(c.x + 0.5, plank * 16 + 8.0) if lying else c.far
     edge = far + (per_label(labels, c.seed + 1) - 0.5) * 24 + (c.noise(6, 3, 2) - 0.5) * 8
-    c.veil(edge < HALF, 5, 22)
-    c.veil(edge < HALF - 15, 5, 36)
+    c.veil(edge < HALF, 5, 20)
+    c.veil(edge < HALF - 15, 5, 34)
     flour = c.noise(30, 9) - c.far * 0.006
     c.veil((flour > 0.42) & (edge < HALF - 6), 3, 44, "bone")
-    c.veil(c.prints(5.4) & (c.image[..., 3] > 0), 1, 90)
+    c.veil(c.prints(5.2, 0.45) & (c.image[..., 3] > 0), 1, 64)
 
 
 def ice(c):
@@ -205,18 +208,24 @@ def ice(c):
     edge = c.far + (lumps - 0.5) * 22 + (crumbs - 0.5) * 12
     c.veil(edge < HALF, 3, 34)
     c.veil(edge < HALF - 12, 3, 56)
-    marks = c.prints(5.6, 0.9)
+    marks = c.prints(5.6, 0.8)
     c.veil(shift(marks, 1) & ~marks, 6, 150)
-    c.veil(marks, 2, 110)
+    c.veil(marks, 2, 104)
 
 
 def mine(c):
-    """Terra batida, com cascalho nas beiras."""
+    """Terra batida, com cascalho nas beiras, para onde os pés e as rodas o empurraram."""
     lumps, crumbs = c.noise(26, 1), c.noise(6, 2, 2)
-    edge = c.far + (lumps - 0.5) * 20 + (crumbs - 0.5) * 12
-    c.veil(edge < HALF + 2, 5, 34)
-    c.veil(edge < HALF - 12, 5, 54)
-    c.veil(c.prints(5.4, 0.6), 0, 80)
+    edge = c.far + (lumps - 0.5) * 16 + (crumbs - 0.5) * 10
+    c.veil(edge < HALF - 2, 5, 26)
+    c.veil(edge < HALF - 13, 5, 44)
+    c.veil(c.prints(5.2, 0.5), 0, 84)
+    for row, column, turn, pick in c.strewn(330, HALF - 7, HALF + 7, 5):
+        wide, tall = 2 + round(pick * 1.6), 2 + (turn > 0.75)
+        for b in range(wide):
+            c.dot((row + tall, column + b), 1, None, 200)
+            for a in range(tall):
+                c.dot((row + a, column + b), 5 - (a > 0) - (b == wide - 1), None, 255)
 
 
 TRAILS = {"stone": stone, "ice": ice, "moss": moss, "kennel": kennel, "windmill": windmill, "mine": mine}

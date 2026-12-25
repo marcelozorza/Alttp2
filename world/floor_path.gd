@@ -114,16 +114,20 @@ func line_up(open_floor: Rect2i) -> Array[Rect2i]:
 
 
 ## Liga cada passagem a uma das peças do centro, que ficam em places, às outras passagens ou à
-## porta de dentro mais perto.
-func link(places: Array[Rect2]) -> void:
+## porta de dentro mais perto. Com laid, a rede já começa com o que há em outra da mesma sala.
+func link(places: Array[Rect2], laid: FloorPath = null) -> void:
 	for place: Rect2 in places:
 		for cell: Vector2i in ChapterMap.cells_in(_inside_of(place)):
 			_floor.erase(cell)
 	_build_graph()
+	if laid:
+		_follow(laid)
 	# Uma peça do centro pode ficar bem na frente de uma passagem.
 	var is_open := func(one: Vector3i) -> bool: return _graph.has_point(_point_of(one))
 	_doors = _doors.filter(is_open)
 	var left := _gates.filter(is_open)
+	# As outras vão ter com as que já têm caminho.
+	left.sort_custom(func(a: Vector3i, b: Vector3i) -> bool: return _is_on(a) and not _is_on(b))
 	for place: Rect2 in places:
 		left = _join(left, _add_hub(place))
 	while left:
@@ -135,9 +139,21 @@ func link(places: Array[Rect2]) -> void:
 	_write_down()
 
 
+func _follow(laid: FloorPath) -> void:
+	for vertex: Vector2i in laid.links:
+		for way: int in [Way.RIGHT, Way.DOWN]:
+			if laid.links[vertex] >> way & 1:
+				_lay([vertex, vertex + WAYS[way]])
+	docks.merge(laid.docks)
+
+
+func _is_on(gate: Vector3i) -> bool:
+	return links.has(Vector2i(gate.x, gate.y))
+
+
 ## Acerta os caminhos de todas as salas uns com os outros: recolhe as pontas soltas e tira os que
-## ficam curtos demais. Os trilhos ficam como estão. Devolve os sentidos de cada vértice, com os
-## de todas as salas que o dividem.
+## ficam curtos demais. Devolve os sentidos de cada vértice, com os de todas as salas que o
+## dividem.
 static func settle(paths: Array[FloorPath]) -> Dictionary[Vector2i, int]:
 	for path: FloorPath in paths:
 		path._draw_in(paths)
@@ -179,8 +195,6 @@ static func _reached_from(
 
 
 func _forget(line: Array[Vector2i]) -> void:
-	if _kind == Kind.RAILS:
-		return
 	for vertex: Vector2i in line:
 		links.erase(vertex)
 		docks.erase(vertex)
@@ -192,8 +206,6 @@ func _forget(line: Array[Vector2i]) -> void:
 ## de others, fica. O pedaço curto que sobra, solto dos dois lados, sai inteiro. O piso gasto que
 ## acaba na divisa com uma sala sem ele para uma casa antes, para se desfazer deste lado.
 func _draw_in(others: Array[FloorPath]) -> void:
-	if _kind == Kind.RAILS:
-		return
 	var inner := Rect2i(_area.position + Vector2i.ONE, _area.size - Vector2i.ONE)
 	for vertex: Vector2i in links.keys():
 		if not _is_loose(vertex, others):

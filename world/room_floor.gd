@@ -52,6 +52,8 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## O piso gasto de porta a porta: [casa da folha, casa da sala].
 var trail: Array[Array] = []
+## O canto do chão que o chefe revolveu (DungeonTheme.burrows), em pixels do mundo, na sala dele.
+var burrows := Vector2.INF
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
 ## As peças dos trechos largos, do mesmo jeito.
@@ -66,8 +68,10 @@ var _is_lair: bool
 ## Casas embaixo de uma peça grande, de uma poça, de um caminho ou do trilho de um bloco
 ## pesado.
 var _taken := {}
-## O caminho de porta a porta, nos temas que têm um.
+## Os caminhos de porta a porta: o dos trilhos ou da passadeira e o do piso gasto. Só a mina tem os
+## dois.
 var _path: FloorPath
+var _walk: FloorPath
 
 
 ## Uma peça do centro: o desenho, o pedaço dele, em pixels do mundo, e o lugar, em
@@ -89,14 +93,14 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	_is_lair = hosts_boss
 	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
 		take(GateMechanism.rail_of(map, block, area))
-	if look.track or look.trail:
-		_path = FloorPath.new(map, area, _taken, _kind_of_path())
+	_find_way()
 	if hosts_boss and look.arena:
 		_lay_arena()
 	if not emblems:
 		_place_emblems()
-	if _path:
-		_lay_path()
+	_lay_path()
+	if hosts_boss and look.burrows and emblems:
+		burrows = emblems[0].place.get_center() * TileAtlas.TILE - look.burrows.get_size() / 2.0
 
 
 ## Enche o chão que sobrou. torches são os cantos das tochas da sala, em pixels do mundo.
@@ -221,7 +225,7 @@ func soil_at(point: Vector2, pools: Image) -> StringName:
 	if not _map.is_clear(cell):
 		return PawPrints.NONE
 	# O piso gasto é o mesmo chão, fora entre os trilhos.
-	var is_worn := _look.trail and not tracks and _path.cells.has(cell)
+	var is_worn := _walk and _walk.cells.has(cell) and not (_path and _path.cells.has(cell))
 	if _has_emblem(cell) or _taken.has(cell) and not is_worn:
 		return PawPrints.HARD
 	return _look.soil
@@ -294,8 +298,9 @@ func _show_off_chest(turn: int) -> bool:
 ## ela sai um pouco do meio para ficar na linha das passagens.
 func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
 	var spots: Array[Rect2i] = [open_floor]
-	if _path and open_floor.size != Vector2i.ONE:
-		spots = _path.line_up(open_floor)
+	var path := _path if _path else _walk
+	if path and open_floor.size != Vector2i.ONE:
+		spots = path.line_up(open_floor)
 	for spot: Rect2i in spots:
 		var kind := _emblem_for(spot, turn, gap)
 		if kind < 0:
@@ -322,44 +327,48 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 	return -1
 
 
-func _kind_of_path() -> FloorPath.Kind:
+func _find_way() -> void:
 	if _look.track:
-		return FloorPath.Kind.RUNNER if _look.rug else FloorPath.Kind.RAILS
-	return FloorPath.Kind.TRAIL
+		var kind := FloorPath.Kind.RUNNER if _look.rug else FloorPath.Kind.RAILS
+		_path = FloorPath.new(_map, _area, _taken, kind)
+	if _look.trail:
+		_walk = FloorPath.new(_map, _area, _taken, FloorPath.Kind.TRAIL)
 
 
 ## Liga as passagens e as peças do centro. A plataforma giratória da mina só fica onde chega uma
-## via, e a sala sem via nenhuma leva só o chão batido.
+## via, e o chão batido segue os trilhos e vai também às portas a que eles não chegam.
 func _lay_path() -> void:
 	var places: Array[Rect2] = []
 	places.assign(emblems.map(func(one: Emblem) -> Rect2: return one.place))
-	_path.link(places)
-	if _look.track and not _look.rug:
+	if _path:
+		_path.link(places)
+	if _path and not _look.rug:
 		if emblems and not _path.docks:
 			emblems.clear()
-			_retrace(FloorPath.Kind.RAILS)
+			places.clear()
+			_find_way()
+			_path.link(places)
 		tracks = MineTrack.new(_path).pieces
-		if not _path.links:
-			_retrace(FloorPath.Kind.TRAIL)
-	_taken.merge(_path.cells)
-
-
-func _retrace(kind: FloorPath.Kind) -> void:
-	_path = FloorPath.new(_map, _area, _taken, kind)
-	_path.link([])
+	if _walk:
+		_walk.link(places, _path)
+	for path: FloorPath in [_path, _walk]:
+		if path:
+			_taken.merge(path.cells)
 
 
 ## Acerta os caminhos das salas uns com os outros, com todas elas já prontas, e põe no lugar as
 ## peças da passadeira e do piso gasto.
 static func tuck_in(floors: Array[RoomFloor]) -> void:
-	var with_path := floors.filter(func(one: RoomFloor) -> bool: return one._path != null)
 	var paths: Array[FloorPath] = []
-	paths.assign(with_path.map(func(one: RoomFloor) -> FloorPath: return one._path))
+	for one: RoomFloor in floors:
+		var path := one._path if one._look.rug else one._walk
+		if path:
+			paths.append(path)
 	var whole := FloorPath.settle(paths)
-	for one: RoomFloor in with_path:
+	for one: RoomFloor in floors:
 		if one._look.rug:
 			one._roll_out(whole)
-		if one._look.trail:
+		if one._walk:
 			one._wear_down()
 
 
@@ -379,7 +388,7 @@ func _roll_out(whole: Dictionary[Vector2i, int]) -> void:
 ## Onde o piso gasto passa por dois lados de uma casa que não se tocam, vai uma peça para cada um.
 ## Nos temas em que ele tem lajes próprias, a folha tem um grupo de linhas para cada altura.
 func _wear_down() -> void:
-	var sides := _path.sides_of_cells()
+	var sides := _walk.sides_of_cells()
 	var rows := WORN_PATTERN * WORN_PATTERN
 	var heights := _look.trail.get_height() / int(TileAtlas.TILE) / rows
 	for cell: Vector2i in sides:

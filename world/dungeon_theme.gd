@@ -190,6 +190,8 @@ var embers := {}
 ## por cima do abismo.
 var lair: Texture2D
 var arena: Texture2D
+## O que o chefe revolveu do chão, com a peça do centro no meio dele, embaixo dela e dos trilhos.
+var burrows: Texture2D
 var lair_hangs := false
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
@@ -504,6 +506,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._host_over_pit(
 				load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res")
 			)
+			theme.burrows = load("res://art/burrows.res")
 			theme._house("beetle")
 			theme.pairs = 1
 			theme.water = Water.CLEAR
