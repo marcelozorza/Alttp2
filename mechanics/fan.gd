@@ -10,6 +10,8 @@ extends StaticBody2D
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
+## Grupo do nó, para o buraco (world/hole_field.gd) saber que casas estão no vento.
+const GROUP := &"fans"
 const SIZE := Vector2(24.0, 16.0)
 const SHEET := preload("res://art/fan.res")
 
@@ -19,6 +21,7 @@ var _active := false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
 
@@ -26,6 +29,11 @@ func _ready() -> void:
 func set_active(active: bool) -> void:
 	_active = active
 	queue_redraw()
+
+
+## Diz se o ponto fica na faixa de vento, com o ventilador ligado ou não.
+func reaches(point: Vector2) -> bool:
+	return Wind.covers(global_position, direction, point)
 
 
 func _physics_process(delta: float) -> void:

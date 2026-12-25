@@ -2,7 +2,8 @@ class_name FloorsData
 ## Bancada das passagens que não são porta: a escadaria, a escada entre andares e o
 ## buraco que leva ao andar de baixo. Não faz parte do jogo, e só o teste
 ## tools/floors_test.gd a abre. São duas salas de tamanho livre, uma o andar de cima e
-## a outra o de baixo, com um buraco comum ao lado de onde se cai.
+## a outra o de baixo, com um buraco comum ao lado de onde se cai e outro na ponta de
+## uma faixa de vento.
 ##
 ## Confira com: python3 tools/check_chapter.py tools/bench/floors_data.gd
 
@@ -14,8 +15,8 @@ const MAP := [
 	"#dddddddddd≡≡dddddddddd#  #.........,,,......#",
 	"#......................#  #..................#",
 	"#......................#  #..................#",
-	"#...@......▽▽▽.........#  #..................#",
-	"#..........▽▽▽.........#  #.......*..........#",
+	"#...@......▽▽▽.........#  #.⇒....,,..........#",
+	"#..........▽▽▽.........#  #......,,.........*#",
 	"#......................#  ####################",
 	"#......................#                      ",
 	"########################                      ",

@@ -6,7 +6,8 @@ extends PlayTest
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
 ## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
-## Confere também quem cai de novo ao pousar e o osso no ar durante a troca de andar.
+## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o osso no
+## ar durante a troca de andar.
 ## No fim, solta a chama por cima do buraco, que não é parede.
 
 const BENCH := "res://tools/bench/floors_data.gd"
@@ -25,6 +26,7 @@ func _run() -> void:
 	await _check_stairwell()
 	await _check_fall()
 	await _check_second_fall()
+	await _check_windy_fall()
 	await _check_bone()
 	await _check_fire_over_hole()
 	await _finish_checks("ANDARES")
@@ -111,6 +113,30 @@ func _check_second_fall() -> void:
 			_release_all()
 	_expect("queda dupla: cai de novo ao pousar", falls == 2)
 	_expect("queda dupla: volta ao andar de baixo, %s" % _here(), _here() == Vector2i(35, 3))
+
+
+## Quem o vento leva para o buraco volta para fora da faixa. Na última casa em que pisou,
+## ele seria levado de novo, sem parar, até perder a vida toda. Durante a queda, nem o
+## vento o arrasta nem um golpe o tira dela.
+func _check_windy_fall() -> void:
+	await _go(Vector2i(31, 5))
+	_player.invulnerable = false
+	var health := _player.health
+	await _hold(&"move_down", 24)
+	for _i: int in PASSAGE:
+		await _frames(1)
+		if _falling():
+			break
+	_expect("vento: leva o Giorgino para o buraco", _falling())
+	var at := _player.global_position
+	await _frames(4)
+	_player.take_hit(2, Vector2.LEFT)
+	_expect("queda: o vento não o arrasta", _player.global_position == at)
+	_expect("queda: o golpe não o tira dela", _falling() and _player.health == health)
+	await _frames(Player.FALL_TICKS)
+	_expect("vento: volta para fora da faixa, %s" % _here(), _here() == Vector2i(31, 6))
+	_expect("vento: só a queda custa vida", _player.health == health - _player.hole_damage)
+	_player.invulnerable = true
 
 
 func _check_bone() -> void:

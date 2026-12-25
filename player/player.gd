@@ -277,16 +277,16 @@ func is_knocked_back() -> bool:
 
 
 ## Recebe a batida de outro corpo. Uma batida forte arremessa o personagem,
-## a menos que ele esteja caído, caso em que só muda de embalo.
+## a menos que ele esteja caído ou caindo, casos em que só muda de embalo.
 func add_impact_velocity(delta_velocity: Vector2) -> void:
 	velocity += delta_velocity
-	if delta_velocity.length() > recover_speed and not is_dead():
+	if delta_velocity.length() > recover_speed and not _is_down():
 		_enter(State.KNOCKBACK)
 
 
 func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 	velocity = new_velocity
-	if rebound > recover_speed and not is_dead():
+	if rebound > recover_speed and not _is_down():
 		_enter(State.KNOCKBACK)
 
 
@@ -294,11 +294,16 @@ func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 ## ignorados. O empurrão vem separado, pela física da batida. Sem vida, o
 ## personagem cai e avisa a cena, que mostra a tela de derrota.
 func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
-	if state == State.DEAD or is_invincible() or invulnerable:
+	if _is_down() or is_invincible() or invulnerable:
 		return
 	if sprint.invincible and state == State.RUN:
 		return
 	_lose_health(ceili(amount * damage_scale))
+
+
+## Sem vida ou caindo num buraco: nenhum golpe o atinge e nada o empurra.
+func _is_down() -> bool:
+	return state == State.DEAD or state == State.FALL
 
 
 ## Tira vida, liga a invencibilidade e, sem vida, derruba o personagem.
@@ -320,7 +325,7 @@ func _lose_health(amount: int) -> void:
 ## Empurrão de vento (mechanics/wind.gd): desloca o personagem sem tirar o
 ## controle dele, parando em paredes.
 func shove(motion: Vector2) -> void:
-	if state != State.DEAD:
+	if not _is_down():
 		move_and_collide(motion)
 
 
@@ -364,7 +369,7 @@ func _charged_attack() -> void:
 ## invencibilidade de um golpe. Com through, o buraco leva ao andar de baixo: back é
 ## onde se cai nele, e a queda não custa vida.
 func fall_into_hole(back: Vector2, through := false) -> void:
-	if state == State.DEAD or state == State.FALL:
+	if _is_down():
 		return
 	_fall_back = back
 	_falls_through = through
