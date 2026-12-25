@@ -223,9 +223,10 @@ def _gargoyle_head(m, mouth):
     eyes(m, 5.6, 1.6, 10.0, "fierce", RED_EYE, spread=0.36, depth=8)
 
 
-# Graus que a asa de longe vem para a frente na vista de lado. De quina, ela era um mastro
-# nas costas no mergulho, que a ergue mais, e uma orelha comprida no voo.
-SWEEPS = {"fly": 32.0, "windup": 38.0, "dive": 62.0}
+# Graus que cada asa vem para a frente na vista de lado, a de perto e a de longe. De quina, a de
+# longe era um mastro nas costas no mergulho e uma orelha comprida no voo. Na pousada ela se
+# dobra para trás, junto da de perto.
+SWEEPS = {"perch": (20.0, -85.0), "fly": (12.8, 32.0), "windup": (15.2, 38.0), "dive": (24.8, 62.0)}
 
 
 def gargoyle(clip, t, aside=False):
@@ -321,7 +322,7 @@ def gargoyle(clip, t, aside=False):
                 # Deitado o corpo, as asas seguem batendo de pé.
                 upright = rotation(6.0 - lean) if clip == "fly" else np.eye(3)
                 if aside:
-                    ahead = rotation(0, -SWEEPS[clip] * (1.0 if side > 0 else 0.4))
+                    ahead = rotation(0, -SWEEPS[clip][side > 0])
                     upright = rotation(*turned).T @ ahead @ rotation(*turned) @ upright
                     skin = WING_FAR if side > 0 else WING
                 wrist, *tips = (np.array(root) + upright @ (np.array(point) - np.array(root)) for point in (wrist, *tips))

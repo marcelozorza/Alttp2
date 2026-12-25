@@ -92,7 +92,8 @@ class _Passage:
         self.out.parts.append((kind, now.turn @ turn, now.at + now.turn @ at * now.scale, size * now.scale, material, blend * now.scale, extra * now.scale))
 
     def air(self, own, twin, later):
-        (at, draw, size, t, home), (there, _draw, sized, then, inner) = own, twin
+        at, draw, size, t, home = own
+        there, _draw, sized, then, inner = twin
         source, other, now = self.source.nodes[home], self.other.nodes[inner], self.out.nodes[home]
         spot = self._spot(home, _inside(source, at, np.eye(3))[0], _inside(other, there, np.eye(3))[0])
         return now.at + now.turn @ spot * now.scale, draw, self.mix(size, sized), self.mix(t, then) + later, home
