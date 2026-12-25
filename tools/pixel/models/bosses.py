@@ -244,6 +244,45 @@ def _gargoyle_head(m, mouth):
 # longe era um mastro nas costas no mergulho e uma orelha comprida no voo. Na pousada ela se
 # dobra para trás, junto da de perto.
 SWEEPS = {"perch": (20.0, -85.0), "fly": (12.8, 32.0), "windup": (15.2, 38.0), "dive": (24.8, 62.0)}
+# A batida de asa do voo: o t em que as asas estão no alto e em que chegam embaixo. A descida
+# leva quatro dos dez quadros, e a subida, seis.
+STROKE_TOP, STROKE_END = 0.36, 0.74
+# Do ombro ao punho e do punho a cada ponta de dedo: o comprimento, o ângulo no meio da batida
+# e quanto ele muda até cada fim dela, em graus. Os dedos de dentro giram menos, para as duas
+# asas não se cruzarem embaixo.
+FLY_ARM = (36.0, 17.0, 31.0)
+FLY_FINGERS = ((48.0, -8.0, 43.0), (49.0, -40.0, 35.0), (51.0, -67.0, 25.0), (56.0, -91.0, 14.0))
+
+
+def _stroke(t):
+    """Onde a asa está na batida, de 1, no alto, a -1, embaixo, e quanto ela se dobra, de 0
+    a 1. Só a subida é dobrada: aberta, a asa empurra o ar, e fechada, passa por ele."""
+    t = (t - STROKE_TOP) % 1.0
+    down = STROKE_END - STROKE_TOP
+    if t < down:
+        return math.cos(math.pi * t / down), 0.0
+    up = (t - down) / (1.0 - down)
+    return -math.cos(math.pi * up), math.sin(math.pi * up)
+
+
+def _flying_wing(side, t):
+    """O punho e as pontas da asa no voo, a partir do ombro. O braço puxa, e a mão chega um
+    quadro depois dele: fica para cima na descida e pende na subida."""
+    (beat, fold), late = _stroke(t), _stroke(t - 0.10)[0]
+    # Descendo, a asa vai também para a frente.
+    ahead = -8.0 + 6.0 * math.sin((t - STROKE_TOP) * TAU)
+
+    def reach(length, middle, swing, share, shut, back):
+        angle = math.radians(middle + swing * share)
+        return np.array([side * math.cos(angle) * length * shut, math.sin(angle) * length * shut, back])
+
+    wrist = reach(*FLY_ARM, beat, 1.0 - 0.14 * fold, ahead)
+    points = [wrist]
+    for i, (length, middle, swing) in enumerate(FLY_FINGERS):
+        # Dobrada, a mão cai, e os dedos se juntam.
+        middle -= fold * (25.0 - i * 5.0)
+        points.append(wrist + reach(length, middle, swing, late, 1.0 - 0.10 * fold, -5.0 + i * 1.4))
+    return points
 
 
 def gargoyle(clip, t, aside=False):
@@ -251,18 +290,25 @@ def gargoyle(clip, t, aside=False):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.12)
-    flap, mouth, nod = wave, 1.0, 0.0
-    # No ar ela se deita, com as pernas para trás, e o corpo sobe quando as asas descem. De
-    # frente e de costas se inclina menos, para o peito e as pernas continuarem à vista.
-    if aside:
-        lean, trail, hip, grip = 36.0, 74.0, np.array([0, 46.0 - wave * 3.4, -12.0]), (0, -0.5, 0.9)
-        left, right = (-30.0, 53.0 - wave * 2, 36.0), (30.0, 53.0 - wave * 2, 36.0)
-        feet = [hip + (-10.0, -41.0 - wave * 1.5, 1.0), hip + (10.0, -36.0 + wave * 1.5, 8.0)]
-    else:
-        lean, trail, hip, grip = 18.0, 34.0, np.array([0, 43.0 - wave * 3.4, -4.0]), (0, -0.8, 0.6)
-        left, right = (-29.0, 48.0 - wave * 2, 22.0), (29.0, 48.0 - wave * 2, 22.0)
-        feet = [hip + (-11.0, -34.0 - wave * 1.5, 0.0), hip + (11.0, -38.0 + wave * 1.5, 4.0)]
-    if clip == "perch":
+    mouth, nod, grip = 1.0, 0.0, (0, -0.5, 0.9) if aside else (0, -0.8, 0.6)
+    if clip == "fly":
+        # As asas que descem jogam o corpo para cima. As mãos, as pernas, a cabeça e o rabo
+        # ficam para trás e chegam depois.
+        rise, wave = -_stroke(t - 0.08)[0], -_stroke(t - 0.24)[0]
+        drag = wave - rise
+        mouth, nod = 1.0 + max(0.0, rise) * 0.7, drag * 2.6
+        # No ar ela se deita, com as pernas para trás. De frente e de costas se inclina
+        # menos, para o peito e as pernas continuarem à vista.
+        if aside:
+            lean, trail, hip, (x, y, z) = 36.0, 74.0, np.array([0, 46.0, -12.0]), (30.0, 53.0, 36.0)
+            feet = [(-10.0, -41.0 + drag * 2.0, 1.0), (10.0, -36.0 + drag * 3.0, 8.0)]
+        else:
+            lean, trail, hip, (x, y, z) = 18.0, 34.0, np.array([0, 43.0, -4.0]), (29.0, 48.0, 22.0)
+            feet = [(-11.0, -34.0 + drag * 2.0, 0.0), (11.0, -38.0 + drag * 3.0, 4.0)]
+        lean, trail, hip = lean - rise * 3.0, trail - drag * 5.0, hip + (0, rise * 5.0, 0)
+        left, right = ((side * x, y + wave * 4.0, z) for side in (-1, 1))
+        feet = [hip + foot for foot in feet]
+    elif clip == "perch":
         # Agachado, com as mãos nos joelhos e as asas fechadas.
         flap, lean, hip, mouth, nod, trail = -1.0, 26.0, np.array([0, 23.0, -4.0]), 0.0, -6.0, 0.0
         left, right = (-18.0, 25.0 + wave * 0.6, 20.0), (18.0, 25.0 + wave * 0.6, 20.0)
@@ -331,6 +377,8 @@ def gargoyle(clip, t, aside=False):
                     inside(point, hip, turned)
                     for point in ((side * 44.0, 21.0, 4.0), (side * 90.0, 3.0, -14.0), (side * 88.0, 2.0, 8.0), (side * 74.0, 2.0, 26.0), (side * 50.0, 2.0, 34.0))
                 )
+            elif clip == "fly":
+                wrist, *tips = (np.array(root) + point for point in _flying_wing(side, t))
             else:
                 wrist = (side * 38.0, 58.0 + flap * 14.0, -16.0)
                 tips = [(side * 85.0, 60.0 + flap * 24.0, -22.0), (side * 78.0, 30.0 + flap * 19.0, -21.0), (side * 60.0, 12.0 + flap * 12.0, -19.0), (side * 38.0, 2.0 + flap * 6.0, -17.0)]
@@ -793,8 +841,10 @@ def _bare_arm(m, side, shoulder, elbow, end, holds):
         m.limb(end + front * 2.0 - across * side * 3.4, end + along * 5.0 + front * 4.4 - across * side * 4.4, 2.1, 1.5, KING_SKIN)
 
 
-def king(clip, t, armored=True):
-    """Rei de Ferro com o martelo. Sem armadura, é um velho forte de barba branca."""
+def king(clip, t, aside=False, armored=True, ember=None):
+    """Rei de Ferro com o martelo. Sem armadura, é um velho forte de barba branca. aside diz
+    que ele é visto de lado, e ember, de 1 a 0, quanto o martelo ainda está em brasa no meio
+    de uma passagem."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.0)
@@ -807,6 +857,9 @@ def king(clip, t, armored=True):
     if clip == "walk":
         right, left = (-37.0, 51.0 + bounce, 15.0 + sway * 4), (33.0, 42.0, 8.0 + sway * 13)
         twist = sway * 5
+        if aside:
+            # Pendurada ao lado da perna, a cabeça do martelo tapava os dois pés.
+            right, toward = (-35.0, 54.0 + bounce, 21.0 + sway * 3), (-0.04, -0.48, 0.87)
     elif clip == "slam_windup":
         right, toward, left = (-12.0, 113.0 + wave, -4.0), (-0.72, 0.42, -0.55), (11.0, 108.0 + wave, 6.0)
         lean, heat, cape = -12.0, 1.0, 0.8
@@ -829,7 +882,8 @@ def king(clip, t, armored=True):
     elif clip == "charge":
         right, toward, left, lean = (-26.0, 58.0, 30.0), (0.46, 0.20, 0.86), (14.0, 58.0, 36.0), 30.0
         (lz, ll), (rz, rl), bounce, _s = gait(t, 20.0, 9.0)
-        drop, cape = 4.0, 2.4 + wave * 0.4
+        # O martelo sai do aviso em brasa e assim fere.
+        drop, cape, heat = 4.0, 2.4 + wave * 0.4, 1.0
     elif clip == "recover":
         # Apoiado no cabo, com o martelo no chão.
         right, toward, left, lean, mood = (-8.0, 56.0 + wave, 30.0), (0.0, -1.0, 0.04), (7.0, 60.0 + wave, 29.0), 24.0, "tired"
@@ -842,6 +896,7 @@ def king(clip, t, armored=True):
         # De joelhos, com as mãos no chão e o martelo largado.
         right, toward, left, lean, mood = (-31.0, 9.0, 24.0), (-0.45, -0.04, 0.88), (27.0, 6.0, 25.0), 38.0, "tired"
         drop, bow, cape, lz, rz = 22.0, 20.0, 0.6, -20.0, -23.0
+    heat = heat if ember is None else ember
     hip = np.array([0, 44.0 - drop + bounce * 1.8, 0])
     for side, z, up in ((-1, lz, ll), (1, rz, rl)):
         a = hip + np.array([side * 9.0, 0, 0])

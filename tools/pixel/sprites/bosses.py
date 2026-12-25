@@ -1,5 +1,7 @@
 """Folhas dos nove chefes."""
 
+from functools import partial
+
 from ..models import bosses as b
 from ..models.crab import SHELLS, crab
 from ..models.hound import hound
@@ -7,7 +9,8 @@ from ..sheet import SIDES, Sheet
 
 # Sequência: quadros, ticks de cada um.
 ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (6, 4), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
-GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(8, 5))
+# O cão de guarda anda bem mais depressa que os outros, e por isso trota.
+GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(8, 5), walk=(12, 2))
 MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
 MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
@@ -25,7 +28,12 @@ ENTRIES = {
     "recover": ("slam", (0.35, 0.75), 4),
     "halt": ("charge", (0.35, 0.75), 4, "recover"),
 }
-KING_ENTRIES = dict(ENTRIES, kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"))
+# O martelo do Rei corre em brasa e esfria enquanto ele para.
+KING_ENTRIES = dict(
+    ENTRIES,
+    halt=(*ENTRIES["halt"], lambda share: {"ember": 1.0 - share}),
+    kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"),
+)
 # O cão de guarda investe de novo assim que recupera o fôlego.
 GUARD_EXITS = {"stunned": ("walk", (0.35, 0.75), 4)}
 GUARD_ENTRIES = {
@@ -61,10 +69,10 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
     porque a casca não deixa, não a diz. rest é como ele espera a luta. Com aside, o
     modelo também recebe se é visto de lado, para fazer outra pose."""
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
-    seen = (lambda clip, t, yaw: model(clip, t, yaw == side)) if aside else (lambda clip, t, _yaw: model(clip, t))
+    seen = (lambda clip, t, yaw, **more: model(clip, t, yaw == side, **more)) if aside else (lambda clip, t, _yaw: model(clip, t))
     for clip, (count, ticks) in clips.items():
         # A pancada começa no tick em que bate e acaba assentada, de onde o cansaço parte.
-        sheet.turn(clip, lambda t, yaw, clip=clip: seen(clip, t, yaw), count, ticks, clip != "slam", sides)
+        sheet.turn(clip, lambda t, yaw, clip=clip, **more: seen(clip, t, yaw, **more), count, ticks, clip != "slam", sides)
     # A saída primeiro, que quem divide os quadros de outra sequência leva junto.
     for clip, passage in (exits or {}).items():
         sheet.leave(clip, *passage, sides=sides)
@@ -99,7 +107,7 @@ def _hound(name, front=24.0, falls=None, rest=None, **looks):
 
 
 def _guard(clip, t):
-    return hound(clip, t, looks="mastiff", collar="spiked")
+    return hound("trot" if clip == "walk" else clip, t, looks="mastiff", collar="spiked")
 
 
 def _mole():
@@ -134,6 +142,6 @@ def items():
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),
-        _boss("iron_king_armor", lambda clip, t: b.king(clip, t, True), 72.0, KING_ENTRIES, **ROOM),
-        _boss("iron_king_bare", lambda clip, t: b.king(clip, t, False), 72.0, KING_ENTRIES, falls=WALK, **ROOM),
+        _boss("iron_king_armor", partial(b.king, armored=True), 72.0, KING_ENTRIES, aside=True, **ROOM),
+        _boss("iron_king_bare", partial(b.king, armored=False), 72.0, KING_ENTRIES, falls=WALK, aside=True, **ROOM),
     ]

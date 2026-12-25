@@ -204,6 +204,27 @@ def _back_leg(m, coat, hip, paw, hock, bend, armor):
     _foot(m, coat, ankle, bend, 0.9)
 
 
+# O trote do mastim. Quanto o chão passa numa volta dele, em unidades do modelo, e a parte da
+# volta em que cada pata o toca. As patas andam aos pares, em diagonal, meia volta um par
+# depois do outro: com menos de meia volta no chão, sobra um instante com as quatro no ar.
+TROT_GROUND = 70.0
+TROT_STANCE = 0.4
+
+
+def _trot_paw(t):
+    """Uma pata no trote, que toca o chão em t = 0: onde ela está, da frente para trás, e a
+    altura. No chão, recua por igual com ele, sem escorregar. No ar, passa do ponto atrás e na
+    frente, e chega ao chão já recuando."""
+    t %= 1.0
+    far = TROT_GROUND * TROT_STANCE / 2
+    if t < TROT_STANCE:
+        return far - TROT_GROUND * t, 0.0
+    k = (t - TROT_STANCE) / (1.0 - TROT_STANCE)
+    pull = -TROT_GROUND * (1.0 - TROT_STANCE)
+    way = far * (6 * k**2 - 4 * k**3 - 1) + pull * (2 * k**3 - 3 * k**2 + k)
+    return way, math.sin(math.pi * k**0.75)
+
+
 def _pose(clip, t, wave, soft):
     """Garupa, peito, cabeça (a partir do peito), patas e humor de cada pose.
     As patas vão na ordem frente esquerda, frente direita, trás esquerda e trás
@@ -241,6 +262,25 @@ def _pose(clip, t, wave, soft):
         p["rump"][1] += abs(math.sin(turn)) * 2.0
         p["head"][1] -= abs(math.cos(turn)) * 1.4
         p["mouth"] = 0.7
+    elif clip == "trot":
+        # O corpo sobe quando as patas largam o chão e pesa no meio do apoio. O peito vai
+        # primeiro, a garupa e a cabeça vêm um quadro depois, e as orelhas e o rabo, dois.
+        rise, late, last = (math.cos((t - 0.45 - k / 12) * 2 * TAU) for k in (0, 1, 2))
+        lean = math.sin(turn + 0.3)
+        p["chest"] = np.array([lean * 1.4, 50.0 + rise * 3.4, 18.0])
+        p["rump"] = np.array([-lean * 1.4, 48.0 + late * 3.0, -32.0])
+        p.update(head=np.array([0, 27.0 - rise * 3.4 + last * 1.4, 32.0]), nod=2.0 - last * 3.0, mouth=0.9 + late * 0.3, hang=0.16 - last * 0.2)
+        p["paws"] = []
+        for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
+            way, high = _trot_paw(t + phase)
+            side, ahead = -1 if i % 2 == 0 else 1, way / 18.0
+            p["paws"].append((side * 14.0, high * (14.0 if i < 2 else 11.0), (20.0 if i < 2 else -35.0) + way))
+            # A pata pende ao sair do chão e se ergue antes de pisar.
+            p["bend"][i] = high * (46.0 if i < 2 else 34.0) - max(0.0, ahead) * high * 30.0
+            if i > 1:
+                p["hocks"][i - 2] = 74.0 - ahead * 26.0
+        sway = math.sin(turn - 1.0)
+        p["tail"] = [(5.0 + sway * 2.0, 18.0 - late * 2.0, -36.0), (13.0 + sway * 5.0, 27.0 - last * 6.0, -38.0)]
     elif clip == "slam_windup":
         # Empinado: agachado nas patas de trás, com as da frente penduradas e a cabeça
         # projetada em cima de quem vai apanhar.
