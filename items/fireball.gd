@@ -42,7 +42,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	if _hit_something():
-		Sfx.play(&"fire_hit")
+		Sfx.play(&"fire_hit", self)
 		_burst(&"hit_strong" if strong else &"hit")
 		return
 	if _traveled >= max_distance:

@@ -13,5 +13,13 @@ func _opens_with(kind: Hit.Kind) -> bool:
 	return kind == Hit.Kind.HEAVY_BLAST
 
 
+func _deny_sound() -> StringName:
+	return &"deny_iron"
+
+
+func _clear_sound() -> StringName:
+	return &"iron_break"
+
+
 func _cover() -> SpriteSheet:
 	return PLATES

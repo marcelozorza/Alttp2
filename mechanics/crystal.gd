@@ -55,8 +55,8 @@ func take_hit(_amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> voi
 	if Clock.tick - _struck_tick < DEBOUNCE_TICKS:
 		return
 	_struck_tick = Clock.tick
-	Sfx.play(&"switch_press")
 	struck.emit()
+	Sfx.play(&"crystal_orange" if lit else &"crystal_blue", self)
 	Lighting.burst(global_position + HEART, 120.0, LIGHTS[lit], 14)
 
 

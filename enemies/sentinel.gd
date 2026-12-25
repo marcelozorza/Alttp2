@@ -38,7 +38,7 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	elif Hit.is_fire(kind):
 		_frost = false
 		_hit_tick = Clock.tick
-		Sfx.play(&"ice_melt")
+		Sfx.play(&"ice_melt", self)
 	else:
 		_refuse()
 

@@ -31,7 +31,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 		_clear()
 	else:
 		_shake_tick = Clock.tick
-		Sfx.play(&"deny")
+		Sfx.play(_deny_sound(), self, size)
 	queue_redraw()
 
 
@@ -57,12 +57,17 @@ func _physics_process(_delta: float) -> void:
 func _clear() -> void:
 	cleared = true
 	_clear_tick = Clock.tick
-	Sfx.play(_clear_sound())
+	Sfx.play(_clear_sound(), self, size)
 
 
 ## Diz se o golpe remove o bloqueio.
 func _opens_with(kind: Hit.Kind) -> bool:
 	return Hit.is_blast(kind)
+
+
+## Som do golpe errado, do material do bloqueio.
+func _deny_sound() -> StringName:
+	return &"deny"
 
 
 ## Som do golpe certo.

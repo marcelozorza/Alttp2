@@ -17,6 +17,9 @@ const SIZE := Vector2(24.0, 24.0)
 const SHEET := preload("res://art/timed_plate.res")
 const LIGHT := Color("#62ab4a")
 const LIGHT_REACH := 60.0
+## As marcas do mostrador, e quantas, no fim, tocam mais agudo.
+const MARKS := 12
+const LAST_MARKS := 3
 
 ## Segundos ligada depois de pisada.
 var hold_time := 4.0
@@ -47,13 +50,23 @@ func _physics_process(_delta: float) -> void:
 	var now_active := Clock.tick - _press_tick < GameMath.ticks(hold_time)
 	if now_active != active:
 		active = now_active
-		Sfx.play(&"switch_press" if active else &"switch_release")
+		Sfx.play(&"switch_press" if active else &"switch_release", self)
 		if _light:
 			_light.radius = LIGHT_REACH if active else 0.0
 		changed.emit(active)
 		queue_redraw()
 	if active:
+		_tick_down()
 		queue_redraw()
+
+
+## Um tique a cada marca que se apaga. A última é a placa que volta.
+func _tick_down() -> void:
+	var spent := Clock.tick - _press_tick
+	var mark := GameMath.ticks(hold_time) / MARKS
+	if spent > 0 and spent % mark == 0:
+		var left := MARKS - spent / mark
+		Sfx.play(&"plate_last" if left <= LAST_MARKS else &"plate_tick", self)
 
 
 func _draw() -> void:

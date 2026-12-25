@@ -70,7 +70,8 @@ func set_open(value: bool, silently := false) -> void:
 		_move_tick = -1000
 	else:
 		_move_tick = Clock.tick
-		Sfx.play(&"door_unlock" if open else &"bump")
+		if open:
+			Sfx.play(&"fence_down", self, size)
 	_pose_posts()
 
 
@@ -88,6 +89,9 @@ func _physics_process(_delta: float) -> void:
 			_move_tick = Clock.tick
 		else:
 			_closing = false
+			# Em silêncio, a grade já está de pé há muito tempo.
+			if Clock.tick - _move_tick <= 1:
+				Sfx.play(&"fence_up", self, size)
 			# Adiado, como o abrir: a grade que abre e fecha no mesmo tick acaba sólida.
 			_shape.set_deferred("disabled", false)
 	var moved := Clock.tick - _move_tick
@@ -95,6 +99,10 @@ func _physics_process(_delta: float) -> void:
 		_pose_posts()
 	if moved == WAVE_TICKS and not open and not _closing:
 		_raise_dust()
+
+
+func _deny_sound() -> StringName:
+	return &"deny_iron"
 
 
 ## Nenhum golpe abre a grade.

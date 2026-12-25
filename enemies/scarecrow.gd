@@ -126,7 +126,7 @@ func _relight() -> void:
 	_shell = true
 	_relight_tick = Clock.tick
 	_wind.forget()
-	Sfx.play(&"fire_shoot")
+	Sfx.play(&"ring_relight", self)
 
 
 ## Quem pisa dentro do anel se queima e é empurrado para fora. No ar, passa.

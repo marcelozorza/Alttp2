@@ -69,7 +69,7 @@ static func throw_from(player: Player) -> void:
 	bone.position = player.position + player.facing * 12.0
 	player.get_parent().add_child(bone)
 	player.art.gesture(&"throw")
-	Sfx.play(&"sword_swing")
+	Sfx.play(&"boomerang_throw")
 
 
 func _ready() -> void:
@@ -112,7 +112,7 @@ func _expired() -> bool:
 func _turn_back(bumped: bool) -> void:
 	_returning = true
 	if bumped:
-		Sfx.play(&"sword_hit")
+		Sfx.play(&"bone_clack", self)
 
 
 ## Toca o que estiver no ponto e diz se algo ali é sólido para o osso.
@@ -154,7 +154,7 @@ func _touch_torch(torch: TimedTorch) -> void:
 			burning = true
 			if _light:
 				_light.radius = LIGHT_RADIUS
-			Sfx.play(&"fire_hit")
+			Sfx.play(&"fire_hit", self)
 	elif burning:
 		torch.take_hit(0, direction, Hit.Kind.FIRE)
 
@@ -187,6 +187,7 @@ func _catch() -> void:
 	for bone: BoneDrop in _carried:
 		if is_instance_valid(bone):
 			bone.global_position = thrower.global_position
+	Sfx.play(&"boomerang_catch")
 	queue_free()
 
 

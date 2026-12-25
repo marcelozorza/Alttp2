@@ -31,7 +31,7 @@ func strike() -> void:
 	_open_tick = Clock.tick
 	hold()
 	OneShot.spawn(self, TWINKLE, &"pop", global_position + EYE)
-	Sfx.play(&"switch_press")
+	Sfx.play(&"eye_open", self)
 	changed.emit()
 
 

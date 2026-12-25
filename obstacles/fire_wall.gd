@@ -67,11 +67,15 @@ func blow(_direction: Vector2) -> void:
 		for tile: int in tiles.x * tiles.y:
 			var at := Vector2(tile % tiles.x + 0.5, tile / tiles.x + 0.9) * ChapterMap.TILE
 			OneShot.spawn(self, SMOKE, &"rise", global_position + at)
-		Sfx.play(_clear_sound())
+		Sfx.play(_clear_sound(), self, size)
 
 
 func _opens_with(_kind: Hit.Kind) -> bool:
 	return false
+
+
+func _deny_sound() -> StringName:
+	return &"deny_fire"
 
 
 func _clear_sound() -> StringName:

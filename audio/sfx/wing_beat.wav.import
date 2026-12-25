@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cu71ddqspvpbc"
-path="res://.godot/imported/sword_hit.wav-cb013af099758919af826f6f2571f906.sample"
+uid="uid://bu83cs4vurm8b"
+path="res://.godot/imported/wing_beat.wav-a9639e2746517aa519070f721ef6d0dc.sample"
 
 [deps]
 
-source_file="res://audio/sfx/sword_hit.wav"
-dest_files=["res://.godot/imported/sword_hit.wav-cb013af099758919af826f6f2571f906.sample"]
+source_file="res://audio/sfx/wing_beat.wav"
+dest_files=["res://.godot/imported/wing_beat.wav-a9639e2746517aa519070f721ef6d0dc.sample"]
 
 [params]
 

@@ -62,7 +62,7 @@ func _touches_something() -> bool:
 
 
 func _explode() -> void:
-	Sfx.play(&"big_explosion")
+	Sfx.play(&"big_explosion", self)
 	Blast.new(blast_radius, damage, blast_impulse, Hit.Kind.HEAVY_BLAST).strike(
 		self, global_position, direction
 	)

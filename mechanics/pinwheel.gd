@@ -28,9 +28,11 @@ func _ready() -> void:
 
 ## Sopro da ventarola, a cada tick.
 func blow(_direction: Vector2) -> void:
+	if not held and not _wind.is_blowing():
+		Sfx.play(&"pinwheel_turn", self)
 	if _wind.feel() and not held:
 		hold()
-		Sfx.play(&"switch_press")
+		Sfx.play(&"pinwheel_lock", self)
 		changed.emit()
 
 

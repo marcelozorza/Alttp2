@@ -22,6 +22,14 @@ func _opens_with(kind: Hit.Kind) -> bool:
 	return Hit.is_strong_blast(kind)
 
 
+func _deny_sound() -> StringName:
+	return &"deny_wood"
+
+
+func _clear_sound() -> StringName:
+	return &"boards_break"
+
+
 ## A folha do que vai pregado por cima da rachadura, com os pedaços dele.
 func _cover() -> SpriteSheet:
 	return BOARDS
