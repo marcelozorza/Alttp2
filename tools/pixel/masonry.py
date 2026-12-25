@@ -172,7 +172,7 @@ def lid_texture(ramp, seed, style):
     elif style == "planks":
         # Deitadas, como num tampo de mesa, e na sombra: de pé e claras, pareciam outra face.
         y, x = np.mgrid[0 : S4[0], 0 : S4[1]]
-        labels, tone = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96, 0.37
+        labels, tone = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96, 0.32
     else:
         labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
     height, distance = bevel(labels, 2.0)
