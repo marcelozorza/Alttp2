@@ -19,9 +19,6 @@ HEAP_PUFFS = 10
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
 PIECES = {"big": (9.5, 8.6, 9.0), "mid": (6.4, 5.4, 5.8), "small": (3.6, 3.0, 3.3, 2.6)}
-# A poeira tem a cor da parede. A das ruínas sai da pedra embaixo do musgo, no tom do piso: verde,
-# ela parecia um arbusto nascendo na passagem.
-DUST = {"moss": "moss_slab"}
 
 
 def _name(w, h, sideways):
@@ -29,16 +26,21 @@ def _name(w, h, sideways):
     return f"{'side_' if sideways else ''}{w}x{h}"
 
 
-def _pieces(sheet, shapes, ramp, scale=1.0, seed=1, clips=tuple(PIECES)):
-    """Pedaços que giram: em cada sequência, os formatos um depois do outro.
-    shapes se repete para dar conta de todos."""
+def _pieces(sheet, shapes, ramp, floor, scale=1.0, seed=1, clips=tuple(PIECES), coat=None):
+    """Pedaços que giram: em cada sequência, os formatos um depois do outro. shapes se repete para
+    dar conta de todos. Os que param têm outra sequência igual, já assentados no piso, que é da
+    rampa floor. O grande se parte ao cair e nunca para."""
     for clip in clips:
         sizes = PIECES[clip]
-        draws = []
-        for i, size in enumerate(sizes):
-            shape = shapes[i % len(shapes)]
-            draws += [partial(breach.piece, shape, ramp, size * scale, seed + i, turn / TURNS) for turn in range(TURNS)]
-        sheet.clip(clip, draws, ticks=1)
+        for name, ground in ((clip, None), (f"{clip}_still", floor)):
+            if clip == "big" and ground:
+                continue
+            draws = []
+            for i, size in enumerate(sizes):
+                shape, cover = shapes[i % len(shapes)], coat if i % breach.COATED == 2 else None
+                turns = [turn / TURNS for turn in range(TURNS)]
+                draws += [partial(breach.piece, shape, ramp, size * scale, seed + i, turn, cover, ground) for turn in turns]
+            sheet.clip(name, draws, ticks=1)
     return sheet
 
 
@@ -49,11 +51,11 @@ def _dust(sheet, ramp, name="dust"):
     return sheet
 
 
-def _broken(sheet, face, ramp, dust=None, **options):
-    """Os pedaços e a poeira do que é feito disto, na rampa da parede ou do piso. dust é a rampa
-    da poeira que não tem a cor dos pedaços."""
+def _broken(sheet, face, ramp, floor, **options):
+    """Os pedaços e a poeira do que é feito disto, na rampa da parede ou do piso. floor é a rampa
+    do piso em que eles param."""
     shapes = {"bricks": ("bricks", "rock"), "rock": ("rock",), "planks": ("planks",)}[face]
-    return _dust(_pieces(sheet, shapes, ramp, 1.25 if face == "planks" else 1.0, **options), dust or ramp)
+    return _dust(_pieces(sheet, shapes, ramp, floor, 1.25 if face == "planks" else 1.0, **options), ramp)
 
 
 def _theme(name):
@@ -61,13 +63,14 @@ def _theme(name):
     for size in SIZES:
         sheet.clip(_name(*size), [partial(breach.cracked, name, *size)])
         sheet.clip("rest_" + _name(*size), [partial(breach.rest, name, *size)])
-    return _broken(sheet, breach.matter(name), themes.THEMES[name]["w"], DUST.get(name))
+    ramp, coat = breach.core(name)
+    return _broken(sheet, breach.matter(name), ramp, themes.THEMES[name]["f"], coat=coat)
 
 
 def _rubble(name):
     face, ramp = themes.THEMES[name]["face"], themes.THEMES[name]["f"]
     sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
-    _broken(sheet, face, ramp, seed=11, clips=("mid", "small"))
+    _broken(sheet, face, ramp, ramp, seed=11, clips=("mid", "small"))
     draws = [partial(breach.low_dust, ramp, step / (LOW_PUFFS - 1)) for step in range(LOW_PUFFS)]
     sheet.clip("low", draws, ticks=3, loop=False)
     # A dos portões, de cada tipo: o do chefe é mais pesado.
@@ -92,7 +95,8 @@ def _cover(name, draw, shapes, ramp, scale, seed):
     sheet = Sheet(name, breach.CELL, breach.FOOT, loose=True)
     for size in SIZES:
         sheet.clip(_name(*size), [partial(draw, *size)])
-    return _pieces(sheet, shapes, ramp, scale, seed)
+    # Eles servem a todos os temas, e o contorno do que parou é o tom escuro deles mesmos.
+    return _pieces(sheet, shapes, ramp, ramp, scale, seed)
 
 
 def _melt():

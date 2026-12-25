@@ -64,13 +64,25 @@ def _plate(m, s, material, rng):
 SHAPES = {"bricks": _brick, "rock": _rock, "planks": _splinter, "board": _board, "plate": _plate}
 
 
-def chunk(shape, ramp, size, seed, turn):
-    """Pedaço que gira no ar. turn de 0 a 1 dá uma volta."""
+def _coated(coat, size):
+    """A cobertura de uma face só, na rampa dada, com a beira roída."""
+
+    def paint(local, _model, _part):
+        x, y, z = local[:, 0], local[:, 1], local[:, 2]
+        rough = np.sin(x * 2.3 + z * 1.1) + np.sin(z * 2.9 - x * 0.7)
+        return {coat: y > size * (0.26 + 0.07 * rough)}, np.zeros(len(local), np.float32)
+
+    return paint
+
+
+def chunk(shape, ramp, size, seed, turn, coat=None):
+    """Pedaço que gira no ar. turn de 0 a 1 dá uma volta. coat é a rampa do que cobria a parede,
+    que sobra numa face dele."""
     rng = np.random.default_rng(seed)
     if shape in ("planks", "board"):
         material = grain(ramp, shift=-0.03 if shape == "planks" else 0.04, axis=0)
     else:
-        material = Material(ramp, shift=-0.05, gloss=0.12)
+        material = Material(ramp, shift=-0.05, gloss=0.12, paint=coat and _coated(coat, size))
     m = Model()
     m.push((0, 0, 0), (rng.uniform(-40, 40), rng.uniform(0, 360), rng.uniform(-40, 40)))
     m.push((0, 0, 0), (360 * turn, 0, 0))

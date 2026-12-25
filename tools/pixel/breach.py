@@ -22,6 +22,29 @@ from .models import debris
 from .themes import THEMES
 
 CELL, FOOT = (144, 132), (72, 108)
+# A pedra embaixo do que cobre a parede, que dá a cor dos pedaços e da poeira. Nas ruínas ela é
+# cinza, e o musgo fica numa face só de um pedaço em cada COATED. Verdes por inteiro, os pedaços
+# pareciam esmeraldas para pegar, e a poeira, um arbusto nascendo na passagem.
+CORES = {"moss": "moss_slab"}
+COATED = 3
+
+
+def core(theme):
+    """A rampa da pedra partida de um tema e a do que a cobre, quando há."""
+    wall = THEMES[theme]["w"]
+    return (CORES[theme], wall) if theme in CORES else (wall, None)
+
+
+def settled(image, floor, *ramps):
+    """Um pedaço que parou no chão: o contorno passa da tinta para o tom da junta do piso, na rampa
+    floor, e cada tom dele desce um. Pequeno, claro e de contorno preto é o que se pega no jogo."""
+    seen = image[..., :3].copy()
+    for name in ramps:
+        colors = palette.ramp(name)
+        for tone in range(2, len(colors)):
+            image[(seen == colors[tone]).all(-1), :3] = colors[tone - 1]
+    image[(seen == palette.rgb(palette.INK)).all(-1), :3] = palette.ramp(floor)[1]
+    return image
 
 
 def matter(theme):
@@ -231,13 +254,14 @@ def _side(theme, cells, side, seed):
     return sides.turned(carve(index, hole, groove, ramp, seed, top), side)
 
 
-def _litter(canvas, shapes, ramp, spots, seed):
+def _litter(canvas, theme, spots, seed):
     """Pedaços parados no chão, do de trás para o da frente, com sombra. Cada
     ponto é (x, y, tamanho), a partir da origem do quadro."""
     ink = palette.rgb(palette.INK)
+    shapes, (ramp, coat) = _stones(theme), core(theme)
     for i, (x, y, size) in enumerate(sorted(spots, key=lambda spot: spot[1])):
         cell = int(np.ceil(size * 1.5)) * 2 + 4
-        chunk = debris.chunk(shapes[i % len(shapes)], ramp, size, seed + i, 0.0)
+        chunk = debris.chunk(shapes[i % len(shapes)], ramp, size, seed + i, 0.0, None if i % COATED else coat)
         stone = sdf.render(chunk, (cell, cell), (cell // 2, cell // 2))
         at = int(FOOT[1] + y - cell / 2 - size * 0.4), int(FOOT[0] + x - cell / 2)
         shadow = np.zeros_like(stone)
@@ -286,16 +310,14 @@ def cracked(theme, w, h, sideways):
         image = colored(carve(index, hole, groove, ramp, seed, np.zeros(index.shape, bool)), ramp)
         rows = np.arange(CAP - RIM)[:, None]
         image[: CAP - RIM][(back == 0) | (rows < CAP - RIM - 1 - back)] = 0
-    return _litter(seated(image), _stones(theme), ramp, spots, seed)
+    return _litter(seated(image), theme, spots, seed)
 
 
 def rest(theme, w, h, sideways):
     """O que sobra depois da explosão: nas laterais da passagem, um toco da
-    parede com a borda quebrada, e entulho miúdo no chão."""
+    parede com a borda quebrada, e o entulho ao pé dele, assentado no piso."""
     spec = THEMES[theme]
     seed = spec["seed"] + 90 + w * 3 + h
-    rng = Rng(seed)
-    wide, tall = w * T // 2, h * T
     if sideways:
         canvas = np.zeros((CELL[1], CELL[0], 4), np.uint8)
     else:
@@ -308,8 +330,8 @@ def rest(theme, w, h, sideways):
         image = colored(index, spec["w"])
         image[~keep] = 0
         canvas = seated(image)
-    grit = [(rng.uniform(-wide, wide) * 0.8, -rng.uniform(4, tall - 6), rng.uniform(1.5, 2.3)) for _ in range(3 * w * h)]
-    return _litter(canvas, _stones(theme), spec["w"], _heaps(w, h, sideways) + grit, seed)
+    heaps = _litter(np.zeros_like(canvas), theme, _heaps(w, h, sideways), seed)
+    return fx.over(canvas, settled(heaps, spec["f"], *filter(None, core(theme))))
 
 
 def _heaps(w, h, sideways):
@@ -391,10 +413,11 @@ def centered(image):
     return canvas
 
 
-def piece(shape, ramp, size, seed, turn):
-    """Um quadro de um pedaço que gira no ar."""
+def piece(shape, ramp, size, seed, turn, coat=None, floor=None):
+    """Um quadro de um pedaço que gira no ar ou, com a rampa do piso, do mesmo pedaço parado."""
     cell = int(np.ceil(size * 1.7)) * 2 + 2
-    return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
+    image = sdf.render(debris.chunk(shape, ramp, size, seed, turn, coat), (cell, cell), (cell // 2, cell // 2))
+    return centered(settled(image, floor, *filter(None, (ramp, coat))) if floor else image)
 
 
 def _settled(ramp, size, foot, balls, bites, seed, merge):
