@@ -40,6 +40,9 @@ const LEGEND_LINE := 15.0
 const LEGEND_GAP := 5.0
 const LEGEND_THREAD := Color("3e486a")
 const FLOOR_TEXT := Color("97abc9")
+## O "p" de "Mapa" desce abaixo da linha: o que vem sob ele desce junto. Na
+## pausa, o título não tem perna e a altura é toda dos botões.
+const MAP_DROP := 4.0
 ## Lado da amostra da legenda, em pixels de arte.
 const LEGEND_SAMPLE := 15
 ## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
@@ -155,6 +158,7 @@ func _build_buttons() -> void:
 		child.queue_free()
 	_legend_top = 68.0 if _seed_text() else 54.0
 	if not _as_pause:
+		_legend_top += MAP_DROP
 		return
 	_buttons.position.y = _legend_top
 	var resume := MenuKit.button("Continuar", close, true)
@@ -214,8 +218,9 @@ func _draw_screen() -> void:
 	Frames.draw(_canvas, &"panel", PANEL)
 	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 31.0, MenuKit.FOCUS)
 	if _map:
-		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 47.0)
-		_center(Fonts.SMALL, _seed_text(), 61.0)
+		var drop := 0.0 if _as_pause else MAP_DROP
+		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 47.0 + drop)
+		_center(Fonts.SMALL, _seed_text(), 61.0 + drop)
 		_draw_legend()
 
 

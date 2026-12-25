@@ -134,9 +134,13 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	_main = _buttons[0]
 	if invite:
 		_buttons.push_front(invite)
+	var widest := 0.0
 	for button: Button in _buttons:
 		button.disabled = true
 		column.add_child(button)
+		widest = maxf(widest, button.get_combined_minimum_size().x)
+	for button: Button in _buttons:
+		button.custom_minimum_size.x = widest
 
 
 ## Um resultado: o sinal, o nome dele à esquerda e o valor à direita.
