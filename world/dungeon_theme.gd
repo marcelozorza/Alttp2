@@ -408,7 +408,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
-			theme.clouds = 0.24
+			# Fraca, porque passa também pelo céu dos vãos, onde pareceria sombra em água.
+			theme.clouds = 0.09
 			theme.loose_emblems = true
 			theme.open_sky = true
 			theme.pit = "res://art/pit_sky.res"
