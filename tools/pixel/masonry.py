@@ -260,24 +260,22 @@ def hole_pieces(ramp, seed, face, deep=2, glow=None):
 def foot_pieces(spec, seed, face, reach=88):
     """O pé das ilhas da torre, solto no céu: a fiada de cima da parede e, embaixo dela, a rocha
     que a segura, que afina em pedras penduradas. Ele não some no escuro, porque ali não há
-    escuro, e a rocha fica no azul da sombra. São quatro casas, cada uma com as suas pedras, e
-    nas duas pontas delas não pende nenhuma: assim um pedaço emenda com outro, e o jogo os
-    embaralha (RoomPainter). Devolve o pé do meio e o das pontas, em que cada metade da casa some
-    para o lado de fora."""
-    shape, ramp = (2 * T, 4 * T), spec["w"]
+    escuro, e a rocha fica no azul da sombra. São tantas casas que se repetem quantas a face tem,
+    cada uma com as suas pedras. Devolve o pé do meio e o das pontas, em que cada metade da casa
+    some para o lado de fora."""
+    shape, ramp = (2 * T, face.shape[1]), spec["w"]
+    cells = shape[1] // T
     y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
     draw = Rng(seed)
     course = min(T // 2, round(reach * 0.45))
-    depth, at = np.full(shape[1], course + 3.0), draw.uniform(1, 8)
-    while at < shape[1] - 14:
+    depth, at = np.full(shape[1], course + 3.0), draw.uniform(0, 20)
+    while at < shape[1] - 12:
         half, long = draw.uniform(11, 34), draw.uniform(0.50, 1.0) * reach
-        half = min(half, (shape[1] - 1 - at) / 2)
-        away = np.abs(np.arange(shape[1]) - at - half)
+        away = np.abs((np.arange(shape[1]) - at - half + 2 * T) % shape[1] - 2 * T)
         depth = np.maximum(depth, min(long, half * 3.6) * np.clip(1 - (away / half) ** 2, 0, 1) ** 0.75)
         at += half * draw.uniform(1.1, 1.7)
-    tied = np.clip(np.minimum(np.arange(shape[1]), shape[1] - 1 - np.arange(shape[1])) / 8, 0, 1)
-    jag = np.round((fbm(shape, (12, 24), seed + 1, 2) - 0.5) * 11 * tied)
-    labels, gap = voronoi(shape, (7, 12), seed + 2)
+    jag = np.round((fbm(shape, (12, 6 * cells), seed + 1, 2) - 0.5) * 11)
+    labels, gap = voronoi(shape, (7, 3 * cells), seed + 2)
     pieces = []
     for ends in (False, True):
         reaches = depth

@@ -40,12 +40,23 @@ const GLOOM := Vector2i(8, 4)
 ## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
 const DEEP_FACE := Vector2i(12, 5)
-## Na torre, o pé do que está solto no céu, no lugar da que desce duas: o do meio e o das
-## pontas, em que cada metade da casa some para fora. São dois pedaços de quatro casas, que
-## emendam em qualquer ordem, e embaixo do primeiro vai o de uma casa só.
-const FEET: Array[Vector2i] = [Vector2i(12, 5), Vector2i(20, 0)]
-const FOOT_ENDS: Array[Vector2i] = [Vector2i(20, 5), Vector2i(20, 2)]
-const LOW_FOOT := Vector2i(0, 2)
+## Na torre, o pé do que está solto no céu, no lugar da que desce duas: doze casas que se
+## repetem, guardadas de duas em duas, e as mesmas doze para as pontas, um par embaixo do
+## outro, em que cada metade da casa some para fora.
+const FEET: Array[Vector2i] = [
+	Vector2i(12, 5),
+	Vector2i(14, 5),
+	Vector2i(20, 5),
+	Vector2i(22, 5),
+	Vector2i(20, 0),
+	Vector2i(22, 0),
+]
+const FOOT_ENDS := Vector2i(22, 12)
+## O pé que cabe numa casa só, o do meio e o das pontas, quatro casas que se repetem.
+const LOW_FOOT := Vector2i(12, 7)
+const LOW_FOOT_ENDS := Vector2i(20, 7)
+## O chão das ilhas estreitas da torre, duas casas por duas, sem a cruz de ouro.
+const ISLET_FLOOR := Vector2i(20, 2)
 const BRINKS := Vector2i(22, 12)
 const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL
 const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]
@@ -215,6 +226,14 @@ static func stamp_end(
 ## Onde está uma peça das beiras dos buracos, na ordem de Brink.
 static func brink(piece: int) -> Vector2i:
 	return BRINKS + Vector2i(piece % 2, piece / 2)
+
+
+## A casa do pé das ilhas que fica nesta altura do desenho dele, do meio ou das pontas. row é a
+## de cima, 0, ou a de baixo, 1.
+static func foot(along: int, row: int, is_end: bool) -> Vector2i:
+	var pair := along / 2 % FEET.size()
+	var from := FOOT_ENDS + Vector2i(0, pair * 2) if is_end else FEET[pair]
+	return from + Vector2i(along % 2, row)
 
 
 ## A casa do padrão que cabe nesta casa do mapa.

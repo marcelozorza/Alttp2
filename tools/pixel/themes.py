@@ -305,7 +305,7 @@ def _veins(index, seed, side=48):
     return out
 
 
-def floor_sky(ramp, seed, base, area):
+def floor_sky(ramp, seed, base, area, crosses=True):
     """Mármore em placas de dois azuis quase iguais, para o olho achar primeiro quem anda nele. O
     ouro é contado: uma cruz em cada quatro encontros de placas."""
     y, x = area.grid()
@@ -317,7 +317,7 @@ def floor_sky(ramp, seed, base, area):
     line = distance < 1
     line &= np.minimum(x % 48, 47 - x % 48) + np.minimum(y % 48, 47 - y % 48) < 9
     line &= ((x + 24) // 48 % 2 == 0) & ((y + 24) // 48 % 2 == 0)
-    out[line, :3] = palette.ramp("gold")[3]
+    out[line & crosses, :3] = palette.ramp("gold")[3]
     return out
 
 
@@ -693,7 +693,7 @@ def _decals(name, spec):
         "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
-        "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
+        "sky": [decal_patch(floor, seed + 8, 4, 5, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
@@ -743,12 +743,17 @@ def atlas(name):
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
     if name == "sky":
-        for number, column, row in ((51, 12, 5), (65, 20, 0)):
-            middle, ends = foot_pieces(spec, seed + number, faces[0])
-            put(middle, column, row)
-            put(ends, 20, row if row else 2)
+        # O pé das ilhas tem doze casas, guardadas de duas em duas nos lugares de TileAtlas.FEET, e
+        # as das pontas ficam onde os outros temas têm as beiras do buraco.
+        middle, ends = foot_pieces(spec, seed + 51, np.hstack([faces[0], faces[1], faces[0]]))
+        for i, (column, row) in enumerate(((12, 5), (14, 5), (20, 5), (22, 5), (20, 0), (22, 0))):
+            piece = np.s_[:, i * 2 * T : (i + 1) * 2 * T]
+            put(middle[piece], column, row)
+            put(ends[piece], 22, 12 + i * 2)
         for image, column in zip(foot_pieces(spec, seed + 57, faces[0], 40), (12, 20)):
             put(image[:T], column, 7)
+        # O piso das ilhas estreitas, sem a cruz, que a beira cortaria ao meio.
+        put(floor_sky(floor, seed + 9, 0.42, Area(2, 2), crosses=False), 20, 2)
     else:
         put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
