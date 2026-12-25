@@ -59,8 +59,8 @@ const MINIMAP_CORNER := Vector2(0.0, 344.0)
 ## a partir do canto dele, o meio do ícone e o começo do texto.
 const SELECT_HINT := "SELECT"
 const HINT_AREA := Rect2(BUTTONS_CENTER + Vector2(-38.0, -56.0), Vector2(76.0, 20.0))
-const HINT_ICON := Vector2(12.0, 10.0)
-const HINT_TEXT := Vector2(25.0, 14.0)
+const HINT_ICON := Vector2(17.0, 15.0) * ArtTexture.PIXEL
+const HINT_TEXT := Vector2(24.0, 14.0)
 ## Lugar do losango na tela e a folga em volta de quem passa por baixo de um
 ## painel.
 const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))

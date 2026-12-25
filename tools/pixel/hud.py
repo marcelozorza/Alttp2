@@ -13,7 +13,7 @@ FRAME = 48
 WOOD = "wood"
 # Uma carga, e a aba do lembrete do Select, com o meio do ícone dela.
 CHARGE = 9
-HINT, HINT_ICON = (114, 30), 18
+HINT, HINT_ICON = (114, 30), 17
 # A medalha do voo, com a folga dos raios em volta, e até onde a luz vai antes de a batida
 # valer. Ela só chega ao alto no tempo exato, no meio da janela.
 MEDAL = 48
@@ -233,8 +233,8 @@ def hint(glow):
     layer(image, box(x, y, width / 2 - 1, height / 2 - 1, 6), WOOD, 0.40, 2.4, 1.9)
     hollow = box(x, y, width / 2 - 5, height / 2 - 5, 4)
     _hollow(image, hollow, x, y)
-    spot = np.hypot(x + width / 2 - HINT_ICON, y * 1.2)
-    lit = np.floor(glow * 3.6 - spot / 7.5).astype(int)
+    spot = np.hypot(x + width / 2 - HINT_ICON, y)
+    lit = np.floor(glow * 4.4 - spot / 7.0).astype(int)
     colors = np.array(palette.ramp("gold"), np.uint8)
     halo = (hollow > 0) & (lit >= 0) & (glow > 0)
     image[halo, :3] = colors[np.clip(lit, 0, 3)][halo]
