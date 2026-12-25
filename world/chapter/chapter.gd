@@ -148,6 +148,7 @@ func _ready() -> void:
 		data = ChapterData.load_number(RunSettings.chapter)
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
+	paths.survey()
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	mechanisms.one_crystal = data.one_crystal
 	_load_waves()

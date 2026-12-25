@@ -6,13 +6,13 @@ extends RefCounted
 ##
 ## Cada jeito de andar tem a sua grade de casas, feita na primeira vez que alguém a pede na
 ## sala. As casas em que há alguma coisa (porta, degrau, baú, bloco) podem abrir ou fechar
-## no meio da luta, e são conferidas de novo de tempos em tempos.
+## no meio da luta, e são conferidas de novo, algumas por tick.
 
 ## Quem anda, quem anda e não cabe num corredor de uma casa de largura, e quem voa.
 enum Gait { WALK, WIDE, FLY }
 
-## Ticks entre uma conferência e outra das casas que mudam.
-const RECHECK_TICKS := 20
+## Quantas das casas que mudam são conferidas por tick.
+const CHECKS_PER_TICK := 4
 ## Quanto do meio de uma casa tem de estar livre.
 const PROBE_SIDE := 20.0
 ## Chão que nunca muda, além do liso.
@@ -23,11 +23,18 @@ const ROWS: Array[Vector2i] = [Vector2i.UP, Vector2i.ZERO, Vector2i.DOWN]
 const WIDE_BERTH := 3.0
 
 var _chapter: Chapter
+## Por sala: as casas de parede, as de buraco e aquelas em que há alguma coisa.
+var _walls: Dictionary[Rect2i, Array] = {}
+var _pits: Dictionary[Rect2i, Array] = {}
+var _things: Dictionary[Rect2i, Array] = {}
+
+## O que vale para a sala atual.
 var _room := Rect2i()
 var _grids: Dictionary[Gait, AStarGrid2D] = {}
 ## Casas com alguma coisa que sai do caminho ou entra nele, e se estão fechadas agora.
 var _shifting: Dictionary[Vector2i, bool] = {}
-var _next_check := 0
+var _turn := 0
+var _checked_tick := -1
 ## Última casa aberta em que o Giorgino esteve, para quem o persegue enquanto ele pula.
 var _seen_at: Dictionary[Gait, Vector2i] = {}
 var _probe := RectangleShape2D.new()
@@ -36,6 +43,24 @@ var _probe := RectangleShape2D.new()
 func _init(chapter: Chapter) -> void:
 	_chapter = chapter
 	_probe.size = Vector2.ONE * PROBE_SIDE
+
+
+## Separa por sala as casas do mapa que não são chão liso. É feito ao abrir a dungeon, para
+## a entrada numa sala não custar nada.
+func survey() -> void:
+	var map := _chapter.map
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if ChapterMap.PLAIN.contains(character) or BARE.contains(character):
+			continue
+		var kind := _things
+		if map.is_pit(cell):
+			kind = _pits
+		elif not map.is_firm(cell):
+			kind = _walls
+		elif map.is_clear(cell):
+			continue
+		kind.get_or_add(_chapter.rooms.of_cell(cell), []).append(cell)
 
 
 ## Os meios das casas do caminho até o Giorgino, da casa de from à dele. Vazio, não há
@@ -87,8 +112,9 @@ func _is_open(grid: AStarGrid2D, cell: Vector2i) -> bool:
 func _grid(gait: Gait) -> AStarGrid2D:
 	if _room != _chapter.rooms.current:
 		_change_room()
-	if Clock.tick >= _next_check:
-		_check_shifting()
+	elif _checked_tick != Clock.tick:
+		_check(CHECKS_PER_TICK)
+	_checked_tick = Clock.tick
 	if not _grids.has(gait):
 		_grids[gait] = _build(gait)
 	return _grids[gait]
@@ -99,16 +125,22 @@ func _change_room() -> void:
 	_grids.clear()
 	_shifting.clear()
 	_seen_at.clear()
-	_next_check = 0
-	var map := _chapter.map
-	for cell: Vector2i in ChapterMap.cells_in(_room):
-		var bare := map.is_clear(cell) or BARE.contains(map.tile(cell))
-		if map.is_firm(cell) and not bare:
-			_shifting[cell] = false
+	for cell: Vector2i in _things.get(_room, []):
+		_shifting[cell] = false
 	for actor: Node in _chapter.rooms.actors.get(_room, []):
 		if actor is HeavyBlock:
 			for cell: Vector2i in (actor as HeavyBlock).rail:
 				_shifting[cell] = false
+	_mark_anchored()
+	_check(_shifting.size())
+
+
+## Quem não sai do lugar tapa a casa dele. Numa arena, um deles pode chegar com a leva.
+func _mark_anchored() -> void:
+	for actor: Node in _chapter.rooms.actors.get(_room, []):
+		var enemy := actor as Enemy
+		if enemy and enemy.walk_speed == 0.0:
+			_shifting.get_or_add(ChapterMap.cell_of(enemy.home()), false)
 
 
 func _build(gait: Gait) -> AStarGrid2D:
@@ -120,45 +152,52 @@ func _build(gait: Gait) -> AStarGrid2D:
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
-	for cell: Vector2i in ChapterMap.cells_in(_room):
-		if _is_shut(cell, gait):
+	for cell: Vector2i in _walls.get(_room, []):
+		grid.set_point_solid(cell)
+		var beside := cell + Vector2i.RIGHT
+		if gait == Gait.WIDE and _room.has_point(beside) and _is_pinched(beside):
+			grid.set_point_solid(beside)
+	if gait != Gait.FLY:
+		for cell: Vector2i in _pits.get(_room, []):
 			grid.set_point_solid(cell)
+	for cell: Vector2i in _shifting:
+		_refresh(grid, gait, cell)
 	return grid
 
 
-## Se um jeito de andar não passa numa casa.
-func _is_shut(cell: Vector2i, gait: Gait) -> bool:
-	var pit := _chapter.map.is_pit(cell)
-	if _shifting.get(cell, false) or not (pit or _chapter.map.is_firm(cell)):
-		return true
-	match gait:
-		Gait.FLY:
-			return false
-		Gait.WIDE:
-			return pit or SIDES.all(func(side: Vector2i) -> bool: return _is_solid(cell + side))
-	return pit
+## Confere algumas das casas que mudam, em rodízio.
+func _check(count: int) -> void:
+	var cells := _shifting.keys()
+	if _turn >= cells.size():
+		_turn = 0
+		_mark_anchored()
+	for cell: Vector2i in cells.slice(_turn, _turn + count):
+		var shut := _holds_something(cell)
+		if shut != _shifting[cell]:
+			_shifting[cell] = shut
+			for gait: Gait in _grids:
+				_refresh(_grids[gait], gait, cell)
+	_turn += count
+
+
+## Põe na grade uma casa que mudou e as do lado, que podem ter ficado estreitas.
+func _refresh(grid: AStarGrid2D, gait: Gait, cell: Vector2i) -> void:
+	for near: Vector2i in [cell + Vector2i.LEFT, cell, cell + Vector2i.RIGHT]:
+		if _room.has_point(near):
+			var pit := gait != Gait.FLY and _chapter.map.is_pit(near)
+			var narrow := gait == Gait.WIDE and _is_pinched(near)
+			grid.set_point_solid(near, pit or narrow or _is_solid(near))
+
+
+func _is_pinched(cell: Vector2i) -> bool:
+	return _is_solid(cell + Vector2i.LEFT) and _is_solid(cell + Vector2i.RIGHT)
 
 
 ## Se a casa barra o corpo de quem está na do lado: o buraco não barra.
 func _is_solid(cell: Vector2i) -> bool:
-	return _shifting.get(cell, false) or not _chapter.map.is_inside(cell)
-
-
-func _check_shifting() -> void:
-	_next_check = Clock.tick + RECHECK_TICKS
-	for actor: Node in _chapter.rooms.actors.get(_room, []):
-		var enemy := actor as Enemy
-		if enemy and enemy.walk_speed == 0.0:
-			_shifting.get_or_add(ChapterMap.cell_of(enemy.home()), false)
-	for cell: Vector2i in _shifting:
-		var shut := _holds_something(cell)
-		if shut == _shifting[cell]:
-			continue
-		_shifting[cell] = shut
-		for gait: Gait in _grids:
-			for near: Vector2i in [cell + Vector2i.LEFT, cell, cell + Vector2i.RIGHT]:
-				if _room.has_point(near):
-					_grids[gait].set_point_solid(near, _is_shut(near, gait))
+	if _shifting.get(cell, false):
+		return true
+	return not (_chapter.map.is_firm(cell) or _chapter.map.is_pit(cell))
 
 
 ## Se há algo parado no meio da casa, até um inimigo que não sai do lugar. A caixa leve não
