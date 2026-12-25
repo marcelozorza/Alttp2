@@ -27,9 +27,24 @@ const STYLES := {
 	ChapterMap.Block.PINWHEEL_DOOR: &"pinwheel",
 }
 
+## A luz de cada tipo quando se move, na cor do esmalte.
+const LIGHTS := {
+	ChapterMap.Block.SHUTTER: Color("#d43d40"),
+	ChapterMap.Block.BARRIER: Color("#3f84d8"),
+	ChapterMap.Block.BARRIER_ALT: Color("#e5571d"),
+	ChapterMap.Block.TORCH_DOOR: Color("#e6a531"),
+	ChapterMap.Block.TIMED_GATE: Color("#62ab4a"),
+	ChapterMap.Block.EYE_DOOR: Color("#aa83e2"),
+	ChapterMap.Block.PINWHEEL_DOOR: Color("#3cb09a"),
+}
+
 ## Tipo do bloqueio, um ChapterMap.Block.
 var kind := ChapterMap.Block.SHUTTER
 
 
 func _style() -> StringName:
 	return STYLES[kind]
+
+
+func _light() -> Color:
+	return LIGHTS[kind]

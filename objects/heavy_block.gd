@@ -8,8 +8,9 @@ extends Pushable
 ## trilho ele não anda, então não há como prendê-lo num canto (pedidos de
 ## Marcelo em 2026-11-12, depois de um amigo dele encostar o bloco na parede
 ## e não saber que ele voltava ao lugar ao sair da sala). Em cima do
-## interruptor, trava e vira parte do chão. Enquanto não travou, volta ao
-## lugar inicial sempre que o personagem entra de novo na sala.
+## interruptor, trava e vira parte do chão, com o losango aceso no ouro da gema que ele
+## cobriu. Enquanto não travou, volta ao lugar inicial sempre que o personagem entra de
+## novo na sala.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
@@ -22,6 +23,10 @@ const TUMBLE_TICKS := 22
 ## Ticks do tremor do baque.
 const THUD_TICKS := 6
 const SHEET := preload("res://art/heavy_block.res")
+const TWINKLE := preload("res://art/twinkle.res")
+## O losango da face da frente, a partir da origem, e a luz dele aceso.
+const GEM := Vector2(0.0, -12.0)
+const LIGHT := Color("#e6a531")
 ## Altura do centro da base acima da origem, e o canto da casa a partir dela.
 const CENTER_HEIGHT := 12.0
 const BASE_CORNER := Vector2(-16.0, -28.0)
@@ -68,10 +73,18 @@ func reset() -> void:
 
 ## Trava o bloco em cima do interruptor.
 func lock_at(point: Vector2) -> void:
+	if not locked:
+		Lighting.add(self, 58.0, LIGHT, 0.0, GEM)
 	locked = true
 	global_position = point
 	velocity = Vector2.ZERO
 	_stop_tumble()
+
+
+## O losango acende agora, com o bloco que acabou de travar.
+func shine() -> void:
+	OneShot.spawn(self, TWINKLE, &"pop", global_position + GEM)
+	Lighting.burst(global_position + GEM, 120.0, LIGHT, 16)
 
 
 func is_tumbling() -> bool:
@@ -201,7 +214,8 @@ func _draw() -> void:
 		var sink := (
 			1.0 if Clock.tick - _thud_tick <= THUD_TICKS and posmod(Clock.tick, 4) < 2 else 0.0
 		)
-		Footing.stand(self, SHEET, SHEET.frame(&"still", 0), SHADOW_WIDTH, Vector2(0.0, sink))
+		var still := SHEET.frame(&"locked" if locked else &"still", 0)
+		Footing.stand(self, SHEET, still, SHADOW_WIDTH, Vector2(0.0, sink))
 		return
 	var clip := &"side"
 	if _tumble_direction.y != 0.0:

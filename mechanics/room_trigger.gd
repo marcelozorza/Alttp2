@@ -19,6 +19,11 @@ func is_on() -> bool:
 	return held
 
 
+## O ponto que se acende nele, no mundo, de onde sai o fio de centelhas.
+func heart() -> Vector2:
+	return global_position
+
+
 ## Liga de vez, sem som nem animação.
 func hold() -> void:
 	held = true

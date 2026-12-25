@@ -30,9 +30,14 @@ func strike() -> void:
 		return
 	_open_tick = Clock.tick
 	hold()
-	OneShot.spawn(self, TWINKLE, &"pop", global_position + EYE)
+	OneShot.spawn(self, TWINKLE, &"pop", heart())
+	Lighting.burst(heart(), 120.0, LIGHT, 14)
 	Sfx.play(&"eye_open", self)
 	changed.emit()
+
+
+func heart() -> Vector2:
+	return global_position + EYE
 
 
 ## O olho aberto brilha.

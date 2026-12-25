@@ -408,6 +408,28 @@ def spark(out, x, y, size, color):
     return out
 
 
+def shard(size, ramp, radius, arms=0):
+    """Lasca de gema: um losango de duas faces, com a de cima na luz. O contorno, no tom escuro
+    dela, a separa do gelo claro e do chão escuro. arms são as pontas de quem brilha."""
+    out = blank(size, size)
+    tones = palette.ramp(ramp)
+    y, x = np.mgrid[0:size, 0:size] - size // 2
+    far = np.abs(x) + np.abs(y)
+    if arms:
+        cross = ((x == 0) | (y == 0)) & (far <= arms)
+        out[cross] = (*tones[-3], 255)
+        out[cross & (far <= arms - 2)] = (*tones[-2], 255)
+    out[far <= radius + 1] = (*tones[1], 255)
+    # As pequenas são as que já esfriam.
+    bright, dark = (tones[-1], tones[-3]) if radius > 2 else (tones[-2], tones[-4])
+    out[far <= radius] = (*dark, 255)
+    out[(far <= radius) & (x + y <= 0)] = (*bright, 255)
+    if radius > 3:
+        core = far <= radius - 3 if arms else np.abs(x + 1) + np.abs(y + 1) <= 1
+        out[core] = (*palette.rgb(palette.WHITE), 255)
+    return out
+
+
 def disc(width, height, radius, color, center=None, flat=1.0, alpha=255):
     x, y = grid(width, height)
     cx, cy = center or (width / 2, height / 2)

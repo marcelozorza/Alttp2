@@ -4,10 +4,14 @@ extends RoomTrigger
 ## coloridas numa vareta, o caractere "✱" do mapa. Gira enquanto recebe o
 ## sopro da ventarola (items/hand_fan.gd). Com SPIN_TIME segundos de sopro
 ## seguido, fica girando de vez, e com todos os cata-ventos da sala girando,
-## as portas do cata-vento abrem de vez. A espada, a chama e a bomba não o
-## movem.
+## as portas do cata-vento abrem de vez. O que já gira de vez tem o meio aceso.
+## A espada, a chama e a bomba não o movem.
 
 const SHEET := preload("res://art/pinwheel.res")
+const TWINKLE := preload("res://art/twinkle.res")
+const LIGHT := Color("#3cb09a")
+## O meio da roda.
+const HUB := Vector2(0.0, -25.0)
 ## Base sólida, só a vareta fincada no chão.
 const SIZE := Vector2(12.0, 8.0)
 ## Segundos de sopro seguido para girar de vez.
@@ -32,8 +36,21 @@ func blow(_direction: Vector2) -> void:
 		Sfx.play(&"pinwheel_turn", self)
 	if _wind.feel() and not held:
 		hold()
+		OneShot.spawn(self, TWINKLE, &"pop", heart())
+		Lighting.burst(heart(), 120.0, LIGHT, 14)
 		Sfx.play(&"pinwheel_lock", self)
 		changed.emit()
+
+
+func heart() -> Vector2:
+	return global_position + HUB
+
+
+## Girando de vez, ele brilha.
+func hold() -> void:
+	if not held:
+		Lighting.add(self, 62.0, LIGHT, 0.0, HUB)
+	super()
 
 
 func _physics_process(_delta: float) -> void:

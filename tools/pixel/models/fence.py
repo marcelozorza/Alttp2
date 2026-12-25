@@ -36,6 +36,8 @@ ENAMEL = {
     "eye": "purple",
     "pinwheel": "teal",
 }
+# A luz de cada tipo quando se move. A da grade comum é o ouro do interruptor aceso.
+LIGHT = {**ENAMEL, "gate": "gold"}
 
 
 def _paint(ramp, shift=0.06):

@@ -7,6 +7,8 @@ extends Obstacle
 ## Nenhuma ferramenta a abre: qualquer golpe só a faz tremer. Ela abre enquanto um
 ## interruptor da mesma sala estiver pressionado, e de vez quando um bloco pesado trava
 ## num interruptor. Ao abrir, as estacas descem, e no buraco sobra a ponta de cada uma.
+## Nos dois sentidos as estacas clareiam, o aro dos buracos arde e a luz bate no chão, na cor
+## do que a moveu, e dali vem um fio de centelhas (mechanics/spark_thread.gd).
 ## Fechando com alguém na passagem, elas esperam só com a ponta de fora, e a grade só
 ## volta a ser sólida quando a passagem esvazia, para não prender ninguém.
 ##
@@ -25,6 +27,18 @@ const SIDE_POSTS := 1.5
 const WAVE_TICKS := 2
 ## Folga, em pixels, entre a borda da grade e a área que confere a passagem.
 const OCCUPIED_MARGIN := 2.0
+## Ticks em que as estacas ficam claras depois de a grade se mover, em que o aro dos buracos
+## arde e em que ele ainda está morno.
+const FLASH_TICKS := 10.0
+const HOT_TICKS := 14
+const WARM_TICKS := 34
+## Quanto a luz da grade que se move passa das pontas dela, em pixels.
+const GLOW_REACH := 60.0
+## Ticks de cada aviso da grade de tempo, e o quadro da subida em que a ponta aparece nele.
+const WARN_TICKS := 7
+const PEEK_FRAME := 1
+## Altura da cabeça das estacas, aonde o fio de centelhas chega.
+const HEAD_HEIGHT := 14.0
 
 var open := false
 ## Ligado, a passagem corre de leste a oeste, e a fila de estacas, de norte a sul.
@@ -34,6 +48,10 @@ var sideways := false
 var _spots := PackedVector2Array()
 var _posts: Array[BlockPart] = []
 var _move_tick := -1000
+var _stir_tick := -1000
+var _warn_tick := -1000
+## O aviso é dos últimos, em que a ponta das estacas aparece.
+var _peeks := false
 var _closing := false
 
 
@@ -59,8 +77,8 @@ func plant(layer: Node2D) -> void:
 
 
 ## Abre ou fecha. Em silêncio, sem som nem animação, para a grade que já começa
-## a visita aberta.
-func set_open(value: bool, silently := false) -> void:
+## a visita aberta. causes são os lugares do que a moveu, de onde sai o fio de centelhas.
+func set_open(value: bool, silently := false, causes := PackedVector2Array()) -> void:
 	if value == open:
 		return
 	open = value
@@ -73,7 +91,19 @@ func set_open(value: bool, silently := false) -> void:
 		_move_tick = Clock.tick
 		if open:
 			Sfx.play(&"fence_down", self, size)
+		_stir()
+		for cause: Vector2 in causes:
+			SparkThread.run(self, cause, _middle() - Vector2(0.0, HEAD_HEIGHT), _style())
 	_pose_posts()
+
+
+## A grade de tempo avisa que vai fechar: o aro dos buracos pisca e, nos últimos avisos, a ponta
+## das estacas aparece neles e a luz bate no chão.
+func warn(last: bool) -> void:
+	_warn_tick = Clock.tick
+	_peeks = last
+	if last:
+		Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), WARN_TICKS * 2)
 
 
 ## Aberta, a grade não reage a golpes. Fechada, só treme, como todo bloqueio
@@ -93,12 +123,14 @@ func _physics_process(_delta: float) -> void:
 			# Em silêncio, a grade já está de pé há muito tempo.
 			if Clock.tick - _move_tick <= 1:
 				Sfx.play(&"fence_up", self, size)
+				_stir()
 			# Adiado, como o abrir: a grade que abre e fecha no mesmo tick acaba sólida.
 			_shape.set_deferred("disabled", false)
 	var moved := Clock.tick - _move_tick
-	if moved <= _travel_ticks() or Clock.tick - _shake_tick <= BlockArt.SHAKE_TICKS:
+	if _is_moving() or Clock.tick - _shake_tick <= BlockArt.SHAKE_TICKS:
 		_pose_posts()
-	if moved == WAVE_TICKS and not open and not _closing:
+	# As estacas levantam a poeira ao sair do chão e ao bater no fundo do buraco.
+	if moved == (FENCE.duration(_clip()) if open else WAVE_TICKS) and not _closing:
 		_raise_dust()
 
 
@@ -120,6 +152,30 @@ func _occupied() -> bool:
 	return not Probe.new(inner, global_position + size / 2.0, [get_rid()]).is_clear(self)
 
 
+## As estacas ainda andam, ou o aro dos buracos ainda esfria.
+func _is_moving() -> bool:
+	return (
+		Clock.tick - _move_tick <= _travel_ticks()
+		or Clock.tick - _stir_tick <= WARM_TICKS
+		or Clock.tick - _warn_tick <= WARN_TICKS
+	)
+
+
+func _is_warning() -> bool:
+	return Clock.tick - _warn_tick < WARN_TICKS
+
+
+## A grade se move: acende as estacas, os buracos e o chão em volta.
+func _stir() -> void:
+	_stir_tick = Clock.tick
+	Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), WARM_TICKS)
+
+
+## O meio da grade, no chão.
+func _middle() -> Vector2:
+	return global_position + size / 2.0
+
+
 ## Ticks que a grade inteira leva para subir ou descer.
 func _travel_ticks() -> int:
 	return FENCE.duration(_clip()) + _delay(0)
@@ -131,11 +187,15 @@ func _clip() -> StringName:
 
 ## Põe cada estaca na altura do momento.
 func _pose_posts() -> void:
+	var flash := maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
 	for index: int in _posts.size():
 		var frame := BlockPart.GONE
 		if not _is_buried(index):
 			frame = FENCE.frame(_clip(), _elapsed(index))
+		elif _peeks and _is_warning():
+			frame = FENCE.frame(StringName(_style() + "_up"), PEEK_FRAME)
 		_posts[index].pose(frame, _shake_offset())
+		_posts[index].set_instance_shader_parameter(&"flash", Color(_light(), flash))
 	queue_redraw()
 
 
@@ -154,11 +214,13 @@ func _delay(index: int) -> int:
 	return int(absf(index - (_spots.size() - 1) / 2.0)) * WAVE_TICKS
 
 
-## Uma poeira por casa, rente ao chão e atrás das estacas.
+## Uma poeira por casa, rente ao chão e atrás das estacas, do meio para as pontas como elas.
 func _raise_dust() -> void:
-	for middle: Vector2 in _tiles():
-		var at := global_position + middle
-		OneShot.spawn(self, Chapter.theme_under(self, at).rubble, &"low", at, false)
+	var tiles := _tiles()
+	for tile: int in tiles.size():
+		var at := global_position + tiles[tile]
+		var wait := roundi(absf(tile - (tiles.size() - 1) / 2.0) * POSTS * WAVE_TICKS)
+		OneShot.spawn(self, Chapter.theme_under(self, at).rubble, &"low", at, false, wait)
 
 
 ## O meio de cada casa da soleira, a partir da origem.
@@ -176,9 +238,17 @@ func _draw() -> void:
 	var tiles := _tiles()
 	for tile: int in tiles.size():
 		SILL.draw(self, plate + _part(tile, tiles.size()), tiles[tile])
-	var hole := SILL.frame(_style(), 0)
+	var hole := SILL.frame(_style(), 0) + _heat() * 2
 	for index: int in _spots.size():
 		SILL.draw(self, hole + int(_is_buried(index)), _spots[index])
+
+
+## Quanto o aro dos buracos arde: 2 logo que a grade se move, 1 enquanto esfria e 0 em repouso.
+func _heat() -> int:
+	var since := Clock.tick - _stir_tick
+	if since < HOT_TICKS or _is_warning():
+		return 2
+	return int(since < WARM_TICKS)
 
 
 ## O pedaço da soleira em cada casa: inteira, o começo, o meio ou o fim.
@@ -193,3 +263,8 @@ static func _part(tile: int, tiles: int) -> int:
 ## Começo do nome dos desenhos deste tipo de grade.
 func _style() -> StringName:
 	return &"gate"
+
+
+## A cor do que a move: o ouro do interruptor aceso.
+func _light() -> Color:
+	return Color("#e6a531")

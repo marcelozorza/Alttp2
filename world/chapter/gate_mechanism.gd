@@ -16,7 +16,7 @@ var _switches := {}
 
 
 func add_switch(switch: FloorSwitch, cell: Vector2i, room: Rect2i) -> void:
-	switch.changed.connect(_on_switch_changed.bind(room))
+	switch.changed.connect(_on_switch_changed.bind(switch, room))
 	room_switches.get_or_add(room, []).append(switch)
 	_switches[cell] = switch
 
@@ -79,12 +79,12 @@ static func rail_of(map: ChapterMap, from: Vector2i, room: Rect2i) -> Array[Vect
 	return path
 
 
-func _on_switch_changed(_pressed: bool, room: Rect2i) -> void:
-	_sync_gates(room)
+func _on_switch_changed(_pressed: bool, switch: FloorSwitch, room: Rect2i) -> void:
+	_sync_gates(room, false, PackedVector2Array([switch.global_position]))
 
 
-func _sync_gates(room: Rect2i, silently := false) -> void:
-	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently)
+func _sync_gates(room: Rect2i, silently := false, causes := PackedVector2Array()) -> void:
+	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently, causes)
 
 
 ## Casas de from a to, primeiro na horizontal ou primeiro na vertical. Vazio
