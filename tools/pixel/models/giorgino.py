@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 from ..sdf import Material
+from . import items
 from .common import figure, joint, moment
 
 
@@ -33,7 +34,17 @@ COLLAR = Material("pink", gloss=0.3)
 TAG = Material("gold", gloss=0.6, shift=0.1)
 NOSE = Material("nose", gloss=0.9)
 TONGUE = Material("pink", shift=0.05)
-BLADE = Material("steel", gloss=0.8, shift=0.12)
+
+
+def _edge(local, _model, _part):
+    """O fio claro no lado de cima da lâmina e a sombra no de baixo."""
+    across = local[:, 2]
+    return {}, np.where(across < -1.4, 0.30, np.where(across > 0.7, -0.14, 0.0)).astype(np.float32)
+
+
+# Aço médio de qualquer lado que se veja: a luz cheia o deixava da cor do pelo, e de lado
+# a espada parecia uma terceira perna.
+BLADE = Material("steel", shift=0.12, contrast=0.2, paint=_edge)
 HILT = Material("gold", gloss=0.5, shift=0.05)
 GRIP = Material("wood")
 
@@ -379,12 +390,14 @@ def glide(t, _yaw=0.0, goo=False):
     return m
 
 
-FAN_CLOTH = Material("teal", shift=0.10, contrast=0.8)
+# A ventarola do ícone, na mão dele.
+FAN_SIZE = 0.58
+FAN_PAPER = items.PAPER.grown(FAN_SIZE)
 
 
-def blow(t, _yaw=0.0, goo=False, fan=True):
-    """Pés firmes e os braços para a frente, com a ventarola que abana. Sem
-    ela, é o Giorgino segurando a guia."""
+def blow(t, yaw=0.0, goo=False, fan=True):
+    """Pés firmes e os braços para a frente, com a ventarola que abana. De lado ela vira
+    para a câmera, senão só se veria a borda. Sem ela, é o Giorgino segurando a guia."""
     wave = math.sin(t * math.tau)
     m = _figure()
     leg(m, (-4.6, 13.6, 0), 20)
@@ -393,13 +406,12 @@ def blow(t, _yaw=0.0, goo=False, fan=True):
     left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.4), pole=(0.4, -1, 0))
     arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 12.0), pole=(0.4, -1, 0))
     if fan:
-        with m.push((left[0], left[1], left[2] + 1.4), (24 + wave * 22, 0, 26), 0.94):
-            m.limb((0, -4.0, 0), (0, 5.0, 0), 1.4, 1.4, GRIP)
-            m.cylinder((0, 13.0, 0), 9.6, 0.9, HILT, rot=(90, 0, 0), round=0.5)
-            m.cylinder((0, 13.0, 0), 8.2, 1.4, FAN_CLOTH, rot=(90, 0, 0), round=0.4)
-            for a in (-40, -14, 14, 40):
-                x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
-                m.limb((x * 2.0, 6.4 + y * 1.0, 1.5), (x * 8.0, 6.4 + y * 13.0, 1.5), 0.6, 0.6, HILT)
+        aside = (-62, -58) if yaw == 90.0 else (0, 30)
+        with m.push((left[0], left[1], left[2] + 1.4), (4 + wave * 20, *aside)):
+            m.limb((0, -4.0, 0), (0, 3.0, 0), 1.4, 1.4, GRIP)
+            m.push((0, 3.0, 0), scale=FAN_SIZE)
+            items.fan(m, FAN_PAPER)
+            m.pop()
     m.push((0, 27.0, 2.4), (2.0, 0, 0))
     head(m, (0, 0, 0), flop=-0.5 + wave * 0.2, ear_lift=0.2)
     if goo:
