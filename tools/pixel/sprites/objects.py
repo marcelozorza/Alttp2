@@ -150,7 +150,7 @@ def items():
         _fence(),
         _fence_sill(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _ice("ice_thick", "thick", THICK_SIZES, (768, 108), (384, 105)),
+        _ice("ice_thick", "thick", THICK_SIZES, (768, 111), (384, 108)),
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
