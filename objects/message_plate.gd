@@ -15,9 +15,10 @@ extends Area2D
 
 const SHEET := preload("res://art/message_plate.res")
 const SIZE := Vector2(26.0, 26.0)
-## Largura do texto dentro da caixa, em pixels.
+## Largura máxima do texto dentro da caixa, em pixels. A caixa acompanha a linha mais
+## comprida.
 const TEXT_WIDTH := 248.0
-const PADDING := Vector2(12.0, 8.0)
+const PADDING := Vector2(16.0, 8.0)
 ## Distância entre o centro da placa e a borda da caixa.
 const GAP := 26.0
 ## Distância quando a caixa fica acima: a altura do personagem a mais.
@@ -101,7 +102,7 @@ func _draw_box() -> void:
 	var lines := Fonts.SMALL.get_multiline_string_size(
 		text, HORIZONTAL_ALIGNMENT_LEFT, TEXT_WIDTH, Fonts.SMALL_SIZE
 	)
-	var size := Vector2(TEXT_WIDTH, ceilf(lines.y / 2.0) * 2.0) + PADDING * 2.0
+	var size := (lines / 2.0).ceil() * 2.0 + PADDING * 2.0
 	var room := place.grow(-8.0)
 	var corner := global_position + Vector2(-size.x / 2.0, -GAP_ABOVE - size.y)
 	if corner.y < room.position.y:

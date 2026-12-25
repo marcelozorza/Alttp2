@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://yw0jujwk0wa7"
+path="res://.godot/imported/giorgino_title.fnt-e303cc944cd83095e2286c5c9ec051bb.fontdata"
+
+[deps]
+
+source_file="res://ui/font/giorgino_title.fnt"
+dest_files=["res://.godot/imported/giorgino_title.fnt-e303cc944cd83095e2286c5c9ec051bb.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

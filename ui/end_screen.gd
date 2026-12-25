@@ -61,7 +61,8 @@ const SEED_PITCH := (
 )
 
 var _title: Label
-var _panel: Control
+## O título e o painel dos resultados, que chegam juntos.
+var _block: Control
 var _veil := Spotlight.new(SHADE)
 var _buttons: Array[Button] = []
 ## O que recebe o cursor quando os botões acordam.
@@ -116,15 +117,14 @@ func show_victory(
 ## Monta o painel, ainda fora da vista: o título, os resultados, a nota, o
 ## convite da vitória e os botões de sempre, com o cursor no primeiro deles.
 func _build_panel(title: String, results: Array, note: String, invite: Button = null) -> void:
-	var column := MenuKit.panel_column(self)
-	_panel = column.get_parent()
-	_panel.visible = false
-	_title = MenuKit.label(title, 32)
-	column.add_child(_title)
+	_title = MenuKit.title(title)
+	_block = MenuKit.titled_block(self, _title)
+	_block.visible = false
+	var column := MenuKit.panel_column(_block)
 	for result: Array in results:
 		column.add_child(_result_line(result[0], result[1], result[2]))
 	if note:
-		column.add_child(MenuKit.label(note, Fonts.SMALL_SIZE))
+		column.add_child(MenuKit.label(note))
 	var leave := Flow.leave_chapter.bind(get_tree())
 	var again := MenuKit.button("Jogar de novo", Flow.restart_scene.bind(get_tree()))
 	if Progress.active:
@@ -134,9 +134,13 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	_main = _buttons[0]
 	if invite:
 		_buttons.push_front(invite)
+	var widest := 0.0
 	for button: Button in _buttons:
 		button.disabled = true
 		column.add_child(button)
+		widest = maxf(widest, button.get_combined_minimum_size().x)
+	for button: Button in _buttons:
+		button.custom_minimum_size.x = widest
 
 
 ## Um resultado: o sinal, o nome dele à esquerda e o valor à direita.
@@ -149,11 +153,11 @@ func _result_line(clip: StringName, name_text: String, value: String) -> Control
 	icon.custom_minimum_size = Vector2(24.0, 22.0)
 	icon.draw.connect(func() -> void: ToolIcons.draw_result(icon, clip, icon.size / 2.0))
 	line.add_child(icon)
-	var title := MenuKit.label(name_text, Fonts.SMALL_SIZE)
+	var title := MenuKit.label(name_text)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	line.add_child(MenuKit.label(value, Fonts.SMALL_SIZE))
+	line.add_child(MenuKit.label(value))
 	return line
 
 
@@ -186,8 +190,12 @@ func _add_prize(parent: Node, at: Vector2) -> void:
 	parent.add_child(prize)
 
 
-## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele.
+## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele. O HUD some,
+## porque o relógio dele aparecia atrás do título.
 func _show_portrait() -> void:
+	var hud := get_parent().get_node_or_null(^"HudLayer") as CanvasLayer
+	if hud:
+		hud.visible = false
 	var rays := Rays.new(RAYS_AT, 40.0, RAYS_REACH, RAYS_COLOR)
 	add_child(rays)
 	rays.create_tween().tween_property(rays, "color:a", RAYS_COLOR.a, 0.45).from(0.0)
@@ -214,10 +222,10 @@ func _show_dawn() -> void:
 
 ## O painel chega pela direita, no meio da altura, e os botões acordam.
 func _open_panel() -> void:
-	move_child(_panel, -1)
-	var place := Stage.SCREEN - _panel.get_combined_minimum_size() - Vector2(PANEL_MARGIN, 0.0)
+	move_child(_block, -1)
+	var place := Stage.SCREEN - _block.get_combined_minimum_size() - Vector2(PANEL_MARGIN, 0.0)
 	place.y = floorf(place.y / 4.0) * 2.0
-	MenuKit.slide_in(_panel, place, Vector2(_panel.size.x + PANEL_MARGIN, 0.0))
+	MenuKit.slide_in(_block, place, Vector2(_block.size.x + PANEL_MARGIN, 0.0))
 	await get_tree().create_timer(INPUT_DELAY).timeout
 	for button: Button in _buttons:
 		button.disabled = false
