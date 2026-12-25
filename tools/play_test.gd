@@ -319,6 +319,20 @@ func _room_of(cell: Vector2i) -> Rect2i:
 	return _chapter.rooms.of_cell(cell)
 
 
+## O chão livre, ou o gelo, mais perto do meio da sala.
+func _floor_of(room: Rect2i) -> Vector2:
+	var map := _chapter.map
+	var middle := room.get_center()
+	var cells := ChapterMap.cells_in(room).filter(
+		func(cell: Vector2i) -> bool: return map.is_plain(cell) or map.tile(cell) == MapLegend.ICE
+	)
+	cells.sort_custom(
+		func(a: Vector2i, b: Vector2i) -> bool:
+			return a.distance_squared_to(middle) < b.distance_squared_to(middle)
+	)
+	return _center(cells[0])
+
+
 ## Objetos de uma classe dentro de uma sala qualquer.
 func _in_room(room: Rect2i, script: Script) -> Array:
 	return _in_chapter(script).filter(

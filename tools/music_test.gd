@@ -6,9 +6,10 @@ extends PlayTest
 ##
 ## Confere que cada tema de dungeon, cada chefe e cada tela tem a faixa dele,
 ## sem arquivo sobrando, e que cada faixa, ao chegar ao fim, volta ao ponto de
-## repetição sem estalo. Depois joga e confere o que toca em cada momento: menu,
-## mundo, dungeon, chefe, pausa no meio da troca, vitória e derrota. Cada
-## conferência imprime uma linha, e a última diz quantas falharam. Não muda nada
+## repetição sem estalo. Passa por todas as salas de todas as dungeons: a faixa é uma
+## só, sem recomeçar, menos na sala do chefe. Depois joga e confere o que toca em cada
+## momento: menu, mundo, dungeon, chefe, pausa no meio da troca, vitória e derrota.
+## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada
 ## no projeto.
 
 ## Faixas que as telas pedem pelo nome.
@@ -35,6 +36,7 @@ var _screen: Node
 func _run() -> void:
 	_check_files()
 	await _check_menu_and_world()
+	await _check_rooms()
 	await _check_chapter()
 	await _check_defeat()
 	await _finish_checks("MÚSICA")
@@ -138,13 +140,47 @@ func _check_menu_and_world() -> void:
 # --- Dungeon --------------------------------------------------------------
 
 
-func _open_dungeon() -> void:
+func _open_dungeon(number := CHAPTER) -> void:
 	_close_screen()
-	RunSettings.chapter = CHAPTER
-	await _open_chapter(ChapterData.load_number(CHAPTER))
+	RunSettings.chapter = number
+	await _open_chapter(ChapterData.load_number(number))
 	_screen = _chapter
 	_player.invulnerable = true
 	await _frames(SWITCH)
+
+
+func _check_rooms() -> void:
+	for number: int in ChapterData.count() + 1:
+		await _check_rooms_of(number)
+	for number: int in ChapterData.TEST_NAMES:
+		await _check_rooms_of(number)
+
+
+## Uma faixa só em todas as salas, sem recomeçar, e a do chefe na sala dele, a última.
+func _check_rooms_of(number: int) -> void:
+	await _open_dungeon(number)
+	var track := StringName(_chapter.theme_of(_here()).name)
+	_expect_track("dungeon %d" % number, track)
+	var player: AudioStreamPlayer = Music.get("_player")
+	var playback := player.get_stream_playback()
+	var boss := _find(Boss) as Boss
+	var lair := _chapter.rooms.of_point(boss.global_position)
+	var others := _chapter.rooms.all_of(_chapter.map).filter(
+		func(room: Rect2i) -> bool: return room != lair
+	)
+	var restarts := 0
+	for room: Rect2i in others:
+		await _place(_floor_of(room), Vector2.ZERO, 2)
+		if _chapter.rooms.current != room or player.get_stream_playback() != playback:
+			restarts += 1
+	_expect(
+		"dungeon %d: a mesma faixa nas %d salas, %d trocas" % [number, others.size(), restarts],
+		restarts == 0
+	)
+	await _place(_floor_of(lair), Vector2.ZERO, SWITCH)
+	_expect_track("sala do chefe da dungeon %d" % number, boss.music)
+	await _place(_floor_of(others[0]), Vector2.ZERO, BOSS_FADE)
+	_expect_track("de volta às outras salas", track)
 
 
 func _check_chapter() -> void:
