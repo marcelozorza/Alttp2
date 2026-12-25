@@ -44,9 +44,11 @@ const float FRAY = 2.0;
 const float ROOT = 5.0;
 // A de um objeto parado é só a da base dele e do corpo baixo, até esta altura: deitado
 // inteiro, um baú aberto parecia uma laje solta ao lado dele. A base é uma oval, arrastada
-// para longe da luz: a sombra sai do pé na largura toda e acaba em curva, em dois degraus
-// com pontos na passagem.
+// para longe da luz: a sombra sai do pé na largura toda, afina este tanto e acaba em curva,
+// em dois degraus com pontos na passagem. Da mesma largura até o fim, ela era uma caixa atrás
+// do fogareiro.
 const float LOW = 17.0;
+const float NARROW = 0.4;
 const vec2 STEPS = vec2(0.68, 0.34);
 const float BLEND = 0.3;
 // Pixels de arte por pixel do mundo.
@@ -108,7 +110,7 @@ void vertex() {
 			// O retângulo que cobre a base e a sombra dela.
 			vec2 base = vec2(abs(VERTEX.x), min(abs(VERTEX.x), THICK));
 			vec2 corner = vec2(sign(VERTEX.x), high > 0.5 ? -1.0 : 1.0);
-			drag = way * reach * LOW / base;
+			drag = way * vec2(1.0, DEPTH) * reach * LOW / base;
 			spot = corner * (1.0 + max(corner * drag, vec2(0.0)));
 			VERTEX = spot * base - vec2(0.0, base.y);
 		} else {
@@ -131,7 +133,7 @@ void vertex() {
 float left_of_base() {
 	float whole = dot(drag, drag);
 	float along = dot(spot, drag) / whole;
-	vec2 off = spot - along * drag;
+	vec2 off = (spot - along * drag) * (1.0 + NARROW * clamp(along, 0.0, 1.0));
 	float inside = 1.0 - dot(off, off);
 	if (inside < 0.0 || (along < 0.0 && dot(spot, spot) > 1.0)) {
 		return -1.0;
