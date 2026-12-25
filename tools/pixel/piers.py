@@ -130,7 +130,7 @@ def pier(name, spec):
             piece.down(x, (13, FOOT - 1), "wood", tone)
         piece.slab(WIDE, (9, 16), "wood", 2)
         piece.dot(23, 12, "iron", (1, 4, 5))
-        piece.slab((SHAFT[0] - 2, SHAFT[1] + 2), (FOOT - 5, FOOT), "mine_wall", 4)
+        piece.slab((SHAFT[0] - 2, SHAFT[1] + 2), (FOOT - 5, FOOT), ramp, 3)
     return piece.shaded()
 
 

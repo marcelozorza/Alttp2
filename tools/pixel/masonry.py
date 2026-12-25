@@ -11,6 +11,8 @@ from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_labe
 S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
 # Quanto do topo da parede aparece na casa da face, e quanto disso é a quina clara.
 CAP, RIM = 12, 4
+# A altura da viga que escora a rocha da mina, numa face inteira.
+BEAM = 8
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
 
@@ -58,12 +60,28 @@ def _planks(seed):
     return value, np.where(beam, 16 + (y > 41), plank)
 
 
+def timbered(value, tall, seed):
+    """A viga que escora a rocha no alto da face, em linhas do alto ao pé. O tom dela é o de uma
+    madeira escura, e o veio corre ao comprido. A rocha logo abaixo fica na sombra."""
+    out = value.copy()
+    high = BEAM * tall // (T - CAP)
+    grain = noise(value.shape, (value.shape[0] // 3, 10), seed + 12)
+    lines = np.arange(high)[:, None]
+    wood = 0.36 + (grain[:high] - 0.5) * 0.12 - 0.12 * (grain[:high] > 0.70)
+    wood = wood + 0.14 * (lines == 0) - 0.14 * (lines == high - 1)
+    out[2 : high + 2] = wood
+    for row, drop in ((0, 0.24), (1, 0.16), (2, 0.07)):
+        out[high + 2 + row] -= drop
+    return out
+
+
 def masonry(spec, seed):
     """A face da parede de um tema: o valor de cada ponto, de 0 a 1, e o número
     da peça (tijolo, pedra ou tábua) em que ele está."""
     if spec["face"] == "bricks":
         return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
-    return (_rock if spec["face"] == "rock" else _planks)(seed)
+    value, labels = (_rock if spec["face"] == "rock" else _planks)(seed)
+    return (timbered(value, T - CAP, seed) if "timber" in spec else value), labels
 
 
 def finish_face(value, ramp):

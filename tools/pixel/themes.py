@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from . import emblems, palette, piers, sides, stairs, trim
+from .foliage import moss
 from .ground import (
     T,
     Area,
@@ -175,19 +176,42 @@ def floor_ice(ramp, seed, base, area):
 
 
 def floor_moss(ramp, seed, base, area):
-    """Lajes partidas com capim nas juntas, em moitas espalhadas."""
-    index, labels, distance = slab_floor(ramp, seed, base, area, 24, 0.55, 2.6, 0.18, 0.14, 0.06)
-    out = paint(cracks(chips(index, seed + 60, area.amount(14)), seed + 70, area.amount(5)), ramp)
-    growth = fbm(area.shape, area.cells(6), seed + 8, 3) * 0.6 + fbm(area.shape, area.cells(1.6), seed + 28, 2) * 0.4
-    low, high = np.quantile(growth, (0.68, 0.955))
-    moss = (distance < 2.0) & (growth > low) | (growth > high)
-    height = fbm(area.shape, area.cells(24), seed + 11, 2)
-    tone = np.clip(1.0 + base * 1.8 + (height - 0.5) * 3 + relief(height * 6, 0.7), 1, 3).astype(int)
-    green = paint(despeckle(tone), "green")
-    out[moss] = green[moss]
-    shade = np.roll(moss, 1, 0) & ~moss
-    out[shade] = paint(np.maximum(0, index - 1), ramp)[shade]
-    return out
+    """Lajes partidas, quase todas de um tom só. O musgo mora em poucas touceiras, que nascem de
+    uma junta e somem nela, e o resto do piso fica limpo."""
+    labels = slabs(area.shape, seed, 24, 0.55, 2.6)
+    slope, distance = bevel(labels, 2.5)
+    grain = fbm(area.shape, area.cells(12), seed + 3, 3)
+    worn = wear(area, seed, 0.6) + per_label(labels, seed + 1, 0.0, 0.4)
+    value = two_tones(worn, labels, 0.35 + (base - 0.42) * 0.9, ramp, 0.16)
+    value += relief(slope * 1.6 + grain * 1.2, 0.16) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
+    index = cracks(chips(quantize(value, ramp), seed + 60, area.amount(12)), seed + 70, area.amount(4))
+    # O quanto cada ponto está dentro de uma touceira: 1 no pé dela e 0 na beirada.
+    rough = fbm(area.shape, area.cells(14), seed + 8, 3)
+    lush = np.full(area.shape, -9.0)
+    joints = np.argwhere(distance < 1)
+    rng = Rng(seed + 12)
+    y, x = area.grid()
+    for size, count in ((46, area.amount(0.36)), (20, area.amount(0.9))):
+        for row, column in joints[rng.randint(0, len(joints), count)]:
+            down = (y - row + area.shape[0] // 2) % area.shape[0] - area.shape[0] // 2
+            across = (x - column + area.shape[1] // 2) % area.shape[1] - area.shape[1] // 2
+            far = np.hypot(across * rng.uniform(0.6, 0.9), down) / (size * rng.uniform(0.75, 1.15))
+            lush = np.maximum(lush, 1 - far)
+    # Ele sobe da junta para a quina da laje, e o meio das lajes é o último a sumir.
+    lush = lush + (rough - 0.5) * 1.7 - np.minimum(distance, 5) * 0.11
+    thread = (distance < 1) & (lush > -0.35) & (fbm(area.shape, area.cells(30), seed + 28, 2) > 0.5)
+    out = paint(np.where(thread, 0, index), ramp)
+    out[thread, :3] = palette.ramp("moss_wall")[2]
+    return grown(out, moss(lush > 0.06, 1.3 + np.clip(lush, 0, 1) * 1.7, seed + 11), index, ramp)
+
+
+def grown(image, leaves, index, ramp):
+    """Assenta o mato no piso: a sombra dele nas pedras e as folhas nos tons de oliva da parede."""
+    mask = leaves >= 0
+    shade = (np.roll(mask, 1, 0) | np.roll(mask, (1, 1), (0, 1))) & ~mask
+    image[shade] = paint(np.maximum(0, index - 1), ramp)[shade]
+    image[mask] = paint(np.clip(leaves, 0, 4), "moss_wall")[mask]
+    return image
 
 
 def floor_kennel(ramp, seed, base, area):
@@ -278,17 +302,54 @@ def floor_sky(ramp, seed, base, area):
 
 
 def floor_mine(ramp, seed, base, area):
-    """Terra batida, com covas rasas e pedrisco."""
-    ground = fbm(area.shape, area.cells(3.0), seed, 4)
-    labels, gap = voronoi(area.shape, area.cells(12), seed + 3)
-    size = per_label(labels, seed + 4) + (fbm(area.shape, area.cells(1.5), seed + 6, 2) - 0.5) * 0.5
-    stone = (gap > 3.2) & (even_out(size, labels) > 0.94)
-    height = ground * 14 + np.where(stone, np.minimum(gap - 3.2, 4) * 1.2, 0)
-    value = base + relief(height, 0.12) + (ground - 0.5) * 0.24 + np.where(stone, 0.10, 0.0)
-    index = np.where(stone, quantize(value, ramp), chips(quantize(value, ramp), seed + 9, area.amount(14), 1, 4))
-    under = np.roll(stone, 1, 0) & ~stone
-    index[under] = np.maximum(0, index[under] - 1)
-    return paint(index, ramp)
+    """Terra socada pelos carrinhos, de um tom só. O que a marca são os torrões soltos, que se
+    juntam aqui e ali, e os golpes de picareta de quem a abriu."""
+    clods, gap = voronoi(area.shape, area.cells(24), seed + 3)
+    score = even_out(fbm(area.shape, area.cells(2.2), seed, 3), clods) + per_label(clods, seed + 4, 0.0, 0.34)
+    raised, pale = (score > np.quantile(score, 1 - share) for share in (0.08, 0.02))
+    lumps = fbm(area.shape, area.cells(7), seed + 6, 3)
+    height = lumps * 9 + np.where(raised, np.minimum(gap, 2.4) * 1.5, 0)
+    value = (np.floor((base - 0.06) * 7) + 0.5 + pale) / 7 + relief(height, 0.10)
+    index = picks(chips(quantize(value, ramp), seed + 5, area.amount(5), 1, 4), seed + 9, area.amount(6))
+    return paint(pebbles(index, seed + 40, area.amount(3)), ramp)
+
+
+def picks(index, seed, amount):
+    """Golpes de picareta: riscos curtos na diagonal, dois ou três juntos, com a beira de baixo
+    na luz."""
+    rng = Rng(seed)
+    out = index.copy()
+    h, w = index.shape
+    for _ in range(amount):
+        y, x, turn = rng.randint(0, h), rng.randint(0, w), rng.uniform(-0.75, -0.35) + rng.choice([0, 0, 1.1])
+        for stroke in range(rng.randint(1, 4)):
+            long = rng.randint(5, 11)
+            left, top = x + stroke * rng.randint(5, 8), y + stroke * rng.randint(2, 5)
+            for step in range(long):
+                spot = int(top + math.sin(turn) * step) % h, int(left + math.cos(turn) * step) % w
+                out[spot] = max(0, index[spot] - 1)
+                below = (spot[0] + 1) % h, spot[1]
+                if 0 < step < long - 1 and out[below] == index[below]:
+                    out[below] = min(6, index[below] + 1)
+    return out
+
+
+def pebbles(index, seed, amount):
+    """Pedrisco da cor da terra, em punhados de tamanhos diferentes."""
+    rng = Rng(seed)
+    out = index.copy()
+    h, w = index.shape
+    for _ in range(amount):
+        y, x = rng.randint(0, h), rng.randint(0, w)
+        for _stone in range(rng.randint(1, 5)):
+            rows = CHIPS[0][rng.randint(3)] if rng.rand() < 0.8 else CHIPS[1][rng.randint(3)]
+            top, left = y + int(rng.normal(0, 7)), x + int(rng.normal(0, 11))
+            for a, line in enumerate(rows):
+                for b, char in enumerate(line):
+                    if char != ".":
+                        spot = (top + a) % h, (left + b) % w
+                        out[spot] = np.clip(index[y, x] + (-1 if char == "-" else int(char) - 3), 0, 6)
+    return out
 
 
 def floor_keep(ramp, seed, base, area):
@@ -394,6 +455,31 @@ def decal_patch(ramp, seed, low, high, cover=0.5):
     return image
 
 
+def decal_moss(seed, size):
+    """Uma touceira de musgo, de beira recortada."""
+    y, x = np.mgrid[0:T, 0:T].astype(float)
+    away = np.hypot((x - 23.5) * 0.85, y - 23.5) / size - (fbm((T, T), 6, seed, 2) - 0.5) * 1.5
+    leaves = moss(away < 0.9, 2.6 - np.clip(away, 0, 1) * 1.6, seed + 1)
+    image = np.zeros((T, T, 4), np.uint8)
+    shade = (np.roll(leaves, 1, 0) >= 0) & (leaves < 0)
+    image[shade] = (*palette.rgb(palette.INK), 90)
+    image[leaves >= 0] = paint(np.clip(leaves, 0, 4), "moss_wall")[leaves >= 0]
+    return image
+
+
+def decal_picks(ramp, seed):
+    """Um lugar em que a picareta bateu várias vezes."""
+    base = np.full((T, T), 3)
+    out = picks(base, seed, 1)
+    rng = Rng(seed)
+    for i in range(4):
+        out = np.where(out != base, out, np.roll(picks(base, seed + i, 1), rng.randint(6, 40, 2), (0, 1)))
+    image = paint(np.where(out < 3, 1, 3), ramp)
+    image[out == base, 3] = 0
+    image[:3, :, 3] = image[-3:, :, 3] = image[:, :3, 3] = image[:, -3:, 3] = 0
+    return image
+
+
 def decal_dust(ramp, seed):
     """Farinha derramada: um véu que deixa ver o chão, mais cheio no meio, com
     grãos soltos em volta."""
@@ -463,9 +549,9 @@ CHIPS = (
 )
 
 
-def decal_scatter(ramp, seed, counts):
+def decal_scatter(ramp, seed, counts, dim=0):
     """Lascas caídas, com as miúdas em volta das graúdas. counts é quantas há de cada tamanho,
-    na ordem de CHIPS."""
+    na ordem de CHIPS, e dim, quantos tons elas perdem."""
     rng = Rng(seed)
     image = np.zeros((T, T, 4), np.uint8)
     colors = palette.ramp(ramp)
@@ -481,7 +567,7 @@ def decal_scatter(ramp, seed, counts):
                 spot = image[y : y + h, x : x + w]
                 spot[tones == "-"] = (*palette.rgb(palette.INK), 90)
                 for tone in "2345":
-                    spot[tones == tone] = (*colors[int(tone)], 255)
+                    spot[tones == tone] = (*colors[int(tone) - dim], 255)
                 break
     return image
 
@@ -559,11 +645,11 @@ THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
-    "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
+    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
-    "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
+    "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=True),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
 }
 
@@ -571,16 +657,18 @@ THEMES = {
 def _decals(name, spec):
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
     cracked = [decal_cracks(floor, seed + i) for i in range(3)]
-    rubble = [decal_scatter(wall, seed + 5, (4, 2, 0)), decal_scatter(wall, seed + 6, (3, 1, 1))]
+    # A rocha da mina é bem mais clara que o chão dela: a lasca caída perde um tom.
+    dim = int(name == "mine")
+    rubble = [decal_scatter(wall, seed + 5, (4, 2, 0), dim), decal_scatter(wall, seed + 6, (3, 1, 1), dim)]
     soft = {
         "stone": [decal_patch("stone_floor", seed + 8, 1, 2, 0.35), decal_patch("green", seed + 9, 1, 2, 0.2)],
         "castle": [decal_patch(floor, seed + 8, 2, 3, 0.3), decal_patch(floor, seed + 9, 4, 5, 0.25)],
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
-        "moss": [decal_patch("green", seed + 8, 2, 4, 0.55), decal_patch("green", seed + 9, 2, 5, 0.4)],
+        "moss": [decal_moss(seed + 8, 15), decal_moss(seed + 9, 11)],
         "kennel": [decal_patch("kennel_floor", seed + 8, 1, 2, 0.4), decal_hay(seed + 9)],
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch("sky_floor", seed + 8, 5, 6, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
-        "mine": [decal_scatter("slate", seed + 8, (5, 3, 1)), decal_patch("mine_floor", seed + 9, 1, 2, 0.5)],
+        "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
     return cracked + rubble + soft + [decal_cracks(floor, seed + 20)]

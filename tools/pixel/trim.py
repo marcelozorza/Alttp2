@@ -11,6 +11,7 @@ import numpy as np
 from scipy import ndimage
 
 from . import palette
+from .foliage import moss
 from .ground import T, Rng, fbm, noise, per_label, quantize, relief, voronoi
 
 HALF = T // 2
@@ -184,38 +185,48 @@ def frame_ice(plan, spec):
 
 
 def frame_moss(plan, spec):
-    """Capim que cresce no pé da parede, com flores miúdas."""
-    seed = spec["seed"] + 200
-    grass, deep = _drift(plan, seed, 11, 15, 12)
-    blades = plan.grain(40, seed + 5, 2, 72)
-    value = 1.4 + (blades - 0.5) * 4.2 + np.clip(deep, 0, 10) * 0.10
-    plan.fill(np.roll(grass, 2, 0) & ~grass & ~plan.wall, 1, "moss_floor")
-    plan.fill(grass, np.clip(value, 1, 4).astype(int), "green")
-    plan.fill(grass & ~np.roll(grass, -1, 0), 0, "green")
+    """Musgo no pé da parede: uma touceira grande, uma pequena, um trecho limpo, e de novo. No
+    trecho limpo fica só a sombra da parede no piso."""
+    seed, ramp = spec["seed"] + 200, spec["f"]
+    _foot(plan, ramp, seed)
+    reach = np.clip((plan.grain(5, seed, 2) - 0.47) * 88, 0, 17) + (plan.grain(20, seed + 4, 2) - 0.5) * 8
+    grass = ~plan.wall & (plan.round < reach)
+    leaves = moss(grass, 1.2 + (plan.grain(12, seed + 5, 2) - 0.5) * 2.4 + np.clip(plan.round, 0, 12) * 0.08, seed + 7, (4 * T, 4 * T))
+    grown = (leaves >= 0) & ~plan.wall
+    plan.fill(np.roll(grown, 2, 0) & ~grown & ~plan.wall & (plan.square < HALF - 1), 1, ramp)
+    plan.fill(grown, np.clip(leaves, 0, 4), "moss_wall")
     rng = Rng(seed + 9)
     for _ in range(26):
         y, x = rng.randint(0, 4 * T, 2)
-        ramp = ("bone", "gold", "pink")[rng.randint(0, 3)]
-        for dy, dx, tone in ((0, 0, 4), (0, 1, 4), (1, 0, 3), (1, 1, 2)):
+        petals = ("bone", "gold", "pink")[rng.randint(0, 3)]
+        for dy, dx, tone in ((0, 0, 3), (0, 1, 3), (1, 0, 2), (1, 1, 1)):
             spot = np.zeros((4 * T, 4 * T), bool)
             spot[(y + dy) % (4 * T), (x + dx) % (4 * T)] = True
-            spot = np.tile(spot, (PLAN // 4, PLAN // 4)) & grass & (deep > 2)
-            plan.fill(spot, tone, ramp)
+            spot = np.tile(spot, (PLAN // 4, PLAN // 4)) & grown & (plan.round < reach - 5)
+            plan.fill(spot, tone, petals)
+
+
+def _foot(plan, ramp, seed):
+    """A sombra de contato no pé da parede: um fio escuro e uma faixa um tom acima dele, de
+    beira torta. É o que resta da moldura nos temas em que o chão chega solto até a parede."""
+    edge = 5 + (plan.grain(14, seed + 30, 2) - 0.5) * 7
+    plan.fill(~plan.wall & (plan.round < edge), 1, ramp)
+    plan.fill(~plan.wall & (plan.square < 2), 0, ramp)
 
 
 def frame_mine(plan, spec):
-    """Cascalho solto que rola até o pé da parede."""
-    seed = spec["seed"] + 200
-    loose, deep = _drift(plan, seed, 15, 13, 10)
-    plan.fill(loose, np.where(deep > 3, 1, 2), "mine_floor")
+    """Pedrisco que se solta da rocha e junta no pé dela, em montes. Entre um monte e outro fica
+    só a sombra da parede no piso."""
+    seed, ramp = spec["seed"] + 200, spec["f"]
+    _foot(plan, ramp, seed)
     labels, gap = voronoi((4 * T, 4 * T), 1100, seed + 3)
-    size = per_label(labels, seed + 4)
-    copies = (PLAN // 4, PLAN // 4)
-    labels, gap, size = np.tile(labels, copies), np.tile(gap, copies), np.tile(size, copies)
-    stone = loose & (gap > 1.0) & (size * 14 < deep + 4)
-    value = 0.40 + (size - 0.5) * 0.10 + relief(np.minimum(gap, 3) * 1.4, 0.17)
-    plan.fill(np.roll(stone, 1, 0) & loose & ~stone, 0, "mine_floor")
-    plan.fill(stone, quantize(value + 0.10 * per_label(np.minimum(labels, labels.max()), seed + 8), "mine_floor", 2), "mine_floor")
+    size, tint = per_label(labels, seed + 4), per_label(labels, seed + 8)
+    labels, gap, size, tint = (np.tile(part, (PLAN // 4, PLAN // 4)) for part in (labels, gap, size, tint))
+    heap = np.clip((plan.grain(5, seed, 2) - 0.46) * 90, 0, 17) - plan.round
+    stone = ~plan.wall & (gap > 1.0) & (heap > size * 9) & (plan.square < HALF - 2)
+    value = 0.36 + (tint - 0.5) * 0.14 + relief(np.minimum(gap, 3) * 1.4, 0.14)
+    plan.fill(np.roll(stone, 1, 0) & ~stone & ~plan.wall, 0, ramp)
+    plan.fill(stone, quantize(value, ramp, 1, 4), ramp)
 
 
 def frame(name, spec):

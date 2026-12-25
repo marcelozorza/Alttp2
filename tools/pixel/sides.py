@@ -10,7 +10,7 @@ import numpy as np
 
 from . import palette
 from .ground import T, bevel, bricks, fbm, noise, per_label, quantize, relief, voronoi
-from .masonry import CAP, INK, RIM, colored
+from .masonry import CAP, INK, RIM, colored, timbered
 
 FRONT, LONG = T - CAP, 4 * T
 # O tamanho de uma face: a altura dela e a da quina clara, que fica por cima.
@@ -89,6 +89,8 @@ def face(spec, seed, side, tall):
         grain = fbm(seen.shape, cells, seed + 3, 3)
         rough = 5.0 if spec["face"] == "rock" else 1.4
         value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
+    if "timber" in spec:
+        value = turned(timbered(laid(value, side), tall, seed), side)
     index = quantize(value, spec["w"], 0, 6)
     # A quina joga sombra no alto da face, e o pé acaba no escuro.
     for row, drop in ((1, 2), (2, 1), (3, 1)):
