@@ -81,8 +81,9 @@ var glows: Array[Array] = []
 var lair_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
-## O que fica rente ao chão e os bichinhos que moram na sala.
+## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
+var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
@@ -90,7 +91,8 @@ var _map: ChapterMap
 var _featured := {}
 ## O meio das colunas entre dois vãos, em casas, por linha.
 var _columns := {}
-## O lugar de cada tocha, bandeira e janela, em pixels do mundo.
+## O lugar de cada tocha, bandeira e janela, em pixels do mundo. No fim entram os das peças
+## grandes, das luminárias dos lados e dos enfeites de canto.
 var _hung: Array[Rect2] = []
 ## E das casas de portão e de escada entre andares, com as ombreiras.
 var _arches: Array[Rect2] = []
@@ -123,6 +125,9 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
 	piers = piers.filter(func(corner: Vector2) -> bool: return not _is_replaced(corner))
+	for piece: Array in furniture + brackets:
+		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
+	corners = RoomCorners.new(map, shape, self, _hung)
 	ground.scatter(torches)
 	habitat = Habitat.new(map, self, hosts)
 
@@ -438,8 +443,6 @@ func is_bare(place: Rect2) -> bool:
 	var filled := _hung + _arches
 	for corner: Vector2 in piers:
 		filled.append(_place_of_pier(corner))
-	for piece: Array in furniture:
-		filled.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	return not filled.any(place.intersects)
 
 

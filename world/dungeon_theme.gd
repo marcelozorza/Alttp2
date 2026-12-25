@@ -134,6 +134,9 @@ var patches: Texture2D
 var patch_pieces: Array[Rect2i] = []
 var patch_uses: Array[int] = []
 var patch_pairs := 0
+## O que se junta nos cantos da sala (RoomCorners) e a folha com os desenhos.
+var corners: Array[StringName] = []
+var corner_sheet: SpriteSheet
 ## O que liga as passagens da sala (FloorPath): os trilhos da mina ou, nos castelos, a
 ## passadeira.
 var track: Texture2D
@@ -215,6 +218,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.name = theme_name
 	match theme_name:
 		"castle":
+			theme.corners = [&"drape", &"web", &"roses"]
 			theme._light_with(CANDELABRA, CANDLE_FLAME, CANDLE_WICKS)
 			var window: Texture2D = load("res://art/castle_window.res")
 			theme._open_window(window, load("res://art/castle_light.res"))
@@ -256,6 +260,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.shine = 0.24
 			theme.ambient = Color(0.81, 0.75, 0.90)
 		"ice":
+			theme.corners = [&"snow", &"seep", &"shrub"]
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
 			theme._hang(load("res://art/mitten_line.res"), load("res://art/mitten_line_loop.res"))
 			theme._hang(load("res://art/trophy_fish.res"))
@@ -282,6 +287,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.74, 0.81, 0.92)
 			theme.torch_light = ICE_LIGHT
 		"moss":
+			theme.corners = [&"roots", &"fern", &"mushrooms"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/grass_tuft.res")]
 			theme._stand(load("res://art/cat_idol.res"))
@@ -313,6 +319,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.first_emblem = 1
 			theme.ambient = Color(0.72, 0.77, 0.74)
 		"kennel":
+			theme.corners = [&"hay", &"leash", &"chain"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(
 				load("res://art/kennel_bars.res"), load("res://art/kennel_light.res")
@@ -336,6 +343,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._host_boss(load("res://art/lair_kennel.res"), load("res://art/arena_kennel.res"))
 			theme.ambient = Color(0.74, 0.66, 0.70)
 		"windmill":
+			theme.corners = [&"flour", &"pulley", &"broom", &"web"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
@@ -365,6 +373,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			)
 			theme.ambient = Color(0.77, 0.70, 0.66)
 		"sky":
+			theme.corners = [&"cloud", &"laurel", &"garland"]
 			theme._open_window(
 				load("res://art/sky_arch.res"), null, load("res://art/sky_arch_loop.res")
 			)
@@ -399,6 +408,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.pit_below = "res://art/pit_below_sky.res"
 			theme.depth = Color(0.20, 0.40, 0.73)
 		"mine":
+			theme.corners = [&"rocks", &"brace", &"web"]
 			theme._light_with(LANTERN, null, TORCH_WICKS)
 			theme._hang(load("res://art/mine_beam.res"))
 			theme._hang(load("res://art/helmet_pegs.res"))
@@ -432,6 +442,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.ambient = Color(0.72, 0.68, 0.77)
 		"keep":
+			theme.corners = [&"spears", &"chain", &"web"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			var window: Texture2D = load("res://art/keep_window.res")
 			theme._open_window(window, load("res://art/keep_light.res"))
@@ -465,6 +476,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.81, 0.72, 0.81)
 		_:
 			theme.name = "stone"
+			theme.corners = [&"web", &"leaves", &"damp"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme.floor_props = [BONES, preload("res://art/rubble.res")]
 			theme._stand(load("res://art/stone_hound.res"))
@@ -493,6 +505,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.atlas = load("res://art/tiles_%s.res" % theme.name)
 	theme.breach = load("res://art/breach_%s.res" % theme.name)
 	theme.rubble = load("res://art/rubble_%s.res" % theme.name)
+	theme.corner_sheet = load("res://art/corners_%s.res" % theme.name)
 	theme.tones = load("res://art/tones_%s.res" % theme.name)
 	theme._list_colors()
 	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
