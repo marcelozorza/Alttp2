@@ -120,6 +120,8 @@ var tones: Texture2D
 var colors := PackedColorArray()
 ## A coluna que fica solta no meio do chão.
 var pillar: Texture2D
+## A grade de lanças no alto das paredes que não se pulam (Railing).
+var railing: Texture2D
 ## Os pedestais que tomam o lugar dos blocos soltos de 2x2 casas (Pedestal), ou nada, no tema
 ## em que esse bloco é de parede.
 var pedestals: SpriteSheet
@@ -298,6 +300,7 @@ func _load_sheets() -> void:
 	tones = load("res://art/tones_%s.res" % name)
 	_list_colors()
 	pillar = load("res://art/pillar_%s.res" % name)
+	railing = load("res://art/railing_%s.res" % name)
 	if name in WITH_PEDESTALS:
 		pedestals = load("res://art/pedestal_%s.res" % name)
 	if name in WITH_TRAIL:

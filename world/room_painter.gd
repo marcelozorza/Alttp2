@@ -107,6 +107,8 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	_cast_blocks(canvas, look, floors)
 	for one: Array in decor.pedestals:
 		Pedestal.paint_base(canvas, look, one[0], one[1])
+	# Atrás de tudo o que pende da parede.
+	decor.railing.paint(canvas)
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.ground.strewn:

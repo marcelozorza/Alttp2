@@ -14,6 +14,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Efeitos** (2026-11-07 e 2026-12-22). Em pixel art, sem cara de "gráfico vetorial", e nunca cortando o desenho em quadrados.
 - **Cores do cenário** (2026-11-11). Misturadas umas às outras, sem elemento que salte do piso.
 - **Enfeites** (2026-11-07). Sem vasos, "como os potes do Link to the Past, que não têm utilidade nenhuma". Daí a regra de que nenhum enfeite parece quebrável, empurrável ou mecanismo.
+- **Enfeites que não se usam** (2026-12-25, na fila, ainda não feito). Estão bonitos, mas têm a mesma cor do que se usa, e ele "ficou com a impressão de que tinha algo para mexer ali". Pediu que fiquem escurecidos, como no A Link to the Past, em que o cenário sem uso tem uma paleta "praticamente sem cor".
 - **Tamanho da sala** (2026-11-07). 20 por 10 casas. O que ele quis aumentar foi a resolução do desenho.
 - **Câmera** (2026-11-06, 2026-11-13 e 2026-12-24). Com zona morta grande, porque com ela sempre centrada "parece que estou fixo no meio da tela e o mundo que se mexe". Ela anda quando ele chega a seis casas da borda, dos lados, e a quatro em cima e embaixo. Na última luta, usa essa folga para mostrar o rei inteiro, escolha dele.
 - **Contorno e sombra** (2026-11-12). Contorno por fora de todo personagem, com a mesma grossura, e sombra no chão, embaixo dos pés.
@@ -54,6 +55,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 
 - **Um tema por dungeon** (2026-11-07).
 - **Paredes** (2026-11-07). Em perspectiva forçada, com a face clara nos quatro lados, como no castelo de Hyrule do A Link to the Past, para parecerem altas e deixarem clara a separação das salas.
+- **Paredes que não se pulam** (2026-12-25). "Diferenciar as paredes que dá para pular e que não dá", "é o mais importante agora". Das saídas que ele deu, a preferida é "uma grade com pontas de lança" no alto das que não se pulam, "para a pessoa saber que ali não dá para pular, está separado de verdade". Toda parede que não se pula tem a grade, nas nove dungeons, e nenhum degrau tem.
 - **Parede rachada** (2026-11-11 e 2026-12-22). Rachadura de borda clara, que se vê em qualquer tema. A parede tem a mesma maciez de sombra do resto, inclusive de lado.
 - **Parede que explode** (2026-12-22). Voam pedras. "Um monte de quadrados do bitmap da parede" foi a queixa.
 - **Porta de lado** (2026-12-22). "Isso aqui tá esquisito. Que sejam duas portas lado a lado. Assim parece um cubo de portas." É um portão de duas folhas de pé, visto de quina, que corre para dentro da parede (2026-12-24, no lugar da porta alta de frente). Aberto, é um vão livre, com a soleira e o trilho das folhas no chão (2026-12-25). Ele ainda não comentou.
@@ -69,6 +71,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Bloco pesado** (2026-11-12). Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
 - **Castiçal do castelo** (2026-12-04). O antigo era "muito feio". Tem de ser uma peça bonita da parede.
+- **Pira que abre porta** (2026-12-25). A tocha baixa parecia "uma cabeça de um prego que você tinha que bater". Tem de ser maior, com "aquela gradezinha que segura um monte de lenha apagada", a lenha "pronta ali para receber o fogo e dentro de um semicírculo" de metal, "algo que dê para ler como uma tocha ou uma pira".
 - **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons.
 
 ## Itens, HUD e mapa
