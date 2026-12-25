@@ -88,6 +88,10 @@ func _physics_process(_delta: float) -> void:
 			_front.add_child(shine)
 		LAST_BLAST:
 			_blast(190.0, 4.0)
+			# A onda e os riscos correm rente ao chão, atrás de quem está de pé, logo depois
+			# do clarão.
+			var middle := global_position + _area().get_center()
+			OneShot.spawn(self, BURST, &"wave", middle, false, BURST.pace(&"burst"))
 	while _pops.size() < POPS.size() and age >= POPS[_pops.size()]:
 		_pops.append(_pop_spot(_pops.size()))
 	_front.queue_redraw()

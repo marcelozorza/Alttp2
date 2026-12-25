@@ -6,8 +6,8 @@ extends Node2D
 ## quando algum valor muda. Assim quase todo tick passa sem desenho nenhum, e
 ## nada do que aparece depende de um valor que ficou de fora da comparação.
 ##
-## Com o Giorgino ou um inimigo embaixo dela, a parte fica quase transparente,
-## para o canto da sala não esconder ninguém.
+## Com o Giorgino, um inimigo ou algo que se aciona embaixo dela, a parte fica quase
+## transparente, para o canto da sala não esconder nada que importe.
 
 const COVERED_ALPHA := 0.3
 ## Quanto a transparência muda a cada vez que o HUD confere.
@@ -16,8 +16,8 @@ const FADE_STEP := 0.14
 const SLOT_TOP := -2.0
 const SLOT_HEIGHT := 26.0
 
-## Lugar que a parte cobre na tela, medido pelo desenho dela.
-var area := Rect2()
+## Lugares que a parte cobre na tela, medidos pelo desenho dela.
+var covers: Array[Rect2] = []
 
 var _paint: Callable
 var _shown: Array = []
@@ -36,13 +36,17 @@ func show_values(values: Array) -> void:
 
 ## Abre caminho para quem está num destes lugares da tela.
 func make_way(bodies: Array[Rect2]) -> void:
-	var goal := 1.0
-	for body: Rect2 in bodies:
-		if area.intersects(body):
-			goal = COVERED_ALPHA
-			break
+	var goal := COVERED_ALPHA if _hides_any(bodies) else 1.0
 	if modulate.a != goal:
 		modulate.a = move_toward(modulate.a, goal, FADE_STEP)
+
+
+func _hides_any(bodies: Array[Rect2]) -> bool:
+	for cover: Rect2 in covers:
+		for body: Rect2 in bodies:
+			if cover.intersects(body):
+				return true
+	return false
 
 
 func _draw() -> void:

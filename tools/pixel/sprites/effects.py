@@ -233,11 +233,26 @@ def _shine(turn, grow=1.0):
     return out
 
 
+def _veil(grow=1.0):
+    """O escuro atrás dos raios do baú: um disco de tinta que rareia em pontos até a beira, para
+    o prêmio não se misturar com as velas e os quadros da parede de trás."""
+    size = 126
+    x, y = fx.grid(size, size)
+    out = fx.blank(size, size)
+    cover = np.clip((46 - np.hypot(x - size / 2, y - size / 2) / grow) / 20, 0, 1)
+    out[cover > ground.stipple((size, size))] = (*palette.rgb(palette.INK), 185)
+    return out
+
+
 def _shines():
     sheet = Sheet("shine", (126, 126), (63, 63), loose=True)
-    sheet.clip("grow", [lambda i=i: _shine(i / 24, (0.35, 0.72, 0.92)[i]) for i in range(3)], 2, loop=False)
+    grown, faded = (0.35, 0.72, 0.92), (0.80, 0.52, 0.26)
+    sheet.clip("grow", [lambda i=i: _shine(i / 24, grown[i]) for i in range(3)], 2, loop=False)
     sheet.run("turn", _shine, 24, 3)
-    return sheet.clip("fade", [lambda i=i: _shine(i / 24, (0.80, 0.52, 0.26)[i]) for i in range(3)], 3, loop=False)
+    sheet.clip("fade", [lambda i=i: _shine(i / 24, faded[i]) for i in range(3)], 3, loop=False)
+    sheet.clip("veil_grow", [lambda size=size: _veil(size) for size in grown], 2, loop=False)
+    sheet.clip("veil_turn", [_veil], 3, loop=False)
+    return sheet.clip("veil_fade", [lambda size=size: _veil(size) for size in faded], 3, loop=False)
 
 
 def _glint(out, x, y, arm):
@@ -349,9 +364,17 @@ def _boss_pops():
     return sheet
 
 
+def _boss_wave(t):
+    """A onda de ar e os riscos do último estouro. São um desenho à parte, que o jogo põe no
+    chão, atrás de quem está de pé: por cima, eles riscavam a cara do Giorgino."""
+    size = (234, 234)
+    out = _rays(size, t, 13, 15, 52, 58, 34, 3)
+    return fx.over(_wave(size, 70 + 38 * (t / 0.5) ** 0.7, t / 0.5, "#fff4b8", 3), out) if t < 0.5 else out
+
+
 def _boss_burst(t):
-    """O último estouro do chefe, que leva o corpo: clarão, onda de ar, nuvem
-    que sai dourada e esfria, riscos e estrelas que voam e caem."""
+    """O último estouro do chefe, que leva o corpo: clarão, nuvem que sai dourada e esfria e
+    estrelas que voam e caem."""
     size = (234, 234)
     c = size[0] / 2
     if t == 0:
@@ -363,9 +386,6 @@ def _boss_burst(t):
     mask, light, thick = fx.cloud(*size, balls, 8, rough=0.05, merge=1.8, bites=bites)
     hot = mask & (t + 0.10 * fx.noise(*size, 15, 4) - 0.30 * thick < 0.20)
     out = fx.over(fx.paint(mask, 0.30 + 0.74 * light, "fur"), fx.paint(hot, 0.42 + 0.70 * light, "gold"))
-    out = fx.over(_rays(size, t, 13, 15, 52, 58, 34, 3), out)
-    if t < 0.5:
-        out = fx.over(_wave(size, 70 + 38 * (t / 0.5) ** 0.7, t / 0.5, "#fff4b8", 3), out)
     for i, (a, b, d, e) in enumerate(fx.scatter(18, 31)):
         life = t / (0.6 + 0.4 * d)
         if 0.1 < life < 1.0:
@@ -652,7 +672,8 @@ def items():
         _once("death_puff", (90, 90), _death_puff, 10, 3, "puff"),
         _boss_pops(),
         _once("ground_ring", (144, 78), _ground_ring, 11, 4, "open", (72, 39)),
-        _once("boss_burst", (234, 234), _boss_burst, 13, 3, "burst"),
+        # A onda começa depois do clarão, que enche o primeiro quadro.
+        _once("boss_burst", (234, 234), _boss_burst, 13, 3, "burst").clip("wave", [lambda i=i: _boss_wave(i / 12) for i in range(1, 10)], 3, loop=False),
         _shines(),
         _once("medal_strike", (102, 102), _medal_strike, 11, 3, "strike"),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),

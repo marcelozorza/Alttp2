@@ -98,7 +98,7 @@ func show_victory(
 	run_time_text: String, time_text: String, chests_text: String, seed_value: int
 ) -> void:
 	var results := [
-		[&"clock", "Tempo total", run_time_text],
+		[&"hourglass", "Tempo total", run_time_text],
 		[&"clock", "Última dungeon", time_text],
 		[&"chest", "Baús nela", chests_text],
 	]

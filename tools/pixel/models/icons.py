@@ -153,3 +153,19 @@ def clock():
     with m.push((0, -2.4, -2.0), (0, 0, -40)):
         m.cylinder((0, 14.0, 0), 1.9, 1.5, GOLD, round=0.7)
     return m
+
+
+def hourglass():
+    """Ampulheta, para o tempo do jogo inteiro. Sem colunas dos lados, que fechavam a cintura
+    do vidro e a deixavam com cara de lanterna."""
+    m = Model()
+    pane, sand = Material("steel", shift=0.12, gloss=0.9), Material("orange", shift=0.12, gloss=0.2)
+    for side in (-1, 1):
+        m.cylinder((0, side * 13.2, 0), 10.6, 1.9, GOLD, round=1.2)
+        m.ball((0, side * 6.8, 0), (8.2, 6.4, 8.2), pane)
+    m.cylinder((0, 0, 0), 2.0, 2.0, pane)
+    # O resto da areia em cima, o fio que cai e o monte embaixo.
+    m.ball((0, 4.4, 1.6), (5.4, 2.8, 6.9), sand)
+    m.limb((0, 2.0, 2.0), (0, -5.0, 6.8), 0.75, 0.75, sand)
+    m.ball((0, -8.6, 1.2), (7.5, 4.6, 7.8), sand)
+    return m

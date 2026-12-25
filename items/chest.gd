@@ -24,6 +24,8 @@ const ITEM_START := Vector2(0.0, -20.0)
 const ITEM_TOP := Vector2(0.0, -48.0)
 ## Meio do corpo do Giorgino, a partir dos pés, onde o item termina.
 const PLAYER_CHEST := Vector2(0.0, -16.0)
+## O miolo do baú, que o HUD não pode esconder.
+const CORE := Rect2(-8.0, -20.0, 16.0, 16.0)
 
 ## Nome do local na lógica do capítulo.
 @export var location_id := ""
@@ -37,6 +39,17 @@ var _open_tick := -1000
 
 func _ready() -> void:
 	add_child(BoxShape.standing(SIZE))
+
+
+## Já entregou o item.
+func is_spent() -> bool:
+	return is_open and Clock.tick - _open_tick >= SHOW_ITEM_TICKS
+
+
+## O lugar dele no mundo, até o item que sai dele.
+func area() -> Rect2:
+	var core := CORE.expand(ITEM_TOP) if is_open else CORE
+	return Rect2(global_position + core.position, core.size)
 
 
 ## Começa aberto e vazio, num capítulo já vencido em que o item deste baú
@@ -64,6 +77,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	var shine := Shine.new()
 	shine.position = ITEM_TOP
 	shine.lasts = SHOW_ITEM_TICKS - TAKE_TICKS
+	shine.veiled = true
 	add_child(shine)
 	opened.emit(self)
 	queue_redraw()

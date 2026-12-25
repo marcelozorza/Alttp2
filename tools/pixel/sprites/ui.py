@@ -23,6 +23,7 @@ ICONS = {
     "fusion": icons.fusion,
     "chest": icons.chest,
     "clock": icons.clock,
+    "hourglass": icons.hourglass,
 }
 
 
@@ -77,11 +78,13 @@ def items():
         "ui_slot": hud.slot,
         "ui_pointer": interface.pointer,
         "ui_paw": partial(interface.pointer, interface.PAW),
+        "ui_paw_big": interface.big_paw,
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
         "map_paper": paper.parchment,
         "minimap_paper": hud.paper,
+        "minimap_paper_dark": partial(hud.paper, "clay"),
     }
     for kind in ("normal", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
