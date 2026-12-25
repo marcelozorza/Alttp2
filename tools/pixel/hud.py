@@ -5,12 +5,15 @@ tachas das cargas."""
 import numpy as np
 from scipy import ndimage
 
-from . import fx, palette
+from . import fx, interface, palette
 from .ground import despeckle, fbm, quantize, relief
 from .plates import box, disc, grid, layer
 
 FRAME = 48
 WOOD = "wood"
+# Uma carga, e a aba do lembrete do Select, com o meio do ícone dela.
+CHARGE = 9
+HINT, HINT_ICON = (114, 30), 18
 BAR = (960, 60)
 # A última linha da viga, antes do fio escuro de baixo, e o meio das tábuas.
 BEAM, MIDDLE = 56, 27.5
@@ -168,4 +171,56 @@ def tab():
         layer(image, np.minimum(out, (13 - near) * 0.72), "gold", 0.54, 2.0, 1.6)
     # A sombra da barra, por cima de tudo.
     image[:2] = np.where(image[:2, :, 3:] > 0, (*palette.rgb(palette.INK), 255), 0)
+    return image
+
+
+def empty_pad():
+    """Botão sem item: o aro, mais apagado que o dos outros, e no fundo a pata bordada das
+    divisões vazias da caixa."""
+    x, y = grid(*interface.PAD_CELL)
+    image = fx.blank(*interface.PAD_CELL)
+    image[disc(x, y - 1.5, 24.4, 1.0) > 0] = (*palette.rgb(palette.INK), 210)
+    layer(image, disc(x, y, 23.4, 1.0), "slate", 0.36, 2.4, 1.8)
+    pad = disc(x, y, 19.8, 1.0)
+    layer(image, pad, "slate", 0.10, 4.0, -1.6)
+    turn = np.arctan2(y, x) / (2 * np.pi) * 40
+    colors = palette.ramp("slate")
+    image[(pad > 2.4) & (pad <= 3.4) & (turn % 1 < 0.55), :3] = colors[1]
+    image[_paw(x, y + 1.0, 11.0) > 0, :3] = colors[2]
+    return image
+
+
+def charge(kind):
+    """Uma carga de item: a tacha de ouro, a que acabou de voltar, em branco, e o furo que
+    sobra da que se gastou."""
+    x, y = grid(CHARGE, CHARGE)
+    image = fx.blank(CHARGE, CHARGE)
+    head = disc(x, y, 3.35, 1.0)
+    layer(image, head, "iron", 0.0, 1.0, 0.0)
+    inside = head > 0
+    if kind == "spent":
+        image[inside & (head <= 0.9), :3] = palette.ramp("iron")[2]
+        return image
+    # Em três tons: a sombra embaixo à direita, o corpo e o brilho.
+    shade, body, shine = ("#b97322", "#fbd45e", "#fff4b8") if kind == "full" else ("#fbd45e", "#fff4b8", "#ffffff")
+    image[inside, :3] = palette.rgb(body)
+    image[inside & (x + y > 1.5) & (head < 1.6), :3] = palette.rgb(shade)
+    image[np.hypot(x + 1, y + 1) < 1.1, :3] = palette.rgb(shine)
+    return image
+
+
+def hint(glow):
+    """A aba do lembrete do Select: madeira com um rebaixo, onde o jogo escreve o texto e
+    põe o ícone. glow, de 0 a 1, é a luz que se acende atrás do ícone."""
+    width, height = HINT
+    x, y = grid(width, height)
+    image = fx.blank(width, height)
+    layer(image, box(x, y, width / 2 - 1, height / 2 - 1, 6), WOOD, 0.40, 2.4, 1.9)
+    hollow = box(x, y, width / 2 - 5, height / 2 - 5, 4)
+    _hollow(image, hollow, x, y)
+    spot = np.hypot(x + width / 2 - HINT_ICON, y * 1.2)
+    lit = np.floor(glow * 3.6 - spot / 7.5).astype(int)
+    colors = np.array(palette.ramp("gold"), np.uint8)
+    halo = (hollow > 0) & (lit >= 0) & (glow > 0)
+    image[halo, :3] = colors[np.clip(lit, 0, 3)][halo]
     return image

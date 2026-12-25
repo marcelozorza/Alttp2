@@ -82,10 +82,16 @@ def items():
     for kind in ("normal", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
-    for kind in ("ready", "held", "empty", "spent"):
+    for kind in ("ready", "held", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
+    pads.clip("empty", [hud.empty_pad])
+    charges = Sheet("charges", (hud.CHARGE, hud.CHARGE), (0, 0), loose=True)
+    for kind in ("full", "fresh", "spent"):
+        charges.clip(kind, [partial(hud.charge, kind)])
+    hint = Sheet("select_tab", hud.HINT, (0, 0), loose=True)
+    hint.clip("pulse", [partial(hud.hint, glow) for glow in (0.0, 0.0, 0.4, 0.75, 1.0, 0.75, 0.4)], 9)
     marks = Sheet("map_marks", map_marks.SIZE, (12, 12), loose=True)
     for clip, draw in map_marks.draws().items():
         marks.clip(clip, [draw])
-    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, marks]
+    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, charges, hint, marks]
     return sheets + [Still(name, draw) for name, draw in frames.items()]
