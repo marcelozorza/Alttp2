@@ -174,6 +174,11 @@ func _break_shell(sound: StringName) -> void:
 	Sfx.play(sound, self)
 
 
+## O som da casca que volta, do material dela.
+func _regrow_sound() -> StringName:
+	return &"stone_regrow" if stone_shell else &"shell_regrow"
+
+
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
 func _take_damage(amount: int, kind: Hit.Kind) -> void:
 	if not _lose_health(amount, kind):
@@ -210,7 +215,7 @@ func _update_state() -> void:
 	var now := Clock.tick
 	if not _shell and now - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
 		_shell = true
-		Sfx.play(&"shell_regrow", self)
+		Sfx.play(_regrow_sound(), self)
 	_face_player()
 	if now - _state_tick < _state_ticks():
 		return

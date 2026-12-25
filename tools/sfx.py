@@ -978,8 +978,13 @@ def plate_tick():
 
 @recipe
 def plate_last():
-    """As três últimas marcas, mais agudas: a grade já vai fechar."""
-    return tock(880.0)
+    """As três últimas marcas: a pedra bate dos dois lados, e a grade já vai fechar."""
+
+    def side(pitch, level):
+        stone = 1.6 * low(high(noise(0.04), 250.0), 1900.0) * decay(0.04, 0.006)
+        return level * mix(0.8 * tock(pitch), stone, 0.6 * weight(150.0, 900.0, 0.04, 0.008))
+
+    return finish(mix(side(840.0, 1.0), at(side(690.0, 0.85), 0.085)))
 
 
 @recipe
@@ -1128,9 +1133,12 @@ def yank():
 
 @recipe
 def ring_relight():
-    """Anel do espantalho que volta a pegar fogo, de uma ponta à outra."""
-    burn = 0.25 * flame(1.4, 0.4, 0.5, 0.14, 1.7)
-    return finish(mix(flame(1.2, 0.3, 0.26, 0.1, 0.9), at(burn, 0.15)))
+    """Anel do espantalho que volta a pegar fogo: cresce pelos 40 ticks que ele leva para
+    queimar (RELIGHT_TICKS em enemies/scarecrow.gd) e fecha num baque de ar."""
+    climb = flame(1.3, 0.62, 0.05, 0.09, 1.0)
+    sparks = 0.35 * grains(0.6, 26, lambda: burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003), 0.5)
+    close = mix(0.9 * flame(0.8, 0.035, 0.06, 0.09, 1.5), 0.8 * weight(78.0, 520.0, 0.25, 0.045))
+    return finish(mix(climb, sparks, at(close, 0.62)))
 
 
 # Itens de lançar -----------------------------------------------------------------
@@ -1247,11 +1255,13 @@ def enemy_die():
 
 @recipe
 def enemy_windup():
-    """Preparo do golpe: um rosnado curto, com a boca que se abre."""
-    seconds = 0.4
-    jaw = hump(seconds, 0.5)
-    mouth = ((460.0 + 440.0 * jaw, 1.0), (1350.0 + 650.0 * jaw, 0.7), (2900.0, 0.25))
-    return finish(low(roar(185.0 + 65.0 * jaw, seconds, mouth, 0.8, 0.25), 4500.0) * hump(seconds, 0.45))
+    """Preparo do golpe: um rosnado curto de garganta, que acaba em ar."""
+    seconds = 0.6
+    jaw = hump(seconds, 0.35)
+    mouth = ((360.0 + 420.0 * jaw, 1.0), (980.0 + 520.0 * jaw, 0.8), (2300.0 + 300.0 * jaw, 0.3))
+    voice = roar(150.0 + 45.0 * jaw, seconds, mouth, 2.4, 0.3)
+    breath = 0.35 * band(high(noise(seconds), 300.0), 900.0 + 500.0 * jaw, 0.8)
+    return finish(low(mix(voice, breath), 3000.0) * attack_decay(seconds, 0.1, 0.12))
 
 
 @recipe
@@ -1308,6 +1318,21 @@ def boss_slam():
 
 
 @recipe
+def wave_roll():
+    """Onda de choque que corre pelo chão: o ronco do piso que levanta e o cascalho que ele solta,
+    cada vez mais longe."""
+    seconds = 2.2
+    ground = 2.6 * low(noise(seconds), 130.0) + 0.75 * band(noise(seconds), 270.0, 0.7)
+
+    def pebble():
+        length = _rng.uniform(0.008, 0.04)
+        stone = band(noise(length), _rng.uniform(450.0, 2400.0), 0.9) * decay(length, length / 4.0)
+        return stone * (0.1 + _rng.random() ** 3)
+
+    return finish(mix(ground, 0.9 * grains(seconds, 64, pebble)) * attack_decay(seconds, 0.15, 0.5))
+
+
+@recipe
 def boss_charge():
     rush = whoosh(0.45, 300.0, 900.0, 1.0, 0.5)
     stomps = mix(*(at(0.6 * thud(80.0, 50.0, 0.06, 0.015), d) for d in (0.0, 0.09, 0.18, 0.27)))
@@ -1345,6 +1370,80 @@ def shell_regrow():
     rising = grains(0.5, 26, sparkle, 0.6)
     frost = high(noise(0.5), 5000.0) * ramp(0.05, 0.4, 0.5, "lin")
     return finish(mix(rising, frost) * hump(0.5, 0.85))
+
+
+@recipe
+def stone_regrow():
+    """Casca de pedra que se refaz: três lajes se arrastam, cada uma bate na seguinte, e a
+    última trava."""
+
+    def chip():
+        stone = band(noise(0.02), _rng.uniform(700.0, 2300.0), 1.2) * decay(0.02, 0.004)
+        return stone * _rng.random() ** 2
+
+    def slide(seconds, center, push):
+        rumble = 1.5 * low(noise(seconds), center * 0.45, 1.2)
+        scratch = 0.45 * band(noise(seconds), ramp(center, center * 1.35, seconds))
+        sand = 0.08 * high(noise(seconds), 1800.0)
+        drag = mix(rumble, scratch, sand, 0.6 * grains(seconds, 5, chip))
+        return push * drag * hump(seconds, 0.7)
+
+    def slab(cutoff, seconds, half_life):
+        stone = 1.5 * low(high(noise(seconds), 110.0), cutoff) * decay(seconds, half_life)
+        return mix(stone, 0.5 * weight(cutoff / 6.0, cutoff, seconds, half_life), 0.25 * click(0.003, 2200.0))
+
+    steps = ((0.0, 0.27, 520.0, 0.5), (0.21, 0.25, 760.0, 0.6), (0.41, 0.3, 610.0, 0.85))
+    slides = mix(*(at(slide(seconds, center, push), time) for time, seconds, center, push in steps))
+    knocks = mix(at(0.85 * slab(820.0, 0.09, 0.012), 0.21), at(slab(980.0, 0.09, 0.012), 0.41))
+    settle = 0.4 * rubble(0.5, 11, 0.08, 300.0, 1500.0)
+    lock = mix(weight(68.0, 760.0, 0.36, 0.05), 0.9 * slab(1500.0, 0.12, 0.014), at(settle, 0.04))
+    return finish(mix(slides, knocks, at(1.2 * lock, 0.67)))
+
+
+@recipe
+def armor_forge():
+    """Armadura do Rei de Ferro que se refaz: as placas voltam uma a uma, o metal pega fogo e
+    fica chiando."""
+
+    def plate(frequency):
+        body = mix(0.8 * iron(frequency, 0.2, 0.017), 1.1 * weight(105.0, 1500.0, 0.09, 0.014))
+        return mix(body, 0.3 * click(0.003, 2600.0))
+
+    def spit():
+        return band(noise(0.012), _rng.uniform(1300.0, 3200.0)) * decay(0.012, 0.003) * _rng.random() ** 1.5
+
+    plates = ((0.0, 262.0, 0.5), (0.15, 311.0, 0.6), (0.23, 247.0, 0.7), (0.34, 353.0, 0.8))
+    hits = mix(*(at(level * plate(frequency), time) for time, frequency, level in plates))
+    lock = mix(1.1 * iron(203.0, 0.9, 0.09), weight(72.0, 700.0, 0.3, 0.045), 0.3 * clang(1180.0, 0.4, 0.045))
+    heat = 0.55 * flame(1.1, 0.3, 0.2, 0.12, 1.4)
+    sizzle = 0.4 * low(high(noise(1.5), 2100.0), 7000.0) * attack_decay(1.5, 0.12, 0.28)
+    built = echo(mix(hits, at(lock, 0.42), at(heat, 0.2)), 0.11, 0.3, 0.18, 2)
+    return finish(mix(built, at(mix(sizzle, 0.45 * grains(1.4, 16, spit, 1.6)), 0.46)))
+
+
+@recipe
+def armor_cool():
+    """Brasa que se apaga: o chiado cai devagar, e o ferro que encolhe estala cada vez mais fraco
+    e mais espaçado."""
+
+    def tick(frequency):
+        shell = struck([frequency * ratio for ratio in (1.0, 1.43, 2.17, 2.71, 3.6)], 0.07, 0.008, 0.25, 0.2)
+        snap = band(noise(0.02), frequency * 1.7, 1.5) * decay(0.02, 0.003)
+        return mix(0.6 * shell, 0.7 * snap, 0.7 * weight(180.0, 900.0, 0.03, 0.006))
+
+    ticks = (
+        (0.05, 1370.0, 0.9),
+        (0.11, 1910.0, 0.5),
+        (0.2, 1120.0, 0.75),
+        (0.33, 1690.0, 0.35),
+        (0.38, 1240.0, 0.55),
+        (0.6, 1530.0, 0.4),
+        (0.93, 1080.0, 0.28),
+    )
+    steam = 0.8 * low(high(noise(1.3), 1600.0), 5200.0) * attack_decay(1.3, 0.06, 0.2)
+    settle = 0.55 * weight(82.0, 500.0, 0.2, 0.035)
+    snaps = mix(*(at(0.8 * level * tick(frequency), time) for time, frequency, level in ticks))
+    return finish(mix(settle, steam, snaps))
 
 
 @recipe

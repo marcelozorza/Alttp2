@@ -113,7 +113,7 @@ const SOUNDS := {
 	&"switch_release": [-6.0, 0.0],
 	&"switch_lock": [0.0, 0.0],
 	&"plate_tick": [-4.0, 0.0],
-	&"plate_last": [-3.0, 0.0],
+	&"plate_last": [-4.0, 0.0],
 	&"torch_lit": [-8.0, 0.05],
 	&"torch_out": [-9.0, 0.04],
 	&"eye_open": [-6.5, 0.0],
@@ -128,7 +128,7 @@ const SOUNDS := {
 	# Inimigos
 	&"enemy_hit": [-6.0, 0.06],
 	&"enemy_die": [-6.0, 0.06],
-	&"enemy_windup": [-12.0, 0.05],
+	&"enemy_windup": [-12.0, 0.08],
 	&"enemy_lunge": [-11.0, 0.06],
 	&"grenade_throw": [-11.0, 0.05],
 	&"grenade_burst": [-6.0, 0.04],
@@ -136,17 +136,20 @@ const SOUNDS := {
 	&"boss_wake": [-4.5, 0.0],
 	&"boss_windup": [-8.0, 0.0],
 	&"boss_slam": [-2.0, 0.03],
+	&"wave_roll": [-5.5, 0.03],
 	&"boss_charge": [-6.0, 0.03],
 	&"boss_hit": [-4.0, 0.04],
 	&"shell_break": [-4.0, 0.03],
 	&"armor_break": [-4.0, 0.03],
 	&"shell_regrow": [-8.0, 0.0],
+	&"stone_regrow": [-3.0, 0.03],
 	&"boss_die": [-2.0, 0.0],
 	# O que é só de um chefe: o cão que bate na parede e o osso na cara dele, o anel do
-	# espantalho, as asas e o pouso da gárgula, a toupeira e o que cai do teto.
+	# espantalho, as asas e o pouso da gárgula, a toupeira, o que cai do teto e a armadura do
+	# Rei de Ferro, que se refaz em brasa e chia quando esfria.
 	&"wall_slam": [-2.0, 0.03],
 	&"bonk": [0.0, 0.0],
-	&"ring_relight": [-4.5, 0.03],
+	&"ring_relight": [-3.0, 0.03],
 	&"wing_beat": [-5.0, 0.03],
 	&"perch_land": [-2.0, 0.03],
 	&"burrow": [-3.0, 0.04],
@@ -155,6 +158,8 @@ const SOUNDS := {
 	&"yank": [-2.5, 0.0],
 	&"rock_crash": [-5.5, 0.06],
 	&"blade_stick": [-0.5, 0.04],
+	&"armor_forge": [-1.5, 0.0],
+	&"armor_cool": [-1.0, 0.0],
 	&"relic": [-4.0, 0.0],
 	&"save": [-5.0, 0.0],
 	# Menus

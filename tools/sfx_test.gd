@@ -6,9 +6,10 @@ extends PlayTest
 ##
 ## Confere que cada som da tabela tem a receita, o arquivo e quem o peça, sem sobra em
 ## nenhum dos três. Confere de que lado e com que volume se ouve o que está na tela e
-## fora dela. Depois aciona, nas bancadas, os mecanismos de sala e confere o que se
-## ouve e o que tem de ficar em silêncio. Cada conferência imprime uma linha, e a
-## última diz quantas falharam. Não muda nada no projeto.
+## fora dela. Depois aciona, nas bancadas, os mecanismos de sala, luta com os chefes que
+## têm som próprio e confere o que se ouve e o que tem de ficar em silêncio. Cada
+## conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no
+## projeto.
 
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
@@ -23,6 +24,10 @@ const TRAVEL := 24
 const BURN := 4.0
 ## Quadros para a tela escurecer, mudar de andar e clarear.
 const PASSAGE := 60
+## As dungeons dos chefes ouvidos.
+const COLOSSUS := 3
+const SCARECROW := 5
+const KING := 8
 
 ## Os sons que começaram desde _listen, na ordem.
 var _heard: Array[StringName] = []
@@ -51,6 +56,9 @@ func _run() -> void:
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
+	await _check_colossus()
+	await _check_scarecrow()
+	await _check_king()
 	await _finish_checks("EFEITOS")
 
 
@@ -310,3 +318,56 @@ func _expect_fall(
 	_release_all()
 	await _frames(Player.FALL_TICKS + PASSAGE)
 	await _expect_heard(what, expected, silent)
+
+
+# --- Chefes ------------------------------------------------------------------
+
+
+## Abre a dungeon e entra na sala do chefe, que acorda.
+func _open_lair(number: int) -> Boss:
+	_chapter.free()
+	RunSettings.chapter = number
+	await _open_chapter(ChapterData.load_number(number))
+	_player.invulnerable = true
+	var boss := _find(Boss) as Boss
+	_listen()
+	await _place(_floor_of(_chapter.rooms.of_point(boss.global_position)))
+	await _frames(GameMath.ticks(boss.wake_time))
+	return boss
+
+
+## A casca de pedra parte e volta como pedra, e a pancada solta a onda que corre a sala.
+func _check_colossus() -> void:
+	var boss := await _open_lair(COLOSSUS)
+	_listen()
+	boss.take_hit(1, Vector2.DOWN, Hit.Kind.BLAST)
+	await _frames(GameMath.ticks(boss.shell_regrow_time) + 2)
+	await _expect_heard(
+		"casca de pedra que parte e volta",
+		[&"armor_break", &"boss_slam", &"wave_roll", &"stone_regrow"],
+		[&"shell_break", &"shell_regrow"]
+	)
+
+
+func _check_scarecrow() -> void:
+	await _open_lair(SCARECROW)
+	await _expect_heard("espantalho que acorda", [&"ring_relight", &"boss_wake"])
+
+
+## A armadura do Rei de Ferro parte e se refaz como ferro, e chia quando esfria, que é
+## quando o foguete volta a servir.
+func _check_king() -> void:
+	var boss := await _open_lair(KING) as IronKing
+	_listen()
+	boss.take_hit(1, Vector2.DOWN, Hit.Kind.HEAVY_BLAST)
+	await _frames(2)
+	await _expect_heard("armadura que parte", [&"iron_break"], [&"armor_break"])
+	_listen()
+	boss.take_hit(boss.exposed_damage_cap, Vector2.DOWN)
+	await _frames(GameMath.ticks(boss.ember_time) - 2)
+	await _expect_heard("armadura em brasa", [&"armor_forge"], [&"shell_regrow", &"armor_cool"])
+	_expect("em brasa até o fim", boss.is_ember())
+	_listen()
+	await _frames(2)
+	await _expect_heard("armadura que esfria", [&"armor_cool"])
+	_expect("e já fria", not boss.is_ember())
