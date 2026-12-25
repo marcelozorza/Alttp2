@@ -102,7 +102,7 @@ func _has_back(cell: Vector2i, side: Vector2i) -> bool:
 	return side.y < 0 or _shape.shows_back_beside(cell + Vector2i.DOWN, side.x)
 
 
-## Põe no canto a primeira peça que cabe nele.
+## Põe no canto a primeira peça que cabe nele e no limite das pequenas (PieceTurns.fresh).
 func _dress(
 	cell: Vector2i, side: Vector2i, decor: RoomDecor, taken: Array[Rect2], keys: Rect2
 ) -> void:
@@ -124,21 +124,25 @@ func _dress(
 		piece.place.position += spot
 		if piece.place.intersects(keys) or taken.any(piece.place.intersects):
 			continue
+		# Do meio da peça, porque cada canto a puxa para um lado.
+		var middle := piece.place.get_center() / TileAtlas.TILE
+		if _look.turns.fresh([kind], middle).is_empty():
+			continue
 		pieces.append(piece)
-		_look.turns.take(kind, spot / TileAtlas.TILE)
+		_look.turns.take(kind, middle)
 		taken.append(piece.place)
 		if not kind in HUNG:
 			decor.ground.take([cell])
 		return
 
 
-## As peças do tema na ordem em que se tentam num canto: a da vez primeiro, sem as que já estão
-## por perto (PieceTurns.fresh). Entre as que nunca saíram, vale o sorteio.
+## As peças do tema na ordem em que se tentam num canto: a da vez primeiro. Entre as que nunca
+## saíram, vale o sorteio.
 func _choices(lot: Vector2i, spot: Vector2) -> Array:
 	var count := _look.corners.size()
 	var first := CellLot.pick(lot, KIND_SALT, count)
 	var kinds := _look.corners.slice(first) + _look.corners.slice(0, first)
-	var turn := _look.turns.fresh(kinds, spot / TileAtlas.TILE)
+	var turn := _look.turns.order(kinds, spot / TileAtlas.TILE)
 	return turn.map(func(i: int) -> StringName: return kinds[i])
 
 
