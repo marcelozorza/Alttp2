@@ -25,24 +25,27 @@ var _born_tick := 0
 
 ## Solta o fio de um ponto do mundo a outro, na camada dos efeitos, que some ao trocar de sala.
 ## clip é o tipo da grade. Ele fica acima do escuro da sala, porque a centelha tem luz própria.
-static func run(near: Node, from: Vector2, to: Vector2, clip: StringName) -> void:
+static func run(near: CanvasItem, from: Vector2, to: Vector2, clip: StringName) -> void:
 	var thread := SparkThread.new()
 	thread._clip = clip
 	thread._born_tick = Clock.tick
-	thread._lay(to - from)
+	thread._lay(to - from, CameraFollow.ceiling(near) - from.y)
 	thread.z_as_relative = false
 	thread.z_index = Lighting.LAYER + 1
 	FloorEffects.of(near).add_child(thread)
 	thread.global_position = ArtTexture.pixel(from)
 
 
-## Marca o lugar de cada centelha num arco que sobe. O fio em pé se curva para o lado.
-func _lay(way: Vector2) -> void:
+## Marca o lugar de cada centelha num arco que sobe, ou que desce onde a barra do HUD o cobriria.
+## ceiling é a altura dela a partir do começo do fio. O fio em pé se curva para o lado.
+func _lay(way: Vector2, ceiling: float) -> void:
 	var length := way.length()
+	var bend := clampf(length * BEND, LEAST_BEND, MOST_BEND)
 	var side := way.orthogonal().normalized()
-	if side.y > 0.0:
+	var falls := way.y / 2.0 - bend < ceiling
+	if falls != (side.y > 0.0):
 		side = -side
-	var top := way / 2.0 + side * 2.0 * clampf(length * BEND, LEAST_BEND, MOST_BEND)
+	var top := way / 2.0 + side * 2.0 * bend
 	var count := maxi(ceili(length / SPACING), 2)
 	for index: int in count:
 		var share := float(index + 1) / count
