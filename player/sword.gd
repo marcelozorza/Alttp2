@@ -35,6 +35,9 @@ const SPARK := preload("res://art/hit_spark.res")
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
 const BODY_CENTER := Vector2(0.0, -8.0)
+## O ponto em que o corpo pisa, abaixo da origem. No pulo ele cresce a partir dali, e este
+## nó, a partir da origem: o rastro sobe a diferença, para não se soltar da lâmina.
+const STANDS := 6.0
 ## Raio do corpo: a lâmina alcança reach pixels além dele. É a média da meia
 ## largura (12) e da meia altura (16) do corpo, de onde a estocada saía.
 const BODY_RADIUS := 14.0
@@ -235,13 +238,15 @@ func _draw() -> void:
 	var clip := &"spin" if _charged else SLASH.clip_for(&"cut", direction)
 	_light_shown = true
 	if _elapsed() < SLASH.duration(clip):
+		var frame := SLASH.frame(clip, _elapsed())
 		if _charged:
 			# O giro é desenhado para quem olha para a direita. Para os outros lados, a folha
 			# gira um quarto de volta por vez, sem mudar nenhum pixel.
 			draw_set_transform(BODY_CENTER, direction.angle())
-			SLASH.draw(self, SLASH.frame(clip, _elapsed()))
+			SLASH.draw(self, frame)
 		else:
-			SLASH.draw(self, SLASH.frame(clip, _elapsed()), BODY_CENTER, direction.x < 0.0)
+			var lift := Vector2(0.0, STANDS / global_scale.y - STANDS)
+			SLASH.draw(self, frame, BODY_CENTER + lift, direction.x < 0.0)
 	elif is_charging() and drawn_back != Vector2.ZERO:
 		_draw_charge()
 	else:
