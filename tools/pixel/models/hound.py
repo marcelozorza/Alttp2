@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, along
+from ..sdf import Material, along, rotation
 from .common import chip, claws, crack, cracked, eyes, figure, flap, fur, joint, squash, weathered
 
 TAU = math.tau
@@ -49,8 +49,8 @@ def _edged(value, normal, _lit, toward, _point):
         return {}, value
     edge = np.clip(normal @ np.array([-0.80, 0.60, 0.0], np.float32), 0.0, 1.0) * (1.0 - normal[:, 2])
     # O lombo deitado se vê de raspão inteiro, e não é borda.
-    near = (edge > 0.40) & (toward[:, 1] < 0.45)
-    return {"steel": near}, np.where(near, np.where(edge > 0.50, 0.58, 0.42), value).astype(np.float32)
+    near = (edge > 0.34) & (toward[:, 1] < 0.45)
+    return {"steel": near}, np.where(near, np.where(edge > 0.46, 0.58, 0.42), value).astype(np.float32)
 
 
 # O mesmo pelo, para quem tem três cabeças pretas uma na frente da outra.
@@ -373,8 +373,14 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
         m.limb(chest - up * 17.0 + ahead * 6.0, waist - up * 10.0, 9.6, 7.0, coat.chest, blend=2)
         m.limb(waist - up * 10.0, rump - up * 11.0 + ahead * 6.0, 7.0, 5.6, coat.chest, blend=2)
     if ember:
-        withers = chest + up * 21.2 - ahead * 3.0
-        _ember_crack(m, (withers, chest * 0.55 + waist * 0.45 + up * 18.6, waist + up * 12.6 + ahead * 2.0, rump + up * 16.0 - ahead * 1.0, rump + up * 14.0 - ahead * 12.0), up)
+        # Metade da rachadura gira com o peito, e metade, com a garupa: reta entre os dois,
+        # ela afundava no lombo no meio de uma passagem.
+        with m.push(tuple(rump), (pitch, 0, 0)):
+            _ember_crack(m, ((0, 17.0, 27.0), (0, 16.0, -1.0), (0, 14.0, -12.0)), (0, 1, 0), 2)
+        with m.push(tuple(chest), (pitch, 0, 0)):
+            _ember_crack(m, ((0, 21.2, -3.0), (0, 20.6, -11.5), (0, 17.0, -24.0)), (0, 1, 0))
+            for lane in (-1, 0, 1):
+                _ember_crack(m, ((0, 21.2, -3.0), (lane * 7.0, 22.4, 7.0)), (0, 1, 0))
     root = rump + up * 9.0 - ahead * 13.0
     _tail(m, coat, root, *(rump + np.array(spot) for spot in p["tail"]))
     if armor:
@@ -397,30 +403,32 @@ def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember
             # Com três cabeças, mais embaixo, para os focinhos não a cobrirem.
             high = 0.56 if heads == 1 else 0.3
             _collar(m, collar, coat, base * (1 - high) + throat * high, throat - base, 16.4 if heads == 1 else 14.6)
-        with m.push(tuple(top), (p["nod"] + sway, yaw * 0.9, sway * 1.2), 1.0 if heads == 1 else 0.98):
+        tilt = (p["nod"] + sway, yaw * 0.9, sway * 1.2)
+        with m.push(tuple(top), tilt, 1.0 if heads == 1 else 0.98):
             head(m, coat, p["mood"], p["mouth"] if not lane else p["mouth"] * 0.6, press, p["hang"])
-            if ember:
-                _ember_crack(m, ((0, -12.0, -15.2), (0, -4.0, -16.6), (0, 3.0, -14.6), (0, 8.0, -12.4)), (0, 0, -1), 1)
         if ember:
-            # A brasa sobe pelas três nucas.
+            # A brasa sobe pelas três nucas, por baixo das coleiras.
+            facing = rotation(*tilt)
             way = (throat - base) / np.linalg.norm(throat - base)
             back = up - way * (up @ way)
             back /= np.linalg.norm(back)
-            _ember_crack(m, (withers, base * 0.6 + throat * 0.4 + back * 13.2), back)
+            nape = back - facing[:, 2]
+            nape /= np.linalg.norm(nape)
+            start = chest + up * 22.4 + ahead * 7.0 + np.array([lane * 7.0, 0, 0])
+            _ember_crack(m, (start, base * 0.6 + throat * 0.4 + back * 13.6, throat + nape * 13.6, top + facing @ (0, 3.0, -15.6)), nape)
     m.pop()
     return m
 
 
 def _ember_crack(m, points, out, cold=0):
-    """Uma rachadura em brasa pela espinha: um fio torto e aceso dentro de uma beira escura,
-    que esfria e afina a partir do primeiro ponto. out é para fora do corpo, e cold, quanto
-    ela já esfriou no começo."""
+    """Uma rachadura em brasa: um fio torto e aceso dentro de uma beira escura, que esfria a
+    partir do primeiro ponto. out é para fora do corpo, e cold, quanto ela já esfriou no
+    começo."""
     points, out = [np.array(point, float) for point in points], np.array(out, float)
     for i, (a, b) in enumerate(zip(points, points[1:]), cold):
-        side = np.array([1.5 if i % 2 else -1.5, 0, 0])
+        bend = a * 0.6 + b * 0.4 + np.array([1.8 if i % 2 else -1.8, 0, 0])
         hot, rim = SEAMS[min(i, len(SEAMS) - 1)]
-        spots = (a, a * 0.62 + b * 0.38 + side, a * 0.24 + b * 0.76 - side * 0.7, b)
-        for c, d in zip(spots, spots[1:]):
+        for c, d in ((a, bend), (bend, b)):
             m.limb(c, d, 1.5, 1.5, rim)
             m.limb(c + out * 0.9, d + out * 0.9, 0.8, 0.8, hot)
 
