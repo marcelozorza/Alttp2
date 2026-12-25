@@ -14,7 +14,7 @@ GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunne
 MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
 MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
-GARGOYLE = {"perch": (4, 14), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
+GARGOYLE = {"perch": (4, 14), "land": (6, 8), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
 # As passagens de uma pose para outra, como em critters.py. halt é o cansaço de depois
 # da investida, com os mesmos quadros do de depois da pancada.
 EXITS = {
@@ -46,10 +46,11 @@ GARGOYLE_ENTRIES = {
     "windup": ("fly", (0.4, 0.8, 1.05), 3),
     "dive": ("windup", (0.5,), 3),
     "glide": ("dive", (0.4, 0.8), 4, "fly"),
-    "land": ("fly", (0.35, 0.75), 4, "perch"),
-    # Da pousada ela abre as asas até o alto da batida e desce. Os 30 ticks da decolagem acabam
-    # no fim da volta, onde o voo em círculos começa.
-    "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly", 4),
+    "land": ("fly", (0.35, 0.75), 4),
+    # Da pousada ela ergue as asas primeiro, e o corpo vai atrás: quem está batendo vê que a
+    # hora acabou. No alto da batida elas descem. Os 30 ticks da decolagem acabam no fim da
+    # volta, onde o voo em círculos começa.
+    "takeoff": ("land", (0.15, 0.55, 0.9), 4, "fly", 4, lambda share: {"unfurl": min(1.0, 0.45 + share)}),
 }
 WALK = "walk"
 FRONT = ("down",)
@@ -140,7 +141,7 @@ def items():
         _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, falls=WALK, rest=ASLEEP, **ROOM),
         _boss("scarecrow_shell", lambda clip, t, aside=False: b.scarecrow(clip, t, True, aside), 54.0, rest=HANGING, aside=True, **ROOM),
         _boss("scarecrow_core", lambda clip, t, aside=False: b.scarecrow(clip, t, False, aside), 54.0, falls=WALK, aside=True, **ROOM),
-        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", aside=True, **ROOM),
+        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", aside=True, **ROOM),
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),

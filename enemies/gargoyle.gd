@@ -7,9 +7,10 @@ extends Boss
 ## círculos sobre o poço, alta demais para a espada, e só desce para atacar:
 ## avisa piscando em amarelo, com um alvo vermelho no chão onde o Giorgino
 ## está, e mergulha em linha reta até ali. Depois do mergulho ela plana até uma
-## plataforma que não é a do Giorgino e pousa. Pousada, de asas fechadas, é a
-## única hora em que apanha: o Giorgino precisa voar com as orelhas até a
-## plataforma dela e descer para golpear, porque voando não usa a espada. Ela
+## plataforma que não é a do Giorgino e pousa. Pousada, exausta, de asas
+## largadas no chão, é a única hora em que apanha: o Giorgino precisa voar com
+## as orelhas até a plataforma dela e descer para golpear, porque voando não usa
+## a espada. Quando as asas se erguem, antes do corpo, a hora acabou. Ela
 ## decola de novo depois de perch_time segundos ou depois de levar
 ## perch_damage_limit de dano, e as asas, na decolagem, empurram quem estiver
 ## perto, o que perto de um buraco é perigo.

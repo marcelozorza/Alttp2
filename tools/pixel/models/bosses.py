@@ -223,16 +223,18 @@ SPIKES = ((46.0, -9.0, 5.0), (38.0, -12.0, 6.4), (29.0, -12.6, 6.8), (20.0, -10.
 WING_STRIPS = 17
 
 
-def _wing(m, side, root, wrist, tips, skin):
+def _wing(m, side, root, wrist, tips, skin, claw=(2.0, 10.0, 1.0), deep=-1.0):
     """Asa de morcego: braço, garra, quatro dedos e a membrana recortada entre eles, em
-    tiras. O número delas não muda com a pose, para a passagem de uma para outra."""
+    tiras. O número delas não muda com a pose, para a passagem de uma para outra. claw diz
+    para onde a garra do punho aponta, e deep, quanto a membrana entra no corpo, embaixo do
+    ombro."""
     root, wrist = np.array(root, float), np.array(wrist, float)
     tips = [np.array(p, float) for p in tips]
     m.limb(root, wrist, 4.6, 3.2, SKIN_DARK)
-    m.limb(wrist, wrist + np.array([side * 2.0, 10.0, 1.0]), 2.4, 0.5, HORN)
+    m.limb(wrist, wrist + np.array([side, 1.0, 1.0]) * claw, 2.4, 0.5, HORN)
     for tip in tips:
         m.limb(wrist, tip, 2.4, 0.8, SKIN_DARK)
-    low = root + np.array([side * 3.0, -22.0, -1.0])
+    low = root + np.array([side * 3.0, -22.0, deep])
     panels = [(wrist, wrist, a, b) for a, b in zip(tips, tips[1:])] + [(wrist, root, tips[-1], low)]
     for a0, a1, b0, b1 in panels:
         for k in range(1, WING_STRIPS):
@@ -242,14 +244,21 @@ def _wing(m, side, root, wrist, tips, skin):
             m.limb(a + (b - a) * 0.04, b, 1.8, 1.8, skin, blend=1.6)
 
 
-def _gargoyle_head(m, mouth):
+# Os chifres, da testa à ponta. De lado eles se curvam para trás, os dois à vista: abertos
+# para fora, o de longe parecia o de um unicórnio, e o de perto, um toco.
+HORNS = {False: ((5.4, 8.0, 0), (12.6, 12.6, -1.0), (16.4, 19.6, 0), (14.6, 27.0, 2.0)), True: ((6.4, 8.0, 1.0), (10.6, 14.6, -2.0), (13.0, 21.0, -7.6), (12.0, 25.6, -15.6))}
+
+
+def _gargoyle_head(m, mouth, spent=False, asleep=False, aside=False):
+    """spent é o cansaço: a testa cai, a língua sai e o olho vira uma fresta. asleep o fecha."""
     m.ball((0, 0, 0), (11.4, 11.0, 10.8), SKIN)
     m.ball((0, -6.0, 5.4), (8.8, 5.6, 6.8), SKIN, blend=3)
     m.ball((0, -1.4, 11.6), (3.4, 2.8, 2.6), SKIN_DARK, blend=1.5)
+    brow = ((1.8, 6.6, 9.6), (9.4, 3.4, 7.4)) if spent else ((1.8, 4.6, 10.0), (9.0, 7.0, 6.6))
     for side in (-1, 1):
-        m.limb((side * 1.8, 4.6, 10.0), (side * 9.0, 7.0, 6.6), 2.6, 1.8, SKIN, blend=1.5)
+        m.limb(*(np.array(point) * (side, 1.0, 1.0) for point in brow), 2.6, 1.8, SKIN, blend=1.5)
         # Chifre curvo para fora e para cima, e a orelha pontuda embaixo.
-        points = [(5.4, 8.0, 0), (12.6, 12.6, -1.0), (16.4, 19.6, 0), (14.6, 27.0, 2.0)]
+        points = HORNS[aside]
         for (x0, y0, z0), (x1, y1, z1), r0, r1 in zip(points, points[1:], (4.2, 3.4, 2.4), (3.4, 2.4, 0.5)):
             m.limb((side * x0, y0, z0), (side * x1, y1, z1), r0, r1, HORN)
         m.limb((side * 9.0, 0, -1.0), (side * 20.0, 4.0, -5.0), 3.6, 0.6, SKIN, blend=1.5)
@@ -259,17 +268,29 @@ def _gargoyle_head(m, mouth):
         for side in (-1, 1):
             m.limb((side * 4.4, -7.4, 12.0), (side * 4.2, -11.6, 12.4), 1.5, 0.5, FANG)
             m.limb((side * 4.8, -10.6 - mouth * 1.4, 10.6), (side * 5.0, -7.4 - mouth, 11.2), 1.3, 0.4, FANG)
+        if spent:
+            tip = (1.0, -19.0 - mouth * 1.8, 14.0)
+            m.limb((0, -8.6 - mouth, 10.0), (0, -11.4 - mouth * 1.4, 14.4), 3.2, 3.4, TONGUE)
+            m.limb((0, -11.4 - mouth * 1.4, 14.4), tip, 3.4, 2.6, TONGUE, blend=1)
     else:
         m.stamp((0, -8.6, 12.0), ["k.......k", ".kkkkkkk."], {"k": INK}, depth=8)
         for side in (-1, 1):
             m.limb((side * 4.6, -9.4, 11.0), (side * 5.0, -5.0, 11.8), 1.4, 0.4, FANG)
-    eyes(m, 5.6, 1.6, 10.0, "fierce", RED_EYE, spread=0.36, depth=8)
+    if asleep:
+        eyes(m, 5.6, 1.6, 10.0, "asleep", RED_EYE, spread=0.36, depth=8)
+    elif spent:
+        for side in (-1, 1):
+            m.stamp((side * 5.6, 0.8, 10.4), DROOPING if side < 0 else [row[::-1] for row in DROOPING], RED_EYE, (side * 0.36, 0.05, 1), depth=8)
+    else:
+        eyes(m, 5.6, 1.6, 10.0, "fierce", RED_EYE, spread=0.36, depth=8)
 
 
+# O olho de quem não aguenta mais: a pálpebra e, embaixo dela, a fresta acesa.
+DROOPING = ("..kkk", "kkkkk", "kyyy.")
 # Graus que cada asa vem para a frente na vista de lado, a de perto e a de longe. De quina, a de
 # longe era um mastro nas costas no mergulho e uma orelha comprida no voo. Na pousada ela se
 # dobra para trás, junto da de perto.
-SWEEPS = {"perch": (20.0, -85.0), "fly": (12.8, 32.0), "windup": (15.2, 38.0), "dive": (24.8, 62.0)}
+SWEEPS = {"perch": (20.0, -85.0), "land": (38.0, -100.0), "fly": (12.8, 32.0), "windup": (15.2, 38.0), "dive": (24.8, 62.0)}
 # A batida de asa do voo: o t em que as asas estão no alto e em que chegam embaixo. A descida
 # leva quatro dos dez quadros, e a subida, seis.
 STROKE_TOP, STROKE_END = 0.36, 0.74
@@ -311,12 +332,14 @@ def _flying_wing(side, t):
     return points
 
 
-def gargoyle(clip, t, aside=False):
-    """Demônio de pedra musculoso, de asas largas. aside diz que ele é visto de lado."""
+def gargoyle(clip, t, aside=False, unfurl=0.0):
+    """Demônio de pedra musculoso, de asas largas. aside diz que ele é visto de lado, e unfurl,
+    de 0 a 1, quanto as asas largadas já se ergueram no meio de uma passagem."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.12)
-    mouth, nod, grip = 1.0, 0.0, (0, -0.5, 0.9) if aside else (0, -0.8, 0.6)
+    mouth, nod, grip, neck = 1.0, 0.0, (0, -0.5, 0.9) if aside else (0, -0.8, 0.6), (0, 51.0, 6.0)
+    tilt = 0.0
     if clip == "fly":
         # As asas que descem jogam o corpo para cima. As mãos, as pernas, a cabeça e o rabo
         # ficam para trás e chegam depois.
@@ -339,6 +362,14 @@ def gargoyle(clip, t, aside=False):
         flap, lean, hip, mouth, nod, trail = -1.0, 26.0, np.array([0, 23.0, -4.0]), 0.0, -6.0, 0.0
         left, right = (-18.0, 25.0 + wave * 0.6, 20.0), (18.0, 25.0 + wave * 0.6, 20.0)
         feet = [(-15.0, 0, 6.0), (15.0, 0, 6.0)]
+    elif clip == "land":
+        # Exausta, com as mãos no chão: as costas sobem e descem com o fôlego, e a cabeça
+        # pende entre os ombros, um pouco atrasada.
+        late = math.sin(turn - 1.2)
+        lean, hip, trail, neck = 54.0 - wave * 2.6, np.array([0, 19.0 + wave * 0.8, -12.0]), 0.0, (0, 46.6, 14.0)
+        mouth, nod, grip, tilt = 2.6 + late * 0.8, 6.0 - late * 4.0, (0, -0.3, 1.0), 5.0
+        left, right = (-26.0, 5.0, 19.0), (25.0, 5.0, 14.0)
+        feet = [(-16.0, 0, 0), (16.0, 0, 3.0)]
     elif clip == "windup":
         flap, lean, mouth, grip, trail = 1.1 + wave * 0.12, -12.0, 3.0, (0, 1.0, 0.7), 0.0
         hip, left, right = np.array([0, 40.0 - wave * 1.6, 0]), (-34.0, 92.0 + wave, 12.0), (34.0, 92.0 + wave, 12.0)
@@ -376,10 +407,13 @@ def gargoyle(clip, t, aside=False):
         for y, z, size in SPIKES:
             m.limb((0, y, z), (0, y + size * 0.5, z - size * 1.5), size * 0.72, 0.6, HORN, blend=0.8)
         # Rabo com ponta de lança.
-        points = [(0, 1.0, -8.0), (4.0, -7.0, -20.0), (15.0 + wave * 3, -9.0, -26.0), (27.0 + wave * 5, -1.0, -24.0)]
-        for a, b, r in zip(points, points[1:], (4.8, 3.6, 2.6)):
+        points = [(0, 1.0, -8.0), (4.0, -7.0, -20.0), (15.0 + wave * 3, -9.0, -26.0), (27.0 + wave * 5, -1.0, -24.0), (34.0 + wave * 5, 6.0, -22.0)]
+        if clip == "land":
+            # Caído no chão, atrás dela.
+            points[1:] = (inside(point, hip, turned) for point in ((3.0, 7.0, -29.0), (12.0, 3.0, -36.0), (23.0, 2.6, -34.0), (31.0, 2.0, -27.0)))
+        for a, b, r in zip(points, points[1:-1], (4.8, 3.6, 2.6)):
             m.limb(a, b, r, r * 0.74, SKIN, blend=1)
-        m.limb(points[-1], (34.0 + wave * 5, 6.0, -22.0), 4.6, 0.6, SKIN_DARK)
+        m.limb(points[-2], points[-1], 4.6, 0.6, SKIN_DARK)
         for hand, side in ((left, -1), (right, 1)):
             shoulder = np.array([side * 20.0, 34.0, -1.0])
             m.ball(shoulder, (9.6, 9.8, 9.6), SKIN, blend=3)
@@ -394,6 +428,14 @@ def gargoyle(clip, t, aside=False):
             if clip == "perch":
                 wrist = (side * 27.0, 70.0, -20.0)
                 tips = [(side * 46.0, 22.0, -18.0), (side * 43.0, 7.0, -18.0), (side * 36.0, -5.0, -18.0), (side * 24.0, -14.0, -17.0)]
+            elif clip == "land":
+                # Largadas dos dois lados, com as pontas arrastadas no chão.
+                draped = ((45.0, 31.0 + wave * 1.4, -14.0), (73.0, 2.0, -14.0), (70.0, 1.0, 2.0), (58.0, 1.0, 13.0), (43.0, 1.0, 17.0))
+                high = hip + rotation(*turned) @ root
+                wrist, *tips = (
+                    inside(np.array(point) * (side, 1.0, 1.0) * (1.0 - unfurl) + (high + reach) * unfurl, hip, turned)
+                    for point, reach in zip(draped, _flying_wing(side, STROKE_TOP))
+                )
             elif clip == "dive":
                 # O corpo deita, e as asas seguem para o alto, em V.
                 wrist = (side * 30.0, 34.0, -48.0 - flap * 6.0)
@@ -413,13 +455,17 @@ def gargoyle(clip, t, aside=False):
                 # Deitado o corpo, as asas seguem batendo de pé.
                 upright = rotation(6.0 - lean) if clip == "fly" else np.eye(3)
                 if aside:
-                    ahead = rotation(0, -SWEEPS[clip][side > 0])
+                    sweep, flying = (SWEEPS[each][side > 0] for each in (clip, "fly"))
+                    ahead = rotation(0, -sweep - (flying - sweep) * unfurl)
                     upright = rotation(*turned).T @ ahead @ rotation(*turned) @ upright
                     skin = WING_FAR if side > 0 else WING
                 wrist, *tips = (np.array(root) + upright @ (np.array(point) - np.array(root)) for point in (wrist, *tips))
-            _wing(m, side, root, wrist, tips, skin)
-        with m.push((0, 51.0, 6.0), (-lean * 0.9 - 4.0 + nod, 0, 0)):
-            _gargoyle_head(m, mouth)
+            if clip == "land":
+                _wing(m, side, root, wrist, tips, skin, inside((side * 5.0, 9.0, 0), (0, 0, 0), turned) * (side, 1.0, 1.0), 6.0)
+            else:
+                _wing(m, side, root, wrist, tips, skin)
+        with m.push(neck, (-lean * 0.9 - 4.0 + nod, 0, tilt)):
+            _gargoyle_head(m, mouth, clip == "land", clip == "fallen", aside)
     m.pop()
     return m
 
