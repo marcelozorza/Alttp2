@@ -141,10 +141,8 @@ var lit_abyss := false
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
-## Chama das tochas e os pontos onde ela nasce. A lanterna não tem chama à
-## vista, só a luz.
+## Chama das tochas. A lanterna não tem chama à vista, só a luz.
 var flame: SpriteSheet
-var wicks: Array[Vector2] = []
 ## As luminárias que se revezam na parede do norte, todas do tamanho de sconce, com o desenho,
 ## os pavios acesos e os que só soltam fumaça de cada uma.
 var sconces: Array[Array] = []
@@ -174,10 +172,10 @@ var floor_props: Array[Texture2D] = []
 ## Os montes de neve encostados no pé da parede do norte, onde há neve (RoomFloor).
 var drifts: Array[Texture2D] = []
 ## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
-## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
+## casas, onde cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
 var patches: Texture2D
 var patch_pieces: Array[Rect2i] = []
-var patch_uses: Array[int] = []
+var patch_places: Array[Array] = []
 var patch_pairs := 0
 ## O que se junta nos cantos da sala (RoomCorners) e a folha com os desenhos.
 var corners: Array[StringName] = []
@@ -651,14 +649,13 @@ func _cut_patches() -> void:
 	var left := 0
 	for size: Vector2i in PATCHES[name][0] + PATCHES[name][1]:
 		patch_pieces.append(Rect2i(Vector2i(left, 0), size))
-		patch_uses.append(0)
+		patch_places.append([])
 		left += size.x
 
 
 func _light_with(fixture: Texture2D, sheet: SpriteSheet, points: Array[Vector2]) -> void:
 	sconce = fixture
 	flame = sheet
-	wicks = points
 	sconces = [[fixture, points, []]]
 	var sides: Array = SIDE_LAMPS[fixture]
 	brackets.assign(sides.slice(0, 2))
@@ -674,8 +671,7 @@ func _light_own(drop := 0.0) -> void:
 		load("res://art/sconce_%s_west.res" % name), load("res://art/sconce_%s_east.res" % name)
 	]
 	flame = load("res://art/sconce_%s_flame.res" % name)
-	wicks = [TORCH_WICKS[0] + Vector2(0.0, drop)]
-	sconces = [[sconce, wicks, []]]
+	sconces = [[sconce, [TORCH_WICKS[0] + Vector2(0.0, drop)], []]]
 	side_wicks = [SIDE_WICK + Vector2(0.0, drop)]
 
 
@@ -683,7 +679,6 @@ func _light_as(other: DungeonTheme) -> void:
 	sconce = other.sconce
 	brackets = other.brackets
 	flame = other.flame
-	wicks = other.wicks
 	sconces = other.sconces
 	side_wicks = other.side_wicks
 

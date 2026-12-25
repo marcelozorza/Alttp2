@@ -186,7 +186,7 @@ def items():
         *_moving("glow_shrooms", (48, 36), (24, 34), trades.glow_shrooms, _posed(SWAYS, trades.glow_shrooms, (48, 36), (24, 34)), 9),
         _settled("bones_pile", p.bones_pile, (36, 24), (18, 15), CREVICE, 14),
         _still("rubble", p.rubble, (36, 24), (18, 15)),
-        _settled("old_helm", strewn.old_helm, (36, 27), (18, 20), HELM_CREVICE, 18),
+        _settled("old_helm", strewn.old_helm, (42, 33), (17, 26), HELM_CREVICE, 24),
         _settled("root_loop", strewn.root_loop, (48, 27), (23, 20), ROOT_CREVICE, 18),
         _settled("idol_shard", strewn.idol_shard, (42, 33), (19, 26), IDOL_CREVICE, 24),
         *[Still(name, lambda kind=kind: drifts.drift(*kind)) for name, kind in drifts.KINDS.items()],
@@ -205,6 +205,6 @@ def items():
         _still("flour_shovel", strewn.flour_shovel, (57, 30), (27, 19)),
         _still("mine_ore", p.ore, (36, 30), (18, 21)),
         _still("mine_pick", p.pickaxe, (42, 45), (19, 38)),
-        _still("rope_coil", strewn.rope_coil, (45, 33), (18, 18), pitch=0.80),
+        _still("rope_coil", strewn.rope_coil, (45, 33), (18, 18), **FLAT),
         _still("scree", strewn.scree, (48, 24), (23, 16)),
     ]

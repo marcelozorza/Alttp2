@@ -7,7 +7,7 @@ import numpy as np
 
 from .. import palette
 from ..sdf import Material, Model
-from .props import CREVICE, GOLD, ROPE, grain, rock
+from .props import GOLD, ROPE, grain, rock
 
 FLOUR = Material("bone", shift=0.16, contrast=0.8)
 
@@ -46,8 +46,8 @@ def fallen_sheaf():
     leque, do outro."""
     m = Model()
     draw = np.random.default_rng(8)
-    straw = [Material("leaf_dry", shift=shift) for shift in (-0.18, -0.06, 0.06)]
-    ear = [Material("gold", shift=shift) for shift in (-0.06, 0.06, 0.16)]
+    straw = [Material("leaf_dry", shift=shift) for shift in (-0.26, -0.15, -0.05)]
+    ear = [Material("gold", shift=shift) for shift in (-0.22, -0.10, 0.0)]
     with m.push((-3, 2.6, 0), (0, 12, 0)):
         for i in range(15):
             # De trás para a frente, com o meio do feixe mais alto.
@@ -85,17 +85,20 @@ def flour_shovel():
 
 
 def old_helm():
-    """Elmo de um cavaleiro de outro tempo, afundado até a viseira numa fresta do piso."""
+    """Elmo de um cavaleiro de outro tempo, de viseira em T e penacho murcho, assentado numa
+    fresta do piso."""
     m = Model()
-    rust = Material("iron", shift=-0.06, contrast=0.8, paint=_rusty)
-    with m.push((0, 0.4, 0), (-6, -24, 13)):
-        m.ball((0, 5.0, 0), (9.0, 10.4, 9.0), rust)
-        m.box((0, 1.0, 0), (8.6, 4.4, 8.4), rust, round=3.4, blend=2)
-        m.box((0, 5.2, 8.2), (6.6, 1.1, 1.6), Material("iron", shift=-0.40), round=0.4)
-        m.limb((0, 15.0, 1), (0, 0, 9.4), 1.1, 1.3, Material("iron", shift=0.08, contrast=0.8))
-        for x in (-4.2, 4.2):
-            for y in (0.4, -2.4):
-                m.ball((x, y, 8.3), 0.9, Material("iron", shift=-0.40))
+    rust = Material("iron", shift=-0.06, contrast=0.9, paint=_rusty)
+    slit = Material("iron", shift=-0.55, contrast=0.3)
+    with m.push((0, 0, 0), (-10, -24, 12)):
+        m.ball((0, 7.4, 0), (9.2, 9.0, 9.2), rust)
+        m.box((0, 1.4, 0), (8.8, 5.6, 8.6), rust, round=4.0)
+        m.box((0, 6.0, 8.2), (6.2, 1.3, 2.2), slit, round=0.5)
+        m.box((0, 1.6, 8.6), (1.3, 4.6, 2.0), slit, round=0.4)
+        m.limb((0, 16.4, -2.0), (0, 9.4, 9.0), 1.3, 1.3, Material("iron", shift=0.08))
+        plume = [(0.6, 16.0, -1.6), (5.0, 19.0, -2.4), (9.6, 17.2, -2.8), (12.8, 12.0, -2.8)]
+        for i, r in enumerate((2.3, 2.6, 1.6)):
+            m.limb(plume[i], plume[i + 1], 2.0 + 0.3 * i, r, Material("wine", shift=-0.08 - 0.03 * i))
     m.hole = 0.0
     return m
 
@@ -167,27 +170,27 @@ def _print(local, _model, _part):
 def newspaper():
     """O jornal que forra o chão do canil, com o canto roído."""
     m = Model()
-    sheet = Material("paper", shift=0.10, contrast=0.6, paint=_print)
+    sheet = Material("paper", shift=-0.12, contrast=0.6, paint=_print)
     with m.push((0, 0.8, 0), (0, 13, 0)):
         m.box((0, 0, 0), (13.4, 0.5, 10.8), sheet)
         # A folha de baixo, torta, e o canto dobrado.
-        m.box((3.0, -0.4, 1.6), (13.0, 0.4, 10.6), Material("paper", shift=-0.04, contrast=0.6), rot=(0, -11, 0))
-        m.limb((-12.4, 0.8, 9.6), (-7.0, 0.8, 11.4), 1.2, 0.8, Material("paper", shift=0.16))
+        m.box((3.0, -0.4, 1.6), (13.0, 0.4, 10.6), Material("paper", shift=-0.26, contrast=0.6), rot=(0, -11, 0))
+        m.limb((-12.4, 0.8, 9.6), (-7.0, 0.8, 11.4), 1.2, 0.8, Material("paper", shift=-0.04))
     return m
 
 
 def slipper():
     """Chinelo de alguém, roído na ponta."""
     m = Model()
-    felt = Material("slate", shift=-0.02, contrast=0.8)
+    felt = Material("slate", shift=-0.12, contrast=0.8)
     with m.push((0, 0, 0), (0, -58, 0)):
         m.box((0, 1.4, 0), (5.6, 1.3, 11.6), Material("brown", shift=-0.06), round=1.2)
-        m.box((0, 2.6, 0), (4.6, 0.7, 10.4), Material("tan", shift=-0.02, contrast=0.6), round=0.7)
+        m.box((0, 2.6, 0), (4.6, 0.7, 10.4), Material("tan", shift=-0.16, contrast=0.6), round=0.7)
         m.ball((0, 3.0, 4.6), (6.0, 5.0, 7.0), felt)
         m.box((0, 2.0, -1.8), (4.4, 2.8, 2.0), Material("coat", shift=-0.1), round=0.8)
         for x, z, r in ((-4.4, 10.6, 2.2), (0.4, 12.0, 2.0)):
             m.ball((x, 3.0, z), r, Material("coat", shift=-0.06))
-        m.limb((-5.0, 5.0, -1.4), (5.0, 5.0, -1.4), 1.2, 1.2, Material("bone", shift=-0.08))
+        m.limb((-5.0, 5.0, -1.4), (5.0, 5.0, -1.4), 1.2, 1.2, Material("bone", shift=-0.22))
     return m
 
 
@@ -197,16 +200,20 @@ def slipper():
 def rope_coil():
     """Rolo de corda deitado no chão, com a ponta solta."""
     m = Model()
-    for i, r in enumerate((4.6, 8.4, 12.2)):
-        m.ring((0, 1.8 - 0.3 * i, 0), r, 2.0, Material("tan", shift=-0.10 - 0.03 * i, paint=_twist))
-    m.ring((0.8, 4.6, -0.6), 9.6, 1.9, Material("tan", shift=-0.04, paint=_twist))
-    _line(m, [(11.0, 1.8, 5.0), (15.0, 1.6, 7.0), (19.0, 1.4, 5.0), (22.4, 1.4, 7.6)], 1.9, 1.6, Material("tan", shift=-0.10))
+    for i, r in enumerate((3.4, 8.0, 12.6)):
+        m.ring((0, 1.8, 0), r, 2.1, Material("tan", shift=-0.20 - 0.02 * i, paint=_twist(8 + 6 * i)))
+    _line(m, [(11.6, 1.8, 3.0), (16.6, 1.6, 6.4), (21.0, 1.4, 4.4), (24.2, 1.4, 7.0)], 2.0, 1.7, Material("tan", shift=-0.22))
     return m
 
 
-def _twist(local, _model, _part):
-    around = np.arctan2(local[:, 2], local[:, 0]) * 9.0 + local[:, 1] * 1.6
-    return {}, np.where(np.sin(around) > 0.55, -0.16, 0.0).astype(np.float32)
+def _twist(strands):
+    """Os fios torcidos de uma volta de corda."""
+
+    def paint(local, _model, _part):
+        around = np.arctan2(local[:, 2], local[:, 0]) * strands + np.hypot(local[:, 0], local[:, 2]) * 1.4
+        return {}, np.where(np.sin(around) > 0.35, -0.28, 0.0).astype(np.float32)
+
+    return paint
 
 
 def scree():

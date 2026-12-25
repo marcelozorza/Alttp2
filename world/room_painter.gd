@@ -216,6 +216,11 @@ func _bounds(cell: Vector2i, level: int) -> bool:
 func _paint_shadows(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var level := _map.height_level(cell)
 	var shades := {}
+	var above := cell + Vector2i.UP
+	if _shape.ledge_of(above) != above:
+		canvas.draw_set_transform(Vector2(above) * TileAtlas.TILE)
+		BlockArt.draw_shadow(canvas, Vector2(TileAtlas.TILE, TileAtlas.TILE))
+		canvas.draw_set_transform(Vector2.ZERO)
 	for step: Vector2i in SIDE_SHADOWS:
 		shades[step] = _shades(cell + step, level)
 		if not shades[step]:
@@ -241,25 +246,37 @@ func _starts_shade(cell: Vector2i, step: Vector2i, level: int) -> bool:
 
 
 ## A sombra comprida de um bloco solto. Com as quatro faces à vista, só a de toda parede não
-## bastava, e ele se lia como um buraco. Ela começa um pouco abaixo da quina do norte e um pouco
-## à direita da do oeste, porque a luz vem do alto e da esquerda.
+## bastava, e ele se lia como um buraco. A luz vem do alto e da esquerda, e por isso a sombra sai
+## na diagonal da quina do norte e da do oeste, e no canto de dentro a de cima emenda na do lado.
 func _cast_block(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
-	var west := _shape.is_loose(cell + Vector2i.LEFT)
-	var north := _shape.is_loose(cell + Vector2i.UP)
-	var corner := _shape.is_loose(cell - Vector2i.ONE)
+	var west := _casts(cell + Vector2i.LEFT)
+	var north := _casts(cell + Vector2i.UP)
+	var corner := _casts(cell - Vector2i.ONE)
 	if not (west or north or corner):
 		return
 	var shade := Color(look.colors[0], BLOCK_CAST_FORCE)
-	var tile := TileAtlas.TILE
+	var tile := float(TileAtlas.TILE)
+	canvas.draw_set_transform(Vector2(cell) * tile)
 	for reach: float in BLOCK_CAST:
-		var place := Rect2(Vector2.ZERO, Vector2(reach, reach))
+		var start := 0.0 if corner else reach
+		var outline := PackedVector2Array([Vector2.ZERO])
 		if north:
-			place = Rect2(0.0 if corner else reach, 0.0, tile, reach)
-		elif west:
-			place = Rect2(0.0, 0.0 if corner else reach, reach, tile)
-		place = place.intersection(Rect2(Vector2.ZERO, Vector2(tile, tile)))
-		place.position += Vector2(cell) * tile
-		canvas.draw_rect(place, shade)
+			outline.append_array([Vector2(tile, 0.0), Vector2(tile, reach)])
+		else:
+			outline.append(Vector2(reach, start))
+		if north == west:
+			outline.append(Vector2(reach, reach))
+		if west:
+			outline.append_array([Vector2(reach, tile), Vector2(0.0, tile)])
+		else:
+			outline.append(Vector2(start, reach))
+		canvas.draw_colored_polygon(outline, shade)
+	canvas.draw_set_transform(Vector2.ZERO)
+
+
+## O bloco solto que faz essa sombra. A parede que continua um degrau faz só a dele.
+func _casts(cell: Vector2i) -> bool:
+	return _shape.is_loose(cell) and _shape.ledge_of(cell) == cell
 
 
 func _shades(cell: Vector2i, level: int) -> bool:
