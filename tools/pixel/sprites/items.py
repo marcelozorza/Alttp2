@@ -13,10 +13,14 @@ from ..sheet import Ramp, Sheet, Still
 
 
 def _bomb():
+    """A bomba comum e a forte, com o pavio que queima até a tampa em 90 ticks, e a brasa do
+    aviso, que toma o lugar delas de três em três ticks no fim, mais inchada a cada vez."""
     sheet = Sheet("bomb", (39, 42), (18, 36))
-    for clip, shell, swell in (("tick", m.IRON, 0), ("strong", m.STRONG_IRON, 0), ("hot", m.HOT, 0.10)):
-        sheet.run(clip, lambda t, shell=shell, swell=swell: m.bomb(t, shell, True, swell), 4, 3)
-    return sheet
+    burn = [(i % 4 / 4, 15.8 - i // 3 * 1.55) for i in range(30)]
+    for clip, shell in (("tick", m.IRON), ("strong", m.STRONG_IRON)):
+        sheet.clip(clip, [functools.partial(m.bomb, t, shell, fuse=fuse) for t, fuse in burn], 3, loop=False)
+    swollen = [functools.partial(m.bomb, t, m.HOT, 0.08 + (i + 1) // 2 * 0.025, fuse) for i, (t, fuse) in enumerate(burn[-10:])]
+    return sheet.clip("hot", swollen, 3, loop=False)
 
 
 def _whirl(t, ramp):
