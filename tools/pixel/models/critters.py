@@ -139,7 +139,8 @@ ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
 ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
 ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
 SNOW = Material("frost", shift=0.16, contrast=0.9)
-CHEEK = [".ppp.", "ppppp", ".ppp."]
+# Maçã do rosto cavada, em sombra. Corada, ela desmentia a cara de mau.
+CHEEK = [".sss.", "sssss", ".sss."]
 FROWN = {
     "grumpy": [".kkkkk.", "kk...kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
@@ -150,10 +151,10 @@ FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d"}
 
 
 def _frozen_face(m, mood, spread, z, cheek, turn=0.1, rise=0.05):
-    """Cara brava e corada dos dois inimigos de gelo, à altura da origem."""
+    """Cara brava dos dois inimigos de gelo, à altura da origem."""
     eyes(m, spread, 0, z, mood, spread=turn, rise=rise, depth=7)
     for side in (-1, 1):
-        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"p": "#fbb4bd"}, (side * turn * 1.4, rise, 1), depth=7)
+        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"s": "#33629f"}, (side * turn * 1.4, rise, 1), depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
 
 
@@ -285,20 +286,28 @@ TONGUE = Material("red", shift=-0.02, contrast=0.6)
 
 
 def _hood_marks(local, _model, _part):
-    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. Por fora, os
-    óculos da naja."""
+    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo."""
     x, y, z = local.T
     wide = np.abs(x)
     chest = (z > 0) & (wide < 8.4 - 0.045 * (y - 1.0) ** 2) & (y < 0.05 * wide**1.5 - 0.8)
-    ring = np.hypot(wide - 6.6, y - 1.0)
-    bridge = (np.abs(np.hypot(x, y - 0.6) - 6.4) < 0.9) & (y < -1.6)
-    glasses = (z < 0) & (((ring > 1.9) & (ring < 3.7)) | bridge)
     scales = 0.44 - 0.17 * (np.sin(y * 1.2 + 0.8) > 0.4)
-    back = np.where(glasses, 0.62, np.where((z < 0) & (ring < 1.9), -0.22, 0.0))
-    return {"tan": chest | glasses}, np.where(chest, scales, back).astype(np.float32)
+    return {"tan": chest}, np.where(chest, scales, 0.0).astype(np.float32)
 
 
 HOOD = Material("green", shift=-0.19, contrast=0.72, paint=_hood_marks)
+# O losango claro no meio das costas, por cima do pescoço. Os óculos da naja, pintados no
+# capelo, tinham o meio tapado pelo pescoço, e as pontas pareciam duas alças.
+BACK_MARK = [
+    ".....c.....",
+    "....ccc....",
+    "...cc.cc...",
+    "..cc.k.cc..",
+    ".cc.kkk.cc.",
+    "..tt.k.tt..",
+    "...tt.tt...",
+    "....ttt....",
+    ".....t.....",
+]
 
 
 def _tube(m, points, radii, material, blend=2.0):
@@ -339,6 +348,9 @@ def snake(clip, t):
     # Capelo aberto atrás da cabeça, com o peito claro na frente.
     m.ball((sway * 0.8, 22.4 * rear, 2.0 + ahead * 0.7), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
     m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
+    lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
+    lying /= np.linalg.norm(lying)
+    m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=6)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
         m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
         m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
@@ -370,11 +382,11 @@ MEMBRANE = Material("pink", shift=0.02, contrast=0.8)
 MEMBRANE_FAR = Material("pink", shift=-0.16, contrast=0.8)
 
 
-def bat(clip, t, sweep=0.0):
+def bat(clip, t, aside=False):
     """Morcego roxo com a membrana da asa rosada, da cor de dentro da orelha, para a batida
-    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. sweep são
-    os graus que a asa de longe vem para a frente: vista de lado, ela ficaria de quina, uma
-    ponta encostada na orelha."""
+    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. aside diz
+    que ele é visto de lado: a asa de longe vem para a frente, porque de quina ela era uma
+    ponta fina encostada na orelha."""
     turn = t * TAU
     flap = math.sin(turn)
     m = figure(1.12)
@@ -399,8 +411,8 @@ def bat(clip, t, sweep=0.0):
             low = wrist + np.array([side * 1.0 * spread, flap * 1.0 - 11.0, -1.5])
             inner = shoulder + np.array([side * 1.0, -9.0, -1.0])
             skin = MEMBRANE
-            if sweep and side > 0:
-                ahead = rotation(0, -sweep)
+            if aside and side > 0:
+                ahead = rotation(0, -45)
                 wrist, tip, middle, low = (shoulder + ahead @ (point - shoulder) for point in (wrist, tip, middle, low))
                 skin = MEMBRANE_FAR
             m.limb(shoulder, wrist, 1.9, 1.5, BAT_DARK)

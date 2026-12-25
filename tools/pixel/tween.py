@@ -26,11 +26,15 @@ def between(a, b, share):
     source, other = (b, a) if late else (a, b)
     out = Model()
     out.materials, out.hole, out.body, out.homes = source.materials, b.hole, b.body, source.homes
-    _Passage(source, other, 1.0 - share if late else share, out).run()
+    passage = _Passage(source, other, 1.0 - share if late else share, out)
+    passage.run()
     for (at, normal, *rest), home in zip(source.stamps, source.stamp_homes):
         node = out.nodes[home]
         at, normal = _inside(source.nodes[home], at, normal)
         out.stamps.append((node.at + node.turn @ at * node.scale, node.turn @ normal, *rest))
+    # O fogo não para de queimar no meio da passagem.
+    for own, twin in zip(source.airs, other.airs):
+        out.airs.append(passage.air(own, twin, 0.5 * share))
     return out
 
 
@@ -86,6 +90,12 @@ class _Passage:
                 self.limbs.setdefault(home, []).append([*limbs, at, turn[:, 1] * size[1]])
         now = self.out.nodes[home]
         self.out.parts.append((kind, now.turn @ turn, now.at + now.turn @ at * now.scale, size * now.scale, material, blend * now.scale, extra * now.scale))
+
+    def air(self, own, twin, later):
+        (at, draw, size, t, home), (there, _draw, sized, then, inner) = own, twin
+        source, other, now = self.source.nodes[home], self.other.nodes[inner], self.out.nodes[home]
+        spot = self._spot(home, _inside(source, at, np.eye(3))[0], _inside(other, there, np.eye(3))[0])
+        return now.at + now.turn @ spot * now.scale, draw, self.mix(size, sized), self.mix(t, then) + later, home
 
     def _spot(self, home, at, there):
         """O lugar no meio do caminho. Quem está encostado num membro vai com ele."""

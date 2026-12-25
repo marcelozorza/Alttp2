@@ -56,12 +56,13 @@ RISING = ((0.05, 0.18, 0.40, 0.66, 0.90, 1.06, 1.03), 4)
 ROOM = {"room": (330, 330), "foot": (165, 240)}
 
 
-def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None):
+def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None, aside=False):
     """falls é a pose em que ele leva o último golpe. Quem nunca cai com esta folha,
-    porque a casca não deixa, não a diz. rest é como ele espera a luta."""
+    porque a casca não deixa, não a diz. rest é como ele espera a luta, e aside, para o
+    modelo que muda quando visto de lado."""
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
     for clip, (count, ticks) in clips.items():
-        sheet.turn(clip, lambda t, _yaw, clip=clip: model(clip, t), count, ticks, sides=sides)
+        sheet.turn(clip, lambda t, yaw, clip=clip: model(clip, t, yaw == side) if aside else model(clip, t), count, ticks, sides=sides)
     # A saída primeiro, que quem divide os quadros de outra sequência leva junto.
     for clip, passage in (exits or {}).items():
         sheet.leave(clip, *passage, sides=sides)
@@ -127,7 +128,7 @@ def items():
         _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, falls=WALK, rest=ASLEEP, **ROOM),
         _boss("scarecrow_shell", lambda clip, t: b.scarecrow(clip, t, True), 54.0, rest=HANGING, **ROOM),
         _boss("scarecrow_core", lambda clip, t: b.scarecrow(clip, t, False), 54.0, falls=WALK, **ROOM),
-        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", **ROOM),
+        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", aside=True, **ROOM),
         _mole(),
         _furrow(),
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),

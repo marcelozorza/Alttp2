@@ -112,6 +112,8 @@ class Model:
         self.nodes = [Node(-1, np.eye(3), np.zeros(3), 1.0, 0)]
         self.homes = []
         self.stamp_homes = []
+        # Fogo e fumaça presos ao modelo, cada um com a transformação em que está.
+        self.airs = []
         self._stack = [0]
 
     def push(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
@@ -186,6 +188,15 @@ class Model:
         self.stamps.append(
             (node.at + node.turn @ (np.array(at, float) * node.scale), node.turn @ np.array(normal, float), rows, colors, depth, flip)
         )
+
+    def air(self, at, draw, size, t):
+        """Fogo ou fumaça que nasce num ponto do modelo e sobe na tela. É a chama das tochas,
+        em duas dimensões e sem contorno: feita de peças, com a luz e o traço do corpo, ela
+        parecia uma folha. draw recebe a largura, a altura e t, e o que está na frente do
+        ponto a tapa."""
+        node = self.nodes[self._stack[-1]]
+        spot = node.at + node.turn @ (np.array(at, float) * node.scale)
+        self.airs.append((spot, draw, np.array(size, float) * node.scale, t, self._stack[-1]))
 
     def grown(self, size):
         """O mesmo modelo desenhado maior, com o pixel do mesmo tamanho."""
@@ -508,6 +519,7 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
         image[edge & ~solid, 3] = 255
         if model.body:
             close_gaps(image)
+    _air(image, depth, model, turn, foot, pitch)
     return image
 
 
@@ -582,3 +594,18 @@ def _stamp(image, depth, model, turn, foot, pitch):
                 if image[py, px, 3] == 0 or depth[py, px] - z > limit:
                     continue
                 image[py, px, :3] = palette.rgb(colors[char])
+
+
+def _air(image, depth, model, turn, foot, pitch, near=5.0):
+    """Por cima do contorno, porque luz não tem."""
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    h, w = depth.shape
+    for at, draw, size, t, _home in model.airs:
+        x, y, z = turn @ at
+        picture = draw(*(max(3, int(round(side))) for side in size), t % 1.0)
+        high, wide = picture.shape[:2]
+        left, top = int(round(foot[0] + x - wide / 2.0)), int(round(foot[1] - (y * cp - z * sp))) - high
+        x0, y0, x1, y1 = max(0, left), max(0, top), min(w, left + wide), min(h, top + high)
+        picture = picture[y0 - top : y1 - top, x0 - left : x1 - left]
+        shown = (picture[..., 3] > 0) & (depth[y0:y1, x0:x1] - (y * sp + z * cp) <= near)
+        image[y0:y1, x0:x1][shown] = picture[shown]

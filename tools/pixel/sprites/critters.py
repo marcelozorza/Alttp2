@@ -28,12 +28,12 @@ EXITS = {
 }
 
 
-def _sheet(name, model, clips, side=72.0, room=(150, 150), foot=(75, 111), front=0.0, rest="walk", **aside):
-    """Quem não anda, como a planta e o atirador, vem de idle e volta para ele. aside é o
-    que muda no modelo visto de lado."""
+def _sheet(name, model, clips, side=72.0, room=(150, 150), foot=(75, 111), front=0.0, rest="walk", aside=False):
+    """Quem não anda, como a planta e o atirador, vem de idle e volta para ele. aside é
+    para o modelo que muda quando visto de lado."""
     sheet = Sheet(name, room, foot, drop=3, side=side, front=front, trim=True)
     for clip, (count, ticks) in clips.items():
-        sheet.turn(clip, lambda t, yaw, clip=clip: model(clip, t, **(aside if yaw == side else {})), count, ticks)
+        sheet.turn(clip, lambda t, yaw, clip=clip: model(clip, t, yaw == side) if aside else model(clip, t), count, ticks)
     for passages, add in ((ENTRIES, sheet.enter), (EXITS, sheet.leave)):
         for clip, (other, shares, ticks) in passages.items():
             if clip in clips:
@@ -48,7 +48,7 @@ def items():
         _sheet("ice_cube", c.cube, MELEE, 52.0),
         _sheet("stalactite", c.icicle, MELEE, 62.0, room=(210, 150), foot=(105, 111)),
         _sheet("snake", c.snake, MELEE, rest="idle"),
-        _sheet("bat", c.bat, MELEE, 50.0, sweep=45.0),
+        _sheet("bat", c.bat, MELEE, 50.0, aside=True),
         _sheet("monkey", c.monkey, {"idle": MELEE["idle"], "hit": MELEE["hit"], **THROWER}, rest="idle"),
         _sheet("armadillo", c.armadillo, CALM),
         _sheet("lava_blob", c.lava, CALM, 33.0),

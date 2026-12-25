@@ -93,6 +93,19 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     return out
 
 
+def wisp(width, height, t, ramp="iron", puffs=7):
+    """Fio de fumaça que não para de subir: os gomos nascem miúdos na base, engordam,
+    balançam e se soltam no alto. Com t em 1, cada um chegou ao lugar do seguinte."""
+    balls = []
+    for i in range(puffs):
+        u = (i + t) / puffs
+        sway = math.sin(u * 6.6 - t * math.tau) * (0.03 + 0.20 * u)
+        fat = min(1.0, 0.22 + u * 1.9) * min(1.0, (1.0 - u) * 2.6 + 0.02)
+        balls.append((width * (0.5 + sway), height * (0.97 - 0.86 * u), width * 0.20 * fat + 0.5))
+    mask, light, _thick = cloud(width, height, balls, 9, rough=0.06, merge=1.3)
+    return paint(mask, 0.42 + 0.62 * light, ramp)
+
+
 def crescent(size, center, radius, head, length, width, ramp="steel", fade=1.0, clockwise=True):
     """Rastro de um golpe: a lua entre o ângulo da lâmina (head) e o de trás.
     Ângulos em radianos na tela, com zero para a direita e o sentido do

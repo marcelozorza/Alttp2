@@ -3,11 +3,13 @@ O que muda entre as fases de um chefe é o material, como a armadura e o fogo, n
 silhueta dos golpes, para o jogador ler o ataque do mesmo jeito em todas."""
 
 import math
+from functools import partial
 
 import numpy as np
 
+from .. import fx
 from ..palette import INK
-from ..sdf import Material
+from ..sdf import Material, rotation
 from .common import arm, beast_leg, claws, cracked, eyes, figure, fur, gait, inside, joint
 
 TAU = math.tau
@@ -44,27 +46,11 @@ STRAW = Material("leaf_dry", shift=-0.02)
 BURLAP = fur("tan", -0.10, 0.07)
 FACE = fur("tan", -0.06, 0.05)
 HAT = fur("wood", -0.02, 0.05)
-SMOKE = Material("iron", shift=0.24)
-EMBER = Material("fire", glow=0.5)
 
 
-def _flame(m, at, high, r, sway):
-    """Labareda pequena, com o miolo claro."""
-    at = np.array(at, float)
-    tip = at + np.array([sway, high, 0])
-    middle = at * 0.5 + tip * 0.5 - np.array([sway * 0.6, 0, 0])
-    m.limb(at, middle, r, r * 0.8, EMBER, blend=1)
-    m.limb(middle, tip, r * 0.8, 0.6, EMBER, blend=1)
-    m.limb(at + np.array([0, 0, r * 0.6]), middle + np.array([0, 0, r * 0.5]), r * 0.6, 0.7, GLOW)
-
-
-def _wisp(m, at, high, t):
-    """Fio de fumaça: sai fino, engrossa ao subir em ondas e acaba em ponta."""
-    steps = [i / 10 for i in range(11)]
-    spots = [np.array(at) + (math.sin(u * 7.0 - t * TAU) * 6.0 * u, u * high, 0.0) for u in steps]
-    thick = [0.9 + 2.9 * math.sin(math.pi * u**1.3) for u in steps]
-    for i in range(10):
-        m.limb(spots[i], spots[i + 1], thick[i], thick[i + 1], SMOKE, blend=1)
+def _blaze(m, at, size, t, seed=1.0):
+    """A chama das tochas e do anel de fogo dele, com a largura e a altura de size."""
+    m.air(at, partial(fx.flame, seed=seed, sparks=1), size, t)
 
 
 def scarecrow(clip, t, lit=True):
@@ -138,7 +124,7 @@ def scarecrow(clip, t, lit=True):
             for k in (-1.5, -0.5, 0.5, 1.5):
                 m.limb(palm + across * k * 3.0, palm + away * (15.0 - abs(k)) + across * k * 4.6, 2.5, 1.0, BURLAP, blend=1)
             if lit:
-                _flame(m, end + across * side * 7.0 + away * 3.0, (13.0 + wave * side) * fire, 3.4 * fire, side * 3.0 * fire)
+                _blaze(m, end + across * side * -3.0 + away * 5.0 + np.array([0, 0, 8.0]), np.array([15.0, 25.0]) * fire, t, 2.0 + side)
         # Gola de estopa em bicos.
         for i in range(12):
             a = i / 12 * TAU
@@ -158,9 +144,10 @@ def scarecrow(clip, t, lit=True):
                 m.limb((0, 12.0, 0), (-3.0, 24.0, -1.0), 10.6, 6.0, HAT, blend=3)
                 m.limb((-3.0, 24.0, -1.0), (-13.0, 31.0, -2.0), 6.0, 1.8, HAT, blend=2)
                 if lit:
-                    _flame(m, (5.0, 19.0, 6.0), (17.0 + wave * 1.6) * fire, 5.2 * fire, (2.0 + wave * 1.4) * fire)
+                    _blaze(m, (-3.0, 17.0, 9.0), np.array([15.0, 25.0]) * fire, t + 0.4, 4.0)
+                    _blaze(m, (5.0, 14.0, 10.0), np.array([22.0, 38.0]) * fire, t)
                 else:
-                    _wisp(m, (-13.0, 31.0, -2.0), 27.0, t)
+                    m.air((-13.0, 31.0, -2.0), fx.wisp, (22.0, 38.0), t)
             glow = {"y": "#ffcf52", "w": "#fff5b4", "k": INK} if lit else {"y": "#d43d40", "w": "#f27057", "k": INK}
             if clip == "rest":
                 glow = dict.fromkeys("ywk", INK)
@@ -187,13 +174,14 @@ def _membrane(local, _model, part):
 
 
 WING = Material("purple", contrast=0.8, paint=_membrane)
+WING_FAR = Material("purple", shift=-0.13, contrast=0.8, paint=_membrane)
 # Espinhos das costas, da nuca ao rabo: altura, profundidade e tamanho.
 SPIKES = ((46.0, -9.0, 5.0), (38.0, -12.0, 6.4), (29.0, -12.6, 6.8), (20.0, -10.8, 6.0), (11.0, -9.4, 5.2), (3.0, -9.0, 4.4))
 
 WING_STRIPS = 17
 
 
-def _wing(m, side, root, wrist, tips):
+def _wing(m, side, root, wrist, tips, skin):
     """Asa de morcego: braço, garra, quatro dedos e a membrana recortada entre eles, em
     tiras. O número delas não muda com a pose, para a passagem de uma para outra."""
     root, wrist = np.array(root, float), np.array(wrist, float)
@@ -209,7 +197,7 @@ def _wing(m, side, root, wrist, tips):
             u = k / WING_STRIPS
             a, b = a0 * (1 - u) + a1 * u, b0 * (1 - u) + b1 * u
             b = b + (a - b) * 0.24 * math.sin(u * math.pi)
-            m.limb(a + (b - a) * 0.04, b, 1.8, 1.8, WING, blend=1.6)
+            m.limb(a + (b - a) * 0.04, b, 1.8, 1.8, skin, blend=1.6)
 
 
 def _gargoyle_head(m, mouth):
@@ -236,40 +224,54 @@ def _gargoyle_head(m, mouth):
     eyes(m, 5.6, 1.6, 10.0, "fierce", RED_EYE, spread=0.36, depth=8)
 
 
-def gargoyle(clip, t):
-    """Demônio de pedra musculoso, de asas largas."""
+# Graus que a asa de longe vem para a frente na vista de lado. De quina, ela era um mastro
+# nas costas no mergulho, que a ergue mais, e uma orelha comprida no voo.
+SWEEPS = {"fly": 32.0, "windup": 38.0, "dive": 62.0}
+
+
+def gargoyle(clip, t, aside=False):
+    """Demônio de pedra musculoso, de asas largas. aside diz que ele é visto de lado."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.12)
-    flap, lean, mouth, nod = wave, 6.0, 1.0, 0.0
-    hip = np.array([0, 40.0 - wave * 1.6, 0])
-    left, right, grip = (-27.0, 44.0, 14.0), (27.0, 44.0, 14.0), (0, -0.8, 0.6)
-    feet = [(-10.0, 9.0 - wave * 2, -2.0), (10.0, 6.0 - wave * 2, 5.0)]
+    flap, mouth, nod = wave, 1.0, 0.0
+    # No ar ela se deita, com as pernas para trás, e o corpo sobe quando as asas descem. De
+    # frente e de costas se inclina menos, para o peito e as pernas continuarem à vista.
+    if aside:
+        lean, trail, hip, grip = 36.0, 74.0, np.array([0, 46.0 - wave * 3.4, -12.0]), (0, -0.5, 0.9)
+        left, right = (-30.0, 53.0 - wave * 2, 36.0), (30.0, 53.0 - wave * 2, 36.0)
+        feet = [hip + (-10.0, -41.0 - wave * 1.5, 1.0), hip + (10.0, -36.0 + wave * 1.5, 8.0)]
+    else:
+        lean, trail, hip, grip = 18.0, 34.0, np.array([0, 43.0 - wave * 3.4, -4.0]), (0, -0.8, 0.6)
+        left, right = (-29.0, 48.0 - wave * 2, 22.0), (29.0, 48.0 - wave * 2, 22.0)
+        feet = [hip + (-11.0, -34.0 - wave * 1.5, 0.0), hip + (11.0, -38.0 + wave * 1.5, 4.0)]
     if clip == "perch":
         # Agachado, com as mãos nos joelhos e as asas fechadas.
-        flap, lean, hip, mouth, nod = -1.0, 26.0, np.array([0, 23.0, -4.0]), 0.0, -6.0
+        flap, lean, hip, mouth, nod, trail = -1.0, 26.0, np.array([0, 23.0, -4.0]), 0.0, -6.0, 0.0
         left, right = (-18.0, 25.0 + wave * 0.6, 20.0), (18.0, 25.0 + wave * 0.6, 20.0)
         feet = [(-15.0, 0, 6.0), (15.0, 0, 6.0)]
     elif clip == "windup":
-        flap, lean, mouth, grip = 1.1 + wave * 0.12, -12.0, 3.0, (0, 1.0, 0.7)
-        left, right = (-34.0, 92.0 + wave, 12.0), (34.0, 92.0 + wave, 12.0)
+        flap, lean, mouth, grip, trail = 1.1 + wave * 0.12, -12.0, 3.0, (0, 1.0, 0.7), 0.0
+        hip, left, right = np.array([0, 40.0 - wave * 1.6, 0]), (-34.0, 92.0 + wave, 12.0), (34.0, 92.0 + wave, 12.0)
         feet = [(-12.0, 12.0, 4.0), (12.0, 9.0, 8.0)]
     elif clip == "dive":
-        flap, lean, mouth, grip, hip = 0.8 + wave * 0.12, 66.0, 3.4, (0, -0.4, 1.0), np.array([0, 44.0, -20.0])
+        flap, lean, mouth, grip, hip, trail = 0.8 + wave * 0.12, 66.0, 3.4, (0, -0.4, 1.0), np.array([0, 44.0, -20.0]), 0.0
         left, right = (-25.0, 24.0, 56.0), (25.0, 24.0, 56.0)
         feet = [(-9.0, 22.0, -50.0), (9.0, 18.0, -46.0)]
     elif clip == "reel":
         # O golpe que a derrota: o peito abre, e as asas sobem.
-        flap, lean, mouth, grip, hip = 1.2, -24.0, 3.2, (0, 1.0, 0.4), np.array([0, 33.0, -2.0])
+        flap, lean, mouth, grip, hip, trail = 1.2, -24.0, 3.2, (0, 1.0, 0.4), np.array([0, 33.0, -2.0]), 0.0
         left, right = (-44.0, 76.0, 8.0), (44.0, 76.0, 8.0)
         feet = [(-15.0, 0, 4.0), (15.0, 0, 9.0)]
     elif clip == "fallen":
         # De bruços, com as asas abertas no chão.
-        lean, mouth, nod, grip, hip = 77.0, 1.6, 6.0, (0, -0.2, 1.0), np.array([0, 13.0, -16.0])
+        lean, mouth, nod, grip, hip, trail = 77.0, 1.6, 6.0, (0, -0.2, 1.0), np.array([0, 13.0, -16.0]), 0.0
         left, right = (-36.0, 5.0, 34.0), (36.0, 5.0, 30.0)
         feet = [(-19.0, 0, -42.0), (19.0, 0, -46.0)]
-    for side, foot in zip((-1, 1), feet):
-        beast_leg(m, side, hip + np.array([side * 8.0, 0, 0]), foot, SKIN, SKIN_DARK, SKIN, CLAW, r=9.4, upper=18.0, lower=16.0)
+    # As pernas giram em volta da bacia, com os pés junto.
+    with m.push(tuple(hip), (trail, 0, 0)):
+        for side, foot in zip((-1, 1), feet):
+            beast_leg(m, side, (side * 8.0, 0, 0), np.array(foot) - hip, SKIN, SKIN_DARK, SKIN, CLAW, r=9.4, upper=18.0, lower=16.0)
     turned = (lean, 0, 0)
     with m.push(tuple(hip), turned):
         m.ball((0, 2.0, 0), (12.0, 9.4, 9.6), SKIN)
@@ -315,7 +317,16 @@ def gargoyle(clip, t):
             else:
                 wrist = (side * 38.0, 58.0 + flap * 14.0, -16.0)
                 tips = [(side * 85.0, 60.0 + flap * 24.0, -22.0), (side * 78.0, 30.0 + flap * 19.0, -21.0), (side * 60.0, 12.0 + flap * 12.0, -19.0), (side * 38.0, 2.0 + flap * 6.0, -17.0)]
-            _wing(m, side, root, wrist, tips)
+            skin = WING
+            if clip in SWEEPS:
+                # Deitado o corpo, as asas seguem batendo de pé.
+                upright = rotation(6.0 - lean) if clip == "fly" else np.eye(3)
+                if aside:
+                    ahead = rotation(0, -SWEEPS[clip] * (1.0 if side > 0 else 0.4))
+                    upright = rotation(*turned).T @ ahead @ rotation(*turned) @ upright
+                    skin = WING_FAR if side > 0 else WING
+                wrist, *tips = (np.array(root) + upright @ (np.array(point) - np.array(root)) for point in (wrist, *tips))
+            _wing(m, side, root, wrist, tips, skin)
         with m.push((0, 51.0, 6.0), (-lean * 0.9 - 4.0 + nod, 0, 0)):
             _gargoyle_head(m, mouth)
     m.pop()
@@ -409,7 +420,7 @@ def mole(clip, t):
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.24)
-    lean, roll, mood, hot, depth, spin, look = 4.0, 0.0, "glare", False, 0.0, 0.0, 0.0
+    lean, roll, mood, hot, depth, spin, look, aim = 4.0, 0.0, "glare", False, 0.0, 0.0, 0.0, 0.0
     left, right = (-27.0, 20.0, 12.0), (27.0, 20.0, 12.0)
     if clip == "idle":
         left, right = (-27.0, 20.0 + wave, 12.0), (27.0, 20.0 + wave, 12.0)
@@ -420,6 +431,8 @@ def mole(clip, t):
         left, right, lean, hot = (-reach, 76.0, 4.0), (reach, 76.0, 4.0), -10.0, True
         depth = np.interp(t, (0, 0.34, 0.6, 1), (58, 8, -13, 26))
         spin, look = 300.0 * max(0.0, 1 - t / 0.5), -74.0 * max(0.0, 1 - max(0.0, t - 0.4) / 0.4)
+        # A broca desce do alto de uma vez. Apontada para quem olha, ela era um disco laranja.
+        aim = np.interp(t, (0.34, 0.5, 0.667, 0.83), (0.0, 50.0, -24.0, 0.0))
     elif clip == "dig":
         left, right, lean, depth = (-26.0, 74.0 + wave * 5, 14.0), (26.0, 74.0 - wave * 5, 14.0), 0.0, 26.0
     elif clip == "sink":
@@ -443,13 +456,13 @@ def mole(clip, t):
         if clip == "sink" and t > 0.55:
             _heap(m, 30.0, 17.0 * (t - 0.55) / 0.45, 0.0)
     with m.push((0, -depth, 0), (0, spin, 0)):
-        _mole_body(m, clip, (left, right), (lean, roll, look), mood, hot, t)
+        _mole_body(m, clip, (left, right), (lean, roll, look, aim), mood, hot, t)
     m.pop()
     return m
 
 
 def _mole_body(m, clip, hands, lean, mood, hot, t):
-    lean, roll, look = lean
+    lean, roll, look, aim = lean
     if clip in ("dizzy", "reel", "fallen"):
         up = 9.0 if clip == "fallen" else 0.0
         for side in (-1, 1):
@@ -479,7 +492,7 @@ def _mole_body(m, clip, hands, lean, mood, hot, t):
         with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0 + look, 0, 0)):
             m.ball((0, -1.0, 2.0), (16.0, 12.4, 13.0), MOLE, blend=4)
             m.ball((0, -5.0, 12.4), (8.6, 6.2, 6.6), MOLE_SKIN, blend=1)
-            drill(m, (0, -6.0, 17.0), (130 if clip == "dizzy" else 116, 0, 0), 25.0, hot, t * 360.0)
+            drill(m, (0, -6.0, 17.0), ((130 if clip == "dizzy" else 116) - aim, 0, 0), 25.0, hot, t * 360.0)
             for side in (-1, 1):
                 m.limb((side * 3.0, 4.6, 13.4), (side * 12.0, 6.0, 9.0), 2.6, 1.8, MOLE, blend=1.5)
             if mood == "glare":
