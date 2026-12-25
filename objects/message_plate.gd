@@ -3,7 +3,9 @@ extends Area2D
 ## Placa de mensagem no chão. Enquanto o personagem está em cima dela, uma
 ## caixa de texto flutua ao lado, e some quando ele sai. Nada para o jogo
 ## (pedido de Marcelo em 2026-11-10: "enquanto ele passa, a mensagem aparece,
-## bem elegante"). Um brilho corre pela moldura para chamar a atenção.
+## bem elegante"). É uma laje de pedra com o sinal gravado em ouro velho, para se
+## misturar ao chão, e um brilho corre pelo filete para chamar a atenção. Com ele
+## em cima, ela afunda e o ouro acende.
 ##
 ## A origem fica no centro da casa. Ela fica na camada dos interruptores,
 ## acima do chão e abaixo dos objetos, e a caixa de texto fica por cima de
@@ -22,7 +24,11 @@ const GAP := 26.0
 const GAP_ABOVE := 54.0
 ## Ticks para a caixa aparecer ou sumir por inteiro.
 const FADE_TICKS := 10
+## Ticks para a laje afundar por inteiro.
+const SINK_TICKS := 5
+## A luz do ouro aceso, e a parte dela que falta quando não há ninguém em cima.
 const LIGHT := Color("#7a5a24")
+const RESTING := 0.6
 
 ## A placa que está sendo lida.
 static var _read: MessagePlate
@@ -32,14 +38,14 @@ var text := ""
 var place := Rect2()
 
 var _shown := 0
-var _stood := false
 var _box := Node2D.new()
+var _light: Lighting.Source
 
 
 func _ready() -> void:
 	add_child(BoxShape.make(SIZE))
 	monitorable = false
-	Lighting.add(self, 56.0, LIGHT)
+	_light = Lighting.add(self, 56.0, LIGHT.darkened(RESTING))
 	_box.z_index = 100
 	_box.z_as_relative = false
 	_box.draw.connect(_draw_box)
@@ -47,16 +53,16 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	var was_stood := _stood
 	var was_shown := _shown
-	_stood = _is_read()
-	_shown = clampi(_shown + (1 if _stood else -1), 0, FADE_TICKS)
+	_shown = clampi(_shown + (1 if _is_read() else -1), 0, FADE_TICKS)
 	# Só a placa à vista brilha. As das outras salas, que o jogo mantém
 	# montadas, não são redesenhadas a cada passo (lag no PC, 2026-11-20).
-	if _stood != was_stood or (not _stood and _on_screen()):
+	if _shown != was_shown or (_shown == 0 and _on_screen()):
 		queue_redraw()
 	if _shown != was_shown:
 		_box.queue_redraw()
+		if _light:
+			_light.color = LIGHT.darkened(RESTING * (1.0 - float(_shown) / FADE_TICKS))
 
 
 ## Se o Giorgino está em cima dela, sem estar lendo outra.
@@ -78,7 +84,12 @@ func _on_screen() -> bool:
 
 
 func _draw() -> void:
-	SHEET.draw(self, SHEET.frame(&"lit" if _stood else &"idle", Clock.tick))
+	var frame := SHEET.frame(&"idle", Clock.tick)
+	if _shown >= SINK_TICKS:
+		frame = SHEET.frame(&"lit", 0)
+	elif _shown > 0:
+		frame = SHEET.frame(&"sink", _shown - 1)
+	SHEET.draw(self, frame)
 
 
 ## A caixa fica acima da placa, ou abaixo quando a placa está no alto da

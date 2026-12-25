@@ -146,7 +146,8 @@ def items():
     dial.clip("time", [partial(plates.dial, (12 - i) / 12) for i in range(12)], ticks=1, loop=False)
     message = Sheet("message_plate", (48, 48), (24, 24), loose=True)
     message.clip("idle", [partial(plates.message, i / 12) for i in range(12)], ticks=5)
-    message.clip("lit", [partial(plates.message, 0.0, True)])
+    message.clip("sink", [partial(plates.message, 0.0, sunk) for sunk in range(1, plates.MESSAGE_SINK)], ticks=2, loop=False)
+    message.clip("lit", [partial(plates.message, 0.0, plates.MESSAGE_SINK)])
     rail = Sheet("rail", (48, 48), (0, 0), loose=True)
     rail.clip("rail", [partial(plates.rail, mask) for mask in range(16)])
     return [

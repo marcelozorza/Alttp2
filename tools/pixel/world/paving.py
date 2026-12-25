@@ -40,6 +40,15 @@ def lay(t, spot, ramp, seed, low=3, missing=0.08, buried=0.3):
     cover = _cover(labels > 0, seed, buried)
     laid = np.unique(labels)
     labels[np.isin(labels, laid[ndimage.mean(~cover, labels, laid) < SHOWN])] = 0
+    stone = settle(view, before, labels, cover, ramp, seed, low)
+    away = ndimage.distance_transform_edt(~stone)
+    around = (away > 5) & (away < 18)
+    pebbles(view, around, max(3, around.sum() // 1500), seed + 14, ramp, low + 2)
+
+
+def settle(view, before, labels, cover, ramp, seed, low):
+    """Assenta as lajes numeradas em labels e devolve onde há pedra. before é o chão que as
+    cobre em cover, e low pode mudar de ponto a ponto."""
     stone = _worn(labels, seed)
     _shadow(view, stone, labels > 0)
     _tops(view, stone, labels, ramp, seed, low)
@@ -47,9 +56,7 @@ def lay(t, spot, ramp, seed, low=3, missing=0.08, buried=0.3):
     _bury(view, before, stone, cover & (labels > 0))
     _growth(view, stone & ~cover, seed)
     view.hard[stone & ~cover] = True
-    away = ndimage.distance_transform_edt(~stone)
-    around = (away > 5) & (away < 18)
-    pebbles(view, around, max(3, around.sum() // 1500), seed + 14, ramp, low + 2)
+    return stone
 
 
 def _grain(shape, size, seed):
@@ -121,7 +128,7 @@ def _tops(view, stone, labels, ramp, seed, low):
     tone = low + step[labels] - (wear < 0.42) + (lit & (glint > 0.22)) - dim
     tone = tone - (flat & (grit < 0.010)) + (flat & (grit > 0.992))
     side = np.logical_or.reduce([move(stone, i) for i in range(1, SIDE + 1)]) & ~stone
-    view.fill(side, ramp, max(0, low - 2))
+    view.fill(side, ramp, np.maximum(0, low - 2))
     view.fill(stone, ramp, np.clip(tone, 1, len(palette.RAMPS[ramp]) - 1))
 
 
