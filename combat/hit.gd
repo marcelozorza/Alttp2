@@ -33,6 +33,11 @@ const TIRED_FLASH := Color(0.1, 0.2, 0.49, EDGE + 0.28)
 const FLASH_TICKS := 6
 
 
+## O cansaço que ainda está chegando, de 0 a 1.
+static func tiredness(share: float) -> Color:
+	return Color(TIRED_FLASH, lerpf(EDGE, TIRED_FLASH.a, share)) if share > 0.0 else NO_FLASH
+
+
 ## Diz se o golpe é fogo, comum ou forte.
 static func is_fire(kind: Kind) -> bool:
 	return kind == Kind.FIRE or kind == Kind.STRONG_FIRE

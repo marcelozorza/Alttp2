@@ -41,6 +41,9 @@ enum State {
 const REGROW_WARNING_TIME := 1.0
 ## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
 const SLAM_POSE_TICKS := 24
+## Desses, quantos passam antes de o corpo começar a escurecer de cansaço. O instante da
+## batida é o mais forte da luta e fica com a cor cheia.
+const BRIGHT_TICKS := 8
 ## Folga, em pixels, entre a base e a borda da arena. Encostada na linha exata da parede, a
 ## base descia no vão da porta, prendia nas quinas dele e não saía mais para os lados: com
 ## o personagem ao lado, o chefe ficava ali a luta inteira (2026-12-24).
@@ -398,7 +401,8 @@ func _update_visuals() -> void:
 			clip = &"slam_windup"
 		State.SLAM_RECOVER:
 			clip = &"slam"
-			color = Hit.TIRED_FLASH
+			var tiring := float(elapsed - BRIGHT_TICKS) / (SLAM_POSE_TICKS - BRIGHT_TICKS)
+			color = Hit.tiredness(clampf(tiring, 0.0, 1.0))
 			if elapsed >= SLAM_POSE_TICKS:
 				clip = &"recover"
 				elapsed -= SLAM_POSE_TICKS

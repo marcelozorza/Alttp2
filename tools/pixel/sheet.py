@@ -80,6 +80,8 @@ class Sheet:
         self.frames = []
         self.clips = {}
         self.poses = {}
+        # O t da pose de que saem as passagens de cada sequência.
+        self.ends = {}
         self.sizes = {}
         # Fogo e fumaça podem encostar na borda do quadro sem parecer cortados.
         self.loose = loose
@@ -105,6 +107,8 @@ class Sheet:
     def turn(self, name, pose, count=1, ticks=6, loop=True, sides=SIDES, **values):
         """A mesma pose vista de cada lado. pose(t, yaw) recebe t como em run."""
         self.poses[name] = functools.partial(pose, **values)
+        # Quem toca uma vez só sai da pose em que parou.
+        self.ends[name] = 0.0 if loop else _moments(count, loop)[-1]
         for side in sides:
             yaw = self.yaws[side]
             self.clips[_key(name, side, sides)] = [len(self.frames), count, ticks, int(loop)]
@@ -147,8 +151,9 @@ class Sheet:
         """Um quadro para cada parte do caminho entre as duas poses. Devolve onde eles
         ficam na folha, quantos são e os ticks de cada um."""
         first, last, yaw = self.poses[start], self.poses[end], self.yaws[side]
+        leaves = self.ends[start]
         at = len(self.frames)
-        self.frames += [lambda k=k: self._image(between(first(0.0, yaw), last(0.0, yaw), k), yaw) for k in shares]
+        self.frames += [lambda k=k: self._image(between(first(leaves, yaw), last(0.0, yaw), k), yaw) for k in shares]
         return [at, len(shares), ticks]
 
     def _image(self, drawn, yaw):

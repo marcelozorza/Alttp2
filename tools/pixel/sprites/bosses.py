@@ -6,7 +6,7 @@ from ..models.hound import hound
 from ..sheet import SIDES, Sheet
 
 # Sequência: quadros, ticks de cada um.
-ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (1, 6), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
+ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (6, 4), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
 GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(8, 5))
 MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
@@ -63,7 +63,8 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
     seen = (lambda clip, t, yaw: model(clip, t, yaw == side)) if aside else (lambda clip, t, _yaw: model(clip, t))
     for clip, (count, ticks) in clips.items():
-        sheet.turn(clip, lambda t, yaw, clip=clip: seen(clip, t, yaw), count, ticks, sides=sides)
+        # A pancada começa no tick em que bate e acaba assentada, de onde o cansaço parte.
+        sheet.turn(clip, lambda t, yaw, clip=clip: seen(clip, t, yaw), count, ticks, clip != "slam", sides)
     # A saída primeiro, que quem divide os quadros de outra sequência leva junto.
     for clip, passage in (exits or {}).items():
         sheet.leave(clip, *passage, sides=sides)
