@@ -59,9 +59,6 @@ var _lively: Array[Array] = []
 var _waiting: Array[Array] = []
 ## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
-## As colunas soltas de todas as salas.
-var _pillars: Array[Pillar] = []
-
 ## Materiais do fundo dos buracos, pela textura das nuvens.
 var _pit_looks := {}
 var _beams: Array[Sprite2D] = []
@@ -157,7 +154,7 @@ func _physics_process(_delta: float) -> void:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
-	if _pillars and Clock.tick % LOOK_TICKS == 0:
+	if Clock.tick % LOOK_TICKS == 0 and get_tree().has_group(Cover.GROUP):
 		_make_way()
 
 
@@ -261,9 +258,7 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 			canvas.add_child(one)
 			enliven(decor.area, one)
 		for cell: Vector2i in decor.pillars:
-			var pillar := Pillar.new(cell, decor.look.pillar)
-			actors.add_child(pillar)
-			_pillars.append(pillar)
+			actors.add_child(Pillar.new(cell, decor.look.pillar))
 		_populate(decor, actors)
 
 
@@ -275,8 +270,8 @@ func _populate(decor: RoomDecor, actors: Node2D) -> void:
 		Flock.settle(actors, decor.look.flock, habitat.perch, habitat.flock)
 
 
-## As colunas soltas abrem caminho para o Giorgino, os inimigos da sala dele e os
-## ossinhos.
+## As colunas soltas e os portões abrem caminho para o Giorgino, os inimigos da sala dele e
+## os ossinhos.
 func _make_way() -> void:
 	var bodies := rooms.foe_areas()
 	var player := Player.find(get_tree())
@@ -284,8 +279,8 @@ func _make_way() -> void:
 		bodies.append(player.area())
 	for drop: Node2D in get_tree().get_nodes_in_group("bone_drops"):
 		bodies.append(Rect2(drop.global_position, Vector2.ZERO).grow(DROP_REACH))
-	for pillar: Pillar in _pillars:
-		pillar.make_way(bodies)
+	for piece: Node2D in get_tree().get_nodes_in_group(Cover.GROUP):
+		Cover.of(piece).make_way(bodies)
 
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:

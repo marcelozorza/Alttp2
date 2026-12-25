@@ -7,6 +7,15 @@ class_name TileAtlas
 ## o canto de dentro com cada uma.
 enum Turn { STRAIGHT, FRONT_CORNER, BACK_CORNER, FRONT_NOOK, BACK_NOOK }
 
+## As beiras de um buraco além da do norte (tools/pixel/brinks.py), a partir de BRINKS, duas por
+## linha. A face dos lados tem quatro casas que se repetem, o canto com a do norte, de uma casa
+## ou de duas, a quina do piso para dentro do buraco, também, e o canto com a do sul. Nessas, a
+## do oeste fica na esquerda da casa, e a do leste, na direita. Depois vêm a face do sul, em
+## quatro casas, e as lascas da borda do piso, duas para cada um dos CHIPPED.
+enum Brink {
+	SIDE = 0, CORNER = 4, DEEP_CORNER = 5, BEND = 7, DEEP_BEND = 8, FOOT = 10, NEAR = 11, CHIPS = 15
+}
+
 const TILE := float(ChapterMap.TILE)
 ## Lado do padrão que se repete no chão e no topo das paredes, em casas.
 const PATTERN := 4
@@ -28,6 +37,10 @@ const GLOOM := Vector2i(8, 4)
 ## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
 const DEEP_FACE := Vector2i(12, 5)
+const BRINKS := Vector2i(22, 12)
+const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL
+const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]
+const CHIP_COUNT := 2
 ## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
@@ -150,6 +163,11 @@ static func stamp_side(
 	var size := Vector2(width, TILE - skip)
 	var source := Rect2(Vector2(from) * TILE + corner, size)
 	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
+
+
+## Onde está uma peça das beiras dos buracos, na ordem de Brink.
+static func brink(piece: int) -> Vector2i:
+	return BRINKS + Vector2i(piece % 2, piece / 2)
 
 
 ## A casa do padrão que cabe nesta casa do mapa.

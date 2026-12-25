@@ -20,6 +20,8 @@ const HUNG_SHADE := Color(0.0, 0.0, 0.0, 0.32)
 ## Onde começa a quina clara na casa da face do norte, em pixels do mundo: acima dela é o
 ## topo da parede.
 const FACE_TOP := 8.0 * ArtTexture.PIXEL
+## De cada cem pedras da borda de um buraco, quantas estão lascadas.
+const CHIPPED_CHANCE := 22
 const DIAGONALS := {
 	Vector2i(1, -1): TileAtlas.SHADOW_NE,
 	Vector2i(1, 1): TileAtlas.SHADOW_SE,
@@ -118,6 +120,10 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 		var other := cell + step
 		if _map.is_pit(other) or (_map.is_plain(other) and _map.height_level(other) < level):
 			TileAtlas.stamp(canvas, atlas, TileAtlas.LIPS[step], cell)
+		if _map.is_pit(other) and CellLot.chance(cell + step, 17) < CHIPPED_CHANCE:
+			var chip := TileAtlas.CHIPPED.find(step) * TileAtlas.CHIP_COUNT
+			chip += TileAtlas.Brink.CHIPS + CellLot.chance(cell, 18) % TileAtlas.CHIP_COUNT
+			TileAtlas.stamp(canvas, atlas, TileAtlas.brink(chip), cell)
 
 
 ## A moldura junto das paredes. Cada quarto da casa olha as duas casas do lado
@@ -171,7 +177,7 @@ func _shades(cell: Vector2i, level: int) -> bool:
 	return _shape.is_wall(cell) or (_map.is_plain(cell) and _map.height_level(cell) > level)
 
 
-## A parede do buraco, que some no escuro, e a sombra dos lados e das quinas. O fundo é do
+## As paredes do buraco, que somem no escuro, e a sombra dos lados e das quinas. O fundo é do
 ## PitCanvas, que fica embaixo.
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
@@ -190,6 +196,36 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
 	for side: Vector2i in bends:
 		TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
+	if _ends_pit(Vector2i.DOWN, cell):
+		TileAtlas.stamp(canvas, look.atlas, TileAtlas.brink(TileAtlas.Brink.NEAR + column.x), cell)
+	for side: int in [-1, 1]:
+		var piece := _brink_at(cell, side)
+		if piece >= 0:
+			var from := TileAtlas.brink(piece)
+			TileAtlas.stamp_side(canvas, look.atlas, from, cell, side, TileAtlas.BRINK_WIDTH)
+
+
+## A peça da face do buraco que aparece num lado desta casa, ou -1. A face começa na borda e
+## encontra a do norte e a do sul na diagonal, como as paredes da sala.
+func _brink_at(cell: Vector2i, side: int) -> int:
+	var above := cell + Vector2i.UP
+	var ahead := Vector2i(side, 0)
+	var corner := Vector2i(side, -1)
+	var piece := -1
+	if _ends_pit(ahead, cell):
+		if not _map.is_pit(above):
+			piece = TileAtlas.Brink.DEEP_CORNER if _is_deep(cell) else TileAtlas.Brink.CORNER
+		elif _ends_pit(ahead, above) and _is_deep(above):
+			piece = TileAtlas.Brink.DEEP_CORNER + 1
+		elif _ends_pit(Vector2i.DOWN, cell):
+			piece = TileAtlas.Brink.FOOT
+		else:
+			piece = TileAtlas.Brink.SIDE + posmod(cell.y, TileAtlas.PATTERN)
+	elif _bends_pit(corner, cell):
+		piece = TileAtlas.Brink.DEEP_BEND if _is_deep(cell + ahead) else TileAtlas.Brink.BEND
+	elif _map.is_pit(above) and _bends_pit(corner, above) and _is_deep(above + ahead):
+		piece = TileAtlas.Brink.DEEP_BEND + 1
+	return piece
 
 
 ## Se o buraco acaba deste lado da casa.

@@ -13,7 +13,8 @@ var row := Vector2.ZERO
 var _sheet: SpriteSheet
 ## Onde fica a origem dos desenhos, a partir do nó.
 var _at: Vector2
-## Largura da mancha de sombra embaixo da peça. Zero é nenhuma.
+## Largura da mancha de sombra embaixo da peça. Zero é a de quem desenha a sombra no chão
+## por conta própria.
 var _shadow: float
 ## Falso na peça que corre para o fundo da tela: a silhueta dela não se deita no chão.
 var _upright: bool
@@ -48,4 +49,5 @@ func _draw() -> void:
 			Footing.stand(self, _sheet, _index, _shadow, _at + _shift)
 		else:
 			Footing.paint(self, _sheet, _index, _at + _shift)
+			Footing.shade_apart(self)
 		Footing.line_up(self, row)
