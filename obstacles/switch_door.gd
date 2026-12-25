@@ -52,6 +52,7 @@ func plant(layer: Node2D) -> void:
 	for spot: Vector2 in _spots:
 		var post := BlockPart.new(FENCE, Vector2.ZERO, POST_SHADOW)
 		post.position = position + spot
+		post.row = Vector2.DOWN if sideways else Vector2.RIGHT
 		layer.add_child(post)
 		_posts.append(post)
 	_pose_posts()

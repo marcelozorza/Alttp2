@@ -25,6 +25,8 @@ const GLARE := 1.4
 ## e esta cor diz isso ao shader. A dos outros é branca.
 const WIDE := 64.0
 const BROAD := Color.BLACK
+## A cor da peça de uma fila, que diz ao shader para que lado a fila segue.
+const LINED := {Vector2.RIGHT: Color.MAGENTA, Vector2.DOWN: Color.YELLOW}
 ## A altura de cada chão, de três, e a da parede, no mapa que os shaders leem.
 const LEVEL := 0.25
 const WALL := 1.0
@@ -33,6 +35,9 @@ const SUNWARD: Array[Vector2i] = [Vector2i.LEFT, Vector2i.UP, -Vector2i.ONE]
 
 var _look := ShaderMaterial.new()
 var _near: Array[Footing] = []
+## O mapa que os shaders leem, uma casa por ponto. Ele muda quando uma parede cai.
+var _ground: Image
+var _sheet: ImageTexture
 
 
 ## As sombras dos móveis de uma sala. O desenho é um só, e quem as move é a luz.
@@ -73,23 +78,39 @@ func _init() -> void:
 ## aparece.
 func on_floor(view: MapView) -> void:
 	var map := view.map
-	var ground := Image.create_empty(map.width, map.height, false, Image.FORMAT_RG8)
+	_ground = Image.create_empty(map.width, map.height, false, Image.FORMAT_RG8)
+	_measure(Rect2i(0, 0, map.width, map.height), view)
+	_sheet = ImageTexture.create_from_image(_ground)
+	_lie(map.area(), _sheet, null)
 	for decor: RoomDecor in view.decors:
-		var force := 1.0 - decor.look.shine * GLARE
-		for cell: Vector2i in ChapterMap.cells_in(decor.area):
-			if map.is_wall(cell):
-				ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
-			elif map.is_firm(cell):
-				var level := (map.height_level(cell) + 1) * LEVEL
-				ground.set_pixelv(
-					cell, Color(level, 1.0 if decor.ground.has_rug(cell) else force, 0.0)
-				)
 		if decor.furniture:
 			_add_still(view, decor)
-	_lie(map.area(), ImageTexture.create_from_image(ground), null)
 	for decor: RoomDecor in view.decors:
 		if decor.look.clouds > 0.0:
-			_add_walls(view, decor, ground)
+			_add_walls(view, decor)
+	view.sealed.connect(_on_wall_sealed.bind(view))
+
+
+## A altura de cada casa de um lugar e quanto da sombra aparece nela.
+func _measure(place: Rect2i, view: MapView) -> void:
+	var map := view.map
+	for decor: RoomDecor in view.decors:
+		var force := 1.0 - decor.look.shine * GLARE
+		for cell: Vector2i in ChapterMap.cells_in(place.intersection(decor.area)):
+			var shown := 1.0 if decor.ground.has_rug(cell) else force
+			if view.is_wall(cell):
+				_ground.set_pixelv(cell, Color(WALL, 0.0, 0.0))
+			elif map.is_firm(cell):
+				_ground.set_pixelv(cell, Color(_level_of(map, cell), shown, 0.0))
+
+
+static func _level_of(map: ChapterMap, cell: Vector2i) -> float:
+	return (map.height_level(cell) + 1) * LEVEL
+
+
+func _on_wall_sealed(place: Rect2i, view: MapView) -> void:
+	_measure(place, view)
+	_sheet.update(_ground)
 
 
 ## O mesmo no mundo de chegada, um chão só. shade é onde o sol já não bate, e ali
@@ -126,16 +147,11 @@ func _add_still(view: MapView, decor: RoomDecor) -> void:
 	view.postpone(decor.area, still)
 
 
-func _add_walls(view: MapView, decor: RoomDecor, ground: Image) -> void:
+func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	var walls := Walls.new()
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
-		var here := ground.get_pixelv(cell).r
-		if here == 0.0 or here == WALL:
-			continue
-		for side: Vector2i in SUNWARD:
-			if view.map.is_inside(cell) and _height(ground, cell + side) > here:
-				walls.cells.append(cell)
-				break
+		if view.map.is_firm(cell) and _is_shaded(view, cell):
+			walls.cells.append(cell)
 	if not walls.cells:
 		return
 	var look := _look.duplicate() as ShaderMaterial
@@ -146,9 +162,21 @@ func _add_walls(view: MapView, decor: RoomDecor, ground: Image) -> void:
 	view.postpone(decor.area, walls)
 
 
-static func _height(ground: Image, cell: Vector2i) -> float:
-	var inside := Rect2i(Vector2i.ZERO, ground.get_size()).has_point(cell)
-	return ground.get_pixelv(cell).r if inside else 0.0
+## Verdadeiro onde uma casa mais alta do lado do sol faz sombra, ou faz enquanto a
+## parede rachada que há nela está de pé.
+func _is_shaded(view: MapView, cell: Vector2i) -> bool:
+	var here := _level_of(view.map, cell)
+	return SUNWARD.any(
+		func(side: Vector2i) -> bool:
+			var next := cell + side
+			var stands := view.map.block_at(next) in ChapterMap.BREAKABLE
+			return stands or _height(next) > here
+	)
+
+
+func _height(cell: Vector2i) -> float:
+	var inside := Rect2i(Vector2i.ZERO, _ground.get_size()).has_point(cell)
+	return _ground.get_pixelv(cell).r if inside else 0.0
 
 
 ## O shader leva o desenho para fora do lugar dele, e o motor esconderia o que, sem
@@ -191,4 +219,4 @@ func _draw() -> void:
 func _lay(one: Footing) -> void:
 	var place := one.place()
 	draw_set_transform(ArtTexture.pixel(place))
-	one.trace(self, one.body.global_position - place)
+	one.trace(self, one.body.global_position - place, LINED.get(one.row, Color.WHITE))

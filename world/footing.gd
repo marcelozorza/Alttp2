@@ -20,6 +20,8 @@ var ground: Node2D
 var foot := 0.0
 ## Verdadeiro para quem anda, e não para o que é jogado ou fica parado.
 var walks := false
+## De quem é uma peça de uma fila, como a estaca de uma grade, o lado para onde ela segue.
+var row := Vector2.ZERO
 
 ## De quem se desenha a si mesmo: a folha, o quadro, o lugar e se está virado.
 var _sheet: SpriteSheet
@@ -69,6 +71,11 @@ static func stand(
 ) -> void:
 	GroundShadow.draw(node, Vector2(0.0, -2.0), shadow)
 	paint(node, sheet, index, at, flipped)
+
+
+## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de side.
+static func line_up(node: Node2D, side: Vector2) -> void:
+	_of(node).row = side
 
 
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.

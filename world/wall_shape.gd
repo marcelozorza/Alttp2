@@ -6,6 +6,9 @@ extends RefCounted
 
 ## A largura de uma porta, em casas.
 const DOORWAY := 2
+## Um bloco solto com tantas casas de fundo é baixo. Não há nele lugar para a face dos quatro
+## lados: do topo sobraria um quadradinho escuro, como o de um alçapão.
+const LOW_BLOCK := 2
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
@@ -15,8 +18,8 @@ var _rooms: ChapterRooms
 var _walls := {}
 var _opens := {}
 var _floors := {}
-## O que já se sabe de cada casa: a distância do chão, se é um bloco solto no meio da sala,
-## se mostra a face de dentro da parede do sul e a largura da face, com o chão a oeste e a
+## O que já se sabe de cada casa: a distância do chão, o bloco solto de que ela faz parte, se
+## mostra a face de dentro da parede do sul e a largura da face, com o chão a oeste e a
 ## leste.
 var _depths := {}
 var _blocks := {}
@@ -122,7 +125,7 @@ func shows_back(cell: Vector2i) -> bool:
 ## buraco.
 func depth_of(cell: Vector2i) -> int:
 	if not _depths.has(cell):
-		var is_rim := _touches_floor(cell, 1) or _is_block(cell) or _is_between(cell)
+		var is_rim := _touches_floor(cell, 1) or _block_of(cell).has_area() or _is_between(cell)
 		_depths[cell] = 1 if is_rim else 2 if _touches_floor(cell, 2) else 3
 	return _depths[cell]
 
@@ -147,16 +150,34 @@ func _sees_floor(cell: Vector2i, side: Vector2i, room: Rect2i) -> bool:
 	return false
 
 
-## Verdadeiro na parede que não encosta na borda da sala.
-func _is_block(cell: Vector2i) -> bool:
+## Verdadeiro no bloco solto, sem recortes, de LOW_BLOCK casas de fundo. Ele mostra uma laje
+## por cima e a face na frente (RoomPainter).
+func is_low(cell: Vector2i) -> bool:
+	var block := _block_of(cell)
+	return block.size.y == LOW_BLOCK and ChapterMap.cells_in(block).all(is_wall)
+
+
+## Verdadeiro na casa de parede sozinha, entre dois degraus ou duas grades. Sem espaço para a
+## face dos lados, ela só mostra a da frente.
+func is_stub(cell: Vector2i) -> bool:
+	return _block_of(cell).size == Vector2i.ONE
+
+
+## As casas em volta do bloco solto de que a parede faz parte, ou nada, na que encosta na
+## borda da sala.
+func _block_of(cell: Vector2i) -> Rect2i:
 	if not _blocks.has(cell):
 		var room := _rooms.of_cell(cell)
 		var wall := ChapterMap.spread(
 			cell, func(at: Vector2i) -> bool: return room.has_point(at) and not is_open(at)
 		)
-		var is_loose := wall.all(room.grow(-1).has_point)
+		var block := Rect2i()
+		if wall.all(room.grow(-1).has_point):
+			block = Rect2i(cell, Vector2i.ONE)
+			for part: Vector2i in wall:
+				block = block.merge(Rect2i(part, Vector2i.ONE))
 		for part: Vector2i in wall:
-			_blocks[part] = is_loose
+			_blocks[part] = block
 	return _blocks[cell]
 
 

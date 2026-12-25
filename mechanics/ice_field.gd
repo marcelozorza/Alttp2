@@ -7,11 +7,12 @@ extends Node2D
 ##
 ## A chapa se repete a cada 8 casas, e a neve se junta na beirada dela. A neve
 ## passa um pouco para fora e cobre a quina das casas, então o campo parece um
-## lago. Tudo vem de uma textura só (tools/pixel/frozen.py).
+## lago. Ao lado de uma parede ela para no pé dela. Tudo vem de uma textura só
+## (tools/pixel/frozen.py).
 ##
-## Um só nó cuida de todas as casas de gelo do capítulo, na camada dos
-## interruptores, acima do chão. A neve fica num nó à parte, que vai por cima do
-## reflexo (world/mirror.gd).
+## Um só nó cuida de todas as casas de gelo do capítulo, logo acima do chão das
+## salas e abaixo do reflexo (world/mirror.gd). A neve fica num nó à parte, que
+## vai por cima do reflexo.
 
 const TEXTURE := preload("res://art/ice_floor.res")
 ## Lado do padrão da chapa e o das beiradas retas, em casas.
@@ -29,6 +30,8 @@ const QUARTERS: Array[Vector2i] = [
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
 ]
 
+## O mapa de quem desenha, em que as colunas soltas não são parede.
+var map: ChapterMap
 ## Casas de gelo, as chaves de um dicionário de Vector2i.
 var cells := {}
 ## A neve da beirada. Quem cria o campo a põe na cena.
@@ -72,11 +75,15 @@ func _paint_rim(cell: Vector2i, side: Vector2i) -> void:
 		from = LEVEL + Vector2(posmod(cell.x, RIM_PATTERN) * tile, 0.0)
 	elif ahead:
 		from = UPRIGHT + Vector2(0.0, posmod(cell.y, RIM_PATTERN) * tile)
-	# Para o lado sem gelo, a peça passa da casa.
-	var over := Vector2(0.0 if beside else RIM, 0.0 if ahead else RIM)
+	var over := Vector2(_reach(cell + Vector2i(side.x, 0)), _reach(cell + Vector2i(0, side.y)))
 	var quarter := Vector2(side.maxi(0))
 	var corner := quarter * tile / 2.0 - over * (Vector2.ONE - quarter)
 	var size := Vector2(tile, tile) / 2.0 + over
 	snow.draw_texture_rect_region(
 		TEXTURE, Rect2(Vector2(cell) * tile + corner, size), Rect2(from + corner, size)
 	)
+
+
+## Quanto a neve passa para a casa ao lado: nada no gelo, que emenda, nem na parede.
+func _reach(beside: Vector2i) -> float:
+	return 0.0 if cells.has(beside) or map.is_wall(beside) else RIM

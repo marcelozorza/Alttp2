@@ -39,8 +39,9 @@ varying flat float force;
 varying flat float level;
 
 // Deita o ponto para longe das luzes em volta de foot, e devolve a força da sombra.
-// broad é verdadeiro no desenho de um móvel largo.
-float lay_from_lamps(vec2 foot, bool broad, inout vec2 point) {
+// broad é verdadeiro no desenho de um móvel largo, e row é o lado para onde segue a fila
+// de quem é uma peça dela.
+float lay_from_lamps(vec2 foot, bool broad, vec2 row, inout vec2 point) {
 	float lit = 0.0001;
 	float stretch = 0.0;
 	vec2 push = vec2(0.0);
@@ -54,6 +55,13 @@ float lay_from_lamps(vec2 foot, bool broad, inout vec2 point) {
 	}
 	float share = length(push) / (ambient + lit);
 	vec2 way = share > 0.001 ? normalize(push) : vec2(0.0, 1.0);
+	if (row != vec2(0.0)) {
+		// A sombra que se deitaria ao longo da fila para na estaca vizinha. Só a parte que
+		// sai da fila chega ao chão, e assim uma nunca cai em cima da outra.
+		way = (way + 0.001) * row.yx;
+		stretch *= length(way);
+		way = normalize(way);
+	}
 	vec2 base = point.x * vec2(way.y, -way.x * DEPTH);
 	if (broad) {
 		base = vec2(point.x, sign(point.x) * way.x * THICK);
@@ -67,7 +75,8 @@ void vertex() {
 	level = level_under(foot);
 	high = -VERTEX.y;
 	if (sun == vec2(0.0)) {
-		force = lay_from_lamps(foot, COLOR.r < 0.5, VERTEX);
+		bool broad = COLOR.r < 0.5;
+		force = lay_from_lamps(foot, broad, broad ? vec2(0.0) : 1.0 - COLOR.gb, VERTEX);
 	} else {
 		force = 1.0;
 		VERTEX = vec2(VERTEX.x, 0.0) + sun * high;
