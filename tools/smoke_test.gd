@@ -87,15 +87,19 @@ func _run() -> void:
 	var placeholder := Node.new()
 	get_tree().root.add_child(placeholder)
 	get_tree().current_scene = placeholder
-	# Menu: sem jogo salvo, o A do controle começa um jogo novo e abre o mundo.
+	# Menu: sem jogo salvo, o A do controle começa um jogo novo, aceita as dicas e abre o mundo.
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
+	await _joy(JOY_BUTTON_A)
+	await _frames(5)
 	await _joy(JOY_BUTTON_A)
 	await _frames(10)
 	print("MENU: depois do A -> ", _scene_name(), " contínuo: ", Progress.active)
 	# Start também confirma.
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
+	await _joy(JOY_BUTTON_START)
+	await _frames(5)
 	await _joy(JOY_BUTTON_START)
 	await _frames(10)
 	print("MENU: depois do Start -> ", _scene_name())
