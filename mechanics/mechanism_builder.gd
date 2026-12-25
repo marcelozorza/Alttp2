@@ -68,8 +68,7 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"ice":
 			if not _ice:
 				var view := _chapter.get_node("MapView") as MapView
-				_ice = IceField.new()
-				_ice.map = view.map
+				_ice = IceField.new(view)
 				view.add_child(_ice)
 				_chapter.get_node("Mirror").add_child(_ice.snow)
 				for iced: Vector2i in _chapter.map.iced_cells():
