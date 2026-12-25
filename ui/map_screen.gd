@@ -37,8 +37,8 @@ const ROOM_DROP := Vector2(2.0, 2.0)
 
 const LEGEND_LINE := 15.0
 ## Na pausa a legenda divide o painel com os botões e o volume. Com linhas mais baixas que
-## isto, o chão sai dela e fica só na tela de mapa.
-const LEGEND_TIGHT := 10.0
+## isto, em que uma letra encosta na outra, o chão sai dela e fica só na tela de mapa.
+const LEGEND_TIGHT := 12.0
 ## O vão entre dois grupos da legenda, com o fio no meio, e o tom do último.
 const LEGEND_GAP := 5.0
 const LEGEND_THREAD := Color("3e486a")
@@ -51,6 +51,8 @@ const LEGEND_SAMPLE := 15
 ## Da amostra ao nome e à linha dele. O nome mais comprido, o da porta do cata-vento, acaba
 ## onde acaba o fio.
 const LEGEND_NAME := Vector2(17.0, 10.0)
+## Onde começa a segunda coluna dos sinais, que têm nome curto e vão de dois em dois.
+const LEGEND_HALF := 80.0
 ## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
 ## na folha deles, e os bloqueios, pelo tipo.
 const NAMES := {
@@ -96,9 +98,11 @@ var _origin := Vector2.ZERO
 var _cell := 1.0
 ## Tema da sala atual, para o piso debaixo do pergaminho.
 var _theme: DungeonTheme
-## Linhas da legenda, por chave de NAMES, e as amostras de cor delas, uma
-## embaixo da outra.
+## Itens da legenda, por chave de NAMES, a coluna e a linha de cada um, quantos fios separam
+## os grupos e as amostras de cor, uma embaixo da outra.
 var _legend: Array = []
+var _cells: Array[Vector2i] = []
+var _threads := 0
 var _samples: ArtTexture
 var _legend_top := 0.0
 ## Fase do pisca do último desenho.
@@ -212,9 +216,9 @@ func _paint_map() -> void:
 	_map = MapPainter.new(chapter, side)
 	_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
 	_theme = chapter.theme_of(chapter.rooms.current.position)
-	_legend = NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key))
+	_lay_legend(NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key)))
 	if _as_pause and _legend_line() < LEGEND_TIGHT:
-		_legend = _legend.filter(func(key: Variant) -> bool: return _group_of(key) != 2)
+		_lay_legend(_legend.filter(func(key: Variant) -> bool: return _group_of(key) != 2))
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
 
 
@@ -284,27 +288,47 @@ static func _group_of(key: Variant) -> int:
 	return 0 if MapPainter.MARKS.clips.has(key) else 2
 
 
+## Põe os itens na legenda, um por linha. Os sinais vão de dois em dois, menos o de nome
+## comprido, que não cabe na segunda coluna.
+func _lay_legend(items: Array) -> void:
+	_legend = items
+	_cells.clear()
+	_threads = 0
+	var half := PANEL.size.x - 2.0 * LEGEND_MARGIN - LEGEND_HALF - LEGEND_NAME.x
+	var cell := Vector2i(1, -1)
+	var group := 0
+	for key: Variant in items:
+		if _group_of(key) != group:
+			group = _group_of(key)
+			_threads += 1
+		var short := Fonts.width_of(Fonts.SMALL, NAMES[key]) <= half
+		var beside := cell.x == 0 and group == 0 and short
+		cell = Vector2i(1, cell.y) if beside else Vector2i(0, cell.y + 1)
+		_cells.append(cell)
+
+
 ## Altura de cada linha da legenda, no espaço que sobra no painel.
 func _legend_line() -> float:
 	var room := PANEL.end.y - 6.0 - _legend_top
-	return minf(LEGEND_LINE, (room - 2.0 * LEGEND_GAP) / _legend.size())
+	return minf(LEGEND_LINE, (room - _threads * LEGEND_GAP) / (_cells.back().y + 1))
 
 
-## Legenda no painel, um item por linha, abaixo dos botões. Com muitos itens,
-## as linhas se aproximam para caber. As amostras vêm antes dos sinais, e os
-## textos por último, para cada textura ir para a tela num pedido só.
+## Legenda no painel, abaixo dos botões. Com muitos itens, as linhas se aproximam para
+## caber. As amostras vêm antes dos sinais, e os textos por último, para cada textura ir
+## para a tela num pedido só.
 func _draw_legend() -> void:
 	var line := _legend_line()
 	var corner := Vector2(PANEL.position.x + LEGEND_MARGIN, _legend_top)
 	var side := Vector2.ONE * LEGEND_SAMPLE / ArtTexture.DENSITY
 	var spots: Array[Vector2] = []
 	for i: int in _legend.size():
+		var cell := Vector2(_cells[i]) * Vector2(LEGEND_HALF, line)
 		if i and _group_of(_legend[i]) != _group_of(_legend[i - 1]):
-			var thread := ArtTexture.pixel(corner + Vector2(0.0, line * i))
+			var thread := ArtTexture.pixel(corner + cell)
 			var reach := Vector2(PANEL.size.x - 2.0 * LEGEND_MARGIN, ArtTexture.PIXEL)
 			_canvas.draw_rect(Rect2(thread, reach), LEGEND_THREAD)
 			corner.y += LEGEND_GAP
-		spots.append(ArtTexture.pixel(corner + Vector2(0.0, line * i)))
+		spots.append(ArtTexture.pixel(corner + cell))
 		var sample := Rect2(Vector2(0.0, side.y * i), side)
 		_canvas.draw_texture_rect_region(_samples, Rect2(spots[i], side), sample)
 	for i: int in _legend.size():
