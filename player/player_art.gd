@@ -297,8 +297,10 @@ func _pose_gesture(goo: bool) -> bool:
 	return _pose(_gesture, elapsed, left)
 
 
+## Com o botão do ataque apertado, a espada e a carga seguem à vista também contra a parede.
 func _pose_push() -> bool:
-	return Clock.tick < _push_until and _pose(&"push", Clock.tick)
+	var pushing := Clock.tick < _push_until and not _sword.is_charging()
+	return pushing and _pose(&"push", Clock.tick)
 
 
 func _pose_walk() -> bool:
