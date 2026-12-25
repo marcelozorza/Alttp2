@@ -49,6 +49,7 @@ func _run() -> void:
 	await _check_volume()
 	await _check_defeat()
 	await _check_seed()
+	await _check_hints()
 	await _finish_checks("MENUS")
 
 
@@ -186,6 +187,35 @@ func _check_seed() -> void:
 	await _key(KEY_ESCAPE)
 	await _frames(CHANGE)
 	_focus_is("cancelar de novo volta ao título, em", "Novo jogo")
+
+
+## Novo jogo pergunta pelas dicas. Sem elas, nem o mundo nem a dungeon têm placa no chão, e
+## o título as devolve para o que se abrir depois.
+func _check_hints() -> void:
+	await _key(KEY_ENTER)
+	_focus_is("novo jogo pergunta pelas dicas, em", "Com dicas")
+	await _key(KEY_ESCAPE)
+	_focus_is("cancelar volta a", "Novo jogo")
+	for wanted: bool in [true, false]:
+		await _key(KEY_ENTER)
+		if not wanted:
+			await _key(KEY_DOWN)
+			_focus_is("para baixo leva a", "Sem dicas")
+		await _key(KEY_ENTER)
+		await _frames(CHANGE)
+		var told := "com dicas" if wanted else "sem dicas"
+		_expect("%s, o mundo" % told, Progress.active and _has_plates() == wanted)
+		RunSettings.chapter = ChapterData.TUTORIAL
+		Flow.open(get_tree(), Flow.CHAPTER_SCENE)
+		await _frames(CHANGE)
+		_expect("%s, a dungeon" % told, _has_plates() == wanted)
+		Flow.open(get_tree(), Flow.TITLE_SCENE)
+		await _frames(CHANGE)
+		_expect("o título devolve as dicas", RunSettings.hints)
+
+
+func _has_plates() -> bool:
+	return not _scene().find_children("*", "MessagePlate", true, false).is_empty()
 
 
 func _open_temple() -> void:

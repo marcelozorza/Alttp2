@@ -448,11 +448,8 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		rooms.register(block, cell)
 		gates.add_block(block, cell)
 	elif character == MapLegend.MESSAGE:
-		var plate := MessagePlate.new()
-		plate.position = center
-		plate.text = data.messages.get(cell, "")
-		plate.place = rooms.pixels(rooms.of_cell(cell))
-		_switches.add_child(plate)
+		if RunSettings.hints:
+			_add_hint(cell, center)
 	elif character == MapLegend.STAKE:
 		var stake := STAKE_SCENE.instantiate() as Node2D
 		stake.position = center + Stake.BASE_OFFSET
@@ -464,6 +461,15 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
 	elif not _builder.add(character, cell):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
+
+
+## A placa de dica. A caixa de texto fica presa à sala dela.
+func _add_hint(cell: Vector2i, center: Vector2) -> void:
+	var plate := MessagePlate.new()
+	plate.position = center
+	plate.text = data.messages.get(cell, "")
+	plate.place = rooms.pixels(rooms.of_cell(cell))
+	_switches.add_child(plate)
 
 
 ## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica

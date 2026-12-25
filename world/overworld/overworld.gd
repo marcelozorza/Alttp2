@@ -78,6 +78,8 @@ func _build_cells() -> void:
 ## Placas de mensagem, numa camada abaixo dos objetos. A caixa de texto de
 ## cada uma fica presa ao mapa inteiro, porque o mundo não se divide em salas.
 func _build_plates() -> void:
+	if not RunSettings.hints:
+		return
 	for entry: Array in OverworldData.MESSAGES:
 		var plate := MessagePlate.new()
 		plate.position = (entry[0] as Vector2) * ChapterMap.TILE
