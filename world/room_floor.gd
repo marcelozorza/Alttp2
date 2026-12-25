@@ -141,8 +141,10 @@ func _init(
 		_lay_path()
 	if _look.rug:
 		_lay_mats(doorsteps)
-	# O caminho passa por elas e vai até a porta.
+	# O caminho passa por elas e vai até a porta. No vão do chefe não cai enfeite solto.
 	emblems.append_array(doorsteps)
+	for way: Vector2i in boss_ways:
+		take([way, way + Vector2i.RIGHT])
 	if hosts_boss and look.burrows and emblems:
 		burrows = emblems[0].place.get_center() * TileAtlas.TILE - look.burrows.get_size() / 2.0
 
