@@ -193,9 +193,10 @@ def rug(ramp, emblem, seed, bar=1):
     return c.image
 
 
-def frost_seal(spec):
-    """Calçamento antigo com um floco gravado, meio coberto de neve."""
-    c, seed = Canvas(ROUND), spec["seed"] + 300
+def frost_seal(spec, c=None, bared=0.66):
+    """Calçamento antigo com um floco gravado, meio coberto de neve. bared é quanto dela já
+    saiu de cima."""
+    c, seed = c or Canvas(ROUND), spec["seed"] + 300
     spokes = np.abs((c.a + math.pi / 6) % (math.pi / 3) - math.pi / 6)
     across, along = np.sin(spokes) * c.r, np.cos(spokes) * c.r
     flake = (across < 2.6) & (c.r < 60)
@@ -210,7 +211,7 @@ def frost_seal(spec):
     value += relief(height * 1.6 + grain * 1.6 - flake * 1.6, 0.13) + (grain - 0.5) * 0.12
     value += 0.20 * flake - 0.15 * (distance < 1)
     snow = c.noise(38, seed + 4, 4)
-    bare = (c.r < 88) & (snow < np.quantile(snow, 0.66) - np.clip(c.r - 60, 0, 30) * 0.003)
+    bare = (c.r < 88) & (snow < np.quantile(snow, bared) - np.clip(c.r - 60, 0, 30) * 0.003)
     c.fill(bare, quantize(value, "ice_floor"), "ice_floor")
     c.fill(bare & (c.r >= 65) & (c.r < 68), 1, "ice_floor")
     # A neve tem altura: joga sombra na pedra e a beira dela pega luz.
@@ -240,13 +241,13 @@ def stones(c, seed, cells, share):
     return middle, tone, loose
 
 
-def mosaic(spec):
-    """Mosaico de flor, com pedrinhas que caíram e o piso no lugar delas."""
-    c, seed = Canvas(ROUND), spec["seed"] + 300
+def mosaic(spec, c=None, share=0.28):
+    """Mosaico de flor, com a parte share das pedrinhas caída e o piso no lugar delas."""
+    c, seed = c or Canvas(ROUND), spec["seed"] + 300
     ring = (c.r / 7).astype(int)
     count = np.maximum(6, ring * 6)
     piece = ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
-    middle, tone, loose = stones(c, seed, ring * 200 + piece, 0.28)
+    middle, tone, loose = stones(c, seed, ring * 200 + piece, share)
     far = middle(c.r)
     petal = middle(np.abs(np.cos(c.a * 3)))
     reach = 24 + 44 * petal
@@ -261,9 +262,9 @@ def mosaic(spec):
     return c.image
 
 
-def braided_rug(spec):
-    """Tapete redondo de trança, com um osso no meio."""
-    c = Canvas(ROUND)
+def braided_rug(spec, c=None, down=0, size=25):
+    """Tapete redondo de trança, com um osso de size pixels, down abaixo do meio."""
+    c = c or Canvas(ROUND)
     ring = (c.r / 8).astype(int)
     twist = (c.a * np.maximum(4, np.round(ring * 6.3)) / math.tau + (c.r % 8) / 8 * 0.9 + ring * 0.37) % 1
     strand = np.where(twist < 0.5, 0, 1)
@@ -278,7 +279,8 @@ def braided_rug(spec):
     c.fill(inside & (c.r % 8 >= 7) & (c.r > 26), 0, "brown")
     c.fill(c.r < 34, np.where((c.x + c.y).astype(int) % 4 == 0, 1, 2), "red")
     c.fill((c.r >= 32) & (c.r < 34), 3, "tan")
-    mark = bone(c.x * 0.94 + c.y * 0.34, c.y * 0.94 - c.x * 0.34, 25)
+    y = c.y - down
+    mark = bone(c.x * 0.94 + y * 0.34, y * 0.94 - c.x * 0.34, size)
     c.fill(np.roll(mark, (2, 1), (0, 1)), 0, "red")
     c.fill(mark, np.where(np.roll(mark, (-3, -2), (0, 1)), 3, 2) + (~np.roll(mark, (2, 2), (0, 1))), "bone")
     c.fill((c.r >= 88) & (c.r < 91) & (c.x * 0.4 + c.y > -20), 0, spec["f"])
@@ -295,9 +297,9 @@ def _wear(c, seed):
     return c.image
 
 
-def wind_rose(spec):
+def wind_rose(spec, c=None):
     """Rosa dos ventos pintada nas tábuas, gasta de tanto passar gente."""
-    c, seed = Canvas(ROUND), spec["seed"] + 300
+    c, seed = c or Canvas(ROUND), spec["seed"] + 300
 
     def star(turn, long, wide):
         """As quatro pontas de uma estrela e o lado de cada ponto delas."""
@@ -328,9 +330,9 @@ def _gilt(c, spec):
     return c.image
 
 
-def sun_mosaic(spec):
+def sun_mosaic(spec, c=None):
     """Sol de ouro num céu de azulejo."""
-    c, seed = Canvas(ROUND), spec["seed"] + 300
+    c, seed = c or Canvas(ROUND), spec["seed"] + 300
     grain = c.noise(10, seed)
     blue = 2 + (grain > 0.56) - (c.r > 66)
     c.fill(c.r < 90, blue, "blue")

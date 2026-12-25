@@ -36,6 +36,11 @@ func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
 		_sort(cell, map.is_wall(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)))
 
 
+## A sala de uma casa.
+func room_of(cell: Vector2i) -> Rect2i:
+	return _rooms.of_cell(cell)
+
+
 ## Uma parede rachada se ergue (shut) ou cai, e as casas dela viram parede ou passagem.
 func seal(place: Rect2i, shut: bool) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(place):

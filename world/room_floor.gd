@@ -10,8 +10,12 @@ extends RefCounted
 ## casas.
 const SKIRT := 0.4
 const EMBLEM_GAP := 0.5
-## O menor piso livre, em casas, que pede uma peça no meio, mesmo fora do centro da sala.
+## O menor piso livre, em casas, que pede uma peça no meio, mesmo fora do centro da sala, e o
+## menor salão que leva uma se ainda não há outra na tela dele. Para a tela ter um foco só, elas
+## ficam a tantas casas para o lado ou para baixo, e a meia tela de um trilho ou passadeira.
 const LANDMARK := 65
+const HALL := 28
+const APART := Vector2(14.0, 11.0)
 ## Até quantas casas a peça do centro se afasta do trilho de um bloco pesado.
 const DODGE := 2
 ## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles, em casas.
@@ -38,6 +42,19 @@ const POOL_GAP := 5.0
 ## Quanto a goteira cai ao lado do meio da poça, em fração da largura dela,
 ## para não passar na frente da tocha.
 const LEAK_SIDE := 0.22
+## A folha das peças que não são redondas (tools/pixel/landmarks.py), em casas: a comprida, dos
+## salões baixos, e a soleira da porta do chefe, inteira e, onde só há uma fileira de piso, curta.
+## Há uma faixa para cada altura do piso, como na dos trechos largos.
+const LONG := Rect2i(0, 0, 6, 3)
+const DOORSTEPS: Array[Rect2i] = [Rect2i(6, 0, 4, 2), Rect2i(6, 2, 4, 1)]
+const LANDMARK_ROW := 3
+## Só na folha da mina: o chão pisado em volta de um par de escoras, que são as colunas dela.
+const YARD := Rect2i(10, 0, 4, 3)
+const PROPS := Vector2i(2, 1)
+## Da passagem do chefe ao piso na frente dela, com o portão e o que mais a fecha, em casas, e
+## quantas casas de fundo tem o piso em que cabe a peça do centro no lugar da soleira.
+const DOOR_DEPTH := 4
+const FORECOURT := 5
 ## Variantes da passadeira, uma por linha da folha (tools/pixel/runner.py).
 const RUNNERS := 3
 ## O que é cada coluna da folha do piso gasto (tools/pixel/trail.py), nos bits de
@@ -86,7 +103,14 @@ class Emblem:
 		return place.intersects(Rect2(cell, Vector2.ONE))
 
 
-func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) -> void:
+## boss_ways são as passagens que levam ao chefe, pela casa do oeste de cada uma.
+func _init(
+	map: ChapterMap,
+	area: Rect2i,
+	look: DungeonTheme,
+	hosts_boss: bool,
+	boss_ways: Array[Vector2i] = []
+) -> void:
 	_map = map
 	_area = area
 	_look = look
@@ -98,7 +122,23 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 		_lay_arena()
 	if not emblems:
 		_place_emblems()
-	_lay_path()
+	var doorsteps: Array[Emblem] = []
+	for way: Vector2i in boss_ways:
+		_announce(way, doorsteps)
+	# O piso gasto vai até a peça de cada salão. O trilho e a passadeira vêm antes dela, porque
+	# já são o foco das telas em que passam.
+	if _path:
+		_lay_path()
+	if _has_rails():
+		_tread_yards()
+	if not hosts_boss:
+		_fill_halls(doorsteps)
+	if not _path:
+		_lay_path()
+	if _look.rug:
+		_lay_mats(doorsteps)
+	# O caminho passa por elas e vai até a porta.
+	emblems.append_array(doorsteps)
 	if hosts_boss and look.burrows and emblems:
 		burrows = emblems[0].place.get_center() * TileAtlas.TILE - look.burrows.get_size() / 2.0
 
@@ -256,13 +296,12 @@ func _lay_arena() -> void:
 ## torre, cada uma leva a dela, que só cobre a moldura do chão se for do tamanho da ilha. A da
 ## mina não sai de onde os trilhos se cruzam.
 func _place_emblems() -> void:
-	var screen := _area.position / ChapterRooms.ROOM_TILES
-	var turn := screen.x + screen.y + _look.first_emblem
+	var turn := _turn()
 	if _look.loose_emblems:
 		for open_floor: Rect2i in open_floors():
 			var gap := 0.0 if open_floor.size in _look.emblems else EMBLEM_GAP
 			turn = _place_emblem(open_floor, turn, gap) + 1
-	elif _look.track and not _look.rug:
+	elif _has_rails():
 		_place_emblem(_area, turn, 0.0)
 	elif _place_emblem(_area, turn, EMBLEM_GAP) < 0 and not _dodge_rail(turn):
 		var least := 0 if _emblem_for(_area, turn, 0.0) >= 0 else LANDMARK
@@ -271,6 +310,17 @@ func _place_emblems() -> void:
 		for open_floor: Rect2i in open_floors():
 			if open_floor.get_area() >= least:
 				_place_emblem(open_floor, turn, EMBLEM_GAP)
+
+
+## Verdadeiro na mina, em que as passagens se ligam por trilhos, e não por passadeira.
+func _has_rails() -> bool:
+	return _look.track != null and not _look.rug
+
+
+## A vez da sala entre as peças do centro.
+func _turn() -> int:
+	var screen := _area.position / ChapterRooms.ROOM_TILES
+	return screen.x + screen.y + _look.first_emblem
 
 
 ## Põe a peça ao lado do trilho que passa pelo meio da sala, se houver um.
@@ -305,14 +355,28 @@ func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
 		var kind := _emblem_for(spot, turn, gap)
 		if kind < 0:
 			continue
-		var one := Emblem.new()
-		one.texture = _look.atlas
-		one.piece = ChapterMap.pixels_of(Rect2i(TileAtlas.EMBLEMS[kind], _look.emblems[kind]))
-		one.place = _middle_of(spot, _look.emblems[kind])
-		one.is_rug = _look.rug and kind == 0
-		emblems.append(one)
+		var piece := _centrepiece(kind)
+		emblems.append(_emblem(piece, _middle_of(spot, piece.size)))
+		_look.turns.take(piece, emblems[-1].place.get_center())
 		return kind
 	return -1
+
+
+## Onde está, na folha do tema, uma das peças do centro, em casas.
+func _centrepiece(kind: int) -> Rect2i:
+	return Rect2i(TileAtlas.EMBLEMS[kind], _look.emblems[kind])
+
+
+func _emblem(piece: Rect2i, place: Rect2) -> Emblem:
+	var one := Emblem.new()
+	one.texture = _look.atlas
+	one.place = place
+	one.is_rug = _look.rug and piece.position != TileAtlas.EMBLEMS[1]
+	if piece in [LONG, YARD] or piece in DOORSTEPS:
+		one.texture = _look.landmarks
+		piece.position.y += LANDMARK_ROW * _map.height_level(Vector2i(place.position.floor()))
+	one.piece = ChapterMap.pixels_of(piece)
+	return one
 
 
 ## A primeira peça, a partir da vez, que cabe no meio de um piso com gap casas de folga até
@@ -325,6 +389,99 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 		if is_open(_cells_under(place), open_floor.position) and around.all(_map.is_firm):
 			return kind
 	return -1
+
+
+## Anuncia no piso uma passagem que leva ao chefe, que fica sempre ao norte: com a peça do
+## centro, no eixo dela, onde há fundo para isso, ou com a soleira do tema, encostada nela.
+func _announce(way: Vector2i, doorsteps: Array[Emblem]) -> void:
+	for y: int in range(way.y, way.y + DOOR_DEPTH):
+		var front := Rect2i(way.x - 2, y, 6, FORECOURT)
+		if is_open(front):
+			while is_open(front.grow_side(SIDE_BOTTOM, 1)):
+				front.size.y += 1
+			if not _is_seen(front, emblems):
+				_place_emblem(front, _turn(), EMBLEM_GAP)
+			return
+		for piece: Rect2i in DOORSTEPS:
+			var place := Rect2i(Vector2i(way.x - 1, y), piece.size)
+			if is_open(place) and not ChapterMap.cells_in(place).any(_has_emblem):
+				doorsteps.append(_emblem(piece, place))
+				return
+
+
+## Nos castelos, em que o arco, o piso e a parede têm a mesma cor, a escada entre andares leva a
+## soleira curta, como capacho.
+func _lay_mats(doorsteps: Array[Emblem]) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(_area):
+		var mat := Rect2i(cell + Vector2i(-1, 1), DOORSTEPS[-1].size)
+		var step := _map.tile(cell)
+		if MapLegend.STAIRWELLS.contains(step) and _map.tile(cell + Vector2i.RIGHT) == step:
+			if is_open(mat) and not ChapterMap.cells_in(mat).any(_has_emblem):
+				doorsteps.append(_emblem(DOORSTEPS[-1], mat))
+
+
+## Põe uma peça no meio de cada salão que ainda não divide a tela com outra, do maior ao menor. A
+## da vez é a que tem a igual mais longe na dungeon, entre as do centro e a comprida.
+func _fill_halls(doorsteps: Array[Emblem]) -> void:
+	var passed := _taken.duplicate()
+	while true:
+		var halls := open_floors()
+		if halls.is_empty() or halls[0].get_area() < HALL:
+			break
+		var bare := halls.filter(
+			func(hall: Rect2i) -> bool: return not _is_seen(hall, emblems + doorsteps)
+		)
+		if bare:
+			_fill_alike(bare)
+		for hall: Rect2i in halls:
+			take(ChapterMap.cells_in(hall))
+	_taken = passed
+
+
+## A mesma peça no meio de cada um destes salões, que são um só ou dois em espelho. A plataforma
+## da mina fica de fora, porque só vai aonde chega uma via.
+func _fill_alike(halls: Array[Rect2i]) -> void:
+	var pieces: Array[Rect2i] = [LONG]
+	if not _has_rails():
+		pieces.append_array(range(_look.emblems.size()).map(_centrepiece))
+	for i: int in _look.turns.order(pieces, Rect2(halls[0]).get_center()):
+		var gap := Rect2(_middle_of(halls[0], pieces[i].size)).grow(EMBLEM_GAP)
+		if Rect2(halls[0]).encloses(gap):
+			for hall: Rect2i in halls:
+				emblems.append(_emblem(pieces[i], _middle_of(hall, pieces[i].size)))
+				_look.turns.take(pieces[i], Rect2(hall).get_center())
+			return
+
+
+## Verdadeiro no salão de que já se vê uma dessas peças, um trilho ou uma passadeira.
+func _is_seen(hall: Rect2i, others: Array[Emblem]) -> bool:
+	var middle := Rect2(hall).get_center()
+	var reach := PieceTurns.VIEW / 2.0
+	for cell: Vector2i in _path.cells if _path else {}:
+		if Rect2(middle - reach, 2.0 * reach).has_point(cell):
+			return true
+	return others.any(
+		func(one: Emblem) -> bool:
+			return Rect2(middle - APART, 2.0 * APART).has_point(one.place.get_center())
+	)
+
+
+## Pisa o chão em volta das escoras da mina que ficam no meio de um piso livre. O piso gasto pode
+## ir até lá.
+func _tread_yards() -> void:
+	var is_prop := func(at: Vector2i) -> bool: return _map.tile(at) == ChapterMap.PILLAR
+	for cell: Vector2i in ChapterMap.cells_in(_area):
+		var props := Rect2i(cell, PROPS)
+		if not ChapterMap.cells_in(props).all(is_prop):
+			continue
+		var around := props.grow(1).grow_side(SIDE_BOTTOM, 1)
+		var level := _map.height_level(around.position)
+		var is_free := func(at: Vector2i) -> bool:
+			var is_even := _map.is_clear(at) and _map.height_level(at) == level
+			return props.has_point(at) or is_even and not _path.cells.has(at)
+		if ChapterMap.cells_in(around).all(is_free):
+			var middle := Rect2(around).get_center()
+			emblems.append(_emblem(YARD, Rect2(middle - YARD.size / 2.0, YARD.size)))
 
 
 func _find_way() -> void:
@@ -342,7 +499,7 @@ func _lay_path() -> void:
 	places.assign(emblems.map(func(one: Emblem) -> Rect2: return one.place))
 	if _path:
 		_path.link(places)
-	if _path and not _look.rug:
+	if _has_rails():
 		if emblems and not _path.docks:
 			emblems.clear()
 			places.clear()
@@ -493,13 +650,14 @@ func _takes_drift(cell: Vector2i) -> bool:
 func _strew(drifts: Array[Vector2i]) -> void:
 	var chosen: Array[Vector2i] = []
 	var most := LITTER * ChapterRooms.screens_in(_area).size()
+	var props := _look.fitting(_look.floor_props, _is_lair)
 	var foot := Vector2(TileAtlas.TILE / 2.0, TileAtlas.TILE - LITTER_FOOT)
 	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_litter)):
 		if chosen.size() >= most:
 			break
 		if _is_near(cell, chosen + drifts, LITTER_GAP):
 			continue
-		if _drop(_look.floor_props, cell, foot, Vector2(0.5, 1.0)):
+		if _drop(props, cell, foot, Vector2(0.5, 1.0)):
 			chosen.append(cell)
 
 
