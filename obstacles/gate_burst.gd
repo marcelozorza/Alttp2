@@ -36,7 +36,7 @@ var _heaps: Array[Heap] = []
 var _light: Node2D
 var _tint: Color
 var _floor: StringName
-## Os pedaços da luz do piso, um por casa: ela não sobe na parede nem cai no buraco.
+## Os pedaços da luz do piso, um por casa: ela não sobe na parede nem cai no buraco ou do degrau.
 var _lit: Array[Rect2] = []
 
 
@@ -135,7 +135,7 @@ func _shine() -> void:
 	var first := ChapterMap.cell_of(lit.position)
 	var size := ChapterMap.cell_of(lit.end) - first + Vector2i.ONE
 	for cell: Vector2i in ChapterMap.cells_in(Rect2i(first, size)):
-		if not _map or _map.is_firm(cell):
+		if not _map or _map.is_firm(cell) and not _map.is_ledge(cell):
 			var tile := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 			_lit.append(there.affine_inverse() * tile)
 	Lighting.burst(lit.get_center(), GLOW_REACH, _tint * GLOW_FORCE, LIGHT.duration(_floor))

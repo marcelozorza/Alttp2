@@ -202,8 +202,8 @@ var has_fish := false
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.75, 0.76, 0.92)
 var torch_light := FIRE_LIGHT
-## Cor da luz que sai da sala do chefe quando o portão dela se abre (GateBurst): a de dentro da
-## dungeon, da paleta.
+## Cor da luz que sai da sala do chefe quando o portão dela se abre (GateBurst), da paleta. Onde o
+## piso é claro ela é mais escura, porque se soma a ele e estouraria no branco.
 var gate_light := Color(0.97, 0.69, 0.35)
 ## Sombra das nuvens, nos lugares a céu aberto.
 var clouds := 0.0
@@ -279,7 +279,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.85, 0.79, 0.95)
-			theme.gate_light = Color(1.0, 0.87, 0.61)
+			theme.gate_light = Color(0.87, 0.50, 0.22)
 		"ice":
 			theme.corners = [&"snow", &"seep", &"shrub"]
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
@@ -306,7 +306,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 34
 			theme.soil = &"frost"
 			theme.ambient = Color(0.84, 0.90, 1.0)
-			theme.gate_light = Color(0.55, 0.75, 0.89)
+			theme.gate_light = Color(0.35, 0.58, 0.78)
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme.corners = [&"roots", &"fern", &"mushrooms"]
@@ -426,7 +426,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
-			theme.gate_light = Color(0.70, 0.86, 0.98)
+			theme.gate_light = Color(0.35, 0.61, 0.88)
 			# Fraca, porque passa também pelo céu dos vãos, onde pareceria sombra em água.
 			theme.clouds = 0.09
 			theme.loose_emblems = true
