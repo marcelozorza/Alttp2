@@ -1,15 +1,18 @@
 shader_type canvas_item;
-// A beira da poça de gosma junto de um buraco (enemies/grenade.gd). A poça só é desenhada nas
-// casas de chão, e ali acabava num corte reto. Com isto ela para um pouco antes do buraco, em
-// gomos redondos, com o contorno e a luz da borda dela (tools/pixel/goo.py). Tudo é medido em
-// pixels de arte, a partir do meio da poça.
+// A beira da poça de gosma junto de um buraco ou de uma parede (enemies/grenade.gd). A poça só é
+// desenhada nas casas de chão, e ali acabava num corte reto. Com isto ela para um pouco antes do
+// buraco, em gomos redondos, com o contorno e a luz da borda dela (tools/pixel/goo.py). Na
+// parede, ela encosta: fecha com o contorno e escurece no pé dela, como o piso. Tudo é medido
+// em pixels de arte, a partir do meio da poça.
 
 #include "res://util/noise.gdshaderinc"
 
 // Os tons da gosma, do escuro ao claro, em blocos iguais.
 uniform sampler2D ramp : filter_nearest, repeat_disable;
-// Quais das nove casas da poça são buraco: um bit para cada uma, linha por linha.
+// Quais das nove casas da poça são buraco, e quais são parede: um bit para cada uma, linha por
+// linha.
 instance uniform int pits = 0;
+instance uniform int walls = 0;
 
 const float DENSITY = 1.5;
 const float TONES = 6.0;
@@ -32,6 +35,8 @@ const float WEIGHT = 7.0;
 // Onde a luz bate e onde ela falta: a mesma beira, empurrada para um lado e para o outro.
 const vec2 LIT = vec2(-2.0, -3.0);
 const vec2 SHADED = vec2(3.0, 3.0);
+// Até onde vai a sombra do pé da parede.
+const float FOOT = 9.0;
 
 varying vec2 world;
 
@@ -39,16 +44,20 @@ void vertex() {
 	world = VERTEX * DENSITY;
 }
 
-// Quanto falta até o buraco mais perto.
-float hole(vec2 at) {
+// Quanto falta até a mais perto das casas de cells.
+float gap(vec2 at, int cells) {
 	float least = 4.0 * TILE;
 	for (int i = 0; i < 9; i++) {
-		if ((pits >> i & 1) == 1) {
+		if ((cells >> i & 1) == 1) {
 			vec2 middle = TILE * (vec2(float(i % 3), float(i / 3)) - 1.0);
 			least = min(least, length(max(abs(at - middle) - 0.5 * TILE, 0.0)));
 		}
 	}
 	return least;
+}
+
+float hole(vec2 at) {
+	return gap(at, pits);
 }
 
 // O quanto o ponto está para dentro da beira em gomos. Fora dela, é negativo.
@@ -122,5 +131,11 @@ void fragment() {
 				COLOR.rgb = tint(tone + 1.0);
 			}
 		}
+	}
+	float wall = gap(at, walls);
+	if (wall < LINE) {
+		COLOR.rgb = tint(0.0);
+	} else if (wall < FOOT) {
+		COLOR.rgb = tint(max(tone_of(COLOR.rgb) - 1.0, 0.0));
 	}
 }

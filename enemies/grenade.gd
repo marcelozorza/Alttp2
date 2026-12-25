@@ -12,7 +12,8 @@ extends Node2D
 ## macaco (rock.tscn) cai numa casa só e machuca.
 ##
 ## O aviso e a poça são pintados no chão: a parede esconde o que passa por baixo
-## dela, e a poça não cobre buraco. Na beira dele, ela acaba em gomos.
+## dela, e a poça não cobre buraco. Na beira dele, ela acaba em gomos, e encostada
+## na parede, no contorno e na sombra do pé dela.
 
 const BRINK := preload("res://enemies/goo_brink.tres")
 ## A vida da poça na folha: ela se abre, borbulha e seca. São duas formas, e a
@@ -50,8 +51,10 @@ var _burst_tick := -1
 ## e as que a poça ocupa, só de chão.
 var _aimed: Array[Rect2] = []
 var _firm: Array[Rect2] = []
-## As que são buraco, um bit para cada uma, e a forma da poça, em POOL_LIFE.
+## As que são buraco e as que são parede, um bit para cada uma, e a forma da poça, em
+## POOL_LIFE.
 var _pits := 0
+var _walls := 0
 var _shape := 0
 var _air := Node2D.new()
 
@@ -89,6 +92,8 @@ func _survey(area: Rect2i) -> void:
 				_firm.append(place)
 			elif chapter.map.is_pit(cell):
 				_pits |= 1 << index
+		else:
+			_walls |= 1 << index
 
 
 func _physics_process(_delta: float) -> void:
@@ -134,9 +139,10 @@ func _pool_frame(age: int) -> int:
 
 func _explode() -> void:
 	_burst_tick = Clock.tick
-	if pool and _pits:
+	if pool and (_pits or _walls):
 		material = BRINK
 		set_instance_shader_parameter(&"pits", _pits)
+		set_instance_shader_parameter(&"walls", _walls)
 	Sfx.play(burst_sound, self)
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2.ONE * float(area_tiles * ChapterMap.TILE)
