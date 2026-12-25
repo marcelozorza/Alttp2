@@ -397,12 +397,13 @@ def piece(shape, ramp, size, seed, turn):
     return centered(sdf.render(debris.chunk(shape, ramp, size, seed, turn), (cell, cell), (cell // 2, cell // 2)))
 
 
-def _settled(ramp, size, foot, balls, bites, seed, merge):
-    """Funde os gomos em poeira do chão, com a base assentada em foot."""
+def _settled(ramp, size, foot, balls, bites, seed, merge, pale=0.45):
+    """Funde os gomos em poeira do chão, com a base assentada em foot. pale é o tom mais escuro
+    dela, de 0 a 1."""
     mask, light, _ = fx.cloud(*size, balls, seed, rough=0.07, merge=merge, bites=bites, frayed=0.14)
     _, y = fx.grid(*size)
     ground = foot[1] + 2 + 2.5 * fx.noise(*size, 7, seed)
-    return fx.paint(mask & (y < ground), 0.45 + 0.44 * light**1.4, ramp)
+    return fx.paint(mask & (y < ground), pale + 0.44 * light**1.4, ramp)
 
 
 def _footed(image, foot):
@@ -439,6 +440,39 @@ def low_dust(ramp, t):
             balls.append((x, y, r))
             bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -side * 0.8, 0.6))
     return _footed(_settled(ramp, size, foot, balls, bites, 23, 1.8), foot)
+
+
+SCRAPE, SCRAPE_FOOT = (138, 72), (69, 48)
+
+
+def scraped(ramp, t, way):
+    """O que a pata joga para trás ao raspar o chão: um leque baixo de poeira que cresce ao se
+    afastar dela, com lascas do piso na frente. way é para onde ele voa na tela, e t vai de 0 a
+    1."""
+    way, foot = np.array(way, float), np.array(SCRAPE_FOOT, float)
+    # De lado, a largura do leque é o fundo do chão, que a câmera achata.
+    across = np.array([-way[1], way[0] * 0.3]) / np.hypot(*way)
+    run = 1 - (1 - t) ** 2.4
+    balls, bites = [], []
+    for i, (a, b, c, d) in enumerate(fx.scatter(8, 73)):
+        far = (i + 0.7 * a) / 8
+        r = (5.6 + 3.4 * c) * (0.64 + 0.7 * far) * min(1.0, 0.6 + 2.4 * t) * (1 - 0.3 * t)
+        x, y = foot + way * (10 * far + 40 * (0.12 + 0.88 * far) * run) + across * (2 * b - 1) * (3 + 12 * far) * run
+        y -= r * 0.55 + (3 + 8 * d) * far * run
+        gone = min(1.0, max(0.0, (t - 0.2 - 0.24 * (1 - far) - 0.12 * d) / 0.52))
+        balls.append((x, y, r))
+        bites.append(fx.bite(x, y + r * 0.3 * gone, r, gone, -way[0] * 0.8, 0.6))
+    image = _settled(ramp, SCRAPE, (0, SCRAPE_FOOT[1] + 40 * max(0.0, way[1])), balls, bites, 73, 1.7, 0.58)
+    for i, (a, b, c, d) in enumerate(fx.scatter(5, 91)):
+        # Um salto só, que passa da poeira, e o pouso.
+        hop = min(1.0, t / (0.5 + 0.25 * d))
+        x, y = foot + way * (4 + (16 + 34 * (i + a) / 5) * hop) + across * (2 * b - 1) * 16 * hop
+        if t < 0.78 + 0.2 * d:
+            chip = sdf.render(debris.chunk("rock", ramp, 2.2 + 1.6 * c, 31 + i, hop * (0.6 + d)), (15, 15), (7, 7))
+            left, top = int(round(x)) - 7, int(round(y - 4 * (6 + 9 * c) * hop * (1 - hop))) - 9
+            spot = image[top : top + 15, left : left + 15]
+            spot[chip[..., 3] > 0] = chip[chip[..., 3] > 0]
+    return _footed(image, SCRAPE_FOOT)
 
 
 def heap(ramp, t, size):

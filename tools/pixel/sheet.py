@@ -151,6 +151,16 @@ class Sheet:
             self.clips[_key(name, side, sides)] = main + entry + self._passage(name, end, shares, ticks, side)
         return self
 
+    def close(self, name, pose, count, ticks=3, sides=SIDES):
+        """O mesmo que leave, com os quadros de pose(t, yaw), de 0 a 1, no lugar do caminho
+        reto entre as duas poses: para o corpo que muda por partes."""
+        for side in sides:
+            key, yaw = _key(name, side, sides), self.yaws[side]
+            main, entry, _leaving = self._parts(key)
+            self.clips[key] = main + entry + [len(self.frames), count, ticks]
+            self.frames += [lambda t=t, yaw=yaw: self._image(pose(t, yaw), yaw) for t in _moments(count, False)]
+        return self
+
     def _parts(self, key):
         """O miolo de uma sequência, a entrada e a saída, se já as tem."""
         clip = self.clips[key] + [0, 0, 1] * 2

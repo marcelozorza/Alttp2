@@ -50,13 +50,18 @@ GARGOYLE_ENTRIES = {
 }
 WALK = "walk"
 FRONT = ("down",)
+# A Sentinela raspa a pata duas vezes no aviso da investida, no compasso do som dele
+# (sentinel_charge_warn, em tools/sfx.py): a volta tem 18 ticks, e a primeira começa na entrada.
+SENTINEL_ACTS = dict(ACTS, charge_windup=(6, 3))
 # Como cada um espera o Giorgino: a pose, os quadros, os ticks de cada um e a pose a que o
-# levantar leva. Só de frente, porque nas salas deles se entra por baixo. Os três das
-# salas de duas telas acordam fora da vista e não têm descanso.
+# levantar leva. Só de frente, porque nas salas deles se entra por baixo. A gárgula e o Rei
+# acordam fora da vista e não têm descanso.
 TUCKED = ("rest", 6, 10, WALK)
 STATUE = ("sit", 1, 10, WALK)
 HANGING = ("rest", 4, 8, WALK)
 SITTING = ("rest", 6, 10, "cling")
+# As três cabeças acordam uma de cada vez, e o levantar é uma pose só para isso.
+GUARDING = ("guard", 4, 8, "rouse")
 # O mastim já investe assim que acorda, e o aviso da investida parte dessa pose.
 ASLEEP = ("asleep", 6, 10, "recover")
 RISING = ((0.05, 0.18, 0.40, 0.66, 0.90, 1.06, 1.03), 4)
@@ -84,10 +89,14 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
 
 
 def _waiting(sheet, model, rest):
-    """A pose de quem ainda não acordou, e o levantar."""
+    """A pose de quem ainda não acordou, e o levantar: o caminho até a pose de up ou, se up não
+    é uma sequência da folha, os quadros dela."""
     pose, count, ticks, up = rest
     sheet.turn("rest", lambda t, _yaw: model(pose, t), count, ticks, sides=FRONT)
-    return sheet.leave("rest", up, *RISING, sides=FRONT)
+    if up in sheet.poses:
+        return sheet.leave("rest", up, *RISING, sides=FRONT)
+    shares, pace = RISING
+    return sheet.close("rest", lambda t, _yaw: model(up, t), len(shares), pace, sides=FRONT)
 
 
 def _defeat(sheet, model, start, sides=SIDES, seen=None):
@@ -114,9 +123,14 @@ def _king(name, armored):
     return _sheet(name, model, clips, 72.0, entries=entries, exits=exits, falls=falls, aside=True, **ROOM)
 
 
-def _hound(name, front=24.0, falls=None, rest=None, **looks):
+def _hound(name, front=24.0, acts=ACTS, falls=None, rest=None, windup="charge_windup", **looks):
     """Um cão é comprido: de frente e de costas, aparece um pouco de lado."""
-    return _boss(name, lambda clip, t: hound(clip, t, **looks), front=front, falls=falls, rest=rest, **ROOM)
+    poses = {"recover": "spent", "charge_windup": windup}
+    return _sheet(name, lambda clip, t: hound(poses.get(clip, clip), t, **looks), acts, front=front, entries=ENTRIES, exits=EXITS, falls=falls, rest=rest, **ROOM)
+
+
+def _sentinel(name, **looks):
+    return _hound(name, acts=SENTINEL_ACTS, windup="paw", **looks)
 
 
 def _guard(clip, t):
@@ -143,11 +157,11 @@ def _furrow():
 def items():
     return [
         *(_boss(f"crab_{skin}", lambda clip, t, aside=False, skin=skin: crab(clip, t, skin, aside), aside=True, **({"falls": WALK, "falls_aside": True} if skin == "core" else {"rest": TUCKED})) for skin in SHELLS),
-        _hound("cerberus_shell", looks="cerberus", heads=3, armor=True, front=12.0),
+        _hound("cerberus_shell", looks="cerberus", heads=3, armor=True, front=12.0, rest=GUARDING),
         _hound("cerberus_core", looks="cerberus", heads=3, ember=True, front=12.0, falls=WALK),
-        _hound("sentinel_shell", looks="stone", collar="carved", rest=STATUE),
-        _hound("sentinel_frost", looks="ice", collar="carved"),
-        _hound("sentinel_core", looks="rottweiler", falls=WALK),
+        _sentinel("sentinel_shell", looks="stone", collar="carved", rest=STATUE),
+        _sentinel("sentinel_frost", looks="ice", collar="carved"),
+        _sentinel("sentinel_core", looks="rottweiler", falls=WALK),
         _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, falls=WALK, rest=ASLEEP, **ROOM),
         _boss("scarecrow_shell", lambda clip, t, aside=False: b.scarecrow(clip, t, True, aside), 54.0, rest=HANGING, aside=True, **ROOM),
         _boss("scarecrow_core", lambda clip, t, aside=False: b.scarecrow(clip, t, False, aside), 54.0, falls=WALK, aside=True, **ROOM),

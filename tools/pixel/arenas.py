@@ -166,7 +166,9 @@ def guard(x, y, size):
 def three_heads(spec):
     """O mosaico do salão das ruínas: as três cabeças do cão que mora ali, cada uma na sua
     roda, com pedaços que o tempo levou. As cores são lavadas, para o cão de verdade, que é
-    preto, se destacar em cima delas."""
+    preto, se destacar em cima delas. A cara do meio, em que ele dorme, já perdeu a cor: com
+    os olhos vermelhos e o focinho laranja das outras duas, ela parecia uma quarta cabeça
+    embaixo das patas dele."""
     c, seed = Canvas((ROUND[0], 12 * T)), spec["seed"] + 440
     wheels = ((-186, 6, 90), (186, 6, 90), (0, 0, 126))
     row = np.floor(c.y / 6)
@@ -197,13 +199,14 @@ def three_heads(spec):
     c.fill(kept & (wheel > 0) & (far < 7), tone_of(1), "teal")
     c.fill(kept & (wheel > 0) & (far >= 7) & (far < 14), tone_of(4), "moss_floor")
     c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(2), "teal")
-    for x, y, reach in wheels:
-        head, light, eyes, dark, fangs = guard(c.x - x, c.y - y - reach * 0.06, reach * 0.71)
+    # As partes claras, os olhos, a boca e os dentes.
+    painted = ((4, "brown"), (2, "red"), (2, "moss_wall"), (4, "bone"))
+    worn = ((4, "moss_floor"), (1, "moss_wall"), (2, "moss_wall"), (5, "moss_floor"))
+    for (x, y, reach), colors in zip(wheels, (painted, painted, worn)):
+        head, *marks = guard(c.x - x, c.y - y - reach * 0.06, reach * 0.71)
         c.fill(kept & mostly(head), tone_of(3), "moss_floor")
-        c.fill(kept & mostly(light), tone_of(4), "brown")
-        c.fill(kept & mostly(dark), tone_of(2), "moss_wall")
-        c.fill(kept & mostly(eyes), tone_of(2), "red")
-        c.fill(kept & mostly(fangs), tone_of(4), "bone")
+        for mark, (index, ramp) in zip(marks, colors):
+            c.fill(kept & mostly(mark), tone_of(index), ramp)
     c.fill(kept & ~np.roll(kept, 1, 0), 1, "moss_floor")
     return c.image
 
