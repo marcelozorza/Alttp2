@@ -161,6 +161,7 @@ func _burn_player() -> void:
 ## Ele se levanta com o anel de brasas pegando fogo em volta.
 func _stir() -> void:
 	_relight_tick = Clock.tick
+	Sfx.play(&"ring_relight", self)
 
 
 ## Quanto o anel já cresceu desde que acendeu, das brasas a 1.

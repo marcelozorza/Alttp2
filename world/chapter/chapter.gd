@@ -123,6 +123,9 @@ var _scenes := {}
 var _holes: HoleField
 ## Escadas entre andares.
 var _stairwells: Stairwells
+## A faixa da dungeon, uma só do começo ao fim: a do tema da sala em que se começa. A sala
+## de outro tema, como a adega do castelo, não a troca.
+var _music := Music.SILENCE
 
 @onready var _map_view: MapView = $MapView
 @onready var _walls: StaticBody2D = $Walls
@@ -194,7 +197,9 @@ func _ready() -> void:
 	_player.invulnerable = data.no_damage
 	_player.damage_scale = DAMAGE_SCALE.get(RunSettings.chapter, 1.0)
 	_camera.make_current()
-	_enter_room(rooms.of_point(_player.global_position))
+	var entrance := rooms.of_point(_player.global_position)
+	_music = StringName(_map_view.theme_at(entrance).name)
+	_enter_room(entrance)
 	_camera.reset_smoothing()
 
 
@@ -619,7 +624,7 @@ func _enter_room(room: Rect2i) -> void:
 		Music.play(boss.music)
 	else:
 		var left_boss := rooms.boss_alive(previous) != null
-		Music.play(StringName(theme.name), BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
+		Music.play(_music, BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
 	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
 	_clear_floor_effects()
 	get_tree().call_group(StillArt.GROUP, &"queue_free")

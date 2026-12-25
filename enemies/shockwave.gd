@@ -86,6 +86,7 @@ func start(at: Vector2, tall: bool) -> void:
 	_crest.set_shader_parameter(&"tones", theme.tones)
 	_crest.set_shader_parameter(&"center", at)
 	_survey()
+	Sfx.play(&"wave_roll", self)
 	material = _crest
 	_loose.draw.connect(_draw_loose)
 	add_child(_loose)

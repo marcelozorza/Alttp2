@@ -14,7 +14,8 @@ extends Boss
 ## como a casca do chefe comum. Sem a armadura, só a espada fere.
 ##
 ## Refeita, a armadura sai em brasa por ember_time, e em brasa nem o foguete a
-## parte (2026-12-24). No limite de dano, ele responde na hora com a pancada.
+## parte (2026-12-24). O ferro que chia ao esfriar avisa que o foguete já serve. No
+## limite de dano, ele responde na hora com a pancada.
 ## Sem isso, a bazuca recarregava a tempo de o derrubar de novo antes de todo
 ## ataque, e ele caía em 15 s sem dar um golpe.
 ##
@@ -142,6 +143,8 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if bare and _shell and not is_ember():
 		_kindle()
+	if _shell and Clock.tick == _ember_until_tick:
+		Sfx.play(&"armor_cool", self)
 	if _state == State.CHARGE and _charge_is_over():
 		_enter(State.CHARGE_RECOVER)
 	if _shell and is_enraged() and _state != State.DORMANT:
@@ -151,7 +154,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _break_armor() -> void:
-	_break_shell(&"armor_break")
+	_break_shell(&"iron_break")
 	_exposed_damage = 0
 	_stagger_until_tick = Clock.tick + GameMath.ticks(stagger_time)
 	FallingHazard.clear(get_tree())
@@ -164,9 +167,13 @@ func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
 	_kindle()
-	Sfx.play(&"shell_regrow", self)
+	Sfx.play(_regrow_sound(), self)
 	_next_is_slam = false
 	_enter(State.SLAM_WINDUP)
+
+
+func _regrow_sound() -> StringName:
+	return &"armor_forge"
 
 
 ## A armadura refeita sai em brasa, e a conta das lâminas recomeça.

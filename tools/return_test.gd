@@ -153,20 +153,6 @@ func _clear_room(room: Rect2i) -> void:
 		await _frames(4)
 
 
-## O chão livre, ou o gelo, mais perto do meio da sala.
-func _floor_of(room: Rect2i) -> Vector2:
-	var map := _chapter.map
-	var middle := room.get_center()
-	var cells := ChapterMap.cells_in(room).filter(
-		func(cell: Vector2i) -> bool: return map.is_plain(cell) or map.tile(cell) == MapLegend.ICE
-	)
-	cells.sort_custom(
-		func(a: Vector2i, b: Vector2i) -> bool:
-			return a.distance_squared_to(middle) < b.distance_squared_to(middle)
-	)
-	return _center(cells[0])
-
-
 ## O que ficou por resolver depois de resolver tudo.
 func _unsolved() -> Array:
 	var left: Array = _in_chapter(RoomTrigger).filter(
