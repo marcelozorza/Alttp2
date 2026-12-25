@@ -173,6 +173,12 @@ func is_low(cell: Vector2i) -> bool:
 	return block.size.y == LOW_BLOCK and ChapterMap.cells_in(block).all(is_wall)
 
 
+## Verdadeiro no bloco solto, com sala em toda a volta. À vista pelos quatro lados, ele pede
+## outra luz que a das paredes em volta da sala (RoomPainter).
+func is_loose(cell: Vector2i) -> bool:
+	return is_wall(cell) and _block_of(cell).has_area()
+
+
 ## O bloco solto e quadrado de LOW_BLOCK casas de lado de que a parede faz parte, ou nada. Ele
 ## não encosta em outra parede nem na borda da sala, e nele cabe um pedestal (Pedestal).
 func pedestal_at(cell: Vector2i) -> Rect2i:

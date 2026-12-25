@@ -128,13 +128,17 @@ static func region(from: Vector2i) -> Rect2:
 
 
 ## Desenha uma casa do atlas numa casa do mapa.
-static func stamp(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i) -> void:
-	stamp_at(canvas, atlas, from, Vector2(cell) * TILE)
+static func stamp(
+	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, cell: Vector2i, tint := Color.WHITE
+) -> void:
+	stamp_at(canvas, atlas, from, Vector2(cell) * TILE, tint)
 
 
 ## Desenha uma casa do atlas com o canto num ponto qualquer do mundo.
-static func stamp_at(canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corner: Vector2) -> void:
-	canvas.draw_texture_rect_region(atlas, Rect2(corner, Vector2(TILE, TILE)), region(from))
+static func stamp_at(
+	canvas: CanvasItem, atlas: Texture2D, from: Vector2i, corner: Vector2, tint := Color.WHITE
+) -> void:
+	canvas.draw_texture_rect_region(atlas, Rect2(corner, Vector2(TILE, TILE)), region(from), tint)
 
 
 ## Desenha só um quarto da casa. side aponta para a quina dele: (-1, -1) é a de
@@ -169,12 +173,13 @@ static func stamp_side(
 	side: int,
 	width: float,
 	skip := 0.0,
-	until := TILE
+	until := TILE,
+	tint := Color.WHITE
 ) -> void:
 	var corner := Vector2((TILE - width) * maxi(side, 0), skip)
 	var size := Vector2(width, until - skip)
 	var source := Rect2(Vector2(from) * TILE + corner, size)
-	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
+	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source, tint)
 
 
 ## Desenha uma tira da face baixa, no alto da casa: a parte que fica de um lado, com a largura
@@ -186,7 +191,8 @@ static func stamp_low(
 	cell: Vector2i,
 	side: int,
 	width: float,
-	height := LOW
+	height := LOW,
+	tint := Color.WHITE
 ) -> void:
 	var column := strip / LOW_STRIPS * PATTERN + posmod(cell.x, PATTERN)
 	var from := Vector2(LOW_BACKS + Vector2i(column, 0)) * TILE
@@ -194,7 +200,7 @@ static func stamp_low(
 	var corner := Vector2((TILE - width) * maxi(side, 0), 0.0)
 	var size := Vector2(width, height)
 	canvas.draw_texture_rect_region(
-		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from + corner, size)
+		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from + corner, size), tint
 	)
 
 

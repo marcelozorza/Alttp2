@@ -180,9 +180,9 @@ def cap_texture(ramp, seed, style):
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
-def lid_texture(ramp, seed, style, base=0.42):
-    """A laje que cobre um bloco solto e baixo. Ela é mais clara que o topo das paredes: com
-    ele, o bloco parecia uma caixa aberta. As pedras são pequenas, porque num bloco de uma
+def lid_texture(ramp, seed, style, base):
+    """A laje que cobre um bloco solto. Ela é mais clara que o topo das paredes e que o piso ao
+    lado: escura, o bloco parecia uma caixa aberta. As pedras são pequenas, porque num bloco de uma
     casa de largura uma pedra grande parece um painel liso."""
     if style == "rock":
         labels, _gap = voronoi(S4, 40, seed + 2)
