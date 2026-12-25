@@ -65,7 +65,10 @@ func _hit_something() -> bool:
 	var excluded := spared.duplicate()
 	if is_instance_valid(shooter):
 		excluded.append(shooter.get_rid())
-	var touched := Probe.new(_shape, global_position, excluded).touched(self, 8)
+	var probe := Probe.new(_shape, global_position, excluded)
+	# Sem a camada dos buracos: a bola passa por cima deles, como o bumerangue.
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var touched := probe.touched(self, 8)
 	for target: Object in touched:
 		if target.has_method("take_hit"):
 			target.call("take_hit", damage, direction, hit_kind())

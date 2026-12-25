@@ -9,6 +9,7 @@ extends Node2D
 ## Esta cena monta o mapa e liga as partes. O resto fica em arquivos ao lado:
 ## - chapter_rooms.gd: as salas, a sala atual, as visitadas, as limpas e os
 ##   atores de cada uma.
+## - stairwells.gd: a escada entre andares e a tela que escurece na troca.
 ## - gate_mechanism.gd: o bloco pesado, o interruptor, a grade e os trilhos.
 ## - dungeon_state.gd: o estado da dungeon guardado ao sair, no modo
 ##   randomizado.
@@ -408,9 +409,11 @@ func _on_player_fell_through() -> void:
 	_stairwells.pass_through(_player, _change_floor)
 
 
-## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa.
+## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa. O osso que voava
+## no andar de antes já chega na mão, porque de lá ele não teria caminho de volta.
 func _change_floor() -> void:
 	_enter_room(rooms.of_point(_player.global_position))
+	get_tree().call_group(&"boomerangs", &"return_to_hand")
 	get_tree().call_group(StillArt.GROUP, &"queue_free")
 	_camera.reset_smoothing()
 
@@ -439,6 +442,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		var plate := MessagePlate.new()
 		plate.position = center
 		plate.text = data.messages.get(cell, "")
+		plate.place = rooms.pixels(rooms.of_cell(cell))
 		_switches.add_child(plate)
 	elif character == MapLegend.STAKE:
 		var stake := STAKE_SCENE.instantiate() as Node2D
@@ -524,7 +528,7 @@ func _add_chest(location: String, cell: Vector2i) -> void:
 
 ## No modo randomizado, o baú aberto fica gravado na hora.
 func _on_chest_opened(chest: Chest) -> void:
-	if _keeps_progress() and Progress.seed != 0:
+	if _keeps_dungeon():
 		Progress.record_chest(data.number, chest, _player)
 
 
@@ -546,9 +550,8 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 		(obstacle as LockedDoor).plant(_objects)
 	_obstacle_by_slot[slot] = obstacle
 	if kind in ChapterMap.SHARED:
-		for y: int in area.size.y:
-			for x: int in area.size.x:
-				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
+		for cell: Vector2i in ChapterMap.cells_in(area):
+			_obstacle_by_cell[cell] = obstacle
 	if obstacle is MechDoor:
 		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
 	elif obstacle is SwitchDoor:
