@@ -139,8 +139,10 @@ ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
 ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
 ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
 SNOW = Material("frost", shift=0.16, contrast=0.9)
-# Maçã do rosto cavada, em sombra. Corada, ela desmentia a cara de mau.
 CHEEK = [".sss.", "sssss", ".sss."]
+# A estalactite é corada. O cubo tem a maçã do rosto cavada, em sombra, porque corado ele
+# não ameaçava.
+BLUSH, HOLLOW_CHEEK = "#fbb4bd", "#33629f"
 FROWN = {
     "grumpy": [".kkkkk.", "kk...kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
@@ -150,11 +152,11 @@ FROWN = {
 FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d"}
 
 
-def _frozen_face(m, mood, spread, z, cheek, turn=0.1, rise=0.05):
+def _frozen_face(m, mood, spread, z, cheek, tint, turn=0.1, rise=0.05):
     """Cara brava dos dois inimigos de gelo, à altura da origem."""
     eyes(m, spread, 0, z, mood, spread=turn, rise=rise, depth=7)
     for side in (-1, 1):
-        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"s": "#33629f"}, (side * turn * 1.4, rise, 1), depth=7)
+        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"s": tint}, (side * turn * 1.4, rise, 1), depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
 
 
@@ -208,7 +210,7 @@ def cube(clip, t):
             m.limb((side * (wide - 1.6), height - 1.0, 1.0), palm, 4.0, 4.0, ICE_PLAIN, blend=2)
             m.ball(palm, 4.9, SNOW)
         with m.push((0, height + 3.6, 0)):
-            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0))
+            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0), HOLLOW_CHEEK)
     m.pop()
     return m
 
@@ -265,7 +267,7 @@ def icicle(clip, t):
             m.ball(hand, 4.5, SNOW)
         # No bote o corpo deita, e a cara passa para o lado de cima.
         with m.push((0, 20.6, 0), (180.0 if up else 0.0, 0, 0)):
-            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), 0.3, -0.7 if up else 0.05)
+            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), BLUSH, 0.3, -0.7 if up else 0.05)
     m.pop()
     return m
 
@@ -350,7 +352,7 @@ def snake(clip, t):
     m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
     lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
     lying /= np.linalg.norm(lying)
-    m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=6)
+    m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
         m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
         m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
@@ -447,6 +449,21 @@ def bat(clip, t, aside=False):
 # ------------------------------------------------------------------ macaco
 
 MONKEY = fur("brown", -0.15, 0.06)
+
+
+def _lit_back(edge):
+    """O pelo do macaco com uma beira clara só por trás: de costas, a orelha, o ombro e a
+    cabeça eram o mesmo marrom, numa mancha só."""
+
+    def paint(local, model, part):
+        other, tone = MONKEY.paint(local, model, part)
+        return other, tone + np.where((local[:, 2] < 0) & edge(*local.T), 0.26, 0.0).astype(np.float32)
+
+    return Material("brown", shift=-0.15, paint=paint)
+
+
+MONKEY_EAR = _lit_back(lambda x, y, _z: np.hypot(x / 4.6, y / 5.0) > 0.60)
+MONKEY_SHOULDER = _lit_back(lambda _x, y, _z: y < 3.6)
 MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
@@ -524,7 +541,7 @@ def monkey(clip, t):
         ends = []
         for hand, side in ((left, -1), (right, 1)):
             goal = inside(hand, hip, turned)
-            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
+            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY_SHOULDER, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
         if ball:
             middle = (ends[0] + ends[1]) / 2
             coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
@@ -533,7 +550,7 @@ def monkey(clip, t):
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
                 m.limb((x * 0.6, 11.0, z), (x * 1.6, 15.6 - abs(x), z), 2.6, 0.7, MONKEY, blend=1.5)
             for side in (-1, 1):
-                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY)
+                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY_EAR)
                 m.ball((side * 12.0, 2.6, 1.2), (2.9, 3.4, 1.8), MONKEY_SKIN)
                 m.ball((side * 4.0, 4.6, 6.4), (4.8, 4.6, 3.9), MONKEY_SKIN)
             m.ball((0, -2.0, 7.4), (7.2, 5.0, 4.8), MONKEY_SKIN, blend=2)
