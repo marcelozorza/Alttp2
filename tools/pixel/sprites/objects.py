@@ -125,17 +125,20 @@ def _heavy_block():
 
 
 def _flames():
+    """A chama do braseiro em três tamanhos. As baixas são do que tem outro logo acima: a de
+    altura inteira tapava o de cima, e a coluna parecia um bolo de velas."""
     sheet = Sheet("brazier_flame", (36, 48), (18, 42), loose=True)
-    for name, fat, base, seed in (("big", 0.36, 0.86, 1.0), ("mid", 0.27, 0.86, 2.0), ("small", 0.19, 0.86, 3.0)):
-        tall = {"big": 48, "mid": 36, "small": 24}[name]
-        draws = [
-            lambda i=i, tall=tall, fat=fat, base=base, seed=seed: fx.placed(
-                fx.flame(36, tall, i / 8, seed=seed, base=base, fat=fat), (36, 48)
-            )
-            for i in range(8)
-        ]
-        sheet.clip(name, draws, ticks=4)
+    tall = (("big", 48, 0.36), ("mid", 36, 0.27), ("small", 24, 0.19))
+    low = (("big_low", 33, 0.36), ("mid_low", 27, 0.28), ("small_low", 21, 0.20))
+    for looks in (tall, low):
+        for seed, (name, height, fat) in enumerate(looks, 1):
+            steps = [partial(_brazier_fire, height, fat, seed, i / 8) for i in range(8)]
+            sheet.clip(name, steps, ticks=4)
     return sheet
+
+
+def _brazier_fire(height, fat, seed, t):
+    return fx.placed(fx.flame(36, height, t, seed=seed, base=0.86, fat=fat), (36, 48))
 
 
 def _still(name, model, size, foot):

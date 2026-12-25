@@ -56,6 +56,9 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"torch", &"eye", &"pinwheel":
 			var parts: Array = TRIGGERS[entry[0]]
 			var trigger := (parts[0] as GDScript).new() as RoomTrigger
+			var torch := trigger as TimedTorch
+			if torch:
+				torch.is_crowded = _chapter.map.tile(cell + Vector2i.UP) == character
 			_stand(trigger, center)
 			mechanisms.add_trigger(trigger, parts[1], room)
 		&"fan":

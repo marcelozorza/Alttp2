@@ -13,8 +13,10 @@ const SIZE := Vector2(20.0, 14.0)
 const SHEET := preload("res://art/brazier.res")
 const FLAME := preload("res://art/brazier_flame.res")
 const SMOKE := preload("res://art/smoke.res")
-## Sequências da chama, da maior à menor.
+## Sequências da chama, da maior à menor. A tocha que tem outra na casa de cima usa as
+## baixas, para o fogo não tapar o braseiro da outra.
 const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
+const LOW_FLAMES: Array[StringName] = [&"big_low", &"mid_low", &"small_low"]
 ## Altura, a partir da origem, das brasas, onde nasce a chama.
 const FLAME_BASE := Vector2(0.0, -17.0)
 const LIGHT_REACH := 128.0
@@ -24,6 +26,8 @@ const CATCH_TICKS := 4
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
 var burn_time := 4.0
 var lit := false
+## Há outra tocha na casa de cima (mechanics/mechanism_builder.gd).
+var is_crowded := false
 
 var _lit_tick := 0
 ## Quando o fogo pegou. Outra chama só renova o tempo dele.
@@ -89,4 +93,8 @@ func _draw() -> void:
 		return
 	var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)
 	size = maxi(size, 2 - (Clock.tick - _caught_tick) / CATCH_TICKS)
-	FLAME.draw(self, FLAME.frame(FLAMES[size], Clock.tick + int(position.x)), FLAME_BASE)
+	var clip := (LOW_FLAMES if is_crowded else FLAMES)[size]
+	# Cada fogo tem o momento e o lado dele, e os de uma coluna não dançam juntos.
+	var cell := ChapterMap.cell_of(global_position)
+	var frame := FLAME.frame(clip, Clock.tick + cell.x * 5 + cell.y * 11)
+	FLAME.draw(self, frame, FLAME_BASE, cell.y % 2 == 0)
