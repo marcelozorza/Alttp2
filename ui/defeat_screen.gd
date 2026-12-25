@@ -28,8 +28,8 @@ const LIGHT_TIME := 0.7
 const TITLE_COLOR := Color("f27057")
 ## Folga do bloco até a borda da tela, a do painel em volta dos botões e a largura
 ## deles. Com o Giorgino no meio da tela, o painel ainda cabe ao lado da luz.
-const MARGIN := 10.0
-const PADDING := Vector2(12.0, 12.0)
+const MARGIN := 8.0
+const PADDING := Vector2(8.0, 12.0)
 const BUTTON_WIDTH := 192.0
 
 ## Texto do botão de sair.
@@ -65,6 +65,7 @@ func _ready() -> void:
 	_panel = column.get_parent()
 	for button: Button in _buttons:
 		button.custom_minimum_size.x = BUTTON_WIDTH
+		button.size_flags_horizontal = Control.SIZE_FILL
 		column.add_child(button)
 	_connect_player.call_deferred()
 
@@ -98,7 +99,8 @@ func _on_player_died() -> void:
 
 
 ## A luz se fecha no Giorgino caído, e o painel entra pelo lado mais longe, no meio da
-## altura. Se ali ele encostar na luz, vai para o alto ou para o pé da tela.
+## altura. Se ali ele encostar na luz, vai para o alto ou para o pé da tela, o que
+## deixar mais folga.
 func _close_in() -> void:
 	var light := _player.get_global_transform_with_canvas().origin + LIGHT_MIDDLE
 	_veil.close_on(light, LIGHT_RADIUS, LIGHT_TIME)
@@ -109,19 +111,23 @@ func _close_in() -> void:
 		place.x = MARGIN
 		shift = -shift
 	var spare := Stage.SCREEN.y - size.y
+	var widest := 0.0
 	for y: float in [floorf(spare / 4.0) * 2.0, MARGIN, spare - MARGIN]:
-		place.y = y
-		if _is_clear(place, size, light):
+		var gap := _gap_to(light, Vector2(place.x, y), size)
+		if gap > widest:
+			widest = gap
+			place.y = y
+		if gap > LIGHT_REACH:
 			break
 	MenuKit.slide_in(_block, place, Vector2(shift, 0.0))
 
 
-## Se o painel fica fora da luz com o bloco neste lugar. Ele é o fim do bloco e fica no
+## Do meio da luz ao painel, com o bloco neste lugar. O painel é o fim do bloco e fica no
 ## meio da largura dele.
-func _is_clear(place: Vector2, size: Vector2, light: Vector2) -> bool:
+func _gap_to(light: Vector2, place: Vector2, size: Vector2) -> float:
 	var panel := Rect2(Vector2.ZERO, _panel.get_combined_minimum_size())
 	panel.position = place + Vector2((size.x - panel.size.x) / 2.0, size.y - panel.size.y)
-	return light.distance_to(light.clamp(panel.position, panel.end)) > LIGHT_REACH
+	return light.distance_to(light.clamp(panel.position, panel.end))
 
 
 func _on_retry() -> void:
