@@ -13,6 +13,7 @@ enum Water { NONE = -1, CLEAR, MOSSY }
 const RAMP := 7
 const TORCH := preload("res://art/torch.res")
 const CANDELABRA := preload("res://art/candelabra.res")
+const DAY_SHAFT := preload("res://art/day_shaft.res")
 const LANTERN := preload("res://art/mine_lantern.res")
 const TORCH_FLAME := preload("res://art/flame.res")
 const BLUE_FLAME := preload("res://art/flame_blue.res")
@@ -77,6 +78,7 @@ const HEARTH_LIGHT := Color(1.60, 0.84, 0.28)
 const ICE_LIGHT := Color(0.46, 0.80, 0.96)
 const MUSHROOM_LIGHT := Color(0.24, 0.66, 0.54)
 const DAY_LIGHT := Color(0.34, 0.31, 0.22)
+const NIGHT_LIGHT := Color(0.26, 0.22, 0.36)
 ## Até onde chega a luz de uma tocha e a de uma fornalha, em pixels do mundo, e onde fica o
 ## fogo na lareira.
 const TORCH_REACH := 170.0
@@ -129,9 +131,15 @@ var loops := {}
 ## volta dela.
 var window_lights := {}
 var window_glow := DAY_LIGHT
-## O sol que entra por um furo do teto e bate na peça do centro da sala.
-var sun_pool: Texture2D
-var sunbeam: Texture2D
+## A luz que vem do teto (RoomDecor): a mancha dela no piso, os raios que descem até ali e o
+## clarão. Uma vez por salão, no meio escuro dele. Nas ruínas ela procura antes a peça do
+## centro da sala.
+var skylight: Texture2D
+var sky_shaft: Texture2D
+var sky_glow := DAY_LIGHT
+var lights_emblem := false
+## O lampião pendurado que faz a mesma coisa onde não há céu por cima.
+var ceiling_lamp: Texture2D
 var floor_props: Array[Texture2D] = []
 ## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
 ## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
@@ -321,8 +329,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.water = Water.MOSSY
 			theme.critter = "frog"
 			theme._host_boss(load("res://art/lair_moss.res"), load("res://art/arena_moss.res"))
-			theme.sun_pool = load("res://art/sun_pool.res")
-			theme.sunbeam = load("res://art/sunbeam.res")
+			theme._open_roof(load("res://art/sun_pool.res"), load("res://art/sunbeam.res"))
+			theme.lights_emblem = true
 			theme.first_emblem = 1
 			theme.ambient = Color(0.77, 0.83, 0.81)
 		"kennel":
@@ -331,6 +339,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._open_window(
 				load("res://art/kennel_bars.res"), load("res://art/kennel_light.res")
 			)
+			theme._open_roof(load("res://art/kennel_skylight.res"), DAY_SHAFT)
 			theme._hang(load("res://art/chain.res"), load("res://art/chain_loop.res"))
 			theme._hang(load("res://art/collar_rack.res"))
 			theme._hang(load("res://art/wanted_poster.res"))
@@ -353,6 +362,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.corners = [&"flour", &"pulley", &"broom", &"web"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			theme._open_window(load("res://art/sky_window.res"), load("res://art/mill_light.res"))
+			theme._open_roof(load("res://art/mill_skylight.res"), DAY_SHAFT)
 			theme._hang(load("res://art/gear.res"), load("res://art/gear_loop.res"))
 			theme._hang(load("res://art/cuckoo_clock.res"), load("res://art/cuckoo_clock_loop.res"))
 			theme.floor_props = [preload("res://art/flour_sack.res")]
@@ -424,6 +434,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/helmet_pegs.res"))
 			theme._hang(load("res://art/gold_vein.res"), load("res://art/gold_vein_loop.res"))
 			theme._hang(load("res://art/glow_shrooms.res"), load("res://art/glow_shrooms_loop.res"))
+			theme.ceiling_lamp = load("res://art/ceiling_lamp.res")
 			theme.track = load("res://art/mine_track.res")
 			theme.emblems = [Vector2i(4, 4)]
 			theme.floor_props = [ORE, load("res://art/mine_pick.res"), ORE]
@@ -457,6 +468,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
 			var window: Texture2D = load("res://art/keep_window.res")
 			theme._open_window(window, load("res://art/keep_light.res"))
+			theme._open_roof(load("res://art/keep_skylight.res"), load("res://art/night_shaft.res"))
+			theme.sky_glow = NIGHT_LIGHT
 			theme._hang(load("res://art/keep_banner.res"), load("res://art/keep_banner_loop.res"))
 			theme._hang(load("res://art/keep_shield.res"))
 			theme._hang(window)
@@ -620,6 +633,12 @@ func _lay_rug() -> void:
 	emblems[0] = Vector2i(6, 4)
 	rug = true
 	track = load("res://art/runner.res")
+
+
+## A abertura do teto: a mancha de luz no piso e os raios que descem até ela.
+func _open_roof(light: Texture2D, shaft: Texture2D) -> void:
+	skylight = light
+	sky_shaft = shaft
 
 
 ## A janela fica para dentro da parede, e a luz dela, quando há, cai no piso.

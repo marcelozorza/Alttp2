@@ -20,8 +20,10 @@ const WAKE_MARGIN := 6.0
 ## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
 const WINDOW_REACH := 76.0
 const FLICKER := 0.12
-## Do canto do desenho dos raios de sol ao ponto em que eles batem.
+## Do canto do desenho dos raios do teto ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
+## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
+const LAMP_HEIGHT := 20.0
 ## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
 const BEAM_BEAT := 420.0
 const BEAM_FADE := 0.35
@@ -129,6 +131,16 @@ class GlowCanvas:
 	func _draw() -> void:
 		for glow: Array in glows:
 			draw_texture(glow[0], glow[1])
+
+
+## A sombra do lampião pendurado, que diz a que altura ele está.
+class LampShadow:
+	extends Node2D
+
+	const WIDTH := 16.0
+
+	func _draw() -> void:
+		GroundShadow.draw(self, Vector2.ZERO, WIDTH)
 
 
 func _init() -> void:
@@ -365,6 +377,8 @@ func _loops_of(pieces: Array[Array], look: DungeonTheme) -> Array[Loops]:
 
 func _add_daylight(room: RoomCanvas) -> void:
 	var look := room.decor.look
+	if room.decor.overhead != RoomDecor.NOWHERE:
+		_add_overhead(room, look)
 	if room.decor.glows.is_empty():
 		return
 	var canvas := GlowCanvas.new()
@@ -378,14 +392,30 @@ func _add_daylight(room: RoomCanvas) -> void:
 	for glow: Array in canvas.glows:
 		var texture := glow[0] as Texture2D
 		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
-		lights.append([middle, maxf(texture.get_width(), WINDOW_REACH), look.window_glow, 0.0])
-		if texture == look.sun_pool:
-			var beam := Sprite2D.new()
-			beam.texture = look.sunbeam
-			beam.centered = false
-			beam.position = ArtTexture.snap(middle - BEAM_FOOT)
-			beam.material = _adds
-			beam.z_as_relative = false
-			beam.z_index = Lighting.LAYER + 1
-			room.add_child(beam)
-			_beams.append(beam)
+		var color := look.sky_glow if texture == look.skylight else look.window_glow
+		lights.append([middle, maxf(texture.get_width(), WINDOW_REACH), color, 0.0])
+
+
+## Os raios que descem pela abertura do teto ou o lampião pendurado nele, com a sombra
+## embaixo, por cima de quem passa.
+func _add_overhead(room: RoomCanvas, look: DungeonTheme) -> void:
+	var spot := room.decor.overhead
+	var piece := Sprite2D.new()
+	piece.centered = false
+	piece.z_as_relative = false
+	if look.ceiling_lamp:
+		piece.texture = look.ceiling_lamp
+		var size := look.ceiling_lamp.get_size()
+		piece.position = ArtTexture.snap(spot - Vector2(size.x / 2.0, size.y + LAMP_HEIGHT))
+		piece.z_index = Lighting.LAYER - 1
+		var shadow := LampShadow.new()
+		shadow.position = spot
+		room.add_child(shadow)
+		lights.append([spot, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
+	else:
+		piece.texture = look.sky_shaft
+		piece.position = ArtTexture.snap(spot - BEAM_FOOT)
+		piece.z_index = Lighting.LAYER + 1
+		piece.material = _adds
+		_beams.append(piece)
+	room.add_child(piece)
