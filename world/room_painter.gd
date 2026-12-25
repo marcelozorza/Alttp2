@@ -174,6 +174,9 @@ func _shades(cell: Vector2i, level: int) -> bool:
 ## A parede do buraco, que some no escuro, e a sombra dos lados e das quinas. O fundo é do
 ## PitCanvas, que fica embaixo.
 func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	if look.open_sky and _map.tile(cell) == MapLegend.HOLE:
+		_paint_foot(canvas, look, cell)
+		return
 	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 	var above := cell + Vector2i.UP
 	var bends: Array = DIAGONALS.keys().filter(_bends_pit.bind(cell))
@@ -190,6 +193,22 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
 	for side: Vector2i in bends:
 		TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
+
+
+## No céu aberto não há parede que escureça nem sombra dos lados: só o pé do chão de cima, que
+## afina para baixo e some para fora nas pontas de uma ilha.
+func _paint_foot(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	var brink := cell if _is_brink(cell) else cell + Vector2i.UP
+	if not _is_brink(brink) or (brink != cell and not _is_deep(brink)):
+		return
+	var from := Vector2i(posmod(cell.x, TileAtlas.PATTERN), cell.y - brink.y)
+	if not _is_deep(brink):
+		from += TileAtlas.LOW_FOOT
+	for side: int in [-1, 1]:
+		var beside := brink + Vector2i(side, 0)
+		var is_end := _map.is_pit(beside) and _map.is_pit(beside + Vector2i.UP)
+		var piece := TileAtlas.FOOT_ENDS if is_end else TileAtlas.FOOT
+		TileAtlas.stamp_side(canvas, look.atlas, piece + from, cell, side, TileAtlas.TILE / 2.0)
 
 
 ## Se o buraco acaba deste lado da casa.

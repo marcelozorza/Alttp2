@@ -30,6 +30,7 @@ from .masonry import (
     CAP,
     cap_texture,
     finish_face,
+    foot_pieces,
     front,
     gloom_pieces,
     hole_pieces,
@@ -154,23 +155,39 @@ def floor_castle(ramp, seed, base, area):
 
 
 def floor_ice(ramp, seed, base, area):
-    """Neve batida com placas de gelo liso aparecendo."""
-    drift = fbm(area.shape, area.cells(2.2), seed, 4)
-    grain = fbm(area.shape, area.cells(20), seed + 2, 2)
-    waves = fbm(area.shape, area.cells(10, 4), seed + 9, 3)
-    snow = drift > np.quantile(drift, 0.24)
-    labels, gap = voronoi(area.shape, area.cells(6), seed + 4)
-    value = base + 0.10 + relief(waves * 16 + grain * 1.6, 0.11) + (drift - 0.5) * 0.10
-    ice = base - 0.04 + per_label(labels, seed + 5, -0.05, 0.05)
-    ice = ice + np.where(gap < 1.1, 0.13, 0.0)
-    y, x = area.grid()
-    ice += np.where(((x + y) % 48 < 5) & (grain > 0.42), 0.12, 0.0)
-    value = np.where(snow, value, ice)
-    index = quantize(value, ramp)
-    border = snow & ~np.roll(snow, -1, 0)
-    index[np.roll(border, 1, 0)] = np.maximum(0, index[np.roll(border, 1, 0)] - 1)
-    top = snow & ~np.roll(snow, 1, 0)
-    index[top] = np.minimum(6, index[top] + 1)
+    """Neve pisada, clara e fosca, com a neve nova por cima, covinhas de quem passou e, em poucos
+    lugares, as lajes do piso aparecendo. Nada nela brilha nem corre deitado: o que reflete é o
+    lago (frozen.py)."""
+    drift = fbm(area.shape, area.cells(1.7), seed, 4)
+    rank = np.argsort(np.argsort(drift, axis=None), axis=None).reshape(area.shape) / drift.size
+    # Quanto mais alto o chão, mais neve nova.
+    tone = 4.22 + (base - 0.42) * 3.8
+    index = np.floor(tone + rank).astype(int)
+    for y, x, dy, dx in _spots(index, seed + 3, area.amount(9), 5, 8):
+        away = dy**2 + dx**2
+        near, mask = index[y, x], away < 1.0
+        out = near.copy()
+        out[(away >= 1.0) & (away < 2.0) & (dy + dx > 0.2)] += 1
+        out[mask & (dy * 0.8 + dx * 0.5 < 0.1)] -= 1
+        index[y, x] = out
+    index = np.clip(index, 3, 6)
+    fresh = rank >= 1 - (tone % 1)
+    index[fresh & ~np.roll(fresh, 1, 0)] = np.minimum(6, int(tone) + 2)
+    index[np.roll(fresh, 1, 0) & ~fresh] -= 1
+    # As lajes que o vento varreu.
+    bare = fbm(area.shape, area.cells(1.5), seed + 31, 4)
+    bare = bare > np.quantile(bare, 0.90)
+    labels, gap = voronoi(area.shape, area.cells(7), seed + 4)
+    low = int(tone) - 1
+    index[bare] = np.where(gap < 1.3, low - 1, low)[bare]
+    index[bare & np.roll(~bare, 1, 0)] = low - 1
+    index[~bare & np.roll(bare, 1, 0)] = low + 2
+    index = despeckle(np.clip(index, 0, 6))
+    rng = Rng(seed + 9)
+    for _ in range(area.amount(7)):  # Um cristal de neve que brilha.
+        y, x = rng.randint(0, area.shape[0]), rng.randint(0, area.shape[1])
+        if not bare[y, x]:
+            index[y, x] = 6
     return paint(index, ramp)
 
 
@@ -370,9 +387,9 @@ def lip_pieces(ramp):
 # ---------------------------------------------------------------- detalhes
 
 
-def decal_cracks(ramp, seed):
-    base = np.full((T, T), 3)
-    out = cracks(base, seed, 2, 34, 2)
+def decal_cracks(ramp, seed, tone=3, drop=2):
+    base = np.full((T, T), tone)
+    out = cracks(base, seed, 2, 34, drop)
     image = paint(out, ramp)
     image[out == base, 3] = 0
     image[:3, :, 3] = image[-3:, :, 3] = image[:, :3, 3] = image[:, -3:, 3] = 0
@@ -562,7 +579,7 @@ THEMES = {
     "moss": dict(floor=floor_moss, f="moss_floor", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
-    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
+    "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_floor", w="mine_wall", face="rock", cap="rock", seed=83),
     "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
 }
@@ -570,7 +587,9 @@ THEMES = {
 
 def _decals(name, spec):
     seed, floor, wall = spec["seed"], spec["f"], spec["w"]
-    cracked = [decal_cracks(floor, seed + i) for i in range(3)]
+    # Na neve clara da geleira, a rachadura funda das lajes pareceria um risco de tinta.
+    tones = (4, 1) if name == "ice" else (3, 2)
+    cracked = [decal_cracks(floor, seed + i, *tones) for i in range(3)]
     rubble = [decal_scatter(wall, seed + 5, (4, 2, 0)), decal_scatter(wall, seed + 6, (3, 1, 1))]
     soft = {
         "stone": [decal_patch("stone_floor", seed + 8, 1, 2, 0.35), decal_patch("green", seed + 9, 1, 2, 0.2)],
@@ -583,7 +602,7 @@ def _decals(name, spec):
         "mine": [decal_scatter("slate", seed + 8, (5, 3, 1)), decal_patch("mine_floor", seed + 9, 1, 2, 0.5)],
         "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
     }[name]
-    return cracked + rubble + soft + [decal_cracks(floor, seed + 20)]
+    return cracked + rubble + soft + [decal_cracks(floor, seed + 20, *tones)]
 
 
 def _wall_details(name, spec, variant):
@@ -626,7 +645,13 @@ def atlas(name):
             put(image, variant * 4 + i, 6)
     put(gloom_pieces(palette.ramp(spec["dark"])[0] if "dark" in spec else palette.rgb(palette.INK)), 8, 4)
     put(hole_pieces(wall, seed + 51, faces[0], 1), 12, 4)
-    put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
+    if name == "sky":
+        for image, column in zip(foot_pieces(spec, seed + 51, faces[0]), (12, 20)):
+            put(image, column, 5)
+        for image, column in zip(foot_pieces(spec, seed + 57, faces[0], 40), (12, 20)):
+            put(image[:T], column, 7)
+    else:
+        put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)
     for i, image in enumerate(sides.edges(wall)):

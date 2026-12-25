@@ -324,14 +324,14 @@ def _snowed(c, seed, spots):
     """Neve batida por cima do que houver no piso, para o que se risca nela aparecer inteiro."""
     bed = _blot(c, seed, spots) > 0
     waves = fbm(c.shape, (round(c.shape[0] / 9), round(c.shape[1] / 30)), seed + 1, 3)
-    c.fill(bed, np.where(waves > 0.61, 4, 3), "ice_floor")
+    c.fill(bed, np.where(waves > 0.61, 5, 4), "ice_floor")
     return bed
 
 
 def _score(c, groove):
     """Sulco na neve: escuro no alto, que faz sombra nele, e com a beira de baixo na luz."""
-    c.fill(shift(groove, 1) & ~groove, 5, "ice_floor")
-    c.fill(groove, np.where(shift(groove, 1), 2, 1), "ice_floor")
+    c.fill(shift(groove, 1) & ~groove, 6, "ice_floor")
+    c.fill(groove, np.where(shift(groove, 1), 3, 2), "ice_floor")
 
 
 def snow_doodle(spec):

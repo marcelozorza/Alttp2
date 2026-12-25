@@ -6,7 +6,7 @@ import numpy as np
 from scipy import ndimage
 
 from . import palette
-from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
+from .ground import T, Rng, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
 
 S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
 # Quanto do topo da parede aparece na casa da face, e quanto disso é a quina clara.
@@ -188,6 +188,47 @@ def hole_pieces(ramp, seed, face, deep=2, glow=None):
     out[0, :, :3] = palette.ramp(ramp)[5]
     out[1, :, :3] = palette.ramp(ramp)[3]
     return out
+
+
+def foot_pieces(spec, seed, face, reach=88):
+    """O pé das ilhas da torre, solto no céu: a fiada de cima da parede e, embaixo dela, a rocha
+    que a segura, que afina em pedras penduradas. Ele não some no escuro, porque ali não há
+    escuro. São quatro casas que se repetem, cada uma com as suas pedras. Devolve o pé do meio e o
+    das pontas, em que cada metade da casa some para o lado de fora."""
+    shape, ramp = (2 * T, 4 * T), spec["w"]
+    y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
+    draw = Rng(seed)
+    course = min(T // 2, round(reach * 0.45))
+    depth, at = np.full(shape[1], course + 3.0), draw.uniform(0, 20)
+    while at < shape[1] - 12:
+        half, long = draw.uniform(15, 32), draw.uniform(0.50, 1.0) * reach
+        away = np.abs((np.arange(shape[1]) - at - half + 2 * T) % shape[1] - 2 * T)
+        depth = np.maximum(depth, long * np.clip(1 - (away / half) ** 2, 0, 1) ** 0.75)
+        at += half * draw.uniform(1.1, 1.7)
+    jag = np.round((fbm(shape, (12, 24), seed + 1, 2) - 0.5) * 11)
+    labels, gap = voronoi(shape, (7, 12), seed + 2)
+    pieces = []
+    for ends in (False, True):
+        reaches = depth
+        if ends:
+            outside = np.minimum(np.arange(shape[1]) % T, T - 1 - np.arange(shape[1]) % T)
+            reaches = np.minimum(depth, course * 0.6 + outside * 2.3)
+        left = reaches[None] + jag * (y > 6) - y
+        body = left > 0
+        # A pedra solta: volume de gomo, com a luz da esquerda, e cada vez mais escura.
+        round_ = np.sqrt(np.clip(left, 0, 46)) * 1.5 + np.minimum(gap, 3) * 0.4
+        value = 0.40 + per_label(labels, seed + 3, -0.05, 0.05) + relief(round_, 0.15, False)
+        value -= np.where(gap < 1.1, 0.09, 0) + y / shape[0] * 0.20
+        value[:course] = face[:course] - 0.06
+        index = quantize(value, ramp, 1, 4)
+        index[course] = np.maximum(index[course] - 2, 0)
+        index[course + 1] = np.maximum(index[course + 1] - 1, 1)
+        index[body & ~(shift(body, -1, 0) & shift(body, 0, -1))] = 0
+        out = colored(index, ramp)
+        out[0, :, :3], out[1, :, :3] = palette.ramp(ramp)[5], palette.ramp(ramp)[3]
+        out[~body] = 0
+        pieces.append(out)
+    return pieces
 
 
 # ---------------------------------------------------------------- o talho

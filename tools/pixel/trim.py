@@ -125,18 +125,19 @@ def frame_keep(plan, spec):
 
 
 def frame_sky(plan, spec):
-    """Faixa clara com ondas azuis entre dois filetes de ouro. É mais clara que
-    o piso, para ninguém a confundir com o céu lá embaixo."""
+    """Faixa da pedra do piso com uma onda azul gravada e um fio de ouro do lado da sala. Ela
+    fica no tom do piso, para o branco sobrar para o Giorgino. A onda é igual dos dois lados
+    de cada divisa de casa, e por isso fecha nas quinas."""
     ramp, seed = spec["f"], spec["seed"]
-    _band(plan, 0, 18, 0.20, ramp)
-    pale = (plan.square >= 3) & (plan.square < 15)
-    plan.fill(pale, np.where(plan.grain(8, seed + 3) > 0.42, 6, 5), ramp)
-    wave = np.round(8.5 + np.sin(plan.along * np.pi / 12) * 2.6)
-    plan.fill(pale & (np.abs(plan.square - wave) < 2), 4, ramp)
-    plan.fill(pale & (np.abs(plan.square - wave) < 1), 3, "blue")
+    band = plan.square < 12
+    plan.fill(band, np.where(plan.grain(8, seed + 3) > 0.70, 4, 3), ramp)
+    wave = np.round(6.0 + np.cos((plan.along + 0.5) * np.pi / 12) * 2.6)
+    plan.fill(band & (plan.square == wave + 1), 4, ramp)
+    plan.fill(band & (np.abs(plan.square - wave) < 1), 3, "sky")
+    plan.fill(plan.square < 1, 1, ramp)
     shine = np.where((plan.x + plan.y) % 48 < 6, 4, 3)
-    for low in (1, 15):
-        plan.fill((plan.square >= low) & (plan.square < low + 2), shine, "gold")
+    plan.fill((plan.square >= 12) & (plan.square < 14), shine, "gold")
+    plan.fill((plan.square == 11) | (plan.square == 14), 1, ramp)
 
 
 def frame_kennel(plan, spec):
@@ -177,8 +178,8 @@ def frame_ice(plan, spec):
     grain = plan.grain(24, seed + 5)
     value = 0.80 + relief(np.minimum(deep, 9) * 0.9 + grain * 2.4, 0.07) + (grain - 0.5) * 0.10
     shade = np.roll(snow, 2, 0) & ~snow & ~plan.wall
-    plan.fill(shade, 2, "ice_floor")
-    plan.fill(snow, quantize(value, "ice_floor", 4), "ice_floor")
+    plan.fill(shade, 3, "ice_floor")
+    plan.fill(snow, quantize(value, "ice_floor", 5), "ice_floor")
     lit = snow & ~np.roll(snow, 1, 0) & (plan.square > 3)
     plan.fill(lit, 6, "ice_floor")
 

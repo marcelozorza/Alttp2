@@ -104,6 +104,9 @@ var pit_drift := Vector2(2.0, 0.6)
 ## meio de um vão (PitClearing).
 var pit_below := "res://art/pit_dark.res"
 var pit_clearing: SpriteSheet
+## O vão é o céu aberto, e o que há em volta dele está solto no ar: sem parede de buraco nem
+## sombra dos lados (RoomPainter).
+var open_sky := false
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
@@ -407,11 +410,12 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(1.0, 1.0, 1.0)
 			theme.clouds = 0.24
 			theme.loose_emblems = true
+			theme.open_sky = true
 			theme.pit = "res://art/pit_sky.res"
 			theme.pit_clouds = "res://art/pit_clouds.res"
 			theme.pit_below = "res://art/pit_below_sky.res"
 			theme.pit_clearing = load("res://art/pit_clearing.res")
-			theme.depth = Color(0.20, 0.40, 0.73)
+			theme.depth = Color(0.25, 0.49, 0.80)
 		"mine":
 			theme.corners = [&"rocks", &"brace", &"web"]
 			theme._light_with(LANTERN, null, TORCH_WICKS)

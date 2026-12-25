@@ -5,10 +5,10 @@ extends Node2D
 ## não perde o controle (player.gd, on_ice). No ar ou flutuando
 ## (Player.is_floating), o gelo não age.
 ##
-## A chapa se repete a cada 8 casas, e a neve se junta na beirada dela. A neve
-## passa um pouco para fora e cobre a quina das casas, então o campo parece um
-## lago. Ao lado de uma parede ela para no pé dela. Tudo vem de uma textura só
-## (tools/pixel/frozen.py).
+## A chapa se repete a cada 12 casas, e a neve do piso acaba num barranco baixo na
+## beirada dela, com a sombra do lado do lago. A neve passa um pouco para fora e cobre a
+## quina das casas, então o campo parece um lago. Ao lado de uma parede ela para no pé
+## dela. Tudo vem de uma textura só (tools/pixel/frozen.py).
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, logo acima do chão das
 ## salas e abaixo do reflexo (world/mirror.gd). A neve fica num nó à parte, que
@@ -16,16 +16,19 @@ extends Node2D
 
 const TEXTURE := preload("res://art/ice_floor.res")
 ## Lado do padrão da chapa e o das beiradas retas, em casas.
-const PATTERN := 8
+const PATTERN := 12
 const RIM_PATTERN := 4
 ## Quanto a neve passa para fora da casa, em pixels do mundo.
 const RIM := 8.0
 ## Na textura, o canto da casa em volta da qual ficam as peças de cada tipo: as
-## beiradas deitadas, as em pé, as quinas de fora e as de dentro.
-const LEVEL := Vector2(256.0, 0.0) + Vector2(0.0, RIM)
-const UPRIGHT := Vector2(256.0, 48.0) + Vector2(RIM, 0.0)
-const CORNERS := Vector2(304.0, 48.0) + Vector2(RIM, RIM)
-const HOLLOWS := Vector2(304.0, 96.0) + Vector2(RIM, RIM)
+## beiradas deitadas, as em pé, as quinas de fora, as de dentro e as beiradas que chegam a
+## uma quina de dentro, deitadas e em pé, onde a neve já vai fazendo a curva.
+const LEVEL := Vector2(384.0, 0.0) + Vector2(0.0, RIM)
+const UPRIGHT := Vector2(384.0, 48.0) + Vector2(RIM, 0.0)
+const CORNERS := Vector2(432.0, 48.0) + Vector2(RIM, RIM)
+const HOLLOWS := Vector2(432.0, 96.0) + Vector2(RIM, RIM)
+const LEVEL_BENDS := Vector2(432.0, 144.0) + Vector2(RIM, RIM)
+const UPRIGHT_BENDS := Vector2(432.0, 192.0) + Vector2(RIM, RIM)
 const QUARTERS: Array[Vector2i] = [
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
 ]
@@ -65,16 +68,19 @@ func _paint_snow() -> void:
 func _paint_rim(cell: Vector2i, side: Vector2i) -> void:
 	var beside := cells.has(cell + Vector2i(side.x, 0))
 	var ahead := cells.has(cell + Vector2i(0, side.y))
-	if beside and ahead and cells.has(cell + side):
+	var beyond := cells.has(cell + side)
+	if beside and ahead and beyond:
 		return
 	var tile := TileAtlas.TILE
 	var from := CORNERS
 	if beside and ahead:
 		from = HOLLOWS
 	elif beside:
-		from = LEVEL + Vector2(posmod(cell.x, RIM_PATTERN) * tile, 0.0)
+		var along := Vector2(posmod(cell.x, RIM_PATTERN) * tile, 0.0)
+		from = LEVEL_BENDS if beyond else LEVEL + along
 	elif ahead:
-		from = UPRIGHT + Vector2(0.0, posmod(cell.y, RIM_PATTERN) * tile)
+		var along := Vector2(0.0, posmod(cell.y, RIM_PATTERN) * tile)
+		from = UPRIGHT_BENDS if beyond else UPRIGHT + along
 	var over := Vector2(_reach(cell + Vector2i(side.x, 0)), _reach(cell + Vector2i(0, side.y)))
 	var quarter := Vector2(side.maxi(0))
 	var corner := quarter * tile / 2.0 - over * (Vector2.ONE - quarter)

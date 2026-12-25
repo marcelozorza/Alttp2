@@ -23,6 +23,10 @@ AREA = Area(12, 22)
 # se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
 BELOW = {"stone": 0, "sky": -1, "mine": 0}
+# O tom do ar embaixo da torre na rampa do céu e o mundo que se vê por ele (_country): pasto,
+# mata, duas lavouras, estrada, rio e, no fim, o próprio ar.
+AIR = 2
+COUNTRY = ("#3488c2", "#25609f", "#5283b0", "#5a93c8", "#8bc0e4", "#6fbaf1", palette.RAMPS["sky"][AIR])
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)
@@ -164,22 +168,49 @@ def _cloud_field(seed, rows, columns, size, stretch, lumps):
     return mask, light
 
 
+def _country():
+    """O mundo visto do alto da torre, sem sair do azul do ar: campos lavrados, mata, um rio e
+    uma estrada. Cada lugar é um índice de COUNTRY. Devolve também a distância ao rio ou à
+    estrada, o que estiver mais perto."""
+    h, w = AREA.shape
+    y, x = AREA.grid()
+    out = np.zeros(AREA.shape, int)
+    # Os campos são faixas de lavoura, cada bairro virado para um lado.
+    town, _gap = voronoi(AREA.shape, (5, 9), 307, 1.2)
+    turn = Rng(309).rand(town.max() + 1)[town] * math.pi
+    along, across = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn)
+    plot = town * 977 + np.floor(along / 21).astype(int) * 31 + np.floor(across / 13).astype(int)
+    tone = Rng(311).rand(997)[plot % 997]
+    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) > 0.50
+    out[farmed] = np.where(tone < 0.40, 0, np.where(tone < 0.75, 2, 3))[farmed]
+    wood = fbm(AREA.shape, AREA.cells(4.5), 317, 4)
+    out[wood > np.quantile(wood, 0.66)] = 1
+    around, down = math.tau * x / w, math.tau * y / h
+    road = np.abs(x - w * 0.36 - 60 * np.sin(down + 1.0) - 22 * np.sin(2 * down + 0.4)) % w
+    out[road < 1.6] = 4
+    river = np.abs(y - h * 0.52 - 74 * np.sin(around + 0.6) - 30 * np.sin(3 * around + 2.0) - 9 * np.sin(7 * around)) % h
+    out[river < 5.5] = 5
+    return out, np.minimum(river, road)
+
+
 def sky():
-    """O céu embaixo da torre suspensa, com as nuvens de longe, pequenas e
-    apagadas. As de perto passam por cima (clouds)."""
-    haze = fbm(AREA.shape, AREA.cells(0.9), 137, 5)
-    index = np.digitize(haze, np.quantile(haze, (0.50, 0.86)))
-    mask, light = _cloud_field(121, 5, 8, 16, 1.7, (8, 20))
-    return paint(despeckle(np.where(mask, 1 + np.digitize(light, (0.45, 0.80)), index)), "sky")
+    """O que se vê embaixo da torre suspensa: o ar, o mundo muito longe nos vãos da névoa e as
+    nuvens de baixo, pequenas e pálidas. As de perto passam por cima, mais depressa (clouds)."""
+    land, away = _country()
+    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada.
+    haze = fbm(AREA.shape, AREA.cells(1.3), 137, 5) + 0.10 * (fbm(AREA.shape, AREA.cells(14), 139, 2) - 0.5)
+    haze -= 0.10 * np.minimum(away, 80) / 80
+    out = _tint(np.where(haze > np.quantile(haze, 0.78), land, len(COUNTRY) - 1), COUNTRY)
+    mask, light = _cloud_field(121, 5, 8, 15, 1.7, (8, 20))
+    out[mask] = paint(despeckle(AIR + 1 + np.digitize(light, (0.40, 0.74))), "sky")[mask]
+    return out.astype(np.uint8)
 
 
 def clouds():
-    """As nuvens de perto, com a sombra delas no céu de baixo."""
+    """As nuvens de perto. Elas não fazem sombra: o céu embaixo delas não é um chão."""
     mask, light = _cloud_field(151, 3, 4, 30, 1.45, (14, 34))
-    shade = np.roll(mask, (18, 11), (0, 1)) & ~mask
     out = paint(despeckle(np.where(mask, 3 + np.digitize(light, (0.22, 0.42, 0.62, 0.84)), 0)), "sky")
     out[~mask] = 0
-    out[shade] = (*palette.ramp("blue")[0], 128)
     return out
 
 

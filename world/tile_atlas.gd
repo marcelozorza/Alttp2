@@ -28,6 +28,11 @@ const GLOOM := Vector2i(8, 4)
 ## a que desce duas.
 const HOLE_FACE := Vector2i(12, 4)
 const DEEP_FACE := Vector2i(12, 5)
+## Na torre, o pé do que está solto no céu, no lugar da que desce duas: o do meio e o das
+## pontas, em que cada metade da casa some para fora. Embaixo dos dois vai o de uma casa só.
+const FOOT := Vector2i(12, 5)
+const FOOT_ENDS := Vector2i(20, 5)
+const LOW_FOOT := Vector2i(0, 2)
 ## Um enfeite para cada casa de cada face, na ordem delas.
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
