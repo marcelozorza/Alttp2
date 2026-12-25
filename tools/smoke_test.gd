@@ -844,23 +844,11 @@ func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Barramentos, um arquivo para cada efeito da tabela, nenhum arquivo sobrando
-## e a música do mundo. As outras faixas têm teste próprio (tools/music_test.gd).
+## Barramentos e a música do mundo. As outras faixas e os efeitos têm testes próprios
+## (tools/music_test.gd e tools/sfx_test.gd).
 func _check_audio() -> void:
 	var buses := [AudioServer.get_bus_index(&"Music"), AudioServer.get_bus_index(&"Sfx")]
 	print("ÁUDIO: barramentos Music e Sfx em ", buses)
-	var sfx: Node = get_tree().root.get_node("Sfx")
-	var sounds: Dictionary = sfx.get("SOUNDS")
-	var streams: Dictionary = sfx.get("_streams")
-	var missing := []
-	for sound: StringName in sounds:
-		if streams.get(sound) == null:
-			missing.append(sound)
-	var extra := []
-	for file: String in ResourceLoader.list_directory("res://audio/sfx"):
-		if file.ends_with(".wav") and not sounds.has(StringName(file.get_basename())):
-			extra.append(file)
-	print("ÁUDIO: %d efeitos, sem arquivo: %s, sem uso: %s" % [sounds.size(), missing, extra])
 	# A faixa do título ainda está sumindo.
 	await _frames(30)
 	var music: AudioStreamPlayer = get_tree().root.get_node("Music").get("_player")

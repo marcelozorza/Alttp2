@@ -87,7 +87,7 @@ func pull(direction: Vector2) -> bool:
 	if _would_crush(direction):
 		return false
 	_effort = 0
-	Sfx.play(&"block_drag")
+	Sfx.play(&"block_drag", self)
 	_start_tumble(direction)
 	return true
 
@@ -112,7 +112,7 @@ func _physics_process(_delta: float) -> void:
 	if direction == Vector2.ZERO:
 		return
 	if _effort == 0:
-		Sfx.play(&"block_drag")
+		Sfx.play(&"block_drag", self)
 	_effort += 1
 	if _effort >= EFFORT_TICKS:
 		_effort = 0
@@ -176,7 +176,7 @@ func _advance_tumble() -> void:
 		global_position = _tumble_from + _tumble_direction * ChapterMap.TILE
 		_stop_tumble()
 		_thud_tick = Clock.tick
-		Sfx.play(&"bump")
+		Sfx.play(&"block_drop", self)
 		Shake.start(self, 2.0)
 		BlockArt.raise_dust(self, Vector2.ONE * ChapterMap.TILE, BASE_CORNER)
 		return

@@ -91,7 +91,7 @@ func _lose_health(amount: int, kind: Hit.Kind) -> bool:
 ## O golpe não a afeta: ela só pisca em cinza.
 func _refuse() -> void:
 	_immune_tick = Clock.tick
-	Sfx.play(&"immune")
+	Sfx.play(&"immune", self)
 
 
 ## Volta ao ponto inicial, parada e com a vida cheia.

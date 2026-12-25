@@ -91,6 +91,8 @@ func _update_state() -> void:
 			)
 			if crashed or over:
 				velocity = Vector2.ZERO
+				if crashed:
+					Sfx.play(&"wall_slam", self)
 				_enter(State.CHARGE_RECOVER)
 		State.SLAM_RECOVER:
 			if over:
@@ -143,7 +145,7 @@ func _bone_hit(bone: Boomerang) -> void:
 		return
 	_stun_until_tick = Clock.tick + GameMath.ticks(stun_time)
 	velocity *= 0.25
-	Sfx.play(&"armor_break")
+	Sfx.play(&"bonk", self)
 	_enter(State.SLAM_RECOVER)
 
 

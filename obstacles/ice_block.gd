@@ -31,6 +31,10 @@ func _open_delay() -> int:
 	return _melt_ticks()
 
 
+func _deny_sound() -> StringName:
+	return &"deny_ice"
+
+
 func _clear_sound() -> StringName:
 	return &"ice_melt"
 

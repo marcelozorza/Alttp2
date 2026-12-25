@@ -137,6 +137,7 @@ func enemy_died(room: Rect2i) -> void:
 func room_cleared(room: Rect2i) -> void:
 	if room == _locked:
 		_locked = Rect2i()
+		Sfx.play(&"solved")
 	_set_open(room, ChapterMap.Block.SHUTTER, true)
 
 
@@ -189,7 +190,7 @@ func _spawn_wave(room: Rect2i) -> void:
 	var wave: String = waves[index]
 	for i: int in wave.length():
 		_spawn.call(wave[i], points[i % points.size()], room)
-	Sfx.play(&"boss_wake")
+	Sfx.play(&"ambush")
 
 
 func _on_crystal_struck(room: Rect2i) -> void:
@@ -212,6 +213,7 @@ func _on_trigger_changed(room: Rect2i, kind: ChapterMap.Block) -> void:
 		for trigger: RoomTrigger in triggers:
 			trigger.hold()
 		_set_open(room, kind, true)
+		Sfx.play(&"solved")
 
 
 func _on_plate_changed(_active: bool, room: Rect2i) -> void:

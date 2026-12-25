@@ -105,7 +105,7 @@ func _burst_ticks() -> int:
 
 func _explode() -> void:
 	_burst_tick = Clock.tick
-	Sfx.play(&"grenade_burst")
+	Sfx.play(&"grenade_burst", self)
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2.ONE * float(area_tiles * ChapterMap.TILE)
 	for target: Object in Probe.new(shape, global_position).touched(self):

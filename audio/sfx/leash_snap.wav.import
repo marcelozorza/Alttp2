@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cp8n040bsa12x"
-path="res://.godot/imported/door_unlock.wav-3e052d99f6e0827a423269632b49e8b1.sample"
+uid="uid://8pbjs0peropf"
+path="res://.godot/imported/leash_snap.wav-d816abea40d1a274fdd0727e8683f4ba.sample"
 
 [deps]
 
-source_file="res://audio/sfx/door_unlock.wav"
-dest_files=["res://.godot/imported/door_unlock.wav-3e052d99f6e0827a423269632b49e8b1.sample"]
+source_file="res://audio/sfx/leash_snap.wav"
+dest_files=["res://.godot/imported/leash_snap.wav-d816abea40d1a274fdd0727e8683f4ba.sample"]
 
 [params]
 

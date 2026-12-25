@@ -117,7 +117,7 @@ func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
 	_last_blade_tick = Clock.tick
-	Sfx.play(&"shell_regrow")
+	Sfx.play(&"shell_regrow", self)
 	_enter(State.APPROACH)
 
 

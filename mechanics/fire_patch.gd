@@ -37,7 +37,7 @@ func _ready() -> void:
 func extinguish() -> void:
 	if is_queued_for_deletion():
 		return
-	Sfx.play(&"fire_out")
+	Sfx.play(&"fire_out", self)
 	_go_out()
 
 

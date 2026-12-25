@@ -149,11 +149,6 @@ def band(x, center, q=1.0):
     return svf(x, center, q, "band")
 
 
-def fit(x, seconds):
-    n = samples(seconds)
-    return x[:n] if len(x) >= n else np.pad(x, (0, n - len(x)))
-
-
 def at(x, seconds):
     """Atrasa o som, para montar sequências."""
     return np.concatenate([np.zeros(samples(seconds)), x])
@@ -248,6 +243,117 @@ def yelp(pitch_from, pitch_to, seconds):
     return (formed + breath) * attack_decay(seconds, 0.008, seconds / 3.0)
 
 
+def struck(frequencies, seconds, half_life, damping, slope):
+    """Corpo batido: a soma dos modos em que ele vibra. Os altos morrem antes (damping) e soam
+    mais fracos (slope). Cada um começa numa fase, o que dá a pancada."""
+    t = times(seconds)
+    out = np.zeros(len(t))
+    for frequency in frequencies:
+        ratio = frequency / frequencies[0]
+        swing = np.sin(2.0 * np.pi * (frequency * t + _rng.random()))
+        out += ratio**-slope * swing * 0.5 ** (t * ratio**damping / half_life)
+    return out * np.clip(t / 0.0004, 0.0, 1.0) * tail(len(t))
+
+
+def roar(pitch, seconds, mouth, grit, rasp):
+    """Rugido e rosnado: as pregas da garganta batem com força desigual (rasp), a boca abre e
+    fecha (mouth, a curva e a força de cada tom dela) e o ar arranha junto (grit)."""
+    wobble = np.clip(1.0 + 9.0 * low(noise(seconds), 45.0), 0.82, 1.2)
+    turns = np.cumsum(pitch * wobble) / SR
+    fold = turns % 1.0
+    force = _rng.uniform(1.0 - rasp, 1.0, int(turns[-1]) + 2)[turns.astype(int)]
+    throat = (np.exp(-5.0 * fold) - 0.2) * force
+    throat += grit * noise(seconds) * (0.35 + 0.65 * np.exp(-3.0 * fold))
+    voice = mix(*(level * band(throat, curve, 2.2) for curve, level in mouth))
+    return np.tanh(1.6 * voice / np.max(np.abs(voice)))
+
+
+def iron(frequency, seconds, half_life):
+    """Ferro batido: muitos modos próximos e tortos, que somem quase juntos."""
+    ratios = (1.0 + 0.47 * k + 0.055 * k * k for k in range(14))
+    modes = [frequency * ratio * _rng.uniform(0.97, 1.03) for ratio in ratios]
+    return 0.3 * struck([mode for mode in modes if mode < 9000.0], seconds, half_life, 0.35, 0.25)
+
+
+def clang(frequency, seconds, half_life):
+    """Ferro maciço: o corpo não vibra, quem canta são os modos agudos, tortos e quase sem
+    amortecer."""
+    modes = [
+        frequency * ratio * _rng.uniform(0.98, 1.02) for ratio in (1.0, 1.47, 2.09, 2.56, 3.39, 4.08, 5.23)
+    ]
+    ring = 0.4 * struck([mode for mode in modes if mode < 9500.0], seconds, half_life, 0.25, 0.15)
+    strike = 0.9 * band(noise(0.03), 2600.0, 0.6) * decay(0.03, 0.005)
+    return mix(ring, strike)
+
+
+def wood(frequency, seconds, half_life):
+    """Madeira batida: poucos modos, secos e ocos, e o estalo da pancada."""
+    modes = [frequency * ratio for ratio in (1.0, 1.83, 2.76, 3.9, 5.4)]
+    knock = band(noise(0.018), min(frequency * 5.0, 3200.0), 0.8) * decay(0.018, 0.004)
+    return mix(0.55 * struck(modes, seconds, half_life, 0.9, 0.4), 1.1 * knock)
+
+
+def weight(pitch, cutoff, seconds, half_life):
+    """Peso que bate no chão: o ar empurrado e um grave quase parado. Um grave que cai muito
+    de tom, como o do thud, vira bolha nos sons curtos."""
+    air = 3.0 * low(high(noise(seconds), 90.0), cutoff) * decay(seconds, half_life)
+    body = tone(ramp(pitch * 1.12, pitch * 0.94, seconds), seconds) * decay(seconds, half_life * 1.2)
+    return mix(air, 0.4 * body)
+
+
+def scrape(seconds, center_from, center_to, q=1.2, grip=40.0):
+    """Atrito: um chiado que raspa aos trancos, grip vezes por segundo."""
+    catch = 0.3 + np.abs(low(noise(seconds), grip)) * 7.0
+    return band(noise(seconds), ramp(center_from, center_to, seconds), q) * catch
+
+
+def creak(seconds, rate_from, rate_to, body, q=7.0):
+    """Rangido: o atrito prende e solta a folha, e cada soltura bate no corpo dela. rate é
+    quantas vezes por segundo, body os tons em que a folha responde."""
+    sway = 1.0 + 12.0 * low(noise(seconds), 9.0)
+    turns = np.cumsum(ramp(rate_from, rate_to, seconds) * np.clip(sway, 0.5, 1.6)) / SR
+    slips = (np.diff(np.floor(turns), prepend=0.0) > 0).astype(float)
+    slips *= _rng.uniform(0.4, 1.0, len(slips))
+    grit = noise(0.005) * decay(0.005, 0.0015)
+    slips = np.convolve(slips, grit)[: len(slips)]
+    return mix(*(1.6 * band(slips, frequency, q) for frequency in body))
+
+
+def rubble(seconds, count, half_life, low_hz=250.0, high_hz=2000.0):
+    """Pedras que caem e o ronco delas no chão."""
+    rumble = low(noise(seconds), 180.0) * attack_decay(seconds, 0.01, half_life) * 2.0
+    return mix(crackle(seconds, count, low_hz, high_hz, 1.8), rumble)
+
+
+def stones(seconds, count, low_hz, high_hz, curve=1.6):
+    """Pedaços de pedra do tamanho da pata, que batem um a um."""
+
+    def make():
+        length = _rng.uniform(0.02, 0.055)
+        chunk = band(noise(length), _rng.uniform(low_hz, high_hz), 0.9) * decay(length, length / 5.0)
+        return mix(1.4 * chunk, 0.3 * click(0.003, 2500.0)) * _rng.uniform(0.25, 1.0)
+
+    return grains(seconds, count, make, curve)
+
+
+def flame(seconds, attack, hold, half_life, bright=1.0):
+    """Labareda: o ar é puxado em attack, o fogo abre e ronca por hold, e some. O ronco sobe
+    junto com a chama, e bright diz até onde."""
+    n = samples(seconds)
+    t = times(seconds)
+    swell = np.sin(np.clip(t / attack, 0.0, 1.0) * np.pi / 2.0) ** 2
+    swell *= 0.5 ** (np.maximum(t - attack - hold, 0.0) / half_life)
+    flutter = np.clip(1.0 + 5.0 * low(noise(seconds), 13.0), 0.6, 1.4)
+    roar = band(high(noise(seconds), 70.0), bright * (210.0 + 460.0 * swell), 1.1)
+    air = 0.5 * low(high(noise(seconds), 200.0), bright * (500.0 + 900.0 * swell))
+    return (2.0 * roar + air) * flutter * swell * tail(n)
+
+
+def knocks(hit):
+    """Três batidas que morrem: a ferramenta errada, em qualquer material."""
+    return mix(hit, at(0.45 * hit, 0.05), at(0.2 * hit, 0.1))
+
+
 # Espada e combate ------------------------------------------------------------
 
 
@@ -265,13 +371,6 @@ def sword_charged():
     slow = 0.7
     positions = np.arange(int(len(swing) / slow)) * slow
     return finish(np.interp(positions, np.arange(len(swing)), swing))
-
-
-@recipe
-def sword_hit():
-    return finish(
-        mix(thud(190.0, 70.0, 0.14, 0.035), 0.7 * burst(0.08, 2500.0, 0.015), 0.4 * click())
-    )
 
 
 @recipe
@@ -301,6 +400,43 @@ def deny():
 
 
 @recipe
+def deny_iron():
+    """Golpe errado no ferro: as estacas da cerca e a muralha."""
+    return finish(mix(clang(980.0, 0.4, 0.05), 0.9 * weight(120.0, 1100.0, 0.09, 0.016)))
+
+
+@recipe
+def deny_wood():
+    """Golpe errado nas tábuas."""
+    knock = mix(
+        1.2 * wood(174.0, 0.2, 0.03), 0.5 * wood(131.0, 0.2, 0.034), 0.6 * weight(98.0, 900.0, 0.09, 0.016)
+    )
+    return finish(knocks(knock))
+
+
+@recipe
+def deny_ice():
+    """Golpe errado no gelo: o vidro grosso tine, abafado, e três lascas pulam."""
+    voice = ((1.0, 1.0), (2.76, 0.4), (5.4, 0.15))
+    glass = mix(
+        *(
+            level * bell(pitch, 0.16, life, voice)
+            for pitch, level, life in ((1870.0, 0.3, 0.012), (2640.0, 0.24, 0.009))
+        )
+    )
+    crack = 1.2 * band(noise(0.05), 3600.0, 0.5) * decay(0.05, 0.007)
+    chips = ((3300.0, 0.2, 0.045), (4100.0, 0.17, 0.08), (3700.0, 0.1, 0.125))
+    loose = mix(*(at(level * ping(pitch, 0.05, 0.007), time) for pitch, level, time in chips))
+    return finish(mix(crack, glass, weight(150.0, 1500.0, 0.07, 0.013), loose))
+
+
+@recipe
+def deny_fire():
+    """Golpe que a parede de fogo engole: a chama se abre e volta."""
+    return finish(flame(0.6, 0.1, 0.06, 0.055, 1.35))
+
+
+@recipe
 def bump():
     return finish(mix(thud(150.0, 70.0, 0.1, 0.025), 0.5 * burst(0.05, 1200.0, 0.01)))
 
@@ -320,8 +456,11 @@ def step():
 
 @recipe
 def dash():
-    claws = mix(*(at(0.5 * click(0.003, 5000.0), d) for d in (0.0, 0.025, 0.05)))
-    return finish(mix(claws, 0.8 * whoosh(0.2, 500.0, 1600.0, 1.2, 0.25)))
+    claws = mix(*(at(0.35 * burst(0.02, 3600.0, 0.004), d) for d in (0.0, 0.025, 0.05)))
+    air = low(band(high(noise(0.3), 180.0), ramp(420.0, 1000.0, 0.3), 0.9), 2200.0) * attack_decay(
+        0.3, 0.05, 0.05
+    )
+    return finish(mix(claws, 1.5 * air))
 
 
 @recipe
@@ -377,9 +516,9 @@ def ledge_drop():
 def ears_flap():
     """Batida das orelhas de voo: um sopro curto de pano e um toque leve,
     para marcar o ritmo de meio segundo."""
-    flap = whoosh(0.09, 900.0, 2200.0, 1.6, 0.25)
-    tick = ping(1320.0, 0.06, 0.015)
-    return finish(mix(flap, 0.35 * tick))
+    flap = 2.4 * low(high(noise(0.2), 180.0), ramp(500.0, 1100.0, 0.2)) * attack_decay(0.2, 0.032, 0.028)
+    tick = tone(880.0, 0.05) * attack_decay(0.05, 0.003, 0.008)
+    return finish(mix(flap, at(0.08 * tick, 0.02)))
 
 
 @recipe
@@ -412,16 +551,14 @@ def fall():
 
 @recipe
 def fire_shoot():
-    roar = band(noise(0.3), ramp(600.0, 1900.0, 0.3), 0.9) * attack_decay(0.3, 0.015, 0.08)
-    body = thud(90.0, 150.0, 0.3, 0.06)
-    return finish(mix(roar, 0.5 * body, 0.35 * crackle(0.3, 14, 1500.0, 5000.0)))
+    """Bola de fogo que sai: a labareda curta e o ar que ela empurra."""
+    return finish(mix(flame(0.5, 0.06, 0.07, 0.055, 1.6), 0.4 * whoosh(0.3, 700.0, 1700.0, 1.2, 0.3)))
 
 
 @recipe
 def fire_hit():
-    puff = low(noise(0.25), ramp(3000.0, 400.0, 0.25)) * decay(0.25, 0.05)
-    sizzle = high(noise(0.25), 4000.0) * decay(0.25, 0.08)
-    return finish(mix(puff, 0.3 * sizzle))
+    """Bola de fogo que se desfaz: um sopro surdo."""
+    return finish(mix(flame(0.4, 0.014, 0.03, 0.045, 1.5), 0.5 * weight(96.0, 900.0, 0.1, 0.018)))
 
 
 @recipe
@@ -444,13 +581,12 @@ def explosion():
 
 @recipe
 def chest_open():
-    seconds = 0.32
-    rate = ramp(55.0, 150.0, seconds)
-    phase = np.cumsum(rate) / SR
-    pulses = (np.diff(np.floor(phase), prepend=0.0) > 0).astype(float)
-    creak = band(pulses, ramp(700.0, 1300.0, seconds), 6.0) * hump(seconds, 0.6)
-    clack = mix(thud(220.0, 140.0, 0.08, 0.015), 0.6 * burst(0.03, 2500.0, 0.005))
-    return finish(mix(creak, at(clack, seconds)))
+    """Baú que abre: a tampa range e bate no fim."""
+    lid = creak(0.34, 52.0, 128.0, (420.0, 690.0, 1120.0, 1750.0), 5.0) * hump(0.34, 0.55)
+    clack = mix(
+        wood(210.0, 0.14, 0.024), 0.6 * weight(104.0, 900.0, 0.09, 0.016), 0.2 * iron(420.0, 0.08, 0.014)
+    )
+    return finish(mix(0.55 * lid, at(clack, 0.32)))
 
 
 @recipe
@@ -485,12 +621,82 @@ def door_locked():
 
 
 @recipe
-def door_unlock():
-    scrape = high(noise(0.05), 3000.0) * hump(0.05, 0.5)
-    clicks = mix(at(click(0.004, 3500.0), 0.07), at(0.8 * click(0.004, 2500.0), 0.13))
-    clunk = mix(thud(95.0, 60.0, 0.15, 0.04), 0.6 * burst(0.08, 700.0, 0.02))
-    rumble = low(noise(0.35), 280.0) * hump(0.35, 0.3) * 2.0
-    return finish(mix(0.3 * scrape, clicks, at(clunk, 0.18), at(0.6 * rumble, 0.24)))
+def gate_open():
+    """Portão que abre: a chave gira, o ferrolho sai e as duas folhas correm para a parede."""
+    key = mix(click(0.004, 3000.0), 0.4 * iron(900.0, 0.05, 0.008), at(0.8 * click(0.004, 2500.0), 0.05))
+    bolt = mix(
+        0.8 * iron(185.0, 0.16, 0.026), 0.9 * wood(130.0, 0.14, 0.024), 0.7 * weight(88.0, 900.0, 0.1, 0.02)
+    )
+    roll = low(scrape(0.32, 300.0, 210.0, 0.7, 24.0), 1100.0) * hump(0.32, 0.4)
+    groan = creak(0.3, 46.0, 72.0, (310.0, 520.0, 830.0)) * hump(0.3, 0.45)
+    stop = mix(wood(118.0, 0.2, 0.034), 1.1 * weight(74.0, 800.0, 0.2, 0.034), 0.25 * iron(210.0, 0.12, 0.02))
+    return finish(
+        mix(0.7 * key, at(bolt, 0.09), at(1.5 * roll, 0.13), at(0.7 * groan, 0.14), at(1.2 * stop, 0.42))
+    )
+
+
+@recipe
+def boss_gate_open():
+    """Portão do chefe: o ferrolho enorme corre, a caveira se parte, as folhas gemem e batem
+    na parede, e o eco da sala que espera do outro lado."""
+    bolt = mix(iron(112.0, 0.45, 0.06), 0.9 * wood(92.0, 0.2, 0.03), weight(64.0, 1100.0, 0.2, 0.034))
+    skull = mix(*(at(0.6 * burst(0.05, 3200.0, 0.008), time) for time in (0.0, 0.045, 0.075)))
+    groan = creak(0.62, 27.0, 44.0, (190.0, 330.0, 560.0, 910.0), 4.0) * hump(0.62, 0.4)
+    grind = low(high(scrape(0.62, 420.0, 260.0, 0.6, 22.0), 110.0), 1300.0) * hump(0.62, 0.5)
+    slam = crush(
+        mix(weight(52.0, 800.0, 0.5, 0.07), 0.6 * wood(82.0, 0.3, 0.045), 0.35 * iron(128.0, 0.4, 0.05)), 1.4
+    )
+    parts = (
+        bolt,
+        at(0.75 * bolt, 0.13),
+        at(skull, 0.15),
+        at(0.6 * groan, 0.2),
+        at(1.8 * grind, 0.2),
+        at(slam, 0.76),
+    )
+    return finish(echo(mix(*parts), 0.13, 0.4, 0.22, 3))
+
+
+@recipe
+def boss_gate_locked():
+    """Portão do chefe sem a chave grande: ferro e madeira grossa, com as argolas batendo."""
+    knock = mix(
+        wood(98.0, 0.3, 0.045), 0.9 * iron(118.0, 0.34, 0.05), 1.1 * weight(66.0, 1000.0, 0.16, 0.028)
+    )
+    ring = mix(0.4 * iron(392.0, 0.14, 0.024), 0.3 * click(0.004, 2500.0))
+    first = mix(knock, at(ring, 0.05), at(0.6 * ring, 0.085))
+    return finish(echo(mix(first, at(0.7 * first, 0.15)), 0.11, 0.3, 0.16, 2))
+
+
+@recipe
+def enter_dungeon():
+    """Entrada na dungeon: três passos que ecoam lá dentro e o ar frio que desce."""
+    pace = mix(1.2 * burst(0.05, 1500.0, 0.01), 0.8 * weight(112.0, 700.0, 0.08, 0.014))
+    draft = 0.8 * low(noise(0.8), ramp(1300.0, 240.0, 0.8)) * hump(0.8, 0.35)
+    paces = mix(pace, at(0.8 * pace, 0.17), at(0.6 * pace, 0.34))
+    return finish(echo(mix(paces, at(draft, 0.05)), 0.14, 0.5, 0.5, 4))
+
+
+@recipe
+def leave_dungeon():
+    """Saída para o ar livre: três passos, cada um mais claro e com menos eco, e uma brisa."""
+    paces = []
+    for i, (cutoff, pitch) in enumerate(((750.0, 92.0), (1250.0, 108.0), (2000.0, 126.0))):
+        sole = 1.5 * band(noise(0.09), cutoff, 0.8) * attack_decay(0.09, 0.004, 0.013)
+        paw = mix(sole, weight(pitch, 0.7 * cutoff + 200.0, 0.1, 0.016))
+        paces.append(at(echo(paw, 0.11, 0.4, 0.4 - 0.18 * i, 2), 0.15 * i))
+    breeze = band(high(noise(1.1), 350.0), ramp(620.0, 1000.0, 1.1), 1.0) * attack_decay(1.1, 0.42, 0.17)
+    return finish(mix(*paces, at(0.24 * breeze, 0.1)))
+
+
+@recipe
+def stairs():
+    """Três passos na pedra, cada um mais fundo, da escada entre andares."""
+    steps = [
+        mix(burst(0.07, 900.0 - 200.0 * i, 0.018), 0.8 * thud(150.0 - 20.0 * i, 80.0, 0.07, 0.02))
+        for i in range(3)
+    ]
+    return finish(mix(*(at((1.0 - 0.2 * i) * step, 0.11 * i) for i, step in enumerate(steps))), 0.8)
 
 
 # Bloqueios ----------------------------------------------------------------------
@@ -505,6 +711,63 @@ def wall_break():
 
 
 @recipe
+def boards_break():
+    """Tábuas que se partem, e a parede rachada caindo atrás delas."""
+
+    def split(frequency):
+        fibres = grains(0.07, 9, lambda: burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003), 1.3)
+        return mix(
+            1.3 * wood(frequency, 0.14, 0.02),
+            1.5 * fibres,
+            0.8 * weight(frequency * 0.5, 1300.0, 0.08, 0.014),
+        )
+
+    def plank(frequency):
+        return mix(
+            0.6 * wood(frequency, 0.12, 0.012),
+            0.9 * burst(0.05, 1600.0, 0.008),
+            0.5 * weight(95.0, 900.0, 0.06, 0.012),
+        )
+
+    crack = mix(1.3 * split(174.0), at(split(147.0), 0.05), at(0.8 * split(220.0), 0.12))
+    planks = (
+        (205.0, 0.27, 0.7),
+        (160.0, 0.35, 0.6),
+        (238.0, 0.4, 0.4),
+        (182.0, 0.51, 0.35),
+        (216.0, 0.55, 0.2),
+    )
+    falls = mix(*(at(level * plank(frequency), time) for frequency, time, level in planks))
+    return finish(mix(crack, falls, 0.5 * rubble(0.75, 22, 0.12, 250.0, 1300.0)))
+
+
+@recipe
+def iron_break():
+    """Muralha de ferro que cede: a chapa estoura, dobra e cai batendo no chão."""
+    sheet = mix(iron(98.0, 0.9, 0.13), 0.7 * iron(151.0, 0.8, 0.1), 0.9 * clang(870.0, 0.8, 0.1))
+    blow = mix(1.3 * weight(58.0, 900.0, 0.4, 0.05), 0.9 * burst(0.12, 3600.0, 0.018))
+
+    def plate(frequency):
+        return mix(
+            0.7 * clang(frequency, 0.3, 0.035),
+            0.5 * iron(frequency / 6.0, 0.2, 0.03),
+            weight(80.0, 1000.0, 0.1, 0.018),
+        )
+
+    falls = (
+        (1130.0, 0.26, 0.6),
+        (890.0, 0.37, 0.5),
+        (1310.0, 0.43, 0.35),
+        (1010.0, 0.55, 0.28),
+        (1190.0, 0.59, 0.18),
+    )
+    plates = mix(*(at(level * plate(frequency), time) for frequency, time, level in falls))
+    return finish(
+        echo(mix(crush(mix(sheet, blow), 1.2), plates, 0.5 * rubble(0.75, 22, 0.14)), 0.11, 0.3, 0.14, 2)
+    )
+
+
+@recipe
 def fan_blow():
     """Sopro da ventarola: ar chiando, que sobe e desce. Repete enquanto o
     sopro dura."""
@@ -513,10 +776,10 @@ def fan_blow():
 
 @recipe
 def fire_out():
-    """Fogo apagado pelo sopro: um chiado que morre e um baque abafado."""
-    hiss = 0.6 * high(noise(0.5), 2400.0) * attack_decay(0.5, 0.01, 0.12)
-    puff = 1.5 * low(noise(0.25), 380.0) * decay(0.25, 0.05)
-    return finish(mix(hiss, puff))
+    """Fogo apagado pelo sopro: o ar bate na chama e sobra a fumaça chiando."""
+    gust = flame(0.5, 0.08, 0.04, 0.05, 1.2)
+    steam = 0.5 * low(high(noise(0.7), 1900.0), 6500.0) * attack_decay(0.7, 0.1, 0.1)
+    return finish(mix(gust, at(steam, 0.06)))
 
 
 # Coleira de fusão: as três combinações (2026-12-04).
@@ -562,11 +825,375 @@ def ice_melt():
     return finish(mix(sizzle, drips))
 
 
+# Mecanismos ---------------------------------------------------------------------
+
+
 @recipe
-def stairs():
-    """Três passos na pedra, cada um mais fundo, da escada entre andares."""
-    steps = [mix(burst(0.07, 900.0 - 200.0 * i, 0.018), 0.8 * thud(150.0 - 20.0 * i, 80.0, 0.07, 0.02)) for i in range(3)]
-    return finish(mix(*(at((1.0 - 0.2 * i) * step, 0.11 * i) for i, step in enumerate(steps))), 0.8)
+def fence_down():
+    """Estacas que descem: o ferro corre na soleira e afunda no chão, uma atrás da outra."""
+    slide = mix(*(band(noise(0.22), frequency, 8.0) for frequency in (1130.0, 1890.0, 2950.0, 4300.0)))
+    slide *= 0.4 * attack_decay(0.22, 0.02, 0.05)
+
+    def post(frequency):
+        return mix(
+            0.7 * clang(frequency, 0.24, 0.028),
+            0.5 * iron(frequency / 5.0, 0.2, 0.03),
+            weight(80.0, 900.0, 0.14, 0.024),
+        )
+
+    sinks = ((1240.0, 0.05, 0.75), (1090.0, 0.095, 0.8), (930.0, 0.145, 0.95))
+    return finish(mix(slide, *(at(level * post(frequency), time) for frequency, time, level in sinks)))
+
+
+@recipe
+def fence_up():
+    """Estacas que sobem: o ferro corre na pedra e cada uma trava com um tranco."""
+    slide = mix(*(band(noise(0.17), frequency, 9.0) for frequency in (640.0, 1130.0, 1890.0, 2950.0)))
+    slide *= 0.55 * hump(0.17, 0.8)
+    stops = ((220.0, 0.12, 1.0), (247.0, 0.155, 0.75), (277.0, 0.19, 0.55), (311.0, 0.225, 0.35))
+
+    def post(frequency):
+        return mix(
+            iron(frequency, 0.26, 0.036), 0.8 * weight(92.0, 1000.0, 0.09, 0.016), 0.5 * click(0.004, 2500.0)
+        )
+
+    return finish(mix(slide, *(at(level * post(frequency), time) for frequency, time, level in stops)))
+
+
+def gem(frequency, seconds, half_life):
+    """Pedra preciosa batida: vidro grosso e claro."""
+    glass = bell(frequency, seconds, half_life, ((1.0, 1.0), (2.32, 0.4), (4.25, 0.22), (6.63, 0.1)))
+    return mix(glass, 0.3 * bell(frequency * 1.004, seconds, half_life * 1.2, ((1.0, 1.0),)))
+
+
+@recipe
+def crystal_orange():
+    """Cristal que passa a laranja: o vidro sobe uma quarta."""
+    tap = mix(0.8 * click(0.004, 3000.0), 0.6 * weight(180.0, 1500.0, 0.05, 0.008))
+    strike = mix(tap, 0.55 * gem(880.0, 0.35, 0.06), at(gem(1174.66, 0.8, 0.14), 0.09))
+    return finish(echo(strike, 0.11, 0.35, 0.25, 3))
+
+
+@recipe
+def crystal_blue():
+    """Cristal que passa a azul: as mesmas duas notas, descendo."""
+    tap = mix(0.8 * click(0.004, 3000.0), 0.6 * weight(180.0, 1500.0, 0.05, 0.008))
+    strike = mix(tap, 0.55 * gem(1174.66, 0.35, 0.06), at(gem(880.0, 0.8, 0.14), 0.09))
+    return finish(echo(strike, 0.11, 0.35, 0.25, 3))
+
+
+@recipe
+def eye_open():
+    """Olho de pedra que abre: a pálpebra raspa, e o olhar acende."""
+    lid = 1.2 * scrape(0.24, 300.0, 760.0, 1.0, 26.0) * hump(0.24, 0.6)
+    knock = thud(160.0, 85.0, 0.1, 0.022)
+    sway = 1.0 + 0.012 * tone(6.5, 0.8)
+    gaze = tone(ramp(277.18, 415.3, 0.8) * sway, 0.8, "triangle") + 0.7 * tone(
+        ramp(329.63, 493.88, 0.8) * sway, 0.8
+    )
+    gaze *= 0.45 * attack_decay(0.8, 0.14, 0.18)
+    glint = 0.4 * ping(2489.0, 0.3, 0.07)
+    return finish(echo(mix(lid, knock, at(gaze, 0.08), at(glint, 0.2)), 0.11, 0.4, 0.3, 3))
+
+
+@recipe
+def pinwheel_turn():
+    """Pás de pano do cata-vento girando no sopro, cada vez mais depressa."""
+    seconds = 0.7
+    turn = tone(ramp(6.0, 12.5, seconds), seconds)
+    sway = 430.0 * (1.0 + 0.3 * turn)
+    sails = low(band(noise(seconds), sway, 1.3), 1500.0) * (0.35 + 0.65 * (0.5 + 0.5 * turn) ** 1.3)
+    return finish(sails * hump(seconds, 0.4))
+
+
+@recipe
+def pinwheel_lock():
+    """Cata-vento que pega embalo e não para mais: o estalo da vareta e duas notas de caixinha
+    de música."""
+    catch = mix(wood(440.0, 0.1, 0.02), 0.5 * click(0.003, 3500.0))
+    notes = mix(0.7 * ping(880.0, 0.4, 0.09), at(0.9 * ping(1318.5, 0.5, 0.12), 0.08))
+    return finish(echo(mix(catch, at(notes, 0.03)), 0.1, 0.35, 0.25, 3))
+
+
+@recipe
+def torch_lit():
+    """Braseiro que pega fogo: o ar puxado, a labareda que abre e o fogo que se assenta."""
+    burn = 0.22 * flame(1.2, 0.25, 0.4, 0.13, 1.7)
+    return finish(mix(flame(0.9, 0.17, 0.12, 0.07), at(burn, 0.12)))
+
+
+@recipe
+def torch_out():
+    """Braseiro que apaga sozinho: um sopro mole e a fumaça que sobe."""
+    sigh = 1.6 * low(high(noise(0.8), 120.0), ramp(1500.0, 420.0, 0.8)) * attack_decay(0.8, 0.12, 0.1)
+    steam = 0.22 * low(high(noise(1.0), 2200.0), 6000.0) * attack_decay(1.0, 0.2, 0.17)
+    return finish(mix(sigh, at(steam, 0.05)))
+
+
+def tock(pitch):
+    """Tique seco de um relógio de parede."""
+    case = 0.7 * struck([pitch * ratio for ratio in (1.0, 1.74, 2.79, 4.19)], 0.06, 0.007, 0.4, 0.2)
+    return finish(mix(case, 0.7 * click(0.003, 2800.0), 0.5 * weight(210.0, 1200.0, 0.03, 0.006)))
+
+
+@recipe
+def plate_tick():
+    """Marca do mostrador da placa que se apaga."""
+    return tock(620.0)
+
+
+@recipe
+def plate_last():
+    """As três últimas marcas, mais agudas: a grade já vai fechar."""
+    return tock(880.0)
+
+
+@recipe
+def fan_gust():
+    """Ventilador que sopra sem parar: uma lufada que emenda na seguinte."""
+    air = band(high(noise(2.0), 120.0), 420.0 + 130.0 * hump(2.0, 0.5), 0.9)
+    return finish(low(air, 1300.0) * hump(2.0, 0.5))
+
+
+@recipe
+def solved():
+    """Charada resolvida: seis notas que sobem e fecham o acorde. Começa depois de um respiro,
+    para o som do que se moveu aparecer antes."""
+    notes = ((440.0, 0.0), (587.33, 0.085), (739.99, 0.17), (659.25, 0.27), (880.0, 0.36), (1174.66, 0.47))
+    voice = ((1.0, 1.0), (2.0, 0.35), (3.0, 0.14), (4.0, 0.06))
+    melody = mix(*(at(0.8 * bell(f, 0.55, 0.16, voice), time) for f, time in notes))
+    chord = mix(*(at(0.3 * bell(f, 0.8, 0.26, voice), 0.47) for f in (587.33, 739.99)))
+    return finish(at(echo(mix(melody, chord), 0.12, 0.4, 0.3, 3), 0.22))
+
+
+@recipe
+def ambush():
+    """Leva de inimigos na arena: três pancadas de tambor de guerra, a última com o ferro das armas."""
+
+    def drum(frequency, level):
+        skin = 0.8 * struck([frequency * ratio for ratio in (1.0, 1.59, 2.14, 2.65, 3.5)], 0.6, 0.1, 0.5, 0.2)
+        return level * mix(
+            skin, 1.1 * burst(0.06, 1500.0, 0.012), 0.9 * weight(frequency * 0.7, 700.0, 0.25, 0.04)
+        )
+
+    weapons = mix(0.5 * iron(147.0, 0.7, 0.1), at(0.35 * iron(196.0, 0.6, 0.08), 0.05))
+    parts = mix(drum(98.0, 0.7), at(drum(98.0, 0.85), 0.15), at(drum(73.42, 1.2), 0.3), at(weapons, 0.3))
+    return finish(echo(parts, 0.12, 0.35, 0.25, 3))
+
+
+# Inimigos e chefes, o que é do corpo e do lugar -----------------------------------
+
+
+@recipe
+def rock_crash():
+    """Pedra do teto que se parte no chão."""
+    hit = crush(mix(weight(58.0, 900.0, 0.4, 0.055), burst(0.08, 3600.0, 0.012)), 1.8)
+    return finish(mix(hit, at(1.1 * stones(0.5, 13, 260.0, 1500.0), 0.05), 0.3 * rubble(0.6, 20, 0.12)))
+
+
+@recipe
+def blade_stick():
+    """Lâmina que se finca no chão e fica vibrando."""
+    bite = mix(
+        1.3 * burst(0.05, 2600.0, 0.009), 1.2 * weight(92.0, 1000.0, 0.14, 0.024), 0.5 * click(0.004, 3000.0)
+    )
+    shiver = 0.35 + 0.65 * (0.5 + 0.5 * tone(ramp(31.0, 22.0, 0.6), 0.6))
+    ring = iron(466.0, 0.6, 0.1) * shiver
+    return finish(mix(bite, at(0.9 * ring, 0.006)))
+
+
+@recipe
+def wall_slam():
+    """Corpo grande que bate na parede: o baque e o reboco caindo."""
+    body = crush(mix(1.2 * weight(46.0, 700.0, 0.5, 0.07), 1.2 * burst(0.06, 3000.0, 0.01)), 1.8)
+    return finish(mix(body, at(stones(0.55, 12, 300.0, 1700.0, 1.3), 0.09), 0.35 * rubble(0.6, 20, 0.12)))
+
+
+@recipe
+def bonk():
+    """Osso na cabeça do cão de guarda: a pancada oca e o corpo que cai."""
+    skull = 0.7 * struck((370.0, 742.0, 1290.0), 0.2, 0.034, 1.0, 0.8)
+    knock = mix(skull, 0.7 * burst(0.02, 2200.0, 0.004), 0.5 * weight(150.0, 900.0, 0.08, 0.014))
+    drop = mix(weight(58.0, 520.0, 0.26, 0.04), 0.5 * burst(0.09, 900.0, 0.02))
+    return finish(mix(knock, at(0.9 * drop, 0.26)))
+
+
+@recipe
+def wing_beat():
+    """Duas batidas de asa pesada."""
+    n = 0.4
+    push = low(band(high(noise(n), 100.0), 260.0 + 260.0 * hump(n, 0.25), 0.8), 1300.0) * attack_decay(
+        n, 0.08, 0.055
+    )
+    return finish(mix(push, at(0.85 * push, 0.27)))
+
+
+@recipe
+def perch_land():
+    """Pouso na plataforma: o corpo de pedra e as garras."""
+    body = mix(1.2 * weight(66.0, 900.0, 0.24, 0.034), burst(0.05, 2400.0, 0.009))
+    claws = 0.8 * scrape(0.16, 1500.0, 900.0, 1.4, 55.0) * attack_decay(0.16, 0.01, 0.035)
+    return finish(
+        echo(mix(body, at(claws, 0.02), at(0.9 * stones(0.32, 6, 400.0, 1500.0), 0.05)), 0.1, 0.3, 0.14, 2)
+    )
+
+
+@recipe
+def burrow():
+    """Toupeira que se enterra: as patas cavando, cada vez mais fundo."""
+    scoops = []
+    for i in range(4):
+        dirt = 2.0 * low(noise(0.12), 1500.0 - 260.0 * i) * attack_decay(0.12, 0.024, 0.021)
+        clods = 0.45 * crackle(0.11, 6, 500.0, 1700.0 - 250.0 * i, 0.8)
+        scoops.append(at((1.0 - 0.14 * i) * mix(dirt, clods), 0.115 * i + 0.012 * (i % 2)))
+    return finish(mix(*scoops, at(0.35 * stones(0.45, 6, 280.0, 900.0, 0.8), 0.12)))
+
+
+def drill(pitch_from, pitch_to, seconds):
+    """Broca girando: um motor de dentes tortos."""
+    pitch = ramp(pitch_from, pitch_to, seconds)
+    motor = tone(pitch, seconds, "saw") + 0.7 * tone(pitch * 1.52, seconds, "square")
+    teeth = 0.6 + 0.4 * tone(pitch / 4.0, seconds, "square")
+    return band(motor, pitch * 5.0, 0.7) * teeth
+
+
+@recipe
+def drill_warn():
+    """A broca vem subindo debaixo do chão."""
+    seconds = 0.95
+    swell = ramp(0.2, 1.0, seconds, "lin") * hump(seconds, 0.75)
+    rise = low(drill(66.0, 150.0, seconds), 800.0) * swell
+    ground = 3.4 * low(high(noise(seconds), 70.0), ramp(220.0, 560.0, seconds)) * swell
+    clods = 1.1 * stones(seconds, 18, 280.0, 1100.0, 0.7) * swell
+    return finish(mix(0.25 * rise, ground, clods))
+
+
+@recipe
+def drill_burst():
+    """A toupeira rompe o chão com a broca."""
+    boom = crush(
+        mix(
+            weight(56.0, 900.0, 0.6, 0.08), 0.8 * low(noise(0.8), ramp(3600.0, 260.0, 0.8)) * decay(0.8, 0.08)
+        ),
+        2.0,
+    )
+    whine = 0.6 * low(drill(330.0, 90.0, 0.6), 3200.0) * attack_decay(0.6, 0.01, 0.16)
+    return finish(mix(boom, whine, at(0.9 * stones(0.6, 14, 280.0, 1600.0), 0.05)))
+
+
+@recipe
+def yank():
+    """Guia que arranca a toupeira da parede: a correia estica e range, a pedra estala e ela voa."""
+    stretch = creak(0.17, 70.0, 190.0, (420.0, 760.0, 1300.0)) * hump(0.17, 0.85)
+    pop = crush(mix(weight(84.0, 1300.0, 0.16, 0.028), burst(0.05, 4200.0, 0.009)), 1.6)
+    away = 1.2 * low(noise(0.3), ramp(700.0, 2200.0, 0.3)) * hump(0.3, 0.35)
+    return finish(
+        mix(0.9 * stretch, at(pop, 0.16), at(0.5 * stones(0.3, 7, 400.0, 1700.0), 0.18), at(0.6 * away, 0.18))
+    )
+
+
+@recipe
+def ring_relight():
+    """Anel do espantalho que volta a pegar fogo, de uma ponta à outra."""
+    burn = 0.25 * flame(1.4, 0.4, 0.5, 0.14, 1.7)
+    return finish(mix(flame(1.2, 0.3, 0.26, 0.1, 0.9), at(burn, 0.15)))
+
+
+# Itens de lançar -----------------------------------------------------------------
+
+
+@recipe
+def boomerang_throw():
+    """Osso bumerangue girando ao sair da pata."""
+    seconds = 0.6
+    turn = tone(ramp(11.0, 9.0, seconds), seconds)
+    air = band(band(noise(seconds), 760.0 * (1.0 + 0.32 * turn), 2.4), 760.0 * (1.0 + 0.32 * turn), 1.2)
+    return finish(air * (0.25 + 0.75 * (0.5 + 0.5 * turn) ** 1.3) * attack_decay(seconds, 0.05, 0.16))
+
+
+@recipe
+def boomerang_catch():
+    """O osso de volta na pata."""
+    bone = 0.8 * struck((620.0, 1010.0, 1650.0, 2500.0), 0.14, 0.017, 0.5, 0.2)
+    return finish(mix(1.3 * burst(0.09, 1500.0, 0.014), weight(120.0, 900.0, 0.1, 0.018), at(bone, 0.018)))
+
+
+@recipe
+def bone_clack():
+    """O osso bate em coisa dura e quica."""
+
+    def tap(frequency):
+        bone = 0.8 * struck((frequency, frequency * 1.62, frequency * 2.57), 0.08, 0.011, 0.5, 0.2)
+        return mix(bone, 0.9 * burst(0.02, 3000.0, 0.004), 0.5 * weight(140.0, 1000.0, 0.05, 0.01))
+
+    return finish(mix(tap(830.0), at(0.55 * tap(990.0), 0.07), at(0.3 * tap(930.0), 0.115)))
+
+
+def ratchet(rate_from, rate_to, seconds):
+    """Carretel da guia: um dente por vez, de rate_from a rate_to por segundo, nenhum igual ao outro."""
+    out = np.zeros(samples(seconds))
+    time = 0.0
+    while time < seconds - 0.03:
+        pitch = 1420.0 * _rng.uniform(0.92, 1.08)
+        tooth = mix(
+            0.7 * struck((pitch, pitch * 1.78, pitch * 2.9), 0.025, 0.0035, 0.3, 0.1),
+            0.5 * click(0.002, 2500.0),
+        )
+        start = samples(time)
+        out[start : start + len(tooth)] += _rng.uniform(0.6, 1.0) * tooth
+        time += 1.0 / (rate_from * (rate_to / rate_from) ** (time / seconds) * _rng.uniform(0.9, 1.1))
+    return out
+
+
+@recipe
+def leash_throw():
+    """Guia que se desenrola, cada vez mais depressa."""
+    strap = band(noise(0.38), ramp(520.0, 1150.0, 0.38), 1.3) * attack_decay(0.38, 0.09, 0.09)
+    return finish(mix(ratchet(20.0, 34.0, 0.36), 0.7 * strap))
+
+
+@recipe
+def leash_snap():
+    """O mosquetão da guia prende: a mola abre e fecha."""
+
+    def clip(frequency):
+        return mix(
+            0.9 * iron(frequency, 0.05, 0.007),
+            0.8 * click(0.004, 2200.0),
+            0.5 * weight(190.0, 1500.0, 0.03, 0.006),
+        )
+
+    return finish(mix(0.6 * clip(620.0), at(clip(510.0), 0.045)))
+
+
+@recipe
+def leash_reel():
+    """Guia que se recolhe e puxa o Giorgino."""
+    strap = band(noise(0.46), ramp(1100.0, 480.0, 0.46), 1.3) * attack_decay(0.46, 0.06, 0.12)
+    stop = mix(
+        0.9 * iron(520.0, 0.07, 0.01), 0.6 * click(0.004, 2200.0), 0.6 * weight(150.0, 1300.0, 0.05, 0.01)
+    )
+    return finish(mix(ratchet(36.0, 19.0, 0.42), 0.7 * strap, at(stop, 0.43)))
+
+
+# Blocos ---------------------------------------------------------------------------
+
+
+@recipe
+def block_drop():
+    """Bloco pesado que assenta na casa."""
+    drop = crush(mix(weight(54.0, 700.0, 0.34, 0.045), 1.1 * burst(0.05, 2600.0, 0.008)), 1.7)
+    return finish(mix(drop, at(0.45 * stones(0.25, 5, 350.0, 1500.0), 0.04)))
+
+
+@recipe
+def switch_lock():
+    """Botão do chão travado pelo bloco: afunda até o fim e o ferrolho entra."""
+    press = mix(weight(78.0, 900.0, 0.14, 0.022), 0.8 * burst(0.04, 2600.0, 0.007))
+    latch = mix(
+        0.9 * iron(330.0, 0.14, 0.02), 0.7 * click(0.004, 2500.0), 0.5 * weight(110.0, 1000.0, 0.06, 0.012)
+    )
+    return finish(mix(press, at(latch, 0.1)))
 
 
 # Inimigos -----------------------------------------------------------------------
@@ -586,20 +1213,29 @@ def enemy_die():
 
 @recipe
 def enemy_windup():
-    rough = 0.5 + np.abs(low(noise(0.25), 35.0)) * 6.0
-    growl = band(tone(ramp(85.0, 110.0, 0.25), 0.25, "saw"), 420.0, 1.5) * rough
-    return finish(growl * hump(0.25, 0.6))
+    """Preparo do golpe: um rosnado curto, com a boca que se abre."""
+    seconds = 0.4
+    jaw = hump(seconds, 0.5)
+    mouth = ((460.0 + 440.0 * jaw, 1.0), (1350.0 + 650.0 * jaw, 0.7), (2900.0, 0.25))
+    return finish(low(roar(185.0 + 65.0 * jaw, seconds, mouth, 0.8, 0.25), 4500.0) * hump(seconds, 0.45))
 
 
 @recipe
 def enemy_lunge():
-    return finish(whoosh(0.12, 450.0, 1500.0, 1.2, 0.3))
+    """Bote: o corpo corta o ar."""
+    sweep = 300.0 + 560.0 * hump(0.3, 0.35)
+    air = low(band(high(noise(0.3), 200.0), sweep, 1.5), 2000.0) * attack_decay(0.3, 0.07, 0.04)
+    return finish(air)
 
 
 @recipe
 def grenade_throw():
-    spin = 0.55 + 0.45 * tone(26.0, 0.22)
-    return finish(whoosh(0.22, 700.0, 1800.0, 1.5, 0.4) * spin)
+    """Granada girando no ar."""
+    seconds = 0.34
+    turn = tone(ramp(13.0, 10.0, seconds), seconds)
+    sway = 620.0 * (1.0 + 0.3 * turn)
+    air = band(band(noise(seconds), sway, 2.0), sway, 1.1)
+    return finish(air * (0.3 + 0.7 * (0.5 + 0.5 * turn)) * attack_decay(seconds, 0.05, 0.1))
 
 
 @recipe
@@ -615,10 +1251,12 @@ def grenade_burst():
 
 @recipe
 def boss_wake():
-    rough = 0.4 + np.abs(low(noise(0.8), 25.0)) * 7.0
-    grind = low(noise(0.8), 500.0) * rough
-    voice = band(tone(ramp(55.0, 75.0, 0.8), 0.8, "saw"), 300.0, 1.2)
-    return finish(mix(grind, 1.2 * voice) * hump(0.8, 0.4))
+    """Chefe que acorda: a boca se abre, o rugido sobe do peito, e a sala responde."""
+    seconds = 1.2
+    jaw = hump(seconds, 0.36)
+    mouth = ((290.0 + 410.0 * jaw, 1.0), (740.0 + 570.0 * jaw, 0.75), (2200.0 + 300.0 * jaw, 0.28))
+    voice = roar(92.0 + 58.0 * jaw, seconds, mouth, 1.2, 0.35) * hump(seconds, 0.34)
+    return finish(echo(low(voice, 3900.0), 0.12, 0.35, 0.25, 3))
 
 
 @recipe
@@ -708,8 +1346,9 @@ def save():
 
 @recipe
 def switch_press():
-    """Interruptor afundando: um estalo e uma pancada curta de pedra."""
-    return finish(mix(click(0.004, 4000.0), thud(180.0, 90.0, 0.12, 0.03)))
+    """Interruptor afundando: a laje cede e encosta no fundo."""
+    slab = mix(weight(88.0, 1200.0, 0.14, 0.02), 0.6 * burst(0.03, 2800.0, 0.005))
+    return finish(mix(0.45 * slab, at(slab, 0.035), at(0.25 * iron(330.0, 0.12, 0.018), 0.035)))
 
 
 @recipe
@@ -726,8 +1365,9 @@ def block_drag():
 
 @recipe
 def switch_release():
-    """Interruptor voltando: a pancada ao contrário, mais leve."""
-    return finish(mix(0.6 * click(0.003, 3000.0), thud(110.0, 170.0, 0.1, 0.03)))
+    """Interruptor voltando: a mesma laje, mais leve, para cima."""
+    slab = mix(weight(118.0, 1500.0, 0.1, 0.014), 0.5 * burst(0.025, 3200.0, 0.004))
+    return finish(mix(0.7 * slab, at(0.35 * slab, 0.04)))
 
 
 # Menus --------------------------------------------------------------------------

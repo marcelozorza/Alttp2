@@ -93,7 +93,7 @@ func _try_open(player: Player, now: int) -> void:
 		opened = true
 		_open_tick = now
 		_shape.set_deferred("disabled", true)
-		Sfx.play(&"door_unlock")
+		Sfx.play(&"boss_gate_open" if needs_boss_key else &"gate_open", self, size)
 		_flash_lock()
 		if needs_boss_key:
 			# O portão do chefe é pesado, e o chão sente.
@@ -105,7 +105,7 @@ func _try_open(player: Player, now: int) -> void:
 				BlockArt.raise_dust(self, Vector2(size.x, 0.0))
 	elif now - _shake_tick > SHAKE_COOLDOWN_TICKS:
 		_shake_tick = now
-		Sfx.play(&"door_locked")
+		Sfx.play(&"boss_gate_locked" if needs_boss_key else &"door_locked", self, size)
 
 
 ## A fechadura brilha quando a chave entra.
