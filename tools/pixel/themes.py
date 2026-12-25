@@ -663,7 +663,8 @@ def ledges(floor, wall, face, dim):
 
 # plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos: no moinho,
 # mais escuro que o de agora, uma tábua em cada bloco sai salpicada. dim é quantos tons descem as
-# quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco.
+# quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco. abyss
+# é a rampa da luz que sobe do abismo, no tema que tem um.
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
@@ -673,7 +674,7 @@ THEMES = {
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
-    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), dim=1),
+    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), abyss="purple", dim=1),
 }
 
 
@@ -775,6 +776,12 @@ def atlas(name):
     if name != "sky":
         for i, image in enumerate(brinks.pieces(spec, seed + 61, **spec.get("hole", {}))):
             put(image, 22 + i % 2, 12 + i // 2)
+    if "abyss" in spec:
+        north = hole_pieces(wall, seed + 51, faces[0], 1, spec["abyss"])
+        put(brinks.underlit(north, spec["abyss"], 1), 20, 4)
+        around = brinks.pieces(spec, seed + 61, spec["abyss"], endless=True)
+        for i, piece in enumerate(brinks.ENDLESS):
+            put(around[piece], 20 + i % 4, 5 + i // 4)
     put(piers.pier(name, spec), 4, 0)
     for i, image in enumerate(emblems.pieces(name, spec)):
         put(image, 16, i * 4)

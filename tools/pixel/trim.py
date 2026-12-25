@@ -114,14 +114,15 @@ def frame_castle(plan, spec):
 
 
 def frame_keep(plan, spec):
-    """Faixa de pedra negra com um filete vermelho."""
+    """Faixa de pedra negra com um filete vinho. O vermelho é o da luz das tochas nele: aceso por
+    igual, o filete contornava parede, plataforma e buraco com a mesma força."""
     ramp, seed = spec["f"], spec["seed"]
     grain = plan.grain(16, seed + 200)
     height, tone, joint = _blocks(plan, 48, 0, 12, seed, 0.03)
     value = 0.26 + tone + relief(height * 1.4 + grain * 1.2, 0.12) + (grain - 0.5) * 0.06 - 0.12 * joint
     _band(plan, 0, 12, value, ramp)
     _band(plan, 12, 17, 0.08, ramp)
-    shine = np.where((plan.x + plan.y) % 48 < 6, 3, 2)
+    shine = np.where((plan.x + plan.y) % 48 < 6, 2, 1)
     plan.fill((plan.square >= 13) & (plan.square < 16), shine, "red")
 
 
