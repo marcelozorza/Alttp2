@@ -51,13 +51,16 @@ func _ready() -> void:
 	_viewport.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)
 	_frame.size = RENDER
 	_curtain.process_mode = Node.PROCESS_MODE_ALWAYS
+	var looks := FirstLooks.new()
+	_curtain_layer.add_child(looks)
 	_curtain_layer.add_child(_curtain)
 	_pointer = Pointer.new(_viewport)
 	add_child(_pointer)
 	resized.connect(_fit)
 	_fit()
 	_replace(first_scene)
-	_raise_curtain()
+	await _raise_curtain()
+	looks.queue_free()
 
 
 func _exit_tree() -> void:

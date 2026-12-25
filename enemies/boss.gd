@@ -54,8 +54,19 @@ const DOORWAY_REACH := 11.0
 ## aviso da investida ser visto (world/camera_follow.gd).
 const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
 
+## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
+## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.
+const WAKE_LEAD := 28
+## Ticks de uma volta do galope no desenho da investida. O som dela soa de novo a cada uma.
+const STRIDE_TICKS := 16
+
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
+
+@export_group("Voz")
+## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus.
+@export var wake_sound := &"crab_wake"
+@export var warning_sound := &"crab_warn"
 
 @export_group("Vida")
 ## Segundos até a casca de gelo voltar depois de quebrada.
@@ -140,10 +151,7 @@ func reset() -> void:
 ## Liga ou desliga o chefe quando o personagem entra ou sai da sala.
 func set_active(active: bool) -> void:
 	reset()
-	var running := active and not _defeated
-	_set_running(running)
-	if running:
-		Shockwave.prepare(self)
+	_set_running(active and not _defeated)
 
 
 ## Com a casca, só o fogo tem efeito, e ele quebra a casca. Sem a casca, cada
@@ -177,9 +185,27 @@ func _break_shell(sound: StringName) -> void:
 	Sfx.play(sound, self)
 
 
+## Conta os ticks que faltam para a casca voltar. O som começa antes e fecha com ela: quem
+## está batendo ouve que o tempo acaba.
+func _regrow(left: int) -> void:
+	if left == GameMath.ticks(_regrow_lead()):
+		Sfx.play(_regrow_sound(), self)
+	_shell = left <= 0
+
+
+func _regrow_ticks_left() -> int:
+	return GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+
+
 ## O som da casca que volta, do material dela.
 func _regrow_sound() -> StringName:
 	return &"stone_regrow" if stone_shell else &"shell_regrow"
+
+
+## Segundos entre o começo desse som e o instante em que a casca fecha nele. Os dois de casca
+## correm enquanto ela pisca.
+func _regrow_lead() -> float:
+	return REGROW_WARNING_TIME
 
 
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
@@ -211,14 +237,23 @@ func _physics_process(delta: float) -> void:
 		_check_charge_hit()
 	if fills_arena:
 		_keep_player_in()
+	_play_state_sounds()
 	_update_visuals()
+
+
+## O que soa no meio de um estado: ele acorda enquanto se levanta e galopa enquanto investe.
+func _play_state_sounds() -> void:
+	var elapsed := Clock.tick - _state_tick
+	if _state == State.DORMANT and elapsed == _state_ticks() - WAKE_LEAD:
+		Sfx.play(wake_sound, self)
+	elif _state == State.CHARGE and elapsed % STRIDE_TICKS == 0:
+		Sfx.play(&"boss_charge", self)
 
 
 func _update_state() -> void:
 	var now := Clock.tick
-	if not _shell and now - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
-		_shell = true
-		Sfx.play(_regrow_sound(), self)
+	if not _shell:
+		_regrow(_regrow_ticks_left())
 	_face_player()
 	if now - _state_tick < _state_ticks():
 		return
@@ -337,17 +372,10 @@ func _stir() -> void:
 	Debris.spout(self, global_position, {&"small": 3}, 4, 0.8, 0.0, false)
 
 
-## Troca de estado. O despertar, os avisos e a investida têm som.
+## Troca de estado. Os avisos têm som.
 func _enter(state: State) -> void:
-	if state != _state:
-		match state:
-			State.APPROACH:
-				if _state == State.DORMANT:
-					Sfx.play(&"boss_wake", self)
-			State.SLAM_WINDUP, State.CHARGE_WINDUP:
-				Sfx.play(&"boss_windup", self)
-			State.CHARGE:
-				Sfx.play(&"boss_charge", self)
+	if state != _state and state in [State.SLAM_WINDUP, State.CHARGE_WINDUP]:
+		Sfx.play(warning_sound, self)
 	_state = state
 	_state_tick = Clock.tick
 
@@ -369,7 +397,7 @@ func _sheet_now() -> SpriteSheet:
 		return core_sheet
 	var returning := false
 	if not _shell:
-		var left := GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+		var left := _regrow_ticks_left()
 		returning = left < GameMath.ticks(REGROW_WARNING_TIME) and posmod(left, 10) < 4
 	return shell_sheet if _shell or returning else _exposed_sheet()
 

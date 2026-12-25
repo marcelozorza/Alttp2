@@ -38,6 +38,8 @@ const RAGE_BEAT := 0.12
 ## Laranja da armadura em brasa, que esfria até o fim de ember_time.
 const EMBER_FLASH := Color(1.0, 0.36, 0.04, 0.72)
 const EMBER_COLD := 0.5
+## Segundos do som armor_forge até a última placa travar.
+const FORGE_TIME := 0.42
 ## Quanto do alto da tela não mostra o aviso dele: a barra do HUD e meio corpo.
 const HIDDEN_TOP := CameraFollow.HUD_HEIGHT + 40.0
 ## Quanto a investida passa de onde o Giorgino estava, em pixels.
@@ -174,6 +176,11 @@ func _reforge() -> void:
 
 func _regrow_sound() -> StringName:
 	return &"armor_forge"
+
+
+## As placas voltam uma a uma e travam logo, porque ele também se refaz de repente.
+func _regrow_lead() -> float:
+	return FORGE_TIME
 
 
 ## A armadura refeita sai em brasa, e a conta das lâminas recomeça.

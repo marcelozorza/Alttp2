@@ -10,6 +10,7 @@ size = Vector2(24, 12)
 [node name="IceSlime" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+warning_sound = &"ice_rattle"
 mass = 1.0
 restitution = 0.5
 friction = 1000.0

@@ -28,6 +28,8 @@ const POOL_FADE_TICKS := 30
 @export_range(0.0, 10.0, 0.5) var sword_lock_time := 3.0
 ## Dano em quem estiver na área. Zero não machuca.
 @export_range(0, 10, 1) var damage := 0
+## Som do estouro (audio/sfx.gd): cada coisa estoura como o que ela é.
+@export var burst_sound := &"grenade_burst"
 
 @export_group("Desenho")
 ## O que voa (sequência fly), o aviso da área (aim) e o estouro (burst).
@@ -105,7 +107,7 @@ func _burst_ticks() -> int:
 
 func _explode() -> void:
 	_burst_tick = Clock.tick
-	Sfx.play(&"grenade_burst", self)
+	Sfx.play(burst_sound, self)
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2.ONE * float(area_tiles * ChapterMap.TILE)
 	for target: Object in Probe.new(shape, global_position).touched(self):

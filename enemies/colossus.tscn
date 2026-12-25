@@ -11,6 +11,8 @@ size = Vector2(56, 24)
 [node name="Colossus" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+wake_sound = &"cerberus_wake"
+warning_sound = &"cerberus_warn"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0

@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://itvq5e2qdlfc"
-path="res://.godot/imported/boss_windup.wav-0f49b53b66e1d9685767b14d0d2dbfb4.sample"
+uid="uid://uubqsg652c6h"
+path="res://.godot/imported/bomb_hiss.wav-34aa48d97178657585cc633230393b80.sample"
 
 [deps]
 
-source_file="res://audio/sfx/boss_windup.wav"
-dest_files=["res://.godot/imported/boss_windup.wav-0f49b53b66e1d9685767b14d0d2dbfb4.sample"]
+source_file="res://audio/sfx/bomb_hiss.wav"
+dest_files=["res://.godot/imported/bomb_hiss.wav-34aa48d97178657585cc633230393b80.sample"]
 
 [params]
 

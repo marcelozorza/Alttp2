@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://b1ej5wp4m0jkv"
-path="res://.godot/imported/boss_wake.wav-29de4b88e4f4c30d48ca174dbd866c65.sample"
+uid="uid://l72kk6s443fe"
+path="res://.godot/imported/wing_flap.wav-289a4b08a6eac4af16f3b3bca3320f68.sample"
 
 [deps]
 
-source_file="res://audio/sfx/boss_wake.wav"
-dest_files=["res://.godot/imported/boss_wake.wav-29de4b88e4f4c30d48ca174dbd866c65.sample"]
+source_file="res://audio/sfx/wing_flap.wav"
+dest_files=["res://.godot/imported/wing_flap.wav-289a4b08a6eac4af16f3b3bca3320f68.sample"]
 
 [params]
 

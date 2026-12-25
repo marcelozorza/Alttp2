@@ -138,20 +138,23 @@ func has_rug(cell: Vector2i) -> bool:
 ## O maior pedaço de piso livre em que cabe a menor das peças, e o igual a ele do outro
 ## lado da sala, se houver.
 func open_floors() -> Array[Rect2i]:
+	var least: Vector2i = _look.emblems.back()
+	var spans := _spans()
 	var widest := Rect2i()
-	for corner: Vector2i in ChapterMap.cells_in(_area).filter(_map.is_clear):
-		# Dali até o fim da sala, já não cabe um maior.
-		if Rect2i(corner, _area.end - corner).get_area() <= widest.get_area():
+	for corner: Vector2i in ChapterMap.cells_in(_area):
+		var span: Vector2i = spans.get(corner, Vector2i.ZERO)
+		if span.y < least.y:
 			continue
-		var place := Rect2i(corner, _look.emblems.back())
-		if not is_open(place):
+		# Ele cresce para o leste com a altura da menor peça e, dessa largura, para o sul.
+		var size := Vector2i(span.x, least.y)
+		for y: int in range(1, least.y):
+			size.x = mini(size.x, spans[corner + Vector2i(0, y)].x)
+		if size.x < least.x:
 			continue
-		while _continues(place, Rect2i(place.end.x, corner.y, 1, place.size.y)):
-			place.size.x += 1
-		while _continues(place, Rect2i(corner.x, place.end.y, place.size.x, 1)):
-			place.size.y += 1
-		if place.get_area() > widest.get_area():
-			widest = place
+		while size.y < span.y and spans[corner + Vector2i(0, size.y)].x >= size.x:
+			size.y += 1
+		if size.x * size.y > widest.get_area():
+			widest = Rect2i(corner, size)
 	if not widest.has_area():
 		return []
 	var across := _area.position.x + _area.end.x - widest.end.x
@@ -161,9 +164,25 @@ func open_floors() -> Array[Rect2i]:
 	return [widest, twin]
 
 
-## Verdadeiro se a fileira de casas ao lado de um piso livre continua o mesmo piso.
-func _continues(place: Rect2i, row: Rect2i) -> bool:
-	return is_open(row) and _map.height_level(row.position) == _map.height_level(place.position)
+## Quantas casas livres da mesma altura seguem de cada uma para o leste e para o sul, com
+## ela. Conferir de novo cada pedaço de cada canto pesava na entrada da dungeon.
+func _spans() -> Dictionary[Vector2i, Vector2i]:
+	var spans: Dictionary[Vector2i, Vector2i] = {}
+	var cells := ChapterMap.cells_in(_area)
+	cells.reverse()
+	for cell: Vector2i in cells:
+		if not _map.is_clear(cell) or _taken.has(cell):
+			continue
+		var level := _map.height_level(cell)
+		var span := Vector2i.ONE
+		var east := cell + Vector2i.RIGHT
+		if spans.has(east) and _map.height_level(east) == level:
+			span.x += spans[east].x
+		var south := cell + Vector2i.DOWN
+		if spans.has(south) and _map.height_level(south) == level:
+			span.y += spans[south].y
+		spans[cell] = span
+	return spans
 
 
 ## Onde bate a gota de cada poça.

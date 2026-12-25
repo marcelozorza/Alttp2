@@ -52,6 +52,9 @@ func _init(map: ChapterMap, shape: WallShape, decor: RoomDecor, taken: Array[Rec
 	_look = decor.look
 	var keys := Rect2(KEYS.position + Vector2(decor.area.position) * TileAtlas.TILE, KEYS.size)
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
+		# Quase todas as casas ficam de fora já aqui, longe das paredes dos lados.
+		if not (map.is_wall(cell + Vector2i.LEFT) or map.is_wall(cell + Vector2i.RIGHT)):
+			continue
 		if not (map.is_clear(cell) or map.is_pit(cell)):
 			continue
 		for side: Vector2i in SIDES:

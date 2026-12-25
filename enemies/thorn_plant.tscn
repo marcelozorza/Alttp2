@@ -10,6 +10,7 @@ size = Vector2(24, 16)
 [node name="ThornPlant" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+warning_sound = &"snake_hiss"
 mass = 6.0
 restitution = 0.2
 friction = 1800.0
