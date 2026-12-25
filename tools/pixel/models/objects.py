@@ -5,7 +5,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, Model
+from ..sdf import LIGHT, PITCH, Material, Model, rotation
 from .doors import KEYHOLE, deep
 from .props import grain
 
@@ -41,35 +41,112 @@ PAW = [
 ]
 
 
+# Quantos graus a tampa do baú gira até encostar atrás, e o raio dos cantos dela.
+LID_TURN, LID_CORNER = 156.0, 7.0
+
+
+def _barrel(wide, deep, corner=6.0):
+    """A altura da curva de dentro da tampa em cada ponto, com as duas pontas arredondadas."""
+
+    def height(x, along):
+        end = np.clip((np.abs(x) - wide + corner) / corner, 0, 1)
+        return deep * np.sqrt(np.clip(1 - (along / deep) ** 2, 0, 1) * np.clip(1 - end**2, 0, 1))
+
+    return height
+
+
+def _lining(turn, wide, deep, lit):
+    """O forro da tampa, que é oca. Cada ponto da abertura mostra o tom do fundo que se vê por
+    ele: escuro no alto, onde a curva olha para baixo, e claro junto da dobradiça."""
+    height, look = _barrel(wide, deep), math.radians(turn) - PITCH
+    rise, run = math.sin(look), -math.cos(look)
+    # A luz está no espaço da câmera, e aqui ela é a que a tampa vê.
+    lx, ly, lz = LIGHT @ rotation(-math.degrees(look))
+
+    def paint(local, _point, _part):
+        x, along, far = local[:, 0], local[:, 2], np.zeros(len(local))
+        for _ in range(90):
+            far += np.where(rise * far < height(x, along + run * far), 0.4, 0.0)
+        at, step = along + run * far, 0.3
+        across = (height(x + step, at) - height(x - step, at)) / (2 * step)
+        down = (height(x, at + step) - height(x, at - step)) / (2 * step)
+        tone = 0.05 + 0.52 * np.clip((across * lx - ly + down * lz) / np.sqrt(1 + across**2 + down**2), 0, 1)
+        if lit:
+            tone += 0.18 * np.clip(1 - (along + deep) / 12.0, 0, 1)
+        strap = np.abs(np.abs(x) - 7.6) < 1.0
+        return {"gold": strap}, (tone + np.where(strap, 0.12, 0.0)).astype(np.float32)
+
+    return Material("wine", glow=0.0, paint=paint)
+
+
+def _mouth(back, front, wide, lit):
+    """A boca do baú mostra a tábua de trás, que escurece até o preto. Com o prêmio ainda lá
+    dentro, a luz dele sobe do fundo."""
+
+    def paint(_local, point, _part):
+        x, z = np.abs(point[:, 0]), point[:, 2]
+        deep = (z - back) * math.tan(PITCH)
+        board = (x > wide - 1.8) & (deep < 6.5) | (deep < 2.0)
+        tone, black = np.where(board, 0.20, 0.05), (deep >= 4.4) & (x <= wide - 1.8)
+        glow = 0.92 - (front - z) / 14.0 - (x / 17.0) ** 8
+        gold = glow > 0.20 if lit else np.zeros(len(x), bool)
+        return {"coat": black & ~gold, "gold": gold}, np.where(gold, np.clip(glow, 0, 0.82), tone).astype(np.float32)
+
+    return Material("wine", glow=0.0, paint=paint)
+
+
+def _panel(shift):
+    """O painel da frente: a beira do alto na luz e a de baixo na sombra."""
+    tones = lambda _local, at, _part: ({}, np.select([at[:, 1] > 13.4, at[:, 1] > 6.6], [0.26, 0.10], -0.07).astype(np.float32))
+    return Material("red", contrast=0.35, shift=shift, paint=tones)
+
+
+def _open_lid(m, t, wide, deep, gold, full):
+    """A tampa em meia cana, na dobradiça: a casca vermelha de pontas de ouro, o forro e a
+    moldura de cantos redondos."""
+    turn, ends = LID_TURN * t, lambda local: np.abs(local[:, 0]) > wide - 5.0
+    shell = Material("red", gloss=0.4, shift=-0.12 if full else -0.28, paint=lambda local, _at, _part: ({"gold": ends(local)}, 0.15 * ends(local)))
+    with m.push((0, 17.4, -26.0), (-turn, 0, 0)):
+        m.vault((0, 0.4, deep), wide, deep, shell, round=6.0)
+        m.vault((0, -0.4, deep), wide - 1.4, deep - 1.2, _lining(turn, wide - 2.6, deep - 1.6, full), round=6.0)
+        m.box((0, 0.2, 0.6), (wide - 2.0, 1.3, 1.1), Material("gold", shift=-0.36))
+        thick, front = 1.9, 2 * deep - LID_CORNER
+        bend = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in (0, 22.5, 45, 67.5, 90)]
+        half = [(wide - thick, 0.0)] + [(wide - LID_CORNER + (LID_CORNER - thick) * c, front + (LID_CORNER - thick) * s) for c, s in bend]
+        path = half + [(-x, z) for x, z in reversed(half)]
+        for (ax, az), (bx, bz) in zip(path, path[1:]):
+            m.limb((ax, 0.2, az), (bx, 0.2, bz), thick, thick, gold)
+        m.box((0, -1.4, 2 * deep - 1.6), (4.2, 2.4, 2.6), gold, round=0.9)
+
+
 def chest(t, full=True):
-    """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1, e
-    full acende o brilho do que há dentro."""
+    """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1. full é o que
+    ainda tem o prêmio dentro, e sem ele o ouro e o vermelho descem um tom."""
     m = Model()
     wide, half, z = 20.0, 13.5, -13.5
-    m.box((0, 8.6, z), (wide, 8.6, half), RED, round=1.6)
+    gold = GOLD if full else Material("gold", gloss=0.18, shift=-0.17, contrast=0.85)
+    red = _panel(0.0 if full else -0.17) if t > 0 else RED
+    m.box((0, 8.6, z), (wide, 8.6, half), red, round=1.6)
     for x in (-wide + 2.4, wide - 2.4):
-        m.box((x, 8.6, z), (3.0, 9.2, half + 0.8), GOLD, round=1.2)
-    m.box((0, 1.8, z), (wide + 0.6, 1.8, half + 0.8), GOLD, round=0.9)
+        m.box((x, 8.6, z), (3.0, 9.2, half + 0.8), gold, round=1.2)
+    m.box((0, 1.8, z), (wide + 0.6, 1.8, half + 0.8), gold, round=0.9)
+    m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), gold, round=0.7)
     if t > 0:
-        m.box((0, 16.6, z), (wide - 3.0, 1.2, half - 2.6), MOUTH)
-        if t > 0.5 and full:
-            m.ball((0, 16.0, z), (11, 3.4, 7), WARM)
-    m.box((0, 16.2, z + half - 0.6), (wide, 1.7, 1.5), GOLD, round=0.7)
-    # Tampa arredondada, com a dobradiça atrás.
-    with m.push((0, 17.4, z - half + 1), (-112 * t, 0, 0)):
+        # A boca, a fechadura, que a lingueta cobria, e a tampa, que fica um pouco menor que a
+        # caixa por estar mais longe de quem olha.
+        back, front, inner = 1.6 - 2 * half, -2.0, wide - 2.4
+        m.box((0, 17.2, (back + front) / 2), (inner, 0.9, (front - back) / 2), _mouth(back, front, inner, full))
+        m.box((0, 12.0, 0.4), (4.8, 5.2, 1.6), gold, round=1.0)
+        m.stamp((0, 11.4, 2.2), KEYHOLE, {"k": "#120d18"}, depth=7)
+        _open_lid(m, t, wide - 1.4 * min(t, 1.0), half - 1.5 * min(t, 1.0), gold, full)
+        return m
+    with m.push((0, 17.4, z - half + 1)):
         m.vault((0, 0.6, half - 1), wide, half + 0.2, LID, round=1.4)
         for x in (-wide + 2.4, wide - 2.4):
             m.vault((x, 0.4, half - 1), 3.0, half + 1.0, GOLD, round=1.0)
-        if t > 0:
-            # Por dentro, o forro escuro, com a moldura de ouro em volta.
-            for edge in (0.4, 2 * half - 2.4):
-                m.box((0, 0.8, edge), (wide, 1.2, 1.6), GOLD, round=0.6)
-            m.box((0, 0.9, half - 1), (wide - 5.4, 1.0, half - 2.6), LINING)
-        else:
-            m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
+        m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
         m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), GOLD, round=1.3)
-        if t < 0.3:
-            m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)
+        m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)
     return m
 
 

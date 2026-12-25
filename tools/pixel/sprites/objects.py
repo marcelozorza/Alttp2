@@ -125,7 +125,8 @@ def items():
         crystal.clip(name, [partial(fence.crystal, i / 8, lit) for i in range(8)], ticks=6)
     chest = Sheet("chest", (51, 69), (24, 60))
     chest.clip("closed", [partial(o.chest, 0)])
-    chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.9, 1.0)], ticks=3, loop=False)
+    # A tampa passa um pouco do ponto, bate atrás e volta.
+    chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.94, 1.05, 1.0)], ticks=3, loop=False)
     chest.clip("empty", [partial(o.chest, 1.0, False)])
     eye = Sheet("eye_switch", (48, 69), (24, 60))
     eye.clip("closed", [partial(o.eye_switch, 0)])
