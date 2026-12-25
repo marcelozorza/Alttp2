@@ -114,6 +114,9 @@ var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
+## O que pende e o que fica de pé nesta sala.
+var _hangings: Array[Texture2D] = []
+var _standing: Array[Texture2D] = []
 ## As casas dos pedestais, que são parede e não têm face, e se há uma estátua neles.
 var _plinths: Dictionary[Vector2i, bool] = {}
 ## O vão que uma peça grande sozinha toma, pela primeira casa do trecho de parede dele.
@@ -140,7 +143,9 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
 	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
-	ground = RoomFloor.new(map, area, look, hosts)
+	_hangings = look.fitting(look.hangings, hosts)
+	_standing = look.fitting(look.furniture, hosts)
+	ground = RoomFloor.new(map, area, look, hosts, _ways_to_boss(shape))
 	if hosts:
 		_host_boss()
 	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(is_face))
@@ -324,11 +329,11 @@ func _hang_pair(wall: Rect2i, bays: int, reach: int) -> void:
 			spots.append(Vector2(_middle_of(wall, bay, bays), y))
 	var both := -1
 	if spots.size() == 2:
-		both = look.turns.twin(look.hangings, spots[0], spots[1])
+		both = look.turns.twin(_hangings, spots[0], spots[1])
 	for spot: Vector2 in spots:
-		var turn := look.turns.fresh(look.hangings, spot)
+		var turn := look.turns.fresh(_hangings, spot)
 		if turn:
-			_hang(look.hangings[both if both in turn else turn[0]], spot.x, y)
+			_hang(_hangings[both if both in turn else turn[0]], spot.x, y)
 
 
 static func _bays_in(length: int) -> int:
@@ -721,6 +726,19 @@ func _holds_boss(cell: Vector2i) -> bool:
 	return MapLegend.BOSSES.has(_map.tile(cell))
 
 
+## As passagens desta sala para a do chefe, de duas casas, pela casa do oeste de cada uma: o
+## portão dele e, no alto da sala, o vão que dá na sala em que ele está.
+func _ways_to_boss(shape: WallShape) -> Array[Vector2i]:
+	var ways: Array[Vector2i] = []
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var is_way := _map.block_at(cell) == ChapterMap.Block.BOSS_DOOR
+		if not is_way and cell.y == area.position.y and _map.is_firm(cell):
+			is_way = ChapterMap.cells_in(shape.room_of(cell + Vector2i.UP)).any(_holds_boss)
+		if is_way and not ways.any(func(way: Vector2i) -> bool: return absi(way.x - cell.x) <= 1):
+			ways.append(cell)
+	return ways
+
+
 # --- As peças grandes -----------------------------------------------------
 
 
@@ -738,7 +756,7 @@ func _furnish(screen: Rect2i) -> void:
 	if look.guard and places and int(places[0].y) == area.position.y:
 		_stand_pair(look.guard, middle, places.pop_front())
 	places.sort_custom(func(a: Vector2, b: Vector2) -> bool: return _lot(a) < _lot(b))
-	var pieces := look.furniture.duplicate()
+	var pieces := _standing.duplicate()
 	var stood := 0
 	for place: Vector2 in places:
 		if stood >= 2 * look.pairs or (stood and _lot(place) >= FURNISHED):

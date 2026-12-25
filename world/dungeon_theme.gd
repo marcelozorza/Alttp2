@@ -201,6 +201,8 @@ var patches: Texture2D
 var patch_pieces: Array[Rect2i] = []
 var patch_places: Array[Array] = []
 var patch_pairs := 0
+## A folha da peça comprida e das soleiras da porta do chefe (RoomFloor.LONG e DOORSTEPS).
+var landmarks: Texture2D
 ## O que se junta nos cantos da sala (RoomCorners) e a folha com os desenhos.
 var corners: Array[StringName] = []
 var corner_sheet: SpriteSheet
@@ -230,6 +232,9 @@ var arena: Texture2D
 ## O que o chefe revolveu do chão, com a peça do centro no meio dele, embaixo dela e dos trilhos.
 var burrows: Texture2D
 var lair_hangs := false
+## As peças de parede, de pé e do chão que a sala do chefe aceita, para as miúdas não tirarem o
+## peso dele. Sem nenhuma aqui, ela aceita todas.
+var solemn: Array[Texture2D] = []
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
 var wall_detail_chance := 9
@@ -321,6 +326,7 @@ func _load_sheets() -> void:
 		pedestals = load("res://art/pedestal_%s.res" % name)
 	if name in WITH_TRAIL:
 		trail = load("res://art/trail_%s.res" % name)
+	landmarks = load("res://art/landmarks_%s.res" % name)
 	_cut_patches()
 
 
@@ -405,6 +411,11 @@ func _host_boss(
 		window_lights[piece] = light
 	if loop:
 		loops[piece] = loop
+
+
+## As de pieces que entram numa sala: na do chefe, só as que combinam com ele.
+func fitting(pieces: Array[Texture2D], hosts_boss: bool) -> Array[Texture2D]:
+	return pieces.filter(solemn.has) if hosts_boss and solemn else pieces
 
 
 ## A peça presa na parede, das salas em que ela dá para o abismo.

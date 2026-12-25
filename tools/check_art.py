@@ -38,7 +38,7 @@ OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
 FAMILIES = {
     f"{name}_": f"{name}_%s.res"
-    for name in ("tiles", "breach", "rubble", "corners", "patches", "trail", "doorway", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "doorway", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
 }
 # O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, neve
 # encostada na parede, fogo e luz.
