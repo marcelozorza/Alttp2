@@ -126,6 +126,20 @@ def gait(t, stride=8.0, lift=3.0):
     return left, right, abs(c), s
 
 
+def footfall(t, stride, lift):
+    """Um pé que não escorrega: na metade da passada em que está no chão ele recua por igual,
+    como o chão passa, e na outra volta pelo alto. Devolve (z, altura)."""
+    t %= 1.0
+    z = 2.0 - 4.0 * t if 0.25 < t < 0.75 else math.sin(t * math.tau)
+    return z * stride, max(0.0, math.cos(t * math.tau)) * lift
+
+
+def tread(t, stride, lift):
+    """O mesmo que gait, com pés que não escorregam."""
+    turn = t * math.tau
+    return footfall(t, stride, lift), footfall(t + 0.5, stride, lift), abs(math.cos(turn)), math.sin(turn)
+
+
 def stripes(ramp, scale=0.7, gate=0.5, drop=0.26, shift=0.0, axis=1, wobble=1.0, contrast=1.0, phase=0.0):
     """Pelo rajado: faixas escuras cruzando um eixo da peça."""
 

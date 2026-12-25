@@ -128,7 +128,8 @@ class Sheet:
 
     def enter(self, name, start, shares, ticks=3, body=None, sides=SIDES):
         """Põe antes de uma sequência a passagem que vem da pose de start. Com body, name
-        é uma sequência nova, com os quadros dele e outra entrada."""
+        é uma sequência nova, com os quadros dele e outra entrada. shares vale para todo
+        lado ou, num dicionário, para cada um."""
         body = body or name
         for side in sides:
             main, _entry, leaving = self._parts(_key(body, side, sides))
@@ -150,6 +151,7 @@ class Sheet:
     def _passage(self, start, end, shares, ticks, side):
         """Um quadro para cada parte do caminho entre as duas poses. Devolve onde eles
         ficam na folha, quantos são e os ticks de cada um."""
+        shares = shares[side] if isinstance(shares, dict) else shares
         first, last, yaw = self.poses[start], self.poses[end], self.yaws[side]
         leaves = self.ends[start]
         at = len(self.frames)
