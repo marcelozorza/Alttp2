@@ -74,8 +74,11 @@ const PATCHES := {
 }
 ## Os temas que têm pedestais para os blocos soltos de 2x2 casas (Pedestal).
 const WITH_PEDESTALS: Array[String] = ["ice", "moss", "kennel", "sky", "mine", "keep"]
-## Quantas casas tem cada faixa dessa folha. Há uma para cada altura do piso, que fica um tom
-## mais claro a cada andar.
+## Os temas com o piso gasto de porta a porta. Os castelos têm a passadeira, e na torre o caminho é
+## a própria ilha.
+const WITH_TRAIL: Array[String] = ["stone", "ice", "moss", "kennel", "windmill", "mine"]
+## Quantas casas tem cada faixa da folha dos trechos largos. Há uma para cada altura do piso, um tom
+## mais claro que a de baixo.
 const PATCH_ROW := 3
 const FIRE_LIGHT := Color(0.98, 0.56, 0.20)
 ## A da lareira e a do forno, mais forte que a das tochas dos lados.
@@ -167,6 +170,8 @@ var corner_sheet: SpriteSheet
 ## O que liga as passagens da sala (FloorPath): os trilhos da mina ou, nos castelos, a
 ## passadeira.
 var track: Texture2D
+## O piso gasto de porta a porta (tools/pixel/trail.py), só nos temas de WITH_TRAIL.
+var trail: Texture2D
 ## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
 ## fica sempre nas colunas mais perto do meio, as que se revezam pelas demais e
 ## quantos pares delas cabem numa tela.
@@ -185,6 +190,8 @@ var embers := {}
 ## por cima do abismo.
 var lair: Texture2D
 var arena: Texture2D
+## O que o chefe revolveu do chão, com a peça do centro no meio dele, embaixo dela e dos trilhos.
+var burrows: Texture2D
 var lair_hangs := false
 ## Chances, de 0 a 100, por casa.
 var decal_chance := 14
@@ -499,6 +506,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._host_over_pit(
 				load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res")
 			)
+			theme.burrows = load("res://art/burrows.res")
 			theme._house("beetle")
 			theme.pairs = 1
 			theme.water = Water.CLEAR
@@ -582,6 +590,8 @@ static func by_name(theme_name: String) -> DungeonTheme:
 	theme.pillar = load("res://art/pillar_%s.res" % theme.name)
 	if theme.name in WITH_PEDESTALS:
 		theme.pedestals = load("res://art/pedestal_%s.res" % theme.name)
+	if theme.name in WITH_TRAIL:
+		theme.trail = load("res://art/trail_%s.res" % theme.name)
 	theme._cut_patches()
 	return theme
 
