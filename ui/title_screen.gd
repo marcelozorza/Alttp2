@@ -67,7 +67,14 @@ func _unhandled_input(event: InputEvent) -> void:
 func _ask(asking: bool) -> void:
 	_menu.visible = not asking
 	_question.visible = asking
-	(_with_hints if asking else _new_game).grab_focus.call_deferred()
+	_focus_first.call_deferred()
+
+
+## Põe o cursor na primeira opção depois de a coluna se arrumar. Quem escolhe no mesmo quadro
+## já saiu desta tela.
+func _focus_first() -> void:
+	if is_inside_tree():
+		(_with_hints if _question.visible else _new_game).grab_focus()
 
 
 func _add_column() -> VBoxContainer:
