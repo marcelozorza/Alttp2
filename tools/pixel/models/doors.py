@@ -3,7 +3,7 @@ correm para dentro dela. O portão é um objeto em pé nos dois sentidos. De fre
 a dos outros modelos, e a alvenaria do tema fecha o espaço entre o arco e o topo da parede
 (portal). Numa passagem lateral ele aparece quase de quina, com o fundo do chão na medida do
 mapa, e por isso tem a mesma perspectiva dos pilares e de quem anda ali. Depois de aberto, o
-de lado é só um vão: o topo da parede passa por cima dele, visto de cima (lintel).
+de lado é só um vão, com a soleira no chão (sill).
 
 As medidas são em pixels da imagem, e View as leva para o modelo.
 """
@@ -16,7 +16,7 @@ import numpy as np
 from scipy import ndimage
 
 from .. import fx, palette, sdf, sides
-from ..ground import Rng, noise, per_label
+from ..ground import per_label
 from ..masonry import CAP, INK, cap_texture, colored, finish_face, masonry, tones
 from ..sdf import PITCH, Material, Model
 from ..themes import THEMES
@@ -52,9 +52,9 @@ SHADE, SHADE_ALPHA = (0.34, 0.20), 74
 # A beira do topo é a de uma parede fina, vista do outro lado.
 SHOULDER, BELT, CROWN = 12, 36, 96
 BRINK = (INK, 3, 3, 2, 1, 1)
-# O topo da parede sobre o vão de lado: metade da largura dele, o quanto antes do sul ele se
-# alarga até a da parede, quanto entra nela, e o tamanho de uma pedra dele.
-NARROWEST, FLARE, OVERLAP, STONE = 15, 12, 6, 16
+# O que sobra do portão de lado aberto: metade da largura da laje e onde ela se parte, de 0 a 1,
+# metade da largura da fresta, por dentro, e quanto ela começa abaixo do topo da parede.
+SILL, SEAMS, SLOT, SLOT_TOP = 15, (0.36, 0.70), 5, 3
 
 
 def up(pixels):
@@ -320,47 +320,40 @@ def portal(gate, spec):
     return out
 
 
-def lintel(theme, boss, tiles):
-    """O portão de lado depois de aberto: o topo da parede passa por cima do vão, reto, com a
-    quina clara no meio e as pedras do arco dos dois lados. Só no sul ele se alarga até a
-    parede: com a curva do arco no comprimento todo, pareciam dois chifres."""
+def sill(theme, tiles):
+    """O que fica do portão de lado aberto, rente ao chão: uma laje da pedra do piso com o trilho
+    das folhas e, na face da parede do norte, a fresta em que uma delas entrou. A da outra está
+    atrás do topo da parede do sul. Nada cruza o vão pelo alto."""
     spec = THEMES[theme]
-    ramp, long = spec["w"], tiles * T + sides.FRONT
-    index = np.concatenate([sides.strip(spec, spec["seed"] + 121 + i, side, sides.NARROW) for i, side in enumerate("we")], 1)
-    index = index[: long + OVERLAP].copy()
-    y, x = np.mgrid[0 : len(index), 0:T]
-    turn = np.clip(1 - (long - 1 - y) / FLARE, 0, 1)
-    key = np.abs(y - long // 2) < 6
-    wide = np.round(NARROWEST + (T / 2 - NARROWEST) * (1 - np.sqrt(1 - turn**2)))
-    edge = wide + 2 * key - np.abs(x - (T - 1) / 2) - 0.5
-    lit = x < T // 2
-    if spec["face"] == "rock":
-        cuts = np.cumsum(Rng(spec["seed"] + 3).randint(10, 21, 2 * T))
-    else:
-        cuts = np.arange((long // 2 - 6) % STONE, len(index), STONE)
-    stone = np.searchsorted(cuts, y, side="right")
-    if spec["face"] == "planks":
-        tone = 3.4 + (noise((4 * T, T), (6, 24), spec["seed"] + 7)[: len(index)] - 0.5) * 3
-        joint = key & (np.abs(y - long // 2) == 5)
-    else:
-        tone = 3.6 + per_label(stone * 2 + lit, spec["seed"] + 5, -0.6, 0.6)
-        joint = np.diff(stone, axis=0, prepend=stone[:1]) != 0
-    # O meio é a quina da parede, com o fio escuro dela, que faz sombra na pedra ao lado.
-    aside = np.abs(x - (T - 1) / 2) - sides.NARROW[1]
-    ring = tone + key + np.where(edge < 2, np.where(lit, 1.2, -1.2), 0) - (aside < 2)
-    ring = np.where(joint, ring - 2, np.where(np.roll(joint, 1, 0), ring + 1, ring))
-    index = np.where(aside < 1, index, np.clip(np.round(ring), 0, 6).astype(int))
-    index = np.where((edge >= 0) & (edge < 1), INK, index)
-    piece = colored(index, ramp)
-    if boss:
-        last = len(palette.ramp("gold"))
-        gold = colored(np.where(index == INK, last, np.clip(index - 1, 0, last - 1)), "gold")
-        piece = np.where((key & (aside >= 1))[..., None], gold, piece)
-    piece[edge < 0] = 0
+    long = tiles * T
     out = np.zeros((CELL[1], CELL[0], 4), np.uint8)
-    top = FOOT[1] - tiles * T // 2 - sides.FRONT
-    out[top : top + len(piece), FOOT[0] - T // 2 : FOOT[0] + T // 2] = piece
+    top, middle = FOOT[1] - long // 2, FOOT[0]
+    out[top : top + long, middle - SILL : middle + SILL] = colored(_slab(spec, long), spec["f"])
+    out[top - sides.FRONT + SLOT_TOP : top, middle - SLOT - 1 : middle + SLOT + 1] = _slot(spec)
     return out
+
+
+def _slab(spec, long):
+    """A laje, em três pedras que não casam com as do piso, na sombra da parede do norte."""
+    y, x = np.mgrid[0:long, 0 : 2 * SILL]
+    cuts = [round(long * seam) for seam in SEAMS]
+    index = 3 + per_label(np.searchsorted(cuts, y, side="right"), spec["seed"] + 5, -0.7, 0.7)
+    index = np.round(index).astype(int) - (y < 6) - (y < 16)
+    index = index + (x == 1) - (x == 2 * SILL - 2) + np.isin(y - 1, cuts) - 2 * np.isin(y, cuts)
+    # O trilho é um sulco, com a quina da direita na luz.
+    index = np.where(x == SILL - 2, index - 1, np.where(x == SILL + 1, index + 1, index))
+    index = np.where((x == 0) | (x == 2 * SILL - 1), 0, np.clip(index, 0, 6))
+    return np.where((x == SILL - 1) | (x == SILL), INK, index)
+
+
+def _slot(spec):
+    """A fresta, com a beira da folha no fundo dela: a madeira, na sombra, e as duas cintas."""
+    y, x = np.mgrid[0 : sides.FRONT - SLOT_TOP, 0 : 2 * SLOT + 2]
+    image = colored(np.where(x == 2 * SLOT + 1, 5, INK), spec["w"])
+    leaf = (x > 2) & (x < 2 * SLOT) & (y > 2)
+    for ramp, here in (("wood", leaf), ("iron", leaf & np.isin(y // 3, (3, 8)))):
+        image[here, :3] = np.array(palette.ramp(ramp), np.uint8)[np.where(x < SLOT + 2, 2, 1) - (y < 6)][here]
+    return image
 
 
 @lru_cache(maxsize=None)
@@ -403,16 +396,6 @@ def shadow(side, tiles):
     along = np.abs(high * SHADE[1] - y)
     rise = np.vectorize(gate.rise)(np.minimum(along, gate.half))
     return _cast((high >= 0) & (high < rise + THICK) & (along < gate.half + 1))
-
-
-def lintel_shadow(tiles):
-    """A sombra que o topo da parede joga no chão do vão de lado, solta dele, porque ele está no
-    alto. Ela não sai do vão: ao norte e ao sul há parede."""
-    piece = lintel("castle", False, tiles)[..., 3] > 0
-    fall = round(SHADE[0] * PEAK), round(SHADE[1] * PEAK)
-    solid = np.roll(piece, (fall[1], fall[0]), (0, 1))
-    solid[: FOOT[1] - tiles * T // 2] = solid[FOOT[1] + tiles * T // 2 :] = False
-    return _cast(solid, 100)
 
 
 def portal_shadow(tiles, shut):

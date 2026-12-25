@@ -2,15 +2,16 @@ class_name LockedDoor
 extends StaticBody2D
 ## Portão trancado. Abre quando o personagem encosta nele com a chave certa: as duas folhas
 ## correm para dentro da parede, e a passagem fica com cara de vão nela. De frente, o arco
-## vem dentro da alvenaria do tema. De lado, o topo da parede passa por cima do vão.
+## vem dentro da alvenaria do tema. De lado, nada cruza o vão: o arco some, e no chão sobra a
+## soleira, com o trilho das folhas.
 ##
 ## O comum gasta uma chave pequena. O do chefe pede a chave grande, que nunca se gasta, e
 ## a caveira dele se parte ao meio. Sem a chave, encostar só faz as folhas tremerem, como
 ## os outros bloqueios fazem com o golpe errado.
 ##
 ## O portão é um objeto em pé (obstacles/block_part.gd). De lado ele aparece quase de quina,
-## e cada metade é uma peça, porque quem atravessa passa entre elas. O que é mais alto que o
-## Giorgino fica quase transparente com ele embaixo (world/cover.gd).
+## e cada metade é uma peça, porque quem atravessa passa entre elas. A parede em volta do arco
+## da frente fica quase transparente com o Giorgino embaixo (world/cover.gd).
 ##
 ## A origem fica no canto superior esquerdo. O construtor do mapa define o tamanho, o lado e
 ## o arco antes de adicionar o portão à cena e depois chama plant.
@@ -30,11 +31,10 @@ const WEST := &"west"
 const EAST := &"east"
 ## As metades do portão de lado, de cima para baixo.
 const ENDS: Array[String] = ["_north", "_south"]
-## O que a parede em volta do arco da frente esconde, a partir do meio do pé dele, e quanto o
-## topo da parede sobre o vão de lado passa do meio dele e do alto da passagem.
+## O que a parede em volta do arco da frente esconde, a partir do meio do pé dele.
 const PORTAL := Rect2(-40.0, -64.0, 80.0, 24.0)
-const LINTEL_HALF := 12.0
-const LINTEL_RISE := 24.0
+## Ticks em que o arco do portão de lado some, depois das folhas, e a soleira aparece.
+const FADE_TICKS := 9.0
 
 ## Tamanho em pixels.
 @export var size := Vector2(32.0, 32.0)
@@ -50,8 +50,8 @@ var _shape: CollisionShape2D
 var _touch: Area2D
 var _leaves: Array[BlockPart] = []
 var _arches: Array[BlockPart] = []
-## O topo da parede sobre o vão, só no portão de lado.
-var _lintel: BlockPart
+## O que fica no chão depois de aberto, só no portão de lado.
+var _sill: BlockPart
 var _shake_tick := -1000
 var _open_tick := -1000
 
@@ -73,11 +73,11 @@ func plant(layer: Node2D) -> void:
 	else:
 		for end: int in ENDS.size():
 			_add_part(layer, Vector2(size.x / 2.0, size.y * end), end)
-		_lintel = BlockPart.new(doorway, _middle() - foot, 0.0, false)
-		_lintel.position = position + foot
-		layer.add_child(_lintel)
-		var place := Rect2(position + Vector2(foot.x, 0.0), Vector2(0.0, size.y))
-		Cover.over(_lintel, place.grow_individual(LINTEL_HALF, LINTEL_RISE, LINTEL_HALF, 0.0))
+		# Na camada do chão, e não na dos personagens: todos pisam nela.
+		_sill = BlockPart.new(doorway, _middle(), 0.0, false)
+		_sill.material = null
+		_sill.pose(doorway.frame(StringName("sill_%d" % _tiles()), 0))
+		add_child(_sill)
 	_pose_leaves()
 
 
@@ -96,10 +96,10 @@ func _physics_process(_delta: float) -> void:
 			var player := body as Player
 			if player:
 				_try_open(player, now)
-	if now - _shake_tick <= BlockArt.SHAKE_TICKS or now - _open_tick <= _travel_ticks():
+	var moved := now - _open_tick
+	if now - _shake_tick <= BlockArt.SHAKE_TICKS or moved <= _travel_ticks() + FADE_TICKS:
 		_pose_leaves()
-	if _lintel and now - _open_tick == _travel_ticks():
-		Cover.of(_lintel).appear()
+	if _sill and moved == _travel_ticks():
 		BlockArt.raise_dust(self, size)
 
 
@@ -153,11 +153,10 @@ func _add_part(layer: Node2D, foot: Vector2, end: int) -> void:
 	_arches.append(arch)
 
 
-## O nome dos desenhos deste portão, com o comprimento em casas. seen é o lado de que ele se
-## vê, ou over, o do vão aberto na parede de lado.
-func _clip(seen := side) -> StringName:
+## O nome dos desenhos deste portão, com o comprimento em casas.
+func _clip() -> StringName:
 	var kind := "boss" if needs_boss_key else "locked"
-	return StringName("%s_%s_%d" % [kind, seen, _tiles()])
+	return StringName("%s_%s_%d" % [kind, side, _tiles()])
 
 
 func _tiles() -> int:
@@ -174,8 +173,13 @@ func _travel_ticks() -> int:
 	return LEAVES.duration(_leaf_clip(0))
 
 
-## Põe cada folha no lugar do momento. Quando elas somem na parede, o arco do portão de lado
-## dá lugar ao topo dela.
+## Quanto do arco do portão de lado já deu lugar à soleira, de 0 a 1.
+func _faded() -> float:
+	var late := Clock.tick - _open_tick - _travel_ticks()
+	return clampf(late / FADE_TICKS, 0.0, 1.0) if _sill and opened else 0.0
+
+
+## Põe cada folha no lugar do momento.
 func _pose_leaves() -> void:
 	var moved := Clock.tick - _open_tick if opened else 0
 	for index: int in _leaves.size():
@@ -183,15 +187,17 @@ func _pose_leaves() -> void:
 		if moved < _travel_ticks():
 			frame = LEAVES.frame(_leaf_clip(index), moved)
 		_leaves[index].pose(frame, BlockArt.shake_offset(_shake_tick))
-	if _lintel and moved >= _travel_ticks():
+	if _sill:
+		_sill.modulate.a = _faded()
 		for arch: BlockPart in _arches:
-			arch.pose(BlockPart.GONE)
-		_lintel.pose(doorway.frame(_clip(&"over"), 0))
+			arch.modulate.a = 1.0 - _faded()
 	queue_redraw()
 
 
-## A sombra no chão, com a forma do portão: fechado, a dele inteiro, e aberto, a do que fica.
+## A sombra no chão, com a forma do portão: fechado, a dele inteiro, e aberto, a do arco que
+## fica. A do de lado some com ele.
 func _draw() -> void:
 	var moved := Clock.tick - _open_tick if opened else 0
 	var clip := StringName("shadow_%s_%d" % [side, _tiles()])
-	LEAVES.draw(self, LEAVES.frame(clip, 0) + int(moved >= _travel_ticks()), _middle())
+	var index := LEAVES.frame(clip, 0) + int(side == FRONT and moved >= _travel_ticks())
+	LEAVES.draw(self, index, _middle(), false, Color(Color.WHITE, 1.0 - _faded()))
