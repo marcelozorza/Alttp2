@@ -489,7 +489,7 @@ func _add_overhead(room: RoomCanvas, look: DungeonTheme) -> void:
 		var skipped := 0.0
 		if room.decor.overhead_rise > 0.0:
 			piece.texture = look.wall_shaft
-			skipped = BEAM_FOOT.y - room.decor.overhead_rise
+			skipped = maxf(BEAM_FOOT.y - room.decor.overhead_rise, 0.0)
 			var size := piece.texture.get_size()
 			piece.region_enabled = true
 			piece.region_rect = Rect2(0.0, skipped, size.x, size.y - skipped)

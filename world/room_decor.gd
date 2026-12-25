@@ -627,8 +627,8 @@ func _aim_headlights() -> void:
 
 ## A luz do teto: um raio que entra por uma claraboia ou, na mina, um lampião pendurado. Ela
 ## cai no meio escuro do salão, uma por sala. O sol das ruínas e o luar da pedra procuram antes
-## a peça do centro. A sala do chefe só leva a dela (DungeonTheme.lair_skylight), em cima da do
-## chão.
+## a peça do centro. Na sala do chefe a luz só cai em cima da peça do chão, e onde o tema traz uma
+## mancha maior para ela (DungeonTheme.lair_skylight), é essa.
 func _light_from_above(hosts: bool) -> void:
 	if not look.skylight and not look.ceiling_lamp:
 		return
