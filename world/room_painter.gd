@@ -98,7 +98,8 @@ func _paint_floor(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> voi
 	TileAtlas.stamp(canvas, atlas, from, cell)
 	if _map.is_plain(cell) and CellLot.chance(cell, 4) < look.decal_chance:
 		var index := CellLot.chance(cell, 9) % TileAtlas.DECAL_COUNT
-		TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
+		if not (index in TileAtlas.STAINS and _is_framed(cell, level)):
+			TileAtlas.stamp(canvas, atlas, TileAtlas.DECALS + Vector2i(index % 4, index / 4), cell)
 	_paint_frame(canvas, look, cell, level)
 	for step: Vector2i in TileAtlas.LIPS:
 		var other := cell + step
@@ -125,6 +126,12 @@ func _paint_frame(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i, level:
 		elif not _bounds(cell + side, level):
 			continue
 		TileAtlas.stamp_quarter(canvas, look.atlas, from, cell, side)
+
+
+## Verdadeiro na casa com moldura em algum lado, que cortaria uma mancha ao meio.
+func _is_framed(cell: Vector2i, level: int) -> bool:
+	var around := ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3)))
+	return around.any(_bounds.bind(level))
 
 
 ## Verdadeiro onde o piso acaba: na parede, no buraco ou ao pé de um chão mais alto.

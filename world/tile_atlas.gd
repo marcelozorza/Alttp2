@@ -32,6 +32,8 @@ const DEEP_FACE := Vector2i(12, 5)
 const WALL_DETAILS := Vector2i(0, 6)
 const DECALS := Vector2i(0, 0)
 const DECAL_COUNT := 16
+## Os que são uma mancha de meia casa: palha, neve, musgo, farinha.
+const STAINS: Array[int] = [5, 6, 13, 14]
 ## Quanto da casa ocupa a parede de um lado: a larga tem a altura da do norte, e a
 ## estreita cabe em meia casa.
 const WIDE := 40.0 * ArtTexture.PIXEL
