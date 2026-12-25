@@ -37,6 +37,9 @@ const STITCH := ArtTexture.PIXEL
 ## A sombra dela no chão, e a mesma na neve, azul como as outras de lá.
 const LINE_SHADOW := Color("#120d18", 0.46)
 const LINE_SHADOW_SNOW := Color("#37608f", 0.46)
+## A guia se desenha por cima de todos. Presa em alguém ou na estaca, a sombra dela acaba esta
+## distância antes, em pixels, para não riscar as patas nem o pé da estaca.
+const HELD_HALF := 16.0
 ## Pedaços da guia desenhada, quanto ela cede no meio quando volta solta e quanto disso cede
 ## por tick, para não passar de esticada a frouxa de um quadro para o outro.
 const LINE_PARTS := 14
@@ -354,10 +357,12 @@ func _draw() -> void:
 	var tip := ArtTexture.pixel(_drawn_tip())
 	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
 		return
-	if _state == State.OUT or _state == State.BACK:
+	var holds := _state == State.PULL or is_instance_valid(_carried)
+	if _state != State.HAUL and not holds:
 		GroundShadow.draw(self, _tip, 14.0)
-	if _state != State.HAUL and direction.y == 0.0:
-		_draw_strap_shadow(paw.x, tip.x)
+	var end := tip.x - direction.x * (HELD_HALF if holds else 0.0)
+	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
+		_draw_strap_shadow(paw.x, end)
 	_draw_strap(paw, tip, _slack)
 	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
 
