@@ -15,14 +15,26 @@ extends RefCounted
 ## contorno de tinta, e papel vazio no lugar das que faltam. O papel e as salas viram
 ## uma imagem só, refeita quando algo novo aparece, e o pisca só pinta a sala atual por
 ## cima dela. Todas as medidas daqui são em pixels de arte.
+##
+## Numa dungeon escura o papel claro era a maior mancha de luz da tela, e o olho passava por
+## ele antes de achar o Giorgino. Nela o papel fica na sombra, e as salas é que clareiam.
 
-const PAPER: ArtTexture = preload("res://art/minimap_paper.res")
-## A tinta do contorno e os dois lados de uma dobra do papel.
-const INK := Color("4a2c2a")
-const FOLD: Array[Color] = [Color("a67b50"), Color("d4b485")]
+## O papel, a tinta do contorno e os dois lados de uma dobra dele, nas dungeons claras e nas
+## escuras.
+const PAPERS: Dictionary[bool, ArtTexture] = {
+	false: preload("res://art/minimap_paper.res"),
+	true: preload("res://art/minimap_paper_dark.res"),
+}
+const INKS: Dictionary[bool, Color] = {false: Color("4a2c2a"), true: Color("2d1d28")}
+const FOLDS: Dictionary[bool, Array] = {
+	false: [Color("a67b50"), Color("d4b485")], true: [Color("452d33"), Color("81604e")]
+}
 ## Os tons do piso da sala, da sombra à luz, no tema dela, e os da sala atual acesa.
 const TONES: Array[int] = [2, 3, 5]
 const CURRENT: Array[Color] = [Color("b97322"), Color("fbd45e"), Color("fff4b8")]
+## A luminância que separa claro de escuro: a do tom do meio do piso diz se a dungeon é
+## escura, e no papel escuro a sala usa o primeiro tom do piso dela que passa daqui.
+const BRIGHT := 0.5
 ## Cor do corredor com uma porta ainda fechada, a mesma do mapa (pedido de Marcelo).
 const DOORS := {
 	ChapterMap.Block.LOCKED: Color("d43d40"), ChapterMap.Block.BOSS_DOOR: Color("aa83e2")
@@ -48,13 +60,14 @@ const BLINK_TICKS := 20
 ## 2026-11-20).
 static var _openings_cache := {}
 static var _openings_map: ChapterMap
-static var _paper: Image
+static var _papers: Dictionary[bool, Image] = {}
 
 ## O papel com as salas, e o tamanho dele no mundo.
 var texture: ArtTexture
 var size := Vector2.ZERO
 
 var _chapter: Chapter
+var _is_dark := false
 ## Pixels de arte por casa.
 var _side := 1.0
 
@@ -70,6 +83,8 @@ class Opening:
 func _init(chapter: Chapter) -> void:
 	var map := chapter.map
 	_chapter = chapter
+	var theme := (chapter.get_node(^"MapView") as MapView).theme
+	_is_dark = theme.colors[TONES[1]].get_luminance() < BRIGHT
 	_side = minf(HUD_SCALE, minf(HUD_SIZE.x / map.width, HUD_SIZE.y / map.height))
 	_side *= ArtTexture.DENSITY
 	var whole := Vector2i((Vector2(map.width, map.height) * _side).round())
@@ -78,7 +93,7 @@ func _init(chapter: Chapter) -> void:
 	var image := _cut_paper(whole)
 	var rooms: Array = chapter.rooms.visited.keys()
 	for room: Rect2i in rooms:
-		_fill_room(_block(room), _tones_of(room), INK, image.fill_rect)
+		_fill_room(_block(room), _tones_of(room), INKS[_is_dark], image.fill_rect)
 	# A tinta de todos os corredores antes do chão, para um não riscar o do lado, e as
 	# portas por último, para o corredor da sala vizinha não as cobrir.
 	var floors := {}
@@ -117,8 +132,15 @@ func _block(room: Rect2i) -> Rect2i:
 
 func _tones_of(room: Rect2i) -> Array[Color]:
 	var colors := _chapter.theme_of(room.position).colors
+	var steps := TONES
+	if _is_dark:
+		var last := DungeonTheme.RAMP - 1
+		var step := TONES[1]
+		while step < last and colors[step].get_luminance() < BRIGHT:
+			step += 1
+		steps = [step - 1, step, mini(step + 1, last)]
 	var tones: Array[Color] = []
-	tones.assign(TONES.map(func(tone: int) -> Color: return colors[tone]))
+	tones.assign(steps.map(func(tone: int) -> Color: return colors[tone]))
 	return tones
 
 
@@ -145,7 +167,7 @@ func _ink_ways_out(image: Image, room: Rect2i, floors: Dictionary, doors: Dictio
 		for opening: Opening in _openings(_chapter.map, room, side):
 			var next := _block(_chapter.rooms.of_cell(opening.beyond))
 			var place := _corridor(block, next, side, opening.at * _side)
-			image.fill_rect(place, INK)
+			image.fill_rect(place, INKS[_is_dark])
 			var way := place.grow_individual(reach.x, reach.y, reach.x, reach.y)
 			var tone := _door_tone(opening.door)
 			if tone.a > 0.0:
@@ -183,21 +205,23 @@ static func _corridor(block: Rect2i, next: Rect2i, side: Vector2i, at: float) ->
 
 
 ## O papel no tamanho pedido: as quatro quinas do maior, que se encontram nas dobras.
-static func _cut_paper(whole: Vector2i) -> Image:
-	if not _paper:
-		_paper = PAPER.get_image()
+func _cut_paper(whole: Vector2i) -> Image:
+	if not _papers.has(_is_dark):
+		_papers[_is_dark] = PAPERS[_is_dark].get_image()
+	var paper := _papers[_is_dark]
 	var image := Image.create_empty(whole.x, whole.y, false, Image.FORMAT_RGBA8)
 	var near := whole / 2
 	var far := whole - near
-	var end := _paper.get_size() - far
-	image.blit_rect(_paper, Rect2i(Vector2i.ZERO, near), Vector2i.ZERO)
-	image.blit_rect(_paper, Rect2i(end.x, 0, far.x, near.y), Vector2i(near.x, 0))
-	image.blit_rect(_paper, Rect2i(0, end.y, near.x, far.y), Vector2i(0, near.y))
-	image.blit_rect(_paper, Rect2i(end, far), near)
-	for line: int in FOLD.size():
+	var end := paper.get_size() - far
+	image.blit_rect(paper, Rect2i(Vector2i.ZERO, near), Vector2i.ZERO)
+	image.blit_rect(paper, Rect2i(end.x, 0, far.x, near.y), Vector2i(near.x, 0))
+	image.blit_rect(paper, Rect2i(0, end.y, near.x, far.y), Vector2i(0, near.y))
+	image.blit_rect(paper, Rect2i(end, far), near)
+	var tones: Array = FOLDS[_is_dark]
+	for line: int in tones.size():
 		var fold := near - Vector2i.ONE * line
-		image.fill_rect(Rect2i(fold.x, MARGIN / 2, 1, whole.y - MARGIN), FOLD[line])
-		image.fill_rect(Rect2i(MARGIN / 2, fold.y, whole.x - MARGIN, 1), FOLD[line])
+		image.fill_rect(Rect2i(fold.x, MARGIN / 2, 1, whole.y - MARGIN), tones[line])
+		image.fill_rect(Rect2i(MARGIN / 2, fold.y, whole.x - MARGIN, 1), tones[line])
 	return image
 
 
