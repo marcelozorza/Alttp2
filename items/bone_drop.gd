@@ -50,6 +50,7 @@ func _physics_process(_delta: float) -> void:
 	if player and not player.is_dead():
 		if global_position.distance_to(player.global_position) <= PICK_RADIUS:
 			player.heal(heal_amount)
+			Sfx.play(&"bone_pick", self)
 			OneShot.spawn(self, TWINKLE, &"pop", global_position + Vector2(0.0, -10.0))
 			queue_free()
 			return

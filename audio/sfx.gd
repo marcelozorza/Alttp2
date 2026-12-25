@@ -34,7 +34,7 @@ const SOUNDS := {
 	&"step": [-9.0, 0.1],
 	&"dash": [-9.5, 0.05],
 	&"bump": [-9.5, 0.08],
-	&"hurt": [-2.5, 0.05],
+	&"hurt": [-3.2, 0.05],
 	&"low_health": [-16.0, 0.0],
 	&"down": [-1.0, 0.0],
 	&"jump": [-6.0, 0.03],
@@ -90,7 +90,9 @@ const SOUNDS := {
 	# Baús, chaves e portas
 	&"chest_open": [-5.0, 0.03],
 	&"item_tool": [-4.0, 0.0],
-	&"item_heart": [-4.0, 0.0],
+	&"item_heart": [-4.5, 0.0],
+	# O ossinho que um inimigo deixa: devolve um coração e se pega toda hora.
+	&"bone_pick": [-8.8, 0.03],
 	&"item_key": [-5.5, 0.0],
 	&"door_locked": [-5.5, 0.04],
 	&"gate_open": [0.0, 0.0],
@@ -114,6 +116,7 @@ const SOUNDS := {
 	&"switch_press": [-5.5, 0.0],
 	&"switch_release": [-6.0, 0.0],
 	&"switch_lock": [-1.0, 0.0],
+	&"plate_read": [-10.4, 0.03],
 	&"plate_tick": [-4.0, 0.0],
 	&"plate_last": [-4.0, 0.0],
 	&"torch_lit": [-8.0, 0.05],
@@ -134,8 +137,8 @@ const SOUNDS := {
 	# e cobra.
 	&"cat_yowl": [-7.8, 0.08],
 	&"wolf_growl": [-6.3, 0.06],
-	&"ice_rattle": [-4.0, 0.06],
-	&"walrus_grunt": [-6.0, 0.06],
+	&"ice_rattle": [-3.0, 0.06],
+	&"walrus_grunt": [-9.1, 0.06],
 	&"monkey_cry": [-8.8, 0.06],
 	&"bat_screech": [-12.0, 0.08],
 	&"snake_hiss": [-13.0, 0.05],

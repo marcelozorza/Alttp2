@@ -664,11 +664,12 @@ def dash():
 @recipe
 def hurt():
     """Dano: a pancada no corpo e o ganido curto, em duas sílabas, a segunda de boca quase fechada. Quem
-    diz que doeu é a pancada: um ganido mais longo cansa onde ele apanha várias vezes seguidas."""
-    cry = yelp(0.09, ((0.0, 680.0), (0.25, 760.0), (1.0, 560.0)), 2800.0, 0.5)
-    sob = yelp(0.09, ((0.0, 520.0), (0.3, 520.0), (1.0, 380.0)), 1500.0, 0.4)
-    blow = mix(weight(120.0, 950.0, 0.13, 0.024), 0.8 * burst(0.045, 2200.0, 0.009))
-    return finish(mix(blow, at(0.5 * cry, 0.02), at(0.24 * sob, 0.11)))
+    diz que doeu é a pancada: um ganido mais longo cansa onde ele apanha várias vezes seguidas, e um mais
+    abafado some atrás do chefe."""
+    cry = yelp(0.1, ((0.0, 640.0), (0.28, 790.0), (1.0, 550.0)), 3300.0, 0.55)
+    sob = yelp(0.12, ((0.0, 530.0), (0.25, 540.0), (1.0, 370.0)), 2300.0, 0.45)
+    blow = mix(weight(115.0, 920.0, 0.13, 0.025), 0.7 * burst(0.05, 2100.0, 0.01))
+    return finish(mix(blow, at(0.58 * cry, 0.02), at(0.3 * sob, 0.115)))
 
 
 @recipe
@@ -861,9 +862,29 @@ def item_tool():
 
 @recipe
 def item_heart():
-    first = bell(659.25, 0.4, 0.15, ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1)))
-    second = bell(880.0, 0.55, 0.22, ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1)))
-    return finish(echo(mix(first, at(second, 0.12)), 0.1, 0.35, 0.25, 3))
+    """Coração do baú, que aumenta a vida para sempre: duas batidas do coração e o acorde que se abre
+    por cima delas, com a última nota mais longa."""
+    voice = ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1))
+    beat = weight(82.0, 420.0, 0.16, 0.035)
+    climb = ((587.33, 0.0, 0.22), (739.99, 0.09, 0.22), (880.0, 0.18, 0.22), (1174.66, 0.3, 0.3))
+    notes = mix(*(at(0.55 * bell(f, 1.0, half, voice), time) for f, time, half in climb))
+    strings = [
+        low(tone(f * off, 0.9, "saw"), 1500.0) for f in (293.66, 440.0, 587.33) for off in (0.997, 1.003)
+    ]
+    swell = 0.09 * mix(*strings) * hump(0.9, 0.35)
+    return finish(echo(mix(0.7 * beat, at(0.5 * beat, 0.15), notes, at(swell, 0.12)), 0.12, 0.42, 0.3, 4))
+
+
+@recipe
+def bone_pick():
+    """Ossinho que devolve vida, pego toda hora: a dentada no osso e três notas miúdas de marimba."""
+    snap = mix(0.6 * click(0.003, 3200.0), 0.5 * struck((1240.0, 2010.0, 3320.0), 0.05, 0.007, 0.5, 0.5))
+    hollow = 0.5 * low(high(noise(0.03), 500.0), 2600.0) * decay(0.03, 0.006)
+    bite = mix(snap, hollow, at(0.6 * snap, 0.035))
+    voice = ((1.0, 1.0), (4.0, 0.22), (9.2, 0.05))
+    climb = ((739.99, 0.7), (880.0, 0.8), (1174.66, 0.8))
+    notes = mix(*(at(level * bell(f, 0.2, 0.05, voice), 0.055 * i) for i, (f, level) in enumerate(climb)))
+    return finish(mix(0.45 * bite, at(notes, 0.02)))
 
 
 @recipe
@@ -1302,6 +1323,15 @@ def tock(pitch):
 
 
 @recipe
+def plate_read():
+    """Placa de mensagem pisada: a laje cede três pixels e o ouro dela acende. Quase só um toque,
+    porque há várias no caminho."""
+    slab = mix(weight(104.0, 700.0, 0.09, 0.014), 0.35 * burst(0.02, 1800.0, 0.004))
+    glow = bell(1174.66, 0.35, 0.09, ((1.0, 1.0), (2.0, 0.3), (3.0, 0.1)))
+    return finish(mix(slab, at(0.2 * glow * np.clip(times(0.35) / 0.02, 0.0, 1.0), 0.05)))
+
+
+@recipe
 def plate_tick():
     """Marca do mostrador da placa que se apaga."""
     return tock(620.0)
@@ -1724,27 +1754,29 @@ def wolf_growl_3():
 
 @recipe
 def ice_rattle():
-    """Cubo de gelo: o corpo inteiro estala e aperta, e uma lasca solta."""
+    """Cubo de gelo: a pressão que cresce por dentro do bloco até ele estalar. Abafado e com poucas lascas:
+    agudo e miúdo, lembrava talher num copo."""
     seconds = 0.6
-    squeeze = ramp(0.4, 1.0, seconds, "lin")
-    strain = creak(seconds, 11.0, 44.0, (640.0, 1390.0, 2600.0, 4300.0), 8.0) * squeeze
-    ground = grains(seconds, 30, lambda: flake(1400.0, 4200.0), 0.6) * squeeze
-    crack = 0.7 * high(noise(0.03), 1600.0) * decay(0.03, 0.005)
-    chip = mix(crack, 0.4 * struck((1540.0, 2430.0, 3720.0), 0.09, 0.012, 0.5, 0.3))
-    return finish(mix(strain * tail(samples(seconds)), 0.8 * ground, at(chip, 0.5)))
+    squeeze = ramp(0.5, 1.0, seconds, "lin")
+    strain = creak(seconds, 11.0, 44.0, (480.0, 1040.0, 1950.0, 3000.0), 7.0) * squeeze
+    ground = grains(seconds, 10, lambda: flake(1100.0, 2800.0), 0.6) * squeeze
+    crack = 0.7 * high(noise(0.03), 1000.0) * decay(0.03, 0.005)
+    chip = mix(crack, 0.4 * struck((1160.0, 1830.0, 2790.0), 0.09, 0.012, 0.5, 0.4))
+    return finish(low(mix(strain * tail(samples(seconds)), 0.6 * ground, at(chip, 0.5)), 4200.0))
 
 
 @recipe
 def walrus_grunt():
-    """Morsa: ela bufa pelo focinho e ronca fundo, de papo mole."""
-    seconds = 0.6
-    jaw = hump(seconds, 0.4)
-    pitch = curve(seconds, (0.0, 128.0), (0.35, 176.0), (1.0, 98.0))
-    mouth = ((340.0 + 160.0 * jaw, 1.0, 3.0), (860.0 + 140.0 * jaw, 0.8, 4.5), (1700.0, 0.35, 5.0))
-    voice = low(throat(pitch, mouth, 0.45, 0.16, 0.55) * shudder(seconds, 23.0, 0.85), 2100.0)
-    voice *= curve(seconds, (0.0, 0.2), (0.2, 1.0), (0.6, 0.85), (1.0, 0.0))
-    snort = 0.5 * band(noise(0.09), 900.0, 0.9) * hump(0.09, 0.4)
-    return finish(mix(snort, at(voice, 0.07)))
+    """Morsa: ela bufa pelo focinho e solta um mugido curto, que abre a boca e desaba. Com um tremor
+    regular por cima, lembrava motor."""
+    seconds = 0.56
+    jaw = hump(seconds, 0.3)
+    pitch = curve(seconds, (0.0, 136.0), (0.22, 205.0), (0.55, 168.0), (1.0, 92.0))
+    mouth = ((320.0 + 300.0 * jaw, 1.0, 2.4), (820.0 + 260.0 * jaw, 0.75, 3.4), (1750.0, 0.3, 4.5))
+    voice = low(throat(pitch, mouth, 0.45, 0.13, 0.5), 2300.0)
+    voice *= curve(seconds, (0.0, 0.1), (0.15, 1.0), (0.55, 0.7), (1.0, 0.0))
+    snort = 0.6 * band(noise(0.09), 900.0, 0.9) * hump(0.09, 0.4)
+    return finish(mix(snort, at(voice, 0.06)))
 
 
 @recipe

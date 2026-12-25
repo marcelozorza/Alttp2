@@ -215,7 +215,6 @@ func heal(amount: int) -> void:
 	if state == State.DEAD:
 		return
 	health = mini(health + amount, max_health)
-	Sfx.play(&"item_heart")
 
 
 ## Recebe o item de um baú. Uma ferramenta passa a funcionar no seu botão, um

@@ -72,6 +72,9 @@ func _is_read() -> bool:
 		if body is Player:
 			if not is_instance_valid(_read):
 				_read = self
+				# Quem chega ao lugar já em cima dela não a pisou.
+				if (body as Player).velocity != Vector2.ZERO:
+					Sfx.play(&"plate_read", self)
 			return _read == self
 	if _read == self:
 		_read = null
