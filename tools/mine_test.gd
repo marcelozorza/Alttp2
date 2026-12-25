@@ -26,6 +26,7 @@ func _run() -> void:
 	await _check_block()
 	await _check_race()
 	await _check_leap()
+	await _check_antechamber()
 	await _check_boss()
 	await _finish_checks("MINA")
 
@@ -184,11 +185,40 @@ func _walk(action: StringName, cell: Vector2i) -> void:
 	Input.action_release(action)
 
 
+## A antessala: a guia puxa da estaca do leste, contra o vento, até a do oeste, e a frente
+## da porta do chefe, em (72, 53) e (73, 53), fica livre. Quem cai no buraco volta fora do
+## vento, de qualquer lado que tenha caído.
+func _check_antechamber() -> void:
+	await _go(Vector2i(81, 55), Vector2.LEFT, 2)
+	await _throw()
+	_expect("antessala: a guia vence o vento até a estaca", _near(Vector2i(75, 55)))
+	for x: int in [72, 73]:
+		var cell := Vector2i(x, 54)
+		_expect("antessala: a porta do chefe tem a frente livre", _chapter.map.is_plain(cell))
+	await _check_windy_fall(Vector2i(75, 55), Vector2i(77, 55))
+	await _go(Vector2i(83, 57))
+	await _walk(&"move_up", Vector2i(83, 55))
+	await _check_windy_fall(Vector2i(83, 55), Vector2i(80, 55))
+
+
+## Anda de uma casa até o buraco, cai e confere que o vento não leva quem voltou.
+func _check_windy_fall(from: Vector2i, hole: Vector2i) -> void:
+	await _walk(&"move_right" if from.x < hole.x else &"move_left", hole)
+	await _frames(90)
+	print("  antessala: de %s, quem cai em %s volta em %s" % [from, hole, _here()])
+	var back := _player.global_position
+	await _frames(60)
+	_expect(
+		"antessala: a queda devolve o Giorgino fora do vento",
+		not _falling() and back.distance_to(_player.global_position) < 1.0
+	)
+
+
 ## A toupeira: espera ela se agarrar à parede, lança a guia alinhado
 ## com ela, confere que ela fica tonta no meio da sala e que só então a
 ## espada fere. Repete até vencer, em no máximo 5 ciclos.
 func _check_boss() -> void:
-	await _go(Vector2i(75, 49), Vector2.UP, 30)
+	await _go(Vector2i(72, 49), Vector2.UP, 30)
 	var mole := _find(DrillMole) as DrillMole
 	_expect("chefe: a toupeira está na sala", mole != null)
 	if not mole:
@@ -238,7 +268,7 @@ func _check_boss() -> void:
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, mole.health])
 		_expect("chefe: tonta, a espada fere", mole.health < before)
-		await _place(_center(Vector2i(75, 49)), Vector2.UP, 2)
+		await _place(_center(Vector2i(72, 49)), Vector2.UP, 2)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: vencido em 3 a 4 ciclos", mole.health <= 0 and cycles >= 3 and cycles <= 4)
 
