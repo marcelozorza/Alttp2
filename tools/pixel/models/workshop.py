@@ -274,8 +274,8 @@ def wheat_sheaves():
 def winged_hound():
     """Cão alado de mármore, o guarda da torre no céu."""
     m = Model()
-    marble = aged("sky_wall", 0.22, seed=0.7)
-    base = plinth(m, 19.0, aged("sky_wall", 0.10, seed=2.9), 12.0)
+    marble = aged("sky_wall", 0.08, seed=0.7)
+    base = plinth(m, 19.0, aged("sky_wall", -0.18, seed=2.9), 12.0)
     m.push((0, base, 0))
     for side in (-1, 1):
         for i in range(7):
@@ -285,7 +285,7 @@ def winged_hound():
             root = (side * (8.0 + i * 0.5), 27.0 - i * 1.7, -6.0 - i * 0.2)
             mid = (root[0] + side * math.cos(lift) * long * 0.55, root[1] + math.sin(lift) * long * 0.62, -7.0)
             tip = (root[0] + side * math.cos(lift) * long, root[1] + math.sin(lift) * long * 0.92, -8.4)
-            tone = Material("sky_wall", shift=0.26 - i * 0.035)
+            tone = Material("sky_wall", shift=0.12 - i * 0.035)
             m.limb(root, mid, 3.4, 3.4, tone)
             m.limb(mid, tip, 3.4, 1.5, tone)
         m.limb((side * 6.0, 26.0, -4), (side * 13.0, 36.0, -5), 4.6, 3.4, marble, blend=2)
