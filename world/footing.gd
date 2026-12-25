@@ -73,9 +73,9 @@ static func stand(
 	paint(node, sheet, index, at, flipped)
 
 
-## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de row.
-static func line_up(node: Node2D, row: Vector2) -> void:
-	_of(node).row = row
+## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de side.
+static func line_up(node: Node2D, side: Vector2) -> void:
+	_of(node).row = side
 
 
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.
