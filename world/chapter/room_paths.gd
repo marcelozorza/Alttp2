@@ -53,6 +53,13 @@ func to_point(from: Vector2, target: Vector2, gait: Gait) -> PackedVector2Array:
 	return _route(_grid(gait), from, ChapterMap.cell_of(target))
 
 
+## O meio da casa em que alguém está, já com a folga de quem é largo.
+func spot(from: Vector2, gait: Gait) -> Vector2:
+	var cell := ChapterMap.cell_of(from)
+	var center := ChapterMap.center_of(cell)
+	return center + Vector2(_berth(cell), 0.0) if gait == Gait.WIDE else center
+
+
 func _route(grid: AStarGrid2D, from: Vector2, goal: Vector2i) -> PackedVector2Array:
 	var start := ChapterMap.cell_of(from).clamp(_room.position, _room.end - Vector2i.ONE)
 	if not _is_open(grid, goal):
@@ -60,7 +67,7 @@ func _route(grid: AStarGrid2D, from: Vector2, goal: Vector2i) -> PackedVector2Ar
 	var way := grid.get_point_path(start, goal)
 	if grid == _grids.get(Gait.WIDE):
 		for index: int in way.size():
-			way[index].x += _berth(ChapterMap.cell_of(way[index]))
+			way[index] = spot(way[index], Gait.WIDE)
 	return way
 
 

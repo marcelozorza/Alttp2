@@ -134,8 +134,11 @@ func _plan(to_player: Vector2, arrived: bool) -> void:
 
 ## Preso numa quina, ele volta ao meio da casa em que está antes de seguir.
 func _back_off() -> void:
+	var chapter := Chapter.find(_enemy.get_tree())
+	if not chapter:
+		return
 	_course = Course.AROUND
-	_point = ChapterMap.center_of(ChapterMap.cell_of(_middle()))
+	_point = chapter.paths.spot(_middle(), _gait)
 	_next_plan = Clock.tick + 2 * PLAN_TICKS
 	_next_route = 0
 
@@ -157,12 +160,14 @@ func _find_way() -> void:
 		_point = _next_point(way)
 
 
-## A casa mais longe do caminho até onde ele cabe em linha reta.
+## A casa mais longe do caminho até onde ele cabe em linha reta. Sem caber nem até a
+## seguinte, ele antes se ajeita no meio da casa em que está.
 func _next_point(way: PackedVector2Array) -> Vector2:
-	for index: int in range(mini(way.size() - 1, SHORTCUT), 1, -1):
+	for index: int in range(mini(way.size() - 1, SHORTCUT), 0, -1):
 		if _fits(way[index] - _middle()):
 			return way[index]
-	return way[mini(1, way.size() - 1)]
+	var aligned := _middle().distance_to(way[0]) < _arrival
+	return way[mini(1, way.size() - 1)] if aligned else way[0]
 
 
 func _length(way: PackedVector2Array) -> float:
