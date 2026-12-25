@@ -7,6 +7,7 @@ import functools
 from ..models import pedestals as models
 from ..sdf import Model, render
 from ..sheet import Sheet
+from . import behind
 
 # O bloco tem 96 pixels de lado, com uma folga de 3 em volta, e a estátua passa até 48 por
 # cima. O pé fica no meio do degrau de baixo.
@@ -45,4 +46,4 @@ def items():
         sheet = Sheet(f"pedestal_{theme}", SIZE, FOOT, loose=True)
         sheet.clip("base", [functools.partial(base, under) for under, _ in kinds], 1)
         sheet.clip("statue", [functools.partial(statue, *one) for one in kinds], 1)
-        yield sheet
+        yield from behind(theme, sheet)

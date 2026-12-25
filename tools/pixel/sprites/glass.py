@@ -2,6 +2,7 @@
 
 from .. import glass
 from ..sheet import Sheet, Still
+from . import WINDOW, behind
 
 PANE = (21, 30)
 FRAMED = (33, 39)
@@ -10,7 +11,7 @@ FRAMED = (33, 39)
 def _window(name, ramp, tones, figure):
     panes, clear = glass.gothic(*PANE, tones, figure)
     return [
-        Still(f"{name}_window", lambda: glass.framed(panes, 6, ramp)),
+        *behind(name, Still(f"{name}_window", lambda: glass.framed(panes, 6, ramp)), share=WINDOW),
         Still(f"{name}_light", lambda: glass.cast(panes, clear, (48, 84))),
     ]
 
@@ -26,8 +27,12 @@ def items():
     return [
         *_window("castle", "castle_wall", glass.CASTLE, "paw"),
         *_window("keep", "keep_wall", glass.KEEP, "crown"),
-        Still("sky_arch", lambda: _open_arch(0.0)),
-        Sheet("sky_arch_loop", FRAMED, (0, 0), loose=True).run("loop", _open_arch, steps, 14),
+        *behind(
+            "sky",
+            Still("sky_arch", lambda: _open_arch(0.0)),
+            Sheet("sky_arch_loop", FRAMED, (0, 0), loose=True).run("loop", _open_arch, steps, 14),
+            share=WINDOW,
+        ),
         Still("mill_light", lambda: glass.cast(*mill, (57, 81), alpha=84)),
         Still("sun_pool", lambda: glass.sun_pool(192, 180)),
         Still("sunbeam", lambda: glass.sunbeam(330, 360, 150, 105)),

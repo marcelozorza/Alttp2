@@ -5,6 +5,7 @@ from functools import lru_cache, partial
 from .. import fx, palette, sdf
 from ..models import sconces as s
 from ..sheet import Sheet, Still
+from . import behind
 
 WALL = dict(pitch=0.20)
 # Quanto o pavio fica acima do pé do modelo, como na tocha.
@@ -25,7 +26,7 @@ SOFT = _tones(1, 2, 3, 3, 4)
 def _views(theme, model):
     """De frente, a que sai da parede do oeste e a que sai da do leste."""
     views = (("", 0, 24, 12), ("_west", 1, 36, 15), ("_east", -1, 36, 21))
-    return [Still(f"sconce_{theme}{view}", partial(_seen, model, side, (wide, 36), (foot, 33))) for view, side, wide, foot in views]
+    return behind(theme, *[Still(f"sconce_{theme}{view}", partial(_seen, model, side, (wide, 36), (foot, 33))) for view, side, wide, foot in views])
 
 
 def _seen(model, side, size, foot):

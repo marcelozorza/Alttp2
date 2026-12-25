@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 from . import palette
+from .backdrop import worn
 from .emblems import Canvas, carpet, crown, medallion, paw, stones, swords
 from .ground import T, bevel, despeckle, per_label, quantize, relief
 from .track import shift, tone
@@ -341,12 +342,16 @@ def swirl(spec):
     return c.image
 
 
+# O piso da sala do chefe é mais claro que o das outras. A peça escura nele saltaria no lugar de
+# recuar: ela leva a metade.
+LIGHTER = 0.5
+
 ARENAS = {
     "stone": rosette,
-    "castle": mirror,
+    "castle": worn(mirror, LIGHTER),
     "ice": nest,
-    "moss": three_heads,
+    "moss": worn(three_heads, LIGHTER),
     "keep": runner,
-    "kennel": tether,
+    "kennel": worn(tether, LIGHTER),
     "windmill": swirl,
 }
