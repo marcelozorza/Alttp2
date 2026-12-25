@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ..sdf import Material, Model, rotation
 
@@ -139,6 +140,7 @@ def fur(ramp, shift=0.0, amount=0.07, contrast=1.0, gloss=0.0):
 
 
 _CELLS = np.random.default_rng(5).uniform(0.0, 120.0, (90, 3)).astype(np.float32)
+_NEAR = cKDTree(_CELLS)
 
 
 def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
@@ -157,6 +159,37 @@ def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
         return {}, np.where((second - first < width) & some, -drop, 0.0).astype(np.float32)
 
     return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast)
+
+
+def weathered(ramp, shift, contrast=0.92, pores="iron", cracks=0.0, moss=None):
+    """Cimento ou pedra velha, sem brilho: cada pedaço entre duas rachaduras num tom, um
+    dente em cada encontro delas e poros soltos. cracks é o quanto a fenda escurece, e
+    moss, a rampa do musgo que cresce no alto da peça."""
+
+    def paint(local, _model, part):
+        own = part[:, None] * np.array([31.0, 17.0, 23.0], np.float32)
+        spot = (local + own + 600.0) % 120.0
+        far, cell = _NEAR.query(spot, 3)
+        first, second, third = far.T
+        some = np.sin(spot[:, 0] * 0.11 + spot[:, 2] * 0.07) + np.sin(spot[:, 1] * 0.13) > -0.5
+        tone = np.sin(cell[:, 0] * 2.4) * 0.05
+        if cracks:
+            tone -= np.where((second - first < 1.5) & some, cracks, 0.0)
+        tone -= np.where(third - first < 3.4, 0.2, 0.0)
+        # Um poro em parte dos cubos de 6 de lado, fora do meio dele.
+        cube = np.floor((local + own) / 6.0)
+        luck = np.modf(np.abs(np.sin(cube @ np.array([[127.1, 269.5, 419.2], [311.7, 183.3, 371.9], [74.7, 246.1, 124.6]]))) * 43758.5453)[0]
+        hole = np.linalg.norm((local + own) / 6.0 - cube - 0.25 - luck * 0.5, axis=1) * 6.0
+        pit = (hole < 1.15) & (luck[:, 0] < 0.62)
+        tone -= np.where(pit, 0.24, 0.0)
+        other = {pores: pit}
+        if moss:
+            x, y, z = (local + own).T
+            damp = np.sin(x * 0.31 + np.sin(z * 0.23) * 1.7) + np.sin(z * 0.37 + np.sin(y * 0.29) * 1.3) + local[:, 1] * 0.16
+            other[moss] = damp > 3.1
+        return other, tone.astype(np.float32)
+
+    return Material(ramp, shift=shift, paint=paint, contrast=contrast)
 
 
 def _split(size, *paths):
@@ -186,6 +219,18 @@ CRACKS = {
 def crack(m, kind, at, normal, colors, flip=False):
     """Uma rachadura funda na superfície da peça, como as da parede que a bomba abre."""
     m.stamp(at, CRACKS[kind], colors, normal=normal, depth=9, flip=flip)
+
+
+CHIPS = {
+    # A luz vem do alto e da esquerda: numa quina lascada, escurece esse lado e acende o outro.
+    "big": (".kkkk..", "kkkkww.", "kkkwwww", "kkwwww.", ".wwww.."),
+    "small": (".kkk.", "kkwww", "kwww.", ".ww.."),
+}
+
+
+def chip(m, kind, at, normal, colors, flip=False):
+    """Uma lasca que se soltou da peça."""
+    m.stamp(at, CHIPS[kind], colors, normal=normal, depth=6, flip=flip)
 
 
 def inside(point, at, rot):
