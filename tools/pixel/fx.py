@@ -412,7 +412,8 @@ def shard(size, ramp, radius, arms=0):
     """Lasca de gema: um losango de duas faces, com a de cima na luz. O contorno, no tom escuro
     dela, a separa do gelo claro e do chão escuro. arms são as pontas de quem brilha."""
     out = blank(size, size)
-    tones = palette.ramp(ramp)
+    # O sétimo tom das rampas longas é quase branco, e a lasca perderia a cor dela.
+    tones = palette.ramp(ramp)[:6]
     y, x = np.mgrid[0:size, 0:size] - size // 2
     far = np.abs(x) + np.abs(y)
     if arms:

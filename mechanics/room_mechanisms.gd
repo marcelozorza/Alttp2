@@ -25,8 +25,8 @@ extends RefCounted
 ## A tocha, o olho e o cata-vento seguem a mesma regra e têm a mesma classe mãe,
 ## RoomTrigger. Sem objetos registrados, nada age.
 ##
-## Do objeto acionado sai um fio de centelhas até cada porta que ele moveu
-## (mechanics/spark_thread.gd).
+## Do objeto acionado, ou do último inimigo da arena, sai um fio de centelhas até cada porta
+## que ele moveu (mechanics/spark_thread.gd).
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
@@ -137,12 +137,12 @@ func enemy_died(room: Rect2i) -> void:
 		_spawn_wave(room)
 
 
-## A sala ficou limpa: as portas de combate abrem.
-func room_cleared(room: Rect2i) -> void:
+## A sala ficou limpa: as portas de combate abrem. at é onde caiu o último inimigo.
+func room_cleared(room: Rect2i, at: Vector2) -> void:
 	if room == _locked:
 		_locked = Rect2i()
 		Sfx.play(&"solved")
-	_set_open(room, ChapterMap.Block.SHUTTER, true)
+	_set_open(room, ChapterMap.Block.SHUTTER, true, false, PackedVector2Array([at]))
 
 
 ## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada

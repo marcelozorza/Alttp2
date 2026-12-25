@@ -65,7 +65,7 @@ func _physics_process(_delta: float) -> void:
 	if pressed != was_pressed:
 		_move_tick = Clock.tick
 		if _light:
-			_light.radius = LIGHT_REACH if pressed else 0.0
+			_light.radius = LIGHT_REACH if pressed and not held else 0.0
 		changed.emit(pressed)
 
 

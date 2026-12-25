@@ -27,16 +27,17 @@ const SIDE_POSTS := 1.5
 const WAVE_TICKS := 2
 ## Folga, em pixels, entre a borda da grade e a área que confere a passagem.
 const OCCUPIED_MARGIN := 2.0
-## Ticks em que as estacas ficam claras depois de a grade se mover, em que o aro dos buracos
-## arde e em que ele ainda está morno.
+## Força do clarão das estacas quando a grade se move, e os ticks em que ele dura, em que o aro
+## dos buracos arde e em que ele ainda está morno.
+const FLASH := 0.85
 const FLASH_TICKS := 10.0
 const HOT_TICKS := 14
 const WARM_TICKS := 34
 ## Quanto a luz da grade que se move passa das pontas dela, em pixels.
 const GLOW_REACH := 60.0
-## Ticks de cada aviso da grade de tempo, e o quadro da subida em que a ponta aparece nele.
-const WARN_TICKS := 7
-const PEEK_FRAME := 1
+## Os quadros da subida que cada um dos últimos avisos da grade de tempo mostra, um por tick: a
+## ponta das estacas dá um salto curto e volta ao buraco.
+const PEEK: Array[int] = [1, 2, 2, 2, 2, 1, 1, 0, 0]
 ## Altura da cabeça das estacas, aonde o fio de centelhas chega.
 const HEAD_HEIGHT := 14.0
 
@@ -103,7 +104,7 @@ func warn(last: bool) -> void:
 	_warn_tick = Clock.tick
 	_peeks = last
 	if last:
-		Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), WARN_TICKS * 2)
+		_glow(PEEK.size() * 2)
 
 
 ## Aberta, a grade não reage a golpes. Fechada, só treme, como todo bloqueio
@@ -131,7 +132,8 @@ func _physics_process(_delta: float) -> void:
 		_pose_posts()
 	# As estacas levantam a poeira ao sair do chão e ao bater no fundo do buraco.
 	if moved == (FENCE.duration(_clip()) if open else WAVE_TICKS) and not _closing:
-		_raise_dust()
+		if _is_on_screen():
+			_raise_dust()
 
 
 func _deny_sound() -> StringName:
@@ -157,18 +159,29 @@ func _is_moving() -> bool:
 	return (
 		Clock.tick - _move_tick <= _travel_ticks()
 		or Clock.tick - _stir_tick <= WARM_TICKS
-		or Clock.tick - _warn_tick <= WARN_TICKS
+		or Clock.tick - _warn_tick <= PEEK.size()
 	)
 
 
 func _is_warning() -> bool:
-	return Clock.tick - _warn_tick < WARN_TICKS
+	return Clock.tick - _warn_tick < PEEK.size()
 
 
 ## A grade se move: acende as estacas, os buracos e o chão em volta.
 func _stir() -> void:
 	_stir_tick = Clock.tick
-	Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), WARM_TICKS)
+	_glow(WARM_TICKS)
+
+
+## A luz dela bate no chão por alguns ticks.
+func _glow(ticks: int) -> void:
+	if _is_on_screen():
+		Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), ticks)
+
+
+## Um cristal pode mover as grades da dungeon inteira, e só as da tela têm luz e poeira.
+func _is_on_screen() -> bool:
+	return Stage.view_of(self).grow(GLOW_REACH).intersects(Rect2(global_position, size))
 
 
 ## O meio da grade, no chão.
@@ -187,13 +200,13 @@ func _clip() -> StringName:
 
 ## Põe cada estaca na altura do momento.
 func _pose_posts() -> void:
-	var flash := maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
+	var flash := FLASH * maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
 	for index: int in _posts.size():
 		var frame := BlockPart.GONE
 		if not _is_buried(index):
 			frame = FENCE.frame(_clip(), _elapsed(index))
 		elif _peeks and _is_warning():
-			frame = FENCE.frame(StringName(_style() + "_up"), PEEK_FRAME)
+			frame = FENCE.frame(StringName(_style() + "_up"), PEEK[Clock.tick - _warn_tick])
 		_posts[index].pose(frame, _shake_offset())
 		_posts[index].set_instance_shader_parameter(&"flash", Color(_light(), flash))
 	queue_redraw()
