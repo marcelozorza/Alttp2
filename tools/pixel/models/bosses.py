@@ -554,7 +554,7 @@ def _polish(value, normal, lit, _toward, _point):
     along = np.degrees(np.arctan2(normal @ RUN, shine))
     spark = (shine > 0.982) & (lit[:, 1] > 0.5)
     carpet = (along > 88.0) & (normal @ SKY < -0.24) & (lit[:, 0] > 0.62)
-    shift = np.select([along < -30.0, along < 11.0, along < 32.0, along < 74.0], [-0.12, 0.04, -0.34, -0.08], -0.16)
+    shift = np.select([along < -30.0, along < 12.0, along < 29.0, along < 76.0], [-0.06, 0.10, -0.32, 0.03], -0.12)
     value = value + shift * (0.45 + 0.55 * lit[:, 1])
     return {"steel": spark, "red": carpet}, np.where(spark, 0.99, np.where(carpet, 0.42, value))
 
@@ -566,8 +566,8 @@ def _streak(local, _model, _part):
 
 
 PLATE = Material("iron", shift=0.02, sheen=_polish)
-PLATE_DARK = Material("iron", shift=-0.12, sheen=_polish)
-HAMMER = Material("iron", shift=0.0, sheen=_polish, paint=_streak)
+PLATE_DARK = Material("iron", shift=-0.08, sheen=_polish)
+HAMMER = Material("iron", shift=0.02, sheen=_polish, paint=_streak)
 
 
 def _ember(*half):
