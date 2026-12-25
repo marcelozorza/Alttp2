@@ -2,10 +2,10 @@ class_name MapView
 extends Node2D
 ## Monta as salas de uma dungeon e cuida do que se mexe nelas.
 ##
-## Cada sala é um nó próprio, e o motor pula as que estão fora da tela. O RoomPainter
-## pinta o que é fixo, e o lugar das tochas, das colunas e dos outros enfeites vem do
-## RoomDecor. O fundo dos buracos fica embaixo, num nó à parte (PitCanvas), porque se
-## mexe. O que se repete dorme fora da tela, e a luz de cada coisa vai para lights.
+## O chão e as paredes de cada sala vão em pedaços, e o motor pula os que estão fora da
+## tela. O RoomPainter pinta o que é fixo, e o lugar das tochas, das colunas e dos outros
+## enfeites vem do RoomDecor. O fundo dos buracos fica embaixo, num nó à parte (PitCanvas),
+## porque se mexe. O que se repete dorme fora da tela, e a luz de cada coisa vai para lights.
 
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
@@ -26,6 +26,10 @@ const BEAM_FADE := 0.35
 ## quanto um ossinho ocupa em volta do meio dele, em pixels.
 const LOOK_TICKS := 4
 const DROP_REACH := 6.0
+## Tamanho de um pedaço do chão, em casas, e a quantas casas de uma parede que cai estão os
+## que se pintam de novo no mesmo quadro. O resto da sala muda pouco e espera a vez.
+const PATCH := Vector2i(8, 8)
+const PATCH_REACH := 3
 
 var map: ChapterMap
 ## Tema da dungeon e, em room_themes, o das salas que fogem dele, pela primeira
@@ -42,9 +46,12 @@ var decors: Array[RoomDecor] = []
 var _shape: WallShape
 var _painter: RoomPainter
 var _canvases: Array[RoomCanvas] = []
+var _patches: Array[PatchCanvas] = []
+## Os pedaços pintados antes de uma parede cair, um por quadro.
+var _stale: Array[PatchCanvas] = []
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
 var _lively: Array[Array] = []
-## O que fica parado numa sala e ainda não se desenhou: [lugar da sala, nó].
+## O que fica parado e ainda não se desenhou: [lugar, nó].
 var _waiting: Array[Array] = []
 ## A parte do mundo que estava na tela no último tick.
 var _seen := Rect2()
@@ -60,7 +67,20 @@ var _pools := RoomPainter.POOLS.get_image()
 var _adds := CanvasItemMaterial.new()
 
 
-## O que é fixo numa sala.
+## Um pedaço do chão e das paredes de uma sala.
+class PatchCanvas:
+	extends Node2D
+
+	var painter: RoomPainter
+	var look: DungeonTheme
+	var room: Rect2i
+	var place: Rect2i
+
+	func _draw() -> void:
+		painter.lay(self, look, room, place)
+
+
+## O que é fixo numa sala, por cima do chão.
 class RoomCanvas:
 	extends Node2D
 
@@ -122,6 +142,8 @@ func _process(_delta: float) -> void:
 		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
 	if _waiting:
 		_unveil(Stage.view_of(self))
+	elif _stale:
+		_stale.pop_back().queue_redraw()
 
 
 func _physics_process(_delta: float) -> void:
@@ -134,11 +156,11 @@ func _physics_process(_delta: float) -> void:
 		_make_way()
 
 
-## Deixa para depois o desenho de um nó que fica parado numa sala. A dungeon
+## Deixa para depois o desenho de um nó que fica parado num lugar, em casas. A dungeon
 ## inteira num quadro só travava a entrada.
-func postpone(decor: RoomDecor, node: Node2D) -> void:
+func postpone(place: Rect2i, node: Node2D) -> void:
 	node.visible = false
-	_waiting.append([ChapterMap.pixels_of(decor.area), node])
+	_waiting.append([ChapterMap.pixels_of(place), node])
 
 
 ## Desenha o que espera e está na tela e, do resto, o mais perto dela, um por
@@ -193,9 +215,17 @@ func build() -> void:
 ## cai, as salas em volta se pintam de novo, com a passagem.
 func seal(place: Rect2i, shut: bool) -> void:
 	_shape.seal(place, shut)
+	var around := place.grow(1)
 	for canvas: RoomCanvas in _canvases:
-		if canvas.decor.area.intersects(place.grow(1)):
+		if canvas.decor.area.intersects(around):
 			canvas.queue_redraw()
+	for patch: PatchCanvas in _patches:
+		if not patch.room.intersects(around):
+			continue
+		if patch.place.intersects(place.grow(PATCH_REACH)):
+			patch.queue_redraw()
+		elif patch not in _stale:
+			_stale.append(patch)
 
 
 ## Põe as peças grandes de todas as salas num nó acima dos reflexos, e as colunas
@@ -240,12 +270,21 @@ func _make_way() -> void:
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	PitCanvas.add_to(self, area, look)
+	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
+		var patch := PatchCanvas.new()
+		patch.painter = _painter
+		patch.look = look
+		patch.room = area
+		patch.place = place
+		add_child(patch)
+		_patches.append(patch)
+		postpone(place, patch)
 	var room := RoomCanvas.new()
 	room.painter = _painter
 	room.decor = RoomDecor.new(map, area, look, _shape)
 	add_child(room)
 	_canvases.append(room)
-	postpone(room.decor, room)
+	postpone(area, room)
 	decors.append(room.decor)
 	_add_loops(room)
 	_add_daylight(room)

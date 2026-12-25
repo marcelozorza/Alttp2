@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	if _returning:
 		var to_hand := thrower.global_position - global_position
 		if to_hand.length() <= step + CATCH_RADIUS or _expired():
-			_catch()
+			return_to_hand()
 			return
 		global_position += to_hand.normalized() * step
 		_touch(global_position)
@@ -183,7 +183,7 @@ func _carry_bones() -> void:
 
 
 ## Volta à mão: o fogo apaga, e o ossinho carregado cai aos pés do Giorgino.
-func _catch() -> void:
+func return_to_hand() -> void:
 	for bone: BoneDrop in _carried:
 		if is_instance_valid(bone):
 			bone.global_position = thrower.global_position

@@ -37,9 +37,7 @@ func _run() -> void:
 ## ficou fora, ou -1 se não voltou.
 func _throw() -> int:
 	_most_floating = 0
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -86,9 +84,7 @@ func _check_miss() -> void:
 	)
 	await _go(Vector2i(4, 7), Vector2.RIGHT)
 	var moved := _player.global_position
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	Input.action_press(&"move_down")
 	await _frames(10)
 	var still := Leash.is_out(_player) and _player.global_position.distance_to(moved) < 0.5

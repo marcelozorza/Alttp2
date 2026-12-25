@@ -2,7 +2,8 @@ class_name RoomPainter
 extends RefCounted
 ## Pinta o que é fixo numa sala: chão, paredes, sombras, a beirada dos buracos e os
 ## enfeites parados. Todas as casas vêm do atlas do tema (TileAtlas), então a sala
-## inteira é um pedido de desenho só, montado uma vez.
+## inteira é um pedido de desenho só, montado uma vez. O chão e as paredes são o que mais
+## demora, e por isso vão em pedaços (lay), cada um num quadro.
 ##
 ## A câmera olha do meio da sala, como numa caixa aberta: toda parede mostra a face, com
 ## o pé no chão. As dos lados são mais estreitas onde há chão dos dois lados e nas portas.
@@ -41,22 +42,26 @@ func _init(map: ChapterMap, shape: WallShape) -> void:
 	_shape = shape
 
 
-## Pinta uma sala: primeiro o chão e as paredes, depois os enfeites.
-func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
-	var look := decor.look
-	var cells := ChapterMap.cells_in(decor.area)
-	for cell: Vector2i in cells:
-		if _shape.is_wall(cell):
-			_paint_wall(canvas, look, cell)
-		elif _map.is_pit(cell):
-			_paint_pit(canvas, look, cell)
-		elif _map.is_firm(cell):
-			_paint_floor(canvas, look, cell)
-	# Quando a tela treme, ela mostra um pouco do que está em volta da sala. Onde
-	# não há outra, a parede continua por mais uma casa.
-	for cell: Vector2i in ChapterMap.cells_in(decor.area.grow(1)):
+## Pinta o chão e as paredes de um pedaço de uma sala, a área room, em casas. O pedaço pode
+## passar uma casa dela: quando a tela treme, ela mostra um pouco do que está em volta da
+## sala, e onde não há outra a parede continua.
+func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) -> void:
+	for cell: Vector2i in ChapterMap.cells_in(place):
 		if _map.tile(cell) == " ":
 			_paint_cap(canvas, look.atlas, cell)
+		elif not room.has_point(cell):
+			continue
+		elif _shape.is_wall(cell):
+			_paint_wall(canvas, look, cell)
+		elif _shape.is_floor(cell):
+			_paint_floor(canvas, look, cell)
+		else:
+			_paint_pit(canvas, look, cell)
+
+
+## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites.
+func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
+	var look := decor.look
 	for one: RoomFloor.Emblem in decor.ground.emblems:
 		var corner := ArtTexture.snap(one.place.position * TileAtlas.TILE)
 		canvas.draw_texture_rect_region(one.texture, Rect2(corner, one.piece.size), one.piece)
@@ -71,7 +76,7 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		var piece := patch[0] as Rect2i
 		var place := ChapterMap.pixels_of(Rect2i(patch[1], piece.size))
 		canvas.draw_texture_rect_region(look.patches, place, ChapterMap.pixels_of(piece))
-	for cell: Vector2i in cells:
+	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		if _shape.is_floor(cell):
 			_paint_shadows(canvas, look, cell)
 	for corner: Vector2 in decor.piers:

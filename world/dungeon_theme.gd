@@ -44,7 +44,7 @@ const SIDE_LAMPS := {
 }
 const BONES := preload("res://art/bones_pile.res")
 const ORE := preload("res://art/mine_ore.res")
-## Tema de cada capítulo e das salas de teste dele. O resto é de pedra.
+## Tema de cada capítulo. O resto é de pedra.
 const BY_CHAPTER := {
 	1: "castle",
 	2: "ice",
@@ -54,11 +54,6 @@ const BY_CHAPTER := {
 	6: "sky",
 	7: "mine",
 	8: "keep",
-	-8: "kennel",
-	-9: "windmill",
-	-10: "sky",
-	-11: "mine",
-	-12: "keep",
 }
 ## As peças dos trechos largos de piso de cada tema, em casas, na ordem da folha delas
 ## (tools/pixel/patches.py): primeiro as que alguém assentou ali e depois as do tempo.
@@ -191,7 +186,7 @@ static func stone() -> DungeonTheme:
 	return by_name("stone")
 
 
-## Tema pelo nome, para os dados que pedem um tema só para uma tela. Nome
+## Tema pelo nome, para os dados que pedem um tema só para uma sala. Nome
 ## desconhecido cai na pedra.
 static func by_name(theme_name: String) -> DungeonTheme:
 	var theme := DungeonTheme.new()

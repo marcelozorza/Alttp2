@@ -92,39 +92,71 @@ static func generate(seed_value: int) -> Dictionary:
 	return linear
 
 
-## Simula o jogo inteiro: começando sem nada, o jogador abre o que é garantido
-## em cada dungeon, ganha as ferramentas e repete. A seed vale se no fim tem
-## todos os itens de progressão que a tabela tem e vence todos os chefes.
+## Simula o jogo inteiro: começando sem nada, o jogador abre o que é garantido em cada
+## dungeon, ganha as ferramentas e repete. A seed vale se no fim tem todos os itens de
+## progressão que a tabela tem e vence todos os chefes.
+##
+## Quem chega a uma dungeon com mais ferramentas alcança mais portas trancadas, e pode
+## gastar a chave na que não leva ao que falta. Por isso cada dungeon é também simulada por
+## último, depois de tirar das outras tudo o que dão.
 static func verify(logics: Dictionary, table: Dictionary) -> bool:
-	var tools := 0
-	var collected := {}
-	var wanted := 0
-	for chapter: int in table:
-		for letter: String in table[chapter]:
-			var placed: int = table[chapter][letter]
-			if placed in PROGRESSION:
-				wanted = Item.collect(wanted, placed)
+	var known := {}
+	for last: int in logics:
+		var others := logics.keys().filter(func(chapter: int) -> bool: return chapter != last)
+		var found := {}
+		_explore(others, logics, table, known, found)
+		_explore(logics.keys(), logics, table, known, found)
+		for chapter: int in table:
+			for letter: String in table[chapter]:
+				if table[chapter][letter] in PROGRESSION and not found.has([chapter, letter]):
+					return false
+	for chapter: int in logics:
+		var tools := _tools_outside(table, chapter, _progression_slots(table))
+		if not (logics[chapter] as ChapterLogic).is_beatable(table[chapter], tools):
+			return false
+	return true
+
+
+## Junta em found, como [capítulo, letra], os itens de progressão que se ganham nestas
+## dungeons, voltando a cada uma enquanto houver novidade. As voltas repetem muita conta, e
+## known guarda o que cada dungeon dá com cada conjunto de ferramentas.
+static func _explore(
+	chapters: Array, logics: Dictionary, table: Dictionary, known: Dictionary, found: Dictionary
+) -> void:
 	var gained := true
 	while gained:
 		gained = false
-		for chapter: int in logics:
-			var logic: ChapterLogic = logics[chapter]
-			for letter: String in logic.guaranteed(table[chapter], tools):
-				var key := "%d%s" % [chapter, letter]
-				if collected.has(key):
-					continue
-				collected[key] = true
-				var item: int = table[chapter].get(letter, Item.Id.NONE)
-				if item in PROGRESSION:
-					tools = Item.collect(tools, item)
+		for chapter: int in chapters:
+			var visit := [chapter, _tools_outside(table, chapter, found.keys())]
+			if not known.has(visit):
+				known[visit] = (logics[chapter] as ChapterLogic).guaranteed(
+					table[chapter], visit[1]
+				)
+			for letter: String in known[visit]:
+				var slot := [chapter, letter]
+				if table[chapter].get(letter) in PROGRESSION and not found.has(slot):
+					found[slot] = true
 					gained = true
-	if (tools & wanted) != wanted:
-		return false
-	for chapter: int in logics:
-		var logic: ChapterLogic = logics[chapter]
-		if not logic.is_beatable(table[chapter], tools):
-			return false
-	return true
+
+
+## As ferramentas destes baús, sem os da própria dungeon, que a lógica conta sozinha
+## durante a visita. Contada duas vezes, uma mola viraria a mola forte.
+static func _tools_outside(table: Dictionary, chapter: int, slots: Array) -> int:
+	var tools := 0
+	for slot: Array in slots:
+		if slot[0] != chapter:
+			tools = Item.collect(tools, table[slot[0]][slot[1]])
+	return tools
+
+
+## Os baús com item de progressão, como [capítulo, letra].
+static func _progression_slots(table: Dictionary) -> Array:
+	var slots := []
+	for chapter: int in table:
+		for letter: String in table[chapter]:
+			if table[chapter][letter] in PROGRESSION:
+				slots.append([chapter, letter])
+	return slots
 
 
 ## Texto da distribuição, para o teste e para depurar: "1:A=KEY,B=HEART 2:...".

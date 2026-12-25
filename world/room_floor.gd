@@ -124,7 +124,6 @@ func open_floors() -> Array[Rect2i]:
 		var place := Rect2i(corner, _look.emblems.back())
 		if not is_open(place):
 			continue
-		# Só a fileira nova de cada passo precisa de conferência.
 		while _continues(place, Rect2i(place.end.x, corner.y, 1, place.size.y)):
 			place.size.x += 1
 		while _continues(place, Rect2i(corner.x, place.end.y, place.size.x, 1)):
@@ -140,9 +139,9 @@ func open_floors() -> Array[Rect2i]:
 	return [widest, twin]
 
 
-## Verdadeiro na fileira de casas livre como o lugar ao lado dela, e da mesma altura.
+## Verdadeiro se a fileira de casas ao lado de um piso livre continua o mesmo piso.
 func _continues(place: Rect2i, row: Rect2i) -> bool:
-	return _map.height_level(row.position) == _map.height_level(place.position) and is_open(row)
+	return is_open(row) and _map.height_level(row.position) == _map.height_level(place.position)
 
 
 ## Onde bate a gota de cada poça.
