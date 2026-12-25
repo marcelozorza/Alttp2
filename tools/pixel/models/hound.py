@@ -377,7 +377,8 @@ def _pose(clip, t, wave, soft):
         p.update(mood="weary", mouth=2.0 + wave * 0.5, heave=0.6 + wave * 2.2, tongue=(10.0 + wave * 1.4, late * 2.6))
         p["paws"] = [(-22.0, 0, 34.0), (22.0, 0, 29.0), (-28.0, 0, -8.0), (28.0, 0, -8.0)]
         p["hocks"] = [4.0, 4.0]
-        p["tail"] = [(12.0, -13.0, -24.0), (28.0 + wave * 1.4, -15.0, -20.0)]
+        # Estirado atrás, no chão: escondido na coxa, a garupa redonda parecia a de um urso.
+        p["tail"] = [(1.0, -15.0, -35.0), (13.0 + late * 1.6, -15.0 + max(0.0, late) * 2.0, -51.0)]
     elif clip == "stunned":
         p.update(rump=np.array([0, 21.0, -30.0]), chest=np.array([0, 22.0, 15.0]), head=np.array([0, 3.0 + wave, 33.0]), mood="spiral", mouth=1.4, nod=10.0)
         p["paws"] = [(-27.0, 0, 38.0), (27.0, 0, 38.0), (-29.0, 0, -12.0), (29.0, 0, -12.0)]
@@ -422,7 +423,7 @@ def _three(p, clip, t, wave):
     if clip == "spent":
         # A do meio arfa. A da esquerda larga o queixo no chão, ao lado da pata, e a outra
         # cochila: vai caindo e se assusta.
-        p["paws"][0] = (-13.0, 0, 36.0)
+        p["paws"][0], p["tail"] = (-13.0, 0, 36.0), [(12.0, -13.0, -24.0), (28.0 + wave * 1.4, -15.0, -20.0)]
         doze = (t / 0.72) ** 2 if t < 0.72 else 0.0
         jolt = 1.0 if t >= 0.72 else 0.0
         p["heads"] = {
