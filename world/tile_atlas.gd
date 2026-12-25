@@ -6,6 +6,9 @@ class_name TileAtlas
 ## As viradas de uma parede do lado: reta, a quina com a face do norte ou com a do sul, e
 ## o canto de dentro com cada uma.
 enum Turn { STRAIGHT, FRONT_CORNER, BACK_CORNER, FRONT_NOOK, BACK_NOOK }
+## As tiras da face baixa: a do meio da parede, a quina com a face do lado e o canto de dentro
+## com ela. Nas duas, primeiro a estreita e depois a larga, com chão a oeste e a leste.
+enum Low { PLAIN = 0, CORNER = 1, NOOK = 4 }
 
 ## As beiras de um buraco além da do norte (tools/pixel/brinks.py), a partir de BRINKS, duas por
 ## linha. A face dos lados tem quatro casas que se repetem, o canto com a do norte, de uma casa
@@ -64,14 +67,16 @@ const NARROW_SIDES: Array[Vector2i] = [
 	Vector2i(4, 9), Vector2i(8, 9), Vector2i(12, 9), Vector2i(8, 10), Vector2i(12, 10)
 ]
 const WIDE_SIDES := Vector2i(0, 36)
-## A face de dentro da parede do sul, em duas versões de quatro casas. Na parede fina,
-## só a beira do topo, a ponta dela sobre a face do lado e o canto com ela, que muda com a
-## largura do lado: a estreita, a larga com chão a oeste e a com chão a leste.
+## A face de dentro da parede do sul, em duas versões de quatro casas, e a baixa, da parede
+## fina, em tiras de LOW de altura, na ordem de Low: quatro em cada casa, e quatro casas que se
+## repetem.
 const BACKS: Array[Vector2i] = [Vector2i(8, 11), Vector2i(12, 11)]
-const EDGE_N := Vector2i(0, 8)
-const EDGE_END := Vector2i(1, 8)
-const NARROW_EDGE_TURN := Vector2i(2, 8)
-const WIDE_EDGE_TURN := Vector2i(3, 8)
+const LOW_BACKS := Vector2i(0, 8)
+const LOW := 12.0 * ArtTexture.PIXEL
+const LOW_STRIPS := 4
+## A sombra de quem fica ao lado do canto de outra sala: a do leste e a do oeste.
+const BACK_ENDS := Vector2i(0, 5)
+const BACK_END := 3.0 * ArtTexture.PIXEL
 const SHADOW_N := Vector2i(8, 8)
 const SHADOW_E := Vector2i(9, 8)
 const SHADOW_S := Vector2i(10, 8)
@@ -154,7 +159,8 @@ static func stamp_quarter(
 
 
 ## Desenha só a parte da casa que fica de um lado, com a largura dada: -1 é o de oeste e 1
-## o de leste. skip é quanto do alto dela fica de fora, em pixels do mundo.
+## o de leste. skip é quanto do alto dela fica de fora, em pixels do mundo, e until, onde ela
+## acaba.
 static func stamp_side(
 	canvas: CanvasItem,
 	atlas: Texture2D,
@@ -162,12 +168,47 @@ static func stamp_side(
 	cell: Vector2i,
 	side: int,
 	width: float,
-	skip := 0.0
+	skip := 0.0,
+	until := TILE
 ) -> void:
 	var corner := Vector2((TILE - width) * maxi(side, 0), skip)
-	var size := Vector2(width, TILE - skip)
+	var size := Vector2(width, until - skip)
 	var source := Rect2(Vector2(from) * TILE + corner, size)
 	canvas.draw_texture_rect_region(atlas, Rect2(Vector2(cell) * TILE + corner, size), source)
+
+
+## Desenha uma tira da face baixa, no alto da casa: a parte que fica de um lado, com a largura
+## dada. height é quanto dela aparece.
+static func stamp_low(
+	canvas: CanvasItem,
+	atlas: Texture2D,
+	strip: int,
+	cell: Vector2i,
+	side: int,
+	width: float,
+	height := LOW
+) -> void:
+	var column := strip / LOW_STRIPS * PATTERN + posmod(cell.x, PATTERN)
+	var from := Vector2(LOW_BACKS + Vector2i(column, 0)) * TILE
+	from.y += strip % LOW_STRIPS * LOW
+	var corner := Vector2((TILE - width) * maxi(side, 0), 0.0)
+	var size := Vector2(width, height)
+	canvas.draw_texture_rect_region(
+		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from + corner, size)
+	)
+
+
+## Desenha a sombra em que a face inteira do sul acaba, encostada no canto de outra sala, que
+## ocupa nook da casa, de um lado dela.
+static func stamp_end(
+	canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int, nook: float
+) -> void:
+	var size := Vector2(BACK_END, TILE)
+	var corner := Vector2(TILE - nook - BACK_END if side > 0 else nook, 0.0)
+	var from := Vector2(BACK_ENDS) * TILE + Vector2((TILE - BACK_END) * maxi(side, 0), 0.0)
+	canvas.draw_texture_rect_region(
+		atlas, Rect2(Vector2(cell) * TILE + corner, size), Rect2(from, size)
+	)
 
 
 ## Onde está uma peça das beiras dos buracos, na ordem de Brink.

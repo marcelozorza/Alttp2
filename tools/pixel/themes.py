@@ -748,8 +748,8 @@ def atlas(name):
         put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)
-    for i, image in enumerate(sides.edges(wall)):
-        put(image, i, 8)
+    put(sides.low_backs(walls, seed + 131), 0, 8)
+    put(sides.back_ends(), 0, 5)
     for i, image in enumerate(sides.narrow_walls(walls, seed + 121)):
         put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
     for i, side in enumerate("we"):
