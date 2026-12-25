@@ -23,16 +23,15 @@ def _gate_clips():
 
 
 def _doorway(theme):
-    """O arco dos portões de um tema, em que o de lado tem a metade do norte e a do sul, o topo
-    da parede que passa por cima do vão de lado aberto e o arco das escadas entre andares."""
+    """O arco dos portões de um tema, em que o de lado tem a metade do norte e a do sul, a
+    soleira que fica do de lado aberto e o arco das escadas entre andares."""
     sheet = Sheet(f"doorway_{theme}", doors.CELL, doors.FOOT, loose=True)
     for name, boss, side, tiles in _gate_clips():
         draw = partial(doors.frame, theme, boss, side, tiles)
         halves = [partial(doors.half_of, draw, side, tiles, north) for north in (True, False)]
         sheet.clip(name, [draw] if side == "front" else halves)
-    for kind, boss in (("locked", False), ("boss", True)):
-        for tiles in (1, 2):
-            sheet.clip(f"{kind}_over_{tiles}", [partial(doors.lintel, theme, boss, tiles)])
+    for tiles in (1, 2):
+        sheet.clip(f"sill_{tiles}", [partial(doors.sill, theme, tiles)])
     sheet.clip("stairs_up", [partial(_well, theme, True)])
     sheet.clip("stairs_down", [partial(_well, theme, False)])
     return sheet
@@ -43,8 +42,8 @@ def _well(theme, up):
 
 
 def _door_leaves():
-    """As folhas dos portões, de fechadas a quase dentro da parede, e a sombra deles no chão,
-    fechados e abertos."""
+    """As folhas dos portões, de fechadas a quase dentro da parede, e a sombra deles no chão. A do
+    da frente aberto é a do arco, e o de lado aberto não tem nenhuma."""
     sheet = Sheet("door_leaves", doors.CELL, doors.FOOT, loose=True)
     for name, boss, side, tiles in _gate_clips():
         ticks = 3 if boss else 2
@@ -55,7 +54,7 @@ def _door_leaves():
         for end, north in (("north", True), ("south", False)):
             sheet.clip(f"{name}_{end}", [partial(doors.half_of, draw, side, tiles, north) for draw in draws], ticks, loop=False)
         if not boss:
-            sheet.clip(f"shadow_{side}_{tiles}", [partial(doors.shadow, side, tiles), partial(doors.lintel_shadow, tiles)])
+            sheet.clip(f"shadow_{side}_{tiles}", [partial(doors.shadow, side, tiles)])
     for tiles in (1, 2):
         sheet.clip(f"shadow_front_{tiles}", [partial(doors.portal_shadow, tiles, shut) for shut in (True, False)])
     return sheet

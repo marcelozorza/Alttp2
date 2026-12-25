@@ -39,12 +39,6 @@ func make_way(bodies: Array[Rect2]) -> void:
 		_fade_to(goal)
 
 
-## Surge aos poucos no lugar de outro desenho.
-func appear() -> void:
-	_piece.modulate.a = 0.0
-	_fade_to(_goal)
-
-
 func _fade_to(goal: float) -> void:
 	_goal = goal
 	if _fade:
