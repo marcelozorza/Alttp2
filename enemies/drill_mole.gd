@@ -147,8 +147,9 @@ func _physics_process(_delta: float) -> void:
 	var elapsed := Clock.tick - _phase_tick
 	match _phase:
 		Phase.DORMANT:
+			if elapsed == GameMath.ticks(wake_time) - WAKE_LEAD:
+				Sfx.play(wake_sound, self)
 			if elapsed >= GameMath.ticks(wake_time):
-				Sfx.play(&"boss_wake", self)
 				_dig()
 		Phase.DIG:
 			if elapsed >= GameMath.ticks(dig_time):
@@ -208,7 +209,7 @@ func _tunnel(elapsed: int) -> void:
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
 	if elapsed >= GameMath.ticks(tunnel_time):
-		Sfx.play(&"drill_warn", self)
+		Sfx.play(warning_sound, self)
 		_set_phase(Phase.WARN)
 
 

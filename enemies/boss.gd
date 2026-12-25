@@ -51,8 +51,19 @@ const DOORWAY_REACH := 11.0
 ## aviso da investida ser visto (world/camera_follow.gd).
 const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
 
+## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
+## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.
+const WAKE_LEAD := 28
+## Ticks de uma volta do galope no desenho da investida. O som dela soa de novo a cada uma.
+const STRIDE_TICKS := 16
+
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
+
+@export_group("Voz")
+## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus.
+@export var wake_sound := &"crab_wake"
+@export var warning_sound := &"crab_warn"
 
 @export_group("Vida")
 ## Segundos até a casca de gelo voltar depois de quebrada.
@@ -226,7 +237,17 @@ func _physics_process(delta: float) -> void:
 		_check_charge_hit()
 	if fills_arena:
 		_keep_player_in()
+	_play_state_sounds()
 	_update_visuals()
+
+
+## O que soa no meio de um estado: ele acorda enquanto se levanta e galopa enquanto investe.
+func _play_state_sounds() -> void:
+	var elapsed := Clock.tick - _state_tick
+	if _state == State.DORMANT and elapsed == _state_ticks() - WAKE_LEAD:
+		Sfx.play(wake_sound, self)
+	elif _state == State.CHARGE and elapsed % STRIDE_TICKS == 0:
+		Sfx.play(&"boss_charge", self)
 
 
 func _update_state() -> void:
@@ -351,17 +372,10 @@ func _stir() -> void:
 	Debris.spout(self, global_position, {&"small": 3}, 4, 0.8, 0.0, false)
 
 
-## Troca de estado. O despertar, os avisos e a investida têm som.
+## Troca de estado. Os avisos têm som.
 func _enter(state: State) -> void:
-	if state != _state:
-		match state:
-			State.APPROACH:
-				if _state == State.DORMANT:
-					Sfx.play(&"boss_wake", self)
-			State.SLAM_WINDUP, State.CHARGE_WINDUP:
-				Sfx.play(&"boss_windup", self)
-			State.CHARGE:
-				Sfx.play(&"boss_charge", self)
+	if state != _state and state in [State.SLAM_WINDUP, State.CHARGE_WINDUP]:
+		Sfx.play(warning_sound, self)
 	_state = state
 	_state_tick = Clock.tick
 

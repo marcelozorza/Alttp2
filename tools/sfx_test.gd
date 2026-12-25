@@ -6,16 +6,17 @@ extends PlayTest
 ##
 ## Confere que cada som da tabela tem a receita, o arquivo e quem o peça, sem sobra em
 ## nenhum dos três. Confere de que lado e com que volume se ouve o que está na tela e
-## fora dela. Depois aciona, nas bancadas, os mecanismos de sala, luta com os chefes que
-## têm som próprio e confere o que se ouve e o que tem de ficar em silêncio. Cada
-## conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no
-## projeto.
+## fora dela. Depois aciona, nas bancadas, os mecanismos de sala, ouve a voz de cada
+## inimigo e de cada chefe, luta com os que têm som próprio e confere o que se ouve e o que
+## tem de ficar em silêncio. Cada conferência imprime uma linha, e a última diz quantas
+## falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
 const FLOORS_BENCH := "res://tools/bench/floors_data.gd"
 const RECIPES := "res://tools/sfx.py"
 const PLAYER := "res://audio/sfx.gd"
+const ENEMIES := "res://enemies/"
 ## O som das conferências de lugar, e quanto se perde a três casas da tela, em dB.
 const SAMPLE := &"explosion"
 const THREE_TILES := 6.0
@@ -24,10 +25,15 @@ const TRAVEL := 24
 const BURN := 4.0
 ## Quadros para a tela escurecer, mudar de andar e clarear.
 const PASSAGE := 60
-## As dungeons dos chefes ouvidos.
+## As dungeons dos chefes que têm uma conferência só deles, e as dos outros, de que se ouve
+## a voz.
 const COLOSSUS := 3
+const GUARD_DOG := 4
 const SCARECROW := 5
 const KING := 8
+const OTHER_LAIRS: Array[int] = [1, 2, 6, 7]
+## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
+const FIRST_WARNING := 240
 
 ## Os sons que começaram desde _listen, na ordem.
 var _heard: Array[StringName] = []
@@ -51,6 +57,7 @@ func _run() -> void:
 	await _check_arena()
 	await _check_fan()
 	await _check_bomb()
+	await _check_enemies()
 	_chapter.free()
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
@@ -59,8 +66,11 @@ func _run() -> void:
 	await _check_floors()
 	await _check_guardian()
 	await _check_colossus()
+	await _check_guard_dog()
 	await _check_scarecrow()
 	await _check_king()
+	for number: int in OTHER_LAIRS:
+		await _expect_warning(await _open_lair(number))
 	await _finish_checks("EFEITOS")
 
 
@@ -74,7 +84,7 @@ func _check_table() -> void:
 	for file: String in ResourceLoader.list_directory(Sfx.FOLDER):
 		files[StringName(file.get_basename())] = true
 	var asked := {}
-	for path: String in _scripts("res://"):
+	for path: String in _askers("res://"):
 		if path != PLAYER and not path.begins_with("res://tools/"):
 			asked.merge(_names_in(FileAccess.get_file_as_string(path), '&"(\\w+)"'))
 	_expect("sons sem receita: %s" % [_missing(table, recipes)], table.size() == recipes.size())
@@ -95,14 +105,15 @@ func _missing(names: Dictionary, from: Dictionary) -> Array:
 	return names.keys().filter(func(sound: StringName) -> bool: return not from.has(sound))
 
 
-func _scripts(folder: String) -> Array[String]:
+## Os scripts e as cenas da pasta e das que há nela: a voz de cada bicho está na cena dele.
+func _askers(folder: String) -> Array[String]:
 	var found: Array[String] = []
 	for file: String in DirAccess.get_files_at(folder):
-		if file.ends_with(".gd"):
+		if file.get_extension() in ["gd", "tscn"]:
 			found.append(folder.path_join(file))
 	for child: String in DirAccess.get_directories_at(folder):
 		if not child.begins_with("."):
-			found.append_array(_scripts(folder.path_join(child)))
+			found.append_array(_askers(folder.path_join(child)))
 	return found
 
 
@@ -347,6 +358,42 @@ func _expect_fall(
 	await _expect_heard(what, expected, silent)
 
 
+# --- Vozes -------------------------------------------------------------------
+
+
+## Cada inimigo avisa o bote ou a granada com a voz dele, e nenhum bicho tem a de outro, nem
+## a de um chefe. O tatu não avisa, porque só machuca ao encostar.
+func _check_enemies() -> void:
+	await _place(_spot(Vector2i(0, 0), Vector2(9, 4)))
+	var owners := {}
+	for file: String in ResourceLoader.list_directory(ENEMIES):
+		if file.get_extension() != "tscn":
+			continue
+		var actor := (load(ENEMIES + file) as PackedScene).instantiate()
+		if actor is Boss:
+			var boss := actor as Boss
+			_claim(owners, boss.wake_sound, boss.core_sheet)
+			_claim(owners, boss.warning_sound, boss.core_sheet)
+		elif actor is Enemy and not (actor as Enemy).contact_damage:
+			await _expect_voice(actor as Enemy, owners)
+		actor.free()
+
+
+func _expect_voice(enemy: Enemy, owners: Dictionary) -> void:
+	_chapter.add_child(enemy)
+	enemy.global_position = _player.global_position + Vector2(0.0, TILE)
+	_listen()
+	enemy.call("_enter", Enemy.State.WINDUP)
+	await _frames(1)
+	await _expect_heard("aviso de %s" % enemy.name, [enemy.warning_sound])
+	_claim(owners, enemy.warning_sound, enemy.art.sheet)
+
+
+## Uma voz é de um desenho só. Os dois guardiões de gelo são o mesmo caranguejo.
+func _claim(owners: Dictionary, sound: StringName, sheet: SpriteSheet) -> void:
+	_expect("%s é só dele" % sound, owners.get_or_add(sound, sheet) == sheet)
+
+
 # --- Chefes ------------------------------------------------------------------
 
 
@@ -360,7 +407,39 @@ func _open_lair(number: int) -> Boss:
 	_listen()
 	await _place(_floor_of(_chapter.rooms.of_point(boss.global_position)))
 	await _frames(GameMath.ticks(boss.wake_time))
+	await _expect_heard("%s que acorda" % boss.name, [boss.wake_sound])
 	return boss
+
+
+## Espera o primeiro golpe que ele avisa. O do cão vem logo que ele acorda.
+func _expect_warning(boss: Boss) -> void:
+	for _i: int in FIRST_WARNING:
+		if boss.warning_sound in _heard:
+			break
+		await _frames(1)
+	await _expect_heard("aviso de %s" % boss.name, [boss.warning_sound])
+
+
+## O galope soa a cada volta enquanto o cão corre, e cala quando ele bate na parede.
+func _check_guard_dog() -> void:
+	var boss := await _open_lair(GUARD_DOG)
+	await _expect_warning(boss)
+	while boss.get("_state") != Boss.State.CHARGE:
+		await _frames(1)
+	_listen()
+	var ticks := 0
+	while boss.get("_state") == Boss.State.CHARGE:
+		ticks += 1
+		await _frames(1)
+	await _expect_heard("cão que corre e bate", [&"boss_charge", &"wall_slam"])
+	var strides := _heard.count(&"boss_charge")
+	_expect(
+		"galope em %d ticks: %d voltas" % [ticks, strides],
+		absi(strides - ceili(float(ticks) / Boss.STRIDE_TICKS)) <= 1
+	)
+	_listen()
+	await _frames(Boss.STRIDE_TICKS)
+	await _expect_heard("e parado", [], [&"boss_charge"])
 
 
 ## A casca de gelo parte e volta como gelo.
@@ -402,7 +481,7 @@ func _check_shell(
 ## O anel do espantalho volta de uma vez, sem o som de casca nenhuma antes.
 func _check_scarecrow() -> void:
 	var boss := await _open_lair(SCARECROW)
-	await _expect_heard("espantalho que acorda", [&"ring_relight", &"boss_wake"])
+	await _expect_heard("anel que acende com ele", [&"ring_relight"])
 	_listen()
 	boss.call("_break_shell", &"fire_out")
 	await _frames(GameMath.ticks(boss.shell_regrow_time) - 2)

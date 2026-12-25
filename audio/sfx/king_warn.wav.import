@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://itvq5e2qdlfc"
-path="res://.godot/imported/boss_windup.wav-0f49b53b66e1d9685767b14d0d2dbfb4.sample"
+uid="uid://bxwaru7n0tywm"
+path="res://.godot/imported/king_warn.wav-5f406ae20eb67025585f0d99c8dac0b3.sample"
 
 [deps]
 
-source_file="res://audio/sfx/boss_windup.wav"
-dest_files=["res://.godot/imported/boss_windup.wav-0f49b53b66e1d9685767b14d0d2dbfb4.sample"]
+source_file="res://audio/sfx/king_warn.wav"
+dest_files=["res://.godot/imported/king_warn.wav-5f406ae20eb67025585f0d99c8dac0b3.sample"]
 
 [params]
 

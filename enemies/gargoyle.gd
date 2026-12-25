@@ -164,8 +164,9 @@ func _physics_process(delta: float) -> void:
 	var elapsed := Clock.tick - _phase_tick
 	match _phase:
 		Phase.SLEEP:
+			if elapsed == GameMath.ticks(wake_time) - WAKE_LEAD:
+				Sfx.play(wake_sound, self)
 			if elapsed >= GameMath.ticks(wake_time):
-				Sfx.play(&"boss_wake", self)
 				_take_off()
 		Phase.TAKEOFF:
 			_altitude = move_toward(_altitude, fly_altitude, fly_altitude / takeoff_time * delta)
@@ -184,7 +185,7 @@ func _physics_process(delta: float) -> void:
 				_altitude, fly_altitude, fly_altitude / dive_windup_time * delta
 			)
 			if elapsed >= GameMath.ticks(dive_windup_time):
-				Sfx.play(&"boss_charge", self)
+				Sfx.play(&"gargoyle_dive", self)
 				_set_phase(Phase.DIVE)
 		Phase.DIVE:
 			_dive(delta)
@@ -220,7 +221,7 @@ func _circle_center() -> Vector2:
 ## Trava o alvo onde o Giorgino está e começa o aviso.
 func _aim_dive() -> void:
 	_target = global_position + _to_player()
-	Sfx.play(&"boss_windup", self)
+	Sfx.play(warning_sound, self)
 	_set_phase(Phase.WINDUP)
 	var mark := Mark.new()
 	mark.diver = self

@@ -71,6 +71,11 @@ const PUSH_RANGE := Vector2(4.0, 16.0)
 ## Pedido de Marcelo em 2026-11-06 para o tatu de pedra.
 @export var contact_damage := false
 
+@export_group("Voz")
+## Som do aviso, em audio/sfx/. Cada bicho tem o seu, e o jogador sabe quem vai atacar mesmo
+## olhando para outro lado. Quem não prepara bote nem granada fica sem.
+@export var warning_sound := &""
+
 @export_group("Granada")
 ## Granada que ele joga de longe. Vazio, ele não joga nada.
 @export var grenade_scene: PackedScene
@@ -347,13 +352,12 @@ func _throw(target: Vector2) -> void:
 	grenade.launch(global_position, art.top_height() - art.position.y, target)
 
 
-## Troca de estado. A preparação do bote e da granada e o bote têm som, para
-## o jogador ouvir o aviso mesmo olhando para outro lado.
+## Troca de estado. A preparação do bote e da granada e o bote têm som.
 func _enter(state: State) -> void:
 	if state != _state:
 		match state:
 			State.WINDUP, State.THROW_WINDUP:
-				Sfx.play(&"enemy_windup", self)
+				Sfx.play(warning_sound, self)
 			State.LUNGE:
 				Sfx.play(&"enemy_lunge", self)
 	_state = state
