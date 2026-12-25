@@ -29,6 +29,12 @@ def _split(u, v, crack=CRACK):
     return near
 
 
+def _glint(x, y):
+    """Onde caem os dois reflexos deitados, como num vidro."""
+    band = (x * 0.9 - y + 60.0) % 34.0
+    return (band < 3.4) | ((band > 5.6) & (band < 7.0))
+
+
 def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72, frost=0.06, creep=0.0, calm=None):
     """Gelo de um bloco com esta metade: as quinas foscas, o miolo fundo, que clareia
     embaixo, onde a luz se junta, bolhas, dois reflexos na frente e uma trinca atrás. frost é
@@ -52,8 +58,7 @@ def cube(half, ramp="ice", tone=0.0, gloss=0.6, contrast=0.72, frost=0.06, creep
         lit = np.where(inner & (edge < 5.6), lit - 0.08, lit)
         lit = np.where(inner, _bubbles(u, y, lit), lit)
         front = ~aside & (z > 0)
-        band = (x * 0.9 - y + 60.0) % 34.0
-        lit = np.where(front & ((band < 3.4) | ((band > 5.6) & (band < 7.0))), lit + 0.17, lit)
+        lit = np.where(front & _glint(x, y), lit + 0.17, lit)
         if calm:
             (at, up), (across, high) = calm
             face = front & (np.hypot((x - at) / across, (y - up) / high) < 1)
@@ -114,8 +119,7 @@ def _old(half, ramp, tone, rng):
         # Tão escuro, o bloco só se solta do vizinho pelo fio das quinas da frente.
         rim = np.minimum(wide - np.abs(x), y + tall)
         lit = np.where(front & (y < tall - 5.0) & (rim > 1.0) & (rim < 3.2), lit + 0.26, lit)
-        shine = (x * 0.9 - y + 60.0) % 34.0
-        lit = np.where(front & (rim > 5.0) & (y < 0.45 * tall) & ((shine < 3.4) | ((shine > 5.6) & (shine < 7.0))), lit + 0.17, lit)
+        lit = np.where(front & (rim > 5.0) & (y < 0.45 * tall) & _glint(x, y), lit + 0.17, lit)
         # Quanto a geada desce na tela, em pixels, mais no meio dela que nas pontas, e um fiapo a
         # cada tantas colunas.
         round_ = np.sqrt(np.clip(1 - ((x - middle) / reach) ** 2, 0, 1))
