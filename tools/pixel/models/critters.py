@@ -497,8 +497,11 @@ MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
-TAIL_WAY = np.array([0.55, 0.0, -0.83])
-
+# De costas e de perfil o rabo sai para trás e fecha um caracol. De frente o corpo o esconderia,
+# e o caracol ao lado do braço parecia a asa de uma xícara: ele sobe de lado e a ponta vira para
+# fora. São os pontos dele, para o lado e para cima.
+TAIL_BEHIND = np.array([0.55, 0.0, -0.83])
+TAIL_BESIDE = ((8.0, 1.0), (14.0, 3.0), (18.0, 7.0), (19.2, 12.0), (19.6, 16.6), (21.4, 20.2), (24.8, 21.2), (27.4, 18.8), (26.8, 15.6), (24.2, 15.4))
 
 FLESH = Material("bone", shift=0.26, contrast=0.6)
 HOLLOW = Material("bone", shift=0.02, contrast=0.6)
@@ -535,12 +538,21 @@ def coconut_burst(t):
     return m
 
 
-def monkey(clip, t):
-    """Macaco cabeçudo de rabo em caracol, que não sai do lugar e joga coco."""
-    wave = math.sin(t * TAU)
+def monkey(clip, t, view, lifted=None):
+    """Macaco cabeçudo de rabo em caracol, que não sai do lugar e joga coco. Parado, ele
+    respira duas vezes por volta, passa o peso de um pé para o outro e olha em volta. lifted
+    é quanto do caminho o coco já fez, de trás das costas até o alto."""
+    turn = t * TAU
+    wave = math.sin(turn)
     m = figure(1.18)
     drop, lean, stride, mood, mouth, ball = 0.0, 4.0, 0.0, "grumpy", 0.0, False
-    left, right = (-12.8, 10.4 + wave * 0.6, 6.6), (12.8, 10.4 + wave * 0.6, 6.6)
+    # O peso para um pouco em cada pé, e a cabeça, os braços e o rabo chegam depois.
+    calm = clip == "idle"
+    weight, breath, late, later = 0.0, 0.0, 0.0, wave
+    if calm:
+        weight, breath = 1.3 * wave - 0.3 * wave**3, math.sin(2 * turn - 0.6)
+        late, later = math.sin(turn - 0.7), math.sin(turn - 1.4)
+    left, right = (-12.8 + later, 10.4 + breath * 0.8 - weight * 0.5, 6.6), (12.8 + later, 10.4 + breath * 0.8 + weight * 0.5, 6.6)
     if clip == "throw_windup":
         lean, ball, drop = -10.0, True, 1.5
         left, right = (-6.4, 37.0 + wave, -1.0), (6.4, 37.0 + wave, -1.0)
@@ -550,31 +562,37 @@ def monkey(clip, t):
     elif clip == "hit":
         lean, mood, mouth = -16.0, "squint", 1.6
         left, right = (-17.0, 23.0, 4.0), (17.0, 23.0, 4.0)
-    hip = np.array([0, 9.6 - drop, 0])
+    if calm and 0.80 < t < 0.85:
+        mood = "shut"
+    hip = np.array([weight * 1.1, 9.6 - drop + breath * 0.3, 0])
     for side in (-1, 1):
         leg(m, hip + np.array([side * 4.4, 0, 0]), (side * 5.6, 2.4, -side * stride), 4.0, MONKEY, MONKEY_SKIN, foot_size=(4.2, 2.5, 5.8), bend=2.8)
-    turned = (lean, 0, 0)
+    turned = (lean, 0, -weight * 2.4)
     with m.push(tuple(hip), turned):
-        m.ball((0, 5.0, 0), (8.0, 8.6, 7.0), MONKEY)
+        m.ball((0, 5.0 + breath * 0.3, 0), (8.0 + breath * 0.4, 8.6 + breath * 0.3, 7.0 + breath * 0.3), MONKEY)
         # O pescoço só aparece quando o corpo se estica entre duas poses.
         m.limb((0, 9.0, 0), (0, 19.0, 0.6), 5.4, 5.8, MONKEY)
-        m.ball((0, 4.4, 3.6), (5.8, 6.6, 4.2), MONKEY_SKIN)
-        # O rabo sai para trás e enrola de lado, à vista de frente e de perfil.
+        m.ball((0, 4.4 + breath * 0.3, 3.6 + breath * 0.4), (5.8 + breath * 0.3, 6.6 + breath * 0.3, 4.2), MONKEY_SKIN)
+        # O rabo balança mais quanto mais perto da ponta.
         points, radii = [(0, 0, -5.6)], [2.1]
-        for i in range(11):
-            a = -1.1 + i * 0.60 + wave * 0.12
-            r = 7.4 - i * 0.46
-            points.append(tuple(TAIL_WAY * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0])))
-            radii.append(2.1 - i * 0.05)
+        for i, (aside, high) in enumerate(TAIL_BESIDE):
+            a, r = -1.1 + i * (0.66 + later * 0.03) + later * 0.18, 7.4 - i * 0.5
+            behind = tuple(TAIL_BEHIND * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0]))
+            points.append((aside + later * i * 0.14, high - abs(later) * i * 0.05, -4.0) if view == "down" else behind)
+            radii.append(2.1 - i * 0.06)
         _tube(m, points, radii, MONKEY, 1.0)
         ends = []
         for hand, side in ((left, -1), (right, 1)):
             goal = inside(hand, hip, turned)
             ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY_SHOULDER, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
         if ball:
+            # Vindo de trás, ele passa primeiro por detrás da cabeça.
+            under = 1.0 - (1.0 if lifted is None else lifted)
             middle = (ends[0] + ends[1]) / 2
-            coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
-        with m.push((0, 18.4, 1.8), (-lean * 0.8, 0, 0)):
+            coconut(m, (middle[0], middle[1] + 7.0 - 6.0 * under, middle[2] - 8.0 * under))
+        elif lifted is not None:
+            coconut(m, (0, 9.0, -13.0))
+        with m.push((0, 18.4 + breath * 0.4, 1.8), (-lean * 0.8 + breath, late * 7.0, late * 2.4)):
             m.ball((0, 3.0, 0), (11.4, 10.4, 9.8), MONKEY)
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
                 m.limb((x * 0.6, 11.0, z), (x * 1.6, 15.6 - abs(x), z), 2.6, 0.7, MONKEY, blend=1.5)

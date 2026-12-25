@@ -8,6 +8,7 @@ extends Node2D
 
 const SHADERS: Array[Shader] = [
 	preload("res://enemies/fire_ring.gdshader"),
+	preload("res://enemies/goo_brink.gdshader"),
 	preload("res://enemies/shockwave.gdshader"),
 	preload("res://obstacles/fire_wall.gdshader"),
 	preload("res://obstacles/puddle.gdshader"),
