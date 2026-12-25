@@ -8,16 +8,27 @@ import numpy as np
 
 from ..sdf import Material, Model
 from .bosses import PLATE, PLATE_DARK, STEEL, TRIM, VISOR, WOOD
-from .common import chip, crack
+from .common import chip, crack, stripes
 from .crab import SHELLS
 from .hound import ARMOR, ARMOR_CHIP, ARMOR_CRACK, ICICLE, MOSSY, STONE, STONE_CHIP, Coat, head
+from .props import grain
 
-ROPE = Material("tan", shift=-0.04)
 STONE_CLAW = Material("cement", shift=0.26)
 # A estátua sem a luz dos olhos.
 BLIND = Coat.shell(STONE, {"y": "#717073", "k": "#1e1c23"}, {"k": "#17151f", "w": "#d4d1ca"}, 0.0, chips=STONE_CHIP)
 # O avesso de uma peça oca, que aparece quando ela vira no ar.
 HOLLOW = Material("iron", shift=-0.40, contrast=0.2)
+# O gelo do guardião antigo, escuro e fosco: a luz para no quinto tom da rampa. A neve e os
+# pingentes são o claro dele.
+OLD_ICE, OLD_TIP = (Material("blue", shift=shift, contrast=0.95, sheen=lambda value, *_: ({}, np.minimum(value, 0.70))) for shift in (-0.17, -0.34))
+SNOW = Material("frost", contrast=1.05)
+DRIP = Material("ice", shift=0.14, contrast=0.9, gloss=0.3)
+# O arpão que estava cravado nele.
+SHAFT = grain("wood", -0.15, 1.0)
+SPLINTER = Material("wood", shift=0.20)
+IRON = Material("iron", shift=0.02, gloss=0.3)
+BARB = Material("steel", shift=-0.06, gloss=0.4)
+ROPE = stripes("tan", scale=2.2, gate=0.2, drop=0.20, shift=0.20)
 
 
 def _axis(way, turn):
@@ -32,13 +43,16 @@ def _axis(way, turn):
 # ------------------------------------------------------------ guardiões de gelo
 
 
-def _horn(m, skin):
+def _horn(m, plate, horn, tip, snow=False):
     """O gelo que cobria um espinho da casca, ainda com a placa de onde ele saía."""
-    low, _high, horn, _claw, tip = SHELLS[skin]
     with m.push((-5.0, -2.0, 0), (6, 0, -62)):
-        _plate(m, ((-2.4, -1.6, 5.4, 4.0, 14), (3.0, -1.0, 4.6, 5.0, 58)), 2.4, low)
+        _plate(m, ((-2.4, -1.6, 5.4, 4.0, 14), (3.0, -1.0, 4.6, 5.0, 58)), 2.4, plate)
         m.limb((0, 0.6, 0.6), (0.2, 9.6, 0.6), 6.2, 3.8, horn, blend=1)
         m.limb((0.2, 9.6, 0.6), (2.6, 19.0, 0.6), 3.7, 0.5, tip)
+        if snow:
+            # Do lado que ficou para cima.
+            m.ball((-4.4, 2.4, 2.0), (3.0, 4.6, 3.6), SNOW)
+            m.ball((-3.4, 7.4, 1.6), (2.0, 3.4, 2.6), SNOW, blend=2)
 
 
 def _claw(m, skin):
@@ -52,13 +66,12 @@ def _claw(m, skin):
             m.limb((x, y, 1.0), (x + u, y + v, 1.6), 2.0, 0.5, high)
 
 
-def _icicle(m, skin, long=1.0):
-    """Um pingente inteiro, com a raiz de gelo de que ele pendia."""
-    low, _high, horn, _claw_, tip = SHELLS[skin]
+def _icicle(m, long=1.0):
+    """Um pingente do guardião antigo, com a raiz de gelo escuro de que ele pendia."""
     with m.push((0, 0, 0), (0, 0, 66)):
-        _plate(m, ((0, 0, 4.6, 3.4, 10), (1.0, 0.4, 3.6, 4.0, 50)), 1.6, low, (0, 7.4 * long, 0))
-        m.limb((0, 7.0 * long, 0), (0.4, -2.0 * long, 0), 3.5, 2.0, horn)
-        m.limb((0.4, -2.0 * long, 0), (0.2, -11.0 * long, 0), 2.0, 0.4, tip)
+        _plate(m, ((0, 0, 4.6, 3.4, 10), (1.0, 0.4, 3.6, 4.0, 50)), 1.6, OLD_ICE, (0, 7.4 * long, 0))
+        m.limb((0, 7.0 * long, 0), (0.4, -2.0 * long, 0), 3.5, 2.0, DRIP)
+        m.limb((0.4, -2.0 * long, 0), (0.2, -11.0 * long, 0), 2.0, 0.4, DRIP)
 
 
 def _fringe(m, skin):
@@ -69,19 +82,22 @@ def _fringe(m, skin):
             m.limb((x, -1.0, 1.0), (x + 0.5, -2.0 - long, 1.0), 2.7, 0.5, ICICLE)
 
 
-def _harpoon(m, _skin):
-    """O pedaço do arpão que estava cravado no guardião antigo, com o resto da corda."""
-    with m.push((0, 0, 0), (0, 0, -68)):
-        m.limb((0, -15.0, 0), (0, 3.0, 0), 2.0, 2.0, WOOD)
-        # A ponta partida da madeira, e a de ferro, com as farpas.
-        m.limb((0.9, -15.0, 0), (1.5, -18.0, 0), 1.2, 0.4, WOOD)
-        m.limb((0, 3.0, 0), (0, 15.0, 0), 2.6, 0.7, STEEL)
+def _harpoon(m):
+    """O arpão partido que estava cravado no guardião antigo: a ponta de ferro, as farpas, a
+    corda enrolada, com o resto dela solto, e o cabo que estalou de viés."""
+    with m.push((0, 1.0, 0), (0, 0, -66), 0.84):
+        m.limb((0, 13.0, 0), (0, 24.6, 0), 1.9, 0.6, IRON)
         for side in (-1, 1):
-            m.limb((side * 0.8, 9.6, 0), (side * 5.4, 4.0, 0), 1.7, 0.6, STEEL)
-        for y in (-4.4, -1.6, 1.2):
-            m.ring((0, y, 0), 2.2, 1.4, ROPE)
-        for a, b in (((1.8, -4.4, 1.0), (6.4, -5.4, 1.0)), ((6.4, -5.4, 1.0), (8.0, -10.0, 1.0)), ((8.0, -10.0, 1.0), (5.6, -14.4, 1.0))):
-            m.limb(a, b, 1.3, 1.2, ROPE)
+            m.limb((side * 0.4, 20.4, 0), (side * 6.4, 12.6, 0), 2.3, 0.6, BARB)
+        m.limb((0, 13.6, 0), (0, 8.4, 0), 2.0, 3.0, BARB)
+        m.limb((0, 9.0, 0), (0, -17.0, 0), 2.5, 2.4, SHAFT)
+        for x, end, r in ((-1.4, -21.6, 1.3), (0.4, -18.8, 1.4), (1.6, -20.2, 1.0)):
+            m.limb((x, -16.0, 0.4), (x * 1.2, end, 0.4), r, 0.6, SPLINTER)
+        for y in (6.6, 4.2, 1.8):
+            m.ring((0, y, 0), 2.7, 1.5, ROPE, rot=(0, 0, 9))
+        curl = ((2.0, 2.0, 1.4), (6.6, 0.6, 1.4), (8.8, -4.0, 1.4), (6.8, -8.6, 1.4), (7.8, -13.2, 1.4))
+        for a, b in zip(curl, curl[1:]):
+            m.limb(a, b, 1.5, 1.4, ROPE)
 
 
 # -------------------------------------------------------------------- os cães
@@ -95,8 +111,8 @@ def _face(m):
         at, turn = m.here().at, m.here().turn
 
     def window(point):
-        x, y, _z = ((np.asarray(point, np.float32) - at) @ turn).T / 0.70
-        return x - np.maximum(y, -4.0) * 0.35 < 12.0 + 1.9 * np.sign(np.sin(y * 0.46 + 0.9)) + np.sin(y * 0.9)
+        x, y, z = ((np.asarray(point, np.float32) - at) @ turn).T / 0.70
+        return (z < 0) | (x - np.maximum(y, -4.0) * 0.35 < 12.0 + 1.9 * np.sign(np.sin(y * 0.46 + 0.9)) + np.sin(y * 0.9))
 
     m.window = window
 
@@ -199,24 +215,29 @@ def _sheeting(m, size, material, rng):
 
 
 FROST = Material("ice", shift=-0.06, gloss=0.6, contrast=1.1)
+CLEAR = Material("ice", shift=-0.02, gloss=0.6, contrast=1.1)
 PLAIN_IRON = Material("iron", shift=0.05, gloss=0.8)
-ICED = {skin: (_splinter, Material(ramp, shift=shift, gloss=0.6, contrast=1.1)) for skin, ramp, shift in (("shell", "ice", -0.02), ("thick", "blue", 0.0))}
-# De cada casca: as peças dela e o que o resto dela vira, com o material.
+LOW, _HIGH, HORN, _CLAW, TIP = SHELLS["shell"]
+# De cada casca: as peças dela, com a parte do corpo de que saem, e o que o resto dela vira.
 KINDS = {
-    "crab": ((lambda m: _horn(m, "shell"), lambda m: _claw(m, "shell")), *ICED["shell"]),
-    "elder": ((lambda m: _harpoon(m, "thick"), lambda m: _icicle(m, "thick"), lambda m: _icicle(m, "thick", 0.7), lambda m: _horn(m, "thick")), *ICED["thick"]),
-    "cement": ((_face, lambda m: _paw(m, STONE, STONE_CLAW)), _slab, STONE),
-    "frost": ((lambda m: _fringe(m, FROST), lambda m: _paw(m, FROST, ICICLE)), _splinter, FROST),
-    "colossus": ((_breastplate, _shoulder), _slab, ARMOR),
-    "king": ((_helm, _pauldron), _sheeting, PLAIN_IRON),
+    "crab": ({"head": lambda m: _horn(m, LOW, HORN, TIP), "body": lambda m: _claw(m, "shell")}, _splinter, CLEAR),
+    "elder": (
+        {"head": _harpoon, "body": _icicle, "body_low": lambda m: _icicle(m, 0.7), "head_back": lambda m: _horn(m, OLD_ICE, OLD_ICE, OLD_TIP, True)},
+        _splinter,
+        OLD_ICE,
+    ),
+    "cement": ({"head": _face, "foot": lambda m: _paw(m, STONE, STONE_CLAW)}, _slab, STONE),
+    "frost": ({"body": lambda m: _fringe(m, FROST), "foot": lambda m: _paw(m, FROST, ICICLE)}, _splinter, FROST),
+    "colossus": ({"body": _breastplate, "head": _shoulder}, _slab, ARMOR),
+    "king": ({"head": _helm, "body": _pauldron}, _sheeting, PLAIN_IRON),
 }
 
 
-def named(kind, index, turn):
+def named(kind, piece, turn):
     """Uma das peças que se reconhecem. turn de 0 a 1 dá uma volta no ar e acaba deitada."""
     m = Model()
-    m.push(rot=_axis((1.0, 0.25, 0.30 * (-1) ** index), turn))
-    KINDS[kind][0][index](m)
+    m.push(rot=_axis((1.0, 0.25, 0.3), turn))
+    KINDS[kind][0][piece](m)
     return m
 
 

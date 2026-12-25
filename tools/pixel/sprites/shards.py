@@ -12,9 +12,11 @@ from ..sheet import Sheet
 CELL, FOOT = (54, 54), (27, 27)
 TURNS = 8
 PUFFS = 7
-# O tamanho dos pedaços soltos, de cada um.
+# O tamanho dos pedaços soltos. A segunda camada da Sentinela cai por cima da primeira e solta
+# menos deles, e o guardião antigo tem mais peças inteiras.
 LOOSE = {"big": (8.8, 8.0), "mid": (5.8, 5.2, 4.6), "small": (3.1, 2.7, 2.3)}
-FLECKS = (1.7, 1.4)
+FEWER = {"elder": {"big": 1}, "frost": {"mid": 2, "small": 2}}
+FLECKS = (2.2, 1.7)
 # O piso em que cada casca cai e a rampa do pó dela.
 FLOORS = {"crab": "stone", "elder": "ice", "cement": "castle", "frost": "castle", "colossus": "moss", "king": "keep"}
 DUST = {"crab": "ice", "elder": "blue", "cement": "cement", "frost": "ice", "colossus": "moss_floor", "king": "iron"}
@@ -29,15 +31,14 @@ def _flying(model, outline=True):
 def _settled(model, floor):
     """O caco parado: um tom abaixo do que voa, com o contorno da cor da junta do piso e a
     sombra dele no chão. De contorno preto e tom cheio, ele parecia coisa de pegar."""
-    image = sdf.render(model, CELL, FOOT, outline=False)
-    solid = image[..., 3] > 0
-    for ramp in {material.ramp for material in model.materials} | {"steel", "red", "moss_wall", "iron"}:
+    full = sdf.render(model, CELL, FOOT, outline=False)
+    solid = full[..., 3] > 0
+    image = full.copy()
+    # O musgo e os poros de uma pedra têm a rampa deles.
+    for ramp in {material.ramp for material in model.materials} | {"moss_wall"}:
         tones = palette.ramp(ramp)
         for dark, light in zip(tones, tones[1:]):
-            image[solid & (image[..., :3] == light).all(axis=2), 3] = 254
-            done = image[..., 3] == 254
-            image[done, :3], image[done, 3] = dark, 253
-    image[solid, 3] = 255
+            image[solid & (full[..., :3] == light).all(axis=2), :3] = dark
     edge = np.zeros_like(solid)
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         edge |= sdf.move(solid, dy, dx)
@@ -64,10 +65,10 @@ def _sheet(kind):
         turns = [partial(lambda model, turn: _flying(model(turn)), model, turn / TURNS) for turn in range(TURNS)]
         sheet.clip(name, [*turns, lambda: _settled(model(0.0), FLOORS[kind])], ticks=2, loop=False)
 
-    for i in range(len(shards.KINDS[kind][0])):
-        piece(f"named_{i}", partial(shards.named, kind, i))
+    for name in shards.KINDS[kind][0]:
+        piece(name, partial(shards.named, kind, name))
     for name, sizes in LOOSE.items():
-        for i, size in enumerate(sizes):
+        for i, size in enumerate(sizes[: FEWER.get(kind, {}).get(name)]):
             piece(f"{name}_{i}", partial(shards.loose, kind, size, len(name) * 10 + i))
     for i, size in enumerate(FLECKS):
         sheet.clip(f"fleck_{i}", [lambda size=size, turn=turn, i=i: _flying(shards.loose(kind, size, 70 + i, turn / 4), False) for turn in range(4)], ticks=2)
