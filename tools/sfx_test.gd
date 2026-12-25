@@ -50,6 +50,7 @@ func _run() -> void:
 	await _check_torches()
 	await _check_arena()
 	await _check_fan()
+	await _check_bomb()
 	_chapter.free()
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
@@ -263,6 +264,31 @@ func _check_fan() -> void:
 	_listen()
 	await _frames(Fan.GUST_TICKS)
 	await _expect_heard("ventilador na sala", [&"fan_gust"])
+
+
+## A bomba avisa uma vez, no tick em que começa a piscar. A que o fogo acende explode na
+## hora, sem aviso.
+func _check_bomb() -> void:
+	await _place(_spot(Vector2i(0, 0), Vector2(9, 4)))
+	_player.give_item(Item.Id.BOMB)
+	Loadout.assign(&"item_x", Item.Id.BOMB)
+	_listen()
+	await _hold(&"item_x", 2)
+	var bomb := get_tree().get_first_node_in_group(&"bombs") as Bomb
+	await _frames(GameMath.ticks(bomb.fuse_time - Bomb.WARNING_TIME) - 6)
+	await _expect_heard("bomba posta", [&"bomb_place"], [&"bomb_hiss"])
+	await _frames(10)
+	await _expect_heard("bomba que pisca", [&"bomb_hiss"], [&"explosion"])
+	await _frames(GameMath.ticks(Bomb.WARNING_TIME))
+	await _expect_heard("fim do pavio", [&"explosion"])
+	_expect("um aviso só", _heard.count(&"bomb_hiss") == 1)
+	await _place(_spot(Vector2i(0, 0), Vector2(9, 4)))
+	_listen()
+	await _hold(&"item_x", 2)
+	bomb = get_tree().get_first_node_in_group(&"bombs") as Bomb
+	bomb.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
+	await _frames(4)
+	await _expect_heard("bomba acesa pelo fogo", [&"explosion"], [&"bomb_hiss"])
 
 
 ## O bloco pesado tomba até o interruptor, onde trava.

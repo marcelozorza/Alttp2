@@ -581,17 +581,34 @@ def fire_hit():
     return finish(mix(flame(0.4, 0.014, 0.03, 0.045, 1.5), 0.5 * weight(96.0, 900.0, 0.1, 0.018)))
 
 
+def fuse(seconds, level_from, level_to, center_from, center_to):
+    """O chiado de um pavio, que treme enquanto queima."""
+    flutter = 0.55 + 0.45 * np.clip(np.abs(low(noise(seconds), 45.0)) * 9.0, 0.0, 1.4)
+    hiss = band(high(noise(seconds), 2200.0), ramp(center_from, center_to, seconds), 0.6)
+    return hiss * flutter * ramp(level_from, level_to, seconds)
+
+
+def spit():
+    """Uma faísca que o pavio cospe."""
+    return band(noise(0.008), _rng.uniform(2600.0, 5200.0)) * decay(0.008, 0.002) * _rng.uniform(0.4, 1.0)
+
+
 @recipe
 def bomb_place():
-    """Bomba no chão: o baque e o pavio que chia e cospe, mais comprido desde 2026-12-25."""
+    """Bomba no chão: o baque, e o pavio que pega e fica chiando baixo até o aviso."""
     drop = mix(thud(170.0, 95.0, 0.1, 0.025), 0.6 * burst(0.03, 1500.0, 0.006))
-    flutter = 0.5 + 0.5 * np.clip(np.abs(low(noise(0.55), 45.0)) * 9.0, 0.0, 1.4)
-    fuse = band(high(noise(0.55), 2600.0), 4600.0, 0.6) * attack_decay(0.55, 0.05, 0.16) * flutter
+    burning = fuse(0.95, 0.42, 0.24, 4900.0, 4000.0) * attack_decay(0.95, 0.05, 2.0)
+    return finish(mix(drop, at(mix(burning, 0.26 * grains(0.95, 15, spit, 1.0)), 0.05)))
 
-    def spit():
-        return band(noise(0.008), _rng.uniform(2600.0, 5200.0)) * decay(0.008, 0.002)
 
-    return finish(mix(drop, at(mix(0.42 * fuse, 0.24 * grains(0.5, 9, spit, 1.2)), 0.05)))
+@recipe
+def bomb_hiss():
+    """O aviso da bomba: no meio segundo em que ela pisca (WARNING_TIME em items/bomb.gd) o
+    chiado cresce, e uma batida curta sobe de tom a cada pisca, até a explosão."""
+    seconds = 0.5
+    burning = fuse(seconds, 0.4, 0.9, 3900.0, 6000.0)
+    beats = mix(*(at((0.35 + 0.13 * i) * bell(620.0 * 1.09**i, 0.05, 0.009), i * 0.1) for i in range(5)))
+    return finish(mix(0.8 * burning, 0.4 * grains(seconds, 18, spit, 0.7), 0.55 * beats))
 
 
 @recipe
@@ -607,12 +624,16 @@ def explosion():
 
 @recipe
 def chest_open():
-    """Baú que abre: a tampa range e bate no fim."""
-    lid = creak(0.34, 52.0, 128.0, (420.0, 690.0, 1120.0, 1750.0), 5.0) * hump(0.34, 0.55)
-    clack = mix(
-        wood(210.0, 0.14, 0.024), 0.6 * weight(104.0, 900.0, 0.09, 0.016), 0.2 * iron(420.0, 0.08, 0.014)
+    """Baú que abre: o fecho salta, a tampa range e bate no fim do curso, os 5 ticks do
+    desenho (LID_TICKS em items/chest.gd)."""
+    clasp = mix(
+        0.7 * click(0.004, 2400.0), 0.4 * iron(860.0, 0.05, 0.007), at(0.5 * click(0.003, 3000.0), 0.018)
     )
-    return finish(mix(0.55 * lid, at(clack, 0.32)))
+    lid = creak(0.09, 120.0, 210.0, (420.0, 690.0, 1120.0, 1750.0), 4.0) * hump(0.09, 0.6)
+    stop = mix(
+        wood(236.0, 0.12, 0.017), 0.5 * weight(112.0, 900.0, 0.08, 0.013), 0.16 * iron(520.0, 0.07, 0.011)
+    )
+    return finish(mix(clasp, at(0.8 * lid, 0.008), at(0.85 * stop, 0.085)))
 
 
 @recipe
@@ -651,10 +672,17 @@ def item_key():
 
 @recipe
 def door_locked():
-    knock = mix(thud(160.0, 110.0, 0.05, 0.012), 0.5 * burst(0.03, 1800.0, 0.006))
-    latch = 0.4 * ping(2100.0, 0.05, 0.01)
-    parts = [at(mix(knock, latch) * (1.0 - 0.18 * i), i * 0.055) for i in range(4)]
-    return finish(mix(*parts))
+    """Porta trancada: o ombro na madeira, a folha que bate no ferrolho e volta, e a corrente
+    do cadeado que chacoalha."""
+    push = mix(wood(104.0, 0.24, 0.03), weight(70.0, 700.0, 0.14, 0.022))
+    bolt = mix(0.5 * iron(330.0, 0.12, 0.016), 0.4 * click(0.004, 2200.0))
+
+    def link():
+        return iron(_rng.uniform(700.0, 1250.0), 0.05, 0.006) * _rng.uniform(0.3, 1.0)
+
+    chain = 0.35 * grains(0.16, 9, link, 1.3)
+    rebound = mix(0.5 * push, 0.6 * bolt)
+    return finish(mix(push, at(bolt, 0.02), at(rebound, 0.115), at(chain, 0.03)))
 
 
 @recipe
@@ -703,13 +731,12 @@ def boss_gate_open():
 
 @recipe
 def boss_gate_locked():
-    """Portão do chefe sem a chave grande: ferro e madeira grossa, com as argolas batendo."""
-    knock = mix(
-        wood(98.0, 0.3, 0.045), 0.9 * iron(118.0, 0.34, 0.05), 1.1 * weight(66.0, 1000.0, 0.16, 0.028)
-    )
-    ring = mix(0.4 * iron(392.0, 0.14, 0.024), 0.3 * click(0.004, 2500.0))
-    first = mix(knock, at(ring, 0.05), at(0.6 * ring, 0.085))
-    return finish(echo(mix(first, at(0.7 * first, 0.15)), 0.11, 0.3, 0.16, 2))
+    """Portão do chefe sem a chave grande: um baque só, fundo, de ferro e madeira grossa, e as
+    argolas balançando."""
+    knock = mix(wood(92.0, 0.32, 0.05), 0.8 * iron(118.0, 0.34, 0.05), 1.1 * weight(62.0, 900.0, 0.18, 0.032))
+    swings = ((392.0, 0.05, 0.36), (430.0, 0.11, 0.26), (392.0, 0.18, 0.17), (430.0, 0.26, 0.09))
+    rings = mix(*(at(level * iron(pitch, 0.13, 0.02), time) for pitch, time, level in swings))
+    return finish(echo(mix(knock, rings), 0.12, 0.3, 0.14, 2))
 
 
 @recipe
@@ -738,12 +765,12 @@ def flight(brightness, force):
     eco do vão. brightness diz até que frequência se ouve cada passo, que é o que conta se ele se
     afasta ou chega, e force, a força dele."""
     steps = []
-    for cutoff, level, time in zip(brightness, force, (0.0, 0.152, 0.281, 0.436)):
+    for cutoff, level, time in zip(brightness, force, (0.0, 0.138, 0.256, 0.384)):
         pad = 2.4 * low(high(noise(0.1), 70.0), 230.0) * attack_decay(0.1, 0.008, 0.017)
         sand = 0.25 * band(noise(0.07), 3300.0, 0.6) * attack_decay(0.07, 0.012, 0.011)
         nails = (
             at(nail * high(noise(0.004), 2600.0) * decay(0.004, 0.0009), when)
-            for when, nail in ((0.0, 1.0), (0.013, 1.3), (0.027, 0.8), (0.038, 0.5))
+            for when, nail in ((0.0, 0.85), (0.013, 1.1), (0.027, 0.75), (0.038, 0.45))
         )
         steps.append(at(level * low(mix(pad, sand, *nails), cutoff), time))
     walk = mix(*steps)
@@ -762,7 +789,7 @@ def stairs_down():
 @recipe
 def stairs_up():
     """Escada para o andar de cima: cada passo mais claro."""
-    return flight((2100.0, 2900.0, 3900.0, 5200.0), (0.85, 0.92, 1.0, 0.85))
+    return flight((2100.0, 2800.0, 3600.0, 4400.0), (0.75, 0.88, 0.92, 0.64))
 
 
 # Bloqueios ----------------------------------------------------------------------
@@ -776,42 +803,36 @@ def wall_break():
     return finish(mix(crack, rubble, 0.8 * rumble))
 
 
+def split(pitch, level):
+    """Uma tábua que racha: o estalo seco, o corpo dela, que quase não soa, e as fibras que
+    rasgam atrás."""
+
+    def fiber():
+        tear = band(noise(0.006), _rng.uniform(1300.0, 4800.0), 1.0) * decay(0.006, 0.0014)
+        return tear * _rng.uniform(0.25, 1.0)
+
+    modes = sorted(_rng.uniform(420.0, 2400.0) for _ in range(6))
+    snap = mix(
+        0.55 * struck(modes, 0.07, 0.0055, 0.2, 0.15),
+        1.3 * band(noise(0.012), 2600.0, 0.5) * decay(0.012, 0.0022),
+        0.45 * weight(150.0, 1200.0, 0.05, 0.007),
+    )
+    board = mix(0.55 * wood(pitch, 0.08, 0.009), 0.5 * weight(120.0, 900.0, 0.07, 0.012))
+    return level * mix(snap, board, at(grains(0.15, int(24 * level), fiber, 1.7), 0.006))
+
+
 @recipe
 def boards_break():
-    """Tábuas que se partem: poucos estalos, fora de compasso, as fibras rasgando e as tábuas
-    caindo, uma em cima da outra. Sai junto com uma explosão, e é a madeira que fica no ouvido."""
+    """Tábuas que se partem: quatro rachaduras fora de compasso, que passam da explosão que
+    sai junto, e as ripas que caem, sem tom de tambor."""
 
-    def splinter():
-        return burst(0.01, _rng.uniform(1700.0, 3600.0), 0.0025)
+    def slat():
+        knock = 0.5 * band(noise(0.012), 2000.0, 0.6) * decay(0.012, 0.0025)
+        return mix(0.5 * wood(_rng.uniform(300.0, 620.0), 0.06, 0.007), knock) * _rng.uniform(0.25, 0.75)
 
-    def snap(frequency):
-        return mix(
-            1.4 * wood(frequency, 0.18, 0.024),
-            0.35 * high(noise(0.02), 900.0) * decay(0.02, 0.004),
-            0.9 * grains(0.12, 16, splinter, 1.4),
-            0.7 * weight(frequency * 0.45, 1000.0, 0.08, 0.014),
-        )
-
-    def plank(frequency):
-        return mix(
-            1.1 * wood(frequency, 0.16, 0.02),
-            0.35 * burst(0.04, 2000.0, 0.006),
-            0.6 * weight(95.0, 900.0, 0.06, 0.012),
-        )
-
-    snaps = ((220.0, 0.0, 1.0), (311.0, 0.035, 0.6), (196.0, 0.15, 0.9), (262.0, 0.27, 0.6))
-    planks = (
-        (233.0, 0.38, 0.8),
-        (294.0, 0.43, 0.4),
-        (196.0, 0.55, 0.75),
-        (262.0, 0.6, 0.45),
-        (330.0, 0.7, 0.25),
-        (220.0, 0.79, 0.35),
-    )
-    tear = 0.5 * creak(0.3, 60.0, 150.0, (420.0, 760.0, 1250.0), 4.0) * hump(0.3, 0.3)
-    breaks = mix(at(tear, 0.04), *(at(level * snap(frequency), time) for frequency, time, level in snaps))
-    falls = mix(*(at(level * plank(frequency), time) for frequency, time, level in planks))
-    return finish(crush(mix(breaks, falls, 0.3 * rubble(0.8, 16, 0.12, 400.0, 1800.0)), 1.2))
+    cracks = ((310.0, 0.0, 0.8), (262.0, 0.12, 1.0), (350.0, 0.25, 0.9), (294.0, 0.39, 0.6))
+    breaks = mix(*(at(split(pitch, level), time) for pitch, time, level in cracks))
+    return finish(crush(mix(breaks, at(0.8 * grains(0.5, 9, slat, 1.1), 0.46)), 1.3))
 
 
 @recipe
@@ -973,12 +994,18 @@ def eye_open():
 
 @recipe
 def pinwheel_turn():
-    """Pás de pano do cata-vento girando no sopro, cada vez mais depressa."""
-    seconds = 0.7
-    turn = tone(ramp(6.0, 12.5, seconds), seconds)
-    sway = 430.0 * (1.0 + 0.3 * turn)
-    sails = low(band(noise(seconds), sway, 1.3), 1500.0) * (0.35 + 0.65 * (0.5 + 0.5 * turn) ** 1.3)
-    return finish(sails * hump(seconds, 0.4))
+    """Cata-vento no sopro: as pás de papel batem na vareta, cada vez mais depressa, pelo
+    segundo que ele leva para travar (SPIN_TIME em mechanics/pinwheel.gd)."""
+    seconds = 1.02
+    turns = np.cumsum(ramp(7.0, 24.0, seconds)) / SR
+    beats = (np.diff(np.floor(turns), prepend=0.0) > 0).nonzero()[0] / SR
+    flaps = []
+    for i, time in enumerate(beats):
+        paper = 0.9 * band(noise(0.016), 1500.0 + 320.0 * (i % 2), 1.4) * decay(0.016, 0.004)
+        flaps.append(at((0.55 + 0.45 * time) * mix(paper, 0.32 * wood(720.0, 0.03, 0.005)), time))
+    sway = 0.3 + 0.7 * (0.5 + 0.5 * np.sin(2.0 * np.pi * turns))
+    sails = 0.4 * band(noise(seconds), 700.0, 1.0) * sway * hump(seconds, 0.8)
+    return finish(mix(sails, *flaps))
 
 
 @recipe
@@ -1179,17 +1206,30 @@ def yank():
 
 @recipe
 def ring_relight():
-    """Anel do espantalho que volta a pegar fogo: cresce pelos 40 ticks que ele leva para
-    queimar (RELIGHT_TICKS em enemies/scarecrow.gd), fecha a volta e segue ardendo."""
+    """Anel do espantalho que volta a pegar fogo: uma chama acende a outra em volta dele, cada
+    vez mais depressa, pelos 40 ticks que ele leva para queimar (RELIGHT_TICKS em
+    enemies/scarecrow.gd), a volta fecha, e o anel fica estalando."""
 
-    def spark():
-        return burst(0.012, _rng.uniform(1500.0, 4200.0), 0.003) * _rng.uniform(0.3, 1.0)
+    def catch(level, bright):
+        puff = flame(0.24, 0.022, 0.02, 0.045, bright)
+        sparks = 0.35 * crackle(0.16, 5, 1200.0, 3600.0, 1.2)
+        return level * mix(puff, 0.4 * weight(120.0, 420.0, 0.1, 0.02), sparks)
 
-    climb = flame(1.6, 0.62, 0.12, 0.16, 1.05)
-    rise = 0.6 * band(noise(0.66), ramp(260.0, 1300.0, 0.66), 2.0) * hump(0.66, 0.9)
-    close = mix(flame(0.9, 0.06, 0.1, 0.14, 1.7), 0.35 * weight(92.0, 520.0, 0.25, 0.05))
-    pops = 0.75 * crackle(0.95, 26, 900.0, 3200.0, 1.0) * ramp(1.0, 0.3, 0.95)
-    return finish(mix(climb, rise, 0.8 * grains(0.62, 34, spark, 0.45), at(mix(close, pops), 0.6)))
+    catches = (
+        (0.0, 0.35),
+        (0.14, 0.42),
+        (0.26, 0.5),
+        (0.36, 0.58),
+        (0.445, 0.68),
+        (0.52, 0.78),
+        (0.585, 0.9),
+    )
+    around = mix(*(at(catch(level, 0.95 + 0.09 * i), time) for i, (time, level) in enumerate(catches)))
+    close = mix(1.1 * flame(1.0, 0.05, 0.12, 0.2, 1.35), 0.45 * weight(88.0, 420.0, 0.25, 0.05))
+    pops = 1.1 * crackle(1.0, 30, 1000.0, 3600.0, 0.9) * ramp(1.0, 0.35, 1.0)
+    sway = np.clip(1.0 + 5.0 * low(noise(1.0), 11.0), 0.5, 1.5)
+    bed = 0.5 * low(high(noise(1.0), 90.0), 620.0) * hump(1.0, 0.15) * sway
+    return finish(mix(around, at(mix(close, pops, bed), 0.64)))
 
 
 # Itens de lançar -----------------------------------------------------------------

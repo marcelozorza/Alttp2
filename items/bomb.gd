@@ -15,7 +15,7 @@ const SHEET := preload("res://art/bomb.res")
 const SIZE := Vector2(16.0, 12.0)
 ## Centro da explosão, a partir da origem na base.
 const CENTER := Vector2(0.0, -8.0)
-## Segundos finais do pavio em que a bomba pisca, como aviso.
+## Segundos finais do pavio em que a bomba pisca e chia mais alto, como aviso.
 const WARNING_TIME := 0.5
 
 @export_group("Bomba")
@@ -65,7 +65,10 @@ func _physics_process(delta: float) -> void:
 	velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 	if velocity != Vector2.ZERO:
 		move_with_impacts()
-	if Clock.tick - _spawn_tick >= GameMath.ticks(fuse_time):
+	var remaining := _remaining()
+	if remaining == GameMath.ticks(WARNING_TIME):
+		Sfx.play(&"bomb_hiss", self)
+	elif remaining <= 0:
 		_explode()
 	queue_redraw()
 
@@ -88,8 +91,13 @@ func _explode() -> void:
 	queue_free()
 
 
+## Ticks até explodir.
+func _remaining() -> int:
+	return GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
+
+
 func _clip() -> StringName:
-	var remaining := GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
+	var remaining := _remaining()
 	if remaining <= GameMath.ticks(WARNING_TIME) and posmod(remaining, 6) < 3:
 		return &"hot"
 	return &"strong" if strong else &"tick"
