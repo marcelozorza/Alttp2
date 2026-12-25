@@ -1295,7 +1295,8 @@ def check_ledge(m, slot, kind, cells, errors):
         # aí o nível fica a cargo de check_heights.
         if above in FLOORS and LEVELS[above] < LEDGES[kind]:
             errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
-        elif above not in FLOORS and above not in ACTORS and above not in PITS:
+        # A cerca do cristal pode acabar no degrau: erguida, ela mesma barra o pulo.
+        elif above not in FLOORS + PITS and above not in ACTORS and m.block_at((x, top - 1)) not in BARRIERS:
             errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
         if below in SOLID or below in SLOTS or below in LOCATIONS:
             errors.append("degrau %s sem chão logo ao sul em %s" % (slot, (x, top + h - 1)))
