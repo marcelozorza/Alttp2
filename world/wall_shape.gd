@@ -157,6 +157,12 @@ func is_low(cell: Vector2i) -> bool:
 	return block.size.y == LOW_BLOCK and ChapterMap.cells_in(block).all(is_wall)
 
 
+## Verdadeiro na casa de parede sozinha, entre dois degraus ou duas grades. Sem espaço para a
+## face dos lados, ela só mostra a da frente.
+func is_stub(cell: Vector2i) -> bool:
+	return _block_of(cell).size == Vector2i.ONE
+
+
 ## As casas em volta do bloco solto de que a parede faz parte, ou nada, na que encosta na
 ## borda da sala.
 func _block_of(cell: Vector2i) -> Rect2i:

@@ -205,6 +205,8 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	if _shape.is_open(cell + Vector2i.UP):
 		var back := _back_at(cell) if _shape.shows_back(cell) else TileAtlas.EDGE_N
 		TileAtlas.stamp(canvas, atlas, back, cell)
+	if _shape.is_stub(cell):
+		return
 	for side: int in [-1, 1]:
 		if _shape.is_open(cell + Vector2i(side, 0)):
 			_paint_side(canvas, atlas, cell, side)
