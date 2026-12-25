@@ -169,7 +169,7 @@ func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
 	# As placas voltam uma a uma, com o som delas.
-	get_tree().call_group(ShellShards.GROUP, &"close", GameMath.ticks(FORGE_TIME))
+	get_tree().call_group(ShellShards.GROUP, &"recall", GameMath.ticks(FORGE_TIME))
 	_kindle()
 	# Nos últimos ticks da volta, o som dela já começou.
 	if _regrow_ticks_left() >= GameMath.ticks(_regrow_lead()):

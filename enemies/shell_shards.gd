@@ -1,9 +1,9 @@
 class_name ShellShards
 extends Node2D
-## Os cacos da casca de um chefe. Ela parte, e as peças saltam do corpo, quicam uma vez e
-## ficam no chão enquanto ele está aberto, como o relógio da vez dele. No último segundo,
-## quando a casca pisca, elas tremem. Nos últimos ticks, correm para o corpo e somem nele no
-## tick em que ela fecha. Se ele morre aberto, viram pó quando o último estouro o leva.
+## Os cacos da casca de um chefe. Ela parte, e eles saltam do corpo, quicam uma vez e ficam no
+## chão enquanto ele está aberto. No último segundo, quando a casca pisca, tremem. Nos últimos
+## ticks, correm para o corpo e somem nele no tick em que ela fecha. Se o chefe morre aberto,
+## viram pó quando o último estouro o leva.
 ##
 ## É só desenho: nada no jogo o lê. O lugar de cada caco sai da casa e do tick da quebra
 ## (world/cell_lot.gd), porque um sorteio do Godot mudaria os que vêm depois dele no jogo.
@@ -21,8 +21,9 @@ const AIR_LAYER := 51
 ## folha. As outras são os pedaços soltos: quantas cópias caem de cada um e o peso, de 0 a 1.
 const PARTS := {"head": 0.84, "body": 0.54, "foot": 0.16}
 const LOOSE := {"big": [1, 0.8], "mid": [2, 0.45], "small": [3, 0.0]}
-## Ticks do voo, do pedaço miúdo ao mais pesado, e do quique.
-const FLIGHT := Vector2(15.0, 23.0)
+## Ticks do voo, de quem sai do pé dele e de quem sai da cabeça, e do quique. É o passo em que
+## os pedaços caem no som da quebra (tools/sfx.py).
+const FLIGHT := Vector2(11.0, 25.0)
 const HOP_TICKS := 9
 ## Altura do quique e do arco do voo, em pixels, e a parte do caminho que fica para o quique.
 const HOP := 5.0
@@ -44,8 +45,10 @@ const RETURN_STAGGER := 0.42
 const PUFFS := 9
 const FLECKS := 16
 const FLECK_TICKS := 13
-## Quanto a onda do último estouro anda por tick: ela desfaz cada caco ao passar por ele.
+## Quanto a onda do último estouro anda por tick. Ela desfaz cada caco ao passar por ele, e
+## nenhum espera mais do que isto.
 const WAVE_STEP := 6.0
+const WAVE_TICKS := 18
 
 var _who: Boss
 var _sheet: SpriteSheet
@@ -113,7 +116,7 @@ func _ready() -> void:
 
 
 ## A casca já fechou, antes da hora: os cacos voltam um a um, em tantos ticks.
-func close(ticks: int) -> void:
+func recall(ticks: int) -> void:
 	_closing_tick = Clock.tick + ticks
 	_window = ticks
 
@@ -128,10 +131,10 @@ func crumble() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not is_instance_valid(_who) or _left() <= 0 or _has_crumbled():
+	var left := _left()
+	if left <= 0 or _has_crumbled():
 		queue_free()
 		return
-	var left := _left()
 	var age := Clock.tick - _born_tick
 	# Parados no chão, eles não se desenham de novo.
 	if age <= _settle_ticks or left <= _trembling_ticks() or _death_tick >= 0:
@@ -141,6 +144,8 @@ func _physics_process(_delta: float) -> void:
 
 ## Ticks que faltam para a casca fechar. Com o chefe morto, ela não fecha mais.
 func _left() -> int:
+	if not is_instance_valid(_who):
+		return 0
 	if _death_tick >= 0:
 		return SpriteSheet.ENDLESS
 	return _closing_tick - Clock.tick if _closing_tick >= 0 else _who.shell_ticks_left()
@@ -197,7 +202,7 @@ func _throw(clip: StringName, rest: Vector2, weight: float, height: float) -> vo
 	shard.start = rest.x / REACH.y * _body.size.x * 0.4
 	shard.rest = rest
 	shard.landing = rest.lerp(Vector2(shard.start, 0.0), HOP_SHARE)
-	shard.flight = roundi(lerpf(FLIGHT.x, FLIGHT.y, weight) + 4.0 * _lot(order + 60))
+	shard.flight = roundi(remap(height, PARTS["foot"], PARTS["head"], FLIGHT.x, FLIGHT.y))
 	shard.spins = lerpf(2.6, 1.2, weight) * (1.0 if _lot(order + 80) < 0.5 else -1.0)
 	shard.turn = clampf(weight * 0.8 + 0.2 * _lot(order + 100), 0.0, 1.0)
 	_shards.append(shard)
@@ -367,7 +372,8 @@ func _tremble(index: int, left: int) -> Vector2:
 ## A onda do último estouro passa e deixa só o pó dele. Diz se já passou.
 func _draw_crumbling(canvas: Node2D, shard: Shard, index: int) -> bool:
 	var away := (_who.global_position - global_position).distance_to(shard.rest)
-	var life := Clock.tick - _death_tick - BossFall.LAST_BLAST - int(away / WAVE_STEP)
+	var wait := BossFall.LAST_BLAST + mini(int(away / WAVE_STEP), WAVE_TICKS)
+	var life := Clock.tick - _death_tick - wait
 	if life < 0:
 		return false
 	var clip := &"dust_%d" % (index % 2)

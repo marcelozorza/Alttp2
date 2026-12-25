@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material, Model
-from .bosses import PLATE, PLATE_DARK, STEEL, TRIM, VISOR, WOOD
+from .bosses import PLATE, PLATE_DARK, STEEL, TRIM, VISOR
 from .common import chip, crack, stripes
 from .crab import SHELLS
 from .hound import ARMOR, ARMOR_CHIP, ARMOR_CRACK, ICICLE, MOSSY, STONE, STONE_CHIP, Coat, head

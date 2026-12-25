@@ -30,12 +30,14 @@ def _flying(model, outline=True):
 
 def _settled(model, floor):
     """O caco parado: um tom abaixo do que voa, com o contorno da cor da junta do piso e a
-    sombra dele no chão. De contorno preto e tom cheio, ele parecia coisa de pegar."""
+    sombra dele no chão. De contorno preto e tom cheio, ele parecia coisa de pegar. No gelo
+    claro da geleira ele guarda o tom, porque um caco ainda mais escuro pareceria um buraco."""
     full = sdf.render(model, CELL, FOOT, outline=False)
     solid = full[..., 3] > 0
     image = full.copy()
     # O musgo e os poros de uma pedra têm a rampa deles.
-    for ramp in {material.ramp for material in model.materials} | {"moss_wall"}:
+    ramps = {material.ramp for material in model.materials} | {"moss_wall"}
+    for ramp in ramps if floor != "ice" else ():
         tones = palette.ramp(ramp)
         for dark, light in zip(tones, tones[1:]):
             image[solid & (full[..., :3] == light).all(axis=2), :3] = dark
