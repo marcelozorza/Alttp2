@@ -62,7 +62,8 @@ def items():
         _sheet("ice_cube", c.cube, MELEE, 52.0, flat=True),
         _sheet("stalactite", c.icicle, MELEE, 62.0, room=(210, 150), foot=(105, 111), entries=FLIPPED),
         _sheet("snake", c.snake, MELEE, rest="idle"),
-        _sheet("bat", c.bat, MELEE, 50.0),
+        # Parado ele também se segura no ar, e a asa bate quase como no voo.
+        _sheet("bat", c.bat, dict(MELEE, idle=(8, 4)), 50.0),
         _sheet("monkey", c.monkey, {"idle": MELEE["idle"], "hit": MELEE["hit"], **THROWER}, rest="idle", sided=False),
         _sheet("armadillo", c.armadillo, CALM),
         _sheet("lava_blob", c.lava, CALM, 33.0, sided=False),
