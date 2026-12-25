@@ -72,8 +72,9 @@ var glows: Array[Array] = []
 var lair_place := Rect2()
 ## As colunas soltas no meio da sala, em casas.
 var pillars: Array[Vector2i] = []
-## O que fica rente ao chão e os bichinhos que moram na sala.
+## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
+var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
@@ -81,7 +82,8 @@ var _map: ChapterMap
 var _feature: Texture2D
 ## O meio das colunas entre dois vãos, em casas, por linha.
 var _columns := {}
-## O lugar de cada tocha, bandeira e janela, em pixels do mundo.
+## O lugar de cada tocha, bandeira e janela, em pixels do mundo. No fim entram os das peças
+## grandes, das luminárias dos lados e dos enfeites de canto.
 var _hung: Array[Rect2] = []
 
 
@@ -106,6 +108,9 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 		_light_sides(shape)
 	for screen: Rect2i in ChapterRooms.screens_in(area):
 		_furnish(screen)
+	for piece: Array in furniture + brackets:
+		_hung.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
+	corners = RoomCorners.new(map, shape, self, _hung)
 	ground.scatter(torches)
 	habitat = Habitat.new(map, self, hosts)
 
@@ -340,8 +345,6 @@ func is_bare(place: Rect2) -> bool:
 	for corner: Vector2 in piers:
 		var house := Rect2(corner, Vector2.ONE * TileAtlas.TILE)
 		filled.append(house.grow_individual(-PIER_SIDE, 0.0, -PIER_SIDE, 0.0))
-	for piece: Array in furniture:
-		filled.append(Rect2(piece[1], (piece[0] as Texture2D).get_size()))
 	return not filled.any(place.intersects)
 
 

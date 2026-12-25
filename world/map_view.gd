@@ -46,6 +46,7 @@ var decors: Array[RoomDecor] = []
 var _shape: WallShape
 var _painter: RoomPainter
 var _canvases: Array[RoomCanvas] = []
+var _furnishings: Array[FurnitureCanvas] = []
 var _patches: Array[PatchCanvas] = []
 ## Os pedaços pintados antes de uma parede cair, um por quadro.
 var _stale: Array[PatchCanvas] = []
@@ -91,8 +92,8 @@ class RoomCanvas:
 		painter.paint(self, decor)
 
 
-## As peças grandes de uma sala, com a sombra de cada uma, e a das colunas
-## soltas. Ficam acima do Mirror, para o reflexo da parede passar por trás.
+## As peças grandes de uma sala, com a sombra de cada uma, a das colunas soltas e os
+## enfeites de canto. Ficam acima do Mirror, para o reflexo da parede passar por trás.
 class FurnitureCanvas:
 	extends Node2D
 
@@ -106,6 +107,7 @@ class FurnitureCanvas:
 	var decor: RoomDecor
 
 	func _draw() -> void:
+		decor.corners.paint(self)
 		for cell: Vector2i in decor.pillars:
 			# No meio de um buraco, a sombra cairia no vazio.
 			if map.is_firm(cell + Vector2i.RIGHT):
@@ -219,6 +221,9 @@ func seal(place: Rect2i, shut: bool) -> void:
 	for canvas: RoomCanvas in _canvases:
 		if canvas.decor.area.intersects(around):
 			canvas.queue_redraw()
+	for canvas: FurnitureCanvas in _furnishings:
+		if canvas.decor.area.intersects(around):
+			canvas.queue_redraw()
 	for patch: PatchCanvas in _patches:
 		if not patch.room.intersects(around):
 			continue
@@ -237,6 +242,7 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 		canvas.map = map
 		canvas.decor = decor
 		parent.add_child(canvas)
+		_furnishings.append(canvas)
 		for one: Loops in _loops_of(decor.furniture, decor.look):
 			canvas.add_child(one)
 			enliven(decor, one)
