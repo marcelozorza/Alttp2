@@ -13,14 +13,21 @@ extends PlayTest
 ## que o vento das asas não o leva pela porta, que a vida dá de 3 a 4 ciclos com a espada
 ## comum e que o Giorgino caído não
 ## leva a relíquia. Os golpes são chamados direto em take_hit, como a espada
-## faria. Cada conferência imprime uma linha, e a última diz quantas falharam. Não
-## muda nada no projeto.
+## faria. Antes da luta, confere no jogo o que só a torre tem: as quatro quedas seguidas
+## pela chaminé, do alto ao térreo, e o voo de uma tocha à outra no andar 3. Cada
+## conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no
+## projeto.
 
 const CHAPTER := 6
 ## Entrada da sala do chefe, em casas.
-const ENTRANCE := Vector2i(57, 10)
+const ENTRANCE := Vector2i(57, 8)
 ## Limite de quadros esperando cada fase.
 const WAIT := 900
+const EARS_SLOT := &"item_a"
+const FIRE_SLOT := &"item_y"
+## Quadros entre uma batida de orelhas e a outra, e o limite de um voo.
+const BEAT := 30
+const FLIGHT_LIMIT := 400
 
 
 func _run() -> void:
@@ -28,6 +35,12 @@ func _run() -> void:
 	_expect("a torre abre", _player != null)
 	_expect("tema do céu", DungeonTheme.for_chapter(CHAPTER).name == "sky")
 	_player.invulnerable = true
+	_remove_enemies()
+	_player.give_item(Item.Id.EARS)
+	Loadout.assign(EARS_SLOT, Item.Id.EARS)
+	Loadout.assign(FIRE_SLOT, Item.Id.FIRE)
+	await _check_chimney()
+	await _check_torches()
 	_player.global_position = ChapterMap.center_of(ENTRANCE)
 	await _frames(30)
 	var boss := _find(Gargoyle) as Gargoyle
@@ -35,6 +48,66 @@ func _run() -> void:
 	if boss:
 		await _check_boss(boss)
 	await _finish_checks("GARGULA")
+
+
+## A chaminé: da plataforma do chefe se voa até a janela em (63, 20), e parar de bater
+## as orelhas em cima dela leva ao andar 3. Dali cada buraco fica ao lado do lugar onde
+## se cai, até o térreo.
+func _check_chimney() -> void:
+	await _go(Vector2i(60, 15), Vector2.DOWN)
+	var flew := await _fly_to(Vector2i(63, 20))
+	await _frames(REST * 4)
+	_expect("chaminé: a queda do andar 4, vindo do voo", flew and _here() == Vector2i(23, 20))
+	for step: Array in [
+		[&"move_right", Vector2i(65, 42), "do andar 3"],
+		[&"move_left", Vector2i(24, 54), "do andar 2"],
+		[&"move_right", Vector2i(63, 64), "do andar 1, no térreo"],
+	]:
+		await _hold(step[0], REST)
+		await _frames(REST * 4)
+		_expect("chaminé: a queda %s" % step[2], _here() == step[1])
+	_expect("chaminé: cair não fere", _player.health == _player.max_health)
+
+
+## As tochas do andar 3, em (10, 19) e (12, 30), cada uma com paredes dos três lados: só
+## se acende cada uma da ilha dela, e o voo entre as duas cabe nos 4 s.
+func _check_torches() -> void:
+	var torches := _in_room(_room_of(Vector2i(10, 19)), TimedTorch)
+	for cell: Vector2i in [Vector2i(5, 19), Vector2i(5, 30)]:
+		await _go(cell, Vector2.RIGHT, REST * 3)
+		await _tap([FIRE_SLOT])
+		await _frames(REST * 2)
+	var dark := torches.all(func(torch: TimedTorch) -> bool: return not torch.lit)
+	_expect("tochas: da varanda não se acende nenhuma", torches.size() == 2 and dark)
+	await _go(Vector2i(10, 20), Vector2.UP, REST * 4)
+	await _tap([FIRE_SLOT])
+	await _hold(&"move_down", 10)
+	var start := Clock.tick
+	var flew := await _fly_to(Vector2i(12, 29))
+	# As orelhas pousam antes de a chama sair.
+	await _frames(REST)
+	await _hold(&"move_down", 4)
+	await _tap([FIRE_SLOT])
+	print("  tochas: voo %s, %d ticks de uma à outra" % [flew, Clock.tick - start])
+	await _frames(REST)
+	var held := torches.all(func(torch: TimedTorch) -> bool: return torch.held)
+	_expect("tochas: num voo só, acendem as duas e a porta abre", flew and held)
+
+
+## Voa em linha reta até a casa, batendo as orelhas no ritmo. Falso se caiu ou não chegou.
+func _fly_to(cell: Vector2i) -> bool:
+	for frame: int in FLIGHT_LIMIT:
+		if _falling() or _near(cell):
+			break
+		if frame % BEAT == 0:
+			Input.action_press(EARS_SLOT)
+		elif frame % BEAT == 2:
+			Input.action_release(EARS_SLOT)
+		_head_to(_center(cell))
+		await _frames(1)
+	var there := _near(cell)
+	_release_all()
+	return there
 
 
 func _check_boss(boss: Gargoyle) -> void:
