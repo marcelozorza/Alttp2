@@ -1,4 +1,4 @@
-"""Vitrais dos castelos, a luz que cada janela põe no piso e o sol das ruínas."""
+"""Vitrais dos castelos, a luz que cada janela põe no piso, a do teto e a dos faróis da mina."""
 
 import functools
 
