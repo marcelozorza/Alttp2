@@ -128,10 +128,10 @@ static func titled_block(parent: Node, heading: Label) -> VBoxContainer:
 	return block
 
 
-## Painel com a coluna de itens, no meio de quem o recebe.
+## Painel com a coluna de itens, no meio de quem o recebe. Embaixo de um título mais largo que
+## ele, cresce até a largura do título.
 static func panel_column(parent: Node, padding := Vector2(24.0, 16.0)) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", padding))
 	parent.add_child(panel)
 	var column := VBoxContainer.new()

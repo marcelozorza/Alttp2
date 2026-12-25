@@ -11,7 +11,7 @@ from ..sdf import Material, Model
 from .furnishings import blaze, bricks
 from .furniture import HOLLOW, aged
 from .pastimes import _path
-from .props import DARK_IRON, GOLD, IRON, RED, ROPE, SACK, STEEL, grain, rock
+from .props import DARK_IRON, GOLD, IRON, OLD_BRASS, RED, ROPE, SACK, STEEL, grain, rock
 
 # -------------------------------------------------------------- moinho
 
@@ -514,34 +514,33 @@ def smelter(t=0.0):
 
 
 def gold_scale(t=0.0):
-    """Balança de pesar ouro, com a gata no alto. As pepitas de um lado e os pesos do outro
-    nunca se acertam."""
+    """Balança de pesar ouro, de ferro e latão velho, com a gata no alto. O ouro é só o das
+    pepitas. Elas, de um lado, e os pesos, do outro, nunca se acertam."""
     m = Model()
     m.box((0, 3.0, 0), (19.0, 3.0, 10.0), grain("wood", -0.08, axis=0), round=0.8)
     m.box((0, 7.0, 0), (14.0, 1.4, 7.4), grain("wood", 0.06, axis=0), round=0.6)
-    m.cylinder((0, 10.0, 0), 5.0, 2.0, GOLD, top=2.8, round=0.6)
-    brass = Material("gold", gloss=0.7, shift=-0.04)
-    m.limb((0, 10.0, 0), (0, 58.0, 0), 2.1, 1.8, brass)
+    m.cylinder((0, 10.0, 0), 5.0, 2.0, OLD_BRASS, top=2.8, round=0.6)
+    m.limb((0, 10.0, 0), (0, 58.0, 0), 2.1, 1.8, IRON)
     for y in (24.0, 40.0):
-        m.ring((0, y, 0), 2.4, 1.3, GOLD)
+        m.ring((0, y, 0), 2.4, 1.3, OLD_BRASS)
     # A cabeça de gata no topo.
-    m.ball((0, 63.0, 0), (4.6, 4.0, 3.8), GOLD)
+    m.ball((0, 63.0, 0), (4.6, 4.0, 3.8), OLD_BRASS)
     for side in (-1, 1):
-        m.limb((side * 2.6, 65.0, 0), (side * 3.8, 69.6, 0), 1.8, 0.5, GOLD, blend=0.6)
-        m.stamp((side * 1.7, 63.4, 3.6), ["k"], {"k": palette.RAMPS["gold"][0]}, depth=6)
+        m.limb((side * 2.6, 65.0, 0), (side * 3.8, 69.6, 0), 1.8, 0.5, OLD_BRASS, blend=0.6)
+        m.stamp((side * 1.7, 63.4, 3.6), ["k"], {"k": palette.RAMPS["clay"][0]}, depth=6)
     lean = math.radians(3.0 + 6.0 * math.sin(math.tau * t))
     beam = np.array([math.cos(lean), math.sin(lean), 0.0]) * 24.0
     hub = np.array([0, 55.0, 2.4])
     for side in (-1, 1):
         end = hub + beam * side
-        m.limb(hub, hub + beam * side * 0.55 + np.array([0, 2.2, 0]), 2.0, 1.7, brass)
-        m.limb(hub + beam * side * 0.55 + np.array([0, 2.2, 0]), end, 1.7, 1.4, brass)
-        m.ball(end, 2.1, GOLD)
+        m.limb(hub, hub + beam * side * 0.55 + np.array([0, 2.2, 0]), 2.0, 1.7, IRON)
+        m.limb(hub + beam * side * 0.55 + np.array([0, 2.2, 0]), end, 1.7, 1.4, IRON)
+        m.ball(end, 2.1, OLD_BRASS)
         dish = end + np.array([math.sin(math.tau * t + 0.8) * 0.9, -30.0, 0])
         for reach, z in ((-10.0, 1.0), (10.0, 1.0), (0.0, 7.0)):
             m.limb(end, dish + np.array([reach, 1.0, z]), 0.6, 0.6, IRON)
-        m.cylinder(dish, 9.4, 1.6, brass, top=11.4, round=0.6)
-        m.cylinder(dish + np.array([0, 1.7, 0]), 9.8, 0.4, Material("gold", shift=-0.20))
+        m.cylinder(dish, 9.4, 1.6, IRON, top=11.4, round=0.6)
+        m.cylinder(dish + np.array([0, 1.7, 0]), 9.8, 0.4, DARK_IRON)
         if side < 0:
             for i, (x, z, r) in enumerate(((-4.0, 1.0, 4.6), (3.6, -1.0, 4.4), (0.6, 4.4, 4.0), (0, -1.0, 4.2))):
                 rock(m, dish + np.array([x, 1.6 + (3.4 if i == 3 else 0), z]), r, Material("gold", gloss=0.8, shift=0.10), 20 + i)
@@ -549,7 +548,7 @@ def gold_scale(t=0.0):
             for x, r, tall in ((-4.4, 3.6, 3.4), (2.6, 4.4, 4.8)):
                 m.cylinder(dish + np.array([x, 1.8 + tall, 1.0]), r, tall, IRON, top=r * 0.8, round=0.6)
                 m.ball(dish + np.array([x, 3.4 + tall * 2, 1.0]), 1.4, IRON)
-    m.cylinder(hub + np.array([0, 0, 1.4]), 3.6, 1.2, GOLD, rot=(90, 0, 0), round=0.5)
+    m.cylinder(hub + np.array([0, 0, 1.4]), 3.6, 1.2, OLD_BRASS, rot=(90, 0, 0), round=0.5)
     return m
 
 

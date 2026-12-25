@@ -10,6 +10,10 @@ func _furnish() -> void:
 	_hang(load("res://art/gold_vein.res"), load("res://art/gold_vein_loop.res"))
 	_hang(load("res://art/glow_shrooms.res"), load("res://art/glow_shrooms_loop.res"))
 	ceiling_lamp = load("res://art/ceiling_lamp.res")
+	pillar_pairs = [
+		load("res://art/pillar_mine_pair.res"),
+		load("res://art/pillar_mine_pair_cracked.res"),
+	]
 	track = load("res://art/mine_track.res")
 	emblems = [Vector2i(4, 4)]
 	floor_props = [
@@ -45,4 +49,5 @@ func _furnish() -> void:
 	_dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 	pit_below = "res://art/pit_below_mine.res"
 	ambient = Color(0.73, 0.74, 0.89)
+	bar_tint = ambient
 	gate_light = Color(0.98, 0.83, 0.37)

@@ -10,6 +10,9 @@ from ..themes import THEMES
 
 # A base enche a casa. O pé do modelo é o meio dela.
 SIZE, FOOT = (48, 93), (24, 78)
+# As duas casas de um par que é uma peça só, com os desenhos que se revezam.
+PAIR_SIZE, PAIR_FOOT = (96, 93), (48, 78)
+PAIRS = ("mine_pair", "mine_pair_cracked")
 # O canto da casa dentro do desenho da sombra, e a base da coluna nela.
 CORNER, SHADE = (6, 3), (81, 60)
 LEFT, RIGHT, TOP, BOTTOM = 3, 45, 15, 43
@@ -35,4 +38,5 @@ def items():
     draw = lambda name: lambda: sdf.render(getattr(pillars, name)(), SIZE, FOOT)
     snow = lambda: shadow(palette.RAMPS["ice_floor"][1], 210)
     shades = [Still("pillar_shadow", shadow), Still("pillar_shadow_snow", snow)]
-    return shades + [Still(f"pillar_{name}", draw(name)) for name in THEMES]
+    pair = lambda name: lambda: sdf.render(getattr(pillars, name)(), PAIR_SIZE, PAIR_FOOT)
+    return shades + [Still(f"pillar_{name}", draw(name)) for name in THEMES] + [Still(f"pillar_{name}", pair(name)) for name in PAIRS]

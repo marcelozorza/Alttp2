@@ -179,18 +179,30 @@ def newspaper():
     return m
 
 
+# As dentadas que comeram o calcanhar do chinelo: lado, comprimento e raio, no plano da sola.
+BITES = ((6.2, -11.0, 4.4), (4.0, -7.4, 2.2), (1.6, -10.4, 2.0), (1.4, -13.8, 2.4))
+
+
 def slipper():
-    """Chinelo de alguém, roído na ponta."""
+    """Chinelo de dedo largado no canil, com o calcanhar roído. Fechado e de lado, ele parecia
+    uma broxa ou uma garrafa. Sem cor viva, que o faria parecer coisa de pegar."""
     m = Model()
-    felt = Material("slate", shift=-0.12, contrast=0.8)
-    with m.push((0, 0, 0), (0, -58, 0)):
-        m.box((0, 1.4, 0), (5.6, 1.3, 11.6), Material("brown", shift=-0.06), round=1.2)
-        m.box((0, 2.6, 0), (4.6, 0.7, 10.4), Material("tan", shift=-0.16, contrast=0.6), round=0.7)
-        m.ball((0, 3.0, 4.6), (6.0, 5.0, 7.0), felt)
-        m.box((0, 2.0, -1.8), (4.4, 2.8, 2.0), Material("coat", shift=-0.1), round=0.8)
-        for x, z, r in ((-4.4, 10.6, 2.2), (0.4, 12.0, 2.0)):
-            m.ball((x, 3.0, z), r, Material("coat", shift=-0.06))
-        m.limb((-5.0, 5.0, -1.4), (5.0, 5.0, -1.4), 1.2, 1.2, Material("bone", shift=-0.22))
+    strap = Material("slate", shift=-0.12)
+    with m.push((0, 0, 0), (0, -44, 0), 1.16):
+        # A palmilha gasta por cima da sola, na mesma forma de pé.
+        for inset, y, material in ((0.0, 0.9, Material("slate", shift=-0.20)), (1.1, 2.0, Material("clay", shift=0.05, contrast=0.6))):
+            m.ball((0.4, y, 6.4), (6.9 - inset, 1.1, 8.2 - inset), material, blend=3)
+            m.ball((-0.2, y, -7.8), (5.4 - inset, 1.1, 6.6 - inset), material, blend=3)
+            m.box((0, y, -1.0), (4.9 - inset, 0.9, 6.0), material, round=0.8, blend=3)
+        for side in (-1, 1):
+            _line(m, [(0.3, 2.8, 9.6), (side * 3.8, 4.4, 4.0), (side * 6.2, 2.0, -2.4)], 1.2, 1.5, strap)
+        foot = m.here()
+
+    def whole(points):
+        x, _y, z = np.moveaxis(points @ foot.turn / foot.scale, -1, 0)
+        return np.all([np.hypot(x - side, z - along) > radius for side, along, radius in BITES], axis=0)
+
+    m.window = whole
     return m
 
 

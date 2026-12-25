@@ -101,8 +101,10 @@ var overhead_rise := 0.0
 var lair_place := Rect2()
 ## Onde cai a luz dos faróis dela, ou vazio.
 var headlight_place := Rect2()
-## As colunas soltas no meio da sala, em casas.
+## As colunas soltas no meio da sala, em casas, e a peça de cada uma ou de cada par delas:
+## [casas, desenho].
 var pillars: Array[Vector2i] = []
+var pillar_pieces: Array[Array] = []
 ## Os pedestais: [casas, qual dos desenhos do tema, se há uma estátua nele].
 var pedestals: Array[Array] = []
 ## As manchas do piso: [casa do atlas, casa do mapa].
@@ -135,6 +137,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	area = room
 	look = theme
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
+	_raise_pillars()
 	if look.pedestals:
 		_raise_pedestals(shape)
 	railing = Railing.new(shape, area, look.railing, _plinths)
@@ -234,10 +237,10 @@ static func foot_of(piece: Array) -> Vector2:
 	return (piece[1] as Vector2) + Vector2(size.x / 2.0, size.y - BELOW)
 
 
-## O lugar de uma coluna solta, em pixels do mundo. A base dela enche a casa, e o
-## resto passa por cima da casa de trás.
-static func place_of_pillar(cell: Vector2i, pillar: Texture2D) -> Rect2:
-	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+## O lugar de uma coluna solta, em pixels do mundo. A base dela enche a casa, ou as duas de um
+## par, e o resto passa por cima do que está atrás.
+static func place_of_pillar(cells: Rect2i, pillar: Texture2D) -> Rect2:
+	var place := ChapterMap.pixels_of(cells)
 	return place.grow_individual(0.0, pillar.get_height() - place.size.y, 0.0, 0.0)
 
 
@@ -246,7 +249,20 @@ func is_face(cell: Vector2i) -> bool:
 	return _map.is_face(cell) and not _plinths.has(cell)
 
 
-# --- Os pedestais ---------------------------------------------------------
+# --- As colunas e os pedestais --------------------------------------------
+
+
+## Põe a peça de cada coluna solta. Onde o tema tem o desenho das duas juntas, um par é uma peça
+## só, e os desenhos dele se revezam pelo mapa.
+func _raise_pillars() -> void:
+	for place: Rect2i in ChapterMap.runs_of(pillars):
+		if look.pillar_pairs and place.size.x == ChapterMap.PILLARS_ABREAST:
+			var kind := look.turns.order(look.pillar_pairs, place.get_center())[0]
+			look.turns.take(look.pillar_pairs[kind], place.get_center())
+			pillar_pieces.append([place, look.pillar_pairs[kind]])
+			continue
+		for cell: Vector2i in ChapterMap.cells_in(place):
+			pillar_pieces.append([Rect2i(cell, Vector2i.ONE), look.pillar])
 
 
 ## Põe um pedestal em cada bloco solto de 2x2 casas. Os desenhos do tema se revezam pelo mapa,
@@ -827,8 +843,8 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	# Ao lado do que gira com o vento, a peça se passaria por parte dele.
 	if not ground.is_open(feet) or ChapterMap.cells_in(feet.grow(1)).any(_has_wind):
 		return false
-	for cell: Vector2i in pillars:
-		if place.intersects(place_of_pillar(cell, look.pillar)):
+	for one: Array in pillar_pieces:
+		if place.intersects(place_of_pillar(one[0], one[1])):
 			return false
 	for one: Array in pedestals:
 		if place.intersects(Pedestal.place_of(one[0])):

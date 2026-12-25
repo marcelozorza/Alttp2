@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from .. import palette
 from ..sdf import Material, Model
 from . import giorgino, items, objects
 from .items import COLLAR, GOLD, RED, STEEL
@@ -12,7 +13,7 @@ from .props import grain
 BLADE = Material("steel", gloss=0.6, shift=0.18)
 CURSED = Material("magenta", gloss=0.6, shift=0.12)
 # A mesma fita da guia lançada (items/leash.gd).
-STRAP = Material("pink", shift=-0.06, gloss=0.3)
+STRAP = Material("pink", shift=0.02, gloss=0.3)
 
 
 def sword(blade=BLADE):
@@ -104,18 +105,29 @@ def ears():
 
 
 def leash():
-    """Guia enrolada, com a coleira vermelha na ponta."""
+    """Guia retrátil de passeio: a caixa com o vão da mão e o carretel, marcado com uma pata, a
+    fita que sai dela e o mosquetão na ponta. Enrolada e com a coleira na ponta, ela virava duas
+    argolas soltas ou uma chupeta."""
     m = Model()
-    m.push((3.4, 3.8, 0), (74, 0, 0))
-    m.ring((0, 0, 0), 9.0, 1.7, STRAP)
-    m.ring((0.8, -1.8, 0.8), 7.4, 1.6, STRAP)
-    m.pop()
-    m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, STRAP)
-    m.push((-8.4, -9.4, 2), (60, 0, 0))
-    m.ring((0, 0, 0), 5.2, 2.0, COLLAR)
-    m.pop()
-    m.ball((-8.4, -13.6, 5), 2.3, GOLD)
+    shell, hook = Material("teal", gloss=0.6, shift=-0.02), Material("steel", gloss=0.8, shift=0.10)
+    with m.push((4.0, 7.0, 0), (0, 0, -38), 0.92):
+        _bent(m, [(-5.8, -3.0), (-6.6, 6.0), (-3.6, 11.0), (3.6, 11.4), (7.0, 7.0), (6.6, -2.0)], 2.5, shell, 1.0)
+        m.cylinder((0, -4.6, 0), 9.4, 3.6, shell, rot=(90, 0, 0), round=1.8)
+        m.cylinder((0, -4.6, 3.4), 6.0, 0.9, Material("bone", shift=0.16), rot=(90, 0, 0), round=0.4)
+        m.stamp((0, -4.6, 5.0), ["..k.k..", "k.k.k.k", "k.....k", "..kkk..", ".kkkkk.", ".kk.kk."], {"k": palette.RAMPS["teal"][0]}, depth=9)
+    turn = [math.radians(a) for a in range(90, 271, 20)]
+    _bent(m, [(-4.0, -0.6)] + [(-8.8 + 4.4 * math.cos(a), -5.0 + 4.4 * math.sin(a)) for a in turn] + [(3.4, -9.4)], 1.7, STRAP)
+    with m.push((4.0, -9.4, 1.0), (0, 0, 82)):
+        m.limb((0, 1.0, 0), (0, -2.0, 0), 2.0, 2.0, hook)
+        turn = [math.radians(a) for a in range(90, 346, 15)]
+        _bent(m, [(4.5 * math.cos(a), -8.0 + 5.2 * math.sin(a)) for a in turn], 1.2, hook)
     return m
+
+
+def _bent(m, points, radius, material, blend=0.0):
+    """Um tubo que passa pelos pontos, no plano do ícone."""
+    for a, b in zip(points, points[1:]):
+        m.limb((*a, 0), (*b, 0), radius, radius, material, blend)
 
 
 def fusion():

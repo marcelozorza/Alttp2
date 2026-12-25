@@ -299,8 +299,8 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 		for one: Loops in loops:
 			canvas.add_child(one)
 			enliven(decor.area, one)
-		for cell: Vector2i in decor.pillars:
-			actors.add_child(Pillar.new(cell, decor.look.pillar))
+		for one: Array in decor.pillar_pieces:
+			actors.add_child(Pillar.new(one[0], one[1]))
 		for one: Array in decor.pedestals.filter(func(some: Array) -> bool: return some[2]):
 			actors.add_child(Pedestal.new(one[0], decor.look, one[1]))
 		var tips := decor.railing.make_tips()

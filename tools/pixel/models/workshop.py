@@ -10,7 +10,7 @@ from .. import palette
 from ..sdf import Material, Model
 from .furnishings import blaze, bricks
 from .furniture import HOLLOW, aged, plinth, sitting_hound
-from .props import DARK_IRON, DARK_WOOD, GOLD, IRON, RED, ROPE, SACK, STEEL, bone, grain
+from .props import DARK_IRON, DARK_WOOD, GOLD, IRON, OLD_BRASS, RED, ROPE, SACK, STEEL, bone, grain
 
 FOAM = Material("frost", shift=0.24, contrast=0.6)
 
@@ -383,19 +383,19 @@ def pit_props():
 
 
 def canary_cage(t=0.0):
-    """Gaiola do canário no poste. O bicho pula de um lado ao outro do poleiro, e as
-    grades são riscadas por cima dele depois do desenho."""
+    """Gaiola do canário no poste, de ferro e latão velho: neste jogo ouro é prêmio, e ali o
+    único amarelo é o bicho. Ele pula de um lado ao outro do poleiro, e as grades são riscadas
+    por cima dele depois do desenho."""
     m = Model()
     m.box((2, 2.0, -2), (13.0, 2.0, 8.4), DARK_WOOD, round=0.7)
     m.limb((12.4, 2.0, -6), (12.4, 66.0, -6), 2.4, 2.1, grain("wood", -0.06))
     m.limb((13.6, 65.0, -6), (-5.6, 65.0, -2), 2.0, 1.8, grain("wood", -0.02, axis=0))
     m.limb((12.4, 53.0, -6), (3.4, 64.0, -4), 1.5, 1.5, grain("wood", -0.06))
     m.push((-4.0, 20.0, 2.0))
-    brass = Material("gold", gloss=0.6, shift=0.02)
-    m.cylinder((0, 1.6, 0), 14.0, 1.6, brass, round=0.7)
-    m.cylinder((0, 3.2, 0), 12.0, 0.5, Material("tan", shift=0.04))
-    m.ball((0, 41.0, 0), (2.6, 1.7, 2.6), brass)
-    m.limb((0, 41.0, 0), (0, 45.4, 0), 0.9, 0.9, brass)
+    m.cylinder((0, 1.6, 0), 14.0, 1.6, OLD_BRASS, round=0.7)
+    m.cylinder((0, 3.2, 0), 12.0, 0.5, Material("tan", shift=-0.10))
+    m.ball((0, 41.0, 0), (2.6, 1.7, 2.6), OLD_BRASS)
+    m.limb((0, 41.0, 0), (0, 45.4, 0), 0.9, 0.9, OLD_BRASS)
     m.limb((-10.0, 11.0, 0), (10.0, 11.0, 0), 1.0, 1.0, grain("wood", 0.06))
     m.box((-8.6, 5.4, 5.0), (3.0, 1.9, 1.9), Material("blue", shift=0.14), round=0.5)
     # Dois pulos por volta: vai para a direita, espera e volta.

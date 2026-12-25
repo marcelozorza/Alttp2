@@ -119,8 +119,10 @@ var rubble: SpriteSheet
 ## cores numa lista, RAMP de cada, na mesma ordem.
 var tones: Texture2D
 var colors := PackedColorArray()
-## A coluna que fica solta no meio do chão.
+## A coluna que fica solta no meio do chão, e os desenhos que se revezam onde há duas lado a lado,
+## no tema em que o par é uma peça só.
 var pillar: Texture2D
+var pillar_pairs: Array[Texture2D] = []
 ## A grade de lanças no alto das paredes que não se pulam (Railing).
 var railing: Texture2D
 ## Os pedestais que tomam o lugar dos blocos soltos de 2x2 casas (Pedestal), ou nada, no tema
@@ -266,6 +268,8 @@ var has_fish := false
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.75, 0.76, 0.92)
 var torch_light := FIRE_LIGHT
+## Cor da barra do alto da tela (ui/hud.gd), que escurece onde a sala é mais escura que ela.
+var bar_tint := Color.WHITE
 ## Cor da luz que sai da sala do chefe quando o portão dela se abre (GateBurst), da paleta. Onde o
 ## piso é claro ela é mais escura, porque se soma a ele e estouraria no branco.
 var gate_light := Color(0.97, 0.69, 0.35)

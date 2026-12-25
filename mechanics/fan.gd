@@ -18,6 +18,8 @@ const SHEET := preload("res://art/fan.res")
 const GUST_TICKS := 60
 
 var direction := Vector2.RIGHT
+## O mapa, onde o buraco é escuro. Na torre, em que ele é o céu, fica vazio.
+var map: ChapterMap
 
 var _active := false
 
@@ -49,8 +51,8 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	if _active and direction.y < 0.0:
-		Wind.draw(self, direction)
+		Wind.draw(self, direction, map)
 	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
 	Footing.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
 	if _active and direction.y >= 0.0:
-		Wind.draw(self, direction)
+		Wind.draw(self, direction, map)

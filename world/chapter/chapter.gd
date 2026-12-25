@@ -163,6 +163,8 @@ func _ready() -> void:
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes, _map_view.theme)
 	_map_view.build()
+	# Só a barra é do HUD mesmo. As partes por cima dela ficam na cor delas.
+	($HudLayer/Hud as Control).self_modulate = _map_view.theme.bar_tint
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)
 	($PawPrints as PawPrints).soil_at = _map_view.soil_at

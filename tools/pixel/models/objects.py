@@ -335,11 +335,21 @@ def pinwheel(t):
     return m
 
 
-def fan(t):
-    """Ventilador: tambor de ferro com a hélice, virado para onde sopra."""
+# De lado, o ventilador olha um pouco para a câmera. Bem de quina a hélice sumia, e ele parecia
+# um sino ou um motor.
+FAN_SIDE = 60.0
+
+
+def fan(t, yaw=0.0):
+    """Ventilador: tambor de ferro com a hélice, virado para onde sopra. O pilar e a seta seguem
+    retos quando ele se vira para a câmera, porque o vento sai reto."""
     m = Model()
-    m.box((0, 2.4, 0), (15, 2.4, 11), STONE_LOW, round=1.4)
-    m.box((0, 7.4, 0), (8, 4, 7), STONE, round=1.0)
+    straight = (0, round(yaw / 90.0) * 90.0 - yaw, 0)
+    # Virada para longe da luz, a hélice precisa de mais claro para se ver no escuro do tambor.
+    blade = Material("steel", gloss=0.8, shift=0.18) if yaw == FAN_SIDE else STEEL
+    with m.push((0, 0, 0), straight):
+        m.box((0, 2.4, 0), (15, 2.4, 11), STONE_LOW, round=1.4)
+        m.box((0, 7.4, 0), (8, 4, 7), STONE, round=1.0)
     with m.push((0, 28, 0)):
         m.cylinder((0, 0, -2), 17.4, 6.4, IRON, rot=(90, 0, 0), round=1.6)
         m.ring((0, 0, 5.4), 15.6, 2.5, GOLD, rot=(90, 0, 0))
@@ -347,12 +357,13 @@ def fan(t):
         with m.push((0, 0, 6.0), (0, 0, -120 * t)):
             for i in range(3):
                 with m.push((0, 0, 0), (0, 0, 120 * i)):
-                    m.ball((1.6, 7.2, 0), (4.6, 7.0, 1.6), STEEL, rot=(0, 26, -12))
+                    m.ball((1.6, 7.2, 0), (4.6, 7.0, 1.6), blade, rot=(0, 26, -12))
             m.ball((0, 0, 1.4), 3.2, GOLD)
         m.cylinder((0, 0, -9.6), 9.0, 3.0, DARK_IRON, rot=(90, 0, 0), round=1.4)
-        # Seta de bronze no alto, no rumo do sopro.
-        m.limb((0, 18.6, -9), (0, 18.6, 2), 1.7, 1.7, GOLD)
-        m.cylinder((0, 18.6, 6), 5.0, 4.6, GOLD, rot=(90, 0, 0), top=0.5)
+    # Seta de bronze no alto, no rumo do sopro.
+    with m.push((0, 46.6, 0), straight):
+        m.limb((0, 0, -9), (0, 0, 2), 1.7, 1.7, GOLD)
+        m.cylinder((0, 0, 6), 5.0, 4.6, GOLD, rot=(90, 0, 0), top=0.5)
     return m
 
 

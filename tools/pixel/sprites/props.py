@@ -60,6 +60,11 @@ def _still(name, model, size, foot=None, **options):
     return Still(name, lambda: sdf.render(model(), size, foot, **options))
 
 
+def _slipper():
+    """O contorno é o rejunte do canil, e não o preto do que se pega."""
+    return fx.outline(sdf.render(strewn.slipper(), (36, 30), (17, 15), outline=False, **FLAT), palette.RAMPS["kennel_floor"][0])
+
+
 def _snowed(name, model, size, foot, ink, snow, seed, **options):
     """O que ficou esquecido na neve: o contorno é o tom mais escuro da peça, e a neve cobre o pé
     dela, na linha snow."""
@@ -193,7 +198,7 @@ def items():
             _still("wanted_poster", pastimes.wanted_poster, (33, 39), (16.5, 36), **WALL),
             _settled("dog_bowl", p.dog_bowl, (30, 18), (15, 12), BOWL_SHADE, 14),
             _still("newspaper", strewn.newspaper, (42, 33), (20, 17), **FLAT),
-            _still("slipper", strewn.slipper, (36, 30), (17, 16), **FLAT),
+            Still("slipper", _slipper),
         ),
         *behind("kennel", _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL), share=WINDOW),
         *behind(
