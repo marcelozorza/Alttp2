@@ -95,6 +95,8 @@ var _hook: Stake
 var _floor := Rect2()
 var _furrow_spot := Vector2.INF
 var _furrows := 0
+## O lado para onde o monte corre, com a broca na frente.
+var _heading := Vector2.RIGHT
 ## De onde ela se enterrou: do buraco, da parede ou de pé no chão.
 var _dug_from := Phase.DORMANT
 
@@ -212,6 +214,8 @@ func _burrow() -> void:
 		_body.visible = false
 		FloorEffects.of(self).add_child(art)
 	art.global_position = _body.global_position
+	# A terra que ele acabou de virar fica debaixo dele.
+	art.move_to_front()
 
 
 ## Tira o monte do chão e devolve o corpo dela.
@@ -237,6 +241,8 @@ func _tunnel(elapsed: int) -> void:
 	if player and _eruptions > 0:
 		target += player.velocity * warn_time
 	var step := tunnel_speed * SPEED_SCALE / Engine.physics_ticks_per_second
+	if absf(target.x - global_position.x) > 1.0:
+		_heading = Vector2(signf(target.x - global_position.x), 0.0)
 	global_position = _clamp_floor(global_position.move_toward(target, step))
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
@@ -252,8 +258,6 @@ func _turn_soil() -> void:
 	OneShot.spawn(self, FURROW, StringName("rest_%d" % (_furrows % 3)), global_position, false)
 	if _furrows % 2 == 0:
 		_throw_dirt({&"small": 1}, 0, 0.6)
-	# A terra que ele acabou de virar fica debaixo dele.
-	art.move_to_front()
 
 
 ## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
@@ -431,8 +435,10 @@ func _update_visuals() -> void:
 				elapsed += SUNK_TICKS
 		Phase.TUNNEL:
 			clip = &"mound"
+			look = _heading
 		Phase.WARN:
 			clip = &"warn"
+			look = _heading
 		Phase.ERUPT:
 			clip = &"burst"
 			if elapsed >= core_sheet.duration(&"burst_down"):

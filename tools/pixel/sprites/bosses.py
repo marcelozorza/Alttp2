@@ -145,7 +145,8 @@ def items():
         _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", aside=True, **ROOM),
         _mole(),
         _furrow(),
-        _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, sides=FRONT),
+        # De lado ele é visto como de frente, e o jogo vira a broca para onde ele corre.
+        _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, side=0.0, sides=("down", "side")),
         _boss("iron_king_armor", partial(b.king, armored=True), 72.0, KING_ENTRIES, aside=True, **ROOM),
         _boss("iron_king_bare", partial(b.king, armored=False), 72.0, KING_ENTRIES, falls=WALK, aside=True, **ROOM),
     ]
