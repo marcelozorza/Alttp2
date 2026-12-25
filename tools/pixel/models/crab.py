@@ -162,7 +162,7 @@ def _face(m, mood, wave):
             m.stamp(eye + np.array([0, 0, 4.8]), [".wwww.", "w....w", "w.ww.w", "w.w..w", "w..ww.", ".w...."], {"w": "#ffffff"}, glance, depth=9)
         else:
             shut = mood == "asleep"
-            m.stamp(eye + np.array([side * 1.4, 0.4 - shut * 1.0, 4.6 + shut * 1.6]), ["k......k", "kk....kk", ".kkkkkk."] if shut else ["ww", "ww"], {"w": "#ffffff", "k": INK}, glance, depth=9)
+            m.stamp(eye + np.array([side * 1.4, 0.4 + shut * 2.0, 4.6 + shut * 1.6]), ["k......k", "kkk..kkk", ".kkkkkk."] if shut else ["ww", "ww"], {"w": "#ffffff", "k": INK}, glance, depth=9)
             # A pálpebra cai para dentro e deixa o olho bravo. Dormindo, ela o tapa.
             m.ball(eye + np.array([side * -0.8 * (1 - shut), 3.4 - shut * 3.0, -0.9 + shut * 1.1]), (6.3, 4.7 + shut * 1.6, 5.7), LIMB, rot=(0, 0, side * 20 * (1 - shut)))
         # Lâminas da boca, que mastigam o tempo todo.
@@ -217,9 +217,9 @@ def crab(clip, t, skin="shell", profile=False):
     elif clip == "rest":
         # Recolhido na casca, de olhos fechados, com as pinças cruzadas na frente, a menor
         # por cima da maior, como as patas de um cachorro que dorme.
-        hands = [np.array([-20.0, 9.0, 50.0]), np.array([22.0, 9.0, 37.0])]
-        ways, opens = [(0.94, 0.06, 0.10), (-0.92, 0.10, 0.10)], [(0.0, 0.8, -0.5) for side in (-1, 1)]
-        gape, drop, mood = 2.0, 11.0 + wave * 1.4, "asleep"
+        hands = [np.array([-25.0, 10.0, 51.0]), np.array([25.0, 6.0, 39.0])]
+        ways, opens = [(0.90, -0.22, 0.20), (-0.94, 0.06, 0.10)], [(0.25, 0.8, -0.4), (0.0, 0.7, -0.7)]
+        gape, drop, mood = 7.0, 11.0 + wave * 1.4, "asleep"
     elif clip == "reel":
         # O golpe que o derrota: ele empina e abre as pinças para os lados.
         hands = [np.array([side * 52.0, 42.0, 8.0]) for side in (-1, 1)]
