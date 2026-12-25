@@ -1,7 +1,8 @@
 """O guardião de gelo, o primeiro chefe: um eremita de casca espinhuda, olhos em
 hastes e duas pinças desiguais, sempre levantadas, a grande de esmagar e a menor de
 cortar. O que muda entre as fases é só a cor da casca e das pinças: gelo, gelo grosso
-ou a carne nua."""
+ou a carne nua. De lado, as pinças vão para a frente do corpo: ao lado dele, a de perto
+some em cima da casca, que tem a mesma cor."""
 
 import math
 
@@ -17,6 +18,8 @@ LIMB = Material("red", shift=-0.22)
 MOUTH = Material("red", shift=-0.16, contrast=0.3)
 EYE = Material("coat", shift=-0.34, gloss=0.0, contrast=0.3)
 TOOTH = Material("bone", shift=0.3)
+# O vão entre os dois dedos da pinça, sempre escuro, para ela ser pinça mesmo fechada.
+SLIT = Material("nose", shift=-0.5, contrast=0.1)
 # Meio da casca, de onde os espinhos saem, e onde ficam as duas partes dela.
 CENTER = np.array([0.0, 14.0, -3.0])
 LOW, HIGH = 16.0, 24.0
@@ -53,10 +56,11 @@ def _plated(ramp, shift, gloss, height, contrast=1.0):
 
 
 def _skin(ramp, shift, gloss, darker, contrast=1.0):
-    """As cores de uma fase: a parte de baixo e a de cima da casca, os espinhos e as
-    pinças, um tom mais escuras para não se confundirem com ela."""
+    """As cores de uma fase: a parte de baixo e a de cima da casca, os espinhos, as
+    pinças, um tom mais escuras para não se confundirem com ela, e a ponta dos dedos,
+    mais escura ainda."""
     plates = [_plated(ramp, shift, gloss, height, contrast) for height in (LOW, HIGH)]
-    return *plates, Material(ramp, shift=shift, gloss=gloss, contrast=contrast), Material(ramp, shift=darker, gloss=gloss, contrast=contrast)
+    return *plates, *(Material(ramp, shift=tone, gloss=gloss, contrast=contrast) for tone in (shift, darker, darker - 0.16))
 
 
 SHELLS = {
@@ -80,27 +84,33 @@ def _aim(way, opening):
     return np.stack([x, np.cross(z, x), z], axis=1)
 
 
-def _finger(m, points, radii, shell, teeth):
-    """Dedo curvo da pinça, com dentes na borda de dentro. teeth diz para que lado."""
-    for a, b, ra, rb in zip(points, points[1:], radii, radii[1:]):
-        m.limb(a, b, ra, rb, shell, blend=1.5)
-    for k in (0.30, 0.55, 0.78):
+def _finger(m, points, radii, shell, tip, teeth, spots):
+    """Dedo curvo da pinça, de ponta escura, com dentes na borda de dentro. teeth diz
+    para que lado eles saem, e spots, a que altura do dedo."""
+    for a, b, ra, rb, hue in zip(points, points[1:], radii, radii[1:], (shell, shell, tip)):
+        m.limb(a, b, ra, rb, hue, blend=1.5)
+    for k in spots:
         at = np.array(points[0]) * (1 - k) + np.array(points[-1]) * k + np.array([0, points[1][1] * math.sin(k * math.pi) * 0.7, 0])
         r = np.interp(k, (0, 1), (radii[0], radii[-1]))
         base = at + np.array([0, teeth * r * 0.6, 0])
-        m.limb(base, base + np.array([0, teeth * 3.6, 0.6]), 1.9, 0.4, TOOTH)
+        m.limb(base, base + np.array([0, teeth * 3.4, 0.6]), 1.9, 0.4, TOOTH)
 
 
-def _pincer(m, at, turn, gape, shell, size):
-    """Pinça: a palma inchada, com espinhos por cima, o dedo fixo e o que abre."""
+def _pincer(m, at, turn, gape, shell, tip, size):
+    """Pinça: a palma inchada, com espinhos por cima, o dedo fixo, mais comprido, e o que
+    abre. Os dentes de um caem no vão entre os do outro."""
     with m.push(at, turn, size):
-        m.ball((0, 0, 1.0), (7.8, 9.4, 11.4), shell)
-        m.ball((0, 1.6, 6.0), (6.8, 8.0, 7.6), shell, blend=2)
-        for z, y, r in ((-5.0, 7.4, 6.0), (1.2, 9.2, 7.0), (7.0, 8.4, 5.4)):
+        m.ball((0, 0, 1.0), (7.6, 9.0, 11.4), shell)
+        m.ball((0, 1.2, 6.0), (6.6, 7.4, 7.6), shell, blend=2)
+        for z, y, r in ((-5.0, 7.0, 6.0), (1.2, 8.8, 7.0), (7.0, 8.0, 5.4)):
             m.limb((0, y - 2.0, z), (0, y + r * 0.62, z - 1.6), 2.9, 0.5, shell)
-        _finger(m, [(0, -4.6, 7.0), (0, -7.2, 15.0), (0, -5.4, 22.0), (0, 0.4, 27.0)], (5.4, 4.6, 3.4, 0.7), shell, 1)
+        # Fechada, os dedos se endireitam, e sobra entre eles uma fenda comprida.
+        shut = max(0.0, 1.0 - gape / 24.0)
+        bow = 1.0 - shut
+        _finger(m, [(0, -4.6, 7.0), (0, -5.2 - 2.6 * bow, 15.4), (0, -3.6 - 2.6 * bow, 23.4), (0, 1.0, 30.0)], (5.4, 4.7, 3.5, 0.7), shell, tip, 1, (0.34, 0.56, 0.76))
         with m.push((0, 4.4, 8.6), (-gape, 0, 0)):
-            _finger(m, [(0, 0, 0), (0, 4.4, 7.6), (0, 3.4, 14.0), (0, -2.6, 19.4)], (5.4, 4.8, 3.4, 0.7), shell, -1)
+            _finger(m, [(0, 0, 0), (0, 1.2 + 2.4 * bow, 7.4), (0, 0.4 + 2.4 * bow, 13.0), (0, -2.0, 17.6)], (5.2, 4.6, 3.3, 0.7), shell, tip, -1, (0.46, 0.70))
+        m.box((0, 0.2, 9.0 + 8.0 * shut), (2.4, 2.0 + 1.0 * bow, 1.0 + 9.0 * shut), SLIT)
 
 
 def _legs(m, clip, turn, drop, shell):
@@ -140,61 +150,76 @@ def _shell(m, low, high, horn):
 
 def _face(m, mood, wave):
     """Olhos pretos em hastes, na frente da casca, e a boca de lâminas."""
+    # Dormindo, a boca se recolhe, para as lâminas não aparecerem por baixo das pinças.
+    jaw = 7.0 if mood == "asleep" else 0.0
     m.ball((0, 9.0, 19.0), (15.0, 7.0, 9.0), BODY)
     for side in (-1, 1):
-        eye = np.array({"dizzy": (side * 14.0, 25.0, 28.0), "asleep": (side * 8.0, 15.0, 25.0)}.get(mood, (side * 12.0, 22.0, 30.0)))
+        eye = np.array({"dizzy": (side * 14.0, 25.0, 28.0), "asleep": (side * 11.0, 33.0, 26.0)}.get(mood, (side * 12.0, 22.0, 30.0)))
         m.limb((side * 5.6, 9.0, 24.0), eye, 3.4, 3.2, LIMB)
         m.ball(eye, (5.4, 5.6, 5.0), EYE)
         glance = (side * 0.2, 0.1, 1)
         if mood == "dizzy":
             m.stamp(eye + np.array([0, 0, 4.8]), [".wwww.", "w....w", "w.ww.w", "w.w..w", "w..ww.", ".w...."], {"w": "#ffffff"}, glance, depth=9)
         else:
-            m.stamp(eye + np.array([side * 1.4, 0.4, 4.6]), ["ww", "ww"], {"w": "#ffffff"}, glance, depth=9)
-            # A pálpebra cai para dentro e deixa o olho bravo.
-            m.ball(eye + np.array([side * -0.8, 3.4, -0.9]), (6.3, 4.7, 5.7), LIMB, rot=(0, 0, side * 20))
+            shut = mood == "asleep"
+            m.stamp(eye + np.array([side * 1.4, 0.4 + shut * 2.0, 4.6 + shut * 1.6]), ["k......k", "kkk..kkk", ".kkkkkk."] if shut else ["ww", "ww"], {"w": "#ffffff", "k": INK}, glance, depth=9)
+            # A pálpebra cai para dentro e deixa o olho bravo. Dormindo, ela o tapa.
+            m.ball(eye + np.array([side * -0.8 * (1 - shut), 3.4 - shut * 3.0, -0.9 + shut * 1.1]), (6.3, 4.7 + shut * 1.6, 5.7), LIMB, rot=(0, 0, side * 20 * (1 - shut)))
         # Lâminas da boca, que mastigam o tempo todo.
         chew = (0.5 + 0.5 * wave * side) * 1.6
-        m.limb((side * 6.4, 7.6, 26.0), (side * (3.2 + chew), 1.6, 29.0), 2.9, 1.0, LIMB)
-        m.limb((side * (3.4 + chew), 3.4, 28.6), (side * (1.6 + chew * 0.6), -1.0, 30.0), 1.5, 0.4, TOOTH)
+        m.limb((side * 6.4, 7.6 + jaw, 26.0), (side * (3.2 + chew), 1.6 + jaw, 29.0), 2.9, 1.0, LIMB)
+        m.limb((side * (3.4 + chew), 3.4 + jaw, 28.6), (side * (1.6 + chew * 0.6), -1.0 + jaw, 30.0), 1.5, 0.4, TOOTH)
     m.stamp((0, 5.6, 28.0), ["k.k", ".k."], {"k": INK}, depth=9)
 
 
-def crab(clip, t, skin="shell"):
+def crab(clip, t, skin="shell", profile=False):
+    """profile é a vista de lado. A pinça de perto é a menor, a da esquerda de quem joga."""
     turn = t * TAU
     wave = math.sin(turn)
-    low, high, horn, claw = SHELLS[skin]
+    low, high, horn, claw, tip = SHELLS[skin]
     m = figure(1.16)
     drop, tilt, mood, gape = 0.0, 0.0, "angry", 26.0
     # Cada pinça: onde fica, para onde aponta e para que lado abre.
     hands = [np.array([side * 39.0, 12.0, 25.0]) for side in (-1, 1)]
     ways, opens = [(-side * 0.62, 0.16, 0.76) for side in (-1, 1)], [(-side * 0.3, 1.0, 0) for side in (-1, 1)]
     if clip == "walk":
-        # Anda com as pinças levantadas, uma de cada lado da cara.
+        # Anda com as pinças levantadas, uma de cada lado da cara. De lado, as duas na
+        # frente dela, a de perto mais baixa, abrindo para onde ele anda.
         hands = [np.array([side * 47.0, 33.0 - side * wave * 2.6, 9.0]) for side in (-1, 1)]
         ways, opens = [(-side * 0.16, 1.0, 0.30) for side in (-1, 1)], [(-side, 0.0, 0.9) for side in (-1, 1)]
         gape = 26.0 + wave * 8.0
+        if profile:
+            hands = [np.array([-34.0, 32.0 + wave * 2.6, 52.0]), np.array([34.0, 44.0 - wave * 2.6, 45.0])]
+            ways, opens = [(0.0, 0.90, 0.36), (0.0, 0.94, 0.26)], [(0.2, -0.36, 0.9), (0.2, -0.26, 0.9)]
     elif clip == "slam_windup":
         hands = [np.array([side * 39.0, 60.0 + wave, 8.0]) for side in (-1, 1)]
         ways, opens = [(-side * 0.30, 1.0, 0.16) for side in (-1, 1)], [(-side, 0, 0.7) for side in (-1, 1)]
         gape, tilt = 46.0, -9.0
+        if profile:
+            hands = [np.array([-32.0, 62.0 + wave, 36.0]), np.array([32.0, 66.0 + wave, 30.0])]
+            ways, opens = [(0.0, 0.94, 0.20), (0.0, 0.96, 0.10)], [(0.2, -0.2, 0.9), (0.2, -0.1, 0.9)]
     elif clip == "slam":
         hands = [np.array([side * 33.0, 7.0, 36.0]) for side in (-1, 1)]
-        ways, gape, drop, tilt = [(-side * 0.45, -0.12, 0.9) for side in (-1, 1)], 2.0, 6.0, 10.0
+        ways, gape, drop, tilt = [(-side * 0.72, -0.14, 0.66) for side in (-1, 1)], 6.0, 6.0, 10.0
     elif clip == "charge_windup":
         hands = [np.array([side * 53.0, 20.0, 6.0]) for side in (-1, 1)]
         ways, opens = [(side * 0.80, 0.55, 0.45) for side in (-1, 1)], [(-side * 0.4, 0.8, 0.5) for side in (-1, 1)]
         gape, drop, tilt = 52.0, 7.0 + wave, -8.0
+        if profile:
+            hands = [np.array([-42.0, 18.0, 40.0]), np.array([42.0, 32.0, 36.0])]
+            ways, opens = [(0.0, 0.40, 0.90), (0.0, 0.56, 0.80)], [(0.2, 0.9, -0.4), (0.2, 0.8, -0.56)]
     elif clip == "charge":
         hands = [np.array([side * 31.0, 14.0, 36.0]) for side in (-1, 1)]
         ways, gape, tilt = [(-side * 0.35, 0.05, 0.95) for side in (-1, 1)], 34.0 + wave * 12.0, 11.0
     elif clip == "recover":
         hands = [np.array([side * 43.0, 6.0, 20.0]) for side in (-1, 1)]
-        ways, gape, drop, mood = [(-side * 0.70, -0.06, 0.7) for side in (-1, 1)], 4.0, 7.0 + wave * 0.8, "dizzy"
+        ways, gape, drop, mood = [(-side * 0.70, -0.06, 0.7) for side in (-1, 1)], 8.0, 7.0 + wave * 0.8, "dizzy"
     elif clip == "rest":
-        # Recolhido na casca, no chão, com as pinças fechando a entrada.
-        hands = [np.array([side * 16.0, 7.0, 34.0]) for side in (-1, 1)]
-        ways, opens = [(-side * 0.74, 0.36, 0.20) for side in (-1, 1)], [(-side * 0.2, 0.7, 0.7) for side in (-1, 1)]
-        gape, drop, mood = 2.0, 12.6 + wave * 1.4, "asleep"
+        # Recolhido na casca, de olhos fechados, com as pinças cruzadas na frente, a menor
+        # por cima da maior, como as patas de um cachorro que dorme.
+        hands = [np.array([-25.0, 10.0, 51.0]), np.array([25.0, 6.0, 39.0])]
+        ways, opens = [(0.90, -0.22, 0.20), (-0.94, 0.06, 0.10)], [(0.25, 0.8, -0.4), (0.0, 0.7, -0.7)]
+        gape, drop, mood = 7.0, 11.0 + wave * 1.4, "asleep"
     elif clip == "reel":
         # O golpe que o derrota: ele empina e abre as pinças para os lados.
         hands = [np.array([side * 52.0, 42.0, 8.0]) for side in (-1, 1)]
@@ -219,6 +244,6 @@ def crab(clip, t, skin="shell"):
         m.limb(shoulder, elbow, 6.0, 5.2, LIMB)
         m.limb(elbow, wrist, 5.6, 5.0, LIMB)
         m.ball(elbow, (6.2, 5.8, 6.2), claw)
-        _pincer(m, tuple(wrist + back), _aim(way, opening), gape, claw, size)
+        _pincer(m, tuple(wrist + back), _aim(way, opening), gape, claw, tip, size)
     m.pop()
     return m
