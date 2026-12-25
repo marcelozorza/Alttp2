@@ -34,9 +34,9 @@ const SOUNDS := {
 	&"step": [-9.0, 0.1],
 	&"dash": [-9.5, 0.05],
 	&"bump": [-9.5, 0.08],
-	&"hurt": [-2.5, 0.05],
+	&"hurt": [-2.0, 0.05],
 	&"low_health": [-16.0, 0.0],
-	&"down": [-2.5, 0.0],
+	&"down": [-1.0, 0.0],
 	&"jump": [-6.0, 0.03],
 	&"jump_strong": [-5.0, 0.03],
 	&"land": [-4.0, 0.08],
@@ -56,7 +56,7 @@ const SOUNDS := {
 	# (2,3 dB), pedido de Marcelo em 2026-12-03.
 	&"sword_charged": [-11.7, 0.04],
 	&"sword_denied": [-8.0, 0.03],
-	&"sword_lock": [-6.0, 0.0],
+	&"sword_lock": [-3.5, 0.0],
 	&"immune": [-8.0, 0.04],
 	# O golpe errado, na pedra e em cada material que pede outra ferramenta.
 	&"deny": [-6.0, 0.05],
@@ -69,7 +69,7 @@ const SOUNDS := {
 	&"fire_hit": [-10.5, 0.06],
 	&"bomb_place": [-2.6, 0.04],
 	&"bomb_hiss": [-9.5, 0.0],
-	&"explosion": [-3.6, 0.05],
+	&"explosion": [-4.4, 0.05],
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-14.0, 0.06],
 	&"fire_out": [-6.0, 0.04],
@@ -132,11 +132,11 @@ const SOUNDS := {
 	&"enemy_die": [-6.0, 0.06],
 	# O aviso de cada um, com a voz dele: minion, lobo, cubo de gelo, morsa, atirador, morcego
 	# e cobra.
-	&"cat_yowl": [-13.0, 0.08],
-	&"wolf_growl": [-7.5, 0.06],
+	&"cat_yowl": [-7.8, 0.08],
+	&"wolf_growl": [-6.3, 0.06],
 	&"ice_rattle": [-4.0, 0.06],
 	&"walrus_grunt": [-6.0, 0.06],
-	&"monkey_cry": [-7.5, 0.06],
+	&"monkey_cry": [-8.8, 0.06],
 	&"bat_screech": [-12.0, 0.08],
 	&"snake_hiss": [-13.0, 0.05],
 	&"enemy_lunge": [-11.0, 0.06],
@@ -211,8 +211,11 @@ const SOUNDS := {
 	&"menu_close": [-8.0, 0.0],
 }
 ## Sons que se repetem depressa têm mais de uma tomada, nome, nome_2 e nome_3, que se revezam.
-## Iguais, noventa golpes por minuto no chefe cansavam e soavam a máquina.
+## Iguais, noventa golpes por minuto no chefe soavam a máquina, e a matilha da sala, a um motor.
 const TAKES := {
+	&"cat_yowl": 3,
+	&"wolf_growl": 3,
+	&"monkey_cry": 3,
 	&"boss_hit": 3,
 	&"wing_flap": 3,
 }

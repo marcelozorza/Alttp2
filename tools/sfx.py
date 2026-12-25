@@ -260,17 +260,16 @@ def crackle(seconds, count, low_hz=600.0, high_hz=3000.0, curve=1.6):
     return grains(seconds, count, make, curve)
 
 
-def whimper(top, end, seconds, leap=0.03):
-    """Ganido de cachorro: a voz pula para o agudo em leap, com a garganta apertada, e desce."""
-    t = times(seconds)
-    rise = 0.62 + 0.38 * np.sin(np.clip(t / leap, 0.0, 1.0) * np.pi / 2.0)
-    pitch = rise * top * (end / top) ** np.clip((t - leap) / (seconds - leap), 0.0, 1.0)
-    pitch = pitch * (1.0 + 0.018 * tone(38.0, seconds))
-    voice = mix(
-        *(level * tone(k * pitch, seconds) for k, level in ((1, 1.0), (2, 0.55), (3, 0.3), (4, 0.12)))
-    )
-    breath = 0.25 * band(noise(seconds), 2.0 * pitch, 2.0)
-    return low(voice + breath, 4200.0) * attack_decay(seconds, 0.012, seconds / 3.5)
+def yelp(seconds, notes, dark, clean):
+    """Ganido do Giorgino: um cão pequeno e rouco, com um fio de voz limpa por dentro (clean), mais
+    agudo que qualquer inimigo. notes são os pontos da curva do tom, e dark, o corte de quem geme de
+    boca quase fechada. Só a voz limpa soaria a pato de borracha, e só a rouca se perderia na briga."""
+    jaw = hump(seconds, 0.35)
+    pitch = curve(seconds, *notes)
+    mouth = ((620.0 + 400.0 * jaw, 1.0, 2.2), (1500.0 + 420.0 * jaw, 0.7, 3.0), (3000.0, 0.3, 4.0))
+    pure = tone(pitch, seconds) + 0.5 * tone(2.0 * pitch, seconds)
+    voice = low(mix(throat(pitch, mouth, 0.3, 0.05, 0.3), clean * pure), dark)
+    return voice * curve(seconds, (0.0, 0.1), (0.2, 1.0), (0.55, 0.7), (1.0, 0.0))
 
 
 def struck(frequencies, seconds, half_life, damping, slope):
@@ -299,13 +298,6 @@ def roar(pitch, seconds, mouth, grit, rasp, loose=1.0, q=2.2, chest=0.0):
     return np.tanh(1.6 * voice / np.max(np.abs(voice)))
 
 
-def snarl(pitch, seconds, throat, jaw, grit, rasp, tremor=0.28, rate=26.0):
-    """Rosnado: o rugido que treme. throat são os tons da garganta fechada, o quanto cada um sobe
-    quando a boca se abre (jaw) e a força dele."""
-    mouth = tuple((start + rise * jaw, level) for start, rise, level in throat)
-    return roar(pitch, seconds, mouth, grit, rasp) * (1.0 - tremor + tremor * tone(rate, seconds))
-
-
 def pulses(rate, loose):
     """Batidas em fila, cada uma com o tamanho dela. Devolve, em cada amostra, o número da batida e
     quanto dela já passou, de 0 a 1. rate são as batidas por segundo e loose, o quanto o tamanho de
@@ -330,6 +322,53 @@ def throat(pitch, mouth, grit, loose=0.12, uneven=0.45, chest=0.6):
     voice = mix(*(level * band(folds, center, q) for center, level, q in mouth))
     voice = mix(voice, chest * low(folds, 1.6 * float(np.median(pitch))))
     return np.tanh(1.6 * voice / np.max(np.abs(voice)))
+
+
+def snarl(seconds, notes, gape, size=1.0):
+    """Rosnado de fera: a garganta bate baixo e desigual, a voz sobe e cai com a boca, que se abre
+    mais em gape, e o ar chia entre os dentes. size é o tamanho do focinho. Se o tom só subir, com
+    batidas iguais, soa a motor."""
+    jaw = hump(seconds, gape)
+    mouth = (
+        ((300.0 + 330.0 * jaw) * size, 1.0, 2.4),
+        ((950.0 + 450.0 * jaw) * size, 0.8, 3.2),
+        (2300.0 * size, 0.3, 4.0),
+    )
+    voice = low(throat(curve(seconds, *notes), mouth, 0.7, 0.24, 0.65), 2600.0)
+    teeth = band(noise(seconds), 1500.0 + 500.0 * jaw, 0.9) * (0.4 + 0.6 * jaw)
+    return mix(voice, 0.23 * teeth) * curve(seconds, (0.0, 0.25), (0.45, 1.0), (0.75, 0.8), (1.0, 0.0))
+
+
+def yowl(seconds, notes):
+    """Miado de gato bravo: a voz arranha, a garganta rosna duas oitavas abaixo, e ele bufa no
+    fim. Só o miado, sem o rosnado, soaria a brinquedo."""
+    jaw = hump(seconds, 0.4)
+    pitch = curve(seconds, *notes)
+    mouth = ((560.0 + 480.0 * jaw, 1.0), (1500.0 + 250.0 * jaw, 0.6), (2700.0, 0.3))
+    chest = ((430.0 + 260.0 * jaw, 1.0, 2.2), (1100.0 + 300.0 * jaw, 0.5, 3.0))
+    voice = roar(pitch, seconds, mouth, 0.35, 0.5, 0.12, 2.4, 0.35)
+    growl = low(throat(0.27 * pitch, chest, 0.6, 0.2, 0.7, 0.5), 2200.0)
+    voice = low(mix(voice, 1.2 * growl), 3800.0)
+    voice *= curve(seconds, (0.0, 0.2), (0.2, 1.0), (0.6, 0.8), (1.0, 0.0))
+    spit = hush(0.15, ((2800.0, 0.8, 1.4), (4600.0, 0.8, 1.4)), 0.015, 0.03, 0.03, 0.4)
+    return mix(voice, at(0.35 * spit, seconds - 0.07))
+
+
+def chatter(*calls):
+    """Macaco: gritos roucos em fila. Cada um tem o instante, o tom, a duração e a força."""
+
+    def call(pitch, seconds):
+        jaw = hump(seconds, 0.4)
+        line = curve(seconds, (0.0, 0.8 * pitch), (0.4, 1.05 * pitch), (1.0, 0.82 * pitch))
+        mouth = (
+            (540.0 + 0.7 * pitch * jaw, 1.0, 2.6),
+            (1350.0 + 200.0 * jaw, 0.55, 3.5),
+            (2500.0, 0.2, 4.0),
+        )
+        voice = low(throat(line, mouth, 0.45, 0.08, 0.35, 0.5), 3400.0)
+        return voice * curve(seconds, (0.0, 0.1), (0.25, 1.0), (0.6, 0.8), (1.0, 0.0))
+
+    return mix(*(at(level * call(pitch, seconds), when) for when, pitch, seconds, level in calls))
 
 
 def shudder(seconds, rate, depth):
@@ -532,10 +571,12 @@ def sword_denied():
 
 @recipe
 def sword_lock():
-    goo = low(noise(0.12), ramp(2500.0, 300.0, 0.12)) * decay(0.12, 0.03)
-    sag = low(tone(ramp(330.0, 110.0, 0.4), 0.4, "square"), 1200.0)
-    sag *= attack_decay(0.4, 0.01, 0.12) * (1.0 + 0.3 * tone(14.0, 0.4))
-    return finish(mix(goo, at(0.6 * sag, 0.04)))
+    """A gosma prende a espada: o tapa molhado, três voltas que apertam e a trava surda."""
+    goo = low(noise(0.12), ramp(2400.0, 320.0, 0.12)) * decay(0.12, 0.03)
+    turns = (low(noise(0.07), 900.0 - 180.0 * k) * hump(0.07, 0.4) for k in range(3))
+    wrap = mix(*(at((0.8 + 0.32 * k) * turn, 0.09 + 0.085 * k) for k, turn in enumerate(turns)))
+    clamp = mix(thud(190.0, 120.0, 0.12, 0.03), 0.4 * burst(0.08, 700.0, 0.015))
+    return finish(mix(goo, wrap, at(0.8 * clamp, 0.34)))
 
 
 @recipe
@@ -622,9 +663,11 @@ def dash():
 
 @recipe
 def hurt():
-    """Dano: a pancada no corpo e o ganido curto."""
-    blow = mix(weight(120.0, 1100.0, 0.12, 0.022), 0.8 * burst(0.05, 2200.0, 0.01))
-    return finish(crush(mix(1.1 * blow, at(0.5 * whimper(980.0, 610.0, 0.17), 0.018)), 1.5))
+    """Dano: a pancada no corpo e o ganido, que cai em dois tempos."""
+    cry = yelp(0.13, ((0.0, 620.0), (0.3, 800.0), (1.0, 540.0)), 3400.0, 0.6)
+    sob = yelp(0.1, ((0.0, 540.0), (0.3, 570.0), (1.0, 400.0)), 3000.0, 0.5)
+    blow = mix(weight(110.0, 900.0, 0.14, 0.026), 0.65 * burst(0.05, 2000.0, 0.01))
+    return finish(mix(blow, at(0.7 * cry, 0.025), at(0.36 * sob, 0.14)))
 
 
 @recipe
@@ -636,9 +679,11 @@ def low_health():
 
 @recipe
 def down():
-    """Derrota: a pancada, dois ganidos que descem e o corpo no chão."""
+    """Derrota: a pancada, dois ganidos que descem, um tom abaixo do ferimento, e o corpo no chão."""
     blow = mix(weight(110.0, 1000.0, 0.14, 0.025), 0.8 * burst(0.05, 2000.0, 0.01))
-    cries = mix(0.55 * whimper(930.0, 560.0, 0.24), at(0.42 * whimper(700.0, 330.0, 0.42, 0.05), 0.27))
+    cry = yelp(0.24, ((0.0, 540.0), (0.25, 700.0), (1.0, 460.0)), 3400.0, 0.35)
+    sob = yelp(0.42, ((0.0, 440.0), (0.2, 510.0), (1.0, 250.0)), 2300.0, 0.35)
+    cries = mix(0.5 * cry, at(0.42 * sob, 0.27))
     body = mix(weight(70.0, 600.0, 0.26, 0.038), 0.5 * burst(0.08, 1100.0, 0.016))
     return finish(mix(blow, at(cries, 0.03), at(0.8 * body, 0.66)))
 
@@ -776,9 +821,16 @@ def bomb_hiss():
 
 @recipe
 def explosion():
-    """Bomba: o estouro e as pedras que caem."""
-    debris = crackle(1.0, 46, 380.0, 2400.0, 1.8)
-    return finish(echo(mix(blast(75.0, 1.0, 0.18), 0.35 * debris), 0.09, 0.35, 0.25, 3))
+    """Bomba: o estouro redondo, que rola na sala, e as pedras que caem. O ataque leva 30 ms: com
+    um estalo na frente, soaria a tiro."""
+    air = mix(
+        low(noise(1.0), ramp(1500.0, 170.0, 1.0)),
+        0.8 * band(noise(1.0), ramp(675.0, 238.0, 1.0), 0.8),
+    )
+    roll = crush(air / np.max(np.abs(air)) * attack_decay(1.0, 0.03, 0.17), 1.6)
+    boom = tone(ramp(84.0, 42.0, 0.8), 0.8) * attack_decay(0.8, 0.03, 0.16)
+    debris = crackle(1.0, 26, 260.0, 1100.0, 1.1)
+    return finish(echo(mix(roll, 0.55 * boom, at(0.25 * debris, 0.19)), 0.09, 0.35, 0.22, 3))
 
 
 # Baús, chaves e portas --------------------------------------------------------
@@ -1637,28 +1689,36 @@ def enemy_die():
 
 @recipe
 def cat_yowl():
-    """Minion: o miado curto e bravo do gato, que acaba numa bufada."""
-    seconds = 0.3
-    pitch = curve(seconds, (0.0, 560.0), (0.35, 820.0), (1.0, 600.0))
-    mouth = (
-        (curve(seconds, (0.0, 600.0), (0.4, 1150.0), (1.0, 800.0)), 0.7),
-        (curve(seconds, (0.0, 2200.0), (0.4, 1850.0), (1.0, 1300.0)), 1.0),
-        (3000.0, 0.6),
-    )
-    voice = roar(pitch, seconds, mouth, 0.12, 0.3, 0.06, 3.2)
-    voice *= curve(seconds, (0.0, 0.3), (0.12, 1.0), (0.7, 0.8), (1.0, 0.0))
-    spit = hush(0.17, ((3200.0, 0.8, 1.6), (5200.0, 1.0, 1.6)), 0.015, 0.04, 0.03, 0.4)
-    return finish(mix(voice, at(0.55 * spit, 0.25)))
+    """Minion: o miado curto e bravo do gato, que acaba numa bufada. Três tomadas que se revezam:
+    esta, uma mais curta e uma mais longa e funda."""
+    return finish(yowl(0.33, ((0.0, 430.0), (0.25, 660.0), (1.0, 350.0))), 0.683)
+
+
+@recipe
+def cat_yowl_2():
+    return finish(yowl(0.3, ((0.0, 400.0), (0.3, 610.0), (1.0, 370.0))), 0.715)
+
+
+@recipe
+def cat_yowl_3():
+    return finish(yowl(0.41, ((0.0, 320.0), (0.3, 460.0), (0.5, 520.0), (1.0, 310.0))))
 
 
 @recipe
 def wolf_growl():
-    """Lobo: o rosnado fundo, que cresce até o bote."""
-    seconds = 0.75
-    jaw = ramp(0.0, 1.0, seconds, "lin")
-    tones = ((270.0, 200.0, 1.0), (820.0, 380.0, 0.6), (2100.0, 400.0, 0.25))
-    voice = snarl(66.0 + 26.0 * jaw, seconds, tones, jaw, 1.0, 0.75)
-    return finish(low(voice, 2800.0) * hump(seconds, 0.78) ** 0.8)
+    """Lobo: o rosnado fundo, que abre a boca, cai e acaba no bote. Três tomadas que se revezam, e a
+    terceira é a mais funda."""
+    return finish(snarl(0.66, ((0.0, 112.0), (0.25, 154.0), (0.6, 122.0), (1.0, 82.0)), 0.45))
+
+
+@recipe
+def wolf_growl_2():
+    return finish(snarl(0.64, ((0.0, 104.0), (0.35, 164.0), (1.0, 88.0)), 0.42, 1.04), 0.782)
+
+
+@recipe
+def wolf_growl_3():
+    return finish(snarl(0.66, ((0.0, 120.0), (0.3, 142.0), (1.0, 70.0)), 0.3, 0.93), 0.76)
 
 
 @recipe
@@ -1688,14 +1748,19 @@ def walrus_grunt():
 
 @recipe
 def monkey_cry():
-    """Atirador: os gritos curtos do macaco, cada um mais agudo e mais forte."""
+    """Atirador: o macaco grita em dois ou três tempos, e a última voz é a mais alta. Três tomadas
+    que se revezam, e a terceira começa pelo grito alto."""
+    return finish(chatter((0.0, 300.0, 0.11, 0.7), (0.15, 420.0, 0.26, 1.0)), 0.83)
 
-    def cry(pitch):
-        voice = tone(pitch * (0.8 + 0.45 * hump(0.13, 0.45)), 0.13, "saw") + 0.25 * noise(0.13)
-        mouth = band(voice, 592.0 + 0.6 * pitch, 3.0) + 0.5 * band(voice, 2100.0, 3.5)
-        return mouth * attack_decay(0.13, 0.018, 0.03)
 
-    return finish(mix(*(at(1.18**k * cry(360.0 + 87.0 * k), 0.145 * k) for k in range(4))))
+@recipe
+def monkey_cry_2():
+    return finish(chatter((0.0, 270.0, 0.1, 0.6), (0.13, 310.0, 0.1, 0.75), (0.26, 450.0, 0.22, 1.0)), 0.84)
+
+
+@recipe
+def monkey_cry_3():
+    return finish(chatter((0.0, 430.0, 0.17, 1.0), (0.21, 350.0, 0.11, 0.8), (0.35, 300.0, 0.1, 0.6)))
 
 
 @recipe
