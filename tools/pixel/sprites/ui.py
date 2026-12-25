@@ -72,6 +72,7 @@ def items():
         "ui_tab": interface.tab,
         "ui_bar": interface.bar,
         "ui_pointer": interface.pointer,
+        "ui_paw": partial(interface.pointer, interface.PAW),
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
