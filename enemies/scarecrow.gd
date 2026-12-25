@@ -18,28 +18,21 @@ extends Boss
 ## tempo de quem estava batendo nele sair de dentro.
 ##
 ## Os ataques são os do guardião de gelo: a pancada que solta a onda, que se
-## pula com a mola, e a investida em linha reta. O anel é desenhado em duas
-## metades, a de trás atrás do corpo e a da frente por cima.
+## pula com a mola, e a investida em linha reta. O desenho do anel é de
+## enemies/fire_ring.gd.
 
-const FIRE := preload("res://art/fire_patch.res")
-const SMOKE := preload("res://art/smoke.res")
-## Fogueiras do anel, da maior para a menor. O sopro baixa cada uma para a
-## seguinte.
-const FIRES: Array[StringName] = [&"big", &"mid", &"small"]
 const LIGHT_COLOR := Color(1.0, 0.56, 0.22)
 const LIGHT_REACH := 170.0
 ## Raios do anel em volta dos pés, em pixels: a elipse do chão em
 ## perspectiva.
 const RING_RADIUS := Vector2(52.0, 26.0)
-## Labaredas no anel.
-const RING_FLAMES := 14
 ## Segundos de sopro seguido para apagar o anel, e quantos a mais a cada ciclo de
 ## cycle_damage pontos que ele já perdeu.
 const RING_BLOW_TIME := 0.6
 const BLOW_STEP := 0.2
 ## Ticks em que o anel cresce ao acender de novo, ainda sem queimar.
 const RELIGHT_TICKS := 40
-## Altura do anel em brasas, antes de ele acordar.
+## Quanto da luz do anel as brasas dão, antes de ele acordar.
 const EMBERS := 0.3
 ## Dano do anel em quem entra nele, e o empurrão para fora.
 const RING_DAMAGE := 1
@@ -53,24 +46,15 @@ const WALL_BEHIND := 2.0
 var _wind := SteadyWind.new(RING_BLOW_TIME)
 var _relight_tick := -1000
 var _cycle_taken := 0
-## Lugar de cada fogueira do anel, do fundo para a frente.
-var _fires: Array[Vector2] = []
+var _ring := FireRing.new(RING_RADIUS)
 var _light: Lighting.Source
-var _back := Node2D.new()
-var _front := Node2D.new()
 
 
 func _ready() -> void:
 	super()
-	for index: int in RING_FLAMES:
-		var spot := Vector2.from_angle(TAU * index / RING_FLAMES) * RING_RADIUS
-		_fires.append(ArtTexture.snap(spot))
-	_fires.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.y < b.y)
-	_back.draw.connect(_draw_ring.bind(_back, false))
-	add_child(_back)
-	move_child(_back, 0)
-	_front.draw.connect(_draw_ring.bind(_front, true))
-	add_child(_front)
+	add_child(_ring)
+	move_child(_ring, 0)
+	add_child(_ring.front)
 	_light = Lighting.add(self, LIGHT_REACH, LIGHT_COLOR, 0.14)
 
 
@@ -78,8 +62,9 @@ func reset() -> void:
 	super()
 	_feed_ring()
 	_cycle_taken = 0
-	# Até acordar, só brasas.
+	# Até acordar, só brasas. O fogo pega lá atrás e fecha do lado de quem entra na sala.
 	_relight_tick = Clock.tick + GameMath.ticks(wake_time)
+	_ring.kindle(Vector2.UP)
 
 
 ## Diz se o anel de fogo está aceso.
@@ -88,13 +73,15 @@ func ring_lit() -> bool:
 
 
 ## Sopro da ventarola (items/hand_fan.gd), a cada tick.
-func blow(_direction: Vector2) -> void:
-	if _state != State.DEAD and _shell and _wind.feel():
+func blow(direction: Vector2) -> void:
+	if _state == State.DEAD or not _shell:
+		return
+	_ring.blow(direction)
+	if _wind.feel():
 		_break_shell(&"fire_out")
 		_cycle_taken = 0
 		_wind.forget()
-		for fire: Vector2 in _fires:
-			OneShot.spawn(self, SMOKE, &"rise", global_position + fire)
+		_ring.go_out()
 
 
 ## Com o anel aceso, nada fere. Apagado, a chama acende o anel de novo, e a
@@ -127,11 +114,13 @@ func _physics_process(delta: float) -> void:
 		_burn_player()
 
 
-## Ateia fogo de novo: o anel volta, crescendo.
+## Ateia fogo de novo: o anel volta, crescendo. O fogo pega do lado oposto ao do Giorgino e
+## corre a volta até fechar nele, no instante em que começa a queimar.
 func _relight() -> void:
 	_shell = true
 	_relight_tick = Clock.tick
 	_feed_ring()
+	_ring.kindle(-_look)
 	Sfx.play(&"ring_relight", self)
 
 
@@ -169,32 +158,19 @@ func _stir() -> void:
 	_relight_tick = Clock.tick
 
 
-## Quanto o anel já cresceu desde que acendeu, das brasas a 1.
+## Quanto o anel já cresceu desde que acendeu. Com 1, a volta fechou, e ele queima.
 func _ring_growth() -> float:
-	return clampf(float(Clock.tick - _relight_tick) / RELIGHT_TICKS, EMBERS, 1.0)
+	return float(Clock.tick - _relight_tick) / RELIGHT_TICKS
 
 
-## Altura do anel, de 0 a 1: baixa com o sopro e cresce ao acender.
-func _ring_height() -> float:
-	return minf(1.0 - 0.6 * _wind.share(), _ring_growth()) if _shell else 0.0
+## Quanto o anel ilumina, de 0 a 1: menos com o sopro, e cada vez mais ao acender.
+func _ring_glow() -> float:
+	return minf(1.0 - 0.6 * _wind.share(), clampf(_ring_growth(), EMBERS, 1.0)) if _shell else 0.0
 
 
 func _update_visuals() -> void:
 	super()
-	_back.queue_redraw()
-	_front.queue_redraw()
+	if _shell:
+		_ring.burn(_ring_growth(), _wind.share(), velocity)
 	if _light:
-		_light.radius = LIGHT_REACH * _ring_height()
-
-
-func _draw_ring(canvas: Node2D, front: bool) -> void:
-	var height := _ring_height()
-	if height <= 0.0 or _state == State.DEAD:
-		return
-	for index: int in _fires.size():
-		if (_fires[index].y > 0.0) == front:
-			var size := clampi(
-				floori((1.0 - height) * FIRES.size()) + index % 2, 0, FIRES.size() - 1
-			)
-			var frame := FIRE.frame(FIRES[size], Clock.tick + index * 11)
-			FIRE.draw(canvas, frame, _fires[index], index % 3 == 0)
+		_light.radius = LIGHT_REACH * _ring_glow()

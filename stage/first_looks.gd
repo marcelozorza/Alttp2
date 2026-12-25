@@ -7,6 +7,7 @@ extends Node2D
 ## os shaders montados até o jogo fechar.
 
 const SHADERS: Array[Shader] = [
+	preload("res://enemies/fire_ring.gdshader"),
 	preload("res://enemies/shockwave.gdshader"),
 	preload("res://obstacles/fire_wall.gdshader"),
 	preload("res://obstacles/puddle.gdshader"),
