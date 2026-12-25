@@ -41,13 +41,13 @@ def _tinted(index, ramp):
     return image
 
 
-def _shaded(image, color, drop, side=0):
+def _shaded(image, color, drop, side=0, force=SHADE):
     """A sombra que a beira deixa na face, por baixo do que já está na faixa."""
     solid = image[..., 3] > 0
     cast = np.zeros(solid.shape, bool)
     for step in range(1, drop + 1):
         cast |= shift(solid, step, round(side * step / drop))
-    _put(image, cast & ~solid, color, SHADE)
+    _put(image, cast & ~solid, color, force)
     return image
 
 
@@ -104,7 +104,7 @@ def _roof_south(seed):
     solid = index >= 0
     index[solid & ~shift(solid, -1, 0)] = 0
     image = _tinted(index, ROOF)
-    return _shaded(image, palette.ramp("kennel_wall")[0], 5)
+    return _shaded(image, palette.ramp("kennel_wall")[0], 5, force=150)
 
 
 def _roof_north(seed):
@@ -180,7 +180,7 @@ def _roof_corner(seed, side, north):
         solid = image[..., 3] == 255
         rows = np.arange(BAND)[:, None]
         _put(image, solid & (rows == end - 1), palette.ramp("kennel_wall")[0])
-        return _shaded(image, palette.ramp("kennel_wall")[0], 4)
+        return _shaded(image, palette.ramp("kennel_wall")[0], 4, force=150)
     top = NORTH_AT - 4
     image[top:] = verge[60 : 60 + BAND - top]
     rows = np.arange(BAND)[:, None]
@@ -318,7 +318,7 @@ def snow(seed):
     side_rows, side_cols = np.mgrid[0:LONG, 0:SIDE]
     sides = {}
     for name, side in (("west", -1), ("east", 1)):
-        out = _lobes(seed + 2 + side, [0, 34, 60, 96, 132, 158, 192], 3.0, 5.0, 1.5)
+        out = _lobes(seed + 2 + side, [0, 34, 60, 96, 132, 158, 192], 3.4, 5.0, 2.6)
         gap = (side_cols - (SIDE // 2 - out[:, None])) if side < 0 else (SIDE // 2 + out[:, None] - 1 - side_cols)
         index = np.where(gap < 0, -1, _snow_edge(gap, side < 0))
         index[gap > 8] = -1
