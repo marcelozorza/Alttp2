@@ -99,6 +99,8 @@ var _push_until := 0
 var _stride := 0.0
 ## Quanto ele já desceu para as quatro patas, em ticks da passagem (rise).
 var _crouch := 0
+## O último tick em que ele andou, para a freada (halt) contar dali.
+var _walked_tick := NEVER
 
 @onready var _player: Player = get_parent()
 @onready var _body: Sprite2D = $Art
@@ -220,6 +222,7 @@ func _show_frame() -> void:
 	if busy:
 		_stride = 0.0
 		_crouch = 0
+		_walked_tick = NEVER
 	busy = busy or _pose_walk()
 	if busy or goo or Input.is_anything_pressed():
 		_still_since = Clock.tick
@@ -325,20 +328,25 @@ func _pose_push() -> bool:
 	return pushing and _pose(&"push", Clock.tick)
 
 
-## Entre correr nas quatro patas e ficar em pé há uma passagem, a mesma na ida e na volta.
-## É só desenho: a velocidade já mudou no tick em que o botão mandou.
+## Entre correr nas quatro patas e ficar em pé há uma passagem, a mesma na ida e na volta,
+## e quem para de andar ainda freia o corpo. É só desenho: a velocidade já mudou no tick
+## em que o botão mandou.
 func _pose_walk() -> bool:
 	var running := _player.state == Player.State.RUN
 	var passage := SHEET.duration(&"rise_down")
 	_crouch = clampi(_crouch + (1 if running else -1), 0, passage + 1)
 	if _crouch > 0 and _crouch <= passage:
 		_stride = 0.0
+		_walked_tick = Clock.tick
 		return _pose(&"rise", passage - _crouch)
 	if not running and not _is_moving():
 		_stride = 0.0
-		return false
+		var stopped := Clock.tick - _walked_tick - 1
+		var brakes := stopped < SHEET.duration(&"halt_down") and not _sword.is_charging()
+		return brakes and _pose(&"halt", stopped)
 	var elapsed := int(_stride)
 	_stride += 0.5 if _player.sprint.is_tired() else 1.0
+	_walked_tick = Clock.tick
 	if running:
 		return _pose(&"run", elapsed)
 	return _pose(&"prowl" if _sword.is_charging() else &"walk", elapsed)

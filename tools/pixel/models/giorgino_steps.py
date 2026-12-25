@@ -162,35 +162,74 @@ def run(t, yaw=0.0, goo=False):
     return m
 
 
-# Das quatro patas (0) a em pé (1): os pés no chão, as patas da frente e a cabeça a partir
-# do tronco, e o quanto o tronco deita.
-RISE = {
-    "right": [(-4.6, 2.6, 3.0), (-4.5, 2.6, 5.0)],
-    "left": [(4.6, 2.8, -8.0), (4.5, 2.6, -4.6)],
-    "lean": [54.0, 25.0],
-    "bob": [-4.6, -2.0],
-    "back": [-5.0, -1.6],
-}
+def _between(t, table):
+    """Uma pose entre duas: de cada linha, o valor em t, seja um número ou um ponto."""
+    return {name: moment(t, *ends) if np.isscalar(ends[0]) else np.array([moment(t, *axis) for axis in zip(*ends)]) for name, ends in table.items()}
 
 
-def rise(t, yaw=0.0, goo=False):
-    """Entre as quatro patas e ficar em pé: o tronco sobe, as patas da frente saem do chão, e
-    a espada já está na pata. Para correr, passa ao contrário."""
-    k = {name: [moment(t, *axis) for axis in zip(*v)] if isinstance(v[0], tuple) else moment(t, *v) for name, v in RISE.items()}
+def _settle(k, yaw, goo, wag, **face):
+    """Uma pose de pés no chão, de uma tabela: os pés, as patas da frente a partir do tronco
+    e para onde a lâmina aponta no mundo, senão ela iria junto com o tronco."""
     lean, bob, back = k["lean"], k["bob"], k["back"]
     m = _figure()
-    for side, foot in ((-1, k["right"]), (1, k["left"])):
-        _leg(m, side, (side * 4.3, 14.2 + bob, back), foot, 26.0 * (1 - t) if side > 0 else 0.0, 0.3)
-    # O rabo fica no mesmo ângulo enquanto o tronco sobe, e de frente, atrás dele.
-    body(m, lean=lean, bob=bob, back=back, curl=(lean - 50.0 - (-34.0 if yaw == 0.0 else 16.0)) / 40.0)
-    inward = rotation(lean).T
-    hand = arm(m, -1, (-9.6, 6.6 - t * 0.6, 12.6 - t * 7.0), (0.3, -1, 0))
-    sword(m, hand, inward @ ((-0.20, 0.10, 0.94) if yaw == 90.0 else (-0.56, -0.22, 0.76)))
-    arm(m, 1, (8.8, 6.4 - t * 0.8, 13.6 - t * 7.4), (0.3, -1, 0))
-    m.push((0, 27.0, 4.4 - t * 2.0), (-lean * 0.86, 0, 0))
-    head(m, (0, 0, 0), swept=0.75 - t * 0.35, bend=3.0 - t * 1.6, flop=-0.5 + t * 0.4)
+    for side, foot, tilt in ((-1, k["right"], 0.0), (1, k["left"], k["heel"])):
+        _leg(m, side, (side * 4.3, 14.4 + bob, back), foot, tilt, 0.3)
+    body(m, lean=lean, bob=bob, back=back, squash=k["squash"], curl=(lean - 50.0 - wag) / 40.0)
+    hand = arm(m, -1, k["sword_paw"], (0.3, -1, 0))
+    sword(m, hand, rotation(lean).T @ (k["blade"] if yaw == 90.0 else k["blade_away"]))
+    arm(m, 1, k["free_paw"], (0.3, -1, 0))
+    m.push((0, 27.0, k["neck"]), (k["nod"] - lean * 0.86, 0, 0))
+    head(m, (0, 0, 0), **face)
     if goo:
         _goo(m)
     m.pop()
     m.pop()
     return m
+
+
+RISE = {
+    "right": [(-4.6, 2.6, 2.0), (-4.5, 2.6, 5.0)],
+    "left": [(4.6, 3.8, -9.6), (4.5, 2.6, -4.6)],
+    "heel": [30.0, 0.0],
+    "lean": [56.0, 25.0],
+    "bob": [-3.8, -1.8],
+    "back": [-6.4, -1.6],
+    "squash": [1.12, 1.0],
+    "sword_paw": [(-9.4, 9.4, 11.0), (-9.8, 6.2, 5.6)],
+    "free_paw": [(8.4, 8.4, 14.0), (8.8, 5.6, 6.2)],
+    "blade": [(-0.20, 0.16, 0.94), (-0.18, 0.14, 0.94)],
+    "blade_away": [(-0.56, -0.10, 0.76), (-0.56, -0.22, 0.76)],
+    "neck": [4.4, 2.4],
+    "nod": [0.0, 0.0],
+}
+
+
+def rise(t, yaw=0.0, goo=False):
+    """Das quatro patas a em pé: o tronco sobe, as patas da frente saem do chão, e a espada já
+    está na pata. Quando ele começa a correr, passa ao contrário."""
+    # Só de lado o rabo se ergue: de frente ele apareceria por cima da cabeça, e de costas
+    # taparia a pinta.
+    return _settle(_between(t, RISE), yaw, goo, 18.0 if yaw == 90.0 else -34.0, swept=0.75 - t * 0.35, bend=2.6 - t * 1.4, flop=-0.5 + t * 0.4)
+
+
+HALT = {
+    "right": [(-4.4, 2.6, 5.4), (-4.4, 2.6, 1.6)],
+    "left": [(4.4, 2.6, -4.0), (4.4, 2.6, -1.0)],
+    "heel": [0.0, 0.0],
+    "lean": [-4.0, 1.0],
+    "bob": [-2.6, 0.5],
+    "back": [-1.4, 0.0],
+    "squash": [0.95, 1.03],
+    "sword_paw": [(-10.4, 4.0, 4.4), (-10.6, 3.0, 3.0)],
+    "free_paw": [(10.2, 4.4, 4.0), (9.8, 2.8, 2.2)],
+    "blade": [(-0.34, 0.02, 0.92), (-0.56, -0.24, 0.80)],
+    "blade_away": [(-0.60, -0.20, 0.76), (-0.62, -0.28, 0.74)],
+    "neck": [2.2, 1.4],
+    "nod": [7.0, -2.0],
+}
+
+
+def halt(t, yaw=0.0, goo=False):
+    """Para de andar: o corpo freia com os joelhos, a orelha passa da cabeça e volta, e a
+    lâmina desce até o lugar de quem está parado."""
+    return _settle(_between(t, HALT), yaw, goo, -40.0, swept=moment(t, -0.24, 0.12), bend=moment(t, -2.4, 1.0), flop=moment(t, -0.7, 0.4))

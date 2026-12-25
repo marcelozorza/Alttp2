@@ -48,6 +48,7 @@ def _sheet(name, size, goo):
     sheet.turn("run", s.run, s.RUN_FRAMES, s.RUN_TICKS, goo=goo)
     # Das quatro patas a em pé. Quando ele começa a correr, passa ao contrário.
     sheet.turn("rise", s.rise, 2, 3, loop=False, goo=goo)
+    sheet.turn("halt", s.halt, 2, 3, loop=False, goo=goo)
     # Um quadro a cada quatro ticks do ritmo das orelhas.
     sheet.turn("flap", g.flap, 8, 4, goo=goo)
     sheet.turn("glide", g.glide, 4, 5, goo=goo)
