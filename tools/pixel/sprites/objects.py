@@ -147,17 +147,20 @@ def items():
     for name, lit in (("blue", False), ("orange", True)):
         crystal.clip(name, [partial(fence.crystal, i / 8, lit) for i in range(8)], ticks=6)
     chest = Sheet("chest", (51, 69), (24, 60))
-    chest.clip("closed", [partial(o.chest, 0)])
+    # Fechado, um risco de luz corre pelo ouro, e o último quadro é o do repouso.
+    chest.clip("closed", [partial(o.chest, 0, gleam=gleam) for gleam in (*range(-18, 31, 6), None)], ticks=2, loop=False)
     # A tampa passa um pouco do ponto, bate atrás e volta.
     chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.94, 1.05, 1.0)], ticks=3, loop=False)
     chest.clip("empty", [partial(o.chest, 1.0, False)])
     eye = Sheet("eye_switch", (48, 69), (24, 60))
-    eye.clip("closed", [partial(o.eye_switch, 0)])
+    # Fechado, a pálpebra treme duas vezes e sossega.
+    eye.clip("closed", [partial(o.eye_switch, 0, stir) for stir in (1.0, 2.4, 0.8, 1.8, 0.6, 0)], ticks=4, loop=False)
     eye.clip("open", [partial(o.eye_switch, t) for t in (0.4, 0.75, 1.0)], ticks=4, loop=False)
     brazier = Sheet("brazier", (36, 45), (18, 36))
     brazier.clip("cold", [partial(o.brazier, False)]).clip("lit", [partial(o.brazier, True)])
     stone = Sheet("save_stone", (45, 78), (21, 66))
-    stone.clip("idle", [o.save_stone]).clip("lit", [partial(o.save_stone, 1.0)])
+    stone.clip("idle", [partial(o.save_stone, gleam=gleam) for gleam in (*range(1, 32, 5), None)], ticks=2, loop=False)
+    stone.clip("lit", [partial(o.save_stone, 1.0)])
     wheel = Sheet("pinwheel", (57, 69), (27, 60))
     wheel.clip("spin", [partial(o.pinwheel, i / 16) for i in range(16)], ticks=2)
     fan = Sheet("fan", (54, 69), (27, 57))

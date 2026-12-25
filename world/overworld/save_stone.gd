@@ -12,6 +12,8 @@ const SIZE := Vector2(24.0, 12.0)
 const TOUCH_MARGIN := 6.0
 const RING := preload("res://art/ground_ring.res")
 const LIT_TICKS := 60
+## De quantos em quantos ticks um risco de luz corre no ouro da pedra em repouso.
+const GLEAM_EVERY := 200
 const LIGHT := Lighting.GOLD
 ## Meio da pata gravada, de onde saem os raios.
 const PAW := Vector2(0.0, -30.0)
@@ -28,8 +30,13 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if Clock.tick - _lit_tick <= LIT_TICKS + 1:
+	if Clock.tick - _lit_tick <= LIT_TICKS + 1 or _gleam_ticks() < SHEET.duration(&"idle"):
 		queue_redraw()
+
+
+## Ticks desde que a luz correu no ouro pela última vez.
+func _gleam_ticks() -> int:
+	return CellLot.since_turn(ChapterMap.cell_of(global_position), GLEAM_EVERY)
 
 
 func _on_body_entered(body: Node2D) -> void:
@@ -55,4 +62,4 @@ func _draw() -> void:
 	if elapsed < RING.duration(&"open"):
 		RING.draw(self, RING.frame(&"open", elapsed), Vector2(0.0, -4.0))
 	GroundShadow.draw(self, Vector2(0.0, -2.0), 34.0)
-	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"idle", 0))
+	SHEET.draw(self, SHEET.frame(&"lit" if lit else &"idle", _gleam_ticks()))
