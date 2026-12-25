@@ -11,7 +11,7 @@ import numpy as np
 from . import palette
 from .models import doors
 
-CELL, FOOT = (270, 216), (135, 120)
+CELL, FOOT = (306, 216), (153, 120)
 # A força em cada quadro, a do piso perto do portão e até onde ela chega.
 FORCE = (1.0, 1.0, 1.0, 0.96, 0.88, 0.76, 0.62, 0.48, 0.34, 0.22, 0.13, 0.06)
 FLOOR, REACH = 0.74, 96
