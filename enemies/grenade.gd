@@ -7,16 +7,19 @@ extends Node2D
 ## e não empurra.
 ##
 ## A bola de gosma (grenade.tscn) pega três por três casas e trava a espada. A
-## poça que fica é só desenho: o efeito acontece todo no estouro. O coco do
+## poça que fica é só desenho: o efeito acontece todo no estouro. Por isso ela
+## borbulha pouco e seca logo, para o olho deixar de ver perigo ali. O coco do
 ## macaco (rock.tscn) cai numa casa só e machuca.
 ##
 ## O aviso e a poça são pintados no chão: a parede esconde o que passa por baixo
-## dela, e a poça não cobre buraco.
+## dela, e a poça não cobre buraco. Na beira dele, ela acaba em gomos.
 
-## Ticks em que a poça fica no chão depois do estouro, e quantos deles são de
-## sumir.
-const POOL_TICKS := 90
-const POOL_FADE_TICKS := 30
+const BRINK := preload("res://enemies/goo_brink.tres")
+## A vida da poça na folha: ela se abre, borbulha e seca. São duas formas, e a
+## segunda é a primeira de cabeça para baixo.
+const POOL_LIFE: Array[Array] = [
+	[&"spread_a", &"live_a", &"dry_a"], [&"spread_b", &"live_b", &"dry_b"]
+]
 
 ## Segundos no ar, da mão até o chão. É o tempo para sair da área.
 @export_range(0.1, 2.0, 0.05) var flight_time := 0.7
@@ -36,7 +39,7 @@ const POOL_FADE_TICKS := 30
 @export var ball: SpriteSheet
 @export var aim: SpriteSheet
 @export var burst: SpriteSheet
-## A poça que se abre no chão (spread) e fica. Vazia, nada fica.
+## A poça que se abre no chão e seca (POOL_LIFE). Vazia, nada fica.
 @export var pool: SpriteSheet
 
 var _from := Vector2.ZERO
@@ -47,6 +50,9 @@ var _burst_tick := -1
 ## e as que a poça ocupa, só de chão.
 var _aimed: Array[Rect2] = []
 var _firm: Array[Rect2] = []
+## As que são buraco, um bit para cada uma, e a forma da poça, em POOL_LIFE.
+var _pits := 0
+var _shape := 0
 var _air := Node2D.new()
 
 
@@ -64,19 +70,25 @@ func launch(from: Vector2, from_height: float, target: Vector2) -> void:
 	_from = from
 	_from_height = from_height
 	_launch_tick = Clock.tick
+	# As formas se alternam como as casas de um tabuleiro.
+	_shape = posmod(middle.x + middle.y, 2) if pool else 0
 	_survey(Rect2i(middle, Vector2i.ONE).grow(area_tiles / 2))
 
 
-## Separa as casas da área em que há chão das que a parede tapa.
+## Separa as casas da área em que há chão das que a parede tapa e das de buraco.
 func _survey(area: Rect2i) -> void:
 	var chapter := Chapter.find(get_tree())
-	for cell: Vector2i in ChapterMap.cells_in(area):
+	var cells := ChapterMap.cells_in(area)
+	for index: int in cells.size():
+		var cell := cells[index]
 		var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 		place.position -= global_position
 		if not chapter or chapter.map.is_inside(cell) and not chapter.map.is_ledge(cell):
 			_aimed.append(place)
 			if not chapter or chapter.map.is_firm(cell):
 				_firm.append(place)
+			elif chapter.map.is_pit(cell):
+				_pits |= 1 << index
 
 
 func _physics_process(_delta: float) -> void:
@@ -102,11 +114,28 @@ func _ground_offset() -> Vector2:
 
 ## Ticks entre o estouro e o fim, com o que fica no chão.
 func _burst_ticks() -> int:
-	return burst.duration(&"burst") + (POOL_TICKS if pool else 0)
+	if not pool:
+		return burst.duration(&"burst")
+	var ticks := 0
+	for clip: StringName in POOL_LIFE[_shape]:
+		ticks += pool.duration(clip)
+	return ticks
+
+
+## Quadro da poça tantos ticks depois do estouro.
+func _pool_frame(age: int) -> int:
+	for clip: StringName in POOL_LIFE[_shape]:
+		if age < pool.duration(clip):
+			return pool.frame(clip, age)
+		age -= pool.duration(clip)
+	return pool.frame(&"dry_a", pool.duration(&"dry_a"))
 
 
 func _explode() -> void:
 	_burst_tick = Clock.tick
+	if pool and _pits:
+		material = BRINK
+		set_instance_shader_parameter(&"pits", _pits)
 	Sfx.play(burst_sound, self)
 	var shape := RectangleShape2D.new()
 	shape.size = Vector2.ONE * float(area_tiles * ChapterMap.TILE)
@@ -125,16 +154,17 @@ func _explode() -> void:
 func _draw() -> void:
 	if _burst_tick < 0:
 		var frame := aim.frame(&"aim", int(_progress() * aim.duration(&"aim")))
+		# A marca da segunda forma é a da primeira, também de cabeça para baixo.
+		if _shape:
+			draw_set_transform(Vector2.ZERO, 0.0, -Vector2.ONE)
 		for place: Rect2 in _aimed:
-			aim.draw_part(self, frame, place)
+			aim.draw_part(self, frame, Rect2(-place.end, place.size) if _shape else place)
+		draw_set_transform(Vector2.ZERO)
 		GroundShadow.draw(self, _ground_offset(), ball.cell.x)
 	elif pool:
-		var age := Clock.tick - _burst_tick
-		var fade := float(_burst_ticks() - age) / POOL_FADE_TICKS
+		var frame := _pool_frame(Clock.tick - _burst_tick)
 		for place: Rect2 in _firm:
-			pool.draw_part(
-				self, pool.frame(&"spread", age), place, Color(Color.WHITE, minf(fade, 1.0))
-			)
+			pool.draw_part(self, frame, place)
 
 
 ## No ar: a bola segue em linha reta no chão, sobe e desce num arco, e estoura.
