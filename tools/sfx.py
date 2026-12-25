@@ -227,6 +227,21 @@ def burst(seconds, cutoff, half_life):
     return low(noise(seconds), cutoff) * decay(seconds, half_life)
 
 
+def gust(center_from, center_to, seconds, attack, half_life, drive):
+    """O ar de um estouro: ruído que desce de tom, engrossado. Fica no meio, que toda caixa toca:
+    um estouro só de grave some no alto-falante de um notebook."""
+    air = band(noise(seconds), ramp(center_from, center_to, seconds), 0.65)
+    return crush(air / np.max(np.abs(air)) * attack_decay(seconds, attack, half_life), drive)
+
+
+def blast(pitch, seconds, half_life):
+    """Estouro em dois tempos: o estalo e, logo atrás, o ar que volta, por cima do grave."""
+    boom = crush(thud(pitch, 0.42 * pitch, seconds, half_life), 2.7)
+    strike = gust(17.5 * pitch, 3.4 * pitch, 0.35 * seconds, 0.004, 0.28 * half_life, 2.4)
+    swell = gust(7.0 * pitch, 1.8 * pitch, 0.82 * seconds, 0.05, 0.9 * half_life, 1.8)
+    return mix(0.5 * boom, 0.9 * strike, at(0.7 * swell, 0.035))
+
+
 def whoosh(seconds, center_from, center_to, q=1.4, peak=0.3):
     center = ramp(center_from, center_to, seconds)
     return band(noise(seconds), center, q) * hump(seconds, peak)
@@ -577,7 +592,10 @@ def deny_fire():
 
 @recipe
 def bump():
-    return finish(mix(thud(150.0, 70.0, 0.1, 0.025), 0.5 * burst(0.05, 1200.0, 0.01)))
+    """Batida na parede, que também responde ao item sem carga: seca, oca e sem brilho."""
+    body = 0.7 * mix(thud(150.0, 70.0, 0.1, 0.025), thud(300.0, 170.0, 0.09, 0.02))
+    dust = 0.9 * low(high(noise(0.05), 200.0), 1300.0) * decay(0.05, 0.01)
+    return finish(mix(body, dust))
 
 
 # Giorgino -------------------------------------------------------------------
@@ -739,8 +757,9 @@ def spit():
 
 @recipe
 def bomb_place():
-    """Bomba no chão: o baque, e o pavio que pega e fica chiando baixo até o aviso."""
-    drop = mix(thud(170.0, 95.0, 0.1, 0.025), 0.6 * burst(0.03, 1500.0, 0.006))
+    """Bomba no chão: a bola de ferro bate na pedra, e o pavio pega e fica chiando baixo até o aviso."""
+    shell = struck([310.0, 684.0, 1130.0, 1790.0], 0.1, 0.012, 0.5, 0.5)
+    drop = mix(0.7 * thud(170.0, 95.0, 0.1, 0.025), 0.35 * shell, 0.8 * weight(130.0, 1500.0, 0.08, 0.012))
     burning = fuse(0.95, 0.42, 0.24, 4900.0, 4000.0) * attack_decay(0.95, 0.05, 2.0)
     return finish(mix(drop, at(mix(burning, 0.26 * grains(0.95, 15, spit, 1.0)), 0.05)))
 
@@ -757,10 +776,9 @@ def bomb_hiss():
 
 @recipe
 def explosion():
-    boom = crush(thud(75.0, 32.0, 1.0, 0.18), 2.5)
-    blast = low(noise(1.0), ramp(6000.0, 250.0, 1.0)) * attack_decay(1.0, 0.004, 0.14)
-    debris = crackle(1.0, 40, 400.0, 2500.0, 1.8)
-    return finish(echo(mix(boom, 0.9 * blast, 0.35 * debris), 0.09, 0.35, 0.25, 3))
+    """Bomba: o estouro e as pedras que caem."""
+    debris = crackle(1.0, 46, 380.0, 2400.0, 1.8)
+    return finish(echo(mix(blast(75.0, 1.0, 0.18), 0.35 * debris), 0.09, 0.35, 0.25, 3))
 
 
 # Baús, chaves e portas --------------------------------------------------------
@@ -1025,19 +1043,21 @@ def fire_out():
 
 @recipe
 def bazooka_shot():
-    """Disparo da bazuca: um estalo grave e o chiado do foguete saindo."""
-    kick = mix(thud(140.0, 60.0, 0.18, 0.05), 0.7 * burst(0.05, 2200.0, 0.01))
+    """Disparo da bazuca: a pancada no oco do tubo e o chiado do foguete saindo."""
+    kick = mix(0.6 * thud(140.0, 60.0, 0.18, 0.05), 0.7 * burst(0.05, 2600.0, 0.01))
+    tube = mix(
+        0.4 * struck([196.0, 404.0, 617.0, 980.0], 0.24, 0.035, 0.4, 0.5),
+        0.6 * gust(900.0, 260.0, 0.16, 0.003, 0.024, 2.0),
+    )
     hiss = 0.8 * whoosh(0.35, 2400.0, 900.0, 1.2, 0.2)
-    return finish(mix(kick, at(hiss, 0.02)))
+    return finish(mix(kick, tube, at(hiss, 0.02)))
 
 
 @recipe
 def big_explosion():
     """Explosão da bazuca: a da bomba mais grave, longa e com mais destroços."""
-    boom = crush(thud(60.0, 24.0, 1.4, 0.26), 3.0)
-    blast = low(noise(1.4), ramp(7000.0, 180.0, 1.4)) * attack_decay(1.4, 0.004, 0.2)
-    debris = crackle(1.4, 70, 300.0, 2600.0, 1.6)
-    return finish(echo(mix(boom, blast, 0.45 * debris), 0.12, 0.4, 0.3, 4))
+    debris = crackle(1.4, 80, 300.0, 2600.0, 1.6)
+    return finish(echo(mix(blast(60.0, 1.4, 0.26), 0.45 * debris), 0.12, 0.4, 0.3, 4))
 
 
 @recipe
@@ -1955,10 +1975,11 @@ def king_warn():
 
 @recipe
 def boss_slam():
+    """Pancada do chefe no chão: o peso, a pedra que cede e os pedaços que caem."""
     boom = crush(thud(62.0, 28.0, 0.9, 0.16), 3.0)
-    dust = low(noise(0.9), ramp(2200.0, 180.0, 0.9)) * attack_decay(0.9, 0.003, 0.1)
-    debris = crackle(0.9, 25, 300.0, 1800.0, 2.0)
-    return finish(mix(boom, 0.7 * dust, 0.3 * debris))
+    hit = crush(mix(1.3 * weight(58.0, 800.0, 0.5, 0.075), burst(0.07, 2600.0, 0.012)), 1.9)
+    pieces = 0.8 * stones(0.55, 12, 260.0, 1400.0, 1.4)
+    return finish(mix(0.6 * boom, 0.8 * hit, at(pieces, 0.06), 0.3 * rubble(0.7, 20, 0.14)))
 
 
 @recipe
@@ -2158,13 +2179,15 @@ def armor_cool():
 
 @recipe
 def boss_die():
-    def blast(pitch):
-        boom = crush(thud(pitch, pitch * 0.45, 0.7, 0.12), 2.5)
-        return mix(boom, 0.8 * low(noise(0.7), ramp(5000.0, 250.0, 0.7)) * decay(0.7, 0.1))
-
-    parts = mix(blast(85.0), at(0.85 * blast(70.0), 0.32), at(blast(55.0), 0.7))
-    tail = low(noise(1.7), 200.0) * attack_decay(1.7, 0.3, 0.35) * 2.0
-    return finish(echo(mix(parts, 0.6 * tail), 0.12, 0.3, 0.2, 3))
+    """Queda do chefe: três estouros, nos ticks em que enemies/boss_fall.gd os desenha, o último
+    maior, e o que sobra dele caindo."""
+    parts = mix(
+        0.6 * blast(86.0, 0.7, 0.12),
+        at(0.65 * blast(72.0, 0.7, 0.12), 0.32),
+        at(blast(54.0, 1.2, 0.21), 0.7),
+    )
+    pieces = 0.55 * stones(1.0, 20, 240.0, 1500.0, 1.4)
+    return finish(echo(mix(parts, at(pieces, 0.8)), 0.12, 0.3, 0.2, 3))
 
 
 @recipe

@@ -33,7 +33,7 @@ const SOUNDS := {
 	# Giorgino
 	&"step": [-9.0, 0.1],
 	&"dash": [-9.5, 0.05],
-	&"bump": [-10.0, 0.08],
+	&"bump": [-9.5, 0.08],
 	&"hurt": [-2.5, 0.05],
 	&"low_health": [-16.0, 0.0],
 	&"down": [-2.5, 0.0],
@@ -67,9 +67,9 @@ const SOUNDS := {
 	# Ferramentas
 	&"fire_shoot": [-9.0, 0.05],
 	&"fire_hit": [-10.5, 0.06],
-	&"bomb_place": [-6.0, 0.04],
+	&"bomb_place": [-2.6, 0.04],
 	&"bomb_hiss": [-9.5, 0.0],
-	&"explosion": [-2.0, 0.05],
+	&"explosion": [-2.1, 0.05],
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-14.0, 0.06],
 	&"fire_out": [-6.0, 0.04],
@@ -83,8 +83,8 @@ const SOUNDS := {
 	&"leash_reel": [-4.0, 0.02],
 	# Coleira de fusão: a bazuca, a explosão dela, o lança-chamas e o voo
 	# planado.
-	&"bazooka_shot": [-6.0, 0.04],
-	&"big_explosion": [-2.0, 0.03],
+	&"bazooka_shot": [-2.3, 0.04],
+	&"big_explosion": [-3.4, 0.03],
 	&"flamethrower": [-11.5, 0.05],
 	&"glide": [-10.0, 0.03],
 	# Baús, chaves e portas
@@ -161,7 +161,7 @@ const SOUNDS := {
 	&"king_wake": [-1.5, 0.0],
 	&"king_warn": [-2.2, 0.03],
 	# Chefes
-	&"boss_slam": [-3.0, 0.03],
+	&"boss_slam": [-2.7, 0.03],
 	&"wave_roll": [-7.0, 0.03],
 	&"boss_charge": [-6.0, 0.05],
 	&"boss_hit": [-7.5, 0.12],
@@ -169,7 +169,7 @@ const SOUNDS := {
 	&"armor_break": [-3.5, 0.03],
 	&"shell_regrow": [-3.5, 0.0],
 	&"stone_regrow": [-5.0, 0.03],
-	&"boss_die": [-2.0, 0.0],
+	&"boss_die": [-2.4, 0.0],
 	# O que é só de um chefe: o cão que bate na parede e o osso na cara dele, o anel do
 	# espantalho, as asas e o pouso da gárgula, a toupeira, o que cai do teto e a armadura do
 	# Rei de Ferro, que se refaz em brasa e chia quando esfria.
