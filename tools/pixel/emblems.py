@@ -12,6 +12,7 @@ import math
 import numpy as np
 
 from . import palette, track
+from .backdrop import worn
 from .ground import T, bevel, fbm, per_label, quantize, relief
 
 ROUND, WIDE = (4 * T, 4 * T), (4 * T, 6 * T)
@@ -640,14 +641,14 @@ def iron_seal(spec):
 # encontram na plataforma.
 EMBLEMS = {
     "stone": (seal, bone_slab),
-    "castle": (lambda spec: rug("wine", paw, spec["seed"] + 300), marble_star),
+    "castle": (lambda spec: rug("wine", paw, spec["seed"] + 300), worn(marble_star)),
     "ice": (frost_seal, fossil),
-    "moss": (mosaic, cat_mosaic),
-    "kennel": (braided_rug, blanket),
-    "windmill": (wind_rose, barn_star),
-    "sky": (sun_mosaic, moon_mosaic),
-    "mine": (turntable,),
-    "keep": (lambda spec: rug("wine", crown, spec["seed"] + 300, 0), iron_seal),
+    "moss": (worn(mosaic), worn(cat_mosaic)),
+    "kennel": (worn(braided_rug), worn(blanket)),
+    "windmill": (worn(wind_rose), worn(barn_star)),
+    "sky": (worn(sun_mosaic), worn(moon_mosaic)),
+    "mine": (worn(turntable),),
+    "keep": (lambda spec: rug("wine", crown, spec["seed"] + 300, 0), worn(iron_seal)),
 }
 
 

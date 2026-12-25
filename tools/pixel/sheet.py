@@ -34,7 +34,10 @@ def snapped(image):
 
 
 class Still:
-    """Um desenho só. frames tem uma função sem argumentos que o desenha."""
+    """Um desenho só. frames tem uma função sem argumentos que o desenha, e recedes diz se ele é
+    enfeite, que recua para a parede (sprites.behind)."""
+
+    recedes = False
 
     def __init__(self, name, draw):
         self.name = name
@@ -65,6 +68,8 @@ class Sheet:
     a origem do nó fica acima disso, porque a base de colisão do personagem é
     centrada nele. Com trim, size é só a folga para desenhar, e o quadro gravado
     fica do tamanho da maior pose."""
+
+    recedes = False
 
     def __init__(self, name, size, foot=None, drop=0, side=90.0, front=0.0, loose=False, trim=False, **options):
         _check(name, *size)

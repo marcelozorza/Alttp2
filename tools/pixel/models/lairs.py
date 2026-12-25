@@ -545,7 +545,9 @@ def _drifts(m):
 def _idol():
     """O Cérbero em pedra, com o mesmo formato do de carne."""
     stone, pale = _overgrown(0.10, -99.0, 1.6), Material("moss_wall", shift=0.20)
-    return hound.Coat(stone, pale, stone, pale, {"y": palette.RAMPS["gold"][4], "k": palette.RAMPS["moss_wall"][0]}, folded=False, nose=Material("moss_wall", shift=-0.30))
+    coat = hound.Coat(stone, pale, stone, pale, {"y": palette.RAMPS["gold"][4], "k": palette.RAMPS["moss_wall"][0]}, folded=False)
+    coat.nose = Material("moss_wall", shift=-0.30)
+    return coat
 
 
 def feeding_altar():

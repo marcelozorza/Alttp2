@@ -14,7 +14,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Efeitos** (2026-11-07 e 2026-12-22). Em pixel art, sem cara de "gráfico vetorial", e nunca cortando o desenho em quadrados.
 - **Cores do cenário** (2026-11-11). Misturadas umas às outras, sem elemento que salte do piso.
 - **Enfeites** (2026-11-07). Sem vasos, "como os potes do Link to the Past, que não têm utilidade nenhuma". Daí a regra de que nenhum enfeite parece quebrável, empurrável ou mecanismo.
-- **Enfeites que não se usam** (2026-12-25, na fila, ainda não feito). Estão bonitos, mas têm a mesma cor do que se usa, e ele "ficou com a impressão de que tinha algo para mexer ali". Pediu que fiquem escurecidos, como no A Link to the Past, em que o cenário sem uso tem uma paleta "praticamente sem cor".
+- **Enfeites que não se usam** (2026-12-25). Estão bonitos, mas "estão da mesma cor que os elementos interativos, e eu fiquei com a impressão de que tinha algo para mexer ali". Têm de estar "um pouco escurecidos", como no A Link to the Past, em que o cenário fica "praticamente sem cor". Cada um perde luz e viveza e se aproxima da cor da parede, e a cor inteira é só do que se usa.
 - **Tamanho da sala** (2026-11-07). 20 por 10 casas. O que ele quis aumentar foi a resolução do desenho.
 - **Câmera** (2026-11-06, 2026-11-13 e 2026-12-24). Com zona morta grande, porque com ela sempre centrada "parece que estou fixo no meio da tela e o mundo que se mexe". Ela anda quando ele chega a seis casas da borda, dos lados, e a quatro em cima e embaixo. Na última luta, usa essa folga para mostrar o rei inteiro, escolha dele.
 - **Contorno e sombra** (2026-11-12). Contorno por fora de todo personagem, com a mesma grossura, e sombra no chão, embaixo dos pés.
