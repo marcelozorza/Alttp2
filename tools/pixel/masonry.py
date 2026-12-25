@@ -171,8 +171,9 @@ def lid_texture(ramp, seed, style):
         labels, _gap = voronoi(S4, 40, seed + 2)
     elif style == "planks":
         # Deitadas, como num tampo de mesa, e na sombra: de pé e claras, pareciam outra face.
+        # Abaixo deste tom, uma tábua em cada bloco sai salpicada.
         y, x = np.mgrid[0 : S4[0], 0 : S4[1]]
-        labels, tone = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96, 0.32
+        labels, tone = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96, 0.335
     else:
         labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
     height, distance = bevel(labels, 2.0)
