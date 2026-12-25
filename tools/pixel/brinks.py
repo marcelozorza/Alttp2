@@ -138,8 +138,9 @@ def _bend(flank, near, across, down, ramp):
     out = flank[:T].copy()
     north = across < down
     away = np.clip(down, 0, 1)
-    # No ritmo em que a face do norte some, para as duas acabarem juntas.
-    index = np.maximum(-1, 3 - (away * 6.0).astype(int))
+    # No ritmo em que a face do norte some, para as duas acabarem juntas. Longe dela some
+    # antes, para a face acabar em ponta e não num bloco.
+    index = np.maximum(-1, 3 - (away * 6.0 + across * north).astype(int))
     face_of = colored(np.maximum(index, 0), ramp)
     face_of[index < 0] = 0
     out[north] = face_of[north]
