@@ -722,5 +722,7 @@ func _takes_litter(cell: Vector2i) -> bool:
 ## Verdadeiro na casa de algo em pé, que tapa a casa logo ao norte. A parede que quebra e o
 ## degrau não passam da altura da casa deles.
 func _hides_behind(front: Vector2i) -> bool:
+	var what := _map.tile(front)
 	var is_low := _map.is_ledge(front) or _map.block_at(front) in ChapterMap.BREAKABLE
-	return has_tall(front) or (ChapterMap.is_slot(_map.tile(front)) and not is_low)
+	var is_high := what == ChapterMap.PILLAR or has_tall(front)
+	return is_high or (ChapterMap.is_slot(what) and not is_low)
