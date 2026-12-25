@@ -462,7 +462,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 0
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.pit_below = "res://art/pit_below_mine.res"
-			theme.ambient = Color(0.70, 0.71, 0.86)
+			theme.ambient = Color(0.73, 0.74, 0.89)
 		"keep":
 			theme.corners = [&"spears", &"chain", &"web"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
