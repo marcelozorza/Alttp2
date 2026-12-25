@@ -23,7 +23,7 @@ const WAKE_MARGIN := 6.0
 const WINDOW_REACH := 76.0
 const FLICKER := 0.12
 ## Cor da luz dos faróis da tuneladora.
-const HEADLIGHT := Color(1.0, 0.86, 0.55)
+const HEADLIGHT := Color(1.0, 0.95, 0.50)
 ## Do canto do desenho dos raios do teto ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
