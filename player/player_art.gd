@@ -124,9 +124,9 @@ func refresh() -> void:
 	_settle()
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
-	var hidden := _player.is_invincible() and not _player.is_dead()
-	hidden = hidden and Clock.tick % FADE_TICKS < FADE_TICKS / 2
-	Footing.fade(_body, FADED if hidden else 1.0)
+	var fades := _player.is_invincible() and not _player.is_dead()
+	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
+	Footing.fade(_body, FADED if fades else 1.0)
 	_show_lock()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
