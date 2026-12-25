@@ -121,7 +121,10 @@ func _physics_process(_delta: float) -> void:
 		elif not _cue_played and in_window():
 			_cue_played = true
 			Sfx.play(&"ears_ready")
+	var was_up := _lift > 0.0
 	_lift = move_toward(_lift, lift_height if flying else 0.0, 1.0)
+	if was_up and _lift <= 0.0:
+		player.leap.touch_down()
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
 	get_parent().position.y -= _lift
 	# No chão e sem erro recente, não há marcador nem sombra a desenhar.

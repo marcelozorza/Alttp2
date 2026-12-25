@@ -66,6 +66,8 @@ const FLAME_FAR_HALF_WIDTH := 60.0
 const FLAME_HIT_TICKS := 12
 const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
+## Até onde vai a luz do jato.
+const FLAME_GLOW := FLAME_REACH * 1.2
 const JET := preload("res://art/flame_jet.res")
 ## Distância do bico de onde o fogo sai até o Giorgino, e a altura dele acima
 ## dos pés.
@@ -314,8 +316,7 @@ func _start_flame(player: Player) -> void:
 	_direction = player.facing
 	# De costas para a câmera, o fogo sai por trás dele.
 	player.move_child(self, 0 if _direction == Vector2.UP else -1)
-	if _light:
-		_light.radius = FLAME_REACH * 1.2
+	_shine(FLAME_GLOW, Vector2.ZERO)
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
 	Sfx.play(&"flamethrower")
 
@@ -340,6 +341,8 @@ func _physics_process(delta: float) -> void:
 			_update_glide(player, delta)
 	_update_lift(player)
 	var is_fading := Clock.tick - _loose_tick <= JET.duration(&"fade")
+	if is_fading and active != Combo.FLAMETHROWER:
+		_dim(Clock.tick - _loose_tick)
 	if active != Combo.NONE or is_fading or not _trail.is_empty():
 		if active != Combo.GLIDE and not _trail.is_empty():
 			_trail.pop_front()
@@ -369,8 +372,7 @@ func _update_flame(player: Player) -> void:
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
 		Sfx.play(&"flamethrower")
 	_direction = player.facing
-	if _light:
-		_light.at = _direction * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
+	_shine(FLAME_GLOW, Vector2.ZERO)
 	_burn(player, age % FLAME_HIT_TICKS == 0)
 
 
@@ -386,8 +388,19 @@ func _stop_flame() -> void:
 	active = Combo.NONE
 	_loose_tick = Clock.tick
 	_loose_at = global_position
+
+
+## O fogo solto ilumina enquanto queima. Sem a luz, ele ficava cinza no escuro.
+func _dim(age: int) -> void:
+	var left := 1.0 - float(age) / JET.duration(&"fade")
+	_shine(FLAME_GLOW * left, to_local(_loose_at) + _direction * FLAME_REACH * 0.25 * (1.0 - left))
+
+
+## A luz do fogo de quem está em feet, no meio do jato.
+func _shine(reach: float, feet: Vector2) -> void:
 	if _light:
-		_light.radius = 0.0
+		_light.radius = reach
+		_light.at = feet + _direction * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
 
 
 ## Queima o que está no cone e à vista. O gelo eterno esquenta todo tick, e o
@@ -454,9 +467,12 @@ func _land(player: Player) -> void:
 ## O desenho sobe GLIDE_LIFT pixels no voo. O personagem posicionou o desenho
 ## neste tick, e a coleira, filha dele, roda depois.
 func _update_lift(player: Player) -> void:
+	var was_up := _lift > 0.0
 	_lift = move_toward(_lift, GLIDE_LIFT if active == Combo.GLIDE else 0.0, 2.0)
 	if _lift > 0.0:
 		player.art.position.y -= _lift
+	elif was_up:
+		player.leap.touch_down()
 
 
 # Desenho -------------------------------------------------------------------------
