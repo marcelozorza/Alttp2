@@ -174,6 +174,8 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 ## buraco continua embaixo dela. Num vão raso, a segunda casa faria falta, e ele
 ## pareceria um degrau.
 func _is_deep(cell: Vector2i) -> bool:
+	if not _is_brink(cell):
+		return false
 	while _is_brink(cell + Vector2i.LEFT):
 		cell += Vector2i.LEFT
 	var balance := 0
