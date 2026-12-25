@@ -20,12 +20,15 @@ const float DEEP = 15.0;
 const float STEP = 21.0;
 // De onde para dentro a poça é inteira, com ou sem gomo.
 const float WHOLE = 11.0;
-// A largura do pescoço entre dois gomos, a da borda abaulada e a do contorno.
+// A largura do pescoço entre dois gomos, a do contorno, a da curva em que a beira encontra o
+// resto da borda da poça e a da fita de gosma que já não se aguenta.
 const float SOFT = 5.0;
-const float RIM = 8.0;
-const float LINE = 1.5;
-// O tom do meio da poça, de frente para a luz.
-const float FLAT = 2.0;
+const float LINE = 1.3;
+const float TURN = 6.0;
+const float THIN = 5.5;
+// Onde a luz bate e onde ela falta: a mesma beira, empurrada para um lado e para o outro.
+const vec2 LIT = vec2(-2.0, -3.0);
+const vec2 SHADED = vec2(3.0, 3.0);
 
 varying vec2 world;
 
@@ -68,9 +71,17 @@ float shore(vec2 at) {
 	return inside;
 }
 
-float dome(vec2 at) {
-	float slope = 1.0 - clamp(shore(at) / RIM, 0.0, 1.0);
-	return RIM * (1.0 - slope * slope);
+// Quanto falta até a borda desenhada mais perto, até o tamanho da curva.
+float drawn(sampler2D sheet, vec2 uv, vec2 texel) {
+	for (float away = 1.0; away < TURN; away++) {
+		for (float way = 0.0; way < 12.0; way++) {
+			vec2 off = round(away * vec2(cos(way * TAU / 12.0), sin(way * TAU / 12.0)));
+			if (texture(sheet, uv + off * texel).a < 0.5) {
+				return away - 0.5;
+			}
+		}
+	}
+	return TURN;
 }
 
 vec3 tint(float tone) {
@@ -90,18 +101,27 @@ float tone_of(vec3 color) {
 
 void fragment() {
 	vec2 at = floor(world) + 0.5;
-	if (COLOR.a > 0.0 && hole(at) < WHOLE + RIM) {
+	if (COLOR.a > 0.0 && hole(at) < WHOLE + TURN) {
 		float inside = shore(at);
+		if (inside > 0.0 && inside < TURN) {
+			float other = drawn(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
+			if (other < TURN) {
+				// As duas bordas se encontram em curva, e a fita fina entre elas some.
+				float round_off = TURN - length(TURN - vec2(inside, other));
+				inside = min(round_off, 0.7 * (inside + other - THIN));
+			}
+		}
 		if (inside <= 0.0) {
 			COLOR.a = 0.0;
 		} else if (inside < LINE) {
 			COLOR.rgb = tint(0.0);
-		} else if (inside < RIM) {
-			float here = dome(at);
-			vec2 lean = vec2(dome(at + vec2(1.0, 0.0)), dome(at + vec2(0.0, 1.0))) - here;
-			float light = (dot(lean, vec2(0.50, 0.62)) + 0.56) / sqrt(dot(lean, lean) + 1.0);
-			float lit = floor(mix(0.14, 0.66, clamp(light, 0.0, 1.0)) * TONES) - FLAT;
-			COLOR.rgb = tint(clamp(tone_of(COLOR.rgb) + lit, 0.0, TONES - 1.0));
+		} else {
+			float tone = tone_of(COLOR.rgb);
+			if (shore(at + SHADED) <= 0.0) {
+				COLOR.rgb = tint(max(tone - 1.0, 0.0));
+			} else if (shore(at + LIT) <= 0.0 && tone > 0.0 && tone < 4.0) {
+				COLOR.rgb = tint(tone + 1.0);
+			}
 		}
 	}
 }

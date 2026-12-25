@@ -486,21 +486,6 @@ def pool_edge(width, height, balls, seed, rough):
     return edge + noise(width, height, max(4.0, largest * 0.45), seed) * largest * rough
 
 
-def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
-    """Poça grossa no chão, com a borda abaulada. shine é a cor do reflexo no alto."""
-    largest = max(b[2] for b in balls)
-    edge = pool_edge(width, height, balls, seed, rough)
-    mask = edge > 0
-    dome = depth * (1 - (1 - np.clip(edge / depth, 0, 1)) ** 2) + noise(width, height, max(4.0, largest * 0.4), seed + 1) * 0.8
-    gy, gx = np.gradient(dome)
-    light = np.clip((0.50 * gx + 0.62 * gy + 0.56) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
-    out = paint(mask, low + (high - low) * light, ramp)
-    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][0])
-    spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
-    out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
-    return out
-
-
 def walk_rim(mask):
     """O contorno de uma mancha inteira, sem furos: para cada ponto da imagem, a fração
     da volta em que está o ponto da borda mais perto dele, e o tamanho da volta."""
