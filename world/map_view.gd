@@ -13,6 +13,8 @@ signal sealed(place: Rect2i)
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
 const LEAK_REST := 180
+## O material da sombra que desconta a luz já somada.
+const SHADE := preload("res://world/lighting/shade.tres")
 ## O fio de fumaça das velas apagadas do castelo.
 const CANDLE_SMOKE := preload("res://art/candle_smoke.res")
 ## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
@@ -79,9 +81,8 @@ var _beams: Array[Sprite2D] = []
 var _sails: Dictionary[Sprite2D, Loops] = {}
 ## A folha das poças, para as pegadas saberem onde há água.
 var _pools := RoomPainter.POOLS.get_image()
-## Material das luzes, que somam em vez de cobrir, e o da sombra que desconta uma delas.
+## Material das luzes, que somam em vez de cobrir.
 var _adds := CanvasItemMaterial.new()
-var _takes := CanvasItemMaterial.new()
 
 
 ## Um pedaço do chão e das paredes de uma sala.
@@ -166,7 +167,6 @@ class LampShadow:
 
 func _init() -> void:
 	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_takes.blend_mode = CanvasItemMaterial.BLEND_MODE_SUB
 	process_physics_priority = Stage.AFTER_CAMERA
 
 
@@ -436,7 +436,7 @@ func _add_daylight(room: RoomCanvas) -> void:
 func _add_sail(room: RoomCanvas, look: DungeonTheme) -> void:
 	var sail := Loops.of(look.sail, [room.decor.overhead])
 	sail.rest = SAIL_REST
-	sail.material = _takes
+	sail.material = SHADE
 	room.add_child(sail)
 	enliven(room.decor.area, sail)
 	_sails[_beams.back()] = sail
