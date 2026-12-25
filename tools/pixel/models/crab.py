@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 from ..palette import INK
-from ..sdf import Material
+from ..sdf import Material, scattered
 from .common import figure, flap, joint, squash
 
 TAU = math.tau
@@ -26,13 +26,9 @@ LOW, HIGH = 16.0, 24.0
 
 
 def _sides(count=30, seed=4):
-    """Direções espalhadas por igual, com um desvio: o meio de cada placa da casca."""
+    """Para onde olha o meio de cada placa da casca, e quanto ela é mais clara ou escura."""
     rng = np.random.default_rng(seed)
-    i = np.arange(count) + 0.5
-    down, turn = np.arccos(1 - 2 * i / count), math.pi * (1 + 5**0.5) * i
-    away = np.stack([np.cos(turn) * np.sin(down), np.cos(down), np.sin(turn) * np.sin(down)], axis=1)
-    away += rng.uniform(-0.12, 0.12, away.shape)
-    return (away / np.linalg.norm(away, axis=1, keepdims=True)).astype(np.float32), rng.uniform(-0.07, 0.07, count)
+    return scattered(count, 0.12, rng).astype(np.float32), rng.uniform(-0.07, 0.07, count)
 
 
 PLATES, PLATE_TONES = _sides()
