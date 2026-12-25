@@ -358,9 +358,19 @@ def _open(chapter):
     return _facade(draw(), size)
 
 
-def facade(chapter, part):
-    """Fachada aberta, ou só a grade que a fecha."""
+@functools.lru_cache(maxsize=None)
+def _dark(chapter):
+    """Os pixels do escuro de dentro da porta."""
     _name, draw, size = entrances.FACADES[chapter]
+    return (_facade(entrances.hollow(draw()), size) != _open(chapter)).any(axis=2)
+
+
+def facade(chapter, part, grown=1.0):
+    """Fachada aberta ou, por cima dela, só a grade que a fecha ou a luz acesa dentro, que
+    cresce com grown, de 0 a 1."""
+    _name, draw, size = entrances.FACADES[chapter]
+    if part == "lit":
+        return entrances.lamplight(_dark(chapter), facade_foot(size), grown)
     opened = _open(chapter)
     if part == "open":
         return opened
