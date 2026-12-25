@@ -3,7 +3,7 @@ das melhorias. Mesma luz e mesma paleta do resto do jogo."""
 
 import numpy as np
 
-from . import font, fx, palette
+from . import case, font, fx, palette
 from .plates import box, disc, grid, layer
 
 PAD_CELL = (54, 54)
@@ -103,7 +103,8 @@ def panel():
     layer(image, out, UI, 0.50, 2.4, 1.8)
     layer(image, out - 3.2, "iron", 0.02, 1.0, 0.0)
     layer(image, out - 4.6, UI, 0.05, 1.0, 0.0, line=False)
-    inner = (out > 4.6) & (out < 5.6) & (y < 0)
+    # O fio de sombra desce pelos dois lados até as cantoneiras de baixo.
+    inner = (out > 4.6) & (out < 5.6) & (y < 17)
     _put(image, inner, palette.BLACK)
     # Cantoneiras douradas.
     for sx in (-1, 1):
@@ -137,6 +138,28 @@ def focus():
     return image
 
 
+def choice():
+    """Moldura grossa de quem está escolhido na caixa de itens, vazada."""
+    x, y = grid(FRAME, FRAME)
+    image = fx.blank(FRAME, FRAME)
+    out = box(x, y, 23, 23, 7)
+    layer(image, out, "gold", 0.70, 4.0, 3.0)
+    hole = out > 5
+    image[(out > 4) & ~hole, :3] = palette.rgb(palette.INK)
+    image[hole] = 0
+    return image
+
+
+def lit_cell(full):
+    """A divisão escolhida da caixa de itens: a mesma, com o forro um tom mais claro."""
+    start, end = case.RAIL, case.RAIL + case.CELL
+    image = case.case(full)[start:end, start:end].copy()
+    tones = [palette.rgb(color) for color in palette.RAMPS[UI]]
+    for dark, light in reversed(list(zip(tones, tones[1:]))):
+        image[(image[..., :3] == dark).all(-1), :3] = light
+    return image
+
+
 def button(kind):
     """Botão de menu com relevo. Apertado, desce para dentro da sombra."""
     ramp, tone = {"normal": (UI, 0.30), "pressed": ("gold", 0.36), "off": ("iron", 0.20)}[kind]
@@ -146,6 +169,9 @@ def button(kind):
     layer(image, box(x, y, 23, 23, 6), ramp, 0.08, 2.0, 0.6)
     face = box(x, y + 2 - drop, 23, 21, 6)
     layer(image, face, ramp, tone, 2.4, 1.9 if kind != "pressed" else -1.4, line=False)
+    # Numa quina, a luz ou a sombra dos dois lados se soma e deixava uma lasca.
+    side = {"normal": 1, "pressed": 0, "off": -1}[kind]
+    image[(face > 0) & (x * side > 12) & (y * side > 10), :3] = image[FRAME // 2, FRAME // 2, :3]
     seam = (face <= 0) & (face > -1.05) & (y > 0) & (box(x, y, 23, 23, 6) > 0)
     _put(image, seam, palette.INK)
     return image

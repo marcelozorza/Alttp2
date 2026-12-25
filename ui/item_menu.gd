@@ -25,6 +25,11 @@ const SHADE := Color(0.03, 0.03, 0.05, 0.78)
 const CASE := preload("res://art/ui_case.res")
 const CASE_EMPTY := preload("res://art/ui_case_empty.res")
 const TAG := preload("res://art/ui_tag.res")
+## A divisão do cursor, com o forro um tom mais claro, com item e sem ele, e quanto a
+## moldura dela passa por cima da madeira.
+const LIT_CELL := preload("res://art/ui_cell_lit.res")
+const LIT_CELL_EMPTY := preload("res://art/ui_cell_lit_empty.res")
+const CHOICE_REACH := 4.0
 ## Lado de uma divisão da caixa, a madeira entre duas e a da borda.
 const CELL := 52.0
 const GAP := 8.0
@@ -49,6 +54,8 @@ const SLIDE_TIME := 0.16
 ## última.
 const COMBO_LINE := 16.0
 const COMBO_GAP := 10.0
+## Nome de cada item. O melhorado ganha o mesmo x2 do selo dele.
+const UPGRADED := "%s x2"
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
@@ -211,21 +218,23 @@ func _draw_menu() -> void:
 		panel.y += COMBO_GAP
 	var origin := ArtTexture.snap((Stage.SCREEN - panel) / 2.0)
 	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
-	_text("Itens", origin + Vector2(0.0, 32.0), Fonts.BIG, Fonts.BIG_SIZE, MenuKit.TEXT)
+	_text("Itens", origin + Vector2(0.0, 34.0), MenuKit.FOCUS, Fonts.TITLE)
 	_draw_case(origin + Vector2((PANEL_SIZE.x - CASE.get_width()) / 2.0, CASE_TOP))
-	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
-	_text(label, origin + Vector2(0.0, NAME_BASE), Fonts.SMALL, Fonts.SMALL_SIZE, MenuKit.FOCUS)
+	var label := _name_of(_owned(Loadout.GRID[_cursor]))
+	_text(label, origin + Vector2(0.0, NAME_BASE), MenuKit.FOCUS)
 	_draw_slots(origin + Vector2(0.0, SLOTS_MIDDLE))
 	for i: int in lines.size():
 		var line: Array = lines[i]
 		var at := origin + Vector2(0.0, COMBO_BASE + COMBO_LINE * i)
-		_text(
-			line[0],
-			at,
-			Fonts.SMALL,
-			Fonts.SMALL_SIZE,
-			MenuKit.FOCUS if line[1] else MenuKit.DISABLED
-		)
+		_text(line[0], at, MenuKit.FOCUS if line[1] else MenuKit.DISABLED)
+
+
+## O nome do item do cursor, ou nada numa divisão vazia.
+func _name_of(id: int) -> String:
+	if id == Item.Id.NONE:
+		return ""
+	var upgraded := Item.shown(_player.tool_bits(), id) != id
+	return UPGRADED % NAMES[id] if upgraded else NAMES[id]
 
 
 ## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
@@ -252,19 +261,24 @@ func _combo_lines() -> Array[Array]:
 ## letras dos botões por cima de tudo.
 func _draw_case(corner: Vector2) -> void:
 	_canvas.draw_texture(CASE_EMPTY, corner)
+	var chosen := _cell(_cursor)
+	_canvas.draw_texture(LIT_CELL_EMPTY, corner + chosen.position)
 	for i: int in Loadout.GRID.size():
 		var id := _owned(Loadout.GRID[i])
 		if id == Item.Id.NONE:
 			continue
 		var cell := _cell(i)
-		_canvas.draw_texture_rect_region(CASE, Rect2(corner + cell.position, cell.size), cell)
+		if i == _cursor:
+			_canvas.draw_texture(LIT_CELL, corner + cell.position)
+		else:
+			_canvas.draw_texture_rect_region(CASE, Rect2(corner + cell.position, cell.size), cell)
 		var center := corner + cell.get_center()
 		var shown := Item.shown(_player.tool_bits(), id)
 		ToolIcons.draw(_canvas, shown, center + SHADOW_SHIFT, SHADOW, ToolIcons.LARGE)
 		var lift := _lift if i == _cursor else 0.0
 		ToolIcons.draw(_canvas, shown, center - Vector2(0.0, lift), Color.WHITE, ToolIcons.LARGE)
-	var chosen := _cell(_cursor)
-	Frames.draw(_canvas, &"focus", Rect2(corner + chosen.position, chosen.size).grow(2.0))
+	var frame := Rect2(corner + chosen.position, chosen.size).grow(CHOICE_REACH)
+	Frames.draw(_canvas, &"choice", frame)
 	for i: int in Loadout.GRID.size():
 		var id := _owned(Loadout.GRID[i])
 		var action := Loadout.slot_of(id)
@@ -318,5 +332,6 @@ func _draw_slots(middle: Vector2) -> void:
 
 
 ## Texto centrado na largura do painel, com a base em at.y.
-func _text(text: String, at: Vector2, font: Font, size: int, color: Color) -> void:
+func _text(text: String, at: Vector2, color: Color, font: Font = Fonts.SMALL) -> void:
+	var size := Fonts.size_of(font)
 	_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, size, color)
