@@ -26,7 +26,7 @@ BELOW = {"stone": 0, "sky": -1, "mine": 0}
 # O tom do ar embaixo da torre na rampa do céu e o mundo que se vê por ele (_country): pasto,
 # mata, duas lavouras, estrada, rio e, no fim, o próprio ar.
 AIR = 2
-COUNTRY = ("#3488c2", "#25609f", "#5283b0", "#5a93c8", "#7ba7d8", "#5a9be0", palette.RAMPS["sky"][AIR])
+COUNTRY = ("#547fbe", "#3265ba", "#5283b0", "#5a93c8", "#7ba7d8", "#84bdf0", palette.RAMPS["sky"][AIR])
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)
@@ -179,14 +179,14 @@ def _country():
     town, _gap = voronoi(AREA.shape, (5, 9), 307, 1.2)
     turn = Rng(309).rand(town.max() + 1)[town] * math.pi
     along, across = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn)
-    plot = town * 977 + np.floor(along / 21).astype(int) * 31 + np.floor(across / 13).astype(int)
+    plot = town * 977 + np.floor(along / 24).astype(int) * 31 + np.floor(across / 15).astype(int)
     tone = Rng(311).rand(997)[plot % 997]
-    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) > 0.50
-    out[farmed] = np.where(tone < 0.40, 0, np.where(tone < 0.75, 2, 3))[farmed]
+    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) > 0.34
+    out[farmed] = np.where(tone < 0.34, 0, np.where(tone < 0.70, 2, 3))[farmed]
     # A mata é feita de copas, mais juntas no meio dela.
     wood = fbm(AREA.shape, AREA.cells(4.5), 317, 4)
     crowns = fbm(AREA.shape, AREA.cells(34, 26), 319, 2)
-    out[wood + (crowns - 0.5) * 0.34 > np.quantile(wood, 0.70)] = 1
+    out[wood + (crowns - 0.5) * 0.34 > np.quantile(wood, 0.80)] = 1
     around, down = math.tau * x / w, math.tau * y / h
     road = np.abs(x - w * 0.36 - 60 * np.sin(down + 1.0) - 22 * np.sin(2 * down + 0.4)) % w
     out[road < 1.6] = 4
