@@ -152,8 +152,7 @@ func _ready() -> void:
 	_map_view.map = map.to_draw()
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
-	for corner: Vector2i in data.room_themes:
-		_map_view.room_themes[corner] = DungeonTheme.by_name(data.room_themes[corner])
+	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes)
 	_map_view.build()
 	($Air as Air).map_view = _map_view
 	($Mirror as Mirror).on_floor(_map_view)

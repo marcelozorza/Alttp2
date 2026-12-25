@@ -40,6 +40,8 @@ func _check_places(number: int) -> void:
 	var map := ChapterMap.new(data.rows, data.blocks).to_draw()
 	var layout := ChapterRooms.new(data.rooms)
 	var shape := WallShape.new(map, layout)
+	var theme := DungeonTheme.for_chapter(number)
+	var others := DungeonTheme.for_rooms(data.room_themes)
 	var rooms := 0
 	var homes := 0
 	var mistakes: Array[String] = []
@@ -48,10 +50,8 @@ func _check_places(number: int) -> void:
 		if not cells.any(map.is_firm):
 			continue
 		rooms += 1
-		var theme := DungeonTheme.for_chapter(number)
-		if data.room_themes.has(room.position):
-			theme = DungeonTheme.by_name(data.room_themes[room.position])
-		var habitat := RoomDecor.new(map, room, theme, shape).habitat
+		var look: DungeonTheme = others.get(room.position, theme)
+		var habitat := RoomDecor.new(map, room, look, shape).habitat
 		if not (habitat.haunts or habitat.flock or habitat.lake.has_area()):
 			continue
 		homes += 1

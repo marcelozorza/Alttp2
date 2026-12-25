@@ -8,6 +8,7 @@ import numpy as np
 from .. import palette, sdf
 from ..models import furnishings as n
 from ..models import furniture as f
+from ..models import heirlooms as h
 from ..models import workshop as w
 from ..sheet import Sheet, Still
 
@@ -115,4 +116,20 @@ def items():
         still("war_table", w.war_table, (81, 66)),
         still("cat_king", w.cat_king, (63, 81)),
         *turning("hearth_keep", (81, 81), lambda t: n.hearth(t, "keep"), 8, 6),
+        *turning("well", (60, 81), h.well, 12, 8),
+        still("colossus_paw", h.colossus_paw, (66, 78)),
+        still("knight_tomb", h.knight_tomb, (81, 81)),
+        *turning("candle_altar", (81, 81), h.candle_altar, 8, 6),
+        *turning("scratching_post", (51, 81), h.scratching_post, 16, 7),
+        *turning("nested_cat", (54, 81), h.nested_cat, 18, 6),
+        *turning("mushroom_log", (72, 69), h.mushroom_log, 16, 7, h.spores),
+        *turning("mossy_fountain", (81, 81), h.mossy_fountain, 8, 5),
+        *turning("owl_tree", (81, 81), h.owl_tree, 32, 7),
+        *turning("laid_table", (66, 81), h.laid_table, 8, 6),
+        *turning("aquarium", (81, 81), h.aquarium, 24, 6, h.swim),
+        *turning("royal_portrait", (81, 81), h.royal_portrait, 8, 6, h.painted),
+        still("helm_rack", h.helm_rack, (69, 81)),
+        still("iron_cage", h.iron_cage, (51, 81)),
+        *turning("forge", (81, 81), h.forge, 18, 6, h.sparks),
+        *turning("war_map", (81, 81), h.war_map, 8, 7, h.charted),
     ]

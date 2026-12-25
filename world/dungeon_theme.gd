@@ -64,6 +64,7 @@ const FIRE_LIGHT := Color(0.98, 0.56, 0.20)
 ## A da lareira e a do forno, mais forte que a das tochas dos lados.
 const HEARTH_LIGHT := Color(1.60, 0.84, 0.28)
 const ICE_LIGHT := Color(0.30, 0.52, 0.62)
+const MUSHROOM_LIGHT := Color(0.24, 0.66, 0.54)
 const DAY_LIGHT := Color(0.34, 0.31, 0.22)
 ## Até onde chega a luz de uma tocha e a de uma fornalha, em pixels do mundo, e onde fica o
 ## fogo na lareira.
@@ -101,8 +102,10 @@ var flame: SpriteSheet
 var wicks: Array[Vector2] = []
 var brackets: Array[Texture2D] = []
 var side_wicks: Array[Vector2] = []
-## O que fica pendurado entre as tochas (RoomDecor) e o que fica pelo chão (RoomFloor).
+## O que fica pendurado entre as tochas (RoomDecor), em quantos de cada cem vãos, e o que
+## fica pelo chão (RoomFloor). A que vem duas vezes na lista aparece mais.
 var hangings: Array[Texture2D] = []
+var hanging_chance := 100
 ## O que se mexe entre as peças de parede e as grandes: a folha em laço, pelo
 ## desenho parado.
 var loops := {}
@@ -124,6 +127,8 @@ var furniture: Array[Texture2D] = []
 var pairs := 2
 ## As que ficam sozinhas no meio da parede do norte, uma por sala.
 var features: Array[Texture2D] = []
+## A vez de cada peça pendurada ou em pé, de sala em sala.
+var turns := PieceTurns.new()
 ## O fogo das peças grandes, pelo desenho: onde ele fica, a partir do canto dela, até onde
 ## a luz chega, em pixels do mundo, e a cor.
 var embers := {}
@@ -173,28 +178,54 @@ static func stone() -> DungeonTheme:
 	return by_name("stone")
 
 
-## Tema pelo nome, para os dados que pedem um tema só para uma tela. Nome
-## desconhecido cai na pedra.
+## Os temas das salas que fogem do da dungeon, pela primeira casa de cada uma. As que pedem o
+## mesmo dividem um só, e com ele a vez das peças.
+static func for_rooms(names: Dictionary) -> Dictionary:
+	var made := {}
+	var themes := {}
+	for corner: Vector2i in names:
+		var theme_name: String = names[corner]
+		if not made.has(theme_name):
+			made[theme_name] = by_name(theme_name)
+		themes[corner] = made[theme_name]
+	return themes
+
+
+## Tema pelo nome. Nome desconhecido cai na pedra.
 static func by_name(theme_name: String) -> DungeonTheme:
 	var theme := DungeonTheme.new()
 	theme.name = theme_name
 	match theme_name:
 		"castle":
 			theme._light_with(CANDELABRA, CANDLE_FLAME, CANDLE_WICKS)
-			theme._open_window(
-				load("res://art/castle_window.res"), load("res://art/castle_light.res")
-			)
+			var window: Texture2D = load("res://art/castle_window.res")
+			theme._open_window(window, load("res://art/castle_light.res"))
 			theme._hang(load("res://art/banner.res"), load("res://art/banner_loop.res"))
 			theme._hang(load("res://art/portrait.res"))
+			theme._hang(window)
+			theme._hang(
+				load("res://art/fish_tapestry.res"), load("res://art/fish_tapestry_loop.res")
+			)
+			theme._hang(load("res://art/duchess.res"))
 			theme.window_glow = Color(0.34, 0.20, 0.36)
 			theme._stand(load("res://art/bookcase.res"))
 			theme._stand(load("res://art/clock.res"), load("res://art/clock_loop.res"))
 			theme._stand(load("res://art/armchair.res"))
 			theme._stand(load("res://art/globe.res"))
+			theme._stand(
+				load("res://art/scratching_post.res"), load("res://art/scratching_post_loop.res")
+			)
+			var table: Texture2D = load("res://art/laid_table.res")
+			theme._stand(table, load("res://art/laid_table_loop.res"))
+			theme._kindle(table, Vector2(22.0, 11.0), FURNACE_REACH)
 			var hearth: Texture2D = load("res://art/hearth_castle.res")
 			theme._feature(hearth, load("res://art/hearth_castle_loop.res"))
 			theme._kindle(hearth, HEARTH_FIRE, TORCH_REACH)
 			theme._feature(load("res://art/organ.res"))
+			theme._feature(load("res://art/aquarium.res"), load("res://art/aquarium_loop.res"))
+			var king: Texture2D = load("res://art/royal_portrait.res")
+			theme._feature(king, load("res://art/royal_portrait_loop.res"))
+			theme._kindle(king, Vector2(27.0, 20.0), TORCH_REACH)
 			theme._host_boss(
 				load("res://art/lair_castle.res"),
 				load("res://art/arena_castle.res"),
@@ -229,8 +260,21 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/cat_idol.res"))
 			theme._stand(load("res://art/broken_column.res"))
 			theme._stand(load("res://art/seated_cat.res"))
+			theme._stand(load("res://art/nested_cat.res"), load("res://art/nested_cat_loop.res"))
+			var trunk: Texture2D = load("res://art/mushroom_log.res")
+			theme._stand(trunk, load("res://art/mushroom_log_loop.res"))
+			theme._kindle(trunk, Vector2(22.0, 15.0), FURNACE_REACH, MUSHROOM_LIGHT)
 			theme._feature(load("res://art/old_roots.res"))
 			theme._feature(load("res://art/stele.res"))
+			theme._feature(
+				load("res://art/mossy_fountain.res"), load("res://art/mossy_fountain_loop.res")
+			)
+			theme._feature(load("res://art/owl_tree.res"), load("res://art/owl_tree_loop.res"))
+			var vines: Texture2D = load("res://art/hanging_vines.res")
+			theme._hang(vines, load("res://art/hanging_vines_loop.res"))
+			theme._hang(load("res://art/fossil.res"))
+			theme._hang(vines)
+			theme.hanging_chance = 45
 			theme.pairs = 1
 			theme.wall_detail_chance = 38
 			theme.decal_chance = 20
@@ -334,18 +378,29 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.ambient = Color(0.72, 0.68, 0.77)
 		"keep":
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
-			theme._open_window(load("res://art/keep_window.res"), load("res://art/keep_light.res"))
+			var window: Texture2D = load("res://art/keep_window.res")
+			theme._open_window(window, load("res://art/keep_light.res"))
 			theme._hang(load("res://art/keep_banner.res"), load("res://art/keep_banner_loop.res"))
 			theme._hang(load("res://art/keep_shield.res"))
+			theme._hang(window)
+			theme._hang(load("res://art/wanted_poster.res"))
 			theme.window_glow = Color(0.40, 0.14, 0.18)
 			theme.guard = load("res://art/keep_armor.res")
 			theme._stand(load("res://art/weapon_rack.res"))
 			theme._stand(load("res://art/war_table.res"))
 			theme._stand(load("res://art/war_drum.res"))
+			theme._stand(load("res://art/helm_rack.res"))
+			theme._stand(load("res://art/iron_cage.res"))
 			var hearth: Texture2D = load("res://art/hearth_keep.res")
 			theme._feature(hearth, load("res://art/hearth_keep_loop.res"))
 			theme._kindle(hearth, HEARTH_FIRE, TORCH_REACH)
 			theme._feature(load("res://art/cat_king.res"))
+			var forge: Texture2D = load("res://art/forge.res")
+			theme._feature(forge, load("res://art/forge_loop.res"))
+			theme._kindle(forge, Vector2(20.0, 29.0), TORCH_REACH)
+			var war_map: Texture2D = load("res://art/war_map.res")
+			theme._feature(war_map, load("res://art/war_map_loop.res"))
+			theme._kindle(war_map, Vector2(37.0, 38.0), TORCH_REACH)
 			theme._host_boss(load("res://art/lair_keep.res"), load("res://art/arena_keep.res"))
 			theme._lay_rug()
 			theme.flock = "raven"
@@ -360,7 +415,18 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._stand(load("res://art/stone_hound.res"))
 			theme._stand(load("res://art/fountain.res"), load("res://art/fountain_loop.res"))
 			theme._stand(load("res://art/lectern.res"))
+			theme._stand(load("res://art/well.res"), load("res://art/well_loop.res"))
+			theme._stand(load("res://art/colossus_paw.res"))
 			theme._feature(load("res://art/bone_shrine.res"))
+			theme._feature(load("res://art/knight_tomb.res"))
+			var altar: Texture2D = load("res://art/candle_altar.res")
+			theme._feature(altar, load("res://art/candle_altar_loop.res"))
+			theme._kindle(altar, Vector2(27.0, 24.0), TORCH_REACH)
+			theme._hang(
+				load("res://art/bone_tapestry.res"), load("res://art/bone_tapestry_loop.res")
+			)
+			theme._hang(load("res://art/hound_medallion.res"))
+			theme.hanging_chance = 45
 			theme._host_boss(
 				load("res://art/lair_stone.res"),
 				load("res://art/arena_stone.res"),
@@ -425,8 +491,8 @@ func _feature(piece: Texture2D, loop: SpriteSheet = null) -> void:
 		loops[piece] = loop
 
 
-func _kindle(piece: Texture2D, fire: Vector2, reach: float) -> void:
-	embers[piece] = [fire, reach, HEARTH_LIGHT]
+func _kindle(piece: Texture2D, fire: Vector2, reach: float, color := HEARTH_LIGHT) -> void:
+	embers[piece] = [fire, reach, color]
 
 
 func _host_boss(
