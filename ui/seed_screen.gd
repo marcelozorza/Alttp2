@@ -52,6 +52,9 @@ func _ready() -> void:
 		column.add_child(control)
 	_field.confirmed.connect(_on_typed)
 	_show_entry(false)
+	# A digitação tem menos linhas. O painel encolhe só por baixo, e o número não sai do lugar.
+	var block := column.get_parent().get_parent() as Control
+	block.custom_minimum_size = block.get_combined_minimum_size()
 
 
 func _unhandled_input(event: InputEvent) -> void:

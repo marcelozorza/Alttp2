@@ -24,7 +24,7 @@ const PAPER_MARGIN := 16.0
 ## Painel da direita e a folga dos lados dele.
 const PANEL := Rect2(464.0, 2.0, 174.0, 356.0)
 const PANEL_MARGIN := 18.0
-const LEGEND_MARGIN := 11.0
+const LEGEND_MARGIN := 10.0
 ## Pixels de arte por casa, no mínimo e no máximo.
 const MIN_SCALE := 3
 const MAX_SCALE := 12
@@ -45,6 +45,9 @@ const FLOOR_TEXT := Color("97abc9")
 const MAP_DROP := 4.0
 ## Lado da amostra da legenda, em pixels de arte.
 const LEGEND_SAMPLE := 15
+## Da amostra ao nome e à linha dele. O nome mais comprido, o da porta do cata-vento, acaba
+## onde acaba o fio.
+const LEGEND_NAME := Vector2(17.0, 10.0)
 ## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
 ## na folha deles, e os bloqueios, pelo tipo.
 const NAMES := {
@@ -297,7 +300,7 @@ func _draw_legend() -> void:
 		if clip:
 			_mark(clip, spots[i] + side / 2.0)
 	for i: int in _legend.size():
-		var at := spots[i] + Vector2(20.0, 10.0)
+		var at := spots[i] + LEGEND_NAME
 		var text: String = NAMES[_legend[i]]
 		var color := FLOOR_TEXT if _group_of(_legend[i]) == 2 else MenuKit.TEXT
 		_canvas.draw_string(
