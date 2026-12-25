@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import frozen, fx, plates, runner, sdf, stairs, track
+from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
 from ..models import doors, fence, ice
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -57,6 +57,18 @@ def _door_leaves():
             sheet.clip(f"shadow_{side}_{tiles}", [partial(doors.shadow, side, tiles)])
     for tiles in (1, 2):
         sheet.clip(f"shadow_front_{tiles}", [partial(doors.portal_shadow, tiles, shut) for shut in (True, False)])
+    return sheet
+
+
+def _gate_light():
+    """A luz que sai do portão do chefe que se abre, nos quadros das folhas dele e mais alguns: a
+    do vão e a do piso. A do portão do leste é a do oeste, espelhada."""
+    sheet = Sheet("gate_light", gate_light.CELL, gate_light.FOOT, loose=True)
+    steps = range(len(gate_light.FORCE))
+    for side in ("front", "west"):
+        sheet.clip(side, [partial(gate_light.gap, side, step) for step in steps], ticks=3, loop=False)
+    for name, side, way in (("front_floor", "front", 1), ("west_floor_left", "west", -1), ("west_floor_right", "west", 1)):
+        sheet.clip(name, [partial(gate_light.floor, side, way, step) for step in steps], ticks=3, loop=False)
     return sheet
 
 
@@ -152,6 +164,7 @@ def items():
     return [
         _door_leaves(),
         *(_doorway(theme) for theme in THEMES),
+        _gate_light(),
         _fence(),
         _fence_sill(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),

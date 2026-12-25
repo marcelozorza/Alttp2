@@ -14,6 +14,7 @@ TURNS = 8
 PUFFS = 9
 LOW_PUFFS = 8
 STEP_PUFFS = 6
+HEAP_PUFFS = 10
 # Quadros do respingo.
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
@@ -64,7 +65,12 @@ def _rubble(name):
     sheet = Sheet(f"rubble_{name}", breach.CELL, breach.FOOT, loose=True)
     _broken(sheet, face, ramp, seed=11, clips=("mid", "small"))
     draws = [partial(breach.low_dust, ramp, step / (LOW_PUFFS - 1)) for step in range(LOW_PUFFS)]
-    return sheet.clip("low", draws, ticks=3, loop=False)
+    sheet.clip("low", draws, ticks=3, loop=False)
+    # A dos portões, de cada tipo: o do chefe é mais pesado.
+    for kind, size, ticks in (("boss", 1.0, 4), ("locked", 0.66, 3)):
+        draws = [partial(breach.heap, ramp, step / (HEAP_PUFFS - 1), size) for step in range(HEAP_PUFFS)]
+        sheet.clip(f"heap_{kind}", draws, ticks=ticks, loop=False)
+    return sheet
 
 
 def _step_dust():

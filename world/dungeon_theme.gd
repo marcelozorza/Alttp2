@@ -111,6 +111,8 @@ var pit_clearing: SpriteSheet
 var open_sky := false
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
+## O atlas traz a parede do abismo, com a luz dele no pé (TileAtlas.ABYSS_FACE).
+var lit_abyss := false
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 var sconce: Texture2D
@@ -200,6 +202,9 @@ var has_fish := false
 ## delas a luz passa de 1 e clareia (world/lighting/lighting.gd).
 var ambient := Color(0.75, 0.76, 0.92)
 var torch_light := FIRE_LIGHT
+## Cor da luz que sai da sala do chefe quando o portão dela se abre (GateBurst), da paleta. Onde o
+## piso é claro ela é mais escura, porque se soma a ele e estouraria no branco.
+var gate_light := Color(0.97, 0.69, 0.35)
 ## Sombra das nuvens, nos lugares a céu aberto.
 var clouds := 0.0
 
@@ -274,6 +279,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.first_emblem = 1
 			theme.shine = 0.24
 			theme.ambient = Color(0.85, 0.79, 0.95)
+			theme.gate_light = Color(0.87, 0.50, 0.22)
 		"ice":
 			theme.corners = [&"snow", &"seep", &"shrub"]
 			theme._light_with(TORCH, BLUE_FLAME, TORCH_WICKS)
@@ -300,6 +306,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.wall_detail_chance = 34
 			theme.soil = &"frost"
 			theme.ambient = Color(0.84, 0.90, 1.0)
+			theme.gate_light = Color(0.35, 0.58, 0.78)
 			theme.torch_light = ICE_LIGHT
 		"moss":
 			theme.corners = [&"roots", &"fern", &"mushrooms"]
@@ -333,6 +340,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.lights_emblem = true
 			theme.first_emblem = 1
 			theme.ambient = Color(0.77, 0.83, 0.81)
+			theme.gate_light = Color(0.76, 0.89, 0.48)
 		"kennel":
 			theme.corners = [&"hay", &"leash", &"chain"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -418,6 +426,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.decal_chance = 6
 			theme.wall_detail_chance = 0
 			theme.ambient = Color(1.0, 1.0, 1.0)
+			theme.gate_light = Color(0.35, 0.61, 0.88)
 			# Fraca, porque passa também pelo céu dos vãos, onde pareceria sombra em água.
 			theme.clouds = 0.09
 			theme.loose_emblems = true
@@ -463,6 +472,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
 			theme.pit_below = "res://art/pit_below_mine.res"
 			theme.ambient = Color(0.73, 0.74, 0.89)
+			theme.gate_light = Color(0.98, 0.83, 0.37)
 		"keep":
 			theme.corners = [&"spears", &"chain", &"web"]
 			theme._light_with(TORCH, TORCH_FLAME, TORCH_WICKS)
@@ -497,7 +507,9 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme.shine = 0.24
 			theme._dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
 			theme.pit_glow = Color(0.22, 0.05, 0.03)
+			theme.lit_abyss = true
 			theme.ambient = Color(0.85, 0.77, 0.87)
+			theme.gate_light = Color(0.67, 0.51, 0.89)
 		_:
 			theme.name = "stone"
 			theme.corners = [&"web", &"leaves", &"damp"]

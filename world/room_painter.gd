@@ -186,11 +186,14 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var column := Vector2i(posmod(cell.x, TileAtlas.PATTERN), 0)
 	var above := cell + Vector2i.UP
 	var bends: Array = DIAGONALS.keys().filter(_bends_pit.bind(cell))
+	var lit := look.lit_abyss and _map.tile(cell) == MapLegend.ABYSS
 	if _map.tile(cell) == MapLegend.DROP:
 		for side: Vector2i in ChapterMap.STEPS.filter(_ends_pit.bind(cell)) + bends:
 			TileAtlas.stamp(canvas, look.atlas, TileAtlas.WELL_SHADES[side], cell)
 	if not _map.is_pit(above):
 		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
+		if lit:
+			face = TileAtlas.ABYSS_FACE
 		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
 	elif _is_deep(above):
 		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
@@ -200,11 +203,12 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	for side: Vector2i in bends:
 		TileAtlas.stamp(canvas, look.atlas, DIAGONALS[side], cell)
 	if _ends_pit(Vector2i.DOWN, cell):
-		TileAtlas.stamp(canvas, look.atlas, TileAtlas.brink(TileAtlas.Brink.NEAR + column.x), cell)
+		var near := TileAtlas.brink(TileAtlas.Brink.NEAR + column.x, lit)
+		TileAtlas.stamp(canvas, look.atlas, near, cell)
 	for side: int in [-1, 1]:
 		var piece := _brink_at(cell, side)
 		if piece >= 0:
-			var from := TileAtlas.brink(piece)
+			var from := TileAtlas.brink(piece, lit)
 			TileAtlas.stamp_side(canvas, look.atlas, from, cell, side, TileAtlas.BRINK_WIDTH)
 
 

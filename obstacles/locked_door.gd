@@ -105,8 +105,6 @@ func _physics_process(_delta: float) -> void:
 	var moved := now - _open_tick
 	if now - _shake_tick <= BlockArt.SHAKE_TICKS or moved <= _travel + FADE_TICKS:
 		_pose_leaves()
-	if _sill and moved == _travel:
-		BlockArt.raise_dust(self, size)
 
 
 func _try_open(player: Player, now: int) -> void:
@@ -122,14 +120,11 @@ func _try_open(player: Player, now: int) -> void:
 		unlocked.emit()
 		Sfx.play(&"boss_gate_open" if needs_boss_key else &"gate_open", self, size)
 		_flash_lock()
+		var middle := global_position.x + size.x / 2.0
+		add_child(GateBurst.new(self, _middle(), player.global_position.x > middle))
 		if needs_boss_key:
 			# O portão do chefe é pesado, e o chão sente.
-			Debris.spout(self, global_position + _middle(), {&"small": 5}, 4, 1.0, 0.0, false)
 			Shake.start(self, 2.0)
-		else:
-			BlockArt.raise_dust(self, size)
-			if side != FRONT:
-				BlockArt.raise_dust(self, Vector2(size.x, 0.0))
 	elif now - _shake_tick > SHAKE_COOLDOWN_TICKS:
 		_shake_tick = now
 		Sfx.play(&"boss_gate_locked" if needs_boss_key else &"door_locked", self, size)
