@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import case, fx, hearts, interface, map_marks, palette, paper, sdf
+from .. import case, fx, hearts, hud, interface, map_marks, palette, paper, sdf
 from ..models import icons
 from ..models import items as item_models
 from ..plates import grid
@@ -69,13 +69,15 @@ def items():
         "ui_panel": interface.panel,
         "ui_well": interface.well,
         "ui_focus": interface.focus,
-        "ui_tab": interface.tab,
-        "ui_bar": interface.bar,
+        "ui_tab": hud.tab,
+        "ui_bar": hud.bar,
+        "ui_slot": hud.slot,
         "ui_pointer": interface.pointer,
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
         "map_paper": paper.parchment,
+        "minimap_paper": hud.paper,
     }
     for kind in ("normal", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)

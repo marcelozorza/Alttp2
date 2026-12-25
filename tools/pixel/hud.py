@@ -1,0 +1,171 @@
+"""O que fica por cima do jogo o tempo todo, na madeira da caixa de itens: a barra do
+alto, os rebaixos da vida e do relógio, a aba das chaves, o pergaminho do minimapa e as
+tachas das cargas."""
+
+import numpy as np
+from scipy import ndimage
+
+from . import fx, palette
+from .ground import despeckle, fbm, quantize, relief
+from .plates import box, disc, grid, layer
+
+FRAME = 48
+WOOD = "wood"
+BAR = (960, 60)
+# A última linha da viga, antes do fio escuro de baixo, e o meio das tábuas.
+BEAM, MIDDLE = 56, 27.5
+# Grossura da régua de cima e da de baixo.
+TOP_RAIL, LOW_RAIL = 6, 8
+# O minimapa no maior tamanho, com a margem em volta das salas.
+PAPER = (168, 108)
+# Emendas das tábuas, a partir do meio da tela, para cada lado.
+JOINTS = (124, 312)
+
+
+def _grain(shape, seed, across=20, along=6):
+    """Veio deitado: riscos finos e compridos, que ondulam pouco."""
+    height, width = shape
+    y, x = np.mgrid[0:height, 0:width].astype(float)
+    bend = (fbm(shape, (2, max(2, width // 120)), seed + 3, 2) - 0.5) * 16
+    fine = fbm((height * 3, width), (across * 3, along), seed, 2)
+    rows = np.clip(y + bend + height, 0, height * 3 - 1).astype(int)
+    return fine[rows, x.astype(int)] - 0.5
+
+
+def _paint(image, value, mask, ramp=WOOD):
+    """Pinta com os tons de uma rampa, de 0 a 1, onde mask vale."""
+    colors = np.array(palette.ramp(ramp), np.uint8)
+    index = despeckle(np.clip((value * len(colors)).astype(int), 0, len(colors) - 1))
+    image[mask, :3] = colors[index][mask]
+    image[mask, 3] = 255
+
+
+def _bone(x, y, half, fat=2.6, knob=4.4):
+    """Osso deitado, pela distância à borda dele."""
+    return np.maximum(box(x, y, half, fat, 2.0), disc(np.abs(x) - half, np.abs(y) - knob * 0.72, knob, 1.0))
+
+
+def _paw(x, y, size):
+    """Pata de cachorro, pela distância à borda dela."""
+    toes = [disc(np.abs(x) - tx * size, (y - ty * size) / 1.3, r * size, 1.0) for tx, ty, r in ((0.78, -0.12, 0.23), (0.29, -0.52, 0.24))]
+    return np.max([disc(x / 1.18, y - 0.36 * size, 0.46 * size, 0.86), *toes], axis=0)
+
+
+def bar():
+    """A barra do alto: uma viga com duas réguas, tábuas emendadas entre elas e, no meio da
+    tela, uma pata e dois ossos entalhados."""
+    width, height = BAR
+    image = fx.blank(width, height)
+    y, x = np.mgrid[0:height, 0:width].astype(float)
+    across, down = x - (width - 1) / 2, y - MIDDLE
+    side = np.abs(across)
+    low = BEAM - LOW_RAIL + 1
+    rail = (y < TOP_RAIL) | (y >= low)
+    rise = np.where(y < TOP_RAIL, np.minimum(y + 1, TOP_RAIL - y), np.minimum(y - low + 1, BEAM + 1 - y))
+    tall = np.where(rail, np.clip(rise / 2.4, 0, 1) * 2.0, 0.0)
+    value = np.where(rail, 0.38, 0.29)
+    value += np.where(rail, _grain((height, width), 31, 12, 14), _grain((height, width), 32)) * 0.42
+    # Na sombra da régua de cima.
+    value -= np.where(rail, 0, np.clip(1 - (y - TOP_RAIL) / 5, 0, 1) * 0.12)
+    groove = (y == TOP_RAIL) | (y == low - 1)
+    # As emendas, cada uma presa por uma chave em rabo de andorinha.
+    shapes = []
+    for at in JOINTS:
+        off = np.abs(side - at)
+        groove |= ~rail & (off < 0.6)
+        shapes.append(np.minimum(3.0 + off * 0.62 - np.abs(down), 9.5 - off))
+    # O entalhe do meio.
+    ring = disc(across, down, 18.4, 1.0)
+    shapes += [np.minimum(ring, 3.0 - ring), _paw(across, down + 1.0, 11.5), _bone(side - 56, down, 23)]
+    shapes.append(5.5 - np.abs(side - 95) * 0.62 - np.abs(down))
+    for shape in shapes:
+        inside = shape > 0
+        tall += np.clip(shape / 1.8, 0, 1) * 1.8
+        value = np.where(inside, 0.40 + (value - 0.29) * 0.5, value)
+        groove |= ndimage.binary_dilation(inside) & ~inside
+    value += relief(tall, 0.21, False)
+    value[groove] = 0.02
+    _paint(image, value, y <= BEAM)
+    image[BEAM + 1 :] = (*palette.rgb(palette.INK), 255)
+    image[-1, :, 3] = 120
+    _brass(image, x, y, side)
+    return image
+
+
+def _brass(image, x, y, side):
+    """As cantoneiras das pontas e as tachas da régua de baixo."""
+    end = np.minimum(x, BAR[0] - 1 - x)
+    for away in (end + y, end + BEAM - y):
+        layer(image, np.where(y <= BEAM, (14.5 - away) * 0.72, -9), "gold", 0.54, 2.2, 1.8)
+    for at in range(0, 460, 48):
+        layer(image, disc(side - at, y - BEAM + LOW_RAIL / 2 - 0.5, 2.8, 1.0), "gold", 0.62, 1.8, 1.5)
+
+
+def slot():
+    """Rebaixo na madeira, onde ficam os corações e o relógio. O meio é liso, para esticar."""
+    x, y = grid(FRAME, FRAME)
+    image = fx.blank(FRAME, FRAME)
+    out = box(x, y, 23, 23, 7)
+    layer(image, out, WOOD, 0.26, 3.0, -2.6)
+    _hollow(image, out - 3.0, x, y)
+    return image
+
+
+def _hollow(image, deep, x, y):
+    """O fundo do rebaixo. A beira de cima e a da esquerda fazem sombra nele, e a luz pega
+    na curva de baixo."""
+    layer(image, deep, "slate", 0.05, 2.0, 0.0)
+    inside = deep > 0
+    colors = np.array([palette.rgb(palette.BLACK), palette.rgb(palette.INK), *palette.ramp("slate")], np.uint8)
+    # Quanto o ponto está longe da beira que faz sombra, com a passagem pontilhada.
+    away = np.minimum(y - y[inside].min(), (x - x[inside].min()) * 1.6)
+    tone = np.where(away < 2, 0, np.where(away < 5, 1, 2))
+    tone[(away >= 5) & (away < 6) & ((x + y) % 2 == 0)] = 1
+    lift = y[inside].max() - y
+    tone[(lift < 8) & (tone == 2)] = 3
+    tone[(lift >= 8) & (lift < 9) & ((x + y) % 2 == 0) & (tone == 2)] = 3
+    tone[(deep <= 1.2) & (y > 7) & ((x > 0) | (lift < 3))] = 4
+    image[inside, :3] = colors[tone][inside]
+
+
+def paper(seed=5):
+    """O pergaminho do minimapa, no maior tamanho que ele tem. O jogo corta as quatro quinas
+    dele no tamanho do mapa de cada dungeon, e elas se encontram nas dobras do papel."""
+    width, height = PAPER
+    y, x = np.mgrid[0:height, 0:width].astype(float)
+    shape = (height, width)
+    inner = np.minimum(np.minimum(x, width - 1 - x), np.minimum(y, height - 1 - y))
+    deep = inner - fbm(shape, (12, 18), seed, 2) * 5.0 + 0.6
+    for along, across, at in ((x, y, 31), (y, x, 22), (x, height - 1 - y, 127), (y, width - 1 - x, 71), (x, height - 1 - y, 24), (x, y, 140)):
+        deep = np.minimum(deep, np.abs(along - at) * 1.1 + across - 4.2)
+    value = 0.66 + (fbm(shape, (4, 6), seed + 1, 3) - 0.5) * 0.30
+    # A borda é mais escura, queimada de tempo.
+    value -= 0.26 * np.clip(1 - deep / 9, 0, 1) ** 1.6
+    value[inner == 6] -= 0.13
+    index = quantize(np.clip(value, 0.30, 0.80), "paper", 2)
+    image = fx.blank(width, height)
+    inside = deep > 0
+    image[inside, :3] = np.array(palette.ramp("paper"), np.uint8)[index][inside]
+    image[inside, 3] = 255
+    under = np.zeros_like(inside)
+    under[2:] = inside[:-2]
+    edge = inside & ~ndimage.binary_erosion(inside, border_value=1)
+    image[edge, :3] = palette.ramp("paper")[1]
+    image[under & ~inside] = (*palette.rgb(palette.RAMPS["paper"][0]), 255)
+    return image
+
+
+def tab():
+    """A aba das chaves, pendurada na barra: a mesma madeira em volta de um rebaixo. As
+    duas primeiras linhas são o fio escuro da barra."""
+    x, y = grid(FRAME, FRAME)
+    image = fx.blank(FRAME, FRAME)
+    out = box(x, y + 12, 23, 34, 8)
+    layer(image, out, WOOD, 0.40, 2.6, 2.0)
+    _hollow(image, box(x, y + 11, 17.5, 28.5, 5), x, y)
+    for side in (-1, 1):
+        near = (23 - x * side) + (22 - y)
+        layer(image, np.minimum(out, (13 - near) * 0.72), "gold", 0.54, 2.0, 1.6)
+    # A sombra da barra, por cima de tudo.
+    image[:2] = np.where(image[:2, :, 3:] > 0, (*palette.rgb(palette.INK), 255), 0)
+    return image

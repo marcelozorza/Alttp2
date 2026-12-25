@@ -54,9 +54,8 @@ const BUTTONS_CENTER := Vector2(572.0, 304.0)
 const FACE_BUTTON_OFFSETS := [
 	Vector2(0.0, 24.0), Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -24.0)
 ]
-## Canto inferior esquerdo do minimapa, relativo ao HUD, e a moldura em volta.
-const MINIMAP_CORNER := Vector2(6.0, 338.0)
-const MINIMAP_FRAME := 6.0
+## Canto inferior esquerdo do minimapa, relativo ao HUD.
+const MINIMAP_CORNER := Vector2(0.0, 344.0)
 ## Lembrete do Select, acima do losango dos botões: o texto, o canto direito e
 ## a altura do meio, a partir do centro do losango, e o ciclo do pisca.
 const SELECT_HINT := "SELECT"
@@ -68,10 +67,12 @@ const HINT_BLINK_TICKS := 60
 const BUTTONS_AREA := Rect2(BUTTONS_CENTER - Vector2(46.0, 46.0), Vector2(92.0, 92.0))
 const BODY_MARGIN := 8.0
 ## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
-## algarismos têm todos a mesma, e a folga até o nome da dungeon.
-const CLOCK_AT := Vector2(624.0 - ArtTexture.PIXEL, 17.0)
+## algarismos têm todos a mesma, a folga até o nome da dungeon e a que há em volta do
+## texto, no rebaixo da barra.
+const CLOCK_AT := Vector2(624.0 - ArtTexture.PIXEL, 17.0 - 2.0 * ArtTexture.PIXEL)
 const HUNDREDTHS_WIDTH := 16.0
 const CLOCK_GAP := 16.0
+const CLOCK_MARGIN := 6.0
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -96,6 +97,9 @@ var _hundredths := HudPanel.new(_draw_hundredths)
 var _small_keys := HudCount.new()
 var _boss_keys := HudCount.new()
 var _charges := {}
+var _minimap: Minimap
+## O que o minimapa mostrava quando foi pintado.
+var _mapped := []
 
 
 func _ready() -> void:
@@ -142,7 +146,10 @@ func _refresh() -> void:
 			panel.make_way(bodies)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
-		_map.show_values([chapter, chapter.rooms.visited.keys(), room])
+		# Uma chave a menos é uma porta que se abriu.
+		_map.show_values(
+			[chapter, chapter.rooms.visited.size(), player.keys if player else 0, room]
+		)
 
 
 ## Lugar na tela do Giorgino e dos inimigos da sala dele.
@@ -168,19 +175,27 @@ func _find_button_center(action: StringName) -> void:
 			return
 
 
-## O nome da dungeon e o tempo até os segundos. Os centésimos, que mudam
-## sempre, são outra parte, para o resto do texto não ser montado de novo.
+## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura
+## deles. Os centésimos, que mudam sempre, são outra parte, para o resto do texto
+## não ser montado de novo.
 func _draw_clock(panel: HudPanel, chapter: Chapter, seconds: int) -> void:
 	var time := GameMath.seconds_text(seconds * Engine.physics_ticks_per_second)
+	var place := chapter.mode_text() if chapter else ""
 	# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
 	# dos dois pontos tem fração.
 	var right := CLOCK_AT.x - HUNDREDTHS_WIDTH + ArtTexture.PIXEL
+	var left := right - _text_width(time)
+	if place:
+		left -= CLOCK_GAP
+		panel.draw_slot(left - _text_width(place) - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
+		_write_clock(panel, place, left)
+	else:
+		panel.draw_slot(left - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
 	_write_clock(panel, time, right)
-	if chapter:
-		var width := (
-			Fonts.SMALL.get_string_size(time, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
-		)
-		_write_clock(panel, chapter.mode_text(), right - width - CLOCK_GAP)
+
+
+static func _text_width(text: String) -> float:
+	return Fonts.SMALL.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
 
 
 func _draw_hundredths(panel: HudPanel, hundredths: int) -> void:
@@ -206,14 +221,14 @@ func _key_state(count: HudCount) -> Array:
 
 ## O ícone da chave com o número de chaves ao lado, apagado quando é zero, e a
 ## chave grande depois, quando o personagem a tem. Fica numa aba escura
-## pendurada sob a barra do alto, embaixo dos corações, para ler bem sobre
-## qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma passagem
-## pela aba acima do minimapa no mesmo dia).
+## pendurada sob a barra do alto, da mesma madeira, embaixo dos corações, para
+## ler bem sobre qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma
+## passagem pela aba acima do minimapa no mesmo dia).
 func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
 	var tint := Color.WHITE if small[0] > 0 else NO_KEY_TINT
 	var font := Fonts.SMALL
 	var text := "x%d" % small[0]
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE).x
+	var text_width := _text_width(text)
 	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
 	panel.area = Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
 	Frames.draw(panel, &"tab", panel.area)
@@ -390,12 +405,11 @@ func _draw_charges(panel: HudPanel, center: Vector2, left: int, maximum: int, fr
 		panel.draw_rect(spot, color)
 
 
-## Minimapa das salas já visitadas, no canto inferior esquerdo, sobre um fundo
-## escuro.
-func _draw_map(panel: HudPanel, chapter: Chapter, visited: Array, lit: Rect2i) -> void:
-	var zoom := Minimap.scale_for(chapter.map)
-	var rooms := ArtTexture.pixel(Vector2(chapter.map.width, chapter.map.height) * zoom)
-	var origin := MINIMAP_CORNER - Vector2(0.0, rooms.y)
-	panel.area = Rect2(origin, rooms).grow(MINIMAP_FRAME)
-	Frames.draw(panel, &"panel", panel.area)
-	Minimap.draw_rooms(panel, chapter, visited, lit, origin, zoom)
+## Minimapa das salas já visitadas, no canto inferior esquerdo. O papel com elas é
+## pintado de novo quando aparece uma sala ou se abre uma porta.
+func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, keys: int, lit: Rect2i) -> void:
+	if _mapped != [chapter, visited, keys]:
+		_mapped = [chapter, visited, keys]
+		_minimap = Minimap.new(chapter)
+	panel.area = Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
+	_minimap.draw(panel, panel.area.position, lit)

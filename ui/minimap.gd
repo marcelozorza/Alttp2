@@ -11,15 +11,30 @@ extends RefCounted
 ## que as duas casas, uma de cada lado, não são parede, incluindo portas
 ## trancadas e bloqueios.
 ##
-## As funções estáticas desenham em qualquer CanvasItem.
+## É a miniatura do pergaminho da tela de mapa: salas nas cores que têm no jogo, em
+## contorno de tinta, e papel vazio no lugar das que faltam. O papel e as salas viram
+## uma imagem só, refeita quando algo novo aparece, e o pisca só pinta a sala atual por
+## cima dela. Todas as medidas daqui são em pixels de arte.
 
-## O bloco de uma sala visitada e o da atual, da sombra à luz.
-const VISITED: Array[Color] = [Color("5b688b"), Color("8290ac"), Color("b2bfd0")]
-const CURRENT: Array[Color] = [Color("b97322"), Color("e6a531"), Color("fbd45e")]
-## Largura do corredor entre duas salas, e o vão entre elas.
-const CORRIDOR := 4.0 * ArtTexture.PIXEL
-const GAP := Vector2(4.0, 3.0) * ArtTexture.PIXEL
-## Pixels por casa no HUD, e o maior tamanho do mapa, que encolhe para caber.
+const PAPER: ArtTexture = preload("res://art/minimap_paper.res")
+## A tinta do contorno e os dois lados de uma dobra do papel.
+const INK := Color("4a2c2a")
+const FOLD: Array[Color] = [Color("c29c6c"), Color("e2c89d")]
+## Os tons do piso da sala, da sombra à luz, no tema dela, e os da sala atual acesa.
+const TONES: Array[int] = [2, 3, 5]
+const CURRENT: Array[Color] = [Color("b97322"), Color("fbd45e"), Color("fff4b8")]
+## Cor do corredor com uma porta ainda fechada, a mesma do mapa (pedido de Marcelo).
+const DOORS := {
+	ChapterMap.Block.LOCKED: Color("d43d40"), ChapterMap.Block.BOSS_DOOR: Color("aa83e2")
+}
+## Quantas casas para dentro da sala, a partir da divisa, uma porta pode estar.
+const DOOR_DEPTH := 3
+## Vão entre duas salas, largura do corredor que o atravessa, com o traço dos dois lados,
+## e a margem do papel em volta das salas.
+const GAP := Vector2i(4, 3)
+const CORRIDOR := 6
+const MARGIN := 9
+## Pixels do mundo por casa no HUD, e o maior tamanho do mapa, que encolhe para caber.
 const HUD_SCALE := 1.0
 const HUD_SIZE := Vector2(100.0, 60.0)
 ## Passos de física de cada fase do pisca.
@@ -31,6 +46,41 @@ const BLINK_TICKS := 20
 ## 2026-11-20).
 static var _openings_cache := {}
 static var _openings_map: ChapterMap
+static var _paper: Image
+
+## O papel com as salas, e o tamanho dele no mundo.
+var texture: ArtTexture
+var size := Vector2.ZERO
+
+var _chapter: Chapter
+## Pixels de arte por casa.
+var _side := 1.0
+
+
+## Uma passagem da divisa: a distância em casas do canto da sala ao meio dela, e a casa da
+## porta que a fecha, se há uma.
+class Opening:
+	var at := 0.0
+	var door := ChapterMap.NO_CELL
+
+
+func _init(chapter: Chapter) -> void:
+	var map := chapter.map
+	_chapter = chapter
+	_side = minf(HUD_SCALE, minf(HUD_SIZE.x / map.width, HUD_SIZE.y / map.height))
+	_side *= ArtTexture.DENSITY
+	var whole := Vector2i((Vector2(map.width, map.height) * _side).round())
+	whole += Vector2i.ONE * 2 * MARGIN
+	size = Vector2(whole) / ArtTexture.DENSITY
+	var image := _cut_paper(whole)
+	var rooms: Array = chapter.rooms.visited.keys()
+	for room: Rect2i in rooms:
+		_fill_room(_block(room), _tones_of(room), INK, image.fill_rect)
+	# As portas por último, para o corredor da sala vizinha não as cobrir.
+	for doors: bool in [false, true]:
+		for room: Rect2i in rooms:
+			_paint_ways_out(image, room, doors)
+	texture = _to_texture(image)
 
 
 ## Fase do pisca: verdadeiro na metade acesa. Usa os passos de física do Godot,
@@ -39,57 +89,108 @@ static func blink_on() -> bool:
 	return Engine.get_physics_frames() / BLINK_TICKS % 2 == 0
 
 
-## Pixels por casa com que o mapa do capítulo cabe no HUD.
-static func scale_for(map: ChapterMap) -> float:
-	return minf(HUD_SCALE, minf(HUD_SIZE.x / map.width, HUD_SIZE.y / map.height))
+## Desenha o minimapa com o canto em origin e, se houver, a sala lit acesa.
+func draw(canvas: CanvasItem, origin: Vector2, lit: Rect2i) -> void:
+	canvas.draw_texture(texture, origin)
+	if not lit.has_area():
+		return
+	var fill := func(place: Rect2i, color: Color) -> void:
+		var corner := origin + Vector2(place.position) / ArtTexture.DENSITY
+		canvas.draw_rect(Rect2(corner, Vector2(place.size) / ArtTexture.DENSITY), color)
+	_fill_room(_block(lit), CURRENT, Color.TRANSPARENT, fill)
 
 
-## As salas visitadas, um bloco por sala a partir de origin, com a sala lit acesa e
-## scale pixels por casa.
-static func draw_rooms(
-	canvas: CanvasItem, chapter: Chapter, visited: Array, lit: Rect2i, origin: Vector2, scale: float
-) -> void:
-	for room: Rect2i in visited:
-		var from := ArtTexture.pixel(Vector2(room.position) * scale)
-		var to := ArtTexture.pixel(Vector2(room.end) * scale)
-		var block := Rect2(origin + from, to - from - GAP)
-		_draw_block(canvas, block, CURRENT if room == lit else VISITED)
-		_draw_ways_out(canvas, chapter.map, room, block, scale)
+## Lugar de uma sala no papel, já com o vão que a separa das vizinhas.
+func _block(room: Rect2i) -> Rect2i:
+	var from := Vector2i((Vector2(room.position) * _side).round())
+	var to := Vector2i((Vector2(room.end) * _side).round())
+	return Rect2i(from + Vector2i.ONE * MARGIN, to - from - GAP)
 
 
-## Os corredores que saem de uma sala, para quem não passou por eles saber que existem.
-static func _draw_ways_out(
-	canvas: CanvasItem, map: ChapterMap, room: Rect2i, block: Rect2, scale: float
-) -> void:
+func _tones_of(room: Rect2i) -> Array[Color]:
+	var colors := _chapter.theme_of(room.position).colors
+	var tones: Array[Color] = []
+	tones.assign(TONES.map(func(tone: int) -> Color: return colors[tone]))
+	return tones
+
+
+## Um bloco com a luz na beira de cima e a sombra na de baixo. Sem tinta, só o miolo dele.
+func _fill_room(block: Rect2i, tones: Array[Color], ink: Color, fill: Callable) -> void:
+	if ink.a > 0.0:
+		fill.call(block, ink)
+	var inner := block.grow(-1)
+	fill.call(inner, tones[1])
+	fill.call(Rect2i(inner.position, Vector2i(inner.size.x, 1)), tones[2])
+	fill.call(Rect2i(inner.position.x, inner.end.y - 1, inner.size.x, 1), tones[0])
+
+
+## Os corredores que saem de uma sala, para quem não passou por eles saber que existem: só
+## os que têm uma porta fechada, ou só os outros.
+func _paint_ways_out(image: Image, room: Rect2i, doors: bool) -> void:
+	var block := _block(room)
+	var floor_tone := _tones_of(room)[1]
 	for side: Vector2i in ChapterMap.STEPS:
-		for at: float in _openings(map, room, side):
-			canvas.draw_rect(_corridor(block, side, at * scale), VISITED[0])
+		for opening: Opening in _openings(_chapter.map, room, side):
+			var tone := _door_tone(opening.door)
+			if (tone.a > 0.0) == doors:
+				var place := _corridor(block, side, opening.at * _side)
+				image.fill_rect(place, INK)
+				# O chão dele entra pelo contorno das duas salas.
+				var along := side.abs()
+				var way := place.grow_individual(
+					2 * along.x - 1, 2 * along.y - 1, 2 * along.x - 1, 2 * along.y - 1
+				)
+				image.fill_rect(way, tone if doors else floor_tone)
 
 
-## Um bloco com a luz na beira de cima e a sombra na de baixo.
-static func _draw_block(canvas: CanvasItem, block: Rect2, tones: Array[Color]) -> void:
-	canvas.draw_rect(block, tones[1])
-	var edge := Rect2(block.position, Vector2(block.size.x, ArtTexture.PIXEL))
-	canvas.draw_rect(edge, tones[2])
-	edge.position.y = block.end.y - ArtTexture.PIXEL
-	canvas.draw_rect(edge, tones[0])
+## A cor da porta de uma casa, ou transparente se ela já se abriu ou não há nenhuma.
+func _door_tone(cell: Vector2i) -> Color:
+	if cell == ChapterMap.NO_CELL or _chapter.block_cleared(_chapter.map.tile(cell), cell):
+		return Color.TRANSPARENT
+	return DOORS[_chapter.map.block_at(cell)]
 
 
 ## O corredor que sai de um bloco pelo lado side, a at pixels do canto dele.
-static func _corridor(block: Rect2, side: Vector2i, at: float) -> Rect2:
-	var place := Rect2(block.position + Vector2(at, at), Vector2.ZERO).grow(CORRIDOR / 2.0)
+static func _corridor(block: Rect2i, side: Vector2i, at: float) -> Rect2i:
+	var middle := roundi(at) - CORRIDOR / 2
+	var place := Rect2i(block.position + Vector2i(middle, middle), Vector2i.ONE * CORRIDOR)
 	if side.x != 0:
 		place.size.x = GAP.x
 		place.position.x = block.end.x if side.x > 0 else block.position.x - GAP.x
 	else:
 		place.size.y = GAP.y
 		place.position.y = block.end.y if side.y > 0 else block.position.y - GAP.y
-	return Rect2(ArtTexture.pixel(place.position), place.size)
+	return place
 
 
-## Trechos abertos da divisa entre a sala e as vizinhas do lado side, pela distância em
-## casas do canto da sala ao meio de cada trecho.
-static func _openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> Array[float]:
+## O papel no tamanho pedido: as quatro quinas do maior, que se encontram nas dobras.
+static func _cut_paper(whole: Vector2i) -> Image:
+	if not _paper:
+		_paper = PAPER.get_image()
+	var image := Image.create_empty(whole.x, whole.y, false, Image.FORMAT_RGBA8)
+	var near := whole / 2
+	var far := whole - near
+	var end := _paper.get_size() - far
+	image.blit_rect(_paper, Rect2i(Vector2i.ZERO, near), Vector2i.ZERO)
+	image.blit_rect(_paper, Rect2i(end.x, 0, far.x, near.y), Vector2i(near.x, 0))
+	image.blit_rect(_paper, Rect2i(0, end.y, near.x, far.y), Vector2i(0, near.y))
+	image.blit_rect(_paper, Rect2i(end, far), near)
+	for line: int in FOLD.size():
+		var fold := near - Vector2i.ONE * line
+		image.fill_rect(Rect2i(fold.x, MARGIN / 2, 1, whole.y - MARGIN), FOLD[line])
+		image.fill_rect(Rect2i(MARGIN / 2, fold.y, whole.x - MARGIN, 1), FOLD[line])
+	return image
+
+
+## A textura tem lados múltiplos de 3, com a sobra vazia à direita e embaixo.
+static func _to_texture(image: Image) -> ArtTexture:
+	var cell := (image.get_size() + Vector2i(2, 2)) / 3
+	image.crop(cell.x * 3, cell.y * 3)
+	return ArtTexture.from_image(image, cell * 2)
+
+
+## Trechos abertos da divisa entre a sala e as vizinhas do lado side.
+static func _openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> Array[Opening]:
 	if map != _openings_map:
 		_openings_map = map
 		_openings_cache.clear()
@@ -99,23 +200,33 @@ static func _openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> Array[fl
 	return _openings_cache[key]
 
 
-static func _measure_openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> Array[float]:
+static func _measure_openings(map: ChapterMap, room: Rect2i, side: Vector2i) -> Array[Opening]:
 	var along := side.abs()
 	along = Vector2i(along.y, along.x)
 	var length := room.size.x if along.x != 0 else room.size.y
 	var inner := room.position
 	if side.x > 0 or side.y > 0:
 		inner += (room.size - Vector2i.ONE) * side
-	var result: Array[float] = []
+	var result: Array[Opening] = []
 	var run_start := -1
 	for i: int in length + 1:
-		var open := false
-		if i < length:
-			var here := inner + along * i
-			open = map.is_inside(here) and map.is_inside(here + side)
+		var here := inner + along * i
+		var open := i < length and map.is_inside(here) and map.is_inside(here + side)
 		if open and run_start < 0:
 			run_start = i
 		elif not open and run_start >= 0:
-			result.append((run_start + i) / 2.0)
+			var opening := Opening.new()
+			opening.at = (run_start + i) / 2.0
+			opening.door = _door_near(map, inner + along * ((run_start + i) / 2), side)
+			result.append(opening)
 			run_start = -1
 	return result
+
+
+## A casa da porta logo depois da divisa, para dentro da sala, ou NO_CELL.
+static func _door_near(map: ChapterMap, from: Vector2i, side: Vector2i) -> Vector2i:
+	for step: int in DOOR_DEPTH:
+		var cell := from - side * step
+		if ChapterMap.is_slot(map.tile(cell)) and DOORS.has(map.block_at(cell)):
+			return cell
+	return ChapterMap.NO_CELL
