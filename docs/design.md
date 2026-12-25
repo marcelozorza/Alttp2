@@ -459,7 +459,7 @@ Um piloto com reação de jogador médio limpou todas as salas comuns, cinco vez
 |---|---|---|---|---|---|
 | Tutorial | 15 | 0,9 | Guardião de gelo | 21 s | 4% |
 | 1, castelo | 30 | 2,1 | Sentinela | 35 s | 0% |
-| 2, geleira | 28 | 1,1 | Guardião antigo | 30 s | 0% |
+| 2, geleira | 38 | 2,2 | Guardião antigo | 30 s | 0% |
 | 3, ruínas | 43 | 2,5 | Colosso | 49 s | 17% |
 | 4, canil | 42 | 1,8 | Cão de guarda | 21 s | 15% |
 | 5, moinho | 29 | 3,0 | Espantalho | 28 s | 54% |
@@ -467,7 +467,7 @@ Um piloto com reação de jogador médio limpou todas as salas comuns, cinco vez
 | 7, mina | 64 | 3,5 | Toupeira | 35 s | 23% |
 | 8, castelo final | 91 | 5,8 | Rei de Ferro | 31 s | 42% |
 
-A dificuldade sobe do começo ao fim, com quatro pontos fora da linha. A geleira é leve, porque 22 dos 28 inimigos derretem de longe com a chama. A arena do moinho custa sozinha 1,5 vida, por causa do gelo no chão em volta do buraco. O espantalho pesa mais que os chefes seguintes. A sentinela e o guardião antigo não acertam quem já sabe pular a onda. Nada disso foi mexido: os dois primeiros são de mapa, e os outros dependem de Marcelo jogar.
+A dificuldade sobe do começo ao fim, com três pontos fora da linha. A geleira era o quarto, com 1,1 vida: 22 dos 28 inimigos dela derretem de longe com a chama. Em 2026-12-25 ela ganhou dez que não derretem (cinco gatinhos, quatro morcegos e um lobo) e passou a 2,2, entre o castelo e as ruínas, na média de dezesseis rodadas. A arena do moinho custa sozinha 1,5 vida, por causa do gelo no chão em volta do buraco. O espantalho pesa mais que os chefes seguintes. A sentinela e o guardião antigo não acertam quem já sabe pular a onda. Esses três não foram mexidos: o primeiro é de mapa, e os outros dependem de Marcelo jogar.
 
 Testes: `tools/pursuit_test.gd`, na bancada `tools/bench/pursuit_bench_data.gd`, e `tools/guardians_test.gd`, mais os testes de cada dungeon.
 
@@ -528,8 +528,8 @@ As seções abaixo, do tutorial ao castelo final, foram escritas para os mapas d
   - Lago, lado de lá: o coração H numa ilha entre duas morsas, com atiradores na varanda da porta do chefe.
   - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e a volta pelo gelo tem três ventiladores a favor (chave E). Uma parede rachada esconde o coração F.
   - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave G fica à vista na casa de gelo grosso do meio do lago pequeno. Uma parede rachada no andar de cima guarda o coração J.
-  - Forja: a chama forte num altar no alto de uma escadaria, atrás da porta amarela. As três tochas em volta do altar se acendem numa corrida só. A saída, ao lado, é o primeiro gelo grosso a derreter.
-  - Toca das morsas: três tocas na parede do norte. A do meio, atrás de gelo grosso, guarda a chave grande.
+  - Forja: a chama forte num altar no alto de uma escadaria, atrás da porta amarela. As três tochas em volta do altar se acendem numa corrida só, com um lobo de guarda na escadaria. A saída, ao lado, é o primeiro gelo grosso a derreter.
+  - Toca das morsas: três tocas na parede do norte. A do meio, atrás de gelo grosso, guarda a chave grande. Um morcego voa por cima do lago.
   - Antessala: dois caminhos diferentes até o chefe. O da esquerda pede a chama forte e tem duas morsas. O da direita é um degrau à beira do gelo, embaixo de dois atiradores.
 - **O que os mecanismos ensinam.** A grade de tempo aparece três vezes: com gelo, com vento e com os dois. As tochas aparecem duas vezes: uma com um escorregão no lago e outra com uma corrida na forja.
 - **Decisão.** Não há buraco no gelo. O buraco só aparece a partir da dungeon 4. Aqui escorregar custa tempo e posição.
