@@ -376,7 +376,7 @@ def decal_cracks(ramp, seed):
     return image
 
 
-def decal_patch(ramp, seed, low, high, cover=0.5, blades=False):
+def decal_patch(ramp, seed, low, high, cover=0.5):
     """Mancha macia: musgo, geada, cascalho."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
     away = np.hypot(x - 23.5, y - 23.5) / 24
@@ -490,7 +490,7 @@ def wall_icicles(seed):
 # ---------------------------------------------------------------- degraus
 
 
-def ledges(floor, wall, face, seed):
+def ledges(floor, wall, face):
     """Faces dos degraus: a comum, de uma casa, e a dupla, mais escura, com uma
     fiada saliente no meio. O alto leva a quina do chão de cima."""
     top = palette.ramp(floor)
@@ -603,7 +603,7 @@ def atlas(name):
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
-    low, tall = ledges(floor, wall, faces[1], seed + 90)
+    low, tall = ledges(floor, wall, faces[1])
     put(low, 0, 10)
     put(tall, 4, 10)
     put(stairs.flight(spec, 2), 16, 10)

@@ -67,16 +67,23 @@ var _vanished := 0
 
 func _physics_process(_delta: float) -> void:
 	var light := Lighting.current
-	if light and light._view.has_area():
+	if light and light._view.has_area() and not _is_dark():
 		var corner := Stage.view_of(light).position
 		_unlit += int(not light._view.position.is_equal_approx(corner))
 	_watch_rooms()
 
 
+## A troca de andar acontece com a tela escura: nela a luz e a câmera saltam, e os
+## inimigos da sala deixada somem de uma vez.
+func _is_dark() -> bool:
+	var chapter := Chapter.find(get_tree())
+	return chapter != null and chapter._stairwells.is_dark()
+
+
 func _watch_rooms() -> void:
 	var chapter := Chapter.find(get_tree())
 	var rooms := chapter.rooms if chapter else null
-	if rooms and rooms == _rooms and rooms.current != _room:
+	if rooms and rooms == _rooms and rooms.current != _room and not _is_dark():
 		_crossings += 1
 		_vanished += int(get_tree().get_nodes_in_group(StillArt.GROUP).size() < _foes)
 	_rooms = rooms

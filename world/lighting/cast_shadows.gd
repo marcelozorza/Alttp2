@@ -142,7 +142,7 @@ func _add_still(view: MapView, decor: RoomDecor) -> void:
 	still.material = _look
 	add_child(still)
 	_spread(still, ChapterMap.pixels_of(decor.area))
-	view.postpone(decor, still)
+	view.postpone(decor.area, still)
 
 
 func _add_walls(view: MapView, decor: RoomDecor) -> void:
@@ -157,7 +157,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	look.set_shader_parameter(&"sun", WorldLayout.SUN)
 	walls.material = look
 	add_child(walls)
-	view.postpone(decor, walls)
+	view.postpone(decor.area, walls)
 
 
 ## Verdadeiro onde uma casa mais alta do lado do sol faz sombra, ou faz enquanto a

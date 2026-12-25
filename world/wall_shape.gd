@@ -12,8 +12,12 @@ const LOW_BLOCK := 2
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
-## As casas das paredes rachadas que estão de pé. Até caírem, elas são parede.
-var _sealed := {}
+## As casas que são parede, com as rachadas de pé e as que têm uma escada, as que são sala
+## (chão, buraco ou passagem) e, destas, as de chão. A pintura pergunta por elas milhares de
+## vezes por sala.
+var _walls := {}
+var _opens := {}
+var _floors := {}
 ## O que já se sabe de cada casa: a distância do chão, o bloco solto de que ela faz parte, se
 ## mostra a face de dentro da parede do sul e a largura da face, com o chão a oeste e a
 ## leste.
@@ -26,32 +30,43 @@ var _widths := {-1: {}, 1: {}}
 func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
 	_map = map
 	_rooms = rooms
+	for cell: Vector2i in map.cells:
+		_sort(cell, map.is_wall(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)))
 
 
 ## Uma parede rachada se ergue (shut) ou cai, e as casas dela viram parede ou passagem.
 func seal(place: Rect2i, shut: bool) -> void:
 	for cell: Vector2i in ChapterMap.cells_in(place):
-		if shut:
-			_sealed[cell] = true
-		else:
-			_sealed.erase(cell)
+		_sort(cell, shut)
 	for known: Dictionary in [_depths, _blocks, _backs]:
 		known.clear()
 
 
+## Põe uma casa no grupo dela: o das paredes ou, se não é o lado de fora, o das salas.
+func _sort(cell: Vector2i, walled: bool) -> void:
+	for group: Dictionary in [_walls, _opens, _floors]:
+		group.erase(cell)
+	if walled:
+		_walls[cell] = true
+	elif _map.is_inside(cell):
+		_opens[cell] = true
+		if _map.is_firm(cell):
+			_floors[cell] = true
+
+
 ## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
 func is_wall(cell: Vector2i) -> bool:
-	return _map.is_wall(cell) or _sealed.has(cell) or MapLegend.STAIRWELLS.contains(_map.tile(cell))
+	return _walls.has(cell)
 
 
 ## Verdadeiro onde há sala: chão, buraco ou passagem.
 func is_open(cell: Vector2i) -> bool:
-	return _map.is_inside(cell) and not is_wall(cell)
+	return _opens.has(cell)
 
 
 ## Verdadeiro no chão livre de parede.
 func is_floor(cell: Vector2i) -> bool:
-	return _map.is_firm(cell) and not is_wall(cell)
+	return _floors.has(cell)
 
 
 ## A largura da parede de um lado, a mesma no trecho inteiro. Ela é estreita onde há chão

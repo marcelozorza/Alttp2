@@ -14,7 +14,7 @@ import numpy as np
 from scipy import ndimage
 from scipy.interpolate import CubicSpline
 
-from ..ground import Rng, edge_distance, fbm, noise, voronoi
+from ..ground import Rng, fbm, noise, voronoi
 from ..sdf import move
 from . import layout as L
 from . import paving, scenery
@@ -346,7 +346,7 @@ def _waterfall(t, wet):
     return base
 
 
-def _bridge(t, water):
+def _bridge(t):
     """Ponte de pedra de duas casas, com parapeito, e a sombra na água."""
     x0, x1 = L.STAIR[0] * T, L.STAIR[1] * T
     y0, y1 = L.BRIDGE_ROWS[0] * T - 10, L.BRIDGE_ROWS[1] * T + 10
@@ -357,15 +357,11 @@ def _bridge(t, water):
     h, w = y1 - y0, x1 - x0
     labels = np.zeros((h, w), int)
     rng = Rng(211)
-    cut = 0
     for row, a in enumerate(range(0, h, 16)):
         joints = np.sort(rng.randint(-5, 6, 4) + np.arange(4) * 28 + (row % 2) * 14)
         labels[a : a + 16] = row * 8 + np.searchsorted(joints, np.arange(w))
-        cut = max(cut, row)
-    away = edge_distance(labels, 4)
     tint = rng.randint(3, 5, labels.max() + 1)
     tone = tint[labels]
-    tone = np.where(away == 1, tone, tone)
     lit = np.roll(labels, 1, 0) != labels
     dark = np.roll(labels, -1, 0) != labels
     seam = (np.roll(labels, -1, 1) != labels) | dark
@@ -462,7 +458,7 @@ def build():
     _flowers(t, inner & ~ndimage.binary_dilation(face, iterations=12))
     base = _waterfall(t, wet)
     _brow(t, head)
-    _bridge(t, water)
+    _bridge(t)
     _stairs(t)
     lane = np.zeros(SHAPE, bool)
     lane[:, L.STAIR[0] * T - 40 : L.STAIR[1] * T + 40] = True

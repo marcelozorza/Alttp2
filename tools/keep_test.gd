@@ -9,7 +9,9 @@ extends PlayTest
 ## (a guia vai e volta sobre o poço no vento), as três saídas da sala da
 ## coleira (a bazuca abre a muralha de ferro, o lança-chamas derrete o gelo
 ## eterno e o voo planado cruza a faixa de abismo, em que as orelhas caem), os
-## voos da ponte quebrada e da passarela, e o Rei de Ferro: de armadura nada o
+## voos da ponte quebrada, da passarela, do fosso rente ao trono, do salão e do
+## cofre, o foguete que abre uma muralha do outro lado do abismo, as três tochas
+## do rei, que a chama não acende juntas, e o Rei de Ferro: de armadura nada o
 ## fere, o foguete da bazuca parte a armadura e só então a espada fere.
 ## Confere também a lógica do jogo (progression/chapter_logic.gd): sem a
 ## coleira, o castelo não é vencível. Cada conferência imprime uma linha, e a
@@ -39,6 +41,8 @@ func _run() -> void:
 	await _check_flamethrower()
 	await _check_glide()
 	await _check_bridges()
+	await _check_far_rocket()
+	await _check_torches()
 	await _check_boss()
 	await _finish_checks("CASTELO")
 
@@ -69,19 +73,28 @@ func _throw() -> void:
 		await _frames(1)
 
 
-## As estacas da galeria oeste: os ventiladores em (12, 42) e (12, 44) sopram para oeste
+## As estacas da galeria oeste: os ventiladores em (7, 42) e (7, 44) sopram para leste
 ## sobre os buracos de (8, 43) a (11, 43), com uma estaca de cada lado. A guia puxa de
-## (7, 43) até (13, 43), contra o vento, e de volta.
+## (12, 43) até (6, 43), contra o vento, e de volta.
 func _check_stakes() -> void:
 	Loadout.assign(&"item_a", Item.Id.LEASH)
 	# No vento, o Giorgino parado é empurrado: o teste lança logo ao chegar.
-	await _go(Vector2i(7, 43), Vector2.RIGHT, 2)
+	await _go(Vector2i(12, 43), Vector2.LEFT, 2)
 	await _throw()
 	print("  estacas: a guia deixou o Giorgino em %s" % (_player.global_position / TILE))
-	_expect("estacas: a guia cruza o poço contra o vento", _near(Vector2i(13, 43)))
-	await _go(Vector2i(13, 43), Vector2.LEFT, 2)
+	_expect("estacas: a guia cruza o poço contra o vento", _near(Vector2i(6, 43)))
+	await _go(Vector2i(6, 43), Vector2.RIGHT, 2)
 	await _throw()
-	_expect("estacas: a guia volta pela estaca do outro lado", _near(Vector2i(7, 43)))
+	_expect("estacas: a guia volta pela estaca do outro lado", _near(Vector2i(12, 43)))
+
+
+## Dispara a bazuca: a chama no botão Y e a bomba no X, quase juntas.
+func _launch() -> void:
+	Input.action_press(&"item_y")
+	await _frames(3)
+	Input.action_press(&"item_x")
+	await _frames(2)
+	_release_all()
 
 
 ## A sala da coleira, saída do alto: a muralha de ferro em (28, 33) e (29, 33). A bomba
@@ -98,11 +111,7 @@ func _check_bazooka() -> void:
 	wall.take_hit(1, Vector2.UP, Hit.Kind.STRONG_FIRE)
 	_expect("muralha de ferro: a bomba forte e a chama forte não abrem", not wall.cleared)
 	await _go(Vector2i(28, 37), Vector2.UP, RELOAD)
-	Input.action_press(&"item_y")
-	await _frames(3)
-	Input.action_press(&"item_x")
-	await _frames(2)
-	_release_all()
+	await _launch()
 	_expect("bazuca: o foguete sai", get_tree().get_nodes_in_group("rockets").size() == 1)
 	await _frames(60)
 	_expect("bazuca: a explosão abre a muralha de ferro", wall.cleared)
@@ -170,33 +179,80 @@ func _check_glide() -> void:
 	)
 
 
-## A ponte quebrada: os quatro voos de pedaço em pedaço de piso, na ordem em que se passa,
-## e a volta do coração H. A passarela: de (67, 17) para o leste, dez casas de abismo, e de
-## volta.
+## Os voos do castelo: de onde sai, para que lado e onde desce. A ponte quebrada, de
+## pedaço em pedaço de piso, com o desvio do coração H e a volta dele. O fosso rente ao
+## trono, que leva do norte ao terraço do rei. O coração D, no nicho da muralha do salão,
+## e o cofre. No fim, o voo de dez casas da passarela, que pode descer adiante da beira.
 func _check_bridges() -> void:
 	var health := _player.health
 	var flights := [
-		["o primeiro voo, para o norte", Vector2i(35, 27), Vector2.UP, Vector2i(35, 22)],
-		["o segundo, para o oeste", Vector2i(33, 21), Vector2.LEFT, Vector2i(28, 21)],
-		["o terceiro, para o norte", Vector2i(26, 17), Vector2.UP, Vector2i(26, 13)],
-		["o quarto, para o coração", Vector2i(30, 11), Vector2.RIGHT, Vector2i(39, 11)],
-		["a volta do coração", Vector2i(39, 11), Vector2.LEFT, Vector2i(30, 11)],
+		["ponte: do cais para o norte", Vector2i(34, 27), Vector2.UP, Vector2i(34, 23)],
+		["ponte: para o oeste", Vector2i(32, 20), Vector2.LEFT, Vector2i(28, 20)],
+		["ponte: pela beira oeste", Vector2i(26, 18), Vector2.UP, Vector2i(26, 15)],
+		["ponte: para o leste", Vector2i(27, 13), Vector2.RIGHT, Vector2i(36, 13)],
+		["ponte: até o gelo eterno", Vector2i(37, 12), Vector2.UP, Vector2i(37, 9)],
+		["ponte: o desvio do coração", Vector2i(35, 21), Vector2.RIGHT, Vector2i(39, 21)],
+		["ponte: até a torrinha", Vector2i(41, 20), Vector2.UP, Vector2i(41, 17)],
+		["ponte: a volta da torrinha", Vector2i(41, 17), Vector2.DOWN, Vector2i(41, 20)],
+		["passarela: do sul à ilha", Vector2i(68, 32), Vector2.UP, Vector2i(68, 29)],
+		["passarela: da ilha à placa", Vector2i(68, 27), Vector2.UP, Vector2i(68, 24)],
+		["fosso: o primeiro voo", Vector2i(65, 19), Vector2.DOWN, Vector2i(65, 22)],
+		["fosso: o segundo", Vector2i(65, 24), Vector2.DOWN, Vector2i(65, 27)],
+		["fosso: até o terraço do rei", Vector2i(65, 29), Vector2.DOWN, Vector2i(65, 32)],
+		["salão: até o coração da muralha", Vector2i(50, 52), Vector2.UP, Vector2i(50, 49)],
+		["cofre: até a muralha de ferro", Vector2i(93, 5), Vector2.RIGHT, Vector2i(99, 5)],
 	]
 	for flight: Array in flights:
 		await _go(flight[1], flight[2])
 		await _glide()
-		_expect("ponte quebrada: %s, desce em %s" % [flight[0], _here()], _here() == flight[3])
-	await _go(Vector2i(67, 17), Vector2.RIGHT)
+		_expect("%s, desce em %s" % [flight[0], _here()], _here() == flight[3])
+	await _go(Vector2i(69, 19), Vector2.RIGHT)
 	await _glide()
 	print("  passarela: o voo longo desce em %s" % _here())
 	_expect(
 		"passarela: o voo de dez casas chega ao outro lado",
-		_here().y == 17 and _here().x >= 78 and _here().x <= 82
+		_here().y == 19 and _here().x >= 80 and _here().x <= 82
 	)
-	await _go(Vector2i(78, 17), Vector2.LEFT)
+	await _go(Vector2i(80, 19), Vector2.LEFT)
 	await _glide()
-	_expect("passarela: a volta chega à coluna", _here() == Vector2i(67, 17))
+	_expect("passarela: a volta chega ao cais da placa", _here().x in [68, 69] and _here().y == 19)
 	_expect("pontes: nenhum voo custou vida", _player.health == health and not _falling())
+
+
+## A torrinha do coração, na ponte quebrada: o foguete, da ilha ao sul, passa por cima do
+## abismo e abre a muralha de ferro de longe, sem ferir quem atira.
+func _check_far_rocket() -> void:
+	Loadout.assign(&"item_y", Item.Id.FIRE)
+	Loadout.assign(&"item_x", Item.Id.BOMB)
+	var wall := _chapter.obstacle_at("7") as IronWall
+	await _go(Vector2i(40, 20), Vector2.UP, RELOAD)
+	var health := _player.health
+	await _launch()
+	await _frames(60)
+	_expect(
+		"bazuca: do outro lado do abismo, abre a torrinha",
+		wall != null and wall.cleared and _player.health == health
+	)
+
+
+## As três tochas da porta do rei: do píer, em (47, 36), a bola de fogo não acende as três,
+## e o cone do lança-chamas acende.
+func _check_torches() -> void:
+	Loadout.assign(&"item_y", Item.Id.FIRE)
+	Loadout.assign(&"item_a", Item.Id.FAN)
+	var torches := _in_chapter(TimedTorch)
+	await _go(Vector2i(47, 36), Vector2.LEFT, RELOAD)
+	await _tap([&"item_y"])
+	await _frames(60)
+	var lit := torches.filter(func(torch: TimedTorch) -> bool: return torch.lit)
+	_expect("tochas: a chama do píer não acende as três", torches.size() == 3 and lit.size() < 3)
+	await _go(Vector2i(47, 36), Vector2.LEFT, RELOAD + 60)
+	await _tap([&"item_y", &"item_a"], 40)
+	await _frames(20)
+	_expect(
+		"tochas: o lança-chamas acende as três juntas",
+		torches.all(func(torch: TimedTorch) -> bool: return torch.held)
+	)
 
 
 ## O Rei de Ferro, na sala do trono. De armadura, nada o fere.
@@ -230,11 +286,7 @@ func _check_boss() -> void:
 		for _try: int in 3:
 			var side := _free_side(king)
 			await _place(king.global_position + side * 110.0 + Vector2(0.0, -12.0), -side, 2)
-			Input.action_press(&"item_y")
-			await _frames(3)
-			Input.action_press(&"item_x")
-			await _frames(2)
-			_release_all()
+			await _launch()
 			for _i: int in 60:
 				if not king.is_armored():
 					break
@@ -255,9 +307,7 @@ func _check_boss() -> void:
 		for _i: int in 14:
 			if king.is_armored() or king.health <= 0:
 				break
-			Input.action_press(&"attack")
-			await _frames(3)
-			Input.action_release(&"attack")
+			await _hold(&"attack", 3)
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, king.health])
 		_expect("chefe: sem a armadura, a espada fere", king.health < before)
