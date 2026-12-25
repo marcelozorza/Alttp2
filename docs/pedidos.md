@@ -63,7 +63,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Tapete do castelo** (2026-11-11). Vinho-escuro com o ouro apagado.
 - **Chão alto** (2026-11-06 e 2026-11-12). Parece alto pela sombra, e só o degrau leva a ele.
 - **Gelo** (2026-11-06, 2026-11-08 e 2026-11-13). Lê-se como gelo e fecha a passagem sem parecer uma plataforma. O do nível 2 "tem que ser como o primeiro, mas mais escuro", azul-marinho. Sem cristais de gelo no cenário.
-- **Poça do gelo derretido** (2026-11-11). Desenhada, em vez de um retângulo que perde a cor.
+- **Poça do gelo derretido** (2026-11-11). Desenhada, em vez de um retângulo que perde a cor. Uma só por bloqueio, de margem irregular, por mais largo que ele seja.
 - **Bloqueio** (2026-11-06). Inteiro na tela, longe do canto.
 - **Saída** (2026-11-13). Um vão aberto na parede de baixo, com a luz de fora numa cor só, amarelo-claro. Sem colunas, folhas, tapete ou degrau.
 - **Bloco pesado** (2026-11-12). Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".

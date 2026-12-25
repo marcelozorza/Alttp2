@@ -4,8 +4,7 @@ extends Obstacle
 ## forte. O azul claro é o mesmo do inimigo de gelo, que também só cai com fogo.
 
 const SHEET := preload("res://art/ice_block.res")
-## Gelo derretido: a poça de cada tamanho, de cheia a quase seca, as gotas, o
-## respingo e o vapor.
+## Gelo derretido: as gotas, o respingo e o vapor.
 const MELT := preload("res://art/melt.res")
 ## Ticks para derreter. A passagem abre no fim.
 const MELT_TICKS := 15
@@ -21,6 +20,20 @@ const DROP_TICKS := 18
 const DROP_LEAP := 14.0
 ## Quanto o vapor sobe por tick.
 const STEAM_RISE := 0.4
+
+var _puddle: Puddle
+
+
+func _ready() -> void:
+	super()
+	_puddle = Puddle.new(size)
+	add_child(_puddle)
+
+
+func _physics_process(delta: float) -> void:
+	super(delta)
+	if cleared:
+		_puddle.fill = _water(_ticks_since_clear())
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
@@ -58,8 +71,6 @@ func _clear_animation_ticks() -> int:
 func _draw() -> void:
 	var elapsed := _ticks_since_clear()
 	var height := _height(elapsed) if cleared else 1.0
-	if cleared:
-		_draw_puddle(elapsed)
 	_draw_shadow()
 	BlockArt.draw(self, _sheet(), size, _shake_offset(), height)
 	if cleared:
@@ -72,21 +83,16 @@ func _height(elapsed: int) -> float:
 	return maxf(1.0 - float(elapsed) / _melt_ticks(), 0.0)
 
 
-## Poça onde estava o gelo: enche enquanto ele afunda e depois seca.
-func _draw_puddle(elapsed: int) -> void:
-	var left := _clear_animation_ticks() - elapsed
-	if left <= 0:
-		return
-	var dry := maxf(_height(elapsed), 1.0 - float(left) / PUDDLE_DRY_TICKS)
-	var last := MELT.length(&"1x1") - 1
-	BlockArt.draw(self, MELT, size, Vector2.ZERO, 1.0, "", ceili(dry * last))
+## Quanta água há na poça: ela enche enquanto o gelo afunda e depois seca.
+func _water(elapsed: int) -> float:
+	var left := float(_clear_animation_ticks() - elapsed) / PUDDLE_DRY_TICKS
+	return minf(1.0 - _height(elapsed), left)
 
 
 ## Gotas que saltam do alto do gelo e respingam na passagem.
 func _draw_drops(elapsed: int) -> void:
-	var count := DROPS * _tiles()
-	for i: int in count:
-		var born := i * _melt_ticks() / count
+	for i: int in DROPS * _tiles():
+		var born := _birth(i)
 		var age := elapsed - born
 		var land := _spot(i)
 		if age >= DROP_TICKS:
@@ -99,9 +105,8 @@ func _draw_drops(elapsed: int) -> void:
 
 
 func _draw_steam(elapsed: int) -> void:
-	var count := _tiles() + 1
-	for i: int in count:
-		var born := i * _melt_ticks() / count
+	for i: int in _tiles() + 1:
+		var born := _birth(i)
 		var age := elapsed - born
 		var rise := FACE * _height(born) + STEAM_RISE * age
 		var clip := &"steam_0" if i % 2 == 0 else &"steam_1"
@@ -114,12 +119,17 @@ func _draw_melt(clip: StringName, age: int, at: Vector2) -> void:
 		MELT.draw(self, MELT.frame(clip, age), ArtTexture.pixel(at))
 
 
-## Ponto da passagem da gota ou da nuvem de número i. Espalhados por igual, e
-## sempre os mesmos, para o desenho não mudar de um quadro para o outro.
+## Ponto da passagem da gota ou da nuvem de número i, casa por casa, e o tick em que ela
+## sai. São sempre os mesmos, para o desenho não mudar de um quadro para o outro.
 func _spot(i: int) -> Vector2:
-	var margin := Vector2(10.0, 8.0)
-	var share := Vector2(fposmod(0.4 + i * 0.618, 1.0), fposmod(0.7 + i * 0.755, 1.0))
-	return margin + share * (size - margin * 2.0)
+	var tiles := Vector2i(size / ChapterMap.TILE)
+	var cell := Vector2i(i % tiles.x, i / tiles.x % tiles.y)
+	var lot := Vector2(CellLot.chance(cell, i), CellLot.chance(cell, i + 50)) / 100.0
+	return (Vector2(cell) + Vector2(0.2, 0.25) + lot * 0.6) * ChapterMap.TILE
+
+
+func _birth(i: int) -> int:
+	return _melt_ticks() * CellLot.chance(Vector2i(i, 0), 3) / 100
 
 
 func _tiles() -> int:
