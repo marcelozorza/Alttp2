@@ -9,6 +9,7 @@ import numpy as np
 
 from .. import palette
 from ..sdf import Material, Model
+from . import pinwheel
 from .doors import up
 from .objects import STONE, STONE_LOW
 
@@ -120,16 +121,10 @@ def _eye(m, y):
 
 
 def _wheel(m, y):
-    """As quatro pás do cata-vento."""
-    m.limb((0, y, 0), (0, y + 12, -1), 1.7, 1.5, STEEL)
-    with m.push((0, y + 13.0, 1), (-8, 0, 20)):
-        for i, ramp in enumerate(("red", "gold", "teal", "purple")):
-            paint, fold = Material(ramp, shift=0.08, gloss=0.3), Material(ramp, shift=-0.16)
-            with m.push((0, 0, 0), (0, 0, 90 * i)):
-                m.limb((0, 1.5, 0.4), (0, 8.0, 1.0), 1.4, 2.3, paint)
-                m.limb((0, 8.0, 1.0), (4.8, 6.6, 1.6), 2.3, 2.0, paint, blend=1.5)
-                m.limb((1.2, 2.2, 1.0), (4.8, 6.6, 1.6), 1.0, 1.9, fold, blend=1)
-        m.ball((0, 0, 3.0), 2.4, GOLD)
+    """O cata-vento, menor, com as pás de papel."""
+    m.cylinder((0, y + 0.8, 0), COLUMN + 0.4, 0.6, DARK)
+    m.limb((0, y, 0), (0, y + 13, 0), 1.7, 1.5, STEEL)
+    pinwheel.wheel(m, (0, y + 14.0, 6), 13, 0.05)
 
 
 def _block(m, y):
@@ -149,7 +144,7 @@ HEADS = {
     "torch": (_flame, 23.4),
     "timed": (_clock, 18.4),
     "eye": (_eye, 19.8),
-    "pinwheel": (_wheel, 23.0),
+    "pinwheel": (_wheel, 21.5),
 }
 # A cabeça que muda quando a grade abre: a chama pega fogo e desce acesa.
 OPENED = {"torch": partial(_flame, lit=True)}

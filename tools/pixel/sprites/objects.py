@@ -3,7 +3,7 @@
 from functools import partial
 
 from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
-from ..models import brazier, doors, fence, ice
+from ..models import brazier, doors, fence, ice, pinwheel
 from ..models import objects as o
 from ..sheet import Sheet, Still
 from ..themes import THEMES
@@ -155,8 +155,8 @@ def items():
     stone = Sheet("save_stone", (45, 78), (21, 66))
     stone.clip("idle", [partial(o.save_stone, gleam=gleam) for gleam in (*range(1, 32, 5), None)], ticks=2, loop=False)
     stone.clip("lit", [partial(o.save_stone, 1.0)])
-    wheel = Sheet("pinwheel", (57, 69), (27, 60))
-    wheel.clip("spin", [partial(o.pinwheel, i / 16) for i in range(16)], ticks=2)
+    wheel = Sheet("pinwheel", (63, 90), (30, 78))
+    wheel.clip("spin", [partial(pinwheel.pinwheel, i / 16) for i in range(16)], ticks=2)
     fan = Sheet("fan", (54, 69), (27, 57), side=o.FAN_SIDE)
     fan.turn("spin", o.fan, 6, 2)
     switch = Sheet("floor_switch", (48, 48), (24, 24), loose=True)
@@ -188,7 +188,7 @@ def items():
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
-        _still("stake", o.stake, (36, 57), (18, 48)),
+        _still("stake", o.stake, (48, 63), (24, 54)),
         _heavy_block(),
         stone,
         crystal,

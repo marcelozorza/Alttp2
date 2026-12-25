@@ -222,19 +222,17 @@ def heavy_block(progress=0.0, axis="side", lit=False):
 
 
 def stake():
-    """Poste de madeira com argola de ferro."""
+    """Argola grande de aço em pé num toco, sobre um pé com o anel de esmalte rosa da guia. A de
+    antes, pequena e pendurada num poste, parecia um pino de bater."""
     m = Model()
-    z = -7
-    m.cylinder((0, 1.8, z), 13.0, 1.8, STONE, round=1.2)
-    for i in range(3):
-        a = math.radians(-60 + 60 * i)
-        m.limb((math.sin(a) * 6.0, 8.0, z + math.cos(a) * 6.0), (math.sin(a) * 12.0, 2.6, z + math.cos(a) * 9.0), 3.0, 2.2, WOOD_UP, blend=1.5)
-    m.cylinder((0, 20, z), 7.8, 18.6, WOOD_UP, top=7.0, round=1.2)
-    m.cylinder((0, 39.4, z), 6.2, 0.8, Material("tan", shift=0.10), round=0.4)
-    m.cylinder((0, 33.4, z), 8.2, 2.0, IRON, round=0.8)
-    m.cylinder((0, 23, z), 8.6, 2.0, IRON, round=0.8)
-    m.ball((0, 23, z + 8.8), 2.6, IRON)
-    m.ring((0, 16.6, z + 10.2), 6.0, 1.7, STEEL, rot=(78, 0, 0))
+    z, middle, radius = -6, 36.0, 13.0
+    m.cylinder((0, 2.2, z), 13.4, 2.2, STONE_LOW, round=1.2)
+    m.cylinder((0, 6.2, z), 11.2, 2.0, Material("pink", gloss=0.5, shift=0.02), round=0.6)
+    m.cylinder((0, 9.2, z), 9.2, 1.2, GOLD, round=0.6)
+    m.cylinder((0, 15.0, z), 6.6, 5.4, WOOD_UP, top=6.0, round=0.8)
+    m.cylinder((0, 19.6, z), 7.2, 1.8, IRON, round=0.8)
+    m.ring((0, middle, z), radius, 3.0, STEEL, rot=(90, 0, 0))
+    m.box((0, middle - radius - 0.5, z + 1.0), (4.6, 3.4, 5.0), IRON, round=1.2)
     return m
 
 
@@ -311,27 +309,6 @@ def eye_switch(t, stir=0.0):
     m.cylinder((0, 32.0, z), 17.6, 5.8, STONE, rot=(90, 0, 0), round=2.0)
     m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t, stir))
     m.ball((0, 13.2, z + 5.6), (2.8, 3.6, 2.0), Material("magenta" if t else "purple", glow=0.62 if t else None, gloss=0.8, shift=0.05))
-    return m
-
-
-BLADES = ("red", "gold", "teal", "purple")
-
-
-def pinwheel(t):
-    """Cata-vento de quatro pás coloridas numa vareta."""
-    m = Model()
-    z = -4
-    m.ball((0, 1.4, z), (8.0, 3.4, 6.6), STONE)
-    m.limb((0, 1, z), (0, 37, z), 1.9, 1.7, WOOD_UP)
-    with m.push((0, 38, z + 4), (0, 0, -360 * t)):
-        for i, ramp in enumerate(BLADES):
-            paint = Material(ramp, shift=0.06, gloss=0.3)
-            fold = Material(ramp, shift=-0.18)
-            with m.push((0, 0, 0), (0, 0, 90 * i)):
-                m.limb((0, 1, 0.4), (0, 15, 1.4), 1.6, 3.4, paint)
-                m.limb((0, 15, 1.4), (6.6, 10.5, 2.4), 3.4, 2.6, paint, blend=2)
-                m.limb((1.6, 3, 1.4), (6.6, 10.5, 2.4), 1.4, 2.4, fold, blend=1)
-        m.ball((0, 0, 3.4), 3.0, GOLD)
     return m
 
 

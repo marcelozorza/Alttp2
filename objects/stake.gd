@@ -1,8 +1,8 @@
 class_name Stake
 extends StaticBody2D
-## Estaca da guia retrátil (items/leash.gd): um poste de madeira com uma
-## argola de ferro, sólido como uma parede. A coleira da guia presa na argola
-## puxa o Giorgino até a casa diante da estaca. Ator do mapa (MapLegend.STAKE,
+## Estaca da guia retrátil (items/leash.gd): uma argola grande de aço num toco,
+## sólida como uma parede. A coleira da guia presa na argola puxa o Giorgino
+## até a casa diante da estaca. Ator do mapa (MapLegend.STAKE,
 ## "+"), montado pela cena do capítulo. O desenho fica no
 ## nó Art da cena.
 ##
@@ -11,6 +11,9 @@ extends StaticBody2D
 
 ## Deslocamento do centro da casa até a base.
 const BASE_OFFSET := Vector2(0.0, 8.0)
+## O meio da argola, a partir do centro da casa, e o raio dela.
+const RING := Vector2(0.0, -15.0)
+const RING_RADIUS := 8.0
 
 
 func _ready() -> void:

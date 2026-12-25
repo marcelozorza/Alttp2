@@ -360,17 +360,20 @@ func _draw() -> void:
 	var holds := _state == State.PULL or is_instance_valid(_carried)
 	if _state != State.HAUL and not holds:
 		GroundShadow.draw(self, _tip, 14.0)
-	var end := tip.x - direction.x * (HELD_HALF if holds else 0.0)
+	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
 	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
 		_draw_strap_shadow(paw.x, end)
 	_draw_strap(paw, tip, _slack)
 	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
 
 
-## A ponta fica um pouco acima do chão, ou em quem ela traz pelo ar.
+## A ponta fica um pouco acima do chão, presa no lado de cá da argola da estaca ou em quem ela
+## traz pelo ar.
 func _drawn_tip() -> Vector2:
 	if is_instance_valid(_hauled):
 		return _hauled.global_position + _grip
+	if _state == State.PULL:
+		return _tip + Stake.RING - direction * Stake.RING_RADIUS
 	return _tip + Vector2(0.0, -TIP_HEIGHT)
 
 
