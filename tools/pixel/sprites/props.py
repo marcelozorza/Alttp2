@@ -78,7 +78,7 @@ def items():
         _still("hound_medallion", h.hound_medallion, (36, 36), (18, 35), **WALL),
         *_swaying("hanging_vines", (42, 54), (21, 50), h.hanging_vines, 2, 3.4, 0.8),
         _still("fossil", h.fossil, (48, 36), (24, 35), **WALL),
-        _still("wanted_poster", h.wanted_poster, (36, 45), (18, 42), **WALL),
+        _still("keep_poster", h.keep_poster, (36, 45), (18, 42), **WALL),
         *_swaying("chain", (18, 45), (9, 43), p.chain, 6, 2.6),
         _still("kennel_bars", p.kennel_bars, (36, 36), (18, 35), **WALL),
         *_moving("gear", (36, 36), (18, 35), p.gear, _posed(TURNS, lambda t: p.gear(turn=90 * t), (36, 36), (18, 35)), 5),

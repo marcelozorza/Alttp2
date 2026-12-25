@@ -1173,7 +1173,7 @@ def sparks(image, t):
     return image
 
 
-def wanted_poster():
+def keep_poster():
     """O cartaz de procurado: a cara do Giorgino e três peixes de recompensa, presos na
     parede com um punhal."""
     m = Model()

@@ -378,7 +378,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/keep_banner.res"), load("res://art/keep_banner_loop.res"))
 			theme._hang(load("res://art/keep_shield.res"))
 			theme._hang(window)
-			theme._hang(load("res://art/wanted_poster.res"))
+			theme._hang(load("res://art/keep_poster.res"))
 			theme.window_glow = Color(0.40, 0.14, 0.18)
 			theme.guard = load("res://art/keep_armor.res")
 			theme._stand(load("res://art/weapon_rack.res"))
