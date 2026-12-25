@@ -423,7 +423,9 @@ def _three(p, clip, t, wave):
     if clip == "spent":
         # A do meio arfa. A da esquerda larga o queixo no chão, ao lado da pata, e a outra
         # cochila: vai caindo e se assusta.
-        p["paws"][0], p["tail"] = (-13.0, 0, 36.0), [(12.0, -13.0, -24.0), (28.0 + wave * 1.4, -15.0, -20.0)]
+        p["paws"][0] = (-13.0, 0, 36.0)
+        # O rabo se recolhe na coxa: com três cabeças, ninguém o toma por urso.
+        p["tail"] = [(12.0, -13.0, -24.0), (28.0 + wave * 1.4, -15.0, -20.0)]
         doze = (t / 0.72) ** 2 if t < 0.72 else 0.0
         jolt = 1.0 if t >= 0.72 else 0.0
         p["heads"] = {
