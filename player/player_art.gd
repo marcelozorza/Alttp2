@@ -37,6 +37,9 @@ const HABITS: Array[Array] = [
 	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
 ]
 const HABIT_EVERY := 330
+## Ticks do passo em que o corpo passa por cima do pé apoiado. O pé fica parado no chão
+## (_planted, em tools/pixel/models/giorgino_steps.py), e é ali que a pegada fica.
+const OVER_FOOT := 5
 ## Barra da espada travada, na cor da gosma, e o branco dela ao apertar o ataque
 ## sem efeito, por tantos ticks.
 const LOCK_WIDTH := 24.0
@@ -129,6 +132,12 @@ func gesture(clip: StringName, elapsed := 0) -> void:
 	_gesture = clip
 	_gesture_toward = _player.facing
 	_gesture_tick = Clock.tick - elapsed
+
+
+## O passo que ele deu por último desde que saiu do lugar, contado quando o corpo passa por
+## cima do pé apoiado. -1 antes do primeiro. Os pares são do pé do lado da espada.
+func footfall() -> int:
+	return floori((_stride - OVER_FOOT) / (SHEET.duration(&"walk_down") / 2.0))
 
 
 ## O estalo do golpe que ele recebeu, na direção em que o golpe veio.
