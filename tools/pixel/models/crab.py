@@ -172,8 +172,8 @@ def _face(m, mood, wave):
     m.stamp((0, 5.6, 28.0), ["k.k", ".k."], {"k": INK}, depth=9)
 
 
-def crab(clip, t, skin="shell", profile=False):
-    """profile é a vista de lado. A pinça de perto é a menor, a da esquerda de quem joga."""
+def crab(clip, t, skin="shell", aside=False):
+    """aside é a vista de lado. A pinça de perto é a menor, a da esquerda de quem joga."""
     turn = t * TAU
     wave = math.sin(turn)
     low, high, horn, claw, tip = SHELLS[skin]
@@ -188,14 +188,14 @@ def crab(clip, t, skin="shell", profile=False):
         hands = [np.array([side * 47.0, 33.0 - side * wave * 2.6, 9.0]) for side in (-1, 1)]
         ways, opens = [(-side * 0.16, 1.0, 0.30) for side in (-1, 1)], [(-side, 0.0, 0.9) for side in (-1, 1)]
         gape = 26.0 + wave * 8.0
-        if profile:
+        if aside:
             hands = [np.array([-34.0, 32.0 + wave * 2.6, 52.0]), np.array([34.0, 44.0 - wave * 2.6, 45.0])]
             ways, opens = [(0.0, 0.90, 0.36), (0.0, 0.94, 0.26)], [(0.2, -0.36, 0.9), (0.2, -0.26, 0.9)]
     elif clip == "slam_windup":
         hands = [np.array([side * 39.0, 60.0 + wave, 8.0]) for side in (-1, 1)]
         ways, opens = [(-side * 0.30, 1.0, 0.16) for side in (-1, 1)], [(-side, 0, 0.7) for side in (-1, 1)]
         gape, tilt = 46.0, -9.0
-        if profile:
+        if aside:
             hands = [np.array([-32.0, 62.0 + wave, 36.0]), np.array([32.0, 66.0 + wave, 30.0])]
             ways, opens = [(0.0, 0.94, 0.20), (0.0, 0.96, 0.10)], [(0.2, -0.2, 0.9), (0.2, -0.1, 0.9)]
     elif clip == "slam":
@@ -205,7 +205,7 @@ def crab(clip, t, skin="shell", profile=False):
         hands = [np.array([side * 53.0, 20.0, 6.0]) for side in (-1, 1)]
         ways, opens = [(side * 0.80, 0.55, 0.45) for side in (-1, 1)], [(-side * 0.4, 0.8, 0.5) for side in (-1, 1)]
         gape, drop, tilt = 52.0, 7.0 + wave, -8.0
-        if profile:
+        if aside:
             hands = [np.array([-42.0, 18.0, 40.0]), np.array([42.0, 32.0, 36.0])]
             ways, opens = [(0.0, 0.40, 0.90), (0.0, 0.56, 0.80)], [(0.2, 0.9, -0.4), (0.2, 0.8, -0.56)]
     elif clip == "charge":

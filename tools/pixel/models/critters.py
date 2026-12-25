@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from ..sdf import Material, along
+from ..sdf import Material, along, rotation
 from . import ice
 from .common import arm, crack, eyes, figure, fur, gait, inside, joint, leg, stripes
 
@@ -139,7 +139,10 @@ ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
 ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
 ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
 SNOW = Material("frost", shift=0.16, contrast=0.9)
-CHEEK = [".ppp.", "ppppp", ".ppp."]
+CHEEK = [".sss.", "sssss", ".sss."]
+# A estalactite é corada. O cubo tem a maçã do rosto cavada, em sombra, porque corado ele
+# não ameaçava.
+BLUSH, HOLLOW_CHEEK = "#fbb4bd", "#33629f"
 FROWN = {
     "grumpy": [".kkkkk.", "kk...kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
@@ -149,11 +152,11 @@ FROWN = {
 FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d"}
 
 
-def _frozen_face(m, mood, spread, z, cheek, turn=0.1, rise=0.05):
-    """Cara brava e corada dos dois inimigos de gelo, à altura da origem."""
+def _frozen_face(m, mood, spread, z, cheek, tint, turn=0.1, rise=0.05):
+    """Cara brava dos dois inimigos de gelo, à altura da origem."""
     eyes(m, spread, 0, z, mood, spread=turn, rise=rise, depth=7)
     for side in (-1, 1):
-        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"p": "#fbb4bd"}, (side * turn * 1.4, rise, 1), depth=7)
+        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"s": tint}, (side * turn * 1.4, rise, 1), depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
 
 
@@ -207,7 +210,7 @@ def cube(clip, t):
             m.limb((side * (wide - 1.6), height - 1.0, 1.0), palm, 4.0, 4.0, ICE_PLAIN, blend=2)
             m.ball(palm, 4.9, SNOW)
         with m.push((0, height + 3.6, 0)):
-            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0))
+            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0), HOLLOW_CHEEK)
     m.pop()
     return m
 
@@ -264,7 +267,7 @@ def icicle(clip, t):
             m.ball(hand, 4.5, SNOW)
         # No bote o corpo deita, e a cara passa para o lado de cima.
         with m.push((0, 20.6, 0), (180.0 if up else 0.0, 0, 0)):
-            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), 0.3, -0.7 if up else 0.05)
+            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), BLUSH, 0.3, -0.7 if up else 0.05)
     m.pop()
     return m
 
@@ -285,20 +288,28 @@ TONGUE = Material("red", shift=-0.02, contrast=0.6)
 
 
 def _hood_marks(local, _model, _part):
-    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. Por fora, os
-    óculos da naja."""
+    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo."""
     x, y, z = local.T
     wide = np.abs(x)
     chest = (z > 0) & (wide < 8.4 - 0.045 * (y - 1.0) ** 2) & (y < 0.05 * wide**1.5 - 0.8)
-    ring = np.hypot(wide - 6.6, y - 1.0)
-    bridge = (np.abs(np.hypot(x, y - 0.6) - 6.4) < 0.9) & (y < -1.6)
-    glasses = (z < 0) & (((ring > 1.9) & (ring < 3.7)) | bridge)
     scales = 0.44 - 0.17 * (np.sin(y * 1.2 + 0.8) > 0.4)
-    back = np.where(glasses, 0.62, np.where((z < 0) & (ring < 1.9), -0.22, 0.0))
-    return {"tan": chest | glasses}, np.where(chest, scales, back).astype(np.float32)
+    return {"tan": chest}, np.where(chest, scales, 0.0).astype(np.float32)
 
 
 HOOD = Material("green", shift=-0.19, contrast=0.72, paint=_hood_marks)
+# O losango claro no meio das costas, por cima do pescoço. Os óculos da naja, pintados no
+# capelo, tinham o meio tapado pelo pescoço, e as pontas pareciam duas alças.
+BACK_MARK = [
+    ".....c.....",
+    "....ccc....",
+    "...cc.cc...",
+    "..cc.k.cc..",
+    ".cc.kkk.cc.",
+    "..tt.k.tt..",
+    "...tt.tt...",
+    "....ttt....",
+    ".....t.....",
+]
 
 
 def _tube(m, points, radii, material, blend=2.0):
@@ -339,6 +350,9 @@ def snake(clip, t):
     # Capelo aberto atrás da cabeça, com o peito claro na frente.
     m.ball((sway * 0.8, 22.4 * rear, 2.0 + ahead * 0.7), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
     m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
+    lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
+    lying /= np.linalg.norm(lying)
+    m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
         m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
         m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
@@ -367,11 +381,14 @@ BAT = fur("purple", -0.10, 0.06)
 BAT_DARK = Material("purple", shift=-0.18)
 BAT_CHEST = fur("purple", 0.10, 0.06)
 MEMBRANE = Material("pink", shift=0.02, contrast=0.8)
+MEMBRANE_FAR = Material("pink", shift=-0.16, contrast=0.8)
 
 
-def bat(clip, t):
+def bat(clip, t, aside=False):
     """Morcego roxo com a membrana da asa rosada, da cor de dentro da orelha, para a batida
-    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo."""
+    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. aside diz
+    que ele é visto de lado: a asa de longe vem para a frente, porque de quina ela era uma
+    ponta fina encostada na orelha."""
     turn = t * TAU
     flap = math.sin(turn)
     m = figure(1.12)
@@ -395,6 +412,11 @@ def bat(clip, t):
             middle = wrist + np.array([side * 7.0 * spread, 1.0 * flap - 9.0, -3.0])
             low = wrist + np.array([side * 1.0 * spread, flap * 1.0 - 11.0, -1.5])
             inner = shoulder + np.array([side * 1.0, -9.0, -1.0])
+            skin = MEMBRANE
+            if aside and side > 0:
+                ahead = rotation(0, -45)
+                wrist, tip, middle, low = (shoulder + ahead @ (point - shoulder) for point in (wrist, tip, middle, low))
+                skin = MEMBRANE_FAR
             m.limb(shoulder, wrist, 1.9, 1.5, BAT_DARK)
             m.limb(wrist, wrist + np.array([side * 0.6, 3.0, 0.4]), 0.9, 0.4, CLAW)
             for finger in (tip, middle, low):
@@ -404,7 +426,7 @@ def bat(clip, t):
                     u = k / 8
                     a, b = a0 * (1 - u) + a1 * u, b0 * (1 - u) + b1 * u
                     b = b + (a - b) * 0.22 * math.sin(u * math.pi)
-                    m.limb(a + (b - a) * 0.06, b, 0.9, 0.9, MEMBRANE)
+                    m.limb(a + (b - a) * 0.06, b, 0.9, 0.9, skin)
             m.limb((side * 2.6, -6.6, 0.6), (side * 2.8, -10.4, 1.6), 1.4, 0.9, BAT_DARK)
         with m.push((0, 6.8, 2.6), (-lean * 0.7, 0, 0)):
             m.ball((0, 2.0, 0), (8.6, 7.6, 7.2), BAT)
@@ -427,6 +449,21 @@ def bat(clip, t):
 # ------------------------------------------------------------------ macaco
 
 MONKEY = fur("brown", -0.15, 0.06)
+
+
+def _lit_back(edge):
+    """O pelo do macaco com uma beira clara só por trás: de costas, a orelha, o ombro e a
+    cabeça eram o mesmo marrom, numa mancha só."""
+
+    def paint(local, model, part):
+        other, tone = MONKEY.paint(local, model, part)
+        return other, tone + np.where((local[:, 2] < 0) & edge(*local.T), 0.26, 0.0).astype(np.float32)
+
+    return Material("brown", shift=-0.15, paint=paint)
+
+
+MONKEY_EAR = _lit_back(lambda x, y, _z: np.hypot(x / 4.6, y / 5.0) > 0.60)
+MONKEY_SHOULDER = _lit_back(lambda _x, y, _z: y < 3.6)
 MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
@@ -504,7 +541,7 @@ def monkey(clip, t):
         ends = []
         for hand, side in ((left, -1), (right, 1)):
             goal = inside(hand, hip, turned)
-            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
+            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY_SHOULDER, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
         if ball:
             middle = (ends[0] + ends[1]) / 2
             coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
@@ -513,7 +550,7 @@ def monkey(clip, t):
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
                 m.limb((x * 0.6, 11.0, z), (x * 1.6, 15.6 - abs(x), z), 2.6, 0.7, MONKEY, blend=1.5)
             for side in (-1, 1):
-                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY)
+                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY_EAR)
                 m.ball((side * 12.0, 2.6, 1.2), (2.9, 3.4, 1.8), MONKEY_SKIN)
                 m.ball((side * 4.0, 4.6, 6.4), (4.8, 4.6, 3.9), MONKEY_SKIN)
             m.ball((0, -2.0, 7.4), (7.2, 5.0, 4.8), MONKEY_SKIN, blend=2)
@@ -603,7 +640,7 @@ SPILL = Material("fire", shift=0.24, contrast=0.5)
 # Mais escura do que parece certo na folha: o fogo dela mesma a clareia no jogo.
 BASALT = Material("keep_wall", shift=-0.17, contrast=1.15)
 FLAMES = [Material("fire", glow=g) for g in (0.42, 0.62, 0.86)]
-LAVA_EYES = {"angry_l": ["yy....", "yyyy..", ".yyyyy", ".yyyy.", "..yy.."], "angry_r": ["....yy", "..yyyy", "yyyyy.", ".yyyy.", "..yy.."]}
+EYE_GLOW = Material("fire", glow=0.94)
 # As placas da casca: giro em volta do corpo, altura e tamanho. A da frente é a máscara.
 SLABS = (
     (58, 34, 5.6), (-58, 34, 5.8), (104, 14, 5.2), (-104, 14, 5.4), (148, 30, 5.8), (-148, 30, 5.6), (180, 2, 5.4),
@@ -638,17 +675,24 @@ def lava(clip, t):
             drift = 0.5 * math.sin(turn + i * 2.4) + loose
             with m.push(middle + way * (size + drift), along(way / size)):
                 m.stone((0, 0, 0), (big, 2.5, big * 0.86), BASALT, rot=(0, 47 * i, 0))
-        # A máscara, com o cenho no meio, e os dentes de pedra em volta da boca.
-        with m.push(middle + np.array([0, 3.4 * squash, size[2] - 1.6 + loose * 0.5]), (-10, 0, 0)):
+        # A máscara salta do corpo, com o cenho no meio, e a boca fica num focinho com
+        # queixo de pedra: de lado, a cara tem perfil em vez de acabar na beira da bolha.
+        front = size[2] + 3.4
+        with m.push(middle + np.array([0, 3.4 * squash, front - 3.4 + loose * 0.5]), (-10, 0, 0)):
             for side in (-1, 1):
-                m.box((side * 5.2, 0.4, -1.0), (5.4, 3.9, 2.0), BASALT, rot=(0, side * 24, side * 14), round=1.0)
-            m.box((0, 2.0, 0.2), (2.6, 3.4, 2.0), BASALT, round=0.9)
+                m.box((side * 5.4, 0.6, -0.6), (6.4, 3.9, 3.6), BASALT, rot=(0, side * 16, side * 14), round=1.2)
+                m.box((side * 5.2, 3.2 + loose * 0.4, 2.4), (5.6, 1.5, 2.0), BASALT, rot=(0, side * 16, side * (24 - loose * 6)), round=0.8)
+                if clip != "hit":
+                    m.limb((side * 2.6, -1.2, 3.1), (side * 7.4, 0.4, 2.0), 0.9, 2.3, EYE_GLOW)
+            m.box((0, 2.2, 0.8), (2.8, 3.4, 3.4), BASALT, round=0.9)
         jaw = 1.0 + 0.5 * math.sin(turn) if clip != "hit" else 2.6
-        mouth = middle + np.array([0, -4.8 * squash, size[2] - 1.2])
-        m.ball(mouth, (6.4, 2.0 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
-        for x, tall, up in ((-4.4, 2.6, 1), (0, 2.2, 1), (4.4, 2.6, 1), (-2.4, 2.2, -1), (2.4, 2.2, -1)):
-            root = mouth + np.array([x, up * (2.6 + jaw * 0.5), 0.9])
-            m.limb(root, root - np.array([0, up * tall, -0.5]), 1.5, 0.5, BASALT)
+        mouth = middle + np.array([0, -4.8 * squash, front - 1.6])
+        m.ball(mouth - np.array([0, 0.6, 5.0]), (8.4, 5.0, 5.4), MAGMA, blend=5)
+        m.ball(mouth, (6.2, 2.2 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
+        m.box(mouth - np.array([0, 3.6 + jaw * 0.5, 1.8]), (5.2, 1.4, 2.8), BASALT, round=1.0)
+        for x, tall, up in ((-3.6, 3.6, 1), (3.6, 3.6, 1), (0, 3.0, -1)):
+            root = mouth + np.array([x, up * (2.8 + jaw * 0.5), 0.9])
+            m.limb(root, root - np.array([0, up * tall, -0.5]), 2.0, 0.6, BASALT)
         # A cratera, de onde sai o fogo.
         top = middle[1] + size[1] - 1.4
         for i in range(6):
@@ -672,9 +716,7 @@ def lava(clip, t):
             m.limb((x, top - 1.0, z), waist, fat, fat * 0.78, FLAMES[tone], blend=0.8)
             m.limb(waist, (x * 0.6 + flick * 2.0, top + high, z * 0.7 + blow), fat * 0.78, 0.5, FLAMES[tone], blend=0.8)
         if clip == "hit":
-            eyes(m, 5.4, middle[1] + 3.6 * squash, size[2] + 1.0, "hurt", {"k": "#fff5b4"}, spread=0.25)
-        else:
-            for side, name in ((-1, "angry_l"), (1, "angry_r")):
-                m.stamp((side * 5.0, middle[1] + 3.4 * squash, size[2] + 0.6), LAVA_EYES[name], {"y": "#fff5b4"}, (side * 0.25, 0.05, 1), depth=7)
+            eyes(m, 5.4, middle[1] + 3.6 * squash, front, "hurt", {"k": "#fff5b4"}, spread=0.25)
+
     m.pop()
     return m
