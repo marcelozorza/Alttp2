@@ -1,6 +1,6 @@
 class_name RoomFloor
 extends RefCounted
-## O que fica rente ao chão de uma sala: a peça do centro, os trilhos da mina, as
+## O que fica rente ao chão de uma sala: a peça do centro, o caminho de porta a porta, as
 ## poças e os enfeites soltos. Guarda também as casas já ocupadas, para uma coisa
 ## não cair em cima da outra. O RoomDecor o cria antes de compor as paredes, põe as
 ## peças grandes com take e pede as poças e os enfeites no fim (scatter), porque as
@@ -35,7 +35,7 @@ const LEAK_SIDE := 0.22
 
 ## As peças do centro.
 var emblems: Array[Emblem] = []
-## Os trilhos da mina: [pedaço da folha, canto].
+## Os trilhos da mina: [pedaço da folha, canto], em pixels do mundo.
 var tracks: Array[Array] = []
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
@@ -45,9 +45,11 @@ var strewn: Array[Array] = []
 var _map: ChapterMap
 var _area: Rect2i
 var _look: DungeonTheme
-## Casas embaixo de uma peça grande, de uma poça, de um trilho da mina ou de um de bloco
+## Casas embaixo de uma peça grande, de uma poça, de um caminho ou do trilho de um bloco
 ## pesado.
 var _taken := {}
+## O caminho de porta a porta, nos temas que têm um.
+var _path: FloorPath
 
 
 ## Uma peça do centro: o desenho, o pedaço dele, em pixels do mundo, e o lugar, em
@@ -68,14 +70,14 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	_look = look
 	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
 		take(GateMechanism.rail_of(map, block, area))
+	if look.track:
+		_path = FloorPath.new(map, area, _taken, true)
 	if hosts_boss and look.arena:
 		_lay_arena()
 	if not emblems:
 		_place_emblems()
-	if look.track:
-		var line := MineTrack.new(map, area, _has_emblem)
-		tracks = line.pieces
-		_taken.merge(line.cells)
+	if _path:
+		_lay_path()
 
 
 ## Enche o chão que sobrou. torches são os cantos das tochas da sala, em pixels do mundo.
@@ -237,17 +239,24 @@ func _show_off_chest(turn: int) -> bool:
 	return false
 
 
-## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1.
+## Põe no meio de um piso a peça que cabe nele. Devolve qual, ou -1. Nos temas com caminho,
+## ela sai um pouco do meio para ficar na linha das passagens.
 func _place_emblem(open_floor: Rect2i, turn: int, gap: float) -> int:
-	var kind := _emblem_for(open_floor, turn, gap)
-	if kind >= 0:
+	var spots: Array[Rect2i] = [open_floor]
+	if _path and open_floor.size != Vector2i.ONE:
+		spots = _path.line_up(open_floor)
+	for spot: Rect2i in spots:
+		var kind := _emblem_for(spot, turn, gap)
+		if kind < 0:
+			continue
 		var one := Emblem.new()
 		one.texture = _look.atlas
 		one.piece = ChapterMap.pixels_of(Rect2i(TileAtlas.EMBLEMS[kind], _look.emblems[kind]))
-		one.place = _middle_of(open_floor, _look.emblems[kind])
+		one.place = _middle_of(spot, _look.emblems[kind])
 		one.is_rug = _look.rug and kind == 0
 		emblems.append(one)
-	return kind
+		return kind
+	return -1
 
 
 ## A primeira peça, a partir da vez, que cabe no meio de um piso com gap casas de folga até
@@ -260,6 +269,20 @@ func _emblem_for(open_floor: Rect2i, turn: int, gap: float) -> int:
 		if is_open(_cells_under(place), open_floor.position) and around.all(_map.is_firm):
 			return kind
 	return -1
+
+
+## Liga as passagens e a plataforma giratória do centro com os trilhos. Ela só fica onde chega
+## uma via.
+func _lay_path() -> void:
+	var places: Array[Rect2] = []
+	places.assign(emblems.map(func(one: Emblem) -> Rect2: return one.place))
+	_path.link(places)
+	if emblems and not _path.docks:
+		emblems.clear()
+		_path = FloorPath.new(_map, _area, _taken, true)
+		_path.link([])
+	_taken.merge(_path.cells)
+	tracks = MineTrack.new(_path).pieces
 
 
 func _has_emblem(cell: Vector2i) -> bool:
