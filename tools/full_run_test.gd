@@ -464,10 +464,10 @@ func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
 	return near + Vector2i.DOWN * 3
 
 
-## Numa sala de uma tela só, o chefe descansa até a hora da luta e se levanta antes dela.
-## Nas de duas telas, ele acorda fora da vista, de pé.
-func _check_waking(chapter: Chapter, boss: Boss) -> void:
-	var in_view := chapter.rooms.of_point(boss.global_position).size == ChapterRooms.ROOM_TILES
+## O chefe que se vê da porta descansa até a hora da luta e se levanta antes dela. A gárgula
+## e o Rei de Ferro acordam fora da vista, de pé.
+func _check_waking(boss: Boss) -> void:
+	var in_view := not (boss is Gargoyle or boss is IronKing)
 	boss.set_active(true)
 	await _frames(2)
 	_check("chefe %s descansa antes da luta" % boss.name, _is_resting(boss) == in_view)
@@ -492,7 +492,7 @@ func _beat_bosses(chapter: Chapter, number: int) -> void:
 		"sala %s" % chapter.rooms.of_point(player.global_position)
 	)
 	for boss: Boss in bosses:
-		await _check_waking(chapter, boss)
+		await _check_waking(boss)
 		await _beat(boss)
 		print("  chefe %s vencido" % boss.name)
 
