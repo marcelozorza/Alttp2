@@ -171,12 +171,12 @@ def wisp(width, height, t, ramp="iron", puffs=7):
     return paint(mask, 0.42 + 0.62 * light, ramp)
 
 
-def soft_shadow(width, height, alphas=(46, 78, 104)):
+def soft_shadow(width, height, alphas=(46, 78, 104), color=palette.INK):
     """Mancha oval de três faixas."""
     x, y = grid(width, height)
     d = np.hypot((x - width / 2) / (width / 2), (y - height / 2) / (height / 2))
     out = blank(width, height)
-    out[..., :3] = palette.rgb(palette.INK)
+    out[..., :3] = palette.rgb(color)
     for limit, alpha in zip((1.0, 0.82, 0.60), alphas):
         out[d < limit, 3] = alpha
     return out

@@ -137,13 +137,34 @@ def _burst(grip, tip, step):
 
 
 def _light():
-    """Clarão redondo e macio, branco, para o mapa de luz. É a única imagem
-    fora da paleta, porque o jogo só usa a transparência dela."""
+    """Clarão redondo e macio, branco, para o mapa de luz. Ele e as poças das luminárias são
+    as únicas imagens fora da paleta, porque o jogo só usa a transparência delas."""
     x, y = fx.grid(96, 96)
     d = np.hypot(x - 48, y - 48) / 48
-    out = np.full((96, 96, 4), 255, np.uint8)
-    out[..., 3] = np.rint(np.clip(1 - d, 0, 1) ** 1.55 * 255)
+    return _glow(np.clip(1 - d, 0, 1) ** 1.55)
+
+
+def _glow(force):
+    out = np.full((*force.shape, 4), 255, np.uint8)
+    out[..., 3] = np.rint(force * 255)
     return out
+
+
+def _light_pool(size, foot, out, along, seed):
+    """Poça de uma luminária de parede, deitada no chão, para o mapa de luz: o ponto mais claro
+    é o pé da parede. Um ponto do desenho vale dois pixels do mundo.
+
+    out é o alcance para dentro da sala, na direção em que a parede olha, e along, ao longo
+    dela. A face em volta da chama acende inteira, e a luz morre na beira do topo. A queda é
+    um sino: a soma de duas vizinhas não tem bico, porque a beira das duas chega reta à
+    emenda. O ruído entorta a beira, para ela não sair de compasso."""
+    x, y = fx.grid(*size)
+    x, y = (x - foot[0]) * 2, (y - foot[1]) * 2
+    into, side = (x, y) if out[0] else (y, x)
+    reach = max(out)
+    deep = np.where(into < 0, np.maximum(-into - 9, 0) / 21, into / reach)
+    d = np.hypot(deep, side / along) * (1 + 0.16 * fx.noise(*size, 9, seed))
+    return _glow(np.exp(-2 * d * d))
 
 
 def _clouds():
@@ -604,6 +625,8 @@ def _paw_print():
 def items():
     return [
         Still("light", _light),
+        Still("light_pool", lambda: _light_pool((129, 54), (64.5, 22), (0, 40), 80, 11)),
+        Still("light_pool_side", lambda: _light_pool((78, 60), (20, 30), (72, 0), 39, 23)),
         Still("clouds", _clouds),
         _flame_sheet("flame", (30, 42), (15, 36), seed=0.4),
         _flame_sheet("flame_blue", (30, 42), (15, 36), "blue_fire", seed=1.3),
@@ -626,5 +649,7 @@ def items():
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),
         Sheet("sweat", (48, 24), loose=True).run("drip", _sweat, 6, 5),
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
+        # Na neve, a tinta escura virava um cinza sujo ao lado das outras sombras, que são azuis.
+        Still("ground_shadow_snow", lambda: fx.soft_shadow(60, 24, (62, 118, 182), palette.RAMPS["ice_floor"][1])),
         _paw_print(),
     ]

@@ -102,6 +102,7 @@ class FurnitureCanvas:
 	extends Node2D
 
 	const PILLAR_SHADOW := preload("res://art/pillar_shadow.res")
+	const PILLAR_SHADOW_SNOW := preload("res://art/pillar_shadow_snow.res")
 	## Do canto da casa de uma coluna ao da sombra dela.
 	const PILLAR_CORNER := Vector2(-4.0, -2.0)
 	## Do pé de uma peça ao meio da sombra dela.
@@ -112,10 +113,12 @@ class FurnitureCanvas:
 
 	func _draw() -> void:
 		decor.corners.paint(self)
+		var on_snow := decor.look.name == CastShadows.SNOW
+		var shade := PILLAR_SHADOW_SNOW if on_snow else PILLAR_SHADOW
 		for cell: Vector2i in decor.pillars:
 			# No meio de um buraco, a sombra cairia no vazio.
 			if map.is_firm(cell + Vector2i.RIGHT):
-				draw_texture(PILLAR_SHADOW, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
+				draw_texture(shade, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
 		for piece: Array in decor.furniture:
 			var width := (piece[0] as Texture2D).get_width()
 			GroundShadow.draw(self, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
