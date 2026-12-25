@@ -26,7 +26,7 @@ THIN = (INK, 3, 3, 2, 1, 1)
 LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
 # Na mina, os lampiões ficam quase todos na parede do norte. A rocha das outras clareia mais que
 # a dela, tantas vezes, para as quatro faces se lerem contra o piso.
-FAR_LIFT = {"e": 2.6, "w": 2.0, "n": 3.4}
+FAR_LIFT = {"e": 3.6, "w": 2.6, "n": 4.4}
 
 
 # ------------------------------------------------------- a face, deitada
