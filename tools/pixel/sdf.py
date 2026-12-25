@@ -65,20 +65,23 @@ def along(axis):
 
 class Material:
     """Rampa de um material. gloss põe brilho, glow ignora a luz, shift
-    escurece ou clareia, e paint muda a cor pelo ponto da peça."""
+    escurece ou clareia, e paint muda a cor pelo ponto da peça. sheen muda a cor pelo
+    lado para onde a superfície olha, como o reflexo do metal e a luz de uma brasa."""
 
-    def __init__(self, ramp, gloss=0.0, glow=None, shift=0.0, paint=None, contrast=1.0):
+    def __init__(self, ramp, gloss=0.0, glow=None, shift=0.0, paint=None, contrast=1.0, sheen=None):
         self.ramp = ramp
         self.gloss = gloss
         self.glow = glow
         self.shift = shift
         self.paint = paint
         self.contrast = contrast
+        self.sheen = sheen
 
     def grown(self, size):
         """O material de uma peça maior, com as manchas dele também maiores."""
         paint = self.paint and (lambda local, point, part: self.paint(local / size, point / size, part))
-        return Material(self.ramp, self.gloss, self.glow, self.shift, paint, self.contrast)
+        sheen = self.sheen and (lambda value, normal, lit, toward, point: self.sheen(value, normal, lit, toward, point / size))
+        return Material(self.ramp, self.gloss, self.glow, self.shift, paint, self.contrast, sheen)
 
 
 class Node(NamedTuple):
@@ -431,6 +434,8 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
     half = LIGHT + np.array([0, 0, 1.0])
     half = (half / np.linalg.norm(half)).astype(np.float32)
     spark = np.clip(normal @ half, 0, 1)
+    # Do espaço da câmera, em que estão as normais, para o do modelo.
+    facing = (rotation(math.degrees(pitch)) @ turn).astype(np.float32)
     for index, material in enumerate(model.materials):
         mask = (part >= 0) & (owner[part] == index)
         if not mask.any():
@@ -446,6 +451,7 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
             value += rim * 0.42 * back[mask] + material.shift
             if material.gloss:
                 value += material.gloss * np.clip((spark[mask] - 0.93) / 0.05, 0, 1) * shade[mask][:, 1]
+        painted = []
         if material.paint is not None:
             chosen = part[mask]
             local = np.zeros((len(chosen), 3), np.float32)
@@ -454,7 +460,12 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
                 m, o = parts[i][1], parts[i][2]
                 local[sel] = (point[mask][sel] - o) @ m
             other, shift = material.paint(local, point[mask] @ turn, chosen)
+            painted.append(other)
             value = value + shift
+        if material.sheen is not None:
+            other, value = material.sheen(value, normal[mask], shade[mask], normal[mask] @ facing, point[mask] @ turn)
+            painted.append(other)
+        for other in painted:
             current = ramps[mask]
             for name, sel in other.items():
                 current[sel] = names.index(name)

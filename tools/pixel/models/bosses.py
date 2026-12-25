@@ -535,18 +535,83 @@ KING_SKIN = Material("tan", shift=-0.02)
 BEARD = fur("fur", 0.06, 0.08)
 HAIR = fur("fur", -0.10, 0.10)
 LEATHER = Material("brown", shift=-0.02)
-PLATE = Material("iron", gloss=1.0, shift=0.02)
-PLATE_DARK = Material("iron", gloss=0.5, shift=-0.12)
 TRIM = Material("gold", gloss=0.7, shift=-0.05)
 VISOR = Material("coat", shift=-0.4, contrast=0.1)
-HOT_IRON = Material("fire", shift=0.06)
 SHIRT = Material("red", shift=-0.10)
 ERMINE = fur("fur", 0.12, 0.06)
 SPOT = Material("nose", shift=-0.1)
+# No espaço da câmera: de onde vem o brilho do metal, para onde ele escorre na peça e
+# onde fica o alto do mundo.
+GLINT = np.array([-0.265, 0.426, 0.865], np.float32)
+RUN = np.array([0.457, -0.735, 0.501], np.float32)
+SKY = np.array([0.0, 0.914, 0.407], np.float32)
+
+
+def _polish(value, normal, lit, _toward, _point):
+    """Ferro polido, que reflete a sala: um brilho duro colado numa faixa escura, e
+    embaixo o vermelho do tapete. É o que separa o Rei do piso, que é da mesma cor."""
+    shine = normal @ GLINT
+    along = np.degrees(np.arctan2(normal @ RUN, shine))
+    spark = (shine > 0.982) & (lit[:, 1] > 0.5)
+    carpet = (along > 88.0) & (normal @ SKY < -0.24) & (lit[:, 0] > 0.62)
+    shift = np.select([along < -30.0, along < 11.0, along < 32.0, along < 74.0], [-0.12, 0.04, -0.34, -0.08], -0.16)
+    value = value + shift * (0.45 + 0.55 * lit[:, 1])
+    return {"steel": spark, "red": carpet}, np.where(spark, 0.99, np.where(carpet, 0.42, value))
+
+
+def _streak(local, _model, _part):
+    """Na face chata do martelo, dois riscos de luz atravessados."""
+    across = local[:, 1] + local[:, 2] * 0.8 + local[:, 0] * 0.35
+    return {}, np.where(np.abs(across - 3.4) < 1.9, 0.22, np.where(np.abs(across + 2.0) < 0.8, 0.14, 0.0)).astype(np.float32)
+
+
+PLATE = Material("iron", shift=0.02, sheen=_polish)
+PLATE_DARK = Material("iron", shift=-0.12, sheen=_polish)
+HAMMER = Material("iron", shift=0.0, sheen=_polish, paint=_streak)
+
+
+def _ember(*half):
+    """Ferro em brasa, de uma peça desse tamanho: o miolo quase branco, as quinas
+    vermelhas e algumas crostas que já esfriaram."""
+    half = np.array(half, np.float32)
+
+    def paint(local, _model, part):
+        near = np.sort(half - np.abs(local), axis=1)[:, 1]
+        x, y, z = local.T
+        rough = np.sin(x * 0.9 + z * 0.7 + part) * np.sin(y * 0.8 + x * 0.5 + part * 2.0)
+        near = near + rough * 0.9
+        heat = np.select([near < 1.1, near < 2.2, near < 3.6, near < 5.4], [-0.70, -0.52, -0.36, -0.20], 0.0)
+        crust = np.sin(x * 0.42 + y * 0.31 + part * 1.7) * np.sin(z * 0.46 - y * 0.38 + part) > 0.80
+        return {}, np.where(crust, -0.92, heat).astype(np.float32)
+
+    def side(value, normal, *_rest):
+        return {}, value - 0.10 * (normal[:, 1] < 0.1)
+
+    return Material("fire", glow=0.95, paint=paint, sheen=side)
+
+
+HOT_BLOCK = _ember(40.0, 9.0, 9.0)
+HOT_FACE = _ember(3.8, 11.0, 11.0)
+
+
+def _warmed(material, lamp, reach=100.0):
+    """O material com a luz de uma brasa em lamp: laranja no lado que olha para ela."""
+
+    def sheen(value, normal, lit, toward, point):
+        other, value = material.sheen(value, normal, lit, toward, point) if material.sheen else ({}, value)
+        way = lamp - point
+        far = np.linalg.norm(way, axis=1)
+        glow = (toward * way).sum(axis=1) / np.maximum(far, 1e-3) * np.clip(1.0 - far / reach, 0.0, 1.0)
+        warm = (glow > 0.15) & (lit[:, 0] > 0.5)
+        other = {name: sel & ~warm for name, sel in other.items()}
+        return dict(other, fire=warm), np.where(warm, np.where(glow > 0.36, 0.75, np.where(glow > 0.25, 0.58, 0.40)), value)
+
+    return Material(material.ramp, material.gloss, material.glow, material.shift, material.paint, material.contrast, sheen)
 
 
 def _hammer(m, hand, toward, hot):
-    """Martelo de guerra: cabo de madeira, cabeça de ferro com cinta de ouro."""
+    """Martelo de guerra: cabo de madeira, cabeça de ferro com cinta de ouro. Devolve
+    onde fica a cabeça, de onde sai a luz da brasa."""
     toward = np.array(toward, float)
     toward /= np.linalg.norm(toward)
     hand = np.array(hand, float)
@@ -556,12 +621,12 @@ def _hammer(m, hand, toward, hot):
     x, y, z = toward
     pitch = math.degrees(math.acos(max(-1.0, min(1.0, y))))
     with m.push(tuple(head), (0, math.degrees(math.atan2(x, z)), 0)), m.push(rot=(pitch, 0, 0)):
-        block = HOT_IRON if hot else PLATE
-        m.box((0, 0, 0), (15.0, 9.0, 9.0), block, round=1.6)
+        m.box((0, 0, 0), (15.0, 9.0, 9.0), HOT_BLOCK if hot else HAMMER, round=1.6)
         for side in (-1, 1):
-            m.box((side * 14.6, 0, 0), (3.8, 11.0, 11.0), HOT_IRON if hot else PLATE, round=2.0)
+            m.box((side * 14.6, 0, 0), (3.8, 11.0, 11.0), HOT_FACE if hot else HAMMER, round=2.0)
             m.box((side * 10.2, 0, 0), (1.2, 9.8, 9.8), PLATE_DARK, round=0.6)
         m.box((0, 0, 0), (3.4, 9.8, 9.8), TRIM, round=0.8)
+        return m.nodes[-1].at
 
 
 def _king_head(m, armored, mood):
@@ -611,17 +676,25 @@ def _pauldron(m, side, high):
 
 
 def _cape(m, turn, spread, armored):
-    """Capa em pregas que caem em curva, com a barra dourada e a gola de arminho."""
+    """Capa em pregas que caem em curva, cada uma para um lado, com a barra desigual
+    debruada de ouro e a gola de arminho."""
+    hem = []
     for k in range(-6, 7):
-        x, hue = k * 4.0, CAPE if k % 2 else CAPE_DARK
+        ridge = k % 2
+        x, sway = k * 4.0, math.sin(turn + k * 0.5)
         top = np.array([x * 0.85, 38.0, -10.0])
-        middle = np.array([x * 1.25, 4.0 + spread * 5.0, -13.0 - spread * 6.0])
-        end = np.array([x * 1.7, -34.0 + spread * 15.0 + (k % 2) * 2.0, -13.0 - spread * 13.0 - math.sin(turn + k * 0.9) * 1.8 - abs(k) * 0.4])
+        middle = np.array([x * 1.22 + math.sin(k * 0.9 + 0.8) * 3.0, 4.0 + spread * 5.0, -13.0 - spread * 6.0 - ridge * 2.4])
+        low = -33.0 - 3.0 * math.sin(k * 2.3 + 0.5) - 3.0 * math.cos(k * 0.45)
+        end = np.array([x * 1.7 + math.sin(k * 1.9) * 1.6 + sway * 1.6, low + spread * 15.0, -13.0 - spread * 13.0 - sway * 1.8 - abs(k) * 0.4 - ridge * 3.0])
         pull = middle * 2 - (top + end) / 2
-        curve = [top * (1 - i) ** 2 + pull * 2 * i * (1 - i) + end * i**2 for i in (0.0, 0.34, 0.67, 1.0)]
-        for a, b, r in zip(curve, curve[1:], (4.0, 4.2, 4.0)):
-            m.limb(a, b, r, r - 0.1, hue, blend=1)
-        m.limb(end + (curve[2] - end) * 0.14, end, 4.2, 4.0, TRIM)
+        # As emendas de cada prega ficam numa altura, para não formarem faixas na capa.
+        off = math.sin(k * 2.6) * 0.09
+        curve = [top * (1 - i) ** 2 + pull * 2 * i * (1 - i) + end * i**2 for i in (0.0, 0.27 + off, 0.54 + off, 0.80 + off * 0.5, 1.0)]
+        for a, b, ra, rb in zip(curve, curve[1:], (3.8, 4.4, 5.0, 5.2), (4.4, 5.0, 5.2, 3.0)):
+            m.limb(a, b, ra, rb, CAPE if ridge else CAPE_DARK, blend=2.5)
+        hem.append(end)
+    for a, b in zip(hem, hem[1:]):
+        m.limb(a, b, 3.1, 3.1, TRIM)
     wide = 15.0 if armored else 20.0
     for side in (-1, 1):
         m.limb((0, 41.0, -10.6), (side * wide, 38.0, -6.6), 5.6, 5.4, ERMINE, blend=2)
@@ -763,8 +836,13 @@ def king(clip, t, armored=True):
             else:
                 _bare_arm(m, side, shoulder, elbow, end, side < 0)
             if side < 0:
-                _hammer(m, end, inside(toward, (0, 0, 0), turned), hot)
+                lamp = _hammer(m, end, inside(toward, (0, 0, 0), turned), hot)
         with m.push((0, 51.0, 4.0), (bow - lean * 0.75, -twist * 0.7, 0)):
             _king_head(m, armored, mood)
+    if hot:
+        # A brasa do martelo acende o elmo, o ombro e a coroa. A luz vem um pouco mais da
+        # frente do que ele, que está atrás da cabeça, para se ver o lado aceso.
+        lamp = lamp + np.array([0.0, 0.0, 26.0])
+        m.materials = [_warmed(each, lamp) if each in (PLATE, PLATE_DARK, TRIM, SHIRT) else each for each in m.materials]
     m.pop()
     return m
