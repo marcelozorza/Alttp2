@@ -14,11 +14,17 @@ const EMBLEM_GAP := 0.5
 const LANDMARK := 65
 ## Até quantas casas a peça do centro se afasta do trilho de um bloco pesado.
 const DODGE := 2
-## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles.
+## Enfeites soltos pelo chão, por tela da sala, e a distância entre eles e entre dois iguais,
+## em casas.
 const LITTER := 3
 const LITTER_GAP := 4.0
+const ALIKE_GAP := 8.0
 ## Do pé do enfeite ao fim da casa, em pixels do mundo.
 const LITTER_FOOT := 4.0
+## A distância entre dois montes de neve, em casas, e em quantos pixels do mundo cada um sai do
+## meio da casa dele, para um lado ou para o outro.
+const DRIFT_GAP := 8.0
+const DRIFT_SWAY := 12.0
 ## Os mecanismos (MapLegend.MECHANISMS) mais altos que a casa deles.
 const TALL: Array[StringName] = [&"crystal", &"eye", &"fan", &"pinwheel"]
 ## Faixas de casas por onde se passa de uma sala à outra, dentro da tela.
@@ -46,7 +52,7 @@ var tracks: Array[Array] = []
 var puddles: Array[Array] = []
 ## As peças dos trechos largos, do mesmo jeito.
 var patches: Array[Array] = []
-## Os enfeites soltos: [desenho, canto].
+## Os enfeites soltos: [desenho, canto, casa].
 var strewn: Array[Array] = []
 
 var _map: ChapterMap
@@ -96,8 +102,11 @@ func scatter(torches: Array[Vector2]) -> void:
 	# O chão da luta com o chefe fica limpo.
 	if not _is_lair:
 		_lay_patches()
+	var drifts: Array[Vector2i] = []
+	if _look.drifts:
+		drifts = _pile_up(torches)
 	if _look.floor_props:
-		_strew()
+		_strew(drifts)
 
 
 ## Marca as casas como ocupadas.
@@ -400,23 +409,76 @@ func _lay_patches() -> void:
 		take(ChapterMap.cells_in(Rect2i(patch[1], (patch[0] as Rect2i).size)))
 
 
-## Ossos, neve e afins: poucos, junto das paredes e fora do caminho.
-func _strew() -> void:
+## A neve que o vento encostou no pé da parede do norte: um monte por trecho, longe dos cantos,
+## das portas, das peças grandes e do calor das tochas. Devolve as casas deles.
+func _pile_up(torches: Array[Vector2]) -> Array[Vector2i]:
+	var warm: Array[Vector2i] = []
+	for corner: Vector2 in torches:
+		warm.append(ChapterMap.cell_of(corner) + Vector2i.DOWN)
+	var chosen: Array[Vector2i] = []
+	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_drift)):
+		if cell in warm or _is_near(cell, chosen, DRIFT_GAP):
+			continue
+		chosen.append(cell)
+		var prop := _pick(cell, _look.drifts)
+		# O pé da parede passa no meio do desenho.
+		var aside := (CellLot.chance(cell, 9) / 99.0 - 0.5) * DRIFT_SWAY
+		var corner := Vector2(TileAtlas.TILE / 2.0 + aside, 0.0) - prop.get_size() / 2.0
+		_drop(prop, cell, corner)
+	return chosen
+
+
+func _takes_drift(cell: Vector2i) -> bool:
+	for x: int in [-1, 0, 1]:
+		var beside := cell + Vector2i(x, 0)
+		if not _map.is_plain(beside) or _taken.has(beside):
+			return false
+		if not _map.is_wall(beside + Vector2i.UP):
+			return false
+		if _map.height_level(beside) != _map.height_level(cell):
+			return false
+	return true
+
+
+## Ossos, galhos e afins: poucos, junto das paredes, fora do caminho e longe dos montes de neve.
+func _strew(drifts: Array[Vector2i]) -> void:
 	var chosen: Array[Vector2i] = []
 	var most := LITTER * ChapterRooms.screens_in(_area).size()
 	for cell: Vector2i in CellLot.in_turn(ChapterMap.cells_in(_area).filter(_takes_litter)):
 		if chosen.size() >= most:
 			break
-		if chosen.all(func(other: Vector2i) -> bool: return other.distance_to(cell) >= LITTER_GAP):
+		if not _is_near(cell, chosen + drifts, LITTER_GAP):
 			chosen.append(cell)
 	for cell: Vector2i in chosen:
-		var kind := CellLot.chance(cell, 8) % _look.floor_props.size()
-		var prop: Texture2D = _look.floor_props[kind]
+		var prop := _pick(cell, _look.floor_props)
 		var size := prop.get_size()
-		var corner := Vector2(
-			(TileAtlas.TILE - size.x) / 2.0, TileAtlas.TILE - size.y - LITTER_FOOT
+		_drop(
+			prop,
+			cell,
+			Vector2((TileAtlas.TILE - size.x) / 2.0, TileAtlas.TILE - size.y - LITTER_FOOT)
 		)
-		strewn.append([prop, Vector2(cell) * TileAtlas.TILE + ArtTexture.snap(corner)])
+
+
+## O desenho de uma casa, sorteado entre os que não têm outro igual por perto.
+func _pick(cell: Vector2i, props: Array[Texture2D]) -> Texture2D:
+	var first := CellLot.chance(cell, 8) % props.size()
+	for i: int in props.size():
+		var prop := props[(first + i) % props.size()]
+		var alike := strewn.filter(func(other: Array) -> bool: return other[0] == prop)
+		var cells: Array[Vector2i] = []
+		cells.assign(alike.map(func(other: Array) -> Vector2i: return other[2]))
+		if not _is_near(cell, cells, ALIKE_GAP):
+			return prop
+	return props[first]
+
+
+## Põe um enfeite numa casa. corner é o canto dele, a partir do dela.
+func _drop(prop: Texture2D, cell: Vector2i, corner: Vector2) -> void:
+	strewn.append([prop, Vector2(cell) * TileAtlas.TILE + ArtTexture.snap(corner), cell])
+
+
+static func _is_near(cell: Vector2i, others: Array[Vector2i], gap: float) -> bool:
+	return others.any(func(other: Vector2i) -> bool: return other.distance_to(cell) < gap)
 
 
 func _takes_litter(cell: Vector2i) -> bool:

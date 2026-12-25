@@ -109,6 +109,8 @@ var pit_clearing: SpriteSheet
 ## O vão é o céu aberto, e o que há em volta dele está solto no ar: sem parede de buraco nem
 ## sombra dos lados (RoomPainter).
 var open_sky := false
+## A sombra das paredes começa na diagonal na ponta delas, em vez de um corte reto (RoomPainter).
+var slants_shade := false
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
 ## Cor em que some quem cai num buraco.
@@ -141,6 +143,8 @@ var lights_emblem := false
 ## O lampião pendurado que faz a mesma coisa onde não há céu por cima.
 var ceiling_lamp: Texture2D
 var floor_props: Array[Texture2D] = []
+## Os montes de neve encostados no pé da parede do norte, onde há neve (RoomFloor).
+var drifts: Array[Texture2D] = []
 ## A folha das peças dos trechos largos de piso (FloorPatches), o pedaço de cada uma nela, em
 ## casas, quantas vezes cada uma já saiu nesta dungeon e quantas, das primeiras, vão aos pares.
 var patches: Texture2D
@@ -280,7 +284,22 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._hang(load("res://art/mitten_line.res"), load("res://art/mitten_line_loop.res"))
 			theme._hang(load("res://art/trophy_fish.res"))
 			theme._hang(load("res://art/snowshoes.res"))
-			theme.floor_props = [preload("res://art/snow_pile.res")]
+			theme.drifts = [
+				load("res://art/drift_west.res"),
+				load("res://art/drift_small_east.res"),
+				load("res://art/drift_low.res"),
+				load("res://art/drift_east.res"),
+				load("res://art/drift_small_west.res"),
+			]
+			var litter: Array[Texture2D] = [
+				load("res://art/branch_dry.res"),
+				load("res://art/stones_capped.res"),
+				load("res://art/branch_bent.res"),
+				load("res://art/stones_few.res"),
+			]
+			# A luva é uma só para cada oito dos outros.
+			theme.floor_props = litter + litter
+			theme.floor_props.append(load("res://art/mitten_lost.res"))
 			theme._stand(load("res://art/snow_hound.res"))
 			theme._stand(load("res://art/fish_rack.res"))
 			var lantern: Texture2D = load("res://art/snow_lantern.res")
@@ -297,6 +316,7 @@ static func by_name(theme_name: String) -> DungeonTheme:
 			theme._kindle(camp, Vector2(27.0, 38.0), TORCH_REACH)
 			theme._host_boss(load("res://art/lair_ice.res"), load("res://art/arena_ice.res"))
 			theme.has_fish = true
+			theme.slants_shade = true
 			theme.wall_detail_chance = 34
 			theme.soil = &"frost"
 			theme.ambient = Color(0.84, 0.90, 1.0)
