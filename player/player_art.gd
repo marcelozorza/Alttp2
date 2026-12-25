@@ -2,17 +2,14 @@ class_name PlayerArt
 extends Node2D
 ## O desenho do Giorgino, o nó que sobe e cresce no pulo enquanto a sombra e a
 ## colisão ficam no chão. Escolhe o quadro pela postura, pela frente e pela
-## ferramenta em uso, e mostra o golpe recebido, o golpe carregado, a trava da
-## espada e o cansaço. Só lê o estado do personagem (player/player.gd), que
-## chama refresh no fim de cada passo da física.
+## ferramenta em uso, e mostra o golpe recebido, a trava da espada e o cansaço.
+## Só lê o estado do personagem (player/player.gd), que chama refresh no fim de
+## cada passo da física.
 
 ## Clarão sobre o desenho sem vida (world/lighting/body.gdshader). A corrida não tem
 ## tom: o desenho inclinado e os passos rápidos bastam (pedido de Marcelo em
 ## 2026-11-08).
 const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
-## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.7)
-const CHARGED_BLINK_TICKS := 8
 ## Quanto do corpo aparece, por dentro do contorno, no pisca de quem acabou de apanhar, e
 ## os ticks do pisca. O contorno fica, senão ele some no piso claro.
 const FADED := 0.3
@@ -159,8 +156,6 @@ func _flash() -> Color:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	if _sword.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
-		return CHARGED_FLASH
 	return Hit.NO_FLASH
 
 
@@ -215,13 +210,15 @@ func _show_frame() -> void:
 		_still_since = Clock.tick
 	if not busy:
 		_pose_rest(goo)
+	_sword.drawn_back = _toward if _clip == &"brace" or _clip == &"prowl" else Vector2.ZERO
 	if _clip == &"leap":
 		# Do impulso ao alto do pulo e à queda, pela velocidade.
 		_show_sized(&"goo" if goo else &"clean", _player.leap.progress())
 	elif _clip == &"swing" and _grown_height > 0.0:
 		_show_sized(&"swing", (_elapsed + 0.5) / SHEET.duration(&"swing_down"))
 	else:
-		var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
+		var clean := not goo or _clip == &"swing" or _clip == &"spin"
+		var sheet := SHEET if clean else GOO_SHEET
 		var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
 		sheet.apply(_body, index, _toward.x < 0.0)
 		_body.scale = Vector2.ONE
@@ -260,11 +257,16 @@ func _pose_harm() -> bool:
 
 
 ## O golpe mantém a direção em que saiu, mesmo que a frente já tenha virado para o
-## próximo. No giro do golpe carregado, o corpo gira com a lâmina.
+## próximo. No giro do golpe carregado, há um quadro para cada ângulo da lâmina, sem
+## espelho.
 func _pose_swing() -> bool:
 	if not _sword.is_out():
 		return false
-	_toward = _sword.body_direction()
+	if _sword.is_spinning():
+		_toward = Vector2.DOWN
+		var poses := SHEET.length(&"spin")
+		return _pose(&"spin", posmod(roundi(-_sword.blade_angle() / TAU * poses), poses))
+	_toward = _sword.direction
 	return _pose(&"swing", _sword.swing_tick())
 
 
@@ -302,21 +304,25 @@ func _pose_gesture(goo: bool) -> bool:
 	return _pose(_gesture, elapsed, left)
 
 
+## Com o botão do ataque apertado, a espada e a carga seguem à vista também contra a parede.
 func _pose_push() -> bool:
-	return Clock.tick < _push_until and _pose(&"push", Clock.tick)
+	var pushing := Clock.tick < _push_until and not _sword.is_charging()
+	return pushing and _pose(&"push", Clock.tick)
 
 
 func _pose_walk() -> bool:
 	if _player.state == Player.State.RUN:
 		return _pose(&"run", Clock.tick)
 	var pace := 2 if _player.sprint.is_tired() else 1
-	return _is_moving() and _pose(&"walk", Clock.tick / pace)
+	var clip := &"prowl" if _sword.is_charging() else &"walk"
+	return _is_moving() and _pose(clip, Clock.tick / pace)
 
 
-## Parado, ele respira, pisca e, limpo, tem as suas manias.
+## Parado, ele respira, pisca e, limpo, tem as suas manias. Com o botão do ataque
+## apertado, segura a espada recuada.
 func _pose_rest(goo: bool) -> void:
-	_pose(&"idle", Clock.tick)
-	if goo:
+	_pose(&"brace" if _sword.is_charging() else &"idle", Clock.tick)
+	if goo or _sword.is_charging():
 		return
 	var still := Clock.tick - _still_since
 	var habit := _habit(still, _toward)

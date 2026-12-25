@@ -93,22 +93,64 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     return out
 
 
-def crescent(size, center, radius, head, length, width, ramp="steel", fade=1.0, clockwise=True):
-    """Rastro de um golpe: a lua entre o ângulo da lâmina (head) e o de trás.
-    Ângulos em radianos na tela, com zero para a direita e o sentido do
-    relógio positivo."""
-    x, y = grid(*size)
-    dx, dy = x - center[0], y - center[1]
-    r = np.hypot(dx, dy)
-    angle = np.arctan2(dy, dx)
-    behind = (head - angle if clockwise else angle - head) % math.tau
-    u = behind / max(length, 1e-3)
-    inside = u <= 1
-    thick = width * np.clip(1 - u, 0, 1) ** 0.65 * np.clip(u * 9 + 0.25, 0, 1)
-    edge = radius - r
-    depth = np.where(inside & (edge > -0.5) & (edge < thick), 1 - np.clip(edge, 0, None) / np.maximum(thick, 0.01), -1)
-    value = np.where(depth >= 0, depth * 0.62 + (1 - u) * 0.5, -1) * fade
-    return levels(value, ramp, (0.0, 0.34, 0.56, 0.78), (2, 3, 4, 5), (110, 170, 225, 255))
+def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, reach=75.0, ramp="steel", samples=3):
+    """Rastro de um golpe: riscos opacos que nascem na lâmina e afinam para trás, com o chão
+    à vista entre eles. A lâmina é a reta que vai de grip, onde está a pata, ao ponto do
+    alcance no ângulo dela, em graus na tela, no sentido do relógio.
+
+    Cada risco traz a distância do eixo à beira de fora dele, na lâmina e no fim, a
+    grossura na lâmina, de quantos a quantos graus atrás dela ele vai e o quanto ele já
+    nasce escuro. O que não começa na lâmina é um pedaço solto, fino nas duas pontas. taper
+    diz quão depressa os riscos afinam. light é a luz que estica a lâmina até o alcance: a
+    que distância da pata ela começa, a meia largura ali e a da ponta."""
+    width, height = size
+    y, x = (np.mgrid[0 : height * samples, 0 : width * samples] + 0.5) / samples
+    x, y = x - center[0], y - center[1]
+    r = np.hypot(x, y)
+    end = reach * np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
+    along = end - np.array(grip, float)
+    length = float(np.linalg.norm(along))
+    along /= length
+    # O ângulo da reta da lâmina a cada distância do eixo, e o quanto o ponto está atrás dela.
+    inward = float(end @ along)
+    step = inward - np.sqrt(np.clip(inward**2 - reach**2 + r**2, 0, None))
+    edge = np.degrees(np.arctan2(end[1] - along[1] * step, end[0] - along[0] * step))
+    behind = (edge - np.degrees(np.arctan2(y, x))) * (1 if clockwise else -1)
+    behind = (behind + 60.0) % 360.0 - 60.0
+    tone = np.full(r.shape, -1.0)
+    fade = max([32.0, *(0.42 * streak[4] for streak in streaks)])
+    for i, (outer, far, thick, start, stop, *look) in enumerate(streaks):
+        u = (behind - start) / (stop - start)
+        rim = outer + (far - outer) * np.clip(u, 0, 1) ** 0.8
+        if start <= 0 and outer >= reach:
+            # Junto da lâmina o rastro fica mais curto, e a ponta dela aparece.
+            rim -= 5.0 * np.clip(1 - behind / 12.0, 0, 1) ** 1.6
+        body = thick * np.clip(1 - u, 0, 1) ** taper
+        if start > 0:
+            body = thick * np.clip(u / 0.3, 0, 1) ** 0.6 * np.clip((1 - u) / 0.7, 0, 1) ** taper
+        # Um fio comprido e liso parece traço de compasso: no fim, o risco se parte, em
+        # pedaços cada vez menores.
+        wave = np.sin(behind * 0.37 + i * 2.1) + 0.7 * np.sin(behind * 0.21 + i * 1.3)
+        whole = wave > 0.9 - 1.3 * body
+        body = np.maximum(body, 1.2)
+        inside = (u >= 0) & (u <= 1) & (r <= rim) & (r > rim - body) & whole
+        shade = (look[0] if look else 0.0) + behind / fade + 1.3 * np.clip((rim - r) / body, 0, 1)
+        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 3))), tone)
+    if light:
+        begin, base, tip = light
+        out = (x - grip[0]) * along[0] + (y - grip[1]) * along[1]
+        side = np.abs((x - grip[0]) * along[1] - (y - grip[1]) * along[0])
+        share = np.clip((out - begin) / (length - begin), 0, 1)
+        tone = np.where((out >= begin) & (out <= length) & (side <= base + (tip - base) * share), 5.0, tone)
+    blocks = tone.reshape(height, samples, width, samples).transpose(0, 2, 1, 3).reshape(height, width, -1)
+    full = blocks >= 0
+    count = full.sum(axis=2)
+    mean = np.where(full, blocks, 0).sum(axis=2) / np.maximum(count, 1)
+    image = blank(width, height)
+    solid = count * 2 >= samples * samples
+    image[solid, :3] = np.array(palette.ramp(ramp), np.uint8)[np.rint(mean[solid]).astype(int)]
+    image[solid, 3] = 255
+    return image
 
 
 def soft_shadow(width, height, alphas=(46, 78, 104)):

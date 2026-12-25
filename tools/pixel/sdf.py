@@ -125,6 +125,10 @@ class Model:
     def pop(self):
         self._stack.pop()
 
+    def here(self):
+        """A transformação em que se está."""
+        return self.nodes[self._stack[-1]]
+
     def __enter__(self):
         return self
 

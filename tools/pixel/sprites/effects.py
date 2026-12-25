@@ -1,10 +1,12 @@
 """Efeitos: chamas, rastro da espada e sombra do chão."""
 
+import functools
 import math
 
 import numpy as np
 
 from .. import fx, ground, palette, sdf
+from ..models import giorgino
 from ..models.debris import chunk
 from ..sheet import Sheet, Still
 
@@ -15,39 +17,123 @@ def _flame_sheet(name, size, foot, ramp="fire", ticks=5, **options):
     return Sheet(name, size, foot, loose=True).run("burn", lambda t: fx.flame(*size, t, ramp, **options), FLAMES, ticks)
 
 
+# Os riscos do rastro em cada quadro do golpe (ver fx.slash), do de fora para o de dentro, e
+# a luz que estica a lâmina. Na varredura cheia eles são grossos. No fim se partem, e
+# sobram pedaços soltos.
+CUTS = (
+    ((), None),
+    (((75, 75, 16, 0, 37), (62, 65, 13, 0, 27), (49, 52, 8, 0, 16)), (13, 3.0, 1.0)),
+    (((75, 73, 14, 0, 80), (62, 63, 12, 0, 56), (49, 51, 8, 0, 34), (66, 65, 2.0, 50, 72, 0.8), (54, 54, 1.8, 36, 52, 1.0)), (14, 2.8, 1.0)),
+    (((75, 74, 11, 0, 48), (65, 66, 7, 0, 32), (56, 57, 4, 0, 17), (74, 73, 4.4, 51, 77, 0.4), (66, 65, 3.2, 35, 55, 0.6), (73, 72, 2.6, 81, 98, 1.0)), (20, 2.4, 0.8)),
+    (((54, 70, 4.6, 5, 26, 0.7), (74, 74, 5.0, 25, 42, 0.3), (63, 67, 3.6, 13, 28, 0.6), (73, 72, 3.4, 46, 61, 0.8)), None),
+)
+# O giro: um quadro por tick da volta e os que ela leva para sumir, e as faíscas que ele
+# deixa para trás: o tick em que cada uma nasce, a que distância do eixo e o tamanho.
+ROUND, FADE = 16, 4
+SPARKS = ((2, 66, 5), (5, 71, 4), (7, 62, 5), (10, 70, 5), (12, 64, 4), (15, 69, 5))
+# A carga na ponta da espada cresce em quadros de 3 ticks, até o clarão de pronta.
+CHARGE = 10
+
+
 def _slash():
     """Rastro do golpe, no mesmo passo dos quadros de golpe do Giorgino, com o
     eixo da varredura na origem. O giro tem um quadro por tick."""
     size = (162, 162)
     sheet = Sheet("slash", size, (81, 81))
-    fronts = {"down": 90.0, "up": -90.0, "side": 0.0}
-    steps = ((0.0, 0.0, 1.0), (0.24, 0.24, 1.0), (0.62, 0.55, 1.0), (0.92, 0.62, 0.86), (1.0, 0.46, 0.6))
-    for side, front in fronts.items():
-        way = 1 if side == "side" else -1
+    sides = (("down", 0.0), ("up", 180.0), ("side", 90.0))
+    for side, yaw in sides:
         draws = []
-        for done, tail, fade in steps:
-            head = math.radians(front + way * (-74 + 148 * done))
-            length = math.radians(148 * tail)
-            draws.append(
-                lambda head=head, length=length, fade=fade, way=way: fx.crescent(
-                    size, (81, 81), 75, head, length, 26 * fade, "steel", fade, way > 0
-                )
-                if length > 0
-                else fx.blank(*size)
-            )
+        for step, (streaks, light) in enumerate(CUTS):
+            grip = giorgino.swing(step / 4, yaw).grip
+            angle = giorgino.cut_angle(step, yaw)
+            draws.append(functools.partial(fx.slash, size, (81, 81), grip, angle, side == "side", streaks, light))
         sheet.clip(f"cut_{side}", draws, 2, loop=False)
-    draws = []
-    for i in range(20):
-        done = min(1.0, i / 16)
-        fade = 1.0 if i <= 16 else 1 - (i - 16) / 5
-        head = math.radians(90 - 360 * done)
-        length = math.radians(min(300.0, 24 + 360 * done) * (1.0 if i <= 16 else fade))
-        draws.append(
-            lambda head=head, length=length, fade=fade: fx.crescent(
-                size, (81, 81), 75, head, length, 32 * fade, "gold", fade, False
-            )
-        )
-    return sheet.clip("spin", draws, 1, loop=False)
+    sheet.clip("spin", [functools.partial(_whirl, i) for i in range(ROUND + FADE)], 1, loop=False)
+    for side, yaw in sides:
+        pose = giorgino.brace(0.0, yaw)
+        sheet.run(f"charge_{side}", functools.partial(_charge, pose.grip, pose.tip), CHARGE, 3, loop=False)
+        sheet.run(f"ready_{side}", functools.partial(_ready, pose.grip, pose.tip), 4, 4)
+        sheet.born(f"ready_{side}", [functools.partial(_burst, pose.grip, pose.tip, i) for i in range(4)], 2)
+    return sheet
+
+
+def _whirl(tick):
+    """O rastro do giro de quem olha para a direita, que começa embaixo e dá a volta pela
+    direita. O risco de fora é de ouro."""
+    size = (162, 162)
+    done = min(tick, ROUND) * 360.0 / ROUND
+    # Acabada a volta, os riscos se soltam da lâmina e se apagam.
+    loose = max(0, tick - ROUND)
+    left, start = 1.0 - loose / (FADE + 0.6), loose * 9.0
+    angle = 90.0 - done
+    ray = np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
+    long = min(236.0, done + 14.0) * left
+    gold = [(75, 74, 16 * left, start, long * 0.80), (71, 73, 4 * left, start, long)]
+    pale = [(62, 64, 13 * left, start * 1.4, long * 0.62), (49, 54, 9 * left, start * 0.8, long * 0.36)]
+    if done > 90:
+        gold += [(74, 73, 3.4 * left, long * 0.66, long * 0.66 + 34, 0.4), (68, 67, 1.8, long * 0.44, long * 0.72, 1.0), (72, 71, 2.6 * left, long + 5, long + 24, 0.6)]
+        pale += [(64, 63, 2.6 * left, long * 0.62, long * 0.62 + 24, 0.4), (54, 54, 1.8 * left, long * 0.38, long * 0.38 + 26, 0.6)]
+    light = None if loose else (14, 3.0, 1.0)
+    out = fx.slash(size, (81, 81), ray * 16, angle, False, pale, light, 1.7)
+    out = fx.over(fx.slash(size, (81, 81), ray * 16, angle, False, gold, taper=1.7, ramp="gold"), out)
+    for born, far, arm in SPARKS:
+        age = tick - born
+        if 0 <= age < 7:
+            turn = math.radians(90.0 - born * 360.0 / ROUND + 9.0)
+            far += age * 0.8
+            _glint(out, 81 + math.cos(turn) * far, 81 + math.sin(turn) * far, arm * (1 - age / 7))
+    return out
+
+
+def _on_blade(out, grip, tip, share, wide, color):
+    """Um fio de luz ao longo da lâmina, da ponta até share dela."""
+    along = tip - grip
+    x, y = fx.grid(out.shape[1], out.shape[0])
+    dx, dy = x - 81 - grip[0], y - 81 - grip[1]
+    length = math.hypot(*along)
+    out_way, aside = (dx * along[0] + dy * along[1]) / length, np.abs(dx * along[1] - dy * along[0]) / length
+    out[(out_way > length * (1 - share)) & (out_way < length) & (aside < wide)] = (*palette.rgb(color), 255)
+    return out
+
+
+def _charge(grip, tip, t):
+    """A carga que cresce na ponta da lâmina: grãos de luz vêm até ela, e o brilho aumenta."""
+    out = fx.blank(162, 162)
+    if t > 0.3:
+        _on_blade(out, grip, tip, 0.7 * (t - 0.3), 1.1, "#fff4b8")
+    x, y = 81 + tip[0], 81 + tip[1]
+    for i in range(6):
+        phase = (t * 3.0 + i * 0.4) % 1.0
+        turn = i * 2.4 + 0.7
+        far = 21 * (1 - phase)
+        px, py = int(x + math.cos(turn) * far), int(y + math.sin(turn) * far)
+        if far > 4:
+            grain = 1 + int(phase * 1.6 + t * 0.8)
+            out[py : py + grain, px : px + grain] = (*palette.rgb("#fff4b8" if phase > 0.5 else "#fbd45e"), 255)
+    return _glint(out, x, y, 1.6 + 7.4 * t + (1.4 if round(t * (CHARGE - 1)) % 2 else 0.0))
+
+
+def _ready(grip, tip, t):
+    """Carga pronta: a lâmina acesa e a estrela da ponta pulsando."""
+    out = _on_blade(fx.blank(162, 162), grip, tip, 0.86, 1.6, "#fbd45e")
+    _on_blade(out, grip, tip, 0.86, 0.7, palette.WHITE)
+    return _glint(out, 81 + tip[0], 81 + tip[1], (7, 9, 8, 6)[round(t * 4)])
+
+
+def _burst(grip, tip, step):
+    """O clarão da hora em que a carga fica pronta: uma estrela grande e raios curtos, que
+    se soltam dela e somem."""
+    out = _on_blade(fx.blank(162, 162), grip, tip, 0.86, (2.6, 2.4, 2.0, 1.6)[step], "#fff4b8")
+    x, y = 81 + tip[0], 81 + tip[1]
+    for i in range(9):
+        turn = i / 9 * math.tau + 0.35
+        near, far = ((4, 9), (9, 17), (16, 22), (21, 24))[step]
+        far -= 3 * (i % 2)
+        for reach in np.arange(near, far, 0.5):
+            wide = 2 if reach < (near + far) / 2 and step < 3 else 1
+            px, py = int(x + math.cos(turn) * reach), int(y + math.sin(turn) * reach)
+            out[py : py + wide, px : px + wide] = (*palette.rgb(("#fff4b8", "#fff4b8", "#fbd45e", "#e6a531")[step]), 255)
+    return _glint(out, x, y, (11, 16, 13, 9)[step])
 
 
 def _light():
