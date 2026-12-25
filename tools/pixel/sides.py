@@ -25,7 +25,8 @@ THIN = (INK, 3, 3, 2, 1, 1)
 # Quanto cada parede clareia ou escurece: a luz vem do alto e da esquerda.
 LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
 # Na mina, os lampiões ficam quase todos na parede do norte. A rocha das outras clareia mais que
-# a dela, tantas vezes, para as quatro faces se lerem contra o piso.
+# a dela, tantas vezes, para as quatro faces se lerem contra o piso. Nas ruínas, quem clareia as
+# três é o "far" do tema.
 FAR_LIFT = {"e": 3.6, "w": 2.6, "n": 4.4}
 
 
@@ -83,7 +84,8 @@ def face(spec, seed, side, tall):
     pieces = np.unique(labels(spec, seed, tall), return_inverse=True)[1].reshape(tall, LONG)
     seen = turned(pieces, side)
     at = turned(np.mgrid[0:tall, 0:LONG][0], side)
-    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + LIGHT[side]
+    light = LIGHT[side] + spec.get("far", 0)
+    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + light
     if spec["face"] == "planks":
         value += turned(_planks(seed, tall), side)
     else:

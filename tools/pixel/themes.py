@@ -645,7 +645,7 @@ THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
-    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6),
+    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
     "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", hole=dict(deep=1)),
