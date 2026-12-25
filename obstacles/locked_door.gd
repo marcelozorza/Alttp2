@@ -22,6 +22,8 @@ signal unlocked
 const LEAVES := preload("res://art/door_leaves.res")
 const TWINKLE := preload("res://art/twinkle.res")
 const LOCK_LIGHT := Color(0.62, 0.5, 0.24)
+## Ticks do brilho da fechadura que ficam de fora, no começo.
+const LOCK_LEAD := 6
 ## Altura da fechadura acima do chão.
 const LOCK_HEIGHT := 16.0
 ## Ticks entre duas tremidas, para o portão não tremer sem parar com o personagem encostado.
@@ -130,10 +132,10 @@ func _try_open(player: Player, now: int) -> void:
 		Sfx.play(&"boss_gate_locked" if needs_boss_key else &"door_locked", self, size)
 
 
-## A fechadura brilha quando a chave entra.
+## A fechadura brilha quando a chave entra. O brilho começa já grande e some com as folhas.
 func _flash_lock() -> void:
 	var at := global_position + _middle() - Vector2(0.0, LOCK_HEIGHT)
-	OneShot.spawn(self, TWINKLE, &"pop", at)
+	OneShot.spawn(self, TWINKLE, &"pop", at, true, -LOCK_LEAD)
 	Lighting.burst(at, 60.0, LOCK_LIGHT, 12)
 
 

@@ -24,6 +24,9 @@ extends RefCounted
 ##
 ## A tocha, o olho e o cata-vento seguem a mesma regra e têm a mesma classe mãe,
 ## RoomTrigger. Sem objetos registrados, nada age.
+##
+## Do objeto acionado, ou do último inimigo da arena, sai um fio de centelhas até cada porta
+## que ele moveu (mechanics/spark_thread.gd).
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
@@ -77,7 +80,7 @@ func doors_of(room: Rect2i, kind: ChapterMap.Block) -> Array:
 func add_crystal(crystal: Crystal, room: Rect2i) -> void:
 	var scope := EVERYWHERE if one_crystal else room
 	_crystals.get_or_add(scope, []).append(crystal)
-	crystal.struck.connect(_on_crystal_struck.bind(scope))
+	crystal.struck.connect(_on_crystal_struck.bind(crystal, scope))
 
 
 ## A tocha, o olho ou o cata-vento de uma sala, e o tipo das portas que abre.
@@ -88,7 +91,8 @@ func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> 
 
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
 	_plates.get_or_add(room, []).append(plate)
-	plate.changed.connect(_on_plate_changed.bind(room))
+	plate.changed.connect(_on_plate_changed.bind(plate, room))
+	plate.ticked.connect(_on_plate_ticked.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
@@ -133,12 +137,12 @@ func enemy_died(room: Rect2i) -> void:
 		_spawn_wave(room)
 
 
-## A sala ficou limpa: as portas de combate abrem.
-func room_cleared(room: Rect2i) -> void:
+## A sala ficou limpa: as portas de combate abrem. at é onde caiu o último inimigo.
+func room_cleared(room: Rect2i, at: Vector2) -> void:
 	if room == _locked:
 		_locked = Rect2i()
 		Sfx.play(&"solved")
-	_set_open(room, ChapterMap.Block.SHUTTER, true)
+	_set_open(room, ChapterMap.Block.SHUTTER, true, false, PackedVector2Array([at]))
 
 
 ## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
@@ -162,7 +166,7 @@ func restore(state: Dictionary) -> void:
 		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
 			_set_open(key[0], key[1], true, true)
 	for room: Rect2i in state["crystals"]:
-		_set_crystals(room, state["crystals"][room], true)
+		_set_crystals(room, state["crystals"][room])
 
 
 ## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
@@ -193,39 +197,68 @@ func _spawn_wave(room: Rect2i) -> void:
 	Sfx.play(&"ambush")
 
 
-func _on_crystal_struck(room: Rect2i) -> void:
-	_set_crystals(room, not _crystal_on.get(room, false))
+func _on_crystal_struck(crystal: Crystal, room: Rect2i) -> void:
+	_set_crystals(room, not _crystal_on.get(room, false), crystal)
 
 
-## Põe a sala num dos dois estados do cristal.
-func _set_crystals(room: Rect2i, on: bool, silently := false) -> void:
+## Põe a sala num dos dois estados do cristal. Sem um cristal golpeado, em silêncio.
+func _set_crystals(room: Rect2i, on: bool, struck: Crystal = null) -> void:
 	_crystal_on[room] = on
 	for crystal: Crystal in _crystals.get(room, []):
-		crystal.lit = on
-	_set_open(room, ChapterMap.Block.BARRIER, on, silently)
-	_set_open(room, ChapterMap.Block.BARRIER_ALT, not on, silently)
+		crystal.turn(on, not struck)
+	var causes := PackedVector2Array([struck.heart()] if struck else [])
+	_set_open(room, ChapterMap.Block.BARRIER, on, not struck, causes)
+	_set_open(room, ChapterMap.Block.BARRIER_ALT, not on, not struck, causes)
 
 
 ## Com todos ligados ao mesmo tempo, as portas abrem e nenhum desliga mais.
 func _on_trigger_changed(room: Rect2i, kind: ChapterMap.Block) -> void:
 	var triggers: Array = _triggers[[room, kind]]
 	if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.is_on()):
+		var causes := PackedVector2Array()
 		for trigger: RoomTrigger in triggers:
 			trigger.hold()
-		_set_open(room, kind, true)
+			causes.append(trigger.heart())
+		_set_open(room, kind, true, false, causes)
 		Sfx.play(&"solved")
 
 
-func _on_plate_changed(_active: bool, room: Rect2i) -> void:
+## A porta que fecha porque o tempo acabou não foi movida por ninguém, e por isso não tem fio.
+func _on_plate_changed(active: bool, plate: TimedPlate, room: Rect2i) -> void:
 	var any_active := false
-	for plate: TimedPlate in _plates.get(room, []):
-		any_active = any_active or plate.active
-	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
+	for other: TimedPlate in _plates[room]:
+		any_active = any_active or other.active
+	var causes := PackedVector2Array([plate.global_position] if active else [])
+	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active, false, causes)
 
 
-func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool, silently := false) -> void:
+## As portas avisam que vão fechar pela placa em que sobra mais tempo.
+func _on_plate_ticked(left: int, room: Rect2i) -> void:
+	if _plates[room].any(func(plate: TimedPlate) -> bool: return plate.left() > left):
+		return
+	for door: MechDoor in doors_of(room, ChapterMap.Block.TIMED_GATE):
+		door.warn(left <= TimedPlate.LAST_MARKS)
+
+
+## causes são os lugares do que moveu as portas.
+func _set_open(
+	room: Rect2i,
+	kind: ChapterMap.Block,
+	open: bool,
+	silently := false,
+	causes := PackedVector2Array()
+) -> void:
 	for door: MechDoor in doors_of(room, kind):
-		door.set_open(open, silently)
+		door.set_open(open, silently, causes if _is_near(door) else PackedVector2Array())
+
+
+## A porta da sala em curso, ou a de uma vizinha que aparece na tela. O cristal que vale para a
+## dungeon inteira move muitas outras, e um fio até elas só confundiria.
+func _is_near(door: MechDoor) -> bool:
+	var area := Rect2(door.global_position, door.size)
+	if _rooms.of_point(area.get_center()) == _rooms.current:
+		return true
+	return Stage.view_of(door).intersects(area)
 
 
 ## A sala por que uma porta responde: a dela, ou todas, a barreira de um cristal que

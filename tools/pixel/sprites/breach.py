@@ -19,6 +19,9 @@ HEAP_PUFFS = 10
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
 PIECES = {"big": (9.5, 8.6, 9.0), "mid": (6.4, 5.4, 5.8), "small": (3.6, 3.0, 3.3, 2.6)}
+# A poeira tem a cor da parede. A das ruínas sai da pedra embaixo do musgo, no tom do piso: verde,
+# ela parecia um arbusto nascendo na passagem.
+DUST = {"moss": "moss_slab"}
 
 
 def _name(w, h, sideways):
@@ -46,10 +49,11 @@ def _dust(sheet, ramp, name="dust"):
     return sheet
 
 
-def _broken(sheet, face, ramp, **options):
-    """Os pedaços e a poeira do que é feito disto, na rampa da parede ou do piso."""
+def _broken(sheet, face, ramp, dust=None, **options):
+    """Os pedaços e a poeira do que é feito disto, na rampa da parede ou do piso. dust é a rampa
+    da poeira que não tem a cor dos pedaços."""
     shapes = {"bricks": ("bricks", "rock"), "rock": ("rock",), "planks": ("planks",)}[face]
-    return _dust(_pieces(sheet, shapes, ramp, 1.25 if face == "planks" else 1.0, **options), ramp)
+    return _dust(_pieces(sheet, shapes, ramp, 1.25 if face == "planks" else 1.0, **options), dust or ramp)
 
 
 def _theme(name):
@@ -57,7 +61,7 @@ def _theme(name):
     for size in SIZES:
         sheet.clip(_name(*size), [partial(breach.cracked, name, *size)])
         sheet.clip("rest_" + _name(*size), [partial(breach.rest, name, *size)])
-    return _broken(sheet, breach.matter(name), themes.THEMES[name]["w"])
+    return _broken(sheet, breach.matter(name), themes.THEMES[name]["w"], DUST.get(name))
 
 
 def _rubble(name):

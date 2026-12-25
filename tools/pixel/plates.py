@@ -54,29 +54,32 @@ def _grain(seed, shape=(S, S)):
     return fbm(shape, 8, seed, 2) - 0.5
 
 
-def switch(pressed):
-    """Interruptor quadrado com a gema em losango, a mesma do bloco pesado."""
+def switch(down=0.0, hot=0.66):
+    """Interruptor quadrado com a gema em losango, a mesma do bloco pesado. down é quanto ele já
+    afundou, de 0 a 1. No fundo a gema acende, e hot é a força dela."""
     x, y = grid()
     image = fx.blank(S, S)
     grain = _grain(3)
+    lit = down >= 1.0
     layer(image, box(x, y, 21, 20, 4), "iron", 0.46, 2.0, 1.6, grain=grain)
     layer(image, box(x, y, 17, 16, 3), "iron", 0.08, 2.0, -1.4, line=False)
-    drop = 1 if pressed else -2
-    if not pressed:
+    drop = round(-2 + 3 * down)
+    if not lit:
         layer(image, box(x, y - 2.5, 15.5, 13.5, 3), "slate", 0.22, 2.0, 0.6)
-    layer(image, box(x, y - drop, 15.5, 13.5, 3), "slate", 0.40 if pressed else 0.62, 2.4, 1.8, grain=grain)
+    layer(image, box(x, y - drop, 15.5, 13.5, 3), "slate", 0.62 - 0.22 * down, 2.4, 1.8, grain=grain)
     gem = diamond(x, y - drop, 10.5)
     layer(image, gem, "gold", 0.62, 1.5, 1.6)
-    layer(image, gem - 2.4, "fire" if pressed else "red", 0.5, 3.0, 2.4, glow=0.66 if pressed else None)
+    layer(image, gem - 2.4, "fire" if lit else "red", 0.5, 3.0, 2.4, glow=hot if lit else None)
     return image
 
 
-def dial(left=0.0):
-    """Placa de tempo: disco com doze marcas no sulco. left é a fração do tempo
-    que resta, e zero é a placa solta."""
+def dial(left=0.0, down=None, hot=0.72):
+    """Placa de tempo: disco com doze marcas no sulco. left é a fração do tempo que resta, e zero
+    é a placa solta. down e hot são os mesmos do interruptor."""
     x, y = grid()
     image = fx.blank(S, S)
-    lit = left > 0
+    down = float(left > 0) if down is None else down
+    lit = down >= 1.0
     grain = _grain(5)
     layer(image, disc(x, y, 22.5), "iron", 0.46, 2.0, 1.6, grain=grain)
     layer(image, disc(x, y, 19), "iron", 0.10, 1.5, -1.2, line=False)
@@ -90,12 +93,12 @@ def dial(left=0.0):
     image[groove, :3] = dark
     image[groove & on & lit, :3] = bright
     image[groove & on & lit & (radius < 15.2), :3] = palette.ramp("green")[5]
-    drop = 1 if lit else -2
+    drop = round(-2 + 3 * down)
     if not lit:
         layer(image, disc(x, y - 2.0, 12.4), "slate", 0.22, 2.0, 0.6)
-    layer(image, disc(x, y - drop, 12.4), "slate", 0.42 if lit else 0.62, 2.2, 1.8, grain=grain)
+    layer(image, disc(x, y - drop, 12.4), "slate", 0.62 - 0.20 * down, 2.2, 1.8, grain=grain)
     layer(image, disc(x, y - drop, 7.2), "gold", 0.60, 1.4, 1.5)
-    layer(image, disc(x, y - drop, 5.4), "green", 0.52, 3.0, 2.2, glow=0.72 if lit else None)
+    layer(image, disc(x, y - drop, 5.4), "green", 0.52, 3.0, 2.2, glow=hot if lit else None)
     if not lit:
         shine = np.hypot(x + 1.8, y - drop + 2.2) < 1.3
         image[shine, :3] = palette.ramp("green")[6]
@@ -175,12 +178,15 @@ def sill(lying, first, last):
     return image
 
 
-def socket(ramp):
-    """Buraco de uma estaca, com o aro esmaltado na cor dela."""
+def socket(ramp, heat=None):
+    """Buraco de uma estaca, com o aro esmaltado na cor dela. heat é a força do aro que arde
+    quando a grade se move, e a cor dele também chega ao fundo do buraco."""
     x, y = grid()
     image = fx.blank(S, S)
-    layer(image, disc(x, y, 11.6, 0.55), ramp, 0.55, 1.2, 1.4)
+    layer(image, disc(x, y, 11.6, 0.55), ramp, 0.55, 1.2, 1.4, glow=heat)
     layer(image, disc(x, y, 10.0, 0.42), "iron", 0.0, 1.0, 0.0, line=False)
+    if heat:
+        layer(image, disc(x, y - 1.5, 7.4, 0.36), ramp, 0.0, 1.0, 0.0, line=False, glow=heat * 0.32)
     return image
 
 

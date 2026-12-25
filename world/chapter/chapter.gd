@@ -654,7 +654,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	var room := rooms.home_of(enemy)
 	mechanisms.enemy_died(room)
 	if rooms.mark_cleared(room):
-		mechanisms.room_cleared(room)
+		mechanisms.room_cleared(room, enemy.global_position)
 	if enemy.fell_in_hole or not _drops_bone():
 		return
 	var bone := BoneDrop.new()

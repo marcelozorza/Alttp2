@@ -18,12 +18,16 @@ const FLAMES: Array[StringName] = [&"big", &"mid", &"small"]
 ## Altura, a partir da origem, das brasas, onde nasce a chama.
 const FLAME_BASE := Vector2(0.0, -17.0)
 const LIGHT_REACH := 128.0
+## Ticks que o fogo que pega passa em cada um dos dois tamanhos menores.
+const CATCH_TICKS := 4
 
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
 var burn_time := 4.0
 var lit := false
 
 var _lit_tick := 0
+## Quando o fogo pegou. Outra chama só renova o tempo dele.
+var _caught_tick := -1000
 var _light: Lighting.Source
 
 
@@ -37,6 +41,10 @@ func is_on() -> bool:
 	return lit
 
 
+func heart() -> Vector2:
+	return global_position + FLAME_BASE
+
+
 func hold() -> void:
 	lit = true
 	super()
@@ -48,6 +56,8 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	_lit_tick = Clock.tick
 	if not lit:
 		lit = true
+		_caught_tick = Clock.tick
+		Lighting.burst(heart(), 150.0, Lighting.FIRE, 14)
 		Sfx.play(&"torch_lit", self)
 		changed.emit()
 	queue_redraw()
@@ -61,7 +71,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 	if not held and Clock.tick - _lit_tick >= GameMath.ticks(burn_time):
 		lit = false
-		OneShot.spawn(self, SMOKE, &"rise", global_position + FLAME_BASE)
+		OneShot.spawn(self, SMOKE, &"rise", heart())
 		Sfx.play(&"torch_out", self)
 		changed.emit()
 
@@ -78,4 +88,5 @@ func _draw() -> void:
 	if not lit:
 		return
 	var size := clampi(floori((1.0 - _remaining()) * 3.0), 0, 2)
+	size = maxi(size, 2 - (Clock.tick - _caught_tick) / CATCH_TICKS)
 	FLAME.draw(self, FLAME.frame(FLAMES[size], Clock.tick + int(position.x)), FLAME_BASE)

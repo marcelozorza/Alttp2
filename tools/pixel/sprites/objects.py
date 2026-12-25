@@ -83,19 +83,30 @@ def _fence():
 
 def _fence_sill():
     """O que a grade deixa no chão: a chapa de ferro, numa casa só, no começo, no meio e
-    no fim, e o buraco de cada tipo, vazio e com a ponta da estaca recolhida."""
+    no fim, e o buraco de cada tipo, vazio e com a ponta da estaca recolhida: em repouso, morno
+    e ardendo, com a grade que acaba de se mover."""
     sheet = Sheet("fence_sill", (48, 48), (24, 24), loose=True)
     for name, lying in (("front", True), ("side", False)):
         ends = ((True, True), (True, False), (False, False), (False, True))
         sheet.clip(name, [partial(plates.sill, lying, first, last) for first, last in ends])
     for kind, ramp in fence.ENAMEL.items():
-        sheet.clip(kind, [partial(plates.socket, ramp), partial(_plugged, kind, ramp)])
+        looks = ((ramp,), (fence.LIGHT[kind], 0.62), (fence.LIGHT[kind], 0.84))
+        sheet.clip(kind, [draw for look in looks for draw in (partial(plates.socket, *look), partial(_plugged, kind, *look))])
     return sheet
 
 
-def _plugged(kind, ramp):
+def _fence_spark():
+    """As centelhas que correm do mecanismo até a grade que ele moveu, da maior à que se apaga."""
+    sheet = Sheet("fence_spark", (27, 27), (12, 12), loose=True)
+    for kind, ramp in fence.LIGHT.items():
+        steps = ((6, 11), (5, 0), (4, 0), (3, 0), (2, 0), (1, 0))
+        sheet.clip(kind, [partial(fx.shard, 27, ramp, *step) for step in steps], ticks=4, loop=False)
+    return sheet
+
+
+def _plugged(kind, *look):
     tip = sdf.render(fence.post(kind, fence.REST, True), (48, 48), (24, 24), outline=False)
-    return fx.over(plates.socket(ramp), tip)
+    return fx.over(plates.socket(*look), tip)
 
 
 def _ice(name, kind, sizes, cell=BLOCK_CELL, foot=BLOCK_FOOT):
@@ -107,7 +118,7 @@ def _ice(name, kind, sizes, cell=BLOCK_CELL, foot=BLOCK_FOOT):
 
 def _heavy_block():
     sheet = Sheet("heavy_block", (84, 93), (42, 78))
-    sheet.clip("still", [o.heavy_block])
+    sheet.clip("still", [o.heavy_block]).clip("locked", [partial(o.heavy_block, lit=True)])
     for axis in ("side", "down", "up"):
         sheet.clip(axis, [partial(o.heavy_block, (i + 0.5) / 10, axis) for i in range(10)], ticks=1, loop=False)
     return sheet
@@ -152,10 +163,16 @@ def items():
     fan = Sheet("fan", (54, 69), (27, 57))
     fan.turn("spin", lambda t, _yaw: o.fan(t), 6, 2)
     switch = Sheet("floor_switch", (48, 48), (24, 24), loose=True)
-    switch.clip("up", [partial(plates.switch, False)]).clip("pressed", [partial(plates.switch, True)])
+    switch.clip("up", [partial(plates.switch, 0.0)])
+    # A pedra afunda em dois tempos, a gema acende em branco e assenta no ouro. Solta, ela volta.
+    switch.clip("press", [partial(plates.switch, *step) for step in ((0.6,), (1.0, 0.94), (1.0, 0.80))], ticks=3, loop=False)
+    switch.clip("pressed", [partial(plates.switch, 1.0)])
+    switch.clip("release", [partial(plates.switch, down) for down in (0.7, 0.3)], ticks=3, loop=False)
     dial = Sheet("timed_plate", (48, 48), (24, 24), loose=True)
     dial.clip("off", [partial(plates.dial, 0.0)])
     dial.clip("time", [partial(plates.dial, (12 - i) / 12) for i in range(12)], ticks=1, loop=False)
+    dial.clip("press", [partial(plates.dial, 1.0, *step) for step in ((0.6,), (1.0, 0.94), (1.0, 0.84))], ticks=3, loop=False)
+    dial.clip("release", [partial(plates.dial, 0.0, down) for down in (0.7, 0.3)], ticks=3, loop=False)
     message = Sheet("message_plate", (48, 48), (24, 24), loose=True)
     message.clip("idle", [partial(plates.message, i / 12) for i in range(12)], ticks=5)
     message.clip("sink", [partial(plates.message, 0.0, sunk) for sunk in range(1, plates.MESSAGE_SINK)], ticks=2, loop=False)
@@ -168,6 +185,7 @@ def items():
         _gate_light(),
         _fence(),
         _fence_sill(),
+        _fence_spark(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),
         _ice("ice_thick", "thick", THICK_SIZES, (768, 111), (384, 108)),
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),

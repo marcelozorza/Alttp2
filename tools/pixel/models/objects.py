@@ -2,6 +2,7 @@
 que ficam de pé no chão."""
 
 import math
+from functools import partial
 
 import numpy as np
 
@@ -168,23 +169,27 @@ def crate():
     return m
 
 
-def _inlay(local, _model, _part):
-    """Moldura rebaixada igual nas seis faces do bloco pesado."""
+def _inlay(gem, local, _model, _part):
+    """Moldura rebaixada igual nas seis faces do bloco pesado, com o losango no meio."""
     a = np.sort(np.abs(local), axis=1)
     mid = a[:, 1]
     groove = (mid > 13.4) & (mid < 15.6)
     center = np.abs(a[:, 0]) + mid < 8.4
     ring = (np.abs(a[:, 0]) + mid < 10.6) & ~center
     shift = np.where(groove, -0.22, 0.0) + np.where(ring, -0.24, 0.0)
-    return {"red": center}, shift.astype(np.float32) + np.where(center, 0.10, 0).astype(np.float32)
+    # Aceso, o miolo do losango é o mais claro.
+    heat = 0.10 if gem == "red" else np.clip(0.52 - (np.abs(a[:, 0]) + mid) * 0.045, 0.16, 0.48)
+    return {gem: center}, shift.astype(np.float32) + np.where(center, heat, 0).astype(np.float32)
 
 
-BLOCK = Material("slate", shift=0.02, gloss=0.15, paint=_inlay)
+BLOCK = Material("slate", shift=0.02, gloss=0.15, paint=partial(_inlay, "red"))
+LIT_BLOCK = Material("slate", shift=0.02, gloss=0.15, paint=partial(_inlay, "fire"))
 
 
-def heavy_block(progress=0.0, axis="side"):
+def heavy_block(progress=0.0, axis="side", lit=False):
     """Cubo de pedra com a mesma face dos seis lados. No tombo ele gira sobre a
-    aresta. O corpo anda em linha reta, e o modelo leva só a diferença."""
+    aresta. O corpo anda em linha reta, e o modelo leva só a diferença. lit é o que já
+    ficou preso no interruptor, com o losango da mesma cor da gema dele."""
     m = Model()
     half = 21.5
     turn = progress * math.pi / 2
@@ -195,7 +200,7 @@ def heavy_block(progress=0.0, axis="side"):
     at = (ahead, rise, -half) if axis == "side" else (0, rise, -half + deep(ahead) * sign)
     rot = (0, 0, -90 * progress) if axis == "side" else (90 * progress * sign, 0, 0)
     with m.push(at, rot):
-        m.box((0, 0, 0), (half, half, half), BLOCK, round=2.6)
+        m.box((0, 0, 0), (half, half, half), LIT_BLOCK if lit else BLOCK, round=2.6)
         for x in (-1, 1):
             for y in (-1, 1):
                 for z in (-1, 1):
