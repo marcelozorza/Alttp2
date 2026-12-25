@@ -49,9 +49,11 @@ instance uniform vec2 foot = vec2(-9999.0);
 // Quanto aparece do corpo. O contorno aparece sempre.
 instance uniform float solid = 1.0;
 
-// O mapa de luz da tela (world/lighting/lighting.gd), dividido por headroom.
+// O mapa de luz (world/lighting/lighting.gd), dividido por headroom, e o canto e o tamanho
+// da parte do mundo que ele cobre.
 uniform sampler2D glow : hint_default_black, filter_linear, repeat_disable;
 uniform float headroom = 2.0;
+uniform vec4 covered = vec4(0.0, 0.0, 640.0, 360.0);
 
 varying vec2 at;
 // De que lado vem a luz mais forte, e a cor e a força dela.
@@ -114,7 +116,7 @@ void fragment() {
 	}
 	if (count > 0) {
 		float pale = max(COLOR.r, max(COLOR.g, COLOR.b));
-		vec3 lit = textureLod(glow, SCREEN_UV, 0.0).rgb * headroom;
+		vec3 lit = textureLod(glow, (at - covered.xy) / covered.zw, 0.0).rgb * headroom;
 		float over = clamp(max(lit.r, max(lit.g, lit.b)) - 1.0, 0.0, 1.0);
 		COLOR.rgb *= 1.0 - SHIELD * over * (1.0 - pale) * smoothstep(0.35, 0.7, pale);
 		if (dot(way, toward) > 0.4) {

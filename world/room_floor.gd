@@ -316,9 +316,27 @@ func _lay_path() -> void:
 		_path = FloorPath.new(_map, _area, _taken, true)
 		_path.link([])
 	_taken.merge(_path.cells)
-	if not _look.rug:
+	if _look.rug:
+		_roll_out()
+	else:
 		tracks = MineTrack.new(_path).pieces
+
+
+## Recolhe a passadeira que acabaria cortada no vão de um portão aberto. floors são os chãos de
+## todas as salas.
+func tuck_in(floors: Array[RoomFloor]) -> void:
+	if not (_look.rug and _path):
 		return
+	var others: Array[FloorPath] = []
+	for other: RoomFloor in floors:
+		if other._look.rug and other._path:
+			others.append(other._path)
+	_path.draw_in(others)
+	_roll_out()
+
+
+func _roll_out() -> void:
+	tracks.clear()
 	for vertex: Vector2i in _path.links:
 		var arms := _path.links[vertex]
 		# Ela continua um pouco embaixo do tapete do centro.

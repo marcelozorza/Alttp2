@@ -27,10 +27,13 @@ const float BACK = 26.0;
 // De onde vem a luz, como no resto da arte: do alto, da esquerda e da frente.
 const vec3 SUN = vec3(-0.46, 0.14, 0.88);
 
-// Lado de um torrão de poeira e quanto a frente anda enquanto ele dura.
+// Lado da casa de cada tufo de poeira e quanto a frente anda enquanto ele dura.
 const float GRAIN = 12.0;
-const float LINGER = 28.0;
+const float LINGER = 38.0;
 const float TONES = 7.0;
+// Os dois tons do piso de que a poeira é feita: o corpo e o alto, que pega a luz.
+const float BODY = 4.0;
+const float LIT = 5.0;
 
 varying vec2 world;
 
@@ -58,35 +61,41 @@ bool is_ground(vec2 at) {
 	return texelFetch(ground, ivec2(cell), 0).r > 0.5;
 }
 
-// Luz da poeira num ponto da tela, ou -1 sem poeira. Cada torrão fica preso ao
-// chão: incha quando a crista passa por ele e murcha subindo. Os vizinhos se
-// fundem numa nuvem só, com uma sombra só.
-float dust_light(vec2 at) {
+// Tom da poeira num ponto da tela, ou -1 sem poeira. Cada torrão fica preso ao chão, de
+// base assentada e beira torta: incha quando a crista passa por ele e se abre por baixo, até
+// sobrar o fio de cima, como a fumaça das bombas. Os vizinhos se fundem num tufo só.
+float dust_tone(vec2 at) {
 	float body = 0.0;
 	vec2 lean = vec2(0.0);
+	float bump = noise((at + center) / 3.5) - 0.5;
 	vec2 base = floor((at + center) / GRAIN);
-	for (int y = -1; y < 4; y++) {
+	for (int y = -1; y < 3; y++) {
 		for (int x = -1; x < 2; x++) {
 			vec2 cell = base + vec2(float(x), float(y));
 			vec2 luck = vec2(hash(cell + 3.0), hash(cell + 17.0));
 			vec2 spot = (cell + luck) * GRAIN - center;
 			float age = (radius - FRONT - length(spot)) / LINGER;
-			if (luck.y < 0.2 || age <= 0.0 || age >= 0.92) {
+			if (luck.y < 0.2 || age <= 0.0 || age >= 0.95) {
 				continue;
 			}
-			float size = (6.0 + 7.0 * luck.x) * min(0.3 + age * 5.0, 1.0) * sqrt(1.0 - age);
-			vec2 off = (at - spot + vec2(0.0, crest * 0.5 * (1.0 - age) + 8.0 * age)) / size;
-			float left = 1.0 - dot(off, off);
-			if (left > 0.0 && is_ground(spot)) {
+			float size = (6.0 + 6.5 * luck.x) * min(0.4 + age * 5.0, 1.0);
+			float gone = smoothstep(0.25, 0.95, age);
+			vec2 off = at - spot + vec2(0.0, size * 0.6 + 5.0 * age);
+			// Embaixo ele é chato, porque o chão o segura.
+			off.y *= off.y > 0.0 ? 1.5 : 0.95;
+			off /= size;
+			float hollow = length(off - vec2(0.1, 1.6 - 1.42 * gone)) - 0.5 - 0.7 * gone;
+			float left = 1.0 - dot(off, off) + bump * 0.9;
+			if (left > 0.0 && hollow > bump * 0.5 && is_ground(spot)) {
 				body += left * left;
-				lean += left * off;
+				lean += left * left * off;
 			}
 		}
 	}
-	if (body < 0.12) {
+	if (body < 0.14) {
 		return -1.0;
 	}
-	return max(dot(normalize(vec3(lean / body, 0.9)), SUN), 0.0);
+	return dot(lean / body, vec2(-0.55, -0.80)) + bump * 0.25 > 0.22 ? LIT : BODY;
 }
 
 void vertex() {
@@ -121,10 +130,9 @@ void fragment() {
 			vec3 floor_color = texture(screen, SCREEN_UV + vec2(0.0, lift) * SCREEN_PIXEL_SIZE).rgb;
 			COLOR = vec4(floor_color * tone, 1.0);
 		}
-		float puff = dust_light(at);
-		if (puff > -1.0) {
-			float tone = floor((0.5 + 0.49 * puff) * TONES);
-			COLOR = vec4(texture(tones, vec2((tone + 0.5) / TONES, 0.25)).rgb, 1.0);
+		float dust = dust_tone(at);
+		if (dust >= 0.0) {
+			COLOR = vec4(texture(tones, vec2((dust + 0.5) / TONES, 0.25)).rgb, 1.0);
 		}
 	}
 }

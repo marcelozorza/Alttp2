@@ -211,22 +211,28 @@ def leaf(image, x, y, turn, long, wide, colors, curl=0.0, shade=palette.INK):
     image[whole, 3] = 255
 
 
-def mound(nook, thick, reach, seed, climb=5.0, slope=1.3, belly=0.5, rough=0.08, merge=5.0):
-    """Um monte macio encostado nas duas paredes: um braço ao longo de cada uma, que afina até
-    reach, um deles mais comprido, o miolo, que sobe climb pela dobra, e a barriga, virada
-    para a sala. slope acima de 1 afina os braços depressa, como a neve que o vento juntou, e
-    abaixo de 1 faz um monte cheio. Devolve a máscara e a luz de 0 a 1."""
+def mound(nook, thick, reach, seed, climb=5.0, belly=1.0, rough=0.08, merge=5.0):
+    """Um monte macio encostado nas duas paredes: a ponta sobe climb pela dobra, os lados se
+    deitam ao longo das paredes até reach, um deles mais comprido, e a barriga se abre para a
+    sala. A volta dele é cheia: com os lados finos e o meio fundo, ele parecia um bicho de três
+    pernas. Devolve a máscara e a luz de 0 a 1."""
     rng = Rng(seed * 13 + nook.seed)
-    balls = [(thick * 0.8, thick * 0.8, thick * belly)]
-    balls += [(-climb * nook.wide / HIGH * t, -climb * t, thick * (0.86 - 0.5 * t)) for t in (0.25, 0.5, 0.75, 1.0)]
-    arms = (1.0, 0.76) if rng.rand() < 0.5 else (0.76, 1.0)
-    for along, long in enumerate(arms):
-        for t in np.linspace(0, 1, 8):
-            r = thick * (0.12 + 0.88 * (1 - t) ** slope) * rng.uniform(0.92, 1.08)
-            far = (reach - thick * 0.12) * long * t
+    far = np.array((1.0, 0.76) if rng.rand() < 0.5 else (0.76, 1.0)) * reach
+    lean = nook.wide / HIGH
+    balls = [(-climb * lean * t, -climb * t, thick * (0.92 - 0.42 * t)) for t in (0.0, 0.35, 0.7, 1.0)]
+    # As encostas, da ponta ao meio de cada parede.
+    for t in (0.25, 0.5, 0.75):
+        r, back = thick * (0.56 - 0.16 * t), -climb * (1 - t)
+        balls += [(back * lean + far[0] * 0.62 * t, back, r), (back * lean, back + far[1] * 0.62 * t, r)]
+    for turn in np.linspace(0, math.pi / 2, 7):
+        way = np.array([math.cos(turn), math.sin(turn)])
+        # No meio da volta o monte para antes: ele se deita nas paredes.
+        long = float((far * way) @ way) * (1 - (0.42 - 0.24 * belly) * math.sin(2 * turn))
+        for t in np.linspace(0.08, 1, 6):
+            r = thick * (0.30 + 0.62 * (1 - t) ** 0.85) * rng.uniform(0.92, 1.08)
+            u, v = way * (long - r) * t
             # Cada gomo assenta no chão e só encosta o ombro na parede.
-            off = r * 0.45
-            balls.append((far, off, r) if along == 0 else (off, far, r))
+            balls.append((max(u, r * 0.45), max(v, r * 0.45), r))
     spots = [(*nook.at(u, v), r) for u, v, r in balls]
     return fx.cloud(SIZE, SIZE, spots, seed + nook.seed, rough, merge=merge)[:2]
 

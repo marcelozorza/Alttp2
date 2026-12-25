@@ -5,7 +5,8 @@ extends HudPanel
 ## 2026-11-07: "corações na barra lá em cima, mas ossos que dão a energia").
 ##
 ## O coração que perde pontos se parte, o que ganha se enche num clarão, um depois do
-## outro, e o último que sobra bate.
+## outro, e o último que sobra bate. Eles ficam num rebaixo da barra, que cresce com a
+## vida máxima.
 
 const SHEET := preload("res://art/hearts.res")
 ## A sequência de cada quantidade de pontos, parado e batendo.
@@ -18,6 +19,8 @@ const TOP := Vector2(0.0, 2.0)
 const TOP_OF_TWO := Vector2(0.0, -6.0)
 ## Corações que cabem numa linha, antes do cronômetro.
 const ROW := 12
+## Folga do rebaixo antes do canto do primeiro coração e depois do passo do último.
+const SLOT_MARGIN := 4.0
 ## Ticks de um coração que se enche ao seguinte e de uma batida do último à outra.
 const NEXT := 5
 const BEAT_EVERY := 56
@@ -67,6 +70,7 @@ func _burst_of(heart: HudCount) -> int:
 
 
 func _paint_hearts(_panel: HudPanel, frames: PackedInt32Array, bursts: PackedInt32Array) -> void:
+	draw_slot(-SLOT_MARGIN, mini(frames.size(), ROW) * STEP.x + SLOT_MARGIN)
 	var top := TOP if frames.size() <= ROW else TOP_OF_TWO
 	for row: PackedInt32Array in [frames, bursts]:
 		for i: int in row.size():

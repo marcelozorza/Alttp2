@@ -21,16 +21,14 @@ func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
 	add_child(TitleArt.new(true))
-	var column := MenuKit.centered_column(self, SHADE)
-	column.add_child(MenuKit.label("Randomizado", 32))
+	var column := MenuKit.centered_column(self, SHADE, "Randomizado")
 	column.add_child(
 		MenuKit.label(
 			(
 				"As mesmas dungeons, com os itens embaralhados pela semente.\n"
 				+ "O mesmo número dá o mesmo jogo em qualquer cópia.\n"
 				+ "O item que falta numa dungeon pode estar em outra: todas estão abertas."
-			),
-			16
+			)
 		)
 	)
 	_field = SeedField.new()
@@ -47,8 +45,8 @@ func _ready() -> void:
 	# Na digitação o campo usa as quatro direções, então não há botão para
 	# alcançar: confirmar fecha a digitação e cancelar devolve a semente.
 	_entry = [
-		MenuKit.label("Esquerda e direita escolhem o dígito, cima e baixo mudam.", 16),
-		MenuKit.label("B confirma.", 16),
+		MenuKit.label("Esquerda e direita escolhem o dígito, cima e baixo mudam."),
+		MenuKit.label("B confirma."),
 	]
 	for control: Control in _menu + _entry:
 		column.add_child(control)

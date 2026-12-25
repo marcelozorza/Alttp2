@@ -21,6 +21,10 @@ const GOO_SHEET := preload("res://art/giorgino_goo.res")
 ## O pulo, limpo e sujo, e o golpe no ar, desenhados em cada tamanho por que ele passa:
 ## ampliado, um pixel sai maior que o outro, e os olhos, um diferente do outro.
 const LEAP_SHEET := preload("res://art/giorgino_leap.res")
+## O estalo do ponto em que ele apanha, o mesmo da espada, e a que distância do meio do corpo
+## ele fica, do lado de onde veio o golpe.
+const SPARK := preload("res://art/hit_spark.res")
+const HIT_REACH := 12.0
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
@@ -113,6 +117,12 @@ func gesture(clip: StringName, elapsed := 0) -> void:
 	_gesture = clip
 	_gesture_toward = _player.facing
 	_gesture_tick = Clock.tick - elapsed
+
+
+## O estalo do golpe que ele recebeu, na direção em que o golpe veio.
+func spark(direction: Vector2) -> void:
+	var middle := _player.global_position + Vector2(0.0, BODY_MIDDLE - _player.get_height())
+	OneShot.spawn(_player, SPARK, &"hit", middle - direction.normalized() * HIT_REACH)
 
 
 func refresh() -> void:

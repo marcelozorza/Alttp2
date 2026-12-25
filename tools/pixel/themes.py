@@ -432,14 +432,15 @@ def well_pieces():
     return [_shade(_fall(away, 1), 236) for away in (north, east, south, west, *bends)]
 
 
-def lip_pieces(ramp):
-    """Borda do chão alto sobre o chão baixo, vista da casa mais alta."""
+def lip_pieces(ramp, dim):
+    """Borda do chão alto sobre o chão baixo, vista da casa mais alta. dim está em THEMES."""
     colors = palette.ramp(ramp)
     out = []
     for side in "nesw":
         image = np.zeros((T, T, 4), np.uint8)
         tones = {"n": [6, 5, 4], "w": [6, 5], "e": [1, 3], "s": [6, 4, 2, 1, 1, 1]}[side]
         for i, tone in enumerate(tones):
+            tone -= dim if tone > 2 else 0
             i2 = len(tones) - 1 - i if side == "s" else i
             target = {"n": (i, slice(None)), "s": (T - 1 - i2, slice(None)), "w": (slice(None), i), "e": (slice(None), T - 1 - i)}[side]
             image[target] = (*colors[tone], 255)
@@ -632,19 +633,19 @@ def wall_icicles(seed):
 # ---------------------------------------------------------------- degraus
 
 
-def ledges(floor, wall, face):
+def ledges(floor, wall, face, dim):
     """Faces dos degraus: a comum, de uma casa, e a dupla, mais escura, com uma
     fiada saliente no meio. O alto leva a quina do chão de cima."""
     top = palette.ramp(floor)
     ink = palette.rgb(palette.INK)
 
     def crown(image, at=0):
-        for i, color in enumerate((top[6], top[5], top[4], ink)):
+        for i, color in enumerate((top[6 - dim], top[5 - dim], top[4 - dim], ink)):
             image[at + i, :, :3] = color
         part = image[at + 4 : at + 7, :, :3]
         colors = np.array(palette.ramp(wall) + [ink], int)
-        dim = (part * 0.62).astype(int)
-        part[:] = colors[((dim[..., None, :] - colors) ** 2).sum(-1).argmin(-1)]
+        shaded = (part * 0.62).astype(int)
+        part[:] = colors[((shaded[..., None, :] - colors) ** 2).sum(-1).argmin(-1)]
         return image
 
     y = np.arange(T)[:, None] / (T - 1)
@@ -661,17 +662,18 @@ def ledges(floor, wall, face):
 
 
 # plaster cobre de cal as paredes das salas. lid é o tom do tampo dos blocos soltos: no moinho,
-# mais escuro que o de agora, uma tábua em cada bloco sai salpicada.
+# mais escuro que o de agora, uma tábua em cada bloco sai salpicada. dim é quantos tons descem as
+# quinas claras do chão: num piso escuro, a cor mais clara da rampa dele vira um fio branco.
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_wall", face="bricks", cap="slabs", seed=11),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32)),
     "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
     "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
-    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16)),
+    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.335),
     "sky": dict(floor=floor_sky, f="sky_floor", w="sky_wall", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue"),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.36),
-    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red")),
+    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), dim=1),
 }
 
 
@@ -748,8 +750,8 @@ def atlas(name):
         put(hole_pieces(wall, seed + 51, faces[0], **spec.get("hole", {})), 12, 5)
     for i, image in enumerate(_decals(name, spec) + _decals(name, dict(spec, seed=seed + 100))):
         put(image, i % 4, i // 4)
-    for i, image in enumerate(sides.edges(wall)):
-        put(image, i, 8)
+    put(sides.low_backs(walls, seed + 131), 0, 8)
+    put(sides.back_ends(), 0, 5)
     for i, image in enumerate(sides.narrow_walls(walls, seed + 121)):
         put(image, *((4 + i * 4, 9) if i < 3 else (i * 4 - 4, 10)))
     for i, side in enumerate("we"):
@@ -759,14 +761,15 @@ def atlas(name):
     shadows = shadow_pieces()
     for i, side in enumerate(("n", "e", "s", "w", "ne", "se", "sw", "nw")):
         put(shadows[side], 8 + i, 8)
-    low, tall = ledges(floor, wall, faces[1])
+    dim = spec.get("dim", 0)
+    low, tall = ledges(floor, wall, faces[1], dim)
     put(low, 0, 10)
     put(tall, 4, 10)
     put(stairs.flight(spec, 2), 16, 10)
     put(stairs.flight(spec, 1), 20, 10)
     for i, image in enumerate(well_pieces()):
         put(image, *((20 + i, 11) if i < 4 else (i - 4, 11)))
-    for i, image in enumerate(lip_pieces(floor)):
+    for i, image in enumerate(lip_pieces(floor, dim)):
         put(image, i, 9)
     # Em volta do céu da torre não há buraco, e sim ilhas.
     if name != "sky":

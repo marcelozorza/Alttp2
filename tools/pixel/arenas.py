@@ -9,8 +9,8 @@ import numpy as np
 
 from . import palette
 from .emblems import Canvas, carpet, crown, medallion, paw, stones, swords
-from .ground import T, bevel, per_label, quantize, relief
-from .track import tone
+from .ground import T, bevel, despeckle, per_label, quantize, relief
+from .track import shift, tone
 
 # O lado da peça redonda que cabe entre o pé da peça da parede do fundo e o rodapé do sul.
 ROUND = 13 * T // 2, 13 * T // 2
@@ -70,39 +70,68 @@ def runner(spec):
 
 
 def nest(spec):
-    """O ninho do caranguejo ancião: a neve empurrada em roda pelas patas dele, o gelo
-    riscado no meio e as espinhas do que ele comeu."""
+    """O ninho do caranguejo ancião: a neve do piso batida pelas patas dele, com os furos e os
+    riscos de garra em roda, a que ele empurrou para a beira e as espinhas do que comeu. Os tons
+    são os do chão firme, porque ali não se escorrega."""
     c, seed = Canvas(ROUND), spec["seed"] + 420
     lumps, fine = c.noise(30, seed, 3), c.noise(9, seed + 1, 3)
-    # O meio varrido, um tom abaixo do piso, com riscos de garra em volta.
-    inner = c.r + (lumps - 0.5) * 30 < 122
-    c.fill(inner & (fine < 0.40), 2, "ice_floor")
-    c.fill(inner & (fine >= 0.40), 3, "ice_floor")
     draw = np.random.default_rng(seed)
-    for i in range(22):
-        a, r = (i + draw.uniform(-0.4, 0.4)) / 22 * math.tau, draw.uniform(40, 96)
-        turn, long = a + math.pi / 2 + draw.uniform(-0.7, 0.7), draw.uniform(9, 17)
-        x, y = c.x - math.cos(a) * r, c.y - math.sin(a) * r
-        u, v = x * math.cos(turn) + y * math.sin(turn), y * math.cos(turn) - x * math.sin(turn)
-        # A pinça deixa dois riscos que se abrem.
-        cut = (np.abs(np.abs(v) - 2.0 - np.abs(u) * 0.10) < 1.1 * (1 - np.abs(u) / long)) & (np.abs(u) < long)
-        c.fill(np.roll(cut, 1, 0) & inner & ~cut, 5, "ice_floor")
-        c.fill(cut & inner, 0, "ice_floor")
-    # A neve varrida para fora, baixa e falhada, para ninguém a tomar por um muro.
+    bed = c.r + (lumps - 0.5) * 30 < 124
+    # A neve batida: lombadas baixas no tom do piso, com o fio de cima na luz, e o que afundou
+    # entre elas.
+    tread = c.noise(17, seed + 2, 3) + (fine - 0.5) * 0.35
+    low = despeckle((tread < np.quantile(tread, 0.36)).astype(int)) == 1
+    c.fill(bed, np.where(low, 4, 5), "ice_floor")
+    c.fill(bed & ~low & shift(low, 1) & (fine > 0.46), 6, "ice_floor")
+    pits, cuts = _tracks(c, draw)
+    _press(c, pits & bed, 3)
+    _press(c, cuts & bed, 2)
+    # A neve empurrada para fora, baixa e falhada, para ninguém a tomar por um muro.
     patch = c.noise(70, seed + 3, 2)
     wide = 13 * np.clip((patch - np.quantile(patch, 0.16)) * 5, 0, 1) + 3 * (fine - 0.5)
     across = (c.r - 134 + (lumps - 0.5) * 22) / np.maximum(wide, 0.1)
     snow = (np.abs(across) < 1) & (wide > 2.5) & (c.r < 155)
-    c.fill((np.roll(snow, (1, 0), (0, 1)) | np.roll(snow, (2, 1), (0, 1))) & ~snow, 2, "ice_floor")
+    c.fill((shift(snow, 1, 1) | shift(snow, 2, 1) | shift(snow, 3, 2)) & ~snow, 3, "ice_floor")
     height = np.clip(1 - across**2, 0, 1) ** 0.6 + (fine - 0.5) * 0.7
-    c.fill(snow, np.clip(np.floor((0.76 + relief(height * 7, 0.20)) * 6), 3, 5), "ice")
+    c.fill(snow, np.clip(np.floor((0.76 + relief(height * 7, 0.20)) * 7), 4, 6), "ice_floor")
     for x, y, turn, size in ((-58, -30, 0.5, 15), (36, 62, -0.7, 13), (66, -44, 2.3, 11)):
         u = (c.x - x) * math.cos(turn) + (c.y - y) * math.sin(turn)
         v = (c.y - y) * math.cos(turn) - (c.x - x) * math.sin(turn)
         fish = _fishbone(u / size, v / size)
-        c.fill(np.roll(fish, (2, 1), (0, 1)), 1, "ice_floor")
+        c.fill(shift(fish, 2, 1), 2, "ice_floor")
         c.fill(fish, tone(fish, 4), "bone")
     return c.image
+
+
+def _tracks(c, draw):
+    """O que as patas do caranguejo deixam: os furos das pontas, três de cada lado do caminho em
+    roda dele, e os riscos em par das pinças."""
+    pits, cuts = np.zeros(c.shape, bool), np.zeros(c.shape, bool)
+    steps = 13
+    for i in range(steps):
+        a, r = i / steps * math.tau + draw.uniform(-0.06, 0.06), 74 + draw.uniform(-5, 5)
+        for side in (-1, 1):
+            for leg in range(3):
+                far = r + side * (20 - 5 * abs(leg - 1)) + draw.uniform(-1.5, 1.5)
+                along = a + ((leg - 1) * 9.5 + side * 5) / far
+                x, y = c.x - math.cos(along) * far, c.y - math.sin(along) * far
+                out = along + (leg - 1) * 0.5 * side
+                u, v = x * math.cos(out) + y * math.sin(out), y * math.cos(out) - x * math.sin(out)
+                pits |= np.hypot(u / 4.6, v / 2.6) < 1
+    for i in range(10):
+        a, r = (i + draw.uniform(-0.25, 0.25)) / 10 * math.tau + 0.3, (34, 102)[i % 2] + draw.uniform(-8, 8)
+        turn, long = a + math.pi / 2 + draw.uniform(-0.6, 0.6), draw.uniform(14, 21)
+        x, y = c.x - math.cos(a) * r, c.y - math.sin(a) * r
+        u, v = x * math.cos(turn) + y * math.sin(turn), y * math.cos(turn) - x * math.sin(turn)
+        # Os dois dedos da pinça, que se abrem.
+        cuts |= (np.abs(np.abs(v) - 3.6 - u * 0.12) < 2.1 * (1 - np.abs(u) / long)) & (np.abs(u) < long)
+    return pits, cuts
+
+
+def _press(c, mark, index):
+    """Marca funda na neve: escura no alto, que faz sombra nela, e com a beira de baixo na luz."""
+    c.fill(shift(mark, 1) & ~mark, 6, "ice_floor")
+    c.fill(mark, np.where(shift(mark, 1), index + 1, index), "ice_floor")
 
 
 def _fishbone(x, y):

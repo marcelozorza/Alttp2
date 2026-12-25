@@ -1,5 +1,6 @@
 """Objetos do mundo: árvores, moitas, pedras, colunas, placa, cerca e trigo."""
 
+import functools
 import math
 
 import numpy as np
@@ -9,6 +10,7 @@ from .. import palette, sdf
 from ..ground import Rng, over
 from ..models.props import DARK_WOOD, GOLD, IRON, grain, rock
 from ..sdf import Material, Model
+from . import layout as L
 
 TREE = (126, 156)
 TREE_FOOT = (63, 144)
@@ -263,35 +265,107 @@ def campfire():
     return sdf.render(m, PROP, PROP_FOOT)
 
 
-def wheat(seed, columns=1):
-    """Uma casa de trigo maduro, espiga por espiga."""
+# Quanto o trigo passa da casa de cada lado em que há mais trigo, em pixels. A casa de trás
+# avança sobre a da frente, que começa mais abaixo, porque ali a espiga não caberia no quadro.
+JOIN = {"n": -6, "s": 9, "w": 4, "e": 4}
+# Até onde a beira do campo entra na casa.
+BITE = 14
+# A distância entre dois pés de trigo, de lado e para o fundo.
+SOWN = (4.2, 6.0)
+
+
+def wheat(sides, seed):
+    """Uma casa de trigo maduro, espiga por espiga. sides são os lados em que o campo acaba:
+    "n", "s", "w" e "e". Ali a beira é irregular, com espigas mais baixas e umas soltas."""
     w, h = PROP
     rng = Rng(seed)
     image = np.zeros((h, w, 4), np.uint8)
-    stalk, ear = palette.ramp("leaf_dry"), palette.ramp("gold")
-    x0, foot = PROP_FOOT[0] - 24 * columns, PROP_FOOT[1]
-    plants = [(rng.randint(-40, 1), rng.randint(0, 48 * columns)) for _ in range(150 * columns)]
-    for back, x in sorted(plants):
-        px, base = x0 + x, foot + back
-        tall = rng.randint(17, 24)
-        lean = rng.randint(-1, 2)
-        shade = 1 if back < -26 else 0
-        for i in range(tall):
-            at = px + (lean if i > tall * 0.6 else 0)
-            y = base - i
-            if 0 <= y < h and 0 <= at < w:
-                image[y, at] = (*stalk[max(0, (1 if i < tall * 0.4 else 2) - shade)], 255)
-        for i in range(8):
-            at, y = px + lean + (i % 2), base - tall - i + 3
-            if 0 <= y < h and 0 <= at < w - 1:
-                image[y, at] = (*ear[max(1, (4 if i > 3 else 3) - shade)], 255)
-                image[y, at + 1] = (*ear[2], 255)
-        y = base - tall - 6
-        if 0 <= y < h:
-            image[y, px + lean] = (*ear[4], 255)
-    return F.outline(image, palette.RAMPS["leaf_dry"][0])
+    x0, y0 = PROP_FOOT[0] - 24, PROP_FOOT[1] - 45
+    edges = {side: BITE * _smooth_line(rng, 80) for side in "nswe"}
+    plants = []
+    for i, j in np.ndindex(16, 11):
+        x, y = -10 + (i + 0.5 * (j % 2)) * SOWN[0] * 1.05 + rng.uniform(-1.4, 1.4), -8 + j * SOWN[1] + rng.uniform(-1.8, 1.8)
+        away = {"n": y, "s": 45 - y, "w": x, "e": 48 - x}
+        room = [
+            away[side] - edges[side][int(x if side in "ns" else y) + 14] if side in sides else BITE + 24
+            for side in "nswe"
+        ]
+        inside = min(room)
+        # A quina do campo é redonda.
+        for one, other in ((0, 2), (0, 3), (1, 2), (1, 3)):
+            if "nswe"[one] in sides and "nswe"[other] in sides and room[one] < 14 and room[other] < 14:
+                inside = min(inside, 14 - math.hypot(14 - room[one], 14 - room[other]))
+        joined = min([away[side] + JOIN[side] for side in "nswe" if side not in sides], default=1)
+        if joined < 0 or inside < -10 or (inside < 0 and rng.rand() > 0.34):
+            continue
+        tall = rng.uniform(17, 23) * (0.58 if inside < 0 else min(1.0, 0.64 + inside * 0.03))
+        # A espiga, que tem metade da altura da haste, não passa do alto do quadro.
+        tall = min(tall, (y0 + y - 5) / 1.5)
+        plants.append((y, x, tall))
+        if inside < 0:
+            plants.append((y + 0.1, x + rng.choice((-3, 3)), tall * rng.uniform(0.6, 0.9)))
+    for y, x, tall in sorted(plants):
+        _ear(image, round(x0 + min(max(x, -9), 53)), round(y0 + y), round(tall), rng)
+    whole = F.outline(image.copy(), palette.RAMPS["leaf_dry"][0])
+    # Entre duas casas de trigo não há contorno.
+    line = (image[..., 3] == 0) & (whole[..., 3] > 0)
+    rows, columns = np.mgrid[0:h, 0:w]
+    reach = {"n": rows < y0 + 4, "s": rows > y0 + 45, "w": columns < x0 + 2, "e": columns > x0 + 45}
+    for side in set("nswe") - set(sides):
+        whole[line & reach[side]] = 0
+    return whole
 
 
+def _smooth_line(rng, long, step=9):
+    """Uma linha que sobe e desce sem quinas, de 0 a 1."""
+    knots = rng.rand(long // step + 2)
+    at = np.arange(long) / step
+    left = at.astype(int)
+    u = (at - left) ** 2 * (3 - 2 * (at - left))
+    return knots[left] * (1 - u) + knots[left + 1] * u
+
+
+def _ear(image, x, foot, tall, rng):
+    """Um pé de trigo: a haste, que se curva com o peso, e a espiga, com os grãos trançados em
+    dois lados, a luz da esquerda e a barba na ponta."""
+    stalk, gold = palette.ramp("leaf_dry"), palette.ramp("gold")
+    lean, bright = rng.randint(-2, 4), rng.randint(0, 3) == 0
+    long = min(11, max(5, tall // 2))
+    for i in range(tall):
+        at = x + round(lean * (i / tall) ** 2)
+        _dot(image, foot - i, at, stalk[1 if i < tall * 0.5 else 2])
+        _dot(image, foot - i, at + 1, stalk[0 if i < tall * 0.5 else 1])
+    nod = rng.choice((0, 1, 2)) if lean > 0 else -rng.choice((0, 0, 1))
+    for i in range(long + 3):
+        y, at = foot - tall - i + 2, x + lean + round(nod * (i / long) ** 2)
+        if i >= long:
+            _dot(image, y, at, gold[4 if i == long else 3])
+            continue
+        for side, tones in ((1, (None, 1, 2)), (0, (2, 3, 3)), (-1, (4, 4, None))):
+            tone = tones[i % 3]
+            if tone is not None:
+                _dot(image, y, at + side, gold[min(5, tone + (bright and side < 1))])
+
+
+def _dot(image, y, x, color):
+    if 0 <= y < image.shape[0] and 0 <= x < image.shape[1]:
+        image[y, x] = (*color, 255)
+
+
+def _field():
+    """As casas de trigo de layout.WHEAT e o desenho de cada uma, pelos lados em que o campo
+    acaba. A fachada do moinho tapa a beira que fica atrás dela."""
+    cells = {(x, y) for x0, y0, w, h in L.WHEAT for y in range(y0, y0 + h) for x in range(x0, x0 + w)}
+    mill = {(x + i, y) for x, y in L.entrances().values() for i in range(2)}
+    around = {"n": (0, -1), "s": (0, 1), "w": (-1, 0), "e": (1, 0)}
+    names = {}
+    for x, y in sorted(cells):
+        sides = "".join(side for side, (i, j) in around.items() if (x + i, y + j) not in cells | mill)
+        names[x, y] = f"wheat_{sides or 'in'}_{'ab'[(x + y) % 2]}"
+    return names
+
+
+WHEAT = _field()
 TREES = {
     "oak_a": lambda: oak(1),
     "oak_b": lambda: oak(5, count=8, lean=2),
@@ -299,12 +373,16 @@ TREES = {
     "oak_d": lambda: oak(21, radius=50, count=10, lift=-0.05),
     "gold_a": lambda: oak(9, "leaf_dry", lift=-0.10),
     "gold_b": lambda: oak(17, "orange", radius=45, count=8, lift=-0.04),
+    "gold_c": lambda: oak(29, "leaf_dry", radius=44, count=8, lift=-0.06),
     "fir_a": lambda: fir(4),
     "fir_b": lambda: fir(8, height=118, width=76),
+    "fir_c": lambda: fir(15, height=102, width=72),
     "snow_a": lambda: fir(4, 1.0),
     "snow_b": lambda: fir(8, 1.2, 118, 76),
+    "snow_c": lambda: fir(15, 1.1, 102, 72),
     "dead_a": lambda: dead(3),
     "dead_b": lambda: dead(11),
+    "dead_c": lambda: dead(19),
 }
 PROPS = {
     "bush_a": lambda: bush(1),
@@ -319,6 +397,7 @@ PROPS = {
     "lantern_post": lantern_post,
     "ore_pile": ore_pile,
     "campfire": campfire,
-    "wheat_a": lambda: wheat(3),
-    "wheat_b": lambda: wheat(8),
 }
+for _name in sorted(set(WHEAT.values())):
+    _sides, _turn = _name.split("_")[1:]
+    PROPS[_name] = functools.partial(wheat, _sides if _sides != "in" else "", 3 + 5 * (_turn == "b"))

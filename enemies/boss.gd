@@ -57,7 +57,8 @@ const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
 ## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
 ## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.
 const WAKE_LEAD := 28
-## Ticks de uma volta da corrida no desenho da investida. O som dela soa de novo a cada uma.
+## Ticks de uma volta da corrida no desenho da investida. O som dela soa de novo a cada uma, e
+## a poeira sobe a cada passada, que é meia volta.
 const STRIDE_TICKS := 16
 
 ## Faixa da luta, em audio/music/.
@@ -245,6 +246,8 @@ func _physics_process(delta: float) -> void:
 	if fills_arena:
 		_keep_player_in()
 	_play_state_sounds()
+	if _state == State.CHARGE:
+		_kick_dust()
 	_update_visuals()
 
 
@@ -255,6 +258,15 @@ func _play_state_sounds() -> void:
 		Sfx.play(wake_sound, self)
 	elif _state == State.CHARGE and elapsed % STRIDE_TICKS == 0:
 		Sfx.play(charge_sound, self)
+
+
+## A poeira do piso que as patas deixam para trás na investida.
+func _kick_dust() -> void:
+	if (Clock.tick - _state_tick) % (STRIDE_TICKS / 2) != 0:
+		return
+	var foot := _base.global_position
+	foot.y += (_base.shape as RectangleShape2D).size.y / 2.0
+	OneShot.spawn(self, Chapter.theme_under(self, foot).rubble, &"low", foot, false)
 
 
 func _update_state() -> void:

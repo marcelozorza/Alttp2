@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from .. import fire, fx, palette
+from .. import fire, fx, hud, palette
 from ..models import items as m
 from ..sdf import render
 from ..sheet import Ramp, Sheet, Still
@@ -157,41 +157,15 @@ def _wisp(t):
     return fx.paint(mask, 0.55 + 0.6 * light, "ice")
 
 
-def _ring_dot():
-    """Marcador do ritmo das orelhas: enche até a hora da batida."""
-    size = (30, 30)
-    x, y = fx.grid(*size)
-    dx, dy = x - 15, y - 15
-    r = np.hypot(dx, dy)
-    turn = (np.arctan2(dx, -dy) / math.tau) % 1.0
-
-    def dial(fill, ring, core, grow=0.0):
-        out = fx.blank(*size)
-        out[r < 10.5 + grow] = (*palette.rgb(palette.INK), 255)
-        out[(r < 9.2 + grow) & (r > 5.4)] = (*palette.rgb("#3e4a70"), 255)
-        out[(r < 9.2 + grow) & (r > 5.4) & (turn <= fill)] = (*palette.rgb(ring), 255)
-        out[(r < 9.2 + grow) & (r > 8.0 + grow) & (turn <= fill) & (dy < 0)] = (*palette.rgb("#ffffff"), 255)
-        out[r < 3.8] = (*palette.rgb(core), 255)
-        return out
-
-    def miss():
-        out = dial(1.0, "#9e2439", "#360f28")
-        cross = (np.abs(np.abs(dx) - np.abs(dy)) < 1.7) & (r < 7.5)
-        out[cross] = (*palette.rgb("#ffae86"), 255)
-        return out
-
-    def ready(i):
-        out = dial(1.0, "#fbd45e", "#fff4b8", 1.5 + i)
-        for a in range(4):
-            angle = a * math.tau / 4 + math.pi / 4
-            out = fx.spark(out, 15 + math.cos(angle) * (13 + i * 0.6), 15 + math.sin(angle) * (13 + i * 0.6), 1, "#fbd45e")
-        return out
-
-    sheet = Sheet("rhythm_dot", size)
-    sheet.clip("fill", [lambda i=i: dial(i / 12, "#7edabb", "#66779e") for i in range(12)], 1, False)
-    sheet.clip("ready", [lambda i=i: ready(i) for i in range(2)], 3)
-    sheet.clip("flash", [lambda: dial(1.0, "#ffffff", "#ffffff", 1.5)], 4)
-    return sheet.clip("miss", [miss], 4)
+def _flight_medal():
+    """O ritmo das orelhas. fill vai da batida ao começo da janela, e ready a atravessa,
+    com os raios mais compridos no tempo exato."""
+    sheet = Sheet("flight_medal", (hud.MEDAL, hud.MEDAL))
+    sheet.clip("fill", [functools.partial(hud.medal, hud.VALID * i / 12) for i in range(12)], 1, False)
+    window = ((0.80, 4), (0.87, 5), (0.94, 6), (1.0, 8), (1.0, 6), (1.0, 4))
+    sheet.clip("ready", [functools.partial(hud.medal, level, rays, "open") for level, rays in window], 2, False)
+    sheet.clip("flash", [functools.partial(hud.medal, 1.0, rays, "struck") for rays in (4, 8, 0)], 2, False)
+    return sheet.clip("miss", [functools.partial(hud.medal, level, 0.0, "missed") for level in (1.0, 0.0)], 5)
 
 
 def _spark(t, ramp, scale):
@@ -264,7 +238,7 @@ def items():
         _rocket(),
         _jet(),
         _patch(),
-        _ring_dot(),
+        _flight_medal(),
         # As cores da parede de fogo (obstacles/fire_wall.gdshader).
         Ramp("fire_ramp", "fire"),
         _winds(),

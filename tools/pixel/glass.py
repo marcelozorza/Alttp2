@@ -311,8 +311,8 @@ def sun_pool(width, height, spots=46, seed=12):
 RAYS = ((-0.62, 0.20, 0.6), (-0.30, 0.34, 1.0), (0.10, 0.16, 0.55), (0.34, 0.30, 0.9), (0.72, 0.14, 0.5))
 
 
-def sunbeam(width, height, lean, reach):
-    """Raios de sol que descem inclinados. lean é quanto o alto fica à esquerda
+def sunbeam(width, height, lean, reach, ramp="gold"):
+    """Raios de luz que descem inclinados. lean é quanto o alto fica à esquerda
     do pé, e reach, a metade da largura onde eles batem."""
     x, y = fx.grid(width, height)
     down = y / height
@@ -322,6 +322,25 @@ def sunbeam(width, height, lean, reach):
         force = np.maximum(force, strength * np.clip((wide / 2 - np.abs(at - middle)) / (wide * 0.22), 0, 1))
     force *= fx.ease(down, 0.0, 0.25) * (1 - fx.ease(down, 0.66, 1.0))
     image = fx.blank(width, height)
-    image[..., :3] = palette.ramp("gold")[5]
+    image[..., :3] = palette.ramp(ramp)[5]
     image[..., 3] = np.rint(40 * _dithered(force, 4))
+    return image
+
+
+def skylight(width, height, columns, rows, bar, ramp="gold", alpha=66, slant=0.24, seed=5):
+    """A luz de uma claraboia no piso: os vidros, uns mais empoeirados que os outros, e entre
+    eles a sombra do caixilho, de bar pixels. Tudo pende para o lado em que os raios descem."""
+    x, y = fx.grid(width, height)
+    wide = width - slant * height
+    u, v = (x - slant * y) / wide * columns, y / height * rows
+    column, row = np.floor(u).astype(int), np.floor(v).astype(int)
+    pane = (column >= 0) & (column < columns)
+    across = (0.5 - np.abs(u - column - 0.5)) * wide / columns
+    down = (0.5 - np.abs(v - row - 0.5)) * height / rows
+    dust = np.random.default_rng(seed).uniform(0.62, 1.0, (rows, columns))
+    force = np.clip((np.minimum(across, down) - bar / 2) / 5, 0, 1)
+    force *= dust[np.clip(row, 0, rows - 1), np.clip(column, 0, columns - 1)] * pane
+    image = fx.blank(width, height)
+    image[..., :3] = palette.ramp(ramp)[5]
+    image[..., 3] = np.rint(alpha * _dithered(force, 4))
     return image

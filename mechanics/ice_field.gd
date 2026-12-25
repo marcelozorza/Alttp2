@@ -7,8 +7,8 @@ extends Node2D
 ##
 ## A chapa se repete a cada 12 casas, e a neve do piso acaba num barranco baixo na
 ## beirada dela, com a sombra do lado do lago. A neve passa um pouco para fora e cobre a
-## quina das casas, então o campo parece um lago. Ao lado de uma parede ela para no pé
-## dela. Tudo vem de uma textura só (tools/pixel/frozen.py).
+## quina das casas, então o campo parece um lago. Ao lado de uma parede, mesmo a rachada que
+## ainda está de pé, ela para no pé dela. Tudo vem de uma textura só (tools/pixel/frozen.py).
 ##
 ## Um só nó cuida de todas as casas de gelo do capítulo, logo acima do chão das
 ## salas e abaixo do reflexo (world/mirror.gd). A neve fica num nó à parte, que
@@ -33,16 +33,19 @@ const QUARTERS: Array[Vector2i] = [
 	Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
 ]
 
-## O mapa de quem desenha, em que as colunas soltas não são parede.
-var map: ChapterMap
 ## Casas de gelo, as chaves de um dicionário de Vector2i.
 var cells := {}
 ## A neve da beirada. Quem cria o campo a põe na cena.
 var snow := Node2D.new()
 
+## Quem monta as salas e sabe que paredes estão de pé.
+var _view: MapView
 
-func _init() -> void:
+
+func _init(view: MapView) -> void:
+	_view = view
 	snow.draw.connect(_paint_snow)
+	view.sealed.connect(func(_place: Rect2i) -> void: snow.queue_redraw())
 
 
 func _physics_process(_delta: float) -> void:
@@ -92,4 +95,4 @@ func _paint_rim(cell: Vector2i, side: Vector2i) -> void:
 
 ## Quanto a neve passa para a casa ao lado: nada no gelo, que emenda, nem na parede.
 func _reach(beside: Vector2i) -> float:
-	return 0.0 if cells.has(beside) or map.is_wall(beside) else RIM
+	return 0.0 if cells.has(beside) or _view.is_wall(beside) else RIM

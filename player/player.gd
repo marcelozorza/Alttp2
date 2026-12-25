@@ -290,11 +290,12 @@ func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 ## Recebe um ataque. Durante a invencibilidade e correndo, ataques são
 ## ignorados. O empurrão vem separado, pela física da batida. Sem vida, o
 ## personagem cai e avisa a cena, que mostra a tela de derrota.
-func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
+func take_hit(amount: int, direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
 	if _is_down() or is_invincible() or invulnerable:
 		return
 	if sprint.invincible and state == State.RUN:
 		return
+	art.spark(direction)
 	_lose_health(ceili(amount * damage_scale))
 
 

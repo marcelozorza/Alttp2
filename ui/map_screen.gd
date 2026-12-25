@@ -14,7 +14,8 @@ extends CanvasLayer
 ## só um rascunho a lápis (ui/map_painter.gd). O chefe tem uma caveira desde o
 ## começo, como no Link to the Past, a sala atual tem uma moldura dourada e a
 ## cabeça do Giorgino pula onde ele está. A legenda só traz o que já apareceu
-## no mapa.
+## no mapa, em três grupos separados por um fio: quem e o que buscar, o que fecha o
+## caminho e, em tom mais baixo, o chão.
 
 const PAPER: Texture2D = preload("res://art/map_paper.res")
 const PAPER_CORNER := Vector2(8.0, 8.0)
@@ -35,6 +36,13 @@ const PAPER_DROP := Vector2(4.0, 6.0)
 const ROOM_DROP := Vector2(2.0, 2.0)
 
 const LEGEND_LINE := 15.0
+## O vão entre dois grupos da legenda, com o fio no meio, e o tom do último.
+const LEGEND_GAP := 5.0
+const LEGEND_THREAD := Color("3e486a")
+const FLOOR_TEXT := Color("97abc9")
+## O "p" de "Mapa" desce abaixo da linha: o que vem sob ele desce junto. Na
+## pausa, o título não tem perna e a altura é toda dos botões.
+const MAP_DROP := 4.0
 ## Lado da amostra da legenda, em pixels de arte.
 const LEGEND_SAMPLE := 15
 ## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
@@ -99,7 +107,7 @@ func _ready() -> void:
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.draw.connect(_draw_screen)
 	add_child(_canvas)
-	_buttons.add_theme_constant_override("separation", 6)
+	_buttons.add_theme_constant_override("separation", 4)
 	_buttons.position.x = PANEL.position.x + PANEL_MARGIN
 	_buttons.size.x = PANEL.size.x - 2.0 * PANEL_MARGIN
 	add_child(_buttons)
@@ -149,14 +157,15 @@ func _build_buttons() -> void:
 	for child: Node in _buttons.get_children():
 		_buttons.remove_child(child)
 		child.queue_free()
-	_legend_top = 76.0 if _seed_text() else 62.0
+	_legend_top = 68.0 if _seed_text() else 54.0
 	if not _as_pause:
+		_legend_top += MAP_DROP
 		return
 	_buttons.position.y = _legend_top
 	var resume := MenuKit.button("Continuar", close, true)
 	_buttons.add_child(resume)
 	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
-	_legend_top += _buttons.get_combined_minimum_size().y + 10.0
+	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
 	resume.grab_focus()
 
 
@@ -208,10 +217,11 @@ func _draw_screen() -> void:
 		)
 		_draw_map()
 	Frames.draw(_canvas, &"panel", PANEL)
-	_center(Fonts.BIG, Fonts.BIG_SIZE, "Pausa" if _as_pause else "Mapa", 32.0)
+	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 31.0, MenuKit.FOCUS)
 	if _map:
-		_center(Fonts.SMALL, Fonts.SMALL_SIZE, Chapter.find(get_tree()).mode_text(), 50.0)
-		_center(Fonts.SMALL, Fonts.SMALL_SIZE, _seed_text(), 65.0)
+		var drop := 0.0 if _as_pause else MAP_DROP
+		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 47.0 + drop)
+		_center(Fonts.SMALL, _seed_text(), 61.0 + drop)
 		_draw_legend()
 
 
@@ -245,27 +255,40 @@ func _mark(clip: StringName, middle: Vector2) -> void:
 
 
 ## Texto no meio do painel, com a base em y.
-func _center(font: Font, font_size: int, text: String, y: float) -> void:
+func _center(font: Font, text: String, y: float, color := MenuKit.TEXT) -> void:
 	_canvas.draw_string(
 		font,
 		Vector2(PANEL.position.x, y),
 		text,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		PANEL.size.x,
-		font_size,
-		MenuKit.TEXT
+		Fonts.size_of(font),
+		color
 	)
+
+
+## O grupo de um item da legenda: quem e o que buscar, o que fecha e o chão.
+static func _group_of(key: Variant) -> int:
+	if key is int:
+		return 2 if MapPainter.LEDGES.has(key) else 1
+	return 0 if MapPainter.MARKS.clips.has(key) else 2
 
 
 ## Legenda no painel, um item por linha, abaixo dos botões. Com muitos itens,
 ## as linhas se aproximam para caber. As amostras vêm antes dos sinais, e os
 ## textos por último, para cada textura ir para a tela num pedido só.
 func _draw_legend() -> void:
-	var line := minf(LEGEND_LINE, (PANEL.end.y - 8.0 - _legend_top) / _legend.size())
+	var room := PANEL.end.y - 6.0 - _legend_top
+	var line := minf(LEGEND_LINE, (room - 2.0 * LEGEND_GAP) / _legend.size())
 	var corner := Vector2(PANEL.position.x + LEGEND_MARGIN, _legend_top)
 	var side := Vector2.ONE * LEGEND_SAMPLE / ArtTexture.DENSITY
 	var spots: Array[Vector2] = []
 	for i: int in _legend.size():
+		if i and _group_of(_legend[i]) != _group_of(_legend[i - 1]):
+			var thread := ArtTexture.pixel(corner + Vector2(0.0, line * i))
+			var reach := Vector2(PANEL.size.x - 2.0 * LEGEND_MARGIN, ArtTexture.PIXEL)
+			_canvas.draw_rect(Rect2(thread, reach), LEGEND_THREAD)
+			corner.y += LEGEND_GAP
 		spots.append(ArtTexture.pixel(corner + Vector2(0.0, line * i)))
 		var sample := Rect2(Vector2(0.0, side.y * i), side)
 		_canvas.draw_texture_rect_region(_samples, Rect2(spots[i], side), sample)
@@ -276,6 +299,7 @@ func _draw_legend() -> void:
 	for i: int in _legend.size():
 		var at := spots[i] + Vector2(20.0, 10.0)
 		var text: String = NAMES[_legend[i]]
+		var color := FLOOR_TEXT if _group_of(_legend[i]) == 2 else MenuKit.TEXT
 		_canvas.draw_string(
-			Fonts.SMALL, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, MenuKit.TEXT
+			Fonts.SMALL, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, color
 		)

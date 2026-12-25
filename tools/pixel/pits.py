@@ -24,9 +24,14 @@ AREA = Area(12, 22)
 FAR = 2
 BELOW = {"stone": 0, "sky": -1, "mine": 0}
 # O tom do ar embaixo da torre na rampa do céu e o mundo que se vê por ele (_country): pasto,
-# mata, duas lavouras, estrada, rio e, no fim, o próprio ar.
+# mata, duas lavouras, estrada e rio. Cada linha é um passo da névoa, do ar fechado ao limpo.
 AIR = 2
-COUNTRY = ("#547fbe", "#3265ba", "#5283b0", "#5a93c8", "#7ba7d8", "#84bdf0", palette.RAMPS["sky"][AIR])
+VEILS = (
+    (palette.RAMPS["sky"][AIR],) * 6,
+    ("#547fbe", "#3a7bd0", "#547fbe", "#547fbe", "#547fbe", "#5a93c8"),
+    ("#547fbe", "#3265ba", "#5283b0", "#547fbe", "#5a93c8", "#7ba7d8"),
+    ("#547fbe", "#3265ba", "#5283b0", "#5a93c8", "#7ba7d8", "#84bdf0"),
+)
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
 CLEARING = (6, 4)
@@ -170,23 +175,30 @@ def _cloud_field(seed, rows, columns, size, stretch, lumps):
 
 def _country():
     """O mundo visto do alto da torre, sem sair do azul do ar: campos lavrados, mata, um rio e
-    uma estrada. Cada lugar é um índice de COUNTRY. Devolve também a distância ao rio ou à
-    estrada, o que estiver mais perto."""
+    uma estrada. Cada lugar é uma coluna de VEILS. Devolve também a distância ao rio ou à
+    estrada, o que estiver mais perto.
+
+    Longe assim, a divisa entre duas lavouras não é uma linha: ela ondula um pouco, e cada
+    ponto olha para um lado dela ou para o outro, em xadrez."""
     h, w = AREA.shape
     y, x = AREA.grid()
     out = np.zeros(AREA.shape, int)
+    stipple = (x + y) % 2 - 0.5
+    waver = [3.2 * (fbm(AREA.shape, AREA.cells(50), seed, 2) - 0.5) + 2 * stipple for seed in (331, 337)]
     # Os campos são faixas de lavoura, cada bairro virado para um lado.
     town, _gap = voronoi(AREA.shape, (5, 9), 307, 1.2)
+    town = town[np.rint(y + waver[1]).astype(int) % h, np.rint(x + waver[0]).astype(int) % w]
     turn = Rng(309).rand(town.max() + 1)[town] * math.pi
-    along, across = x * np.cos(turn) + y * np.sin(turn), y * np.cos(turn) - x * np.sin(turn)
-    plot = town * 977 + np.floor(along / 24).astype(int) * 31 + np.floor(across / 15).astype(int)
+    east, south = x + waver[0], y + waver[1]
+    along, across = east * np.cos(turn) + south * np.sin(turn), south * np.cos(turn) - east * np.sin(turn)
+    plot = town * 977 + np.floor(along / 24).astype(int) * 31 + np.floor(across / 14).astype(int)
     tone = Rng(311).rand(997)[plot % 997]
-    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) > 0.34
-    out[farmed] = np.where(tone < 0.34, 0, np.where(tone < 0.70, 2, 3))[farmed]
+    farmed = fbm(AREA.shape, AREA.cells(4.0), 313, 2) + 0.05 * stipple > 0.36
+    out[farmed] = np.where(tone < 0.40, 0, np.where(tone < 0.74, 2, 3))[farmed]
     # A mata é feita de copas, mais juntas no meio dela.
     wood = fbm(AREA.shape, AREA.cells(4.5), 317, 4)
     crowns = fbm(AREA.shape, AREA.cells(34, 26), 319, 2)
-    out[wood + (crowns - 0.5) * 0.34 > np.quantile(wood, 0.80)] = 1
+    out[wood + (crowns - 0.5) * 0.34 + 0.03 * stipple > np.quantile(wood, 0.80)] = 1
     around, down = math.tau * x / w, math.tau * y / h
     road = np.abs(x - w * 0.36 - 60 * np.sin(down + 1.0) - 22 * np.sin(2 * down + 0.4)) % w
     out[road < 1.6] = 4
@@ -199,12 +211,15 @@ def sky():
     """O que se vê embaixo da torre suspensa: o ar, o mundo muito longe nos vãos da névoa e as
     nuvens de baixo, pequenas e pálidas. As de perto passam por cima, mais depressa (clouds)."""
     land, away = _country()
-    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada. Na beira de
-    # cada vão só se vê a cor do pasto, que tem a claridade do ar.
+    # A névoa se abre em poucos lugares, quase sempre em cima do rio ou da estrada, e aos
+    # poucos: entre um passo de VEILS e o seguinte há uma faixa de xadrez.
     haze = fbm(AREA.shape, AREA.cells(1.3), 137, 2) + 0.12 * (fbm(AREA.shape, AREA.cells(14), 139, 2) - 0.5)
     haze -= 0.10 * np.minimum(away, 80) / 80
-    seen = np.digitize(haze, np.quantile(haze, (0.75, 0.83)))
-    out = _tint(np.choose(seen, (len(COUNTRY) - 1, np.where(land == 5, 5, 0), land)), COUNTRY)
+    shut, clear = np.quantile(haze, (0.64, 0.90))
+    y, x = AREA.grid()
+    seen = np.clip((haze - shut) / (clear - shut), 0, 1) * (len(VEILS) - 1) + (x + y) % 2 * 0.5
+    seen = np.clip(seen.astype(int), 0, len(VEILS) - 1)
+    out = _tint(seen * len(VEILS[0]) + land, sum(VEILS, ()))
     mask, light = _cloud_field(121, 5, 8, 15, 1.7, (8, 20))
     out[mask] = paint(despeckle(AIR + 1 + np.digitize(light, (0.40, 0.74))), "sky")[mask]
     return out.astype(np.uint8)

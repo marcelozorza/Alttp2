@@ -97,10 +97,10 @@ func _has_stairs(cell: Vector2i) -> bool:
 	return MapLegend.STAIRWELLS.contains(_map.tile(cell))
 
 
-## Verdadeiro se a parede do norte ou do sul de um canto mostra a face de dentro. A do norte
-## mostra sempre.
+## Verdadeiro se a parede do norte ou do sul de um canto mostra nele a face de dentro inteira. A
+## do norte mostra sempre.
 func _has_back(cell: Vector2i, side: Vector2i) -> bool:
-	return side.y < 0 or _shape.shows_back(cell + side * Vector2i.DOWN)
+	return side.y < 0 or _shape.shows_back_beside(cell + Vector2i.DOWN, side.x)
 
 
 ## Põe no canto a primeira peça que cabe nele.

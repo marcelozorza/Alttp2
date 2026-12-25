@@ -9,6 +9,8 @@ const DOORWAY := 2
 ## Um bloco solto com tantas casas de fundo é baixo. Não há nele lugar para a face dos quatro
 ## lados: do topo sobraria um quadradinho escuro, como o de um alçapão.
 const LOW_BLOCK := 2
+## Ao lado de uma parede fina, a do sul mostra a face inteira a partir de tantas casas.
+const BACK_RUN := 3
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
@@ -99,25 +101,39 @@ func _sees_far(cell: Vector2i, ahead: Vector2i) -> bool:
 	return true
 
 
-## Verdadeiro na parede do sul que mostra a face de dentro. Ela aparece no trecho inteiro
-## ou em lugar nenhum dele: basta uma casa fina, com chão também do outro lado, para o
-## trecho mostrar só a beira do topo.
+## Verdadeiro na parede do sul que mostra a face de dentro inteira. A fina, com chão também do
+## outro lado, só tem lugar para a face baixa. Entre duas finas, um trecho curto fica baixo
+## como elas: a quina da parede iria e voltaria em zigue-zague.
 func shows_back(cell: Vector2i) -> bool:
+	if is_open(cell + Vector2i.DOWN):
+		return false
 	if not _backs.has(cell):
 		var run: Array[Vector2i] = [cell]
+		var meets_thin := false
 		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
 			var at := cell + step
-			while is_wall(at) and is_open(at + Vector2i.UP):
+			while is_wall(at) and is_open(at + Vector2i.UP) and not is_open(at + Vector2i.DOWN):
 				run.append(at)
 				at += step
-			# O canto em que o trecho acaba também leva um pedaço da face.
-			if is_wall(at):
-				run.append(at)
-		var is_thick := not run.any(func(at: Vector2i) -> bool: return is_open(at + Vector2i.DOWN))
+			meets_thin = meets_thin or (is_wall(at) and is_open(at + Vector2i.DOWN))
 		for at: Vector2i in run:
-			if is_open(at + Vector2i.UP):
-				_backs[at] = is_thick
+			_backs[at] = not meets_thin or run.size() >= BACK_RUN
 	return _backs[cell]
+
+
+## Quanto da casa de uma parede, de um lado dela, fica com o canto da sala que há mais abaixo,
+## em pixels do mundo.
+func nook_below(cell: Vector2i, side: int) -> float:
+	var beside := cell + Vector2i(side, 0)
+	if is_open(beside) or is_open(cell + Vector2i.DOWN) or not is_open(beside + Vector2i.DOWN):
+		return 0.0
+	return width_of(cell + Vector2i.DOWN, side)
+
+
+## Verdadeiro se a face inteira da parede do sul chega a esse lado da casa. Em cima do canto de
+## outra sala ela é baixa.
+func shows_back_beside(cell: Vector2i, side: int) -> bool:
+	return shows_back(cell) and not nook_below(cell, side)
 
 
 ## A quantas casas do chão fica uma parede, até 3. Um bloco solto no meio da sala e a

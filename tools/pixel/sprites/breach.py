@@ -13,6 +13,7 @@ SIZES = [(1, 1, False), (2, 1, False), (1, 1, True), (1, 2, True)]
 TURNS = 8
 PUFFS = 9
 LOW_PUFFS = 8
+STEP_PUFFS = 6
 # Quadros do respingo.
 SPLASHES = 5
 # Tamanho dos pedaços de cada sequência, uma volta inteira para cada um.
@@ -66,6 +67,16 @@ def _rubble(name):
     return sheet.clip("low", draws, ticks=3, loop=False)
 
 
+def _step_dust():
+    """A poeira das patas, uma sequência para cada piso e uma para a terra do mundo."""
+    sheet = Sheet("step_dust", breach.STEP, breach.STEP_FOOT, loose=True)
+    floors = {name: theme["f"] for name, theme in themes.THEMES.items()} | {"dirt": "dirt"}
+    for name, ramp in floors.items():
+        draws = [partial(breach.step_dust, ramp, step / (STEP_PUFFS - 1)) for step in range(STEP_PUFFS)]
+        sheet.clip(name, draws, ticks=3, loop=False)
+    return sheet
+
+
 def _cover(name, draw, shapes, ramp, scale, seed):
     """O que vai pregado por cima da parede rachada, e os pedaços dele."""
     sheet = Sheet(name, breach.CELL, breach.FOOT, loose=True)
@@ -86,4 +97,4 @@ def items():
     broken = [make(name) for make in (_theme, _rubble) for name in themes.THEMES]
     boards = _cover("boards", breach.boards, ("board", "planks"), "wood", 1.3, 21)
     plates = _cover("iron_plates", breach.plates, ("plate",), "iron", 1.15, 31)
-    return [*broken, boards, plates, _melt()]
+    return [*broken, boards, plates, _melt(), _step_dust()]

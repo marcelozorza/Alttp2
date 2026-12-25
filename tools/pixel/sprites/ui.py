@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import case, fx, hearts, interface, map_marks, palette, paper, sdf
+from .. import case, fx, hearts, hud, interface, map_marks, palette, paper, sdf
 from ..models import icons
 from ..models import items as item_models
 from ..plates import grid
@@ -69,21 +69,33 @@ def items():
         "ui_panel": interface.panel,
         "ui_well": interface.well,
         "ui_focus": interface.focus,
-        "ui_tab": interface.tab,
-        "ui_bar": interface.bar,
+        "ui_choice": interface.choice,
+        "ui_cell_lit": partial(interface.lit_cell, True),
+        "ui_cell_lit_empty": partial(interface.lit_cell, False),
+        "ui_tab": hud.tab,
+        "ui_bar": hud.bar,
+        "ui_slot": hud.slot,
         "ui_pointer": interface.pointer,
+        "ui_paw": partial(interface.pointer, interface.PAW),
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
         "map_paper": paper.parchment,
+        "minimap_paper": hud.paper,
     }
     for kind in ("normal", "pressed", "off"):
         frames[f"ui_button_{kind}"] = partial(interface.button, kind)
     pads = Sheet("pads", interface.PAD_CELL, loose=True)
-    for kind in ("ready", "held", "empty", "spent"):
+    for kind in ("ready", "held", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
+    pads.clip("empty", [hud.empty_pad])
+    charges = Sheet("charges", (hud.CHARGE, hud.CHARGE), (0, 0), loose=True)
+    for kind in ("full", "fresh", "spent"):
+        charges.clip(kind, [partial(hud.charge, kind)])
+    hint = Sheet("select_tab", hud.HINT, (0, 0), loose=True)
+    hint.clip("pulse", [partial(hud.hint, glow) for glow in (0.0, 0.0, 0.4, 0.75, 1.0, 0.75, 0.4)], 9)
     marks = Sheet("map_marks", map_marks.SIZE, (12, 12), loose=True)
     for clip, draw in map_marks.draws().items():
         marks.clip(clip, [draw])
-    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, marks]
+    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, charges, hint, marks]
     return sheets + [Still(name, draw) for name, draw in frames.items()]

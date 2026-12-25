@@ -96,6 +96,7 @@ def items():
         *_moving("wind_chime", (33, 36), (16.5, 35), p.chime, _posed(TURNS, p.chime, (33, 36), (16.5, 35)), 5),
         _still("mine_lantern", p.lantern, (24, 36), (12, 45), **WALL),
         *_sided("mine_lantern", p.side_lantern, (30, 36), (12, 45)),
+        _still("ceiling_lamp", p.ceiling_lamp, (24, 69), (12, 78), **WALL),
         _still("mine_beam", p.beam, (48, 48), (24, 48), **WALL),
         _still("helmet_pegs", trades.helmet_pegs, (57, 36), (29, 34), **WALL),
         *_moving("gold_vein", (60, 36), (30, 34), trades.gold_vein, _posed(TURNS, trades.gold_vein, (60, 36), (30, 34)), 6),

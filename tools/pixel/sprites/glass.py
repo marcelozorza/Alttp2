@@ -32,4 +32,9 @@ def items():
         Still("sun_pool", lambda: glass.sun_pool(192, 180)),
         Still("sunbeam", lambda: glass.sunbeam(330, 360, 150, 105)),
         Still("kennel_light", lambda: glass.cast(*kennel, (54, 75), alpha=74)),
+        Still("mill_skylight", lambda: glass.skylight(150, 108, 2, 2, 8)),
+        Still("kennel_skylight", lambda: glass.skylight(150, 108, 6, 1, 8)),
+        Still("keep_skylight", lambda: glass.skylight(150, 120, 3, 3, 6, "purple")),
+        Still("day_shaft", lambda: glass.sunbeam(300, 360, 150, 75)),
+        Still("night_shaft", lambda: glass.sunbeam(300, 360, 150, 75, "purple")),
     ]

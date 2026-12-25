@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## A câmera olha do meio da sala, como numa caixa aberta: toda parede mostra a face, com
 ## o pé no chão. As dos lados são mais estreitas onde há chão dos dois lados e nas portas.
-## A do sul que é fina não mostra a face: a do outro lado já enche a casa.
+## A do sul que é fina só mostra uma faixa da face: a do outro lado já enche a casa.
 
 ## A folha das poças (tools/pixel/water.py).
 const POOLS := preload("res://art/pools.res")
@@ -293,8 +293,7 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 	if is_low:
 		return
 	if _shape.is_open(cell + Vector2i.UP):
-		var back := _back_at(cell) if _shape.shows_back(cell) else TileAtlas.EDGE_N
-		TileAtlas.stamp(canvas, atlas, back, cell)
+		_paint_back(canvas, atlas, cell)
 	if _shape.is_stub(cell):
 		return
 	for side: int in [-1, 1]:
@@ -325,6 +324,20 @@ func _paint_lid(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
 			TileAtlas.stamp_side(canvas, atlas, from, cell, side, TileAtlas.TILE / 2.0)
 
 
+## A face do sul. Ela é baixa na parede fina e em cima do canto de outra sala: a quina dele sobe
+## até ela, e a face inteira acaba ali, com uma sombra.
+func _paint_back(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i) -> void:
+	if not _shape.shows_back(cell):
+		TileAtlas.stamp_low(canvas, atlas, TileAtlas.Low.PLAIN, cell, -1, TileAtlas.TILE)
+		return
+	TileAtlas.stamp(canvas, atlas, _back_at(cell), cell)
+	for side: int in [-1, 1]:
+		var nook := _shape.nook_below(cell, side)
+		if nook:
+			TileAtlas.stamp_low(canvas, atlas, TileAtlas.Low.PLAIN, cell, side, nook)
+			TileAtlas.stamp_end(canvas, atlas, cell, side, nook)
+
+
 ## A parede com chão de um lado, na parte da casa que dá para ele. Ela vira na quina com a
 ## face do norte ou com a do sul.
 func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int) -> void:
@@ -337,7 +350,9 @@ func _paint_side(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: int
 	var width := _shape.width_of(cell, side)
 	TileAtlas.stamp_side(canvas, atlas, _side_at(cell, turn, side, width), cell, side, width)
 	if north and not _shape.shows_back(cell):
-		TileAtlas.stamp_side(canvas, atlas, TileAtlas.EDGE_END, cell, side, width)
+		TileAtlas.stamp_low(
+			canvas, atlas, _low_at(TileAtlas.Low.CORNER, side, width), cell, side, width
+		)
 
 
 ## Os cantos de dentro da sala: as faces das duas casas vizinhas continuam nesta e se
@@ -351,14 +366,15 @@ func _paint_nooks(canvas: CanvasItem, atlas: Texture2D, cell: Vector2i, side: in
 		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
 	if not _shape.is_open(cell + Vector2i.UP) and _shape.is_open(beside + Vector2i.UP):
 		var width := _shape.width_of(cell + Vector2i.UP, side)
-		var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK, side, width)
-		if _shape.shows_back(beside):
+		if _shape.shows_back_beside(beside, -side):
+			var nook := _side_at(cell, TileAtlas.Turn.BACK_NOOK, side, width)
 			TileAtlas.stamp_side(canvas, atlas, _back_at(cell), cell, side, width)
-		elif width == TileAtlas.WIDE:
-			nook = TileAtlas.WIDE_EDGE_TURN + Vector2i(maxi(side, 0), 0)
+			TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
 		else:
-			nook = TileAtlas.NARROW_EDGE_TURN
-		TileAtlas.stamp_side(canvas, atlas, nook, cell, side, width)
+			var from := _side_at(cell, TileAtlas.Turn.STRAIGHT, side, width)
+			TileAtlas.stamp_side(canvas, atlas, from, cell, side, width, 0.0, TileAtlas.LOW)
+			var strip := _low_at(TileAtlas.Low.NOOK, side, width)
+			TileAtlas.stamp_low(canvas, atlas, strip, cell, side, width)
 
 
 ## O topo da parede.
@@ -387,6 +403,11 @@ static func _side_at(cell: Vector2i, turn: TileAtlas.Turn, side: int, width: flo
 	if width == TileAtlas.WIDE:
 		return TileAtlas.WIDE_SIDES + phase + Vector2i(turn * TileAtlas.PATTERN, maxi(side, 0))
 	return TileAtlas.NARROW_SIDES[turn] + phase
+
+
+## A tira da face baixa que encontra a parede de um lado, na quina ou no canto de dentro.
+static func _low_at(turn: TileAtlas.Low, side: int, width: float) -> int:
+	return turn + (1 + maxi(side, 0) if width == TileAtlas.WIDE else 0)
 
 
 ## O breu no miolo de uma parede grossa, que se fecha aos poucos, de um lado ao
