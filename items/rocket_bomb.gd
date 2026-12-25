@@ -2,8 +2,8 @@ class_name RocketBomb
 extends Node2D
 ## Bomba voadora da bazuca (coleira de fusão, chama + bomba, decisão de
 ## 2026-12-04). Voa reta na direção da frente, como a bola de fogo, com um
-## rastro de fogo, e explode no impacto com algo sólido ou ao fim do alcance,
-## 8 casas.
+## rastro de fogo e de fumaça, e explode no impacto com algo sólido ou ao fim
+## do alcance, 8 casas.
 ##
 ## A explosão é pesada (Hit.Kind.HEAVY_BLAST): raio de 2 casas, 4 vezes o
 ## dano da bomba nos inimigos, empurrão forte, abre tudo o que a bomba e a
@@ -14,6 +14,12 @@ extends Node2D
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
 const SHEET := preload("res://art/rocket.res")
+const SMOKE := preload("res://art/smoke_puff.res")
+const PUFFS: Array[StringName] = [&"puff_0", &"puff_1"]
+## De quantos em quantos ticks ela larga um rolo de fumaça, um de cada lado do caminho, e a
+## que distância do meio dela, em pixels: na ponta do fogo.
+const SMOKE_TICKS := 2
+const TAIL := Vector2(-26.0, 3.0)
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -50,6 +56,11 @@ func _physics_process(delta: float) -> void:
 	var step := direction * speed * delta
 	position += step
 	_traveled += step.length()
+	if _traveled > -TAIL.x and Clock.tick % SMOKE_TICKS == 0:
+		var turn := Clock.tick / SMOKE_TICKS % 2
+		var tail := direction * TAIL.x + direction.orthogonal() * TAIL.y * (turn * 2 - 1)
+		var at := global_position + tail - Vector2(0.0, DRAW_HEIGHT)
+		OneShot.spawn(self, SMOKE, PUFFS[turn], at, false)
 
 
 ## Diz se algo sólido, parede, bloqueio, bomba ou inimigo, toca a bomba.
@@ -75,3 +86,5 @@ func _draw() -> void:
 	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), Clock.tick)
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
 	Footing.paint(self, SHEET, index, at, direction.x < 0.0)
+	# O fogo do rastro ilumina o chão em volta: a tocha não estica a sombra dela.
+	Footing.shade_apart(self)

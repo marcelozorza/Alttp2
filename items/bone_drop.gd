@@ -11,6 +11,7 @@ const TWINKLE := preload("res://art/twinkle.res")
 ## Ticks do pulo ao aparecer e altura dele, em pixels.
 const POP_TICKS := 24
 const POP_HEIGHT := 24.0
+const TOW_HEIGHT := 6.0
 ## De quanto em quanto tempo um brilho passa por ele depois de cair, e as duas pontas do osso,
 ## que brilham uma de cada vez. É o que o separa dos ossos velhos do chão.
 const GLINT_TICKS := 90
@@ -28,6 +29,9 @@ const PICK_RADIUS := 20.0
 ## Quanto de vida o ossinho devolve, antes da escala de dano da dungeon, que
 ## a dungeon aplica ao soltar o ossinho (world/chapter/chapter.gd).
 @export_range(1, 12, 1) var heal_amount := 2
+
+## Do que vem atrás do osso bumerangue, onde ele se desenha, a partir do lugar em que está.
+var towed := Vector2.ZERO
 
 var _born_tick := 0
 var _light: Lighting.Source
@@ -55,12 +59,14 @@ func _physics_process(_delta: float) -> void:
 			queue_free()
 			return
 	if _light:
-		_light.at = MIDDLE + Vector2.UP * _rise(age)
+		_light.at = towed + MIDDLE + Vector2.UP * _rise(age)
 	queue_redraw()
 
 
-## A altura dele no pulo, em pixels.
+## A altura dele no pulo, ou atrás do osso bumerangue, em pixels.
 func _rise(age: int) -> float:
+	if towed != Vector2.ZERO:
+		return TOW_HEIGHT
 	var t := minf(float(age) / POP_TICKS, 1.0)
 	return POP_HEIGHT * 4.0 * t * (1.0 - t)
 
@@ -71,9 +77,10 @@ func _draw() -> void:
 	var age := Clock.tick - _born_tick
 	if age > LIFE_TICKS - BLINK_TICKS and floori(age / 4.0) % 2 == 1:
 		return
-	GroundShadow.draw(self, Vector2.ZERO, 18.0)
-	SHEET.draw(self, SHEET.frame(&"bob", age), ArtTexture.pixel(Vector2(0.0, -2.0 - _rise(age))))
+	GroundShadow.draw(self, towed, 18.0)
+	var at := towed + Vector2(0.0, -2.0 - _rise(age))
+	SHEET.draw(self, SHEET.frame(&"bob", age), ArtTexture.pixel(at))
 	var rested := age - POP_TICKS
-	if rested >= 0 and rested % GLINT_TICKS < TWINKLE.duration(&"pop"):
+	if towed == Vector2.ZERO and rested >= 0 and rested % GLINT_TICKS < TWINKLE.duration(&"pop"):
 		var end := GLINTS[rested / GLINT_TICKS % GLINTS.size()]
 		TWINKLE.draw(self, TWINKLE.frame(&"pop", rested % GLINT_TICKS), ArtTexture.pixel(end))

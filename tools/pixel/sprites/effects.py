@@ -292,9 +292,9 @@ def _twinkle(step):
     return _glint(fx.blank(30, 30), 14, 14, (1, 3, 6, 10, 7, 4, 2)[step])
 
 
-def _rays(size, t, count, seed, start, reach, long, thick=2):
+def _rays(size, t, count, seed, start, reach, long, thick=2, tones=("#fff4b8", "#fbd45e", "#fbd45e")):
     """Riscos dourados que correm à frente de um estouro, finos atrás e com
-    thick pixels na frente, na direção do voo."""
+    thick pixels na frente, na direção do voo. tones vai da ponta para a cauda."""
     c = size[0] / 2
     out = fx.blank(*size)
     for i, (a, b, d, _e) in enumerate(fx.scatter(count, seed)):
@@ -306,8 +306,8 @@ def _rays(size, t, count, seed, start, reach, long, thick=2):
             for step in np.arange(tail, head, 0.4):
                 wide = 1 + int((thick - 1) * (step - tail) / (head - tail) + 0.55)
                 x, y = int(c + math.cos(angle) * step), int(c + math.sin(angle) * step * 0.9)
-                color = palette.rgb("#fff4b8" if step > head - 1.25 * thick else "#fbd45e")
-                out[max(0, y) : y + wide, max(0, x) : x + wide] = (*color, 255)
+                tone = 0 if step > head - 1.25 * thick else 1 if step > (head + tail) / 2 else 2
+                out[max(0, y) : y + wide, max(0, x) : x + wide] = (*palette.rgb(tones[tone]), 255)
     return out
 
 
@@ -420,26 +420,42 @@ BLAZE = palette.RAMPS["fire"]
 RED_BLAZE = (*palette.RAMPS["red"][1:5], *palette.RAMPS["fire"][4:])
 
 
+def _ignition(size, seed, tones):
+    """O instante do estouro: um miolo branco, menor que o fogo que vem depois, e pontas de luz,
+    cada uma de um tamanho. Maior que o fogo, ele encolhia de um quadro para o outro."""
+    w, h = size
+    k = w / 192
+    x, y = fx.grid(w, h)
+    dx, dy = (x - w / 2) / k, (y - h / 2) / k
+    inside = 48 + 13 * fx.noise(w, h, 21 * k, seed) + 5 * fx.noise(w, h, 9 * k, seed + 1) - np.hypot(dx, dy)
+    for i, (a, b, c, _d) in enumerate(fx.scatter(15, seed)):
+        turn = (i + 0.7 * a) / 15 * math.tau
+        along, aside = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
+        long = 60 + (30 if i % 3 == 0 else 15) * (0.5 + 0.5 * b)
+        half = (15 + 6 * c) * np.clip(1 - along / long, 0, 1) ** 0.85
+        inside = np.maximum(inside, np.where((along > 0) & (along < long), half - np.abs(aside), -99))
+    return fx.levels(inside, "fire", (0.0, 2.6, 6.4), (tones[3], tones[5], palette.WHITE))
+
+
 def _explosion(t, size=(192, 192), tones=BLAZE, seed=21):
     """Clarão branco, bola de fogo que esfria de fora para dentro e a fumaça que sai de
     trás dela, sobe e se abre. O raio do fogo é o do dano, 78 pixels no quadro de 192."""
     w, h = size
     k = w / 192
     if t < 0.08:
-        return _flash(size, 92 * k, seed, (tones[3], tones[5], palette.WHITE))
-    balls = fx.puff_balls(size, min(1.0, 0.25 + t * 0.9), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
+        return _ignition(size, seed, tones)
+    balls = fx.puff_balls(size, min(1.0, 0.40 + t * 0.85), seed, 11, 0.56, 0.36, flat=0.92, rise=0.26)
     mask, light, thick = fx.cloud(w, h, balls, seed, rough=0.16, worn=max(0.0, (t - 0.45) / 0.55) ** 1.1)
     grain = fx.noise(w, h, 17, seed + 5)
     # O fogo é mais quente no miolo desde o começo, e a beirada esfria primeiro.
     heat = 0.92 - t * 1.60 + thick * (0.62 - t * 0.20) + grain * 0.24
     burning = mask & (heat > 0.36)
-    out = _blast_smoke(t, size, seed)
+    # Os riscos saem de trás do fogo e correm à frente dele.
+    streaks = _rays(size, t * 1.3, 16, seed + 9, 60 * k, 32 * k, 38 * k, 2, tones[5:2:-1])
+    out = fx.over(_blast_smoke(t, size, seed), streaks)
     level = np.clip((heat * 0.74 + (light - 0.55) * 0.55) * len(tones), 0, len(tones) - 1).astype(int)
     out[burning, :3] = np.array([palette.rgb(tone) for tone in tones], np.uint8)[level[burning]]
     out[burning, 3] = 255
-    if t < 0.4:
-        # Corre à frente do fogo.
-        out = fx.over(_wave(size, (58 + 34 * t / 0.4) * k, t / 0.4, tones[5], seed), out)
     for a, b, c, _d in fx.scatter(20, seed + 1):
         if t < 0.4 + 0.6 * c:
             far = (30 + 64 * (1 - (1 - t) ** 2) * (0.6 + 0.4 * b)) * k
@@ -483,8 +499,9 @@ def _star(t):
 
 # A mola do ícone nos primeiros ticks do pulo: a altura do pé dela, o comprimento, a
 # largura, a grossura do arame e as voltas em cada quadro. Apertada, esticada, e depois
-# solta no ar, encolhendo.
+# solta no ar, encolhendo. A forte é maior, porque o joga duas vezes mais alto.
 BOING = ((0, 7.0, 10.0, 1.25, 2.4), (0, 25.0, 7.8, 1.8, 3.4), (10, 17.0, 6.6, 1.5, 3.4), (19, 9.0, 5.0, 1.1, 2.4))
+STRONG_BOING = ((0, 9.0, 14.0, 1.9, 2.4), (0, 38.0, 11.0, 2.5, 4.4), (12, 32.0, 9.6, 2.2, 4.4), (27, 21.0, 7.6, 1.7, 3.4), (39, 10.0, 5.6, 1.2, 2.4))
 
 
 def _coil(foot, tall, wide, wire, rounds):
@@ -497,6 +514,13 @@ def _coil(foot, tall, wide, wire, rounds):
     for start, end in zip(spots, spots[1:]):
         m.limb(tuple(start), tuple(end), wire, wire, far if start[2] < -0.25 * wide else near)
     return m
+
+
+def _boing():
+    sheet = Sheet("boing", (48, 72), (24, 60), pitch=math.radians(18))
+    for clip, poses in (("pop", BOING), ("pop_strong", STRONG_BOING)):
+        sheet.clip(clip, [functools.partial(_coil, *pose) for pose in poses], 2, loop=False)
+    return sheet
 
 
 FLOOR = sdf.Material("keep_floor", shift=0.10)
@@ -682,7 +706,7 @@ def items():
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, tones=RED_BLAZE, seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
         Sheet("star", (21, 21), (9, 9)).run("spin", _star, 6, 4),
-        Sheet("boing", (36, 48), (18, 39), pitch=math.radians(18)).clip("pop", [functools.partial(_coil, *pose) for pose in BOING], 2, loop=False),
+        _boing(),
         Sheet("dive_target", (72, 60)).run("aim", _dive_target, 12, 3),
         *_falling(),
         _once("fall_aim", (54, 45), _fall_aim, 16, 3, "aim", (27, 24)),

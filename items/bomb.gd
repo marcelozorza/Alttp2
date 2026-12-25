@@ -17,6 +17,9 @@ const SIZE := Vector2(16.0, 12.0)
 const CENTER := Vector2(0.0, -8.0)
 ## Segundos finais do pavio em que a bomba pisca e chia mais alto, como aviso.
 const WARNING_TIME := 0.5
+## Até onde vai a luz do pavio, e a da bomba no clarão do aviso.
+const FUSE_GLOW := 34.0
+const HOT_GLOW := 62.0
 
 @export_group("Bomba")
 ## Segundos até explodir.
@@ -32,6 +35,7 @@ const WARNING_TIME := 0.5
 var strong := false
 
 var _spawn_tick := 0
+var _light: Lighting.Source
 
 
 ## Leve e pouco elástica: o golpe da espada a leva longe, e a parede a segura.
@@ -50,7 +54,7 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	_spawn_tick = Clock.tick
-	Lighting.add(self, 34.0, Lighting.FIRE, 0.4)
+	_light = Lighting.add(self, FUSE_GLOW, Lighting.FIRE, 0.4)
 
 
 ## Fogo e explosões acendem o pavio. A bomba explode no tick seguinte, fora da
@@ -70,6 +74,8 @@ func _physics_process(delta: float) -> void:
 		Sfx.play(&"bomb_hiss", self)
 	elif remaining <= 0:
 		_explode()
+	if _light:
+		_light.radius = HOT_GLOW if _clip() == &"hot" else FUSE_GLOW
 	queue_redraw()
 
 

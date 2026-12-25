@@ -24,9 +24,13 @@ const SPRING := preload("res://art/boing.res")
 const DUST := preload("res://art/step_dust.res")
 const DIRT := &"dirt"
 ## Onde a poeira sobe, a partir das patas: num ponto só na saída, e dos dois lados no pouso,
-## que o corpo esconde.
+## que o corpo esconde. O pulo da mola forte, duas vezes mais alto, levanta mais.
 const LIFTOFF: Array[Vector2] = [Vector2.ZERO]
+const STRONG_LIFTOFF: Array[Vector2] = [Vector2(-8.0, 1.0), Vector2(8.0, 1.0)]
 const TOUCHDOWN: Array[Vector2] = [Vector2(-9.0, 1.0), Vector2(9.0, 1.0)]
+const STRONG_TOUCHDOWN: Array[Vector2] = [
+	Vector2(-9.0, 2.0), Vector2(9.0, 2.0), Vector2(-19.0, -1.0), Vector2(19.0, -1.0)
+]
 
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
 ## pouco abaixo (41 px para 44). Precisa passar da altura dos degraus, que é
@@ -78,8 +82,8 @@ func jump(strong: bool) -> void:
 	_air_time = strong_jump_time if strong else jump_time
 	_speed = 4.0 * _peak / _air_time
 	Sfx.play(&"jump_strong" if strong else &"jump")
-	_raise_dust(LIFTOFF)
-	OneShot.spawn(_player, SPRING, &"pop", _soles(), false)
+	_raise_dust(STRONG_LIFTOFF if strong else LIFTOFF)
+	OneShot.under(_player, SPRING, &"pop_strong" if strong else &"pop", _soles())
 
 
 ## Chega do andar de cima, com os pés a esta altura do chão.
@@ -98,11 +102,16 @@ func fall(delta: float) -> void:
 	if height <= 0.0:
 		height = 0.0
 		_speed = 0.0
+		_raise_dust(STRONG_TOUCHDOWN if _peak > jump_height else TOUCHDOWN)
 		_peak = jump_height
 		_air_time = jump_time
 		Sfx.play(_landing)
 		_landing = &"land"
-		_raise_dust(TOUCHDOWN)
+
+
+## A poeira de quem sai do chão ou volta a ele sem pular, nas orelhas e no voo planado.
+func kick_dust() -> void:
+	_raise_dust(TOUCHDOWN)
 
 
 func _soles() -> Vector2:

@@ -86,3 +86,5 @@ func _draw() -> void:
 	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick - _born)
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
 	Footing.paint(self, sheet, index, at, direction.x < 0.0)
+	# Fogo é luz: a tocha não estica a sombra dele.
+	Footing.shade_apart(self)
