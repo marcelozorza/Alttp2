@@ -1,9 +1,9 @@
 class_name RoomFloor
 extends RefCounted
 ## O que fica rente ao chão de uma sala: a peça do centro, os trilhos da mina, as
-## poças e os enfeites soltos. Guarda também as casas já ocupadas, para uma coisa
-## não cair em cima da outra. O RoomDecor o cria antes de compor as paredes, põe as
-## peças grandes com take e pede as poças e os enfeites no fim (scatter), porque as
+## poças, as peças dos trechos largos e os enfeites soltos. Guarda também as casas já
+## ocupadas, para uma coisa não cair em cima da outra. O RoomDecor o cria antes de compor
+## as paredes, põe as peças grandes com take e pede o resto no fim (scatter), porque as
 ## grandes ficam aos pés das tochas.
 
 ## Altura do rodapé que corre pelo piso ao pé das paredes e a folga da peça do centro, em
@@ -37,12 +37,15 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
+## As peças dos trechos largos, do mesmo jeito.
+var patches: Array[Array] = []
 ## Os enfeites soltos: [desenho, canto].
 var strewn: Array[Array] = []
 
 var _map: ChapterMap
 var _area: Rect2i
 var _look: DungeonTheme
+var _is_lair: bool
 ## Casas embaixo de uma peça grande, de uma poça ou de um trilho.
 var _taken := {}
 
@@ -63,6 +66,7 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 	_map = map
 	_area = area
 	_look = look
+	_is_lair = hosts_boss
 	if hosts_boss and look.arena:
 		_lay_arena()
 	if not emblems:
@@ -77,6 +81,9 @@ func _init(map: ChapterMap, area: Rect2i, look: DungeonTheme, hosts_boss: bool) 
 func scatter(torches: Array[Vector2]) -> void:
 	if _look.water != DungeonTheme.Water.NONE:
 		_flood(torches)
+	# O chão da luta com o chefe fica limpo.
+	if not _is_lair:
+		_lay_patches()
 	if _look.floor_props:
 		_strew()
 
@@ -117,9 +124,11 @@ func open_floors() -> Array[Rect2i]:
 		var place := Rect2i(corner, _look.emblems.back())
 		if not is_open(place):
 			continue
-		for side: Side in [SIDE_RIGHT, SIDE_BOTTOM]:
-			while is_open(place.grow_side(side, 1)):
-				place = place.grow_side(side, 1)
+		# Só a fileira nova de cada passo precisa de conferência.
+		while _continues(place, Rect2i(place.end.x, corner.y, 1, place.size.y)):
+			place.size.x += 1
+		while _continues(place, Rect2i(corner.x, place.end.y, place.size.x, 1)):
+			place.size.y += 1
 		if place.get_area() > widest.get_area():
 			widest = place
 	if not widest.has_area():
@@ -129,6 +138,11 @@ func open_floors() -> Array[Rect2i]:
 	if twin.intersects(widest) or not is_open(twin):
 		return [widest]
 	return [widest, twin]
+
+
+## Verdadeiro na fileira de casas livre como o lugar ao lado dela, e da mesma altura.
+func _continues(place: Rect2i, row: Rect2i) -> bool:
+	return _map.height_level(row.position) == _map.height_level(place.position) and is_open(row)
 
 
 ## Onde bate a gota de cada poça.
@@ -272,6 +286,15 @@ func _pour(corners: Array[Vector2i], pools: Array[Rect2i]) -> void:
 			puddles.append([pool, corner])
 			take(ChapterMap.cells_in(place))
 			return
+
+
+func _lay_patches() -> void:
+	var centres: Array[Rect2i] = []
+	for one: Emblem in emblems:
+		centres.append(_cells_under(one.place))
+	patches = FloorPatches.new(_map, _area, _look, _taken, centres).pieces
+	for patch: Array in patches:
+		take(ChapterMap.cells_in(Rect2i(patch[1], (patch[0] as Rect2i).size)))
 
 
 ## Ossos, neve e afins: poucos, junto das paredes e fora do caminho.
