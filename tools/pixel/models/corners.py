@@ -6,8 +6,9 @@ import math
 
 import numpy as np
 
+from .. import palette
 from ..sdf import PITCH, Material, Model
-from .props import GOLD, IRON, ROPE, SACK, grain, rock
+from .props import GOLD, IRON, SACK, grain, rock
 
 UP, DEEP = math.cos(PITCH), math.sin(PITCH)
 
@@ -97,12 +98,8 @@ def pulley(nook):
     line = [(x - big, neck, z)] + arch + [(x + big, foot, z + 2)]
     for a, b in zip(line, line[1:]):
         m.limb(a, b, 1.15, 1.15, CORD)
-    # O saco pende do lado que não encosta no chão, amarrado pela boca.
-    with m.push((x - big, neck, z)):
-        m.ball((0, -11.4, 0), (5.7, 3.8, 4.4), SACK)
-        m.limb((0, -8.6, 0), (0, -2.4, 0), 4.6, 1.5, SACK, blend=3)
-        m.limb((0, -2.4, 0), (0, 0.4, 0), 1.4, 3.3, SACK, blend=0.5)
-        m.ring((0, -2.6, 0), 1.9, 1.1, Material("brown", shift=-0.04))
+    # O saco pende do lado que não encosta no chão.
+    sack(m, (x - big, neck - 11.8, z), 0.64)
     # O rolo de corda, no pé da dobra, com a ponta solta.
     cx, _y, cz = spot(nook, 11, 11)
     for r, high in ((9.4, 1.2), (6.5, 1.2), (3.6, 1.2), (8.0, 3.4), (5.0, 3.4)):
@@ -144,16 +141,29 @@ def flour(nook):
     return m
 
 
+# A espiga pintada na frente dos sacos.
+EAR = ["..k..", "k.k.k", ".kkk.", "k.k.k", ".kkk.", "..k..", "..k.."]
+
+
+def sack(m, at, size, rot=(0, 0, 0)):
+    """Saco de farinha: quadrado e murcho, com a boca costurada e as duas orelhas do pano.
+    Redondo e de gargalo amarrado, ele parecia um vaso."""
+    with m.push(at, rot, size):
+        m.box((0, 7.6, 0), (7.4, 7.4, 4.6), SACK, round=3.4)
+        m.box((0, 3.6, 0.6), (8.6, 3.5, 5.6), SACK, round=3.0, blend=3)
+        m.box((0, 15.2, 0), (6.6, 1.5, 2.2), SACK, round=1.2, blend=1.2)
+        for side in (-1, 1):
+            m.limb((side * 6.0, 15.0, 0), (side * 9.2, 18.4, 0), 2.0, 1.1, SACK, blend=1.0)
+        if size > 0.8:
+            m.stamp((-0.5, 8.6, 5.0), EAR, {"k": palette.RAMPS["brown"][3]}, depth=9)
+
+
 def torn_sack(nook):
-    """Saco pequeno e murcho encostado no canto, com um rasgo por onde a farinha sai."""
+    """Saco encostado no canto, com um rasgo por onde a farinha sai."""
     m = Model()
-    x, _y, z = spot(nook, 8.5, 4 if nook.sy > 0 else 17)
-    with m.push((x, 0, z), (-8, 0, 9 * nook.sx)):
-        m.ball((0, 7.4, 0), (7.6, 8.0, 5.6), SACK)
-        m.ball((0, 3.4, 0), (8.2, 4.6, 6.0), SACK, blend=4)
-        m.limb((0, 13.4, 0), (1.2 * nook.sx, 18.0, 0), 2.4, 3.8, SACK, blend=2)
-        m.ring((0.3 * nook.sx, 14.8, 0), 2.6, 1.0, ROPE)
-        m.ball((2.6 * nook.sx, 5.0, 5.0), (2.6, 3.2, 1.6), Material("bone", shift=0.12))
+    x, _y, z = spot(nook, 7.5, 3 if nook.sy > 0 else 16)
+    sack(m, (x, 0, z), 1.08, (-8, 0, 8 * nook.sx))
+    m.ball((x + 6.5 * nook.sx, 4.6, z + 6.0), (3.2, 3.4, 1.8), Material("bone", shift=0.12))
     return m
 
 

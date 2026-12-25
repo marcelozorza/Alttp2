@@ -36,7 +36,7 @@ from .nook import (
 
 def snow(nook):
     """Neve que o vento juntou no canto."""
-    mask, light = mound(nook, 12.5, 47, 11, 13.0, 1.15, 0.62)
+    mask, light = mound(nook, 12.5, 40, 11, 13.0, 1.1)
     image = blank()
     resting(image, mask, "ice_floor")
     tinted(image, mask, "ice_floor", np.floor(3.4 + light * 3.4))
@@ -120,7 +120,7 @@ def straws(image, mask, light, nook, rng, ramp, count, long=(6, 11), low=0.9, hi
 def hay(nook):
     """Feno varrido para o canto, com palha solta em volta."""
     rng = Rng(300 + nook.seed)
-    mask, light = mound(nook, 11.5, 36, 23, 6.0, 0.95, 0.72, 0.10)
+    mask, light = mound(nook, 11.5, 34, 23, 7.0, 1.2, 0.10)
     image = blank()
     resting(image, mask, "kennel_floor")
     tinted(image, mask, "leaf_dry", 1)
@@ -136,35 +136,42 @@ def hay(nook):
     return image
 
 
-# As cores das folhas secas: a nervura, a sombra, a luz e a beira acesa.
-DRY = [inks(name) for name in ("leaf_dry 0 1 2 3", "brown 1 2 3 4", "orange 0 1 1 2", "leaf_dry 0 1 2 2", "brown 1 3 4 4")]
+# As folhas secas, deitadas no chão: 0 o contorno, 1 a sombra, 2 o corpo, 3 a luz e 4 a nervura.
+DRY = [
+    [".......00.", "....00330.", "...033340.", "..0333420.", ".0334220..", ".0342220..", ".042200...", ".4000.....", "4........."],
+    ["....0....", "0..030..0", "030333020", ".0334220.", "033343220", ".0022200.", "..00400..", "....4....", "...4....."],
+    ["...000....", ".003330...", "0333342200", "034444422.4", ".00222200.", "...0000..."],
+    ["..0000..", ".033330.", "03444220", "032222104", ".0111100", "..0000.."],
+    ["..00.....", ".0330....", ".03330...", "..03420..", "..034220.", "...02420.", "....00040", "........4"],
+]
+# As cores delas, uma linha por tom: ouro, laranja, tijolo, palha e a que ainda tem verde.
+AUTUMN = [
+    inks(name)
+    for name in ("leaf_dry 0 1 3 4 1", "orange 0 1 3 4 1", "orange 0 1 2 3 0", "leaf_dry 0 1 2 3 1", "moss_wall 0 2 4 5 2")
+]
+# Onde fica cada uma no canto: as do monte, umas por cima das outras, e as que rolaram para
+# longe, com o chão à vista entre elas.
+FALLEN = (
+    (5, 6), (14, 4), (7, 15), (23, 6), (15, 13), (3, -3), (34, 5), (6, 25), (24, 16), (-6, 5), (8, 34), (31, 26), (43, 9),
+)
 
 
 def dry_leaves(nook):
-    """Folhas secas que o vento trouxe da entrada e amontoou no canto, cada vez mais soltas
-    ao longo das paredes."""
+    """Folhas secas que o vento trouxe da entrada e deixou no canto: um montinho de folhas
+    inteiras, e as outras espalhadas ao longo das paredes."""
     rng = Rng(500 + nook.seed)
-    lift = 3 if nook.sy > 0 else 5
-    # O fundo do monte, só com o avesso escuro das folhas de baixo.
-    spots = [(*nook.at(u, v + lift), r) for u, v, r in ((7, 5, 8), (17, 4, 6), (5, 14, 6), (26, 4, 4))]
-    mask = fx.cloud(SIZE, SIZE, spots, 41 + nook.seed, 0.12, merge=3.0)[0]
-    mask &= (nook.u > 0) & (nook.v > -2)
     image = blank()
-    resting(image, mask, "brown", ((2, 70), (1, 110)))
-    tinted(image, mask, "leaf_dry", 0)
+    lift = 3 if nook.sy > 0 else 6
+    first = rng.randint(len(DRY))
     spots = []
-    for k in range(34):
-        # Dois terços no monte e o resto encostado nas paredes, com uma ou outra solta.
-        if k < 24:
-            u, v = abs(rng.normal(0, 11)) + 4, abs(rng.normal(0, 7)) + 1
-            if k % 3 == 0:
-                u, v = v + 3, u - 3
-        else:
-            along, off = rng.uniform(22, 38), rng.uniform(3, 8) + 8 * (k % 5 == 0)
-            u, v = (along, off) if k % 2 else (off, along)
-        spots.append((*nook.at(min(u, 39), min(v, 37) + lift), DRY[(k * 3 + k // 5) % len(DRY)]))
-    for x, y, colors in sorted(spots, key=lambda at: at[1]):
-        leaf(image, x, y, rng.uniform(0, math.tau), rng.uniform(9.5, 12.5), rng.uniform(6.0, 8.0), colors, rng.uniform(-0.35, 0.35))
+    for k, (u, v) in enumerate(FALLEN):
+        x, y = nook.at(u + rng.uniform(-1.6, 1.6), v + lift + rng.uniform(-1.6, 1.6))
+        spots.append((y, x, DRY[(first + k * 2 + k // 5) % len(DRY)], AUTUMN[(first + k * 3 + k // 5) % len(AUTUMN)]))
+    for y, x, rows, colors in sorted(spots, key=lambda spot: spot[0]):
+        layer = blank()
+        stamp(layer, rows, x, y, colors, rng.rand() < 0.5, rng.rand() < 0.4)
+        cast(image, layer[..., 3] > 0, 90, ((1, 1), (1, 2)))
+        image = fx.over(image, layer)
     return image
 
 
@@ -256,7 +263,7 @@ MUSHROOMS = [
 def mushrooms(nook):
     """Cogumelos numa almofada de musgo."""
     rng = Rng(1300 + nook.seed)
-    mask, light = mound(nook, 9.0, 34, 61, 7.0, 1.0, 0.6, 0.16)
+    mask, light = mound(nook, 8.0, 29, 61, 6.0, 1.2, 0.16)
     image = blank()
     resting(image, mask, "moss_floor", ((2, 80), (1, 120)))
     tinted(image, mask, "green", np.clip(np.floor(1.2 + light * 2.6 + grain(2.4, 70 + nook.seed) * 0.9), 1, 4))
@@ -270,30 +277,42 @@ def mushrooms(nook):
     return image
 
 
+# As manchas de limo soltas da do canto: o meio e os raios.
+PATCHES = ((27, 4, 7.5, 4.0), (4, 28, 4.0, 6.0), (22, 18, 4.5, 2.8), (39, 6, 3.0, 2.0))
+
+
 def damp(nook):
-    """Umidade que desce pela dobra: o escorrido escuro na pedra, almofadas de limo no pé
-    dela, com brotos, e um fio de água no chão."""
+    """Umidade que desce pela dobra: o escorrido escuro na pedra e no chão e um tapete baixo
+    de limo no pé dela, que sobe um pouco pelas paredes e se desfaz em manchas."""
     rng = Rng(1200 + nook.seed)
     image = blank()
     w = nook.wide
-    # O escorrido segue a dobra e se abre embaixo.
+    # O escorrido segue a dobra e se abre embaixo, em línguas.
     slope = np.clip(-nook.v / HIGH, 0, 1)
-    streak = grain(4.0, 25 + nook.seed) * 3.0 + 7.5 - slope * 3.0 - np.abs(nook.u + slope * w)
+    streak = grain(4.0, 25 + nook.seed) * 4.0 + 9.0 - slope * 4.0 - np.abs(nook.u + slope * w)
     wall = (nook.v < 0) & (nook.v > -HIGH + 3) & (nook.u > -w + 2)
-    tinted(image, (streak > 0) & wall, "green", 0, 70)
-    tinted(image, (streak > 4) & wall, "green", 0, 110)
-    mask, light = mound(nook, 7.0, 38, 64, 17.0, 1.0, 0.5, 0.22, 3.0)
-    resting(image, mask, "stone_floor", ((2, 60), (1, 110)))
-    tinted(image, mask, "green", np.clip(np.floor(0.6 + light * 2.2 + grain(2.2, 71 + nook.seed) * 0.8), 0, 3))
-    ys, xs = np.nonzero(mask)
-    leaves, bone = palette.RAMPS["green"], palette.RAMPS["bone"]
-    for i in sorted(rng.randint(0, len(ys), 15), key=lambda i: ys[i]):
-        x, y = xs[i], ys[i]
+    pool = 30 + grain(6.0, 27 + nook.seed) * 9 - np.hypot(nook.u * 0.8, nook.v)
+    for wet, alpha in ((0, 80), (4, 120)):
+        tinted(image, ((streak > wet) & wall) | ((pool > wet * 1.6) & nook.floor), "stone_wall", 0, alpha)
+    rough = grain(5.0, 71 + nook.seed) * 5.0 + grain(1.7, 73 + nook.seed) * 3.2
+    lift = 0 if nook.sy > 0 else 4
+    v = nook.v - lift
+    carpet = np.where(nook.floor, 18 - np.hypot(np.maximum(nook.u, 0) * 0.84, np.maximum(v, 0) * 1.15), -99.0)
+    up = 9 - np.maximum(np.maximum(nook.u, v), 0) * 0.42 - np.maximum(-nook.u, -nook.v)
+    carpet = np.where(nook.floor, carpet, up * 1.2)
+    for u, down, wide, tall in PATCHES:
+        carpet = np.maximum(carpet, (1 - np.hypot((nook.u - u) / wide, (v - down) / tall)) * tall * 1.5 - 60 * (nook.v < -2) - 60 * (nook.u < -2))
+    mask = carpet + rough > 0
+    resting(image, mask, "stone_wall", ((2, 70), (1, 120)))
+    tone = 2.7 + grain(3.4, 91 + nook.seed) * 1.5 + grain(1.5, 93 + nook.seed) * 0.7
+    tinted(image, mask, "moss_wall", np.clip(np.floor(tone), 1, 4))
+    tinted(image, mask & ~np.roll(mask, 1, 0), "moss_wall", 4)
+    tinted(image, mask & ~np.roll(mask, -1, 0), "moss_wall", 1)
+    ys, xs = np.nonzero(mask & np.roll(mask, 3, 0))
+    leaves = palette.RAMPS["moss_wall"]
+    for i in sorted(rng.randint(0, len(ys), 11), key=lambda i: ys[i]):
         for j in range(rng.randint(2, 5)):
-            put(image, x + (j > 2) * nook.sx, y - j, leaves[min(5, 3 + j // 2)])
-        if rng.rand() < 0.35:
-            put(image, x, y - 5, bone[4])
-            put(image, x + 1, y - 4, bone[3])
+            put(image, xs[i] + (j > 2) * nook.sx, ys[i] - j, leaves[min(6, 3 + j)])
     return image
 
 
