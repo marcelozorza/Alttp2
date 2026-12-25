@@ -25,7 +25,9 @@ const float WHOLE = 11.0;
 const float SOFT = 5.0;
 const float LINE = 1.3;
 const float TURN = 6.0;
-const float THIN = 5.5;
+const float THIN = 6.0;
+// O lado do quadrado em volta do ponto em que se procura a borda.
+const int NEAR = 11;
 // Onde a luz bate e onde ela falta: a mesma beira, empurrada para um lado e para o outro.
 const vec2 LIT = vec2(-2.0, -3.0);
 const vec2 SHADED = vec2(3.0, 3.0);
@@ -71,19 +73,6 @@ float shore(vec2 at) {
 	return inside;
 }
 
-// Quanto falta até a borda desenhada mais perto, até o tamanho da curva.
-float drawn(sampler2D sheet, vec2 uv, vec2 texel) {
-	for (float away = 1.0; away < TURN; away++) {
-		for (float way = 0.0; way < 12.0; way++) {
-			vec2 off = round(away * vec2(cos(way * TAU / 12.0), sin(way * TAU / 12.0)));
-			if (texture(sheet, uv + off * texel).a < 0.5) {
-				return away - 0.5;
-			}
-		}
-	}
-	return TURN;
-}
-
 vec3 tint(float tone) {
 	return texture(ramp, vec2((tone + 0.5) / TONES, 0.5)).rgb;
 }
@@ -103,13 +92,18 @@ void fragment() {
 	vec2 at = floor(world) + 0.5;
 	if (COLOR.a > 0.0 && hole(at) < WHOLE + TURN) {
 		float inside = shore(at);
-		if (inside > 0.0 && inside < TURN) {
-			float other = drawn(TEXTURE, UV, TEXTURE_PIXEL_SIZE);
-			if (other < TURN) {
-				// As duas bordas se encontram em curva, e a fita fina entre elas some.
-				float round_off = TURN - length(TURN - vec2(inside, other));
-				inside = min(round_off, 0.7 * (inside + other - THIN));
+		// Quanto falta até a borda desenhada mais perto, se ela está a menos de uma curva.
+		float other = TURN;
+		for (int i = 0; i < NEAR * NEAR && inside > 0.0 && inside < TURN; i++) {
+			vec2 off = vec2(float(i % NEAR), float(i / NEAR)) - 5.0;
+			if (textureLod(TEXTURE, UV + off * TEXTURE_PIXEL_SIZE, 0.0).a < 0.5) {
+				other = min(other, length(off) - 0.5);
 			}
+		}
+		if (other < TURN) {
+			// As duas bordas se encontram em curva, e a fita fina entre elas some.
+			float curve = TURN - length(TURN - vec2(inside, other));
+			inside = min(curve, 0.7 * (inside + other - THIN));
 		}
 		if (inside <= 0.0) {
 			COLOR.a = 0.0;

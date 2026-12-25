@@ -25,15 +25,16 @@ OPEN, DRIES, GONE = 16, 46, 106
 DEPTH, THIN = 8.0, 5.0
 WET, DRY = (0.14, 0.66), (0.02, 0.48)
 # Bolhas: lugar, raio cheio e tick em que nascem. Vivem 27 ticks e estouram no 21º. Onde as
-# últimas estouram, a poça que seca abre um furo.
+# últimas estouram, a poça que seca abre um furo. Eles ficam numa diagonal: dois furos na
+# mesma altura viravam os olhos de uma máscara.
 BUBBLES = (
     (76, 92, 6.0, 5), (52, 56, 5.0, 10), (94, 58, 4.4, 16), (42, 88, 3.8, 20), (102, 92, 4.2, 23),
-    (62, 78, 6.0, 27), (74, 42, 4.6, 30), (92, 74, 5.6, 33), (44, 66, 4.6, 36), (76, 104, 5.0, 39), (104, 52, 4.4, 42),
+    (58, 50, 6.0, 27), (78, 80, 4.2, 31), (96, 104, 5.0, 34), (42, 92, 4.4, 37), (106, 62, 4.6, 40),
 )
 POPS = 21
 HOLES = tuple(b for b in BUBBLES if b[3] + POPS >= DRIES)
 # Gotas em que a poça seca acaba, na ordem em que somem.
-BEADS = ((116, 74, 4.6), (62, 26, 4.4), (27, 74, 4.0), (100, 113, 5.0), (56, 101, 4.4), (110, 36, 6.0), (33, 34, 5.6), (82, 86, 4.8), (28, 110, 6.0), (78, 65, 6.4))
+BEADS = ((116, 76, 4.6), (62, 26, 4.4), (27, 74, 4.0), (112, 109, 5.0), (110, 36, 6.0), (33, 34, 5.6), (96, 84, 4.8), (28, 110, 6.0), (59, 87, 5.2), (78, 62, 6.4))
 
 
 def shape(grow, sway=0.0, beat=0.0):
@@ -85,7 +86,7 @@ def _dried(field, tick):
         whole = np.interp(u, (0.30, 0.52, 0.62 + 0.035 * i, 0.74 + 0.035 * i), (0.0, r, r * 0.9, 0.0))
         if whole > 0.8:
             field = _joined(field, whole - np.hypot(x - bx, (y - by) * 1.12), 5.0)
-    return ndimage.gaussian_filter(field, 0.8 + 1.5 * u)
+    return ndimage.gaussian_filter(field, 0.8 + 2.4 * u)
 
 
 def _joined(a, b, soft):
@@ -155,7 +156,7 @@ def _bubble(out, field, x, y, r, age, dry):
         return
     popped = age >= POPS + 3
     ring = r + (2.4 if popped else 0.8)
-    here = field > 1.5
+    here = field > (3.5 if popped else 1.5)
     if not popped:
         # A cratera: sombra do lado da luz, e a beira de baixo acesa.
         out[here & (d <= ring - 1.0) & (dx + dy * 1.3 < 0.25 * r), :3] = colors[1]
