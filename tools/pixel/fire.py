@@ -101,29 +101,42 @@ def comet(t, size, radius, white=False, tail=1.0):
 
 
 def burst(t, size, radius):
-    """Estouro da bola de fogo: um clarão de onde saltam línguas, que se
-    soltam, voam para fora e encolhem."""
+    """Estouro da bola de fogo: um clarão de onde saem línguas curtas, que esfriam presas a
+    ele. O que se solta são brasas, que voam e caem, e a fumaça, que se abre em crescentes."""
     x, y = fx.grid(size, size)
-    dx, dy = x - size / 2, (y - size / 2) / 0.94
+    c, k = size / 2, radius / 22
+    dx, dy = x - c, (y - c) / 0.94
     angle, opened = np.arctan2(dy, dx), 1 - (1 - t) ** 2.4
-    core = radius * (0.50 + 0.30 * opened) * (1 + 0.13 * np.sin(angle * 3 + 1.1) + 0.09 * np.sin(angle * 5 + 4 + t * 3))
-    heat = 1.30 - (np.hypot(dx, dy) / core) ** 2 * 0.9 - fx.ease(t, 0.18, 0.70) * 1.5
-    for i, (a, b, c, d) in enumerate(fx.scatter(9, 3)):
+    grain = fx.noise(size, size, 5.0 * k, 9)
+    core = radius * (0.58 + 0.26 * opened) * (1 + 0.13 * np.sin(angle * 3 + 1.1) + 0.09 * np.sin(angle * 5 + 4 + t * 3))
+    far = np.hypot(dx, dy)
+    heat = 1.30 - (far / core) ** 2 * 0.9
+    for i, (a, b, bend, d) in enumerate(fx.scatter(9, 3)):
         turn = (i + 0.7 * a) / 9 * math.tau
-        long = radius * (0.75 + 0.55 * b)
-        near, far = long * 1.10 * fx.ease(t, 0.16, 1.15), long * (0.55 + 0.80 * opened)
+        long = radius * (0.72 + 0.50 * b) * (0.62 + 0.62 * opened)
         along = dx * math.cos(turn) + dy * math.sin(turn)
-        aside = dy * math.cos(turn) - dx * math.sin(turn) - (c - 0.5) * 1.5 * along * along / long
-        s = np.clip((along - near) / max(far - near, 1), 0, 1)
-        half = radius * (0.25 + 0.13 * d) * (1 - 0.72 * t) * np.sin(np.pi * s**0.62) ** 0.8 + 0.01
-        tongue = 1.12 - (aside / half) ** 2 * 0.9 - 0.45 * s - 0.55 * t
-        heat = np.maximum(heat, np.where((along > near) & (along < far), tongue, -1))
-    image = fx.levels(heat, "fire", (0.06, 0.20, 0.38, 0.58, 0.82), (1, 2, 3, 4, 5))
+        aside = dy * math.cos(turn) - dx * math.sin(turn) - (bend - 0.5) * 1.5 * along * along / long
+        s = np.clip(along / long, 0, 1)
+        half = radius * (0.27 + 0.12 * d) * (1 - s) ** 0.7 + 0.01
+        heat = np.maximum(heat, np.where((along > 0) & (along < long), 1.12 - (aside / half) ** 2 * 0.9 - 0.55 * s, -1))
+    # Ele esfria da beira para o meio e aos pedaços, para não sobrar uma bola inteira.
+    heat -= fx.ease(t, 0.06, 0.86) * (1.42 + 0.45 * far / radius) - grain * 0.8 * fx.ease(t, 0.1, 0.5)
+    image = fx.blank(size, size)
+    if t >= 0.2:
+        u = (t - 0.2) / 0.8
+        balls, bites = fx.lobes(u, (c, c), 6, 7, 6 * k, (6 * k, 17 * k), (6.0 * k, 10.5 * k), 13 * k, slow=0.55, shut=0.10)
+        mask, light, _ = fx.cloud(size, size, balls, 7, rough=0.10, merge=1.8 * k, bites=bites, frayed=0.15)
+        image = fx.paint(mask, 0.03 + 0.60 * light**1.8, "fur")
+    image = fx.over(image, fx.levels(heat, "fire", (0.06, 0.20, 0.38, 0.58, 0.82), (1, 2, 3, 4, 5)))
     if t < 0.2:
         image[heat > 0.98] = (*palette.rgb(palette.WHITE), 255)
         return image
-    for a, b, c, _d in fx.scatter(10, 80):
-        turn, far = a * math.tau, radius * (0.6 + (0.7 + 0.7 * b) * opened)
-        age = t - 0.2 * c
-        _spark(image, size / 2 + math.cos(turn) * far, size / 2 + math.sin(turn) * far * 0.92, 3 if age < 0.3 else 2 if age < 0.7 else 1, 5 if t < 0.3 else 4 if t < 0.65 else 3)
+    for i, (a, b, late, d) in enumerate(fx.scatter(13, 80)):
+        turn, age = (i + 1.6 * a) / 13 * math.tau, t - 0.25 * late
+        run = radius * (0.4 + (0.25 + 1.35 * b) * opened)
+        left, top = c + math.cos(turn) * run, c + math.sin(turn) * run * 0.9 + 16 * k * t * t
+        wide = 3 if age < 0.25 + 0.2 * d else 2 if age < 0.6 else 1
+        tone = 5 if age < 0.2 else 4 if age < 0.4 else 3 if age < 0.62 else 2
+        left, top = int(left), int(top)
+        image[top : top + wide, left : left + wide] = (*palette.ramp("fire")[tone], 255)
     return image
