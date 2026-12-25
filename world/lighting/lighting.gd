@@ -49,8 +49,9 @@ const SLACK := 48.0
 ## Vento das nuvens, em pixels do mundo por tick.
 const WIND := Vector2(0.22, 0.07)
 const LAYER := 90
-## A maior luz que cabe no mapa, que por isso a guarda dividida por este valor.
-const HEADROOM := 2.0
+## A maior luz que cabe no mapa, que por isso a guarda dividida por este valor. Tem folga para
+## uma forja entre duas tochas: cortada no canal mais forte, a soma delas saía esverdeada.
+const HEADROOM := 3.0
 ## Clareira em volta do personagem, em pixels do mundo: ali o escuro do ambiente
 ## some. De dia, não muda nada.
 const PLAYER_REACH := 120.0

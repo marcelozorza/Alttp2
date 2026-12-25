@@ -16,7 +16,7 @@ render_mode blend_disabled;
 #include "res://ui/bayer.gdshaderinc"
 
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_nearest;
-uniform float headroom = 2.0;
+uniform float headroom = 3.0;
 // A cor do ambiente, que some na clareira em volta do Giorgino: o meio e o alcance
 // dela, em pixels do mundo.
 uniform vec3 ambient : source_color = vec3(1.0);

@@ -52,7 +52,7 @@ instance uniform float solid = 1.0;
 // O mapa de luz (world/lighting/lighting.gd), dividido por headroom, e o canto e o tamanho
 // da parte do mundo que ele cobre.
 uniform sampler2D glow : hint_default_black, filter_linear, repeat_disable;
-uniform float headroom = 2.0;
+uniform float headroom = 3.0;
 uniform vec4 covered = vec4(0.0, 0.0, 640.0, 360.0);
 
 varying vec2 at;
