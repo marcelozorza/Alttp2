@@ -64,6 +64,8 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]
+			if not _chapter.theme_of(cell).open_sky:
+				fan.map = _chapter.map
 			_stand(fan, center)
 			_chapter.rooms.register(fan, cell)
 		&"spawn":
