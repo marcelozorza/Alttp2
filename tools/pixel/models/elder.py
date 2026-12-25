@@ -89,8 +89,9 @@ def harpoon(m):
             m.limb((side * 0.2, 0.0, 0), (side * 6.8, 8.4, 0), 2.4, 0.5, BARB)
         m.limb((0, 9.0, 0), (0, 13.6, 0), 2.0, 3.0, BARB)
         m.limb((0, 13.0, 0), (0, 39.0, 0), 2.4, 2.3, SHAFT)
+        # As voltas da corda, uma longe da outra: juntas, pareciam uma mão segurando o cabo.
         for i in range(3):
-            m.ring((0, 15.4 + i * 2.0, 0), 2.5, 1.3, ROPE, rot=(0, 0, 9))
+            m.ring((0, 15.2 + i * 3.4, 0), 2.4, 1.15, ROPE, rot=(0, 0, 14))
         # Lascas de alturas diferentes, para o fim dele não parecer uma ponta feita.
         for x, z, high, r in ((-1.4, 0.3, 44.0, 1.2), (0.3, -0.8, 41.0, 1.3), (1.6, 0.4, 42.4, 0.9)):
             m.limb((x, 38.0, z), (x * 1.2, high, z), r, 0.6, SPLINTER)
