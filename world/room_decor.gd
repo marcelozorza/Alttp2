@@ -96,12 +96,13 @@ var pedestals: Array[Array] = []
 var stains: Array[Array] = []
 ## O que fica rente ao chão, o que se junta nos cantos e os bichinhos que moram na sala.
 var ground: RoomFloor
+var railing: Railing
 var corners: RoomCorners
 var habitat: Habitat
 
 var _map: ChapterMap
-## As casas dos pedestais, que são parede e não têm face.
-var _plinths := {}
+## As casas dos pedestais, que são parede e não têm face, e se há uma estátua neles.
+var _plinths: Dictionary[Vector2i, bool] = {}
 ## O vão que uma peça grande sozinha toma, pela primeira casa do trecho de parede dele.
 var _featured := {}
 ## O meio das colunas entre dois vãos, em casas, por linha.
@@ -120,6 +121,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 	pillars = map.find_all(ChapterMap.PILLAR).filter(area.has_point)
 	if look.pedestals:
 		_raise_pedestals(shape)
+	railing = Railing.new(shape, area, look.railing, _plinths)
 	for cell: Vector2i in ChapterMap.cells_in(area):
 		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
 			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
@@ -239,9 +241,10 @@ func _raise_pedestals(shape: WallShape) -> void:
 			continue
 		var kind: int = look.turns.order(kinds, place.get_center())[0]
 		look.turns.take(kind, place.get_center())
-		pedestals.append([place, kind, _is_clear_behind(place)])
+		var is_filled := _is_clear_behind(place)
+		pedestals.append([place, kind, is_filled])
 		for part: Vector2i in ChapterMap.cells_in(place):
-			_plinths[part] = true
+			_plinths[part] = is_filled
 
 
 ## Verdadeiro se atrás de um pedestal não há nada do jogo, que a estátua taparia: chão livre,

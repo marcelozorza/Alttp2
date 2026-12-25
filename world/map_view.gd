@@ -242,6 +242,7 @@ func seal(place: Rect2i, shut: bool) -> void:
 	var around := place.grow(1)
 	for canvas: RoomCanvas in _canvases:
 		if canvas.decor.area.intersects(around):
+			canvas.decor.railing.uproot()
 			canvas.queue_redraw()
 	for canvas: FurnitureCanvas in _furnishings:
 		if canvas.decor.area.intersects(around):
@@ -285,6 +286,9 @@ func furnish(parent: Node2D, actors: Node2D) -> void:
 			actors.add_child(Pillar.new(cell, decor.look.pillar))
 		for one: Array in decor.pedestals.filter(func(some: Array) -> bool: return some[2]):
 			actors.add_child(Pedestal.new(one[0], decor.look, one[1]))
+		var tips := decor.railing.make_tips()
+		actors.add_child(tips)
+		postpone(decor.area, tips)
 		_populate(decor, actors)
 
 

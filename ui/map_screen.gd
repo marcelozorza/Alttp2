@@ -35,6 +35,8 @@ const SHADOW := Color(0.05, 0.03, 0.08, 0.45)
 const PAPER_DROP := Vector2(4.0, 6.0)
 const ROOM_DROP := Vector2(2.0, 2.0)
 
+## Altura de cada linha embaixo do título: o capítulo e a semente.
+const SUBTITLE_LINE := 14.0
 const LEGEND_LINE := 15.0
 ## Na pausa a legenda divide o painel com os botões e o volume. Com linhas mais baixas que
 ## isto, em que uma letra encosta na outra, o chão sai dela e fica só na tela de mapa.
@@ -167,7 +169,7 @@ func _build_buttons() -> void:
 	for child: Node in _buttons.get_children():
 		_buttons.remove_child(child)
 		child.queue_free()
-	_legend_top = 68.0 if _seed_text() else 54.0
+	_legend_top = 40.0 + SUBTITLE_LINE * _subtitles().size()
 	if not _as_pause:
 		_legend_top += MAP_DROP
 		return
@@ -183,6 +185,17 @@ func _build_buttons() -> void:
 
 func _seed_text() -> String:
 	return "Semente %06d" % Progress.seed if Progress.active and Progress.seed != 0 else ""
+
+
+## O capítulo e a semente, na mesma linha quando os dois cabem no painel.
+func _subtitles() -> PackedStringArray:
+	var mode := Chapter.find(get_tree()).mode_text()
+	if _seed_text().is_empty():
+		return [mode]
+	var both := mode + "  " + _seed_text()
+	if Fonts.width_of(Fonts.SMALL, both) <= PANEL.size.x - LEGEND_MARGIN:
+		return [both]
+	return [mode, _seed_text()]
 
 
 func _on_exit() -> void:
@@ -234,8 +247,9 @@ func _draw_screen() -> void:
 	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 31.0, MenuKit.FOCUS)
 	if _map:
 		var drop := 0.0 if _as_pause else MAP_DROP
-		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 47.0 + drop)
-		_center(Fonts.SMALL, _seed_text(), 61.0 + drop)
+		var lines := _subtitles()
+		for i: int in lines.size():
+			_center(Fonts.SMALL, lines[i], 47.0 + drop + SUBTITLE_LINE * i)
 		_draw_legend()
 
 

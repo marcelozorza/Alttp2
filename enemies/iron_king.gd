@@ -169,7 +169,9 @@ func _reforge() -> void:
 	_shell = true
 	_stagger_until_tick = -1
 	_kindle()
-	Sfx.play(_regrow_sound(), self)
+	# Nos últimos ticks da volta, o som dela já começou.
+	if _regrow_ticks_left() >= GameMath.ticks(_regrow_lead()):
+		Sfx.play(_regrow_sound(), self)
 	_next_is_slam = false
 	_enter(State.SLAM_WINDUP)
 
@@ -195,11 +197,7 @@ func _kindle() -> void:
 
 
 func _is_in_view() -> bool:
-	var camera := get_viewport().get_camera_2d()
-	if not camera:
-		return true
-	var view := Rect2(camera.global_position - Stage.SCREEN / 2.0, Stage.SCREEN)
-	return view.grow_side(SIDE_TOP, -HIDDEN_TOP).has_point(global_position)
+	return Stage.view_of(self).grow_side(SIDE_TOP, -HIDDEN_TOP).has_point(global_position)
 
 
 ## O aviso só começa com ele à vista do Giorgino: fora da tela, ele segue andando.

@@ -37,7 +37,8 @@ const CURRENT: Array[Color] = [Color("b97322"), Color("fbd45e"), Color("fff4b8")
 const BRIGHT := 0.5
 ## Cor do corredor com uma porta ainda fechada, a mesma do mapa (pedido de Marcelo).
 const DOORS := {
-	ChapterMap.Block.LOCKED: Color("d43d40"), ChapterMap.Block.BOSS_DOOR: Color("aa83e2")
+	ChapterMap.Block.LOCKED: MapPainter.BLOCKS[ChapterMap.Block.LOCKED][2],
+	ChapterMap.Block.BOSS_DOOR: MapPainter.BLOCKS[ChapterMap.Block.BOSS_DOOR][2],
 }
 ## Quantas casas para dentro da sala, a partir da divisa, uma porta pode estar.
 const DOOR_DEPTH := 3

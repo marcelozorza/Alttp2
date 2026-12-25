@@ -42,7 +42,12 @@ static func _on_input(event: InputEvent, row: Button, bus: StringName) -> void:
 	elif _pushes(event, &"ui_right"):
 		level += 1
 	elif _clicks(event):
-		level = ceili(((event as InputEventMouseButton).position.x - _left(row)) / PITCH)
+		var reach := (event as InputEventMouseButton).position.x - _left(row)
+		# No nome não há barra. A casa antes da primeira vale zero.
+		if reach <= -PITCH:
+			row.accept_event()
+			return
+		level = ceili(reach / PITCH)
 	else:
 		return
 	Levels.choose(bus, level)

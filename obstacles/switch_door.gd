@@ -53,6 +53,9 @@ var sideways := false
 ## O meio da base de cada estaca, a partir da origem.
 var _spots := PackedVector2Array()
 var _posts: Array[BlockPart] = []
+## Os ticks do movimento que cada estaca pula quando a grade inverte no meio do caminho.
+var _skips := PackedInt32Array()
+var _passage := RectangleShape2D.new()
 var _move_tick := -1000
 var _stir_tick := -1000
 var _warn_tick := -1000
@@ -69,6 +72,8 @@ func _ready() -> void:
 		var along := long * (index + 0.5) / count
 		var spot := Vector2(size.x / 2.0, along) if sideways else Vector2(along, size.y / 2.0)
 		_spots.append(ArtTexture.pixel(spot))
+	_skips.resize(count)
+	_passage.size = size - Vector2(OCCUPIED_MARGIN, OCCUPIED_MARGIN) * 2.0
 
 
 ## Põe as estacas em layer, a camada dos personagens.
@@ -87,6 +92,7 @@ func plant(layer: Node2D) -> void:
 func set_open(value: bool, silently := false, causes := PackedVector2Array()) -> void:
 	if value == open:
 		return
+	var heights := range(_skips.size()).map(_height)
 	open = value
 	_closing = not open
 	if open:
@@ -95,6 +101,8 @@ func set_open(value: bool, silently := false, causes := PackedVector2Array()) ->
 		_move_tick = -1000
 	else:
 		_move_tick = Clock.tick
+		for index: int in _skips.size():
+			_skips[index] = _skip_to(index, heights[index])
 		if open:
 			Sfx.play(&"fence_down", self, size)
 		_stir()
@@ -127,6 +135,7 @@ func _physics_process(_delta: float) -> void:
 	if _closing:
 		if _occupied():
 			_move_tick = Clock.tick
+			_skips.fill(0)
 			if _is_on_screen() and Clock.tick - maxi(_stir_tick, _warn_tick) >= KNOCK_TICKS:
 				warn(true)
 		else:
@@ -161,9 +170,7 @@ func _opens_with(_kind: Hit.Kind) -> bool:
 ## menor que a grade: do tamanho exato, ela encosta nas paredes vizinhas, a
 ## passagem parecia sempre ocupada e a grade nunca voltava a ser sólida.
 func _occupied() -> bool:
-	var inner := RectangleShape2D.new()
-	inner.size = size - Vector2(OCCUPIED_MARGIN, OCCUPIED_MARGIN) * 2.0
-	return not Probe.new(inner, global_position + size / 2.0, [get_rid()]).is_clear(self)
+	return not Probe.new(_passage, global_position + size / 2.0, [get_rid()]).is_clear(self)
 
 
 ## As estacas ainda andam, ou o aro dos buracos ainda esfria.
@@ -231,7 +238,26 @@ func _is_buried(index: int) -> bool:
 
 ## Ticks desde que a estaca começou a andar.
 func _elapsed(index: int) -> int:
-	return Clock.tick - _move_tick - _delay(index)
+	return Clock.tick - _move_tick - _delay(index) + _skips[index]
+
+
+## A altura da estaca agora, em pixels.
+func _height(index: int) -> float:
+	return 0.0 if _is_buried(index) else _height_at(_elapsed(index))
+
+
+func _height_at(tick: int) -> float:
+	return -FENCE.bounds(FENCE.frame(_clip(), tick)).position.y
+
+
+## Quantos ticks do movimento novo a estaca pula para seguir da altura em que estava. A que
+## parte do repouso não pula nenhum e espera a vez dela.
+func _skip_to(index: int, height: float) -> int:
+	var nearest := 0
+	for tick: int in FENCE.duration(_clip()):
+		if absf(_height_at(tick) - height) < absf(_height_at(nearest) - height):
+			nearest = tick
+	return nearest + _delay(index) if nearest else 0
 
 
 ## As estacas do meio andam primeiro.
@@ -292,4 +318,4 @@ func _style() -> StringName:
 
 ## A cor do que a move: o ouro do interruptor aceso.
 func _light() -> Color:
-	return Color("#e6a531")
+	return Lighting.GOLD

@@ -18,7 +18,7 @@ const SNAP_DISTANCE := 12.0
 ## interruptor: no centro da base do bloco, embaixo da casa.
 const BLOCK_OFFSET := Vector2(0.0, 16.0)
 ## A luz da gema acesa, com o personagem em cima.
-const LIGHT := Color("#e6a531")
+const LIGHT := Lighting.GOLD
 const LIGHT_REACH := 60.0
 
 var pressed := false

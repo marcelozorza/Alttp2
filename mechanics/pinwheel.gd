@@ -9,7 +9,7 @@ extends RoomTrigger
 
 const SHEET := preload("res://art/pinwheel.res")
 const TWINKLE := preload("res://art/twinkle.res")
-const LIGHT := Color("#3cb09a")
+const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.PINWHEEL_DOOR]
 ## O meio da roda.
 const HUB := Vector2(0.0, -25.0)
 ## Base sólida, só a vareta fincada no chão.
@@ -37,7 +37,7 @@ func blow(_direction: Vector2) -> void:
 	if _wind.feel() and not held:
 		hold()
 		OneShot.spawn(self, TWINKLE, &"pop", heart())
-		Lighting.burst(heart(), 120.0, LIGHT, 14)
+		Lighting.flash(heart(), LIGHT)
 		Sfx.play(&"pinwheel_lock", self)
 		changed.emit()
 

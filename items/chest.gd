@@ -10,7 +10,7 @@ signal opened(chest: Chest)
 
 const SHEET := preload("res://art/chest.res")
 const TWINKLE := preload("res://art/twinkle.res")
-const LIGHT := Color("#e6a531")
+const LIGHT := Lighting.GOLD
 const SIZE := Vector2(28.0, 20.0)
 ## Ticks do golpe até o item chegar ao Giorgino, e os da tampa, da subida e do
 ## voo até ele, no fim.
