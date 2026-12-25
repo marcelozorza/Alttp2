@@ -171,7 +171,7 @@ def kennel():
         return {}, np.where(joint | seam, -0.22, tint).astype(np.float32)
 
     m = Model()
-    cap = Material("kennel_floor", shift=0.02)
+    cap = Material("clay", shift=0.02)
     y = _base(m, cap, cap)
     m.box((0, y + 25.0, 0), (13.0, 25.4, 14.6), Material("kennel_wall", shift=0.12, paint=paint), round=0.6)
     _capital(m, y + 50.0, cap, cap)

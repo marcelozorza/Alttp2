@@ -319,9 +319,9 @@ def _sisal(local, _model, _part):
 def hydrant():
     """O hidrante antigo num degrau de pedra: é o monumento que os cães respeitam."""
     m = Model()
-    stone = aged("kennel_floor", 0.10, seed=1.9)
+    stone = aged("clay", 0.10, seed=1.9)
     m.box((0, 3.4, 0), (19.0, 3.4, 13.0), stone, round=0.9)
-    m.box((0, 8.0, 0), (15.6, 1.8, 10.6), aged("kennel_floor", 0.22, seed=0.6), round=0.8)
+    m.box((0, 8.0, 0), (15.6, 1.8, 10.6), aged("clay", 0.22, seed=0.6), round=0.8)
     m.push((0, 9.4, 0))
     red, dark = Material("red", gloss=0.6, shift=0.0), Material("red", gloss=0.3, shift=-0.14)
     m.cylinder((0, 2.0, 0), 12.0, 2.0, dark, round=0.8)

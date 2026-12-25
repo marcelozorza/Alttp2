@@ -114,8 +114,8 @@ def pier(name, spec):
             piece.slab((SHAFT[0], split), (y, y + 6), ramp, 4)
             piece.slab((split, SHAFT[1]), (y, y + 6), ramp, 3 + i % 2)
         for down in ((9, 16), (FOOT - 7, FOOT)):
-            piece.slab(WIDE, down, "kennel_floor", 4)
-        piece.rough("kennel_floor", seed)
+            piece.slab(WIDE, down, "clay", 4)
+        piece.rough("clay", seed)
     elif name == "windmill":
         piece.slab(SHAFT, (9, FOOT), "windmill_floor", 3)
         for x, tone in ((20, 2), (21, 4), (26, 2)):

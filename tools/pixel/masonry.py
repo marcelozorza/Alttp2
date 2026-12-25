@@ -13,6 +13,8 @@ S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
 CAP, RIM = 12, 4
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
+# Onde começa o esteio da parede de cal, em cada duas casas: longe das quinas, que cortam a casa.
+STUD = 19
 
 
 # ---------------------------------------------------------------- a face
@@ -58,9 +60,52 @@ def _planks(seed):
     return value, np.where(beam, 16 + (y > 41), plank)
 
 
+def beam(tall):
+    """A grossura das vigas de uma parede de cal com esta altura."""
+    return tall // 9 + 2
+
+
+def plaster(seed, tall, studs=False):
+    """Parede de cal entre duas vigas, a do alto e a do pé, vista de frente: o valor de cada ponto
+    e o número da placa de reboco em que ele está. Com studs há um esteio a cada duas casas. A
+    do norte fica sem eles, porque ali os esteios são as colunas da sala (piers.py)."""
+    shape = (tall, 4 * T)
+    y, x = np.mgrid[0:tall, 0 : 4 * T]
+    high = beam(tall)
+    labels, _gap = voronoi(shape, (max(2, tall // 9), 14), seed + 4)
+    # A cal é lisa, com manchas largas de umidade, mais fortes ao pé.
+    damp = fbm(shape, (2, 7), seed + 3, 3)
+    value = 0.75 + (damp - 0.5) * 0.34 - 0.10 * (y / tall) ** 2
+    value += relief(fbm(shape, (max(3, tall // 6), 30), seed + 6, 2) * 1.6, 0.16, False)
+    wood = np.zeros(shape, bool)
+    wood[:high] = wood[tall - high :] = True
+    grain = (noise(shape, (tall, 10), seed + 8) - 0.5) * 0.18
+    timber = 0.32 + grain + 0.13 * ((y == 0) | (y == tall - high)) - 0.16 * ((y == high - 1) | (y == tall - 1))
+    if studs:
+        at = (x - STUD) % (2 * T)
+        up = ~wood & (at < 10)
+        rise = (noise(shape, (3, 4 * T), seed + 11) - 0.5) * 0.16
+        timber = np.where(up, 0.37 + rise + 0.13 * (at == 1) - 0.20 * ((at == 0) | (at == 9)), timber)
+        value -= 0.16 * ((at >= 10) & (at < 12))
+        wood |= up
+    value -= 0.18 * (y == high) + 0.09 * (y == high + 1)
+    return np.where(wood, timber, value), np.where(wood, labels.max() + 1 + (y > tall // 2) + 2 * ((y >= high) & (y < tall - high)), labels)
+
+
+def _plaster(seed):
+    """A parede de cal do norte, na altura das outras faces: o que passa da altura que aparece
+    (front) é a viga do pé, repetida."""
+    value, labels = plaster(seed, T - CAP)
+    rows = np.minimum(np.arange(T), T - CAP - 2)
+    rows[-1] = T - CAP - 1
+    return value[rows], labels[rows]
+
+
 def masonry(spec, seed):
     """A face da parede de um tema: o valor de cada ponto, de 0 a 1, e o número
     da peça (tijolo, pedra ou tábua) em que ele está."""
+    if spec.get("plaster"):
+        return _plaster(seed)
     if spec["face"] == "bricks":
         return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
     return (_rock if spec["face"] == "rock" else _planks)(seed)
@@ -124,12 +169,14 @@ def lid_texture(ramp, seed, style):
     if style == "rock":
         labels, _gap = voronoi(S4, 40, seed + 2)
     elif style == "planks":
-        labels = np.mgrid[0 : S4[0], 0 : S4[1]][1] // 16
+        # Deitadas, como num tampo de mesa: de pé, elas pareciam outra face.
+        y, x = np.mgrid[0 : S4[0], 0 : S4[1]]
+        labels = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96
     else:
         labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
     height, distance = bevel(labels, 2.0)
-    grain = fbm(S4, 12, seed, 3)
-    value = 0.42 + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
+    grain = fbm(S4, (48, 6) if style == "planks" else 12, seed, 3)
+    value = (0.37 if style == "planks" else 0.42) + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
     return paint(quantize(value + relief(height * 1.2 + grain * 1.2, 0.13), ramp, 0, 5), ramp)
 
 

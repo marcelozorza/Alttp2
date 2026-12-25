@@ -24,6 +24,12 @@ from .themes import THEMES
 CELL, FOOT = (144, 132), (72, 108)
 
 
+def matter(theme):
+    """No que a parede de um tema se parte. A de cal é de pedra por baixo do reboco."""
+    spec = THEMES[theme]
+    return "rock" if spec.get("plaster") else spec["face"]
+
+
 def _away(mask, limit=14):
     """Distância de cada ponto até a máscara, em passos."""
     distance = np.where(mask, 0, 99)
@@ -188,7 +194,7 @@ def _front(theme, seed, w, center, radius, angles, reach, chips, loose):
     """Uma casa de fundo, de frente: índices da rampa, buraco, fendas e quanto a quina do alto
     recuou em cada coluna."""
     spec = THEMES[theme]
-    ramp, planks, wide = spec["w"], spec["face"] == "planks", w * T
+    ramp, planks, wide = spec["w"], matter(theme) == "planks", w * T
     rng = Rng(seed + 3)
     value, labels = (part[:, :wide] for part in masonry(spec, seed))
     # A face começa abaixo do topo, que conta como uma peça à parte.
@@ -224,7 +230,7 @@ def _side(theme, cells, side, seed):
     face = np.zeros_like(pieces, bool)
     face[rim + 1 : -2] = True
     center, radius = (rim + 11.0, long / 2), (7.5, long * 0.16 + 7)
-    hole = _hole(pieces, face, center, radius, seed + 7, spec["face"] == "planks")
+    hole = _hole(pieces, face, center, radius, seed + 7, matter(theme) == "planks")
     index[~hole & face & (_away(hole) < 3) & (index > 0)] -= 1
     middle = int(center[1])
     _chip_rim(index, _teeth(long, ((middle - 11, middle + 9, 3),), seed + 15), ramp, seed)
@@ -257,7 +263,7 @@ def _litter(canvas, shapes, ramp, spots, seed):
 
 def _stones(theme):
     """Do que é feito o entulho de um tema."""
-    face = THEMES[theme]["face"]
+    face = matter(theme)
     return ("rock", "bricks", "bricks") if face == "bricks" else (face,)
 
 
