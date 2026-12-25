@@ -92,7 +92,7 @@ func move_with_impacts() -> void:
 		rebound = maxf(rebound, (pre_velocity + deltas[0]).dot(normal))
 	if not handled.is_empty():
 		if rebound > BUMP_SOUND_SPEED:
-			Sfx.play(&"bump")
+			Sfx.play(&"bump", self)
 		_on_impacts(pre_velocity + change, rebound)
 
 

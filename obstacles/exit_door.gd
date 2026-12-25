@@ -47,7 +47,7 @@ func _physics_process(_delta: float) -> void:
 		var player := body as Player
 		if player and player.facing == Vector2.DOWN:
 			_used = true
-			Sfx.play(&"door_unlock")
+			Sfx.play(&"leave_dungeon")
 			used.emit()
 			return
 

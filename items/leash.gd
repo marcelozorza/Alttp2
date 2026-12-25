@@ -96,7 +96,7 @@ static func launch(thrower: Player) -> Leash:
 	leash.player = thrower
 	leash.direction = thrower.facing
 	thrower.get_parent().add_child(leash)
-	Sfx.play(&"dash")
+	Sfx.play(&"leash_throw")
 	return leash
 
 
@@ -222,7 +222,7 @@ func _probe() -> bool:
 	if bone:
 		_carried = bone
 		_state = State.BACK
-		Sfx.play(&"item_key")
+		Sfx.play(&"leash_snap")
 		return true
 	var probe := Probe.new(_shape, _tip, [player.get_rid()])
 	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
@@ -241,17 +241,17 @@ func _probe() -> bool:
 func _hook(target: Object) -> void:
 	_state = State.BACK
 	if target is HeavyBlock:
-		Sfx.play(&"sword_hit" if (target as HeavyBlock).pull(-direction) else &"bump")
+		Sfx.play(&"leash_snap" if (target as HeavyBlock).pull(-direction) else &"bump")
 	elif target is Pushable:
 		_crate = target as Pushable
 		_crate_ticks = CRATE_TICKS
-		Sfx.play(&"sword_hit")
+		Sfx.play(&"leash_snap")
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
 			enemy.stun(STUN_TIME)
 			_carried = enemy
-			Sfx.play(&"enemy_hit")
+			Sfx.play(&"leash_snap")
 		else:
 			Sfx.play(&"immune")
 	else:
@@ -313,7 +313,8 @@ func _start_pull(stake: Stake) -> void:
 	_state = State.PULL
 	_floating = true
 	player.floating_sources += 1
-	Sfx.play(&"switch_press")
+	Sfx.play(&"leash_snap")
+	Sfx.play(&"leash_reel")
 
 
 func _release_floating() -> void:

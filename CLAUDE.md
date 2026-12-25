@@ -14,6 +14,7 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - Antes de redesenhar uma peça, leia a linha dela em `docs/pedidos.md`, que guarda o que Marcelo pediu para cada desenho. Pedido novo entra lá no mesmo dia.
 - A pixel art é gerada por `tools/pixel/`: `python3 -m tools.pixel.build nome` grava o PNG em `art/source/`, e `tools/build_art.gd` monta `art/*.res`. Nunca edite o PNG à mão. Toda cor vem da paleta mestra (`tools/pixel/palette.py`).
 - Cada lugar do jogo tem uma faixa em `audio/music/`, pedida pela cena com `Music.play`. As faixas saem de `python3 -m tools.music.build`, que também grava o ponto de repetição no `.import`. Lista, ideia de cada uma e como trocar em `docs/trilha.md`.
+- Quem faz som no mundo toca com `Sfx.play(&"nome", self)`, para o som sair do lado certo da tela. A receita de cada efeito fica em `tools/sfx.py`, que grava o WAV (`python3 tools/sfx.py nome`), e o volume, na tabela de `audio/sfx.gd`. `tools/sfx_test.gd` acusa som sem receita, sem arquivo ou que ninguém pede.
 
 ## Verificação
 

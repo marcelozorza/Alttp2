@@ -165,7 +165,7 @@ func _physics_process(delta: float) -> void:
 	match _phase:
 		Phase.SLEEP:
 			if elapsed >= GameMath.ticks(wake_time):
-				Sfx.play(&"boss_wake")
+				Sfx.play(&"boss_wake", self)
 				_take_off()
 		Phase.TAKEOFF:
 			_altitude = move_toward(_altitude, fly_altitude, fly_altitude / takeoff_time * delta)
@@ -184,7 +184,7 @@ func _physics_process(delta: float) -> void:
 				_altitude, fly_altitude, fly_altitude / dive_windup_time * delta
 			)
 			if elapsed >= GameMath.ticks(dive_windup_time):
-				Sfx.play(&"boss_charge")
+				Sfx.play(&"boss_charge", self)
 				_set_phase(Phase.DIVE)
 		Phase.DIVE:
 			_dive(delta)
@@ -220,7 +220,7 @@ func _circle_center() -> Vector2:
 ## Trava o alvo onde o Giorgino está e começa o aviso.
 func _aim_dive() -> void:
 	_target = global_position + _to_player()
-	Sfx.play(&"boss_windup")
+	Sfx.play(&"boss_windup", self)
 	_set_phase(Phase.WINDUP)
 	var mark := Mark.new()
 	mark.diver = self
@@ -241,7 +241,7 @@ func _dive(delta: float) -> void:
 	if left > 0.5:
 		return
 	_altitude = 0.0
-	Sfx.play(&"boss_slam")
+	Sfx.play(&"boss_slam", self)
 	_kick_up(RUBBLE, 5)
 	Scars.crack(self, global_position)
 	var player := Player.find(get_tree())
@@ -272,7 +272,7 @@ func _glide(delta: float) -> void:
 		return
 	_altitude = 0.0
 	_perch_damage = 0
-	Sfx.play(&"boss_slam")
+	Sfx.play(&"perch_land", self)
 	_kick_up({}, 4)
 	_set_phase(Phase.PERCH)
 
@@ -285,6 +285,7 @@ func _kick_up(counts: Dictionary, puffs: int) -> void:
 
 
 func _take_off() -> void:
+	Sfx.play(&"wing_beat", self)
 	_kick_up({}, 6)
 	_set_phase(Phase.TAKEOFF)
 

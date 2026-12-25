@@ -17,6 +17,8 @@
 # - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
 # - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
+# - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
+#   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
 # - guardians: os chefes das dungeons 0 a 3, na sala de cada um.

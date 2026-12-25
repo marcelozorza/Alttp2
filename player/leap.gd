@@ -38,6 +38,8 @@ var _speed := 0.0
 ## pulo, os da mola comum, que também regem a queda de um degrau.
 var _peak := 0.0
 var _air_time := 0.0
+## O som do próximo pouso.
+var _landing := &"land"
 ## No ar, ou no chão ainda em cima de um inimigo.
 var _passing_enemies := false
 
@@ -68,6 +70,12 @@ func jump(strong: bool) -> void:
 	Sfx.play(&"jump_strong" if strong else &"jump")
 
 
+## Chega do andar de cima, com os pés a esta altura do chão.
+func drop_from(top: float) -> void:
+	height = top
+	_landing = &"land_deep"
+
+
 ## Gravidade do pulo, calculada para que a altura e o tempo no ar sejam os
 ## exportados para a mola em uso.
 func fall(delta: float) -> void:
@@ -80,7 +88,8 @@ func fall(delta: float) -> void:
 		_speed = 0.0
 		_peak = jump_height
 		_air_time = jump_time
-		Sfx.play(&"land")
+		Sfx.play(_landing)
+		_landing = &"land"
 
 
 ## Degraus altos. Encostado na face vindo do sul, com a mola e alto o bastante,

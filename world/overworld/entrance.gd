@@ -85,7 +85,7 @@ func _touched(now: int) -> void:
 			Sfx.play(&"door_locked")
 		return
 	_used = true
-	Sfx.play(&"door_unlock")
+	Sfx.play(&"enter_dungeon")
 	entered.emit(chapter)
 
 

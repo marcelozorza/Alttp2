@@ -148,7 +148,7 @@ func _physics_process(_delta: float) -> void:
 	match _phase:
 		Phase.DORMANT:
 			if elapsed >= GameMath.ticks(wake_time):
-				Sfx.play(&"boss_wake")
+				Sfx.play(&"boss_wake", self)
 				_dig()
 		Phase.DIG:
 			if elapsed >= GameMath.ticks(dig_time):
@@ -178,7 +178,7 @@ func _set_phase(phase: Phase) -> void:
 
 ## Some debaixo do chão, ou para dentro da parede em que está agarrada.
 func _dig() -> void:
-	Sfx.play(&"block_drag")
+	Sfx.play(&"burrow", self)
 	_set_solid(false)
 	_set_hook(false)
 	_dug_from = _phase
@@ -208,7 +208,7 @@ func _tunnel(elapsed: int) -> void:
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
 	if elapsed >= GameMath.ticks(tunnel_time):
-		Sfx.play(&"boss_windup")
+		Sfx.play(&"drill_warn", self)
 		_set_phase(Phase.WARN)
 
 
@@ -227,7 +227,7 @@ func _erupt() -> void:
 	_eruptions += 1
 	_drop_rocks()
 	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2, 0.0, false)
-	Sfx.play(&"boss_slam")
+	Sfx.play(&"drill_burst", self)
 	_set_phase(Phase.ERUPT)
 	_set_solid(true)
 	var player := Player.find(get_tree())
@@ -251,7 +251,7 @@ func _go_to_wall() -> void:
 	global_position = _wall_spot
 	_last_rock_tick = Clock.tick
 	_throw_dirt({&"mid": 5, &"small": 10}, 6, 1.0, CHEST_HEIGHT)
-	Sfx.play(&"boss_charge")
+	Sfx.play(&"rock_crash", self)
 	_set_phase(Phase.CLING)
 	_set_hook(true)
 
@@ -282,7 +282,7 @@ func _hooked_leash() -> bool:
 
 
 func _start_yank(leash: Leash) -> void:
-	Sfx.play(&"sword_hit")
+	Sfx.play(&"yank", self)
 	_set_hook(false)
 	FallingHazard.clear(get_tree())
 	leash.haul(self, Vector2(0.0, -HELMET_HEIGHT), GameMath.ticks(yank_time))
@@ -299,7 +299,7 @@ func _advance_yank(elapsed: int) -> void:
 	var t := clampf(float(elapsed) / GameMath.ticks(yank_time), 0.0, 1.0)
 	global_position = _yank_from.lerp(_yank_to, 1.0 - (1.0 - t) * (1.0 - t))
 	if t >= 1.0:
-		Sfx.play(&"boss_slam")
+		Sfx.play(&"boss_slam", self)
 		_throw_dirt({&"small": 8}, 6, 0.9)
 		_stun_damage = 0
 		_set_solid(true)
