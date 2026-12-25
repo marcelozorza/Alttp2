@@ -337,12 +337,12 @@ def _slab(spec, long):
     """A laje, em três pedras que não casam com as do piso, na sombra da parede do norte."""
     y, x = np.mgrid[0:long, 0 : 2 * SILL]
     cuts = [round(long * seam) for seam in SEAMS]
-    index = 3 + per_label(np.searchsorted(cuts, y, side="right"), spec["seed"] + 5, -0.7, 0.7)
+    index = 3 - spec.get("dim", 0) // 2 + per_label(np.searchsorted(cuts, y, side="right"), spec["seed"] + 5, -0.7, 0.7)
     index = np.round(index).astype(int) - (y < 6) - (y < 16)
     index = index + (x == 1) - (x == 2 * SILL - 2) + np.isin(y - 1, cuts) - 2 * np.isin(y, cuts)
     # O trilho é um sulco, com a quina da direita na luz.
     index = np.where(x == SILL - 2, index - 1, np.where(x == SILL + 1, index + 1, index))
-    index = np.where((x == 0) | (x == 2 * SILL - 1), 0, np.clip(index, 0, 6))
+    index = np.where((x == 0) | (x == 2 * SILL - 1) | (y == long - 1), 0, np.clip(index, 0, 6))
     return np.where((x == SILL - 1) | (x == SILL), INK, index)
 
 
