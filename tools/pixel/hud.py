@@ -150,8 +150,8 @@ def _hollow(image, deep, x, y):
 def paper(ramp="paper", seed=5):
     """O pergaminho do minimapa, no maior tamanho que ele tem. O jogo corta as quatro quinas
     dele no tamanho do mapa de cada dungeon, e elas se encontram nas dobras do papel. Nas
-    dungeons escuras ele está na sombra, na rampa clay, um tom abaixo, e com as manchas mais
-    juntas: com o tom seguinte da rampa ele virava pano camuflado."""
+    dungeons escuras ele está na sombra, na rampa clay e um tom abaixo. As manchas dele são
+    quase da cor do fundo: com o tom seguinte da rampa, ele virava pano camuflado."""
     width, height = PAPER
     y, x = np.mgrid[0:height, 0:width].astype(float)
     shape = (height, width)
