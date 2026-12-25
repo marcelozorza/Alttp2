@@ -26,7 +26,7 @@ func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa")
+	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa", true)
 	if Progress.active and Progress.seed != 0:
 		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
 	_buttons.append(MenuKit.button("Continuar", resume))

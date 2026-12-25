@@ -224,13 +224,14 @@ def enlarged(rows, scale):
 
 
 def _letter(ch, scale):
-    """Uma letra ampliada, com o til já no lugar dele, encostado no alto do acento."""
+    """Uma letra ampliada, com o til já no lugar dele, perto dela, para não encostar na
+    perna da letra da linha de cima."""
     rows = enlarged(glyph_rows(ch), scale)
     base, accent = COMPOSED.get(ch, (ch, None))
     if accent != "tilde":
         return rows
     mark = TILDES[scale]
-    bottom = (2 if base.isupper() else ABOVE + 1) * scale
+    bottom = (2 if base.isupper() else ABOVE + 1) * scale + 1
     left = (len(rows[0]) - len(mark[0])) // 2
     for i, row in enumerate(mark):
         rows[bottom - len(mark) + i] = ("." * left + row).ljust(len(rows[0]), ".")
@@ -272,8 +273,9 @@ def build(name, scale):
 
 
 # Na letra dos títulos, o vão entre duas letras, a largura do espaço, a grossura do
-# contorno e quanto a sombra desce.
-GAP, TITLE_SPACE, EDGE, DROP = 4, 11, 2, 3
+# contorno, quanto a sombra desce e a altura da linha, que não conta as pernas, para as
+# opções do menu ficarem juntas sem um botão passar por cima do outro.
+GAP, TITLE_SPACE, EDGE, DROP, TITLE_LINE = 4, 11, 2, 3, 42
 # A linha em que a letra passa ao tom de baixo, contada do alto da maiúscula, e o que
 # ele tira de cada cor do texto.
 SHADE_FROM = 18
@@ -303,7 +305,7 @@ def build_title(name):
         image[body & low, :3] = SHADE
         cells[ch] = (image, body.shape[1] - 2 * EDGE + GAP)
     tall, base = title_letters.TALL, title_letters.ABOVE + title_letters.BASE
-    return _save(name, cells, tall, base, tall, TITLE_SPACE, EDGE)
+    return _save(name, cells, tall, base, TITLE_LINE, TITLE_SPACE, EDGE)
 
 
 def _save(name, cells, size, base, line, space, edge=0):

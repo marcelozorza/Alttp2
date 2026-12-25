@@ -37,7 +37,7 @@ const ROOM_DROP := Vector2(2.0, 2.0)
 
 const LEGEND_LINE := 15.0
 ## O vão entre dois grupos da legenda, com o fio no meio, e o tom do último.
-const LEGEND_GAP := 6.0
+const LEGEND_GAP := 5.0
 const LEGEND_THREAD := Color("3e486a")
 const FLOOR_TEXT := Color("97abc9")
 ## Lado da amostra da legenda, em pixels de arte.
@@ -153,14 +153,14 @@ func _build_buttons() -> void:
 	for child: Node in _buttons.get_children():
 		_buttons.remove_child(child)
 		child.queue_free()
-	_legend_top = 74.0 if _seed_text() else 60.0
+	_legend_top = 68.0 if _seed_text() else 54.0
 	if not _as_pause:
 		return
 	_buttons.position.y = _legend_top
 	var resume := MenuKit.button("Continuar", close, true)
 	_buttons.add_child(resume)
 	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
-	_legend_top += _buttons.get_combined_minimum_size().y + 8.0
+	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
 	resume.grab_focus()
 
 
@@ -212,10 +212,10 @@ func _draw_screen() -> void:
 		)
 		_draw_map()
 	Frames.draw(_canvas, &"panel", PANEL)
-	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 34.0, MenuKit.FOCUS)
+	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 31.0, MenuKit.FOCUS)
 	if _map:
-		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 50.0)
-		_center(Fonts.SMALL, _seed_text(), 64.0)
+		_center(Fonts.SMALL, Chapter.find(get_tree()).mode_text(), 47.0)
+		_center(Fonts.SMALL, _seed_text(), 61.0)
 		_draw_legend()
 
 
@@ -272,7 +272,7 @@ static func _group_of(key: Variant) -> int:
 ## as linhas se aproximam para caber. As amostras vêm antes dos sinais, e os
 ## textos por último, para cada textura ir para a tela num pedido só.
 func _draw_legend() -> void:
-	var room := PANEL.end.y - 8.0 - _legend_top
+	var room := PANEL.end.y - 6.0 - _legend_top
 	var line := minf(LEGEND_LINE, (room - 2.0 * LEGEND_GAP) / _legend.size())
 	var corner := Vector2(PANEL.position.x + LEGEND_MARGIN, _legend_top)
 	var side := Vector2.ONE * LEGEND_SAMPLE / ArtTexture.DENSITY

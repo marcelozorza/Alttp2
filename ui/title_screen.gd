@@ -13,9 +13,7 @@ extends Control
 ## pintura, em letra grande, para não a tapar. As dungeons de teste ficam num painel só,
 ## em duas colunas iguais, com letra pequena e tom mais baixo, e embaixo dele vem a saída.
 const MENU_AREA := Rect2(420.0, 108.0, 212.0, 240.0)
-## De uma opção à seguinte, menos que a altura da letra com os acentos.
-const OPTION_STEP := 28.0
-const PANEL_GAP := 8.0
+const PANEL_GAP := 12
 const TEST_COLUMNS := 2
 const TEST_HEIGHT := 21.0
 const TEST_COLOR := Color("97abc9")
@@ -28,12 +26,12 @@ func _ready() -> void:
 	Music.play(&"title")
 	add_child(TitleArt.new())
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", int(PANEL_GAP))
+	column.add_theme_constant_override("separation", PANEL_GAP)
 	column.position = MENU_AREA.position
 	column.size = MENU_AREA.size
 	add_child(column)
 	var options := VBoxContainer.new()
-	options.add_theme_constant_override("separation", int(OPTION_STEP) - Fonts.TITLE_SIZE)
+	options.add_theme_constant_override("separation", 0)
 	column.add_child(options)
 	var first := _add_option(options, "Novo jogo", _on_new_game)
 	_add_option(options, "Randomizado", _on_randomized)

@@ -9,6 +9,8 @@ const DISABLED := Color("8290ac")
 
 ## Largura mínima dos botões grandes, para uma coluna deles ficar alinhada.
 const MIN_WIDTH := 228.0
+## Altura do título dentro de um painel, com a folga até o primeiro botão.
+const INNER_TITLE_HEIGHT := 34.0
 ## Moldura de cada estado do botão. A do foco é vazada e fica por cima. O mouse leva
 ## o foco ao botão em que se mexe, e só o foco marca a escolha.
 const BOXES := {
@@ -96,7 +98,10 @@ static func can_open(tree: SceneTree) -> bool:
 
 
 ## Fundo de cor e, no meio da tela, o título e um painel com a coluna de itens do menu.
-static func centered_column(parent: Node, background: Color, heading: String) -> VBoxContainer:
+## Com inside, o título fica dentro do painel, para quando o jogo aparece no fundo.
+static func centered_column(
+	parent: Node, background: Color, heading: String, inside := false
+) -> VBoxContainer:
 	var fill := ColorRect.new()
 	fill.color = background
 	fill.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -105,24 +110,30 @@ static func centered_column(parent: Node, background: Color, heading: String) ->
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	parent.add_child(center)
-	return panel_column(titled_block(center, title(heading)))
+	if not inside:
+		return panel_column(titled_block(center, title(heading)))
+	var column := panel_column(center)
+	var inner := title(heading)
+	inner.custom_minimum_size.y = INNER_TITLE_HEIGHT
+	column.add_child(inner)
+	return column
 
 
 ## O título de uma tela e o que vem embaixo dele, para quem escolhe o lugar dos dois.
 static func titled_block(parent: Node, heading: Label) -> VBoxContainer:
 	var block := VBoxContainer.new()
-	block.add_theme_constant_override("separation", 4)
+	block.add_theme_constant_override("separation", 8)
 	parent.add_child(block)
 	block.add_child(heading)
 	return block
 
 
-## Painel com a coluna de itens, no meio de um bloco.
-static func panel_column(block: VBoxContainer, padding := Vector2(24.0, 16.0)) -> VBoxContainer:
+## Painel com a coluna de itens, no meio de quem o recebe.
+static func panel_column(parent: Node, padding := Vector2(24.0, 16.0)) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", padding))
-	block.add_child(panel)
+	parent.add_child(panel)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	panel.add_child(column)
@@ -142,10 +153,10 @@ static func outline(option: Button) -> void:
 
 static func _draw_outline(edge: Control, text: String) -> void:
 	var font := Fonts.SMALL
-	var corner := (edge.size - Vector2(Fonts.width_of(font, text), Fonts.SMALL_SIZE)) / 2.0
-	corner = ArtTexture.pixel(corner + Vector2(0.0, font.get_ascent(Fonts.SMALL_SIZE)))
-	for x: int in range(-2, 3):
-		for y: int in range(-2, 3):
+	var written := Vector2(Fonts.width_of(font, text), font.get_height(Fonts.SMALL_SIZE))
+	var corner := (edge.size - written) / 2.0 + Vector2(0.0, font.get_ascent(Fonts.SMALL_SIZE))
+	for x: int in range(-1, 2):
+		for y: int in range(-1, 2):
 			var at := corner + Vector2(x, y) * ArtTexture.PIXEL
 			edge.draw_string(
 				font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, MapPainter.INK

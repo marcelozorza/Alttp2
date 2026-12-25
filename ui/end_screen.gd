@@ -186,8 +186,12 @@ func _add_prize(parent: Node, at: Vector2) -> void:
 	parent.add_child(prize)
 
 
-## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele.
+## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele. O HUD some,
+## porque o relógio dele aparecia atrás do título.
 func _show_portrait() -> void:
+	var hud := get_parent().get_node_or_null(^"HudLayer") as CanvasLayer
+	if hud:
+		hud.visible = false
 	var rays := Rays.new(RAYS_AT, 40.0, RAYS_REACH, RAYS_COLOR)
 	add_child(rays)
 	rays.create_tween().tween_property(rays, "color:a", RAYS_COLOR.a, 0.45).from(0.0)
