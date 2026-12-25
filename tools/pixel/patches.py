@@ -809,30 +809,26 @@ def fallen_feathers(spec):
 
 
 def board_walk(spec):
-    """Tábuas de passagem, assentadas em duas vigas e já meio afundadas na terra."""
+    """Tábuas compridas jogadas na lama para o carrinho de mão passar. Cada uma deitou de um jeito,
+    com terra entre elas e por cima das pontas, e nada as prende: assentadas lado a lado em duas
+    vigas, elas pareciam uma tampa."""
     c, ramp, wood, seed = _sized(4, 2), spec["f"], spec["w"], spec["seed"] + 500
-    draw = np.random.default_rng(seed)
-    count, wide = 11, 17.0
-    left = (c.x + count * wide / 2) % wide
-    column = np.clip(np.floor((c.x + count * wide / 2) / wide), 0, count - 1).astype(int)
-    tops, ends = draw.uniform(-38, -30, count), draw.uniform(30, 38, count)
-    slant = draw.uniform(-0.05, 0.05, count)[column] * (left - wide / 2)
-    deck = (c.y + slant > tops[column]) & (c.y + slant < ends[column]) & (left > 1.2) & (np.abs(c.x) < count * wide / 2)
-    # A terra come as pontas das tábuas, umas mais que as outras.
-    dirt = c.noise(20, seed + 1, 3) * 40 + draw.uniform(-4, 4, count)[column] * 1.2
-    deck &= np.abs(c.y) < 48 - dirt
-    split = column == 7
-    deck &= ~(split & (c.y > -4 + 5 * np.sin(c.x * 1.7)))
-    beam = (np.abs(c.y - 17) < 4) & (np.abs(c.x - 34) < wide / 2 + 2)
-    c.fill(beam, 2 + shift(beam, 1), wood)
-    c.fill((shift(deck, 2, 1) | shift(deck, 1, 1)) & ~deck & ~beam, 1, ramp)
-    grain = np.sin(c.x * 2.1 + c.noise(30, seed + 2, 2) * 17 + column * 2.3) > 0.74
-    index = np.array([3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 3])[column]
-    c.fill(deck, index - grain, wood)
-    c.fill(deck & (left < 2.4), index + 1, wood)
-    c.fill(deck & ((left > wide - 1.2) | ~shift(deck, -1)), 2, wood)
-    for side in (-17, 17):
-        c.fill(deck & (np.abs(c.y - side) < 1) & ((np.abs(left - 5) < 1) | (np.abs(left - 12.5) < 1)), 0, wood)
+    dirt, grit = c.noise(24, seed + 1, 3), c.noise(5, seed + 2, 2)
+    boards = ((-40, -22, 92, 0.05), (48, -17, 74, -0.08), (-58, -4, 60, -0.04), (22, 0, 108, 0.03), (-26, 18, 100, -0.06), (62, 21, 50, 0.09))
+    for i, (x, y, long, lean) in enumerate(boards):
+        u = (c.x - x) * math.cos(lean) + (c.y - y) * math.sin(lean)
+        v = (c.y - y) * math.cos(lean) - (c.x - x) * math.sin(lean)
+        ends = long / 2 - 5 * np.abs(np.sin(v * 1.3 + i)) - 26 * np.maximum(dirt - 0.45, 0)
+        board = (np.abs(v) < 6) & (np.abs(u) < ends) & (dirt + grit * 0.12 < 0.70)
+        # Uma rachou ao comprido.
+        board &= (i != 3) | (np.abs(v + 1 + np.sin(u * 0.13)) > 0.8) | (u < 6)
+        c.fill((shift(board, 2, 1) | shift(board, 1, 1)) & ~board, 1, ramp)
+        grain = np.sin(v * 2.2 + c.noise(40, seed + 3 + i, 2) * 14) > 0.86
+        # As mais secas são de um marrom mais claro e frio.
+        tone, dry = (3, "mine_wall") if i % 3 == 1 else (2, wood)
+        c.fill(board, tone - (grain & (i % 2 == 0)), dry)
+        c.fill(board & ~shift(board, 1), tone + 1, dry)
+        c.fill(board & ~shift(board, -1), tone - 1, dry)
     return c.image
 
 

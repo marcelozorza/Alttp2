@@ -274,8 +274,8 @@ def floor_kennel(ramp, seed, base, area):
 
 
 def floor_wood(ramp, seed, base, area):
-    """Tábuas largas, de um tom só cada uma, com riscos de veio, pregos e
-    emendas."""
+    """Tábuas largas, de um tom só cada uma, com pregos e emendas. O veio aparece em uma de cada
+    três: em todas, o piso inteiro vibrava."""
     h, w = area.shape
     y, x = area.grid()
     plank = y // PLANK[0]
@@ -287,7 +287,8 @@ def floor_wood(ramp, seed, base, area):
     for top in range(0, h, PLANK[0]):
         for start in range(0, w, PLANK[1]):
             at = start - offsets[top // PLANK[0]]
-            _grain(index, rng, top, at)
+            if rng.rand() < 1 / 3:
+                _grain(index, rng, top, at)
             for down in (4, 11):
                 for along in (4, 92):
                     index[top + down, (at + along) % w] = 1
