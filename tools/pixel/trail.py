@@ -164,7 +164,7 @@ def stone(c):
 
 def moss(c):
     """Lajes claras com capim nas juntas. Uma ou outra já se soltou."""
-    _laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.72, 0.72, 0.6), 0.2)
+    _laid, joint = _paving(c, ((2, 3), (3, 4), (4, 5)), (0.52, 0.52, 0.45), 0.2)
     c.fill(joint & (c.noise(16, 20) > 0.5), 2, "moss_wall")
 
 
@@ -178,10 +178,10 @@ def kennel(c):
     joint = edge_distance(labels, 2) < 1
     worn = far + (per_label(labels, c.seed) - 0.5) * 24 < HALF - 1
     smooth = far + (per_label(labels, c.seed + 1) - 0.5) * 20 < HALF - 17
-    c.veil(worn, 6, 14)
-    c.veil(smooth, 6, 26)
-    c.veil(worn & joint, 4, 50)
-    c.veil(smooth & joint, 4, 86)
+    c.veil(worn, 6, 12)
+    c.veil(smooth, 6, 23)
+    c.veil(worn & joint, 4, 44)
+    c.veil(smooth & joint, 4, 76)
     for row, column, turn, pick in c.strewn(70, HALF - 15, HALF + 4):
         for step in range(round(5 + 5 * pick)):
             spot = row + round(math.sin(turn * 3) * step), column + round(math.cos(turn * 3) * step)
@@ -195,10 +195,10 @@ def windmill(c):
     lying = [side for side in c.sides if side % 2 == 0]
     far = c.reach(c.x + 0.5, plank * 16 + 8.0) if lying else c.far
     edge = far + (per_label(labels, c.seed + 1) - 0.5) * 24 + (c.noise(6, 3, 2) - 0.5) * 8
-    c.veil(edge < HALF, 5, 20)
-    c.veil(edge < HALF - 15, 5, 34)
+    c.veil(edge < HALF, 5, 15)
+    c.veil(edge < HALF - 15, 5, 25)
     flour = c.noise(30, 9) - c.far * 0.006
-    c.veil((flour > 0.42) & (edge < HALF - 6), 3, 44, "bone")
+    c.veil((flour > 0.42) & (edge < HALF - 6), 3, 32, "bone")
     c.veil(c.prints(5.2, 0.45) & (c.image[..., 3] > 0), 1, 64)
 
 
