@@ -1390,8 +1390,18 @@ def wing_beat():
 @recipe
 def wing_flap():
     """Gárgula no ar: uma batida de asa. Ela soa de novo a cada volta do desenho (WING_TICKS em
-    enemies/gargoyle.gd)."""
-    return finish(wing(0.3, 130.0, 260.0, 1.0, 0.35))
+    enemies/gargoyle.gd), em três tomadas que se revezam (TAKES em audio/sfx.gd)."""
+    return finish(wing(0.3, 130.0, 260.0, 1.0, 0.35), 0.81)
+
+
+@recipe
+def wing_flap_2():
+    return finish(wing(0.3, 118.0, 235.0, 1.0, 0.3), 0.69)
+
+
+@recipe
+def wing_flap_3():
+    return finish(wing(0.32, 142.0, 285.0, 0.9, 0.42))
 
 
 @recipe
@@ -1820,6 +1830,25 @@ def crab_warn():
     return finish(crush(mix(claws, at(ice_split(0.22), 0.11), at(crab_voice(0.6), 0.18)), 1.3))
 
 
+def fit(x, seconds):
+    """Corta ou completa o som em seconds, para ele acabar na hora do golpe."""
+    n = samples(seconds)
+    return np.pad(x[:n], (0, max(0, n - len(x)))) * tail(n)
+
+
+@recipe
+def crab_charge_warn():
+    """Guardião que vai investir: abaixado, ele tamborila as patas cada vez mais depressa, raspa a
+    pedra, e a voz sobe. Como os outros avisos de investida, acaba quando ele parte."""
+    seconds = 0.68
+    shell = ((430.0, 1.0), (690.0, 0.85), (1020.0, 0.6), (1500.0, 0.3))
+    legs = chitter(seconds, 13.0, 52.0, shell, 3.2, 3.0) * curve(seconds, (0.0, 0.4), (0.85, 1.0), (1.0, 0.9))
+    scratch = 0.35 * scrape(seconds, 900.0, 1500.0, 1.0, 34.0) * ramp(0.2, 1.0, seconds, "lin")
+    notes = ((0.0, 118.0), (0.6, 150.0), (1.0, 235.0))
+    voice = beast(0.55, notes, (470.0, 1180.0, 2700.0), (640.0, 1400.0, 3000.0), 1.6, 4200.0)
+    return finish(fit(mix(legs, scratch, at(0.45 * voice, 0.12)), seconds))
+
+
 def grind(seconds, center_from, center_to):
     """Pedra que se arrasta em pedra."""
     slab = scrape(seconds, center_from, center_to, 0.9, 30.0) + 1.6 * low(noise(seconds), 160.0)
@@ -1849,6 +1878,25 @@ def sentinel_warn():
     return finish(mix(echo(voice, 0.1, 0.35, 0.22, 2), 0.25 * stones(0.9, 8, 500.0, 1700.0, 0.8)))
 
 
+def paw_scrape(center, level):
+    """Pata pesada que raspa a pedra para trás, como a de um touro."""
+    nails = 0.5 * scrape(0.2, 2.6 * center, 1.9 * center, 1.2, 60.0)
+    return level * mix(grind(0.2, center, 0.7 * center), nails) * hump(0.2, 0.3)
+
+
+@recipe
+def sentinel_charge_warn():
+    """Sentinela que vai investir: agachada, ela raspa a pata duas vezes, e o rosnado fica preso na
+    garganta e sobe."""
+    seconds = 0.66
+    pitch = curve(seconds, (0.0, 62.0), (0.6, 82.0), (1.0, 116.0))
+    mouth = ((250.0, 1.0, 2.5), (560.0, 0.8, 3.5), (1080.0, 0.5, 6.0))
+    voice = low(throat(pitch, mouth, 0.35, chest=0.9) * shudder(seconds, 27.0, 0.9), 1900.0)
+    voice *= curve(seconds, (0.0, 0.3), (0.8, 1.0), (1.0, 0.85))
+    paws = mix(at(paw_scrape(390.0, 0.55), 0.03), at(paw_scrape(450.0, 0.75), 0.33))
+    return finish(fit(mix(voice, paws), seconds))
+
+
 @recipe
 def cerberus_wake():
     """Colosso que acorda: a pedra racha, e as três cabeças rugem, da menor à maior."""
@@ -1875,6 +1923,24 @@ def cerberus_warn():
             at(1.15 * bark(190.0, 0.64, 0.27, 0.45), 0.41),
         )
     )
+
+
+@recipe
+def cerberus_charge_warn():
+    """Colosso que vai investir: sem latir, as três cabeças rosnam baixo, uma por cima da outra, e as
+    patas raspam a pedra."""
+    seconds = 0.68
+
+    def head(pitch, start, rate, size):
+        length = seconds - start
+        mouth = ((300.0 * size, 1.0, 2.4), (660.0 * size, 0.85, 3.4), (1350.0 * size, 0.5, 6.0))
+        notes = curve(length, (0.0, pitch), (0.6, 1.24 * pitch), (1.0, 1.6 * pitch))
+        voice = low(throat(notes, mouth, 0.4, chest=0.8) * shudder(length, rate, 0.88), 2300.0)
+        return at(voice * curve(length, (0.0, 0.15), (0.75, 1.0), (1.0, 0.9)), start)
+
+    heads = mix(head(112.0, 0.0, 39.0, 1.15), head(88.0, 0.1, 32.0, 1.0), head(66.0, 0.2, 26.0, 0.88))
+    paws = mix(at(paw_scrape(380.0, 0.5), 0.05), at(paw_scrape(430.0, 0.65), 0.36))
+    return finish(fit(mix(heads / np.max(np.abs(heads)), paws), seconds))
 
 
 @recipe
@@ -1938,6 +2004,25 @@ def scarecrow_warn():
     )
     fire = 0.35 * flame(0.8, 0.62, 0.06, 0.05, 1.0)
     return finish(mix(low(cackle(syllables), 4200.0), 0.3 * straw(0.75, 40), fire))
+
+
+@recipe
+def scarecrow_charge_warn():
+    """Espantalho que vai investir: a estaca se verga para trás e range, e ele puxa o ar, com a risada
+    presa, cada vez mais depressa."""
+    seconds = 0.69
+    near = ramp(0.0, 1.0, seconds, "lin")
+    breath = band(noise(seconds), ramp(620.0, 2100.0, seconds), 2.2) * (0.15 + 0.85 * near**1.3)
+    syllables = (
+        (150.0, 0.1, 0.7, 0.06),
+        (168.0, 0.09, 0.8, 0.24),
+        (188.0, 0.08, 0.9, 0.39),
+        (212.0, 0.07, 1.0, 0.51),
+        (240.0, 0.06, 1.0, 0.6),
+    )
+    stake = creak(seconds, 11.0, 40.0, (175.0, 310.0, 560.0), 5.5)
+    laugh = low(cackle(syllables), 3800.0)
+    return finish(fit(mix(1.6 * breath, laugh, 0.5 * stake / np.max(np.abs(stake))), seconds))
 
 
 @recipe
@@ -2050,6 +2135,24 @@ def king_warn():
     voice = beast(0.66, notes, (380.0, 860.0, 2050.0), (680.0, 1080.0, 2400.0), 1.0, 3200.0)
     helmet = echo(echo(voice, 0.014, 0.5, 0.45, 5), 0.11, 0.3, 0.2, 2)
     return finish(mix(armor, at(helmet, 0.2)))
+
+
+@recipe
+def king_charge_warn():
+    """Rei de Ferro que vai investir: o martelo se arrasta no chão e canta, a bota finca duas vezes, e o
+    rosnado cresce dentro do elmo."""
+    seconds = 0.68
+    drag = scrape(seconds, 1250.0, 2100.0, 1.6, 52.0)
+    drag = drag / np.max(np.abs(drag)) * curve(seconds, (0.0, 0.35), (0.85, 1.0), (1.0, 0.8))
+    bend = ramp(0.97, 1.05, seconds)
+    song = 0.28 * drag * mix(*(tone(pitch * bend, seconds) for pitch in (610.0, 947.0, 1483.0)))
+    floor = 0.8 * low(noise(seconds), 210.0) * ramp(0.4, 1.0, seconds, "lin")
+    boot = mix(weight(60.0, 500.0, 0.18, 0.034), 0.5 * iron(165.0, 0.16, 0.022))
+    notes = ((0.0, 70.0), (0.6, 92.0), (1.0, 132.0))
+    voice = beast(0.6, notes, (380.0, 860.0, 2050.0), (480.0, 960.0, 2200.0), 1.0, 2800.0)
+    helmet = echo(0.75 * voice * curve(0.6, (0.0, 0.3), (0.85, 1.0), (1.0, 1.0)), 0.014, 0.5, 0.4, 4)
+    whole = mix(0.55 * drag, song, floor, boot, at(0.8 * boot, 0.34), at(helmet, 0.08))
+    return finish(fit(crush(whole, 1.2), seconds))
 
 
 def slam_body(snap):
@@ -2185,14 +2288,30 @@ def charge_boots():
     return finish(crush(mix(at(boot(168.0, 1.0), 0.026), at(boot(190.0, 0.85), 0.159)), 1.4))
 
 
-@recipe
-def boss_hit():
+def wound(cut_from, cut_to, steel, deep, late, peak):
     """Golpe que fere o chefe: a pancada dos inimigos comuns num corpo maior, com o corte da lâmina
     à frente. Curto e com pouco ruído: repetido na velocidade da espada, um estalo longo soa a tiro."""
-    cut = 0.65 * band(noise(0.1), ramp(6200.0, 1700.0, 0.1), 1.5) * attack_decay(0.1, 0.009, 0.024)
-    steel = 0.13 * bell(2350.0, 0.16, 0.045, ((1.0, 1.0), (1.5, 0.7), (2.13, 0.4)))
-    body = mix(thud(214.0, 74.0, 0.18, 0.04), 0.3 * thud(428.0, 148.0, 0.11, 0.02))
-    return finish(mix(cut, steel, at(0.85 * body, 0.012)))
+    cut = 0.65 * band(noise(0.1), ramp(cut_from, cut_to, 0.1), 1.5) * attack_decay(0.1, 0.009, 0.024)
+    ring = 0.13 * bell(steel, 0.16, 0.045, ((1.0, 1.0), (1.5, 0.7), (2.13, 0.4)))
+    body = mix(thud(deep, 0.35 * deep, 0.18, 0.04), 0.3 * thud(2.0 * deep, 0.7 * deep, 0.11, 0.02))
+    return finish(mix(cut, ring, at(0.85 * body, late)), peak)
+
+
+@recipe
+def boss_hit():
+    """Três tomadas que se revezam (TAKES em audio/sfx.gd): esta, uma mais funda e uma mais clara. O
+    pico de cada uma deixa as três com a mesma força no ouvido."""
+    return wound(6200.0, 1700.0, 2350.0, 214.0, 0.012, 0.765)
+
+
+@recipe
+def boss_hit_2():
+    return wound(5200.0, 1450.0, 2090.0, 188.0, 0.01, 0.89)
+
+
+@recipe
+def boss_hit_3():
+    return wound(7100.0, 2200.0, 2637.0, 246.0, 0.014, 0.85)
 
 
 @recipe

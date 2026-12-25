@@ -5,11 +5,11 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/sfx_test.tscn
 ##
 ## Confere que cada som da tabela tem a receita, o arquivo e quem o peça, sem sobra em
-## nenhum dos três. Confere de que lado e com que volume se ouve o que está na tela e
-## fora dela. Depois aciona, nas bancadas, os mecanismos de sala, ouve a voz de cada
-## inimigo e de cada chefe, luta com os que têm som próprio e confere o que se ouve e o que
-## tem de ficar em silêncio. Cada conferência imprime uma linha, e a última diz quantas
-## falharam. Não muda nada no projeto.
+## nenhum dos três, e que as tomadas de um som se revezam. Confere de que lado e com que
+## volume se ouve o que está na tela e fora dela. Depois aciona, nas bancadas, os
+## mecanismos de sala, ouve a voz de cada inimigo e de cada chefe, luta com os que têm
+## som próprio e confere o que se ouve e o que tem de ficar em silêncio. Cada conferência
+## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
@@ -60,6 +60,7 @@ func _physics_process(_delta: float) -> void:
 
 func _run() -> void:
 	_check_table()
+	await _check_takes()
 	await _check_places()
 	await _open_bench(BENCH)
 	_player.invulnerable = true
@@ -91,7 +92,7 @@ func _run() -> void:
 	await _check_mole()
 	await _check_king()
 	for number: int in OTHER_LAIRS:
-		await _expect_warning(await _open_lair(number))
+		await _expect_warnings(await _open_lair(number))
 	await _finish_checks("EFEITOS")
 
 
@@ -100,6 +101,10 @@ func _run() -> void:
 
 func _check_table() -> void:
 	var table: Dictionary = Sfx.SOUNDS
+	var takes := {}
+	for sound: StringName in table:
+		for file: StringName in Sfx.files(sound):
+			takes[file] = true
 	var recipes := _names_in(FileAccess.get_file_as_string(RECIPES), "@recipe\\ndef (\\w+)\\(")
 	var files := {}
 	for file: String in ResourceLoader.list_directory(Sfx.FOLDER):
@@ -108,9 +113,10 @@ func _check_table() -> void:
 	for path: String in _askers("res://"):
 		if path != PLAYER and not path.begins_with("res://tools/"):
 			asked.merge(_names_in(FileAccess.get_file_as_string(path), '&"(\\w+)"'))
-	_expect("sons sem receita: %s" % [_missing(table, recipes)], table.size() == recipes.size())
-	_expect("receitas sem uso: %s" % [_missing(recipes, table)], recipes.size() == table.size())
-	_expect("arquivos sem uso: %s" % [_missing(files, table)], files.size() == table.size())
+	_expect("sons sem receita: %s" % [_missing(takes, recipes)], recipes.has_all(takes.keys()))
+	_expect("receitas sem uso: %s" % [_missing(recipes, takes)], takes.has_all(recipes.keys()))
+	_expect("sons sem arquivo: %s" % [_missing(takes, files)], files.has_all(takes.keys()))
+	_expect("arquivos sem uso: %s" % [_missing(files, takes)], takes.has_all(files.keys()))
 	_expect("sons que ninguém pede: %s" % [_missing(table, asked)], asked.has_all(table.keys()))
 
 
@@ -138,6 +144,24 @@ func _askers(folder: String) -> Array[String]:
 	return found
 
 
+## Um som só repete uma tomada depois de tocar todas.
+func _check_takes() -> void:
+	for sound: StringName in Sfx.TAKES:
+		var count: int = Sfx.TAKES[sound]
+		var played: Array[AudioStream] = []
+		for _i: int in count + 1:
+			await _frames(1)
+			Sfx.play(sound)
+			played.append(_started(sound)[0].stream)
+		var different := {}
+		for take: AudioStream in played:
+			different[take] = true
+		_expect(
+			"%s: %d tomadas que se revezam" % [sound, different.size()],
+			different.size() == count and played[count] == played[0]
+		)
+
+
 # --- De onde vem o som ------------------------------------------------------
 
 
@@ -162,7 +186,7 @@ func _check_places() -> void:
 	for offset: Vector2 in [beyond, aside, beyond]:
 		source.global_position = middle + offset
 		Sfx.play(SAMPLE, source)
-	var playing := _sampled()
+	var playing := _started(SAMPLE)
 	var full: float = Sfx.SOUNDS[SAMPLE][0]
 	_expect(
 		"o mesmo som três vezes no tick: uma voz, a mais alta",
@@ -178,7 +202,7 @@ func _expect_from(
 	await _frames(1)
 	source.global_position = at
 	Sfx.play(SAMPLE, source, size)
-	var playing := _sampled()
+	var playing := _started(SAMPLE)
 	var full: float = Sfx.SOUNDS[SAMPLE][0]
 	if playing.is_empty():
 		_expect("som de quem está %s: nenhum" % what, bus == &"")
@@ -190,11 +214,11 @@ func _expect_from(
 	)
 
 
-## As vozes que começaram a tocar o som da conferência neste tick.
-func _sampled() -> Array[AudioStreamPlayer]:
+## As vozes que começaram a tocar o som neste tick.
+func _started(sound: StringName) -> Array[AudioStreamPlayer]:
 	var playing: Array[AudioStreamPlayer] = []
 	for voice: AudioStreamPlayer in Sfx.get_children():
-		if voice.get("sound") == SAMPLE and voice.get("tick") == Engine.get_physics_frames():
+		if voice.get("sound") == sound and voice.get("tick") == Engine.get_physics_frames():
 			playing.append(voice)
 	return playing
 
@@ -218,6 +242,10 @@ func _expect_heard(
 			and not silent.any(func(sound: StringName) -> bool: return _heard.has(sound))
 		)
 	)
+
+
+func _stream(sound: StringName) -> AudioStream:
+	return load("%s%s.wav" % [Sfx.FOLDER, sound])
 
 
 func _is_playing(sound: StringName) -> bool:
@@ -431,6 +459,7 @@ func _check_enemies() -> void:
 			_claim(owners, boss.wake_sound, boss.core_sheet)
 			_claim(owners, boss.warning_sound, boss.core_sheet)
 			if BODIES.has(file.get_basename()):
+				_claim(owners, boss.charge_warning_sound, boss.core_sheet)
 				_expect_body(boss, BODIES[file.get_basename()])
 		elif actor is Enemy and not (actor as Enemy).contact_damage:
 			await _expect_voice(actor as Enemy, owners)
@@ -553,6 +582,26 @@ func _expect_warning(boss: Boss) -> void:
 	await _expect_heard("aviso de %s" % boss.name, [boss.warning_sound])
 
 
+## A pancada pede um pulo, e a investida, sair da frente: cada uma avisa com o som dela. O da
+## investida acaba quando ela parte.
+func _expect_warnings(boss: Boss) -> void:
+	var sounds := {
+		Boss.State.SLAM_WINDUP: boss.warning_sound,
+		Boss.State.CHARGE_WINDUP: boss.charge_warning_sound,
+	}
+	for state: Boss.State in sounds:
+		var sound: StringName = sounds[state]
+		var other: Array[StringName] = [boss.warning_sound, boss.charge_warning_sound]
+		other.erase(sound)
+		boss.call("_enter", Boss.State.APPROACH)
+		_listen()
+		boss.call("_enter", state)
+		await _frames(1)
+		await _expect_heard("aviso de %s" % boss.name, [sound], other)
+	var length := _stream(boss.charge_warning_sound).get_length()
+	_expect("e o da investida cabe nela: %.2f s" % length, length <= boss.charge_windup_time)
+
+
 ## O galope soa a cada volta enquanto o cão corre, e cala quando ele bate na parede.
 func _check_guard_dog() -> void:
 	var boss := await _open_lair(GUARD_DOG)
@@ -582,6 +631,7 @@ func _check_guardian() -> void:
 	await _expect_slam(boss, "com a casca", [&"slam_ice", &"wave_roll"], [&"boss_slam"])
 	boss.take_hit(1, Vector2.DOWN, Hit.Kind.FIRE)
 	await _expect_slam(boss, "e sem ela", [&"boss_slam", &"wave_roll"], [&"slam_ice"])
+	await _expect_warnings(boss)
 
 
 func _expect_slam(
@@ -600,6 +650,7 @@ func _check_colossus() -> void:
 	_listen()
 	await _frames(GameMath.ticks(boss.approach_time + boss.slam_windup_time) * 3)
 	await _expect_heard("pancada do colosso", [&"boss_slam", &"wave_roll"])
+	await _expect_warnings(boss)
 
 
 ## O som da casca que volta começa quando ela pisca, com ela ainda aberta, e só então.
@@ -637,6 +688,7 @@ func _check_scarecrow() -> void:
 	_listen()
 	await _frames(2)
 	await _expect_heard("anel que volta", [&"ring_relight"])
+	await _expect_warnings(boss)
 
 
 ## As asas soam a cada volta do desenho enquanto a gárgula voa, e calam quando ela pousa.
@@ -673,7 +725,7 @@ func _check_mole() -> void:
 func _expect_drop(
 	boss: Boss, drop: String, ticks: int, fall: StringName, crash: StringName
 ) -> void:
-	var length := (load("%s%s.wav" % [Sfx.FOLDER, fall]) as AudioStream).get_length()
+	var length := _stream(fall).get_length()
 	_expect("%s dura %d ticks" % [fall, ticks], absf(length * 60.0 - ticks) <= 1.0)
 	_listen()
 	boss.call(drop)
@@ -710,3 +762,4 @@ func _check_king() -> void:
 	await _frames(GameMath.ticks(boss.shell_regrow_time) + 2)
 	await _expect_heard("armadura que volta sozinha", [&"iron_break"], [&"shell_regrow"])
 	_expect("um som só para ela voltar", _heard.count(&"armor_forge") == 1 and boss.is_armored())
+	await _expect_warnings(boss)
