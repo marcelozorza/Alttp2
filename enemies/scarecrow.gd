@@ -40,6 +40,16 @@ const RING_PUSH_SPEED := 260.0
 ## Distância, em pixels, em que uma parede atrás dele segura o empurrão do anel.
 const WALL_BEHIND := 2.0
 
+## Ticks de um pulo na estaca, o tick dele em que a ponta bate no chão e a velocidade, em
+## pixels por segundo, abaixo da qual ele está parado.
+const HOP_TICKS := 18
+const LANDING_TICK := 15
+const STANDING_SPEED := 2.0
+## Ticks do aviso da investida em que a risada presa escapa (scarecrow_charge_warn, em
+## tools/sfx.py), e quanto a poeira de cada uma fica mais para trás que a anterior, em pixels.
+const CHUCKLES: Array[int] = [4, 14, 23, 31, 36]
+const CHUCKLE_APART := 9.0
+
 ## Dano que o espantalho aceita com o anel apagado antes de atear fogo de novo.
 @export_range(1, 40, 1) var cycle_damage := 4
 
@@ -113,6 +123,23 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if _state != State.DEAD and _shell and _ring_growth() >= 1.0:
 		_burn_player()
+	_shed_dust()
+
+
+## A poeira do assoalho: um tufo cada vez que a estaca pisa e, no aviso da investida, um por
+## risada, cada vez mais longe do lado para onde ele vai.
+func _shed_dust() -> void:
+	var elapsed := Clock.tick - _state_tick
+	if _state == State.APPROACH and velocity.length() > STANDING_SPEED:
+		if elapsed % HOP_TICKS == LANDING_TICK and elapsed < _last_landing():
+			_puff()
+	elif _state == State.CHARGE_WINDUP and elapsed in CHUCKLES:
+		_puff(-_charge_direction * CHUCKLE_APART * (CHUCKLES.find(elapsed) + 1))
+
+
+## O tick da caminhada em que acaba o último pulo inteiro que cabe nela.
+func _last_landing() -> int:
+	return _state_ticks() / HOP_TICKS * HOP_TICKS
 
 
 ## Ateia fogo de novo: o anel volta, crescendo. O fogo pega do lado oposto ao do Giorgino e
@@ -175,3 +202,30 @@ func _update_visuals() -> void:
 		_ring.burn(_ring_growth(), _wind.share(), velocity)
 	if _light:
 		_light.radius = LIGHT_REACH * _ring_glow()
+
+
+## Ele não começa golpe no ar: depois do último pulo inteiro, espera no chão. No aviso da
+## investida, o corpo dá um tranco a cada risada que escapa.
+func _show(
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
+) -> void:
+	if clip == &"walk":
+		elapsed = mini(elapsed, _last_landing())
+	elif clip == &"charge_windup":
+		var entrance := art.sheet.entrance_ticks(art.sheet.clip_for(clip, look))
+		if elapsed >= entrance:
+			elapsed = entrance + _since_chuckle(elapsed)
+	super(clip, look, elapsed, left, color, warning)
+
+
+func _since_chuckle(elapsed: int) -> int:
+	var last := 0
+	for tick: int in CHUCKLES:
+		if tick <= elapsed:
+			last = tick
+	return elapsed - last

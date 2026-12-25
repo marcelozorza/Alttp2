@@ -44,6 +44,7 @@ shards_sheet = ExtResource("shards")
 position = Vector2(0, -10)
 script = ExtResource("art")
 sheet = ExtResource("shell")
+brow = 12.0
 bar_width = 72.0
 bar_color = Color(0.894, 0.341, 0.31, 1)
 

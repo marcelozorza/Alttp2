@@ -14,7 +14,7 @@ GUARD = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunne
 MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
 MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
-GARGOYLE = {"perch": (4, 14), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
+GARGOYLE = {"perch": (4, 14), "land": (6, 8), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
 # As passagens de uma pose para outra, como em critters.py. halt é o cansaço de depois
 # da investida, com os mesmos quadros do de depois da pancada.
 EXITS = {
@@ -29,11 +29,7 @@ ENTRIES = {
     "halt": ("charge", (0.35, 0.75), 4, "recover"),
 }
 # O martelo do Rei corre em brasa e esfria enquanto ele para.
-KING_ENTRIES = dict(
-    ENTRIES,
-    halt=(*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share}),
-    kneel=("walk", (0.35, 0.75, 1.05), 4, "recover"),
-)
+KING_ENTRIES = ENTRIES | {"halt": (*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share})}
 # O cão de guarda investe de novo assim que recupera o fôlego.
 GUARD_EXITS = {"stunned": ("walk", (0.35, 0.75), 4)}
 GUARD_ENTRIES = {
@@ -46,10 +42,11 @@ GARGOYLE_ENTRIES = {
     "windup": ("fly", (0.4, 0.8, 1.05), 3),
     "dive": ("windup", (0.5,), 3),
     "glide": ("dive", (0.4, 0.8), 4, "fly"),
-    "land": ("fly", (0.35, 0.75), 4, "perch"),
-    # Da pousada ela abre as asas até o alto da batida e desce. Os 30 ticks da decolagem acabam
-    # no fim da volta, onde o voo em círculos começa.
-    "takeoff": ("perch", (0.3, 0.65, 0.9), 4, "fly", 4),
+    "land": ("fly", (0.35, 0.75), 4),
+    # Da pousada ela ergue as asas primeiro, e o corpo vai atrás: quem está batendo vê que a
+    # hora acabou. No alto da batida elas descem. Os 30 ticks da decolagem acabam no fim da
+    # volta, onde o voo em círculos começa.
+    "takeoff": ("land", (0.15, 0.55, 0.9), 4, "fly", 4, lambda share: {"unfurl": min(1.0, 0.45 + share)}),
 }
 WALK = "walk"
 FRONT = ("down",)
@@ -101,8 +98,20 @@ def _defeat(sheet, model, start, sides=SIDES, seen=None):
     return sheet.enter("reel", start, (0.4, 1.1), 2, sides=sides).enter("fallen", "reel", (0.2, 0.5, 0.82), 3, sides=sides)
 
 
-def _boss(name, model, side=78.0, entries=ENTRIES, **options):
-    return _sheet(name, model, ACTS, side, entries=entries, exits=EXITS, **options)
+def _boss(name, model, side=78.0, **options):
+    return _sheet(name, model, ACTS, side, entries=ENTRIES, exits=EXITS, **options)
+
+
+def _king(name, armored):
+    """Sem a armadura ele cai de joelhos e se levanta. Quando ela se refaz com ele ainda no
+    chão, é dali que ele ergue o martelo, e a folha dela só tem essa pose para isso."""
+    model, clips, exits, falls = partial(b.king, armored=armored), ACTS | {"kneel": (1, 36)}, EXITS, None
+    entries = KING_ENTRIES | {"rise_windup": ("kneel", *ENTRIES["slam_windup"][1:], "slam_windup")}
+    if not armored:
+        clips, falls = ACTS | {"kneel": (6, 6)}, WALK
+        entries = KING_ENTRIES | {"kneel": (WALK, (0.35, 0.75, 1.05), 4)}
+        exits = EXITS | {"kneel": (WALK, (0.25, 0.55, 0.85), 4)}
+    return _sheet(name, model, clips, 72.0, entries=entries, exits=exits, falls=falls, aside=True, **ROOM)
 
 
 def _hound(name, front=24.0, falls=None, rest=None, **looks):
@@ -142,11 +151,11 @@ def items():
         _sheet("guard_dog", _guard, GUARD, front=24.0, entries=GUARD_ENTRIES, exits=GUARD_EXITS, falls=WALK, rest=ASLEEP, **ROOM),
         _boss("scarecrow_shell", lambda clip, t, aside=False: b.scarecrow(clip, t, True, aside), 54.0, rest=HANGING, aside=True, **ROOM),
         _boss("scarecrow_core", lambda clip, t, aside=False: b.scarecrow(clip, t, False, aside), 54.0, falls=WALK, aside=True, **ROOM),
-        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="perch", aside=True, **ROOM),
+        _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", aside=True, **ROOM),
         _mole(),
         _furrow(),
         # De lado ele é visto como de frente, e o jogo vira a broca para onde ele corre.
         _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, side=0.0, sides=("down", "side")),
-        _boss("iron_king_armor", partial(b.king, armored=True), 72.0, KING_ENTRIES, aside=True, **ROOM),
-        _boss("iron_king_bare", partial(b.king, armored=False), 72.0, KING_ENTRIES, falls=WALK, aside=True, **ROOM),
+        _king("iron_king_armor", True),
+        _king("iron_king_bare", False),
     ]
