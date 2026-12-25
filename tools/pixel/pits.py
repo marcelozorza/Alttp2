@@ -176,6 +176,11 @@ def _cloud_field(seed, rows, columns, size, stretch, lumps):
         down = (down + int((i // columns + rng.rand()) * h / rows)) % h
         across = (across + int((i % columns + rng.rand()) * w / columns)) % w
         mask[down, across], light[down, across] = True, glow[shape]
+    # Do lado da sombra, embaixo e à direita, a beira nunca é mais clara que o vizinho de dentro:
+    # uma bola que mal aparecia atrás de outra deixava ali um fiapo branco.
+    for axis, width in ((0, 2), (0, 1), (1, 2), (1, 1)):
+        hem = mask & ~np.roll(mask, -width, axis)
+        light[hem] = np.minimum(light, np.roll(light, 1, axis))[hem]
     return mask, light
 
 
