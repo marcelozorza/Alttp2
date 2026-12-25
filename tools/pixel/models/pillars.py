@@ -40,8 +40,8 @@ def _under(m, y, stone):
 
 def _crest(m, y, stone):
     """A pedra em degraus que fecha o capitel. Um cravo redondo ali parecia um botão."""
-    m.box((0, y + 1.0, 0), (11.4, 1.6, 9.4), stone, round=0.5)
-    m.box((0, y + 3.4, 0), (7.0, 1.4, 5.4), Material(stone.ramp, shift=stone.shift + 0.08), round=0.5)
+    m.box((0, y + 0.8, 2.4), (11.4, 1.2, 8.0), stone, round=0.5)
+    m.box((0, y + 2.6, 2.4), (7.0, 1.0, 4.6), Material(stone.ramp, shift=stone.shift + 0.08), round=0.5)
 
 
 def _base(m, stone, trim, height=8.0):

@@ -364,6 +364,22 @@ def frozen_hound(m):
     m.ball((16.0, base - 0.6, 14.0), (9.0, 3.0, 7.0), SNOW, blend=2)
 
 
+def snowed_husky(m):
+    """Cão de trenó de pedra, deitado, com a neve nas costas."""
+    stone = aged("ice_wall", 0.06, seed=1.7)
+    base = _socle(m, 30.0, 25.0, aged("ice_wall", -0.06, seed=2.0), 4.0)
+    nose = Material("stone_wall", shift=-0.26)
+    with m.push((-4.0, base, -2.0), scale=1.12):
+        head = _cat_head(stone, ((10.4, 15.0, 1.8),) * 2, "stone_wall", nose)
+        _lying(m, stone, 50, head, GOLD, [(0, 9, -30), (-9, 8, -35), (-17, 9, -28), (-17, 13, -20)], 1.5)
+        with m.push(rot=(0, 50, 0)):
+            m.ball((0, 33.6, 21.6), (5.4, 4.0, 5.4), stone, blend=2)
+            for x, y, z, r in ((0, 21.0, -14, 9.0), (4, 19.6, -24, 8.0), (-5, 19.0, -20, 7.0)):
+                m.ball((x, y, z), (r, 3.2, r), SNOW, blend=1)
+            m.ball((0, 45.6, 11.0), (6.4, 2.4, 6.0), SNOW, blend=1.5)
+    m.ball((-20.0, base - 0.6, 16.0), (10.0, 3.2, 7.0), SNOW, blend=2)
+
+
 # --------------------------------------------------------------- a mina
 
 

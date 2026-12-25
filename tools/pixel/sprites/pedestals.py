@@ -1,5 +1,5 @@
-"""Os pedestais do meio das salas (world/pedestal.gd), dois por tema onde a dungeon tem lugar
-para dois. A base se desenha com o chão. Na folha, a estátua é só o que ela muda na base, com a
+"""Os pedestais do meio das salas (world/pedestal.gd), dois por tema, e um só nas ruínas, que
+só têm lugar para um. A base se desenha com o chão. Na folha, a estátua é só o que ela muda na base, com a
 sombra que joga no tampo: quase transparente, ela deixa ver o pedestal inteiro."""
 
 import functools
@@ -14,7 +14,7 @@ from ..sheet import Sheet
 # cima. O pé fica no meio do degrau de baixo.
 SIZE, FOOT = (102, 150), (51, 102)
 SETS = {
-    "ice": (("ice", "frozen_hound"),),
+    "ice": (("ice", "frozen_hound"), ("ice", "snowed_husky")),
     "moss": (("moss", "temple_cat"),),
     "kennel": (("kennel", "kennel_guard"), ("kennel", "kennel_mastiff")),
     "sky": (("sky", "leaping_hound"), ("sky", "howling_hound")),
