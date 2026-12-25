@@ -161,8 +161,6 @@ SNOW = Material("frost", shift=0.16, contrast=0.9)
 SNOW_TOP = Material("frost", shift=0.16, contrast=0.9, paint=_drifts)
 WOOL = Material("red", shift=-0.02, contrast=0.8)
 CUFF = Material("bone", shift=0.10, contrast=0.6)
-CHEEK = [".sss.", "sssss", ".sss."]
-HOLLOW_CHEEK = "#1f3a72"
 FROWN = {
     "grumpy": ["..kkkkk..", ".kwkwkwk.", "kk.....kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
