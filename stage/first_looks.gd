@@ -16,6 +16,7 @@ const SHADERS: Array[Shader] = [
 	preload("res://world/mirror.gdshader"),
 	preload("res://world/pit.gdshader"),
 ]
+const CORNER: PackedVector2Array = [Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]
 
 
 func _init() -> void:
@@ -26,3 +27,7 @@ func _init() -> void:
 		dot.material = look
 		dot.draw.connect(dot.draw_rect.bind(Rect2(Vector2.ZERO, Vector2.ONE), Color.WHITE))
 		add_child(dot)
+	# O polígono liso, da sombra dos blocos soltos e da correia da guia, também se monta à parte.
+	var plain := Node2D.new()
+	plain.draw.connect(plain.draw_colored_polygon.bind(CORNER, Color.WHITE))
+	add_child(plain)
