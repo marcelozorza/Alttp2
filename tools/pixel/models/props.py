@@ -12,6 +12,8 @@ IRON = Material("iron", gloss=0.35, shift=0.04)
 DARK_IRON = Material("iron", shift=-0.14)
 STEEL = Material("steel", gloss=0.7)
 GOLD = Material("gold", gloss=0.7, shift=0.02)
+# O latão sem polimento dos enfeites que o ouro faria parecer prêmio.
+OLD_BRASS = Material("clay", shift=-0.08)
 WOOD = Material("wood", shift=-0.02)
 DARK_WOOD = Material("wood", shift=-0.18)
 BONE = Material("bone", shift=0.04)

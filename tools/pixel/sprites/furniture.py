@@ -41,12 +41,12 @@ def strung(image, t):
 def barred(image, foot):
     """As grades da gaiola: as de trás, escuras, só nos vãos, e as da frente por cima
     de tudo. As do alto se juntam na argola."""
-    gold = palette.ramp("gold")
+    iron = palette.ramp("iron")
     middle, bottom, neck, top = foot[0] - 4, round(foot[1] - 22), round(foot[1] - 45), round(foot[1] - 56)
     for front in (False, True):
         for i in range(7):
             angle = math.radians(-78 + 26 * i)
-            tone = gold[(1 if i < 4 else 0) if not front else (4 if i < 3 else 3 if i < 5 else 2)]
+            tone = iron[(1 if i < 4 else 0) if not front else (5 if i < 2 else 4 if i < 5 else 3)]
             for y in range(top, bottom + 1):
                 spread = 1.0 if y >= neck else math.sqrt(max(0.0, 1 - ((neck - y) / (neck - top)) ** 2))
                 x = int(round(middle + 13 * math.sin(angle) * spread * (1 if front else 0.86)))
