@@ -18,7 +18,7 @@ MOUTH = Material("red", shift=-0.20, contrast=0.3)
 TONGUE = Material("pink", shift=-0.06)
 FANG = Material("bone", shift=0.3)
 CLAW = Material("bone", shift=0.18)
-GOO = Material("magenta", gloss=0.9)
+GOO = Material("magenta", gloss=0.55, shift=-0.10)
 # Volumes do tronco, do quadril ao pescoço: altura, profundidade, tamanho e emenda.
 TRUNK = (
     (2.0, 0.0, (14.6, 11.0, 12.0), 0),
@@ -134,7 +134,28 @@ def _arm(m, side, goal, way):
     claws(m, wrist + way * 6.0, way + np.array([0, 0, 0.25]), (1, 0, 0), CLAW, gap=3.6, reach=8.6, r=2.0)
 
 
-def wolf(clip, t, view):
+def _goo(m, at, size, t):
+    """A gosma entre as garras, mole: os calombos rodam nela, ela achata e estica, e um fio
+    escorre pela garra e pinga. size é quanto dela já brotou, até 1. As peças ficam soltas no
+    tronco, sem transformação própria: a mais, ela trocaria de lugar com a da cabeça nas
+    passagens (tween.py)."""
+    turn = t * TAU
+    wide = 1 + 0.09 * math.sin(turn)
+
+    def spot(x, y, z):
+        return at + size * np.array([x * wide, y / wide, z])
+
+    m.ball(at, size * np.array([10.6 * wide, 10.6 / wide, 10.4]), GOO)
+    for share, r in ((0.0, 8.6), (0.38, 6.8), (0.70, 7.8)):
+        a = turn + share * TAU
+        m.ball(spot(math.cos(a) * 6.4, math.sin(a) * 5.4, 2.4 * math.sin(a + 1.0)), size * r, GOO, blend=2.0)
+    run = 1.0 + 7.0 * t
+    m.limb(spot(-10.0, -4.0, 6.0), spot(-15.6, -7.0 - run, 9.8), size * 3.0, size * 1.4, GOO, blend=2)
+    m.ball(spot(-15.6, -7.6 - run, 9.8), size * 2.6, GOO, blend=1)
+
+
+def wolf(clip, t, view, brew=1.0):
+    """brew é quanto da gosma que ele ergue já brotou."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.1)
@@ -196,7 +217,7 @@ def wolf(clip, t, view):
         for side, hand in ((-1, left), (1, right)):
             _arm(m, side, inside(hand, hip, turned), inside(grip, (0, 0, 0), turned))
         if ball:
-            m.ball(inside(ball, hip, turned), 13.4, GOO)
+            _goo(m, inside(ball, hip, turned), brew, t)
         with m.push((0, 51.0, 9.0), (-lean * 0.92 - 6.0 + nod, -twist * 0.8, -roll)):
             _head(m, mood, mouth, ears)
     m.pop()
