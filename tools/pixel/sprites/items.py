@@ -19,8 +19,30 @@ def _bomb():
     return sheet
 
 
+def _whirl(t, ramp):
+    """O rastro das duas pontas do osso que gira, na linguagem do golpe da espada: largo e claro
+    junto delas, fino e escuro na cauda, que é o que aparece na neve."""
+    size, (cx, cy) = BONE
+    x, y = fx.grid(*size)
+    dx, dy = x - cx, y - cy
+    r, turn = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+    out = fx.blank(*size)
+    for tip in (315, 45):
+        u = ((tip + 360 * t - turn) % 360) / 84
+        rim = 18.4 - 1.6 * u
+        inside = (u < 1) & (r < rim) & (r > rim - 7.0 * np.clip(1 - u, 0, 1) ** 0.8)
+        tone = np.clip(5 - np.floor(u * 4.6 + (rim - r) / 3.4), 1, 5).astype(int)
+        out[inside, :3] = np.array(palette.ramp(ramp), np.uint8)[tone[inside]]
+        out[inside, 3] = 255
+    return out
+
+
+# O quadro e o meio do osso que gira.
+BONE = ((48, 54), (24, 30))
+
+
 def _boomerang():
-    size, foot = (48, 54), (24, 30)
+    size, foot = BONE
 
     def burning(t):
         body = render(m.boomerang(t, m.BURNT), size, foot, pitch=0.0)
@@ -29,7 +51,10 @@ def _boomerang():
         return fx.over(flame, body)
 
     sheet = Sheet("boomerang", size, foot, loose=True, pitch=0.0)
-    return sheet.run("spin", m.boomerang, 8, 2).run("burn", burning, 8, 2)
+    sheet.run("spin", m.boomerang, 8, 2).run("burn", burning, 8, 2)
+    # Os rastros ficam fora do quadro do osso, que é o que as luzes estendem na sombra dele.
+    sheet.run("spin_trail", lambda t: _whirl(t, "steel"), 8, 2)
+    return sheet.run("burn_trail", lambda t: _whirl(t, "fire"), 8, 2)
 
 
 def _aimed(image, side):
@@ -75,6 +100,14 @@ def _rocket():
     return sheet
 
 
+def _rocket_smoke(t):
+    """O rolo de fumaça que o foguete larga: incha, sobe e se esvazia por dentro, como a
+    fumaça da explosão."""
+    balls, bites = fx.lobes(t, (18, 21), 6, 71, 1.0, (3.0, 7.5), (2.6, 5.6), 9, slow=0.8, shut=0.06, flat=0.8)
+    mask, light, _ = fx.cloud(36, 36, balls, 71, rough=0.08, merge=1.5, bites=bites, frayed=0.2)
+    return fx.paint(mask, 0.16 + 0.66 * light**1.5, "fur")
+
+
 def _jet():
     """O lança-chamas nasce, queima e se solta do bico."""
     sheet = Sheet("flame_jet", fire.JET_SIZE, (9, 93), loose=True)
@@ -104,22 +137,22 @@ def _breeze(seed, curl=None):
 
 def _gust(path, t):
     """Risco de vento que corre pelo caminho: surge na ponta de trás, se
-    estica, e a cauda o alcança no fim. Afina nas duas pontas, e a sombra o
-    separa de um chão claro."""
-    streak, shadow = fx.blank(156, 42), fx.blank(156, 42)
+    estica, e a cauda o alcança no fim. Afina nas duas pontas. A beira azul-cinza,
+    dos dois lados, o separa da neve e quase não se vê no piso escuro."""
+    streak, rim = fx.blank(156, 42), fx.blank(156, 42)
     last = len(path) - 1
     head = last * min(1.0, 0.12 + 1.45 * t)
     tail = last * max(0.0, (t - 0.28) / 0.72) ** 1.1
-    white, pale, dark = palette.rgb("#ecfaff"), palette.rgb("#bfe0ee"), palette.rgb("#33406c")
+    dark, pale, white = (palette.ramp("steel")[tone] for tone in (2, 4, 5))
     for i in range(int(tail), int(head)):
         u = max(0.0, i - tail) / max(1.0, head - tail)
         body = math.sin(math.pi * u**0.75) * min(1.0, (head - tail) / last * 2.4) * path[i][2]
         size = 3 if body > 0.80 else 2 if body > 0.36 else 1
         x, y = int(path[i][0] - size / 2 + 0.5), int(path[i][1] - size / 2 + 0.5)
-        for image, down, color, alpha in ((shadow, 2, dark, int(90 * body)), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
-            spot = image[max(0, y + down) : y + down + size, max(0, x) : x + size]
+        for image, out, color, alpha in ((rim, 1, dark, int(230 * max(0.0, body - 0.12))), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
+            spot = image[max(0, y - out) : y + size + out, max(0, x - out) : x + size + out]
             spot[spot[..., 3] < alpha] = (*color, alpha)
-    return np.where(streak[..., 3:] > 0, streak, shadow)
+    return np.where(streak[..., 3:] > 0, streak, rim)
 
 
 def _winds():
@@ -236,6 +269,7 @@ def items():
         _fireball("fireball_strong", 108, 15, True),
         _fire_burst(),
         _rocket(),
+        Sheet("rocket_smoke", (36, 36), (18, 21), loose=True).run("puff", _rocket_smoke, 8, 3, loop=False),
         _jet(),
         _patch(),
         _flight_medal(),

@@ -21,10 +21,15 @@ extends Node2D
 ## O ossinho de vida (items/bone_drop.gd) que ele encostar vem junto e cai aos
 ## pés do Giorgino, que o pega.
 ##
-## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo.
+## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo e o rastro das
+## duas pontas atrás dele.
 
 const SHEET := preload("res://art/boomerang.res")
+const SPARK := preload("res://art/hit_spark.res")
 const LIGHT_RADIUS := 80.0
+## Apagado, uma luz fraca e curta devolve a cor que o escuro da sala tira do osso.
+const GLOW := Color(0.25, 0.24, 0.21)
+const GLOW_RADIUS := 28.0
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 ## Lado da área que toca as coisas, em pixels.
@@ -33,6 +38,10 @@ const TOUCH_SIZE := 12.0
 const CATCH_RADIUS := 12.0
 ## Distância do ossinho de vida em que o osso o carrega.
 const CARRY_RADIUS := 14.0
+## Quanto atrás dele se desenha cada ossinho carregado, e que parte do caminho até lá ele anda
+## por tick. No mesmo lugar, os dois se embolavam.
+const TOW := 15.0
+const TOW_PULL := 0.3
 ## Segundos no ar antes de voltar à mão de qualquer jeito.
 const MAX_TIME := 6.0
 
@@ -75,7 +84,7 @@ static func throw_from(player: Player) -> void:
 func _ready() -> void:
 	add_to_group("boomerangs")
 	_shape.size = Vector2(TOUCH_SIZE, TOUCH_SIZE)
-	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.2)
+	_light = Lighting.add(self, GLOW_RADIUS, GLOW, 0.0, Vector2(0.0, -DRAW_HEIGHT))
 	_born_tick = Clock.tick
 
 
@@ -105,6 +114,12 @@ func _physics_process(delta: float) -> void:
 	queue_redraw()
 
 
+func _exit_tree() -> void:
+	for bone: BoneDrop in _carried:
+		if is_instance_valid(bone):
+			bone.towed = Vector2.ZERO
+
+
 func _expired() -> bool:
 	return Clock.tick - _born_tick >= GameMath.ticks(MAX_TIME)
 
@@ -113,6 +128,8 @@ func _turn_back(bumped: bool) -> void:
 	_returning = true
 	if bumped:
 		Sfx.play(&"bone_clack", self)
+		var tip := direction * TOUCH_SIZE - Vector2(0.0, DRAW_HEIGHT)
+		OneShot.spawn(self, SPARK, &"clink", global_position + tip)
 
 
 ## Toca o que estiver no ponto e diz se algo ali é sólido para o osso.
@@ -153,7 +170,9 @@ func _touch_torch(torch: TimedTorch) -> void:
 		if not burning:
 			burning = true
 			if _light:
+				_light.color = Lighting.FIRE
 				_light.radius = LIGHT_RADIUS
+				_light.flicker = 0.2
 			Sfx.play(&"fire_hit", self)
 	elif burning:
 		torch.take_hit(0, direction, Hit.Kind.FIRE)
@@ -176,10 +195,15 @@ func _carry_bones() -> void:
 		if bone in _carried or bone.is_queued_for_deletion():
 			continue
 		if bone.global_position.distance_to(global_position) <= CARRY_RADIUS:
+			bone.towed = bone.global_position - global_position
 			_carried.append(bone)
-	for bone: BoneDrop in _carried:
-		if is_instance_valid(bone):
-			bone.global_position = global_position
+	var back := direction
+	if _returning and thrower.global_position != global_position:
+		back = global_position.direction_to(thrower.global_position)
+	for i: int in _carried.size():
+		if is_instance_valid(_carried[i]):
+			_carried[i].global_position = global_position
+			_carried[i].towed = _carried[i].towed.lerp(back * -TOW * (i + 1), TOW_PULL)
 
 
 ## Volta à mão: o fogo apaga, e o ossinho carregado cai aos pés do Giorgino.
@@ -193,5 +217,8 @@ func return_to_hand() -> void:
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 16.0)
-	var index := SHEET.frame(&"burn" if burning else &"spin", Clock.tick - _born_tick)
-	Footing.paint(self, SHEET, index, ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT)))
+	var clip := &"burn" if burning else &"spin"
+	var age := Clock.tick - _born_tick
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	SHEET.draw(self, SHEET.frame(clip + &"_trail", age), at)
+	Footing.paint(self, SHEET, SHEET.frame(clip, age), at)

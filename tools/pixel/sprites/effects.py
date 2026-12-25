@@ -407,7 +407,7 @@ def _ignition(size, seed, tones):
     k = w / 192
     x, y = fx.grid(w, h)
     dx, dy = (x - w / 2) / k, (y - h / 2) / k
-    inside = 50 + 7 * fx.noise(w, h, 13 * k, seed) - np.hypot(dx, dy)
+    inside = 48 + 13 * fx.noise(w, h, 21 * k, seed) + 5 * fx.noise(w, h, 9 * k, seed + 1) - np.hypot(dx, dy)
     for i, (a, b, c, _d) in enumerate(fx.scatter(15, seed)):
         turn = (i + 0.7 * a) / 15 * math.tau
         along, aside = dx * math.cos(turn) + dy * math.sin(turn), dy * math.cos(turn) - dx * math.sin(turn)
@@ -431,7 +431,7 @@ def _explosion(t, size=(192, 192), tones=BLAZE, seed=21):
     heat = 0.92 - t * 1.60 + thick * (0.62 - t * 0.20) + grain * 0.24
     burning = mask & (heat > 0.36)
     # Os riscos saem de trás do fogo e correm à frente dele.
-    streaks = _rays(size, t * 1.3, 14, seed + 9, 60 * k, 30 * k, 34 * k, 3, tones[5:2:-1])
+    streaks = _rays(size, t * 1.3, 16, seed + 9, 60 * k, 32 * k, 38 * k, 2, tones[5:2:-1])
     out = fx.over(_blast_smoke(t, size, seed), streaks)
     level = np.clip((heat * 0.74 + (light - 0.55) * 0.55) * len(tones), 0, len(tones) - 1).astype(int)
     out[burning, :3] = np.array([palette.rgb(tone) for tone in tones], np.uint8)[level[burning]]
