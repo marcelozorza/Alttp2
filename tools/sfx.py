@@ -1266,10 +1266,46 @@ def ambush():
 
 
 @recipe
+def rock_fall():
+    """Pedra que cai do teto: ele estala, a poeira escorre, e o ar da pedra chega cada vez mais perto.
+    Acaba na batida (ROCK_TICKS em enemies/drill_mole.gd)."""
+    seconds = 0.8
+    snap = mix(
+        1.2 * band(noise(0.03), 1700.0, 0.7) * decay(0.03, 0.005), 0.6 * weight(120.0, 900.0, 0.1, 0.016)
+    )
+    crack = mix(snap, 0.6 * stones(0.2, 5, 500.0, 2200.0, 1.2))
+
+    def dust():
+        return (
+            band(noise(0.02), _rng.uniform(900.0, 3200.0), 1.0) * decay(0.02, 0.005) * _rng.uniform(0.2, 0.8)
+        )
+
+    near = 0.08 + 0.92 * ramp(0.0, 1.0, seconds, "lin") ** 1.8
+    air = band(high(noise(seconds), 120.0), ramp(980.0, 330.0, seconds), 1.4) * near
+    trickle = grains(0.9 * seconds, 22, dust, 1.1)
+    return finish(mix(0.8 * crack, 0.7 * trickle, 2.2 * air * tail(samples(seconds))))
+
+
+@recipe
 def rock_crash():
     """Pedra do teto que se parte no chão."""
     hit = crush(mix(weight(58.0, 900.0, 0.4, 0.055), burst(0.08, 3600.0, 0.012)), 1.8)
     return finish(mix(hit, at(1.1 * stones(0.5, 13, 260.0, 1500.0), 0.05), 0.3 * rubble(0.6, 20, 0.12)))
+
+
+@recipe
+def blade_fall():
+    """Lâmina que cai do teto: ela escapa de onde estava presa, corta o ar cada vez mais perto, e o aço
+    treme. Acaba na batida (BLADE_TICKS em enemies/iron_king.gd)."""
+    seconds = 0.9
+    slip = 0.9 * band(noise(0.13), ramp(3400.0, 2300.0, 0.13), 2.2) * hump(0.13, 0.25)
+    slip = mix(slip, 0.35 * struck([1730.0, 2890.0, 4210.0], 0.16, 0.03, 0.3, 0.2))
+    air = band(high(noise(seconds), 400.0), ramp(2600.0, 900.0, seconds), 3.0)
+    notes = ((1398.0, 0.12), (2321.0, 0.09), (3710.0, 0.06))
+    steel = mix(*(level * tone(note, seconds) for note, level in notes))
+    steel *= 0.6 + 0.4 * tone(ramp(14.0, 27.0, seconds), seconds)
+    near = 0.12 + 0.88 * ramp(0.0, 1.0, seconds, "lin") ** 1.8
+    return finish(mix(0.55 * slip, mix(2.6 * air, steel) * near * tail(samples(seconds))))
 
 
 @recipe

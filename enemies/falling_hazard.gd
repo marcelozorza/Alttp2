@@ -1,14 +1,17 @@
 class_name FallingHazard
 extends Node2D
 ## Coisa que cai do teto sobre o lugar onde o Giorgino estava: a pedra da
-## toupeira e a lâmina do Rei de Ferro. Um alvo enche no chão, como aviso, e a
-## coisa só aparece no fim da queda. Fere quem estiver no lugar ao bater.
+## toupeira e a lâmina do Rei de Ferro. Um alvo enche no chão, como aviso, com o som
+## da queda, que acaba na batida, e a coisa só aparece no fim dela. Fere quem estiver
+## no lugar ao bater.
 ##
 ## Fica na camada dos efeitos do chão, e o que está no ar, por cima de todos. A
 ## folha tem a sequência fall, e quem tem também a stuck fica fincado no chão
 ## por um tempo. É só desenho: depois da batida, nada mais fere.
 
 const GROUP := &"falling_hazards"
+const BLADE_FALL := &"blade_fall"
+const ROCK_FALL := &"rock_fall"
 const AIM := preload("res://art/fall_aim.res")
 const AIR_LAYER := 40
 ## Ticks da queda à vista, e quanto ela cai em cada um.
@@ -50,11 +53,14 @@ static func drop(
 	hazard._jumpable = jumpable
 	FloorEffects.of(near).add_child(hazard)
 	hazard.global_position = at
+	Sfx.play(BLADE_FALL if hazard._stay > 0 else ROCK_FALL, hazard)
 
 
-## Tira do jogo tudo o que está caindo ou fincado no chão.
+## Tira do jogo tudo o que está caindo ou fincado no chão, e cala a queda.
 static func clear(tree: SceneTree) -> void:
 	tree.call_group(GROUP, &"queue_free")
+	for sound: StringName in [BLADE_FALL, ROCK_FALL]:
+		Sfx.hush(sound)
 
 
 func _ready() -> void:

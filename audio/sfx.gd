@@ -190,7 +190,9 @@ const SOUNDS := {
 	&"tunnel": [-8.0, 0.03],
 	&"drill_burst": [-2.5, 0.02],
 	&"yank": [-2.5, 0.0],
+	&"rock_fall": [-8.8, 0.0],
 	&"rock_crash": [-5.5, 0.06],
+	&"blade_fall": [-11.2, 0.0],
 	&"blade_stick": [-0.5, 0.04],
 	&"armor_forge": [-1.5, 0.0],
 	&"armor_cool": [-1.0, 0.0],
@@ -253,6 +255,13 @@ func play(sound: StringName, source: Node2D = null, size := Vector2.ZERO) -> voi
 	voice.volume_db = volume
 	voice.pitch_scale = 1.0 + _pitch.randf_range(-spread, spread)
 	voice.play()
+
+
+## Cala um som que perdeu quem o fazia, como o de uma lâmina que some antes de bater.
+func hush(sound: StringName) -> void:
+	for voice: Voice in _voices:
+		if voice.sound == sound:
+			voice.stop()
 
 
 ## A voz que já toca este som neste tick, a primeira livre ou, com todas ocupadas, a que

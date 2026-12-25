@@ -602,12 +602,34 @@ func _check_mole() -> void:
 	_listen()
 	await _frames(GameMath.ticks(boss.warn_time) - 2)
 	await _expect_heard("monte que treme", [], [&"tunnel"])
+	await _expect_drop(boss, "_drop_rocks", DrillMole.ROCK_TICKS, &"rock_fall", &"rock_crash")
+
+
+## A queda soa do alvo no chão até a batida, e cala se a coisa some antes.
+func _expect_drop(
+	boss: Boss, drop: String, ticks: int, fall: StringName, crash: StringName
+) -> void:
+	var length := (load("%s%s.wav" % [Sfx.FOLDER, fall]) as AudioStream).get_length()
+	_expect("%s dura %d ticks" % [fall, ticks], absf(length * 60.0 - ticks) <= 1.0)
+	_listen()
+	boss.call(drop)
+	await _frames(ticks - 2)
+	await _expect_heard("%s de %s" % [drop, boss.name], [fall], [crash])
+	await _frames(2)
+	await _expect_heard("e a batida", [crash])
+	boss.call(drop)
+	await _frames(2)
+	FallingHazard.clear(get_tree())
+	var falls := func(voice: AudioStreamPlayer) -> bool:
+		return voice.playing and voice.get("sound") == fall
+	_expect("sumiu no ar, calou", not Sfx.get_children().any(falls))
 
 
 ## A armadura do Rei de Ferro parte e se refaz como ferro, e chia quando esfria, que é
 ## quando o foguete volta a servir.
 func _check_king() -> void:
 	var boss := await _open_lair(KING) as IronKing
+	await _expect_drop(boss, "_drop_blade", IronKing.BLADE_TICKS, &"blade_fall", &"blade_stick")
 	_listen()
 	boss.take_hit(1, Vector2.DOWN, Hit.Kind.HEAVY_BLAST)
 	await _frames(2)
