@@ -102,7 +102,7 @@ void fragment() {
 			}
 			tall *= left * height_now(luck, wind);
 			float wide = size.x * (0.85 + 0.35 * luck.w) * (0.5 + 0.5 * left);
-			heat = with_tongue(heat, at, foot, vec2(wide, tall), lean + wind.x, luck);
+			heat = with_tongue(heat, at, foot, vec2(wide, tall), lean + wind.x, luck, 1.0);
 		}
 	}
 	float tone = tone_of(heat);

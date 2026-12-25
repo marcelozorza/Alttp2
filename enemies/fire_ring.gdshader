@@ -26,7 +26,9 @@ const vec2 TONGUE = vec2(9.5, 47.0);
 // O pedaço da volta em que o fogo passa de inteiro a brasa.
 const float EDGE = 0.4;
 // A altura do fogo onde ele ainda não correu, assim que o anel volta a pegar.
-const float LOW = 0.3;
+const float LOW = 0.36;
+// Quantas vezes por segundo cada língua vai da menor altura à maior e volta.
+const float SWELL = 0.3;
 // Quanto a mais o sopro deita a língua que ele está apagando.
 const float FLATTENED = 1.2;
 
@@ -60,7 +62,7 @@ float bed_heat(vec2 at, out float inside) {
 	float thick = mix(4.0 + 2.0 * coal, 5.0 + fast, left) * mix(1.0, 1.3, abs(way.x));
 	float across = ((far - 1.0) * far / length(spot / radius) + 1.2 * slow * left) / thick;
 	float ember = coal * (0.75 + 0.25 * sin(seconds * 3.0 + coal * 9.0)) - 0.08;
-	float hot = mix(ember - spent * (0.35 + 0.4 * coal), 0.74 + 0.12 * slow, left);
+	float hot = mix(ember - spent * (0.35 + 0.4 * coal), 0.82 + 0.14 * slow, left);
 	inside = max(1.0 - across * across, 0.0);
 	return inside * hot;
 }
@@ -101,11 +103,14 @@ void fragment() {
 			continue;
 		}
 		vec2 push = wind + blown * gone_at(way) * FLATTENED;
-		// Pela razão áurea, nenhuma tem a altura da vizinha.
-		float tall = TONGUE.y * (0.45 + 0.55 * fract(number * 0.618 + 0.3 * luck.z));
+		// Pela razão áurea, vizinhas não têm a mesma altura, e a de cada uma muda devagar.
+		float swell = abs(2.0 * fract(number * 0.618 + 0.3 * luck.z + seconds * SWELL) - 1.0);
+		float tall = TONGUE.y * (0.45 + 0.55 * swell);
 		tall *= left * height_now(luck, push) * (1.0 + 0.35 * surge) * mix(1.0, 0.7, max(-way.y, 0.0));
 		float wide = TONGUE.x * (0.8 + 0.35 * luck.w) * min(0.6 + left, 1.0);
-		heat = with_tongue(heat, at, foot, vec2(wide, tall), push.x + 0.12 * way.x, luck);
+		// A baixa é toda cor de laranja: com o miolo claro, elas viravam um fio de contas.
+		float hot = mix(0.45, 1.0, left);
+		heat = with_tongue(heat, at, foot, vec2(wide, tall), push.x + 0.12 * way.x, luck, hot);
 	}
 	// A de trás é um tom mais escura.
 	float tone = tone_of(heat * mix(1.0, 0.72, clamp(-at.y / radius.y, 0.0, 1.0)));

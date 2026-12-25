@@ -83,10 +83,12 @@ float tongue_heat(vec2 at, vec2 foot, vec2 size, float lean, vec4 luck, out floa
 	return max((1.0 - off * off) * (0.88 - 0.56 * up), -1.0);
 }
 
-// O calor de um ponto com mais uma língua. As de trás entram primeiro.
-float with_tongue(float heat, vec2 at, vec2 foot, vec2 size, float lean, vec4 luck) {
+// O calor de um ponto com mais uma língua. As de trás entram primeiro. hot é o quanto ela
+// queima: com menos de 1, ela não tem o miolo claro.
+float with_tongue(float heat, vec2 at, vec2 foot, vec2 size, float lean, vec4 luck, float hot) {
 	float up;
 	float own = tongue_heat(at, foot, size, lean, luck, up);
+	own *= own > 0.0 ? hot : 1.0;
 	float both = max(MELT - abs(heat - own), 0.0);
 	float melted = max(heat, own);
 	if (melted > -0.5) {
