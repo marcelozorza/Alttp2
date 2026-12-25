@@ -103,4 +103,4 @@ def sunken(image, floor, share=1.0):
 def worn(paint, share=1.0):
     """Quem desenha uma peça do piso com cor própria, com ela já escurecida. A talhada na pedra ou
     no gelo do piso não precisa, nem o tapete, de um vinho que se mistura a ele."""
-    return lambda spec: sunken(paint(spec), spec["f"], share)
+    return lambda spec, *more: sunken(paint(spec, *more), spec["f"], share)

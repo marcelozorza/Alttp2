@@ -8,7 +8,7 @@ import math
 
 import numpy as np
 
-from . import brinks, covers, emblems, palette, piers, sides, stairs, trim
+from . import brinks, emblems, palette, piers, sides, stairs, trim
 from .foliage import moss
 from .ground import (
     T,
@@ -744,9 +744,9 @@ def ledges(floor, wall, face, dim):
 THEMES = {
     "stone": dict(floor=floor_stone, f="stone_floor", w="stone_brick", face="bricks", cap="slabs", seed=11, lid=0.58),
     "castle": dict(floor=floor_castle, f="castle_floor", w="castle_wall", face="bricks", cap="slabs", seed=23, brick=(16, 32), lid=0.58),
-    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue"),
-    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11),
-    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2),
+    "ice": dict(floor=floor_ice, f="ice_floor", w="ice_wall", face="rock", cap="rock", seed=37, dark="blue", lid=0.80),
+    "moss": dict(floor=floor_moss, f="moss_slab", w="moss_wall", face="bricks", cap="slabs", seed=41, brick=(16, 24), wobble=2.6, far=0.11, lid=0.50),
+    "kennel": dict(floor=floor_kennel, f="kennel_floor", w="kennel_wall", face="bricks", cap="slabs", seed=53, brick=(8, 16), dim=2, lid=0.54),
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.50),
     "sky": dict(floor=floor_sky, f="sky_marble", w="sky_stone", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", lid=0.62),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.50),
@@ -810,14 +810,9 @@ def atlas(name):
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
     put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
-    if name in covers.COVERS:
-        pieces = covers.COVERS[name](seed)
-        put(pieces["field"], 5, 0)
-        put(covers.edges(pieces), 20, 0)
-    else:
-        put(lid_texture(wall, seed + 300, spec["cap"], spec["lid"]), 5, 0)
-        for i, image in enumerate(lid_rims(wall)):
-            put(image, 9 + i, 0)
+    put(lid_texture(wall, seed + 300, spec["cap"], spec["lid"]), 5, 0)
+    for i, image in enumerate(lid_rims(wall)):
+        put(image, 9 + i, 0)
     faces = [masonry(spec, _face_seed(spec, variant))[0] for variant in range(2)]
     for variant in range(2):
         put(front(walls, masonry(walls, _face_seed(walls, variant))[0]), variant * 4, 4)

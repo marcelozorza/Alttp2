@@ -201,8 +201,8 @@ def three_heads(spec):
     c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(2), "teal")
     # As partes claras, os olhos, a boca e os dentes.
     painted = ((4, "brown"), (2, "red"), (2, "moss_wall"), (4, "bone"))
-    worn = ((4, "moss_floor"), (1, "moss_wall"), (2, "moss_wall"), (5, "moss_floor"))
-    for (x, y, reach), colors in zip(wheels, (painted, painted, worn)):
+    faded = ((4, "moss_floor"), (1, "moss_wall"), (2, "moss_wall"), (5, "moss_floor"))
+    for (x, y, reach), colors in zip(wheels, (painted, painted, faded)):
         head, *marks = guard(c.x - x, c.y - y - reach * 0.06, reach * 0.71)
         c.fill(kept & mostly(head), tone_of(3), "moss_floor")
         for mark, (index, ramp) in zip(marks, colors):

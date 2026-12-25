@@ -9,6 +9,7 @@ import math
 import numpy as np
 
 from . import track
+from .backdrop import worn
 from .emblems import (
     Canvas,
     _weave,
@@ -361,11 +362,11 @@ LANDMARKS = {
     "stone": (basset, fan),
     "castle": (lambda spec: banner_rug(spec, paw, bone, 1), half_carpet(paw, 1)),
     "ice": (narwhal, lambda spec, c: frost_seal(spec, c, 0.86)),
-    "moss": (prowler, lambda spec, c: mosaic(spec, c, 0.10)),
-    "kennel": (patchwork, lambda spec, c: braided_rug(spec, c, 15, 17)),
-    "windmill": (wheat_band, wind_rose),
-    "sky": (wings, sun_mosaic),
-    "mine": (siding, deck),
+    "moss": (worn(prowler), worn(lambda spec, c: mosaic(spec, c, 0.10))),
+    "kennel": (worn(patchwork), worn(lambda spec, c: braided_rug(spec, c, 15, 17))),
+    "windmill": (worn(wheat_band), worn(wind_rose)),
+    "sky": (worn(wings), worn(sun_mosaic)),
+    "mine": (siding, worn(deck)),
     "keep": (lambda spec: banner_rug(spec, crossed, crown, 0), half_carpet(crown, 0)),
 }
 

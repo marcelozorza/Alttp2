@@ -40,10 +40,10 @@ FAMILIES = {
     f"{name}_": f"{name}_%s.res"
     for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "doorway", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
 }
-# O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, neve
-# encostada na parede, fogo e luz.
+# O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, coluna,
+# neve encostada na parede, fogo, luz e a sombra da pá do moinho.
 DECOR = ("corners_", "pedestal_", "sconce_")
-GROUND = re.compile(r"(arena|pit|drift|ice|sun)\w+|\w*(light|shaft|flame|track)|burrows|runner")
+GROUND = re.compile(r"(arena|pit|pillar|drift|ice|sun|headlight)\w+|\w*(light|shaft|flame|track|sail)|burrows|runner")
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {

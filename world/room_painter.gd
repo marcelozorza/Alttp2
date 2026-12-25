@@ -105,8 +105,6 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for cell: Vector2i in floors:
 		_shade_ledge(canvas, cell)
 	_cast_blocks(canvas, look, floors)
-	if look.has_cover:
-		BlockCover.new(_shape, ChapterMap.cells_in(decor.area)).paint(canvas, look.atlas)
 	for one: Array in decor.pedestals:
 		Pedestal.paint_base(canvas, look, one[0], one[1])
 	# Atrás de tudo o que pende da parede.
@@ -449,7 +447,7 @@ func _paint_wall(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void
 		return
 	var is_low := _shape.is_low(cell)
 	var is_loose := _shape.is_loose(cell)
-	if is_low and not look.has_cover:
+	if is_low:
 		_paint_lid(canvas, atlas, cell)
 	elif is_loose:
 		TileAtlas.stamp(canvas, atlas, TileAtlas.pattern(TileAtlas.LID, cell), cell)
