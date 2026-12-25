@@ -10,6 +10,8 @@ from ..themes import THEMES
 
 # A origem de um bloqueio é o meio da base da área que ele fecha.
 BLOCK_CELL, BLOCK_FOOT = (96, 108), (48, 105)
+# Uma barreira comprida é uma pilha só: em pedaços iguais, ela vira um carimbo repetido.
+THICK_SIZES = ((1, 1), (2, 1), (1, 2), (2, 2), (3, 2), (4, 2), (10, 2), (14, 2), (16, 2))
 
 
 def _gate_clips():
@@ -148,8 +150,8 @@ def items():
         _fence(),
         _fence_sill(),
         _ice("ice_block", "common", ((1, 1), (2, 1), (1, 2), (2, 2))),
-        _ice("ice_thick", "thick", ((1, 1), (2, 1), (1, 2), (2, 2), (4, 2), (6, 2), (10, 2)), (480, 108), (240, 105)),
-        _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2))),
+        _ice("ice_thick", "thick", THICK_SIZES, (768, 108), (384, 105)),
+        _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
         _still("crate", o.crate, (48, 54), (24, 45)),
         _still("stake", o.stake, (36, 57), (18, 48)),
