@@ -2,6 +2,7 @@
 
 from ..models import giorgino as g
 from ..models import giorgino_acts as a
+from ..models import giorgino_steps as s
 from ..sheet import Sheet
 
 SIZE = (126, 114)
@@ -43,13 +44,15 @@ def _air_swing():
 def _sheet(name, size, goo):
     sheet = Sheet(name, size, FOOT, drop=9)
     sheet.turn("idle", g.idle, 8, 8, goo=goo)
-    sheet.turn("walk", g.walk, 8, 4, goo=goo)
-    sheet.turn("run", g.run, 6, 3, goo=goo)
+    sheet.turn("walk", s.walk, s.WALK_FRAMES, s.WALK_TICKS, goo=goo)
+    sheet.turn("run", s.run, s.RUN_FRAMES, s.RUN_TICKS, goo=goo)
+    # Das quatro patas a em pé. Quando ele começa a correr, passa ao contrário.
+    sheet.turn("rise", s.rise, 2, 3, loop=False, goo=goo)
     # Um quadro a cada quatro ticks do ritmo das orelhas.
     sheet.turn("flap", g.flap, 8, 4, goo=goo)
     sheet.turn("glide", g.glide, 4, 5, goo=goo)
     sheet.turn("blow", g.blow, 4, 3, goo=goo)
-    sheet.turn("reach", g.reach, 1, goo=goo)
+    sheet.turn("reach", g.reach, 4, 8, goo=goo)
     sheet.turn("land", a.land, 3, 3, loop=False, goo=goo)
     sheet.turn("hurt", a.hurt, 5, 3, loop=False, goo=goo)
     sheet.turn("push", a.push, 6, 5, goo=goo)
@@ -68,7 +71,7 @@ def items():
     clean.turn("swing", g.swing, SWING, 2, loop=False)
     # A carga, parado e andando, e o giro, com um quadro por tick e sem lado.
     clean.turn("brace", g.brace, 4, 8)
-    clean.turn("prowl", g.prowl, 8, 4)
+    clean.turn("prowl", s.prowl, s.WALK_FRAMES, s.WALK_TICKS)
     clean.run("spin", g.spin, 16, 1)
     clean.turn("cheer", g.cheer, 8, 5, sides=("down",))
     # As manias de quem fica parado.
