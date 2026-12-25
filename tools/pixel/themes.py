@@ -750,8 +750,10 @@ def _decals(name, spec):
     # A rocha da mina é bem mais clara que o chão dela: a lasca caída perde um tom.
     dim = int(name == "mine")
     rubble = [decal_scatter(wall, seed + 5, (4, 2, 0), dim), decal_scatter(wall, seed + 6, (3, 1, 1), dim)]
+    # A pedra e o castelo final têm sementes escolhidas a dedo: com as do sorteio, as manchas
+    # escuras pareciam um 3 e um Z pintados no chão.
     soft = {
-        "stone": [decal_patch("stone_floor", seed + 8, 1, 2, 0.35), decal_patch("green", seed + 9, 1, 2, 0.2)],
+        "stone": [decal_patch("stone_floor", seed + 81, 1, 2, 0.35), decal_moss(seed + 9, 9)],
         "castle": [decal_patch(floor, seed + 8, 2, 3, 0.3), decal_patch(floor, seed + 9, 4, 5, 0.25)],
         "ice": [decal_patch("ice_floor", seed + 8, 5, 6, 0.5), decal_patch("ice_floor", seed + 9, 5, 6, 0.4)],
         "moss": [decal_moss(seed + 8, 12), decal_scatter(floor, seed + 9, (4, 2, 1))],
@@ -759,7 +761,7 @@ def _decals(name, spec):
         "windmill": [decal_dust("bone", seed + 8), decal_straw(seed + 9)],
         "sky": [decal_patch(floor, seed + 8, 4, 5, 0.35), decal_patch("blue", seed + 9, 4, 5, 0.2)],
         "mine": [decal_scatter(floor, seed + 8, (5, 3, 1)), decal_picks(floor, seed + 9)],
-        "keep": [decal_patch("keep_floor", seed + 8, 1, 2, 0.4), decal_patch("red", seed + 9, 0, 1, 0.25)],
+        "keep": [decal_patch("keep_floor", seed + 60, 1, 2, 0.4), decal_patch("keep_floor", seed + 10, 3, 4, 0.35)],
     }[name]
     return cracked + rubble + soft + [decal_cracks(floor, seed + 20, *tones)]
 
