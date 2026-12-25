@@ -24,7 +24,6 @@ IRON = Material("iron", gloss=0.5, shift=0.06)
 DARK_IRON = Material("iron", gloss=0.3, shift=-0.10)
 WOOD = Material("wood", shift=-0.05)
 RED = Material("red", shift=-0.04)
-GLOW = Material("fire", glow=0.72)
 RED_EYE = {"y": "#f27057", "k": "#120d18"}
 
 
