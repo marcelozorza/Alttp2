@@ -24,12 +24,13 @@ AREA = Area(12, 22)
 # se vê por um buraco desses, quantos tons ele sobe ou desce. A pedra é a da adega do castelo.
 FAR = 2
 BELOW = {"stone": 0, "sky": -1, "mine": 0}
-# O tom do ar embaixo da torre na rampa do céu, as ilhas que passam por ele, muito longe (o meio
-# de cada uma, em fração da folha, e metade da largura dela), e as cores delas, todas perto do
-# azul do ar: pasto, mata e a sombra dela, duas lavouras, o rio e a rocha que segura tudo.
-AIR = 2
+# O tom do ar embaixo da torre na rampa do céu, mais escuro que o piso para o vão ir para o fundo,
+# as ilhas que passam por ele, muito longe (o meio de cada uma, em fração da folha, e metade da
+# largura dela), e as cores delas, todas perto do azul do ar: pasto, mata e a sombra dela, duas
+# lavouras, o rio e a rocha que segura tudo.
+AIR = 1
 ISLES = ((0.25, 0.30, 138), (0.44, 0.53, 30), (0.73, 0.72, 104), (0.91, 0.47, 40), (0.60, 0.13, 24))
-ISLE_TONES = ("#5a93c8", "#547fbe", "#3a7bd0", "#5283b0", "#7ba7d8", "#84bdf0", "#3265ba")
+ISLE_TONES = ("#547fbe", "#33629f", "#2a53a8", "#5283b0", "#5a93c8", "#7ba7d8", "#2a53a8")
 PASTURE, WOOD, WOOD_SHADE, FIELD, CROP, RIVER, CLIFF = range(7)
 # A clareira nas nuvens da torre (clearing): as casas da folha, a folga em volta para a orla
 # e a sombra dela, em pixels, e o raio e o avanço da bola grande de cada casa da orla.
