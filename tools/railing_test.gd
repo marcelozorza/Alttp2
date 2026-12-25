@@ -4,9 +4,9 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/railing_test.tscn
 ##
-## Confere a regra em todas as salas de todas as dungeons: parede que não se pula tem grade, e
-## degrau não tem. Depois derruba as paredes rachadas de uma dungeon e vê a grade sair de cima
-## dos vãos.
+## Confere a regra em todas as salas de todas as dungeons: parede que não se pula tem grade,
+## degrau não tem, e a travessa segue reta de uma lança à outra. Depois derruba as paredes
+## rachadas de uma dungeon e vê a grade sair de cima dos vãos.
 
 const DUNGEONS := 9
 ## Uma dungeon com paredes rachadas de frente e de lado.
@@ -37,6 +37,7 @@ func _check_rule(number: int) -> void:
 	var spears := 0
 	var bare: Array[Vector2i] = []
 	var wrong: Array[Vector2i] = []
+	var broken: Array[Vector2i] = []
 	for room: Rect2i in layout.all_of(map):
 		var look: DungeonTheme = others.get(room.position, theme)
 		var decor := RoomDecor.new(map, room, look, shape)
@@ -47,6 +48,7 @@ func _check_rule(number: int) -> void:
 			for cell: Vector2i in ChapterMap.cells_in(one[0]):
 				statues[cell] = true
 		spears += feet.size()
+		broken.append_array(_breaks_in(feet))
 		for cell: Vector2i in ChapterMap.cells_in(room):
 			if map.is_ledge(cell) and fenced.has(cell):
 				wrong.append(cell)
@@ -59,6 +61,20 @@ func _check_rule(number: int) -> void:
 				bare.append(cell)
 	_expect("dungeon %d: %d lanças, parede sem grade %s" % [number, spears, bare], bare.is_empty())
 	_expect("dungeon %d: degrau com grade %s" % [number, wrong], wrong.is_empty())
+	_expect("dungeon %d: travessa quebrada %s" % [number, broken], broken.is_empty())
+
+
+## As casas em que uma lança e a vizinha dela, na mesma fileira, têm o pé em alturas diferentes.
+func _breaks_in(feet: Array[Vector2]) -> Array[Vector2i]:
+	var heights := {}
+	for foot: Vector2 in feet:
+		heights.get_or_add(roundi(foot.x), []).append(foot.y)
+	var breaks: Array[Vector2i] = []
+	for foot: Vector2 in feet:
+		for y: float in heights.get(roundi(foot.x + Railing.PITCH), []):
+			if not is_equal_approx(y, foot.y) and absf(y - foot.y) < Railing.PITCH / 2.0:
+				breaks.append(ChapterMap.cell_of(foot))
+	return breaks
 
 
 ## As casas em que há uma lança.

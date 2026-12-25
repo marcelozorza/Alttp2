@@ -149,6 +149,7 @@ func _plant() -> void:
 	order.sort()
 	for y: int in order:
 		var line := lines[y]
+		_level(line)
 		for x: int in line:
 			var links := WEST * int(line.has(x - 1)) + EAST * int(line.has(x + 1))
 			_raise((line[x] as Spear).foot, links)
@@ -267,6 +268,20 @@ func _join_twins(lines: Dictionary[int, Dictionary]) -> void:
 			elif east and east.east:
 				one.foot.x += PITCH / 2.0
 				line.erase(x + 1)
+
+
+## Lanças vizinhas ficam na altura da mais baixa: na emenda de uma parede fina com uma grossa, as
+## travessas de uma davam num degrau com as da outra.
+func _level(line: Dictionary) -> void:
+	var columns := line.keys()
+	columns.sort()
+	for way: int in [1, -1]:
+		for x: int in columns:
+			var one: Spear = line[x]
+			var before: Spear = line.get(x - way)
+			if before:
+				one.foot.y = maxf(one.foot.y, before.foot.y)
+		columns.reverse()
 
 
 ## Separa a ponta que passa por cima do chão de trás. A que passa do alto da sala não se pinta:
