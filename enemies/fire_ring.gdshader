@@ -61,8 +61,9 @@ float bed_heat(vec2 at, out float inside) {
 	float left = left_at(way);
 	float thick = mix(4.0 + 2.0 * coal, 5.0 + fast, left) * mix(1.0, 1.3, abs(way.x));
 	float across = ((far - 1.0) * far / length(spot / radius) + 1.2 * slow * left) / thick;
-	float ember = coal * (0.75 + 0.25 * sin(seconds * 3.0 + coal * 9.0)) - 0.08;
-	float hot = mix(ember - spent * (0.35 + 0.4 * coal), 0.82 + 0.14 * slow, left);
+	float glow = 1.0 + 0.4 * sin(seconds * 2.4 + 9.0 * noise(at / 14.0 + seed + 60.0));
+	float ember = max((coal - 0.38) * 1.7 * glow - 0.6 * spent, min(0.1 + 0.45 * coal - 0.35 * spent, 0.12));
+	float hot = mix(ember, 0.82 + 0.14 * slow, left);
 	inside = max(1.0 - across * across, 0.0);
 	return inside * hot;
 }
