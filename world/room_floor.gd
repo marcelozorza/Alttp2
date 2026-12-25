@@ -19,6 +19,8 @@ const LITTER := 3
 const LITTER_GAP := 4.0
 ## Do pé do enfeite ao fim da casa, em pixels do mundo.
 const LITTER_FOOT := 4.0
+## Os mecanismos (MapLegend.MECHANISMS) mais altos que a casa deles.
+const TALL: Array[StringName] = [&"crystal", &"eye", &"fan", &"pinwheel"]
 ## Faixas de casas por onde se passa de uma sala à outra, dentro da tela.
 const PATH_COLUMNS := Vector2i(8, 11)
 const PATH_ROWS := Vector2i(3, 6)
@@ -106,13 +108,12 @@ func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
 	return true
 
 
-## Verdadeiro na casa de um objeto mais alto que ela, que tapa o que fica logo atrás: um
-## cata-vento, um ventilador ou um bloco pesado.
+## Verdadeiro na casa de um objeto mais alto que ela, que tapa o que fica logo atrás.
 func has_tall(cell: Vector2i) -> bool:
 	var character := _map.tile(cell)
-	if character == MapLegend.PINWHEEL or character == MapLegend.HEAVY_BLOCK:
+	if character == MapLegend.HEAVY_BLOCK:
 		return true
-	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] == &"fan"
+	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] in TALL
 
 
 ## Verdadeiro na casa coberta pelo tapete, que não reflete.

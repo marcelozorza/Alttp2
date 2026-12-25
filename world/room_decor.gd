@@ -36,7 +36,7 @@ const CAP_HEIGHT := 8.0
 ## pixels do mundo.
 const JAMB := 14.0 * ArtTexture.PIXEL
 ## Do lado da casa de um objeto alto ao do desenho dele, com folga, em pixels do mundo.
-const TALL_SIDE := 8.0
+const TALL_SIDE := 4.0
 ## Do pé da parede ao começo da luz de uma janela, em pixels do mundo.
 const LIGHT_GAP := 6.0
 ## Distância mínima das peças grandes ao meio da tela e o pé delas a partir do
@@ -279,19 +279,30 @@ func _is_covered(place: Rect2, front: Vector2i) -> bool:
 	for aside: int in [-1, 0, 1]:
 		if _map.is_locked(front + Vector2i(aside, 0)):
 			return true
-	for x: int in range(
-		ChapterMap.cell_of(place.position).x, ChapterMap.cell_of(place.end - Vector2.ONE).x + 1
-	):
-		var cell := Vector2i(x, front.y)
+	for cell: Vector2i in _cells_before(place, front.y):
 		# As labaredas ao norte da parede descem até ela e se juntariam às da tocha.
 		for burning: Vector2i in [cell, cell + Vector2i.UP * 2]:
 			if _map.block_at(burning) == ChapterMap.Block.FIRE_WALL:
 				return true
+	return _meets_tall(place, front.y)
+
+
+## Verdadeiro onde um objeto alto da fileira y, a do pé da parede, taparia o que se pusesse
+## nela.
+func _meets_tall(place: Rect2, y: int) -> bool:
+	for cell: Vector2i in _cells_before(place, y).filter(ground.has_tall):
 		var thing := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 		thing = thing.grow_individual(-TALL_SIDE, TileAtlas.TILE, -TALL_SIDE, 0.0)
-		if ground.has_tall(cell) and thing.intersects(place):
+		if thing.intersects(place):
 			return true
 	return false
+
+
+## As casas da fileira y na frente de um lugar da parede.
+static func _cells_before(place: Rect2, y: int) -> Array[Vector2i]:
+	var from := ChapterMap.cell_of(place.position).x
+	var to := ChapterMap.cell_of(place.end - Vector2.ONE).x
+	return ChapterMap.cells_in(Rect2i(from, y, to - from + 1, 1))
 
 
 ## Verdadeiro onde a ombreira de um portão ou de uma escada taparia o que se pusesse ali.
@@ -328,8 +339,9 @@ func _cast_light(window: Texture2D, x: float, y: int) -> void:
 func _add_pier(x: float, y: int) -> void:
 	var corner := ArtTexture.snap(Vector2(x - 0.5, y) * TileAtlas.TILE)
 	var place := _place_of_pier(corner)
-	if not lair_place.has_point(place.get_center()) and not _meets_arch(place):
-		piers.append(corner)
+	if lair_place.has_point(place.get_center()) or _meets_arch(place) or _meets_tall(place, y + 1):
+		return
+	piers.append(corner)
 
 
 static func _place_of_pier(corner: Vector2) -> Rect2:
