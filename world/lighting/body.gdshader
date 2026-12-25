@@ -94,7 +94,7 @@ void fragment() {
 	float near = 0.0;
 	float deep = 0.0;
 	vec2 way = vec2(0.0);
-	if (count > 0 || edged || solid < 1.0) {
+	if (COLOR.a > 0.0 && (count > 0 || edged || solid < 1.0)) {
 		// Num quadro espelhado, o tamanho vem negativo.
 		vec2 low = REGION_RECT.xy;
 		vec2 top = low + abs(REGION_RECT.zw);
@@ -128,15 +128,13 @@ void fragment() {
 	float force = edged ? flash.a - 1.0 : flash.a;
 	float peak = max(max(flash.r, flash.g), flash.b);
 	if (peak < 0.5) {
-		force *= edged && line < 0.5 && dot(way, SKY) > 0.3 ? 0.0 : 1.0;
-		COLOR.rgb *= mix(vec3(1.0), flash.rgb, force);
+		bool skylit = edged && line < 0.5 && dot(way, SKY) > 0.3;
+		COLOR.rgb *= mix(vec3(1.0), flash.rgb, skylit ? 0.0 : force);
 	} else if (force > 0.0) {
 		float tone = 0.15 + 1.6 * sqrt(max(dot(COLOR.rgb, vec3(0.3, 0.59, 0.11)) - 0.1, 0.0));
-		if (edged && line < 0.5) {
+		if (edged) {
 			tone = deep > 0.5 ? max(tone * 1.2, 1.0) : tone;
-			force *= deep > 0.5 ? 1.0 : CORE;
-		} else if (edged) {
-			force = 0.0;
+			force *= line > 0.5 ? 0.0 : (deep > 0.5 ? 1.0 : CORE);
 		}
 		float dark = min(tone, 1.0);
 		vec3 color = peak * dark * pow(flash.rgb / peak, vec3(2.4 - 1.4 * dark));
