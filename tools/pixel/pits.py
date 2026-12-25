@@ -142,10 +142,10 @@ def tarn():
     swell = fbm(AREA.shape, AREA.cells(8, 1.4), 285, 2)
     light = (deep - deep.min()) / (deep.max() - deep.min()) * 0.7 + waves * 0.5 + swell * 0.3
     index = despeckle(np.digitize(light, np.quantile(light, (0.14, 0.38, 0.66, 0.92))))
-    h, w = AREA.shape
     rng = Rng(287)
-    for _ in range(AREA.amount(0.8)):
-        y, x, wide = rng.randint(0, h), rng.randint(0, w), rng.uniform(9, 17)
+    _glints(index, 26, 5, rng)
+    for _ in range(AREA.amount(2)):
+        y, x, wide = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1]), rng.uniform(9, 17)
         for scale, tone in ((1.0, 5), (0.45, 4)):
             _ring(index, y, x, wide * scale, rng, tone)
     slate, brick, wall = (palette.RAMPS[name] for name in ("slate", "stone_brick", "stone_wall"))
@@ -157,6 +157,14 @@ def _stamp(out, spots, y, x, value):
     down, across = np.nonzero(spots)
     h, w = spots.shape
     out[(down + int(y) - h // 2) % out.shape[0], (across + int(x) - w // 2) % out.shape[1]] = value
+
+
+def _glints(index, many, top, rng):
+    """Os fios de luz deitados na água, um tom acima do que há embaixo deles, até o tom top."""
+    for _ in range(AREA.amount(many)):
+        row, start, long = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1]), rng.randint(6, 23)
+        along = (start + np.arange(long)) % AREA.shape[1]
+        index[row, along] = np.minimum(index[row, along] + 1, top)
 
 
 def _ring(out, y, x, wide, rng, value):
@@ -178,10 +186,7 @@ def temple():
     rng = Rng(265)
     for top, left, back, front, _cat in NAVES:
         _paving(index, top - 16, left - 24, (len(back.split()) - 1) * BAY + 48)
-    for _ in range(AREA.amount(36)):
-        row, start, long = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1]), rng.randint(6, 23)
-        along = (start + np.arange(long)) % AREA.shape[1]
-        index[row, along] = np.minimum(index[row, along] + 1, 4)
+    _glints(index, 36, 4, rng)
     out = _tint(index, sea)[..., :3]
     for _ in range(AREA.amount(3.4)):
         row, column = rng.randint(0, AREA.shape[0]), rng.randint(0, AREA.shape[1])
