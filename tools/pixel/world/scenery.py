@@ -267,10 +267,12 @@ def campfire():
 
 
 # O trigal: a distância entre dois feixes de uma fileira e entre duas fileiras, em pixels, a
-# folga do desenho em volta das casas e quanto a beira dele entra nelas.
+# folga do desenho em volta das casas, quanto a beira dele entra nelas e quanto o desenho de
+# uma casa passa para a do lado.
 SHEAF = (13, 14)
 MARGIN = 30
 RAGGED = 9
+SEAM = 3
 # As espigas, que pendem para o lado do vento: 3 é a luz, 2 o meio e 1 a sombra.
 EARS = [
     ["..2..", ".32..", ".3221", ".3322", "33221", ".3322", "33221", ".3221", ".221.", "..1.."],
@@ -349,11 +351,21 @@ def _crop():
     dark = (ndimage.binary_dilation(solid) | ndimage.binary_fill_holes(solid)) & ~solid
     owner = owner[tuple(ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True))]
     images, colors = {}, np.array(palette.ramp("leaf_dry"), np.uint8)
+    regions = {cell: (owner == cell).all(axis=2) for cell in FIELD}
+    whole = np.full(shape, -1)
+    for cell, mine in regions.items():
+        tones[cell][mine & dark] = 0
+        whole[mine] = tones[cell][mine]
     for (x, y), tone in tones.items():
-        mine = (owner == (x, y)).all(axis=2)
-        # O que a casa do lado tapa sai do desenho, porque as duas têm o pé na mesma linha.
-        tone[(owner[..., 1] == y) & ~mine] = -1
-        tone[mine & dark] = 0
+        # O que a casa do lado tapa sai do desenho, porque as duas têm o pé na mesma linha. Fica
+        # só uma beira, igual nas duas, para o vento não abrir uma fresta entre elas. Embaixo da
+        # fileira da frente, a beira é escura.
+        beside = (owner[..., 1] == y) & ~regions[x, y]
+        seam = beside & ndimage.binary_dilation(regions[x, y], np.ones((1, 2 * SEAM + 1)))
+        under = (owner[..., 1] > y) & (whole >= 0) & (tone < 0) & ndimage.binary_dilation(tone >= 0, iterations=SEAM)
+        tone[beside] = -1
+        tone[seam] = whole[seam]
+        tone[under] = 0
         j, i = (y - top + 1) * L.T + MARGIN - PROP_FOOT[1], (x - left) * L.T + L.T // 2 + MARGIN - PROP_FOOT[0]
         part = tone[j : j + PROP[1], i : i + PROP[0]]
         images[x, y] = np.dstack([colors[part], np.where(part < 0, 0, 255).astype(np.uint8)]) * (part >= 0)[..., None]
