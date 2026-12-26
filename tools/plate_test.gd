@@ -79,7 +79,7 @@ func _run() -> void:
 			chapter = race["chapter"]
 			await _start(chapter)
 		await _check(title, race)
-	await _finish_checks("BOTÃO VERDE")
+	await _finish_checks("PLACA")
 
 
 func _start(chapter: int) -> void:
