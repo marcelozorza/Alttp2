@@ -47,7 +47,7 @@ func _run() -> void:
 	Loadout.assign(BONE_BUTTON, Item.Id.BOOMERANG)
 	_remove_enemies()
 	await _check_fence_foot()
-	await _check_eye()
+	await _check_door_bell()
 	await _check_street()
 	await _check_well()
 	await _check_torches()
@@ -103,7 +103,7 @@ func _check_cages() -> void:
 	var west := Rect2i(1, 2, 5, 4)
 	var east := Rect2i(14, 2, 5, 4)
 	_expect("rua de baixo: azul fechada e laranja aberta no início", _fences(STREET_SOUTH, false))
-	_strike_crystal(STREET_NORTH)
+	_strike_bell(STREET_NORTH)
 	await _go(STREET_SOUTH + Vector2i(9, 9), Vector2.UP)
 	await _frames(240)
 	_expect("jaulas: a cerca laranja fechada prende os três", _held(west, east) == 3)
@@ -116,14 +116,14 @@ func _check_cages() -> void:
 	_expect("jaulas: a laranja aberta solta a matilha", _held(west, east) == 0)
 	var foe: Enemy = _in_room(_room_of(STREET_SOUTH), Enemy)[0]
 	foe.global_position = _center(STREET_SOUTH + Vector2i(6, 4))
-	_strike_crystal(STREET_SOUTH)
+	_strike_bell(STREET_SOUTH)
 	await _frames(180)
 	var cell := ChapterMap.cell_of(foe.global_position) - STREET_SOUTH
 	_expect("jaulas: quem estava na passagem sai dela", cell.x != 6 or foe.is_queued_for_deletion())
 	_expect(
 		"jaulas: a cerca fecha depois", _doors(STREET_SOUTH, ChapterMap.Block.BARRIER_ALT, false)
 	)
-	_strike_crystal(STREET_SOUTH)
+	_strike_bell(STREET_SOUTH)
 	await _frames(20)
 	await _check_terrace()
 
@@ -145,7 +145,7 @@ func _check_terrace() -> void:
 	await _frames(150)
 	_expect("jaulas: a matilha do leste fica trancada", _caged(STREET_NORTH, east) == 2)
 	_expect("jaulas: a do oeste sai", _caged(STREET_NORTH, west) == 0)
-	_strike_crystal(STREET_NORTH)
+	_strike_bell(STREET_NORTH)
 	await _check_way_down(east)
 	await _frames(20)
 
@@ -180,7 +180,7 @@ func _check_fence_foot() -> void:
 		var is_up := _here().y < blue.y - 1
 		_expect("cerca no degrau: aberta %s, sobe %s" % [is_open, is_up], is_up == is_open)
 		await _go(STREET_NORTH + Vector2i(9, 12))
-		_strike_crystal(STREET_NORTH)
+		_strike_bell(STREET_NORTH)
 		await _frames(30)
 
 
@@ -193,13 +193,13 @@ func _held(west: Rect2i, east: Rect2i) -> int:
 
 
 ## Um golpe no cristal de uma sala, sem passar pelos botões.
-func _strike_crystal(corner: Vector2i) -> void:
-	var crystal: Crystal = _in_room(_room_of(corner), Crystal)[0]
-	crystal.take_hit(0, Vector2.UP)
+func _strike_bell(corner: Vector2i) -> void:
+	var bell: JingleBell = _in_room(_room_of(corner), JingleBell)[0]
+	bell.take_hit(0, Vector2.UP)
 
 
 ## Casa do osso: do palco do osso, o olho do outro lado do buraco abre a porta do atalho.
-func _check_eye() -> void:
+func _check_door_bell() -> void:
 	await _go(BONE_HOUSE + Vector2i(11, 3), Vector2.RIGHT)
 	var kind := ChapterMap.Block.EYE_DOOR
 	_expect("casa do osso: a porta do olho começa fechada", _doors(BONE_HOUSE, kind, false))

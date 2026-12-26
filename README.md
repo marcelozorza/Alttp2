@@ -73,7 +73,7 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 - **Bomba:** fica no chão e explode em 1,5 s. Abre paredes rachadas e também machuca o Giorgino. A espada a empurra. São 2 cargas, que voltam 3 s depois da última. A **bomba forte** abre a parede com tábuas e causa o dobro do dano.
 - **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso.
 - **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
-- **Osso bumerangue:** vai até 6 casas e volta. Aciona cristal, olho de pedra e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
+- **Osso bumerangue:** vai até 6 casas e volta. Aciona guizo e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
 - **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas e inimigos leves.
 - **Orelhas de voo:** o Giorgino flutua enquanto o botão for apertado no ritmo, uma batida a cada meio segundo. Fora do ritmo, ele desce, e em cima de um buraco, cai.
 - **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.
@@ -104,10 +104,10 @@ As melhorias valem assim que são achadas e não ocupam botão.
 | Porta do chefe | vermelha, com a caveira | chave grande |
 | Grade de ferro | fila de estacas com um bloco no alto | interruptor da sala: pisar abre enquanto se está em cima, e o bloco pesado abre de vez |
 | Grade vermelha | fecha quando se entra na sala | vencer os inimigos |
-| Grades azul e laranja | uma abre quando a outra fecha | golpe no cristal |
+| Grades azul e laranja | uma abre quando a outra fecha | golpe no guizo |
 | Grade amarela | há tochas apagadas na sala | todas acesas ao mesmo tempo |
 | Grade verde | há uma placa com mostrador no chão | pisar nela e correr, ou acertá-la com o osso |
-| Grade lilás | há olhos de pedra na sala | osso bumerangue em todos |
+| Grade roxa | há guizos roxos na sala | espada ou frisbee em todos |
 | Grade verde-água | há cata-ventos na sala | ventarola em todos |
 
 Um golpe errado só faz o bloqueio tremer. O bloco pesado anda dentro do trilho rebaixado no chão. Os adornos das salas são só enfeite: nada deles barra ou esconde um caminho.
@@ -154,7 +154,7 @@ Cada chefe é o exame do item da dungeon dele:
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
 - `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
-- `mechanics/` mecanismos de sala: arena, cristal, tochas, placa, olho, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
+- `mechanics/` mecanismos de sala: arena, guizos, tochas, placa, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
 - `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.
 - `enemies/` inimigos e chefes.
 - `progression/` leitura dos dados de cada dungeon, o mapa em texto, a lógica que diz se ela tem saída, o sorteio das sementes, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).

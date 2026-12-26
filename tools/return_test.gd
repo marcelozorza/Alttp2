@@ -103,8 +103,8 @@ func _solve(each: int) -> void:
 			block.call("_try_open", _player, Clock.tick)
 		else:
 			block.call("_clear")
-	for crystal: Crystal in _some(_in_chapter(Crystal), each):
-		crystal.take_hit(1, Vector2.UP)
+	for bell: JingleBell in _some(_in_chapter(JingleBell), each):
+		bell.take_hit(1, Vector2.UP)
 	for block: HeavyBlock in _some(_in_chapter(HeavyBlock), each):
 		var room := _chapter.rooms.of_point(block.global_position)
 		var switch: FloorSwitch = _chapter.gates.room_switches[room][0]
@@ -118,8 +118,8 @@ func _solve(each: int) -> void:
 	for trigger: RoomTrigger in triggers:
 		if trigger is TimedTorch:
 			(trigger as TimedTorch).take_hit(1, Vector2.UP, Hit.Kind.FIRE)
-		elif trigger is EyeSwitch:
-			(trigger as EyeSwitch).strike()
+		elif trigger is DoorBell:
+			(trigger as DoorBell).take_hit(1, Vector2.UP)
 	for room: Rect2i in _some(_guarded_rooms(), each):
 		await _clear_room(room)
 
@@ -198,8 +198,8 @@ func _portrait() -> Dictionary:
 			shot["passagem %s" % cell] = [gone, shape.disabled]
 	for trigger: RoomTrigger in _in_chapter(RoomTrigger):
 		shot["mecanismo %s" % trigger.position] = trigger.held
-	for crystal: Crystal in _in_chapter(Crystal):
-		shot["cristal %s" % crystal.position] = crystal.lit
+	for bell: JingleBell in _in_chapter(JingleBell):
+		shot["guizo %s" % bell.position] = bell.lit
 	for switch: FloorSwitch in _in_chapter(FloorSwitch):
 		shot["interruptor %s" % switch.position] = switch.pressed
 	var blocks := _in_chapter(HeavyBlock)
@@ -373,8 +373,8 @@ func _fall_and_retry() -> void:
 ## As cercas de cristal voltam ao começo, e o resto fica como estava.
 func _compare_kept(what: String, kept: Dictionary, fresh: Dictionary) -> void:
 	var expected := kept.duplicate()
-	for crystal: Crystal in _in_chapter(Crystal):
-		var key := "cristal %s" % crystal.position
+	for bell: JingleBell in _in_chapter(JingleBell):
+		var key := "guizo %s" % bell.position
 		expected[key] = fresh[key]
 	for node: Node2D in _chapter.get_node("Obstacles").get_children():
 		if node is MechDoor and (node as MechDoor).kind in BARRIERS:

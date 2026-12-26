@@ -22,9 +22,9 @@ func _run() -> void:
 	_expect("o Giorgino tem o osso", _player.has_tool(Item.Id.BOOMERANG))
 	Loadout.assign(BUTTON, Item.Id.BOOMERANG)
 	_player.invulnerable = true
-	await _check_crystal()
+	await _check_bell()
 	await _check_barrier()
-	await _check_eye()
+	await _check_door_bell()
 	await _check_torches()
 	await _check_bomb()
 	await _check_stun()
@@ -48,14 +48,13 @@ func _wait_return() -> bool:
 	return false
 
 
-## O cristal fica do outro lado do chão de gelo, a seis casas.
-func _check_crystal() -> void:
+## O guizo fica do outro lado do chão de gelo, a seis casas.
+func _check_bell() -> void:
 	var screen := Vector2i(0, 0)
 	await _go(Vector2i(3, 4), Vector2.RIGHT)
-	var crystal: Crystal = _in_screen(screen, Crystal)[0]
+	var bell: JingleBell = _in_screen(screen, JingleBell)[0]
 	_expect(
-		"cristal: barreira azul fechada no início",
-		_all_open(screen, ChapterMap.Block.BARRIER, false)
+		"guizo: barreira azul fechada no início", _all_open(screen, ChapterMap.Block.BARRIER, false)
 	)
 	var bone := await _throw()
 	_expect("osso: sai pelo botão", bone != null)
@@ -63,15 +62,15 @@ func _check_crystal() -> void:
 	_expect("osso: só um de cada vez", second == bone)
 	var returned := await _wait_return()
 	_expect("osso: volta à mão", returned)
-	_expect("cristal: o osso aciona de longe, por cima do gelo", crystal.lit)
-	_expect("cristal: troca uma vez só por lance", _all_open(screen, ChapterMap.Block.BARRIER))
+	_expect("guizo: o osso aciona de longe, por cima do gelo", bell.lit)
+	_expect("guizo: troca uma vez só por lance", _all_open(screen, ChapterMap.Block.BARRIER))
 
 
 ## Com a barreira fechada, o osso bate nela e volta.
 func _check_barrier() -> void:
 	var screen := Vector2i(0, 0)
-	var crystal: Crystal = _in_screen(screen, Crystal)[0]
-	crystal.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	var bell: JingleBell = _in_screen(screen, JingleBell)[0]
+	bell.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(40)
 	_expect("barreira: fechada de novo", _all_open(screen, ChapterMap.Block.BARRIER, false))
 	await _go(Vector2i(14, 4), Vector2.RIGHT)
@@ -85,22 +84,26 @@ func _check_barrier() -> void:
 	_expect("barreira: é sólida para o osso", farthest > 15.0 * TILE and farthest < face)
 
 
-func _check_eye() -> void:
+func _check_door_bell() -> void:
 	var screen := Vector2i(1, 0)
-	var eye: EyeSwitch = _in_screen(screen, EyeSwitch)[0]
-	await _go(Vector2i(29, 2), Vector2.RIGHT)
-	await _hold(&"attack", 2)
-	await _frames(30)
-	eye.take_hit(1, Vector2.RIGHT, Hit.Kind.FIRE)
-	eye.take_hit(1, Vector2.RIGHT, Hit.Kind.BLAST)
-	_expect("olho: espada, chama e bomba não abrem", not eye.held)
-	_expect("olho: a porta segue fechada", _all_open(screen, ChapterMap.Block.EYE_DOOR, false))
+	var bell: DoorBell = _in_screen(screen, DoorBell)[0]
+	bell.take_hit(1, Vector2.RIGHT, Hit.Kind.FIRE)
+	bell.take_hit(1, Vector2.RIGHT, Hit.Kind.BLAST)
+	_expect("guizo roxo: a chama e a bomba não o tocam", not bell.held)
+	_expect(
+		"guizo roxo: a porta segue fechada", _all_open(screen, ChapterMap.Block.EYE_DOOR, false)
+	)
 	await _go(Vector2i(25, 2), Vector2.RIGHT)
 	await _throw()
 	await _wait_return()
 	await _frames(30)
-	_expect("olho: o osso abre", eye.held)
-	_expect("olho: a porta do olho abre", _all_open(screen, ChapterMap.Block.EYE_DOOR))
+	_expect("guizo roxo: o frisbee o toca", bell.held)
+	_expect("guizo roxo: a porta dele abre", _all_open(screen, ChapterMap.Block.EYE_DOOR))
+	var other := DoorBell.new()
+	bell.add_sibling(other)
+	other.take_hit(1, Vector2.RIGHT)
+	_expect("guizo roxo: a espada o toca", other.held)
+	other.queue_free()
 
 
 ## A chama acende a primeira tocha, e o osso leva o fogo dela à segunda.

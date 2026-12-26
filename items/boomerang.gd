@@ -158,10 +158,10 @@ func _touch(point: Vector2) -> bool:
 func _strike(target: Object) -> void:
 	if target in _touched:
 		return
-	if target is Crystal:
-		(target as Crystal).take_hit(0, direction, Hit.Kind.SWORD)
-	elif target is EyeSwitch:
-		(target as EyeSwitch).strike()
+	if target is JingleBell:
+		(target as JingleBell).take_hit(0, direction)
+	elif target is DoorBell:
+		(target as DoorBell).take_hit(0, direction)
 	elif target is Enemy:
 		(target as Enemy).stun(stun_time)
 	else:

@@ -11,7 +11,7 @@ const BASE_OFFSET := Vector2(0.0, 8.0)
 ## Script de cada objeto que abre portas de vez, e o tipo das portas.
 const TRIGGERS := {
 	&"torch": [preload("res://mechanics/timed_torch.gd"), ChapterMap.Block.TORCH_DOOR],
-	&"eye": [preload("res://mechanics/eye_switch.gd"), ChapterMap.Block.EYE_DOOR],
+	&"eye": [preload("res://mechanics/door_bell.gd"), ChapterMap.Block.EYE_DOOR],
 	&"pinwheel": [preload("res://mechanics/pinwheel.gd"), ChapterMap.Block.PINWHEEL_DOOR],
 }
 const DIRECTIONS := {
@@ -45,9 +45,9 @@ func add(character: String, cell: Vector2i) -> bool:
 	var mechanisms := _chapter.mechanisms
 	match entry[0]:
 		&"crystal":
-			var crystal := Crystal.new()
-			_stand(crystal, center)
-			mechanisms.add_crystal(crystal, room)
+			var bell := JingleBell.new()
+			_stand(bell, center)
+			mechanisms.add_bell(bell, room)
 		&"plate":
 			var plate := TimedPlate.new()
 			plate.position = center

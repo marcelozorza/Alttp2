@@ -25,7 +25,7 @@ const PLATE_TIME := 3.2
 func _run() -> void:
 	await _open_bench(BENCH)
 	_expect("a bancada abre", _player != null)
-	await _check_crystal()
+	await _check_bell()
 	await _check_scars()
 	await _check_plate()
 	await _check_torches()
@@ -97,20 +97,20 @@ func _fire(action: StringName) -> void:
 	await _hold(&"item_y", 2)
 
 
-func _check_crystal() -> void:
+func _check_bell() -> void:
 	var screen := Vector2i(0, 0)
 	var blue_closed := _all_open(screen, ChapterMap.Block.BARRIER, false)
 	var orange_open := _all_open(screen, ChapterMap.Block.BARRIER_ALT)
-	_expect("cristal: azul fechada e laranja aberta no início", blue_closed and orange_open)
-	var crystal: Crystal = _in_screen(screen, Crystal)[0]
-	crystal.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	_expect("guizo: azul fechada e laranja aberta no início", blue_closed and orange_open)
+	var bell: JingleBell = _in_screen(screen, JingleBell)[0]
+	bell.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(40)
 	var blue_open := _all_open(screen, ChapterMap.Block.BARRIER)
 	var orange_closed := _all_open(screen, ChapterMap.Block.BARRIER_ALT, false)
-	_expect("cristal: um golpe troca as duas", blue_open and orange_closed)
-	crystal.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
+	_expect("guizo: um golpe troca as duas", blue_open and orange_closed)
+	bell.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
 	await _frames(40)
-	_expect("cristal: outro golpe destroca", _all_open(screen, ChapterMap.Block.BARRIER, false))
+	_expect("guizo: outro golpe destroca", _all_open(screen, ChapterMap.Block.BARRIER, false))
 
 
 ## A fuligem não passa para o outro lado da parede, não se acumula e some sozinha.
