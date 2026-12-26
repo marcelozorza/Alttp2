@@ -98,6 +98,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Chave grande** (2026-11-13). Dourada, com uma caveira.
 - **Relíquia do chefe** (2026-11-13). Uma sola de patinha, duas vezes maior do que a primeira que ele viu.
 - **Cantos de baixo** (2026-11-13). O losango dos botões à direita e o minimapa à esquerda.
+- **L e R** (2026-12-26). "Coloca ali no diamante, né, dos 4 botões, coloca um RL em cima ali no canto", "para ter até 5 itens de uma vez". Do tamanho dos outros, nos dois cantos de cima do losango, cada um com a letra numa etiqueta.
 - **Minimapa** (2026-11-07 e 2026-11-08). Só as salas já vistas, com as ligações entre elas onde há porta.
 - **Cronômetro** (2026-11-07). Na tela desde o começo do jogo, com o tempo de novo na tela de vitória.
 - **Menu de pausa** (2026-12-26). Salvar do mesmo tamanho de Continuar e Menu principal. Música e Efeitos no tamanho que tinham, "mas que também tenham aparência de botão como os outros", porque sem a caixa não pareciam algo em que se mexe.

@@ -14,7 +14,7 @@ extends Node
 ## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
 ## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas, visitadas=8
 ## conta como vistas as oito primeiras salas da dungeon, para a tela de mapa,
-## botoes=FAN,FIRE põe itens nos botões Y, X e A, aperta=item_y,item_x segura
+## botoes=FAN,FIRE põe itens nos botões Y, X, A, L e R, aperta=item_y,item_x segura
 ## esses botões depois de antes= quadros e, com solta=, só por esse tanto, e
 ## toca=pause,ui_down aperta e solta um de cada vez antes da foto.
 ## golpe=BLAST,FIRE acerta em ordem com esses tipos de golpe (combat/hit.gd) tudo

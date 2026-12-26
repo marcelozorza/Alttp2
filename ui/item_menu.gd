@@ -2,14 +2,14 @@ class_name ItemMenu
 extends CanvasLayer
 ## Menu de itens (pedido de Marcelo em 2026-12-04). Select no controle de SNES
 ## (Back no de Xbox, Tab ou I no teclado) para o jogo e mostra uma grade com os
-## itens que o Giorgino tem. O direcional move o cursor, e apertar Y, X ou A
-## põe o item do cursor naquele botão. Se o item já estava em outro botão, os
+## itens que o Giorgino tem. O direcional move o cursor, e apertar Y, X, A, L ou
+## R põe o item do cursor naquele botão. Se o item já estava em outro botão, os
 ## dois trocam (progression/loadout.gd). Select ou Start fecham.
 ##
 ## A grade é uma caixa de madeira (tools/pixel/case.py), e as divisões dos itens
 ## ainda não achados ficam no escuro, sem revelar nada. O item do cursor sobe e
 ## desce, e a letra do botão dele fica na quina da divisão. Embaixo da caixa vêm o
-## nome do item do cursor e os três botões de item, com o que cada um leva. Com a
+## nome do item do cursor e os cinco botões de item, com o que cada um leva. Com a
 ## coleira de fusão, o painel cresce e lista
 ## embaixo dos botões cada combinação cujos dois itens o Giorgino tem, uma por
 ## linha (items/fusion.gd): em amarelo, com os botões que a disparam, quando os
@@ -24,7 +24,6 @@ extends CanvasLayer
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
 const CASE := preload("res://art/ui_case.res")
 const CASE_EMPTY := preload("res://art/ui_case_empty.res")
-const TAG := preload("res://art/ui_tag.res")
 ## A divisão do cursor, com o forro um tom mais claro, com item e sem ele, e quanto a
 ## moldura dela passa por cima da madeira.
 const LIT_CELL := preload("res://art/ui_cell_lit.res")
@@ -41,6 +40,11 @@ const CASE_TOP := 42.0
 const NAME_BASE := 204.0
 const SLOTS_MIDDLE := 236.0
 const COMBO_BASE := 274.0
+## A fila dos botões, na ordem em que estão no controle, com o L e o R nas pontas, a
+## distância entre dois e, do meio de um, o lugar da letra.
+const ROW: Array[StringName] = [&"item_l", &"item_y", &"item_x", &"item_a", &"item_r"]
+const ROW_STEP := 68.0
+const ROW_LETTER := Vector2(-30.0, 4.0)
 ## O item do cursor sobe até tantos pixels e desce, em tantos segundos, e a sombra dele
 ## fica no forro.
 const LIFT := 2.0
@@ -283,7 +287,8 @@ func _draw_case(corner: Vector2) -> void:
 		var id := _owned(Loadout.GRID[i])
 		var action := Loadout.slot_of(id)
 		if id != Item.Id.NONE and not action.is_empty():
-			_draw_tag(corner + _cell(i).position + Vector2(CELL, 0.0), Loadout.SLOT_NAMES[action])
+			var quoin := corner + _cell(i).position + Vector2(CELL, 0.0)
+			ToolIcons.draw_letter(_canvas, Loadout.SLOT_NAMES[action], quoin)
 
 
 ## A divisão i, contada linha por linha, dentro da caixa.
@@ -293,30 +298,15 @@ static func _cell(i: int) -> Rect2:
 	return Rect2(place + Vector2(RAIL, RAIL), Vector2(CELL, CELL))
 
 
-func _draw_tag(center: Vector2, letter: String) -> void:
-	var corner := ArtTexture.snap(center - TAG.get_size() / 2.0)
-	_canvas.draw_texture(TAG, corner)
-	_canvas.draw_string(
-		Fonts.SMALL,
-		corner + Vector2(0.0, TAG.get_height() / 2.0 + 4.0),
-		letter,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		TAG.get_width(),
-		Fonts.SMALL_SIZE,
-		MenuKit.FOCUS
-	)
-
-
-## Os três botões de item, com a letra e o item de cada um.
+## Os botões de item, com a letra e o item de cada um.
 func _draw_slots(middle: Vector2) -> void:
-	var step := 84.0
-	var left := middle.x + PANEL_SIZE.x / 2.0 - step
-	for i: int in Loadout.SLOTS.size():
-		var action: StringName = Loadout.SLOTS[i]
-		var center := Vector2(left + i * step + 10.0, middle.y)
+	var first := middle.x + (PANEL_SIZE.x - ROW_STEP * (ROW.size() - 1) - ROW_LETTER.x / 2.0) / 2.0
+	for i: int in ROW.size():
+		var action := ROW[i]
+		var center := Vector2(first + i * ROW_STEP, middle.y)
 		_canvas.draw_string(
 			Fonts.SMALL,
-			center + Vector2(-30.0, 4.0),
+			center + ROW_LETTER,
 			Loadout.SLOT_NAMES[action],
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
