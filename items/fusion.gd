@@ -2,7 +2,7 @@ class_name Fusion
 extends Node2D
 ## Coleira de fusão e as três combinações (decisão de 2026-12-04). A coleira é
 ## passiva: aparece na grade do menu de itens e não vai para botão. Com ela,
-## apertar dois botões de item juntos (Y, X ou A, o segundo até WINDOW_TICKS
+## apertar dois botões de item juntos (quaisquer dois, o segundo até WINDOW_TICKS
 ## ticks depois do primeiro) dispara a combinação dos dois itens, em vez dos
 ## dois itens separados. Sem a coleira, nada muda.
 ##

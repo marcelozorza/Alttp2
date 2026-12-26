@@ -211,6 +211,7 @@ func tool_bits() -> int:
 ## ferramentas e a vida máxima, cheia.
 func restore(tools: int, new_max_health: int) -> void:
 	_tools = tools
+	Loadout.place_owned(_tools)
 	max_health = new_max_health
 	health = max_health
 
@@ -237,6 +238,7 @@ func give_item(id: int) -> void:
 		Sfx.play(&"item_key")
 	elif id in Item.PERMANENT:
 		_tools = Item.collect(_tools, id)
+		Loadout.place_owned(_tools)
 		Sfx.play(&"item_tool")
 
 

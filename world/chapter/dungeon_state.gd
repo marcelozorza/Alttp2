@@ -7,22 +7,19 @@ class_name DungeonState
 ## voltar (Progress.dungeons): Marcelo saiu de uma dungeon para buscar a bomba
 ## em outra e, na volta, achou portas, inimigos e mapa zerados (2026-11-13).
 ##
-## Em qualquer modo, a derrota de quem já chegou ao chefe também mantém a dungeon:
-## itens, portas e baús ficam, e o chefe recomeça inteiro (pedido de Marcelo em
-## 2026-12-26). O recomeço do zero vale para o resto, e é o que ele quer guardar para
-## um modo mais duro.
+## Em qualquer modo, a derrota também mantém a dungeon: itens, portas e baús ficam, e o
+## chefe recomeça inteiro (pedidos de Marcelo em 2026-12-26). O recomeço do zero ficou
+## guardado em starts_over, para um modo mais duro que ele quer fazer depois.
 ##
 ## Se o mapa mudou desde então, numa partida salva por um jogo mais velho, a
 ## dungeon recomeça.
 
-## A dungeon da derrota no chefe, à espera de a cena recomeçar.
+## Ligado, a derrota recomeça a dungeon do zero ou, numa semente, volta ao último
+## salvamento. Nada no jogo liga isto ainda.
+static var starts_over := false
+
+## A dungeon da derrota, à espera de a cena recomeçar.
 static var _kept := {}
-
-
-## Se a derrota mantém a dungeon. Vale na sala do chefe e também depois, em qualquer
-## sala: quem volta para outra tentativa não perde tudo no caminho.
-static func survives_defeat(chapter: Chapter) -> bool:
-	return chapter.rooms.met_boss()
 
 
 ## Guarda a dungeon da derrota, com o que o personagem achou nela. As cercas de cristal

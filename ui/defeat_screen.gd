@@ -5,14 +5,12 @@ extends CanvasLayer
 ## brasa, e o painel dos botões chegam do lado que sobra, sem encostar na luz:
 ## tentar de novo ou sair.
 ##
-## Tentar de novo começa na entrada da dungeon. Quem já chegou ao chefe a acha como a
-## deixou, com os itens, as portas e os baús, e o resto a recomeça com o que tinha ao
-## entrar (pedidos de Marcelo em 2026-12-26 e em 2026-11-06, ver DungeonState).
+## Tentar de novo começa na entrada da dungeon, que fica como estava, com os itens, as
+## portas e os baús (pedidos de Marcelo em 2026-12-26, ver DungeonState).
 ##
-## No modo randomizado, antes do chefe, a morte volta ao último salvamento da partida, ou ao
-## começo da semente se não houve nenhum (o salvamento tomou em 2026-12-26 o
-## lugar da pedra do mundo, que marcava o ponto de volta desde 2026-11-13). O
-## estado volta assim que a tela aparece, e os botões são seguir dali ou ir ao
+## Com DungeonState.starts_over, a dungeon recomeça com o que ele tinha ao entrar. No modo
+## randomizado, a partida volta ao último salvamento, ou ao começo da semente se não houve
+## nenhum. O estado volta assim que a tela aparece, e os botões são seguir dali ou ir ao
 ## menu.
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
@@ -46,7 +44,7 @@ var _player: Player
 var _buttons: Array[Button] = []
 ## O que a derrota mantém, quando há o que dizer.
 var _note: Label
-## O Giorgino já chegou ao chefe, e a dungeon fica como está.
+## Caiu numa dungeon, que fica como está.
 var _keeps_dungeon := false
 var _veil := Spotlight.new(SHADE)
 ## O título e o painel, que chegam juntos.
@@ -104,7 +102,7 @@ func _on_player_died() -> void:
 ## Decide o que a derrota mantém e diz.
 func _settle() -> void:
 	var chapter := Chapter.find(get_tree())
-	_keeps_dungeon = chapter != null and DungeonState.survives_defeat(chapter)
+	_keeps_dungeon = chapter != null and not DungeonState.starts_over
 	if _keeps_dungeon:
 		_tell("Itens, portas e baús ficam.")
 	elif _seed_mode():

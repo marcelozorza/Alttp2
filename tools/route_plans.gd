@@ -18,6 +18,7 @@ class_name RoutePlans
 ## - ["sword", casa, direção]: golpe da espada, nos cristais.
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
 ## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
+## - ["until", casa, direção]: segura a direção até a linha ou a coluna da casa.
 ## - ["wait", ticks].
 ## - ["expect", casa, tipo]: confere que as portas de mecanismo do tipo, na
 ##   sala da casa, estão abertas.
@@ -124,9 +125,9 @@ const CHAPTER_TWO := [
 	# Galeria leste: a volta com o vento a favor, da placa até a grade.
 	["go", Vector2i(69, 43)],
 	["go", Vector2i(70, 43)],
-	["hold", UP, 38],
-	["hold", RIGHT, 84],
-	["hold", DOWN, 60],
+	["until", Vector2i(70, 39), UP],
+	["until", Vector2i(82, 39), RIGHT],
+	["until", Vector2i(82, 46), DOWN],
 	["chest", "E"],
 	["go", Vector2i(86, 47)],
 	["go", Vector2i(83, 44)],

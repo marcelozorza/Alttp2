@@ -274,7 +274,13 @@ func _check_old() -> void:
 		"arquivo velho: o ponto de outro mapa vira o início",
 		_player.global_position.distance_to(start) < 1.0
 	)
-	_expect("arquivo velho: os botões de um jogo novo", Loadout.slots == Loadout.DEFAULT)
+	var buttons := Loadout.DEFAULT.duplicate()
+	buttons[&"item_l"] = Item.Id.BOOMERANG
+	buttons[&"item_r"] = Item.Id.FAN
+	_expect(
+		"arquivo velho: os botões de um jogo novo, e os itens a mais no L e no R",
+		Loadout.slots == buttons
+	)
 	_expect("arquivo velho: o progresso vem", Progress.all_done())
 	await _enter(1)
 	for chest: Chest in _chapter.chests():

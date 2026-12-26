@@ -20,6 +20,7 @@
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
+# - loadout: os cinco botões de item, com o L e o R, e para onde vai o item achado.
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
 # - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
