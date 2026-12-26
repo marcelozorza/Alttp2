@@ -843,7 +843,8 @@ func _reaches(screen: Rect2i, y: int) -> Array[float]:
 
 
 ## Verdadeiro onde a peça cabe sem tapar passagem, tocha, janela nem nada do
-## jogo, e sem a ombreira de um arco por cima dela.
+## jogo, e sem a ombreira de um arco por cima dela. A da sala do chefe é desenhada em volta do
+## encaixe do frisbee, então ele não a impede.
 func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	var place := _place_of(piece, x, y, foot).grow_individual(AIR, 0.0, AIR, 0.0)
 	var from := ChapterMap.cell_of(place.position).x
@@ -861,7 +862,8 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for one: Array in pedestals:
 		if place.intersects(Pedestal.place_of(one[0])):
 			return false
-	return not (_meets_arch(place) or _hung.any(place.intersects))
+	var blocks := _arches if piece == look.lair else _arches + _sockets
+	return not (blocks + _hung).any(place.intersects)
 
 
 ## Verdadeiro na casa de um ventilador ou de um cata-vento.
