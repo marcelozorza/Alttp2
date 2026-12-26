@@ -12,7 +12,7 @@ extends Node2D
 ## - stairwells.gd: a escada entre andares e a tela que escurece na troca.
 ## - gate_mechanism.gd: o bloco pesado, o interruptor, a grade e os trilhos.
 ## - dungeon_state.gd: o estado da dungeon guardado ao sair, no modo
-##   randomizado.
+##   randomizado, e na derrota para o chefe.
 ## - progression/map_legend.gd: a cena de cada inimigo e chefe, pelo caractere.
 ## - mechanics/: os mecanismos de sala. mechanism_builder.gd monta os objetos
 ##   e room_mechanisms.gd decide quando cada porta de mecanismo abre.
@@ -68,7 +68,6 @@ const OBSTACLES: Dictionary[ChapterMap.Block, GDScript] = {
 	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.gd"),
 	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.gd"),
 }
-const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
 const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
@@ -151,6 +150,9 @@ func _ready() -> void:
 	# Um teste pode entregar os dados antes de a cena entrar na árvore.
 	if not data:
 		data = ChapterData.load_number(RunSettings.chapter)
+	var returns := DungeonState.is_kept(self)
+	if Progress.active and not returns:
+		SaveGame.enter(data.number)
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
 	paths.survey()
@@ -183,7 +185,7 @@ func _ready() -> void:
 	if _keeps_progress():
 		_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
-			if Progress.was_opened(data.number, chest.location_id):
+			if Progress.was_opened(data.number, chest):
 				chest.open_silently()
 	else:
 		# No treino, a vida com que se chega ao capítulo no jogo linear: a do
@@ -195,7 +197,9 @@ func _ready() -> void:
 			_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap
 		)
 		_player.restore(Item.bits(data.starting_tools), health)
-	if _keeps_dungeon():
+	if returns:
+		DungeonState.bring_back(self)
+	elif _keeps_dungeon():
 		DungeonState.apply(self, Progress.dungeon_state(data.number))
 	_player.invulnerable = data.no_damage
 	_player.damage_scale = DAMAGE_SCALE.get(RunSettings.chapter, 1.0)
@@ -439,10 +443,6 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		_player = PLAYER_SCENE.instantiate() as Player
 		_player.position = center
 		_objects.add_child(_player)
-	elif character == MapLegend.LIGHT_CRATE:
-		var crate := LIGHT_CRATE_SCENE.instantiate() as Node2D
-		crate.position = center + Vector2(0.0, 10.0)
-		_objects.add_child(crate)
 	elif character == MapLegend.HEAVY_BLOCK:
 		var block := HEAVY_BLOCK_SCENE.instantiate() as HeavyBlock
 		block.position = center + FloorSwitch.BLOCK_OFFSET

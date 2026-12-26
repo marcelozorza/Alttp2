@@ -1,5 +1,5 @@
 class_name HeavyBlock
-extends Pushable
+extends MomentumBody
 ## Bloco pesado: tomba de casa em casa, como um dado, dentro de um trilho
 ## rebaixado no chão que vai do lugar dele até o interruptor
 ## (objects/floor_switch.gd). O personagem empurra andando contra ele: depois
@@ -14,6 +14,7 @@ extends Pushable
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
+const SHADOW_WIDTH := 34.0
 ## Massa do bloco, que nenhuma batida move: só o tombo o desloca.
 const LOCKED_MASS := 1000.0
 ## Ticks de esforço, empurrando sem parar, antes de o bloco começar a tombar.
@@ -54,7 +55,8 @@ var _thud_tick := -1000
 
 
 func _ready() -> void:
-	super()
+	collision_layer = Layers.SCENERY
+	collision_mask = Layers.SCENERY | Layers.ENEMY
 	mass = LOCKED_MASS
 
 

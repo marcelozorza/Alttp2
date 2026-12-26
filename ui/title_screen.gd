@@ -1,18 +1,17 @@
 extends Control
-## Tela de título: jogo novo, modo randomizado com uma semente, o Playtest (a
-## galeria de testes), as dungeons de teste e a saída, porque o jogo abre em
-## tela cheia.
+## Tela de título: continuar a partida salva, jogo novo, modo randomizado com uma
+## semente, o Playtest (a galeria de testes), as dungeons de teste e a saída, porque o
+## jogo abre em tela cheia.
 ##
-## Não há "Continuar": o jogo não tem salvamento entre sessões, vai-se até o
-## fim toda vez (decisão de Marcelo em 2026-11-13). Dentro de uma sessão, a
-## pedra de salvamento do mundo marca de onde se volta depois de uma derrota.
-## "Dungeon de teste" e "Treino" saíram do menu no mesmo dia. A tela de treino
-## continua no projeto, para os testes.
+## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
+## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
+## o botão pergunta antes. "Dungeon de teste" e "Treino" saíram do menu em 2026-11-13. A
+## tela de treino continua no projeto, para os testes.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
 
-## O menu fica à direita do Giorgino. As três opções de sempre vão direto sobre a
+## O menu fica à direita do Giorgino. As opções de sempre vão direto sobre a
 ## pintura, em letra grande, para não a tapar. As dungeons de teste ficam num painel só,
 ## em duas colunas iguais, com letra pequena e tom mais baixo, e embaixo dele vem a saída.
 const MENU_AREA := Rect2(420.0, 108.0, 212.0, 240.0)
@@ -26,7 +25,7 @@ var _paw := TitlePaw.new()
 ## O menu e a pergunta do jogo novo, que nunca aparecem juntos, e onde o cursor abre em cada um.
 var _menu: VBoxContainer
 var _question: VBoxContainer
-var _new_game: Button
+var _first: Button
 var _with_hints: Button
 
 
@@ -40,7 +39,11 @@ func _ready() -> void:
 	var options := VBoxContainer.new()
 	options.add_theme_constant_override("separation", 0)
 	_menu.add_child(options)
-	_new_game = _add_option(options, "Novo jogo", _ask.bind(true))
+	if SaveGame.exists():
+		_first = _add_option(options, "Continuar", SaveGame.resume.bind(get_tree()))
+	var new_game := _add_option(options, "Novo jogo", _ask.bind(true))
+	if _first == null:
+		_first = new_game
 	_add_option(options, "Randomizado", _on_randomized)
 	_add_option(options, "Playtest", _on_gallery)
 	_add_tests(_menu)
@@ -74,7 +77,7 @@ func _ask(asking: bool) -> void:
 ## já saiu desta tela.
 func _focus_first() -> void:
 	if is_inside_tree():
-		(_with_hints if _question.visible else _new_game).grab_focus()
+		(_with_hints if _question.visible else _first).grab_focus()
 
 
 func _add_column() -> VBoxContainer:

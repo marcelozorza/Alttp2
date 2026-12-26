@@ -12,7 +12,7 @@ extends Node2D
 ##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
 ##   verde que fechou, encerra o puxão onde ele estiver.
 ## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
-##   seguir para lá (HeavyBlock.pull). Caixa leve: anda uma casa para ele.
+##   seguir para lá (HeavyBlock.pull).
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
 ##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
 ## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
@@ -74,8 +74,6 @@ const STUN_TIME := 1.0
 const DRAG_STOP := 30.0
 ## Distância da ponta em que um ossinho solto é pego.
 const BONE_RADIUS := 14.0
-## Ticks em que a caixa leve anda a casa puxada.
-const CRATE_TICKS := 8
 
 ## Quem lançou e a direção, uma das 4 retas. Quem cria preenche.
 var player: Player
@@ -88,8 +86,6 @@ var _tip := Vector2.ZERO
 var _traveled := 0.0
 ## Inimigo ou ossinho que volta preso na ponta.
 var _carried: Node2D
-var _crate: Pushable
-var _crate_ticks := 0
 var _pull_target := Vector2.ZERO
 ## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
 var _hauled: Node2D
@@ -172,7 +168,7 @@ func _physics_process(delta: float) -> void:
 			_advance_pull(delta)
 		State.HAUL:
 			_advance_haul()
-	var loose := _state == State.BACK and not is_instance_valid(_carried) and _crate_ticks <= 0
+	var loose := _state == State.BACK and not is_instance_valid(_carried)
 	_slack = move_toward(_slack, LINE_SLACK, SLACK_STEP) if loose else 0.0
 	queue_redraw()
 
@@ -190,17 +186,14 @@ func _advance_out() -> void:
 			return
 
 
-## Volta até a mão, trazendo o que estiver preso. A caixa puxada termina a
-## casa dela mesmo que a ponta chegue antes.
+## Volta até a mão, trazendo o que estiver preso.
 func _advance_back() -> void:
-	_move_crate()
 	var to_hand := player.global_position - _tip
 	var step := REACH / OUT_TICKS
 	if to_hand.length() <= step:
 		_tip = player.global_position
 		_drag_carried()
-		if _crate_ticks <= 0:
-			_finish()
+		_finish()
 		return
 	_tip += to_hand.normalized() * step
 	_drag_carried()
@@ -257,10 +250,6 @@ func _hook(target: Object) -> void:
 		Sfx.play(&"leash_snap" if came else &"bump")
 		if not came:
 			_clink()
-	elif target is Pushable:
-		_crate = target as Pushable
-		_crate_ticks = CRATE_TICKS
-		Sfx.play(&"leash_snap")
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
@@ -312,17 +301,6 @@ func _drag_carried() -> void:
 	var motion := wanted.limit_length(room)
 	if enemy.move_and_collide(motion):
 		_carried = null
-
-
-func _move_crate() -> void:
-	if _crate_ticks <= 0:
-		return
-	_crate_ticks -= 1
-	if not is_instance_valid(_crate):
-		_crate_ticks = 0
-		return
-	if _crate.move_and_collide(-direction * ChapterMap.TILE / CRATE_TICKS):
-		_crate_ticks = 0
 
 
 ## Prende na estaca: o Giorgino vai até a casa diante dela, no lado de onde

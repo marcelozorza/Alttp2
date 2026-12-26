@@ -31,6 +31,9 @@ const WAVE_SPEED := 240.0
 ## Ticks do aperto até o meio do pulo, na mola comum e na forte.
 const RISE := 16
 const STRONG_RISE := 21
+## Ticks do aperto até a onda passar, com ela embaixo dele na saída do pulo e no pouso.
+const JUST_UP := 10
+const JUST_DOWN := 33
 ## Segundos de uma casca que volta logo, para a conferência dos cacos não esperar a inteira.
 const SHORT_REGROW := 1.2
 ## Ticks que qualquer ciclo de ataque leva, e a volta inteira da onda na sala maior.
@@ -181,15 +184,19 @@ func _check_turning() -> void:
 	_expect("%s: andando, o desenho não pisca de lado" % _name, clips.size() <= 3)
 
 
-## A onda comum se pula com a mola. A alta, só com a mola forte.
+## A onda comum se pula com a mola. A alta, só com a mola forte. O pulo que vale vale
+## inteiro, da saída do chão ao pouso.
 func _check_waves(tall: bool) -> void:
-	await _check_jump("a mola", RISE, not tall)
+	await _check_jump("no alto, a mola", RISE, not tall)
 	if tall:
 		_player.give_item(Item.Id.STRONG_SPRING)
-		await _check_jump("a mola forte", STRONG_RISE, true)
+		await _check_jump("no alto, a mola forte", STRONG_RISE, true)
+	await _check_jump("na saída do chão, a mola", JUST_UP, true)
+	await _check_jump("no pouso, a mola", JUST_DOWN, true)
+	await _check_jump("sem pular a tempo, a mola", 0, false)
 
 
-## Pula para estar no alto quando a frente da onda passa.
+## Pula tantos ticks antes de a frente da onda passar.
 func _check_jump(spring: String, rise: int, passes: bool) -> void:
 	var middle := _boss.arena.get_center()
 	var hero := middle + APART

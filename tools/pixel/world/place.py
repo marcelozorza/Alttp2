@@ -14,7 +14,6 @@ from scipy import ndimage
 from .. import palette, sdf
 from ..ground import Rng, noise, over
 from ..models import entrances
-from ..models.objects import save_stone
 from . import layout as L
 from . import canvas, meadow, scenery, terrain
 
@@ -36,8 +35,6 @@ GAPS_FROM = 0.79
 MAP_STEP = 8
 # As rampas de cada chão em que a pata marca, na ordem de world/overworld/scenery.gd.
 SOILS = (("dirt",), ("ice", "ice_floor"), ("keep_floor",), ("tan",))
-# A pedra de salvamento, que o jogo põe na casa "S": o tamanho e o pé do desenho.
-STONE = (45, 78), (21, 66)
 
 
 @functools.lru_cache(maxsize=None)
@@ -241,8 +238,6 @@ def sunless():
         _lay(leafy if name in scenery.TREES else hard, drawn, foot, x, y - 2)
     for chapter, (_name, size, (x, y)) in facades().items():
         _lay(hard, _open(chapter), facade_foot(size), x, y - FACADE_MIDDLE)
-    for y, x in np.argwhere(L.cells("S")):
-        _lay(hard, sdf.render(save_stone(), *STONE), STONE[1], int((x + 0.5) * T), int((y + 0.5) * T) + 18)
     leafy, hard = _smooth(leafy), _smooth(hard)
     grain = noise(canvas.SHAPE, (canvas.SHAPE[0] // GAPS[1], canvas.SHAPE[1] // GAPS[0]), 91)
     gaps = (grain > GAPS_FROM) & ndimage.binary_erosion(leafy, iterations=5) & ~hard
@@ -395,7 +390,7 @@ def script(nodes, painted, growing):
         '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata e barranco,',
         '## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os',
         "## algarismos as entradas (duas casas cada, com o número do capítulo), \"@\" o",
-        '## início, "S" a pedra e as letras dos inimigos de progression/map_legend.gd.',
+        '## início e as letras dos inimigos de progression/map_legend.gd.',
         "##",
         "## OBJECTS são os objetos que podem ficar na frente do personagem: a",
         "## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os",

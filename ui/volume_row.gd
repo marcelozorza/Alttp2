@@ -1,6 +1,7 @@
 class_name VolumeRow
-## Uma linha de menu que acerta um volume (audio/levels.gd): o nome e dez barras que
-## crescem. Esquerda e direita mudam um passo, confirmar também sobe um, e volta ao zero
+## Um botão de menu que acerta um volume (audio/levels.gd): o nome e dez barras que
+## crescem, na caixa dos outros botões, para se ver que se mexe nele (pedido de Marcelo em
+## 2026-12-26). Esquerda e direita mudam um passo, confirmar também sobe um, e volta ao zero
 ## depois do dez, e o clique do mouse escolhe a barra.
 ##
 ## Na pausa a música está parada, e não dá para acertar o que não se ouve. Por isso ela
@@ -14,8 +15,13 @@ const FIRST := 5
 const EMPTY := Color("3e486a")
 
 
-static func make(text: String, bus: StringName) -> Button:
-	var row := MenuKit.bare_button(text, _step.bind(bus), Fonts.SMALL)
+## O da música e o dos efeitos.
+static func both() -> Array[Button]:
+	return [_make("Música", Levels.MUSIC), _make("Efeitos", Levels.SOUNDS)]
+
+
+static func _make(text: String, bus: StringName) -> Button:
+	var row := MenuKit.button(text, _step.bind(bus), true)
 	row.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	row.pressed.connect(row.queue_redraw)
 	row.draw.connect(_draw_bars.bind(row, bus))
@@ -68,9 +74,10 @@ static func _clicks(event: InputEvent) -> bool:
 	return button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT
 
 
-## Onde começa a primeira barra: as dez ficam encostadas à direita da linha.
+## Onde começa a primeira barra: as dez ficam encostadas à direita, dentro da caixa.
 static func _left(row: Button) -> float:
-	return row.size.x - Levels.TOP * PITCH
+	var border := row.get_theme_stylebox(&"normal").get_margin(SIDE_RIGHT)
+	return row.size.x - border - Levels.TOP * PITCH
 
 
 static func _draw_bars(row: Button, bus: StringName) -> void:

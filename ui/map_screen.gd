@@ -6,7 +6,7 @@ extends CanvasLayer
 ##
 ## O botão de pausa abre a mesma tela como pausa (pedido de Marcelo em
 ## 2026-11-08): o mapa à esquerda e, no painel da direita, o título "Pausa", o
-## modo de jogo, a semente, os botões Continuar e Sair e a legenda. Aberta pelo
+## modo de jogo, a semente, os botões do menu de pausa e a legenda. Aberta pelo
 ## botão de mapa, o painel mostra só o título "Mapa", o modo e a legenda.
 ##
 ## O mapa é um pergaminho aberto sobre o piso da dungeon. As salas em que o
@@ -25,6 +25,8 @@ const PAPER_MARGIN := 16.0
 const PANEL := Rect2(464.0, 2.0, 174.0, 356.0)
 const PANEL_MARGIN := 18.0
 const LEGEND_MARGIN := 10.0
+## O mínimo entre um nome da segunda coluna e a borda do painel.
+const LEGEND_EDGE := 8.0
 ## Pixels de arte por casa, no mínimo e no máximo.
 const MIN_SCALE := 3
 const MAX_SCALE := 12
@@ -39,7 +41,8 @@ const ROOM_DROP := Vector2(2.0, 2.0)
 const SUBTITLE_LINE := 14.0
 const LEGEND_LINE := 15.0
 ## Na pausa a legenda divide o painel com os botões e o volume. Com linhas mais baixas que
-## isto, em que uma letra encosta na outra, o chão sai dela e fica só na tela de mapa.
+## isto, em que uma letra encosta na outra, o chão sai dela e fica só na tela de mapa. Se
+## ainda não couber, o que fecha o caminho também vai de dois em dois, de nome curto.
 const LEGEND_TIGHT := 12.0
 ## O vão entre dois grupos da legenda, com o fio no meio, e o tom do último.
 const LEGEND_GAP := 5.0
@@ -88,6 +91,22 @@ const NAMES := {
 	&"drop": "Queda",
 }
 
+const SHORT_NAMES := {
+	ChapterMap.Block.LOCKED: "Cadeado",
+	ChapterMap.Block.BOSS_DOOR: "Do chefe",
+	ChapterMap.Block.CRACKED: "Rachada",
+	ChapterMap.Block.BOARDED: "Tábua",
+	ChapterMap.Block.IRON_WALL: "Muralha",
+	ChapterMap.Block.FIRE_WALL: "Fogo",
+	ChapterMap.Block.SHUTTER: "Arena",
+	ChapterMap.Block.BARRIER: "Azul",
+	ChapterMap.Block.BARRIER_ALT: "Laranja",
+	ChapterMap.Block.TORCH_DOOR: "Tochas",
+	ChapterMap.Block.TIMED_GATE: "Placa",
+	ChapterMap.Block.EYE_DOOR: "Olho",
+	ChapterMap.Block.PINWHEEL_DOOR: "Cata-vento",
+}
+
 var _canvas := Control.new()
 ## Aberto pelo botão de pausa: o painel mostra os botões do menu.
 var _as_pause := false
@@ -100,9 +119,10 @@ var _origin := Vector2.ZERO
 var _cell := 1.0
 ## Tema da sala atual, para o piso debaixo do pergaminho.
 var _theme: DungeonTheme
-## Itens da legenda, por chave de NAMES, a coluna e a linha de cada um, quantos fios separam
-## os grupos e as amostras de cor, uma embaixo da outra.
+## Itens da legenda, por chave de NAMES, o nome, a coluna e a linha de cada um, quantos fios
+## separam os grupos e as amostras de cor, uma embaixo da outra.
 var _legend: Array = []
+var _names: Array[String] = []
 var _cells: Array[Vector2i] = []
 var _threads := 0
 var _samples: ArtTexture
@@ -142,7 +162,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Abre o mapa e para o jogo. Com pause_menu, é a tela de pausa: o painel
-## ganha os botões Continuar e o de sair do menu de pausa.
+## ganha os botões do menu de pausa.
 func open(pause_menu: PauseMenu = null) -> void:
 	_as_pause = pause_menu != null
 	_pause_menu = pause_menu
@@ -176,9 +196,11 @@ func _build_buttons() -> void:
 	_buttons.position.y = _legend_top
 	var resume := MenuKit.button("Continuar", close, true)
 	_buttons.add_child(resume)
+	if Progress.active:
+		_buttons.add_child(SaveButton.make(true))
 	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
-	_buttons.add_child(VolumeRow.make("Música", Levels.MUSIC))
-	_buttons.add_child(VolumeRow.make("Efeitos", Levels.SOUNDS))
+	for row: Button in VolumeRow.both():
+		_buttons.add_child(row)
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
 	resume.grab_focus()
 
@@ -232,6 +254,8 @@ func _paint_map() -> void:
 	_lay_legend(NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key)))
 	if _as_pause and _legend_line() < LEGEND_TIGHT:
 		_lay_legend(_legend.filter(func(key: Variant) -> bool: return _group_of(key) != 2))
+	if _as_pause and _legend_line() < LEGEND_TIGHT:
+		_lay_legend(_legend, true)
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
 
 
@@ -303,20 +327,26 @@ static func _group_of(key: Variant) -> int:
 
 
 ## Põe os itens na legenda, um por linha. Os sinais vão de dois em dois, menos o de nome
-## comprido, que não cabe na segunda coluna.
-func _lay_legend(items: Array) -> void:
+## comprido, que não cabe na segunda coluna. Com short, o resto também, de nome curto.
+func _lay_legend(items: Array, short := false) -> void:
 	_legend = items
+	_names.clear()
 	_cells.clear()
 	_threads = 0
-	var half := PANEL.size.x - 2.0 * LEGEND_MARGIN - LEGEND_HALF - LEGEND_NAME.x
+	var half := PANEL.size.x - LEGEND_MARGIN - LEGEND_EDGE - LEGEND_HALF - LEGEND_NAME.x
 	var cell := Vector2i(1, -1)
 	var group := 0
+	var reach := 0.0
 	for key: Variant in items:
 		if _group_of(key) != group:
 			group = _group_of(key)
 			_threads += 1
-		var short := Fonts.width_of(Fonts.SMALL, NAMES[key]) <= half
-		var beside := cell.x == 0 and group == 0 and short
+			cell.x = 1
+		_names.append(SHORT_NAMES.get(key, NAMES[key]) if short else NAMES[key])
+		var width := Fonts.width_of(Fonts.SMALL, _names.back())
+		var fits := width <= half and reach < LEGEND_HALF
+		var beside := cell.x == 0 and fits and (short or group == 0)
+		reach = LEGEND_NAME.x + width
 		cell = Vector2i(1, cell.y) if beside else Vector2i(0, cell.y + 1)
 		_cells.append(cell)
 
@@ -351,8 +381,7 @@ func _draw_legend() -> void:
 			_mark(clip, spots[i] + side / 2.0)
 	for i: int in _legend.size():
 		var at := spots[i] + LEGEND_NAME
-		var text: String = NAMES[_legend[i]]
 		var color := FLOOR_TEXT if _group_of(_legend[i]) == 2 else MenuKit.TEXT
 		_canvas.draw_string(
-			Fonts.SMALL, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, color
+			Fonts.SMALL, at, _names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Fonts.SMALL_SIZE, color
 		)

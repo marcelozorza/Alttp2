@@ -1,8 +1,8 @@
 class_name Levels
 ## O volume que o jogador dá à música e aos efeitos, de 0 a 10. No 10 o jogo soa como foi
 ## mixado (default_bus_layout.tres), e cada passo abaixo disso baixa o barramento inteiro,
-## pela curva em que o 5 se ouve como a metade. Vale até fechar o jogo, que não grava
-## nada em disco.
+## pela curva em que o 5 se ouve como a metade. Vale até fechar o jogo: a partida salva
+## não o guarda.
 
 const TOP := 10
 const MUSIC := &"Music"

@@ -175,8 +175,7 @@ func _doorstep(entrance: DungeonEntrance) -> Array[Vector2i]:
 	return [cell + Vector2i.LEFT, cell]
 
 
-## Do início, sem item nenhum, há caminho a pé até a frente de cada entrada e
-## até a pedra.
+## Do início, sem item nenhum, há caminho a pé até a frente de cada entrada.
 func _check_world_reach(world: Node) -> void:
 	var player: Player = world.get("_player")
 	var map: ChapterMap = world.get("map")
@@ -528,7 +527,22 @@ func _take_relic(chapter: Chapter, number: int) -> bool:
 	return end.visible
 
 
-## Tela de fim e volta ao mundo, com as conferências da volta.
+## Salva na tela de fim, esvazia a memória como quem fecha o jogo, abre e continua.
+func _save_and_reopen(end: EndScreen) -> void:
+	(await _awake_button("Salvar", end)).pressed.emit()
+	_check("a tela de fim salva a partida", _button("Salvo", end) != null)
+	get_tree().paused = false
+	Progress.start_new()
+	Progress.active = false
+	Flow.go_to_title(get_tree())
+	await _wait_scene(Flow.TITLE_SCENE, 60)
+	var resume := _button("Continuar")
+	_check("o título oferece continuar", resume != null)
+	resume.pressed.emit()
+
+
+## Tela de fim e volta ao mundo, com as conferências da volta. Uma sim, outra não, a volta
+## é por salvar, fechar o jogo e continuar.
 func _leave(chapter: Chapter, number: int) -> bool:
 	var end: EndScreen = chapter.get("_end_screen")
 	var last := number == ORDER[-1]
@@ -545,7 +559,10 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	_check("botão Voltar ao mundo", back != null)
 	if back == null:
 		return false
-	back.pressed.emit()
+	if number % 2 == 1:
+		await _save_and_reopen(end)
+	else:
+		back.pressed.emit()
 	if not await _wait_scene(Flow.OVERWORLD_SCENE, 60):
 		_check("volta ao mundo", false)
 		return false
@@ -606,8 +623,8 @@ func _fall(scene: Node, player: Player, button_text: String) -> bool:
 	return true
 
 
-## Derrota no mundo: tentar de novo recarrega o mundo, com o Giorgino na pedra,
-## a vida cheia e o progresso de antes.
+## Derrota no mundo: tentar de novo recarrega o mundo, com o Giorgino no início, a
+## vida cheia e o progresso de antes.
 func _check_world_defeat(world: Node, player: Player) -> bool:
 	var done := Progress.chapters_done
 	var health := Progress.max_health
@@ -618,11 +635,11 @@ func _check_world_defeat(world: Node, player: Player) -> bool:
 	if not again:
 		return false
 	var fresh: Player = _scene().get("_player")
-	var stone := (_scene().get("map") as ChapterMap).find("S")
+	var start := (_scene().get("map") as ChapterMap).find("@")
 	_check(
-		"derrota no mundo: na pedra, vida %d/%d, progresso mantido" % [fresh.health, health],
+		"derrota no mundo: no início, vida %d/%d, progresso mantido" % [fresh.health, health],
 		(
-			ChapterMap.cell_of(fresh.global_position) == stone + Vector2i.DOWN
+			ChapterMap.cell_of(fresh.global_position) == start
 			and fresh.health == health
 			and Progress.chapters_done == done
 			and not get_tree().paused

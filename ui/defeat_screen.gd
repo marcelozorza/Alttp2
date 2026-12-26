@@ -3,13 +3,17 @@ extends CanvasLayer
 ## Tela de derrota. Quando o personagem perde toda a vida, ele cai, e depois
 ## de um instante o jogo para e a escuridão se fecha em volta dele. O título, em
 ## brasa, e o painel dos botões chegam do lado que sobra, sem encostar na luz:
-## tentar de novo, que recomeça a dungeon do início, com o que o personagem tinha
-## ao entrar (decisão de Marcelo em 2026-11-06), ou sair.
+## tentar de novo ou sair.
 ##
-## No modo randomizado a morte volta ao estado da última pedra de salvamento
-## tocada na sessão, ou ao começo da semente se nenhuma foi tocada (decisão
-## dele em 2026-11-13. Antes, desde 2026-11-07, a morte perdia tudo). O estado
-## volta assim que a tela aparece, e os botões são voltar ao mundo ou ao menu.
+## Tentar de novo começa na entrada da dungeon. Quem já chegou ao chefe a acha como a
+## deixou, com os itens, as portas e os baús, e o resto a recomeça com o que tinha ao
+## entrar (pedidos de Marcelo em 2026-12-26 e em 2026-11-06, ver DungeonState).
+##
+## No modo randomizado, antes do chefe, a morte volta ao último salvamento da partida, ou ao
+## começo da semente se não houve nenhum (o salvamento tomou em 2026-12-26 o
+## lugar da pedra do mundo, que marcava o ponto de volta desde 2026-11-13). O
+## estado volta assim que a tela aparece, e os botões são seguir dali ou ir ao
+## menu.
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
 ## que também confirma, não escolha nada por acidente.
@@ -31,6 +35,7 @@ const TITLE_COLOR := Color("f27057")
 const MARGIN := 8.0
 const PADDING := Vector2(8.0, 12.0)
 const BUTTON_WIDTH := 192.0
+const RETRY := "Tentar de novo"
 
 ## Texto do botão de sair.
 @export var exit_text := "Sair do capítulo"
@@ -39,6 +44,10 @@ const BUTTON_WIDTH := 192.0
 
 var _player: Player
 var _buttons: Array[Button] = []
+## O que a derrota mantém, quando há o que dizer.
+var _note: Label
+## O Giorgino já chegou ao chefe, e a dungeon fica como está.
+var _keeps_dungeon := false
 var _veil := Spotlight.new(SHADE)
 ## O título e o painel, que chegam juntos.
 var _block: Control
@@ -51,16 +60,11 @@ func _ready() -> void:
 	visible = false
 	add_child(_veil)
 	_block = MenuKit.titled_block(self, MenuKit.label("Derrota", Fonts.TITLE, TITLE_COLOR))
-	if _seed_mode():
-		var from_stone := not Progress.checkpoint.is_empty()
-		var note := "Você volta da última pedra tocada." if from_stone else "Você volta ao começo."
-		_block.add_child(MenuKit.label(note))
-		var retry := "Voltar da pedra" if from_stone else "Recomeçar a semente"
-		_buttons.append(MenuKit.button(retry, _on_retry))
-		_buttons.append(MenuKit.button("Menu", _on_exit))
-	else:
-		_buttons.append(MenuKit.button("Tentar de novo", _on_retry))
-		_buttons.append(MenuKit.button(exit_text, _on_exit))
+	_note = MenuKit.label("")
+	_note.visible = false
+	_block.add_child(_note)
+	_buttons.append(MenuKit.button(RETRY, _on_retry))
+	_buttons.append(MenuKit.button("Menu" if _seed_mode() else exit_text, _on_exit))
 	var column := MenuKit.panel_column(_block, PADDING)
 	_panel = column.get_parent()
 	for button: Button in _buttons:
@@ -87,15 +91,31 @@ func _on_player_died() -> void:
 	get_tree().paused = true
 	Music.play(&"defeat")
 	visible = true
+	_settle()
 	_close_in()
-	if _seed_mode():
-		Progress.restore_checkpoint()
 	for button: Button in _buttons:
 		button.disabled = true
 	await get_tree().create_timer(INPUT_DELAY).timeout
 	for button: Button in _buttons:
 		button.disabled = false
 	_buttons[0].grab_focus()
+
+
+## Decide o que a derrota mantém e diz.
+func _settle() -> void:
+	var chapter := Chapter.find(get_tree())
+	_keeps_dungeon = chapter != null and DungeonState.survives_defeat(chapter)
+	if _keeps_dungeon:
+		_tell("Itens, portas e baús ficam.")
+	elif _seed_mode():
+		_tell("Você volta de onde salvou." if SaveGame.has_rewind() else "Você volta ao começo.")
+		_buttons[0].text = "Continuar"
+		SaveGame.rewind()
+
+
+func _tell(note: String) -> void:
+	_note.text = note
+	_note.visible = true
 
 
 ## A luz se fecha no Giorgino caído, e o painel entra pelo lado mais longe, no meio da
@@ -131,8 +151,11 @@ func _gap_to(light: Vector2, place: Vector2, size: Vector2) -> float:
 
 
 func _on_retry() -> void:
-	if _seed_mode():
-		Flow.go_to_overworld(get_tree())
+	if _keeps_dungeon:
+		DungeonState.keep(Chapter.find(get_tree()))
+		Flow.restart_scene(get_tree())
+	elif _seed_mode():
+		SaveGame.reopen(get_tree())
 	else:
 		Flow.restart_scene(get_tree())
 

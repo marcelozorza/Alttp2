@@ -3,8 +3,9 @@ extends CanvasLayer
 ## Tela de fim do capítulo. Funciona com o jogo pausado e tem dois tempos: a
 ## luz se fecha no Giorgino, que comemora com a relíquia sobre a cabeça, e
 ## depois ele aparece grande, rindo, ao lado do painel com o tempo e os baús
-## abertos. No jogo contínuo, o primeiro botão volta ao mundo, na entrada da
-## dungeon. No treino, volta ao menu de título.
+## abertos. No jogo contínuo, o primeiro botão salva a partida (pedido de Marcelo
+## em 2026-12-26), e o segundo volta ao mundo, na entrada da dungeon. No treino,
+## volta ao menu de título.
 ##
 ## Na comemoração só se ouve o toque da relíquia. A fanfarra entra com o
 ## retrato, e a música do fim do jogo, com a manhã da vitória.
@@ -40,6 +41,10 @@ const RAYS_AT := Vector2(128.0, 190.0)
 const RAYS_REACH := 330.0
 const RAYS_COLOR := Color(0.98, 0.74, 0.30, 0.34)
 const PANEL_MARGIN := 12.0
+## A folga do painel. Com a nota, ele aperta para caber na tela com o botão de salvar.
+const PADDING := Vector2(24.0, 16.0)
+const TIGHT_PADDING := Vector2(24.0, 8.0)
+const TIGHT_GAP := 4
 ## O que o jogador precisa saber ao sair da dungeon de teste (pedido de
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
@@ -120,7 +125,9 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	_title = MenuKit.title(title)
 	_block = MenuKit.titled_block(self, _title)
 	_block.visible = false
-	var column := MenuKit.panel_column(_block)
+	var column := MenuKit.panel_column(_block, TIGHT_PADDING if note else PADDING)
+	if note:
+		column.add_theme_constant_override("separation", TIGHT_GAP)
 	for result: Array in results:
 		column.add_child(_result_line(result[0], result[1], result[2]))
 	if note:
@@ -128,7 +135,8 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	var leave := Flow.leave_chapter.bind(get_tree())
 	var again := MenuKit.button("Jogar de novo", Flow.restart_scene.bind(get_tree()))
 	if Progress.active:
-		_buttons = [MenuKit.button("Voltar ao mundo", leave), again]
+		var back := MenuKit.button("Voltar ao mundo", leave)
+		_buttons = [_save_button(back), back, again]
 	else:
 		_buttons = [again, MenuKit.button("Menu", leave)]
 	_main = _buttons[0]
@@ -141,6 +149,17 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 		widest = maxf(widest, button.get_combined_minimum_size().x)
 	for button: Button in _buttons:
 		button.custom_minimum_size.x = widest
+
+
+## Depois de salvar, o cursor já desce para o botão seguinte.
+func _save_button(next: Button) -> Button:
+	var save := SaveButton.make()
+	save.pressed.connect(
+		func() -> void:
+			if save.text == SaveButton.DONE:
+				next.grab_focus()
+	)
+	return save
 
 
 ## Um resultado: o sinal, o nome dele à esquerda e o valor à direita.

@@ -1,13 +1,13 @@
 """Mapa do mundo de chegada e onde fica cada objeto.
 
 São 40 por 26 casas: duas telas de largura. O planalto ao norte tem as
-entradas na linha de árvores, a pedra, o lago e a torre. O barranco tem a
+entradas na linha de árvores, a praça, o lago e a torre. O barranco tem a
 escada, a cachoeira e a mina cavada nele. A baixada tem o rio com a ponte, o
 início, a colina da dungeon de teste, o canil e o moinho.
 
 Legenda: "#" mata e barranco, "~" água, "o" objeto que barra, "." grama, ","
-caminho, ponte e escada, os algarismos as entradas (duas casas cada), "@" o
-início e "S" a pedra.
+caminho, ponte e escada, os algarismos as entradas (duas casas cada) e "@" o
+início.
 """
 
 T = 48
@@ -21,7 +21,7 @@ MAP = [
     "##..,,,,,...o,,,,o....o.,,......,,,,,.##",
     "###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo###",
     "###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo.##",
-    "##.....~~~~~.......,,S.............oo.##",
+    "##.....~~~~~.......,,..............oo.##",
     "##....~~~~~~~oo....,,.o...o..oo..o.66.##",
     "##.....~~~~~.......,,..............,,,##",
     "###################,,###################",

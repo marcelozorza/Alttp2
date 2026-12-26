@@ -1,13 +1,14 @@
 extends PlayTest
-## Sair de uma dungeon e voltar, no modo randomizado, rodado pelo Godot sem tela
-## junto com o teste de fumaça (tools/run_smoke_test.sh):
+## Sair de uma dungeon e voltar, e cair no chefe e tentar de novo, rodado pelo Godot sem
+## tela junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/return_test.tscn
 ##
 ## "Tudo fica como deixei" (Marcelo, 2026-11-13). Em cada dungeon, resolve metade
 ## do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
-## resolve o resto, vence o chefe e compara outra vez. No fim, a derrota: com a
-## pedra tocada, volta ao que era naquele toque, e sem ela, ao começo.
+## resolve o resto, vence o chefe e compara outra vez. Depois, a derrota antes do
+## chefe: com a partida salva, volta ao que era ao salvar, e sem ela, ao começo. No
+## fim, no modo original, a derrota no chefe de cada dungeon, que mantém tudo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -17,6 +18,8 @@ const SETTLE := 20
 const DEFEAT := 80
 ## Mortes seguidas que esvaziam uma arena de várias levas.
 const WAVES := 8
+## As cercas que o cristal troca.
+const BARRIERS: Array[ChapterMap.Block] = [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
 
 
 func _run() -> void:
@@ -35,6 +38,9 @@ func _run() -> void:
 		await _check_cleared_room()
 	await _check_defeat()
 	await _check_original()
+	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
+		await _check_boss_defeat(number)
+	await _check_seed_boss_defeat()
 	await _finish_checks("VOLTA")
 
 
@@ -237,25 +243,25 @@ func _check_defeat() -> void:
 	await _frames(SETTLE)
 	var kept := _portrait()
 	await _leave()
-	Progress.mark_checkpoint()
+	SaveGame.save(get_tree())
 	var tools := Progress.tools
 	await _enter(1)
 	await _solve(1)
 	await _fall()
-	_expect("derrota com a pedra: as ferramentas são as do toque", Progress.tools == tools)
+	_expect("derrota com a partida salva: as ferramentas de então", Progress.tools == tools)
 	await _enter(1)
-	_compare("derrota com a pedra", kept)
+	_compare("derrota com a partida salva", kept)
 	await _begin(SEED)
 	await _enter(1)
 	var fresh := _portrait()
 	await _solve(1)
 	await _fall()
 	_expect(
-		"derrota sem a pedra: a semente recomeça sem nada",
+		"derrota sem nada salvo: a semente recomeça sem nada",
 		Progress.tools == 0 and Progress.opened.is_empty() and Progress.dungeons.is_empty()
 	)
 	await _enter(1)
-	_compare("derrota sem a pedra", fresh)
+	_compare("derrota sem nada salvo", fresh)
 
 
 ## O Giorgino cai, a tela de derrota aparece e ele volta ao mundo.
@@ -282,3 +288,88 @@ func _check_original() -> void:
 	await _leave()
 	await _enter(1)
 	_compare("modo original, saída no meio", fresh)
+
+
+# --- Derrota no chefe -----------------------------------------------------
+
+
+## No modo original, quem cai antes do chefe recomeça do zero. Quem cai na sala dele acha
+## tudo como deixou, renasce na entrada com a vida cheia, e o chefe está inteiro. Quem
+## volta para outra tentativa e cai no caminho também não perde nada.
+func _check_boss_defeat(number: int) -> void:
+	await _leave()
+	Progress.start_new()
+	await _enter(number)
+	var what := "%s, derrota no chefe" % _name()
+	var start := _player.global_position
+	var fresh := _portrait()
+	await _solve(1)
+	_chapter.rooms.visited.erase(_boss_room())
+	await _fall_and_retry()
+	_compare("%s, antes dele" % what, fresh)
+	await _solve(1)
+	await _place(_floor_of(_boss_room()))
+	var kept := _portrait()
+	for round_name: String in ["na sala", "no caminho de volta"]:
+		var ticks := _chapter.elapsed_ticks
+		await _fall_and_retry()
+		_compare_kept("%s, %s" % [what, round_name], kept, fresh)
+		_expect(
+			"%s, %s: renasce na entrada, com a vida cheia" % [what, round_name],
+			(
+				_player.global_position.distance_to(start) < 2.0
+				and _player.health == _player.max_health
+			)
+		)
+		_expect("%s, %s: o tempo segue" % [what, round_name], _chapter.elapsed_ticks >= ticks)
+		var boss := _find(Boss) as Boss
+		_expect(
+			"%s, %s: o chefe está inteiro" % [what, round_name],
+			boss != null and boss.health == boss.max_health
+		)
+	await _leave()
+	await _enter(number)
+	_compare("%s: sair da dungeon ainda a recomeça" % what, fresh)
+
+
+## Numa semente vale o mesmo, e nada volta ao salvamento.
+func _check_seed_boss_defeat() -> void:
+	await _begin(SEED)
+	await _enter(1)
+	var fresh := _portrait()
+	await _solve(1)
+	await _place(_floor_of(_boss_room()))
+	var kept := _portrait()
+	await _fall_and_retry()
+	_compare_kept("semente, derrota no chefe", kept, fresh)
+	await _come_back("semente, depois da derrota no chefe")
+
+
+func _boss_room() -> Rect2i:
+	return _chapter.rooms.home_of(_find(Boss))
+
+
+## Cai e aperta o primeiro botão da tela de derrota.
+func _fall_and_retry() -> void:
+	_player.invulnerable = false
+	_player.take_hit(1000, Vector2.DOWN)
+	var retry := await _awake_button("Tentar de novo")
+	_expect("derrota: a tela oferece tentar de novo", retry != null)
+	retry.pressed.emit()
+	await _frames(CHANGE)
+	_chapter = Chapter.find(get_tree())
+	_player = _chapter.player()
+	_player.invulnerable = true
+
+
+## As cercas de cristal voltam ao começo, e o resto fica como estava.
+func _compare_kept(what: String, kept: Dictionary, fresh: Dictionary) -> void:
+	var expected := kept.duplicate()
+	for crystal: Crystal in _in_chapter(Crystal):
+		var key := "cristal %s" % crystal.position
+		expected[key] = fresh[key]
+	for node: Node2D in _chapter.get_node("Obstacles").get_children():
+		if node is MechDoor and (node as MechDoor).kind in BARRIERS:
+			var key := "passagem %s" % ChapterMap.cell_of(node.position)
+			expected[key] = fresh[key]
+	_compare(what, expected)

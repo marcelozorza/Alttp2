@@ -42,6 +42,8 @@ var _failures := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Um arquivo para cada teste, que o fim apaga: nenhum mexe na partida de quem joga.
+	SaveGame.path = "user://teste_%d.json" % OS.get_process_id()
 	# Sem tela, a janela do Godot tem 64 pixels de lado, e o que dorme fora dela não
 	# acordaria. O teste vê o mesmo tanto do mundo que o jogo mostra.
 	var window := get_tree().root
@@ -96,10 +98,16 @@ func _expect(what: String, passed: bool) -> void:
 func _finish(summary: String) -> void:
 	print(summary)
 	Loadout.reset()
+	_delete_save()
 	# Som tocando na saída vira aviso de recurso preso.
 	_hush()
 	await _frames(10)
 	get_tree().quit()
+
+
+func _delete_save() -> void:
+	if FileAccess.file_exists(SaveGame.path):
+		DirAccess.remove_absolute(SaveGame.path)
 
 
 ## Cala a música e os efeitos.

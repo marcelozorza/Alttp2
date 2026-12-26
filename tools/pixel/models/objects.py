@@ -18,11 +18,8 @@ RED = Material("red", gloss=0.35, shift=0.0)
 DARK = Material("coat", shift=-0.3)
 STONE = Material("slate", shift=0.05, gloss=0.1)
 STONE_LOW = Material("slate", shift=-0.08)
-STONE_LIGHT = Material("slate", shift=0.16)
 WOOD = grain("wood", shift=0.02, axis=0)
 WOOD_UP = grain("wood", shift=0.0, axis=1)
-WOOD_DEEP = grain("wood", shift=-0.02, axis=2)
-GLOW_GOLD = Material("gold", glow=0.95)
 WARM = Material("gold", glow=0.72)
 LID = Material("red", gloss=0.35, shift=-0.12)
 LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
@@ -40,18 +37,6 @@ def _gleaming(at):
         return {}, np.select([away < 1.7, away < 3.4], [0.50, 0.18], 0.0).astype(np.float32)
 
     return Material("gold", gloss=0.7, shift=0.03, paint=paint)
-
-
-PAW = [
-    "..kk..kk..",
-    "..kk..kk..",
-    "k........k",
-    "kk.kkkk.kk",
-    "k.kkkkkk.k",
-    "..kkkkkk..",
-    "..kkkkkk..",
-    "...kkkk...",
-]
 
 
 # Quantos graus a tampa do baú gira até encostar atrás, e o raio dos cantos dela.
@@ -164,24 +149,6 @@ def chest(t, full=True, gleam=None):
     return m
 
 
-def crate():
-    """Caixa leve de ripas, com cantoneiras."""
-    m = Model()
-    wide, tall, half = 22.4, 14.6, 13.0
-    m.box((0, tall, -half), (wide - 1.5, tall - 1, half - 1.5), WOOD, round=0.6)
-    for y in (3.0, 2 * tall - 3.0):
-        m.box((0, y, -0.8), (wide, 2.8, 1.8), WOOD, round=0.8)
-        m.box((0, y, -2 * half + 0.8), (wide, 2.8, 1.8), WOOD, round=0.8)
-    for x in (-wide + 2.6, wide - 2.6):
-        m.box((x, tall, -0.6), (2.8, tall, 2.2), WOOD_UP, round=0.8)
-        m.box((x, 2 * tall - 1.0, -half), (2.8, 1.8, half), WOOD_DEEP, round=0.8)
-    m.box((0, tall, -0.4), (2.6, 21.5, 1.4), WOOD_UP, rot=(0, 0, 54), round=0.7)
-    for x in (-wide + 2.6, wide - 2.6):
-        for y in (3.0, 2 * tall - 3.0):
-            m.ball((x, y, 2.0), 1.2, IRON)
-    return m
-
-
 def _inlay(gem, local, _model, _part):
     """Moldura rebaixada igual nas seis faces do bloco pesado, com o losango no meio."""
     a = np.sort(np.abs(local), axis=1)
@@ -233,27 +200,6 @@ def stake():
     m.cylinder((0, 19.6, z), 7.2, 1.8, IRON, round=0.8)
     m.ring((0, middle, z), radius, 3.0, STEEL, rot=(90, 0, 0))
     m.box((0, middle - radius - 0.5, z + 1.0), (4.6, 3.4, 5.0), IRON, round=1.2)
-    return m
-
-
-def save_stone(lit=0.0, gleam=None):
-    """Totem com a pata gravada. Aceso, a pata e a bacia brilham em ouro. gleam é o lugar do
-    risco de luz no ouro do que está em repouso."""
-    m = Model()
-    z = -8
-    gold = _gleaming(gleam)
-    m.box((0, 2.2, z), (19, 2.2, 13), STONE_LOW, round=1.4)
-    m.box((0, 6.0, z), (15.5, 2.4, 9.5), STONE, round=1.4)
-    m.box((0, 25, z), (12.5, 18, 5.6), STONE_LIGHT, round=2.4)
-    m.cylinder((0, 43, z), 12.6, 5.6, STONE_LIGHT, rot=(90, 0, 0), round=2.2)
-    m.ring((0, 43, z + 4.4), 9.4, 1.5, gold if not lit else GLOW_GOLD, rot=(90, 0, 0))
-    m.box((0, 17, z + 5.0), (8.6, 1.4, 1.3), gold, round=0.6)
-    m.box((0, 12.6, z + 5.0), (8.6, 1.4, 1.3), gold, round=0.6)
-    color = {"k": "#fff4b8" if lit > 0.5 else "#fbd45e" if lit else "#282f4a"}
-    m.stamp((0, 42.4, z + 8), PAW, color, depth=9)
-    m.stamp((0, 28.4, z + 8), ["..k..", ".kkk.", "kkkkk", ".kkk.", "..k.."], color, depth=9)
-    for x in (-15.5, 15.5):
-        m.ball((x, 6.6, z + 6), (3.4, 2.4, 3.0), Material("green", shift=0.0))
     return m
 
 

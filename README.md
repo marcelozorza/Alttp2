@@ -1,6 +1,6 @@
 # Giorgino
 
-Giorgino é um cachorro, e este é o jogo dele: uma aventura vista de cima, original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. São oito dungeons ligadas por um mundo pequeno, cada uma com o seu mapa, o seu item e o seu chefe, e uma dungeon de treino antes delas. Não há salvamento: cada partida vai até o fim. Um segundo modo, o randomizado, embaralha os itens entre as dungeons.
+Giorgino é um cachorro, e este é o jogo dele: uma aventura vista de cima, original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. São oito dungeons ligadas por um mundo pequeno, cada uma com o seu mapa, o seu item e o seu chefe, e uma dungeon de treino antes delas. Um segundo modo, o randomizado, embaralha os itens entre as dungeons.
 
 Visão, princípios e decisões estão em [docs/design.md](docs/design.md). O estudo das dungeons de referência e as regras tiradas dele estão em [docs/referencias.md](docs/referencias.md).
 
@@ -16,13 +16,14 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 
 ## Menu
 
-- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, com a dungeon de teste logo à frente. A entrada de cada dungeon abre quando a anterior é vencida, e a de uma dungeon vencida fica com o medalhão de cima da porta em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Encostar na pedra do mundo enche a vida e marca o ponto de volta da sessão. Sair de uma dungeon no meio perde o que foi feito nela. Um cronômetro conta o tempo de jogo, para na pausa, e a tela de vitória mostra o total.
-- **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. Morrer volta ao último toque na pedra do mundo, com o que se tinha ali. Sem pedra tocada, a semente recomeça. O número aparece na pausa e na tela de vitória.
+- **Continuar.** Aparece quando há uma partida salva. Salva-se pela pausa, em qualquer lugar, e na tela de fim de cada dungeon. Quem salva no mundo volta ao ponto em que estava, e quem salva no meio de uma dungeon, à porta dela, como estava ao entrar.
+- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, com a dungeon de teste logo à frente. A entrada de cada dungeon abre quando a anterior é vencida, e a de uma dungeon vencida fica com o medalhão de cima da porta em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Sair de uma dungeon no meio perde o que foi feito nela. Um cronômetro conta o tempo de jogo, para na pausa, e a tela de vitória mostra o total.
+- **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. Morrer antes do chefe volta ao último salvamento, e sem nenhum a semente recomeça. O número aparece na pausa e na tela de vitória.
 - **Playtest.** A galeria: quatro salas com inimigos, chefes, bloqueios e itens, em que o Giorgino não perde vida.
 - **Fortaleza, Caverna, Templo, Lago gelado, Torre e Jardim.** Seis dungeons de teste, fora do jogo.
 - **Sair.** Fecha o jogo.
 
-O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo recomeça a dungeon do início, com o que ele tinha ao entrar nela.
+O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo recomeça a dungeon do início, com o que ele tinha ao entrar nela. Quem já chegou ao chefe volta à entrada com os itens, as portas e os baús como estavam.
 
 ## As dungeons
 
@@ -72,7 +73,7 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 - **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso.
 - **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
 - **Osso bumerangue:** vai até 6 casas e volta. Aciona cristal, olho de pedra e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
-- **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas, caixas e inimigos leves.
+- **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas e inimigos leves.
 - **Orelhas de voo:** o Giorgino flutua enquanto o botão for apertado no ritmo, uma batida a cada meio segundo. Fora do ritmo, ele desce, e em cima de um buraco, cai.
 - **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.
 - **Coleira de fusão:** não vai para botão. Com ela, apertar dois itens juntos faz uma combinação:
@@ -153,7 +154,7 @@ Cada chefe é o exame do item da dungeon dele:
 - `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
 - `mechanics/` mecanismos de sala: arena, cristal, tochas, placa, olho, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
-- `objects/` objetos do mundo: a caixa leve, o bloco pesado, o interruptor, a estaca e a placa de mensagem.
+- `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.
 - `enemies/` inimigos e chefes.
 - `progression/` leitura dos dados de cada dungeon, o mapa em texto, a lógica que diz se ela tem saída, o sorteio das sementes, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).
 - `ui/` menus, HUD, mapa, telas de fim e a fonte.

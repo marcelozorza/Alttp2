@@ -1,11 +1,13 @@
 class_name Shockwave
 extends Node2D
-## Onda de choque que corre pelo chão a partir da pancada do chefe. Só machuca
-## quem está no chão: no ar, com o pulo da mola, ela passa por baixo.
+## Onda de choque que corre pelo chão a partir da pancada do chefe. Só machuca quem está no
+## chão. Do instante em que o Giorgino sai dele até as patas encostarem de novo, ela passa
+## por baixo, e a que passava ali na hora do pouso não o pega mais (pedido de Marcelo em
+## 2026-12-26, que levava dano no começo e no fim do arco do pulo).
 ##
-## A onda alta, do colosso, é mais grossa e sobe mais: o pulo comum não passa
-## dela, só o pulo da mola forte. É o exame da melhoria, como a onda comum é o
-## exame da mola.
+## A onda alta, do colosso e do Rei de Ferro enfurecido, é mais grossa e sobe mais: o pulo
+## comum não passa dela, só o da mola forte, também do começo ao fim. É o exame da
+## melhoria, como a onda comum é o exame da mola.
 ##
 ## O desenho é o próprio piso da sala, que levanta numa crista
 ## (shockwave.gdshader) e solta poeira e pedras do tema por onde passa. As
@@ -26,8 +28,6 @@ const TALL_HOP := 34.0
 ## Volta entre uma pedra e a seguinte: a das sementes do girassol, que não
 ## forma fileira.
 const GOLDEN_TURN := 2.399963
-## Altura dos pés que a onda alta exige, acima do pico do pulo comum.
-const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
 ## Casas em volta da sala que o desenho ainda lê, sob a barra do HUD.
 const ROOM_MARGIN := 2
@@ -42,12 +42,11 @@ const ROOM_MARGIN := 2
 @export_range(1, 10, 1) var damage := 2
 ## Empurrão para fora, em pixels por segundo para massa 1.
 @export_range(0.0, 1200.0, 10.0) var impulse := 320.0
-## Altura dos pés, em pixels, a partir da qual a onda passa por baixo.
-@export_range(0.0, 40.0, 1.0) var clearance := 8.0
 
 var _tall := false
 var _radius := 0.0
-var _hit := false
+## Já alcançou o Giorgino, com dano ou por baixo dele. Cada onda o encontra uma vez só.
+var _met := false
 var _map: ChapterMap
 var _room := Rect2i()
 var _rubble: SpriteSheet
@@ -60,7 +59,6 @@ func start(at: Vector2, tall: bool) -> void:
 	global_position = at
 	_tall = tall
 	if tall:
-		clearance = TALL_CLEARANCE
 		thickness = TALL_THICKNESS
 	var chapter := Chapter.find(get_tree())
 	if chapter:
@@ -83,7 +81,7 @@ func _physics_process(delta: float) -> void:
 	if _radius > max_radius:
 		queue_free()
 		return
-	if not _hit:
+	if not _met:
 		_check_player()
 	queue_redraw()
 	_loose.queue_redraw()
@@ -95,12 +93,14 @@ func _pace() -> float:
 
 func _check_player() -> void:
 	var player := Player.find(get_tree())
-	if not player or player.get_height() >= clearance:
+	if not player:
 		return
 	var away := player.global_position - global_position
 	if absf(away.length() - _radius) > thickness / 2.0 + 8.0:
 		return
-	_hit = true
+	_met = true
+	if player.leap.is_strong() or (not _tall and player.is_floating()):
+		return
 	var direction := away.normalized() if away != Vector2.ZERO else Vector2.DOWN
 	player.take_hit(damage, direction, Hit.Kind.SHOCKWAVE)
 	player.add_impact_velocity(direction * impulse)

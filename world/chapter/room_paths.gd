@@ -200,8 +200,7 @@ func _is_solid(cell: Vector2i) -> bool:
 	return not (_chapter.map.is_firm(cell) or _chapter.map.is_pit(cell))
 
 
-## Se há algo parado no meio da casa, até um inimigo que não sai do lugar. A caixa leve não
-## conta, porque sai com um empurrão.
+## Se há algo parado no meio da casa, até um inimigo que não sai do lugar.
 func _holds_something(cell: Vector2i) -> bool:
 	var probe := Probe.new(_probe, ChapterMap.center_of(cell))
 	probe.collision_mask = Layers.SCENERY | Layers.ANCHORED

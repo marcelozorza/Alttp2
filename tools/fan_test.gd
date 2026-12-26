@@ -167,11 +167,6 @@ func _check_ice() -> void:
 	_expect(
 		"fora do gelo: soprar não move o Giorgino", absf(_player.global_position.x - from) < 1.0
 	)
-	await _stand(screen, Vector2(8.0, 1.0), Vector2.RIGHT)
-	var crate := _in_screen(screen, Pushable)[0] as Pushable
-	from = crate.global_position.x
-	await _hold(FAN_BUTTON, 20)
-	_expect("caixa leve: o sopro empurra", crate.global_position.x > from + 10.0)
 
 
 ## O minion sai do lugar com o sopro e a morsa não. A cabeça deles fica

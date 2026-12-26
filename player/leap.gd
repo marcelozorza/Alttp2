@@ -70,6 +70,11 @@ func is_airborne() -> bool:
 	return height > 0.0 or _speed > 0.0
 
 
+## No ar pelo pulo da mola forte.
+func is_strong() -> bool:
+	return is_airborne() and _peak > jump_height
+
+
 ## Quanto do pulo já passou, pela velocidade: 0 no impulso, meio no alto e 1 ao tocar o
 ## chão. Quem desce de um degrau começa do meio, e quem flutua sem pular fica nele.
 func progress() -> float:

@@ -69,10 +69,11 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Bloqueio** (2026-11-06). Inteiro na tela, longe do canto.
 - **Saída** (2026-11-13). Um vão aberto na parede de baixo, com a luz de fora numa cor só, amarelo-claro. Sem colunas, folhas, tapete ou degrau.
 - **Bloco pesado** (2026-11-12). Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".
+- **Caixote de madeira** (2026-12-26). Não existe mais. Empurrava-se e não servia para nada: "não tem utilidade nenhuma", "te confunde a pessoa". Era a segunda vez que ele pedia. Nenhum objeto solto entra numa sala sem fazer parte do jogo dela.
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
 - **Castiçal do castelo** (2026-12-04). O antigo era "muito feio". Tem de ser uma peça bonita da parede.
 - **Pira que abre porta** (2026-12-25). A tocha baixa parecia "uma cabeça de um prego que você tinha que bater". Tem de ser maior, com "aquela gradezinha que segura um monte de lenha apagada", a lenha "pronta ali para receber o fogo e dentro de um semicírculo" de metal, "algo que dê para ler como uma tocha ou uma pira". É um cesto de grade de ferro em meia esfera, com pernas, quase da altura do Giorgino, com a lenha entre as barras e duas toras cruzadas em cima. Pela mesma razão, sem ele pedir, o cata-vento e a argola em que a guia se prende ficaram maiores no mesmo dia.
-- **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons.
+- **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26).
 
 ## Itens, HUD e mapa
 
@@ -89,4 +90,5 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Cantos de baixo** (2026-11-13). O losango dos botões à direita e o minimapa à esquerda.
 - **Minimapa** (2026-11-07 e 2026-11-08). Só as salas já vistas, com as ligações entre elas onde há porta.
 - **Cronômetro** (2026-11-07). Na tela desde o começo do jogo, com o tempo de novo na tela de vitória.
+- **Menu de pausa** (2026-12-26). Salvar do mesmo tamanho de Continuar e Menu principal. Música e Efeitos no tamanho que tinham, "mas que também tenham aparência de botão como os outros", porque sem a caixa não pareciam algo em que se mexe.
 - **Mapa** (2026-11-07 e 2026-11-08). Na mesma tela da pausa e na resolução dela, sem pixels gigantes. Os detalhes de uma sala só aparecem depois da visita. Porta trancada em vermelho, porta do chefe em roxo, baú em dourado, e o aberto no mesmo dourado bem mais escuro. O Giorgino é branco com fio preto em volta.

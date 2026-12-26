@@ -18,15 +18,14 @@ extends PlayTest
 ##
 ## Confere o áudio (barramentos, os arquivos de cada efeito e a música local,
 ## se houver), o menu com o botão A e o Start do controle, o mundo (entradas
-## trancadas e abertas, a pedra de salvamento) e cada capítulo no jogo
+## trancadas e abertas, salvar) e cada capítulo no jogo
 ## contínuo: abre os baús, ganha todas as ferramentas, encosta nas portas,
 ## pisa nos interruptores e trava o bloco pesado neles para abrir as grades,
 ## entra em cada sala usando os botões, vence o chefe, toca a relíquia e
 ## volta ao mundo. Depois confere o rejogo de um capítulo vencido, o menu de
 ## pausa, a tela de derrota, o ossinho dos inimigos, o treino, a sala de
 ## teste e a volta ao mundo com o progresso da sessão. Qualquer erro de script
-## aparece na saída como SCRIPT ERROR. Não muda nada no projeto nem grava
-## arquivo algum.
+## aparece na saída como SCRIPT ERROR. Não muda nada no projeto.
 
 const ACTIONS := [
 	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
@@ -139,13 +138,11 @@ func _walk_into(entrance: DungeonEntrance, player: Player) -> void:
 
 
 ## O mundo: entradas na ordem dos capítulos, a trancada treme e segura o
-## personagem, a pedra de salvamento grava e enche a vida, e a entrada 1 leva
-## ao capítulo 1.
+## personagem, a partida se salva ali mesmo, e a entrada 1 leva ao capítulo 1.
 func _check_overworld() -> void:
 	Progress.start_new()
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
-	var world := _scene()
 	var player := Player.find(get_tree())
 	var modes := []
 	for chapter: int in range(1, ChapterData.count() + 1):
@@ -156,19 +153,8 @@ func _check_overworld() -> void:
 	await _walk_into(locked, player)
 	var shook: bool = locked.get("_shake_tick") > 0
 	print("MUNDO: entrada 2 trancada -> %s, tremeu: %s" % [_scene_name(), shook])
-	player.health = 1
-	var stone: SaveStone = null
-	for node: Node in world.get("_objects").get_children():
-		if node is SaveStone:
-			stone = node
-	player.global_position = stone.global_position + Vector2(0.0, 8.0)
-	await _frames(10)
-	print(
-		(
-			"MUNDO: pedra gravou: %s, vida %d/%d"
-			% [not Progress.checkpoint.is_empty(), player.health, player.max_health]
-		)
-	)
+	var saved := SaveGame.save(get_tree())
+	print("MUNDO: salvou: %s, há o que continuar: %s" % [saved, SaveGame.exists()])
 	await _walk_into(_entrance(1), player)
 	print("MUNDO: entrada 1 -> %s, capítulo %d" % [_scene_name(), RunSettings.chapter])
 
@@ -487,9 +473,9 @@ func _check_tutorial() -> void:
 	)
 
 
-## Continuar: o jogo salvo volta ao mundo com os capítulos vencidos.
+## A volta ao mundo com o progresso da sessão: os capítulos vencidos. O arquivo tem um teste
+## próprio (tools/save_test.gd).
 func _check_continue() -> void:
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)
@@ -683,7 +669,7 @@ func _check_randomized() -> void:
 	await _frames(4)
 	chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(4)
-	var recorded := Progress.was_opened(3, location)
+	var recorded := Progress.was_opened(3, chest)
 	Flow.leave_chapter(get_tree())
 	await _frames(10)
 	player = Player.find(get_tree())
@@ -699,7 +685,6 @@ func _check_randomized() -> void:
 			% [location, item_name, recorded, reopened, Progress.tools]
 		)
 	)
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)

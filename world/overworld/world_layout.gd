@@ -5,7 +5,7 @@ class_name WorldLayout
 ## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata e barranco,
 ## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os
 ## algarismos as entradas (duas casas cada, com o número do capítulo), "@" o
-## início, "S" a pedra e as letras dos inimigos de progression/map_legend.gd.
+## início e as letras dos inimigos de progression/map_legend.gd.
 ##
 ## OBJECTS são os objetos que podem ficar na frente do personagem: a
 ## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os
@@ -39,7 +39,7 @@ const MAP := [
 	"##..,,,,,...o,,,,o....o.,,......,,,,,.##",
 	"###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo###",
 	"###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo.##",
-	"##.....~~~~~.......,,S.............oo.##",
+	"##.....~~~~~.......,,..............oo.##",
 	"##....~~~~~~~oo....,,.o...o..oo..o.66.##",
 	"##.....~~~~~.......,,..............,,,##",
 	"###################,,###################",

@@ -26,7 +26,10 @@
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
 # - return: numa semente, resolve metade de cada dungeon, sai, volta e confere
-#   que tudo ficou como estava, em silêncio.
+#   que tudo ficou como estava, em silêncio. Depois, cai no chefe de cada dungeon e
+#   confere que nada se perdeu.
+# - save: salva no mundo, no meio de cada dungeon e depois de cada chefe, esvazia a
+#   memória como quem fecha o jogo e continua. E os arquivos estragados ou velhos.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
 # - menu: os menus, do título à derrota, com teclas e mouse de verdade.
 # - wildlife: o lugar dos bichinhos em todas as salas, e o rato que foge e volta.

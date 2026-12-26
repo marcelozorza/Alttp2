@@ -60,7 +60,7 @@ const TUMBLE_POSE := 7
 ## são os ticks que cada um resiste a quem já saiu andando.
 const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}
 ## Ticks parado contra uma parede, com o botão apertado, até ele a empurrar, e ticks
-## que a pose dura depois do último toque num bloco ou caixote.
+## que a pose dura depois do último toque num bloco.
 const STUCK_TICKS := 12
 const PUSH_HOLD := 6
 ## As poses de quem segura a carga: a que cresce, parado e andando, e a completa.
@@ -202,7 +202,7 @@ func _settle() -> void:
 		_thrown = 0
 
 
-## Empurra quem anda contra um bloco ou um caixote, e quem insiste contra uma parede.
+## Empurra quem anda contra um bloco, e quem insiste contra uma parede.
 func _feel_ahead() -> void:
 	var stuck := false
 	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -213,7 +213,7 @@ func _feel_ahead() -> void:
 			var touch := _player.get_slide_collision(index)
 			if touch.get_normal().dot(_player.facing) > -0.7:
 				continue
-			if touch.get_collider() is Pushable:
+			if touch.get_collider() is HeavyBlock:
 				_push_until = Clock.tick + PUSH_HOLD
 			elif touch.get_collider() is StaticBody2D:
 				stuck = not _is_moving()

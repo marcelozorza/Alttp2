@@ -6,7 +6,7 @@ class_name Loadout
 ## do controle de SNES, o de Marcelo: item_y, item_x e item_a (X, Y e B no
 ## controle de Xbox).
 ##
-## Fica só na memória, como o resto do progresso: um jogo novo volta à
+## Vai para o arquivo com a partida salva. Um jogo novo volta à
 ## distribuição inicial, a mesma dos botões fixos de antes (Y chama, X bomba,
 ## A mola), para nada mudar para quem não abrir o menu.
 
@@ -43,6 +43,25 @@ static var seen := 0
 static func reset() -> void:
 	slots = DEFAULT.duplicate()
 	seen = 0
+
+
+## O que uma partida salva guarda daqui.
+static func snapshot() -> Dictionary:
+	return {"slots": slots.duplicate(), "seen": seen}
+
+
+## Volta à distribuição salva. O botão com um item que não vai a botão, ou que já está em
+## outro, fica vazio.
+static func restore(saved: Dictionary) -> void:
+	reset()
+	seen = saved.get("seen", 0)
+	var chosen: Dictionary = saved.get("slots", DEFAULT)
+	for action: StringName in SLOTS:
+		slots[action] = Item.Id.NONE
+	for action: StringName in SLOTS:
+		var id: int = chosen.get(action, Item.Id.NONE)
+		if id in GRID and id not in PASSIVE and slot_of(id).is_empty():
+			slots[action] = id
 
 
 ## Marca como vistos os itens da grade que o teste diz que o Giorgino tem.

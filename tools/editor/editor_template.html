@@ -236,7 +236,6 @@ for (const k of ["KEY", "BOSS_KEY", "BOMB", "FIRE", "SPRING", "STRONG_FIRE", "ST
 def("start", "Objetos", "Início do Giorgino", "giorgino_stand_down", "@", "Onde o personagem começa. Só um por dungeon.");
 def("heavy", "Objetos", "Bloco pesado", "heavy_block", "0", "Empurrado até o interruptor, deixa a grade aberta.");
 def("switch", "Objetos", "Interruptor", "floor_switch", "=", "Abre a grade da sala enquanto tem algo em cima.");
-def("crate", "Objetos", "Caixa leve", "crate", "c", "Caixa que o personagem empurra.");
 def("sign", "Objetos", "Placa de mensagem", "message_plate", "?", "Mostra um texto quando o personagem pisa. Escreva o texto com a ferramenta Selecionar.");
 const ENEMIES = [
   ["m", "Minion", "minion_walk_1"], ["u", "Ugly (lobo)", "wolf_down"],
@@ -560,7 +559,7 @@ function drawObject(c, d, x, y, id, opts) {
   }
   if (e.boss) return; // desenhado depois, por cima
   if (id === "start") { drawFit(c, IMG[e.sprite], cx, cy, T * 1.1, T * 1.1, false); return; }
-  if (id === "heavy" || id === "crate" || id === "switch") { drawFit(c, IMG[e.sprite], cx, cy, T, T, true); return; }
+  if (id === "heavy" || id === "switch") { drawFit(c, IMG[e.sprite], cx, cy, T, T, true); return; }
   if (id === "sign") {
     drawFit(c, IMG[d.messages[key(x, y)] ? "message_plate_lit" : "message_plate"] || IMG[e.sprite], cx, cy, T, T, true);
     return;

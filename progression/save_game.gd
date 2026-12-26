@@ -1,0 +1,170 @@
+class_name SaveGame
+## A partida guardada em arquivo, uma só, que o jogador grava quando quer: na pausa, em
+## qualquer lugar, e na tela de fim de cada dungeon. O título a retoma com "Continuar"
+## (pedidos de Marcelo em 2026-12-26, no lugar da decisão de 2026-11-13, de não haver
+## salvamento).
+##
+## Quem salva dentro de uma dungeon volta à porta dela, com tudo como estava ao entrar: os
+## itens, a vida, as chaves e os baús ("volta no estado em que estava ao entrar a primeira
+## vez nela"). Um arquivo nunca guarda o meio de uma dungeon, então nenhum prende o jogador
+## num canto sem saída. O relógio da partida é o único que não volta. No mundo, ele volta ao
+## ponto em que estava.
+##
+## No modo randomizado, a derrota também volta ao último salvamento da partida (rewind).
+##
+## Um exe mais novo abre o arquivo de um mais velho. O que falta no arquivo, ou não se
+## entende, fica como num jogo novo. O item vai gravado com a letra do baú, e o ponto do
+## mundo, com o mapa dele, para uma mudança de mapa não fechar um baú nem pôr o Giorgino
+## dentro de uma parede. VERSION só sobe se um arquivo velho deixar de servir.
+
+const VERSION := 1
+## Fora de qualquer dungeon.
+const IN_WORLD := -1
+
+## Os testes trocam o arquivo, para não mexer na partida de quem joga.
+static var path := "user://partida.json"
+## A partida como estava ao entrar na dungeon em curso.
+static var _entry := {}
+## O último salvamento desta partida, gravado ou retomado, para a derrota numa semente.
+static var _last := {}
+
+
+## Uma partida nova começa sem salvamento nenhum a que voltar. O arquivo da anterior fica.
+static func forget() -> void:
+	_entry = {}
+	_last = {}
+
+
+## Chamado pela dungeon antes de qualquer coisa mudar lá dentro.
+static func enter(chapter: int) -> void:
+	_entry = _capture(chapter)
+
+
+## Se há uma partida que este jogo consegue retomar.
+static func exists() -> bool:
+	return not _read().is_empty()
+
+
+## Se salvar agora apagaria outra partida.
+static func would_replace() -> bool:
+	var saved := _read()
+	return not saved.is_empty() and saved["progress"].get("run") != Progress.run
+
+
+## Grava a partida. Devolve falso se o arquivo não pôde ser escrito.
+static func save(tree: SceneTree) -> bool:
+	var chapter := Chapter.find(tree)
+	var state: Dictionary
+	if chapter and not chapter.finished:
+		state = _entry.duplicate(true)
+		state["progress"]["run_ticks"] = Progress.run_ticks
+	else:
+		state = _capture(IN_WORLD)
+		var player := Player.find(tree)
+		if player and not chapter:
+			state["spot"] = player.global_position
+	if not _write(state):
+		return false
+	_last = state
+	return true
+
+
+## Retoma a partida do arquivo.
+static func resume(tree: SceneTree) -> void:
+	_restore(_read())
+	reopen(tree)
+
+
+## Derrota numa semente: tudo volta ao último salvamento, menos o relógio, ou ao começo da
+## semente se não houve nenhum.
+static func rewind() -> void:
+	if _last.is_empty():
+		Progress.restart_seed()
+		return
+	var ticks := Progress.run_ticks
+	_restore(_last)
+	Progress.run_ticks = ticks
+
+
+static func has_rewind() -> bool:
+	return not _last.is_empty()
+
+
+## Abre o lugar em que a partida foi salva: a dungeon, desde a porta, ou o mundo.
+static func reopen(tree: SceneTree) -> void:
+	var chapter: int = _last.get("chapter", IN_WORLD)
+	if chapter == IN_WORLD:
+		Flow.go_to_overworld(tree)
+		return
+	RunSettings.chapter = chapter
+	Flow.open(tree, Flow.CHAPTER_SCENE)
+
+
+static func _capture(chapter: int) -> Dictionary:
+	return {
+		"version": VERSION,
+		"chapter": chapter,
+		"entrance": Progress.return_entrance,
+		"spot": Progress.NO_SPOT,
+		"land": _land(),
+		"hints": RunSettings.hints,
+		"progress": Progress.snapshot(),
+		"loadout": Loadout.snapshot(),
+	}
+
+
+static func _restore(state: Dictionary) -> void:
+	Progress.restore(state["progress"])
+	Loadout.restore(state["loadout"])
+	RunSettings.hints = state["hints"]
+	Progress.return_entrance = state["entrance"]
+	Progress.return_spot = state["spot"] if state["land"] == _land() else Progress.NO_SPOT
+	_last = state
+
+
+## O mapa do mundo, resumido: um ponto salvo só vale no mapa em que foi salvo.
+static func _land() -> String:
+	return "\n".join(WorldLayout.MAP).md5_text()
+
+
+## Escreve ao lado e só então troca, para uma queda de energia não levar a partida de antes.
+static func _write(state: Dictionary) -> bool:
+	var draft := path + ".novo"
+	var file := FileAccess.open(draft, FileAccess.WRITE)
+	if file == null:
+		return false
+	var stored := file.store_string(JSON.stringify(JSON.from_native(state)))
+	file.close()
+	return stored and DirAccess.rename_absolute(draft, path) == OK
+
+
+## O estado do arquivo, ou vazio se não há arquivo, se ele está estragado ou se é de um
+## jogo mais novo que mudou de formato.
+static func _read() -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var parser := JSON.new()
+	if parser.parse(FileAccess.get_file_as_string(path)) != OK:
+		return {}
+	# Um dicionário do Godot em JSON diz o próprio tipo.
+	if not parser.data is Dictionary or parser.data.get("type") != "Dictionary":
+		return {}
+	var found: Variant = JSON.to_native(parser.data)
+	if not found is Dictionary or not found.get("progress") is Dictionary:
+		return {}
+	var state := known_only(found, _capture(IN_WORLD))
+	if state["version"] > VERSION:
+		return {}
+	if state["chapter"] < IN_WORLD or state["chapter"] > ChapterData.count():
+		state["chapter"] = IN_WORLD
+	return state
+
+
+## O que foi lido, só com os campos que este jogo conhece e do tipo que ele espera. O que
+## falta vem de defaults.
+static func known_only(found: Dictionary, defaults: Dictionary) -> Dictionary:
+	var result := defaults.duplicate(true)
+	for key: String in defaults:
+		if typeof(found.get(key)) == typeof(defaults[key]):
+			result[key] = found[key]
+	return result

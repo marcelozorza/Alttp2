@@ -1,7 +1,7 @@
 extends Node2D
 ## O mundo de chegada, que liga os capítulos: a baixada do início, com as
 ## placas de mensagem no chão e a colina da dungeon de teste, e o planalto,
-## com a pedra de salvamento e a entrada de cada dungeon. O mapa fica em
+## com a entrada de cada dungeon. O mapa fica em
 ## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
 ## mapa inteiro, presa às bordas dele. Desde 2026-12-09 o mundo não tem
 ## inimigos, mas uma letra de inimigo no mapa ainda põe um, que não volta
@@ -9,8 +9,8 @@ extends Node2D
 ##
 ## Cada entrada abre quando o capítulo anterior foi vencido, e a de um capítulo
 ## vencido fica com o medalhão de ouro e a luz acesa. Ao voltar de um capítulo, o
-## personagem aparece na entrada dele, e depois de uma derrota numa semente,
-## ao sul da pedra de salvamento.
+## personagem aparece na entrada dele, e ao continuar uma partida salva, onde
+## estava ao salvar.
 
 const SOLID := "#~o"
 const PLAYER_SCENE := preload("res://player/player.tscn")
@@ -20,7 +20,6 @@ var map: ChapterMap
 var _player: Player
 var _entrances: Array[DungeonEntrance] = []
 var _plates: Array[MessagePlate] = []
-var _stone_cell := ChapterMap.NO_CELL
 
 @onready var _plate_layer: Node2D = $Plates
 @onready var _walls: StaticBody2D = $Walls
@@ -62,11 +61,6 @@ func _build_cells() -> void:
 			_player = PLAYER_SCENE.instantiate() as Player
 			_player.position = ChapterMap.center_of(cell)
 			_objects.add_child(_player)
-		elif character == "S":
-			var stone := SaveStone.new()
-			stone.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
-			_objects.add_child(stone)
-			_stone_cell = cell
 		elif character.is_valid_int() and not entrances.has(character):
 			entrances[character] = cell
 		elif MapLegend.ENEMIES.has(character):
@@ -112,16 +106,16 @@ func _add_entrance(chapter: int, cell: Vector2i) -> void:
 	_entrances.append(entrance)
 
 
-## Ao voltar de um capítulo, o personagem aparece na entrada dele. Ao
-## continuar um jogo já começado, aparece ao sul da pedra de salvamento. Num
-## jogo novo, fica no início, na clareira do sul.
+## Ao voltar de um capítulo, o personagem aparece na entrada dele, e ao continuar uma
+## partida salva no mundo, onde estava. Num jogo novo, fica no início, na clareira do sul.
 func _place_player() -> void:
-	if Progress.has_started() and _stone_cell != ChapterMap.NO_CELL:
-		_player.global_position = ChapterMap.center_of(_stone_cell + Vector2i.DOWN)
+	if Progress.return_spot != Progress.NO_SPOT:
+		_player.global_position = Progress.return_spot
 	for entrance: DungeonEntrance in _entrances:
 		if entrance.chapter == Progress.return_entrance:
 			_player.global_position = entrance.exit_position()
 	Progress.return_entrance = Progress.NO_ENTRANCE
+	Progress.return_spot = Progress.NO_SPOT
 
 
 func _on_entrance_entered(chapter: int) -> void:

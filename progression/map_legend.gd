@@ -9,7 +9,6 @@ class_name MapLegend
 ## ChapterMap.
 
 const PLAYER := "@"
-const LIGHT_CRATE := "c"
 const HEAVY_BLOCK := "0"
 const FLOOR_SWITCH := "="
 const MESSAGE := "?"

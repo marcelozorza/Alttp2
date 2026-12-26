@@ -152,9 +152,6 @@ def items():
     pyre.clip("cold", [brazier.brazier])
     for fire in brazier.FIRES:
         pyre.run(fire, partial(brazier.brazier, fire), 8, ticks=4)
-    stone = Sheet("save_stone", (45, 78), (21, 66))
-    stone.clip("idle", [partial(o.save_stone, gleam=gleam) for gleam in (*range(1, 32, 5), None)], ticks=2, loop=False)
-    stone.clip("lit", [partial(o.save_stone, 1.0)])
     wheel = Sheet("pinwheel", (63, 90), (30, 78))
     wheel.clip("spin", [partial(pinwheel.pinwheel, i / 16) for i in range(16)], ticks=2)
     fan = Sheet("fan", (54, 69), (27, 57), side=o.FAN_SIDE)
@@ -187,10 +184,8 @@ def items():
         _ice("ice_thick", "thick", THICK_SIZES, (768, 111), (384, 108)),
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
-        _still("crate", o.crate, (48, 54), (24, 45)),
         _still("stake", o.stake, (48, 63), (24, 54)),
         _heavy_block(),
-        stone,
         crystal,
         eye,
         pyre,
