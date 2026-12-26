@@ -78,6 +78,10 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
 - **Castiçal do castelo** (2026-12-04). O antigo era "muito feio". Tem de ser uma peça bonita da parede.
 - **Pira que abre porta** (2026-12-25). A tocha baixa parecia "uma cabeça de um prego que você tinha que bater". Tem de ser maior, com "aquela gradezinha que segura um monte de lenha apagada", a lenha "pronta ali para receber o fogo e dentro de um semicírculo" de metal, "algo que dê para ler como uma tocha ou uma pira". É um cesto de grade de ferro em meia esfera, com pernas, quase da altura do Giorgino, com a lenha entre as barras e duas toras cruzadas em cima. Pela mesma razão, sem ele pedir, o cata-vento e a argola em que a guia se prende ficaram maiores no mesmo dia.
+- **Número em cima de cada dungeon** (2026-12-26). "Tem que ter um número romano, um algarismo romano em cima de cada dungeon para mostrar a ordem." Placa com o número de I a VIII em cima da porta, de aço, e de ouro na dungeon vencida. Tem de se ler no tamanho do jogo, também por quem vem pela estrada.
+- **Dungeon IV** (2026-12-26). "Ela não pode ser uma casinha", porque a casinha de cachorro se lê como a casa do Giorgino. "Pode ser uma casa qualquer, uma cottage", "algo que fique dentro do tema de prédios aqui". Casa de campo de tijolo e telhado de palha, em outro lugar do mapa, longe da chegada.
+- **Casa do Giorgino** (2026-12-26). A casinha de cachorro fica na chegada. "A pessoa entra dentro, só vê as coisinhas dele ali, cria uma sala só para ser como a casa do Link", "um lugar ali bacaninha para ficar hangout".
+- **Dungeon de teste** (2026-12-26). Fora do mundo e só no menu principal. A colina com a caverna saiu do mapa.
 - **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26). Do barranco se pula para baixo em qualquer ponto, e nada desenhado ali pode parecer barreira, salvo onde não há chão embaixo (2026-12-26).
 
 ## Itens, HUD e mapa

@@ -5,92 +5,26 @@ de largura. Cada fachada recebe closed: com ele, a grade de ferro aparece na
 abertura, e a diferença entre os dois desenhos vira a peça que treme.
 """
 
-import functools
 import math
 
 import numpy as np
 
-from .. import palette, sdf
+from .. import palette
 from ..ground import Rng
-from ..sdf import PITCH, Material, Model
-from .props import DARK_WOOD, GOLD, GRASS, IRON, RED, grain, rock, tuft
+from ..sdf import Material, Model
+from .props import DARK_WOOD, GOLD, IRON, RED, grain, rock, tuft
 
 VOID = Material("nose", shift=-0.5, contrast=0.05)
 SOCKET = Material("nose", shift=-0.5, contrast=0.05)
 EMBER = Material("fire", glow=0.80)
 FLAME = Material("fire", glow=0.92)
 
-# O medalhão em cima de cada porta: o meio dele na tela, em pixels de arte acima da soleira,
-# e quanto ele sai da parede. As alturas estão também em world/overworld/entrance.gd, porque
-# o de ouro da dungeon vencida é um desenho à parte, posto em cima do de pedra. O do moinho
-# fica no eixo das pás, que varrem o resto da fachada (mill_blades).
-MEDALS = {"cave": (66, 13), "castle": (65, 15), "ice": (63, 20), "ruins": (74, 20), "kennel": (60, 24), "sky_tower": (60, 28), "mine": (60, 14), "keep": (84, 18)}
-MEDAL_STONE = Material("stone_wall", shift=0.10)
-MEDAL_GOLD = Material("gold", shift=0.02, gloss=0.4, contrast=1.15)
-MEDAL_SIZE = 36
-MEDAL_GLINT = (27, 8)
-MEDAL_PAW = [
-    "...kkk.kkk...",
-    "..kkkk.kkkk..",
-    "..kkkk.kkkk..",
-    "kk.kk...kk.kk",
-    "kkk..kkk..kkk",
-    "kkk.kkkkk.kkk",
-    "...kkkkkkk...",
-    "..kkkkkkkkk..",
-    "..kkkkkkkkk..",
-    "...kkk.kkk...",
-]
 # O que é escuro dentro de cada porta, com o que brilha no fundo da gruta de gelo e da boca
 # do castelo final. Na dungeon vencida, a luz acesa toma o lugar de tudo isso.
 ICE_DARK = [Material("ice_wall", glow=0.05), Material("ice_wall", glow=0.30), Material("ice", glow=0.60)]
 THROAT = Material("red", glow=0.22)
 MARK = Material("magenta", glow=0.9)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16.0
-
-
-def medal(m, at, material=MEDAL_STONE, paw="#30334f", pitch=PITCH):
-    """O medalhão, de frente para a câmera: um disco abaulado, com beira e a pata gravada."""
-    front = np.array([0, math.sin(pitch), math.cos(pitch)])
-    with m.push(at, (90 - math.degrees(pitch), 0, 0)):
-        m.cylinder((0, 0, 0), 12, 2.4, material, round=0.8)
-        m.ball((0, 1.6, 0), (10, 2.4, 10), material)
-        m.ring((0, 2.4, 0), 10.4, 1.6, material)
-    m.stamp(np.array(at) + front * 4, MEDAL_PAW, {"k": paw}, front, depth=12)
-
-
-@functools.lru_cache(maxsize=None)
-def _gold_medal():
-    model = Model()
-    medal(model, (0, 0, 0), MEDAL_GOLD, "#80431f")
-    return sdf.render(model, (MEDAL_SIZE, MEDAL_SIZE), (MEDAL_SIZE // 2, MEDAL_SIZE // 2))
-
-
-def gold_medal(sweep=None):
-    """O medalhão de ouro da dungeon vencida. sweep, de 0 a 1, é onde está o brilho que passa
-    por ele, da esquerda para a direita: uma faixa larga e um fio atrás dela. No fim, uma
-    estrela pisca na beira por onde ele saiu."""
-    image, gold = _gold_medal().copy(), np.array(palette.ramp("gold"), np.uint8)
-    if sweep is None:
-        return image
-    y, x = np.mgrid[0:MEDAL_SIZE, 0:MEDAL_SIZE]
-    ahead = x + y * 0.6 - (6 + 44 * sweep)
-    lift = 2 * (np.abs(ahead) < 3) + 1 * (np.abs(ahead + 7) < 1.2)
-    for tone, color in enumerate(gold):
-        here = (_gold_medal()[..., :3] == color).all(axis=2) & (image[..., 3] > 0)
-        image[here, :3] = gold[np.minimum(5, tone + lift[here])]
-    arm = round(6 * math.sin(math.pi * max(0, sweep - 0.4) / 0.6))
-    if arm:
-        x, y = MEDAL_GLINT
-        image[y, x - arm : x + arm + 1] = image[y - arm : y + arm + 1, x] = (*gold[5], 255)
-        image[y - arm // 4 : y + arm // 4 + 1, x - arm // 4 : x + arm // 4 + 1] = (*palette.rgb(palette.WHITE), 255)
-    return image
-
-
-def _crown(m, name):
-    """Põe o medalhão de pedra na fachada, com o meio dele num pixel inteiro."""
-    up, out = MEDALS[name]
-    medal(m, (0, (up + out * math.sin(PITCH)) / math.cos(PITCH), out))
 
 
 def hollow(model):
@@ -298,7 +232,6 @@ def castle(closed=False):
         _banner(m, x, 61, 25.4, "orange", 32, 8.4, PAW)
     _archway(m, 29, 36, 4.6)
     _arch_stones(m, 29, 36, 5.4, trim, 11, 5.4, GOLD)
-    _crown(m, "castle")
     if closed:
         _gate(m, 27, 38, 7.4)
     for x in (-42, 42):
@@ -342,7 +275,6 @@ def ice(closed=False):
     for side in (-1, 1):
         m.limb((side * 34, 0, 15), (side * 34, 34, 15), 7.4, 6.2, face, blend=3)
         m.ball((side * 44, 0, 20), (16, 12, 11), white, blend=5)
-    _crown(m, "ice")
     # Luz azul no fundo do vão.
     m.ball((0, 15, 16.0), (17, 15, 0.8), deep)
     m.ball((0, 10, 16.4), (9, 9, 0.8), core)
@@ -402,7 +334,6 @@ def ruins(closed=False):
         m.cylinder((x, 91, 14), 8, 3.4, trim, top=11.6, round=1.0)
     m.box((0, 38, 3), (32, 32, 1.4), VOID)
     m.box((0, 73, 4), (37, 4.6, 4), trim, round=1.0)
-    _crown(m, "ruins")
     for side in (-1, 1):
         m.box((side * 34, 38, 4), (4.0, 32, 4), trim, round=1.0)
     m.box((0, 3, 27), (40, 2.6, 5), trim, round=0.8)
@@ -420,8 +351,9 @@ def ruins(closed=False):
     return m
 
 
-def kennel(closed=False):
-    """A casa de cachorro gigante: telhado vermelho e um osso no alto."""
+def home():
+    """A casa do Giorgino, uma casinha de cachorro: telhado vermelho e um osso no alto. Não
+    tem grade nem número, porque não é uma dungeon."""
     m = Model()
     boards = planks("kennel_wall", 0.10, 11)
     trim = grain("wood", 0.16, axis=1)
@@ -437,8 +369,7 @@ def kennel(closed=False):
             m.box((0, 0, 0), (50, 4.4, 31), roof, round=1.4)
             m.box((0, 0.4, 31), (51, 5.4, 2.4), Material("bone", shift=0.10), round=1.2)
     m.limb((0, 133, -40), (0, 133, 22), 5.0, 5.0, Material("red", shift=0.12), blend=1)
-    void = VOID
-    _archway(m, 29, 36, 10.6, void)
+    _archway(m, 29, 36, 10.6)
     _arch_stones(m, 29, 36, 11.4, Material("wood", shift=0.20), 9, 4.6)
     for side in (-1, 1):
         m.box((side * 59, 42, 10), (4.2, 42, 2.4), trim, round=1.0)
@@ -448,9 +379,6 @@ def kennel(closed=False):
     for side in (-1, 1):
         for up in (-5, 5):
             m.ball((side * 20, 86 + up, 13), 6.2, bone, blend=2)
-    _crown(m, "kennel")
-    if closed:
-        _gate(m, 27, 38, 13.4)
     # Chaminé, tigela e uma bola.
     m.box((34, 128, -22), (8, 18, 7), masonry("kennel_wall", 0.12, 8, 12), round=0.8)
     m.box((34, 147, -22), (10, 2.4, 9), Material("kennel_wall", shift=0.2), round=0.8)
@@ -459,6 +387,145 @@ def kennel(closed=False):
     m.ball((56, 7, 26), 7, Material("teal", gloss=0.6, shift=0.12))
     tuft(m, (70, 0, 14), 11, 8, 5, spread=6)
     tuft(m, (-72, 0, 14), 12, 8, 6, spread=6)
+    return m
+
+
+def _straw(along, down, course=26.0):
+    """Luz da palha: fios que descem o telhado em camadas, cada uma com a ponta cortada fora
+    de esquadro e a sombra dela na de baixo."""
+    strand = np.floor(along / 1.5)
+    ragged = down + np.sin(along * 0.11) * 2.6 + np.sin(along * 0.31 + 1.3) * 1.5 + (_hash(strand, 1.0) - 0.5) * 5.0
+    row = np.floor(ragged / course)
+    inside = ragged / course - row
+    long = np.floor((down + _hash(strand, row, 2.0) * 19) / 11.0)
+    value = (_hash(strand, long, 4.0) - 0.5) * 0.22 + (_hash(np.floor(along / 5.0), row, 7.0) - 0.5) * 0.14
+    return np.where(inside < 0.13, value - 0.20, value + (inside - 0.5) * 0.14)
+
+
+def thatch(shift=-0.17, ridge=None):
+    """Água de palha numa peça deitada: os fios correm em z. ridge é onde acaba a faixa da
+    cumeeira, de barra recortada e costurada com varas em ziguezague."""
+
+    def paint(local, _model, _part):
+        x, z = local[:, 0], local[:, 2]
+        value = _straw(x, z)
+        if ridge is not None:
+            hem = ridge + np.abs(np.sin(x * math.pi / 21.0)) * 5.0
+            rods = (np.abs(np.abs((x / 10.5) % 2 - 1) * 9 - (z - ridge + 12)) < 1.0) | (np.abs(z - ridge + 13.5) < 0.8)
+            value = np.where(z < hem, np.where(rods, -0.20, 0.05 + value * 0.5), value)
+            value = np.where((z >= hem) & (z < hem + 3.0), value - 0.20, value)
+        return {}, value.astype(np.float32)
+
+    return Material("tan", shift=shift, paint=paint)
+
+
+def _arch_thatch(deep, inner, shift=-0.17):
+    """Palha num arco (meio cilindro deitado, com o eixo em x): os fios descem dos dois lados
+    do alto e, na frente, aparece a ponta cortada deles, mais escura na beira de dentro."""
+
+    def paint(local, _model, _part):
+        around, out = np.arctan2(local[:, 2], local[:, 1]), np.hypot(local[:, 2], local[:, 1])
+        value = _straw(local[:, 0] + 40, np.abs(around) * out)
+        ends = (_hash(np.floor(around * 44), np.floor(out / 3.4), 3.0) - 0.5) * 0.24 + 0.03
+        ends = np.where(out < inner + 2.6, ends - 0.22, ends)
+        return {}, np.where(np.abs(local[:, 0]) > deep - 1.2, ends, value).astype(np.float32)
+
+    return Material("tan", shift=shift, paint=paint)
+
+
+def _shaded_plaster(radius):
+    """Reboco debaixo do arco de palha, com a sombra dela na beira."""
+
+    def paint(local, _model, _part):
+        out = np.hypot(local[:, 2], local[:, 1])
+        return {}, np.where(out > radius - 4.0, -0.26, np.where(out > radius - 9.0, -0.12, 0.0)).astype(np.float32)
+
+    return Material("windmill_wall", shift=0.10, contrast=0.7, paint=paint)
+
+
+def _bloom(i, seed):
+    return float(_hash(np.float64(i), np.float64(seed), 6.0))
+
+
+def _cottage_window(m, x, y, z, half=10.0, tall=9.0):
+    """Janela acesa de caixilho em cruz, com as folhas abertas e a jardineira florida."""
+    frame, leaf = Material("bone", shift=-0.02), planks("teal", -0.04, 4.0)
+    m.box((x, y, z), (half, tall, 1.2), Material("gold", glow=0.80))
+    m.box((x, y, z + 1.0), (1.0, tall, 1.0), frame)
+    m.box((x, y + 1.0, z + 1.0), (half, 1.0, 1.0), frame)
+    for side in (-1, 1):
+        m.box((x + side * (half + 0.8), y, z + 0.8), (1.4, tall + 1.4, 1.6), frame, round=0.4)
+        m.box((x + side * (half + 6.4), y, z + 0.6), (4.2, tall + 1.0, 1.4), leaf, round=0.5)
+    m.box((x, y + tall + 1.2, z + 0.8), (half + 2.2, 1.4, 1.8), frame, round=0.4)
+    m.box((x, y - tall - 3.0, z + 4.2), (half + 3.4, 2.6, 3.6), grain("wood", 0.02, axis=0), round=0.8)
+    for i in range(9):
+        at = (x + (i - 4) * 3.0, y - tall + 0.6 + _bloom(i, 1) * 2.2, z + 4.4 + _bloom(i, 2) * 2)
+        m.ball(at, 2.5, Material("green", shift=0.10 if i % 2 else 0.0))
+        if i % 2 == 0:
+            m.ball((at[0], at[1] + 2.2, at[2] + 1.4), 1.8, Material(("red", "fur", "pink")[i // 2 % 3], shift=0.16))
+
+
+def _weather_hound(m, x, y, z):
+    """Um galgo de ferro correndo em cima da seta que marca o vento."""
+    iron = Material("iron", shift=-0.12)
+    m.limb((x, y - 24, z), (x, y + 8, z), 1.2, 1.0, iron)
+    m.limb((x - 13, y, z), (x + 13, y, z), 0.9, 0.9, iron)
+    m.limb((x + 12, y, z), (x + 18, y, z), 3.0, 0.4, iron)
+    m.box((x - 14, y, z), (2.6, 2.8, 0.8), iron)
+    with m.push((x, y + 11, z)):
+        m.limb((-6, 0, 0), (6, 1.4, 0), 2.6, 3.0, iron)
+        m.limb((6, 2, 0), (11, 6.4, 0), 1.9, 1.7, iron)
+        m.limb((11, 6.6, 0), (16.4, 5.6, 0), 1.8, 1.0, iron)
+        m.limb((10, 8, 0), (7, 11, 0), 1.2, 0.6, iron)
+        m.limb((5, -0.6, 0), (12, -4.6, 0), 1.4, 0.9, iron)
+        m.limb((3, -1, 0), (7, -6, 0), 1.4, 0.9, iron)
+        m.limb((-5, -0.4, 0), (-12, -4.4, 0), 1.6, 0.9, iron)
+        m.limb((-4, -1, 0), (-7, -6, 0), 1.4, 0.9, iron)
+        m.limb((-8, 1, 0), (-15, 5, 0), 1.1, 0.7, iron)
+
+
+def kennel(closed=False):
+    """A casa de campo do dono da matilha: tijolo e enxaimel, telhado de palha que sobe num
+    arco em cima da porta, jardineiras e, na cumeeira, um galgo de ferro que marca o vento."""
+    m = Model()
+    brick = masonry("kennel_wall", 0.10, 6.6, 13, vary=0.08)
+    plaster = Material("windmill_wall", shift=0.10, contrast=0.7)
+    timber, beam = grain("brown", 0.02, axis=1), grain("brown", 0.04, axis=0)
+    stone, step = masonry("stone_wall", 0.10, 7, 15, vary=0.06), Material("stone_wall", shift=0.14)
+    wide, eave = 94, 70
+    # Baldrame de pedra, tijolo até a janela e, em cima, reboco com as vigas à vista.
+    m.box((0, 4, -22), (wide + 2, 4, 32), stone, round=0.8)
+    m.box((0, 17, -22), (wide, 15, 30), brick)
+    m.box((0, 53, -23), (wide - 1, 22, 30), plaster)
+    m.box((0, 32.5, 8), (wide + 1, 2.2, 1.6), beam, round=0.6)
+    for x in (-92, 92):
+        m.box((x, 50, 8), (3.0, 18, 1.6), timber, round=0.6)
+    for side in (-1, 1):
+        _cottage_window(m, side * 70, 47, 8)
+    # A água da frente, com a cumeeira costurada, e a beira grossa.
+    low, high = (eave, 19), (eave + 52, -34)
+    rise, run = high[0] - low[0], low[1] - high[1]
+    half = math.hypot(rise, run) / 2
+    with m.push((0, (low[0] + high[0]) / 2, (low[1] + high[1]) / 2), (math.degrees(math.atan2(rise, run)), 0, 0)):
+        m.box((0, 0, 0), (wide + 11, 6.0, half), thatch(ridge=15 - half), round=5.0)
+    # A entrada avança, com o telhado num arco em cima dela.
+    crown, radius, deep = 72, 44, 27
+    m.box((0, 37, 8), (44, 37, 14), plaster)
+    for side in (-1, 1):
+        m.box((side * 42, 37, 22), (3.2, 37, 1.8), timber, round=0.6)
+    m.vault((0, crown - 2, 0), deep, radius + 12, _arch_thatch(deep, radius), rot=(0, 90, 0), round=3.0)
+    m.vault((0, crown - 2, 1.6), deep, radius, _shaded_plaster(radius), rot=(0, 90, 0))
+    m.box((0, crown - 1, 24), (45, 2.6, 5.6), beam, round=0.6)
+    _archway(m, 29, 36, 28.4)
+    _arch_stones(m, 29, 36, 29.2, step, 9, 4.8)
+    if closed:
+        _gate(m, 27, 38, 31.2)
+    m.box((0, 1.4, 35), (35, 1.6, 7), step, round=0.8)
+    # Chaminé de tijolo e o cata-vento da cumeeira.
+    m.box((66, 122, -38), (10, 32, 9), brick, round=0.6)
+    m.box((66, 152, -38), (12.4, 3.0, 11), stone, round=0.8)
+    m.box((66, 154.6, -38), (6.4, 1.0, 5.6), VOID)
+    _weather_hound(m, -62, 146, -34)
     return m
 
 
@@ -498,8 +565,7 @@ def windmill(closed=False):
 
 
 def mill_blades(turn, pitch):
-    """As quatro pás do moinho, giradas de turn graus, e o medalhão no eixo delas, que não
-    gira."""
+    """As quatro pás do moinho, giradas de turn graus, e o eixo delas, que não gira."""
     m = Model()
     frame = grain("wood", 0.06, axis=1)
 
@@ -517,7 +583,6 @@ def mill_blades(turn, pitch):
                 m.box((18.4, 46, 0.8), (1.3, 28, 0.9), frame)
     with m.push((0, 0, 3), (90 - math.degrees(pitch), 0, 0)):
         m.cylinder((0, 0, 0), 14.6, 2.4, Material("red", gloss=0.5, shift=0.04), round=1.6)
-    medal(m, (0, 7 * math.tan(pitch), 7), pitch=pitch)
     return m
 
 
@@ -552,7 +617,6 @@ def sky_tower(closed=False):
             m.box((0, -9.4, 1), (6.4, 1.6, 2.4), GOLD, round=0.6)
     _archway(m, 27, 34, 23)
     _arch_stones(m, 27, 34, 24, marble, 9, 5.0, GOLD)
-    _crown(m, "sky_tower")
     for side in (-1, 1):
         m.box((side * 32, 18, 19), (6, 18, 6), marble, round=1.0)
     if closed:
@@ -588,7 +652,6 @@ def mine(closed=False):
     m.box((0, 84, 2), (48, 4.6, 5.4), grain("wood", -0.06, axis=0), round=1.4)
     for x in (-50, -38, 38, 50):
         m.ball((x, 72, 10.6), 1.8, IRON)
-    _crown(m, "mine")
     # Placa com a picareta.
     m.box((0, 92, 8), (19, 11, 2), grain("wood", 0.14, axis=0), round=1.6)
     m.stamp((0, 92, 11), ["..iiiiiii..", ".ii..w..ii.", "ii...w...ii", "i....w....i", ".....w.....", ".....w.....", ".....w....."], {"i": "#403f54", "w": "#45272a"}, depth=9)
@@ -649,7 +712,6 @@ def keep(closed=False):
         m.ball((side * 14.6, 79, 16), (3.4, 3.0, 2), glow)
         m.limb((side * 30, 96, 4), (side * 48, 122, 6), 6.6, 0.8, iron, blend=4)
     m.ball((0, 68, 14.6), (3.4, 4.0, 2.4), SOCKET)
-    _crown(m, "keep")
     m.box((0, 30, 8.6), (28, 30, 1.0), VOID)
     m.ball((0, 14, 9), (19, 15, 0.8), THROAT)
     for i in range(5):
@@ -661,49 +723,14 @@ def keep(closed=False):
     return m
 
 
-def cave(closed=False):
-    """A colina da dungeon de teste: rocha, relva no alto e a pata de ouro."""
-    m = Model()
-
-    def mossy(_local, model, _part):
-        x, y, z = model[:, 0], model[:, 1], model[:, 2]
-        top = 70 - (np.abs(x) / 150) ** 2 * 44 + np.sin(x * 0.17) * 5 + np.sin(x * 0.41 + 2) * 3 - z * 0.12
-        hang = np.sin(x * 1.1) * 3 + np.sin(x * 2.3) * 2
-        grass = y > top + hang
-        crack = np.sin(x * 0.24 + np.sin(y * 0.21) * 2.0) * np.sin(y * 0.28 + x * 0.07)
-        shift = np.where(grass, np.sin(x * 0.9 + z * 0.7) * 0.04 - 0.16, np.where(crack > 0.62, -0.10, 0.0))
-        return {"grass": grass}, shift.astype(np.float32)
-
-    stone = Material("mine_wall", shift=0.10, paint=mossy)
-    rng = Rng(21)
-    for x, z, half, tall in (
-        (0, -28, 44, 92), (-44, -22, 34, 84), (46, -24, 36, 80), (-82, -16, 30, 64), (84, -18, 30, 62), (-114, -10, 26, 44), (116, -12, 26, 42),
-        (-60, 0, 22, 52), (62, 0, 22, 50), (-96, 6, 18, 32), (98, 6, 18, 30),
-    ):
-        m.box((x, tall / 2, z), (half, tall / 2, 20), stone, rot=(rng.uniform(-3, 3), rng.uniform(-16, 16), rng.uniform(-4, 4)), round=9, blend=5)
-    _archway(m, 30, 32, 5.6)
-    m.box((0, 30, -4), (40, 34, 8), stone, round=4)
-    _arch_stones(m, 30, 32, 8.0, Material("stone_wall", shift=0.14), 9, 6.0)
-    _crown(m, "cave")
-    for x in (-48, 48):
-        _torch(m, x, 36, 16)
-    if closed:
-        _gate(m, 28, 34, 11)
-    for x, z, s in ((-74, 26, 8), (76, 26, 9), (-120, 14, 10), (122, 12, 9), (56, 30, 5)):
-        rock(m, (x, 0, z), s, Material("mine_wall", shift=0.12), int(abs(x)))
-    for x, z in ((-100, 24), (100, 26), (-62, 30), (134, 12)):
-        tuft(m, (x, 0, z), 12, 8, int(abs(x)), GRASS, 6)
-    return m
-
-
 FACADES = {
-    0: ("cave", cave, (318, 156)),
     1: ("castle", castle, (222, 222)),
     2: ("ice", ice, (246, 186)),
     3: ("ruins", ruins, (222, 186)),
-    4: ("kennel", kennel, (198, 192)),
+    4: ("kennel", kennel, (240, 216)),
     5: ("windmill", windmill, (186, 222)),
     6: ("sky_tower", sky_tower, (198, 294)),
     7: ("mine", mine, (210, 144)),
     8: ("keep", keep, (228, 234)),
+    "h": ("home", home, (198, 192)),
 }

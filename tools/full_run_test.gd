@@ -147,7 +147,7 @@ func _entrance(world: Node, number: int) -> DungeonEntrance:
 	return null
 
 
-## A entrada da vez aberta, as vencidas com o medalhão de ouro e as seguintes
+## A entrada da vez aberta, as vencidas com a placa de ouro e as seguintes
 ## trancadas. A dungeon de teste não tranca o capítulo 1.
 func _check_entrance_modes(world: Node, number: int) -> void:
 	var modes := []

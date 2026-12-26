@@ -14,8 +14,8 @@ const WALKABLE := ".,@"
 const ENTER := 14
 const DROP := 60
 const LEAP := 60
-## Do prado a leste do lago até a estrada, por entre o lago e a colina.
-const MEADOW: Array[Vector2i] = [Vector2i(34, 15), Vector2i(26, 17), Vector2i(26, 18)]
+## Da porta da casa de campo até a estrada, pelo prado a leste do lago.
+const MEADOW: Array[Vector2i] = [Vector2i(33, 17), Vector2i(30, 18), Vector2i(26, 18)]
 const ROAD := Vector2i(22, 18)
 const WALK_LIMIT := 400
 

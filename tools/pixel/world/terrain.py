@@ -357,7 +357,7 @@ def build():
     """O chão inteiro, sem os objetos. Devolve o Terrain e a máscara da água."""
     t = Terrain()
     everywhere = np.ones(SHAPE, bool)
-    path = grown(L.cells(",0123456789@"), 7, soft=16, amount=0.7) | trails(61)
+    path = grown(L.cells(",0123456789@" + L.HOME), 7, soft=16, amount=0.7) | trails(61)
     # A terra se espalha nos cantos em que uma trilha encontra a estrada.
     path |= ndimage.gaussian_filter(path.astype(np.float32), 7) > 0.56
     stage = L.cells("~")
