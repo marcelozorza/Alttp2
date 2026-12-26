@@ -1,8 +1,11 @@
 """O encaixe do frisbee, na sala da pantera: um buraco redondo na parede, do tamanho do
 disco, com o avesso dele no fundo, a mesma faixa e a mesma patinha. O esmalte da beira é do
-verde da borracha. Aberto, ele e as duas lâmpadas acendem. Usado, uma porta de ferro o tapa."""
+verde da borracha. Aberto, ele e as duas lâmpadas acendem. Quatro dentes de aço esperam
+dobrados para fora e se fecham na beira do frisbee. Usado, uma porta de ferro o tapa."""
 
 import math
+
+import numpy as np
 
 from ..sdf import Material, Model
 from . import items
@@ -12,7 +15,7 @@ HOLE = 18.0
 DEEP = 9.0
 IRON = Material("iron", gloss=0.5, shift=-0.08)
 DARK_IRON = Material("iron", gloss=0.3, shift=-0.22)
-BOLT = Material("steel", gloss=0.7, shift=0.02)
+TOOTH = Material("steel", gloss=0.7, shift=0.04)
 TUNNEL = Material("iron", shift=-0.34, contrast=0.8)
 FLOOR = Material("green", glow=0.02)
 GROOVE = Material("green", glow=0.24)
@@ -20,12 +23,18 @@ PRINT = Material("green", glow=0.40)
 # A beira esmaltada e as lâmpadas de quem está fechado.
 DULL = Material("iron", shift=-0.24, contrast=0.6)
 FACING = (90, 0, 0)
+# O dente: onde ele gira, a partir da beira do buraco, o comprimento e o ângulo dele dobrado
+# para fora e fechado, contado de quem aponta para o meio do buraco.
+HINGE = 4.4
+BITE = 9.6
+FOLDED, SHUT = 158.0, 6.0
 
 
-def socket(state="open", disc=None, lit=0.5, aside=False):
+def socket(state="open", disc=None, lit=0.5, bite=0.0, aside=False):
     """Virado para +z, com o meio do buraco na origem. disc é quanto o frisbee está para fora,
-    quanto treme para um lado e quanto ainda está deitado. lit é a força da luz, de 0 a 1.
-    aside é o da parede do oeste, com o alto para fora da sala."""
+    quanto treme para um lado e quanto ainda está deitado. lit é a força da luz, e bite,
+    quanto os dentes se fecharam, de 0 a 1. aside é o da parede do oeste, com o alto para fora
+    da sala."""
     m = Model()
     m.push(rot=(0, 0, 90) if aside else (0, 0, 0))
     lamp = Material("green", glow=0.36 + 0.58 * lit) if lit else DULL
@@ -43,9 +52,7 @@ def socket(state="open", disc=None, lit=0.5, aside=False):
     for step in range(1, 5):
         m.ring((0, 0, -step * DEEP / 4), HOLE + 0.8, 1.6, TUNNEL, rot=FACING)
     m.ring((0, 0, 0.0), HOLE + 1.4, 1.9, enamel, rot=FACING)
-    for i in range(4):
-        a = (i + 0.5) * math.tau / 4
-        m.ball((math.cos(a) * (HOLE + 4.6), math.sin(a) * (HOLE + 4.6), -1.6), 1.7, BOLT)
+    _teeth(m, bite)
     if state == "shut":
         m.cylinder((0, 0, -2.4), HOLE, 1.0, DARK_IRON, rot=FACING)
         for way in (-1, 1):
@@ -60,6 +67,19 @@ def socket(state="open", disc=None, lit=0.5, aside=False):
         with m.push((sway, 0, out - 3.4), (90.0 - lying, 0, sway * 3.0)):
             items.disc(m)
     return m
+
+
+def _teeth(m, bite):
+    """Os quatro dentes, nas diagonais, para não tapar a patinha."""
+    turn = math.radians(FOLDED + (SHUT - FOLDED) * bite)
+    inward, out = math.cos(turn), math.sin(turn)
+    for i in range(4):
+        a = (i + 0.5) * math.tau / 4
+        way = np.array([math.cos(a), math.sin(a), 0.0])
+        root = way * (HOLE + HINGE) + (0, 0, 0.6)
+        tip = root - way * BITE * inward + (0, 0, BITE * out * 0.8 + 1.0)
+        m.ball(root, 2.6, IRON)
+        m.limb(root, tip, 2.3, 0.9, TOOTH)
 
 
 def _print(m, z):

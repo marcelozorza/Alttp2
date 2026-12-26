@@ -1,7 +1,7 @@
-"""Os cães de guarda: rottweiler de pedra, de gelo e de verdade, o mastim da
-coleira de espinhos e o Cérbero. O mesmo corpo, com outro material e outra
-quantidade de cabeças. Todo ponto do esqueleto fica no espaço do mundo, para as
-patas ficarem plantadas no chão em qualquer pose."""
+"""Os cães de guarda: rottweiler de pedra, de gelo e de verdade, e o Cérbero. O
+mesmo corpo, com outro material e outra quantidade de cabeças. Todo ponto do
+esqueleto fica no espaço do mundo, para as patas ficarem plantadas no chão em
+qualquer pose. A pantera (panther.py) anda com as pernas deles."""
 
 import math
 
@@ -17,14 +17,12 @@ FANG = Material("bone", shift=0.3)
 CLAW = Material("bone", shift=0.16)
 NOSE = Material("nose", gloss=0.9)
 GOLD = Material("gold", gloss=0.7, shift=0.03)
-STEEL = Material("steel", gloss=0.8, shift=0.02)
 GLOW = Material("fire", glow=0.72)
 CORE = Material("fire", glow=0.92)
 # A brasa que vaza pela espinha do Cérbero: o fio aceso e a beira dele, mais frios quanto
 # mais longe do peito.
 SEAMS = [tuple(Material("fire", glow=glow) for glow in pair) for pair in ((0.72, 0.25), (0.58, 0.25), (0.42, 0.10), (0.25, 0.10))]
 COLLAR = Material("red", shift=0.04, gloss=0.3)
-IRON_COLLAR = Material("iron", gloss=0.4, shift=0.0)
 
 # A Sentinela é de cimento: cinza sem cor, fosco e cheio de poros. As placas do Cérbero
 # saíram das ruínas onde ele mora: são claras, para se ver de longe no pelo preto, e as
@@ -56,9 +54,6 @@ def _edged(value, normal, _lit, toward, _point):
 # O mesmo pelo, para quem tem três cabeças pretas uma na frente da outra.
 BLACK_EDGED = Material("iron", shift=-0.32, paint=BLACK.paint, contrast=0.9, sheen=_edged)
 TAN = fur("orange", -0.1, 0.03, 0.9)
-FAWN = fur("gold", -0.22, 0.03, 0.72)
-CREAM = fur("tan", 0.12, 0.03, 0.8)
-MASK = Material("coat", shift=0.06, contrast=0.8)
 
 
 class Coat:
@@ -83,12 +78,11 @@ COATS = {
     "stone": Coat.shell(STONE, {"y": "#ecfaff", "k": "#1e1c23"}, {"k": "#17151f", "w": "#d4d1ca"}, 0.0, chips=STONE_CHIP),
     "ice": Coat.shell(ICE, {"y": "#ffffff", "k": "#1f3a72"}, {"k": "#5a93c8", "w": "#ffffff"}, 0.7, icicles=True),
     "rottweiler": Coat(BLACK, TAN, TAN, TAN),
-    "mastiff": Coat(FAWN, CREAM, CREAM, MASK),
     "cerberus": Coat(BLACK_EDGED, TAN, TAN, TAN, {"y": "#f27057"}, folded=False),
 }
 
-# O mastim e o Cérbero são maiores que as sentinelas.
-SCALE = {"mastiff": 1.12, "cerberus": 1.1}
+# O Cérbero é maior que as sentinelas.
+SCALE = {"cerberus": 1.1}
 
 
 def head(m, coat, mood, mouth, press=0.0, hang=0.0, tongue=None):
@@ -106,7 +100,7 @@ def head(m, coat, mood, mouth, press=0.0, hang=0.0, tongue=None):
             with m.push((side * 13.4, 9.4, -3.0), (18 - hang * 30, side * (12 + hang * 36), side * (24 - press * 8 + hang * 86))):
                 # A estátua perdeu a ponta de uma orelha.
                 short = 3.0 if coat.chips and side > 0 else 0.0
-                m.box((side * 1.0, -5.4 + short, 0.6), (3.0, 7.6 - short, 6.0), coat.muzzle if coat.muzzle is MASK else coat.body, round=2.6, blend=1)
+                m.box((side * 1.0, -5.4 + short, 0.6), (3.0, 7.6 - short, 6.0), coat.body, round=2.6, blend=1)
         else:
             # Em pé, elas se deitam para trás no choque e se erguem no rebote.
             with m.push((side * 9.4, 12.0, -3.0), (-8 - press * 24, side * 14, side * (-12 - press * 18))):
@@ -227,27 +221,6 @@ PAW_BEND = (16.0, 62.0, 40.0, -10.0, 0.0, 8.0, 16.0)
 # Onde dorme cada cabeça dos lados do Cérbero, com o queixo no chão.
 SLEEPER = np.array([4.0, 14.0, 42.0])
 
-# O trote do mastim. Quanto o chão passa numa volta dele, em unidades do modelo, e a parte da
-# volta em que cada pata o toca. As patas andam aos pares, em diagonal, meia volta um par
-# depois do outro: com menos de meia volta no chão, sobra um instante com as quatro no ar.
-TROT_GROUND = 70.0
-TROT_STANCE = 0.4
-
-
-def _trot_paw(t):
-    """Uma pata no trote, que toca o chão em t = 0: onde ela está, da frente para trás, e a
-    altura. No chão, recua por igual com ele, sem escorregar. No ar, passa do ponto atrás e na
-    frente, e chega ao chão já recuando."""
-    t %= 1.0
-    far = TROT_GROUND * TROT_STANCE / 2
-    if t < TROT_STANCE:
-        return far - TROT_GROUND * t, 0.0
-    k = (t - TROT_STANCE) / (1.0 - TROT_STANCE)
-    pull = -TROT_GROUND * (1.0 - TROT_STANCE)
-    way = far * (6 * k**2 - 4 * k**3 - 1) + pull * (2 * k**3 - 3 * k**2 + k)
-    return way, math.sin(math.pi * k**0.75)
-
-
 def _pose(clip, t, wave, soft):
     """Garupa, peito, cabeça (a partir do peito), patas e humor de cada pose.
     As patas vão na ordem frente esquerda, frente direita, trás esquerda e trás
@@ -294,25 +267,6 @@ def _pose(clip, t, wave, soft):
         p["rump"][1] += abs(math.sin(turn)) * 2.0
         p["head"][1] -= abs(math.cos(turn)) * 1.4
         p["mouth"] = 0.7
-    elif clip == "trot":
-        # O corpo sobe quando as patas largam o chão e pesa no meio do apoio. O peito vai
-        # primeiro, a garupa e a cabeça vêm um quadro depois, e as orelhas e o rabo, dois.
-        rise, late, last = (math.cos((t - 0.45 - k / 12) * 2 * TAU) for k in (0, 1, 2))
-        lean = math.sin(turn + 0.3)
-        p["chest"] = np.array([lean * 1.4, 50.0 + rise * 3.4, 18.0])
-        p["rump"] = np.array([-lean * 1.4, 48.0 + late * 3.0, -32.0])
-        p.update(head=np.array([0, 27.0 - rise * 3.4 + last * 1.4, 32.0]), nod=2.0 - last * 3.0, mouth=0.9 + late * 0.3, hang=0.16 - last * 0.2)
-        p["paws"] = []
-        for i, phase in enumerate((0.0, 0.5, 0.5, 0.0)):
-            way, high = _trot_paw(t + phase)
-            side, ahead = -1 if i % 2 == 0 else 1, way / 18.0
-            p["paws"].append((side * 14.0, high * (14.0 if i < 2 else 11.0), (20.0 if i < 2 else -35.0) + way))
-            # A pata pende ao sair do chão e se ergue antes de pisar.
-            p["bend"][i] = high * (46.0 if i < 2 else 34.0) - max(0.0, ahead) * high * 30.0
-            if i > 1:
-                p["hocks"][i - 2] = 74.0 - ahead * 26.0
-        sway = math.sin(turn - 1.0)
-        p["tail"] = [(5.0 + sway * 2.0, 18.0 - late * 2.0, -36.0), (13.0 + sway * 5.0, 27.0 - last * 6.0, -38.0)]
     elif clip == "slam_windup":
         # Empinado: agachado nas patas de trás, com as da frente penduradas e a cabeça
         # projetada em cima de quem vai apanhar.
@@ -364,11 +318,6 @@ def _pose(clip, t, wave, soft):
             if i > 1:
                 p["hocks"][i - 2] = 92.0 + r * 44.0
         p["tail"] = [(4.0, 17.0 - wave * 2.0, -36.0), (12.0, 20.0 - wave * 5.0, -47.0)]
-    elif clip == "recover":
-        p.update(head=np.array([0, 8.0 + wave * 1.4, 32.0]), mood="drowsy", mouth=2.0 + wave * 0.6, nod=14.0)
-        p["chest"][1], p["rump"][1] = 45.0 + wave, 45.0
-        p["paws"] = [(-20.0, 0, 24.0), (20.0, 0, 20.0), (-18.0, 0, -36.0), (18.0, 0, -32.0)]
-        p["tail"] = [(9.0, 9.0, -36.0), (20.0 + wave * 2.0, -8.0, -34.0)]
     elif clip == "spent":
         # Sem fôlego, que é a hora de bater: ele desaba sobre os cotovelos, a cabeça pende e
         # as costas arfam. A língua balança atrasada.
@@ -379,23 +328,12 @@ def _pose(clip, t, wave, soft):
         p["hocks"] = [4.0, 4.0]
         # Estirado atrás, no chão: escondido na coxa, a garupa redonda parecia a de um urso.
         p["tail"] = [(1.0, -15.0, -35.0), (13.0 + late * 1.6, -15.0 + max(0.0, late) * 2.0, -51.0)]
-    elif clip == "stunned":
-        p.update(rump=np.array([0, 21.0, -30.0]), chest=np.array([0, 22.0, 15.0]), head=np.array([0, 3.0 + wave, 33.0]), mood="spiral", mouth=1.4, nod=10.0)
-        p["paws"] = [(-27.0, 0, 38.0), (27.0, 0, 38.0), (-29.0, 0, -12.0), (29.0, 0, -12.0)]
-        p["hocks"] = [4.0, 4.0]
-        p["tail"] = [(10.0, -6.0, -30.0), (24.0 + wave * 2.0, -15.0, -34.0)]
     elif clip == "sit":
         # Sentado, de peito erguido, como a estátua que guarda uma porta.
         p.update(rump=np.array([0, 20.0, -20.0]), chest=np.array([0, 50.0, 6.0]), head=np.array([0, 32.0, 20.0]), mood="asleep", nod=2.0)
         p["paws"] = [(-11.0, 0, 20.0), (11.0, 0, 20.0), (-23.0, 0, 6.0), (23.0, 0, 6.0)]
         p["hocks"] = [4.0, 4.0]
         p["tail"] = [(-12.0, -13.0, -22.0), (-30.0, -15.0, -12.0)]
-    elif clip == "asleep":
-        # Deitado, com o queixo entre as patas. Só o corpo respira.
-        p.update(rump=np.array([0, 19.0 + wave * 0.8, -32.0]), chest=np.array([0, 19.0 + wave * 1.6, 8.0]), head=np.array([0, -2.0, 34.0]), mood="asleep", nod=-10.0)
-        p["paws"] = [(-23.0, 0, 34.0), (23.0, 0, 34.0), (-27.0, 0, -8.0), (27.0, 0, -8.0)]
-        p["hocks"] = [4.0, 4.0]
-        p["tail"] = [(-15.0, -7.0, -22.0), (-30.0, -14.0, -13.0)]
     elif clip == "guard":
         # Deitado como uma esfinge, com as patas da frente juntas.
         p.update(rump=np.array([0, 19.0, -30.0]), chest=np.array([0, 25.0 + wave * 1.4, 8.0]))
@@ -650,13 +588,7 @@ def _collar(m, kind, coat, at, way, radius):
     way = way / np.linalg.norm(way)
     tilt = math.degrees(math.atan2(math.hypot(way[0], way[2]), way[1]))
     yaw = math.degrees(math.atan2(way[0], way[2]))
-    band, tag = {"red": (COLLAR, GOLD), "carved": (coat.body, coat.body), "spiked": (IRON_COLLAR, None)}[kind]
+    band, tag = {"red": (COLLAR, GOLD), "carved": (coat.body, coat.body)}[kind]
     with m.push(tuple(at), (0, yaw, 0)), m.push(rot=(tilt, 0, 0)):
         m.cylinder((0, 0, 0), radius + 1.0, 3.4, band, round=1.2)
-        if tag:
-            m.ball((0, -2.0, radius + 2.6), 3.6, tag)
-            return
-        for i in range(10):
-            a = i / 10 * TAU
-            d = np.array([math.sin(a), 0, math.cos(a)])
-            m.limb(d * radius, d * (radius + 9.4), 2.8, 0.5, STEEL)
+        m.ball((0, -2.0, radius + 2.6), 3.6, tag)

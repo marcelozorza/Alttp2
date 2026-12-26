@@ -23,18 +23,11 @@ COLLAR = Material("red", gloss=0.7, shift=-0.22, contrast=0.85)
 HOT = Material("fire", glow=0.34, paint=_ember)
 ROPE = Material("tan", shift=0.05)
 BONE = Material("bone", shift=0.10, gloss=0.3)
-# O frisbee: a faixa clara e, no de sempre e no que pega fogo, o disco, a beira e a patinha.
+# O frisbee: a faixa clara, o disco, a beira e a patinha.
 BAND = Material("bone", shift=0.12, contrast=0.6)
-RUBBER = (
-    Material("green", shift=0.06, gloss=0.6, contrast=0.8),
-    Material("green", shift=-0.02, gloss=0.6),
-    Material("green", shift=-0.36, contrast=0.5),
-)
-BURNT = (
-    Material("fire", shift=-0.02, gloss=0.6, contrast=0.8),
-    Material("fire", shift=-0.10, gloss=0.6),
-    Material("fire", shift=-0.46, contrast=0.5),
-)
+RUBBER = Material("green", shift=0.06, gloss=0.6, contrast=0.8)
+LIP = Material("green", shift=-0.02, gloss=0.6)
+PRINT = Material("green", shift=-0.36, contrast=0.5)
 TOES = ((-6.0, -0.8), (-2.4, -5.2), (2.4, -5.2), (6.0, -0.8))
 SPARK = Material("fire", glow=0.99)
 EMBER = Material("fire", glow=0.70)
@@ -113,29 +106,28 @@ def bone(t=0.0):
     return m
 
 
-def frisbee(t, rubber=RUBBER, tilt=40.0, lean=0.0):
+def frisbee(t, tilt=40.0, lean=0.0):
     """Disco de borracha com uma faixa e a patinha em relevo, que mostra o giro. tilt o
     inclina para quem olha, e lean, para o lado."""
     m = Model()
     m.push((0, 0, 0), (0, 0, lean))
     m.push((0, 0, 0), (tilt, 0, 0))
     m.push((0, 0, 0), (0, -360 * t, 0))
-    disc(m, rubber)
+    disc(m)
     m.pop()
     m.pop()
     m.pop()
     return m
 
 
-def disc(m, rubber=RUBBER):
+def disc(m):
     """O frisbee deitado, com a patinha para cima."""
-    top, lip, mark = rubber
-    m.cylinder((0, 1.0, 0), 16.0, 1.4, top, round=1.2)
-    m.ring((0, -0.7, 0), 15.4, 2.3, lip)
+    m.cylinder((0, 1.0, 0), 16.0, 1.4, RUBBER, round=1.2)
+    m.ring((0, -0.7, 0), 15.4, 2.3, LIP)
     m.ring((0, 2.1, 0), 12.2, 1.2, BAND)
-    m.ball((0, 2.4, 3.2), (4.6, 0.7, 3.4), mark)
+    m.ball((0, 2.4, 3.2), (4.6, 0.7, 3.4), PRINT)
     for x, z in TOES:
-        m.ball((x, 2.4, z), (2.0, 0.7, 2.4), mark)
+        m.ball((x, 2.4, z), (2.0, 0.7, 2.4), PRINT)
 
 
 def rocket(t):
