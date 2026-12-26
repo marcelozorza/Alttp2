@@ -1,5 +1,6 @@
 """A pira que se acende para abrir uma porta (mechanics/timed_torch.gd): um cesto de grade de
-ferro, em meia esfera, com a lenha à vista entre as barras e duas toras cruzadas em cima."""
+ferro, em meia esfera, com a lenha à vista entre as barras e duas toras cruzadas em cima. Apagada,
+a lenha está meio queimada, com carvão onde o fogo já esteve."""
 
 import math
 from functools import partial
@@ -23,6 +24,8 @@ DEEP = -14.0
 # A altura da beira do cesto, o raio dela e quanto do raio ele tem de fundura.
 RIM, WIDE, BOWL = 33.0, 20.0, 0.94
 BARS, THICK = 12, 1.3
+# Onde o fogo já esteve: no alto, onde as duas toras se cruzam, e até onde ele chegou.
+HEART, SPREAD = np.array([-6.0, RIM + 14.0, DEEP + 6.0]), np.array([14.5, 17.0, 15.0])
 
 
 def _rings(local, _model, _part):
@@ -38,13 +41,32 @@ def _cracks(local, _model, _part):
     return {"fire": open_}, np.where(open_, 0.20, 0.0).astype(np.float32)
 
 
+def _charred(wood):
+    """A madeira meio queimada: inteira nas pontas e, perto do meio, carvão rachado, com cinza nas
+    fendas e um resto de brasa no fundo de uma ou outra."""
+
+    def paint(local, point, part):
+        _ramps, tone = wood.paint(local, point, part)
+        a, b = local[:, 1], np.arctan2(local[:, 2], local[:, 0])
+        far = np.linalg.norm((point - HEART) / SPREAD, axis=1) + 0.10 * np.sin(a * 1.1 + np.sin(b * 3) * 1.6)
+        char, scorched = far < 1.0, far < 1.22
+        # As fendas do carvão, em volta e ao longo da tora, só aqui e ali.
+        ring, split = np.abs(np.sin(a * 0.52 + 0.4)), np.abs(np.sin(b * 2.5 + a * 0.1))
+        crack = char & (np.minimum(ring, split) < 0.17)
+        ember = crack & (far < 0.60) & (np.sin(a * 0.9 + b * 1.3) > 0.35)
+        ash = crack & ~ember & (np.sin(a * 0.7 + b * 2.1) > 0.0)
+        return {"iron": char & ~ember, "fire": ember}, np.select([ember, ash, crack, char, scorched], [-0.30, -0.02, -0.44, -0.29, -0.24], tone).astype(np.float32)
+
+    return Material(wood.ramp, shift=wood.shift, paint=paint)
+
+
 # A casca e a ponta cortada, da sombra à luz: fria e em brasa.
 BARK = {
-    False: [grain("brown", shift) for shift in (-0.18, -0.10, 0.02)],
+    False: [_charred(grain("brown", shift)) for shift in (-0.18, -0.10, 0.02)],
     True: [Material("brown", shift=shift, paint=_cracks) for shift in (-0.34, -0.30, -0.26)],
 }
 CUT = {
-    False: [Material("tan", shift=shift, paint=_rings) for shift in (-0.10, 0.10, 0.18, 0.26)],
+    False: [_charred(Material("tan", shift=shift, paint=_rings)) for shift in (-0.10, 0.10, 0.18, 0.26)],
     True: [Material("fire", glow=glow) for glow in (0.40, 0.50, 0.58, 0.58)],
 }
 # A lenha, a partir do meio da boca do cesto: de onde a onde, a grossura, a casca e a ponta.
