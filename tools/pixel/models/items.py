@@ -116,21 +116,26 @@ def bone(t=0.0):
 def frisbee(t, rubber=RUBBER, tilt=40.0, lean=0.0):
     """Disco de borracha com uma faixa e a patinha em relevo, que mostra o giro. tilt o
     inclina para quem olha, e lean, para o lado."""
-    disc, lip, mark = rubber
     m = Model()
     m.push((0, 0, 0), (0, 0, lean))
     m.push((0, 0, 0), (tilt, 0, 0))
     m.push((0, 0, 0), (0, -360 * t, 0))
-    m.cylinder((0, 1.0, 0), 16.0, 1.4, disc, round=1.2)
+    disc(m, rubber)
+    m.pop()
+    m.pop()
+    m.pop()
+    return m
+
+
+def disc(m, rubber=RUBBER):
+    """O frisbee deitado, com a patinha para cima."""
+    top, lip, mark = rubber
+    m.cylinder((0, 1.0, 0), 16.0, 1.4, top, round=1.2)
     m.ring((0, -0.7, 0), 15.4, 2.3, lip)
     m.ring((0, 2.1, 0), 12.2, 1.2, BAND)
     m.ball((0, 2.4, 3.2), (4.6, 0.7, 3.4), mark)
     for x, z in TOES:
         m.ball((x, 2.4, z), (2.0, 0.7, 2.4), mark)
-    m.pop()
-    m.pop()
-    m.pop()
-    return m
 
 
 def rocket(t):

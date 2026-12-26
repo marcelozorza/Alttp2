@@ -18,7 +18,7 @@ def items():
         "keep": [still("lair_keep", lairs.royal_dais, (222, 108))],
         "ice": [still("lair_ice", lairs.whale_bones, (222, 108))],
         "moss": [still("lair_moss", lairs.feeding_altar, (222, 108))],
-        "kennel": [still("lair_kennel", lairs.guard_house, (222, 108))],
+        "kennel": [still("lair_kennel", lairs.claw_posts, (222, 108))],
         "windmill": turning("lair_windmill", (222, 108), lairs.master_gear, 24, 5),
         "sky": turning("lair_sky", (246, 102), lairs.winged_moon, 10, 8),
         "mine": turning("lair_mine", (222, 102), lairs.boring_head, 18, 4),
