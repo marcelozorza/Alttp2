@@ -5,9 +5,12 @@ entradas na linha de árvores, a praça, o lago e a torre. O barranco tem a
 escada, a cachoeira e a mina cavada nele. A baixada tem o rio com a ponte, o
 início, a colina da dungeon de teste, o canil e o moinho.
 
-Legenda: "#" mata e barranco, "~" água, "o" objeto que barra, "." grama, ","
+Legenda: "#" mata, "^" barranco, "~" água, "o" objeto que barra, "." grama, ","
 caminho, ponte e escada, os algarismos as entradas (duas casas cada) e "@" o
 início.
+
+Do barranco se desce em qualquer casa, e com a mola forte se sobe. Onde não há chão
+para cair, na cachoeira, pedras e moitas fecham a beira de cima.
 """
 
 T = 48
@@ -23,15 +26,15 @@ MAP = [
     "###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo.##",
     "##.....~~~~~.......,,..............oo.##",
     "##....~~~~~~~oo....,,.o...o..oo..o.66.##",
-    "##.....~~~~~.......,,..............,,,##",
-    "###################,,###################",
-    "###################,,###################",
+    "##.....~~~~~.......,,........oooo..,,,##",
+    "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
+    "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
     "##.....o77o........,,........~~~~.....##",
     "##......,,,....o...,,...o..~~~~~.....###",
     "###oo...,,,........,,..~~~~~~~~....oo###",
     "##............~~~~~,,~~~~~~~~~........##",
     "##.......~~~~~~~~~~,,~~~~~..........o###",
-    "##....~~~~~~~~~~~~~,,.....ooooooo....###",
+    "##....~~~~~~~~~~~~~,,.......ooooo....###",
     "###~~~~~~~~~~......,,.....ooooooooooo###",
     "~~~~~~~~~.oo.......,,.....oo00ooooooo###",
     "~~~~~~....oo....o..,,.......,,...oooo###",
@@ -59,6 +62,10 @@ PROPS = [
     ("bush_a", 26.5, 9.8),
     ("oak_b", 30.0, 9.9),
     ("rock_b", 33.5, 9.8),
+    ("rock_b", 29.45, 10.8),
+    ("bush_a", 30.45, 10.85),
+    ("rock_a", 31.45, 10.8),
+    ("bush_b", 32.45, 10.85),
     ("bush_b", 15.5, 14.8),
     ("rock_a", 24.5, 14.8),
     ("oak_a", 4.0, 15.9),

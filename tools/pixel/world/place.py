@@ -85,7 +85,6 @@ def _forest():
     """Mata fechada nas casas "#", em fileiras desencontradas."""
     rng = Rng(77)
     wild = L.cells("#")
-    wild[L.CLIFF_ROW : L.CLIFF_ROW + 2, 2 : L.WIDTH - 2] = False
     found = []
     for row, y in enumerate(range(39, L.HEIGHT * T + 100, 42)):
         for x in range(-12 + (row % 2) * 33, L.WIDTH * T + 40, 66):
@@ -164,7 +163,7 @@ def plants(t):
     y = np.arange(canvas.SHAPE[0])[:, None]
     hill = (y > L.CLIFF_ROW * T - 16) & (y < (L.CLIFF_ROW + 2) * T + 14)
     grass = ndimage.binary_closing(t.ramp == canvas.NAMES.index("grass"), iterations=3) & ~hill
-    wild = np.kron(L.cells("#"), np.ones((T, T), bool))
+    wild = np.kron(L.cells("#^"), np.ones((T, T), bool))
     busy = np.zeros(canvas.SHAPE, bool)
     for name, ox, oy in objects():
         tree = name in scenery.TREES
@@ -387,7 +386,7 @@ def script(nodes, painted, growing):
         "## Gerado por python3 -m tools.pixel.world.place. Não editar à mão: mude",
         "## tools/pixel/world/layout.py e rode de novo.",
         "##",
-        '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata e barranco,',
+        '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,',
         '## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os',
         "## algarismos as entradas (duas casas cada, com o número do capítulo), \"@\" o",
         '## início e as letras dos inimigos de progression/map_legend.gd.',

@@ -20,7 +20,7 @@ const DOORSTEP := Vector2(0.0, 40.0)
 const STAY := 600
 ## O que barra um bicho no mapa do mundo e onde um peixe pode estar: na água ou embaixo da
 ## ponte. A parte da volta do cardume que passa por baixo da margem é pequena.
-const WORLD_SOLID := "#o"
+const WORLD_SOLID := "#^o"
 const WORLD_WATER := "~,"
 const SUNK := 0.8
 
