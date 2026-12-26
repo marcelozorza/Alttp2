@@ -16,17 +16,30 @@
 #   propósito altera um valor, confira a diferença e grave o arquivo de novo.
 # - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
+# - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
+# - loadout: os cinco botões de item, com o L e o R, e para onde vai o item achado.
+# - crate: cada caixote com osso das nove dungeons quebra com um golpe e tem um osso.
+# - reveal: o que abre se vê abrir. Fora da tela, a câmera vai mostrar a grade e volta.
+# - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
+# - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
 # - return: numa semente, resolve metade de cada dungeon, sai, volta e confere
-#   que tudo ficou como estava, em silêncio.
+#   que tudo ficou como estava, em silêncio. Depois, cai no chefe de cada dungeon e
+#   confere que nada se perdeu.
+# - save: salva no mundo, no meio de cada dungeon e depois de cada chefe, esvazia a
+#   memória como quem fecha o jogo e continua. E os arquivos estragados ou velhos.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
 # - menu: os menus, do título à derrota, com teclas e mouse de verdade.
 # - wildlife: o lugar dos bichinhos em todas as salas, e o rato que foge e volta.
+# - world: no mundo de fora, toda moita se atravessa e farfalha, e a câmera anda às casas
+#   certas da borda.
+# - railing: toda parede que não se pula tem grade de lanças, nenhum degrau tem, e a da
+#   parede rachada some quando ela cai.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
 # Um teste que não carrega nunca chamaria o fim, então cada um tem um prazo.

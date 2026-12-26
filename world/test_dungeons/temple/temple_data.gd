@@ -125,21 +125,21 @@ const ITEMS := {
 
 ## Tema de cada sala de uma tela, pela posição da sala.
 const ROOM_THEMES := {
-	Vector2i(2, 0): "moss",
-	Vector2i(1, 1): "moss",
-	Vector2i(2, 1): "moss",
-	Vector2i(3, 1): "moss",
-	Vector2i(0, 2): "moss",
-	Vector2i(1, 2): "moss",
-	Vector2i(2, 2): "moss",
-	Vector2i(3, 2): "moss",
-	Vector2i(4, 2): "moss",
-	Vector2i(0, 3): "moss",
-	Vector2i(1, 3): "moss",
-	Vector2i(2, 3): "moss",
-	Vector2i(3, 3): "moss",
-	Vector2i(4, 3): "moss",
-	Vector2i(2, 4): "moss",
+	Vector2i(40, 0): "moss",
+	Vector2i(20, 10): "moss",
+	Vector2i(40, 10): "moss",
+	Vector2i(60, 10): "moss",
+	Vector2i(0, 20): "moss",
+	Vector2i(20, 20): "moss",
+	Vector2i(40, 20): "moss",
+	Vector2i(60, 20): "moss",
+	Vector2i(80, 20): "moss",
+	Vector2i(0, 30): "moss",
+	Vector2i(20, 30): "moss",
+	Vector2i(40, 30): "moss",
+	Vector2i(60, 30): "moss",
+	Vector2i(80, 30): "moss",
+	Vector2i(40, 40): "moss",
 }
 
 ## Casa do alvo, o colosso, e as ferramentas que ele exige, como no capítulo

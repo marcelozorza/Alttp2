@@ -1,5 +1,5 @@
 class_name HeavyBlock
-extends Pushable
+extends MomentumBody
 ## Bloco pesado: tomba de casa em casa, como um dado, dentro de um trilho
 ## rebaixado no chão que vai do lugar dele até o interruptor
 ## (objects/floor_switch.gd). O personagem empurra andando contra ele: depois
@@ -8,11 +8,13 @@ extends Pushable
 ## trilho ele não anda, então não há como prendê-lo num canto (pedidos de
 ## Marcelo em 2026-11-12, depois de um amigo dele encostar o bloco na parede
 ## e não saber que ele voltava ao lugar ao sair da sala). Em cima do
-## interruptor, trava e vira parte do chão. Enquanto não travou, volta ao
-## lugar inicial sempre que o personagem entra de novo na sala.
+## interruptor, trava e vira parte do chão, com o losango aceso no ouro da gema que ele
+## cobriu. Enquanto não travou, volta ao lugar inicial sempre que o personagem entra de
+## novo na sala.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
+const SHADOW_WIDTH := 34.0
 ## Massa do bloco, que nenhuma batida move: só o tombo o desloca.
 const LOCKED_MASS := 1000.0
 ## Ticks de esforço, empurrando sem parar, antes de o bloco começar a tombar.
@@ -22,6 +24,11 @@ const TUMBLE_TICKS := 22
 ## Ticks do tremor do baque.
 const THUD_TICKS := 6
 const SHEET := preload("res://art/heavy_block.res")
+const TWINKLE := preload("res://art/twinkle.res")
+## O losango da face da frente, a partir da origem, e o clarão dele ao acender. Nenhuma luz
+## fica depois: a do ouro deixaria cinza a pedra azul do bloco.
+const GEM := Vector2(0.0, -12.0)
+const LIGHT := Lighting.GOLD
 ## Altura do centro da base acima da origem, e o canto da casa a partir dela.
 const CENTER_HEIGHT := 12.0
 const BASE_CORNER := Vector2(-16.0, -28.0)
@@ -48,7 +55,8 @@ var _thud_tick := -1000
 
 
 func _ready() -> void:
-	super()
+	collision_layer = Layers.SCENERY
+	collision_mask = Layers.SCENERY | Layers.ENEMY
 	mass = LOCKED_MASS
 
 
@@ -72,6 +80,12 @@ func lock_at(point: Vector2) -> void:
 	global_position = point
 	velocity = Vector2.ZERO
 	_stop_tumble()
+
+
+## O losango acende agora, com o bloco que acabou de travar.
+func shine() -> void:
+	OneShot.spawn(self, TWINKLE, &"pop", global_position + GEM)
+	Lighting.flash(global_position + GEM, LIGHT)
 
 
 func is_tumbling() -> bool:
@@ -158,8 +172,7 @@ func _would_crush(direction: Vector2) -> bool:
 
 ## Casa do trilho em que o bloco está.
 func _cell() -> Vector2i:
-	var center := global_position + Vector2(0.0, -CENTER_HEIGHT)
-	return Vector2i((center / ChapterMap.TILE).floor())
+	return ChapterMap.cell_of(global_position + Vector2(0.0, -CENTER_HEIGHT))
 
 
 func _start_tumble(direction: Vector2) -> void:
@@ -202,7 +215,8 @@ func _draw() -> void:
 		var sink := (
 			1.0 if Clock.tick - _thud_tick <= THUD_TICKS and posmod(Clock.tick, 4) < 2 else 0.0
 		)
-		Footing.stand(self, SHEET, SHEET.frame(&"still", 0), SHADOW_WIDTH, Vector2(0.0, sink))
+		var still := SHEET.frame(&"locked" if locked else &"still", 0)
+		Footing.stand(self, SHEET, still, SHADOW_WIDTH, Vector2(0.0, sink))
 		return
 	var clip := &"side"
 	if _tumble_direction.y != 0.0:

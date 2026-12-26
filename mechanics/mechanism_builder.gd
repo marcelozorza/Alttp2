@@ -11,7 +11,7 @@ const BASE_OFFSET := Vector2(0.0, 8.0)
 ## Script de cada objeto que abre portas de vez, e o tipo das portas.
 const TRIGGERS := {
 	&"torch": [preload("res://mechanics/timed_torch.gd"), ChapterMap.Block.TORCH_DOOR],
-	&"eye": [preload("res://mechanics/eye_switch.gd"), ChapterMap.Block.EYE_DOOR],
+	&"eye": [preload("res://mechanics/door_bell.gd"), ChapterMap.Block.EYE_DOOR],
 	&"pinwheel": [preload("res://mechanics/pinwheel.gd"), ChapterMap.Block.PINWHEEL_DOOR],
 }
 const DIRECTIONS := {
@@ -45,9 +45,9 @@ func add(character: String, cell: Vector2i) -> bool:
 	var mechanisms := _chapter.mechanisms
 	match entry[0]:
 		&"crystal":
-			var crystal := Crystal.new()
-			_stand(crystal, center)
-			mechanisms.add_crystal(crystal, room)
+			var bell := JingleBell.new()
+			_stand(bell, center)
+			mechanisms.add_bell(bell, room)
 		&"plate":
 			var plate := TimedPlate.new()
 			plate.position = center
@@ -61,16 +61,20 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]
+			if not _chapter.theme_of(cell).open_sky:
+				fan.map = _chapter.map
 			_stand(fan, center)
 			_chapter.rooms.register(fan, cell)
 		&"spawn":
 			mechanisms.add_spawn_point(center + BASE_OFFSET, room)
 		&"ice":
 			if not _ice:
-				_ice = IceField.new()
-				_ground.add_child(_ice)
+				var view := _chapter.get_node("MapView") as MapView
+				_ice = IceField.new(view)
+				view.add_child(_ice)
 				_chapter.get_node("Mirror").add_child(_ice.snow)
-			_ice.cells[cell] = true
+				for iced: Vector2i in _chapter.map.iced_cells():
+					_ice.cells[iced] = true
 	return true
 
 

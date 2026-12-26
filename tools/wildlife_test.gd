@@ -6,7 +6,7 @@ extends PlayTest
 ##
 ## Confere o lugar deles em todas as salas de todas as dungeons e no mundo: piso livre,
 ## caminho reto até a toca ou a água sem nada no meio, e nenhum na sala do chefe. Depois
-## abre a dungeon de teste e vê o rato fugir do Giorgino e de um tremor, ficar escondido
+## abre o tutorial e vê o rato fugir do Giorgino e de um tremor, ficar escondido
 ## enquanto ele está perto e voltar quando ele se afasta.
 
 const DUNGEONS := 9
@@ -20,7 +20,7 @@ const DOORSTEP := Vector2(0.0, 40.0)
 const STAY := 600
 ## O que barra um bicho no mapa do mundo e onde um peixe pode estar: na água ou embaixo da
 ## ponte. A parte da volta do cardume que passa por baixo da margem é pequena.
-const WORLD_SOLID := "#o"
+const WORLD_SOLID := "#^o"
 const WORLD_WATER := "~,"
 const SUNK := 0.8
 
@@ -40,19 +40,18 @@ func _check_places(number: int) -> void:
 	var map := ChapterMap.new(data.rows, data.blocks).to_draw()
 	var layout := ChapterRooms.new(data.rooms)
 	var shape := WallShape.new(map, layout)
+	var theme := DungeonTheme.for_chapter(number)
+	var others := DungeonTheme.for_rooms(data.room_themes, theme)
 	var rooms := 0
 	var homes := 0
 	var mistakes: Array[String] = []
 	for room: Rect2i in layout.all_of(map):
-		var area := ChapterRooms.cells_of(room)
-		var cells := ChapterMap.cells_in(area)
+		var cells := ChapterMap.cells_in(room)
 		if not cells.any(map.is_firm):
 			continue
 		rooms += 1
-		var theme := DungeonTheme.for_chapter(number)
-		if data.room_themes.has(room.position):
-			theme = DungeonTheme.by_name(data.room_themes[room.position])
-		var habitat := RoomDecor.new(map, area, theme, shape).habitat
+		var look: DungeonTheme = others.get(room.position, theme)
+		var habitat := RoomDecor.new(map, room, look, shape).habitat
 		if not (habitat.haunts or habitat.flock or habitat.lake.has_area()):
 			continue
 		homes += 1
@@ -64,7 +63,7 @@ func _check_places(number: int) -> void:
 		if not ChapterMap.cells_in(habitat.lake).all(map.is_clear):
 			mistakes.append("peixe embaixo de algo na sala %s" % room)
 		var perch := ChapterMap.cell_of(habitat.perch)
-		if habitat.flock and not (area.grow(-1).has_point(perch) and map.is_clear(perch)):
+		if habitat.flock and not (room.grow(-1).has_point(perch) and map.is_clear(perch)):
 			mistakes.append("bando fora do piso na sala %s" % room)
 	# As de teste são pequenas e cheias, e podem ter menos.
 	var settled := homes * 4 >= rooms or ChapterData.is_test(number)
@@ -120,7 +119,7 @@ func _check_mouse() -> void:
 
 ## O piso liso mais longe de um ponto, na mesma sala e fora das passagens.
 func _far_from(point: Vector2) -> Vector2:
-	var room := ChapterRooms.cells_of(_chapter.rooms.of_point(point)).grow(-2)
+	var room := _chapter.rooms.of_point(point).grow(-2)
 	var spots := ChapterMap.cells_in(room).filter(_chapter.map.is_plain).map(ChapterMap.center_of)
 	var farthest: Vector2 = spots[0]
 	for spot: Vector2 in spots:

@@ -1,10 +1,14 @@
 """Fonte de pixel do Giorgino, desenhada letra a letra.
 
-Cada letra nasce numa grade de 7 pixels de altura e é ampliada com as diagonais
-alisadas: duas vezes em ui/font/giorgino e três em giorgino_big. Um "@" é um
-canto vivo, que não se arredonda: sem ele o D ficava igual ao O. A sombra já
-vai no desenho, para o texto ler sobre qualquer fundo. O formato é o BMFont,
-que o Godot importa como fonte. Tem as letras, os números, a pontuação e os
+Nos dois tamanhos menores, cada letra nasce numa grade de 7 pixels de altura e é
+ampliada com as diagonais alisadas: duas vezes em ui/font/giorgino e três em
+giorgino_big. Um "@" é um canto vivo, que não se arredonda: sem ele o D ficava
+igual ao O. O til não cabe nessa grade e é desenhado no tamanho final. A letra dos
+títulos, giorgino_title, tem grade própria (tools/pixel/title_letters.py), com
+contorno em volta, para se ler sobre a pintura.
+
+A sombra já vai no desenho, para o texto ler sobre qualquer fundo. O formato é o
+BMFont, que o Godot importa como fonte. Tem as letras, os números, a pontuação e os
 acentos do português.
 
     python3 -m tools.pixel.font
@@ -13,9 +17,10 @@ acentos do português.
 import pathlib
 import zlib
 
+import numpy as np
 from PIL import Image
 
-from . import palette
+from . import fx, palette, title_letters
 
 OUT = pathlib.Path(__file__).resolve().parents[2] / "ui" / "font"
 # Linhas acima das maiúsculas, para os acentos, e abaixo, para as pernas.
@@ -107,7 +112,13 @@ ACCENTS = {
     "acute": ["..#", ".#."],
     "grave": ["#..", ".#."],
     "circ": [".#.", "#.#"],
-    "tilde": [".#.#", "#.#."],
+    "tilde": [],
+}
+# O til de cada ampliação, uma onda contínua. Na grade de 7 ele saía em dois riscos, e
+# "Botão" virava "Botőo".
+TILDES = {
+    2: [".###....", "#####.##", "##.#####", "....###."],
+    3: ["..####......", ".#######..##", "############", "##..#######.", "......####.."],
 }
 # Letra acentuada: (letra base, acento). O "i" acentuado perde o pingo.
 COMPOSED = {
@@ -119,6 +130,7 @@ COMPOSED = {
     "Ó": ("O", "acute"), "Ô": ("O", "circ"), "Õ": ("O", "tilde"), "Ú": ("U", "acute"),
 }  # fmt: skip
 CEDILLA = {"ç": "c", "Ç": "C"}
+CHARS = sorted([*GLYPHS, *COMPOSED, *CEDILLA])
 SPACE_WIDTH = 3
 
 
@@ -132,7 +144,7 @@ def glyph_rows(ch):
             body[0] = "..."
         width = max(len(r) for r in body)
         mark = ACCENTS[accent]
-        mark_width = max(len(r) for r in mark)
+        mark_width = max((len(r) for r in mark), default=0)
         width = max(width, mark_width)
         rows = ["." * width for _ in range(HEIGHT)]
         for i, row in enumerate(body):
@@ -211,6 +223,21 @@ def enlarged(rows, scale):
     return ["".join(r) for r in out]
 
 
+def _letter(ch, scale):
+    """Uma letra ampliada, com o til já no lugar dele, perto dela, para não encostar na
+    perna da letra da linha de cima."""
+    rows = enlarged(glyph_rows(ch), scale)
+    base, accent = COMPOSED.get(ch, (ch, None))
+    if accent != "tilde":
+        return rows
+    mark = TILDES[scale]
+    bottom = (2 if base.isupper() else ABOVE + 1) * scale + 1
+    left = (len(rows[0]) - len(mark[0])) // 2
+    for i, row in enumerate(mark):
+        rows[bottom - len(mark) + i] = ("." * left + row).ljust(len(rows[0]), ".")
+    return rows
+
+
 def _shadow(rows, reach):
     """Marca com "s" a sombra da letra, para baixo e para a direita."""
     h, w = len(rows), len(rows[0])
@@ -230,45 +257,92 @@ def _shadow(rows, reach):
 
 
 def build(name, scale):
-    chars = sorted(list(GLYPHS) + list(COMPOSED) + list(CEDILLA))
+    """Um dos dois tamanhos ampliados."""
     reach = scale - 1
-    glyphs = {ch: _shadow(enlarged(glyph_rows(ch), scale), reach) for ch in chars}
-    cell_h = HEIGHT * scale
+    colors = {"#": (255, 255, 255, 255), "s": (*palette.rgb(palette.INK), 255)}
+    cells = {}
+    for ch in CHARS:
+        rows = _shadow(_letter(ch, scale), reach)
+        image = fx.blank(len(rows[0]), len(rows))
+        marks = np.array([list(row) for row in rows])
+        for mark, color in colors.items():
+            image[marks == mark] = color
+        cells[ch] = (image, len(rows[0]) - reach + scale)
+    line = HEIGHT * scale
+    return _save(name, cells, line, (ABOVE + BODY) * scale, line + scale, (SPACE_WIDTH + 1) * scale)
+
+
+# Na letra dos títulos, o vão entre duas letras, a largura do espaço, a grossura do
+# contorno, quanto a sombra desce e a altura da linha, que não conta as pernas, para as
+# opções do menu ficarem juntas sem um botão passar por cima do outro.
+GAP, TITLE_SPACE, EDGE, DROP, TITLE_LINE = 4, 11, 2, 3, 42
+# A linha em que a letra passa ao tom de baixo, contada do alto da maiúscula, e o que
+# ele tira de cada cor do texto.
+SHADE_FROM = 18
+SHADE = (222, 204, 212)
+
+
+def build_title(name):
+    """A letra dos títulos, com contorno por todos os lados e sombra embaixo. A metade
+    de baixo escurece, com uma linha pontilhada na passagem."""
+    cells = {}
+    for ch in CHARS:
+        base, accent = COMPOSED.get(ch, (CEDILLA.get(ch, ch), None))
+        body = np.pad(title_letters.glyph(base, accent, ch in CEDILLA), ((EDGE, EDGE + DROP), (EDGE, EDGE)))
+        edge = np.zeros_like(body)
+        for down in range(-EDGE, EDGE + DROP + 1):
+            for across in range(-EDGE, EDGE + 1):
+                # As quinas do contorno são cortadas, e a sombra o estica para baixo.
+                past = max(abs(down) if down < 0 else down - DROP, 0)
+                if past + abs(across) < 2 * EDGE:
+                    edge |= np.roll(body, (down, across), (0, 1))
+        image = fx.blank(body.shape[1], body.shape[0])
+        image[edge] = (*palette.rgb(palette.INK), 255)
+        image[body] = 255
+        down, across = np.mgrid[0 : body.shape[0], 0 : body.shape[1]]
+        down -= EDGE + title_letters.ABOVE
+        low = (down >= SHADE_FROM) | ((down == SHADE_FROM - 2) & (across % 2 == 0))
+        image[body & low, :3] = SHADE
+        cells[ch] = (image, body.shape[1] - 2 * EDGE + GAP)
+    tall, base = title_letters.TALL, title_letters.ABOVE + title_letters.BASE
+    return _save(name, cells, tall, base, TITLE_LINE, TITLE_SPACE, EDGE)
+
+
+def _save(name, cells, size, base, line, space, edge=0):
+    """Grava a folha e o .fnt. cells tem o desenho e o avanço de cada letra, e edge é o
+    que o desenho passa do lugar da letra, à esquerda e em cima."""
     per_row = 16
-    cell_w = max(len(g[0]) for g in glyphs.values()) + 1
-    sheet_rows = (len(chars) + per_row - 1) // per_row
-    image = Image.new("RGBA", (per_row * cell_w, sheet_rows * (cell_h + 1)), (0, 0, 0, 0))
+    cell_w = max(image.shape[1] for image, _ in cells.values()) + 1
+    cell_h = max(image.shape[0] for image, _ in cells.values()) + 1
+    sheet = fx.blank(per_row * cell_w, -(-len(cells) // per_row) * cell_h)
     lines = [
         'info face="%s" size=%d bold=0 italic=0 charset="" unicode=1 stretchH=100 smooth=0 '
-        "aa=1 padding=0,0,0,0 spacing=0,0" % (name, cell_h),
+        "aa=1 padding=0,0,0,0 spacing=0,0" % (name, size),
         "common lineHeight=%d base=%d scaleW=%d scaleH=%d pages=1 packed=0"
-        % (cell_h + scale, (ABOVE + BODY) * scale, image.width, image.height),
+        % (line, base, sheet.shape[1], sheet.shape[0]),
         'page id=0 file="%s.png"' % name,
-        "chars count=%d" % (len(chars) + 1),
-        "char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=%d page=0 chnl=15"
-        % (SPACE_WIDTH * scale + scale),
+        "chars count=%d" % (len(cells) + 1),
+        "char id=32 x=0 y=0 width=0 height=0 xoffset=0 yoffset=0 xadvance=%d page=0 chnl=15" % space,
     ]
-    colors = {"#": (255, 255, 255, 255), "s": (*palette.rgb(palette.INK), 255)}
-    for i, ch in enumerate(chars):
-        rows = glyphs[ch]
-        x0, y0 = (i % per_row) * cell_w, (i // per_row) * (cell_h + 1)
-        for y, row in enumerate(rows):
-            for x, bit in enumerate(row):
-                if bit in colors:
-                    image.putpixel((x0 + x, y0 + y), colors[bit])
+    for i, (ch, (image, advance)) in enumerate(cells.items()):
+        x, y = (i % per_row) * cell_w, (i // per_row) * cell_h
+        h, w = image.shape[:2]
+        sheet[y : y + h, x : x + w] = image
         lines.append(
-            "char id=%d x=%d y=%d width=%d height=%d xoffset=0 yoffset=0 xadvance=%d page=0 chnl=15"
-            % (ord(ch), x0, y0, len(rows[0]), cell_h, len(rows[0]) - reach + scale)
+            "char id=%d x=%d y=%d width=%d height=%d xoffset=%d yoffset=%d xadvance=%d page=0 chnl=15"
+            % (ord(ch), x, y, w, h, -edge, -edge, advance)
         )
+    picture = Image.fromarray(sheet)
     # O Godot guarda a imagem dentro da fonte e só a lê de novo quando o .fnt
     # muda, então a soma dos pixels vai no cabeçalho.
-    lines[0] += " art=%08x" % zlib.crc32(image.tobytes())
+    lines[0] += " art=%08x" % zlib.crc32(picture.tobytes())
     OUT.mkdir(parents=True, exist_ok=True)
-    image.save(OUT / (name + ".png"))
+    picture.save(OUT / (name + ".png"))
     (OUT / (name + ".fnt")).write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return len(chars)
+    return len(cells)
 
 
 if __name__ == "__main__":
-    print(build("giorgino", 2), "letras")
+    build("giorgino", 2)
     build("giorgino_big", 3)
+    print(build_title("giorgino_title"), "letras")

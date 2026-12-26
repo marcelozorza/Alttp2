@@ -10,12 +10,12 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 
 | Arquivo | Onde toca | Tom e andamento | Ideia |
 | --- | --- | --- | --- |
-| `title` | Título, semente e treino | Ré maior, 92 | A cortina abre num vale ao amanhecer. Harpa, trompas e cordas, com o tema do herói. |
+| `title` | Título, semente, treino e a casa do Giorgino | Ré maior, 92 | A cortina abre num vale ao amanhecer. Harpa, trompas e cordas, com o tema do herói. |
 | `overworld` | Mundo | Ré mixolídio, 124 | Passo de caminhada. Flauta e violinos, trompas na segunda parte, pandeiro. |
-| `stone` | Dungeon de teste, as seis do menu e a sala de teste | Sol dórico, 108 com suingue | Primeira aventura no escuro. Clarinete pergunta e flauta responde, sobre pizzicato e marimba. |
-| `castle` | Capítulo 1 | Ré menor, 116 | Barroco e ameaçador. Cravo que não para, trompa e um motivo de quatro notas que desce. |
-| `ice` | Capítulo 2 | Si menor para ré maior, 96 | Triste e bonita. Ocarina sobre sinos de vidro, e as cordas abrem depois. |
-| `moss` | Capítulo 3 | Mi menor pentatônico, 112 em 3+3+2 | Templo no meio do mato. Flauta de pã, tambores de mão, marimba. |
+| `stone` | Tutorial, a Caverna do menu e a sala de teste | Sol dórico, 108 com suingue | Primeira aventura no escuro. Clarinete pergunta e flauta responde, sobre pizzicato e marimba. |
+| `castle` | Capítulo 1, a Fortaleza e a Torre do menu | Ré menor, 116 | Barroco e ameaçador. Cravo que não para, trompa e um motivo de quatro notas que desce. |
+| `ice` | Capítulo 2 e o Lago gelado do menu | Si menor para ré maior, 96 | Triste e bonita. Ocarina sobre sinos de vidro, e as cordas abrem depois. |
+| `moss` | Capítulo 3, o Templo e o Jardim do menu | Mi menor pentatônico, 112 em 3+3+2 | Templo no meio do mato. Flauta de pã, tambores de mão, marimba. |
 | `kennel` | Capítulo 4 | Dó menor, 116 com suingue | Na ponta dos pés entre cães enormes. Fagote, clarinete, trompete com surdina, tuba. |
 | `windmill` | Capítulo 5 | Sol menor, valsa a 144 | Conto de aldeia com um segredo. Acordeão, caixa de música e estalos de engrenagem. |
 | `sky` | Capítulo 6 | Lá lídio, 138 | Leveza acima das nuvens. Flauta e violinos em frases longas, harpa. |
@@ -30,7 +30,8 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 
 ## Quando cada uma entra
 
-- Quem escolhe a faixa é a cena, com `Music.play` (`audio/music.gd`). A faixa da dungeon tem o nome do tema visual dela (`DungeonTheme.name`), e a do chefe fica na cena dele (`music` em `enemies/boss.gd`).
+- Quem escolhe a faixa é a cena, com `Music.play` (`audio/music.gd`). A faixa da dungeon tem o nome do tema visual da sala em que se começa (`DungeonTheme.name`), e a do chefe fica na cena dele (`music` em `enemies/boss.gd`).
+- Cada dungeon tem uma faixa só, que atravessa portas, escadas e quedas sem recomeçar. Uma sala de outro tema não a troca: na adega do castelo, que é de pedra, segue a música do castelo.
 - Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada, e a que ainda está sumindo volta de onde está.
 - A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Fora da sala ela leva 1,2 s para sumir, então quem é jogado para fora por um golpe e volta logo continua ouvindo a mesma luta.
 - Vencido o chefe, a música some durante a queda dele, em 1,2 s, com as três pancadas do som por cima, e o silêncio chega quando a relíquia pousa. O toque da relíquia soa sozinho enquanto o Giorgino comemora, e a fanfarra entra com o retrato dele, 1,3 s depois. Vencida a última dungeon, a música do fim do jogo entra com a manhã.

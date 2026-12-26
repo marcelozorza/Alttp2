@@ -1,122 +1,128 @@
 class_name KennelData
-## Dungeon 4: o canil abandonado, a dungeon do osso bumerangue. O mapa traz só
-## a geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap. O
-## tipo de cada bloqueio e o item de cada baú ficam em tabelas separadas do
-## mapa.
+## Dados da dungeon 4, o canil abandonado, a dungeon do frisbee. O mapa traz só a
+## geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
-## São 16 salas de uma tela, de 20 por 10 casas, numa grade de 5 por 5. O
-## Giorgino chega com a bomba, a chama, a mola, a chama forte e a mola forte
-## (STARTING_TOOLS), e a bomba forte está no baú da sala dos lobos. Antes do
-## osso, o canil pede essas ferramentas: parede rachada, gelo, degrau, gelo
-## grosso e degrau duplo, que guardam as duas chaves da porta trancada do
-## canil central. A parede com tábua do depósito, com um coração, abre com a
-## bomba forte. O osso fica no
-## meio, no alto do degrau do canil central (2,2), e dali em diante cada sala
-## o pede de um jeito:
+## Refeito do zero duas vezes em 2026-12-24. Na segunda ("A rua das jaulas"), a rua ficou
+## estreita, em três salas, com baias dos dois lados. O golpe em qualquer guizo troca as
+## cercas azuis e laranja da dungeon inteira (ONE_CRYSTAL): ele abre o caminho e solta quem
+## estava preso atrás da mesma cor, à vista. Toda baia em que o Giorgino entra tem uma saída
+## em cada estado: um degrau, gelo ou parede rachada, ou um guizo.
 ##
-## - canil central (2,2): o olho do outro lado do buraco abre a porta norte;
-## - pátio das tochas (2,1): a chama acende a tocha da boca do corredor, e o
-##   osso, por cima dela, leva o fogo às duas tochas do fundo;
-## - sala dos cristais (1,1): dois cristais no fundo de corredores, atrás de
-##   uma tocha que apara a bola de fogo. Cada um troca as barreiras e muda o
-##   caminho até o canil dos fundos (0,1), com a terceira chave;
-## - jaula do olho (3,1): um olho do outro lado do buraco e outro numa jaula,
-##   atrás da grade que o bloco pesado abre;
-## - arena dos lobos (4,1): duas levas, e o osso atordoa;
-## - torre (3,0), atrás da segunda porta trancada: o cristal atrás da barreira
-##   laranja abre a barreira azul do baú da chave grande, e outro ao lado do baú
-##   é a saída de quem for trancado lá dentro;
-## - o cão de guarda (2,0): só o osso na cara, durante a investida, o derruba;
-## - canil dos fundos (0,1): a chave F fica num cercado de grade verde, e a
-##   placa, numa ilha no meio de um poço, que só o osso liga de longe;
-## - depósito (0,2): três tochas em L. A chama acende a do canto, e o osso em
-##   brasa, lançado duas vezes por cima dela, acende as do fundo dos dois
-##   corredores antes que ela apague. A porta amarela abre o cercado do
-##   coração C.
+## O Giorgino chega com a bomba, a chama forte e a mola forte (STARTING_TOOLS).
 ##
-## A bola de fogo para na primeira coisa sólida, e a tocha é sólida para ela.
-## O osso passa por cima da tocha. Por isso os cristais e as tochas do fundo
-## ficam em corredores de uma casa de largura, com uma tocha na boca: a chama
-## não chega, o osso chega.
-##
-## Salas: entrada (2,4); canis oeste (1,3), com a chave no alto do degrau,
-## pátio (2,3) e canis leste (3,3); depósito (0,2), comedouro (1,2), canil
-## central (2,2), canil alto (3,2), com a chave no degrau duplo, e sala dos
-## lobos (4,2); canil dos fundos (0,1), sala dos cristais (1,1), pátio das
-## tochas (2,1), jaula do olho (3,1) e arena dos lobos (4,1); o cão de guarda
-## (2,0) e a torre (3,0).
+## - Entrada: a troca sem inimigo. A porteira do norte é azul, a do oeste é laranja, e uma
+##   baia tem as duas portas.
+## - Rua de baixo: o golpe que abre o portão solta as duas jaulas e tranca o tatu. O gelo e
+##   a parede rachada soltam uma jaula de cada vez.
+## - Rua do meio: a jaula é a passagem. O mesmo guizo tem uma janela para a rua, que a
+##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o frisbee passa da tocha.
+## - Rua de cima: uma matilha solta e outra presa. O golpe escolhe, e quem desce o degrau
+##   de uma baia ganha tempo, porque a matilha vem pela escadaria.
+## - Depósito: dois corredores entre as prateleiras, um com a planta de espinhos e outro
+##   que dá no tatu. O coração C.
+## - Canis: a casa do gelo, com o guizo na parede que a separa da casa de grades, a casa
+##   de grades, com a chave D, e a casa alta.
+## - Pátio: a volta com os tatus até o gelo grosso, e a chave A no alto, à vista.
+## - Casa do frisbee: o frisbee num palco, de frente para o guizo roxo que só ele alcança, e
+##   que abre o atalho para o pátio.
+## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
+##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
+## - Tochas: três piras em volta do buraco, longe uma da outra, para acender com a chama antes
+##   que a primeira se apague. A chave F. Até 2026-12-26 o frisbee levava o fogo a duas delas,
+##   e Marcelo o tirou, porque nada no jogo ensinava isso.
+## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
+##   que abre as tábuas do coração H, na rua do meio. O guizo de dentro é a saída.
+## - Torre: a prova de tudo, em espiral. A chave grande se vê da porta, pela grade verde, e
+##   a volta passa pela chave, pelo guizo das duas janelas e pela bomba forte. A placa do
+##   fim abre a grade de volta ao salão.
 
-# O mapa tem 100 casas de largura, uma linha por fileira de casas.
-# gdlint: disable=max-line-length
 const MAP := [
-	"                                        ########################################",
-	"                                        #..................##..#!#.......#..I.!#",
-	"                                        #..................##..#,#.......#.....#",
-	"                                        #..................##..#n#.......##ll###",
-	"                                        #.........Ç........##..#,#.............#",
-	"                                        #..................##..#/#.............#",
-	"                                        #..................##..................#",
-	"                                        #..................##.......m....m.....#",
-	"                                        #..................##..................#",
-	"                                        #########..##################..#########",
-	"#################################################..##################..#############################",
-	"#.F.#..............##.........#...#!#..##.......#jj#..#/#..##.......#88#..,,,◎###..................#",
-	"#...#....,,,,,.....##.........#...#,#..##.............#,#..##.............,,,,,##....._......_.....#",
-	"#...g....,,,,,.....###........#...#,#..###............#/#..##.............,,,,####.................#",
-	"#.;.g....,,;,,.......n........l...#/#....k............#,#.....................h..p.................#",
-	"#...#....,,,,,.......n........l..........k............#/#.....................h..p..............H..#",
-	"#####....,,,,,.....###..#/#...#........###.................###r##.............####.................#",
-	"#.....y.......y....##...#,#...#....y...##....y.............##,,,#...=...0......##....._......_.....#",
-	"#..................##...#!#...#........##..................##,◎,#..............##..................#",
-	"#################################################..#################################################",
-	"#################################################..#################################################",
-	"#..C...#/#.........##..#..#..#..#..#...##◎,,,,,,#hh#:::B:::##^^^D^^^#..........##..................#",
-	"#......#,#.........##..#..#..#..#..#...##,,,,,,,#..#:::::::##^^^^^^^#..........##...............E..#",
-	"###kk###,#.........###.................##,,,,,,,#..#9999999##7777777#.....u....##..................#",
-	"#......#,#####.......5.................##..................##7777777#.....................u........#",
-	"#......./,,,/#.......5.........x.......##..................##......................................#",
-	"#........#####.....###.................##....m........m....##..................##....x.............#",
-	"#.....y............##....m.......m.....##..................##.......m..........##..................#",
-	"#...........u......##..................##..................##..................##..................#",
-	"#############################..##################..##################..#############################",
-	"                    #########..##################..##################..#########",
-	"                    #:::A:::#..........##.......#33#.......##.......#66#.......#",
-	"                    #:::::::#..........##..................##.......#66#.......#",
-	"                    #4444444#.....y....###.....m......m...###..................#",
-	"                    #....................1................2....................#",
-	"                    #....................1................2............x.......#",
-	"                    #.....m.......u....###................###..................#",
-	"                    #..................##....x........y....##.....y.......m....#",
-	"                    #..................##..................##..................#",
-	"                    #############################..#############################",
-	"                                        #########..#########",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #.........@........#",
-	"                                        #..................#",
-	"                                        ####################",
+	"                            ####################                            ",
+	"                            #::::::::::::::::::#                            ",
+	"                            #::::::::::::::::::#                            ",
+	"                            #::::::::::::::::::#############################",
+	"                            #:::::::::Ç::::::::##::::::#::::::#:::,,,,,::::#",
+	"                            #::::::::::::::::::##::::::8::::::l:::::::::y::#",
+	"#############################::::::::::::::::::##::::::8::::::l::::::::::::#",
+	"#........###########.......##::::::::::::::::::##::##::###########/####::::#",
+	"#........###########.......##::::::::::::::::::##::##::#::::::::##,####::::#",
+	"#...F....###########/......##########::##########::##::#:::I::::##!####::::#",
+	"#........######............##########::##########::##::#::::::!:##,####::::#",
+	"####kk########.............##########jj##########::::::####ll#####/####nnnn#",
+	"#..........................##◎,,,,::::::::::sc###::::x:#::::::::#c::::::m::#",
+	"#.............,,,,,,...######,,,,,::::::::::::h::::::::g::::u:::7::::::::::#",
+	"#...........y.,,,,,,..../..##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
+	"######........,,,,,,.....s.#######::::::::#######::::::#::::::::#::::::::::#",
+	"######/.......,,,,,,...######::m:l::::::::n:m::#############################",
+	"#...m..................######:m::l::::::::n::x:#                            ",
+	"#......................######4444444≡≡≡≡4444444#############################",
+	"########..###################..................#####....###..E...###....####",
+	"    ####..###################..................#####._..###......###.._.####",
+	"    #........#####.........###....###!####....###.......###qqqqqq###.......#",
+	"    #........#####............................l..q.........................#",
+	"    ####hh#####◎##............................l..q......##........##.......#",
+	"    #.....,,,,,,,,,........###................####......##........##....!..#",
+	"    #.....,,,,,,,,,...##############....#########c.........................#",
+	"    #..y..,,,,,,,,,...##############....#########..........................#",
+	"    #.....,,,,,,,,,.y......#########nnnn############....############....####",
+	"    #......................#######........##########._..############.._.####",
+	"    #.......=......0.......###!,,/........#....#############################",
+	"    ######vv##################,###..m..m..#..H.#####################        ",
+	"    ######..##################,###....m...#....##.....#:::::,,,,,,##        ",
+	"        ##..##################/###llllllll##55###.....#::B::,,,,,,##        ",
+	"        #....##:::::::##..c##..................##.....#:::::,,,,,◎##        ",
+	"        #....##::::s::##...##.........y........##.....#44444########        ",
+	"        #....##:::::::##...###......,,,,......####...........#.....#        ",
+	"        #....##4444444##.....l......,,,,......3..............#.....#        ",
+	"        #....................l................3..............#.m...#        ",
+	"        #..................#######........########...........#.....#        ",
+	"        #..................##..................##.....z............#        ",
+	"        #..#############...##..................####hh###############        ",
+	"        #..#.....#.....#...#########....###########..###############        ",
+	"        #..#.....!...D.#...#########....###########..###################    ",
+	"        #..#..i..#.m...#...#########nnnn#########...........x..........#    ",
+	"        #..#.....#...m.#...##.....n......n.....##......................#    ",
+	"        #..##22###lllll#...##..m..n......n..m..##...################...#    ",
+	"        #..................##.m...n......n.....##...#^^^A^^^#..s..##...#    ",
+	"        #..........x.......##.....n......n.....##...#^^^^^^^#.....##...#    ",
+	"        #..................###aa###..!...###bb###...#ddddddd#.....##...#    ",
+	"        ####..###############.....l............##...#ddddddd#.....##...#    ",
+	"        ####..###############..x..l.......#######...#.............66...#    ",
+	"        ####11####.........##.....l.................#.............66...#    ",
+	"        #........#....C....##.....l.................################...#    ",
+	"        #..m.....#.........########.......#######......................#    ",
+	"        #........####99############.......#######...........x..........#    ",
+	"        #..................#########....################################    ",
+	"        #..................#########....########                            ",
+	"        #....#####....##############llll########                            ",
+	"        #....#####.z..#######....#........#....#                            ",
+	"        #....#####....#######....#........l....#                            ",
+	"        #..................###...#...!....l....#                            ",
+	"        #..x.................n............#....#                            ",
+	"        #....................n............n....#                            ",
+	"        ######################...#....@...n....#                            ",
+	"                            #....#........#....#                            ",
+	"                            ####################                            ",
 ]
-# gdlint: enable=max-line-length
 
-## Ferramentas com que o personagem chega: as três dos capítulos anteriores e
-## as melhorias da chama e da mola. A bomba forte fica no baú E, na sala dos
-## lobos, desde que o canil virou o capítulo 4 (2026-12-04): nenhum capítulo
-## antes dele a dava, e a parede de tábua do depósito é o uso dela.
-const STARTING_TOOLS := [
-	Item.Id.BOMB,
-	Item.Id.FIRE,
-	Item.Id.SPRING,
-	Item.Id.STRONG_FIRE,
-	Item.Id.STRONG_SPRING,
+## As salas, em casas, com as paredes delas.
+const ROOMS := [
+	Rect2i(28, 0, 20, 10),
+	Rect2i(48, 3, 28, 14),
+	Rect2i(0, 6, 28, 14),
+	Rect2i(28, 10, 20, 16),
+	Rect2i(48, 18, 28, 12),
+	Rect2i(4, 20, 24, 12),
+	Rect2i(28, 26, 20, 16),
+	Rect2i(48, 30, 20, 12),
+	Rect2i(8, 32, 20, 18),
+	Rect2i(28, 42, 20, 14),
+	Rect2i(48, 42, 24, 14),
+	Rect2i(8, 50, 20, 14),
+	Rect2i(28, 56, 20, 10),
 ]
 
-## Tipo de cada vaga de bloqueio do mapa. As portas do olho, as barreiras e a
-## porta das tochas são portas de mecanismo: o mesmo caractere serve a uma
-## porta em cada sala.
+## Tipo de cada vaga de bloqueio do mapa.
 const BLOCKS := {
 	"1": ChapterMap.Block.CRACKED,
 	"2": ChapterMap.Block.ICE,
@@ -124,30 +130,23 @@ const BLOCKS := {
 	"4": ChapterMap.Block.LEDGE,
 	"5": ChapterMap.Block.BOARDED,
 	"6": ChapterMap.Block.THICK_ICE,
-	"7": ChapterMap.Block.TALL_LEDGE,
+	"7": ChapterMap.Block.BOARDED,
 	"8": ChapterMap.Block.LOCKED,
-	"9": ChapterMap.Block.LEDGE,
+	"9": ChapterMap.Block.LOCKED,
+	"a": ChapterMap.Block.ICE,
+	"b": ChapterMap.Block.CRACKED,
+	"d": ChapterMap.Block.TALL_LEDGE,
+	"g": ChapterMap.Block.TIMED_GATE,
 	"h": ChapterMap.Block.EYE_DOOR,
 	"j": ChapterMap.Block.BOSS_DOOR,
 	"k": ChapterMap.Block.TORCH_DOOR,
 	"l": ChapterMap.Block.BARRIER,
 	"n": ChapterMap.Block.BARRIER_ALT,
-	"p": ChapterMap.Block.SHUTTER,
-	"r": ChapterMap.Block.GATE,
-	"g": ChapterMap.Block.TIMED_GATE,
+	"q": ChapterMap.Block.SHUTTER,
+	"v": ChapterMap.Block.GATE,
 }
 
-## Ferramentas que uma vaga exige além da regra do tipo dela. As tochas da
-## porta amarela, no pátio das tochas e no depósito, ficam no fundo de
-## corredores atrás de outra tocha: só o osso em brasa chega a elas, então a
-## porta pede o osso além da chama.
-const SLOT_TOOLS := {
-	"k": [Item.Id.BOOMERANG],
-}
-
-## Item de cada baú. São 3 chaves para 2 portas trancadas, o osso bumerangue
-## no canil central, a bomba forte na sala dos lobos, a chave grande na torre
-## e 2 corações.
+## Item de cada baú.
 const ITEMS := {
 	"A": Item.Id.KEY,
 	"B": Item.Id.BOOMERANG,
@@ -159,12 +158,24 @@ const ITEMS := {
 	"I": Item.Id.BOSS_KEY,
 }
 
-## Levas da arena dos lobos, pela tela: um inimigo por marcador.
-const WAVES := {
-	Vector2i(4, 1): ["uu", "mumu"],
-}
+## Ferramentas com que o Giorgino chega.
+const STARTING_TOOLS := [
+	Item.Id.BOMB,
+	Item.Id.FIRE,
+	Item.Id.SPRING,
+	Item.Id.STRONG_FIRE,
+	Item.Id.STRONG_SPRING,
+]
 
-## Casa do alvo, o cão de guarda, e o que ele exige: o osso bumerangue, que o
-## derruba. Só tools/check_chapter.py e a lógica das seeds leem isto.
+## Casa do alvo do capítulo, o chefe, e as ferramentas que ele exige. Só
+## tools/check_chapter.py lê isto.
 const GOAL := "Ç"
 const GOAL_TOOLS := [Item.Id.BOOMERANG]
+
+## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
+const ONE_CRYSTAL := true
+
+## Levas da arena, pela primeira casa da sala: um inimigo por letra.
+const WAVES := {
+	Vector2i(48, 18): ["uu", "mumu"],
+}

@@ -7,10 +7,14 @@ extends Node2D
 ## O quadro de quem não aparece.
 const GONE := -1
 
+## O lado para onde segue a fila de que a peça faz parte, ou zero.
+var row := Vector2.ZERO
+
 var _sheet: SpriteSheet
 ## Onde fica a origem dos desenhos, a partir do nó.
 var _at: Vector2
-## Largura da mancha de sombra embaixo da peça. Zero é nenhuma.
+## Largura da mancha de sombra embaixo da peça. Zero é a de quem desenha a sombra no chão
+## por conta própria.
 var _shadow: float
 ## Falso na peça que corre para o fundo da tela: a silhueta dela não se deita no chão.
 var _upright: bool
@@ -40,7 +44,10 @@ func _draw() -> void:
 		Footing.leave(self)
 	elif not _upright:
 		_sheet.draw(self, _index, _at + _shift)
-	elif _shadow > 0.0:
-		Footing.stand(self, _sheet, _index, _shadow, _at + _shift)
 	else:
-		Footing.paint(self, _sheet, _index, _at + _shift)
+		if _shadow > 0.0:
+			Footing.stand(self, _sheet, _index, _shadow, _at + _shift)
+		else:
+			Footing.paint(self, _sheet, _index, _at + _shift)
+			Footing.shade_apart(self)
+		Footing.line_up(self, row)

@@ -1,14 +1,18 @@
 """Os oito inimigos comuns. Cada função recebe a sequência e o tempo dela, de 0
 a 1, e devolve o modelo naquela pose. São pequenos, cabeçudos e com cara
-clara, para o jogador ler a intenção de longe."""
+clara, para o jogador ler a intenção de longe.
+
+view é o lado de que ele é visto, para quem muda com ele. A passada é um caso: de lado, o
+pé recua o mesmo tanto que o chão passa. De frente e de costas ele encurta na tela, e a
+passada é a mais larga que as pernas dão."""
 
 import math
 
 import numpy as np
 
-from ..sdf import Material, along
+from ..sdf import Material, along, rotation
 from . import ice
-from .common import arm, crack, eyes, figure, fur, gait, inside, joint, leg, stripes
+from .common import arm, crack, eyes, figure, footfall, fur, inside, joint, leg, stripes, tread
 
 TAU = math.tau
 
@@ -116,65 +120,105 @@ def cat(clip, t):
 # ------------------------------------------------------------------ cubo de gelo
 
 
-def _rills(local, _model, _part):
-    """Água que congelou escorrendo: sulcos de alto a baixo, mais fracos embaixo da cara,
-    e o pé mais claro."""
+def _ridges(local, _model, _part):
+    """Pingos que congelaram colados uns nos outros, de alto a baixo: cada um tem a crista
+    acesa do lado da luz, que falha aqui e ali, e o sulco fundo do outro. O pé é mais claro,
+    onde a luz se junta."""
     x, y, z = local.T
     around = np.arctan2(x, z)
-    wave = np.sin(around * 8.0 + np.sin(y * 0.34 + around * 2.0) * 0.9)
-    tone = np.where(wave > 0.72, 0.13, np.where(wave < -0.80, -0.10, 0.0))
-    tone = np.where((np.abs(around) < 1.1) & (y > -1.0), tone * 0.35, tone)
-    return {}, (tone + np.clip(-y * 0.016, -0.12, 0.16)).astype(np.float32)
+    turn = (around + 0.16 * np.sin(around * 3.0 + 1.0)) * 13.0 / TAU + 0.62 + np.sin(y * 0.24 + around * 2.0) * 0.14
+    place, own = turn % 1.0, np.floor(turn) % 13.0
+    foot = np.clip((np.sin(own * 2.4) * 2.0 - y) * 0.09, 0.0, 0.40)
+    lit = (np.sin(y * 0.36 + own * 2.4) > -0.62) & ~((np.abs(x) < 6.0) & (z > 0) & (y > -2.0))
+    tone = np.where((place < 0.34) & lit, 0.28, np.where(place > 0.72, foot * 0.4 - 0.26, foot))
+    return {}, tone.astype(np.float32)
 
 
-def _twist(local, _model, _part):
-    """Ponta torcida como uma broca."""
+def _twist(spin):
+    """Ponta torcida como uma broca, que no bote gira. spin conta as voltas."""
+
+    def paint(local, _model, _part):
+        x, y, z = local.T
+        wave = np.sin(y * 1.02 - np.arctan2(x, z) - spin * TAU)
+        return {}, np.where(wave > 0.35, 0.08, np.where(wave < -0.45, -0.58, 0.0)).astype(np.float32)
+
+    return Material("rime", shift=0.02, gloss=0.1, paint=paint, contrast=0.9)
+
+
+def _drifts(local, _model, _part):
+    """Neve de cima: ondas rasas que o vento deixou, um tom abaixo do branco."""
     x, y, z = local.T
-    wave = np.sin(y * 1.02 - np.arctan2(x, z))
-    return {}, np.where(wave > 0.45, 0.13, np.where(wave < -0.45, -0.17, 0.0)).astype(np.float32)
+    wave = z + np.sin(x * 0.22) * 3.0 + 60.0
+    low = np.abs(wave % 10.5 - 5.25) < 2.2
+    some = np.sin(x * 0.27 + np.floor(wave / 10.5) * 2.3) > 0
+    return {}, np.where(low & some & (y > 1.2), -0.2, 0.0).astype(np.float32)
 
 
-# Mais fundos do que parece certo na folha, porque as tochas da geleira os clareiam.
-ICE_PLAIN = Material("ice", shift=-0.04, gloss=0.4, contrast=0.9)
-ICE_DROP = Material("ice", shift=-0.08, gloss=0.22, paint=_rills, contrast=0.9)
-ICE_HORN = Material("ice", shift=-0.06, gloss=0.5, paint=_twist)
+ICE_PLAIN = Material("rime", shift=0.06, gloss=0.3, contrast=0.9)
+ICE_DROP = Material("rime", shift=-0.10, gloss=0.1, paint=_ridges)
+ICE_FACE = Material("rime", contrast=0.8, sheen=lambda value, *_: ({}, np.clip(value - 0.14, 0.2, 0.49)))
 SNOW = Material("frost", shift=0.16, contrast=0.9)
-CHEEK = [".ppp.", "ppppp", ".ppp."]
+SNOW_TOP = Material("frost", shift=0.16, contrast=0.9, paint=_drifts)
+WOOL = Material("red", shift=-0.02, contrast=0.8)
+CUFF = Material("bone", shift=0.10, contrast=0.6)
 FROWN = {
-    "grumpy": [".kkkkk.", "kk...kk"],
+    "grumpy": ["..kkkkk..", ".kwkwkwk.", "kk.....kk"],
     "squint": [".kkkk.", "krrrrk", "kkkkkk"],
-    "spiral": ["kk..kk..k", "..kk..kk."],
-    "tired": ["..kkk..", ".k...k."],
+    "spiral": ["ww..ww..w", "..ww..ww."],
 }
-FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d"}
+FROWN_COLORS = {"k": "#120d18", "r": "#c94d7d", "w": "#ecfaff"}
+ICE_EYES = {
+    "grumpy_l": ["kk.....", "wkkkk..", "wwwkkk.", ".wwkw..", ".wwkw..", "..ww..."],
+    "grumpy_r": [".....kk", "..kkkkw", ".kkkwww", "..wkww.", "..wkww.", "...ww.."],
+}
 
 
-def _frozen_face(m, mood, spread, z, cheek, turn=0.1, rise=0.05):
-    """Cara brava e corada dos dois inimigos de gelo, à altura da origem."""
-    eyes(m, spread, 0, z, mood, spread=turn, rise=rise, depth=7)
-    for side in (-1, 1):
-        m.stamp((side * cheek[0], -6.0, cheek[1]), CHEEK, {"p": "#fbb4bd"}, (side * turn * 1.4, rise, 1), depth=7)
+def _frozen_face(m, mood, spread, z, turn=0.1, rise=0.05, hollow=None):
+    """Cara brava dos dois inimigos de gelo, à altura da origem."""
+    if hollow:
+        m.ball(hollow[0], hollow[1], ICE_FACE, blend=1)
+    if mood == "grumpy":
+        for side, name in ((-1, "grumpy_l"), (1, "grumpy_r")):
+            m.stamp((side * spread, 0, z), ICE_EYES[name], {"k": "#120d18", "w": "#ecfaff"}, (side * turn, rise, 1), depth=7)
+    else:
+        eyes(m, spread, 0, z, mood, {"k": "#ecfaff"}, spread=turn, rise=rise, depth=7)
     m.stamp((0, -8.4, z + 0.6), FROWN[mood], FROWN_COLORS, (0, rise, 1), depth=7)
 
 
-def _snow_cap(m, wide, top, deep):
-    """Neve em cima do bloco, que transborda em gomos."""
-    m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW, round=2.8)
-    for x, drop, r in ((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4)):
-        for way in (-1, 1):
-            m.ball((x * wide / 20.6 * way, top - drop, (deep - 2.4) * way), (r, 4.4, 3.8), SNOW, blend=2)
-    for z, drop in ((-7.0, 1.4), (4.6, 3.4)):
-        for way in (-1, 1):
-            m.ball((way * (wide - 2.4), top - drop, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
+def _mitten(m, shoulder, hand, side):
+    """Luva de lã do tamanho da mão, com punho e polegar, na ponta do braço."""
+    shoulder, hand = np.array(shoulder, float), np.array(hand, float)
+    way = (hand - shoulder) / np.linalg.norm(hand - shoulder)
+    m.limb(shoulder, hand - way * 3.4, 3.4, 2.9, ICE_PLAIN, blend=2)
+    m.limb(hand - way * 3.6, hand - way * 2.4, 3.1, 3.1, CUFF)
+    m.limb(hand - way * 1.0, hand + way * 1.8, 3.1, 3.4, WOOL)
+    m.limb(hand - way * 0.6 + np.array([0, 0.6, 1.8]), hand + way * 0.8 + np.array([-side * 0.4, 1.8, 4.2]), 1.6, 1.4, WOOL)
 
 
-def cube(clip, t):
+def _snow_cap(m, wide, top, deep, blown=0.0, turn=0.0):
+    """Neve em cima do bloco, que transborda em gomos. blown, de 0 a 1, é o vento do bote: a
+    capa fica para trás do bloco, e os gomos de trás se esticam e batem."""
+    flap = lambda i: blown * max(0.0, math.sin(turn + i * 1.9))
+    with m.push((0, blown * (0.9 + 0.7 * math.sin(turn)), -blown * (2.6 + 0.8 * math.cos(turn)))):
+        m.box((0, top - 0.4, 0), (wide - 0.4, 3.0, deep - 0.2), SNOW_TOP, round=2.8)
+        for i, (x, drop, r) in enumerate(((-15.6, 3.8, 6.0), (-5.0, 1.0, 5.0), (5.4, 2.8, 6.0), (16.0, 1.6, 5.4))):
+            for way in (-1, 1):
+                tail = 1 - way
+                at = (x * wide / 20.6 * way, top - drop - flap(i) * (0.6 + tail), (deep - 2.4) * way - blown * tail)
+                m.ball(at, (r, 4.4, 3.8), SNOW, blend=2)
+        for i, (z, drop) in enumerate(((-7.0, 1.4), (4.6, 3.4))):
+            for way in (-1, 1):
+                m.ball((way * (wide - 2.4), top - drop - flap(i + way) * 1.4, z * way), (3.8, 4.2, 6.0), SNOW, blend=2)
+
+
+def cube(clip, t, view):
     """Cubo de gelo zangado, que desliza de cabeça."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.0)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
-    mood, squash, lean, roll, drop = "grumpy", 1.0, 0.0, 0.0, 0.0
+    stride = 11.4 if view == "side" else 14.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
+    mood, squash, lean, roll, drop, blown = "grumpy", 1.0, 0.0, 0.0, 0.0, 0.0
     hands = [(-25.5, -6.0, 4.0), (25.5, -6.0, 4.0)]
     if clip == "idle":
         squash = 1.0 + wave * 0.03
@@ -185,7 +229,7 @@ def cube(clip, t):
         squash, drop, lean = 0.82 + wave * 0.02, 2.0, -8.0
         hands = [(-27.0, 2.0, -6.0), (27.0, 2.0, -6.0)]
     elif clip == "lunge":
-        lean, squash = 15.0, 1.04
+        lean, squash, blown = 15.0, 1.04, 1.0
         hands = [(-24.0, 1.0, -13.0), (24.0, 1.0, -13.0)]
         lz, rz, ll, rl = -14.0, -9.0, 3.0 + wave, 3.0 - wave
     elif clip == "recover":
@@ -200,14 +244,19 @@ def cube(clip, t):
     with m.push((0, 7.0 - drop + bounce * 1.6, 0), (lean, 0, roll)):
         height = 15.6 * squash
         wide = 20.6 / math.sqrt(squash)
-        m.box((0, height, 0), (wide, height, 15.4), ice.cube((wide, height, 15.4)), round=5.4)
-        _snow_cap(m, wide, height * 2.0, 15.4)
+        m.box((0, height, 0), (wide, height, 15.4), ice.cube((wide, height, 15.4), "rime", frost=0.14, creep=4.0, calm=((-0.6, -0.6), (12.6, 8.6))), round=5.4)
+        _snow_cap(m, wide, height * 2.0, 15.4, blown, turn)
+        if clip == "lunge":
+            # Duas lascas de neve que ficam para trás, uma de cada lado.
+            for side, high, late in ((-1, 23.0, 0.0), (1, 15.0, 0.5)):
+                gone = (t + late) % 1.0
+                at = (side * (wide - 1.0 + 4.0 * gone), high + 8.0 * gone * (1 - gone), -15.0 - 12.0 * gone)
+                m.box(at, (1.9, 1.6, 1.7), SNOW, rot=(360 * gone, 40, 200 * gone), round=0.4)
         for hand, side in zip(hands, (-1, 1)):
             palm = (hand[0], height + hand[1], hand[2])
-            m.limb((side * (wide - 1.6), height - 1.0, 1.0), palm, 4.0, 4.0, ICE_PLAIN, blend=2)
-            m.ball(palm, 4.9, SNOW)
+            _mitten(m, (side * (wide - 1.6), height - 1.0, 1.0), palm, side)
         with m.push((0, height + 3.6, 0)):
-            _frozen_face(m, mood, 8.0, 15.4, (13.4, 15.0))
+            _frozen_face(m, mood, 8.0, 15.4)
     m.pop()
     return m
 
@@ -215,28 +264,40 @@ def cube(clip, t):
 # ------------------------------------------------------------------ estalactite
 
 
-def icicle(clip, t):
+# O vão do capuz em que fica a cara, com o meio e o tamanho: em pé e no bote, em que o corpo
+# deita e a cara fica na parte mais larga dele. Em pé ele desce até embaixo da boca, porque
+# com ela em cima dos pingos claros eles pareciam barba.
+HOOD_UP = ((0, -5.2, 5.8), (11.4, 11.6, 9.2))
+HOOD_DOWN = ((0, -0.2, 5.8), (12.4, 12.8, 10.2))
+
+
+def icicle(clip, t, view):
     """Pingo de gelo de ponta torta, que dá o bote de cabeça."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.04)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 7.0, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
+    stride = 8.5 if view == "side" else 12.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 4.0) if clip == "walk" else ((0, 0), (0, 0), 0, 0)
     mood, lean, roll, drop, curl = "grumpy", 0.0, 0.0, 0.0, 1.0
     hands = [(-19.0, 9.0, 5.0), (19.0, 9.0, 5.0)]
-    stretch, up = 1.0, 0.0
+    stretch, up, spin = 1.0, 0.0, 0.0
+    # A ponta pende um quadro depois do resto.
+    late = math.sin(turn - TAU / 8)
+    hang = 0.0
     if clip == "idle":
-        curl = 1.0 + wave * 0.2
+        curl, hang, stretch = 1.05 + wave * 0.16, late * 0.32, 1.0 - wave * 0.03
+        hands = [(-19.0, 9.0 - late * 0.9, 5.0), (19.0, 9.0 - late * 0.9, 5.0)]
     elif clip == "walk":
-        roll, curl = sway * 6.0, 1.0 - sway * 0.5
+        roll, curl, hang = sway * 6.0, 1.0 - sway * 0.5, -late * 0.3
         hands = [(-19.0, 9.0, 5.0 - sway * 7), (19.0, 9.0, 5.0 + sway * 7)]
     elif clip == "windup":
-        drop, curl, stretch, lean = 3.0, 1.5 + wave * 0.2, 0.88, -10.0
+        drop, curl, hang, stretch, lean = 3.0, 1.5 + wave * 0.2, late * 0.3, 0.88, -10.0
         hands = [(-20.0, 25.0, 4.0), (20.0, 25.0, 4.0)]
     elif clip == "lunge":
-        lean, curl, stretch, up = 82.0, 0.0, 1.52, 13.0
+        lean, curl, stretch, up, spin = 82.0, 0.0, 1.52, 13.0, t
         hands = [(-19.0, 5.0, -5.0), (19.0, 5.0, -5.0)]
     elif clip == "recover":
-        mood, roll, curl = "spiral", wave * 5.0, 1.7
+        mood, roll, curl, hang = "spiral", wave * 5.0, 1.7, late * 0.3
         hands = [(-18.0, 3.0, 7.0), (18.0, 3.0, 7.0)]
     elif clip == "hit":
         mood, lean, curl = "squint", -16.0, 0.4
@@ -250,21 +311,22 @@ def icicle(clip, t):
                 m.limb((side * 7.0, 2.0, 0), (side * 8.6, -9.0 + wave * side * 2, -2.0), 4.6, 4.0, ICE_PLAIN, blend=2)
         m.ball((0, 11.0, 0), (16.0, 13.0, 13.6), ICE_DROP)
         m.limb((0, 14.0, 0), (0, 30.0 * stretch, -0.6), 13.8, 8.6, ICE_DROP, blend=6)
-        # A gola de neve, em gomos, no pé da ponta.
+        # A gola de neve, em gomos, no pé da ponta. No bote ela e a ponta giram como uma broca, cada
+        # uma um quarto do passo dela por quadro.
         neck = np.array([0, 32.0 * stretch, -0.6])
         for i in range(8):
-            around = math.tau * i / 8 + 0.3
+            around = TAU * i / 8 + 0.3 + spin * TAU / 4
             m.ball(neck + np.array([math.sin(around) * 7.6, (i % 2) * 1.2 - 2.2, math.cos(around) * 7.4]), (4.2, 3.4, 4.0), SNOW, blend=2)
         tip = neck + np.array([curl * 5.0, 10.0 * stretch, -0.4])
-        m.limb(neck, tip, 8.0, 5.0, ICE_HORN, blend=2)
-        end = tip + np.array([curl * 9.0, 4.0 + (1 - min(1.0, curl)) * 14.0 * stretch - curl * 4.0, 0])
-        m.limb(tip, end, 5.0, 0.8, ICE_HORN, blend=3)
+        horn, droop = _twist(spin), curl + hang
+        m.limb(neck, tip, 8.0, 5.0, horn, blend=2)
+        end = tip + np.array([droop * 9.0, 4.0 + (1 - min(1.0, droop)) * 14.0 * stretch - droop * 4.0, 0])
+        m.limb(tip, end, 5.0, 0.8, horn, blend=3)
         for hand, side in zip(hands, (-1, 1)):
-            m.limb((side * 13.0, 14.0, 1.0), hand, 3.9, 3.8, ICE_PLAIN, blend=2)
-            m.ball(hand, 4.5, SNOW)
+            _mitten(m, (side * 13.0, 14.0, 1.0), hand, side)
         # No bote o corpo deita, e a cara passa para o lado de cima.
         with m.push((0, 20.6, 0), (180.0 if up else 0.0, 0, 0)):
-            _frozen_face(m, mood, 6.4, 12.0, (11.0, 10.6), 0.3, -0.7 if up else 0.05)
+            _frozen_face(m, mood, 5.8, 12.0, 0.3, -0.7 if up else 0.05, HOOD_DOWN if up else HOOD_UP)
     m.pop()
     return m
 
@@ -285,20 +347,30 @@ TONGUE = Material("red", shift=-0.02, contrast=0.6)
 
 
 def _hood_marks(local, _model, _part):
-    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. Por fora, os
-    óculos da naja."""
+    """Por dentro do capelo, o peito claro em escamas largas, longe do queixo. A aba dele tem
+    um fio claro, que a solta do piso escuro das ruínas."""
     x, y, z = local.T
     wide = np.abs(x)
     chest = (z > 0) & (wide < 8.4 - 0.045 * (y - 1.0) ** 2) & (y < 0.05 * wide**1.5 - 0.8)
-    ring = np.hypot(wide - 6.6, y - 1.0)
-    bridge = (np.abs(np.hypot(x, y - 0.6) - 6.4) < 0.9) & (y < -1.6)
-    glasses = (z < 0) & (((ring > 1.9) & (ring < 3.7)) | bridge)
     scales = 0.44 - 0.17 * (np.sin(y * 1.2 + 0.8) > 0.4)
-    back = np.where(glasses, 0.62, np.where((z < 0) & (ring < 1.9), -0.22, 0.0))
-    return {"tan": chest | glasses}, np.where(chest, scales, back).astype(np.float32)
+    edge = (np.abs(z) < 1.4) & (y > -6.0)
+    return {"tan": chest}, np.where(chest, scales, np.where(edge, 0.38, 0.0)).astype(np.float32)
 
 
 HOOD = Material("green", shift=-0.19, contrast=0.72, paint=_hood_marks)
+# O losango claro no meio das costas, por cima do pescoço. Os óculos da naja, pintados no
+# capelo, tinham o meio tapado pelo pescoço, e as pontas pareciam duas alças.
+BACK_MARK = [
+    ".....c.....",
+    "....ccc....",
+    "...cc.cc...",
+    "..cc.k.cc..",
+    ".cc.kkk.cc.",
+    "..tt.k.tt..",
+    "...tt.tt...",
+    "....ttt....",
+    ".....t.....",
+]
 
 
 def _tube(m, points, radii, material, blend=2.0):
@@ -306,7 +378,7 @@ def _tube(m, points, radii, material, blend=2.0):
         m.limb(a, b, ra, rb, material, blend=blend)
 
 
-def snake(clip, t):
+def snake(clip, t, view):
     """Naja verde enrolada, de peito claro, que estica o pescoço no bote."""
     turn = t * TAU
     wave = math.sin(turn)
@@ -322,6 +394,11 @@ def snake(clip, t):
         hood, rear, ahead, mood, mouth = 0.6, 0.66, 9.0, "tired", 0.8
     elif clip == "hit":
         hood, rear, ahead, mood, mouth = 0.7, 0.94, -10.0, "hurt", 1.4
+    # De costas, quem se estica para a frente encolhe na tela, e o bote parecia um recuo. A
+    # cabeça vai mais alto e mais longe, com o capelo colado nela, e a língua sai por cima.
+    away = clip == "lunge" and view == "up"
+    if away:
+        hood, rear, ahead = 0.5, 0.98, 46.0 + wave * 3
     # Rolo no chão, em espiral, com a ponta do rabo no ar.
     points, radii = [], []
     for i in range(25):
@@ -333,12 +410,18 @@ def snake(clip, t):
     _tube(m, points, radii, SNAKE, 1.0)
     start = np.array(points[-1])
     neck = [start, np.array([start[0] * 0.3, 12.0, -3.0]), np.array([sway * 0.6, 22.0 * rear, -3.0 + ahead * 0.35]), np.array([sway, 32.0 * rear, 3.0 + ahead])]
-    _tube(m, neck, [4.4, 5.4, 5.0, 4.2], SNAKE_PLAIN, 2.0)
+    _tube(m, neck, [4.6, 5.6, 4.6, 3.4] if away else [4.4, 5.4, 5.0, 4.2], SNAKE_PLAIN, 2.0)
     top = neck[-1]
     tilt = -12 + ahead * 1.7
     # Capelo aberto atrás da cabeça, com o peito claro na frente.
-    m.ball((sway * 0.8, 22.4 * rear, 2.0 + ahead * 0.7), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
-    m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 5.2, BELLY)
+    high, far = (27.0, 0.78) if away else (22.4, 0.7)
+    m.ball((sway * 0.8, high * rear, 2.0 + ahead * far), (6.4 + 6.4 * hood, 11.4, 3.2), HOOD, rot=(tilt, 0, 0), blend=1)
+    m.limb((start[0] * 0.24, 8.0, -0.6), (sway * 0.6, 17.0 * rear, 1.8 + ahead * 0.42), 3.6, 4.2 if away else 5.2, BELLY)
+    if view == "up":
+        # Só de costas: de lado, no bote, aparecia metade dele, um V solto no pescoço.
+        lying = np.array([0, neck[3][2] - neck[1][2], neck[1][1] - neck[3][1]])
+        lying /= np.linalg.norm(lying)
+        m.stamp(neck[2] + lying * 5.6, BACK_MARK, {"c": "#f6e3b6", "t": "#dfbf85", "k": "#0e2632"}, lying, depth=20)
     with m.push(tuple(top), (4 if mouth < 2 else -8, 0, sway * 1.5)):
         m.ball((0, 2.4, 0.6), (7.6, 5.4, 7.2), SNAKE_PLAIN)
         m.ball((0, 1.0, 7.2), (5.2, 3.5, 5.8), SNAKE_PLAIN, blend=3)
@@ -353,9 +436,10 @@ def snake(clip, t):
             m.limb((side * 2.9, -1.6, 11.0), (side * 2.7, -5.6 if mouth else -4.7, 11.4), 1.1, 0.4, FANG)
         if mouth > 2 or (not mouth and t < 0.7):
             low, flick = -mouth * 1.4, math.sin(turn * 2) * 1.2
-            m.limb((0, -2.0 + low, 11.0), (0, -4.6 + low, 16.0), 1.0, 0.9, TONGUE)
+            fork = np.array([0, 4.0, 18.0]) if away else np.array([0, -4.6 + low, 16.0])
+            m.limb((0, -2.0 + low, 11.0), fork, 1.0, 0.9, TONGUE)
             for side in (-1, 1):
-                m.limb((0, -4.6 + low, 16.0), (side * 2.4, -7.4 + low + flick, 18.6), 0.9, 0.7, TONGUE)
+                m.limb(fork, fork + np.array([side * 2.4, (4.0 if away else -2.8) + flick, 2.6]), 0.9, 0.7, TONGUE)
         eyes(m, 5.2, 4.2, 5.8, mood, None, spread=0.5, depth=6)
     m.pop()
     return m
@@ -367,16 +451,25 @@ BAT = fur("purple", -0.10, 0.06)
 BAT_DARK = Material("purple", shift=-0.18)
 BAT_CHEST = fur("purple", 0.10, 0.06)
 MEMBRANE = Material("pink", shift=0.02, contrast=0.8)
+MEMBRANE_FAR = Material("pink", shift=-0.16, contrast=0.8)
 
 
-def bat(clip, t):
+def bat(clip, t, view):
     """Morcego roxo com a membrana da asa rosada, da cor de dentro da orelha, para a batida
-    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo."""
+    aparecer também em cima de piso roxo. A origem fica no ar, no meio do corpo. De lado, a
+    asa de longe vem para a frente, porque de quina ela era uma ponta fina encostada na
+    orelha."""
     turn = t * TAU
     flap = math.sin(turn)
     m = figure(1.12)
     lean, mood, mouth, spread = 10.0, "glare", 1.0, 1.0
-    if clip == "windup":
+    # A ponta da asa chega depois do punho.
+    late = 0.0
+    if clip in ("idle", "walk"):
+        # Na subida a asa se recolhe, e na descida ela se abre inteira e empurra o ar.
+        late = math.sin(turn - 1.0) - flap
+        spread = 1.0 - 0.20 * math.cos(turn)
+    elif clip == "windup":
         flap, spread, lean = 1.1 + math.sin(turn) * 0.15, 0.7, -10.0
     elif clip == "lunge":
         flap, lean, mouth = 0.6 + math.sin(turn) * 0.7, 30.0, 2.4
@@ -391,10 +484,15 @@ def bat(clip, t):
             # Asa em três dedos, com a membrana recortada entre eles.
             shoulder = np.array([side * 5.4, 3.0, -1.0])
             wrist = shoulder + np.array([side * 8.0 * spread, 7.0 * flap + 2.0, -2.0])
-            tip = wrist + np.array([side * 11.0 * spread, 6.0 * flap - 3.0, -4.0])
-            middle = wrist + np.array([side * 7.0 * spread, 1.0 * flap - 9.0, -3.0])
+            tip = wrist + np.array([side * 11.0 * spread, 6.0 * flap - 3.0 + 7.0 * late, -4.0])
+            middle = wrist + np.array([side * 7.0 * spread, 1.0 * flap - 9.0 + 3.5 * late, -3.0])
             low = wrist + np.array([side * 1.0 * spread, flap * 1.0 - 11.0, -1.5])
             inner = shoulder + np.array([side * 1.0, -9.0, -1.0])
+            skin = MEMBRANE
+            if view == "side" and side > 0:
+                ahead = rotation(0, -45)
+                wrist, tip, middle, low = (shoulder + ahead @ (point - shoulder) for point in (wrist, tip, middle, low))
+                skin = MEMBRANE_FAR
             m.limb(shoulder, wrist, 1.9, 1.5, BAT_DARK)
             m.limb(wrist, wrist + np.array([side * 0.6, 3.0, 0.4]), 0.9, 0.4, CLAW)
             for finger in (tip, middle, low):
@@ -404,13 +502,13 @@ def bat(clip, t):
                     u = k / 8
                     a, b = a0 * (1 - u) + a1 * u, b0 * (1 - u) + b1 * u
                     b = b + (a - b) * 0.22 * math.sin(u * math.pi)
-                    m.limb(a + (b - a) * 0.06, b, 0.9, 0.9, MEMBRANE)
+                    m.limb(a + (b - a) * 0.06, b, 0.9, 0.9, skin)
             m.limb((side * 2.6, -6.6, 0.6), (side * 2.8, -10.4, 1.6), 1.4, 0.9, BAT_DARK)
         with m.push((0, 6.8, 2.6), (-lean * 0.7, 0, 0)):
             m.ball((0, 2.0, 0), (8.6, 7.6, 7.2), BAT)
             for side in (-1, 1):
                 m.limb((side * 5.0, -1.0, 1.0), (side * 10.0, -3.6, -0.6), 3.4, 0.7, BAT, blend=1.5)
-                with m.push((side * 5.4, 7.4, -0.6), (0, 0, side * (-20 if mood != "hurt" else 24))):
+                with m.push((side * 5.4, 7.4, -0.6), (0, 0, side * (-20 if mood != "hurt" else -42))):
                     m.cylinder((0, 3.8, 0), 4.0, 5.8, BAT, top=0.5, round=0.5, blend=1.5)
                     m.cylinder((0, 3.2, 1.4), 2.5, 4.2, Material("pink", shift=-0.05), top=0.4, round=0.3)
             m.ball((0, -0.4, 6.0), (3.6, 2.4, 2.4), BAT_CHEST, blend=2)
@@ -427,12 +525,30 @@ def bat(clip, t):
 # ------------------------------------------------------------------ macaco
 
 MONKEY = fur("brown", -0.15, 0.06)
+
+
+def _lit_back(edge):
+    """O pelo do macaco com uma beira clara só por trás: de costas, a orelha, o ombro e a
+    cabeça eram o mesmo marrom, numa mancha só."""
+
+    def paint(local, model, part):
+        other, tone = MONKEY.paint(local, model, part)
+        return other, tone + np.where((local[:, 2] < 0) & edge(*local.T), 0.26, 0.0).astype(np.float32)
+
+    return Material("brown", shift=-0.15, paint=paint)
+
+
+MONKEY_EAR = _lit_back(lambda x, y, _z: np.hypot(x / 4.6, y / 5.0) > 0.60)
+MONKEY_SHOULDER = _lit_back(lambda _x, y, _z: y < 3.6)
 MONKEY_SKIN = Material("tan", shift=0.06)
 HUSK = fur("brown", 0.16, 0.06)
 TUFT = Material("wood", shift=0.05)
 MONKEY_EYE = {"k": "#120d18", "w": "#ffffff"}
-TAIL_WAY = np.array([0.55, 0.0, -0.83])
-
+# De costas e de perfil o rabo sai para trás e fecha um caracol. De frente o corpo o esconderia,
+# e o caracol ao lado do braço parecia a asa de uma xícara: ele sobe de lado e a ponta vira para
+# fora. São os pontos dele, para o lado e para cima.
+TAIL_BEHIND = np.array([0.55, 0.0, -0.83])
+TAIL_BESIDE = ((8.0, 1.0), (14.0, 3.0), (18.0, 7.0), (19.2, 12.0), (19.6, 16.6), (21.4, 20.2), (24.8, 21.2), (27.4, 18.8), (26.8, 15.6), (24.2, 15.4))
 
 FLESH = Material("bone", shift=0.26, contrast=0.6)
 HOLLOW = Material("bone", shift=0.02, contrast=0.6)
@@ -469,12 +585,21 @@ def coconut_burst(t):
     return m
 
 
-def monkey(clip, t):
-    """Macaco cabeçudo de rabo em caracol, que não sai do lugar e joga coco."""
-    wave = math.sin(t * TAU)
+def monkey(clip, t, view, lifted=None):
+    """Macaco cabeçudo de rabo em caracol, que não sai do lugar e joga coco. Parado, ele
+    respira duas vezes por volta, passa o peso de um pé para o outro e olha em volta. lifted
+    é quanto do caminho o coco já fez, de trás das costas até o alto."""
+    turn = t * TAU
+    wave = math.sin(turn)
     m = figure(1.18)
     drop, lean, stride, mood, mouth, ball = 0.0, 4.0, 0.0, "grumpy", 0.0, False
-    left, right = (-12.8, 10.4 + wave * 0.6, 6.6), (12.8, 10.4 + wave * 0.6, 6.6)
+    # O peso para um pouco em cada pé, e a cabeça, os braços e o rabo chegam depois.
+    calm = clip == "idle"
+    weight, breath, late, later = 0.0, 0.0, 0.0, wave
+    if calm:
+        weight, breath = 1.3 * wave - 0.3 * wave**3, math.sin(2 * turn - 0.6)
+        late, later = math.sin(turn - 0.7), math.sin(turn - 1.4)
+    left, right = (-12.8 + later, 10.4 + breath * 0.8 - weight * 0.5, 6.6), (12.8 + later, 10.4 + breath * 0.8 + weight * 0.5, 6.6)
     if clip == "throw_windup":
         lean, ball, drop = -10.0, True, 1.5
         left, right = (-6.4, 37.0 + wave, -1.0), (6.4, 37.0 + wave, -1.0)
@@ -484,36 +609,42 @@ def monkey(clip, t):
     elif clip == "hit":
         lean, mood, mouth = -16.0, "squint", 1.6
         left, right = (-17.0, 23.0, 4.0), (17.0, 23.0, 4.0)
-    hip = np.array([0, 9.6 - drop, 0])
+    if calm and 0.80 < t < 0.85:
+        mood = "shut"
+    hip = np.array([weight * 1.1, 9.6 - drop + breath * 0.3, 0])
     for side in (-1, 1):
         leg(m, hip + np.array([side * 4.4, 0, 0]), (side * 5.6, 2.4, -side * stride), 4.0, MONKEY, MONKEY_SKIN, foot_size=(4.2, 2.5, 5.8), bend=2.8)
-    turned = (lean, 0, 0)
+    turned = (lean, 0, -weight * 2.4)
     with m.push(tuple(hip), turned):
-        m.ball((0, 5.0, 0), (8.0, 8.6, 7.0), MONKEY)
+        m.ball((0, 5.0 + breath * 0.3, 0), (8.0 + breath * 0.4, 8.6 + breath * 0.3, 7.0 + breath * 0.3), MONKEY)
         # O pescoço só aparece quando o corpo se estica entre duas poses.
         m.limb((0, 9.0, 0), (0, 19.0, 0.6), 5.4, 5.8, MONKEY)
-        m.ball((0, 4.4, 3.6), (5.8, 6.6, 4.2), MONKEY_SKIN)
-        # O rabo sai para trás e enrola de lado, à vista de frente e de perfil.
+        m.ball((0, 4.4 + breath * 0.3, 3.6 + breath * 0.4), (5.8 + breath * 0.3, 6.6 + breath * 0.3, 4.2), MONKEY_SKIN)
+        # O rabo balança mais quanto mais perto da ponta.
         points, radii = [(0, 0, -5.6)], [2.1]
-        for i in range(11):
-            a = -1.1 + i * 0.60 + wave * 0.12
-            r = 7.4 - i * 0.46
-            points.append(tuple(TAIL_WAY * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0])))
-            radii.append(2.1 - i * 0.05)
+        for i, (aside, high) in enumerate(TAIL_BESIDE):
+            a, r = -1.1 + i * (0.66 + later * 0.03) + later * 0.18, 7.4 - i * 0.5
+            behind = tuple(TAIL_BEHIND * (16.0 + math.cos(a) * r) + np.array([0, 9.0 + math.sin(a) * r, 0]))
+            points.append((aside + later * i * 0.14, high - abs(later) * i * 0.05, -4.0) if view == "down" else behind)
+            radii.append(2.1 - i * 0.06)
         _tube(m, points, radii, MONKEY, 1.0)
         ends = []
         for hand, side in ((left, -1), (right, 1)):
             goal = inside(hand, hip, turned)
-            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
+            ends.append(arm(m, (side * 6.2, 10.4, 0), goal, 9.6, 9.6, 3.3, MONKEY_SHOULDER, (side * 1.0, -0.4, -0.5), hand_r=(3.5, 3.4, 3.5), paw=MONKEY_SKIN))
         if ball:
+            # Vindo de trás, ele passa primeiro por detrás da cabeça.
+            under = 1.0 - (1.0 if lifted is None else lifted)
             middle = (ends[0] + ends[1]) / 2
-            coconut(m, (middle[0], middle[1] + 7.0, middle[2]))
-        with m.push((0, 18.4, 1.8), (-lean * 0.8, 0, 0)):
+            coconut(m, (middle[0], middle[1] + 7.0 - 6.0 * under, middle[2] - 8.0 * under))
+        elif lifted is not None:
+            coconut(m, (0, 9.0, -13.0))
+        with m.push((0, 18.4 + breath * 0.4, 1.8), (-lean * 0.8 + breath, late * 7.0, late * 2.4)):
             m.ball((0, 3.0, 0), (11.4, 10.4, 9.8), MONKEY)
             for x, z in ((0, 0), (-2.4, 0.6), (2.4, -0.6)):
                 m.limb((x * 0.6, 11.0, z), (x * 1.6, 15.6 - abs(x), z), 2.6, 0.7, MONKEY, blend=1.5)
             for side in (-1, 1):
-                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY)
+                m.ball((side * 11.8, 2.6, -0.6), (4.6, 5.0, 2.5), MONKEY_EAR)
                 m.ball((side * 12.0, 2.6, 1.2), (2.9, 3.4, 1.8), MONKEY_SKIN)
                 m.ball((side * 4.0, 4.6, 6.4), (4.8, 4.6, 3.9), MONKEY_SKIN)
             m.ball((0, -2.0, 7.4), (7.2, 5.0, 4.8), MONKEY_SKIN, blend=2)
@@ -547,7 +678,7 @@ SKIN = Material("tan", shift=0.04)
 ARMADILLO_EYE = {"k": "#120d18", "w": "#ffffff"}
 
 
-def armadillo(clip, t):
+def armadillo(clip, t, view):
     """Tatu de placas de pedra, de quatro, com o focinho comprido."""
     turn = t * TAU
     wave = math.sin(turn)
@@ -556,10 +687,10 @@ def armadillo(clip, t):
     drop = 2.6 if clip == "hit" else 0.0
     mood = "hurt" if clip == "hit" else "angry"
     bob = abs(math.cos(turn)) * 1.2 if walking else wave * 0.4
+    stride = 7.4 if view == "side" else 11.0
     for z, phase in ((8.0, 0.0), (-8.0, 0.5)):
         for side in (-1, 1):
-            step = turn + phase * TAU + (math.pi if side > 0 else 0)
-            dz, up = (math.sin(step) * 4.6, max(0.0, math.cos(step)) * 2.8) if walking else (0, 0)
+            dz, up = footfall(t + phase + (0.5 if side > 0 else 0.0), stride, 2.8) if walking else (0, 0)
             m.limb((side * 7.6, 8.0 - drop, z), (side * 8.2, 2.6 + up, z + dz), 3.6, 3.0, SKIN)
             m.ball((side * 8.2, 2.2 + up, z + dz + 1.6), (3.5, 2.3, 4.2), SKIN)
             for k in (-1, 1):
@@ -603,7 +734,7 @@ SPILL = Material("fire", shift=0.24, contrast=0.5)
 # Mais escura do que parece certo na folha: o fogo dela mesma a clareia no jogo.
 BASALT = Material("keep_wall", shift=-0.17, contrast=1.15)
 FLAMES = [Material("fire", glow=g) for g in (0.42, 0.62, 0.86)]
-LAVA_EYES = {"angry_l": ["yy....", "yyyy..", ".yyyyy", ".yyyy.", "..yy.."], "angry_r": ["....yy", "..yyyy", "yyyyy.", ".yyyy.", "..yy.."]}
+EYE_GLOW = Material("fire", glow=0.94)
 # As placas da casca: giro em volta do corpo, altura e tamanho. A da frente é a máscara.
 SLABS = (
     (58, 34, 5.6), (-58, 34, 5.8), (104, 14, 5.2), (-104, 14, 5.4), (148, 30, 5.8), (-148, 30, 5.6), (180, 2, 5.4),
@@ -638,17 +769,24 @@ def lava(clip, t):
             drift = 0.5 * math.sin(turn + i * 2.4) + loose
             with m.push(middle + way * (size + drift), along(way / size)):
                 m.stone((0, 0, 0), (big, 2.5, big * 0.86), BASALT, rot=(0, 47 * i, 0))
-        # A máscara, com o cenho no meio, e os dentes de pedra em volta da boca.
-        with m.push(middle + np.array([0, 3.4 * squash, size[2] - 1.6 + loose * 0.5]), (-10, 0, 0)):
+        # A máscara salta do corpo, com o cenho no meio, e a boca fica num focinho com
+        # queixo de pedra: de lado, a cara tem perfil em vez de acabar na beira da bolha.
+        front = size[2] + 3.4
+        with m.push(middle + np.array([0, 3.4 * squash, front - 3.4 + loose * 0.5]), (-10, 0, 0)):
             for side in (-1, 1):
-                m.box((side * 5.2, 0.4, -1.0), (5.4, 3.9, 2.0), BASALT, rot=(0, side * 24, side * 14), round=1.0)
-            m.box((0, 2.0, 0.2), (2.6, 3.4, 2.0), BASALT, round=0.9)
+                m.box((side * 5.4, 0.6, -0.6), (6.4, 3.9, 3.6), BASALT, rot=(0, side * 16, side * 14), round=1.2)
+                m.box((side * 5.2, 3.2 + loose * 0.4, 2.4), (5.6, 1.5, 2.0), BASALT, rot=(0, side * 16, side * (24 - loose * 6)), round=0.8)
+                if clip != "hit":
+                    m.limb((side * 2.6, -1.2, 3.1), (side * 7.4, 0.4, 2.0), 0.9, 2.3, EYE_GLOW)
+            m.box((0, 2.2, 0.8), (2.8, 3.4, 3.4), BASALT, round=0.9)
         jaw = 1.0 + 0.5 * math.sin(turn) if clip != "hit" else 2.6
-        mouth = middle + np.array([0, -4.8 * squash, size[2] - 1.2])
-        m.ball(mouth, (6.4, 2.0 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
-        for x, tall, up in ((-4.4, 2.6, 1), (0, 2.2, 1), (4.4, 2.6, 1), (-2.4, 2.2, -1), (2.4, 2.2, -1)):
-            root = mouth + np.array([x, up * (2.6 + jaw * 0.5), 0.9])
-            m.limb(root, root - np.array([0, up * tall, -0.5]), 1.5, 0.5, BASALT)
+        mouth = middle + np.array([0, -4.8 * squash, front - 1.6])
+        m.ball(mouth - np.array([0, 0.6, 5.0]), (8.4, 5.0, 5.4), MAGMA, blend=5)
+        m.ball(mouth, (6.2, 2.2 + jaw * 0.6, 1.8), Material("fire", glow=0.94))
+        m.box(mouth - np.array([0, 3.6 + jaw * 0.5, 1.8]), (5.2, 1.4, 2.8), BASALT, round=1.0)
+        for x, tall, up in ((-3.6, 3.6, 1), (3.6, 3.6, 1), (0, 3.0, -1)):
+            root = mouth + np.array([x, up * (2.8 + jaw * 0.5), 0.9])
+            m.limb(root, root - np.array([0, up * tall, -0.5]), 2.0, 0.6, BASALT)
         # A cratera, de onde sai o fogo.
         top = middle[1] + size[1] - 1.4
         for i in range(6):
@@ -672,9 +810,7 @@ def lava(clip, t):
             m.limb((x, top - 1.0, z), waist, fat, fat * 0.78, FLAMES[tone], blend=0.8)
             m.limb(waist, (x * 0.6 + flick * 2.0, top + high, z * 0.7 + blow), fat * 0.78, 0.5, FLAMES[tone], blend=0.8)
         if clip == "hit":
-            eyes(m, 5.4, middle[1] + 3.6 * squash, size[2] + 1.0, "hurt", {"k": "#fff5b4"}, spread=0.25)
-        else:
-            for side, name in ((-1, "angry_l"), (1, "angry_r")):
-                m.stamp((side * 5.0, middle[1] + 3.4 * squash, size[2] + 0.6), LAVA_EYES[name], {"y": "#fff5b4"}, (side * 0.25, 0.05, 1), depth=7)
+            eyes(m, 5.4, middle[1] + 3.6 * squash, front, "hurt", {"k": "#fff5b4"}, spread=0.25)
+
     m.pop()
     return m

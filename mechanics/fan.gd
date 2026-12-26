@@ -10,17 +10,22 @@ extends StaticBody2D
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
+## Grupo do nó, para o buraco (world/hole_field.gd) saber que casas estão no vento.
+const GROUP := &"fans"
 const SIZE := Vector2(24.0, 16.0)
 const SHEET := preload("res://art/fan.res")
 ## Ticks entre uma lufada e a seguinte, que emenda nela.
 const GUST_TICKS := 60
 
 var direction := Vector2.RIGHT
+## O mapa, onde o buraco é escuro. Na torre, em que ele é o céu, fica vazio.
+var map: ChapterMap
 
 var _active := false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
 	add_child(BoxShape.standing(SIZE))
 
@@ -28,6 +33,11 @@ func _ready() -> void:
 func set_active(active: bool) -> void:
 	_active = active
 	queue_redraw()
+
+
+## Diz se o ponto fica na faixa de vento, com o ventilador ligado ou não.
+func reaches(point: Vector2) -> bool:
+	return Wind.covers(global_position, direction, point)
 
 
 func _physics_process(delta: float) -> void:
@@ -41,8 +51,8 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	if _active and direction.y < 0.0:
-		Wind.draw(self, direction)
+		Wind.draw(self, direction, map)
 	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
 	Footing.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
 	if _active and direction.y >= 0.0:
-		Wind.draw(self, direction)
+		Wind.draw(self, direction, map)

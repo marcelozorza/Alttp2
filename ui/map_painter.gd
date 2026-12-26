@@ -9,7 +9,7 @@ extends RefCounted
 ## por cima.
 
 ## Padrão de cada bloqueio.
-enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS }
+enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS, FLIGHT, RIM }
 
 const MARKS: SpriteSheet = preload("res://art/map_marks.res")
 const INK := Color("120d18")
@@ -29,13 +29,21 @@ const BLOCKS := {
 	ChapterMap.Block.GATE: [Look.BARS, Color("c9d9ea"), Color("97abc9"), Color("3e4a70")],
 	ChapterMap.Block.SHUTTER: [Look.BARS, Color("f27057"), Color("d43d40"), Color("360f28")],
 	ChapterMap.Block.BARRIER: [Look.BARS, Color("b4e4ff"), Color("3f84d8"), Color("141a42")],
-	ChapterMap.Block.BARRIER_ALT: [Look.BARS, Color("ffdf9b"), Color("de8037"), Color("4a1a24")],
+	ChapterMap.Block.BARRIER_ALT: [Look.BARS, Color("ffae86"), Color("e5571d"), Color("4a1a24")],
 	ChapterMap.Block.TORCH_DOOR: [Look.BARS, Color("fff4b8"), Color("e6a531"), Color("4a2320")],
 	ChapterMap.Block.TIMED_GATE: [Look.BARS, Color("d9ee88"), Color("62ab4a"), Color("143c3b")],
 	ChapterMap.Block.EYE_DOOR: [Look.BARS, Color("d9bcfb"), Color("7c53bd"), Color("1b1036")],
 	ChapterMap.Block.PINWHEEL_DOOR: [Look.BARS, Color("cdf7dc"), Color("3cb09a"), Color("0f2a3f")],
 }
 const LEDGES := {ChapterMap.Block.LEDGE: Look.PLAIN, ChapterMap.Block.TALL_LEDGE: Look.STEPS}
+## As passagens que não são porta, no mesmo formato: a escadaria e o buraco que leva ao
+## andar de baixo.
+const PLACES := {
+	&"stairway": [Look.FLIGHT, Color("fff4b8"), Color("e6a531"), Color("6b3f33")],
+	&"drop": [Look.RIM, Color("fff4b8"), Color("120d18"), Color("e6a531")],
+}
+## Sinal de uma escada entre andares: o número dela, o mesmo nas duas pontas.
+const STAIRS := "stairs_%d"
 ## Sinal que vai no meio de um bloqueio.
 const BLOCK_MARKS := {
 	ChapterMap.Block.LOCKED: &"lock",
@@ -75,6 +83,9 @@ var _paper: Image
 var _tones := PackedColorArray()
 var _depth := INK
 var _has_clouds := false
+## As escadas entre andares na ordem dos números delas. A 1 é a que tem a ponta mais
+## embaixo no mapa, onde costuma ficar a entrada.
+var _stairs: Array[String] = []
 
 
 func _init(chapter: Chapter, side: int) -> void:
@@ -85,6 +96,8 @@ func _init(chapter: Chapter, side: int) -> void:
 	var size := Vector2i((Vector2(_map.width, _map.height) * side / 3.0).ceil()) * 3
 	_image = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	_paper = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	_stairs.assign(MapLegend.STAIRWELLS.split(""))
+	_stairs.sort_custom(func(a: String, b: String) -> bool: return _lowest(a) > _lowest(b))
 	_paint_rooms()
 	rooms = ArtTexture.from_image(_image, size * 2 / 3)
 	sketch = ArtTexture.from_image(_paper, size * 2 / 3)
@@ -100,6 +113,8 @@ static func look_of(kind: int, tones: PackedColorArray) -> Array:
 ## Sinal de um item da legenda, ou vazio se ele só tem amostra de cor.
 static func mark_of(key: Variant) -> StringName:
 	if key is StringName:
+		if key == &"stairwell":
+			return StringName(STAIRS % 1)
 		return key if MARKS.clips.has(key) else &""
 	return BLOCK_MARKS.get(key, &"")
 
@@ -120,6 +135,8 @@ static func samples(keys: Array, theme: DungeonTheme, side: int) -> ArtTexture:
 			rect = rect.grow_side(SIDE_TOP, -rect.size.y / 3)
 		if keys[i] is int:
 			paint_block(image, rect, look_of(keys[i], theme.colors))
+		elif PLACES.has(keys[i]):
+			paint_block(image, rect, PLACES[keys[i]])
 	return ArtTexture.from_image(image, image.get_size() * 2 / 3)
 
 
@@ -152,29 +169,31 @@ static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
 		Look.STEPS:
 			image.fill_rect(Rect2i(at.x, at.y + size.y / 2 - 1, size.x, 1), dark)
 			image.fill_rect(Rect2i(at.x, at.y + size.y / 2, size.x, 1), light)
+		Look.FLIGHT:
+			for y: int in range(0, size.y, 2):
+				image.fill_rect(Rect2i(at.x, at.y + y, size.x, 1), light)
+				image.fill_rect(Rect2i(at.x, at.y + y + 1, size.x, 1), dark)
+			return
+		Look.RIM:
+			image.fill_rect(rect, light)
+			image.fill_rect(rect.grow(-1), dark)
+			image.fill_rect(rect.grow(-2), look[2])
+			return
 	image.fill_rect(Rect2i(at, Vector2i(size.x, 1)), light)
 	image.fill_rect(Rect2i(at.x, rect.end.y - 1, size.x, 1), dark)
 
 
 func _paint_rooms() -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_map):
-		var cells := ChapterRooms.cells_of(room)
 		if _chapter.rooms.visited.has(room):
-			_paint_room(cells)
-		elif _exists(cells):
-			_sketch_room(Rect2i(cells.position * _side, cells.size * _side))
+			_paint_room(room)
+		else:
+			_sketch_room(Rect2i(room.position * _side, room.size * _side))
 	for character: String in MapLegend.BOSSES:
 		var cell := _map.find(character)
 		if cell != ChapterMap.NO_CELL:
 			_mark(&"skull", Rect2i(cell, Vector2i.ONE))
 			kinds[&"skull"] = true
-
-
-## Se a sala tem alguma casa no mapa. Telas vazias da grade não são salas.
-func _exists(cells: Rect2i) -> bool:
-	return ChapterMap.cells_in(cells).any(
-		func(cell: Vector2i) -> bool: return _map.tile(cell) != " "
-	)
 
 
 ## Contorno a lápis, que passa um pouco das quinas, e uma hachura.
@@ -210,6 +229,17 @@ func _paint_room(cells: Rect2i) -> void:
 		if character == "#":
 			_paint_wall(cell, rect)
 			continue
+		if MapLegend.STAIRWELLS.contains(character):
+			_paint_wall(cell, rect)
+			if not _continues(cell):
+				kinds[&"stairwell"] = true
+				_mark(StringName(STAIRS % (_stairs.find(character) + 1)), _span(cell))
+			continue
+		var place := _place_of(character)
+		if place:
+			kinds[place] = true
+			_paint_place(cell, rect, place)
+			continue
 		_paint_floor(cell, rect, character)
 		if ChapterMap.is_location(character):
 			var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
@@ -228,6 +258,35 @@ func _paint_room(cells: Rect2i) -> void:
 		paint_block(_image, Rect2i(cell * _side, Vector2i(_side, _side)), look_of(kind, _tones))
 		if BLOCK_MARKS.has(kind) and not _continues(cell):
 			_mark(BLOCK_MARKS[kind], _span(cell))
+
+
+## Nome em PLACES do que há na casa, ou vazio.
+static func _place_of(character: String) -> StringName:
+	if character == MapLegend.DROP:
+		return &"drop"
+	return &"stairway" if character == MapLegend.STAIRWAY else &""
+
+
+## A linha da ponta mais embaixo de uma escada entre andares, ou -1 se o mapa não a tem.
+func _lowest(stairs: String) -> int:
+	var cells := _map.find_all(stairs)
+	return cells[-1].y if cells else -1
+
+
+## A borda do buraco só aparece onde ele acaba.
+func _paint_place(cell: Vector2i, rect: Rect2i, place: StringName) -> void:
+	var look: Array = PLACES[place]
+	if place != &"drop":
+		paint_block(_image, rect, look)
+		return
+	_image.fill_rect(rect, look[2])
+	for step: Vector2i in ChapterMap.STEPS:
+		if _map.tile(cell + step) != MapLegend.DROP:
+			var edge := Rect2i(rect.position, rect.size)
+			edge.size = Vector2i(1, rect.size.y) if step.x else Vector2i(rect.size.x, 1)
+			if step.x > 0 or step.y > 0:
+				edge.position = rect.end - edge.size
+			_image.fill_rect(edge, look[1])
 
 
 ## Se a casa é a continuação do bloqueio da esquerda ou do de cima.

@@ -59,18 +59,34 @@ def over(below, above):
     return out
 
 
-def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0):
+# As faixas de calor de uma chama, da beira para o miolo, e o tom de cada uma na rampa. A
+# vela queima clara: quase toda creme e ouro, com um fio de laranja na beira.
+BLAZE = ((0.0, 0.24, 0.46, 0.68, 0.86), (1, 2, 3, 4, 5))
+CANDLE = ((0.0, 0.17, 0.74), (3, 4, 5))
+# No vento, o que sobe sai em pé da base e se deita mais quanto mais alto está.
+BOW = 1.4
+
+
+def swept(lean, height):
+    """Quanto cresce, de cada lado, o quadro do que o vento deita."""
+    return int(math.ceil(abs(lean) * height))
+
+
+def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0, sparks=2, wild=1.0, heat=BLAZE):
     """Chama que sobe e se desmancha, com a ponta logo abaixo do alto do quadro. t de 0
-    a 1 fecha o laço."""
-    x, y = grid(width, height)
+    a 1 fecha o laço. lean é o vento: com 1, a ponta vai para a direita tanto quanto a chama
+    sobe, e com -1, para a esquerda. Deitada, o quadro cresce dos dois lados para ela caber."""
+    room = swept(lean, height)
+    x, y = grid(width + 2 * room, height)
+    x = x - room
     floor = height * base
     h = (floor - y) / (floor - 1.5)
     turn = t * math.tau
     sway = (
         np.sin(turn + h * 4.2 + seed) * 0.10 + np.sin(turn * 2 - h * 7.0 + seed * 1.7) * 0.05
     ) * np.clip(h, 0, 1) * width * wild
-    center = width / 2 + sway + lean * np.clip(h, 0, 1) * width
     up = np.clip(h, 0, 1)
+    center = width / 2 + sway + lean * up**BOW * floor
     body = np.sqrt(np.clip(1 - ((up - 0.22) / 0.80) ** 2, 0, 1)) * np.clip(1.18 - up, 0, 1) ** 0.75
     lick = 1 + 0.22 * np.sin(turn * 2 + up * 11 + seed * 2.3) * up
     half = np.maximum(width * fat * body * lick, 0.01)
@@ -79,44 +95,115 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     side = np.abs(x - center) / half
     value = (1 - side**2) * (1.05 - up * 0.62)
     value[(half < 0.6)] = -1
-    out = levels(value, ramp, (0.0, 0.24, 0.46, 0.68, 0.86), (1, 2, 3, 4, 5))
+    out = levels(value, ramp, *heat)
     colors = palette.ramp(ramp)
     for i in range(sparks):
         phase = (t + i / max(1, sparks) + seed * 0.37) % 1.0
-        sx = width / 2 + math.sin(phase * 5 + i * 2.4 + seed) * width * 0.26 + lean * width * phase
+        sx = room + width / 2 + math.sin(phase * 5 + i * 2.4 + seed) * width * 0.26 + lean * phase**BOW * floor
         sy = floor * (0.55 - phase * 0.55)
         px, py = int(sx), int(sy)
-        if 0 <= px < width and 0 <= py < height and out[py, px, 3] == 0:
+        if 0 <= px < out.shape[1] and 0 <= py < height and out[py, px, 3] == 0:
             out[py, px] = (*colors[4 if phase < 0.5 else 3], 255)
             if phase < 0.4 and py + 1 < height and out[py + 1, px, 3] == 0:
                 out[py + 1, px] = (*colors[3], 255)
     return out
 
 
-def crescent(size, center, radius, head, length, width, ramp="steel", fade=1.0, clockwise=True):
-    """Rastro de um golpe: a lua entre o ângulo da lâmina (head) e o de trás.
-    Ângulos em radianos na tela, com zero para a direita e o sentido do
-    relógio positivo."""
-    x, y = grid(*size)
-    dx, dy = x - center[0], y - center[1]
-    r = np.hypot(dx, dy)
-    angle = np.arctan2(dy, dx)
-    behind = (head - angle if clockwise else angle - head) % math.tau
-    u = behind / max(length, 1e-3)
-    inside = u <= 1
-    thick = width * np.clip(1 - u, 0, 1) ** 0.65 * np.clip(u * 9 + 0.25, 0, 1)
-    edge = radius - r
-    depth = np.where(inside & (edge > -0.5) & (edge < thick), 1 - np.clip(edge, 0, None) / np.maximum(thick, 0.01), -1)
-    value = np.where(depth >= 0, depth * 0.62 + (1 - u) * 0.5, -1) * fade
-    return levels(value, ramp, (0.0, 0.34, 0.56, 0.78), (2, 3, 4, 5), (110, 170, 225, 255))
+def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, reach=75.0, ramp="steel", samples=3):
+    """Rastro de um golpe: riscos opacos que nascem na lâmina e afinam para trás, com o chão
+    à vista entre eles. A lâmina é a reta que vai de grip, onde está a pata, ao ponto do
+    alcance no ângulo dela, em graus na tela, no sentido do relógio.
+
+    Cada risco traz a distância do eixo à beira de fora dele, na lâmina e no fim, a
+    grossura na lâmina, de quantos a quantos graus atrás dela ele vai e o quanto ele já
+    nasce escuro. O que não começa na lâmina é um pedaço solto, fino nas duas pontas. taper
+    diz quão depressa os riscos afinam. light é a luz que estica a lâmina até o alcance: a
+    que distância da pata ela começa, a meia largura ali e a de perto da ponta, que é
+    afiada."""
+    width, height = size
+    y, x = (np.mgrid[0 : height * samples, 0 : width * samples] + 0.5) / samples
+    x, y = x - center[0], y - center[1]
+    r = np.hypot(x, y)
+    end = reach * np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
+    along = end - np.array(grip, float)
+    length = float(np.linalg.norm(along))
+    along /= length
+    # O ângulo da reta da lâmina a cada distância do eixo, e o quanto o ponto está atrás dela.
+    inward = float(end @ along)
+    step = inward - np.sqrt(np.clip(inward**2 - reach**2 + r**2, 0, None))
+    edge = np.degrees(np.arctan2(end[1] - along[1] * step, end[0] - along[0] * step))
+    behind = (edge - np.degrees(np.arctan2(y, x))) * (1 if clockwise else -1)
+    behind = (behind + 60.0) % 360.0 - 60.0
+    tone = np.full(r.shape, -1.0)
+    fade = max([23.0, *(0.42 * streak[4] for streak in streaks)])
+    for i, (outer, far, thick, start, stop, *look) in enumerate(streaks):
+        u = (behind - start) / (stop - start)
+        rim = outer + (far - outer) * np.clip(u, 0, 1) ** 0.8
+        if start <= 0 and outer >= reach:
+            # Junto da lâmina o rastro fica mais curto, e a ponta dela aparece.
+            rim -= 11.0 * np.clip(1 - behind / 15.0, 0, 1) ** 1.6
+        body = thick * np.clip(1 - u, 0, 1) ** taper
+        if start > 0:
+            body = thick * np.clip(u / 0.3, 0, 1) ** 0.6 * np.clip((1 - u) / 0.7, 0, 1) ** taper
+        # Um fio comprido e liso parece traço de compasso: no fim, o risco se parte, em
+        # pedaços cada vez menores.
+        wave = np.sin(behind * 0.37 + i * 2.1) + 0.7 * np.sin(behind * 0.21 + i * 1.3)
+        whole = wave > 0.9 - 1.3 * body
+        body = np.maximum(body, 1.2)
+        inside = (u >= 0) & (u <= 1) & (r <= rim) & (r > rim - body) & whole
+        # Na cauda, a beira de dentro escurece mais: ela aparece até no gelo claro.
+        old = np.clip(behind / fade, 0, 1.2)
+        shade = (look[0] if look else 0.0) + behind / fade + (1.3 + 1.2 * old) * np.clip((rim - r) / body, 0, 1)
+        tone = np.where(inside, np.maximum(tone, 5.0 - np.floor(np.clip(shade, 0, 4))), tone)
+    if light:
+        begin, base, tip = light
+        out = (x - grip[0]) * along[0] + (y - grip[1]) * along[1]
+        side = np.abs((x - grip[0]) * along[1] - (y - grip[1]) * along[0])
+        share = np.clip((out - begin) / (length - begin), 0, 1)
+        sharp = np.clip((length - out) / 15.0, 0, 1) ** 0.85 * np.clip(0.4 + (out - begin) / 7.0, 0, 1)
+        half = np.maximum((base + (tip - base) * share) * sharp, 0.55)
+        tone = np.where((out >= begin) & (out <= length) & (side <= half), 5.0, tone)
+    blocks = tone.reshape(height, samples, width, samples).transpose(0, 2, 1, 3).reshape(height, width, -1)
+    full = blocks >= 0
+    count = full.sum(axis=2)
+    mean = np.where(full, blocks, 0).sum(axis=2) / np.maximum(count, 1)
+    image = blank(width, height)
+    solid = count * 2 >= samples * samples
+    image[solid, :3] = np.array(palette.ramp(ramp), np.uint8)[np.rint(mean[solid]).astype(int)]
+    image[solid, 3] = 255
+    return image
 
 
-def soft_shadow(width, height, alphas=(46, 78, 104)):
+def wisp(width, height, t, ramp="iron", puffs=7, lean=0.0):
+    """Fio de fumaça que não para de subir: os gomos nascem miúdos na base, engordam,
+    balançam e se soltam no alto. Com t em 1, cada um chegou ao lugar do seguinte. lean é o
+    vento, como em flame. Esticado e liso, o fio parecia uma pena no chapéu: o vento o rasga em
+    gomos grandes e pequenos, que correm três lugares por volta, o passo em que o padrão deles
+    se repete."""
+    room = swept(lean, height)
+    torn = min(1.0, abs(lean))
+    puffs = round(puffs * (1 + abs(lean)))
+    step = 1 + round(2 * torn)
+    balls = []
+    for i in range(1 - step, puffs):
+        u = (i + step * t) / puffs
+        if not 0 <= u <= 1:
+            continue
+        kick = torn * math.cos(math.tau * i / 3 + 0.5) * min(1.0, 2 * u)
+        sway = math.sin(u * 6.6 - t * math.tau) * (0.03 + 0.20 * u)
+        fat = min(1.0, 0.22 + u * 1.9) * min(1.0, (1.0 - u) * 2.6 + 0.02) * (1 + 0.6 * kick)
+        across = room + width * (0.5 + sway) + lean * u**BOW * height
+        balls.append((across, height * (0.97 - 0.86 * u - 0.16 * kick), width * 0.20 * fat + 0.5))
+    mask, light, _thick = cloud(width + 2 * room, height, balls, 9, rough=0.06, merge=1.3)
+    return paint(mask, 0.42 + 0.62 * light, ramp)
+
+
+def soft_shadow(width, height, alphas=(46, 78, 104), color=palette.INK):
     """Mancha oval de três faixas."""
     x, y = grid(width, height)
     d = np.hypot((x - width / 2) / (width / 2), (y - height / 2) / (height / 2))
     out = blank(width, height)
-    out[..., :3] = palette.rgb(palette.INK)
+    out[..., :3] = palette.rgb(color)
     for limit, alpha in zip((1.0, 0.82, 0.60), alphas):
         out[d < limit, 3] = alpha
     return out
@@ -240,11 +327,11 @@ def noise(width, height, scale, seed):
     return top * (1 - fy) + low * fy
 
 
-def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=()):
+def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=(), frayed=0.0):
     """Massa de nuvem: bolas (x, y, raio) fundidas numa superfície só, com um
     pouco de ruído. worn de 0 a 1 abre buracos até sobrar nada. bites traz uma
-    mordida (x, y, raio) por bola, que só come o gomo dela. Devolve a máscara,
-    a luz de 0 a 1 e a espessura."""
+    mordida (x, y, raio) por bola, que só come o gomo dela, e frayed é o quanto a beira
+    dela sai torta. Devolve a máscara, a luz de 0 a 1 e a espessura."""
     x, y = grid(width, height)
     largest = max([b[2] for b in balls] + [1.0])
     grain = noise(width, height, max(3.0, largest * 0.55), seed) + 0.5 * noise(width, height, max(2.0, largest * 0.25), seed + 1)
@@ -256,7 +343,7 @@ def cloud(width, height, balls, seed, rough=0.12, worn=0.0, merge=2.4, bites=())
             d = np.hypot(x - bx, y - by)
             if bites:
                 ax, ay, a = bites[i]
-                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a, eaten)
+                eaten = np.where(r - d > edge, np.hypot(x - ax, y - ay) < a + grain * r * frayed, eaten)
             edge = np.maximum(edge, r - d)
             total += np.exp(np.minimum(np.sqrt(np.clip(r * r - d * d, 0, None)), 60) / merge) - 1
     inside = edge + grain * largest * rough
@@ -275,6 +362,27 @@ def bite(x, y, r, gone, dx, dy):
     (dx, dy) e, com gone em 1, só sobra um fio do outro lado."""
     reach = r * (1.6 - 1.42 * gone)
     return x + dx * reach, y + dy * reach, r * (0.5 + 0.7 * gone)
+
+
+def lobes(t, center, count, seed, near, far, big, rise, slow=0.74, flat=0.86, shut=0.16):
+    """Gomos de uma nuvem que estoura, a forma de toda fumaça e poeira do jogo: saem em
+    tamanhos e ritmos diferentes, e cada um se esvazia por dentro até virar um fio. near é a
+    distância do meio de onde eles saem, far e big são a menor e a maior corrida e o menor
+    e o maior raio, rise é quanto sobem, slow é quanto do caminho falta no primeiro quadro,
+    flat achata a roda, e shut é até quando o primeiro gomo fica inteiro. Devolve as bolas e
+    as mordidas de cloud."""
+    out = 1 - slow * (1 - t) ** 2.2
+    balls, bites = [], []
+    for i, (a, b, d, e) in enumerate(scatter(count, seed)):
+        angle = (i + a * 0.7) / count * math.tau
+        ax, ay = math.cos(angle), math.sin(angle)
+        reach = near + (far[0] + (far[1] - far[0]) * b) * out
+        r = (big[0] + (big[1] - big[0]) * d) * min(1.0, 0.66 + 1.4 * t) * (1 - 0.30 * t)
+        x, y = center[0] + ax * reach, center[1] + ay * reach * flat - rise * t * (0.4 + e)
+        gone = min(1.0, max(0.0, (t - shut - 0.24 * e) / (0.94 - shut - 0.24 * e)))
+        balls.append((x, y, r))
+        bites.append(bite(x, y + r * 0.25 * gone, r, gone, -ax, -ay))
+    return balls, bites
 
 
 def paint(mask, tone, ramp, rim=None):
@@ -321,6 +429,29 @@ def spark(out, x, y, size, color):
     return out
 
 
+def shard(size, ramp, radius, arms=0):
+    """Lasca de gema: um losango de duas faces, com a de cima na luz. O contorno, no tom escuro
+    dela, a separa do gelo claro e do chão escuro. arms são as pontas de quem brilha."""
+    out = blank(size, size)
+    # O sétimo tom das rampas longas é quase branco, e a lasca perderia a cor dela.
+    tones = palette.ramp(ramp)[:6]
+    y, x = np.mgrid[0:size, 0:size] - size // 2
+    far = np.abs(x) + np.abs(y)
+    if arms:
+        cross = ((x == 0) | (y == 0)) & (far <= arms)
+        out[cross] = (*tones[-3], 255)
+        out[cross & (far <= arms - 2)] = (*tones[-2], 255)
+    out[far <= radius + 1] = (*tones[1], 255)
+    # As pequenas são as que já esfriam.
+    bright, dark = (tones[-1], tones[-3]) if radius > 2 else (tones[-2], tones[-4])
+    out[far <= radius] = (*dark, 255)
+    out[(far <= radius) & (x + y <= 0)] = (*bright, 255)
+    if radius > 3:
+        core = far <= radius - 3 if arms else np.abs(x + 1) + np.abs(y + 1) <= 1
+        out[core] = (*palette.rgb(palette.WHITE), 255)
+    return out
+
+
 def disc(width, height, radius, color, center=None, flat=1.0, alpha=255):
     x, y = grid(width, height)
     cx, cy = center or (width / 2, height / 2)
@@ -353,21 +484,6 @@ def pool_edge(width, height, balls, seed, rough):
         h = np.clip(k - np.abs(edge - d), 0, None) / k
         edge = np.maximum(edge, d) + h * h * k * 0.25
     return edge + noise(width, height, max(4.0, largest * 0.45), seed) * largest * rough
-
-
-def pool(width, height, balls, seed, ramp, depth, rough, low, high, shine):
-    """Poça grossa no chão, com a borda abaulada. shine é a cor do reflexo no alto."""
-    largest = max(b[2] for b in balls)
-    edge = pool_edge(width, height, balls, seed, rough)
-    mask = edge > 0
-    dome = depth * (1 - (1 - np.clip(edge / depth, 0, 1)) ** 2) + noise(width, height, max(4.0, largest * 0.4), seed + 1) * 0.8
-    gy, gx = np.gradient(dome)
-    light = np.clip((0.50 * gx + 0.62 * gy + 0.56) / np.sqrt(gx * gx + gy * gy + 1.0), 0, 1)
-    out = paint(mask, low + (high - low) * light, ramp)
-    out[mask & (edge < 1.5), :3] = palette.rgb(palette.RAMPS[ramp][0])
-    spots = noise(width, height, max(4.0, largest * 0.3), seed + 2)
-    out[mask & (edge > depth * 0.55) & (edge < depth * 1.1) & (light > 0.62) & (spots > 0.12), :3] = palette.rgb(shine)
-    return out
 
 
 def walk_rim(mask):

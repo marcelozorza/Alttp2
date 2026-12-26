@@ -141,15 +141,20 @@ def _sky(scene):
 # Nuvens: o centro e o raio de cada uma. As que ficam acima da linha CLOUD_SPLIT estão
 # mais longe e andam mais devagar.
 CLOUDS = ((180, 336, 40), (850, 300, 46), (270, 404, 30), (690, 396, 34), (330, 176, 20), (640, 214, 18))
-CLOUD_TOP, CLOUD_SPLIT, CLOUD_END = 141, 225, 411
+CLOUD_TOP, CLOUD_SPLIT, CLOUD_END = 141, 225, 414
+# Quantos pixels a base desce abaixo da linha dela, no meio da nuvem, e os gomos que
+# caem ainda mais: onde ficam, em raios da nuvem a partir do meio, e o tamanho deles.
+CLOUD_SAG = 4
+CLOUD_DROPS = ((-2.2, 0.36), (-1.0, 0.60), (-0.45, 0.34), (0.8, 0.50), (1.9, 0.44))
 # O que cabe na transparência: a luz vai deste número até ele mais SPAN.
 DARKEST, SPAN = -1.0, 4.0
 
 
 def _cloud_light():
-    """A luz que cada nuvem tem sozinha, sem a da lua ou a do sol. As nuvens têm base
-    reta, e a que sai por um lado entra pelo outro. Onde não há nuvem, é nan."""
-    rng = Rng(23)
+    """A luz que cada nuvem tem sozinha, sem a da lua ou a do sol. A base é achatada, e
+    cada gomo desce um pouco abaixo dela, uns mais do que outros. A nuvem que sai por um
+    lado entra pelo outro. Onde não há nuvem, é nan."""
+    rng, loose = Rng(23), Rng(31)
     fold = 240
     y = np.mgrid[0:H, 0 : W + 2 * fold][0].astype(float)
     out = np.full((H, W), np.nan)
@@ -160,8 +165,26 @@ def _cloud_light():
             size = r * (1 - 0.80 * abs(u) ** 1.3) * rng.uniform(0.42, 1.0) + 4
             balls.append((fold + cx + u * r * 3.9, cy - rng.uniform(0.0, 0.55) * r * (1 - abs(u)), rng.uniform(-9, 9), size))
         top, light = foliage._volume((W + 2 * fold, H), balls)
+        # Abaixo da linha da base, as linhas andam mais depressa pelo volume.
+        lowest = max(by + size for _bx, by, _bz, size in balls)
+        rows = np.arange(H)
+        rows = np.where(rows > cy, cy + (rows - cy) * (lowest - cy) / CLOUD_SAG, rows)
+        rows = np.minimum(rows.astype(int), H - 1)
+        top, light = top[rows], light[rows]
+        drops = []
+        for along, share in CLOUD_DROPS:
+            size = min(share * r, 15) * loose.uniform(0.7, 1.25) + 2
+            drops.append((fold + cx + (along + loose.uniform(-0.3, 0.3)) * r, cy - 0.2 * size, 0, size))
+        # Achatados também, para não parecerem bolas presas embaixo.
+        under, shade = foliage._volume((W + 2 * fold, H), drops)
+        rows = np.where(np.arange(H) > cy, cy + (np.arange(H) - cy) * 1.7, np.arange(H))
+        rows = np.minimum(rows.astype(int), H - 1)
+        under, shade = under[rows], shade[rows] + 0.35
+        # Eles só aparecem embaixo da nuvem, e nunca soltos dela.
+        hangs = (under > -1e8) & (y > cy - 1) & (top[cy - 2] > -1e8)
+        top, light = np.where(hangs, under, top), np.where(hangs, shade, light)
         value = 0.7 + 1.9 * light - 1.6 * np.clip((y - cy + r * 0.8) / (r * 0.9), 0, 1)
-        value[(top < -1e8) | (y >= cy + 3)] = np.nan
+        value[top < -1e8] = np.nan
         for turn in (-W, 0, W):
             columns = np.arange(W) + fold + turn
             inside = (columns >= 0) & (columns < W + 2 * fold)

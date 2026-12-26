@@ -14,6 +14,11 @@ uniform vec2 walker = vec2(-9999.0);
 uniform sampler2D shade : hint_default_transparent, filter_linear;
 uniform vec2 area = vec2(1.0);
 uniform vec3 dark : source_color = vec3(1.0);
+// Altura do mundo acima da qual nada se desenha, para a frente de uma moita não tapar o rosto
+// de quem está dentro dela. A beira sai em gomos, como as folhas.
+uniform float cut = -9999.0;
+
+varying vec2 spot;
 
 // Até onde ele empurra, em pixels do mundo, e quanto deita e abaixa cada pixel
 // de altura.
@@ -31,4 +36,11 @@ void vertex() {
 	VERTEX.x += tall * (wind * strength + push * LEAN * clamp(gap.x / 7.0, -1.0, 1.0));
 	VERTEX.y += tall * push * DUCK;
 	COLOR.rgb *= mix(vec3(1.0), dark, textureLod(shade, at / area, 0.0).a);
+	spot = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+}
+
+void fragment() {
+	if (spot.y < cut - 4.0 * abs(sin(spot.x * 0.42))) {
+		discard;
+	}
 }

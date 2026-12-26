@@ -24,17 +24,20 @@ extends Node2D
 ## sobe junto com o corpo.
 ##
 ## A espada faz parte dos quadros de golpe do Giorgino. Este nó desenha só o
-## rastro do corte, do tamanho exato do alcance, e diz em que tick o golpe
-## está. No giro do golpe carregado, o corpo gira mostrando o meio do golpe de
-## cada direção.
+## rastro do corte, que nasce na lâmina e tem o tamanho exato do alcance, e a
+## carga que cresce na ponta dela enquanto o botão segue apertado. As contas da
+## lâmina e do rastro são as mesmas (tools/pixel/models/giorgino.py).
 
-## Rastro do corte, com o eixo da varredura na origem.
+## Rastro do corte e brilho da carga, com o eixo da varredura na origem.
 const SLASH := preload("res://art/slash.res")
 const SPARK := preload("res://art/hit_spark.res")
 
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
 const BODY_CENTER := Vector2(0.0, -8.0)
+## O ponto em que o corpo pisa, abaixo da origem. No pulo ele cresce a partir dali, e este
+## nó, a partir da origem: o rastro sobe a diferença, para não se soltar da lâmina.
+const STANDS := 6.0
 ## Raio do corpo: a lâmina alcança reach pixels além dele. É a média da meia
 ## largura (12) e da meia altura (16) do corpo, de onde a estocada saía.
 const BODY_RADIUS := 14.0
@@ -42,8 +45,6 @@ const BODY_RADIUS := 14.0
 const NEVER := -1000
 ## Multiplicador de dano da espada forte.
 const STRONG_MULTIPLIER := 1.5
-## Tick do quadro do meio do golpe, usado no giro.
-const SPIN_BODY_TICK := 4
 ## Onde fica o estalo, do eixo (0) ao meio do corpo atingido (1).
 const CONTACT := 0.8
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
@@ -67,8 +68,8 @@ const CONTACT := 0.8
 @export_range(0, 30, 1) var hold_ticks := 3
 
 ## Segundos com o botão apertado até o golpe carregar (pedido de Marcelo em
-## 2026-12-03). Carregado, o Giorgino pisca claro. Zero desliga. Era 1 s, e
-## Marcelo achou que não combinava com a velocidade dos ataques (2026-12-04).
+## 2026-12-03). Carregado, a lâmina acende. Zero desliga. Era 1 s, e Marcelo
+## achou que não combinava com a velocidade dos ataques (2026-12-04).
 @export_range(0.0, 3.0, 0.05) var charge_time := 0.5
 ## Segundos parado depois do giro do golpe carregado, além dos do próprio
 ## giro. É o que o deixa mais lento que o golpe comum.
@@ -89,6 +90,9 @@ var direction := Vector2.DOWN
 var strong := false
 ## Tick do último ataque pedido com a espada travada.
 var denied_tick := NEVER
+## Para que lado ele segura a espada recuada, ou zero. É onde a carga aparece, e
+## quem diz é o desenho do corpo (player/player_art.gd).
+var drawn_back := Vector2.ZERO
 
 var _attack_tick := NEVER
 ## Tick do golpe cujo botão segue apertado desde então, ou NEVER.
@@ -104,7 +108,8 @@ var _start_angle := 0.0
 var _turn := 0.0
 var _ticks := 6
 var _charged := false
-var _trail_shown := false
+## Há rastro ou carga na tela.
+var _light_shown := false
 ## Último tick em que a área de dano foi testada, para não testar duas vezes.
 var _swept_tick := NEVER
 var _already_hit: Array[Object] = []
@@ -163,7 +168,18 @@ func update_charge(firm: bool) -> bool:
 
 ## Verdadeiro com o botão de ataque apertado há mais de charge_time.
 func is_charged() -> bool:
-	return _hold_tick != NEVER and Clock.tick - _hold_tick > GameMath.ticks(charge_time)
+	return _hold_tick != NEVER and ready_for() >= 0
+
+
+## Verdadeiro enquanto ele segura o botão depois da varredura, com ou sem a carga
+## completa.
+func is_charging() -> bool:
+	return _hold_tick != NEVER and not is_out()
+
+
+## Ticks desde que a carga ficou completa, negativos antes disso.
+func ready_for() -> int:
+	return Clock.tick - _hold_tick - GameMath.ticks(charge_time) - 1
 
 
 ## Trava a espada por alguns ticks. Uma trava nova nunca encurta a que já existe.
@@ -196,38 +212,56 @@ func is_out() -> bool:
 	return _elapsed() <= _ticks + hold_ticks
 
 
+## Verdadeiro no golpe carregado, do primeiro ao último ângulo da volta.
+func is_spinning() -> bool:
+	return _charged and is_out()
+
+
 ## Ângulo da lâmina agora, em radianos na tela.
 func blade_angle() -> float:
 	return _angle_at(_elapsed())
 
 
-## Para que lado o corpo olha durante o golpe: a frente do golpe, ou, no giro,
-## a direção reta mais perto da lâmina, para o Giorgino girar junto.
-func body_direction() -> Vector2:
-	if not _charged:
-		return direction
-	return GameMath.snap_4(Vector2.from_angle(blade_angle()))
-
-
-## Tick do golpe para o desenho do corpo. No giro do golpe carregado, sempre o
-## meio do golpe.
+## Tick do golpe para o desenho do corpo.
 func swing_tick() -> int:
-	return SPIN_BODY_TICK if _charged else _elapsed()
+	return _elapsed()
 
 
 func _physics_process(_delta: float) -> void:
 	if _elapsed() <= _ticks:
 		_apply_hits()
-	if _trail_shown or is_out():
+	if _light_shown or is_out() or is_charging():
 		queue_redraw()
 
 
 func _draw() -> void:
 	var clip := &"spin" if _charged else SLASH.clip_for(&"cut", direction)
-	_trail_shown = _elapsed() < SLASH.duration(clip)
-	if _trail_shown:
-		var flipped := not _charged and direction.x < 0.0
-		SLASH.draw(self, SLASH.frame(clip, _elapsed()), BODY_CENTER, flipped)
+	_light_shown = true
+	if _elapsed() < SLASH.duration(clip):
+		var frame := SLASH.frame(clip, _elapsed())
+		if _charged:
+			# O giro é desenhado para quem olha para a direita. Para os outros lados, a folha
+			# gira um quarto de volta por vez, sem mudar nenhum pixel.
+			draw_set_transform(BODY_CENTER, direction.angle())
+			SLASH.draw(self, frame)
+		else:
+			var lift := Vector2(0.0, STANDS / global_scale.y - STANDS)
+			SLASH.draw(self, frame, BODY_CENTER + lift, direction.x < 0.0)
+	elif is_charging() and drawn_back != Vector2.ZERO:
+		_draw_charge()
+	else:
+		_light_shown = false
+
+
+## A carga cresce na ponta da lâmina, e chega ao fim no tick em que fica completa. Aí vem
+## um clarão, e a lâmina segue acesa.
+func _draw_charge() -> void:
+	var clip := SLASH.clip_for(&"charge", drawn_back)
+	var elapsed := ready_for() + SLASH.duration(clip)
+	if is_charged():
+		clip = SLASH.clip_for(&"ready", drawn_back)
+		elapsed = ready_for()
+	SLASH.draw(self, SLASH.frame(clip, elapsed), BODY_CENTER, drawn_back.x < 0.0)
 
 
 func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> void:

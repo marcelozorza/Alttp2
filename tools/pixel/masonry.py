@@ -6,13 +6,19 @@ import numpy as np
 from scipy import ndimage
 
 from . import palette
-from .ground import T, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
+from .ground import T, Rng, bevel, bricks, edge_distance, fbm, noise, paint, per_label, quantize, relief, slabs, voronoi
 
 S4, STRIP = (4 * T, 4 * T), (T, 4 * T)
 # Quanto do topo da parede aparece na casa da face, e quanto disso é a quina clara.
 CAP, RIM = 12, 4
+# A altura da viga que escora a rocha da mina, numa face inteira.
+BEAM = 8
 # O índice da tinta do contorno, depois dos sete tons da rampa.
 INK = 7
+# A rampa da rocha que segura as ilhas da torre.
+ROCK = "sky_wall"
+# Onde começa o esteio da parede de cal, em cada duas casas: longe das quinas, que cortam a casa.
+STUD = 19
 
 
 # ---------------------------------------------------------------- a face
@@ -58,12 +64,71 @@ def _planks(seed):
     return value, np.where(beam, 16 + (y > 41), plank)
 
 
+def timbered(value, tall, seed):
+    """A viga que escora a rocha no alto da face, em linhas do alto ao pé. O tom dela é o de uma
+    madeira escura, e o veio corre ao comprido. A rocha fica na sombra logo abaixo dela."""
+    out = value.copy()
+    high = BEAM * tall // (T - CAP)
+    grain = noise(value.shape, (value.shape[0] // 3, 10), seed + 12)
+    lines = np.arange(high)[:, None]
+    wood = 0.36 + (grain[:high] - 0.5) * 0.12 - 0.12 * (grain[:high] > 0.70)
+    wood = wood + 0.14 * (lines == 0) - 0.14 * (lines == high - 1)
+    out[2 : high + 2] = wood
+    for row, drop in ((0, 0.24), (1, 0.16), (2, 0.07)):
+        out[high + 2 + row] -= drop
+    return out
+
+
+def beam(tall):
+    """A grossura das vigas de uma parede de cal com esta altura."""
+    return tall // 9 + 2
+
+
+def plaster(seed, tall, studs=False):
+    """Parede de cal entre duas vigas, a do alto e a do pé, vista de frente: o valor de cada ponto
+    e o número da placa de reboco em que ele está. Com studs há um esteio a cada duas casas. A
+    do norte fica sem eles, porque ali os esteios são as colunas da sala (piers.py)."""
+    shape = (tall, 4 * T)
+    y, x = np.mgrid[0:tall, 0 : 4 * T]
+    high = beam(tall)
+    labels, _gap = voronoi(shape, (max(2, tall // 9), 14), seed + 4)
+    # A cal é lisa, com manchas largas de umidade, mais fortes ao pé.
+    damp = fbm(shape, (2, 7), seed + 3, 3)
+    value = 0.75 + (damp - 0.5) * 0.34 - 0.10 * (y / tall) ** 2
+    value += relief(fbm(shape, (max(3, tall // 6), 30), seed + 6, 2) * 1.6, 0.16, False)
+    wood = np.zeros(shape, bool)
+    wood[:high] = wood[tall - high :] = True
+    grain = (noise(shape, (tall, 10), seed + 8) - 0.5) * 0.18
+    timber = 0.32 + grain + 0.13 * ((y == 0) | (y == tall - high)) - 0.16 * ((y == high - 1) | (y == tall - 1))
+    if studs:
+        at = (x - STUD) % (2 * T)
+        up = ~wood & (at < 10)
+        rise = (noise(shape, (3, 4 * T), seed + 11) - 0.5) * 0.16
+        timber = np.where(up, 0.37 + rise + 0.13 * (at == 1) - 0.20 * ((at == 0) | (at == 9)), timber)
+        value -= 0.16 * ((at >= 10) & (at < 12))
+        wood |= up
+    value -= 0.18 * (y == high) + 0.09 * (y == high + 1)
+    return np.where(wood, timber, value), np.where(wood, labels.max() + 1 + (y > tall // 2) + 2 * ((y >= high) & (y < tall - high)), labels)
+
+
+def _plaster(seed):
+    """A parede de cal do norte, na altura das outras faces: o que passa da altura que aparece
+    (front) é a viga do pé, repetida."""
+    value, labels = plaster(seed, T - CAP)
+    rows = np.minimum(np.arange(T), T - CAP - 2)
+    rows[-1] = T - CAP - 1
+    return value[rows], labels[rows]
+
+
 def masonry(spec, seed):
     """A face da parede de um tema: o valor de cada ponto, de 0 a 1, e o número
     da peça (tijolo, pedra ou tábua) em que ele está."""
+    if spec.get("plaster"):
+        return _plaster(seed)
     if spec["face"] == "bricks":
         return _bricks(seed, *spec.get("brick", (12, 24)), spec.get("wobble", 1.2))
-    return (_rock if spec["face"] == "rock" else _planks)(seed)
+    value, labels = (_rock if spec["face"] == "rock" else _planks)(seed)
+    return (timbered(value + spec["timber"], T - CAP, seed) if "timber" in spec else value), labels
 
 
 def finish_face(value, ramp):
@@ -117,6 +182,41 @@ def cap_texture(ramp, seed, style):
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
+def lid_texture(ramp, seed, style, base):
+    """A laje que cobre um bloco solto. Ela é mais clara que o topo das paredes e que o piso ao
+    lado: escura, o bloco parecia uma caixa aberta. As pedras são pequenas, porque num bloco de uma
+    casa de largura uma pedra grande parece um painel liso."""
+    if style == "rock":
+        labels, _gap = voronoi(S4, 40, seed + 2)
+    elif style == "planks":
+        # Deitadas, como num tampo de mesa: de pé, pareciam outra face.
+        y, x = np.mgrid[0 : S4[0], 0 : S4[1]]
+        labels = y // 12 * 2 + (x + y // 12 * 40) % S4[1] // 96
+    else:
+        labels = slabs(S4, seed + 2, 16, 0.35, 1.0)
+    height, distance = bevel(labels, 2.0)
+    grain = fbm(S4, 12, seed, 3)
+    value = base + per_label(labels, seed + 1, -0.04, 0.04) - 0.12 * (distance < 1)
+    return paint(quantize(value + relief(height * 1.2 + grain * 1.2, 0.13), ramp, 0, 5), ramp)
+
+
+def lid_rims(ramp):
+    """A quina em volta da laje, clara no alto e à esquerda: a dos lados, a do alto e as duas
+    juntas. O jogo usa cada metade da casa em separado."""
+    out = []
+    for above, beside in ((0, 1), (1, 0), (1, 1)):
+        index = np.full((T, T), -1)
+        for i, (light, dark) in reversed(list(enumerate(((INK, INK), (5, 2), (4, 3))))):
+            if beside:
+                index[:, i], index[:, T - 1 - i] = light, dark
+            if above:
+                index[i, i * beside : T - i * beside] = light
+        image = colored(np.maximum(index, 0), ramp)
+        image[index < 0, 3] = 0
+        out.append(image)
+    return out
+
+
 def gloom_pieces(color):
     """O breu que toma aos poucos o topo de uma parede grossa. São 16 peças,
     cada uma no encontro de quatro casas, e o número dela soma as que já são
@@ -155,6 +255,52 @@ def hole_pieces(ramp, seed, face, deep=2, glow=None):
     out[0, :, :3] = palette.ramp(ramp)[5]
     out[1, :, :3] = palette.ramp(ramp)[3]
     return out
+
+
+def foot_pieces(spec, seed, face, reach=88):
+    """O pé das ilhas da torre, solto no céu: a fiada de cima da parede e, embaixo dela, a rocha
+    que a segura, que afina em pedras penduradas. Ele não some no escuro, porque ali não há
+    escuro, e a rocha fica no azul da sombra. São tantas casas que se repetem quantas a face tem,
+    cada uma com as suas pedras. Devolve o pé do meio e o das pontas, em que cada metade da casa
+    some para o lado de fora."""
+    shape, ramp = (2 * T, face.shape[1]), spec["w"]
+    cells = shape[1] // T
+    y, x = np.mgrid[0 : shape[0], 0 : shape[1]]
+    draw = Rng(seed)
+    course = min(T // 2, round(reach * 0.45))
+    depth, at = np.full(shape[1], course + 3.0), draw.uniform(0, 20)
+    while at < shape[1] - 12:
+        half, long = draw.uniform(11, 34), draw.uniform(0.50, 1.0) * reach
+        away = np.abs((np.arange(shape[1]) - at - half + 2 * T) % shape[1] - 2 * T)
+        depth = np.maximum(depth, min(long, half * 3.6) * np.clip(1 - (away / half) ** 2, 0, 1) ** 0.75)
+        at += half * draw.uniform(1.1, 1.7)
+    jag = np.round((fbm(shape, (12, 6 * cells), seed + 1, 2) - 0.5) * 11)
+    labels, gap = voronoi(shape, (7, 3 * cells), seed + 2)
+    pieces = []
+    for ends in (False, True):
+        reaches = depth
+        if ends:
+            outside = np.minimum(np.arange(shape[1]) % T, T - 1 - np.arange(shape[1]) % T)
+            reaches = np.minimum(depth, course * 0.6 + outside * 2.3)
+        left = reaches[None] + jag * (y > 6) - y
+        # Sem as pontas de um pixel só, que pareciam fios.
+        body = ndimage.binary_opening(np.pad(left > 0, ((3, 0), (3, 3)), "wrap"), np.ones((1, 3)))[3:, 3:-3]
+        # A pedra solta: volume de gomo, com a luz da esquerda, e cada vez mais escura.
+        round_ = np.sqrt(np.clip(left, 0, 46)) * 1.5 + np.minimum(gap, 3) * 0.4
+        value = 0.40 + per_label(labels, seed + 3, -0.05, 0.05) + relief(round_, 0.15, False)
+        value -= np.where(gap < 1.1, 0.09, 0) + y / shape[0] * 0.20
+        value[:course] = face[:course] - 0.06
+        index = quantize(value, ramp, 1, 4)
+        index[course] = np.maximum(index[course] - 2, 0)
+        index[course + 1] = np.maximum(index[course + 1] - 1, 1)
+        index[body & ~(shift(body, -1, 0) & np.roll(body, -1, 1))] = 0
+        if ends:
+            index[body & (x % T == T - 1)] = 0
+        out = np.where((y < course)[..., None], colored(index, ramp), colored(index, ROCK))
+        out[0, :, :3], out[1, :, :3] = palette.ramp(ramp)[5], palette.ramp(ramp)[3]
+        out[~body] = 0
+        pieces.append(out)
+    return pieces
 
 
 # ---------------------------------------------------------------- o talho

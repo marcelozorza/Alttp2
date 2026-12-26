@@ -1,13 +1,15 @@
 """Giorgino: cachorro branco e esguio, cabeça preta tigrada de marrom, risca
 branca na testa, uma orelha em pé e outra dobrada, duas manchas pretas nas
 costas, coleira rosa. Anda sempre de pé e carrega uma espada curta. Aqui ficam as
-peças dele, os passos, as manias, o golpe e o voo. O resto está em giorgino_acts.py."""
+peças dele, as manias, o golpe e o voo. O andar e o correr estão em giorgino_steps.py, e o
+resto, em giorgino_acts.py."""
 
 import math
 
 import numpy as np
 
-from ..sdf import Material
+from ..sdf import PITCH, Material, rotation
+from . import items
 from .common import figure, joint, moment
 
 
@@ -33,7 +35,17 @@ COLLAR = Material("pink", gloss=0.3)
 TAG = Material("gold", gloss=0.6, shift=0.1)
 NOSE = Material("nose", gloss=0.9)
 TONGUE = Material("pink", shift=0.05)
-BLADE = Material("steel", gloss=0.8, shift=0.12)
+
+
+def _edge(local, _model, _part):
+    """O fio claro no lado de cima da lâmina e a sombra no de baixo."""
+    across = local[:, 2]
+    return {}, np.where(across < -1.4, 0.30, np.where(across > 0.7, -0.14, 0.0)).astype(np.float32)
+
+
+# Aço médio de qualquer lado que se veja: a luz cheia o deixava da cor do pelo, e de lado
+# a espada parecia uma terceira perna.
+BLADE = Material("steel", shift=0.12, contrast=0.2, paint=_edge)
 HILT = Material("gold", gloss=0.5, shift=0.05)
 GRIP = Material("wood")
 
@@ -67,9 +79,10 @@ def wings(m, angle):
             m.ball((side * 13.6, 0.8, 1.3), (5.2, 2.0, 1.3), EAR_IN, blend=1)
 
 
-def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, wing=None, freckled=True):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, freckled=True):
     """As orelhas sobem com ear_lift, a dobrada balança com flop, e as duas deitam para
-    trás com swept. Num rosto menor, os olhos são TINY e as sardas não cabem."""
+    trás com swept. bend é quanto a ponta da que fica em pé verga para trás. Num rosto
+    menor, os olhos são TINY e as sardas não cabem."""
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -93,10 +106,10 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
         # Orelha em pé, grande e pontuda, do lado esquerdo dele (direita da tela).
         with m.push((8.0, 7.6, -0.5), (-6 + ear_lift * 10 - swept * 52, -14, -17 - ear_lift * 10 - swept * 8)):
             m.ball((0, 4.6, 0), (5.6, 7.4, 2.7), EAR)
-            m.ball((0.2, 10.4, 0), (3.9, 7.4, 2.1), EAR, blend=2)
-            m.limb((0.4, 14.0, 0), (0.9, 19.6, 0), 1.7, 0.7, EAR, blend=1.5)
+            m.ball((0.2, 10.4, -bend * 0.25), (3.9, 7.4, 2.1), EAR, blend=2)
+            m.limb((0.4, 14.0, -bend * 0.45), (0.9, 19.6, -bend), 1.7, 0.7, EAR, blend=1.5)
             m.ball((0.1, 5.6, 1.7), (3.3, 6.4, 1.6), EAR_IN)
-            m.ball((0.3, 10.8, 1.3), (1.9, 5.4, 1.3), EAR_IN, blend=1)
+            m.ball((0.3, 10.8, 1.3 - bend * 0.25), (1.9, 5.4, 1.3), EAR_IN, blend=1)
         # Orelha dobrada, que balança.
         with m.push((-9.2, 7.4, 0), (4 - swept * 30, 12, 32 + ear_lift * 20)):
             m.ball((-0.6, 2.6, 0), (4.6, 5.6, 2.8), EAR)
@@ -125,6 +138,16 @@ def leg(m, hip, swing, lift=0.0):
     m.ball((foot[0], foot[1] - 0.4, foot[2] + 5.4), (3.0, 1.9, 1.7), PAW)
 
 
+def bent_leg(m, side, foot, hip, toe=0.0, back=0.0, out=0.25):
+    """Perna do quadril até o pé, de joelho para a frente. toe baixa a ponta do pé."""
+    top = (side * 4.3, hip, back)
+    knee, end = joint(top, foot, 6.8, 6.8, (side * out, 0.0, 1.0))
+    m.limb(top, knee, 4.4, 3.5, FUR, blend=2.5)
+    m.limb(knee, end, 3.4, 3.1, FUR, blend=2)
+    m.ball((end[0], end[1] - 0.2 - toe * 0.5, end[2] + 2.0 - toe * 0.2), (3.6, 2.5, 4.6), FUR, blend=1.5)
+    m.ball((end[0], end[1] - 0.4 - toe * 1.5, end[2] + 5.4 - toe * 0.7), (3.0, 1.9, 1.7), PAW)
+
+
 def sword(m, hand, toward, length=23.0, blade=BLADE):
     """Espada curta na pata, com a lâmina apontada para toward."""
     toward = np.array(toward, float)
@@ -132,11 +155,16 @@ def sword(m, hand, toward, length=23.0, blade=BLADE):
     x, y, z = toward
     pitch = math.degrees(math.acos(max(-1.0, min(1.0, y))))
     with m.push(hand, (0, math.degrees(math.atan2(x, z)), 0)), m.push(rot=(pitch, 0, 0)):
-        m.limb((0, -4.4, 0), (0, 1.5, 0), 1.3, 1.3, GRIP)
-        m.ball((0, -5.2, 0), 1.9, HILT)
-        m.box((0, 2.4, 0), (1.7, 1.1, 4.6), HILT, round=0.8)
-        m.box((0, 3.4 + length / 2, 0), (0.9, length / 2, 2.4), blade, round=0.5)
-        m.ball((0, 3.6 + length, 0), (0.9, 3.4, 2.3), blade)
+        _sword(m, length, blade)
+
+
+def _sword(m, length, blade=BLADE):
+    """A espada em pé, com o punho na origem."""
+    m.limb((0, -4.4, 0), (0, 1.5, 0), 1.3, 1.3, GRIP)
+    m.ball((0, -5.2, 0), 1.9, HILT)
+    m.box((0, 2.4, 0), (1.7, 1.1, 4.6), HILT, round=0.8)
+    m.box((0, 3.4 + length / 2, 0), (0.9, length / 2, 2.4), blade, round=0.5)
+    m.ball((0, 3.6 + length, 0), (0.9, 3.4, 2.3), blade)
 
 
 def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0.0):
@@ -267,55 +295,132 @@ def stretch(t, yaw=0.0):
     return _stand(up * 0.8, 1.0 + up * 0.05, lean=-6 * up, tail=up * 1.2, turn=(-15 * up, 0, 4 * up), hands=hands, eyes=eyes, mouth=2.2 * up if up > 0.4 else 0.0, ear_lift=-0.25 * up, flop=0.4 * up)
 
 
-def walk(t, _yaw=0.0, goo=False):
-    turn = t * math.tau
-    swing = math.sin(turn)
-    bob = abs(math.cos(turn)) * 2.0 - 1.0
-    m = _figure()
-    leg(m, (-4.3, 14.5 + bob, 0), swing * 32, max(0.0, math.cos(turn)) * 3.6)
-    leg(m, (4.3, 14.5 + bob, 0), -swing * 32, max(0.0, -math.cos(turn)) * 3.6)
-    body(m, lean=4.0, twist=swing * 7.0, bob=bob, tail=math.sin(turn * 2))
-    hand = arm(m, -1, (-10.4, 2.8 + abs(swing) * 0.8, 2.0 - swing * 5.0))
-    sword(m, hand, (-0.55, -0.30 - swing * 0.10, 0.76))
-    arm(m, 1, (9.4, 2.6 + abs(swing) * 1.2, 1.2 + swing * 6.0))
-    m.push((0, 27.4, 1.2), (3.0, 0, math.sin(turn) * 1.8))
-    head(m, (0, 0, 0), flop=math.sin(turn * 2 + 0.6) * 0.5, ear_lift=max(0.0, -bob) * 0.2)
-    if goo:
-        _goo(m)
-    m.pop()
-    m.pop()
-    return m
+# O golpe visto pela câmera, em pixels de arte: a altura do eixo da varredura acima do pé e
+# o alcance dela, que são os de player/sword.gd. A lâmina e o rastro (sprites/effects.py)
+# saem das mesmas contas, e por isso se encostam em cada quadro.
+PIVOT = 21.0
+REACH = 75.0
+EYE = np.array([[1, 0, 0], [0, math.cos(PITCH), -math.sin(PITCH)], [0, math.sin(PITCH), math.cos(PITCH)]])
+# Para onde a frente dele aponta na tela, em graus, no sentido do relógio.
+FRONTS = {0.0: 90.0, 90.0: 0.0, 180.0: -90.0}
+# Os graus da lâmina a partir da frente, em cada quadro do golpe. No primeiro, o preparo,
+# ela está recuada, atrás dele.
+CUT = (-112.0, -38.0, 18.0, 62.0, 74.0)
+# Em cada quadro, o quanto a pata da espada vem para a câmera, a partir do ombro, e onde
+# fica a cabeça. Ela abre caminho para a lâmina, que senão sumiria atrás dela.
+NEAR = {0.0: (0, 6, 8, 5, 3), 90.0: (-7, 5, 4, 7, 7), 180.0: (3, 9, -8, -6, -4)}
+NECK = {
+    0.0: [(0, 27.0, 2.2, 0)] * 5,
+    90.0: [(0, 27.0, 1.6, 0), (0, 27.4, -2.6, 0), (0, 27.0, 2.2, 0), (0, 27.0, 2.2, 0), (0, 27.0, 2.0, 0)],
+    180.0: [(0, 27.0, 2.2, 0), (1.0, 27.0, 2.2, -4), (-6.4, 25.4, 2.2, 22), (-2.0, 26.6, 2.2, 8), (0, 27.0, 2.2, 0)],
+}
 
 
-def swing(t, yaw=0.0, charged=False):
+def cut_angle(step, yaw):
+    """O ângulo da lâmina na tela. De lado, a varredura desce, e de frente e de costas ela
+    vai da pata da espada para o outro lado."""
+    return FRONTS[yaw] + (CUT[step] if yaw == 90.0 else -CUT[step])
+
+
+def _wield(m, yaw, angle, near, out=14.0, drop=0.0, length=29.0, roll=24.0, pole=(0.3, -1, -0.2)):
+    """O braço da espada com a lâmina na reta que acaba no alcance dela, no ângulo da tela.
+    near é o quanto a pata vem para a câmera, a partir do ombro, out, o quanto ela sai do
+    eixo da varredura, e drop, o quanto desce. O modelo guarda em grip e tip onde a pata e
+    a ponta aparecem, a partir do eixo."""
+    here = m.here()
+    camera = EYE @ rotation(0, yaw, 0)
+    view = camera @ here.turn
+    spot = lambda local: camera @ here.at + view @ (np.array(local, float) * here.scale) - (0, PIVOT, 0)
+    ray = np.array([math.cos(math.radians(angle)), -math.sin(math.radians(angle))])
+    goal = np.array([*ray * out - (0, drop), spot((-6.0, 12.4, 0.4))[2] + near])
+    hand = arm(m, -1, view.T @ (goal - spot((0, 0, 0))) / here.scale, pole)
+    along = np.array([*ray * REACH - spot(hand)[:2], 0.0])
+    along /= np.linalg.norm(along)
+    # A face larga da lâmina olha para a câmera, um pouco virada, para um gume pegar luz.
+    turn = np.stack([(0, 0, 1), along, np.cross((0, 0, 1), along)], axis=1) @ rotation(0, roll, 0)
+    m.grip = spot(hand)[:2] * (1, -1)
+    m.tip = m.grip + along[:2] * (1, -1) * (length + 6.0) * here.scale
+    with m.push(hand, view.T @ turn):
+        _sword(m, length)
+
+
+def swing(t, yaw=0.0):
     """O golpe. t de 0 (preparo) a 1 (fim), com a lâmina varrendo de um lado
-    ao outro no plano do chão. De lado, a varredura desce na tela."""
+    ao outro no plano do chão."""
+    step = round(t * 4)
     first = -1.0 if yaw == 90.0 else 1.0
-    ease = [0.0, 0.22, 0.55, 0.86, 1.0][round(t * 4)] if not charged else 0.55
-    angle = math.radians(first * (96.0 - 186.0 * ease))
-    turn = math.degrees(angle) * 0.34
-    x, z = -math.sin(angle), math.cos(angle)
-    back = {0.0: z, 180.0: -z, 90.0: -x}[yaw]
-    # De costas, no meio do golpe, a lâmina passa por cima da cabeça, que a esconderia.
-    over = max(0.0, -back) ** 3 if yaw == 180.0 and not charged else 0.0
-    toward = (x, 0.10 - 0.42 * back + over * 0.9, z)
+    ease = (0.0, 0.22, 0.55, 0.86, 1.0)[step]
+    turn = first * (96.0 - 186.0 * ease) * 0.34
     lunge = math.sin(min(1.0, ease * 1.25) * math.pi) * 0.7 + ease * 0.5
     m = _figure()
     m.push((0, 0, lunge * 2.2))
     leg(m, (-4.6, 13.8 - lunge * 0.8, 0), 22 * lunge, 0)
     leg(m, (4.6, 13.8 - lunge * 0.8, 0), -26 * lunge, 0)
     body(m, lean=3.0 + 9.0 * lunge, twist=-turn, bob=-lunge, tail=-first * (1 - 2 * ease))
-    # A pata acompanha a lâmina na frente do peito. O giro do tronco entra na
-    # conta, para a lâmina apontar para onde o golpe acerta.
-    local = math.radians(-turn)
-    lx = math.cos(local) * x - math.sin(local) * z
-    lz = math.sin(local) * x + math.cos(local) * z
-    shoulder = -5.0
-    hand = arm(m, -1, (shoulder + lx * 11.0, 11.0 + toward[1] * (6.0 + 3.0 * over), 2.0 + lz * (11.0 - 4.0 * over)), pole=(0.3, -1, -0.2))
-    sword(m, hand, (lx, toward[1], lz), length=29.0)
+    _wield(m, yaw, cut_angle(step, yaw), NEAR[yaw][step], drop=9.0 if step == 0 and yaw == 0.0 else 0.0)
     arm(m, 1, (11.0, 8.0, -4.0 + 3.0 * ease))
-    m.push((0, 27.0, 2.2), (-4.0, turn * 0.7, 0))
+    *neck, roll = NECK[yaw][step]
+    m.push(neck, (-4.0, turn * 0.7, roll))
     head(m, (0, 0, 0), flop=0.8 * (ease - 0.4), ear_lift=0.5 * lunge, mouth=0.8 if 0 < t < 1 else 0.0)
+    m.pop()
+    m.pop()
+    m.pop()
+    return m
+
+
+# Os graus da lâmina na tela enquanto ele segura a carga: recuada, atrás dele, do lado de
+# onde o giro sai.
+DRAWN = {0.0: 187.0, 90.0: 152.0, 180.0: 32.0}
+
+
+def brace(t, yaw=0.0, shiver=0):
+    """Segura a carga, parado. t é quanto dela já veio: ele se encolhe como uma mola, com o
+    peso no pé de trás, até o golpe ficar pronto."""
+    bob, back = -1.5 - 3.0 * t, -2.4 * t
+    m = _figure()
+    for side, ahead in ((-1, -3.4), (1, 4.4)):
+        bent_leg(m, side, (side * 5.4, 2.6, ahead), 14.5 + bob, back=back, out=0.25 + 0.35 * t)
+    return coiled(m, yaw, bob, t, back, shiver)
+
+
+def brim(t, yaw=0.0):
+    """A carga completa: ele fica embaixo, e o corpo treme, com os pés e a espada firmes."""
+    return brace(1.0, yaw, shiver=round(t * 2) % 2)
+
+
+def coiled(m, yaw, bob, coil, back=0.0, shiver=0):
+    """Do quadril para cima, quem segura a carga: o corpo torcido e a espada recuada, com a
+    ponta sempre no mesmo lugar, para o brilho da carga ficar nela. coil é quanto a mola já
+    apertou, e shiver, quantos pixels o tremor o leva para o lado."""
+    m.push(rotation(0, yaw, 0).T @ (shiver / SCALE, 0, 0))
+    # O rabo sobe pelo lado, sem tapar a pinta. De lado ele fica atrás do corpo: a ponta que
+    # passava da pata parecia um esporão no punho da espada.
+    up = 0.0 if yaw == 90.0 else coil
+    body(m, lean=9.0 + 6.0 * coil, twist=-22.0 - 12.0 * coil, bob=bob, back=back, tail=-1.7 * up, curl=-1.1 * up)
+    _wield(m, yaw, DRAWN[yaw], 4.0 if yaw == 90.0 else 0.0, 15.0, drop=9.0 if yaw == 0.0 else 0.0)
+    arm(m, 1, (7.0, 9.0, 9.0), pole=(0.6, -1, 0))
+    m.push((0, 26.8 - 1.0 * coil, 2.6 + 1.2 * coil), (2.0 - 2.0 * coil, 15.0 + 13.0 * coil, 0))
+    head(m, (0, 0, 0), ear_lift=-0.15 * coil, flop=0.3 * coil, swept=0.25 + 0.6 * coil, bend=2.4 * coil)
+    for _ in range(3):
+        m.pop()
+    return m
+
+
+def spin(t):
+    """O giro do golpe carregado, com a lâmina da direita da tela para cima e em volta. Ela
+    vem estendida à direita dele, e o corpo gira na frente, de orelhas soltas."""
+    angle = -360.0 * t
+    m = _figure()
+    m.push(rot=(0, 180.0 - angle, 0))
+    m.push((0, 0, 0), (0, 0, -7.0))
+    leg(m, (-4.8, 13.2, 0), 16)
+    leg(m, (4.8, 13.2, 0), -30, 2.6)
+    body(m, lean=9.0, twist=-14.0, bob=-1.0, tail=1.4, curl=-0.6)
+    _wield(m, 0.0, angle, 10.0 * math.sin(math.radians(angle)), 16.0)
+    arm(m, 1, (13.4, 12.0, -4.0), pole=(0.4, -1, 0))
+    m.push((1.0, 26.4, 4.6), (4.0, 24.0, 0))
+    head(m, (0, 0, 0), ear_lift=0.8, flop=0.9, swept=0.3, mouth=0.8)
+    m.pop()
     m.pop()
     m.pop()
     m.pop()
@@ -379,29 +484,40 @@ def glide(t, _yaw=0.0, goo=False):
     return m
 
 
-FAN_CLOTH = Material("teal", shift=0.10, contrast=0.8)
+# A ventarola do ícone, na mão dele.
+FAN_SIZE = 0.58
+FAN_PAPER = items.PAPER.grown(FAN_SIZE)
+# A ventarola em cada quadro do sopro, no alto, descendo, embaixo e subindo: onde fica a pata,
+# para que lado ela aponta na tela, em graus, quanto a ponta deita e quanto o papel vira de
+# quina, e quanto ela vai para trás do rosto, que assim nunca some.
+FANNING = {
+    0.0: [((-11.6, 10.6, 8.0), 118.0, 0.0, 0.0, 0.0), ((-12.0, 7.4, 10.4), 152.0, 12.0, 0.0, 0.0), ((-10.6, 1.6, 10.6), 200.0, 44.0, 0.0, 0.0), ((-11.6, 4.6, 9.4), 176.0, 16.0, -40.0, 0.0)],
+    90.0: [((-8.4, 9.8, 12.0), 44.0, 0.0, 0.0, 18.0), ((-8.4, 7.4, 13.4), 14.0, 0.0, 0.0, 18.0), ((-9.4, 1.8, 12.6), -36.0, 14.0, 0.0, 0.0), ((-9.0, 4.4, 12.4), -14.0, 0.0, -44.0, 0.0)],
+    180.0: [((-12.4, 10.6, 8.0), 60.0, 0.0, 0.0, 8.0), ((-12.8, 7.4, 9.0), 28.0, 0.0, 0.0, 6.0), ((-13.0, 1.6, 8.0), -22.0, -20.0, 0.0, 0.0), ((-12.8, 4.6, 8.0), 2.0, 0.0, 40.0, 0.0)],
+}
 
 
-def blow(t, _yaw=0.0, goo=False, fan=True):
-    """Pés firmes e os braços para a frente, com a ventarola que abana. Sem
-    ela, é o Giorgino segurando a guia."""
-    wave = math.sin(t * math.tau)
+def blow(t, yaw=0.0, goo=False):
+    """Abana a ventarola com força: ela desce do alto do focinho até o quadril, e o corpo vai
+    junto. A orelha e o rabo chegam depois."""
+    high, late = math.cos(t * math.tau), math.sin(t * math.tau - 0.4)
+    paw, way, nod, edge, behind = FANNING[yaw][round(t * 4) % 4]
+    bob = -1.4 + high * 1.1
     m = _figure()
-    leg(m, (-4.6, 13.6, 0), 20)
-    leg(m, (4.6, 13.6, 0), -20)
-    body(m, lean=7.0, bob=-0.8, tail=wave * 0.4)
-    left = arm(m, -1, (-10.4, 6.0, 10.0) if fan else (-4.6, 9.6, 12.4), pole=(0.4, -1, 0))
-    arm(m, 1, (9.4, 5.0, 4.0) if fan else (3.6, 9.0, 12.0), pole=(0.4, -1, 0))
-    if fan:
-        with m.push((left[0], left[1], left[2] + 1.4), (24 + wave * 22, 0, 26), 0.94):
-            m.limb((0, -4.0, 0), (0, 5.0, 0), 1.4, 1.4, GRIP)
-            m.cylinder((0, 13.0, 0), 9.6, 0.9, HILT, rot=(90, 0, 0), round=0.5)
-            m.cylinder((0, 13.0, 0), 8.2, 1.4, FAN_CLOTH, rot=(90, 0, 0), round=0.4)
-            for a in (-40, -14, 14, 40):
-                x, y = math.sin(math.radians(a)), math.cos(math.radians(a))
-                m.limb((x * 2.0, 6.4 + y * 1.0, 1.5), (x * 8.0, 6.4 + y * 13.0, 1.5), 0.6, 0.6, HILT)
-    m.push((0, 27.0, 2.4), (2.0, 0, 0))
-    head(m, (0, 0, 0), flop=-0.5 + wave * 0.2, ear_lift=0.2)
+    leg(m, (-4.6, 14.4 + bob, 0), 20)
+    leg(m, (4.6, 14.4 + bob, 0), -20)
+    body(m, lean=6.5 - high * 5.5, twist=high * 5.0, bob=bob, tail=late * 0.6, curl=-late * 0.5)
+    hand = arm(m, -1, paw, pole=(0.4, -1, 0))
+    arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
+    way, view = math.radians(way), EYE @ rotation(0, yaw, 0) @ m.here().turn
+    turn = np.array([[math.sin(way), math.cos(way), 0], [-math.cos(way), math.sin(way), 0], [0, 0, 1]])
+    with m.push(hand - view.T @ (0, 0, behind), view.T @ turn @ rotation(nod, edge, 0)):
+        m.limb((0, -4.0, 0), (0, 3.0, 0), 1.4, 1.4, GRIP)
+        m.push((0, 3.0, 0), scale=FAN_SIZE)
+        items.fan(m, FAN_PAPER)
+        m.pop()
+    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4), (2.0 + (1.0 - high) * 3.0, -high * 5.0, 0))
+    head(m, (0, 0, 0), flop=-0.5 - late * 0.5, ear_lift=0.2, swept=late * 0.24, bend=late * 3.0)
     if goo:
         _goo(m)
     m.pop()
@@ -410,7 +526,21 @@ def blow(t, _yaw=0.0, goo=False, fan=True):
 
 
 def reach(t, _yaw=0.0, goo=False):
-    return blow(t, _yaw, goo, fan=False)
+    """Segura a guia com as duas patas, de pés firmes, e o corpo cede com cada puxão."""
+    tug, late = math.sin(t * math.tau), math.sin(t * math.tau - math.pi / 2)
+    m = _figure()
+    leg(m, (-4.6, 13.6, 0), 20)
+    leg(m, (4.6, 13.6, 0), -20)
+    body(m, lean=7.0 - tug * 3.0, bob=-0.8, tail=tug * 0.4, back=-tug)
+    arm(m, -1, (-4.6, 9.6, 12.0 + tug), pole=(0.4, -1, 0))
+    arm(m, 1, (3.6, 9.0, 11.6 + tug), pole=(0.4, -1, 0))
+    m.push((0, 27.0, 2.4), (2.0, 0, 0))
+    head(m, (0, 0, 0), flop=-0.5 + tug * 0.2 + late * 0.3, ear_lift=0.2, swept=late * 0.12, bend=late * 1.5)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
 
 
 def cheer(t, _yaw=0.0):
@@ -437,42 +567,6 @@ def cheer(t, _yaw=0.0):
     arm(m, 1, (15.4, 24.0 + lift, 2.4), pole=(1, -0.4, 0))
     m.push((0, 27.6, 1.2), (-5.0, 0, wave * 2.0))
     head(m, (0, 0, 0), eyes=HAPPY, mouth=1.3, ear_lift=rise, flop=rise * 0.8)
-    m.pop()
-    m.pop()
-    m.pop()
-    return m
-
-
-def run(t, _yaw=0.0, goo=False):
-    """Galope nas quatro patas, com a espada presa na coleira."""
-    turn = t * math.tau
-    stretch = math.sin(turn)
-    bob = math.cos(turn * 2) * 1.2
-    m = _figure()
-    for z, phase in ((-9.0, 0.0), (9.5, 0.45)):
-        for side in (-1, 1):
-            step = turn + phase * math.tau + side * 0.35
-            ahead, lift = math.sin(step) * 9.0, max(0.0, math.cos(step)) * 4.0
-            hip = (side * 4.0, 13.0 + bob, z)
-            foot = (side * 4.2, 2.4 + lift, z + ahead)
-            knee = (side * 4.8, 8.0 + lift * 0.6, z + ahead * 0.4 + (1.8 if z > 0 else -1.8))
-            m.limb(hip, knee, 4.0, 3.0, FUR, blend=2.5)
-            m.limb(knee, foot, 2.9, 2.7, FUR, blend=2)
-            m.ball((foot[0], foot[1] - 0.4, foot[2] + 1.6), (2.9, 2.1, 3.6), PAW, blend=1)
-    m.push((0, 15.0 + bob, 0), (-stretch * 5.0, 0, 0))
-    m.ball((0, 0, -7.0), (6.6, 6.6, 8.2), FUR)
-    m.ball((0, 0.8, 5.0), (6.8, 7.2, 8.4), FUR, blend=5)
-    m.ball((0, 6.6, 0.4), (3.0, 1.8, 3.2), SPOT)
-    m.ball((0, 5.4, -9.6), (2.9, 1.8, 2.9), SPOT)
-    with m.push((0, 3.0, -14.0), (28 + stretch * 14, 0, 0)):
-        m.limb((0, 0, 0), (0, 1.0, -9.0), 1.9, 1.2, FUR, blend=2)
-    m.limb((0, 3.0, 10.0), (0, 8.0, 13.0), 5.4, 5.0, FUR, blend=3)
-    m.ring((0, 7.4, 12.6), 5.6, 1.6, COLLAR, rot=(52, 0, 0))
-    sword(m, (-6.6, 6.6, 7.0), (-0.1, 0.05, -1.0), length=20.0)
-    m.push((0, 14.4, 17.0), (stretch * 5.0, 0, 0))
-    head(m, (0, 0, 0), ear_lift=0.9, flop=-0.8 + stretch * 0.5)
-    if goo:
-        _goo(m)
     m.pop()
     m.pop()
     m.pop()

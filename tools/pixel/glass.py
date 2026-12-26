@@ -183,7 +183,7 @@ def triptych_light(size):
             image[mask, :3] = np.array(palette.ramp(ramp), np.uint8)[np.clip(tone[mask], 0, 5).astype(int)]
             image[mask, 3] = 255
         clear |= inside & ~lead
-    return cast(image, clear, size, spread=1.35, alpha=104)
+    return cast(image, clear, size, spread=1.35, alpha=156)
 
 
 def round_pane(size, ramp, tone, bar=3):
@@ -249,19 +249,49 @@ def framed(panes, pad, ramp):
     height, width = panes.shape[:2]
     image = fx.blank(width + 2 * pad, height + 2 * pad - 3)
     image[pad : pad + height, pad : pad + width] = panes
+    _set_in_stone(image, pad - 2.6, ramp)
+    y, x = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
+    right = x - image.shape[1] / 2
+    sill = (y >= pad + height) & (y < pad + height + 2) & (np.abs(right + 0.5) < width / 2 + pad - 2)
+    image[sill] = (*palette.ramp(ramp)[5], 255)
+    image[sill & (y == pad + height)] = (*palette.ramp(ramp)[6], 255)
+    return fx.outline(image)
+
+
+def _set_in_stone(image, wide, ramp):
+    """A moldura em volta do que já está no desenho, com wide pixels."""
     colors = [(*color, 255) for color in palette.ramp(ramp)]
     ys, xs = np.nonzero(image[..., 3])
     y, x = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
     away = np.hypot(y[..., None] - ys, x[..., None] - xs).min(-1)
-    stone = (away > 0) & (away < pad - 2.6)
+    stone = (away > 0) & (away < wide)
     right, low = x - image.shape[1] / 2, y - image.shape[0] / 2
     image[stone] = colors[5]
     image[stone & (right + low < -8)] = colors[6]
     image[stone & (right + low > 12)] = colors[4]
     image[stone & (away < 1.5)] = colors[2]
-    sill = (y >= pad + height) & (y < pad + height + 2) & (np.abs(right + 0.5) < width / 2 + pad - 2)
-    image[sill] = colors[5]
-    image[sill & (y == pad + height)] = colors[6]
+
+
+def side_window(size, side, ramp):
+    """A janela alta da parede de um lado, de vidro claro, com o luar atrás. As paredes se abrem
+    como as de uma caixa, então a ponta do arco olha para fora da sala: para o oeste com side -1
+    e para o leste com 1."""
+    width, height = size
+    x, y = fx.grid(width, height)
+    up, off = (width - x if side < 0 else x) - 5.0, y - height / 2
+    tall, half = width - 10.0, height / 2 - 5.0
+    glass = (up > 0) & (up < tall) & (np.abs(off) < half * narrow((up - tall * 0.42) / (tall * 0.58)))
+    lead = (np.abs(off) < 0.6) | (np.abs(up - tall * 0.30) < 0.6) | (np.abs(up - tall * 0.62) < 0.6)
+    # O brilho corta o vidro na diagonal, e a lua o deixa mais claro perto da ponta.
+    tone = 2 + (up > tall * 0.30) + (up > tall * 0.62) + (np.mod(x + y, 13) < 4)
+    image = fx.blank(width, height)
+    image[glass, :3] = np.array(palette.ramp("frost"), np.uint8)[np.clip(tone, 0, 5).astype(int)][glass]
+    image[glass, 3] = 255
+    image[glass & lead] = (*palette.ramp(ramp)[0], 255)
+    _set_in_stone(image, 3.4, ramp)
+    sill = (up <= 0) & (up > -2) & (np.abs(off) < half + 4)
+    image[sill] = (*palette.ramp(ramp)[5], 255)
+    image[sill & (up > -1)] = (*palette.ramp(ramp)[6], 255)
     return fx.outline(image)
 
 
@@ -269,6 +299,17 @@ def _dithered(force, steps):
     """Força de 0 a 1 em degraus, com um pontilhado entre um e outro."""
     y, x = np.mgrid[0 : force.shape[0], 0 : force.shape[1]]
     return np.clip(np.floor(force * steps + (x + y) % 2 * 0.5) / steps, 0, 1)
+
+
+BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]) / 16
+
+
+def _toned(force, steps, blend=0.2):
+    """O mesmo para uma mancha grande: cada tom é liso, e o pontilhado só aparece numa faixa
+    estreita, na passagem de um ao outro, como nas poças das luminárias."""
+    high, wide = force.shape
+    dots = np.tile(BAYER, (high // 4 + 1, wide // 4 + 1))[:high, :wide]
+    return np.clip(np.floor(force * steps + 0.5 + (dots - 0.47) * blend) / steps, 0, 1)
 
 
 def cast(panes, clear, size, spread=1.3, alpha=120):
@@ -311,17 +352,117 @@ def sun_pool(width, height, spots=46, seed=12):
 RAYS = ((-0.62, 0.20, 0.6), (-0.30, 0.34, 1.0), (0.10, 0.16, 0.55), (0.34, 0.30, 0.9), (0.72, 0.14, 0.5))
 
 
-def sunbeam(width, height, lean, reach):
-    """Raios de sol que descem inclinados. lean é quanto o alto fica à esquerda
-    do pé, e reach, a metade da largura onde eles batem."""
+def sunbeam(width, height, lean, reach, ramp="gold", from_wall=False):
+    """Raios de luz que descem inclinados. lean é quanto o alto fica à esquerda
+    do pé, e reach, a metade da largura onde eles batem. Eles surgem aos poucos, do teto,
+    ou, com from_wall, já nascem fortes, para o jogo cortar o desenho no alto de uma parede."""
     x, y = fx.grid(width, height)
     down = y / height
     at = (x - (width - reach) + lean * (1 - down)) / (reach * (0.62 + 0.38 * down))
     force = np.zeros((height, width))
     for middle, wide, strength in RAYS:
         force = np.maximum(force, strength * np.clip((wide / 2 - np.abs(at - middle)) / (wide * 0.22), 0, 1))
-    force *= fx.ease(down, 0.0, 0.25) * (1 - fx.ease(down, 0.66, 1.0))
+    force *= (1.0 if from_wall else fx.ease(down, 0.0, 0.25)) * (1 - fx.ease(down, 0.66, 1.0))
+    # Em cima do tijolo, que é claro, a mesma força sumia.
+    alpha = 40 + (44 * (1 - fx.ease(down, 0.10, 0.50)) if from_wall else 0)
     image = fx.blank(width, height)
-    image[..., :3] = palette.ramp("gold")[5]
-    image[..., 3] = np.rint(40 * _dithered(force, 4))
+    image[..., :3] = palette.ramp(ramp)[5]
+    image[..., 3] = np.rint(alpha * _dithered(force, 4))
+    return image
+
+
+def skylight(width, height, columns, rows, bar, ramp="gold", alpha=66, slant=0.24, seed=5):
+    """A luz de uma claraboia no piso: os vidros, uns mais empoeirados que os outros, e entre
+    eles a sombra do caixilho, de bar pixels. Tudo pende para o lado em que os raios descem."""
+    x, y = fx.grid(width, height)
+    wide = width - slant * height
+    u, v = (x - slant * y) / wide * columns, y / height * rows
+    column, row = np.floor(u).astype(int), np.floor(v).astype(int)
+    pane = (column >= 0) & (column < columns)
+    across = (0.5 - np.abs(u - column - 0.5)) * wide / columns
+    down = (0.5 - np.abs(v - row - 0.5)) * height / rows
+    dust = np.random.default_rng(seed).uniform(0.62, 1.0, (rows, columns))
+    force = np.clip((np.minimum(across, down) - bar / 2) / 5, 0, 1)
+    force *= dust[np.clip(row, 0, rows - 1), np.clip(column, 0, columns - 1)] * pane
+    image = fx.blank(width, height)
+    image[..., :3] = palette.ramp(ramp)[5]
+    image[..., 3] = np.rint(alpha * _dithered(force, 4))
+    return image
+
+
+# A pá do moinho: a longarina e, atrás dela, a treliça, com a largura, a distância entre as ripas
+# de través e o lugar das que vão ao comprido.
+SPAR = 4.5
+LATTICE = 38.0
+RUNG = 16.0
+RAILS = (20.0, 36.0)
+
+
+def sail_shadow(light, t, hub=400, slant=0.24):
+    """O pedaço de light, a luz de uma claraboia no piso, que a pá do moinho tapa ao passar lá em
+    cima. O jogo desconta esse pedaço do que já somou. A pá gira no sentido do relógio, com o eixo
+    hub pixels abaixo da luz, e t a leva de um lado ao outro."""
+    height, width = light.shape[:2]
+    x, y = fx.grid(width, height)
+    x, y = x - width / 2 - slant * (y - height / 2), height + hub - y
+    turn = np.radians(-9.5 + 21.0 * t)
+    along, aside = y * np.cos(turn) + x * np.sin(turn), x * np.cos(turn) - y * np.sin(turn)
+    rungs = 2.0 - np.abs(np.mod(along, RUNG) - RUNG / 2)
+    rails = np.maximum.reduce([2.0 - np.abs(aside + rail) for rail in RAILS])
+    lattice = np.minimum(np.maximum(rungs, rails), np.minimum(-aside, aside + LATTICE))
+    wood = np.maximum(SPAR - np.abs(aside), lattice)
+    image = light.copy()
+    image[..., 3] = np.rint(light[..., 3] * 0.86 * np.clip(wood / 2 + 0.5, 0, 1))
+    return image
+
+
+def moonlight(width, height, fall, ramp="sky_wall", tone=4, alpha=96):
+    """O luar de uma janela alta da parede do oeste, deitado no piso: nasce no pé da parede, desce
+    fall pixels até a ponta do arco e traz a sombra do caixilho, um ferro ao comprido e dois de
+    través. A da parede do leste é a mesma, espelhada."""
+    x, y = fx.grid(width, height)
+    u, half = x / width, (height - fall) / 2 - 2
+    off = y - half - 2 - fall * u
+    edge = half * narrow((u - 0.70) / 0.29) - np.abs(off)
+    away = [edge, x - 2, width - 2 - x, np.abs(off) - 2.5]
+    away += [np.abs(u - at) * width - 3.0 for at in (0.27, 0.54)]
+    force = np.clip(np.minimum.reduce(away) / 3, 0, 1) * (1.0 - 0.62 * u)
+    return _lit(force, ramp, tone, alpha)
+
+
+def oculus(width, height, bars=4, bar=8, slant=0.14, ramp="sky_wall", tone=4, alpha=90):
+    """O luar que entra pela abertura redonda no teto das salas de pedra, com a sombra da grade
+    dela no piso."""
+    x, y = fx.grid(width, height)
+    x, y = x - width / 2, y - height / 2
+    radius = width / 2 - 3
+    far = np.hypot(x, y * width / height)
+    step = 2 * radius / bars
+    aside = np.mod(x - slant * y, step)
+    across = np.minimum(aside, step - aside) - bar / 2
+    force = np.clip(np.minimum.reduce([radius - far, across, np.abs(y) - bar / 2]) / 4, 0, 1)
+    force *= 1.0 - 0.56 * fx.ease(far / radius, 0.30, 1.0)
+    return _lit(force, ramp, tone, alpha)
+
+
+def beams(width, height, lamps, reach, ramp="gold", tone=5, alpha=44):
+    """O facho dos faróis no ar, do vidro ao piso: um cone para cada um dos lamps, que são o x
+    deles, e se abre até reach pixels de cada lado, para longe do outro. Perto do vidro ele é
+    cheio, e some antes de chegar ao meio da poça."""
+    x, y = fx.grid(width, height)
+    down = y / height
+    force = np.zeros((height, width))
+    for lamp in lamps:
+        lean = np.sign(lamp - width / 2) * reach * 0.42
+        off = np.abs(x - lamp - lean * down) / (7.0 + reach * 0.58 * down)
+        force = np.maximum(force, np.clip((1.0 - off) * 2.2, 0, 1))
+    force *= (1.0 - fx.ease(down, 0.10, 0.98)) * fx.ease(y, 0, 5)
+    return _lit(force, ramp, tone, alpha)
+
+
+def _lit(force, ramp, tone, alpha):
+    """Uma cor só, com a força na transparência, em degraus."""
+    image = fx.blank(force.shape[1], force.shape[0])
+    image[..., :3] = palette.ramp(ramp)[tone]
+    image[..., 3] = np.rint(alpha * _toned(force, 4))
     return image

@@ -28,15 +28,21 @@ extends RefCounted
 ## bloco para fora.
 ##
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
-## barreiras do cristal) passam sem ferramenta, e a porta das tochas passa com
-## a chama, como no conferidor. No canil, o que de fato exige o osso nessas
-## salas fica atrás das portas do olho, que a lógica conhece.
+## barreiras do guizo) passam sem ferramenta, como no conferidor. A porta do guizo roxo e a do
+## cata-vento abrem de vez quando todos os guizos roxos ou cata-ventos da sala já puderam ser
+## ligados, cada um da linha de onde o frisbee ou o sopro o alcança (2026-12-24). A porta das
+## tochas, quando a chama já alcança uma delas: o que as outras pedem está em SLOT_TOOLS.
 ##
-## Com o osso bumerangue, a placa da grade verde também é alcançada de longe
+## Com o frisbee, a placa da grade verde também é alcançada de longe
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
 ## até BONE_REACH casas, por cima de buraco, abismo e chão. Ferramentas que
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
-## as tochas que só o osso alcança.
+## as tochas que só o puxão da guia deixa acender a tempo.
+##
+## Com um guizo só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
+## barreira de uma sala depende do golpe dado em outra, e cada região vale por duas, uma
+## por estado do guizo. De onde se acerta um guizo se troca de estado: da casa ao lado
+## com a espada e de longe com o frisbee, que passa por cima das tochas, ou com a chama.
 ##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
@@ -45,6 +51,12 @@ extends RefCounted
 ## direções. A muralha de ferro passa com a bazuca (coleira, bomba e chama) e
 ## o gelo eterno com o lança-chamas (coleira, ventarola e chama). Uma
 ## passagem que exige várias ferramentas exige todas.
+##
+## A escadaria ("≡", 2026-12-24) é chão, e liga os dois níveis de uma face de degrau
+## sem ferramenta. A escada entre andares ("①" a "⑨") leva da casa ao pé de uma ponta
+## à casa ao pé da outra. O buraco que leva ao andar de baixo ("▽") forma regiões
+## próprias em que sempre se entra: de cada casa dele se cai na do andar de baixo, sem
+## volta, e só com as orelhas se sai dele voando.
 ##
 ## Numa visita à dungeon, cada chave pequena pode ser gasta em qualquer porta
 ## alcançada, e a ordem importa. A lógica percorre todas as ordens: um estado
@@ -63,10 +75,21 @@ const WINDY := ",~"
 ## Alcance da guia retrátil e do vento do ventilador, em casas.
 const LEASH_REACH := 7
 const WIND_REACH := 7
-## Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
+## Alcance do frisbee, em casas (items/boomerang.gd, 192 px).
 const BONE_REACH := 6
-## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
+## Alcance da bola de fogo, em casas (240 px), que para na tocha.
+const FLAME_REACH := 7
+## Objetos de pé em que o frisbee bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
+const CRYSTAL := "!"
+## Portas que abrem de vez com os objetos da sala ligados: o caractere do objeto, as
+## ferramentas que servem para ligá-lo e o alcance delas, em casas.
+const TRIGGERS := {
+	ChapterMap.Block.EYE_DOOR: ["◎", [Item.Id.BOOMERANG], BONE_REACH],
+	ChapterMap.Block.PINWHEEL_DOOR: ["✱", [Item.Id.FAN], 4],
+	ChapterMap.Block.TORCH_DOOR:
+	[MapLegend.TORCH, [Item.Id.FIRE, Item.Id.STRONG_FIRE], FLAME_REACH],
+}
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
 ## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
@@ -118,8 +141,13 @@ var _edges_from: Array[Array] = []
 var _node_cell: Array[Vector2i] = []
 ## Regiões das placas da sala de cada grade verde, pela região da grade.
 var _plate_sources := {}
-## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
+## Regiões de onde o frisbee alcança uma placa da sala de cada grade verde.
 var _plate_throws := {}
+## Regiões de onde se liga cada guizo roxo ou cata-vento da sala, pela região da porta. As tochas
+## contam como uma só.
+var _trigger_sources := {}
+## Regiões da casa ao lado de cada guizo da sala, de onde a espada o toca.
+var _struck_sources := {}
 ## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
 var _slot_need := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
@@ -135,7 +163,14 @@ var _windy := {}
 var _locked: Array[String] = []
 ## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
 ## estaca da guia retrátil.
-var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
+var _solid := {"#": true, " ": true, MapLegend.STAKE: true, MapLegend.BONE_CRATE: true}
+## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
+var _drops := {}
+## Quantas regiões o mapa tem. Com um guizo para a dungeon inteira, a região n é
+## _count + n com a barreira azul fechada, como no começo, e 2 * _count + n com a
+## laranja fechada. O número n sozinho só marca que alguma das duas foi alcançada, para
+## quem não depende do guizo: os baús, o chefe, os interruptores e as placas.
+var _count := 0
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
 
@@ -144,10 +179,11 @@ func _init(data: ChapterData) -> void:
 	map = ChapterMap.new(data.rows, data.blocks)
 	_rooms = ChapterRooms.new(data.rooms)
 	goal_tools = Item.bits(data.goal_tools)
+	_drops = data.drops
 	for slot: String in data.slot_tools:
 		_slot_need[slot] = Item.bits(data.slot_tools[slot])
-	for location: String in ChapterMap.LOCATIONS:
-		_solid[location] = true
+	for character: String in ChapterMap.LOCATIONS + MapLegend.STAIRWELLS:
+		_solid[character] = true
 	var slots: Array = data.blocks.keys()
 	slots.sort()
 	for slot: String in slots:
@@ -159,7 +195,11 @@ func _init(data: ChapterData) -> void:
 			ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE:
 				_solid[slot] = true
 	_build_graph()
+	_count = _node_slot.size()
 	_start_node = _node_of.get(map.find("@"), NO_NODE)
+	if data.one_crystal:
+		_split_by_crystal()
+		_start_node += _count
 	_goal_node = _node_of.get(map.find(data.goal), NO_NODE)
 
 
@@ -218,7 +258,7 @@ func _dead_ends(items: Dictionary, tools: int) -> Array[Visit]:
 func _begin(tools: int) -> Visit:
 	var visit := Visit.new()
 	visit.tools = tools
-	visit.reached[_start_node] = true
+	_reach(visit, _start_node)
 	visit.refused = _edges_from[_start_node].duplicate()
 	return visit
 
@@ -260,10 +300,15 @@ func _spread(visit: Visit) -> void:
 				continue
 			if _can_pass(edge, visit):
 				grew = true
-				visit.reached[edge[1]] = true
+				_reach(visit, edge[1])
 				pending.append_array(_edges_from[edge[1]])
 			else:
 				visit.refused.append(edge)
+
+
+func _reach(visit: Visit, node: int) -> void:
+	visit.reached[node] = true
+	visit.reached[node % _count] = true
 
 
 ## Portas trancadas em que dá para gastar uma chave agora: ainda fechadas e vizinhas de
@@ -290,19 +335,29 @@ func _can_pass(edge: Array, visit: Visit) -> bool:
 
 
 ## Verdadeiro se a região de alguma placa da sala da grade verde já foi
-## alcançada, ou, com o osso bumerangue, a região de onde ele alcança a placa.
+## alcançada, ou, com o frisbee, a região de onde ele alcança a placa.
 func _plate_reached(gate: int, visit: Visit) -> bool:
-	if _touches(visit.reached, _plate_sources.get(gate, [])):
+	var door := gate % _count
+	if _touches(visit.reached, _plate_sources.get(door, [])):
 		return true
 	var bone := Item.has(visit.tools, Item.Id.BOOMERANG)
-	return bone and _touches(visit.reached, _plate_throws.get(gate, []))
+	return bone and _touches(visit.reached, _plate_throws.get(door, []))
+
+
+## Se o que abre a porta já pôde ser ligado.
+func _triggers_reached(door: int, visit: Visit) -> bool:
+	var tools := Item.bits(TRIGGERS[map.block_type(_node_slot[door])][1])
+	var touched := func(sources: Array) -> bool: return _touches(visit.reached, sources)
+	if _struck_sources.has(door % _count) and _struck_sources[door % _count].all(touched):
+		return true
+	return (visit.tools & tools) != 0 and _trigger_sources[door % _count].all(touched)
 
 
 ## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
 func _can_enter(node: int, visit: Visit) -> bool:
 	var slot := _node_slot[node]
 	var tools := visit.tools
-	if slot == "":
+	if slot == "" or slot == MapLegend.DROP:
 		return true
 	if slot == MapLegend.HOLE:
 		return Item.has(tools, Item.Id.EARS)
@@ -339,18 +394,11 @@ func _can_enter(node: int, visit: Visit) -> bool:
 			passes = visit.opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
 			passes = Item.has(tools, Item.Id.BOSS_KEY)
-		ChapterMap.Block.EYE_DOOR:
-			# O olho de pedra da sala só abre com o osso bumerangue.
-			passes = Item.has(tools, Item.Id.BOOMERANG)
-		# A parede de fogo e a porta do cata-vento passam com a ventarola. A
-		# porta precisa de um cata-vento na sala, o que tools/check_chapter.py
-		# confere.
-		ChapterMap.Block.FIRE_WALL, ChapterMap.Block.PINWHEEL_DOOR:
+		ChapterMap.Block.EYE_DOOR, ChapterMap.Block.PINWHEEL_DOOR, ChapterMap.Block.TORCH_DOOR:
+			passes = _triggers_reached(node, visit)
+		ChapterMap.Block.FIRE_WALL:
 			passes = Item.has(tools, Item.Id.FAN)
-		# A porta das tochas abre com a chama, e a grade verde de tempo com a
-		# placa da sala pisada.
-		ChapterMap.Block.TORCH_DOOR:
-			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
+		# A grade verde de tempo abre com a placa da sala pisada.
 		ChapterMap.Block.TIMED_GATE:
 			passes = _plate_reached(node, visit)
 	return passes
@@ -387,7 +435,7 @@ func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
 	if character == MapLegend.HOLE:
 		return WINDY if _windy.has(cell) else MapLegend.HOLE
-	if ChapterMap.is_slot(character) or character == MapLegend.ABYSS:
+	if ChapterMap.is_slot(character) or character in [MapLegend.ABYSS, MapLegend.DROP]:
 		return character
 	return ""
 
@@ -422,13 +470,20 @@ func _build_graph() -> void:
 	_find_regions()
 	_find_gate_sources()
 	_find_plate_sources()
+	_find_trigger_sources()
 	_find_gate_needs()
 	for cell: Vector2i in _node_of:
+		var falling := map.tile(cell) == MapLegend.DROP
 		for step: Vector2i in ChapterMap.STEPS:
 			# Quase todo passo fica na própria região, e aí não há passagem.
-			if _node_of.get(cell + step, NO_NODE) != _node_of[cell]:
-				_link(cell, _step_target(cell, step))
-	for leaps: Dictionary in [_leash_pulls(), _glides()]:
+			if _node_of.get(cell + step, NO_NODE) == _node_of[cell]:
+				continue
+			var target := _step_target(cell, step)
+			if falling and target:
+				# De cima do buraco só se sai voando.
+				target[1] |= Item.bit(Item.Id.EARS)
+			_link(cell, target)
+	for leaps: Dictionary in [_leash_pulls(), _glides(), _stairs(), _falls()]:
 		for cell: Vector2i in leaps:
 			for target: Array in leaps[cell]:
 				_link(cell, target)
@@ -442,6 +497,63 @@ func _build_graph() -> void:
 			if _node_of.has(chest + step):
 				nodes.append(_node_of[chest + step])
 		_location_nodes[location] = nodes
+
+
+## Reparte as regiões e as passagens pelos dois estados do guizo, como em
+## tools/check_chapter.py.
+func _split_by_crystal() -> void:
+	var closed := [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
+	var edges := _edges_from
+	var kinds: Array = _node_slot.map(func(slot: String) -> int: return map.block_type(slot))
+	_node_slot = _node_slot + _node_slot + _node_slot
+	_edges_from = []
+	for node: int in _count:
+		_edges_from.append([])
+	for state: int in 2:
+		var base := _count * (1 + state)
+		for node: int in _count:
+			var ways := []
+			for edge: Array in edges[node]:
+				if kinds[edge[1]] != closed[state]:
+					ways.append([base + node, base + edge[1], edge[2], edge[3]])
+			_edges_from.append(ways)
+	for hit: Array in _crystal_hits():
+		for state: int in 2:
+			var from := _count * (1 + state) + int(hit[0])
+			_edges_from[from].append([from, _count * (2 - state) + int(hit[0]), hit[1], []])
+
+
+## Regiões de onde se acerta um guizo, com a ferramenta que o golpe exige.
+func _crystal_hits() -> Array:
+	var hits := []
+	for crystal: Vector2i in map.find_all(CRYSTAL):
+		for step: Vector2i in ChapterMap.STEPS:
+			var lit := false
+			for k: int in range(1, maxi(BONE_REACH, FLAME_REACH) + 1):
+				var cell := crystal + step * k
+				if not _in_line(cell, _rooms.of_cell(crystal)):
+					break
+				var torch := map.tile(cell) == MapLegend.TORCH
+				lit = lit or torch
+				if torch or _slot_of(cell) != "":
+					continue
+				if k == 1:
+					hits.append([_node_of[cell], 0])
+				if k <= BONE_REACH:
+					hits.append([_node_of[cell], Item.bit(Item.Id.BOOMERANG)])
+				if k <= FLAME_REACH and not lit:
+					hits.append([_node_of[cell], Item.bit(Item.Id.FIRE)])
+	return hits
+
+
+## Se o frisbee segue pela casa, na sala em que foi lançado: a parede, os bloqueios e os
+## objetos em que ele bate (BONE_STOPS) cortam a linha.
+func _in_line(cell: Vector2i, room: Rect2i) -> bool:
+	if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
+		return false
+	var slot := _slot_of(cell)
+	var open := slot in ["", MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]
+	return open and not BONE_STOPS.contains(map.tile(cell))
 
 
 ## Liga a região de uma casa à de onde se chega dela, se ainda não estiver ligada assim.
@@ -479,7 +591,7 @@ func _leash_pulls() -> Dictionary:
 					if not gates.has(_node_of[cell]):
 						gates.append(_node_of[cell])
 					continue
-				if character == MapLegend.HOLE:
+				if character in [MapLegend.HOLE, MapLegend.DROP]:
 					continue
 				if not _node_of.has(cell) or _slot_of(cell) != "":
 					break
@@ -495,6 +607,25 @@ func _leash_pulls() -> Dictionary:
 				):
 					list.append([stop, leash, []])
 	return pulls
+
+
+## Escadas entre andares, pela casa ao pé de cada ponta: levam à casa ao pé da outra.
+func _stairs() -> Dictionary:
+	var stairs := {}
+	var landings := Stairwells.landings_in(map)
+	for cell: Vector2i in landings:
+		stairs[cell + Vector2i.DOWN] = [[landings[cell], 0, []]]
+	return stairs
+
+
+## Quedas para o andar de baixo, por casa de buraco que leva a ele.
+func _falls() -> Dictionary:
+	var falls := {}
+	var landings := _rooms.drop_landings(map, _drops)
+	for cell: Vector2i in landings:
+		if _node_of.has(landings[cell]):
+			falls[cell] = [[landings[cell], 0, []]]
+	return falls
 
 
 ## Voos planados, pela casa de chão de onde saem: em linha reta, por até
@@ -604,31 +735,50 @@ func _find_plate_sources() -> void:
 		for cell: Vector2i in map.find_all(PLATE):
 			if _rooms.of_cell(cell) == room and _node_of.has(cell):
 				plates.append(_node_of[cell])
-				throws.append_array(_bone_sources(cell))
+				throws.append_array(_line_sources(cell, BONE_REACH))
 		_plate_sources[node] = plates
 		_plate_throws[node] = throws
 
 
-## Regiões de onde o osso alcança a placa, como em tools/check_chapter.py: as
-## casas de chão da mesma sala na linha ou na coluna dela, a até BONE_REACH
-## casas, com buraco, abismo ou chão no meio. Parede, bloqueio e os objetos
-## em que o osso bate (BONE_STOPS) cortam a linha.
-func _bone_sources(plate: Vector2i) -> Array[int]:
+## Regiões de onde se liga cada guizo roxo ou cata-vento da sala de cada porta deles, e de onde se
+## acende alguma tocha. O guizo também se liga com a espada, da casa ao lado.
+func _find_trigger_sources() -> void:
+	for node: int in _node_slot.size():
+		var kind := map.block_type(_node_slot[node])
+		if not TRIGGERS.has(kind):
+			continue
+		var room := _rooms.of_cell(_node_cell[node])
+		var all := []
+		var struck := []
+		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
+			if _rooms.of_cell(cell) == room:
+				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+				struck.append(_line_sources(cell, 1))
+		if kind == ChapterMap.Block.EYE_DOOR:
+			_struck_sources[node] = struck
+		if kind == ChapterMap.Block.TORCH_DOOR:
+			var any := []
+			for sources: Array in all:
+				any.append_array(sources)
+			all = [any]
+		_trigger_sources[node] = all
+
+
+## Regiões de onde o frisbee ou o sopro alcança uma casa, como em tools/check_chapter.py:
+## as casas de chão da mesma sala na linha ou na coluna dela, a até reach casas, com
+## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o frisbee bate
+## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga.
+func _line_sources(target: Vector2i, reach: int) -> Array[int]:
 	var sources: Array[int] = []
-	var room := _rooms.of_cell(plate)
+	var room := _rooms.of_cell(target)
 	for step: Vector2i in ChapterMap.STEPS:
-		for k: int in range(1, BONE_REACH + 1):
-			var cell := plate + step * k
-			if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
-				break
-			if BONE_STOPS.contains(map.tile(cell)):
-				break
-			var slot := _slot_of(cell)
-			if slot == MapLegend.HOLE or slot == WINDY or slot == MapLegend.ABYSS:
+		for k: int in range(1, reach + 1):
+			var cell := target + step * k
+			if map.block_at(cell) == ChapterMap.Block.FIRE_WALL:
 				continue
-			if slot != "":
+			if not _in_line(cell, room):
 				break
-			if not sources.has(_node_of[cell]):
+			if _slot_of(cell) == "" and not sources.has(_node_of[cell]):
 				sources.append(_node_of[cell])
 	return sources
 
@@ -666,7 +816,7 @@ func _block_reaches(block: Vector2i, switch: Vector2i) -> String:
 	var step := delta.sign()
 	var cell := block + step
 	while cell != switch:
-		if not ".:^".contains(map.tile(cell)):
+		if not map.is_plain(cell):
 			return ""
 		cell += step
-	return "push" if ".:^".contains(map.tile(block - step)) else "pull"
+	return "push" if map.is_plain(block - step) else "pull"

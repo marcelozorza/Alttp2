@@ -1,11 +1,13 @@
 class_name Shockwave
 extends Node2D
-## Onda de choque que corre pelo chão a partir da pancada do chefe. Só machuca
-## quem está no chão: no ar, com o pulo da mola, ela passa por baixo.
+## Onda de choque que corre pelo chão a partir da pancada do chefe. Só machuca quem está no
+## chão. Do instante em que o Giorgino sai dele até as patas encostarem de novo, ela passa
+## por baixo, e a que passava ali na hora do pouso não o pega mais (pedido de Marcelo em
+## 2026-12-26, que levava dano no começo e no fim do arco do pulo).
 ##
-## A onda alta, do colosso, é mais grossa e sobe mais: o pulo comum não passa
-## dela, só o pulo da mola forte. É o exame da melhoria, como a onda comum é o
-## exame da mola.
+## A onda alta, do colosso e do Rei de Ferro enfurecido, é mais grossa e sobe mais: o pulo
+## comum não passa dela, só o da mola forte, também do começo ao fim. É o exame da
+## melhoria, como a onda comum é o exame da mola.
 ##
 ## O desenho é o próprio piso da sala, que levanta numa crista
 ## (shockwave.gdshader) e solta poeira e pedras do tema por onde passa. As
@@ -26,44 +28,30 @@ const TALL_HOP := 34.0
 ## Volta entre uma pedra e a seguinte: a das sementes do girassol, que não
 ## forma fileira.
 const GOLDEN_TURN := 2.399963
-## Altura dos pés que a onda alta exige, acima do pico do pulo comum.
-const TALL_CLEARANCE := 52.0
 const TALL_THICKNESS := 28.0
-## Segundos que o desenho de prepare fica na tela.
-const PREPARE_TIME := 1.0
+## Casas em volta da sala que o desenho ainda lê, sob a barra do HUD.
+const ROOM_MARGIN := 2
 
 ## Velocidade da frente da onda, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 240.0
 ## Raio em que a onda some, em pixels.
-@export_range(32.0, 800.0, 1.0) var max_radius := 380.0
+@export_range(32.0, 2000.0, 1.0) var max_radius := 380.0
 ## Espessura da frente da onda, em pixels.
 @export_range(4.0, 40.0, 1.0) var thickness := 16.0
 ## Dano em quem estiver no chão.
 @export_range(1, 10, 1) var damage := 2
 ## Empurrão para fora, em pixels por segundo para massa 1.
 @export_range(0.0, 1200.0, 10.0) var impulse := 320.0
-## Altura dos pés, em pixels, a partir da qual a onda passa por baixo.
-@export_range(0.0, 40.0, 1.0) var clearance := 8.0
 
 var _tall := false
 var _radius := 0.0
-var _hit := false
+## Já alcançou o Giorgino, com dano ou por baixo dele. Cada onda o encontra uma vez só.
+var _met := false
 var _map: ChapterMap
+var _room := Rect2i()
 var _rubble: SpriteSheet
 var _crest := ShaderMaterial.new()
 var _loose := Node2D.new()
-
-
-## Põe na tela um ponto transparente com o shader da onda, para a placa de vídeo
-## montá-lo quando o chefe acorda, e não no meio da primeira pancada.
-static func prepare(near: Node2D) -> void:
-	var dot := Node2D.new()
-	var paint := ShaderMaterial.new()
-	paint.shader = CREST
-	dot.material = paint
-	dot.draw.connect(dot.draw_rect.bind(Rect2(0.0, 0.0, 1.0, 1.0), Color.WHITE))
-	near.add_child(dot)
-	near.get_tree().create_timer(PREPARE_TIME).timeout.connect(dot.queue_free)
 
 
 ## Solta a onda dos pés do chefe. tall é a onda alta.
@@ -71,17 +59,18 @@ func start(at: Vector2, tall: bool) -> void:
 	global_position = at
 	_tall = tall
 	if tall:
-		clearance = TALL_CLEARANCE
 		thickness = TALL_THICKNESS
 	var chapter := Chapter.find(get_tree())
 	if chapter:
 		_map = chapter.map
+		_room = chapter.rooms.of_point(at)
 	var theme := Chapter.theme_under(self, at)
 	_rubble = theme.rubble
 	_crest.shader = CREST
 	_crest.set_shader_parameter(&"tones", theme.tones)
 	_crest.set_shader_parameter(&"center", at)
 	_survey()
+	Sfx.play(&"wave_roll", self)
 	material = _crest
 	_loose.draw.connect(_draw_loose)
 	add_child(_loose)
@@ -92,7 +81,7 @@ func _physics_process(delta: float) -> void:
 	if _radius > max_radius:
 		queue_free()
 		return
-	if not _hit:
+	if not _met:
 		_check_player()
 	queue_redraw()
 	_loose.queue_redraw()
@@ -104,29 +93,33 @@ func _pace() -> float:
 
 func _check_player() -> void:
 	var player := Player.find(get_tree())
-	if not player or player.get_height() >= clearance:
+	if not player:
 		return
 	var away := player.global_position - global_position
 	if absf(away.length() - _radius) > thickness / 2.0 + 8.0:
 		return
-	_hit = true
+	_met = true
+	if player.leap.is_strong() or (not _tall and player.is_floating()):
+		return
 	var direction := away.normalized() if away != Vector2.ZERO else Vector2.DOWN
 	player.take_hit(damage, direction, Hit.Kind.SHOCKWAVE)
 	player.add_impact_velocity(direction * impulse)
 
 
-## Marca para o shader as casas de chão que a onda alcança.
+## Marca para o shader as casas de chão que a onda alcança. Numa sala, só as dela e as que
+## a tela mostra em volta: a onda que corre uma sala grande inteira tem raio para milhares.
 func _survey() -> void:
 	var first := ChapterMap.cell_of(global_position - Vector2.ONE * max_radius)
 	var side := ceili(max_radius * 2.0 / ChapterMap.TILE) + 1
-	var cells := Image.create_empty(side, side, false, Image.FORMAT_L8)
-	for y: int in side:
-		for x: int in side:
-			cells.set_pixel(
-				x, y, Color.WHITE if _is_ground(first + Vector2i(x, y)) else Color.BLACK
-			)
+	var area := Rect2i(first, Vector2i.ONE * side)
+	if _room.has_area():
+		area = area.intersection(_room.grow(ROOM_MARGIN))
+	var cells := Image.create_empty(area.size.x, area.size.y, false, Image.FORMAT_L8)
+	for cell: Vector2i in ChapterMap.cells_in(area):
+		var spot := cell - area.position
+		cells.set_pixelv(spot, Color.WHITE if _is_ground(cell) else Color.BLACK)
 	_crest.set_shader_parameter(&"ground", ImageTexture.create_from_image(cells))
-	_crest.set_shader_parameter(&"corner", Vector2(first * ChapterMap.TILE))
+	_crest.set_shader_parameter(&"corner", Vector2(area.position * ChapterMap.TILE))
 
 
 func _is_ground(cell: Vector2i) -> bool:

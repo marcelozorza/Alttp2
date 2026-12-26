@@ -29,16 +29,20 @@ PITCH = math.radians(24.0)
 SAMPLES = 3
 
 
-def _facets(count=18, seed=9):
-    """As faces de uma pedra lascada: para onde cada uma olha e a que distância
-    do centro ela corta. As direções se espalham por igual, com um desvio."""
-    rng = np.random.default_rng(seed)
+def scattered(count, sway, rng):
+    """Direções espalhadas por igual em volta de um centro, com um desvio de até sway."""
     i = np.arange(count) + 0.5
     down, turn = np.arccos(1 - 2 * i / count), math.pi * (1 + 5**0.5) * i
     away = np.stack([np.cos(turn) * np.sin(down), np.cos(down), np.sin(turn) * np.sin(down)], axis=1)
-    away += rng.uniform(-0.30, 0.30, away.shape)
-    away /= np.linalg.norm(away, axis=1, keepdims=True)
-    return away, rng.uniform(0.76, 0.97, count)
+    away += rng.uniform(-sway, sway, away.shape)
+    return away / np.linalg.norm(away, axis=1, keepdims=True)
+
+
+def _facets(count=18, seed=9):
+    """As faces de uma pedra lascada: para onde cada uma olha e a que distância
+    do centro ela corta."""
+    rng = np.random.default_rng(seed)
+    return scattered(count, 0.30, rng), rng.uniform(0.76, 0.97, count)
 
 
 FACETS, CUTS = _facets()
@@ -65,20 +69,23 @@ def along(axis):
 
 class Material:
     """Rampa de um material. gloss põe brilho, glow ignora a luz, shift
-    escurece ou clareia, e paint muda a cor pelo ponto da peça."""
+    escurece ou clareia, e paint muda a cor pelo ponto da peça. sheen muda a cor pelo
+    lado para onde a superfície olha, como o reflexo do metal e a luz de uma brasa."""
 
-    def __init__(self, ramp, gloss=0.0, glow=None, shift=0.0, paint=None, contrast=1.0):
+    def __init__(self, ramp, gloss=0.0, glow=None, shift=0.0, paint=None, contrast=1.0, sheen=None):
         self.ramp = ramp
         self.gloss = gloss
         self.glow = glow
         self.shift = shift
         self.paint = paint
         self.contrast = contrast
+        self.sheen = sheen
 
     def grown(self, size):
         """O material de uma peça maior, com as manchas dele também maiores."""
         paint = self.paint and (lambda local, point, part: self.paint(local / size, point / size, part))
-        return Material(self.ramp, self.gloss, self.glow, self.shift, paint, self.contrast)
+        sheen = self.sheen and (lambda value, normal, lit, toward, point: self.sheen(value, normal, lit, toward, point / size))
+        return Material(self.ramp, self.gloss, self.glow, self.shift, paint, self.contrast, sheen)
 
 
 class Node(NamedTuple):
@@ -112,6 +119,8 @@ class Model:
         self.nodes = [Node(-1, np.eye(3), np.zeros(3), 1.0, 0)]
         self.homes = []
         self.stamp_homes = []
+        # Fogo e fumaça presos ao modelo, cada um com a transformação em que está.
+        self.airs = []
         self._stack = [0]
 
     def push(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):
@@ -124,6 +133,10 @@ class Model:
 
     def pop(self):
         self._stack.pop()
+
+    def here(self):
+        """A transformação em que se está."""
+        return self.nodes[self._stack[-1]]
 
     def __enter__(self):
         return self
@@ -186,6 +199,15 @@ class Model:
         self.stamps.append(
             (node.at + node.turn @ (np.array(at, float) * node.scale), node.turn @ np.array(normal, float), rows, colors, depth, flip)
         )
+
+    def air(self, at, draw, size, t):
+        """Fogo ou fumaça que nasce num ponto do modelo e sobe na tela. É a chama das tochas,
+        em duas dimensões e sem contorno: feita de peças, com a luz e o traço do corpo, ela
+        parecia uma folha. draw recebe a largura, a altura e t, e o que está na frente do
+        ponto a tapa."""
+        node = self.nodes[self._stack[-1]]
+        spot = node.at + node.turn @ (np.array(at, float) * node.scale)
+        self.airs.append((spot, draw, np.array(size, float) * node.scale, t, self._stack[-1]))
 
     def grown(self, size):
         """O mesmo modelo desenhado maior, com o pixel do mesmo tamanho."""
@@ -402,11 +424,12 @@ def _arrays(parts):
     return kinds, ms, os, ss, blends, rounds, mids, reach
 
 
-def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55):
+def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLES, inner=2.6, rim=0.55, flat=False):
     """Desenha o modelo. foot é o pixel da imagem onde fica a origem.
 
-    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo. Devolve
-    uma imagem RGBA em numpy, uint8.
+    yaw 0 olha para quem joga, 90 para a direita e 180 para o fundo. flat é para quem tem
+    um plano visto quase de quina, como o alto de uma caixa. Devolve uma imagem RGBA em
+    numpy, uint8.
     """
     width, height = size
     turn = rotation(0, yaw, 0)
@@ -431,6 +454,8 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
     half = LIGHT + np.array([0, 0, 1.0])
     half = (half / np.linalg.norm(half)).astype(np.float32)
     spark = np.clip(normal @ half, 0, 1)
+    # Do espaço da câmera, em que estão as normais, para o do modelo.
+    facing = (rotation(math.degrees(pitch)) @ turn).astype(np.float32)
     for index, material in enumerate(model.materials):
         mask = (part >= 0) & (owner[part] == index)
         if not mask.any():
@@ -446,6 +471,7 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
             value += rim * 0.42 * back[mask] + material.shift
             if material.gloss:
                 value += material.gloss * np.clip((spark[mask] - 0.93) / 0.05, 0, 1) * shade[mask][:, 1]
+        painted = []
         if material.paint is not None:
             chosen = part[mask]
             local = np.zeros((len(chosen), 3), np.float32)
@@ -454,16 +480,21 @@ def render(model, size, foot, yaw=0.0, pitch=PITCH, outline=True, samples=SAMPLE
                 m, o = parts[i][1], parts[i][2]
                 local[sel] = (point[mask][sel] - o) @ m
             other, shift = material.paint(local, point[mask] @ turn, chosen)
+            painted.append(other)
             value = value + shift
+        if material.sheen is not None:
+            other, value = material.sheen(value, normal[mask], shade[mask], normal[mask] @ facing, point[mask] @ turn)
+            painted.append(other)
+        for other in painted:
             current = ramps[mask]
             for name, sel in other.items():
                 current[sel] = names.index(name)
             ramps[mask] = current
         tones[mask] = np.clip(value, 0.0, 0.999)
-    return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot)
+    return _reduce(part, point, tones, ramps, names, (width, height), samples, outline, inner, pitch, model, turn, foot, flat)
 
 
-def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, model, turn, foot):
+def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, model, turn, foot, flat):
     """Das amostras para o pixel: rampa da maioria, tom médio, linhas e carimbos."""
     width, height = size
     image = np.zeros((height, width, 4), np.uint8)
@@ -492,6 +523,11 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
             other = np.roll(depth, (dy, dx), (0, 1))
             near = np.roll(solid, (dy, dx), (0, 1))
             edge = solid & near & (other - depth > inner)
+            if flat:
+                # Num plano, a fundura já vinha andando no mesmo passo. Sem isto, o alto
+                # inteiro da caixa virava borda e escurecia quando ela pendia para trás.
+                behind = np.roll(depth, (-dy, -dx), (0, 1))
+                edge &= other - depth > 2.0 * np.where(behind > -1e8, depth - behind, 0.0)
             tone[edge] = np.minimum(tone[edge], np.maximum(0, tone[edge] - 2))
     for index in np.unique(chosen[solid]):
         mask = chosen == index
@@ -508,6 +544,7 @@ def _reduce(part, point, tones, ramps, names, size, n, outline, inner, pitch, mo
         image[edge & ~solid, 3] = 255
         if model.body:
             close_gaps(image)
+    _air(image, depth, model, turn, foot, pitch)
     return image
 
 
@@ -582,3 +619,18 @@ def _stamp(image, depth, model, turn, foot, pitch):
                 if image[py, px, 3] == 0 or depth[py, px] - z > limit:
                     continue
                 image[py, px, :3] = palette.rgb(colors[char])
+
+
+def _air(image, depth, model, turn, foot, pitch, near=5.0):
+    """Por cima do contorno, porque luz não tem."""
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    h, w = depth.shape
+    for at, draw, size, t, _home in model.airs:
+        x, y, z = turn @ at
+        picture = draw(*(max(3, int(round(side))) for side in size), t % 1.0)
+        high, wide = picture.shape[:2]
+        left, top = int(round(foot[0] + x - wide / 2.0)), int(round(foot[1] - (y * cp - z * sp))) - high
+        x0, y0, x1, y1 = max(0, left), max(0, top), min(w, left + wide), min(h, top + high)
+        picture = picture[y0 - top : y1 - top, x0 - left : x1 - left]
+        shown = (picture[..., 3] > 0) & (depth[y0:y1, x0:x1] - (y * sp + z * cp) <= near)
+        image[y0:y1, x0:x1][shown] = picture[shown]

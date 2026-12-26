@@ -51,8 +51,10 @@ class Walls:
 
 	func _draw() -> void:
 		for cell: Vector2i in ChapterMap.cells_in(decor.area):
-			if view.map.is_face(cell):
+			if decor.is_face(cell):
 				_stamp(RoomPainter.face_at(cell), Vector2(cell) * TileAtlas.TILE)
+		for one: Array in decor.pedestals:
+			Pedestal.reflect(self, decor.look, one, STILL)
 		for corner: Vector2 in decor.piers:
 			_stamp(TileAtlas.PIER, corner)
 		for prop: Array in decor.ground.strewn + decor.hangings:
@@ -61,7 +63,8 @@ class Walls:
 			var size := (piece[0] as Texture2D).get_size()
 			_flip(piece[0], Rect2(Vector2.ZERO, size), piece[1], RoomDecor.foot_of(piece).y)
 		for corner: Vector2 in decor.torches:
-			_hang(decor.look.sconce, corner)
+			_hang(decor.sconces[corner][0], corner)
+		decor.corners.reflect(self, STILL)
 
 	func _stamp(from: Vector2i, corner: Vector2) -> void:
 		var piece := TileAtlas.region(from)
@@ -112,7 +115,7 @@ func on_floor(view: MapView) -> void:
 		if decor.look.shine > 0.0:
 			polished = true
 			_polish(ground, view, decor)
-	for cell: Vector2i in map.find_all(MapLegend.ICE):
+	for cell: Vector2i in map.iced_cells():
 		_brighten(cell)
 		ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - ICE_SHINE))
 	for decor: RoomDecor in view.decors:
@@ -158,7 +161,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	walls.view = view
 	walls.decor = decor
 	_put_behind(walls)
-	view.postpone(decor, walls)
+	view.postpone(decor.area, walls)
 	if not decor.look.flame:
 		return
 	var wicks := decor.wicks()
@@ -167,7 +170,7 @@ func _add_walls(view: MapView, decor: RoomDecor) -> void:
 	var flames := Loops.of(decor.look.flame, wicks)
 	flames.upended = true
 	_put_behind(flames)
-	view.enliven(decor, flames)
+	view.enliven(decor.area, flames)
 
 
 ## Quem anda fica na frente das paredes também no reflexo.

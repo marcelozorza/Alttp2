@@ -9,8 +9,10 @@ class_name MapLegend
 ## ChapterMap.
 
 const PLAYER := "@"
-const LIGHT_CRATE := "c"
 const HEAVY_BLOCK := "0"
+## Caixote com um osso de vida (objects/bone_crate.gd), de 2026-12-26: sólido, a lógica o
+## trata como parede.
+const BONE_CRATE := "c"
 const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
@@ -18,13 +20,26 @@ const HOLE := ","
 ## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
 ## seguram. Só o voo planado da coleira de fusão passa por cima.
 const ABYSS := "`"
+## Buraco que leva ao andar de baixo, sem dano (world/hole_field.gd), de
+## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
+const DROP := "▽"
+## Escadaria (obstacles/stairway.gd), de 2026-12-24: degraus na face de um chão
+## alto, que se sobem andando.
+const STAIRWAY := "≡"
+## Escadas entre andares (world/chapter/stairwells.gd), de 2026-12-24: cada
+## algarismo aparece em dois lugares do mapa, as duas pontas de uma escada.
+const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"
+## Tocha de tempo (mechanics/timed_torch.gd).
+const TORCH := "/"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
 const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"
+## A pantera, cuja sala tem os encaixes do frisbee nas paredes (mechanics/disc_socket.gd).
+const PANTHER := "Ç"
 
 ## Cena de cada inimigo comum. São caminhos, e não preload, para a dungeon só
 ## pôr na memória os desenhos de quem está nela.
@@ -47,8 +62,8 @@ const BOSSES := {
 	"&": "res://enemies/sentinel.tscn",
 	"%": "res://enemies/elder_guardian.tscn",
 	"$": "res://enemies/colossus.tscn",
-	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
-	"Ç": "res://enemies/guard_dog.tscn",
+	# A pantera, chefe do canil (dungeon 4): só o frisbee preso na parede a abre.
+	PANTHER: "res://enemies/panther.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
 	"Ψ": "res://enemies/scarecrow.tscn",
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).
@@ -64,8 +79,8 @@ const BOSSES := {
 const MECHANISMS := {
 	"!": [&"crystal"],
 	";": [&"plate"],
-	"/": [&"torch"],
-	# Olho de pedra: só o osso bumerangue o abre.
+	TORCH: [&"torch"],
+	# Guizo de uma vez só: a espada e o frisbee o tocam.
 	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],

@@ -18,18 +18,26 @@ extends PlayTest
 ##
 ## Confere o áudio (barramentos, os arquivos de cada efeito e a música local,
 ## se houver), o menu com o botão A e o Start do controle, o mundo (entradas
-## trancadas e abertas, a pedra de salvamento) e cada capítulo no jogo
+## trancadas e abertas, salvar) e cada capítulo no jogo
 ## contínuo: abre os baús, ganha todas as ferramentas, encosta nas portas,
 ## pisa nos interruptores e trava o bloco pesado neles para abrir as grades,
 ## entra em cada sala usando os botões, vence o chefe, toca a relíquia e
 ## volta ao mundo. Depois confere o rejogo de um capítulo vencido, o menu de
 ## pausa, a tela de derrota, o ossinho dos inimigos, o treino, a sala de
 ## teste e a volta ao mundo com o progresso da sessão. Qualquer erro de script
-## aparece na saída como SCRIPT ERROR. Não muda nada no projeto nem grava
-## arquivo algum.
+## aparece na saída como SCRIPT ERROR. Não muda nada no projeto.
 
 const ACTIONS := [
-	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
+	"attack",
+	"item_y",
+	"item_x",
+	"item_a",
+	"item_l",
+	"item_r",
+	"move_left",
+	"move_right",
+	"move_up",
+	"move_down",
 ]
 
 
@@ -87,15 +95,19 @@ func _run() -> void:
 	var placeholder := Node.new()
 	get_tree().root.add_child(placeholder)
 	get_tree().current_scene = placeholder
-	# Menu: sem jogo salvo, o A do controle começa um jogo novo e abre o mundo.
+	# Menu: sem jogo salvo, o A do controle começa um jogo novo, aceita as dicas e abre o mundo.
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
+	await _joy(JOY_BUTTON_A)
+	await _frames(5)
 	await _joy(JOY_BUTTON_A)
 	await _frames(10)
 	print("MENU: depois do A -> ", _scene_name(), " contínuo: ", Progress.active)
 	# Start também confirma.
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
+	await _joy(JOY_BUTTON_START)
+	await _frames(5)
 	await _joy(JOY_BUTTON_START)
 	await _frames(10)
 	print("MENU: depois do Start -> ", _scene_name())
@@ -112,9 +124,9 @@ func _run() -> void:
 	await _check_jump_over()
 	await _check_charged_attack()
 	await _check_training()
-	await _check_tutorial()
 	await _check_continue()
-	await _check_practice()
+	await _check_world_start()
+	await _check_tutorial()
 	_check_logic()
 	await _check_randomized()
 	await _finish("FIM DO TESTE")
@@ -130,20 +142,16 @@ func _entrance(chapter: int) -> DungeonEntrance:
 ## Anda para o norte a partir da frente da entrada, até encostar nela.
 func _walk_into(entrance: DungeonEntrance, player: Player) -> void:
 	player.global_position = entrance.exit_position()
-	Input.action_press("move_up")
-	await _frames(20)
-	Input.action_release("move_up")
+	await _hold("move_up", 20)
 	await _frames(10)
 
 
 ## O mundo: entradas na ordem dos capítulos, a trancada treme e segura o
-## personagem, a pedra de salvamento grava e enche a vida, e a entrada 1 leva
-## ao capítulo 1.
+## personagem, a partida se salva ali mesmo, e a entrada 1 leva ao capítulo 1.
 func _check_overworld() -> void:
 	Progress.start_new()
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
-	var world := _scene()
 	var player := Player.find(get_tree())
 	var modes := []
 	for chapter: int in range(1, ChapterData.count() + 1):
@@ -154,29 +162,18 @@ func _check_overworld() -> void:
 	await _walk_into(locked, player)
 	var shook: bool = locked.get("_shake_tick") > 0
 	print("MUNDO: entrada 2 trancada -> %s, tremeu: %s" % [_scene_name(), shook])
-	player.health = 1
-	var stone: SaveStone = null
-	for node: Node in world.get("_objects").get_children():
-		if node is SaveStone:
-			stone = node
-	player.global_position = stone.global_position + Vector2(0.0, 8.0)
-	await _frames(10)
-	print(
-		(
-			"MUNDO: pedra gravou: %s, vida %d/%d"
-			% [not Progress.checkpoint.is_empty(), player.health, player.max_health]
-		)
-	)
+	var saved := SaveGame.save(get_tree())
+	print("MUNDO: salvou: %s, há o que continuar: %s" % [saved, SaveGame.exists()])
 	await _walk_into(_entrance(1), player)
 	print("MUNDO: entrada 1 -> %s, capítulo %d" % [_scene_name(), RunSettings.chapter])
 
 
-## Depois da relíquia, no jogo contínuo: o capítulo conta, o primeiro botão
+## Depois da relíquia, no jogo contínuo: o capítulo conta, o segundo botão
 ## da tela de fim volta ao mundo, a entrada dele fica vencida, a seguinte
 ## abre e o personagem aparece na entrada.
 func _check_after_chapter(chapter_number: int) -> void:
 	await _frames(60)
-	await _press("Voltar ao mundo")
+	await _press("Voltar ao mundo" if Progress.all_done() else "Próximo desafio")
 	var player := Player.find(get_tree())
 	var done := _entrance(chapter_number)
 	var next := _entrance(chapter_number + 1)
@@ -357,9 +354,7 @@ func _check_jump_over() -> void:
 	player.global_position = start
 	player.velocity = Vector2.ZERO
 	await _frames(2)
-	Input.action_press("move_right")
-	await _frames(30)
-	Input.action_release("move_right")
+	await _hold("move_right", 30)
 	var blocked := player.global_position.x - start.x
 	player.global_position = start
 	player.velocity = Vector2.ZERO
@@ -369,9 +364,7 @@ func _check_jump_over() -> void:
 	var health := player.health
 	player.give_item(Item.Id.SPRING)
 	Input.action_press("move_right")
-	Input.action_press("item_a")
-	await _frames(2)
-	Input.action_release("item_a")
+	await _hold("item_a", 2)
 	await _frames(38)
 	Input.action_release("move_right")
 	await _frames(10)
@@ -434,10 +427,8 @@ func _check_charged_attack() -> void:
 
 ## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
 func _floor_run(map: ChapterMap, room: Rect2i, length: int) -> Vector2i:
-	var origin := room.position * Vector2i(20, 10)
-	var size := room.size * Vector2i(20, 10)
-	for y: int in range(origin.y + 1, origin.y + size.y - 1):
-		for x: int in range(origin.x + 1, origin.x + size.x - length):
+	for y: int in range(room.position.y + 1, room.end.y - 1):
+		for x: int in range(room.position.x + 1, room.end.x - length):
 			var free := true
 			for i: int in length:
 				if map.tile(Vector2i(x + i, y)) != ".":
@@ -475,25 +466,9 @@ func _check_training() -> void:
 	print("TREINO: sala de teste -> ", _scene_name())
 
 
-## Tutorial: o antigo capítulo 1, avulso, a partir do treino, sem gravar.
-func _check_tutorial() -> void:
-	get_tree().change_scene_to_file(Flow.TRAINING_SCENE)
-	await _frames(10)
-	await _press("Dungeon de teste")
-	await _frames(10)
-	var chapter := _scene() as Chapter
-	var player := chapter.player()
-	print(
-		(
-			"TUTORIAL: -> %s, nome %s, contínuo %s, bomba %s"
-			% [_scene_name(), chapter.mode_text(), Progress.active, player.has_tool(Item.Id.BOMB)]
-		)
-	)
-
-
-## Continuar: o jogo salvo volta ao mundo com os capítulos vencidos.
+## A volta ao mundo com o progresso da sessão: os capítulos vencidos. O arquivo tem um teste
+## próprio (tools/save_test.gd).
 func _check_continue() -> void:
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)
@@ -520,18 +495,13 @@ func _check_neighbor_plates(first: MessagePlate, second: MessagePlate, player: P
 	player.global_position = second.global_position
 	await _frames(MessagePlate.FADE_TICKS + 5)
 	var after: Array = [first.get("_shown"), second.get("_shown")]
-	print("TESTE: entre duas placas %s, na segunda %s" % [between, after])
+	print("INÍCIO: entre duas placas %s, na segunda %s" % [between, after])
 
 
-## A dungeon de teste a partir do mundo: o jogo novo começa na clareira do
-## sul, com as placas de mensagem no chão, a entrada 0 leva à dungeon de teste
-## como treino (sem as ferramentas nem a vida do jogo), a placa de mensagem
-## mostra o texto só com o personagem em cima e sem parar o jogo, e vencer
-## grava a dungeon como vencida sem mudar ferramentas nem vida.
-func _check_practice() -> void:
+## O mundo de um jogo novo: o Giorgino na clareira do sul, com as placas de mensagem no chão,
+## e o texto de uma placa só, a que está debaixo dele.
+func _check_world_start() -> void:
 	Progress.start_new()
-	Progress.tools = Item.bit(Item.Id.BOMB)
-	Progress.max_health = 10
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
 	var world := _scene()
@@ -541,26 +511,37 @@ func _check_practice() -> void:
 	var world_plates: Array = world.get("_plates")
 	print(
 		(
-			"TESTE: jogo novo no início %s, placas no mundo %d, entrada 0 modo %d"
-			% [
-				player.global_position.distance_to(start) < 4.0,
-				world_plates.size(),
-				_entrance(0).mode
-			]
+			"INÍCIO: jogo novo no início %s, placas no mundo %d"
+			% [player.global_position.distance_to(start) < 4.0, world_plates.size()]
 		)
 	)
 	await _check_neighbor_plates(world_plates[0], world_plates[1], player)
-	await _walk_into(_entrance(0), player)
+
+
+## O tutorial, que só se abre no menu do título (pedido de Marcelo em 2026-12-26): avulso, com
+## as ferramentas e a vida dele mesmo, sem mudar a partida em curso nem a salva. A placa de
+## mensagem mostra o texto só com o personagem em cima e sem parar o jogo, e do fim se volta
+## ao menu.
+func _check_tutorial() -> void:
+	Progress.start_new()
+	Progress.tools = Item.bit(Item.Id.BOMB)
+	Progress.max_health = 10
+	SaveGame.save(get_tree())
+	var saved := FileAccess.get_file_as_string(SaveGame.path)
+	var before := Progress.snapshot()
+	Flow.go_to_title(get_tree())
+	await _frames(20)
+	await _press("Tutorial")
 	await _frames(20)
 	var chapter := _scene() as Chapter
-	player = chapter.player()
+	var player := chapter.player()
 	print(
 		(
-			"TESTE: entrada 0 -> %s, %s, treino %s, bomba %s, vida %d"
+			"TUTORIAL: do menu -> %s, nome %s, contínuo %s, bomba %s, vida %d"
 			% [
 				_scene_name(),
 				chapter.mode_text(),
-				Progress.practice,
+				Progress.active,
 				player.has_tool(Item.Id.BOMB),
 				player.max_health,
 			]
@@ -583,26 +564,20 @@ func _check_practice() -> void:
 	await _frames(MessagePlate.FADE_TICKS + 5)
 	print(
 		(
-			"TESTE: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
+			"TUTORIAL: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
 			% [plates.size(), empty, shown, running, plate.get("_shown") == 0]
 		)
 	)
 	await _play(ChapterData.TUTORIAL)
 	await _frames(60)
-	await _press("Voltar ao mundo")
-	world = _scene()
-	player = Player.find(get_tree())
-	var entrance := _entrance(0)
+	await _press("Menu principal")
 	print(
 		(
-			"TESTE: vencida %s, -> %s, na entrada %s, ferramentas %d, vida %d, modo %d"
+			"TUTORIAL: vencido -> %s, a partida não mudou %s, nem a salva %s"
 			% [
-				Progress.is_done(ChapterData.TUTORIAL),
 				_scene_name(),
-				entrance != null and player.global_position == entrance.exit_position(),
-				Progress.tools,
-				Progress.max_health,
-				entrance.mode if entrance else -1,
+				Progress.snapshot() == before,
+				FileAccess.get_file_as_string(SaveGame.path) == saved,
 			]
 		)
 	)
@@ -687,7 +662,7 @@ func _check_randomized() -> void:
 	await _frames(4)
 	chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(4)
-	var recorded := Progress.was_opened(3, location)
+	var recorded := Progress.was_opened(3, chest)
 	Flow.leave_chapter(get_tree())
 	await _frames(10)
 	player = Player.find(get_tree())
@@ -703,7 +678,6 @@ func _check_randomized() -> void:
 			% [location, item_name, recorded, reopened, Progress.tools]
 		)
 	)
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)
@@ -807,9 +781,7 @@ func _play(chapter_number: int) -> void:
 		await _frames(10)
 		for step: int in 16:
 			var action: String = ACTIONS[step % ACTIONS.size()]
-			Input.action_press(action)
-			await _frames(4)
-			Input.action_release(action)
+			await _hold(action, 4)
 			await _frames(4)
 		for actor: Node in rooms[room]:
 			if actor is Boss and is_instance_valid(actor):
@@ -844,7 +816,7 @@ func _beat_boss(boss: Boss) -> void:
 
 ## Casa de chão mais perto do centro da sala, que pode ter mais de uma tela.
 func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
-	var center := (room.position * 2 + room.size) * Vector2i(20, 10) / 2
+	var center := room.get_center()
 	for radius: int in 20:
 		for dy: int in range(-radius, radius + 1):
 			for dx: int in range(-radius, radius + 1):

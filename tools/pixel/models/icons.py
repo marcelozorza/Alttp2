@@ -4,14 +4,16 @@ import math
 
 import numpy as np
 
+from .. import palette
 from ..sdf import Material, Model
 from . import giorgino, items, objects
 from .items import COLLAR, GOLD, RED, STEEL
-from .props import DARK_WOOD, grain
+from .props import grain
 
 BLADE = Material("steel", gloss=0.6, shift=0.18)
 CURSED = Material("magenta", gloss=0.6, shift=0.12)
-LEATHER = Material("brown", shift=0.18, gloss=0.3)
+# A mesma fita da guia lançada (items/leash.gd).
+STRAP = Material("pink", shift=0.02, gloss=0.3)
 
 
 def sword(blade=BLADE):
@@ -28,8 +30,8 @@ def sword(blade=BLADE):
     return m
 
 
-def bomb():
-    return resized(items.bomb(0.12), 1.12, (-1.4, -12.4, 0))
+def bomb(shell=items.IRON):
+    return resized(items.bomb(0.12, shell), 1.12, (-1.4, -12.4, 0))
 
 
 def resized(model, scale, at=(0, 0, 0)):
@@ -41,8 +43,8 @@ def resized(model, scale, at=(0, 0, 0)):
     return out
 
 
-def boomerang():
-    return resized(items.boomerang(0.0), 1.0)
+def frisbee():
+    return items.frisbee(0.0, tilt=58.0, lean=-16.0)
 
 
 def spring():
@@ -59,28 +61,12 @@ def spring():
 
 
 def fan():
-    """Ventarola de papel azul, com varetas."""
     m = Model()
-
-    def paper(local, _model, _part):
-        x, y = local[:, 0], local[:, 1] + 13
-        a = np.arctan2(x, y)
-        far = np.hypot(x, y)
-        ribs = np.abs((a / 0.30) % 1.0 - 0.5) > 0.38
-        band = far > 24.6
-        light = (far > 15.5) & (far < 18.5)
-        return {"bone": band}, np.where(band, 0.08, np.where(ribs, -0.16, np.where(light, 0.20, 0.02))).astype(np.float32)
-
-    leaf = Material("blue", shift=0.06, paint=paper, contrast=0.8)
     m.push((1.0, 1.0, 0), (0, 0, 24), 0.88)
-    for i in range(9):
-        a = math.radians(-52 + i * 13)
-        m.limb((math.sin(a) * 8, -13 + math.cos(a) * 8, 0), (math.sin(a) * 24.4, -13 + math.cos(a) * 24.4, 0), 1.4, 3.3, leaf)
-    for side in (-1, 1):
-        a = math.radians(side * 56)
-        m.limb((0, -13, 0.6), (math.sin(a) * 25, -13 + math.cos(a) * 25, 0.6), 1.3, 1.5, DARK_WOOD)
-    m.ball((0, -13, 1.6), 2.6, GOLD)
     m.limb((0, -14, 0), (0, -18, 0), 1.4, 1.2, RED)
+    m.push((0, -13, 0))
+    items.fan(m)
+    m.pop()
     m.pop()
     return m
 
@@ -119,18 +105,29 @@ def ears():
 
 
 def leash():
-    """Guia enrolada, com a coleira vermelha na ponta."""
+    """Guia retrátil de passeio: a caixa com o vão da mão e o carretel, marcado com uma pata, a
+    fita que sai dela e o mosquetão na ponta. Enrolada e com a coleira na ponta, ela virava duas
+    argolas soltas ou uma chupeta."""
     m = Model()
-    m.push((3.4, 3.8, 0), (74, 0, 0))
-    m.ring((0, 0, 0), 9.0, 1.7, LEATHER)
-    m.ring((0.8, -1.8, 0.8), 7.4, 1.6, LEATHER)
-    m.pop()
-    m.limb((-3.6, -2.4, 1.4), (-7.0, -7.0, 2), 1.6, 1.5, LEATHER)
-    m.push((-8.4, -9.4, 2), (60, 0, 0))
-    m.ring((0, 0, 0), 5.2, 2.0, COLLAR)
-    m.pop()
-    m.ball((-8.4, -13.6, 5), 2.3, GOLD)
+    shell, hook = Material("teal", gloss=0.6, shift=-0.02), Material("steel", gloss=0.8, shift=0.10)
+    with m.push((4.0, 7.0, 0), (0, 0, -38), 0.92):
+        _bent(m, [(-5.8, -3.0), (-6.6, 6.0), (-3.6, 11.0), (3.6, 11.4), (7.0, 7.0), (6.6, -2.0)], 2.5, shell, 1.0)
+        m.cylinder((0, -4.6, 0), 9.4, 3.6, shell, rot=(90, 0, 0), round=1.8)
+        m.cylinder((0, -4.6, 3.4), 6.0, 0.9, Material("bone", shift=0.16), rot=(90, 0, 0), round=0.4)
+        m.stamp((0, -4.6, 5.0), ["..k.k..", "k.k.k.k", "k.....k", "..kkk..", ".kkkkk.", ".kk.kk."], {"k": palette.RAMPS["teal"][0]}, depth=9)
+    turn = [math.radians(a) for a in range(90, 271, 20)]
+    _bent(m, [(-4.0, -0.6)] + [(-8.8 + 4.4 * math.cos(a), -5.0 + 4.4 * math.sin(a)) for a in turn] + [(3.4, -9.4)], 1.7, STRAP)
+    with m.push((4.0, -9.4, 1.0), (0, 0, 82)):
+        m.limb((0, 1.0, 0), (0, -2.0, 0), 2.0, 2.0, hook)
+        turn = [math.radians(a) for a in range(90, 346, 15)]
+        _bent(m, [(4.5 * math.cos(a), -8.0 + 5.2 * math.sin(a)) for a in turn], 1.2, hook)
     return m
+
+
+def _bent(m, points, radius, material, blend=0.0):
+    """Um tubo que passa pelos pontos, no plano do ícone."""
+    for a, b in zip(points, points[1:]):
+        m.limb((*a, 0), (*b, 0), radius, radius, material, blend)
 
 
 def fusion():
@@ -167,4 +164,20 @@ def clock():
     m.cylinder((0, 14.0, -2.0), 3.4, 1.4, GOLD, round=0.8)
     with m.push((0, -2.4, -2.0), (0, 0, -40)):
         m.cylinder((0, 14.0, 0), 1.9, 1.5, GOLD, round=0.7)
+    return m
+
+
+def hourglass():
+    """Ampulheta, para o tempo do jogo inteiro. Sem colunas dos lados, que fechavam a cintura
+    do vidro e a deixavam com cara de lanterna."""
+    m = Model()
+    pane, sand = Material("steel", shift=0.12, gloss=0.9), Material("orange", shift=0.12, gloss=0.2)
+    for side in (-1, 1):
+        m.cylinder((0, side * 13.2, 0), 10.6, 1.9, GOLD, round=1.2)
+        m.ball((0, side * 6.8, 0), (8.2, 6.4, 8.2), pane)
+    m.cylinder((0, 0, 0), 2.0, 2.0, pane)
+    # O resto da areia em cima, o fio que cai e o monte embaixo.
+    m.ball((0, 4.4, 1.6), (5.4, 2.8, 6.9), sand)
+    m.limb((0, 2.0, 2.0), (0, -5.0, 6.8), 0.75, 0.75, sand)
+    m.ball((0, -8.6, 1.2), (7.5, 4.6, 7.8), sand)
     return m

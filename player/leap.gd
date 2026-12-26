@@ -18,6 +18,20 @@ const LEDGE_SEARCH := [
 	0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6, -7, 7, -8, 8, -9, 9, -10, 10, -11, 11, -12, 12
 ]
 
+## A mola do ícone, que aparece sob os pés e se solta no ar, e a poeira que as patas levantam
+## na saída e no pouso, uma sequência para cada piso. DIRT é a do mundo aberto.
+const SPRING := preload("res://art/boing.res")
+const DUST := preload("res://art/step_dust.res")
+const DIRT := &"dirt"
+## Onde a poeira sobe, a partir das patas: num ponto só na saída, e dos dois lados no pouso,
+## que o corpo esconde. O pulo da mola forte, duas vezes mais alto, levanta mais.
+const LIFTOFF: Array[Vector2] = [Vector2.ZERO]
+const STRONG_LIFTOFF: Array[Vector2] = [Vector2(-8.0, 1.0), Vector2(8.0, 1.0)]
+const TOUCHDOWN: Array[Vector2] = [Vector2(-9.0, 1.0), Vector2(9.0, 1.0)]
+const STRONG_TOUCHDOWN: Array[Vector2] = [
+	Vector2(-9.0, 2.0), Vector2(9.0, 2.0), Vector2(-19.0, -1.0), Vector2(19.0, -1.0)
+]
+
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
 ## pouco abaixo (41 px para 44). Precisa passar da altura dos degraus, que é
 ## de 32 pixels.
@@ -38,6 +52,8 @@ var _speed := 0.0
 ## pulo, os da mola comum, que também regem a queda de um degrau.
 var _peak := 0.0
 var _air_time := 0.0
+## O som do próximo pouso.
+var _landing := &"land"
 ## No ar, ou no chão ainda em cima de um inimigo.
 var _passing_enemies := false
 
@@ -54,6 +70,11 @@ func is_airborne() -> bool:
 	return height > 0.0 or _speed > 0.0
 
 
+## No ar pelo pulo da mola forte.
+func is_strong() -> bool:
+	return is_airborne() and _peak > jump_height
+
+
 ## Quanto do pulo já passou, pela velocidade: 0 no impulso, meio no alto e 1 ao tocar o
 ## chão. Quem desce de um degrau começa do meio, e quem flutua sem pular fica nele.
 func progress() -> float:
@@ -65,7 +86,16 @@ func jump(strong: bool) -> void:
 	_peak = strong_jump_height if strong else jump_height
 	_air_time = strong_jump_time if strong else jump_time
 	_speed = 4.0 * _peak / _air_time
+	_landing = &"land_strong" if strong else &"land"
 	Sfx.play(&"jump_strong" if strong else &"jump")
+	_raise_dust(STRONG_LIFTOFF if strong else LIFTOFF)
+	OneShot.under(_player, SPRING, &"pop_strong" if strong else &"pop", _soles())
+
+
+## Chega do andar de cima, com os pés a esta altura do chão.
+func drop_from(top: float) -> void:
+	height = top
+	_landing = &"land_deep"
 
 
 ## Gravidade do pulo, calculada para que a altura e o tempo no ar sejam os
@@ -78,9 +108,50 @@ func fall(delta: float) -> void:
 	if height <= 0.0:
 		height = 0.0
 		_speed = 0.0
+		_touch(STRONG_TOUCHDOWN if _peak > jump_height else TOUCHDOWN, _landing)
 		_peak = jump_height
 		_air_time = jump_time
-		Sfx.play(&"land")
+		_landing = &"land"
+
+
+## A poeira de quem sai do chão sem pular, no voo planado.
+func kick_dust() -> void:
+	_raise_dust(TOUCHDOWN)
+
+
+## Volta ao chão de quem voava, das orelhas ou do voo planado, no tick em que as patas encostam.
+func touch_down() -> void:
+	if not _player.is_dead():
+		_touch(TOUCHDOWN, &"land")
+
+
+## A poeira e o som das patas saem juntos. Sobre um buraco, ele cai, e não há pouso.
+func _touch(places: Array[Vector2], sound: StringName) -> void:
+	if _is_over_floor():
+		_raise_dust(places)
+		Sfx.play(sound)
+
+
+func _soles() -> Vector2:
+	return _player.global_position + Vector2(0.0, PlayerArt.SOLE)
+
+
+## Diz se há piso embaixo dele. O mundo aberto não tem buraco.
+func _is_over_floor() -> bool:
+	var chapter := Chapter.find(get_tree())
+	return not chapter or chapter.map.is_firm(ChapterMap.cell_of(_player.global_position))
+
+
+## Poeira rasteira, da cor do piso. Sobre um buraco não há piso.
+func _raise_dust(places: Array[Vector2]) -> void:
+	if not _is_over_floor():
+		return
+	var chapter := Chapter.find(get_tree())
+	var clip := DIRT
+	if chapter:
+		clip = StringName(chapter.theme_of(ChapterMap.cell_of(_player.global_position)).name)
+	for place: Vector2 in places:
+		OneShot.spawn(_player, DUST, clip, _soles() + place, false)
 
 
 ## Degraus altos. Encostado na face vindo do sul, com a mola e alto o bastante,

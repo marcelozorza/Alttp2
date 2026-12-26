@@ -1,133 +1,170 @@
 class_name MineTrack
 extends RefCounted
-## Os trilhos pelo chão da mina. De cada passagem aberta de uma tela sai uma via
-## até o meio dela, e ali as vias entram na plataforma giratória, fazem a curva
-## ou seguem em frente. A que encontra um buraco ou alguma coisa do jogo acaba
+## Os trilhos pelo chão da mina: as peças que desenham a rede de caminhos de uma sala
+## (FloorPath). Onde a rede dobra, a via faz a curva, e o ramo que chega a uma reta entra nela
+## por uma chave. Duas dobras perto uma da outra, para lados contrários, viram um desvio em
+## S. Nas plataformas giratórias a via entra pelo aro, e a que não leva a lugar nenhum acaba
 ## quebrada. É só desenho, sem colisão. O canal do bloco pesado é o RailView.
 
-## As peças (tools/pixel/track.py), em casas: quatro retas em pé na primeira
-## linha, quatro deitadas na segunda, as pontas na terceira e as curvas embaixo.
+## As peças na folha (tools/pixel/track.py), em casas: as retas, em pé na primeira linha e
+## deitadas na segunda, o cruzamento e as pontas, quatro quebradas e quatro que entram na
+## plataforma, pelo lado de onde a via vem.
 const STRAIGHTS := 4
+const CROSSING := Rect2(4, 0, 2, 2)
 const ENDS_ROW := 2
-const CURVES_ROW := 3
-## De onde vem cada via, na ordem das pontas. As que entram na plataforma ficam
-## depois das quebradas.
-const WAYS: Array[Vector2i] = [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
-## As vias que cada curva liga, na ordem da folha, o raio dela e o lado do
-## desenho, que passa meia casa do meio da tela.
+const DOCKS := 4
+## Onde começam as curvas de uma casa de raio e as de duas, quatro de lado a lado pelas vias
+## que ligam. Embaixo delas, as chaves da via deitada e depois as da via em pé. O desenho
+## passa meia casa do meio das vias.
+const CURVES: Array[Vector2] = [Vector2(10, 0), Vector2(0, 3)]
 const TURNS: Array[Vector2i] = [Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
-const CURVE := 2
-const BEND := 2.5
+## Onde começam os desvios de uma, de duas e de três casas para o lado, aos pares: o que
+## desce para a direita e o que sobe. Todos andam SWAY casas, metade antes do meio.
+const LEVEL_SWAYS: Array[Vector2] = [Vector2(10, 4.5), Vector2(10, 6.5), Vector2(10, 9.5)]
+const UPRIGHT_SWAYS: Array[Vector2] = [Vector2(0, 10.5), Vector2(4, 10.5), Vector2(10, 13.5)]
+const SWAY := 4
 
 ## [pedaço da folha, canto no mundo], os dois em pixels do mundo.
 var pieces: Array[Array] = []
-## As casas por onde a via passa, as chaves de um dicionário de Vector2i.
-var cells := {}
 
-var _map: ChapterMap
-
-
-## has_table diz se uma casa fica embaixo de uma plataforma giratória.
-func _init(map: ChapterMap, area: Rect2i, has_table: Callable) -> void:
-	_map = map
-	for screen: Rect2i in ChapterRooms.screens_in(area):
-		_lay_screen(screen.get_center(), has_table.call(screen.get_center()))
+var _path: FloorPath
+## Os passos da rede que ainda não têm desenho, pelo vértice de cima ou da esquerda.
+var _bare: Dictionary[Vector3i, bool] = {}
 
 
-## As vias de uma tela. has_table diz se o meio dela tem a plataforma.
-func _lay_screen(middle: Vector2i, has_table: bool) -> void:
-	# Até que distância do meio cada via chega, em casas. Zero é o meio.
-	var ends := {}
-	for way: Vector2i in WAYS:
-		var from := _half(way)
-		var to := from
-		while to > 0 and _carries(_spot(middle, way, to - 1)):
-			to -= 1
-		if to < from:
-			ends[way] = to
-	var whole := WAYS.filter(func(way: Vector2i) -> bool: return ends.get(way, -1) == 0)
-	var turns := false
-	if whole.size() == 2 and whole[0] != -whole[1] and not has_table:
-		turns = _is_open(middle, whole[0] + whole[1])
-	if turns:
-		_bend(middle, whole[0] + whole[1])
-	for way: Vector2i in ends:
-		var end := WAYS.find(way)
-		if ends[way] > 0:
-			_lay(middle, way, ends[way], end)
-		elif has_table:
-			_lay(middle, way, 1, WAYS.size() + end)
-		elif turns:
-			_lay(middle, way, CURVE)
-		elif _passes(way, whole):
-			_lay(middle, way, 0)
-		else:
-			# Sozinha, ou de lado para uma via que passa direto.
-			_lay(middle, way, mini(whole.size() - 1, 1), end)
+func _init(path: FloorPath) -> void:
+	_path = path
+	var bends: Array[Vector2i] = []
+	for vertex: Vector2i in path.links:
+		for way: int in [FloorPath.Way.RIGHT, FloorPath.Way.DOWN]:
+			if _goes(vertex, way):
+				_bare[Vector3i(vertex.x, vertex.y, way)] = true
+		if FloorPath.bends(path.links[vertex]):
+			bends.append(vertex)
+	for vertex: Vector2i in bends:
+		_lay_sway(vertex)
+	for vertex: Vector2i in bends:
+		_lay_bend(vertex)
+	for step: Vector3i in _bare:
+		_lay_straight(Vector2i(step.x, step.y), step.z)
+	for vertex: Vector2i in path.docks:
+		_add_step(Vector2(DOCKS + (path.docks[vertex] ^ 2), ENDS_ROW), vertex, path.docks[vertex])
 
 
-## Verdadeiro na via que segue em frente pelo meio. Quando duas se cruzam, só a
-## deitada passa.
-static func _passes(way: Vector2i, whole: Array[Vector2i]) -> bool:
-	var crosses := whole.has(Vector2i.LEFT) and whole.has(Vector2i.RIGHT)
-	return whole.has(-way) and (way.x != 0 or not crosses)
+## Verdadeiro se a rede segue de um vértice num sentido.
+func _goes(vertex: Vector2i, way: int) -> bool:
+	return _path.links.get(vertex, 0) >> way & 1
 
 
-## Do meio da tela à borda dela, em casas.
-static func _half(way: Vector2i) -> int:
-	var half := ChapterRooms.ROOM_TILES / 2
-	return half.x if way.x != 0 else half.y
+## O passo que sai de um vértice num sentido, como está em _bare.
+static func _step(vertex: Vector2i, way: int) -> Vector3i:
+	if way == FloorPath.Way.UP or way == FloorPath.Way.LEFT:
+		vertex += FloorPath.WAYS[way]
+		way ^= 2
+	return Vector3i(vertex.x, vertex.y, way)
 
 
-## O canto da peça que fica a away casas do meio, em casas do mapa. A via tem uma
-## casa de largura e corre em cima da linha entre duas.
-static func _spot(middle: Vector2i, way: Vector2i, away: int) -> Vector2:
-	return Vector2(middle) + Vector2(way) * (away + 0.5) - Vector2(0.5, 0.5)
+## Quantos passos sem desenho uma peça pode tomar a partir de uma dobra. Até a dobra
+## seguinte, cada uma fica com a metade, e a ponta quebrada guarda o último.
+func _room(vertex: Vector2i, way: int) -> int:
+	var steps := 0
+	while _bare.has(_step(vertex, way)):
+		steps += 1
+		vertex += FloorPath.WAYS[way]
+		if FloorPath.bends(_path.links[vertex]):
+			return maxi(steps / 2, 1)
+	return steps - int(_path.breaks.has(vertex))
 
 
-## Verdadeiro onde as duas casas embaixo da peça são chão comum, sem nada do
-## jogo. As portas ficam por cima da via.
-func _carries(spot: Vector2) -> bool:
-	for cell: Vector2i in [Vector2i(spot.floor()), Vector2i(spot.ceil())]:
-		var is_door := ChapterMap.is_slot(_map.tile(cell)) and not _map.is_ledge(cell)
-		if not (is_door or _map.is_clear(cell)) or _map.height_level(cell) != 0:
-			return false
-	return true
+func _use(vertex: Vector2i, way: int, steps: int) -> void:
+	for i: int in steps:
+		_bare.erase(_step(vertex, way))
+		vertex += FloorPath.WAYS[way]
 
 
-## Verdadeiro se a curva cabe no chão entre as duas vias.
-func _is_open(middle: Vector2i, turn: Vector2i) -> bool:
-	return ChapterMap.cells_in(_corner_of(middle, turn)).all(
-		func(cell: Vector2i) -> bool: return _map.is_clear(cell) and _map.height_level(cell) == 0
+## Duas dobras seguidas para lados contrários, a três casas uma da outra ou menos, com espaço
+## antes e depois.
+func _lay_sway(vertex: Vector2i) -> void:
+	var ways := _ways_of(vertex)
+	if ways.size() != 2:
+		return
+	for i: int in 2:
+		var out: int = ways[i]
+		var across: int = ways[1 - i]
+		var other := vertex
+		var aside := 0
+		while aside < LEVEL_SWAYS.size() and _bare.has(_step(other, across)):
+			other += FloorPath.WAYS[across]
+			aside += 1
+			if FloorPath.bends(_path.links[other]):
+				break
+		var back := out ^ 2
+		if _path.links[other] != (1 << (across ^ 2) | 1 << back):
+			continue
+		if aside > 1 and mini(_room(vertex, out), _room(other, back)) < SWAY / 2:
+			continue
+		_use(vertex, across, aside)
+		_use(vertex, out, SWAY / 2)
+		_use(other, back, SWAY / 2)
+		var from := vertex + FloorPath.WAYS[out] * SWAY / 2
+		var to := other + FloorPath.WAYS[back] * SWAY / 2
+		var is_level := out % 2 == 1
+		var rises := int(signi(to.x - from.x) != signi(to.y - from.y))
+		var size := Vector2(SWAY, aside + 1) if is_level else Vector2(aside + 1, SWAY)
+		var sheet := LEVEL_SWAYS[aside - 1] if is_level else UPRIGHT_SWAYS[aside - 1]
+		var corner := Vector2(from.min(to)) - (Vector2(0, 0.5) if is_level else Vector2(0.5, 0))
+		_add(Rect2(sheet + Vector2(size.x * rises, 0), size), corner)
+		return
+
+
+## A curva, a chave ou o cruzamento de um vértice.
+func _lay_bend(vertex: Vector2i) -> void:
+	var ways := _ways_of(vertex).filter(
+		func(way: int) -> bool: return _bare.has(_step(vertex, way))
 	)
+	if ways.size() == 4:
+		for way: int in ways:
+			_use(vertex, way, 1)
+		_add(CROSSING, Vector2(vertex) - Vector2.ONE)
+		return
+	if ways.size() < 2 or ways[0] ^ ways[1] == 2 and ways.size() == 2:
+		return
+	# Na chave, o ramo é a via sem outra em frente, e ele entra na reta pelo lado mais folgado.
+	var row := 0
+	if ways.size() == 3:
+		var branch: int = ways.filter(func(way: int) -> bool: return not ways.has(way ^ 2))[0]
+		ways.erase(branch)
+		var side: int = ways[0] if _room(vertex, ways[0]) > _room(vertex, ways[1]) else ways[1]
+		ways = [side, branch]
+		row = 1 if side % 2 == 1 else 2
+	var radius := mini(mini(_room(vertex, ways[0]), _room(vertex, ways[1])), CURVES.size())
+	_use(vertex, ways[0], radius)
+	_use(vertex, ways[1], radius)
+	var turn := FloorPath.WAYS[ways[0]] + FloorPath.WAYS[ways[1]]
+	var side_size := radius + 0.5
+	var from := CURVES[radius - 1] + Vector2(TURNS.find(turn), row) * side_size
+	var corner := Vector2(vertex) - Vector2(0.5, 0.5) + Vector2(turn.mini(0)) * (radius - 0.5)
+	_add(Rect2(from, Vector2(side_size, side_size)), corner)
 
 
-static func _corner_of(middle: Vector2i, turn: Vector2i) -> Rect2i:
-	return Rect2i(middle + turn.mini(0) * CURVE, Vector2i(CURVE, CURVE))
+func _ways_of(vertex: Vector2i) -> Array:
+	return range(FloorPath.WAYS.size()).filter(func(way: int) -> bool: return _goes(vertex, way))
 
 
-## As retas da borda da tela até to casas do meio. Com end, a última peça é essa
-## ponta da folha.
-func _lay(middle: Vector2i, way: Vector2i, to: int, end := -1) -> void:
-	for away: int in range(to, _half(way)):
-		var spot := _spot(middle, way, away)
-		var cell := Vector2i(spot.floor())
-		var from := Vector2i(CellLot.chance(cell, 11) % STRAIGHTS, 0 if way.x == 0 else 1)
-		if end >= 0 and away == to:
-			from = Vector2i(end, ENDS_ROW)
-		_add(Rect2(from, Vector2.ONE), spot)
-		cells[cell] = true
-		cells[Vector2i(spot.ceil())] = true
+func _lay_straight(vertex: Vector2i, way: int) -> void:
+	var from := Vector2(CellLot.pick(vertex, 11, STRAIGHTS), way % 2)
+	for end: Vector2i in [vertex, vertex + FloorPath.WAYS[way]]:
+		if _path.breaks.has(end):
+			from = Vector2(_ways_of(end)[0], ENDS_ROW)
+	_add_step(from, vertex, way)
 
 
-func _bend(middle: Vector2i, turn: Vector2i) -> void:
-	var from := Vector2(TURNS.find(turn) * BEND, CURVES_ROW)
-	var spot := Vector2(middle) - Vector2(0.5, 0.5) + Vector2(turn.mini(0)) * (CURVE - 0.5)
-	_add(Rect2(from, Vector2(BEND, BEND)), spot)
-	for cell: Vector2i in ChapterMap.cells_in(_corner_of(middle, turn)):
-		cells[cell] = true
+## Põe uma peça de uma casa em cima do passo que sai de um vértice.
+func _add_step(from: Vector2, vertex: Vector2i, way: int) -> void:
+	var corner := Vector2(vertex) + FloorPath.WAYS[way] / 2.0 - Vector2(0.5, 0.5)
+	_add(Rect2(from, Vector2.ONE), corner)
 
 
-func _add(piece: Rect2, spot: Vector2) -> void:
+func _add(piece: Rect2, corner: Vector2) -> void:
 	var tile := TileAtlas.TILE
-	pieces.append([Rect2(piece.position * tile, piece.size * tile), spot * tile])
+	pieces.append([Rect2(piece.position * tile, piece.size * tile), corner * tile])

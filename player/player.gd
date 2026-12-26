@@ -34,6 +34,8 @@ extends MomentumBody
 
 ## Perdeu toda a vida. A cena mostra a tela de derrota.
 signal died
+## Caiu por um buraco e já está no andar de baixo, no ar.
+signal fell_through
 
 enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
 
@@ -51,18 +53,23 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
 const FALL_TICKS := PitFall.TICKS
+## Altura de que chega quem caiu no andar de baixo, em pixels.
+const DROP_HEIGHT := 72.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
-@export_range(20.0, 600.0, 1.0) var walk_speed := 180.0
+@export_range(20.0, 600.0, 1.0) var walk_speed := 216.0
+## Velocidade no pulo e no voo das orelhas. Separada da do andar porque a largura dos buracos
+## e a força do vento contam com ela: é o que decide até onde cada item leva.
+@export_range(20.0, 600.0, 1.0) var air_speed := 180.0
 ## Segundos para ir do repouso à velocidade máxima. Zero é arranque instantâneo.
 @export_range(0.0, 1.0, 0.01) var acceleration_time := 0.0
 ## Segundos para parar a partir da velocidade máxima. Zero é parada instantânea.
 @export_range(0.0, 1.0, 0.01) var deceleration_time := 0.0
 ## No chão de gelo: segundos para ir do repouso à velocidade máxima, e para
 ## parar a partir dela.
-@export_range(0.0, 3.0, 0.01) var ice_acceleration_time := 0.6
-@export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.2
+@export_range(0.0, 3.0, 0.01) var ice_acceleration_time := 0.5
+@export_range(0.0, 3.0, 0.01) var ice_stop_time := 1.0
 
 @export_group("Batidas")
 ## Velocidade, em pixels por segundo, abaixo da qual o personagem recupera o
@@ -77,8 +84,7 @@ const FALL_TICKS := PitFall.TICKS
 @export_group("Vida")
 ## Pontos de vida.
 @export_range(1, 40, 1) var max_health := 6
-## Teto da vida máxima. Passado o teto, um coração só enche a vida. Duas
-## linhas de HEALTH_ROW pontos no HUD.
+## Teto da vida máxima. Passado o teto, um coração só enche a vida.
 @export_range(6, 40, 1) var max_health_cap := 24
 ## Pontos de vida ganhos com cada coração.
 @export_range(1, 6, 1) var heart_bonus := 2
@@ -123,6 +129,8 @@ var on_ice := false
 ## voo enquanto o ritmo dura, a guia retrátil enquanto puxa. O buraco só
 ## derruba quem não está flutuando (is_floating).
 var floating_sources := 0
+## Verdadeiro com o céu aberto embaixo dele, onde não há sombra (GroundShadow).
+var over_sky := false
 var state := State.WALK
 
 var _state_tick := 0
@@ -131,8 +139,9 @@ var _invincible_until_tick := 0
 ## Tick em que o aviso de vida baixa toca. Zero quando não há aviso à espera.
 var _low_health_tick := 0
 var _tools := 0
-## Onde o Giorgino volta depois de cair num buraco.
+## Onde o Giorgino volta depois de cair num buraco, e se é no andar de baixo.
 var _fall_back := Vector2.ZERO
+var _falls_through := false
 
 @onready var art: PlayerArt = $Visual
 @onready var sword: Sword = $Visual/Sword
@@ -185,9 +194,7 @@ func _physics_process(delta: float) -> void:
 	move_with_impacts()
 	leap.fall(delta)
 	art.refresh()
-	var flicker := is_invincible() and not is_dead() and Clock.tick % 6 < 3
-	# Só o corpo pisca. O sopro e o fogo que saem dele, não.
-	art.modulate.a = 0.3 if flicker else 1.0
+	_look_down()
 
 
 ## Diz se o personagem tem a ferramenta. Recebe um Item.Id.
@@ -204,6 +211,7 @@ func tool_bits() -> int:
 ## ferramentas e a vida máxima, cheia.
 func restore(tools: int, new_max_health: int) -> void:
 	_tools = tools
+	Loadout.place_owned(_tools)
 	max_health = new_max_health
 	health = max_health
 
@@ -214,7 +222,6 @@ func heal(amount: int) -> void:
 	if state == State.DEAD:
 		return
 	health = mini(health + amount, max_health)
-	Sfx.play(&"item_heart")
 
 
 ## Recebe o item de um baú. Uma ferramenta passa a funcionar no seu botão, um
@@ -231,6 +238,7 @@ func give_item(id: int) -> void:
 		Sfx.play(&"item_key")
 	elif id in Item.PERMANENT:
 		_tools = Item.collect(_tools, id)
+		Loadout.place_owned(_tools)
 		Sfx.play(&"item_tool")
 
 
@@ -273,28 +281,34 @@ func is_knocked_back() -> bool:
 
 
 ## Recebe a batida de outro corpo. Uma batida forte arremessa o personagem,
-## a menos que ele esteja caído, caso em que só muda de embalo.
+## a menos que ele esteja caído ou caindo, casos em que só muda de embalo.
 func add_impact_velocity(delta_velocity: Vector2) -> void:
 	velocity += delta_velocity
-	if delta_velocity.length() > recover_speed and not is_dead():
+	if delta_velocity.length() > recover_speed and not _is_down():
 		_enter(State.KNOCKBACK)
 
 
 func _on_impacts(new_velocity: Vector2, rebound: float) -> void:
 	velocity = new_velocity
-	if rebound > recover_speed and not is_dead():
+	if rebound > recover_speed and not _is_down():
 		_enter(State.KNOCKBACK)
 
 
 ## Recebe um ataque. Durante a invencibilidade e correndo, ataques são
 ## ignorados. O empurrão vem separado, pela física da batida. Sem vida, o
 ## personagem cai e avisa a cena, que mostra a tela de derrota.
-func take_hit(amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
-	if state == State.DEAD or is_invincible() or invulnerable:
+func take_hit(amount: int, direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
+	if _is_down() or is_invincible() or invulnerable:
 		return
 	if sprint.invincible and state == State.RUN:
 		return
+	art.spark(direction)
 	_lose_health(ceili(amount * damage_scale))
+
+
+## Sem vida ou caindo num buraco: nenhum golpe o atinge e nada o empurra.
+func _is_down() -> bool:
+	return state == State.DEAD or state == State.FALL
 
 
 ## Tira vida, liga a invencibilidade e, sem vida, derruba o personagem.
@@ -316,7 +330,7 @@ func _lose_health(amount: int) -> void:
 ## Empurrão de vento (mechanics/wind.gd): desloca o personagem sem tirar o
 ## controle dele, parando em paredes.
 func shove(motion: Vector2) -> void:
-	if state != State.DEAD:
+	if not _is_down():
 		move_and_collide(motion)
 
 
@@ -357,13 +371,15 @@ func _charged_attack() -> void:
 
 ## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
 ## controle, e volta em back, com hole_damage pontos a menos e a
-## invencibilidade de um golpe.
-func fall_into_hole(back: Vector2) -> void:
-	if state == State.DEAD or state == State.FALL:
+## invencibilidade de um golpe. Com through, o buraco leva ao andar de baixo: back é
+## onde se cai nele, e a queda não custa vida.
+func fall_into_hole(back: Vector2, through := false) -> void:
+	if _is_down():
 		return
 	_fall_back = back
+	_falls_through = through
 	velocity = Vector2.ZERO
-	Sfx.play(&"fall")
+	Sfx.play(&"fall_through" if through else &"fall")
 	_enter(State.FALL)
 
 
@@ -371,13 +387,18 @@ func _end_fall() -> void:
 	global_position = _fall_back
 	velocity = Vector2.ZERO
 	_enter(State.WALK)
-	if not invulnerable and hole_damage > 0:
+	if _falls_through:
+		leap.drop_from(DROP_HEIGHT)
+		fell_through.emit()
+	elif not invulnerable and hole_damage > 0:
 		_lose_health(hole_damage)
 
 
 func _steer(direction: Vector2, delta: float) -> void:
 	var move_direction := direction
-	var speed := sprint.speed if state == State.RUN else walk_speed
+	var speed := air_speed if is_floating() else walk_speed
+	if state == State.RUN:
+		speed = sprint.speed
 	if sprint.is_tired():
 		speed = sprint.tired_speed
 	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)
@@ -485,7 +506,22 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 	return Vector2.ZERO
 
 
-## Sombra no chão, sob os pés. No pulo ela fica no chão enquanto o corpo sobe.
+## O lugar da sombra no chão, sob os pés. Voando, ela salta a cada batida das orelhas e
+## encolhe até a seguinte.
+func _shadow() -> Rect2:
+	var beat := belt.ears.shadow_beat() if belt.is_flying() else 1.0
+	return GroundShadow.around(SHADOW_CENTER, SHADOW_WIDTH * beat)
+
+
+## No ar, o piso acaba embaixo dele sem que ele mude de estado, e a sombra tem de sumir ali.
+func _look_down() -> void:
+	var over := GroundShadow.is_over_sky(self, _shadow())
+	if over != over_sky:
+		over_sky = over
+		queue_redraw()
+
+
+## A sombra. No pulo ela fica no chão enquanto o corpo sobe.
 func _draw() -> void:
 	if not is_dead() and state != State.FALL:
-		GroundShadow.draw(self, SHADOW_CENTER, SHADOW_WIDTH)
+		GroundShadow.lay(self, _shadow())

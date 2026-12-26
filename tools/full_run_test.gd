@@ -8,8 +8,8 @@ extends PilotTest
 ## Leva perto de 40 s. Com "sem-inimigos" depois de "--", os inimigos do mundo
 ## saem do mapa antes de cada caminhada.
 ##
-## Começa pelo botão Novo jogo da tela de título e joga, na ordem, a dungeon de
-## teste e os capítulos 1 a 8. Para cada um:
+## Começa pelo botão Novo jogo da tela de título e joga, na ordem, os capítulos 1
+## a 8. Para cada um:
 ## - No mundo, confere o modo de cada entrada (a da vez aberta, as seguintes
 ##   trancadas) e anda até ela pelos botões, por um caminho sobre as casas do
 ##   mundo, com os inimigos do mundo no lugar e o Giorgino perdendo vida de
@@ -19,14 +19,10 @@ extends PilotTest
 ##   capítulos anteriores deram, que têm de cobrir as ferramentas de chegada
 ##   dos dados do capítulo (STARTING_TOOLS) e a vida de
 ##   ChapterData.hearts_before. Imprime a conta da dificuldade (DIFICULDADE).
-## - Completa o capítulo. Nos capítulos 4 a 8, segue a rota do piloto
-##   automático (tools/route_plans.gd), pelos botões, de baú em baú até a sala
-##   do chefe (tools/full_run_driver.gd). Na dungeon de teste e nos capítulos
-##   1 a 3, que estão mudando de mapa, usa um atalho: abre cada baú com a
-##   espada, encostado nele, como o teste de fumaça faz, e vai à sala do chefe.
+## - Completa o capítulo pela rota do piloto automático (tools/route_plans.gd),
+##   com os botões, de baú em baú até a sala do chefe (tools/full_run_driver.gd).
 ##   O chefe cai como no teste de fumaça (a luta de cada chefe novo tem teste
-##   próprio). Vai à relíquia (pelos botões, quando há rota) e confere a tela
-##   de fim.
+##   próprio). Vai à relíquia e confere a tela de fim.
 ## - De volta ao mundo, confere que o capítulo contou, que a entrada dele
 ##   mostra a relíquia, que a seguinte abriu, que o Giorgino apareceu na
 ##   entrada com a vida cheia, e que o menu do Select abre e mostra as
@@ -35,10 +31,13 @@ extends PilotTest
 ## última linha diz "INTEIRO: N conferências, M falhas". Não muda nada no
 ## projeto.
 
-const ORDER: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
-## A partir deste capítulo, o teste segue a rota do piloto automático:
-## desde 2026-12-05 todos os capítulos têm rota em tools/route_plans.gd.
-const ROUTED_FROM := 1
+const ORDER: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+## O que fica no L, no R e no lembrete do Select depois de cada dungeon que dá um item novo.
+const BUTTONS_AFTER := {
+	4: [Item.Id.BOOMERANG, Item.Id.NONE, Item.Id.NONE],
+	5: [Item.Id.BOOMERANG, Item.Id.FAN, Item.Id.NONE],
+	6: [Item.Id.BOOMERANG, Item.Id.FAN, Item.Id.EARS],
+}
 const REPLANS := 8
 const SOLID_WORLD := "#~o"
 ## Capítulo em que o Giorgino cai logo na chegada e sai pela tela de derrota,
@@ -85,6 +84,7 @@ func _run() -> void:
 	_check("botão Novo jogo na tela de título", new_game != null)
 	if new_game:
 		new_game.pressed.emit()
+		_button("Com dicas").pressed.emit()
 	var in_world := await _wait_scene(Flow.OVERWORLD_SCENE, 60)
 	_check("Novo jogo leva ao mundo, jogo contínuo", in_world and Progress.active)
 	if in_world:
@@ -113,14 +113,10 @@ func _visit(number: int) -> bool:
 		chapter = _scene() as Chapter
 	_check_arrival(chapter, number)
 	_print_difficulty(chapter, number)
-	if number >= ROUTED_FROM:
-		var stalls: int = await _driver.call("drive", chapter, number)
-		_check("rota do capítulo %d sem travas" % number, stalls == 0, "%d travas" % stalls)
-		# O canil, capítulo 4, dá o osso, o primeiro item além dos três botões.
-		if number == 4:
-			_check_select_hint(chapter.player())
-	else:
-		await _shortcut(chapter)
+	var stalls: int = await _driver.call("drive", chapter, number)
+	_check("rota do capítulo %d sem travas" % number, stalls == 0, "%d travas" % stalls)
+	if BUTTONS_AFTER.has(number):
+		_check_buttons(chapter.player(), number)
 	await _beat_bosses(chapter, number)
 	if not await _take_relic(chapter, number):
 		return false
@@ -141,8 +137,8 @@ func _entrance(world: Node, number: int) -> DungeonEntrance:
 	return null
 
 
-## A entrada da vez aberta, as vencidas com a relíquia e as seguintes
-## trancadas. A dungeon de teste não tranca o capítulo 1.
+## A entrada da vez aberta, as vencidas com a placa de ouro e as seguintes
+## trancadas.
 func _check_entrance_modes(world: Node, number: int) -> void:
 	var modes := []
 	var expected := []
@@ -174,8 +170,7 @@ func _doorstep(entrance: DungeonEntrance) -> Array[Vector2i]:
 	return [cell + Vector2i.LEFT, cell]
 
 
-## Do início, sem item nenhum, há caminho a pé até a frente de cada entrada e
-## até a pedra.
+## Do início, sem item nenhum, há caminho a pé até a frente de cada entrada.
 func _check_world_reach(world: Node) -> void:
 	var player: Player = world.get("_player")
 	var map: ChapterMap = world.get("map")
@@ -189,7 +184,7 @@ func _check_world_reach(world: Node) -> void:
 			continue
 		lengths.append(_world_plan(grid, start, _doorstep(entrance)).size())
 	_check(
-		"mundo: casas a pé do início até cada entrada, 0 a 8: %s" % [lengths],
+		"mundo: casas a pé do início até cada entrada, 1 a 8: %s" % [lengths],
 		not lengths.has(0) and not lengths.has(-1)
 	)
 
@@ -209,6 +204,10 @@ func _walk_to_entrance(world: Node, number: int) -> bool:
 	var health := player.health
 	var reached := await _world_travel(player, map, targets)
 	var ticks := Clock.tick - start_tick
+	# Quem encosta na porta de outra dungeon entra nela, e o mundo sai de cena.
+	if _scene() != world:
+		_check("o caminho até a entrada %d não passa por outra" % number, false)
+		return false
 	_check(
 		"caminho a pé até a entrada %d" % number,
 		reached,
@@ -288,7 +287,7 @@ func _world_travel(player: Player, map: ChapterMap, targets: Array[Vector2i]) ->
 			_release_all()
 			if ChapterMap.cell_of(player.global_position) in targets:
 				return true
-		if player.is_dead():
+		if not is_instance_valid(player) or player.is_dead():
 			return false
 	return false
 
@@ -301,7 +300,7 @@ func _world_follow(player: Player, path: Array[Vector2i]) -> bool:
 		var since := 0
 		var last_health := player.health
 		while true:
-			if player.is_dead():
+			if not is_instance_valid(player) or player.is_dead():
 				_release_all()
 				return false
 			if player.health < last_health:
@@ -375,14 +374,6 @@ func _check_arrival(chapter: Chapter, number: int) -> void:
 	var player := chapter.player()
 	var data := chapter.data
 	var want := Item.bits(data.starting_tools)
-	if number == ChapterData.TUTORIAL:
-		_check("dungeon de teste é treino", Progress.practice)
-		_check(
-			"dungeon de teste com as ferramentas dela",
-			player.tool_bits() == want,
-			"%s" % [_tool_names(player.tool_bits())]
-		)
-		return
 	var missing := want & ~player.tool_bits()
 	_check(
 		"capítulo %d: chega com as ferramentas de chegada dos dados" % number,
@@ -435,47 +426,10 @@ func _print_difficulty(chapter: Chapter, number: int) -> void:
 	)
 
 
-## Atalho da dungeon de teste e dos capítulos 1 a 3: cada baú aberto com a
-## espada, encostado nele, como no teste de fumaça, e o Giorgino na sala do
-## chefe.
-func _shortcut(chapter: Chapter) -> void:
-	var player := chapter.player()
-	player.invulnerable = true
-	var opened := await _open_chests(chapter)
-	_check(
-		"atalho: baús abertos %d/%d" % [opened, chapter.chests().size()],
-		opened == chapter.chests().size()
-	)
-	var goal := chapter.map.find(chapter.data.goal)
-	var room := chapter.rooms.of_cell(goal)
-	player.global_position = _center(_floor_cell(chapter.map, room, goal))
-	player.velocity = Vector2.ZERO
-	await _frames(20)
-
-
-## Casa de chão da sala mais perto da casa dada.
-func _floor_cell(map: ChapterMap, room: Rect2i, near: Vector2i) -> Vector2i:
-	var origin := room.position * ChapterRooms.ROOM_TILES
-	var end := room.end * ChapterRooms.ROOM_TILES
-	for radius: int in 30:
-		for dy: int in range(-radius, radius + 1):
-			for dx: int in range(-radius, radius + 1):
-				var cell := near + Vector2i(dx, dy)
-				var inside := (
-					cell.x > origin.x
-					and cell.y > origin.y
-					and cell.x < end.x - 1
-					and cell.y < end.y - 1
-				)
-				if inside and absi(dy) >= 2 and map.tile(cell) in [".", ":", "^"]:
-					return cell
-	return near + Vector2i.DOWN * 3
-
-
-## Numa sala de uma tela só, o chefe descansa até a hora da luta e se levanta antes dela.
-## Nas de duas telas, ele acorda fora da vista, de pé.
-func _check_waking(chapter: Chapter, boss: Boss) -> void:
-	var in_view := chapter.rooms.of_point(boss.global_position).size == Vector2i.ONE
+## O chefe que se vê da porta descansa até a hora da luta e se levanta antes dela. A gárgula
+## e o Rei de Ferro acordam fora da vista, de pé.
+func _check_waking(boss: Boss) -> void:
+	var in_view := not (boss is Gargoyle or boss is IronKing)
 	boss.set_active(true)
 	await _frames(2)
 	_check("chefe %s descansa antes da luta" % boss.name, _is_resting(boss) == in_view)
@@ -500,12 +454,12 @@ func _beat_bosses(chapter: Chapter, number: int) -> void:
 		"sala %s" % chapter.rooms.of_point(player.global_position)
 	)
 	for boss: Boss in bosses:
-		await _check_waking(chapter, boss)
+		await _check_waking(boss)
 		await _beat(boss)
 		print("  chefe %s vencido" % boss.name)
 
 
-## Vai à relíquia: pelos botões quando o capítulo tem rota, senão encostado.
+## Vai à relíquia pelos botões.
 func _take_relic(chapter: Chapter, number: int) -> bool:
 	var relics := []
 	for _i: int in 180:
@@ -518,13 +472,12 @@ func _take_relic(chapter: Chapter, number: int) -> bool:
 		return false
 	var relic: Relic = relics[0]
 	var player := chapter.player()
-	if number >= ROUTED_FROM:
-		var cell := ChapterMap.cell_of(relic.global_position)
-		var spots: Array[Vector2i] = [cell]
-		for dir: Vector2i in DIRS:
-			spots.append(cell + dir)
-		var reached: bool = await _driver.call("walk_to", spots)
-		_check("relíquia alcançável a pé no capítulo %d" % number, reached)
+	var cell := ChapterMap.cell_of(relic.global_position)
+	var spots: Array[Vector2i] = [cell]
+	for dir: Vector2i in DIRS:
+		spots.append(cell + dir)
+	var reached: bool = await _driver.call("walk_to", spots)
+	_check("relíquia alcançável a pé no capítulo %d" % number, reached)
 	player.global_position = relic.global_position
 	var end: EndScreen = chapter.get("_end_screen")
 	for _i: int in 120:
@@ -535,7 +488,22 @@ func _take_relic(chapter: Chapter, number: int) -> bool:
 	return end.visible
 
 
-## Tela de fim e volta ao mundo, com as conferências da volta.
+## Salva na tela de fim, esvazia a memória como quem fecha o jogo, abre e continua.
+func _save_and_reopen(end: EndScreen) -> void:
+	(await _awake_button("Salvar", end)).pressed.emit()
+	_check("a tela de fim salva a partida", _button("Salvo", end) != null)
+	get_tree().paused = false
+	Progress.start_new()
+	Progress.active = false
+	Flow.go_to_title(get_tree())
+	await _wait_scene(Flow.TITLE_SCENE, 60)
+	var resume := _button("Continuar")
+	_check("o título oferece continuar", resume != null)
+	resume.pressed.emit()
+
+
+## Tela de fim e volta ao mundo, com as conferências da volta. Uma sim, outra não, a volta
+## é por salvar, fechar o jogo e continuar.
 func _leave(chapter: Chapter, number: int) -> bool:
 	var end: EndScreen = chapter.get("_end_screen")
 	var last := number == ORDER[-1]
@@ -548,11 +516,15 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	else:
 		_check("tela de fim sem vitória: %s" % title, not title.begins_with("Você venceu"))
 	_driver.call("forget")
-	var back := await _awake_button("Voltar ao mundo", end)
-	_check("botão Voltar ao mundo", back != null)
+	var leaving := "Voltar ao mundo" if last else "Próximo desafio"
+	var back := await _awake_button(leaving, end)
+	_check("botão %s" % leaving, back != null)
 	if back == null:
 		return false
-	back.pressed.emit()
+	if number % 2 == 1:
+		await _save_and_reopen(end)
+	else:
+		back.pressed.emit()
 	if not await _wait_scene(Flow.OVERWORLD_SCENE, 60):
 		_check("volta ao mundo", false)
 		return false
@@ -560,11 +532,11 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	var player: Player = world.get("_player")
 	var own := _entrance(world, number)
 	_check(
-		"capítulo %d vencido, entrada com a relíquia" % number,
+		"capítulo %d vencido, entrada em ouro" % number,
 		Progress.is_done(number) and own.mode == DungeonEntrance.Mode.DONE
 	)
 	var next := _entrance(world, number + 1)
-	if next and number >= 1:
+	if next:
 		_check("entrada %d abriu" % (number + 1), next.mode == DungeonEntrance.Mode.OPEN)
 	_check(
 		"Giorgino na entrada %d" % number,
@@ -575,7 +547,7 @@ func _leave(chapter: Chapter, number: int) -> bool:
 		player.health == player.max_health and player.max_health == Progress.max_health
 	)
 	print("  ferramentas: %s" % [_tool_names(Progress.tools)])
-	if number >= 1 and number < ChapterData.count():
+	if number < ChapterData.count():
 		var following := ChapterData.load_number(number + 1)
 		var missing := Item.bits(following.starting_tools) & ~Progress.tools
 		_check(
@@ -613,8 +585,8 @@ func _fall(scene: Node, player: Player, button_text: String) -> bool:
 	return true
 
 
-## Derrota no mundo: tentar de novo recarrega o mundo, com o Giorgino na pedra,
-## a vida cheia e o progresso de antes.
+## Derrota no mundo: tentar de novo recarrega o mundo, com o Giorgino no início, a
+## vida cheia e o progresso de antes.
 func _check_world_defeat(world: Node, player: Player) -> bool:
 	var done := Progress.chapters_done
 	var health := Progress.max_health
@@ -625,11 +597,11 @@ func _check_world_defeat(world: Node, player: Player) -> bool:
 	if not again:
 		return false
 	var fresh: Player = _scene().get("_player")
-	var stone := (_scene().get("map") as ChapterMap).find("S")
+	var start := (_scene().get("map") as ChapterMap).find("@")
 	_check(
-		"derrota no mundo: na pedra, vida %d/%d, progresso mantido" % [fresh.health, health],
+		"derrota no mundo: no início, vida %d/%d, progresso mantido" % [fresh.health, health],
 		(
-			ChapterMap.cell_of(fresh.global_position) == stone + Vector2i.DOWN
+			ChapterMap.cell_of(fresh.global_position) == start
 			and fresh.health == health
 			and Progress.chapters_done == done
 			and not get_tree().paused
@@ -665,18 +637,24 @@ func _check_chapter_defeat(chapter: Chapter, number: int) -> bool:
 	return await _walk_to_entrance(world, number)
 
 
-## O piloto põe cada item no botão pelo código. Com os botões de um jogo
-## novo, o osso do canil, o primeiro item além dos três botões, fica fora
-## deles, e o HUD lembra do Select.
-func _check_select_hint(player: Player) -> void:
+## O piloto põe cada item no botão pelo código. Com os botões de um jogo novo, os dois
+## primeiros itens além da chama, da bomba e da mola vão sozinhos para o L e o R. O seguinte
+## fica fora, e o HUD lembra do Select.
+func _check_buttons(player: Player, number: int) -> void:
 	var slots := Loadout.slots.duplicate()
 	Loadout.slots = Loadout.DEFAULT.duplicate()
-	var hint := Loadout.unseen_item(player.has_tool)
+	Loadout.place_owned(player.tool_bits())
+	var expected: Array = BUTTONS_AFTER[number]
+	var found := [
+		Loadout.item_for(&"item_l"),
+		Loadout.item_for(&"item_r"),
+		Loadout.unseen_item(player.has_tool),
+	]
 	Loadout.slots = slots
 	_check(
-		"lembrete do Select para o osso, fora dos botões",
-		hint == Item.Id.BOOMERANG,
-		"lembra %s" % Item.Id.keys()[hint]
+		"depois do capítulo %d, o L, o R e o lembrete do Select" % number,
+		found == expected,
+		str(found.map(func(id: int) -> String: return Item.Id.keys()[id]))
 	)
 
 

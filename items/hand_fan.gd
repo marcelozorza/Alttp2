@@ -13,9 +13,8 @@ extends Node2D
 ##
 ## O sopro é um cone curto à frente, de 4 casas. Ele:
 ## - leva a bomba solta, como o vento do ventilador (mechanics/wind.gd);
-## - empurra a caixa leve e os inimigos comuns leves (minion, ugly, morcego e
-##   inimigo de gelo). A morsa, o tatu, os chefes e o bloco pesado não saem
-##   do lugar;
+## - empurra os inimigos comuns leves (minion, ugly, morcego e inimigo de
+##   gelo). A morsa, o tatu, os chefes e o bloco pesado não saem do lugar;
 ## - apaga o fogo no chão do rastro (mechanics/fire_patch.gd);
 ## - chama blow() de quem tiver: a parede de fogo (obstacles/fire_wall.gd) e
 ##   o cata-vento (mechanics/pinwheel.gd) contam quanto tempo de sopro
@@ -38,8 +37,7 @@ const NEAR_HALF_WIDTH := 12.0
 const FAR_HALF_WIDTH := 44.0
 ## Fração da velocidade com que o Giorgino anda soprando.
 const SPEED_FACTOR := 0.5
-## Velocidade com que o sopro empurra a caixa leve e os inimigos leves.
-const CRATE_SPEED := 160.0
+## Velocidade com que o sopro empurra os inimigos leves.
 const ENEMY_SPEED := 150.0
 ## Propulsão no gelo: aceleração para trás, em pixels por segundo ao
 ## quadrado, e a velocidade em que ela para de somar.
@@ -161,10 +159,6 @@ func _blow(player: Player, delta: float) -> void:
 func _push(target: Object, delta: float) -> void:
 	if target is Bomb:
 		(target as Bomb).velocity = _direction * Wind.BOMB_SPEED
-	elif target is HeavyBlock:
-		return
-	elif target is Pushable:
-		(target as Pushable).velocity = _direction * CRATE_SPEED
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if not enemy.is_dead() and enemy.scene_file_path in PUSHED_ENEMIES:

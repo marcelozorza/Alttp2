@@ -1,121 +1,150 @@
 class_name ChapterTwoData
-## Dados do capítulo 2, a geleira (o antigo capítulo 3, renumerado em
-## 2026-11-06). O mapa traz só a geometria e as vagas de
-## bloqueios e de baús, na legenda de ChapterMap. O tipo de cada bloqueio e o
-## item de cada baú ficam em tabelas separadas do mapa.
+## Dados do capítulo 2, a geleira. O mapa traz só a geometria e as vagas de
+## bloqueios e de baús, na legenda de ChapterMap.
 ##
-## São 15 salas de uma tela, de 20 por 10 casas, numa grade de 5 por 5. O
-## personagem chega com a bomba, a chama e a mola dos capítulos anteriores
-## (STARTING_TOOLS), e o capítulo introduz a primeira melhoria: a chama forte,
-## que derrete o gelo grosso. O gelo grosso aparece desde a entrada, atrás de
-## um coração à vista, e a chama comum só o faz tremer. A dungeon inteira abre
-## quando a chama forte chega. Como nos outros capítulos, cada bloqueio de
-## porta fica uma casa para dentro da sala, num nicho.
+## "O lago congelado", redesenhado em 2026-12-24. Uma muralha de gelo grosso corta o lago
+## em dois e segue pela galeria leste. A chama comum só a faz tremer. Do lado de cá ficam
+## as duas grutas, as duas galerias e o cofre do lago. Do lado de lá, a porta do chefe, a
+## toca das morsas e um coração numa ilha.
 ##
-## Salas: entrada (2,4), galeria oeste (1,4) e galeria leste (3,4); cripta
-## oeste (1,3), salão (2,3) e galeria leste alta (3,3); nicho oeste (0,2), ala
-## oeste (1,2), encruzilhada (2,2), ala leste (3,2) e nicho leste (4,2); forja
-## (1,1), antessala (2,1) e cofre (3,1); e o guardião antigo (2,0).
+## O Giorgino chega com a bomba, a chama e a mola (STARTING_TOOLS). A volta é pelo oeste:
+## a galeria sobe para a forja, atrás da muralha, e a chama forte está lá. A saída da
+## forja é o primeiro gelo grosso que ela derrete, e dá no alto do lago, de onde a muralha
+## se abre. Derretida no meio, sobra uma linha reta da entrada até a porta do chefe.
 ##
-## Mecanismos de sala (2026-12-05): na galeria oeste, a chave A fica atrás de
-## uma grade verde de tempo, com a placa do outro lado da ilha de pedra. A pé
-## não dá tempo: os ventiladores do chão de baixo e da coluna da grade levam o
-## Giorgino a tempo, e a placa de dentro abre a grade para sair. Na galeria
-## leste, a chave B fica atrás da porta amarela de três tochas de 4 s, duas a
-## oeste e uma a leste de um lago de chão de gelo, que escorrega na travessia.
+## - Entrada: o primeiro gelo, pequeno e sem perigo, e o coração C atrás do gelo grosso.
+## - Gruta da geada: a grade verde de tempo na versão que ensina, com um lago no caminho.
+## - Gruta do vento: a mesma grade no fim de uma volta longa. Os três ventiladores levam o
+##   Giorgino a tempo. A chave K só se alcança pela grade, e a placa de dentro a abre para
+##   sair (Marcelo achou um vão por baixo em 2026-12-26).
+## - Lago: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as
+##   outras duas. É um escorregão entre elas, em frente ao cofre da chave B.
+## - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e
+##   a volta por cima do gelo tem vento a favor. O coração F fica atrás da rachada.
+## - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave
+##   G espera na casa de gelo grosso do meio do lago pequeno, à vista de quem passa cedo.
+## - Forja: a chama forte num altar. As três tochas se acendem numa corrida só, em volta
+##   dele, e o caminho já deixa o Giorgino virado para cada uma.
+## - Toca das morsas: três tocas na parede do norte, e a do meio guarda a chave grande. A
+##   porta trancada chega por cima, e a muralha derretida chega por baixo.
+## - Antessala: dois caminhos até o chefe. O da esquerda pede a chama forte e tem duas
+##   morsas. O da direita é um degrau à beira do gelo, embaixo de dois atiradores.
 
-# O mapa tem 100 casas de largura, uma linha por fileira de casas.
-# gdlint: disable=max-line-length
 const MAP := [
-	"                                        ####################",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #.........%........#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #..................#",
-	"                                        #########..#########",
-	"                    #############################..#############################",
-	"                    #.............#..G.##..................##..................#",
-	"                    #..m..........#....##...w.....u....w...##..................#",
-	"                    #..........u..#gggg##..................##...w.........w....#",
-	"                    #.....F.......#gggg##..................##........I.........#",
-	"                    #..................##########hh##########..................#",
-	"                    #...u..............##.......#hh#.......##..................#",
-	"                    #........m.........##...i..........i...##..................#",
-	"                    #..................##..................##..................#",
-	"                    #########..##################..##################..#########",
-	"#############################..##################..##################..#############################",
-	"#..................##.......#dd#.......##.......#aa#.......##.......#ff#.......##.........#........#",
-	"#..................##..................##......z....z......##.......#ff#.......##........#J#.......#",
-	"#..................###............i....##..m.............####.................###........#.#.......#",
-	"#........H...........b...................................99...................e..........#k#.......#",
-	"#....................b...................................99...................e....................#",
-	"#............m.....###.................##.....u..........####....w............###...=...0....w.....#",
-	"#........y.........##.....i............##.............m....##.............i....##..................#",
-	"#..................##..................##..................##..................##..................#",
-	"#################################################..##################..#############################",
-	"                    #############################..##################..#########",
-	"                    #:::D::::#.........##..................##.......#66#:::K:::#",
-	"                    #::::::::#.........##...E..............##.......#66#:::::::#",
-	"                    #77777777#.......####.............u....##.....m....#8888888#",
-	"                    #................44........................................#",
-	"                    #............i...44........................................#",
-	"                    #....i...........####....w.............##...i.........i....#",
-	"                    #..................##.....x.....m......##..................#",
-	"                    #..................##..................##..................#",
-	"                    #########..##################..##################..#########",
-	"                    #########..##################..##################..#########",
-	"                    #A.;.#..#33#.......##.......#11#.C..#..##/......#55#/......#",
-	"                    #....#...........;.##..........#....#..##.~~~~~~~~~~.......#",
-	"                    ###ll###########...##....m.....#jjjj#..##.~~~~~~~~~~....u..#",
-	"                    #.......########...............#jjjj#.....~~~~~~~~~~.......#",
-	"                    #.......########..........................~~~~~~~~~~..######",
-	"                    #..................##.........@........##.~~~~~~~~~~..2..B.#",
-	"                    #.................⇐##..................##.~~~~~~~~~~..2....#",
-	"                    #...⇑..............##..................##/....i.......######",
-	"                    ############################################################",
+	"                                  ####################                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^%^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #^^^^^^^^^^^^^^^^^^#                                  ",
+	"                                  #########^^#########                                  ",
+	"                              #############^^#############                              ",
+	"                              #^^^^^^^^^^^^^^^^^^^^^^^^^^#                              ",
+	"######################        #^^^^^^^##^^m^^^##^^s^^^s^^#                              ",
+	"#::::##^^^^^^^^##::::#        #^^^^^^^^^^^^^^^^^^^^^^^^^c#                              ",
+	"#::::#^##^^^^##^#::::#        ###≡≡###########dddddddddd##                              ",
+	"#:::/#^^^^D^^^^^#/:::#        #:::::::##::::::~~~~~~~~~~:#                              ",
+	"#::::#^^^^^^^^^^#::::#        #:::::::88:::::~~~~~y~~~~~:#                              ",
+	"#::::####tttt####::::#        #:w:::::88:::::~~~~~~i~~~~:#                              ",
+	"#:w::####≡≡≡≡####::w:#        #:::::::##::::::~~~~~~~~~::#                              ",
+	"#::::::::::::::::::::#        #::##:::##:::::::~~~~~~::::#                              ",
+	"#:::::::::u::::::::::#        #:::::w:##:::::::::::::::::#                              ",
+	"#:::::::::/::::::::::#        #############::#############                              ",
+	"#::::::::::::::############################::###########################################",
+	"#::::##::::::::::66::::::::::::::::::######aa######:::::::::::::::::4:::##...##...##...#",
+	"#::::::::::::::::66:::::::::::::::::::::::::::::::::::::::::::::::::4::::#.w.##.I.##.w.#",
+	"##########::###########::::##:::s:::::::##::::##:::::::s:::##::::###:::::#...##...##...#",
+	"##########::###########::::::::::::::::::::::::::::::::::::::::::##::::::#...##777##...#",
+	"#::::#####33####::::###dddddddddddd########≡≡########dddddddddddd##::::::##..##777##..##",
+	"#::::::::::::::#:::::##.....~~~~~~~~~~~~~~....~~~~~~~~~~~~~~.....##ddddd##.....w......##",
+	"#::u::##:::::::n::J::##...~~~~~~~~~~~~~~~~~..~~~~~~~~~~~~~~~~~...##.....~~~~~~~~~~~~.mc#",
+	"#::::::::::::::n:::::##..~~~~..~~~~~~~~~~~~..~~~~~~~y~~~~~~~~~~..##....~~~~~.y..~~~~~..#",
+	"#::::::::::::::#:::::##..~~~....~~w~~~~~~~~~~~~~~~~....~~w~~~~~..##....~~~~~....~~~~~..#",
+	"##########≡≡###########...~~~~..~~~~~~~~~~~~~~~~~~..H...~~~~~~...##.....~~~~~~~~~~~~...#",
+	"#.......##..##.......##....~~~~~~~~~~~~~~~..~~~~~~......~~~~~....#####..............####",
+	"#.......##kk##.......##..........................................#####..............####",
+	"#....................###gggggggggg##hhhhhhhhhhhhhhhh##jjjjjjjjjj######pppppppppppppp####",
+	"#....0.......=.......###gggggggggg##hhhhhhhhhhhhhhhh##jjjjjjjjjj######pppppppppppppp####",
+	"#...~~~~~......~~~...##....~~~~~~........~~~.......~~~~~~~~......##.......m......m.....#",
+	"#..~~~~~~~~~~~~~~~~..##..~~~~~~~~~~~..~~~~~~~~~..~~~~~~~~~~~~~...##..⇒..~~~~~~~~~~~⇓...#",
+	"#..~~~~######~~~~~~..##.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..##....~~~~~~~~~~~~~~..#",
+	"#..~i~~#.G..#~~~~~~..##.~~~~~...##~~~~~##.y~########~~~~~.##.~~~.##...~~~~~~i~~~~~~~~u.#",
+	"#..~~~~#....#~~~~~~..##.~~~~..u...~~~~....~~#......#~~~~~....~~~.##...~#########~~~~~..#",
+	"#..~~~~##ee##~~w~~~.####~~~~......~~~~~..~~~#..B...#~~~~~~..~~~.####..~#########~~~~..##",
+	"#..~~~~##ee##~~~~~.....1..~~~....~~~~~~~~~~~#......#~~~i~~~~~~..2.....;~~~~~~~~~~~~~~.⇐#",
+	"#...~~~......~~~~......1...~~~~~~~~~~~~~~~~~###tt###~~~~~~~~~~..2.....~~~~~~~~~~~~~~~..#",
+	"#....~~~....~~~~....####...~~~~~~~~~~~~~~~~~~......~~~~~~~~~~~..####.⇑###bb#######fff###",
+	"#....................##...~~~~~~~~~~~..~~~~~~~....~~.~~~~~......c########..##..........#",
+	"#######################..~~~~~~~~~~~~./~~~~...~~~~~...~~~~./.....##.....F..##.E.......;#",
+	"                      #.~~~~~##~~~~~~..~~~~...~~~~~...~~~~.......##........##..........#",
+	"                      #.~~~~~~~~~~i~~~~~~~.....~~~~~~~~~~~~~~~...#######################",
+	"                      #..~~~~~~~~~~~~~~~~~.....~~~i~~~~~~~~~~....#                      ",
+	"                      #..m.~~~~~~~~~~~~~........~~~./..~~~...m...#                      ",
+	"                      #......~~~~~~..............................#                      ",
+	"                      #####################..#####################                      ",
+	"            ###############################..#################################          ",
+	"            #.......f...........⇐##............##....##................##....#          ",
+	"            #.K.....f..~~~~~.....##...m........##.C..##........m.......##..A.#          ",
+	"            #.......#...~~~......##...~~~~..~~.##....##....~~~~~~~~~~~.f.....#          ",
+	"            #.....;.##########...##..~~~~~~~~~~##5555##...~~~~~~~~~~~~.f....;#          ",
+	"            ##################...##..~~##~~~~~~##5555##...~~~~~~~~~~~~.#######          ",
+	"            #.........................~~~~~##~~~.........;~~~~##~~~~~........#          ",
+	"            #..........................~~~~~~~~...........~~~~~~~~~~~~.......#          ",
+	"            #..##........~~~.....##........@.........##...~~~~~~~##~~~~...i..#          ",
+	"            #.......⇒;..~~~~~....######################....~~~~~~~~~~~.......#          ",
+	"            #....i.......~~~~...⇑#                    #......................#          ",
+	"            ######################                    ########################          ",
 ]
-# gdlint: enable=max-line-length
 
-## Ferramentas com que o personagem chega, dos capítulos anteriores.
-const STARTING_TOOLS := [Item.Id.BOMB, Item.Id.FIRE, Item.Id.SPRING]
+## As salas, em casas, com as paredes delas.
+const ROOMS := [
+	Rect2i(34, 0, 20, 10),
+	Rect2i(30, 10, 28, 12),
+	Rect2i(0, 12, 22, 14),
+	Rect2i(22, 22, 44, 32),
+	Rect2i(66, 22, 22, 12),
+	Rect2i(0, 26, 22, 22),
+	Rect2i(66, 34, 22, 16),
+	Rect2i(12, 54, 22, 12),
+	Rect2i(34, 54, 20, 10),
+	Rect2i(54, 54, 24, 12),
+]
 
 ## Tipo de cada vaga de bloqueio do mapa.
 const BLOCKS := {
 	"1": ChapterMap.Block.LOCKED,
-	"2": ChapterMap.Block.TORCH_DOOR,
-	"3": ChapterMap.Block.CRACKED,
-	"4": ChapterMap.Block.THICK_ICE,
-	"5": ChapterMap.Block.LOCKED,
+	"2": ChapterMap.Block.LOCKED,
+	"3": ChapterMap.Block.LOCKED,
+	"4": ChapterMap.Block.LOCKED,
+	"5": ChapterMap.Block.THICK_ICE,
 	"6": ChapterMap.Block.THICK_ICE,
-	"7": ChapterMap.Block.LEDGE,
-	"8": ChapterMap.Block.LEDGE,
-	"9": ChapterMap.Block.THICK_ICE,
+	"7": ChapterMap.Block.THICK_ICE,
+	"8": ChapterMap.Block.THICK_ICE,
 	"a": ChapterMap.Block.BOSS_DOOR,
 	"b": ChapterMap.Block.CRACKED,
-	"d": ChapterMap.Block.LOCKED,
-	"e": ChapterMap.Block.LOCKED,
-	"f": ChapterMap.Block.THICK_ICE,
+	"d": ChapterMap.Block.LEDGE,
+	"e": ChapterMap.Block.THICK_ICE,
+	"f": ChapterMap.Block.TIMED_GATE,
 	"g": ChapterMap.Block.THICK_ICE,
 	"h": ChapterMap.Block.THICK_ICE,
 	"j": ChapterMap.Block.THICK_ICE,
 	"k": ChapterMap.Block.GATE,
-	"l": ChapterMap.Block.TIMED_GATE,
+	"n": ChapterMap.Block.CRACKED,
+	"p": ChapterMap.Block.THICK_ICE,
+	"t": ChapterMap.Block.TORCH_DOOR,
 }
 
-## Item de cada baú. São 5 chaves para 4 portas trancadas, a chama forte na
-## forja, com uma chave atrás de gelo grosso logo ao lado, a chave grande no
-## cofre, atrás de gelo grosso e de morsas, e 4 corações.
+## Item de cada baú.
 const ITEMS := {
 	"A": Item.Id.KEY,
 	"B": Item.Id.KEY,
 	"C": Item.Id.HEART,
-	"D": Item.Id.HEART,
+	"D": Item.Id.STRONG_FIRE,
 	"E": Item.Id.KEY,
-	"F": Item.Id.STRONG_FIRE,
+	"F": Item.Id.HEART,
 	"G": Item.Id.KEY,
 	"H": Item.Id.HEART,
 	"I": Item.Id.BOSS_KEY,
@@ -123,8 +152,14 @@ const ITEMS := {
 	"K": Item.Id.KEY,
 }
 
-## Casa do alvo do capítulo, o guardião antigo, e as ferramentas que ele
-## exige: a chama forte quebra a casca grossa e a mola escapa das ondas. Só
+## Ferramentas com que o Giorgino chega.
+const STARTING_TOOLS := [
+	Item.Id.BOMB,
+	Item.Id.FIRE,
+	Item.Id.SPRING,
+]
+
+## Casa do alvo do capítulo, o chefe, e as ferramentas que ele exige. Só
 ## tools/check_chapter.py lê isto.
 const GOAL := "%"
 const GOAL_TOOLS := [Item.Id.STRONG_FIRE, Item.Id.SPRING]

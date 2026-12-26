@@ -3,6 +3,7 @@
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 from ..sdf import Material, Model, rotation
 
@@ -32,12 +33,18 @@ EYES = {
     "squint_r": ["....kk", "..kkk.", "kkk...", "..kkk.", "....kk"],
     "spiral": [".kkkkk.", "k.....k", "k.kkk.k", "k.k.k.k", "k.k..k.", "k..kk..", ".k....."],
     "drowsy": ["kkkkk", "kkkkk", ".yky."],
+    # Pálpebra pela metade, caída para fora, de quem está sem fôlego.
+    "weary_l": ["...kkk", ".kklll", "klllll", "kkkkkk", ".kykyk", "..yyy."],
+    "weary_r": ["kkk...", "lllkk.", "lllllk", "kkkkkk", "kykyk.", ".yyy.."],
+    # Um olho só aberto, de quem dorme de guarda.
+    "wary_l": ["kkk...", "kyykkk", "yywkyy", "yykkyy", ".yyyy."],
+    "wary_r": ["k....k", "kk..kk", ".kkkk."],
     "asleep_l": ["k....k", "kk..kk", ".kkkk."],
     "asleep_r": ["k....k", "kk..kk", ".kkkk."],
     "pain_l": ["kk...", ".kkk.", "...kk", ".kkk.", "kk..."],
     "pain_r": ["...kk", ".kkk.", "kk...", ".kkk.", "...kk"],
 }
-EYE_COLORS = {"k": K, "w": W, "y": "#fbd45e"}
+EYE_COLORS = {"k": K, "w": W, "y": "#fbd45e", "l": "#5d5f7a"}
 
 
 def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, rise=0.05, depth=7):
@@ -52,6 +59,18 @@ def eyes(m, x, y, z, mood="dot", colors=None, spread=0.3, rise=0.05, depth=7):
 def moment(t, *values):
     """O valor em t entre os que se seguem a intervalos iguais, de 0 a 1."""
     return float(np.interp(t * (len(values) - 1), range(len(values)), values))
+
+
+def squash(t):
+    """A pancada no chão, com t de 0 a 1: quanto o corpo está amassado. Cheio no choque,
+    negativo no rebote, zero ao assentar."""
+    return moment(t, 1.0, 0.55, -0.75, -0.25, 0.15, 0.0)
+
+
+def flap(t):
+    """O que pende do corpo (capa, orelha, bochecha) na mesma pancada: sobe com o rebote e
+    chega embaixo por último."""
+    return moment(t, 0.0, 0.5, 1.0, 0.75, 0.25, 0.0)
 
 
 def joint(a, b, upper, lower, pole):
@@ -113,6 +132,20 @@ def gait(t, stride=8.0, lift=3.0):
     return left, right, abs(c), s
 
 
+def footfall(t, stride, lift):
+    """Um pé que não escorrega: na metade da passada em que está no chão ele recua por igual,
+    como o chão passa, e na outra volta pelo alto. Devolve (z, altura)."""
+    t %= 1.0
+    z = 2.0 - 4.0 * t if 0.25 < t < 0.75 else math.sin(t * math.tau)
+    return z * stride, max(0.0, math.cos(t * math.tau)) * lift
+
+
+def tread(t, stride, lift):
+    """O mesmo que gait, com pés que não escorregam."""
+    turn = t * math.tau
+    return footfall(t, stride, lift), footfall(t + 0.5, stride, lift), abs(math.cos(turn)), math.sin(turn)
+
+
 def stripes(ramp, scale=0.7, gate=0.5, drop=0.26, shift=0.0, axis=1, wobble=1.0, contrast=1.0, phase=0.0):
     """Pelo rajado: faixas escuras cruzando um eixo da peça."""
 
@@ -139,6 +172,7 @@ def fur(ramp, shift=0.0, amount=0.07, contrast=1.0, gloss=0.0):
 
 
 _CELLS = np.random.default_rng(5).uniform(0.0, 120.0, (90, 3)).astype(np.float32)
+_NEAR = cKDTree(_CELLS)
 
 
 def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
@@ -157,6 +191,37 @@ def cracked(ramp, shift, gloss=0.2, width=1.5, drop=0.3, contrast=1.0):
         return {}, np.where((second - first < width) & some, -drop, 0.0).astype(np.float32)
 
     return Material(ramp, shift=shift, gloss=gloss, paint=paint, contrast=contrast)
+
+
+def weathered(ramp, shift, contrast=0.92, pores="iron", cracks=0.0, moss=None):
+    """Cimento ou pedra velha, sem brilho: cada pedaço entre duas rachaduras num tom, um
+    dente em cada encontro delas e poros soltos. cracks é o quanto a fenda escurece, e
+    moss, a rampa do musgo que cresce no alto da peça."""
+
+    def paint(local, _model, part):
+        own = part[:, None] * np.array([31.0, 17.0, 23.0], np.float32)
+        spot = (local + own + 600.0) % 120.0
+        far, cell = _NEAR.query(spot, 3)
+        first, second, third = far.T
+        some = np.sin(spot[:, 0] * 0.11 + spot[:, 2] * 0.07) + np.sin(spot[:, 1] * 0.13) > -0.5
+        tone = np.sin(cell[:, 0] * 2.4) * 0.05
+        if cracks:
+            tone -= np.where((second - first < 1.5) & some, cracks, 0.0)
+        tone -= np.where(third - first < 3.4, 0.2, 0.0)
+        # Um poro em parte dos cubos de 6 de lado, fora do meio dele.
+        cube = np.floor((local + own) / 6.0)
+        luck = np.modf(np.abs(np.sin(cube @ np.array([[127.1, 269.5, 419.2], [311.7, 183.3, 371.9], [74.7, 246.1, 124.6]]))) * 43758.5453)[0]
+        hole = np.linalg.norm((local + own) / 6.0 - cube - 0.25 - luck * 0.5, axis=1) * 6.0
+        pit = (hole < 1.15) & (luck[:, 0] < 0.62)
+        tone -= np.where(pit, 0.24, 0.0)
+        other = {pores: pit}
+        if moss:
+            x, y, z = (local + own).T
+            damp = np.sin(x * 0.31 + np.sin(z * 0.23) * 1.7) + np.sin(z * 0.37 + np.sin(y * 0.29) * 1.3) + local[:, 1] * 0.16
+            other[moss] = damp > 3.1
+        return other, tone.astype(np.float32)
+
+    return Material(ramp, shift=shift, paint=paint, contrast=contrast)
 
 
 def _split(size, *paths):
@@ -180,12 +245,25 @@ CRACKS = {
     "wide": _split((37, 16), ((0, 4), (6, 7), (11, 4), (18, 9), (24, 7), (30, 11), (35, 10)), ((11, 4), (14, 0)), ((18, 9), (16, 15)), ((24, 7), (28, 2))),
     "middle": _split((15, 24), ((8, 0), (5, 4), (9, 9), (6, 14), (9, 19), (7, 23)), ((9, 9), (13, 12), (14, 16)), ((6, 14), (2, 17), (0, 21))),
     "short": _split((12, 18), ((5, 0), (3, 4), (7, 8), (5, 12), (6, 17)), ((7, 8), (11, 11)), ((3, 4), (0, 7))),
+    "tiny": _split((10, 11), ((3, 0), (5, 3), (3, 6), (5, 10)), ((5, 3), (8, 5))),
 }
 
 
 def crack(m, kind, at, normal, colors, flip=False):
     """Uma rachadura funda na superfície da peça, como as da parede que a bomba abre."""
     m.stamp(at, CRACKS[kind], colors, normal=normal, depth=9, flip=flip)
+
+
+CHIPS = {
+    # A luz vem do alto e da esquerda: numa quina lascada, escurece esse lado e acende o outro.
+    "big": (".kkkk..", "kkkkww.", "kkkwwww", "kkwwww.", ".wwww.."),
+    "small": (".kkk.", "kkwww", "kwww.", ".ww.."),
+}
+
+
+def chip(m, kind, at, normal, colors, flip=False):
+    """Uma lasca que se soltou da peça."""
+    m.stamp(at, CHIPS[kind], colors, normal=normal, depth=6, flip=flip)
 
 
 def inside(point, at, rot):

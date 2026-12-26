@@ -1,27 +1,30 @@
 extends PilotTest
 # gdlint: disable=max-file-lines
-## Piloto automático das dungeons 1 a 8, rodado pelo Godot sem tela:
+## Piloto automático do tutorial e das dungeons 1 a 8, rodado pelo Godot sem tela:
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn
 ##     godot --headless --fixed-fps 60 --path . res://tools/route_test.tscn -- 8
 ##
-## O número depois de "--" escolhe um capítulo só. Sem ele, joga os oito.
+## O número depois de "--" escolhe um capítulo só, 0 para o tutorial. Sem ele, joga os nove.
 ## Dois extras, fora do teste de fumaça: "varredura" procura, no fim de cada
 ## capítulo, de toda casa de chão um caminho de volta à entrada e lista as
-## salas com casas presas (as barreiras do cristal fechadas no fim dão falso
+## salas com casas presas (as barreiras do guizo fechadas no fim dão falso
 ## alarme), e "inimigos" deixa os inimigos no mapa, que o piloto só tira do
 ## caminho com a espada quando empaca neles (rudimentar: trava por luta, não
-## por mapa).
+## por mapa). E "mortes" derruba o Giorgino depois de cada baú: ele renasce na entrada,
+## com a dungeon como ficou, e tem de chegar ao baú seguinte dali, sem teletransporte,
+## para provar que a derrota não prende ninguém.
 ##
 ## Para cada capítulo, segue a rota de tools/route_plans.gd, de baú em baú até
 ## a sala do chefe, só pelos botões, como o jogador faria. O caminho entre dois
 ## pontos sai de uma busca sobre as casas do mapa, com o estado do jogo naquele
 ## instante (o que é sólido vem da própria física): andar, descer e subir
-## degrau com a mola, voar sobre o buraco no ritmo das orelhas, o voo planado
-## sobre o abismo, o puxão da guia até uma estaca e abrir cada bloqueio com a
-## ferramenta dele (bomba, bomba forte, chama, chama forte, ventarola, bazuca,
-## lança-chamas, chave e chave grande). Os mecanismos de sala (olho, cristal,
-## tocha, cata-vento, placa, bloco) são passos escritos na rota.
+## degrau com a mola, a escada e a queda entre andares, voar sobre o buraco no
+## ritmo das orelhas, o voo planado sobre o abismo, o puxão da guia até uma
+## estaca e abrir cada bloqueio com a ferramenta dele (bomba, bomba forte,
+## chama, chama forte, ventarola, bazuca, lança-chamas, chave e chave grande).
+## Os mecanismos de sala (guizo roxo, guizo, tocha, cata-vento, placa, bloco) são
+## passos escritos na rota.
 ##
 ## Cada trecho da rota imprime uma linha. Quando o Giorgino não chega, o
 ## trecho sai como "TRAVA" com o lugar e o motivo, o piloto o põe no destino e
@@ -30,18 +33,18 @@ extends PilotTest
 ## travas do mapa e dos itens, não de luta. O Giorgino não perde vida, mas as
 ## quedas no buraco contam. A luta com cada chefe fica com o teste próprio da
 ## dungeon. Depois de cada baú, o piloto procura um caminho de volta à
-## entrada e avisa ("AVISO") quando não acha. A barreira do cristal que
+## entrada e avisa ("AVISO") quando não acha. A barreira do guizo que
 ## fecha atrás do Giorgino dá um aviso falso, o do baú F do canil, que a
-## rota resolve com o osso no passo seguinte. A última linha diz quantos
+## rota resolve com o frisbee no passo seguinte. A última linha diz quantos
 ## trechos travaram. Entra em tools/run_smoke_test.sh. Não muda nada no
 ## projeto.
 
 ## Classes de casa para a busca.
-enum Cell { SOLID, FLOOR, HOLE, ABYSS, OBSTACLE, LEDGE }
+enum Cell { SOLID, FLOOR, HOLE, DROP, ABYSS, OBSTACLE, LEDGE }
 ## Passos de um caminho.
-enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN }
+enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN, STAIRS, FALL }
 
-const CHAPTERS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
+const CHAPTERS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
 ## Bloqueios que o piloto abre sozinho, com a ferramenta de cada um.
 const OPENERS := {
@@ -64,6 +67,8 @@ const FLAP_TICKS := 30
 var _map: ChapterMap
 var _grid := {}
 var _windy := {}
+## Onde leva cada escada entre andares, pela casa ao pé dela.
+var _stairs := {}
 ## Motivo da última trava, para o relato.
 var _why := ""
 var _label := ""
@@ -76,7 +81,12 @@ var _flap_tick := -1000
 ## Com "inimigos" na linha de comando, os inimigos ficam, e o piloto os tira
 ## do caminho com a espada.
 var _keep_enemies := false
-var _ways_back := 0
+## Com "mortes", o Giorgino cai depois de cada baú.
+var _dies := false
+## Um passo que não conta como trecho.
+var _is_rehearsal := false
+## Casas em que o piloto empacou nesta caminhada, como a que o vento não deixa alcançar.
+var _avoided := {}
 
 
 func _run() -> void:
@@ -86,6 +96,8 @@ func _run() -> void:
 			chosen = [argument.to_int()]
 		elif argument == "inimigos":
 			_keep_enemies = true
+		elif argument == "mortes":
+			_dies = true
 	for number: int in chosen:
 		await _play(number)
 	await _finish("ROTA: %d trechos, %d falhas" % [_total_legs, _total_stalls])
@@ -95,28 +107,74 @@ func _run() -> void:
 func _play(number: int) -> void:
 	RunSettings.chapter = number
 	Loadout.reset()
+	await _begin(number)
+	_legs = 0
+	_stalls = 0
+	_falls = 0
+	print("== capítulo %d" % number)
+	if _dies:
+		await _play_dying(number)
+	else:
+		for step: Array in RoutePlans.route(number):
+			await _step(step)
+	if OS.get_cmdline_user_args().has("varredura"):
+		_sweep()
+	print("CAPÍTULO %d: %d trechos, %d travas, %d quedas" % [number, _legs, _stalls, _falls])
+	_total_legs += _legs
+	_total_stalls += _stalls
+	await _close()
+
+
+## Abre a dungeon, sem ninguém no caminho do piloto.
+func _begin(number: int) -> void:
 	await _open_chapter(ChapterData.load_number(number))
 	# Sem ossinho sorteado: a guia não pode pegar um no lugar da estaca.
 	_chapter.bone_drop_chance = 0
 	_chapter.bone_drop_sure_health = -1
 	_map = _chapter.map
+	_find_stairs()
 	_player.invulnerable = true
 	# Sem corrida: o piloto solta e aperta direções a toda hora.
 	_player.sprint.double_tap_window = 0.0
 	_query.exclude = [_player.get_rid()]
 	if not _keep_enemies:
 		_clear_enemies()
-	_legs = 0
-	_stalls = 0
-	_falls = 0
-	print("== capítulo %d" % number)
+
+
+## A rota com uma derrota depois de cada baú. Da entrada, o piloto tenta ir direto ao baú
+## seguinte. Sem caminho, repete os passos da rota até ali, como o golpe no guizo, que
+## a derrota desfaz.
+func _play_dying(number: int) -> void:
+	var steps: Array = []
 	for step: Array in RoutePlans.route(number):
+		if step[0] != "chest" and step[0] != "boss":
+			steps.append(step)
+			continue
+		_is_rehearsal = true
 		await _step(step)
-	if OS.get_cmdline_user_args().has("varredura"):
-		_sweep()
-	print("CAPÍTULO %d: %d trechos, %d travas, %d quedas" % [number, _legs, _stalls, _falls])
-	_total_legs += _legs
-	_total_stalls += _stalls
+		for _try: int in 2:
+			if _has_done(step):
+				break
+			for before: Array in steps:
+				await _step(before)
+			await _step(step)
+		_is_rehearsal = false
+		_leg("da entrada até %s" % str(step), _has_done(step), _why)
+		if step[0] == "chest":
+			DungeonState.keep(_chapter)
+			await _close()
+			await _begin(number)
+
+
+func _has_done(step: Array) -> bool:
+	if step[0] == "chest":
+		return _chapter.chests().any(
+			func(chest: Chest) -> bool: return chest.location_id == step[1] and chest.is_open
+		)
+	return _chapter.rooms.boss_alive(_chapter.rooms.current) != null
+
+
+func _close() -> void:
 	_release_all()
 	_chapter.queue_free()
 	await _frames(10)
@@ -167,7 +225,7 @@ func _step(step: Array) -> void:
 			await _reach_boss()
 		"throw":
 			# O quarto argumento, se houver, encurta a espera: a corrida até a
-			# grade verde que o osso abriu.
+			# grade verde que o frisbee abriu.
 			var wait: int = step[3] if step.size() > 3 else 90
 			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, wait)
 		"fire":
@@ -183,7 +241,10 @@ func _step(step: Array) -> void:
 		"bomb":
 			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
 		"blow":
-			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], step[3])
+			# Com o quinto argumento, sopra andando para o alvo, contra o vento.
+			var walking := step.size() > 4
+			var pause: int = 20 if walking else step[3]
+			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], pause, true, walking)
 		"jet":
 			var flame := [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE]
 			await _act_at(step[1], step[2], flame, step[3], 20)
@@ -196,6 +257,8 @@ func _step(step: Array) -> void:
 			await _push(step[1], step[2], step[3])
 		"hold":
 			await _hold_toward(step[1], step[2])
+		"until":
+			await _hold_until(step[1], step[2])
 		"wait":
 			await _frames(step[1])
 		"expect":
@@ -208,6 +271,10 @@ func _step(step: Array) -> void:
 
 ## Registra o fim de um trecho.
 func _leg(what: String, passed: bool, why := "") -> void:
+	if _is_rehearsal:
+		if not passed:
+			print("  ensaio: %s (%s), Giorgino em %s" % [what, why, _here()])
+		return
 	_legs += 1
 	if passed:
 		print("ok: %s" % what)
@@ -235,9 +302,7 @@ func _open_chest(location: String) -> void:
 	var side := Vector2(cell - _here()).normalized()
 	_player.facing = side
 	for _try: int in 3:
-		Input.action_press(&"attack")
-		await _frames(3)
-		Input.action_release(&"attack")
+		await _hold(&"attack", 3)
 		await _frames(12)
 		if chest.is_open:
 			break
@@ -257,7 +322,6 @@ func _open_chest(location: String) -> void:
 func _check_way_back(location: String) -> void:
 	var start := _map.find(MapLegend.PLAYER)
 	if _plan([start]).is_empty():
-		_ways_back += 1
 		print("  AVISO: do baú %s não há caminho de volta à entrada" % location)
 
 
@@ -278,13 +342,10 @@ func _sweep() -> void:
 	print("  varredura: %d casas sem volta à entrada" % stuck.size())
 	var by_room := {}
 	for cell: Vector2i in stuck:
-		var screen := cell / ChapterRooms.ROOM_TILES
-		if not by_room.has(screen):
-			by_room[screen] = []
-		(by_room[screen] as Array).append(cell)
-	for screen: Vector2i in by_room:
-		var cells: Array = by_room[screen]
-		print("    sala %s: %d casas, como %s" % [screen, cells.size(), cells[0]])
+		by_room.get_or_add(_chapter.rooms.of_cell(cell), []).append(cell)
+	for room: Rect2i in by_room:
+		var cells: Array = by_room[room]
+		print("    sala %s: %d casas, como %s" % [room, cells.size(), cells[0]])
 
 
 ## Chega à sala do chefe e confere que ele está lá.
@@ -313,7 +374,13 @@ func _leg_to(cells: Array, what: String) -> void:
 ## Vai à casa, vira para a direção e usa o item (ou a combinação) pelo botão,
 ## segurando-o por hold ticks, e espera wait ticks.
 func _act_at(
-	cell: Vector2i, dir: Vector2i, items: Array, hold: int, wait: int, full := true
+	cell: Vector2i,
+	dir: Vector2i,
+	items: Array,
+	hold: int,
+	wait: int,
+	full := true,
+	walking := false
 ) -> void:
 	var what := "%s em %s para %s" % [_item_names(items), cell, dir]
 	var reached := await _travel([cell])
@@ -321,7 +388,10 @@ func _act_at(
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
+	if walking:
+		Input.action_press(_action_for(dir))
 	await _use(items, hold, full)
+	Input.action_release(_action_for(dir))
 	await _frames(wait)
 	await _settle_tools()
 	_leg("%s, Giorgino em %s" % [what, _here()], reached, _why)
@@ -333,9 +403,7 @@ func _sword_at(cell: Vector2i, dir: Vector2i) -> void:
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
-	Input.action_press(&"attack")
-	await _frames(3)
-	Input.action_release(&"attack")
+	await _hold(&"attack", 3)
 	await _frames(20)
 	_leg("espada em %s para %s" % [cell, dir], reached, _why)
 
@@ -347,9 +415,7 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 		_teleport_near([cell])
 	_release_all()
 	var action := _action_for(dir)
-	Input.action_press(action)
-	await _frames(ticks)
-	Input.action_release(action)
+	await _hold(action, ticks)
 	await _frames(10)
 	_leg("empurrar de %s para %s" % [cell, dir], reached, _why)
 
@@ -358,18 +424,34 @@ func _push(cell: Vector2i, dir: Vector2i, ticks: int) -> void:
 ## antes: no vento, o caminho até uma casa empaca.
 func _hold_toward(dir: Vector2i, ticks: int) -> void:
 	_release_all()
-	var action := _action_for(dir)
-	Input.action_press(action)
+	for side: Vector2i in [Vector2i(dir.x, 0), Vector2i(0, dir.y)]:
+		if side != Vector2i.ZERO:
+			Input.action_press(_action_for(side))
 	await _frames(ticks)
-	Input.action_release(action)
+	_release_all()
 	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _here()], true)
 
 
-## Confere se as portas de mecanismo de um tipo estão abertas na sala.
-func _expect_open(screen: Vector2i, kind: ChapterMap.Block) -> void:
+## Segura uma direção até a linha ou a coluna da casa: no gelo e no vento, o embalo da
+## chegada muda, e o tempo não diz onde ele está.
+func _hold_until(cell: Vector2i, dir: Vector2i) -> void:
+	_release_all()
+	Input.action_press(_action_for(dir))
+	var ahead := Vector2(dir)
+	for _i: int in 180:
+		if (_player.global_position - _center(cell)).dot(ahead) >= 0.0:
+			break
+		await _frames(1)
+	_release_all()
+	_leg("segurar %s até %s, Giorgino em %s" % [dir, cell, _here()], true)
+
+
+## Confere se as portas de mecanismo de um tipo estão abertas na sala da casa.
+func _expect_open(cell: Vector2i, kind: ChapterMap.Block) -> void:
+	var room := _chapter.rooms.of_cell(cell)
 	_leg(
-		"portas %s abertas em %s" % [ChapterMap.Block.keys()[kind], screen],
-		_all_open(screen, kind),
+		"portas %s abertas em %s" % [ChapterMap.Block.keys()[kind], room.position],
+		_doors_are(room, kind),
 		"nenhuma porta, ou alguma fechada"
 	)
 
@@ -416,7 +498,7 @@ func _wait_charges(items: Array, full := true) -> void:
 		await _frames(1)
 
 
-## Espera o osso, a guia e o voo planado voltarem.
+## Espera o frisbee, a guia e o voo planado voltarem.
 func _settle_tools() -> void:
 	for _i: int in 240:
 		var busy := (
@@ -430,9 +512,14 @@ func _settle_tools() -> void:
 		await _frames(1)
 
 
+## Solta tudo e, de um degrau que acabou de descer, espera o chão: no ar nenhum item sai.
 func _stop() -> void:
 	_release_all()
 	await _frames(4)
+	for _i: int in 60:
+		if not _player.leap.is_airborne():
+			break
+		await _frames(1)
 
 
 func _action_for(dir: Vector2i) -> StringName:
@@ -448,6 +535,8 @@ func _action_for(dir: Vector2i) -> StringName:
 ## Põe o Giorgino na primeira casa livre da lista, depois de uma trava.
 func _teleport_near(cells: Array) -> void:
 	_release_all()
+	if _dies:
+		return
 	_scan()
 	for cell: Vector2i in cells:
 		if _grid.get(cell, Cell.SOLID) == Cell.FLOOR:
@@ -471,6 +560,13 @@ func _scan() -> void:
 	_scan_wind()
 
 
+func _find_stairs() -> void:
+	_stairs.clear()
+	var landings := Stairwells.landings_in(_map)
+	for cell: Vector2i in landings:
+		_stairs[cell + Vector2i.DOWN] = landings[cell]
+
+
 ## Casas no vento de um ventilador de sala, que o piloto evita.
 func _scan_wind() -> void:
 	_windy.clear()
@@ -486,13 +582,26 @@ func _scan_wind() -> void:
 			_windy[cell] = true
 
 
+## Se o vento pega o Giorgino onde ele está. A faixa do vento passa um pouco da casa.
+func _feels_wind() -> bool:
+	var spill := Wind.HALF_WIDTH - TILE / 2.0
+	for aside: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		var near := _player.global_position + aside * spill
+		if _windy.has(ChapterMap.cell_of(near)):
+			return true
+	return false
+
+
 func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 	var character := _map.tile(cell)
 	var kind := Cell.FLOOR
-	if character == "#" or character == " " or ChapterMap.is_location(character):
+	var solid := "# " + MapLegend.TORCH
+	if solid.contains(character) or ChapterMap.is_location(character):
 		kind = Cell.SOLID
 	elif character == MapLegend.HOLE:
 		kind = Cell.HOLE
+	elif character == MapLegend.DROP:
+		kind = Cell.DROP
 	elif character == MapLegend.ABYSS:
 		kind = Cell.ABYSS
 	elif ChapterMap.is_slot(character):
@@ -537,10 +646,12 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 		var kind: int = _grid.get(next, Cell.SOLID)
 		if kind == Cell.FLOOR:
 			result.append([next, 3 if flying else 1, Move.FLY if flying else Move.WALK, dir])
-		elif kind == Cell.HOLE and ears:
+		elif kind in [Cell.HOLE, Cell.DROP] and ears:
 			result.append([next, 3, Move.FLY, dir])
-		elif flying:
+		if flying:
 			continue
+		if kind == Cell.DROP:
+			result.append([_landing_under(next), 4, Move.FALL, dir])
 		elif kind == Cell.OBSTACLE:
 			result.append([next, 12, Move.OPEN, dir])
 		elif kind == Cell.LEDGE and dir.x == 0:
@@ -554,7 +665,12 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 			elif _player.has_tool(Item.Id.STRONG_SPRING if _is_tall(next) else Item.Id.SPRING):
 				result.append([far, 4, Move.LEDGE_UP, dir])
 	if flying:
+		if _grid[cell] == Cell.DROP:
+			# Parar de voar em cima do buraco leva ao andar de baixo.
+			result.append([_landing_under(cell), 4, Move.FALL, Vector2i.ZERO])
 		return result
+	if _stairs.has(cell):
+		result.append([_stairs[cell], 4, Move.STAIRS, Vector2i.UP])
 	if _player.has_tool(Item.Id.LEASH):
 		for dir: Vector2i in DIRS:
 			var landing := _leash_landing(cell, dir)
@@ -570,6 +686,11 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 			if landing != ChapterMap.NO_CELL:
 				result.append([landing, 8, Move.GLIDE, dir])
 	return result
+
+
+## Casa em que se cai por um buraco que leva ao andar de baixo.
+func _landing_under(cell: Vector2i) -> Vector2i:
+	return cell + _chapter.data.drops.get(_chapter.rooms.of_cell(cell).position, Vector2i.ZERO)
 
 
 ## Casa em que o puxão da guia deixa o Giorgino, ou NO_CELL. Só vale quando
@@ -633,7 +754,10 @@ func _plan(targets: Array[Vector2i]) -> Array:
 			var flying: bool = key[1]
 			for move: Array in _moves(cell, flying):
 				var next: Vector2i = move[0]
-				var next_flying: bool = move[2] == Move.FLY and _grid[next] == Cell.HOLE
+				if _avoided.has(next):
+					continue
+				var above_pit: bool = _grid[next] in [Cell.HOLE, Cell.DROP]
+				var next_flying: bool = move[2] == Move.FLY and above_pit
 				var next_key := [next, next_flying]
 				var total: int = index + move[1] + (12 if _windy.has(next) else 0)
 				if total < cost.get(next_key, 1 << 30):
@@ -661,6 +785,7 @@ func _unwind(back: Dictionary, key: Array) -> Array:
 ## Leva o Giorgino a uma das casas. Refaz o caminho quando ele empaca ou cai.
 func _travel(targets: Array[Vector2i]) -> bool:
 	_why = ""
+	_avoided.clear()
 	for _attempt: int in REPLANS:
 		if _here() in targets:
 			return true
@@ -701,6 +826,8 @@ func _follow(path: Array) -> bool:
 				ok = await _glide(cell, dir)
 			Move.LEASH:
 				ok = await _leash(cell, dir)
+			Move.STAIRS, Move.FALL:
+				ok = await _change_floor(cell, dir)
 		if not ok:
 			return false
 		i += 1
@@ -722,12 +849,12 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 			await _frames(40)
 			return false
 		var offset := target - _player.global_position
-		var close := ARRIVE if index < path.size() - 1 else DEADZONE + 1.0
+		var close := ARRIVE if index < path.size() - 1 or _player.on_ice else DEADZONE + 1.0
 		if offset.length() <= close:
 			return true
 		# No vento, vale chegar à linha da casa: o vento empurra de lado, e o
 		# piloto segura a diagonal contra ele, como o jogador faria.
-		var windy := _windy.has(cell) or _windy.has(_here())
+		var windy := _windy.has(cell) or _feels_wind()
 		var step := Vector2(path[index][2])
 		var along := absf(offset.dot(step))
 		if windy and along <= ARRIVE and index < path.size() - 1 and offset.length() < TILE * 2.0:
@@ -735,6 +862,8 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 		_flap(path, index)
 		if windy:
 			_steer_both(offset)
+		elif _player.on_ice:
+			_steer_both(offset - _slide(path, index))
 		else:
 			_steer(offset)
 		await _frames(1)
@@ -754,8 +883,21 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 				)
 				_debug_stall(offset)
 				_release_all()
+				_avoided[cell] = true
 				return false
 	return false
+
+
+## Quanto o Giorgino ainda desliza no gelo se virar agora para o outro lado. No meio de
+## uma reta e na última casa antes do chão firme, ele só cuida de não sair da linha.
+func _slide(path: Array, index: int) -> Vector2:
+	var grip := _player.walk_speed / _player.ice_acceleration_time
+	var drift := _player.velocity * _player.velocity.length() / (2.0 * grip)
+	var step: Vector2i = path[index][2]
+	var goes_on: bool = index < path.size() - 1 and path[index + 1][2] == step
+	if goes_on or _map.tile(path[index][0]) != MapLegend.ICE:
+		drift -= drift.project(Vector2(step))
+	return drift
 
 
 ## Um inimigo no caminho, como o rastro no corredor: a espada o tira.
@@ -769,9 +911,7 @@ func _strike_blocker(offset: Vector2) -> void:
 	_release_all()
 	_player.facing = GameMath.snap_4(enemy.global_position - _player.global_position)
 	for _i: int in 3:
-		Input.action_press(&"attack")
-		await _frames(3)
-		Input.action_release(&"attack")
+		await _hold(&"attack", 3)
 		await _frames(12)
 
 
@@ -781,8 +921,9 @@ func _debug_stall(offset: Vector2) -> void:
 	var what: Object = collision.get_collider() if hit else null
 	print(
 		(
-			"  empacou: velocidade %s, direções %s, batendo em %s"
+			"  empacou em %s: velocidade %s, direções %s, batendo em %s"
 			% [
+				_player.global_position / TILE,
 				_player.velocity,
 				[
 					Input.is_action_pressed(&"move_left"),
@@ -805,9 +946,10 @@ func _steer_both(offset: Vector2) -> void:
 
 ## Bate as orelhas quando o caminho, daqui a pouco, passa por buraco.
 func _flap(path: Array, index: int) -> void:
-	var near_hole := _map.tile(_here()) == MapLegend.HOLE
+	const FLOWN := MapLegend.HOLE + MapLegend.DROP
+	var near_hole := FLOWN.contains(_map.tile(_here()))
 	for k: int in range(index, mini(index + 2, path.size())):
-		if _map.tile(path[k][0]) == MapLegend.HOLE:
+		if path[k][1] != Move.FALL and FLOWN.contains(_map.tile(path[k][0])):
 			near_hole = true
 	var ears: Ears = _player.belt.ears
 	var flying := ears != null and ears.flying
@@ -842,11 +984,16 @@ func _land() -> void:
 
 ## Sobe o degrau: pula com a mola e segura para cima.
 func _ledge_up(cell: Vector2i, dir: Vector2i) -> bool:
+	# Fora do meio da casa, a quina da parede ao lado segura o pulo.
+	for _i: int in 30:
+		var aside := _center(cell).x - _player.global_position.x
+		if absf(aside) <= DEADZONE:
+			break
+		_steer_both(Vector2(aside, 0.0))
+		await _frames(1)
 	await _stop()
 	Loadout.assign(&"item_x", Item.Id.SPRING)
-	Input.action_press(&"item_x")
-	await _frames(2)
-	Input.action_release(&"item_x")
+	await _hold(&"item_x", 2)
 	Input.action_press(_action_for(dir))
 	for _i: int in 50:
 		await _frames(1)
@@ -884,9 +1031,7 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 			await _frames(50)
 		ChapterMap.Block.LOCKED, ChapterMap.Block.BOSS_DOOR:
 			var action := _action_for(dir)
-			Input.action_press(action)
-			await _frames(20)
-			Input.action_release(action)
+			await _hold(action, 20)
 			await _frames(20)
 	if not _chapter.block_cleared(character, cell):
 		_why = (
@@ -896,7 +1041,34 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 	return true
 
 
+## Entra na escada ou no buraco que leva a outro andar e espera chegar lá.
+func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
+	_release_all()
+	var room := _chapter.rooms.of_cell(cell)
+	for _i: int in 90:
+		for each: Vector2i in DIRS:
+			_press(_action_for(each), each == dir and not _falling() and not get_tree().paused)
+		await _frames(1)
+		if _chapter.rooms.current == room and not get_tree().paused:
+			break
+	_release_all()
+	await _frames(40)
+	if _here() != cell:
+		_why = "a passagem para %s deixou o Giorgino em %s" % [cell, _here()]
+		return false
+	return true
+
+
 func _glide(cell: Vector2i, dir: Vector2i) -> bool:
+	# No meio da casa: rente à parede, a quina seguinte prende o voo.
+	for _i: int in 12:
+		var aside := (
+			(_center(_here()) - _player.global_position) * Vector2(absi(dir.y), absi(dir.x))
+		)
+		if aside.length() <= DEADZONE:
+			break
+		_steer_both(aside)
+		await _frames(1)
 	await _stop()
 	_player.facing = Vector2(dir)
 	await _use([Item.Id.EARS, Item.Id.FAN], 2)

@@ -2,17 +2,18 @@ class_name PlayerArt
 extends Node2D
 ## O desenho do Giorgino, o nó que sobe e cresce no pulo enquanto a sombra e a
 ## colisão ficam no chão. Escolhe o quadro pela postura, pela frente e pela
-## ferramenta em uso, e mostra o golpe recebido, o golpe carregado, a trava da
-## espada e o cansaço. Só lê o estado do personagem (player/player.gd), que
-## chama refresh no fim de cada passo da física.
+## ferramenta em uso, e mostra o golpe recebido, a trava da espada e o cansaço.
+## Só lê o estado do personagem (player/player.gd), que chama refresh no fim de
+## cada passo da física.
 
 ## Clarão sobre o desenho sem vida (world/lighting/body.gdshader). A corrida não tem
 ## tom: o desenho inclinado e os passos rápidos bastam (pedido de Marcelo em
 ## 2026-11-08).
 const DEAD_FLASH := Color(0.16, 0.12, 0.28, 0.4)
-## Tom e ritmo do pisca do golpe carregado.
-const CHARGED_FLASH := Color(1.0, 0.95, 0.7, 0.7)
-const CHARGED_BLINK_TICKS := 8
+## Quanto do corpo aparece, por dentro do contorno, no pisca de quem acabou de apanhar, e
+## os ticks do pisca. O contorno fica, senão ele some no piso claro.
+const FADED := 0.3
+const FADE_TICKS := 6
 const SHEET := preload("res://art/giorgino.res")
 ## Sujo da gosma da granada do ugly, enquanto a espada está travada (pedido de
 ## Marcelo em 2026-11-08: a gosma tem que ser desenho).
@@ -20,6 +21,10 @@ const GOO_SHEET := preload("res://art/giorgino_goo.res")
 ## O pulo, limpo e sujo, e o golpe no ar, desenhados em cada tamanho por que ele passa:
 ## ampliado, um pixel sai maior que o outro, e os olhos, um diferente do outro.
 const LEAP_SHEET := preload("res://art/giorgino_leap.res")
+## O estalo do ponto em que ele apanha, o mesmo da espada, e a que distância do meio do corpo
+## ele fica, do lado de onde veio o golpe.
+const SPARK := preload("res://art/hit_spark.res")
+const HIT_REACH := 12.0
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
@@ -32,8 +37,9 @@ const HABITS: Array[Array] = [
 	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
 ]
 const HABIT_EVERY := 330
-## Ticks entre os sons de passo da corrida.
-const RUN_STEP_TICKS := 9
+## Ticks do passo em que o corpo passa por cima do pé apoiado. O pé fica parado no chão
+## (_planted, em tools/pixel/models/giorgino_steps.py), e é ali que a pegada fica.
+const OVER_FOOT := 5
 ## Barra da espada travada, na cor da gosma, e o branco dela ao apertar o ataque
 ## sem efeito, por tantos ticks.
 const LOCK_WIDTH := 24.0
@@ -49,18 +55,23 @@ const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2
 const TUMBLE_TICKS := 3
 ## O tick da pancada em que ele cai rodando: jogado para trás, de patas abertas.
 const TUMBLE_POSE := 7
-## Gestos curtos, que nada mudam no jogo: lançar o osso, cuspir a chama, pôr a bomba,
+## Gestos curtos, que nada mudam no jogo: lançar o frisbee, cuspir a chama, pôr a bomba,
 ## tocar o chão depois do pulo, se refazer da pancada e festejar um achado. O número
 ## são os ticks que cada um resiste a quem já saiu andando.
 const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}
 ## Ticks parado contra uma parede, com o botão apertado, até ele a empurrar, e ticks
-## que a pose dura depois do último toque num bloco ou caixote.
+## que a pose dura depois do último toque num bloco.
 const STUCK_TICKS := 12
 const PUSH_HOLD := 6
+## As poses de quem segura a carga: a que cresce, parado e andando, e a completa.
+const CHARGING: Array[StringName] = [&"brace", &"prowl", &"brim", &"stalk"]
 ## Tick de um gesto que não está em curso.
 const NEVER := -1000
 ## A sola das patas, a partir da origem dele.
 const SOLE := 8.0
+## A velocidade para a qual os passos foram desenhados (tools/pixel/models/giorgino_steps.py).
+## Andando mais depressa, a folha passa mais depressa, e o pé continua grudado no chão.
+const DRAWN_SPEED := 180.0
 
 ## Quanto ele cresce no alto do pulo comum, por estar mais perto da câmera. O
 ## pulo da mola forte cresce na mesma proporção, logo mais.
@@ -72,8 +83,6 @@ var lag := 0.0
 
 ## Altura que o tamanho do desenho acompanha, com um pequeno atraso.
 var _grown_height := 0.0
-## Passo mostrado no último tick, para o som de cada passo tocar uma vez.
-var _last_step := 0
 ## Desde que tick ele está parado e sem botão apertado.
 var _still_since := 0
 
@@ -90,9 +99,20 @@ var _gesture_tick := NEVER
 var _was_airborne := false
 ## Há quantos ticks ele voa de uma pancada.
 var _thrown := 0
+## Há quantos ticks ele abana a ventarola. Todo sopro começa com ela no alto, e o som dela
+## (HandFan.SOUND_TICKS) sai de duas em duas abanadas.
+var _fanned := 0
 ## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
 var _stuck := 0
 var _push_until := 0
+## Há quantos ticks ele anda ou corre sem parar. Os passos contam daqui, e não do relógio,
+## para o primeiro ser sempre o do pé que chega ao chão. Andando, cada tick vale quanto a
+## velocidade dele passa de DRAWN_SPEED. Cansado, vale meio.
+var _stride := 0.0
+## Quanto ele já desceu para as quatro patas, em ticks da passagem (rise).
+var _crouch := 0
+## O último tick em que ele andou, para a freada (halt) contar dali.
+var _walked_tick := NEVER
 
 @onready var _player: Player = get_parent()
 @onready var _body: Sprite2D = $Art
@@ -114,12 +134,27 @@ func gesture(clip: StringName, elapsed := 0) -> void:
 	_gesture_tick = Clock.tick - elapsed
 
 
+## O passo que ele deu por último desde que saiu do lugar, contado quando o corpo passa por
+## cima do pé apoiado. -1 antes do primeiro. Os pares são do pé do lado da espada.
+func footfall() -> int:
+	return floori((_stride - OVER_FOOT) / (SHEET.duration(&"walk_down") / 2.0))
+
+
+## O estalo do golpe que ele recebeu, na direção em que o golpe veio.
+func spark(direction: Vector2) -> void:
+	var middle := _player.global_position + Vector2(0.0, BODY_MIDDLE - _player.get_height())
+	OneShot.spawn(_player, SPARK, &"hit", middle - direction.normalized() * HIT_REACH)
+
+
 func refresh() -> void:
 	_place()
 	_feel_ahead()
 	_settle()
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
+	var fades := _player.is_invincible() and not _player.is_dead()
+	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
+	Footing.fade(_body, FADED if fades else 1.0)
 	_show_lock()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
@@ -152,8 +187,6 @@ func _flash() -> Color:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	if _sword.is_charged() and Clock.tick % CHARGED_BLINK_TICKS < CHARGED_BLINK_TICKS / 2:
-		return CHARGED_FLASH
 	return Hit.NO_FLASH
 
 
@@ -169,7 +202,7 @@ func _settle() -> void:
 		_thrown = 0
 
 
-## Empurra quem anda contra um bloco ou um caixote, e quem insiste contra uma parede.
+## Empurra quem anda contra um bloco, e quem insiste contra uma parede.
 func _feel_ahead() -> void:
 	var stuck := false
 	var wanted := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -180,7 +213,7 @@ func _feel_ahead() -> void:
 			var touch := _player.get_slide_collision(index)
 			if touch.get_normal().dot(_player.facing) > -0.7:
 				continue
-			if touch.get_collider() is Pushable:
+			if touch.get_collider() is HeavyBlock:
 				_push_until = Clock.tick + PUSH_HOLD
 			elif touch.get_collider() is StaticBody2D:
 				stuck = not _is_moving()
@@ -203,18 +236,25 @@ func _show_frame() -> void:
 	var busy := _pose_harm() or _pose_swing() or _pose_tool() or _pose_jump()
 	if busy:
 		_gesture_tick = NEVER
-	busy = busy or _pose_gesture(goo) or _pose_push() or _pose_walk()
+	busy = busy or _pose_gesture(goo) or _pose_push()
+	if busy:
+		_stride = 0.0
+		_crouch = 0
+		_walked_tick = NEVER
+	busy = busy or _pose_walk()
 	if busy or goo or Input.is_anything_pressed():
 		_still_since = Clock.tick
 	if not busy:
 		_pose_rest(goo)
+	_sword.drawn_back = _toward if _clip in CHARGING else Vector2.ZERO
 	if _clip == &"leap":
 		# Do impulso ao alto do pulo e à queda, pela velocidade.
 		_show_sized(&"goo" if goo else &"clean", _player.leap.progress())
 	elif _clip == &"swing" and _grown_height > 0.0:
 		_show_sized(&"swing", (_elapsed + 0.5) / SHEET.duration(&"swing_down"))
 	else:
-		var sheet := GOO_SHEET if goo and _clip != &"swing" else SHEET
+		var clean := not goo or _clip == &"swing" or _clip == &"spin"
+		var sheet := SHEET if clean else GOO_SHEET
 		var index := sheet.frame(sheet.clip_for(_clip, _toward), _elapsed, _left)
 		sheet.apply(_body, index, _toward.x < 0.0)
 		_body.scale = Vector2.ONE
@@ -253,11 +293,16 @@ func _pose_harm() -> bool:
 
 
 ## O golpe mantém a direção em que saiu, mesmo que a frente já tenha virado para o
-## próximo. No giro do golpe carregado, o corpo gira com a lâmina.
+## próximo. No giro do golpe carregado, há um quadro para cada ângulo da lâmina, sem
+## espelho.
 func _pose_swing() -> bool:
 	if not _sword.is_out():
 		return false
-	_toward = _sword.body_direction()
+	if _sword.is_spinning():
+		_toward = Vector2.DOWN
+		var poses := SHEET.length(&"spin")
+		return _pose(&"spin", posmod(roundi(-_sword.blade_angle() / TAU * poses), poses))
+	_toward = _sword.direction
 	return _pose(&"swing", _sword.swing_tick())
 
 
@@ -267,7 +312,8 @@ func _pose_tool() -> bool:
 	if Fusion.is_gliding(_player):
 		return _pose(&"glide", Clock.tick)
 	if Fusion.holds(_player) or HandFan.holds(_player):
-		return _pose(&"blow", Clock.tick)
+		_fanned = _fanned + 1 if _clip == &"blow" else 0
+		return _pose(&"blow", _fanned)
 	var leash := Leash.of(_player)
 	if leash and not (leash.is_hauling() and _is_moving()):
 		_toward = leash.direction
@@ -295,19 +341,49 @@ func _pose_gesture(goo: bool) -> bool:
 	return _pose(_gesture, elapsed, left)
 
 
+## Com o botão do ataque apertado, a espada e a carga seguem à vista também contra a parede.
 func _pose_push() -> bool:
-	return Clock.tick < _push_until and _pose(&"push", Clock.tick)
+	var pushing := Clock.tick < _push_until and not _sword.is_charging()
+	return pushing and _pose(&"push", Clock.tick)
 
 
+## Entre correr nas quatro patas e ficar em pé há uma passagem, a mesma na ida e na volta,
+## e quem para de andar ainda freia o corpo. É só desenho: a velocidade já mudou no tick
+## em que o botão mandou.
 func _pose_walk() -> bool:
-	if _player.state == Player.State.RUN:
-		return _pose(&"run", Clock.tick)
-	var pace := 2 if _player.sprint.is_tired() else 1
-	return _is_moving() and _pose(&"walk", Clock.tick / pace)
+	var running := _player.state == Player.State.RUN
+	var passage := SHEET.duration(&"rise_down")
+	_crouch = clampi(_crouch + (1 if running else -1), 0, passage + 1)
+	if _crouch > 0 and _crouch <= passage:
+		_stride = 0.0
+		_walked_tick = Clock.tick
+		return _pose(&"rise", passage - _crouch)
+	if not running and not _is_moving():
+		_stride = 0.0
+		var stopped := Clock.tick - _walked_tick - 1
+		var brakes := stopped < SHEET.duration(&"halt_down") and not _sword.is_charging()
+		return brakes and _pose(&"halt", stopped)
+	var elapsed := int(_stride)
+	_walked_tick = Clock.tick
+	if running:
+		_stride += 1.0
+		return _pose(&"run", elapsed)
+	_stride += 0.5 if _player.sprint.is_tired() else _player.walk_speed / DRAWN_SPEED
+	if not _sword.is_charging():
+		return _pose(&"walk", elapsed)
+	return _pose(&"stalk" if _sword.is_charged() else &"prowl", elapsed)
 
 
-## Parado, ele respira, pisca e, limpo, tem as suas manias.
+## Parado, ele respira, pisca e, limpo, tem as suas manias. Com o botão do ataque
+## apertado, segura a espada recuada e se encolhe com a carga. Completa, ele treme.
 func _pose_rest(goo: bool) -> void:
+	if _sword.is_charging():
+		var charged := _sword.ready_for()
+		if charged < 0:
+			_pose(&"brace", SHEET.duration(&"brace_down") + charged)
+		else:
+			_pose(&"brim", charged)
+		return
 	_pose(&"idle", Clock.tick)
 	if goo:
 		return
@@ -330,13 +406,12 @@ func _habit(still: int, toward: Vector2) -> StringName:
 	return entry[0] if still % HABIT_EVERY < ticks else &""
 
 
-## Só a corrida soa, um passo a cada troca de pata. Andar é silencioso (pedido
-## de Marcelo em 2026-11-06).
+## Só a corrida soa, um passo a cada volta do galope, no meio dela, quando as patas de trás
+## pisam. Andar é silencioso (pedido de Marcelo em 2026-11-06).
 func _sound_step(running: bool) -> void:
-	var step := Clock.tick / RUN_STEP_TICKS % 2
-	if running and step == 1 and _last_step == 0:
+	var lap := SHEET.duration(&"run_down")
+	if running and _elapsed % lap == lap / 2:
 		Sfx.play(&"step")
-	_last_step = step
 
 
 func _show_lock() -> void:

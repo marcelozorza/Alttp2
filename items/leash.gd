@@ -12,7 +12,7 @@ extends Node2D
 ##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
 ##   verde que fechou, encerra o puxão onde ele estiver.
 ## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
-##   seguir para lá (HeavyBlock.pull). Caixa leve: anda uma casa para ele.
+##   seguir para lá (HeavyBlock.pull).
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
 ##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
 ## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
@@ -27,15 +27,24 @@ enum State { OUT, BACK, PULL, HAUL }
 
 const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
+const SPARK := preload("res://art/hit_spark.res")
 const LINE_COLOR := Color("#ec7c9b")
 const LINE_SHADE := Color("#5a1c46")
 const LINE_LIGHT := Color("#ffc0c8")
 const LINE_WIDTH := 2.0
 ## Um pixel de arte, para o brilho da costura.
 const STITCH := ArtTexture.PIXEL
-## Pedaços da guia desenhada, e quanto ela cede no meio quando volta solta.
+## A sombra dela no chão, e a mesma na neve, azul como as outras de lá.
+const LINE_SHADOW := Color("#120d18", 0.46)
+const LINE_SHADOW_SNOW := Color("#37608f", 0.46)
+## A guia se desenha por cima de todos. Presa em alguém ou na estaca, a sombra dela acaba esta
+## distância antes, em pixels, para não riscar as patas nem o pé da estaca.
+const HELD_HALF := 16.0
+## Pedaços da guia desenhada, quanto ela cede no meio quando volta solta e quanto disso cede
+## por tick, para não passar de esticada a frouxa de um quadro para o outro.
 const LINE_PARTS := 14
 const LINE_SLACK := 7.0
+const SLACK_STEP := 1.5
 ## Alcance, em pixels: 7 casas.
 const REACH := 224.0
 ## Ticks da ida até o alcance, 0,25 s. A volta tem a mesma velocidade.
@@ -65,21 +74,18 @@ const STUN_TIME := 1.0
 const DRAG_STOP := 30.0
 ## Distância da ponta em que um ossinho solto é pego.
 const BONE_RADIUS := 14.0
-## Ticks em que a caixa leve anda a casa puxada.
-const CRATE_TICKS := 8
 
 ## Quem lançou e a direção, uma das 4 retas. Quem cria preenche.
 var player: Player
 var direction := Vector2.RIGHT
 
 var _state := State.OUT
+var _slack := 0.0
 ## Ponta, no chão, em coordenadas do mundo.
 var _tip := Vector2.ZERO
 var _traveled := 0.0
 ## Inimigo ou ossinho que volta preso na ponta.
 var _carried: Node2D
-var _crate: Pushable
-var _crate_ticks := 0
 var _pull_target := Vector2.ZERO
 ## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
 var _hauled: Node2D
@@ -162,6 +168,8 @@ func _physics_process(delta: float) -> void:
 			_advance_pull(delta)
 		State.HAUL:
 			_advance_haul()
+	var loose := _state == State.BACK and not is_instance_valid(_carried)
+	_slack = move_toward(_slack, LINE_SLACK, SLACK_STEP) if loose else 0.0
 	queue_redraw()
 
 
@@ -178,17 +186,14 @@ func _advance_out() -> void:
 			return
 
 
-## Volta até a mão, trazendo o que estiver preso. A caixa puxada termina a
-## casa dela mesmo que a ponta chegue antes.
+## Volta até a mão, trazendo o que estiver preso.
 func _advance_back() -> void:
-	_move_crate()
 	var to_hand := player.global_position - _tip
 	var step := REACH / OUT_TICKS
 	if to_hand.length() <= step:
 		_tip = player.global_position
 		_drag_carried()
-		if _crate_ticks <= 0:
-			_finish()
+		_finish()
 		return
 	_tip += to_hand.normalized() * step
 	_drag_carried()
@@ -241,11 +246,10 @@ func _probe() -> bool:
 func _hook(target: Object) -> void:
 	_state = State.BACK
 	if target is HeavyBlock:
-		Sfx.play(&"leash_snap" if (target as HeavyBlock).pull(-direction) else &"bump")
-	elif target is Pushable:
-		_crate = target as Pushable
-		_crate_ticks = CRATE_TICKS
-		Sfx.play(&"leash_snap")
+		var came := (target as HeavyBlock).pull(-direction)
+		Sfx.play(&"leash_snap" if came else &"bump")
+		if not came:
+			_clink()
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
@@ -254,8 +258,15 @@ func _hook(target: Object) -> void:
 			Sfx.play(&"leash_snap")
 		else:
 			Sfx.play(&"immune")
+			_clink()
 	else:
 		Sfx.play(&"bump")
+		_clink()
+
+
+## A faísca de quem bate no que é duro, a mesma da espada.
+func _clink() -> void:
+	OneShot.spawn(player, SPARK, &"clink", _drawn_tip() + direction * TIP_SIZE.x / 2.0)
 
 
 ## Ossinho de vida solto perto da ponta.
@@ -292,17 +303,6 @@ func _drag_carried() -> void:
 		_carried = null
 
 
-func _move_crate() -> void:
-	if _crate_ticks <= 0:
-		return
-	_crate_ticks -= 1
-	if not is_instance_valid(_crate):
-		_crate_ticks = 0
-		return
-	if _crate.move_and_collide(-direction * ChapterMap.TILE / CRATE_TICKS):
-		_crate_ticks = 0
-
-
 ## Prende na estaca: o Giorgino vai até a casa diante dela, no lado de onde
 ## veio a guia, flutuando.
 func _start_pull(stake: Stake) -> void:
@@ -335,17 +335,40 @@ func _draw() -> void:
 	var tip := ArtTexture.pixel(_drawn_tip())
 	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
 		return
-	if _state == State.OUT or _state == State.BACK:
+	var holds := _state == State.PULL or is_instance_valid(_carried)
+	if _state != State.HAUL and not holds:
 		GroundShadow.draw(self, _tip, 14.0)
-	_draw_strap(paw, tip, LINE_SLACK if _state == State.BACK else 0.0)
+	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
+	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
+		_draw_strap_shadow(paw.x, end)
+	_draw_strap(paw, tip, _slack)
 	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
 
 
-## A ponta fica um pouco acima do chão, ou em quem ela traz pelo ar.
+## A ponta fica um pouco acima do chão, presa no lado de cá da argola da estaca ou em quem ela
+## traz pelo ar.
 func _drawn_tip() -> Vector2:
 	if is_instance_valid(_hauled):
 		return _hauled.global_position + _grip
+	if _state == State.PULL:
+		return _tip + Stake.RING - direction * Stake.RING_RADIUS
 	return _tip + Vector2(0.0, -TIP_HEIGHT)
+
+
+## A linha escura no chão embaixo da guia, casa por casa, porque sobre um buraco não há chão.
+## De pé na tela, a própria guia a cobre.
+func _draw_strap_shadow(from: float, to: float) -> void:
+	var chapter := Chapter.find(get_tree())
+	var tint := LINE_SHADOW_SNOW if CastShadows.is_on_snow(self, _tip) else LINE_SHADOW
+	var y := ArtTexture.pixel(_tip).y
+	var start := minf(from, to)
+	var end := maxf(from, to)
+	for column: int in range(floori(start / ChapterMap.TILE), ceili(end / ChapterMap.TILE)):
+		if chapter and not chapter.map.is_firm(Vector2i(column, floori(y / ChapterMap.TILE))):
+			continue
+		var left := maxf(start, column * ChapterMap.TILE)
+		var right := minf(end, (column + 1) * ChapterMap.TILE)
+		draw_rect(Rect2(left, y, right - left, 2.0 * ArtTexture.PIXEL), tint)
 
 
 ## A guia entre a pata e a ponta: contorno, fita e o brilho da costura. slack é quanto

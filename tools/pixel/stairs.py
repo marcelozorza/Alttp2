@@ -51,6 +51,11 @@ def _tones(row, slab, seed):
     return per_label(row * 10 + slab, seed, -0.045, 0.045)
 
 
+def _dim(spec):
+    """Quanto o piso do degrau escurece num tema de chão escuro (THEMES). A quina perde o dobro."""
+    return 0.07 * spec.get("dim", 0)
+
+
 def flight(spec, tiles):
     """O lance de quatro casas de largura (JOINTS), com a altura da face: tiles casas. Quanto
     mais baixo o degrau, mais escuro, como o chão a que ele leva."""
@@ -60,9 +65,9 @@ def flight(spec, tiles):
     seam, slab = _slabs(row, x, JOINTS, spec["seed"] + 171)
     tone = _tones(row, np.where(row % 2 & slab % 2, 9, slab), spec["seed"] + 172)
     first = row == 0
-    tread = 0.70 - 0.15 * fall + tone - 0.14 * seam
+    tread = 0.70 - _dim(spec) - 0.15 * fall + tone - 0.14 * seam
     tread = np.where(first, tread, np.select([deep == 0, deep == 1], [0.24, tread - 0.14], tread))
-    tread = np.where(deep == TREAD - 1, 0.93 - 0.12 * fall, tread)
+    tread = np.where(deep == TREAD - 1, 0.93 - 2 * _dim(spec) - 0.12 * fall, tread)
     riser = 0.34 - 0.10 * fall + tone - 0.12 * seam
     riser = np.select([deep == TREAD, deep == TREAD + 1], [0.02, riser - 0.10], riser)
     aside = x - RAIL
@@ -123,8 +128,9 @@ def _upward(spec, high, aside):
     tone = _tones(row, slab, spec["seed"] + 192)
     riser = 0.24 + 0.26 * lit + tone - 0.12 * seam
     riser = np.select([up == RISE - 1, up == 0], [0.04 + 0.14 * lit, riser - 0.10], riser)
-    tread = 0.46 + 0.40 * lit + tone - 0.14 * seam
-    tread = np.select([up == RISE, up == pitch - 1], [0.72 + 0.27 * lit, tread - 0.10], tread)
+    dim = _dim(spec) * (1 - lit)
+    tread = 0.46 - dim + 0.40 * lit + tone - 0.14 * seam
+    tread = np.select([up == RISE, up == pitch - 1], [0.72 - 2 * dim + 0.27 * lit, tread - 0.10], tread)
     image = _stone(spec, up >= RISE, tread, riser, 5)
     half = HALF - NARROWING * row
     past, edge = high - UPWARD * pitch, half - np.abs(aside)
@@ -143,9 +149,10 @@ def _downward(spec, high, aside):
     dark = row / (len(DOWNWARD) - 1)
     seam, slab = _slabs(row, aside, ((-4, 22), (-18, 12)), spec["seed"] + 191)
     tone = _tones(row, slab, spec["seed"] + 192)
-    tread = 0.50 - 0.44 * dark + tone * (1 - dark) - 0.13 * seam
+    dim = _dim(spec) * (1 - dark)
+    tread = 0.50 - dim - 0.44 * dark + tone * (1 - dark) - 0.13 * seam
     tread = np.where((up < 2) & (row > 0), tread - 0.18, tread)
-    tread = np.where(up == size - 1, 0.74 - 0.60 * dark, tread)
+    tread = np.where(up == size - 1, 0.74 - 2 * dim - 0.60 * dark, tread)
     image = paint(quantize(tread, spec["f"], 0, 6), spec["f"])
     sides = paint(np.clip((3.2 - high / 11).astype(int), 0, 3), spec["w"])
     sides[high > 30] = INK

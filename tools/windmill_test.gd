@@ -17,8 +17,8 @@ const NUMBER := 5
 const FAN_BUTTON := &"item_a"
 ## Quadros de espera que cobrem o descanso do sopro.
 const RELOAD := 70
-## Tela da sala do chefe.
-const BOSS_SCREEN := Vector2i(2, 0)
+## Primeira casa da sala do chefe.
+const LAIR := Vector2i(56, 44)
 
 
 func _run() -> void:
@@ -56,7 +56,7 @@ func _check_logic() -> void:
 ## apaga o anel, a espada fere até o fim do ciclo e ele ateia fogo de novo, a
 ## chama acende o anel na hora, o anel volta sozinho e queima quem entra.
 func _check_boss() -> void:
-	var found := _in_screen(BOSS_SCREEN, Scarecrow)
+	var found := _in_room(_room_of(LAIR), Scarecrow)
 	_expect("o espantalho está na sala do chefe", not found.is_empty())
 	if found.is_empty():
 		return
@@ -84,15 +84,22 @@ func _check_boss() -> void:
 	_player.invulnerable = false
 	_player.global_position = boss.global_position + Vector2(0.0, 10.0)
 	var before := _player.health
-	await _frames(2)
-	_expect("o anel queima quem entra", _player.health < before)
+	await _frames(20)
+	_expect("o anel que reacende dá tempo de sair", _player.health == before)
+	await _frames(Scarecrow.RELIGHT_TICKS - 20)
+	_expect("crescido, o anel queima quem ficou", _player.health < before)
 	await _check_cornered(boss)
 	boss.global_position = start
-	await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+	# Sem atacar, para a onda não jogar o Giorgino para longe no meio do sopro.
+	boss.approach_time = 600.0
 	var cycles := 0
 	while boss.health > 0 and cycles < 8:
-		await _frames(70)
-		await _blow(50)
+		await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+		if cycles == 1:
+			await _blow(45)
+			_expect("no segundo ciclo, o sopro do primeiro já não basta", boss.ring_lit())
+			await _frames(40)
+		await _blow(80)
 		if boss.ring_lit():
 			break
 		cycles += 1
@@ -108,8 +115,8 @@ func _check_boss() -> void:
 ## Encurralado entre o anel e a parede de baixo, o Giorgino se queima, mas sai andando.
 ## Antes o anel o jogava contra ela a cada quadro, e ele não tinha controle.
 func _check_cornered(boss: Scarecrow) -> void:
-	var foot := float(ChapterMap.TILE * 9)
-	await _place(Vector2(44.5 * TILE, foot - 8.5), Vector2.UP)
+	var foot := float(ChapterMap.TILE * (LAIR.y + 9))
+	await _place(Vector2((LAIR.x + 4.5) * TILE, foot - 8.5), Vector2.UP)
 	boss.global_position = _player.global_position + Vector2(0.0, -9.0)
 	await _frames(4)
 	var from := _player.global_position
@@ -120,7 +127,5 @@ func _check_cornered(boss: Scarecrow) -> void:
 
 
 func _blow(frames: int) -> void:
-	Input.action_press(FAN_BUTTON)
-	await _frames(frames)
-	Input.action_release(FAN_BUTTON)
+	await _hold(FAN_BUTTON, frames)
 	await _frames(2)

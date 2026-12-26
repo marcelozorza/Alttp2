@@ -39,8 +39,8 @@ def plinth(m, half, material, height=11.0, trim=None):
 # ------------------------------------------------------------- estátuas
 
 
-def sitting_hound(m, stone):
-    """Cão de guarda sentado, de pedra, com uma orelha em pé e a outra dobrada."""
+def seated(m, stone):
+    """O corpo do cão sentado, do rabo à coleira, sem a cabeça."""
     for side in (-1, 1):
         m.ball((side * 8.2, 7.0, -1.0), (6.6, 7.6, 8.4), stone, blend=2)
         m.ball((side * 11.4, 2.0, 7.4), (4.2, 2.4, 5.6), stone, blend=1)
@@ -52,15 +52,21 @@ def sitting_hound(m, stone):
     m.limb((0, 25.0, 1.6), (0, 33.0, 3.0), 7.4, 7.0, stone, blend=3)
     m.ring((0, 29.6, 2.6), 8.0, 1.7, GOLD, rot=(10, 0, 0))
     m.ball((0, 25.2, 10.6), 2.6, GOLD)
+
+
+def sitting_hound(m, stone, lids=("kkkk", ".kk."), nose="stone_wall"):
+    """Cão de guarda sentado, de pedra, com uma orelha em pé e a outra dobrada. lids são
+    os olhos, que na estátua pequena têm menos pontos, e nose, a rampa do focinho."""
+    seated(m, stone)
     with m.push((0, 40.0, 4.0)):
         m.ball((0, 0, 0), (11.6, 10.0, 9.8), stone, blend=2)
         m.ball((0, -3.4, 8.6), (6.2, 5.0, 6.4), stone, blend=3)
-        m.ball((0, -1.4, 14.4), (2.6, 2.0, 1.6), Material("stone_wall", shift=-0.26))
+        m.ball((0, -1.4, 14.4), (2.6, 2.0, 1.6), Material(nose, shift=-0.26))
         m.limb((6.8, 7.4, -1.0), (10.4, 18.6, -2.6), 4.4, 1.8, stone, blend=2)
         m.limb((-7.0, 7.6, -0.6), (-12.4, 10.2, 1.4), 4.2, 3.6, stone, blend=2)
         m.limb((-12.4, 10.2, 1.4), (-15.2, 2.4, 4.0), 3.6, 2.4, stone, blend=2)
         for side in (-1, 1):
-            m.stamp((side * 4.8, 1.8, 8.8), ["kkkk", ".kk."], {"k": palette.RAMPS["stone_wall"][0]}, (side * 0.3, 0, 1), depth=7)
+            m.stamp((side * 4.8, 1.8, 8.8), lids, {"k": palette.RAMPS["stone_wall"][0]}, (side * 0.3, 0, 1), depth=7)
 
 
 def stone_hound():

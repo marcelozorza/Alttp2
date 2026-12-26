@@ -1,14 +1,17 @@
 """Objetos do mundo: árvores, moitas, pedras, colunas, placa, cerca e trigo."""
 
+import functools
 import math
 
 import numpy as np
+from scipy import ndimage
 
 from .. import foliage as F
 from .. import palette, sdf
 from ..ground import Rng, over
 from ..models.props import DARK_WOOD, GOLD, IRON, grain, rock
 from ..sdf import Material, Model
+from . import layout as L
 
 TREE = (126, 156)
 TREE_FOOT = (63, 144)
@@ -263,35 +266,113 @@ def campfire():
     return sdf.render(m, PROP, PROP_FOOT)
 
 
-def wheat(seed, columns=1):
-    """Uma casa de trigo maduro, espiga por espiga."""
-    w, h = PROP
-    rng = Rng(seed)
-    image = np.zeros((h, w, 4), np.uint8)
-    stalk, ear = palette.ramp("leaf_dry"), palette.ramp("gold")
-    x0, foot = PROP_FOOT[0] - 24 * columns, PROP_FOOT[1]
-    plants = [(rng.randint(-40, 1), rng.randint(0, 48 * columns)) for _ in range(150 * columns)]
-    for back, x in sorted(plants):
-        px, base = x0 + x, foot + back
-        tall = rng.randint(17, 24)
-        lean = rng.randint(-1, 2)
-        shade = 1 if back < -26 else 0
-        for i in range(tall):
-            at = px + (lean if i > tall * 0.6 else 0)
-            y = base - i
-            if 0 <= y < h and 0 <= at < w:
-                image[y, at] = (*stalk[max(0, (1 if i < tall * 0.4 else 2) - shade)], 255)
-        for i in range(8):
-            at, y = px + lean + (i % 2), base - tall - i + 3
-            if 0 <= y < h and 0 <= at < w - 1:
-                image[y, at] = (*ear[max(1, (4 if i > 3 else 3) - shade)], 255)
-                image[y, at + 1] = (*ear[2], 255)
-        y = base - tall - 6
-        if 0 <= y < h:
-            image[y, px + lean] = (*ear[4], 255)
-    return F.outline(image, palette.RAMPS["leaf_dry"][0])
+# O trigal: a distância entre dois feixes de uma fileira e entre duas fileiras, em pixels, a
+# folga do desenho em volta das casas, quanto a beira dele entra nelas e quanto o desenho de
+# uma casa passa para a do lado.
+SHEAF = (13, 14)
+MARGIN = 30
+RAGGED = 9
+SEAM = 3
+# As espigas, que pendem para o lado do vento: 3 é a luz, 2 o meio e 1 a sombra.
+EARS = [
+    ["..2..", ".32..", ".3221", ".3322", "33221", ".3322", "33221", ".3221", ".221.", "..1.."],
+    ["....2", "...32", "..322", ".3321", ".3322", "33221", ".3322", "3322.", ".221.", ".1..."],
+    [".2...", ".32..", "3221.", "3322.", ".3321", "3322.", ".3321", ".322.", "..21.", "..1.."],
+]
+# As quatro espigas de um feixe, na ordem em que uma tapa a outra: o lado e quanto ela fica
+# abaixo da mais alta.
+DOMES = (((-1.5, 3.4), (1.6, 3.8), (-0.5, 0.8), (0.6, 0.0)), ((1.5, 4.2), (-1.6, 2.6), (0.5, 1.6), (-0.5, 0.0)))
+FIELD = {(x, y) for x0, y0, w, h in L.WHEAT for y in range(y0, y0 + h) for x in range(x0, x0 + w)}
 
 
+def _sown(shape, left, top, rng):
+    """Onde nasce cada feixe: o pé, o tamanho, a luz do lugar e a casa dele. As fileiras são
+    desencontradas, e na beira do campo, que é irregular, os feixes são mais baixos."""
+    land = np.zeros(shape)
+    # A fachada do moinho tapa duas casas do campo, que segue atrás dela.
+    for x, y in FIELD | {(x + i, y) for x, y in L.entrances().values() for i in range(2)}:
+        j, i = (y - top) * L.T + MARGIN, (x - left) * L.T + MARGIN
+        if min(i, j) >= 0:
+            land[j : j + L.T, i : i + L.T] = 1
+    ragged, wave = ndimage.gaussian_filter(rng.rand(*shape), 7), ndimage.gaussian_filter(rng.rand(*shape), (10, 20))
+    inside = ndimage.distance_transform_edt(ndimage.gaussian_filter(land, 7) > 0.5) - RAGGED * (ragged - ragged.min()) / np.ptp(ragged)
+    wave = (wave - wave.mean()) / wave.std()
+    for row, column in np.ndindex(shape[0] // SHEAF[1], shape[1] // SHEAF[0]):
+        x = round((column + row % 2 / 2) * SHEAF[0] + rng.uniform(-1.6, 1.6)) + 6
+        y = round(row * SHEAF[1] + rng.uniform(-2.2, 2.2)) + 13
+        # O da beira de cima de uma casa fica com a de trás, onde ele cabe inteiro.
+        cell = left + (x - MARGIN) // L.T, top + (y - MARGIN - 6) // L.T
+        if cell in FIELD and inside[y, x] > (-2 if rng.rand() < 0.6 else 2):
+            yield y, x, min(1.0, 0.62 + 0.035 * inside[y, x]), wave[y, x], cell
+
+
+def _sheaf(shape, x, foot, size, wave, rng):
+    """Um feixe: as hastes, juntas no pé e abertas em cima, e as espigas por cima delas."""
+    tone = np.full(shape, -1)
+    tall, lean = rng.uniform(22, 27) * size, rng.uniform(0.0, 2.2)
+    # As ondas do vento clareiam uns feixes e escurecem outros.
+    lift = 0 if abs(wave) < 0.9 else int(np.sign(wave))
+    ears = [(side, tall - down * size + rng.uniform(-0.8, 0.8)) for side, down in DOMES[rng.randint(2)]]
+    for side, high in ears:
+        for i in range(rng.randint(4), int(high) - 6):
+            s = i / high
+            at = round(x + side * 1.6 + (side * (4.0 * size - 1.6) + lean / 2) * s**0.8)
+            level = 0 if i < 3 else 1 if s < 0.42 else 2
+            tone[foot - i, at - 1 : at + 2] = level
+            # A sombra entre uma haste e outra.
+            tone[foot - i, at + 1 + (s > 0.3)] = max(0, level - 1)
+    bright = lift >= 0 and rng.rand() < 0.2
+    for side, high in ears:
+        lit = side < 0
+        base = 1 - (side > 1) + (lift if lift < 0 or lit else 0)
+        top, left = foot - round(high) - 1, round(x + side * 4.0 * size + lean) - 2
+        for (a, b), char in np.ndenumerate([list(line) for line in EARS[rng.randint(3)]]):
+            if char != ".":
+                tone[top + a, left + b] = min(5, base + int(char) + (bright and lit and char == "3" and a < 6))
+    return tone
+
+
+@functools.lru_cache(maxsize=None)
+def _crop():
+    """O trigal, desenhado inteiro, feixe por feixe, e cortado em casas. A espiga clara fica só
+    no alto de cada fileira, e o escuro, só no pé, como nas copas das árvores."""
+    left, top = np.min(list(FIELD), axis=0)
+    wide, high = np.max(list(FIELD), axis=0) + 1 - (left, top)
+    shape = high * L.T + 2 * MARGIN, wide * L.T + 2 * MARGIN
+    rng = Rng(7)
+    tones = {cell: np.full(shape, -1) for cell in FIELD}
+    owner = np.full(shape + (2,), -1)
+    for y, x, size, wave, cell in sorted(_sown(shape, left, top, rng)):
+        one = _sheaf(shape, x, y, size, wave, rng)
+        tones[cell][one >= 0] = one[one >= 0]
+        owner[one >= 0] = cell
+    solid = owner[..., 0] >= 0
+    # O contorno e os furos ficam com o feixe mais perto.
+    dark = (ndimage.binary_dilation(solid) | ndimage.binary_fill_holes(solid)) & ~solid
+    owner = owner[tuple(ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True))]
+    images, colors = {}, np.array(palette.ramp("leaf_dry"), np.uint8)
+    regions = {cell: (owner == cell).all(axis=2) for cell in FIELD}
+    whole = np.full(shape, -1)
+    for cell, mine in regions.items():
+        tones[cell][mine & dark] = 0
+        whole[mine] = tones[cell][mine]
+    for (x, y), tone in tones.items():
+        # O que a casa do lado tapa sai do desenho, porque as duas têm o pé na mesma linha. Fica
+        # só uma beira, igual nas duas, para o vento não abrir uma fresta entre elas. Embaixo da
+        # fileira da frente, a beira é escura.
+        beside = (owner[..., 1] == y) & ~regions[x, y]
+        seam = beside & ndimage.binary_dilation(regions[x, y], np.ones((1, 2 * SEAM + 1)))
+        under = (owner[..., 1] > y) & (whole >= 0) & (tone < 0) & ndimage.binary_dilation(tone >= 0, iterations=SEAM)
+        tone[beside] = -1
+        tone[seam] = whole[seam]
+        tone[under] = 0
+        j, i = (y - top + 1) * L.T + MARGIN - PROP_FOOT[1], (x - left) * L.T + L.T // 2 + MARGIN - PROP_FOOT[0]
+        part = tone[j : j + PROP[1], i : i + PROP[0]]
+        images[x, y] = np.dstack([colors[part], np.where(part < 0, 0, 255).astype(np.uint8)]) * (part >= 0)[..., None]
+    return images
+
+
+WHEAT = {(x, y): f"wheat_{x}_{y}" for x, y in sorted(FIELD)}
 TREES = {
     "oak_a": lambda: oak(1),
     "oak_b": lambda: oak(5, count=8, lean=2),
@@ -299,12 +380,16 @@ TREES = {
     "oak_d": lambda: oak(21, radius=50, count=10, lift=-0.05),
     "gold_a": lambda: oak(9, "leaf_dry", lift=-0.10),
     "gold_b": lambda: oak(17, "orange", radius=45, count=8, lift=-0.04),
+    "gold_c": lambda: oak(29, "leaf_dry", radius=44, count=8, lift=-0.06),
     "fir_a": lambda: fir(4),
     "fir_b": lambda: fir(8, height=118, width=76),
+    "fir_c": lambda: fir(15, height=102, width=72),
     "snow_a": lambda: fir(4, 1.0),
     "snow_b": lambda: fir(8, 1.2, 118, 76),
+    "snow_c": lambda: fir(15, 1.1, 102, 72),
     "dead_a": lambda: dead(3),
     "dead_b": lambda: dead(11),
+    "dead_c": lambda: dead(19),
 }
 PROPS = {
     "bush_a": lambda: bush(1),
@@ -319,6 +404,6 @@ PROPS = {
     "lantern_post": lantern_post,
     "ore_pile": ore_pile,
     "campfire": campfire,
-    "wheat_a": lambda: wheat(3),
-    "wheat_b": lambda: wheat(8),
 }
+for _cell, _name in WHEAT.items():
+    PROPS[_name] = functools.partial(lambda cell: _crop()[cell], _cell)

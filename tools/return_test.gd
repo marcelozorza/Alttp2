@@ -1,13 +1,15 @@
 extends PlayTest
-## Sair de uma dungeon e voltar, no modo randomizado, rodado pelo Godot sem tela
-## junto com o teste de fumaça (tools/run_smoke_test.sh):
+## Sair de uma dungeon e voltar, e cair nela e tentar de novo, rodado pelo Godot sem
+## tela junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/return_test.tscn
 ##
 ## "Tudo fica como deixei" (Marcelo, 2026-11-13). Em cada dungeon, resolve metade
 ## do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
-## resolve o resto, vence o chefe e compara outra vez. No fim, a derrota: com a
-## pedra tocada, volta ao que era naquele toque, e sem ela, ao começo.
+## resolve o resto, vence o chefe e compara outra vez. Depois, no modo original, a
+## derrota em cada dungeon, no meio dela e no chefe, que mantém tudo. O recomeço do
+## zero, guardado em DungeonState.starts_over, também é conferido: no modo original
+## volta ao que era ao entrar, e na semente, ao que era ao salvar ou ao começo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -17,6 +19,8 @@ const SETTLE := 20
 const DEFEAT := 80
 ## Mortes seguidas que esvaziam uma arena de várias levas.
 const WAVES := 8
+## As cercas que o guizo troca.
+const BARRIERS: Array[ChapterMap.Block] = [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
 
 
 func _run() -> void:
@@ -35,6 +39,10 @@ func _run() -> void:
 		await _check_cleared_room()
 	await _check_defeat()
 	await _check_original()
+	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
+		# O tutorial se joga avulso, a partir do menu.
+		await _check_kept_defeat(number, number != ChapterData.TUTORIAL)
+	await _check_seed_kept_defeat()
 	await _finish_checks("VOLTA")
 
 
@@ -62,14 +70,14 @@ func _begin(seed_value: int) -> void:
 
 
 func _leave() -> void:
-	await _frames(SETTLE)
+	await _settle()
 	Flow.leave_chapter(get_tree())
 	await _frames(CHANGE)
 
 
 ## Sai para o mundo, volta e compara a dungeon com o que era.
 func _come_back(what: String) -> void:
-	await _frames(SETTLE)
+	await _settle()
 	var before := _portrait()
 	await _leave()
 	_hush()
@@ -89,6 +97,8 @@ func _chapter_number() -> int:
 func _solve(each: int) -> void:
 	for chest: Chest in _some(_chapter.chests(), each):
 		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	for crate: BoneCrate in _some(_chapter.crates(), each):
+		crate.take_hit(1, Vector2.UP)
 	for block: Node in _some(_blocks(), each):
 		if _is_gone(block):
 			continue
@@ -96,8 +106,8 @@ func _solve(each: int) -> void:
 			block.call("_try_open", _player, Clock.tick)
 		else:
 			block.call("_clear")
-	for crystal: Crystal in _some(_in_chapter(Crystal), each):
-		crystal.take_hit(1, Vector2.UP)
+	for bell: JingleBell in _some(_in_chapter(JingleBell), each):
+		bell.take_hit(1, Vector2.UP)
 	for block: HeavyBlock in _some(_in_chapter(HeavyBlock), each):
 		var room := _chapter.rooms.of_point(block.global_position)
 		var switch: FloorSwitch = _chapter.gates.room_switches[room][0]
@@ -111,10 +121,11 @@ func _solve(each: int) -> void:
 	for trigger: RoomTrigger in triggers:
 		if trigger is TimedTorch:
 			(trigger as TimedTorch).take_hit(1, Vector2.UP, Hit.Kind.FIRE)
-		elif trigger is EyeSwitch:
-			(trigger as EyeSwitch).strike()
+		elif trigger is DoorBell:
+			(trigger as DoorBell).take_hit(1, Vector2.UP)
 	for room: Rect2i in _some(_guarded_rooms(), each):
 		await _clear_room(room)
+	await _settle()
 
 
 func _some(list: Array, each: int) -> Array:
@@ -153,21 +164,6 @@ func _clear_room(room: Rect2i) -> void:
 		await _frames(4)
 
 
-## O chão livre, ou o gelo, mais perto do meio da sala.
-func _floor_of(room: Rect2i) -> Vector2:
-	var map := _chapter.map
-	var area := ChapterRooms.cells_of(room)
-	var middle := area.get_center()
-	var cells := ChapterMap.cells_in(area).filter(
-		func(cell: Vector2i) -> bool: return map.is_plain(cell) or map.tile(cell) == MapLegend.ICE
-	)
-	cells.sort_custom(
-		func(a: Vector2i, b: Vector2i) -> bool:
-			return a.distance_squared_to(middle) < b.distance_squared_to(middle)
-	)
-	return _center(cells[0])
-
-
 ## O que ficou por resolver depois de resolver tudo.
 func _unsolved() -> Array:
 	var left: Array = _in_chapter(RoomTrigger).filter(
@@ -198,6 +194,9 @@ func _portrait() -> Dictionary:
 	}
 	for chest: Chest in _chapter.chests():
 		shot["baú " + chest.location_id] = chest.is_open
+	shot["caixotes inteiros"] = _chapter.crates().map(
+		func(crate: BoneCrate) -> Vector2i: return crate.cell()
+	)
 	for node: Node2D in _chapter.get_node("Obstacles").get_children():
 		var shape: CollisionShape2D = node.get("_shape")
 		if shape:
@@ -206,8 +205,8 @@ func _portrait() -> Dictionary:
 			shot["passagem %s" % cell] = [gone, shape.disabled]
 	for trigger: RoomTrigger in _in_chapter(RoomTrigger):
 		shot["mecanismo %s" % trigger.position] = trigger.held
-	for crystal: Crystal in _in_chapter(Crystal):
-		shot["cristal %s" % crystal.position] = crystal.lit
+	for bell: JingleBell in _in_chapter(JingleBell):
+		shot["guizo %s" % bell.position] = bell.lit
 	for switch: FloorSwitch in _in_chapter(FloorSwitch):
 		shot["interruptor %s" % switch.position] = switch.pressed
 	var blocks := _in_chapter(HeavyBlock)
@@ -234,9 +233,11 @@ func _check_cleared_room() -> void:
 		return
 
 
+## O vento de um ventilador na sala da entrada não conta.
 func _noisy() -> bool:
-	return Sfx.find_children("*", "AudioStreamPlayer", true, false).any(
-		func(voice: AudioStreamPlayer) -> bool: return voice.playing
+	return Sfx.get_children().any(
+		func(voice: AudioStreamPlayer) -> bool:
+			return voice.playing and voice.get("sound") != &"fan_gust"
 	)
 
 
@@ -244,31 +245,32 @@ func _noisy() -> bool:
 
 
 func _check_defeat() -> void:
+	DungeonState.starts_over = true
 	await _begin(SEED)
 	await _enter(1)
 	await _solve(2)
-	await _frames(SETTLE)
 	var kept := _portrait()
 	await _leave()
-	Progress.mark_checkpoint()
+	SaveGame.save(get_tree())
 	var tools := Progress.tools
 	await _enter(1)
 	await _solve(1)
 	await _fall()
-	_expect("derrota com a pedra: as ferramentas são as do toque", Progress.tools == tools)
+	_expect("derrota com a partida salva: as ferramentas de então", Progress.tools == tools)
 	await _enter(1)
-	_compare("derrota com a pedra", kept)
+	_compare("derrota com a partida salva", kept)
 	await _begin(SEED)
 	await _enter(1)
 	var fresh := _portrait()
 	await _solve(1)
 	await _fall()
 	_expect(
-		"derrota sem a pedra: a semente recomeça sem nada",
+		"derrota sem nada salvo: a semente recomeça sem nada",
 		Progress.tools == 0 and Progress.opened.is_empty() and Progress.dungeons.is_empty()
 	)
 	await _enter(1)
-	_compare("derrota sem a pedra", fresh)
+	_compare("derrota sem nada salvo", fresh)
+	DungeonState.starts_over = false
 
 
 ## O Giorgino cai, a tela de derrota aparece e ele volta ao mundo.
@@ -295,3 +297,101 @@ func _check_original() -> void:
 	await _leave()
 	await _enter(1)
 	_compare("modo original, saída no meio", fresh)
+
+
+# --- Derrota que mantém a dungeon -----------------------------------------
+
+
+## Quem cai acha tudo como deixou e renasce na entrada com a vida cheia, com metade da
+## dungeon resolvida, na sala do chefe e no caminho da outra tentativa. O chefe está inteiro.
+func _check_kept_defeat(number: int, in_run: bool) -> void:
+	await _leave()
+	Progress.start_new()
+	Progress.active = in_run
+	await _enter(number)
+	var what := "%s, derrota" % _name()
+	var start := _player.global_position
+	var fresh := _portrait()
+	await _solve(1)
+	DungeonState.starts_over = true
+	await _fall_and_retry()
+	DungeonState.starts_over = false
+	_compare("%s com recomeço do zero" % what, fresh)
+	await _solve(2)
+	var half := _portrait()
+	await _fall_and_retry()
+	_compare_kept("%s no meio" % what, half, fresh)
+	await _solve(1)
+	await _place(_floor_of(_boss_room()))
+	var kept := _portrait()
+	for round_name: String in ["no chefe", "no caminho de volta"]:
+		var ticks := _chapter.elapsed_ticks
+		await _fall_and_retry()
+		_compare_kept("%s, %s" % [what, round_name], kept, fresh)
+		_expect(
+			"%s, %s: renasce na entrada, com a vida cheia" % [what, round_name],
+			(
+				_player.global_position.distance_to(start) < 2.0
+				and _player.health == _player.max_health
+			)
+		)
+		_expect("%s, %s: o tempo segue" % [what, round_name], _chapter.elapsed_ticks >= ticks)
+		var boss := _find(Boss) as Boss
+		_expect(
+			"%s, %s: o chefe está inteiro" % [what, round_name],
+			boss != null and boss.health == boss.max_health
+		)
+	await _leave()
+	await _enter(number)
+	_compare("%s: sair da dungeon ainda a recomeça" % what, fresh)
+
+
+## Numa semente vale o mesmo, e nada volta ao salvamento.
+func _check_seed_kept_defeat() -> void:
+	await _begin(SEED)
+	await _enter(1)
+	var fresh := _portrait()
+	await _solve(2)
+	var kept := _portrait()
+	await _fall_and_retry()
+	_compare_kept("semente, derrota", kept, fresh)
+	await _come_back("semente, depois da derrota")
+
+
+## Espera a dungeon assentar, e a câmera voltar se estiver mostrando uma grade.
+func _settle() -> void:
+	await _frames(SETTLE)
+	if get_tree().paused:
+		while get_tree().paused:
+			await _frames(1)
+		await _frames(SETTLE)
+
+
+func _boss_room() -> Rect2i:
+	return _chapter.rooms.home_of(_find(Boss))
+
+
+## Cai e aperta o primeiro botão da tela de derrota.
+func _fall_and_retry() -> void:
+	_player.invulnerable = false
+	_player.take_hit(1000, Vector2.DOWN)
+	var retry := await _awake_button("Tentar de novo")
+	_expect("derrota: a tela oferece tentar de novo", retry != null)
+	retry.pressed.emit()
+	await _frames(CHANGE)
+	_chapter = Chapter.find(get_tree())
+	_player = _chapter.player()
+	_player.invulnerable = true
+
+
+## As cercas de guizo voltam ao começo, e o resto fica como estava.
+func _compare_kept(what: String, kept: Dictionary, fresh: Dictionary) -> void:
+	var expected := kept.duplicate()
+	for bell: JingleBell in _in_chapter(JingleBell):
+		var key := "guizo %s" % bell.position
+		expected[key] = fresh[key]
+	for node: Node2D in _chapter.get_node("Obstacles").get_children():
+		if node is MechDoor and (node as MechDoor).kind in BARRIERS:
+			var key := "passagem %s" % ChapterMap.cell_of(node.position)
+			expected[key] = fresh[key]
+	_compare(what, expected)

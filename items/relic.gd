@@ -67,7 +67,7 @@ func _land() -> void:
 	z_as_relative = true
 	z_index = 0
 	Lighting.add(self, 150.0, LIGHT, 0.06)
-	Lighting.burst(global_position, 120.0, LIGHT, 16)
+	Lighting.flash(global_position, LIGHT)
 	_shine = Shine.new()
 	_shine.position = CENTER
 	add_child(_shine)

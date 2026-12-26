@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 
+from .. import palette
 from ..sdf import Material, Model
 from . import giorgino
 
@@ -11,9 +12,12 @@ IRON = Material("iron", gloss=0.35, shift=0.04)
 DARK_IRON = Material("iron", shift=-0.14)
 STEEL = Material("steel", gloss=0.7)
 GOLD = Material("gold", gloss=0.7, shift=0.02)
+# O latão sem polimento dos enfeites que o ouro faria parecer prêmio.
+OLD_BRASS = Material("clay", shift=-0.08)
 WOOD = Material("wood", shift=-0.02)
 DARK_WOOD = Material("wood", shift=-0.18)
 BONE = Material("bone", shift=0.04)
+OLD_BONE = Material("bone", shift=-0.31, contrast=0.7)
 RED = Material("red")
 WAX = Material("bone", shift=0.12)
 SNOW = Material("ice", shift=0.22, contrast=0.8)
@@ -21,6 +25,8 @@ GRASS = Material("green", shift=0.02)
 SACK = Material("tan", shift=0.02)
 ROPE = Material("brown", shift=0.1)
 EMBER = Material("fire", glow=0.45)
+# O escuro das frestas do piso, perto do rejunte de todos os temas.
+CREVICE = palette.RAMPS["kennel_floor"][0]
 
 
 def grain(ramp="wood", shift=0.0, scale=0.9, axis=1, strength=0.13):
@@ -52,27 +58,43 @@ def _cup(m, x, z):
     m.cylinder((x, 22.8, z), 8.0, 0.9, EMBER)
 
 
-def candelabra():
-    """Três velas em braços de ouro, com um espelho oval atrás."""
+# As velas de cada castiçal da parede do norte: a do oeste, a do meio e a do leste, em quanto
+# elas ainda têm de altura. None é o braço sem vela. O castelo reveza os quatro
+# (world/dungeon_theme.gd), e o pavio de cada um tem de bater com o que está lá.
+TALL = 13.0
+CANDLES = {"": (TALL, TALL, TALL), "short": (7.0, TALL, TALL), "out": (TALL, TALL, 10.0), "pair": (TALL, None, TALL)}
+
+
+def candelabra(kind=""):
+    """Três velas em braços de ouro, com um espelho oval atrás. As variações são do uso: a que
+    queimou mais que as outras, a que se apagou e a que falta."""
     m = Model()
     m.ball((0, 20, -2), (12.6, 18.4, 1.8), GOLD)
     m.ball((0, 20, -0.8), (9.4, 15.0, 1.6), Material("gold", shift=-0.34, gloss=0.5))
     m.ball((0, 40.4, 0), (3.0, 2.4, 1.8), GOLD)
     m.ball((0, 10, 2.4), 2.8, Material("red", gloss=0.9, shift=0.1))
-    for x in (-15.6, 0, 15.6):
+    for x, tall in zip((-15.6, 0, 15.6), CANDLES[kind]):
         z = 6 if x else 8
         if x:
             m.limb((0, 10, 1), (x * 0.62, 7.4, 4), 1.9, 1.7, GOLD, blend=1)
             m.limb((x * 0.62, 7.4, 4), (x, 14, 6), 1.7, 1.5, GOLD, blend=1)
-        else:
+        elif tall:
             m.limb((0, 11, 1), (0, 15, 8), 1.9, 1.6, GOLD, blend=1)
-        _candle(m, x, 15 if x else 17, z)
+        if tall:
+            _candle(m, x, 15 if x else 17, z, tall)
+    if kind == "short":
+        # A cera que escorreu dela passa do pratinho.
+        m.limb((-17.0, 17.0, 9.0), (-17.0, 11.4, 9.4), 1.4, 1.0, WAX)
+    if kind == "pair":
+        m.ball((0, 15.4, 5), (2.2, 3.0, 2.2), GOLD)
+    if kind == "out":
+        m.limb((15.6, 24.0, 6), (16.2, 27.4, 6), 0.8, 0.7, Material("coat", shift=-0.1))
     return m
 
 
-def _candle(m, x, y, z):
+def _candle(m, x, y, z, tall=TALL):
     m.cylinder((x, y, z), 2.6, 1.4, GOLD, top=4.4, round=0.5)
-    m.cylinder((x, y + 7.0, z), 2.7, 6.0, WAX, round=0.6)
+    m.cylinder((x, y + tall / 2 + 0.5, z), 2.7, tall / 2 - 0.5, WAX, round=0.6)
 
 
 def side_torch(side):
@@ -375,6 +397,19 @@ def lantern():
     return m
 
 
+def ceiling_lamp():
+    """O lampião pendurado no teto da mina, com a corrente que sobe dele."""
+    m = Model()
+    m.push(scale=1.16)
+    _lamp(m, 0, 0)
+    # Um elo de frente, um de lado, até sumir no escuro do teto.
+    for i in range(9):
+        y, iron = 34.6 + i * 3.6, IRON if i < 4 else DARK_IRON
+        m.limb((0, y - 1.0, 0), (0, y + 1.0, 0), 0.7 if i % 2 else 1.6, 0.7 if i % 2 else 1.6, iron)
+    m.pop()
+    return m
+
+
 def _lamp(m, x, z):
     m.ring((x, 30.6, z), 2.4, 0.8, IRON, rot=(90, 0, 0))
     m.cylinder((x, 26.4, z), 5.4, 1.6, IRON, top=2.4, round=0.6)
@@ -403,14 +438,6 @@ def beam():
 # ------------------------------------------------------------------ no chão
 
 
-def skull(m, at, rot=(0, 0, 0), scale=1.0):
-    with m.push(at, rot, scale):
-        m.ball((0, 5.4, 0), (5.6, 5.0, 5.4), BONE)
-        m.ball((0, 3.0, 3.4), (3.6, 2.8, 3.6), BONE, blend=1.5)
-        m.stamp((-2.4, 5.0, 4.6), ["kk", "kk"], {"k": "#120d18"}, (-0.2, 0, 1), depth=6)
-        m.stamp((2.4, 5.0, 4.6), ["kk", "kk"], {"k": "#120d18"}, (0.2, 0, 1), depth=6)
-
-
 def bone(m, a, b, r=1.5):
     m.limb(a, b, r, r, BONE)
     a, b = np.array(a, float), np.array(b, float)
@@ -423,11 +450,18 @@ def bone(m, a, b, r=1.5):
 
 
 def bones_pile():
+    """Caveira e costelas velhas, enterradas até a metade numa fresta do piso.
+
+    Ficam nos três tons escuros da rampa. O creme é só do ossinho que devolve vida.
+    """
     m = Model()
-    bone(m, (-13, 1.6, 4), (0, 1.6, 9))
-    bone(m, (3, 1.8, 8), (14, 1.6, 2))
-    bone(m, (-10, 1.6, -2), (4, 3.2, 1))
-    skull(m, (5, 0.4, -1), (0, 18, 0))
+    with m.push((-8.0, -1.0, 0), (0, 0, -10)):
+        m.ball((0, 4.0, 0), (6.2, 5.2, 6.0), OLD_BONE)
+        m.ball((0, 1.4, 2.4), (4.6, 4.0, 4.4), OLD_BONE, blend=1.4)
+        m.stamp((0, 5.0, 5.4), ["kk.kk", "kk.kk", "..k..", "k.k.k"], {"k": CREVICE}, (0, 0.1, 1), depth=7)
+    for x, radius in ((4.4, 6.6), (9.2, 6.0), (13.4, 4.8)):
+        m.ring((x, 0, 0), radius, 1.0, OLD_BONE, rot=(90, 62, 0))
+    m.hole = 0.0
     return m
 
 
@@ -455,14 +489,6 @@ def rubble():
     return m
 
 
-def snow_pile():
-    m = Model()
-    m.ball((-4, 3, 0), (11.5, 13, 9), SNOW)
-    m.ball((8, 1, 2), (10, 9, 7), SNOW, blend=3)
-    m.ball((-13.4, 0, 4), (6.4, 6, 5), SNOW, blend=2)
-    return m
-
-
 def tuft(m, at, height=9.0, count=7, seed=0, material=GRASS, spread=4.0):
     r = np.random.default_rng(seed)
     for i in range(count):
@@ -487,12 +513,13 @@ def grass_tuft():
 
 
 def dog_bowl():
+    """Tigela de ração, de esmalte gasto: o vermelho vivo é dos corações."""
     m = Model()
-    m.cylinder((0, 3, 0), 11, 3.2, Material("red", gloss=0.6), top=8.6, round=1.0)
-    m.cylinder((0, 5.6, 0), 7.4, 1.0, Material("brown", shift=-0.05), round=0.4)
+    m.cylinder((0, 3, 0), 11, 3.2, Material("wine", gloss=0.2, shift=-0.12), top=8.6, round=1.0)
+    m.cylinder((0, 5.6, 0), 7.4, 1.0, Material("brown", shift=-0.14), round=0.4)
     for x, z in ((-3, 1), (2, 2), (0, -2), (4, -1), (-1, 3)):
-        m.ball((x, 6.8, z), 1.7, Material("tan"))
-    m.stamp((0, 2.6, 10.4), ["www.www", ".wwwww.", "www.www"], {"w": "#ffe0dc"}, (0, 0.3, 1), depth=5)
+        m.ball((x, 6.8, z), 1.7, Material("tan", shift=-0.14))
+    m.stamp((0, 2.6, 10.4), ["www.www", ".wwwww.", "www.www"], {"w": palette.RAMPS["bone"][2]}, (0, 0.3, 1), depth=5)
     return m
 
 

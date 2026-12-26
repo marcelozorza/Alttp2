@@ -54,29 +54,32 @@ def _grain(seed, shape=(S, S)):
     return fbm(shape, 8, seed, 2) - 0.5
 
 
-def switch(pressed):
-    """Interruptor quadrado com a gema em losango, a mesma do bloco pesado."""
+def switch(down=0.0, hot=0.66):
+    """Interruptor quadrado com a gema em losango, a mesma do bloco pesado. down é quanto ele já
+    afundou, de 0 a 1. No fundo a gema acende, e hot é a força dela."""
     x, y = grid()
     image = fx.blank(S, S)
     grain = _grain(3)
+    lit = down >= 1.0
     layer(image, box(x, y, 21, 20, 4), "iron", 0.46, 2.0, 1.6, grain=grain)
     layer(image, box(x, y, 17, 16, 3), "iron", 0.08, 2.0, -1.4, line=False)
-    drop = 1 if pressed else -2
-    if not pressed:
+    drop = round(-2 + 3 * down)
+    if not lit:
         layer(image, box(x, y - 2.5, 15.5, 13.5, 3), "slate", 0.22, 2.0, 0.6)
-    layer(image, box(x, y - drop, 15.5, 13.5, 3), "slate", 0.40 if pressed else 0.62, 2.4, 1.8, grain=grain)
+    layer(image, box(x, y - drop, 15.5, 13.5, 3), "slate", 0.62 - 0.22 * down, 2.4, 1.8, grain=grain)
     gem = diamond(x, y - drop, 10.5)
     layer(image, gem, "gold", 0.62, 1.5, 1.6)
-    layer(image, gem - 2.4, "fire" if pressed else "red", 0.5, 3.0, 2.4, glow=0.66 if pressed else None)
+    layer(image, gem - 2.4, "fire" if lit else "red", 0.5, 3.0, 2.4, glow=hot if lit else None)
     return image
 
 
-def dial(left=0.0):
-    """Placa de tempo: disco com doze marcas no sulco. left é a fração do tempo
-    que resta, e zero é a placa solta."""
+def dial(left=0.0, down=None, hot=0.72):
+    """Placa de tempo: disco com doze marcas no sulco. left é a fração do tempo que resta, e zero
+    é a placa solta. down e hot são os mesmos do interruptor."""
     x, y = grid()
     image = fx.blank(S, S)
-    lit = left > 0
+    down = float(left > 0) if down is None else down
+    lit = down >= 1.0
     grain = _grain(5)
     layer(image, disc(x, y, 22.5), "iron", 0.46, 2.0, 1.6, grain=grain)
     layer(image, disc(x, y, 19), "iron", 0.10, 1.5, -1.2, line=False)
@@ -90,37 +93,73 @@ def dial(left=0.0):
     image[groove, :3] = dark
     image[groove & on & lit, :3] = bright
     image[groove & on & lit & (radius < 15.2), :3] = palette.ramp("green")[5]
-    drop = 1 if lit else -2
+    drop = round(-2 + 3 * down)
     if not lit:
         layer(image, disc(x, y - 2.0, 12.4), "slate", 0.22, 2.0, 0.6)
-    layer(image, disc(x, y - drop, 12.4), "slate", 0.42 if lit else 0.62, 2.2, 1.8, grain=grain)
+    layer(image, disc(x, y - drop, 12.4), "slate", 0.62 - 0.20 * down, 2.2, 1.8, grain=grain)
     layer(image, disc(x, y - drop, 7.2), "gold", 0.60, 1.4, 1.5)
-    layer(image, disc(x, y - drop, 5.4), "green", 0.52, 3.0, 2.2, glow=0.72 if lit else None)
+    layer(image, disc(x, y - drop, 5.4), "green", 0.52, 3.0, 2.2, glow=hot if lit else None)
     if not lit:
         shine = np.hypot(x + 1.8, y - drop + 2.2) < 1.3
         image[shine, :3] = palette.ramp("green")[6]
     return image
 
 
-def message(t, lit=False):
-    """Placa de aviso: disco de ouro num aro de pedra, com a exclamação e um
-    brilho que passa. Acesa, o disco inteiro clareia."""
+# Quanto a placa de aviso afunda quando pisada, em pixels.
+MESSAGE_SINK = 3
+
+
+def message(t, sunk=0):
+    """Placa de aviso: laje redonda de pedra, no tom do marco com a pata, com a exclamação
+    gravada em ouro velho e um brilho que corre pelo filete em volta dela. Pisada, ela afunda
+    na cova e o ouro acende. sunk é o quanto já afundou, em pixels."""
     x, y = grid()
     image = fx.blank(S, S)
-    layer(image, disc(x, y + 2, 22.4, 0.90), "slate", 0.20, 2.0, 0.6)
-    layer(image, disc(x, y, 22.4, 0.90), "slate", 0.58, 2.4, 1.7, grain=_grain(8))
-    coin = disc(x, y, 17.4, 0.90)
-    layer(image, coin, "gold", 0.62 if not lit else 0.86, 2.2, 1.6)
-    layer(image, coin - 3.4, "gold", 0.54 if not lit else 0.80, 1.4, -1.0, line=False)
-    ink = palette.rgb("#9e2439")
-    stem = (np.abs(x) < 3.4 - (y + 9.5) * 0.10) & (y > -10) & (y < 2.6)
-    for at, color in ((1, palette.ramp("gold")[5]), (0, ink)):
-        mark = np.roll(stem, at, 0) | (np.hypot(x, y - 7.2 - at) < 2.9)
-        image[mark, :3] = color
+    lit, up = sunk / MESSAGE_SINK, MESSAGE_SINK - sunk
+    turn = np.arctan2(x, -y) / math.tau % 1.0
+    # A beira gasta, com três lascas.
+    worn = np.minimum(_grain(8) * 3.0, 0)
+    for at, deep in ((0.17, 2.6), (0.44, 1.8), (0.78, 3.2)):
+        worn -= deep * np.clip(1 - (np.abs(turn - at) / 0.035) ** 2, 0, 1)
+    layer(image, disc(x, y - 1, 22.4, 0.90), "slate", 0.10, 1.6, -0.6)
+    # A espessura da laje, que some na cova.
+    layer(image, disc(x, y, 20.6, 0.90) + worn, "slate", 0.22, 1.4, 0.4, line=False)
+    y = y + up
+    slab = disc(x, y, 20.6, 0.90) + np.roll(worn, -up, 0)
+    layer(image, slab, "slate", 0.62 + 0.05 * lit, 2.2, 1.4, line=up > 0, grain=np.roll(_grain(9), -up, 0) * 3.4)
+    if not up:
+        shade = (slab > 0) & (disc(x - 1, y - 2, 20.6, 0.90) <= 0)
+        image[shade, :3] = palette.ramp("slate")[1]
+    ring = np.abs(np.hypot(x, y / 0.90) - 15.8) < 1.4
+    # Em dois lugares o ouro já caiu do filete.
+    bare = ring & ((np.abs(turn - 0.36) < 0.022) | (np.abs(turn - 0.905) < 0.014))
+    _engrave(image, ring, lit)
+    image[bare, :3] = palette.ramp("slate")[1]
+    stem = (np.abs(x) < 3.5 - (y + 9.5) * 0.10) & (y > -10.5) & (y < 2.2)
+    _engrave(image, stem | (np.hypot(x, y - 6.4) < 2.7), lit, 1)
     if not lit:
-        sweep = np.abs((x + y * 0.6) - (t * 120 - 60)) < 3.0
-        image[sweep & (coin > 0) & (coin <= 3.4), :3] = palette.rgb(palette.WHITE)
+        # O brilho dá uma volta no filete, com um rastro.
+        behind = (t - turn) % 1.0
+        gold = palette.ramp("gold")
+        for long, tone in ((0.20, 3), (0.11, 4), (0.05, 5)):
+            image[ring & ~bare & (behind < long), :3] = gold[tone]
     return image
+
+
+def _engrave(image, mask, lit, shine=0):
+    """Um entalhe cheio de ouro: a beira de cima na sombra, e a de baixo, na luz. lit, de 0 a
+    1, acende o ouro, e shine clareia o ouro apagado."""
+    gold, stone = palette.ramp("gold"), palette.ramp("slate")
+    above, below = np.roll(mask, 1, 0), np.roll(mask, -1, 0)
+    if lit < 0.5:
+        image[above & ~mask, :3] = stone[5]
+        image[mask, :3] = gold[2 + shine]
+        image[mask & ~above, :3] = gold[shine]
+        image[mask & ~below, :3] = gold[3 + shine]
+    else:
+        image[mask, :3] = gold[4]
+        image[mask & ~above, :3] = gold[3]
+        image[mask & below & above & np.roll(mask, 1, 1) & np.roll(mask, -1, 1), :3] = gold[5]
 
 
 def sill(lying, first, last):
@@ -139,12 +178,15 @@ def sill(lying, first, last):
     return image
 
 
-def socket(ramp):
-    """Buraco de uma estaca, com o aro esmaltado na cor dela."""
+def socket(ramp, heat=None):
+    """Buraco de uma estaca, com o aro esmaltado na cor dela. heat é a força do aro que arde
+    quando a grade se move, e a cor dele também chega ao fundo do buraco."""
     x, y = grid()
     image = fx.blank(S, S)
-    layer(image, disc(x, y, 11.6, 0.55), ramp, 0.55, 1.2, 1.4)
+    layer(image, disc(x, y, 11.6, 0.55), ramp, 0.55, 1.2, 1.4, glow=heat)
     layer(image, disc(x, y, 10.0, 0.42), "iron", 0.0, 1.0, 0.0, line=False)
+    if heat:
+        layer(image, disc(x, y - 1.5, 7.4, 0.36), ramp, 0.0, 1.0, 0.0, line=False, glow=heat * 0.32)
     return image
 
 

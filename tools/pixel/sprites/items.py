@@ -1,4 +1,4 @@
-"""Itens no mundo e os efeitos deles: bomba, bumerangue, bola de fogo,
+"""Itens no mundo e os efeitos deles: bomba, frisbee, bola de fogo,
 lança-chamas, sopro, fogo no chão e faíscas."""
 
 import functools
@@ -6,30 +6,62 @@ import math
 
 import numpy as np
 
-from .. import fire, fx, palette
+from .. import fire, fx, hud, palette
 from ..models import items as m
 from ..sdf import render
-from ..sheet import Sheet, Still
+from ..sheet import Ramp, Sheet, Still
 
 
 def _bomb():
+    """A bomba comum e a forte, com o pavio que queima até a tampa em 90 ticks, e a brasa do
+    aviso, que toma o lugar delas de três em três ticks no fim, mais inchada a cada vez."""
     sheet = Sheet("bomb", (39, 42), (18, 36))
-    for clip, shell, swell in (("tick", m.IRON, 0), ("strong", m.STRONG_IRON, 0), ("hot", m.HOT, 0.10)):
-        sheet.run(clip, lambda t, shell=shell, swell=swell: m.bomb(t, shell, True, swell), 4, 3)
-    return sheet
+    burn = [(i % 4 / 4, 15.8 - i // 3 * 1.55) for i in range(30)]
+    for clip, shell in (("tick", m.IRON), ("strong", m.STRONG_IRON)):
+        sheet.clip(clip, [functools.partial(m.bomb, t, shell, fuse=fuse) for t, fuse in burn], 3, loop=False)
+    swollen = [functools.partial(m.bomb, t, m.HOT, 0.08 + (i + 1) // 2 * 0.025, fuse) for i, (t, fuse) in enumerate(burn[-10:])]
+    return sheet.clip("hot", swollen, 3, loop=False)
 
 
-def _boomerang():
-    size, foot = (48, 54), (24, 30)
+def _whirl(t, ramp):
+    """O ar que o disco puxa ao girar, na linguagem do golpe da espada: dois arcos em volta
+    da beira, largos e claros na ponta, finos e escuros na cauda, que é o que aparece na
+    neve."""
+    size, (cx, cy) = DISC
+    x, y = fx.grid(*size)
+    dx, dy = x - cx, (y - cy) / FLAT
+    r, turn = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
+    out = fx.blank(*size)
+    for tip in (0, 180):
+        u = ((tip + 360 * t - turn) % 360) / 110
+        rim = 23.0 - 2.4 * u
+        wide = 4.4 * np.clip(u / 0.14, 0, 1) * np.clip(1 - u, 0, 1) ** 0.7
+        inside = (u < 1) & (r < rim) & (r > rim - wide)
+        tone = np.clip(5 - np.floor(u * 4.6 + (rim - r) / 3.0), 1, 5).astype(int)
+        out[inside, :3] = np.array(palette.ramp(ramp), np.uint8)[tone[inside]]
+        out[inside, 3] = 255
+    return out
+
+
+# O quadro e o meio do disco que gira, e quanto a inclinação o achata.
+DISC = ((48, 54), (24, 30))
+FLAT = 0.68
+
+
+def _frisbee():
+    size, foot = DISC
 
     def burning(t):
-        body = render(m.boomerang(t, m.BURNT), size, foot, pitch=0.0)
+        body = render(m.frisbee(t, m.BURNT), size, foot, pitch=0.0)
         flame = fx.blank(*size)
-        flame[:42, 6:42] = fx.flame(36, 42, t, seed=0.7)
+        flame[:39, 3:45] = fx.flame(42, 39, t, seed=0.7, base=0.92, fat=0.48)
         return fx.over(flame, body)
 
-    sheet = Sheet("boomerang", size, foot, loose=True, pitch=0.0)
-    return sheet.run("spin", m.boomerang, 8, 2).run("burn", burning, 8, 2)
+    sheet = Sheet("frisbee", size, foot, loose=True, pitch=0.0)
+    sheet.run("spin", m.frisbee, 8, 2).run("burn", burning, 8, 2)
+    # Os rastros ficam fora do quadro do disco, que é o que as luzes estendem na sombra dele.
+    sheet.run("spin_trail", lambda t: _whirl(t, "steel"), 8, 2)
+    return sheet.run("burn_trail", lambda t: _whirl(t, "fire"), 8, 2)
 
 
 def _aimed(image, side):
@@ -75,6 +107,22 @@ def _rocket():
     return sheet
 
 
+def _smoke_puff():
+    """Os rolos de fumaça que o foguete larga e que sobram do lança-chamas: incham, sobem e se
+    esvaziam por dentro, como a fumaça da explosão. São dois, porque um só, repetido, virava uma
+    linha de contas."""
+
+    def draw(t, seed):
+        balls, bites = fx.lobes(t, (21, 27), 6, seed, 1.0, (4.0, 9.5), (3.4, 7.4), 11, slow=0.8, shut=0.06, flat=0.8)
+        mask, light, _ = fx.cloud(42, 42, balls, seed, rough=0.08, merge=1.8, bites=bites, frayed=0.2)
+        return fx.paint(mask, 0.16 + 0.66 * light**1.5, "fur")
+
+    sheet = Sheet("smoke_puff", (42, 42), (21, 27), loose=True)
+    for clip, seed in (("puff_0", 71), ("puff_1", 5)):
+        sheet.run(clip, functools.partial(draw, seed=seed), 8, 3, loop=False)
+    return sheet
+
+
 def _jet():
     """O lança-chamas nasce, queima e se solta do bico."""
     sheet = Sheet("flame_jet", fire.JET_SIZE, (9, 93), loose=True)
@@ -104,22 +152,22 @@ def _breeze(seed, curl=None):
 
 def _gust(path, t):
     """Risco de vento que corre pelo caminho: surge na ponta de trás, se
-    estica, e a cauda o alcança no fim. Afina nas duas pontas, e a sombra o
-    separa de um chão claro."""
-    streak, shadow = fx.blank(156, 42), fx.blank(156, 42)
+    estica, e a cauda o alcança no fim. Afina nas duas pontas. A beira azul-cinza,
+    dos dois lados, o separa da neve e quase não se vê no piso escuro."""
+    streak, rim = fx.blank(156, 42), fx.blank(156, 42)
     last = len(path) - 1
     head = last * min(1.0, 0.12 + 1.45 * t)
     tail = last * max(0.0, (t - 0.28) / 0.72) ** 1.1
-    white, pale, dark = palette.rgb("#ecfaff"), palette.rgb("#bfe0ee"), palette.rgb("#33406c")
+    dark, pale, white = (palette.ramp("steel")[tone] for tone in (2, 4, 5))
     for i in range(int(tail), int(head)):
         u = max(0.0, i - tail) / max(1.0, head - tail)
         body = math.sin(math.pi * u**0.75) * min(1.0, (head - tail) / last * 2.4) * path[i][2]
         size = 3 if body > 0.80 else 2 if body > 0.36 else 1
         x, y = int(path[i][0] - size / 2 + 0.5), int(path[i][1] - size / 2 + 0.5)
-        for image, down, color, alpha in ((shadow, 2, dark, int(90 * body)), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
-            spot = image[max(0, y + down) : y + down + size, max(0, x) : x + size]
+        for image, out, color, alpha in ((rim, 1, dark, int(230 * max(0.0, body - 0.12))), (streak, 0, white if body > 0.36 else pale, int(80 + 165 * body))):
+            spot = image[max(0, y - out) : y + size + out, max(0, x - out) : x + size + out]
             spot[spot[..., 3] < alpha] = (*color, alpha)
-    return np.where(streak[..., 3:] > 0, streak, shadow)
+    return np.where(streak[..., 3:] > 0, streak, rim)
 
 
 def _winds():
@@ -149,49 +197,59 @@ def _poof(t):
     return fx.paint(mask, 0.42 + 0.66 * light, "fur")
 
 
-def _wisp(t):
-    size = (30, 30)
-    r = 9.5 * (1 - t * 0.72)
-    balls = [(15 - r * 0.4, 16, r * 0.8), (15 + r * 0.5, 15, r * 0.7), (15, 13 - r * 0.2, r * 0.6)]
-    mask, light, _ = fx.cloud(*size, balls, 8, rough=0.05)
-    return fx.paint(mask, 0.55 + 0.6 * light, "ice")
+# O sopro da batida, quadro a quadro: até onde a cauda e a cabeça de cada risco já correram, e os
+# fiapos soltos na frente (x, y e comprimento, a partir do meio).
+DRAFT = (
+    (0.0, 0.44, ()),
+    (0.13, 0.84, ((-9, 11, 4), (1, 13, 3))),
+    (0.50, 1.0, ((-13, 12, 2), (3, 15, 2), (19, 12, 2))),
+    (0.82, 1.0, ()),
+)
 
 
-def _ring_dot():
-    """Marcador do ritmo das orelhas: enche até a hora da batida."""
-    size = (30, 30)
-    x, y = fx.grid(*size)
-    dx, dy = x - 15, y - 15
-    r = np.hypot(dx, dy)
-    turn = (np.arctan2(dx, -dy) / math.tau) % 1.0
+def _swirl(side, wide, high, start, hook):
+    """O caminho de um dos riscos do sopro: vem da frente, contorna a oval e se enrola na ponta."""
+    turns = 0.95 * math.pi
+    path = [(side * wide * math.cos(math.radians(a)), high * math.sin(math.radians(a))) for a in np.arange(start, 8, -0.5)]
+    x, y = path[-1]
+    for turn in np.arange(0, turns, 0.06):
+        near = 1 - 0.35 * turn / turns
+        path.append((x + side * hook * (near * math.cos(turn) - 1), y - 0.9 * hook * near * math.sin(turn)))
+    return path
 
-    def dial(fill, ring, core, grow=0.0):
-        out = fx.blank(*size)
-        out[r < 10.5 + grow] = (*palette.rgb(palette.INK), 255)
-        out[(r < 9.2 + grow) & (r > 5.4)] = (*palette.rgb("#3e4a70"), 255)
-        out[(r < 9.2 + grow) & (r > 5.4) & (turn <= fill)] = (*palette.rgb(ring), 255)
-        out[(r < 9.2 + grow) & (r > 8.0 + grow) & (turn <= fill) & (dy < 0)] = (*palette.rgb("#ffffff"), 255)
-        out[r < 3.8] = (*palette.rgb(core), 255)
-        return out
 
-    def miss():
-        out = dial(1.0, "#9e2439", "#360f28")
-        cross = (np.abs(np.abs(dx) - np.abs(dy)) < 1.7) & (r < 7.5)
-        out[cross] = (*palette.rgb("#ffae86"), 255)
-        return out
+def _draft(step):
+    """O ar que a batida das orelhas empurra para baixo, em cima do céu aberto: um risco para
+    cada lado, que corre e se enrola, como o vento do leque. Em arcos parados, parecia uma mira."""
+    tail, head, wisps = DRAFT[step]
+    lit, low = np.zeros((33, 72), bool), np.zeros((33, 72), bool)
+    for path in (_swirl(1, 28, 9, 84, 5.0), _swirl(-1, 26, 8, 66, 4.4)):
+        first, last = (int(share * (len(path) - 1)) for share in (tail, head))
+        for i in range(first, last + 1):
+            body = math.sin(math.pi * ((i - first) / (last - first)) ** 0.8)
+            fat = 2 if step < 2 and body > 0.7 else 1
+            x, y = math.floor(36 + path[i][0]), math.floor(12 + path[i][1])
+            lit[y : y + fat, x] = True
+            low[y + fat, x] |= body > 0.35
+    for x, y, size in wisps:
+        lit[12 + y, 36 + x : 36 + x + size] = True
+        low[13 + y, 37 + x : 36 + x + size] = True
+    lit[:, 1:-1] |= lit[:, :-2] & lit[:, 2:]
+    out = fx.blank(72, 33)
+    out[low] = (*palette.ramp("frost")[3], 255)
+    out[lit] = (*palette.ramp("blue")[6], 255)
+    return out
 
-    def ready(i):
-        out = dial(1.0, "#fbd45e", "#fff4b8", 1.5 + i)
-        for a in range(4):
-            angle = a * math.tau / 4 + math.pi / 4
-            out = fx.spark(out, 15 + math.cos(angle) * (13 + i * 0.6), 15 + math.sin(angle) * (13 + i * 0.6), 1, "#fbd45e")
-        return out
 
-    sheet = Sheet("rhythm_dot", size)
-    sheet.clip("fill", [lambda i=i: dial(i / 12, "#7edabb", "#66779e") for i in range(12)], 1, False)
-    sheet.clip("ready", [lambda i=i: ready(i) for i in range(2)], 3)
-    sheet.clip("flash", [lambda: dial(1.0, "#ffffff", "#ffffff", 1.5)], 4)
-    return sheet.clip("miss", [miss], 4)
+def _flight_medal():
+    """O ritmo das orelhas. fill vai da batida ao começo da janela, e ready a atravessa,
+    com os raios mais compridos no tempo exato."""
+    sheet = Sheet("flight_medal", (hud.MEDAL, hud.MEDAL))
+    sheet.clip("fill", [functools.partial(hud.medal, hud.VALID * i / 12) for i in range(12)], 1, False)
+    window = ((0.80, 4), (0.87, 5), (0.94, 6), (1.0, 8), (1.0, 6), (1.0, 4))
+    sheet.clip("ready", [functools.partial(hud.medal, level, rays, "open") for level, rays in window], 2, False)
+    sheet.clip("flash", [functools.partial(hud.medal, 1.0, rays, "struck") for rays in (4, 8, 0)], 2, False)
+    return sheet.clip("miss", [functools.partial(hud.medal, level, 0.0, "missed") for level in (1.0, 0.0)], 5)
 
 
 def _spark(t, ramp, scale):
@@ -254,43 +312,23 @@ def _patch():
     return sheet
 
 
-# As línguas da parede de fogo, da maior à menor: largura, altura e semente do tremular.
-TONGUES = {
-    "tall": (38, 74, 1.4),
-    "wide": (38, 62, 2.7),
-    "mid": (30, 56, 0.5),
-    "low": (26, 42, 4.0),
-    "small": (18, 28, 2.2),
-    "ember": (12, 16, 3.1),
-}
-
-
-def _fire_wall():
-    """As línguas soltas da parede de fogo. O jogo põe cada uma no lugar dela, e a que o
-    vento baixa troca de tamanho sem sair do próprio pé."""
-    cell, foot, base = (48, 78), (24, 66), 0.84
-    sheet = Sheet("fire_wall", cell, foot, loose=True)
-    for name, (w, h, seed) in TONGUES.items():
-        gap = cell[1] - foot[1] - round(h * (1 - base))
-        sheet.run(name, lambda t, w=w, h=h, seed=seed, gap=gap: fx.placed(fx.flame(w, h, t, seed=seed, base=base, sparks=1), cell, gap), 8, 4)
-    return sheet
-
-
 def items():
     return [
         _bomb(),
-        _boomerang(),
+        _frisbee(),
         _fireball("fireball", 78, 10, False),
         _fireball("fireball_strong", 108, 15, True),
         _fire_burst(),
         _rocket(),
+        _smoke_puff(),
         _jet(),
         _patch(),
-        _ring_dot(),
-        _fire_wall(),
+        _flight_medal(),
+        # As cores da parede de fogo (obstacles/fire_wall.gdshader).
+        Ramp("fire_ramp", "fire"),
         _winds(),
         Sheet("poof", (48, 36), (24, 27), loose=True).run("puff", _poof, 6, 3, loop=False),
-        Sheet("wisp", (30, 30), (15, 15), loose=True).run("fade", _wisp, 6, 4, loop=False),
+        Sheet("draft", (72, 33), (36, 12), loose=True).clip("open", [functools.partial(_draft, i) for i in range(4)], 3, loop=False),
         _hit_spark(),
         Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
         Sheet("relic", (84, 78), (42, 69)).run("turn", functools.partial(m.paw, scale=1.32), 16, 5),

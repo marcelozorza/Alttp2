@@ -1,0 +1,58 @@
+"""O encaixe do frisbee nas paredes da sala da pantera, de frente e na parede do oeste."""
+
+import math
+from functools import partial
+
+import numpy as np
+
+from .. import palette, sdf
+from ..models.socket import HOLE, socket
+from ..sheet import Sheet
+
+# O quadro, antes do corte, e a origem dele, que é o meio das duas casas de parede. O buraco
+# fica no meio da face, que começa depois da moldura do alto.
+SIZE, FOOT = (120, 120), (60, 60)
+DROP = 6
+# De onde se vê cada um: por cima, para aparecer o fundo do tubo, ou pelo lado da sala.
+VIEWS = {"front": {"pitch": 0.30}, "side": {"yaw": -18.0, "pitch": 0.0}}
+# A respiração da luz de quem espera o frisbee.
+BREATH = 8
+# O disco entra: quanto está para fora, quanto treme e quanto ainda está deitado.
+CATCH = ((13.0, 0.0, 44.0), (4.0, 0.0, 14.0), (0.0, 1.4, 0.0), (0.0, -0.9, 0.0))
+# E se solta: ele bate de um lado e do outro, cada vez mais para fora.
+RATTLE = ((0.0, 1.4, 0.0), (1.0, 0.0, 5.0), (0.0, -1.4, 0.0), (1.6, 0.0, -5.0))
+# O vão entre as duas folhas da porta, enquanto ela fecha.
+GAPS = (13.0, 7.0, 2.0)
+
+
+def _seen(view, state, **more):
+    aside = view == "side"
+    foot = (FOOT[0] + DROP, FOOT[1]) if aside else (FOOT[0], FOOT[1] + DROP)
+    return sdf.render(socket(state, aside=aside, **more), SIZE, foot, **VIEWS[view])
+
+
+def _sliding(view, gap):
+    """A porta no meio do caminho: as duas folhas, com um vão de meia largura gap entre elas."""
+    image, shut = _seen(view, "open", lit=0.0), _seen(view, "shut")
+    y, x = np.mgrid[: SIZE[1], : SIZE[0]] + 0.5
+    along, across = x - FOOT[0], y - FOOT[1] - DROP
+    if view == "side":
+        along, across = y - FOOT[1], x - FOOT[0] - DROP
+    door = (np.hypot(along, across) < HOLE - 1.0) & (np.abs(across) > gap)
+    image[door] = shut[door]
+    image[door & (np.abs(across) < gap + 1.0), :3] = palette.rgb(palette.INK)
+    return image
+
+
+def items():
+    sheet = Sheet("disc_socket", SIZE, FOOT, trim=True)
+    for view in VIEWS:
+        sheet.run(f"{view}_open", lambda t, view=view: _seen(view, "open", lit=0.5 - 0.16 * math.cos(t * math.tau)), BREATH, 7)
+        sheet.born(f"{view}_open", [partial(_sliding, view, gap) for gap in reversed(GAPS)])
+        sheet.clip(f"{view}_held", [partial(_seen, view, "held", disc=(0.0, 0.0, 0.0), lit=1.0)])
+        sheet.born(f"{view}_held", [partial(_seen, view, "held", disc=disc, lit=1.0) for disc in CATCH], 2)
+        # Bate em dois tempos, com a luz falhando.
+        sheet.clip(f"{view}_loose", [partial(_seen, view, "held", disc=disc, lit=1.0 - 0.6 * (i % 2)) for i, disc in enumerate(RATTLE)], 3)
+        sheet.clip(f"{view}_shut", [partial(_seen, view, "shut")])
+        sheet.born(f"{view}_shut", [partial(_sliding, view, gap) for gap in GAPS])
+    return [sheet]

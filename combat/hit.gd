@@ -17,18 +17,25 @@ enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAS
 ## todos. A transparência é a força: 0 deixa o desenho como é, 1 troca todas
 ## as cores dele pelos tons do clarão.
 const NO_FLASH := Color(1.0, 1.0, 1.0, 0.0)
-## Amarelo piscando na preparação de um ataque.
-const WINDUP_FLASH := Color(1.0, 0.86, 0.25, 0.8)
+## Somado à força, põe a cor na borda do desenho e só um pouco no miolo.
+const EDGE := 1.0
+## Amarelo piscando na preparação de um ataque, na borda, para a pose aparecer.
+const WINDUP_FLASH := Color(1.0, 0.86, 0.25, EDGE + 0.95)
 ## Golpe recebido: vermelho (pedido de Marcelo em 2026-11-11).
 const HURT_FLASH := Color(0.95, 0.16, 0.2, 0.8)
 ## Cinza quando o golpe não afeta o alvo.
 const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.8)
-## Azulado enquanto o osso bumerangue segura o alvo parado.
+## Azulado enquanto o frisbee segura o alvo parado.
 const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.6)
-## Mais escuro, cansado depois de atacar: a hora de bater.
-const TIRED_FLASH := Color(0.1, 0.2, 0.49, 0.36)
+## Mais escuro, cansado depois de atacar: a hora de bater. A borda do alto segue clara.
+const TIRED_FLASH := Color(0.1, 0.2, 0.49, EDGE + 0.28)
 ## Ticks do clarão de um golpe.
 const FLASH_TICKS := 6
+
+
+## O cansaço que ainda está chegando, de 0 a 1.
+static func tiredness(share: float) -> Color:
+	return Color(TIRED_FLASH, lerpf(EDGE, TIRED_FLASH.a, share)) if share > 0.0 else NO_FLASH
 
 
 ## Diz se o golpe é fogo, comum ou forte.

@@ -2,14 +2,14 @@ class_name ItemMenu
 extends CanvasLayer
 ## Menu de itens (pedido de Marcelo em 2026-12-04). Select no controle de SNES
 ## (Back no de Xbox, Tab ou I no teclado) para o jogo e mostra uma grade com os
-## itens que o Giorgino tem. O direcional move o cursor, e apertar Y, X ou A
-## põe o item do cursor naquele botão. Se o item já estava em outro botão, os
+## itens que o Giorgino tem. O direcional move o cursor, e apertar Y, X, A, L ou
+## R põe o item do cursor naquele botão. Se o item já estava em outro botão, os
 ## dois trocam (progression/loadout.gd). Select ou Start fecham.
 ##
 ## A grade é uma caixa de madeira (tools/pixel/case.py), e as divisões dos itens
 ## ainda não achados ficam no escuro, sem revelar nada. O item do cursor sobe e
 ## desce, e a letra do botão dele fica na quina da divisão. Embaixo da caixa vêm o
-## nome do item do cursor e os três botões de item, com o que cada um leva. Com a
+## nome do item do cursor e os cinco botões de item, com o que cada um leva. Com a
 ## coleira de fusão, o painel cresce e lista
 ## embaixo dos botões cada combinação cujos dois itens o Giorgino tem, uma por
 ## linha (items/fusion.gd): em amarelo, com os botões que a disparam, quando os
@@ -24,7 +24,11 @@ extends CanvasLayer
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
 const CASE := preload("res://art/ui_case.res")
 const CASE_EMPTY := preload("res://art/ui_case_empty.res")
-const TAG := preload("res://art/ui_tag.res")
+## A divisão do cursor, com o forro um tom mais claro, com item e sem ele, e quanto a
+## moldura dela passa por cima da madeira.
+const LIT_CELL := preload("res://art/ui_cell_lit.res")
+const LIT_CELL_EMPTY := preload("res://art/ui_cell_lit_empty.res")
+const CHOICE_REACH := 4.0
 ## Lado de uma divisão da caixa, a madeira entre duas e a da borda.
 const CELL := 52.0
 const GAP := 8.0
@@ -36,6 +40,11 @@ const CASE_TOP := 42.0
 const NAME_BASE := 204.0
 const SLOTS_MIDDLE := 236.0
 const COMBO_BASE := 274.0
+## A fila dos botões, na ordem em que estão no controle, com o L e o R nas pontas, a
+## distância entre dois e, do meio de um, o lugar da letra.
+const ROW: Array[StringName] = [&"item_l", &"item_y", &"item_x", &"item_a", &"item_r"]
+const ROW_STEP := 68.0
+const ROW_LETTER := Vector2(-30.0, 4.0)
 ## O item do cursor sobe até tantos pixels e desce, em tantos segundos, e a sombra dele
 ## fica no forro.
 const LIFT := 2.0
@@ -49,11 +58,13 @@ const SLIDE_TIME := 0.16
 ## última.
 const COMBO_LINE := 16.0
 const COMBO_GAP := 10.0
+## Nome de cada item. O melhorado ganha o mesmo x2 do selo dele.
+const UPGRADED := "%s x2"
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
 	Item.Id.SPRING: "Mola",
-	Item.Id.BOOMERANG: "Osso bumerangue",
+	Item.Id.BOOMERANG: "Frisbee",
 	Item.Id.FAN: "Ventarola",
 	Item.Id.EARS: "Orelhas de voo",
 	Item.Id.LEASH: "Guia retrátil",
@@ -150,7 +161,7 @@ func _close() -> void:
 	set_process(false)
 	Music.set_paused(false)
 	get_tree().paused = false
-	Sfx.play(&"menu_confirm")
+	Sfx.play(&"menu_close")
 
 
 ## No meio de um item que dura: flutuando (orelhas, voo planado ou puxão da
@@ -211,21 +222,23 @@ func _draw_menu() -> void:
 		panel.y += COMBO_GAP
 	var origin := ArtTexture.snap((Stage.SCREEN - panel) / 2.0)
 	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
-	_text("Itens", origin + Vector2(0.0, 32.0), Fonts.BIG, Fonts.BIG_SIZE, MenuKit.TEXT)
+	_text("Itens", origin + Vector2(0.0, 34.0), MenuKit.FOCUS, Fonts.TITLE)
 	_draw_case(origin + Vector2((PANEL_SIZE.x - CASE.get_width()) / 2.0, CASE_TOP))
-	var label: String = NAMES.get(_owned(Loadout.GRID[_cursor]), "")
-	_text(label, origin + Vector2(0.0, NAME_BASE), Fonts.SMALL, Fonts.SMALL_SIZE, MenuKit.FOCUS)
+	var label := _name_of(_owned(Loadout.GRID[_cursor]))
+	_text(label, origin + Vector2(0.0, NAME_BASE), MenuKit.FOCUS)
 	_draw_slots(origin + Vector2(0.0, SLOTS_MIDDLE))
 	for i: int in lines.size():
 		var line: Array = lines[i]
 		var at := origin + Vector2(0.0, COMBO_BASE + COMBO_LINE * i)
-		_text(
-			line[0],
-			at,
-			Fonts.SMALL,
-			Fonts.SMALL_SIZE,
-			MenuKit.FOCUS if line[1] else MenuKit.DISABLED
-		)
+		_text(line[0], at, MenuKit.FOCUS if line[1] else MenuKit.DISABLED)
+
+
+## O nome do item do cursor, ou nada numa divisão vazia.
+func _name_of(id: int) -> String:
+	if id == Item.Id.NONE:
+		return ""
+	var upgraded := Item.shown(_player.tool_bits(), id) != id
+	return UPGRADED % NAMES[id] if upgraded else NAMES[id]
 
 
 ## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
@@ -252,24 +265,30 @@ func _combo_lines() -> Array[Array]:
 ## letras dos botões por cima de tudo.
 func _draw_case(corner: Vector2) -> void:
 	_canvas.draw_texture(CASE_EMPTY, corner)
+	var chosen := _cell(_cursor)
+	_canvas.draw_texture(LIT_CELL_EMPTY, corner + chosen.position)
 	for i: int in Loadout.GRID.size():
 		var id := _owned(Loadout.GRID[i])
 		if id == Item.Id.NONE:
 			continue
 		var cell := _cell(i)
-		_canvas.draw_texture_rect_region(CASE, Rect2(corner + cell.position, cell.size), cell)
+		if i == _cursor:
+			_canvas.draw_texture(LIT_CELL, corner + cell.position)
+		else:
+			_canvas.draw_texture_rect_region(CASE, Rect2(corner + cell.position, cell.size), cell)
 		var center := corner + cell.get_center()
 		var shown := Item.shown(_player.tool_bits(), id)
 		ToolIcons.draw(_canvas, shown, center + SHADOW_SHIFT, SHADOW, ToolIcons.LARGE)
 		var lift := _lift if i == _cursor else 0.0
 		ToolIcons.draw(_canvas, shown, center - Vector2(0.0, lift), Color.WHITE, ToolIcons.LARGE)
-	var chosen := _cell(_cursor)
-	Frames.draw(_canvas, &"focus", Rect2(corner + chosen.position, chosen.size).grow(2.0))
+	var frame := Rect2(corner + chosen.position, chosen.size).grow(CHOICE_REACH)
+	Frames.draw(_canvas, &"choice", frame)
 	for i: int in Loadout.GRID.size():
 		var id := _owned(Loadout.GRID[i])
 		var action := Loadout.slot_of(id)
 		if id != Item.Id.NONE and not action.is_empty():
-			_draw_tag(corner + _cell(i).position + Vector2(CELL, 0.0), Loadout.SLOT_NAMES[action])
+			var quoin := corner + _cell(i).position + Vector2(CELL, 0.0)
+			ToolIcons.draw_letter(_canvas, Loadout.SLOT_NAMES[action], quoin)
 
 
 ## A divisão i, contada linha por linha, dentro da caixa.
@@ -279,30 +298,15 @@ static func _cell(i: int) -> Rect2:
 	return Rect2(place + Vector2(RAIL, RAIL), Vector2(CELL, CELL))
 
 
-func _draw_tag(center: Vector2, letter: String) -> void:
-	var corner := ArtTexture.snap(center - TAG.get_size() / 2.0)
-	_canvas.draw_texture(TAG, corner)
-	_canvas.draw_string(
-		Fonts.SMALL,
-		corner + Vector2(0.0, TAG.get_height() / 2.0 + 4.0),
-		letter,
-		HORIZONTAL_ALIGNMENT_CENTER,
-		TAG.get_width(),
-		Fonts.SMALL_SIZE,
-		MenuKit.FOCUS
-	)
-
-
-## Os três botões de item, com a letra e o item de cada um.
+## Os botões de item, com a letra e o item de cada um.
 func _draw_slots(middle: Vector2) -> void:
-	var step := 84.0
-	var left := middle.x + PANEL_SIZE.x / 2.0 - step
-	for i: int in Loadout.SLOTS.size():
-		var action: StringName = Loadout.SLOTS[i]
-		var center := Vector2(left + i * step + 10.0, middle.y)
+	var first := middle.x + (PANEL_SIZE.x - ROW_STEP * (ROW.size() - 1) - ROW_LETTER.x / 2.0) / 2.0
+	for i: int in ROW.size():
+		var action := ROW[i]
+		var center := Vector2(first + i * ROW_STEP, middle.y)
 		_canvas.draw_string(
 			Fonts.SMALL,
-			center + Vector2(-30.0, 4.0),
+			center + ROW_LETTER,
 			Loadout.SLOT_NAMES[action],
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
@@ -318,5 +322,6 @@ func _draw_slots(middle: Vector2) -> void:
 
 
 ## Texto centrado na largura do painel, com a base em at.y.
-func _text(text: String, at: Vector2, font: Font, size: int, color: Color) -> void:
+func _text(text: String, at: Vector2, color: Color, font: Font = Fonts.SMALL) -> void:
+	var size := Fonts.size_of(font)
 	_canvas.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, PANEL_SIZE.x, size, color)

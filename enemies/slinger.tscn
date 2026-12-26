@@ -11,6 +11,7 @@ size = Vector2(24, 16)
 [node name="Slinger" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+warning_sound = &"monkey_cry"
 mass = 2.0
 restitution = 0.3
 friction = 1800.0

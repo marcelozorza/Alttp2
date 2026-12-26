@@ -14,10 +14,10 @@ const REST := 24
 const SLACK := 2.0
 ## Quadros que um botão pode levar para aparecer e ligar: a tela de vitória é a mais longa.
 const AWAKE_LIMIT := 600
-## Os chefes que só caem do jeito deles (o osso na cara, o anel apagado pela ventarola,
+## Os chefes que só caem do jeito deles (o frisbee preso na parede, o anel apagado pela ventarola,
 ## pousada, arrancada pela guia), que os testes próprios conferem pelos botões.
 const OWN_WAY: Array[Script] = [
-	preload("res://enemies/guard_dog.gd"),
+	preload("res://enemies/panther.gd"),
 	preload("res://enemies/scarecrow.gd"),
 	preload("res://enemies/gargoyle.gd"),
 	preload("res://enemies/drill_mole.gd"),
@@ -42,6 +42,8 @@ var _failures := 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Um arquivo para cada teste, que o fim apaga: nenhum mexe na partida de quem joga.
+	SaveGame.path = "user://teste_%d.json" % OS.get_process_id()
 	# Sem tela, a janela do Godot tem 64 pixels de lado, e o que dorme fora dela não
 	# acordaria. O teste vê o mesmo tanto do mundo que o jogo mostra.
 	var window := get_tree().root
@@ -96,10 +98,16 @@ func _expect(what: String, passed: bool) -> void:
 func _finish(summary: String) -> void:
 	print(summary)
 	Loadout.reset()
+	_delete_save()
 	# Som tocando na saída vira aviso de recurso preso.
 	_hush()
 	await _frames(10)
 	get_tree().quit()
+
+
+func _delete_save() -> void:
+	if FileAccess.file_exists(SaveGame.path):
+		DirAccess.remove_absolute(SaveGame.path)
 
 
 ## Cala a música e os efeitos.
@@ -214,9 +222,12 @@ func _falling() -> bool:
 
 
 ## Põe o personagem num ponto, parado, com a vida cheia e virado para facing,
-## e espera. Com facing zerado, ele segue olhando para onde olhava.
+## e espera. Com facing zerado, ele segue olhando para onde olhava. Se a câmera estiver
+## mostrando uma grade, espera antes ela voltar.
 func _place(point: Vector2, facing := Vector2.ZERO, rest := REST) -> void:
 	_release_all()
+	while is_instance_valid(_chapter) and _chapter.mechanisms.reveal.is_showing():
+		await _frames(1)
 	_player.global_position = point
 	_player.velocity = Vector2.ZERO
 	_player.health = _player.max_health
@@ -304,19 +315,56 @@ func _find(script: Script) -> Node:
 	return null if found.is_empty() else found[0]
 
 
-## Objetos de uma classe dentro de uma tela.
+## Objetos de uma classe dentro de uma tela da grade.
 func _in_screen(screen: Vector2i, script: Script) -> Array:
-	return _in_chapter(script).filter(
-		func(node: Node2D) -> bool:
-			return ChapterMap.cell_of(node.global_position) / ChapterRooms.ROOM_TILES == screen
+	return _in_room(_room_at(screen), script)
+
+
+## O frisbee no ar, ou null.
+func _bone() -> Boomerang:
+	return get_tree().get_first_node_in_group("boomerangs") as Boomerang
+
+
+## A sala de uma casa.
+func _room_of(cell: Vector2i) -> Rect2i:
+	return _chapter.rooms.of_cell(cell)
+
+
+## O chão livre, ou o gelo, mais perto do meio da sala.
+func _floor_of(room: Rect2i) -> Vector2:
+	var map := _chapter.map
+	var middle := room.get_center()
+	var cells := ChapterMap.cells_in(room).filter(
+		func(cell: Vector2i) -> bool: return map.is_plain(cell) or map.tile(cell) == MapLegend.ICE
 	)
+	cells.sort_custom(
+		func(a: Vector2i, b: Vector2i) -> bool:
+			return a.distance_squared_to(middle) < b.distance_squared_to(middle)
+	)
+	return _center(cells[0])
+
+
+## Objetos de uma classe dentro de uma sala qualquer.
+func _in_room(room: Rect2i, script: Script) -> Array:
+	return _in_chapter(script).filter(
+		func(node: Node2D) -> bool: return room.has_point(ChapterMap.cell_of(node.global_position))
+	)
+
+
+## A sala de uma tela da grade.
+func _room_at(screen: Vector2i) -> Rect2i:
+	return _chapter.rooms.of_cell(screen * ChapterRooms.ROOM_TILES)
 
 
 ## Se todas as portas de um tipo, na sala de uma tela, estão abertas ou, com
 ## open falso, fechadas. Sem porta nenhuma, falso.
 func _all_open(screen: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
-	var all: Dictionary = _chapter.mechanisms.get("_doors")
-	var doors: Array = all.get([_chapter.rooms.room_at(screen), kind], [])
+	return _doors_are(_room_at(screen), kind, open)
+
+
+## O mesmo, numa sala qualquer.
+func _doors_are(room: Rect2i, kind: ChapterMap.Block, open := true) -> bool:
+	var doors := _chapter.mechanisms.doors_of(room, kind)
 	return (
 		not doors.is_empty() and doors.all(func(door: MechDoor) -> bool: return door.open == open)
 	)

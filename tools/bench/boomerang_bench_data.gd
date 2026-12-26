@@ -1,14 +1,14 @@
 class_name BoomerangBenchData
-## Bancada de teste do osso bumerangue (items/boomerang.gd). Não faz parte do
+## Bancada de teste do frisbee (items/boomerang.gd). Não faz parte do
 ## jogo: fica em tools/, fora do exe, e só o teste tools/boomerang_test.gd a
 ## abre. São cinco salas de uma tela em fila:
 ##
-## 0. Cristal do outro lado do chão de gelo, e a barreira azul na saída.
-## 1. Olho de pedra e a porta do olho.
-## 2. Duas tochas em fila e a porta amarela: o osso leva o fogo da acesa à
-##    apagada.
+## 0. Guizo do outro lado do chão de gelo, e a barreira azul na saída.
+## 1. Guizo de uma vez só e a porta do guizo roxo.
+## 2. Duas tochas em fila e a porta amarela: o frisbee passa pela acesa sem levar o fogo
+##    à apagada.
 ## 3. Um minion, para o atordoamento e o ossinho de vida, e uma placa de tempo
-##    numa ilha de buracos, com a grade verde: o osso a liga de longe.
+##    numa ilha de buracos, com a grade verde: o frisbee a liga de longe.
 ## 4. O chefe, alvo da lógica.
 ##
 ## Confira com: python3 tools/check_chapter.py tools/bench/boomerang_bench_data.gd

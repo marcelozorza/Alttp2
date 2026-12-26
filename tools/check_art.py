@@ -10,6 +10,8 @@
   recurso acompanha o PNG quem confere é o Godot:
   godot --headless --path . -s res://tools/build_art.gd -- conferir
 - Todo desenho é usado por algum script, cena ou material.
+- O enfeite de dungeon, que não se usa, recua para a parede
+  (tools/pixel/backdrop.py): a cor viva é do que se usa.
 - A posição dos objetos do mundo (world/overworld/world_layout.gd) é a que
   tools/pixel/world/place.py gera.
 
@@ -28,18 +30,25 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tools.pixel import palette  # noqa: E402
+from tools.pixel import build, palette  # noqa: E402
 from tools.pixel.world import place  # noqa: E402
 
 SOURCE = ROOT / "art" / "source"
 OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
-FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble", "doorway", "tones", "pillar", "den", "fish", "ui")}
+FAMILIES = {
+    f"{name}_": f"{name}_%s.res"
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "doorway", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
+}
+# O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, coluna,
+# neve encostada na parede, fogo, luz e a sombra da pá do moinho.
+DECOR = ("corners_", "pedestal_", "sconce_")
+GROUND = re.compile(r"(arena|pit|pillar|drift|ice|sun|headlight)\w+|\w*(light|shaft|flame|track|sail)|burrows|runner")
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
     r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
-    r"(\w+_)?flame(_blue)?|fire_wall|\w+_hero": ("baixo",),
+    r"(\w+_)?flame|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
 TOUCHING = 3
@@ -104,6 +113,15 @@ def code_text():
     return "\n".join(parts)
 
 
+def loud_decor(names):
+    """Os enfeites das dungeons que ficaram com a cor do que se usa."""
+    themes = [ROOT / "world" / "dungeon_theme.gd", *(ROOT / "world" / "themes").glob("*.gd")]
+    pieces = {name for path in themes for name in re.findall(r"res://art/(\w+)\.res", path.read_text(encoding="utf-8"))}
+    pieces |= {name for name in names if name.startswith(DECOR)}
+    receding = {item.name for item in build.collect([]) if item.recedes}
+    return sorted(name for name in pieces - receding if not GROUND.fullmatch(name))
+
+
 def main():
     allowed = np.array([int(c.lstrip("#"), 16) for c in palette.COLORS])
     problems = []
@@ -123,6 +141,7 @@ def main():
     for path in sorted(OUTPUT.glob("*.res")):
         if path.stem not in names:
             problems.append(f"{path.stem}: recurso sem desenho em art/source")
+    problems += [f"{name}: enfeite sem o recuo para a parede, desenhe com sprites.behind" for name in loud_decor(names)]
     layout = ROOT / "world" / "overworld" / "world_layout.gd"
     if layout.read_text(encoding="utf-8") != place.script(*place.everything()):
         problems.append("world_layout.gd: rode python3 -m tools.pixel.world.place")

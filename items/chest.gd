@@ -10,7 +10,7 @@ signal opened(chest: Chest)
 
 const SHEET := preload("res://art/chest.res")
 const TWINKLE := preload("res://art/twinkle.res")
-const LIGHT := Color("#e6a531")
+const LIGHT := Lighting.GOLD
 const SIZE := Vector2(28.0, 20.0)
 ## Ticks do golpe até o item chegar ao Giorgino, e os da tampa, da subida e do
 ## voo até ele, no fim.
@@ -18,12 +18,16 @@ const SHOW_ITEM_TICKS := 70
 const LID_TICKS := 5
 const RISE_TICKS := 16
 const TAKE_TICKS := 10
+## De quantos em quantos ticks um risco de luz corre no ouro do fechado.
+const GLEAM_EVERY := 180
 ## O item sai de dentro do baú e para logo acima da tampa, baixo o bastante
 ## para o HUD não o cobrir na fileira do alto de uma sala.
 const ITEM_START := Vector2(0.0, -20.0)
 const ITEM_TOP := Vector2(0.0, -48.0)
 ## Meio do corpo do Giorgino, a partir dos pés, onde o item termina.
 const PLAYER_CHEST := Vector2(0.0, -16.0)
+## O miolo do baú, que o HUD não pode esconder.
+const CORE := Rect2(-8.0, -20.0, 16.0, 16.0)
 
 ## Nome do local na lógica do capítulo.
 @export var location_id := ""
@@ -37,6 +41,17 @@ var _open_tick := -1000
 
 func _ready() -> void:
 	add_child(BoxShape.standing(SIZE))
+
+
+## Já entregou o item.
+func is_spent() -> bool:
+	return is_open and Clock.tick - _open_tick >= SHOW_ITEM_TICKS
+
+
+## O lugar dele no mundo, até o item que sai dele.
+func area() -> Rect2:
+	var core := CORE.expand(ITEM_TOP) if is_open else CORE
+	return Rect2(global_position + core.position, core.size)
 
 
 ## Começa aberto e vazio, num capítulo já vencido em que o item deste baú
@@ -64,15 +79,21 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	var shine := Shine.new()
 	shine.position = ITEM_TOP
 	shine.lasts = SHOW_ITEM_TICKS - TAKE_TICKS
+	shine.shade = Chapter.theme_under(self, global_position).colors[0]
 	add_child(shine)
 	opened.emit(self)
 	queue_redraw()
 
 
-## Redesenha enquanto o item aparece e mais uma vez depois, para apagá-lo.
+## Redesenha enquanto a luz corre no ouro e, aberto, enquanto o item aparece e mais uma vez
+## depois, para apagá-lo.
 func _physics_process(_delta: float) -> void:
+	if not is_open:
+		if _gleam_ticks() < SHEET.duration(&"closed"):
+			queue_redraw()
+		return
 	var elapsed := Clock.tick - _open_tick
-	if not is_open or elapsed > SHOW_ITEM_TICKS + 1:
+	if elapsed > SHOW_ITEM_TICKS + 1:
 		return
 	queue_redraw()
 	if elapsed == SHOW_ITEM_TICKS:
@@ -84,12 +105,17 @@ func _physics_process(_delta: float) -> void:
 
 func _draw() -> void:
 	var elapsed := Clock.tick - _open_tick
-	var clip := &"closed"
+	var index := SHEET.frame(&"closed", _gleam_ticks())
 	if is_open:
-		clip = &"open" if elapsed < SHOW_ITEM_TICKS else &"empty"
-	Footing.stand(self, SHEET, SHEET.frame(clip, elapsed), 36.0)
+		index = SHEET.frame(&"open" if elapsed < SHOW_ITEM_TICKS else &"empty", elapsed)
+	Footing.stand(self, SHEET, index, 36.0)
 	if is_open and elapsed >= LID_TICKS and elapsed < SHOW_ITEM_TICKS:
 		ToolIcons.draw(self, item, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
+
+
+## Ticks desde que a luz correu no ouro pela última vez.
+func _gleam_ticks() -> int:
+	return CellLot.since_turn(ChapterMap.cell_of(global_position), GLEAM_EVERY)
 
 
 ## Lugar do item: salta de dentro do baú, passa um pouco do ponto e volta,

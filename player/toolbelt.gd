@@ -7,7 +7,7 @@ extends Node
 ## e só depois de o Giorgino ter o item. Uma melhoria, como a chama forte, não
 ## vai para botão: muda o que o item faz. As cargas voltam todas juntas depois
 ## de um tempo sem uso (player/tool_charges.gd), e a mola não tem limite. No ar
-## nenhum item funciona, e voando com as orelhas, só elas. O bumerangue, a
+## nenhum item funciona, e voando com as orelhas, só elas. O frisbee, a
 ## ventarola, as orelhas, a guia e a coleira de fusão ficam cada um no seu
 ## arquivo, em items/.
 

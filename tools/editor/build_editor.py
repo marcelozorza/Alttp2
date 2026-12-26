@@ -33,7 +33,7 @@ SPRITES = {
     "icon_bomb": ("icons", "bomb"), "icon_fire": ("icons", "fire"), "icon_spring": ("icons", "spring"),
     "icon_heart": ("icons", "heart"), "icon_key": ("icons", "key"), "icon_boss_key": ("icons", "boss_key"),
     "giorgino_stand_down": ("giorgino", "idle_down"), "heavy_block": ("heavy_block", "still"),
-    "floor_switch": ("floor_switch", "up"), "crate": ("crate", None), "message_plate": ("message_plate", "idle"),
+    "floor_switch": ("floor_switch", "up"), "message_plate": ("message_plate", "idle"),
     "message_plate_lit": ("message_plate", "lit"),
 }
 

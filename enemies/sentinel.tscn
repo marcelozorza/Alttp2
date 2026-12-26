@@ -5,6 +5,8 @@
 [ext_resource type="Resource" path="res://art/sentinel_shell.res" id="shell"]
 [ext_resource type="Resource" path="res://art/sentinel_frost.res" id="frost"]
 [ext_resource type="Resource" path="res://art/sentinel_core.res" id="core"]
+[ext_resource type="Resource" path="res://art/shards_cement.res" id="shards"]
+[ext_resource type="Resource" path="res://art/shards_frost.res" id="shards_frost"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(48, 20)
@@ -12,6 +14,10 @@ size = Vector2(48, 20)
 [node name="Sentinel" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+wake_sound = &"sentinel_wake"
+warning_sound = &"sentinel_warn"
+charge_warning_sound = &"sentinel_charge_warn"
+charge_sound = &"boss_charge"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0
@@ -25,9 +31,12 @@ walk_speed = 64.0
 approach_time = 1.4
 slam_windup_time = 0.8
 charge_speed = 460.0
+fills_arena = true
 shell_sheet = ExtResource("shell")
 frost_sheet = ExtResource("frost")
 core_sheet = ExtResource("core")
+shards_sheet = ExtResource("shards")
+frost_shards = ExtResource("shards_frost")
 
 [node name="Art" type="Node2D" parent="."]
 position = Vector2(0, -10)

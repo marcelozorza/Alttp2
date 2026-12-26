@@ -9,6 +9,8 @@ extends RefCounted
 ## Interruptores e grades de cada sala.
 var room_switches := {}
 var room_gates := {}
+## Mostra a grade que abre fora da tela.
+var reveal: DoorReveal
 
 ## Casa em que cada bloco pesado nasce, e o interruptor de cada casa.
 var _block_cells := {}
@@ -16,7 +18,7 @@ var _switches := {}
 
 
 func add_switch(switch: FloorSwitch, cell: Vector2i, room: Rect2i) -> void:
-	switch.changed.connect(_on_switch_changed.bind(room))
+	switch.changed.connect(_on_switch_changed.bind(switch, room))
 	room_switches.get_or_add(room, []).append(switch)
 	_switches[cell] = switch
 
@@ -46,57 +48,60 @@ func lock_blocks(seats: Dictionary) -> void:
 		if seats.has(_block_cells[block]):
 			(_switches[seats[_block_cells[block]]] as FloorSwitch).seat(block)
 	for room: Rect2i in room_switches:
-		_sync_gates(room, true)
+		FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), true)
 
 
-## Trilho de cada bloco pesado: as casas do bloco até o interruptor mais
-## próximo da mesma sala, em linha reta ou com uma curva. O bloco só tomba
-## dentro dele. Um bloco sem caminho de chão até um interruptor fica sem
-## trilho e não anda. Devolve o desenho dos trilhos.
+## O bloco só tomba dentro do trilho dele, e um sem trilho não anda. Devolve o desenho dos
+## trilhos.
 func build_rails(map: ChapterMap, rooms: ChapterRooms) -> RailView:
 	var view := RailView.new()
 	for block: HeavyBlock in _block_cells:
 		var from: Vector2i = _block_cells[block]
-		var path: Array = []
-		var best := -1
-		for to: Vector2i in _switches:
-			if rooms.of_cell(to) != rooms.of_cell(from):
-				continue
-			var distance := absi(to.x - from.x) + absi(to.y - from.y)
-			if best >= 0 and distance >= best:
-				continue
-			var found := _rail_path(map, from, to, true)
-			if found.is_empty():
-				found = _rail_path(map, from, to, false)
-			if not found.is_empty():
-				path = found
-				best = distance
-		for cell: Vector2i in path:
+		for cell: Vector2i in rail_of(map, from, rooms.of_cell(from)):
 			block.rail[cell] = true
 			view.cells[cell] = true
 	return view
 
 
-func _on_switch_changed(_pressed: bool, room: Rect2i) -> void:
-	_sync_gates(room)
+## O trilho do bloco pesado de uma casa: dali até o interruptor mais próximo da mesma sala,
+## em linha reta ou com uma curva. Vazio sem caminho de chão até um interruptor.
+static func rail_of(map: ChapterMap, from: Vector2i, room: Rect2i) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	var best := -1
+	for to: Vector2i in map.find_all(MapLegend.FLOOR_SWITCH).filter(room.has_point):
+		var distance := absi(to.x - from.x) + absi(to.y - from.y)
+		if best >= 0 and distance >= best:
+			continue
+		var found := _rail_path(map, from, to, true)
+		if found.is_empty():
+			found = _rail_path(map, from, to, false)
+		if not found.is_empty():
+			path = found
+			best = distance
+	return path
 
 
-func _sync_gates(room: Rect2i, silently := false) -> void:
-	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently)
+## O interruptor em que um bloco travou abre de vez, com a vinheta.
+func _on_switch_changed(pressed: bool, switch: FloorSwitch, room: Rect2i) -> void:
+	if pressed:
+		var causes := PackedVector2Array([switch.global_position])
+		reveal.open(room_gates.get(room, []), causes, switch.held)
+	else:
+		FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []))
 
 
 ## Casas de from a to, primeiro na horizontal ou primeiro na vertical. Vazio
 ## se alguma casa do caminho não for chão no nível do bloco.
 static func _rail_path(
 	map: ChapterMap, from: Vector2i, to: Vector2i, horizontal_first: bool
-) -> Array:
+) -> Array[Vector2i]:
 	var corner := Vector2i(to.x, from.y) if horizontal_first else Vector2i(from.x, to.y)
-	var path: Array = [from]
+	var path: Array[Vector2i] = [from]
 	for target: Vector2i in [corner, to]:
-		while path.back() != target:
-			var last: Vector2i = path.back()
-			var cell: Vector2i = last + (target - last).sign()
-			if not ".=0".contains(map.tile(cell)) or map.height_level(cell) != 0:
+		while path[-1] != target:
+			var cell := path[-1] + (target - path[-1]).sign()
+			var is_free := map.is_plain(cell) or "=0".contains(map.tile(cell))
+			if not is_free or map.height_level(cell) != map.height_level(from):
 				return []
 			path.append(cell)
 	return path

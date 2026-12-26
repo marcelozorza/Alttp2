@@ -18,7 +18,7 @@ const MAP := [
 	"#.....222222....*..33..................#",
 	"#..?...............33.........&........#",
 	"#.........99..11...##..................#",
-	"#.A..u..........c..##.C..............D.#",
+	"#.A..u.............##.C..............D.#",
 	"#..................##..................#",
 	"#########..##################77#########",
 	"#########..##################77#########",
@@ -66,12 +66,12 @@ const STARTING_TOOLS := [
 	Item.Id.STRONG_BOMB,
 ]
 
-## Tema de cada sala de uma tela, pela posição da sala.
+## Tema de cada sala, pela primeira casa dela.
 const ROOM_THEMES := {
 	Vector2i(0, 0): "stone",
-	Vector2i(1, 0): "castle",
-	Vector2i(0, 1): "ice",
-	Vector2i(1, 1): "moss",
+	Vector2i(20, 0): "castle",
+	Vector2i(0, 10): "ice",
+	Vector2i(20, 10): "moss",
 }
 
 ## Texto da placa de mensagem ("?" no mapa), pela casa dela.

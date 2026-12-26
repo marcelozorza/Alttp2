@@ -1,9 +1,10 @@
 class_name PauseMenu
 extends CanvasLayer
 ## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra as
-## opções: continuar ou sair. No capítulo, sair leva ao mundo no jogo contínuo
-## e ao menu de título no treino, e perde o que foi feito no capítulo. No mundo
-## e na sala de teste, sair leva ao menu de título.
+## opções: continuar, salvar, sair e os volumes. No capítulo, sair leva ao
+## mundo no jogo contínuo e ao menu de título no treino, e perde o que foi feito
+## no capítulo. No mundo e na sala de teste, sair leva ao menu de título. Salvar
+## só aparece no jogo contínuo (pedido de Marcelo em 2026-12-26).
 ##
 ## Onde há uma tela de mapa na cena (grupo "map_screen"), o botão de pausa
 ## abre o mapa com o menu ao lado, numa tela só (ui/map_screen.gd, pedido de
@@ -19,27 +20,33 @@ extends CanvasLayer
 ## Ligado, sair leva sempre ao menu de título.
 @export var exit_to_title := false
 
-var _buttons: Array[Button] = []
+var _resume: Button
+var _save: Button
 
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75))
-	column.add_child(MenuKit.label("Pausa", 32))
+	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa", true)
 	if Progress.active and Progress.seed != 0:
-		column.add_child(MenuKit.label("Semente %06d" % Progress.seed, 16))
-	_buttons.append(MenuKit.button("Continuar", resume))
-	_buttons.append(MenuKit.button(exit_text, leave))
-	for button: Button in _buttons:
-		column.add_child(button)
+		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
+	_resume = MenuKit.button("Continuar", resume)
+	column.add_child(_resume)
+	if Progress.active:
+		_save = SaveButton.make()
+		column.add_child(_save)
+	column.add_child(MenuKit.button(exit_text, leave))
+	for row: Button in VolumeRow.both():
+		row.custom_minimum_size.x = MenuKit.MIN_WIDTH
+		column.add_child(row)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("pause"):
 		return
 	if visible:
+		Sfx.play(&"menu_close")
 		resume()
 	elif MenuKit.can_open(get_tree()):
 		var map_screen := _map_screen()
@@ -57,7 +64,9 @@ func open() -> void:
 	Music.set_paused(true)
 	visible = true
 	Sfx.play(&"menu_confirm")
-	_buttons[0].grab_focus()
+	if _save:
+		SaveButton.reset(_save)
+	_resume.grab_focus()
 
 
 func _map_screen() -> MapScreen:
