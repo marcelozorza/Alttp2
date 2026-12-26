@@ -79,8 +79,8 @@ var _used := false
 
 func _ready() -> void:
 	add_child(BoxShape.standing(SIZE))
-	var reach := SIZE + Vector2.ONE * TOUCH_MARGIN * 2.0
-	_touch = BoxShape.touch_area(BoxShape.make(reach, Vector2(0.0, -SIZE.y / 2.0)))
+	# Só a soleira chama: quem passa rente à lateral da fachada segue o caminho dele.
+	_touch = BoxShape.touch_area(BoxShape.make(Vector2(SIZE.x, TOUCH_MARGIN * 2.0)))
 	add_child(_touch)
 	for light: Array in LIGHTS.get(chapter, []):
 		Lighting.add(self, light[1], light[2], FLICKER, light[0])
