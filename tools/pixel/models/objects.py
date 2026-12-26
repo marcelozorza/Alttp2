@@ -26,12 +26,13 @@ LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, loca
 MOUTH = Material("coat", shift=-0.6)
 
 
-def _gilt(at=None, **look):
-    """O ouro do baú, que escurece rente ao chão. at é onde toca o chão o risco de luz inclinado
-    que cruza a peça parada, da esquerda para a direita, e sem ele o ouro está em repouso."""
+def _gilt(at=None, foot=0.34, **look):
+    """O ouro do baú, que escurece foot rente ao chão. at é onde toca o chão o risco de luz
+    inclinado que cruza a peça parada, da esquerda para a direita, e sem ele o ouro está em
+    repouso."""
 
     def paint(_local, point, _part):
-        tone = -0.34 * np.clip(1.0 - (point[:, 1] - 1.2) / 5.0, 0, 1)
+        tone = -foot * np.clip(1.0 - (point[:, 1] - 1.2) / 5.0, 0, 1)
         if at is not None:
             away = np.abs(point[:, 0] + point[:, 1] * 0.5 - at)
             tone += np.select([away < 1.7, away < 3.4], [0.50, 0.18], 0.0)
@@ -118,13 +119,13 @@ def _open_lid(m, t, wide, deep, gold, full):
         m.box((0, -1.4, 2 * deep - 1.6), (4.2, 2.4, 2.6), gold, round=0.9)
 
 
-def chest(t, full=True, gleam=None):
+def chest(t, full=True, gleam=None, foot=0.34):
     """Baú vermelho de cantos de ouro. t é quanto a tampa abriu, de 0 a 1. full é o que
     ainda tem o prêmio dentro, e sem ele o ouro e o vermelho descem um tom. gleam é o lugar do
-    risco de luz no ouro."""
+    risco de luz no ouro, e foot, quanto ele escurece rente ao chão."""
     m = Model()
     wide, half, z = 20.0, 13.5, -13.5
-    gold = _gilt(gleam, gloss=0.7, shift=0.03) if full else _gilt(gloss=0.18, shift=-0.17, contrast=0.85)
+    gold = _gilt(gleam, foot, gloss=0.7, shift=0.03) if full else _gilt(gloss=0.18, shift=-0.17, contrast=0.85)
     red = _panel(0.0 if full else -0.17) if t > 0 else RED
     m.box((0, 8.6, z), (wide, 8.6, half), red, round=1.6)
     for x in (-wide + 2.4, wide - 2.4):
