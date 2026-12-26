@@ -88,10 +88,12 @@ func lit() -> int:
 	return _lamps.size()
 
 
-## O fio de centelhas do que acaba de ser acionado até a lâmpada dele.
+## O fio de centelhas do que acaba de ser acionado até a lâmpada dele. Ele para antes dela: com o
+## jogo parado, a última centelha ficaria por cima do vidro que se acende.
 func trace(cause: Vector2) -> void:
 	if _lamps:
-		SparkThread.run(self, cause, _lamp_at(_lamps.size() - 1), _style())
+		var lamp := _lamp_at(_lamps.size() - 1)
+		SparkThread.run(self, cause, lamp.move_toward(cause, MARK_STEP), _style())
 
 
 func stand_by() -> void:
@@ -110,7 +112,9 @@ func come_down() -> void:
 	for index: int in _lamps.size():
 		if _lamps[index] == LATER:
 			_lamps[index] = Clock.tick
-			Lighting.flash(_lamp_at(index), _light())
+			# Com o jogo parado, o clarão não se apagaria, e as que faltam pareceriam acesas.
+			if not get_tree().paused:
+				Lighting.flash(_lamp_at(index), _light())
 			if not open:
 				Sfx.play(&"switch_press", self, size)
 	_shine()
@@ -157,7 +161,11 @@ func _draw() -> void:
 	super()
 	if asks <= 1:
 		return
-	for index: int in asks:
+	# A mais nova por último, porque as faíscas dela passam por cima das vizinhas.
+	var order: Array = range(asks)
+	if _lamps:
+		order.append(order.pop_at(_lamps.size() - 1))
+	for index: int in order:
 		var frame := MARKS.frame(_mark(false), 0)
 		if index < _lamps.size() and _lamps[index] != LATER:
 			frame = MARKS.frame(_mark(true), Clock.tick - _lamps[index])
