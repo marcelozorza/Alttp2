@@ -26,7 +26,6 @@ func _run() -> void:
 	await _check_barrier()
 	await _check_door_bell()
 	await _check_torches()
-	await _check_bomb()
 	await _check_stun()
 	await _check_bone_drop()
 	await _check_plate()
@@ -106,44 +105,34 @@ func _check_door_bell() -> void:
 	other.queue_free()
 
 
-## A chama acende a primeira tocha, e o frisbee leva o fogo dela à segunda.
+## O frisbee passa por cima da pira acesa sem pegar fogo: não acende a apagada, na mesma linha,
+## nem o pavio de uma bomba.
 func _check_torches() -> void:
 	var screen := Vector2i(2, 0)
 	var torches := _in_screen(screen, TimedTorch)
+	torches.sort_custom(func(a: Node2D, b: Node2D) -> bool: return a.position.x < b.position.x)
+	var first: TimedTorch = torches[0]
+	var second: TimedTorch = torches[1]
 	await _go(Vector2i(42, 4), Vector2.RIGHT)
 	await _hold(&"item_y", 2)
 	await _frames(20)
-	var first: TimedTorch = torches[0]
-	var second: TimedTorch = torches[1]
-	if first.global_position.x > second.global_position.x:
-		var swap := first
-		first = second
-		second = swap
 	_expect("tochas: a chama acende só a primeira", first.lit and not second.lit)
-	var bone := await _throw()
-	var burned := false
-	while is_instance_valid(bone):
-		burned = burned or bone.burning
-		await get_tree().physics_frame
-	_expect("tochas: o frisbee pega fogo na tocha acesa", burned)
-	_expect("tochas: o frisbee em chamas acende a apagada", second.lit)
-	_expect("tochas: a porta amarela abre", _all_open(screen, ChapterMap.Block.TORCH_DOOR))
-
-
-## Com as tochas acesas de vez, o frisbee pega fogo e acende o pavio da bomba.
-func _check_bomb() -> void:
-	await _go(Vector2i(42, 4), Vector2.RIGHT)
 	var bomb := Bomb.new()
 	_player.get_parent().add_child(bomb)
-	bomb.global_position = _center(Vector2i(48, 4))
-	await _frames(2)
+	bomb.global_position = _center(Vector2i(47, 4))
 	var start := Clock.tick
-	await _throw()
-	while is_instance_valid(bomb) and Clock.tick - start < 80:
+	var bone := await _throw()
+	var farthest := 0.0
+	while is_instance_valid(bone):
+		farthest = maxf(farthest, bone.global_position.x)
 		await get_tree().physics_frame
-	print("  bomba: explode %d ticks depois do lance" % (Clock.tick - start))
-	_expect("bomba: o frisbee em chamas acende o pavio", not is_instance_valid(bomb))
-	await _wait_return()
+	_expect("tochas: o frisbee passa por cima da acesa", farthest > first.global_position.x)
+	_expect("tochas: e não leva o fogo à apagada", not second.lit)
+	while is_instance_valid(bomb) and Clock.tick - start < 120:
+		await get_tree().physics_frame
+	var fuse := Clock.tick - start
+	print("  bomba: explode %d ticks depois do lance" % fuse)
+	_expect("bomba: nem ao pavio dela", fuse >= GameMath.ticks(1.4))
 
 
 func _check_stun() -> void:

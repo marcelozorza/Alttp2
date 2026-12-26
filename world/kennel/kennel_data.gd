@@ -27,8 +27,9 @@ class_name KennelData
 ##   que abre o atalho para o pátio.
 ## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
 ##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
-## - Tochas: a chama acende a do canto, e o frisbee em chamas leva o fogo às do fundo dos dois
-##   corredores. A chave F.
+## - Tochas: três piras em volta do buraco, longe uma da outra, para acender com a chama antes
+##   que a primeira se apague. A chave F. Até 2026-12-26 o frisbee levava o fogo a duas delas,
+##   e Marcelo o tirou, porque nada no jogo ensinava isso.
 ## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
 ##   que abre as tábuas do coração H, na rua do meio. O guizo de dentro é a saída.
 ## - Torre: a prova de tudo, em espiral. A chave grande se vê da porta, pela grade verde, e
@@ -43,16 +44,16 @@ const MAP := [
 	"                            #:::::::::Ç::::::::##::::::#::::::#:::,,,,,::::#",
 	"                            #::::::::::::::::::##::::::8::::::l:::::::::y::#",
 	"#############################::::::::::::::::::##::::::8::::::l::::::::::::#",
-	"#........#####/#####.......##::::::::::::::::::##::##::###########/####::::#",
-	"#........#####,#####.......##::::::::::::::::::##::##::#::::::::##,####::::#",
-	"#...F....#####,#####.......##########::##########::##::#:::I::::##!####::::#",
-	"#........#/,,,/............##########::##########::##::#::::::!:##,####::::#",
+	"#........###########.......##::::::::::::::::::##::##::###########/####::::#",
+	"#........###########.......##::::::::::::::::::##::##::#::::::::##,####::::#",
+	"#...F....###########/......##########::##########::##::#:::I::::##!####::::#",
+	"#........######............##########::##########::##::#::::::!:##,####::::#",
 	"####kk########.............##########jj##########::::::####ll#####/####nnnn#",
 	"#..........................##◎,,,,::::::::::sc###::::x:#::::::::#c::::::m::#",
 	"#.............,,,,,,...######,,,,,::::::::::::h::::::::g::::u:::7::::::::::#",
-	"#...........y.,,,,,,.......##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
+	"#...........y.,,,,,,..../..##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
 	"######........,,,,,,.....s.#######::::::::#######::::::#::::::::#::::::::::#",
-	"######........,,,,,,...######::m:l::::::::n:m::#############################",
+	"######/.......,,,,,,...######::m:l::::::::n:m::#############################",
 	"#...m..................######:m::l::::::::n::x:#                            ",
 	"#......................######4444444≡≡≡≡4444444#############################",
 	"########..###################..................#####....###..E...###....####",
@@ -173,12 +174,6 @@ const GOAL_TOOLS := [Item.Id.BOOMERANG]
 
 ## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
 const ONE_CRYSTAL := true
-
-## Ferramentas que uma vaga exige além da regra do tipo dela. As tochas do fundo dos
-## corredores só acendem com o frisbee em chamas.
-const SLOT_TOOLS := {
-	"k": [Item.Id.BOOMERANG],
-}
 
 ## Levas da arena, pela primeira casa da sala: um inimigo por letra.
 const WAVES := {

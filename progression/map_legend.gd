@@ -38,6 +38,8 @@ const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"
+## A pantera, cuja sala tem os encaixes do frisbee nas paredes (mechanics/disc_socket.gd).
+const PANTHER := "Ç"
 
 ## Cena de cada inimigo comum. São caminhos, e não preload, para a dungeon só
 ## pôr na memória os desenhos de quem está nela.
@@ -60,8 +62,8 @@ const BOSSES := {
 	"&": "res://enemies/sentinel.tscn",
 	"%": "res://enemies/elder_guardian.tscn",
 	"$": "res://enemies/colossus.tscn",
-	# O cão de guarda, chefe do canil (dungeon 4): só o frisbee o derruba.
-	"Ç": "res://enemies/guard_dog.tscn",
+	# A pantera, chefe do canil (dungeon 4): só o frisbee preso na parede a abre.
+	PANTHER: "res://enemies/panther.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
 	"Ψ": "res://enemies/scarecrow.tscn",
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).

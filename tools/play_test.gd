@@ -17,7 +17,7 @@ const AWAKE_LIMIT := 600
 ## Os chefes que só caem do jeito deles (o frisbee na cara, o anel apagado pela ventarola,
 ## pousada, arrancada pela guia), que os testes próprios conferem pelos botões.
 const OWN_WAY: Array[Script] = [
-	preload("res://enemies/guard_dog.gd"),
+	preload("res://enemies/panther.gd"),
 	preload("res://enemies/scarecrow.gd"),
 	preload("res://enemies/gargoyle.gd"),
 	preload("res://enemies/drill_mole.gd"),

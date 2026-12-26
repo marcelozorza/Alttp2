@@ -443,6 +443,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 	if MapLegend.ENEMIES.has(character):
 		_add_enemy(MapLegend.ENEMIES[character], cell)
 	elif MapLegend.BOSSES.has(character):
+		_add_sockets(rooms.of_cell(cell))
 		_add_boss(MapLegend.BOSSES[character], cell)
 	elif character == MapLegend.PLAYER:
 		_player = PLAYER_SCENE.instantiate() as Player
@@ -487,6 +488,16 @@ func _add_hint(cell: Vector2i, center: Vector2) -> void:
 	plate.text = data.messages.get(cell, "")
 	plate.place = rooms.pixels(rooms.of_cell(cell))
 	_switches.add_child(plate)
+
+
+## Os encaixes do frisbee, na parede da sala da pantera. Ficam lá mesmo com ela vencida.
+func _add_sockets(room: Rect2i) -> void:
+	var places := DiscSocket.places_in(map, room)
+	for side: Vector2i in places:
+		var socket := DiscSocket.new()
+		socket.side = side
+		socket.position = ChapterMap.pixels_of(places[side]).get_center()
+		_switches.add_child(socket)
 
 
 ## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica
