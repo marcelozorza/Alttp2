@@ -153,6 +153,8 @@ TRIGGER_TOOLS = {
     "TORCH_DOOR": (("FIRE", "STRONG_FIRE"), 7),
 }
 PLATE = ";"
+# Casas livres entre a entrada de uma sala e o que machuca, contando a da entrada.
+CLEAR_AHEAD = 3
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
 ABYSS = "`"
@@ -1186,6 +1188,42 @@ def check_ways(m, ways_down, errors):
             errors.append("buraco em %s sem chão livre embaixo, em %s" % (cell, m.landing_of(cell)))
 
 
+def entrances(m):
+    """De onde se entra numa sala: cada casa da beira que continua na sala vizinha e a casa ao
+    pé de cada escada, com o rumo de quem entra."""
+    for x, y, w, h in m.all_rooms():
+        for dy in range(h):
+            for dx in range(w):
+                cell = (x + dx, y + dy)
+                if m.tile(cell) in STAIRWELLS:
+                    yield (cell[0], cell[1] + 1), DOWN
+                    continue
+                if not m.is_space(cell):
+                    continue
+                for step in STEPS:
+                    behind = (cell[0] - step[0], cell[1] - step[1])
+                    outside = m.room_of_cell(behind) != (x, y, w, h)
+                    if outside and m.is_space(behind):
+                        yield cell, step
+
+
+def check_entrances(m, errors):
+    """Quem entra numa sala vê o que machuca antes de chegar nele: nenhuma parede de fogo nem
+    buraco nas primeiras casas de quem segue reto. No moinho o fogo ficava a uma casa da
+    porta, e Marcelo voltou para a sala de antes sem saber o que tinha batido nele
+    (2026-12-26). O gradil segura quem vem andando, e o buraco atrás dele não conta."""
+    for cell, (dx, dy) in entrances(m):
+        for ahead in range(CLEAR_AHEAD):
+            at = (cell[0] + dx * ahead, cell[1] + dy * ahead)
+            if not m.is_space(at):
+                break
+            if m.block_at(at) == "FIRE_WALL" or m.tile(at) in (HOLE, ABYSS):
+                errors.append(
+                    "quem entra por %s acha %s a %d casas" % (cell, m.tile(at), ahead)
+                )
+                break
+
+
 def cells_in_table(text, name):
     """As casas de uma tabela dos dados que vai de casa a texto ou a lista, com o que
     vem depois de cada uma na linha."""
@@ -1657,6 +1695,7 @@ def main(path):
     with open(path, encoding="utf-8") as data:
         check_tables(m, data.read(), errors)
     check_ways(m, ways_down, errors)
+    check_entrances(m, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)

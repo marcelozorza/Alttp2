@@ -9,8 +9,9 @@ extends PlayTest
 ## Confere a lógica do jogo (vencível com o que o personagem traz, e não sem o
 ## baú da ventarola), abre a dungeon e, na sala do chefe, apaga o anel de fogo
 ## só pelo botão da ventarola, como o jogador faria, e vence o espantalho em
-## ciclos de soprar e bater. Cada conferência imprime uma linha, e a última
-## diz quantas falharam. Não muda nada no projeto.
+## ciclos de soprar e bater. No lago, atravessa as três faixas de vento de cada fileira, só
+## segurando para o lado e compensando o empurrão. Cada conferência imprime uma linha, e a
+## última diz quantas falharam. Não muda nada no projeto.
 
 ## O moinho é o capítulo 5 desde 2026-12-04 (era a dungeon de teste -9).
 const NUMBER := 5
@@ -19,6 +20,17 @@ const FAN_BUTTON := &"item_a"
 const RELOAD := 70
 ## Primeira casa da sala do chefe.
 const LAIR := Vector2i(56, 44)
+## O lago: a primeira casa da sala, as fileiras de gelo por que se passa, a coluna de chão de
+## cada lado e o mais que se cai e se espera numa travessia.
+const LAKE := Vector2i(56, 16)
+const LAKE_ROWS: Array[int] = [4, 5, 6]
+const LAKE_WEST := 2
+const LAKE_EAST := 16
+const MOST_FALLS := 4
+const CROSSING := 1500
+## Ticks de atraso de quem compensa o vento, e quanto ele deixa o empurrão levar.
+const REACTION := 12
+const DRIFT := 10.0
 
 
 func _run() -> void:
@@ -32,6 +44,7 @@ func _run() -> void:
 	_expect("sem a ventarola no início", not _player.has_tool(Item.Id.FAN))
 	_player.give_item(Item.Id.FAN)
 	_player.invulnerable = true
+	await _check_lake()
 	await _check_boss()
 	await _finish_checks("MOINHO")
 
@@ -50,6 +63,67 @@ func _check_logic() -> void:
 	var without: Dictionary = data.items.duplicate()
 	without.erase("F")
 	_expect("sem o baú da ventarola não vence", not logic.is_beatable(without, tools))
+
+
+## O lago pede que se escolha por onde passar (Marcelo, 2026-12-26: "o buraco tem que estar mais
+## perto", "e o gelo empurre ela mesmo para cair"). Antes, o buraco ficava depois do fim do
+## vento, e ninguém caía de jeito nenhum.
+func _check_lake() -> void:
+	for enemy: Enemy in _in_room(_room_of(LAKE), Enemy):
+		_chapter.rooms.actors[_room_of(LAKE)].erase(enemy)
+		enemy.queue_free()
+	await _go(LAKE + Vector2i(LAKE_WEST, 9), Vector2.RIGHT)
+	await _hold(&"move_right", 60)
+	_expect("lago: quem entra segurando o botão para no gradil", not _falling())
+	for way: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT]:
+		var side := "ida" if way == Vector2i.RIGHT else "volta"
+		for row: int in LAKE_ROWS:
+			var careless := await _cross_lake(row, way, false)
+			var careful := await _cross_lake(row, way, true)
+			print("  lago, %s, fileira %d: %d e %d quedas" % [side, row, careless, careful])
+			_expect("lago: só segurando para o lado, cai", careless > 0)
+			_expect("lago: compensando o vento, passa sem cair", careful == 0)
+
+
+## As quedas de uma travessia. Quem cai volta à fileira dele antes de seguir, e antes disso fica
+## parado, para o lugar da volta não o derrubar sozinho.
+func _cross_lake(row: int, way: Vector2i, careful: bool) -> int:
+	var ends := [LAKE_WEST, LAKE_EAST]
+	if way == Vector2i.LEFT:
+		ends.reverse()
+	await _go(LAKE + Vector2i(ends[0], row))
+	var goal := _center(LAKE + Vector2i(ends[1], row)).x
+	var line := _player.global_position.y
+	var ahead: StringName = &"move_right" if way == Vector2i.RIGHT else &"move_left"
+	var falls := 0
+	var seen: Array[float] = []
+	for _tick: int in CROSSING:
+		if (_player.global_position.x - goal) * way.x >= 0.0 or falls > MOST_FALLS:
+			break
+		_release_all()
+		if _falling():
+			falls += 1
+			await _come_back(line)
+			seen.clear()
+			continue
+		seen.append(_player.global_position.y)
+		Input.action_press(ahead)
+		if careful and seen[maxi(seen.size() - REACTION, 0)] > line + DRIFT:
+			Input.action_press(&"move_up")
+		await _frames(1)
+	_release_all()
+	return falls
+
+
+func _come_back(line: float) -> void:
+	while _falling():
+		await _frames(1)
+	await _frames(REST)
+	_expect("lago: quem volta da queda não cai de novo parado", not _falling())
+	while _player.global_position.y > line and not _falling():
+		Input.action_press(&"move_up")
+		await _frames(1)
+	_release_all()
 
 
 ## O espantalho, parado para o teste: nada o fere com o anel aceso, o sopro
