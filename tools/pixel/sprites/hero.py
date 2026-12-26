@@ -2,6 +2,7 @@
 
 from ..models import giorgino as g
 from ..models import giorgino_acts as a
+from ..models import giorgino_nag as n
 from ..models import giorgino_steps as s
 from ..sheet import Sheet
 
@@ -84,6 +85,9 @@ def items():
     clean.turn("scratch", g.scratch, 4, 4)
     clean.turn("stretch", g.stretch, 18, 4, loop=False)
     clean.turn("shake", g.shake, 4, 3)
+    # A reclamação é sempre de frente, para quem joga. Antes dela ele se vira para a câmera.
+    clean.turn("face", n.face, 4, 3, loop=False)
+    clean.run("nag", n.nag, n.FRAMES, 3, loop=False)
     leap = Sheet("giorgino_leap", LEAP_SIZE, LEAP_FOOT, drop=9, trim=True)
     leap.sized("clean", a.jump, _leap())
     leap.sized("goo", a.jump, _leap(), goo=True)
