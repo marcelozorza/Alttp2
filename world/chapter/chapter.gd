@@ -238,11 +238,11 @@ func _physics_process(_delta: float) -> void:
 func _move_camera() -> void:
 	var area := rooms.pixels(rooms.current)
 	var target := _player.global_position
-	var camera := CameraFollow.pushed(_camera.position, target, area)
 	var boss := rooms.boss_area()
 	if boss.has_area():
-		camera = CameraFollow.showing(camera, target, boss, area)
-	_camera.position = camera
+		_camera.position = CameraFollow.showing(_camera.position, target, boss, area)
+	else:
+		_camera.position = CameraFollow.pushed(_camera.position, target, area)
 
 
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
