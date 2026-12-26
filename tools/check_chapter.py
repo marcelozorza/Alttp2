@@ -160,6 +160,9 @@ HOLE = ","
 ABYSS = "`"
 # Buraco que leva ao andar de baixo, escadaria e escada entre andares (2026-12-24).
 DROP = "▽"
+# O maior vão, em casas, que um voo das orelhas precisa cruzar. O tempo inteiro dá para 18, e a
+# folga é de quem hesita ou faz curva.
+FLIGHT_GAP = 13
 # Buraco com um gradil de lanças na beira (2026-12-26): parede para tudo, menos para o
 # frisbee, que sobe por cima dele. No mapa já lido, a casa é um buraco comum em m.railed.
 RAILED = "‡"
@@ -655,9 +658,9 @@ class Map:
             if len(groups) != 2:
                 continue
             for here, there in (groups, groups[::-1]):
-                for (x, y), (to_x, to_y) in zip(here, there):
-                    if (to_x, to_y + 1) in self.node_of:
-                        self.stairs[x, y + 1] = [((to_x, to_y + 1), 0, ())]
+                for cell, landing in zip(stair_foot(here), stair_foot(there)):
+                    if landing in self.node_of:
+                        self.stairs[cell] = [(landing, 0, ())]
 
     def find_leash_pulls(self):
         """Puxões da guia até uma estaca. A guia puxa o Giorgino em linha reta
@@ -1125,7 +1128,7 @@ class Map:
 def check_rooms(m, errors):
     """Cada sala é um retângulo cheio de pelo menos uma tela, com lados pares, para
     a porta de duas casas ficar no meio e o enfeite ser simétrico. A volta dela é
-    parede, menos nas passagens, que continuam na sala vizinha, e nas escadas."""
+    parede, menos nas passagens, que continuam na sala vizinha."""
     for i, (x, y, w, h) in enumerate(m.rooms):
         if w < ROOM_W or h < ROOM_H or w % 2 or h % 2:
             errors.append("sala %s menor que uma tela ou com lado ímpar" % ((x, y, w, h),))
@@ -1144,7 +1147,7 @@ def check_rooms(m, errors):
                 if x <= other[0] < x + w and y <= other[1] < y + h:
                     continue
                 character = m.tile(cell)
-                if character == "#" or step == UP and character in STAIRWELLS:
+                if character == "#":
                     continue
                 # Abertura na borda: precisa continuar na sala vizinha.
                 if m.tile(other) in "# ":
@@ -1160,8 +1163,8 @@ def check_rooms(m, errors):
 
 def check_ways(m, ways_down, errors):
     """As passagens que não são porta: a escadaria, com um chão mais alto ao norte e
-    o mais baixo ao sul, a escada entre andares, com as duas pontas numa parede do
-    norte, e o buraco que leva ao andar de baixo, com chão livre onde se cai."""
+    o mais baixo ao sul, a escada entre andares, com as duas pontas no piso, chão livre
+    ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao andar de baixo, com chão livre onde se cai."""
     for cells in m.groups_of(STAIRWAY):
         (left, top), w, h = bounds(cells)
         where = (left, top)
@@ -1179,11 +1182,14 @@ def check_ways(m, ways_down, errors):
         for cells in groups:
             where, w, h = bounds(cells)
             ends.add(where)
-            if (w, h, len(cells)) != (2, 1, 2):
-                errors.append("escada %s em %s não tem duas casas de largura" % (character, where))
-            for x, y in cells:
-                if m.tile((x, y - 1)) not in "# " or m.tile((x, y + 1)) not in FLOORS:
-                    errors.append("escada %s em %s fora da parede do norte" % (character, (x, y)))
+            if (w, h, len(cells)) != (2, 2, 4):
+                errors.append("escada %s em %s não tem 2 por 2 casas" % (character, where))
+            for x, y in stair_foot(cells):
+                if m.tile((x, y)) not in FLOORS or m.tile((x, y + 1)) not in FLOORS:
+                    errors.append("escada %s em %s sem duas casas livres ao pé" % (character, where))
+            above = [m.tile((where[0] + i, where[1] - 1)) for i in range(w)]
+            if where not in ways_down and set(above) != {"#"}:
+                errors.append("escada %s em %s sobe sem parede atrás" % (character, where))
         if len(groups) == 2 and sum(bounds(g)[0] in ways_down for g in groups) != 1:
             errors.append("escada %s precisa de uma ponta, e só uma, em WAYS_DOWN" % character)
     for where in ways_down:
@@ -1202,7 +1208,8 @@ def entrances(m):
             for dx in range(w):
                 cell = (x + dx, y + dy)
                 if m.tile(cell) in STAIRWELLS:
-                    yield (cell[0], cell[1] + 1), DOWN
+                    if m.tile((cell[0], cell[1] + 1)) not in STAIRWELLS:
+                        yield (cell[0], cell[1] + 1), DOWN
                     continue
                 if not m.is_space(cell):
                     continue
@@ -1329,6 +1336,12 @@ def check_geometry(m, blocks, items, goal, errors):
     for location, item in items.items():
         if item not in ITEM_IDS:
             errors.append("baú %s com item desconhecido %s" % (location, item))
+
+
+def stair_foot(cells):
+    """As duas casas ao pé de uma escada entre andares, por onde se entra e onde se sai."""
+    (left, top), w, h = bounds(cells)
+    return [(left + i, top + h) for i in range(w)]
 
 
 def bounds(cells):
@@ -1491,6 +1504,66 @@ def check_arenas(m, errors):
                 continue
             for cell in sorted(outside & inner):
                 errors.append("chão da arena em %s do lado de fora da porta dela" % (cell,))
+
+
+def check_flight(m, errors):
+    """O voo das orelhas dura 4 s (items/ears.gd). Os chãos em volta de um mesmo buraco se ligam
+    todos por travessias de até FLIGHT_GAP casas, porque a lógica conta que quem voa sobre ele
+    chega a qualquer um. O alto do buraco com gradil não se voa."""
+    pits = {*m.cells_of(HOLE), *m.cells_of(DROP)} - m.railed
+    while pits:
+        pit = spread([pits.pop()], pits)
+        pits -= pit
+        shores = {
+            (x + dx, y + dy) for x, y in pit for dx, dy in STEPS if m.is_space((x + dx, y + dy))
+        }
+        shores -= pit
+        reached, grounds = set(), []
+        while shores:
+            grounds.append(spread([shores.pop()], shores))
+            shores -= grounds[-1]
+        fresh = grounds[:1]
+        while fresh:
+            reached |= set().union(*fresh)
+            grounds = [ground for ground in grounds if ground not in fresh]
+            near = flown_from(reached, pit)
+            fresh = [ground for ground in grounds if ground & near]
+        for ground in grounds:
+            errors.append(
+                "chão em %s a mais de %d casas de voo do resto" % (min(ground), FLIGHT_GAP)
+            )
+
+
+def spread(starts, among):
+    """As casas ligadas a estas, passando só por outras do conjunto."""
+    seen, stack = set(starts), list(starts)
+    while stack:
+        x, y = stack.pop()
+        for dx, dy in STEPS:
+            cell = (x + dx, y + dy)
+            if cell in among and cell not in seen:
+                seen.add(cell)
+                stack.append(cell)
+    return seen
+
+
+def flown_from(reached, pit):
+    """As casas em volta do buraco a que um voo só chega, a partir do chão alcançado. A diagonal,
+    que não corta quina, custa mais que um passo reto."""
+    cost, heap, near = {}, [(0.0, cell) for cell in reached], set()
+    while heap:
+        spent, (x, y) = heapq.heappop(heap)
+        for dx, dy in STEPS + SLANTS:
+            cell, total = (x + dx, y + dy), spent + (dx * dx + dy * dy) ** 0.5
+            if dx and dy and not {(x + dx, y), (x, y + dy), cell} <= pit:
+                continue
+            # Quem deixa a beira e quem pousa andam meia casa de chão.
+            if cell not in pit:
+                near.add(cell)
+            elif total <= FLIGHT_GAP and total < cost.get(cell, FLIGHT_GAP + 1):
+                cost[cell] = total
+                heapq.heappush(heap, (total, cell))
+    return near
 
 
 def check_switches(m, errors):
@@ -1706,6 +1779,8 @@ def main(path):
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
+    if BENCHES not in path:
+        check_flight(m, errors)
     check_crates(m, errors)
     if BENCHES not in path:
         check_triggers(m, errors)

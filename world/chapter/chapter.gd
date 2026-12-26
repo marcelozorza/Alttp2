@@ -443,6 +443,8 @@ func _take_stairs(landing: Vector2) -> void:
 
 
 func _step_out(landing: Vector2) -> void:
+	if _player.belt.is_flying():
+		_player.belt.ears.land()
 	_player.global_position = landing
 	_player.velocity = Vector2.ZERO
 	_player.facing = Vector2.DOWN

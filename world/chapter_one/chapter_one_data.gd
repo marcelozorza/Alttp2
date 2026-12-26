@@ -11,8 +11,8 @@ class_name ChapterOneData
 ## - Pátio: quatro fossos fazem um caminho em cruz, da entrada à muralha e do arsenal à
 ##   cozinha, com a primeira chave no meio. Os baús F e I ficam em cima dos dois
 ##   bastiões, à vista de baixo, e de cada bastião se salta para o pátio. As duas
-##   casamatas são gêmeas: a do leste tem a porta aberta e a escada que volta da adega, a
-##   do oeste está murada e rachada, e guarda o poço que cai no cofre da adega.
+##   casamatas são gêmeas: a do leste guarda a escada que volta da adega, no alto de um
+##   degrau, e a do oeste está murada e rachada, com o poço que cai no cofre da adega.
 ## - Arsenal: o bloco, de frente para a entrada, abre a grade da bomba, e a parede rachada
 ##   ao lado esconde a escada da adega.
 ## - Cozinha: o guizo que ensina. Ele, a cerca azul e o baú cabem na mesma tela. Um
@@ -27,7 +27,9 @@ class_name ChapterOneData
 ##   entrada, atrás da azul, e quem acende o guizo fica do lado errado da laranja: é
 ##   preciso dar a volta inteira com três golpes, na ordem certa. O primeiro guizo fica na
 ##   parede do cofre da mola e se bate também de dentro dele, para ninguém ficar preso ali.
-## - Torre alta: a arena da chave grande, que tranca até o último inimigo cair.
+## - Torre alta: a arena da chave grande, que tranca até o último inimigo cair. Volta-se por
+##   baixo, pela torre dos guizos. A escada que saía dela para o pátio não coube no desenho de
+##   2026-12-26, com a escada no piso, e poupava poucos passos.
 ## - Tesouro: um cofre de gelo no meio da sala e uma galeria por cima, só com a mola.
 ## - Antessala: a última muralha, com tatus embaixo e atiradores em cima. Pede as três
 ##   ferramentas, e o chefe também.
@@ -36,9 +38,9 @@ const MAP := [
 	"                              ####################                                 ",
 	"                              #^^^^^^^^^^^^^^^^^^#                                 ",
 	"                              #^^^^^^^^^^^^^^^^^^#                                 ",
-	"      #########③③#########    #^^^^^^^^^^^^^^^^^^#                                 ",
+	"      ####################    #^^^^^^^^^^^^^^^^^^#                                 ",
 	"      #######^^^^^^#######    #^^^^^^^^&^^^^^^^^^#                                 ",
-	"      #########tt#########    #^^^^^^^^^^^^^^^^^^#             ####################",
+	"      #######^^^^^^#######    #^^^^^^^^^^^^^^^^^^#             ####################",
 	"      #####^^^^^^^^^^#####    #^^^^^^^^^^^^^^^^^^#             #^^^^^^^^^J^^^^^^^^#",
 	"      ###^^^^^^^^^^^^^^###    #^^^^^^^^^^^^^^^^^^#             #^^^^^^^^^^^^^^^^^^#",
 	"      ##^^^^^^^^^^^^^^^^##    #^^^^^^^^^^^^^^^^^^#             #dddddd######dddddd#",
@@ -50,20 +52,20 @@ const MAP := [
 	"      #####^^^^^^^^^c#####    #dddddd######dddddd#             #########::#########",
 	"      #########tt#########    #::::::::::::::::::#          ############::######   ",
 	"      #########^^#########    #:::x::::::::::x:::#          ############55######   ",
-	"###############^^###          #::::::::::::::::::#          ##########::::::####   ",
+	"###############^^###          #::::::::::::::::::#          ##########c:::::####   ",
 	"#:::::#::::::#^^^^^#          #::::::::::::::::::#          ##########::::::####   ",
 	"#:!:::#::::::#ddd###          #########::#########          ##########::::::####   ",
-	"#:::::f::::::!:::K:###③③###############::#####################②②######::::::####   ",
-	"#::m::f::::::#:::::##^^^^##::::#::::###::###::::#::::::::::##c::::::::::::::::s#   ",
-	"###hh#####hh####ff###dddd##::::#::::###::###::::#::::::::::##::::###:::::::::::#   ",
+	"#:::::f::::::!:::K:####################::#############################::::::####   ",
+	"#::m::f::::::#:::::##::::##::::#::::###::###::::#::::::::::##②②:::::::::::::::s#   ",
+	"###hh#####hh####ff###::::##::::#::::###::###::::#::::::::::##②②::###:::::::::::#   ",
 	"#:!:::#::::::::::::::::::::::::4::::###aa###::::3:::::::::::::::::::::::::::H::#   ",
 	"#:::::f::::::::::::::::::::::::4::::::::::::::::3::::::::::::::::::::::::::::::#   ",
 	"#:::::f::m:::::::::##::::::######dddddddddddddd######::::::##::::###::::::::::s#   ",
-	"#####################::::::#.▽▽.#..............##④④##::::::##::::::::::::::::::#   ",
-	"                    #::::::#.▽▽.#..............#::::#::::::#############≡≡######   ",
-	"                    #::F:m:#....#..............#dddd#:m::I:#############..######   ",
-	"##①①#################::::::#..?.#..............#....#::::::#############..######   ",
-	"#....###....C.....###dddddd##kk##..............##..##dddddd##......#####ee######   ",
+	"#####################::::::#.▽▽.#..............#:③③:#::::::##::::::::::::::::::#   ",
+	"#####################::::::#.▽▽.#..............#:③③:#::::::#############≡≡######   ",
+	"#.①①.################::F:m:#....#..............#::::#:m::I:#############..######   ",
+	"#.①①.################::::::#..?.#..............#::::#::::::#############..######   ",
+	"#....###....C.....###dddddd##kk##..............#dddd#dddddd##......#####ee######   ",
 	"#....###..........###......................................##......h...........#   ",
 	"##bb########gg#######................................m....c##..O...h......D....#   ",
 	"#..................###......,,,,,,,,,......,,,,,,,,,......###......!.........m.#   ",
@@ -85,11 +87,11 @@ const MAP := [
 	"                              #........@.........#                                 ",
 	"                              #..................#                                 ",
 	"                              ####################                                 ",
-	"                                                                                   ",
-	"                                                                                   ",
-	"##①①######################④④##                                                     ",
-	"#.....,,,,,,,,,,,#::::::#....#                                                     ",
-	"#.....,,......,,,#::::N:#....##############②②#####                                 ",
+	"                              ####################                                 ",
+	"                              #############②②#####                                 ",
+	"###########################################②②#####                                 ",
+	"#.①①..,,,,,,,,,,,#::::::#.③③.##############..#####                                 ",
+	"#.①①..,,......,,,#::::N:#.③③.##############..#####                                 ",
 	"#.........G...,,,#::::::#....##....,/,,,###..#####                                 ",
 	"#...........u.,,,#dddddd#....##..,,,.,,,###jj#####                                 ",
 	"#.....,,......,,,............##..,,...E.,,,......#                                 ",
@@ -110,11 +112,11 @@ const ROOMS := [
 	Rect2i(60, 15, 20, 14),
 	Rect2i(0, 17, 20, 10),
 	Rect2i(20, 20, 40, 22),
-	Rect2i(0, 29, 20, 12),
+	Rect2i(0, 27, 20, 14),
 	Rect2i(60, 29, 20, 12),
 	Rect2i(30, 42, 20, 10),
+	Rect2i(30, 52, 20, 14),
 	Rect2i(0, 54, 30, 12),
-	Rect2i(30, 56, 20, 10),
 ]
 
 ## Tipo de cada vaga de bloqueio do mapa.
@@ -162,9 +164,14 @@ const ITEMS := {
 const GOAL := "&"
 const GOAL_TOOLS := [Item.Id.BOMB, Item.Id.FIRE, Item.Id.SPRING]
 
+## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
+const SAME_MAPS := [
+	"c563c7e9f8faed6394d0a342ded77392",
+]
+
 ## As pontas de escada que descem, pela primeira casa delas: a do arsenal, a da capela e a
-## da torre alta.
-const WAYS_DOWN := [Vector2i(2, 29), Vector2i(62, 20), Vector2i(15, 3), Vector2i(49, 26)]
+## da casamata do leste, no pátio.
+const WAYS_DOWN := [Vector2i(2, 28), Vector2i(61, 21), Vector2i(49, 26)]
 
 ## O que somar à casa do poço do pátio, pela primeira casa da sala dele: ele cai no
 ## cofre da adega.
@@ -180,5 +187,5 @@ const MESSAGES := {
 ## A adega e as brasas são de pedra, por baixo do castelo.
 const ROOM_THEMES := {
 	Vector2i(0, 54): "stone",
-	Vector2i(30, 56): "stone",
+	Vector2i(30, 52): "stone",
 }

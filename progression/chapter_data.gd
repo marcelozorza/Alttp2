@@ -110,7 +110,8 @@ var lasting_torches := false
 ## sala, quando ela pede outra conta: a corrida que só o vento deixa ganhar.
 var plate_times := {}
 ## Mapas de antes, resumidos como em world/chapter/dungeon_state.gd, em que a partida salva
-## ainda vale (SAME_MAPS): mudaram o chão, o vento ou uma placa, e não os baús nem as portas.
+## ainda vale (SAME_MAPS): mudaram o chão, o vento, uma escada ou a altura de uma sala, e não os
+## baús nem as portas trancadas.
 var same_maps: Array = []
 
 

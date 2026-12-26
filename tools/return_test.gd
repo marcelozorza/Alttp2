@@ -42,6 +42,7 @@ func _run() -> void:
 		await _check_cleared_room()
 	await _check_defeat()
 	await _check_old_seed()
+	await _check_old_map()
 	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
 		# O tutorial se joga avulso, a partir do menu.
 		await _check_kept_defeat(number, number != ChapterData.TUTORIAL)
@@ -305,6 +306,38 @@ func _check_old_seed() -> void:
 		Progress.dungeons[1].erase(key)
 	await _enter(1)
 	_compare_kept("semente de um jogo mais velho", before, fresh)
+
+
+## Uma dungeon guardada num mapa de antes que ainda vale (SAME_MAPS), em que uma sala era menor,
+## volta como ficou. Num mapa que não vale mais, ela recomeça.
+func _check_old_map() -> void:
+	for number: int in range(1, ChapterData.count() + 1):
+		await _begin(SEED)
+		await _enter(number)
+		var marks := _chapter.data.same_maps
+		if marks.is_empty():
+			continue
+		var fresh := _portrait()
+		await _solve(2)
+		var before := _portrait()
+		await _leave()
+		var state: Dictionary = Progress.dungeons[number]
+		for key: String in ["cleared", "visited"]:
+			var smaller := {}
+			for room: Rect2i in state[key]:
+				smaller[room.grow_side(SIDE_TOP, -2)] = state[key][room]
+			state[key] = smaller
+		state["map"] = marks[0]
+		await _enter(number)
+		_compare_kept("%s, de um mapa de antes" % _name(), before, fresh)
+		await _leave()
+		Progress.dungeons[number]["map"] = "outro"
+		await _enter(number)
+		var recleared: Dictionary = _portrait()["salas limpas"]
+		_expect(
+			"%s, de um mapa que não vale mais: recomeça" % _name(),
+			recleared == fresh["salas limpas"] and recleared != before["salas limpas"]
+		)
 
 
 # --- Derrota que mantém a dungeon -----------------------------------------

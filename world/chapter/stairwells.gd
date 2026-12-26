@@ -76,13 +76,19 @@ static func _doorstep_of(place: Rect2i) -> Array[Vector2i]:
 func landing_for(player: Player) -> Vector2:
 	var wants := Input.is_action_pressed(&"move_up")
 	_held = _held and wants
-	if _held or not wants or player.state != Player.State.WALK or player.is_floating():
+	if _held or not wants or player.state != Player.State.WALK or not _can_step_in(player):
 		return Vector2.INF
 	var cell := _cell_ahead(player)
 	if player.facing != Vector2.UP or not _landings.has(cell):
 		return Vector2.INF
 	var inward := INWARD if _landings.has(cell + Vector2i.RIGHT) else -INWARD
 	return ChapterMap.center_of(_landings[cell]) + Vector2(inward, 0.0)
+
+
+## Com os pés no chão, ou voando com as orelhas: o voo acaba ao entrar (Chapter._step_out).
+## Quem pula ou vem puxado pela guia, não.
+func _can_step_in(player: Player) -> bool:
+	return not player.is_floating() or (player.belt.is_flying() and not player.is_airborne())
 
 
 ## Diz se a escada diante do Giorgino desce.

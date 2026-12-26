@@ -16,6 +16,7 @@
 #   propósito altera um valor, confira a diferença e grave o arquivo de novo.
 # - mechanics: os mecanismos de sala, na bancada (tools/bench/bench_data.gd).
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
+# - plate: nas três salas de botão verde com ventilador, quem corre sem o vento não chega.
 # - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
@@ -31,6 +32,7 @@
 # - return: resolve cada dungeon, sai pela porta, pela pausa e pela derrota, passa por
 #   outra, volta e confere que tudo ficou como estava, em silêncio. O mesmo ao cair no
 #   chefe e tentar de novo.
+# - reset: o botão da pausa que zera a dungeon, nas oito, e o que ele não pode levar junto.
 # - save: salva no mundo, no meio de cada dungeon e depois de cada chefe, esvazia a
 #   memória como quem fecha o jogo e continua. E os arquivos estragados ou velhos.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.

@@ -123,12 +123,21 @@ static func apply(chapter: Chapter, state: Dictionary) -> void:
 			chapter.remove_crate(crate)
 	chapter.gates.lock_blocks(state["blocks"])
 	chapter.mechanisms.restore(state["mechanisms"])
-	chapter.rooms.cleared.merge(state["cleared"])
-	chapter.rooms.visited.merge(state["visited"])
+	chapter.rooms.cleared.merge(_rooms_now(chapter, state["cleared"]))
+	chapter.rooms.visited.merge(_rooms_now(chapter, state["visited"]))
 	var player := chapter.player()
 	player.keys = state["keys"]
 	if state["boss_key"]:
 		player.restore(player.tool_bits() | Item.bit(Item.Id.BOSS_KEY), player.max_health)
+
+
+## As salas guardadas, trocadas pelas que hoje estão no lugar delas: num mapa de antes que ainda
+## vale (SAME_MAPS), uma sala pode ter crescido.
+static func _rooms_now(chapter: Chapter, kept: Dictionary) -> Dictionary:
+	var rooms := {}
+	for room: Rect2i in kept:
+		rooms[chapter.rooms.of_cell(room.get_center())] = kept[room]
+	return rooms
 
 
 ## A dungeon vencida de que não se sabe como ficou, numa partida salva por um jogo mais velho:

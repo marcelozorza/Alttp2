@@ -5,8 +5,8 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/floors_test.tscn
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
-## entre andares e volta, pelas duas casas dela, e cai pelo buraco que leva ao andar de baixo, só
-## pelos botões.
+## entre andares e volta, pelas duas casas dela e voando, e cai pelo buraco que leva ao andar
+## de baixo, só pelos botões.
 ## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o frisbee no
 ## ar durante a troca de andar.
 ## No fim, solta a chama por cima do buraco, que não é parede.
@@ -28,6 +28,7 @@ func _run() -> void:
 	_check_layout()
 	await _check_stairway()
 	await _check_stairwell()
+	await _check_flown_stairs()
 	await _check_fall()
 	await _check_second_fall()
 	await _check_windy_fall()
@@ -89,6 +90,22 @@ func _check_stairwell() -> void:
 	await _frames(PASSAGE)
 	_expect("escada: apertando de novo, volta, %s" % _here(), _here() == HOLE_FOOT[0])
 	_expect("escada: sai virado para o sul", _player.facing == Vector2.DOWN)
+
+
+## Quem chega à escada voando entra nela, e sai na outra ponta com as patas no chão. Quem pula
+## contra ela, não.
+func _check_flown_stairs() -> void:
+	_player.give_item(Item.Id.EARS)
+	Loadout.assign(&"item_a", Item.Id.EARS)
+	await _go(HOLE_FOOT[0])
+	await _hold(&"item_a", 2)
+	_expect("escada, voando: ele voa ao pé dela", _player.belt.is_flying())
+	Input.action_press(&"move_up")
+	await _frames(PASSAGE)
+	_release_all()
+	_expect("escada, voando: leva à outra ponta, %s" % _here(), _here() == CLIMB_FOOT[0])
+	await _frames(CLIMB)
+	_expect("escada, voando: chega de patas no chão", not _player.is_floating())
 
 
 func _check_fall() -> void:

@@ -72,7 +72,7 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 - **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
 - **Frisbee:** vai até 6 casas e volta. Aciona guizo e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida. Fica preso por alguns segundos nos encaixes da sala da pantera.
 - **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas e inimigos leves.
-- **Orelhas de voo:** o Giorgino flutua enquanto o botão for apertado no ritmo, uma batida a cada meio segundo. Fora do ritmo, ele desce, e em cima de um buraco, cai.
+- **Orelhas de voo:** um aperto e o Giorgino voa por até 4 segundos. Outro aperto o faz descer, e em cima de um buraco ele cai. A medalha acima da cabeça mostra o tempo que resta.
 - **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.
 - **Coleira de fusão:** não vai para botão. Com ela, apertar dois itens juntos faz uma combinação:
   - **Bazuca**, chama e bomba: uma bomba que voa 8 casas e abre a muralha de ferro. Gasta 1 bomba e 3 chamas.

@@ -73,7 +73,7 @@ const CHAPTER_ONE := [
 	["flame", Vector2i(36, 61), DOWN],
 	["flame", Vector2i(36, 60), UP],
 	["wait", 30],
-	["expect", Vector2i(30, 56), ChapterMap.Block.TORCH_DOOR],
+	["expect", Vector2i(30, 52), ChapterMap.Block.TORCH_DOOR],
 	["chest", "H"],
 	["chest", "I"],
 	# O poço por trás da parede rachada do pátio.
@@ -339,7 +339,9 @@ const SKY_TOWER := [
 	["flame", Vector2i(10, 20), UP],
 	["flame", Vector2i(12, 29), DOWN],
 	["expect", Vector2i(0, 10), ChapterMap.Block.TORCH_DOOR],
-	# Andar 4: a queda do alto da torre até o chão, pela chaminé.
+	# Andar 4: a queda do alto da torre até o chão, pela chaminé, com um pouso na
+	# varanda do meio.
+	["go", Vector2i(58, 14)],
 	["chest", "G"],
 	# As duas portas e os ventos, até a chave grande.
 	["chest", "H"],
