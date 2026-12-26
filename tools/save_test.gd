@@ -14,7 +14,7 @@ const CHANGE := 14
 const SAVE := "Salvar"
 const DONE := "Salvo"
 const RESUME := "Continuar"
-const NEXT := "Próximo desafio"
+const NEXT := "Continuar a aventura"
 const MENU := "Menu principal"
 ## Uma casa livre do mundo, longe do início e das entradas.
 const SPOT := Vector2i(20, 14)
@@ -167,12 +167,12 @@ func _enter(number: int) -> void:
 
 
 ## Salva com metade dos baús abertos, chave na mão, menos vida e longe da porta. Volta à
-## porta, com tudo como na entrada, menos o relógio.
+## porta, com a vida cheia e o que já tinha feito, e salvar e abrir de novo não muda nada. O
+## resto da dungeon, como portas e mecanismos, é conferido em tools/return_test.gd.
 func _check_inside(number: int) -> void:
 	var what := "dungeon %d" % number
 	await _enter(number)
-	var fresh := _portrait()
-	var kept := _progress()
+	var start := _portrait()
 	for chest: Chest in _chapter.chests().slice(0, ceili(_chapter.chests().size() / 2.0)):
 		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_player.give_item(Item.Id.KEY)
@@ -180,19 +180,29 @@ func _check_inside(number: int) -> void:
 	_player.global_position = _chapter.chests()[0].global_position + Vector2(0.0, 28.0)
 	await _frames(REST)
 	_player.health = 1
-	Loadout.assign(&"item_y", Item.Id.NONE)
-	_expect("%s: lá dentro, já é outra" % what, _portrait() != fresh)
-	await _save_by_hand(what)
-	var ticks := Progress.run_ticks
-	await _come_back()
-	_expect("%s: volta à mesma dungeon" % what, _chapter and _chapter.data.number == number)
+	Loadout.assign(&"item_y", Loadout.slots[&"item_x"])
+	var expected := _portrait()
+	_expect("%s: lá dentro, já é outra" % what, expected != start)
+	expected["lugar"] = start["lugar"]
+	expected["vida"] = [_player.max_health, _player.max_health]
+	var kept := _progress()
+	for round_name: String in ["salva", "salva outra vez"]:
+		await _save_by_hand("%s, %s" % [what, round_name])
+		var ticks := Progress.run_ticks
+		await _come_back()
+		_expect("%s: volta à mesma dungeon" % what, _chapter and _chapter.data.number == number)
+		_expect_same("%s, %s: na porta, com o que já fez" % [what, round_name], expected)
+		_expect("%s: com o progresso e os botões de então" % what, _progress() == kept)
+		_expect("%s: o tempo gasto conta" % what, Progress.run_ticks >= ticks)
+
+
+## A dungeon tem de estar como neste retrato.
+func _expect_same(what: String, expected: Dictionary) -> void:
 	var now := _portrait()
-	for key: String in fresh:
-		if fresh[key] != now[key]:
-			print("  %s: era %s, voltou %s" % [key, fresh[key], now[key]])
-	_expect("%s: como estava ao entrar" % what, now == fresh)
-	_expect("%s: com o progresso de antes" % what, _progress() == kept)
-	_expect("%s: o tempo gasto conta" % what, Progress.run_ticks >= ticks)
+	for key: String in expected:
+		if expected[key] != now[key]:
+			print("  %s: era %s, voltou %s" % [key, expected[key], now[key]])
+	_expect(what, now == expected)
 
 
 func _portrait() -> Dictionary:
@@ -356,11 +366,42 @@ func _check_old() -> void:
 	for chest: Chest in _chapter.chests():
 		if chest.location_id == changed:
 			_expect("arquivo velho: o baú que mudou de item volta fechado", not chest.is_open)
+	await _check_old_dungeon()
 	for number: int in [ChapterData.TUTORIAL, 99]:
 		state["chapter"] = number
 		_write_state(state)
 		await _come_back()
 		_expect("arquivo da dungeon %d: volta ao mundo" % number, _chapter == null and _in_world())
+
+
+## A dungeon salva por um jogo mais velho só volta como estava se o mapa e os itens dos baús
+## abertos ainda são os mesmos. Senão ela recomeça da porta, com o que ele tinha ao entrar.
+func _check_old_dungeon() -> void:
+	var good := FileAccess.get_file_as_string(SaveGame.path)
+	Progress.start_new()
+	await _enter(1)
+	var fresh := _portrait()
+	var chest := _chapter.chests()[0]
+	chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	var letter := chest.location_id
+	SaveGame.save(get_tree())
+	var state := _saved()
+	var other_map := state.duplicate(true)
+	other_map["dungeon"]["map"] = "outro mapa"
+	var other_item := state.duplicate(true)
+	other_item["dungeon"]["loot"][letter] = Item.Id.NONE
+	var before_this := state.duplicate(true)
+	before_this.erase("dungeon")
+	var files := {
+		"de outro mapa": other_map,
+		"com outro item num baú aberto": other_item,
+		"de um jogo que ainda não a guardava": before_this,
+	}
+	for kind: String in files:
+		_write_state(files[kind])
+		await _come_back()
+		_expect_same("dungeon salva %s: recomeça da porta" % kind, fresh)
+	_write(good)
 
 
 ## Salvar por cima de outra partida pergunta antes. Sair do botão desiste.

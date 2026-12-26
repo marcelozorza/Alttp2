@@ -31,11 +31,13 @@ const CORE := Rect2(-8.0, -20.0, 16.0, 16.0)
 
 ## Nome do local na lógica do capítulo.
 @export var location_id := ""
-## Item guardado.
+## Item guardado. É por ele que a partida salva reconhece o baú, então não muda ao abrir.
 @export var item := Item.Id.NONE
 
 var is_open := false
 
+## O que ele de fato deu: a mola forte achada antes da mola é a mola.
+var _given := Item.Id.NONE
 var _open_tick := -1000
 
 
@@ -72,10 +74,8 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	Lighting.burst(global_position + Vector2(0.0, -20.0), 110.0, LIGHT, SHOW_ITEM_TICKS)
 	var player := Player.find(get_tree())
 	if player:
-		# O baú passa a mostrar o que de fato deu: a mola forte achada antes da
-		# mola é a mola.
-		item = Item.progressive(player.tool_bits(), item) as Item.Id
-		player.give_item(item)
+		_given = Item.progressive(player.tool_bits(), item) as Item.Id
+		player.give_item(_given)
 	var shine := Shine.new()
 	shine.position = ITEM_TOP
 	shine.lasts = SHOW_ITEM_TICKS - TAKE_TICKS
@@ -110,7 +110,7 @@ func _draw() -> void:
 		index = SHEET.frame(&"open" if elapsed < SHOW_ITEM_TICKS else &"empty", elapsed)
 	Footing.stand_box(self, SHEET, index, SIZE.x)
 	if is_open and elapsed >= LID_TICKS and elapsed < SHOW_ITEM_TICKS:
-		ToolIcons.draw(self, item, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
+		ToolIcons.draw(self, _given, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
 
 
 ## Ticks desde que a luz correu no ouro pela última vez.

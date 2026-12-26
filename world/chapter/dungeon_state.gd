@@ -7,39 +7,61 @@ class_name DungeonState
 ## voltar (Progress.dungeons): Marcelo saiu de uma dungeon para buscar a bomba
 ## em outra e, na volta, achou portas, inimigos e mapa zerados (2026-11-13).
 ##
-## Em qualquer modo, a derrota também mantém a dungeon: itens, portas e baús ficam, e o
-## chefe recomeça inteiro (pedidos de Marcelo em 2026-12-26). O recomeço do zero ficou
-## guardado em starts_over, para um modo mais duro que ele quer fazer depois.
+## Em qualquer modo, a derrota também mantém a dungeon, e a partida salva dentro dela
+## (progression/save_game.gd): itens, portas e baús ficam, e o chefe recomeça inteiro (pedidos
+## de Marcelo em 2026-12-26). O recomeço do zero ficou guardado em starts_over, para um modo
+## mais duro que ele quer fazer depois.
 ##
-## Se o mapa mudou desde então, numa partida salva por um jogo mais velho, a
-## dungeon recomeça.
+## Se o mapa ou o item de um baú aberto mudou desde então, numa partida salva por um jogo
+## mais velho, a dungeon recomeça com o que ele tinha ao entrar.
 
-## Ligado, a derrota recomeça a dungeon do zero ou, numa semente, volta ao último
-## salvamento. Nada no jogo liga isto ainda.
+## Ligado, a derrota e a partida salva recomeçam a dungeon do zero, ou a derrota, numa semente,
+## volta ao último salvamento. Nada no jogo liga isto ainda.
 static var starts_over := false
 
-## A dungeon da derrota, à espera de a cena recomeçar.
+## A dungeon da derrota ou da partida salva, à espera de a cena começar.
 static var _kept := {}
 
 
-## Guarda a dungeon da derrota, com o que o personagem achou nela. As cercas de guizo
-## voltam ao começo, porque ele renasce na entrada e pode ter deixado baixada só a cerca
-## do outro lado.
+## Guarda a dungeon da derrota.
 static func keep(chapter: Chapter) -> void:
-	_kept = capture(chapter)
-	_kept["mechanisms"]["crystals"] = {}
-	_kept["number"] = chapter.data.number
-	_kept["tools"] = chapter.player().tool_bits()
-	_kept["max_health"] = chapter.player().max_health
-	_kept["ticks"] = chapter.elapsed_ticks
+	_kept = record(chapter)
 
 
-## Se a cena que começa é a volta de uma derrota que manteve a dungeon.
+## Guarda a dungeon de uma partida salva, para a cena que vai abrir. Vazia, ela começa como
+## sempre.
+static func await_scene(recorded: Dictionary) -> void:
+	_kept = recorded.duplicate(true)
+
+
+## A dungeon com o que o personagem achou nela, para ele voltar à porta. As cercas de guizo
+## voltam ao começo, porque ele pode ter deixado baixada só a cerca do outro lado.
+static func record(chapter: Chapter) -> Dictionary:
+	var state := capture(chapter)
+	state["mechanisms"]["crystals"] = {}
+	state["number"] = chapter.data.number
+	state["tools"] = chapter.player().tool_bits()
+	state["max_health"] = chapter.player().max_health
+	state["ticks"] = chapter.elapsed_ticks
+	state["loot"] = {}
+	for chest: Chest in chapter.chests():
+		if chest.is_open:
+			state["loot"][chest.location_id] = chest.item
+	return state
+
+
+## Se a cena que começa é a volta de uma derrota ou de uma partida salva nesta dungeon. A de
+## outro mapa, ou com outro item num baú que já foi aberto, não vale: com os itens de lá e os
+## baús daqui, um coração se pegaria duas vezes.
 static func is_kept(chapter: Chapter) -> bool:
-	return _kept.get("number") == chapter.data.number
+	if _kept.get("number") != chapter.data.number or _kept.get("map") != _map_mark(chapter):
+		return false
+	return _kept["loot"].keys().all(
+		func(letter: String) -> bool: return _kept["loot"][letter] == chapter.loot_at(letter)
+	)
 
 
-## Põe a dungeon como estava na derrota, com a vida cheia. Só vale uma vez.
+## Põe a dungeon como foi guardada, com a vida cheia. Só vale uma vez.
 static func bring_back(chapter: Chapter) -> void:
 	apply(chapter, _kept)
 	chapter.player().restore(_kept["tools"], _kept["max_health"])
@@ -47,7 +69,7 @@ static func bring_back(chapter: Chapter) -> void:
 	forget()
 
 
-## Esquece a dungeon da derrota.
+## Esquece a dungeon guardada.
 static func forget() -> void:
 	_kept = {}
 

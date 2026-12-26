@@ -7,9 +7,10 @@ extends PlayTest
 ## "Tudo fica como deixei" (Marcelo, 2026-11-13). Em cada dungeon, resolve metade
 ## do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
 ## resolve o resto, vence o chefe e compara outra vez. Depois, no modo original, a
-## derrota em cada dungeon, no meio dela e no chefe, que mantém tudo. O recomeço do
-## zero, guardado em DungeonState.starts_over, também é conferido: no modo original
-## volta ao que era ao entrar, e na semente, ao que era ao salvar ou ao começo.
+## derrota em cada dungeon, no meio dela e no chefe, que mantém tudo, e o mesmo com
+## salvar lá dentro, fechar e continuar. O recomeço do zero, guardado em
+## DungeonState.starts_over, também é conferido: no modo original volta ao que era ao
+## entrar, e na semente, ao que era ao salvar ou ao começo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -304,6 +305,7 @@ func _check_original() -> void:
 
 ## Quem cai acha tudo como deixou e renasce na entrada com a vida cheia, com metade da
 ## dungeon resolvida, na sala do chefe e no caminho da outra tentativa. O chefe está inteiro.
+## Quem salva, fecha o jogo e continua acha o mesmo que quem cai.
 func _check_kept_defeat(number: int, in_run: bool) -> void:
 	await _leave()
 	Progress.start_new()
@@ -321,12 +323,20 @@ func _check_kept_defeat(number: int, in_run: bool) -> void:
 	var half := _portrait()
 	await _fall_and_retry()
 	_compare_kept("%s no meio" % what, half, fresh)
+	var returns: Array[Callable] = [_fall_and_retry, _fall_and_retry]
+	var names := ["no chefe", "no caminho de volta"]
+	if in_run:
+		await _save_and_resume()
+		_compare_kept("%s no meio, e salva" % what, half, fresh)
+		returns.append_array([_save_and_resume, _save_over_relic])
+		names.append_array(["salva ao voltar", "salva com a relíquia por tocar"])
 	await _solve(1)
 	await _place(_floor_of(_boss_room()))
 	var kept := _portrait()
-	for round_name: String in ["no chefe", "no caminho de volta"]:
+	for i: int in returns.size():
+		var round_name: String = names[i]
 		var ticks := _chapter.elapsed_ticks
-		await _fall_and_retry()
+		await returns[i].call()
 		_compare_kept("%s, %s" % [what, round_name], kept, fresh)
 		_expect(
 			"%s, %s: renasce na entrada, com a vida cheia" % [what, round_name],
@@ -355,6 +365,8 @@ func _check_seed_kept_defeat() -> void:
 	var kept := _portrait()
 	await _fall_and_retry()
 	_compare_kept("semente, derrota", kept, fresh)
+	await _save_and_resume()
+	_compare_kept("semente, salva depois da derrota", kept, fresh)
 	await _come_back("semente, depois da derrota")
 
 
@@ -377,11 +389,39 @@ func _fall_and_retry() -> void:
 	_player.take_hit(1000, Vector2.DOWN)
 	var retry := await _awake_button("Tentar de novo")
 	_expect("derrota: a tela oferece tentar de novo", retry != null)
+	var buttons := Loadout.slots.duplicate()
 	retry.pressed.emit()
+	await _wake_up(buttons)
+
+
+## Salva, fecha o jogo, abre e continua.
+func _save_and_resume() -> void:
+	_expect("a partida se salva dentro da dungeon", SaveGame.save(get_tree()))
+	var buttons := Loadout.slots.duplicate()
+	Progress.start_new()
+	Progress.active = false
+	Flow.go_to_title(get_tree())
+	await _frames(CHANGE)
+	SaveGame.resume(get_tree())
+	await _wake_up(buttons)
+
+
+## O mesmo com o chefe já vencido: só a relíquia vence a dungeon, então ele tem de voltar.
+func _save_over_relic() -> void:
+	_find(Boss).call("_die")
+	await _frames(SETTLE)
+	_expect("vencido o chefe, a relíquia aparece", _find(Relic) != null)
+	await _save_and_resume()
+
+
+## De volta à porta, com os itens nos mesmos botões.
+func _wake_up(buttons: Dictionary) -> void:
 	await _frames(CHANGE)
 	_chapter = Chapter.find(get_tree())
 	_player = _chapter.player()
 	_player.invulnerable = true
+	if not DungeonState.starts_over:
+		_expect("%s: cada item no botão em que estava" % _name(), Loadout.slots == buttons)
 
 
 ## As cercas de guizo voltam ao começo, e o resto fica como estava.

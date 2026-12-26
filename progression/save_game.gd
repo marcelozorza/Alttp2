@@ -4,11 +4,14 @@ class_name SaveGame
 ## (pedidos de Marcelo em 2026-12-26, no lugar da decisão de 2026-11-13, de não haver
 ## salvamento).
 ##
-## Quem salva dentro de uma dungeon volta à porta dela, com tudo como estava ao entrar: os
-## itens, a vida, as chaves e os baús ("volta no estado em que estava ao entrar a primeira
-## vez nela"). Um arquivo nunca guarda o meio de uma dungeon, então nenhum prende o jogador
-## num canto sem saída. O relógio da partida é o único que não volta. No mundo e na casa dele,
-## o Giorgino volta ao ponto em que estava.
+## Quem salva dentro de uma dungeon volta à porta dela com tudo o que já fez lá dentro, igual a
+## quem morre (world/chapter/dungeon_state.gd): itens, chaves, portas, baús e mecanismos. Na
+## primeira regra, a dungeon voltava como ao entrar, e desligar o jogo custava mais que morrer.
+## Marcelo a trocou no mesmo dia. Como ele renasce na porta, nenhum arquivo o prende num canto
+## sem saída. No mundo e na casa dele, o Giorgino volta ao ponto em que estava.
+##
+## Com DungeonState.starts_over, o modo mais duro que ainda não existe, a dungeon salva volta
+## como estava ao entrar.
 ##
 ## No modo randomizado, a derrota também volta ao último salvamento da partida (rewind).
 ##
@@ -56,8 +59,12 @@ static func save(tree: SceneTree) -> bool:
 	var chapter := Chapter.find(tree)
 	var state: Dictionary
 	if chapter and not chapter.finished:
-		state = _entry.duplicate(true)
-		state["progress"]["run_ticks"] = Progress.run_ticks
+		if DungeonState.starts_over:
+			state = _entry.duplicate(true)
+			state["progress"]["run_ticks"] = Progress.run_ticks
+		else:
+			state = _capture(chapter.data.number)
+			state["dungeon"] = DungeonState.record(chapter)
 	else:
 		state = _capture(Progress.HOME if Home.is_open(tree) else IN_WORLD)
 		var player := Player.find(tree)
@@ -72,6 +79,7 @@ static func save(tree: SceneTree) -> bool:
 ## Retoma a partida do arquivo.
 static func resume(tree: SceneTree) -> void:
 	_restore(_read())
+	DungeonState.await_scene(_last["dungeon"])
 	reopen(tree)
 
 
@@ -113,6 +121,7 @@ static func _capture(chapter: int) -> Dictionary:
 		"hints": RunSettings.hints,
 		"progress": Progress.snapshot(),
 		"loadout": Loadout.snapshot(),
+		"dungeon": {},
 	}
 
 
