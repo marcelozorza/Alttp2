@@ -5,13 +5,15 @@ class_name DungeonState
 ##
 ## A dungeon fica como o jogador a deixou, por qualquer caminho: ao sair e voltar
 ## (Progress.dungeons), na derrota e na partida salva dentro dela (progression/save_game.gd).
-## Itens, portas e baús ficam, e o chefe recomeça inteiro. No modo randomizado é assim desde
+## Itens, portas e baús ficam, e o chefe recomeça inteiro. A já vencida também fica, sem o
+## chefe, para ele voltar atrás dos baús que faltam. No modo randomizado é assim desde
 ## 2026-11-13, quando Marcelo saiu de uma dungeon para buscar a bomba em outra e achou tudo
 ## zerado na volta. No normal, desde 2026-12-26, também a pedido dele. O recomeço do zero ficou
 ## guardado em starts_over, para um modo mais duro que ele quer fazer depois.
 ##
 ## Se o mapa ou o item de um baú aberto mudou desde então, numa partida salva por um jogo
-## mais velho, a dungeon recomeça da porta, e ele fica com as ferramentas e os corações dela.
+## mais velho, a dungeon recomeça da porta, e ele fica com as ferramentas e os corações dela. A
+## vencida, nesse caso, recomeça com todo portão aberto (open_ways).
 
 ## Ligado, a derrota e a partida salva recomeçam a dungeon do zero, e sair dela no modo normal
 ## também. Numa semente, a derrota volta ao último salvamento. Nada no jogo liga isto ainda.
@@ -125,6 +127,19 @@ static func apply(chapter: Chapter, state: Dictionary) -> void:
 	player.keys = state["keys"]
 	if state["boss_key"]:
 		player.restore(player.tool_bits() | Item.bit(Item.Id.BOSS_KEY), player.max_health)
+
+
+## A dungeon vencida de que não se sabe como ficou, numa partida salva por um jogo mais velho:
+## todo portão aberto e todo baú de chave vazio. Nada se ganha duas vezes, e o que falta fica ao
+## alcance.
+static func open_ways(chapter: Chapter) -> void:
+	for slot: String in chapter.obstacle_slots():
+		var door := chapter.obstacle_at(slot) as LockedDoor
+		if door:
+			door.open_silently()
+	for chest: Chest in chapter.chests():
+		if chest.item in [Item.Id.KEY, Item.Id.BOSS_KEY]:
+			chest.open_silently()
 
 
 ## O mapa da dungeon, resumido.

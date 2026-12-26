@@ -9,18 +9,16 @@ class_name Progress
 ## salas limpas e mapa. As ferramentas, as melhorias e os corações que achou lá
 ## vão com ele, gravados na hora em que cada baú abre.
 ##
-## Num capítulo já vencido, os baús de coração e de ferramenta começam
-## abertos, para a vida máxima não crescer duas vezes. Os baús de chave
-## começam fechados, porque as portas também, e a chave grande não vem de um
-## capítulo para outro.
+## O capítulo vencido também fica como estava, sem o chefe. Um baú de coração ou de
+## ferramenta já aberto nunca volta fechado, nem quando o resto se perde, para a vida máxima
+## não crescer duas vezes. A chave grande não vem de um capítulo para outro.
 ##
 ## Com "active" desligado, o capítulo é jogado avulso, a partir do treino, e
 ## nada é registrado.
 ##
 ## No modo randomizado (seed diferente de zero), o item de cada baú vem da
 ## distribuição da seed (progression/randomizer.gd), todas as entradas do mundo
-## abrem de início, porque o jogador entra e sai das dungeons conforme acha
-## itens, e a dungeon vencida também fica como estava.
+## abrem de início, porque o jogador entra e sai das dungeons conforme acha itens.
 ##
 ## O cronômetro do jogo inteiro (run_ticks) conta desde o Novo jogo, no mundo
 ## e nos capítulos, e para com a pausa.
@@ -172,11 +170,6 @@ static func record_dungeon(
 	_keep_finds(chapter, player, chests)
 
 
-## A dungeon recomeça inteira na próxima visita.
-static func forget_dungeon(chapter: int) -> void:
-	dungeons.erase(chapter)
-
-
 ## Se o baú já foi aberto com o item que tem hoje. Numa partida salva por um jogo mais
 ## velho, o baú cujo item mudou volta fechado, para nada ficar fora de alcance.
 static func was_opened(chapter: int, chest: Chest) -> bool:
@@ -207,6 +200,6 @@ static func _keep_finds(chapter: int, player: Player, chests: Array[Chest]) -> v
 			opened.get_or_add(chapter, {})[chest.location_id] = chest.item
 
 
-## Itens que não voltam ao baú num capítulo já vencido.
+## Itens que nunca voltam ao baú.
 static func _persists(item: int) -> bool:
 	return item == Item.Id.HEART or (item in Item.PERMANENT and item != Item.Id.BOSS_KEY)

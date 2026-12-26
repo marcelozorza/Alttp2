@@ -8,10 +8,10 @@ extends PlayTest
 ## metade do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
 ## resolve o resto, vence o chefe e compara outra vez. No modo original, em cada dungeon, a
 ## derrota no meio dela e no chefe, salvar lá dentro, fechar e continuar, e sair pela
-## porta, pela pausa e pela derrota, passar por outra dungeon e voltar: tudo fica. Só a
-## vencida recomeça. O recomeço do zero, guardado em DungeonState.starts_over, também é
-## conferido: no modo original volta ao que era ao entrar, e na semente, ao que era ao
-## salvar ou ao começo.
+## porta, pela pausa e pela derrota, passar por outra dungeon e voltar: tudo fica. A vencida
+## também fica, sem o chefe, e a vencida num jogo mais velho volta com os portões abertos. O
+## recomeço do zero, guardado em DungeonState.starts_over, também é conferido: no modo
+## original volta ao que era ao entrar, e na semente, ao que era ao salvar ou ao começo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -412,19 +412,82 @@ func _fall_and_leave() -> void:
 	await _frames(CHANGE)
 
 
-## A dungeon vencida recomeça inteira, com o chefe e os baús de chave fechados.
+## Vencida com metade do que há nela por fazer, a dungeon fica como ele a deixou, sem o chefe,
+## também depois de fechar o jogo, de cair lá dentro e de resolver o resto.
 func _check_beaten(number: int) -> void:
+	await _leave()
+	Progress.start_new()
+	await _enter(number)
+	var fresh := _portrait()
+	await _solve(2)
+	var den := _boss_room()
+	await _place(_floor_of(den))
 	_chapter.call("_finish")
-	(await _awake_button("Continuar a aventura")).pressed.emit()
-	await _frames(CHANGE)
+	await _awake_button("Salvar")
+	var kept := _portrait()
+	var guarded := _guarded_rooms()
+	await _save_and_resume()
+	_expect("dungeon %d: salva na tela de fim, volta ao mundo" % number, _chapter == null)
 	await _enter(number)
 	var what := "dungeon %d vencida" % number
-	_expect("%s: o chefe volta" % what, _find(Boss) != null)
+	_compare_kept(what, kept, fresh)
+	await _check_empty_den(what, den)
+	_expect("%s: quem ficou vivo segue lá" % what, _guarded_rooms() == guarded)
+	await _check_cleared_room()
+	var half := _portrait()
+	await _fall_and_retry()
+	_compare_kept("%s, derrota" % what, half, fresh)
+	await _solve(1)
+	_expect("%s: não sobra nada por resolver" % what, _unsolved().is_empty())
+	kept = _portrait()
+	await _save_and_resume()
+	_compare_kept("%s, salva lá dentro" % what, kept, fresh)
+	await _come_back("vencida e resolvida", fresh)
+	await _check_empty_den(what, den)
+	await _check_beaten_before(number, den)
+
+
+## Na sala do chefe vencido não há nada: nem ele, nem a relíquia, nem a música da luta. E ele
+## entra e sai dela.
+func _check_empty_den(what: String, den: Rect2i) -> void:
+	var theme: StringName = Music.get("_track")
+	await _place(_floor_of(den))
+	await _settle()
+	_expect("%s: o chefe não volta" % what, _find(Boss) == null)
+	_expect("%s: nem a relíquia" % what, _find(Relic) == null and not _chapter.finished)
+	_expect("%s: a sala dele não toca a luta" % what, Music.get("_track") == theme)
+
+
+## Vencida num jogo mais velho, que não guardava como ela ficou: todo portão está aberto, os
+## baús de chave estão vazios, e nada do que ele já tem volta a um baú.
+func _check_beaten_before(number: int, den: Rect2i) -> void:
+	await _leave()
+	Progress.start_new()
+	await _enter(number)
+	await _solve(2)
+	Progress.record_chapter(number, _player, _chapter.chests())
+	var had := _portrait()
+	await _leave()
+	Progress.dungeons.erase(number)
+	await _save_and_resume()
+	await _enter(number)
+	var what := "dungeon %d vencida num jogo mais velho" % number
+	await _check_empty_den(what, den)
 	_expect("%s: sem chave na mão" % what, _player.keys == 0)
-	_expect("%s: só a sala da porta no mapa" % what, _chapter.rooms.visited.size() == 1)
+	var owned := had["itens"] as int & ~Item.bit(Item.Id.BOSS_KEY)
+	_expect(
+		"%s: com os itens e os corações que tinha" % what,
+		_player.tool_bits() == owned and _player.max_health == had["vida máxima"]
+	)
 	for chest: Chest in _chapter.chests():
-		var stays := chest.item == Item.Id.KEY or chest.item == Item.Id.BOSS_KEY
-		_expect("%s: baú %s" % [what, chest.location_id], chest.is_open != stays)
+		var name_of := "baú " + chest.location_id
+		var is_key := chest.item in [Item.Id.KEY, Item.Id.BOSS_KEY]
+		_expect("%s: %s" % [what, name_of], chest.is_open == (is_key or had[name_of]))
+	var shut := _blocks().filter(
+		func(block: Node) -> bool: return block is LockedDoor and not _is_gone(block)
+	)
+	_expect("%s: nenhum portão trancado" % what, shut.is_empty())
+	await _come_back("vencida num jogo mais velho", _portrait())
 
 
 ## Numa semente vale o mesmo, e nada volta ao salvamento.

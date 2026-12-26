@@ -14,7 +14,7 @@ MUNDO: capítulo 5 vencido true, entrada 2, seguinte 1, personagem na entrada tr
 MUNDO: capítulo 6 vencido true, entrada 2, seguinte 1, personagem na entrada true, vida 24, ferramentas 65086
 MUNDO: capítulo 7 vencido true, entrada 2, seguinte 1, personagem na entrada true, vida 24, ferramentas 65086
 MUNDO: capítulo 8 vencido true, entrada 2, seguinte -1, personagem na entrada true, vida 24, ferramentas 65086
-REJOGO: abertos ["HEART", "HEART", "SPRING", "HEART", "BOMB", "HEART", "HEART", "FIRE"], fechados ["BOSS_KEY", "KEY", "KEY", "KEY", "KEY", "KEY", "KEY"], vida 24/24
+REJOGO: abertos ["HEART", "HEART", "BOSS_KEY", "SPRING", "KEY", "HEART", "KEY", "BOMB", "HEART", "KEY", "KEY", "KEY", "HEART", "KEY", "FIRE"], fechados [], vida 24/24
 PAUSA: mapa com menu true, menu separado escondido true, jogo parado true
 PAUSA: fechada true, jogo solto true
 ITENS: menu aberto true, jogo parado true

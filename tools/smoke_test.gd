@@ -196,8 +196,8 @@ func _check_after_chapter(chapter_number: int) -> void:
 	)
 
 
-## Rejogo do capítulo 1: os baús de coração e de ferramenta começam abertos,
-## os de chave fechados.
+## De volta à dungeon 1, vencida com todos os baús abertos: todos seguem abertos, também os
+## de chave.
 func _check_replay() -> void:
 	var chapter := await _enter(1)
 	var open_items := []

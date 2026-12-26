@@ -189,6 +189,9 @@ func _paint_rooms() -> void:
 			_paint_room(room)
 		else:
 			_sketch_room(Rect2i(room.position * _side, room.size * _side))
+	# Sem o chefe, a sala dele é uma sala como as outras.
+	if _chapter.stays_beaten():
+		return
 	for character: String in MapLegend.BOSSES:
 		var cell := _map.find(character)
 		if cell != ChapterMap.NO_CELL:

@@ -28,7 +28,7 @@ extends Node2D
 ##
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
 ## e a vida máxima salvas, e tocar a relíquia grava o progresso. A dungeon já
-## vencida recomeça inteira, só com os baús de coração e de ferramenta abertos.
+## vencida fica como ele a deixou, sem o chefe, para ele buscar os baús que faltam.
 ## No treino, que é também o do tutorial, ele chega com as
 ## ferramentas dos dados do capítulo, e nada se grava.
 
@@ -220,6 +220,8 @@ func _equip() -> void:
 	_player.restore(tools | kept.get("tools", 0), maxi(health, kept.get("max_health", 0)))
 	if not kept.is_empty():
 		DungeonState.apply(self, kept)
+	elif stays_beaten():
+		DungeonState.open_ways(self)
 
 
 func _physics_process(_delta: float) -> void:
@@ -258,6 +260,11 @@ func keeps_dungeon() -> bool:
 	return Progress.is_randomized() or (Progress.active and not DungeonState.starts_over)
 
 
+## Se ele já venceu esta dungeon e ela fica como ele a deixou, sem o chefe.
+func stays_beaten() -> bool:
+	return keeps_dungeon() and Progress.is_done(data.number)
+
+
 ## Ao sair da cena, por qualquer caminho, guarda como a dungeon ficou. No modo mais duro, a
 ## derrota já levou a semente de volta ao último salvamento, e nada é guardado.
 func _exit_tree() -> void:
@@ -265,13 +272,9 @@ func _exit_tree() -> void:
 		_remember()
 
 
-## Guarda a dungeon como está. A vencida, no modo normal, recomeça inteira na próxima visita.
+## Guarda a dungeon como está, vencida ou não.
 func _remember() -> void:
-	if not keeps_dungeon():
-		return
-	if finished and not Progress.is_randomized():
-		Progress.forget_dungeon(data.number)
-	else:
+	if keeps_dungeon():
 		Progress.record_dungeon(data.number, DungeonState.record(self), _player, _chests)
 
 
@@ -516,9 +519,9 @@ func _add_sockets(room: Rect2i) -> void:
 		_switches.add_child(socket)
 
 
-## O chefe nasce desligado, preso à sala dele. Já vencido numa semente, ele não volta.
+## O chefe nasce desligado, preso à sala dele. Já vencido, ele não volta.
 func _add_boss(path: String, cell: Vector2i) -> void:
-	if Progress.is_randomized() and Progress.is_done(data.number):
+	if stays_beaten():
 		return
 	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)

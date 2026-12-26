@@ -347,6 +347,7 @@ func _check_old() -> void:
 	var opened: Dictionary = state["progress"]["opened"][1]
 	var changed: String = opened.keys()[0]
 	opened[changed] = Item.Id.NONE
+	state["progress"]["dungeons"][1]["loot"][changed] = Item.Id.NONE
 	_write_state(state)
 	await _come_back()
 	var start := ChapterMap.center_of(ChapterMap.new(WorldLayout.MAP, {}).find("@"))
