@@ -50,7 +50,7 @@ const TIGHT_GAP := 4
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
-	"Agora, as dungeons do mundo. Nelas, cada item"
+	"Agora, os desafios do mundo. Neles, cada item"
 	+ "\nfica sempre no mesmo baú. Depois vem o jogo"
 	+ "\nde verdade, o Randomizado: cada semente"
 	+ "\nembaralha os itens e dá um jogo novo."
@@ -58,13 +58,17 @@ const TUTORIAL_PITCH := (
 	+ "\njogo. Disputem o tempo."
 )
 const VICTORY_PITCH := (
-	"O jogo de verdade começa agora: as"
-	+ "\nmesmas dungeons com os itens"
+	"O jogo de verdade começa agora: os"
+	+ "\nmesmos desafios com os itens"
 	+ "\nembaralhados por uma semente."
 )
 const SEED_PITCH := (
 	"Compartilhe o número da semente: quem" + "\njogar a mesma semente joga o mesmo jogo."
 )
+## O que vem depois do nome de cada capítulo no título, que concorda com ele.
+const BEATEN: Array[String] = [
+	" vencido", " vencida", " vencidas", " vencido", " vencido", " vencida", " vencida", " vencido"
+]
 
 var _title: Label
 ## O título e o painel dos resultados, que chegam juntos.
@@ -83,13 +87,9 @@ func _ready() -> void:
 
 
 func show_results(time_text: String, chests_text: String) -> void:
-	var title := "Dungeon %d concluída" % RunSettings.chapter
-	if RunSettings.chapter == ChapterData.TUTORIAL:
-		title = "Tutorial concluído"
-	elif RunSettings.chapter == ChapterData.GALLERY:
-		title = "Playtest"
-	elif ChapterData.is_test(RunSettings.chapter):
-		title = "%s concluída" % ChapterData.TEST_NAMES[RunSettings.chapter]
+	var title := ChapterData.name_of(RunSettings.chapter)
+	if RunSettings.chapter > 0:
+		title += BEATEN[RunSettings.chapter - 1]
 	var note := TUTORIAL_PITCH if RunSettings.chapter == ChapterData.TUTORIAL else ""
 	_build_panel(title, [[&"clock", "Tempo", time_text], [&"chest", "Baús", chests_text]], note)
 	await _celebrate()
@@ -98,19 +98,19 @@ func show_results(time_text: String, chests_text: String) -> void:
 	await _open_panel()
 
 
-## Vitória: o tempo do jogo inteiro desde o Novo jogo, o da última dungeon e o
+## Vitória: o tempo do jogo inteiro desde o Novo jogo, o do último desafio e o
 ## convite ao modo randomizado. Numa semente, o número dela para compartilhar.
 func show_victory(
 	run_time_text: String, time_text: String, chests_text: String, seed_value: int
 ) -> void:
 	var results := [
 		[&"hourglass", "Tempo total", run_time_text],
-		[&"clock", "Última dungeon", time_text],
-		[&"chest", "Baús nela", chests_text],
+		[&"clock", "Último desafio", time_text],
+		[&"chest", "Baús nele", chests_text],
 	]
 	var again := Flow.open.bind(get_tree(), Flow.SEED_SCENE)
 	if seed_value == 0:
-		var title := "Você venceu as %d dungeons" % ChapterData.count()
+		var title := "Você venceu os %d desafios" % ChapterData.count()
 		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
 	else:
 		var title := "Semente %06d vencida" % seed_value

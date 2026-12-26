@@ -445,7 +445,7 @@ func _check_training() -> void:
 	get_tree().change_scene_to_file(Flow.TRAINING_SCENE)
 	await _frames(20)
 	print("TREINO: -> ", _scene_name())
-	await _press("Dungeon 2")
+	await _press(ChapterData.name_of(2))
 	await _frames(10)
 	var chapter := _scene() as Chapter
 	var player := chapter.player()

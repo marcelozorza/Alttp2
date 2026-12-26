@@ -23,5 +23,5 @@ const MESSAGES := [
 	[Vector2(20.0, 14.5), "Segure B e solte: um giro em volta, mais forte."],
 	[Vector2(20.0, 13.5), "Encostar num inimigo não machuca. O ataque dele, sim."],
 	[Vector2(20.0, 9.5), "Start: pausa. Ali se salva o jogo, em qualquer lugar."],
-	[Vector2(20.0, 7.5), "Dungeons por todo o mundo. Em cada uma, um chefe."],
+	[Vector2(20.0, 7.5), "Desafios por todo o mundo. Em cada um, um chefe."],
 ]

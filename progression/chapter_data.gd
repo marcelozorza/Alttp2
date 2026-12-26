@@ -30,6 +30,19 @@ const SOURCES := [
 	preload("res://world/mine/mine_data.gd"),
 	preload("res://world/keep/keep_data.gd"),
 ]
+## O nome de cada capítulo para o jogador, na ordem de SOURCES: o número em algarismo romano,
+## como na placa da entrada, e o lugar (Marcelo, 2026-12-26). É ele que se lê na barra do alto,
+## no mapa e nas telas. Uma palavra para todos eles, quando é preciso, é desafio.
+const NAMES: Array[String] = [
+	"I Castelo",
+	"II Geleira",
+	"III Ruínas",
+	"IV Canil",
+	"V Moinho",
+	"VI Torre",
+	"VII Mina",
+	"VIII Castelo Final",
+]
 const TUTORIAL_SOURCE := preload("res://world/tutorial/tutorial_data.gd")
 const TUTORIAL := 0
 ## A galeria, a área de testes com todos os elementos do jogo, fora do mundo e
@@ -102,6 +115,15 @@ static func is_test(chapter: int) -> bool:
 
 static func count() -> int:
 	return SOURCES.size()
+
+
+## O nome que o jogador lê, também para o que só os testes abrem.
+static func name_of(chapter: int) -> String:
+	if chapter == TUTORIAL:
+		return "Tutorial"
+	if chapter == GALLERY:
+		return "Playtest"
+	return TEST_NAMES[chapter] if is_test(chapter) else NAMES[chapter - 1]
 
 
 ## Baús de coração dos capítulos do mundo antes deste, na distribuição

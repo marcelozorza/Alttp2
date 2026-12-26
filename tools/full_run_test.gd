@@ -511,7 +511,7 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	if last:
 		_check(
 			"tela de vitória: %s" % title,
-			title == "Você venceu as %d dungeons" % ChapterData.count() and Progress.all_done()
+			title == "Você venceu os %d desafios" % ChapterData.count() and Progress.all_done()
 		)
 	else:
 		_check("tela de fim sem vitória: %s" % title, not title.begins_with("Você venceu"))

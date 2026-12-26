@@ -50,6 +50,9 @@ const PLATE_HEIGHTS: Array[int] = [80, 80, 86, 86, 105, 74, 78, 96]
 const GLEAM_EVERY := 300
 const GLEAM_LEAD := 37
 const SHAKE_COOLDOWN_TICKS := 30
+## O grupo das entradas e até onde, a partir da soleira, o HUD diz o nome de uma delas.
+const GROUP := &"dungeon_entrances"
+const NEAR := 112.0
 
 ## As placas que o jogador já viu douradas nesta sessão, uma por bit: a relíquia só salta
 ## uma vez.
@@ -68,6 +71,7 @@ var _shake_tick := -1000
 
 func _ready() -> void:
 	super()
+	add_to_group(GROUP)
 	for light: Array in LIGHTS.get(chapter, []):
 		Lighting.add(self, light[1], light[2], FLICKER, light[0])
 	if mode == Mode.DONE:
@@ -75,6 +79,14 @@ func _ready() -> void:
 	else:
 		_seen_gold &= ~(1 << chapter)
 		_light_door(GLOWING.get(chapter, []))
+
+
+## O nome da entrada ao lado do Giorgino, ou nada longe de todas e dentro de casa.
+static func name_near(player: Player) -> String:
+	for entrance: DungeonEntrance in player.get_tree().get_nodes_in_group(GROUP):
+		if entrance.global_position.distance_to(player.global_position) < NEAR:
+			return ChapterData.name_of(entrance.chapter)
+	return ""
 
 
 ## Vencida: o ouro já está lá ou, na primeira volta depois da vitória, chega com a relíquia.

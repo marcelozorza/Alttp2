@@ -17,7 +17,7 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 ## Menu
 
 - **Continuar.** Aparece quando há uma partida salva. Salva-se pela pausa, em qualquer lugar, e na tela de fim de cada dungeon. Quem salva no mundo ou na casa do Giorgino volta ao ponto em que estava, e quem salva no meio de uma dungeon, à porta dela, com tudo o que já fez lá dentro.
-- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, ao lado da casa do Giorgino, em que ele pode entrar. A entrada de cada dungeon abre quando a anterior é vencida, tem o número dela em algarismo romano em cima da porta e, vencida, fica com a placa do número em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Quem sai de uma dungeon no meio, pela porta ou pela pausa, a acha como deixou quando volta. A pausa mostra o tempo jogado, que não corre nela nem nos menus, e a tela de vitória, o total.
+- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, ao lado da casa do Giorgino, em que ele pode entrar. A entrada de cada dungeon abre quando a anterior é vencida, tem o número dela em algarismo romano em cima da porta, com o nome na barra do alto quando ele chega perto, e, vencida, fica com a placa do número em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Quem sai de uma dungeon no meio, pela porta ou pela pausa, a acha como deixou quando volta. A pausa mostra o tempo jogado, que não corre nela nem nos menus, e a tela de vitória, o total.
 - **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. O número aparece na pausa e na tela de vitória. O cronômetro fica na tela o tempo todo, à esquerda das chaves.
 - **Sair.** Fecha o jogo.
 
@@ -27,14 +27,14 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 
 | | Dungeon | Salas | O que ela dá | Chefe |
 |---|---|---|---|---|
-| 1 | Castelo | 12 | bomba, chama e mola | Sentinela |
-| 2 | Geleira | 10 | chama forte | Guardião antigo |
-| 3 | Ruínas | 10 | mola forte e espada forte | Colosso |
-| 4 | Canil abandonado | 11 | frisbee e bomba forte | Pantera |
-| 5 | Moinho dos ventos | 11 | ventarola | Espantalho em chamas |
-| 6 | Torre suspensa | 9 | orelhas de voo | Gárgula |
-| 7 | Mina Funda | 11 | guia retrátil | Toupeira de broca |
-| 8 | Castelo final | 13 | coleira de fusão | Rei de Ferro |
+| I | Castelo | 12 | bomba, chama e mola | Sentinela |
+| II | Geleira | 10 | chama forte | Guardião antigo |
+| III | Ruínas | 10 | mola forte e espada forte | Colosso |
+| IV | Canil | 11 | frisbee e bomba forte | Pantera |
+| V | Moinho | 11 | ventarola | Espantalho em chamas |
+| VI | Torre | 9 | orelhas de voo | Gárgula |
+| VII | Mina | 11 | guia retrátil | Toupeira de broca |
+| VIII | Castelo Final | 13 | coleira de fusão | Rei de Ferro |
 
 Todas têm também corações, que aumentam a vida, chaves pequenas e a chave grande da porta do chefe. Nenhuma ordem de abrir as portas prende o jogador.
 

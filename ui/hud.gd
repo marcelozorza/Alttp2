@@ -173,7 +173,7 @@ func _refresh() -> void:
 			_small_keys.follow(player.keys)
 			_boss_keys.follow(int(player.has_tool(Item.Id.BOSS_KEY)))
 			_keys.show_values([_key_state(_small_keys), _key_state(_boss_keys)])
-		_show_clock(chapter)
+		_show_clock(player, chapter)
 		_clear_view(player, chapter)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
@@ -278,9 +278,10 @@ func _letter_of(action: StringName) -> String:
 
 
 ## O nome da dungeon e, no modo randomizado, o cronômetro, à esquerda das chaves. No
-## mundo, que não tem chaves, o cronômetro vai até a ponta da barra.
-func _show_clock(chapter: Chapter) -> void:
-	var place := chapter.mode_text() if chapter else ""
+## mundo, que não tem chaves, eles vão até a ponta da barra, e o nome é o da entrada de
+## que o Giorgino está perto.
+func _show_clock(player: Player, chapter: Chapter) -> void:
+	var place := chapter.mode_text() if chapter else DungeonEntrance.name_near(player)
 	var right := BAR_END.x
 	if chapter:
 		right -= _keys_width(_small_keys.value, _boss_keys.value) + 2.0 * SLOT_MARGIN + SLOT_GAP

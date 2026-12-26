@@ -11,7 +11,7 @@ func _ready() -> void:
 	var first := MenuKit.button("Tutorial", _start.bind(ChapterData.TUTORIAL))
 	column.add_child(first)
 	for chapter: int in range(1, ChapterData.count() + 1):
-		column.add_child(MenuKit.button("Dungeon %d" % chapter, _start.bind(chapter)))
+		column.add_child(MenuKit.button(ChapterData.name_of(chapter), _start.bind(chapter)))
 	column.add_child(MenuKit.button("Sala de teste", _on_test_room))
 	column.add_child(MenuKit.button("Voltar", _on_back))
 	first.grab_focus.call_deferred()

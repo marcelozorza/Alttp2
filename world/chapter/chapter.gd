@@ -280,13 +280,7 @@ func _remember() -> void:
 
 ## Nome do capítulo, para o HUD e para o mapa.
 func mode_text() -> String:
-	if data.number == ChapterData.TUTORIAL:
-		return "Tutorial"
-	if data.number == ChapterData.GALLERY:
-		return "Playtest"
-	if ChapterData.is_test(data.number):
-		return ChapterData.TEST_NAMES[data.number]
-	return "Dungeon %d" % data.number
+	return ChapterData.name_of(data.number)
 
 
 ## Cronômetro do capítulo no formato minutos:segundos.centésimos.

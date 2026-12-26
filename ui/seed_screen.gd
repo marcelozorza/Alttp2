@@ -25,9 +25,9 @@ func _ready() -> void:
 	column.add_child(
 		MenuKit.label(
 			(
-				"As mesmas dungeons, com os itens embaralhados pela semente.\n"
+				"Os mesmos desafios, com os itens embaralhados pela semente.\n"
 				+ "O mesmo número dá o mesmo jogo em qualquer cópia.\n"
-				+ "O item que falta numa dungeon pode estar em outra: todas estão abertas."
+				+ "O item que falta num desafio pode estar em outro: todos estão abertos."
 			)
 		)
 	)

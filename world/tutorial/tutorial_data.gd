@@ -109,7 +109,7 @@ const GOAL_TOOLS := [Item.Id.FIRE, Item.Id.SPRING]
 ## a diferença entre o jogo original e o Randomizado, e o chefe.
 const MESSAGES := {
 	Vector2i(31, 39):
-	"Toda dungeon tem gelo, porta trancada, parede rachada e lugar alto. Cada um pede um item.",
+	"Todo desafio tem gelo, porta trancada, parede rachada e lugar alto. Cada um pede um item.",
 	Vector2i(39, 38):
 	"Empurre o bloco até o botão do chão. Com o bloco em cima, a grade fica aberta.",
 	Vector2i(52, 38):
@@ -119,5 +119,5 @@ const MESSAGES := {
 	Vector2i(13, 30): "Inimigos às vezes deixam um ossinho. O ossinho cura.",
 	Vector2i(51, 26):
 	"Aqui, cada item fica sempre no mesmo baú. No Randomizado, uma semente embaralha os itens.",
-	Vector2i(32, 18): "O chefe pede os itens desta dungeon. Use tudo o que você achou.",
+	Vector2i(32, 18): "O chefe pede os itens deste desafio. Use tudo o que você achou.",
 }
