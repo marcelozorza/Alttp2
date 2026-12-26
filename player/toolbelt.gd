@@ -28,7 +28,7 @@ const NO_CHARGES := -1
 ## Último item negado e o tick do pedido. O Giorgino e o botão no HUD tremem.
 var denied_item: int = Item.Id.NONE
 var denied_tick := -1000
-## Orelhas de voo, criadas na primeira batida (items/ears.gd).
+## Orelhas de voo, criadas no primeiro voo (items/ears.gd).
 var ears: Ears
 
 var _fire := ToolCharges.new()
@@ -91,7 +91,8 @@ func demand(id: int, amount := 1) -> bool:
 	return false
 
 
-## Nega um item pedido sem carga ou em descanso: toca o som de batida na parede,
+## Nega um item pedido sem carga, em descanso ou no voo, em que a espada, que não é item,
+## também é negada, com NONE: toca o som de batida na parede,
 ## e o Giorgino e o botão tremem (pedido de Marcelo em 2026-11-13).
 func deny(id: int) -> void:
 	denied_item = id
@@ -108,6 +109,7 @@ func _use(id: int) -> void:
 	if id == Item.Id.NONE or not _player.has_tool(id):
 		return
 	if is_flying() and id != Item.Id.EARS:
+		deny(id)
 		return
 	match id:
 		Item.Id.FIRE:
@@ -121,21 +123,20 @@ func _use(id: int) -> void:
 		Item.Id.FAN:
 			HandFan.use(_player)
 		Item.Id.EARS:
-			_flap_ears()
+			_use_ears()
 		Item.Id.LEASH:
 			# Uma de cada vez. Com ela fora, o Giorgino não anda.
 			if not Leash.is_out(_player):
 				Leash.launch(_player)
 
 
-## Cada aperto é uma batida, e as orelhas decidem se ela começa, mantém ou
-## encerra o voo.
-func _flap_ears() -> void:
+## Um aperto começa o voo, e outro o encerra.
+func _use_ears() -> void:
 	if not ears:
 		ears = Ears.new()
 		ears.player = _player
 		_player.art.add_child(ears)
-	ears.flap()
+	ears.toggle()
 
 
 ## Solta uma bomba aos pés, um pouco à frente. O Giorgino atravessa as próprias

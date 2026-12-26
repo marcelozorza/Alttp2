@@ -179,8 +179,11 @@ func _physics_process(delta: float) -> void:
 		# A frente se atualiza antes do golpe, para que direção e ataque
 		# apertados no mesmo tick golpeiem na nova direção.
 		_update_facing(direction)
-		if Input.is_action_just_pressed("attack") and not belt.is_flying():
-			_attack()
+		if Input.is_action_just_pressed("attack"):
+			if belt.is_flying():
+				belt.deny(Item.Id.NONE)
+			else:
+				_attack()
 		belt.use_pressed()
 	if sword.update_charge(state == State.WALK and not is_airborne()):
 		_charged_attack()
@@ -278,8 +281,8 @@ func is_dead() -> bool:
 	return state == State.DEAD
 
 
-## Arremessado por uma batida, sem controle. As orelhas de voo seguram o
-## ritmo enquanto isso dura (items/ears.gd).
+## Arremessado por uma batida, sem controle. O tempo de voo das orelhas espera
+## enquanto isso dura (items/ears.gd).
 func is_knocked_back() -> bool:
 	return state == State.KNOCKBACK
 

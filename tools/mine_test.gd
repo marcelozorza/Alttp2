@@ -77,12 +77,11 @@ func _check_windy_pit() -> void:
 	var best := _player.global_position.x
 	var flew := false
 	Input.action_press(&"move_right")
-	for beat: int in 8:
-		await _hold(EARS_SLOT, 2)
-		for _i: int in 28:
-			best = maxf(best, _player.global_position.x)
-			flew = flew or _player.is_floating()
-			await _frames(1)
+	await _hold(EARS_SLOT, 2)
+	while _player.belt.is_flying():
+		best = maxf(best, _player.global_position.x)
+		flew = flew or _player.is_floating()
+		await _frames(1)
 	Input.action_release(&"move_right")
 	await _frames(60)
 	print("  vento: as orelhas chegaram até x=%.0f" % best)
@@ -117,7 +116,7 @@ func _pull_block() -> void:
 	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
 
 
-## A corrida: placa em (20, 42), grade verde em (13, 44), estaca em (8, 44). Pisa-se na
+## A corrida: placa em (20, 42), grade verde em (13, 44), estaca em (7, 44). Pisa-se na
 ## placa, corre-se por fora do vento e lança-se a guia de (14, 44).
 func _check_race() -> void:
 	await _go(Vector2i(20, 42), Vector2.DOWN, 12)
@@ -129,7 +128,7 @@ func _check_race() -> void:
 	_player.facing = Vector2.LEFT
 	print("  corrida: %s ao chegar à grade" % ("aberta" if door.open else "fechada"))
 	await _throw()
-	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(9, 44)))
+	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(8, 44)))
 
 
 ## A corrida sem a guia: a mola forte também vence os três buracos. Do outro lado, com
@@ -143,7 +142,7 @@ func _check_leap() -> void:
 		await _frames(1)
 	await _tap([&"move_left", SPRING_SLOT])
 	await _hold(&"move_left", 50)
-	_expect("corrida: a mola forte passa o poço sem a guia", _here() == Vector2i(9, 44))
+	_expect("corrida: a mola forte passa o poço sem a guia", _here().x <= 9)
 	await _go(Vector2i(5, 48), Vector2.LEFT, GameMath.ticks(4.0))
 	_expect("corrida: a grade fecha com ele do outro lado", not door.open)
 	await _go(Vector2i(4, 46), Vector2.UP, 12)
@@ -151,6 +150,7 @@ func _check_leap() -> void:
 	await _go(Vector2i(9, 44), Vector2.RIGHT, 4)
 	await _tap([EARS_SLOT])
 	await _hold(&"move_right", 40)
+	await _tap([EARS_SLOT])
 	_expect("corrida: e ele volta para o lado de onde veio", _here().x >= 13)
 
 

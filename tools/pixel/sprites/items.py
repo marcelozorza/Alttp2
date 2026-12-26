@@ -273,14 +273,11 @@ def _draft(step):
 
 
 def _flight_medal():
-    """O ritmo das orelhas. fill vai da batida ao começo da janela, e ready a atravessa,
-    com os raios mais compridos no tempo exato."""
+    """O tempo de voo das orelhas: drain vai da medalha cheia até um quarto dela, e low, o
+    fim do voo, daí até o fundo, piscando."""
     sheet = Sheet("flight_medal", (hud.MEDAL, hud.MEDAL))
-    sheet.clip("fill", [functools.partial(hud.medal, hud.VALID * i / 12) for i in range(12)], 1, False)
-    window = ((0.80, 4), (0.87, 5), (0.94, 6), (1.0, 8), (1.0, 6), (1.0, 4))
-    sheet.clip("ready", [functools.partial(hud.medal, level, rays, "open") for level, rays in window], 2, False)
-    sheet.clip("flash", [functools.partial(hud.medal, 1.0, rays, "struck") for rays in (4, 8, 0)], 2, False)
-    return sheet.clip("miss", [functools.partial(hud.medal, level, 0.0, "missed") for level in (1.0, 0.0)], 5)
+    sheet.clip("drain", [functools.partial(hud.medal, 1 - i / 24) for i in range(18)], 10, False)
+    return sheet.clip("low", [functools.partial(hud.medal, 0.25 * (1 - i / 12), True, i % 2 == 0) for i in range(12)], 5, False)
 
 
 def _spark(t, ramp, scale):

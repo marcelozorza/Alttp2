@@ -165,6 +165,24 @@ func _head_to(target: Vector2) -> void:
 		Input.action_press(&"move_down")
 
 
+## Corre pelos pontos, em casas do mapa com fração, só pelos botões, passando por cada um sem
+## parar. Devolve quantos ticks levou, ou limit se não chegou.
+func _run_through(points: Array, limit := 600) -> int:
+	var ticks := 0
+	for point: Vector2 in points:
+		var target := point * TILE
+		var ahead := (target - _player.global_position).normalized()
+		while (target - _player.global_position).dot(ahead) > 2.0 * SLACK:
+			if ticks >= limit:
+				_release_all()
+				return limit
+			_head_to(target)
+			await _frames(1)
+			ticks += 1
+	_release_all()
+	return ticks
+
+
 ## Uma tecla do teclado que desce, sobe ou, com echo, segue apertada.
 func _send_key(key: Key, pressed: bool, echo := false) -> void:
 	var event := InputEventKey.new()

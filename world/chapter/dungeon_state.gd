@@ -64,10 +64,12 @@ static func take(chapter: Chapter) -> Dictionary:
 
 
 ## A de outro mapa, ou com outro item num baú que já foi aberto, não vale: com os itens de lá
-## e os baús daqui, um coração se pegaria duas vezes. Uma semente guardada por um jogo mais
-## velho não diz os itens, que nela nunca mudam.
+## e os baús daqui, um coração se pegaria duas vezes. Os dados da dungeon dizem os mapas de
+## antes que ainda valem (SAME_MAPS). Uma semente guardada por um jogo mais velho não diz os
+## itens, que nela nunca mudam.
 static func _fits(chapter: Chapter, state: Dictionary) -> bool:
-	if state.get("map") != _map_mark(chapter):
+	var mark: String = state.get("map", "")
+	if mark != _map_mark(chapter) and mark not in chapter.data.same_maps:
 		return false
 	var loot: Dictionary = state.get("loot", {})
 	return loot.keys().all(

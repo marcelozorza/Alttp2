@@ -124,7 +124,7 @@ func _check_windy_fall() -> void:
 	await _go(Vector2i(31, 5))
 	_player.invulnerable = false
 	var health := _player.health
-	await _hold(&"move_down", 24)
+	await _hold(&"move_down", 18)
 	for _i: int in PASSAGE:
 		await _frames(1)
 		if _falling():

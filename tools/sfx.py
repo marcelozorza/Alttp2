@@ -753,23 +753,22 @@ def bush_rustle_3():
 
 @recipe
 def ears_flap():
-    """Batida das orelhas de voo: um sopro curto de pano e um toque leve,
-    para marcar o ritmo de meio segundo."""
+    """Batida das orelhas de voo: um sopro curto de pano e um toque leve."""
     flap = 2.4 * low(high(noise(0.2), 180.0), ramp(500.0, 1100.0, 0.2)) * attack_decay(0.2, 0.032, 0.028)
     tick = tone(880.0, 0.05) * attack_decay(0.05, 0.003, 0.008)
     return finish(mix(flap, at(0.08 * tick, 0.02)))
 
 
 @recipe
-def ears_ready():
-    """A janela da próxima batida abriu: um toque curto e agudo, baixinho,
-    como o tique de um metrônomo."""
+def ears_warning():
+    """O voo está no último segundo: um toque curto e agudo a cada batida, como o tique
+    de um metrônomo."""
     return finish(mix(ping(1760.0, 0.05, 0.01), 0.3 * click(0.002, 5000.0)), 0.6)
 
 
 @recipe
-def ears_miss():
-    """Erro de ritmo das orelhas: dois tons que descem, desafinados, e o
+def ears_spent():
+    """O tempo de voo das orelhas acabou: dois tons que descem, desafinados, e o
     sopro que perde a força."""
     first = tone(ramp(620.0, 520.0, 0.08), 0.08, "triangle") * attack_decay(0.08, 0.005, 0.04)
     second = tone(ramp(440.0, 300.0, 0.16), 0.16, "triangle") * attack_decay(0.16, 0.005, 0.07)

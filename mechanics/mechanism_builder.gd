@@ -51,6 +51,7 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"plate":
 			var plate := TimedPlate.new()
 			plate.position = center + _aside(cell)
+			plate.hold_time = _chapter.data.plate_times.get(room.position, plate.hold_time)
 			_ground.add_child(plate)
 			mechanisms.add_plate(plate, room)
 		&"torch", &"eye", &"pinwheel":
@@ -63,6 +64,7 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]
+			fan.band = Wind.band_of(_chapter.map, cell)
 			if not _chapter.theme_of(cell).open_sky:
 				fan.map = _chapter.map
 			_stand(fan, center)

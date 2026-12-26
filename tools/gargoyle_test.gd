@@ -25,8 +25,7 @@ const ENTRANCE := Vector2i(57, 8)
 const WAIT := 900
 const EARS_SLOT := &"item_a"
 const FIRE_SLOT := &"item_y"
-## Quadros entre uma batida de orelhas e a outra, e o limite de um voo.
-const BEAT := 30
+## Limite de quadros de um voo.
 const FLIGHT_LIMIT := 400
 
 
@@ -49,8 +48,8 @@ func _run() -> void:
 	await _finish_checks("GARGULA")
 
 
-## A chaminé: da plataforma do chefe se voa até a janela em (63, 20), e parar de bater
-## as orelhas em cima dela leva ao andar 3. Dali cada buraco fica ao lado do lugar onde
+## A chaminé: da plataforma do chefe se voa até a janela em (63, 20), e descer
+## em cima dela leva ao andar 3. Dali cada buraco fica ao lado do lugar onde
 ## se cai, até o térreo.
 func _check_chimney() -> void:
 	await _go(Vector2i(60, 15), Vector2.DOWN)
@@ -93,19 +92,17 @@ func _check_torches() -> void:
 	_expect("tochas: num voo só, acendem as duas e a porta abre", flew and held)
 
 
-## Voa em linha reta até a casa, batendo as orelhas no ritmo. Falso se caiu ou não chegou.
+## Voa em linha reta até a casa e desce nela. Falso se caiu ou não chegou.
 func _fly_to(cell: Vector2i) -> bool:
-	for frame: int in FLIGHT_LIMIT:
+	await _tap([EARS_SLOT])
+	for _i: int in FLIGHT_LIMIT:
 		if _falling() or _near(cell):
 			break
-		if frame % BEAT == 0:
-			Input.action_press(EARS_SLOT)
-		elif frame % BEAT == 2:
-			Input.action_release(EARS_SLOT)
 		_head_to(_center(cell))
 		await _frames(1)
 	var there := _near(cell)
 	_release_all()
+	await _tap([EARS_SLOT])
 	return there
 
 

@@ -75,9 +75,8 @@ const NO_NODE := -1
 const GLIDE_GAP := 11
 ## Vaga das casas de buraco no vento, que nada atravessa.
 const WINDY := ",~"
-## Alcance da guia retrátil e do vento do ventilador, em casas.
+## Alcance da guia retrátil, em casas.
 const LEASH_REACH := 7
-const WIND_REACH := 7
 ## Alcance do frisbee, em casas (items/boomerang.gd, 192 px).
 const BONE_REACH := 6
 ## Alcance da bola de fogo, em casas (240 px), que para na tocha.
@@ -665,26 +664,12 @@ func _glides() -> Dictionary:
 	return glides
 
 
-## Casas de buraco na faixa de vento de um ventilador, com a geometria de
-## mechanics/wind.gd: até WIND_REACH casas na direção do vento, na fileira do
-## ventilador e na de baixo para o vento de lado, e só na coluna dele para o
-## vento de cima ou de baixo.
+## Casas de buraco na faixa de vento de um ventilador (progression/fan_wind.gd).
 func _find_windy_holes() -> void:
-	var directions := {
-		"right": Vector2i.RIGHT, "left": Vector2i.LEFT, "up": Vector2i.UP, "down": Vector2i.DOWN
-	}
-	for character: String in MapLegend.MECHANISMS:
-		var entry: Array = MapLegend.MECHANISMS[character]
-		if entry[0] != &"fan":
-			continue
-		var direction: Vector2i = directions[entry[1]]
-		var rows := [0, 1] if direction.y == 0 else [0]
-		for fan: Vector2i in map.find_all(character):
-			for k: int in range(1, WIND_REACH + 1):
-				for extra: int in rows:
-					var cell := fan + direction * k + Vector2i(0, extra)
-					if map.tile(cell) == MapLegend.HOLE:
-						_windy[cell] = true
+	for fan: Vector2i in FanWind.fans_in(map):
+		for cell: Vector2i in FanWind.cells_of(map, fan):
+			if map.tile(cell) == MapLegend.HOLE:
+				_windy[cell] = true
 
 
 ## Reparte em regiões as casas onde dá para ficar: vizinhas com a mesma vaga.

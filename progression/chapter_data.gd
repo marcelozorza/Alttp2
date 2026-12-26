@@ -106,6 +106,12 @@ var slot_tools := {}
 var one_crystal := false
 ## A pira acesa fica acesa, em vez de se apagar em segundos (LASTING_TORCHES).
 var lasting_torches := false
+## Segundos que a grade verde de uma sala fica aberta (PLATE_TIMES), pela primeira casa da
+## sala, quando ela pede outra conta: a corrida que só o vento deixa ganhar.
+var plate_times := {}
+## Mapas de antes, resumidos como em world/chapter/dungeon_state.gd, em que a partida salva
+## ainda vale (SAME_MAPS): mudaram o chão, o vento ou uma placa, e não os baús nem as portas.
+var same_maps: Array = []
 
 
 ## Verdadeiro para as dungeons de teste (TEST_SOURCES).
@@ -176,4 +182,6 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.slot_tools = constants.get("SLOT_TOOLS", {})
 	data.one_crystal = constants.get("ONE_CRYSTAL", false)
 	data.lasting_torches = constants.get("LASTING_TORCHES", false)
+	data.plate_times = constants.get("PLATE_TIMES", {})
+	data.same_maps = constants.get("SAME_MAPS", [])
 	return data

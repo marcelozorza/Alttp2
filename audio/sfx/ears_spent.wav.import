@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://pv3urtvk716y"
-path="res://.godot/imported/ears_ready.wav-f98dec43382d925282026aee08f00d02.sample"
+uid="uid://cc4pi7trivi7u"
+path="res://.godot/imported/ears_spent.wav-335076044f807419855a7995fcbf3703.sample"
 
 [deps]
 
-source_file="res://audio/sfx/ears_ready.wav"
-dest_files=["res://.godot/imported/ears_ready.wav-f98dec43382d925282026aee08f00d02.sample"]
+source_file="res://audio/sfx/ears_spent.wav"
+dest_files=["res://.godot/imported/ears_spent.wav-335076044f807419855a7995fcbf3703.sample"]
 
 [params]
 

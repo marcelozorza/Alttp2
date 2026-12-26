@@ -9,8 +9,8 @@ class_name RoutePlans
 ##   que o frisbee abriu na placa).
 ## - ["fire", casa, direção], ["bomb", casa, direção]: chama e bomba.
 ## - ["flame", casa, direção]: chama sem esperar a recarga, nas tochas.
-## - ["blow", casa, direção, ticks]: sopra a ventarola. Um quinto argumento, true,
-##   sopra andando para o alvo, contra o vento.
+## - ["blow", casa, direção, ticks]: sopra a ventarola. Um quinto argumento, a
+##   direção em que ele anda enquanto sopra, contra o vento.
 ## - ["leash", casa, direção]: lança a guia. Um quarto argumento encurta a
 ##   espera, como no frisbee.
 ## - ["jet", casa, direção, ticks]: o lança-chamas (coleira, ventarola e
@@ -18,6 +18,7 @@ class_name RoutePlans
 ## - ["sword", casa, direção]: golpe da espada, nos guizos.
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
 ## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
+## - ["race", [pontos]]: corre pelos pontos, em casas com fração, sem parar em nenhum.
 ## - ["until", casa, direção]: segura a direção até a linha ou a coluna da casa.
 ## - ["wait", ticks].
 ## - ["expect", casa, tipo]: confere que as portas de mecanismo do tipo, na
@@ -104,16 +105,13 @@ const CHAPTER_TWO := [
 	["go", Vector2i(75, 58)],
 	["go", Vector2i(76, 58)],
 	["go", Vector2i(72, 62)],
-	# Gruta do vento: os três ventiladores levam o Giorgino a tempo.
-	["go", Vector2i(22, 62)],
-	["go", Vector2i(21, 63)],
-	["hold", RIGHT, 72],
-	["hold", UP, 50],
-	["hold", LEFT, 110],
+	# Gruta do vento: os ventiladores levam o Giorgino a tempo.
+	["go", Vector2i(13, 62)],
+	["race", [Vector2(14.4, 61.9), Vector2(32.4, 61.9), Vector2(32.4, 56.2), Vector2(16.4, 56.2)]],
 	["chest", "K"],
-	["go", Vector2i(17, 58)],
-	["go", Vector2i(18, 58)],
-	["go", Vector2i(22, 57)],
+	["go", Vector2i(14, 58)],
+	["go", Vector2i(15, 58)],
+	["go", Vector2i(19, 56)],
 	# Lago: uma tocha da ponta do píer, e as outras duas da ilhota do outro lado do
 	# gelo.
 	["flame", Vector2i(44, 47), LEFT],
@@ -123,11 +121,18 @@ const CHAPTER_TWO := [
 	["expect", Vector2i(22, 22), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
 	# Galeria leste: a volta com o vento a favor, da placa até a grade.
-	["go", Vector2i(69, 43)],
-	["go", Vector2i(70, 43)],
-	["until", Vector2i(70, 39), UP],
-	["until", Vector2i(82, 39), RIGHT],
-	["until", Vector2i(82, 46), DOWN],
+	["go", Vector2i(69, 44)],
+	[
+		"race",
+		[
+			Vector2(70.3, 43.6),
+			Vector2(70.3, 42.8),
+			Vector2(69.8, 41.5),
+			Vector2(69.8, 37.85),
+			Vector2(84.4, 37.85),
+			Vector2(84.4, 46.2)
+		]
+	],
 	["chest", "E"],
 	["go", Vector2i(86, 47)],
 	["go", Vector2i(83, 44)],
@@ -247,21 +252,20 @@ const KENNEL := [
 ]
 
 const WINDMILL := [
-	# Entrada: o coração atrás da tábua, e a volta contra o vento.
+	# Entrada: o coração do outro lado do vento, segurando para cima contra ele.
+	["go", Vector2i(43, 46)],
+	["race", [Vector2(51.2, 46.3)]],
 	["chest", "H"],
-	["hold", LEFT, 150],
+	["go", Vector2i(51, 46)],
+	["race", [Vector2(43.5, 46.3)]],
 	# Ala sul: a placa, e a corrida com o vento nas costas até a grade.
-	["go", Vector2i(31, 54)],
-	["hold", LEFT, 52],
-	["hold", Vector2i(-1, -1), 16],
-	["hold", LEFT, 24],
-	["hold", DOWN, 12],
-	["hold", LEFT, 70],
+	["go", Vector2i(31, 53)],
+	["race", [Vector2(30.4, 52.9), Vector2(12, 52.9), Vector2(11.4, 53.4), Vector2(6.4, 53.4)]],
 	["go", Vector2i(2, 51)],
 	["chest", "A"],
 	["go", Vector2i(2, 51)],
 	# Ala oeste: o guizo roxo no meio do redemoinho.
-	["throw", Vector2i(9, 23), DOWN],
+	["throw", Vector2i(10, 23), DOWN],
 	["expect", Vector2i(0, 14), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
 	["chest", "F"],
@@ -288,8 +292,10 @@ const WINDMILL := [
 	["throw", Vector2i(88, 34), LEFT],
 	["expect", Vector2i(76, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "E"],
-	# O do sudeste, contra o vento.
-	["blow", Vector2i(51, 38), LEFT, 80, true],
+	# O do sudeste, no canto em que o vento segura quem sopra contra a parede.
+	["go", Vector2i(53, 38)],
+	["hold", DOWN, 10],
+	["blow", Vector2i(53, 38), LEFT, 80],
 	["hold", DOWN, 30],
 	["expect", Vector2i(20, 16), ChapterMap.Block.PINWHEEL_DOOR],
 	["go", Vector2i(73, 21)],

@@ -22,6 +22,8 @@ const GUST_TICKS := 60
 var direction := Vector2.RIGHT
 ## O mapa, onde o buraco é escuro. Na torre, em que ele é o céu, fica vazio.
 var map: ChapterMap
+## A faixa do vento (Wind.band_of).
+var band := Rect2()
 
 var _active := false
 
@@ -39,13 +41,18 @@ func set_active(active: bool) -> void:
 
 ## Diz se o ponto fica na faixa de vento, com o ventilador ligado ou não.
 func reaches(point: Vector2) -> bool:
-	return Wind.covers(global_position, direction, point)
+	return Wind.covers(_axis(), direction, band, point)
+
+
+## De onde o vento sai: o meio da casa, e não a base do pilar, que fica embaixo dele.
+func _axis() -> Vector2:
+	return global_position - Vector2(0.0, SIZE.y / 2.0)
 
 
 func _physics_process(delta: float) -> void:
 	if not _active:
 		return
-	Wind.push(get_tree(), global_position, direction, delta)
+	Wind.push(get_tree(), _axis(), direction, band, delta)
 	if Clock.tick % GUST_TICKS == 0:
 		Sfx.play(&"fan_gust", self)
 	queue_redraw()
@@ -53,8 +60,8 @@ func _physics_process(delta: float) -> void:
 
 func _draw() -> void:
 	if _active and direction.y < 0.0:
-		Wind.draw(self, direction, map)
+		Wind.draw(self, direction, band, map)
 	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
 	Footing.stand_box(self, SHEET, index, FOOT, Vector2.ZERO, direction.x < 0.0)
 	if _active and direction.y >= 0.0:
-		Wind.draw(self, direction, map)
+		Wind.draw(self, direction, band, map)

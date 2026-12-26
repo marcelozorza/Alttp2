@@ -52,9 +52,9 @@ const SOUNDS := {
 	&"paw_tap": [-9.7, 0.08],
 	# Orelhas de voo
 	&"ears_flap": [-7.0, 0.03],
-	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
-	&"ears_ready": [-18.0, 0.0],
-	&"ears_miss": [-8.0, 0.0],
+	# O último segundo do voo, um toque por batida, e o fim do tempo.
+	&"ears_warning": [-11.0, 0.0],
+	&"ears_spent": [-8.0, 0.0],
 	# Espada
 	&"sword_swing": [-14.0, 0.06],
 	# O golpe carregado é o mesmo som da estocada, mais grave e 30% mais alto

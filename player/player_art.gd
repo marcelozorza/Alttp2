@@ -354,8 +354,8 @@ func _pose_swing() -> bool:
 	return _pose(&"swing", _sword.swing_tick())
 
 
-## Planando, soprando, com a guia fora ou batendo as orelhas, que seguem o ritmo do
-## botão, e não o do relógio.
+## Planando, soprando, com a guia fora ou batendo as orelhas, que seguem a pressa das
+## batidas (items/ears.gd).
 func _pose_tool() -> bool:
 	if Fusion.is_gliding(_player):
 		return _pose(&"glide", Clock.tick)

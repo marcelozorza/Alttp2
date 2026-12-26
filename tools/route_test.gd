@@ -19,8 +19,8 @@ extends PilotTest
 ## a sala do chefe, só pelos botões, como o jogador faria. O caminho entre dois
 ## pontos sai de uma busca sobre as casas do mapa, com o estado do jogo naquele
 ## instante (o que é sólido vem da própria física): andar, descer e subir
-## degrau com a mola, a escada e a queda entre andares, voar sobre o buraco no
-## ritmo das orelhas, o voo planado sobre o abismo, o puxão da guia até uma
+## degrau com a mola, a escada e a queda entre andares, voar sobre o buraco com
+## as orelhas, o voo planado sobre o abismo, o puxão da guia até uma
 ## estaca e abrir cada bloqueio com a ferramenta dele (bomba, bomba forte,
 ## chama, chama forte, ventarola, bazuca, lança-chamas, chave e chave grande).
 ## Os mecanismos de sala (guizo roxo, guizo, tocha, cata-vento, placa, bloco) são
@@ -61,8 +61,11 @@ const OPENERS := {
 const REPLANS := 4
 const GLIDE_CELLS := 12
 const LEASH_CELLS := 7
-## Ticks da batida das orelhas, no meio da janela.
-const FLAP_TICKS := 30
+## Em chão firme com menos ticks de voo que isto e mais buraco à frente, o piloto pousa e
+## voa de novo.
+const LOW_FLIGHT := 150
+## Ticks entre um aperto das orelhas e outro: com a coleira de fusão, o aperto demora a sair.
+const EARS_GAP := 10
 
 var _map: ChapterMap
 var _grid := {}
@@ -77,7 +80,7 @@ var _stalls := 0
 var _falls := 0
 var _total_legs := 0
 var _total_stalls := 0
-var _flap_tick := -1000
+var _ears_tick := -1000
 ## Com "inimigos" na linha de comando, os inimigos ficam, e o piloto os tira
 ## do caminho com a espada.
 var _keep_enemies := false
@@ -241,10 +244,10 @@ func _step(step: Array) -> void:
 		"bomb":
 			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
 		"blow":
-			# Com o quinto argumento, sopra andando para o alvo, contra o vento.
-			var walking := step.size() > 4
-			var pause: int = 20 if walking else step[3]
-			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], pause, true, walking)
+			# Com o quinto argumento, sopra andando para lá, contra o vento.
+			var against: Vector2i = step[4] if step.size() > 4 else Vector2i.ZERO
+			var pause: int = 20 if against else step[3]
+			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], pause, true, against)
 		"jet":
 			var flame := [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE]
 			await _act_at(step[1], step[2], flame, step[3], 20)
@@ -257,6 +260,9 @@ func _step(step: Array) -> void:
 			await _push(step[1], step[2], step[3])
 		"hold":
 			await _hold_toward(step[1], step[2])
+		"race":
+			var ticks := await _run_through(step[1])
+			_leg("corrida em %.1f s" % (ticks / 60.0), ticks < 600, "não chegou ao fim")
 		"until":
 			await _hold_until(step[1], step[2])
 		"wait":
@@ -380,7 +386,7 @@ func _act_at(
 	hold: int,
 	wait: int,
 	full := true,
-	walking := false
+	against := Vector2i.ZERO
 ) -> void:
 	var what := "%s em %s para %s" % [_item_names(items), cell, dir]
 	var reached := await _travel([cell])
@@ -388,10 +394,11 @@ func _act_at(
 		_teleport_near([cell])
 	await _stop()
 	_player.facing = Vector2(dir)
-	if walking:
-		Input.action_press(_action_for(dir))
+	if against:
+		Input.action_press(_action_for(against))
 	await _use(items, hold, full)
-	Input.action_release(_action_for(dir))
+	if against:
+		Input.action_release(_action_for(against))
 	await _frames(wait)
 	await _settle_tools()
 	_leg("%s, Giorgino em %s" % [what, _here()], reached, _why)
@@ -570,26 +577,15 @@ func _find_stairs() -> void:
 ## Casas no vento de um ventilador de sala, que o piloto evita.
 func _scan_wind() -> void:
 	_windy.clear()
-	var fans := {"⇒": Vector2i.RIGHT, "⇐": Vector2i.LEFT, "⇑": Vector2i.UP, "⇓": Vector2i.DOWN}
-	for fan: Vector2i in _map.cells:
-		var dir: Vector2i = fans.get(_map.tile(fan), Vector2i.ZERO)
-		if dir == Vector2i.ZERO:
-			continue
-		for k: int in range(1, int(Wind.REACH / TILE) + 1):
-			var cell := fan + dir * k
-			if _grid.get(cell, Cell.SOLID) == Cell.SOLID:
-				break
-			_windy[cell] = true
+	for fan: Vector2i in FanWind.fans_in(_map):
+		for cell: Vector2i in FanWind.cells_of(_map, fan):
+			if _grid.get(cell, Cell.SOLID) != Cell.SOLID:
+				_windy[cell] = true
 
 
 ## Se o vento pega o Giorgino onde ele está. A faixa do vento passa um pouco da casa.
 func _feels_wind() -> bool:
-	var spill := Wind.HALF_WIDTH - TILE / 2.0
-	for aside: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		var near := _player.global_position + aside * spill
-		if _windy.has(ChapterMap.cell_of(near)):
-			return true
-	return false
+	return _in_chapter(Fan).any(func(fan: Fan) -> bool: return fan.reaches(_player.global_position))
 
 
 func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
@@ -834,8 +830,7 @@ func _follow(path: Array) -> bool:
 	return true
 
 
-## Anda (ou voa) até o centro da casa, batendo as orelhas no ritmo quando o
-## caminho passa por buraco.
+## Anda (ou voa) até o centro da casa, com as orelhas onde o caminho passa por buraco.
 func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 	var target := _center(cell)
 	var best := INF
@@ -859,7 +854,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 		var along := absf(offset.dot(step))
 		if windy and along <= ARRIVE and index < path.size() - 1 and offset.length() < TILE * 2.0:
 			return true
-		_flap(path, index)
+		_mind_flight(path, index)
 		if windy:
 			_steer_both(offset)
 		elif _player.on_ice:
@@ -944,38 +939,47 @@ func _steer_both(offset: Vector2) -> void:
 	_press(&"move_up", offset.y < -DEADZONE)
 
 
-## Bate as orelhas quando o caminho, daqui a pouco, passa por buraco.
-func _flap(path: Array, index: int) -> void:
+## Voa quando o caminho, daqui a pouco, passa por buraco, e pousa quando ele acaba.
+func _mind_flight(path: Array, index: int) -> void:
 	const FLOWN := MapLegend.HOLE + MapLegend.DROP
-	var near_hole := FLOWN.contains(_map.tile(_here()))
-	for k: int in range(index, mini(index + 2, path.size())):
-		if path[k][1] != Move.FALL and FLOWN.contains(_map.tile(path[k][0])):
-			near_hole = true
-	var ears: Ears = _player.belt.ears
-	var flying := ears != null and ears.flying
 	var slot := Loadout.slot_of(Item.Id.EARS)
-	if near_hole and slot.is_empty():
-		Loadout.assign(&"item_a", Item.Id.EARS)
-		slot = &"item_a"
-	if Input.is_action_pressed(slot) if not slot.is_empty() else false:
+	if not slot.is_empty() and Input.is_action_pressed(slot):
 		Input.action_release(slot)
 		return
-	if not near_hole:
+	var above := FLOWN.contains(_map.tile(_here()))
+	var ahead := false
+	for k: int in range(index, mini(index + 2, path.size())):
+		if path[k][1] != Move.FALL and FLOWN.contains(_map.tile(path[k][0])):
+			ahead = true
+	var changes := above or ahead
+	if _is_flying():
+		changes = not above and (not ahead or _player.belt.ears.ticks_left() < LOW_FLIGHT)
+	if not changes or Clock.tick - _ears_tick <= EARS_GAP:
 		return
-	var since := Clock.tick - _flap_tick
-	if (not flying and since > 40) or (flying and since >= FLAP_TICKS):
-		Input.action_press(slot)
-		_flap_tick = Clock.tick + 1
+	if slot.is_empty():
+		slot = &"item_a"
+		Loadout.assign(slot, Item.Id.EARS)
+	Input.action_press(slot)
+	_ears_tick = Clock.tick
 
 
-## Espera as orelhas pousarem.
+func _is_flying() -> bool:
+	return _player.belt.is_flying()
+
+
+## Aperta as orelhas para descer, onde quer que ele esteja.
+func _stop_flying() -> void:
+	if _is_flying():
+		_release_all()
+		await _frames(1)
+		await _hold(Loadout.slot_of(Item.Id.EARS), 2)
+		await _frames(ceili(_player.belt.ears.lift_height))
+
+
+## Pousa, se ele está voando.
 func _land() -> void:
 	_release_all()
-	for _i: int in 60:
-		var ears: Ears = _player.belt.ears
-		if ears == null or not ears.flying:
-			break
-		await _frames(1)
+	await _stop_flying()
 	if _falling():
 		_falls += 1
 		print("  queda: ao pousar, trecho %s" % _label)
@@ -1044,6 +1048,7 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 ## Entra na escada ou no buraco que leva a outro andar e espera chegar lá.
 func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
 	_release_all()
+	await _stop_flying()
 	var room := _chapter.rooms.of_cell(cell)
 	for _i: int in 90:
 		for each: Vector2i in DIRS:

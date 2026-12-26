@@ -190,7 +190,7 @@ GLIDE_GAP = 11
 WINDY = ",~"
 # Ventiladores (progression/map_legend.gd) e a direção do vento de cada um.
 FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
-# Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
+# Alcance do vento em casas (progression/fan_wind.gd).
 WIND_REACH = 7
 # As salas das bancadas são abertas de propósito, para o teste passar por fora das portas.
 BENCHES = "tools/bench/"
@@ -303,17 +303,23 @@ class Map:
         self.build_graph()
 
     def find_windy_holes(self):
-        """Casas de buraco na faixa de vento de um ventilador, com a geometria
-        de mechanics/wind.gd: a faixa sai da base do ventilador, 8 px abaixo
-        do centro da casa, e vai até WIND_REACH casas na direção do vento. O
-        vento de lado cobre a fileira do ventilador e a de baixo, e o vento
-        para cima ou para baixo, só a coluna dele."""
+        """Casas de buraco na faixa de vento de um ventilador, com a regra de
+        progression/fan_wind.gd: a linha dele, até a parede ou WIND_REACH casas, e, com
+        outro igual a duas casas, a linha do meio também."""
         windy = set()
         for character, (dx, dy) in FANS.items():
-            for fan in self.cells_of(character):
-                for k in range(1, WIND_REACH + 1):
-                    for extra in (0, 1) if dy == 0 else (0,):
-                        cell = (fan[0] + dx * k, fan[1] + dy * k + extra)
+            for x, y in self.cells_of(character):
+                lanes = [(0, 0)]
+                for sx, sy in ((-dy, dx), (dy, -dx)):
+                    beside, beyond = ((x + sx * k, y + sy * k) for k in (1, 2))
+                    if self.tile(beside) != character and self.tile(beyond) == character:
+                        lanes.append((sx, sy))
+                reach = next((k for k in range(1, WIND_REACH + 1)
+                              if self.tile((x + dx * k, y + dy * k)) == "#"),
+                             WIND_REACH + 1)
+                for lx, ly in lanes:
+                    for k in range(1, reach):
+                        cell = (x + lx + dx * k, y + ly + dy * k)
                         if self.tile(cell) == HOLE:
                             windy.add(cell)
         return windy
@@ -1184,7 +1190,7 @@ def check_ways(m, ways_down, errors):
         if where not in ends:
             errors.append("WAYS_DOWN cita %s, que não é uma escada" % (where,))
     for cell in m.cells_of(DROP):
-        if m.tile(m.landing_of(cell)) not in FLOORS:
+        if m.tile(m.landing_of(cell)) not in FLOORS + MESSAGE:
             errors.append("buraco em %s sem chão livre embaixo, em %s" % (cell, m.landing_of(cell)))
 
 
@@ -1312,7 +1318,7 @@ def check_geometry(m, blocks, items, goal, errors):
     map_locations = set(c for c in "".join(m.rows) if c in LOCATIONS)
     for location in map_locations:
         x, y = m.find(location)
-        if m.tile((x, y + 1)) not in FLOORS:
+        if m.tile((x, y + 1)) not in FLOORS + MESSAGE:
             errors.append("baú %s precisa de chão logo ao sul" % location)
         if counts[location] != 1:
             errors.append("baú %s aparece mais de uma vez" % location)

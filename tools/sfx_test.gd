@@ -426,7 +426,7 @@ func _check_landings() -> void:
 	var ears := _player.belt.ears
 	while ears.flying:
 		await _frames(1)
-	await _expect_heard("voo que acaba", [&"ears_flap", &"ears_miss"], [&"land"])
+	await _expect_heard("voo que acaba", [&"ears_flap", &"ears_warning", &"ears_spent"], [&"land"])
 	await _frames(ceili(ears.lift_height))
 	await _expect_heard("e patas no chão", [&"land"])
 	_listen()
