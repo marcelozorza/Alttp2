@@ -1,6 +1,6 @@
 # Pedidos de Marcelo sobre o desenho
 
-O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavras dele. O redesenho de dezembro de 2026 perdeu vários destes pedidos, e eles só voltaram depois de reler as conversas de novembro. Esta lista existe para isso não se repetir.
+O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavras dele. O redesenho de dezembro de 2026 perdeu vários destes pedidos, e eles só voltaram depois de reler as conversas de novembro. Esta lista existe para isso não se repetir. Em 2026-12-26 ela foi conferida com todas as mensagens dele desde outubro, uma a uma.
 
 - Antes de redesenhar uma peça, leia a linha dela aqui.
 - Quando dois pedidos discordam, vale o mais novo. Só aparece o que vale hoje.
@@ -29,17 +29,19 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Postura** (2026-11-06 e 2026-11-08). De pé ao andar, nas quatro patas só ao correr.
 - **Tamanho** (2026-11-11). O de hoje. Um herói maior entrou no jogo e ele o recusou depois de jogar.
 - **Espada** (2026-11-10 e 2026-12-09). Na pata e desenhada junto do corpo em cada quadro. "A espada está saindo da cabeça dele, não tem relação com o corpo" foi a queixa que trouxe a regra.
+- **Golpe** (2026-11-11 e 2026-12-04). Um arco à frente dele, "do grau 70 até o grau 290 (pensando que Giorgino olha para o 0)", com a lâmina "mais grossa do que a atual" e "um alcance de 50% a mais". Todo aperto do botão se vê, mesmo muito rápido: "precisa ter um flicker de 1 frame pelo menos toda vez que a pessoa apertar".
+- **Item sem carga** (2026-11-13). Ele treme, com o mesmo som de quando bate na parede.
 - **Pulo** (2026-10-31). Ele cresce, "porque na perspectiva ele está chegando mais perto da câmera". Aprovado jogando, em especial esse crescimento, e ele ainda quer trabalhar no pulo.
 - **Gosma** (2026-11-08). Enquanto está sem a espada, fica coberto de gosma rosa. A gosma é desenho, sem filtro por cima.
 - **Quadro vazado** (2026-11-08). Nenhuma fresta no corpo que deixe ver o chão, inclusive de costas e correndo.
-- **Título** (2026-11-13). Retrato grande do Jorginho, saindo de trás da grama, com o menu à direita. A patinha fica à direita do nome do jogo.
+- **Título** (2026-11-13). Retrato grande do Jorginho, saindo de trás da grama, com o menu à direita, pequeno, na parte escura do céu. A patinha fica à direita do nome do jogo.
 
 ## Inimigos e chefes
 
 - **Tamanho** (2026-12-22). "Tem que ficar mais ou menos do tamanho que estava antes de proporção." A medida é a versão 1.8. O lobo "tem que ser bem maior".
 - **Gatinho** (2026-11-08). O gatinho laranja de listras que nasceu do desenho dele. "É perfeito."
 - **Lobo** (2026-11-08). Cinza. A bomba dele, a marca de onde ela cai e o estouro são uma bolha da mesma cor de gosma, e a área atingida tem "textura de líquido pegajoso".
-- **Cubo de gelo** (2026-11-08). "Um cubo de gelo ameaçador."
+- **Cubo de gelo** (2026-11-08 e 2026-11-11). "Um cubo de gelo ameaçador", de "traço mais fofo e menos primitivo". O traço vale também para a morsa.
 - **Morsa** (2026-11-08). "Uma estalactite com a ponta virada para cima, mãos e pés pequenos."
 - **Atirador** (2026-11-08 e 2026-11-13). Um macaquinho que joga coco. Nenhum vão entre o braço e o corpo mostra o chão.
 - **Tatu** (2026-11-08). Um tatu bem desenhado, com cara de armadillo.
@@ -57,19 +59,21 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Paredes** (2026-11-07). Em perspectiva forçada, com a face clara nos quatro lados, como no castelo de Hyrule do A Link to the Past, para parecerem altas e deixarem clara a separação das salas.
 - **Paredes que não se pulam** (2026-12-25). "Diferenciar as paredes que dá para pular e que não dá", "é o mais importante agora". Das saídas que ele deu, a preferida é "uma grade com pontas de lança" no alto das que não se pulam, "para a pessoa saber que ali não dá para pular, está separado de verdade". Toda parede que não se pula tem a grade, nas nove dungeons, e nenhum degrau tem.
 - **Parede rachada** (2026-11-11 e 2026-12-22). Rachadura de borda clara, que se vê em qualquer tema. A parede tem a mesma maciez de sombra do resto, inclusive de lado.
+- **Parede da bomba forte** (2026-11-11). "Pode ser a parede rachada, mas com uma pequena tábua pregada segurando."
 - **Parede que explode** (2026-12-22). Voam pedras. "Um monte de quadrados do bitmap da parede" foi a queixa.
 - **Porta de lado** (2026-12-22). "Isso aqui tá esquisito. Que sejam duas portas lado a lado. Assim parece um cubo de portas." É um portão de duas folhas de pé, visto de quina, que corre para dentro da parede (2026-12-24, no lugar da porta alta de frente). Aberto, é um vão livre, com a soleira e o trilho das folhas no chão (2026-12-25). Ele ainda não comentou.
 - **Cristal e cerca que sobe e desce** (2026-12-24). "Ela também está errada, a perspectiva dela, está muito esquisito, enfim, precisa de uma outra solução. Tem que redesenhar esse asset." A cerca é uma fila de estacas de ferro que sobem do chão, a mesma de frente e de lado, e a gema no alto de cada uma é a do cristal.
 - **O que se mexe nas dungeons mais adiante** (2026-12-24). Ele tinha jogado só até o cristal. "Provavelmente deve ter mais coisa para frente no jogo errado sim também. Quero que redesenhe isso." Vale para toda porta, grade, bloqueio e mecanismo. Nenhum pode parecer outra coisa (um armário, um muro de tijolo) nem ser desenhado de frente numa passagem de lado.
 - **Piso do castelo** (2026-11-11). Pouca diferença entre os quadrados. "Quero o claro bem mais escuro."
 - **Tapete do castelo** (2026-11-11). Vinho-escuro com o ouro apagado.
-- **Chão alto** (2026-11-06 e 2026-11-12). Parece alto pela sombra, e só o degrau leva a ele.
+- **Chão alto** (2026-11-06 e 2026-11-12). Parece alto pela sombra, e só o degrau leva a ele. Quem passa por trás não sobe.
 - **Gelo** (2026-11-06, 2026-11-08 e 2026-11-13). Lê-se como gelo e fecha a passagem sem parecer uma plataforma. O do nível 2 "tem que ser como o primeiro, mas mais escuro", azul-marinho. Sem cristais de gelo no cenário.
+- **Gelo que derrete** (2026-11-08). Afunda no chão, como a porta.
 - **Poça do gelo derretido** (2026-11-11). Desenhada, em vez de um retângulo que perde a cor. Uma só por bloqueio, de margem irregular, por mais largo que ele seja.
 - **Bloqueio** (2026-11-06). Inteiro na tela, longe do canto.
 - **Saída** (2026-11-13). Um vão aberto na parede de baixo, com a luz de fora numa cor só, amarelo-claro. Sem colunas, folhas, tapete ou degrau.
-- **Bloco pesado** (2026-11-12). Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".
-- **Caixote de madeira** (2026-12-26). Não existe mais. Empurrava-se e não servia para nada: "não tem utilidade nenhuma", "te confunde a pessoa". Era a segunda vez que ele pedia. Nenhum objeto solto entra numa sala sem fazer parte do jogo dela.
+- **Bloco pesado** (2026-11-12). "Em vez de ser arrastado, quero que o bloco vire como um dado", com um baque quando cai e "um pequeno esforço" antes da virada seguinte. Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".
+- **Caixote de madeira** (2026-11-07, 2026-11-08 e 2026-12-26). Não existe mais. Empurrava-se e não servia para nada: "não serve para nada, pode tirar", "apague esta caixa do jogo", "te confunde a pessoa". Ele pediu três vezes, porque o caixote voltou nos redesenhos. Nenhum objeto solto entra numa sala sem fazer parte do jogo dela.
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
 - **Castiçal do castelo** (2026-12-04). O antigo era "muito feio". Tem de ser uma peça bonita da parede.
 - **Pira que abre porta** (2026-12-25). A tocha baixa parecia "uma cabeça de um prego que você tinha que bater". Tem de ser maior, com "aquela gradezinha que segura um monte de lenha apagada", a lenha "pronta ali para receber o fogo e dentro de um semicírculo" de metal, "algo que dê para ler como uma tocha ou uma pira". É um cesto de grade de ferro em meia esfera, com pernas, quase da altura do Giorgino, com a lenha entre as barras e duas toras cruzadas em cima. Pela mesma razão, sem ele pedir, o cata-vento e a argola em que a guia se prende ficaram maiores no mesmo dia.
@@ -79,14 +83,15 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 
 - **Ícones** (2026-11-13). Todo item tem o filete claro em volta, como o da bomba.
 - **Mola** (2026-11-13). Vermelha, em espiral, como na imagem dele.
-- **Melhoria de item** (2026-11-08). O ícone da ferramenta com o selo "x2".
+- **Orelhas de voo** (2026-12-05). A cara do Giorgino com as orelhas abertas, aprovada "assim".
+- **Melhoria de item** (2026-11-08). O ícone da ferramenta com o selo "x2", igual no baú e no losango dos botões.
 - **Bomba forte** (2026-11-11). Ela e a explosão são avermelhadas.
 - **Explosão** (2026-11-07). "Parece um gráfico vetorial, precisa ser pixel art."
 - **Corações** (2026-11-07 e 2026-11-08). Na barra do alto, com detalhe. O vazio não pode ficar escuro demais.
 - **Coração da caixa** (2026-12-22). Menor. Saía "enorme".
 - **Chaves** (2026-11-13). Numa aba embaixo dos corações, sempre à vista.
 - **Chave grande** (2026-11-13). Dourada, com uma caveira.
-- **Relíquia do chefe** (2026-11-13). Uma sola de patinha.
+- **Relíquia do chefe** (2026-11-13). Uma sola de patinha, duas vezes maior do que a primeira que ele viu.
 - **Cantos de baixo** (2026-11-13). O losango dos botões à direita e o minimapa à esquerda.
 - **Minimapa** (2026-11-07 e 2026-11-08). Só as salas já vistas, com as ligações entre elas onde há porta.
 - **Cronômetro** (2026-11-07). Na tela desde o começo do jogo, com o tempo de novo na tela de vitória.
