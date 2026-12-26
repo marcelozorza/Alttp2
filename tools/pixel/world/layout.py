@@ -5,12 +5,15 @@ entradas na linha de árvores, a praça, o lago e a torre. O barranco tem a
 escada, a cachoeira e a mina cavada nele. A baixada tem o rio com a ponte, o
 início, a casa do Giorgino, o moinho e, à beira do lago, a casa de campo do canil.
 
-Legenda: "#" mata, "^" barranco, "~" água, "o" objeto que barra, "." grama, ","
+Legenda: "#" mata, "^" barranco, "~" água, "o" objeto, "." grama, ","
 caminho, ponte e escada, os algarismos as entradas (duas casas cada), "h" a porta da
 casa do Giorgino (duas casas) e "@" o início.
 
+Objeto e mata barram, menos a casa com moita, que o Giorgino atravessa (pedido de Marcelo em
+2026-12-26). Por isso o que fecha um caminho nunca é moita.
+
 Do barranco se desce em qualquer casa, e com a mola forte se sobe. Onde não há chão
-para cair, na cachoeira, pedras e moitas fecham a beira de cima.
+para cair, na cachoeira, pedras fecham a beira de cima.
 """
 
 T = 48
@@ -51,7 +54,7 @@ HOME = "h"
 FALL = (29, 33)
 BRIDGE_ROWS = (16, 19)
 
-# Enfeites: desenho, coluna e linha do pé, em casas. Os que barram ficam sobre
+# Enfeites: desenho, coluna e linha do pé, em casas. Os que barram e as moitas ficam sobre
 # as casas "o" do mapa, e o resto é rasteiro ou fica no meio da mata.
 PROPS = [
     ("column", 12.5, 5.85),
@@ -64,9 +67,9 @@ PROPS = [
     ("bush_a", 26.5, 9.8),
     ("oak_b", 30.0, 9.9),
     ("rock_b", 29.45, 10.8),
-    ("bush_a", 30.45, 10.85),
-    ("rock_a", 31.45, 10.8),
-    ("bush_b", 32.45, 10.85),
+    ("rock_a", 30.45, 10.85),
+    ("rock_b", 31.45, 10.8),
+    ("rock_a", 32.45, 10.85),
     ("bush_b", 15.5, 14.8),
     ("rock_a", 24.5, 14.8),
     ("oak_a", 4.0, 15.9),

@@ -30,7 +30,7 @@ const PASSAGE := 60
 ## As dungeons dos chefes que têm uma conferência só deles, e as dos outros, de que se ouve
 ## a voz.
 const COLOSSUS := 3
-const GUARD_DOG := 4
+const PANTHER := 4
 const SCARECROW := 5
 const GARGOYLE := 6
 const MOLE := 7
@@ -88,7 +88,7 @@ func _run() -> void:
 	await _check_landings()
 	await _check_guardian()
 	await _check_colossus()
-	await _check_guard_dog()
+	await _check_panther()
 	await _check_scarecrow()
 	await _check_gargoyle()
 	await _check_mole()
@@ -624,7 +624,7 @@ func _open_lair(number: int) -> Boss:
 	return boss
 
 
-## Espera o primeiro golpe que ele avisa. O do cão vem logo que ele acorda.
+## Espera o primeiro golpe que ele avisa. O da pantera vem logo que ela acorda.
 func _expect_warning(boss: Boss) -> void:
 	for _i: int in FIRST_WARNING:
 		if boss.warning_sound in _heard:
@@ -653,9 +653,10 @@ func _expect_warnings(boss: Boss) -> void:
 	_expect("e o da investida cabe nela: %.2f s" % length, length <= boss.charge_windup_time)
 
 
-## O galope soa a cada volta enquanto o cão corre, e cala quando ele bate na parede.
-func _check_guard_dog() -> void:
-	var boss := await _open_lair(GUARD_DOG)
+## O galope soa a cada volta enquanto a pantera corre, e cala quando ela bate na parede. O
+## frisbee que trava, ela que ronrona, o tremor e a volta soam nessa ordem.
+func _check_panther() -> void:
+	var boss := await _open_lair(PANTHER) as Panther
 	await _expect_warning(boss)
 	while boss.get("_state") != Boss.State.CHARGE:
 		await _frames(1)
@@ -664,7 +665,7 @@ func _check_guard_dog() -> void:
 	while boss.get("_state") == Boss.State.CHARGE:
 		ticks += 1
 		await _frames(1)
-	await _expect_heard("cão que corre e bate", [&"boss_charge", &"wall_slam"])
+	await _expect_heard("pantera que corre e bate", [&"boss_charge", &"wall_slam"])
 	var strides := _heard.count(&"boss_charge")
 	_expect(
 		"galope em %d ticks: %d voltas" % [ticks, strides],
@@ -672,7 +673,23 @@ func _check_guard_dog() -> void:
 	)
 	_listen()
 	await _frames(Boss.STRIDE_TICKS)
-	await _expect_heard("e parado", [], [&"boss_charge"])
+	await _expect_heard("e parada", [], [&"boss_charge"])
+	var socket := _find(DiscSocket) as DiscSocket
+	var disc := Boomerang.new()
+	disc.thrower = _player
+	_player.get_parent().add_child(disc)
+	_listen()
+	socket.take(disc)
+	await _frames(1)
+	await _expect_heard("frisbee que trava", [&"disc_lock"], [&"panther_charmed"])
+	await _frames(Panther.PURR_LAG + 1)
+	await _expect_heard("e ela ronrona", [&"panther_charmed"], [&"disc_loose"])
+	_listen()
+	await _frames(socket.ticks_left() - DiscSocket.LOOSE_TICKS + 1)
+	await _expect_heard("ele treme", [&"disc_loose"], [&"disc_free"])
+	_listen()
+	await _frames(DiscSocket.LOOSE_TICKS)
+	await _expect_heard("e se solta", [&"disc_free"])
 
 
 ## A casca de gelo parte e volta como gelo, e só com ela a pancada das pinças tem gelo.

@@ -8,7 +8,7 @@ extends Node2D
 ## - o guizo das cercas (mechanics/jingle_bell.gd) troca de cor, de longe, por cima
 ##   de buraco e de chão de gelo;
 ## - o guizo de uma vez só (mechanics/door_bell.gd) abre a grade dele;
-## - o inimigo comum fica atordoado, sem dano. O chefe ignora;
+## - o inimigo comum fica atordoado, sem dano. O chefe ignora, e a pantera o rebate;
 ## - o caixote (objects/bone_crate.gd) quebra sem segurar o frisbee, que segue por cima
 ##   das tábuas e volta com o osso;
 ## - a placa de tempo (mechanics/timed_plate.gd) liga, como se pisada, na ida e
@@ -16,9 +16,12 @@ extends Node2D
 ## Guizo, inimigo, chefe, parede e barreira fechada são sólidos: o frisbee bate e
 ## volta. Na volta ele atravessa tudo, mas ainda aciona o que não tinha tocado.
 ##
-## O frisbee passa por cima da bomba, que é baixa, e sobe para passar pela boca da
-## pira. Ao passar por uma tocha acesa ele pega fogo, e em chamas acende a tocha
-## apagada e o pavio da bomba que tocar. O fogo dura até o frisbee voltar à mão.
+## O frisbee passa por cima da bomba, que é baixa, e sobe para passar por cima da pira, acesa
+## ou não, sem pegar fogo. Até 2026-12-26 ele levava o fogo de uma pira a outra, e Marcelo o
+## tirou, porque nada no jogo ensinava isso.
+##
+## O encaixe da parede (mechanics/disc_socket.gd) segura o frisbee por alguns segundos e o
+## solta, e só então ele volta.
 ##
 ## O ossinho de vida (items/bone_drop.gd) que ele encostar vem junto e cai aos
 ## pés do Giorgino, que o pega.
@@ -28,8 +31,7 @@ extends Node2D
 
 const SHEET := preload("res://art/frisbee.res")
 const SPARK := preload("res://art/hit_spark.res")
-const LIGHT_RADIUS := 80.0
-## Apagado, uma luz fraca e curta devolve a cor que o escuro da sala tira dele.
+## Uma luz fraca e curta devolve a cor que o escuro da sala tira dele.
 const GLOW := Color(0.25, 0.24, 0.21)
 const GLOW_RADIUS := 28.0
 ## Altura do desenho acima do chão e largura da sombra, em pixels.
@@ -62,17 +64,16 @@ const MAX_TIME := 6.0
 
 var direction := Vector2.RIGHT
 var thrower: Player
-## Em chamas, depois de passar por uma tocha acesa.
-var burning := false
 
 var _returning := false
+## O encaixe em que ele está preso, ou null.
+var _socket: DiscSocket
 var _traveled := 0.0
 var _born_tick := 0
-## O que já reagiu neste lance: guizos e inimigos.
+## O que já reagiu neste lance: guizos, inimigos e a pantera.
 var _touched: Array[Object] = []
 var _carried: Array[BoneDrop] = []
 var _shape := RectangleShape2D.new()
-var _light: Lighting.Source
 
 
 ## Joga o frisbee da posição do Giorgino, na direção da frente. Um de cada vez:
@@ -92,13 +93,15 @@ static func throw_from(player: Player) -> void:
 func _ready() -> void:
 	add_to_group("boomerangs")
 	_shape.size = Vector2(TOUCH_SIZE, TOUCH_SIZE)
-	_light = Lighting.add(self, GLOW_RADIUS, GLOW, 0.0, Vector2(0.0, -DRAW_HEIGHT))
+	Lighting.add(self, GLOW_RADIUS, GLOW, 0.0, Vector2(0.0, -DRAW_HEIGHT))
 	_born_tick = Clock.tick
 
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(thrower) or thrower.is_dead():
 		queue_free()
+		return
+	if _socket:
 		return
 	var step := speed * delta
 	if _returning:
@@ -111,7 +114,12 @@ func _physics_process(delta: float) -> void:
 	else:
 		var next := global_position + direction * step
 		if _touch(next):
-			_turn_back(true)
+			_socket = DiscSocket.facing(self)
+			if _socket:
+				_socket.take(self)
+				visible = false
+			else:
+				_turn_back(true)
 		else:
 			global_position = next
 			_traveled += step
@@ -140,18 +148,23 @@ func _turn_back(bumped: bool) -> void:
 		OneShot.spawn(self, SPARK, &"clink", global_position + tip)
 
 
+## O encaixe o soltou, e ele volta à mão.
+func release() -> void:
+	_socket = null
+	visible = true
+	_born_tick = Clock.tick
+	_turn_back(false)
+
+
 ## Toca o que estiver no ponto e diz se algo ali é sólido para o frisbee.
 func _touch(point: Vector2) -> bool:
 	var probe := Probe.new(_shape, point, [thrower.get_rid()])
 	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	var solid := false
 	for target: Object in probe.touched(self, 16):
-		if target is TimedTorch:
-			_touch_torch(target as TimedTorch)
-		elif target is Bomb:
-			if burning:
-				(target as Bomb).take_hit(0, direction, Hit.Kind.FIRE)
-		elif target is BoneCrate:
+		if target is TimedTorch or target is Bomb:
+			continue
+		if target is BoneCrate:
 			(target as BoneCrate).take_hit(0, direction)
 		else:
 			solid = true
@@ -159,7 +172,7 @@ func _touch(point: Vector2) -> bool:
 	return solid
 
 
-## Aciona, uma vez por lance, o guizo e o inimigo comum.
+## Aciona, uma vez por lance, o guizo, o inimigo comum e a pantera.
 func _strike(target: Object) -> void:
 	if target in _touched:
 		return
@@ -169,23 +182,11 @@ func _strike(target: Object) -> void:
 		(target as DoorBell).take_hit(0, direction)
 	elif target is Enemy:
 		(target as Enemy).stun(stun_time)
+	elif target is Panther:
+		(target as Panther).take_hit(0, direction)
 	else:
 		return
 	_touched.append(target)
-
-
-## A tocha acesa põe fogo no frisbee, e o frisbee em chamas acende a apagada.
-func _touch_torch(torch: TimedTorch) -> void:
-	if torch.lit:
-		if not burning:
-			burning = true
-			if _light:
-				_light.color = Lighting.FIRE
-				_light.radius = LIGHT_RADIUS
-				_light.flicker = 0.2
-			Sfx.play(&"fire_hit", self)
-	elif burning:
-		torch.take_hit(0, direction, Hit.Kind.FIRE)
 
 
 ## Liga a placa de tempo sob o frisbee. A placa é baixa, e ele passa por cima.
@@ -244,11 +245,7 @@ func return_to_hand() -> void:
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, SHADOW_WIDTH)
-	var clip := &"burn" if burning else &"spin"
 	var age := Clock.tick - _born_tick
 	var at := ArtTexture.pixel(Vector2(0.0, -_height()))
-	SHEET.draw(self, SHEET.frame(clip + &"_trail", age), at)
-	Footing.paint(self, SHEET, SHEET.frame(clip, age), at)
-	# Em chamas ele é luz, como a bola de fogo.
-	if burning:
-		Footing.shade_apart(self)
+	SHEET.draw(self, SHEET.frame(&"spin_trail", age), at)
+	Footing.paint(self, SHEET, SHEET.frame(&"spin", age), at)

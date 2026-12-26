@@ -37,7 +37,7 @@ extends RefCounted
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
 ## até BONE_REACH casas, por cima de buraco, abismo e chão. Ferramentas que
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
-## as tochas que só o frisbee alcança.
+## as tochas que só o puxão da guia deixa acender a tempo.
 ##
 ## Com um guizo só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
 ## barreira de uma sala depende do golpe dado em outra, e cada região vale por duas, uma

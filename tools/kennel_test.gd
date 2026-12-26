@@ -1,6 +1,6 @@
 extends PlayTest
-## Teste do canil abandonado (world/kennel/kennel_data.gd) e do cão de guarda
-## (enemies/guard_dog.gd), rodado pelo Godot sem tela, junto com o teste de
+## Teste do canil abandonado (world/kennel/kennel_data.gd) e da pantera
+## (enemies/panther.gd), rodado pelo Godot sem tela, junto com o teste de
 ## fumaça (tools/run_smoke_test.sh):
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/kennel_test.tscn
@@ -9,13 +9,13 @@ extends PlayTest
 ## Giorgino à vista, a aberta solta, e a que fecha com alguém embaixo espera ele sair.
 ## Depois, sem inimigos, dá o frisbee ao Giorgino e resolve, pelos botões, o que pede o frisbee:
 ## o guizo da casa do frisbee, o da rua do meio, que tem uma janela para a rua e outra
-## para dentro da jaula (a chama para nas tochas delas), as tochas (a chama acende só a do
-## canto e o frisbee leva o fogo ao fundo dos corredores), o do nicho do poço e o das duas
-## janelas da torre. Cada golpe troca as cercas da dungeon inteira. Por fim, confere
-## o cão de guarda: de pé a espada não fere, o frisbee de costas não o derruba, o frisbee na
-## cara durante a investida derruba, derrubado a espada fere, levantado o aviso é mais
-## curto, e parado em nenhum canto o Giorgino escapa dele. Cada conferência imprime uma
-## linha, e a última diz quantas falharam. Não muda nada no projeto.
+## para dentro da jaula (a chama para nas tochas delas), o do nicho do poço e o das duas
+## janelas da torre. Cada golpe troca as cercas da dungeon inteira. As três piras das tochas se
+## acendem com a chama, numa volta em torno do buraco. Por fim, confere a pantera: eriçada,
+## nada a fere, nem o frisbee, e ela aponta os encaixes das paredes. O frisbee entra em cada um
+## dos três, fica preso, e só então a espada fere. O encaixe usado se fecha até outro ser usado,
+## o frisbee sempre volta, e parado em nenhum canto o Giorgino escapa dela. Cada conferência
+## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const KENNEL := "res://world/kennel/kennel_data.gd"
 ## Botão em que o teste põe o frisbee. A chama fica no Y, como num jogo novo.
@@ -248,27 +248,47 @@ func _check_well() -> void:
 	_expect("poço: o frisbee toca o guizo do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
 
 
-## Tochas: a chama acende só a do canto, e o frisbee em brasa leva o fogo às do fundo dos
-## dois corredores.
+## Tochas: o frisbee passa pela pira acesa sem levar o fogo, e a volta em torno do buraco, pelos
+## botões, cabe no tempo de uma pira com folga.
 func _check_torches() -> void:
 	var kind := ChapterMap.Block.TORCH_DOOR
 	var torches := {}
 	for torch: TimedTorch in _in_room(_room_of(TORCHES), TimedTorch):
 		torches[ChapterMap.cell_of(torch.global_position) - TORCHES] = torch
-	_expect("tochas: três nos corredores", torches.size() == 3)
-	var corner: TimedTorch = torches[Vector2i(14, 4)]
-	var north: TimedTorch = torches[Vector2i(14, 1)]
-	var west: TimedTorch = torches[Vector2i(10, 4)]
-	await _go(TORCHES + Vector2i(14, 6), Vector2.UP)
+	_expect("tochas: três em volta do buraco", torches.size() == 3)
+	var west: TimedTorch = torches[Vector2i(6, 10)]
+	await _go(TORCHES + Vector2i(12, 10), Vector2.LEFT)
+	await _throw()
+	_expect("tochas: o frisbee não acende nada", not west.lit)
 	await _fire()
-	_expect("tochas: a chama acende a do canto", corner.lit)
-	_expect("tochas: a chama não chega às do fundo", not north.lit and not west.lit)
+	_expect("tochas: a chama acende a do oeste", west.lit)
 	await _throw()
-	_expect("tochas: o frisbee acende a do norte", north.lit)
-	_expect("tochas: a porta segue fechada", _doors(TORCHES, kind, false))
-	await _go(TORCHES + Vector2i(16, 4), Vector2.LEFT, 2)
-	await _throw()
-	_expect("tochas: o frisbee acende a do oeste e a porta abre", _doors(TORCHES, kind))
+	_expect("tochas: o frisbee passa por ela e volta", _bone() == null)
+	await _frames(GameMath.ticks(west.burn_time))
+	_expect("tochas: sozinha, ela se apaga", not west.lit)
+	await _fire()
+	var start := Clock.tick
+	await _walk_by([Vector2i(12, 11), Vector2i(20, 11), Vector2i(20, 8), Vector2i(21, 8)])
+	await _hold(FIRE_BUTTON, 2)
+	await _walk_by([Vector2i(20, 8), Vector2i(20, 6)])
+	await _hold(FIRE_BUTTON, 2)
+	while not _doors(TORCHES, kind) and Clock.tick - start < 300:
+		await _frames(1)
+	print("  tochas: a volta leva %d ticks de %d" % [Clock.tick - start, 240])
+	_expect("tochas: a volta acende as três e a porta abre", _doors(TORCHES, kind))
+
+
+## Anda pelos botões de uma casa a outra da sala das tochas, uma direção por vez.
+func _walk_by(stops: Array[Vector2i]) -> void:
+	for stop: Vector2i in stops:
+		var gap := _center(TORCHES + stop) - _player.global_position
+		while absf(gap.x) > 4.0 or absf(gap.y) > 4.0:
+			var way := (
+				Vector2(signf(gap.x), 0.0) if absf(gap.x) > 4.0 else Vector2(0.0, signf(gap.y))
+			)
+			var button := MOVES[0 if way.x < 0.0 else 1 if way.x > 0.0 else 2 if way.y < 0.0 else 3]
+			await _hold(button, 1)
+			gap = _center(TORCHES + stop) - _player.global_position
 
 
 ## Torre: o guizo roxo do alto da rua abre a porta, e o das cercas se acerta pelas duas
@@ -285,69 +305,158 @@ func _check_tower() -> void:
 	_expect("torre: a janela do sul a fecha de novo", _fences(TOWER, false))
 
 
-## Espera o cão chegar a um estado, até um limite de quadros.
-func _wait_state(dog: GuardDog, state: Boss.State, limit: int) -> bool:
+## Espera a pantera chegar a um estado, até um limite de quadros.
+func _wait_state(cat: Panther, state: Boss.State, limit := 300) -> bool:
 	for _i: int in limit:
-		if dog.get("_state") == state:
+		if cat.get("_state") == state:
 			return true
 		await get_tree().physics_frame
 	return false
 
 
 func _check_boss() -> void:
-	var front := DEN + Vector2i(10, 8)
-	await _go(front, Vector2.UP)
-	var dogs := _in_room(_room_of(DEN), GuardDog)
-	_expect("cão: está na sala", dogs.size() == 1)
-	if dogs.is_empty():
+	await _go(DEN + Vector2i(10, 8), Vector2.UP)
+	var cats := _in_room(_room_of(DEN), Panther)
+	_expect("pantera: está na sala", cats.size() == 1)
+	if cats.is_empty():
 		return
-	var dog: GuardDog = dogs[0]
-	var full := dog.health
-	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-	dog.take_hit(1, Vector2.UP, Hit.Kind.BLAST)
-	_expect("cão: de pé, espada e bomba não ferem", dog.health == full)
-	# O frisbee de costas: com o cão correndo para baixo, um disco que vem de
-	# cima, na mesma direção da corrida, não derruba.
-	_expect("cão: agacha para investir", await _wait_state(dog, Boss.State.CHARGE_WINDUP, 180))
+	var cat: Panther = cats[0]
+	var sockets := {}
+	for socket: DiscSocket in get_tree().get_nodes_in_group(DiscSocket.GROUP):
+		sockets[socket.side] = socket
+	_expect("encaixes: um em cada parede sem porta", _sides_of(sockets) == "norte oeste leste")
+	_expect("encaixes: fechados até ela acordar", _open_sides(sockets) == "")
+	await _wait_state(cat, Boss.State.APPROACH)
+	_expect("encaixes: ela acorda, e os três se abrem", _open_sides(sockets) == "norte oeste leste")
+	await _check_refusal(cat)
+	await _check_socket(cat, sockets, Vector2i(9, 5), Vector2.UP, "oeste leste")
+	await _check_socket(cat, sockets, Vector2i(5, 5), Vector2.LEFT, "norte leste")
+	await _check_socket(cat, sockets, Vector2i(14, 4), Vector2.RIGHT, "norte oeste")
+	await _check_way_out(cat, sockets)
+	await _check_reach(cat)
+	await _check_doorway(cat)
+	await _check_end(cat, sockets)
+
+
+func _sides_of(sockets: Dictionary) -> String:
+	var names := {Vector2.UP: "norte", Vector2.LEFT: "oeste", Vector2.RIGHT: "leste"}
+	var found: Array[String] = []
+	for side: Vector2 in names:
+		if sockets.has(side):
+			found.append(names[side])
+	return " ".join(found)
+
+
+func _open_sides(sockets: Dictionary) -> String:
+	var open := {}
+	for side: Vector2 in sockets:
+		if sockets[side].get("_state") == DiscSocket.State.OPEN:
+			open[side] = true
+	return _sides_of(open)
+
+
+## Eriçada, nada a fere, e o primeiro golpe que ela rebate aponta os três encaixes.
+func _check_refusal(cat: Panther) -> void:
+	var full := cat.health
+	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	await _frames(1)
+	_expect("pantera: rebate a espada e aponta os encaixes", _in_chapter(SparkThread).size() == 3)
+	cat.take_hit(1, Vector2.UP, Hit.Kind.BLAST)
 	var bone := Boomerang.new()
 	bone.direction = Vector2.DOWN
 	bone.thrower = _player
 	_player.get_parent().add_child(bone)
-	bone.global_position = dog.global_position + Vector2(0.0, -40.0)
+	bone.global_position = cat.global_position + Vector2(0.0, -40.0)
 	await _frames(12)
-	_expect("cão: o frisbee de costas não derruba", not dog.is_stunned())
-	await _frames(60)
-	# Agora de frente: o Giorgino embaixo, virado para cima, joga no aviso.
-	await _go(front, Vector2.UP)
-	var stunned := false
-	var warning := 0
-	if await _wait_state(dog, Boss.State.CHARGE_WINDUP, 240):
-		var direction: Vector2 = dog.get("_charge_direction")
-		_expect("cão: investe na direção do Giorgino", direction == Vector2.DOWN)
-		warning = dog.call("_state_ticks")
+	_expect("pantera: o frisbee nela não faz nada", cat.health == full and not cat.is_charmed())
+	while _bone():
+		await _frames(1)
+
+
+## O frisbee jogado pelo botão numa parede: fica preso, a pantera para e olha para ele, a espada
+## fere, um golpe de cada vez, e ele volta sozinho à mão.
+func _check_socket(
+	cat: Panther, sockets: Dictionary, from: Vector2i, side: Vector2, open: String
+) -> void:
+	var wall := _sides_of({side: true})
+	var full := cat.health
+	var warning: int = cat.call("_windup_ticks")
+	_send_away(cat, from)
+	await _go(DEN + from, side)
+	_send_away(cat, from)
+	await _hold(BONE_BUTTON, 2)
+	for _i: int in 90:
+		if cat.is_charmed():
+			break
+		await _frames(1)
+	var socket: DiscSocket = sockets[side]
+	_expect("%s: o frisbee fica preso e ela para" % wall, cat.is_charmed())
+	_expect("%s: é o encaixe dessa parede" % wall, DiscSocket.holding(cat) == socket)
+	_expect("%s: ela olha para ele" % wall, _watches(cat, socket))
+	_expect("%s: os outros dois ficam abertos" % wall, _open_sides(sockets) == open)
+	await _hold(BONE_BUTTON, 2)
+	_expect("%s: com ele preso não sai outro" % wall, _count_bones() == 1)
+	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	_expect("%s: a espada fere, um golpe por vez" % wall, cat.health == full - 1)
+	while DiscSocket.holding(cat):
+		await _frames(1)
+	await _frames(2)
+	_expect("%s: solto, ela se eriça de novo" % wall, not cat.is_charmed())
+	_expect("%s: e esse encaixe se fecha" % wall, _open_sides(sockets) == open)
+	for _i: int in FLIGHT_LIMIT:
+		if _bone() == null:
+			break
+		await _frames(1)
+	_expect("%s: o frisbee volta à mão" % wall, _bone() == null)
+	var shorter: int = cat.call("_windup_ticks")
+	print("  pantera: aviso de %d ticks, e depois, %d" % [warning, shorter])
+	_expect("%s: ela avisa por menos tempo" % wall, shorter < warning or shorter == 36)
+
+
+## Leva a pantera ao canto do sul mais longe de uma casa, trotando, para o lance sair em paz.
+func _send_away(cat: Panther, from: Vector2i) -> void:
+	cat.global_position = _center(DEN + Vector2i(17 if from.x < 10 else 2, 8))
+	cat.velocity = Vector2.ZERO
+	cat.call("_enter", Boss.State.APPROACH)
+
+
+func _watches(cat: Panther, socket: DiscSocket) -> bool:
+	var look: Vector2 = cat.get("_drawn_look")
+	return look.dot(cat.global_position.direction_to(socket.global_position)) > 0.7
+
+
+func _count_bones() -> int:
+	return get_tree().get_nodes_in_group("boomerangs").size()
+
+
+## Quem sai da sala com o frisbee preso o recebe de volta, e a luta recomeça do zero. Num encaixe
+## fechado ele só bate e volta.
+func _check_way_out(cat: Panther, sockets: Dictionary) -> void:
+	for stop: Array in [[Vector2i(14, 4), Vector2.RIGHT], [Vector2i(5, 5), Vector2.LEFT]]:
+		_send_away(cat, stop[0])
+		await _go(DEN + stop[0], stop[1])
+		_send_away(cat, stop[0])
 		await _hold(BONE_BUTTON, 2)
-		for _i: int in 90:
-			if dog.is_stunned():
-				stunned = true
-				break
-			await get_tree().physics_frame
-	_expect("cão: o frisbee na cara derruba", stunned)
-	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-	_expect("cão: derrubado, a espada fere", dog.health == full - 1)
-	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-	_expect("cão: um golpe por vez", dog.health == full - 1)
-	await _frames(GameMath.ticks(dog.stun_time) + 10)
-	_expect("cão: levanta depois do tempo", not dog.is_stunned())
-	await _wait_state(dog, Boss.State.CHARGE_WINDUP, 240)
-	var shorter: int = dog.call("_state_ticks")
-	print("  cão: aviso de %d ticks, e depois de cair, %d" % [warning, shorter])
-	_expect("cão: depois de cair, avisa por menos tempo", shorter < warning and shorter >= 36)
-	await _check_reach(dog)
+		if stop[1] == Vector2.RIGHT:
+			while _bone():
+				await _frames(1)
+			_expect("encaixes: o fechado não prende o frisbee", not cat.is_charmed())
+	while _bone() and not DiscSocket.holding(cat):
+		await _frames(1)
+	_expect("saída: o frisbee está preso", DiscSocket.holding(cat) != null)
+	await _go(STREET_NORTH + Vector2i(9, 4), Vector2.UP)
+	await _frames(FLIGHT_LIMIT)
+	_expect("saída: longe da sala, ele volta à mão", _bone() == null)
+	_expect("saída: a pantera se refaz", cat.health == cat.max_health)
+	_expect("saída: os encaixes se fecham", _open_sides(sockets) == "")
+	await _go(DEN + Vector2i(10, 8), Vector2.UP)
+	await _wait_state(cat, Boss.State.APPROACH)
 
 
-## Parado de lado, longe da linha em que o cão corre, ou encolhido no vão da porta, o
-## Giorgino apanha: o cão trota até a reta dele, e o focinho entra no vão.
-func _check_reach(dog: GuardDog) -> void:
+## Parado de lado, longe da linha em que ela corre, ou encolhido no vão da porta, o
+## Giorgino apanha: a pantera trota até a reta dele, e o focinho entra no vão.
+func _check_reach(cat: Panther) -> void:
 	_player.invulnerable = false
 	var corner := Vector2(DEN) * TILE
 	var spots := {
@@ -356,12 +465,73 @@ func _check_reach(dog: GuardDog) -> void:
 		"no vão da porta": corner + Vector2(10.0, 9.9) * TILE,
 	}
 	for spot: String in spots:
-		dog.reset()
+		cat.reset()
 		await _place(spots[spot])
 		var waited := 0
 		while _player.health == _player.max_health and waited < 600:
 			waited += 1
 			await _frames(1)
-		_expect("cão: alcança quem fica parado %s" % spot, _player.health < _player.max_health)
+		_expect("pantera: alcança quem fica parado %s" % spot, _player.health < _player.max_health)
 		await _frames(GameMath.ticks(_player.invincibility_time))
 	_player.invulnerable = true
+
+
+## A investida que pega o Giorgino de costas para a porta não o joga para fora da sala, o que
+## recomeçaria a luta.
+func _check_doorway(cat: Panther) -> void:
+	cat.reset()
+	cat.set_physics_process(true)
+	await _place(Vector2(DEN) * TILE + Vector2(10.0, 9.0) * TILE)
+	_player.take_hit(cat.charge_damage, Vector2.DOWN)
+	while _player.is_knocked_back():
+		await _frames(1)
+	var room := Rect2(_room_of(DEN))
+	_expect(
+		"pantera: o golpe na porta não tira o Giorgino da sala",
+		room.has_point(_player.global_position / TILE)
+	)
+	# E dali ele entra de volta, mesmo que ela o morda no vão.
+	await _place(Vector2(DEN) * TILE + Vector2(10.0, 9.9) * TILE)
+	_player.invulnerable = false
+	_player.health = _player.max_health
+	while _player.health == _player.max_health:
+		await _frames(1)
+	_player.invulnerable = true
+	Input.action_press(&"move_up")
+	var ticks := 0
+	while _player.global_position.y > (DEN.y + 7) * TILE and ticks < 240:
+		ticks += 1
+		await _frames(1)
+	Input.action_release(&"move_up")
+	_expect("pantera: quem ela morde no vão da porta consegue voltar", ticks < 240)
+
+
+## Vencida ela, os encaixes se fecham de vez. E quem cai com o frisbee preso não o perde: ele
+## sai do encaixe, e a mão fica livre para o próximo lance.
+func _check_end(cat: Panther, sockets: Dictionary) -> void:
+	await _wait_state(cat, Boss.State.APPROACH)
+	cat.take_hit(1, Vector2.UP)
+	_send_away(cat, Vector2i(9, 5))
+	await _go(DEN + Vector2i(9, 5), Vector2.UP)
+	_send_away(cat, Vector2i(9, 5))
+	await _hold(BONE_BUTTON, 2)
+	while _bone() and not cat.is_charmed():
+		await _frames(1)
+	_expect("fim: ela está presa pelo frisbee", cat.is_charmed())
+	cat.health = 1
+	cat.take_hit(1, Vector2.UP)
+	await _frames(2)
+	_expect("fim: vencida, solta o frisbee", DiscSocket.holding(_player) == null)
+	_expect("fim: e os encaixes se fecham", _open_sides(sockets) == "")
+	while _bone():
+		await _frames(1)
+	DiscSocket.set_all(_player, true)
+	await _hold(BONE_BUTTON, 2)
+	while _bone() and not DiscSocket.holding(_player):
+		await _frames(1)
+	_expect("derrota: o frisbee está preso", DiscSocket.holding(_player) != null)
+	_player.invulnerable = false
+	_player.take_hit(_player.health * 10, Vector2.DOWN)
+	await _frames(4)
+	_expect("derrota: ele sai do encaixe", _player.is_dead() and _bone() == null)
+	_expect("derrota: e nenhum encaixe fica com ele", DiscSocket.holding(_player) == null)

@@ -1530,13 +1530,56 @@ def wall_slam():
     return finish(mix(body, at(stones(0.55, 12, 300.0, 1700.0, 1.3), 0.09), 0.35 * rubble(0.6, 20, 0.12)))
 
 
+def tooth(pitch, seconds, half_life):
+    """Um dente de ferro que entra no lugar."""
+    return mix(
+        0.7 * iron(pitch, seconds, half_life),
+        0.55 * click(0.004, 2200.0),
+        0.6 * weight(120.0, 1000.0, 0.08, 0.013),
+    )
+
+
 @recipe
-def bonk():
-    """Frisbee na cabeça do cão de guarda: a pancada oca e o corpo que cai."""
-    skull = 0.7 * struck((370.0, 742.0, 1290.0), 0.2, 0.034, 1.0, 0.8)
-    knock = mix(skull, 0.7 * burst(0.02, 2200.0, 0.004), 0.5 * weight(150.0, 900.0, 0.08, 0.014))
-    drop = mix(weight(58.0, 520.0, 0.26, 0.04), 0.5 * burst(0.09, 900.0, 0.02))
-    return finish(mix(knock, at(0.9 * drop, 0.26)))
+def disc_lock():
+    """O frisbee entra no encaixe da parede e trava: a borracha segura o disco, um dente pega e, no
+    tick 6, o ferrolho grande fecha. A chapa canta baixinho si e mi, do tom da luta."""
+    rubber = mix(burst(0.06, 900.0, 0.012), 0.6 * disc(560.0), 0.7 * weight(92.0, 800.0, 0.14, 0.024))
+    bolt = mix(tooth(290.0, 0.26, 0.03), 0.55 * clang(300.0, 0.32, 0.034), 0.6 * wood(118.0, 0.2, 0.032))
+    ring = 0.1 * mix(
+        *(level * tone(pitch, 0.5) * decay(0.5, 0.1) for pitch, level in ((493.88, 1.0), (659.26, 0.8)))
+    )
+    return finish(
+        mix(0.8 * rubber, at(0.6 * tooth(410.0, 0.12, 0.014), 0.045), at(mix(1.1 * bolt, ring), 0.105))
+    )
+
+
+@recipe
+def disc_loose():
+    """O frisbee treme no encaixe por 40 ticks, cada vez mais depressa e mais forte, até se soltar."""
+
+    def rattle():
+        shell = struck(
+            [pitch * _rng.uniform(0.95, 1.05) for pitch in (780.0, 1264.0, 2004.0)], 0.05, 0.006, 0.5, 0.25
+        )
+        slot = mix(0.5 * iron(330.0 * _rng.uniform(0.95, 1.05), 0.05, 0.007), 0.35 * click(0.003, 2200.0))
+        return mix(0.35 * shell, slot, 0.3 * weight(130.0, 900.0, 0.03, 0.006))
+
+    shakes, time, gap = [], 0.0, 0.082
+    while time < 0.655:
+        shakes.append(at(rattle() * (0.35 + time) * _rng.uniform(0.75, 1.0), time))
+        time += gap * _rng.uniform(0.88, 1.12)
+        gap = max(0.032, 0.91 * gap)
+    return finish(mix(*shakes))
+
+
+@recipe
+def disc_free():
+    """O encaixe solta o frisbee: o ferrolho recua, o disco pula para fora, e a tampa corre e fecha."""
+    bolt = 0.8 * tooth(410.0, 0.12, 0.014)
+    pop = mix(0.7 * disc(700.0), 0.8 * band(noise(0.12), ramp(700.0, 1400.0, 0.12), 1.2) * hump(0.12, 0.3))
+    lid = 1.2 * low(scrape(0.14, 420.0, 300.0, 0.8, 26.0), 1500.0) * hump(0.14, 0.6)
+    close = mix(0.9 * tooth(250.0, 0.24, 0.028), 0.5 * wood(112.0, 0.2, 0.03))
+    return finish(mix(bolt, at(pop, 0.05), at(lid, 0.13), at(close, 0.27)))
 
 
 def wing(seconds, deep, sweep, level, snap):
@@ -1715,13 +1758,18 @@ def boomerang_catch():
     return finish(mix(palm, at(0.7 * mix(rim, edge), 0.012)))
 
 
+def disc(frequency):
+    """O plástico grosso do frisbee, batido."""
+    shell = 0.8 * struck((frequency, frequency * 1.62, frequency * 2.57), 0.08, 0.011, 0.5, 0.2)
+    return mix(shell, 0.9 * burst(0.02, 3000.0, 0.004))
+
+
 @recipe
 def boomerang_bounce():
     """O disco bate em coisa dura e quica: plástico grosso, seco."""
 
     def tap(frequency):
-        shell = 0.8 * struck((frequency, frequency * 1.62, frequency * 2.57), 0.08, 0.011, 0.5, 0.2)
-        return mix(shell, 0.9 * burst(0.02, 3000.0, 0.004), 0.5 * weight(140.0, 1000.0, 0.05, 0.01))
+        return mix(disc(frequency), 0.5 * weight(140.0, 1000.0, 0.05, 0.01))
 
     return finish(mix(tap(830.0), at(0.55 * tap(990.0), 0.07), at(0.3 * tap(930.0), 0.115)))
 
@@ -2131,25 +2179,60 @@ def cerberus_charge_warn():
     return finish(fit(mix(heads / np.max(np.abs(heads)), paws), seconds))
 
 
-@recipe
-def hound_wake():
-    """Cão de guarda que acorda: a corrente se arrasta, o rosnado cresce, e ele late. É curto,
-    porque ele já avisa a primeira investida assim que se levanta."""
-    seconds = 0.62
-    links = ((330.0, 0.9, 0.0), (375.0, 0.6, 0.07), (300.0, 0.8, 0.15), (350.0, 0.5, 0.23))
-    chain = mix(*(at(level * 0.7 * iron(pitch, 0.14, 0.022), when) for pitch, level, when in links))
-    mouth = ((400.0, 1.0, 4.0), (715.0, 0.8, 5.0), (1115.0, 0.55, 6.0), (1910.0, 0.2, 5.0))
-    growl = throat(ramp(92.0, 150.0, seconds), mouth, 0.4, 0.14, 0.5) * shudder(seconds, 34.0, 0.85)
-    growl = low(growl, 2600.0) * curve(seconds, (0.0, 0.2), (0.7, 1.0), (1.0, 0.8))
-    return finish(mix(0.8 * low(chain, 3500.0), at(growl, 0.12), at(1.1 * bark(285.0, 0.82, 0.19), 0.72)))
+def panther(seconds, notes, gape=0.42, grit=1.7):
+    """Felino grande de boca aberta: menos fundo que o leão da Sentinela, a boca mais larga e o ar
+    que arranha. notes são os pontos da curva do tom, e gape, quando a boca se abre mais."""
+    jaw = curve(seconds, (0.0, 0.1), (gape, 1.0), (0.75, 0.7), (1.0, 0.0))
+    shut, wide = (420.0, 1080.0, 2500.0), (900.0, 1680.0, 3200.0)
+    tones = (closed + (opened - closed) * jaw for closed, opened in zip(shut, wide))
+    mouth = tuple(zip(tones, (1.0, 0.95, 0.5), (2.3, 2.7, 3.0)))
+    voice = throat(curve(seconds, *notes), mouth, grit, 0.24, 0.75, 0.6) * shudder(seconds, 45.0, 0.45)
+    return np.tanh(1.8 * low(voice, 4200.0)) * curve(seconds, (0.0, 0.2), (0.25, 1.0), (0.6, 0.9), (1.0, 0.0))
+
+
+def rumble(seconds, pitch_from, pitch_to, rate):
+    """O rosnado de boca fechada, que bate dentro do peito e cresce até ela abrir."""
+    mouth = ((310.0, 1.0, 2.4), (690.0, 0.7, 3.2), (1350.0, 0.35, 4.0))
+    voice = throat(ramp(pitch_from, pitch_to, seconds), mouth, 0.6, 0.2, 0.6, 0.8)
+    return low(voice * shudder(seconds, rate, 0.85), 2400.0)
+
+
+def spit_out():
+    """A bufada de gato, de dentes à mostra."""
+    return 0.35 * hush(0.24, ((2500.0, 1.0, 1.1), (4100.0, 0.8, 1.3)), 0.02, 0.05, 0.045, 0.5)
+
+
+def purr(seconds, rate):
+    """Ronronar: a garganta treme rate vezes por segundo, com o ar passando."""
+    mouth = ((250.0, 1.0, 2.0), (540.0, 0.7, 2.6), (1150.0, 0.3, 3.0))
+    voice = throat(ramp(92.0, 84.0, seconds), mouth, 0.9, 0.16, 0.4, 0.7) * shudder(seconds, rate, 0.97)
+    return low(voice, 1700.0) * hump(seconds, 0.45) ** 0.6
 
 
 @recipe
-def hound_warn():
-    """Cão de guarda de dentes à mostra: o rosnado sobe, e ele late duas vezes."""
-    chest = ((170.0, 1.0), (390.0, 0.9), (820.0, 0.55), (1500.0, 0.25))
-    growl = chitter(0.46, 31.0, 44.0, chest, 2.6, 5.0) * curve(0.46, (0.0, 0.35), (0.7, 1.0), (1.0, 0.5))
-    return finish(mix(0.8 * growl, at(0.9 * bark(265.0, 0.82), 0.37), at(bark(285.0, 0.82, 0.19), 0.59)))
+def panther_wake():
+    """Pantera que acorda: o rosnado cresce de boca fechada, ela a escancara e bufa. É curto, porque
+    ela já avisa a primeira investida assim que se levanta."""
+    grow = 0.7 * rumble(0.5, 72.0, 96.0, 27.0) * curve(0.5, (0.0, 0.1), (0.8, 1.0), (1.0, 0.7))
+    roar_out = panther(0.55, ((0.0, 118.0), (0.35, 205.0), (0.65, 168.0), (1.0, 96.0)))
+    return finish(low(mix(grow, at(roar_out, 0.33), at(spit_out(), 0.68)), 3600.0))
+
+
+@recipe
+def panther_warn():
+    """Pantera de dentes à mostra: o rosnado preso vira rugido e acaba numa bufada, antes de ela
+    partir."""
+    grow = 0.7 * rumble(0.26, 84.0, 118.0, 28.0) * curve(0.26, (0.0, 0.3), (0.8, 1.0), (1.0, 0.6))
+    roar_out = panther(0.55, ((0.0, 128.0), (0.35, 218.0), (0.65, 182.0), (1.0, 106.0)))
+    return finish(low(mix(grow, at(roar_out, 0.14), at(spit_out(), 0.48)), 3400.0))
+
+
+@recipe
+def panther_charmed():
+    """Pantera hipnotizada pelo frisbee preso: o rosnado se desfaz, e ela ronrona duas vezes."""
+    fade = curve(0.34, (0.0, 0.5), (0.15, 1.0), (1.0, 0.0))
+    growl = panther(0.34, ((0.0, 190.0), (0.3, 165.0), (1.0, 78.0)), 0.15, 1.2) * fade
+    return finish(mix(growl, at(1.2 * purr(0.46, 24.0), 0.27), at(purr(0.4, 27.0), 0.73)))
 
 
 def cackle(syllables):

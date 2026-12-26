@@ -100,9 +100,11 @@ def _forest():
             if cy == L.HEIGHT - 1:
                 continue
             found.append((_unlike(_kind(fx / T, fy / T, rng), fx, fy, found), fx, fy))
-    # Moitas fecham as casas de mata da penúltima linha.
+    # Moitas na beira das casas de mata da penúltima linha, onde não há tronco: elas se
+    # atravessam, e quem barra ali é a mata da última.
+    trunks = {(int(x // T), int((y - 1) // T)) for _name, x, y in found}
     for x in range(2, L.WIDTH - 2):
-        if wild[L.HEIGHT - 2, x]:
+        if wild[L.HEIGHT - 2, x] and (x, L.HEIGHT - 2) not in trunks:
             found.append((("bush_a", "bush_b", "bush_flower")[x % 3], _grid((x + 0.5) * T), (L.HEIGHT - 1) * T - 9))
     return found
 
@@ -132,7 +134,8 @@ def split():
         low_x, low_y, high_x, high_y = picture(name)[2]
         boxes.append((x + low_x, y + low_y, x + high_x, y + high_y))
     walk = np.argwhere(L.cells(".,@S"))
-    loose = [False] * len(everything)
+    # A moita balança quando alguém passa por dentro dela.
+    loose = [name.startswith("bush") for name, _x, _y in everything]
     for i, (name, x, y) in enumerate(everything):
         left, top, right, bottom = boxes[i]
         for cy, cx in walk:
@@ -394,7 +397,7 @@ def script(nodes, painted, growing):
         "## tools/pixel/world/layout.py e rode de novo.",
         "##",
         '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,',
-        '## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os',
+        '## "~" água, "o" objeto, "." grama, "," caminho, ponte e escada, os',
         "## algarismos as entradas (duas casas cada, com o número do capítulo), \"h\" a porta",
         '## da casa do Giorgino, "@" o início e as letras dos inimigos de',
         "## progression/map_legend.gd.",

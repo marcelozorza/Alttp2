@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://blbsc8i8e3sl3"
-path="res://.godot/imported/hound_warn.wav-306ea577e58b8107fd9847ac580d33de.sample"
+uid="uid://bqmplspem7s08"
+path="res://.godot/imported/disc_lock.wav-5511d4f29c6e3ca19b229e0a9c4f92a2.sample"
 
 [deps]
 
-source_file="res://audio/sfx/hound_warn.wav"
-dest_files=["res://.godot/imported/hound_warn.wav-306ea577e58b8107fd9847ac580d33de.sample"]
+source_file="res://audio/sfx/disc_lock.wav"
+dest_files=["res://.godot/imported/disc_lock.wav-5511d4f29c6e3ca19b229e0a9c4f92a2.sample"]
 
 [params]
 

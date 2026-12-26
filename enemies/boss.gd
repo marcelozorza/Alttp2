@@ -51,8 +51,9 @@ const ARENA_GAP := 0.5
 ## Quanto a investida alcança os pés de quem está fora da arena, no vão da porta.
 const DOORWAY_REACH := 11.0
 ## Distância, em pixels, em que a tela sempre mostra o chefe inteiro o bastante para o
-## aviso da investida ser visto (world/camera_follow.gd).
-const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
+## aviso da investida ser visto. A câmera guarda mais do que isto dos dois lados
+## (world/camera_follow.gd).
+const SEEN_FROM := 6.0 * ChapterMap.TILE
 
 ## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
 ## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.

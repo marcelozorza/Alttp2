@@ -161,8 +161,9 @@ const SOUNDS := {
 	&"cerberus_wake": [-3.0, 0.0],
 	&"cerberus_warn": [-6.3, 0.03],
 	&"cerberus_charge_warn": [-3.7, 0.03],
-	&"hound_wake": [-6.0, 0.0],
-	&"hound_warn": [-7.6, 0.03],
+	&"panther_wake": [-5.5, 0.0],
+	&"panther_warn": [-7.4, 0.03],
+	&"panther_charmed": [-3.3, 0.0],
 	&"scarecrow_wake": [-5.6, 0.0],
 	&"scarecrow_warn": [-5.0, 0.03],
 	&"scarecrow_charge_warn": [-7.7, 0.03],
@@ -189,11 +190,13 @@ const SOUNDS := {
 	&"shell_regrow": [-3.5, 0.0],
 	&"stone_regrow": [-5.0, 0.03],
 	&"boss_die": [-2.4, 0.0],
-	# O que é só de um chefe: o cão que bate na parede e o frisbee na cara dele, o anel do
-	# espantalho, as asas e o pouso da gárgula, a toupeira, o que cai do teto e a armadura do
-	# Rei de Ferro, que se refaz em brasa e chia quando esfria.
+	# O que é só de um chefe: a pantera que bate na parede e o frisbee que trava no encaixe,
+	# treme e se solta, o anel do espantalho, as asas e o pouso da gárgula, a toupeira, o que
+	# cai do teto e a armadura do Rei de Ferro, que se refaz em brasa e chia quando esfria.
 	&"wall_slam": [-2.0, 0.03],
-	&"bonk": [0.0, 0.0],
+	&"disc_lock": [-0.3, 0.02],
+	&"disc_loose": [-3.0, 0.0],
+	&"disc_free": [-2.3, 0.03],
 	&"ring_relight": [-5.0, 0.03],
 	&"wing_beat": [-4.0, 0.03],
 	&"wing_flap": [-11.3, 0.06],

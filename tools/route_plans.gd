@@ -217,10 +217,11 @@ const KENNEL := [
 	["push", Vector2i(20, 29), LEFT, 400],
 	["throw", Vector2i(15, 28), UP],
 	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
-	# Tochas: a chama na do canto, e o frisbee leva o fogo às duas do fundo.
-	["fire", Vector2i(14, 12), UP],
-	["throw", Vector2i(14, 12), UP],
-	["throw", Vector2i(16, 10), LEFT],
+	# Tochas: a do oeste, a volta por baixo do buraco, a do leste e a do norte.
+	["flame", Vector2i(12, 16), LEFT],
+	["flame", Vector2i(20, 14), RIGHT],
+	["flame", Vector2i(20, 12), UP],
+	["wait", 30],
 	["expect", Vector2i(0, 6), ChapterMap.Block.TORCH_DOOR],
 	["chest", "F"],
 	["chest", "H"],

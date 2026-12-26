@@ -128,8 +128,10 @@ var _columns := {}
 ## O lugar de cada tocha, bandeira e janela, em pixels do mundo. No fim entram os das peças
 ## grandes, das luminárias dos lados e dos enfeites de canto.
 var _hung: Array[Rect2] = []
-## E das casas de portão e de escada entre andares, com as ombreiras.
+## E das casas de portão e de escada entre andares, com as ombreiras, e das dos encaixes do
+## frisbee.
 var _arches: Array[Rect2] = []
+var _sockets: Array[Rect2] = []
 
 
 func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape) -> void:
@@ -145,6 +147,8 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
 			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
+	for place: Rect2i in DiscSocket.places_in(map, area).values():
+		_sockets.append(ChapterMap.pixels_of(place))
 	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
 	_hangings = look.fitting(look.hangings, hosts)
 	_standing = look.fitting(look.furniture, hosts)
@@ -429,7 +433,11 @@ func _hang(texture: Texture2D, x: float, y: int) -> void:
 	var corner := Vector2(x * tile - size.x / 2.0, maxf(top, area.position.y * tile))
 	corner = ArtTexture.snap(corner)
 	var place := Rect2(corner, size)
-	if lair_place.intersects(place) or _is_covered(place, Vector2i(floori(x), y + 1)):
+	if (
+		_sockets.any(place.intersects)
+		or lair_place.intersects(place)
+		or _is_covered(place, Vector2i(floori(x), y + 1))
+	):
 		return
 	if texture != look.sconce:
 		look.turns.take(texture, Vector2(x, y))
@@ -481,9 +489,10 @@ static func _cells_before(place: Rect2, y: int) -> Array[Vector2i]:
 	return ChapterMap.cells_in(Rect2i(from, y, to - from + 1, 1))
 
 
-## Verdadeiro onde a ombreira de um portão ou de uma escada taparia o que se pusesse ali.
+## Verdadeiro onde há um encaixe do frisbee, ou onde a ombreira de um portão ou de uma escada
+## taparia o que se pusesse ali.
 func _meets_arch(place: Rect2) -> bool:
-	return _arches.any(place.intersects)
+	return _arches.any(place.intersects) or _sockets.any(place.intersects)
 
 
 func _is_near_torch(corner: Vector2) -> bool:
@@ -556,6 +565,9 @@ func _light_sides(shape: WallShape, hosts: bool) -> void:
 				continue
 			var foot := (run.position.y + maxi(side, 0)) * tile - side * SIDE_LIFT
 			var count := maxi(1, roundi(run.size.x / SIDE_REACH))
+			# Uma de cada lado do encaixe, que fica no meio.
+			if _sockets:
+				count = maxi(count, 2)
 			var part := run.size.x * tile / count
 			var spots := range(count).map(func(i: int) -> float: return (i + 0.5) * part)
 			if hosts and look.side_windows and _open_sides(run, side, spots):
@@ -606,7 +618,7 @@ static func _turned(cell: Vector2i) -> Vector2i:
 
 ## Verdadeiro na parede em que não há coluna, arco nem nada pendurado ou na frente.
 func is_bare(place: Rect2) -> bool:
-	var filled := _hung + _arches
+	var filled := _hung + _arches + _sockets
 	for corner: Vector2 in piers:
 		filled.append(_place_of_pier(corner))
 	return not filled.any(place.intersects)
@@ -831,7 +843,8 @@ func _reaches(screen: Rect2i, y: int) -> Array[float]:
 
 
 ## Verdadeiro onde a peça cabe sem tapar passagem, tocha, janela nem nada do
-## jogo, e sem a ombreira de um arco por cima dela.
+## jogo, e sem a ombreira de um arco por cima dela. A da sala do chefe é desenhada em volta do
+## encaixe do frisbee, então ele não a impede.
 func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	var place := _place_of(piece, x, y, foot).grow_individual(AIR, 0.0, AIR, 0.0)
 	var from := ChapterMap.cell_of(place.position).x
@@ -849,7 +862,8 @@ func _fits(piece: Texture2D, x: float, y: int, foot: float) -> bool:
 	for one: Array in pedestals:
 		if place.intersects(Pedestal.place_of(one[0])):
 			return false
-	return not (_meets_arch(place) or _hung.any(place.intersects))
+	var blocks := _arches if piece == look.lair else _arches + _sockets
+	return not (blocks + _hung).any(place.intersects)
 
 
 ## Verdadeiro na casa de um ventilador ou de um cata-vento.
