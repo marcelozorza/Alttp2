@@ -56,6 +56,8 @@ func add(character: String, cell: Vector2i) -> bool:
 		&"torch", &"eye", &"pinwheel":
 			var parts: Array = TRIGGERS[entry[0]]
 			var trigger := (parts[0] as GDScript).new() as RoomTrigger
+			if trigger is TimedTorch:
+				(trigger as TimedTorch).lasts = _chapter.data.lasting_torches
 			_stand(trigger, center)
 			mechanisms.add_trigger(trigger, parts[1], room)
 		&"fan":

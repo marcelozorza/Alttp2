@@ -10,7 +10,7 @@ extends StaticBody2D
 @warning_ignore("unused_signal")
 signal changed
 
-## Ligado de vez. A tocha acesa apaga sozinha até a porta abrir.
+## Ligado de vez. A tocha com tempo apaga sozinha até a porta abrir.
 var held := false
 
 

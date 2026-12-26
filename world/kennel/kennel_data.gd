@@ -30,9 +30,10 @@ class_name KennelData
 ## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
 ##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
 ## - Tochas: duas piras, uma atrás de uma cerca azul e outra de uma laranja, e o guizo que as
-##   troca entre as duas, com o gradil na frente. Chama, frisbee e chama, antes que a primeira
-##   pira se apague. A chave F. O desenho é de Marcelo (2026-12-26). Antes o frisbee levava o
-##   fogo de uma pira a outra, e nada no jogo ensinava isso.
+##   troca entre as duas, com o gradil na frente. Chama, frisbee e chama, sem pressa: aqui a
+##   pira acesa não se apaga (LASTING_TORCHES). A chave F. O desenho é de Marcelo
+##   (2026-12-26). Antes o frisbee levava o fogo de uma pira a outra, e nada no jogo ensinava
+##   isso.
 ## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
 ##   que abre as tábuas do coração H, na rua do meio.
 ## - Torre: a prova de tudo, em espiral. A chave grande se vê da porta, pela grade verde, e
@@ -178,6 +179,9 @@ const GOAL_TOOLS := [Item.Id.BOOMERANG]
 
 ## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
 const ONE_CRYSTAL := true
+
+## A pira acesa não se apaga. A sala das tochas pede a ordem certa, e não pressa.
+const LASTING_TORCHES := true
 
 ## A porta das tochas pede o frisbee, além da chama: só ele alcança o guizo que troca as cercas
 ## das duas piras.

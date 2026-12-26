@@ -91,6 +91,8 @@ var slot_tools := {}
 ## O golpe em qualquer guizo troca as barreiras da dungeon inteira, e não só as da
 ## sala dele (ONE_CRYSTAL).
 var one_crystal := false
+## A pira acesa fica acesa, em vez de se apagar em segundos (LASTING_TORCHES).
+var lasting_torches := false
 
 
 ## Verdadeiro para as dungeons de teste do menu (TEST_SOURCES).
@@ -151,4 +153,5 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.drops = constants.get("DROPS", {})
 	data.slot_tools = constants.get("SLOT_TOOLS", {})
 	data.one_crystal = constants.get("ONE_CRYSTAL", false)
+	data.lasting_torches = constants.get("LASTING_TORCHES", false)
 	return data

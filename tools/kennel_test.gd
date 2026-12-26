@@ -263,9 +263,8 @@ func _check_well() -> void:
 	_expect("poço: o frisbee toca o guizo do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
 
 
-## Tochas: a pira de trás da cerca erguida não acende, o guizo só atende ao frisbee, a pira
-## acesa segue acesa quando a cerca dela sobe, e a volta inteira, pelos botões, cabe com folga
-## no tempo de uma pira.
+## Tochas: a pira de trás da cerca erguida não acende, o guizo só atende ao frisbee, e a pira
+## acesa não se apaga, nem com o tempo, nem quando a cerca dela sobe.
 func _check_torches() -> void:
 	var kind := ChapterMap.Block.TORCH_DOOR
 	var torches := _in_room(_room_of(TORCHES), TimedTorch)
@@ -285,10 +284,9 @@ func _check_torches() -> void:
 	await _go(TORCHES + stands[first], Vector2.UP)
 	await _fire()
 	_expect("tochas: a cerca baixa deixa a chama passar", near.lit)
-	await _frames(GameMath.ticks(near.burn_time))
-	_expect("tochas: sozinha, a pira se apaga", not near.lit and _doors(TORCHES, kind, false))
+	await _frames(GameMath.ticks(near.burn_time) * 2)
+	_expect("tochas: sozinha, ela segue acesa", near.lit and _doors(TORCHES, kind, false))
 	var start := Clock.tick
-	await _hold(FIRE_BUTTON, 2)
 	await _walk_by([Vector2i(14, 5), Vector2i(14, 4)])
 	await _hold(BONE_BUTTON, 2)
 	while _fences(TORCHES, first == 0) and Clock.tick - start < 300:
@@ -299,7 +297,6 @@ func _check_torches() -> void:
 	await _hold(FIRE_BUTTON, 2)
 	while not _doors(TORCHES, kind) and Clock.tick - start < 300:
 		await _frames(1)
-	print("  tochas: a volta leva %d ticks de %d" % [Clock.tick - start, GameMath.ticks(4.0)])
 	_expect("tochas: chama, frisbee, chama, e a porta abre", _doors(TORCHES, kind))
 	while _bone():
 		await _frames(1)

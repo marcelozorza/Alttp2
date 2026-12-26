@@ -9,6 +9,9 @@ extends RoomTrigger
 ## tochas ficam acesas. O tempo é curto de propósito: é preciso correr de uma
 ## tocha à outra e não gastar chamas à toa, porque a recarga da chama não cabe
 ## no tempo de uma tocha.
+##
+## Onde o desafio é outro, a tocha não tem tempo (lasts): acesa, fica no fogo maior, e a
+## partida salva a guarda assim.
 
 const GROUP := &"torches"
 const SIZE := Vector2(28.0, 18.0)
@@ -30,6 +33,8 @@ const CATCH_TICKS := 4
 
 ## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
 var burn_time := 4.0
+## Ligado, uma chama a acende de vez.
+var lasts := false
 var lit := false
 
 var _lit_tick := 0
@@ -64,6 +69,7 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	_lit_tick = Clock.tick
 	if not lit:
 		lit = true
+		held = lasts
 		_caught_tick = Clock.tick
 		Lighting.burst(heart(), 150.0, Lighting.FIRE, 14)
 		Sfx.play(&"torch_lit", self)
