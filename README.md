@@ -154,7 +154,7 @@ Cada chefe é o exame do item da dungeon dele:
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
 - `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
-- `mechanics/` mecanismos de sala: arena, cristal, tochas, placa, olho, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
+- `mechanics/` mecanismos de sala: arena, cristal, tochas, placa, olho, cata-vento, ventilador e gelo liso, com as grades que eles abrem. A câmera que mostra a grade que abre fora da tela está em `world/chapter/door_reveal.gd`.
 - `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.
 - `enemies/` inimigos e chefes.
 - `progression/` leitura dos dados de cada dungeon, o mapa em texto, a lógica que diz se ela tem saída, o sorteio das sementes, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).

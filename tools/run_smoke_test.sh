@@ -21,6 +21,8 @@
 #   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
 # - loadout: os cinco botões de item, com o L e o R, e para onde vai o item achado.
+# - crate: cada caixote com osso das nove dungeons quebra com um golpe e tem um osso.
+# - reveal: o que abre se vê abrir. Fora da tela, a câmera vai mostrar a grade e volta.
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
 # - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.

@@ -20,6 +20,7 @@ STONE = Material("slate", shift=0.05, gloss=0.1)
 STONE_LOW = Material("slate", shift=-0.08)
 WOOD = grain("wood", shift=0.02, axis=0)
 WOOD_UP = grain("wood", shift=0.0, axis=1)
+WOOD_DEEP = grain("wood", shift=-0.02, axis=2)
 WARM = Material("gold", glow=0.72)
 LID = Material("red", gloss=0.35, shift=-0.12)
 LINING = Material("red", glow=0.17, paint=lambda local, _point, _part: ({}, local[:, 2] * 0.012))
@@ -146,6 +147,37 @@ def chest(t, full=True, gleam=None):
         m.box((0, -3.6, half - 1), (wide - 1, 3.8, half - 1), RED)
         m.box((0, 0.6, 2 * half - 1.2), (4.8, 5.6, 1.9), gold, round=1.3)
         m.stamp((0, 0.0, 2 * half + 1.6), KEYHOLE, {"k": "#120d18"}, depth=7)
+    return m
+
+
+def bone_crate(t=None):
+    """O caixote de ripas que guarda um osso. Com t, de 0 a 1, ele já se partiu, e as
+    ripas se abrem para os lados, giram e caem."""
+    m = Model()
+    wide, tall, half = 21.0, 14.0, 11.5
+    flown = 0.0 if t is None else t
+
+    def board(center, size, material, spin=0.0, **shape):
+        x, y, z = center
+        away = np.sign(x) if abs(x) > 4 else 0.35 * np.sign(y - tall)
+        lift = 26.0 * flown * (1.0 - flown) - y * 0.8 * flown**2
+        left = 1.0 - 0.55 * flown**2
+        place = (x + away * 20.0 * flown, y + lift, z + 5.0 * flown)
+        m.box(place, tuple(side * left for side in size), material, rot=(0, 0, spin + away * 130.0 * flown), **shape)
+
+    if t is None:
+        m.box((0, tall, -half), (wide - 1.5, tall - 1, half - 1.5), WOOD, round=0.6)
+    for y in (3.0, 2 * tall - 3.0):
+        board((0, y, -0.8), (wide, 2.8, 1.8), WOOD, round=0.8)
+        board((0, y, -2 * half + 0.8), (wide, 2.8, 1.8), WOOD, round=0.8)
+    for x in (-wide + 2.6, wide - 2.6):
+        board((x, tall, -0.6), (2.8, tall, 2.2), WOOD_UP, round=0.8)
+        board((x, 2 * tall - 1.0, -half), (2.8, 1.8, half), WOOD_DEEP, round=0.8)
+    board((0, tall, -0.4), (2.6, 20.0, 1.4), WOOD_UP, 54.0, round=0.7)
+    if t is None:
+        for x in (-wide + 2.6, wide - 2.6):
+            for y in (3.0, 2 * tall - 3.0):
+                m.ball((x, y, 2.0), 1.2, IRON)
     return m
 
 

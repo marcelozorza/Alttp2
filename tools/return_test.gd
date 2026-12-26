@@ -69,14 +69,14 @@ func _begin(seed_value: int) -> void:
 
 
 func _leave() -> void:
-	await _frames(SETTLE)
+	await _settle()
 	Flow.leave_chapter(get_tree())
 	await _frames(CHANGE)
 
 
 ## Sai para o mundo, volta e compara a dungeon com o que era.
 func _come_back(what: String) -> void:
-	await _frames(SETTLE)
+	await _settle()
 	var before := _portrait()
 	await _leave()
 	_hush()
@@ -96,6 +96,8 @@ func _chapter_number() -> int:
 func _solve(each: int) -> void:
 	for chest: Chest in _some(_chapter.chests(), each):
 		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	for crate: BoneCrate in _some(_chapter.crates(), each):
+		crate.take_hit(1, Vector2.UP)
 	for block: Node in _some(_blocks(), each):
 		if _is_gone(block):
 			continue
@@ -122,6 +124,7 @@ func _solve(each: int) -> void:
 			(trigger as EyeSwitch).strike()
 	for room: Rect2i in _some(_guarded_rooms(), each):
 		await _clear_room(room)
+	await _settle()
 
 
 func _some(list: Array, each: int) -> Array:
@@ -190,6 +193,9 @@ func _portrait() -> Dictionary:
 	}
 	for chest: Chest in _chapter.chests():
 		shot["baú " + chest.location_id] = chest.is_open
+	shot["caixotes inteiros"] = _chapter.crates().map(
+		func(crate: BoneCrate) -> Vector2i: return crate.cell()
+	)
 	for node: Node2D in _chapter.get_node("Obstacles").get_children():
 		var shape: CollisionShape2D = node.get("_shape")
 		if shape:
@@ -242,7 +248,6 @@ func _check_defeat() -> void:
 	await _begin(SEED)
 	await _enter(1)
 	await _solve(2)
-	await _frames(SETTLE)
 	var kept := _portrait()
 	await _leave()
 	SaveGame.save(get_tree())
@@ -311,7 +316,6 @@ func _check_kept_defeat(number: int) -> void:
 	DungeonState.starts_over = false
 	_compare("%s com recomeço do zero" % what, fresh)
 	await _solve(2)
-	await _frames(SETTLE)
 	var half := _portrait()
 	await _fall_and_retry()
 	_compare_kept("%s no meio" % what, half, fresh)
@@ -346,11 +350,19 @@ func _check_seed_kept_defeat() -> void:
 	await _enter(1)
 	var fresh := _portrait()
 	await _solve(2)
-	await _frames(SETTLE)
 	var kept := _portrait()
 	await _fall_and_retry()
 	_compare_kept("semente, derrota", kept, fresh)
 	await _come_back("semente, depois da derrota")
+
+
+## Espera a dungeon assentar, e a câmera voltar se estiver mostrando uma grade.
+func _settle() -> void:
+	await _frames(SETTLE)
+	if get_tree().paused:
+		while get_tree().paused:
+			await _frames(1)
+		await _frames(SETTLE)
 
 
 func _boss_room() -> Rect2i:

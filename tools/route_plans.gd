@@ -211,19 +211,17 @@ const KENNEL := [
 	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	["chest", "E"],
 	["expect", Vector2i(48, 18), ChapterMap.Block.SHUTTER],
-	# Poço: o bloco abre a volta para os canis, e o osso liga a placa da ilha.
+	# Poço: o bloco abre a volta para os canis, e o olho do nicho, a passagem para as
+	# tochas.
 	["push", Vector2i(20, 29), LEFT, 400],
-	["throw", Vector2i(15, 28), UP, 5],
-	["go", Vector2i(8, 22)],
+	["throw", Vector2i(15, 28), UP],
+	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
 	# Tochas: a chama na do canto, e o osso leva o fogo às duas do fundo.
 	["fire", Vector2i(14, 12), UP],
 	["throw", Vector2i(14, 12), UP],
 	["throw", Vector2i(16, 10), LEFT],
 	["expect", Vector2i(0, 6), ChapterMap.Block.TORCH_DOOR],
 	["chest", "F"],
-	["go", Vector2i(11, 22)],
-	["go", Vector2i(12, 21)],
-	["go", Vector2i(8, 24)],
 	["chest", "H"],
 	["chest", "C"],
 	# Torre: o olho, e depois o mesmo cristal pelas duas janelas.
@@ -278,12 +276,10 @@ const WINDMILL := [
 	["go", Vector2i(63, 20)],
 	["go", Vector2i(68, 20)],
 	["go", Vector2i(73, 21)],
-	# Depósito: o osso liga a placa da ilha.
-	["throw", Vector2i(88, 34), LEFT, 5],
-	["go", Vector2i(93, 35)],
+	# Depósito: o olho no meio do buraco.
+	["throw", Vector2i(88, 34), LEFT],
+	["expect", Vector2i(76, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "E"],
-	["go", Vector2i(95, 35)],
-	["go", Vector2i(93, 38)],
 	# O do sudeste, contra o vento.
 	["blow", Vector2i(51, 38), LEFT, 80, true],
 	["hold", DOWN, 30],

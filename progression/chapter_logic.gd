@@ -146,6 +146,8 @@ var _plate_throws := {}
 ## Regiões de onde se liga cada olho ou cata-vento da sala, pela região da porta. As tochas
 ## contam como uma só.
 var _trigger_sources := {}
+## Regiões da casa ao lado de cada guizo da sala, de onde a espada o toca.
+var _struck_sources := {}
 ## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
 var _slot_need := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
@@ -161,7 +163,7 @@ var _windy := {}
 var _locked: Array[String] = []
 ## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
 ## estaca da guia retrátil.
-var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
+var _solid := {"#": true, " ": true, MapLegend.STAKE: true, MapLegend.BONE_CRATE: true}
 ## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
 var _drops := {}
 ## Quantas regiões o mapa tem. Com um cristal para a dungeon inteira, a região n é
@@ -345,11 +347,10 @@ func _plate_reached(gate: int, visit: Visit) -> bool:
 ## Se o que abre a porta já pôde ser ligado.
 func _triggers_reached(door: int, visit: Visit) -> bool:
 	var tools := Item.bits(TRIGGERS[map.block_type(_node_slot[door])][1])
-	if (visit.tools & tools) == 0:
-		return false
-	return _trigger_sources[door % _count].all(
-		func(sources: Array) -> bool: return _touches(visit.reached, sources)
-	)
+	var touched := func(sources: Array) -> bool: return _touches(visit.reached, sources)
+	if _struck_sources.has(door % _count) and _struck_sources[door % _count].all(touched):
+		return true
+	return (visit.tools & tools) != 0 and _trigger_sources[door % _count].all(touched)
 
 
 ## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
@@ -740,7 +741,7 @@ func _find_plate_sources() -> void:
 
 
 ## Regiões de onde se liga cada olho ou cata-vento da sala de cada porta deles, e de onde se
-## acende alguma tocha.
+## acende alguma tocha. O guizo também se liga com a espada, da casa ao lado.
 func _find_trigger_sources() -> void:
 	for node: int in _node_slot.size():
 		var kind := map.block_type(_node_slot[node])
@@ -748,9 +749,13 @@ func _find_trigger_sources() -> void:
 			continue
 		var room := _rooms.of_cell(_node_cell[node])
 		var all := []
+		var struck := []
 		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
 			if _rooms.of_cell(cell) == room:
 				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+				struck.append(_line_sources(cell, 1))
+		if kind == ChapterMap.Block.EYE_DOOR:
+			_struck_sources[node] = struck
 		if kind == ChapterMap.Block.TORCH_DOOR:
 			var any := []
 			for sources: Array in all:

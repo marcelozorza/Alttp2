@@ -45,6 +45,8 @@ const KNOCK_TICKS := 30
 const KNOCK_HEARD := 300
 ## Altura da cabeça das estacas, aonde o fio de centelhas chega.
 const HEAD_HEIGHT := 14.0
+## O tick em que se move a grade que ainda espera a câmera.
+const LATER := 1 << 40
 
 var open := false
 ## Ligado, a passagem corre de leste a oeste, e a fila de estacas, de norte a sul.
@@ -106,8 +108,31 @@ func set_open(value: bool, silently := false, causes := PackedVector2Array()) ->
 		if open:
 			Sfx.play(&"fence_down", self, size)
 		_stir()
-		for cause: Vector2 in causes:
-			SparkThread.run(self, cause, _middle() - Vector2(0.0, HEAD_HEIGHT), _style())
+	for cause: Vector2 in causes:
+		SparkThread.run(self, cause, middle() - Vector2(0.0, HEAD_HEIGHT), _style())
+	_pose_posts()
+
+
+## A grade que acaba de abrir em silêncio segue de pé aos olhos de quem joga, à espera da câmera
+## (world/chapter/door_reveal.gd). A passagem já está livre.
+func stand_by() -> void:
+	_move_tick = LATER
+	_pose_posts()
+
+
+## Desce agora a que esperava.
+func come_down() -> void:
+	_move_tick = Clock.tick
+	_skips.fill(0)
+	Sfx.play(&"fence_down", self, size)
+	_stir()
+	_pose_posts()
+
+
+## Um tick do movimento com o relógio do jogo parado.
+func advance() -> void:
+	_move_tick -= 1
+	_stir_tick -= 1
 	_pose_posts()
 
 
@@ -176,7 +201,7 @@ func _occupied() -> bool:
 ## As estacas ainda andam, ou o aro dos buracos ainda esfria.
 func _is_moving() -> bool:
 	return (
-		Clock.tick - _move_tick <= _travel_ticks()
+		Clock.tick - _move_tick <= travel_ticks()
 		or Clock.tick - _stir_tick <= WARM_TICKS
 		or Clock.tick - _warn_tick <= PEEK.size()
 	)
@@ -195,7 +220,7 @@ func _stir() -> void:
 ## A luz dela bate no chão por alguns ticks.
 func _glow(ticks: int) -> void:
 	if _is_on_screen():
-		Lighting.burst(_middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), ticks)
+		Lighting.burst(middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), ticks)
 
 
 ## Um cristal pode mover as grades da dungeon inteira, e só as da tela têm luz e poeira.
@@ -204,12 +229,12 @@ func _is_on_screen() -> bool:
 
 
 ## O meio da grade, no chão.
-func _middle() -> Vector2:
+func middle() -> Vector2:
 	return global_position + size / 2.0
 
 
 ## Ticks que a grade inteira leva para subir ou descer.
-func _travel_ticks() -> int:
+func travel_ticks() -> int:
 	return FENCE.duration(_clip()) + _delay(0)
 
 

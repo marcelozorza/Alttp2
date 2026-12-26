@@ -37,6 +37,10 @@ buraco formam regiões próprias, que se atravessam com as orelhas de voo
 ("+", sólida, da guia retrátil) também se atravessa com a guia (LEASH), só
 na direção da estaca, chegando ao chão em volta dela.
 
+O caixote com osso ("c", 2026-12-26) conta como parede. Ele fica num canto, com chão
+livre dos outros lados, para não estreitar uma passagem nem encostar em nada que se use,
+e há no máximo um por sala.
+
 O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: as
 casas de abismo formam regiões próprias, em que não se entra. Uma linha reta
 de casas de abismo, com buraco comum misturado, de até GLIDE_GAP casas entre
@@ -155,7 +159,9 @@ STAIRWAY = "≡"
 STAIRWELLS = "①②③④⑤⑥⑦⑧⑨"
 PITS = HOLE + ABYSS + DROP
 STAKE = "+"
-SOLID = "# " + STAKE + STAIRWELLS
+# Caixote com um osso (2026-12-26). Um golpe o quebra, mas a conta o trata como parede.
+CRATE = "c"
+SOLID = "# " + STAKE + CRATE + STAIRWELLS
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
 # Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
@@ -449,7 +455,9 @@ class Map:
         """Verdadeiro se o que abre a porta já pôde ser ligado."""
         if reached_nodes is None:
             return False
-        need, sources = self.trigger_sources[node % self.count]
+        need, sources, struck = self.trigger_sources[node % self.count]
+        if struck and all(source & reached_nodes for source in struck):
+            return True
         return bool(tools & need) and all(source & reached_nodes for source in sources)
 
     def block_reaches(self, block, switch):
@@ -743,7 +751,8 @@ class Map:
     def find_trigger_sources(self):
         """Para cada porta do olho ou do cata-vento, as ferramentas que servem e, por
         objeto da sala dela, as regiões de onde ele se liga. As tochas contam como uma
-        só: o lança-chamas acende três de um lugar que só tem a do meio na linha."""
+        só: o lança-chamas acende três de um lugar que só tem a do meio na linha. O guizo
+        também se liga com a espada, da casa ao lado."""
         self.trigger_sources = {}
         for node, slot in enumerate(self.node_slot):
             kind = self.blocks.get(slot)
@@ -756,7 +765,8 @@ class Map:
             sources = [self.line_sources(c, reach) for c in triggers]
             if kind == "TORCH_DOOR":
                 sources = [set().union(*sources)]
-            self.trigger_sources[node] = (sum(bit(name) for name in names), sources)
+            struck = [self.line_sources(c, 1) for c in triggers] if kind == "EYE_DOOR" else []
+            self.trigger_sources[node] = (sum(bit(name) for name in names), sources, struck)
 
     def bone_sources(self, plate):
         """Regiões de onde o osso alcança a placa."""
@@ -1318,6 +1328,26 @@ def floor_around(m, start):
     return found
 
 
+def check_crates(m, errors):
+    """O caixote com osso fica num canto de parede: dos dois lados que sobram, e na quina
+    entre eles, há só chão. Assim ele não estreita uma passagem nem encosta em porta,
+    degrau, baú ou buraco. Uma sala tem no máximo um (pedido de Marcelo em 2026-12-26)."""
+    rooms = Counter(m.room_of_cell(cell) for cell in m.cells_of(CRATE))
+    for room, count in rooms.items():
+        if count > 1:
+            errors.append("sala %s com %d caixotes" % (room, count))
+    free = FLOORS + SPAWN + "@" + "".join(ENEMIES)
+    for x, y in m.cells_of(CRATE):
+        corners = [
+            (dx, dy)
+            for dx, dy in SLANTS
+            if m.tile((x - dx, y)) == "#" and m.tile((x, y - dy)) == "#"
+            if all(m.tile(cell) in free for cell in ((x + dx, y), (x, y + dy), (x + dx, y + dy)))
+        ]
+        if not corners:
+            errors.append("caixote em (%d, %d) fora de um canto livre" % (x, y))
+
+
 def check_ledge(m, slot, kind, cells, errors):
     """Face de degrau: um retângulo da altura do tipo, com chão alto ao norte e chão
     ao sul. O mesmo caractere serve a várias faces separadas."""
@@ -1357,7 +1387,7 @@ def check_mech_slot(m, slot, kind, errors):
             )
             if not found:
                 errors.append("vaga %s em %s: a sala não tem o que abre (%s)" % (slot, where, needs))
-        _, sources = m.trigger_sources.get(node, (0, []))
+        _, sources, _ = m.trigger_sources.get(node, (0, [], []))
         if not all(sources):
             errors.append("vaga %s em %s: algo que a abre não se alcança de nenhuma casa" % (slot, where))
 
@@ -1564,6 +1594,13 @@ def check_logic(m, items, goal, goal_mask, errors):
     return order, keys
 
 
+def is_only_guard(m, room):
+    """Se as piras da sala não abrem porta nenhuma e só guardam uma passagem."""
+    doors = [slot for slot, kind in m.blocks.items() if kind == "TORCH_DOOR"]
+    has_door = any(m.room_of_cell(group[0]) == room for slot in doors for group in m.groups_of(slot))
+    return not has_door and any(m.room_of_cell(cell) == room for cell in m.cells_of(TORCH))
+
+
 def main(path):
     m, items, goal, goal_mask, ways_down = parse(path)
     errors = []
@@ -1574,12 +1611,16 @@ def main(path):
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
+    check_crates(m, errors)
     if BENCHES not in path:
         check_bypass(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     rooms = m.all_rooms()
     big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]
-    print("salas: %d, maiores: %s" % (len(rooms), big))
+    print("salas: %d, maiores: %s, caixotes: %d" % (len(rooms), big, len(m.cells_of(CRATE))))
+    lit = [room for room in rooms if is_only_guard(m, room)]
+    if lit:
+        print("piras que não abrem nada, e por isso já nascem acesas, nas salas: %s" % lit)
     print(
         "regiões: %d, passagens: %d, portas trancadas: %d, chaves: %d"
         % (m.count, len(m.edges), len(m.locked), keys)

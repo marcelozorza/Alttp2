@@ -1,0 +1,155 @@
+extends PlayTest
+## O que abre se vê abrir (world/chapter/door_reveal.gd), nas nove dungeons, rodado pelo Godot
+## sem tela junto com o teste de fumaça (tools/run_smoke_test.sh):
+##
+##     godot --headless --fixed-fps 60 --path . res://tools/reveal_test.tscn
+##
+## Marcelo ouvia a vinheta e não via nada abrir (2026-12-26). Aqui, com o Giorgino junto de cada
+## pira, guizo, cata-vento, placa, interruptor e cristal, e no meio de cada arena, ao menos uma
+## das grades que o mecanismo moveu aparece na tela enquanto se mexe, o jogo volta a correr e a
+## câmera volta a ele. E nenhuma pira apagada fica sem porta para abrir.
+
+## Ticks até a câmera ir, mostrar e voltar.
+const PATIENCE := 240
+## Levas de uma arena, no máximo.
+const WAVES := 6
+
+var _shown := 0
+
+
+func _run() -> void:
+	for number: int in range(0, ChapterData.count() + 1):
+		RunSettings.chapter = number
+		await _open_chapter(ChapterData.load_number(number))
+		_player.invulnerable = true
+		await _check_dungeon("dungeon %d" % number)
+		_chapter.queue_free()
+		await _frames(2)
+	_expect("a câmera foi mostrar %d vezes" % _shown, _shown > 0)
+	await _finish_checks("CAMERA")
+
+
+func _check_dungeon(what: String) -> void:
+	var mechanisms := _chapter.mechanisms
+	for torch: TimedTorch in _in_chapter(TimedTorch):
+		var room := _chapter.rooms.of_point(torch.global_position)
+		var guards := mechanisms.doors_of(room, ChapterMap.Block.TORCH_DOOR).is_empty()
+		_expect("%s: a pira de %s sem porta já nasce acesa" % [what, room], torch.held == guards)
+	for room: Rect2i in _chapter.rooms.all_of(_chapter.map):
+		await _check_arena("%s, arena de %s" % [what, room.position], room)
+		var at := "%s, sala de %s" % [what, room.position]
+		await _check_group(at, _of_room(RoomTrigger, room), _set_off)
+		for plate: TimedPlate in _of_room(TimedPlate, room):
+			await _check_group(at, [plate], _press)
+		for crystal: Crystal in _of_room(Crystal, room):
+			await _check_group(at, [crystal], _strike)
+		for switch: FloorSwitch in _of_room(FloorSwitch, room):
+			await _check_group(at, [switch], _seat)
+
+
+func _of_room(script: Script, room: Rect2i) -> Array:
+	return _in_chapter(script).filter(
+		func(node: Node2D) -> bool: return _chapter.rooms.of_point(node.global_position) == room
+	)
+
+
+## Com o Giorgino ao lado do último, aciona todos e olha.
+func _check_group(what: String, group: Array, act: Callable) -> void:
+	group = group.filter(func(node: Node) -> bool: return node.get("held") != true)
+	if group.is_empty():
+		return
+	var last: Node2D = group[-1]
+	await _place(_beside(ChapterMap.cell_of(last.global_position)))
+	await _watch(
+		"%s, %s" % [what, (last.get_script() as Script).get_global_name()], act.bind(group)
+	)
+
+
+func _check_arena(what: String, room: Rect2i) -> void:
+	var foes: Array = _chapter.rooms.actors.get(room, [])
+	if foes.all(func(foe: Node) -> bool: return foe is Boss):
+		return
+	await _place(_floor_of(room))
+	for _wave: int in WAVES:
+		if _chapter.rooms.cleared.has(room):
+			return
+		await _watch(what, _beat_all.bind(room))
+
+
+func _beat_all(room: Rect2i) -> void:
+	for foe: Node in _chapter.rooms.actors.get(room, []).duplicate():
+		if foe is Enemy and not (foe as Enemy).is_dead():
+			foe.call("_die")
+
+
+## Aciona e acompanha as grades da sala. Se alguma abriu, uma delas, ou uma das que fecharam no
+## mesmo golpe, tem de aparecer se mexendo.
+func _watch(what: String, act: Callable) -> void:
+	var room := _chapter.rooms.current
+	var before := {}
+	for door: SwitchDoor in _of_room(SwitchDoor, room):
+		before[door] = door.open
+	var opened := {}
+	var seen := false
+	var paused := false
+	await act.call()
+	for tick: int in PATIENCE:
+		for door: SwitchDoor in before:
+			if door.open == before[door]:
+				continue
+			if door.open:
+				opened[door] = true
+			seen = seen or (door.call("_is_moving") and _in_view(door))
+		paused = paused or get_tree().paused
+		if tick > 2 * DoorReveal.THREAD and not get_tree().paused:
+			break
+		await _frames(1)
+	if opened.is_empty():
+		return
+	_shown += int(paused)
+	_expect("%s: o que abre aparece%s" % [what, " (câmera)" if paused else ""], seen)
+	_expect("%s: o jogo segue" % what, not get_tree().paused)
+	var view := Stage.view_of(_player).grow(-float(TILE))
+	_expect("%s: a câmera volta ao Giorgino" % what, view.has_point(_player.global_position))
+
+
+func _in_view(door: SwitchDoor) -> bool:
+	var area := Rect2(door.global_position, door.size)
+	return Stage.view_of(door).intersection(area).get_area() >= area.get_area() / 2.0
+
+
+## Uma casa livre encostada nesta, de baixo para cima.
+func _beside(cell: Vector2i) -> Vector2:
+	for side: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]:
+		if _chapter.map.is_clear(cell + side):
+			return _center(cell + side)
+	return _floor_of(_room_of(cell))
+
+
+func _set_off(triggers: Array) -> void:
+	for tick: int in GameMath.ticks(Pinwheel.SPIN_TIME) + 1:
+		var wheels := triggers.filter(func(one: RoomTrigger) -> bool: return one is Pinwheel)
+		for wheel: Pinwheel in wheels:
+			wheel.blow(Vector2.RIGHT)
+		if wheels.is_empty() or wheels.all(func(one: Pinwheel) -> bool: return one.held):
+			break
+		await _frames(1)
+	for trigger: RoomTrigger in triggers:
+		if trigger is TimedTorch:
+			(trigger as TimedTorch).take_hit(1, Vector2.UP, Hit.Kind.FIRE)
+		elif trigger is EyeSwitch:
+			(trigger as EyeSwitch).strike()
+
+
+func _press(plates: Array) -> void:
+	(plates[0] as TimedPlate).press()
+
+
+func _strike(crystals: Array) -> void:
+	(crystals[0] as Crystal).take_hit(1, Vector2.UP)
+
+
+func _seat(switches: Array) -> void:
+	var room := _chapter.rooms.of_point((switches[0] as FloorSwitch).global_position)
+	var block: HeavyBlock = _of_room(HeavyBlock, room)[0]
+	block.global_position = (switches[0] as FloorSwitch).global_position + FloorSwitch.BLOCK_OFFSET
