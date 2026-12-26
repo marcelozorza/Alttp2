@@ -186,9 +186,6 @@ def items():
     # A tampa passa um pouco do ponto, bate atrás e volta.
     chest.clip("open", [partial(o.chest, t) for t in (0.25, 0.6, 0.94, 1.05, 1.0)], ticks=3, loop=False)
     chest.clip("empty", [partial(o.chest, 1.0, False)])
-    crate = Sheet("bone_crate", (96, 84), (48, 69))
-    crate.clip("idle", [o.bone_crate])
-    crate.clip("break", [partial(o.bone_crate, (i + 0.6) / 6) for i in range(6)], ticks=3, loop=False)
     pyre = Sheet("brazier", (54, 108), (27, 96))
     pyre.clip("cold", [brazier.brazier])
     for fire in brazier.FIRES:
@@ -225,7 +222,6 @@ def items():
         _ice("ice_thick", "thick", THICK_SIZES, (768, 111), (384, 108)),
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
-        crate,
         _still("stake", o.stake, (48, 63), (24, 54)),
         _heavy_block(),
         _bone_crate(),
