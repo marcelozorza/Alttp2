@@ -14,7 +14,7 @@ class_name KeepData
 ## - O salão: a muralha ao norte, com o caminho de ronda no alto, o fosso no pé dela, o portão
 ##   trancado e duas escadarias fechadas no topo. Num nicho da muralha, um coração à vista
 ##   que só o voo planado alcança.
-## - Ala oeste: os guizos roxos de pedra na lava (osso), as estacas contra o vento (guia) e a torre
+## - Ala oeste: os guizos roxos na lava (frisbee), as estacas contra o vento (guia) e a torre
 ##   de três andares (bomba forte e mola), com a chave A.
 ## - Ala leste: os dois cata-ventos (ventarola), o poço das ilhas (orelhas) e a torre do bloco
 ##   que atravessa a ponte sobre a lava (guia), com a chave C.

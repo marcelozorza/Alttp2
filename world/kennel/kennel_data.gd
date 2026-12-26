@@ -1,5 +1,5 @@
 class_name KennelData
-## Dados da dungeon 4, o canil abandonado, a dungeon do osso bumerangue. O mapa traz só a
+## Dados da dungeon 4, o canil abandonado, a dungeon do frisbee. O mapa traz só a
 ## geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
 ## Refeito do zero duas vezes em 2026-12-24. Na segunda ("A rua das jaulas"), a rua ficou
@@ -15,7 +15,7 @@ class_name KennelData
 ## - Rua de baixo: o golpe que abre o portão solta as duas jaulas e tranca o tatu. O gelo e
 ##   a parede rachada soltam uma jaula de cada vez.
 ## - Rua do meio: a jaula é a passagem. O mesmo guizo tem uma janela para a rua, que a
-##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o osso passa da tocha.
+##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o frisbee passa da tocha.
 ## - Rua de cima: uma matilha solta e outra presa. O golpe escolhe, e quem desce o degrau
 ##   de uma baia ganha tempo, porque a matilha vem pela escadaria.
 ## - Depósito: dois corredores entre as prateleiras, um com a planta de espinhos e outro
@@ -23,11 +23,11 @@ class_name KennelData
 ## - Canis: a casa do gelo, com o guizo na parede que a separa da casa de grades, a casa
 ##   de grades, com a chave D, e a casa alta.
 ## - Pátio: a volta com os tatus até o gelo grosso, e a chave A no alto, à vista.
-## - Casa do osso: o osso num palco, de frente para o guizo roxo que só ele alcança. Ele abre o
-##   atalho para o pátio.
-## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do osso, e o bloco que
-##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o osso.
-## - Tochas: a chama acende a do canto, e o osso em brasa leva o fogo às do fundo dos dois
+## - Casa do frisbee: o frisbee num palco, de frente para o guizo roxo que só ele alcança, e
+##   que abre o atalho para o pátio.
+## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
+##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
+## - Tochas: a chama acende a do canto, e o frisbee em chamas leva o fogo às do fundo dos dois
 ##   corredores. A chave F.
 ## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
 ##   que abre as tábuas do coração H, na rua do meio. O guizo de dentro é a saída.
@@ -175,7 +175,7 @@ const GOAL_TOOLS := [Item.Id.BOOMERANG]
 const ONE_CRYSTAL := true
 
 ## Ferramentas que uma vaga exige além da regra do tipo dela. As tochas do fundo dos
-## corredores só acendem com o osso em brasa.
+## corredores só acendem com o frisbee em chamas.
 const SLOT_TOOLS := {
 	"k": [Item.Id.BOOMERANG],
 }

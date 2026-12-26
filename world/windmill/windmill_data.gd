@@ -9,7 +9,7 @@ class_name WindmillData
 ## quatro girando, abre a grade da mó, que mostra desde a entrada a chave grande e a
 ## escada do sótão.
 ##
-## O Giorgino chega com as três ferramentas, as três melhorias e o osso (STARTING_TOOLS).
+## O Giorgino chega com as três ferramentas, as três melhorias e o frisbee (STARTING_TOOLS).
 ##
 ## - Entrada: a primeira faixa de vento, sem perigo, que acaba numa parede de tábua com um
 ##   coração atrás.

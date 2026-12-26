@@ -5,8 +5,8 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/crate_test.tscn
 ##
 ## Em cada um: não sai do lugar com empurrão, um golpe de espada o quebra, há sempre um osso
-## dentro, e o osso cura. Qualquer outro golpe também o quebra. Que ele fica quebrado depois
-## da derrota e da saída de uma semente é com tools/return_test.gd.
+## dentro, e o osso cura. Qualquer outro golpe também o quebra, e o frisbee traz o osso. Que
+## ele fica quebrado depois da derrota e da saída de uma semente é com tools/return_test.gd.
 
 ## Quantas salas, em cem, têm um: perto de três em dez, o pedido de Marcelo.
 const LEAST := 25
@@ -50,7 +50,10 @@ func _check_dungeon(what: String) -> void:
 		await _go(cell + side, Vector2(-side))
 		if index == 0:
 			await _check_push("%s, %s" % [what, cell], crates[0], side)
-		await _check_hit("%s, %s" % [what, cell], crates[index], index)
+		if index == 1:
+			await _check_frisbee("%s, %s" % [what, cell], crates[index])
+		else:
+			await _check_hit("%s, %s" % [what, cell], crates[index], index)
 
 
 func _check_push(what: String, crate: BoneCrate, side: Vector2i) -> void:
@@ -85,6 +88,18 @@ func _check_hit(what: String, crate: BoneCrate, index: int) -> void:
 	await _frames(4)
 	_expect("%s: o osso cura %d" % [what, heals], _player.health == 1 + heals)
 	_expect("%s: a casa fica livre" % what, _player.global_position.distance_to(at) < NEAR)
+	_broken += 1
+
+
+## O frisbee quebra o caixote e volta com o osso.
+func _check_frisbee(what: String, crate: BoneCrate) -> void:
+	var stand := _player.global_position
+	_player.health = 1
+	Boomerang.throw_from(_player)
+	await _frames(LANDS)
+	_expect("%s: o frisbee quebra" % what, not is_instance_valid(crate))
+	_expect("%s: e traz o osso" % what, _player.health > 1 and _in_chapter(BoneDrop).is_empty())
+	_expect("%s: sem ele sair do lugar" % what, _player.global_position.distance_to(stand) < 1.0)
 	_broken += 1
 
 

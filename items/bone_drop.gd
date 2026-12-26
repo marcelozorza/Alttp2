@@ -63,7 +63,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 
 
-## A altura dele no pulo, ou atrás do osso bumerangue, em pixels.
+## A altura dele no pulo, ou atrás do frisbee, em pixels.
 func _rise(age: int) -> float:
 	if towed != Vector2.ZERO:
 		return TOW_HEIGHT

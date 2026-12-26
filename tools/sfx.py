@@ -1532,7 +1532,7 @@ def wall_slam():
 
 @recipe
 def bonk():
-    """Osso na cabeça do cão de guarda: a pancada oca e o corpo que cai."""
+    """Frisbee na cabeça do cão de guarda: a pancada oca e o corpo que cai."""
     skull = 0.7 * struck((370.0, 742.0, 1290.0), 0.2, 0.034, 1.0, 0.8)
     knock = mix(skull, 0.7 * burst(0.02, 2200.0, 0.004), 0.5 * weight(150.0, 900.0, 0.08, 0.014))
     drop = mix(weight(58.0, 520.0, 0.26, 0.04), 0.5 * burst(0.09, 900.0, 0.02))

@@ -122,6 +122,7 @@ var _mapped := []
 ## O miolo do que se aciona na sala atual e os baús dela. Só são relidos na troca de sala.
 var _things: Array[Rect2] = []
 var _chests: Array[Chest] = []
+var _crates: Array[BoneCrate] = []
 var _things_room := Rect2i()
 
 
@@ -191,7 +192,7 @@ func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
 
 
 ## O miolo do que se aciona na sala atual, ou no mundo de chegada, que é uma sala só. O baú
-## sai da lista depois de entregar o item.
+## sai da lista depois de entregar o item, e o caixote, quebrado.
 func _things_around(chapter: Chapter) -> Array[Rect2]:
 	var room := chapter.rooms.current if chapter else Rect2i(Vector2i.ZERO, Vector2i.ONE)
 	if room != _things_room:
@@ -201,12 +202,16 @@ func _things_around(chapter: Chapter) -> Array[Rect2]:
 	for chest: Chest in _chests:
 		if not chest.is_spent():
 			things.append(chest.area())
+	for crate: BoneCrate in _crates:
+		if is_instance_valid(crate):
+			things.append(crate.area())
 	return things
 
 
 func _list_things(chapter: Chapter) -> void:
 	_things.clear()
 	_chests.clear()
+	_crates.clear()
 	var spots: Array[Vector2] = []
 	if chapter:
 		for cell: Vector2i in ChapterMap.cells_in(_things_room):
@@ -217,6 +222,9 @@ func _list_things(chapter: Chapter) -> void:
 		for chest: Chest in chapter.chests():
 			if chapter.rooms.of_point(chest.position) == _things_room:
 				_chests.append(chest)
+		for crate: BoneCrate in chapter.crates():
+			if chapter.rooms.of_point(crate.position) == _things_room:
+				_crates.append(crate)
 	elif Progress.active:
 		for entry: Array in OverworldData.MESSAGES:
 			spots.append(entry[0] * ChapterMap.TILE)

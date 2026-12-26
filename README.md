@@ -107,7 +107,7 @@ As melhorias valem assim que são achadas e não ocupam botão.
 | Grade vermelha | fecha quando se entra na sala | vencer os inimigos |
 | Grades azul e laranja | uma abre quando a outra fecha | golpe no guizo |
 | Grade amarela | há tochas apagadas na sala | todas acesas ao mesmo tempo |
-| Grade verde | há uma placa com mostrador no chão | pisar nela e correr, ou acertá-la com o osso |
+| Grade verde | há uma placa com mostrador no chão | pisar nela e correr, ou acertá-la com o frisbee |
 | Grade roxa | há guizos roxos na sala | espada ou frisbee em todos |
 | Grade verde-água | há cata-ventos na sala | ventarola em todos |
 
@@ -142,7 +142,7 @@ Cada chefe é o exame do item da dungeon dele:
 - **Sentinela:** a bomba quebra a pedra, a chama derrete o gelo de baixo, e só então ela apanha. A pedra e o gelo voltam.
 - **Guardião antigo:** o de gelo, com uma casca que só a chama forte quebra.
 - **Colosso:** cão de três cabeças. A bomba abre a casca, e só a mola forte pula a onda alta dele.
-- **Cão de guarda:** correndo, nada o fere. O osso, de frente, o derruba, e aí a espada fere.
+- **Cão de guarda:** correndo, nada o fere. O frisbee, de frente, o derruba, e aí a espada fere.
 - **Espantalho:** a ventarola apaga o anel de fogo em volta dele. A chama o acende de novo.
 - **Gárgula:** só apanha pousada, em outra plataforma. As orelhas levam até lá.
 - **Toupeira:** a guia a arranca da parede, e a espada fere enquanto ela está tonta.
@@ -153,7 +153,7 @@ Cada chefe é o exame do item da dungeon dele:
 - `player/` personagem do jogador e a espada.
 - `physics/` física de massa e momento usada pelo personagem e pelos objetos.
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
-- `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
+- `items/` itens e ferramentas: baú, bomba, bola de fogo, frisbee, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
 - `mechanics/` mecanismos de sala: arena, guizos, tochas, placa, cata-vento, ventilador e gelo liso, com as grades que eles abrem. A câmera que mostra a grade que abre fora da tela está em `world/chapter/door_reveal.gd`.
 - `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.

@@ -189,7 +189,7 @@ const SOUNDS := {
 	&"shell_regrow": [-3.5, 0.0],
 	&"stone_regrow": [-5.0, 0.03],
 	&"boss_die": [-2.4, 0.0],
-	# O que é só de um chefe: o cão que bate na parede e o osso na cara dele, o anel do
+	# O que é só de um chefe: o cão que bate na parede e o frisbee na cara dele, o anel do
 	# espantalho, as asas e o pouso da gárgula, a toupeira, o que cai do teto e a armadura do
 	# Rei de Ferro, que se refaz em brasa e chia quando esfria.
 	&"wall_slam": [-2.0, 0.03],

@@ -86,7 +86,7 @@ var drops := {}
 ## outras levam para cima.
 var ways_down: Array = []
 ## Ferramentas que uma vaga exige além da regra do tipo dela (SLOT_TOOLS),
-## como Item.Id, pela vaga: as tochas que só o osso alcança, por exemplo.
+## como Item.Id, pela vaga: as tochas que só o frisbee alcança, por exemplo.
 var slot_tools := {}
 ## O golpe em qualquer guizo troca as barreiras da dungeon inteira, e não só as da
 ## sala dele (ONE_CRYSTAL).

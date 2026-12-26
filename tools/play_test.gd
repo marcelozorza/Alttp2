@@ -14,7 +14,7 @@ const REST := 24
 const SLACK := 2.0
 ## Quadros que um botão pode levar para aparecer e ligar: a tela de vitória é a mais longa.
 const AWAKE_LIMIT := 600
-## Os chefes que só caem do jeito deles (o osso na cara, o anel apagado pela ventarola,
+## Os chefes que só caem do jeito deles (o frisbee na cara, o anel apagado pela ventarola,
 ## pousada, arrancada pela guia), que os testes próprios conferem pelos botões.
 const OWN_WAY: Array[Script] = [
 	preload("res://enemies/guard_dog.gd"),
@@ -320,7 +320,7 @@ func _in_screen(screen: Vector2i, script: Script) -> Array:
 	return _in_room(_room_at(screen), script)
 
 
-## O osso bumerangue no ar, ou null.
+## O frisbee no ar, ou null.
 func _bone() -> Boomerang:
 	return get_tree().get_first_node_in_group("boomerangs") as Boomerang
 

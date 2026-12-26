@@ -29,7 +29,7 @@ class_name Item
 ## (ver Sword.strong). Não abre nada, então fica fora da lógica das sementes.
 
 ## O número de cada item é o bit dele, então item novo entra no fim. Os últimos,
-## de 2026-12-04, são o osso bumerangue, a ventarola, as orelhas de voo
+## de 2026-12-04, são o frisbee, a ventarola, as orelhas de voo
 ## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
 ## liga as combinações de dois botões.
 enum Id {

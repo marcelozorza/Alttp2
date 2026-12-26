@@ -6,7 +6,7 @@ extends PlayTest
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
 ## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
-## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o osso no
+## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o frisbee no
 ## ar durante a troca de andar.
 ## No fim, solta a chama por cima do buraco, que não é parede.
 
@@ -144,12 +144,12 @@ func _check_windy_fall() -> void:
 func _check_bone() -> void:
 	await _go(Vector2i(8, 2), Vector2.RIGHT)
 	Boomerang.throw_from(_player)
-	_expect("osso: no ar", _bone() != null)
+	_expect("frisbee: no ar", _bone() != null)
 	Input.action_press(&"move_up")
 	await _frames(PASSAGE)
 	_release_all()
-	_expect("osso: mudou de andar", _chapter.rooms.current == DOWNSTAIRS)
-	_expect("osso: chega na mão", _bone() == null)
+	_expect("frisbee: mudou de andar", _chapter.rooms.current == DOWNSTAIRS)
+	_expect("frisbee: chega na mão", _bone() == null)
 
 
 func _check_fire_over_hole() -> void:

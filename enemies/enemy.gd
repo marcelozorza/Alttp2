@@ -389,7 +389,7 @@ func _free_path(toward: Vector2) -> Vector2:
 
 
 ## Escolhe a sequência e o clarão de cada estado: amarelo piscando na
-## preparação, mais escuro parado depois de atacar e azulado preso pelo osso.
+## preparação, mais escuro parado depois de atacar e azulado preso pelo frisbee.
 func _update_visuals() -> void:
 	if _state == State.DEAD:
 		return

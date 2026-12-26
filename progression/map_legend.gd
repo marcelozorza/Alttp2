@@ -60,7 +60,7 @@ const BOSSES := {
 	"&": "res://enemies/sentinel.tscn",
 	"%": "res://enemies/elder_guardian.tscn",
 	"$": "res://enemies/colossus.tscn",
-	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
+	# O cão de guarda, chefe do canil (dungeon 4): só o frisbee o derruba.
 	"Ç": "res://enemies/guard_dog.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
 	"Ψ": "res://enemies/scarecrow.tscn",

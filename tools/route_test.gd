@@ -35,7 +35,7 @@ extends PilotTest
 ## dungeon. Depois de cada baú, o piloto procura um caminho de volta à
 ## entrada e avisa ("AVISO") quando não acha. A barreira do guizo que
 ## fecha atrás do Giorgino dá um aviso falso, o do baú F do canil, que a
-## rota resolve com o osso no passo seguinte. A última linha diz quantos
+## rota resolve com o frisbee no passo seguinte. A última linha diz quantos
 ## trechos travaram. Entra em tools/run_smoke_test.sh. Não muda nada no
 ## projeto.
 
@@ -225,7 +225,7 @@ func _step(step: Array) -> void:
 			await _reach_boss()
 		"throw":
 			# O quarto argumento, se houver, encurta a espera: a corrida até a
-			# grade verde que o osso abriu.
+			# grade verde que o frisbee abriu.
 			var wait: int = step[3] if step.size() > 3 else 90
 			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, wait)
 		"fire":
@@ -498,7 +498,7 @@ func _wait_charges(items: Array, full := true) -> void:
 		await _frames(1)
 
 
-## Espera o osso, a guia e o voo planado voltarem.
+## Espera o frisbee, a guia e o voo planado voltarem.
 func _settle_tools() -> void:
 	for _i: int in 240:
 		var busy := (

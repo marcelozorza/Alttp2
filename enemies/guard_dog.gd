@@ -50,7 +50,7 @@ var _retreat_until_tick := 0
 var _retreat_way := Vector2.UP
 var _falls := 0
 var _last_position := Vector2.ZERO
-## Ossos que já o acertaram ou passaram por ele, para cada lance contar uma
+## Frisbees que já o acertaram ou passaram por ele, para cada lance contar uma
 ## vez.
 var _discs_seen: Array[Object] = []
 

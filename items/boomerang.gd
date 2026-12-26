@@ -9,6 +9,8 @@ extends Node2D
 ##   de buraco e de chão de gelo;
 ## - o guizo de uma vez só (mechanics/door_bell.gd) abre a grade dele;
 ## - o inimigo comum fica atordoado, sem dano. O chefe ignora;
+## - o caixote (objects/bone_crate.gd) quebra sem segurar o frisbee, que segue por cima
+##   das tábuas e volta com o osso;
 ## - a placa de tempo (mechanics/timed_plate.gd) liga, como se pisada, na ida e
 ##   na volta, e a grade verde abre de longe (2026-12-05).
 ## Guizo, inimigo, chefe, parede e barreira fechada são sólidos: o frisbee bate e
@@ -149,6 +151,8 @@ func _touch(point: Vector2) -> bool:
 		elif target is Bomb:
 			if burning:
 				(target as Bomb).take_hit(0, direction, Hit.Kind.FIRE)
+		elif target is BoneCrate:
+			(target as BoneCrate).take_hit(0, direction)
 		else:
 			solid = true
 			_strike(target)
