@@ -75,22 +75,14 @@ func reflect(canvas: CanvasItem, tint: Color) -> void:
 			_look.corner_sheet.draw(canvas, piece.frame, Vector2.ZERO, false, tint)
 
 
-## Verdadeiro onde duas paredes se encontram desse lado da casa. A rachada, a que tem uma
-## escada e a do sul que só mostra a beira não servem, nem o canto do lado de um portão, que se
-## inclina para ele, nem o que o arco de uma escada da sala de baixo cobre.
+## Verdadeiro onde duas paredes se encontram desse lado da casa. A rachada e a do sul que só
+## mostra a beira não servem, nem o canto do lado de um portão, que se inclina para ele.
 func _is_corner(cell: Vector2i, side: Vector2i) -> bool:
 	for step: Vector2i in [Vector2i(side.x, 0), Vector2i(0, side.y), side]:
 		if not _map.is_wall(cell + step):
 			return false
 	var around := ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i.ONE * 3))
-	if not _has_back(cell, side) or around.any(_map.is_locked):
-		return false
-	var below := ChapterMap.cells_in(Rect2i(cell + side + Vector2i(-1, 1), Vector2i(3, 1)))
-	return side.y < 0 or not below.any(_has_stairs)
-
-
-func _has_stairs(cell: Vector2i) -> bool:
-	return MapLegend.STAIRWELLS.contains(_map.tile(cell))
+	return _has_back(cell, side) and not around.any(_map.is_locked)
 
 
 ## Verdadeiro se a parede do norte ou do sul de um canto mostra nele a face de dentro inteira. A

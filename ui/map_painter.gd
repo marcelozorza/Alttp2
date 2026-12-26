@@ -233,7 +233,7 @@ func _paint_room(cells: Rect2i) -> void:
 			_paint_wall(cell, rect)
 			continue
 		if MapLegend.STAIRWELLS.contains(character):
-			_paint_wall(cell, rect)
+			_paint_floor(cell, rect, character)
 			if not _continues(cell):
 				kinds[&"stairwell"] = true
 				_mark(StringName(STAIRS % (_stairs.find(character) + 1)), _span(cell))

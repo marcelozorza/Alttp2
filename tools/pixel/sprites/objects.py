@@ -4,7 +4,7 @@ from functools import partial
 
 import numpy as np
 
-from .. import frozen, fx, gate_light, lamp, plates, runner, sdf, stairs, track
+from .. import frozen, fx, gate_light, lamp, plates, runner, sdf, spiral, track
 from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel, timed_plate
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -25,8 +25,8 @@ def _gate_clips():
 
 
 def _doorway(theme):
-    """O arco dos portões de um tema, em que o de lado tem a metade do norte e a do sul, a
-    soleira que fica do de lado aberto e o arco das escadas entre andares."""
+    """O arco dos portões de um tema, em que o de lado tem a metade do norte e a do sul, e a
+    soleira que fica do de lado aberto."""
     sheet = Sheet(f"doorway_{theme}", doors.CELL, doors.FOOT, loose=True)
     for name, boss, side, tiles in _gate_clips():
         draw = partial(doors.frame, theme, boss, side, tiles)
@@ -34,13 +34,15 @@ def _doorway(theme):
         sheet.clip(name, [draw] if side == "front" else halves)
     for tiles in (1, 2):
         sheet.clip(f"sill_{tiles}", [partial(doors.sill, theme, tiles)])
-    sheet.clip("stairs_up", [partial(_well, theme, True)])
-    sheet.clip("stairs_down", [partial(_well, theme, False)])
     return sheet
 
 
-def _well(theme, up):
-    return stairs.well(THEMES[theme], doors.frame(theme, False, "front", 2), doors.FOOT, up)
+def _stairwell(theme):
+    """As duas pontas de uma escada entre andares, na pedra e no piso de um tema."""
+    sheet = Sheet(f"stairwell_{theme}", spiral.CELL, spiral.FOOT, trim=True)
+    sheet.clip("down", [partial(spiral.draw, spiral.HOLE, THEMES[theme])])
+    sheet.clip("up", [partial(spiral.draw, spiral.CLIMB, THEMES[theme])])
+    return sheet
 
 
 def _door_leaves():
@@ -226,6 +228,7 @@ def items():
     return [
         _door_leaves(),
         *(_doorway(theme) for theme in THEMES),
+        *(_stairwell(theme) for theme in THEMES),
         _gate_light(),
         _fence(),
         _fence_sill(),

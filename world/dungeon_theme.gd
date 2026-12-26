@@ -339,6 +339,11 @@ func doorway() -> SpriteSheet:
 	return load("res://art/doorway_%s.res" % name)
 
 
+## As duas pontas das escadas entre andares, na pedra e no piso do tema.
+func stairwell() -> SpriteSheet:
+	return load("res://art/stairwell_%s.res" % name)
+
+
 ## A tira traz cada tom num bloco de 3 pixels.
 func _list_colors() -> void:
 	var strip := tones.get_image()

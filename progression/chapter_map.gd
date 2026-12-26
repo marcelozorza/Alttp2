@@ -74,7 +74,7 @@ const PLAIN := ".:^"
 ## Onde alguém nasce sem deixar nada no chão.
 const SPAWNS := MapLegend.PLAYER + "_"
 const PITS := MapLegend.HOLE + MapLegend.ABYSS + MapLegend.DROP
-## Casas sem chão: fora do mapa, parede, escada entre andares e buracos.
+## Casas sem chão livre: fora do mapa, parede, escada entre andares e buracos.
 const UNFIRM := " #" + MapLegend.STAIRWELLS + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 ## Coluna solta no meio do chão. Só existe no mapa de quem desenha (to_draw), e
@@ -253,18 +253,11 @@ func is_inside(cell: Vector2i) -> bool:
 	return character != "#" and character != " "
 
 
-## Verdadeiro na escada entre andares, que fica na face da parede.
-func _is_stairwell(cell: Vector2i) -> bool:
-	return MapLegend.STAIRWELLS.contains(tile(cell))
-
-
-## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma
-## escada ou de uma parede que quebra não conta: até esta cair, as duas são uma só.
+## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma parede
+## que quebra não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
-	if not is_wall(cell) or not is_inside(below) or _is_stairwell(below):
-		return false
-	return block_at(below) not in BREAKABLE
+	return is_wall(cell) and is_inside(below) and block_at(below) not in BREAKABLE
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a
@@ -347,12 +340,14 @@ func block_type(slot: String) -> int:
 ## o topo de um degrau, e 2 no mais alto, o topo de um degrau duplo. Um baú, um
 ## inimigo ou um bloqueio toma o caractere da casa, então fica no nível do chão
 ## mais alto ao lado dele. A parede de um degrau fica no do chão em cima dela, com
-## o que houver nele.
+## o que houver nele, e a escada entre andares, no do chão ao pé dela.
 func height_level(cell: Vector2i) -> int:
 	if not _levels.has(cell):
 		var level := PLAIN.find(tile(cell))
 		if is_ledge(cell):
 			level = height_level(cell + Vector2i.UP)
+		elif MapLegend.STAIRWELLS.contains(tile(cell)):
+			level = height_level(cell + Vector2i.DOWN)
 		elif level < 0 and is_inside(cell):
 			for step: Vector2i in STEPS:
 				level = maxi(level, PLAIN.find(tile(cell + step)))

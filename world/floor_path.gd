@@ -81,6 +81,7 @@ func _init(map: ChapterMap, area: Rect2i, closed: Dictionary, kind: Kind) -> voi
 	_look_along(Rect2i(area.position.x, last.y, area.size.x, 1), Way.UP)
 	_look_along(Rect2i(area.position, Vector2i(1, area.size.y)), Way.RIGHT)
 	_look_along(Rect2i(last.x, area.position.y, 1, area.size.y), Way.LEFT)
+	_look_at_stairs()
 	if kind == Kind.TRAIL:
 		_look_outside()
 	for cell: Vector2i in ChapterMap.cells_in(area.grow(-1)):
@@ -288,8 +289,7 @@ func _footing(cell: Vector2i) -> int:
 	return _map.height_level(cell) + 1 if is_open else 0
 
 
-## Guarda as passagens de um lado da sala, que acaba sempre em parede. O caminho da escada
-## entre andares, que fica na face da parede, começa ao pé dela.
+## Guarda as passagens de um lado da sala, que acaba sempre em parede.
 func _look_along(side: Rect2i, way: int) -> void:
 	var gap: Array[Vector2i] = []
 	for cell: Vector2i in ChapterMap.cells_in(side):
@@ -297,12 +297,21 @@ func _look_along(side: Rect2i, way: int) -> void:
 			gap.append(cell)
 			continue
 		if _is_opening(gap.size()):
-			var vertex := gap[gap.size() / 2] - WAYS[way].mini(0)
-			if MapLegend.STAIRWELLS.contains(_map.tile(gap[1])):
-				vertex += WAYS[way]
-			if _passes(vertex, way):
-				_gates.append(Vector3i(vertex.x, vertex.y, way))
+			_add_gate(gap[gap.size() / 2] - WAYS[way].mini(0), way)
 		gap.clear()
+
+
+func _add_gate(vertex: Vector2i, way: int) -> void:
+	if _passes(vertex, way):
+		_gates.append(Vector3i(vertex.x, vertex.y, way))
+
+
+## O caminho de uma escada entre andares começa ao pé dela, na frente da entrada.
+func _look_at_stairs() -> void:
+	for character: String in MapLegend.STAIRWELLS:
+		for place: Rect2i in _map.slot_groups(character):
+			if _area.encloses(place):
+				_add_gate(place.end + Vector2i.LEFT, Way.DOWN)
 
 
 ## O piso gasto começa na saída da dungeon, que fica no pé da sala, embaixo de onde o Giorgino

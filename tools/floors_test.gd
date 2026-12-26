@@ -5,7 +5,8 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/floors_test.tscn
 ##
 ## Na bancada tools/bench/floors_data.gd, sobe a escadaria sem a mola, desce pela escada
-## entre andares e volta, e cai pelo buraco que leva ao andar de baixo, só pelos botões.
+## entre andares e volta, pelas duas casas dela, e cai pelo buraco que leva ao andar de baixo, só
+## pelos botões.
 ## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o frisbee no
 ## ar durante a troca de andar.
 ## No fim, solta a chama por cima do buraco, que não é parede.
@@ -13,10 +14,13 @@ extends PlayTest
 const BENCH := "res://tools/bench/floors_data.gd"
 const UPSTAIRS := Rect2i(0, 0, 24, 12)
 const DOWNSTAIRS := Rect2i(26, 0, 20, 10)
+## As duas casas ao pé de cada ponta da escada: a do buraco, em cima, e a da que sobe.
+const HOLE_FOOT: Array[Vector2i] = [Vector2i(17, 8), Vector2i(18, 8)]
+const CLIMB_FOOT: Array[Vector2i] = [Vector2i(32, 3), Vector2i(33, 3)]
 ## Quadros para escurecer, mudar de andar e clarear.
 const PASSAGE := 60
-## Quadros para andar quatro casas.
-const CLIMB := 44
+## Quadros para andar quatro casas. Uma a mais, e quem desce a escadaria cai no buraco.
+const CLIMB := 36
 
 
 func _run() -> void:
@@ -57,13 +61,24 @@ func _check_stairway() -> void:
 
 
 func _check_stairwell() -> void:
-	await _go(Vector2i(8, 2))
+	var rooms := _chapter.rooms
+	# De lado, na altura do meio dela, e por trás, a guarda segura.
+	await _place(_center(HOLE_FOOT[0] + Vector2i(-3, -1)) + Vector2(0.0, -12.0))
+	await _hold(&"move_right", CLIMB)
+	_expect("escada: de lado, a guarda segura, %s" % _here(), _here() == Vector2i(16, 7))
+	await _go(HOLE_FOOT[0] + Vector2i(0, -4))
+	await _hold(&"move_down", CLIMB)
+	var kept_out := _here().y < HOLE_FOOT[0].y - 2 or _here().x < HOLE_FOOT[0].x
+	_expect("escada: por trás também, %s" % _here(), kept_out and rooms.current == UPSTAIRS)
+	for side: int in 2:
+		await _go(HOLE_FOOT[side])
+		Input.action_press(&"move_up")
+		await _frames(PASSAGE)
+		_release_all()
+		_expect("escada: chega ao pé da outra ponta, %s" % _here(), _here() == CLIMB_FOOT[side])
+	await _go(HOLE_FOOT[0])
 	Input.action_press(&"move_up")
 	await _frames(PASSAGE)
-	var rooms := _chapter.rooms
-	# A escada tem duas casas de largura, e ele sai pelo meio dela, na divisa das duas.
-	var foot := _here() in [Vector2i(32, 1), Vector2i(33, 1)]
-	_expect("escada: chega ao pé da outra ponta, %s" % _here(), foot)
 	_expect("escada: a sala é a de baixo", rooms.current == DOWNSTAIRS)
 	_expect("escada: o jogo volta a correr", not get_tree().paused)
 	await _frames(PASSAGE)
@@ -72,7 +87,7 @@ func _check_stairwell() -> void:
 	await _frames(4)
 	await _hold(&"move_up", 8)
 	await _frames(PASSAGE)
-	_expect("escada: apertando de novo, volta", rooms.current == UPSTAIRS)
+	_expect("escada: apertando de novo, volta, %s" % _here(), _here() == HOLE_FOOT[0])
 	_expect("escada: sai virado para o sul", _player.facing == Vector2.DOWN)
 
 
@@ -142,7 +157,7 @@ func _check_windy_fall() -> void:
 
 
 func _check_bone() -> void:
-	await _go(Vector2i(8, 2), Vector2.RIGHT)
+	await _go(HOLE_FOOT[0], Vector2.RIGHT)
 	Boomerang.throw_from(_player)
 	_expect("frisbee: no ar", _bone() != null)
 	Input.action_press(&"move_up")

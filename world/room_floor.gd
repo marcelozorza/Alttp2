@@ -139,8 +139,6 @@ func _init(
 		_fill_halls(doorsteps)
 	if not _path:
 		_lay_path()
-	if _look.rug:
-		_lay_mats(doorsteps)
 	# O caminho passa por elas e vai até a porta. No vão do chefe não cai enfeite solto.
 	emblems.append_array(doorsteps)
 	for way: Vector2i in boss_ways:
@@ -186,7 +184,7 @@ func is_open(place: Rect2i, chest := ChapterMap.NO_CELL) -> bool:
 ## Verdadeiro na casa de um objeto mais alto que ela, que tapa o que fica logo atrás.
 func has_tall(cell: Vector2i) -> bool:
 	var character := _map.tile(cell)
-	if character == MapLegend.HEAVY_BLOCK:
+	if character == MapLegend.HEAVY_BLOCK or MapLegend.STAIRWELLS.contains(character):
 		return true
 	return MapLegend.MECHANISMS.has(character) and MapLegend.MECHANISMS[character][0] in TALL
 
@@ -420,17 +418,6 @@ func _announce(way: Vector2i, doorsteps: Array[Emblem]) -> void:
 			if is_open(place) and not ChapterMap.cells_in(place).any(_has_emblem):
 				doorsteps.append(_emblem(piece, place))
 				return
-
-
-## Nos castelos, em que o arco, o piso e a parede têm a mesma cor, a escada entre andares leva a
-## soleira curta, como capacho.
-func _lay_mats(doorsteps: Array[Emblem]) -> void:
-	for cell: Vector2i in ChapterMap.cells_in(_area):
-		var mat := Rect2i(cell + Vector2i(-1, 1), DOORSTEPS[-1].size)
-		var step := _map.tile(cell)
-		if MapLegend.STAIRWELLS.contains(step) and _map.tile(cell + Vector2i.RIGHT) == step:
-			if is_open(mat) and not ChapterMap.cells_in(mat).any(_has_emblem):
-				doorsteps.append(_emblem(DOORSTEPS[-1], mat))
 
 
 ## Põe uma peça no meio de cada salão que ainda não divide a tela com outra, do maior ao menor. A
