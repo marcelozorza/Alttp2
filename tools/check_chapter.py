@@ -178,6 +178,8 @@ WINDY = ",~"
 FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
 # Alcance do vento em casas (mechanics/wind.gd, REACH de 240 px).
 WIND_REACH = 7
+# As salas das bancadas são abertas de propósito, para o teste passar por fora das portas.
+BENCHES = "tools/bench/"
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
 # Quanto o Giorgino anda durante um pulo, em casas: 180 px por segundo (air_speed, em
 # player/player.gd), por 0,5 s com a mola e 0,65 s com a mola forte (player/leap.gd).
@@ -1280,6 +1282,42 @@ def check_openings(m, errors):
                 errors.append("casa de chão sozinha em (%d, %d)" % (x, y))
 
 
+def check_bypass(m, errors):
+    """Nenhum bloqueio se contorna sem sair da sala: de um lado dele não se chega ao outro
+    só pelo chão. Marcelo pegou a chave da geleira por um vão ao lado da grade de tempo
+    (2026-12-26). O coração do moinho também saía por baixo da parede de tábua, e a porta
+    da arena da mina tinha uma casa livre por cima. As pontas de um bloqueio solto no meio
+    do chão, como o gelo em volta de uma ilha, não contam."""
+    for slot, kind in m.blocks.items():
+        if kind in LEDGES:
+            continue
+        for cells in m.groups_of(slot):
+            (left, top), w, h = bounds(cells)
+            across = [((left - 1, y), (left + w, y)) for y in range(top, top + h)]
+            along = [((x, top - 1), (x, top + h)) for x in range(left, left + w)]
+            for sides, ends in ((across, along), (along, across)):
+                if any(a in m.node_of and b in m.node_of for a, b in ends):
+                    continue
+                if any(a in m.node_of and b in floor_around(m, a) for a, b in sides):
+                    where = (slot, (left, top))
+                    errors.append("vaga %s em %s: dá para contornar sem sair da sala" % where)
+
+
+def floor_around(m, start):
+    """As casas a que se chega de start só pelo chão, sem sair da sala."""
+    room = m.room_of_cell(start)
+    found, frontier = {start}, [start]
+    while frontier:
+        x, y = frontier.pop()
+        for dx, dy in STEPS:
+            cell = (x + dx, y + dy)
+            if cell in found or cell not in m.node_of or m.slot_of(cell) or m.room_of_cell(cell) != room:
+                continue
+            found.add(cell)
+            frontier.append(cell)
+    return found
+
+
 def check_ledge(m, slot, kind, cells, errors):
     """Face de degrau: um retângulo da altura do tipo, com chão alto ao norte e chão
     ao sul. O mesmo caractere serve a várias faces separadas."""
@@ -1536,6 +1574,8 @@ def main(path):
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
+    if BENCHES not in path:
+        check_bypass(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     rooms = m.all_rooms()
     big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]

@@ -15,7 +15,8 @@ class_name ChapterTwoData
 ## - Entrada: o primeiro gelo, pequeno e sem perigo, e o coração C atrás do gelo grosso.
 ## - Gruta da geada: a grade verde de tempo na versão que ensina, com um lago no caminho.
 ## - Gruta do vento: a mesma grade no fim de uma volta longa. Os três ventiladores levam o
-##   Giorgino a tempo. A placa de dentro abre a grade para sair.
+##   Giorgino a tempo. A chave K só se alcança pela grade, e a placa de dentro a abre para
+##   sair (Marcelo achou um vão por baixo em 2026-12-26).
 ## - Lago: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as
 ##   outras duas. É um escorregão entre elas, em frente ao cofre da chave B.
 ## - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e
@@ -89,8 +90,8 @@ const MAP := [
 	"            #.K.....f..~~~~~.....##...m........##.C..##........m.......##..A.#          ",
 	"            #.......#...~~~......##...~~~~..~~.##....##....~~~~~~~~~~~.f.....#          ",
 	"            #.....;.##########...##..~~~~~~~~~~##5555##...~~~~~~~~~~~~.f....;#          ",
-	"            #.......##########...##..~~##~~~~~~##5555##...~~~~~~~~~~~~.#######          ",
-	"            ######....................~~~~~##~~~.........;~~~~##~~~~~........#          ",
+	"            ##################...##..~~##~~~~~~##5555##...~~~~~~~~~~~~.#######          ",
+	"            #.........................~~~~~##~~~.........;~~~~##~~~~~........#          ",
 	"            #..........................~~~~~~~~...........~~~~~~~~~~~~.......#          ",
 	"            #..##........~~~.....##........@.........##...~~~~~~~##~~~~...i..#          ",
 	"            #.......⇒;..~~~~~....######################....~~~~~~~~~~~.......#          ",

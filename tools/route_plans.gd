@@ -106,8 +106,8 @@ const CHAPTER_TWO := [
 	# Gruta do vento: os três ventiladores levam o Giorgino a tempo.
 	["go", Vector2i(22, 62)],
 	["go", Vector2i(21, 63)],
-	["hold", RIGHT, 90],
-	["hold", UP, 60],
+	["hold", RIGHT, 72],
+	["hold", UP, 50],
 	["hold", LEFT, 110],
 	["chest", "K"],
 	["go", Vector2i(17, 58)],
@@ -240,7 +240,9 @@ const KENNEL := [
 ]
 
 const WINDMILL := [
+	# Entrada: o coração atrás da tábua, e a volta contra o vento.
 	["chest", "H"],
+	["hold", LEFT, 150],
 	# Ala sul: a placa, e a corrida com o vento nas costas até a grade.
 	["go", Vector2i(31, 54)],
 	["hold", LEFT, 52],
