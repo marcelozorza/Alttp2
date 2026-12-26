@@ -13,6 +13,9 @@ extends Node2D
 ## estava ao salvar.
 
 const SOLID := "#~o"
+## O barranco no mapa, com esta altura em casas.
+const CLIFF := "^"
+const CLIFF_HEIGHT := 2
 const PLAYER_SCENE := preload("res://player/player.tscn")
 
 var map: ChapterMap
@@ -38,6 +41,7 @@ func _ready() -> void:
 		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
 		_walls
 	)
+	_build_cliff()
 	_build_cells()
 	_build_plates()
 	_player.restore(Progress.tools, Progress.max_health)
@@ -51,6 +55,20 @@ func _physics_process(_delta: float) -> void:
 	if Progress.active:
 		Progress.run_ticks += 1
 	_camera.position = CameraFollow.pushed(_camera.position, _player.global_position, map.area())
+
+
+## O barranco é um degrau de cada lado da escada: desce-se dele em qualquer casa, e com a
+## mola forte se sobe.
+func _build_cliff() -> void:
+	var brink := map.find_all(CLIFF).filter(
+		func(cell: Vector2i) -> bool: return map.tile(cell + Vector2i.UP) != CLIFF
+	)
+	for run: Rect2i in ChapterMap.runs_of(brink):
+		var cliff := Cliff.new()
+		run.size.y = CLIFF_HEIGHT
+		cliff.position = ChapterMap.pixels_of(run).position
+		cliff.size = ChapterMap.pixels_of(run).size
+		add_child(cliff)
 
 
 func _build_cells() -> void:

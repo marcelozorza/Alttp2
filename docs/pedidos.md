@@ -77,7 +77,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
 - **Castiçal do castelo** (2026-12-04). O antigo era "muito feio". Tem de ser uma peça bonita da parede.
 - **Pira que abre porta** (2026-12-25). A tocha baixa parecia "uma cabeça de um prego que você tinha que bater". Tem de ser maior, com "aquela gradezinha que segura um monte de lenha apagada", a lenha "pronta ali para receber o fogo e dentro de um semicírculo" de metal, "algo que dê para ler como uma tocha ou uma pira". É um cesto de grade de ferro em meia esfera, com pernas, quase da altura do Giorgino, com a lenha entre as barras e duas toras cruzadas em cima. Pela mesma razão, sem ele pedir, o cata-vento e a argola em que a guia se prende ficaram maiores no mesmo dia.
-- **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26).
+- **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26). Do barranco se pula para baixo em qualquer ponto, e nada desenhado ali pode parecer barreira, salvo onde não há chão embaixo (2026-12-26).
 
 ## Itens, HUD e mapa
 
