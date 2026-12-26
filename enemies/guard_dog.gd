@@ -2,7 +2,7 @@ class_name GuardDog
 extends Boss
 ## O cão de guarda, chefe do canil abandonado (dungeon 4, 2026-12-04): um
 ## cachorro enorme, marrom de ferrugem, de coleira de espinhos de ferro. É o
-## exame do osso bumerangue.
+## exame do frisbee.
 ##
 ## Ele não para de investir. Trota de lado até ficar na reta do Giorgino, agacha
 ## com a direção travada (o aviso amarelo de sempre), corre reto pela sala, numa
@@ -10,8 +10,8 @@ extends Boss
 ## procura a reta de novo. Correndo, nada o fere: espada, chama e bomba só o fazem
 ## piscar em cinza.
 ##
-## Só o osso bumerangue na cara, enquanto ele prepara ou corre a investida, o
-## derruba: o osso tem de vir de frente, contra a direção da corrida. Derrubado,
+## Só o frisbee na cara, enquanto ele prepara ou corre a investida, o
+## derruba: ele tem de vir de frente, contra a direção da corrida. Derrubado,
 ## ele fica tonto por stun_time segundos, mais escuro e com estrelas na
 ## cabeça, e só então a espada fere, um golpe a cada hit_cooldown segundos.
 ## Depois ele levanta, toma distância e volta a investir, mais bravo: cada
@@ -30,14 +30,14 @@ const LANE_SLACK := 6.0
 ## vão da porta, onde a base dele não entra.
 const SNOUT := 20.0
 
-## Segundos derrubado pelo osso.
+## Segundos derrubado pelo frisbee.
 @export_range(0.5, 5.0, 0.1) var stun_time := 2.0
 ## Segundos entre dois golpes que valem, derrubado.
 @export_range(0.0, 2.0, 0.05) var hit_cooldown := 0.35
 ## Segundos parado depois de bater na parede, antes do próximo aviso.
 @export_range(0.1, 3.0, 0.05) var crash_recover_time := 0.45
-## Distância, em pixels, da base em que o osso conta como acerto.
-@export_range(0.0, 48.0, 1.0) var bone_reach := 14.0
+## Distância, em pixels, da base em que o frisbee conta como acerto.
+@export_range(0.0, 48.0, 1.0) var disc_reach := 14.0
 ## Segundos tomando distância do Giorgino depois de levantar.
 @export_range(0.0, 3.0, 0.05) var retreat_time := 0.9
 ## Segundos que cada derrubada tira do aviso, e o aviso mais curto de todos, que ainda dá
@@ -52,7 +52,7 @@ var _falls := 0
 var _last_position := Vector2.ZERO
 ## Ossos que já o acertaram ou passaram por ele, para cada lance contar uma
 ## vez.
-var _bones_seen: Array[Object] = []
+var _discs_seen: Array[Object] = []
 
 
 func _ready() -> void:
@@ -66,11 +66,11 @@ func reset() -> void:
 	_stun_until_tick = 0
 	_retreat_until_tick = 0
 	_falls = 0
-	_bones_seen.clear()
+	_discs_seen.clear()
 	_last_position = global_position
 
 
-## Diz se ele está derrubado pelo osso.
+## Diz se ele está derrubado pelo frisbee.
 func is_stunned() -> bool:
 	return _state == State.SLAM_RECOVER
 
@@ -90,7 +90,7 @@ func _update_state() -> void:
 	var moved := global_position - _last_position
 	_last_position = global_position
 	_face_player()
-	_check_bones()
+	_check_discs()
 	var elapsed := Clock.tick - _state_tick
 	var over := elapsed >= _state_ticks()
 	match _state:
@@ -198,29 +198,29 @@ func _check_charge_hit() -> void:
 			_charge_landed = true
 
 
-## Procura o osso bumerangue junto da base. O osso bate nele como numa parede
-## e volta, então o acerto conta também no tick em que o osso já virou.
-func _check_bones() -> void:
+## Procura o frisbee junto da base. O frisbee bate nele como numa parede
+## e volta, então o acerto conta também no tick em que o frisbee já virou.
+func _check_discs() -> void:
 	var base := (_base.shape as RectangleShape2D).size
-	var area := Rect2(global_position + _base.position - base / 2.0, base).grow(bone_reach)
+	var area := Rect2(global_position + _base.position - base / 2.0, base).grow(disc_reach)
 	for node: Node in get_tree().get_nodes_in_group("boomerangs"):
-		var bone := node as Boomerang
-		if bone == null or bone in _bones_seen:
+		var disc := node as Boomerang
+		if disc == null or disc in _discs_seen:
 			continue
-		if not area.has_point(bone.global_position):
+		if not area.has_point(disc.global_position):
 			continue
-		_bones_seen.append(bone)
-		_bone_hit(bone)
-	# Esquece os ossos que já voltaram à mão.
-	for index: int in range(_bones_seen.size() - 1, -1, -1):
-		if not is_instance_valid(_bones_seen[index]):
-			_bones_seen.remove_at(index)
+		_discs_seen.append(disc)
+		_disc_hit(disc)
+	# Esquece os que já voltaram à mão.
+	for index: int in range(_discs_seen.size() - 1, -1, -1):
+		if not is_instance_valid(_discs_seen[index]):
+			_discs_seen.remove_at(index)
 
 
-## O osso só derruba de frente, durante o aviso ou a corrida.
-func _bone_hit(bone: Boomerang) -> void:
+## O frisbee só derruba de frente, durante o aviso ou a corrida.
+func _disc_hit(disc: Boomerang) -> void:
 	var charging := _state == State.CHARGE or _state == State.CHARGE_WINDUP
-	if not charging or bone.direction.dot(_charge_direction) > -0.5:
+	if not charging or disc.direction.dot(_charge_direction) > -0.5:
 		_refuse()
 		return
 	_falls += 1

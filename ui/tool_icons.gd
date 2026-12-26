@@ -29,7 +29,7 @@ const CLIPS := {
 	Item.Id.HEART: &"heart",
 	Item.Id.KEY: &"key",
 	Item.Id.BOSS_KEY: &"boss_key",
-	Item.Id.BOOMERANG: &"boomerang",
+	Item.Id.BOOMERANG: &"frisbee",
 	Item.Id.EARS: &"ears",
 	Item.Id.LEASH: &"leash",
 	Item.Id.FUSION: &"fusion",

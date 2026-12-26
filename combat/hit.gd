@@ -25,7 +25,7 @@ const WINDUP_FLASH := Color(1.0, 0.86, 0.25, EDGE + 0.95)
 const HURT_FLASH := Color(0.95, 0.16, 0.2, 0.8)
 ## Cinza quando o golpe não afeta o alvo.
 const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.8)
-## Azulado enquanto o osso bumerangue segura o alvo parado.
+## Azulado enquanto o frisbee segura o alvo parado.
 const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.6)
 ## Mais escuro, cansado depois de atacar: a hora de bater. A borda do alto segue clara.
 const TIRED_FLASH := Color(0.1, 0.2, 0.49, EDGE + 0.28)

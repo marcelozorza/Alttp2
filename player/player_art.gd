@@ -55,7 +55,7 @@ const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2
 const TUMBLE_TICKS := 3
 ## O tick da pancada em que ele cai rodando: jogado para trás, de patas abertas.
 const TUMBLE_POSE := 7
-## Gestos curtos, que nada mudam no jogo: lançar o osso, cuspir a chama, pôr a bomba,
+## Gestos curtos, que nada mudam no jogo: lançar o frisbee, cuspir a chama, pôr a bomba,
 ## tocar o chão depois do pulo, se refazer da pancada e festejar um achado. O número
 ## são os ticks que cada um resiste a quem já saiu andando.
 const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}

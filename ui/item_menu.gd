@@ -64,7 +64,7 @@ const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
 	Item.Id.SPRING: "Mola",
-	Item.Id.BOOMERANG: "Osso bumerangue",
+	Item.Id.BOOMERANG: "Frisbee",
 	Item.Id.FAN: "Ventarola",
 	Item.Id.EARS: "Orelhas de voo",
 	Item.Id.LEASH: "Guia retrátil",

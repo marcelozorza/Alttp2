@@ -103,7 +103,7 @@ var _approach_direction := Vector2.ZERO
 var _lunge_direction := Vector2.ZERO
 var _look_direction := Vector2.DOWN
 var _lunge_landed := false
-## Tick até o qual o atordoamento do osso bumerangue segura o inimigo parado.
+## Tick até o qual o atordoamento do frisbee segura o inimigo parado.
 var _stun_until_tick := -1000
 var _next_throw_tick := 0
 
@@ -131,7 +131,7 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
-## Atordoa sem dano por alguns segundos: o osso bumerangue e a guia
+## Atordoa sem dano por alguns segundos: o frisbee e a guia
 ## retrátil (2026-12-04). O inimigo fica parado no quadro de golpe, com um
 ## tom azulado.
 func stun(seconds: float) -> void:
@@ -143,7 +143,7 @@ func stun(seconds: float) -> void:
 	_enter(State.STAGGER)
 
 
-## Diz se o inimigo está atordoado pelo osso bumerangue.
+## Diz se o inimigo está atordoado pelo frisbee.
 func is_stunned() -> bool:
 	return _state == State.STAGGER and Clock.tick < _stun_until_tick
 

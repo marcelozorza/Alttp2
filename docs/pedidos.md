@@ -89,6 +89,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Ícones** (2026-11-13). Todo item tem o filete claro em volta, como o da bomba.
 - **Mola** (2026-11-13). Vermelha, em espiral, como na imagem dele.
 - **Orelhas de voo** (2026-12-05). A cara do Giorgino com as orelhas abertas, aprovada "assim".
+- **Frisbee** (2026-12-26). No lugar do osso bumerangue, que "tá demais, assim, parecido com o bumerangue de Zelda" e parecia "um item de saúde". "Eu imaginei um frisbee, né? Cachorro é um frisbee." Disco de borracha verde-limão com uma faixa creme e uma patinha em relevo, que mostra o giro. O osso é só o da vida.
 - **Melhoria de item** (2026-11-08). O ícone da ferramenta com o selo "x2", igual no baú e no losango dos botões.
 - **Bomba forte** (2026-11-11). Ela e a explosão são avermelhadas.
 - **Explosão** (2026-11-07). "Parece um gráfico vetorial, precisa ser pixel art."

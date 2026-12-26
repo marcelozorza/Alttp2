@@ -1,4 +1,4 @@
-"""Itens no mundo e os efeitos deles: bomba, bumerangue, bola de fogo,
+"""Itens no mundo e os efeitos deles: bomba, frisbee, bola de fogo,
 lança-chamas, sopro, fogo no chão e faíscas."""
 
 import functools
@@ -24,39 +24,42 @@ def _bomb():
 
 
 def _whirl(t, ramp):
-    """O rastro das duas pontas do osso que gira, na linguagem do golpe da espada: largo e claro
-    junto delas, fino e escuro na cauda, que é o que aparece na neve."""
-    size, (cx, cy) = BONE
+    """O ar que o disco puxa ao girar, na linguagem do golpe da espada: dois arcos em volta
+    da beira, largos e claros na ponta, finos e escuros na cauda, que é o que aparece na
+    neve."""
+    size, (cx, cy) = DISC
     x, y = fx.grid(*size)
-    dx, dy = x - cx, y - cy
+    dx, dy = x - cx, (y - cy) / FLAT
     r, turn = np.hypot(dx, dy), np.degrees(np.arctan2(dy, dx))
     out = fx.blank(*size)
-    for tip in (315, 45):
-        u = ((tip + 360 * t - turn) % 360) / 84
-        rim = 18.4 - 1.6 * u
-        inside = (u < 1) & (r < rim) & (r > rim - 7.0 * np.clip(1 - u, 0, 1) ** 0.8)
-        tone = np.clip(5 - np.floor(u * 4.6 + (rim - r) / 3.4), 1, 5).astype(int)
+    for tip in (0, 180):
+        u = ((tip + 360 * t - turn) % 360) / 110
+        rim = 23.0 - 2.4 * u
+        wide = 4.4 * np.clip(u / 0.14, 0, 1) * np.clip(1 - u, 0, 1) ** 0.7
+        inside = (u < 1) & (r < rim) & (r > rim - wide)
+        tone = np.clip(5 - np.floor(u * 4.6 + (rim - r) / 3.0), 1, 5).astype(int)
         out[inside, :3] = np.array(palette.ramp(ramp), np.uint8)[tone[inside]]
         out[inside, 3] = 255
     return out
 
 
-# O quadro e o meio do osso que gira.
-BONE = ((48, 54), (24, 30))
+# O quadro e o meio do disco que gira, e quanto a inclinação o achata.
+DISC = ((48, 54), (24, 30))
+FLAT = 0.68
 
 
-def _boomerang():
-    size, foot = BONE
+def _frisbee():
+    size, foot = DISC
 
     def burning(t):
-        body = render(m.boomerang(t, m.BURNT), size, foot, pitch=0.0)
+        body = render(m.frisbee(t, m.BURNT), size, foot, pitch=0.0)
         flame = fx.blank(*size)
-        flame[:42, 6:42] = fx.flame(36, 42, t, seed=0.7)
+        flame[:39, 3:45] = fx.flame(42, 39, t, seed=0.7, base=0.92, fat=0.48)
         return fx.over(flame, body)
 
-    sheet = Sheet("boomerang", size, foot, loose=True, pitch=0.0)
-    sheet.run("spin", m.boomerang, 8, 2).run("burn", burning, 8, 2)
-    # Os rastros ficam fora do quadro do osso, que é o que as luzes estendem na sombra dele.
+    sheet = Sheet("frisbee", size, foot, loose=True, pitch=0.0)
+    sheet.run("spin", m.frisbee, 8, 2).run("burn", burning, 8, 2)
+    # Os rastros ficam fora do quadro do disco, que é o que as luzes estendem na sombra dele.
     sheet.run("spin_trail", lambda t: _whirl(t, "steel"), 8, 2)
     return sheet.run("burn_trail", lambda t: _whirl(t, "fire"), 8, 2)
 
@@ -312,7 +315,7 @@ def _patch():
 def items():
     return [
         _bomb(),
-        _boomerang(),
+        _frisbee(),
         _fireball("fireball", 78, 10, False),
         _fireball("fireball_strong", 108, 15, True),
         _fire_burst(),

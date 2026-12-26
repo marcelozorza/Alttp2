@@ -43,8 +43,8 @@ def resized(model, scale, at=(0, 0, 0)):
     return out
 
 
-def boomerang():
-    return resized(items.boomerang(0.0), 1.0)
+def frisbee():
+    return items.frisbee(0.0, tilt=58.0, lean=-16.0)
 
 
 def spring():

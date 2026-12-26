@@ -33,7 +33,7 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 | 1 | Castelo | 12 | bomba, chama e mola | Sentinela |
 | 2 | Geleira | 10 | chama forte | Guardião antigo |
 | 3 | Ruínas | 10 | mola forte e espada forte | Colosso |
-| 4 | Canil abandonado | 11 | osso bumerangue e bomba forte | Cão de guarda |
+| 4 | Canil abandonado | 11 | frisbee e bomba forte | Cão de guarda |
 | 5 | Moinho dos ventos | 11 | ventarola | Espantalho em chamas |
 | 6 | Torre suspensa | 9 | orelhas de voo | Gárgula |
 | 7 | Mina Funda | 11 | guia retrátil | Toupeira de broca |
@@ -73,7 +73,7 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 - **Bomba:** fica no chão e explode em 1,5 s. Abre paredes rachadas e também machuca o Giorgino. A espada a empurra. São 2 cargas, que voltam 3 s depois da última. A **bomba forte** abre a parede com tábuas e causa o dobro do dano.
 - **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso.
 - **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
-- **Osso bumerangue:** vai até 6 casas e volta. Aciona guizo e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
+- **Frisbee:** vai até 6 casas e volta. Aciona guizo e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida.
 - **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas e inimigos leves.
 - **Orelhas de voo:** o Giorgino flutua enquanto o botão for apertado no ritmo, uma batida a cada meio segundo. Fora do ritmo, ele desce, e em cima de um buraco, cai.
 - **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.

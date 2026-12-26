@@ -17,7 +17,7 @@ ICONS = {
     "fan": icons.fan,
     "key": icons.key,
     "boss_key": icons.boss_key,
-    "boomerang": icons.boomerang,
+    "frisbee": icons.frisbee,
     "ears": icons.ears,
     "leash": icons.leash,
     "fusion": icons.fusion,
