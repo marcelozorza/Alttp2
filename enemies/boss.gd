@@ -1,6 +1,6 @@
 class_name Boss
-extends MomentumBody
-## Chefe do tutorial, o antigo capítulo 1: o guardião de gelo. É o exame das três ferramentas.
+extends Creature
+## Chefe do tutorial: o guardião de gelo. É o exame das três ferramentas.
 ##
 ## Coberto pela casca de gelo, ele ignora espada e bomba: só a chama quebra a
 ## casca, que volta depois de shell_regrow_time. Sem a casca, o núcleo apanha
@@ -8,13 +8,18 @@ extends MomentumBody
 ## amarelo. A pancada no chão solta uma onda que só se evita no ar, com a mola.
 ## A investida corre em linha reta na direção travada durante o aviso.
 ##
-## Com thick_shell ligado, ele é o guardião antigo, o chefe do capítulo 3: a
-## casca é de gelo grosso, na paleta do gelo grosso, e só a chama forte a
-## quebra. A chama comum só o faz piscar em cinza, como o gelo grosso do mapa.
+## Com thick_shell ligado, ele é o guardião antigo, o chefe da geleira: a casca é
+## de gelo grosso, na paleta do gelo grosso, e só a chama forte a quebra. A
+## chama comum só o faz piscar em cinza, como o gelo grosso do mapa.
 ##
-## Com stone_shell e tall_waves ligados, ele é o colosso, o chefe do capítulo
-## 4: a casca é de pedra rachada e só a bomba a abre, e a pancada solta a onda
-## alta, que só o pulo da mola forte passa. É o exame da mola forte.
+## Com stone_shell e tall_waves ligados, ele é o colosso, o chefe da pedreira: a
+## casca é de pedra rachada e só a bomba a abre, e a pancada solta a onda alta,
+## que só o pulo da mola forte passa. É o exame da mola forte.
+##
+## Com fills_arena ligado, que é como estão os quatro chefes antigos, ele luta na sala
+## inteira: a onda corre até a parede mais longe, e a investida só sai contra quem ela
+## alcança. Em quem foge para longe ou se esconde no vão da porta, ele repete a pancada.
+## O golpe dele também não joga o personagem para fora da sala.
 ##
 ## Não há dano por contato. Encostar nele só troca momento pela física, e ele
 ## é muito mais pesado que o personagem.
@@ -32,26 +37,43 @@ enum State {
 	DEAD,
 }
 
-const SHOCKWAVE_SCENE := preload("res://enemies/shockwave.tscn")
-## Quanto o desenho desce abaixo da origem, nos pés.
-const ART_BELOW_FEET := 0.0
-## Tons sobre o desenho. Acima de 1, o tom clareia.
-const RECOVER_TINT := Color(0.65, 0.65, 0.7, 1.0)
-## Nuvens a mais quando o chefe é vencido: o desvio de cada uma, em pixels, a
-## partir do centro do desenho, e os ticks entre uma e outra.
-const DEATH_PUFF_SHIFTS: Array[Vector2] = [
-	Vector2(-18.0, -8.0), Vector2(16.0, 6.0), Vector2(-6.0, 14.0), Vector2(12.0, -14.0)
-]
-const DEATH_PUFF_TICKS := 6
-const HEALTH_COLOR := Color(0.9, 0.3, 0.35, 1.0)
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
-## Ticks do brilho de dano e de imunidade.
-const FLASH_TICKS := 6
+## Ticks da pose da pancada antes de o chefe mostrar o cansaço.
+const SLAM_POSE_TICKS := 24
+## Desses, quantos passam antes de o corpo começar a escurecer de cansaço. O instante da
+## batida é o mais forte da luta e fica com a cor cheia.
+const BRIGHT_TICKS := 8
+## Folga, em pixels, entre a base e a borda da arena. Encostada na linha exata da parede, a
+## base descia no vão da porta, prendia nas quinas dele e não saía mais para os lados: com
+## o personagem ao lado, o chefe ficava ali a luta inteira (2026-12-24).
+const ARENA_GAP := 0.5
+## Quanto a investida alcança os pés de quem está fora da arena, no vão da porta.
+const DOORWAY_REACH := 11.0
+## Distância, em pixels, em que a tela sempre mostra o chefe inteiro o bastante para o
+## aviso da investida ser visto (world/camera_follow.gd).
+const SEEN_FROM := float(CameraFollow.EDGE_TILES.x * ChapterMap.TILE)
+
+## Ticks antes do fim da espera em que ele começa a acordar, os mesmos em que o desenho se
+## levanta. No som, o corpo se mexe primeiro, e a voz sai com ele já de pé.
+const WAKE_LEAD := 28
+## Ticks de uma volta da corrida no desenho da investida. O som dela soa de novo a cada uma, e
+## a poeira sobe a cada passada, que é meia volta.
+const STRIDE_TICKS := 16
+
+## Faixa da luta, em audio/music/.
+@export var music := &"boss_early"
+
+@export_group("Voz")
+## Sons de quando ele acorda e do aviso de cada golpe, em audio/sfx/. Cada chefe tem os seus. A
+## pancada pede um pulo, e a investida, sair da frente, então cada uma avisa de um jeito.
+@export var wake_sound := &"crab_wake"
+@export var warning_sound := &"crab_warn"
+@export var charge_warning_sound := &"crab_charge_warn"
+## Uma volta da corrida na investida, do que toca o chão: pernas, patas, estaca ou botas.
+@export var charge_sound := &"charge_legs"
 
 @export_group("Vida")
-## Pontos de vida do núcleo.
-@export_range(1, 120, 1) var max_health := 12
 ## Segundos até a casca de gelo voltar depois de quebrada.
 @export_range(0.5, 20.0, 0.5) var shell_regrow_time := 6.0
 ## Ligado, a casca é de gelo grosso e só a chama forte a quebra.
@@ -63,22 +85,12 @@ const FLASH_TICKS := 6
 @export var tall_waves := false
 
 @export_group("Desenhos")
-## Quadros com a casca e com o núcleo exposto (enemies/boss_frames.gd): o
-## desenho acompanha o que o chefe faz. Desde 2026-11-08, o caranguejo (gelo e
-## gelo grosso por troca de paleta) e o cérbero. A sentinela tem os seus.
-@export var shell_frames: BossFrames
-@export var core_frames: BossFrames
-## Ticks de cada passo andando e na investida.
-@export_range(2, 20, 1) var walk_frame_ticks := 10
-@export_range(2, 20, 1) var charge_frame_ticks := 4
-## Multiplicador do dano da espada, sem a casca.
-@export_range(0, 10, 1) var sword_factor := 1
-## Multiplicador do dano do fogo, sem a casca.
-@export_range(0, 10, 1) var fire_factor := 1
-## Multiplicador do dano da chama forte, sem a casca.
-@export_range(0, 20, 1) var strong_fire_factor := 2
-## Multiplicador do dano da explosão, sem a casca.
-@export_range(0, 10, 1) var blast_factor := 3
+## Folha com a casca e folha do núcleo exposto (enemies/creature_art.gd). Quem
+## não tem casca usa só a do núcleo.
+@export var shell_sheet: SpriteSheet
+@export var core_sheet: SpriteSheet
+## Folha dos cacos em que a casca parte (enemies/shell_shards.gd).
+@export var shards_sheet: SpriteSheet
 
 @export_group("Comportamento")
 ## Segundos parado depois que o personagem entra na sala.
@@ -101,8 +113,10 @@ const FLASH_TICKS := 6
 @export_range(0.1, 5.0, 0.1) var charge_recover_time := 1.0
 ## Dano da investida.
 @export_range(1, 10, 1) var charge_damage := 2
+## Ligado, a onda corre até a parede mais longe, quem está fora do alcance da investida
+## leva outra pancada no lugar dela, e nenhum golpe joga o personagem para fora da sala.
+@export var fills_arena := false
 
-var health := 0
 ## Interior da sala, em coordenadas globais. A base do chefe nunca sai dele,
 ## nem pela porta. Vazio, sem limite.
 var arena := Rect2()
@@ -111,17 +125,13 @@ var _state := State.DORMANT
 var _state_tick := 0
 var _shell := true
 var _shell_break_tick := -100000
-var _hit_tick := -1000
-var _immune_tick := -1000
 var _next_is_slam := true
 var _charge_direction := Vector2.DOWN
 var _charge_landed := false
 var _defeated := false
 var _look := Vector2.DOWN
-var _hurt_shape := RectangleShape2D.new()
-
-@onready var _home := global_position
-@onready var _base: CollisionShape2D = $Base
+## O lado em que ele está desenhado, que só muda quando o personagem passa bem da divisa.
+var _drawn_look := Vector2.DOWN
 
 
 func _ready() -> void:
@@ -131,26 +141,25 @@ func _ready() -> void:
 	health = max_health
 
 
+func is_dead() -> bool:
+	return _defeated
+
+
 ## Volta ao ponto inicial com vida e casca, a menos que já tenha sido derrotado.
 func reset() -> void:
 	if _defeated:
 		return
-	health = max_health
-	global_position = _home
-	velocity = Vector2.ZERO
+	ShellShards.clear(get_tree())
+	_restore()
 	_shell = true
 	_next_is_slam = true
 	_enter(State.DORMANT)
 
 
 ## Liga ou desliga o chefe quando o personagem entra ou sai da sala.
-## Desligado, ele não bloqueia nada.
 func set_active(active: bool) -> void:
 	reset()
-	var running := active and not _defeated
-	visible = running
-	process_mode = Node.PROCESS_MODE_INHERIT if running else Node.PROCESS_MODE_DISABLED
-	_base.set_deferred("disabled", not running)
+	_set_running(active and not _defeated)
 
 
 ## Com a casca, só o fogo tem efeito, e ele quebra a casca. Sem a casca, cada
@@ -158,18 +167,12 @@ func set_active(active: bool) -> void:
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
-	var now := Clock.tick
-	if _shell:
-		if _breaks_shell(kind):
-			_shell = false
-			_shell_break_tick = now
-			_hit_tick = now
-			Sfx.play(&"armor_break" if stone_shell else &"shell_break")
-		else:
-			_immune_tick = now
-			Sfx.play(&"immune")
-		return
-	_take_damage(amount, kind)
+	if not _shell:
+		_take_damage(amount, kind)
+	elif _breaks_shell(kind):
+		_break_shell(&"armor_break" if stone_shell else &"shell_break")
+	else:
+		_refuse()
 
 
 ## A casca comum cede a qualquer fogo. A casca grossa, só à chama forte. A
@@ -182,21 +185,57 @@ func _breaks_shell(kind: Hit.Kind) -> bool:
 	return Hit.is_fire(kind)
 
 
+## A casca se parte, e começa a contar o tempo até ela voltar.
+func _break_shell(sound: StringName) -> void:
+	_shell = false
+	_shell_break_tick = Clock.tick
+	_hit_tick = Clock.tick
+	ShellShards.scatter(self, shards_sheet)
+	Sfx.play(sound, self)
+
+
+## Conta os ticks que faltam para a casca voltar. O som começa antes e fecha com ela: quem
+## está batendo ouve que o tempo acaba.
+func _regrow(left: int) -> void:
+	if left == GameMath.ticks(_regrow_lead()):
+		Sfx.play(_regrow_sound(), self)
+	_shell = left <= 0
+
+
+func _regrow_ticks_left() -> int:
+	return GameMath.ticks(shell_regrow_time) - (Clock.tick - _shell_break_tick)
+
+
+## Ticks até a casca fechar, zero com ela inteira. É o relógio dos cacos dela no chão.
+func shell_ticks_left() -> int:
+	return 0 if _shell else _regrow_ticks_left()
+
+
+## O som da casca que volta, do material dela.
+func _regrow_sound() -> StringName:
+	return &"stone_regrow" if stone_shell else &"shell_regrow"
+
+
+## Segundos entre o começo desse som e o instante em que a casca fecha nele. Os dois de casca
+## correm enquanto ela pisca.
+func _regrow_lead() -> float:
+	return REGROW_WARNING_TIME
+
+
+## O som da pancada, da matéria que bate no chão. O guardião só tem gelo nas pinças com a casca.
+func _slam_sound() -> StringName:
+	return &"slam_ice" if _shell and not stone_shell else &"boss_slam"
+
+
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
 func _take_damage(amount: int, kind: Hit.Kind) -> void:
-	var now := Clock.tick
-	var factor := _factor(kind)
-	if factor == 0:
-		_immune_tick = now
-		Sfx.play(&"immune")
+	if not _lose_health(amount, kind):
 		return
-	health -= amount * factor
-	_hit_tick = now
 	if health <= 0:
-		Sfx.play(&"boss_die")
+		Sfx.play(&"boss_die", self)
 		_die()
 	else:
-		Sfx.play(&"boss_hit")
+		Sfx.play(&"boss_hit", self)
 
 
 func _physics_process(delta: float) -> void:
@@ -205,7 +244,7 @@ func _physics_process(delta: float) -> void:
 	_update_state()
 	match _state:
 		State.APPROACH:
-			velocity = _look * walk_speed * Enemy.SPEED_SCALE
+			velocity = _look * walk_speed * SPEED_SCALE
 		State.CHARGE:
 			# A investida segue pela física: só batidas mudam a velocidade.
 			pass
@@ -215,149 +254,164 @@ func _physics_process(delta: float) -> void:
 	_keep_in_arena()
 	if _state == State.CHARGE and not _charge_landed:
 		_check_charge_hit()
-	queue_redraw()
+	if fills_arena:
+		_keep_player_in()
+	_play_state_sounds()
+	if _state == State.CHARGE:
+		_kick_dust()
+	_update_visuals()
+
+
+## O que soa no meio de um estado: ele acorda enquanto se levanta e corre enquanto investe.
+func _play_state_sounds() -> void:
+	var elapsed := Clock.tick - _state_tick
+	if _state == State.DORMANT and elapsed == _state_ticks() - WAKE_LEAD:
+		Sfx.play(wake_sound, self)
+	elif _state == State.CHARGE and elapsed % STRIDE_TICKS == 0:
+		Sfx.play(charge_sound, self)
+
+
+## A poeira do piso que as patas deixam para trás na investida.
+func _kick_dust() -> void:
+	if (Clock.tick - _state_tick) % (STRIDE_TICKS / 2) == 0:
+		_puff()
+
+
+## Um tufo baixo da poeira do piso, a away pixels dos pés dele.
+func _puff(away := Vector2.ZERO) -> void:
+	var foot := _base.global_position + away
+	foot.y += (_base.shape as RectangleShape2D).size.y / 2.0
+	OneShot.spawn(self, Chapter.theme_under(self, foot).rubble, &"low", foot, false)
 
 
 func _update_state() -> void:
 	var now := Clock.tick
-	if not _shell and now - _shell_break_tick >= GameMath.ticks(shell_regrow_time):
-		_shell = true
-		Sfx.play(&"shell_regrow")
-	var to_player := _to_player()
-	if to_player != Vector2.ZERO:
-		_look = GameMath.snap_8(to_player)
-	var elapsed := now - _state_tick
+	if not _shell:
+		_regrow(_regrow_ticks_left())
+	_face_player()
+	if now - _state_tick < _state_ticks():
+		return
+	match _state:
+		State.DORMANT, State.SLAM_RECOVER, State.CHARGE_RECOVER:
+			_enter(State.APPROACH)
+		State.APPROACH:
+			_charge_direction = _look
+			var slams := _next_is_slam or (fills_arena and not _charge_reaches())
+			_enter(State.SLAM_WINDUP if slams else State.CHARGE_WINDUP)
+			_next_is_slam = not slams
+		State.SLAM_WINDUP:
+			_slam()
+			_enter(State.SLAM_RECOVER)
+		State.CHARGE_WINDUP:
+			_charge()
+		State.CHARGE:
+			_enter(State.CHARGE_RECOVER)
+
+
+## Ticks que o estado de agora dura.
+func _state_ticks() -> int:
+	var seconds := 0.0
 	match _state:
 		State.DORMANT:
-			if elapsed >= GameMath.ticks(wake_time):
-				_enter(State.APPROACH)
+			seconds = wake_time
 		State.APPROACH:
-			if elapsed >= GameMath.ticks(approach_time):
-				_charge_direction = _look
-				_enter(State.SLAM_WINDUP if _next_is_slam else State.CHARGE_WINDUP)
-				_next_is_slam = not _next_is_slam
+			seconds = approach_time
 		State.SLAM_WINDUP:
-			if elapsed >= GameMath.ticks(slam_windup_time):
-				_slam()
-				_enter(State.SLAM_RECOVER)
+			seconds = slam_windup_time
 		State.SLAM_RECOVER:
-			if elapsed >= GameMath.ticks(slam_recover_time):
-				_enter(State.APPROACH)
+			seconds = slam_recover_time
 		State.CHARGE_WINDUP:
-			if elapsed >= GameMath.ticks(charge_windup_time):
-				_charge_landed = false
-				velocity = _charge_direction * charge_speed * Enemy.SPEED_SCALE
-				_enter(State.CHARGE)
+			seconds = charge_windup_time
 		State.CHARGE:
-			if elapsed >= GameMath.ticks(charge_time):
-				_enter(State.CHARGE_RECOVER)
+			seconds = charge_time
 		State.CHARGE_RECOVER:
-			if elapsed >= GameMath.ticks(charge_recover_time):
-				_enter(State.APPROACH)
+			seconds = charge_recover_time
+	return GameMath.ticks(seconds)
 
 
-## Segura a base dentro da arena. As paredes já fazem isso, então na prática
-## só a porta muda alguma coisa: o chefe não sai da sala atrás do personagem.
+## Segura a base dentro da arena, sem encostar na borda. As paredes já fazem isso, então na
+## prática só a porta muda alguma coisa: o chefe não sai da sala atrás do personagem.
 func _keep_in_arena() -> void:
 	if not arena.has_area():
 		return
-	var half := (_base.shape as RectangleShape2D).size / 2.0
+	var half := (_base.shape as RectangleShape2D).size / 2.0 + Vector2.ONE * ARENA_GAP
 	var low := arena.position + half - _base.position
 	var high := arena.end - half - _base.position
 	global_position = global_position.clamp(low, high)
 
 
-func _to_player() -> Vector2:
-	var player := get_tree().get_first_node_in_group("player") as Node2D
-	return (player.global_position - global_position) if player else Vector2.ZERO
+## Para no vão da porta o personagem arremessado por um golpe. Sair da sala repõe o chefe
+## inteiro, e um golpe tomado perto da porta custava a luta toda. Andando, ele sai.
+func _keep_player_in() -> void:
+	var player := Player.find(get_tree())
+	if not player or not player.is_knocked_back() or not arena.has_area():
+		return
+	if not arena.grow(DOORWAY_REACH).has_point(player.global_position):
+		player.velocity = Vector2.ZERO
+
+
+func _face_player() -> void:
+	var to_player := _to_player()
+	if to_player != Vector2.ZERO:
+		_look = GameMath.snap_8(to_player)
+		_drawn_look = turned(_drawn_look, to_player)
+
+
+## Diz se a investida pega quem ficar parado: perto o bastante, à vista e fora do vão da
+## porta, onde a base dele não entra.
+func _charge_reaches() -> bool:
+	var to_player := _to_player()
+	var run := charge_speed * SPEED_SCALE * charge_time
+	var reach := minf(run + (_base.shape as RectangleShape2D).size.x / 2.0, SEEN_FROM)
+	if to_player.length() > reach:
+		return false
+	return not arena.has_area() or arena.grow(DOORWAY_REACH).has_point(global_position + to_player)
 
 
 ## Pancada no chão: a onda nasce nos pés do chefe e corre pela sala.
 func _slam() -> void:
-	Sfx.play(&"boss_slam")
-	var wave := SHOCKWAVE_SCENE.instantiate() as Shockwave
-	wave.tall = tall_waves
-	var layer := get_tree().get_first_node_in_group("floor_effects")
-	if layer:
-		layer.add_child(wave)
-	else:
-		get_parent().add_child(wave)
-	wave.global_position = global_position
+	Sfx.play(_slam_sound(), self)
+	var wave := Shockwave.new()
+	if fills_arena and arena.has_area():
+		wave.max_radius = _farthest_corner()
+	FloorEffects.of(self).add_child(wave)
+	wave.start(global_position, tall_waves)
+	Scars.crack(self, global_position)
+
+
+## Distância até o canto mais longe da arena.
+func _farthest_corner() -> float:
+	var middle := arena.get_center()
+	return ((global_position - middle).abs() + arena.size / 2.0).length()
+
+
+## Sai em linha reta, na direção travada durante o aviso.
+func _charge() -> void:
+	_charge_landed = false
+	velocity = _charge_direction * charge_speed * SPEED_SCALE
+	_enter(State.CHARGE)
 
 
 ## Durante a investida, procura o personagem numa área um pouco maior que a
 ## base. Uma investida acerta no máximo uma vez.
 func _check_charge_hit() -> void:
-	var target := Hit.player_in_reach(self, _base, _hurt_shape, false)
+	var target := _player_in_reach(false)
 	if target:
 		target.take_hit(charge_damage, _charge_direction)
 		_charge_landed = true
 
 
-func _factor(kind: Hit.Kind) -> int:
-	return Hit.factor(kind, sword_factor, fire_factor, strong_fire_factor, blast_factor)
+## O corpo começa a se levantar, e a poeira de quem estava parado faz tempo sobe.
+func _stir() -> void:
+	Debris.spout(self, global_position, {&"small": 3}, 4, 0.8, 0.0, false)
 
 
-## Desenho da casca, no quadro do estado de agora.
-func _shell_texture() -> Texture2D:
-	return _frame_from(shell_frames)
-
-
-## Desenho do núcleo exposto.
-func _core_texture() -> Texture2D:
-	return _frame_from(core_frames)
-
-
-## Quadro do conjunto para o estado de agora. Um quadro que falta cai no
-## primeiro de andar.
-func _frame_from(frames: BossFrames) -> Texture2D:
-	var frame: Texture2D = null
-	var elapsed := Clock.tick - _state_tick
-	match _state:
-		State.SLAM_WINDUP:
-			frame = frames.slam_windup_frame
-		State.SLAM_RECOVER:
-			frame = frames.slam_frame
-		State.CHARGE_WINDUP:
-			frame = frames.charge_windup_frame
-		State.CHARGE:
-			if not frames.charge_frames.is_empty():
-				var step := floori(float(elapsed) / charge_frame_ticks)
-				frame = frames.charge_frames[posmod(step, frames.charge_frames.size())]
-		State.CHARGE_RECOVER:
-			frame = frames.recover_frame
-		State.APPROACH:
-			if velocity.length() > 2.0 and not frames.walk_frames.is_empty():
-				var step := floori(float(Clock.tick) / walk_frame_ticks)
-				frame = frames.walk_frames[posmod(step, frames.walk_frames.size())]
-	if frame == null and not frames.walk_frames.is_empty():
-		frame = frames.walk_frames[0]
-	return frame
-
-
-## Canto do desenho em relação à origem, nos pés: centrado e terminando um
-## pouco abaixo dos pés.
-func _texture_offset(texture: Texture2D) -> Vector2:
-	return Vector2(-texture.get_width() / 2.0, ART_BELOW_FEET - texture.get_height())
-
-
-## Verdadeiro para desenhar espelhado, virado para a esquerda. Os chefes de
-## frente nunca viram; a sentinela, de perfil, vira para o lado do personagem.
-func _faces_left() -> bool:
-	return false
-
-
-## Troca de estado. O despertar, os avisos e a investida têm som.
+## Troca de estado. Os avisos têm som.
 func _enter(state: State) -> void:
-	if state != _state:
-		match state:
-			State.APPROACH:
-				if _state == State.DORMANT:
-					Sfx.play(&"boss_wake")
-			State.SLAM_WINDUP, State.CHARGE_WINDUP:
-				Sfx.play(&"boss_windup")
-			State.CHARGE:
-				Sfx.play(&"boss_charge")
+	if state != _state and state == State.SLAM_WINDUP:
+		Sfx.play(warning_sound, self)
+	elif state != _state and state == State.CHARGE_WINDUP:
+		Sfx.play(charge_warning_sound, self)
 	_state = state
 	_state_tick = Clock.tick
 
@@ -366,55 +420,77 @@ func _die() -> void:
 	_defeated = true
 	_enter(State.DEAD)
 	velocity = Vector2.ZERO
-	# O chefe some na hora, e uma sequência de nuvens estoura no lugar dele.
-	var texture := _core_texture()
-	DeathPuff.spawn(self, texture, _texture_offset(texture), _faces_left())
-	for index: int in DEATH_PUFF_SHIFTS.size():
-		var wait := (index + 1) * DEATH_PUFF_TICKS
-		DeathPuff.spawn(
-			self, texture, _texture_offset(texture), false, wait, DEATH_PUFF_SHIFTS[index]
-		)
+	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
+	BossFall.spawn(art, core_sheet, _drawn_look)
+	get_tree().call_group(ShellShards.GROUP, &"crumble")
 	visible = false
-	_base.set_deferred("disabled", true)
+	_set_solid(false)
 	defeated.emit()
 
 
-## O desenho mostra a casca de gelo ou o núcleo vinho. Amarelo piscando no
-## aviso de cada ataque, mais escuro parado depois de atacar, branco ao levar
-## dano e cinza quando o golpe não o afeta. A casca pisca antes de voltar.
-func _draw() -> void:
-	var now := Clock.tick
-	var elapsed := now - _state_tick
-	var tint := Color.WHITE
-	var shake := Vector2.ZERO
-	match _state:
-		State.SLAM_WINDUP, State.CHARGE_WINDUP:
-			var blink := posmod(elapsed, 8) < 4
-			shake = Vector2(2.0 if blink else -2.0, 0.0)
-			if blink:
-				tint = Hit.WINDUP_COLOR
-		State.SLAM_RECOVER, State.CHARGE_RECOVER:
-			tint = RECOVER_TINT
-	if now - _hit_tick < FLASH_TICKS:
-		tint = Hit.HIT_TINT
-	elif now - _immune_tick < FLASH_TICKS:
-		tint = Hit.IMMUNE_COLOR
-	var texture := _shell_texture() if _shell else _core_texture()
+## Folha de agora: a casca, que pisca antes de voltar, ou o núcleo.
+func _sheet_now() -> SpriteSheet:
+	if not shell_sheet:
+		return core_sheet
+	var returning := false
 	if not _shell:
-		var regrow_in := GameMath.ticks(shell_regrow_time) - (now - _shell_break_tick)
-		if regrow_in <= GameMath.ticks(REGROW_WARNING_TIME) and posmod(regrow_in, 8) < 4:
-			texture = _shell_texture()
-	var origin := _texture_offset(texture) + shake
-	GroundShadow.draw(self, Vector2.ZERO, texture.get_width())
-	if _faces_left():
-		# Largura negativa espelha o desenho no próprio lugar: o canto do
-		# retângulo continua sendo o da esquerda.
-		draw_texture_rect(
-			texture, Rect2(origin, texture.get_size() * Vector2(-1.0, 1.0)), false, tint
-		)
-	else:
-		draw_texture(texture, origin, tint)
-	var bar_width := texture.get_width() * float(maxi(health, 0)) / max_health
-	var frame := Rect2(origin + Vector2(0.0, -8.0), Vector2(texture.get_width(), 4.0))
-	draw_rect(frame.grow(DoorArt.OUTLINE), DoorArt.OUTLINE_COLOR)
-	draw_rect(Rect2(origin + Vector2(0.0, -8.0), Vector2(bar_width, 4.0)), HEALTH_COLOR)
+		var left := _regrow_ticks_left()
+		returning = left < GameMath.ticks(REGROW_WARNING_TIME) and posmod(left, 10) < 4
+	return shell_sheet if _shell or returning else _exposed_sheet()
+
+
+## Folha sem a casca. A sentinela tem uma a mais no meio.
+func _exposed_sheet() -> SpriteSheet:
+	return core_sheet
+
+
+## Escolhe a sequência e o clarão de cada estado: amarelo piscando no aviso de
+## cada ataque e mais escuro parado depois de atacar. Antes da luta, ele descansa, e
+## se levanta nos últimos ticks da espera.
+func _update_visuals() -> void:
+	var elapsed := Clock.tick - _state_tick
+	var left := _state_ticks() - elapsed
+	var clip := &"walk"
+	var look := _drawn_look
+	var color := Hit.NO_FLASH
+	match _state:
+		State.DORMANT:
+			clip = &"rest"
+			if left == _sheet_now().exit_ticks(clip):
+				_stir()
+		State.APPROACH:
+			# Do primeiro passo, que é a pose a que as outras levam.
+			if velocity.length() <= 2.0:
+				elapsed = 0
+		State.SLAM_WINDUP:
+			clip = &"slam_windup"
+		State.SLAM_RECOVER:
+			clip = &"slam"
+			var tiring := float(elapsed - BRIGHT_TICKS) / (SLAM_POSE_TICKS - BRIGHT_TICKS)
+			color = Hit.tiredness(clampf(tiring, 0.0, 1.0))
+			if elapsed >= SLAM_POSE_TICKS:
+				clip = &"recover"
+				elapsed -= SLAM_POSE_TICKS
+		State.CHARGE_WINDUP:
+			clip = &"charge_windup"
+			look = _charge_direction
+		State.CHARGE:
+			clip = &"charge"
+			look = _charge_direction
+		State.CHARGE_RECOVER:
+			clip = &"halt"
+			color = Hit.TIRED_FLASH
+	var warning := _state == State.SLAM_WINDUP or _state == State.CHARGE_WINDUP
+	_show(clip, look, elapsed, left, color, warning)
+
+
+func _show(
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
+) -> void:
+	art.sheet = _sheet_now()
+	super(clip, look, elapsed, left, color, warning)

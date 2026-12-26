@@ -7,113 +7,138 @@ extends RefCounted
 ## - Arena: as portas vermelhas fecham quando o personagem entra numa sala
 ##   com inimigos vivos ou com levas por vir e passa das portas. Com levas
 ##   (WAVES nos dados do capítulo), cada leva nasce nos marcadores da sala
-##   quando a anterior acaba, e as portas só abrem depois da última.
-## - Cristal: cada golpe troca o estado da sala. As barreiras azuis abrem
-##   num estado e as laranja no outro.
+##   quando a anterior acaba, e as portas só abrem depois da última. O inimigo
+##   que ficou do lado de fora delas volta para dentro, e o personagem que
+##   foi parar lá as encontra abertas de novo.
+## - Guizo: cada golpe troca o estado da sala, ou o da dungeon inteira quando os
+##   dados dela pedem (ONE_CRYSTAL). As barreiras azuis abrem num estado e as laranja no
+##   outro.
 ## - Tochas: cada tocha apaga sozinha depois de alguns segundos. Com todas
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
 ##   depois de a placa ser pisada, e é preciso correr para passar.
-## - Olho de pedra: só o osso bumerangue o abre. Com todos os olhos da sala
-##   abertos, as portas do olho abrem de vez.
+## - Guizo de uma vez só: a espada ou o frisbee o tocam. Com todos os da sala
+##   tocados, as portas roxas abrem de vez.
 ## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
 ##   sala girando, as portas do cata-vento abrem de vez.
 ##
-## Sem objetos registrados, nada age.
+## A tocha, o guizo de uma vez só e o cata-vento seguem a mesma regra e têm a mesma
+## classe mãe, RoomTrigger. Sem objetos registrados, nada age.
+##
+## Do objeto acionado, ou do último inimigo da arena, sai um fio de centelhas até cada porta
+## que ele moveu (mechanics/spark_thread.gd). A que abre fora da tela a câmera mostra
+## (world/chapter/door_reveal.gd), e a vinheta só toca quando algo abriu.
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
+## A "sala" dos guizos e das barreiras quando valem para a dungeon inteira.
+const EVERYWHERE := Rect2i()
+
+## O golpe num guizo troca as barreiras de todas as salas. Vale para o que se
+## registra depois.
+var one_crystal := false
+## Mostra a porta que abre fora da tela.
+var reveal: DoorReveal
 
 var _rooms: ChapterRooms
 ## Cria um inimigo de leva: recebe o caractere, a posição e a sala.
 var _spawn: Callable
-## Portas de cada sala, por tipo: sala -> { tipo -> [MechDoor] }.
+## Portas e o que as abre de vez, por sala e tipo de porta: [sala, tipo] ->
+## [MechDoor] e [sala, tipo] -> [RoomTrigger].
 var _doors := {}
-var _crystals := {}
-var _torches := {}
+var _triggers := {}
+var _bells := {}
 var _plates := {}
-var _eyes := {}
-var _pinwheels := {}
-## Estado do cristal de cada sala.
-var _crystal_on := {}
+## Estado do guizo de cada sala em que ele já foi golpeado.
+var _bell_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
 var _spawn_points := {}
 var _waves := {}
 var _next_wave := {}
-## Sala que vai trancar quando o personagem passar das portas.
-var _pending := {}
+## A sala atual vai trancar quando o personagem passar das portas.
+var _pending := false
+## Arena trancada, com o personagem dentro. Vazia sem nenhuma.
+var _locked := Rect2i()
 
 
 func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 	_rooms = rooms
 	_spawn = spawn
-	for screen: Vector2i in waves:
-		_waves[rooms.room_at(screen)] = waves[screen]
+	for corner: Vector2i in waves:
+		_waves[rooms.of_cell(corner)] = waves[corner]
 
 
 func add_door(door: MechDoor, room: Rect2i) -> void:
-	var by_kind: Dictionary = _doors.get(room, {})
-	var doors: Array = by_kind.get(door.kind, [])
-	doors.append(door)
-	by_kind[door.kind] = doors
-	_doors[room] = by_kind
+	_doors.get_or_add([_scope(room, door.kind), door.kind], []).append(door)
 	# Começam abertas a porta de combate e a barreira laranja.
 	if door.kind == ChapterMap.Block.SHUTTER or door.kind == ChapterMap.Block.BARRIER_ALT:
-		door.open_silently.call_deferred()
+		door.set_open(true, true)
 
 
-func add_crystal(crystal: Crystal, room: Rect2i) -> void:
-	_append(_crystals, room, crystal)
-	crystal.struck.connect(_on_crystal_struck.bind(room))
+## As portas de um tipo que abrem junto com as da sala.
+func doors_of(room: Rect2i, kind: ChapterMap.Block) -> Array:
+	return _doors.get([_scope(room, kind), kind], [])
 
 
-func add_torch(torch: TimedTorch, room: Rect2i) -> void:
-	_append(_torches, room, torch)
-	torch.changed.connect(_on_torch_changed.bind(room))
+func add_bell(bell: JingleBell, room: Rect2i) -> void:
+	var scope := EVERYWHERE if one_crystal else room
+	_bells.get_or_add(scope, []).append(bell)
+	bell.struck.connect(_on_bell_struck.bind(bell, scope))
+
+
+## A pira, o guizo de uma vez só e o cata-vento sem porta nenhuma na sala já começam ligados. As
+## duas piras que guardam a janela de um guizo, no canil, só estão ali para barrar a chama e a
+## espada, e Marcelo as acendeu duas vezes à espera de uma porta (2026-12-26). Chamado com a
+## dungeon montada.
+func settle() -> void:
+	for key: Array in _triggers:
+		if doors_of(key[0], key[1]).is_empty():
+			for trigger: RoomTrigger in _triggers[key]:
+				trigger.hold()
+
+
+## A tocha, o guizo de uma vez só ou o cata-vento de uma sala, e o tipo das portas que abre.
+func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> void:
+	_triggers.get_or_add([room, kind], []).append(trigger)
+	trigger.changed.connect(_on_trigger_changed.bind(room, kind))
 
 
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
-	_append(_plates, room, plate)
-	plate.changed.connect(_on_plate_changed.bind(room))
-
-
-func add_eye(eye: EyeSwitch, room: Rect2i) -> void:
-	_append(_eyes, room, eye)
-	eye.opened.connect(_on_eye_opened.bind(room))
-
-
-func add_pinwheel(pinwheel: Pinwheel, room: Rect2i) -> void:
-	_append(_pinwheels, room, pinwheel)
-	pinwheel.spun.connect(_on_pinwheel_spun.bind(room))
+	_plates.get_or_add(room, []).append(plate)
+	plate.changed.connect(_on_plate_changed.bind(plate, room))
+	plate.ticked.connect(_on_plate_ticked.bind(room))
 
 
 func add_spawn_point(point: Vector2, room: Rect2i) -> void:
-	_append(_spawn_points, room, point)
+	_spawn_points.get_or_add(room, []).append(point)
 
 
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
 ## passar das portas (tick).
 func room_entered(room: Rect2i) -> void:
-	_pending.clear()
-	if _rooms.cleared.has(room) or not _has_doors(room, ChapterMap.Block.SHUTTER):
-		return
-	if _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0:
-		_pending[room] = true
+	var fights := _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
+	_pending = (
+		fights and _doors.has([room, ChapterMap.Block.SHUTTER]) and not _rooms.cleared.has(room)
+	)
 
 
 ## A cada tick, com a posição do personagem.
 func tick(player_position: Vector2) -> void:
+	if _locked.has_area():
+		if _rooms.interior(_locked).has_point(player_position):
+			_rooms.call_back_strays(_locked)
+			return
+		_unlock()
 	var room := _rooms.current
-	if not _pending.has(room):
-		return
 	var inner := _rooms.pixels(room).grow(-float(ENTRY_TILES * ChapterMap.TILE))
-	if not inner.has_point(player_position):
+	if not _pending or not inner.has_point(player_position):
 		return
-	_pending.erase(room)
+	_pending = false
 	# A sala pode ter ficado limpa antes de ele passar das portas, com os
 	# inimigos derrotados de longe: aí ela não tranca mais.
 	if _rooms.cleared.has(room):
 		return
+	_locked = room
 	_set_open(room, ChapterMap.Block.SHUTTER, false)
 	if _rooms.enemies_alive(room) == 0:
 		_spawn_wave(room)
@@ -126,9 +151,45 @@ func enemy_died(room: Rect2i) -> void:
 		_spawn_wave(room)
 
 
-## A sala ficou limpa: as portas de combate abrem.
-func room_cleared(room: Rect2i) -> void:
-	_set_open(room, ChapterMap.Block.SHUTTER, true)
+## A sala ficou limpa: as portas de combate abrem. at é onde caiu o último inimigo.
+func room_cleared(room: Rect2i, at: Vector2) -> void:
+	var was_locked := room == _locked
+	if was_locked:
+		_locked = Rect2i()
+	_open(room, ChapterMap.Block.SHUTTER, PackedVector2Array([at]), was_locked)
+
+
+## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
+## tocha, guizo roxo e cata-vento ligado de vez e o estado do guizo de cada sala.
+func solved() -> Dictionary:
+	var held := {}
+	for triggers: Array in _triggers.values():
+		for trigger: RoomTrigger in triggers:
+			if trigger.held:
+				held[trigger.position] = true
+	return {"held": held, "crystals": _bell_on.duplicate()}
+
+
+## Repõe, sem som, o que ficou resolvido (ver solved).
+func restore(state: Dictionary) -> void:
+	for key: Array in _triggers:
+		var triggers: Array = _triggers[key]
+		for trigger: RoomTrigger in triggers:
+			if state["held"].has(trigger.position):
+				trigger.hold()
+		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
+			_set_open(key[0], key[1], true, true)
+	for room: Rect2i in state["crystals"]:
+		_set_bells(room, state["crystals"][room])
+
+
+## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
+## buraco e voltou ao último chão em que pisou. As portas abrem, e ela tranca
+## quando ele entrar de novo.
+func _unlock() -> void:
+	_set_open(_locked, ChapterMap.Block.SHUTTER, true)
+	_pending = _pending or _locked == _rooms.current
+	_locked = Rect2i()
 
 
 func _waves_left(room: Rect2i) -> int:
@@ -147,61 +208,97 @@ func _spawn_wave(room: Rect2i) -> void:
 	var wave: String = waves[index]
 	for i: int in wave.length():
 		_spawn.call(wave[i], points[i % points.size()], room)
-	Sfx.play(&"boss_wake")
+	Sfx.play(&"ambush")
 
 
-func _on_crystal_struck(room: Rect2i) -> void:
-	var on: bool = not _crystal_on.get(room, false)
-	_crystal_on[room] = on
-	for crystal: Crystal in _crystals.get(room, []):
-		crystal.lit = on
-	_set_open(room, ChapterMap.Block.BARRIER, on)
-	_set_open(room, ChapterMap.Block.BARRIER_ALT, not on)
+func _on_bell_struck(bell: JingleBell, room: Rect2i) -> void:
+	_set_bells(room, not _bell_on.get(room, false), bell)
 
 
-func _on_torch_changed(room: Rect2i) -> void:
-	var torches: Array = _torches.get(room, [])
-	for torch: TimedTorch in torches:
-		if not torch.lit:
-			return
-	for torch: TimedTorch in torches:
-		torch.held = true
-	_set_open(room, ChapterMap.Block.TORCH_DOOR, true)
+## Põe a sala num dos dois estados do guizo. Sem um guizo golpeado, em silêncio.
+func _set_bells(room: Rect2i, on: bool, struck: JingleBell = null) -> void:
+	_bell_on[room] = on
+	for bell: JingleBell in _bells.get(room, []):
+		bell.turn(on, not struck)
+	var opens := ChapterMap.Block.BARRIER if on else ChapterMap.Block.BARRIER_ALT
+	var closes := ChapterMap.Block.BARRIER_ALT if on else ChapterMap.Block.BARRIER
+	if not struck:
+		_set_open(room, opens, true, true)
+		_set_open(room, closes, false, true)
+		return
+	var causes := PackedVector2Array([struck.heart()])
+	_open(room, opens, causes, false, doors_of(room, closes).filter(_is_near))
+	_set_open(room, closes, false, false, causes)
 
 
-func _on_plate_changed(_active: bool, room: Rect2i) -> void:
+## Com todos ligados ao mesmo tempo, as portas abrem e nenhum desliga mais.
+func _on_trigger_changed(room: Rect2i, kind: ChapterMap.Block) -> void:
+	var triggers: Array = _triggers[[room, kind]]
+	if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.is_on()):
+		var causes := PackedVector2Array()
+		for trigger: RoomTrigger in triggers:
+			trigger.hold()
+			causes.append(trigger.heart())
+		_open(room, kind, causes, true)
+
+
+## A porta que fecha porque o tempo acabou não foi movida por ninguém, e por isso não tem fio.
+func _on_plate_changed(active: bool, plate: TimedPlate, room: Rect2i) -> void:
 	var any_active := false
-	for plate: TimedPlate in _plates.get(room, []):
-		any_active = any_active or plate.active
-	_set_open(room, ChapterMap.Block.TIMED_GATE, any_active)
+	for other: TimedPlate in _plates[room]:
+		any_active = any_active or other.active
+	if active:
+		_open(room, ChapterMap.Block.TIMED_GATE, PackedVector2Array([plate.global_position]))
+	elif not any_active:
+		_set_open(room, ChapterMap.Block.TIMED_GATE, false)
 
 
-func _on_eye_opened(room: Rect2i) -> void:
-	for eye: EyeSwitch in _eyes.get(room, []):
-		if not eye.open:
-			return
-	_set_open(room, ChapterMap.Block.EYE_DOOR, true)
+## As portas avisam que vão fechar pela placa em que sobra mais tempo.
+func _on_plate_ticked(left: int, room: Rect2i) -> void:
+	if _plates[room].any(func(plate: TimedPlate) -> bool: return plate.left() > left):
+		return
+	for door: MechDoor in doors_of(room, ChapterMap.Block.TIMED_GATE):
+		door.warn(left <= TimedPlate.LAST_MARKS)
 
 
-func _on_pinwheel_spun(room: Rect2i) -> void:
-	for pinwheel: Pinwheel in _pinwheels.get(room, []):
-		if not pinwheel.spinning:
-			return
-	_set_open(room, ChapterMap.Block.PINWHEEL_DOOR, true)
+## Abre à vista de quem joga (world/chapter/door_reveal.gd), com a vinheta quando jingle. closing
+## são as que fecham junto. As de longe, de um guizo que vale para a dungeon inteira, só abrem.
+func _open(
+	room: Rect2i,
+	kind: ChapterMap.Block,
+	causes: PackedVector2Array,
+	jingle := false,
+	closing: Array = []
+) -> void:
+	var doors := doors_of(room, kind)
+	reveal.open(doors.filter(_is_near), causes, jingle, closing)
+	for door: MechDoor in doors:
+		door.set_open(true)
 
 
-func _has_doors(room: Rect2i, kind: ChapterMap.Block) -> bool:
-	var by_kind: Dictionary = _doors.get(room, {})
-	return by_kind.has(kind)
+## causes são os lugares do que moveu as portas.
+func _set_open(
+	room: Rect2i,
+	kind: ChapterMap.Block,
+	open: bool,
+	silently := false,
+	causes := PackedVector2Array()
+) -> void:
+	for door: MechDoor in doors_of(room, kind):
+		door.set_open(open, silently, causes if _is_near(door) else PackedVector2Array())
 
 
-func _set_open(room: Rect2i, kind: ChapterMap.Block, open: bool) -> void:
-	var by_kind: Dictionary = _doors.get(room, {})
-	for door: MechDoor in by_kind.get(kind, []):
-		door.set_open(open)
+## A porta da sala em curso, ou a de uma vizinha que aparece na tela. O guizo que vale para a
+## dungeon inteira move muitas outras, e um fio até elas só confundiria.
+func _is_near(door: MechDoor) -> bool:
+	var area := Rect2(door.global_position, door.size)
+	if _rooms.of_point(area.get_center()) == _rooms.current:
+		return true
+	return Stage.view_of(door).intersects(area)
 
 
-static func _append(table: Dictionary, room: Rect2i, item: Variant) -> void:
-	var list: Array = table.get(room, [])
-	list.append(item)
-	table[room] = list
+## A sala por que uma porta responde: a dela, ou todas, a barreira de um guizo que
+## vale para a dungeon inteira.
+func _scope(room: Rect2i, kind: ChapterMap.Block) -> Rect2i:
+	var barrier := kind in [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
+	return EVERYWHERE if one_crystal and barrier else room

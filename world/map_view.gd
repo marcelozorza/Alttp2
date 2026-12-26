@@ -1,764 +1,504 @@
 class_name MapView
 extends Node2D
-## Desenha o chão e as paredes de um ChapterMap com os tiles de art/. O
-## desenho é feito uma vez e fica guardado, como o mapa de tiles na memória de
-## vídeo do Super Nintendo. Os bloqueios e os objetos se desenham sozinhos por
-## cima.
+## Monta as salas de uma dungeon e cuida do que se mexe nelas.
 ##
-## O mapa é pintado uma vez só em imagens de até CHUNK pixels de lado (cada
-## uma num SubViewport, atualizado uma vez), e a tela mostra só essas imagens.
-## Antes, o capítulo inteiro era redesenhado a cada quadro, peça por peça:
-## eram uns 5 mil pedidos de desenho por quadro à placa de vídeo no capítulo
-## 1, a causa do jogo engasgado no PC de Marcelo (2026-12-04). Agora são uns
-## 40. Quem muda o mapa, o tema ou os temas por sala chama refresh().
-##
-## Toda parede mostra o topo escuro e, de cada lado em que há chão, uma face
-## de tijolos iluminada, em perspectiva forçada com a câmera no centro da
-## sala, como no castelo de Hyrule do A Link to the Past (pedido de Marcelo em
-## 2026-11-07, que via a parede de cima clara e as dos lados escuras). A face
-## tem FACE_DEPTH pixels e o resto da casa é topo. Onde duas faces se
-## encontram, uma diagonal as separa, da quina do topo à quina do chão. O chão
-## alterna entre duas variações, como um tabuleiro, e numa minoria de casas,
-## sorteadas pela posição, troca a da casa por uma variação rara do tema
-## (2026-12-05): só o tabuleiro repetia todo detalhe a cada 64 pixels e
-## desenhava uma grade diagonal na sala.
-##
-## A luz vem do alto à esquerda, então toda parede projeta uma sombra curta no
-## chão ao sul e no chão a leste. É a sombra que faz a parede ser lida como
-## volume, e não como uma faixa de outra cor. O chão alto e o chão mais alto
-## são beiras de desnível, cada um mais claro que o de baixo: a face do degrau
-## (obstacles/ledge.gd) projeta a sombra deles.
-##
-## Numa dungeon, os tiles e os adornos vêm do tema (world/dungeon_theme.gd).
-## Os adornos são espalhados por um sorteio fixo, calculado da posição de cada
-## casa, para a sala ser sempre igual a si mesma: arandelas e peças penduradas
-## nas faces de frente das paredes (só no meio de uma fileira de faces de
-## frente, nunca sobre uma quina), peças no chão encostado numa parede,
-## manchas no chão, estalactites, teias nos cantos internos e um tapete no
-## centro das salas de chão liso. Nenhum adorno tem colisão. As chamas das
-## tochas ficam num nó filho (world/flames.gd), porque piscam.
-##
-## No mundo (outdoor), cada casa de mata é uma árvore, o chão é grama, e o
-## caminho de terra, a água e os chãos das entradas ganham uma franja de
-## grama nas bordas. A água ondula em dois quadros.
+## O chão e as paredes de cada sala vão em pedaços, e o motor pula os que estão fora da
+## tela. O RoomPainter pinta o que é fixo, e o lugar das tochas, das colunas e dos outros
+## enfeites vem do RoomDecor. O fundo dos buracos fica embaixo, num nó à parte (PitCanvas),
+## porque se mexe. O que se repete dorme fora da tela, e a luz de cada coisa vai para lights.
 
-const GRASS: Array[Texture2D] = [
-	preload("res://art/grass_1.svg"),
-	preload("res://art/grass_2.svg"),
-	preload("res://art/grass_3.svg"),
-	preload("res://art/grass_4.svg"),
-]
-## Chão do mundo por caractere: duas variações de cada, ou dois quadros no
-## caso da água.
-const GROUNDS := {
-	",": [preload("res://art/path_1.svg"), preload("res://art/path_2.svg")],
-	"~": [preload("res://art/water_1.svg"), preload("res://art/water_2.svg")],
-	"*": [preload("res://art/snow_1.svg"), preload("res://art/snow_2.svg")],
-	"=": [preload("res://art/paving_1.svg"), preload("res://art/paving_2.svg")],
-	";": [preload("res://art/rubble_1.svg"), preload("res://art/rubble_2.svg")],
-}
-const TREES: Array[Texture2D] = [preload("res://art/tree_1.svg"), preload("res://art/tree_2.svg")]
-const GRASS_FRINGE := preload("res://art/grass_fringe.svg")
-const GRASS_CORNER := preload("res://art/grass_corner.svg")
-## Chão escuro no meio da mata, onde nenhuma casa vizinha é clareira.
-const FOREST_FLOOR := Color("12332f")
-## Ticks entre um quadro e outro da água.
-const WATER_TICKS := 40
-## Os oito vizinhos de uma casa.
-const AROUND := [
-	Vector2i(-1, -1),
-	Vector2i(0, -1),
-	Vector2i(1, -1),
-	Vector2i(-1, 0),
-	Vector2i(1, 0),
-	Vector2i(-1, 1),
-	Vector2i(0, 1),
-	Vector2i(1, 1),
-]
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.3)
-## Largura da sombra das paredes no chão, em pixels.
-const SHADOW_SIZE := 6.0
-## Caracteres de chão liso, onde os adornos de chão podem ficar.
-const PLAIN_FLOOR := ".:^"
-## Caracteres sob os quais o tapete pode ficar: chão comum, o início do
-## personagem e os inimigos, que andam por cima dele.
-const CARPET_FLOOR := ".@muiwsxyz*&%$"
-## Tamanho de uma tela de sala, em casas, para o tapete.
-const ROOM_TILES := ChapterRooms.ROOM_TILES
-## Tamanho do tapete, em casas, no centro da sala.
-const CARPET_TILES := Vector2i(6, 4)
-## Distância mínima, em casas, entre dois adornos na mesma fileira de parede.
-const WALL_PROP_GAP := 2
-## Profundidade da face de uma parede, em pixels. O resto da casa é o topo.
-const FACE_DEPTH := 24.0
-## Profundidade de cada face quando a parede tem chão dos dois lados.
-const HALF_FACE := 16.0
-## Os quatro cantos diagonais de uma casa.
-const CORNERS := [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]
-## Largura das molduras do tapete, em pixels.
-const FRAME := 2.0
-## Lado máximo, em pixels, de cada imagem em que o mapa é pintado. Fica bem
-## abaixo do limite de textura das placas de vídeo.
-const CHUNK := 2048
-## Beira do buraco nos lados com chão, em pixels. A cor vem do tema.
-const HOLE_RIM := 2.0
-## Blocos do sorteio da variação rara do chão, em casas (_is_floor_variant),
-## e os sais dos dois sorteios dela (ver _chance).
-const VARIANT_BLOCK := Vector2i(3, 2)
-const VARIANT_CELL_SALT := 10
-const VARIANT_KEEP_SALT := 12
+## Uma parede rachada se ergueu ou caiu.
+signal sealed(place: Rect2i)
 
-## Ligado, desenha o mundo: mata, grama, caminho e água.
-@export var outdoor := false
+## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
+const LEAK := preload("res://art/leak.res")
+const LEAK_REST := 180
+## O material da sombra que desconta a luz já somada.
+const SHADE := preload("res://world/lighting/shade.tres")
+## O fio de fumaça das velas apagadas do castelo.
+const CANDLE_SMOKE := preload("res://art/candle_smoke.res")
+## Quanto de uma sala tem de estar na tela para o que se mexe nela acordar, em
+## pixels. A ponta das chamas passa do alto da sala, e sem isso ela aparecia na
+## borda da sala de cima.
+const WAKE_MARGIN := 6.0
+## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
+const WINDOW_REACH := 76.0
+const FLICKER := 0.12
+## Cor da luz dos faróis da tuneladora.
+const HEADLIGHT := Color(1.0, 0.95, 0.50)
+## Do canto do desenho dos raios do teto ao ponto em que eles batem.
+const BEAM_FOOT := Vector2(150.0, 200.0)
+## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
+const LAMP_HEIGHT := 20.0
+## Ticks em que os raios enfraquecem e voltam, e quanto perdem.
+const BEAM_BEAT := 420.0
+const BEAM_FADE := 0.35
+## Ticks entre uma pá do moinho e outra na claraboia, quanto cada uma tira dos raios e em
+## quantos degraus.
+const SAIL_REST := 175
+const SAIL_FADE := 0.4
+const SAIL_STEPS := 3
+## De quantos em quantos ticks as colunas soltas procuram quem está atrás delas, e
+## quanto um ossinho ocupa em volta do meio dele, em pixels. Também quanto uma delas passa do
+## lugar que esconde, para a que está na beira da tela contar.
+const LOOK_TICKS := 4
+const DROP_REACH := 6.0
+const COVER_REACH := 64.0
+## Tamanho de um pedaço do chão, em casas, e a quantas casas de uma parede que cai estão os
+## que se pintam de novo no mesmo quadro. O resto da sala muda pouco e espera a vez.
+const PATCH := Vector2i(8, 8)
+const PATCH_REACH := 3
 
 var map: ChapterMap
-## Tema da dungeon. Sem um, a pedra do tutorial. Enquanto desenha, aponta
-## para o tema da casa em questão (ver room_themes).
+## Tema da dungeon e, em room_themes, o das salas que fogem dele, pela primeira
+## casa da sala.
 var theme: DungeonTheme
-## Tema por sala de uma tela (Vector2i para DungeonTheme), para um capítulo
-## que mistura temas, como a galeria. As salas fora do dicionário usam theme.
 var room_themes := {}
+## Salas da dungeon. Sem isto, cada tela é uma.
+var rooms := ChapterRooms.new([])
+## O que clareia as salas, para a iluminação: o que Lighting.add_at pede, na mesma ordem.
+var lights: Array[Array] = []
+## Os enfeites de cada sala montada.
+var decors: Array[RoomDecor] = []
 
-var _default_theme: DungeonTheme
-## Quadro da água do mundo, 0 ou 1.
-var _water_frame := 0
-## Um nó de chamas por tema, porque cada tema tem a sua chama.
-var _flames_by_theme := {}
-## Água do mundo, num nó à parte, atrás deste. Só ela é redesenhada quando o
-## quadro da água troca. Antes, a troca redesenhava o mundo inteiro (lag no
-## PC, 2026-11-20).
-var _water := WaterLayer.new()
-## Imagens do mapa pintado, cada uma com o canto dela no mapa em pixels.
-var _chunks: Array[SubViewport] = []
-var _chunk_corners: Array[Vector2] = []
-## Tela que recebe os desenhos enquanto o mapa é pintado.
-var _canvas: CanvasItem
+var _shape: WallShape
+var _painter: RoomPainter
+var _canvases: Array[RoomCanvas] = []
+var _furnishings: Array[FurnitureCanvas] = []
+var _patches: Array[PatchCanvas] = []
+## Os pedaços pintados antes de uma parede cair, um por quadro.
+var _stale: Array[PatchCanvas] = []
+## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
+var _lively: Array[Array] = []
+## O que fica parado e ainda não se desenhou: [lugar, nó].
+var _waiting: Array[Array] = []
+## A parte do mundo que estava na tela no último tick.
+var _seen := Rect2()
+## Materiais do fundo dos buracos, pela textura das nuvens.
+var _pit_looks := {}
+var _beams: Array[Sprite2D] = []
+## A pá do moinho que passa na frente de cada um deles.
+var _sails: Dictionary[Sprite2D, Loops] = {}
+## A folha das poças, para as pegadas saberem onde há água.
+var _pools := RoomPainter.POOLS.get_image()
+## Material das luzes, que somam em vez de cobrir.
+var _adds := CanvasItemMaterial.new()
 
 
-## Casas de água do mundo, desenhadas atrás do MapView para a franja de grama
-## ficar por cima delas.
-class WaterLayer:
+## Um pedaço do chão e das paredes de uma sala.
+class PatchCanvas:
 	extends Node2D
 
-	## Canto e variação (0 ou 1) de cada casa de água.
-	var cells: Array[Vector2] = []
-	var parities: Array[int] = []
-	var frame := 0
+	var painter: RoomPainter
+	var look: DungeonTheme
+	var room: Rect2i
+	var place: Rect2i
 
-	## Um quadro de água de cada vez, para a placa de vídeo receber cada
-	## textura num pedido só, e não um pedido por casa.
 	func _draw() -> void:
-		var textures: Array = GROUNDS["~"]
-		for texture: int in 2:
-			for i: int in cells.size():
-				if (parities[i] + frame) % 2 == texture:
-					draw_texture(textures[texture], cells[i])
+		painter.lay(self, look, room, place)
 
 
-## Tela de uma das imagens do mapa, dentro do SubViewport dela. Pinta o mapa
-## inteiro, e o SubViewport recorta a parte dele.
-class MapCanvas:
+## O que é fixo numa sala, por cima do chão.
+class RoomCanvas:
 	extends Node2D
 
-	var view: MapView
+	var painter: RoomPainter
+	var decor: RoomDecor
 
 	func _draw() -> void:
-		view.paint(self)
+		painter.paint(self, decor)
 
 
-func _ready() -> void:
-	_water.show_behind_parent = true
-	add_child(_water)
+## As peças grandes de uma sala, com a sombra de cada uma, a das colunas soltas e os
+## enfeites de canto. Ficam acima do Mirror, para o reflexo da parede passar por trás.
+class FurnitureCanvas:
+	extends Node2D
+
+	const PILLAR_SHADOW := preload("res://art/pillar_shadow.res")
+	const PILLAR_SHADOW_SNOW := preload("res://art/pillar_shadow_snow.res")
+	## Do canto da casa de uma coluna ao da sombra dela.
+	const PILLAR_CORNER := Vector2(-4.0, -2.0)
+	## Do pé de uma peça ao meio da sombra dela.
+	const SHADOW_DROP := Vector2(0.0, 3.0)
+
+	var map: ChapterMap
+	var decor: RoomDecor
+
+	func _draw() -> void:
+		decor.corners.paint(self)
+		var on_snow := decor.look.name == CastShadows.SNOW
+		var shade := PILLAR_SHADOW_SNOW if on_snow else PILLAR_SHADOW
+		for cell: Vector2i in decor.pillars:
+			# No meio de um buraco, a sombra cairia no vazio.
+			if map.is_firm(cell + Vector2i.RIGHT):
+				draw_texture(shade, Vector2(cell) * TileAtlas.TILE + PILLAR_CORNER)
+		for piece: Array in decor.furniture:
+			var width := (piece[0] as Texture2D).get_width()
+			GroundShadow.draw(self, RoomDecor.foot_of(piece) + SHADOW_DROP, width)
+		for piece: Array in decor.furniture:
+			if not decor.look.loops.has(piece[0]):
+				draw_texture(piece[0], piece[1])
+
+
+## A luz das janelas e do sol numa sala, somada ao piso.
+class GlowCanvas:
+	extends Node2D
+
+	var glows: Array[Array] = []
+
+	func _draw() -> void:
+		for glow: Array in glows:
+			var size := (glow[0] as Texture2D).get_size()
+			# Com a largura negativa, o desenho sai espelhado no mesmo lugar.
+			draw_texture_rect(
+				glow[0], Rect2(glow[1], Vector2(-size.x if glow[2] else size.x, size.y)), false
+			)
+
+
+## A sombra do lampião pendurado, que diz a que altura ele está.
+class LampShadow:
+	extends Node2D
+
+	const WIDTH := 16.0
+
+	func _draw() -> void:
+		GroundShadow.draw(self, Vector2.ZERO, WIDTH)
+
+
+func _init() -> void:
+	_adds.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	process_physics_priority = Stage.AFTER_CAMERA
+
+
+func _process(_delta: float) -> void:
+	for look: ShaderMaterial in _pit_looks.values():
+		look.set_shader_parameter(&"seconds", Clock.tick / 60.0)
+	for beam: Sprite2D in _beams:
+		var wave := sin(Clock.tick / BEAM_BEAT * TAU + beam.position.x)
+		beam.modulate.a = 1.0 - BEAM_FADE * (0.5 + 0.5 * wave)
+		if _sails.has(beam):
+			beam.modulate.a *= 1.0 - SAIL_FADE * _shade_of(_sails[beam])
+	if _waiting:
+		_unveil(Stage.view_of(self))
+	elif _stale:
+		_stale.pop_back().queue_redraw()
 
 
 func _physics_process(_delta: float) -> void:
-	if not outdoor:
-		return
-	var frame := (Clock.tick / WATER_TICKS) % 2
-	if frame != _water_frame:
-		_water_frame = frame
-		_water.frame = frame
-		_water.queue_redraw()
+	var view := Stage.view_of(self)
+	if view != _seen:
+		_seen = view
+		for pair: Array in _lively:
+			_wake(pair[0], pair[1])
+	if Clock.tick % LOOK_TICKS == 0 and get_tree().has_group(Cover.GROUP):
+		_make_way()
 
 
-## Pinta de novo as imagens do mapa, depois de mudar o mapa ou o tema.
-func refresh() -> void:
-	for chunk: SubViewport in _chunks:
-		chunk.queue_free()
-	_chunks.clear()
-	_chunk_corners.clear()
-	if map:
-		var size := Vector2i(map.width, map.height) * ChapterMap.TILE
-		for y: int in range(0, size.y, CHUNK):
-			for x: int in range(0, size.x, CHUNK):
-				_add_chunk(
-					Vector2i(x, y), Vector2i(mini(CHUNK, size.x - x), mini(CHUNK, size.y - y))
-				)
-	queue_redraw()
+## Deixa para depois o desenho de um nó que fica parado num lugar, em casas. A dungeon
+## inteira num quadro só travava a entrada.
+func postpone(place: Rect2i, node: Node2D) -> void:
+	node.visible = false
+	_waiting.append([ChapterMap.pixels_of(place), node])
 
 
-## Cria a imagem de um pedaço do mapa, pintada uma vez só.
-func _add_chunk(corner: Vector2i, size: Vector2i) -> void:
-	var chunk := SubViewport.new()
-	chunk.size = size
-	chunk.transparent_bg = true
-	chunk.disable_3d = true
-	chunk.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
-	chunk.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var canvas := MapCanvas.new()
-	canvas.view = self
-	chunk.add_child(canvas)
-	add_child(chunk)
-	# Só depois de entrar na árvore o SubViewport tem a tela que o deslocamento
-	# move.
-	chunk.canvas_transform = Transform2D(0.0, -Vector2(corner))
-	_chunks.append(chunk)
-	_chunk_corners.append(Vector2(corner))
+## Desenha o que espera e está na tela e, do resto, o mais perto dela, um por
+## quadro. Cada nó se desenha uma vez só, ao aparecer.
+func _unveil(view: Rect2) -> void:
+	var middle := view.get_center()
+	var nearest := []
+	var closest := INF
+	for pair: Array in _waiting.duplicate():
+		var place: Rect2 = pair[0]
+		var distance := place.get_center().distance_to(middle)
+		if place.intersects(view):
+			_waiting.erase(pair)
+			(pair[1] as Node2D).visible = true
+		elif distance < closest:
+			closest = distance
+			nearest = pair
+	if nearest:
+		_waiting.erase(nearest)
+		(nearest[1] as Node2D).visible = true
 
 
-## Mostra as imagens do mapa já pintado.
-func _draw() -> void:
-	for i: int in _chunks.size():
-		draw_texture(_chunks[i].get_texture(), _chunk_corners[i])
+## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
+func enliven(area: Rect2i, node: Node2D) -> void:
+	var place := ChapterMap.pixels_of(area).grow(-WAKE_MARGIN)
+	_lively.append([place, node])
+	_wake(place, node)
 
 
-## Pinta o mapa inteiro na tela de uma das imagens. Chamado pela MapCanvas.
-func paint(canvas: CanvasItem) -> void:
-	_canvas = canvas
-	if not theme:
-		theme = DungeonTheme.stone()
-	_default_theme = theme
-	_water.cells.clear()
-	_water.parities.clear()
-	var tile := float(ChapterMap.TILE)
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if character == " ":
-				continue
-			theme = _theme_at(cell)
-			var origin := Vector2(cell) * tile
-			if outdoor:
-				_draw_outdoor(cell, character, origin)
-				continue
-			if character == "#":
-				_draw_wall(cell, origin)
-				continue
-			if _is_pit(character):
-				_draw_hole(cell, origin)
-				continue
-			var alternate := (x + y) % 2 == 0
-			var variant := _is_floor_variant(cell)
-			var level := map.height_level(cell)
-			_canvas.draw_texture(theme.floor_texture(level, alternate, variant), origin)
-			# A mancha fica fora da casa da variação rara: as duas juntas pesavam.
-			var spotted := _chance(cell, 4) < theme.overlay_chance
-			if theme.overlay and not variant and _is_plain(cell) and spotted:
-				_canvas.draw_texture(theme.overlay, origin)
-			_draw_wall_shadows(cell, origin)
-	if not outdoor:
-		_draw_wall_outlines()
-		_draw_decor()
-	theme = _default_theme
-	_water.queue_redraw()
+func _wake(place: Rect2, node: Node2D) -> void:
+	node.visible = _seen.intersects(place)
+	node.set_physics_process(node.visible)
 
 
-## Nome do tema da casa, para os bloqueios que mudam de desenho com ele.
-func theme_name_at(cell: Vector2i) -> String:
-	var base := _default_theme if _default_theme else theme
-	var found: DungeonTheme = room_themes.get(
-		Vector2i(floori(float(cell.x) / ROOM_TILES.x), floori(float(cell.y) / ROOM_TILES.y)), base
-	)
-	return found.name if found else "stone"
+## O material de um fundo de buraco, um só para todas as salas.
+func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
+	var key := [clouds, drift]
+	if not _pit_looks.has(key):
+		_pit_looks[key] = PitCanvas.make_look(clouds, drift)
+	return _pit_looks[key]
 
 
-## Tema da casa: o da sala de uma tela em que ela está, ou o padrão.
-func _theme_at(cell: Vector2i) -> DungeonTheme:
-	var screen := Vector2i(
-		floori(float(cell.x) / ROOM_TILES.x), floori(float(cell.y) / ROOM_TILES.y)
-	)
-	return room_themes.get(screen, _default_theme)
+## Monta as salas. Chamado depois de definir map e theme.
+func build() -> void:
+	_shape = WallShape.new(map, rooms)
+	_painter = RoomPainter.new(map, _shape)
+	for room: Rect2i in rooms.all_of(map):
+		_build_room(room, theme_at(room))
+	var floors: Array[RoomFloor] = []
+	floors.assign(decors.map(func(decor: RoomDecor) -> RoomFloor: return decor.ground))
+	RoomFloor.tuck_in(floors)
 
 
-## Casa do mundo. A grama é a base. O caminho, a água, a neve, a calçada e
-## as lajes ganham uma franja de grama em cada lado que encosta nela, e um
-## canto arredondado onde dois lados se encontram. Cada casa de mata é uma
-## árvore, sobre a grama na beira da clareira e sobre o chão escuro no meio.
-func _draw_outdoor(cell: Vector2i, character: String, origin: Vector2) -> void:
-	var tile := float(ChapterMap.TILE)
-	if character == "#":
-		if _near_clearing(cell):
-			_canvas.draw_texture(GRASS[0], origin)
-		else:
-			_canvas.draw_rect(Rect2(origin, Vector2(tile, tile)), FOREST_FLOOR)
-		_canvas.draw_texture(TREES[_chance(cell, 11) % TREES.size()], origin)
-		return
-	var ground := _ground_of(cell)
-	if ground == ".":
-		_canvas.draw_texture(_grass_at(cell), origin)
-		return
-	var textures: Array = GROUNDS[ground]
-	var index := (cell.x + cell.y) % 2
-	if ground == "~":
-		_water.cells.append(origin)
-		_water.parities.append(index)
-	else:
-		_canvas.draw_texture(textures[index], origin)
-	var center := origin + Vector2(tile, tile) / 2.0
-	var grassy: Array[bool] = []
-	for step: Vector2i in [Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]:
-		grassy.append(_is_grassy(cell + step))
-	for side: int in 4:
-		if grassy[side]:
-			_canvas.draw_set_transform(center, side * PI / 2.0)
-			_canvas.draw_texture(GRASS_FRINGE, Vector2(-tile, -tile) / 2.0)
-	for side: int in 4:
-		# Canto entre o lado anterior e este: o primeiro é o de cima à esquerda.
-		if grassy[side] and grassy[(side + 3) % 4]:
-			_canvas.draw_set_transform(center, side * PI / 2.0)
-			_canvas.draw_texture(GRASS_CORNER, Vector2(-tile, -tile) / 2.0)
-	_canvas.draw_set_transform(Vector2.ZERO)
-
-
-## Tipo de chão de uma casa do mundo. O início, a pedra de salvamento e as
-## entradas ficam sobre o caminho quando há caminho ao lado, senão na grama.
-func _ground_of(cell: Vector2i) -> String:
-	var character := map.tile(cell)
-	if character == "." or GROUNDS.has(character):
-		return character
-	for step: Vector2i in ChapterMap.STEPS:
-		if map.tile(cell + step) == ",":
-			return ","
-	return "."
-
-
-## Grama ou mata: os lados em que outro chão ganha a franja de grama.
-func _is_grassy(cell: Vector2i) -> bool:
-	var character := map.tile(cell)
-	if character == "#" or character == " ":
-		return true
-	if character.is_valid_int():
-		return false
-	return _ground_of(cell) == "."
-
-
-## Variação da grama: quase sempre lisa, às vezes com tufos ou flores.
-func _grass_at(cell: Vector2i) -> Texture2D:
-	var roll := _chance(cell, 9)
-	if roll < 55:
-		return GRASS[0]
-	if roll < 80:
-		return GRASS[1]
-	return GRASS[2] if roll < 91 else GRASS[3]
-
-
-## Árvore da beira da clareira: alguma das oito casas vizinhas não é mata.
-func _near_clearing(cell: Vector2i) -> bool:
-	for step: Vector2i in AROUND:
-		var character := map.tile(cell + step)
-		if character != "#" and character != " ":
-			return true
-	return false
-
-
-## Traço grosso na beira das paredes, onde elas encontram o chão: o mesmo
-## contorno de fora dos personagens e dos objetos (pedido de Marcelo em
-## 2026-11-12). Fica por dentro da casa da parede. Num canto para dentro, um
-## quadradinho fecha o encontro dos dois traços.
-func _draw_wall_outlines() -> void:
-	var tile := float(ChapterMap.TILE)
-	var ink := DoorArt.OUTLINE_COLOR
-	var width := DoorArt.OUTLINE
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			if map.tile(cell) != "#":
-				continue
-			var rect := Rect2(Vector2(cell) * tile, Vector2(tile, tile))
-			var sides := [
-				_is_floor(cell + Vector2i.UP),
-				_is_floor(cell + Vector2i.RIGHT),
-				_is_floor(cell + Vector2i.DOWN),
-				_is_floor(cell + Vector2i.LEFT),
-			]
-			DoorArt.draw_outline(_canvas, rect, sides)
-			for corner: Vector2i in [
-				Vector2i(-1, -1), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1)
-			]:
-				var open_x := _is_floor(cell + Vector2i(corner.x, 0))
-				var open_y := _is_floor(cell + Vector2i(0, corner.y))
-				if open_x or open_y or not _is_floor(cell + corner):
-					continue
-				var at := (
-					rect.position
-					+ Vector2(
-						tile - width if corner.x > 0 else 0.0, tile - width if corner.y > 0 else 0.0
-					)
-				)
-				_canvas.draw_rect(Rect2(at, Vector2(width, width)), ink)
-
-
-## Sombra no chão junto de uma parede ao norte ou a oeste.
-func _draw_wall_shadows(cell: Vector2i, origin: Vector2) -> void:
-	var tile := float(ChapterMap.TILE)
-	if map.tile(cell + Vector2i.UP) == "#":
-		_canvas.draw_rect(Rect2(origin, Vector2(tile, SHADOW_SIZE)), SHADOW_COLOR)
-	if map.tile(cell + Vector2i.LEFT) == "#":
-		var top := SHADOW_SIZE if map.tile(cell + Vector2i.UP) == "#" else 0.0
-		_canvas.draw_rect(
-			Rect2(origin + Vector2(0.0, top), Vector2(SHADOW_SIZE, tile - top)), SHADOW_COLOR
-		)
-
-
-## Parede: o topo e uma face de cada lado em que há chão. Com chão dos dois
-## lados opostos, cada face fica com metade da casa. As faces laterais são
-## polígonos: onde encostam na face de frente ou na de trás, a diagonal vai da
-## quina do topo à quina do chão, e é a lateral que fica do lado do seu eixo,
-## como nas ombreiras das portas do A Link to the Past.
-func _draw_wall(cell: Vector2i, origin: Vector2) -> void:
-	var tile := float(ChapterMap.TILE)
-	_canvas.draw_texture(theme.wall, origin)
-	var floor_n := _is_floor(cell + Vector2i.UP)
-	var floor_s := _is_floor(cell + Vector2i.DOWN)
-	var floor_w := _is_floor(cell + Vector2i.LEFT)
-	var floor_e := _is_floor(cell + Vector2i.RIGHT)
-	var depth_n := _face_depth(floor_n, floor_s)
-	var depth_s := _face_depth(floor_s, floor_n)
-	var depth_w := _face_depth(floor_w, floor_e)
-	var depth_e := _face_depth(floor_e, floor_w)
-	if floor_s:
-		var band: Array = [
-			Vector2(0.0, tile - depth_s),
-			Vector2(tile, tile - depth_s),
-			Vector2(tile, tile),
-			Vector2(0.0, tile)
-		]
-		_draw_face(theme.wall_face, origin, band, false, false)
-	if floor_n:
-		var band: Array = [
-			Vector2.ZERO, Vector2(tile, 0.0), Vector2(tile, depth_n), Vector2(0.0, depth_n)
-		]
-		_draw_face(theme.wall_face, origin, band, false, true)
-	if floor_e:
-		var band: Array = [
-			Vector2(tile - depth_e, depth_n),
-			Vector2(tile, 0.0),
-			Vector2(tile, tile),
-			Vector2(tile - depth_e, tile - depth_s),
-		]
-		_draw_face(theme.wall_side, origin, band, false, false)
-	if floor_w:
-		var band: Array = [
-			Vector2.ZERO,
-			Vector2(depth_w, depth_n),
-			Vector2(depth_w, tile - depth_s),
-			Vector2(0.0, tile)
-		]
-		_draw_face(theme.wall_side, origin, band, true, false)
-	for corner: Vector2i in CORNERS:
-		var orthogonal_floor := (
-			_is_floor(cell + Vector2i(corner.x, 0)) or _is_floor(cell + Vector2i(0, corner.y))
-		)
-		if _is_floor(cell + corner) and not orthogonal_floor:
-			_draw_inner_corner(origin, corner)
-
-
-## Buraco (world/hole_field.gd): com chão ao norte, a face de terra do tema no
-## alto e o fundo preto. Com buraco ao norte, só o fundo, para vários buracos
-## juntos lerem como um só. Nos lados com chão, uma beira de pedra escura
-## separa o fundo preto do chão. O abismo (2026-12-04) é o mesmo buraco com o
-## fundo mais escuro e a corrente que puxa para baixo desenhada.
-func _draw_hole(cell: Vector2i, origin: Vector2) -> void:
-	var abyss := map.tile(cell) == MapLegend.ABYSS
-	if _is_pit(map.tile(cell + Vector2i.UP)):
-		_draw_hole_bottom(origin, abyss, 0.0)
-	else:
-		_canvas.draw_texture(theme.hole_face, origin)
-		if abyss or theme.hole_fill_wide:
-			_draw_hole_bottom(origin, abyss, DungeonTheme.HOLE_FACE_DEPTH)
-	var tile := float(ChapterMap.TILE)
-	if not _is_pit(map.tile(cell + Vector2i.LEFT)):
-		_canvas.draw_rect(Rect2(origin, Vector2(HOLE_RIM, tile)), theme.hole_rim)
-	if not _is_pit(map.tile(cell + Vector2i.RIGHT)):
-		var right := origin + Vector2(tile - HOLE_RIM, 0.0)
-		_canvas.draw_rect(Rect2(right, Vector2(HOLE_RIM, tile)), theme.hole_rim)
-	if not _is_pit(map.tile(cell + Vector2i.DOWN)):
-		var bottom := origin + Vector2(0.0, tile - HOLE_RIM)
-		_canvas.draw_rect(Rect2(bottom, Vector2(tile, HOLE_RIM)), theme.hole_rim)
-
-
-## Fundo do buraco da linha top da casa para baixo. O fundo largo do tema
-## (hole_fill_wide, o céu da Torre suspensa) é recortado pela posição da casa
-## no mapa: cada casa mostra o pedaço dele que cai ali, e as nuvens passam de
-## uma casa para a outra sem formar grade.
-func _draw_hole_bottom(origin: Vector2, abyss: bool, top: float) -> void:
-	var tile := float(ChapterMap.TILE)
-	var texture: Texture2D = DungeonTheme.ABYSS if abyss else theme.hole_fill
-	var part := Rect2(0.0, top, tile, tile - top)
-	var source := part
-	if not abyss and theme.hole_fill_wide:
-		texture = theme.hole_fill_wide
-		var size := texture.get_size()
-		source.position += Vector2(fposmod(origin.x, size.x), fposmod(origin.y, size.y))
-	_canvas.draw_texture_rect_region(texture, Rect2(origin + part.position, part.size), source)
-
-
-## Buraco ou abismo.
-static func _is_pit(character: String) -> bool:
-	return character == MapLegend.HOLE or character == MapLegend.ABYSS
-
-
-## Profundidade da face de um lado: nada sem chão ali, metade com chão também
-## do lado oposto.
-func _face_depth(has_floor: bool, opposite_floor: bool) -> float:
-	if not has_floor:
-		return 0.0
-	return HALF_FACE if opposite_floor else FACE_DEPTH
-
-
-## Canto de dentro da sala: a casa de parede com chão só na diagonal. A face
-## de frente da parede vizinha e a lateral da outra se encontram numa diagonal
-## da quina do topo à quina do chão, com a de frente acima dela.
-func _draw_inner_corner(origin: Vector2, corner: Vector2i) -> void:
-	var tile := float(ChapterMap.TILE)
-	var cap := tile - FACE_DEPTH
-	var flip_h := corner.x < 0
-	var flip_v := corner.y < 0
-	var front: Array = [Vector2(cap, cap), Vector2(tile, cap), Vector2(tile, tile)]
-	var side: Array = [Vector2(cap, cap), Vector2(tile, tile), Vector2(cap, tile)]
-	_draw_face(theme.wall_face, origin, _mirror(front, flip_h, flip_v), false, flip_v)
-	_draw_face(theme.wall_side, origin, _mirror(side, flip_h, flip_v), flip_h, false)
-
-
-## Espelha pontos de uma casa em pixels, no eixo pedido.
-func _mirror(points: Array, flip_h: bool, flip_v: bool) -> Array:
-	var tile := float(ChapterMap.TILE)
-	var result: Array = []
-	for point: Vector2 in points:
-		result.append(
-			Vector2(tile - point.x if flip_h else point.x, tile - point.y if flip_v else point.y)
-		)
-	return result
-
-
-## Pedaço de uma textura de parede recortado num polígono, em pixels a partir
-## do canto da casa. A textura cobre a casa inteira, espelhada se for o caso,
-## então cada ponto lê a textura na mesma posição em que fica na casa.
-func _draw_face(
-	texture: Texture2D, origin: Vector2, points: Array, flip_h: bool, flip_v: bool
-) -> void:
-	var tile := float(ChapterMap.TILE)
-	var polygon := PackedVector2Array()
-	var uvs := PackedVector2Array()
-	for point: Vector2 in points:
-		if not polygon.is_empty() and polygon[polygon.size() - 1] == origin + point:
+## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
+## cai, as salas em volta se pintam de novo, com a passagem.
+func seal(place: Rect2i, shut: bool) -> void:
+	_shape.seal(place, shut)
+	var around := place.grow(1)
+	for canvas: RoomCanvas in _canvases:
+		if canvas.decor.area.intersects(around):
+			canvas.decor.railing.uproot()
+			canvas.queue_redraw()
+	for canvas: FurnitureCanvas in _furnishings:
+		if canvas.decor.area.intersects(around):
+			canvas.queue_redraw()
+	for patch: PatchCanvas in _patches:
+		if not patch.room.intersects(around):
 			continue
-		polygon.append(origin + point)
-		var uv := point / tile
-		uvs.append(Vector2(1.0 - uv.x if flip_h else uv.x, 1.0 - uv.y if flip_v else uv.y))
-	if polygon.size() > 1 and polygon[0] == polygon[polygon.size() - 1]:
-		polygon.remove_at(polygon.size() - 1)
-		uvs.remove_at(uvs.size() - 1)
-	if polygon.size() < 3:
+		if patch.place.intersects(place.grow(PATCH_REACH)):
+			patch.queue_redraw()
+		elif patch not in _stale:
+			_stale.append(patch)
+	sealed.emit(place)
+
+
+## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
+func is_wall(cell: Vector2i) -> bool:
+	return _shape.is_wall(cell)
+
+
+## Põe as peças grandes e as chamas de todas as salas num nó acima dos reflexos, e as
+## colunas soltas e os bichos do chão entre os personagens, porque elas escondem quem
+## passa atrás. A chama de uma parede fina sobe até o chão da sala de cima.
+func furnish(parent: Node2D, actors: Node2D) -> void:
+	for decor: RoomDecor in decors:
+		var canvas := FurnitureCanvas.new()
+		canvas.map = map
+		canvas.decor = decor
+		parent.add_child(canvas)
+		_furnishings.append(canvas)
+		# A ponta das peças mais altas passa do alto da sala, como a das chamas.
+		enliven(decor.area, canvas)
+		var loops := _loops_of(decor.furniture, decor.look)
+		if decor.look.flame:
+			loops.append(Loops.of(decor.look.flame, decor.wicks() + decor.side_wicks()))
+		if decor.smokes():
+			loops.append(Loops.of(CANDLE_SMOKE, decor.smokes()))
+		for one: Loops in loops:
+			canvas.add_child(one)
+			enliven(decor.area, one)
+		for one: Array in decor.pillar_pieces:
+			actors.add_child(Pillar.new(one[0], one[1]))
+		for one: Array in decor.pedestals.filter(func(some: Array) -> bool: return some[2]):
+			actors.add_child(Pedestal.new(one[0], decor.look, one[1]))
+		var tips := decor.railing.make_tips()
+		actors.add_child(tips)
+		postpone(decor.area, tips)
+		_populate(decor, actors)
+
+
+func _populate(decor: RoomDecor, actors: Node2D) -> void:
+	var habitat := decor.habitat
+	if habitat.haunts:
+		actors.add_child(Critter.of(decor.look.critter, habitat.home, habitat.haunts))
+	if habitat.flock:
+		Flock.settle(actors, decor.look.flock, habitat.perch, habitat.flock)
+
+
+## As colunas soltas e os portões abrem caminho para o Giorgino, os inimigos da sala dele e
+## os ossinhos.
+func _make_way() -> void:
+	var bodies := rooms.foe_areas()
+	var player := Player.find(get_tree())
+	if player:
+		bodies.append(player.area())
+	for drop: Node2D in get_tree().get_nodes_in_group("bone_drops"):
+		bodies.append(Rect2(drop.global_position, Vector2.ZERO).grow(DROP_REACH))
+	var around := _seen.grow(COVER_REACH)
+	for piece: Node2D in get_tree().get_nodes_in_group(Cover.GROUP):
+		Cover.of(piece).make_way(bodies, around)
+
+
+func _build_room(area: Rect2i, look: DungeonTheme) -> void:
+	PitCanvas.add_to(self, area, look)
+	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
+		var patch := PatchCanvas.new()
+		patch.painter = _painter
+		patch.look = look
+		patch.room = area
+		patch.place = place
+		add_child(patch)
+		_patches.append(patch)
+		postpone(place, patch)
+	var room := RoomCanvas.new()
+	room.painter = _painter
+	room.decor = RoomDecor.new(map, area, look, _shape)
+	add_child(room)
+	_canvases.append(room)
+	postpone(area, room)
+	decors.append(room.decor)
+	_add_loops(room)
+	_add_daylight(room)
+
+
+## Tema de uma sala.
+func theme_at(room: Rect2i) -> DungeonTheme:
+	return room_themes.get(room.position, theme)
+
+
+## Tema de uma casa, para os bloqueios feitos da parede da sala.
+func theme_of(cell: Vector2i) -> DungeonTheme:
+	return theme_at(rooms.of_cell(cell))
+
+
+## De que é o chão num ponto, para as pegadas.
+func soil_at(point: Vector2) -> StringName:
+	var cell := ChapterMap.cell_of(point)
+	for decor: RoomDecor in decors:
+		if decor.area.has_point(cell):
+			return decor.ground.soil_at(point, _pools)
+	return PawPrints.NONE
+
+
+## O que se mexe na sala: os peixes embaixo do piso, o que balança na parede e as
+## goteiras. As chamas vêm depois, em furnish.
+func _add_loops(room: RoomCanvas) -> void:
+	var decor := room.decor
+	var look := decor.look
+	var lamps := decor.lamps()
+	for lamp: Vector2 in lamps:
+		lights.append([lamp, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER, lamps[lamp]])
+	for piece: Array in decor.furniture:
+		if look.embers.has(piece[0]):
+			var ember: Array = look.embers[piece[0]]
+			lights.append([piece[1] + ember[0], ember[1], ember[2], FLICKER, Vector2.UP])
+	if decor.habitat.fish:
+		var lake := ChapterMap.pixels_of(decor.habitat.lake)
+		var water := Transform2D(0.0, lake.size / 2.0, 0.0, lake.get_center())
+		room.add_child(Shoal.of("big", water, 1))
+		room.add_child(Shoal.of("small", water, decor.habitat.fish))
+	var loops := _loops_of(decor.hangings, look)
+	if decor.ground.puddles:
+		loops.append(Loops.of(LEAK, decor.ground.leaks()))
+		loops.back().rest = LEAK_REST
+	for one: Loops in loops:
+		room.add_child(one)
+		enliven(decor.area, one)
+
+
+## Um laço para cada folha das peças que se mexem.
+func _loops_of(pieces: Array[Array], look: DungeonTheme) -> Array[Loops]:
+	var corners := {}
+	for piece: Array in pieces:
+		if look.loops.has(piece[0]):
+			var none: Array[Vector2] = []
+			corners.get_or_add(look.loops[piece[0]], none).append(piece[1])
+	var loops: Array[Loops] = []
+	for sheet: SpriteSheet in corners:
+		loops.append(Loops.of(sheet, corners[sheet]))
+	return loops
+
+
+func _add_daylight(room: RoomCanvas) -> void:
+	var look := room.decor.look
+	if room.decor.overhead != RoomDecor.NOWHERE:
+		_add_overhead(room, look)
+	if room.decor.headlight_place.has_area():
+		_add_headlights(room, look)
+	if room.decor.glows.is_empty():
 		return
-	_canvas.draw_polygon(polygon, PackedColorArray([Color.WHITE]), uvs, texture)
+	var canvas := GlowCanvas.new()
+	canvas.glows = room.decor.glows
+	canvas.material = _adds
+	room.add_child(canvas)
+	if look.sail and room.decor.overhead != RoomDecor.NOWHERE:
+		_add_sail(room, look)
+	# Os vitrais da peça do chefe acendem também a parede em volta deles.
+	if look.window_lights.has(look.lair) and room.decor.lair_place.has_area():
+		var panes := room.decor.lair_place.get_center()
+		lights.append([panes, room.decor.lair_place.size.x / 2.0, look.window_glow, 0.0])
+	for glow: Array in canvas.glows:
+		var texture := glow[0] as Texture2D
+		var middle: Vector2 = glow[1] + texture.get_size() / 2.0
+		var reach := maxf(texture.get_width(), WINDOW_REACH)
+		lights.append([middle, reach, look.glow_of(texture), 0.0])
 
 
-func _is_floor(cell: Vector2i) -> bool:
-	var character := map.tile(cell)
-	return character != "#" and character != " "
+## A pá do moinho que gira lá fora: a sombra dela cruza a luz da claraboia no piso, e só ela.
+func _add_sail(room: RoomCanvas, look: DungeonTheme) -> void:
+	var sail := Loops.of(look.sail, [room.decor.overhead])
+	sail.rest = SAIL_REST
+	sail.material = SHADE
+	room.add_child(sail)
+	enliven(room.decor.area, sail)
+	_sails[_beams.back()] = sail
 
 
-## Parede com chão logo ao sul, que mostra a face de frente.
-func _faces_floor(cell: Vector2i) -> bool:
-	return map.tile(cell) == "#" and _is_floor(cell + Vector2i.DOWN)
+## Quanto da claraboia a pá tapa neste tick, de 0 a 1, em degraus.
+func _shade_of(sail: Loops) -> float:
+	var count := sail.sheet.length(sail.clip)
+	var turn := sail.sheet.duration(sail.clip) + sail.rest
+	var step := Clock.tick % turn / sail.sheet.pace(sail.clip)
+	var depth := mini(step + 1, count - step) * 2.0 / count
+	return maxf(ceilf(depth * SAIL_STEPS), 0.0) / SAIL_STEPS
 
 
-## Onde ficam as arandelas e as peças penduradas: uma face de frente entre
-## duas outras faces de frente. Assim nada cai numa face lateral nem sobre a
-## quina de dentro ou de fora de uma sala, como a corrente de lado e o escudo
-## na quina (revisão de 2026-12-05).
-func _holds_wall_prop(cell: Vector2i) -> bool:
-	return (
-		_faces_floor(cell)
-		and _faces_floor(cell + Vector2i.LEFT)
-		and _faces_floor(cell + Vector2i.RIGHT)
-	)
+## Os faróis da peça do chefe: a poça no piso e o facho no ar, do vidro até ela.
+func _add_headlights(room: RoomCanvas, look: DungeonTheme) -> void:
+	var lamps := room.decor.lair_place.position + look.headlights
+	var place := room.decor.headlight_place
+	# A luz sai dos faróis, e o alcance dela cobre a poça inteira.
+	var reach := lamps.distance_to(place.end)
+	lights.append([lamps, reach, HEADLIGHT, 0.0, Vector2.ZERO, look.headlight_pool, place])
+	var beam := Sprite2D.new()
+	beam.texture = look.headlight_beams
+	beam.centered = false
+	beam.position = ArtTexture.snap(lamps - Vector2(beam.texture.get_width() / 2.0, 0.0))
+	beam.z_as_relative = false
+	beam.z_index = Lighting.LAYER + 1
+	beam.material = _adds
+	room.add_child(beam)
 
 
-## Casa de chão com a variação rara do tema. O sorteio é fixo, da posição da
-## casa, como o dos adornos, e não toca em nenhum gerador aleatório do jogo.
-## O mapa é dividido em blocos de VARIANT_BLOCK casas, e cada bloco sorteia
-## uma casa só, que fica com a variação se o segundo sorteio der e se não
-## encostar (nem na diagonal) na casa sorteada de um bloco vizinho. Com o
-## sorteio solto por casa, as variações se juntavam em manchas e em fileiras
-## diagonais, e o espalhamento por blocos as deixa soltas e regulares.
-func _is_floor_variant(cell: Vector2i) -> bool:
-	var block := Vector2i(
-		floori(float(cell.x) / VARIANT_BLOCK.x), floori(float(cell.y) / VARIANT_BLOCK.y)
-	)
-	if _variant_cell(block) != cell or not _keeps_variant(cell):
-		return false
-	for step: Vector2i in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
-		var other := _variant_cell(block + step)
-		var touching := absi(other.x - cell.x) <= 1 and absi(other.y - cell.y) <= 1
-		if touching and _keeps_variant(other):
-			return false
-	return true
-
-
-## A casa que um bloco sorteia para a variação rara.
-func _variant_cell(block: Vector2i) -> Vector2i:
-	var index := _chance(block, VARIANT_CELL_SALT) % (VARIANT_BLOCK.x * VARIANT_BLOCK.y)
-	var inside := Vector2i(index % VARIANT_BLOCK.x, floori(float(index) / VARIANT_BLOCK.x))
-	return block * VARIANT_BLOCK + inside
-
-
-## O segundo sorteio da variação rara, pela chance do tema.
-func _keeps_variant(cell: Vector2i) -> bool:
-	return _chance(cell, VARIANT_KEEP_SALT) < theme.floor_variant_chance
-
-
-func _is_plain(cell: Vector2i) -> bool:
-	return PLAIN_FLOOR.contains(map.tile(cell))
-
-
-## Sorteio fixo de uma casa, de 0 a 99. O sal separa os sorteios de adornos
-## diferentes na mesma casa.
-static func _chance(cell: Vector2i, salt: int) -> int:
-	var h := (cell.x * 73856093) ^ (cell.y * 19349663) ^ (salt * 83492791)
-	h = (h ^ (h >> 13)) * 1274126177
-	return (h & 0x7fffffff) % 100
-
-
-## Os adornos do tema, por cima dos tiles e das sombras.
-func _draw_decor() -> void:
-	_draw_carpets()
-	var flame_positions := {}
-	for y: int in map.height:
-		_draw_wall_row(y, flame_positions)
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			theme = _theme_at(cell)
-			if _is_plain(cell):
-				_draw_floor_decor(cell)
-	for flames: Flames in _flames_by_theme.values():
-		flames.positions = []
-	for flame_theme: DungeonTheme in flame_positions:
-		var flames: Flames = _flames_by_theme.get(flame_theme)
-		if not flames:
-			flames = Flames.new()
-			add_child(flames)
-			_flames_by_theme[flame_theme] = flames
-		flames.frames = flame_theme.flames
-		flames.positions = flame_positions[flame_theme]
-
-
-## Arandelas, peças penduradas e estalactites nas faces de parede de uma
-## fileira, com um vão entre dois adornos.
-func _draw_wall_row(y: int, flame_positions: Dictionary) -> void:
-	var tile := float(ChapterMap.TILE)
-	var last_prop := -WALL_PROP_GAP
-	for x: int in map.width:
-		var cell := Vector2i(x, y)
-		if map.tile(cell) != "#" or not _faces_floor(cell):
-			continue
-		theme = _theme_at(cell)
-		var origin := Vector2(cell) * tile
-		var decorated := false
-		if x - last_prop >= WALL_PROP_GAP and _holds_wall_prop(cell):
-			decorated = _draw_wall_prop(cell, origin, flame_positions)
-		if decorated:
-			last_prop = x
-		elif theme.icicles and _chance(cell, 3) < theme.icicle_chance:
-			_canvas.draw_texture(theme.icicles, origin + Vector2(0.0, tile - FACE_DEPTH))
-
-
-## Uma arandela ou uma peça pendurada na face, se o sorteio der. Diz se pôs.
-func _draw_wall_prop(cell: Vector2i, origin: Vector2, flame_positions: Dictionary) -> bool:
-	if theme.sconce and _chance(cell, 1) * theme.sconce_spacing < 100:
-		var corner := DungeonTheme.centered(theme.sconce, origin)
-		_canvas.draw_texture(theme.sconce, corner)
-		if not theme.flames.is_empty():
-			var positions: Array[Vector2] = flame_positions.get(theme, [] as Array[Vector2])
-			positions.append(corner + theme.flame_offset)
-			flame_positions[theme] = positions
-		return true
-	if theme.hangings.is_empty() or _chance(cell, 2) >= theme.hanging_chance:
-		return false
-	var hanging: Texture2D = theme.hangings[_chance(cell, 7) % theme.hangings.size()]
-	var corner := DungeonTheme.hanging_origin(hanging, origin)
-	if corner.y < origin.y and map.tile(cell + Vector2i.UP) != "#":
-		return false
-	_canvas.draw_texture(hanging, corner)
-	return true
-
-
-## Teia num canto interno e peça no chão junto de uma parede.
-func _draw_floor_decor(cell: Vector2i) -> void:
-	var tile := float(ChapterMap.TILE)
-	var origin := Vector2(cell) * tile
-	var wall_above := map.tile(cell + Vector2i.UP) == "#"
-	var wall_left := map.tile(cell + Vector2i.LEFT) == "#"
-	var wall_right := map.tile(cell + Vector2i.RIGHT) == "#"
-	if theme.cobweb and wall_above and _chance(cell, 6) < theme.cobweb_chance:
-		var size := theme.cobweb.get_size()
-		if wall_left:
-			_canvas.draw_texture(theme.cobweb, origin)
-			return
-		if wall_right:
-			var flipped := Rect2(origin + Vector2(tile, 0.0), Vector2(-size.x, size.y))
-			_canvas.draw_texture_rect(theme.cobweb, flipped, false)
-			return
-	if theme.floor_props.is_empty() or not (wall_above or wall_left or wall_right):
-		return
-	if _chance(cell, 5) >= theme.floor_prop_chance:
-		return
-	var prop: Texture2D = theme.floor_props[_chance(cell, 8) % theme.floor_props.size()]
-	_canvas.draw_texture(prop, DungeonTheme.floor_prop_origin(prop, origin))
-
-
-## Tapete no centro de cada tela de sala cujo centro é chão liso e baixo.
-func _draw_carpets() -> void:
-	var tile := float(ChapterMap.TILE)
-	var screens := Vector2i(
-		ceili(float(map.width) / ROOM_TILES.x), ceili(float(map.height) / ROOM_TILES.y)
-	)
-	for sy: int in screens.y:
-		for sx: int in screens.x:
-			theme = _theme_at(Vector2i(sx, sy) * ROOM_TILES)
-			if not theme.carpet:
-				continue
-			var corner := Vector2i(sx, sy) * ROOM_TILES + (ROOM_TILES - CARPET_TILES) / 2
-			var area := Rect2i(corner, CARPET_TILES)
-			if not _is_flat(area):
-				continue
-			for y: int in range(area.position.y, area.end.y):
-				for x: int in range(area.position.x, area.end.x):
-					_canvas.draw_texture(theme.carpet, Vector2(x, y) * tile)
-			var pixels := Rect2(Vector2(area.position) * tile, Vector2(area.size) * tile)
-			_draw_frame(pixels, theme.carpet_edge)
-			_draw_frame(pixels.grow(-4.0), theme.carpet_border)
-
-
-## Área só de chão comum, sem desnível, bloqueio nem baú.
-func _is_flat(area: Rect2i) -> bool:
-	for y: int in range(area.position.y, area.end.y):
-		for x: int in range(area.position.x, area.end.x):
-			if not CARPET_FLOOR.contains(map.tile(Vector2i(x, y))):
-				return false
-	return true
-
-
-## Moldura de FRAME pixels de largura.
-func _draw_frame(rect: Rect2, color: Color) -> void:
-	_canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, FRAME)), color)
-	_canvas.draw_rect(
-		Rect2(rect.position + Vector2(0.0, rect.size.y - FRAME), Vector2(rect.size.x, FRAME)), color
-	)
-	_canvas.draw_rect(Rect2(rect.position, Vector2(FRAME, rect.size.y)), color)
-	_canvas.draw_rect(
-		Rect2(rect.position + Vector2(rect.size.x - FRAME, 0.0), Vector2(FRAME, rect.size.y)), color
-	)
+## Os raios que descem pela abertura do teto ou o lampião pendurado nele, com a sombra
+## embaixo, por cima de quem passa.
+func _add_overhead(room: RoomCanvas, look: DungeonTheme) -> void:
+	var spot := room.decor.overhead
+	var piece := Sprite2D.new()
+	piece.centered = false
+	piece.z_as_relative = false
+	if look.ceiling_lamp:
+		piece.texture = look.ceiling_lamp
+		var size := look.ceiling_lamp.get_size()
+		piece.position = ArtTexture.snap(spot - Vector2(size.x / 2.0, size.y + LAMP_HEIGHT))
+		piece.z_index = Lighting.LAYER - 1
+		var shadow := LampShadow.new()
+		shadow.position = spot
+		room.add_child(shadow)
+		lights.append([spot, DungeonTheme.TORCH_REACH, look.torch_light, FLICKER])
+	else:
+		piece.texture = look.sky_shaft
+		var skipped := 0.0
+		if room.decor.overhead_rise > 0.0:
+			piece.texture = look.wall_shaft
+			skipped = maxf(BEAM_FOOT.y - room.decor.overhead_rise, 0.0)
+			var size := piece.texture.get_size()
+			piece.region_enabled = true
+			piece.region_rect = Rect2(0.0, skipped, size.x, size.y - skipped)
+		piece.position = ArtTexture.snap(spot - BEAM_FOOT + Vector2(0.0, skipped))
+		piece.z_index = Lighting.LAYER + 1
+		piece.material = _adds
+		_beams.append(piece)
+	room.add_child(piece)

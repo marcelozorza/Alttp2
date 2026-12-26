@@ -10,6 +10,13 @@ static func snap_8(vector: Vector2) -> Vector2:
 	return Vector2(roundf(cos(angle)), roundf(sin(angle))).normalized()
 
 
+## Reduz um vetor à direção reta mais perto dele, uma das 4.
+static func snap_4(vector: Vector2) -> Vector2:
+	if absf(vector.x) >= absf(vector.y):
+		return Vector2(signf(vector.x), 0.0)
+	return Vector2(0.0, signf(vector.y))
+
+
 ## Converte segundos em ticks de física. Todos os tempos de jogo são contados
 ## em ticks, para que o resultado não dependa da taxa de quadros.
 static func ticks(seconds: float) -> int:
@@ -17,7 +24,16 @@ static func ticks(seconds: float) -> int:
 
 
 ## Tempo de jogo no formato minutos:segundos.centésimos, a partir de ticks.
-static func time_text(ticks: int) -> String:
-	var seconds := float(ticks) / Engine.physics_ticks_per_second
-	var minutes := floori(seconds / 60.0)
-	return "%02d:%05.2f" % [minutes, seconds - minutes * 60.0]
+static func time_text(elapsed: int) -> String:
+	return "%s%02d" % [seconds_text(elapsed), hundredths(elapsed)]
+
+
+## A parte do tempo que só muda de segundo em segundo, até o ponto.
+static func seconds_text(elapsed: int) -> String:
+	var seconds := elapsed / Engine.physics_ticks_per_second
+	return "%02d:%02d." % [seconds / 60, seconds % 60]
+
+
+static func hundredths(elapsed: int) -> int:
+	var rate := Engine.physics_ticks_per_second
+	return roundi(elapsed % rate * 100.0 / rate)

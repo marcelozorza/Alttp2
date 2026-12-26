@@ -1,51 +1,55 @@
 class_name CrackedWall
 extends Obstacle
-## Parede rachada. Só a explosão da bomba abre a passagem. As rachaduras claras
-## são a marca que o jogador aprende a procurar.
+## Parede rachada, feita da parede do tema da sala. Só a explosão da bomba abre
+## a passagem. O buraco no meio, as fendas e as pedras caídas ao pé são a marca
+## que o jogador aprende a procurar. Aberta, sobram os tocos dos dois lados e
+## o entulho.
+##
+## Ela é um pedaço da parede da sala: o RoomPainter pinta a alvenaria em volta dela sem
+## quina nem vão, e a sombra ao pé também é dele.
 
-## Uma textura por tema de dungeon, com o tijolo da parede dele.
-const TEXTURES := {
-	"stone": preload("res://art/cracked_wall.svg"),
-	"castle": preload("res://art/cracked_wall_castle.svg"),
-	"ice": preload("res://art/cracked_wall_ice.svg"),
-	"moss": preload("res://art/cracked_wall_moss.svg"),
-	"kennel": preload("res://art/cracked_wall_kennel.svg"),
-	"windmill": preload("res://art/cracked_wall_windmill.svg"),
-	"sky": preload("res://art/cracked_wall_sky.svg"),
-	"keep": preload("res://art/cracked_wall_keep.svg"),
-	"mine": preload("res://art/cracked_wall_mine.svg"),
-}
-const DEBRIS_COLOR := Color(0.5, 0.47, 0.42, 1.0)
-## Ticks em que os destroços aparecem depois da explosão.
-const DEBRIS_TICKS := 20
+## A parede caiu, agora ou numa visita anterior.
+signal fell
 
-## Nome do tema da sala, dado pelo capítulo ao criar a parede.
-var theme_name := "stone"
+## Folha do tema da sala: a parede, o que sobra dela e os pedaços que voam.
+var sheet: SpriteSheet = preload("res://art/breach_stone.res")
+## Ligado, a passagem corre de leste a oeste.
+var sideways := false
+
+var _blow := Vector2.ZERO
+
+
+func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
+	_blow = direction
+	super(amount, direction, kind)
+
+
+func clear_silently() -> void:
+	super()
+	fell.emit()
 
 
 func _draw() -> void:
 	if cleared:
-		_draw_debris()
+		BlockArt.draw(self, sheet, size, Vector2.ZERO, 1.0, "rest_" + _prefix())
 		return
-	_draw_shadow()
-	var offset := _shake_offset()
-	for y: int in int(size.y / 32.0):
-		for x: int in int(size.x / 32.0):
-			draw_texture(_texture(), offset + Vector2(x, y) * 32.0)
-	DoorArt.draw_outline(self, Rect2(offset, size))
+	BlockArt.draw(self, sheet, size, _shake_offset(), 1.0, _prefix())
 
 
-## Desenho de uma casa da parede, no tema da sala.
-func _texture() -> Texture2D:
-	return TEXTURES.get(theme_name, TEXTURES["stone"])
+## A parede se parte, e os pedaços voam para longe da explosão.
+func _clear() -> void:
+	super()
+	_scatter(sheet)
+	fell.emit()
 
 
-func _draw_debris() -> void:
-	var elapsed := _ticks_since_clear()
-	if elapsed >= DEBRIS_TICKS:
-		return
-	var color := Color(DEBRIS_COLOR, 1.0 - float(elapsed) / DEBRIS_TICKS)
-	for i: int in 8:
-		var angle := TAU * i / 8.0
-		var center := size / 2.0 + Vector2(cos(angle), sin(angle)) * (8.0 + elapsed * 1.2)
-		draw_rect(Rect2(center - Vector2(3.0, 3.0), Vector2(6.0, 6.0)), color)
+func _scatter(from: SpriteSheet) -> void:
+	var push := Vector2.UP if _blow.y <= 0.0 else Vector2.DOWN
+	if sideways:
+		push = Vector2.RIGHT if _blow.x >= 0.0 else Vector2.LEFT
+	Debris.burst(self, from, size, push)
+
+
+## Começo do nome dos desenhos da passagem lateral.
+func _prefix() -> String:
+	return "side_" if sideways else ""

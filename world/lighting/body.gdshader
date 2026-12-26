@@ -1,0 +1,147 @@
+shader_type canvas_item;
+// Quem está de pé: a luz do lugar no corpo e o clarão dos golpes. Todos usam o mesmo
+// material (Lighting.BODY), e cada um tem a sua cor e o seu pé, então o desenho segue
+// num lote só.
+//
+// A borda virada para a luz mais forte, de tocha, chama ou explosão, acende na cor dela.
+// A céu aberto, a sombra de uma parede ou de uma árvore passa pelo corpo de quem entra
+// nela. Quem diz onde estão as luzes e o sol é o CastShadows, uma vez por tick.
+
+#include "res://world/lighting/lamps.gdshaderinc"
+#include "res://world/lighting/sun.gdshaderinc"
+
+// Quanto uma luz acende a borda, num lugar claro como o desenho. No escuro, mais.
+const float GAIN = 1.6;
+// A borda tem três pixels de arte: o contorno e dois degraus por dentro dele. O contorno
+// guarda quase todo o escuro, senão o desenho some no piso da cor do fogo.
+const float WIDTH = 3.0;
+const float LINE = 0.34;
+const float NEAR = 0.62;
+const float DEEP = 0.28;
+// Quanto do que uma luz clareia além da conta se tira de um tom claro, para o pelo
+// branco guardar os tons dele ao lado do fogo.
+const float SHIELD = 0.55;
+// A largura da borda de um clarão, com o contorno, e quanto dele chega ao miolo.
+const float WIDE = 4.0;
+const float CORE = 0.36;
+// De onde vem a luz dos desenhos.
+const vec2 SKY = vec2(-0.7071, -0.7071);
+// As direções em volta de um pixel. As quatro primeiras são os lados.
+const vec2 AROUND[8] = {
+	vec2(0.0, -1.0), vec2(0.0, 1.0), vec2(-1.0, 0.0), vec2(1.0, 0.0),
+	vec2(-0.7, -0.7), vec2(0.7, -0.7), vec2(-0.7, 0.7), vec2(0.7, 0.7)
+};
+
+// O vazio num ponto da folha, de 0 a 1. Fora do quadro não há mais desenho.
+#define GAP(at) (any(lessThan(at, low)) || any(greaterThan(at, top)) ? 1.0 : 1.0 - textureLod(TEXTURE, at, 0.0).a)
+
+// Clarão: banha o desenho numa cor sem apagar o volume. A luz de cada pixel escolhe o
+// tom, da cor cheia e escura na sombra ao quase branco no brilho, e o contorno segue
+// escuro. Uma cor escura faz sombra em vez de brilho: cada cor do desenho escurece e
+// continua sendo ela mesma.
+//
+// A transparência é a força. O que ela passa de 1 é a força de um clarão de borda
+// (Hit.EDGE): o claro enche a borda por dentro do contorno, e só um pouco chega ao
+// miolo. O escuro deixa de fora a borda que o céu ilumina.
+instance uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+// O ponto do chão em que ele pisa. Longe de tudo, nenhuma luz chega.
+instance uniform vec2 foot = vec2(-9999.0);
+// Quanto aparece do corpo. O contorno aparece sempre.
+instance uniform float solid = 1.0;
+
+// O mapa de luz (world/lighting/lighting.gd), dividido por headroom, e o canto e o tamanho
+// da parte do mundo que ele cobre.
+uniform sampler2D glow : hint_default_black, filter_linear, repeat_disable;
+uniform float headroom = 3.0;
+uniform vec4 covered = vec4(0.0, 0.0, 640.0, 360.0);
+
+varying vec2 at;
+// De que lado vem a luz mais forte, e a cor e a força dela.
+varying flat vec2 toward;
+varying flat vec3 flare;
+varying flat float level;
+
+void vertex() {
+	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
+	level = level_under(foot);
+	// Duas luzes iguais em lados opostos se anulam, e quem anda de uma para a outra vê a
+	// borda apagar e acender do outro lado, sem salto.
+	vec2 pull = vec2(0.0);
+	vec3 tint = vec3(0.0);
+	float whole = 0.0001;
+	for (int i = 0; i < count; i++) {
+		vec2 off = lamps[i].xy - foot;
+		float far = max(length(off), 1.0);
+		float power = power_at(i, far) * step(OWN, far);
+		pull += off / far * power;
+		tint += tints[i].rgb * power;
+		whole += power;
+	}
+	float force = length(pull);
+	toward = pull / max(force, 0.0001);
+	flare = tint / whole * min(force * GAIN / ambient, 1.0);
+}
+
+void fragment() {
+	if (sun != vec2(0.0) && foot.y > 0.0) {
+		float high = max(foot.y - at.y, 0.0);
+		vec2 ray = vec2(at.x, foot.y) + sun * high;
+		if (is_behind_wall(ray, high, level) || textureLod(shade, ray / area, 0.0).a > 0.5) {
+			COLOR.rgb *= sunless;
+		}
+	}
+	bool edged = flash.a > 1.0;
+	// O contorno, os dois degraus por dentro dele, e para que lado a borda olha.
+	float line = 0.0;
+	float near = 0.0;
+	float deep = 0.0;
+	vec2 way = vec2(0.0);
+	if (COLOR.a > 0.0 && (count > 0 || edged || solid < 1.0)) {
+		// Num quadro espelhado, o tamanho vem negativo.
+		vec2 low = REGION_RECT.xy;
+		vec2 top = low + abs(REGION_RECT.zw);
+		vec2 texel = TEXTURE_PIXEL_SIZE * sign(REGION_RECT.zw);
+		float width = edged ? WIDE : WIDTH;
+		for (int i = 0; i < 8; i++) {
+			float gap = GAP(UV + round(AROUND[i] * width) * texel);
+			way += AROUND[i] * gap;
+			if (i < 4) {
+				deep = max(deep, gap);
+				line = max(line, GAP(UV + AROUND[i] * texel));
+			} else {
+				near = max(near, gap);
+			}
+		}
+		way = deep > 0.5 && way != vec2(0.0) ? normalize(way) : vec2(0.0);
+	}
+	if (count > 0) {
+		float pale = max(COLOR.r, max(COLOR.g, COLOR.b));
+		vec3 lit = textureLod(glow, (at - covered.xy) / covered.zw, 0.0).rgb * headroom;
+		float over = clamp(max(lit.r, max(lit.g, lit.b)) - 1.0, 0.0, 1.0);
+		COLOR.rgb *= 1.0 - SHIELD * over * (1.0 - pale) * smoothstep(0.35, 0.7, pale);
+		if (dot(way, toward) > 0.4) {
+			// No pelo branco, a luz inteira viraria uma mancha laranja.
+			float share = line > 0.5 ? LINE : (near > 0.5 ? NEAR : DEEP) * (1.0 - 0.55 * pale);
+			float power = max(flare.r, max(flare.g, flare.b));
+			COLOR.rgb = mix(COLOR.rgb, flare / max(power, 0.001), share * power);
+		}
+	}
+
+	float force = edged ? flash.a - 1.0 : flash.a;
+	float peak = max(max(flash.r, flash.g), flash.b);
+	if (peak < 0.5) {
+		bool skylit = edged && line < 0.5 && dot(way, SKY) > 0.3;
+		COLOR.rgb *= mix(vec3(1.0), flash.rgb, skylit ? 0.0 : force);
+	} else if (force > 0.0) {
+		float tone = 0.15 + 1.6 * sqrt(max(dot(COLOR.rgb, vec3(0.3, 0.59, 0.11)) - 0.1, 0.0));
+		if (edged) {
+			tone = deep > 0.5 ? max(tone * 1.2, 1.0) : tone;
+			force *= line > 0.5 ? 0.0 : (deep > 0.5 ? 1.0 : CORE);
+		}
+		float dark = min(tone, 1.0);
+		vec3 color = peak * dark * pow(flash.rgb / peak, vec3(2.4 - 1.4 * dark));
+		color = mix(color, vec3(peak), 0.5 * clamp(tone - 1.0, 0.0, 0.6));
+		COLOR.rgb = mix(COLOR.rgb, color, force);
+	}
+	COLOR.a *= line > 0.5 ? 1.0 : solid;
+}

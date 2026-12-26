@@ -1,293 +1,498 @@
 extends Control
-## HUD. No alto, numa barra, a vida, um ossinho por ponto, e, no capítulo, o
-## número do capítulo e o cronômetro. No canto inferior direito, sobre a tela,
-## os quatro botões de face do controle num losango, cada um na posição do
-## botão, com o ícone em pixel art do que ele faz. Acima do minimapa, no
-## capítulo, alinhado à direita com ele, o contador de chaves pequenas, sempre
-## à vista, mesmo em zero, e a chave grande depois de encontrada (Marcelo não
-## achava o contador no alto, 2026-11-06, e o quis sobre o minimapa em
-## 2026-11-13). A espada fica sempre no seu botão, com a
-## lâmina magenta enquanto está travada. O botão de uma ferramenta que o
-## personagem ainda não tem aparece apagado. Uma melhoria troca o ícone da
-## ferramenta: com a chama forte, o botão da chama mostra a chama maior de
-## miolo branco, e com a mola forte, o botão do pulo mostra a mola de placa
-## branca. Ao lado do botão de uma ferramenta com cargas, do lado de fora do
-## losango, uma coluna de pontos mostra as cargas, que se apagam de cima para
-## baixo, e o botão escurece quando elas acabam. A vida são corações de dois
-## pontos, cheios, pela metade ou vazios, e com mais de HEALTH_ROW corações
-## passa a ocupar duas linhas. Os corações voltaram no lugar dos ossos de um
-## dia por pedido de Marcelo em 2026-11-07 ("corações na barra lá em cima,
-## mas ossos que dão a energia").
+## HUD. No alto, numa barra, a vida e, no capítulo, o número do capítulo e o
+## cronômetro. Sob a barra, numa aba, o contador de chaves pequenas, sempre à
+## vista, mesmo em zero, e a chave grande depois de encontrada. No canto
+## inferior direito, os quatro botões de face do controle num losango, cada um
+## na posição do botão, com o ícone do que ele faz, e o L e o R nos cantos de
+## cima, com a letra. No canto inferior esquerdo, no capítulo, o minimapa das
+## salas já visitadas (ui/minimap.gd).
 ##
-## No canto inferior esquerdo, no capítulo, o minimapa das salas já visitadas
-## (ui/minimap.gd). No alto, à direita, o cronômetro: no jogo contínuo, o do
-## jogo inteiro desde o Novo jogo, e no treino o do capítulo (pedidos de
-## Marcelo em 2026-11-07).
+## A espada fica sempre no seu botão, com a lâmina magenta enquanto está
+## travada. O botão de uma ferramenta que o personagem ainda não tem aparece
+## apagado, e uma melhoria ganha o selo x2. Do lado de fora do botão de uma
+## ferramenta com cargas, uma fila de tachas mostra as cargas, que se apagam uma
+## a uma, e o botão escurece quando elas acabam. As cargas que voltam acendem em
+## branco, e o botão apertado afunda.
+##
+## O cronômetro mostra, no jogo contínuo, o tempo do jogo inteiro desde o Novo
+## jogo, e no treino o do capítulo (pedidos de Marcelo em 2026-11-07).
+##
+## Cada parte é um HudPanel. Aqui se junta o que ela mostra (as funções que
+## terminam em _state) e se desenha isso (as funções _draw_).
 
-## Coração de dois pontos de vida: cheio, pela metade e vazio (Marcelo pediu
-## os corações de volta em 2026-11-07, no lugar dos ossos de um dia).
-const HEART_TEXTURE := preload("res://art/heart.svg")
-const HALF_HEART_TEXTURE := preload("res://art/heart_half.svg")
-const EMPTY_HEART_TEXTURE := preload("res://art/heart_empty.svg")
-## Passo entre dois corações na linha e entre as duas linhas.
-const HEART_STEP := Vector2(18.0, 16.0)
-## Corações que cabem numa linha, antes do cronômetro.
-const HEALTH_ROW := 12
+const BAR := preload("res://art/ui_bar.res")
+const CHARGES := preload("res://art/charges.res")
+const SELECT_TAB := preload("res://art/select_tab.res")
 ## Altura da aba das chaves, pendurada sob a barra, embaixo dos corações.
-const KEYS_TAB_HEIGHT := 28.0
+const KEYS_TAB_HEIGHT := 30.0
 ## Chave e número apagados, quando não há nenhuma.
 const NO_KEY_TINT := Color(0.62, 0.62, 0.68, 1.0)
-const BAR_COLOR := Color(0.07, 0.07, 0.09, 1.0)
-const TEXT_COLOR := Color(0.85, 0.85, 0.8, 1.0)
-## Disco de um botão com espada ou ferramenta, e disco apagado de um botão
-## cuja ferramenta o personagem ainda não tem.
-const BUTTON_TEXTURE := preload("res://art/button_pad.svg")
-const EMPTY_BUTTON_TEXTURE := preload("res://art/button_pad_empty.svg")
-const BUTTON_RADIUS := 16.0
-## Sombra sobre o botão de uma ferramenta sem cargas.
-const SPENT_SHADE := Color(0.0, 0.0, 0.0, 0.55)
-const CHARGE_COLOR := Color(0.95, 0.9, 0.75, 1.0)
-const SPENT_CHARGE_COLOR := Color(0.25, 0.25, 0.28, 1.0)
-const CHARGE_SIZE := Vector2(4.0, 4.0)
-## Distância vertical entre duas cargas.
+## Do meio do ícone de uma chave ganha à cintilação dela.
+const GLINT_AT := Vector2(6.0, -6.0)
+## Do meio do botão ao da fila de cargas, a distância entre duas cargas, meia carga e os
+## ticks em que as que voltam ficam brancas.
+const CHARGES_REACH := 32.5 * ArtTexture.PIXEL
 const CHARGE_STEP := 6.0
+const HALF_CHARGE := Vector2(4.5, 4.5) * ArtTexture.PIXEL
+const FRESH_TICKS := 14
+## Quanto o ícone desce com o botão apertado.
+const HELD_DROP := Vector2(0.0, 2.0 * ArtTexture.PIXEL)
 ## Faísca da coleira de fusão entre dois botões que combinam.
-const SPARK_COLOR := Color("fff1a8")
-const SPARK_CORE := Color("f7c53a")
+const SPARK_COLOR := Color("fff4b8")
+const SPARK_CORE := Color("ffffff")
 ## Faísca de uma combinação sem carga para sair agora.
-const SPARK_SPENT := Color("55526f")
+const SPARK_SPENT := Color("5b688b")
+## Até que distância dois botões são vizinhos e, nos outros pares, do meio de um botão à
+## faísca na beira dele.
+const NEIGHBORS := 50.0
+const SPARK_REACH := 19.0
 ## Tamanho da barra do capítulo, a largura toda da tela.
-const BAR_SIZE := Vector2(640.0, 40.0)
+const BAR_SIZE := Vector2(Stage.SCREEN.x, CameraFollow.HUD_HEIGHT)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
-## tela, com espaço à direita para a coluna de cargas do botão da direita.
-## Marcelo trocou o losango e o minimapa de lado em 2026-11-13.
-const BUTTONS_CENTER := Vector2(572.0, 304.0)
-## Posição de cada botão de face a partir do centro do losango, pelo índice do
-## Godot, que segue a posição física do botão: 0 embaixo, 1 à direita, 2 à
-## esquerda e 3 em cima.
-const FACE_BUTTON_OFFSETS := [
-	Vector2(0.0, 24.0), Vector2(24.0, 0.0), Vector2(-24.0, 0.0), Vector2(0.0, -24.0)
-]
-const FONT_SIZE := 16
-## Canto inferior esquerdo do minimapa, relativo ao HUD, a 8 px das bordas
-## contando o fundo.
-const MINIMAP_CORNER := Vector2(4.0, 344.0)
-## Lembrete do Select, acima do losango dos botões: o texto, o canto direito e
-## a altura do meio, a partir do centro do losango, e o ciclo do pisca.
+## tela, com espaço à direita para a coluna de cargas do R. Marcelo trocou o
+## losango e o minimapa de lado em 2026-11-13.
+const BUTTONS_CENTER := Vector2(562.0, 304.0)
+## De cada botão, pelo índice do Godot, que segue a posição física dele no controle: o
+## lugar a partir do centro do losango, o lado em que ficam as cargas e a letra. Só o L e o
+## R têm letra (pedido de Marcelo em 2026-12-26). Os do losango se reconhecem pelo lugar.
+const BUTTONS := {
+	JOY_BUTTON_A: [Vector2(0.0, 24.0), Vector2.DOWN, ""],
+	JOY_BUTTON_B: [Vector2(24.0, 0.0), Vector2.RIGHT, ""],
+	JOY_BUTTON_X: [Vector2(-24.0, 0.0), Vector2.LEFT, ""],
+	JOY_BUTTON_Y: [Vector2(0.0, -24.0), Vector2.UP, ""],
+	JOY_BUTTON_LEFT_SHOULDER: [Vector2(-38.0, -38.0), Vector2.LEFT, "L"],
+	JOY_BUTTON_RIGHT_SHOULDER: [Vector2(38.0, -38.0), Vector2.RIGHT, "R"],
+}
+## Do meio do botão ao da etiqueta da letra, para o lado de fora, e onde a coluna de cargas
+## começa, embaixo dela.
+const TAG_REACH := Vector2(19.0, -19.0) * ArtTexture.PIXEL
+const UNDER_TAG := -4.0 * ArtTexture.PIXEL
+## Canto inferior esquerdo do minimapa, relativo ao HUD.
+const MINIMAP_CORNER := Vector2(0.0, 344.0)
+## Lembrete do Select, uma aba apoiada no L e no R: o texto, o lugar dela e, a partir do
+## canto dele, o meio do ícone e o começo do texto.
 const SELECT_HINT := "SELECT"
-const HINT_RIGHT := 62.0
-const HINT_TOP := -62.0
-const HINT_BLINK_TICKS := 60
+const HINT_AREA := Rect2(BUTTONS_CENTER + Vector2(-38.0, -70.0), Vector2(76.0, 20.0))
+const HINT_ICON := Vector2(17.0, 15.0) * ArtTexture.PIXEL
+const HINT_TEXT := Vector2(24.0, 14.0)
+## O que cada botão cobre, a partir do meio dele, com a coluna de cargas, e a folga em volta de
+## quem passa por baixo de um painel.
+const BUTTON_AREA := Rect2(-22.0, -22.0, 44.0, 44.0)
+const BODY_MARGIN := 8.0
+## Os mecanismos do mapa em que se mexe (MapLegend.MECHANISMS), que nenhum painel pode
+## esconder, como as placas e os baús. De cada um conta o miolo, em volta do meio da casa: o
+## que só encosta num painel se vê bem.
+const TOUCHED: Array[StringName] = [&"crystal", &"plate", &"torch", &"eye", &"pinwheel"]
+const TOUCHED_CORE := Rect2(-8.0, -12.0, 16.0, 16.0)
+## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
+## algarismos têm todos a mesma, a folga até o nome da dungeon e a que há em volta do
+## texto, no rebaixo da barra.
+const CLOCK_AT := Vector2(624.0 - ArtTexture.PIXEL, 17.0 - 2.0 * ArtTexture.PIXEL)
+const HUNDREDTHS_WIDTH := 16.0
+const CLOCK_GAP := 16.0
+const CLOCK_MARGIN := 6.0
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
 
-## Centro do botão de cada ação, lido do mapa de entrada do projeto. Assim o
-## HUD acompanha uma troca de botões feita no editor, em Configurações do
-## Projeto, aba Mapa de Entrada. Uma ação sem botão de face fica de fora.
-var _button_centers := {}
-## Passo de física do último redesenho. Tudo o que o HUD mostra muda no passo
-## de física, então redesenhar mais de uma vez por passo, num monitor acima de
-## 60 Hz, é trabalho à toa (lag no PC, 2026-11-20). O contador do Godot segue
-## com o jogo parado, para o pisca do minimapa continuar na pausa.
+## O botão de cada ação, pelo índice do Godot, lido do mapa de entrada do projeto.
+## Assim o HUD acompanha uma troca de botões feita no editor, em Configurações do
+## Projeto, aba Mapa de Entrada. Uma ação sem um dos botões de BUTTONS fica de fora.
+var _buttons_of := {}
+## Último passo de física conferido. Tudo o que o HUD mostra muda no passo de
+## física, então conferir mais de uma vez por passo, num monitor acima de 60 Hz,
+## é trabalho à toa (lag no PC, 2026-11-20).
 var _drawn_frame := -1
+## Os botões são conferidos num passo, e o resto, no outro.
+var _is_buttons_turn := false
+var _health := LifePanel.new()
+var _keys := HudPanel.new(_draw_keys)
+var _hint := HudPanel.new(_draw_select_hint)
+var _buttons := HudPanel.new(_draw_buttons)
+var _map := HudPanel.new(_draw_map)
+var _clock := HudPanel.new(_draw_clock)
+var _hundredths := HudPanel.new(_draw_hundredths)
+## Quantas chaves pequenas e quantas do chefe ele tem, e as cargas de cada item.
+var _small_keys := HudCount.new()
+var _boss_keys := HudCount.new()
+var _charges := {}
+var _minimap: Minimap
+## O que o minimapa mostrava quando foi pintado.
+var _mapped := []
+## O miolo do que se aciona na sala atual e os baús dela. Só são relidos na troca de sala.
+var _things: Array[Rect2] = []
+var _chests: Array[Chest] = []
+var _crates: Array[BoneCrate] = []
+var _things_room := Rect2i()
 
 
 func _ready() -> void:
-	_find_button_center(&"attack")
+	for panel: HudPanel in [_health, _keys, _buttons, _map, _clock, _hundredths]:
+		add_child(panel)
+	# A aba do Select é parte do losango, por trás do botão a que se prende, e some com ele.
+	_hint.show_behind_parent = true
+	_buttons.add_child(_hint)
+	_find_button(&"attack")
 	for action: StringName in Loadout.SLOTS:
-		_find_button_center(action)
+		_find_button(action)
 
 
 func _process(_delta: float) -> void:
 	var frame := Engine.get_physics_frames()
 	if frame != _drawn_frame:
 		_drawn_frame = frame
-		queue_redraw()
+		_refresh()
 
 
 func _draw() -> void:
 	if show_bar:
-		draw_rect(Rect2(-position, BAR_SIZE), BAR_COLOR)
-	var player := get_tree().get_first_node_in_group("player") as Player
-	var chapter := get_tree().get_first_node_in_group("chapter") as Chapter
+		draw_texture(BAR, -position)
+
+
+## Entrega às partes desta vez o que elas mostram agora.
+func _refresh() -> void:
+	var player := Player.find(get_tree())
+	_is_buttons_turn = not _is_buttons_turn
+	if _is_buttons_turn:
+		if player:
+			_buttons.show_values(_buttons_state(player))
+			_hint.show_values(_hint_state(player))
+		return
+	var chapter := Chapter.find(get_tree())
+	if chapter or Progress.active:
+		var ticks := Progress.run_ticks if Progress.active else chapter.elapsed_ticks
+		_clock.show_values([chapter, ticks / Engine.physics_ticks_per_second])
+		_hundredths.show_values([GameMath.hundredths(ticks)])
 	if player:
-		_draw_health(player)
-		_draw_buttons(player)
+		_health.show_life(player.health, player.max_health)
 		if chapter:
-			_draw_keys(player)
-	var text := ""
+			_small_keys.follow(player.keys)
+			_boss_keys.follow(int(player.has_tool(Item.Id.BOSS_KEY)))
+			_keys.show_values([_key_state(_small_keys), _key_state(_boss_keys)])
+		var bodies := _bodies_on_screen(player, chapter)
+		for panel: HudPanel in [_keys, _buttons, _map]:
+			panel.make_way(bodies)
 	if chapter:
-		var time: String = chapter.time_text()
-		if Progress.active:
-			time = GameMath.time_text(Progress.run_ticks)
-		text = "%s   %s" % [chapter.mode_text(), time]
-		_draw_minimap(chapter)
+		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
+		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
+
+
+## Lugar na tela do Giorgino, dos inimigos e do que se aciona na sala dele.
+func _bodies_on_screen(player: Player, chapter: Chapter) -> Array[Rect2]:
+	var bodies: Array[Rect2] = [player.area()]
+	if chapter:
+		bodies.append_array(chapter.rooms.foe_areas())
+	for i: int in bodies.size():
+		bodies[i] = bodies[i].grow(BODY_MARGIN)
+	bodies.append_array(_things_around(chapter))
+	var view := Transform2D(0.0, -position) * player.get_canvas_transform()
+	for i: int in bodies.size():
+		bodies[i] = view * bodies[i]
+	return bodies
+
+
+## O miolo do que se aciona na sala atual, ou no mundo de chegada, que é uma sala só. O baú
+## sai da lista depois de entregar o item, e o caixote, quebrado.
+func _things_around(chapter: Chapter) -> Array[Rect2]:
+	var room := chapter.rooms.current if chapter else Rect2i(Vector2i.ZERO, Vector2i.ONE)
+	if room != _things_room:
+		_things_room = room
+		_list_things(chapter)
+	var things: Array[Rect2] = _things.duplicate()
+	for chest: Chest in _chests:
+		if not chest.is_spent():
+			things.append(chest.area())
+	for crate: BoneCrate in _crates:
+		if is_instance_valid(crate):
+			things.append(crate.area())
+	return things
+
+
+func _list_things(chapter: Chapter) -> void:
+	_things.clear()
+	_chests.clear()
+	_crates.clear()
+	var spots: Array[Vector2] = []
+	if chapter:
+		for cell: Vector2i in ChapterMap.cells_in(_things_room):
+			var character := chapter.map.tile(cell)
+			var kind: Array = MapLegend.MECHANISMS.get(character, [&""])
+			if character in [MapLegend.MESSAGE, MapLegend.FLOOR_SWITCH] or kind[0] in TOUCHED:
+				spots.append(ChapterMap.center_of(cell))
+		for chest: Chest in chapter.chests():
+			if chapter.rooms.of_point(chest.position) == _things_room:
+				_chests.append(chest)
+		for crate: BoneCrate in chapter.crates():
+			if chapter.rooms.of_point(crate.position) == _things_room:
+				_crates.append(crate)
 	elif Progress.active:
-		text = GameMath.time_text(Progress.run_ticks)
-	if not text.is_empty():
-		draw_string(
-			Fonts.SMALL,
-			Vector2(300.0, 18.0),
-			text,
-			HORIZONTAL_ALIGNMENT_RIGHT,
-			324.0,
-			FONT_SIZE,
-			TEXT_COLOR
-		)
+		for entry: Array in OverworldData.MESSAGES:
+			spots.append(entry[0] * ChapterMap.TILE)
+	for spot: Vector2 in spots:
+		_things.append(Rect2(spot + TOUCHED_CORE.position, TOUCHED_CORE.size))
 
 
-func _find_button_center(action: StringName) -> void:
+func _find_button(action: StringName) -> void:
 	for event: InputEvent in InputMap.action_get_events(action):
 		var button := event as InputEventJoypadButton
-		if not button:
-			continue
-		var index: int = button.button_index
-		if index >= 0 and index < FACE_BUTTON_OFFSETS.size():
-			var offset: Vector2 = FACE_BUTTON_OFFSETS[index]
-			_button_centers[action] = BUTTONS_CENTER + offset
+		if button and BUTTONS.has(button.button_index):
+			_buttons_of[action] = button.button_index
 			return
 
 
-## Um coração a cada dois pontos de vida máxima, cheio, pela metade ou vazio.
-func _draw_health(player: Player) -> void:
-	var hearts := ceili(player.max_health / 2.0)
-	for i: int in hearts:
-		var points := clampi(player.health - i * 2, 0, 2)
-		var texture := EMPTY_HEART_TEXTURE
-		if points == 2:
-			texture = HEART_TEXTURE
-		elif points == 1:
-			texture = HALF_HEART_TEXTURE
-		var row := floori(float(i) / HEALTH_ROW)
-		var column := i % HEALTH_ROW
-		draw_texture(texture, Vector2(column * HEART_STEP.x, row * HEART_STEP.y))
+func _center_of(action: StringName) -> Vector2:
+	return BUTTONS_CENTER + BUTTONS[_buttons_of[action]][0]
+
+
+## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura
+## deles. Os centésimos, que mudam sempre, são outra parte, para o resto do texto
+## não ser montado de novo.
+func _draw_clock(panel: HudPanel, chapter: Chapter, seconds: int) -> void:
+	var time := GameMath.seconds_text(seconds * Engine.physics_ticks_per_second)
+	var place := chapter.mode_text() if chapter else ""
+	# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
+	# dos dois pontos tem fração.
+	var right := CLOCK_AT.x - HUNDREDTHS_WIDTH + ArtTexture.PIXEL
+	var left := right - Fonts.width_of(Fonts.SMALL, time)
+	if place:
+		left -= CLOCK_GAP
+		var begin := left - Fonts.width_of(Fonts.SMALL, place)
+		panel.draw_slot(begin - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
+		_write_clock(panel, place, left)
+	else:
+		panel.draw_slot(left - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
+	_write_clock(panel, time, right)
+
+
+func _draw_hundredths(panel: HudPanel, hundredths: int) -> void:
+	_write_clock(panel, "%02d" % hundredths, CLOCK_AT.x)
+
+
+func _write_clock(panel: HudPanel, text: String, right: float) -> void:
+	panel.draw_string(
+		Fonts.SMALL,
+		Vector2(0.0, CLOCK_AT.y),
+		text,
+		HORIZONTAL_ALIGNMENT_RIGHT,
+		right,
+		Fonts.SMALL_SIZE,
+		MenuKit.TEXT
+	)
+
+
+## Quantas chaves há, quanto o ícone delas sai do lugar e a cintilação dele.
+func _key_state(count: HudCount) -> Array:
+	return [count.value, count.jolt(), count.glint()]
 
 
 ## O ícone da chave com o número de chaves ao lado, apagado quando é zero, e a
 ## chave grande depois, quando o personagem a tem. Fica numa aba escura
-## pendurada sob a barra do alto, embaixo dos corações, para ler bem sobre
-## qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma passagem
-## pela aba acima do minimapa no mesmo dia).
-func _draw_keys(player: Player) -> void:
-	var tint := Color.WHITE if player.keys > 0 else NO_KEY_TINT
+## pendurada sob a barra do alto, da mesma madeira, embaixo dos corações, para
+## ler bem sobre qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma
+## passagem pela aba acima do minimapa no mesmo dia).
+func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
+	var tint := Color.WHITE if small[0] > 0 else NO_KEY_TINT
 	var font := Fonts.SMALL
-	var text := "x%d" % player.keys
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var left := 0.0
-	var top := BAR_SIZE.y
-	var boss_key := player.has_tool(Item.Id.BOSS_KEY)
-	var width := 30.0 + text_width + (30.0 if boss_key else 6.0)
-	draw_rect(Rect2(left, top, width, KEYS_TAB_HEIGHT), BAR_COLOR)
-	var middle := top + KEYS_TAB_HEIGHT / 2.0 - 2.0
-	ToolIcons.draw(self, Item.Id.KEY, Vector2(left + 14.0, middle), tint)
-	var text_position := Vector2(left + 28.0, middle + 8.0)
-	draw_string(font, text_position, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, tint)
-	if boss_key:
-		ToolIcons.draw(self, Item.Id.BOSS_KEY, Vector2(left + 44.0 + text_width, middle))
-
-
-func _draw_buttons(player: Player) -> void:
-	if _button_centers.has(&"attack"):
-		var sword_center: Vector2 = _button_centers[&"attack"]
-		ToolIcons.draw_centered(self, BUTTON_TEXTURE, sword_center)
-		ToolIcons.draw_sword(self, sword_center, player.is_sword_locked())
-		# A espada forte mostra o selo x2, como as outras melhorias.
-		if player.has_tool(Item.Id.STRONG_SWORD) and not player.is_sword_locked():
-			ToolIcons.draw(self, Item.Id.STRONG_SWORD, sword_center)
-	# Cada botão de item mostra o item que o menu de itens pôs nele.
-	for action: StringName in Loadout.SLOTS:
-		if not _button_centers.has(action):
-			continue
-		var center: Vector2 = _button_centers[action]
-		var id := Loadout.item_for(action)
-		if id != Item.Id.NONE and id == player.denied_tool:
-			center += DoorArt.shake_offset(player.denied_tick)
-		if id == Item.Id.NONE or not player.has_tool(id):
-			ToolIcons.draw_centered(self, EMPTY_BUTTON_TEXTURE, center)
-			continue
-		var left := player.charges_left(id)
-		ToolIcons.draw_centered(self, BUTTON_TEXTURE, center)
-		ToolIcons.draw(self, _shown_item(player, id), center)
-		if left == 0:
-			draw_circle(center, BUTTON_RADIUS, SPENT_SHADE)
-		_draw_charges(center, left, player.max_charges(id))
-	_draw_fusion_sparks(player)
-	_draw_select_hint(player)
-
-
-## Item novo fora dos botões, ainda não visto no menu: acima do losango, o
-## lembrete piscando de que o Select abre o menu de itens, com o ícone do
-## item. Some quando o jogador abre o menu.
-func _draw_select_hint(player: Player) -> void:
-	var id := Loadout.unseen_item(player.has_tool)
-	if id == Item.Id.NONE or posmod(Clock.tick, HINT_BLINK_TICKS) >= HINT_BLINK_TICKS * 2 / 3:
-		return
-	var font := Fonts.SMALL
-	var width := font.get_string_size(SELECT_HINT, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var right := BUTTONS_CENTER.x + HINT_RIGHT
-	var top := BUTTONS_CENTER.y + HINT_TOP
-	draw_rect(Rect2(right - width - 34.0, top - 14.0, width + 38.0, 28.0), BAR_COLOR)
-	ToolIcons.draw(self, id, Vector2(right - width - 18.0, top))
-	draw_string(
+	var text := "x%d" % small[0]
+	var text_width := Fonts.width_of(font, text)
+	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
+	var area := Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
+	panel.covers = [area]
+	Frames.draw(panel, &"tab", area)
+	var middle := area.get_center().y
+	_draw_key(panel, Item.Id.KEY, Vector2(18.0, middle), small, tint)
+	panel.draw_string(
 		font,
-		Vector2(right - width, top + 6.0),
+		Vector2(32.0, middle + 5.0),
+		text,
+		HORIZONTAL_ALIGNMENT_LEFT,
+		-1,
+		Fonts.SMALL_SIZE,
+		tint
+	)
+	if boss[0]:
+		_draw_key(panel, Item.Id.BOSS_KEY, Vector2(46.0 + text_width, middle), boss, Color.WHITE)
+
+
+## O ícone de uma chave, com o que _key_state disse dela.
+func _draw_key(panel: HudPanel, id: int, middle: Vector2, state: Array, tint: Color) -> void:
+	var center: Vector2 = middle + state[1]
+	ToolIcons.draw(panel, id, center, tint)
+	if state[2] >= 0:
+		HudCount.TWINKLE.draw(panel, state[2], ArtTexture.pixel(center + GLINT_AT))
+
+
+## O que os botões mostram: a espada, os itens e as faíscas.
+func _buttons_state(player: Player) -> Array:
+	var slots: Array[Array] = []
+	for action: StringName in Loadout.SLOTS:
+		if _buttons_of.has(action):
+			slots.append(_slot_state(player, action))
+	return [
+		Input.is_action_pressed(&"attack"),
+		player.sword.is_locked(),
+		player.has_tool(Item.Id.STRONG_SWORD),
+		slots,
+		_sparks_state(player),
+	]
+
+
+## Botão de item: a ação dele, quanto ele treme quando a ferramenta é negada, se
+## está apertado, o item que o menu pôs nele, as cargas que restam, o máximo delas
+## e quantas acabaram de voltar.
+func _slot_state(player: Player, action: StringName) -> Array:
+	var id := Loadout.item_for(action)
+	if id == Item.Id.NONE or not player.has_tool(id):
+		return [action, Vector2.ZERO, false, Item.Id.NONE, 0, 0, 0]
+	var shake := Vector2.ZERO
+	if id == player.belt.denied_item:
+		shake = BlockArt.shake_offset(player.belt.denied_tick)
+	if not _charges.has(id):
+		_charges[id] = HudCount.new()
+	var charges: HudCount = _charges[id]
+	charges.follow(player.belt.charges_left(id))
+	return [
+		action,
+		shake,
+		Input.is_action_pressed(action),
+		Item.shown(player.tool_bits(), id),
+		charges.value,
+		player.belt.max_charges(id),
+		charges.value - charges.before if charges.since_rise() < FRESH_TICKS else 0,
+	]
+
+
+func _draw_buttons(
+	panel: HudPanel, held: bool, locked: bool, strong: bool, slots: Array, sparks: Array
+) -> void:
+	if _buttons_of.has(&"attack"):
+		var sword_center := _draw_pad(panel, _center_of(&"attack"), held)
+		ToolIcons.draw_sword(panel, sword_center, locked)
+		# A espada forte mostra o selo x2, como as outras melhorias.
+		if strong and not locked:
+			ToolIcons.draw(panel, Item.Id.STRONG_SWORD, sword_center)
+	for slot: Array in slots:
+		_draw_slot.callv([panel] + slot)
+	for spark: Array in sparks:
+		_draw_spark(panel, spark[0], spark[1], spark[2])
+
+
+## O botão, em cima ou apertado, e devolve o meio do ícone dele.
+func _draw_pad(panel: HudPanel, center: Vector2, held: bool) -> Vector2:
+	ToolIcons.draw_pad(panel, &"held" if held else &"ready", center)
+	return center + HELD_DROP if held else center
+
+
+func _draw_slot(
+	panel: HudPanel,
+	action: StringName,
+	shake: Vector2,
+	held: bool,
+	id: int,
+	left: int,
+	maximum: int,
+	fresh: int
+) -> void:
+	var button: Array = BUTTONS[_buttons_of[action]]
+	var center := _center_of(action) + shake
+	if id == Item.Id.NONE:
+		ToolIcons.draw_pad(panel, &"empty", center)
+	else:
+		ToolIcons.draw(panel, id, _draw_pad(panel, center, held))
+		if left == 0:
+			ToolIcons.draw_pad(panel, &"spent", center)
+		_draw_charges(panel, center, button, left, maximum, fresh)
+	if button[2]:
+		ToolIcons.draw_letter(panel, button[2], center + TAG_REACH * Vector2(button[1].x, 1.0))
+
+
+## Item novo fora dos botões, ainda não visto no menu, e o quadro da luz que pulsa
+## atrás dele. Some quando o jogador abre o menu.
+func _hint_state(player: Player) -> Array:
+	var id := Loadout.unseen_item(player.has_tool)
+	return [id, SELECT_TAB.frame(&"pulse", Clock.tick) if id != Item.Id.NONE else -1]
+
+
+## Acima dos botões, o lembrete de que o Select abre o menu de itens, com o
+## ícone do item novo.
+func _draw_select_hint(panel: HudPanel, id: int, glow: int) -> void:
+	_buttons.covers.clear()
+	for action: StringName in _buttons_of:
+		_buttons.covers.append(Rect2(_center_of(action) + BUTTON_AREA.position, BUTTON_AREA.size))
+	if id == Item.Id.NONE:
+		return
+	_buttons.covers.append(HINT_AREA)
+	var corner := HINT_AREA.position
+	SELECT_TAB.draw(panel, glow, corner)
+	ToolIcons.draw(panel, id, corner + HINT_ICON)
+	panel.draw_string(
+		Fonts.SMALL,
+		corner + HINT_TEXT,
 		SELECT_HINT,
 		HORIZONTAL_ALIGNMENT_LEFT,
 		-1,
-		FONT_SIZE,
-		TEXT_COLOR
+		Fonts.SMALL_SIZE,
+		MenuKit.TEXT
 	)
 
 
 ## Com a coleira de fusão, uma pequena faísca entre cada dois botões cujos
-## itens combinam (items/fusion.gd). Pisca devagar, para não chamar demais.
-func _draw_fusion_sparks(player: Player) -> void:
+## itens combinam (items/fusion.gd): o meio, o tamanho e se há carga. Pisca
+## devagar, para não chamar demais. Sem carga para a combinação (a bazuca pede
+## 3 chamas e 1 bomba), a faísca fica apagada e parada.
+func _sparks_state(player: Player) -> Array[Array]:
+	var sparks: Array[Array] = []
 	for pair: Array in Fusion.slot_combos(player):
-		if not _button_centers.has(pair[0]) or not _button_centers.has(pair[1]):
-			continue
-		var middle: Vector2 = (_button_centers[pair[0]] + _button_centers[pair[1]]) / 2.0
-		middle = middle.floor()
-		# Sem carga para a combinação (a bazuca pede 3 chamas e 1 bomba), a
-		# faísca fica apagada e parada.
-		var ready := Fusion.combo_ready(player, pair[2])
-		var arm := 3.0 if ready and posmod(Clock.tick, 40) < 20 else 2.0
-		var color := SPARK_COLOR if ready else SPARK_SPENT
-		draw_rect(Rect2(middle + Vector2(-arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
-		draw_rect(Rect2(middle + Vector2(0.0, -arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
-		draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if ready else color)
+		if _buttons_of.has(pair[0]) and _buttons_of.has(pair[1]):
+			var charged := Fusion.combo_ready(player, pair[2])
+			var arm := 3.0 if charged and posmod(Clock.tick, 40) < 20 else 2.0
+			for middle: Vector2 in _spark_places(_center_of(pair[0]), _center_of(pair[1])):
+				sparks.append([middle.floor(), arm, charged])
+	return sparks
 
 
-## Item desenhado no botão da ferramenta: a melhoria, se o personagem a tem.
-func _shown_item(player: Player, id: int) -> int:
-	if id == Item.Id.BOMB and player.has_tool(Item.Id.STRONG_BOMB):
-		return Item.Id.STRONG_BOMB
-	if id == Item.Id.FIRE and player.has_tool(Item.Id.STRONG_FIRE):
-		return Item.Id.STRONG_FIRE
-	if id == Item.Id.SPRING and player.has_tool(Item.Id.STRONG_SPRING):
-		return Item.Id.STRONG_SPRING
-	return id
+## No meio de dois botões vizinhos. Entre dois que têm outro no caminho, uma na beira de
+## cada um, do lado do par.
+func _spark_places(one: Vector2, other: Vector2) -> Array[Vector2]:
+	if one.distance_to(other) < NEIGHBORS:
+		return [(one + other) / 2.0]
+	return [one.move_toward(other, SPARK_REACH), other.move_toward(one, SPARK_REACH)]
 
 
-## Coluna de cargas ao lado do botão, do lado de fora do losango. Os botões do
-## meio, de cima e de baixo, usam o lado direito. As cargas gastas ficam no
-## alto da coluna.
-func _draw_charges(center: Vector2, left: int, maximum: int) -> void:
-	if maximum <= 0:
-		return
-	var x := center.x + BUTTON_RADIUS + 4.0
-	if center.x < BUTTONS_CENTER.x:
-		x = center.x - BUTTON_RADIUS - 4.0 - CHARGE_SIZE.x
-	var top := floorf(center.y - ((maximum - 1) * CHARGE_STEP + CHARGE_SIZE.y) / 2.0)
+func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, charged: bool) -> void:
+	var color := SPARK_COLOR if charged else SPARK_SPENT
+	panel.draw_rect(Rect2(middle - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
+	panel.draw_rect(Rect2(middle - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
+	panel.draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if charged else color)
+
+
+## As cargas, do lado de fora do botão: de pé nos lados, e deitadas em cima e embaixo. As
+## gastas ficam no alto da coluna ou à direita da fila, e as que acabaram de voltar, junto
+## delas, em branco.
+func _draw_charges(
+	panel: HudPanel, center: Vector2, button: Array, left: int, maximum: int, fresh: int
+) -> void:
+	var outward: Vector2 = button[1]
+	var step := Vector2(0.0, CHARGE_STEP) if outward.x else Vector2(-CHARGE_STEP, 0.0)
+	var first := outward * CHARGES_REACH - step * (maximum - 1) / 2.0
+	if button[2]:
+		first.y = maxf(first.y, UNDER_TAG)
 	for i: int in maximum:
-		var color := CHARGE_COLOR if i >= maximum - left else SPENT_CHARGE_COLOR
-		draw_rect(Rect2(Vector2(x, top + i * CHARGE_STEP), CHARGE_SIZE), color)
+		var clip := &"full"
+		if i < maximum - left:
+			clip = &"spent"
+		elif i < maximum - left + fresh:
+			clip = &"fresh"
+		var corner := ArtTexture.pixel(center + first + step * i - HALF_CHARGE)
+		CHARGES.draw(panel, CHARGES.frame(clip, 0), corner)
 
 
-## Minimapa das salas já visitadas, no canto inferior esquerdo, sobre um fundo
-## escuro.
-func _draw_minimap(chapter: Chapter) -> void:
-	var size := Minimap.rooms_size(chapter, Minimap.HUD_CELL)
-	var origin := MINIMAP_CORNER - Vector2(0.0, size.y)
-	draw_rect(Rect2(origin - Vector2(4.0, 4.0), size + Vector2(8.0, 8.0)), Minimap.BACKGROUND)
-	Minimap.draw_rooms(self, chapter, origin, Minimap.HUD_CELL)
+## Minimapa das salas já visitadas, no canto inferior esquerdo. O papel com elas é
+## pintado de novo quando aparece uma sala ou se abre uma porta.
+func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, doors: int, lit: Rect2i) -> void:
+	if _mapped != [chapter, visited, doors]:
+		_mapped = [chapter, visited, doors]
+		_minimap = Minimap.new(chapter)
+	var area := Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
+	panel.covers = [area]
+	_minimap.draw(panel, area.position, lit)

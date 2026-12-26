@@ -1,83 +1,94 @@
 extends Node2D
 ## O mundo de chegada, que liga os capítulos: a baixada do início, com as
-## placas de mensagem no chão e a caverna da dungeon de teste, e o planalto,
-## com a pedra de salvamento e a entrada de cada dungeon. O mapa fica em
+## placas de mensagem no chão e a casa do Giorgino, e o planalto, com a
+## maioria das entradas das dungeons. O mapa fica em
 ## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
 ## mapa inteiro, presa às bordas dele. Desde 2026-12-09 o mundo não tem
 ## inimigos, mas uma letra de inimigo no mapa ainda põe um, que não volta
 ## depois de derrotado até o personagem sair e voltar ao mundo.
 ##
-## Cada entrada abre quando o capítulo anterior foi vencido, e a entrada de
-## um capítulo vencido mostra a relíquia dele. Ao voltar de um capítulo, o
-## personagem aparece na entrada dele. Ao continuar um jogo salvo, aparece
-## na pedra de salvamento.
+## Cada entrada abre quando o capítulo anterior foi vencido, e a de um capítulo
+## vencido fica com o número em ouro e a luz acesa. Ao voltar de um capítulo, o
+## personagem aparece na entrada dele, e ao continuar uma partida salva, onde
+## estava ao salvar.
 
-const HUD_HEIGHT := 40.0
-const HALF_SCREEN := Vector2(320.0, 180.0)
-## Casas entre o personagem e a borda da tela a partir das quais a câmera anda
-## no mundo: 6 na horizontal, onde Marcelo marcou o ponto jogando (2026-11-07),
-## e 4 na vertical, o mais perto de 6 que a tela de 10 casas de altura permite
-## sem perder a zona morta.
-const EDGE_TILES := Vector2i(6, 4)
 const SOLID := "#~o"
+## O barranco no mapa, com esta altura em casas.
+const CLIFF := "^"
+const CLIFF_HEIGHT := 2
+## A porta da casa do Giorgino no mapa.
+const HOME := "h"
 const PLAYER_SCENE := preload("res://player/player.tscn")
-const ENTRANCE_SCENE := preload("res://world/overworld/entrance.tscn")
-const SAVE_STONE_SCENE := preload("res://world/overworld/save_stone.tscn")
-const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 
 var map: ChapterMap
 
 var _player: Player
 var _entrances: Array[DungeonEntrance] = []
+var _home: HomeEntrance
 var _plates: Array[MessagePlate] = []
-var _stone_cell := ChapterMap.NO_CELL
 
 @onready var _plate_layer: Node2D = $Plates
 @onready var _walls: StaticBody2D = $Walls
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
-@onready var _front: WorldFront = $WorldFront
+@onready var _scenery: Scenery = $Scenery
 
 
 func _ready() -> void:
+	Music.play(&"overworld")
 	map = ChapterMap.new(WorldLayout.MAP, {})
-	_front.actors = _objects
-	Progress.practice = false
-	MapWalls.build(map, _walls, SOLID)
+	_scenery.plant(_objects)
+	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
+	MapWalls.build(
+		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
+		_walls
+	)
+	_build_cliff()
 	_build_cells()
 	_build_plates()
 	_player.restore(Progress.tools, Progress.max_health)
 	_place_player()
 	_camera.make_current()
-	_camera.position = _camera_target()
+	_camera.position = CameraFollow.centered(_player.global_position, map.area())
 	_camera.reset_smoothing()
 
 
 func _physics_process(_delta: float) -> void:
 	if Progress.active:
 		Progress.run_ticks += 1
-	_camera.position = _camera_target(true)
+	_camera.position = CameraFollow.pushed(_camera.position, _player.global_position, map.area())
+
+
+## O barranco é um degrau de cada lado da escada: desce-se dele em qualquer casa, e com a
+## mola forte se sobe.
+func _build_cliff() -> void:
+	var brink := map.find_all(CLIFF).filter(
+		func(cell: Vector2i) -> bool: return map.tile(cell + Vector2i.UP) != CLIFF
+	)
+	for run: Rect2i in ChapterMap.runs_of(brink):
+		var cliff := Cliff.new()
+		run.size.y = CLIFF_HEIGHT
+		cliff.position = ChapterMap.pixels_of(run).position
+		cliff.size = ChapterMap.pixels_of(run).size
+		add_child(cliff)
 
 
 func _build_cells() -> void:
 	var entrances := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if character == "@":
-				_player = PLAYER_SCENE.instantiate() as Player
-				_player.position = _cell_center(cell)
-				_objects.add_child(_player)
-			elif character == "S":
-				var stone := SAVE_STONE_SCENE.instantiate() as SaveStone
-				stone.position = _cell_center(cell) + Vector2(0.0, 12.0)
-				_objects.add_child(stone)
-				_stone_cell = cell
-			elif character.is_valid_int() and not entrances.has(character):
-				entrances[character] = cell
-			elif MapLegend.ENEMIES.has(character):
-				_add_enemy(MapLegend.ENEMIES[character], cell)
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if character == "@":
+			_player = PLAYER_SCENE.instantiate() as Player
+			_player.position = ChapterMap.center_of(cell)
+			_objects.add_child(_player)
+		elif character == HOME and _home == null:
+			_home = HomeEntrance.new()
+			_home.entered.connect(_on_home_entered)
+			_set_door(_home, cell)
+		elif character.is_valid_int() and not entrances.has(character):
+			entrances[character] = cell
+		elif MapLegend.ENEMIES.has(character):
+			_add_enemy(MapLegend.ENEMIES[character], cell)
 	for character: String in entrances:
 		_add_entrance(int(character), entrances[character])
 
@@ -85,66 +96,63 @@ func _build_cells() -> void:
 ## Placas de mensagem, numa camada abaixo dos objetos. A caixa de texto de
 ## cada uma fica presa ao mapa inteiro, porque o mundo não se divide em salas.
 func _build_plates() -> void:
+	if not RunSettings.hints:
+		return
 	for entry: Array in OverworldData.MESSAGES:
-		var plate := MESSAGE_PLATE_SCENE.instantiate() as MessagePlate
+		var plate := MessagePlate.new()
 		plate.position = (entry[0] as Vector2) * ChapterMap.TILE
 		plate.text = entry[1]
-		plate.room_pixels = Vector2(map.width, map.height) * ChapterMap.TILE
+		plate.place = map.area()
 		_plate_layer.add_child(plate)
 		_plates.append(plate)
 
 
-func _add_enemy(scene: PackedScene, cell: Vector2i) -> void:
-	var enemy := scene.instantiate() as Enemy
-	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
+func _add_enemy(path: String, cell: Vector2i) -> void:
+	var enemy := (load(path) as PackedScene).instantiate() as Enemy
+	enemy.position = ChapterMap.center_of(cell) + Vector2(0.0, 8.0)
 	enemy.respawn_time = 0.0
 	_objects.add_child(enemy)
 
 
 func _add_entrance(chapter: int, cell: Vector2i) -> void:
-	var entrance := ENTRANCE_SCENE.instantiate() as DungeonEntrance
+	var entrance := DungeonEntrance.new()
 	entrance.chapter = chapter
-	entrance.position = Vector2(cell * ChapterMap.TILE)
 	if Progress.is_done(chapter):
 		entrance.mode = DungeonEntrance.Mode.DONE
 	elif Progress.is_open(chapter):
 		entrance.mode = DungeonEntrance.Mode.OPEN
 	else:
 		entrance.mode = DungeonEntrance.Mode.LOCKED
+	entrance.just_left = chapter == Progress.return_entrance
 	entrance.entered.connect(_on_entrance_entered)
-	_objects.add_child(entrance)
+	_set_door(entrance, cell)
 	_entrances.append(entrance)
 
 
-## Ao voltar de um capítulo, o personagem aparece na entrada dele. Ao
-## continuar um jogo já começado, aparece ao sul da pedra de salvamento. Num
-## jogo novo, fica no início, na clareira do sul.
+## Põe uma porta do mundo na primeira das duas casas dela.
+func _set_door(door: WorldDoor, cell: Vector2i) -> void:
+	door.position = Vector2(cell + Vector2i.ONE) * ChapterMap.TILE
+	_objects.add_child(door)
+
+
+## Ao voltar de um capítulo ou de casa, o personagem aparece diante da porta, e ao continuar
+## uma partida salva no mundo, onde estava. Num jogo novo, fica no início, na clareira do sul.
 func _place_player() -> void:
-	if Progress.has_started() and _stone_cell != ChapterMap.NO_CELL:
-		_player.global_position = _cell_center(_stone_cell + Vector2i.DOWN)
+	if Progress.return_spot != Progress.NO_SPOT:
+		_player.global_position = Progress.return_spot
 	for entrance: DungeonEntrance in _entrances:
 		if entrance.chapter == Progress.return_entrance:
 			_player.global_position = entrance.exit_position()
+	if _home and Progress.return_entrance == Progress.HOME:
+		_player.global_position = _home.exit_position()
 	Progress.return_entrance = Progress.NO_ENTRANCE
+	Progress.return_spot = Progress.NO_SPOT
+
+
+func _on_home_entered() -> void:
+	Flow.open.call_deferred(get_tree(), Flow.HOME_SCENE)
 
 
 func _on_entrance_entered(chapter: int) -> void:
 	RunSettings.chapter = chapter
-	get_tree().change_scene_to_file.call_deferred(Flow.CHAPTER_SCENE)
-
-
-## A câmera segue o personagem com zona morta (CameraFollow), presa às bordas
-## do mapa, com a barra do HUD descontada no alto. No primeiro quadro, parte
-## centrada no personagem.
-func _camera_target(pushed := false) -> Vector2:
-	var tile := float(ChapterMap.TILE)
-	var low := Vector2(HALF_SCREEN.x, HALF_SCREEN.y - HUD_HEIGHT)
-	var high := Vector2(map.width, map.height) * tile - HALF_SCREEN
-	var target := _player.global_position
-	if pushed:
-		return CameraFollow.pushed(_camera.position, target, low, high, HUD_HEIGHT, EDGE_TILES)
-	return CameraFollow.centered(target, low, high)
-
-
-func _cell_center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	Flow.open.call_deferred(get_tree(), Flow.CHAPTER_SCENE)

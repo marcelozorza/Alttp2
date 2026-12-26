@@ -8,6 +8,12 @@ extends RefCounted
 
 ## Deslocamento do centro da casa até a base de um objeto de pé.
 const BASE_OFFSET := Vector2(0.0, 8.0)
+## Script de cada objeto que abre portas de vez, e o tipo das portas.
+const TRIGGERS := {
+	&"torch": [preload("res://mechanics/timed_torch.gd"), ChapterMap.Block.TORCH_DOOR],
+	&"eye": [preload("res://mechanics/door_bell.gd"), ChapterMap.Block.EYE_DOOR],
+	&"pinwheel": [preload("res://mechanics/pinwheel.gd"), ChapterMap.Block.PINWHEEL_DOOR],
+}
 const DIRECTIONS := {
 	"right": Vector2.RIGHT,
 	"left": Vector2.LEFT,
@@ -35,42 +41,40 @@ func add(character: String, cell: Vector2i) -> bool:
 		return false
 	var entry: Array = MapLegend.MECHANISMS[character]
 	var room := _chapter.rooms.of_cell(cell)
-	var center := (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	var center := ChapterMap.center_of(cell)
 	var mechanisms := _chapter.mechanisms
 	match entry[0]:
 		&"crystal":
-			var crystal := Crystal.new()
-			_stand(crystal, center)
-			mechanisms.add_crystal(crystal, room)
+			var bell := JingleBell.new()
+			_stand(bell, center)
+			mechanisms.add_bell(bell, room)
 		&"plate":
 			var plate := TimedPlate.new()
 			plate.position = center
 			_ground.add_child(plate)
 			mechanisms.add_plate(plate, room)
-		&"torch":
-			var torch := TimedTorch.new()
-			_stand(torch, center)
-			mechanisms.add_torch(torch, room)
-		&"eye":
-			var eye := EyeSwitch.new()
-			_stand(eye, center)
-			mechanisms.add_eye(eye, room)
-		&"pinwheel":
-			var pinwheel := Pinwheel.new()
-			_stand(pinwheel, center)
-			mechanisms.add_pinwheel(pinwheel, room)
+		&"torch", &"eye", &"pinwheel":
+			var parts: Array = TRIGGERS[entry[0]]
+			var trigger := (parts[0] as GDScript).new() as RoomTrigger
+			_stand(trigger, center)
+			mechanisms.add_trigger(trigger, parts[1], room)
 		&"fan":
 			var fan := Fan.new()
 			fan.direction = DIRECTIONS[entry[1]]
+			if not _chapter.theme_of(cell).open_sky:
+				fan.map = _chapter.map
 			_stand(fan, center)
 			_chapter.rooms.register(fan, cell)
 		&"spawn":
 			mechanisms.add_spawn_point(center + BASE_OFFSET, room)
 		&"ice":
 			if not _ice:
-				_ice = IceField.new()
-				_ground.add_child(_ice)
-			_ice.cells[cell] = true
+				var view := _chapter.get_node("MapView") as MapView
+				_ice = IceField.new(view)
+				view.add_child(_ice)
+				_chapter.get_node("Mirror").add_child(_ice.snow)
+				for iced: Vector2i in _chapter.map.iced_cells():
+					_ice.cells[iced] = true
 	return true
 
 

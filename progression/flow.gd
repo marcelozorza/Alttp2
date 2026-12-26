@@ -8,33 +8,55 @@ const TITLE_SCENE := "res://ui/title_screen.tscn"
 const SEED_SCENE := "res://ui/seed_screen.tscn"
 const TRAINING_SCENE := "res://ui/training_screen.tscn"
 const OVERWORLD_SCENE := "res://world/overworld/overworld.tscn"
+const HOME_SCENE := "res://world/home/home.tscn"
 const CHAPTER_SCENE := "res://world/chapter/chapter.tscn"
 const TEST_ROOM_SCENE := "res://world/test_room.tscn"
 
 
-## Sai do capítulo em andamento.
-static func leave_chapter(tree: SceneTree) -> void:
+## Abre uma tela. Com o palco no ar, a troca é dele, com a cortina. Sem
+## palco, nos testes, a cena entra direto na raiz.
+static func open(tree: SceneTree, path: String) -> void:
 	tree.paused = false
-	if Progress.active:
-		Progress.return_entrance = RunSettings.chapter
-		tree.change_scene_to_file(OVERWORLD_SCENE)
+	if Stage.current:
+		Stage.current.open(path)
 	else:
-		tree.change_scene_to_file(TITLE_SCENE)
+		tree.change_scene_to_file(path)
 
 
-static func go_to_title(tree: SceneTree) -> void:
-	tree.paused = false
-	tree.change_scene_to_file(TITLE_SCENE)
-
-
-## Vai ao mundo, na pedra de salvamento ou na entrada guardada em Progress.
-static func go_to_overworld(tree: SceneTree) -> void:
-	tree.paused = false
-	tree.change_scene_to_file(OVERWORLD_SCENE)
-
-
-## Recomeça a cena atual do zero: um capítulo volta ao início, com o que o
-## personagem tinha ao entrar, porque nada do meio do capítulo fica gravado.
+## Recomeça a tela em andamento: no capítulo, a dungeon volta ao início.
 static func restart_scene(tree: SceneTree) -> void:
 	tree.paused = false
-	tree.reload_current_scene()
+	if Stage.current:
+		Stage.current.reload()
+	else:
+		tree.reload_current_scene()
+
+
+## A tela em andamento.
+static func current_scene(tree: SceneTree) -> Node:
+	return Stage.current.scene() if Stage.current else tree.current_scene
+
+
+## Sai do capítulo em andamento.
+static func leave_chapter(tree: SceneTree) -> void:
+	if Progress.active:
+		Progress.return_entrance = RunSettings.chapter
+		open(tree, OVERWORLD_SCENE)
+	else:
+		open(tree, TITLE_SCENE)
+
+
+## Encerra a partida e volta ao menu.
+static func go_to_title(tree: SceneTree) -> void:
+	open(tree, TITLE_SCENE)
+
+
+## Sai da casa do Giorgino para o mundo, diante da porta dela.
+static func leave_home(tree: SceneTree) -> void:
+	Progress.return_entrance = Progress.HOME
+	open(tree, OVERWORLD_SCENE)
+
+
+## Volta ao mundo.
+static func go_to_overworld(tree: SceneTree) -> void:
+	open(tree, OVERWORLD_SCENE)

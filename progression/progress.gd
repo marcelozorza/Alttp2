@@ -1,13 +1,12 @@
 class_name Progress
 ## Progresso do jogo contínuo: os capítulos vencidos, as ferramentas e as
 ## melhorias, a vida máxima e os baús de coração e de ferramenta já abertos
-## em cada capítulo. Vale só durante a sessão: o jogo não tem salvamento em
-## arquivo (decisão de Marcelo em 2026-11-13), vai-se até o fim toda vez.
+## em cada capítulo. Vale durante a sessão, e vai para o arquivo quando o
+## jogador salva (progression/save_game.gd).
 ##
 ## Um capítulo só conta quando o personagem toca a relíquia. Nessa hora o
-## progresso é registrado. A pedra do mundo enche a vida e marca o ponto de
-## volta da sessão (checkpoint). Sair de um capítulo no meio perde o que foi
-## feito nele.
+## progresso é registrado. Sair de um capítulo no meio perde o que foi feito
+## nele.
 ##
 ## Num capítulo já vencido, os baús de coração e de ferramenta começam
 ## abertos, para a vida máxima não crescer duas vezes. Os baús de chave
@@ -28,20 +27,22 @@ class_name Progress
 ## e nos capítulos, e para com a pausa.
 
 const BASE_HEALTH := 6
-## Sem entrada de volta: o personagem aparece no início do mundo num jogo
-## novo, ou na pedra de salvamento num jogo já começado.
+## Sem entrada nem ponto de volta: o personagem aparece no início do mundo.
 const NO_ENTRANCE := -1
+## A casa do Giorgino, no lugar do número de uma dungeon.
+const HOME := -2
+const NO_SPOT := Vector2.INF
 
 ## Ligado durante o jogo contínuo. O treino joga um capítulo avulso.
 static var active := false
 ## Capítulo de onde o personagem volta ao mundo, para aparecer na entrada
-## dele, ou NO_ENTRANCE.
+## dele, HOME quando sai de casa, ou NO_ENTRANCE.
 static var return_entrance := NO_ENTRANCE
-## Ligado enquanto o personagem está na dungeon de teste a partir do mundo:
-## ela é um treino, com as ferramentas e a vida dela mesma, e nada do que
-## acontece lá dentro passa para o jogo. Só fica gravado que foi vencida.
-static var practice := false
+## Onde o personagem estava ao salvar, no mundo ou em casa, para continuar dali, ou NO_SPOT.
+static var return_spot := NO_SPOT
 
+## Número da partida, para salvar uma não apagar outra sem perguntar.
+static var run := 0
 ## Bit n ligado quando o capítulo n foi vencido.
 static var chapters_done := 0
 ## Ferramentas e melhorias, nos bits de Item, sem a chave grande.
@@ -51,28 +52,24 @@ static var max_health := BASE_HEALTH
 ## de Marcelo em 2026-11-07).
 static var run_ticks := 0
 ## Número da seed do modo randomizado. Zero é o modo original.
-static var seed := 0
+@warning_ignore("shadowed_global_identifier") static var seed := 0
 ## Distribuição da seed: item de cada baú, por número de capítulo e letra.
 static var seed_items := {}
-## Baús já abertos por capítulo: número do capítulo, em texto, para as letras
-## dos baús.
+## Item de cada baú já aberto, por número do capítulo e letra.
 static var opened := {}
-## Como cada dungeon ficou quando o personagem saiu dela, no modo
-## randomizado, por número do capítulo em texto: baús abertos, bloqueios
-## removidos, blocos travados, salas limpas, salas visitadas e chaves na mão
-## (ver Chapter._dungeon_state). Marcelo saiu de uma dungeon para buscar a
-## bomba em outra e, na volta, achou portas, inimigos e mapa zerados: "tudo
-## fica como deixei" (2026-11-13).
+## Como cada dungeon ficou quando o personagem saiu dela, no modo randomizado,
+## por número do capítulo: baús abertos, bloqueios removidos, blocos travados,
+## salas limpas, salas visitadas e chaves na mão (world/chapter/dungeon_state.gd).
+## Marcelo saiu de uma dungeon para buscar a bomba em outra e, na volta, achou
+## portas, inimigos e mapa zerados: "tudo fica como deixei" (2026-11-13).
 static var dungeons := {}
-## Estado guardado na última pedra de salvamento tocada nesta sessão. Só na
-## memória: a derrota no modo randomizado volta a ele (restore_checkpoint).
-static var checkpoint := {}
 
 
 static func start_new() -> void:
 	active = true
-	practice = false
 	return_entrance = NO_ENTRANCE
+	return_spot = NO_SPOT
+	run = int(Time.get_unix_time_from_system() * 1000.0)
 	chapters_done = 0
 	tools = 0
 	max_health = BASE_HEALTH
@@ -81,8 +78,8 @@ static func start_new() -> void:
 	dungeons = {}
 	seed = 0
 	seed_items = {}
-	checkpoint = {}
 	Loadout.reset()
+	SaveGame.forget()
 
 
 ## Jogo novo no modo randomizado, com a distribuição da seed.
@@ -92,36 +89,40 @@ static func start_seed(seed_value: int) -> void:
 	seed_items = Randomizer.generate(seed_value)
 
 
-## No modo randomizado, a morte sem ponto de volta perde tudo: a mesma seed
+## No modo randomizado, a morte sem nada salvo perde tudo: a mesma seed
 ## recomeça do zero (decisão de Marcelo em 2026-11-07, jogando).
 static func restart_seed() -> void:
 	start_seed(seed)
 
 
-## Guarda o estado atual como ponto de volta. Chamado pela pedra de salvamento.
-static func mark_checkpoint() -> void:
-	checkpoint = {
+## O que uma partida salva guarda daqui.
+static func snapshot() -> Dictionary:
+	return {
+		"run": run,
 		"chapters_done": chapters_done,
 		"tools": tools,
 		"max_health": max_health,
+		"run_ticks": run_ticks,
+		"seed": seed,
+		"seed_items": seed_items.duplicate(true),
 		"opened": opened.duplicate(true),
 		"dungeons": dungeons.duplicate(true),
 	}
 
 
-## Derrota no modo randomizado: volta ao estado da última pedra tocada nesta
-## sessão, ou ao começo da semente se nenhuma foi tocada. O relógio da partida
-## não volta. Decisão de Marcelo em 2026-11-13, no lugar de perder tudo.
-static func restore_checkpoint() -> void:
-	if checkpoint.is_empty():
-		restart_seed()
-		return
-	chapters_done = checkpoint["chapters_done"]
-	tools = checkpoint["tools"]
-	max_health = checkpoint["max_health"]
-	opened = checkpoint["opened"].duplicate(true)
-	dungeons = checkpoint["dungeons"].duplicate(true)
-	return_entrance = NO_ENTRANCE
+## Volta a uma partida salva. O que falta nela fica como num jogo novo.
+static func restore(saved: Dictionary) -> void:
+	start_new()
+	var state := SaveGame.known_only(saved, snapshot())
+	run = state["run"]
+	chapters_done = state["chapters_done"]
+	tools = state["tools"] & Item.bits(Item.PERMANENT)
+	max_health = maxi(state["max_health"], BASE_HEALTH)
+	run_ticks = state["run_ticks"]
+	seed = state["seed"]
+	seed_items = state["seed_items"].duplicate(true)
+	opened = state["opened"].duplicate(true)
+	dungeons = state["dungeons"].duplicate(true)
 
 
 static func is_done(chapter: int) -> bool:
@@ -158,57 +159,47 @@ static func item_at(chapter: int, location: String, linear_item: int) -> int:
 ## Estado guardado de uma dungeon, ou vazio se o personagem ainda não saiu
 ## dela nesta partida.
 static func dungeon_state(chapter: int) -> Dictionary:
-	var state = dungeons.get(str(chapter), {})
-	return state if state is Dictionary else {}
+	return dungeons.get(chapter, {})
 
 
 ## Guarda o estado de uma dungeon na saída.
 static func record_dungeon(chapter: int, state: Dictionary) -> void:
-	dungeons[str(chapter)] = state
+	dungeons[chapter] = state
 
 
-static func was_opened(chapter: int, location: String) -> bool:
-	var letters: String = opened.get(str(chapter), "")
-	return letters.contains(location)
-
-
-## Se o jogo já começou: algum capítulo vencido, algum baú gravado ou algum
-## tempo de relógio. Ao continuar, o personagem aparece na pedra de salvamento.
-static func has_started() -> bool:
-	return chapters_done != 0 or run_ticks > 0 or not opened.is_empty()
-
-
-## Registra a dungeon de teste vencida. Ferramentas, vida e baús não mudam.
-static func record_practice() -> void:
-	chapters_done |= 1 << ChapterData.TUTORIAL
-	return_entrance = ChapterData.TUTORIAL
+## Se o baú já foi aberto com o item que tem hoje. Numa partida salva por um jogo mais
+## velho, o baú cujo item mudou volta fechado, para nada ficar fora de alcance.
+static func was_opened(chapter: int, chest: Chest) -> bool:
+	return opened.get(chapter, {}).get(chest.location_id, Item.Id.NONE) == chest.item
 
 
 ## Registra o capítulo vencido, com o que o personagem tem ao fim dele.
 static func record_chapter(chapter: int, player: Player, chests: Array[Chest]) -> void:
 	chapters_done |= 1 << chapter
-	tools = player.tool_bits() & ~Item.bit(Item.Id.BOSS_KEY)
-	max_health = player.max_health
-	var letters: String = opened.get(str(chapter), "")
-	for chest: Chest in chests:
-		if chest.is_open and _persists(chest.item) and not letters.contains(chest.location_id):
-			letters += chest.location_id
-	opened[str(chapter)] = letters
 	return_entrance = chapter
+	_keep_gear(player)
+	for chest: Chest in chests:
+		if chest.is_open and _persists(chest.item):
+			_mark_opened(chapter, chest)
 
 
 ## No modo randomizado, grava um baú na hora em que abre, se o item dele
 ## fica: ferramenta, melhoria ou coração. As chaves ficam com o estado da
 ## dungeon, gravado na saída (record_dungeon).
 static func record_chest(chapter: int, chest: Chest, player: Player) -> void:
-	if not _persists(chest.item):
-		return
+	if _persists(chest.item):
+		_keep_gear(player)
+		_mark_opened(chapter, chest)
+
+
+## O que o personagem leva de uma dungeon para as outras. A chave grande fica.
+static func _keep_gear(player: Player) -> void:
 	tools = player.tool_bits() & ~Item.bit(Item.Id.BOSS_KEY)
 	max_health = player.max_health
-	var letters: String = opened.get(str(chapter), "")
-	if not letters.contains(chest.location_id):
-		letters += chest.location_id
-	opened[str(chapter)] = letters
+
+
+static func _mark_opened(chapter: int, chest: Chest) -> void:
+	opened.get_or_add(chapter, {})[chest.location_id] = chest.item
 
 
 ## Itens que não voltam ao baú num capítulo já vencido.

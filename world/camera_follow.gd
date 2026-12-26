@@ -1,47 +1,50 @@
 class_name CameraFollow
 ## Câmera de empurrão, com zona morta. O personagem anda livre pelo meio da
-## tela sem a câmera se mexer. Quando ele chega a edge_tiles casas da borda da
-## tela (EDGE_TILES nas salas, e no mundo 6 na horizontal e 4 na vertical,
-## pedido de Marcelo em 2026-11-07), a câmera anda junto com ele, mantendo
-## essa distância. O centro da
-## câmera fica preso aos limites dados, como antes, para nunca mostrar fora
-## da sala ou do mapa. Pedido de Marcelo em 2026-11-06: com a câmera sempre
-## centrada, parecia que o personagem ficava parado e o mundo é que andava.
+## tela sem a câmera se mexer. Quando ele chega a EDGE_TILES casas da borda da
+## tela (pedido de Marcelo em 2026-11-07), a câmera anda junto com ele,
+## mantendo essa distância. O centro da câmera fica preso à sala ou ao mundo,
+## para nunca mostrar fora deles. Pedido de Marcelo em 2026-11-06: com a
+## câmera sempre centrada, parecia que o personagem ficava parado e o mundo é
+## que andava.
 
-const HALF_SCREEN := Vector2(320.0, 180.0)
+const HALF_SCREEN := Stage.SCREEN / 2.0
+## Altura da barra do HUD, que cobre o alto da tela. A sala e o mundo
+## aparecem logo abaixo dela.
+const HUD_HEIGHT := 40.0
 ## Casas entre o personagem e a borda da tela a partir das quais a câmera anda.
 ## Nas salas, 6 dos lados e 4 em cima e embaixo, o mesmo do mundo: Marcelo
-## mostrou numa captura, em 2026-11-13, a sexta casa a partir da borda.
+## mostrou numa captura, em 2026-11-13, a sexta casa a partir da borda. Na
+## vertical, 4 é o mais perto de 6 que a tela de 10 casas de altura permite sem
+## perder a zona morta.
 const EDGE_TILES := Vector2i(6, 4)
+## Espaço livre acima e abaixo de quem a câmera procura mostrar inteiro.
+const SUBJECT_GAP := 12.0
 
 
-## Câmera centrada no alvo, presa aos limites. Serve para o primeiro quadro
-## de uma sala ou do mapa.
-static func centered(target: Vector2, low: Vector2, high: Vector2) -> Vector2:
-	return target.clamp(low, high)
+## O alto do que se vê do mundo, logo abaixo da barra do HUD.
+static func ceiling(canvas: CanvasItem) -> float:
+	return Stage.view_of(canvas).position.y + HUD_HEIGHT
 
 
-## Câmera empurrada pelo alvo: só sai de onde está quando o alvo passa da zona
-## morta. top_inset é a altura da barra do HUD, que cobre o alto da tela.
-static func pushed(
-	camera: Vector2,
-	target: Vector2,
-	low: Vector2,
-	high: Vector2,
-	top_inset: float,
-	edge_tiles := EDGE_TILES
-) -> Vector2:
-	var edge := Vector2(edge_tiles * ChapterMap.TILE)
-	var zone_min := Vector2(-HALF_SCREEN.x + edge.x, -HALF_SCREEN.y + top_inset + edge.y)
-	var zone_max := HALF_SCREEN - edge
-	var offset := target - camera
-	var moved := camera
-	if offset.x < zone_min.x:
-		moved.x = target.x - zone_min.x
-	elif offset.x > zone_max.x:
-		moved.x = target.x - zone_max.x
-	if offset.y < zone_min.y:
-		moved.y = target.y - zone_min.y
-	elif offset.y > zone_max.y:
-		moved.y = target.y - zone_max.y
-	return moved.clamp(low, high)
+## Câmera centrada no alvo, sem mostrar fora de area, a sala ou o mundo
+## inteiro. Serve para o primeiro quadro.
+static func centered(target: Vector2, area: Rect2) -> Vector2:
+	var low := area.position + HALF_SCREEN - Vector2(0.0, HUD_HEIGHT)
+	return target.clamp(low, area.end - HALF_SCREEN)
+
+
+## Câmera empurrada pelo alvo: só sai de onde está quando ele passa da zona
+## morta.
+static func pushed(camera: Vector2, target: Vector2, area: Rect2) -> Vector2:
+	var edge := Vector2(EDGE_TILES * ChapterMap.TILE)
+	var before := HALF_SCREEN - edge - Vector2(0.0, HUD_HEIGHT)
+	var after := HALF_SCREEN - edge
+	return centered(camera.clamp(target - after, target + before), area)
+
+
+## Câmera que usa a folga da zona morta para deixar inteiro na tela, na altura,
+## quem ocupa subject. O alvo continua a EDGE_TILES casas da borda.
+static func showing(camera: Vector2, target: Vector2, subject: Rect2, area: Rect2) -> Vector2:
+	var lowest := subject.end.y + SUBJECT_GAP - HALF_SCREEN.y
+	var highest := subject.position.y - SUBJECT_GAP + HALF_SCREEN.y - HUD_HEIGHT
+	return pushed(Vector2(camera.x, clampf(camera.y, lowest, highest)), target, area)

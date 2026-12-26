@@ -8,9 +8,9 @@ extends Node2D
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
 
-const TEXTURE := preload("res://art/fireball.svg")
-const STRONG_TEXTURE := preload("res://art/fireball_strong.svg")
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+const SHEET := preload("res://art/fireball.res")
+const STRONG_SHEET := preload("res://art/fireball_strong.res")
+const BURST := preload("res://art/fire_burst.res")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -26,21 +26,27 @@ var shooter: CollisionObject2D
 ## Ligado, é a bola da chama forte.
 var strong := false
 ## Corpos que a bola atravessa sem acender: a bomba posta no mesmo tick em
-## que ela saiu (player.gd, _spare_fresh_bomb).
+## que ela saiu (player/toolbelt.gd, _spare_fresh_bomb).
 var spared: Array[RID] = []
 
 var _traveled := 0.0
 var _shape := RectangleShape2D.new()
+var _born := Clock.tick
 
 
 func _ready() -> void:
 	add_to_group("fireballs")
 	_shape.size = Vector2(16.0, 16.0) if strong else Vector2(12.0, 12.0)
+	Lighting.add(self, 110.0 if strong else 84.0, Lighting.FIRE, 0.2)
 
 
 func _physics_process(delta: float) -> void:
-	if _hit_something() or _traveled >= max_distance:
-		queue_free()
+	if _hit_something():
+		Sfx.play(&"fire_hit", self)
+		_burst(&"hit_strong" if strong else &"hit")
+		return
+	if _traveled >= max_distance:
+		_burst(&"fizzle")
 		return
 	var step := direction * speed * delta
 	position += step
@@ -56,31 +62,29 @@ func hit_kind() -> Hit.Kind:
 ## Procura o que estiver na posição atual. Qualquer coisa sólida apaga a bola,
 ## e quem tem take_hit recebe o fogo.
 func _hit_something() -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, global_position)
-	var excluded: Array[RID] = spared.duplicate()
+	var excluded := spared.duplicate()
 	if is_instance_valid(shooter):
 		excluded.append(shooter.get_rid())
-	query.exclude = excluded
-	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
-	for result: Dictionary in results:
-		var target: Object = result["collider"]
+	var probe := Probe.new(_shape, global_position, excluded)
+	# Sem a camada dos buracos: a bola passa por cima deles, como o frisbee.
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var touched := probe.touched(self, 8)
+	for target: Object in touched:
 		if target.has_method("take_hit"):
 			target.call("take_hit", damage, direction, hit_kind())
-	if results.is_empty():
-		return false
-	Sfx.play(&"fire_hit")
-	return true
+	return not touched.is_empty()
+
+
+func _burst(clip: StringName) -> void:
+	OneShot.spawn(self, BURST, clip, global_position + Vector2(0.0, -DRAW_HEIGHT))
+	queue_free()
 
 
 func _draw() -> void:
-	# A chama tremula alternando o desenho espelhado.
-	var flicker := posmod(Clock.tick, 4) < 2
-	var texture := STRONG_TEXTURE if strong else TEXTURE
-	var half := texture.get_width() / 2.0
-	draw_rect(Rect2(Vector2(-half / 2.0, -2.0), Vector2(half, 4.0)), SHADOW_COLOR)
-	var rect := Rect2(Vector2(-half, -DRAW_HEIGHT - half), Vector2(half, half) * 2.0)
-	if flicker:
-		rect = Rect2(rect.end.x, rect.position.y, -rect.size.x, rect.size.y)
-	draw_texture_rect(texture, rect, false)
+	var sheet := STRONG_SHEET if strong else SHEET
+	GroundShadow.draw(self, Vector2.ZERO, 22.0 if strong else 16.0)
+	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick - _born)
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	Footing.paint(self, sheet, index, at, direction.x < 0.0)
+	# Fogo é luz: a tocha não estica a sombra dele.
+	Footing.shade_apart(self)

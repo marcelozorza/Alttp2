@@ -12,20 +12,32 @@ extends Node2D
 ## massa. Um novo aperto recomeça a varredura, como a estocada recomeçava.
 ##
 ## O golpe carregado (charged_attack) é um giro inteiro, de 360 graus, mais
-## forte e um pouco mais lento, que começa do mesmo lado e acerta em volta.
+## forte e um pouco mais lento, que começa do mesmo lado e acerta em volta. Sai
+## ao soltar o botão de ataque depois de charge_time segundos apertado.
+##
+## A espada pode ficar travada por um tempo, como faz a granada do ugly. Uma
+## barra magenta acima da cabeça mostra quanto falta, e as ferramentas seguem
+## funcionando.
 ##
 ## O dano é calculado no plano do chão, a partir do centro do corpo de quem
 ## empunha. Assim o golpe não muda durante o pulo, quando o desenho da lâmina
 ## sobe junto com o corpo.
 ##
-## Não há desenho próprio da lâmina: desde 2026-12-09 a espada faz parte dos
-## quadros de golpe do Giorgino (GiorginoArt.SWING), três por direção, e este
-## nó só diz em que fase o golpe está (phase). No giro do golpe carregado, o
-## corpo gira mostrando o quadro do golpe de cada direção.
+## A espada faz parte dos quadros de golpe do Giorgino. Este nó desenha só o
+## rastro do corte, que nasce na lâmina e tem o tamanho exato do alcance, e a
+## carga que cresce na ponta dela enquanto o botão segue apertado. As contas da
+## lâmina e do rastro são as mesmas (tools/pixel/models/giorgino.py).
+
+## Rastro do corte e brilho da carga, com o eixo da varredura na origem.
+const SLASH := preload("res://art/slash.res")
+const SPARK := preload("res://art/hit_spark.res")
 
 ## Centro do corpo desenhado, a partir da origem nos pés. É o eixo da
 ## varredura no chão.
 const BODY_CENTER := Vector2(0.0, -8.0)
+## O ponto em que o corpo pisa, abaixo da origem. No pulo ele cresce a partir dali, e este
+## nó, a partir da origem: o rastro sobe a diferença, para não se soltar da lâmina.
+const STANDS := 6.0
 ## Raio do corpo: a lâmina alcança reach pixels além dele. É a média da meia
 ## largura (12) e da meia altura (16) do corpo, de onde a estocada saía.
 const BODY_RADIUS := 14.0
@@ -33,6 +45,8 @@ const BODY_RADIUS := 14.0
 const NEVER := -1000
 ## Multiplicador de dano da espada forte.
 const STRONG_MULTIPLIER := 1.5
+## Onde fica o estalo, do eixo (0) ao meio do corpo atingido (1).
+const CONTACT := 0.8
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
 ## a lâmina nova tem uma vez e meia esse tamanho (pedido de Marcelo).
 @export_range(8.0, 80.0, 1.0) var reach := 36.0
@@ -53,6 +67,13 @@ const STRONG_MULTIPLIER := 1.5
 ## Ticks em que a lâmina fica parada no fim da varredura, à vista, sem dano.
 @export_range(0, 30, 1) var hold_ticks := 3
 
+## Segundos com o botão apertado até o golpe carregar (pedido de Marcelo em
+## 2026-12-03). Carregado, a lâmina acende. Zero desliga. Era 1 s, e Marcelo
+## achou que não combinava com a velocidade dos ataques (2026-12-04).
+@export_range(0.0, 3.0, 0.05) var charge_time := 0.5
+## Segundos parado depois do giro do golpe carregado, além dos do próprio
+## giro. É o que o deixa mais lento que o golpe comum.
+@export_range(0.0, 0.5, 0.01) var charged_recover_time := 0.1
 ## Golpe carregado (pedido de Marcelo em 2026-12-03): vezes o dano do golpe
 ## comum. Como a vida dos inimigos é inteira, a fração que sobra de um golpe
 ## passa para o próximo: sem a espada forte, os carregados valem 2, 3, 2, 3.
@@ -67,8 +88,17 @@ var direction := Vector2.DOWN
 ## vida dos inimigos é inteira, então um golpe sim, um não, vale 1 a mais: a
 ## cada dois golpes saem 3 de dano no lugar de 2.
 var strong := false
+## Tick do último ataque pedido com a espada travada.
+var denied_tick := NEVER
+## Para que lado ele segura a espada recuada, ou zero. É onde a carga aparece, e
+## quem diz é o desenho do corpo (player/player_art.gd).
+var drawn_back := Vector2.ZERO
 
 var _attack_tick := NEVER
+## Tick do golpe cujo botão segue apertado desde então, ou NEVER.
+var _hold_tick := NEVER
+var _lock_until_tick := 0
+var _lock_ticks := 1
 ## Fração de dano que sobrou dos golpes anteriores (ver _next_strike).
 var _damage_debt := 0.0
 var _strike_damage := 1
@@ -78,6 +108,8 @@ var _start_angle := 0.0
 var _turn := 0.0
 var _ticks := 6
 var _charged := false
+## Há rastro ou carga na tela.
+var _light_shown := false
 ## Último tick em que a área de dano foi testada, para não testar duas vezes.
 var _swept_tick := NEVER
 var _already_hit: Array[Object] = []
@@ -97,6 +129,7 @@ func attack(toward: Vector2) -> void:
 	else:
 		_begin(toward, side, -2.0 * side, sweep_ticks)
 	_charged = false
+	_hold_tick = Clock.tick
 	_next_strike(1.0)
 	_apply_hits()
 
@@ -111,9 +144,66 @@ func charged_attack(toward: Vector2) -> void:
 	_apply_hits()
 
 
-## Segundos do giro do golpe carregado.
+## Segundos parado no golpe carregado: o giro e o que vem depois dele.
 func charged_time() -> float:
-	return charged_ticks / float(Engine.physics_ticks_per_second)
+	return charged_ticks / float(Engine.physics_ticks_per_second) + charged_recover_time
+
+
+## A carga conta enquanto o botão segue apertado desde o golpe comum. firm diz
+## se quem empunha está andando no chão: correr, pular, perder o controle ou a
+## trava da espada desfazem a carga. Devolve verdadeiro no tick em que o botão é
+## solto com a carga completa. Chamada uma vez por tick.
+func update_charge(firm: bool) -> bool:
+	if _hold_tick == NEVER:
+		return false
+	if not firm or charge_time <= 0.0 or is_locked():
+		_hold_tick = NEVER
+		return false
+	if Input.is_action_pressed("attack"):
+		return false
+	var charged := is_charged()
+	_hold_tick = NEVER
+	return charged
+
+
+## Verdadeiro com o botão de ataque apertado há mais de charge_time.
+func is_charged() -> bool:
+	return _hold_tick != NEVER and ready_for() >= 0
+
+
+## Verdadeiro enquanto ele segura o botão depois da varredura, com ou sem a carga
+## completa.
+func is_charging() -> bool:
+	return _hold_tick != NEVER and not is_out()
+
+
+## Ticks desde que a carga ficou completa, negativos antes disso.
+func ready_for() -> int:
+	return Clock.tick - _hold_tick - GameMath.ticks(charge_time) - 1
+
+
+## Trava a espada por alguns ticks. Uma trava nova nunca encurta a que já existe.
+func lock(ticks: int) -> void:
+	var until := Clock.tick + ticks
+	if until > _lock_until_tick:
+		_lock_until_tick = until
+		_lock_ticks = maxi(ticks, 1)
+		Sfx.play(&"sword_lock")
+
+
+func is_locked() -> bool:
+	return Clock.tick < _lock_until_tick
+
+
+## Quanto falta da trava, de 1 a 0.
+func lock_left() -> float:
+	return maxf(0.0, float(_lock_until_tick - Clock.tick) / _lock_ticks)
+
+
+## Ataque pedido com a espada travada: só a barra da trava pisca.
+func deny() -> void:
+	denied_tick = Clock.tick
+	Sfx.play(&"sword_denied")
 
 
 ## Verdadeiro enquanto a lâmina gira ou fica parada no fim. É quando o
@@ -122,36 +212,56 @@ func is_out() -> bool:
 	return _elapsed() <= _ticks + hold_ticks
 
 
+## Verdadeiro no golpe carregado, do primeiro ao último ângulo da volta.
+func is_spinning() -> bool:
+	return _charged and is_out()
+
+
 ## Ângulo da lâmina agora, em radianos na tela.
 func blade_angle() -> float:
 	return _angle_at(_elapsed())
 
 
-## Para que lado o corpo olha durante o golpe: a frente do golpe, ou, no giro,
-## a direção reta mais perto da lâmina, para o Giorgino girar junto.
-func body_direction() -> Vector2:
-	if not _charged:
-		return direction
-	return _straight(Vector2.from_angle(blade_angle()))
-
-
-## Fase do golpe para o desenho do corpo: 0 o preparo, no primeiro terço da
-## varredura, 1 o golpe, até três quartos, e 2 o fim, que fica à vista
-## enquanto a lâmina está parada. No giro do golpe carregado, sempre o golpe.
-func phase() -> int:
-	if _charged:
-		return 1
-	var done := _elapsed() / float(_ticks)
-	if done < 0.34:
-		return 0
-	if done < 0.75:
-		return 1
-	return 2
+## Tick do golpe para o desenho do corpo.
+func swing_tick() -> int:
+	return _elapsed()
 
 
 func _physics_process(_delta: float) -> void:
 	if _elapsed() <= _ticks:
 		_apply_hits()
+	if _light_shown or is_out() or is_charging():
+		queue_redraw()
+
+
+func _draw() -> void:
+	var clip := &"spin" if _charged else SLASH.clip_for(&"cut", direction)
+	_light_shown = true
+	if _elapsed() < SLASH.duration(clip):
+		var frame := SLASH.frame(clip, _elapsed())
+		if _charged:
+			# O giro é desenhado para quem olha para a direita. Para os outros lados, a folha
+			# gira um quarto de volta por vez, sem mudar nenhum pixel.
+			draw_set_transform(BODY_CENTER, direction.angle())
+			SLASH.draw(self, frame)
+		else:
+			var lift := Vector2(0.0, STANDS / global_scale.y - STANDS)
+			SLASH.draw(self, frame, BODY_CENTER + lift, direction.x < 0.0)
+	elif is_charging() and drawn_back != Vector2.ZERO:
+		_draw_charge()
+	else:
+		_light_shown = false
+
+
+## A carga cresce na ponta da lâmina, e chega ao fim no tick em que fica completa. Aí vem
+## um clarão, e a lâmina segue acesa.
+func _draw_charge() -> void:
+	var clip := SLASH.clip_for(&"charge", drawn_back)
+	var elapsed := ready_for() + SLASH.duration(clip)
+	if is_charged():
+		clip = SLASH.clip_for(&"ready", drawn_back)
+		elapsed = ready_for()
+	SLASH.draw(self, SLASH.frame(clip, elapsed), BODY_CENTER, drawn_back.x < 0.0)
 
 
 func _begin(toward: Vector2, start_offset: float, turn: float, ticks: int) -> void:
@@ -191,14 +301,9 @@ func _apply_hits() -> void:
 	var elapsed := _elapsed()
 	_sector.points = _sector_points(_angle_at(elapsed - 1), _angle_at(elapsed))
 	var pivot := _wielder.global_position + BODY_CENTER
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _sector
-	query.transform = Transform2D(0.0, pivot)
-	var excluded: Array[RID] = [_wielder.get_rid()]
-	query.exclude = excluded
-	query.collide_with_areas = true
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 64):
-		var target: Object = result["collider"]
+	var probe := Probe.new(_sector, pivot, [_wielder.get_rid()])
+	probe.collide_with_areas = true
+	for target: Object in probe.touched(self):
 		if target in _already_hit:
 			continue
 		_already_hit.append(target)
@@ -206,12 +311,25 @@ func _apply_hits() -> void:
 		var node := target as Node2D
 		if _charged and node != null and node.global_position != pivot:
 			# No giro, cada alvo é empurrado para longe do Giorgino.
-			toward = _straight(node.global_position - pivot)
-		if target.has_method("take_hit"):
+			toward = GameMath.snap_4(node.global_position - pivot)
+		if target is Creature:
+			_strike_creature(target as Creature, toward, pivot)
+		elif target.has_method("take_hit"):
 			target.call("take_hit", _strike_damage, toward, Hit.Kind.SWORD)
 		var body := target as MomentumBody
 		if body:
 			body.add_impact_velocity(toward * impulse / body.mass)
+
+
+## Golpe num inimigo ou chefe, com o estalo onde a lâmina encontra o corpo:
+## dourado quando fere, prateado quando bate em algo duro.
+func _strike_creature(target: Creature, toward: Vector2, pivot: Vector2) -> void:
+	var life := target.health
+	target.take_hit(_strike_damage, toward, Hit.Kind.SWORD)
+	var hurt := target.health < life
+	var body := target.art.painted_area().get_center() - pivot
+	var reached := minf(body.length() * CONTACT, reach)
+	OneShot.spawn(self, SPARK, &"hit" if hurt else &"clink", pivot + body.limit_length(reached))
 
 
 ## Setor convexo, relativo ao eixo, entre dois ângulos da lâmina, aberto para
@@ -226,10 +344,3 @@ func _sector_points(from: float, to: float) -> PackedVector2Array:
 	for step: int in steps + 1:
 		points.append(Vector2.from_angle(lerpf(low, high, float(step) / steps)) * radius)
 	return points
-
-
-## A direção reta (uma das 4) mais perto do vetor.
-static func _straight(vector: Vector2) -> Vector2:
-	if absf(vector.x) >= absf(vector.y):
-		return Vector2(signf(vector.x), 0.0)
-	return Vector2(0.0, signf(vector.y))

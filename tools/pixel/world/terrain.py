@@ -1,0 +1,414 @@
+"""Chão do mundo de chegada, pintado inteiro numa imagem só.
+
+Cada casa do mapa vira uma mancha de contorno orgânico, e cada ponto guarda
+uma rampa da paleta e um tom. As sombras descem o tom em vez de cobrir a cor,
+e por isso toda sombra continua dentro da paleta.
+
+Onde há água, a transparência da imagem leva a profundidade para o shader
+(world/overworld/ground.gdshader), que anima a superfície: 1 a 127 são água
+(um quarto da distância da margem, vezes 4, mais o quanto escurecer), e 140 a
+199, a cascata e o poço dela (_waterfall).
+"""
+
+import numpy as np
+from scipy import ndimage
+from scipy.interpolate import CubicSpline
+
+from ..ground import Rng, fbm, noise, voronoi
+from ..sdf import move
+from . import layout as L
+from . import masonry, paving, scenery
+from .canvas import BLADES, NAMES, SHAPE, Terrain, disc, pebbles, tufts_on_edge
+
+T = L.T
+WATER_DEPTHS = 31
+
+
+def grown(cells, seed, soft=13.0, amount=0.26, fine=0.10):
+    """Mancha orgânica a partir das casas marcadas."""
+    big = np.kron(cells.astype(np.float32), np.ones((T, T), np.float32))
+    big = ndimage.gaussian_filter(big, soft, mode="nearest")
+    big += (fbm(SHAPE, (26, 40), seed, 3) - 0.5) * amount
+    big += (noise(SHAPE, (208, 320), seed + 3) - 0.5) * fine
+    return big > 0.5
+
+
+def trails(seed):
+    """As trilhas de L.TRAILS: uma linha que serpenteia, mais larga aqui e ali."""
+    line = np.zeros(SHAPE, bool)
+    for spots in L.TRAILS:
+        curve = CubicSpline(range(len(spots)), np.array(spots) * T)(np.linspace(0, len(spots) - 1, 900))
+        x, y = np.rint(curve).astype(int).T
+        line[y, x] = True
+    return ndimage.distance_transform_edt(~line) < 7 + 18 * fbm(SHAPE, (26, 40), seed, 3)
+
+
+def blotches(seed, size, octaves=2):
+    """Ruído de manchas redondas de uns size pixels, com valores de 0 a 1
+    espalhados por igual: 0,3 é a mancha que cobre 30% do chão."""
+    rng = Rng(seed)
+    total = np.zeros(SHAPE, np.float32)
+    for i in range(octaves):
+        cut = max(1, int(size / 2**i / 6))
+        small = rng.rand(SHAPE[0] // cut + 2, SHAPE[1] // cut + 2).astype(np.float32)
+        small = ndimage.gaussian_filter(small, size / 2**i / cut / 2.0, mode="wrap")
+        small = (small - small.mean()) / small.std() / 2.0**i
+        total += ndimage.zoom(small, cut, order=1)[: SHAPE[0], : SHAPE[1]]
+    order = np.sort(total[::4, ::4].ravel())
+    return np.searchsorted(order, total).astype(np.float32) / len(order)
+
+
+# Uma mancha solta menor que isto, em pixels, é um respingo.
+SPECK = 400
+
+
+def ellipses(spots, seed, amount=0.5):
+    """Mancha orgânica a partir de elipses em casas, sem furos nem respingos."""
+    y, x = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]] / float(T)
+    best = np.full(SHAPE, 9.0)
+    for cx, cy, rx, ry in spots:
+        best = np.minimum(best, np.hypot((x - cx) / rx, (y - cy) / ry))
+    best += (fbm(SHAPE, (26, 40), seed, 3) - 0.5) * amount
+    whole = ndimage.binary_fill_holes(best < 1.0)
+    parts, count = ndimage.label(whole)
+    sizes = ndimage.sum_labels(whole, parts, range(count + 1))
+    return whole & (sizes > SPECK)[parts]
+
+
+def grains(seed, amount):
+    """Ruído de grãos deitados. Somado a um campo, faz um tom se desfazer no outro em
+    torrões, em vez de acabar num contorno liso."""
+    coarse = noise(SHAPE, (SHAPE[0] // 3, SHAPE[1] // 9), seed) - 0.5
+    fine = noise(SHAPE, (SHAPE[0] // 2, SHAPE[1] // 4), seed + 1) - 0.5
+    return amount * (coarse + 0.6 * fine)
+
+
+def ragged(seed, low, high, width=2):
+    """Altura sorteada por coluna, para bordas de capim."""
+    columns = Rng(seed).randint(low, high + 1, SHAPE[1] // width + 1)
+    return np.repeat(columns, width)[: SHAPE[1]]
+
+
+FLOWERS = [
+    [".w.", "wyw", ".w.", ".g."],
+    ["w.w", ".y.", "w.w", ".g."],
+    ["ww", "ww", "g."],
+]
+# Tufos que misturam os dois tons da relva.
+FRINGE = [
+    ["a..a", ".aa.", ".aa."],
+    ["a.a", "aaa", ".a."],
+    ["a...a", ".a.a.", ".aaa.", "..a.."],
+    ["a.a.a", "aaaaa", ".aaa."],
+    [".a.a", "aaaa", ".aa."],
+]
+
+
+def _grass(t, land):
+    """Relva: manchas claras e escuras que se misturam por tufos na borda, e folhas soltas."""
+    bend = [34 * (fbm(SHAPE, (52, 80), seed, 2) - 0.5) for seed in (14, 15)]
+    y, x = np.mgrid[: SHAPE[0], : SHAPE[1]]
+    rows = np.clip(y + ragged(5, 0, 7) + bend[0], 0, SHAPE[0] - 1).astype(int)
+    columns = np.clip(x + bend[1], 0, SHAPE[1] - 1).astype(int)
+    dark = blotches(11, 74, 3)[rows, columns] < 0.34
+    t.fill(land, "grass", np.where(dark, 3, 4))
+    rng = Rng(19)
+    rim = land & ndimage.binary_dilation(dark, iterations=9) & ~ndimage.binary_erosion(dark, iterations=7)
+    ys, xs = np.nonzero(rim)
+    for k in rng.randint(0, len(ys), len(ys) // 40):
+        other = 4 if dark[ys[k], xs[k]] else 3
+        t.dot(ys[k], xs[k], FRINGE[rng.randint(len(FRINGE))], {"a": ("grass", other)})
+    rng = Rng(17)
+    for _ in range(L.WIDTH * L.HEIGHT * 15):
+        y, x = rng.randint(4, SHAPE[0] - 2), rng.randint(4, SHAPE[1] - 4)
+        if not land[y, x]:
+            continue
+        rows = BLADES[rng.randint(len(BLADES))]
+        up = 1 if rng.rand() < 0.72 else -1
+        t.dot(y, x, rows, {"a": (None, up), "b": (None, -1)})
+
+
+def _flowers(t, allowed):
+    rng = Rng(29)
+    beds = blotches(71, 90, 2)
+    kinds = [
+        {"w": ("bone", 5), "y": ("gold", 3), "g": ("grass", 2)},
+        {"w": ("gold", 4), "y": ("gold", 2), "g": ("grass", 2)},
+        {"w": ("pink", 4), "y": ("gold", 4), "g": ("grass", 2)},
+        {"w": ("blue", 5), "y": ("bone", 5), "g": ("grass", 2)},
+    ]
+    kind_map = noise(SHAPE, (6, 9), 91)
+    for _ in range(5200):
+        y, x = rng.randint(8, SHAPE[0] - 4), rng.randint(6, SHAPE[1] - 6)
+        if beds[y, x] < 0.74 or not allowed[y, x] or not allowed[y, x - 4] or not allowed[y, x + 4]:
+            continue
+        kind = kinds[int(kind_map[y, x] * 3.99)]
+        t.shade(disc(y + 1, x, 3, 2), 1)
+        t.dot(y, x, FLOWERS[rng.randint(len(FLOWERS))], kind)
+
+
+def _path(t, path, snow):
+    """Terra batida: clara no meio, onde se pisa, e escura perto da relva. Onde ela entra na
+    neve, vira gelo."""
+    away = ndimage.distance_transform_edt(path)
+    drift = 0.62 * blotches(41, 54, 3) + 0.38 * np.minimum(away / 44, 1) + grains(47, 0.20)
+    t.fill(path, "dirt", 3 + (drift > 0.30).astype(np.int16) + (drift > 0.70))
+    t.fill(path & snow, "ice_floor", np.where(drift > 0.5, 5, 4))
+    pebbles(t, path & (away > 6) & ~snow, 430, 53, "dirt", 6)
+
+
+def _rim(t, low, seed):
+    """A beira de um chão mais baixo que o da volta: escura, e com a sombra dele em cima."""
+    away = ndimage.distance_transform_edt(low)
+    t.shade(low & (away < 3), 1)
+    t.shade(low & (away < 1.5), 1)
+    lip = ragged(seed, 3, 8)
+    above = np.zeros(SHAPE, bool)
+    for step in range(1, 9):
+        above |= ~move(low, step) & low & (step <= lip)
+    t.shade(above, 1)
+
+
+def _drifts(path, snow):
+    """A neve que o vento levou para a estrada: um banco de largura variada na divisa da
+    terra com o gelo, e uns montes soltos perto dele."""
+    past = ndimage.distance_transform_edt(~(path & snow)) + ndimage.distance_transform_edt(~(path & ~snow))
+    bank = past < np.maximum(9, 12 + 80 * (fbm(SHAPE, (52, 60), 57, 2) - 0.45))
+    heaps = (past < 90) & (fbm(SHAPE, (62, 70), 58, 2) > 0.70)
+    brush = np.hypot(*np.mgrid[-4:5, -4:5]) <= 4.3
+    return ndimage.binary_opening(path & (bank | heaps), brush)
+
+
+def _snow(t, snow):
+    drift = blotches(83, 46, 3)
+    comb = drift + 0.10 * np.sin(np.arange(SHAPE[0])[:, None] * 0.45 + drift * 22)
+    tone = np.full(SHAPE, 5, np.int16)
+    tone[comb < 0.36] = 4
+    t.fill(snow, "ice", tone)
+    # Borda grossa: luz em cima, azul embaixo e sombra na relva.
+    t.fill(snow & ~move(snow, -3), "ice", 3)
+    t.fill(snow & ~move(snow, -1), "ice", 2)
+    t.shade(~snow & (move(snow, 3) | move(snow, 2, 2)), 1)
+    rng = Rng(89)
+    ys, xs = np.nonzero(snow)
+    for k in rng.randint(0, len(ys), 240):
+        t.dot(ys[k], xs[k], ["aa.a"] if rng.rand() < 0.5 else ["a.", ".a"], {"a": ("ice", 3)})
+
+
+def _water(t, water):
+    """Barranco de terra na margem de cima, praia na de baixo e o fundo."""
+    away = ndimage.distance_transform_edt(water)
+    depth = np.clip(away / 4.0, 0, WATER_DEPTHS - 1).astype(np.int16)
+    base = np.select([away < 5, away < 14, away < 34], [4, 3, 3], 2)
+    t.fill(water, "water", base.astype(np.int16))
+    t.alpha[water] = 1 + depth[water] * 4
+    face, wet = _bank(t, water)
+    # Sombra do barranco e da relva sobre a água.
+    under = wet & (move(face, 5) | move(face, 3) | move(face, 1))
+    t.alpha[under] += 2
+    t.shade(under, 1)
+    # A água lambe o pé do barranco, com espuma num trecho e no outro não.
+    lap = fbm(SHAPE, (52, 80), 71, 2)
+    t.alpha[wet & (move(face, 1) | move(face, 2) | move(face, 3)) & (lap > 0.47)] = 5
+    t.alpha[wet & move(face, 1) & (lap > 0.52)] = 1
+    shore = ~water & (ndimage.distance_transform_edt(~water) < 4) & ~move(water, -4)
+    t.shade(~water & move(water, -2) & ~shore, 1)
+    beach = ~water & (ndimage.distance_transform_edt(~water) < 5) & (move(water, 5) | move(water, 3, 3) | move(water, 3, -3))
+    t.fill(beach, "dirt", 3)
+    t.fill(beach & (move(water, 1) | move(water, 1, 1) | move(water, 1, -1)), "dirt", 1)
+    return wet
+
+
+def _bank(t, water):
+    """O barranco da margem de cima: a mesma rocha do paredão, com o pé que sobe e desce e a
+    relva que cai da beira. Devolve onde ele está e a água que sobra."""
+    roll = noise((8, SHAPE[1]), (1, 44), 163)[0]
+    tall = (8 + roll * 9 + ragged(61, 0, 3, 3)).astype(int)
+    fringe = ragged(167, 1, 7)
+    green = t.ramp == NAMES.index("grass")
+    bank, turf = np.zeros(SHAPE, np.int16), np.zeros(SHAPE, bool)
+    for step in range(1, 21):
+        reach = water & ~move(water, step) & (bank == 0) & (step <= tall)
+        bank[reach] = step
+        turf |= reach & (step <= fringe) & move(green, step)
+    face = bank > 0
+    y, x = np.nonzero(face)
+    level = np.select([bank <= 2, bank <= 6, bank <= 10], [0.78, 0.64, 0.52], 0.38)[y, x] + _blocks(y, x)
+    t.fill(face, "mine_wall", 0)
+    t.tone[y, x] = np.clip(level * 7, 0, 6).astype(np.int16)
+    t.shade(face & ~turf & (move(turf, 1) | move(turf, 2)), 1)
+    t.fill(turf, "grass", np.where(bank <= 1, 5, 4).astype(np.int16))
+    t.shade(turf & (bank >= fringe - 1) & (bank > 1), 2)
+    t.alpha[face] = 255
+    return face, water & ~face
+
+
+def _blocks(y, x):
+    """Os blocos da rocha do barranco: quanto cada ponto clareia ou escurece, com a fresta
+    entre um e outro."""
+    labels, seam = voronoi((192, 384), 170, 113, 0.62)
+    tilt = Rng(127).uniform(-1, 1, (labels.max() + 1, 2))
+    piece, crack = labels[y % 192, x % 384], seam[y % 192, x % 384]
+    level = 0.12 * tilt[piece, 0] + np.where(crack > 5, 0.0, 0.07) * np.sign(tilt[piece, 1])
+    return np.where(crack < 1.6, level - 0.20, level)
+
+
+def _cliff(t):
+    """Paredão do barranco: rocha em blocos e um degrau no meio."""
+    top = L.CLIFF_ROW * T
+    roll = noise((8, SHAPE[1]), (1, 34), 101)[0]
+    bumps = noise((8, SHAPE[1]), (1, 120), 103)[0]
+    head = (top - 6 + roll * 12 + bumps * 4).astype(int)
+    foot = (top + 2 * T - 10 + noise((8, SHAPE[1]), (1, 26), 107)[0] * 14 + bumps * 4).astype(int)
+    step = (head + 42 + noise((8, SHAPE[1]), (1, 19), 109)[0] * 16).astype(int)
+    y = np.arange(SHAPE[0])[:, None]
+    face = (y >= head) & (y < foot)
+    jy, jx = np.nonzero(face)
+    drop = (jy - head[jx]) / np.maximum(1, foot[jx] - head[jx])
+    level = 0.62 - 0.24 * drop + _blocks(jy, jx)
+    ledge = jy - step[jx]
+    level = np.where((ledge >= 0) & (ledge < 4), 0.80, level)
+    level = np.where((ledge >= 4) & (ledge < 11), level - 0.16, level)
+    level = np.where(jy >= foot[jx] - 5, level - 0.14, level)
+    t.ramp[jy, jx] = NAMES.index("mine_wall")
+    t.tone[jy, jx] = np.clip(level * 7, 0, 6).astype(np.int16)
+    # Relva no degrau. A do alto entra depois da cascata.
+    moss = ragged(137, -7, 8)
+    low = (y >= step) & (y < step + moss)
+    t.fill(low, "grass", 3)
+    t.fill(low & (y < step + 2), "grass", 4)
+    # Pé do paredão: sombra na relva e pedras soltas.
+    below = (y >= foot) & (y < foot + 9 + ragged(139, 0, 5, 3))
+    t.shade(below, 1)
+    t.shade((y >= foot) & (y < foot + 4), 1)
+    ring = (y >= foot - 2) & (y < foot + 7)
+    pebbles(t, ring & np.ones(SHAPE, bool), 150, 149, "mine_wall", 5)
+    tufts_on_edge(t, y >= foot, face, 151, tone=3)
+    return face, head
+
+
+def _brow(t, head):
+    """A relva que cai do alto do paredão, por cima da rocha e da cascata."""
+    y = np.arange(SHAPE[0])[:, None]
+    fringe = ragged(131, 5, 17)
+    hang = (y >= head - 5) & (y < head + fringe)
+    t.fill(hang, "grass", np.where(y < head + 1, 5, 4).astype(np.int16) * np.ones(SHAPE, np.int16))
+    t.shade(hang & (y >= head + fringe - 3), 2)
+    t.shade((y >= head + fringe) & (y < head + fringe + 5), 2)
+
+
+def _waterfall(t, wet):
+    """A água sai de uma boca na rocha, bate num degrau e cai no poço, entre as
+    pedras de scenery.spring. O shader anima cada parte pela transparência:
+    140, a água dentro da boca, 141, a crista, 142, a queda, e 143, a espuma. De
+    144 a 199, o poço: metade da distância da queda, vezes 2, mais 1 no fundo."""
+    middle, base = (L.FALL[0] + L.FALL[1]) * T // 2, (L.CLIFF_ROW + 2) * T + 26
+    mouth, lip, ledge = base - 116, base - 88, base - 44
+    y, x = np.mgrid[0 : SHAPE[0], 0 : SHAPE[1]]
+    side = np.abs(x - middle)
+    t.fill((side < 48) & (y >= mouth) & (y < lip), "mine_wall", 0)
+    upper = (side < 43) & (y >= lip - 9) & (y < ledge)
+    lower = (side < 66 + 1.5 * np.sin(y * 0.2)) & (y >= ledge) & (y < base + 6)
+    t.fill(upper | lower, "water", 4)
+    t.alpha[upper | lower] = 142
+    t.alpha[upper & (y < lip)] = 140
+    t.alpha[upper & (y >= lip) & (y < lip + 3)] = 141
+    t.alpha[lower & (y >= ledge + 3) & (y < ledge + 6)] = 141
+    t.alpha[(upper | lower) & (np.abs(y - ledge) < 4)] = 143
+    t.alpha[lower & (y >= base - 5)] = 143
+    away = np.hypot(np.maximum(side - 52, 0), np.maximum(y - base - 4, 0) * 1.5)
+    pool = wet & ~lower & (away < 56) & (y > base - 14)
+    deep = t.tone[pool] < 3
+    t.alpha[pool] = 144 + (away[pool] / 2).astype(np.uint8) * 2 + deep
+    rocks = t.stamp(scenery.spring(), base - scenery.SPRING_FOOT[1], middle - scenery.SPRING_FOOT[0], ("mine_wall", "grass"))
+    # A água passa por cima do pé das pedras do degrau e espuma em volta das do
+    # poço.
+    crest = ledge + 5 + ragged(233, 0, 3)
+    over = rocks & (side < 40) & (y >= crest) & (y < base - 14)
+    t.alpha[over] = np.where(y < crest + 3, 143, 142)[over]
+    foot = rocks & ~move(rocks, -1) & (y > base - 12) & (side < 74)
+    ring = (move(rocks, 2) | move(rocks, 1, 1) | move(rocks, 1, -1)) & ~rocks & (t.alpha < 200) & (y > base - 8)
+    t.alpha[foot | ring] = 143
+    t.fill(over | foot | ring, "water", 5)
+    return base
+
+
+def _lilies(t, wet, forbidden):
+    pad = ["...llll...", ".llmmmmll.", "lmmmmmmmml", "lmmmmm..md", "mmmmmmm..d", ".dmmmmmmd.", "...dddd..."]
+    small = [".llll.", "lmmmml", "mmm..d", ".dddd."]
+    colors = {"l": ("green", 5), "m": ("green", 4), "d": ("green", 2), "p": ("pink", 4), "w": ("pink", 5)}
+    away = ndimage.distance_transform_edt(wet)
+    rng = Rng(307)
+    ys, xs = np.nonzero(wet & (away > 7) & (away < 26) & ~forbidden)
+    for k in rng.randint(0, len(ys), 46):
+        y, x = ys[k], xs[k]
+        rows = pad if rng.rand() < 0.6 else small
+        t.dot(y, x, rows, colors)
+        t.dot(y - 3, x + 9, small, colors)
+        if rng.rand() < 0.4:
+            t.dot(y - 2, x - 1, ["..w..", "w.w.w", "wwpww", ".ppp."], colors)
+    pads = (t.ramp == NAMES.index("green")) | (t.ramp == NAMES.index("pink"))
+    under = wet & move(pads, 2, 1) & ~pads
+    t.alpha[under] = np.minimum(t.alpha[under] | 3, 127)
+    t.alpha[wet & pads] = 255
+
+
+def build():
+    """O chão inteiro, sem os objetos. Devolve o Terrain e a máscara da água."""
+    t = Terrain()
+    everywhere = np.ones(SHAPE, bool)
+    path = grown(L.cells(",0123456789@" + L.HOME), 7, soft=16, amount=0.7) | trails(61)
+    # A terra se espalha nos cantos em que uma trilha encontra a estrada.
+    path |= ndimage.gaussian_filter(path.astype(np.float32), 7) > 0.56
+    stage = L.cells("~")
+    under_bridge = np.zeros_like(stage)
+    under_bridge[L.BRIDGE_ROWS[0] : L.BRIDGE_ROWS[1], L.STAIR[0] : L.STAIR[1]] = True
+    under_bridge[18, L.STAIR[0] : L.STAIR[1]] = False
+    water = grown(stage | under_bridge, 23, soft=15, amount=0.30, fine=0.05)
+    snow = ellipses(L.SNOW, 31)
+    ash = ellipses(L.ASH, 37)
+    sand = ellipses(L.SAND, 59)
+    _grass(t, everywhere)
+    _path(t, path, snow)
+    grit = fbm(SHAPE, (40, 60), 97, 3) + grains(98, 0.22)
+    # A cinza que passa para a estrada acaba em torrões.
+    ash &= ~path | (ndimage.distance_transform_edt(ash) > 12 + grains(99, 34))
+    t.fill(ash, "keep_floor", 2 + (grit > 0.55).astype(np.int16) + path)
+    t.fill(sand & ~path, "tan", 3 + (grit > 0.5).astype(np.int16))
+    low = path | ash | sand
+    _rim(t, low, 43)
+    tufts_on_edge(t, ~low & ~snow, low, 73)
+    paving.lay(t, ash, "keep_floor", 504, missing=0.45)
+    paving.lay(t, sand, "tan", 602, missing=0.45)
+    _snow(t, ndimage.binary_closing(snow & ~path | _drifts(path, snow), iterations=2))
+    plaza = ellipses([(20.8, 8.5, 3.6, 2.4)], 173, 0.15)
+    paving.lay(t, plaza, "stone_floor", 201)
+    door = ellipses([(6.0, 4.6, 2.7, 2.0)], 181, 0.2)
+    paving.lay(t, door, "castle_floor", 191)
+    marble = ellipses([(36.0, 10.3, 2.6, 1.6)], 193, 0.15)
+    paving.lay(t, marble, "sky_floor", 404)
+    earth = t.ramp.copy(), t.tone.copy()
+    wet = _water(t, water)
+    clear = ~(path | water | snow | ash | sand | plaza | door | marble)
+    inner = ndimage.distance_transform_edt(clear) > 7
+    face, head = _cliff(t)
+    _flowers(t, inner & ~ndimage.binary_dilation(face, iterations=12))
+    base = _waterfall(t, wet)
+    _brow(t, head)
+    masonry.bridge(t, earth)
+    masonry.stairs(t)
+    lane = np.zeros(SHAPE, bool)
+    lane[:, L.STAIR[0] * T - 40 : L.STAIR[1] * T + 40] = True
+    lane[: base + 60, L.FALL[0] * T - 30 : L.FALL[1] * T + 60] = True
+    _lilies(t, wet & (t.alpha < 128), lane)
+    return t
+
+
+if __name__ == "__main__":
+    import sys
+
+    from PIL import Image
+
+    image = build().image()
+    image[..., 3] = 255
+    Image.fromarray(image).convert("RGB").save(sys.argv[1])

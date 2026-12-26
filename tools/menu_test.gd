@@ -1,0 +1,284 @@
+extends PlayTest
+## Os menus do jogo inteiro, a partir da tela de título, com teclas e mouse de
+## verdade. Rodado pelo Godot sem tela junto com o teste de fumaça
+## (tools/run_smoke_test.sh):
+##
+##     godot --headless --fixed-fps 60 --path . res://tools/menu_test.tscn
+##
+## Confere em que botão está o foco depois de cada tecla, movimento e clique, e
+## que uma direção que já vinha apertada do jogo não anda no menu que abre.
+
+const STAGE := preload("res://stage/stage.tscn")
+## Quadros da cortina que fecha, da tela que entra e da cortina que abre.
+const CHANGE := 70
+## Quadros da queda até os botões da derrota responderem.
+const DEFEAT := 130
+## Vezes que uma tecla segurada se repete.
+const REPEATS := 8
+## Um ponto da tela sem botão nenhum.
+const NOWHERE := Vector2(40.0, 330.0)
+## Os shaders que já estão na tela quando a cortina abre: os da janela, do título, do mundo
+## e da luz.
+const AT_OPENING: Array[String] = [
+	"res://stage/present.gdshader",
+	"res://ui/clouds.gdshader",
+	"res://ui/gleam.gdshader",
+	"res://ui/spotlight.gdshader",
+	"res://world/lighting/body.gdshader",
+	"res://world/lighting/lighting.gdshader",
+	"res://world/lighting/wall_shadows.gdshader",
+	"res://world/overworld/fish.gdshader",
+	"res://world/overworld/ground.gdshader",
+	"res://world/overworld/sway.gdshader",
+]
+
+var _stage := STAGE.instantiate() as Stage
+
+
+func _scene() -> Node:
+	return _stage.scene()
+
+
+func _run() -> void:
+	get_tree().root.add_child(_stage)
+	await _frames(CHANGE)
+	_check_first_looks("res://")
+	await _check_title()
+	await _check_way_out()
+	await _check_pause()
+	await _check_volume()
+	await _check_defeat()
+	await _check_seed()
+	await _check_hints()
+	await _finish_checks("MENUS")
+
+
+# --- As telas -------------------------------------------------------------
+
+
+## Um shader novo entra em FirstLooks ou, se já aparece com a cortina fechada, em AT_OPENING.
+func _check_first_looks(folder: String) -> void:
+	for file: String in DirAccess.get_files_at(folder):
+		var path := folder.path_join(file)
+		if file.ends_with(".gdshader") and not path in AT_OPENING:
+			_expect("%s é montado antes de aparecer" % file, load(path) in FirstLooks.SHADERS)
+	for child: String in DirAccess.get_directories_at(folder):
+		if not child.begins_with("."):
+			_check_first_looks(folder.path_join(child))
+
+
+func _check_title() -> void:
+	_focus_is("o título abre em", "Novo jogo")
+	await _key(KEY_DOWN)
+	_focus_is("para baixo leva a", "Randomizado")
+	await _key(KEY_UP)
+	_focus_is("para cima volta a", "Novo jogo")
+	await _point_at("Templo")
+	_focus_is("o mouse leva o foco a", "Templo")
+	await _click(NOWHERE)
+	_focus_is("o clique fora dos botões deixa o foco em", "Templo")
+	await _key(KEY_RIGHT)
+	_focus_is("e as teclas seguem dali para", "Lago gelado")
+
+
+## A saída do templo fica logo abaixo de onde o Giorgino entra.
+func _check_way_out() -> void:
+	await _open_temple()
+	_expect("o clique no Templo abre a dungeon", _chapter != null)
+	await _send_key(KEY_DOWN, true)
+	for _i: int in CHANGE * 4:
+		if not is_instance_valid(_chapter):
+			break
+		await _send_key(KEY_DOWN, true, true)
+	await _repeat(KEY_DOWN, CHANGE)
+	_focus_is("quem sai segurando para baixo acha o título em", "Novo jogo")
+	await _send_key(KEY_DOWN, false)
+	await _send_key(KEY_DOWN, true)
+	await _repeat(KEY_DOWN, 1)
+	await _send_key(KEY_DOWN, false)
+	await _frames(2)
+	_focus_is("a tecla apertada de novo anda e se repete até", "Tutorial")
+
+
+func _check_pause() -> void:
+	await _open_temple()
+	await _key(KEY_ESCAPE)
+	_expect("a pausa para o jogo", get_tree().paused)
+	_focus_is("a pausa abre em", "Continuar")
+	await _key(KEY_ESCAPE)
+	_expect("a mesma tecla solta o jogo", not get_tree().paused)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_ENTER)
+	_expect("Continuar solta o jogo", not get_tree().paused)
+
+
+## A pausa acerta o volume da música e o dos efeitos, e a música só toca, com o jogo
+## parado, enquanto a linha dela é a escolhida.
+func _check_volume() -> void:
+	var mix := _loudness(Levels.MUSIC)
+	await _key(KEY_ESCAPE)
+	_expect("a pausa para a música", _music_waits())
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	_focus_is("duas vezes para baixo leva a", "Música")
+	_expect("na linha dela a música se ouve", not _music_waits())
+	await _key(KEY_LEFT)
+	_expect("para a esquerda baixa um passo", Levels.of(Levels.MUSIC) == Levels.TOP - 1)
+	_expect("e a música sai mais baixa", _loudness(Levels.MUSIC) < mix)
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	_expect("no dez a música volta à mixagem", is_equal_approx(_loudness(Levels.MUSIC), mix))
+	await _key(KEY_DOWN)
+	_focus_is("para baixo leva a", "Efeitos")
+	_expect("e a música para de novo", _music_waits())
+	await _key(KEY_ENTER)
+	_expect("confirmar no dez leva os efeitos ao zero", _loudness(Levels.SOUNDS) == 0.0)
+	await _key(KEY_LEFT)
+	_expect("e abaixo do zero não há nada", Levels.of(Levels.SOUNDS) == 0)
+	var row := _button("Efeitos").get_global_rect()
+	await _click(Vector2(row.end.x - 2.0, row.get_center().y))
+	_expect("o clique na última barra volta ao dez", Levels.of(Levels.SOUNDS) == Levels.TOP)
+	await _key(KEY_ESCAPE)
+	_expect("fechar a pausa devolve a música", not _music_waits())
+
+
+func _loudness(bus: StringName) -> float:
+	return AudioServer.get_bus_volume_linear(AudioServer.get_bus_index(bus))
+
+
+func _music_waits() -> bool:
+	return (Music.get_child(0) as AudioStreamPlayer).stream_paused
+
+
+func _check_defeat() -> void:
+	await _send_key(KEY_DOWN, true)
+	_player.take_hit(1000, Vector2.DOWN)
+	await _repeat(KEY_DOWN, DEFEAT)
+	_focus_is("quem cai segurando para baixo acha a derrota em", "Tentar de novo")
+	await _send_key(KEY_DOWN, false)
+	await _key(KEY_ENTER)
+	await _frames(CHANGE)
+	_enter_chapter()
+	_expect("tentar de novo recomeça a dungeon", _player != null and _player.health > 0)
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
+	_focus_is("na pausa, para baixo leva a", "Sair do capítulo")
+	await _key(KEY_ENTER)
+	await _frames(CHANGE)
+	_focus_is("e sair volta ao título, em", "Novo jogo")
+
+
+func _check_seed() -> void:
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _frames(CHANGE)
+	_focus_is("o randomizado abre em", "Jogar")
+	var field := _scene().find_children("*", "SeedField", true, false)[0] as SeedField
+	var before := field.value
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	_expect("digitar põe o foco nos dígitos", field.has_focus())
+	await _key(KEY_UP)
+	_expect("para cima muda o primeiro dígito", absi(field.value - before) >= 100000)
+	await _key(KEY_ESCAPE)
+	_expect("cancelar devolve a semente", field.value == before)
+	_focus_is("e o foco volta a", "Jogar")
+	await _key(KEY_ESCAPE)
+	await _frames(CHANGE)
+	_focus_is("cancelar de novo volta ao título, em", "Novo jogo")
+
+
+## Novo jogo pergunta pelas dicas. Sem elas, nem o mundo nem a dungeon têm placa no chão, e
+## o título as devolve para o que se abrir depois.
+func _check_hints() -> void:
+	await _key(KEY_ENTER)
+	_focus_is("novo jogo pergunta pelas dicas, em", "Com dicas")
+	await _key(KEY_ESCAPE)
+	_focus_is("cancelar volta a", "Novo jogo")
+	for wanted: bool in [true, false]:
+		await _key(KEY_ENTER)
+		if not wanted:
+			await _key(KEY_DOWN)
+			_focus_is("para baixo leva a", "Sem dicas")
+		await _key(KEY_ENTER)
+		await _frames(CHANGE)
+		var told := "com dicas" if wanted else "sem dicas"
+		_expect("%s, o mundo" % told, Progress.active and _has_plates() == wanted)
+		RunSettings.chapter = ChapterData.TUTORIAL
+		Flow.open(get_tree(), Flow.CHAPTER_SCENE)
+		await _frames(CHANGE)
+		_expect("%s, a dungeon" % told, _has_plates() == wanted)
+		Flow.open(get_tree(), Flow.TITLE_SCENE)
+		await _frames(CHANGE)
+		_expect("o título devolve as dicas", RunSettings.hints)
+
+
+func _has_plates() -> bool:
+	return not _scene().find_children("*", "MessagePlate", true, false).is_empty()
+
+
+func _open_temple() -> void:
+	await _point_at("Templo")
+	await _click(_middle_of("Templo"))
+	await _frames(CHANGE)
+	_enter_chapter()
+
+
+func _enter_chapter() -> void:
+	_chapter = Chapter.find(get_tree())
+	_player = _chapter.player() if _chapter else null
+
+
+# --- O foco ---------------------------------------------------------------
+
+
+func _focus_is(what: String, text: String) -> void:
+	var focused := _scene().get_viewport().gui_get_focus_owner() as Button
+	var found := focused.text if focused else "nada"
+	_expect("%s %s (%s)" % [what, text, found], found == text)
+
+
+## O meio de um botão, em pixels do mundo.
+func _middle_of(text: String) -> Vector2:
+	var button := _button(text)
+	return button.get_global_rect().get_center() if button else NOWHERE
+
+
+# --- Teclas e mouse -------------------------------------------------------
+
+
+## O sistema repete a tecla que segue apertada.
+func _repeat(key: Key, times := REPEATS) -> void:
+	for _i: int in times:
+		await _send_key(key, true, true)
+
+
+func _point_at(text: String) -> void:
+	await _move_mouse(_middle_of(text))
+
+
+## Um ponto da tela, em pixels do mundo.
+func _move_mouse(at: Vector2) -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = _on_window(at)
+	event.relative = Vector2.ONE
+	Input.parse_input_event(event)
+	await _frames(2)
+
+
+func _click(at: Vector2) -> void:
+	await _move_mouse(at)
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = _on_window(at)
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _frames(2)
+
+
+func _on_window(at: Vector2) -> Vector2:
+	var frame := _stage.get_node("Frame") as Control
+	var on_stage := frame.get_global_transform() * (at * Vector2(Stage.RENDER) / Stage.SCREEN)
+	return get_tree().root.get_final_transform() * on_stage

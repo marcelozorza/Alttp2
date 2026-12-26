@@ -130,21 +130,21 @@ const ITEMS := {
 
 ## Tema visual de cada sala, pela posição na grade.
 const ROOM_THEMES := {
-	Vector2i(2, 0): "ice",
-	Vector2i(0, 1): "ice",
-	Vector2i(1, 1): "ice",
-	Vector2i(2, 1): "ice",
-	Vector2i(3, 1): "ice",
-	Vector2i(4, 1): "ice",
-	Vector2i(1, 2): "ice",
-	Vector2i(2, 2): "ice",
-	Vector2i(3, 2): "ice",
-	Vector2i(0, 3): "ice",
-	Vector2i(1, 3): "ice",
-	Vector2i(2, 3): "ice",
-	Vector2i(3, 3): "ice",
-	Vector2i(4, 3): "ice",
-	Vector2i(2, 4): "ice",
+	Vector2i(40, 0): "ice",
+	Vector2i(0, 10): "ice",
+	Vector2i(20, 10): "ice",
+	Vector2i(40, 10): "ice",
+	Vector2i(60, 10): "ice",
+	Vector2i(80, 10): "ice",
+	Vector2i(20, 20): "ice",
+	Vector2i(40, 20): "ice",
+	Vector2i(60, 20): "ice",
+	Vector2i(0, 30): "ice",
+	Vector2i(20, 30): "ice",
+	Vector2i(40, 30): "ice",
+	Vector2i(60, 30): "ice",
+	Vector2i(80, 30): "ice",
+	Vector2i(40, 40): "ice",
 }
 
 ## Casa do alvo, o guardião antigo, e as ferramentas que ele exige: a chama

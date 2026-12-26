@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste da guia retrátil (items/leash.gd), rodado pelo Godot sem tela junto
 ## com o teste de fumaça (tools/run_smoke_test.sh), no modelo de
 ## tools/mechanics_test.gd:
@@ -11,87 +11,33 @@ extends Node
 ## projeto.
 
 const BENCH := "res://tools/bench/leash_bench_data.gd"
-const BONE_SCENE := preload("res://items/bone_drop.tscn")
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 ## Botão em que o teste põe a guia.
 const SLOT := &"item_a"
-## Quadros parado depois de levar o personagem a um lugar.
-const REST := 24
 ## Quadros de espera pela volta da guia antes de desistir.
 const LEASH_LIMIT := 180
 
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
 ## Maior floating_sources visto durante o último lançamento.
 var _most_floating := 0
 
 
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
-
 func _run() -> void:
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_bench(BENCH)
 	_expect("a bancada da guia abre", _player != null and _player.has_tool(Item.Id.LEASH))
 	Loadout.assign(SLOT, Item.Id.LEASH)
 	await _check_stake()
 	await _check_miss()
 	await _check_bone()
 	await _check_block()
+	await _check_crush()
 	await _check_timed_gate()
-	print("GUIA: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-## Centro de uma casa do mapa.
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-## Leva o personagem ao centro de uma casa do mapa, parado e virado para a
-## direção dada, e espera a sala ligar.
-func _go(cell: Vector2i, facing: Vector2) -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(REST)
+	await _finish_checks("GUIA")
 
 
 ## Lança a guia pelo botão e espera ela voltar. Devolve os quadros que ela
 ## ficou fora, ou -1 se não voltou.
 func _throw() -> int:
 	_most_floating = 0
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -138,9 +84,7 @@ func _check_miss() -> void:
 	)
 	await _go(Vector2i(4, 7), Vector2.RIGHT)
 	var moved := _player.global_position
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	Input.action_press(&"move_down")
 	await _frames(10)
 	var still := Leash.is_out(_player) and _player.global_position.distance_to(moved) < 0.5
@@ -153,9 +97,9 @@ func _check_miss() -> void:
 func _check_bone() -> void:
 	await _go(Vector2i(4, 8), Vector2.RIGHT)
 	_player.health = 1
-	var bone := BONE_SCENE.instantiate() as BoneDrop
+	var bone := BoneDrop.new()
 	bone.position = _center(Vector2i(8, 8))
-	get_tree().get_first_node_in_group("floor_effects").add_child(bone)
+	FloorEffects.of(self).add_child(bone)
 	await _frames(30)
 	await _throw()
 	await _frames(2)
@@ -175,6 +119,24 @@ func _check_block() -> void:
 	_expect(
 		"bloco: a guia puxa o bloco pesado uma casa",
 		before == Vector2i(29, 2) and _block_cell(block) == Vector2i(28, 2)
+	)
+
+
+## O bloco, agora em (28, 2), não tomba para cima do Giorgino com a parede de (30, 2)
+## atrás dele: ele ficaria dentro dela para sempre. Com lugar atrás, o bloco vem e o
+## empurra.
+func _check_crush() -> void:
+	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
+	await _go(Vector2i(29, 2), Vector2.LEFT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	_expect("bloco: não esmaga quem puxa contra a parede", _block_cell(block) == Vector2i(28, 2))
+	await _go(Vector2i(27, 2), Vector2.RIGHT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	_expect(
+		"bloco: com lugar atrás, vem e empurra quem puxa",
+		_block_cell(block) == Vector2i(27, 2) and _here() == Vector2i(26, 2)
 	)
 
 
@@ -200,12 +162,3 @@ func _check_timed_gate() -> void:
 
 func _block_cell(block: HeavyBlock) -> Vector2i:
 	return ChapterMap.cell_of(block.global_position - Vector2(0.0, HeavyBlock.CENTER_HEIGHT))
-
-
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found

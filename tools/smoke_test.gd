@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste de fumaça, rodado pelo Godot sem tela:
 ##
 ##     godot --headless --path . --import
@@ -18,62 +18,34 @@ extends Node
 ##
 ## Confere o áudio (barramentos, os arquivos de cada efeito e a música local,
 ## se houver), o menu com o botão A e o Start do controle, o mundo (entradas
-## trancadas e abertas, a pedra de salvamento) e cada capítulo no jogo
+## trancadas e abertas, salvar) e cada capítulo no jogo
 ## contínuo: abre os baús, ganha todas as ferramentas, encosta nas portas,
 ## pisa nos interruptores e trava o bloco pesado neles para abrir as grades,
 ## entra em cada sala usando os botões, vence o chefe, toca a relíquia e
 ## volta ao mundo. Depois confere o rejogo de um capítulo vencido, o menu de
 ## pausa, a tela de derrota, o ossinho dos inimigos, o treino, a sala de
 ## teste e a volta ao mundo com o progresso da sessão. Qualquer erro de script
-## aparece na saída como SCRIPT ERROR. Não muda nada no projeto nem grava
-## arquivo algum.
+## aparece na saída como SCRIPT ERROR. Não muda nada no projeto.
 
 const ACTIONS := [
-	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
+	"attack",
+	"item_y",
+	"item_x",
+	"item_a",
+	"item_l",
+	"item_r",
+	"move_left",
+	"move_right",
+	"move_up",
+	"move_down",
 ]
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _joy(button: int) -> void:
-	var ev := InputEventJoypadButton.new()
-	ev.button_index = button
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _frames(3)
-	var up := InputEventJoypadButton.new()
-	up.button_index = button
-	up.pressed = false
-	Input.parse_input_event(up)
-	await _frames(3)
-
-
-func _key(key: Key) -> void:
-	var ev := InputEventKey.new()
-	ev.physical_keycode = key
-	ev.pressed = true
-	Input.parse_input_event(ev)
-	await _frames(3)
-	var up := InputEventKey.new()
-	up.physical_keycode = key
-	up.pressed = false
-	Input.parse_input_event(up)
-	await _frames(3)
 
 
 ## Select (Back no controle de Xbox) abre o menu de itens e para o jogo. O
 ## cursor começa na bomba, um passo à direita vai à chama, e apertar X (Y no
 ## controle de Xbox) põe a chama no X: a bomba, que estava no X, passa ao Y,
 ## onde estava a chama. Select fecha, e o jogo novo volta aos botões de antes.
-func _check_item_menu(chapter: Node) -> void:
+func _check_item_menu(chapter: Chapter) -> void:
 	var menu: ItemMenu = chapter.get_node("ItemMenu")
 	await _joy(JOY_BUTTON_BACK)
 	print("ITENS: menu aberto %s, jogo parado %s" % [menu.visible, get_tree().paused])
@@ -95,29 +67,23 @@ func _check_item_menu(chapter: Node) -> void:
 
 
 func _scene_path() -> String:
-	return get_tree().current_scene.scene_file_path if get_tree().current_scene else "<nenhuma>"
+	return _scene().scene_file_path if _scene() else "<nenhuma>"
 
 
 func _scene_name() -> String:
 	return _scene_path().get_file()
 
 
-## Primeiro botão com o texto, em qualquer lugar da cena atual.
-func _button(text: String, root: Node = null) -> Button:
-	if root == null:
-		root = get_tree().current_scene
-	var button := root as Button
-	if button and button.text == text:
-		return button
-	for child: Node in root.get_children():
-		var found := _button(text, child)
-		if found:
-			return found
-	return null
+## Abre uma dungeon como o jogo abre, trocando de cena, e devolve o capítulo.
+func _enter(number: int) -> Chapter:
+	RunSettings.chapter = number
+	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
+	await _frames(20)
+	return _scene() as Chapter
 
 
 func _press(text: String) -> void:
-	var button := _button(text)
+	var button := await _awake_button(text)
 	if not button:
 		print("BOTÃO NÃO ENCONTRADO: ", text)
 		return
@@ -129,9 +95,11 @@ func _run() -> void:
 	var placeholder := Node.new()
 	get_tree().root.add_child(placeholder)
 	get_tree().current_scene = placeholder
-	# Menu: sem jogo salvo, o A do controle começa um jogo novo e abre o mundo.
+	# Menu: sem jogo salvo, o A do controle começa um jogo novo, aceita as dicas e abre o mundo.
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
+	await _joy(JOY_BUTTON_A)
+	await _frames(5)
 	await _joy(JOY_BUTTON_A)
 	await _frames(10)
 	print("MENU: depois do A -> ", _scene_name(), " contínuo: ", Progress.active)
@@ -139,10 +107,12 @@ func _run() -> void:
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
 	await _joy(JOY_BUTTON_START)
+	await _frames(5)
+	await _joy(JOY_BUTTON_START)
 	await _frames(10)
 	print("MENU: depois do Start -> ", _scene_name())
 
-	_check_audio()
+	await _check_audio()
 	await _check_overworld()
 
 	for chapter: int in range(1, ChapterData.count() + 1):
@@ -154,22 +124,16 @@ func _run() -> void:
 	await _check_jump_over()
 	await _check_charged_attack()
 	await _check_training()
-	await _check_tutorial()
 	await _check_continue()
-	await _check_practice()
+	await _check_world_start()
+	await _check_tutorial()
 	_check_logic()
 	await _check_randomized()
-	print("FIM DO TESTE")
-	# Sons tocando no fechamento deixam o Godot acusar recurso preso.
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
+	await _finish("FIM DO TESTE")
 
 
 func _entrance(chapter: int) -> DungeonEntrance:
-	for entrance: DungeonEntrance in get_tree().current_scene.get("_entrances"):
+	for entrance: DungeonEntrance in _scene().get("_entrances"):
 		if entrance.chapter == chapter:
 			return entrance
 	return null
@@ -178,21 +142,17 @@ func _entrance(chapter: int) -> DungeonEntrance:
 ## Anda para o norte a partir da frente da entrada, até encostar nela.
 func _walk_into(entrance: DungeonEntrance, player: Player) -> void:
 	player.global_position = entrance.exit_position()
-	Input.action_press("move_up")
-	await _frames(20)
-	Input.action_release("move_up")
+	await _hold("move_up", 20)
 	await _frames(10)
 
 
 ## O mundo: entradas na ordem dos capítulos, a trancada treme e segura o
-## personagem, a pedra de salvamento grava e enche a vida, e a entrada 1 leva
-## ao capítulo 1.
+## personagem, a partida se salva ali mesmo, e a entrada 1 leva ao capítulo 1.
 func _check_overworld() -> void:
 	Progress.start_new()
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
-	var world: Node = get_tree().current_scene
-	var player: Player = world.get("_player")
+	var player := Player.find(get_tree())
 	var modes := []
 	for chapter: int in range(1, ChapterData.count() + 1):
 		var entrance := _entrance(chapter)
@@ -202,19 +162,8 @@ func _check_overworld() -> void:
 	await _walk_into(locked, player)
 	var shook: bool = locked.get("_shake_tick") > 0
 	print("MUNDO: entrada 2 trancada -> %s, tremeu: %s" % [_scene_name(), shook])
-	player.health = 1
-	var stone: SaveStone = null
-	for node: Node in world.get("_objects").get_children():
-		if node is SaveStone:
-			stone = node
-	player.global_position = stone.global_position + Vector2(0.0, 8.0)
-	await _frames(10)
-	print(
-		(
-			"MUNDO: pedra gravou: %s, vida %d/%d"
-			% [not Progress.checkpoint.is_empty(), player.health, player.max_health]
-		)
-	)
+	var saved := SaveGame.save(get_tree())
+	print("MUNDO: salvou: %s, há o que continuar: %s" % [saved, SaveGame.exists()])
 	await _walk_into(_entrance(1), player)
 	print("MUNDO: entrada 1 -> %s, capítulo %d" % [_scene_name(), RunSettings.chapter])
 
@@ -225,8 +174,7 @@ func _check_overworld() -> void:
 func _check_after_chapter(chapter_number: int) -> void:
 	await _frames(60)
 	await _press("Voltar ao mundo")
-	var world: Node = get_tree().current_scene
-	var player: Player = world.get("_player")
+	var player := Player.find(get_tree())
 	var done := _entrance(chapter_number)
 	var next := _entrance(chapter_number + 1)
 	var at_entrance: bool = done != null and player.global_position == done.exit_position()
@@ -251,19 +199,16 @@ func _check_after_chapter(chapter_number: int) -> void:
 ## Rejogo do capítulo 1: os baús de coração e de ferramenta começam abertos,
 ## os de chave fechados.
 func _check_replay() -> void:
-	RunSettings.chapter = 1
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
-	await _frames(20)
-	var chapter: Node = get_tree().current_scene
+	var chapter := await _enter(1)
 	var open_items := []
 	var closed_items := []
-	for chest: Chest in chapter.get("_chests"):
+	for chest: Chest in chapter.chests():
 		var item_name: String = Item.Id.keys()[chest.item]
 		if chest.is_open:
 			open_items.append(item_name)
 		else:
 			closed_items.append(item_name)
-	var player: Player = chapter.get("_player")
+	var player := chapter.player()
 	print(
 		(
 			"REJOGO: abertos %s, fechados %s, vida %d/%d"
@@ -276,7 +221,7 @@ func _check_replay() -> void:
 ## continuar. Sem vida, o personagem cai, a tela de derrota aparece e tentar
 ## de novo recomeça o capítulo do início, numa cena nova, com a vida cheia.
 func _check_pause_and_defeat() -> void:
-	var chapter: Node = get_tree().current_scene
+	var chapter := _scene() as Chapter
 	var pause: PauseMenu = chapter.get_node("PauseMenu")
 	var map_screen: MapScreen = chapter.get_node("MapScreen")
 	await _joy(JOY_BUTTON_START)
@@ -319,29 +264,29 @@ func _check_pause_and_defeat() -> void:
 			% [
 				not map_screen.visible,
 				not get_tree().paused,
-				MapScreen.scale_for(chapter.get("map")),
+				MapScreen.scale_for(chapter.map),
 			]
 		)
 	)
-	var player: Player = chapter.get("_player")
+	var player := chapter.player()
 	var defeat: DefeatScreen = chapter.get_node("DefeatScreen")
 	var start := player.global_position
 	player.global_position = start + Vector2(80.0, 0.0)
 	player.take_hit(99, Vector2.ZERO)
-	print("DERROTA: vida %d, caído %s" % [player.health, player.get("_state") == Player.State.DEAD])
+	print("DERROTA: vida %d, caído %s" % [player.health, player.is_dead()])
 	await _frames(70)
 	print("DERROTA: tela %s, jogo parado %s" % [defeat.visible, get_tree().paused])
 	await _frames(60)
 	await _press("Tentar de novo")
 	await _frames(20)
-	var again: Node = get_tree().current_scene
-	var again_player: Player = again.get("_player")
+	var again := _scene() as Chapter
+	var again_player := again.player()
 	print(
 		(
 			"DERROTA: de novo: cena nova %s, capítulo %d, vida %d/%d, no início %s, jogo parado %s"
 			% [
 				again != chapter,
-				again.get("data").number,
+				again.data.number,
 				again_player.health,
 				again_player.max_health,
 				again_player.global_position == start,
@@ -351,16 +296,11 @@ func _check_pause_and_defeat() -> void:
 	)
 
 
-## Treino: capítulo avulso, sem gravar, com as ferramentas dos dados, e a
-## sala de teste.
 ## Ossinho dos inimigos: a cada 3 mortos na dungeon, o último deixa um ossinho
 ## que recupera vida ao ser tocado.
 func _check_bone_drops() -> void:
-	RunSettings.chapter = 1
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
-	await _frames(20)
-	var chapter: Node = get_tree().current_scene
-	var player: Player = chapter.get("_player")
+	var chapter := await _enter(1)
+	var player := chapter.player()
 	player.take_hit(4, Vector2.ZERO)
 	await _frames(2)
 	var hurt := player.health
@@ -373,15 +313,21 @@ func _check_bone_drops() -> void:
 		enemy.global_position = player.global_position + Vector2(48.0, 0.0)
 		enemy.take_hit(99, Vector2.ZERO, Hit.Kind.SWORD)
 		await _frames(2)
-		counts.append(_bones(chapter).size())
-	var bones := _bones(chapter)
+		counts.append(_in_chapter(BoneDrop, chapter).size())
+	var bones := _in_chapter(BoneDrop, chapter)
 	if not bones.is_empty():
 		player.global_position = (bones[0] as Node2D).global_position
 	await _frames(6)
 	print(
 		(
 			"OSSINHO: ossinhos após cada morte %s, vida %d -> %d de %d, pego %s"
-			% [counts, hurt, player.health, player.max_health, _bones(chapter).is_empty()]
+			% [
+				counts,
+				hurt,
+				player.health,
+				player.max_health,
+				_in_chapter(BoneDrop, chapter).is_empty()
+			]
 		)
 	)
 
@@ -389,19 +335,16 @@ func _check_bone_drops() -> void:
 ## Pular sobre um inimigo: no chão, o inimigo parado barra o caminho. No ar, o
 ## personagem passa por cima dele e cai do outro lado, sem perder vida.
 func _check_jump_over() -> void:
-	RunSettings.chapter = 1
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
-	await _frames(20)
-	var chapter: Node = get_tree().current_scene
-	var player: Player = chapter.get("_player")
-	var map: ChapterMap = chapter.get("map")
+	var chapter := await _enter(1)
+	var player := chapter.player()
+	var map := chapter.map
 	var enemy: Enemy = null
 	for node: Node in chapter.get("_objects").get_children():
 		if node is Enemy and not node.get("hover"):
 			enemy = node as Enemy
 			break
-	var cell := _floor_run(map, chapter.call("current_room"), 6)
-	var start := (Vector2(cell) + Vector2(0.5, 0.5)) * float(ChapterMap.TILE)
+	var cell := _floor_run(map, chapter.rooms.current, 6)
+	var start := ChapterMap.center_of(cell)
 	# O inimigo de outra sala está desligado. Liga a colisão e desliga o
 	# movimento, para ele ficar parado no caminho.
 	enemy.set_active(true)
@@ -411,9 +354,7 @@ func _check_jump_over() -> void:
 	player.global_position = start
 	player.velocity = Vector2.ZERO
 	await _frames(2)
-	Input.action_press("move_right")
-	await _frames(30)
-	Input.action_release("move_right")
+	await _hold("move_right", 30)
 	var blocked := player.global_position.x - start.x
 	player.global_position = start
 	player.velocity = Vector2.ZERO
@@ -423,9 +364,7 @@ func _check_jump_over() -> void:
 	var health := player.health
 	player.give_item(Item.Id.SPRING)
 	Input.action_press("move_right")
-	Input.action_press("item_a")
-	await _frames(2)
-	Input.action_release("item_a")
+	await _hold("item_a", 2)
 	await _frames(38)
 	Input.action_release("move_right")
 	await _frames(10)
@@ -438,17 +377,13 @@ func _check_jump_over() -> void:
 	)
 
 
-## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
 ## Golpe carregado: segurar o ataque por mais de 0,5 s e soltar dá um giro
 ## que acerta os dois lados, a frente e atrás. Soltar antes de 0,5 s não dá
 ## golpe algum. A esta altura do teste o Giorgino tem a espada forte, então os
 ## carregados valem 3,75: 3 ou 4, com a fração guardada.
 func _check_charged_attack() -> void:
-	RunSettings.chapter = 1
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
-	await _frames(20)
-	var chapter: Node = get_tree().current_scene
-	var player: Player = chapter.get("_player")
+	var chapter := await _enter(1)
+	var player := chapter.player()
 	# Todos os inimigos saem de perto e ficam parados, para nenhum atrapalhar
 	# a carga. Quatro deles servem de alvo.
 	var far := Vector2(-4000.0, -4000.0)
@@ -490,11 +425,10 @@ func _check_charged_attack() -> void:
 	)
 
 
+## Primeira casa de chão da sala com mais length - 1 casas de chão à direita.
 func _floor_run(map: ChapterMap, room: Rect2i, length: int) -> Vector2i:
-	var origin := room.position * Vector2i(20, 10)
-	var size := room.size * Vector2i(20, 10)
-	for y: int in range(origin.y + 1, origin.y + size.y - 1):
-		for x: int in range(origin.x + 1, origin.x + size.x - length):
+	for y: int in range(room.position.y + 1, room.end.y - 1):
+		for x: int in range(room.position.x + 1, room.end.x - length):
 			var free := true
 			for i: int in length:
 				if map.tile(Vector2i(x + i, y)) != ".":
@@ -505,22 +439,16 @@ func _floor_run(map: ChapterMap, room: Rect2i, length: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-func _bones(chapter: Node) -> Array:
-	var bones := []
-	for node: Node in chapter.get("_floor_effects").get_children():
-		if node is BoneDrop:
-			bones.append(node)
-	return bones
-
-
+## Treino: capítulo avulso, sem gravar, com as ferramentas dos dados, e a
+## sala de teste.
 func _check_training() -> void:
 	get_tree().change_scene_to_file(Flow.TRAINING_SCENE)
 	await _frames(20)
 	print("TREINO: -> ", _scene_name())
 	await _press("Capítulo 2")
 	await _frames(10)
-	var chapter: Node = get_tree().current_scene
-	var player: Player = chapter.get("_player")
+	var chapter := _scene() as Chapter
+	var player := chapter.player()
 	print(
 		(
 			"TREINO: capítulo 2 -> %s, contínuo %s, chama %s, chama forte %s, vida %d"
@@ -538,30 +466,9 @@ func _check_training() -> void:
 	print("TREINO: sala de teste -> ", _scene_name())
 
 
-## Tutorial: o antigo capítulo 1, avulso, a partir do treino, sem gravar.
-func _check_tutorial() -> void:
-	get_tree().change_scene_to_file(Flow.TRAINING_SCENE)
-	await _frames(10)
-	await _press("Dungeon de teste")
-	await _frames(10)
-	var chapter: Node = get_tree().current_scene
-	var player: Player = chapter.get("_player")
-	print(
-		(
-			"TUTORIAL: -> %s, nome %s, contínuo %s, bomba %s"
-			% [
-				_scene_name(),
-				chapter.call("mode_text"),
-				Progress.active,
-				player.has_tool(Item.Id.BOMB)
-			]
-		)
-	)
-
-
-## Continuar: o jogo salvo volta ao mundo com os capítulos vencidos.
+## A volta ao mundo com o progresso da sessão: os capítulos vencidos. O arquivo tem um teste
+## próprio (tools/save_test.gd).
 func _check_continue() -> void:
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)
@@ -577,43 +484,64 @@ func _check_continue() -> void:
 	)
 
 
-## A dungeon de teste a partir do mundo: o jogo novo começa na clareira do
-## sul, com as placas de mensagem no chão, a entrada 0 leva à dungeon de teste
-## como treino (sem as ferramentas nem a vida do jogo), a placa de mensagem
-## mostra o texto só com o personagem em cima e sem parar o jogo, e vencer
-## grava a dungeon como vencida sem mudar ferramentas nem vida.
-func _check_practice() -> void:
+## Entre duas placas vizinhas só um texto aparece, o da que ele pisou primeiro.
+## Ao sair dela, vem o da outra.
+func _check_neighbor_plates(first: MessagePlate, second: MessagePlate, player: Player) -> void:
+	player.global_position = first.global_position
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	player.global_position = (first.global_position + second.global_position) / 2.0
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	var between: Array = [first.get("_shown"), second.get("_shown")]
+	player.global_position = second.global_position
+	await _frames(MessagePlate.FADE_TICKS + 5)
+	var after: Array = [first.get("_shown"), second.get("_shown")]
+	print("INÍCIO: entre duas placas %s, na segunda %s" % [between, after])
+
+
+## O mundo de um jogo novo: o Giorgino na clareira do sul, com as placas de mensagem no chão,
+## e o texto de uma placa só, a que está debaixo dele.
+func _check_world_start() -> void:
 	Progress.start_new()
-	Progress.tools = Item.bit(Item.Id.BOMB)
-	Progress.max_health = 10
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
-	var world: Node = get_tree().current_scene
-	var player: Player = world.get("_player")
+	var world := _scene()
+	var player := Player.find(get_tree())
 	var world_map: ChapterMap = world.get("map")
-	var start := (Vector2(world_map.find("@")) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	var start := ChapterMap.center_of(world_map.find("@"))
 	var world_plates: Array = world.get("_plates")
 	print(
 		(
-			"TESTE: jogo novo no início %s, placas no mundo %d, entrada 0 modo %d"
-			% [
-				player.global_position.distance_to(start) < 4.0,
-				world_plates.size(),
-				_entrance(0).mode
-			]
+			"INÍCIO: jogo novo no início %s, placas no mundo %d"
+			% [player.global_position.distance_to(start) < 4.0, world_plates.size()]
 		)
 	)
-	await _walk_into(_entrance(0), player)
+	await _check_neighbor_plates(world_plates[0], world_plates[1], player)
+
+
+## O tutorial, que só se abre no menu do título (pedido de Marcelo em 2026-12-26): avulso, com
+## as ferramentas e a vida dele mesmo, sem mudar a partida em curso nem a salva. A placa de
+## mensagem mostra o texto só com o personagem em cima e sem parar o jogo, e do fim se volta
+## ao menu.
+func _check_tutorial() -> void:
+	Progress.start_new()
+	Progress.tools = Item.bit(Item.Id.BOMB)
+	Progress.max_health = 10
+	SaveGame.save(get_tree())
+	var saved := FileAccess.get_file_as_string(SaveGame.path)
+	var before := Progress.snapshot()
+	Flow.go_to_title(get_tree())
 	await _frames(20)
-	var chapter: Node = get_tree().current_scene
-	player = chapter.get("_player")
+	await _press("Tutorial")
+	await _frames(20)
+	var chapter := _scene() as Chapter
+	var player := chapter.player()
 	print(
 		(
-			"TESTE: entrada 0 -> %s, %s, treino %s, bomba %s, vida %d"
+			"TUTORIAL: do menu -> %s, nome %s, contínuo %s, bomba %s, vida %d"
 			% [
 				_scene_name(),
-				chapter.call("mode_text"),
-				Progress.practice,
+				chapter.mode_text(),
+				Progress.active,
 				player.has_tool(Item.Id.BOMB),
 				player.max_health,
 			]
@@ -636,26 +564,20 @@ func _check_practice() -> void:
 	await _frames(MessagePlate.FADE_TICKS + 5)
 	print(
 		(
-			"TESTE: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
+			"TUTORIAL: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
 			% [plates.size(), empty, shown, running, plate.get("_shown") == 0]
 		)
 	)
 	await _play(ChapterData.TUTORIAL)
 	await _frames(60)
-	await _press("Voltar ao mundo")
-	world = get_tree().current_scene
-	player = world.get("_player")
-	var entrance := _entrance(0)
+	await _press("Menu")
 	print(
 		(
-			"TESTE: vencida %s, -> %s, na entrada %s, ferramentas %d, vida %d, modo %d"
+			"TUTORIAL: vencido -> %s, a partida não mudou %s, nem a salva %s"
 			% [
-				Progress.is_done(ChapterData.TUTORIAL),
 				_scene_name(),
-				entrance != null and player.global_position == entrance.exit_position(),
-				Progress.tools,
-				Progress.max_health,
-				entrance.mode if entrance else -1,
+				Progress.snapshot() == before,
+				FileAccess.get_file_as_string(SaveGame.path) == saved,
 			]
 		)
 	)
@@ -668,9 +590,7 @@ func _check_logic() -> void:
 	for chapter: int in range(0, ChapterData.count() + 1):
 		var data := ChapterData.load_number(chapter)
 		var logic := ChapterLogic.new(data)
-		var tools := 0
-		for id: int in data.starting_tools:
-			tools |= Item.bit(id)
+		var tools := Item.bits(data.starting_tools)
 		var spheres: Array[String] = []
 		for sphere: Array in logic.spheres(data.items, tools):
 			spheres.append(",".join(PackedStringArray(sphere)))
@@ -712,7 +632,7 @@ func _check_randomized() -> void:
 	await _frames(10)
 	await _press("Randomizado")
 	var field: SeedField = null
-	for node: Node in get_tree().current_scene.find_children("*", "SeedField", true, false):
+	for node: Node in _scene().find_children("*", "SeedField", true, false):
 		field = node as SeedField
 	field.value = 123456
 	await _press("Jogar")
@@ -727,12 +647,12 @@ func _check_randomized() -> void:
 			% [_scene_name(), Progress.seed, Progress.active, modes]
 		)
 	)
-	var player: Player = get_tree().current_scene.get("_player")
+	var player := Player.find(get_tree())
 	await _walk_into(_entrance(3), player)
-	var chapter: Node = get_tree().current_scene
-	player = chapter.get("_player")
+	var chapter := _scene() as Chapter
+	player = chapter.player()
 	var chest: Chest = null
-	for candidate: Chest in chapter.get("_chests"):
+	for candidate: Chest in chapter.chests():
 		if candidate.item in Randomizer.PROGRESSION or candidate.item == Item.Id.HEART:
 			chest = candidate
 			break
@@ -742,14 +662,14 @@ func _check_randomized() -> void:
 	await _frames(4)
 	chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(4)
-	var recorded := Progress.was_opened(3, location)
+	var recorded := Progress.was_opened(3, chest)
 	Flow.leave_chapter(get_tree())
 	await _frames(10)
-	player = get_tree().current_scene.get("_player")
+	player = Player.find(get_tree())
 	await _walk_into(_entrance(3), player)
-	chapter = get_tree().current_scene
+	chapter = _scene() as Chapter
 	var reopened := false
-	for candidate: Chest in chapter.get("_chests"):
+	for candidate: Chest in chapter.chests():
 		if candidate.location_id == location:
 			reopened = candidate.is_open
 	print(
@@ -758,7 +678,6 @@ func _check_randomized() -> void:
 			% [location, item_name, recorded, reopened, Progress.tools]
 		)
 	)
-	# Não há arquivo de salvamento: a volta ao mundo usa o estado da sessão.
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(20)
@@ -776,23 +695,13 @@ func _check_randomized() -> void:
 
 func _play(chapter_number: int) -> void:
 	get_tree().paused = false
-	RunSettings.chapter = chapter_number
-	get_tree().change_scene_to_file(Flow.CHAPTER_SCENE)
-	await _frames(20)
-	var chapter: Node = get_tree().current_scene
-	print("--- capítulo %d: %s" % [chapter_number, chapter.call("mode_text")])
-	var player: Player = chapter.get("_player")
-	var map: ChapterMap = chapter.get("map")
+	var chapter := await _enter(chapter_number)
+	print("--- capítulo %d: %s" % [chapter_number, chapter.mode_text()])
+	var player := chapter.player()
+	var map := chapter.map
 	# Baús: encosta e dá a espada em cada um.
-	var opened := 0
-	for chest: Chest in chapter.get("_chests"):
-		player.global_position = chest.global_position + Vector2(0, 28)
-		await _frames(4)
-		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-		await _frames(4)
-		if chest.is_open:
-			opened += 1
-	print("baús abertos: %d/%d  chaves: %d" % [opened, chapter.get("_chests").size(), player.keys])
+	var opened := await _open_chests(chapter)
+	print("baús abertos: %d/%d  chaves: %d" % [opened, chapter.chests().size(), player.keys])
 	for id: int in Item.PERMANENT:
 		player.give_item(id)
 	for _i: int in 8:
@@ -812,8 +721,8 @@ func _play(chapter_number: int) -> void:
 	print("portas abertas: %d" % doors)
 	# Grades: o personagem em cima do interruptor abre as grades da sala só
 	# enquanto fica ali, e o bloco pesado travado nele abre de vez.
-	var room_switches: Dictionary = (chapter as Chapter).gates.room_switches
-	var room_gates: Dictionary = (chapter as Chapter).gates.room_gates
+	var room_switches: Dictionary = chapter.gates.room_switches
+	var room_gates: Dictionary = chapter.gates.room_gates
 	var gates_total := 0
 	var gates_by_player := 0
 	var gates_closed_again := 0
@@ -862,25 +771,24 @@ func _play(chapter_number: int) -> void:
 		)
 	)
 	# Cada sala com atores: o personagem entra e usa tudo.
-	var rooms: Dictionary = (chapter as Chapter).rooms.actors
+	var rooms: Dictionary = chapter.rooms.actors
 	for room: Rect2i in rooms:
 		var cell := _floor_cell(map, room)
 		if cell == Vector2i(-1, -1):
 			print("sala sem chão livre: ", room)
 			continue
-		player.global_position = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+		player.global_position = ChapterMap.center_of(cell)
 		await _frames(10)
 		for step: int in 16:
 			var action: String = ACTIONS[step % ACTIONS.size()]
-			Input.action_press(action)
-			await _frames(4)
-			Input.action_release(action)
+			await _hold(action, 4)
 			await _frames(4)
 		for actor: Node in rooms[room]:
 			if actor is Boss and is_instance_valid(actor):
 				await _beat_boss(actor as Boss)
 		player.health = player.max_health
-	await _frames(30)
+	# A relíquia só se pega depois de saltar do chefe até o meio da sala.
+	await _frames(BossFall.LAST_BLAST + Relic.LEAP_TICKS + 10)
 	var relic: Node = null
 	for node: Node in chapter.get("_objects").get_children():
 		if node is Relic:
@@ -894,7 +802,7 @@ func _play(chapter_number: int) -> void:
 			% [
 				chapter.get("finished"),
 				chapter.get("_end_screen").visible,
-				chapter.call("visited_rooms").size(),
+				chapter.rooms.visited.size(),
 				GameMath.time_text(Progress.run_ticks),
 			]
 		)
@@ -902,40 +810,13 @@ func _play(chapter_number: int) -> void:
 
 
 func _beat_boss(boss: Boss) -> void:
-	var kinds := [
-		Hit.Kind.BLAST,
-		Hit.Kind.FIRE,
-		Hit.Kind.STRONG_FIRE,
-		Hit.Kind.SWORD,
-		Hit.Kind.SWORD,
-		Hit.Kind.BLAST,
-	]
-	var guard := 0
-	# Os chefes das dungeons 4 a 8 só caem do jeito deles (o osso na cara, o
-	# anel apagado pela ventarola, pousada, arrancada pela guia), que os testes
-	# próprios conferem pelos botões. Aqui eles caem direto.
-	var special := (
-		boss is GuardDog
-		or boss is Scarecrow
-		or boss is Gargoyle
-		or boss is DrillMole
-		or boss is IronKing
-	)
-	while boss.health > 0 and guard < 400 and not special:
-		for kind: int in kinds:
-			boss.take_hit(1, Vector2.DOWN, kind)
-			await _frames(2)
-		guard += 1
-	if special and boss.health > 0:
-		boss.health = 0
-		boss.call("_die")
-		await _frames(2)
+	await _beat(boss)
 	print("chefe %s vencido: %s (vida %d)" % [boss.name, boss.health <= 0, boss.health])
 
 
 ## Casa de chão mais perto do centro da sala, que pode ter mais de uma tela.
 func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
-	var center := (room.position * 2 + room.size) * Vector2i(20, 10) / 2
+	var center := room.get_center()
 	for radius: int in 20:
 		for dy: int in range(-radius, radius + 1):
 			for dx: int in range(-radius, radius + 1):
@@ -945,23 +826,13 @@ func _floor_cell(map: ChapterMap, room: Rect2i) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Barramentos, um arquivo para cada efeito da tabela, nenhum arquivo sobrando
-## e a música local, se houver.
+## Barramentos e a música do mundo. As outras faixas e os efeitos têm testes próprios
+## (tools/music_test.gd e tools/sfx_test.gd).
 func _check_audio() -> void:
 	var buses := [AudioServer.get_bus_index(&"Music"), AudioServer.get_bus_index(&"Sfx")]
 	print("ÁUDIO: barramentos Music e Sfx em ", buses)
-	var sfx: Node = get_tree().root.get_node("Sfx")
-	var sounds: Dictionary = sfx.get("SOUNDS")
-	var streams: Dictionary = sfx.get("_streams")
-	var missing := []
-	for sound: StringName in sounds:
-		if streams.get(sound) == null:
-			missing.append(sound)
-	var extra := []
-	for file: String in ResourceLoader.list_directory("res://audio/sfx"):
-		if file.ends_with(".wav") and not sounds.has(StringName(file.get_basename())):
-			extra.append(file)
-	print("ÁUDIO: %d efeitos, sem arquivo: %s, sem uso: %s" % [sounds.size(), missing, extra])
+	# A faixa do título ainda está sumindo.
+	await _frames(30)
 	var music: AudioStreamPlayer = get_tree().root.get_node("Music").get("_player")
 	var track := music.stream.resource_path if music.stream else "<nenhuma>"
 	print("ÁUDIO: música %s, tocando: %s" % [track, music.playing])

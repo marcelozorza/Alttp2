@@ -3,8 +3,8 @@ extends RefCounted
 ## Dados de um capítulo, lidos das constantes do arquivo de dados dele: o mapa
 ## em texto, o tipo de cada bloqueio, o item de cada baú e, se houver, as
 ## ferramentas com que o personagem chega (STARTING_TOOLS), que nos capítulos
-## seguintes ao 1 são as ferramentas que os anteriores dão, e as salas maiores que
-## uma tela (ROOMS), retângulos em salas de 20 por 10 casas.
+## seguintes ao 1 são as ferramentas que os anteriores dão, e as salas que fogem
+## da grade de telas de 20 por 10 casas (ROOMS), retângulos em casas, com as paredes.
 ##
 ## O tutorial é o antigo capítulo 1, jogado fora do mundo, e tem o número 0.
 ##
@@ -16,11 +16,10 @@ extends RefCounted
 ## que o gerador de seeds lê pela mesma lógica (progression/chapter_logic.gd).
 
 ## Arquivo de dados de cada capítulo, na ordem do mundo. Precisa ser preload: o
-## nome da classe não vale como constante dentro de uma lista. Os capítulos 4 a
-## 7 (canil, moinho, torre suspensa e mina) entraram em 2026-12-04, vindos das
-## dungeons de teste -8 a -11. O fim de jogo, o sorteio das sementes e o
-## treino contam por esta lista: o capítulo 8 entra com uma linha aqui e a
-## entrada dele no mundo (tools/art/overworld_world.py).
+## nome da classe não vale como constante dentro de uma lista. O fim de jogo, o
+## sorteio das sementes e o treino contam por esta lista: um capítulo novo
+## entra com uma linha aqui e a entrada dele no mundo
+## (tools/pixel/world/place.py).
 const SOURCES := [
 	preload("res://world/chapter_one/chapter_one_data.gd"),
 	preload("res://world/chapter_two/chapter_two_data.gd"),
@@ -64,25 +63,34 @@ var blocks := {}
 var items := {}
 ## Ferramentas com que o personagem chega, como Item.Id.
 var starting_tools: Array = []
-## Salas maiores que uma tela, como Rect2i em unidades de sala. As outras
-## salas têm uma tela.
+## Salas de tamanho e lugar próprios, como Rect2i em casas. O resto do mapa se divide
+## em salas de uma tela.
 var rooms: Array = []
 ## Casa do chefe e as ferramentas que ele exige, como Item.Id.
 var goal := ""
 var goal_tools: Array = []
-## Tema de cada sala de uma tela (Vector2i para nome de tema), quando o
+## Tema de cada sala, pela primeira casa dela (Vector2i para nome de tema), quando o
 ## capítulo mistura temas, como a galeria. Vazio, o tema vem do número.
 var room_themes := {}
 ## Texto de cada placa de mensagem ("?" no mapa), pela casa dela.
 var messages := {}
 ## O personagem não perde vida, como na galeria.
 var no_damage := false
-## Levas de inimigos de uma arena, pela tela dela: cada leva é um texto com
+## Levas de inimigos de uma arena, por uma casa dela: cada leva é um texto com
 ## um caractere de inimigo por marcador de nascimento.
 var waves := {}
+## O que somar à casa de um buraco que leva ao andar de baixo (MapLegend.DROP) para
+## achar onde se cai (DROPS), pela primeira casa da sala do buraco.
+var drops := {}
+## As pontas de escada que levam para baixo (WAYS_DOWN), pela primeira casa delas. As
+## outras levam para cima.
+var ways_down: Array = []
 ## Ferramentas que uma vaga exige além da regra do tipo dela (SLOT_TOOLS),
-## como Item.Id, pela vaga: as tochas que só o osso alcança, por exemplo.
+## como Item.Id, pela vaga: as tochas que só o frisbee alcança, por exemplo.
 var slot_tools := {}
+## O golpe em qualquer guizo troca as barreiras da dungeon inteira, e não só as da
+## sala dele (ONE_CRYSTAL).
+var one_crystal := false
 
 
 ## Verdadeiro para as dungeons de teste do menu (TEST_SOURCES).
@@ -103,8 +111,8 @@ static func hearts_before(chapter: int) -> int:
 		return 0
 	var hearts := 0
 	for index: int in chapter - 1:
-		var items: Dictionary = (SOURCES[index] as Script).get_script_constant_map()["ITEMS"]
-		for id: int in items.values():
+		var prizes: Dictionary = (SOURCES[index] as Script).get_script_constant_map()["ITEMS"]
+		for id: int in prizes.values():
 			if id == Item.Id.HEART:
 				hearts += 1
 	return hearts
@@ -118,8 +126,8 @@ static func load_number(chapter: int) -> ChapterData:
 		return from_source(TUTORIAL_SOURCE, TUTORIAL)
 	if TEST_SOURCES.has(chapter):
 		return from_source(TEST_SOURCES[chapter], chapter)
-	var number := clampi(chapter, 1, SOURCES.size())
-	return from_source(SOURCES[number - 1], number)
+	var known := clampi(chapter, 1, SOURCES.size())
+	return from_source(SOURCES[known - 1], known)
 
 
 ## Lê as constantes de um arquivo de dados. Os testes usam esta função para
@@ -139,5 +147,8 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.messages = constants.get("MESSAGES", {})
 	data.no_damage = constants.get("NO_DAMAGE", false)
 	data.waves = constants.get("WAVES", {})
+	data.ways_down = constants.get("WAYS_DOWN", [])
+	data.drops = constants.get("DROPS", {})
 	data.slot_tools = constants.get("SLOT_TOOLS", {})
+	data.one_crystal = constants.get("ONE_CRYSTAL", false)
 	return data

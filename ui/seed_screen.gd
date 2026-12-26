@@ -5,6 +5,9 @@ extends Control
 ## jogo em qualquer cópia. Jogar começa um jogo novo no mundo, com todas as
 ## entradas abertas e os itens da seed.
 
+## Escurece o cenário do título, que fica de fundo.
+const SHADE := Color(0.06, 0.04, 0.14, 0.45)
+
 var _field: SeedField
 var _play: Button
 ## Botões da tela comum e os da digitação, que nunca aparecem juntos.
@@ -16,16 +19,16 @@ var _kept_seed := 0
 
 func _ready() -> void:
 	Progress.active = false
-	var column := MenuKit.centered_column(self, Color("1b1926"))
-	column.add_child(MenuKit.label("Randomizado", 32))
+	Music.play(&"title")
+	add_child(TitleArt.new(true))
+	var column := MenuKit.centered_column(self, SHADE, "Randomizado")
 	column.add_child(
 		MenuKit.label(
 			(
 				"As mesmas dungeons, com os itens embaralhados pela semente.\n"
 				+ "O mesmo número dá o mesmo jogo em qualquer cópia.\n"
 				+ "O item que falta numa dungeon pode estar em outra: todas estão abertas."
-			),
-			16
+			)
 		)
 	)
 	_field = SeedField.new()
@@ -42,17 +45,21 @@ func _ready() -> void:
 	# Na digitação o campo usa as quatro direções, então não há botão para
 	# alcançar: confirmar fecha a digitação e cancelar devolve a semente.
 	_entry = [
-		MenuKit.label("Esquerda e direita escolhem o dígito, cima e baixo mudam.", 16),
-		MenuKit.label("B confirma.", 16),
+		MenuKit.label("Esquerda e direita escolhem o dígito, cima e baixo mudam."),
+		MenuKit.label("B confirma."),
 	]
 	for control: Control in _menu + _entry:
 		column.add_child(control)
 	_field.confirmed.connect(_on_typed)
 	_show_entry(false)
+	# A digitação tem menos linhas. O painel encolhe só por baixo, e o número não sai do lugar.
+	var block := column.get_parent().get_parent() as Control
+	block.custom_minimum_size = block.get_combined_minimum_size()
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
+		Sfx.play(&"menu_close")
 		if _field.focus_mode == Control.FOCUS_ALL:
 			_on_type_cancelled()
 		else:
@@ -78,7 +85,7 @@ func _show_entry(typing: bool) -> void:
 
 func _on_play() -> void:
 	Progress.start_seed(maxi(_field.value, Randomizer.MIN_SEED))
-	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
+	Flow.open(get_tree(), Flow.OVERWORLD_SCENE)
 
 
 func _on_reroll() -> void:
@@ -102,4 +109,4 @@ func _on_type_cancelled() -> void:
 
 
 func _on_back() -> void:
-	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
+	Flow.open(get_tree(), Flow.TITLE_SCENE)

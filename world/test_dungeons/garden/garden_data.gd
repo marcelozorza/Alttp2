@@ -118,21 +118,21 @@ const ITEMS := {
 
 ## Tema de cada sala de uma tela, pela posição da sala: musgo em todas.
 const ROOM_THEMES := {
-	Vector2i(3, 0): "moss",
-	Vector2i(4, 0): "moss",
-	Vector2i(1, 1): "moss",
-	Vector2i(2, 1): "moss",
-	Vector2i(3, 1): "moss",
-	Vector2i(4, 1): "moss",
-	Vector2i(0, 2): "moss",
-	Vector2i(1, 2): "moss",
-	Vector2i(2, 2): "moss",
-	Vector2i(3, 2): "moss",
-	Vector2i(0, 3): "moss",
-	Vector2i(1, 3): "moss",
-	Vector2i(2, 3): "moss",
-	Vector2i(0, 4): "moss",
-	Vector2i(1, 4): "moss",
+	Vector2i(60, 0): "moss",
+	Vector2i(80, 0): "moss",
+	Vector2i(20, 10): "moss",
+	Vector2i(40, 10): "moss",
+	Vector2i(60, 10): "moss",
+	Vector2i(80, 10): "moss",
+	Vector2i(0, 20): "moss",
+	Vector2i(20, 20): "moss",
+	Vector2i(40, 20): "moss",
+	Vector2i(60, 20): "moss",
+	Vector2i(0, 30): "moss",
+	Vector2i(20, 30): "moss",
+	Vector2i(40, 30): "moss",
+	Vector2i(0, 40): "moss",
+	Vector2i(20, 40): "moss",
 }
 
 ## Casa do alvo da dungeon, o guardião antigo, e as ferramentas que ele

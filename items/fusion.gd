@@ -2,7 +2,7 @@ class_name Fusion
 extends Node2D
 ## Coleira de fusão e as três combinações (decisão de 2026-12-04). A coleira é
 ## passiva: aparece na grade do menu de itens e não vai para botão. Com ela,
-## apertar dois botões de item juntos (Y, X ou A, o segundo até WINDOW_TICKS
+## apertar dois botões de item juntos (quaisquer dois, o segundo até WINDOW_TICKS
 ## ticks depois do primeiro) dispara a combinação dos dois itens, em vez dos
 ## dois itens separados. Sem a coleira, nada muda.
 ##
@@ -32,8 +32,8 @@ extends Node2D
 ##   para a volta de uma plataforma no meio do abismo não passar dela.
 ##
 ## O nó nasce como filho do personagem com a coleira, no primeiro aperto, e
-## desenha o fogo e o rastro do voo. A lógica fica toda aqui, e player.gd só
-## chama as funções estáticas, para o personagem não crescer.
+## desenha o fogo e o rastro do voo. A lógica fica toda aqui, e o personagem só
+## chama as funções estáticas, para não crescer.
 
 enum Combo { NONE, BAZOOKA, FLAMETHROWER, GLIDE }
 
@@ -66,14 +66,17 @@ const FLAME_FAR_HALF_WIDTH := 60.0
 const FLAME_HIT_TICKS := 12
 const FLAME_SPEED_FACTOR := 0.5
 const FLAME_SOUND_TICKS := 18
-const FLAME_FRAMES: Array[Texture2D] = [
-	preload("res://art/flame_jet_1.svg"),
-	preload("res://art/flame_jet_2.svg"),
-	preload("res://art/flame_jet_3.svg"),
+## Até onde vai a luz do jato.
+const FLAME_GLOW := FLAME_REACH * 1.2
+## A fumaça que fica onde o fogo solto se apaga, em rolos que se encostam: a distância do
+## Giorgino e o desvio para o lado, em pixels, e quantos ticks depois de solto cada um aparece.
+const FLAME_SMOKE: Array[Vector3i] = [
+	Vector3i(100, 4, 7), Vector3i(110, -4, 9), Vector3i(118, 5, 11), Vector3i(107, 7, 12)
 ]
-const FLAME_FRAME_TICKS := 3
-const FLAME_SPACING := 18.0
-## Altura do bico de onde o fogo sai, acima dos pés.
+const JET := preload("res://art/flame_jet.res")
+## Distância do bico de onde o fogo sai até o Giorgino, e a altura dele acima
+## dos pés.
+const JET_START := 12.0
 const BODY_HEIGHT := 10.0
 
 ## Voo planado: 10 casas por segundo, por até 12 casas.
@@ -83,12 +86,11 @@ const GLIDE_REACH := 12.0 * ChapterMap.TILE
 ## esta distância a mais, para descer na primeira casa firme.
 const GLIDE_LANDING_SLACK := 0.5 * ChapterMap.TILE
 const GLIDE_LIFT := 8.0
-const GLIDE_TRAIL: Array[Texture2D] = [
-	preload("res://art/glide_trail_1.svg"),
-	preload("res://art/glide_trail_2.svg"),
-]
-const GLIDE_TRAIL_LENGTH := 10
-const GLIDE_TRAIL_STEP := 2
+## Ticks entre um risco de vento e outro no rastro, a que distância atrás dele cada um nasce e
+## os lados do caminho por onde passam, em pixels.
+const GLIDE_TRAIL_STEP := 4
+const GLIDE_TRAIL_GAP := 22.0
+const GLIDE_LANES: Array[float] = [-8.0, 5.0, -2.0, 10.0]
 
 ## Combinação em andamento: o lança-chamas ou o voo planado. A bazuca é
 ## instantânea e não fica aqui.
@@ -101,24 +103,23 @@ var _start_tick := 0
 var _direction := Vector2.DOWN
 ## Botões que mantêm o lança-chamas.
 var _flame_actions: Array[StringName] = []
-var _cone := ConvexPolygonShape2D.new()
+var _sweep := Sweep.new(FLAME_REACH, FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH)
+var _light: Lighting.Source
+## Quando e onde o último fogo foi solto, para ele seguir sozinho até sumir.
+var _loose_tick := -1000
+var _loose_at := Vector2.ZERO
+var _loose_way := Vector2.DOWN
 var _traveled := 0.0
 ## Se o voo planado já passou por cima de um buraco ou abismo.
 var _crossed := false
 var _lift := 0.0
-## Posições recentes do voo, no mundo, para o rastro.
-var _trail: Array[Vector2] = []
+## Os riscos de vento do rastro: onde ele estava, no mundo, e o tick.
+var _trail: Array[Vector3] = []
 
 
 func _ready() -> void:
-	_cone.points = PackedVector2Array(
-		[
-			Vector2(0.0, -FLAME_NEAR_HALF_WIDTH),
-			Vector2(FLAME_REACH, -FLAME_FAR_HALF_WIDTH),
-			Vector2(FLAME_REACH, FLAME_FAR_HALF_WIDTH),
-			Vector2(0.0, FLAME_NEAR_HALF_WIDTH),
-		]
-	)
+	_sweep.over_torches = true
+	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.15)
 
 
 ## Itens que os botões de item usam neste tick, um por botão. Sem a coleira,
@@ -188,11 +189,11 @@ static func combo_ready(player: Player, combo: Combo) -> bool:
 	match combo:
 		Combo.BAZOOKA:
 			return (
-				player.charges_left(Item.Id.BOMB) >= 1
-				and player.charges_left(Item.Id.FIRE) >= BAZOOKA_FIRE_COST
+				player.belt.charges_left(Item.Id.BOMB) >= 1
+				and player.belt.charges_left(Item.Id.FIRE) >= BAZOOKA_FIRE_COST
 			)
 		Combo.FLAMETHROWER:
-			return player.charges_left(Item.Id.FIRE) >= 1
+			return player.belt.charges_left(Item.Id.FIRE) >= 1
 	return true
 
 
@@ -223,16 +224,6 @@ static func speed_factor(player: Player) -> float:
 	if fusion != null and fusion.active == Combo.FLAMETHROWER:
 		return FLAME_SPEED_FACTOR
 	return 1.0
-
-
-## Diz se o ponto está no cone de fogo que sai de origin na direção dada.
-static func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
-	var offset := point - origin
-	var along := offset.dot(direction)
-	if along <= 0.0 or along > FLAME_REACH:
-		return false
-	var half_width := lerpf(FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH, along / FLAME_REACH)
-	return absf(offset.dot(direction.orthogonal())) <= half_width
 
 
 static func _items_of(actions: Array[StringName]) -> Array[int]:
@@ -307,39 +298,32 @@ func _start(player: Player, combo: Combo) -> void:
 			_start_glide(player)
 
 
-## Nega a combinação como player.gd nega uma ferramenta sem carga.
-func _deny(player: Player, id: int) -> void:
-	player.denied_tool = id
-	player.denied_tick = Clock.tick
-	Sfx.play(&"bump")
-
-
 func _fire_bazooka(player: Player) -> void:
-	if player.bomb_supply.left(player.bomb_charges) < 1:
-		_deny(player, Item.Id.BOMB)
+	var belt := player.belt
+	if not belt.demand(Item.Id.BOMB) or not belt.demand(Item.Id.FIRE, BAZOOKA_FIRE_COST):
 		return
-	if player.fire_supply.left(player.fire_charges) < BAZOOKA_FIRE_COST:
-		_deny(player, Item.Id.FIRE)
-		return
-	player.bomb_supply.spend(Clock.tick)
-	for _i: int in BAZOOKA_FIRE_COST:
-		player.fire_supply.spend(Clock.tick)
+	belt.spend(Item.Id.BOMB)
+	belt.spend(Item.Id.FIRE, BAZOOKA_FIRE_COST)
 	var rocket := RocketBomb.new()
 	rocket.direction = player.facing
 	rocket.shooter = player
 	rocket.position = player.position + player.facing * 18.0
 	player.get_parent().add_child(rocket)
+	player.art.gesture(&"spit")
 	Sfx.play(&"bazooka_shot")
 
 
 func _start_flame(player: Player) -> void:
-	if player.fire_supply.left(player.fire_charges) < 1:
-		_deny(player, Item.Id.FIRE)
+	if not player.belt.demand(Item.Id.FIRE):
 		return
-	player.fire_supply.spend(Clock.tick)
+	player.belt.spend(Item.Id.FIRE)
 	active = Combo.FLAMETHROWER
 	_start_tick = Clock.tick
+	_trail.clear()
 	_direction = player.facing
+	# De costas para a câmera, o fogo sai por trás dele.
+	player.move_child(self, 0 if _direction == Vector2.UP else -1)
+	_shine(FLAME_GLOW, Vector2.ZERO, _direction)
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
 	Sfx.play(&"flamethrower")
 
@@ -351,6 +335,8 @@ func _start_glide(player: Player) -> void:
 	_traveled = 0.0
 	_crossed = false
 	_trail.clear()
+	player.move_child(self, 0)
+	player.leap.kick_dust()
 	player.floating_sources += 1
 	Sfx.play(&"glide")
 
@@ -363,8 +349,11 @@ func _physics_process(delta: float) -> void:
 		Combo.GLIDE:
 			_update_glide(player, delta)
 	_update_lift(player)
-	if active != Combo.NONE or not _trail.is_empty():
-		if active != Combo.GLIDE and not _trail.is_empty():
+	var is_fading := Clock.tick - _loose_tick <= JET.duration(&"fade")
+	if is_fading and active != Combo.FLAMETHROWER:
+		_dim(Clock.tick - _loose_tick)
+	if active != Combo.NONE or is_fading or not _trail.is_empty():
+		while not _trail.is_empty() and Clock.tick - int(_trail[0].z) >= Wind.GUST_LIFE:
 			_trail.pop_front()
 		queue_redraw()
 
@@ -381,17 +370,18 @@ func _exit_tree() -> void:
 func _update_flame(player: Player) -> void:
 	var age := Clock.tick - _start_tick
 	if not _keeps_flaming(player) or age >= GameMath.ticks(FLAME_TIME):
-		_stop()
+		_stop_flame()
 		return
 	var charge_ticks := GameMath.ticks(FLAME_CHARGE_TIME)
 	if age > 0 and age % charge_ticks == 0:
-		if player.fire_supply.left(player.fire_charges) <= 0:
-			_stop()
+		if player.belt.charges_left(Item.Id.FIRE) <= 0:
+			_stop_flame()
 			return
-		player.fire_supply.spend(Clock.tick)
+		player.belt.spend(Item.Id.FIRE)
 	if age % FLAME_SOUND_TICKS == FLAME_SOUND_TICKS - 1:
 		Sfx.play(&"flamethrower")
 	_direction = player.facing
+	_shine(FLAME_GLOW, Vector2.ZERO, _direction)
 	_burn(player, age % FLAME_HIT_TICKS == 0)
 
 
@@ -403,61 +393,41 @@ func _keeps_flaming(player: Player) -> bool:
 	return not player.is_dead() and not player.is_airborne()
 
 
-func _stop() -> void:
+func _stop_flame() -> void:
 	active = Combo.NONE
+	_loose_tick = Clock.tick
+	_loose_at = global_position
+	_loose_way = _direction
+	for i: int in FLAME_SMOKE.size():
+		var place := FLAME_SMOKE[i]
+		var at := _direction * place.x + _direction.orthogonal() * place.y
+		var puff := RocketBomb.PUFFS[i % RocketBomb.PUFFS.size()]
+		at += global_position - Vector2(0.0, BODY_HEIGHT)
+		OneShot.spawn(self, RocketBomb.SMOKE, puff, at, false, place.z)
+
+
+## O fogo solto ilumina enquanto queima. Sem a luz, ele ficava cinza no escuro.
+func _dim(age: int) -> void:
+	var gone := float(age) / JET.duration(&"fade")
+	var drift := _loose_way * FLAME_REACH * 0.35 * gone
+	_shine(FLAME_GLOW * (1.0 - gone * gone), to_local(_loose_at) + drift, _loose_way)
+
+
+## A luz do fogo de quem está em feet, no meio do jato.
+func _shine(reach: float, feet: Vector2, way: Vector2) -> void:
+	if _light:
+		_light.radius = reach
+		_light.at = feet + way * FLAME_REACH * 0.5 - Vector2(0.0, BODY_HEIGHT)
 
 
 ## Queima o que está no cone e à vista. O gelo eterno esquenta todo tick, e o
 ## resto recebe o fogo forte a cada FLAME_HIT_TICKS.
 func _burn(player: Player, hits: bool) -> void:
-	var origin := player.global_position
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _cone
-	query.transform = Transform2D(_direction.angle(), origin)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
-	var handled: Array[Object] = []
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 32):
-		var target: Object = result["collider"]
-		if target in handled:
-			continue
-		handled.append(target)
-		if not _in_sight(player, target as Node2D):
-			continue
+	for target: Object in _sweep.targets(player, _direction):
 		if target.has_method("scorch"):
 			target.call("scorch")
 		elif hits and target.has_method("take_hit"):
 			target.call("take_hit", 1, _direction, Hit.Kind.STRONG_FIRE)
-
-
-## Diz se nada parado fica entre o personagem e o alvo. Paredes e bloqueios
-## seguram o fogo. Corpos que se movem e as tochas, que são baixas, não.
-func _in_sight(player: Player, target: Node2D) -> bool:
-	if not target:
-		return false
-	var aim := target.global_position + Vector2(0.0, -2.0)
-	var obstacle := target as Obstacle
-	if obstacle:
-		aim = obstacle.global_position + obstacle.size / 2.0
-	var excluded: Array[RID] = [player.get_rid()]
-	var body := target as CollisionObject2D
-	if body:
-		excluded.append(body.get_rid())
-	var space := get_world_2d().direct_space_state
-	for _i: int in 8:
-		var query := PhysicsRayQueryParameters2D.create(
-			player.global_position + Vector2(0.0, -1.0), aim, Layers.SCENERY
-		)
-		query.exclude = excluded
-		var hit := space.intersect_ray(query)
-		if hit.is_empty():
-			return true
-		var blocker: Object = hit["collider"]
-		if not (blocker is MomentumBody or blocker is TimedTorch):
-			return false
-		excluded.append((blocker as CollisionObject2D).get_rid())
-	return true
 
 
 # Voo planado -------------------------------------------------------------------
@@ -475,9 +445,8 @@ func _update_glide(player: Player, delta: float) -> void:
 	var collision := player.move_and_collide(_direction * length)
 	_traveled += length
 	if Clock.tick % GLIDE_TRAIL_STEP == 0:
-		_trail.append(player.global_position)
-		if _trail.size() > GLIDE_TRAIL_LENGTH:
-			_trail.pop_front()
+		var place := player.global_position
+		_trail.append(Vector3(place.x, place.y, Clock.tick))
 	if collision or _traveled >= reach or _over_landing(player):
 		_land(player)
 
@@ -507,18 +476,17 @@ func _landing_ahead(player: Player) -> bool:
 func _land(player: Player) -> void:
 	active = Combo.NONE
 	player.floating_sources -= 1
-	if not player.is_dead():
-		Sfx.play(&"land")
 
 
 ## O desenho sobe GLIDE_LIFT pixels no voo. O personagem posicionou o desenho
 ## neste tick, e a coleira, filha dele, roda depois.
 func _update_lift(player: Player) -> void:
+	var was_up := _lift > 0.0
 	_lift = move_toward(_lift, GLIDE_LIFT if active == Combo.GLIDE else 0.0, 2.0)
 	if _lift > 0.0:
-		var visual := player.get_node_or_null(^"Visual") as Node2D
-		if visual:
-			visual.position.y -= _lift
+		player.art.position.y -= _lift
+	elif was_up:
+		player.leap.touch_down()
 
 
 # Desenho -------------------------------------------------------------------------
@@ -527,39 +495,31 @@ func _update_lift(player: Player) -> void:
 func _draw() -> void:
 	_draw_trail()
 	if active == Combo.FLAMETHROWER:
-		_draw_flame()
+		var age := Clock.tick - _start_tick
+		var rise := JET.duration(&"start")
+		if age < rise:
+			_draw_jet(&"start", age, Vector2.ZERO, _direction)
+		else:
+			_draw_jet(&"burn", age - rise, Vector2.ZERO, _direction)
+	elif Clock.tick - _loose_tick < JET.duration(&"fade"):
+		_draw_jet(&"fade", Clock.tick - _loose_tick, to_local(_loose_at), _loose_way)
 
 
-## Rastro do voo: sopros claros nas posições recentes, os mais velhos menores.
+## Rastro do voo: riscos de vento, os da ventarola, que nascem atrás dele e quase o alcançam.
 func _draw_trail() -> void:
-	var count := _trail.size()
-	for i: int in count:
-		var point := to_local(_trail[i]) + Vector2(0.0, -_lift * 0.5)
-		if point.length() < 10.0:
-			continue
-		var texture := GLIDE_TRAIL[(i + Clock.tick / 4) % GLIDE_TRAIL.size()]
-		var fade := float(i + 1) / count
-		var size := texture.get_size() * (0.5 + 0.5 * fade)
-		var rect := Rect2((point - size / 2.0).floor(), size)
-		draw_texture_rect(texture, rect, false, Color(1.0, 1.0, 1.0, 0.4 + 0.6 * fade))
+	for mark: Vector3 in _trail:
+		var number := int(mark.z) / GLIDE_TRAIL_STEP
+		var place := to_local(Vector2(mark.x, mark.y)) - Vector2(0.0, GLIDE_LIFT)
+		var lane := Vector2(-GLIDE_TRAIL_GAP, GLIDE_LANES[number % GLIDE_LANES.size()])
+		var at := place.rotated(-_direction.angle()) + lane
+		Wind.streak(self, _direction, number, Clock.tick - int(mark.z), at)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## Labaredas correndo pelo cone, em três faixas que se abrem com a distância.
-## O desenho aponta para a direita e gira para a frente.
-func _draw_flame() -> void:
-	draw_set_transform(Vector2(0.0, -BODY_HEIGHT), _direction.angle())
-	var age := Clock.tick - _start_tick
-	for lane: int in range(-1, 2):
-		var along := fmod(age * 6.0 + lane * 7.0, FLAME_SPACING) + 10.0
-		while along < FLAME_REACH:
-			var grow := along / FLAME_REACH
-			var spread := lerpf(FLAME_NEAR_HALF_WIDTH, FLAME_FAR_HALF_WIDTH, grow) * 0.6
-			var frame := posmod(
-				floori(float(age) / FLAME_FRAME_TICKS) + lane + int(along / FLAME_SPACING), 3
-			)
-			var texture := FLAME_FRAMES[frame]
-			var size := texture.get_size() * (0.7 + 0.8 * grow)
-			var center := Vector2(along, lane * spread)
-			draw_texture_rect(texture, Rect2((center - size / 2.0).floor(), size), false)
-			along += FLAME_SPACING
-	draw_set_transform(Vector2.ZERO)
+## O fogo sai do bico, à frente de quem está em feet, e aponta para onde ele
+## olhava.
+func _draw_jet(clip: StringName, age: int, feet: Vector2, way: Vector2) -> void:
+	var nozzle := feet + way * JET_START - Vector2(0.0, BODY_HEIGHT)
+	draw_set_transform_matrix(Transform2D(way.angle(), ArtTexture.pixel(nozzle)))
+	JET.draw(self, JET.frame(clip, age))
+	draw_set_transform_matrix(Transform2D.IDENTITY)

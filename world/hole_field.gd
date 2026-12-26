@@ -7,7 +7,7 @@ extends Node2D
 ## O buraco não tem colisão para o personagem nem para os inimigos comuns. O
 ## Giorgino cai quando o centro dos pés fica sobre um buraco e ele não está
 ## flutuando (Player.is_floating: pulo, orelhas de voo ou puxão da guia).
-## Caindo, encolhe, perde vida e volta à última casa firme em que pisou (ver
+## Caindo, encolhe, perde vida e volta à última casa de chão em que pisou (ver
 ## Player.fall_into_hole). Uma bomba que cai some, e um inimigo comum que cai
 ## morre sem deixar ossinho. Quem voa (Enemy.hover) passa por cima.
 ##
@@ -17,7 +17,7 @@ extends Node2D
 ## O buraco fica num nível de chão e liga só regiões do mesmo nível, como o
 ## chão comum (tools/check_chapter.py confere). Flutuando sobre um buraco
 ## entre dois chãos altos, o Giorgino segue no alto e desce no chão alto do
-## outro lado. O desenho é do MapView, pintado com o resto do mapa.
+## outro lado. O desenho é do RoomPainter, pintado com o resto da sala.
 ##
 ## O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: a
 ## corrente puxa para baixo. Quem flutua sobre ele cai do mesmo jeito, seja
@@ -25,11 +25,12 @@ extends Node2D
 ## de fusão (Fusion.is_gliding) passa por cima. Para o resto, inclusive bombas,
 ## inimigos e chefes, é um buraco comum.
 ##
+## O buraco que leva ao andar de baixo ("▽", 2026-12-24) derruba como o comum, mas
+## sem dano: o Giorgino cai na casa que fica embaixo dele, no outro andar (DROPS, nos
+## dados do capítulo).
+##
 ## Um só nó por capítulo, criado só quando o mapa tem buraco ou abismo.
 
-## Caracteres do buraco e do abismo no mapa.
-const HOLE := ","
-const ABYSS := "`"
 ## Grupo do nó, para o voo planado (items/fusion.gd) achar os buracos.
 const GROUP := &"hole_fields"
 
@@ -37,33 +38,35 @@ const GROUP := &"hole_fields"
 var cells := {}
 ## Só as casas de abismo.
 var abyss_cells := {}
+## A casa do andar de baixo, por casa de buraco que leva a ele.
+var landings: Dictionary[Vector2i, Vector2i] = {}
 
+var _map: ChapterMap
 var _rooms: ChapterRooms
-## Centro da última casa firme em que o personagem pisou.
+## Centro da última casa de chão em que o personagem pisou, das que servem para voltar
+## (_is_safe).
 var _last_firm := Vector2.INF
 
 
 ## Cria o nó dos buracos do mapa, com as paredes que seguram os chefes, ou
-## nada se o mapa não tem buraco.
-static func build(map: ChapterMap, rooms: ChapterRooms) -> HoleField:
-	var field: HoleField = null
-	for y: int in map.height:
-		for x: int in map.width:
-			var character := map.tile(Vector2i(x, y))
-			if character != HOLE and character != ABYSS:
-				continue
-			if not field:
-				field = HoleField.new()
-			field.cells[Vector2i(x, y)] = true
-			if character == ABYSS:
-				field.abyss_cells[Vector2i(x, y)] = true
-	if not field:
+## nada se o mapa não tem buraco. drops é o DROPS dos dados.
+static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
+	var field := HoleField.new()
+	field.landings = rooms.drop_landings(map, drops)
+	for cell: Vector2i in map.find_all(MapLegend.ABYSS):
+		field.abyss_cells[cell] = true
+	field.cells = field.abyss_cells.duplicate()
+	for cell: Vector2i in map.find_all(MapLegend.HOLE) + map.find_all(MapLegend.DROP):
+		field.cells[cell] = true
+	if field.cells.is_empty():
+		field.free()
 		return null
+	field._map = map
 	field._rooms = rooms
 	var body := StaticBody2D.new()
 	body.collision_layer = Layers.HOLE
 	body.collision_mask = 0
-	MapWalls.build(map, body, HOLE + ABYSS)
+	MapWalls.build(map.cells.filter(map.is_pit), body)
 	field.add_child(body)
 	return field
 
@@ -78,12 +81,9 @@ func is_hole(point: Vector2) -> bool:
 
 func _physics_process(_delta: float) -> void:
 	_check_player()
-	for bomb: Node in get_tree().get_nodes_in_group("bombs"):
-		var body := bomb as Node2D
-		if body and is_hole(body.global_position):
-			body.remove_from_group("bombs")
-			body.queue_free()
-			Sfx.play(&"fall")
+	for bomb: Bomb in get_tree().get_nodes_in_group("bombs"):
+		if is_hole(bomb.global_position):
+			bomb.fall_into_hole()
 	if not _rooms:
 		return
 	for actor: Node in _rooms.actors.get(_rooms.current, []):
@@ -95,17 +95,35 @@ func _physics_process(_delta: float) -> void:
 
 
 func _check_player() -> void:
-	var player := get_tree().get_first_node_in_group("player") as Player
+	var player := Player.find(get_tree())
 	if not player or player.is_dead():
 		return
 	var cell := ChapterMap.cell_of(player.global_position)
 	if not cells.has(cell):
-		if not player.is_airborne():
-			_last_firm = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+		if not player.is_airborne() and _is_safe(cell):
+			_last_firm = ChapterMap.center_of(cell)
 		return
 	if player.is_floating() and not abyss_cells.has(cell):
 		return
 	if abyss_cells.has(cell) and Fusion.is_gliding(player):
 		return
+	if landings.has(cell):
+		# Quem cai logo depois num buraco comum volta para o andar em que está agora.
+		_last_firm = ChapterMap.center_of(landings[cell])
+		player.fall_into_hole(_last_firm, true)
+		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)
+
+
+## Diz se dá para voltar à casa depois de cair. A de uma porta aberta não serve: ela
+## pode fechar durante a queda, e ele voltaria para dentro das barras. A que está no
+## vento também não: ele seria levado de novo para o buraco, sem parar.
+func _is_safe(cell: Vector2i) -> bool:
+	if ChapterMap.is_slot(_map.tile(cell)):
+		return false
+	var center := ChapterMap.center_of(cell)
+	for fan: Fan in get_tree().get_nodes_in_group(Fan.GROUP):
+		if fan.reaches(center):
+			return false
+	return true

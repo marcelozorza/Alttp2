@@ -3,8 +3,8 @@ class_name BoomerangBenchData
 ## jogo: fica em tools/, fora do exe, e só o teste tools/boomerang_test.gd a
 ## abre. São cinco salas de uma tela em fila:
 ##
-## 0. Cristal do outro lado do chão de gelo, e a barreira azul na saída.
-## 1. Olho de pedra e a porta do olho.
+## 0. Guizo do outro lado do chão de gelo, e a barreira azul na saída.
+## 1. Guizo de uma vez só e a porta do guizo roxo.
 ## 2. Duas tochas em fila e a porta amarela: o osso leva o fogo da acesa à
 ##    apagada.
 ## 3. Um minion, para o atordoamento e o ossinho de vida, e uma placa de tempo

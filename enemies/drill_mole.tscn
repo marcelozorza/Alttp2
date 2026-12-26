@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://enemies/drill_mole.gd" id="1_script"]
+[ext_resource type="Script" path="res://enemies/creature_art.gd" id="art"]
+[ext_resource type="Resource" path="res://art/drill_mole.res" id="core"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_base"]
 size = Vector2(52, 22)
@@ -8,6 +10,9 @@ size = Vector2(52, 22)
 [node name="DrillMole" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+music = &"boss_late"
+wake_sound = &"mole_wake"
+warning_sound = &"drill_warn"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0
@@ -16,6 +21,14 @@ sword_factor = 1
 fire_factor = 0
 strong_fire_factor = 0
 blast_factor = 0
+core_sheet = ExtResource("core")
+
+[node name="Art" type="Node2D" parent="."]
+position = Vector2(0, -6)
+script = ExtResource("art")
+sheet = ExtResource("core")
+bar_width = 72.0
+bar_color = Color(0.894, 0.341, 0.31, 1)
 
 [node name="Base" type="CollisionShape2D" parent="."]
 position = Vector2(0, -11)

@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste do moinho dos ventos (world/windmill/windmill_data.gd, a dungeon 5) e
 ## do chefe dele, o espantalho de palha em chamas (enemies/scarecrow.gd),
 ## rodado pelo Godot sem tela, junto com o teste de fumaça
@@ -14,56 +14,26 @@ extends Node
 
 ## O moinho é o capítulo 5 desde 2026-12-04 (era a dungeon de teste -9).
 const NUMBER := 5
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 const FAN_BUTTON := &"item_a"
-## Tela da sala do chefe.
-const BOSS_SCREEN := Vector2i(2, 0)
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
+## Quadros de espera que cobrem o descanso do sopro.
+const RELOAD := 70
+## Primeira casa da sala do chefe.
+const LAIR := Vector2i(56, 44)
 
 
 func _run() -> void:
 	_check_logic()
 	Loadout.assign(FAN_BUTTON, Item.Id.FAN)
 	RunSettings.chapter = NUMBER
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(ChapterData.load_number(NUMBER))
 	_expect(
 		"o moinho abre com o tema do moinho", _chapter.get("_map_view").theme.name == "windmill"
 	)
 	_expect("sem a ventarola no início", not _player.has_tool(Item.Id.FAN))
 	_player.give_item(Item.Id.FAN)
+	_player.invulnerable = true
 	await _check_boss()
-	print("MOINHO: %d conferências, %d falhas" % [_checks, _failures])
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
+	await _finish_checks("MOINHO")
 
 
 ## A lógica do jogo vence o moinho com as ferramentas de chegada, e sem o baú
@@ -71,9 +41,7 @@ func _expect(what: String, passed: bool) -> void:
 func _check_logic() -> void:
 	var data := ChapterData.load_number(NUMBER)
 	var logic := ChapterLogic.new(data)
-	var tools := 0
-	for id: int in data.starting_tools:
-		tools |= Item.bit(id)
+	var tools := Item.bits(data.starting_tools)
 	var spheres: Array[String] = []
 	for sphere: Array in logic.spheres(data.items, tools):
 		spheres.append(",".join(PackedStringArray(sphere)))
@@ -88,15 +56,16 @@ func _check_logic() -> void:
 ## apaga o anel, a espada fere até o fim do ciclo e ele ateia fogo de novo, a
 ## chama acende o anel na hora, o anel volta sozinho e queima quem entra.
 func _check_boss() -> void:
-	var boss := _find_boss()
-	_expect("o espantalho está na sala do chefe", boss != null)
-	if not boss:
+	var found := _in_room(_room_of(LAIR), Scarecrow)
+	_expect("o espantalho está na sala do chefe", not found.is_empty())
+	if found.is_empty():
 		return
+	var boss: Scarecrow = found[0]
 	boss.walk_speed = 0.0
 	boss.approach_time = 5.0
 	boss.charge_speed = 0.0
 	var start := boss.global_position
-	await _go(start + Vector2(0.0, 3.0 * TILE), Vector2.UP)
+	await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
 	_expect("o espantalho acordou com o anel aceso", boss.visible and boss.ring_lit())
 	boss.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("com o anel aceso a espada não fere", boss.health == boss.max_health)
@@ -115,13 +84,22 @@ func _check_boss() -> void:
 	_player.invulnerable = false
 	_player.global_position = boss.global_position + Vector2(0.0, 10.0)
 	var before := _player.health
-	await _frames(2)
-	_expect("o anel queima quem entra", _player.health < before)
-	await _go(start + Vector2(0.0, 3.0 * TILE), Vector2.UP)
+	await _frames(20)
+	_expect("o anel que reacende dá tempo de sair", _player.health == before)
+	await _frames(Scarecrow.RELIGHT_TICKS - 20)
+	_expect("crescido, o anel queima quem ficou", _player.health < before)
+	await _check_cornered(boss)
+	boss.global_position = start
+	# Sem atacar, para a onda não jogar o Giorgino para longe no meio do sopro.
+	boss.approach_time = 600.0
 	var cycles := 0
 	while boss.health > 0 and cycles < 8:
-		await _frames(70)
-		await _blow(50)
+		await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+		if cycles == 1:
+			await _blow(45)
+			_expect("no segundo ciclo, o sopro do primeiro já não basta", boss.ring_lit())
+			await _frames(40)
+		await _blow(80)
 		if boss.ring_lit():
 			break
 		cycles += 1
@@ -134,33 +112,20 @@ func _check_boss() -> void:
 	_expect("vencido, ele some", not boss.visible)
 
 
-## Personagem parado num ponto, invulnerável, olhando para facing, com a
-## ventarola descansada.
-func _go(point: Vector2, facing: Vector2) -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	Input.action_release(FAN_BUTTON)
-	_player.global_position = point
-	_player.velocity = Vector2.ZERO
-	_player.health = _player.max_health
-	_player.invulnerable = true
-	_player.facing = facing
-	await _frames(70)
+## Encurralado entre o anel e a parede de baixo, o Giorgino se queima, mas sai andando.
+## Antes o anel o jogava contra ela a cada quadro, e ele não tinha controle.
+func _check_cornered(boss: Scarecrow) -> void:
+	var foot := float(ChapterMap.TILE * (LAIR.y + 9))
+	await _place(Vector2((LAIR.x + 4.5) * TILE, foot - 8.5), Vector2.UP)
+	boss.global_position = _player.global_position + Vector2(0.0, -9.0)
+	await _frames(4)
+	var from := _player.global_position
+	await _hold(&"move_left", 30)
+	var walked := from.x - _player.global_position.x
+	print("  encurralado: anda %.1f px em 30 ticks" % walked)
+	_expect("encurralado pelo anel, ele sai andando", walked > 60.0)
 
 
 func _blow(frames: int) -> void:
-	Input.action_press(FAN_BUTTON)
-	await _frames(frames)
-	Input.action_release(FAN_BUTTON)
+	await _hold(FAN_BUTTON, frames)
 	await _frames(2)
-
-
-func _find_boss() -> Scarecrow:
-	for node: Node in _chapter.find_children("*", "", true, false):
-		var boss := node as Scarecrow
-		if (
-			boss
-			and ChapterMap.cell_of(boss.global_position) / ChapterRooms.ROOM_TILES == BOSS_SCREEN
-		):
-			return boss
-	return null

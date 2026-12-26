@@ -1,34 +1,8 @@
-extends Node
-## Teste da Mina Funda, a dungeon 7 (world/mine/mine_data.gd), rodado pelo
-## Godot sem tela junto com o teste de fumaça (tools/run_smoke_test.sh):
-##
-##     godot --headless --fixed-fps 60 --path . res://tools/mine_test.tscn
-##
-## Abre o capítulo 7 (a dungeon de teste -11 até 2026-12-04) com a guia já na
-## mão e confere, pelos botões, como o jogador faria, as quatro formas em que
-## ela exige a guia e o chefe: o poço do vento (as orelhas não vencem o vento, a guia sim), o bloco
-## encostado na parede, a corrida da grade verde, a escadaria de estacas e a
-## toupeira de broca, arrancada da parede pela guia e ferida tonta. Confere
-## também a lógica do jogo (progression/chapter_logic.gd): sem a guia, a mina
-## não é vencível. Cada conferência imprime uma linha, e a última diz quantas
-## falharam. Não muda nada no projeto.
-
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
+extends PlayTest
 const LEASH_SLOT := &"item_a"
 const EARS_SLOT := &"item_y"
-const REST := 24
+const SPRING_SLOT := &"item_x"
 const LEASH_LIMIT := 240
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
 
 
 func _run() -> void:
@@ -38,78 +12,28 @@ func _run() -> void:
 	var tools: Array = data.starting_tools.duplicate()
 	tools.append(Item.Id.LEASH)
 	data.starting_tools = tools
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = data
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(data)
 	_expect("a mina abre com a guia", _player != null and _player.has_tool(Item.Id.LEASH))
 	_player.invulnerable = true
-	# Os inimigos comuns ficam de fora: um morcego no caminho para o puxão.
-	for enemy: Node in _in_chapter(Enemy):
-		for list: Array in _chapter.rooms.actors.values():
-			list.erase(enemy)
-		enemy.queue_free()
+	_remove_enemies()
 	Loadout.assign(LEASH_SLOT, Item.Id.LEASH)
 	Loadout.assign(EARS_SLOT, Item.Id.EARS)
+	Loadout.assign(SPRING_SLOT, Item.Id.SPRING)
+	await _check_collapse()
 	await _check_windy_pit()
+	await _check_descent()
+	await _check_bottom()
 	await _check_block()
 	await _check_race()
-	await _check_stairs()
+	await _check_leap()
+	await _check_antechamber()
 	await _check_boss()
-	print("MINA: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	Input.action_release(&"attack")
-
-
-func _go(cell: Vector2i, facing: Vector2, rest := REST) -> void:
-	_release_all()
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(rest)
-
-
-func _go_point(point: Vector2, facing: Vector2) -> void:
-	_release_all()
-	_player.global_position = point
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(2)
+	await _finish_checks("MINA")
 
 
 ## Lança a guia pelo botão e espera ela voltar ou acabar o puxão.
 func _throw() -> int:
-	Input.action_press(LEASH_SLOT)
-	await _frames(2)
-	Input.action_release(LEASH_SLOT)
+	await _hold(LEASH_SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -119,38 +43,42 @@ func _throw() -> int:
 	return -1
 
 
-func _near(cell: Vector2i) -> bool:
-	return _player.global_position.distance_to(_center(cell)) < 6.0
-
-
 func _check_logic(data: ChapterData) -> void:
-	var tools := 0
-	for id: int in data.starting_tools:
-		tools |= Item.bit(id)
+	var tools := Item.bits(data.starting_tools)
 	var logic := ChapterLogic.new(data)
+	_expect("lógica do jogo: com a guia no baú, vence", logic.is_beatable(data.items, tools))
 	var without: Dictionary = data.items.duplicate()
 	without["L"] = Item.Id.HEART
-	# A lógica do jogo ainda não conhece a grade verde: a corrida fica de
-	# fora, então só o sem-guia é conferido aqui.
 	_expect(
 		"lógica do jogo: sem a guia, a mina não é vencível", not logic.is_beatable(without, tools)
 	)
 
 
-## O poço do vento (3,2): o ventilador em (71, 25) sopra para oeste sobre os
-## buracos de (67, 26) a (70, 26). Voando com as orelhas, o Giorgino não
-## passa. A guia, lançada de (66, 26), o puxa até (71, 26), diante da estaca.
+## O piso desabado da entrada: o buraco grande cai na galeria das escoras, e o do
+## quartinho atrás da parede rachada, na prateleira da chave A. Cair não fere.
+func _check_collapse() -> void:
+	await _fall(Vector2i(16, 6), Vector2i(16, 18), "entrada: o piso desabado cai na galeria")
+	await _fall(Vector2i(23, 1), Vector2i(23, 13), "entrada: o buraco escondido cai na prateleira")
+
+
+## Solta o Giorgino numa casa de buraco e confere onde ele cai, sem perder vida.
+func _fall(from: Vector2i, to: Vector2i, what: String) -> void:
+	await _go(from, Vector2.DOWN, 90)
+	_expect(what, _here() == to and _player.health == _player.max_health)
+
+
+## O primeiro patamar do poço: os ventiladores em (46, 26) e (46, 28) sopram para oeste
+## sobre os buracos de (42, 27) a (45, 27). Voando com as orelhas, o Giorgino não passa.
+## A guia, lançada de (41, 27), o puxa até (47, 27), diante da estaca.
 func _check_windy_pit() -> void:
 	# No vento, o Giorgino parado é empurrado para oeste: o teste lança logo
 	# depois de chegar, como o jogador que segue segurando a direção.
-	await _go(Vector2i(66, 26), Vector2.RIGHT, 2)
+	await _go(Vector2i(41, 27), Vector2.RIGHT, 2)
 	var best := _player.global_position.x
 	var flew := false
 	Input.action_press(&"move_right")
 	for beat: int in 8:
-		Input.action_press(EARS_SLOT)
-		await _frames(2)
-		Input.action_release(EARS_SLOT)
+		await _hold(EARS_SLOT, 2)
 		for _i: int in 28:
 			best = maxf(best, _player.global_position.x)
 			flew = flew or _player.is_floating()
@@ -160,74 +88,142 @@ func _check_windy_pit() -> void:
 	print("  vento: as orelhas chegaram até x=%.0f" % best)
 	_expect(
 		"vento: as orelhas voam, mas não atravessam o poço",
-		flew and best < _center(Vector2i(68, 26)).x
+		flew and best < _center(Vector2i(43, 27)).x
 	)
-	await _go(Vector2i(66, 26), Vector2.RIGHT, 2)
+	await _go(Vector2i(41, 27), Vector2.RIGHT, 2)
 	var frames := await _throw()
 	print("  vento: %d ticks com a guia fora, em %s" % [frames, _player.global_position / TILE])
-	_expect("vento: a guia puxa o Giorgino contra o vento até a estaca", _near(Vector2i(71, 26)))
+	_expect("vento: a guia puxa o Giorgino contra o vento até a estaca", _near(Vector2i(47, 27)))
 
 
-## O bloco encostado (4,3): o bloco em (98, 34), colado na parede, o
-## interruptor em (89, 34) e a grade em (81, 34). A guia o puxa uma casa, e
-## aí ele se empurra até o interruptor.
+## A galeria do bloco: o bloco em (10, 29), na ponta de um píer, com buraco atrás, e o
+## interruptor em (15, 29). De (16, 29), a guia o traz uma casa por puxão até travar.
 func _check_block() -> void:
 	var gate := _chapter.obstacle_at("g") as SwitchDoor
-	var block: HeavyBlock = null
-	for node: Node in _in_chapter(HeavyBlock):
-		if (node as HeavyBlock).global_position.x > 80.0 * TILE:
-			block = node
-	await _go(Vector2i(93, 34), Vector2.RIGHT)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+	var block := _find(HeavyBlock) as HeavyBlock
+	await _pull_block()
 	var cell := ChapterMap.cell_of(block.global_position - Vector2(0.0, HeavyBlock.CENTER_HEIGHT))
 	print("  bloco: na casa %s" % cell)
-	_expect("bloco: a guia o tira de perto da parede", cell == Vector2i(97, 34))
-	await _go(Vector2i(98, 34), Vector2.LEFT)
-	Input.action_press(&"move_left")
-	for _i: int in 900:
-		if block.locked:
-			break
-		await _frames(1)
-	Input.action_release(&"move_left")
-	await _frames(30)
-	_expect("bloco: empurrado até o interruptor, a grade abre", block.locked and gate.open)
+	_expect("bloco: a guia o tira da ponta do píer", cell == Vector2i(11, 29))
+	for _i: int in 4:
+		_expect("bloco: longe do interruptor, a grade segue fechada", not gate.open)
+		await _pull_block()
+	_expect("bloco: puxado até o interruptor, a grade abre", block.locked and gate.open)
 
 
-## A corrida (1,2): placa em (35, 27), grade verde em (29, 25), estaca em
-## (24, 25). Pisa-se na placa e lança-se a guia de (31, 25).
+func _pull_block() -> void:
+	await _go(Vector2i(16, 29), Vector2.LEFT)
+	await _throw()
+	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
+
+
+## A corrida: placa em (20, 42), grade verde em (13, 44), estaca em (8, 44). Pisa-se na
+## placa, corre-se por fora do vento e lança-se a guia de (14, 44).
 func _check_race() -> void:
-	await _go(Vector2i(35, 27), Vector2.LEFT, 12)
+	await _go(Vector2i(20, 42), Vector2.DOWN, 12)
 	var door := _chapter.obstacle_at("k") as MechDoor
 	_expect("corrida: a placa abre a grade verde", door != null and door.open)
-	await _go(Vector2i(31, 25), Vector2.LEFT, 4)
+	await _walk(&"move_down", Vector2i(20, 45))
+	await _walk(&"move_left", Vector2i(14, 45))
+	await _walk(&"move_up", Vector2i(14, 44))
+	_player.facing = Vector2.LEFT
+	print("  corrida: %s ao chegar à grade" % ("aberta" if door.open else "fechada"))
 	await _throw()
-	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(25, 25)))
+	_expect("corrida: a guia passa pela grade aberta até a estaca", _near(Vector2i(9, 44)))
 
 
-## A escadaria de estacas (0,1): de (9, 17) para oeste até (4, 17), e de
-## (2, 13) para leste até (7, 13).
-func _check_stairs() -> void:
-	await _go(Vector2i(9, 17), Vector2.LEFT, 2)
+## A corrida sem a guia: a mola forte também vence os três buracos. Do outro lado, com
+## a grade já fechada, a placa em (4, 46) a abre, e ele volta voando, com o vento a favor.
+func _check_leap() -> void:
+	var door := _chapter.obstacle_at("k") as MechDoor
+	await _go(Vector2i(20, 42), Vector2.LEFT, 12)
+	await _go(Vector2i(14, 44), Vector2.LEFT, 4)
+	Input.action_press(&"move_left")
+	while _player.global_position.x > 13.4 * TILE:
+		await _frames(1)
+	await _tap([&"move_left", SPRING_SLOT])
+	await _hold(&"move_left", 50)
+	_expect("corrida: a mola forte passa o poço sem a guia", _here() == Vector2i(9, 44))
+	await _go(Vector2i(5, 48), Vector2.LEFT, GameMath.ticks(4.0))
+	_expect("corrida: a grade fecha com ele do outro lado", not door.open)
+	await _go(Vector2i(4, 46), Vector2.UP, 12)
+	_expect("corrida: a placa de lá abre a grade", door.open)
+	await _go(Vector2i(9, 44), Vector2.RIGHT, 4)
+	await _tap([EARS_SLOT])
+	await _hold(&"move_right", 40)
+	_expect("corrida: e ele volta para o lado de onde veio", _here().x >= 13)
+
+
+## O resto da descida: do primeiro patamar para o sul, de (48, 29) a (48, 34), e do segundo
+## para oeste, contra o vento, de (46, 35) a (40, 35).
+func _check_descent() -> void:
+	await _go(Vector2i(48, 29), Vector2.DOWN, 2)
 	await _throw()
-	_expect("escadaria: o primeiro puxão chega à ilha", _near(Vector2i(4, 17)))
-	await _go(Vector2i(2, 13), Vector2.RIGHT, 2)
+	_expect("descida: o puxão para o sul chega ao segundo patamar", _near(Vector2i(48, 34)))
+	await _go(Vector2i(46, 35), Vector2.LEFT, 2)
 	var frames := await _throw()
-	print("  escadaria: %d ticks com a guia fora, em %s" % [frames, _player.global_position / TILE])
-	_expect("escadaria: o segundo puxão chega ao outro lado", _near(Vector2i(7, 13)))
+	print("  descida: %d ticks com a guia fora, em %s" % [frames, _player.global_position / TILE])
+	_expect("descida: o puxão para oeste chega ao último patamar", _near(Vector2i(40, 35)))
 
 
-## A toupeira (2,0): espera ela se agarrar à parede, lança a guia alinhado
+## Os dois buracos do último patamar: um cai no fundo do poço, e o outro, no cercado do
+## coração. O da ventilação devolve ao segundo patamar.
+func _check_bottom() -> void:
+	await _fall(Vector2i(38, 36), Vector2i(38, 43), "último patamar: um buraco cai no fundo")
+	await _fall(Vector2i(34, 36), Vector2i(34, 43), "último patamar: o outro cai no cercado")
+	await _fall(Vector2i(58, 39), Vector2i(52, 36), "ventilação: o buraco devolve ao poço")
+
+
+## Anda numa direção até o meio da casa.
+func _walk(action: StringName, cell: Vector2i) -> void:
+	Input.action_press(action)
+	for _i: int in 200:
+		var way := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+		if (_center(cell) - _player.global_position).dot(way) <= 2.0 and way != Vector2.ZERO:
+			break
+		await _frames(1)
+	Input.action_release(action)
+
+
+## A antessala: a guia puxa da estaca do leste, contra o vento, até a do oeste, e a frente
+## da porta do chefe, em (72, 53) e (73, 53), fica livre. Quem cai no buraco volta fora do
+## vento, de qualquer lado que tenha caído.
+func _check_antechamber() -> void:
+	await _go(Vector2i(81, 55), Vector2.LEFT, 2)
+	await _throw()
+	_expect("antessala: a guia vence o vento até a estaca", _near(Vector2i(75, 55)))
+	for x: int in [72, 73]:
+		var cell := Vector2i(x, 54)
+		_expect("antessala: a porta do chefe tem a frente livre", _chapter.map.is_plain(cell))
+	await _check_windy_fall(Vector2i(75, 55), Vector2i(77, 55))
+	await _go(Vector2i(83, 57))
+	await _walk(&"move_up", Vector2i(83, 55))
+	await _check_windy_fall(Vector2i(83, 55), Vector2i(80, 55))
+
+
+## Anda de uma casa até o buraco, cai e confere que o vento não leva quem voltou.
+func _check_windy_fall(from: Vector2i, hole: Vector2i) -> void:
+	await _walk(&"move_right" if from.x < hole.x else &"move_left", hole)
+	await _frames(90)
+	print("  antessala: de %s, quem cai em %s volta em %s" % [from, hole, _here()])
+	var back := _player.global_position
+	await _frames(60)
+	_expect(
+		"antessala: a queda devolve o Giorgino fora do vento",
+		not _falling() and back.distance_to(_player.global_position) < 1.0
+	)
+
+
+## A toupeira: espera ela se agarrar à parede, lança a guia alinhado
 ## com ela, confere que ela fica tonta no meio da sala e que só então a
 ## espada fere. Repete até vencer, em no máximo 5 ciclos.
 func _check_boss() -> void:
-	await _go(Vector2i(49, 7), Vector2.UP, 30)
-	var mole: DrillMole = null
-	for node: Node in _in_chapter(DrillMole):
-		mole = node
+	await _go(Vector2i(72, 49), Vector2.UP, 30)
+	var mole := _find(DrillMole) as DrillMole
 	_expect("chefe: a toupeira está na sala", mole != null)
 	if not mole:
 		return
+	await _check_eruption(mole)
 	var cycles := 0
 	var immune_checked := false
 	while not mole.is_queued_for_deletion() and mole.health > 0 and cycles < 5:
@@ -252,7 +248,7 @@ func _check_boss() -> void:
 		elif spot.x > mole.arena.end.x - TILE:
 			floor_point = Vector2(mole.arena.end.x - TILE * 1.5, spot.y)
 			facing = Vector2.RIGHT
-		await _go_point(floor_point, facing)
+		await _place(floor_point, facing, 2)
 		await _throw()
 		for _i: int in 60:
 			if mole.is_dizzy():
@@ -264,25 +260,29 @@ func _check_boss() -> void:
 		if not immune_checked:
 			_expect("chefe: o Giorgino não sai do lugar", _player.global_position == floor_point)
 			immune_checked = true
-		await _go_point(mole.global_position + Vector2(0.0, 30.0), Vector2.UP)
+		await _place(mole.global_position + Vector2(0.0, 30.0), Vector2.UP, 2)
 		for _i: int in 12:
 			if not mole.is_dizzy():
 				break
-			Input.action_press(&"attack")
-			await _frames(3)
-			Input.action_release(&"attack")
+			await _hold(&"attack", 3)
 			await _frames(9)
 		print("  chefe: ciclo %d, vida %d" % [cycles, mole.health])
 		_expect("chefe: tonta, a espada fere", mole.health < before)
-		await _go_point(_center(Vector2i(49, 7)), Vector2.UP)
+		await _place(_center(Vector2i(72, 49)), Vector2.UP, 2)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: vencido em 3 a 4 ciclos", mole.health <= 0 and cycles >= 3 and cycles <= 4)
 
 
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found
+## Encostado na parede do sul, sem fosso, o Giorgino também é alcançado pela broca, e o
+## tranco da saída solta uma pedra do teto sobre ele.
+func _check_eruption(mole: DrillMole) -> void:
+	await _place(Vector2(mole.arena.get_center().x + TILE * 3.0, mole.arena.end.y - 8.5))
+	_player.invulnerable = false
+	for _i: int in 600:
+		if mole.get("_phase") == DrillMole.Phase.ERUPT:
+			break
+		await _frames(1)
+	_expect("chefe: a broca alcança quem está na parede", _player.health < _player.max_health)
+	var rocks := get_tree().get_nodes_in_group(FallingHazard.GROUP).size()
+	_expect("chefe: ao sair do chão, solta uma pedra do teto", rocks == 1)
+	_player.invulnerable = true

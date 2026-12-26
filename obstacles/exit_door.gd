@@ -9,19 +9,20 @@ extends Node2D
 
 signal used
 
-const TEXTURE := preload("res://art/exit_door.svg")
+const TEXTURE := preload("res://art/exit_door.res")
 ## Tamanho do desenho, que cobre o trecho de parede. A origem fica no canto
 ## de cima desse trecho.
 const SIZE := Vector2(72.0, 32.0)
 ## Vão livre, por dentro da moldura.
 const OPENING := Rect2(8.0, 0.0, 56.0, 32.0)
 const TOUCH_MARGIN := 4.0
-## Luz de fora no chão da sala, diante do portão: dois fachos, um dentro do
-## outro, para o meio ficar mais claro.
-const LIGHT_COLOR := Color(1.0, 0.95, 0.66, 0.13)
-const LIGHTS := [Vector2(70.0, 20.0), Vector2(46.0, 10.0)]
+## Luz de fora no chão da sala, diante do vão: o facho pintado e um ponto de
+## luz no mapa de luz.
+const BEAM := preload("res://art/exit_beam.res")
+const LIGHT := Color("#ffe9a0")
+const LIGHT_REACH := 120.0
 
-var _touch := Area2D.new()
+var _touch: Area2D
 var _used := false
 ## Só vale depois de o jogador soltar a direção para baixo uma vez, para não
 ## sair da dungeon no instante em que entra.
@@ -29,14 +30,11 @@ var _armed := false
 
 
 func _ready() -> void:
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = Vector2(OPENING.size.x, SIZE.y + TOUCH_MARGIN)
-	shape.shape = rectangle
-	shape.position = Vector2(SIZE.x / 2.0, (SIZE.y - TOUCH_MARGIN) / 2.0)
-	_touch.add_child(shape)
-	_touch.monitorable = false
+	var reach := Vector2(OPENING.size.x, SIZE.y + TOUCH_MARGIN)
+	var center := Vector2(SIZE.x / 2.0, (SIZE.y - TOUCH_MARGIN) / 2.0)
+	_touch = BoxShape.touch_area(BoxShape.make(reach, center))
 	add_child(_touch)
+	Lighting.add(self, LIGHT_REACH, LIGHT, 0.0, Vector2(SIZE.x / 2.0, 0.0))
 
 
 func _physics_process(_delta: float) -> void:
@@ -49,22 +47,11 @@ func _physics_process(_delta: float) -> void:
 		var player := body as Player
 		if player and player.facing == Vector2.DOWN:
 			_used = true
-			Sfx.play(&"door_unlock")
+			Sfx.play(&"leave_dungeon")
 			used.emit()
 			return
 
 
 func _draw() -> void:
-	var left := OPENING.position.x
-	var right := OPENING.end.x
-	for light: Vector2 in LIGHTS:
-		var beam := PackedVector2Array(
-			[
-				Vector2(left, 0.0),
-				Vector2(right, 0.0),
-				Vector2(right + light.y, -light.x),
-				Vector2(left - light.y, -light.x)
-			]
-		)
-		draw_colored_polygon(beam, LIGHT_COLOR)
+	draw_texture(BEAM, Vector2((SIZE.x - BEAM.get_width()) / 2.0, -BEAM.get_height()))
 	draw_texture(TEXTURE, Vector2.ZERO)

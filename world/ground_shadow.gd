@@ -1,43 +1,71 @@
 class_name GroundShadow
-## Sombra no chão sob os pés de um personagem: uma mancha oval escura e
-## difusa, proporcional à largura dele. Mostra onde ele pisa e, no pulo e no
-## voo, a que altura está (pedido de Marcelo em 2026-11-12, aprovado numa
-## prévia). É desenhada em três ovais, uma dentro da outra, para a borda ficar
-## mais clara que o meio.
+## Sombra no chão sob os pés de um personagem: uma mancha oval macia,
+## proporcional à largura dele. Mostra onde ele pisa e, no pulo e no voo, a
+## que altura está.
+##
+## Em cima do céu aberto da torre nada faz sombra, porque ela dizia que ali tinha piso.
+## No lugar dela, um pontilhado leve diz onde ele está.
 
-const COLOR := Color(0.055, 0.043, 0.05, 0.14)
+const TEXTURE := preload("res://art/ground_shadow.res")
+## A mesma na neve, azul como as outras sombras dela.
+const SNOWY := preload("res://art/ground_shadow_snow.res")
+## O pontilhado, num tamanho para gente e bicho e noutro para chefe.
+const TRACE := preload("res://art/air_trace.res")
+## A partir desta largura de sombra vale o pontilhado de chefe. Abaixo da outra, a de uma
+## bomba ou de um caco no ar, não há nenhum.
+const BIG := 48.0
+const SMALL := 24.0
 ## Altura da oval em relação à largura.
 const FLATNESS := 0.38
-## Parte da largura do desenho que a sombra ocupa.
-const WIDTH_FACTOR := 1.0
-const RINGS := 3
-## Altura máxima da oval. Sem o teto, a sombra de um bicho largo e baixo, como
-## o tatu ou o lobo, fica alta demais e ele parece flutuar (Marcelo,
-## 2026-11-12).
-const MAX_HEIGHT := 9.0
-
-## Parte pintada de cada textura já medida, para não medir a cada quadro.
-static var _used := {}
+## Altura máxima da oval presa pelo meio. Sem o teto, a sombra de algo largo e
+## baixo fica alta demais e ele parece flutuar.
+const MAX_HEIGHT := 11.0
+## Quanto a oval passa da linha dos pés de um bicho, no mínimo e por pixel de largura: num
+## chefe, três pixels sumiam embaixo do corpo.
+const PAST_FEET := 3.0
+const PAST_SHARE := 0.1
 
 
 ## Desenha a sombra centrada em center, para um desenho com art_width pixels
 ## de largura. Só pode ser chamado dentro do _draw de canvas.
 static func draw(canvas: CanvasItem, center: Vector2, art_width: float) -> void:
-	var radius := art_width * WIDTH_FACTOR / 2.0
-	var flatness := minf(FLATNESS, MAX_HEIGHT / (radius * 2.0)) if radius > 0.0 else FLATNESS
-	canvas.draw_set_transform(center, 0.0, Vector2(1.0, flatness))
-	for i: int in RINGS:
-		canvas.draw_circle(Vector2.ZERO, radius * (1.0 - 0.2 * i), COLOR)
-	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	lay(canvas, around(center, art_width))
 
 
-## Retângulo da parte pintada da textura, sem as margens transparentes. Um
-## desenho com margem larga, como o do lobo, teria a sombra maior que o corpo.
-static func used_rect(texture: Texture2D) -> Rect2i:
-	if not _used.has(texture):
-		var image := texture.get_image()
-		var rect := Rect2i(Vector2i.ZERO, Vector2i(texture.get_size()))
-		if image:
-			rect = image.get_used_rect()
-		_used[texture] = rect
-	return _used[texture]
+## O mesmo, com o lugar da sombra já medido.
+static func lay(canvas: CanvasItem, place: Rect2) -> void:
+	if is_over_sky(canvas, place):
+		_mark(canvas, place)
+		return
+	var on_snow := CastShadows.is_on_snow(canvas, place.get_center())
+	canvas.draw_texture_rect(SNOWY if on_snow else TEXTURE, place, false)
+
+
+## Verdadeiro se o lugar da sombra já passou da beira do piso, a céu aberto. Vale o alto da
+## oval: quem para no último pixel do piso ainda tem sombra.
+static func is_over_sky(canvas: CanvasItem, place: Rect2) -> bool:
+	return CastShadows.is_over_sky(canvas, Vector2(place.get_center().x, place.position.y))
+
+
+## O pontilhado, com cada ponto num pixel da tela: fora dele, os pontos se juntavam em listras.
+static func _mark(canvas: CanvasItem, place: Rect2) -> void:
+	if place.size.x < SMALL:
+		return
+	var clip := &"big" if place.size.x >= BIG else &"small"
+	var here := canvas.get_global_transform().origin
+	TRACE.draw(canvas, TRACE.frame(clip, 0), ArtTexture.pixel(here + place.get_center()) - here)
+
+
+## Lugar da sombra centrada em center.
+static func around(center: Vector2, art_width: float) -> Rect2:
+	var size := Vector2(art_width, minf(art_width * FLATNESS, MAX_HEIGHT))
+	return Rect2(center - size / 2.0, size)
+
+
+## Lugar da sombra de quem tem os pés em feet: a beira de baixo aparece logo depois
+## deles e o resto fica debaixo do corpo. Presa pelo meio, ela sumia atrás de um bicho
+## baixo, e ele parecia flutuar.
+static func under(feet: Vector2, art_width: float) -> Rect2:
+	var size := Vector2(art_width, art_width * FLATNESS)
+	var past := maxf(PAST_FEET, art_width * PAST_SHARE)
+	return Rect2(feet + Vector2(-size.x / 2.0, past - size.y), size)

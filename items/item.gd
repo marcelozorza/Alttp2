@@ -1,10 +1,10 @@
 class_name Item
 ## Itens que um baú pode conter. As ferramentas também são as chaves do mapa.
 ##
-## Para saber se um item é ferramenta, use "id in Item.TOOLS". As funções
-## estáticas daqui não podem repetir o nome de um método da classe Script do
-## Godot: uma função is_tool, por exemplo, é ignorada, e Item.is_tool(id) chama
-## o método do Script, que não recebe argumentos e trava o jogo.
+## As funções estáticas daqui não podem repetir o nome de um método da classe
+## Script do Godot: uma função is_tool, por exemplo, é ignorada, e
+## Item.is_tool(id) chama o método do Script, que não recebe argumentos e trava
+## o jogo.
 ##
 ## A chave pequena abre uma porta trancada e some ao abrir, então conta como
 ## quantidade. A chave grande abre a porta do chefe e nunca se gasta, então
@@ -12,8 +12,7 @@ class_name Item
 ##
 ## A chama forte e a mola forte são melhorias: não ganham botão, mas mudam a
 ## ferramenta. A chama forte derrete o gelo grosso e queima mais, e a mola
-## forte dá um pulo mais alto, que sobe o degrau duplo. A partir do capítulo 2,
-## cada capítulo novo melhora uma ferramenta em vez de criar outra.
+## forte dá um pulo mais alto, que sobe o degrau duplo.
 ##
 ## As melhorias são progressivas, como no randomizer do A Link to the Past: a
 ## primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for
@@ -29,6 +28,10 @@ class_name Item
 ## A espada forte (2026-11-13) é a melhoria da espada: metade a mais de dano
 ## (ver Sword.strong). Não abre nada, então fica fora da lógica das sementes.
 
+## O número de cada item é o bit dele, então item novo entra no fim. Os últimos,
+## de 2026-12-04, são o frisbee, a ventarola, as orelhas de voo
+## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
+## liga as combinações de dois botões.
 enum Id {
 	NONE,
 	BOMB,
@@ -48,14 +51,6 @@ enum Id {
 	FUSION,
 }
 
-## Os itens novos de 2026-12-04 (documento de design "itens, combinações e
-## cinco dungeons novas"): o osso bumerangue, a ventarola, as orelhas de voo
-## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
-## liga as combinações de dois botões. Ficam no fim da lista, como as outras
-## melhorias, porque o número de cada item é o bit dele.
-
-## Ferramentas que vão para um botão pelo menu de itens.
-const TOOLS := [Id.BOMB, Id.FIRE, Id.SPRING, Id.BOOMERANG, Id.FAN, Id.EARS, Id.LEASH]
 ## Itens que ficam para sempre e entram na lógica como bits: as ferramentas,
 ## as melhorias e a chave grande.
 const PERMANENT := [
@@ -90,6 +85,14 @@ static func bit(id: int) -> int:
 	return 1 << id
 
 
+## Conjunto com estes itens.
+static func bits(ids: Array) -> int:
+	var tools := 0
+	for id: int in ids:
+		tools |= bit(id)
+	return tools
+
+
 static func has(tools: int, id: int) -> bool:
 	return (tools & bit(id)) != 0
 
@@ -110,3 +113,11 @@ static func progressive(tools: int, id: int) -> int:
 ## As ferramentas depois de ganhar o item, já progressivo.
 static func collect(tools: int, id: int) -> int:
 	return tools | bit(progressive(tools, id))
+
+
+## O item que aparece no botão e no menu: a melhoria, para quem já a tem.
+static func shown(tools: int, id: int) -> int:
+	for upgrade: int in UPGRADES:
+		if UPGRADES[upgrade] == id and has(tools, upgrade):
+			return upgrade
+	return id

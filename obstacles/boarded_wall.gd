@@ -1,25 +1,35 @@
 class_name BoardedWall
 extends CrackedWall
-## Parede rachada com uma tábua pregada. A bomba comum só a faz tremer: a
-## tábua segura a parede. Só a explosão da bomba forte (ou a da bazuca, que
+## Parede rachada com tábuas pregadas. A bomba comum só a faz tremer: as
+## tábuas seguram a parede. Só a explosão da bomba forte (ou a da bazuca, que
 ## faz tudo o que ela faz) abre a passagem.
 
-const BOARDED_TEXTURES := {
-	"stone": preload("res://art/boarded_wall.svg"),
-	"castle": preload("res://art/boarded_wall_castle.svg"),
-	"ice": preload("res://art/boarded_wall_ice.svg"),
-	"moss": preload("res://art/boarded_wall_moss.svg"),
-	"kennel": preload("res://art/boarded_wall_kennel.svg"),
-	"windmill": preload("res://art/boarded_wall_windmill.svg"),
-	"sky": preload("res://art/boarded_wall_sky.svg"),
-	"keep": preload("res://art/boarded_wall_keep.svg"),
-	"mine": preload("res://art/boarded_wall_mine.svg"),
-}
+const BOARDS := preload("res://art/boards.res")
+
+
+func _draw() -> void:
+	super()
+	if not cleared:
+		BlockArt.draw(self, _cover(), size, _shake_offset(), 1.0, _prefix())
+
+
+func _clear() -> void:
+	super()
+	_scatter(_cover())
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
 	return Hit.is_strong_blast(kind)
 
 
-func _texture() -> Texture2D:
-	return BOARDED_TEXTURES.get(theme_name, BOARDED_TEXTURES["stone"])
+func _deny_sound() -> StringName:
+	return &"deny_wood"
+
+
+func _clear_sound() -> StringName:
+	return &"boards_break"
+
+
+## A folha do que vai pregado por cima da rachadura, com os pedaços dele.
+func _cover() -> SpriteSheet:
+	return BOARDS

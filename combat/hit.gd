@@ -13,13 +13,29 @@ class_name Hit
 
 enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST }
 
-## Cores de aviso iguais para inimigos e chefes: amarelo na preparação de um
-## ataque e cinza quando o golpe recebido não afeta o alvo.
-const WINDUP_COLOR := Color(1.0, 0.85, 0.2, 1.0)
-const IMMUNE_COLOR := Color(0.55, 0.55, 0.6, 1.0)
-## Golpe recebido: o desenho pisca em vermelho (pedido de Marcelo em
-## 2026-11-11). O vermelho passa de 1 para aparecer também no pelo escuro.
-const HIT_TINT := Color(3.0, 0.45, 0.45, 1.0)
+## Clarões sobre o desenho do personagem (world/lighting/body.gdshader), iguais para
+## todos. A transparência é a força: 0 deixa o desenho como é, 1 troca todas
+## as cores dele pelos tons do clarão.
+const NO_FLASH := Color(1.0, 1.0, 1.0, 0.0)
+## Somado à força, põe a cor na borda do desenho e só um pouco no miolo.
+const EDGE := 1.0
+## Amarelo piscando na preparação de um ataque, na borda, para a pose aparecer.
+const WINDUP_FLASH := Color(1.0, 0.86, 0.25, EDGE + 0.95)
+## Golpe recebido: vermelho (pedido de Marcelo em 2026-11-11).
+const HURT_FLASH := Color(0.95, 0.16, 0.2, 0.8)
+## Cinza quando o golpe não afeta o alvo.
+const IMMUNE_FLASH := Color(0.6, 0.62, 0.7, 0.8)
+## Azulado enquanto o frisbee segura o alvo parado.
+const STUN_FLASH := Color(0.42, 0.62, 1.0, 0.6)
+## Mais escuro, cansado depois de atacar: a hora de bater. A borda do alto segue clara.
+const TIRED_FLASH := Color(0.1, 0.2, 0.49, EDGE + 0.28)
+## Ticks do clarão de um golpe.
+const FLASH_TICKS := 6
+
+
+## O cansaço que ainda está chegando, de 0 a 1.
+static func tiredness(share: float) -> Color:
+	return Color(TIRED_FLASH, lerpf(EDGE, TIRED_FLASH.a, share)) if share > 0.0 else NO_FLASH
 
 
 ## Diz se o golpe é fogo, comum ou forte.
@@ -41,39 +57,12 @@ static func is_strong_blast(kind: Kind) -> bool:
 ## multiplicadores dele. A onda de choque nunca fere inimigos, a explosão
 ## forte causa o dobro da comum e a pesada, da bazuca, o quádruplo.
 static func factor(kind: Kind, sword: int, fire: int, strong_fire: int, blast: int) -> int:
-	match kind:
-		Kind.FIRE:
-			return fire
-		Kind.STRONG_FIRE:
-			return strong_fire
-		Kind.BLAST:
-			return blast
-		Kind.STRONG_BLAST:
-			return blast * 2
-		Kind.HEAVY_BLAST:
-			return blast * 4
-		Kind.SHOCKWAVE:
-			return 0
-	return sword
-
-
-## Personagem dentro da área de ataque de um corpo, ou null: a base do corpo
-## com uma margem de 4 px em volta. Serve para o bote dos inimigos e a
-## investida dos chefes. Com dodged_in_air, o personagem no ar não conta: o
-## bote de um inimigo comum passa por baixo dele. A investida de um chefe
-## acerta de qualquer jeito.
-static func player_in_reach(
-	body: PhysicsBody2D, base: CollisionShape2D, reach: RectangleShape2D, dodged_in_air := true
-) -> Player:
-	var base_shape := base.shape as RectangleShape2D
-	reach.size = base_shape.size + Vector2(8.0, 8.0)
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = reach
-	query.transform = Transform2D(0.0, base.global_position)
-	var excluded: Array[RID] = [body.get_rid()]
-	query.exclude = excluded
-	for result: Dictionary in body.get_world_2d().direct_space_state.intersect_shape(query):
-		var target := result["collider"] as Player
-		if target and not (dodged_in_air and target.is_airborne()):
-			return target
-	return null
+	var damage := {
+		Kind.FIRE: fire,
+		Kind.STRONG_FIRE: strong_fire,
+		Kind.BLAST: blast,
+		Kind.STRONG_BLAST: blast * 2,
+		Kind.HEAVY_BLAST: blast * 4,
+		Kind.SHOCKWAVE: 0,
+	}
+	return damage.get(kind, sword)

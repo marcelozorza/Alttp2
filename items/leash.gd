@@ -12,23 +12,39 @@ extends Node2D
 ##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
 ##   verde que fechou, encerra o puxão onde ele estiver.
 ## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
-##   seguir para lá (HeavyBlock.pull). Caixa leve: anda uma casa para ele.
+##   seguir para lá (HeavyBlock.pull).
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
 ##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
 ## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
+## - O capacete da toupeira (enemies/drill_mole.gd): a guia a arranca da parede e
+##   fica presa nela durante o voo.
 ## - Qualquer outra coisa sólida: a guia volta.
 ##
 ## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
 ## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
 
-enum State { OUT, BACK, PULL }
+enum State { OUT, BACK, PULL, HAUL }
 
 const GROUP := &"leashes"
-const TIP_TEXTURE := preload("res://art/leash_tip.svg")
-## Couro claro da paleta mestra (tools/art/palette.py, rampa earth).
-const LINE_COLOR := Color("#b9824e")
+const TIP_TEXTURE := preload("res://art/leash_tip.res")
+const SPARK := preload("res://art/hit_spark.res")
+const LINE_COLOR := Color("#ec7c9b")
+const LINE_SHADE := Color("#5a1c46")
+const LINE_LIGHT := Color("#ffc0c8")
 const LINE_WIDTH := 2.0
-const SHADOW_COLOR := Color(0.0, 0.0, 0.0, 0.35)
+## Um pixel de arte, para o brilho da costura.
+const STITCH := ArtTexture.PIXEL
+## A sombra dela no chão, e a mesma na neve, azul como as outras de lá.
+const LINE_SHADOW := Color("#120d18", 0.46)
+const LINE_SHADOW_SNOW := Color("#37608f", 0.46)
+## A guia se desenha por cima de todos. Presa em alguém ou na estaca, a sombra dela acaba esta
+## distância antes, em pixels, para não riscar as patas nem o pé da estaca.
+const HELD_HALF := 16.0
+## Pedaços da guia desenhada, quanto ela cede no meio quando volta solta e quanto disso cede
+## por tick, para não passar de esticada a frouxa de um quadro para o outro.
+const LINE_PARTS := 14
+const LINE_SLACK := 7.0
+const SLACK_STEP := 1.5
 ## Alcance, em pixels: 7 casas.
 const REACH := 224.0
 ## Ticks da ida até o alcance, 0,25 s. A volta tem a mesma velocidade.
@@ -38,9 +54,15 @@ const OUT_TICKS := 15
 const SUBSTEPS := 2
 ## Velocidade do puxão até a estaca, em pixels por segundo: 8 casas.
 const PULL_SPEED := 256.0
-## De onde a guia sai, em relação aos pés do Giorgino, e a altura do desenho
-## da ponta acima do chão.
-const HAND := Vector2(0.0, -14.0)
+## De onde a guia sai: a pata estendida, em relação aos pés do Giorgino. De costas o
+## corpo tapa a pata, e a guia só aparece acima da cabeça.
+const HANDS := {
+	Vector2.DOWN: Vector2(0.0, -4.0),
+	Vector2.UP: Vector2(0.0, -30.0),
+	Vector2.LEFT: Vector2(-10.0, -7.0),
+	Vector2.RIGHT: Vector2(10.0, -7.0),
+}
+## Altura do desenho da ponta acima do chão.
 const TIP_HEIGHT := 10.0
 ## Tamanho da ponta para a colisão.
 const TIP_SIZE := Vector2(12.0, 12.0)
@@ -52,22 +74,23 @@ const STUN_TIME := 1.0
 const DRAG_STOP := 30.0
 ## Distância da ponta em que um ossinho solto é pego.
 const BONE_RADIUS := 14.0
-## Ticks em que a caixa leve anda a casa puxada.
-const CRATE_TICKS := 8
 
 ## Quem lançou e a direção, uma das 4 retas. Quem cria preenche.
 var player: Player
 var direction := Vector2.RIGHT
 
 var _state := State.OUT
+var _slack := 0.0
 ## Ponta, no chão, em coordenadas do mundo.
 var _tip := Vector2.ZERO
 var _traveled := 0.0
 ## Inimigo ou ossinho que volta preso na ponta.
 var _carried: Node2D
-var _crate: Pushable
-var _crate_ticks := 0
 var _pull_target := Vector2.ZERO
+## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
+var _hauled: Node2D
+var _grip := Vector2.ZERO
+var _haul_ticks := 0
 var _floating := false
 var _shape := RectangleShape2D.new()
 
@@ -79,17 +102,24 @@ static func launch(thrower: Player) -> Leash:
 	leash.player = thrower
 	leash.direction = thrower.facing
 	thrower.get_parent().add_child(leash)
-	Sfx.play(&"dash")
+	Sfx.play(&"leash_throw")
 	return leash
+
+
+## A última guia que o Giorgino lançou, enquanto ela está em cena.
+static func of(thrower: Player) -> Leash:
+	var last: Leash
+	for node: Node in thrower.get_tree().get_nodes_in_group(GROUP):
+		var leash := node as Leash
+		if leash and leash.player == thrower and not leash.is_queued_for_deletion():
+			last = leash
+	return last
 
 
 ## Verdadeiro enquanto a guia do Giorgino está fora: ele não anda.
 static func is_out(thrower: Player) -> bool:
-	for node: Node in thrower.get_tree().get_nodes_in_group(GROUP):
-		var leash := node as Leash
-		if leash and leash.player == thrower and not leash.is_queued_for_deletion():
-			return true
-	return false
+	var leash := of(thrower)
+	return leash != null and not leash.is_hauling()
 
 
 func _ready() -> void:
@@ -110,6 +140,21 @@ func is_pulling() -> bool:
 	return _state == State.PULL
 
 
+## Verdadeiro enquanto ela traz alguém pelo ar. O Giorgino já está livre.
+func is_hauling() -> bool:
+	return _state == State.HAUL
+
+
+## Larga a estaca e fica presa em who, que voa por conta própria durante ticks ticks.
+## grip é onde ela o segura, a partir dos pés dele.
+func haul(who: Node2D, grip: Vector2, ticks: int) -> void:
+	_release_floating()
+	_state = State.HAUL
+	_hauled = who
+	_grip = grip
+	_haul_ticks = ticks
+
+
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or player.is_dead():
 		_finish()
@@ -121,6 +166,10 @@ func _physics_process(delta: float) -> void:
 			_advance_back()
 		State.PULL:
 			_advance_pull(delta)
+		State.HAUL:
+			_advance_haul()
+	var loose := _state == State.BACK and not is_instance_valid(_carried)
+	_slack = move_toward(_slack, LINE_SLACK, SLACK_STEP) if loose else 0.0
 	queue_redraw()
 
 
@@ -137,17 +186,14 @@ func _advance_out() -> void:
 			return
 
 
-## Volta até a mão, trazendo o que estiver preso. A caixa puxada termina a
-## casa dela mesmo que a ponta chegue antes.
+## Volta até a mão, trazendo o que estiver preso.
 func _advance_back() -> void:
-	_move_crate()
 	var to_hand := player.global_position - _tip
 	var step := REACH / OUT_TICKS
 	if to_hand.length() <= step:
 		_tip = player.global_position
 		_drag_carried()
-		if _crate_ticks <= 0:
-			_finish()
+		_finish()
 		return
 	_tip += to_hand.normalized() * step
 	_drag_carried()
@@ -164,52 +210,63 @@ func _advance_pull(delta: float) -> void:
 		_finish()
 
 
+## O Giorgino acompanha com o corpo quem voa preso na ponta.
+func _advance_haul() -> void:
+	_haul_ticks -= 1
+	if _haul_ticks <= 0 or not is_instance_valid(_hauled):
+		_finish()
+		return
+	var way := _hauled.global_position - player.global_position
+	if way != Vector2.ZERO:
+		direction = GameMath.snap_4(way)
+
+
 ## Procura o que a ponta toca agora. Devolve verdadeiro se a ida acabou.
 func _probe() -> bool:
 	var bone := _bone_near()
 	if bone:
 		_carried = bone
 		_state = State.BACK
-		Sfx.play(&"item_key")
+		Sfx.play(&"leash_snap")
 		return true
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape
-	query.transform = Transform2D(0.0, _tip)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
-	var results := get_world_2d().direct_space_state.intersect_shape(query, 8)
-	if results.is_empty():
+	var probe := Probe.new(_shape, _tip, [player.get_rid()])
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var touched := probe.touched(self, 8)
+	if touched.is_empty():
 		return false
 	# A estaca vale antes de qualquer parede que a ponta toque junto.
-	for result: Dictionary in results:
-		var stake := result["collider"] as Stake
-		if stake:
-			_start_pull(stake)
+	for target: Object in touched:
+		if target is Stake:
+			_start_pull(target as Stake)
 			return true
-	_hook(results[0]["collider"])
+	_hook(touched[0])
 	return true
 
 
 func _hook(target: Object) -> void:
 	_state = State.BACK
 	if target is HeavyBlock:
-		(target as HeavyBlock).pull(-direction)
-		Sfx.play(&"sword_hit")
-	elif target is Pushable:
-		_crate = target as Pushable
-		_crate_ticks = CRATE_TICKS
-		Sfx.play(&"sword_hit")
+		var came := (target as HeavyBlock).pull(-direction)
+		Sfx.play(&"leash_snap" if came else &"bump")
+		if not came:
+			_clink()
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
 			enemy.stun(STUN_TIME)
 			_carried = enemy
-			Sfx.play(&"enemy_hit")
+			Sfx.play(&"leash_snap")
 		else:
 			Sfx.play(&"immune")
+			_clink()
 	else:
 		Sfx.play(&"bump")
+		_clink()
+
+
+## A faísca de quem bate no que é duro, a mesma da espada.
+func _clink() -> void:
+	OneShot.spawn(player, SPARK, &"clink", _drawn_tip() + direction * TIP_SIZE.x / 2.0)
 
 
 ## Ossinho de vida solto perto da ponta.
@@ -246,28 +303,18 @@ func _drag_carried() -> void:
 		_carried = null
 
 
-func _move_crate() -> void:
-	if _crate_ticks <= 0:
-		return
-	_crate_ticks -= 1
-	if not is_instance_valid(_crate):
-		_crate_ticks = 0
-		return
-	if _crate.move_and_collide(-direction * ChapterMap.TILE / CRATE_TICKS):
-		_crate_ticks = 0
-
-
 ## Prende na estaca: o Giorgino vai até a casa diante dela, no lado de onde
 ## veio a guia, flutuando.
 func _start_pull(stake: Stake) -> void:
 	var cell := stake.cell()
 	var landing := cell - Vector2i(direction)
-	_pull_target = (Vector2(landing) + Vector2(0.5, 0.5)) * ChapterMap.TILE
-	_tip = (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+	_pull_target = ChapterMap.center_of(landing)
+	_tip = ChapterMap.center_of(cell)
 	_state = State.PULL
 	_floating = true
 	player.floating_sources += 1
-	Sfx.play(&"switch_press")
+	Sfx.play(&"leash_snap")
+	Sfx.play(&"leash_reel")
 
 
 func _release_floating() -> void:
@@ -284,9 +331,56 @@ func _finish() -> void:
 func _draw() -> void:
 	if not is_instance_valid(player):
 		return
-	var hand := player.global_position + HAND
-	var tip := _tip + Vector2(0.0, -TIP_HEIGHT)
-	draw_line(hand, tip, LINE_COLOR, LINE_WIDTH)
-	if _state != State.PULL:
-		draw_rect(Rect2(_tip + Vector2(-4.0, -1.0), Vector2(8.0, 3.0)), SHADOW_COLOR)
-	ToolIcons.draw_centered(self, TIP_TEXTURE, tip)
+	var paw := ArtTexture.pixel(player.global_position + HANDS[direction])
+	var tip := ArtTexture.pixel(_drawn_tip())
+	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
+		return
+	var holds := _state == State.PULL or is_instance_valid(_carried)
+	if _state != State.HAUL and not holds:
+		GroundShadow.draw(self, _tip, 14.0)
+	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
+	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
+		_draw_strap_shadow(paw.x, end)
+	_draw_strap(paw, tip, _slack)
+	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
+
+
+## A ponta fica um pouco acima do chão, presa no lado de cá da argola da estaca ou em quem ela
+## traz pelo ar.
+func _drawn_tip() -> Vector2:
+	if is_instance_valid(_hauled):
+		return _hauled.global_position + _grip
+	if _state == State.PULL:
+		return _tip + Stake.RING - direction * Stake.RING_RADIUS
+	return _tip + Vector2(0.0, -TIP_HEIGHT)
+
+
+## A linha escura no chão embaixo da guia, casa por casa, porque sobre um buraco não há chão.
+## De pé na tela, a própria guia a cobre.
+func _draw_strap_shadow(from: float, to: float) -> void:
+	var chapter := Chapter.find(get_tree())
+	var tint := LINE_SHADOW_SNOW if CastShadows.is_on_snow(self, _tip) else LINE_SHADOW
+	var y := ArtTexture.pixel(_tip).y
+	var start := minf(from, to)
+	var end := maxf(from, to)
+	for column: int in range(floori(start / ChapterMap.TILE), ceili(end / ChapterMap.TILE)):
+		if chapter and not chapter.map.is_firm(Vector2i(column, floori(y / ChapterMap.TILE))):
+			continue
+		var left := maxf(start, column * ChapterMap.TILE)
+		var right := minf(end, (column + 1) * ChapterMap.TILE)
+		draw_rect(Rect2(left, y, right - left, 2.0 * ArtTexture.PIXEL), tint)
+
+
+## A guia entre a pata e a ponta: contorno, fita e o brilho da costura. slack é quanto
+## ela cede no meio, e em 0 ela está esticada.
+func _draw_strap(from: Vector2, to: Vector2, slack: float) -> void:
+	var points := PackedVector2Array()
+	for part: int in LINE_PARTS + 1:
+		var t := float(part) / LINE_PARTS
+		var sag := Vector2(0.0, slack * 4.0 * t * (1.0 - t))
+		points.append(ArtTexture.pixel(from.lerp(to, t) + sag))
+	draw_polyline(points, LINE_SHADE, LINE_WIDTH * 2.0)
+	draw_polyline(points, LINE_COLOR, LINE_WIDTH)
+	for part: int in range(0, LINE_PARTS, 2):
+		var lift := Vector2(0.0, -STITCH)
+		draw_line(points[part] + lift, points[part + 1] + lift, LINE_LIGHT, STITCH)

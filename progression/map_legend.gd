@@ -9,8 +9,10 @@ class_name MapLegend
 ## ChapterMap.
 
 const PLAYER := "@"
-const LIGHT_CRATE := "c"
 const HEAVY_BLOCK := "0"
+## Caixote com um osso de vida (objects/bone_crate.gd), de 2026-12-26: sólido, a lógica o
+## trata como parede.
+const BONE_CRATE := "c"
 const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
@@ -18,40 +20,56 @@ const HOLE := ","
 ## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
 ## seguram. Só o voo planado da coleira de fusão passa por cima.
 const ABYSS := "`"
+## Buraco que leva ao andar de baixo, sem dano (world/hole_field.gd), de
+## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
+const DROP := "▽"
+## Escadaria (obstacles/stairway.gd), de 2026-12-24: degraus na face de um chão
+## alto, que se sobem andando.
+const STAIRWAY := "≡"
+## Escadas entre andares (world/chapter/stairwells.gd), de 2026-12-24: cada
+## algarismo aparece em dois lugares do mapa, as duas pontas de uma escada.
+const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
+## Chão de gelo liso (mechanics/ice_field.gd).
+const ICE := "~"
+## Tocha de tempo (mechanics/timed_torch.gd).
+const TORCH := "/"
+## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
+const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
 ## parede.
 const STAKE := "+"
 
-## Cena de cada inimigo comum.
+## Cena de cada inimigo comum. São caminhos, e não preload, para a dungeon só
+## pôr na memória os desenhos de quem está nela.
 const ENEMIES := {
-	"m": preload("res://enemies/minion.tscn"),
-	"u": preload("res://enemies/ugly.tscn"),
-	"i": preload("res://enemies/ice_slime.tscn"),
-	"w": preload("res://enemies/walrus.tscn"),
-	"s": preload("res://enemies/slinger.tscn"),
-	"x": preload("res://enemies/armadillo.tscn"),
-	"y": preload("res://enemies/bat.tscn"),
-	"z": preload("res://enemies/thorn_plant.tscn"),
-	# Rastro: deixa fogo no chão. Arte provisória.
-	")": preload("res://mechanics/trail.tscn"),
+	"m": "res://enemies/minion.tscn",
+	"u": "res://enemies/ugly.tscn",
+	"i": "res://enemies/ice_slime.tscn",
+	"w": "res://enemies/walrus.tscn",
+	"s": "res://enemies/slinger.tscn",
+	"x": "res://enemies/armadillo.tscn",
+	"y": "res://enemies/bat.tscn",
+	"z": "res://enemies/thorn_plant.tscn",
+	# Rastro: deixa fogo no chão.
+	")": "res://mechanics/trail.tscn",
 }
 
 ## Cena de cada chefe.
 const BOSSES := {
-	"*": preload("res://enemies/boss.tscn"),
-	"&": preload("res://enemies/sentinel.tscn"),
-	"%": preload("res://enemies/elder_guardian.tscn"),
-	"$": preload("res://enemies/colossus.tscn"),
-	# O cão de guarda, chefe do canil (dungeon 4): só o osso o derruba.
-	"Ç": preload("res://enemies/guard_dog.tscn"),
+	"*": "res://enemies/boss.tscn",
+	"&": "res://enemies/sentinel.tscn",
+	"%": "res://enemies/elder_guardian.tscn",
+	"$": "res://enemies/colossus.tscn",
+	# O cão de guarda, chefe do canil (dungeon 4): só o frisbee o derruba.
+	"Ç": "res://enemies/guard_dog.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).
-	"Ψ": preload("res://enemies/scarecrow.tscn"),
+	"Ψ": "res://enemies/scarecrow.tscn",
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).
-	"Ω": preload("res://enemies/gargoyle.tscn"),
+	"Ω": "res://enemies/gargoyle.tscn",
 	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
-	"Ⓣ": preload("res://enemies/drill_mole.tscn"),
+	"Ⓣ": "res://enemies/drill_mole.tscn",
 	# Rei de Ferro, chefe do Castelo final (dungeon 8).
-	"♚": preload("res://enemies/iron_king.tscn"),
+	"♚": "res://enemies/iron_king.tscn",
 }
 
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada
@@ -59,16 +77,15 @@ const BOSSES := {
 const MECHANISMS := {
 	"!": [&"crystal"],
 	";": [&"plate"],
-	"/": [&"torch"],
-	# Olho de pedra: só o osso bumerangue o abre.
+	TORCH: [&"torch"],
+	# Guizo de uma vez só: a espada e o frisbee o tocam.
 	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],
-	"~": [&"ice"],
+	ICE: [&"ice"],
 	"⇒": [&"fan", "right"],
 	"⇐": [&"fan", "left"],
 	"⇑": [&"fan", "up"],
 	"⇓": [&"fan", "down"],
-	# Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
-	"✱": [&"pinwheel"],
+	PINWHEEL: [&"pinwheel"],
 }

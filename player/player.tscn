@@ -2,7 +2,11 @@
 
 [ext_resource type="Script" path="res://player/player.gd" id="1_script"]
 [ext_resource type="Script" path="res://player/sword.gd" id="2_sword"]
-[ext_resource type="Texture2D" path="res://art/giorgino_stand_down.svg" id="3_art"]
+[ext_resource type="Material" path="res://world/lighting/body.tres" id="3_body"]
+[ext_resource type="Script" path="res://player/player_art.gd" id="4_art"]
+[ext_resource type="Script" path="res://player/toolbelt.gd" id="5_belt"]
+[ext_resource type="Script" path="res://player/leap.gd" id="6_leap"]
+[ext_resource type="Script" path="res://player/sprint.gd" id="7_sprint"]
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(24, 16)
 
@@ -10,38 +14,32 @@ size = Vector2(24, 16)
 motion_mode = 1
 script = ExtResource("1_script")
 
-[node name="Shadow" type="ColorRect" parent="."]
-visible = false
-offset_left = -10.0
-offset_top = -2.0
-offset_right = 10.0
-offset_bottom = 6.0
-mouse_filter = 2
-color = Color(0, 0, 0, 0.35)
-
 [node name="Visual" type="Node2D" parent="."]
+script = ExtResource("4_art")
 
 [node name="Art" type="Sprite2D" parent="Visual"]
-texture = ExtResource("3_art")
+material = ExtResource("3_body")
 centered = false
-offset = Vector2(-19.5, -40)
 
 [node name="Sword" type="Node2D" parent="Visual"]
 script = ExtResource("2_sword")
 
-[node name="SwordLock" type="ColorRect" parent="Visual"]
+[node name="SwordLock" type="Node2D" parent="Visual"]
 visible = false
-offset_left = -12.0
-offset_top = -48.0
-offset_right = 12.0
-offset_bottom = -44.0
-mouse_filter = 2
-color = Color(0.95, 0.35, 0.85, 1)
+position = Vector2(0, -48)
 
 [node name="Sweat" type="Sprite2D" parent="Visual"]
 visible = false
-centered = false
-offset = Vector2(-15, -50)
+position = Vector2(0, -46)
 
 [node name="Feet" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_feet")
+
+[node name="Toolbelt" type="Node" parent="."]
+script = ExtResource("5_belt")
+
+[node name="Leap" type="Node" parent="."]
+script = ExtResource("6_leap")
+
+[node name="Sprint" type="Node" parent="."]
+script = ExtResource("7_sprint")

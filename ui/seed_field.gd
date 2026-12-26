@@ -6,10 +6,8 @@ extends Control
 signal confirmed
 
 const DIGITS := 6
-const DIGIT_WIDTH := 28.0
-const FONT_SIZE := 32
-const HEIGHT := 44.0
-const CURSOR_COLOR := Color(1.0, 1.0, 1.0, 0.25)
+const DIGIT_WIDTH := 32.0
+const HEIGHT := 36.0
 
 var value := 0
 var cursor := 0
@@ -66,13 +64,17 @@ func _add(delta: int) -> void:
 
 
 func _draw() -> void:
-	var font := Fonts.BIG
 	var text := "%0*d" % [DIGITS, value]
 	for i: int in DIGITS:
-		var x := i * DIGIT_WIDTH
+		var place := Rect2(i * DIGIT_WIDTH, 0.0, DIGIT_WIDTH - 2.0, HEIGHT)
+		Frames.draw(self, &"well", place)
 		if i == cursor and has_focus():
-			draw_rect(Rect2(x, 0.0, DIGIT_WIDTH, HEIGHT), CURSOR_COLOR)
-		var glyph := text[i]
-		var width := font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-		var position := Vector2(x + (DIGIT_WIDTH - width) / 2.0, HEIGHT - 10.0)
-		draw_string(font, position, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
+			Frames.draw(self, &"focus", place)
+		draw_string(
+			Fonts.BIG,
+			Vector2(place.position.x, HEIGHT - 11.0),
+			text[i],
+			HORIZONTAL_ALIGNMENT_CENTER,
+			place.size.x,
+			Fonts.BIG_SIZE
+		)

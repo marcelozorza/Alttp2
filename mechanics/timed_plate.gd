@@ -3,42 +3,46 @@ extends Area2D
 ## Placa de pressão com tempo. Pisada, fica ligada por hold_time segundos e
 ## abre as portas verdes da sala enquanto isso: é preciso correr para pegar
 ## a porta aberta. O anel em volta mostra o tempo que resta. Pular ou
-## flutuar por cima não a liga. O osso bumerangue que passa por cima dela a
+## flutuar por cima não a liga. O frisbee que passa por cima dela a
 ## liga também (press), de longe e por cima de buracos (2026-12-05).
 ##
-## Arte de tools/art/gba_mecanismos.py: solta, a gema fica apagada; pisada, o
-## disco afunda, a gema acende e o arco do tempo corre no sulco do mostrador,
-## desenhado aqui por cima do desenho.
+## Solta, a gema fica apagada. Pisada, o disco afunda, a gema acende e as doze
+## marcas do mostrador se apagam uma a uma com o tempo. As portas contam junto com ele
+## (ticked), porque quem corre para elas está de costas para a placa.
 ##
 ## A origem fica no centro da casa, na camada dos interruptores.
 
 signal changed(active: bool)
+## Apagou uma marca, e sobram left.
+signal ticked(left: int)
 
 const SIZE := Vector2(24.0, 24.0)
-const TEXTURE := preload("res://art/timed_plate.svg")
-const LIT_TEXTURE := preload("res://art/timed_plate_lit.svg")
-## Cor do arco do tempo, o verde mais claro da paleta.
-const ARC_COLOR := Color("dff29a")
+const SHEET := preload("res://art/timed_plate.res")
+const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.TIMED_GATE]
+const LIGHT_REACH := 60.0
+## As marcas do mostrador, e quantas, no fim, tocam mais agudo.
+const MARKS := 12
+const LAST_MARKS := 3
 
 ## Segundos ligada depois de pisada.
 var hold_time := 4.0
 var active := false
 
 var _press_tick := -100000
+## Quando o disco afundou ou voltou.
+var _move_tick := -1000
+var _light: Lighting.Source
 
 
 func _ready() -> void:
 	add_to_group("timed_plates")
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	add_child(shape)
+	add_child(BoxShape.make(SIZE))
 	monitorable = false
 	collision_mask = Layers.SCENERY
+	_light = Lighting.add(self, 0.0, LIGHT)
 
 
-## Liga a placa como se alguém pisasse nela agora: o osso bumerangue.
+## Liga a placa como se alguém pisasse nela agora: o frisbee.
 func press() -> void:
 	_press_tick = Clock.tick
 
@@ -51,15 +55,42 @@ func _physics_process(_delta: float) -> void:
 	var now_active := Clock.tick - _press_tick < GameMath.ticks(hold_time)
 	if now_active != active:
 		active = now_active
-		Sfx.play(&"switch_press" if active else &"switch_release")
+		_move_tick = Clock.tick
+		Sfx.play(&"switch_press" if active else &"switch_release", self)
+		if _light:
+			_light.radius = LIGHT_REACH if active else 0.0
 		changed.emit(active)
 	if active:
+		_tick_down()
+	if active or Clock.tick - _move_tick <= SHEET.duration(&"release"):
 		queue_redraw()
 
 
+## Quantas marcas ainda estão acesas.
+func left() -> int:
+	return MARKS - (Clock.tick - _press_tick) / _mark() if active else 0
+
+
+## Ticks de uma marca.
+func _mark() -> int:
+	return GameMath.ticks(hold_time) / MARKS
+
+
+## Um tique a cada marca que se apaga. A última é a placa que volta.
+func _tick_down() -> void:
+	var spent := Clock.tick - _press_tick
+	if spent > 0 and spent % _mark() == 0:
+		Sfx.play(&"plate_last" if left() <= LAST_MARKS else &"plate_tick", self)
+		ticked.emit(left())
+
+
+## O disco que afunda ou volta, e depois o mostrador ou a placa solta.
 func _draw() -> void:
-	draw_texture(LIT_TEXTURE if active else TEXTURE, Vector2(-16.0, -16.0))
-	if not active:
+	var moved := Clock.tick - _move_tick
+	var moving := &"press" if active else &"release"
+	if moved < SHEET.duration(moving):
+		SHEET.draw(self, SHEET.frame(moving, moved))
 		return
-	var left := 1.0 - float(Clock.tick - _press_tick) / GameMath.ticks(hold_time)
-	draw_arc(Vector2.ZERO, 9.0, -PI / 2.0, -PI / 2.0 + TAU * left, 24, ARC_COLOR, 3.0)
+	var clip := &"time" if active else &"off"
+	var spent := float(Clock.tick - _press_tick) / GameMath.ticks(hold_time)
+	SHEET.draw(self, SHEET.frame(clip, floori(spent * SHEET.duration(clip))))

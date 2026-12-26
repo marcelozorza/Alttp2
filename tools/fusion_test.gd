@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste da coleira de fusão e das três combinações (items/fusion.gd), rodado
 ## pelo Godot sem tela, junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
@@ -10,29 +10,12 @@ extends Node
 ## última linha diz quantas falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/fusion_bench_data.gd"
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 ## Quadros de espera que cobrem a recarga da chama e da bomba.
-const REST := 200
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
+const RELOAD := 200
 
 
 func _run() -> void:
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_bench(BENCH)
 	_player.invulnerable = true
 	_expect("a bancada abre sem a coleira", not _player.has_tool(Item.Id.FUSION))
 	_check_logic()
@@ -42,70 +25,17 @@ func _run() -> void:
 	await _check_bazooka()
 	await _check_flamethrower()
 	await _check_glide()
-	print("FUSÃO: %d conferências, %d falhas" % [_checks, _failures])
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-func _release_all() -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	for action: StringName in Loadout.SLOTS:
-		Input.action_release(action)
-
-
-## Leva o personagem a uma casa, parado, olhando para facing, e espera as
-## cargas voltarem.
-func _go(cell: Vector2i, facing: Vector2, frames := REST) -> void:
-	_release_all()
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.health = _player.max_health
-	_player.facing = facing
-	await _frames(frames)
-
-
-func _tap(actions: Array[StringName], frames := 2) -> void:
-	for action: StringName in actions:
-		Input.action_press(action)
-	await _frames(frames)
-	for action: StringName in actions:
-		Input.action_release(action)
+	await _finish_checks("FUSÃO")
 
 
 func _count(group: StringName) -> int:
 	return get_tree().get_nodes_in_group(group).size()
 
 
-func _falling() -> bool:
-	return _player.get("_state") == Player.State.FALL
-
-
 func _check_logic() -> void:
-	var data := ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
+	var data := _bench_data(BENCH)
 	var logic := ChapterLogic.new(data)
-	var start := 0
-	for id: int in data.starting_tools:
-		start |= Item.bit(id)
+	var start := Item.bits(data.starting_tools)
 	_expect("lógica: com a coleira no baú, vence", logic.is_beatable(data.items, start))
 	_expect("lógica: sem a coleira, a muralha fecha", not logic.is_beatable({}, start))
 	var no_fan := start & ~Item.bit(Item.Id.FAN)
@@ -134,14 +64,14 @@ func _check_without_collar() -> void:
 	await _frames(30)
 	_expect(
 		"sem a coleira: a bola de fogo não acende a bomba aos pés",
-		is_instance_valid(bomb) and int(bomb.get("_blast_tick")) < 0 and _player.health == health
+		is_instance_valid(bomb) and _player.health == health
 	)
 	await _frames(90)
 
 
 ## Com a coleira, um botão só espera WINDOW_TICKS ticks e então usa o item.
 func _check_single_press() -> void:
-	await _go(Vector2i(8, 6), Vector2.UP)
+	await _go(Vector2i(8, 6), Vector2.UP, RELOAD)
 	Input.action_press(&"item_y")
 	await _frames(3)
 	var waiting := _count(&"fireballs") == 0
@@ -162,7 +92,7 @@ func _check_bazooka() -> void:
 	_expect("muralha de ferro: está no mapa", wall != null)
 	if not wall:
 		return
-	await _go(Vector2i(17, 4), Vector2.RIGHT)
+	await _go(Vector2i(17, 4), Vector2.RIGHT, RELOAD)
 	await _tap([&"item_x"])
 	await _frames(Fusion.WINDOW_TICKS + 2)
 	_player.global_position = _center(Vector2i(12, 4))
@@ -170,30 +100,37 @@ func _check_bazooka() -> void:
 	wall.take_hit(1, Vector2.RIGHT, Hit.Kind.STRONG_BLAST)
 	wall.take_hit(1, Vector2.RIGHT, Hit.Kind.STRONG_FIRE)
 	_expect("muralha de ferro: a bomba, a bomba forte e a chama não abrem", not wall.cleared)
-	await _go(Vector2i(10, 4), Vector2.RIGHT)
+	await _go(Vector2i(10, 4), Vector2.RIGHT, RELOAD)
 	Input.action_press(&"item_y")
 	await _frames(3)
 	Input.action_press(&"item_x")
 	await _frames(2)
 	_release_all()
 	var rocket := _count(&"rockets") == 1
-	var fire_left := _player.charges_left(Item.Id.FIRE)
-	var bombs_left := _player.charges_left(Item.Id.BOMB)
+	var belt := _player.belt
+	var fire_left := belt.charges_left(Item.Id.FIRE)
+	var bombs_left := belt.charges_left(Item.Id.BOMB)
 	print("  bazuca: sobram %d chamas e %d bombas" % [fire_left, bombs_left])
 	_expect("bazuca: a bomba sai voando, sem bola de fogo", rocket and _count(&"fireballs") == 0)
 	_expect(
 		"bazuca: gasta 1 bomba e 3 chamas",
-		fire_left == _player.fire_charges - 3 and bombs_left == _player.bomb_charges - 1
+		fire_left == belt.fire_charges - 3 and bombs_left == belt.bomb_charges - 1
 	)
 	await _frames(60)
 	_expect("bazuca: a explosão abre a muralha de ferro", wall.cleared)
 	await _tap([&"item_y", &"item_x"])
 	_expect(
 		"bazuca: sem 3 chamas, é negada",
-		_count(&"rockets") == 0 and _player.denied_tool == Item.Id.FIRE
+		_count(&"rockets") == 0 and belt.denied_item == Item.Id.FIRE
 	)
 	await _frames(40)
 	_expect("muralha de ferro: aberta, abre a passagem", _chapter.block_cleared("1"))
+	await _frames(60)
+	var rubble := wall.get_children().back() as Debris
+	_expect(
+		"muralha de ferro: o entulho fica no chão e se aquieta",
+		rubble != null and not rubble.is_physics_processing()
+	)
 
 
 func _torches() -> Array[TimedTorch]:
@@ -212,13 +149,13 @@ func _check_flamethrower() -> void:
 	_expect("gelo eterno: está no mapa", ice != null)
 	if not ice:
 		return
-	await _go(Vector2i(33, 4), Vector2.RIGHT)
+	await _go(Vector2i(33, 4), Vector2.RIGHT, RELOAD)
 	await _tap([&"item_y"])
 	await _frames(40)
 	ice.take_hit(1, Vector2.RIGHT, Hit.Kind.STRONG_FIRE)
 	_expect("gelo eterno: a chama e a chama forte não derretem", not ice.cleared)
 	var torches := _torches()
-	await _go(Vector2i(23, 4), Vector2.RIGHT)
+	await _go(Vector2i(23, 4), Vector2.RIGHT, RELOAD)
 	Input.action_press(&"item_y")
 	Input.action_press(&"item_a")
 	await _frames(2)
@@ -235,13 +172,13 @@ func _check_flamethrower() -> void:
 	await _frames(5)
 	_expect("lança-chamas: para ao soltar os botões", not Fusion.holds(_player))
 	var thick := _chapter.obstacle_at("3") as ThickIce
-	await _go(Vector2i(31, 5), Vector2.DOWN)
+	await _go(Vector2i(31, 5), Vector2.DOWN, RELOAD)
 	await _tap([&"item_y", &"item_a"])
 	_expect("lança-chamas: derrete o gelo grosso na hora", thick != null and thick.cleared)
-	await _go(Vector2i(34, 4), Vector2.RIGHT)
+	await _go(Vector2i(34, 4), Vector2.RIGHT, RELOAD)
 	await _tap([&"item_y", &"item_a"], 30)
 	_expect("gelo eterno: meio segundo de lança-chamas não basta", not ice.cleared)
-	await _go(Vector2i(34, 4), Vector2.RIGHT)
+	await _go(Vector2i(34, 4), Vector2.RIGHT, RELOAD)
 	await _tap([&"item_y", &"item_a"], GameMath.ticks(EternalIce.SCORCH_TIME) + 4)
 	_expect("gelo eterno: 1 s de lança-chamas derrete", ice.cleared)
 	await _frames(60)

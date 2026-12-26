@@ -5,41 +5,29 @@ extends StaticBody2D
 ## carrega a bomba solta no chão até onde não se chega a pé. Só sopra com o
 ## personagem na sala (set_active).
 ##
-## Arte de tools/art/gba_mecanismos.py: um pilar de pedra com a hélice de
-## ferro na frente, que gira ligado, e a seta de bronze no alto apontando
-## para onde ele sopra.
+## O tambor de ferro fica virado para onde sopra, com uma seta de bronze no
+## alto no mesmo rumo, e a hélice gira quando está ligado.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 
+## Grupo do nó, para o buraco (world/hole_field.gd) saber que casas estão no vento.
+const GROUP := &"fans"
 const SIZE := Vector2(24.0, 16.0)
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/fan_1.svg"),
-	preload("res://art/fan_2.svg"),
-]
-const ARROWS := {
-	Vector2i.RIGHT: preload("res://art/fan_arrow_right.svg"),
-	Vector2i.LEFT: preload("res://art/fan_arrow_left.svg"),
-	Vector2i.UP: preload("res://art/fan_arrow_up.svg"),
-	Vector2i.DOWN: preload("res://art/fan_arrow_down.svg"),
-}
-## Ticks de cada quadro da hélice girando.
-const SPIN_TICKS := 3
-## Centro da placa da seta no alto do pilar, a partir da origem.
-const ARROW_CENTER := Vector2(0.0, -27.5)
+const SHEET := preload("res://art/fan.res")
+## Ticks entre uma lufada e a seguinte, que emenda nela.
+const GUST_TICKS := 60
 
 var direction := Vector2.RIGHT
+## O mapa, onde o buraco é escuro. Na torre, em que ele é o céu, fica vazio.
+var map: ChapterMap
 
 var _active := false
 
 
 func _ready() -> void:
+	add_to_group(GROUP)
 	collision_layer = Layers.SCENERY
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
+	add_child(BoxShape.standing(SIZE))
 
 
 func set_active(active: bool) -> void:
@@ -47,21 +35,24 @@ func set_active(active: bool) -> void:
 	queue_redraw()
 
 
+## Diz se o ponto fica na faixa de vento, com o ventilador ligado ou não.
+func reaches(point: Vector2) -> bool:
+	return Wind.covers(global_position, direction, point)
+
+
 func _physics_process(delta: float) -> void:
 	if not _active:
 		return
 	Wind.push(get_tree(), global_position, direction, delta)
+	if Clock.tick % GUST_TICKS == 0:
+		Sfx.play(&"fan_gust", self)
 	queue_redraw()
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 28.0)
-	var frame := 0
-	if _active:
-		frame = posmod(floori(float(Clock.tick) / SPIN_TICKS), 2)
-	draw_texture(FRAMES[frame], Vector2(-15.0, -34.0))
-	var arrow: Texture2D = ARROWS.get(Vector2i(direction.round()), null)
-	if arrow:
-		draw_texture(arrow, (ARROW_CENTER - arrow.get_size() / 2.0).round())
-	if _active:
-		Wind.draw(self, direction)
+	if _active and direction.y < 0.0:
+		Wind.draw(self, direction, map)
+	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
+	Footing.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
+	if _active and direction.y >= 0.0:
+		Wind.draw(self, direction, map)

@@ -8,14 +8,13 @@ extends Node2D
 ## proporcional ao sopro: o sopro inteiro de 2 s pede 1 s, e um sopro curto
 ## pede menos, para tocar o botão várias vezes não virar um sopro sem fim.
 ## Soprando, o Giorgino anda à metade da velocidade, com a frente travada
-## (speed_factor e holds, que player.gd chama). Descansando, o aperto é
+## (speed_factor e holds, que o personagem chama). Descansando, o aperto é
 ## negado como o de uma ferramenta sem carga.
 ##
 ## O sopro é um cone curto à frente, de 4 casas. Ele:
 ## - leva a bomba solta, como o vento do ventilador (mechanics/wind.gd);
-## - empurra a caixa leve e os inimigos comuns leves (minion, ugly, morcego e
-##   inimigo de gelo). A morsa, o tatu, os chefes e o bloco pesado não saem
-##   do lugar;
+## - empurra os inimigos comuns leves (minion, ugly, morcego e inimigo de
+##   gelo). A morsa, o tatu, os chefes e o bloco pesado não saem do lugar;
 ## - apaga o fogo no chão do rastro (mechanics/fire_patch.gd);
 ## - chama blow() de quem tiver: a parede de fogo (obstacles/fire_wall.gd) e
 ##   o cata-vento (mechanics/pinwheel.gd) contam quanto tempo de sopro
@@ -24,8 +23,8 @@ extends Node2D
 ##
 ## O sopro não atravessa paredes nem bloqueios: um alvo atrás deles não sente
 ## nada. Nasce como filho do personagem, no primeiro uso (use), e desenha as
-## rajadas à frente dele. A lógica fica toda aqui, e player.gd só chama as
-## funções estáticas, para o personagem não crescer.
+## rajadas à frente dele. A lógica fica toda aqui, e o personagem só chama as
+## funções estáticas, para não crescer.
 
 ## Segundos de sopro seguido, no máximo.
 const BLOW_TIME := 2.0
@@ -38,8 +37,7 @@ const NEAR_HALF_WIDTH := 12.0
 const FAR_HALF_WIDTH := 44.0
 ## Fração da velocidade com que o Giorgino anda soprando.
 const SPEED_FACTOR := 0.5
-## Velocidade com que o sopro empurra a caixa leve e os inimigos leves.
-const CRATE_SPEED := 160.0
+## Velocidade com que o sopro empurra os inimigos leves.
 const ENEMY_SPEED := 150.0
 ## Propulsão no gelo: aceleração para trás, em pixels por segundo ao
 ## quadrado, e a velocidade em que ela para de somar.
@@ -52,44 +50,27 @@ const PUSHED_ENEMIES: Array[String] = [
 	"res://enemies/bat.tscn",
 	"res://enemies/ice_slime.tscn",
 ]
-## Altura do centro do corpo acima dos pés, de onde saem as rajadas e de onde
-## a visada até o alvo parte.
-const BODY_HEIGHT := 10.0
 ## Ticks entre um chiado e outro do sopro.
 const SOUND_TICKS := 24
-## Rajadas: três quadros, cada um GUST_TICKS ticks, correndo para fora.
-const GUST_FRAMES: Array[Texture2D] = [
-	preload("res://art/gust_1.svg"),
-	preload("res://art/gust_2.svg"),
-	preload("res://art/gust_3.svg"),
-]
-const GUST_TICKS := 4
-const GUST_SPEED := 5.0
-const GUST_SPACING := 40.0
+## Riscos do sopro: ticks entre um e outro, de onde saem, à frente do
+## Giorgino, e quanto do cone eles ocupam para os lados.
+const GUST_TICKS := 2
+const GUST_START := 18.0
+const GUST_SPREAD := 0.7
 const NODE_NAME := &"HandFan"
 
 var blowing := false
 
 var _start_tick := 0
+var _stop_tick := -1000
 var _rest_until := -1000
 var _direction := Vector2.DOWN
-var _cone := ConvexPolygonShape2D.new()
-
-
-func _ready() -> void:
-	_cone.points = PackedVector2Array(
-		[
-			Vector2(0.0, -NEAR_HALF_WIDTH),
-			Vector2(REACH, -FAR_HALF_WIDTH),
-			Vector2(REACH, FAR_HALF_WIDTH),
-			Vector2(0.0, NEAR_HALF_WIDTH),
-		]
-	)
+var _sweep := Sweep.new(REACH, NEAR_HALF_WIDTH, FAR_HALF_WIDTH)
 
 
 ## O botão da ventarola foi apertado: cria a ventarola no personagem, se
-## preciso, e começa a soprar. Descansando, nega o aperto como player.gd faz
-## com uma ferramenta sem carga.
+## preciso, e começa a soprar. Descansando, o aperto é negado como o de uma
+## ferramenta sem carga.
 static func use(player: Player) -> void:
 	var fan := of(player)
 	if not fan:
@@ -97,9 +78,7 @@ static func use(player: Player) -> void:
 		fan.name = NODE_NAME
 		player.add_child(fan)
 	if not fan.start(player.facing):
-		player.denied_tool = Item.Id.FAN
-		player.denied_tick = Clock.tick
-		Sfx.play(&"bump")
+		player.belt.deny(Item.Id.FAN)
 
 
 ## Ventarola do personagem, ou null antes do primeiro uso.
@@ -132,18 +111,11 @@ func start(direction: Vector2) -> bool:
 	return true
 
 
-## Diz se o ponto está no cone que sai de origin na direção dada.
-static func covers(origin: Vector2, direction: Vector2, point: Vector2) -> bool:
-	var offset := point - origin
-	var along := offset.dot(direction)
-	if along <= 0.0 or along > REACH:
-		return false
-	var half_width := lerpf(NEAR_HALF_WIDTH, FAR_HALF_WIDTH, along / REACH)
-	return absf(offset.dot(direction.orthogonal())) <= half_width
-
-
 func _physics_process(delta: float) -> void:
 	if not blowing:
+		# Os últimos riscos seguem até o fim.
+		if Clock.tick - _stop_tick <= Wind.GUST_LIFE:
+			queue_redraw()
 		return
 	var player := get_parent() as Player
 	if not _keeps_blowing(player):
@@ -169,30 +141,16 @@ func _keeps_blowing(player: Player) -> bool:
 
 func _stop() -> void:
 	blowing = false
-	var blown := Clock.tick - _start_tick
-	_rest_until = Clock.tick + roundi(blown * REST_RATIO)
-	queue_redraw()
+	_stop_tick = Clock.tick
+	_rest_until = Clock.tick + roundi((_stop_tick - _start_tick) * REST_RATIO)
 
 
 func _blow(player: Player, delta: float) -> void:
-	var origin := player.global_position
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _cone
-	query.transform = Transform2D(_direction.angle(), origin)
-	query.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var excluded: Array[RID] = [player.get_rid()]
-	query.exclude = excluded
-	var handled: Array[Object] = []
-	for result: Dictionary in get_world_2d().direct_space_state.intersect_shape(query, 32):
-		var target: Object = result["collider"]
-		if target in handled:
-			continue
-		handled.append(target)
-		if _in_sight(player, target as Node2D):
-			_push(target, delta)
+	for target: Object in _sweep.targets(player, _direction):
+		_push(target, delta)
 	for patch: Node in get_tree().get_nodes_in_group("fire_patches"):
 		var fire := patch as FirePatch
-		if fire and covers(origin, _direction, fire.global_position):
+		if fire and _sweep.covers(player.global_position, _direction, fire.global_position):
 			fire.extinguish()
 	if player.on_ice:
 		_propel(player, delta)
@@ -201,42 +159,12 @@ func _blow(player: Player, delta: float) -> void:
 func _push(target: Object, delta: float) -> void:
 	if target is Bomb:
 		(target as Bomb).velocity = _direction * Wind.BOMB_SPEED
-	elif target is HeavyBlock:
-		return
-	elif target is Pushable:
-		(target as Pushable).velocity = _direction * CRATE_SPEED
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if not enemy.is_dead() and enemy.scene_file_path in PUSHED_ENEMIES:
 			enemy.move_and_collide(_direction * ENEMY_SPEED * delta)
 	elif target.has_method("blow"):
 		target.call("blow", _direction)
-
-
-## Diz se nada parado fica entre o personagem e o alvo: paredes e bloqueios
-## seguram o sopro. Corpos que se movem, como caixas e bombas, não.
-func _in_sight(player: Player, target: Node2D) -> bool:
-	if not target:
-		return false
-	var query := PhysicsRayQueryParameters2D.create(
-		player.global_position + Vector2(0.0, -1.0), _aim_point(target), Layers.SCENERY
-	)
-	var excluded: Array[RID] = [player.get_rid()]
-	var body := target as CollisionObject2D
-	if body:
-		excluded.append(body.get_rid())
-	query.exclude = excluded
-	var hit := get_world_2d().direct_space_state.intersect_ray(query)
-	return hit.is_empty() or hit["collider"] is MomentumBody
-
-
-## Ponto do alvo para onde a visada mira: o centro de um bloqueio, que tem a
-## origem no canto, e a base dos outros.
-func _aim_point(target: Node2D) -> Vector2:
-	var obstacle := target as Obstacle
-	if obstacle:
-		return obstacle.global_position + obstacle.size / 2.0
-	return target.global_position + Vector2(0.0, -2.0)
 
 
 ## No gelo, o sopro empurra o Giorgino para trás, até ICE_MAX_SPEED.
@@ -247,22 +175,16 @@ func _propel(player: Player, delta: float) -> void:
 		player.velocity += back * minf(ICE_THRUST * delta, ICE_MAX_SPEED - along)
 
 
-## Rajadas correndo pelo cone, em três faixas que se abrem com a distância.
-## O desenho aponta para a direita e gira para a frente.
+## Riscos correndo pelo cone, cada um na própria direção: surgem perto do
+## Giorgino e somem no fim do alcance.
 func _draw() -> void:
-	if not blowing:
-		return
-	draw_set_transform(Vector2(0.0, -BODY_HEIGHT), _direction.angle())
-	var age := Clock.tick - _start_tick
-	var frame_size := GUST_FRAMES[0].get_size()
-	for lane: int in range(-1, 2):
-		var along := fmod(age * GUST_SPEED + lane * 13.0 + 14.0, GUST_SPACING) + 14.0
-		while along < REACH - frame_size.x:
-			var spread := lerpf(NEAR_HALF_WIDTH, FAR_HALF_WIDTH, along / REACH) * 0.6
-			var frame := posmod(
-				floori(float(age) / GUST_TICKS) + lane + int(along / GUST_SPACING), 3
-			)
-			var corner := Vector2(along, lane * spread - frame_size.y / 2.0).floor()
-			draw_texture(GUST_FRAMES[frame], corner)
-			along += GUST_SPACING
-	draw_set_transform(Vector2.ZERO)
+	var last := Clock.tick if blowing else _stop_tick
+	for born: int in range(_start_tick, last + 1, GUST_TICKS):
+		var age := Clock.tick - born
+		if age < Wind.GUST_LIFE:
+			var number := (born - _start_tick) / GUST_TICKS
+			var side := (fposmod(number * 0.618, 1.0) * 2.0 - 1.0) * GUST_SPREAD
+			var slope := side * (FAR_HALF_WIDTH - NEAR_HALF_WIDTH) / REACH
+			var at := Vector2(GUST_START, side * NEAR_HALF_WIDTH)
+			Wind.streak(self, _direction, number, age, at, slope)
+	draw_set_transform_matrix(Transform2D.IDENTITY)

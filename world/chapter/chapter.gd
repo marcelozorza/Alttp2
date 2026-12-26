@@ -9,17 +9,17 @@ extends Node2D
 ## Esta cena monta o mapa e liga as partes. O resto fica em arquivos ao lado:
 ## - chapter_rooms.gd: as salas, a sala atual, as visitadas, as limpas e os
 ##   atores de cada uma.
+## - stairwells.gd: a escada entre andares e a tela que escurece na troca.
 ## - gate_mechanism.gd: o bloco pesado, o interruptor, a grade e os trilhos.
 ## - dungeon_state.gd: o estado da dungeon guardado ao sair, no modo
-##   randomizado.
+##   randomizado, e na derrota para o chefe.
 ## - progression/map_legend.gd: a cena de cada inimigo e chefe, pelo caractere.
 ## - mechanics/: os mecanismos de sala. mechanism_builder.gd monta os objetos
 ##   e room_mechanisms.gd decide quando cada porta de mecanismo abre.
 ##
-## O mapa é dividido em salas de uma tela, de 20 por 10 casas. Um capítulo
-## pode juntar várias delas numa sala maior (ROOMS nos dados): nela a câmera
-## segue o personagem, sem nunca mostrar nada fora da sala, e todos os
-## inimigos da sala agem juntos.
+## O mapa é dividido em salas, de uma tela de 20 por 10 casas para cima (ROOMS nos
+## dados). Na sala maior que a tela, a câmera segue o personagem, sem nunca mostrar
+## nada fora dela, e todos os inimigos da sala agem juntos.
 ##
 ## Os inimigos só agem na sala em que o personagem está. Ao entrar ou sair de
 ## uma sala, os inimigos dela voltam ao ponto inicial, e as ondas do chefe que
@@ -29,48 +29,46 @@ extends Node2D
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
 ## e a vida máxima salvas, os baús de coração e de ferramenta de um capítulo
 ## já vencido começam abertos, e tocar a relíquia grava o progresso. No
-## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
-## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
+## treino, que é também o do tutorial aberto pelo menu, ele chega com as
+## ferramentas dos dados do capítulo, e nada se grava.
 
+const GROUP := &"chapter"
 ## Distância máxima, em casas, do início até a parede da porta de saída.
 const EXIT_DOOR_REACH := 4
-## Altura da barra do HUD no alto da tela. A sala aparece logo abaixo dela.
-const HUD_HEIGHT := 40.0
-## Metade da tela, em pixels.
-const HALF_SCREEN := Vector2(320.0, 180.0)
+## Segundos até a música da luta sumir quando o chefe é vencido ou o
+## personagem sai da sala. Quem é jogado para fora e volta logo ainda a ouve.
+const BOSS_FADE_TIME := 1.2
+## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora. As
+## escadas são montadas à parte, em _add_stairs.
+const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM + MapLegend.STAIRWAY
 const PLAYER_SCENE := preload("res://player/player.tscn")
-const BONE_DROP_SCENE := preload("res://items/bone_drop.tscn")
-const CHEST_SCENE := preload("res://items/chest.tscn")
-const RELIC_SCENE := preload("res://items/relic.tscn")
-const LEDGE_SCENE := preload("res://obstacles/ledge.tscn")
-const MECH_DOOR_SCENE := preload("res://mechanics/mech_door.tscn")
-## Cena de cada tipo de bloqueio. O degrau duplo é a mesma face do degrau,
-## com duas casas de altura.
-const OBSTACLE_SCENES := {
-	ChapterMap.Block.CRACKED: preload("res://obstacles/cracked_wall.tscn"),
-	ChapterMap.Block.BOARDED: preload("res://obstacles/boarded_wall.tscn"),
-	ChapterMap.Block.ICE: preload("res://obstacles/ice_block.tscn"),
-	ChapterMap.Block.THICK_ICE: preload("res://obstacles/thick_ice.tscn"),
-	ChapterMap.Block.LEDGE: LEDGE_SCENE,
-	ChapterMap.Block.TALL_LEDGE: LEDGE_SCENE,
-	ChapterMap.Block.LOCKED: preload("res://obstacles/locked_door.tscn"),
-	ChapterMap.Block.BOSS_DOOR: preload("res://obstacles/boss_door.tscn"),
-	ChapterMap.Block.GATE: preload("res://obstacles/switch_door.tscn"),
-	ChapterMap.Block.SHUTTER: MECH_DOOR_SCENE,
-	ChapterMap.Block.BARRIER: MECH_DOOR_SCENE,
-	ChapterMap.Block.BARRIER_ALT: MECH_DOOR_SCENE,
-	ChapterMap.Block.TORCH_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.TIMED_GATE: MECH_DOOR_SCENE,
-	ChapterMap.Block.EYE_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.tscn"),
-	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR_SCENE,
-	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.tscn"),
-	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.tscn"),
+const LEDGE := preload("res://obstacles/ledge.gd")
+const LOCKED_DOOR := preload("res://obstacles/locked_door.gd")
+const MECH_DOOR := preload("res://mechanics/mech_door.gd")
+## Classe de cada tipo de bloqueio. O degrau duplo é a mesma face do degrau, com
+## duas casas de altura.
+const OBSTACLES: Dictionary[ChapterMap.Block, GDScript] = {
+	ChapterMap.Block.CRACKED: preload("res://obstacles/cracked_wall.gd"),
+	ChapterMap.Block.BOARDED: preload("res://obstacles/boarded_wall.gd"),
+	ChapterMap.Block.ICE: preload("res://obstacles/ice_block.gd"),
+	ChapterMap.Block.THICK_ICE: preload("res://obstacles/thick_ice.gd"),
+	ChapterMap.Block.LEDGE: LEDGE,
+	ChapterMap.Block.TALL_LEDGE: LEDGE,
+	ChapterMap.Block.LOCKED: LOCKED_DOOR,
+	ChapterMap.Block.BOSS_DOOR: LOCKED_DOOR,
+	ChapterMap.Block.GATE: preload("res://obstacles/switch_door.gd"),
+	ChapterMap.Block.SHUTTER: MECH_DOOR,
+	ChapterMap.Block.BARRIER: MECH_DOOR,
+	ChapterMap.Block.BARRIER_ALT: MECH_DOOR,
+	ChapterMap.Block.TORCH_DOOR: MECH_DOOR,
+	ChapterMap.Block.TIMED_GATE: MECH_DOOR,
+	ChapterMap.Block.EYE_DOOR: MECH_DOOR,
+	ChapterMap.Block.FIRE_WALL: preload("res://obstacles/fire_wall.gd"),
+	ChapterMap.Block.PINWHEEL_DOOR: MECH_DOOR,
+	ChapterMap.Block.IRON_WALL: preload("res://obstacles/iron_wall.gd"),
+	ChapterMap.Block.ETERNAL_ICE: preload("res://obstacles/eternal_ice.gd"),
 }
-const LIGHT_CRATE_SCENE := preload("res://objects/light_crate.tscn")
 const HEAVY_BLOCK_SCENE := preload("res://objects/heavy_block.tscn")
-const FLOOR_SWITCH_SCENE := preload("res://objects/floor_switch.tscn")
-const MESSAGE_PLATE_SCENE := preload("res://objects/message_plate.tscn")
 const STAKE_SCENE := preload("res://objects/stake.tscn")
 ## Dano dos inimigos por dungeon: uma vez e meia na 2 e o dobro na 3, sempre
 ## arredondado para cima (pedido de Marcelo em 2026-11-13). Das dungeons 4 a 8
@@ -96,15 +94,21 @@ const DAMAGE_SCALE := {2: 1.5, 3: 2.0, 4: 2.5, 5: 2.5, 6: 3.0, 7: 3.0, 8: 3.0}
 
 ## Ticks de jogo desde o início do capítulo, para o cronômetro.
 var elapsed_ticks := 0
+## Portões que o Giorgino já abriu com a chave, para o minimapa saber de cada um.
+var doors_opened := 0
 var finished := false
 var data: ChapterData
 var map: ChapterMap
+## Casa da porta de saída na parede, para a tela de mapa.
+var exit_cell := ChapterMap.NO_CELL
 
 ## Salas do capítulo e mecanismo das grades.
 var rooms: ChapterRooms
 var gates := GateMechanism.new()
 ## Mecanismos de sala (mechanics/room_mechanisms.gd).
 var mechanisms: RoomMechanisms
+## Por onde os inimigos chegam ao Giorgino na sala atual.
+var paths := RoomPaths.new(self)
 
 var _player: Player
 var _chests: Array[Chest] = []
@@ -113,49 +117,82 @@ var _obstacle_by_slot := {}
 ## Nos tipos em que a mesma vaga serve a vários bloqueios (ChapterMap.SHARED),
 ## o bloqueio de cada casa.
 var _obstacle_by_cell := {}
+## Caixotes ainda inteiros, pela casa.
+var _crates: Dictionary[Vector2i, BoneCrate] = {}
 var _builder: MechanismBuilder
+## Cenas de inimigo já lidas, pelo caminho.
+var _scenes := {}
 ## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
 var _holes: HoleField
+## Escadas entre andares.
+var _stairwells: Stairwells
+## A faixa da dungeon, uma só do começo ao fim: a do tema da sala em que se começa. A sala
+## de outro tema, como a adega do castelo, não a troca.
+var _music := Music.SILENCE
 
 @onready var _map_view: MapView = $MapView
 @onready var _walls: StaticBody2D = $Walls
 @onready var _obstacles: Node2D = $Obstacles
 @onready var _switches: Node2D = $Switches
+@onready var _furniture: Node2D = $Furniture
 @onready var _floor_effects: Node2D = $FloorEffects
 @onready var _objects: Node2D = $Objects
 @onready var _camera: Camera2D = $Camera
+@onready var _lighting: Lighting = $Lighting
 @onready var _end_screen: EndScreen = $EndScreen
 
 
+## O capítulo da cena em curso, ou null fora dele.
+static func find(tree: SceneTree) -> Chapter:
+	return tree.get_first_node_in_group(GROUP) as Chapter
+
+
 func _ready() -> void:
-	add_to_group("chapter")
+	add_to_group(GROUP)
 	# Um teste pode entregar os dados antes de a cena entrar na árvore.
 	if not data:
 		data = ChapterData.load_number(RunSettings.chapter)
+	var returns := DungeonState.is_kept(self)
+	if Progress.active and not returns:
+		SaveGame.enter(data.number)
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
+	paths.survey()
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
+	mechanisms.one_crystal = data.one_crystal
+	var views := [_map_view, $Mirror, $CastShadows, _lighting, $Air]
+	mechanisms.reveal = DoorReveal.new(_camera, rooms, views)
+	gates.reveal = mechanisms.reveal
+	add_child(mechanisms.reveal)
+	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
-	_map_view.map = map
+	_map_view.map = map.to_draw()
+	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
-	for screen: Vector2i in data.room_themes:
-		_map_view.room_themes[screen] = DungeonTheme.by_name(data.room_themes[screen])
-	_map_view.refresh()
-	MapWalls.build(map, _walls)
-	_holes = HoleField.build(map, rooms)
+	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes, _map_view.theme)
+	_map_view.build()
+	# Só a barra é do HUD mesmo. As partes por cima dela ficam na cor delas.
+	($HudLayer/Hud as Control).self_modulate = _map_view.theme.bar_tint
+	($Air as Air).map_view = _map_view
+	($Mirror as Mirror).on_floor(_map_view)
+	($PawPrints as PawPrints).soil_at = _map_view.soil_at
+	($Scars as Scars).map_view = _map_view
+	($CastShadows as CastShadows).on_floor(_map_view)
+	_map_view.furnish(_furniture, _objects)
+	for light: Array in _map_view.lights:
+		_lighting.add_at.callv(light)
+	MapWalls.build(map.find_all("#"), _walls)
+	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
-	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
-	if _keeps_progress():
+	_add_stairs()
+	if Progress.active:
 		_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
-			if Progress.was_opened(data.number, chest.location_id):
+			if Progress.was_opened(data.number, chest):
 				chest.open_silently()
 	else:
-		var tools := 0
-		for id: int in data.starting_tools:
-			tools |= Item.bit(id)
 		# No treino, a vida com que se chega ao capítulo no jogo linear: a do
 		# começo e os corações dos capítulos anteriores, até o teto. Até
 		# 2026-12-04 todo capítulo começava com 6 pontos, e o castelo final
@@ -164,13 +201,17 @@ func _ready() -> void:
 		var health := mini(
 			_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap
 		)
-		_player.restore(tools, health)
-	if _keeps_dungeon():
+		_player.restore(Item.bits(data.starting_tools), health)
+	if returns:
+		DungeonState.bring_back(self)
+	elif _keeps_dungeon():
 		DungeonState.apply(self, Progress.dungeon_state(data.number))
 	_player.invulnerable = data.no_damage
 	_player.damage_scale = DAMAGE_SCALE.get(RunSettings.chapter, 1.0)
 	_camera.make_current()
-	_enter_room(rooms.of_point(_player.global_position))
+	var entrance := rooms.of_point(_player.global_position)
+	_music = StringName(_map_view.theme_at(entrance).name)
+	_enter_room(entrance)
 	_camera.reset_smoothing()
 
 
@@ -180,24 +221,34 @@ func _physics_process(_delta: float) -> void:
 	elapsed_ticks += 1
 	if Progress.active:
 		Progress.run_ticks += 1
+	var landing := _stairwells.landing_for(_player)
+	if landing != Vector2.INF:
+		_take_stairs(landing)
+		return
 	var room := rooms.of_point(_player.global_position)
 	if room != rooms.current:
 		_enter_room(room)
 	else:
-		_camera.position = _camera_target(true)
+		_move_camera()
 	mechanisms.tick(_player.global_position)
 
 
-## Jogo contínuo fora da dungeon de teste: o que acontece no capítulo vale
-## para o resto do jogo.
-func _keeps_progress() -> bool:
-	return Progress.active and not Progress.practice
+## A câmera acompanha o Giorgino dentro da sala. Na do chefe, a folga dela também
+## serve para mostrar o chefe inteiro.
+func _move_camera() -> void:
+	var area := rooms.pixels(rooms.current)
+	var target := _player.global_position
+	var camera := CameraFollow.pushed(_camera.position, target, area)
+	var boss := rooms.boss_area()
+	if boss.has_area():
+		camera = CameraFollow.showing(camera, target, boss, area)
+	_camera.position = camera
 
 
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
 ## voltar. No modo original, sair no meio perde o que foi feito nela.
 func _keeps_dungeon() -> bool:
-	return _keeps_progress() and Progress.seed != 0
+	return Progress.active and Progress.seed != 0
 
 
 ## Ao sair da cena com o personagem vivo, guarda como a dungeon ficou. Morto,
@@ -207,10 +258,10 @@ func _exit_tree() -> void:
 		Progress.record_dungeon(data.number, DungeonState.capture(self))
 
 
-## Nome do capítulo, para o HUD e para a tela de fim.
+## Nome do capítulo, para o HUD e para o mapa.
 func mode_text() -> String:
 	if data.number == ChapterData.TUTORIAL:
-		return "Dungeon de teste"
+		return "Tutorial"
 	if data.number == ChapterData.GALLERY:
 		return "Playtest"
 	if ChapterData.is_test(data.number):
@@ -223,23 +274,16 @@ func time_text() -> String:
 	return GameMath.time_text(elapsed_ticks)
 
 
-## Salas em que o personagem já esteve, em unidades de sala, para o minimapa.
-func visited_rooms() -> Array:
-	return rooms.visited.keys()
+## Visual da sala de uma casa.
+func theme_of(cell: Vector2i) -> DungeonTheme:
+	return _map_view.theme_of(cell)
 
 
-func current_room() -> Rect2i:
-	return rooms.current
-
-
-func room_tiles() -> Vector2i:
-	return ChapterRooms.ROOM_TILES
-
-
-## Sala de uma tela, em unidades de sala: a sala maior que a contém, ou a
-## própria tela.
-func room_at(screen: Vector2i) -> Rect2i:
-	return rooms.room_at(screen)
+## Tema do chão num ponto do mundo, para a poeira e o entulho que saem dele.
+## Fora de um capítulo, o de pedra.
+static func theme_under(near: Node, at: Vector2) -> DungeonTheme:
+	var chapter := find(near.get_tree())
+	return chapter.theme_of(ChapterMap.cell_of(at)) if chapter else DungeonTheme.stone()
 
 
 func player() -> Player:
@@ -248,6 +292,11 @@ func player() -> Player:
 
 func chests() -> Array[Chest]:
 	return _chests
+
+
+## Caixotes ainda inteiros.
+func crates() -> Array[BoneCrate]:
+	return _crates.values()
 
 
 ## Vagas de bloqueio que existem no mapa.
@@ -285,26 +334,25 @@ func block_cleared(slot: String, cell := ChapterMap.NO_CELL) -> bool:
 ## Cria o personagem, os baús, os inimigos e os bloqueios de cada casa do mapa.
 func _build_cells() -> void:
 	var slots := {}
-	for y: int in map.height:
-		for x: int in map.width:
-			var cell := Vector2i(x, y)
-			var character := map.tile(cell)
-			if ChapterMap.is_slot(character):
-				var area := Rect2i(cell, Vector2i.ONE)
-				if slots.has(character):
-					var known: Rect2i = slots[character]
-					area = known.merge(area)
-				slots[character] = area
-			elif ChapterMap.is_location(character):
-				_add_chest(character, cell)
-			else:
-				_add_actor(character, cell)
+	for cell: Vector2i in map.cells:
+		var character := map.tile(cell)
+		if BARE.contains(character):
+			continue
+		if ChapterMap.is_slot(character):
+			var area := Rect2i(cell, Vector2i.ONE)
+			var known: Rect2i = slots.get(character, area)
+			slots[character] = known.merge(area)
+		elif ChapterMap.is_location(character):
+			_add_chest(character, cell)
+		else:
+			_add_actor(character, cell)
 	for slot: String in slots:
 		if map.block_type(slot) in ChapterMap.SHARED:
 			for area: Rect2i in map.slot_groups(slot):
 				_add_obstacle(slot, area)
 		else:
 			_add_obstacle(slot, slots[slot])
+	mechanisms.settle()
 	_add_exit_door()
 	var rails := gates.build_rails(map, rooms)
 	_switches.add_child(rails)
@@ -332,6 +380,7 @@ func _add_exit_door() -> void:
 	door.position = Vector2(center_x - ExitDoor.SIZE.x / 2.0, cell.y * ChapterMap.TILE)
 	door.used.connect(_on_exit_door_used)
 	_obstacles.add_child(door)
+	exit_cell = cell
 
 
 func _on_exit_door_used() -> void:
@@ -339,8 +388,58 @@ func _on_exit_door_used() -> void:
 		Flow.leave_chapter(get_tree())
 
 
+## As escadarias, no chão, e as escadas entre andares, na parede.
+func _add_stairs() -> void:
+	for place: Rect2i in map.slot_groups(MapLegend.STAIRWAY):
+		var steps := Stairway.new()
+		steps.position = Vector2(place.position * ChapterMap.TILE)
+		steps.size = Vector2(place.size * ChapterMap.TILE)
+		steps.atlas = _map_view.theme_of(place.position).atlas
+		_obstacles.add_child(steps)
+	for character: String in MapLegend.STAIRWELLS:
+		for place: Rect2i in map.slot_groups(character):
+			var well := Stairwell.new()
+			well.position = Vector2(place.position * ChapterMap.TILE)
+			well.size = Vector2(place.size * ChapterMap.TILE)
+			well.goes_up = place.position not in data.ways_down
+			well.doorway = _map_view.theme_of(place.position).doorway()
+			_obstacles.add_child(well)
+	_stairwells = Stairwells.new(map, data.ways_down)
+	# Antes do HUD na cena, para o escuro ficar embaixo dele.
+	add_child(_stairwells)
+	move_child(_stairwells, ($HudLayer as Node).get_index())
+	_player.fell_through.connect(_on_player_fell_through)
+
+
+## Leva o Giorgino ao pé da outra ponta de uma escada.
+func _take_stairs(landing: Vector2) -> void:
+	Sfx.play(&"stairs_down" if _stairwells.goes_down(_player) else &"stairs_up")
+	var step_in := Vector2.UP * Stairwells.STEP_IN
+	_stairwells.pass_through(_player, _step_out.bind(landing), step_in)
+
+
+func _step_out(landing: Vector2) -> void:
+	_player.global_position = landing
+	_player.velocity = Vector2.ZERO
+	_player.facing = Vector2.DOWN
+	_change_floor()
+
+
+func _on_player_fell_through() -> void:
+	_stairwells.pass_through(_player, _change_floor)
+
+
+## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa. O frisbee que voava
+## no andar de antes já chega na mão, porque de lá ele não teria caminho de volta.
+func _change_floor() -> void:
+	_enter_room(rooms.of_point(_player.global_position))
+	get_tree().call_group(&"boomerangs", &"return_to_hand")
+	get_tree().call_group(StillArt.GROUP, &"queue_free")
+	_camera.reset_smoothing()
+
+
 func _add_actor(character: String, cell: Vector2i) -> void:
-	var center := _cell_center(cell)
+	var center := ChapterMap.center_of(cell)
 	if MapLegend.ENEMIES.has(character):
 		_add_enemy(MapLegend.ENEMIES[character], cell)
 	elif MapLegend.BOSSES.has(character):
@@ -349,54 +448,69 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		_player = PLAYER_SCENE.instantiate() as Player
 		_player.position = center
 		_objects.add_child(_player)
-	elif character == MapLegend.LIGHT_CRATE:
-		var crate := LIGHT_CRATE_SCENE.instantiate() as Node2D
-		crate.position = center + Vector2(0.0, 10.0)
-		_objects.add_child(crate)
 	elif character == MapLegend.HEAVY_BLOCK:
 		var block := HEAVY_BLOCK_SCENE.instantiate() as HeavyBlock
 		block.position = center + FloorSwitch.BLOCK_OFFSET
 		_objects.add_child(block)
 		rooms.register(block, cell)
 		gates.add_block(block, cell)
+	elif character == MapLegend.BONE_CRATE:
+		_add_crate(cell)
 	elif character == MapLegend.MESSAGE:
-		var plate := MESSAGE_PLATE_SCENE.instantiate() as MessagePlate
-		plate.position = center
-		plate.text = data.messages.get(cell, "")
-		_switches.add_child(plate)
+		if RunSettings.hints:
+			_add_hint(cell, center)
 	elif character == MapLegend.STAKE:
 		var stake := STAKE_SCENE.instantiate() as Node2D
 		stake.position = center + Stake.BASE_OFFSET
 		_objects.add_child(stake)
 	elif character == MapLegend.FLOOR_SWITCH:
-		var switch := FLOOR_SWITCH_SCENE.instantiate() as FloorSwitch
+		var switch := FloorSwitch.new()
 		switch.position = center
 		_switches.add_child(switch)
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
-	elif character == MapLegend.HOLE or character == MapLegend.ABYSS:
-		pass
-	elif not _builder.add(character, cell) and not ".:^# ".contains(character):
+	elif not _builder.add(character, cell):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
 
 
-## O chefe nasce desligado, preso à sala dele.
-func _add_boss(scene: PackedScene, cell: Vector2i) -> void:
-	var boss := scene.instantiate() as Boss
+func _add_crate(cell: Vector2i) -> void:
+	var crate := BoneCrate.new()
+	crate.position = ChapterMap.center_of(cell) + BoneCrate.BASE_OFFSET
+	crate.broken.connect(_on_crate_broken)
+	_objects.add_child(crate)
+	_crates[cell] = crate
+
+
+## A placa de dica. A caixa de texto fica presa à sala dela.
+func _add_hint(cell: Vector2i, center: Vector2) -> void:
+	var plate := MessagePlate.new()
+	plate.position = center
+	plate.text = data.messages.get(cell, "")
+	plate.place = rooms.pixels(rooms.of_cell(cell))
+	_switches.add_child(plate)
+
+
+## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica
+## como o jogador a deixou, ele não volta.
+func _add_boss(path: String, cell: Vector2i) -> void:
+	if _keeps_dungeon() and Progress.is_done(data.number):
+		return
+	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
-	boss.position = _cell_center(cell) + Vector2(0.0, 12.0)
+	boss.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
-	boss.defeated.connect(_on_boss_defeated.bind(room))
+	boss.defeated.connect(_on_boss_defeated.bind(boss, room))
 	_objects.add_child(boss)
 	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
 	boss.collision_mask |= Layers.HOLE
 	boss.set_active(false)
 	rooms.register(boss, cell)
+	Music.prepare(boss.music)
 
 
 ## Os inimigos nascem desligados. Só a sala do personagem fica ligada.
-func _add_enemy(scene: PackedScene, cell: Vector2i) -> Enemy:
-	var enemy := scene.instantiate() as Enemy
-	enemy.position = _cell_center(cell) + Vector2(0.0, 8.0)
+func _add_enemy(path: String, cell: Vector2i) -> Enemy:
+	var enemy := _scene(path).instantiate() as Enemy
+	enemy.position = ChapterMap.center_of(cell) + Vector2(0.0, 8.0)
 	enemy.respawn_time = 0.0
 	enemy.died.connect(_on_enemy_died)
 	_objects.add_child(enemy)
@@ -405,19 +519,39 @@ func _add_enemy(scene: PackedScene, cell: Vector2i) -> Enemy:
 	return enemy
 
 
+## Cena de um inimigo, lida do disco uma vez só.
+func _scene(path: String) -> PackedScene:
+	if not _scenes.has(path):
+		_scenes[path] = load(path)
+	return _scenes[path]
+
+
+## Lê já na entrada quem só aparece nas levas, para o jogo não engasgar no
+## meio da luta.
+func _load_waves() -> void:
+	for waves: Array in data.waves.values():
+		for wave: String in waves:
+			for character: String in wave:
+				if MapLegend.ENEMIES.has(character):
+					_scene(MapLegend.ENEMIES[character])
+
+
 ## Inimigo de uma leva da arena: nasce ligado, no marcador da sala.
 func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void:
 	if not MapLegend.ENEMIES.has(character):
 		push_error("Leva com inimigo sem legenda: %s." % character)
 		return
 	var cell := ChapterMap.cell_of(point)
-	_add_enemy(MapLegend.ENEMIES[character], cell).set_active(true)
+	var enemy := _add_enemy(MapLegend.ENEMIES[character], cell)
+	enemy.set_active(true)
+	enemy.appear()
 
 
 func _add_chest(location: String, cell: Vector2i) -> void:
-	var chest := CHEST_SCENE.instantiate() as Chest
+	var chest := Chest.new()
 	chest.location_id = location
-	chest.item = Progress.item_at(data.number, location, data.items.get(location, Item.Id.NONE))
+	var linear: Item.Id = data.items.get(location, Item.Id.NONE)
+	chest.item = Progress.item_at(data.number, location, linear) as Item.Id
 	chest.position = Vector2(cell * ChapterMap.TILE) + Vector2(16.0, 26.0)
 	chest.opened.connect(_on_chest_opened)
 	_objects.add_child(chest)
@@ -426,45 +560,101 @@ func _add_chest(location: String, cell: Vector2i) -> void:
 
 ## No modo randomizado, o baú aberto fica gravado na hora.
 func _on_chest_opened(chest: Chest) -> void:
-	if _keeps_progress() and Progress.seed != 0:
+	if _keeps_dungeon():
 		Progress.record_chest(data.number, chest, _player)
 
 
 func _add_obstacle(slot: String, area: Rect2i) -> void:
-	var scene: PackedScene = OBSTACLE_SCENES.get(map.block_type(slot))
-	if not scene:
+	var kind := map.block_type(slot) as ChapterMap.Block
+	if not OBSTACLES.has(kind):
 		push_error("Vaga %s sem tipo de bloqueio." % slot)
 		return
-	var obstacle := scene.instantiate() as Node2D
+	var obstacle: Node2D = OBSTACLES[kind].new()
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
 	obstacle.set("size", Vector2(area.size * ChapterMap.TILE))
-	if obstacle is CrackedWall:
-		(obstacle as CrackedWall).theme_name = _map_view.theme_name_at(area.position)
-	# A porta de mecanismo é a mesma cena para vários tipos, e o tipo decide.
-	if obstacle is MechDoor:
-		(obstacle as MechDoor).kind = map.block_type(slot) as ChapterMap.Block
-	_obstacles.add_child(obstacle)
+	_dress(obstacle, kind, area)
+	# A chama fica acima das sombras do chão, porque nenhuma a escurece.
+	(_furniture if obstacle is FireWall else _obstacles).add_child(obstacle)
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).plant(_objects)
+	elif obstacle is LockedDoor:
+		(obstacle as LockedDoor).plant(_objects)
+		(obstacle as LockedDoor).unlocked.connect(func() -> void: doors_opened += 1)
 	_obstacle_by_slot[slot] = obstacle
-	if map.block_type(slot) in ChapterMap.SHARED:
-		for y: int in area.size.y:
-			for x: int in area.size.x:
-				_obstacle_by_cell[area.position + Vector2i(x, y)] = obstacle
+	if kind in ChapterMap.SHARED:
+		for cell: Vector2i in ChapterMap.cells_in(area):
+			_obstacle_by_cell[cell] = obstacle
 	if obstacle is MechDoor:
 		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
 	elif obstacle is SwitchDoor:
 		gates.add_gate(obstacle as SwitchDoor, rooms.of_cell(area.position))
 
 
+## Diz ao bloqueio o que ele precisa saber da sala antes de entrar nela.
+func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
+	# As paredes que quebram e os degraus são feitos da parede do tema da sala.
+	if obstacle is CrackedWall:
+		var wall := obstacle as CrackedWall
+		wall.sheet = _map_view.theme_of(area.position).breach
+		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
+		_map_view.seal(area, true)
+		wall.fell.connect(_map_view.seal.bind(area, false))
+	elif obstacle is Ledge:
+		(obstacle as Ledge).atlas = _map_view.theme_of(area.position).atlas
+	# A porta de mecanismo e a trancada servem a mais de um tipo, e o tipo decide.
+	elif obstacle is MechDoor:
+		(obstacle as MechDoor).kind = kind
+	elif obstacle is LockedDoor:
+		var door := obstacle as LockedDoor
+		door.needs_boss_key = kind == ChapterMap.Block.BOSS_DOOR
+		door.side = _wall_side(area)
+		door.doorway = _map_view.theme_of(area.position).doorway()
+	if obstacle is SwitchDoor:
+		(obstacle as SwitchDoor).sideways = _runs_east(area)
+
+
+## A parede da sala em que um portão está: a do norte, ou a do oeste ou a do leste quando o
+## vão se atravessa de lado.
+func _wall_side(area: Rect2i) -> StringName:
+	if not _runs_east(area):
+		return LockedDoor.FRONT
+	var room := rooms.of_cell(area.position)
+	var is_west := area.position.x - room.position.x < room.end.x - area.end.x
+	return LockedDoor.WEST if is_west else LockedDoor.EAST
+
+
+## Verdadeiro para o vão que se atravessa de leste a oeste. Quando ele tem uma casa só, a
+## parede em cima dele é que diz.
+func _runs_east(area: Rect2i) -> bool:
+	if area.size.x != area.size.y:
+		return area.size.y > area.size.x
+	return map.tile(area.position + Vector2i.UP) == "#"
+
+
 ## Troca de sala: a câmera desliza até a nova sala, os inimigos da anterior
-## voltam ao início e se desligam, e os da nova se ligam.
+## voltam ao início e se desligam, com uma cópia parada de cada um no lugar
+## até a sala sair da tela, e os da nova se ligam.
 func _enter_room(room: Rect2i) -> void:
 	var previous := rooms.current
 	rooms.current = room
 	rooms.visited[room] = true
+	_lighting.room = rooms.pixels(room)
 	mechanisms.room_entered(room)
-	_camera.position = _camera_target()
+	var theme := _map_view.theme_at(room)
+	_lighting.ambient = theme.ambient
+	_lighting.clouds = theme.clouds
+	var boss := rooms.boss_alive(room)
+	if boss:
+		Music.play(boss.music)
+	else:
+		var left_boss := rooms.boss_alive(previous) != null
+		Music.play(_music, BOSS_FADE_TIME if left_boss else Music.FADE_TIME)
+	_camera.position = CameraFollow.centered(_player.global_position, rooms.pixels(room))
 	_clear_floor_effects()
+	get_tree().call_group(StillArt.GROUP, &"queue_free")
+	for art: CreatureArt in rooms.foe_arts(previous):
+		StillArt.leave(art)
 	rooms.activate.call_deferred(previous, false)
 	rooms.activate.call_deferred(room, true)
 
@@ -475,21 +665,38 @@ func _clear_floor_effects() -> void:
 		effect.queue_free()
 
 
-func _on_boss_defeated(room: Rect2i) -> void:
-	_spawn_relic.call_deferred(room)
+## A música some com o chefe, e o silêncio dura até a relíquia.
+func _on_boss_defeated(boss: Boss, room: Rect2i) -> void:
+	Music.stop(BOSS_FADE_TIME)
+	_spawn_relic.call_deferred(room, boss.global_position)
 
 
 ## Sorteia um ossinho onde o inimigo caiu, sempre quando a vida está baixa. O
 ## ossinho fica com os efeitos do chão e some ao trocar de sala.
 func _on_enemy_died(enemy: Enemy) -> void:
-	var room := rooms.of_point(enemy.global_position)
+	var room := rooms.home_of(enemy)
 	mechanisms.enemy_died(room)
-	if rooms.mark_cleared_by(enemy):
-		mechanisms.room_cleared(room)
-	if enemy.fell_in_hole or not _drops_bone():
-		return
-	var bone := BONE_DROP_SCENE.instantiate() as BoneDrop
-	bone.position = enemy.global_position
+	if rooms.mark_cleared(room):
+		mechanisms.room_cleared(room, enemy.global_position)
+	if not enemy.fell_in_hole and _drops_bone():
+		_drop_bone(enemy.global_position)
+
+
+## O osso do caixote salta de onde ele estava.
+func _on_crate_broken(crate: BoneCrate) -> void:
+	_crates.erase(crate.cell())
+	_drop_bone(crate.global_position)
+
+
+## Tira o caixote já quebrado de uma dungeon que volta como estava.
+func remove_crate(crate: BoneCrate) -> void:
+	_crates.erase(crate.cell())
+	crate.queue_free()
+
+
+func _drop_bone(at: Vector2) -> void:
+	var bone := BoneDrop.new()
+	bone.position = at
 	# O ossinho cura na escala de dano da dungeon (2026-12-04): sempre o
 	# mesmo que um golpe de 2 pontos tira. Com 2 pontos fixos, no fim do jogo
 	# ele não pagava nem um golpe de 1 ponto.
@@ -510,9 +717,11 @@ func _bone_sure_health() -> int:
 	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
-func _spawn_relic(room: Rect2i) -> void:
-	var relic := RELIC_SCENE.instantiate() as Relic
+## A relíquia salta de onde o chefe caiu até o meio da sala.
+func _spawn_relic(room: Rect2i, from: Vector2) -> void:
+	var relic := Relic.new()
 	relic.position = rooms.pixels(room).get_center()
+	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)
 	_objects.add_child(relic)
 
@@ -520,36 +729,13 @@ func _spawn_relic(room: Rect2i) -> void:
 func _finish() -> void:
 	finished = true
 	get_tree().paused = true
-	if Progress.practice:
-		Progress.record_practice()
-	elif Progress.active:
+	if Progress.active:
 		Progress.record_chapter(data.number, _player, _chests)
-	var opened := 0
-	for chest: Chest in _chests:
-		if chest.is_open:
-			opened += 1
-	var chests_text := "%d/%d" % [opened, _chests.size()]
-	if _keeps_progress() and Progress.all_done():
+	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
+	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
+	if Progress.active and Progress.all_done():
 		_end_screen.show_victory(
 			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed
 		)
 	else:
-		_end_screen.show_results(time_text(), mode_text(), chests_text)
-
-
-## Centro da câmera. Numa sala de uma tela, é o centro dela, deslocado para
-## cima pela barra do HUD. Numa sala maior, a câmera segue o personagem com
-## zona morta (CameraFollow), presa aos limites da sala, para nunca mostrar a
-## sala vizinha. Ao entrar na sala, a câmera parte centrada no personagem.
-func _camera_target(pushed := false) -> Vector2:
-	var pixels := rooms.pixels(rooms.current)
-	var low := pixels.position + Vector2(HALF_SCREEN.x, HALF_SCREEN.y - HUD_HEIGHT)
-	var high := pixels.end - HALF_SCREEN
-	var target := _player.global_position
-	if pushed:
-		return CameraFollow.pushed(_camera.position, target, low, high, HUD_HEIGHT)
-	return CameraFollow.centered(target, low, high)
-
-
-func _cell_center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * ChapterMap.TILE
+		_end_screen.show_results(time_text(), chests_text)
