@@ -13,11 +13,20 @@ from . import fx, palette
 SIDE, SET, PLATE = 15, 17, 23
 # A largura do aro.
 RING = 2.0
-# O quadro da folha, com folga para os raios do acender, e onde fica o meio da lâmpada.
-CELL, MIDDLE = 39, 18
-# O acender, quadro a quadro: o vidro, e onde cada raio começa e acaba, a partir do meio. O
+# O quadro da folha, com folga para as faíscas do acender, e onde fica o meio da lâmpada.
+CELL, MIDDLE = 63, 30
+# O acender, quadro a quadro: o vidro, onde cada raio começa e acaba, a partir do meio, e as
+# faíscas, com a distância e o tamanho das que voam nas diagonais e das que vão com os raios. O
 # último quadro é o que fica.
-STEPS = (("warm", None), ("white", (9, 17)), ("white", (12, 17)), ("lit", (15, 17)), ("lit", None))
+STEPS = (
+    ("warm", None, None, None),
+    ("white", (9, 19), (13, 2), None),
+    ("white", (13, 23), (18, 2), None),
+    ("white", None, (22, 2), (24, 1)),
+    ("lit", None, (25, 1), (27, 1)),
+    ("lit", None, (27, 0), None),
+    ("lit", None, None, None),
+)
 # Pontos por lado de um pixel, na conta do que o cobre.
 FINE = 5
 
@@ -84,12 +93,23 @@ def shown(ramp, state="off"):
 
 
 def lighting(ramp, step):
-    """Um quadro do acender."""
-    state, rays = STEPS[step]
+    """Um quadro do acender. As faíscas são as do fio que vem do que foi acionado."""
+    state, rays, aslant, straight = STEPS[step]
     out = shown(ramp, state)
-    if rays:
-        for away in range(rays[0], rays[1] + 1):
-            color = palette.WHITE if away < rays[1] - 1 else palette.RAMPS[ramp][5]
-            for x, y in ((away, 0), (-away, 0), (0, away), (0, -away)):
-                out[MIDDLE + y, MIDDLE + x] = (*palette.rgb(color), 255)
+    for away in range(rays[0], rays[1] + 1) if rays else ():
+        _around(out, 0, away, 0, palette.WHITE if away < rays[1] - 1 else palette.RAMPS[ramp][5])
+    for turn, spark in ((45, aslant), (0, straight)):
+        if spark:
+            _around(out, turn, *spark, palette.RAMPS[ramp][4])
+            if spark[1]:
+                _around(out, turn, spark[0], spark[1] - 1, palette.WHITE)
     return out
+
+
+def _around(out, turn, away, size, color):
+    """Quatro losangos em volta do meio, a partir do ângulo turn."""
+    y, x = np.mgrid[0:CELL, 0:CELL] - MIDDLE
+    for quarter in range(4):
+        angle = math.radians(turn + 90 * quarter)
+        far = np.abs(x - round(away * math.cos(angle))) + np.abs(y - round(away * math.sin(angle)))
+        out[far <= size] = (*palette.rgb(color), 255)
