@@ -105,7 +105,7 @@ As melhorias valem assim que são achadas e não ocupam botão.
 | Grade amarela | há tochas apagadas na sala | todas acesas ao mesmo tempo |
 | Grade verde | há uma placa com mostrador no chão | pisar nela e correr, ou acertá-la com o frisbee |
 | Grade roxa | há guizos roxos na sala | espada ou frisbee em todos |
-| Grade verde-água | há cata-ventos na sala | ventarola em todos |
+| Grade verde-água | há cata-ventos na sala, um por lâmpada da grade | ventarola em todos, até cada um travar |
 
 Um golpe errado só faz o bloqueio tremer. O bloco pesado anda dentro do trilho rebaixado no chão. Os adornos das salas são só enfeite: nada deles barra ou esconde um caminho.
 

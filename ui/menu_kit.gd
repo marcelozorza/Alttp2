@@ -51,7 +51,7 @@ static func button(text: String, action: Callable, small := false) -> Button:
 	if not small:
 		result.custom_minimum_size.x = MIN_WIDTH
 		result.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var padding := Vector2(12.0, 2.0) if small else Vector2(16.0, 4.0)
+	var padding := Vector2(7.0, 2.0) if small else Vector2(16.0, 4.0)
 	for state: StringName in BOXES:
 		result.add_theme_stylebox_override(state, Frames.make(BOXES[state], padding))
 	return result

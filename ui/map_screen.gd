@@ -96,6 +96,8 @@ const SHORT_NAMES := {
 	ChapterMap.Block.BOSS_DOOR: "Do chefe",
 	ChapterMap.Block.CRACKED: "Rachada",
 	ChapterMap.Block.BOARDED: "Tábua",
+	ChapterMap.Block.THICK_ICE: "Grosso",
+	ChapterMap.Block.ETERNAL_ICE: "Eterno",
 	ChapterMap.Block.IRON_WALL: "Muralha",
 	ChapterMap.Block.FIRE_WALL: "Fogo",
 	ChapterMap.Block.SHUTTER: "Arena",
@@ -201,6 +203,8 @@ func _build_buttons() -> void:
 	_buttons.add_child(MenuKit.button(Flow.leave_text(), _on_exit, true))
 	for row: Button in VolumeRow.both():
 		_buttons.add_child(row)
+	if ResetButton.ON and Progress.active:
+		_buttons.add_child(ResetButton.make())
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
 	resume.grab_focus()
 

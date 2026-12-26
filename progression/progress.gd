@@ -42,6 +42,9 @@ static var return_spot := NO_SPOT
 static var run := 0
 ## Bit n ligado quando o capítulo n foi vencido.
 static var chapters_done := 0
+## Bit n ligado quando a entrada n segue aberta mesmo sem a dungeon anterior vencida, porque
+## esta foi zerada (forget_dungeon).
+static var kept_open := 0
 ## Ferramentas e melhorias, nos bits de Item, sem a chave grande.
 static var tools := 0
 static var max_health := BASE_HEALTH
@@ -66,6 +69,7 @@ static func start_new() -> void:
 	return_spot = NO_SPOT
 	run = int(Time.get_unix_time_from_system() * 1000.0)
 	chapters_done = 0
+	kept_open = 0
 	tools = 0
 	max_health = BASE_HEALTH
 	run_ticks = 0
@@ -95,6 +99,7 @@ static func snapshot() -> Dictionary:
 	return {
 		"run": run,
 		"chapters_done": chapters_done,
+		"kept_open": kept_open,
 		"tools": tools,
 		"max_health": max_health,
 		"run_ticks": run_ticks,
@@ -111,6 +116,7 @@ static func restore(saved: Dictionary) -> void:
 	var state := SaveGame.known_only(saved, snapshot())
 	run = state["run"]
 	chapters_done = state["chapters_done"]
+	kept_open = state["kept_open"]
 	tools = state["tools"] & Item.bits(Item.PERMANENT)
 	max_health = maxi(state["max_health"], BASE_HEALTH)
 	run_ticks = state["run_ticks"]
@@ -146,7 +152,8 @@ static func is_randomized() -> bool:
 static func is_open(chapter: int) -> bool:
 	if chapter > ChapterData.count():
 		return false
-	return chapter <= 1 or is_done(chapter - 1) or seed != 0
+	var kept := (kept_open & (1 << chapter)) != 0
+	return chapter <= 1 or is_done(chapter - 1) or kept or seed != 0
 
 
 ## Item de um baú: o da seed no modo randomizado, senão o da tabela linear.
@@ -181,6 +188,37 @@ static func record_chapter(chapter: int, player: Player, chests: Array[Chest]) -
 	chapters_done |= 1 << chapter
 	return_entrance = chapter
 	_keep_finds(chapter, player, chests)
+
+
+## Esquece uma dungeon, como se ele nunca tivesse entrado nela, mesmo já vencida: o estado, os
+## baús, a vitória e, do que ele leva, os itens, as melhorias e os corações que saíram de lá. O
+## que veio das outras fica, e nenhuma entrada do mundo se fecha (ui/reset_button.gd).
+static func forget_dungeon(chapter: int, player: Player) -> void:
+	if is_done(chapter):
+		kept_open |= 1 << (chapter + 1)
+	chapters_done &= ~(1 << chapter)
+	dungeons.erase(chapter)
+	var before := _found_tools()
+	opened.erase(chapter)
+	var lost := before & ~_found_tools()
+	tools &= ~lost
+	Loadout.seen &= ~lost
+	var hearts := 0
+	for finds: Dictionary in opened.values():
+		hearts += finds.values().count(Item.Id.HEART)
+	max_health = mini(BASE_HEALTH + hearts * player.heart_bonus, player.max_health_cap)
+
+
+## As ferramentas e as melhorias dos baús já abertos. Numa semente, a primeira de cada par vale
+## a ferramenta, como ao abrir. No jogo normal cada uma vale por si, e zerar o castelo tira a
+## bomba de quem já tem a bomba forte.
+static func _found_tools() -> int:
+	var found := 0
+	for finds: Dictionary in opened.values():
+		for item: int in finds.values():
+			if item in Item.PERMANENT:
+				found = Item.collect(found, item) if seed != 0 else found | Item.bit(item)
+	return found
 
 
 ## Grava um baú na hora em que abre, se o item dele fica: ferramenta, melhoria

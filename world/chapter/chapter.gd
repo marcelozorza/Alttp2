@@ -122,6 +122,8 @@ var _crates: Dictionary[Vector2i, BoneCrate] = {}
 var _builder: MechanismBuilder
 ## Cenas de inimigo já lidas, pelo caminho.
 var _scenes := {}
+## Zerada: esta cena não guarda mais nada.
+var _forgotten := false
 ## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
 var _holes: HoleField
 ## Escadas entre andares.
@@ -268,8 +270,19 @@ func stays_beaten() -> bool:
 ## Ao sair da cena, por qualquer caminho, guarda como a dungeon ficou. No modo mais duro, a
 ## derrota já levou a semente de volta ao último salvamento, e nada é guardado.
 func _exit_tree() -> void:
+	if _forgotten:
+		return
 	if _player and (_player.health > 0 or not DungeonState.starts_over):
 		_remember()
+
+
+## Zera a dungeon (ui/reset_button.gd). A cena que se abre em seguida começa como se ele nunca
+## tivesse entrado aqui.
+func forget() -> void:
+	# O que ele achou numa partida salva por um jogo mais velho pode não estar anotado ainda.
+	_remember()
+	_forgotten = true
+	Progress.forget_dungeon(data.number, _player)
 
 
 ## Guarda a dungeon como está, vencida ou não.
