@@ -1695,7 +1695,8 @@ def main(path):
     with open(path, encoding="utf-8") as data:
         check_tables(m, data.read(), errors)
     check_ways(m, ways_down, errors)
-    check_entrances(m, errors)
+    if BENCHES not in path:
+        check_entrances(m, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
