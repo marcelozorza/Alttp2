@@ -4,7 +4,7 @@ from functools import partial
 
 import numpy as np
 
-from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
+from .. import frozen, fx, gate_light, lamp, plates, runner, sdf, stairs, track
 from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel, timed_plate
 from ..models import objects as o
 from ..sheet import Sheet, Still
@@ -175,6 +175,15 @@ def _campfire():
     return sheet.run("burn", lambda t: fx.flame(36, 48, t, seed=1.0, base=0.86), 8, ticks=4)
 
 
+def _door_marks():
+    """A lâmpada da grade que pede vários acionadores, uma para cada um, na cor dela."""
+    sheet = Sheet("door_marks", (lamp.CELL, lamp.CELL), (lamp.MIDDLE, lamp.MIDDLE))
+    for door, ramp in (("pinwheel", "teal"), ("eye", "purple")):
+        sheet.clip(f"off_{door}", [partial(lamp.shown, ramp)])
+        sheet.clip(f"on_{door}", [partial(lamp.lighting, ramp, step) for step in range(len(lamp.STEPS))], ticks=2, loop=False)
+    return sheet
+
+
 def _still(name, model, size, foot):
     return Still(name, lambda: sdf.render(model(), size, foot))
 
@@ -190,8 +199,10 @@ def items():
     pyre.clip("cold", [brazier.brazier])
     for fire in brazier.FIRES:
         pyre.run(fire, partial(brazier.brazier, fire), 8, ticks=4)
-    wheel = Sheet("pinwheel", (63, 90), (30, 78))
+    wheel = Sheet("pinwheel", pinwheel.CELL, pinwheel.FOOT)
     wheel.clip("spin", [partial(pinwheel.pinwheel, i / 16) for i in range(16)], ticks=2)
+    # Acionado, ele freia, o ferro o trava, e o último quadro fica para sempre.
+    wheel.clip("locked", [partial(pinwheel.locked, step) for step in range(len(pinwheel.LOCK))], ticks=2, loop=False)
     fan = Sheet("fan", (54, 69), (27, 57), side=o.FAN_SIDE)
     fan.turn("spin", o.fan, 6, 2)
     switch = Sheet("floor_switch", (48, 48), (24, 24), loose=True)
@@ -228,6 +239,7 @@ def items():
         _bone_crate(),
         _jingle_bell(),
         _jingle_peal(),
+        _door_marks(),
         pyre,
         _campfire(),
         wheel,
