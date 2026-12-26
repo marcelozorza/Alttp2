@@ -22,7 +22,7 @@ const SHEET := preload("res://art/disc_socket.res")
 ## Casas de parede que ele ocupa.
 const TILES := 2
 ## Segundos em que o frisbee fica preso, e os ticks antes de se soltar em que ele treme.
-const HOLD_TIME := 3.5
+const HOLD_TIME := 5.0
 const LOOSE_TICKS := 40
 ## Largura, em pixels, em que o frisbee entra, e a distância da face da parede em que ele já
 ## está nela. Quem fica de frente para qualquer uma das duas casas acerta.

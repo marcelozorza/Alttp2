@@ -447,7 +447,7 @@ func _check_socket(
 	_expect("%s: o frisbee volta à mão" % wall, _bone() == null)
 	var shorter: int = cat.call("_windup_ticks")
 	print("  pantera: aviso de %d ticks, e depois, %d" % [warning, shorter])
-	_expect("%s: ela avisa por menos tempo" % wall, shorter < warning or shorter == 36)
+	_expect("%s: o aviso não encurta" % wall, shorter == warning)
 
 
 ## Leva a pantera ao canto do sul mais longe de uma casa, trotando, para o lance sair em paz.

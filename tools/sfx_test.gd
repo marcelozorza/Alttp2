@@ -709,6 +709,8 @@ func _check_panther() -> void:
 	var disc := Boomerang.new()
 	disc.thrower = _player
 	_player.get_parent().add_child(disc)
+	# Preso, ele não voa. Solto na sala, voltaria à mão antes de o encaixe se abrir.
+	disc.set("_socket", socket)
 	_listen()
 	socket.take(disc)
 	await _frames(1)

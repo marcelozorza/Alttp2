@@ -11,8 +11,10 @@ extends Boss
 ## O que a abre está na sala, e não nela (pedido de Marcelo em 2026-12-26). No meio de cada
 ## parede sem porta há um encaixe na forma do frisbee (mechanics/disc_socket.gd). Enquanto o
 ## frisbee está preso num deles, a espada fere, um golpe a cada hit_cooldown segundos, e ela
-## segue trotando, avisando e investindo como antes. Quando ele se solta, ela toma distância,
-## mais brava: cada vez encurta o aviso, até min_windup_time.
+## segue trotando, avisando e investindo como antes. Quando ele se solta, ela toma distância.
+## Com windup_step acima de zero, ela fica mais brava: cada vez encurta o aviso, até
+## min_windup_time. Com 0,1, que era o da primeira versão, e a vida em dobro, a luta passava
+## muito da dos chefes seguintes.
 ##
 ## Na primeira versão, do mesmo dia, ela parava de olhos no frisbee e tinha metade da vida.
 ## Marcelo a venceu e achou fácil demais.
@@ -48,7 +50,7 @@ const HEART := Vector2(0.0, -24.0)
 @export_range(0.0, 3.0, 0.05) var retreat_time := 0.9
 ## Segundos que cada vez tira do aviso, e o aviso mais curto de todos, que ainda dá
 ## tempo de sair da frente andando.
-@export_range(0.0, 1.0, 0.05) var windup_step := 0.1
+@export_range(0.0, 1.0, 0.05) var windup_step := 0.0
 @export_range(0.1, 3.0, 0.05) var min_windup_time := 0.6
 
 ## O tick em que o frisbee se prendeu e aquele em que se solta.
