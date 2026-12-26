@@ -10,7 +10,7 @@ import numpy as np
 
 from ..sdf import PITCH, Material, rotation
 from . import items
-from .common import figure, joint, moment
+from .common import figure, inside, joint, moment
 
 
 def _brindle(seed):
@@ -137,6 +137,45 @@ def arm(m, side, hand, pole=(0, -0.6, -0.8)):
     m.limb(elbow, hand, 2.7, 2.8, FUR, blend=2)
     m.ball(hand, (3.1, 2.9, 3.1), PAW)
     return hand
+
+
+# A pata aberta vista de frente: o coxim e as almofadas dos quatro dedos.
+PADS = [
+    "...d...d...",
+    "..dd...dd..",
+    "...........",
+    "d.........d",
+    "dd.......dd",
+    "....ddd....",
+    "...ddddd...",
+    "...ddddd...",
+]
+PAD_COLORS = {"d": "#8f2f5f"}
+# Onde a palma fica para lançar o fogo, a partir dos pés, em cada lado: à frente do peito,
+# embaixo do focinho e, de costas, à esquerda da cabeça, que senão a esconderia.
+PALM_AT = {0.0: (3.5, 19.0, 21.0), 90.0: (3.0, 16.5, 21.0), 180.0: (15.5, 29.0, 12.0)}
+# Com a palma à frente, o giro da cabeça e quanto ela vai para trás em cada lado. De perfil
+# ela se afasta e se vira um pouco para a câmera, senão o focinho esconde a palma.
+GAZE = {0.0: ((-4.0, 0.0), 0.0), 90.0: ((-10.0, -12.0), -4.4), 180.0: ((-4.0, 0.0), 0.0)}
+# Quanto a palma vira para a câmera, em graus, para os dedos aparecerem também de perfil, e
+# o tamanho dela.
+PALM_LOOK = {0.0: (0.0, 1.15), 90.0: (-25.0, 1.15), 180.0: (0.0, 1.05)}
+
+
+def open_paw(m, hand, yaw):
+    """A pata livre aberta em hand, de palma para a frente e dedos para cima, como a do mago
+    que lança o feitiço. Vem depois do braço (arm)."""
+    turn, size = PALM_LOOK[yaw]
+    # O tronco torce, e a palma segue reta.
+    level = m.here().turn.T @ rotation(0, turn, 0)
+
+    def at(x, y, z):
+        return np.array(hand, float) + level @ (np.array((x, y, z)) * size)
+
+    m.ball(hand, (4.0 * size, 3.7 * size, 2.3 * size), PAW)
+    for x, y in ((-4.3, 2.6), (-1.7, 5.0), (1.7, 5.0), (4.3, 2.6)):
+        m.ball(at(x, y, 0.3), 1.75 * size, PAW, blend=0.4)
+    m.stamp(at(0, 0.6, 2.2), PADS, PAD_COLORS, normal=level @ np.array((0, 0, 1.0)), depth=5)
 
 
 def leg(m, hip, swing, lift=0.0):
@@ -510,18 +549,37 @@ FANNING = {
 }
 
 
-def blow(t, yaw=0.0, goo=False):
+# Quanto o tronco torce, em graus, para o ombro da pata livre ir à frente com o fogo.
+FLAME_TWIST = {0.0: -34.0, 90.0: -38.0, 180.0: -20.0}
+# De perfil, com o fogo, a ventarola abana embaixo da palma, para não a cobrir.
+FANNING_UNDER = [((-8.8, 4.2, 11.0), -14.0, 0.0, 0.0, 0.0), ((-8.8, 3.4, 11.4), -30.0, 8.0, 0.0, 0.0), ((-9.4, 0.8, 10.4), -58.0, 14.0, 0.0, 0.0), ((-9.0, 2.8, 11.2), -34.0, 0.0, -44.0, 0.0)]
+
+
+def aim(at, lean, twist, bob, back=0.0):
+    """O ponto at, contado dos pés, em coordenadas do tronco posto assim (body)."""
+    return inside(at, (0, 13.5 + bob, back), (lean, twist, 0))
+
+
+def blow(t, yaw=0.0, goo=False, flame=False):
     """Abana a ventarola com força: ela desce do alto do focinho até o quadril, e o corpo vai
-    junto. A orelha e o rabo chegam depois."""
+    junto. A orelha e o rabo chegam depois. Com flame, a pata livre se abre para a frente, e o
+    fogo que a ventarola sopra sai da palma dela."""
     high, late = math.cos(t * math.tau), math.sin(t * math.tau - 0.4)
-    paw, way, nod, edge, behind = FANNING[yaw][round(t * 4) % 4]
+    fanning = FANNING_UNDER if flame and yaw == 90.0 else FANNING[yaw]
+    paw, way, nod, edge, behind = fanning[round(t * 4) % 4]
     bob = -1.4 + high * 1.1
     m = _figure()
     leg(m, (-4.6, 14.4 + bob, 0), 20)
     leg(m, (4.6, 14.4 + bob, 0), -20)
-    body(m, lean=6.5 - high * 5.5, twist=high * 5.0, bob=bob, tail=late * 0.6, curl=-late * 0.5)
+    twisted = FLAME_TWIST[yaw] if flame else 0.0
+    lean, twist = 6.5 - high * 5.5, high * 5.0 + twisted
+    body(m, lean, twist, bob, tail=late * 0.6, curl=-late * 0.5)
+    paw = inside(paw, (0, 0, 0), (0, twisted, 0))
     hand = arm(m, -1, paw, pole=(0.4, -1, 0))
-    arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
+    if flame:
+        open_paw(m, arm(m, 1, aim(PALM_AT[yaw], lean, twist, bob), pole=(0, -1, 0)), yaw)
+    else:
+        arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
     way, view = math.radians(way), EYE @ rotation(0, yaw, 0) @ m.here().turn
     turn = np.array([[math.sin(way), math.cos(way), 0], [-math.cos(way), math.sin(way), 0], [0, 0, 1]])
     with m.push(hand - view.T @ (0, 0, behind), view.T @ turn @ rotation(nod, edge, 0)):
@@ -529,7 +587,8 @@ def blow(t, yaw=0.0, goo=False):
         m.push((0, 3.0, 0), scale=FAN_SIZE)
         items.fan(m, FAN_PAPER)
         m.pop()
-    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4), (2.0 + (1.0 - high) * 3.0, -high * 5.0, 0))
+    (tip, look), away = GAZE[yaw] if flame else ((0.0, 0.0), 0.0)
+    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4 + away), (2.0 + (1.0 - high) * 3.0 + tip, look - high * 5.0 - twisted, 0))
     head(m, (0, 0, 0), flop=-0.5 - late * 0.5, ear_lift=0.2, swept=late * 0.24, bend=late * 3.0)
     if goo:
         _goo(m)

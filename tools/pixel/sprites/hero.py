@@ -1,5 +1,7 @@
 """O Giorgino, limpo e sujo de gosma, e o rastro da espada."""
 
+import functools
+
 from ..models import giorgino as g
 from ..models import giorgino_acts as a
 from ..models import giorgino_nag as n
@@ -54,14 +56,17 @@ def _sheet(name, size, goo):
     sheet.turn("flap", g.flap, 8, 4, goo=goo)
     sheet.turn("glide", g.glide, 4, 5, goo=goo)
     sheet.turn("blow", g.blow, 4, 3, goo=goo)
+    sheet.turn("stream", g.blow, 4, 3, goo=goo, flame=True)
     sheet.turn("reach", g.reach, 4, 8, goo=goo)
     sheet.turn("land", a.land, 3, 3, loop=False, goo=goo)
     sheet.turn("hurt", a.hurt, 5, 3, loop=False, goo=goo)
     sheet.turn("push", a.push, 6, 5, goo=goo)
     # Quem usa um item já começa no fim do gesto, e o resto é a volta.
-    for name, pose in (("throw", a.throw), ("spit", a.spit), ("place", a.place)):
+    for name, pose in (("throw", a.throw), ("place", a.place)):
         sheet.turn(name, pose, 1, 6, loop=False, goo=goo)
         sheet.leave(name, "idle", (0.4, 0.75))
+    sheet.turn("cast", a.cast, 3, 4, loop=False, goo=goo)
+    sheet.close("cast", functools.partial(a.calm, goo=goo), 2)
     sheet.turn("faint", a.faint, 10, 3, loop=False, sides=("down",), goo=goo)
     sheet.turn("fallen", a.fallen, 1, sides=("down",), goo=goo)
     return sheet

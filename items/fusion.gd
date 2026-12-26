@@ -74,9 +74,10 @@ const FLAME_SMOKE: Array[Vector3i] = [
 	Vector3i(100, 4, 7), Vector3i(110, -4, 9), Vector3i(118, 5, 11), Vector3i(107, 7, 12)
 ]
 const JET := preload("res://art/flame_jet.res")
-## Distância do bico de onde o fogo sai até o Giorgino, e a altura dele acima
-## dos pés.
-const JET_START := 12.0
+## O fogo sai da palma, que não fica bem na linha da frente dele. O jato entra nela um pixel de
+## arte por fatia, cada uma com tantos pixels de comprimento.
+const JET_SLICE := 4.0
+## Altura do meio do fogo acima da origem dele.
 const BODY_HEIGHT := 10.0
 
 ## Voo planado: 10 casas por segundo, por até 12 casas.
@@ -308,8 +309,8 @@ func _fire_bazooka(player: Player) -> void:
 	rocket.direction = player.facing
 	rocket.shooter = player
 	rocket.position = player.position + player.facing * 18.0
+	rocket.from = player.art.cast(rocket.position - Vector2(0.0, RocketBomb.DRAW_HEIGHT))
 	player.get_parent().add_child(rocket)
-	player.art.gesture(&"spit")
 	Sfx.play(&"bazooka_shot")
 
 
@@ -325,6 +326,7 @@ func _start_flame(player: Player) -> void:
 	player.move_child(self, 0 if _direction == Vector2.UP else -1)
 	_shine(FLAME_GLOW, Vector2.ZERO, _direction)
 	_flame_actions = [Loadout.slot_of(Item.Id.FAN), Loadout.slot_of(Item.Id.FIRE)]
+	player.art.flash_palm()
 	Sfx.play(&"flamethrower")
 
 
@@ -516,10 +518,19 @@ func _draw_trail() -> void:
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-## O fogo sai do bico, à frente de quem está em feet, e aponta para onde ele
-## olhava.
+## O fogo sai da palma de quem está em feet e aponta para onde ele olhava. De frente e de
+## costas, ela fica ao lado da linha da frente, e o jato vai entrando nela.
 func _draw_jet(clip: StringName, age: int, feet: Vector2, way: Vector2) -> void:
-	var nozzle := feet + way * JET_START - Vector2(0.0, BODY_HEIGHT)
-	draw_set_transform_matrix(Transform2D(way.angle(), ArtTexture.pixel(nozzle)))
-	JET.draw(self, JET.frame(clip, age))
+	var palm := PlayerArt.palm(way)
+	var index := JET.frame(clip, age)
+	var slices := roundi(absf(palm.x) / ArtTexture.PIXEL) if way.x == 0.0 else 0
+	for i: int in slices + 1:
+		var part := Rect2(i * JET_SLICE, -JET.cell.y, JET_SLICE, JET.cell.y * 2.0)
+		if i == 0:
+			part = part.grow_side(SIDE_LEFT, JET.cell.x)
+		if i == slices:
+			part = part.grow_side(SIDE_RIGHT, JET.cell.x)
+		var at := feet + palm - Vector2(signf(palm.x) * i * ArtTexture.PIXEL, 0.0)
+		draw_set_transform_matrix(Transform2D(way.angle(), ArtTexture.pixel(at)))
+		JET.draw_part(self, index, part)
 	draw_set_transform_matrix(Transform2D.IDENTITY)

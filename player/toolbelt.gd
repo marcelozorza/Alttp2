@@ -169,9 +169,9 @@ func _shoot_fire() -> void:
 	fireball.shooter = _player
 	fireball.strong = _player.has_tool(Item.Id.STRONG_FIRE)
 	fireball.position = _player.position + _player.facing * 18.0
+	fireball.from = _player.art.cast(fireball.position - Vector2(0.0, Fireball.DRAW_HEIGHT))
 	_player.get_parent().add_child(fireball)
 	spend(Item.Id.FIRE)
-	_player.art.gesture(&"spit")
 	Sfx.play(&"fire_shoot")
 
 

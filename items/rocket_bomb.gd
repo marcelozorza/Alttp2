@@ -11,7 +11,8 @@ extends Node2D
 ## (obstacles/iron_wall.gd). O Giorgino perto da explosão perde o mesmo que
 ## na bomba.
 ##
-## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
+## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo, e
+## sai da palma de quem a lançou, como o da bola de fogo.
 
 const SHEET := preload("res://art/rocket.res")
 const SMOKE := preload("res://art/smoke_puff.res")
@@ -37,7 +38,10 @@ const DRAW_HEIGHT := 12.0
 
 var direction := Vector2.RIGHT
 var shooter: CollisionObject2D
+## A que distância do lugar do desenho está a palma de onde ela saiu (PlayerArt.cast).
+var from := Vector2.ZERO
 
+var _born := Clock.tick
 var _traveled := 0.0
 var _shape := RectangleShape2D.new()
 
@@ -82,9 +86,10 @@ func _explode() -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2.ZERO, 16.0)
-	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), Clock.tick)
-	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	var age := Clock.tick - _born
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT) + PlayerArt.drift(from, age))
+	GroundShadow.draw(self, Vector2(at.x, 0.0), 16.0)
+	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), age)
 	Footing.paint(self, SHEET, index, at, direction.x < 0.0)
 	# O fogo do rastro ilumina o chão em volta: a tocha não estica a sombra dela.
 	Footing.shade_apart(self)

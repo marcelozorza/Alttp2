@@ -38,6 +38,18 @@ static func under(
 	effect.global_position = effect._spot
 
 
+## Toca o efeito preso a who, no ponto at dele, e quem se move o leva junto. behind o põe
+## atrás do corpo.
+static func attach(
+	who: Node2D, sheet: SpriteSheet, clip: StringName, at: Vector2, behind := false
+) -> void:
+	var effect := _made(sheet, clip, 0)
+	effect.position = ArtTexture.pixel(at)
+	who.add_child(effect)
+	if behind:
+		who.move_child(effect, 0)
+
+
 static func _made(sheet: SpriteSheet, clip: StringName, wait: int) -> OneShot:
 	var effect := OneShot.new()
 	effect._sheet = sheet

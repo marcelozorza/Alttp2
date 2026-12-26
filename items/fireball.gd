@@ -6,7 +6,8 @@ extends Node2D
 ## Com a chama forte, a bola é maior, com o miolo branco, e o golpe é de fogo
 ## forte: faz tudo o que o fogo comum faz e ainda derrete o gelo grosso.
 ##
-## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo.
+## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo, e
+## sai da palma de quem a lançou (from): só ele, a bola já nasce na linha do voo.
 
 const SHEET := preload("res://art/fireball.res")
 const STRONG_SHEET := preload("res://art/fireball_strong.res")
@@ -23,6 +24,8 @@ const DRAW_HEIGHT := 12.0
 
 var direction := Vector2.RIGHT
 var shooter: CollisionObject2D
+## A que distância do lugar do desenho está a palma de onde ela saiu (PlayerArt.cast).
+var from := Vector2.ZERO
 ## Ligado, é a bola da chama forte.
 var strong := false
 ## Corpos que a bola atravessa sem acender: a bomba posta no mesmo tick em
@@ -82,9 +85,10 @@ func _burst(clip: StringName) -> void:
 
 func _draw() -> void:
 	var sheet := STRONG_SHEET if strong else SHEET
-	GroundShadow.draw(self, Vector2.ZERO, 22.0 if strong else 16.0)
-	var index := sheet.frame(sheet.clip_for(&"fly", direction), Clock.tick - _born)
-	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT))
+	var age := Clock.tick - _born
+	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT) + PlayerArt.drift(from, age))
+	GroundShadow.draw(self, Vector2(at.x, 0.0), 22.0 if strong else 16.0)
+	var index := sheet.frame(sheet.clip_for(&"fly", direction), age)
 	Footing.paint(self, sheet, index, at, direction.x < 0.0)
 	# Fogo é luz: a tocha não estica a sombra dele.
 	Footing.shade_apart(self)

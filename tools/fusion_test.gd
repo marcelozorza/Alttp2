@@ -20,6 +20,7 @@ func _run() -> void:
 	_expect("a bancada abre sem a coleira", not _player.has_tool(Item.Id.FUSION))
 	_check_logic()
 	await _check_without_collar()
+	await _check_palm()
 	_player.give_item(Item.Id.FUSION)
 	await _check_single_press()
 	await _check_bazooka()
@@ -67,6 +68,37 @@ func _check_without_collar() -> void:
 		is_instance_valid(bomb) and _player.health == health
 	)
 	await _frames(90)
+
+
+## A chama sai da palma da pata livre nas quatro direções, também colado à parede. Quem sai dali
+## é o desenho: a bola nasce na linha da frente dele, à distância de sempre.
+func _check_palm() -> void:
+	var walls := {
+		Vector2.DOWN: Vector2i(8, 8),
+		Vector2.RIGHT: Vector2i(18, 2),
+		Vector2.UP: Vector2i(8, 1),
+		Vector2.LEFT: Vector2i(1, 7),
+	}
+	var balls: Array[Array] = []
+	var watch := func(node: Node) -> void:
+		var ball := node as Fireball
+		if ball:
+			var drawn := ball.position + ball.from - Vector2(0.0, Fireball.DRAW_HEIGHT)
+			balls.append([ball.position - _player.position, drawn - _player.position])
+	get_tree().node_added.connect(watch)
+	var right := 0
+	for way: Vector2 in walls:
+		# Encostado: os pés dele têm 24 por 16 pixels, e a casa, 32.
+		await _place(_center(walls[way]) + way * Vector2(4.0, 8.0), way, RELOAD)
+		balls.clear()
+		await _tap([&"item_y"])
+		if balls.size() == 1:
+			var born: Vector2 = balls[0][0]
+			var drawn: Vector2 = balls[0][1]
+			if (born - way * 18.0).length() + (drawn - PlayerArt.palm(way)).length() < 0.1:
+				right += 1
+	get_tree().node_added.disconnect(watch)
+	_expect("colado à parede: a chama sai da palma nas quatro direções", right == 4)
 
 
 ## Com a coleira, um botão só espera WINDOW_TICKS ticks e então usa o item.

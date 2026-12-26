@@ -66,10 +66,19 @@ const TUMBLE: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2
 const TUMBLE_TICKS := 3
 ## O tick da pancada em que ele cai rodando: jogado para trás, de patas abertas.
 const TUMBLE_POSE := 7
-## Gestos curtos, que nada mudam no jogo: lançar o frisbee, cuspir a chama, pôr a bomba,
+## Gestos curtos, que nada mudam no jogo: lançar o frisbee, lançar a chama, pôr a bomba,
 ## tocar o chão depois do pulo, se refazer da pancada e festejar um achado. O número
 ## são os ticks que cada um resiste a quem já saiu andando.
-const GESTURES := {&"throw": 5, &"spit": 6, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}
+const GESTURES := {&"throw": 5, &"cast": 8, &"place": 6, &"land": 3, &"hurt": 0, &"cheer": 0}
+## O fogo sai da palma da pata livre, como o feitiço da mão do mago (pedido de Marcelo em
+## 2026-12-26). Onde ela fica com ele de frente, de lado e de costas, a partir da origem dele,
+## em pixels de arte (PALM_AT, em tools/pixel/models/giorgino.py), e o clarão que se abre nela.
+const PALM_DOWN := Vector2(4.0, -1.0)
+const PALM_SIDE := Vector2(20.0, -10.0)
+const PALM_UP := Vector2(-17.0, -25.0)
+const PALM_FLASH := preload("res://art/palm_flash.res")
+## Em quantos ticks o desenho do que saiu da palma entra na linha do voo (drift).
+const JOIN_TICKS := 8.0
 ## Ticks parado contra uma parede, com o botão apertado, até ele a empurrar, e ticks
 ## que a pose dura depois do último toque num bloco.
 const STUCK_TICKS := 12
@@ -144,6 +153,33 @@ func gesture(clip: StringName, elapsed := 0) -> void:
 	_gesture = clip
 	_gesture_toward = _player.facing
 	_gesture_tick = Clock.tick - elapsed
+
+
+## Onde está a palma aberta de quem lança o fogo para way, a partir da origem dele.
+static func palm(way: Vector2) -> Vector2:
+	if way.x != 0.0:
+		return PALM_SIDE * Vector2(signf(way.x), 1.0) * ArtTexture.PIXEL
+	return (PALM_DOWN if way.y > 0.0 else PALM_UP) * ArtTexture.PIXEL
+
+
+## Quanto falta para o desenho do que saiu da palma, a from de distância da linha do voo,
+## entrar nela, age ticks depois. Quem acerta é o tiro, que já nasce na linha.
+static func drift(from: Vector2, age: int) -> Vector2:
+	return from * (1.0 - smoothstep(0.0, JOIN_TICKS, age))
+
+
+## Lança pela palma um tiro cujo desenho, sem isso, nasceria em at. Devolve a que distância
+## dali a palma está (drift).
+func cast(at: Vector2) -> Vector2:
+	gesture(&"cast")
+	flash_palm()
+	return _player.position + palm(_player.facing) - at
+
+
+## O clarão na palma. De costas para a câmera, ele fica atrás da pata.
+func flash_palm() -> void:
+	var clip := PALM_FLASH.clip_for(&"flash", _player.facing)
+	OneShot.attach(self, PALM_FLASH, clip, palm(_player.facing), _player.facing == Vector2.UP)
 
 
 ## O passo que ele deu por último desde que saiu do lugar, contado quando o corpo passa por
@@ -324,8 +360,9 @@ func _pose_tool() -> bool:
 	if Fusion.is_gliding(_player):
 		return _pose(&"glide", Clock.tick)
 	if Fusion.holds(_player) or HandFan.holds(_player):
-		_fanned = _fanned + 1 if _clip == &"blow" else 0
-		return _pose(&"blow", _fanned)
+		var clip := &"stream" if Fusion.holds(_player) else &"blow"
+		_fanned = _fanned + 1 if _clip == clip else 0
+		return _pose(clip, _fanned)
 	var leash := Leash.of(_player)
 	if leash and not (leash.is_hauling() and _is_moving()):
 		_toward = leash.direction

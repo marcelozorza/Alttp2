@@ -3,8 +3,9 @@ Cada pose diz onde ficam os pés, as patas, a lâmina, o tronco e a cabeça."""
 
 import math
 
+from ..tween import between
 from .common import footfall, inside, moment
-from .giorgino import COLLAR, FUR, HURT, OPEN, PAW, SHUT, _figure, _goo, arm, bent_leg, body, head, sword
+from .giorgino import COLLAR, FUR, GAZE, HURT, OPEN, PALM_AT, PAW, SHUT, _figure, _goo, aim, arm, bent_leg, body, head, idle, open_paw, sword
 
 
 def _table(t, table):
@@ -204,11 +205,39 @@ def throw(_t=0.0, _yaw=0.0, goo=False):
     return _pose(((-5.0, 2.6, 5.0), (5.2, 2.8, -6.6)), paws, (-0.74, -0.34, -0.56), trunk, (0, 27.2, 1.6), (-7.0, 5.0, 0), 13.6, goo=goo, mouth=0.7, ear_lift=0.2, flop=-0.5, swept=0.45)
 
 
-def spit(_t=0.0, _yaw=0.0, goo=False):
-    """Cospe a chama: o pescoço esticado, a boca aberta e as orelhas para trás."""
-    trunk = {"lean": 15.0, "bob": -1.0, "curl": -0.9, "back": 0.6}
-    paws = ((-13.0, 7.0, -5.4), (13.0, 7.6, -6.0))
-    return _pose(((-5.2, 2.6, 4.6), (5.2, 2.8, -6.0)), paws, (-0.70, -0.40, -0.60), trunk, (0, 25.8, 7.4), (-7.0, 0, 0), 13.4, goo=goo, eyes=SHUT, mouth=2.6, ear_lift=-0.1, flop=-0.4, swept=0.8)
+# O lançar da chama em cada quadro: o disparo, o recuo, em que o braço cede, a palma sobe e as
+# orelhas chegam depois, e a volta. O recuo da palma é em pixels, para trás e para cima.
+KICK = (0.0, 1.0, 0.45)
+
+
+def cast(t=0.0, yaw=0.0, goo=False, shut=False):
+    """Lança a chama como quem lança um feitiço: um passo à frente, a pata livre estendida, de
+    palma aberta, e a espada recolhida para trás. A boca fica fechada. Com shut, a pata já se
+    fechou."""
+    kick = KICK[round(t * (len(KICK) - 1))]
+    (nod, turn), away = GAZE[yaw]
+    lean, twist, bob, back = (8.0 if yaw == 90.0 else 12.0) - kick * 5.5, -20.0 if yaw == 180.0 else -40.0, -1.0, 0.4
+    x, y, z = PALM_AT[yaw]
+    m = _figure()
+    for side, foot in zip((-1, 1), ((-5.2, 2.8, -6.4), (5.2, 2.6, 5.6))):
+        bent_leg(m, side, foot, 13.6, 0.0, back)
+    body(m, lean, twist, bob, tail=-1.0, curl=-0.8, back=back)
+    sword(m, arm(m, -1, (-12.6, 6.4 - kick, -4.6 + kick)), (-0.70, -0.40, -0.60))
+    paw = arm(m, 1, aim((x + kick * 0.6, y + kick * 3.0, z - kick * 2.8), lean, twist, bob, back), (0, -1.0, 0))
+    if not shut:
+        open_paw(m, paw, yaw)
+    m.push((0, 27.0, 1.6 + away), (nod - kick * 3.0, turn - twist, 0))
+    head(m, (0, 0, 0), ear_lift=-0.05 - kick * 0.1, flop=-0.4, swept=0.45 + kick * 0.3)
+    if goo:
+        _goo(m)
+    m.pop()
+    m.pop()
+    return m
+
+
+def calm(t, yaw=0.0, goo=False):
+    """A volta de quem lançou a chama: a pata se fecha e desce."""
+    return between(cast(1.0, yaw, goo, shut=True), idle(0.0, yaw, goo=goo), 0.4 + 0.35 * t)
 
 
 def place(_t=0.0, _yaw=0.0, goo=False):

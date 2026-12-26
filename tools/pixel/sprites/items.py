@@ -62,8 +62,8 @@ def _aimed(image, side):
 
 
 def _fireball(name, size, radius, white):
-    """A cauda da bola nasce curta e cresce com o caminho, para não cobrir o rosto de
-    quem a cuspiu."""
+    """A cauda da bola nasce curta e cresce com o caminho, para não cobrir a pata de quem a
+    lançou."""
     sheet = Sheet(name, (size, size), loose=True)
     tails = [min(1.0, (8 + 14 * i) / (radius * 3.3)) for i in range(3)]
     for side, turns in (("down", 3), ("up", 1), ("side", 0)):
@@ -84,18 +84,57 @@ def _fire_burst():
     return sheet
 
 
+def _palm_flash():
+    """O clarão na palma de quem lança o fogo, como o de um feitiço: um miolo branco, de onde
+    se abre um anel de fogo, que se parte em fagulhas. De lado o anel aparece de perfil."""
+    size, (c, d) = (54, 54), (27, 27)
+
+    def draw(t, wide):
+        x, y = fx.grid(*size)
+        dx, dy = (x - c) / wide, y - d
+        angle, opened = np.arctan2(dy, dx), 1 - (1 - t) ** 2.2
+        grain = fx.noise(*size, 5.0, 21)
+        away = np.hypot(dx, dy) - (6.5 + 12.5 * opened + grain * 1.6)
+        licks = np.maximum(0, np.sin(angle * 5 + 0.7 + t * 2.4)) * 2.6 * (1 - t)
+        thick = np.where(away > 0, 2.6 + licks, 2.4) * (1 - 0.55 * t)
+        ring = 1 - np.abs(away) / thick - fx.ease(t, 0.25, 0.95) * (0.75 + 1.5 * grain + 0.35 * np.sin(angle * 2 + 1.0))
+        # O miolo tem quatro pontas curtas e se apaga antes do anel.
+        core = 9.5 * (1 - fx.ease(t, 0.05, 0.5))
+        points = np.abs(np.cos(angle * 2)) ** 5 * 5.0 * (1 - fx.ease(t, 0.0, 0.4))
+        glow = (core + points - np.hypot(dx * (0.5 + 0.5 * wide), dy)) / 5
+        heat = np.maximum(ring * 0.85, glow if core > 2 else -1)
+        out = fx.levels(heat, "fire", (0.0, 0.16, 0.38, 0.66), (2, 3, 4, 5))
+        if t < 0.4:
+            out[heat > 0.95] = (*palette.rgb(palette.WHITE), 255)
+        for i, (a, b, _c, _d) in enumerate(fx.scatter(8, 44) if t > 0.2 else ()):
+            turn, run = (i + 0.7 * a) / 8 * math.tau, 7 + (9 + 8 * b) * opened
+            left, top = int(c + math.cos(turn) * run * (0.35 + 0.65 * wide)), int(d + math.sin(turn) * run)
+            side = 3 if t < 0.45 else 2 if t < 0.8 else 1
+            spot = out[top : top + side, left : left + side]
+            spot[spot[..., 3] == 0] = (*palette.ramp("fire")[4 if t < 0.6 else 3], 255)
+        return out
+
+    sheet = Sheet("palm_flash", size, (c, d), loose=True)
+    for side, wide in (("down", 1.0), ("side", 0.5)):
+        sheet.run(f"flash_{side}", lambda t, wide=wide: draw(t * 0.96, wide), 6, 2, loop=False)
+    return sheet
+
+
 def _rocket():
+    """A bomba da bazuca, com o fogo que a empurra. Como o da bola, ele nasce curto, para não
+    cobrir quem a lançou."""
     size = 78
     sheet = Sheet("rocket", (size, size), loose=True)
 
-    def draw(t, side):
+    def draw(t, side, long=39):
         flame = fx.blank(size, size)
-        flame[0:39, 24:54] = fx.flame(30, 39, t, seed=0.9, base=0.80, fat=0.36)
+        flame[39 - long : 39, 24:54] = fx.flame(30, long, t, seed=0.9, base=0.80, fat=0.36)
         body = render(m.rocket(t), (size, size), (39, 39), yaw={"down": 0.0, "up": 180.0, "side": 90.0}[side], pitch=0.55)
         return fx.over(_aimed(flame, side), body)
 
     for side in ("down", "up", "side"):
         sheet.run(f"fly_{side}", lambda t, side=side: draw(t, side), 6, 2)
+        sheet.born(f"fly_{side}", [functools.partial(draw, (i + 3) / 6, side, long) for i, long in enumerate((15, 24, 33))], 2)
     return sheet
 
 
@@ -311,6 +350,7 @@ def items():
         _fireball("fireball", 78, 10, False),
         _fireball("fireball_strong", 108, 15, True),
         _fire_burst(),
+        _palm_flash(),
         _rocket(),
         _smoke_puff(),
         _jet(),
