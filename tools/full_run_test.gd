@@ -209,6 +209,10 @@ func _walk_to_entrance(world: Node, number: int) -> bool:
 	var health := player.health
 	var reached := await _world_travel(player, map, targets)
 	var ticks := Clock.tick - start_tick
+	# Quem encosta na porta de outra dungeon entra nela, e o mundo sai de cena.
+	if _scene() != world:
+		_check("o caminho até a entrada %d não passa por outra" % number, false)
+		return false
 	_check(
 		"caminho a pé até a entrada %d" % number,
 		reached,
@@ -288,7 +292,7 @@ func _world_travel(player: Player, map: ChapterMap, targets: Array[Vector2i]) ->
 			_release_all()
 			if ChapterMap.cell_of(player.global_position) in targets:
 				return true
-		if player.is_dead():
+		if not is_instance_valid(player) or player.is_dead():
 			return false
 	return false
 
@@ -301,7 +305,7 @@ func _world_follow(player: Player, path: Array[Vector2i]) -> bool:
 		var since := 0
 		var last_health := player.health
 		while true:
-			if player.is_dead():
+			if not is_instance_valid(player) or player.is_dead():
 				_release_all()
 				return false
 			if player.health < last_health:
