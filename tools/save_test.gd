@@ -14,6 +14,8 @@ const CHANGE := 14
 const SAVE := "Salvar"
 const DONE := "Salvo"
 const RESUME := "Continuar"
+const NEXT := "Próximo desafio"
+const MENU := "Menu principal"
 ## Uma casa livre do mundo, longe do início e das entradas.
 const SPOT := Vector2i(20, 14)
 
@@ -33,6 +35,7 @@ func _run() -> void:
 	await _check_old()
 	await _check_other_run()
 	await _check_no_disk()
+	await _check_after_tutorial()
 	await _finish_checks("SALVAR")
 
 
@@ -209,7 +212,8 @@ func _portrait() -> Dictionary:
 # --- Depois do chefe ------------------------------------------------------
 
 
-## Com a dungeon vencida, salva na tela de fim. Volta ao mundo, na entrada dela.
+## Com a dungeon vencida, a tela de fim só oferece salvar e o próximo desafio (pedido de
+## Marcelo em 2026-12-26). Salva nela e volta ao mundo, na entrada da dungeon.
 func _check_after_boss(number: int) -> void:
 	var what := "chefe %d" % number
 	await _enter(number)
@@ -220,9 +224,17 @@ func _check_after_boss(number: int) -> void:
 	var button := await _awake_button(SAVE)
 	_expect("%s: a tela de fim oferece salvar" % what, button != null)
 	_expect("%s: com o cursor em Salvar" % what, _focus() == SAVE)
+	var offers := _offers()
+	if Progress.all_done():
+		_expect(
+			"%s: no fim do jogo, o convite, salvar e o mundo" % what,
+			offers == ["Jogar randomizado", SAVE, "Voltar ao mundo"]
+		)
+	else:
+		_expect("%s: só salvar e o próximo desafio" % what, offers == [SAVE, NEXT])
 	await _key(KEY_ENTER)
 	_expect("%s: salvou" % what, button.text == DONE)
-	_expect("%s: e o cursor segue para o mundo" % what, _focus() == "Voltar ao mundo")
+	_expect("%s: e o cursor segue para o mundo" % what, _focus() == offers[-1])
 	var kept := _progress()
 	await _come_back()
 	_expect("%s: volta ao mundo" % what, _chapter == null and _player != null)
@@ -238,6 +250,24 @@ func _check_after_boss(number: int) -> void:
 		"%s: e a dungeon seguinte está aberta" % what,
 		next == null or next.mode == DungeonEntrance.Mode.OPEN
 	)
+
+
+## O tutorial é avulso e não grava nada: um botão só, que volta ao menu.
+func _check_after_tutorial() -> void:
+	Progress.active = false
+	await _enter(ChapterData.TUTORIAL)
+	_chapter.call("_finish")
+	await _awake_button(MENU)
+	_expect("tutorial: só a volta ao menu", _offers() == [MENU] and _focus() == MENU)
+	await _key(KEY_ENTER)
+	await _frames(CHANGE)
+	_expect("tutorial: e ela leva ao título", _scene().scene_file_path == Flow.TITLE_SCENE)
+
+
+## Os botões da tela de fim, de cima para baixo.
+func _offers() -> Array:
+	var buttons: Array[Button] = _chapter.get("_end_screen").get("_buttons")
+	return buttons.map(func(button: Button) -> String: return button.text)
 
 
 func _entrance(number: int) -> DungeonEntrance:

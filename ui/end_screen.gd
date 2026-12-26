@@ -3,9 +3,10 @@ extends CanvasLayer
 ## Tela de fim do capítulo. Funciona com o jogo pausado e tem dois tempos: a
 ## luz se fecha no Giorgino, que comemora com a relíquia sobre a cabeça, e
 ## depois ele aparece grande, rindo, ao lado do painel com o tempo e os baús
-## abertos. No jogo contínuo, o primeiro botão salva a partida (pedido de Marcelo
-## em 2026-12-26), e o segundo volta ao mundo, na entrada da dungeon. No treino,
-## volta ao menu de título.
+## abertos. No jogo contínuo são dois botões (pedido de Marcelo em 2026-12-26):
+## Salvar, que grava e deixa o jogador na tela, e Próximo desafio, que volta ao
+## mundo, na entrada da dungeon. No tutorial e no treino, que não gravam nada, um
+## só, que volta ao menu de título.
 ##
 ## Na comemoração só se ouve o toque da relíquia. A fanfarra entra com o
 ## retrato, e a música do fim do jogo, com a manhã da vitória.
@@ -14,11 +15,11 @@ extends CanvasLayer
 ## ChapterData.SOURCES, em qualquer ordem), vira a tela de vitória
 ## (ui/victory_art.gd): mostra o tempo do jogo inteiro e convida ao modo
 ## randomizado, o jogo de verdade (pedido de Marcelo em 2026-11-07). Numa
-## semente vencida, mostra o número dela e convida a outra.
+## semente vencida, mostra o número dela e convida a outra. Como não há próximo
+## desafio, o botão que volta ao mundo diz isso.
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
-## que no teclado e no controle também confirma, não reinicie o capítulo por
-## acidente.
+## que no teclado e no controle também confirma, não saia da tela por acidente.
 
 const SHADE := Color(0.05, 0.04, 0.10, 0.90)
 ## Segundos da comemoração, os que a luz leva para se apagar depois dela e a manhã
@@ -133,12 +134,11 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	if note:
 		column.add_child(MenuKit.label(note))
 	var leave := Flow.leave_chapter.bind(get_tree())
-	var again := MenuKit.button("Jogar de novo", Flow.restart_scene.bind(get_tree()))
 	if Progress.active:
-		var back := MenuKit.button("Voltar ao mundo", leave)
-		_buttons = [_save_button(back), back, again]
+		var back := MenuKit.button("Voltar ao mundo" if invite else "Próximo desafio", leave)
+		_buttons = [_save_button(back), back]
 	else:
-		_buttons = [again, MenuKit.button("Menu", leave)]
+		_buttons = [MenuKit.button("Menu principal", leave)]
 	_main = _buttons[0]
 	if invite:
 		_buttons.push_front(invite)

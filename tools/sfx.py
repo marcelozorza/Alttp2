@@ -487,12 +487,12 @@ def flake(low_hz, high_hz):
     return ice * decay(seconds, seconds / 4.0) * _rng.uniform(0.3, 1.0)
 
 
-def straw(seconds, count, curve=1.0):
+def straw(seconds, count, curve=1.0, low_hz=1600.0, high_hz=4200.0):
     """Palha que roça: muitos fiapos secos."""
 
     def stalk():
         length = _rng.uniform(0.005, 0.03)
-        return band(noise(length), _rng.uniform(1600.0, 4200.0), 0.8) * hump(length) * _rng.uniform(0.2, 1.0)
+        return band(noise(length), _rng.uniform(low_hz, high_hz), 0.8) * hump(length) * _rng.uniform(0.2, 1.0)
 
     return grains(seconds, count, stalk, curve)
 
@@ -692,12 +692,12 @@ def down():
 
 @recipe
 def jump():
+    """Pulo da mola: só o som dela, sem estalo no acionamento (pedido de Marcelo em 2026-12-26)."""
     rise = ramp(230.0, 560.0, 0.12)
     held = np.full(samples(0.23), 560.0) * (1.0 + 0.06 * tone(18.0, 0.23) * decay(0.23, 0.08))
     pitch = np.concatenate([rise, held])
     coil = tone(pitch, 0.35) + 0.25 * tone(pitch * 2.0, 0.35)
-    coil *= attack_decay(0.35, 0.004, 0.1)
-    return finish(mix(coil, 0.4 * click(0.004, 3000.0)))
+    return finish(coil * attack_decay(0.35, 0.008, 0.1))
 
 
 @recipe
@@ -707,8 +707,7 @@ def jump_strong():
     held = np.full(samples(0.3), 440.0) * (1.0 + 0.07 * tone(14.0, 0.3) * decay(0.3, 0.1))
     pitch = np.concatenate([rise, held])
     coil = tone(pitch, 0.46) + 0.3 * tone(pitch * 2.0, 0.46) + 0.12 * tone(pitch * 0.5, 0.46)
-    coil *= attack_decay(0.46, 0.005, 0.13)
-    return finish(mix(coil, 0.5 * click(0.005, 2500.0), 0.4 * thud(110.0, 60.0, 0.1, 0.03)))
+    return finish(coil * attack_decay(0.46, 0.008, 0.13))
 
 
 @recipe
@@ -719,6 +718,37 @@ def land():
 @recipe
 def ledge_drop():
     return finish(whoosh(0.14, 1400.0, 500.0, 1.2, 0.4))
+
+
+def leaves(seconds, low_hz, high_hz):
+    """Folhas que roçam: os fiapos da palha por cima do ar que elas empurram."""
+    flutter = np.clip(1.0 + 7.0 * low(noise(seconds), 26.0), 0.3, 1.8)
+    breath = 0.5 * band(noise(seconds), 0.55 * (low_hz + high_hz), 0.5) * flutter
+    return mix(straw(seconds, 20, 1.0, low_hz, high_hz), breath)
+
+
+def brush_past(low_hz, high_hz, peak):
+    """O corpo empurra as folhas da moita, e elas voltam atrás dele, mais finas."""
+    push = leaves(0.16, low_hz, high_hz) * curve(0.16, (0.0, 0.0), (0.4, 1.0), (1.0, 0.0))
+    back = leaves(0.18, 1.15 * low_hz, 1.15 * high_hz) * curve(0.18, (0.0, 0.0), (0.3, 1.0), (1.0, 0.0))
+    return finish(low(mix(push, at(0.7 * back, 0.1)), 3800.0), peak)
+
+
+@recipe
+def bush_rustle():
+    """O Giorgino por dentro de uma moita. O som se repete enquanto ele anda lá dentro, então tem três
+    tomadas que se revezam (TAKES em audio/sfx.gd): esta, uma mais funda e uma mais clara."""
+    return brush_past(1200.0, 4300.0, 0.6)
+
+
+@recipe
+def bush_rustle_2():
+    return brush_past(1080.0, 3900.0, 0.89)
+
+
+@recipe
+def bush_rustle_3():
+    return brush_past(1320.0, 4700.0, 0.59)
 
 
 @recipe

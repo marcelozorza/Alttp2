@@ -42,6 +42,7 @@ const SOUNDS := {
 	&"land": [-4.0, 0.08],
 	&"land_strong": [-5.0, 0.05],
 	&"ledge_drop": [-9.0, 0.05],
+	&"bush_rustle": [-10.5, 0.06],
 	&"fall": [-8.0, 0.0],
 	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
 	&"fall_through": [-9.0, 0.0],
@@ -230,6 +231,7 @@ const TAKES := {
 	&"monkey_cry": 3,
 	&"boss_hit": 3,
 	&"wing_flap": 3,
+	&"bush_rustle": 3,
 }
 
 ## As tomadas de cada som, e a próxima a tocar.
