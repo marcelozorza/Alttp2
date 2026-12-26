@@ -160,7 +160,7 @@ func _ready() -> void:
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	mechanisms.one_crystal = data.one_crystal
 	var views := [_map_view, $Mirror, $CastShadows, _lighting, $Air]
-	mechanisms.reveal = DoorReveal.new(_camera, rooms, views)
+	mechanisms.reveal = DoorReveal.new(_camera, $HudLayer/Hud, rooms, views)
 	gates.reveal = mechanisms.reveal
 	add_child(mechanisms.reveal)
 	_load_waves()

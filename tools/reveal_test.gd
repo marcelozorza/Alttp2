@@ -7,13 +7,16 @@ extends PlayTest
 ## Marcelo ouvia a vinheta e não via nada abrir (2026-12-26). Aqui, com o Giorgino junto de cada
 ## pira, guizo, cata-vento, botão e interruptor, e no meio de cada arena, ao menos uma
 ## das grades que o mecanismo moveu aparece na tela enquanto se mexe, o jogo volta a correr e a
-## câmera volta a ele. E nenhuma pira apagada fica sem porta para abrir, nem um botão de tempo,
-## que é maior que a casa, por cima de parede ou de buraco.
+## câmera volta a ele. Se de perto do mecanismo há um lugar em que uma grade fica embaixo dos
+## botões ou do minimapa, é dele que se aciona. E nenhuma pira apagada fica sem porta para
+## abrir, nem um botão de tempo, que é maior que a casa, por cima de parede ou de buraco.
 
 ## Ticks até a câmera ir, mostrar e voltar.
 const PATIENCE := 240
 ## Levas de uma arena, no máximo.
 const WAVES := 6
+## A quantas casas do mecanismo se procura o pior lugar para ver as grades.
+const AROUND := 4
 ## Em quantos pontos da volta do botão de tempo se confere o chão.
 const RIM_POINTS := 24
 
@@ -73,7 +76,11 @@ func _check_group(what: String, group: Array, act: Callable) -> void:
 	if group.is_empty():
 		return
 	var last: Node2D = group[-1]
-	await _place(_beside(ChapterMap.cell_of(last.global_position)))
+	var cell := ChapterMap.cell_of(last.global_position)
+	var spot := _hidden_by_hud(cell)
+	await _place(spot if spot != Vector2.INF else _beside(cell))
+	if spot != Vector2.INF:
+		what += ", com uma grade embaixo do HUD"
 	await _watch(
 		"%s, %s" % [what, (last.get_script() as Script).get_global_name()], act.bind(group)
 	)
@@ -128,8 +135,47 @@ func _watch(what: String, act: Callable) -> void:
 
 
 func _in_view(door: SwitchDoor) -> bool:
+	return _visible_from(Stage.view_of(door), door, not _hud_is_away()) >= 0.5
+
+
+## Os botões e o minimapa sumiram.
+func _hud_is_away() -> bool:
+	return _hud().call("_low_panels").all(
+		func(panel: HudPanel) -> bool: return panel.modulate.a < 0.1
+	)
+
+
+func _hud() -> Control:
+	return _chapter.get_node("HudLayer/Hud")
+
+
+## A parte de uma grade que se vê neste enquadramento.
+func _visible_from(view: Rect2, door: SwitchDoor, under_hud := true) -> float:
 	var area := Rect2(door.global_position, door.size)
-	return Stage.view_of(door).intersection(area).get_area() >= area.get_area() / 2.0
+	var in_view := view.intersection(area).get_area()
+	if under_hud:
+		for cover: Rect2 in _hud().call("covers"):
+			cover.position += view.position
+			in_view -= cover.intersection(area).get_area()
+	return in_view / area.get_area()
+
+
+## O lugar perto de uma casa de onde uma grade fechada da sala está na tela, mas embaixo do HUD,
+## ou Vector2.INF sem nenhum.
+func _hidden_by_hud(cell: Vector2i) -> Vector2:
+	var room := _room_of(cell)
+	var doors := _of_room(SwitchDoor, room).filter(
+		func(door: SwitchDoor) -> bool: return not door.open
+	)
+	for near: Vector2i in ChapterMap.cells_in(Rect2i(cell, Vector2i.ONE).grow(AROUND)):
+		if not _chapter.map.is_clear(near) or _room_of(near) != room:
+			continue
+		var middle := CameraFollow.centered(_center(near), _chapter.rooms.pixels(room))
+		var view := Rect2(middle - Stage.SCREEN / 2.0, Stage.SCREEN)
+		for door: SwitchDoor in doors:
+			if _visible_from(view, door, false) >= 0.5 and _visible_from(view, door) < 0.5:
+				return _center(near)
+	return Vector2.INF
 
 
 ## Uma casa livre encostada nesta, de baixo para cima.

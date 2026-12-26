@@ -174,12 +174,35 @@ func _refresh() -> void:
 			_boss_keys.follow(int(player.has_tool(Item.Id.BOSS_KEY)))
 			_keys.show_values([_key_state(_small_keys), _key_state(_boss_keys)])
 		_show_clock(chapter)
-		var bodies := _bodies_on_screen(player, chapter)
-		for panel: HudPanel in [_buttons, _map]:
-			panel.make_way(bodies)
+		_clear_view(player, chapter)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
 		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
+
+
+## As partes de baixo não escondem quem age na sala nem o que a câmera mostra.
+func _clear_view(player: Player, chapter: Chapter) -> void:
+	if chapter and chapter.mechanisms.reveal.is_showing():
+		for panel: HudPanel in _low_panels():
+			panel.step_aside()
+		return
+	var bodies := _bodies_on_screen(player, chapter)
+	for panel: HudPanel in _low_panels():
+		panel.make_way(bodies)
+
+
+## As partes de baixo, que ficam por cima da sala.
+func _low_panels() -> Array[HudPanel]:
+	return [_buttons, _map]
+
+
+## Os lugares da tela que as partes de baixo cobrem.
+func covers() -> Array[Rect2]:
+	var places: Array[Rect2] = []
+	for panel: HudPanel in _low_panels():
+		for cover: Rect2 in panel.covers:
+			places.append(Rect2(cover.position + position, cover.size))
+	return places
 
 
 ## Lugar na tela do Giorgino, dos inimigos e do que se aciona na sala dele.

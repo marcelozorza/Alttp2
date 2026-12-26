@@ -8,6 +8,10 @@ extends Node
 ## câmera para se mexer: o fio de centelhas sai na direção dela, o jogo para, a câmera vai até
 ## lá, as estacas descem com o som delas e a vinheta, e a câmera volta. Cada grade se mostra uma
 ## vez por visita, para a placa e o guizo das cercas, que se usam muitas vezes, não cansarem.
+##
+## A grade embaixo dos botões ou do minimapa conta como fora da tela, e os dois somem enquanto a
+## câmera mostra. No celeiro do moinho, a grade do cata-vento abria atrás dos botões, e Marcelo
+## só ouviu (2026-12-26).
 
 ## Ticks em que o jogo ainda corre, para o mecanismo reagir e o fio sair.
 const THREAD := 16
@@ -22,6 +26,7 @@ const AFTER := 22
 ## Os nós que desenham conforme a câmera e seguem com o jogo parado.
 var _views: Array = []
 var _camera: Camera2D
+var _hud: Control
 var _rooms: ChapterRooms
 ## As grades que já se mostraram ou que já se viu abrir.
 var _known := {}
@@ -38,10 +43,11 @@ var _way := 0
 var _opens := 0
 
 
-func _init(camera: Camera2D, rooms: ChapterRooms, views: Array) -> void:
+func _init(camera: Camera2D, hud: Control, rooms: ChapterRooms, views: Array) -> void:
 	_camera = camera
+	_hud = hud
 	_rooms = rooms
-	_views = views + [camera]
+	_views = views + [camera, hud]
 
 
 func _ready() -> void:
@@ -80,13 +86,17 @@ func _is_known(door: SwitchDoor) -> bool:
 	return _known.has(door)
 
 
-## Metade da grade está na tela, fora da barra do HUD, ou vai estar assim que a câmera, que
-## segue o Giorgino com um atraso, chegar aonde vai.
+## Metade da grade está à vista na tela, fora do que o HUD cobre, ou vai estar assim que a
+## câmera, que segue o Giorgino com um atraso, chegar aonde vai.
 func _is_seen(door: SwitchDoor) -> bool:
 	var view := Rect2(_camera.position - Stage.SCREEN / 2.0, Stage.SCREEN)
 	view = view.grow_side(SIDE_TOP, -CameraFollow.HUD_HEIGHT)
 	var area := Rect2(door.global_position, door.size)
-	return view.intersection(area).get_area() >= area.get_area() / 2.0
+	var in_view := view.intersection(area).get_area()
+	for cover: Rect2 in _hud.call("covers"):
+		cover.position += _camera.position - Stage.SCREEN / 2.0
+		in_view -= cover.intersection(area).get_area()
+	return in_view >= area.get_area() / 2.0
 
 
 func _wait(doors: Array, jingle: bool) -> void:

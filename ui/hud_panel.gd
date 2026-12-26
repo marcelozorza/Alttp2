@@ -7,7 +7,8 @@ extends Node2D
 ## nada do que aparece depende de um valor que ficou de fora da comparação.
 ##
 ## Com o Giorgino, um inimigo ou algo que se aciona embaixo dela, a parte fica quase
-## transparente, para o canto da sala não esconder nada que importe.
+## transparente, para o canto da sala não esconder nada que importe. Quando a câmera sai para
+## mostrar uma grade que abre, ela some, e volta com o Giorgino.
 
 const COVERED_ALPHA := 0.3
 ## Quanto a transparência muda a cada vez que o HUD confere.
@@ -36,7 +37,15 @@ func show_values(values: Array) -> void:
 
 ## Abre caminho para quem está num destes lugares da tela.
 func make_way(bodies: Array[Rect2]) -> void:
-	var goal := COVERED_ALPHA if _hides_any(bodies) else 1.0
+	_fade_to(COVERED_ALPHA if _hides_any(bodies) else 1.0)
+
+
+## Deixa a tela inteira para a câmera.
+func step_aside() -> void:
+	_fade_to(0.0)
+
+
+func _fade_to(goal: float) -> void:
 	if modulate.a != goal:
 		modulate.a = move_toward(modulate.a, goal, FADE_STEP)
 
