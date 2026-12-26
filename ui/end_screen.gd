@@ -4,7 +4,7 @@ extends CanvasLayer
 ## luz se fecha no Giorgino, que comemora com a relíquia sobre a cabeça, e
 ## depois ele aparece grande, rindo, ao lado do painel com o tempo e os baús
 ## abertos. No jogo contínuo são dois botões (pedido de Marcelo em 2026-12-26):
-## Salvar, que grava e deixa o jogador na tela, e Próximo desafio, que volta ao
+## Salvar, que grava e deixa o jogador na tela, e Continuar a aventura, que volta ao
 ## mundo, na entrada da dungeon. No tutorial e no treino, que não gravam nada, um
 ## só, que volta ao menu de título.
 ##
@@ -135,7 +135,7 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 		column.add_child(MenuKit.label(note))
 	var leave := Flow.leave_chapter.bind(get_tree())
 	if Progress.active:
-		var back := MenuKit.button("Voltar ao mundo" if invite else "Próximo desafio", leave)
+		var back := MenuKit.button("Voltar ao mundo" if invite else "Continuar a aventura", leave)
 		_buttons = [_save_button(back), back]
 	else:
 		_buttons = [MenuKit.button("Menu principal", leave)]
