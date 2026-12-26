@@ -393,6 +393,34 @@ def _boss_burst(t):
     return out
 
 
+# O fio de fumaça da lenha meio queimada: o quadro, de onde ele sai e quantos quadros tem.
+WISP_CELL, WISP_FOOT, WISP = (30, 66), (15, 63), 16
+WISP_TONES = [palette.rgb(palette.RAMPS["iron"][i]) for i in (5, 4, 2)]
+
+
+def _wisp(t):
+    """Um fio de fumaça que sobe torcendo, claro de um lado e escuro do outro, para se ver no
+    piso claro e no escuro. No alto ele se abre e se desfaz em pedaços."""
+    w, h = WISP_CELL
+    out = fx.blank(w, h)
+    for y in range(3, WISP_FOOT[1] + 1):
+        high = (WISP_FOOT[1] - y) / 60.0
+        # A onda sobe com ele, e o fio balança mais quanto mais longe da lenha.
+        turn = math.tau * (high * 1.7 - t)
+        middle = WISP_FOOT[0] + 0.5 + (0.4 + 5.0 * high) * math.sin(turn) + 1.6 * high * math.sin(turn * 2 + 1.0)
+        # Os vãos sobem junto, finos no meio do caminho e quase inteiros no alto, e cada pedaço
+        # acaba em ponta.
+        thin = 0.5 + 0.5 * math.sin(math.tau * (high * 2.0 - t * 2.0)) - (high - 0.50) * 1.8
+        wide = (1.1 + 1.8 * math.sin(math.pi * min(1.0, high * 1.1))) * min(1.0, thin * 2.2)
+        if wide < 0.3:
+            continue
+        for x in range(math.ceil(middle - wide - 0.5), math.floor(middle + wide + 0.5) + 1):
+            side = (x - middle) / (wide + 0.5)
+            tone = WISP_TONES[0 if side < 0.0 else 1 if side < 0.6 else 2]
+            out[y, min(max(x, 0), w - 1)] = (*tone, 240 if high < 0.45 else 212 if high < 0.75 else 170)
+    return out
+
+
 def _smoke(t):
     """Fumaça do fogo que se apaga: uma coluna de gomos que sobe, mais larga
     no alto, e se esvazia de baixo para cima. O último quadro ainda é um fio."""
@@ -411,6 +439,8 @@ def _smoke(t):
     return fx.paint(mask, 0.34 + 0.50 * light, "iron")
 
 
+# O quadro da sombra das caixas e a base dentro dele, que o jogo conhece (world/ground_shadow.gd).
+BOX_SHADOW = (45, 33), (9, 9, 36, 21)
 # Os tons do fogo, do que esfria ao miolo. O da bomba forte é vermelho, com o miolo em brasa
 # amarela: só de vermelhos, ele parecia carne.
 BLAZE = palette.RAMPS["fire"]
@@ -712,6 +742,7 @@ def items():
         _once("medal_strike", (102, 102), _medal_strike, 11, 3, "strike"),
         Sheet("twinkle", (30, 30), (15, 15), loose=True).clip("pop", [lambda i=i: _twinkle(i) for i in range(7)], 3, loop=False),
         _once("smoke", (42, 60), _smoke, 9, 4, "rise", (21, 48)),
+        Sheet("wisp", WISP_CELL, WISP_FOOT, loose=True).run("rise", _wisp, WISP, 5),
         _once("explosion", (192, 192), _explosion, 12, 2, "boom"),
         _once("explosion_strong", (192, 192), lambda t: _explosion(t, tones=RED_BLAZE, seed=27), 12, 2, "boom"),
         _once("explosion_big", (240, 240), lambda t: _explosion(t, (240, 240), seed=35), 14, 2, "boom"),
@@ -724,6 +755,9 @@ def items():
         Still("ground_shadow", lambda: fx.soft_shadow(60, 24)),
         # Na neve, a tinta escura virava um cinza sujo ao lado das outras sombras, que são azuis.
         Still("ground_shadow_snow", lambda: fx.soft_shadow(60, 24, (62, 118, 182), palette.RAMPS["ice_floor"][1])),
+        # A das caixas, com a base delas: a oval some atrás de quem tem o pé reto.
+        Still("box_shadow", lambda: fx.box_shadow(*BOX_SHADOW)),
+        Still("box_shadow_snow", lambda: fx.box_shadow(*BOX_SHADOW, (38, 92, 156, 210), palette.RAMPS["ice_floor"][1])),
         Sheet("air_trace", (90, 24)).clip("small", [lambda: _air_trace(45, 14)], 1).clip("big", [lambda: _air_trace(78, 22)], 1),
         _paw_print(),
     ]

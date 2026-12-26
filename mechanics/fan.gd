@@ -13,6 +13,8 @@ extends StaticBody2D
 ## Grupo do nó, para o buraco (world/hole_field.gd) saber que casas estão no vento.
 const GROUP := &"fans"
 const SIZE := Vector2(24.0, 16.0)
+## Largura do pé dele, que é reto.
+const FOOT := 22.0
 const SHEET := preload("res://art/fan.res")
 ## Ticks entre uma lufada e a seguinte, que emenda nela.
 const GUST_TICKS := 60
@@ -53,6 +55,6 @@ func _draw() -> void:
 	if _active and direction.y < 0.0:
 		Wind.draw(self, direction, map)
 	var index := SHEET.frame(SHEET.clip_for(&"spin", direction), Clock.tick if _active else 0)
-	Footing.stand(self, SHEET, index, 30.0, Vector2.ZERO, direction.x < 0.0)
+	Footing.stand_box(self, SHEET, index, FOOT, Vector2.ZERO, direction.x < 0.0)
 	if _active and direction.y >= 0.0:
 		Wind.draw(self, direction, map)

@@ -209,6 +209,22 @@ def soft_shadow(width, height, alphas=(46, 78, 104), color=palette.INK):
     return out
 
 
+def box_shadow(size, base, alphas=(30, 80, 142, 204), color=palette.INK):
+    """Sombra de contato de uma caixa, em quatro faixas: cheia rente à base, some em poucos
+    pixels e pende para a frente. base é o retângulo em que ela pisa. As colunas do meio são
+    iguais, para o jogo a esticar até a largura de cada caixa."""
+    x, y = grid(*size)
+    left, top, right, bottom = base
+    aside = np.maximum(np.maximum(left - x, x - right), 0)
+    along = np.maximum(np.maximum((top - y) * 1.3, (y - bottom) * 0.8), 0)
+    d = np.hypot(aside, along)
+    out = blank(*size)
+    out[..., :3] = palette.rgb(color)
+    for limit, alpha in zip((9.0, 6.4, 4.0, 2.0), alphas):
+        out[d < limit, 3] = alpha
+    return out
+
+
 def placed(image, cell, base=0):
     """Encosta o desenho no meio da base do quadro."""
     w, h = cell

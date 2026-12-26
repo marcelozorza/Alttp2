@@ -212,7 +212,7 @@ def three_heads(spec):
 
 
 def tether(spec):
-    """O chão do canil gasto em roda pelo cão de guarda, até onde a corrente deixava, e o
+    """O chão do canil gasto em roda pela pantera, até onde a corrente a deixava, e o
     que sobrou dela na estaca."""
     c, seed = Canvas(ROUND), spec["seed"] + 420
     grain, blot = c.noise(10, seed, 4), c.noise(44, seed + 1, 3)

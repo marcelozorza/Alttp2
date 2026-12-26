@@ -47,6 +47,8 @@ const BODIES := {
 }
 ## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
 const FIRST_WARNING := 240
+## Ticks parado até o Giorgino acabar de reclamar da espera (HABITS, em player/player_art.gd).
+const COMPLAINT := 700
 
 ## Os sons que começaram desde _listen, na ordem.
 var _heard: Array[StringName] = []
@@ -86,6 +88,7 @@ func _run() -> void:
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
 	await _check_landings()
+	await _check_wait()
 	await _check_guardian()
 	await _check_colossus()
 	await _check_panther()
@@ -463,6 +466,34 @@ func _expect_fall(
 	_release_all()
 	await _frames(Player.FALL_TICKS + PASSAGE)
 	await _expect_heard(what, expected, silent)
+
+
+## Parado, ele bate a pata e late duas vezes para quem joga. Um botão o cala na hora, e com
+## inimigo na sala ele não reclama.
+func _check_wait() -> void:
+	var cell := Vector2i(4, 6)
+	await _go(cell)
+	await _hold(&"move_down", 2)
+	_listen()
+	await _frames(COMPLAINT)
+	for sound: StringName in [&"paw_tap", &"hero_bark"]:
+		var times := (PlayerArt.NAG_TAPS if sound == &"paw_tap" else PlayerArt.NAG_BARKS).size()
+		_expect("espera: %d de %s" % [times, sound], _heard.count(sound) == times)
+	await _hold(&"move_down", 2)
+	_listen()
+	for _i: int in COMPLAINT:
+		if &"hero_bark" in _heard:
+			break
+		await _frames(1)
+	await _hold(&"move_up", 2)
+	_listen()
+	await _frames(PASSAGE)
+	await _expect_heard("um botão o cala", [], [&"hero_bark", &"paw_tap"])
+	var foe := (load(ENEMIES + "minion.tscn") as PackedScene).instantiate() as Enemy
+	_chapter.add_child(foe)
+	_chapter.rooms.register(foe, cell)
+	await _frames(COMPLAINT)
+	await _expect_heard("com inimigo na sala", [], [&"hero_bark", &"paw_tap"])
 
 
 ## Prensado contra a parede, um corpo bate nela a cada tick, e só a primeira batida soa.

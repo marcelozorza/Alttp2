@@ -23,7 +23,7 @@ def _bomb():
     return sheet.clip("hot", swollen, 3, loop=False)
 
 
-def _whirl(t, ramp):
+def _whirl(t):
     """O ar que o disco puxa ao girar, na linguagem do golpe da espada: dois arcos em volta
     da beira, largos e claros na ponta, finos e escuros na cauda, que é o que aparece na
     neve."""
@@ -38,7 +38,7 @@ def _whirl(t, ramp):
         wide = 4.4 * np.clip(u / 0.14, 0, 1) * np.clip(1 - u, 0, 1) ** 0.7
         inside = (u < 1) & (r < rim) & (r > rim - wide)
         tone = np.clip(5 - np.floor(u * 4.6 + (rim - r) / 3.0), 1, 5).astype(int)
-        out[inside, :3] = np.array(palette.ramp(ramp), np.uint8)[tone[inside]]
+        out[inside, :3] = np.array(palette.ramp("steel"), np.uint8)[tone[inside]]
         out[inside, 3] = 255
     return out
 
@@ -50,18 +50,10 @@ FLAT = 0.68
 
 def _frisbee():
     size, foot = DISC
-
-    def burning(t):
-        body = render(m.frisbee(t, m.BURNT), size, foot, pitch=0.0)
-        flame = fx.blank(*size)
-        flame[:39, 3:45] = fx.flame(42, 39, t, seed=0.7, base=0.92, fat=0.48)
-        return fx.over(flame, body)
-
     sheet = Sheet("frisbee", size, foot, loose=True, pitch=0.0)
-    sheet.run("spin", m.frisbee, 8, 2).run("burn", burning, 8, 2)
+    sheet.run("spin", m.frisbee, 8, 2)
     # Os rastros ficam fora do quadro do disco, que é o que as luzes estendem na sombra dele.
-    sheet.run("spin_trail", lambda t: _whirl(t, "steel"), 8, 2)
-    return sheet.run("burn_trail", lambda t: _whirl(t, "fire"), 8, 2)
+    return sheet.run("spin_trail", _whirl, 8, 2)
 
 
 def _aimed(image, side):

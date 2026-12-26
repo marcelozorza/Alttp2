@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from .. import case, fx, hearts, hud, interface, map_marks, palette, paper, sdf
+from .. import case, fx, hearts, hud, interface, map_marks, palette, paper, sdf, shoulders
 from ..models import icons
 from ..models import items as item_models
 from ..plates import grid
@@ -27,6 +27,9 @@ ICONS = {
 }
 
 
+# Os que o L e o R podem levar, além da chama.
+CARRIED = ("bomb", "strong_bomb", "spring", "fan", "frisbee", "ears", "leash", "fusion")
+
 # Filete claro por fora do contorno escuro. Sem ele, a bomba some no botão.
 RIM = palette.RAMPS["steel"][4]
 
@@ -44,13 +47,14 @@ def _flame(cell, scale):
     return fx.rim(fx.outline(image), RIM)
 
 
-def _icons(name, cell, scale):
-    """Os ícones num tamanho: o grande, do menu e do baú, e o dos botões e dos
-    resultados."""
+def _icons(name, cell, scale, only=ICONS):
+    """Os ícones num tamanho: o grande, do menu e do baú, o dos botões do losango e dos
+    resultados, e o do L e do R, que só tem os itens que vão nos botões (only)."""
     sheet = Sheet(name, (cell, cell), (cell // 2 // 3 * 3, cell // 2 // 3 * 3), loose=True)
-    for clip, model in ICONS.items():
-        sheet.clip(clip, [partial(_icon, model, cell, scale)])
-    sheet.clip("heart", [lambda: fx.rim(hearts.shape(grid(cell, cell), 6.9 * scale), RIM)])
+    for clip in only:
+        sheet.clip(clip, [partial(_icon, ICONS[clip], cell, scale)])
+    if only is ICONS:
+        sheet.clip("heart", [lambda: fx.rim(hearts.shape(grid(cell, cell), 6.9 * scale), RIM)])
     sheet.clip("fire", [lambda: _flame(cell, scale)])
     return sheet.clip("x2", [partial(interface.badge, cell, 2 if scale > 1 else 1)])
 
@@ -81,6 +85,8 @@ def items():
         "ui_case": partial(case.case, True),
         "ui_case_empty": partial(case.case, False),
         "ui_tag": case.tag,
+        "ui_tag_l": partial(shoulders.tag, "l"),
+        "ui_tag_r": partial(shoulders.tag, "r"),
         "map_paper": paper.parchment,
         "minimap_paper": hud.paper,
         "minimap_paper_dark": partial(hud.paper, "clay"),
@@ -91,6 +97,10 @@ def items():
     for kind in ("ready", "held", "spent"):
         pads.clip(kind, [partial(interface.pad, kind)])
     pads.clip("empty", [hud.empty_pad])
+    upper = Sheet("shoulders", shoulders.CELL, loose=True)
+    for side in shoulders.SIDES:
+        for kind in ("ready", "held", "spent", "empty"):
+            upper.clip(f"{side}_{kind}", [partial(shoulders.shoulder, side, kind)])
     charges = Sheet("charges", (hud.CHARGE, hud.CHARGE), (0, 0), loose=True)
     for kind in ("full", "fresh", "spent"):
         charges.clip(kind, [partial(hud.charge, kind)])
@@ -99,5 +109,6 @@ def items():
     marks = Sheet("map_marks", map_marks.SIZE, (12, 12), loose=True)
     for clip, draw in map_marks.draws().items():
         marks.clip(clip, [draw])
-    sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _hearts(), pads, charges, hint, marks]
-    return sheets + [Still(name, draw) for name, draw in frames.items()]
+    icon_sheets = [_icons("icons", 60, 1.14), _icons("icons_small", 48, 0.92), _icons("icons_tiny", 36, 0.66, CARRIED)]
+    sheets = [_hearts(), pads, upper, charges, hint, marks]
+    return icon_sheets + sheets + [Still(name, draw) for name, draw in frames.items()]

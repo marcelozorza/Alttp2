@@ -40,10 +40,15 @@ const CASE_TOP := 42.0
 const NAME_BASE := 204.0
 const SLOTS_MIDDLE := 236.0
 const COMBO_BASE := 274.0
-## A fila dos botões, na ordem em que estão no controle, com o L e o R nas pontas, a
-## distância entre dois e, do meio de um, o lugar da letra.
-const ROW: Array[StringName] = [&"item_l", &"item_y", &"item_x", &"item_a", &"item_r"]
-const ROW_STEP := 68.0
+## A fila dos botões, na ordem em que estão no controle, com o L e o R nas pontas: quanto cada
+## um dista do meio do painel e, do meio de um redondo, o lugar da letra. O L e o R já a têm.
+const ROW: Dictionary[StringName, float] = {
+	&"item_l": -128.0,
+	&"item_y": -60.0,
+	&"item_x": 6.0,
+	&"item_a": 72.0,
+	&"item_r": 126.0,
+}
 const ROW_LETTER := Vector2(-30.0, 4.0)
 ## O item do cursor sobe até tantos pixels e desce, em tantos segundos, e a sombra dele
 ## fica no forro.
@@ -226,7 +231,7 @@ func _draw_menu() -> void:
 	_draw_case(origin + Vector2((PANEL_SIZE.x - CASE.get_width()) / 2.0, CASE_TOP))
 	var label := _name_of(_owned(Loadout.GRID[_cursor]))
 	_text(label, origin + Vector2(0.0, NAME_BASE), MenuKit.FOCUS)
-	_draw_slots(origin + Vector2(0.0, SLOTS_MIDDLE))
+	_draw_slots(origin + Vector2(PANEL_SIZE.x / 2.0, SLOTS_MIDDLE))
 	for i: int in lines.size():
 		var line: Array = lines[i]
 		var at := origin + Vector2(0.0, COMBO_BASE + COMBO_LINE * i)
@@ -298,27 +303,27 @@ static func _cell(i: int) -> Rect2:
 	return Rect2(place + Vector2(RAIL, RAIL), Vector2(CELL, CELL))
 
 
-## Os botões de item, com a letra e o item de cada um.
+## Os botões de item, com a letra e o item de cada um. middle é o ponto do meio da fila.
 func _draw_slots(middle: Vector2) -> void:
-	var first := middle.x + (PANEL_SIZE.x - ROW_STEP * (ROW.size() - 1) - ROW_LETTER.x / 2.0) / 2.0
-	for i: int in ROW.size():
-		var action := ROW[i]
-		var center := Vector2(first + i * ROW_STEP, middle.y)
-		_canvas.draw_string(
-			Fonts.SMALL,
-			center + ROW_LETTER,
-			Loadout.SLOT_NAMES[action],
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			Fonts.SMALL_SIZE,
-			MenuKit.TEXT
-		)
+	for action: StringName in ROW:
+		var letter: String = Loadout.SLOT_NAMES[action]
+		var center := middle + Vector2(ROW[action], 0.0)
+		if not ToolIcons.WELLS.has(letter):
+			_canvas.draw_string(
+				Fonts.SMALL,
+				center + ROW_LETTER,
+				letter,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				Fonts.SMALL_SIZE,
+				MenuKit.TEXT
+			)
 		var id := _owned(Loadout.item_for(action))
 		if id == Item.Id.NONE:
-			ToolIcons.draw_pad(_canvas, &"empty", center)
+			ToolIcons.draw_button(_canvas, letter, &"empty", center)
 		else:
-			ToolIcons.draw_pad(_canvas, &"ready", center)
-			ToolIcons.draw(_canvas, Item.shown(_player.tool_bits(), id), center)
+			ToolIcons.draw_button(_canvas, letter, &"ready", center)
+			ToolIcons.draw_on_button(_canvas, letter, Item.shown(_player.tool_bits(), id), center)
 
 
 ## Texto centrado na largura do painel, com a base em at.y.

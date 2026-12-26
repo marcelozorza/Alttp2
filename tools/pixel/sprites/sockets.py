@@ -17,10 +17,11 @@ DROP = 6
 VIEWS = {"front": {"pitch": 0.30}, "side": {"yaw": -18.0, "pitch": 0.0}}
 # A respiração da luz de quem espera o frisbee.
 BREATH = 8
-# O disco entra: quanto está para fora, quanto treme e quanto ainda está deitado.
-CATCH = ((13.0, 0.0, 44.0), (4.0, 0.0, 14.0), (0.0, 1.4, 0.0), (0.0, -0.9, 0.0))
-# E se solta: ele bate de um lado e do outro, cada vez mais para fora.
-RATTLE = ((0.0, 1.4, 0.0), (1.0, 0.0, 5.0), (0.0, -1.4, 0.0), (1.6, 0.0, -5.0))
+# O disco entra: quanto está para fora, quanto treme, quanto ainda está deitado e quanto os
+# dentes se fecharam. Eles o prendem no último quadro, no sexto tick, a hora do som da trava.
+CATCH = ((13.0, 0.0, 44.0, 0.0), (4.0, 0.0, 14.0, 0.0), (0.0, 1.4, 0.0, 0.45), (0.0, -0.9, 0.0, 1.0))
+# E se solta: ele bate de um lado e do outro, cada vez mais para fora, e os dentes cedem.
+RATTLE = ((0.0, 1.4, 0.0, 1.0), (1.0, 0.0, 5.0, 0.86), (0.0, -1.4, 0.0, 1.0), (1.6, 0.0, -5.0, 0.80))
 # O vão entre as duas folhas da porta, enquanto ela fecha.
 GAPS = (13.0, 7.0, 2.0)
 
@@ -29,6 +30,10 @@ def _seen(view, state, **more):
     aside = view == "side"
     foot = (FOOT[0] + DROP, FOOT[1]) if aside else (FOOT[0], FOOT[1] + DROP)
     return sdf.render(socket(state, aside=aside, **more), SIZE, foot, **VIEWS[view])
+
+
+def _held(view, step, lit=1.0):
+    return _seen(view, "held", disc=step[:3], bite=step[3], lit=lit)
 
 
 def _sliding(view, gap):
@@ -49,10 +54,10 @@ def items():
     for view in VIEWS:
         sheet.run(f"{view}_open", lambda t, view=view: _seen(view, "open", lit=0.5 - 0.16 * math.cos(t * math.tau)), BREATH, 7)
         sheet.born(f"{view}_open", [partial(_sliding, view, gap) for gap in reversed(GAPS)])
-        sheet.clip(f"{view}_held", [partial(_seen, view, "held", disc=(0.0, 0.0, 0.0), lit=1.0)])
-        sheet.born(f"{view}_held", [partial(_seen, view, "held", disc=disc, lit=1.0) for disc in CATCH], 2)
+        sheet.clip(f"{view}_held", [partial(_held, view, (0.0, 0.0, 0.0, 1.0))])
+        sheet.born(f"{view}_held", [partial(_held, view, step) for step in CATCH], 2)
         # Bate em dois tempos, com a luz falhando.
-        sheet.clip(f"{view}_loose", [partial(_seen, view, "held", disc=disc, lit=1.0 - 0.6 * (i % 2)) for i, disc in enumerate(RATTLE)], 3)
+        sheet.clip(f"{view}_loose", [partial(_held, view, step, 1.0 - 0.6 * (i % 2)) for i, step in enumerate(RATTLE)], 3)
         sheet.clip(f"{view}_shut", [partial(_seen, view, "shut")])
         sheet.born(f"{view}_shut", [partial(_sliding, view, gap) for gap in GAPS])
     return [sheet]

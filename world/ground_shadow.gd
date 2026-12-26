@@ -9,6 +9,13 @@ class_name GroundShadow
 const TEXTURE := preload("res://art/ground_shadow.res")
 ## A mesma na neve, azul como as outras sombras dela.
 const SNOWY := preload("res://art/ground_shadow_snow.res")
+## A das caixas, que pisam com a base reta: a oval some atrás delas, e elas parecem flutuar. São
+## duas pontas e um meio que estica. As medidas são de tools/pixel/sprites/effects.py.
+const BOX := preload("res://art/box_shadow.res")
+const SNOWY_BOX := preload("res://art/box_shadow_snow.res")
+const BOX_END := 12.0
+const BOX_SPILL := 6.0
+const BOX_FOOT := 14.0
 ## O pontilhado, num tamanho para gente e bicho e noutro para chefe.
 const TRACE := preload("res://art/air_trace.res")
 ## A partir desta largura de sombra vale o pontilhado de chefe. Abaixo da outra, a de uma
@@ -39,6 +46,27 @@ static func lay(canvas: CanvasItem, place: Rect2) -> void:
 		return
 	var on_snow := CastShadows.is_on_snow(canvas, place.get_center())
 	canvas.draw_texture_rect(SNOWY if on_snow else TEXTURE, place, false)
+
+
+## A sombra de uma caixa de width pixels de largura, com a origem de canvas no meio da frente da
+## base.
+static func box(canvas: CanvasItem, width: float) -> void:
+	var tall := BOX.get_size().y
+	var place := Rect2(-width / 2.0 - BOX_SPILL, -BOX_FOOT, width + BOX_SPILL * 2.0, tall)
+	if is_over_sky(canvas, place):
+		_mark(canvas, place)
+		return
+	var sheet := SNOWY_BOX if CastShadows.is_on_snow(canvas, Vector2.ZERO) else BOX
+	var ends := Vector2(BOX_END, tall)
+	var last := BOX.get_size().x - BOX_END
+	var middle := Rect2(
+		place.position.x + BOX_END, place.position.y, place.size.x - BOX_END * 2.0, tall
+	)
+	canvas.draw_texture_rect_region(sheet, Rect2(place.position, ends), Rect2(Vector2.ZERO, ends))
+	canvas.draw_texture_rect_region(sheet, middle, Rect2(BOX_END, 0.0, last - BOX_END, tall))
+	canvas.draw_texture_rect_region(
+		sheet, Rect2(Vector2(middle.end.x, place.position.y), ends), Rect2(Vector2(last, 0.0), ends)
+	)
 
 
 ## Verdadeiro se o lugar da sombra já passou da beira do piso, a céu aberto. Vale o alto da

@@ -43,6 +43,11 @@ var _box := Node2D.new()
 var _light: Lighting.Source
 
 
+## Se há uma placa com o texto à vista.
+static func is_reading() -> bool:
+	return is_instance_valid(_read)
+
+
 func _ready() -> void:
 	add_child(BoxShape.make(SIZE))
 	monitorable = false

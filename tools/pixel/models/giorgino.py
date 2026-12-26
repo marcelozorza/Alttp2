@@ -35,6 +35,7 @@ COLLAR = Material("pink", gloss=0.3)
 TAG = Material("gold", gloss=0.6, shift=0.1)
 NOSE = Material("nose", gloss=0.9)
 TONGUE = Material("pink", shift=0.05)
+MAW = Material("red", shift=-0.34, contrast=0.3)
 
 
 def _edge(local, _model, _part):
@@ -79,10 +80,11 @@ def wings(m, angle):
             m.ball((side * 13.6, 0.8, 1.3), (5.2, 2.0, 1.3), EAR_IN, blend=1)
 
 
-def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, freckled=True):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, freckled=True, gape=0.0, snarl=0.0):
     """As orelhas sobem com ear_lift, a dobrada balança com flop, e as duas deitam para
     trás com swept. bend é quanto a ponta da que fica em pé verga para trás. Num rosto
-    menor, os olhos são TINY e as sardas não cabem."""
+    menor, os olhos são TINY e as sardas não cabem. mouth mostra a língua, gape abre a boca
+    num latido, com o queixo caído, e snarl franze o focinho."""
     with m.push(at, rot):
         # Crânio largo e preto, focinho branco.
         m.ball((0, 0, 0), (13.2, 11.6, 11.2), COAT)
@@ -93,7 +95,9 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
         m.ball((0, -3.0, 13.6), (4.6, 3.6, 3.8), FUR, blend=3)
         # Risca branca da testa até o focinho.
         m.limb((0, 7.7, 7.4), (0, -1.0, 12.4), 1.5, 3.0, FUR)
-        m.ball((0, -0.9, 17.0), (2.7, 2.1, 1.7), NOSE)
+        m.ball((0, -0.9 + snarl * 0.9, 17.0), (2.7, 2.1, 1.7), NOSE)
+        if gape > 0:
+            _maw(m, gape)
         if mouth > 0:
             m.ball((0, -8.6 - mouth, 12.2), (3.0, 1.2 + mouth, 2.6), TONGUE)
         for side in (-1, 1) if freckled else ():
@@ -115,6 +119,13 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
             m.ball((-0.6, 2.6, 0), (4.6, 5.6, 2.8), EAR)
         with m.push((-13.6, 8.6 + ear_lift * 4, 1.4 - swept * 3), (8 + swept * 40, 0, -30 + flop * 26 - ear_lift * 50)):
             m.ball((-0.6, -4.8, 0.4), (4.3, 7.4, 2.7), EAR, blend=2)
+
+
+def _maw(m, gape):
+    """A boca aberta do latido: o céu da boca escuro, a língua e o queixo branco embaixo."""
+    m.ball((0, -8.4 - gape * 2.4, 12.4), (4.8, 1.4 + gape * 3.4, 3.8), MAW)
+    m.ball((0, -9.4 - gape * 4.6, 13.6), (3.0, 1.2 + gape * 0.8, 3.0), TONGUE)
+    m.ball((0, -10.4 - gape * 6.2, 11.0), (4.8, 1.8, 4.6), FUR)
 
 
 def arm(m, side, hand, pole=(0, -0.6, -0.8)):
@@ -191,8 +202,10 @@ def body(m, lean=0.0, twist=0.0, bob=0.0, squash=1.0, tail=0.0, curl=0.0, back=0
 SCALE = 1.08
 
 
-def _figure():
-    return figure(SCALE)
+def _figure(spun=0.0):
+    """spun são os graus que ele já girou no lugar."""
+    m = figure(SCALE)
+    return m.push(rot=(0, spun, 0)) if spun else m
 
 
 def _goo(m):
@@ -211,11 +224,11 @@ GOO = Material("magenta", gloss=0.8, shift=-0.02)
 REST = {"right": (-10.6, 2.6, 2.6), "left": (9.8, 2.2, 1.8), "blade": (-0.62, -0.28, 0.74), "pole": (0, -0.6, -0.8)}
 
 
-def _stand(bob=0.0, squash=1.0, lean=0.0, twist=0.0, tail=0.0, turn=(0, 0, 0), crane=(0, 0), goo=False, armed=True, hands=REST, **face):
+def _stand(bob=0.0, squash=1.0, lean=0.0, twist=0.0, tail=0.0, turn=(0, 0, 0), crane=(0, 0), goo=False, armed=True, hands=REST, spun=0.0, **face):
     """De pé, parado. turn é o giro da cabeça, crane, quanto ela desce e vai
     para a frente, hands, onde ficam as patas e a lâmina, e face, a expressão."""
     hands = {**REST, **hands}
-    m = _figure()
+    m = _figure(spun)
     leg(m, (-4.3, 14.5, 0), 0)
     leg(m, (4.3, 14.5, 0), 0)
     body(m, lean, twist, bob, squash, tail)

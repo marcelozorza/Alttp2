@@ -108,7 +108,7 @@ func _draw() -> void:
 	var index := SHEET.frame(&"closed", _gleam_ticks())
 	if is_open:
 		index = SHEET.frame(&"open" if elapsed < SHOW_ITEM_TICKS else &"empty", elapsed)
-	Footing.stand(self, SHEET, index, 36.0)
+	Footing.stand_box(self, SHEET, index, SIZE.x)
 	if is_open and elapsed >= LID_TICKS and elapsed < SHOW_ITEM_TICKS:
 		ToolIcons.draw(self, item, _item_place(elapsed), Color.WHITE, ToolIcons.LARGE)
 

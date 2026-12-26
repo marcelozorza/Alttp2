@@ -145,7 +145,8 @@ def fusion():
 
 
 def chest():
-    return resized(objects.chest(0.0), 0.66, (0, -12.6, 8))
+    """Fora do chão, o ouro dele não escurece embaixo."""
+    return resized(objects.chest(0.0, foot=0.0), 0.66, (0, -12.6, 8))
 
 
 def clock():

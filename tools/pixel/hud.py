@@ -14,7 +14,7 @@ FRAME = 48
 WOOD = "wood"
 # Uma carga, e a aba do lembrete do Select, com o meio do ícone dela.
 CHARGE = 9
-HINT, HINT_ICON = (114, 30), 17
+HINT, HINT_ICON = (114, 30), 15
 # A medalha do voo, com a folga dos raios em volta, e até onde a luz vai antes de a batida
 # valer. Ela só chega ao alto no tempo exato, no meio da janela.
 MEDAL = 48

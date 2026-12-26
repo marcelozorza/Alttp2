@@ -31,12 +31,23 @@ const SWEAT := preload("res://art/sweat.res")
 ## primeiro quadro delas, que é a pose do pisca. Fora disso, o corpo saltaria.
 const BLINK_EVERY := 192
 const BLINK_TICKS := 8
-## Manias de quem espera, na ordem em que vêm, e quantas vezes cada uma se
-## repete. Uma a cada tantos ticks parado, e qualquer botão o traz de volta.
+## Manias de quem espera: em que tick da volta cada uma começa e quantas vezes ela se
+## repete. Qualquer botão o traz de volta.
 const HABITS: Array[Array] = [
-	[&"look", 1], [&"scratch", 5], [&"sniff", 1], [&"stretch", 1], [&"shake", 4]
+	[330, &"look", 1],
+	[480, &"nag", 1],
+	[960, &"scratch", 5],
+	[1290, &"sniff", 1],
+	[1620, &"stretch", 1],
+	[1950, &"shake", 4],
 ]
-const HABIT_EVERY := 330
+const HABITS_LAP := 2100
+## A reclamação de quem espera: os ticks dela em que a pata bate no chão e em que cada latido
+## começa (TAPS e BARKS, em tools/pixel/models/giorgino_nag.py). Depois de tantas voltas ele
+## desiste, para o jogo largado aberto não latir sem parar.
+const NAG_TAPS: Array[int] = [15, 30, 45, 60, 159, 174]
+const NAG_BARKS: Array[int] = [72, 102]
+const NAG_LAPS := 3
 ## Ticks do passo em que o corpo passa por cima do pé apoiado. O pé fica parado no chão
 ## (_planted, em tools/pixel/models/giorgino_steps.py), e é ali que a pegada fica.
 const OVER_FOOT := 5
@@ -122,6 +133,7 @@ var _walked_tick := NEVER
 
 
 func _ready() -> void:
+	_still_since = Clock.tick
 	Footing.plant(_body, _player, SOLE)
 	_lock_bar.z_index = Lighting.LAYER + 1
 	_lock_bar.draw.connect(_draw_lock)
@@ -384,26 +396,59 @@ func _pose_rest(goo: bool) -> void:
 		else:
 			_pose(&"brim", charged)
 		return
-	_pose(&"idle", Clock.tick)
-	if goo:
+	if not goo and _pose_habit(Clock.tick - _still_since):
 		return
-	var still := Clock.tick - _still_since
-	var habit := _habit(still, _toward)
-	if not habit.is_empty():
-		_pose(habit, still % HABIT_EVERY)
-	elif Clock.tick % BLINK_EVERY < BLINK_TICKS and _toward.y >= 0.0:
+	_pose(&"idle", Clock.tick)
+	if not goo and Clock.tick % BLINK_EVERY < BLINK_TICKS and _toward.y >= 0.0:
 		_clip = &"blink"
 
 
-## A mania de quem está parado há tantos ticks, ou vazia: na maior parte do
-## tempo ele só respira e pisca.
-func _habit(still: int, toward: Vector2) -> StringName:
-	var turn := still / HABIT_EVERY - 1
-	if turn < 0:
-		return &""
-	var entry := HABITS[turn % HABITS.size()]
-	var ticks := SHEET.duration(SHEET.clip_for(entry[0], toward)) * (entry[1] as int)
-	return entry[0] if still % HABIT_EVERY < ticks else &""
+## A mania de quem está parado há tantos ticks. Na maior parte do tempo ele só respira e
+## pisca.
+func _pose_habit(still: int) -> bool:
+	for entry: Array in HABITS:
+		var elapsed := still % HABITS_LAP - (entry[0] as int)
+		if elapsed < 0:
+			break
+		if entry[1] == &"nag":
+			if still < HABITS_LAP * NAG_LAPS and _pose_nag(elapsed):
+				return true
+		elif elapsed < SHEET.duration(SHEET.clip_for(entry[1], _toward)) * (entry[2] as int):
+			return _pose(entry[1], elapsed)
+	return false
+
+
+## Encara quem joga, de cara fechada, bate a pata no chão e late duas vezes. De lado ou de
+## costas, ele antes se vira para a câmera, e no fim desvira. Não reclama com inimigo na sala
+## nem de quem está lendo uma placa.
+func _pose_nag(elapsed: int) -> bool:
+	var turning := SHEET.duration(SHEET.clip_for(&"face", _toward))
+	var since := elapsed - turning
+	var past := since - SHEET.duration(&"nag")
+	if past >= turning or MessagePlate.is_reading() or _has_company():
+		return false
+	if since < 0 or past >= 0:
+		var turned := elapsed if since < 0 else turning - 1 - past
+		# Para a esquerda o desenho é espelhado, e a orelha em pé trocaria de lado com ele já
+		# de frente. Troca no meio da virada, onde não se nota.
+		if _toward.x < 0.0 and turned >= turning / 2:
+			_toward = Vector2.DOWN
+		return _pose(&"face", turned)
+	if since in NAG_TAPS:
+		Sfx.play(&"paw_tap")
+	elif since in NAG_BARKS:
+		Sfx.play(&"hero_bark")
+	_toward = Vector2.DOWN
+	return _pose(&"nag", since)
+
+
+## Se há inimigo ou chefe vivo na sala.
+func _has_company() -> bool:
+	var chapter := Chapter.find(get_tree())
+	if not chapter:
+		return false
+	var room := chapter.rooms.current
+	return chapter.rooms.enemies_alive(room) > 0 or chapter.rooms.boss_alive(room) != null
 
 
 ## Só a corrida soa, um passo a cada volta do galope, no meio dela, quando as patas de trás
