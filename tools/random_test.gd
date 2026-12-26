@@ -14,7 +14,8 @@ extends PlayTest
 ## O erro de script ou do motor aparece no registro, e tools/run_smoke_test.sh
 ## acusa. Aqui se confere, a cada lugar, que nada ficou esquecido fora da árvore,
 ## que o Giorgino não parou dentro de uma parede, que a luz acompanhou a câmera
-## em todos os quadros e que a sala que ele deixa não se esvazia à vista. A mesma
+## em todos os quadros, que a sala que ele deixa não se esvazia à vista e que ninguém fica sem
+## lugar na placa de vídeo (tools/slots.gd). A mesma
 ## semente repete o mesmo jogo. Não muda nada no projeto.
 
 ## O número do mundo na lista de lugares. Os outros são os das dungeons.
@@ -55,6 +56,8 @@ var _walled := 0
 var _longest_walled := 0
 ## Quadros em que a luz não estava onde a câmera estava.
 var _unlit := 0
+## O maior número de lugares ocupados na placa durante a visita.
+var _slots := 0
 ## As salas da dungeon no tick anterior, qual delas era a atual e quantos
 ## inimigos e chefes estavam à vista nela.
 var _rooms: ChapterRooms
@@ -122,11 +125,13 @@ func _visit(place: int, ticks: int) -> void:
 	await _enter(place)
 	_longest_walled = 0
 	_unlit = 0
+	_slots = 0
 	_crossings = 0
 	_vanished = 0
 	var last := Engine.get_physics_frames() + ticks
 	while Engine.get_physics_frames() < last:
 		await _step(place)
+		_slots = maxi(_slots, Slots.used(get_tree().root))
 	_release_held(true)
 	await _frames(REST)
 	var label := "mundo" if place == WORLD else "dungeon %d" % place
@@ -135,6 +140,7 @@ func _visit(place: int, ticks: int) -> void:
 	var free := _longest_walled < WALLED
 	_expect("%s, nunca preso na parede (%d passos)" % [label, _longest_walled], free)
 	_expect("%s, a luz junto com a câmera (%d quadros fora)" % [label, _unlit], _unlit == 0)
+	_expect("%s, lugar para todos na placa (pico de %d)" % [label, _slots], _slots < Slots.MOST)
 	if place != WORLD:
 		var what := "%s, ninguém some à vista na troca de sala (%d de %d)"
 		_expect(what % [label, _vanished, _crossings], _vanished == 0)

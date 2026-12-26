@@ -110,12 +110,14 @@ func reload() -> void:
 	open(_path)
 
 
+## A tela velha sai da memória antes de a nova entrar. Juntas, mesmo por um quadro só, elas não
+## cabem nos lugares da placa (Lighting.BODY), e a nova ficava sem corpo nenhum.
 func _replace(path: String) -> void:
 	_path = path
 	for child: Node in _viewport.get_children():
 		if child != _curtain_layer:
 			_viewport.remove_child(child)
-			child.queue_free()
+			child.free()
 	_viewport.add_child((load(path) as PackedScene).instantiate())
 
 

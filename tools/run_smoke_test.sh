@@ -35,6 +35,8 @@
 #   memória como quem fecha o jogo e continua. E os arquivos estragados ou velhos.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.
 # - menu: os menus, do título à derrota, com teclas e mouse de verdade.
+# - slots: cada tela parada e a troca entre elas cabem nos 256 lugares que a placa de vídeo
+#   tem para quem pisca, some ou acende sozinho.
 # - wildlife: o lugar dos bichinhos em todas as salas, e o rato que foge e volta.
 # - world: no mundo de fora, toda moita se atravessa e farfalha, e a câmera anda às casas
 #   certas da borda.

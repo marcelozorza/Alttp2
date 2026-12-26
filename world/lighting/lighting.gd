@@ -39,8 +39,13 @@ const SPAN := 1.7
 const CLOUDS := preload("res://art/clouds.res")
 const SHADER := preload("res://world/lighting/lighting.gdshader")
 ## O material de todo personagem, que recebe no corpo a luz do lugar e o clarão dos
-## golpes.
+## golpes. Cada dono ocupa um dos 256 lugares que a placa tem para a dungeon inteira
+## (tools/slots_test.gd conta quantos há em cada uma).
 const BODY := preload("res://world/lighting/body.tres")
+## A mesma luz sem ocupar lugar, para o que existe às centenas: o que está de pé e parado, como
+## a estaca de uma cerca, e o que faz parte da parede, como a folha de uma porta.
+const STILL := preload("res://world/lighting/still.tres")
+const BUILT := preload("res://world/lighting/built.tres")
 ## Segundos para o ambiente e as luzes mudarem de uma sala para outra.
 const BLEND_TIME := 0.5
 ## Quanto a câmera anda até as luzes fixas perto da tela serem escolhidas de
@@ -278,7 +283,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
-		BODY.set_shader_parameter(&"glow", null)
+		tell(&"glow", null)
 
 
 func _ready() -> void:
@@ -303,12 +308,18 @@ func _ready() -> void:
 	look.set_shader_parameter(&"headroom", HEADROOM)
 	look.set_shader_parameter(&"reach", PLAYER_REACH)
 	material = look
-	BODY.set_shader_parameter(&"glow", _map.get_texture())
-	BODY.set_shader_parameter(&"headroom", HEADROOM)
+	tell(&"glow", _map.get_texture())
+	tell(&"headroom", HEADROOM)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	# A onda de choque (enemies/shockwave.gd) também lê a tela. Sem uma cópia
 	# própria, a luz receberia a dela, sem o que foi desenhado depois.
 	RenderingServer.canvas_item_set_copy_to_backbuffer(get_canvas_item(), true, Rect2())
+
+
+## Diz aos corpos algo que vale para todos eles.
+static func tell(what: StringName, value: Variant) -> void:
+	for look: ShaderMaterial in [BODY, STILL, BUILT]:
+		look.set_shader_parameter(what, value)
 
 
 ## Apaga as luzes de um nó que saiu da cena.
@@ -353,7 +364,7 @@ func _cover(area: Rect2) -> void:
 	_covered = area
 	queue_redraw()
 	var told := Vector4(area.position.x, area.position.y, area.size.x, area.size.y)
-	BODY.set_shader_parameter(&"covered", told)
+	tell(&"covered", told)
 
 
 ## Mede com que força uma luz chega à tela. step é quanto ela acende ou apaga por

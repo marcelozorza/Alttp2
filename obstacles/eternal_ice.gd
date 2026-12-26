@@ -31,7 +31,7 @@ var _shivering := false
 
 func _ready() -> void:
 	super()
-	material = Lighting.BODY
+	material = Lighting.BUILT
 
 
 ## Fogo do lança-chamas, uma vez por tick. Conta só o fogo seguido: uma
@@ -58,6 +58,7 @@ func _physics_process(delta: float) -> void:
 			_steam_off(_scorch_ticks / STEAM_EVERY)
 	elif not cleared:
 		_heat = move_toward(_heat, 0.0, 1.0 / COOLING)
+	material = Lighting.BODY if _heat > 0.0 else Lighting.BUILT
 	set_instance_shader_parameter(&"flash", Color(THAW, 0.8 * _heat))
 	var light := 1.0 + BRIGHTEN * _heat
 	self_modulate = Color(light, light, light)

@@ -18,12 +18,15 @@ var _at: Vector2
 var _shadow: float
 ## Falso na peça que corre para o fundo da tela: a silhueta dela não se deita no chão.
 var _upright: bool
+## O material dela sem clarão.
+var _resting: ShaderMaterial
 var _index := GONE
 var _shift := Vector2.ZERO
 
 
 func _init(sheet: SpriteSheet, at := Vector2.ZERO, shadow := 0.0, upright := true) -> void:
-	material = Lighting.BODY
+	_resting = Lighting.STILL if upright and shadow > 0.0 else Lighting.BUILT
+	material = _resting
 	_sheet = sheet
 	_at = at
 	_shadow = shadow
@@ -37,6 +40,14 @@ func pose(index: int, shift := Vector2.ZERO) -> void:
 	_index = index
 	_shift = shift
 	queue_redraw()
+
+
+## Cobre a peça com uma cor. A transparência dela é a força. Só enquanto clareia ela ocupa um
+## lugar na placa (Lighting.BODY).
+func flash(color: Color) -> void:
+	material = Lighting.BODY if color.a > 0.0 else _resting
+	if color.a > 0.0:
+		set_instance_shader_parameter(&"flash", color)
 
 
 func _draw() -> void:

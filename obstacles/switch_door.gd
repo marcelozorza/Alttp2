@@ -244,7 +244,9 @@ func _clip() -> StringName:
 
 ## Põe cada estaca na altura do momento.
 func _pose_posts() -> void:
-	var flash := FLASH * maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
+	var flash := 0.0
+	if _is_on_screen():
+		flash = FLASH * maxf(1.0 - (Clock.tick - _stir_tick) / FLASH_TICKS, 0.0)
 	for index: int in _posts.size():
 		var frame := BlockPart.GONE
 		if _peeks and _is_warning() and (_closing or _is_buried(index)):
@@ -252,7 +254,7 @@ func _pose_posts() -> void:
 		elif not _is_buried(index):
 			frame = FENCE.frame(_clip(), _elapsed(index))
 		_posts[index].pose(frame, _shake_offset())
-		_posts[index].set_instance_shader_parameter(&"flash", Color(_light(), flash))
+		_posts[index].flash(Color(_light(), flash))
 	queue_redraw()
 
 

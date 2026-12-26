@@ -104,10 +104,10 @@ static func shade_apart(node: Node2D) -> void:
 
 
 ## Quanto aparece do corpo de node, já inscrito. O contorno segue inteiro
-## (world/lighting/body.gdshader), e o reflexo some na mesma medida.
+## (world/lighting/body.gdshaderinc), e o reflexo some na mesma medida.
 static func fade(node: Node2D, amount: float) -> void:
 	_of(node).solid = amount
-	node.set_instance_shader_parameter(&"solid", amount)
+	node.set_instance_shader_parameter(&"faded", 1.0 - amount)
 
 
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.

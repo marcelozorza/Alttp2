@@ -168,8 +168,8 @@ func on_land(shade: Texture2D, land: Rect2) -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
-	Lighting.BODY.set_shader_parameter(&"count", 0)
-	Lighting.BODY.set_shader_parameter(&"sun", Vector2.ZERO)
+	Lighting.tell(&"count", 0)
+	Lighting.tell(&"sun", Vector2.ZERO)
 
 
 ## O mapa em que as sombras caem.
@@ -183,7 +183,7 @@ func _lie(area: Rect2, ground: Texture2D, shade: Texture2D) -> void:
 ## As sombras e os corpos leem as mesmas luzes, o mesmo sol e o mesmo mapa.
 func _tell(what: StringName, value: Variant) -> void:
 	_look.set_shader_parameter(what, value)
-	Lighting.BODY.set_shader_parameter(what, value)
+	Lighting.tell(what, value)
 
 
 func _add_still(view: MapView, decor: RoomDecor) -> void:
