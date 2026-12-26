@@ -14,7 +14,7 @@ const CHANGE := 70
 ## Quadros da queda até os botões da derrota responderem.
 const DEFEAT := 130
 ## As opções do título sem partida salva (pedido de Marcelo em 2026-12-26).
-const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Tutorial", "Sair"]
+const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Sair"]
 const TEMPLE := -4
 ## Vezes que uma tecla segurada se repete.
 const REPEATS := 8
@@ -80,10 +80,10 @@ func _check_title() -> void:
 	_focus_is("para baixo leva a", "Randomizado")
 	await _key(KEY_UP)
 	_focus_is("para cima volta a", "Novo jogo")
-	await _point_at("Tutorial")
-	_focus_is("o mouse leva o foco a", "Tutorial")
+	await _point_at("Randomizado")
+	_focus_is("o mouse leva o foco a", "Randomizado")
 	await _click(NOWHERE)
-	_focus_is("o clique fora dos botões deixa o foco em", "Tutorial")
+	_focus_is("o clique fora dos botões deixa o foco em", "Randomizado")
 	await _key(KEY_DOWN)
 	_focus_is("e as teclas seguem dali para", "Sair")
 	var options := _scene().find_children("*", "Button", true, false).filter(
@@ -91,11 +91,9 @@ func _check_title() -> void:
 	)
 	var texts := options.map(func(button: Button) -> String: return button.text)
 	_expect("o título só tem %s" % [TITLE_OPTIONS], texts == TITLE_OPTIONS)
-	await _click(_middle_of("Tutorial"))
+	await _click(_middle_of("Randomizado"))
 	await _frames(CHANGE)
-	_enter_chapter()
-	var opened := _chapter != null and _chapter.data.number == ChapterData.TUTORIAL
-	_expect("o clique no Tutorial o abre", opened)
+	_expect("o clique abre a tela da semente", _button("Sortear de novo") != null)
 
 
 ## A saída do templo fica logo abaixo de onde o Giorgino entra.
@@ -113,7 +111,7 @@ func _check_way_out() -> void:
 	await _repeat(KEY_DOWN, 1)
 	await _send_key(KEY_DOWN, false)
 	await _frames(2)
-	_focus_is("a tecla apertada de novo anda e se repete até", "Tutorial")
+	_focus_is("a tecla apertada de novo anda e se repete até", "Sair")
 
 
 func _check_pause() -> void:
@@ -272,7 +270,7 @@ func _has_plates() -> bool:
 	return not _scene().find_children("*", "MessagePlate", true, false).is_empty()
 
 
-## Uma dungeon de teste, que não está mais no menu.
+## Uma dungeon de teste, que não está no menu.
 func _open_temple() -> void:
 	RunSettings.chapter = TEMPLE
 	Flow.open(get_tree(), Flow.CHAPTER_SCENE)

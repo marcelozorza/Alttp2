@@ -518,7 +518,7 @@ func _check_world_start() -> void:
 	await _check_neighbor_plates(world_plates[0], world_plates[1], player)
 
 
-## O tutorial, que só se abre no menu do título (pedido de Marcelo em 2026-12-26): avulso, com
+## O tutorial, guardado no projeto e fora do menu (pedido de Marcelo em 2026-12-26): avulso, com
 ## as ferramentas e a vida dele mesmo, sem mudar a partida em curso nem a salva. A placa de
 ## mensagem mostra o texto só com o personagem em cima e sem parar o jogo, e do fim se volta
 ## ao menu.
@@ -531,13 +531,14 @@ func _check_tutorial() -> void:
 	var before := Progress.snapshot()
 	Flow.go_to_title(get_tree())
 	await _frames(20)
-	await _press("Tutorial")
+	RunSettings.chapter = ChapterData.TUTORIAL
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 	await _frames(20)
 	var chapter := _scene() as Chapter
 	var player := chapter.player()
 	print(
 		(
-			"TUTORIAL: do menu -> %s, nome %s, contínuo %s, bomba %s, vida %d"
+			"TUTORIAL: avulso -> %s, nome %s, contínuo %s, bomba %s, vida %d"
 			% [
 				_scene_name(),
 				chapter.mode_text(),

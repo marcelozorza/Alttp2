@@ -6,7 +6,7 @@ extends RefCounted
 ## seguintes ao 1 são as ferramentas que os anteriores dão, e as salas que fogem
 ## da grade de telas de 20 por 10 casas (ROOMS), retângulos em casas, com as paredes.
 ##
-## O tutorial é o antigo capítulo 1, jogado fora do mundo, e tem o número 0.
+## O tutorial é o antigo capítulo 1 e tem o número 0. Desde 2026-12-26 só os testes o abrem.
 ##
 ## Cada capítulo tem só um arquivo de dados, e a cena do capítulo é a mesma
 ## para todos. Para criar um capítulo novo, basta um arquivo de dados com as

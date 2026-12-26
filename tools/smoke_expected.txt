@@ -34,7 +34,7 @@ TREINO: sala de teste -> test_room.tscn
 CONTINUAR: -> overworld.tscn, vencidos 510, modos [2, 2, 2, 2, 2, 2, 2, 2], vida 24
 INÍCIO: jogo novo no início true, placas no mundo 6
 INÍCIO: entre duas placas [10, 0], na segunda [0, 10]
-TUTORIAL: do menu -> chapter.tscn, nome Tutorial, contínuo false, bomba false, vida 6
+TUTORIAL: avulso -> chapter.tscn, nome Tutorial, contínuo false, bomba false, vida 6
 TUTORIAL: placas 7, sem texto 0, em cima mostra true, jogo solto true, ao sair some true
 TUTORIAL: vencido -> title_screen.tscn, a partida não mudou true, nem a salva true
 LÓGICA: capítulo 0 esferas A | B,C | D,E | F, vencível true

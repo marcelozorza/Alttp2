@@ -1,13 +1,14 @@
 extends Control
 ## Tela de título: continuar a partida salva, jogo novo, modo randomizado com uma
-## semente, o tutorial e a saída, porque o jogo abre em tela cheia.
+## semente e a saída, porque o jogo abre em tela cheia.
 ##
 ## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
 ## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
-## o botão pergunta antes. O tutorial saiu do mundo em 2026-12-26, a pedido de Marcelo, e só
-## se abre daqui, avulso, sem mexer na partida salva. A galeria (o Playtest) e as dungeons de
-## teste saíram do menu no mesmo dia, também a pedido dele. Elas e a tela de treino continuam
-## no projeto só para os testes, que as abrem pelo código.
+## o botão pergunta antes.
+##
+## O tutorial, a galeria (o Playtest) e as dungeons de teste saíram do menu em 2026-12-26, a
+## pedido de Marcelo. Eles e a tela de treino continuam no projeto só para os testes, que os
+## abrem pelo código.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
@@ -32,7 +33,7 @@ func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
 	add_child(TitleArt.new())
-	# Só o jogo novo tira as dicas: a semente e o tutorial abrem com elas.
+	# Só o jogo novo tira as dicas: a semente abre com elas.
 	RunSettings.hints = true
 	_menu = _add_column(self)
 	_menu.position = MENU_AREA.position
@@ -43,7 +44,6 @@ func _ready() -> void:
 	if _first == null:
 		_first = new_game
 	_add_option(_menu, "Randomizado", _on_randomized)
-	_add_option(_menu, "Tutorial", _on_tutorial)
 	_add_option(_menu, "Sair", _on_quit)
 	_question = _add_column(self, NOTE_GAP)
 	_question.position = MENU_AREA.position
@@ -115,12 +115,6 @@ func _on_new_game(hints: bool) -> void:
 
 func _on_randomized() -> void:
 	Flow.open(get_tree(), Flow.SEED_SCENE)
-
-
-## Abre o tutorial, avulso: nada é gravado.
-func _on_tutorial() -> void:
-	RunSettings.chapter = ChapterData.TUTORIAL
-	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 
 
 func _on_quit() -> void:

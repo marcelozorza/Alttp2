@@ -19,7 +19,6 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 - **Continuar.** Aparece quando há uma partida salva. Salva-se pela pausa, em qualquer lugar, e na tela de fim de cada dungeon. Quem salva no mundo ou na casa do Giorgino volta ao ponto em que estava, e quem salva no meio de uma dungeon, à porta dela, com tudo o que já fez lá dentro.
 - **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, ao lado da casa do Giorgino, em que ele pode entrar. A entrada de cada dungeon abre quando a anterior é vencida, tem o número dela em algarismo romano em cima da porta e, vencida, fica com a placa do número em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Quem sai de uma dungeon no meio, pela porta ou pela pausa, a acha como deixou quando volta. A pausa mostra o tempo jogado, que não corre nela nem nos menus, e a tela de vitória, o total.
 - **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. O número aparece na pausa e na tela de vitória. O cronômetro fica na tela o tempo todo, à esquerda das chaves.
-- **Tutorial.** A dungeon que ensina os botões, os bloqueios e os itens. Joga-se avulsa, com as ferramentas dela, e não mexe na partida.
 - **Sair.** Fecha o jogo.
 
 O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo volta à entrada da dungeon, com os itens, as portas e os baús como estavam.
@@ -28,7 +27,6 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 
 | | Dungeon | Salas | O que ela dá | Chefe |
 |---|---|---|---|---|
-| | Tutorial, só no menu | 7 | é um treino, nada passa para o jogo | Guardião de gelo |
 | 1 | Castelo | 12 | bomba, chama e mola | Sentinela |
 | 2 | Geleira | 10 | chama forte | Guardião antigo |
 | 3 | Ruínas | 10 | mola forte e espada forte | Colosso |

@@ -29,7 +29,7 @@ extends Node2D
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
 ## e a vida máxima salvas, e tocar a relíquia grava o progresso. A dungeon já
 ## vencida recomeça inteira, só com os baús de coração e de ferramenta abertos.
-## No treino, que é também o do tutorial aberto pelo menu, ele chega com as
+## No treino, que é também o do tutorial, ele chega com as
 ## ferramentas dos dados do capítulo, e nada se grava.
 
 const GROUP := &"chapter"

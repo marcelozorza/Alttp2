@@ -6,8 +6,7 @@ class_name OverworldData
 ## e a escada do barranco sobe ao planalto, com a praça, o lago e as entradas
 ## na linha de árvores. A mina fica cavada no barranco, a torre suspensa no
 ## canto leste do planalto, a casa de campo da dungeon 4 na outra margem do
-## rio e o moinho a leste do início. O tutorial só se abre no menu do título,
-## a pedido de Marcelo (2026-12-26).
+## rio e o moinho a leste do início.
 
 ## Placas de mensagem no chão: o centro da placa, em casas, e o texto, que só
 ## aparece enquanto o personagem pisa nela (pedido de Marcelo em 2026-11-11:
