@@ -7,18 +7,18 @@ extends PlayTest
 ##
 ## Abre o canil e confere as jaulas da rua: a cerca fechada prende os inimigos mesmo com o
 ## Giorgino à vista, a aberta solta, e a que fecha com alguém embaixo espera ele sair.
-## Depois, sem inimigos, dá o osso ao Giorgino e resolve, pelos botões, o que pede o osso:
-## o olho da casa do osso, o cristal da rua do meio, que tem uma janela para a rua e outra
+## Depois, sem inimigos, dá o frisbee ao Giorgino e resolve, pelos botões, o que pede o frisbee:
+## o guizo da casa do frisbee, o da rua do meio, que tem uma janela para a rua e outra
 ## para dentro da jaula (a chama para nas tochas delas), as tochas (a chama acende só a do
-## canto e o osso leva o fogo ao fundo dos corredores), o olho do nicho do poço e o cristal das duas
+## canto e o frisbee leva o fogo ao fundo dos corredores), o do nicho do poço e o das duas
 ## janelas da torre. Cada golpe troca as cercas da dungeon inteira. Por fim, confere
-## o cão de guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
+## o cão de guarda: de pé a espada não fere, o frisbee de costas não o derruba, o frisbee na
 ## cara durante a investida derruba, derrubado a espada fere, levantado o aviso é mais
 ## curto, e parado em nenhum canto o Giorgino escapa dele. Cada conferência imprime uma
 ## linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const KENNEL := "res://world/kennel/kennel_data.gd"
-## Botão em que o teste põe o osso. A chama fica no Y, como num jogo novo.
+## Botão em que o teste põe o frisbee. A chama fica no Y, como num jogo novo.
 const BONE_BUTTON := &"item_a"
 const FIRE_BUTTON := &"item_y"
 const SPRING_BUTTON := &"item_x"
@@ -39,7 +39,7 @@ const DEN := Vector2i(28, 0)
 func _run() -> void:
 	await _open_chapter(ChapterData.from_source(load(KENNEL) as Script, 4))
 	_expect("o canil abre", _player != null)
-	_expect("o Giorgino chega sem o osso", not _player.has_tool(Item.Id.BOOMERANG))
+	_expect("o Giorgino chega sem o frisbee", not _player.has_tool(Item.Id.BOOMERANG))
 	_player.invulnerable = true
 	await _check_cages()
 	_player.give_item(Item.Id.BOOMERANG)
@@ -56,7 +56,7 @@ func _run() -> void:
 	await _finish_checks("CANIL")
 
 
-## Joga o osso pelo botão e espera ele voltar à mão.
+## Joga o frisbee pelo botão e espera ele voltar à mão.
 func _throw() -> void:
 	await _hold(BONE_BUTTON, 2)
 	for _i: int in FLIGHT_LIMIT:
@@ -76,7 +76,7 @@ func _doors(corner: Vector2i, kind: ChapterMap.Block, open := true) -> bool:
 	return _doors_are(_room_of(corner), kind, open)
 
 
-## Se as cercas estão no estado do cristal: a azul e a laranja nunca ficam iguais.
+## Se as cercas estão no estado do guizo: a azul e a laranja nunca ficam iguais.
 func _fences(corner: Vector2i, blue_open: bool) -> bool:
 	return (
 		_doors(corner, ChapterMap.Block.BARRIER, blue_open)
@@ -97,7 +97,7 @@ func _caged(corner: Vector2i, pen: Rect2i) -> int:
 
 
 ## Rua de baixo: com a azul aberta, as baias de cerca laranja prendem a matilha, e o golpe
-## no cristal a solta. Rua de cima: quem está na passagem de uma cerca que fecha não fica
+## no guizo a solta. Rua de cima: quem está na passagem de uma cerca que fecha não fica
 ## preso nela.
 func _check_cages() -> void:
 	var west := Rect2i(1, 2, 5, 4)
@@ -110,7 +110,7 @@ func _check_cages() -> void:
 	await _go(STREET_SOUTH + Vector2i(9, 7), Vector2.UP)
 	await _hold(&"attack", 2)
 	await _frames(20)
-	_expect("jaulas: a espada no cristal troca as cercas", _fences(STREET_SOUTH, false))
+	_expect("jaulas: a espada no guizo troca as cercas", _fences(STREET_SOUTH, false))
 	await _go(STREET_SOUTH + Vector2i(9, 4), Vector2.UP)
 	await _frames(120)
 	_expect("jaulas: a laranja aberta solta a matilha", _held(west, east) == 0)
@@ -128,7 +128,7 @@ func _check_cages() -> void:
 	await _check_terrace()
 
 
-## Rua de cima: o golpe no cristal tranca a matilha do leste e solta a do oeste. Solta, a
+## Rua de cima: o golpe no guizo tranca a matilha do leste e solta a do oeste. Solta, a
 ## do leste não pula o degrau da baia dela: vem pela escadaria, e quem desceu ganha tempo.
 ## Ela sai assim que o Giorgino chega, e por isso volta à baia na hora do golpe.
 func _check_terrace() -> void:
@@ -192,26 +192,26 @@ func _held(west: Rect2i, east: Rect2i) -> int:
 	return _caged(STREET_SOUTH, west) + _caged(STREET_SOUTH, east)
 
 
-## Um golpe no cristal de uma sala, sem passar pelos botões.
+## Um golpe no guizo de uma sala, sem passar pelos botões.
 func _strike_bell(corner: Vector2i) -> void:
 	var bell: JingleBell = _in_room(_room_of(corner), JingleBell)[0]
 	bell.take_hit(0, Vector2.UP)
 
 
-## Casa do osso: do palco do osso, o olho do outro lado do buraco abre a porta do atalho.
+## Casa do frisbee: do palco do frisbee, o guizo do outro lado do buraco abre a porta do atalho.
 func _check_door_bell() -> void:
 	await _go(BONE_HOUSE + Vector2i(11, 3), Vector2.RIGHT)
 	var kind := ChapterMap.Block.EYE_DOOR
-	_expect("casa do osso: a porta do olho começa fechada", _doors(BONE_HOUSE, kind, false))
+	_expect("casa do frisbee: a porta do guizo começa fechada", _doors(BONE_HOUSE, kind, false))
 	await _hold(&"attack", 2)
 	await _frames(20)
-	_expect("casa do osso: a espada não abre o olho", _doors(BONE_HOUSE, kind, false))
+	_expect("casa do frisbee: a espada não abre pelo guizo", _doors(BONE_HOUSE, kind, false))
 	await _throw()
-	_expect("casa do osso: o osso abre o olho e a porta", _doors(BONE_HOUSE, kind))
-	_expect("casa do osso: a porta do olho da rua segue fechada", _doors(STREET_NORTH, kind, false))
+	_expect("casa do frisbee: o frisbee toca o guizo e abre a porta", _doors(BONE_HOUSE, kind))
+	_expect("casa do frisbee: a porta da rua segue fechada", _doors(STREET_NORTH, kind, false))
 
 
-## Rua do meio: só o osso alcança o cristal, pela janela da rua, que abre a jaula, e pela de
+## Rua do meio: só o frisbee alcança o guizo, pela janela da rua, que abre a jaula, e pela de
 ## dentro dela, que abre a saída do norte.
 func _check_street() -> void:
 	var street := STREET_MIDDLE
@@ -224,13 +224,13 @@ func _check_street() -> void:
 	await _frames(20)
 	_expect("rua do meio: a chama e a espada param na tocha", _fences(street, false))
 	await _throw()
-	_expect("rua do meio: o osso passa por cima da tocha e abre a jaula", _fences(street, true))
+	_expect("rua do meio: o frisbee passa por cima da tocha e abre a jaula", _fences(street, true))
 	_expect("rua do meio: o golpe vale para a torre", _fences(TOWER, true))
 	await _go(street + Vector2i(6, 3), Vector2.LEFT)
 	await _fire()
 	_expect("rua do meio: a chama para na tocha de dentro", _fences(street, true))
 	await _throw()
-	_expect("rua do meio: o osso de dentro da jaula abre a saída dela", _fences(street, false))
+	_expect("rua do meio: o frisbee de dentro da jaula abre a saída dela", _fences(street, false))
 
 
 ## As piras que só guardam uma janela não abrem nada, e por isso ninguém tem de acendê-las.
@@ -239,16 +239,16 @@ func _all_lit(corner: Vector2i) -> bool:
 	return torches.size() == 2 and torches.all(func(one: TimedTorch) -> bool: return one.held)
 
 
-## Poço: só o osso alcança o olho do nicho, do outro lado do buraco.
+## Poço: só o frisbee alcança o guizo do nicho, do outro lado do buraco.
 func _check_well() -> void:
 	await _go(WELL + Vector2i(11, 8), Vector2.UP)
 	await _fire()
-	_expect("poço: a chama não abre o olho", _doors(WELL, ChapterMap.Block.EYE_DOOR, false))
+	_expect("poço: a chama não abre pelo guizo", _doors(WELL, ChapterMap.Block.EYE_DOOR, false))
 	await _throw()
-	_expect("poço: o osso abre o olho do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
+	_expect("poço: o frisbee toca o guizo do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
 
 
-## Tochas: a chama acende só a do canto, e o osso em brasa leva o fogo às do fundo dos
+## Tochas: a chama acende só a do canto, e o frisbee em brasa leva o fogo às do fundo dos
 ## dois corredores.
 func _check_torches() -> void:
 	var kind := ChapterMap.Block.TORCH_DOOR
@@ -264,19 +264,19 @@ func _check_torches() -> void:
 	_expect("tochas: a chama acende a do canto", corner.lit)
 	_expect("tochas: a chama não chega às do fundo", not north.lit and not west.lit)
 	await _throw()
-	_expect("tochas: o osso acende a do norte", north.lit)
+	_expect("tochas: o frisbee acende a do norte", north.lit)
 	_expect("tochas: a porta segue fechada", _doors(TORCHES, kind, false))
 	await _go(TORCHES + Vector2i(16, 4), Vector2.LEFT, 2)
 	await _throw()
-	_expect("tochas: o osso acende a do oeste e a porta abre", _doors(TORCHES, kind))
+	_expect("tochas: o frisbee acende a do oeste e a porta abre", _doors(TORCHES, kind))
 
 
-## Torre: o olho do alto da rua abre a porta, e o mesmo cristal se acerta pelas duas
+## Torre: o guizo roxo do alto da rua abre a porta, e o das cercas se acerta pelas duas
 ## janelas, a do corredor do norte e a do sul.
 func _check_tower() -> void:
 	await _go(STREET_NORTH + Vector2i(6, 2), Vector2.LEFT)
 	await _throw()
-	_expect("torre: o olho da rua abre a porta", _doors(STREET_NORTH, ChapterMap.Block.EYE_DOOR))
+	_expect("torre: o guizo da rua abre a porta", _doors(STREET_NORTH, ChapterMap.Block.EYE_DOOR))
 	await _go(TOWER + Vector2i(18, 3), Vector2.DOWN)
 	await _throw()
 	_expect("torre: a janela do norte abre a cerca azul", _fences(TOWER, true))
@@ -306,7 +306,7 @@ func _check_boss() -> void:
 	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	dog.take_hit(1, Vector2.UP, Hit.Kind.BLAST)
 	_expect("cão: de pé, espada e bomba não ferem", dog.health == full)
-	# O osso de costas: com o cão correndo para baixo, um osso que vem de
+	# O frisbee de costas: com o cão correndo para baixo, um disco que vem de
 	# cima, na mesma direção da corrida, não derruba.
 	_expect("cão: agacha para investir", await _wait_state(dog, Boss.State.CHARGE_WINDUP, 180))
 	var bone := Boomerang.new()
@@ -315,7 +315,7 @@ func _check_boss() -> void:
 	_player.get_parent().add_child(bone)
 	bone.global_position = dog.global_position + Vector2(0.0, -40.0)
 	await _frames(12)
-	_expect("cão: o osso de costas não derruba", not dog.is_stunned())
+	_expect("cão: o frisbee de costas não derruba", not dog.is_stunned())
 	await _frames(60)
 	# Agora de frente: o Giorgino embaixo, virado para cima, joga no aviso.
 	await _go(front, Vector2.UP)
@@ -331,7 +331,7 @@ func _check_boss() -> void:
 				stunned = true
 				break
 			await get_tree().physics_frame
-	_expect("cão: o osso na cara derruba", stunned)
+	_expect("cão: o frisbee na cara derruba", stunned)
 	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("cão: derrubado, a espada fere", dog.health == full - 1)
 	dog.take_hit(1, Vector2.UP, Hit.Kind.SWORD)

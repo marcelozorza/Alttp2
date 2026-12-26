@@ -1,5 +1,5 @@
 """O recuo do cenário. O que está na sala só para enfeitar é mais escuro e quase da cor do que
-tem atrás, e a cor viva fica para o que se usa: baú, cristal, estaca, pira, bloco, item.
+tem atrás, e a cor viva fica para o que se usa: baú, guizo, estaca, pira, bloco, item.
 
 Marcelo jogou e procurou o que fazer com os enfeites, que tinham a mesma força do resto. No A
 Link to the Past, o que não se usa leva uma paleta quase sem cor (docs/design.md).

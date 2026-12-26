@@ -34,7 +34,7 @@ RAMPS = {
     "purple": ["#1b1036", "#321d5b", "#52338c", "#7c53bd", "#aa83e2", "#d9bcfb"],
     "magenta": ["#3c0f45", "#6d1a6e", "#a92c9c", "#dd55c6", "#f796e4", "#ffd4f4"],
     "orange": ["#4a1a24", "#7d2f28", "#b5522d", "#de8037", "#f7b159", "#ffdf9b"],
-    # O laranja do cristal e das estacas dele, em brasa: longe do ouro e do fogo, que há em
+    # O laranja do guizo e das estacas dele, em brasa: longe do ouro e do fogo, que há em
     # toda sala, e do vermelho da porta trancada.
     "ember": ["#4a1a24", "#7d2f28", "#b5522d", "#e5571d", "#ff942a", "#ffae86"],
     "tan": ["#3f2430", "#69403a", "#97694a", "#c1965f", "#dfbf85", "#f6e3b6"],
