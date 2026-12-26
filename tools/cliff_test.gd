@@ -20,6 +20,8 @@ const ROAD := Vector2i(22, 18)
 const WALK_LIMIT := 400
 
 var _map: ChapterMap
+## As casas de moita e de trigo, em que se anda.
+var _soft: Dictionary[Vector2i, bool] = {}
 
 
 func _run() -> void:
@@ -29,6 +31,7 @@ func _run() -> void:
 	await _frames(ENTER)
 	_player = Player.find(get_tree())
 	_map = ChapterMap.new(WorldLayout.MAP, {})
+	_soft = Scenery.soft_cells(_map)
 	Loadout.assign(JUMP, Item.Id.SPRING)
 	_check_ways()
 	await _check_meadow()
@@ -40,7 +43,7 @@ func _run() -> void:
 
 
 func _is_open(cell: Vector2i) -> bool:
-	return WALKABLE.contains(_map.tile(cell))
+	return WALKABLE.contains(_map.tile(cell)) or _soft.has(cell)
 
 
 func _check_ways() -> void:
