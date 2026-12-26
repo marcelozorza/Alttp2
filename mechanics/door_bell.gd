@@ -35,7 +35,7 @@ func take_hit(_amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	hold()
 	_swing.ring(direction, &"purple")
 	Lighting.flash(heart(), LIGHT)
-	Sfx.play(&"eye_open", self)
+	Sfx.play(&"jingle_spent", self)
 	changed.emit()
 
 

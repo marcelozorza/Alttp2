@@ -1,14 +1,14 @@
 extends Node2D
 ## O mundo de chegada, que liga os capítulos: a baixada do início, com as
-## placas de mensagem no chão e a colina da dungeon de teste, e o planalto,
-## com a entrada de cada dungeon. O mapa fica em
+## placas de mensagem no chão e a casa do Giorgino, e o planalto, com a
+## maioria das entradas das dungeons. O mapa fica em
 ## world_layout.gd, gerado com o desenho, e a câmera segue o personagem pelo
 ## mapa inteiro, presa às bordas dele. Desde 2026-12-09 o mundo não tem
 ## inimigos, mas uma letra de inimigo no mapa ainda põe um, que não volta
 ## depois de derrotado até o personagem sair e voltar ao mundo.
 ##
 ## Cada entrada abre quando o capítulo anterior foi vencido, e a de um capítulo
-## vencido fica com o medalhão de ouro e a luz acesa. Ao voltar de um capítulo, o
+## vencido fica com o número em ouro e a luz acesa. Ao voltar de um capítulo, o
 ## personagem aparece na entrada dele, e ao continuar uma partida salva, onde
 ## estava ao salvar.
 
@@ -16,12 +16,15 @@ const SOLID := "#~o"
 ## O barranco no mapa, com esta altura em casas.
 const CLIFF := "^"
 const CLIFF_HEIGHT := 2
+## A porta da casa do Giorgino no mapa.
+const HOME := "h"
 const PLAYER_SCENE := preload("res://player/player.tscn")
 
 var map: ChapterMap
 
 var _player: Player
 var _entrances: Array[DungeonEntrance] = []
+var _home: HomeEntrance
 var _plates: Array[MessagePlate] = []
 
 @onready var _plate_layer: Node2D = $Plates
@@ -36,7 +39,6 @@ func _ready() -> void:
 	map = ChapterMap.new(WorldLayout.MAP, {})
 	_scenery.plant(_objects)
 	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
-	Progress.practice = false
 	MapWalls.build(
 		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
 		_walls
@@ -79,6 +81,10 @@ func _build_cells() -> void:
 			_player = PLAYER_SCENE.instantiate() as Player
 			_player.position = ChapterMap.center_of(cell)
 			_objects.add_child(_player)
+		elif character == HOME and _home == null:
+			_home = HomeEntrance.new()
+			_home.entered.connect(_on_home_entered)
+			_set_door(_home, cell)
 		elif character.is_valid_int() and not entrances.has(character):
 			entrances[character] = cell
 		elif MapLegend.ENEMIES.has(character):
@@ -111,7 +117,6 @@ func _add_enemy(path: String, cell: Vector2i) -> void:
 func _add_entrance(chapter: int, cell: Vector2i) -> void:
 	var entrance := DungeonEntrance.new()
 	entrance.chapter = chapter
-	entrance.position = Vector2(cell + Vector2i.ONE) * ChapterMap.TILE
 	if Progress.is_done(chapter):
 		entrance.mode = DungeonEntrance.Mode.DONE
 	elif Progress.is_open(chapter):
@@ -120,20 +125,32 @@ func _add_entrance(chapter: int, cell: Vector2i) -> void:
 		entrance.mode = DungeonEntrance.Mode.LOCKED
 	entrance.just_left = chapter == Progress.return_entrance
 	entrance.entered.connect(_on_entrance_entered)
-	_objects.add_child(entrance)
+	_set_door(entrance, cell)
 	_entrances.append(entrance)
 
 
-## Ao voltar de um capítulo, o personagem aparece na entrada dele, e ao continuar uma
-## partida salva no mundo, onde estava. Num jogo novo, fica no início, na clareira do sul.
+## Põe uma porta do mundo na primeira das duas casas dela.
+func _set_door(door: WorldDoor, cell: Vector2i) -> void:
+	door.position = Vector2(cell + Vector2i.ONE) * ChapterMap.TILE
+	_objects.add_child(door)
+
+
+## Ao voltar de um capítulo ou de casa, o personagem aparece diante da porta, e ao continuar
+## uma partida salva no mundo, onde estava. Num jogo novo, fica no início, na clareira do sul.
 func _place_player() -> void:
 	if Progress.return_spot != Progress.NO_SPOT:
 		_player.global_position = Progress.return_spot
 	for entrance: DungeonEntrance in _entrances:
 		if entrance.chapter == Progress.return_entrance:
 			_player.global_position = entrance.exit_position()
+	if _home and Progress.return_entrance == Progress.HOME:
+		_player.global_position = _home.exit_position()
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	Progress.return_spot = Progress.NO_SPOT
+
+
+func _on_home_entered() -> void:
+	Flow.open.call_deferred(get_tree(), Flow.HOME_SCENE)
 
 
 func _on_entrance_entered(chapter: int) -> void:

@@ -114,7 +114,7 @@ func _check_island() -> void:
 	_expect("ilha: e fica olhando", minion.get("_look_direction") == Vector2.LEFT)
 
 
-## A cerca fechada segura o minion no lugar. Aberta pelo cristal, ele vem por ela, também
+## A cerca fechada segura o minion no lugar. Aberta pelo guizo, ele vem por ela, também
 ## com o Giorgino fora da linha dela, em que só o caminho pelas casas serve.
 func _check_fence() -> void:
 	var stand := Vector2i(86, 2)

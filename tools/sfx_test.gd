@@ -272,11 +272,11 @@ func _check_bell() -> void:
 	_listen()
 	bell.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
-	await _expect_heard("guizo golpeado", [&"crystal_orange", &"fence_down", &"fence_up"])
+	await _expect_heard("guizo golpeado", [&"jingle_orange", &"fence_down", &"fence_up"])
 	_listen()
 	bell.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
-	await _expect_heard("golpeado de novo", [&"crystal_blue", &"fence_down", &"fence_up"])
+	await _expect_heard("golpeado de novo", [&"jingle_blue", &"fence_down", &"fence_up"])
 	# Em cima da barreira laranja, aberta, ela espera por ele para subir.
 	await _go(Vector2i(16, 1))
 	_listen()

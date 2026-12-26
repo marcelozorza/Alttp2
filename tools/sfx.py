@@ -1090,6 +1090,22 @@ def boards_break():
 
 
 @recipe
+def crate_break():
+    """Caixote que cede a um golpe: a caixa oca, as tábuas que racham juntas e três pedaços que
+    caem no chão, nos ticks 14, 18 e 23 do desenho."""
+
+    def piece(pitch):
+        knock = 0.6 * band(noise(0.012), 2000.0, 0.6) * decay(0.012, 0.0026)
+        return mix(0.6 * wood(pitch, 0.08, 0.01), knock, 0.35 * weight(140.0, 800.0, 0.05, 0.009))
+
+    hollow = mix(0.9 * wood(196.0, 0.14, 0.022), 0.5 * band(noise(0.1), 420.0, 2.2) * decay(0.1, 0.018))
+    crack = mix(split(350.0, 0.9), at(0.6 * split(280.0, 0.7), 0.03))
+    falls = ((430.0, 0.233, 0.42), (520.0, 0.3, 0.3), (380.0, 0.383, 0.24))
+    pieces = mix(*(at(level * piece(pitch), time) for pitch, time, level in falls))
+    return finish(crush(mix(hollow, at(crack, 0.006), pieces), 1.25))
+
+
+@recipe
 def iron_break():
     """Muralha de ferro que cede: a chapa estoura, dobra e cai batendo no chão."""
     sheet = mix(iron(98.0, 0.9, 0.13), 0.7 * iron(151.0, 0.8, 0.1), 0.9 * clang(870.0, 0.8, 0.1))
@@ -1271,40 +1287,73 @@ def fence_knock():
     return finish(mix(rise, drop))
 
 
-def gem(frequency, seconds, half_life):
-    """Pedra preciosa batida: vidro grosso e claro."""
-    glass = bell(frequency, seconds, half_life, ((1.0, 1.0), (2.32, 0.4), (4.25, 0.22), (6.63, 0.1)))
-    return mix(glass, 0.3 * bell(frequency * 1.004, seconds, half_life * 1.2, ((1.0, 1.0),)))
+# Modos da casca de um guizo, aos pares, porque a fenda separa cada um em dois: a relação com o
+# primeiro e a força.
+SHELL = (
+    (1.0, 1.0),
+    (1.045, 0.8),
+    (1.47, 0.75),
+    (1.56, 0.5),
+    (2.03, 0.8),
+    (2.17, 0.55),
+    (2.71, 0.5),
+    (2.93, 0.4),
+    (3.55, 0.3),
+    (4.2, 0.22),
+    (4.9, 0.15),
+)
+# Os balanços do guizo: o instante, a força e quantas vezes a bolinha toca a casca antes de parar.
+# São os do desenho, nos ticks 0, 6, 13, 21 e 30.
+SWINGS = ((0.0, 1.0, 3), (0.1, 0.66, 3), (0.217, 0.44, 2), (0.35, 0.25, 2), (0.5, 0.12, 1))
+
+
+def chime(frequency):
+    """Um toque da bolinha na casca. Ela nunca pega o mesmo ponto, e a mistura dos modos muda."""
+    touch = 0.24 * band(noise(0.005), 4200.0, 0.7) * decay(0.005, 0.001)
+    for ratio, level in SHELL:
+        mode = struck((frequency * ratio,), 0.4, 0.058 * ratio**-0.55, 0.0, 0.0)
+        touch = mix(touch, level / ratio * _rng.uniform(0.35, 1.0) * mode)
+    return touch
+
+
+def jingle(frequency, swings):
+    """Guizo grande batido: a pancada no metal e a bolinha que corre lá dentro, quicando cada vez
+    mais depressa, a cada balanço mais fraca."""
+    touches = []
+    for time, level, bounces in swings:
+        step = 0.034 * _rng.uniform(0.9, 1.1)
+        for bounce in range(bounces):
+            touches.append(at(level * 0.66**bounce * _rng.uniform(0.85, 1.0) * chime(frequency), time))
+            time += step
+            step *= 0.74 * _rng.uniform(0.95, 1.05)
+    knock = mix(0.7 * weight(190.0, 1300.0, 0.06, 0.01), 0.35 * click(0.004, 2600.0))
+    return low(mix(0.55 * knock, 0.3 * mix(*touches)), 5400.0)
 
 
 @recipe
-def crystal_orange():
-    """Cristal que passa a laranja: o vidro sobe uma quarta."""
-    tap = mix(0.8 * click(0.004, 3000.0), 0.6 * weight(180.0, 1500.0, 0.05, 0.008))
-    strike = mix(tap, 0.55 * gem(880.0, 0.35, 0.06), at(gem(1174.66, 0.8, 0.14), 0.09))
-    return finish(echo(strike, 0.11, 0.35, 0.25, 3))
+def jingle_orange():
+    """Guizo que passa a laranja: a nota de cima."""
+    return finish(jingle(1318.51, SWINGS))
 
 
 @recipe
-def crystal_blue():
-    """Cristal que passa a azul: as mesmas duas notas, descendo."""
-    tap = mix(0.8 * click(0.004, 3000.0), 0.6 * weight(180.0, 1500.0, 0.05, 0.008))
-    strike = mix(tap, 0.55 * gem(1174.66, 0.35, 0.06), at(gem(880.0, 0.8, 0.14), 0.09))
-    return finish(echo(strike, 0.11, 0.35, 0.25, 3))
+def jingle_blue():
+    """Guizo que passa a azul: o mesmo toque, uma quarta abaixo."""
+    return finish(jingle(987.77, SWINGS))
 
 
 @recipe
-def eye_open():
-    """Olho de pedra que abre: a pálpebra raspa, e o olhar acende."""
-    lid = 1.2 * scrape(0.24, 300.0, 760.0, 1.0, 26.0) * hump(0.24, 0.6)
-    knock = thud(160.0, 85.0, 0.1, 0.022)
-    sway = 1.0 + 0.012 * tone(6.5, 0.8)
-    gaze = tone(ramp(277.18, 415.3, 0.8) * sway, 0.8, "triangle") + 0.7 * tone(
-        ramp(329.63, 493.88, 0.8) * sway, 0.8
+def jingle_spent():
+    """Guizo de uma vez só, que abre a porta e se apaga: o metal se cala enquanto ele fica cinza, e
+    nos dois últimos balanços a bolinha já bate surda."""
+    ring = jingle(1174.66, SWINGS[:3])
+    shut = np.clip((times(len(ring) / SR) - 0.2) / 0.14, 0.0, 1.0)
+    ring = low(ring, 5400.0 * (700.0 / 5400.0) ** shut) * (1.0 - 0.8 * shut)
+    dull = mix(
+        0.5 * struck((587.33, 863.4, 1192.3), 0.09, 0.012, 0.8, 0.6),
+        0.5 * weight(200.0, 900.0, 0.07, 0.012),
     )
-    gaze *= 0.45 * attack_decay(0.8, 0.14, 0.18)
-    glint = 0.4 * ping(2489.0, 0.3, 0.07)
-    return finish(echo(mix(lid, knock, at(gaze, 0.08), at(glint, 0.2)), 0.11, 0.4, 0.3, 3))
+    return finish(mix(ring[: samples(0.5)], at(0.32 * dull, 0.35), at(0.18 * dull, 0.5)))
 
 
 @recipe
@@ -1650,7 +1699,7 @@ def ring_relight():
 
 @recipe
 def boomerang_throw():
-    """Osso bumerangue girando ao sair da pata."""
+    """Frisbee que sai da pata: o ar batido pelo giro."""
     seconds = 0.6
     turn = tone(ramp(11.0, 9.0, seconds), seconds)
     air = band(band(noise(seconds), 760.0 * (1.0 + 0.32 * turn), 2.4), 760.0 * (1.0 + 0.32 * turn), 1.2)
@@ -1659,18 +1708,20 @@ def boomerang_throw():
 
 @recipe
 def boomerang_catch():
-    """O osso de volta na pata."""
-    bone = 0.8 * struck((620.0, 1010.0, 1650.0, 2500.0), 0.14, 0.017, 0.5, 0.2)
-    return finish(mix(1.3 * burst(0.09, 1500.0, 0.014), weight(120.0, 900.0, 0.1, 0.018), at(bone, 0.018)))
+    """O disco de volta: a palma fecha na borda e cala o plástico."""
+    palm = mix(1.2 * burst(0.07, 1300.0, 0.012), weight(130.0, 850.0, 0.09, 0.016))
+    rim = 0.8 * struck((520.0, 894.4, 1357.2, 1924.0), 0.08, 0.01, 0.8, 0.45)
+    edge = band(noise(0.014), 1900.0, 0.7) * decay(0.014, 0.003)
+    return finish(mix(palm, at(0.7 * mix(rim, edge), 0.012)))
 
 
 @recipe
-def bone_clack():
-    """O osso bate em coisa dura e quica."""
+def boomerang_bounce():
+    """O disco bate em coisa dura e quica: plástico grosso, seco."""
 
     def tap(frequency):
-        bone = 0.8 * struck((frequency, frequency * 1.62, frequency * 2.57), 0.08, 0.011, 0.5, 0.2)
-        return mix(bone, 0.9 * burst(0.02, 3000.0, 0.004), 0.5 * weight(140.0, 1000.0, 0.05, 0.01))
+        shell = 0.8 * struck((frequency, frequency * 1.62, frequency * 2.57), 0.08, 0.011, 0.5, 0.2)
+        return mix(shell, 0.9 * burst(0.02, 3000.0, 0.004), 0.5 * weight(140.0, 1000.0, 0.05, 0.01))
 
     return finish(mix(tap(830.0), at(0.55 * tap(990.0), 0.07), at(0.3 * tap(930.0), 0.115)))
 
@@ -2645,6 +2696,12 @@ def relic_leap():
 
     trail = mix(*(at((0.4 + 0.05 * i) * spark(), 0.05 * i) for i in range(11)))
     return finish(mix(0.5 * low(rise, 2400.0), 0.5 * trail))
+
+
+def gem(frequency, seconds, half_life):
+    """Pedra preciosa batida: vidro grosso e claro."""
+    glass = bell(frequency, seconds, half_life, ((1.0, 1.0), (2.32, 0.4), (4.25, 0.22), (6.63, 0.1)))
+    return mix(glass, 0.3 * bell(frequency * 1.004, seconds, half_life * 1.2, ((1.0, 1.0),)))
 
 
 @recipe

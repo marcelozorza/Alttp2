@@ -8,6 +8,7 @@ const TITLE_SCENE := "res://ui/title_screen.tscn"
 const SEED_SCENE := "res://ui/seed_screen.tscn"
 const TRAINING_SCENE := "res://ui/training_screen.tscn"
 const OVERWORLD_SCENE := "res://world/overworld/overworld.tscn"
+const HOME_SCENE := "res://world/home/home.tscn"
 const CHAPTER_SCENE := "res://world/chapter/chapter.tscn"
 const TEST_ROOM_SCENE := "res://world/test_room.tscn"
 
@@ -48,6 +49,12 @@ static func leave_chapter(tree: SceneTree) -> void:
 ## Encerra a partida e volta ao menu.
 static func go_to_title(tree: SceneTree) -> void:
 	open(tree, TITLE_SCENE)
+
+
+## Sai da casa do Giorgino para o mundo, diante da porta dela.
+static func leave_home(tree: SceneTree) -> void:
+	Progress.return_entrance = Progress.HOME
+	open(tree, OVERWORLD_SCENE)
 
 
 ## Volta ao mundo.

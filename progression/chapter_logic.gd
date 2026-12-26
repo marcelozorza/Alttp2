@@ -28,8 +28,8 @@ extends RefCounted
 ## bloco para fora.
 ##
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
-## barreiras do cristal) passam sem ferramenta, como no conferidor. A porta do olho e a do
-## cata-vento abrem de vez quando todos os olhos ou cata-ventos da sala já puderam ser
+## barreiras do guizo) passam sem ferramenta, como no conferidor. A porta do guizo roxo e a do
+## cata-vento abrem de vez quando todos os guizos roxos ou cata-ventos da sala já puderam ser
 ## ligados, cada um da linha de onde o osso ou o sopro o alcança (2026-12-24). A porta das
 ## tochas, quando a chama já alcança uma delas: o que as outras pedem está em SLOT_TOOLS.
 ##
@@ -39,9 +39,9 @@ extends RefCounted
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
 ## as tochas que só o osso alcança.
 ##
-## Com um cristal só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
+## Com um guizo só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
 ## barreira de uma sala depende do golpe dado em outra, e cada região vale por duas, uma
-## por estado do cristal. De onde se acerta um cristal se troca de estado: da casa ao lado
+## por estado do guizo. De onde se acerta um guizo se troca de estado: da casa ao lado
 ## com a espada e de longe com o osso, que passa por cima das tochas, ou com a chama.
 ##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
@@ -143,9 +143,11 @@ var _node_cell: Array[Vector2i] = []
 var _plate_sources := {}
 ## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
 var _plate_throws := {}
-## Regiões de onde se liga cada olho ou cata-vento da sala, pela região da porta. As tochas
+## Regiões de onde se liga cada guizo roxo ou cata-vento da sala, pela região da porta. As tochas
 ## contam como uma só.
 var _trigger_sources := {}
+## Regiões da casa ao lado de cada guizo da sala, de onde a espada o toca.
+var _struck_sources := {}
 ## Ferramentas que cada vaga exige além da regra do tipo, como bits de Item.
 var _slot_need := {}
 ## Letras dos baús, em ordem, e as regiões vizinhas de cada um.
@@ -161,13 +163,13 @@ var _windy := {}
 var _locked: Array[String] = []
 ## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
 ## estaca da guia retrátil.
-var _solid := {"#": true, " ": true, MapLegend.STAKE: true}
+var _solid := {"#": true, " ": true, MapLegend.STAKE: true, MapLegend.BONE_CRATE: true}
 ## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
 var _drops := {}
-## Quantas regiões o mapa tem. Com um cristal para a dungeon inteira, a região n é
+## Quantas regiões o mapa tem. Com um guizo para a dungeon inteira, a região n é
 ## _count + n com a barreira azul fechada, como no começo, e 2 * _count + n com a
 ## laranja fechada. O número n sozinho só marca que alguma das duas foi alcançada, para
-## quem não depende do cristal: os baús, o chefe, os interruptores e as placas.
+## quem não depende do guizo: os baús, o chefe, os interruptores e as placas.
 var _count := 0
 var _start_node := NO_NODE
 var _goal_node := NO_NODE
@@ -345,11 +347,10 @@ func _plate_reached(gate: int, visit: Visit) -> bool:
 ## Se o que abre a porta já pôde ser ligado.
 func _triggers_reached(door: int, visit: Visit) -> bool:
 	var tools := Item.bits(TRIGGERS[map.block_type(_node_slot[door])][1])
-	if (visit.tools & tools) == 0:
-		return false
-	return _trigger_sources[door % _count].all(
-		func(sources: Array) -> bool: return _touches(visit.reached, sources)
-	)
+	var touched := func(sources: Array) -> bool: return _touches(visit.reached, sources)
+	if _struck_sources.has(door % _count) and _struck_sources[door % _count].all(touched):
+		return true
+	return (visit.tools & tools) != 0 and _trigger_sources[door % _count].all(touched)
 
 
 ## Se uma região deixa entrar: o chão sempre, e um bloqueio, com o que ele pede.
@@ -498,7 +499,7 @@ func _build_graph() -> void:
 		_location_nodes[location] = nodes
 
 
-## Reparte as regiões e as passagens pelos dois estados do cristal, como em
+## Reparte as regiões e as passagens pelos dois estados do guizo, como em
 ## tools/check_chapter.py.
 func _split_by_crystal() -> void:
 	var closed := [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
@@ -522,7 +523,7 @@ func _split_by_crystal() -> void:
 			_edges_from[from].append([from, _count * (2 - state) + int(hit[0]), hit[1], []])
 
 
-## Regiões de onde se acerta um cristal, com a ferramenta que o golpe exige.
+## Regiões de onde se acerta um guizo, com a ferramenta que o golpe exige.
 func _crystal_hits() -> Array:
 	var hits := []
 	for crystal: Vector2i in map.find_all(CRYSTAL):
@@ -739,8 +740,8 @@ func _find_plate_sources() -> void:
 		_plate_throws[node] = throws
 
 
-## Regiões de onde se liga cada olho ou cata-vento da sala de cada porta deles, e de onde se
-## acende alguma tocha.
+## Regiões de onde se liga cada guizo roxo ou cata-vento da sala de cada porta deles, e de onde se
+## acende alguma tocha. O guizo também se liga com a espada, da casa ao lado.
 func _find_trigger_sources() -> void:
 	for node: int in _node_slot.size():
 		var kind := map.block_type(_node_slot[node])
@@ -748,9 +749,13 @@ func _find_trigger_sources() -> void:
 			continue
 		var room := _rooms.of_cell(_node_cell[node])
 		var all := []
+		var struck := []
 		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
 			if _rooms.of_cell(cell) == room:
 				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+				struck.append(_line_sources(cell, 1))
+		if kind == ChapterMap.Block.EYE_DOOR:
+			_struck_sources[node] = struck
 		if kind == ChapterMap.Block.TORCH_DOOR:
 			var any := []
 			for sources: Array in all:

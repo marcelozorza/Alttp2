@@ -8,7 +8,7 @@ extends PilotTest
 ## O número depois de "--" escolhe um capítulo só, 0 para o tutorial. Sem ele, joga os nove.
 ## Dois extras, fora do teste de fumaça: "varredura" procura, no fim de cada
 ## capítulo, de toda casa de chão um caminho de volta à entrada e lista as
-## salas com casas presas (as barreiras do cristal fechadas no fim dão falso
+## salas com casas presas (as barreiras do guizo fechadas no fim dão falso
 ## alarme), e "inimigos" deixa os inimigos no mapa, que o piloto só tira do
 ## caminho com a espada quando empaca neles (rudimentar: trava por luta, não
 ## por mapa). E "mortes" derruba o Giorgino depois de cada baú: ele renasce na entrada,
@@ -23,7 +23,7 @@ extends PilotTest
 ## ritmo das orelhas, o voo planado sobre o abismo, o puxão da guia até uma
 ## estaca e abrir cada bloqueio com a ferramenta dele (bomba, bomba forte,
 ## chama, chama forte, ventarola, bazuca, lança-chamas, chave e chave grande).
-## Os mecanismos de sala (olho, cristal, tocha, cata-vento, placa, bloco) são
+## Os mecanismos de sala (guizo roxo, guizo, tocha, cata-vento, placa, bloco) são
 ## passos escritos na rota.
 ##
 ## Cada trecho da rota imprime uma linha. Quando o Giorgino não chega, o
@@ -33,7 +33,7 @@ extends PilotTest
 ## travas do mapa e dos itens, não de luta. O Giorgino não perde vida, mas as
 ## quedas no buraco contam. A luta com cada chefe fica com o teste próprio da
 ## dungeon. Depois de cada baú, o piloto procura um caminho de volta à
-## entrada e avisa ("AVISO") quando não acha. A barreira do cristal que
+## entrada e avisa ("AVISO") quando não acha. A barreira do guizo que
 ## fecha atrás do Giorgino dá um aviso falso, o do baú F do canil, que a
 ## rota resolve com o osso no passo seguinte. A última linha diz quantos
 ## trechos travaram. Entra em tools/run_smoke_test.sh. Não muda nada no
@@ -142,7 +142,7 @@ func _begin(number: int) -> void:
 
 
 ## A rota com uma derrota depois de cada baú. Da entrada, o piloto tenta ir direto ao baú
-## seguinte. Sem caminho, repete os passos da rota até ali, como o golpe no cristal, que
+## seguinte. Sem caminho, repete os passos da rota até ali, como o golpe no guizo, que
 ## a derrota desfaz.
 func _play_dying(number: int) -> void:
 	var steps: Array = []

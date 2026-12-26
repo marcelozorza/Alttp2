@@ -10,7 +10,7 @@ extends PlayTest
 ## Depois, sem inimigos, dá o osso ao Giorgino e resolve, pelos botões, o que pede o osso:
 ## o olho da casa do osso, o cristal da rua do meio, que tem uma janela para a rua e outra
 ## para dentro da jaula (a chama para nas tochas delas), as tochas (a chama acende só a do
-## canto e o osso leva o fogo ao fundo dos corredores), a placa da ilha e o cristal das duas
+## canto e o osso leva o fogo ao fundo dos corredores), o olho do nicho do poço e o cristal das duas
 ## janelas da torre. Cada golpe troca as cercas da dungeon inteira. Por fim, confere
 ## o cão de guarda: de pé a espada não fere, o osso de costas não o derruba, o osso na
 ## cara durante a investida derruba, derrubado a espada fere, levantado o aviso é mais
@@ -216,6 +216,8 @@ func _check_door_bell() -> void:
 func _check_street() -> void:
 	var street := STREET_MIDDLE
 	_expect("rua do meio: a jaula começa fechada", _fences(street, false))
+	_expect("rua do meio: as piras das janelas já nascem acesas", _all_lit(street))
+	_expect("torre: as piras das janelas já nascem acesas", _all_lit(TOWER))
 	await _go(street + Vector2i(2, 7), Vector2.UP)
 	await _fire()
 	await _hold(&"attack", 2)
@@ -231,13 +233,19 @@ func _check_street() -> void:
 	_expect("rua do meio: o osso de dentro da jaula abre a saída dela", _fences(street, false))
 
 
-## Poço: o osso liga de longe a placa da ilha, e a grade verde fecha sozinha.
+## As piras que só guardam uma janela não abrem nada, e por isso ninguém tem de acendê-las.
+func _all_lit(corner: Vector2i) -> bool:
+	var torches := _in_room(_room_of(corner), TimedTorch)
+	return torches.size() == 2 and torches.all(func(one: TimedTorch) -> bool: return one.held)
+
+
+## Poço: só o osso alcança o olho do nicho, do outro lado do buraco.
 func _check_well() -> void:
 	await _go(WELL + Vector2i(11, 8), Vector2.UP)
+	await _fire()
+	_expect("poço: a chama não abre o olho", _doors(WELL, ChapterMap.Block.EYE_DOOR, false))
 	await _throw()
-	_expect("poço: o osso liga a placa da ilha", _doors(WELL, ChapterMap.Block.TIMED_GATE))
-	await _frames(300)
-	_expect("poço: a grade verde fecha", _doors(WELL, ChapterMap.Block.TIMED_GATE, false))
+	_expect("poço: o osso abre o olho do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
 
 
 ## Tochas: a chama acende só a do canto, e o osso em brasa leva o fogo às do fundo dos

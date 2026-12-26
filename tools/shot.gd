@@ -10,7 +10,7 @@ extends Node
 ##
 ## inteiro=1 mostra o mapa todo numa imagem só, sem o HUD (a tela do xvfb tem
 ## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
-## vencidos=N abre o mundo com a dungeon de teste e os N primeiros capítulos
+## vencidos=N abre o mundo com os N primeiros capítulos
 ## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
 ## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas, visitadas=8
 ## conta como vistas as oito primeiras salas da dungeon, para a tela de mapa,

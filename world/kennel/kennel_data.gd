@@ -3,10 +3,10 @@ class_name KennelData
 ## geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
 ## Refeito do zero duas vezes em 2026-12-24. Na segunda ("A rua das jaulas"), a rua ficou
-## estreita, em três salas, com baias dos dois lados. O golpe em qualquer cristal troca as
+## estreita, em três salas, com baias dos dois lados. O golpe em qualquer guizo troca as
 ## cercas azuis e laranja da dungeon inteira (ONE_CRYSTAL): ele abre o caminho e solta quem
 ## estava preso atrás da mesma cor, à vista. Toda baia em que o Giorgino entra tem uma saída
-## em cada estado: um degrau, gelo ou parede rachada, ou um cristal.
+## em cada estado: um degrau, gelo ou parede rachada, ou um guizo.
 ##
 ## O Giorgino chega com a bomba, a chama forte e a mola forte (STARTING_TOOLS).
 ##
@@ -14,25 +14,25 @@ class_name KennelData
 ##   baia tem as duas portas.
 ## - Rua de baixo: o golpe que abre o portão solta as duas jaulas e tranca o tatu. O gelo e
 ##   a parede rachada soltam uma jaula de cada vez.
-## - Rua do meio: a jaula é a passagem. O mesmo cristal tem uma janela para a rua, que a
+## - Rua do meio: a jaula é a passagem. O mesmo guizo tem uma janela para a rua, que a
 ##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o osso passa da tocha.
 ## - Rua de cima: uma matilha solta e outra presa. O golpe escolhe, e quem desce o degrau
 ##   de uma baia ganha tempo, porque a matilha vem pela escadaria.
 ## - Depósito: dois corredores entre as prateleiras, um com a planta de espinhos e outro
 ##   que dá no tatu. O coração C.
-## - Canis: a casa do gelo, com o cristal na parede que a separa da casa de grades, a casa
+## - Canis: a casa do gelo, com o guizo na parede que a separa da casa de grades, a casa
 ##   de grades, com a chave D, e a casa alta.
 ## - Pátio: a volta com os tatus até o gelo grosso, e a chave A no alto, à vista.
-## - Casa do osso: o osso num palco, de frente para o olho que só ele alcança. O olho abre o
+## - Casa do osso: o osso num palco, de frente para o guizo roxo que só ele alcança. Ele abre o
 ##   atalho para o pátio.
-## - Poço: a placa na ilha, que o osso liga de longe, e o bloco que abre a volta para os
-##   canis. É a saída de quem ficou preso na rua de cima sem o osso.
+## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do osso, e o bloco que
+##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o osso.
 ## - Tochas: a chama acende a do canto, e o osso em brasa leva o fogo às do fundo dos dois
 ##   corredores. A chave F.
 ## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
-##   que abre as tábuas do coração H, na rua do meio. O cristal de dentro é a saída.
+##   que abre as tábuas do coração H, na rua do meio. O guizo de dentro é a saída.
 ## - Torre: a prova de tudo, em espiral. A chave grande se vê da porta, pela grade verde, e
-##   a volta passa pela chave, pelo cristal das duas janelas e pela bomba forte. A placa do
+##   a volta passa pela chave, pelo guizo das duas janelas e pela bomba forte. A placa do
 ##   fim abre a grade de volta ao salão.
 
 const MAP := [
@@ -48,7 +48,7 @@ const MAP := [
 	"#...F....#####,#####.......##########::##########::##::#:::I::::##!####::::#",
 	"#........#/,,,/............##########::##########::##::#::::::!:##,####::::#",
 	"####kk########.............##########jj##########::::::####ll#####/####nnnn#",
-	"#..........................##◎,,,,::::::::::s:###::::x:#::::::::#:::::::m::#",
+	"#..........................##◎,,,,::::::::::sc###::::x:#::::::::#c::::::m::#",
 	"#.............,,,,,,...######,,,,,::::::::::::h::::::::g::::u:::7::::::::::#",
 	"#...........y.,,,,,,.......##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
 	"######........,,,,,,.....s.#######::::::::#######::::::#::::::::#::::::::::#",
@@ -57,11 +57,11 @@ const MAP := [
 	"#......................######4444444≡≡≡≡4444444#############################",
 	"########..###################..................#####....###..E...###....####",
 	"    ####..###################..................#####._..###......###.._.####",
-	"    #.......;#####.........###....###!####....###.......###qqqqqq###.......#",
+	"    #........#####.........###....###!####....###.......###qqqqqq###.......#",
 	"    #........#####............................l..q.........................#",
-	"    ####gg########............................l..q......##........##.......#",
+	"    ####hh#####◎##............................l..q......##........##.......#",
 	"    #.....,,,,,,,,,........###................####......##........##....!..#",
-	"    #.....,,,,,;,,,...##############....#########..........................#",
+	"    #.....,,,,,,,,,...##############....#########c.........................#",
 	"    #..y..,,,,,,,,,...##############....#########..........................#",
 	"    #.....,,,,,,,,,.y......#########nnnn############....############....####",
 	"    #......................#######........##########._..############.._.####",
@@ -69,7 +69,7 @@ const MAP := [
 	"    ######vv##################,###..m..m..#..H.#####################        ",
 	"    ######..##################,###....m...#....##.....#:::::,,,,,,##        ",
 	"        ##..##################/###llllllll##55###.....#::B::,,,,,,##        ",
-	"        #....##:::::::##...##..................##.....#:::::,,,,,◎##        ",
+	"        #....##:::::::##..c##..................##.....#:::::,,,,,◎##        ",
 	"        #....##::::s::##...##.........y........##.....#44444########        ",
 	"        #....##:::::::##...###......,,,,......####...........#.....#        ",
 	"        #....##4444444##.....l......,,,,......3..............#.....#        ",
@@ -171,7 +171,7 @@ const STARTING_TOOLS := [
 const GOAL := "Ç"
 const GOAL_TOOLS := [Item.Id.BOOMERANG]
 
-## O golpe num cristal troca as cercas azuis e laranja da dungeon inteira.
+## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
 const ONE_CRYSTAL := true
 
 ## Ferramentas que uma vaga exige além da regra do tipo dela. As tochas do fundo dos

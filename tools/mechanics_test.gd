@@ -281,7 +281,7 @@ func _check_wind() -> void:
 	await _follow(screen, [Vector2(9, 1)])
 	await _frames(150)
 	_expect(
-		"vento: carrega a bomba até o cristal, que abre a barreira",
+		"vento: carrega a bomba até o guizo, que abre a barreira",
 		_all_open(screen, ChapterMap.Block.BARRIER)
 	)
 	await _place(_spot(screen, Vector2(12, 1)), Vector2.ZERO, 1)

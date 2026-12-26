@@ -7,8 +7,8 @@ class_name SaveGame
 ## Quem salva dentro de uma dungeon volta à porta dela, com tudo como estava ao entrar: os
 ## itens, a vida, as chaves e os baús ("volta no estado em que estava ao entrar a primeira
 ## vez nela"). Um arquivo nunca guarda o meio de uma dungeon, então nenhum prende o jogador
-## num canto sem saída. O relógio da partida é o único que não volta. No mundo, ele volta ao
-## ponto em que estava.
+## num canto sem saída. O relógio da partida é o único que não volta. No mundo e na casa dele,
+## o Giorgino volta ao ponto em que estava.
 ##
 ## No modo randomizado, a derrota também volta ao último salvamento da partida (rewind).
 ##
@@ -59,7 +59,7 @@ static func save(tree: SceneTree) -> bool:
 		state = _entry.duplicate(true)
 		state["progress"]["run_ticks"] = Progress.run_ticks
 	else:
-		state = _capture(IN_WORLD)
+		state = _capture(Progress.HOME if Home.is_open(tree) else IN_WORLD)
 		var player := Player.find(tree)
 		if player and not chapter:
 			state["spot"] = player.global_position
@@ -90,11 +90,14 @@ static func has_rewind() -> bool:
 	return not _last.is_empty()
 
 
-## Abre o lugar em que a partida foi salva: a dungeon, desde a porta, ou o mundo.
+## Abre o lugar em que a partida foi salva: a dungeon, desde a porta, a casa ou o mundo.
 static func reopen(tree: SceneTree) -> void:
 	var chapter: int = _last.get("chapter", IN_WORLD)
 	if chapter == IN_WORLD:
 		Flow.go_to_overworld(tree)
+		return
+	if chapter == Progress.HOME:
+		Flow.open(tree, Flow.HOME_SCENE)
 		return
 	RunSettings.chapter = chapter
 	Flow.open(tree, Flow.CHAPTER_SCENE)
@@ -106,7 +109,7 @@ static func _capture(chapter: int) -> Dictionary:
 		"chapter": chapter,
 		"entrance": Progress.return_entrance,
 		"spot": Progress.NO_SPOT,
-		"land": _land(),
+		"land": _land(chapter),
 		"hints": RunSettings.hints,
 		"progress": Progress.snapshot(),
 		"loadout": Loadout.snapshot(),
@@ -118,13 +121,16 @@ static func _restore(state: Dictionary) -> void:
 	Loadout.restore(state["loadout"])
 	RunSettings.hints = state["hints"]
 	Progress.return_entrance = state["entrance"]
-	Progress.return_spot = state["spot"] if state["land"] == _land() else Progress.NO_SPOT
+	Progress.return_spot = (
+		state["spot"] if state["land"] == _land(state["chapter"]) else Progress.NO_SPOT
+	)
 	_last = state
 
 
-## O mapa do mundo, resumido: um ponto salvo só vale no mapa em que foi salvo.
-static func _land() -> String:
-	return "\n".join(WorldLayout.MAP).md5_text()
+## O mapa do mundo, ou o da casa, resumido: um ponto salvo só vale no mapa em que foi salvo.
+static func _land(chapter: int) -> String:
+	var map: Array = HomeLayout.MAP if chapter == Progress.HOME else WorldLayout.MAP
+	return "\n".join(map).md5_text()
 
 
 ## Escreve ao lado e só então troca, para uma queda de energia não levar a partida de antes.
@@ -155,7 +161,9 @@ static func _read() -> Dictionary:
 	var state := known_only(found, _capture(IN_WORLD))
 	if state["version"] > VERSION:
 		return {}
-	if state["chapter"] < IN_WORLD or state["chapter"] > ChapterData.count():
+	# O tutorial, que já teve porta no mundo, também volta ao mundo.
+	var chapter: int = state["chapter"]
+	if chapter != Progress.HOME and not chapter in range(1, ChapterData.count() + 1):
 		state["chapter"] = IN_WORLD
 	return state
 

@@ -9,6 +9,8 @@ extends RefCounted
 ## Interruptores e grades de cada sala.
 var room_switches := {}
 var room_gates := {}
+## Mostra a grade que abre fora da tela.
+var reveal: DoorReveal
 
 ## Casa em que cada bloco pesado nasce, e o interruptor de cada casa.
 var _block_cells := {}
@@ -46,7 +48,7 @@ func lock_blocks(seats: Dictionary) -> void:
 		if seats.has(_block_cells[block]):
 			(_switches[seats[_block_cells[block]]] as FloorSwitch).seat(block)
 	for room: Rect2i in room_switches:
-		_sync_gates(room, true)
+		FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), true)
 
 
 ## O bloco só tomba dentro do trilho dele, e um sem trilho não anda. Devolve o desenho dos
@@ -79,12 +81,13 @@ static func rail_of(map: ChapterMap, from: Vector2i, room: Rect2i) -> Array[Vect
 	return path
 
 
-func _on_switch_changed(_pressed: bool, switch: FloorSwitch, room: Rect2i) -> void:
-	_sync_gates(room, false, PackedVector2Array([switch.global_position]))
-
-
-func _sync_gates(room: Rect2i, silently := false, causes := PackedVector2Array()) -> void:
-	FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), silently, causes)
+## O interruptor em que um bloco travou abre de vez, com a vinheta.
+func _on_switch_changed(pressed: bool, switch: FloorSwitch, room: Rect2i) -> void:
+	if pressed:
+		var causes := PackedVector2Array([switch.global_position])
+		reveal.open(room_gates.get(room, []), causes, switch.held)
+	else:
+		FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []))
 
 
 ## Casas de from a to, primeiro na horizontal ou primeiro na vertical. Vazio

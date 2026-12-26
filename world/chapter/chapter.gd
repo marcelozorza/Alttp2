@@ -29,8 +29,8 @@ extends Node2D
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
 ## e a vida máxima salvas, os baús de coração e de ferramenta de um capítulo
 ## já vencido começam abertos, e tocar a relíquia grava o progresso. No
-## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
-## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
+## treino, que é também o do tutorial aberto pelo menu, ele chega com as
+## ferramentas dos dados do capítulo, e nada se grava.
 
 const GROUP := &"chapter"
 ## Distância máxima, em casas, do início até a parede da porta de saída.
@@ -117,6 +117,8 @@ var _obstacle_by_slot := {}
 ## Nos tipos em que a mesma vaga serve a vários bloqueios (ChapterMap.SHARED),
 ## o bloqueio de cada casa.
 var _obstacle_by_cell := {}
+## Caixotes ainda inteiros, pela casa.
+var _crates: Dictionary[Vector2i, BoneCrate] = {}
 var _builder: MechanismBuilder
 ## Cenas de inimigo já lidas, pelo caminho.
 var _scenes := {}
@@ -158,6 +160,10 @@ func _ready() -> void:
 	paths.survey()
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	mechanisms.one_crystal = data.one_crystal
+	var views := [_map_view, $Mirror, $CastShadows, _lighting, $Air]
+	mechanisms.reveal = DoorReveal.new(_camera, rooms, views)
+	gates.reveal = mechanisms.reveal
+	add_child(mechanisms.reveal)
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
 	_map_view.map = map.to_draw()
@@ -179,10 +185,9 @@ func _ready() -> void:
 	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
-	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
 	_add_stairs()
-	if _keeps_progress():
+	if Progress.active:
 		_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
 			if Progress.was_opened(data.number, chest):
@@ -240,16 +245,10 @@ func _move_camera() -> void:
 	_camera.position = camera
 
 
-## Jogo contínuo fora da dungeon de teste: o que acontece no capítulo vale
-## para o resto do jogo.
-func _keeps_progress() -> bool:
-	return Progress.active and not Progress.practice
-
-
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
 ## voltar. No modo original, sair no meio perde o que foi feito nela.
 func _keeps_dungeon() -> bool:
-	return _keeps_progress() and Progress.seed != 0
+	return Progress.active and Progress.seed != 0
 
 
 ## Ao sair da cena com o personagem vivo, guarda como a dungeon ficou. Morto,
@@ -262,7 +261,7 @@ func _exit_tree() -> void:
 ## Nome do capítulo, para o HUD e para o mapa.
 func mode_text() -> String:
 	if data.number == ChapterData.TUTORIAL:
-		return "Dungeon de teste"
+		return "Tutorial"
 	if data.number == ChapterData.GALLERY:
 		return "Playtest"
 	if ChapterData.is_test(data.number):
@@ -293,6 +292,11 @@ func player() -> Player:
 
 func chests() -> Array[Chest]:
 	return _chests
+
+
+## Caixotes ainda inteiros.
+func crates() -> Array[BoneCrate]:
+	return _crates.values()
 
 
 ## Vagas de bloqueio que existem no mapa.
@@ -348,6 +352,7 @@ func _build_cells() -> void:
 				_add_obstacle(slot, area)
 		else:
 			_add_obstacle(slot, slots[slot])
+	mechanisms.settle()
 	_add_exit_door()
 	var rails := gates.build_rails(map, rooms)
 	_switches.add_child(rails)
@@ -449,6 +454,8 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		_objects.add_child(block)
 		rooms.register(block, cell)
 		gates.add_block(block, cell)
+	elif character == MapLegend.BONE_CRATE:
+		_add_crate(cell)
 	elif character == MapLegend.MESSAGE:
 		if RunSettings.hints:
 			_add_hint(cell, center)
@@ -463,6 +470,14 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 		gates.add_switch(switch, cell, rooms.of_cell(cell))
 	elif not _builder.add(character, cell):
 		push_error("Caractere %s sem legenda, na casa %s." % [character, cell])
+
+
+func _add_crate(cell: Vector2i) -> void:
+	var crate := BoneCrate.new()
+	crate.position = ChapterMap.center_of(cell) + BoneCrate.BASE_OFFSET
+	crate.broken.connect(_on_crate_broken)
+	_objects.add_child(crate)
+	_crates[cell] = crate
 
 
 ## A placa de dica. A caixa de texto fica presa à sala dela.
@@ -663,10 +678,25 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	mechanisms.enemy_died(room)
 	if rooms.mark_cleared(room):
 		mechanisms.room_cleared(room, enemy.global_position)
-	if enemy.fell_in_hole or not _drops_bone():
-		return
+	if not enemy.fell_in_hole and _drops_bone():
+		_drop_bone(enemy.global_position)
+
+
+## O osso do caixote salta de onde ele estava.
+func _on_crate_broken(crate: BoneCrate) -> void:
+	_crates.erase(crate.cell())
+	_drop_bone(crate.global_position)
+
+
+## Tira o caixote já quebrado de uma dungeon que volta como estava.
+func remove_crate(crate: BoneCrate) -> void:
+	_crates.erase(crate.cell())
+	crate.queue_free()
+
+
+func _drop_bone(at: Vector2) -> void:
 	var bone := BoneDrop.new()
-	bone.position = enemy.global_position
+	bone.position = at
 	# O ossinho cura na escala de dano da dungeon (2026-12-04): sempre o
 	# mesmo que um golpe de 2 pontos tira. Com 2 pontos fixos, no fim do jogo
 	# ele não pagava nem um golpe de 1 ponto.
@@ -699,13 +729,11 @@ func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 func _finish() -> void:
 	finished = true
 	get_tree().paused = true
-	if Progress.practice:
-		Progress.record_practice()
-	elif Progress.active:
+	if Progress.active:
 		Progress.record_chapter(data.number, _player, _chests)
 	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
 	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
-	if _keeps_progress() and Progress.all_done():
+	if Progress.active and Progress.all_done():
 		_end_screen.show_victory(
 			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed
 		)

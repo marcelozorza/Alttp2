@@ -41,8 +41,7 @@ func _run() -> void:
 	Loadout.assign(FIRE_SLOT, Item.Id.FIRE)
 	await _check_chimney()
 	await _check_torches()
-	_player.global_position = ChapterMap.center_of(ENTRANCE)
-	await _frames(30)
+	await _go(ENTRANCE, Vector2.ZERO, 30)
 	var boss := _find(Gargoyle) as Gargoyle
 	_expect("a gárgula está na sala", boss != null)
 	if boss:

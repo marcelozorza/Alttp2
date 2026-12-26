@@ -11,9 +11,9 @@ extends RefCounted
 ##   são inimigos. O tipo de cada um vem dos dados do capítulo. Casas com o
 ##   mesmo caractere formam um só bloqueio, menos nos tipos de SHARED.
 ## - "m" minion, "u" ugly, "i" inimigo de gelo, "w" morsa de gelo, "s" atirador
-##   de pedras, "x" tatu de pedra, "y" morcego, "z" planta de espinhos, "0"
-##   bloco pesado, "=" interruptor no chão e "?" placa de mensagem, que mostra
-##   um texto enquanto o personagem está em cima.
+##   de pedras, "x" tatu de pedra, "y" morcego, "z" planta de espinhos, "c"
+##   caixote com um osso, "0" bloco pesado, "=" interruptor no chão e "?" placa de
+##   mensagem, que mostra um texto enquanto o personagem está em cima.
 ## - Os outros inimigos, os buracos, as escadas e os objetos de mecanismo estão
 ##   em progression/map_legend.gd.
 ## - "*" guardião de gelo, "&" sentinela, "%" guardião antigo e "$" colosso, os
@@ -39,7 +39,7 @@ enum Block {
 	TORCH_DOOR,
 	TIMED_GATE,
 	# Bloqueios dos itens das dungeons 4 a 8: parede de fogo e porta do
-	# cata-vento (ventarola), porta do olho (bumerangue), muralha de ferro
+	# cata-vento (ventarola), porta do guizo roxo (espada ou bumerangue), muralha de ferro
 	# (bazuca) e gelo eterno (lança-chamas).
 	FIRE_WALL,
 	PINWHEEL_DOOR,

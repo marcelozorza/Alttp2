@@ -16,20 +16,21 @@ A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositó
 
 ## Menu
 
-- **Continuar.** Aparece quando há uma partida salva. Salva-se pela pausa, em qualquer lugar, e na tela de fim de cada dungeon. Quem salva no mundo volta ao ponto em que estava, e quem salva no meio de uma dungeon, à porta dela, como estava ao entrar.
-- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, perto da casa do Giorgino. A entrada de cada dungeon abre quando a anterior é vencida, tem o número dela em algarismo romano em cima da porta e, vencida, fica com a placa do número em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Sair de uma dungeon no meio perde o que foi feito nela. Um cronômetro conta o tempo de jogo, para na pausa, e a tela de vitória mostra o total.
+- **Continuar.** Aparece quando há uma partida salva. Salva-se pela pausa, em qualquer lugar, e na tela de fim de cada dungeon. Quem salva no mundo ou na casa do Giorgino volta ao ponto em que estava, e quem salva no meio de uma dungeon, à porta dela, como estava ao entrar.
+- **Novo jogo.** Pergunta se é com ou sem as dicas do chão e começa no mundo, ao sul, ao lado da casa do Giorgino, em que ele pode entrar. A entrada de cada dungeon abre quando a anterior é vencida, tem o número dela em algarismo romano em cima da porta e, vencida, fica com a placa do número em ouro e a luz acesa lá dentro. Ferramentas, melhorias e vida máxima passam de uma à outra. Sair de uma dungeon no meio perde o que foi feito nela. Um cronômetro conta o tempo de jogo, para na pausa, e a tela de vitória mostra o total.
 - **Randomizado.** As mesmas oito dungeons, com as ferramentas e as melhorias embaralhadas entre os baús delas por uma semente, um número de 1 a 999999. O mesmo número dá o mesmo jogo em qualquer cópia, então dá para compartilhar. As entradas abrem todas de início, as chaves ficam nas dungeons delas, e cada baú aberto fica gravado na hora. A primeira mola encontrada é a mola e a segunda é a mola forte, seja qual for a ordem dos baús, e o mesmo vale para a chama e a bomba. Morrer antes do chefe volta ao último salvamento, e sem nenhum a semente recomeça. O número aparece na pausa e na tela de vitória.
+- **Tutorial.** A dungeon que ensina os botões, os bloqueios e os itens. Joga-se avulsa, com as ferramentas dela, e não mexe na partida.
 - **Playtest.** A galeria: quatro salas com inimigos, chefes, bloqueios e itens, em que o Giorgino não perde vida.
 - **Fortaleza, Caverna, Templo, Lago gelado, Torre e Jardim.** Seis dungeons de teste, fora do jogo.
 - **Sair.** Fecha o jogo.
 
-O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo recomeça a dungeon do início, com o que ele tinha ao entrar nela. Quem já chegou ao chefe volta à entrada com os itens, as portas e os baús como estavam.
+O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a janela. Sem vida, o Giorgino cai e aparece a tela de derrota: tentar de novo volta à entrada da dungeon, com os itens, as portas e os baús como estavam.
 
 ## As dungeons
 
 | | Dungeon | Salas | O que ela dá | Chefe |
 |---|---|---|---|---|
-| | Dungeon de teste | 7 | é um treino, nada passa para o jogo | Guardião de gelo |
+| | Tutorial, só no menu | 7 | é um treino, nada passa para o jogo | Guardião de gelo |
 | 1 | Castelo | 12 | bomba, chama e mola | Sentinela |
 | 2 | Geleira | 10 | chama forte | Guardião antigo |
 | 3 | Ruínas | 10 | mola forte e espada forte | Colosso |
@@ -154,13 +155,13 @@ Cada chefe é o exame do item da dungeon dele:
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
 - `items/` itens e ferramentas: baú, bomba, bola de fogo, osso, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
-- `mechanics/` mecanismos de sala: arena, guizos, tochas, placa, cata-vento, ventilador e gelo liso, com as grades que eles abrem.
+- `mechanics/` mecanismos de sala: arena, guizos, tochas, placa, cata-vento, ventilador e gelo liso, com as grades que eles abrem. A câmera que mostra a grade que abre fora da tela está em `world/chapter/door_reveal.gd`.
 - `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.
 - `enemies/` inimigos e chefes.
 - `progression/` leitura dos dados de cada dungeon, o mapa em texto, a lógica que diz se ela tem saída, o sorteio das sementes, o progresso da sessão (`progress.gd`), a legenda dos atores do mapa (`map_legend.gd`) e o caminho entre as telas (`flow.gd`).
 - `ui/` menus, HUD, mapa, telas de fim e a fonte.
 - `util/` funções compartilhadas: o relógio que para na pausa, a folha de quadros, o tremor da tela.
-- `world/` salas e mapas. `chapter/` tem a cena que monta qualquer dungeon e as partes dela. `tutorial/`, `chapter_one/`, `chapter_two/`, `chapter_three/`, `kennel/`, `windmill/`, `sky_tower/`, `mine/` e `keep/` têm os dados da dungeon de teste e das oito, com o mapa em texto e as tabelas de bloqueios e de itens separadas dele. `overworld/` tem o mundo que as liga, `gallery/`, a galeria, e `test_dungeons/`, as seis de teste. `map_view.gd` desenha o mapa, `room_decor.gd` compõe os enfeites da sala e `map_walls.gd` monta a colisão.
+- `world/` salas e mapas. `chapter/` tem a cena que monta qualquer dungeon e as partes dela. `tutorial/`, `chapter_one/`, `chapter_two/`, `chapter_three/`, `kennel/`, `windmill/`, `sky_tower/`, `mine/` e `keep/` têm os dados do tutorial e das oito, com o mapa em texto e as tabelas de bloqueios e de itens separadas dele. `overworld/` tem o mundo que as liga, `home/`, a casa do Giorgino por dentro, `gallery/`, a galeria, e `test_dungeons/`, as seis de teste. `map_view.gd` desenha o mapa, `room_decor.gd` compõe os enfeites da sala e `map_walls.gd` monta a colisão.
 - `audio/` música e efeitos sonoros. `music.gd` e `sfx.gd` são os autoloads Music e Sfx. `sfx/` tem os efeitos gerados e `music/`, uma faixa para cada lugar do jogo.
 - `stage/` o palco, que desenha o jogo em 960x540 e amplia para a tela.
 - `art/` os desenhos prontos para o Godot. `art/source/` tem os PNGs de onde eles saem, gerados por `tools/pixel/`.

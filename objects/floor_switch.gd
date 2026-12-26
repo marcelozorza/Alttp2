@@ -62,7 +62,6 @@ func _physics_process(_delta: float) -> void:
 			(body as HeavyBlock).shine()
 	if held:
 		Sfx.play(&"switch_lock", self)
-		Sfx.play(&"solved")
 	elif pressed != was_pressed:
 		Sfx.play(&"switch_press" if pressed else &"switch_release", self)
 	if pressed != was_pressed:
@@ -88,10 +87,8 @@ func _draw() -> void:
 
 
 ## As grades de uma sala abrem enquanto algum interruptor dela está pressionado. Recebe os
-## interruptores e as grades da sala, e os lugares do que mudou agora.
-static func sync_gates(
-	switches: Array, gates: Array, silently := false, causes := PackedVector2Array()
-) -> void:
+## interruptores e as grades da sala.
+static func sync_gates(switches: Array, gates: Array, silently := false) -> void:
 	var any_pressed := switches.any(func(switch: FloorSwitch) -> bool: return switch.pressed)
 	for gate: SwitchDoor in gates:
-		gate.set_open(any_pressed, silently, causes)
+		gate.set_open(any_pressed, silently)

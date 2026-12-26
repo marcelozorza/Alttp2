@@ -6,7 +6,7 @@ class_name ChapterOneData
 ## sala por sala, com uma ideia em cada uma. Um pátio grande no meio, com a muralha no
 ## lado norte e a porta do chefe em cima dela, uma sala em cada canto e a adega de pedra
 ## por baixo. A volta é a do castelo inteiro: o arsenal, a adega, a capela, a muralha e a
-## torre dos cristais. Com a mola, a muralha se sobe direto do pátio.
+## torre dos guizos. Com a mola, a muralha se sobe direto do pátio.
 ##
 ## - Pátio: quatro fossos fazem um caminho em cruz, da entrada à muralha e do arsenal à
 ##   cozinha, com a primeira chave no meio. Os baús F e I ficam em cima dos dois
@@ -15,15 +15,15 @@ class_name ChapterOneData
 ##   do oeste está murada e rachada, e guarda o poço que cai no cofre da adega.
 ## - Arsenal: o bloco, de frente para a entrada, abre a grade da bomba, e a parede rachada
 ##   ao lado esconde a escada da adega.
-## - Cozinha: o cristal que ensina. Ele, a cerca azul e o baú cabem na mesma tela. Um
+## - Cozinha: o guizo que ensina. Ele, a cerca azul e o baú cabem na mesma tela. Um
 ##   golpe desce a azul da chave D e sobe a laranja do coração O, e o de dentro troca.
 ## - Adega: o piso cedeu, e o caminho passa pela ilha da chave G. O coração N fica num
 ##   cofre alto, sem porta: só se cai nele pelo poço, ou se sobe com a mola.
 ## - Brasas: a chama no meio de uma ponte em cruz, com uma tocha em cada braço e a
 ##   terceira na outra margem. Começa-se por ela, porque as três duram 4 s.
 ## - Capela: a planta em cruz, com os bancos de abrigo contra os atiradores do altar.
-## - Torre dos cristais: um anel de quatro cômodos numa tela só. A mola fica logo na
-##   entrada, atrás da azul, e quem acende o cristal fica do lado errado da laranja: é
+## - Torre dos guizos: um anel de quatro cômodos numa tela só. A mola fica logo na
+##   entrada, atrás da azul, e quem acende o guizo fica do lado errado da laranja: é
 ##   preciso dar a volta inteira com três golpes, na ordem certa.
 ## - Torre alta: a arena da chave grande, que tranca até o último inimigo cair.
 ## - Tesouro: um cofre de gelo no meio da sala e uma galeria por cima, só com a mola.
@@ -43,16 +43,16 @@ const MAP := [
 	"      #^^^m^^^^^^^^^^m^^^#    #########^^#########             #::x:::#:Q::#:::x::#",
 	"      #^^^^^^^^L^^^^^^^^^#    #########^^#########             #::::::#::::#::::::#",
 	"      #^^y^^^^^^^^^^^^u^^#    #########oo#########             #::::::##qq##::::::#",
-	"      ##^^^^^^^^^^^^^^^^##    #^^^^^^^^^^^^^^^^^^#             #::::::::::::::::::#",
+	"      ##^^^^^^^^^^^^^^^^##    #^^^^^^^^^^^^^^^^^c#             #::::::::::::::::::#",
 	"      ###^^^^^^^^^^^^^^###    #^^s^^^^^^^^^^^^s^^#             #::::::::::::::::::#",
-	"      #####^^^^^^^^^^#####    #dddddd######dddddd#             #########::#########",
+	"      #####^^^^^^^^^c#####    #dddddd######dddddd#             #########::#########",
 	"      #########tt#########    #::::::::::::::::::#          ############::######   ",
 	"      #########^^#########    #:::x::::::::::x:::#          ############55######   ",
 	"###############^^###          #::::::::::::::::::#          ##########::::::####   ",
 	"#:::::#::::::#^^^^^#          #::::::::::::::::::#          ##########::::::####   ",
 	"#:!:::#:!::::#ddd###          #########::#########          ##########::::::####   ",
 	"#:::::f::::::#:::K:###③③###############::#####################②②######::::::####   ",
-	"#::m::f::::::#::::!##^^^^##::::#::::###::###::::#::::::::::##:::::::::::::::::s#   ",
+	"#::m::f::::::#::::!##^^^^##::::#::::###::###::::#::::::::::##c::::::::::::::::s#   ",
 	"###hh#####hh####ff###dddd##::::#::::###::###::::#::::::::::##::::###:::::::::::#   ",
 	"#:!:::#::::::::::::::::::::::::4::::###aa###::::3:::::::::::::::::::::::::::H::#   ",
 	"#:::::f::::::::::::::::::::::::4::::::::::::::::3::::::::::::::::::::::::::::::#   ",
@@ -63,7 +63,7 @@ const MAP := [
 	"##①①#################::::::#..?.#..............#....#::::::#############..######   ",
 	"#....###....C.....###dddddd##kk##..............##..##dddddd##......#####ee######   ",
 	"#....###..........###......................................##......h...........#   ",
-	"##bb########gg#######................................m.....##..O...h......D....#   ",
+	"##bb########gg#######................................m....c##..O...h......D....#   ",
 	"#..................###......,,,,,,,,,......,,,,,,,,,......###.....!#.!.......m.#   ",
 	"#........m.........###......,,,,,,,,,......,,,,,,,,,......#############ff#######   ",
 	"#...=.......0........1...........y.....A..................2....................#   ",

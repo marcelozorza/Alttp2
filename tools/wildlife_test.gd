@@ -6,7 +6,7 @@ extends PlayTest
 ##
 ## Confere o lugar deles em todas as salas de todas as dungeons e no mundo: piso livre,
 ## caminho reto até a toca ou a água sem nada no meio, e nenhum na sala do chefe. Depois
-## abre a dungeon de teste e vê o rato fugir do Giorgino e de um tremor, ficar escondido
+## abre o tutorial e vê o rato fugir do Giorgino e de um tremor, ficar escondido
 ## enquanto ele está perto e voltar quando ele se afasta.
 
 const DUNGEONS := 9

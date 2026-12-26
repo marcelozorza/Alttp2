@@ -19,7 +19,7 @@ const SETTLE := 20
 const DEFEAT := 80
 ## Mortes seguidas que esvaziam uma arena de várias levas.
 const WAVES := 8
-## As cercas que o cristal troca.
+## As cercas que o guizo troca.
 const BARRIERS: Array[ChapterMap.Block] = [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
 
 
@@ -40,7 +40,8 @@ func _run() -> void:
 	await _check_defeat()
 	await _check_original()
 	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
-		await _check_kept_defeat(number)
+		# O tutorial se joga avulso, a partir do menu.
+		await _check_kept_defeat(number, number != ChapterData.TUTORIAL)
 	await _check_seed_kept_defeat()
 	await _finish_checks("VOLTA")
 
@@ -69,14 +70,14 @@ func _begin(seed_value: int) -> void:
 
 
 func _leave() -> void:
-	await _frames(SETTLE)
+	await _settle()
 	Flow.leave_chapter(get_tree())
 	await _frames(CHANGE)
 
 
 ## Sai para o mundo, volta e compara a dungeon com o que era.
 func _come_back(what: String) -> void:
-	await _frames(SETTLE)
+	await _settle()
 	var before := _portrait()
 	await _leave()
 	_hush()
@@ -96,6 +97,8 @@ func _chapter_number() -> int:
 func _solve(each: int) -> void:
 	for chest: Chest in _some(_chapter.chests(), each):
 		chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	for crate: BoneCrate in _some(_chapter.crates(), each):
+		crate.take_hit(1, Vector2.UP)
 	for block: Node in _some(_blocks(), each):
 		if _is_gone(block):
 			continue
@@ -122,6 +125,7 @@ func _solve(each: int) -> void:
 			(trigger as DoorBell).take_hit(1, Vector2.UP)
 	for room: Rect2i in _some(_guarded_rooms(), each):
 		await _clear_room(room)
+	await _settle()
 
 
 func _some(list: Array, each: int) -> Array:
@@ -190,6 +194,9 @@ func _portrait() -> Dictionary:
 	}
 	for chest: Chest in _chapter.chests():
 		shot["baú " + chest.location_id] = chest.is_open
+	shot["caixotes inteiros"] = _chapter.crates().map(
+		func(crate: BoneCrate) -> Vector2i: return crate.cell()
+	)
 	for node: Node2D in _chapter.get_node("Obstacles").get_children():
 		var shape: CollisionShape2D = node.get("_shape")
 		if shape:
@@ -242,7 +249,6 @@ func _check_defeat() -> void:
 	await _begin(SEED)
 	await _enter(1)
 	await _solve(2)
-	await _frames(SETTLE)
 	var kept := _portrait()
 	await _leave()
 	SaveGame.save(get_tree())
@@ -298,9 +304,10 @@ func _check_original() -> void:
 
 ## Quem cai acha tudo como deixou e renasce na entrada com a vida cheia, com metade da
 ## dungeon resolvida, na sala do chefe e no caminho da outra tentativa. O chefe está inteiro.
-func _check_kept_defeat(number: int) -> void:
+func _check_kept_defeat(number: int, in_run: bool) -> void:
 	await _leave()
 	Progress.start_new()
+	Progress.active = in_run
 	await _enter(number)
 	var what := "%s, derrota" % _name()
 	var start := _player.global_position
@@ -311,7 +318,6 @@ func _check_kept_defeat(number: int) -> void:
 	DungeonState.starts_over = false
 	_compare("%s com recomeço do zero" % what, fresh)
 	await _solve(2)
-	await _frames(SETTLE)
 	var half := _portrait()
 	await _fall_and_retry()
 	_compare_kept("%s no meio" % what, half, fresh)
@@ -346,11 +352,19 @@ func _check_seed_kept_defeat() -> void:
 	await _enter(1)
 	var fresh := _portrait()
 	await _solve(2)
-	await _frames(SETTLE)
 	var kept := _portrait()
 	await _fall_and_retry()
 	_compare_kept("semente, derrota", kept, fresh)
 	await _come_back("semente, depois da derrota")
+
+
+## Espera a dungeon assentar, e a câmera voltar se estiver mostrando uma grade.
+func _settle() -> void:
+	await _frames(SETTLE)
+	if get_tree().paused:
+		while get_tree().paused:
+			await _frames(1)
+		await _frames(SETTLE)
 
 
 func _boss_room() -> Rect2i:
@@ -370,7 +384,7 @@ func _fall_and_retry() -> void:
 	_player.invulnerable = true
 
 
-## As cercas de cristal voltam ao começo, e o resto fica como estava.
+## As cercas de guizo voltam ao começo, e o resto fica como estava.
 func _compare_kept(what: String, kept: Dictionary, fresh: Dictionary) -> void:
 	var expected := kept.duplicate()
 	for bell: JingleBell in _in_chapter(JingleBell):

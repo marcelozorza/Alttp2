@@ -4,9 +4,10 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/save_test.tscn
 ##
-## Salva pelos botões, no mundo, no meio de cada dungeon e depois de cada chefe, esvazia a
-## memória como quem fecha o jogo, e continua pelo título. Depois, os arquivos difíceis: o
-## estragado, o de um jogo mais velho, o de outro mapa e o de outra partida.
+## Salva pelos botões, no mundo, na casa do Giorgino, no meio de cada dungeon e depois de cada
+## chefe, esvazia a memória como quem fecha o jogo, e continua pelo título. Depois, os
+## arquivos difíceis: o estragado, o de um jogo mais velho, o de outro mapa e o de outra
+## partida.
 
 ## Quadros até a cena seguinte entrar.
 const CHANGE := 14
@@ -23,7 +24,8 @@ func _run() -> void:
 	await _open_title()
 	_expect("sem partida salva, o título não oferece continuar", _button(RESUME) == null)
 	await _check_world()
-	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
+	await _check_home()
+	for number: int in range(1, ChapterData.count() + 1):
 		await _check_inside(number)
 		await _check_after_boss(number)
 	_expect("todas as dungeons vencidas, uma sessão para cada", Progress.all_done())
@@ -100,7 +102,7 @@ func _check_world() -> void:
 	var kept := _progress()
 	await _hold(&"move_down", 30)
 	await _come_back()
-	_expect("mundo: volta ao mundo", _chapter == null and _player != null)
+	_expect("mundo: volta ao mundo", _chapter == null and _in_world())
 	_expect("mundo: no ponto em que salvou", _player.global_position.distance_to(at) < 1.0)
 	_expect("mundo: com o progresso, os botões e as dicas como estavam", _progress() == kept)
 	_expect(
@@ -108,6 +110,40 @@ func _check_world() -> void:
 		Progress.run_ticks >= ticks and Progress.run_ticks < ticks + CHANGE * 2
 	)
 	_expect("mundo: a partida está em curso", Progress.active)
+
+
+## A porta da casa leva para dentro, salvar lá volta a ela no mesmo ponto, os móveis e as
+## paredes seguram, e a porta do sul dá na frente da casa.
+func _check_home() -> void:
+	var door: HomeEntrance = _scene().get("_home")
+	await _place(door.exit_position())
+	await _hold(&"move_up", 20)
+	await _frames(CHANGE)
+	_expect("casa: a porta leva para dentro", Home.is_open(get_tree()))
+	_player = Player.find(get_tree())
+	var inside := _player.global_position
+	await _hold(&"move_down", 6)
+	_expect("casa: ele entra pela porta e anda", _player.global_position.y > inside.y)
+	await _hold(&"move_up", 200)
+	var at := _player.global_position
+	var top := ChapterMap.cell_of(at).y
+	_expect("casa: a parede do fundo segura", top in range(1, HomeLayout.MAP.size() - 1))
+	await _save_by_hand("casa")
+	var kept := _progress()
+	await _hold(&"move_left", 30)
+	await _come_back()
+	_expect("casa: volta à casa", _chapter == null and Home.is_open(get_tree()))
+	_expect("casa: no ponto em que salvou", _player.global_position.distance_to(at) < 1.0)
+	_expect("casa: com o que tinha", _progress() == kept)
+	await _place(ChapterMap.center_of((_scene().get("map") as ChapterMap).find("@")))
+	await _hold(&"move_down", 10)
+	await _frames(CHANGE)
+	_player = Player.find(get_tree())
+	door = _scene().get("_home")
+	_expect(
+		"casa: a porta dá na frente dela, no mundo",
+		door != null and _player.global_position.distance_to(door.exit_position()) < ChapterMap.TILE
+	)
 
 
 func _progress() -> Dictionary:
@@ -220,6 +256,10 @@ func _write(text: String) -> void:
 	file.close()
 
 
+func _in_world() -> bool:
+	return _scene().scene_file_path == Flow.OVERWORLD_SCENE
+
+
 func _saved() -> Dictionary:
 	var text := FileAccess.get_file_as_string(SaveGame.path)
 	return JSON.to_native(JSON.parse_string(text))
@@ -286,10 +326,11 @@ func _check_old() -> void:
 	for chest: Chest in _chapter.chests():
 		if chest.location_id == changed:
 			_expect("arquivo velho: o baú que mudou de item volta fechado", not chest.is_open)
-	state["chapter"] = 99
-	_write_state(state)
-	await _come_back()
-	_expect("arquivo de dungeon que não existe: volta ao mundo", _chapter == null)
+	for number: int in [ChapterData.TUTORIAL, 99]:
+		state["chapter"] = number
+		_write_state(state)
+		await _come_back()
+		_expect("arquivo da dungeon %d: volta ao mundo" % number, _chapter == null and _in_world())
 
 
 ## Salvar por cima de outra partida pergunta antes. Sair do botão desiste.

@@ -1,19 +1,21 @@
 extends Control
 ## Tela de título: continuar a partida salva, jogo novo, modo randomizado com uma
-## semente, o Playtest (a galeria de testes), as dungeons de teste e a saída, porque o
-## jogo abre em tela cheia.
+## semente, o tutorial, o Playtest (a galeria de testes), as dungeons de teste e a saída,
+## porque o jogo abre em tela cheia.
 ##
 ## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
 ## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
-## o botão pergunta antes. "Dungeon de teste" e "Treino" saíram do menu em 2026-11-13. A
-## tela de treino continua no projeto, para os testes.
+## o botão pergunta antes. O tutorial saiu do mundo em 2026-12-26, a pedido de Marcelo, e só
+## se abre daqui, avulso, sem mexer na partida salva. A tela de treino continua no projeto,
+## para os testes.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
 
 ## O menu fica à direita do Giorgino. As opções de sempre vão direto sobre a
 ## pintura, em letra grande, para não a tapar. As dungeons de teste ficam num painel só,
-## em duas colunas iguais, com letra pequena e tom mais baixo, e embaixo dele vem a saída.
+## em duas colunas iguais, com letra pequena e tom mais baixo, e embaixo dele, uma em cada
+## coluna, vêm a galeria e a saída: um quinto nome em letra grande não cabe na tela.
 const MENU_AREA := Rect2(420.0, 108.0, 212.0, 240.0)
 const PANEL_GAP := 12
 const TEST_COLUMNS := 2
@@ -45,9 +47,13 @@ func _ready() -> void:
 	if _first == null:
 		_first = new_game
 	_add_option(options, "Randomizado", _on_randomized)
-	_add_option(options, "Playtest", _on_gallery)
+	_add_option(options, "Tutorial", _on_test.bind(ChapterData.TUTORIAL))
 	_add_tests(_menu)
-	_add_small(_menu, "Sair", _on_quit)
+	var last := HBoxContainer.new()
+	last.add_theme_constant_override("separation", 0)
+	_menu.add_child(last)
+	_add_small(last, "Playtest", _on_gallery)
+	_add_small(last, "Sair", _on_quit)
 	_question = _add_column()
 	var answers := VBoxContainer.new()
 	answers.add_theme_constant_override("separation", 0)
@@ -100,6 +106,7 @@ func _make_note() -> PanelContainer:
 func _add_small(column: Control, text: String, action: Callable) -> void:
 	var option := MenuKit.bare_button(text, action, Fonts.SMALL)
 	option.custom_minimum_size.y = TEST_HEIGHT
+	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	option.focus_entered.connect(_paw.point_at.bind(option))
 	MenuKit.outline(option)
 	column.add_child(option)
@@ -148,7 +155,7 @@ func _on_gallery() -> void:
 	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 
 
-## Abre uma dungeon de teste avulsa, como a galeria: nada é gravado.
+## Abre o tutorial ou uma dungeon de teste avulsa, como a galeria: nada é gravado.
 func _on_test(number: int) -> void:
 	RunSettings.chapter = number
 	Flow.open(get_tree(), Flow.CHAPTER_SCENE)

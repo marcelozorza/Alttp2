@@ -10,6 +10,9 @@ class_name MapLegend
 
 const PLAYER := "@"
 const HEAVY_BLOCK := "0"
+## Caixote com um osso de vida (objects/bone_crate.gd), de 2026-12-26: sólido, a lógica o
+## trata como parede.
+const BONE_CRATE := "c"
 const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
@@ -75,7 +78,7 @@ const MECHANISMS := {
 	"!": [&"crystal"],
 	";": [&"plate"],
 	TORCH: [&"torch"],
-	# Olho de pedra: só o osso bumerangue o abre.
+	# Guizo de uma vez só: a espada e o frisbee o tocam.
 	"◎": [&"eye"],
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],
