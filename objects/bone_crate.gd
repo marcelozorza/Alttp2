@@ -13,7 +13,6 @@ const SHEET := preload("res://art/bone_crate.res")
 const SIZE := Vector2(28.0, 20.0)
 ## Deslocamento do centro da casa até a base.
 const BASE_OFFSET := Vector2(0.0, 10.0)
-const SHADOW := 34.0
 ## O miolo dele, que o HUD não pode esconder.
 const CORE := Rect2(-8.0, -18.0, 16.0, 16.0)
 
@@ -44,4 +43,4 @@ func cell() -> Vector2i:
 
 
 func _draw() -> void:
-	Footing.stand(self, SHEET, SHEET.frame(&"idle", 0), SHADOW)
+	Footing.stand_box(self, SHEET, SHEET.frame(&"idle", 0), SIZE.x)

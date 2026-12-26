@@ -87,6 +87,15 @@ static func stand(
 	rest(node, minf(shadow, sheet.painted[index].size.x) * BASE)
 
 
+## O mesmo para uma caixa, que pisa com a base reta, de width pixels de largura.
+static func stand_box(
+	node: Node2D, sheet: SpriteSheet, index: int, width: float, at := Vector2.ZERO, flipped := false
+) -> void:
+	GroundShadow.box(node, width)
+	paint(node, sheet, index, at, flipped)
+	rest(node, width * BASE)
+
+
 ## Diz que node, já inscrito, é uma peça de uma fila que segue para o lado de side.
 static func line_up(node: Node2D, side: Vector2) -> void:
 	_of(node).row = side
