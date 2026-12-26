@@ -10,18 +10,19 @@ extends Boss
 ##
 ## O que a abre está na sala, e não nela (pedido de Marcelo em 2026-12-26). No meio de cada
 ## parede sem porta há um encaixe na forma do frisbee (mechanics/disc_socket.gd). Enquanto o
-## frisbee está preso num deles, ela fica parada, de olhos nele, e só então a espada fere, um
-## golpe a cada hit_cooldown segundos. Quando ele se solta, ela toma distância e volta a
-## investir, mais brava: cada vez encurta o aviso, até min_windup_time. A vida dá de 3 a 4
-## vezes.
+## frisbee está preso num deles, a espada fere, um golpe a cada hit_cooldown segundos, e ela
+## segue trotando, avisando e investindo como antes. Quando ele se solta, ela toma distância,
+## mais brava: cada vez encurta o aviso, até min_windup_time.
+##
+## Na primeira versão, do mesmo dia, ela parava de olhos no frisbee e tinha metade da vida.
+## Marcelo a venceu e achou fácil demais.
 ##
 ## Até ela ser pega pela primeira vez, cada golpe que ela rebate solta um fio de centelhas
 ## até os encaixes abertos, que se acendem.
 ##
 ## Até 2026-12-26 o chefe era um cão de guarda, e o frisbee na cara dele o derrubava.
 ##
-## Usa os estados do chefe comum: SLAM_RECOVER é o tempo em que ela olha o frisbee, porque
-## ela nunca dá a pancada no chão.
+## Usa os estados do chefe comum, menos os da pancada no chão, que ela não dá.
 
 ## Ticks de corrida antes de contar a batida na parede.
 const CRASH_GRACE_TICKS := 4
@@ -39,7 +40,7 @@ const PURR_LAG := 10
 ## O meio do corpo, a partir dos pés, de onde saem e aonde chegam os fios de centelhas.
 const HEART := Vector2(0.0, -24.0)
 
-## Segundos entre dois golpes que valem, com ela de olhos no frisbee.
+## Segundos entre dois golpes que valem, com o frisbee preso.
 @export_range(0.0, 2.0, 0.05) var hit_cooldown := 0.35
 ## Segundos parado depois de bater na parede, antes do próximo aviso.
 @export_range(0.1, 3.0, 0.05) var crash_recover_time := 0.45
@@ -50,10 +51,12 @@ const HEART := Vector2(0.0, -24.0)
 @export_range(0.0, 1.0, 0.05) var windup_step := 0.1
 @export_range(0.1, 3.0, 0.05) var min_windup_time := 0.6
 
+## O tick em que o frisbee se prendeu e aquele em que se solta.
+var _charm_tick := 0
 var _charm_until_tick := 0
 var _retreat_until_tick := 0
 var _retreat_way := Vector2.UP
-## Quantas vezes o frisbee já a prendeu nesta luta.
+## Quantas vezes o frisbee já se prendeu nesta luta.
 var _charms := 0
 var _point_tick := -POINT_TICKS
 var _last_position := Vector2.ZERO
@@ -67,6 +70,7 @@ func _ready() -> void:
 func reset() -> void:
 	super()
 	_shell = false
+	_charm_tick = 0
 	_charm_until_tick = 0
 	_retreat_until_tick = 0
 	_charms = 0
@@ -74,12 +78,12 @@ func reset() -> void:
 	DiscSocket.set_all(self, false)
 
 
-## Diz se ela está parada, de olhos no frisbee preso.
+## Diz se um encaixe segura o frisbee, e ela apanha.
 func is_charmed() -> bool:
-	return _state == State.SLAM_RECOVER
+	return Clock.tick < _charm_until_tick
 
 
-## Só enquanto ela olha o frisbee a espada e a bomba ferem, uma vez a cada hit_cooldown.
+## Só com o frisbee preso a espada e a bomba ferem, uma vez a cada hit_cooldown.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
@@ -108,9 +112,10 @@ func _update_state() -> void:
 	var elapsed := Clock.tick - _state_tick
 	var over := elapsed >= _state_ticks()
 	var socket := DiscSocket.holding(self)
-	if socket and not is_charmed():
-		_watch_disc(socket)
-		return
+	if socket and socket.ticks_left() > 0 and not is_charmed():
+		_open_up(socket)
+	elif Clock.tick == _charm_until_tick:
+		_start_retreat()
 	match _state:
 		State.DORMANT:
 			if over:
@@ -138,21 +143,14 @@ func _update_state() -> void:
 				if crashed:
 					Sfx.play(&"wall_slam", self)
 				_enter(State.CHARGE_RECOVER)
-		State.SLAM_RECOVER:
-			if over:
-				_start_retreat()
-				_enter(State.APPROACH)
 
 
-## O frisbee acaba de se prender: ela para onde está e se vira para ele até ele se soltar.
-func _watch_disc(socket: DiscSocket) -> void:
+## O frisbee acaba de se prender: ela apanha até ele se soltar, sem parar o que fazia.
+func _open_up(socket: DiscSocket) -> void:
 	_charms += 1
+	_charm_tick = Clock.tick
 	_charm_until_tick = Clock.tick + socket.ticks_left()
-	velocity *= 0.25
-	_look = GameMath.snap_8(socket.heart() - _heart())
-	_drawn_look = _look
 	SparkThread.run(self, socket.heart(), _heart(), &"torch")
-	_enter(State.SLAM_RECOVER)
 
 
 func _state_ticks() -> int:
@@ -161,12 +159,10 @@ func _state_ticks() -> int:
 			return _windup_ticks()
 		State.CHARGE_RECOVER:
 			return GameMath.ticks(crash_recover_time)
-		State.SLAM_RECOVER:
-			return _charm_until_tick - _state_tick
 	return super()
 
 
-## O aviso, mais curto a cada vez que o frisbee a prendeu.
+## O aviso, mais curto a cada vez que o frisbee se prendeu.
 func _windup_ticks() -> int:
 	return GameMath.ticks(maxf(charge_windup_time - windup_step * _charms, min_windup_time))
 
@@ -224,8 +220,6 @@ func _room_ahead(way: Vector2) -> float:
 ## distância, e depois para a reta do Giorgino. O frisbee no ar puxa os olhos dela, se ele não
 ## está atrás.
 func _face_player() -> void:
-	if is_charmed():
-		return
 	super()
 	if _state != State.APPROACH:
 		return
@@ -253,19 +247,10 @@ func _check_charge_hit() -> void:
 
 func _play_state_sounds() -> void:
 	super()
-	if is_charmed() and Clock.tick - _state_tick == PURR_LAG:
+	if is_charmed() and Clock.tick - _charm_tick == PURR_LAG:
 		Sfx.play(&"panther_charmed", self)
 
 
 func _die() -> void:
 	DiscSocket.set_all(self, false)
 	super()
-
-
-## Presa pelo frisbee, ela fica com a cor cheia, porque não está cansada.
-func _update_visuals() -> void:
-	if not is_charmed():
-		super()
-		return
-	var elapsed := Clock.tick - _state_tick
-	_show(&"stunned", _drawn_look, elapsed, _state_ticks() - elapsed)

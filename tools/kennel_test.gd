@@ -14,9 +14,10 @@ extends PlayTest
 ## das tochas, cada pira fica atrás de uma cerca, uma azul e uma laranja, e só o frisbee
 ## alcança o guizo que as troca. Por fim, confere a pantera: eriçada,
 ## nada a fere, nem o frisbee, e ela aponta os encaixes das paredes. O frisbee entra em cada um
-## dos três, fica preso, e só então a espada fere. O encaixe usado se fecha até outro ser usado,
-## o frisbee sempre volta, e parado em nenhum canto o Giorgino escapa dela. Cada conferência
-## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## dos três, fica preso, e só então a espada fere, com ela ainda avisando e investindo. O encaixe
+## usado fica fechado até os três terem sido usados, o frisbee sempre volta, e parado em nenhum
+## canto o Giorgino escapa dela. Cada conferência imprime uma linha, e a última diz quantas
+## falharam. Não muda nada no projeto.
 
 const KENNEL := "res://world/kennel/kennel_data.gd"
 ## Botão em que o teste põe o frisbee. A chama fica no Y, como num jogo novo.
@@ -363,8 +364,8 @@ func _check_boss() -> void:
 	_expect("encaixes: ela acorda, e os três se abrem", _open_sides(sockets) == "norte oeste leste")
 	await _check_refusal(cat)
 	await _check_socket(cat, sockets, Vector2i(9, 5), Vector2.UP, "oeste leste")
-	await _check_socket(cat, sockets, Vector2i(5, 5), Vector2.LEFT, "norte leste")
-	await _check_socket(cat, sockets, Vector2i(14, 4), Vector2.RIGHT, "norte oeste")
+	await _check_socket(cat, sockets, Vector2i(5, 5), Vector2.LEFT, "leste")
+	await _check_socket(cat, sockets, Vector2i(14, 4), Vector2.RIGHT, "")
 	await _check_way_out(cat, sockets)
 	await _check_reach(cat)
 	await _check_doorway(cat)
@@ -406,8 +407,9 @@ func _check_refusal(cat: Panther) -> void:
 		await _frames(1)
 
 
-## O frisbee jogado pelo botão numa parede: fica preso, a pantera para e olha para ele, a espada
-## fere, um golpe de cada vez, e ele volta sozinho à mão.
+## O frisbee jogado pelo botão numa parede: fica preso, a espada fere, um golpe de cada vez, a
+## pantera segue na luta, e ele volta sozinho à mão. Com o último encaixe aberto usado, os três
+## reabrem.
 func _check_socket(
 	cat: Panther, sockets: Dictionary, from: Vector2i, side: Vector2, open: String
 ) -> void:
@@ -423,20 +425,21 @@ func _check_socket(
 			break
 		await _frames(1)
 	var socket: DiscSocket = sockets[side]
-	_expect("%s: o frisbee fica preso e ela para" % wall, cat.is_charmed())
+	_expect("%s: o frisbee fica preso e ela apanha" % wall, cat.is_charmed())
 	_expect("%s: é o encaixe dessa parede" % wall, DiscSocket.holding(cat) == socket)
-	_expect("%s: ela olha para ele" % wall, _watches(cat, socket))
-	_expect("%s: os outros dois ficam abertos" % wall, _open_sides(sockets) == open)
+	_expect("%s: só os que não foram usados estão abertos" % wall, _open_sides(sockets) == open)
 	await _hold(BONE_BUTTON, 2)
 	_expect("%s: com ele preso não sai outro" % wall, _count_bones() == 1)
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("%s: a espada fere, um golpe por vez" % wall, cat.health == full - 1)
-	while DiscSocket.holding(cat):
-		await _frames(1)
+	_expect("%s: e ela segue investindo, com aviso" % wall, await _fights_on(cat))
 	await _frames(2)
 	_expect("%s: solto, ela se eriça de novo" % wall, not cat.is_charmed())
-	_expect("%s: e esse encaixe se fecha" % wall, _open_sides(sockets) == open)
+	var after := open if open else "norte oeste leste"
+	_expect(
+		"%s: esse encaixe se fecha, e o último abre os três" % wall, _open_sides(sockets) == after
+	)
 	for _i: int in FLIGHT_LIMIT:
 		if _bone() == null:
 			break
@@ -454,9 +457,16 @@ func _send_away(cat: Panther, from: Vector2i) -> void:
 	cat.call("_enter", Boss.State.APPROACH)
 
 
-func _watches(cat: Panther, socket: DiscSocket) -> bool:
-	var look: Vector2 = cat.get("_drawn_look")
-	return look.dot(cat.global_position.direction_to(socket.global_position)) > 0.7
+## Se ela avisa e corre enquanto o frisbee está preso. Espera ele se soltar.
+func _fights_on(cat: Panther) -> bool:
+	var states: Array[Boss.State] = []
+	while DiscSocket.holding(cat):
+		var state: Boss.State = cat.get("_state")
+		if states.is_empty() or states.back() != state:
+			states.append(state)
+		await _frames(1)
+	var warning := states.find(Boss.State.CHARGE_WINDUP)
+	return warning >= 0 and states.find(Boss.State.CHARGE, warning) == warning + 1
 
 
 func _count_bones() -> int:
@@ -466,6 +476,7 @@ func _count_bones() -> int:
 ## Quem sai da sala com o frisbee preso o recebe de volta, e a luta recomeça do zero. Num encaixe
 ## fechado ele só bate e volta.
 func _check_way_out(cat: Panther, sockets: Dictionary) -> void:
+	(sockets[Vector2.RIGHT] as DiscSocket).call("_enter", DiscSocket.State.SHUT)
 	for stop: Array in [[Vector2i(14, 4), Vector2.RIGHT], [Vector2i(5, 5), Vector2.LEFT]]:
 		_send_away(cat, stop[0])
 		await _go(DEN + stop[0], stop[1])
@@ -550,7 +561,7 @@ func _check_end(cat: Panther, sockets: Dictionary) -> void:
 	await _hold(BONE_BUTTON, 2)
 	while _bone() and not cat.is_charmed():
 		await _frames(1)
-	_expect("fim: ela está presa pelo frisbee", cat.is_charmed())
+	_expect("fim: o frisbee está preso", cat.is_charmed())
 	cat.health = 1
 	cat.take_hit(1, Vector2.UP)
 	await _frames(2)

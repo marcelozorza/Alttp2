@@ -5,8 +5,10 @@ extends Node2D
 ## frisbee, para a pessoa entender que ela tem que jogar o frisbee ali dentro").
 ##
 ## O frisbee lançado contra um encaixe aberto fica preso nele por HOLD_TIME segundos, e enquanto
-## está preso a pantera só olha para ele e apanha. No fim ele treme, se solta e volta sozinho à
-## mão. O encaixe usado se fecha até outro ser usado, e a luta anda pela sala.
+## está preso a pantera apanha. No fim ele treme, se solta e volta sozinho à mão. O encaixe usado
+## fica fechado, com a tampa de ferro, até os três terem sido usados, e aí os três reabrem juntos
+## (Marcelo, 2026-12-26, depois de vencê-la fácil demais: antes ele reabria com o seguinte). Assim
+## a luta anda pela sala, e sempre há um aberto, porque o último a se fechar abre todos.
 ##
 ## Eles ficam fechados até a pantera acordar, e se fecham de vez com ela vencida. O frisbee
 ## nunca se perde: o encaixe que se fecha solta o que segura.
@@ -106,11 +108,8 @@ func heart() -> Vector2:
 	return global_position - side * ChapterMap.TILE / 4.0
 
 
-## Prende o frisbee. Os outros se abrem.
+## Prende o frisbee.
 func take(disc: Boomerang) -> void:
-	for other: DiscSocket in _all(self):
-		if other._state == State.SHUT:
-			other._enter(State.OPEN)
 	_disc = disc
 	_enter(State.HELD)
 	Lighting.flash(heart(), LIGHT)
@@ -129,10 +128,17 @@ func _physics_process(_delta: float) -> void:
 		if ticks_left() == LOOSE_TICKS:
 			Sfx.play(&"disc_loose", self)
 		if ticks_left() <= 0 or not is_instance_valid(_disc):
-			_free_disc()
-			_enter(State.SHUT)
-			Sfx.play(&"disc_free", self)
+			_let_go()
 	queue_redraw()
+
+
+## Solta o frisbee e se fecha. Quando este era o último aberto, os três reabrem.
+func _let_go() -> void:
+	_free_disc()
+	_enter(State.SHUT)
+	Sfx.play(&"disc_free", self)
+	if _all(self).all(func(socket: DiscSocket) -> bool: return socket._state == State.SHUT):
+		set_all(self, true)
 
 
 ## Se o frisbee vai de encontro à parede dele, encostado nela, na altura da boca.

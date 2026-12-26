@@ -52,7 +52,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Caranguejo** (2026-11-08, 2026-11-12 e 2026-11-13). De pinças levantadas. Sem a casca de gelo, mantém a forma, os espinhos e o tamanho, e só o azul vira o vermelho do corpo.
 - **Colosso** (2026-11-08). Um cérbero preto com casca de pedra.
 - **Sentinela** (2026-11-08 e 2026-11-11). "Um cachorro grande ameaçador", em três camadas que se leem pela cor: estátua de cimento, cinza e rachada, corpo preso no gelo, azul, e a forma original, preta e fogo, de coleira vermelha. As rachaduras da primeira são as mesmas da parede que a bomba abre.
-- **Pantera** (2026-12-26). O chefe do canil. "Em vez de ser aquele cachorro ali, eu quero que ele seja uma pantera", "em vez de outro cachorro". Só fica vulnerável enquanto o frisbee está preso num encaixe da parede, e isso tem de se ver nela: eriçada, investe, e com o frisbee preso, senta e fica de olho nele.
+- **Pantera** (2026-12-26). O chefe do canil. "Em vez de ser aquele cachorro ali, eu quero que ele seja uma pantera", "em vez de outro cachorro". Só fica vulnerável enquanto o frisbee está preso num encaixe da parede, e isso tem de se ver nela: eriçada, investe, e com o frisbee preso, apanha. No mesmo dia, depois de vencê-la: "ficou bem legal, só tá muito fácil. Quando o disco tá preso, ela não fica parada, ela aceita ataque, mas continua se mexendo e atacando". O estado tem de se ler de longe com ela em movimento. O encaixe usado fica "com uma tampa de ferro como você fez" até os três terem sido usados.
 - **Derrota** (2026-11-11). O inimigo vencido some numa nuvem. Antes, "o gato só desaparece".
 - **Ossinho** (2026-11-08). Creme, com a sombra lilás, como na imagem dele.
 
