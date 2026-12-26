@@ -414,7 +414,7 @@ func _on_exit_door_used() -> void:
 		Flow.leave_chapter(get_tree())
 
 
-## As escadarias, no chão, e as escadas entre andares, na parede.
+## As escadarias, na face do chão alto, e as pontas das escadas entre andares.
 func _add_stairs() -> void:
 	for place: Rect2i in map.slot_groups(MapLegend.STAIRWAY):
 		var steps := Stairway.new()
@@ -425,10 +425,9 @@ func _add_stairs() -> void:
 	for character: String in MapLegend.STAIRWELLS:
 		for place: Rect2i in map.slot_groups(character):
 			var well := Stairwell.new()
-			well.position = Vector2(place.position * ChapterMap.TILE)
-			well.size = Vector2(place.size * ChapterMap.TILE)
+			well.position = Vector2(place.get_center().x, place.end.y) * ChapterMap.TILE
 			well.goes_up = place.position not in data.ways_down
-			well.doorway = _map_view.theme_of(place.position).doorway()
+			well.sheet = _map_view.theme_of(place.position).stairwell()
 			_obstacles.add_child(well)
 	_stairwells = Stairwells.new(map, data.ways_down)
 	# Antes do HUD na cena, para o escuro ficar embaixo dele.
@@ -440,8 +439,7 @@ func _add_stairs() -> void:
 ## Leva o Giorgino ao pé da outra ponta de uma escada.
 func _take_stairs(landing: Vector2) -> void:
 	Sfx.play(&"stairs_down" if _stairwells.goes_down(_player) else &"stairs_up")
-	var step_in := Vector2.UP * Stairwells.STEP_IN
-	_stairwells.pass_through(_player, _step_out.bind(landing), step_in)
+	_stairwells.pass_through(_player, _step_out.bind(landing), _stairwells.way_in(_player))
 
 
 func _step_out(landing: Vector2) -> void:

@@ -30,7 +30,8 @@ const RAILED_HOLE := "‡"
 ## alto, que se sobem andando.
 const STAIRWAY := "≡"
 ## Escadas entre andares (world/chapter/stairwells.gd), de 2026-12-24: cada
-## algarismo aparece em dois lugares do mapa, as duas pontas de uma escada.
+## algarismo aparece em dois lugares do mapa, as duas pontas de uma escada, e em cada um enche
+## duas por duas casas do piso, com a parede do norte logo atrás da que sobe (2026-12-26).
 const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"

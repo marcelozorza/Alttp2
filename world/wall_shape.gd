@@ -14,9 +14,9 @@ const BACK_RUN := 3
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
-## As casas que são parede, com as rachadas de pé e as que têm uma escada, as que são sala
-## (chão, buraco ou passagem) e, destas, as de chão. A pintura pergunta por elas milhares de
-## vezes por sala.
+## As casas que são parede, com as rachadas de pé, as que são sala (chão, buraco ou passagem) e,
+## destas, as de chão, com o que fica em volta e embaixo de uma escada entre andares. A pintura
+## pergunta por elas milhares de vezes por sala.
 var _walls := {}
 var _opens := {}
 var _floors := {}
@@ -33,7 +33,7 @@ func _init(map: ChapterMap, rooms: ChapterRooms) -> void:
 	_map = map
 	_rooms = rooms
 	for cell: Vector2i in map.cells:
-		_sort(cell, map.is_wall(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)))
+		_sort(cell, map.is_wall(cell))
 
 
 ## A sala de uma casa.
@@ -57,11 +57,11 @@ func _sort(cell: Vector2i, walled: bool) -> void:
 		_walls[cell] = true
 	elif _map.is_inside(cell):
 		_opens[cell] = true
-		if _map.is_firm(cell):
+		if _map.is_firm(cell) or MapLegend.STAIRWELLS.contains(_map.tile(cell)):
 			_floors[cell] = true
 
 
-## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
+## Verdadeiro na parede, com as rachadas que estão de pé.
 func is_wall(cell: Vector2i) -> bool:
 	return _walls.has(cell)
 

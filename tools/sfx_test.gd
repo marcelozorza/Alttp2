@@ -399,7 +399,7 @@ func _check_block() -> void:
 ## A escada soa para o lado a que leva. O buraco do andar de baixo, que não fere, soa
 ## diferente do que fere.
 func _check_floors() -> void:
-	await _go(Vector2i(8, 2))
+	await _go(Vector2i(17, 8))
 	await _expect_steps("escada que desce", [&"stairs_down"], [&"stairs_up"])
 	await _expect_steps("escada que sobe", [&"stairs_up"], [&"stairs_down"])
 	await _go(Vector2i(9, 8))

@@ -32,8 +32,7 @@ const PIER_INSET := 0.25
 const PIER_SIDE := 6.0
 ## Altura do topo da parede na casa da face, em pixels do mundo.
 const CAP_HEIGHT := 8.0
-## Quanto a ombreira de um portão ou de uma escada entre andares passa do vão dela, em
-## pixels do mundo.
+## Quanto a ombreira de um portão passa do vão dele, em pixels do mundo.
 const JAMB := 14.0 * ArtTexture.PIXEL
 ## Do lado da casa de um objeto alto ao do desenho dele, com folga, em pixels do mundo.
 const TALL_SIDE := 4.0
@@ -127,8 +126,7 @@ var _columns := {}
 ## O lugar de cada tocha, bandeira e janela, em pixels do mundo. No fim entram os das peças
 ## grandes, das luminárias dos lados e dos enfeites de canto.
 var _hung: Array[Rect2] = []
-## E das casas de portão e de escada entre andares, com as ombreiras, e das dos encaixes do
-## frisbee.
+## E das casas de portão, com as ombreiras, e das dos encaixes do frisbee.
 var _arches: Array[Rect2] = []
 var _sockets: Array[Rect2] = []
 
@@ -143,7 +141,7 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 		_raise_pedestals(shape)
 	railing = Railing.new(shape, area, look.railing, _plinths)
 	for cell: Vector2i in ChapterMap.cells_in(area):
-		if map.is_locked(cell) or MapLegend.STAIRWELLS.contains(map.tile(cell)):
+		if map.is_locked(cell):
 			var arch := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
 	for place: Rect2i in DiscSocket.places_in(map, area).values():
@@ -488,8 +486,8 @@ static func _cells_before(place: Rect2, y: int) -> Array[Vector2i]:
 	return ChapterMap.cells_in(Rect2i(from, y, to - from + 1, 1))
 
 
-## Verdadeiro onde há um encaixe do frisbee, ou onde a ombreira de um portão ou de uma escada
-## taparia o que se pusesse ali.
+## Verdadeiro onde há um encaixe do frisbee, ou onde a ombreira de um portão taparia o que se
+## pusesse ali.
 func _meets_arch(place: Rect2) -> bool:
 	return _arches.any(place.intersects) or _sockets.any(place.intersects)
 

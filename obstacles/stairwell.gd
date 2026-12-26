@@ -1,35 +1,44 @@
 class_name Stairwell
 extends StaticBody2D
-## Uma ponta de uma escada entre andares: um vão na parede do norte, dentro do arco dos
-## portões, com degraus que sobem para a luz ou que descem para o escuro (2026-12-24).
+## Uma ponta de uma escada entre andares (2026-12-26): o buraco no chão, com degraus em
+## caracol que descem para o escuro, ou a mesma escada em pé, que sobe rente à parede do
+## norte e acaba na altura do muro. Nenhuma das duas tem luz: a do arco que havia na parede
+## parecia vir de fora.
 ##
-## O vão é sólido, como a parede. O Giorgino passa por ele quando anda para o norte
-## contra os degraus, e quem percebe é world/chapter/stairwells.gd. A origem fica no
-## canto superior esquerdo.
+## Ela é sólida. O Giorgino passa por ela quando anda para o norte contra a entrada, e quem
+## percebe é world/chapter/stairwells.gd. A origem fica no meio da base das quatro casas que ela
+## ocupa.
 
-## A luz que vem do andar de cima: cor, alcance e altura acima do chão.
-const LIGHT := Color(0.40, 0.48, 0.58)
-const REACH := 84.0
-const LIGHT_HEIGHT := 26.0
+## O contorno da guarda, em pixels do mundo a partir do pé dela: redondo nos cantos, para se dar a
+## volta sem esbarrar no vazio, e reto na frente, onde o círculo faria escorregar para o lado quem
+## chega e segue apertando para o norte.
+const OUTLINE: Array[Vector2] = [
+	Vector2(-20.0, -1.0),
+	Vector2(20.0, -1.0),
+	Vector2(32.0, -18.0),
+	Vector2(32.0, -42.0),
+	Vector2(20.0, -56.0),
+	Vector2(-20.0, -56.0),
+	Vector2(-32.0, -42.0),
+	Vector2(-32.0, -18.0),
+]
+## Quanto a entrada da que sobe fica ao leste do meio, em pixels do mundo. A do buraco fica no
+## meio.
+const CLIMB_ASIDE := 8.0 * ArtTexture.PIXEL
 
-## Tamanho em pixels.
-var size := Vector2(64.0, 32.0)
 ## Leva para cima ou para baixo.
 var goes_up := true
-## O arco, da pedra do tema da sala.
-var doorway: SpriteSheet
+## As duas pontas, na pedra e no piso do tema da sala.
+var sheet: SpriteSheet
 
 
 func _ready() -> void:
-	add_child(BoxShape.make(size, size / 2.0))
-	if goes_up:
-		Lighting.add(self, REACH, LIGHT, 0.0, _foot() + Vector2.UP * LIGHT_HEIGHT)
+	var rim := ConvexPolygonShape2D.new()
+	rim.points = PackedVector2Array(OUTLINE)
+	var shape := CollisionShape2D.new()
+	shape.shape = rim
+	add_child(shape)
 
 
 func _draw() -> void:
-	doorway.draw(self, doorway.frame(&"stairs_up" if goes_up else &"stairs_down", 0), _foot())
-
-
-## O meio da base do vão.
-func _foot() -> Vector2:
-	return Vector2(size.x / 2.0, size.y)
+	sheet.draw(self, sheet.frame(&"up" if goes_up else &"down", 0), Vector2.ZERO)
