@@ -1,14 +1,15 @@
 extends PlayTest
-## Sair de uma dungeon e voltar, e cair no chefe e tentar de novo, rodado pelo Godot sem
+## Sair de uma dungeon e voltar, e cair nela e tentar de novo, rodado pelo Godot sem
 ## tela junto com o teste de fumaça (tools/run_smoke_test.sh):
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/return_test.tscn
 ##
 ## "Tudo fica como deixei" (Marcelo, 2026-11-13). Em cada dungeon, resolve metade
 ## do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
-## resolve o resto, vence o chefe e compara outra vez. Depois, a derrota antes do
-## chefe: com a partida salva, volta ao que era ao salvar, e sem ela, ao começo. No
-## fim, no modo original, a derrota no chefe de cada dungeon, que mantém tudo.
+## resolve o resto, vence o chefe e compara outra vez. Depois, no modo original, a
+## derrota em cada dungeon, no meio dela e no chefe, que mantém tudo. O recomeço do
+## zero, guardado em DungeonState.starts_over, também é conferido: no modo original
+## volta ao que era ao entrar, e na semente, ao que era ao salvar ou ao começo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -39,8 +40,8 @@ func _run() -> void:
 	await _check_defeat()
 	await _check_original()
 	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
-		await _check_boss_defeat(number)
-	await _check_seed_boss_defeat()
+		await _check_kept_defeat(number)
+	await _check_seed_kept_defeat()
 	await _finish_checks("VOLTA")
 
 
@@ -237,6 +238,7 @@ func _noisy() -> bool:
 
 
 func _check_defeat() -> void:
+	DungeonState.starts_over = true
 	await _begin(SEED)
 	await _enter(1)
 	await _solve(2)
@@ -262,6 +264,7 @@ func _check_defeat() -> void:
 	)
 	await _enter(1)
 	_compare("derrota sem nada salvo", fresh)
+	DungeonState.starts_over = false
 
 
 ## O Giorgino cai, a tela de derrota aparece e ele volta ao mundo.
@@ -290,27 +293,32 @@ func _check_original() -> void:
 	_compare("modo original, saída no meio", fresh)
 
 
-# --- Derrota no chefe -----------------------------------------------------
+# --- Derrota que mantém a dungeon -----------------------------------------
 
 
-## No modo original, quem cai antes do chefe recomeça do zero. Quem cai na sala dele acha
-## tudo como deixou, renasce na entrada com a vida cheia, e o chefe está inteiro. Quem
-## volta para outra tentativa e cai no caminho também não perde nada.
-func _check_boss_defeat(number: int) -> void:
+## Quem cai acha tudo como deixou e renasce na entrada com a vida cheia, com metade da
+## dungeon resolvida, na sala do chefe e no caminho da outra tentativa. O chefe está inteiro.
+func _check_kept_defeat(number: int) -> void:
 	await _leave()
 	Progress.start_new()
 	await _enter(number)
-	var what := "%s, derrota no chefe" % _name()
+	var what := "%s, derrota" % _name()
 	var start := _player.global_position
 	var fresh := _portrait()
 	await _solve(1)
-	_chapter.rooms.visited.erase(_boss_room())
+	DungeonState.starts_over = true
 	await _fall_and_retry()
-	_compare("%s, antes dele" % what, fresh)
+	DungeonState.starts_over = false
+	_compare("%s com recomeço do zero" % what, fresh)
+	await _solve(2)
+	await _frames(SETTLE)
+	var half := _portrait()
+	await _fall_and_retry()
+	_compare_kept("%s no meio" % what, half, fresh)
 	await _solve(1)
 	await _place(_floor_of(_boss_room()))
 	var kept := _portrait()
-	for round_name: String in ["na sala", "no caminho de volta"]:
+	for round_name: String in ["no chefe", "no caminho de volta"]:
 		var ticks := _chapter.elapsed_ticks
 		await _fall_and_retry()
 		_compare_kept("%s, %s" % [what, round_name], kept, fresh)
@@ -333,16 +341,16 @@ func _check_boss_defeat(number: int) -> void:
 
 
 ## Numa semente vale o mesmo, e nada volta ao salvamento.
-func _check_seed_boss_defeat() -> void:
+func _check_seed_kept_defeat() -> void:
 	await _begin(SEED)
 	await _enter(1)
 	var fresh := _portrait()
-	await _solve(1)
-	await _place(_floor_of(_boss_room()))
+	await _solve(2)
+	await _frames(SETTLE)
 	var kept := _portrait()
 	await _fall_and_retry()
-	_compare_kept("semente, derrota no chefe", kept, fresh)
-	await _come_back("semente, depois da derrota no chefe")
+	_compare_kept("semente, derrota", kept, fresh)
+	await _come_back("semente, depois da derrota")
 
 
 func _boss_room() -> Rect2i:

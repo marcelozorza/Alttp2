@@ -126,14 +126,6 @@ func boss_alive(room: Rect2i) -> Boss:
 	return null
 
 
-## Se o personagem já entrou na sala do chefe.
-func met_boss() -> bool:
-	for room: Rect2i in visited:
-		if actors.get(room, []).any(func(actor: Node) -> bool: return actor is Boss):
-			return true
-	return false
-
-
 ## Desenho de cada inimigo e chefe que está à vista numa sala.
 func foe_arts(room: Rect2i) -> Array[CreatureArt]:
 	var arts: Array[CreatureArt] = []

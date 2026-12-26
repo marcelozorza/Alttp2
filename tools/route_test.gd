@@ -11,7 +11,9 @@ extends PilotTest
 ## salas com casas presas (as barreiras do cristal fechadas no fim dão falso
 ## alarme), e "inimigos" deixa os inimigos no mapa, que o piloto só tira do
 ## caminho com a espada quando empaca neles (rudimentar: trava por luta, não
-## por mapa).
+## por mapa). E "mortes" derruba o Giorgino depois de cada baú: ele renasce na entrada,
+## com a dungeon como ficou, e tem de chegar ao baú seguinte dali, sem teletransporte,
+## para provar que a derrota não prende ninguém.
 ##
 ## Para cada capítulo, segue a rota de tools/route_plans.gd, de baú em baú até
 ## a sala do chefe, só pelos botões, como o jogador faria. O caminho entre dois
@@ -79,6 +81,12 @@ var _flap_tick := -1000
 ## Com "inimigos" na linha de comando, os inimigos ficam, e o piloto os tira
 ## do caminho com a espada.
 var _keep_enemies := false
+## Com "mortes", o Giorgino cai depois de cada baú.
+var _dies := false
+## Um passo que não conta como trecho.
+var _is_rehearsal := false
+## Casas em que o piloto empacou nesta caminhada, como a que o vento não deixa alcançar.
+var _avoided := {}
 
 
 func _run() -> void:
@@ -88,6 +96,8 @@ func _run() -> void:
 			chosen = [argument.to_int()]
 		elif argument == "inimigos":
 			_keep_enemies = true
+		elif argument == "mortes":
+			_dies = true
 	for number: int in chosen:
 		await _play(number)
 	await _finish("ROTA: %d trechos, %d falhas" % [_total_legs, _total_stalls])
@@ -97,6 +107,26 @@ func _run() -> void:
 func _play(number: int) -> void:
 	RunSettings.chapter = number
 	Loadout.reset()
+	await _begin(number)
+	_legs = 0
+	_stalls = 0
+	_falls = 0
+	print("== capítulo %d" % number)
+	if _dies:
+		await _play_dying(number)
+	else:
+		for step: Array in RoutePlans.route(number):
+			await _step(step)
+	if OS.get_cmdline_user_args().has("varredura"):
+		_sweep()
+	print("CAPÍTULO %d: %d trechos, %d travas, %d quedas" % [number, _legs, _stalls, _falls])
+	_total_legs += _legs
+	_total_stalls += _stalls
+	await _close()
+
+
+## Abre a dungeon, sem ninguém no caminho do piloto.
+func _begin(number: int) -> void:
 	await _open_chapter(ChapterData.load_number(number))
 	# Sem ossinho sorteado: a guia não pode pegar um no lugar da estaca.
 	_chapter.bone_drop_chance = 0
@@ -109,17 +139,42 @@ func _play(number: int) -> void:
 	_query.exclude = [_player.get_rid()]
 	if not _keep_enemies:
 		_clear_enemies()
-	_legs = 0
-	_stalls = 0
-	_falls = 0
-	print("== capítulo %d" % number)
+
+
+## A rota com uma derrota depois de cada baú. Da entrada, o piloto tenta ir direto ao baú
+## seguinte. Sem caminho, repete os passos da rota até ali, como o golpe no cristal, que
+## a derrota desfaz.
+func _play_dying(number: int) -> void:
+	var steps: Array = []
 	for step: Array in RoutePlans.route(number):
+		if step[0] != "chest" and step[0] != "boss":
+			steps.append(step)
+			continue
+		_is_rehearsal = true
 		await _step(step)
-	if OS.get_cmdline_user_args().has("varredura"):
-		_sweep()
-	print("CAPÍTULO %d: %d trechos, %d travas, %d quedas" % [number, _legs, _stalls, _falls])
-	_total_legs += _legs
-	_total_stalls += _stalls
+		for _try: int in 2:
+			if _has_done(step):
+				break
+			for before: Array in steps:
+				await _step(before)
+			await _step(step)
+		_is_rehearsal = false
+		_leg("da entrada até %s" % str(step), _has_done(step), _why)
+		if step[0] == "chest":
+			DungeonState.keep(_chapter)
+			await _close()
+			await _begin(number)
+
+
+func _has_done(step: Array) -> bool:
+	if step[0] == "chest":
+		return _chapter.chests().any(
+			func(chest: Chest) -> bool: return chest.location_id == step[1] and chest.is_open
+		)
+	return _chapter.rooms.boss_alive(_chapter.rooms.current) != null
+
+
+func _close() -> void:
 	_release_all()
 	_chapter.queue_free()
 	await _frames(10)
@@ -202,6 +257,8 @@ func _step(step: Array) -> void:
 			await _push(step[1], step[2], step[3])
 		"hold":
 			await _hold_toward(step[1], step[2])
+		"until":
+			await _hold_until(step[1], step[2])
 		"wait":
 			await _frames(step[1])
 		"expect":
@@ -214,6 +271,10 @@ func _step(step: Array) -> void:
 
 ## Registra o fim de um trecho.
 func _leg(what: String, passed: bool, why := "") -> void:
+	if _is_rehearsal:
+		if not passed:
+			print("  ensaio: %s (%s), Giorgino em %s" % [what, why, _here()])
+		return
 	_legs += 1
 	if passed:
 		print("ok: %s" % what)
@@ -371,6 +432,20 @@ func _hold_toward(dir: Vector2i, ticks: int) -> void:
 	_leg("segurar %s por %d ticks, Giorgino em %s" % [dir, ticks, _here()], true)
 
 
+## Segura uma direção até a linha ou a coluna da casa: no gelo e no vento, o embalo da
+## chegada muda, e o tempo não diz onde ele está.
+func _hold_until(cell: Vector2i, dir: Vector2i) -> void:
+	_release_all()
+	Input.action_press(_action_for(dir))
+	var ahead := Vector2(dir)
+	for _i: int in 180:
+		if (_player.global_position - _center(cell)).dot(ahead) >= 0.0:
+			break
+		await _frames(1)
+	_release_all()
+	_leg("segurar %s até %s, Giorgino em %s" % [dir, cell, _here()], true)
+
+
 ## Confere se as portas de mecanismo de um tipo estão abertas na sala da casa.
 func _expect_open(cell: Vector2i, kind: ChapterMap.Block) -> void:
 	var room := _chapter.rooms.of_cell(cell)
@@ -437,9 +512,14 @@ func _settle_tools() -> void:
 		await _frames(1)
 
 
+## Solta tudo e, de um degrau que acabou de descer, espera o chão: no ar nenhum item sai.
 func _stop() -> void:
 	_release_all()
 	await _frames(4)
+	for _i: int in 60:
+		if not _player.leap.is_airborne():
+			break
+		await _frames(1)
 
 
 func _action_for(dir: Vector2i) -> StringName:
@@ -455,6 +535,8 @@ func _action_for(dir: Vector2i) -> StringName:
 ## Põe o Giorgino na primeira casa livre da lista, depois de uma trava.
 func _teleport_near(cells: Array) -> void:
 	_release_all()
+	if _dies:
+		return
 	_scan()
 	for cell: Vector2i in cells:
 		if _grid.get(cell, Cell.SOLID) == Cell.FLOOR:
@@ -672,6 +754,8 @@ func _plan(targets: Array[Vector2i]) -> Array:
 			var flying: bool = key[1]
 			for move: Array in _moves(cell, flying):
 				var next: Vector2i = move[0]
+				if _avoided.has(next):
+					continue
 				var above_pit: bool = _grid[next] in [Cell.HOLE, Cell.DROP]
 				var next_flying: bool = move[2] == Move.FLY and above_pit
 				var next_key := [next, next_flying]
@@ -701,6 +785,7 @@ func _unwind(back: Dictionary, key: Array) -> Array:
 ## Leva o Giorgino a uma das casas. Refaz o caminho quando ele empaca ou cai.
 func _travel(targets: Array[Vector2i]) -> bool:
 	_why = ""
+	_avoided.clear()
 	for _attempt: int in REPLANS:
 		if _here() in targets:
 			return true
@@ -798,6 +883,7 @@ func _walk_to(cell: Vector2i, path: Array, index: int) -> bool:
 				)
 				_debug_stall(offset)
 				_release_all()
+				_avoided[cell] = true
 				return false
 	return false
 
