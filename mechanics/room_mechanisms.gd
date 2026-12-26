@@ -262,7 +262,7 @@ func _on_plate_ticked(left: int, room: Rect2i) -> void:
 
 
 ## Abre à vista de quem joga (world/chapter/door_reveal.gd), com a vinheta quando jingle. closing
-## são as que fecham junto. As de longe, de um cristal que vale para a dungeon inteira, só abrem.
+## são as que fecham junto. As de longe, de um guizo que vale para a dungeon inteira, só abrem.
 func _open(
 	room: Rect2i,
 	kind: ChapterMap.Block,

@@ -38,7 +38,7 @@ var _light: Lighting.Source
 
 
 func _ready() -> void:
-	# O osso bumerangue e a guia retrátil procuram os ossinhos soltos por
+	# O frisbee e a guia retrátil procuram os ossinhos soltos por
 	# este grupo.
 	add_to_group("bone_drops")
 	_born_tick = Clock.tick
