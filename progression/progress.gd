@@ -140,6 +140,11 @@ static func all_done() -> bool:
 	return true
 
 
+## Verdadeiro numa partida do modo randomizado.
+static func is_randomized() -> bool:
+	return active and seed != 0
+
+
 ## O capítulo 1 está sempre aberto. Cada um dos outros abre quando o anterior
 ## foi vencido. No modo randomizado, todos abrem de início. Uma entrada do
 ## mundo para um capítulo que ainda não está em ChapterData.SOURCES nunca abre.
@@ -151,7 +156,7 @@ static func is_open(chapter: int) -> bool:
 
 ## Item de um baú: o da seed no modo randomizado, senão o da tabela linear.
 static func item_at(chapter: int, location: String, linear_item: int) -> int:
-	if active and seed != 0 and seed_items.has(chapter):
+	if is_randomized() and seed_items.has(chapter):
 		return seed_items[chapter].get(location, linear_item)
 	return linear_item
 

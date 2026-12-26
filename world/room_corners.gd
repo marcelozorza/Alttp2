@@ -22,8 +22,6 @@ const HUNG: Array[StringName] = [
 const PIER_REACH := 24.0
 ## Duas quinas a menos disto uma da outra, dos dois lados de uma parede fina, levam uma peça só.
 const APART := 2.0 * TileAtlas.TILE
-## O que a aba das chaves (ui/hud.gd) cobre no alto da sala, a partir do canto dela.
-const KEYS := Rect2(0.0, -8.0, 68.0, 36.0)
 
 var pieces: Array[Piece] = []
 
@@ -49,7 +47,6 @@ func _init(map: ChapterMap, shape: WallShape, decor: RoomDecor, taken: Array[Rec
 	_map = map
 	_shape = shape
 	_look = decor.look
-	var keys := Rect2(KEYS.position + Vector2(decor.area.position) * TileAtlas.TILE, KEYS.size)
 	for cell: Vector2i in ChapterMap.cells_in(decor.area):
 		# Quase todas as casas ficam de fora já aqui, longe das paredes dos lados.
 		if not (map.is_wall(cell + Vector2i.LEFT) or map.is_wall(cell + Vector2i.RIGHT)):
@@ -58,7 +55,7 @@ func _init(map: ChapterMap, shape: WallShape, decor: RoomDecor, taken: Array[Rec
 			continue
 		for side: Vector2i in SIDES:
 			if _is_corner(cell, side) and CellLot.chance(cell + side, CHANCE_SALT) < DRESSED:
-				_dress(cell, side, decor, taken, keys)
+				_dress(cell, side, decor, taken)
 
 
 ## Pinta as peças, cada uma a partir da quina dela. A parede do sul esconde a face enquanto
@@ -103,9 +100,7 @@ func _has_back(cell: Vector2i, side: Vector2i) -> bool:
 
 
 ## Põe no canto a primeira peça que cabe nele e no limite das pequenas (PieceTurns.fresh).
-func _dress(
-	cell: Vector2i, side: Vector2i, decor: RoomDecor, taken: Array[Rect2], keys: Rect2
-) -> void:
+func _dress(cell: Vector2i, side: Vector2i, decor: RoomDecor, taken: Array[Rect2]) -> void:
 	var spot := Vector2(cell + (side + Vector2i.ONE) / 2) * TileAtlas.TILE
 	if pieces.any(func(one: Piece) -> bool: return one.spot.distance_to(spot) < APART):
 		return
@@ -122,7 +117,7 @@ func _dress(
 		piece.spot = spot
 		piece.place = _look.corner_sheet.bounds(piece.frame)
 		piece.place.position += spot
-		if piece.place.intersects(keys) or taken.any(piece.place.intersects):
+		if taken.any(piece.place.intersects):
 			continue
 		# Do meio da peça, porque cada canto a puxa para um lado.
 		var middle := piece.place.get_center() / TileAtlas.TILE

@@ -62,7 +62,7 @@ func _ready() -> void:
 	_note.visible = false
 	_block.add_child(_note)
 	_buttons.append(MenuKit.button(RETRY, _on_retry))
-	_buttons.append(MenuKit.button("Menu" if _seed_mode() else exit_text, _on_exit))
+	_buttons.append(MenuKit.button("Menu" if Progress.is_randomized() else exit_text, _on_exit))
 	var column := MenuKit.panel_column(_block, PADDING)
 	_panel = column.get_parent()
 	for button: Button in _buttons:
@@ -105,7 +105,7 @@ func _settle() -> void:
 	_keeps_dungeon = chapter != null and not DungeonState.starts_over
 	if _keeps_dungeon:
 		_tell("Itens, portas e baús ficam.")
-	elif _seed_mode():
+	elif Progress.is_randomized():
 		_tell("Você volta de onde salvou." if SaveGame.has_rewind() else "Você volta ao começo.")
 		_buttons[0].text = "Continuar"
 		SaveGame.rewind()
@@ -152,18 +152,14 @@ func _on_retry() -> void:
 	if _keeps_dungeon:
 		DungeonState.keep(Chapter.find(get_tree()))
 		Flow.restart_scene(get_tree())
-	elif _seed_mode():
+	elif Progress.is_randomized():
 		SaveGame.reopen(get_tree())
 	else:
 		Flow.restart_scene(get_tree())
 
 
 func _on_exit() -> void:
-	if exit_to_title or _seed_mode():
+	if exit_to_title or Progress.is_randomized():
 		Flow.go_to_title(get_tree())
 	else:
 		Flow.leave_chapter(get_tree())
-
-
-static func _seed_mode() -> bool:
-	return Progress.active and Progress.seed != 0

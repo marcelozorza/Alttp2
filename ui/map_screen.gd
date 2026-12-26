@@ -5,8 +5,8 @@ extends CanvasLayer
 ## o jogo enquanto está aberta. O mesmo botão, ou o de pausa, fecha.
 ##
 ## O botão de pausa abre a mesma tela como pausa (pedido de Marcelo em
-## 2026-11-08): o mapa à esquerda e, no painel da direita, o título "Pausa", o
-## modo de jogo, a semente, os botões do menu de pausa e a legenda. Aberta pelo
+## 2026-11-08): o mapa à esquerda e, no painel da direita, o título "Pausa", o modo de
+## jogo, a semente, o tempo jogado, os botões do menu de pausa e a legenda. Aberta pelo
 ## botão de mapa, o painel mostra só o título "Mapa", o modo e a legenda.
 ##
 ## O mapa é um pergaminho aberto sobre o piso da dungeon. As salas em que o
@@ -37,7 +37,7 @@ const SHADOW := Color(0.05, 0.03, 0.08, 0.45)
 const PAPER_DROP := Vector2(4.0, 6.0)
 const ROOM_DROP := Vector2(2.0, 2.0)
 
-## Altura de cada linha embaixo do título: o capítulo e a semente.
+## Altura de cada linha embaixo do título: o capítulo, a semente e o tempo jogado.
 const SUBTITLE_LINE := 14.0
 const LEGEND_LINE := 15.0
 ## Na pausa a legenda divide o painel com os botões e o volume. Com linhas mais baixas que
@@ -206,18 +206,21 @@ func _build_buttons() -> void:
 
 
 func _seed_text() -> String:
-	return "Semente %06d" % Progress.seed if Progress.active and Progress.seed != 0 else ""
+	return "Semente %06d" % Progress.seed if Progress.is_randomized() else ""
 
 
-## O capítulo e a semente, na mesma linha quando os dois cabem no painel.
+## O capítulo e a semente, na mesma linha quando os dois cabem no painel, e, na pausa, o
+## tempo jogado.
 func _subtitles() -> PackedStringArray:
 	var mode := Chapter.find(get_tree()).mode_text()
-	if _seed_text().is_empty():
-		return [mode]
-	var both := mode + "  " + _seed_text()
-	if Fonts.width_of(Fonts.SMALL, both) <= PANEL.size.x - LEGEND_MARGIN:
-		return [both]
-	return [mode, _seed_text()]
+	var lines: PackedStringArray = [mode]
+	if _seed_text():
+		var both := mode + "  " + _seed_text()
+		var fits := Fonts.width_of(Fonts.SMALL, both) <= PANEL.size.x - LEGEND_MARGIN
+		lines = [both] if fits else [mode, _seed_text()]
+	if _as_pause:
+		lines.append(PauseMenu.played_text(get_tree()))
+	return lines
 
 
 func _on_exit() -> void:

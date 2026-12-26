@@ -24,9 +24,8 @@ const TORCH_GAP := 2.6
 const SIDE_RUN := 4
 const SIDE_REACH := 6.0
 const SIDE_LIFT := 18.0
-## Do lado da sala ao meio da primeira tocha do alto, em casas. Mais perto, ela
-## ficaria cortada pela aba das chaves (ui/hud.gd).
-const KEYS_TAB := 2.62
+## Do lado da sala ao meio da primeira tocha do alto, em casas, para o canto ficar livre.
+const CORNER_ROOM := 2.62
 ## Do fim do trecho ao meio da coluna que fica na ponta, em casas, e do lado da casa a
 ## qualquer uma, que fica no meio dela, em pixels do mundo.
 const PIER_INSET := 0.25
@@ -363,11 +362,11 @@ static func _bays_in(length: int) -> int:
 	return int(length / BAY) | 1
 
 
-## O meio de um vão, em casas. Os da parede do norte ficam longe da aba das chaves.
+## O meio de um vão, em casas. Os da parede do norte ficam longe do canto.
 func _middle_of(wall: Rect2i, bay: int, bays: int) -> float:
 	var x := wall.position.x + (bay + 0.5) * wall.size.x / bays
 	if wall.position.y == area.position.y:
-		x = clampf(x, area.position.x + KEYS_TAB, area.end.x - KEYS_TAB)
+		x = clampf(x, area.position.x + CORNER_ROOM, area.end.x - CORNER_ROOM)
 	return x
 
 

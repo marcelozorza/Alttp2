@@ -15,6 +15,8 @@ const CHANGE := 70
 const DEFEAT := 130
 ## Vezes que uma tecla segurada se repete.
 const REPEATS := 8
+## Uma partida do modo randomizado.
+const SEED := 123456
 ## Um ponto da tela sem botão nenhum.
 const NOWHERE := Vector2(40.0, 330.0)
 ## Os shaders que já estão na tela quando a cortina abre: os da janela, do título, do mundo
@@ -50,6 +52,8 @@ func _run() -> void:
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
+	for number: int in [0, SEED]:
+		await _check_clock(number)
 	await _finish_checks("MENUS")
 
 
@@ -212,6 +216,44 @@ func _check_hints() -> void:
 		Flow.open(get_tree(), Flow.TITLE_SCENE)
 		await _frames(CHANGE)
 		_expect("o título devolve as dicas", RunSettings.hints)
+
+
+## O cronômetro só fica na tela no modo randomizado, à esquerda das chaves, e a pausa mostra
+## o tempo jogado nos dois modos, parado (pedidos de Marcelo em 2026-12-26).
+func _check_clock(number: int) -> void:
+	if number:
+		Progress.start_seed(number)
+	else:
+		Progress.start_new()
+	RunSettings.chapter = 1
+	for path: String in [Flow.OVERWORLD_SCENE, Flow.CHAPTER_SCENE]:
+		var what := "%s, %s" % ["randomizado" if number else "jogo normal", path.get_file()]
+		Progress.run_ticks = 3725 * Engine.physics_ticks_per_second
+		Flow.open(get_tree(), path)
+		await _frames(CHANGE)
+		_enter_chapter()
+		var hud := _scene().get_node(^"HudLayer/Hud")
+		var hundredths: Array = hud.get("_hundredths").get("_shown")
+		_expect("%s: cronômetro na tela" % what, hundredths.is_empty() == (number == 0))
+		if _chapter:
+			var clock: Array = hud.get("_clock").get("_shown")
+			var keys: float = hud.call("_keys_width", 0, 0)
+			_expect("%s: à esquerda das chaves" % what, clock[1] < hud.get("BAR_END").x - keys)
+		await _key(KEY_ESCAPE)
+		var told := _told_time()
+		_expect("%s: a pausa diz o tempo jogado: %s" % [what, told], told.contains("1:02:0"))
+		await _frames(CHANGE)
+		_expect("%s: e ele fica parado" % what, _told_time() == told)
+		await _key(KEY_ESCAPE)
+
+
+## O tempo que a pausa mostra, no mundo ou ao lado do mapa da dungeon.
+func _told_time() -> String:
+	if _chapter:
+		var map := get_tree().get_first_node_in_group("map_screen") as MapScreen
+		return map.call("_subtitles")[-1] if map.visible else ""
+	var menu := _scene().find_children("*", "PauseMenu", true, false)[0] as PauseMenu
+	return (menu.get("_played") as Label).text if menu.visible else ""
 
 
 func _has_plates() -> bool:

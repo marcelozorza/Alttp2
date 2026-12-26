@@ -248,7 +248,7 @@ func _move_camera() -> void:
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
 ## voltar. No modo original, sair no meio perde o que foi feito nela.
 func _keeps_dungeon() -> bool:
-	return Progress.active and Progress.seed != 0
+	return Progress.is_randomized()
 
 
 ## Ao sair da cena com o personagem vivo, guarda como a dungeon ficou. Morto,

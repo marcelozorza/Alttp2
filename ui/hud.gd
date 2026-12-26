@@ -1,7 +1,8 @@
 extends Control
-## HUD. No alto, numa barra, a vida e, no capítulo, o número do capítulo e o
-## cronômetro. Sob a barra, numa aba, o contador de chaves pequenas, sempre à
-## vista, mesmo em zero, e a chave grande depois de encontrada. No canto
+## HUD. No alto, numa barra, a vida e, no capítulo, o nome do capítulo e, na ponta
+## direita, o contador de chaves pequenas, sempre à vista, mesmo em zero, com a chave
+## grande depois de encontrada. No modo randomizado, o cronômetro entra à esquerda das
+## chaves, que ficam no mesmo lugar (pedidos de Marcelo em 2026-12-26). No canto
 ## inferior direito, os quatro botões de face do controle num losango, cada um
 ## na posição do botão, com o ícone do que ele faz, e o L e o R nos cantos de
 ## cima, com a letra. No canto inferior esquerdo, no capítulo, o minimapa das
@@ -14,8 +15,8 @@ extends Control
 ## a uma, e o botão escurece quando elas acabam. As cargas que voltam acendem em
 ## branco, e o botão apertado afunda.
 ##
-## O cronômetro mostra, no jogo contínuo, o tempo do jogo inteiro desde o Novo
-## jogo, e no treino o do capítulo (pedidos de Marcelo em 2026-11-07).
+## O cronômetro mostra o tempo da partida inteira. Fora do modo randomizado, esse
+## tempo só aparece na pausa.
 ##
 ## Cada parte é um HudPanel. Aqui se junta o que ela mostra (as funções que
 ## terminam em _state) e se desenha isso (as funções _draw_).
@@ -23,8 +24,6 @@ extends Control
 const BAR := preload("res://art/ui_bar.res")
 const CHARGES := preload("res://art/charges.res")
 const SELECT_TAB := preload("res://art/select_tab.res")
-## Altura da aba das chaves, pendurada sob a barra, embaixo dos corações.
-const KEYS_TAB_HEIGHT := 30.0
 ## Chave e número apagados, quando não há nenhuma.
 const NO_KEY_TINT := Color(0.62, 0.62, 0.68, 1.0)
 ## Do meio do ícone de uma chave ganha à cintilação dela.
@@ -84,13 +83,22 @@ const BODY_MARGIN := 8.0
 ## que só encosta num painel se vê bem.
 const TOUCHED: Array[StringName] = [&"crystal", &"plate", &"torch", &"eye", &"pinwheel"]
 const TOUCHED_CORE := Rect2(-8.0, -12.0, 16.0, 16.0)
-## Fim e linha do cronômetro, a largura dos centésimos dele, em que os
-## algarismos têm todos a mesma, a folga até o nome da dungeon e a que há em volta do
-## texto, no rebaixo da barra.
-const CLOCK_AT := Vector2(624.0 - ArtTexture.PIXEL, 17.0 - 2.0 * ArtTexture.PIXEL)
+## Fim do que se escreve na barra e a linha dele, a folga que há em volta do texto num
+## rebaixo dela e a que há entre dois rebaixos.
+const BAR_END := Vector2(624.0 - ArtTexture.PIXEL, 17.0 - 2.0 * ArtTexture.PIXEL)
+const SLOT_MARGIN := 6.0
+const SLOT_GAP := 4.0
+## A largura do ícone de uma chave, com a folga até o que vem depois dele.
+const KEY_WIDTH := 22.0
+const BOSS_KEY_WIDTH := 26.0
+## Metade do ícone de uma chave.
+const KEY_HALF := 8.0
+## A largura dos centésimos do cronômetro, em que os algarismos têm todos a mesma, e a folga
+## dele até o nome da dungeon.
 const HUNDREDTHS_WIDTH := 16.0
 const CLOCK_GAP := 16.0
-const CLOCK_MARGIN := 6.0
+## No lugar dos segundos, fora do modo randomizado: só o nome da dungeon.
+const NO_CLOCK := -1
 
 ## Ligado, desenha a barra de fundo do capítulo, que esconde a sala vizinha.
 @export var show_bar := false
@@ -159,18 +167,15 @@ func _refresh() -> void:
 			_hint.show_values(_hint_state(player))
 		return
 	var chapter := Chapter.find(get_tree())
-	if chapter or Progress.active:
-		var ticks := Progress.run_ticks if Progress.active else chapter.elapsed_ticks
-		_clock.show_values([chapter, ticks / Engine.physics_ticks_per_second])
-		_hundredths.show_values([GameMath.hundredths(ticks)])
 	if player:
 		_health.show_life(player.health, player.max_health)
 		if chapter:
 			_small_keys.follow(player.keys)
 			_boss_keys.follow(int(player.has_tool(Item.Id.BOSS_KEY)))
 			_keys.show_values([_key_state(_small_keys), _key_state(_boss_keys)])
+		_show_clock(chapter)
 		var bodies := _bodies_on_screen(player, chapter)
-		for panel: HudPanel in [_keys, _buttons, _map]:
+		for panel: HudPanel in [_buttons, _map]:
 			panel.make_way(bodies)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
@@ -244,39 +249,55 @@ func _center_of(action: StringName) -> Vector2:
 	return BUTTONS_CENTER + BUTTONS[_buttons_of[action]][0]
 
 
-## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura
-## deles. Os centésimos, que mudam sempre, são outra parte, para o resto do texto
-## não ser montado de novo.
-func _draw_clock(panel: HudPanel, chapter: Chapter, seconds: int) -> void:
-	var time := GameMath.seconds_text(seconds * Engine.physics_ticks_per_second)
+## O nome da dungeon e, no modo randomizado, o cronômetro, à esquerda das chaves. No
+## mundo, que não tem chaves, o cronômetro vai até a ponta da barra.
+func _show_clock(chapter: Chapter) -> void:
 	var place := chapter.mode_text() if chapter else ""
-	# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
-	# dos dois pontos tem fração.
-	var right := CLOCK_AT.x - HUNDREDTHS_WIDTH + ArtTexture.PIXEL
-	var left := right - Fonts.width_of(Fonts.SMALL, time)
+	var right := BAR_END.x
+	if chapter:
+		right -= _keys_width(_small_keys.value, _boss_keys.value) + 2.0 * SLOT_MARGIN + SLOT_GAP
+	if Progress.is_randomized():
+		var ticks := Progress.run_ticks
+		_clock.show_values([place, right, ticks / Engine.physics_ticks_per_second])
+		_hundredths.show_values([right, GameMath.hundredths(ticks)])
+	elif place:
+		_clock.show_values([place, right, NO_CLOCK])
+
+
+## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura
+## deles, que acaba em right. Os centésimos, que mudam sempre, são outra parte, para
+## o resto do texto não ser montado de novo.
+func _draw_clock(panel: HudPanel, place: String, right: float, seconds: int) -> void:
+	var time := ""
+	var time_end := right
+	if seconds != NO_CLOCK:
+		time = GameMath.seconds_text(seconds * Engine.physics_ticks_per_second)
+		# O alinhamento conta a largura do texto em pixels inteiros, para cima, e a
+		# dos dois pontos tem fração.
+		time_end += ArtTexture.PIXEL - HUNDREDTHS_WIDTH
+	var left := time_end - Fonts.width_of(Fonts.SMALL, time)
+	var place_end := left - CLOCK_GAP if time else left
 	if place:
-		left -= CLOCK_GAP
-		var begin := left - Fonts.width_of(Fonts.SMALL, place)
-		panel.draw_slot(begin - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
-		_write_clock(panel, place, left)
-	else:
-		panel.draw_slot(left - CLOCK_MARGIN, CLOCK_AT.x + CLOCK_MARGIN)
-	_write_clock(panel, time, right)
+		left = place_end - Fonts.width_of(Fonts.SMALL, place)
+	panel.draw_slot(left - SLOT_MARGIN, right + SLOT_MARGIN)
+	_write(panel, place, place_end)
+	_write(panel, time, time_end)
 
 
-func _draw_hundredths(panel: HudPanel, hundredths: int) -> void:
-	_write_clock(panel, "%02d" % hundredths, CLOCK_AT.x)
+func _draw_hundredths(panel: HudPanel, right: float, hundredths: int) -> void:
+	_write(panel, "%02d" % hundredths, right)
 
 
-func _write_clock(panel: HudPanel, text: String, right: float) -> void:
+## Escreve na linha da barra um texto que acaba em right.
+func _write(panel: HudPanel, text: String, right: float, color := MenuKit.TEXT) -> void:
 	panel.draw_string(
 		Fonts.SMALL,
-		Vector2(0.0, CLOCK_AT.y),
+		Vector2(0.0, BAR_END.y),
 		text,
 		HORIZONTAL_ALIGNMENT_RIGHT,
 		right,
 		Fonts.SMALL_SIZE,
-		MenuKit.TEXT
+		color
 	)
 
 
@@ -285,33 +306,24 @@ func _key_state(count: HudCount) -> Array:
 	return [count.value, count.jolt(), count.glint()]
 
 
+## Largura do ícone da chave com o número e, quando há, da chave grande.
+static func _keys_width(small: int, boss: int) -> float:
+	var width := KEY_WIDTH + ceilf(Fonts.width_of(Fonts.SMALL, "x%d" % small))
+	return width + BOSS_KEY_WIDTH if boss else width
+
+
 ## O ícone da chave com o número de chaves ao lado, apagado quando é zero, e a
-## chave grande depois, quando o personagem a tem. Fica numa aba escura
-## pendurada sob a barra do alto, da mesma madeira, embaixo dos corações, para
-## ler bem sobre qualquer chão (pedido de Marcelo em 2026-11-13, depois de uma
-## passagem pela aba acima do minimapa no mesmo dia).
+## chave grande depois, quando o personagem a tem. Ficam num rebaixo na ponta direita
+## da barra, no mesmo lugar nos dois modos de jogo (pedido de Marcelo em 2026-12-26).
 func _draw_keys(panel: HudPanel, small: Array, boss: Array) -> void:
 	var tint := Color.WHITE if small[0] > 0 else NO_KEY_TINT
-	var font := Fonts.SMALL
-	var text := "x%d" % small[0]
-	var text_width := Fonts.width_of(font, text)
-	var width := ceilf((36.0 + text_width + (28.0 if boss[0] else 8.0)) / 2.0) * 2.0
-	var area := Rect2(0.0, BAR_SIZE.y - position.y - 2.0, width, KEYS_TAB_HEIGHT)
-	panel.covers = [area]
-	Frames.draw(panel, &"tab", area)
-	var middle := area.get_center().y
-	_draw_key(panel, Item.Id.KEY, Vector2(18.0, middle), small, tint)
-	panel.draw_string(
-		font,
-		Vector2(32.0, middle + 5.0),
-		text,
-		HORIZONTAL_ALIGNMENT_LEFT,
-		-1,
-		Fonts.SMALL_SIZE,
-		tint
-	)
+	var middle := HudPanel.SLOT_TOP + HudPanel.SLOT_HEIGHT / 2.0
+	var left := BAR_END.x - _keys_width(small[0], boss[0])
+	panel.draw_slot(left - SLOT_MARGIN, BAR_END.x + SLOT_MARGIN)
+	_draw_key(panel, Item.Id.KEY, Vector2(left + KEY_HALF, middle), small, tint)
+	_write(panel, "x%d" % small[0], BAR_END.x - (BOSS_KEY_WIDTH if boss[0] else 0.0), tint)
 	if boss[0]:
-		_draw_key(panel, Item.Id.BOSS_KEY, Vector2(46.0 + text_width, middle), boss, Color.WHITE)
+		_draw_key(panel, Item.Id.BOSS_KEY, Vector2(BAR_END.x - KEY_HALF, middle), boss, Color.WHITE)
 
 
 ## O ícone de uma chave, com o que _key_state disse dela.

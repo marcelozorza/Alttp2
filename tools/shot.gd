@@ -10,9 +10,9 @@ extends Node
 ##
 ## inteiro=1 mostra o mapa todo numa imagem só, sem o HUD (a tela do xvfb tem
 ## de ser maior que o mapa). tela=fim, vitoria ou derrota abre essa tela.
-## vencidos=N abre o mundo com os N primeiros capítulos
-## vencidos. casa= põe o Giorgino numa casa do mapa. quadros= espera antes da
-## foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas, visitadas=8
+## vencidos=N abre o mundo com os N primeiros capítulos vencidos, e semente=N, uma
+## partida do modo randomizado. casa= põe o Giorgino numa casa do mapa. quadros= espera
+## antes da foto. itens=1 dá todos os itens, chaves=1 dá chaves pequenas, visitadas=8
 ## conta como vistas as oito primeiras salas da dungeon, para a tela de mapa,
 ## botoes=FAN,FIRE põe itens nos botões Y, X, A, L e R, aperta=item_y,item_x segura
 ## esses botões depois de antes= quadros e, com solta=, só por esse tanto, e
@@ -58,6 +58,8 @@ func _run() -> void:
 	if _args.has("vencidos"):
 		Progress.start_new()
 		Progress.chapters_done = (2 << int(_args["vencidos"])) - 1
+	if _args.has("semente"):
+		Progress.start_seed(int(_args["semente"]))
 	if _args.has("inteiro"):
 		await _whole_map(path)
 		return

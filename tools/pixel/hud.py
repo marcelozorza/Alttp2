@@ -1,5 +1,5 @@
 """O que fica por cima do jogo o tempo todo, na madeira da caixa de itens: a barra do
-alto, os rebaixos da vida e do relógio, a aba das chaves, o pergaminho do minimapa, as
+alto, os rebaixos da vida, do relógio e das chaves, o pergaminho do minimapa, as
 tachas das cargas e a aba do lembrete do Select. Também a medalha do voo, que marca o
 tempo de bater as orelhas."""
 
@@ -177,22 +177,6 @@ def paper(ramp="paper", seed=5):
     edge = inside & ~ndimage.binary_erosion(inside, border_value=1)
     image[edge, :3] = colors[1]
     image[under & ~inside] = (*colors[0], 255)
-    return image
-
-
-def tab():
-    """A aba das chaves, pendurada na barra: a mesma madeira em volta de um rebaixo. As
-    duas primeiras linhas são o fio escuro da barra."""
-    x, y = grid(FRAME, FRAME)
-    image = fx.blank(FRAME, FRAME)
-    out = box(x, y + 12, 23, 34, 8)
-    layer(image, out, WOOD, 0.40, 2.6, 2.0)
-    _hollow(image, box(x, y + 11, 17.5, 28.5, 5), x, y)
-    for side in (-1, 1):
-        near = (23 - x * side) + (22 - y)
-        layer(image, np.minimum(out, (13 - near) * 0.72), "gold", 0.54, 2.0, 1.6)
-    # A sombra da barra, por cima de tudo.
-    image[:2] = np.where(image[:2, :, 3:] > 0, (*palette.rgb(palette.INK), 255), 0)
     return image
 
 

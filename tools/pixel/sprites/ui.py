@@ -73,7 +73,6 @@ def items():
         "ui_choice": interface.choice,
         "ui_cell_lit": partial(interface.lit_cell, True),
         "ui_cell_lit_empty": partial(interface.lit_cell, False),
-        "ui_tab": hud.tab,
         "ui_bar": hud.bar,
         "ui_slot": hud.slot,
         "ui_pointer": interface.pointer,

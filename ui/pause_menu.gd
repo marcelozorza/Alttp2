@@ -1,10 +1,10 @@
 class_name PauseMenu
 extends CanvasLayer
-## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra as
-## opções: continuar, salvar, sair e os volumes. No capítulo, sair leva ao
-## mundo no jogo contínuo e ao menu de título no treino, e perde o que foi feito
+## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra o tempo
+## jogado e as opções: continuar, salvar, sair e os volumes. No capítulo, sair leva
+## ao mundo no jogo contínuo e ao menu de título no treino, e perde o que foi feito
 ## no capítulo. No mundo e na sala de teste, sair leva ao menu de título. Salvar
-## só aparece no jogo contínuo (pedido de Marcelo em 2026-12-26).
+## só aparece no jogo contínuo (pedidos de Marcelo em 2026-12-26).
 ##
 ## Onde há uma tela de mapa na cena (grupo "map_screen"), o botão de pausa
 ## abre o mapa com o menu ao lado, numa tela só (ui/map_screen.gd, pedido de
@@ -22,6 +22,7 @@ extends CanvasLayer
 
 var _resume: Button
 var _save: Button
+var _played := MenuKit.label("")
 
 
 func _ready() -> void:
@@ -29,8 +30,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa", true)
-	if Progress.active and Progress.seed != 0:
+	if Progress.is_randomized():
 		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
+	column.add_child(_played)
 	_resume = MenuKit.button("Continuar", resume)
 	column.add_child(_resume)
 	if Progress.active:
@@ -63,10 +65,19 @@ func open() -> void:
 	get_tree().paused = true
 	Music.set_paused(true)
 	visible = true
+	_played.text = played_text(get_tree())
 	Sfx.play(&"menu_confirm")
 	if _save:
 		SaveButton.reset(_save)
 	_resume.grab_focus()
+
+
+## O tempo da partida, que não corre na pausa nem nos menus. Fora do jogo contínuo, no
+## tutorial e no treino, o do capítulo.
+static func played_text(tree: SceneTree) -> String:
+	var chapter := Chapter.find(tree)
+	var ticks := chapter.elapsed_ticks if chapter and not Progress.active else Progress.run_ticks
+	return "Tempo jogado  %s" % GameMath.played_text(ticks)
 
 
 func _map_screen() -> MapScreen:

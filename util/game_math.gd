@@ -28,6 +28,12 @@ static func time_text(elapsed: int) -> String:
 	return "%s%02d" % [seconds_text(elapsed), hundredths(elapsed)]
 
 
+## Tempo de jogo em horas, minutos e segundos, para a pausa.
+static func played_text(elapsed: int) -> String:
+	var seconds := elapsed / Engine.physics_ticks_per_second
+	return "%d:%02d:%02d" % [seconds / 3600, seconds / 60 % 60, seconds % 60]
+
+
 ## A parte do tempo que só muda de segundo em segundo, até o ponto.
 static func seconds_text(elapsed: int) -> String:
 	var seconds := elapsed / Engine.physics_ticks_per_second

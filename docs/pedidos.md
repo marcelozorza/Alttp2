@@ -98,12 +98,13 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Explosão** (2026-11-07). "Parece um gráfico vetorial, precisa ser pixel art."
 - **Corações** (2026-11-07 e 2026-11-08). Na barra do alto, com detalhe. O vazio não pode ficar escuro demais.
 - **Coração da caixa** (2026-12-22). Menor. Saía "enorme".
-- **Chaves** (2026-11-13). Numa aba embaixo dos corações, sempre à vista.
+- **Chaves** (2026-12-26). Sempre alinhadas à direita na barra do alto, no lugar em que estava o cronômetro, nos dois modos de jogo. Até ali ficavam numa aba embaixo dos corações (2026-11-13).
 - **Chave grande** (2026-11-13). Dourada, com uma caveira.
 - **Relíquia do chefe** (2026-11-13). Uma sola de patinha, duas vezes maior do que a primeira que ele viu.
 - **Cantos de baixo** (2026-11-13). O losango dos botões à direita e o minimapa à esquerda.
 - **L e R** (2026-12-26). "Coloca ali no diamante, né, dos 4 botões, coloca um RL em cima ali no canto", "para ter até 5 itens de uma vez". Do tamanho dos outros, nos dois cantos de cima do losango, cada um com a letra numa etiqueta.
 - **Minimapa** (2026-11-07 e 2026-11-08). Só as salas já vistas, com as ligações entre elas onde há porta.
-- **Cronômetro** (2026-11-07). Na tela desde o começo do jogo, com o tempo de novo na tela de vitória.
+- **Cronômetro** (2026-12-26). Só no modo randomizado, à esquerda das chaves, na barra. No jogo normal ele não aparece. A pausa mostra o tempo jogado nos dois modos, e a tela de vitória, o total.
+- **Tela de conclusão da dungeon** (2026-12-26). "Quero apenas Salvar" e "Próximo desafio (leva de volta ao mundo)". "Nem entendo por que o jogar de novo aliás."
 - **Menu de pausa** (2026-12-26). Salvar do mesmo tamanho de Continuar e Menu principal. Música e Efeitos no tamanho que tinham, "mas que também tenham aparência de botão como os outros", porque sem a caixa não pareciam algo em que se mexe.
 - **Mapa** (2026-11-07 e 2026-11-08). Na mesma tela da pausa e na resolução dela, sem pixels gigantes. Os detalhes de uma sala só aparecem depois da visita. Porta trancada em vermelho, porta do chefe em roxo, baú em dourado, e o aberto no mesmo dourado bem mais escuro. O Giorgino é branco com fio preto em volta.

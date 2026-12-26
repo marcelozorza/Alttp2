@@ -91,12 +91,11 @@ func _dig_den(den: Texture2D) -> void:
 				return
 
 
-## Verdadeiro na parede vista de frente, fora das passagens e da ponta que a aba das chaves
-## cobre no alto da tela.
+## Verdadeiro na parede vista de frente, fora das passagens e, no alto da sala, do canto.
 func _is_in_sight(wall: Vector2i) -> bool:
 	var area := _decor.area
 	var from_side := mini(wall.x - area.position.x, area.end.x - 1 - wall.x)
-	var least := RoomDecor.KEYS_TAB if wall.y == area.position.y else 1.0
+	var least := RoomDecor.CORNER_ROOM if wall.y == area.position.y else 1.0
 	return _decor.is_face(wall) and from_side >= least
 
 
