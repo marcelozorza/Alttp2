@@ -138,6 +138,7 @@ func _check_pinwheel() -> void:
 	_expect(
 		"cata-vento: porta fechada antes", not _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
 	)
+	_expect("cata-vento: a brisa o gira devagar", await _turned(pinwheel, 30) in range(8, 14))
 	await _hold(FAN_BUTTON, 40)
 	_expect(
 		"cata-vento: sopro curto não abre",
@@ -147,9 +148,20 @@ func _check_pinwheel() -> void:
 	await _hold(FAN_BUTTON, 70)
 	await _frames(20)
 	_expect(
-		"cata-vento: 1 s de sopro gira e abre a porta de vez",
+		"cata-vento: 1 s de sopro trava e abre a porta de vez",
 		pinwheel.held and _all_open(screen, ChapterMap.Block.PINWHEEL_DOOR)
 	)
+	await _frames(RELOAD)
+	Input.action_press(FAN_BUTTON)
+	_expect("cata-vento: travado, o sopro não o move", await _turned(pinwheel, 40) == 0)
+	Input.action_release(FAN_BUTTON)
+
+
+## Quantos quadros do desenho dele a volta anda em tantos ticks.
+func _turned(pinwheel: Pinwheel, ticks: int) -> int:
+	var from: float = pinwheel.get("_turn")
+	await _frames(ticks)
+	return roundi(pinwheel.get("_turn") as float - from)
 
 
 func _check_ice() -> void:

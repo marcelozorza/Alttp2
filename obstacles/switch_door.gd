@@ -45,7 +45,7 @@ const KNOCK_TICKS := 30
 const KNOCK_HEARD := 300
 ## Altura da cabeça das estacas, aonde o fio de centelhas chega.
 const HEAD_HEIGHT := 14.0
-## O tick em que se move a grade que ainda espera a câmera.
+## O tick em que se move a grade, ou se acende a lâmpada dela, que ainda espera a câmera.
 const LATER := 1 << 40
 
 var open := false
@@ -116,12 +116,20 @@ func set_open(value: bool, silently := false, causes := PackedVector2Array()) ->
 ## A grade que acaba de abrir em silêncio segue de pé para quem joga, à espera da câmera
 ## (world/chapter/door_reveal.gd). A passagem já está livre.
 func stand_by() -> void:
-	_move_tick = LATER
+	if open:
+		_move_tick = LATER
 	_pose_posts()
 
 
-## Desce agora a que esperava.
+## Verdadeiro para a que espera a câmera.
+func is_waiting() -> bool:
+	return open and _move_tick == LATER
+
+
+## Mostra agora o que esperava: a grade desce.
 func come_down() -> void:
+	if not is_waiting():
+		return
 	_move_tick = Clock.tick
 	_skips.fill(0)
 	Sfx.play(&"fence_down", self, size)
@@ -231,6 +239,11 @@ func _is_on_screen() -> bool:
 ## O meio da grade, no chão.
 func middle() -> Vector2:
 	return global_position + size / 2.0
+
+
+## Ticks que a câmera fica diante dela depois de come_down.
+func show_ticks() -> int:
+	return travel_ticks()
 
 
 ## Ticks que a grade inteira leva para subir ou descer.

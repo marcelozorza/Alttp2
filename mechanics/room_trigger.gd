@@ -2,7 +2,8 @@ class_name RoomTrigger
 extends StaticBody2D
 ## O que abre de vez as portas de mecanismo de um tipo: a tocha com tempo, o
 ## guizo de uma vez só e o cata-vento. Com todos os do tipo ligados ao mesmo tempo
-## na sala, as portas abrem e nenhum desliga mais (mechanics/room_mechanisms.gd).
+## na sala, as portas abrem e nenhum desliga mais (mechanics/room_mechanisms.gd). O guizo e o
+## cata-vento já não desligam desde que são acionados.
 ##
 ## A origem fica no centro da base, para a ordenação por profundidade.
 

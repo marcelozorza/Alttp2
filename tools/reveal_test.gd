@@ -7,9 +7,10 @@ extends PlayTest
 ## Marcelo ouvia a vinheta e não via nada abrir (2026-12-26). Aqui, com o Giorgino junto de cada
 ## pira, guizo, cata-vento, botão e interruptor, e no meio de cada arena, ao menos uma
 ## das grades que o mecanismo moveu aparece na tela enquanto se mexe, o jogo volta a correr e a
-## câmera volta a ele. Se de perto do mecanismo há um lugar em que uma grade fica embaixo dos
-## botões ou do minimapa, é dele que se aciona. E nenhuma pira apagada fica sem porta para
-## abrir, nem um botão de tempo, que é maior que a casa, por cima de parede ou de buraco.
+## câmera volta a ele. A grade que pede vários acende, à vista, uma lâmpada a cada um. Se de
+## perto do mecanismo há um lugar em que uma grade fica embaixo dos botões ou do minimapa, é
+## dele que se aciona. E nenhuma pira apagada fica sem porta para abrir, nem um botão de tempo,
+## que é maior que a casa, por cima de parede ou de buraco.
 
 ## Ticks até a câmera ir, mostrar e voltar.
 const PATIENCE := 240
@@ -17,6 +18,8 @@ const PATIENCE := 240
 const WAVES := 6
 ## A quantas casas do mecanismo se procura o pior lugar para ver as grades.
 const AROUND := 4
+## Ticks em que a lâmpada que se acende tem de estar à vista.
+const LAMP_SEEN := 8
 ## Em quantos pontos da volta do botão de tempo se confere o chão.
 const RIM_POINTS := 24
 
@@ -44,7 +47,8 @@ func _check_dungeon(what: String) -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_chapter.map):
 		await _check_arena("%s, arena de %s" % [what, room.position], room)
 		var at := "%s, sala de %s" % [what, room.position]
-		await _check_group(at, _of_room(RoomTrigger, room), _set_off)
+		for kind: Script in [TimedTorch, DoorBell, Pinwheel]:
+			await _check_group(at, _of_room(kind, room), _set_off)
 		for plate: TimedPlate in _of_room(TimedPlate, room):
 			_expect("%s: o botão cabe no chão" % at, _fits(plate))
 			await _check_group(at, [plate], _press)
@@ -75,6 +79,10 @@ func _check_group(what: String, group: Array, act: Callable) -> void:
 	group = group.filter(func(node: Node) -> bool: return node.get("held") != true)
 	if group.is_empty():
 		return
+	if group[0] is Pinwheel or group[0] is DoorBell:
+		for trigger: RoomTrigger in group.slice(0, -1):
+			await _check_lamp(what, trigger)
+		group = group.slice(-1)
 	var last: Node2D = group[-1]
 	var cell := ChapterMap.cell_of(last.global_position)
 	var spot := _hidden_by_hud(cell)
@@ -84,6 +92,36 @@ func _check_group(what: String, group: Array, act: Callable) -> void:
 	await _watch(
 		"%s, %s" % [what, (last.get_script() as Script).get_global_name()], act.bind(group)
 	)
+
+
+## Aciona um dos vários que a grade pede. A lâmpada dele se acende na tela, a grade segue
+## fechada, e a câmera volta.
+func _check_lamp(what: String, trigger: RoomTrigger) -> void:
+	await _place(_beside(ChapterMap.cell_of(trigger.global_position)))
+	var doors := _of_room(MechDoor, _chapter.rooms.current).filter(
+		func(door: MechDoor) -> bool: return door.asks > 1 and not door.open
+	)
+	what += ", lâmpada de %s" % ChapterMap.cell_of(trigger.global_position)
+	_expect("%s: há grade que a mostre" % what, not doors.is_empty())
+	var before := doors.map(func(door: MechDoor) -> int: return door.lit())
+	var seen := 0
+	var paused := false
+	await _set_off([trigger])
+	for tick: int in PATIENCE:
+		var shining := doors.any(
+			func(door: MechDoor) -> bool: return door.call("_is_moving") and _in_view(door)
+		)
+		seen += int(shining)
+		paused = paused or get_tree().paused
+		if tick > 2 * DoorReveal.THREAD and not get_tree().paused:
+			break
+		await _frames(1)
+	_shown += int(paused)
+	_expect("%s: acende à vista%s" % [what, " (câmera)" if paused else ""], seen >= LAMP_SEEN)
+	_expect("%s: o jogo segue" % what, not get_tree().paused)
+	for index: int in doors.size():
+		var door: MechDoor = doors[index]
+		_expect("%s: uma a mais" % what, not door.open and door.lit() == before[index] + 1)
 
 
 func _check_arena(what: String, room: Rect2i) -> void:

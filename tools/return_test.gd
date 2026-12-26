@@ -206,6 +206,8 @@ func _portrait() -> Dictionary:
 			var cell := ChapterMap.cell_of(node.position)
 			var gone := _chapter.block_cleared(_chapter.map.tile(cell), cell)
 			shot["passagem %s" % cell] = [gone, shape.disabled]
+			if node is MechDoor:
+				shot["lâmpadas %s" % cell] = (node as MechDoor).lit()
 	for trigger: RoomTrigger in _in_chapter(RoomTrigger):
 		shot["mecanismo %s" % trigger.position] = trigger.held
 	for bell: JingleBell in _in_chapter(JingleBell):

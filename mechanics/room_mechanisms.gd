@@ -19,15 +19,16 @@ extends RefCounted
 ##   depois de a placa ser pisada, e é preciso correr para passar.
 ## - Guizo de uma vez só: a espada ou o frisbee o tocam. Com todos os da sala
 ##   tocados, as portas roxas abrem de vez.
-## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
-##   sala girando, as portas do cata-vento abrem de vez.
+## - Cata-vento: o sopro da ventarola o trava. Com todos os cata-ventos da
+##   sala travados, as portas do cata-vento abrem de vez.
 ##
 ## A tocha, o guizo de uma vez só e o cata-vento seguem a mesma regra e têm a mesma
 ## classe mãe, RoomTrigger. Sem objetos registrados, nada age.
 ##
 ## Do objeto acionado, ou do último inimigo da arena, sai um fio de centelhas até cada porta
 ## que ele moveu (mechanics/spark_thread.gd). A que abre fora da tela a câmera mostra
-## (world/chapter/door_reveal.gd), e a vinheta só toca quando algo abriu.
+## (world/chapter/door_reveal.gd), e a vinheta só toca quando algo abriu. A que pede vários
+## guizos roxos ou cata-ventos acende uma lâmpada a cada um, e a câmera vai mostrar cada uma.
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
@@ -70,6 +71,7 @@ func _init(rooms: ChapterRooms, waves: Dictionary, spawn: Callable) -> void:
 
 func add_door(door: MechDoor, room: Rect2i) -> void:
 	_doors.get_or_add([_scope(room, door.kind), door.kind], []).append(door)
+	_count_asks(room, door.kind)
 	# Começam abertas a porta de combate e a barreira laranja.
 	if door.kind == ChapterMap.Block.SHUTTER or door.kind == ChapterMap.Block.BARRIER_ALT:
 		door.set_open(true, true)
@@ -89,7 +91,8 @@ func add_bell(bell: JingleBell, room: Rect2i) -> void:
 ## A tocha, o guizo de uma vez só ou o cata-vento de uma sala, e o tipo das portas que abre.
 func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> void:
 	_triggers.get_or_add([room, kind], []).append(trigger)
-	trigger.changed.connect(_on_trigger_changed.bind(room, kind))
+	trigger.changed.connect(_on_trigger_changed.bind(trigger, room, kind))
+	_count_asks(room, kind)
 
 
 func add_plate(plate: TimedPlate, room: Rect2i) -> void:
@@ -166,6 +169,7 @@ func restore(state: Dictionary) -> void:
 		for trigger: RoomTrigger in triggers:
 			if state["held"].has(trigger.position):
 				trigger.hold()
+		_count_lit(key[0], key[1], true)
 		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
 			_set_open(key[0], key[1], true, true)
 	for room: Rect2i in state["crystals"]:
@@ -220,15 +224,36 @@ func _set_bells(room: Rect2i, on: bool, struck: JingleBell = null) -> void:
 	_set_open(room, closes, false, false, causes)
 
 
-## Com todos ligados ao mesmo tempo, as portas abrem e nenhum desliga mais.
-func _on_trigger_changed(room: Rect2i, kind: ChapterMap.Block) -> void:
+## Com todos ligados ao mesmo tempo, as portas abrem e nenhum desliga mais. Antes do último, o
+## guizo roxo e o cata-vento acendem a lâmpada deles nas portas.
+func _on_trigger_changed(changed: RoomTrigger, room: Rect2i, kind: ChapterMap.Block) -> void:
 	var triggers: Array = _triggers[[room, kind]]
+	_count_lit(room, kind)
 	if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.is_on()):
 		var causes := PackedVector2Array()
 		for trigger: RoomTrigger in triggers:
 			trigger.hold()
 			causes.append(trigger.heart())
 		_open(room, kind, causes, true)
+	elif kind in MechDoor.COUNTED:
+		reveal.count(doors_of(room, kind).filter(_is_near), changed.heart())
+
+
+## Diz às portas que contam o que as abre quantos são.
+func _count_asks(room: Rect2i, kind: ChapterMap.Block) -> void:
+	if kind in MechDoor.COUNTED:
+		for door: MechDoor in doors_of(room, kind):
+			door.ask_for(_triggers.get([room, kind], []))
+
+
+## Diz a elas quantos já estão ligados.
+func _count_lit(room: Rect2i, kind: ChapterMap.Block, silently := false) -> void:
+	if kind in MechDoor.COUNTED:
+		var lit: Array = _triggers[[room, kind]].filter(
+			func(trigger: RoomTrigger) -> bool: return trigger.is_on()
+		)
+		for door: MechDoor in doors_of(room, kind):
+			door.light(lit.size(), silently)
 
 
 ## A porta que fecha porque o tempo acabou não foi movida por ninguém, e por isso não tem fio.

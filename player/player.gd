@@ -55,6 +55,8 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 const FALL_TICKS := PitFall.TICKS
 ## Altura de que chega quem caiu no andar de baixo, em pixels.
 const DROP_HEIGHT := 72.0
+## A quantos pixels da borda da sala o empurrão de um golpe para.
+const ROOM_EDGE := 1.0
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -192,6 +194,8 @@ func _physics_process(delta: float) -> void:
 	leap.try_ledge(direction, delta)
 	leap.pass_enemies()
 	move_with_impacts()
+	if state == State.KNOCKBACK:
+		_stay_in_room()
 	leap.fall(delta)
 	art.refresh()
 	_look_down()
@@ -440,6 +444,21 @@ func _update_state(direction: Vector2) -> void:
 				_end_fall()
 	if not sprint.breathe(state == State.RUN):
 		_enter(State.WALK)
+
+
+## O empurrão de um golpe para na borda da sala. Marcelo entrou na sala do fogo do moinho, bateu
+## nele e voltou à anterior sem ver no que tinha batido (2026-12-26).
+func _stay_in_room() -> void:
+	var chapter := Chapter.find(get_tree())
+	if not chapter:
+		return
+	var room := chapter.rooms.pixels(chapter.rooms.current).grow(-ROOM_EDGE)
+	var kept := global_position.clamp(room.position, room.end)
+	if kept.x != global_position.x:
+		velocity.x = 0.0
+	if kept.y != global_position.y:
+		velocity.y = 0.0
+	global_position = kept
 
 
 ## Troca de estado. Começar a correr tem som próprio.

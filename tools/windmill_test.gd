@@ -10,7 +10,8 @@ extends PlayTest
 ## baú da ventarola), abre a dungeon e, na sala do chefe, apaga o anel de fogo
 ## só pelo botão da ventarola, como o jogador faria, e vence o espantalho em
 ## ciclos de soprar e bater. No lago, atravessa as três faixas de vento de cada fileira, só
-## segurando para o lado e compensando o empurrão. Cada conferência imprime uma linha, e a
+## segurando para o lado e compensando o empurrão. E um golpe na entrada de uma sala não o leva
+## de volta à anterior. Cada conferência imprime uma linha, e a
 ## última diz quantas falharam. Não muda nada no projeto.
 
 ## O moinho é o capítulo 5 desde 2026-12-04 (era a dungeon de teste -9).
@@ -20,6 +21,9 @@ const FAN_BUTTON := &"item_a"
 const RELOAD := 70
 ## Primeira casa da sala do chefe.
 const LAIR := Vector2i(56, 44)
+## A primeira casa do lago depois da passagem para a mó, e a força do golpe na entrada.
+const MILL_DOOR := Vector2i(56, 25)
+const SHOVE := 600.0
 ## O lago: a primeira casa da sala, as fileiras de gelo por que se passa, a coluna de chão de
 ## cada lado e o mais que se cai e se espera numa travessia.
 const LAKE := Vector2i(56, 16)
@@ -44,6 +48,7 @@ func _run() -> void:
 	_expect("sem a ventarola no início", not _player.has_tool(Item.Id.FAN))
 	_player.give_item(Item.Id.FAN)
 	_player.invulnerable = true
+	await _check_doorway()
 	await _check_lake()
 	await _check_boss()
 	await _finish_checks("MOINHO")
@@ -63,6 +68,28 @@ func _check_logic() -> void:
 	var without: Dictionary = data.items.duplicate()
 	without.erase("F")
 	_expect("sem o baú da ventarola não vence", not logic.is_beatable(without, tools))
+
+
+## Marcelo entrou na mó segurando para o lado, bateu no fogo e voltou à sala do lago sem ver no
+## que tinha batido (2026-12-26). O fogo agora fica longe da entrada, e o empurrão para na borda.
+func _check_doorway() -> void:
+	var lake := _room_of(LAKE)
+	await _go(MILL_DOOR + Vector2i.RIGHT, Vector2.LEFT)
+	_expect("entrada: ele sai da sala do lago", _chapter.rooms.current == lake)
+	Input.action_press(&"move_left")
+	while _chapter.rooms.current == lake:
+		await _frames(1)
+	_release_all()
+	var mill := _chapter.rooms.current
+	_player.add_impact_velocity(Vector2.RIGHT * SHOVE)
+	_expect("entrada: o golpe o arremessa", _player.is_knocked_back())
+	var stayed := true
+	for _tick: int in REST:
+		await _frames(1)
+		stayed = stayed and _chapter.rooms.current == mill
+	_expect("entrada: arremessado para trás, ele segue na sala", stayed)
+	await _hold(&"move_right", REST)
+	_expect("entrada: andando, ele volta à anterior", _chapter.rooms.current == lake)
 
 
 ## O lago pede que se escolha por onde passar (Marcelo, 2026-12-26: "o buraco tem que estar mais

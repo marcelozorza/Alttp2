@@ -9,6 +9,10 @@ extends Node
 ## lá, as estacas descem com o som delas e a vinheta, e a câmera volta. Cada grade se mostra uma
 ## vez por visita, para a placa e o guizo das cercas, que se usam muitas vezes, não cansarem.
 ##
+## A grade que pede vários cata-ventos ou guizos roxos se mostra a cada um: a câmera vai até ela,
+## a lâmpada dele se acende, e se vê quantas faltam. Marcelo girou três cata-ventos sem saber o
+## que tinham feito (2026-12-26).
+##
 ## A grade embaixo dos botões ou do minimapa conta como fora da tela, e os dois somem enquanto a
 ## câmera mostra. No celeiro do moinho, a grade do cata-vento abria atrás dos botões, e Marcelo
 ## só ouviu (2026-12-26).
@@ -36,7 +40,7 @@ var _jingle := false
 var _room := Rect2i()
 var _age := 0
 var _showing := false
-## De onde a câmera sai e aonde vai, os ticks do caminho e os do abrir.
+## De onde a câmera sai e aonde vai, os ticks do caminho e os do que há para ver.
 var _from := Vector2.ZERO
 var _to := Vector2.ZERO
 var _way := 0
@@ -82,6 +86,21 @@ func open(doors: Array, causes: PackedVector2Array, jingle := false, closing: Ar
 		Sfx.play(&"solved")
 
 
+## Mostra nas grades a lâmpada que acaba de se acender, a de um dos vários mecanismos que elas
+## pedem. cause é o lugar dele.
+func count(doors: Array, cause: Vector2) -> void:
+	if doors.is_empty():
+		return
+	var apart := not doors.any(_is_seen)
+	for door: MechDoor in doors:
+		door.trace(cause)
+		door.stand_by()
+		if not apart:
+			door.come_down()
+	if apart:
+		_wait(doors, false)
+
+
 func _is_known(door: SwitchDoor) -> bool:
 	return _known.has(door)
 
@@ -117,8 +136,7 @@ func _give_up() -> void:
 
 func _come_down() -> void:
 	for door: SwitchDoor in _doors:
-		if door.open:
-			door.come_down()
+		door.come_down()
 	if _doors and _jingle:
 		Sfx.play(&"solved")
 
@@ -134,12 +152,12 @@ func _physics_process(_delta: float) -> void:
 		_leave()
 
 
-## Ele mudou de sala, caiu, ou as grades já se fecharam de novo.
+## Ele mudou de sala, caiu, ou as grades já não têm o que mostrar: fecharam de novo.
 func _changed_mind() -> bool:
 	var player := Player.find(get_tree())
 	if _rooms.current != _room or player == null or player.is_dead():
 		return true
-	return not _doors.all(func(door: SwitchDoor) -> bool: return door.open)
+	return not _doors.all(func(door: SwitchDoor) -> bool: return door.is_waiting())
 
 
 func _leave() -> void:
@@ -151,7 +169,7 @@ func _leave() -> void:
 	_from = _camera.position
 	_to = CameraFollow.centered(nearest.middle(), _rooms.pixels(_room))
 	_way = clampi(roundi(_from.distance_to(_to) / PACE), LEAST_WAY, MOST_WAY)
-	_opens = nearest.travel_ticks()
+	_opens = nearest.show_ticks()
 	_age = 0
 	_hold(true)
 
