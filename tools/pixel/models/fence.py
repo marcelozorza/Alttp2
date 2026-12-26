@@ -65,7 +65,7 @@ def _flame(m, y, lit=False):
 
 
 def _clock(m, y):
-    """Mostrador com a ampulheta, da placa de tempo."""
+    """Disco verde com a ampulheta, a do botão de tempo (timed_plate.py)."""
     with m.push((0, y + 9.0, 0), (66, 0, 0)):
         m.cylinder((0, 0, 0), 9.8, 3.4, _paint("green", 0.02), round=1.4)
         m.cylinder((0, 2.6, 0), 7.4, 1.4, Material("green", shift=-0.26))

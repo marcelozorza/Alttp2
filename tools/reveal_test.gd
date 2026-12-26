@@ -5,14 +5,17 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/reveal_test.tscn
 ##
 ## Marcelo ouvia a vinheta e não via nada abrir (2026-12-26). Aqui, com o Giorgino junto de cada
-## pira, guizo, cata-vento, placa e interruptor, e no meio de cada arena, ao menos uma
+## pira, guizo, cata-vento, botão e interruptor, e no meio de cada arena, ao menos uma
 ## das grades que o mecanismo moveu aparece na tela enquanto se mexe, o jogo volta a correr e a
-## câmera volta a ele. E nenhuma pira apagada fica sem porta para abrir.
+## câmera volta a ele. E nenhuma pira apagada fica sem porta para abrir, nem um botão de tempo,
+## que é maior que a casa, por cima de parede ou de buraco.
 
 ## Ticks até a câmera ir, mostrar e voltar.
 const PATIENCE := 240
 ## Levas de uma arena, no máximo.
 const WAVES := 6
+## Em quantos pontos da volta do botão de tempo se confere o chão.
+const RIM_POINTS := 24
 
 var _shown := 0
 
@@ -40,11 +43,22 @@ func _check_dungeon(what: String) -> void:
 		var at := "%s, sala de %s" % [what, room.position]
 		await _check_group(at, _of_room(RoomTrigger, room), _set_off)
 		for plate: TimedPlate in _of_room(TimedPlate, room):
+			_expect("%s: o botão cabe no chão" % at, _fits(plate))
 			await _check_group(at, [plate], _press)
 		for bell: JingleBell in _of_room(JingleBell, room):
 			await _check_group(at, [bell], _strike)
 		for switch: FloorSwitch in _of_room(FloorSwitch, room):
 			await _check_group(at, [switch], _seat)
+
+
+## Verdadeiro se há chão embaixo de toda a volta do botão.
+func _fits(plate: TimedPlate) -> bool:
+	var half := TimedPlate.SHEET.cell * ArtTexture.PIXEL / 2.0
+	for i: int in RIM_POINTS:
+		var at := plate.position + Vector2.from_angle(TAU * i / RIM_POINTS) * half
+		if not _chapter.map.is_firm(ChapterMap.cell_of(at)):
+			return false
+	return true
 
 
 func _of_room(script: Script, room: Rect2i) -> Array:

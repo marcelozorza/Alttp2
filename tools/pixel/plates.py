@@ -73,38 +73,6 @@ def switch(down=0.0, hot=0.66):
     return image
 
 
-def dial(left=0.0, down=None, hot=0.72):
-    """Placa de tempo: disco com doze marcas no sulco. left é a fração do tempo que resta, e zero
-    é a placa solta. down e hot são os mesmos do interruptor."""
-    x, y = grid()
-    image = fx.blank(S, S)
-    down = float(left > 0) if down is None else down
-    lit = down >= 1.0
-    grain = _grain(5)
-    layer(image, disc(x, y, 22.5), "iron", 0.46, 2.0, 1.6, grain=grain)
-    layer(image, disc(x, y, 19), "iron", 0.10, 1.5, -1.2, line=False)
-    turn = (np.arctan2(x, -y / 0.86) / math.tau) % 1.0
-    radius = np.hypot(x, y / 0.86)
-    marks = 12
-    near = np.abs((turn * marks) % 1.0 - 0.5) < 0.36
-    groove = (radius > 14.0) & (radius < 18.4) & near
-    on = np.floor(turn * marks) < math.ceil(left * marks - 1e-6)
-    dark, bright = palette.ramp("green")[2], palette.ramp("green")[6]
-    image[groove, :3] = dark
-    image[groove & on & lit, :3] = bright
-    image[groove & on & lit & (radius < 15.2), :3] = palette.ramp("green")[5]
-    drop = round(-2 + 3 * down)
-    if not lit:
-        layer(image, disc(x, y - 2.0, 12.4), "slate", 0.22, 2.0, 0.6)
-    layer(image, disc(x, y - drop, 12.4), "slate", 0.62 - 0.20 * down, 2.2, 1.8, grain=grain)
-    layer(image, disc(x, y - drop, 7.2), "gold", 0.60, 1.4, 1.5)
-    layer(image, disc(x, y - drop, 5.4), "green", 0.52, 3.0, 2.2, glow=hot if lit else None)
-    if not lit:
-        shine = np.hypot(x + 1.8, y - drop + 2.2) < 1.3
-        image[shine, :3] = palette.ramp("green")[6]
-    return image
-
-
 # Quanto a placa de aviso afunda quando pisada, em pixels.
 MESSAGE_SINK = 3
 

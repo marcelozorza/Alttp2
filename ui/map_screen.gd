@@ -80,7 +80,7 @@ const NAMES := {
 	ChapterMap.Block.BARRIER: "Barreira azul",
 	ChapterMap.Block.BARRIER_ALT: "Barreira laranja",
 	ChapterMap.Block.TORCH_DOOR: "Porta das tochas",
-	ChapterMap.Block.TIMED_GATE: "Porta da placa",
+	ChapterMap.Block.TIMED_GATE: "Porta do botão",
 	ChapterMap.Block.EYE_DOOR: "Porta do guizo",
 	ChapterMap.Block.PINWHEEL_DOOR: "Porta do cata-vento",
 	ChapterMap.Block.LEDGE: "Degrau",
@@ -102,7 +102,7 @@ const SHORT_NAMES := {
 	ChapterMap.Block.BARRIER: "Azul",
 	ChapterMap.Block.BARRIER_ALT: "Laranja",
 	ChapterMap.Block.TORCH_DOOR: "Tochas",
-	ChapterMap.Block.TIMED_GATE: "Placa",
+	ChapterMap.Block.TIMED_GATE: "Botão",
 	ChapterMap.Block.EYE_DOOR: "Guizo",
 	ChapterMap.Block.PINWHEEL_DOOR: "Cata-vento",
 }

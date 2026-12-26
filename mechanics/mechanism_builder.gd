@@ -50,7 +50,7 @@ func add(character: String, cell: Vector2i) -> bool:
 			mechanisms.add_bell(bell, room)
 		&"plate":
 			var plate := TimedPlate.new()
-			plate.position = center
+			plate.position = center + _aside(cell)
 			_ground.add_child(plate)
 			mechanisms.add_plate(plate, room)
 		&"torch", &"eye", &"pinwheel":
@@ -84,3 +84,13 @@ func add(character: String, cell: Vector2i) -> bool:
 func _stand(node: Node2D, center: Vector2) -> void:
 	node.position = center + BASE_OFFSET
 	_objects.add_child(node)
+
+
+## Para onde o botão de tempo, maior que a casa, se afasta do que não é chão livre ao lado dela.
+func _aside(cell: Vector2i) -> Vector2:
+	var away := Vector2.ZERO
+	for step: Vector2i in TimedPlate.ASIDE:
+		var beside := cell + step
+		if not _chapter.map.is_clear(beside) and _chapter.map.tile(beside) != MapLegend.ICE:
+			away += TimedPlate.ASIDE[step]
+	return away

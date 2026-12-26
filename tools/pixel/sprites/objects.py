@@ -5,7 +5,7 @@ from functools import partial
 import numpy as np
 
 from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
-from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel
+from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel, timed_plate
 from ..models import objects as o
 from ..sheet import Sheet, Still
 from ..themes import THEMES
@@ -200,11 +200,12 @@ def items():
     switch.clip("press", [partial(plates.switch, *step) for step in ((0.6,), (1.0, 0.94), (1.0, 0.80))], ticks=3, loop=False)
     switch.clip("pressed", [partial(plates.switch, 1.0)])
     switch.clip("release", [partial(plates.switch, down) for down in (0.7, 0.3)], ticks=3, loop=False)
-    dial = Sheet("timed_plate", (48, 48), (24, 24), loose=True)
-    dial.clip("off", [partial(plates.dial, 0.0)])
-    dial.clip("time", [partial(plates.dial, (12 - i) / 12) for i in range(12)], ticks=1, loop=False)
-    dial.clip("press", [partial(plates.dial, 1.0, *step) for step in ((0.6,), (1.0, 0.94), (1.0, 0.84))], ticks=3, loop=False)
-    dial.clip("release", [partial(plates.dial, 0.0, down) for down in (0.7, 0.3)], ticks=3, loop=False)
+    dial = Sheet("timed_plate", timed_plate.CELL, timed_plate.FOOT, trim=True)
+    dial.clip("off", [timed_plate.button])
+    dial.clip("time", [partial(timed_plate.button, 1.0, (12 - i) / 12) for i in range(12)], ticks=1, loop=False)
+    # O disco afunda, passa um pouco do ponto e assenta.
+    dial.clip("press", [partial(timed_plate.button, down, 1.0) for down in (0.45, 1.1, 1.0)], ticks=3, loop=False)
+    dial.clip("release", [partial(timed_plate.button, down) for down in (0.7, 0.3)], ticks=3, loop=False)
     message = Sheet("message_plate", (48, 48), (24, 24), loose=True)
     message.clip("idle", [partial(plates.message, i / 12) for i in range(12)], ticks=5)
     message.clip("sink", [partial(plates.message, 0.0, sunk) for sunk in range(1, plates.MESSAGE_SINK)], ticks=2, loop=False)
