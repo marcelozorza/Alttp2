@@ -16,7 +16,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Enfeites** (2026-11-07). Sem vasos, "como os potes do Link to the Past, que não têm utilidade nenhuma". Daí a regra de que nenhum enfeite parece quebrável, empurrável ou mecanismo.
 - **Enfeites que não se usam** (2026-12-25). Estão bonitos, mas "estão da mesma cor que os elementos interativos, e eu fiquei com a impressão de que tinha algo para mexer ali". Têm de estar "um pouco escurecidos", como no A Link to the Past, em que o cenário fica "praticamente sem cor". Cada um perde luz e viveza e se aproxima da cor da parede, e a cor inteira é só do que se usa.
 - **Tamanho da sala** (2026-11-07). 20 por 10 casas. O que ele quis aumentar foi a resolução do desenho.
-- **Câmera** (2026-11-06, 2026-11-13 e 2026-12-24). Com zona morta grande, porque com ela sempre centrada "parece que estou fixo no meio da tela e o mundo que se mexe". Ela anda quando ele chega a seis casas da borda, dos lados, e a quatro em cima e embaixo. Na última luta, usa essa folga para mostrar o rei inteiro, escolha dele.
+- **Câmera** (2026-11-06, 2026-11-13, 2026-12-24 e 2026-12-26). Com zona morta grande, porque com ela sempre centrada "parece que estou fixo no meio da tela e o mundo que se mexe". Ela anda quando ele chega a sete casas da borda, dos lados, e a quatro e meia em cima e embaixo: em 2026-12-26 ele pediu que ela começasse "um tile antes", e na altura só cabe meia casa sem perder a zona morta. Na última luta, usa essa folga para mostrar o rei inteiro, escolha dele.
 - **Contorno e sombra** (2026-11-12). Contorno por fora de todo personagem, com a mesma grossura, e sombra no chão, embaixo dos pés.
 - **Barra de vida** (2026-11-08 e 2026-11-13). Fina, com traço preto em volta, sempre visível e na frente do desenho.
 - **Golpe que fere** (2026-11-11). O personagem pisca em vermelho.
@@ -85,6 +85,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Casa do Giorgino** (2026-12-26). A casinha de cachorro fica na chegada. "A pessoa entra dentro, só vê as coisinhas dele ali, cria uma sala só para ser como a casa do Link", "um lugar ali bacaninha para ficar hangout". Por dentro é uma sala que cabe inteira na tela, com as coisas que aparecem nas fotos do cachorro dele: a cama de colcha bege com a manta branca e o pano de listras largas, a janela de cortina cinza, a planta no vaso azul, a poltrona marrom com o pufe e o aparador de madeira laranja com a vitrola.
 - **Dungeon de teste** (2026-12-26). Fora do mundo e só no menu principal. A colina com a caverna saiu do mapa.
 - **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26). Do barranco se pula para baixo em qualquer ponto, e nada desenhado ali pode parecer barreira, salvo onde não há chão embaixo (2026-12-26).
+- **Moita do mundo** (2026-12-26). "No overworld em vez de parar na moita, ele passa por dentro e tem um som de folhas." Vale para toda moita. O que fecha um caminho é pedra, tronco ou cerca.
 
 ## Itens, HUD e mapa
 

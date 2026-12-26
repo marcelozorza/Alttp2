@@ -63,8 +63,8 @@ de baixo que DROPS diz, sem volta, e só com as orelhas se sai dele voando.
 
 SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
 tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
-tochas que só o frisbee alcança, as que só o lança-chamas acende juntas, as que
-só o puxão da guia deixa acender a tempo (2026-12-05).
+tochas que só o lança-chamas acende juntas e as que só o puxão da guia deixa
+acender a tempo (2026-12-05).
 
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
 casa por casa. As casas livres ligadas entre si viram uma região, e cada
