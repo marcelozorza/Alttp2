@@ -124,9 +124,9 @@ func _run() -> void:
 	await _check_jump_over()
 	await _check_charged_attack()
 	await _check_training()
-	await _check_tutorial()
 	await _check_continue()
-	await _check_practice()
+	await _check_world_start()
+	await _check_tutorial()
 	_check_logic()
 	await _check_randomized()
 	await _finish("FIM DO TESTE")
@@ -466,22 +466,6 @@ func _check_training() -> void:
 	print("TREINO: sala de teste -> ", _scene_name())
 
 
-## Tutorial: o antigo capítulo 1, avulso, a partir do treino, sem gravar.
-func _check_tutorial() -> void:
-	get_tree().change_scene_to_file(Flow.TRAINING_SCENE)
-	await _frames(10)
-	await _press("Dungeon de teste")
-	await _frames(10)
-	var chapter := _scene() as Chapter
-	var player := chapter.player()
-	print(
-		(
-			"TUTORIAL: -> %s, nome %s, contínuo %s, bomba %s"
-			% [_scene_name(), chapter.mode_text(), Progress.active, player.has_tool(Item.Id.BOMB)]
-		)
-	)
-
-
 ## A volta ao mundo com o progresso da sessão: os capítulos vencidos. O arquivo tem um teste
 ## próprio (tools/save_test.gd).
 func _check_continue() -> void:
@@ -511,18 +495,13 @@ func _check_neighbor_plates(first: MessagePlate, second: MessagePlate, player: P
 	player.global_position = second.global_position
 	await _frames(MessagePlate.FADE_TICKS + 5)
 	var after: Array = [first.get("_shown"), second.get("_shown")]
-	print("TESTE: entre duas placas %s, na segunda %s" % [between, after])
+	print("INÍCIO: entre duas placas %s, na segunda %s" % [between, after])
 
 
-## A dungeon de teste a partir do mundo: o jogo novo começa na clareira do
-## sul, com as placas de mensagem no chão, a entrada 0 leva à dungeon de teste
-## como treino (sem as ferramentas nem a vida do jogo), a placa de mensagem
-## mostra o texto só com o personagem em cima e sem parar o jogo, e vencer
-## grava a dungeon como vencida sem mudar ferramentas nem vida.
-func _check_practice() -> void:
+## O mundo de um jogo novo: o Giorgino na clareira do sul, com as placas de mensagem no chão,
+## e o texto de uma placa só, a que está debaixo dele.
+func _check_world_start() -> void:
 	Progress.start_new()
-	Progress.tools = Item.bit(Item.Id.BOMB)
-	Progress.max_health = 10
 	get_tree().change_scene_to_file(Flow.OVERWORLD_SCENE)
 	await _frames(10)
 	var world := _scene()
@@ -532,26 +511,37 @@ func _check_practice() -> void:
 	var world_plates: Array = world.get("_plates")
 	print(
 		(
-			"TESTE: jogo novo no início %s, placas no mundo %d, entrada 0 modo %d"
-			% [
-				player.global_position.distance_to(start) < 4.0,
-				world_plates.size(),
-				_entrance(0).mode
-			]
+			"INÍCIO: jogo novo no início %s, placas no mundo %d"
+			% [player.global_position.distance_to(start) < 4.0, world_plates.size()]
 		)
 	)
 	await _check_neighbor_plates(world_plates[0], world_plates[1], player)
-	await _walk_into(_entrance(0), player)
+
+
+## O tutorial, que só se abre no menu do título (pedido de Marcelo em 2026-12-26): avulso, com
+## as ferramentas e a vida dele mesmo, sem mudar a partida em curso nem a salva. A placa de
+## mensagem mostra o texto só com o personagem em cima e sem parar o jogo, e do fim se volta
+## ao menu.
+func _check_tutorial() -> void:
+	Progress.start_new()
+	Progress.tools = Item.bit(Item.Id.BOMB)
+	Progress.max_health = 10
+	SaveGame.save(get_tree())
+	var saved := FileAccess.get_file_as_string(SaveGame.path)
+	var before := Progress.snapshot()
+	Flow.go_to_title(get_tree())
+	await _frames(20)
+	await _press("Tutorial")
 	await _frames(20)
 	var chapter := _scene() as Chapter
-	player = chapter.player()
+	var player := chapter.player()
 	print(
 		(
-			"TESTE: entrada 0 -> %s, %s, treino %s, bomba %s, vida %d"
+			"TUTORIAL: do menu -> %s, nome %s, contínuo %s, bomba %s, vida %d"
 			% [
 				_scene_name(),
 				chapter.mode_text(),
-				Progress.practice,
+				Progress.active,
 				player.has_tool(Item.Id.BOMB),
 				player.max_health,
 			]
@@ -574,26 +564,20 @@ func _check_practice() -> void:
 	await _frames(MessagePlate.FADE_TICKS + 5)
 	print(
 		(
-			"TESTE: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
+			"TUTORIAL: placas %d, sem texto %d, em cima mostra %s, jogo solto %s, ao sair some %s"
 			% [plates.size(), empty, shown, running, plate.get("_shown") == 0]
 		)
 	)
 	await _play(ChapterData.TUTORIAL)
 	await _frames(60)
-	await _press("Voltar ao mundo")
-	world = _scene()
-	player = Player.find(get_tree())
-	var entrance := _entrance(0)
+	await _press("Menu")
 	print(
 		(
-			"TESTE: vencida %s, -> %s, na entrada %s, ferramentas %d, vida %d, modo %d"
+			"TUTORIAL: vencido -> %s, a partida não mudou %s, nem a salva %s"
 			% [
-				Progress.is_done(ChapterData.TUTORIAL),
 				_scene_name(),
-				entrance != null and player.global_position == entrance.exit_position(),
-				Progress.tools,
-				Progress.max_health,
-				entrance.mode if entrance else -1,
+				Progress.snapshot() == before,
+				FileAccess.get_file_as_string(SaveGame.path) == saved,
 			]
 		)
 	)

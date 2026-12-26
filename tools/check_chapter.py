@@ -22,8 +22,8 @@ alto. Casas vizinhas sem uma face de degrau entre elas precisam estar no
 mesmo nível, o degrau sobe um nível e o degrau duplo sobe dois. Nenhum bloqueio dá em
 parede, e nenhuma casa de chão fica sozinha entre buracos (2026-12-25).
 
-Na sala do cristal, com a barreira azul fechada ou com a laranja, cada pedaço
-de chão precisa de uma saída ou de um cristal ao lado (2026-12-24).
+Na sala do guizo, com a barreira azul fechada ou com a laranja, cada pedaço
+de chão precisa de uma saída ou de um guizo ao lado (2026-12-24).
 
 Quem anda durante o pulo passa por cima de duas casas de buraco com a mola, e
 de três com a mola forte, no vento também. A lógica não conta com isso para
@@ -124,12 +124,12 @@ MECH_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT", "TORCH_DOOR", "TIMED_GATE"]
 BLOCK_TYPES += MECH_TYPES
 # Bloqueios dos itens novos de 2026-12-04, na ordem de ChapterMap.Block.
 BLOCK_TYPES += ["FIRE_WALL", "PINWHEEL_DOOR", "EYE_DOOR", "IRON_WALL", "ETERNAL_ICE"]
-# A porta do olho (osso bumerangue) também é porta de mecanismo.
+# A porta do guizo roxo (osso bumerangue) também é porta de mecanismo.
 MECH_TYPES += ["EYE_DOOR"]
 # A porta do cata-vento também é porta de mecanismo: um caractere por sala.
 MECH_TYPES += ["PINWHEEL_DOOR"]
 # Portas de mecanismo que a sala resolve sozinha, sem ferramenta: a porta da
-# arena e as barreiras do cristal. O chão de gelo entra como chão comum.
+# arena e as barreiras do guizo. O chão de gelo entra como chão comum.
 BARRIERS = ["BARRIER", "BARRIER_ALT"]
 FREE_TYPES = ["SHUTTER"] + BARRIERS
 CRYSTAL = "!"
@@ -276,7 +276,7 @@ class Map:
         self.rooms = list(rooms)
         self.drops = drops or {}
         self.one_crystal = one_crystal
-        # O cristal também troca com o jogador longe dele, por uma bomba deixada ao
+        # O guizo também troca com o jogador longe dele, por uma bomba deixada ao
         # lado ou por um golpe de inimigo. Vale nas contas de quem pode ficar preso, e
         # não nas do que a dungeon garante.
         self.flips_anywhere = False
@@ -430,7 +430,7 @@ class Map:
         if kind == "FIRE_WALL":
             return bool(tools & bit("FAN"))
         if kind in TRIGGER_TOOLS:
-            # A porta do olho e a do cata-vento abrem de vez com todos os da sala
+            # A porta do guizo roxo e a do cata-vento abrem de vez com todos os da sala
             # ligados, e cada um só liga de onde o osso ou o sopro o alcança. A das
             # tochas, com a chama ao alcance de uma delas (SLOT_TOOLS diz o resto).
             return node in open_gates or self.triggers_reached(node, reached_nodes, tools)
@@ -552,15 +552,15 @@ class Map:
                         if (x + dx, y + dy) in self.node_of
                     ]
 
-    # Com um cristal para a dungeon inteira (ONE_CRYSTAL), a barreira de uma sala
+    # Com um guizo para a dungeon inteira (ONE_CRYSTAL), a barreira de uma sala
     # depende do golpe dado em outra. Cada região vale por duas, uma por estado do
-    # cristal: a de número n é count + n com a azul fechada, como no começo, e
+    # guizo: a de número n é count + n com a azul fechada, como no começo, e
     # 2 * count + n com a laranja fechada. O número n sozinho só marca que alguma das
-    # duas foi alcançada, para quem não depende do cristal: os baús, o alvo, os
+    # duas foi alcançada, para quem não depende do guizo: os baús, o alvo, os
     # interruptores e as placas.
 
     def split_by_crystal(self):
-        """Reparte as regiões e as passagens pelos dois estados do cristal."""
+        """Reparte as regiões e as passagens pelos dois estados do guizo."""
         self.find_hits()
         self.node_slot = self.node_slot * 3
         self.edges = sorted(self.in_both_states(self.edges) | self.hit_edges())
@@ -571,7 +571,7 @@ class Map:
         return self.count * (1 + state) + node
 
     def in_both_states(self, edges):
-        """As passagens, em cada estado do cristal em que o destino está aberto."""
+        """As passagens, em cada estado do guizo em que o destino está aberto."""
         return {
             (self.in_state(node, state), self.in_state(to, state), need, gates)
             for node, to, need, gates in edges
@@ -580,7 +580,7 @@ class Map:
         }
 
     def hit_edges(self):
-        """Os golpes no cristal: quem está na região troca de estado."""
+        """Os golpes no guizo: quem está na região troca de estado."""
         return {
             (self.in_state(node, state), self.in_state(node, 1 - state), need, ())
             for node, need in {(self.node_of[c], n) for c, needs in self.hits.items() for n in needs}
@@ -588,7 +588,7 @@ class Map:
         }
 
     def find_hits(self):
-        """De onde se acerta um cristal, e com quê: da casa ao lado com a espada, e de
+        """De onde se acerta um guizo, e com quê: da casa ao lado com a espada, e de
         longe, em linha reta na mesma sala, com o osso, que passa por cima das tochas,
         ou com a chama, que para nelas."""
         self.hits = {}
@@ -749,7 +749,7 @@ class Map:
             }
 
     def find_trigger_sources(self):
-        """Para cada porta do olho ou do cata-vento, as ferramentas que servem e, por
+        """Para cada porta do guizo roxo ou do cata-vento, as ferramentas que servem e, por
         objeto da sala dela, as regiões de onde ele se liga. As tochas contam como uma
         só: o lança-chamas acende três de um lugar que só tem a do meio na linha. O guizo
         também se liga com a espada, da casa ao lado."""
@@ -894,7 +894,7 @@ class Map:
 
     def open_gates_from(self, reached, tools):
         """O que já abriu de vez: as grades com a região do interruptor alcançada e a
-        ferramenta que o bloco exige, e as regiões das portas do olho, do cata-vento e das
+        ferramenta que o bloco exige, e as regiões das portas do guizo roxo, do cata-vento e das
         tochas."""
         gates = {
             slot
@@ -909,7 +909,7 @@ class Map:
         """Alcance casa por casa, só para conferir o grafo. Uma grade cujo
         interruptor acaba de ser alcançado reabre a busca a partir das casas
         vizinhas dela."""
-        # Cada casa vem com o estado do cristal, que só muda com ONE_CRYSTAL.
+        # Cada casa vem com o estado do guizo, que só muda com ONE_CRYSTAL.
         reached = {(start, 0)}
         nodes = {self.node_of[start]}
         frontier = [(start, 0)]
@@ -1054,7 +1054,7 @@ class Map:
         return True
 
     def sealed_corners(self, room, closed):
-        """Uma casa de cada pedaço de chão da sala sem saída nem cristal ao
+        """Uma casa de cada pedaço de chão da sala sem saída nem guizo ao
         lado, com as barreiras do tipo closed fechadas."""
         seen, corners = set(), []
         floor = [c for c in self.node_of if not self.slot_of(c) and self.room_of_cell(c) == room]
@@ -1272,7 +1272,7 @@ def check_openings(m, errors):
     """Todo bloqueio dá passagem: dois lados opostos dele são livres na largura toda, sem
     parede nem mecanismo de pé. Em 2026-12-25 a saída da forja da geleira estava murada
     atrás do gelo, uma parede rachada estava uma casa ao lado da passagem, e um ventilador
-    cobria metade da porta do chefe da mina. O cristal pode encostar na barreira que ele
+    cobria metade da porta do chefe da mina. O guizo pode encostar na barreira que ele
     troca. Também acusa a casa de chão sozinha entre buraco e parede."""
     for slot, kind in m.blocks.items():
         if kind in LEDGES:
@@ -1363,7 +1363,7 @@ def check_ledge(m, slot, kind, cells, errors):
         # aí o nível fica a cargo de check_heights.
         if above in FLOORS and LEVELS[above] < LEDGES[kind]:
             errors.append("degrau %s sem chão alto o bastante logo ao norte em %s" % (slot, (x, top)))
-        # A cerca do cristal pode acabar no degrau: erguida, ela mesma barra o pulo.
+        # A cerca do guizo pode acabar no degrau: erguida, ela mesma barra o pulo.
         elif above not in FLOORS + PITS and above not in ACTORS and m.block_at((x, top - 1)) not in BARRIERS:
             errors.append("degrau %s sem chão logo ao norte em %s" % (slot, (x, top)))
         if below in SOLID or below in SLOTS or below in LOCATIONS:
@@ -1456,14 +1456,14 @@ def check_switches(m, errors):
 
 
 def check_crystals(m, errors):
-    """Sala do cristal: com a barreira azul fechada ou com a laranja, cada
-    pedaço de chão da sala tem uma saída ou um cristal ao lado. O cristal pode
+    """Sala do guizo: com a barreira azul fechada ou com a laranja, cada
+    pedaço de chão da sala tem uma saída ou um guizo ao lado. O guizo pode
     trocar com o jogador em qualquer canto dela, por uma bomba deixada para
     trás ou por um golpe de inimigo, e um canto sem nenhum dos dois o prende."""
     if m.one_crystal:
         # O golpe pode vir de outra sala: check_logic olha a dungeon inteira.
         if not m.cells_of(CRYSTAL):
-            errors.append("um cristal para a dungeon inteira, e nenhum cristal no mapa")
+            errors.append("um guizo para a dungeon inteira, e nenhum guizo no mapa")
         return
     slots = [slot for slot, kind in m.blocks.items() if kind in BARRIERS]
     rooms = {m.room_of_cell(cell) for slot in slots for cell in m.cells_of(slot)}
@@ -1563,7 +1563,7 @@ def check_logic(m, items, goal, goal_mask, errors):
                     # Quem chega a uma região que volta ao início também
                     # volta, então a busca para na primeira dessas.
                     returns = {m.home}
-                    # As marcas, sem estado do cristal, não têm passagens.
+                    # As marcas, sem estado do guizo, não têm passagens.
                     for node in sorted(n for n in nodes if n >= m.home - m.home % m.count):
                         back = m.reachable_nodes(node, tools, opened, open_gates, returns, True)
                         if back & returns:
@@ -1582,11 +1582,11 @@ def check_logic(m, items, goal, goal_mask, errors):
     stuck = []
     if not m.is_beatable(items, goal, goal_mask, stuck):
         errors.append("o capítulo não é vencível, preso com as portas %s" % stuck)
-    # A bomba ao lado do cristal deixa passar por uma cerca sem o osso, e a chave gasta
+    # A bomba ao lado do guizo deixa passar por uma cerca sem o osso, e a chave gasta
     # antes da hora também não pode trancar ninguém para fora.
     m.flips_anywhere = m.one_crystal
     if not stuck and not m.is_beatable(items, goal, goal_mask, stuck):
-        errors.append("com a bomba no cristal, dá para ficar preso com as portas %s" % stuck)
+        errors.append("com a bomba no guizo, dá para ficar preso com as portas %s" % stuck)
     m.flips_anywhere = False
     keys = sum(1 for item in items.values() if item == "KEY")
     if keys < len(m.locked):

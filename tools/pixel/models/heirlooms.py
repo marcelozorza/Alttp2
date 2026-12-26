@@ -1281,7 +1281,9 @@ def charted(image, t):
                     dot(line + down, across + over, ink[2] if (down, over) != (1, 0) else ink[3])
     spot = lambda over, down: (int(down * h / layout.HEIGHT), int(over * w / layout.WIDTH))
     red = np.array(palette.ramp("red"), np.uint8)
-    for over, down in layout.entrances().values():
+    for door, (over, down) in layout.entrances().items():
+        if door == layout.HOME:
+            continue
         line, across = spot(over, down)
         for up in range(5):
             dot(line - up, across, ink[0])

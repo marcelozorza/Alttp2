@@ -45,7 +45,7 @@ const PANEL_MARGIN := 12.0
 const PADDING := Vector2(24.0, 16.0)
 const TIGHT_PADDING := Vector2(24.0, 8.0)
 const TIGHT_GAP := 4
-## O que o jogador precisa saber ao sair da dungeon de teste (pedido de
+## O que o jogador precisa saber ao sair do tutorial (pedido de
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
@@ -84,7 +84,7 @@ func _ready() -> void:
 func show_results(time_text: String, chests_text: String) -> void:
 	var title := "Capítulo %d concluído" % RunSettings.chapter
 	if RunSettings.chapter == ChapterData.TUTORIAL:
-		title = "Dungeon de teste concluída"
+		title = "Tutorial concluído"
 	elif RunSettings.chapter == ChapterData.GALLERY:
 		title = "Playtest"
 	elif ChapterData.is_test(RunSettings.chapter):

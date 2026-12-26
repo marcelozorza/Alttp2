@@ -39,7 +39,7 @@ enum Block {
 	TORCH_DOOR,
 	TIMED_GATE,
 	# Bloqueios dos itens das dungeons 4 a 8: parede de fogo e porta do
-	# cata-vento (ventarola), porta do olho (bumerangue), muralha de ferro
+	# cata-vento (ventarola), porta do guizo roxo (espada ou bumerangue), muralha de ferro
 	# (bazuca) e gelo eterno (lança-chamas).
 	FIRE_WALL,
 	PINWHEEL_DOOR,

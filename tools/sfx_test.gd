@@ -65,7 +65,7 @@ func _run() -> void:
 	await _check_places()
 	await _open_bench(BENCH)
 	_player.invulnerable = true
-	await _check_crystal()
+	await _check_bell()
 	await _check_plate()
 	await _check_torches()
 	await _check_arena()
@@ -265,22 +265,22 @@ func _is_playing(sound: StringName) -> bool:
 	return false
 
 
-func _check_crystal() -> void:
+func _check_bell() -> void:
 	var screen := Vector2i(0, 0)
-	var crystal: Crystal = _in_screen(screen, Crystal)[0]
+	var bell: JingleBell = _in_screen(screen, JingleBell)[0]
 	await _place(_spot(screen, Vector2(9, 4)))
 	_listen()
-	crystal.take_hit(1, Vector2.UP)
+	bell.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
 	await _expect_heard("guizo golpeado", [&"jingle_orange", &"fence_down", &"fence_up"])
 	_listen()
-	crystal.take_hit(1, Vector2.UP)
+	bell.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
 	await _expect_heard("golpeado de novo", [&"jingle_blue", &"fence_down", &"fence_up"])
 	# Em cima da barreira laranja, aberta, ela espera por ele para subir.
 	await _go(Vector2i(16, 1))
 	_listen()
-	crystal.take_hit(1, Vector2.UP)
+	bell.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
 	await _expect_heard("com ele na passagem", [&"fence_down"], [&"fence_up"])
 	_listen()

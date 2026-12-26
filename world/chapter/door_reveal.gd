@@ -1,13 +1,13 @@
 class_name DoorReveal
 extends Node
 ## A câmera mostra a grade que abre fora da tela, uma regra só para todo mecanismo de sala:
-## pira, guizo, cata-vento, cristal, placa, interruptor e arena. Pedido de Marcelo em
+## pira, guizo, cata-vento, placa, interruptor e arena. Pedido de Marcelo em
 ## 2026-12-26: ele ouvia a vinheta e não via o que tinha aberto.
 ##
 ## Só conta para quem joga. A passagem fica livre no tick do mecanismo, e a grade espera a
 ## câmera para se mexer: o fio de centelhas sai na direção dela, o jogo para, a câmera vai até
 ## lá, as estacas descem com o som delas e a vinheta, e a câmera volta. Cada grade se mostra uma
-## vez por visita, para a placa e o cristal, que se usam muitas vezes, não cansarem.
+## vez por visita, para a placa e o guizo das cercas, que se usam muitas vezes, não cansarem.
 
 ## Ticks em que o jogo ainda corre, para o mecanismo reagir e o fio sair.
 const THREAD := 16

@@ -235,61 +235,6 @@ def stake():
     return m
 
 
-# Metade da largura e da altura do olho de pedra, e onde os cílios nascem, de -1 a 1.
-EYE_WIDE, EYE_HIGH = 14.5, 9.8
-LASHES = (-0.74, -0.40, 0.0, 0.40, 0.74)
-
-
-def _stone_eye(t, stir=0.0):
-    """O olho de pedra num relevo só: o aro de ouro, as pálpebras, o branco, a íris e a
-    fenda. t é quanto ele abriu. Fechado, a linha das pálpebras é um arco com cílios, que
-    treme de quem sonha: stir é quanto ela sobe."""
-
-    def lid(u):
-        return (stir - 3.4) * (1 - u * u)
-
-    def paint(local, _model, _part):
-        x, y = local[:, 0], local[:, 1]
-        u = np.clip(np.abs(x) / EYE_WIDE, 0, 1)
-        half = EYE_HIGH * (1 - u**1.9)
-        shut = lid(u)
-        top, low = shut + (half * 0.92 - shut) * t, shut + (-half * 0.90 - shut) * t
-        eye = (np.abs(y) < half) & (np.abs(x) < EYE_WIDE)
-        frame = ~eye & (np.abs(y) < half + 2.6) & (np.abs(x) < EYE_WIDE + 2.4)
-        white = eye & (y < top) & (y > low) & (t > 0.1)
-        iris, slit = np.hypot(x, y * 0.92) < 5.4, (np.abs(x) < 1.7 * np.sqrt(np.clip(1 - (y / 5.0) ** 2, 0, 1)))
-        line = eye & (np.minimum(np.abs(y - top), np.abs(y - low)) < 1.0)
-        for root in LASHES if t < 0.1 else ():
-            far = np.clip((lid(root) - y) / 5.2, 0, 1)
-            line |= (np.abs(x - (root + 0.16 * root * far) * EYE_WIDE) < 0.95) & (far > 0) & (far < 1) & (np.abs(y) < half + 1.0)
-        fold = eye & (np.abs(y - top - (half - top) * 0.60) < 0.6) & (t < 0.9)
-        tone = np.zeros(len(x))
-        tone[eye] = np.where(y > top, 0.10, 0.02)[eye]
-        tone[fold] = -0.12
-        tone[white] = 0.40 - 0.030 * np.clip(y - top + 4, 0, 4)[white] * 4
-        tone[white & iris] = 0.06 + 0.10 * (y < 0)[white & iris]
-        tone[line | (white & iris & slit)] = -0.9
-        tone[frame] = 0.02
-        lids = eye & ~white
-        return {"purple": lids | line, "gold": frame & ~line, "bone": white & ~iris, "magenta": white & iris}, tone.astype(np.float32)
-
-    return Material("slate", shift=0.04, gloss=0.35, paint=paint)
-
-
-def eye_switch(t, stir=0.0):
-    """Marco de pedra com um olho só. t é quanto ele abriu, e stir, quanto a pálpebra do
-    fechado treme."""
-    m = Model()
-    z = -8
-    m.box((0, 2.4, z), (19.0, 2.4, 9.5), STONE_LOW, round=1.4)
-    m.box((0, 6.4, z), (16.6, 2.2, 8.0), STONE, round=1.0)
-    m.box((0, 20.0, z), (17.2, 13.0, 5.8), STONE, round=2.2)
-    m.cylinder((0, 32.0, z), 17.6, 5.8, STONE, rot=(90, 0, 0), round=2.0)
-    m.ball((0, 31.0, z + 4.0), (19.0, 14.0, 5.6), _stone_eye(t, stir))
-    m.ball((0, 13.2, z + 5.6), (2.8, 3.6, 2.0), Material("magenta" if t else "purple", glow=0.62 if t else None, gloss=0.8, shift=0.05))
-    return m
-
-
 # De lado, o ventilador olha um pouco para a câmera. Bem de quina a hélice sumia, e ele parecia
 # um sino ou um motor.
 FAN_SIDE = 60.0

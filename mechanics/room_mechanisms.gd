@@ -10,20 +10,20 @@ extends RefCounted
 ##   quando a anterior acaba, e as portas só abrem depois da última. O inimigo
 ##   que ficou do lado de fora delas volta para dentro, e o personagem que
 ##   foi parar lá as encontra abertas de novo.
-## - Cristal: cada golpe troca o estado da sala, ou o da dungeon inteira quando os
+## - Guizo: cada golpe troca o estado da sala, ou o da dungeon inteira quando os
 ##   dados dela pedem (ONE_CRYSTAL). As barreiras azuis abrem num estado e as laranja no
 ##   outro.
 ## - Tochas: cada tocha apaga sozinha depois de alguns segundos. Com todas
 ##   acesas ao mesmo tempo, as portas amarelas abrem de vez.
 ## - Placa de pressão: as portas verdes ficam abertas por alguns segundos
 ##   depois de a placa ser pisada, e é preciso correr para passar.
-## - Olho de pedra: só o osso bumerangue o abre. Com todos os olhos da sala
-##   abertos, as portas do olho abrem de vez.
+## - Guizo de uma vez só: a espada ou o frisbee o tocam. Com todos os da sala
+##   tocados, as portas roxas abrem de vez.
 ## - Cata-vento: girado pelo sopro da ventarola. Com todos os cata-ventos da
 ##   sala girando, as portas do cata-vento abrem de vez.
 ##
-## A tocha, o olho e o cata-vento seguem a mesma regra e têm a mesma classe mãe,
-## RoomTrigger. Sem objetos registrados, nada age.
+## A tocha, o guizo de uma vez só e o cata-vento seguem a mesma regra e têm a mesma
+## classe mãe, RoomTrigger. Sem objetos registrados, nada age.
 ##
 ## Do objeto acionado, ou do último inimigo da arena, sai um fio de centelhas até cada porta
 ## que ele moveu (mechanics/spark_thread.gd). A que abre fora da tela a câmera mostra
@@ -31,10 +31,10 @@ extends RefCounted
 
 ## Casas da borda da sala em que o personagem ainda não passou das portas.
 const ENTRY_TILES := 2
-## A "sala" dos cristais e das barreiras quando valem para a dungeon inteira.
+## A "sala" dos guizos e das barreiras quando valem para a dungeon inteira.
 const EVERYWHERE := Rect2i()
 
-## O golpe num cristal troca as barreiras de todas as salas. Vale para o que se
+## O golpe num guizo troca as barreiras de todas as salas. Vale para o que se
 ## registra depois.
 var one_crystal := false
 ## Mostra a porta que abre fora da tela.
@@ -47,10 +47,10 @@ var _spawn: Callable
 ## [MechDoor] e [sala, tipo] -> [RoomTrigger].
 var _doors := {}
 var _triggers := {}
-var _crystals := {}
+var _bells := {}
 var _plates := {}
-## Estado do cristal de cada sala em que ele já foi golpeado.
-var _crystal_on := {}
+## Estado do guizo de cada sala em que ele já foi golpeado.
+var _bell_on := {}
 ## Marcadores de nascimento e levas de cada sala, e a próxima leva.
 var _spawn_points := {}
 var _waves := {}
@@ -80,15 +80,16 @@ func doors_of(room: Rect2i, kind: ChapterMap.Block) -> Array:
 	return _doors.get([_scope(room, kind), kind], [])
 
 
-func add_crystal(crystal: Crystal, room: Rect2i) -> void:
+func add_bell(bell: JingleBell, room: Rect2i) -> void:
 	var scope := EVERYWHERE if one_crystal else room
-	_crystals.get_or_add(scope, []).append(crystal)
-	crystal.struck.connect(_on_crystal_struck.bind(crystal, scope))
+	_bells.get_or_add(scope, []).append(bell)
+	bell.struck.connect(_on_bell_struck.bind(bell, scope))
 
 
-## A pira, o olho e o cata-vento sem porta nenhuma na sala já começam ligados. Os dois braseiros
-## que guardam a janela de um cristal, no canil, só estão ali para barrar a chama e a espada, e
-## Marcelo os acendeu duas vezes à espera de uma porta (2026-12-26). Chamado com a sala montada.
+## A pira, o guizo de uma vez só e o cata-vento sem porta nenhuma na sala já começam ligados. As
+## duas piras que guardam a janela de um guizo, no canil, só estão ali para barrar a chama e a
+## espada, e Marcelo as acendeu duas vezes à espera de uma porta (2026-12-26). Chamado com a
+## dungeon montada.
 func settle() -> void:
 	for key: Array in _triggers:
 		if doors_of(key[0], key[1]).is_empty():
@@ -96,7 +97,7 @@ func settle() -> void:
 				trigger.hold()
 
 
-## A tocha, o olho ou o cata-vento de uma sala, e o tipo das portas que abre.
+## A tocha, o guizo de uma vez só ou o cata-vento de uma sala, e o tipo das portas que abre.
 func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> void:
 	_triggers.get_or_add([room, kind], []).append(trigger)
 	trigger.changed.connect(_on_trigger_changed.bind(room, kind))
@@ -159,14 +160,14 @@ func room_cleared(room: Rect2i, at: Vector2) -> void:
 
 
 ## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
-## tocha, olho e cata-vento ligado de vez e o cristal de cada sala.
+## tocha, guizo roxo e cata-vento ligado de vez e o estado do guizo de cada sala.
 func solved() -> Dictionary:
 	var held := {}
 	for triggers: Array in _triggers.values():
 		for trigger: RoomTrigger in triggers:
 			if trigger.held:
 				held[trigger.position] = true
-	return {"held": held, "crystals": _crystal_on.duplicate()}
+	return {"held": held, "crystals": _bell_on.duplicate()}
 
 
 ## Repõe, sem som, o que ficou resolvido (ver solved).
@@ -179,7 +180,7 @@ func restore(state: Dictionary) -> void:
 		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
 			_set_open(key[0], key[1], true, true)
 	for room: Rect2i in state["crystals"]:
-		_set_crystals(room, state["crystals"][room])
+		_set_bells(room, state["crystals"][room])
 
 
 ## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
@@ -210,15 +211,15 @@ func _spawn_wave(room: Rect2i) -> void:
 	Sfx.play(&"ambush")
 
 
-func _on_crystal_struck(crystal: Crystal, room: Rect2i) -> void:
-	_set_crystals(room, not _crystal_on.get(room, false), crystal)
+func _on_bell_struck(bell: JingleBell, room: Rect2i) -> void:
+	_set_bells(room, not _bell_on.get(room, false), bell)
 
 
-## Põe a sala num dos dois estados do cristal. Sem um cristal golpeado, em silêncio.
-func _set_crystals(room: Rect2i, on: bool, struck: Crystal = null) -> void:
-	_crystal_on[room] = on
-	for crystal: Crystal in _crystals.get(room, []):
-		crystal.turn(on, not struck)
+## Põe a sala num dos dois estados do guizo. Sem um guizo golpeado, em silêncio.
+func _set_bells(room: Rect2i, on: bool, struck: JingleBell = null) -> void:
+	_bell_on[room] = on
+	for bell: JingleBell in _bells.get(room, []):
+		bell.turn(on, not struck)
 	var opens := ChapterMap.Block.BARRIER if on else ChapterMap.Block.BARRIER_ALT
 	var closes := ChapterMap.Block.BARRIER_ALT if on else ChapterMap.Block.BARRIER
 	if not struck:
@@ -287,7 +288,7 @@ func _set_open(
 		door.set_open(open, silently, causes if _is_near(door) else PackedVector2Array())
 
 
-## A porta da sala em curso, ou a de uma vizinha que aparece na tela. O cristal que vale para a
+## A porta da sala em curso, ou a de uma vizinha que aparece na tela. O guizo que vale para a
 ## dungeon inteira move muitas outras, e um fio até elas só confundiria.
 func _is_near(door: MechDoor) -> bool:
 	var area := Rect2(door.global_position, door.size)
@@ -296,7 +297,7 @@ func _is_near(door: MechDoor) -> bool:
 	return Stage.view_of(door).intersects(area)
 
 
-## A sala por que uma porta responde: a dela, ou todas, a barreira de um cristal que
+## A sala por que uma porta responde: a dela, ou todas, a barreira de um guizo que
 ## vale para a dungeon inteira.
 func _scope(room: Rect2i, kind: ChapterMap.Block) -> Rect2i:
 	var barrier := kind in [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]

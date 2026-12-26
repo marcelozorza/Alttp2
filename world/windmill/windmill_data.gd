@@ -15,13 +15,13 @@ class_name WindmillData
 ##   coração atrás.
 ## - Ala sul: a placa e a grade verde longe demais para quem anda. Só o vento nas costas
 ##   chega a tempo. Atrás dela, a chave A.
-## - Ala oeste: o olho numa ilha, no meio de um redemoinho de quatro ventiladores. Dá a
+## - Ala oeste: o guizo roxo numa ilha, no meio de um redemoinho de quatro ventiladores. Dá a
 ##   chave B e, pela porta trancada, o celeiro, com a ventarola.
 ## - Ala norte: ruas em zigue-zague que os rastros enchem de fogo. No fim dela, a ventania,
 ##   uma arena de levas (WAVES) no gelo em volta de um poço, com a chave C e um atalho para
 ##   o lago.
 ## - Ala leste: o lago, três faixas de vento sobre o gelo com uma parada entre elas, o
-##   corredor contra o vento e o depósito, com o olho no meio do buraco.
+##   corredor contra o vento e o depósito, com o guizo roxo no meio do buraco.
 ##
 ## Os quatro cata-ventos: o do sudoeste atrás do fogo, o do noroeste do outro lado do
 ## buraco, o do nordeste no gelo, em que o sopro empurra para trás, e o do sudeste contra o

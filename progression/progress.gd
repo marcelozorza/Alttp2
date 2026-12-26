@@ -29,19 +29,17 @@ class_name Progress
 const BASE_HEALTH := 6
 ## Sem entrada nem ponto de volta: o personagem aparece no início do mundo.
 const NO_ENTRANCE := -1
+## A casa do Giorgino, no lugar do número de uma dungeon.
+const HOME := -2
 const NO_SPOT := Vector2.INF
 
 ## Ligado durante o jogo contínuo. O treino joga um capítulo avulso.
 static var active := false
 ## Capítulo de onde o personagem volta ao mundo, para aparecer na entrada
-## dele, ou NO_ENTRANCE.
+## dele, HOME quando sai de casa, ou NO_ENTRANCE.
 static var return_entrance := NO_ENTRANCE
-## Onde o personagem estava no mundo ao salvar, para continuar dali, ou NO_SPOT.
+## Onde o personagem estava ao salvar, no mundo ou em casa, para continuar dali, ou NO_SPOT.
 static var return_spot := NO_SPOT
-## Ligado enquanto o personagem está na dungeon de teste a partir do mundo:
-## ela é um treino, com as ferramentas e a vida dela mesma, e nada do que
-## acontece lá dentro passa para o jogo. Só fica gravado que foi vencida.
-static var practice := false
 
 ## Número da partida, para salvar uma não apagar outra sem perguntar.
 static var run := 0
@@ -69,7 +67,6 @@ static var dungeons := {}
 
 static func start_new() -> void:
 	active = true
-	practice = false
 	return_entrance = NO_ENTRANCE
 	return_spot = NO_SPOT
 	run = int(Time.get_unix_time_from_system() * 1000.0)
@@ -174,12 +171,6 @@ static func record_dungeon(chapter: int, state: Dictionary) -> void:
 ## velho, o baú cujo item mudou volta fechado, para nada ficar fora de alcance.
 static func was_opened(chapter: int, chest: Chest) -> bool:
 	return opened.get(chapter, {}).get(chest.location_id, Item.Id.NONE) == chest.item
-
-
-## Registra a dungeon de teste vencida. Ferramentas, vida e baús não mudam.
-static func record_practice() -> void:
-	chapters_done |= 1 << ChapterData.TUTORIAL
-	return_entrance = ChapterData.TUTORIAL
 
 
 ## Registra o capítulo vencido, com o que o personagem tem ao fim dele.

@@ -22,7 +22,7 @@ static var starts_over := false
 static var _kept := {}
 
 
-## Guarda a dungeon da derrota, com o que o personagem achou nela. As cercas de cristal
+## Guarda a dungeon da derrota, com o que o personagem achou nela. As cercas de guizo
 ## voltam ao começo, porque ele renasce na entrada e pode ter deixado baixada só a cerca
 ## do outro lado.
 static func keep(chapter: Chapter) -> void:

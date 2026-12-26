@@ -118,9 +118,9 @@ def objects():
 def facades():
     """Nome, tamanho e pé de cada fachada, em pixels de arte."""
     found = {}
-    for chapter, (x, y) in L.entrances().items():
-        name, _draw, size = entrances.FACADES[chapter]
-        found[chapter] = (name, size, ((x + 1) * T, (y + 1) * T))
+    for door, (x, y) in L.entrances().items():
+        name, _draw, size = entrances.FACADES[door]
+        found[door] = (name, size, ((x + 1) * T, (y + 1) * T))
     return found
 
 
@@ -187,7 +187,7 @@ def plants(t):
     shore = wet & (depth > 2) & (depth < 8) & ~lane & ~wild & groups
     woods = ndimage.distance_transform_edt(~wild) < 46
     dry = np.zeros(canvas.SHAPE, bool)
-    dry[17 * T :, 30 * T :] = True
+    dry[19 * T :, 31 * T :] = True
     return meadow.garden(free, shore, inside < 20, woods, dry)
 
 
@@ -373,6 +373,13 @@ def facade(chapter, part, grown=1.0):
     return closed
 
 
+def home():
+    """A casa do Giorgino, com a luz sempre acesa lá dentro."""
+    image = _open(L.HOME).copy()
+    over(image, facade(L.HOME, "lit"), (0, 0))
+    return image
+
+
 def everything():
     """Os nós do jogo, o que fica pintado no chão e o que cresce nele."""
     return *split(), plants(terrain.build())
@@ -388,8 +395,9 @@ def script(nodes, painted, growing):
         "##",
         '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,',
         '## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os',
-        "## algarismos as entradas (duas casas cada, com o número do capítulo), \"@\" o",
-        '## início e as letras dos inimigos de progression/map_legend.gd.',
+        "## algarismos as entradas (duas casas cada, com o número do capítulo), \"h\" a porta",
+        '## da casa do Giorgino, "@" o início e as letras dos inimigos de',
+        "## progression/map_legend.gd.",
         "##",
         "## OBJECTS são os objetos que podem ficar na frente do personagem: a",
         "## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os",

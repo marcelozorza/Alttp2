@@ -113,7 +113,7 @@ func set_open(value: bool, silently := false, causes := PackedVector2Array()) ->
 	_pose_posts()
 
 
-## A grade que acaba de abrir em silêncio segue de pé aos olhos de quem joga, à espera da câmera
+## A grade que acaba de abrir em silêncio segue de pé para quem joga, à espera da câmera
 ## (world/chapter/door_reveal.gd). A passagem já está livre.
 func stand_by() -> void:
 	_move_tick = LATER
@@ -223,7 +223,7 @@ func _glow(ticks: int) -> void:
 		Lighting.burst(middle(), maxf(size.x, size.y) / 2.0 + GLOW_REACH, _light(), ticks)
 
 
-## Um cristal pode mover as grades da dungeon inteira, e só as da tela têm luz e poeira.
+## Um guizo pode mover as grades da dungeon inteira, e só as da tela têm luz e poeira.
 func _is_on_screen() -> bool:
 	return Stage.view_of(self).grow(GLOW_REACH).intersects(Rect2(global_position, size))
 

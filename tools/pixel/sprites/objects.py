@@ -3,7 +3,7 @@
 from functools import partial
 
 from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
-from ..models import brazier, doors, fence, ice, pinwheel
+from ..models import brazier, doors, fence, ice, jingle, pinwheel
 from ..models import objects as o
 from ..sheet import Sheet, Still
 from ..themes import THEMES
@@ -124,6 +124,22 @@ def _heavy_block():
     return sheet
 
 
+def _jingle_bell():
+    """O guizo no gancho, de cada cor, em cada ângulo do balanço."""
+    sheet = Sheet("jingle_bell", jingle.CELL, jingle.FOOT)
+    for look in jingle.LOOKS:
+        sheet.clip(look, [partial(jingle.hook, look, swing) for swing in jingle.SWING], ticks=1, loop=False)
+    return sheet
+
+
+def _jingle_peal():
+    """Os arcos do toque do guizo, na cor em que ele fica."""
+    sheet = Sheet("jingle_peal", jingle.PEAL_CELL, jingle.PEAL_FOOT, loose=True)
+    for look, ramp in (("blue", "blue"), ("orange", "ember"), ("purple", "purple")):
+        sheet.clip(look, [partial(jingle.peal, ramp, step) for step in range(5)], ticks=2, loop=False)
+    return sheet
+
+
 def _campfire():
     """A chama da fogueira do mundo de chegada."""
     sheet = Sheet("campfire_flame", (36, 48), (18, 42), loose=True)
@@ -135,9 +151,6 @@ def _still(name, model, size, foot):
 
 
 def items():
-    crystal = Sheet("crystal", (45, 84), (21, 72))
-    for name, lit in (("blue", False), ("orange", True)):
-        crystal.clip(name, [partial(fence.crystal, i / 8, lit) for i in range(8)], ticks=6)
     chest = Sheet("chest", (51, 69), (24, 60))
     # Fechado, um risco de luz corre pelo ouro, e o último quadro é o do repouso.
     chest.clip("closed", [partial(o.chest, 0, gleam=gleam) for gleam in (*range(-18, 31, 6), None)], ticks=2, loop=False)
@@ -147,10 +160,6 @@ def items():
     crate = Sheet("bone_crate", (96, 84), (48, 69))
     crate.clip("idle", [o.bone_crate])
     crate.clip("break", [partial(o.bone_crate, (i + 0.6) / 6) for i in range(6)], ticks=3, loop=False)
-    eye = Sheet("eye_switch", (48, 69), (24, 60))
-    # Fechado, a pálpebra treme duas vezes e sossega.
-    eye.clip("closed", [partial(o.eye_switch, 0, stir) for stir in (1.0, 2.4, 0.8, 1.8, 0.6, 0)], ticks=4, loop=False)
-    eye.clip("open", [partial(o.eye_switch, t) for t in (0.4, 0.75, 1.0)], ticks=4, loop=False)
     pyre = Sheet("brazier", (54, 108), (27, 96))
     pyre.clip("cold", [brazier.brazier])
     for fire in brazier.FIRES:
@@ -190,8 +199,8 @@ def items():
         crate,
         _still("stake", o.stake, (48, 63), (24, 54)),
         _heavy_block(),
-        crystal,
-        eye,
+        _jingle_bell(),
+        _jingle_peal(),
         pyre,
         _campfire(),
         wheel,

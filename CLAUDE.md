@@ -8,7 +8,7 @@ Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam
 - GDScript com tipagem estática.
 - Arquivos e pastas em snake_case, organizados por funcionalidade (`player/`, `world/`), com cena e script lado a lado.
 - Movimento e física rodam em `_physics_process` (passo fixo). Nada que afete o resultado de uma ação pode depender da taxa de quadros.
-- Uma sala tem o tamanho e o lugar que quiser, de 20 por 10 casas para cima, com lados pares. `ROOMS`, `WAVES`, `ROOM_THEMES`, `DROPS` e `WAYS_DOWN`, nos dados, contam em casas. `ONE_CRYSTAL` faz de todos os cristais da dungeon um só. A escadaria (`≡`), a escada entre andares (`①` a `⑨`) e o buraco que leva ao andar de baixo (`▽`) estão em `progression/map_legend.gd`.
+- Uma sala tem o tamanho e o lugar que quiser, de 20 por 10 casas para cima, com lados pares. `ROOMS`, `WAVES`, `ROOM_THEMES`, `DROPS` e `WAYS_DOWN`, nos dados, contam em casas. `ONE_CRYSTAL` faz de todos os guizos da dungeon um só. A escadaria (`≡`), a escada entre andares (`①` a `⑨`) e o buraco que leva ao andar de baixo (`▽`) estão em `progression/map_legend.gd`.
 - A partida salva fica em `progression/save_game.gd`, e o exe novo tem de abrir o arquivo do velho. Dado novo que precise ser salvo entra no `snapshot` e no `restore` de quem o guarda (`Progress`, `Loadout`), com um valor de jogo novo para quando faltar no arquivo.
 - Ferramentas, locais de item e bloqueios são dados separados do mapa. A versão linear do jogo é uma distribuição fixa desses dados.
 - O mundo é medido em 640x360 pixels e desenhado em 960x540. Uma casa tem 32 pixels do mundo e 48 de arte, e todo desenho tem lados múltiplos de 3. O que se move passa por `ArtTexture.pixel` ou `ArtTexture.snap`.

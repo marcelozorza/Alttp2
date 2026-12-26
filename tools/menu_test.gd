@@ -97,7 +97,7 @@ func _check_way_out() -> void:
 	await _repeat(KEY_DOWN, 1)
 	await _send_key(KEY_DOWN, false)
 	await _frames(2)
-	_focus_is("a tecla apertada de novo anda e se repete até", "Playtest")
+	_focus_is("a tecla apertada de novo anda e se repete até", "Tutorial")
 
 
 func _check_pause() -> void:

@@ -1,7 +1,7 @@
 class_name RelicLeap
 extends Node2D
 ## A relíquia na primeira volta ao mundo depois da vitória: espera sobre a cabeça do
-## Giorgino enquanto a cortina abre, salta com ele e bate no medalhão da porta
+## Giorgino enquanto a cortina abre, salta com ele e bate na placa da porta
 ## (world/overworld/entrance.gd), que vira ouro nessa hora. É só desenho.
 
 signal struck
@@ -21,13 +21,13 @@ const LEAP_TICKS := 34
 const LEAP_HEIGHT := 36.0
 const TRAIL_TICKS := 3
 
-var _medal := Vector2.ZERO
+var _plate := Vector2.ZERO
 var _born_tick := 0
 
 
-## medal é o meio do medalhão, a partir da soleira.
-func _init(medal: Vector2) -> void:
-	_medal = medal
+## plate é o meio da placa, a partir da soleira.
+func _init(plate: Vector2) -> void:
+	_plate = plate
 	position = HELD
 
 
@@ -49,7 +49,7 @@ func _physics_process(_delta: float) -> void:
 			player.art.gesture(&"cheer")
 	var flown := float(age) / LEAP_TICKS
 	var arc := Vector2(0.0, -LEAP_HEIGHT * 4.0 * flown * (1.0 - flown))
-	position = ArtTexture.pixel(HELD.lerp(_medal, flown) + arc)
+	position = ArtTexture.pixel(HELD.lerp(_plate, flown) + arc)
 	if age >= LEAP_TICKS:
 		_strike()
 	elif age % TRAIL_TICKS == 0:

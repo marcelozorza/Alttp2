@@ -5,7 +5,7 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/reveal_test.tscn
 ##
 ## Marcelo ouvia a vinheta e não via nada abrir (2026-12-26). Aqui, com o Giorgino junto de cada
-## pira, guizo, cata-vento, placa, interruptor e cristal, e no meio de cada arena, ao menos uma
+## pira, guizo, cata-vento, placa e interruptor, e no meio de cada arena, ao menos uma
 ## das grades que o mecanismo moveu aparece na tela enquanto se mexe, o jogo volta a correr e a
 ## câmera volta a ele. E nenhuma pira apagada fica sem porta para abrir.
 
@@ -41,8 +41,8 @@ func _check_dungeon(what: String) -> void:
 		await _check_group(at, _of_room(RoomTrigger, room), _set_off)
 		for plate: TimedPlate in _of_room(TimedPlate, room):
 			await _check_group(at, [plate], _press)
-		for crystal: Crystal in _of_room(Crystal, room):
-			await _check_group(at, [crystal], _strike)
+		for bell: JingleBell in _of_room(JingleBell, room):
+			await _check_group(at, [bell], _strike)
 		for switch: FloorSwitch in _of_room(FloorSwitch, room):
 			await _check_group(at, [switch], _seat)
 
@@ -137,16 +137,16 @@ func _set_off(triggers: Array) -> void:
 	for trigger: RoomTrigger in triggers:
 		if trigger is TimedTorch:
 			(trigger as TimedTorch).take_hit(1, Vector2.UP, Hit.Kind.FIRE)
-		elif trigger is EyeSwitch:
-			(trigger as EyeSwitch).strike()
+		elif trigger is DoorBell:
+			(trigger as DoorBell).take_hit(1, Vector2.UP)
 
 
 func _press(plates: Array) -> void:
 	(plates[0] as TimedPlate).press()
 
 
-func _strike(crystals: Array) -> void:
-	(crystals[0] as Crystal).take_hit(1, Vector2.UP)
+func _strike(bells: Array) -> void:
+	(bells[0] as JingleBell).take_hit(1, Vector2.UP)
 
 
 func _seat(switches: Array) -> void:

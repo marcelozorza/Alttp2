@@ -29,8 +29,8 @@ extends Node2D
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
 ## e a vida máxima salvas, os baús de coração e de ferramenta de um capítulo
 ## já vencido começam abertos, e tocar a relíquia grava o progresso. No
-## treino, ele chega com as ferramentas dos dados do capítulo. A dungeon de
-## teste, mesmo aberta pelo mundo, é sempre um treino (Progress.practice).
+## treino, que é também o do tutorial aberto pelo menu, ele chega com as
+## ferramentas dos dados do capítulo, e nada se grava.
 
 const GROUP := &"chapter"
 ## Distância máxima, em casas, do início até a parede da porta de saída.
@@ -185,10 +185,9 @@ func _ready() -> void:
 	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
-	Progress.practice = Progress.active and data.number == ChapterData.TUTORIAL
 	_build_cells()
 	_add_stairs()
-	if _keeps_progress():
+	if Progress.active:
 		_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
 			if Progress.was_opened(data.number, chest):
@@ -246,16 +245,10 @@ func _move_camera() -> void:
 	_camera.position = camera
 
 
-## Jogo contínuo fora da dungeon de teste: o que acontece no capítulo vale
-## para o resto do jogo.
-func _keeps_progress() -> bool:
-	return Progress.active and not Progress.practice
-
-
 ## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
 ## voltar. No modo original, sair no meio perde o que foi feito nela.
 func _keeps_dungeon() -> bool:
-	return _keeps_progress() and Progress.seed != 0
+	return Progress.active and Progress.seed != 0
 
 
 ## Ao sair da cena com o personagem vivo, guarda como a dungeon ficou. Morto,
@@ -268,7 +261,7 @@ func _exit_tree() -> void:
 ## Nome do capítulo, para o HUD e para o mapa.
 func mode_text() -> String:
 	if data.number == ChapterData.TUTORIAL:
-		return "Dungeon de teste"
+		return "Tutorial"
 	if data.number == ChapterData.GALLERY:
 		return "Playtest"
 	if ChapterData.is_test(data.number):
@@ -736,13 +729,11 @@ func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 func _finish() -> void:
 	finished = true
 	get_tree().paused = true
-	if Progress.practice:
-		Progress.record_practice()
-	elif Progress.active:
+	if Progress.active:
 		Progress.record_chapter(data.number, _player, _chests)
 	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
 	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
-	if _keeps_progress() and Progress.all_done():
+	if Progress.active and Progress.all_done():
 		_end_screen.show_victory(
 			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed
 		)

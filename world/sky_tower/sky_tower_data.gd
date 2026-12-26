@@ -14,7 +14,7 @@ class_name SkyTowerData
 ##   Do alto do andar 4 se cai dentro dela, e cada andar tem um buraco ao lado de onde se
 ##   pousa, até o térreo. A chave G está no fundo.
 ## - Térreo: a ponte sobre o poço e o jardim do coração D, onde só se cai do andar 1.
-## - Andar 1: a volta inteira do poço, até a beira de onde se acerta o olho que abre a
+## - Andar 1: a volta inteira do poço, até a beira de onde se acerta o guizo roxo que abre a
 ##   escada. Ao sul, uma arena de levas (WAVES) com a chave E. A chave A fica num cercado
 ##   em que se cai do andar 2.
 ## - Andar 2: a outra volta, com dois cata-ventos, um de cada beira. A ilha das orelhas

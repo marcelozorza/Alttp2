@@ -15,7 +15,7 @@ class_name RoutePlans
 ##   espera, como no osso.
 ## - ["jet", casa, direção, ticks]: o lança-chamas (coleira, ventarola e
 ##   chama).
-## - ["sword", casa, direção]: golpe da espada, nos cristais.
+## - ["sword", casa, direção]: golpe da espada, nos guizos.
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
 ## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
 ## - ["until", casa, direção]: segura a direção até a linha ou a coluna da casa.
@@ -57,7 +57,7 @@ const CHAPTER_ONE := [
 	# Arsenal: o bloco vai ao interruptor.
 	["push", Vector2i(13, 35), LEFT, 400],
 	["chest", "C"],
-	# Cozinha: o cristal de fora abre a azul, e o de dentro, a laranja.
+	# Cozinha: o guizo de fora abre a azul, e o de dentro, a laranja.
 	["sword", Vector2i(69, 37), UP],
 	["expect", Vector2i(60, 29), ChapterMap.Block.BARRIER],
 	["chest", "D"],
@@ -77,7 +77,7 @@ const CHAPTER_ONE := [
 	["chest", "I"],
 	# O poço por trás da parede rachada do pátio.
 	["chest", "N"],
-	# Torre dos cristais: a volta inteira, três trocas.
+	# Torre dos guizos: a volta inteira, três trocas.
 	["sword", Vector2i(8, 20), UP],
 	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER],
 	["sword", Vector2i(2, 20), UP],
@@ -187,17 +187,17 @@ const CHAPTER_THREE := [
 # --- Dungeons 4 a 8 ----------------------------------------------------
 
 const KENNEL := [
-	# Entrada: a porteira do oeste está aberta. Canis: o cristal da casa do gelo abre
-	# a azul.
+	# Entrada: a porteira do oeste está aberta. Canis: o guizo da casa do gelo abre a
+	# azul.
 	["sword", Vector2i(16, 42), RIGHT],
 	["expect", Vector2i(8, 32), ChapterMap.Block.BARRIER],
 	["chest", "D"],
 	["chest", "B"],
-	# Casa do osso: o olho do outro lado do buraco abre o atalho para o pátio.
+	# Casa do osso: o guizo roxo do outro lado do buraco abre o atalho para o pátio.
 	["throw", Vector2i(59, 33), RIGHT],
 	["expect", Vector2i(48, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
-	# Rua de baixo: a espada no cristal abre o portão laranja e as baias.
+	# Rua de baixo: a espada no guizo abre o portão laranja e as baias.
 	["sword", Vector2i(37, 49), UP],
 	["expect", Vector2i(28, 42), ChapterMap.Block.BARRIER_ALT],
 	# Rua do meio: o osso pela janela de fora abre a jaula, e pela de dentro, a saída
@@ -206,13 +206,13 @@ const KENNEL := [
 	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER],
 	["throw", Vector2i(34, 29), LEFT],
 	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER_ALT],
-	# Rua de cima: o cristal no meio do muro abre a arena.
+	# Rua de cima: o guizo no meio do muro abre a arena.
 	["sword", Vector2i(37, 22), UP],
 	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	["chest", "E"],
 	["expect", Vector2i(48, 18), ChapterMap.Block.SHUTTER],
-	# Poço: o bloco abre a volta para os canis, e o olho do nicho, a passagem para as
-	# tochas.
+	# Poço: o bloco abre a volta para os canis, e o guizo roxo do nicho, a passagem
+	# para as tochas.
 	["push", Vector2i(20, 29), LEFT, 400],
 	["throw", Vector2i(15, 28), UP],
 	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
@@ -224,7 +224,7 @@ const KENNEL := [
 	["chest", "F"],
 	["chest", "H"],
 	["chest", "C"],
-	# Torre: o olho, e depois o mesmo cristal pelas duas janelas.
+	# Torre: o guizo roxo, e depois o mesmo guizo pelas duas janelas.
 	["throw", Vector2i(34, 12), LEFT],
 	["expect", Vector2i(28, 10), ChapterMap.Block.EYE_DOOR],
 	["throw", Vector2i(66, 6), DOWN],
@@ -252,7 +252,7 @@ const WINDMILL := [
 	["go", Vector2i(2, 51)],
 	["chest", "A"],
 	["go", Vector2i(2, 51)],
-	# Ala oeste: o olho no meio do redemoinho.
+	# Ala oeste: o guizo roxo no meio do redemoinho.
 	["throw", Vector2i(9, 23), DOWN],
 	["expect", Vector2i(0, 14), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
@@ -276,7 +276,7 @@ const WINDMILL := [
 	["go", Vector2i(63, 20)],
 	["go", Vector2i(68, 20)],
 	["go", Vector2i(73, 21)],
-	# Depósito: o olho no meio do buraco.
+	# Depósito: o guizo roxo no meio do buraco.
 	["throw", Vector2i(88, 34), LEFT],
 	["expect", Vector2i(76, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "E"],
@@ -302,7 +302,7 @@ const SKY_TOWER := [
 	["chest", "D"],
 	["throw", Vector2i(68, 64), RIGHT],
 	["expect", Vector2i(44, 54), ChapterMap.Block.EYE_DOOR],
-	# A arena, e o olho da torrinha, que abre a escada.
+	# A arena, e o guizo roxo da torrinha, que abre a escada.
 	["chest", "E"],
 	["throw", Vector2i(10, 54), RIGHT],
 	["expect", Vector2i(0, 44), ChapterMap.Block.EYE_DOOR],
@@ -342,7 +342,7 @@ const MINE := [
 	["expect", Vector2i(56, 0), ChapterMap.Block.TORCH_DOOR],
 	["chest", "D"],
 	["chest", "L"],
-	# Cata-ventos: um depois do buraco, e o outro atrás da porta do olho.
+	# Cata-ventos: um depois do buraco, e o outro atrás da porta do guizo roxo.
 	["blow", Vector2i(60, 18), UP, 80],
 	["throw", Vector2i(68, 22), RIGHT],
 	["expect", Vector2i(56, 14), ChapterMap.Block.EYE_DOOR],
@@ -391,13 +391,13 @@ const MINE := [
 const KEEP := [
 	["chest", "B"],
 	["chest", "E"],
-	# Galeria oeste: um olho no meio da lava e outro no fundo do corredor. A guia
-	# volta contra o vento, e a torre se sobe até a chave.
+	# Galeria oeste: um guizo roxo no meio da lava e outro no fundo do corredor. A
+	# guia volta contra o vento, e a torre se sobe até a chave.
 	["throw", Vector2i(12, 53), LEFT],
 	["throw", Vector2i(12, 57), LEFT],
 	["expect", Vector2i(0, 38), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
-	# Pelo alto da muralha: o olho abre a escadaria de volta ao salão.
+	# Pelo alto da muralha: o guizo roxo abre a escadaria de volta ao salão.
 	["throw", Vector2i(42, 48), UP],
 	["expect", Vector2i(24, 46), ChapterMap.Block.EYE_DOOR],
 	# Galeria leste: dois cata-ventos, um na lava e um atrás da parede de fogo.
@@ -424,8 +424,8 @@ const KEEP := [
 	["chest", "K"],
 	["go", Vector2i(68, 19)],
 	["chest", "G"],
-	# De volta pelo fosso: o olho abre o caminho rente ao trono, em três voos até o
-	# terraço do rei.
+	# De volta pelo fosso: o guizo roxo abre o caminho rente ao trono, em três voos
+	# até o terraço do rei.
 	["throw", Vector2i(70, 15), UP],
 	["expect", Vector2i(64, 12), ChapterMap.Block.EYE_DOOR],
 	["go", Vector2i(65, 22)],

@@ -14,12 +14,12 @@ class_name KeepData
 ## - O salão: a muralha ao norte, com o caminho de ronda no alto, o fosso no pé dela, o portão
 ##   trancado e duas escadarias fechadas no topo. Num nicho da muralha, um coração à vista
 ##   que só o voo planado alcança.
-## - Ala oeste: os olhos de pedra na lava (osso), as estacas contra o vento (guia) e a torre
+## - Ala oeste: os guizos roxos de pedra na lava (osso), as estacas contra o vento (guia) e a torre
 ##   de três andares (bomba forte e mola), com a chave A.
 ## - Ala leste: os dois cata-ventos (ventarola), o poço das ilhas (orelhas) e a torre do bloco
 ##   que atravessa a ponte sobre a lava (guia), com a chave C.
 ## - Do alto de cada torre desce o caminho de ronda, por cima das salas por onde se subiu, até
-##   a muralha do salão. O olho e o cata-vento lá de cima abrem as escadarias, o atalho.
+##   a muralha do salão. O guizo roxo e o cata-vento lá de cima abrem as escadarias, o atalho.
 ##
 ## Anel de dentro, com as três combinações da coleira (items/fusion.gd). Da cela da coleira se
 ## vê a porta do rei do outro lado do fosso. As três saídas da sala são a muralha de ferro
@@ -29,7 +29,7 @@ class_name KeepData
 ## - Pelo gelo, a passarela: a câmara fria, a chave K e o voo de dez casas até a grade verde.
 ## - As duas se encontram ao norte, atrás do trono: a guarda do rei, em três levas, e o cofre
 ##   da chave grande, que pede as três combinações em seguida.
-## De volta, o olho do norte abre o fosso rente à parede do trono, em três voos até o terraço
+## De volta, o guizo roxo do norte abre o fosso rente à parede do trono, em três voos até o terraço
 ## do rei. Lá, o lança-chamas acende as três tochas juntas, e a chave grande abre a porta do
 ## Rei de Ferro (enemies/iron_king.gd). A armadura dele só quebra com o foguete da bazuca.
 

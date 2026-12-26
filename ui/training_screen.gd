@@ -8,7 +8,7 @@ func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
 	var column := MenuKit.centered_column(self, Color("1b1926"), "Treino")
-	var first := MenuKit.button("Dungeon de teste", _start.bind(ChapterData.TUTORIAL))
+	var first := MenuKit.button("Tutorial", _start.bind(ChapterData.TUTORIAL))
 	column.add_child(first)
 	for chapter: int in range(1, ChapterData.count() + 1):
 		column.add_child(MenuKit.button("Capítulo %d" % chapter, _start.bind(chapter)))

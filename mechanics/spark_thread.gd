@@ -1,7 +1,7 @@
 class_name SparkThread
 extends Node2D
 ## O fio de centelhas que corre do mecanismo até a grade que ele moveu, na cor dela. Quem bate
-## no cristal vê quais grades mudaram, e o fio aponta até para a que está fora da tela.
+## no guizo vê quais grades mudaram, e o fio aponta até para a que está fora da tela.
 ##
 ## A grade não espera por ele. O som, a passagem e as estacas mudam no tick do golpe, e o fio
 ## chega logo depois. É só desenho, sem efeito no jogo.
