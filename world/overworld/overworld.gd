@@ -12,7 +12,7 @@ extends Node2D
 ## personagem aparece na entrada dele, e ao continuar uma partida salva, onde
 ## estava ao salvar.
 
-## O que barra no mapa. A casa com moita, não: o Giorgino passa por dentro dela.
+## O que barra no mapa. A casa com moita ou trigo, não: o Giorgino passa por dentro dela.
 const SOLID := "#~o"
 ## O barranco no mapa, com esta altura em casas.
 const CLIFF := "^"
@@ -40,9 +40,9 @@ func _ready() -> void:
 	map = ChapterMap.new(WorldLayout.MAP, {})
 	_scenery.plant(_objects)
 	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
-	var bushes := Scenery.bush_cells()
+	var soft := Scenery.soft_cells(map)
 	var bars := func(cell: Vector2i) -> bool:
-		return SOLID.contains(map.tile(cell)) and not bushes.has(cell)
+		return SOLID.contains(map.tile(cell)) and not soft.has(cell)
 	MapWalls.build(map.cells.filter(bars), _walls)
 	_build_cliff()
 	_build_cells()

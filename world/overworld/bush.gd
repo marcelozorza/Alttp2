@@ -18,22 +18,12 @@ const BACK := 14.0
 const HALF_WIDTH := 18.0
 ## Altura do Giorgino que as folhas da frente cobrem, em pixels.
 const COVERS := 8.0
-## Passos, em pixels, entre um barulho e outro.
-const STRIDE := 26.0
-## Quanto ela se inclina, em radianos, por quantos ticks e quanto a onda anda em cada um.
+## Quanto ela se inclina, em radianos.
 const LEAN := 0.16
-const SHAKE_TICKS := 32
-const SHAKE_SPEED := 0.55
 
-## Quantas vezes já fez barulho.
-var rustles := 0
+var rustle := Rustle.new()
 
 var _back := Sprite2D.new()
-var _is_inside := false
-var _last_spot := Vector2.ZERO
-var _walked := 0.0
-var _shake_tick := -SHAKE_TICKS
-var _shake_side := 1.0
 
 
 ## Parte a moita em duas, com o desenho no mesmo lugar: behind é o material da de trás, e front,
@@ -59,29 +49,11 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	var player := Player.find(get_tree())
 	if player:
-		_feel(player)
-	var age := Clock.tick - _shake_tick
-	var left := maxf(1.0 - float(age) / SHAKE_TICKS, 0.0)
-	skew = sin(age * SHAKE_SPEED) * LEAN * left * left * _shake_side
+		rustle.feel(player, _reaches(player.global_position), self)
+	skew = rustle.swing() * LEAN
 	# As duas se inclinam em volta do mesmo pé.
 	_back.skew = skew
 	_back.position.x = position.x + sin(skew) * (BACK + DEPTH)
-
-
-## O Giorgino mexe as folhas ao entrar e a cada passada lá dentro. Parado ou no ar, não.
-func _feel(player: Player) -> void:
-	var spot := player.global_position
-	var was_inside := _is_inside
-	_is_inside = _reaches(spot) and not player.is_airborne()
-	if _is_inside and was_inside:
-		_walked += spot.distance_to(_last_spot)
-	if _is_inside and (not was_inside or _walked >= STRIDE):
-		_walked = 0.0
-		rustles += 1
-		_shake_tick = Clock.tick
-		_shake_side = 1.0 if spot.x >= _last_spot.x else -1.0
-		Sfx.play(&"bush_rustle", self)
-	_last_spot = spot
 
 
 func _reaches(spot: Vector2) -> bool:

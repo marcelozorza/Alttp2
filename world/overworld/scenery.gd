@@ -8,8 +8,8 @@ extends Node2D
 ## pedidos de desenho.
 ##
 ## O vento balança a folhagem, e as plantas da relva se abrem para quem passa
-## por elas (world/overworld/sway.gdshader). As moitas se atravessam
-## (world/overworld/bush.gd).
+## por elas (world/overworld/sway.gdshader). As moitas (world/overworld/bush.gd) e o
+## trigo (world/overworld/wheat.gd) se atravessam.
 ##
 ## O sol também já está pintado no chão, com a sombra de tudo o que está de pé.
 ## O mapa dela (SHADE) escurece as plantas que nasceram nela, e quem passa.
@@ -36,6 +36,8 @@ const BANK := 10.0
 const OVERHANG := 8.0
 ## Objetos duros, que o vento não balança.
 const STIFF: Array[String] = ["rock", "column", "sign", "fence", "lantern", "ore", "campfire"]
+## Casas que um prédio ocupa atrás da porta dele.
+const BUILDING_DEPTH := 2
 
 ## Quanto balança cada pixel de altura: as árvores, pouco, e as plantas da
 ## relva, que são baixas, bem mais.
@@ -47,6 +49,7 @@ var _wind := _sway(TREE_SWAY)
 var _breeze := _sway(PLANT_SWAY)
 ## O das folhas da frente de uma moita, que cobrem o Giorgino só até o peito.
 var _brush := _sway(TREE_SWAY)
+var _wheat := _sway(TREE_SWAY)
 ## A água por cima dos peixes.
 var _surface := ShaderMaterial.new()
 var _soil := SOIL.get_image()
@@ -77,7 +80,7 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var tick := float(Clock.tick)
-	for look: ShaderMaterial in [material, _surface, _wind, _breeze, _brush]:
+	for look: ShaderMaterial in [material, _surface, _wind, _breeze, _brush, _wheat]:
 		look.set_shader_parameter(&"ticks", tick)
 	var player := Player.find(get_tree())
 	if player:
@@ -99,6 +102,8 @@ func _soil_at(point: Vector2) -> StringName:
 
 ## Põe os objetos, as plantas e os bichos de WorldLayout na camada dos personagens.
 func plant(layer: Node2D) -> void:
+	var field := Wheat.new(_wheat)
+	add_child(field)
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
 		var sprite := _add(layer, clip, Vector2(entry[1], entry[2]))
@@ -106,6 +111,8 @@ func plant(layer: Node2D) -> void:
 			sprite.material = _wind
 		if sprite is Bush:
 			(sprite as Bush).split(_wind, _brush)
+		elif clip.begins_with(Wheat.CLIPS):
+			field.take(sprite)
 		if clip == &"campfire":
 			_light_fire(sprite)
 		elif clip == &"lantern_post":
@@ -119,13 +126,26 @@ func plant(layer: Node2D) -> void:
 		_settle(layer, entry[0], _points(entry))
 
 
-## As casas em que há uma moita, que não barram ninguém.
-static func bush_cells() -> Dictionary[Vector2i, bool]:
+## As casas de moita e de trigo, que não barram ninguém. O trigo atrás do moinho fica de fora,
+## porque ali está o prédio.
+static func soft_cells(map: ChapterMap) -> Dictionary[Vector2i, bool]:
 	var cells: Dictionary[Vector2i, bool] = {}
 	for entry: Array in WorldLayout.OBJECTS:
-		if (entry[0] as String).begins_with(Bush.CLIPS):
-			cells[ChapterMap.cell_of(Vector2(entry[1], entry[2]))] = true
+		var clip := entry[0] as String
+		var foot := Vector2(entry[1], entry[2])
+		if clip.begins_with(Bush.CLIPS):
+			cells[ChapterMap.cell_of(foot)] = true
+		elif clip.begins_with(Wheat.CLIPS) and not _is_building(map, Wheat.cell_of(foot)):
+			cells[Wheat.cell_of(foot)] = true
 	return cells
+
+
+## Verdadeiro na casa logo atrás da porta de uma dungeon.
+static func _is_building(map: ChapterMap, cell: Vector2i) -> bool:
+	for i: int in range(1, BUILDING_DEPTH + 1):
+		if map.tile(cell + Vector2i.DOWN * i).is_valid_int():
+			return true
+	return false
 
 
 ## Põe um bicho do chão, que mora no primeiro dos pontos, e a toca do coelho.

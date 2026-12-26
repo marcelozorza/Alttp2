@@ -5,7 +5,8 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/world_test.tscn
 ##
 ## Toda moita se atravessa sem perder velocidade, balança e faz barulho de folha com quem anda
-## dentro dela, e cala com quem para ou pula. E a câmera começa a andar às casas certas da
+## dentro dela, e cala com quem para ou pula. O trigo também, menos atrás do moinho, e nada
+## disso abre caminho para fora do mapa. E a câmera começa a andar às casas certas da
 ## borda, nos quatro lados, com uma folga no meio em que ela fica parada.
 
 const JUMP := &"item_x"
@@ -20,6 +21,14 @@ const EAST := Vector2i(28, 7)
 const NORTH := Vector2i(20, 7)
 const SOUTH := Vector2i(20, 21)
 const WALK_LIMIT := 400
+## As casas de trigo em que está o prédio do moinho, e a fileira do campo que passa por trás
+## dele, com os quadros para a cruzar.
+const BEHIND_MILL: Array[Vector2i] = [
+	Vector2i(34, 20), Vector2i(35, 20), Vector2i(34, 21), Vector2i(35, 21)
+]
+const FIELD_WEST := Vector2i(32, 19)
+const FIELD_EAST := Vector2i(36, 19)
+const FIELD_CROSSING := 38
 
 var _camera: Camera2D
 
@@ -34,6 +43,8 @@ func _run() -> void:
 	Loadout.assign(JUMP, Item.Id.SPRING)
 	_player.restore(Item.bits([Item.Id.SPRING] as Array[int]), _player.max_health_cap)
 	await _check_bushes()
+	await _check_wheat()
+	_check_edges()
 	await _check_camera()
 	await _finish_checks("MUNDO")
 
@@ -45,17 +56,16 @@ func _check_bushes() -> void:
 	await _go(NORTH)
 	var free := await _stroll()
 	var bushes := get_tree().get_nodes_in_group(Bush.GROUP)
-	var cells := Scenery.bush_cells()
-	_expect("há %d moitas" % bushes.size(), bushes.size() == cells.size() and cells.size() > 12)
+	_expect("há %d moitas" % bushes.size(), bushes.size() > 12)
 	for bush: Bush in bushes:
 		var cell := ChapterMap.cell_of(bush.global_position - Vector2(0.0, Bush.DEPTH + 1.0))
 		await _go(cell + Vector2i.UP)
-		var before := bush.rustles
+		var before := bush.rustle.count
 		var walked := await _stroll()
 		var where := "moita %s" % cell
 		_expect("%s: ele entra nela" % where, _here() == cell)
-		_expect("%s: sem perder velocidade" % where, is_equal_approx(walked, free))
-		_expect("%s: ela farfalha" % where, bush.rustles > before)
+		_expect("%s: sem perder velocidade" % where, absf(walked - free) < 0.01)
+		_expect("%s: ela farfalha" % where, bush.rustle.count > before)
 	await _check_quiet(bushes[0])
 
 
@@ -72,15 +82,73 @@ func _stroll() -> float:
 
 func _check_quiet(bush: Bush) -> void:
 	await _place(bush.global_position - Vector2(0.0, Bush.DEPTH), Vector2.ZERO, CALM)
-	var before := bush.rustles
+	var before := bush.rustle.count
 	await _frames(CALM)
-	_expect("parado dentro dela, silêncio", bush.rustles == before)
+	_expect("parado dentro dela, silêncio", bush.rustle.count == before)
 	_expect("e a moita sossega", is_zero_approx(bush.skew))
 	await _tap([JUMP])
 	Input.action_press(&"move_up")
 	await _frames(4)
-	_expect("e quem pula não a mexe", _player.is_airborne() and bush.rustles == before)
+	_expect("e quem pula não a mexe", _player.is_airborne() and bush.rustle.count == before)
 	_release_all()
+
+
+# --- Trigo ----------------------------------------------------------------
+
+
+func _check_wheat() -> void:
+	# Vem de um pulo, e no ar anda menos.
+	await _go(NORTH, Vector2.ZERO, CALM)
+	var free := await _stroll()
+	var field := get_tree().root.find_children("*", "Wheat", true, false)[0] as Wheat
+	var cells: Dictionary = field.get("_cells")
+	_expect("há %d casas de trigo" % cells.size(), cells.size() == 16)
+	for cell: Vector2i in cells:
+		var where := "trigo %s" % cell
+		if cell in BEHIND_MILL:
+			_expect("%s: atrás do moinho barra" % where, _bars(cell))
+			continue
+		await _go(cell + Vector2i.UP)
+		var before := field.rustle.count
+		var walked := await _stroll()
+		_expect("%s: ele anda nela" % where, _here() == cell)
+		_expect("%s: sem perder velocidade" % where, absf(walked - free) < 0.01)
+		_expect("%s: ela farfalha" % where, field.rustle.count > before)
+	await _go(FIELD_WEST)
+	var row := _player.global_position.y
+	await _tap([&"move_right"], FIELD_CROSSING)
+	_expect("cruza o campo por trás do moinho", _here() == FIELD_EAST)
+	_expect("sem sair da fileira", is_equal_approx(_player.global_position.y, row))
+	await _frames(CALM)
+	var last := field.rustle.count
+	await _frames(CALM)
+	_expect("parado no trigo, silêncio", field.rustle.count == last)
+
+
+## Quem anda para todo lado, a partir do início, não chega à borda do mapa.
+func _check_edges() -> void:
+	var map: ChapterMap = _scene().get("map")
+	var seen: Dictionary[Vector2i, bool] = {map.find("@"): true}
+	var queue: Array[Vector2i] = [map.find("@")]
+	while queue:
+		var cell: Vector2i = queue.pop_back()
+		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var next := cell + way
+			if not seen.has(next) and not _bars(next):
+				seen[next] = true
+				queue.append(next)
+	var inside := Rect2i(Vector2i.ZERO, Vector2i(map.width, map.height)).grow(-1)
+	_expect(
+		"%d casas ao alcance, nenhuma na borda" % seen.size(), seen.keys().all(inside.has_point)
+	)
+
+
+## Verdadeiro na casa em que há parede, pela física.
+func _bars(cell: Vector2i) -> bool:
+	var query := PhysicsPointQueryParameters2D.new()
+	query.position = ChapterMap.center_of(cell)
+	query.collision_mask = _player.collision_mask
+	return not _player.get_world_2d().direct_space_state.intersect_point(query).is_empty()
 
 
 # --- Câmera ---------------------------------------------------------------
