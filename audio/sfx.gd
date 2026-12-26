@@ -47,6 +47,9 @@ const SOUNDS := {
 	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
 	&"fall_through": [-9.0, 0.0],
 	&"land_deep": [-5.5, 0.03],
+	# Parado, ele bate a pata e late para quem joga, como quem reclama da demora.
+	&"hero_bark": [-8.8, 0.03],
+	&"paw_tap": [-9.7, 0.08],
 	# Orelhas de voo
 	&"ears_flap": [-7.0, 0.03],
 	# A janela da batida abriu (baixinho, a cada batida) e o erro de ritmo.
@@ -232,6 +235,7 @@ const TAKES := {
 	&"boss_hit": 3,
 	&"wing_flap": 3,
 	&"bush_rustle": 3,
+	&"hero_bark": 2,
 }
 
 ## As tomadas de cada som, e a próxima a tocar.
