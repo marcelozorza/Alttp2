@@ -33,8 +33,8 @@ func _check_dungeon(what: String) -> void:
 	var mechanisms := _chapter.mechanisms
 	for torch: TimedTorch in _in_chapter(TimedTorch):
 		var room := _chapter.rooms.of_point(torch.global_position)
-		var guards := mechanisms.doors_of(room, ChapterMap.Block.TORCH_DOOR).is_empty()
-		_expect("%s: a pira de %s sem porta já nasce acesa" % [what, room], torch.held == guards)
+		var doors := mechanisms.doors_of(room, ChapterMap.Block.TORCH_DOOR)
+		_expect("%s: a pira de %s tem a porta dela" % [what, room], not doors.is_empty())
 	for room: Rect2i in _chapter.rooms.all_of(_chapter.map):
 		await _check_arena("%s, arena de %s" % [what, room.position], room)
 		var at := "%s, sala de %s" % [what, room.position]

@@ -307,6 +307,8 @@ func _apply_hits() -> void:
 		if target in _already_hit:
 			continue
 		_already_hit.append(target)
+		if PitRailing.shields(target, pivot):
+			continue
 		var toward := direction
 		var node := target as Node2D
 		if _charged and node != null and node.global_position != pivot:

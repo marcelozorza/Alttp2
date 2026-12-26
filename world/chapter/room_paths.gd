@@ -193,9 +193,9 @@ func _is_pinched(cell: Vector2i) -> bool:
 	return _is_solid(cell + Vector2i.LEFT) and _is_solid(cell + Vector2i.RIGHT)
 
 
-## Se a casa barra o corpo de quem está na do lado: o buraco não barra.
+## Se a casa barra o corpo de quem está na do lado: o buraco não barra, a não ser com gradil.
 func _is_solid(cell: Vector2i) -> bool:
-	if _shifting.get(cell, false):
+	if _shifting.get(cell, false) or _chapter.map.railed.has(cell):
 		return true
 	return not (_chapter.map.is_firm(cell) or _chapter.map.is_pit(cell))
 

@@ -8,10 +8,11 @@ extends PlayTest
 ## Abre o canil e confere as jaulas da rua: a cerca fechada prende os inimigos mesmo com o
 ## Giorgino à vista, a aberta solta, e a que fecha com alguém embaixo espera ele sair.
 ## Depois, sem inimigos, dá o frisbee ao Giorgino e resolve, pelos botões, o que pede o frisbee:
-## o guizo da casa do frisbee, o da rua do meio, que tem uma janela para a rua e outra
-## para dentro da jaula (a chama para nas tochas delas), o do nicho do poço e o das duas
-## janelas da torre. Cada golpe troca as cercas da dungeon inteira. As três piras das tochas se
-## acendem com a chama, numa volta em torno do buraco. Por fim, confere a pantera: eriçada,
+## o guizo da casa do frisbee, o da rua do meio, que tem uma janela para a rua e outra para
+## dentro da jaula (o gradil da beira do buraco segura a chama, a espada e o pulo), o do nicho
+## do poço e o das três janelas da torre. Cada golpe troca as cercas da dungeon inteira. Na sala
+## das tochas, cada pira fica atrás de uma cerca, uma azul e uma laranja, e só o frisbee
+## alcança o guizo que as troca. Por fim, confere a pantera: eriçada,
 ## nada a fere, nem o frisbee, e ela aponta os encaixes das paredes. O frisbee entra em cada um
 ## dos três, fica preso, e só então a espada fere. O encaixe usado se fecha até outro ser usado,
 ## o frisbee sempre volta, e parado em nenhum canto o Giorgino escapa dela. Cada conferência
@@ -23,6 +24,8 @@ const BONE_BUTTON := &"item_a"
 const FIRE_BUTTON := &"item_y"
 const SPRING_BUTTON := &"item_x"
 const FLIGHT_LIMIT := 240
+## Ticks até uma bomba deixada no chão explodir.
+const BLAST_WAIT := 200
 ## Primeira casa de cada sala (ROOMS, nos dados).
 const STREET_SOUTH := Vector2i(28, 42)
 const STREET_MIDDLE := Vector2i(28, 26)
@@ -34,6 +37,8 @@ const WELL := Vector2i(4, 20)
 const TORCHES := Vector2i(0, 6)
 const TOWER := Vector2i(48, 3)
 const DEN := Vector2i(28, 0)
+## O botão de cada direção, na ordem de MOVES.
+const MOVES_TOWARD := {Vector2.LEFT: 0, Vector2.RIGHT: 1, Vector2.UP: 2, Vector2.DOWN: 3}
 
 
 func _run() -> void:
@@ -134,7 +139,7 @@ func _check_cages() -> void:
 func _check_terrace() -> void:
 	var west := Rect2i(1, 6, 5, 2)
 	var east := Rect2i(14, 6, 5, 2)
-	await _go(STREET_NORTH + Vector2i(9, 12), Vector2.UP)
+	await _go(STREET_NORTH + Vector2i(16, 11), Vector2.RIGHT)
 	_expect("rua de cima: a laranja começa aberta", _fences(STREET_NORTH, false))
 	await _hold(&"attack", 2)
 	await _frames(20)
@@ -216,27 +221,37 @@ func _check_door_bell() -> void:
 func _check_street() -> void:
 	var street := STREET_MIDDLE
 	_expect("rua do meio: a jaula começa fechada", _fences(street, false))
-	_expect("rua do meio: as piras das janelas já nascem acesas", _all_lit(street))
-	_expect("torre: as piras das janelas já nascem acesas", _all_lit(TOWER))
-	await _go(street + Vector2i(2, 7), Vector2.UP)
-	await _fire()
-	await _hold(&"attack", 2)
-	await _frames(20)
-	_expect("rua do meio: a chama e a espada param na tocha", _fences(street, false))
+	await _check_railing("rua do meio, pela rua", street, Vector2i(2, 6), Vector2.UP)
 	await _throw()
-	_expect("rua do meio: o frisbee passa por cima da tocha e abre a jaula", _fences(street, true))
+	_expect("rua do meio: o frisbee passa por cima do gradil e abre a jaula", _fences(street, true))
 	_expect("rua do meio: o golpe vale para a torre", _fences(TOWER, true))
-	await _go(street + Vector2i(6, 3), Vector2.LEFT)
-	await _fire()
-	_expect("rua do meio: a chama para na tocha de dentro", _fences(street, true))
+	await _check_railing("rua do meio, por dentro", street, Vector2i(5, 3), Vector2.LEFT)
 	await _throw()
 	_expect("rua do meio: o frisbee de dentro da jaula abre a saída dela", _fences(street, false))
 
 
-## As piras que só guardam uma janela não abrem nada, e por isso ninguém tem de acendê-las.
-func _all_lit(corner: Vector2i) -> bool:
-	var torches := _in_room(_room_of(corner), TimedTorch)
-	return torches.size() == 2 and torches.all(func(one: TimedTorch) -> bool: return one.held)
+## Junto do gradil, o Giorgino não alcança o guizo de nenhum outro jeito: a chama e a espada
+## param nele, a mola forte não passa por cima, e a bomba deixada ali não toca o guizo.
+func _check_railing(what: String, room: Vector2i, spot: Vector2i, facing: Vector2) -> void:
+	var before := _fences(room, true)
+	await _go(room + spot, facing)
+	await _fire()
+	await _hold(&"attack", 2)
+	await _frames(20)
+	_expect("%s: a chama e a espada não passam do gradil" % what, _fences(room, true) == before)
+	Loadout.assign(SPRING_BUTTON, Item.Id.SPRING)
+	_player.give_item(Item.Id.STRONG_SPRING)
+	var forward := MOVES[MOVES_TOWARD[facing]]
+	await _tap([forward, SPRING_BUTTON], 30)
+	await _frames(20)
+	_expect("%s: a mola forte não passa do gradil" % what, _here() == room + spot)
+	_player.give_item(Item.Id.STRONG_BOMB)
+	Loadout.assign(SPRING_BUTTON, Item.Id.BOMB)
+	await _go(room + spot, facing)
+	await _hold(SPRING_BUTTON, 2)
+	await _frames(BLAST_WAIT)
+	_expect("%s: a bomba não toca o guizo atrás dele" % what, _fences(room, true) == before)
+	await _go(room + spot, facing)
 
 
 ## Poço: só o frisbee alcança o guizo do nicho, do outro lado do buraco.
@@ -248,34 +263,46 @@ func _check_well() -> void:
 	_expect("poço: o frisbee toca o guizo do nicho", _doors(WELL, ChapterMap.Block.EYE_DOOR))
 
 
-## Tochas: o frisbee passa pela pira acesa sem levar o fogo, e a volta em torno do buraco, pelos
-## botões, cabe no tempo de uma pira com folga.
+## Tochas: a pira de trás da cerca erguida não acende, o guizo só atende ao frisbee, a pira
+## acesa segue acesa quando a cerca dela sobe, e a volta inteira, pelos botões, cabe com folga
+## no tempo de uma pira.
 func _check_torches() -> void:
 	var kind := ChapterMap.Block.TORCH_DOOR
-	var torches := {}
-	for torch: TimedTorch in _in_room(_room_of(TORCHES), TimedTorch):
-		torches[ChapterMap.cell_of(torch.global_position) - TORCHES] = torch
-	_expect("tochas: três em volta do buraco", torches.size() == 3)
-	var west: TimedTorch = torches[Vector2i(6, 10)]
-	await _go(TORCHES + Vector2i(12, 10), Vector2.LEFT)
-	await _throw()
-	_expect("tochas: o frisbee não acende nada", not west.lit)
+	var torches := _in_room(_room_of(TORCHES), TimedTorch)
+	torches.sort_custom(
+		func(a: TimedTorch, b: TimedTorch) -> bool: return a.position.x < b.position.x
+	)
+	_expect("tochas: duas piras", torches.size() == 2)
+	# A da cerca que está baixa agora vem primeiro.
+	var first := 0 if _fences(TORCHES, true) else 1
+	var near: TimedTorch = torches[first]
+	var far: TimedTorch = torches[1 - first]
+	var stands: Array[Vector2i] = [Vector2i(11, 4), Vector2i(17, 4)]
+	await _go(TORCHES + stands[1 - first], Vector2.UP)
 	await _fire()
-	_expect("tochas: a chama acende a do oeste", west.lit)
-	await _throw()
-	_expect("tochas: o frisbee passa por ela e volta", _bone() == null)
-	await _frames(GameMath.ticks(west.burn_time))
-	_expect("tochas: sozinha, ela se apaga", not west.lit)
+	_expect("tochas: a cerca erguida segura a chama", not far.lit)
+	await _check_railing("tochas", TORCHES, Vector2i(14, 4), Vector2.UP)
+	await _go(TORCHES + stands[first], Vector2.UP)
 	await _fire()
+	_expect("tochas: a cerca baixa deixa a chama passar", near.lit)
+	await _frames(GameMath.ticks(near.burn_time))
+	_expect("tochas: sozinha, a pira se apaga", not near.lit and _doors(TORCHES, kind, false))
 	var start := Clock.tick
-	await _walk_by([Vector2i(12, 11), Vector2i(20, 11), Vector2i(20, 8), Vector2i(21, 8)])
 	await _hold(FIRE_BUTTON, 2)
-	await _walk_by([Vector2i(20, 8), Vector2i(20, 6)])
+	await _walk_by([Vector2i(14, 5), Vector2i(14, 4)])
+	await _hold(BONE_BUTTON, 2)
+	while _fences(TORCHES, first == 0) and Clock.tick - start < 300:
+		await _frames(1)
+	_expect("tochas: o frisbee troca as cercas", _fences(TORCHES, first != 0))
+	_expect("tochas: a pira acesa segue acesa atrás da cerca erguida", near.lit)
+	await _walk_by([Vector2i(14, 5), stands[1 - first] + Vector2i.DOWN, stands[1 - first]])
 	await _hold(FIRE_BUTTON, 2)
 	while not _doors(TORCHES, kind) and Clock.tick - start < 300:
 		await _frames(1)
-	print("  tochas: a volta leva %d ticks de %d" % [Clock.tick - start, 240])
-	_expect("tochas: a volta acende as três e a porta abre", _doors(TORCHES, kind))
+	print("  tochas: a volta leva %d ticks de %d" % [Clock.tick - start, GameMath.ticks(4.0)])
+	_expect("tochas: chama, frisbee, chama, e a porta abre", _doors(TORCHES, kind))
+	while _bone():
+		await _frames(1)
 
 
 ## Anda pelos botões de uma casa a outra da sala das tochas, uma direção por vez.
@@ -291,18 +318,27 @@ func _walk_by(stops: Array[Vector2i]) -> void:
 			gap = _center(TORCHES + stop) - _player.global_position
 
 
-## Torre: o guizo roxo do alto da rua abre a porta, e o das cercas se acerta pelas duas
-## janelas, a do corredor do norte e a do sul.
+## Torre: o guizo roxo do alto da rua abre a porta, e o das cercas se acerta pelas três
+## janelas: a do corredor do norte, a do sul e a do oeste, de dentro da câmara do baú.
 func _check_tower() -> void:
 	await _go(STREET_NORTH + Vector2i(6, 2), Vector2.LEFT)
 	await _throw()
 	_expect("torre: o guizo da rua abre a porta", _doors(STREET_NORTH, ChapterMap.Block.EYE_DOOR))
-	await _go(TOWER + Vector2i(18, 3), Vector2.DOWN)
-	await _throw()
-	_expect("torre: a janela do norte abre a cerca azul", _fences(TOWER, true))
-	await _go(TOWER + Vector2i(18, 9), Vector2.UP)
-	await _throw()
-	_expect("torre: a janela do sul a fecha de novo", _fences(TOWER, false))
+	var is_open := _fences(TOWER, true)
+	var windows := {
+		"norte": [Vector2i(18, 4), Vector2.DOWN],
+		"sul": [Vector2i(18, 8), Vector2.UP],
+		"oeste": [Vector2i(14, 6), Vector2.RIGHT],
+	}
+	for side: String in windows:
+		var spot: Vector2i = windows[side][0]
+		var facing: Vector2 = windows[side][1]
+		if side != "oeste":
+			await _check_railing("torre, janela do %s" % side, TOWER, spot, facing)
+		await _go(TOWER + spot, facing)
+		await _throw()
+		is_open = not is_open
+		_expect("torre: a janela do %s troca as cercas" % side, _fences(TOWER, true) == is_open)
 
 
 ## Espera a pantera chegar a um estado, até um limite de quadros.

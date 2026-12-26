@@ -61,10 +61,10 @@ const CHAPTER_ONE := [
 	["sword", Vector2i(69, 37), UP],
 	["expect", Vector2i(60, 29), ChapterMap.Block.BARRIER],
 	["chest", "D"],
-	["sword", Vector2i(69, 32), DOWN],
+	["sword", Vector2i(68, 33), LEFT],
 	["expect", Vector2i(60, 29), ChapterMap.Block.BARRIER_ALT],
 	["chest", "O"],
-	["sword", Vector2i(69, 32), DOWN],
+	["sword", Vector2i(68, 33), LEFT],
 	# Adega e brasas: três tochas de 4 s.
 	["chest", "G"],
 	["chest", "E"],
@@ -78,7 +78,7 @@ const CHAPTER_ONE := [
 	# O poço por trás da parede rachada do pátio.
 	["chest", "N"],
 	# Torre dos guizos: a volta inteira, três trocas.
-	["sword", Vector2i(8, 20), UP],
+	["sword", Vector2i(12, 20), RIGHT],
 	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER],
 	["sword", Vector2i(2, 20), UP],
 	["expect", Vector2i(0, 17), ChapterMap.Block.BARRIER_ALT],
@@ -203,12 +203,12 @@ const KENNEL := [
 	["expect", Vector2i(28, 42), ChapterMap.Block.BARRIER_ALT],
 	# Rua do meio: o frisbee pela janela de fora abre a jaula, e pela de dentro, a
 	# saída dela.
-	["throw", Vector2i(30, 33), UP],
+	["throw", Vector2i(30, 32), UP],
 	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER],
-	["throw", Vector2i(34, 29), LEFT],
+	["throw", Vector2i(33, 29), LEFT],
 	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER_ALT],
-	# Rua de cima: o guizo no meio do muro abre a arena.
-	["sword", Vector2i(37, 22), UP],
+	# Rua de cima: o guizo ao lado da cerca azul abre a arena.
+	["sword", Vector2i(44, 21), RIGHT],
 	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	["chest", "E"],
 	["expect", Vector2i(48, 18), ChapterMap.Block.SHUTTER],
@@ -217,21 +217,27 @@ const KENNEL := [
 	["push", Vector2i(20, 29), LEFT, 400],
 	["throw", Vector2i(15, 28), UP],
 	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
-	# Tochas: a do oeste, a volta por baixo do buraco, a do leste e a do norte.
-	["flame", Vector2i(12, 16), LEFT],
-	["flame", Vector2i(20, 14), RIGHT],
-	["flame", Vector2i(20, 12), UP],
+	# Tochas: a pira atrás da azul, o guizo, que só o frisbee alcança, e a pira atrás
+	# da laranja.
+	["flame", Vector2i(11, 10), UP],
+	["throw", Vector2i(14, 10), UP],
+	["expect", Vector2i(0, 6), ChapterMap.Block.BARRIER_ALT],
+	["flame", Vector2i(17, 10), UP],
 	["wait", 30],
 	["expect", Vector2i(0, 6), ChapterMap.Block.TORCH_DOOR],
 	["chest", "F"],
+	# Canis: o guizo da casa do gelo abre de novo a azul, na volta para a rua do meio.
+	["sword", Vector2i(16, 42), RIGHT],
+	["expect", Vector2i(8, 32), ChapterMap.Block.BARRIER],
 	["chest", "H"],
 	["chest", "C"],
-	# Torre: o guizo roxo, e depois o mesmo guizo pelas duas janelas.
+	# Torre: o guizo roxo, e o das cercas pela janela do norte, que abre a laranja, e
+	# pela do sul.
 	["throw", Vector2i(34, 12), LEFT],
 	["expect", Vector2i(28, 10), ChapterMap.Block.EYE_DOOR],
-	["throw", Vector2i(66, 6), DOWN],
+	["throw", Vector2i(66, 7), DOWN],
 	["expect", Vector2i(48, 3), ChapterMap.Block.BARRIER_ALT],
-	["throw", Vector2i(66, 12), UP],
+	["throw", Vector2i(66, 11), UP],
 	["expect", Vector2i(48, 3), ChapterMap.Block.BARRIER],
 	["chest", "I"],
 	# A placa abre a grade verde, de volta ao salão.

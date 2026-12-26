@@ -152,8 +152,7 @@ func _ready() -> void:
 	# Um teste pode entregar os dados antes de a cena entrar na árvore.
 	if not data:
 		data = ChapterData.load_number(RunSettings.chapter)
-	var returns := DungeonState.is_kept(self)
-	if Progress.active and not returns:
+	if Progress.active:
 		SaveGame.enter(data.number)
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
@@ -185,10 +184,16 @@ func _ready() -> void:
 	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
+	for cell: Vector2i in map.railed:
+		_objects.add_child(PitRailing.at(map, cell, theme_of(cell).railing))
 	_build_cells()
 	_add_stairs()
+	var returns := DungeonState.is_kept(self)
 	if Progress.active:
-		_player.restore(Progress.tools, Progress.max_health)
+		# Quem volta já vem com o que achou aqui (bring_back). Passar antes pelas ferramentas
+		# da entrada tiraria do botão o item achado, para dar lugar a um antigo.
+		if not returns:
+			_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
 			if Progress.was_opened(data.number, chest):
 				chest.open_silently()
@@ -352,7 +357,6 @@ func _build_cells() -> void:
 				_add_obstacle(slot, area)
 		else:
 			_add_obstacle(slot, slots[slot])
-	mechanisms.settle()
 	_add_exit_door()
 	var rails := gates.build_rails(map, rooms)
 	_switches.add_child(rails)
@@ -561,12 +565,17 @@ func _spawn_wave_enemy(character: String, point: Vector2, _room: Rect2i) -> void
 func _add_chest(location: String, cell: Vector2i) -> void:
 	var chest := Chest.new()
 	chest.location_id = location
-	var linear: Item.Id = data.items.get(location, Item.Id.NONE)
-	chest.item = Progress.item_at(data.number, location, linear) as Item.Id
+	chest.item = loot_at(location)
 	chest.position = Vector2(cell * ChapterMap.TILE) + Vector2(16.0, 26.0)
 	chest.opened.connect(_on_chest_opened)
 	_objects.add_child(chest)
 	_chests.append(chest)
+
+
+## O item do baú de uma letra: o da tabela ou, numa semente, o que ela pôs ali.
+func loot_at(location: String) -> Item.Id:
+	var linear: Item.Id = data.items.get(location, Item.Id.NONE)
+	return Progress.item_at(data.number, location, linear) as Item.Id
 
 
 ## No modo randomizado, o baú aberto fica gravado na hora.

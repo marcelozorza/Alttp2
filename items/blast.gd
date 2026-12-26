@@ -35,7 +35,7 @@ func strike(source: Node2D, center: Vector2, fallback := Vector2.DOWN) -> void:
 		probe.exclude = [(source as CollisionObject2D).get_rid()]
 	var handled: Array[Object] = []
 	for target: Object in probe.touched(source):
-		if not target in handled:
+		if not target in handled and not PitRailing.shields(target, center):
 			handled.append(target)
 			_hit(target, source.global_position, fallback)
 	_show(source, center)

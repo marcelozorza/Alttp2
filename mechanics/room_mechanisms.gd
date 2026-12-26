@@ -86,17 +86,6 @@ func add_bell(bell: JingleBell, room: Rect2i) -> void:
 	bell.struck.connect(_on_bell_struck.bind(bell, scope))
 
 
-## A pira, o guizo de uma vez só e o cata-vento sem porta nenhuma na sala já começam ligados. As
-## duas piras que guardam a janela de um guizo, no canil, só estão ali para barrar a chama e a
-## espada, e Marcelo as acendeu duas vezes à espera de uma porta (2026-12-26). Chamado com a
-## dungeon montada.
-func settle() -> void:
-	for key: Array in _triggers:
-		if doors_of(key[0], key[1]).is_empty():
-			for trigger: RoomTrigger in _triggers[key]:
-				trigger.hold()
-
-
 ## A tocha, o guizo de uma vez só ou o cata-vento de uma sala, e o tipo das portas que abre.
 func add_trigger(trigger: RoomTrigger, kind: ChapterMap.Block, room: Rect2i) -> void:
 	_triggers.get_or_add([room, kind], []).append(trigger)

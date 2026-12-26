@@ -596,7 +596,7 @@ func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 	var character := _map.tile(cell)
 	var kind := Cell.FLOOR
 	var solid := "# " + MapLegend.TORCH
-	if solid.contains(character) or ChapterMap.is_location(character):
+	if solid.contains(character) or _map.railed.has(cell) or ChapterMap.is_location(character):
 		kind = Cell.SOLID
 	elif character == MapLegend.HOLE:
 		kind = Cell.HOLE

@@ -93,6 +93,8 @@ var cells: Array[Vector2i] = []
 ## Só no mapa de quem desenha: as casas do lago, e se o gelo tomou nelas o lugar de um inimigo ou
 ## de uma tocha.
 var used_ice: Dictionary[Vector2i, bool] = {}
+## As casas de buraco com gradil na beira. Para o resto do jogo o caractere delas é o do buraco.
+var railed: Dictionary[Vector2i, bool] = {}
 var _rows: Array[String] = []
 var _blocks := {}
 ## O caractere de cada casa e o que já se procurou uma vez: as casas de um caractere
@@ -106,7 +108,10 @@ var _levels: Dictionary[Vector2i, int] = {}
 func _init(rows: Array, blocks: Dictionary) -> void:
 	_blocks = blocks
 	for row: String in rows:
-		_rows.append(row)
+		for x: int in row.length():
+			if row[x] == MapLegend.RAILED_HOLE:
+				railed[Vector2i(x, _rows.size())] = true
+		_rows.append(row.replace(MapLegend.RAILED_HOLE, MapLegend.HOLE))
 		width = maxi(width, row.length())
 	height = _rows.size()
 	cells = cells_in(Rect2i(0, 0, width, height))
@@ -126,6 +131,7 @@ func to_draw() -> ChapterMap:
 			for cell: Vector2i in cells_in(wall):
 				rows[cell.y][cell.x] = PILLAR
 	var drawn := ChapterMap.new(rows, _blocks)
+	drawn.railed = railed
 	for cell: Vector2i in iced_cells():
 		drawn.used_ice[cell] = tile(cell) != MapLegend.ICE
 	return drawn

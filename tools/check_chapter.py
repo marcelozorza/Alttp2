@@ -61,6 +61,9 @@ de uma leva à casa ao pé da outra. O buraco que leva ao andar de baixo ("▽")
 regiões próprias em que sempre se entra. De cada casa dele se cai na casa do andar
 de baixo que DROPS diz, sem volta, e só com as orelhas se sai dele voando.
 
+O buraco com gradil ("‡", 2026-12-26) é parede para tudo, até para a chama, menos para o
+frisbee, que sobe por cima dele.
+
 SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
 tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
 tochas que só o lança-chamas acende juntas e as que só o puxão da guia deixa
@@ -155,6 +158,9 @@ HOLE = ","
 ABYSS = "`"
 # Buraco que leva ao andar de baixo, escadaria e escada entre andares (2026-12-24).
 DROP = "▽"
+# Buraco com um gradil de lanças na beira (2026-12-26): parede para tudo, menos para o
+# frisbee, que sobe por cima dele. No mapa já lido, a casa é um buraco comum em m.railed.
+RAILED = "‡"
 STAIRWAY = "≡"
 STAIRWELLS = "①②③④⑤⑥⑦⑧⑨"
 PITS = HOLE + ABYSS + DROP
@@ -269,7 +275,8 @@ class Map:
     def __init__(
         self, rows, blocks, starting=0, rooms=(), slot_tools=None, drops=None, one_crystal=False
     ):
-        self.rows = rows
+        self.railed = {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == RAILED}
+        self.rows = [row.replace(RAILED, HOLE) for row in rows]
         self.blocks = blocks
         self.slot_tools = slot_tools or {}
         self.starting = starting
@@ -369,7 +376,7 @@ class Map:
 
     def is_space(self, cell):
         character = self.tile(cell)
-        if character in SOLID or character in LOCATIONS:
+        if character in SOLID + LOCATIONS + STANDING or cell in self.railed:
             return False
         return not self.is_ledge(cell)
 
@@ -589,20 +596,18 @@ class Map:
 
     def find_hits(self):
         """De onde se acerta um guizo, e com quê: da casa ao lado com a espada, e de
-        longe, em linha reta na mesma sala, com o frisbee, que passa por cima das tochas,
-        ou com a chama, que para nelas."""
+        longe, em linha reta na mesma sala, com o frisbee, que passa por cima das tochas e
+        do gradil, ou com a chama, que para neles."""
         self.hits = {}
         for crystal in self.cells_of(CRYSTAL):
             room = self.room_of_cell(crystal)
             for dx, dy in STEPS:
-                lit = False
+                shielded = False
                 for k in range(1, max(BONE_REACH, FLAME_REACH) + 1):
                     cell = (crystal[0] + dx * k, crystal[1] + dy * k)
-                    if cell not in self.node_of or self.room_of_cell(cell) != room:
+                    if not self.is_open_to_disc(cell, room):
                         break
-                    if self.tile(cell) in BONE_STOPS:
-                        break
-                    lit = lit or self.tile(cell) == TORCH
+                    shielded = shielded or self.tile(cell) == TORCH or cell in self.railed
                     slot = self.slot_of(cell)
                     if slot in (HOLE, WINDY, ABYSS, DROP) or self.tile(cell) == TORCH:
                         continue
@@ -613,7 +618,7 @@ class Map:
                         needs.add(0)
                     if k <= BONE_REACH:
                         needs.add(bit("BOOMERANG"))
-                    if k <= FLAME_REACH and not lit:
+                    if k <= FLAME_REACH and not shielded:
                         needs.add(bit("FIRE"))
 
     def targets(self, cell):
@@ -672,6 +677,8 @@ class Map:
                         stop = (cell[0] + dx, cell[1] + dy)
                         gates.append(self.node_of[cell])
                         continue
+                    if cell in self.railed:
+                        break
                     if character in (HOLE, DROP):
                         continue
                     if cell not in self.node_of or self.slot_of(cell):
@@ -696,7 +703,7 @@ class Map:
             for dx, dy in STEPS:
                 n = (cell[0] + dx, cell[1] + dy)
                 pits, abyss = 0, False
-                while self.tile(n) in PITS and pits <= GLIDE_GAP:
+                while self.tile(n) in PITS and n not in self.railed and pits <= GLIDE_GAP:
                     abyss = abyss or self.tile(n) == ABYSS
                     pits += 1
                     n = (n[0] + dx, n[1] + dy)
@@ -752,7 +759,8 @@ class Map:
         """Para cada porta do guizo roxo ou do cata-vento, as ferramentas que servem e, por
         objeto da sala dela, as regiões de onde ele se liga. As tochas contam como uma
         só: o lança-chamas acende três de um lugar que só tem a do meio na linha. O guizo
-        também se liga com a espada, da casa ao lado."""
+        também se liga com a espada, da casa ao lado. A pira atrás de uma cerca se acende com
+        ela abaixada, e o que abre a cerca está em SLOT_TOOLS."""
         self.trigger_sources = {}
         for node, slot in enumerate(self.node_slot):
             kind = self.blocks.get(slot)
@@ -762,36 +770,46 @@ class Map:
             cell = next(c for c, n in self.node_of.items() if n == node)
             room = self.room_of_cell(cell)
             triggers = [c for c in self.cells_of(ROOM_NEEDS[kind]) if self.room_of_cell(c) == room]
-            sources = [self.line_sources(c, reach) for c in triggers]
+            sources = [self.line_sources(c, reach, kind == "TORCH_DOOR") for c in triggers]
             if kind == "TORCH_DOOR":
                 sources = [set().union(*sources)]
             struck = [self.line_sources(c, 1) for c in triggers] if kind == "EYE_DOOR" else []
             self.trigger_sources[node] = (sum(bit(name) for name in names), sources, struck)
 
+    def is_open_to_disc(self, cell, room):
+        """Se o frisbee segue pela casa, sem contar os bloqueios: a parede e os objetos em que
+        ele bate (BONE_STOPS) o param."""
+        if self.room_of_cell(cell) != room or self.tile(cell) in BONE_STOPS:
+            return False
+        return cell in self.node_of or cell in self.railed or self.tile(cell) == TORCH
+
     def bone_sources(self, plate):
         """Regiões de onde o frisbee alcança a placa."""
         return self.line_sources(plate, BONE_REACH)
 
-    def line_sources(self, target, reach):
+    def line_sources(self, target, reach, past_fences=False):
         """Regiões de onde o frisbee ou o sopro alcança uma casa: as casas de chão da
         mesma sala na linha ou na coluna dela, a até reach casas, com buraco, abismo ou
         chão no meio. Parede, bloqueio e os objetos em que o frisbee bate (BONE_STOPS)
-        cortam a linha. A parede de fogo não, porque o próprio sopro a apaga."""
+        cortam a linha. A parede de fogo não, porque o próprio sopro a apaga. A cerca azul ou
+        laranja, só com past_fences: abaixada, ela deixa passar a chama."""
         sources = set()
         room = self.room_of_cell(target)
         for dx, dy in STEPS:
             for k in range(1, reach + 1):
                 cell = (target[0] + dx * k, target[1] + dy * k)
-                if cell not in self.node_of or self.room_of_cell(cell) != room:
-                    break
-                if self.tile(cell) in BONE_STOPS:
+                if not self.is_open_to_disc(cell, room):
                     break
                 slot = self.slot_of(cell)
-                if slot in (HOLE, WINDY, ABYSS, DROP) or self.blocks.get(slot) == "FIRE_WALL":
+                kind = self.blocks.get(slot)
+                if slot in (HOLE, WINDY, ABYSS, DROP) or kind == "FIRE_WALL":
+                    continue
+                if past_fences and kind in BARRIERS:
                     continue
                 if slot:
                     break
-                sources.add(self.node_of[cell])
+                if cell in self.node_of:
+                    sources.add(self.node_of[cell])
         return sources
 
     def find_gate_sources(self):
@@ -1009,6 +1027,13 @@ class Map:
                     keys += 1
                 elif item in PERMANENT:
                     tools = collect(tools, item)
+
+    def tools_within(self, items, nodes, tools):
+        """As ferramentas de quem abre os baús ao alcance destas regiões."""
+        for location, beside in sorted(self.location_nodes.items()):
+            if items.get(location) in PERMANENT and any(n in nodes for n in beside):
+                tools = collect(tools, items[location])
+        return tools
 
     def doors_in_reach(self, reached, tools, opened):
         doors = []
@@ -1283,6 +1308,10 @@ def check_openings(m, errors):
             columns, rows = range(left, left + w), range(top, top + h)
             across = [(x, y) for x in (left - 1, left + w) for y in rows]
             along = [(x, y) for x in columns for y in (top - 1, top + h)]
+            # A cerca de um nicho fica encostada na pira que ela guarda.
+            guards = kind in BARRIERS and any(m.tile(cell) == TORCH for cell in along)
+            if guards:
+                continue
             if all(any(m.tile(cell) in shut for cell in side) for side in (across, along)):
                 errors.append("vaga %s em %s: o vão não é livre dos dois lados" % (slot, (left, top)))
     for y, row in enumerate(m.rows):
@@ -1472,6 +1501,24 @@ def check_crystals(m, errors):
             errors.append("%s fechada prende o jogador perto de %s" % (closed, cell))
 
 
+def check_triggers(m, errors):
+    """O que se aciona mostra para que serve, na mesma sala: a pira, o guizo roxo e o
+    cata-vento têm lá a porta deles, e o guizo das cercas, uma cerca. Marcelo acendeu duas
+    piras que só guardavam uma janela e bateu num guizo que só servia a quem ficasse preso
+    (2026-12-26). Contra o pulo há o gradil, que fica na beira do chão, e contra o canto
+    fechado, o guizo na parede, que se bate dos dois lados da cerca."""
+    kinds = [((kind,), ROOM_NEEDS[kind]) for kind in TRIGGER_TOOLS] + [(BARRIERS, CRYSTAL)]
+    for doors, character in kinds:
+        slots = [slot for slot, kind in m.blocks.items() if kind in doors]
+        rooms = {m.room_of_cell(cell) for slot in slots for cell in m.cells_of(slot)}
+        for cell in m.cells_of(character):
+            if m.room_of_cell(cell) not in rooms:
+                errors.append("%s em %s não aciona nada na sala dele" % (character, cell))
+    for x, y in sorted(m.railed):
+        if not any(m.tile((x + dx, y + dy)) in FLOORS for dx, dy in STEPS):
+            errors.append("gradil em (%d, %d) longe do chão" % (x, y))
+
+
 def check_heights(m, errors):
     """As alturas fecham: casas vizinhas sem face de degrau entre elas estão
     no mesmo nível, e cada face e cada escadaria separa dois níveis com a
@@ -1540,6 +1587,9 @@ def check_logic(m, items, goal, goal_mask, errors):
     # com o alcance casa por casa, e de toda casa alcançável, mesmo pulando por
     # cima de buraco, dá para voltar ao início, ou seja, nada prende o jogador.
     trap_found = False
+    # As casas de onde só se sai com a ferramenta do baú que está ali, como a ilha das
+    # orelhas da torre. No randomizado o baú pode ter outra coisa, e a saída é a da pausa.
+    gifted = set()
     tested = set()
     for count in range(len(relevant) + 1):
         for combo in itertools.combinations(permanent_bits, count):
@@ -1566,16 +1616,22 @@ def check_logic(m, items, goal, goal_mask, errors):
                     # As marcas, sem estado do guizo, não têm passagens.
                     for node in sorted(n for n in nodes if n >= m.home - m.home % m.count):
                         back = m.reachable_nodes(node, tools, opened, open_gates, returns, True)
+                        cell = next(c for c, n in m.node_of.items() if n == node % m.count)
+                        if not back & returns:
+                            given = m.tools_within(items, back, tools)
+                            back = m.reachable_nodes(node, given, opened, open_gates, returns, True)
+                            gifted.add(cell)
                         if back & returns:
                             returns.add(node)
                         else:
-                            cell = next(c for c, n in m.node_of.items() if n == node % m.count)
                             errors.append(
                                 "armadilha perto de %s com ferramentas %d e portas %s"
                                 % (cell, tools, sorted(opened))
                             )
                             trap_found = True
                             break
+    if gifted and not trap_found:
+        print("só se sai com a ferramenta do baú dali: %s" % sorted(gifted))
     _, _, _, order = m.settle(items, frozenset(m.locked))
     for location in sorted(set(items) - set(sum(order, []))):
         errors.append("baú %s nunca é alcançado" % location)
@@ -1594,13 +1650,6 @@ def check_logic(m, items, goal, goal_mask, errors):
     return order, keys
 
 
-def is_only_guard(m, room):
-    """Se as piras da sala não abrem porta nenhuma e só guardam uma passagem."""
-    doors = [slot for slot, kind in m.blocks.items() if kind == "TORCH_DOOR"]
-    has_door = any(m.room_of_cell(group[0]) == room for slot in doors for group in m.groups_of(slot))
-    return not has_door and any(m.room_of_cell(cell) == room for cell in m.cells_of(TORCH))
-
-
 def main(path):
     m, items, goal, goal_mask, ways_down = parse(path)
     errors = []
@@ -1613,14 +1662,12 @@ def main(path):
     check_arenas(m, errors)
     check_crates(m, errors)
     if BENCHES not in path:
+        check_triggers(m, errors)
         check_bypass(m, errors)
     order, keys = check_logic(m, items, goal, goal_mask, errors)
     rooms = m.all_rooms()
     big = [room for room in rooms if room[2:] != (ROOM_W, ROOM_H)]
     print("salas: %d, maiores: %s, caixotes: %d" % (len(rooms), big, len(m.cells_of(CRATE))))
-    lit = [room for room in rooms if is_only_guard(m, room)]
-    if lit:
-        print("piras que não abrem nada, e por isso já nascem acesas, nas salas: %s" % lit)
     print(
         "regiões: %d, passagens: %d, portas trancadas: %d, chaves: %d"
         % (m.count, len(m.edges), len(m.locked), keys)

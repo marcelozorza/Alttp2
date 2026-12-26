@@ -44,6 +44,9 @@ extends RefCounted
 ## por estado do guizo. De onde se acerta um guizo se troca de estado: da casa ao lado
 ## com a espada e de longe com o frisbee, que passa por cima das tochas, ou com a chama.
 ##
+## O buraco com gradil ("‡", 2026-12-26) é parede para tudo, até para a chama, menos para o
+## frisbee, que sobe por cima dele.
+##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
 ## GLIDE_GAP casas entre duas casas de chão do mesmo nível passa com o voo
@@ -90,6 +93,8 @@ const TRIGGERS := {
 	ChapterMap.Block.TORCH_DOOR:
 	[MapLegend.TORCH, [Item.Id.FIRE, Item.Id.STRONG_FIRE], FLAME_REACH],
 }
+## As cercas que um guizo troca.
+const FENCES := [ChapterMap.Block.BARRIER, ChapterMap.Block.BARRIER_ALT]
 ## Placa de pressão da grade verde de tempo.
 const PLATE := ";"
 ## Portas de mecanismo que a sala resolve sozinha, sem ferramenta.
@@ -161,8 +166,8 @@ var _gate_need := {}
 ## Casas de buraco na faixa de vento de um ventilador.
 var _windy := {}
 var _locked: Array[String] = []
-## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau e a
-## estaca da guia retrátil.
+## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau, a estaca da
+## guia retrátil e o que fica de pé no chão, como a pira e o guizo.
 var _solid := {"#": true, " ": true, MapLegend.STAKE: true, MapLegend.BONE_CRATE: true}
 ## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
 var _drops := {}
@@ -182,7 +187,9 @@ func _init(data: ChapterData) -> void:
 	_drops = data.drops
 	for slot: String in data.slot_tools:
 		_slot_need[slot] = Item.bits(data.slot_tools[slot])
-	for character: String in ChapterMap.LOCATIONS + MapLegend.STAIRWELLS:
+	for character: String in (
+		ChapterMap.LOCATIONS + MapLegend.STAIRWELLS + BONE_STOPS + MapLegend.TORCH
+	):
 		_solid[character] = true
 	var slots: Array = data.blocks.keys()
 	slots.sort()
@@ -426,7 +433,7 @@ func _state_key(opened: Dictionary) -> String:
 
 ## Casa onde dá para ficar: chão ou bloqueio que não seja face de degrau.
 func _is_space(cell: Vector2i) -> bool:
-	return not _solid.has(map.tile(cell))
+	return not _solid.has(map.tile(cell)) and not map.railed.has(cell)
 
 
 ## Vaga da casa, ou "" para chão livre. O buraco conta como uma vaga própria,
@@ -528,20 +535,20 @@ func _crystal_hits() -> Array:
 	var hits := []
 	for crystal: Vector2i in map.find_all(CRYSTAL):
 		for step: Vector2i in ChapterMap.STEPS:
-			var lit := false
+			var is_shielded := false
 			for k: int in range(1, maxi(BONE_REACH, FLAME_REACH) + 1):
 				var cell := crystal + step * k
 				if not _in_line(cell, _rooms.of_cell(crystal)):
 					break
 				var torch := map.tile(cell) == MapLegend.TORCH
-				lit = lit or torch
+				is_shielded = is_shielded or torch or map.railed.has(cell)
 				if torch or _slot_of(cell) != "":
 					continue
 				if k == 1:
 					hits.append([_node_of[cell], 0])
 				if k <= BONE_REACH:
 					hits.append([_node_of[cell], Item.bit(Item.Id.BOOMERANG)])
-				if k <= FLAME_REACH and not lit:
+				if k <= FLAME_REACH and not is_shielded:
 					hits.append([_node_of[cell], Item.bit(Item.Id.FIRE)])
 	return hits
 
@@ -549,11 +556,11 @@ func _crystal_hits() -> Array:
 ## Se o frisbee segue pela casa, na sala em que foi lançado: a parede, os bloqueios e os
 ## objetos em que ele bate (BONE_STOPS) cortam a linha.
 func _in_line(cell: Vector2i, room: Rect2i) -> bool:
-	if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
+	if _rooms.of_cell(cell) != room:
 		return false
-	var slot := _slot_of(cell)
-	var open := slot in ["", MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]
-	return open and not BONE_STOPS.contains(map.tile(cell))
+	if not _node_of.has(cell):
+		return map.railed.has(cell) or map.tile(cell) == MapLegend.TORCH
+	return _slot_of(cell) in ["", MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]
 
 
 ## Liga a região de uma casa à de onde se chega dela, se ainda não estiver ligada assim.
@@ -591,6 +598,8 @@ func _leash_pulls() -> Dictionary:
 					if not gates.has(_node_of[cell]):
 						gates.append(_node_of[cell])
 					continue
+				if map.railed.has(cell):
+					break
 				if character in [MapLegend.HOLE, MapLegend.DROP]:
 					continue
 				if not _node_of.has(cell) or _slot_of(cell) != "":
@@ -644,7 +653,7 @@ func _glides() -> Dictionary:
 			var next := cell + step
 			var pits := 0
 			var abyss := false
-			while map.is_pit(next) and pits <= GLIDE_GAP:
+			while map.is_pit(next) and not map.railed.has(next) and pits <= GLIDE_GAP:
 				abyss = abyss or map.tile(next) == MapLegend.ABYSS
 				pits += 1
 				next += step
@@ -747,16 +756,17 @@ func _find_trigger_sources() -> void:
 		var kind := map.block_type(_node_slot[node])
 		if not TRIGGERS.has(kind):
 			continue
+		var is_flame := kind == ChapterMap.Block.TORCH_DOOR
 		var room := _rooms.of_cell(_node_cell[node])
 		var all := []
 		var struck := []
 		for cell: Vector2i in map.find_all(TRIGGERS[kind][0]):
 			if _rooms.of_cell(cell) == room:
-				all.append(_line_sources(cell, TRIGGERS[kind][2]))
+				all.append(_line_sources(cell, TRIGGERS[kind][2], is_flame))
 				struck.append(_line_sources(cell, 1))
 		if kind == ChapterMap.Block.EYE_DOOR:
 			_struck_sources[node] = struck
-		if kind == ChapterMap.Block.TORCH_DOOR:
+		if is_flame:
 			var any := []
 			for sources: Array in all:
 				any.append_array(sources)
@@ -767,19 +777,22 @@ func _find_trigger_sources() -> void:
 ## Regiões de onde o frisbee ou o sopro alcança uma casa, como em tools/check_chapter.py:
 ## as casas de chão da mesma sala na linha ou na coluna dela, a até reach casas, com
 ## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o frisbee bate
-## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga.
-func _line_sources(target: Vector2i, reach: int) -> Array[int]:
+## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga. A cerca
+## azul ou laranja, só com past_fences: abaixada, ela deixa passar a chama.
+func _line_sources(target: Vector2i, reach: int, past_fences := false) -> Array[int]:
 	var sources: Array[int] = []
 	var room := _rooms.of_cell(target)
 	for step: Vector2i in ChapterMap.STEPS:
 		for k: int in range(1, reach + 1):
 			var cell := target + step * k
-			if map.block_at(cell) == ChapterMap.Block.FIRE_WALL:
+			var block := map.block_at(cell)
+			if block == ChapterMap.Block.FIRE_WALL or past_fences and block in FENCES:
 				continue
 			if not _in_line(cell, room):
 				break
-			if _slot_of(cell) == "" and not sources.has(_node_of[cell]):
-				sources.append(_node_of[cell])
+			var node: int = _node_of.get(cell, NO_NODE)
+			if node != NO_NODE and _slot_of(cell) == "" and not sources.has(node):
+				sources.append(node)
 	return sources
 
 

@@ -16,9 +16,10 @@ extends Node2D
 ## Guizo, inimigo, chefe, parede e barreira fechada são sólidos: o frisbee bate e
 ## volta. Na volta ele atravessa tudo, mas ainda aciona o que não tinha tocado.
 ##
-## O frisbee passa por cima da bomba, que é baixa, e sobe para passar por cima da pira, acesa
-## ou não, sem pegar fogo. Até 2026-12-26 ele levava o fogo de uma pira a outra, e Marcelo o
-## tirou, porque nada no jogo ensinava isso.
+## O frisbee passa por cima da bomba, que é baixa, e sobe para passar por cima do gradil da
+## beira do buraco (obstacles/pit_railing.gd) e da pira, acesa ou não, sem pegar fogo. Até
+## 2026-12-26 ele levava o fogo de uma pira a outra, e Marcelo o tirou, porque nada no jogo
+## ensinava isso.
 ##
 ## O encaixe da parede (mechanics/disc_socket.gd) segura o frisbee por alguns segundos e o
 ## solta, e só então ele volta.
@@ -37,8 +38,8 @@ const GLOW_RADIUS := 28.0
 ## Altura do desenho acima do chão e largura da sombra, em pixels.
 const DRAW_HEIGHT := 12.0
 const SHADOW_WIDTH := 22.0
-## Altura em que ele passa por uma pira, e a que distância dela, em pixels, começa a subir e já
-## está lá em cima.
+## Altura em que ele passa por uma pira ou por um gradil, e a que distância deles, em pixels,
+## começa a subir e já está lá em cima.
 const OVER_HEIGHT := 32.0
 const LIFT_FROM := 60.0
 const LIFT_TO := 18.0
@@ -162,7 +163,7 @@ func _touch(point: Vector2) -> bool:
 	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
 	var solid := false
 	for target: Object in probe.touched(self, 16):
-		if target is TimedTorch or target is Bomb:
+		if target is TimedTorch or target is PitRailing or target is Bomb:
 			continue
 		if target is BoneCrate:
 			(target as BoneCrate).take_hit(0, direction)
@@ -222,16 +223,26 @@ func _heading() -> Vector2:
 	return direction
 
 
-## Altura do desenho neste ponto. Só a pira que está no caminho faz o frisbee subir.
+## Altura do desenho neste ponto. Só a pira e o gradil que estão no caminho fazem o frisbee
+## subir.
 func _height() -> float:
-	var heading := _heading()
 	var nearest := LIFT_FROM
 	for torch: TimedTorch in get_tree().get_nodes_in_group(TimedTorch.GROUP):
 		var middle := torch.global_position - Vector2(0.0, TimedTorch.SIZE.y / 2.0)
-		var offset := middle - global_position
-		if absf(offset.cross(heading)) <= (TimedTorch.SIZE.x + TOUCH_SIZE) / 2.0:
-			nearest = minf(nearest, absf(offset.dot(heading)))
+		nearest = minf(nearest, _way_to(middle, TimedTorch.SIZE.x))
+	for railing: PitRailing in get_tree().get_nodes_in_group(PitRailing.GROUP):
+		nearest = minf(nearest, _way_to(railing.global_position, ChapterMap.TILE))
 	return lerpf(OVER_HEIGHT, DRAW_HEIGHT, smoothstep(LIFT_TO, LIFT_FROM, nearest))
+
+
+## A distância, para a frente ou para trás, até uma coisa de width pixels de largura, ou
+## infinito se ela não está no caminho.
+func _way_to(middle: Vector2, width: float) -> float:
+	var heading := _heading()
+	var offset := middle - global_position
+	if absf(offset.cross(heading)) > (width + TOUCH_SIZE) / 2.0:
+		return INF
+	return absf(offset.dot(heading))
 
 
 ## Volta à mão: o fogo apaga, e o ossinho carregado cai aos pés do Giorgino.

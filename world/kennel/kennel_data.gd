@@ -15,9 +15,11 @@ class_name KennelData
 ## - Rua de baixo: o golpe que abre o portão solta as duas jaulas e tranca o tatu. O gelo e
 ##   a parede rachada soltam uma jaula de cada vez.
 ## - Rua do meio: a jaula é a passagem. O mesmo guizo tem uma janela para a rua, que a
-##   abre, e uma de dentro dela, que abre a saída. Nas janelas, só o frisbee passa da tocha.
+##   abre, e uma de dentro dela, que abre a saída. Nas janelas, um buraco com gradil, que só o
+##   frisbee passa.
 ## - Rua de cima: uma matilha solta e outra presa. O golpe escolhe, e quem desce o degrau
-##   de uma baia ganha tempo, porque a matilha vem pela escadaria.
+##   de uma baia ganha tempo, porque a matilha vem pela escadaria. O guizo fica na parede, ao
+##   lado da cerca da arena, e se bate dos dois lados dela.
 ## - Depósito: dois corredores entre as prateleiras, um com a planta de espinhos e outro
 ##   que dá no tatu. O coração C.
 ## - Canis: a casa do gelo, com o guizo na parede que a separa da casa de grades, a casa
@@ -27,14 +29,16 @@ class_name KennelData
 ##   que abre o atalho para o pátio.
 ## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
 ##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
-## - Tochas: três piras em volta do buraco, longe uma da outra, para acender com a chama antes
-##   que a primeira se apague. A chave F. Até 2026-12-26 o frisbee levava o fogo a duas delas,
-##   e Marcelo o tirou, porque nada no jogo ensinava isso.
+## - Tochas: duas piras, uma atrás de uma cerca azul e outra de uma laranja, e o guizo que as
+##   troca entre as duas, com o gradil na frente. Chama, frisbee e chama, antes que a primeira
+##   pira se apague. A chave F. O desenho é de Marcelo (2026-12-26). Antes o frisbee levava o
+##   fogo de uma pira a outra, e nada no jogo ensinava isso.
 ## - Arena: duas levas (WAVES) saem das quatro casinhas dos cantos e guardam a bomba forte,
-##   que abre as tábuas do coração H, na rua do meio. O guizo de dentro é a saída.
+##   que abre as tábuas do coração H, na rua do meio.
 ## - Torre: a prova de tudo, em espiral. A chave grande se vê da porta, pela grade verde, e
-##   a volta passa pela chave, pelo guizo das duas janelas e pela bomba forte. A placa do
-##   fim abre a grade de volta ao salão.
+##   a volta passa pela chave, pelo guizo das duas janelas e pela bomba forte. Da câmara da
+##   chave grande o mesmo guizo se bate com a espada. A placa do fim abre a grade de volta ao
+##   salão.
 
 const MAP := [
 	"                            ####################                            ",
@@ -44,32 +48,32 @@ const MAP := [
 	"                            #:::::::::Ç::::::::##::::::#::::::#:::,,,,,::::#",
 	"                            #::::::::::::::::::##::::::8::::::l:::::::::y::#",
 	"#############################::::::::::::::::::##::::::8::::::l::::::::::::#",
-	"#........###########.......##::::::::::::::::::##::##::###########/####::::#",
-	"#........###########.......##::::::::::::::::::##::##::#::::::::##,####::::#",
-	"#...F....###########/......##########::##########::##::#:::I::::##!####::::#",
-	"#........######............##########::##########::##::#::::::!:##,####::::#",
-	"####kk########.............##########jj##########::::::####ll#####/####nnnn#",
+	"#........#####!##############::::::::::::::::::##::##::###########:####::::#",
+	"#........##/##,##/###########::::::::::::::::::##::##::#::::::::##‡####::::#",
+	"#...F....##l##‡##n###################::##########::##::#:::I::::::!####::::#",
+	"#........#.........##################::##########::##::#::::::::##‡####::::#",
+	"####kk####.........##################jj##########::::::####ll#####:####nnnn#",
 	"#..........................##◎,,,,::::::::::sc###::::x:#::::::::#c::::::m::#",
 	"#.............,,,,,,...######,,,,,::::::::::::h::::::::g::::u:::7::::::::::#",
-	"#...........y.,,,,,,..../..##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
+	"#...........y.,,,,,,.......##,,,,,::::::::::::h::::::::g:::;::::7::::u:::::#",
 	"######........,,,,,,.....s.#######::::::::#######::::::#::::::::#::::::::::#",
-	"######/.......,,,,,,...######::m:l::::::::n:m::#############################",
+	"######........,,,,,,...######::m:l::::::::n:m::#############################",
 	"#...m..................######:m::l::::::::n::x:#                            ",
 	"#......................######4444444≡≡≡≡4444444#############################",
 	"########..###################..................#####....###..E...###....####",
-	"    ####..###################..................#####._..###......###.._.####",
-	"    #........#####.........###....###!####....###.......###qqqqqq###.......#",
-	"    #........#####............................l..q.........................#",
-	"    ####hh#####◎##............................l..q......##........##.......#",
-	"    #.....,,,,,,,,,........###................####......##........##....!..#",
+	"    ####..###################................#######._..###......###.._.####",
+	"    #........#####.........###....########...!.##.......###qqqqqq###.......#",
+	"    #........#####...........................l...q.........................#",
+	"    ####hh#####◎##...........................l...q......##........##.......#",
+	"    #.....,,,,,,,,,........###................####......##........##.......#",
 	"    #.....,,,,,,,,,...##############....#########c.........................#",
 	"    #..y..,,,,,,,,,...##############....#########..........................#",
 	"    #.....,,,,,,,,,.y......#########nnnn############....############....####",
 	"    #......................#######........##########._..############.._.####",
-	"    #.......=......0.......###!,,/........#....#############################",
+	"    #.......=......0.......###!,‡.........#....#############################",
 	"    ######vv##################,###..m..m..#..H.#####################        ",
-	"    ######..##################,###....m...#....##.....#:::::,,,,,,##        ",
-	"        ##..##################/###llllllll##55###.....#::B::,,,,,,##        ",
+	"    ######..##################‡###....m...#....##.....#:::::,,,,,,##        ",
+	"        ##..##################.###llllllll##55###.....#::B::,,,,,,##        ",
 	"        #....##:::::::##..c##..................##.....#:::::,,,,,◎##        ",
 	"        #....##::::s::##...##.........y........##.....#44444########        ",
 	"        #....##:::::::##...###......,,,,......####...........#.....#        ",
@@ -174,6 +178,12 @@ const GOAL_TOOLS := [Item.Id.BOOMERANG]
 
 ## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
 const ONE_CRYSTAL := true
+
+## A porta das tochas pede o frisbee, além da chama: só ele alcança o guizo que troca as cercas
+## das duas piras.
+const SLOT_TOOLS := {
+	"k": [Item.Id.BOOMERANG],
+}
 
 ## Levas da arena, pela primeira casa da sala: um inimigo por letra.
 const WAVES := {

@@ -16,7 +16,8 @@ class_name ChapterOneData
 ## - Arsenal: o bloco, de frente para a entrada, abre a grade da bomba, e a parede rachada
 ##   ao lado esconde a escada da adega.
 ## - Cozinha: o guizo que ensina. Ele, a cerca azul e o baú cabem na mesma tela. Um
-##   golpe desce a azul da chave D e sobe a laranja do coração O, e o de dentro troca.
+##   golpe desce a azul da chave D e sobe a laranja do coração O, e o de dentro troca. Ele
+##   fica na parede, ao lado da laranja, e se bate dos dois lados dela.
 ## - Adega: o piso cedeu, e o caminho passa pela ilha da chave G. O coração N fica num
 ##   cofre alto, sem porta: só se cai nele pelo poço, ou se sobe com a mola.
 ## - Brasas: a chama no meio de uma ponte em cruz, com uma tocha em cada braço e a
@@ -24,7 +25,8 @@ class_name ChapterOneData
 ## - Capela: a planta em cruz, com os bancos de abrigo contra os atiradores do altar.
 ## - Torre dos guizos: um anel de quatro cômodos numa tela só. A mola fica logo na
 ##   entrada, atrás da azul, e quem acende o guizo fica do lado errado da laranja: é
-##   preciso dar a volta inteira com três golpes, na ordem certa.
+##   preciso dar a volta inteira com três golpes, na ordem certa. O primeiro guizo fica na
+##   parede do cofre da mola e se bate também de dentro dele, para ninguém ficar preso ali.
 ## - Torre alta: a arena da chave grande, que tranca até o último inimigo cair.
 ## - Tesouro: um cofre de gelo no meio da sala e uma galeria por cima, só com a mola.
 ## - Antessala: a última muralha, com tatus embaixo e atiradores em cima. Pede as três
@@ -50,9 +52,9 @@ const MAP := [
 	"      #########^^#########    #:::x::::::::::x:::#          ############55######   ",
 	"###############^^###          #::::::::::::::::::#          ##########::::::####   ",
 	"#:::::#::::::#^^^^^#          #::::::::::::::::::#          ##########::::::####   ",
-	"#:!:::#:!::::#ddd###          #########::#########          ##########::::::####   ",
-	"#:::::f::::::#:::K:###③③###############::#####################②②######::::::####   ",
-	"#::m::f::::::#::::!##^^^^##::::#::::###::###::::#::::::::::##c::::::::::::::::s#   ",
+	"#:!:::#::::::#ddd###          #########::#########          ##########::::::####   ",
+	"#:::::f::::::!:::K:###③③###############::#####################②②######::::::####   ",
+	"#::m::f::::::#:::::##^^^^##::::#::::###::###::::#::::::::::##c::::::::::::::::s#   ",
 	"###hh#####hh####ff###dddd##::::#::::###::###::::#::::::::::##::::###:::::::::::#   ",
 	"#:!:::#::::::::::::::::::::::::4::::###aa###::::3:::::::::::::::::::::::::::H::#   ",
 	"#:::::f::::::::::::::::::::::::4::::::::::::::::3::::::::::::::::::::::::::::::#   ",
@@ -64,7 +66,7 @@ const MAP := [
 	"#....###....C.....###dddddd##kk##..............##..##dddddd##......#####ee######   ",
 	"#....###..........###......................................##......h...........#   ",
 	"##bb########gg#######................................m....c##..O...h......D....#   ",
-	"#..................###......,,,,,,,,,......,,,,,,,,,......###.....!#.!.......m.#   ",
+	"#..................###......,,,,,,,,,......,,,,,,,,,......###......!.........m.#   ",
 	"#........m.........###......,,,,,,,,,......,,,,,,,,,......#############ff#######   ",
 	"#...=.......0........1...........y.....A..................2....................#   ",
 	"#....................1........................y...........2..........!.........#   ",

@@ -173,7 +173,7 @@ func _check_overworld() -> void:
 ## abre e o personagem aparece na entrada.
 func _check_after_chapter(chapter_number: int) -> void:
 	await _frames(60)
-	await _press("Voltar ao mundo" if Progress.all_done() else "Próximo desafio")
+	await _press("Voltar ao mundo" if Progress.all_done() else "Continuar a aventura")
 	var player := Player.find(get_tree())
 	var done := _entrance(chapter_number)
 	var next := _entrance(chapter_number + 1)

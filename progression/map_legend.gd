@@ -23,6 +23,9 @@ const ABYSS := "`"
 ## Buraco que leva ao andar de baixo, sem dano (world/hole_field.gd), de
 ## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
 const DROP := "▽"
+## Buraco comum com um gradil de lanças na beira (obstacles/pit_railing.gd), de 2026-12-26: só o
+## frisbee passa por cima.
+const RAILED_HOLE := "‡"
 ## Escadaria (obstacles/stairway.gd), de 2026-12-24: degraus na face de um chão
 ## alto, que se sobem andando.
 const STAIRWAY := "≡"
