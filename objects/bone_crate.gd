@@ -28,6 +28,7 @@ func take_hit(_amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> voi
 	if is_queued_for_deletion():
 		return
 	OneShot.spawn(self, SHEET, &"break", global_position)
+	Sfx.play(&"crate_break", self)
 	broken.emit(self)
 	queue_free()
 

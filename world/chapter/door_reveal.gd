@@ -54,6 +54,11 @@ func _exit_tree() -> void:
 		get_tree().paused = false
 
 
+## A câmera está longe do Giorgino, com o jogo parado.
+func is_showing() -> bool:
+	return _showing
+
+
 ## Abre as grades da sala em curso que algo acaba de mover. causes são os lugares do que as
 ## moveu. Com jingle, a vinheta de charada resolvida toca quando elas abrem. closing são as que
 ## fecham no mesmo golpe: com uma delas à vista, já se vê o que ele fez.
@@ -75,9 +80,10 @@ func _is_known(door: SwitchDoor) -> bool:
 	return _known.has(door)
 
 
-## Metade da grade está na tela, fora da barra do HUD.
+## Metade da grade está na tela, fora da barra do HUD, ou vai estar assim que a câmera, que
+## segue o Giorgino com um atraso, chegar aonde vai.
 func _is_seen(door: SwitchDoor) -> bool:
-	var view := Stage.view_of(door)
+	var view := Rect2(_camera.position - Stage.SCREEN / 2.0, Stage.SCREEN)
 	view = view.grow_side(SIDE_TOP, -CameraFollow.HUD_HEIGHT)
 	var area := Rect2(door.global_position, door.size)
 	return view.intersection(area).get_area() >= area.get_area() / 2.0

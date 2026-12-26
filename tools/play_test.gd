@@ -222,9 +222,12 @@ func _falling() -> bool:
 
 
 ## Põe o personagem num ponto, parado, com a vida cheia e virado para facing,
-## e espera. Com facing zerado, ele segue olhando para onde olhava.
+## e espera. Com facing zerado, ele segue olhando para onde olhava. Se a câmera estiver
+## mostrando uma grade, espera antes ela voltar.
 func _place(point: Vector2, facing := Vector2.ZERO, rest := REST) -> void:
 	_release_all()
+	while is_instance_valid(_chapter) and _chapter.mechanisms.reveal.is_showing():
+		await _frames(1)
 	_player.global_position = point
 	_player.velocity = Vector2.ZERO
 	_player.health = _player.max_health
