@@ -3,7 +3,7 @@ extends Area2D
 ## Placa de pressão com tempo. Pisada, fica ligada por hold_time segundos e
 ## abre as portas verdes da sala enquanto isso: é preciso correr para pegar
 ## a porta aberta. O anel em volta mostra o tempo que resta. Pular ou
-## flutuar por cima não a liga. O osso bumerangue que passa por cima dela a
+## flutuar por cima não a liga. O frisbee que passa por cima dela a
 ## liga também (press), de longe e por cima de buracos (2026-12-05).
 ##
 ## Solta, a gema fica apagada. Pisada, o disco afunda, a gema acende e as doze
@@ -42,7 +42,7 @@ func _ready() -> void:
 	_light = Lighting.add(self, 0.0, LIGHT)
 
 
-## Liga a placa como se alguém pisasse nela agora: o osso bumerangue.
+## Liga a placa como se alguém pisasse nela agora: o frisbee.
 func press() -> void:
 	_press_tick = Clock.tick
 

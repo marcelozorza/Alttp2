@@ -2,8 +2,10 @@
 
 from functools import partial
 
+import numpy as np
+
 from .. import frozen, fx, gate_light, plates, runner, sdf, stairs, track
-from ..models import brazier, doors, fence, ice, jingle, pinwheel
+from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel
 from ..models import objects as o
 from ..sheet import Sheet, Still
 from ..themes import THEMES
@@ -124,6 +126,33 @@ def _heavy_block():
     return sheet
 
 
+# Quantos quadros de três ticks o caixote leva para quebrar, em quantos deles há poeira e
+# quanto das tábuas já se desfez em cada um dos últimos.
+CRATE_FRAMES, CRATE_DUST, CRATE_FADE = 11, 5, (0.4, 0.75)
+
+
+def _bone_crate():
+    """O caixote que quebra com um golpe, com um osso dentro."""
+    width, height = crate.CELL
+    dots = np.tile(gate_light.BAYER, (height // 4, width // 4))
+
+    def broken(i):
+        image = sdf.render(crate.burst(i * 3 + 1.5), crate.CELL, crate.FOOT)
+        if i < CRATE_DUST:
+            under = fx.blank(width, height)
+            dust = fx.puff((width, 48), (i + 0.7) / (CRATE_DUST + 0.5), 21, "tan", count=8, spread=0.80, big=0.30, low=0.30, high=0.95, flat=0.45, rise=0.25)
+            under[30:78] = dust
+            image = fx.over(under, image)
+        fading = i - CRATE_FRAMES + len(CRATE_FADE)
+        if fading >= 0:
+            image[dots < CRATE_FADE[fading]] = 0
+        return image
+
+    sheet = Sheet("bone_crate", crate.CELL, crate.FOOT)
+    sheet.clip("idle", [crate.crate])
+    return sheet.clip("break", [partial(broken, i) for i in range(CRATE_FRAMES)], ticks=3, loop=False)
+
+
 def _jingle_bell():
     """O guizo no gancho, de cada cor, em cada ângulo do balanço."""
     sheet = Sheet("jingle_bell", jingle.CELL, jingle.FOOT)
@@ -199,6 +228,7 @@ def items():
         crate,
         _still("stake", o.stake, (48, 63), (24, 54)),
         _heavy_block(),
+        _bone_crate(),
         _jingle_bell(),
         _jingle_peal(),
         pyre,

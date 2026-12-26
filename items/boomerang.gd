@@ -1,37 +1,40 @@
 class_name Boomerang
 extends Node2D
-## Osso bumerangue (2026-12-04). Voa reto na direção da frente até o alcance
-## ou até bater em algo sólido, e volta ao Giorgino. Só um de cada vez, sem
-## cargas.
+## Frisbee. Voa reto na direção da frente até o alcance ou até bater em algo sólido, e
+## volta ao Giorgino. Só um de cada vez, sem cargas. Até 2026-12-26 era um osso
+## bumerangue, que Marcelo tomou por item de vida, e o nome no código ficou.
 ##
 ## Na ida, cada coisa que ele toca reage uma vez por lance:
-## - o cristal troca, de longe, por cima de buraco e de chão de gelo;
-## - o olho de pedra (mechanics/eye_switch.gd) abre, e só o osso o abre;
+## - o guizo das cercas (mechanics/jingle_bell.gd) troca de cor, de longe, por cima
+##   de buraco e de chão de gelo;
+## - o guizo de uma vez só (mechanics/door_bell.gd) abre a grade dele;
 ## - o inimigo comum fica atordoado, sem dano. O chefe ignora;
+## - o caixote (objects/bone_crate.gd) quebra sem segurar o frisbee, que segue por cima
+##   das tábuas e volta com o osso;
 ## - a placa de tempo (mechanics/timed_plate.gd) liga, como se pisada, na ida e
 ##   na volta, e a grade verde abre de longe (2026-12-05).
-## Cristal, olho, inimigo, chefe, parede e barreira fechada são sólidos: o
-## osso bate e volta. Na volta ele atravessa tudo, como no Zelda, mas ainda
-## aciona o que não tinha tocado.
+## Guizo, inimigo, chefe, parede e barreira fechada são sólidos: o frisbee bate e
+## volta. Na volta ele atravessa tudo, mas ainda aciona o que não tinha tocado.
 ##
-## O osso passa por cima da bomba, que é baixa, e sobe para passar pela boca da
+## O frisbee passa por cima da bomba, que é baixa, e sobe para passar pela boca da
 ## pira. Ao passar por uma tocha acesa ele pega fogo, e em chamas acende a tocha
-## apagada e o pavio da bomba que tocar. O fogo dura até o osso voltar à mão.
+## apagada e o pavio da bomba que tocar. O fogo dura até o frisbee voltar à mão.
 ##
 ## O ossinho de vida (items/bone_drop.gd) que ele encostar vem junto e cai aos
 ## pés do Giorgino, que o pega.
 ##
-## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo e o rastro das
-## duas pontas atrás dele.
+## A posição é a do chão. O desenho gira um pouco acima, com a sombra embaixo e, em volta da
+## beira, o ar que ele puxa.
 
-const SHEET := preload("res://art/boomerang.res")
+const SHEET := preload("res://art/frisbee.res")
 const SPARK := preload("res://art/hit_spark.res")
 const LIGHT_RADIUS := 80.0
-## Apagado, uma luz fraca e curta devolve a cor que o escuro da sala tira do osso.
+## Apagado, uma luz fraca e curta devolve a cor que o escuro da sala tira dele.
 const GLOW := Color(0.25, 0.24, 0.21)
 const GLOW_RADIUS := 28.0
-## Altura do desenho acima do chão, em pixels.
+## Altura do desenho acima do chão e largura da sombra, em pixels.
 const DRAW_HEIGHT := 12.0
+const SHADOW_WIDTH := 22.0
 ## Altura em que ele passa por uma pira, e a que distância dela, em pixels, começa a subir e já
 ## está lá em cima.
 const OVER_HEIGHT := 32.0
@@ -39,9 +42,9 @@ const LIFT_FROM := 60.0
 const LIFT_TO := 18.0
 ## Lado da área que toca as coisas, em pixels.
 const TOUCH_SIZE := 12.0
-## Distância do Giorgino em que o osso volta à mão.
+## Distância do Giorgino em que o frisbee volta à mão.
 const CATCH_RADIUS := 12.0
-## Distância do ossinho de vida em que o osso o carrega.
+## Distância do ossinho de vida em que o frisbee o carrega.
 const CARRY_RADIUS := 14.0
 ## Quanto atrás dele se desenha cada ossinho carregado, e que parte do caminho até lá ele anda
 ## por tick. No mesmo lugar, os dois se embolavam.
@@ -65,23 +68,23 @@ var burning := false
 var _returning := false
 var _traveled := 0.0
 var _born_tick := 0
-## O que já reagiu neste lance: cristais, olhos e inimigos.
+## O que já reagiu neste lance: guizos e inimigos.
 var _touched: Array[Object] = []
 var _carried: Array[BoneDrop] = []
 var _shape := RectangleShape2D.new()
 var _light: Lighting.Source
 
 
-## Joga o osso da posição do Giorgino, na direção da frente. Um de cada vez:
+## Joga o frisbee da posição do Giorgino, na direção da frente. Um de cada vez:
 ## o próximo só sai depois que o anterior volta à mão.
 static func throw_from(player: Player) -> void:
 	if not player.get_tree().get_nodes_in_group("boomerangs").is_empty():
 		return
-	var bone := Boomerang.new()
-	bone.direction = player.facing
-	bone.thrower = player
-	bone.position = player.position + player.facing * 12.0
-	player.get_parent().add_child(bone)
+	var disc := Boomerang.new()
+	disc.direction = player.facing
+	disc.thrower = player
+	disc.position = player.position + player.facing * 12.0
+	player.get_parent().add_child(disc)
 	player.art.gesture(&"throw")
 	Sfx.play(&"boomerang_throw")
 
@@ -137,7 +140,7 @@ func _turn_back(bumped: bool) -> void:
 		OneShot.spawn(self, SPARK, &"clink", global_position + tip)
 
 
-## Toca o que estiver no ponto e diz se algo ali é sólido para o osso.
+## Toca o que estiver no ponto e diz se algo ali é sólido para o frisbee.
 func _touch(point: Vector2) -> bool:
 	var probe := Probe.new(_shape, point, [thrower.get_rid()])
 	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
@@ -148,13 +151,15 @@ func _touch(point: Vector2) -> bool:
 		elif target is Bomb:
 			if burning:
 				(target as Bomb).take_hit(0, direction, Hit.Kind.FIRE)
+		elif target is BoneCrate:
+			(target as BoneCrate).take_hit(0, direction)
 		else:
 			solid = true
 			_strike(target)
 	return solid
 
 
-## Aciona, uma vez por lance, o cristal, o olho e o inimigo comum.
+## Aciona, uma vez por lance, o guizo e o inimigo comum.
 func _strike(target: Object) -> void:
 	if target in _touched:
 		return
@@ -169,7 +174,7 @@ func _strike(target: Object) -> void:
 	_touched.append(target)
 
 
-## A tocha acesa põe fogo no osso, e o osso em chamas acende a apagada.
+## A tocha acesa põe fogo no frisbee, e o frisbee em chamas acende a apagada.
 func _touch_torch(torch: TimedTorch) -> void:
 	if torch.lit:
 		if not burning:
@@ -183,7 +188,7 @@ func _touch_torch(torch: TimedTorch) -> void:
 		torch.take_hit(0, direction, Hit.Kind.FIRE)
 
 
-## Liga a placa de tempo sob o osso. A placa é baixa, e o osso passa por cima.
+## Liga a placa de tempo sob o frisbee. A placa é baixa, e ele passa por cima.
 func _press_plates() -> void:
 	var reach := (TimedPlate.SIZE + Vector2(TOUCH_SIZE, TOUCH_SIZE)) / 2.0
 	for node: Node in get_tree().get_nodes_in_group("timed_plates"):
@@ -216,7 +221,7 @@ func _heading() -> Vector2:
 	return direction
 
 
-## Altura do desenho neste ponto. Só a pira que está no caminho faz o osso subir.
+## Altura do desenho neste ponto. Só a pira que está no caminho faz o frisbee subir.
 func _height() -> float:
 	var heading := _heading()
 	var nearest := LIFT_FROM
@@ -238,7 +243,7 @@ func return_to_hand() -> void:
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2.ZERO, 16.0)
+	GroundShadow.draw(self, Vector2.ZERO, SHADOW_WIDTH)
 	var clip := &"burn" if burning else &"spin"
 	var age := Clock.tick - _born_tick
 	var at := ArtTexture.pixel(Vector2(0.0, -_height()))

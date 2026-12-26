@@ -74,7 +74,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Bloqueio** (2026-11-06). Inteiro na tela, longe do canto.
 - **Saída** (2026-11-13). Um vão aberto na parede de baixo, com a luz de fora numa cor só, amarelo-claro. Sem colunas, folhas, tapete ou degrau.
 - **Bloco pesado** (2026-11-12). "Em vez de ser arrastado, quero que o bloco vire como um dado", com um baque quando cai e "um pequeno esforço" antes da virada seguinte. Anda dentro de um trilho rebaixado e mais escuro, "como a Zelda faz".
-- **Caixote com osso** (2026-12-26). O caixote de empurrar saiu, depois de três pedidos, porque voltava nos redesenhos: "não serve para nada, pode tirar", "te confunde a pessoa". Nenhum objeto solto entra numa sala sem fazer parte do jogo dela. O de agora é como um pote: não se move, um golpe quebra e há sempre um osso dentro. "Se tem 10 salas, em 3 delas", "em algum lugar ali num canto", "logo depois de um swarm de inimigos", um só por sala. "Uma vez que você estourou ele e pegou o ossinho, ele não aparece mais."
+- **Caixote com osso** (2026-12-26). O caixote de empurrar saiu, depois de três pedidos, porque voltava nos redesenhos: "não serve para nada, pode tirar", "te confunde a pessoa". Nenhum objeto solto entra numa sala sem fazer parte do jogo dela. O de agora é como um pote: não se move, um golpe quebra e há sempre um osso dentro. "Se tem 10 salas, em 3 delas", "em algum lugar ali num canto", "logo depois de um swarm de inimigos", um só por sala. "Uma vez que você estourou ele e pegou o ossinho, ele não aparece mais." O desenho tem de parecer frágil e dizer o que guarda: ripas com o escuro de dentro à vista e um osso marcado na frente. Quebrado, não deixa nada no chão.
 - **Botão numa ilha** (2026-12-26, poço do canil). Não existe mais. Acertar o quadradinho no pulo era difícil demais, e ninguém tinha ensinado que o pulo passa por cima dos buracos. "Vamos tirar isso completamente. Botar outra barreira no lugar." Nenhuma sala pode exigir pulo sobre buraco sem que o jogo ensine isso antes.
 - **O que abre se vê abrir** (2026-12-26). Ele acendeu duas piras, ouviu a vinheta e não viu nada mudar. Pira apagada sempre faz algo quando acesa. A que não aciona nada já nasce acesa: "Em Zelda, a solução para isso que eles acharam é deixar a pira já acesa, para você saber que você não tem que acionar ela." E o que abre fora da tela a câmera mostra.
 - **Baú** (2026-11-07). Vermelho e dourado, a partir da imagem dele. Aberto, bem diferente do fechado: a tampa mostra o forro escuro na moldura de ouro, e a boca é preta.
@@ -91,6 +91,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Ícones** (2026-11-13). Todo item tem o filete claro em volta, como o da bomba.
 - **Mola** (2026-11-13). Vermelha, em espiral, como na imagem dele.
 - **Orelhas de voo** (2026-12-05). A cara do Giorgino com as orelhas abertas, aprovada "assim".
+- **Frisbee** (2026-12-26). No lugar do osso bumerangue, que "tá demais, assim, parecido com o bumerangue de Zelda" e parecia "um item de saúde". "Eu imaginei um frisbee, né? Cachorro é um frisbee." Disco de borracha verde-limão com uma faixa creme e uma patinha em relevo, que mostra o giro. O osso é só o da vida.
 - **Melhoria de item** (2026-11-08). O ícone da ferramenta com o selo "x2", igual no baú e no losango dos botões.
 - **Bomba forte** (2026-11-11). Ela e a explosão são avermelhadas.
 - **Explosão** (2026-11-07). "Parece um gráfico vetorial, precisa ser pixel art."
@@ -100,6 +101,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Chave grande** (2026-11-13). Dourada, com uma caveira.
 - **Relíquia do chefe** (2026-11-13). Uma sola de patinha, duas vezes maior do que a primeira que ele viu.
 - **Cantos de baixo** (2026-11-13). O losango dos botões à direita e o minimapa à esquerda.
+- **L e R** (2026-12-26). "Coloca ali no diamante, né, dos 4 botões, coloca um RL em cima ali no canto", "para ter até 5 itens de uma vez". Do tamanho dos outros, nos dois cantos de cima do losango, cada um com a letra numa etiqueta.
 - **Minimapa** (2026-11-07 e 2026-11-08). Só as salas já vistas, com as ligações entre elas onde há porta.
 - **Cronômetro** (2026-11-07). Na tela desde o começo do jogo, com o tempo de novo na tela de vitória.
 - **Menu de pausa** (2026-12-26). Salvar do mesmo tamanho de Continuar e Menu principal. Música e Efeitos no tamanho que tinham, "mas que também tenham aparência de botão como os outros", porque sem a caixa não pareciam algo em que se mexe.

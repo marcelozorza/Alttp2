@@ -51,9 +51,9 @@ com a bazuca (FUSION, BOMB e FIRE), e o gelo eterno, sempre com pelo menos
 exige várias ferramentas exige todas.
 
 A grade verde de tempo passa com a placa da sala alcançada, a pé, ou, com o
-osso bumerangue (BOOMERANG), de uma casa de chão alcançada na mesma linha
+frisbee (BOOMERANG), de uma casa de chão alcançada na mesma linha
 ou coluna da placa, a até BONE_REACH casas, por cima de buraco, abismo e
-chão (2026-12-05): o osso liga a placa de longe.
+chão (2026-12-05): o frisbee liga a placa de longe.
 
 A escadaria ("≡", 2026-12-24) é chão: liga os dois níveis de uma face de degrau
 sem ferramenta. A escada entre andares ("①" a "⑨") tem duas pontas, e a casa ao pé
@@ -63,7 +63,7 @@ de baixo que DROPS diz, sem volta, e só com as orelhas se sai dele voando.
 
 SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
 tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
-tochas que só o osso alcança, as que só o lança-chamas acende juntas, as que
+tochas que só o frisbee alcança, as que só o lança-chamas acende juntas, as que
 só o puxão da guia deixa acender a tempo (2026-12-05).
 
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
@@ -124,7 +124,7 @@ MECH_TYPES = ["SHUTTER", "BARRIER", "BARRIER_ALT", "TORCH_DOOR", "TIMED_GATE"]
 BLOCK_TYPES += MECH_TYPES
 # Bloqueios dos itens novos de 2026-12-04, na ordem de ChapterMap.Block.
 BLOCK_TYPES += ["FIRE_WALL", "PINWHEEL_DOOR", "EYE_DOOR", "IRON_WALL", "ETERNAL_ICE"]
-# A porta do guizo roxo (osso bumerangue) também é porta de mecanismo.
+# A porta do guizo roxo (frisbee) também é porta de mecanismo.
 MECH_TYPES += ["EYE_DOOR"]
 # A porta do cata-vento também é porta de mecanismo: um caractere por sala.
 MECH_TYPES += ["PINWHEEL_DOOR"]
@@ -164,15 +164,15 @@ CRATE = "c"
 SOLID = "# " + STAKE + CRATE + STAIRWELLS
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
-# Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
+# Alcance do frisbee, em casas (items/boomerang.gd, 192 px).
 BONE_REACH = 6
 # Alcance da bola de fogo, em casas (240 px), que para na tocha.
 FLAME_REACH = 7
 TORCH = "/"
-# Objetos de pé em que o osso bate e volta, antes de chegar à placa.
+# Objetos de pé em que o frisbee bate e volta, antes de chegar à placa.
 BONE_STOPS = "!◎⇒⇐⇑⇓✱"
 # Tudo que fica de pé no chão e não deixa passar: a tocha apara o fogo, mas o
-# osso passa por cima dela.
+# frisbee passa por cima dela.
 STANDING = BONE_STOPS + "/"
 # Casas de abismo e buraco que o voo planado atravessa, no máximo.
 GLIDE_GAP = 11
@@ -431,7 +431,7 @@ class Map:
             return bool(tools & bit("FAN"))
         if kind in TRIGGER_TOOLS:
             # A porta do guizo roxo e a do cata-vento abrem de vez com todos os da sala
-            # ligados, e cada um só liga de onde o osso ou o sopro o alcança. A das
+            # ligados, e cada um só liga de onde o frisbee ou o sopro o alcança. A das
             # tochas, com a chama ao alcance de uma delas (SLOT_TOOLS diz o resto).
             return node in open_gates or self.triggers_reached(node, reached_nodes, tools)
         if kind == "TIMED_GATE":
@@ -442,7 +442,7 @@ class Map:
 
     def plate_reached(self, node, reached_nodes, tools=0):
         """Verdadeiro se a região de alguma placa da sala da grade verde já
-        foi alcançada, ou, com o osso, a região de onde ele alcança a placa."""
+        foi alcançada, ou, com o frisbee, a região de onde ele alcança a placa."""
         if reached_nodes is None:
             return False
         door = node % self.count
@@ -589,7 +589,7 @@ class Map:
 
     def find_hits(self):
         """De onde se acerta um guizo, e com quê: da casa ao lado com a espada, e de
-        longe, em linha reta na mesma sala, com o osso, que passa por cima das tochas,
+        longe, em linha reta na mesma sala, com o frisbee, que passa por cima das tochas,
         ou com a chama, que para nelas."""
         self.hits = {}
         for crystal in self.cells_of(CRYSTAL):
@@ -769,13 +769,13 @@ class Map:
             self.trigger_sources[node] = (sum(bit(name) for name in names), sources, struck)
 
     def bone_sources(self, plate):
-        """Regiões de onde o osso alcança a placa."""
+        """Regiões de onde o frisbee alcança a placa."""
         return self.line_sources(plate, BONE_REACH)
 
     def line_sources(self, target, reach):
-        """Regiões de onde o osso ou o sopro alcança uma casa: as casas de chão da
+        """Regiões de onde o frisbee ou o sopro alcança uma casa: as casas de chão da
         mesma sala na linha ou na coluna dela, a até reach casas, com buraco, abismo ou
-        chão no meio. Parede, bloqueio e os objetos em que o osso bate (BONE_STOPS)
+        chão no meio. Parede, bloqueio e os objetos em que o frisbee bate (BONE_STOPS)
         cortam a linha. A parede de fogo não, porque o próprio sopro a apaga."""
         sources = set()
         room = self.room_of_cell(target)
@@ -1582,7 +1582,7 @@ def check_logic(m, items, goal, goal_mask, errors):
     stuck = []
     if not m.is_beatable(items, goal, goal_mask, stuck):
         errors.append("o capítulo não é vencível, preso com as portas %s" % stuck)
-    # A bomba ao lado do guizo deixa passar por uma cerca sem o osso, e a chave gasta
+    # A bomba ao lado do guizo deixa passar por uma cerca sem o frisbee, e a chave gasta
     # antes da hora também não pode trancar ninguém para fora.
     m.flips_anywhere = m.one_crystal
     if not stuck and not m.is_beatable(items, goal, goal_mask, stuck):

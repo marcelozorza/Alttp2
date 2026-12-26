@@ -4,15 +4,15 @@ class_name RoutePlans
 ## Array:
 ## - ["chest", "A"]: abre o baú com a espada.
 ## - ["go", casa]: anda até a casa.
-## - ["throw", casa, direção]: joga o osso daquela casa. Um quarto argumento,
+## - ["throw", casa, direção]: joga o frisbee daquela casa. Um quarto argumento,
 ##   em ticks, encurta a espera depois do lance (a corrida até a grade verde
-##   que o osso abriu na placa).
+##   que o frisbee abriu na placa).
 ## - ["fire", casa, direção], ["bomb", casa, direção]: chama e bomba.
 ## - ["flame", casa, direção]: chama sem esperar a recarga, nas tochas.
 ## - ["blow", casa, direção, ticks]: sopra a ventarola. Um quinto argumento, true,
 ##   sopra andando para o alvo, contra o vento.
 ## - ["leash", casa, direção]: lança a guia. Um quarto argumento encurta a
-##   espera, como no osso.
+##   espera, como no frisbee.
 ## - ["jet", casa, direção, ticks]: o lança-chamas (coleira, ventarola e
 ##   chama).
 ## - ["sword", casa, direção]: golpe da espada, nos guizos.
@@ -193,15 +193,16 @@ const KENNEL := [
 	["expect", Vector2i(8, 32), ChapterMap.Block.BARRIER],
 	["chest", "D"],
 	["chest", "B"],
-	# Casa do osso: o guizo roxo do outro lado do buraco abre o atalho para o pátio.
+	# Casa do frisbee: o guizo roxo do outro lado do buraco abre o atalho para o
+	# pátio.
 	["throw", Vector2i(59, 33), RIGHT],
 	["expect", Vector2i(48, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
 	# Rua de baixo: a espada no guizo abre o portão laranja e as baias.
 	["sword", Vector2i(37, 49), UP],
 	["expect", Vector2i(28, 42), ChapterMap.Block.BARRIER_ALT],
-	# Rua do meio: o osso pela janela de fora abre a jaula, e pela de dentro, a saída
-	# dela.
+	# Rua do meio: o frisbee pela janela de fora abre a jaula, e pela de dentro, a
+	# saída dela.
 	["throw", Vector2i(30, 33), UP],
 	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER],
 	["throw", Vector2i(34, 29), LEFT],
@@ -216,7 +217,7 @@ const KENNEL := [
 	["push", Vector2i(20, 29), LEFT, 400],
 	["throw", Vector2i(15, 28), UP],
 	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
-	# Tochas: a chama na do canto, e o osso leva o fogo às duas do fundo.
+	# Tochas: a chama na do canto, e o frisbee leva o fogo às duas do fundo.
 	["fire", Vector2i(14, 12), UP],
 	["throw", Vector2i(14, 12), UP],
 	["throw", Vector2i(16, 10), LEFT],

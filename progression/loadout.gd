@@ -43,7 +43,7 @@ const GRID_COLUMNS := 4
 static var slots := DEFAULT.duplicate()
 ## Itens que o jogador já viu no menu de itens, nos bits de Item. Enquanto o
 ## Giorgino tem um item da grade fora dos botões e ainda não visto, o HUD
-## lembra que o Select abre o menu (2026-12-05: o osso do canil, o quarto
+## lembra que o Select abre o menu (2026-12-05: o frisbee do canil, o quarto
 ## item, chegava sem botão e nada no jogo ensinava o Select).
 static var seen := 0
 

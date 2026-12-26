@@ -30,7 +30,7 @@ const PICK_RADIUS := 20.0
 ## a dungeon aplica ao soltar o ossinho (world/chapter/chapter.gd).
 @export_range(1, 12, 1) var heal_amount := 2
 
-## Do que vem atrás do osso bumerangue, onde ele se desenha, a partir do lugar em que está.
+## Do que vem atrás do frisbee, onde ele se desenha, a partir do lugar em que está.
 var towed := Vector2.ZERO
 
 var _born_tick := 0
@@ -63,7 +63,7 @@ func _physics_process(_delta: float) -> void:
 	queue_redraw()
 
 
-## A altura dele no pulo, ou atrás do osso bumerangue, em pixels.
+## A altura dele no pulo, ou atrás do frisbee, em pixels.
 func _rise(age: int) -> float:
 	if towed != Vector2.ZERO:
 		return TOW_HEIGHT

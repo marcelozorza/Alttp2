@@ -30,19 +30,19 @@ extends RefCounted
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
 ## barreiras do guizo) passam sem ferramenta, como no conferidor. A porta do guizo roxo e a do
 ## cata-vento abrem de vez quando todos os guizos roxos ou cata-ventos da sala já puderam ser
-## ligados, cada um da linha de onde o osso ou o sopro o alcança (2026-12-24). A porta das
+## ligados, cada um da linha de onde o frisbee ou o sopro o alcança (2026-12-24). A porta das
 ## tochas, quando a chama já alcança uma delas: o que as outras pedem está em SLOT_TOOLS.
 ##
-## Com o osso bumerangue, a placa da grade verde também é alcançada de longe
+## Com o frisbee, a placa da grade verde também é alcançada de longe
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
 ## até BONE_REACH casas, por cima de buraco, abismo e chão. Ferramentas que
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
-## as tochas que só o osso alcança.
+## as tochas que só o frisbee alcança.
 ##
 ## Com um guizo só para a dungeon inteira (ONE_CRYSTAL nos dados, 2026-12-24), a
 ## barreira de uma sala depende do golpe dado em outra, e cada região vale por duas, uma
 ## por estado do guizo. De onde se acerta um guizo se troca de estado: da casa ao lado
-## com a espada e de longe com o osso, que passa por cima das tochas, ou com a chama.
+## com a espada e de longe com o frisbee, que passa por cima das tochas, ou com a chama.
 ##
 ## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
 ## Uma linha reta de casas de abismo, com buraco comum misturado, de até
@@ -75,11 +75,11 @@ const WINDY := ",~"
 ## Alcance da guia retrátil e do vento do ventilador, em casas.
 const LEASH_REACH := 7
 const WIND_REACH := 7
-## Alcance do osso bumerangue, em casas (items/boomerang.gd, 192 px).
+## Alcance do frisbee, em casas (items/boomerang.gd, 192 px).
 const BONE_REACH := 6
 ## Alcance da bola de fogo, em casas (240 px), que para na tocha.
 const FLAME_REACH := 7
-## Objetos de pé em que o osso bate e volta, antes de chegar à placa.
+## Objetos de pé em que o frisbee bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
 const CRYSTAL := "!"
 ## Portas que abrem de vez com os objetos da sala ligados: o caractere do objeto, as
@@ -141,7 +141,7 @@ var _edges_from: Array[Array] = []
 var _node_cell: Array[Vector2i] = []
 ## Regiões das placas da sala de cada grade verde, pela região da grade.
 var _plate_sources := {}
-## Regiões de onde o osso alcança uma placa da sala de cada grade verde.
+## Regiões de onde o frisbee alcança uma placa da sala de cada grade verde.
 var _plate_throws := {}
 ## Regiões de onde se liga cada guizo roxo ou cata-vento da sala, pela região da porta. As tochas
 ## contam como uma só.
@@ -335,7 +335,7 @@ func _can_pass(edge: Array, visit: Visit) -> bool:
 
 
 ## Verdadeiro se a região de alguma placa da sala da grade verde já foi
-## alcançada, ou, com o osso bumerangue, a região de onde ele alcança a placa.
+## alcançada, ou, com o frisbee, a região de onde ele alcança a placa.
 func _plate_reached(gate: int, visit: Visit) -> bool:
 	var door := gate % _count
 	if _touches(visit.reached, _plate_sources.get(door, [])):
@@ -546,7 +546,7 @@ func _crystal_hits() -> Array:
 	return hits
 
 
-## Se o osso segue pela casa, na sala em que foi lançado: a parede, os bloqueios e os
+## Se o frisbee segue pela casa, na sala em que foi lançado: a parede, os bloqueios e os
 ## objetos em que ele bate (BONE_STOPS) cortam a linha.
 func _in_line(cell: Vector2i, room: Rect2i) -> bool:
 	if not _node_of.has(cell) or _rooms.of_cell(cell) != room:
@@ -764,9 +764,9 @@ func _find_trigger_sources() -> void:
 		_trigger_sources[node] = all
 
 
-## Regiões de onde o osso ou o sopro alcança uma casa, como em tools/check_chapter.py:
+## Regiões de onde o frisbee ou o sopro alcança uma casa, como em tools/check_chapter.py:
 ## as casas de chão da mesma sala na linha ou na coluna dela, a até reach casas, com
-## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o osso bate
+## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o frisbee bate
 ## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga.
 func _line_sources(target: Vector2i, reach: int) -> Array[int]:
 	var sources: Array[int] = []
