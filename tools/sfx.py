@@ -823,6 +823,56 @@ def land_deep():
     return finish(echo(mix(body, paws, at(dust, 0.03)), 0.1, 0.3, 0.16, 2))
 
 
+def mutter(seconds, *notes):
+    """Resmungo do Giorgino, de boca fechada."""
+    shut = ((330.0, 1.0, 2.0), (900.0, 0.35, 3.0))
+    voice = low(throat(curve(seconds, *notes), shut, 0.5, 0.12, 0.6, 0.6), 1400.0)
+    return voice * curve(seconds, (0.0, 0.0), (0.4, 1.0), (1.0, 0.7))
+
+
+def grouch(peak, *line):
+    """Latido do Giorgino que reclama: ele resmunga, abre a boca no tick 6 e a fecha resmungando. line é a
+    curva do tom enquanto a boca está aberta. A garganta raspa também uma oitava abaixo, porque só a voz de
+    cima soaria a brinquedo."""
+    seconds = 0.26
+    jaw = curve(seconds, (0.0, 0.1), (0.2, 1.0), (0.6, 0.7), (1.0, 0.0))
+    pitch = curve(seconds, *line)
+    mouth = (
+        (580.0 + 570.0 * jaw, 1.0, 3.0),
+        (1460.0 + 570.0 * jaw, 1.0, 3.9),
+        (3380.0 + 400.0 * jaw, 0.25, 4.8),
+    )
+    pure = tone(pitch, seconds) + 0.5 * tone(2.0 * pitch, seconds)
+    under = low(throat(0.5 * pitch, mouth[:2], 0.5, 0.15, 0.6, 0.5), 2600.0)
+    voice = mix(throat(pitch, mouth, 0.5, 0.07, 0.3, 0.2), 0.3 * pure, 0.15 * under)
+    voice *= curve(seconds, (0.0, 0.0), (0.06, 0.95), (0.4, 1.0), (0.75, 0.6), (1.0, 0.0))
+    air = 0.15 * band(noise(seconds), 2000.0, 0.7) * attack_decay(seconds, 0.006, 0.018)
+    before = 0.32 * mutter(0.13, (0.0, 205.0), (1.0, 270.0))
+    after = 0.2 * mutter(0.16, (0.0, 350.0), (1.0, 255.0))
+    return finish(mix(before, at(mix(voice, air), 0.1), at(after, 0.31)), peak)
+
+
+@recipe
+def hero_bark():
+    """O Giorgino parado, que olha para a tela e reclama da demora: a voz ondula, como a de quem discute. É
+    o único latido dele no jogo. A outra tomada (TAKES em audio/sfx.gd) sobe, como a de quem pergunta."""
+    return grouch(0.726, (0.0, 450.0), (0.2, 640.0), (0.45, 540.0), (0.62, 595.0), (1.0, 320.0))
+
+
+@recipe
+def hero_bark_2():
+    return grouch(0.89, (0.0, 385.0), (0.45, 640.0), (0.7, 590.0), (1.0, 385.0))
+
+
+@recipe
+def paw_tap():
+    """A pata que bate no chão de impaciência, na mesma espera: a almofada e as três unhas, mais leve que o
+    passo da corrida."""
+    nails = ((0.0, 0.6), (0.008, 0.42), (0.015, 0.27))
+    claws = (at(level * high(noise(0.004), 2200.0) * decay(0.004, 0.0009), when) for when, level in nails)
+    return finish(mix(soft_paws(150.0, 1500.0, 0.05, 0.008, 0.2), *claws))
+
+
 # Ferramentas ------------------------------------------------------------------
 
 
