@@ -8,8 +8,8 @@ extends Node2D
 ## a ela, no mesmo ponto. A porta fica no meio da parede do sul e dá na frente da casa.
 
 const GROUP := &"home"
-## O que barra, e a porta.
-const SOLID := "#o"
+## A parede e a porta.
+const SOLID := "#"
 const EXIT := "h"
 const PLAYER_SCENE := preload("res://player/player.tscn")
 
@@ -36,9 +36,11 @@ func _ready() -> void:
 		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
 		_walls
 	)
-	($View as HomeView).furnish(_objects)
+	for place: Rect2 in HomeLayout.FURNITURE:
+		_walls.add_child(BoxShape.make(place.size, place.get_center()))
 	_player = PLAYER_SCENE.instantiate() as Player
-	_player.position = ChapterMap.center_of(map.find("@"))
+	# De frente para a porta, que tem duas casas.
+	_player.position = ChapterMap.center_of(map.find("@")) + Vector2(ChapterMap.TILE / 2.0, 0.0)
 	if Progress.return_spot != Progress.NO_SPOT:
 		_player.position = Progress.return_spot
 	Progress.return_spot = Progress.NO_SPOT
