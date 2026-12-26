@@ -74,10 +74,10 @@ const SOUNDS := {
 	# Ventarola: o chiado do sopro e o fogo que ela apaga.
 	&"fan_blow": [-14.0, 0.06],
 	&"fire_out": [-6.0, 0.04],
-	# Osso bumerangue: o lance, a batida no que é duro e a volta à pata.
+	# Frisbee: o lance, a batida no que é duro e a volta à pata.
 	&"boomerang_throw": [-7.5, 0.03],
-	&"bone_clack": [-3.0, 0.05],
-	&"boomerang_catch": [-8.0, 0.04],
+	&"boomerang_bounce": [-4.2, 0.05],
+	&"boomerang_catch": [-4.1, 0.04],
 	# Guia retrátil: a coleira que sai, o fecho que prende e a guia que recolhe.
 	&"leash_throw": [-2.0, 0.03],
 	&"leash_snap": [-1.5, 0.03],
@@ -106,15 +106,17 @@ const SOUNDS := {
 	# Bloqueios
 	&"wall_break": [-4.0, 0.04],
 	&"boards_break": [-4.0, 0.03],
+	&"crate_break": [-5.9, 0.04],
 	&"iron_break": [-8.5, 0.02],
 	&"ice_melt": [-6.0, 0.04],
 	&"ice_strain": [-3.0, 0.0],
 	&"fence_down": [-7.5, 0.03],
 	&"fence_up": [-7.5, 0.03],
 	&"fence_knock": [-7.8, 0.03],
-	# Mecanismos de sala
-	&"crystal_orange": [-8.5, 0.0],
-	&"crystal_blue": [-8.0, 0.0],
+	# Mecanismos de sala. Do guizo que troca as cercas, o tom diz a cor. O último é o de uma vez só.
+	&"jingle_orange": [-6.1, 0.0],
+	&"jingle_blue": [-4.8, 0.0],
+	&"jingle_spent": [-6.5, 0.0],
 	&"switch_press": [-5.5, 0.0],
 	&"switch_release": [-6.0, 0.0],
 	&"switch_lock": [-1.0, 0.0],
@@ -123,7 +125,6 @@ const SOUNDS := {
 	&"plate_last": [-4.0, 0.0],
 	&"torch_lit": [-8.0, 0.05],
 	&"torch_out": [-9.0, 0.04],
-	&"eye_open": [-6.5, 0.0],
 	&"pinwheel_turn": [-3.5, 0.03],
 	&"pinwheel_lock": [-7.5, 0.0],
 	&"fan_gust": [-16.0, 0.06],

@@ -56,7 +56,7 @@ func take_hit(_amount: int, _direction: Vector2, _kind := Hit.Kind.SWORD) -> voi
 		return
 	_struck_tick = Clock.tick
 	struck.emit()
-	Sfx.play(&"crystal_orange" if lit else &"crystal_blue", self)
+	Sfx.play(&"jingle_orange" if lit else &"jingle_blue", self)
 
 
 ## Mostra o estado da sala. Em silêncio, sem o clarão, ao voltar à dungeon.
