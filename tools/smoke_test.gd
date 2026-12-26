@@ -28,7 +28,16 @@ extends PlayTest
 ## aparece na saída como SCRIPT ERROR. Não muda nada no projeto.
 
 const ACTIONS := [
-	"attack", "item_y", "item_x", "item_a", "move_left", "move_right", "move_up", "move_down"
+	"attack",
+	"item_y",
+	"item_x",
+	"item_a",
+	"item_l",
+	"item_r",
+	"move_left",
+	"move_right",
+	"move_up",
+	"move_down",
 ]
 
 

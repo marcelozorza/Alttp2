@@ -36,6 +36,12 @@ extends PilotTest
 ## projeto.
 
 const ORDER: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+## O que fica no L, no R e no lembrete do Select depois de cada dungeon que dá um item novo.
+const BUTTONS_AFTER := {
+	4: [Item.Id.BOOMERANG, Item.Id.NONE, Item.Id.NONE],
+	5: [Item.Id.BOOMERANG, Item.Id.FAN, Item.Id.NONE],
+	6: [Item.Id.BOOMERANG, Item.Id.FAN, Item.Id.EARS],
+}
 ## A partir deste capítulo, o teste segue a rota do piloto automático:
 ## desde 2026-12-05 todos os capítulos têm rota em tools/route_plans.gd.
 const ROUTED_FROM := 1
@@ -117,9 +123,8 @@ func _visit(number: int) -> bool:
 	if number >= ROUTED_FROM:
 		var stalls: int = await _driver.call("drive", chapter, number)
 		_check("rota do capítulo %d sem travas" % number, stalls == 0, "%d travas" % stalls)
-		# O canil, capítulo 4, dá o osso, o primeiro item além dos três botões.
-		if number == 4:
-			_check_select_hint(chapter.player())
+		if BUTTONS_AFTER.has(number):
+			_check_buttons(chapter.player(), number)
 	else:
 		await _shortcut(chapter)
 	await _beat_bosses(chapter, number)
@@ -679,18 +684,24 @@ func _check_chapter_defeat(chapter: Chapter, number: int) -> bool:
 	return await _walk_to_entrance(world, number)
 
 
-## O piloto põe cada item no botão pelo código. Com os botões de um jogo
-## novo, o osso do canil, o primeiro item além dos três botões, fica fora
-## deles, e o HUD lembra do Select.
-func _check_select_hint(player: Player) -> void:
+## O piloto põe cada item no botão pelo código. Com os botões de um jogo novo, os dois
+## primeiros itens além da chama, da bomba e da mola vão sozinhos para o L e o R. O seguinte
+## fica fora, e o HUD lembra do Select.
+func _check_buttons(player: Player, number: int) -> void:
 	var slots := Loadout.slots.duplicate()
 	Loadout.slots = Loadout.DEFAULT.duplicate()
-	var hint := Loadout.unseen_item(player.has_tool)
+	Loadout.place_owned(player.tool_bits())
+	var expected: Array = BUTTONS_AFTER[number]
+	var found := [
+		Loadout.item_for(&"item_l"),
+		Loadout.item_for(&"item_r"),
+		Loadout.unseen_item(player.has_tool),
+	]
 	Loadout.slots = slots
 	_check(
-		"lembrete do Select para o osso, fora dos botões",
-		hint == Item.Id.BOOMERANG,
-		"lembra %s" % Item.Id.keys()[hint]
+		"depois do capítulo %d, o L, o R e o lembrete do Select" % number,
+		found == expected,
+		str(found.map(func(id: int) -> String: return Item.Id.keys()[id]))
 	)
 
 

@@ -30,7 +30,7 @@ const DEEDS := {
 	&"key": 1.0,
 	&"wait": 3.0,
 }
-const USES: Array[StringName] = [&"attack", &"item_y", &"item_x", &"item_a"]
+const USES: Array[StringName] = [&"attack", &"item_y", &"item_x", &"item_a", &"item_l", &"item_r"]
 const MENUS: Array[StringName] = [&"pause", &"map", &"item_menu"]
 const ARROWS: Array[StringName] = [&"ui_down", &"ui_up", &"ui_left", &"ui_right"]
 const CONFIRM: Array[StringName] = [&"ui_accept"]

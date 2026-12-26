@@ -52,7 +52,8 @@ O jogo é feito para o controle. O teclado serve para testar.
 | Item da esquerda, no começo a chama | X no Xbox, Y no SNES | K ou X |
 | Item de cima, no começo a bomba | Y no Xbox, X no SNES | L ou C |
 | Item da direita, no começo a mola | B no Xbox, A no SNES | Espaço ou V |
-| Manter a frente e andar de lado | L ou R | Shift |
+| Item do L e do R, no começo vazios | LB e RB no Xbox, L e R no SNES | Q ou U, E ou O |
+| Manter a frente e andar de lado | gatilhos, onde há | Shift |
 | Menu de itens, para trocar o que cada botão usa | Back no Xbox, Select no SNES | Tab ou I |
 | Pausa, com o mapa da dungeon | Start | Esc |
 | Só o mapa | | M |
@@ -63,7 +64,7 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 
 - **Vida:** os corações no alto, de dois pontos cada um. O jogo começa com três. Cada inimigo vencido tem 30% de chance de deixar um ossinho, que enche um coração e some em 10 s. Com 3 pontos ou menos, todo inimigo deixa um. Com 4 pontos ou menos, um som discreto avisa.
 - **Chaves:** no canto de cima, à esquerda, com a chave grande ao lado.
-- **Botões:** no canto de baixo, à direita, um losango na posição dos quatro botões do controle, com o que cada um usa. Os traços ao lado são as cargas da bomba e da chama. O botão escurece quando elas acabam.
+- **Botões:** no canto de baixo, à direita, um losango na posição dos quatro botões do controle, com o L e o R em cima, e o que cada um usa. Os traços ao lado são as cargas da bomba e da chama. O botão escurece quando elas acabam.
 - **Minimapa:** no canto de baixo, à esquerda, com as salas já visitadas.
 - **Mapa:** nas salas visitadas aparecem baús fechados e abertos, portas, paredes rachadas, gelo e degraus. As outras são um rascunho a lápis. A caveira marca o chefe desde o começo, e a cabeça do Giorgino, o lugar dele.
 
