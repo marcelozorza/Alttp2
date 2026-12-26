@@ -8,7 +8,8 @@ extends Node2D
 ## pedidos de desenho.
 ##
 ## O vento balança a folhagem, e as plantas da relva se abrem para quem passa
-## por elas (world/overworld/sway.gdshader).
+## por elas (world/overworld/sway.gdshader). As moitas se atravessam
+## (world/overworld/bush.gd).
 ##
 ## O sol também já está pintado no chão, com a sombra de tudo o que está de pé.
 ## O mapa dela (SHADE) escurece as plantas que nasceram nela, e quem passa.
@@ -44,6 +45,8 @@ const PLANT_SWAY := 0.075
 ## Materiais do vento, um para todas as árvores e outro para toda a relva.
 var _wind := _sway(TREE_SWAY)
 var _breeze := _sway(PLANT_SWAY)
+## O das folhas da frente de uma moita, que cobrem o Giorgino só até o peito.
+var _brush := _sway(TREE_SWAY)
 ## A água por cima dos peixes.
 var _surface := ShaderMaterial.new()
 var _soil := SOIL.get_image()
@@ -74,11 +77,12 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var tick := float(Clock.tick)
-	for look: ShaderMaterial in [material, _surface, _wind, _breeze]:
+	for look: ShaderMaterial in [material, _surface, _wind, _breeze, _brush]:
 		look.set_shader_parameter(&"ticks", tick)
 	var player := Player.find(get_tree())
 	if player:
 		_breeze.set_shader_parameter(&"walker", player.global_position)
+		_brush.set_shader_parameter(&"cut", player.global_position.y - Bush.COVERS)
 
 
 ## O chão passa um pouco das bordas do mundo, com a cor delas, para quando a tela
@@ -100,6 +104,8 @@ func plant(layer: Node2D) -> void:
 		var sprite := _add(layer, clip, Vector2(entry[1], entry[2]))
 		if not STIFF.any(func(kind: String) -> bool: return clip.begins_with(kind)):
 			sprite.material = _wind
+		if sprite is Bush:
+			(sprite as Bush).split(_wind, _brush)
 		if clip == &"campfire":
 			_light_fire(sprite)
 		elif clip == &"lantern_post":
@@ -111,6 +117,15 @@ func plant(layer: Node2D) -> void:
 		Flock.settle(layer, flock[0], flock[1], flock[2])
 	for entry: Array in WorldLayout.CRITTERS:
 		_settle(layer, entry[0], _points(entry))
+
+
+## As casas em que há uma moita, que não barram ninguém.
+static func bush_cells() -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for entry: Array in WorldLayout.OBJECTS:
+		if (entry[0] as String).begins_with(Bush.CLIPS):
+			cells[ChapterMap.cell_of(Vector2(entry[1], entry[2]))] = true
+	return cells
 
 
 ## Põe um bicho do chão, que mora no primeiro dos pontos, e a toca do coelho.
@@ -127,7 +142,7 @@ func _settle(layer: Node2D, kind: String, haunts: Array[Vector2]) -> void:
 
 func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
 	var sheet: SpriteSheet = TREES if TREES.clips.has(clip) else PROPS
-	var sprite := Sprite2D.new()
+	var sprite := Bush.new() if clip.begins_with(Bush.CLIPS) else Sprite2D.new()
 	sheet.apply(sprite, sheet.frame(clip, 0))
 	sprite.position = at
 	layer.add_child(sprite)

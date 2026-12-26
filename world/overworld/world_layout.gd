@@ -3,14 +3,14 @@ class_name WorldLayout
 ## tools/pixel/world/layout.py e rode de novo.
 ##
 ## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,
-## "~" água, "o" objeto que barra, "." grama, "," caminho, ponte e escada, os
+## "~" água, "o" objeto, "." grama, "," caminho, ponte e escada, os
 ## algarismos as entradas (duas casas cada, com o número do capítulo), "h" a porta
 ## da casa do Giorgino, "@" o início e as letras dos inimigos de
 ## progression/map_legend.gd.
 ##
 ## OBJECTS são os objetos que podem ficar na frente do personagem: a
 ## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os
-## outros 98 já estão pintados no chão.
+## outros 97 já estão pintados no chão.
 ##
 ## PLANTS são as 614 plantas da relva e da água, que não barram ninguém:
 ## a sequência em world_props e o pé de cada uma, em x e y alternados.
@@ -131,8 +131,8 @@ const OBJECTS := [
 	["oak_a", 14, 338],
 	["oak_c", 1246, 338],
 	["rock_b", 942, 346],
-	["bush_a", 974, 348],
-	["bush_b", 1038, 348],
+	["rock_a", 974, 348],
+	["rock_a", 1038, 348],
 	["oak_d", -14, 360],
 	["oak_c", 32, 360],
 	["oak_d", 1220, 364],
@@ -221,6 +221,7 @@ const OBJECTS := [
 	["oak_c", 58, 784],
 	["fence", 192, 790],
 	["sign", 720, 792],
+	["bush_b", 240, 794],
 	["bush_flower", 272, 794],
 	["bush_a", 304, 794],
 	["bush_a", 560, 794],
@@ -231,7 +232,6 @@ const OBJECTS := [
 	["bush_flower", 1040, 794],
 	["bush_b", 1104, 794],
 	["bush_a", 1168, 794],
-	["bush_b", 1200, 794],
 	["oak_d", 174, 866],
 	["oak_a", 392, 866],
 	["fir_a", 436, 866],
