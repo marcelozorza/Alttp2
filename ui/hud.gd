@@ -4,7 +4,7 @@ extends Control
 ## vista, mesmo em zero, e a chave grande depois de encontrada. No canto
 ## inferior direito, os quatro botões de face do controle num losango, cada um
 ## na posição do botão, com o ícone do que ele faz, e o L e o R nos cantos de
-## cima, com a letra. No canto inferior esquerdo, no capítulo, o minimapa das
+## cima, na forma dos botões de ombro. No canto inferior esquerdo, no capítulo, o minimapa das
 ## salas já visitadas (ui/minimap.gd).
 ##
 ## A espada fica sempre no seu botão, com a lâmina magenta enquanto está
@@ -32,6 +32,7 @@ const GLINT_AT := Vector2(6.0, -6.0)
 ## Do meio do botão ao da fila de cargas, a distância entre duas cargas, meia carga e os
 ## ticks em que as que voltam ficam brancas.
 const CHARGES_REACH := 32.5 * ArtTexture.PIXEL
+const SHOULDER_CHARGES_REACH := 21.5 * ArtTexture.PIXEL
 const CHARGE_STEP := 6.0
 const HALF_CHARGE := Vector2(4.5, 4.5) * ArtTexture.PIXEL
 const FRESH_TICKS := 14
@@ -46,6 +47,8 @@ const SPARK_SPENT := Color("5b688b")
 ## faísca na beira dele.
 const NEIGHBORS := 50.0
 const SPARK_REACH := 19.0
+## Meia largura e meia altura do L e do R, com a mesma folga até a faísca.
+const SHOULDER_REACH := Vector2(21.0, 13.0)
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(Stage.SCREEN.x, CameraFollow.HUD_HEIGHT)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -60,24 +63,21 @@ const BUTTONS := {
 	JOY_BUTTON_B: [Vector2(24.0, 0.0), Vector2.RIGHT, ""],
 	JOY_BUTTON_X: [Vector2(-24.0, 0.0), Vector2.LEFT, ""],
 	JOY_BUTTON_Y: [Vector2(0.0, -24.0), Vector2.UP, ""],
-	JOY_BUTTON_LEFT_SHOULDER: [Vector2(-38.0, -38.0), Vector2.LEFT, "L"],
-	JOY_BUTTON_RIGHT_SHOULDER: [Vector2(38.0, -38.0), Vector2.RIGHT, "R"],
+	JOY_BUTTON_LEFT_SHOULDER: [Vector2(-40.0, -40.0), Vector2.DOWN, "L"],
+	JOY_BUTTON_RIGHT_SHOULDER: [Vector2(40.0, -40.0), Vector2.DOWN, "R"],
 }
-## Do meio do botão ao da etiqueta da letra, para o lado de fora, e onde a coluna de cargas
-## começa, embaixo dela.
-const TAG_REACH := Vector2(19.0, -19.0) * ArtTexture.PIXEL
-const UNDER_TAG := -4.0 * ArtTexture.PIXEL
 ## Canto inferior esquerdo do minimapa, relativo ao HUD.
 const MINIMAP_CORNER := Vector2(0.0, 344.0)
 ## Lembrete do Select, uma aba apoiada no L e no R: o texto, o lugar dela e, a partir do
 ## canto dele, o meio do ícone e o começo do texto.
 const SELECT_HINT := "SELECT"
 const HINT_AREA := Rect2(BUTTONS_CENTER + Vector2(-38.0, -70.0), Vector2(76.0, 20.0))
-const HINT_ICON := Vector2(17.0, 15.0) * ArtTexture.PIXEL
-const HINT_TEXT := Vector2(24.0, 14.0)
-## O que cada botão cobre, a partir do meio dele, com a coluna de cargas, e a folga em volta de
-## quem passa por baixo de um painel.
+const HINT_ICON := Vector2(15.0, 15.0) * ArtTexture.PIXEL
+const HINT_TEXT := Vector2(37.0, 21.0) * ArtTexture.PIXEL
+## O que cada botão cobre, a partir do meio dele, com as cargas, primeiro os do losango e
+## depois o L e o R, e a folga em volta de quem passa por baixo de um painel.
 const BUTTON_AREA := Rect2(-22.0, -22.0, 44.0, 44.0)
+const SHOULDER_AREA := Rect2(-20.0, -12.0, 40.0, 30.0)
 const BODY_MARGIN := 8.0
 ## Os mecanismos do mapa em que se mexe (MapLegend.MECHANISMS), que nenhum painel pode
 ## esconder, como as placas e os baús. De cada um conta o miolo, em volta do meio da casa: o
@@ -244,6 +244,11 @@ func _center_of(action: StringName) -> Vector2:
 	return BUTTONS_CENTER + BUTTONS[_buttons_of[action]][0]
 
 
+## L ou R, ou nada nos botões do losango.
+func _letter_of(action: StringName) -> String:
+	return BUTTONS[_buttons_of[action]][2]
+
+
 ## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura
 ## deles. Os centésimos, que mudam sempre, são outra parte, para o resto do texto
 ## não ser montado de novo.
@@ -366,7 +371,7 @@ func _draw_buttons(
 	panel: HudPanel, held: bool, locked: bool, strong: bool, slots: Array, sparks: Array
 ) -> void:
 	if _buttons_of.has(&"attack"):
-		var sword_center := _draw_pad(panel, _center_of(&"attack"), held)
+		var sword_center := _draw_button(panel, "", _center_of(&"attack"), held)
 		ToolIcons.draw_sword(panel, sword_center, locked)
 		# A espada forte mostra o selo x2, como as outras melhorias.
 		if strong and not locked:
@@ -377,9 +382,9 @@ func _draw_buttons(
 		_draw_spark(panel, spark[0], spark[1], spark[2])
 
 
-## O botão, em cima ou apertado, e devolve o meio do ícone dele.
-func _draw_pad(panel: HudPanel, center: Vector2, held: bool) -> Vector2:
-	ToolIcons.draw_pad(panel, &"held" if held else &"ready", center)
+## O botão, em cima ou apertado, e devolve o meio dele, que desce quando apertado.
+func _draw_button(panel: HudPanel, letter: String, center: Vector2, held: bool) -> Vector2:
+	ToolIcons.draw_button(panel, letter, &"held" if held else &"ready", center)
 	return center + HELD_DROP if held else center
 
 
@@ -393,17 +398,15 @@ func _draw_slot(
 	maximum: int,
 	fresh: int
 ) -> void:
-	var button: Array = BUTTONS[_buttons_of[action]]
 	var center := _center_of(action) + shake
+	var letter := _letter_of(action)
 	if id == Item.Id.NONE:
-		ToolIcons.draw_pad(panel, &"empty", center)
-	else:
-		ToolIcons.draw(panel, id, _draw_pad(panel, center, held))
-		if left == 0:
-			ToolIcons.draw_pad(panel, &"spent", center)
-		_draw_charges(panel, center, button, left, maximum, fresh)
-	if button[2]:
-		ToolIcons.draw_letter(panel, button[2], center + TAG_REACH * Vector2(button[1].x, 1.0))
+		ToolIcons.draw_button(panel, letter, &"empty", center)
+		return
+	ToolIcons.draw_on_button(panel, letter, id, _draw_button(panel, letter, center, held))
+	if left == 0:
+		ToolIcons.draw_button(panel, letter, &"spent", center)
+	_draw_charges(panel, center, action, left, maximum, fresh)
 
 
 ## Item novo fora dos botões, ainda não visto no menu, e o quadro da luz que pulsa
@@ -418,7 +421,8 @@ func _hint_state(player: Player) -> Array:
 func _draw_select_hint(panel: HudPanel, id: int, glow: int) -> void:
 	_buttons.covers.clear()
 	for action: StringName in _buttons_of:
-		_buttons.covers.append(Rect2(_center_of(action) + BUTTON_AREA.position, BUTTON_AREA.size))
+		var area := SHOULDER_AREA if _letter_of(action) else BUTTON_AREA
+		_buttons.covers.append(Rect2(_center_of(action) + area.position, area.size))
 	if id == Item.Id.NONE:
 		return
 	_buttons.covers.append(HINT_AREA)
@@ -446,17 +450,28 @@ func _sparks_state(player: Player) -> Array[Array]:
 		if _buttons_of.has(pair[0]) and _buttons_of.has(pair[1]):
 			var charged := Fusion.combo_ready(player, pair[2])
 			var arm := 3.0 if charged and posmod(Clock.tick, 40) < 20 else 2.0
-			for middle: Vector2 in _spark_places(_center_of(pair[0]), _center_of(pair[1])):
+			for middle: Vector2 in _spark_places(pair[0], pair[1]):
 				sparks.append([middle.floor(), arm, charged])
 	return sparks
 
 
 ## No meio de dois botões vizinhos. Entre dois que têm outro no caminho, uma na beira de
 ## cada um, do lado do par.
-func _spark_places(one: Vector2, other: Vector2) -> Array[Vector2]:
-	if one.distance_to(other) < NEIGHBORS:
-		return [(one + other) / 2.0]
-	return [one.move_toward(other, SPARK_REACH), other.move_toward(one, SPARK_REACH)]
+func _spark_places(one: StringName, other: StringName) -> Array[Vector2]:
+	var here := _center_of(one)
+	var there := _center_of(other)
+	if here.distance_to(there) < NEIGHBORS:
+		return [(here + there) / 2.0]
+	var way := here.direction_to(there)
+	return [here + way * _rim_of(one, way), there - way * _rim_of(other, way)]
+
+
+## Do meio do botão à faísca na beira dele, para o lado de way.
+func _rim_of(action: StringName, way: Vector2) -> float:
+	if _letter_of(action).is_empty():
+		return SPARK_REACH
+	var reach := SHOULDER_REACH / way.abs()
+	return minf(reach.x, reach.y)
 
 
 func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, charged: bool) -> void:
@@ -470,13 +485,12 @@ func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, charged: bool) ->
 ## gastas ficam no alto da coluna ou à direita da fila, e as que acabaram de voltar, junto
 ## delas, em branco.
 func _draw_charges(
-	panel: HudPanel, center: Vector2, button: Array, left: int, maximum: int, fresh: int
+	panel: HudPanel, center: Vector2, action: StringName, left: int, maximum: int, fresh: int
 ) -> void:
-	var outward: Vector2 = button[1]
+	var outward: Vector2 = BUTTONS[_buttons_of[action]][1]
+	var reach := SHOULDER_CHARGES_REACH if _letter_of(action) else CHARGES_REACH
 	var step := Vector2(0.0, CHARGE_STEP) if outward.x else Vector2(-CHARGE_STEP, 0.0)
-	var first := outward * CHARGES_REACH - step * (maximum - 1) / 2.0
-	if button[2]:
-		first.y = maxf(first.y, UNDER_TAG)
+	var first := outward * reach - step * (maximum - 1) / 2.0
 	for i: int in maximum:
 		var clip := &"full"
 		if i < maximum - left:

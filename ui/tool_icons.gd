@@ -1,20 +1,31 @@
 class_name ToolIcons
-## Ícones dos itens e da espada, os botões redondos do controle e a etiqueta da letra
-## de um botão.
+## Ícones dos itens e da espada, os botões do controle e a etiqueta da letra de um
+## botão. O L e o R têm a forma dos botões de ombro (pedido de Marcelo em 2026-12-26).
 ##
-## Há dois tamanhos de ícone: o pequeno, dos botões e do contador de chaves, e
-## o grande, do menu de itens e do que sai do baú. A chave grande é a caveira
-## dourada de haste vermelha, a cor da porta do chefe, e a espada travada é a
-## espada com a lâmina magenta.
+## Há três tamanhos de ícone: o pequeno, dos botões redondos e do contador de chaves, o
+## miúdo, que cabe no L e no R, e o grande, do menu de itens e do que sai do baú. A chave
+## grande é a caveira dourada de haste vermelha, a cor da porta do chefe, e a espada travada
+## é a espada com a lâmina magenta.
 ##
 ## As melhorias (chama forte e mola forte) usam o ícone da ferramenta comum com
 ## o selo x2 no canto, pedido de Marcelo em 2026-11-08. A bomba forte é vermelha também no
 ## ícone, como a que cai no chão.
 
 const SMALL := preload("res://art/icons_small.res")
+const TINY := preload("res://art/icons_tiny.res")
 const LARGE := preload("res://art/icons.res")
 const PADS := preload("res://art/pads.res")
+const SHOULDERS := preload("res://art/shoulders.res")
 const TAG := preload("res://art/ui_tag.res")
+const SHOULDER_TAGS := {
+	"L": preload("res://art/ui_tag_l.res"),
+	"R": preload("res://art/ui_tag_r.res"),
+}
+## Do meio de cada botão de ombro ao do rebaixo em que fica o ícone.
+const WELLS := {
+	"L": Vector2(8.0, 0.0) * ArtTexture.PIXEL,
+	"R": Vector2(-8.0, 0.0) * ArtTexture.PIXEL,
+}
 ## Do meio da etiqueta à base da letra.
 const LETTER_BASE := 4.0
 const CLIPS := {
@@ -60,17 +71,31 @@ static func draw_result(canvas: CanvasItem, clip: StringName, center: Vector2) -
 	_draw_clip(canvas, SMALL, clip, center)
 
 
-## Botão redondo do controle: ready com item, held apertado, empty sem nada, e
-## spent, o véu de quando as cargas acabam.
-static func draw_pad(canvas: CanvasItem, kind: StringName, center: Vector2) -> void:
-	_draw_clip(canvas, PADS, kind, center)
+## Botão do controle: ready com item, held apertado, empty sem nada, e spent, o véu de quando
+## as cargas acabam. O L e o R levam a letra deles gravada, e os outros são redondos e lisos.
+static func draw_button(
+	canvas: CanvasItem, letter: String, kind: StringName, center: Vector2
+) -> void:
+	if WELLS.has(letter):
+		_draw_clip(canvas, SHOULDERS, StringName("%s_%s" % [letter.to_lower(), kind]), center)
+	else:
+		_draw_clip(canvas, PADS, kind, center)
 
 
-## Etiqueta redonda com a letra de um botão, centrada em center.
+## O ícone do item no botão centrado em center, do tamanho que cabe nele.
+static func draw_on_button(canvas: CanvasItem, letter: String, id: int, center: Vector2) -> void:
+	if WELLS.has(letter):
+		draw(canvas, id, center + WELLS[letter], Color.WHITE, TINY)
+	else:
+		draw(canvas, id, center)
+
+
+## Etiqueta com a letra de um botão, na forma dele, centrada em center.
 static func draw_letter(canvas: CanvasItem, letter: String, center: Vector2) -> void:
-	var size := TAG.get_size()
+	var tag: Texture2D = SHOULDER_TAGS.get(letter, TAG)
+	var size := tag.get_size()
 	var corner := ArtTexture.snap(center - size / 2.0)
-	canvas.draw_texture(TAG, corner)
+	canvas.draw_texture(tag, corner)
 	canvas.draw_string(
 		Fonts.SMALL,
 		corner + Vector2(0.0, size.y / 2.0 + LETTER_BASE),
