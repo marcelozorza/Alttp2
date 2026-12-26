@@ -433,9 +433,12 @@ func _check_socket(
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("%s: a espada fere, um golpe por vez" % wall, cat.health == full - 1)
+	await _frames(Panther.RUFFLE_TICKS)
+	_expect("%s: o pelo dela baixa" % wall, cat.art.sheet == cat.core_sheet)
 	_expect("%s: e ela segue investindo, com aviso" % wall, await _fights_on(cat))
 	await _frames(2)
-	_expect("%s: solto, ela se eriça de novo" % wall, not cat.is_charmed())
+	_expect("%s: solto, ela não apanha mais" % wall, not cat.is_charmed())
+	_expect("%s: e o pelo dela se eriça" % wall, cat.art.sheet == cat.shell_sheet)
 	var after := open if open else "norte oeste leste"
 	_expect(
 		"%s: esse encaixe se fecha, e o último abre os três" % wall, _open_sides(sockets) == after

@@ -16,6 +16,10 @@ extends Boss
 ## min_windup_time. Com 0,1, que era o da primeira versão, e a vida em dobro, a luta passava
 ## muito da dos chefes seguintes.
 ##
+## O pelo diz qual é a hora (tools/pixel/models/panther.py): eriçado, de olhos em brasa, nada a
+## fere, e baixo e lustroso, de olhos verdes, ela apanha. shell_sheet é a eriçada, core_sheet a
+## de pelo baixo, e ruffled_sheet a passagem de uma à outra.
+##
 ## Na primeira versão, do mesmo dia, ela parava de olhos no frisbee e tinha metade da vida.
 ## Marcelo a venceu e achou fácil demais.
 ##
@@ -41,6 +45,10 @@ const POINT_TICKS := 90
 const PURR_LAG := 10
 ## O meio do corpo, a partir dos pés, de onde saem e aonde chegam os fios de centelhas.
 const HEART := Vector2(0.0, -24.0)
+## Ticks que o pelo leva para baixar quando o frisbee se prende, e os de cada arrepio enquanto
+## ele treme no encaixe, prestes a se soltar.
+const RUFFLE_TICKS := 5
+const SHIVER_TICKS := 5
 
 ## Segundos entre dois golpes que valem, com o frisbee preso.
 @export_range(0.0, 2.0, 0.05) var hit_cooldown := 0.35
@@ -52,6 +60,8 @@ const HEART := Vector2(0.0, -24.0)
 ## tempo de sair da frente andando.
 @export_range(0.0, 1.0, 0.05) var windup_step := 0.0
 @export_range(0.1, 3.0, 0.05) var min_windup_time := 0.6
+## Ela com o pelo a meio caminho.
+@export var ruffled_sheet: SpriteSheet
 
 ## O tick em que o frisbee se prendeu e aquele em que se solta.
 var _charm_tick := 0
@@ -245,6 +255,28 @@ func _check_charge_hit() -> void:
 		if target is Player:
 			(target as Player).take_hit(charge_damage, _charge_direction)
 			_charge_landed = true
+
+
+func _sheet_now() -> SpriteSheet:
+	if not is_charmed():
+		return shell_sheet
+	var left := _charm_until_tick - Clock.tick
+	var settling := Clock.tick - _charm_tick < RUFFLE_TICKS
+	var shivers := left <= DiscSocket.LOOSE_TICKS and posmod(left, 2 * SHIVER_TICKS) < SHIVER_TICKS
+	return ruffled_sheet if settling or shivers else core_sheet
+
+
+## Quem apanha fica com a cor cheia, também no fôlego depois da investida: escurecida como quem
+## se cansou, ela se confundiria com a eriçada.
+func _show(
+	clip: StringName,
+	look: Vector2,
+	elapsed: int,
+	left := SpriteSheet.ENDLESS,
+	color := Hit.NO_FLASH,
+	warning := false
+) -> void:
+	super(clip, look, elapsed, left, Hit.NO_FLASH if is_charmed() else color, warning)
 
 
 func _play_state_sounds() -> void:

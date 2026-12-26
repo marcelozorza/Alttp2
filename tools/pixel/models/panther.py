@@ -1,9 +1,11 @@
 """A pantera, chefe do canil. Protegida, ela se eriça: o pelo fica em pontas do pescoço ao
-rabo, e os olhos, em brasa. Com o frisbee preso na parede ela esquece a briga: o pelo baixa,
-as pupilas se abrem no verde dele, e ela se senta para olhar. As pernas são as dos cães de
-hound.py, e o resto do corpo, de gato: comprido, baixo, de cabeça curta e rabo longo."""
+rabo, e os olhos, em brasa. Com o frisbee preso na parede ela segue atacando, mas de pelo
+baixo, com as orelhas em pé e as pupilas abertas no verde dele, e aí apanha. As pernas são as
+dos cães de hound.py, e o resto do corpo, de gato: comprido, baixo, de cabeça curta e rabo
+longo."""
 
 import math
+from functools import partial
 
 import numpy as np
 
@@ -15,23 +17,31 @@ TAU = math.tau
 SCALE = 1.18
 
 
-def _rosettes(local, _model, part):
+def _rosettes(tufts, rings, local, _model, part):
     """As rosetas da onça no pelo preto, que só se veem de perto: anéis falhados, um tom
-    abaixo do pelo, em cima das mechas."""
+    abaixo do pelo, em cima das mechas. tufts e rings são quanto umas e outros pesam."""
     x, y, z = local.T
     a = np.arctan2(x, z)
-    tuft = np.sin(a * 7 + np.sin(y * 0.30) * 1.2) * np.sin(y * 0.42 + np.sin(a * 3) * 1.4) * 0.03
+    tuft = np.sin(a * 7 + np.sin(y * 0.30) * 1.2) * np.sin(y * 0.42 + np.sin(a * 3) * 1.4) * tufts
     spot = local + part[:, None] * np.array([5.0, 3.0, 7.0], np.float32)
     row = np.floor(spot[:, 2] / 9.0)
     u, v = (spot[:, 1] / 9.0 + row * 0.5) % 1.0 - 0.5, spot[:, 2] / 9.0 % 1.0 - 0.5
     far = np.hypot(u, v)
     ring = (far > 0.22) & (far < 0.40) & (np.sin(np.arctan2(v, u) * 3 + row) > -0.55)
-    return {}, np.where(ring, -0.12, tuft).astype(np.float32)
+    return {}, np.where(ring, -rings, tuft).astype(np.float32)
+
+
+def _silky(value, _normal, _lit, toward, _point):
+    """A luz deitada no pelo liso: uma faixa clara contínua no alto do corpo."""
+    return {}, value + 0.09 * np.clip((toward[:, 1] - 0.55) / 0.3, 0.0, 1.0)
 
 
 RAMP, DARK, EDGE, SHINE = "stone_wall", -0.34, 1.15, 0.22
-NIGHT = Material(RAMP, shift=DARK, paint=_rosettes, contrast=EDGE, gloss=SHINE)
+NIGHT = Material(RAMP, shift=DARK, paint=partial(_rosettes, 0.03, 0.12), contrast=EDGE, gloss=SHINE)
 PLAIN = fur(RAMP, DARK, 0.03, EDGE, SHINE)
+# O mesmo pelo, baixo: liso, quase sem mechas, e a luz corre inteira pelo lombo.
+SILK = Material(RAMP, shift=DARK, paint=partial(_rosettes, 0.01, 0.07), contrast=1.24, gloss=0.14, sheen=_silky)
+SLEEK = fur(RAMP, DARK, 0.01, 1.24, 0.14)
 SHADE = fur(RAMP, DARK - 0.08, 0.03, 0.9)
 MUZZLE = fur(RAMP, DARK + 0.06, 0.02, 0.9)
 TUFT = Material(RAMP, shift=DARK + 0.06, contrast=1.2)
@@ -40,7 +50,10 @@ INNER = Material("wine", shift=-0.22)
 NOSE = Material("pink", shift=-0.16, gloss=0.6)
 MOUTH = Material("red", shift=-0.18, contrast=0.3)
 WHISKER = Material("steel", shift=0.24, contrast=0.4)
-FUR = Coat(NIGHT, SHADE, NIGHT, SHADE)
+
+# O pelo do corpo, o da cabeça e do rabo e os das pernas: eriçado e baixo.
+BRISTLED = NIGHT, PLAIN, Coat(NIGHT, SHADE, NIGHT, SHADE)
+SMOOTH = SILK, SLEEK, Coat(SILK, SHADE, SILK, SHADE)
 
 # Os olhos: a fenda em brasa, a pupila aberta no verde do frisbee, a pálpebra e a tontura.
 # No pelo preto, o risco de quem dorme é claro.
@@ -60,21 +73,21 @@ def _eyes(m, mood):
         m.stamp((side * 7.4, 2.2, 13.0), rows, colors, normal=(side * 0.34, 0.08, 1), depth=11, flip=side > 0)
 
 
-def _head(m, mood, mouth, wild, tongue):
+def _head(m, plain, mood, mouth, wild, tongue):
     """Cabeça de gato grande: larga, de focinho curto e orelha redonda. Olha para +z."""
-    m.ball((0, 0, 0), (17.0, 13.6, 14.6), PLAIN)
+    m.ball((0, 0, 0), (17.0, 13.6, 14.6), plain)
     gape = mouth * 2.0
     for side in (-1, 1):
-        m.ball((side * 10.0, -4.6, 4.6), (7.6, 7.0, 7.6), PLAIN, blend=3)
-        m.limb((side * 2.2, 6.6, 12.4), (side * 11.0, 8.0, 8.0), 2.8, 2.0, PLAIN, blend=2)
+        m.ball((side * 10.0, -4.6, 4.6), (7.6, 7.0, 7.6), plain, blend=3)
+        m.limb((side * 2.2, 6.6, 12.4), (side * 11.0, 8.0, 8.0), 2.8, 2.0, plain, blend=2)
         # Brava, a orelha se deita para trás. Curiosa, fica em pé e virada para a frente.
         with m.push((side * 12.0, 9.6, -2.0), (-34 * wild, side * (10 + 20 * wild), side * (-20 - 30 * wild))):
-            m.cylinder((0, 3.0, 0), 7.2, 5.6, PLAIN, top=0.56, round=2.6, blend=2)
+            m.cylinder((0, 3.0, 0), 7.2, 5.6, plain, top=0.56, round=2.6, blend=2)
             m.cylinder((0, 2.6, 2.8), 4.4, 4.0, INNER, top=0.5, round=1.2)
         m.ball((side * 4.4, -5.4, 14.2), (5.8, 4.6, 6.2), MUZZLE, blend=2)
         for lift in (0.0, 2.6):
             m.limb((side * 7.6, -5.4 + lift * 0.6, 17.0), (side * 21.0, -7.6 + lift * 2.4, 13.0), 0.8, 0.5, WHISKER)
-    m.limb((0, 4.0, 11.0), (0, -0.6, 19.0), 4.8, 3.4, PLAIN, blend=2)
+    m.limb((0, 4.0, 11.0), (0, -0.6, 19.0), 4.8, 3.4, plain, blend=2)
     m.ball((0, -1.8, 20.0), (3.6, 2.5, 2.2), NOSE)
     if mouth:
         m.ball((0, -9.4 - gape * 0.4, 12.6), (6.8, 2.4 + gape * 0.6, 7.4), MOUTH)
@@ -102,13 +115,13 @@ def _spikes(m, points, ups, lengths, wild, thick=6.0, aside=(0.0,)):
             m.limb(split, tip, wide * 0.5, 0.4, TIP)
 
 
-def _tail(m, points, wild):
+def _tail(m, plain, points, wild):
     """Rabo comprido, que incha como uma escova quando ela se eriça."""
     points = [np.array(point, float) for point in points]
     line = [_curve(points, k) for k in np.linspace(0, 1, 11)]
     for i, (a, b) in enumerate(zip(line, line[1:])):
         slim, full = 4.7 - i * 0.12, 3.6 + 3.6 * math.sin((i + 2) / 12 * math.pi)
-        m.limb(a, b, slim + (full - slim) * wild, slim - 0.1 + (full - slim) * wild, PLAIN, blend=2)
+        m.limb(a, b, slim + (full - slim) * wild, slim - 0.1 + (full - slim) * wild, plain, blend=2)
     for i in range(1, 11):
         a, b = line[i - 1], line[i]
         way = (b - a) / np.linalg.norm(b - a)
@@ -212,14 +225,6 @@ def _pose(clip, t, wave):
         p.update(rump=np.array([0, 40.0, -38.0]), chest=np.array([-shake * 1.6, 33.0, 12.0]), head=np.array([shake * 3.0, 15.0, 32.0]), turn=shake * 20.0, roll=-shake * 14.0, mouth=0.7, nod=8.0)
         p["paws"] = [(-20.0, 0, 34.0), (20.0, 0, 30.0), (-17.0, 0, -44.0), (17.0, 0, -40.0)]
         p["tail"] = [(0.0, 6.0, -26.0), (-6.0 * shake, 4.0, -54.0), (-14.0 * shake, 34.0, -66.0), (-18.0 * shake, 44.0, -46.0)]
-    elif clip == "stunned":
-        # Sentada, de olho no frisbee, com a ponta da língua esquecida de fora. Só a ponta do
-        # rabo bate no chão, e a cabeça pende para um lado e para o outro.
-        p.update(rump=np.array([0, 20.0, -20.0]), chest=np.array([0, 46.0, 4.0]), head=np.array([0, 33.0, 15.0]), mood="wide", mouth=0.0, nod=-8.0, roll=wave * 7.0, wild=0.0, tongue=True)
-        p["paws"] = [(-8.0, 0, 18.0), (8.0, 0, 18.0), (-22.0, 0, 4.0), (22.0, 0, 4.0)]
-        p["hocks"] = [4.0, 4.0]
-        late = math.sin(turn - 0.8)
-        p["tail"] = [(18.0, -13.0, -20.0), (54.0, -16.0, -22.0), (46.0, -15.0, 34.0 + late * 3.0), (16.0, -11.0 + max(0.0, late) * 9.0, 44.0 + late * 4.0)]
     elif clip == "asleep":
         # Deitada, com o queixo nas patas e o rabo em volta. Só o corpo respira.
         p.update(rump=np.array([0, 18.0 + wave * 0.7, -30.0]), chest=np.array([0, 18.0 + wave * 1.4, 8.0]), head=np.array([0, -1.0, 31.0]), mood="asleep", mouth=0.0, nod=-8.0, wild=0.0, blades=(-3.0, -3.0))
@@ -285,10 +290,29 @@ def _rouse(p, t):
     p["mood"] = "asleep" if t < 0.10 or 0.42 < t < 0.60 else "fierce"
 
 
-def panther(clip, t):
-    turn = t * TAU
-    wave = math.sin(turn)
-    p = _pose(clip, t, wave)
+# Quanto a cabeça dela se ergue para olhar, em cada ação, com o pelo baixo.
+PERKED = {"walk": (0.0, 4.0, -1.0), "recover": (0.0, 3.0, -1.0)}
+
+
+def _soothe(p, clip, calm):
+    """O frisbee preso a distrai, mas não a para: são as mesmas ações, de pelo baixo e com a
+    pupila aberta no verde dele. No meio do caminho ela pisca. Andando, esquece a ponta da
+    língua de fora, e só mostra os dentes no bote, que machuca do mesmo jeito. Quem já não
+    está em brasa, como a que leva o último golpe, fica como está."""
+    if p["mood"] != "fierce":
+        return
+    p["wild"], p["mood"] = 1.0 - calm, "wide" if calm == 1.0 else "asleep"
+    if clip in PERKED:
+        p["head"] = p["head"] + np.array(PERKED[clip]) * calm
+        p["mouth"], p["tongue"] = 0.0, True
+
+
+def panther(clip, t, calm=0.0):
+    """calm é quanto o pelo dela baixou: 0 eriçada, 1 lisa."""
+    p = _pose(clip, t, math.sin(t * TAU))
+    if calm:
+        _soothe(p, clip, calm)
+    night, plain, coat = SMOOTH if calm == 1.0 else BRISTLED
     wild = p["wild"]
     rump, chest = p["rump"], p["chest"]
     m = figure(SCALE)
@@ -300,35 +324,36 @@ def panther(clip, t):
         side = -1 if i % 2 == 0 else 1
         if i < 2:
             shoulder = chest + np.array([side * (13.0 - reared * 3.0), 0, 0]) - up * 3.0 + ahead * 2.0
-            _front_leg(m, FUR, shoulder, paw, p["bend"][i], -ahead, 0.0, False)
+            _front_leg(m, coat, shoulder, paw, p["bend"][i], -ahead, 0.0, False)
         else:
             hip = rump + np.array([side * 10.0, 0, 0]) - up * 2.0 - ahead
-            _back_leg(m, FUR, hip, paw, p["hocks"][i - 2], p["bend"][i], False)
+            _back_leg(m, coat, hip, paw, p["hocks"][i - 2], p["bend"][i], False)
     with m.push(tuple(rump), (pitch, 0, 0)):
-        m.ball((0, 0, 0), (14.6, 15.0, 18.0), NIGHT, blend=8)
-        m.ball((0, -4.0, -7.0 + reared * 6.0), (13.0, 12.0, 11.0), NIGHT, blend=9)
+        m.ball((0, 0, 0), (14.6, 15.0, 18.0), night, blend=8)
+        m.ball((0, -4.0, -7.0 + reared * 6.0), (13.0, 12.0, 11.0), night, blend=9)
     waist = rump * 0.5 + chest * 0.5 + up * (3.0 + p["arch"])
     for side in (-1, 1):
         x = np.array([side * 4.0, 0, 0])
-        m.limb(rump + x + up * 1.0, waist + x, 12.6, 11.0, NIGHT, blend=7)
-        m.limb(waist + x, chest + x * 0.7, 11.2, 15.0, NIGHT, blend=7)
+        m.limb(rump + x + up * 1.0, waist + x, 12.6, 11.0, night, blend=7)
+        m.limb(waist + x, chest + x * 0.7, 11.2, 15.0, night, blend=7)
     with m.push(tuple(chest), (pitch, 0, 0)):
-        m.ball((0, -1.0, 0), (18.6 - reared * 2.0, 19.0, 18.0), NIGHT, blend=6)
+        m.ball((0, -1.0, 0), (18.6 - reared * 2.0, 19.0, 18.0), night, blend=6)
         for side, blade in zip((-1, 1), p["blades"]):
-            m.ball((side * (13.0 - reared * 3.0), -1.0, 3.0), (9.4, 16.0, 12.4), NIGHT, rot=(12, 0, 0), blend=4)
-            # A pá do ombro de quem anda abaixado, que sobe com a pata no chão.
-            m.limb((side * 8.6, 6.0, 0.0), (side * 7.0, 17.4 + blade * 2.6 - reared * 9.0, -4.0), 6.4, 4.4, NIGHT, blend=4)
+            m.ball((side * (13.0 - reared * 3.0), -1.0, 3.0), (9.4, 16.0, 12.4), night, rot=(12, 0, 0), blend=4)
+            # A pá do ombro de quem anda abaixado, que sobe com a pata no chão. Sem as pontas
+            # do pelo em volta, ela tem de ser só um relevo.
+            m.limb((side * 8.6, 6.0, 0.0), (side * 7.0, 17.4 - calm * 3.4 + blade * (2.6 - calm) - reared * 9.0, -4.0), 6.4 + calm, 4.4 + calm * 3.0, night, blend=4 + calm * 4)
     nape = chest + up * 15.0 + ahead * 6.0
     spine = [nape, chest + up * 17.0 - ahead * 6.0, waist + up * 11.0 + ahead * 9.0, waist + up * 10.4 - ahead * 4.0, rump + up * 14.0 + ahead * 5.0, rump + up * 13.0 - ahead * 8.0]
     line = [_along(spine, k) for k in np.linspace(0, 1, 7)]
     lean = up * 1.0 - ahead * 0.75
     _spikes(m, line, [lean] * 7, (19, 22, 21, 19, 18, 18, 15), wild, aside=(-0.9, 0.9, 0.0))
     root = rump + up * 7.0 - ahead * 14.0
-    _tail(m, [root, *(rump + np.array(spot) for spot in p["tail"])], wild)
+    _tail(m, plain, [root, *(rump + np.array(spot) for spot in p["tail"])], wild)
     top = chest + p["head"]
     base = chest + ahead * 8.0 + np.array([0, 4.0, 0])
     throat = top + np.array([0, -3.0, -7.0])
-    m.limb(base, throat, 15.4, 12.6, NIGHT, blend=5)
+    m.limb(base, throat, 15.4, 12.6, night, blend=5)
     way = (throat - base) / np.linalg.norm(throat - base)
     ruff = base * 0.36 + throat * 0.64
     for i in range(11):
@@ -339,7 +364,7 @@ def panther(clip, t):
         near = ruff + side * (4.0 + 5.0 * wild)
         m.limb(near, near + out * (2.0 + 13.0 * wild), 3.0 + 3.0 * wild, 0.4, TUFT, blend=1.5)
     with m.push(tuple(top), (p["nod"], p["turn"], p["roll"]), 1.08):
-        _head(m, p["mood"], p["mouth"], wild, p["tongue"])
+        _head(m, plain, p["mood"], p["mouth"], wild, p["tongue"])
     m.pop()
     return m
 
