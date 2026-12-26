@@ -516,8 +516,9 @@ func _leave(chapter: Chapter, number: int) -> bool:
 	else:
 		_check("tela de fim sem vitória: %s" % title, not title.begins_with("Você venceu"))
 	_driver.call("forget")
-	var back := await _awake_button("Voltar ao mundo", end)
-	_check("botão Voltar ao mundo", back != null)
+	var leaving := "Voltar ao mundo" if last else "Próximo desafio"
+	var back := await _awake_button(leaving, end)
+	_check("botão %s" % leaving, back != null)
 	if back == null:
 		return false
 	if number % 2 == 1:

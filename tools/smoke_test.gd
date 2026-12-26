@@ -168,12 +168,12 @@ func _check_overworld() -> void:
 	print("MUNDO: entrada 1 -> %s, capítulo %d" % [_scene_name(), RunSettings.chapter])
 
 
-## Depois da relíquia, no jogo contínuo: o capítulo conta, o primeiro botão
+## Depois da relíquia, no jogo contínuo: o capítulo conta, o segundo botão
 ## da tela de fim volta ao mundo, a entrada dele fica vencida, a seguinte
 ## abre e o personagem aparece na entrada.
 func _check_after_chapter(chapter_number: int) -> void:
 	await _frames(60)
-	await _press("Voltar ao mundo")
+	await _press("Próximo desafio")
 	var player := Player.find(get_tree())
 	var done := _entrance(chapter_number)
 	var next := _entrance(chapter_number + 1)
