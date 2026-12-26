@@ -11,7 +11,7 @@ from ..sheet import SIDES, Sheet
 # Sequência: quadros, ticks de cada um.
 ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (6, 4), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
 # A pantera anda bem mais depressa que os outros, e por isso trota.
-PANTHER = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, stunned=(8, 5), walk=(12, 2))
+PANTHER = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, walk=(12, 2))
 MOLE = {"idle": (4, 10), "dig": (8, 2)}
 MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
 MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
@@ -31,14 +31,7 @@ ENTRIES = {
 }
 # O martelo do Rei corre em brasa e esfria enquanto ele para.
 KING_ENTRIES = ENTRIES | {"halt": (*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share})}
-# Com o frisbee preso, a pantera se senta e o pelo dela baixa. Solto, ela se eriça outra vez.
-PANTHER_EXITS = {"stunned": ("walk", (0.25, 0.6, 1.08), 4)}
-PANTHER_ENTRIES = {
-    "charge_windup": ENTRIES["charge_windup"],
-    "charge": ENTRIES["charge"],
-    "stunned": ("walk", (0.3, 0.7, 1.05), 3),
-    "halt": ENTRIES["halt"],
-}
+PANTHER_ENTRIES = {clip: ENTRIES[clip] for clip in ("charge_windup", "charge", "halt")}
 GARGOYLE_ENTRIES = {
     "windup": ("fly", (0.4, 0.8, 1.05), 3),
     "dive": ("windup", (0.5,), 3),
@@ -134,6 +127,12 @@ def _sentinel(name, **looks):
     return _hound(name, acts=SENTINEL_ACTS, windup="paw", **looks)
 
 
+def _panther(name, calm, **options):
+    """Uma folha para cada pelo dela, com as mesmas sequências nos mesmos ticks: o frisbee se
+    prende e se solta no meio de qualquer ação, e enemies/panther.gd só troca a folha."""
+    return _sheet(name, partial(panther, calm=calm), PANTHER, front=24.0, entries=PANTHER_ENTRIES, **options, **ROOM)
+
+
 def _mole():
     """A entrada e a saída do chão tocam uma vez só. Tonta e na parede, ela
     fica sempre de frente."""
@@ -159,7 +158,9 @@ def items():
         _sentinel("sentinel_shell", looks="stone", collar="carved", rest=STATUE),
         _sentinel("sentinel_frost", looks="ice", collar="carved"),
         _sentinel("sentinel_core", looks="rottweiler", falls=WALK),
-        _sheet("panther", panther, PANTHER, front=24.0, entries=PANTHER_ENTRIES, exits=PANTHER_EXITS, falls="stunned", rest=ASLEEP, **ROOM),
+        _panther("panther", 0.0, rest=ASLEEP),
+        _panther("panther_ruffled", 0.25),
+        _panther("panther_sleek", 1.0, falls=WALK),
         _boss("scarecrow_shell", lambda clip, t, aside=False: b.scarecrow(clip, t, True, aside), 54.0, rest=HANGING, aside=True, **ROOM),
         _boss("scarecrow_core", lambda clip, t, aside=False: b.scarecrow(clip, t, False, aside), 54.0, falls=WALK, aside=True, **ROOM),
         _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", aside=True, **ROOM),

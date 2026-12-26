@@ -19,7 +19,7 @@ const STAR_TURN := 60
 const STAR_RADIUS := Vector2(16.0, 5.0)
 ## O que, no nome de uma sequência, diz que os pés ficam no chão o tempo todo.
 const PLANTED: Array[String] = [
-	"windup", "hit", "slam", "recover", "halt", "kneel", "stunned", "reel", "fallen", "rest"
+	"windup", "hit", "slam", "recover", "halt", "kneel", "reel", "fallen", "rest"
 ]
 ## Largura da sombra presa pela origem em relação à do corpo parado.
 const SHADOW_SHARE := 0.86
