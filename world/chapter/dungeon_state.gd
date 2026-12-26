@@ -3,20 +3,18 @@ class_name DungeonState
 ## removidos, caixotes inteiros, blocos travados, mecanismos resolvidos, salas
 ## limpas e visitadas, chaves pequenas e a chave grande.
 ##
-## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
-## voltar (Progress.dungeons): Marcelo saiu de uma dungeon para buscar a bomba
-## em outra e, na volta, achou portas, inimigos e mapa zerados (2026-11-13).
-##
-## Em qualquer modo, a derrota também mantém a dungeon, e a partida salva dentro dela
-## (progression/save_game.gd): itens, portas e baús ficam, e o chefe recomeça inteiro (pedidos
-## de Marcelo em 2026-12-26). O recomeço do zero ficou guardado em starts_over, para um modo
-## mais duro que ele quer fazer depois.
+## A dungeon fica como o jogador a deixou, por qualquer caminho: ao sair e voltar
+## (Progress.dungeons), na derrota e na partida salva dentro dela (progression/save_game.gd).
+## Itens, portas e baús ficam, e o chefe recomeça inteiro. No modo randomizado é assim desde
+## 2026-11-13, quando Marcelo saiu de uma dungeon para buscar a bomba em outra e achou tudo
+## zerado na volta. No normal, desde 2026-12-26, também a pedido dele. O recomeço do zero ficou
+## guardado em starts_over, para um modo mais duro que ele quer fazer depois.
 ##
 ## Se o mapa ou o item de um baú aberto mudou desde então, numa partida salva por um jogo
-## mais velho, a dungeon recomeça com o que ele tinha ao entrar.
+## mais velho, a dungeon recomeça da porta, e ele fica com as ferramentas e os corações dela.
 
-## Ligado, a derrota e a partida salva recomeçam a dungeon do zero, ou a derrota, numa semente,
-## volta ao último salvamento. Nada no jogo liga isto ainda.
+## Ligado, a derrota e a partida salva recomeçam a dungeon do zero, e sair dela no modo normal
+## também. Numa semente, a derrota volta ao último salvamento. Nada no jogo liga isto ainda.
 static var starts_over := false
 
 ## A dungeon da derrota ou da partida salva, à espera de a cena começar.
@@ -35,11 +33,11 @@ static func await_scene(recorded: Dictionary) -> void:
 
 
 ## A dungeon com o que o personagem achou nela, para ele voltar à porta. As cercas de guizo
-## voltam ao começo, porque ele pode ter deixado baixada só a cerca do outro lado.
+## voltam ao começo, porque ele pode ter deixado baixada só a cerca do outro lado: quem sai
+## pela pausa não refaz o caminho.
 static func record(chapter: Chapter) -> Dictionary:
 	var state := capture(chapter)
 	state["mechanisms"]["crystals"] = {}
-	state["number"] = chapter.data.number
 	state["tools"] = chapter.player().tool_bits()
 	state["max_health"] = chapter.player().max_health
 	state["ticks"] = chapter.elapsed_ticks
@@ -50,28 +48,29 @@ static func record(chapter: Chapter) -> Dictionary:
 	return state
 
 
-## Se a cena que começa é a volta de uma derrota ou de uma partida salva nesta dungeon. A de
-## outro mapa, ou com outro item num baú que já foi aberto, não vale: com os itens de lá e os
-## baús daqui, um coração se pegaria duas vezes.
-static func is_kept(chapter: Chapter) -> bool:
-	if _kept.get("number") != chapter.data.number or _kept.get("map") != _map_mark(chapter):
-		return false
-	return _kept["loot"].keys().all(
-		func(letter: String) -> bool: return _kept["loot"][letter] == chapter.loot_at(letter)
-	)
-
-
-## Põe a dungeon como foi guardada, com a vida cheia. Só vale uma vez.
-static func bring_back(chapter: Chapter) -> void:
-	apply(chapter, _kept)
-	chapter.player().restore(_kept["tools"], _kept["max_health"])
-	chapter.elapsed_ticks = _kept["ticks"]
-	forget()
-
-
-## Esquece a dungeon guardada.
-static func forget() -> void:
+## Como estava a dungeon da cena que começa: a da derrota ou da partida salva, que só vale uma
+## vez, ou a de quando ele saiu dela. Vazio, ela começa do zero.
+static func take(chapter: Chapter) -> Dictionary:
+	var found: Array[Dictionary] = [_kept]
+	if chapter.keeps_dungeon():
+		found.append(Progress.dungeon_state(chapter.data.number))
 	_kept = {}
+	for state: Dictionary in found:
+		if _fits(chapter, state):
+			return state
+	return {}
+
+
+## A de outro mapa, ou com outro item num baú que já foi aberto, não vale: com os itens de lá
+## e os baús daqui, um coração se pegaria duas vezes. Uma semente guardada por um jogo mais
+## velho não diz os itens, que nela nunca mudam.
+static func _fits(chapter: Chapter, state: Dictionary) -> bool:
+	if state.get("map") != _map_mark(chapter):
+		return false
+	var loot: Dictionary = state.get("loot", {})
+	return loot.keys().all(
+		func(letter: String) -> bool: return loot[letter] == chapter.loot_at(letter)
+	)
 
 
 ## Como a dungeon está agora.
@@ -102,10 +101,9 @@ static func capture(chapter: Chapter) -> Dictionary:
 	}
 
 
-## Põe a dungeon como estava no estado guardado. Vazio, não muda nada.
+## Põe a dungeon como estava no estado guardado, já com o personagem na porta.
 static func apply(chapter: Chapter, state: Dictionary) -> void:
-	if state.get("map") != _map_mark(chapter):
-		return
+	chapter.elapsed_ticks = state.get("ticks", 0)
 	var chests: String = state["chests"]
 	for chest: Chest in chapter.chests():
 		if chests.contains(chest.location_id):

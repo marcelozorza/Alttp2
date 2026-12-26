@@ -6,7 +6,8 @@ extends CanvasLayer
 ## tentar de novo ou sair.
 ##
 ## Tentar de novo começa na entrada da dungeon, que fica como estava, com os itens, as
-## portas e os baús (pedidos de Marcelo em 2026-12-26, ver DungeonState).
+## portas e os baús, e quem sai a acha assim quando voltar (pedidos de Marcelo em
+## 2026-12-26, ver DungeonState).
 ##
 ## Com DungeonState.starts_over, a dungeon recomeça com o que ele tinha ao entrar. No modo
 ## randomizado, a partida volta ao último salvamento, ou ao começo da semente se não houve
@@ -35,8 +36,6 @@ const PADDING := Vector2(8.0, 12.0)
 const BUTTON_WIDTH := 192.0
 const RETRY := "Tentar de novo"
 
-## Texto do botão de sair.
-@export var exit_text := "Sair do capítulo"
 ## Ligado, sair leva sempre ao menu de título.
 @export var exit_to_title := false
 
@@ -62,7 +61,10 @@ func _ready() -> void:
 	_note.visible = false
 	_block.add_child(_note)
 	_buttons.append(MenuKit.button(RETRY, _on_retry))
-	_buttons.append(MenuKit.button("Menu" if Progress.is_randomized() else exit_text, _on_exit))
+	# Quem volta ao começo da semente ou ao salvamento não tem para que voltar a este mundo.
+	if Progress.is_randomized() and DungeonState.starts_over:
+		exit_to_title = true
+	_buttons.append(MenuKit.button(Flow.leave_text(exit_to_title), _on_exit))
 	var column := MenuKit.panel_column(_block, PADDING)
 	_panel = column.get_parent()
 	for button: Button in _buttons:
@@ -159,7 +161,7 @@ func _on_retry() -> void:
 
 
 func _on_exit() -> void:
-	if exit_to_title or Progress.is_randomized():
+	if exit_to_title:
 		Flow.go_to_title(get_tree())
 	else:
 		Flow.leave_chapter(get_tree())

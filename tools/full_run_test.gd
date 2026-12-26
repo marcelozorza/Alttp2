@@ -610,11 +610,11 @@ func _check_world_defeat(world: Node, player: Player) -> bool:
 	return true
 
 
-## Derrota no capítulo: sair do capítulo volta ao mundo, na entrada, sem o
+## Derrota no capítulo: sair dele volta ao mundo, na entrada, sem o
 ## capítulo contar, e a entrada continua aberta. Depois entra de novo.
 func _check_chapter_defeat(chapter: Chapter, number: int) -> bool:
 	var tools := Progress.tools
-	if not await _fall(chapter, chapter.player(), "Sair do capítulo"):
+	if not await _fall(chapter, chapter.player(), "Voltar ao mundo"):
 		return false
 	var back := await _wait_scene(Flow.OVERWORLD_SCENE, 60)
 	_check("derrota no capítulo %d: volta ao mundo" % number, back)

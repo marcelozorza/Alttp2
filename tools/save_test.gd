@@ -375,32 +375,53 @@ func _check_old() -> void:
 
 
 ## A dungeon salva por um jogo mais velho só volta como estava se o mapa e os itens dos baús
-## abertos ainda são os mesmos. Senão ela recomeça da porta, com o que ele tinha ao entrar.
+## abertos ainda são os mesmos. Senão ela recomeça da porta, e as ferramentas ficam com ele.
 func _check_old_dungeon() -> void:
 	var good := FileAccess.get_file_as_string(SaveGame.path)
+	await _shut()
 	Progress.start_new()
 	await _enter(1)
 	var fresh := _portrait()
-	var chest := _chapter.chests()[0]
-	chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
-	var letter := chest.location_id
+	var letter := ""
+	for chest: Chest in _chapter.chests():
+		if chest.item == Item.Id.KEY or chest.item in Item.PERMANENT:
+			chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+			letter = chest.location_id
+	var full := _portrait()
 	SaveGame.save(get_tree())
 	var state := _saved()
 	var other_map := state.duplicate(true)
 	other_map["dungeon"]["map"] = "outro mapa"
 	var other_item := state.duplicate(true)
 	other_item["dungeon"]["loot"][letter] = Item.Id.NONE
+	# Até o décimo segundo exe, o que ele achava só contava ao vencer a dungeon.
 	var before_this := state.duplicate(true)
-	before_this.erase("dungeon")
+	before_this["progress"]["tools"] = 0
+	before_this["progress"]["opened"] = {}
+	var tenth := before_this.duplicate(true)
+	tenth.erase("dungeon")
+	# As ferramentas ficam com ele, e as chaves voltam aos baús.
+	var again := fresh.duplicate(true)
+	again["itens"] = full["itens"] & Item.bits(Item.PERMANENT) & ~Item.bit(Item.Id.BOSS_KEY)
+	for key: String in full:
+		if key.begins_with("baú ") and again["itens"] & Item.bit(full[key][0]):
+			again[key] = full[key]
+	_expect("a dungeon recomeçada tem um baú aberto", again != fresh)
 	var files := {
-		"de outro mapa": other_map,
-		"com outro item num baú aberto": other_item,
-		"de um jogo que ainda não a guardava": before_this,
+		"de outro mapa": [other_map, again],
+		"com outro item num baú aberto": [other_item, again],
+		"pelo décimo exe": [tenth, fresh],
+		"pelo décimo segundo exe": [before_this, full],
 	}
 	for kind: String in files:
-		_write_state(files[kind])
+		_write_state(files[kind][0])
 		await _come_back()
-		_expect_same("dungeon salva %s: recomeça da porta" % kind, fresh)
+		_expect_same("dungeon salva %s" % kind, files[kind][1])
+	Flow.leave_chapter(get_tree())
+	await _frames(CHANGE)
+	_expect("quem sai dela leva o que achou", Progress.tools == again["itens"])
+	await _enter(1)
+	_expect_same("e, de volta, tudo está como ele deixou", full)
 	_write(good)
 
 

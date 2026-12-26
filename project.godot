@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Giorgino"
-config/description="Aventura top-down do cachorro Giorgino, com progressão por ferramentas, capítulo a capítulo."
+config/description="Aventura top-down do cachorro Giorgino, com progressão por ferramentas, dungeon a dungeon."
 run/main_scene="res://stage/stage.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.070588, 0.05098, 0.094118, 1)

@@ -13,6 +13,9 @@ const STAGE := preload("res://stage/stage.tscn")
 const CHANGE := 70
 ## Quadros da queda até os botões da derrota responderem.
 const DEFEAT := 130
+## As opções do título sem partida salva (pedido de Marcelo em 2026-12-26).
+const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Tutorial", "Sair"]
+const TEMPLE := -4
 ## Vezes que uma tecla segurada se repete.
 const REPEATS := 8
 ## Uma partida do modo randomizado.
@@ -77,18 +80,27 @@ func _check_title() -> void:
 	_focus_is("para baixo leva a", "Randomizado")
 	await _key(KEY_UP)
 	_focus_is("para cima volta a", "Novo jogo")
-	await _point_at("Templo")
-	_focus_is("o mouse leva o foco a", "Templo")
+	await _point_at("Tutorial")
+	_focus_is("o mouse leva o foco a", "Tutorial")
 	await _click(NOWHERE)
-	_focus_is("o clique fora dos botões deixa o foco em", "Templo")
-	await _key(KEY_RIGHT)
-	_focus_is("e as teclas seguem dali para", "Lago gelado")
+	_focus_is("o clique fora dos botões deixa o foco em", "Tutorial")
+	await _key(KEY_DOWN)
+	_focus_is("e as teclas seguem dali para", "Sair")
+	var options := _scene().find_children("*", "Button", true, false).filter(
+		func(button: Button) -> bool: return button.is_visible_in_tree()
+	)
+	var texts := options.map(func(button: Button) -> String: return button.text)
+	_expect("o título só tem %s" % [TITLE_OPTIONS], texts == TITLE_OPTIONS)
+	await _click(_middle_of("Tutorial"))
+	await _frames(CHANGE)
+	_enter_chapter()
+	var opened := _chapter != null and _chapter.data.number == ChapterData.TUTORIAL
+	_expect("o clique no Tutorial o abre", opened)
 
 
 ## A saída do templo fica logo abaixo de onde o Giorgino entra.
 func _check_way_out() -> void:
 	await _open_temple()
-	_expect("o clique no Templo abre a dungeon", _chapter != null)
 	await _send_key(KEY_DOWN, true)
 	for _i: int in CHANGE * 4:
 		if not is_instance_valid(_chapter):
@@ -166,7 +178,7 @@ func _check_defeat() -> void:
 	_expect("tentar de novo recomeça a dungeon", _player != null and _player.health > 0)
 	await _key(KEY_ESCAPE)
 	await _key(KEY_DOWN)
-	_focus_is("na pausa, para baixo leva a", "Sair do capítulo")
+	_focus_is("na pausa, para baixo leva a", "Menu principal")
 	await _key(KEY_ENTER)
 	await _frames(CHANGE)
 	_focus_is("e sair volta ao título, em", "Novo jogo")
@@ -260,9 +272,10 @@ func _has_plates() -> bool:
 	return not _scene().find_children("*", "MessagePlate", true, false).is_empty()
 
 
+## Uma dungeon de teste, que não está mais no menu.
 func _open_temple() -> void:
-	await _point_at("Templo")
-	await _click(_middle_of("Templo"))
+	RunSettings.chapter = TEMPLE
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 	await _frames(CHANGE)
 	_enter_chapter()
 

@@ -83,7 +83,7 @@ func _ready() -> void:
 
 
 func show_results(time_text: String, chests_text: String) -> void:
-	var title := "Capítulo %d concluído" % RunSettings.chapter
+	var title := "Dungeon %d concluída" % RunSettings.chapter
 	if RunSettings.chapter == ChapterData.TUTORIAL:
 		title = "Tutorial concluído"
 	elif RunSettings.chapter == ChapterData.GALLERY:

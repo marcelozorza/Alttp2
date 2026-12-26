@@ -4,13 +4,14 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/return_test.tscn
 ##
-## "Tudo fica como deixei" (Marcelo, 2026-11-13). Em cada dungeon, resolve metade
-## do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
-## resolve o resto, vence o chefe e compara outra vez. Depois, no modo original, a
-## derrota em cada dungeon, no meio dela e no chefe, que mantém tudo, e o mesmo com
-## salvar lá dentro, fechar e continuar. O recomeço do zero, guardado em
-## DungeonState.starts_over, também é conferido: no modo original volta ao que era ao
-## entrar, e na semente, ao que era ao salvar ou ao começo.
+## "Tudo fica como deixei" (Marcelo, 2026-11-13). Numa semente, em cada dungeon, resolve
+## metade do que há nela, sai para o mundo, volta e compara com o que ficou. Depois
+## resolve o resto, vence o chefe e compara outra vez. No modo original, em cada dungeon, a
+## derrota no meio dela e no chefe, salvar lá dentro, fechar e continuar, e sair pela
+## porta, pela pausa e pela derrota, passar por outra dungeon e voltar: tudo fica. Só a
+## vencida recomeça. O recomeço do zero, guardado em DungeonState.starts_over, também é
+## conferido: no modo original volta ao que era ao entrar, e na semente, ao que era ao
+## salvar ou ao começo.
 
 const SEED := 4242
 ## Quadros até a cena seguinte entrar e até o que foi resolvido assentar.
@@ -30,16 +31,17 @@ func _run() -> void:
 	Progress.start_seed(SEED)
 	for number: int in range(1, ChapterData.count() + 1):
 		await _enter(number)
+		var fresh := _portrait()
 		await _solve(2)
-		await _come_back("metade")
+		await _come_back("metade", fresh)
 		await _solve(1)
 		_expect("%s: não sobra nada por resolver" % _name(), _unsolved().is_empty())
 		Progress.record_chapter(number, _player, _chapter.chests())
-		await _come_back("tudo")
+		await _come_back("tudo", fresh)
 		_expect("%s: o chefe vencido não volta" % _name(), _in_chapter(Boss).is_empty())
 		await _check_cleared_room()
 	await _check_defeat()
-	await _check_original()
+	await _check_old_seed()
 	for number: int in range(ChapterData.TUTORIAL, ChapterData.count() + 1):
 		# O tutorial se joga avulso, a partir do menu.
 		await _check_kept_defeat(number, number != ChapterData.TUTORIAL)
@@ -76,15 +78,15 @@ func _leave() -> void:
 	await _frames(CHANGE)
 
 
-## Sai para o mundo, volta e compara a dungeon com o que era.
-func _come_back(what: String) -> void:
+## Sai para o mundo, volta e compara a dungeon com o que era. fresh é ela intocada.
+func _come_back(what: String, fresh: Dictionary) -> void:
 	await _settle()
 	var before := _portrait()
 	await _leave()
 	_hush()
 	await _enter(_chapter_number())
 	_expect("%s, %s: volta sem barulho" % [_name(), what], not _noisy())
-	_compare("%s, %s" % [_name(), what], before)
+	_compare_kept("%s, %s" % [_name(), what], before, fresh)
 
 
 func _chapter_number() -> int:
@@ -249,6 +251,7 @@ func _check_defeat() -> void:
 	DungeonState.starts_over = true
 	await _begin(SEED)
 	await _enter(1)
+	var fresh := _portrait()
 	await _solve(2)
 	var kept := _portrait()
 	await _leave()
@@ -259,10 +262,10 @@ func _check_defeat() -> void:
 	await _fall()
 	_expect("derrota com a partida salva: as ferramentas de então", Progress.tools == tools)
 	await _enter(1)
-	_compare("derrota com a partida salva", kept)
+	_compare_kept("derrota com a partida salva", kept, fresh)
 	await _begin(SEED)
 	await _enter(1)
-	var fresh := _portrait()
+	fresh = _portrait()
 	await _solve(1)
 	await _fall()
 	_expect(
@@ -288,16 +291,18 @@ func _find_screen() -> Node:
 	return _find(DefeatScreen)
 
 
-## No modo original, sair no meio perde o que foi feito na dungeon.
-func _check_original() -> void:
-	await _leave()
-	Progress.start_new()
+## Uma semente salva por um jogo mais velho guarda menos de cada dungeon, e vale igual.
+func _check_old_seed() -> void:
+	await _begin(SEED)
 	await _enter(1)
 	var fresh := _portrait()
-	await _solve(1)
+	await _solve(2)
+	var before := _portrait()
 	await _leave()
+	for key: String in ["tools", "max_health", "ticks", "loot"]:
+		Progress.dungeons[1].erase(key)
 	await _enter(1)
-	_compare("modo original, saída no meio", fresh)
+	_compare_kept("semente de um jogo mais velho", before, fresh)
 
 
 # --- Derrota que mantém a dungeon -----------------------------------------
@@ -314,11 +319,16 @@ func _check_kept_defeat(number: int, in_run: bool) -> void:
 	var what := "%s, derrota" % _name()
 	var start := _player.global_position
 	var fresh := _portrait()
-	await _solve(1)
 	DungeonState.starts_over = true
+	await _solve(1)
 	await _fall_and_retry()
-	DungeonState.starts_over = false
 	_compare("%s com recomeço do zero" % what, fresh)
+	if in_run:
+		await _solve(1)
+		await _leave()
+		await _enter(number)
+		_compare("%s, saída com recomeço do zero" % _name(), fresh)
+	DungeonState.starts_over = false
 	await _solve(2)
 	var half := _portrait()
 	await _fall_and_retry()
@@ -351,9 +361,70 @@ func _check_kept_defeat(number: int, in_run: bool) -> void:
 			"%s, %s: o chefe está inteiro" % [what, round_name],
 			boss != null and boss.health == boss.max_health
 		)
-	await _leave()
+	if in_run:
+		await _check_ways_out(number, kept, fresh)
+		await _check_beaten(number)
+	else:
+		await _leave()
+		await _enter(number)
+		_compare("%s: sair do tutorial o recomeça" % _name(), fresh)
+
+
+## Sai por cada caminho, passa por outra dungeon, salva no mundo, fecha o jogo e continua. De
+## volta, tudo está como ele deixou, mais o que achou na outra, e nenhum item muda de botão.
+func _check_ways_out(number: int, kept: Dictionary, fresh: Dictionary) -> void:
+	var other := number % ChapterData.count() + 1
+	var ways: Array[Callable] = [_walk_out, _leave, _fall_and_leave]
+	var names := ["pela porta", "pela pausa", "pela derrota"]
+	for i: int in ways.size():
+		var what := "dungeon %d, sai %s e passa pela %d" % [number, names[i], other]
+		var ticks := _chapter.elapsed_ticks
+		await ways[i].call()
+		_expect("%s: sai no mundo" % what, Chapter.find(get_tree()) == null)
+		var found := kept["itens"] as int & ~Item.bit(Item.Id.BOSS_KEY)
+		_expect("%s: leva o que achou" % what, Progress.tools & found == found)
+		await _enter(other)
+		await _solve(2)
+		await _leave()
+		await _save_and_resume()
+		await _enter(number)
+		var buttons := Loadout.slots.duplicate()
+		var expected := kept.duplicate()
+		expected["itens"] |= Progress.tools
+		expected["vida máxima"] = Progress.max_health
+		_compare_kept(what, expected, fresh)
+		_expect("%s: o tempo segue" % what, _chapter.elapsed_ticks >= ticks)
+		_expect("%s: cada item no seu botão" % what, Loadout.slots == buttons)
+
+
+## Anda até a porta por onde entrou.
+func _walk_out() -> void:
+	await _settle()
+	var door := _find(ExitDoor) as ExitDoor
+	await _place(door.position + Vector2(ExitDoor.SIZE.x / 2.0, -4.0))
+	await _hold(&"move_down", CHANGE)
+	await _frames(CHANGE)
+
+
+## Cai e escolhe sair na tela de derrota.
+func _fall_and_leave() -> void:
+	await _fall_and_press("Voltar ao mundo")
+	await _frames(CHANGE)
+
+
+## A dungeon vencida recomeça inteira, com o chefe e os baús de chave fechados.
+func _check_beaten(number: int) -> void:
+	_chapter.call("_finish")
+	(await _awake_button("Continuar a aventura")).pressed.emit()
+	await _frames(CHANGE)
 	await _enter(number)
-	_compare("%s: sair da dungeon ainda a recomeça" % what, fresh)
+	var what := "dungeon %d vencida" % number
+	_expect("%s: o chefe volta" % what, _find(Boss) != null)
+	_expect("%s: sem chave na mão" % what, _player.keys == 0)
+	_expect("%s: só a sala da porta no mapa" % what, _chapter.rooms.visited.size() == 1)
+	for chest: Chest in _chapter.chests():
+		var stays := chest.item == Item.Id.KEY or chest.item == Item.Id.BOSS_KEY
+		_expect("%s: baú %s" % [what, chest.location_id], chest.is_open != stays)
 
 
 ## Numa semente vale o mesmo, e nada volta ao salvamento.
@@ -367,7 +438,10 @@ func _check_seed_kept_defeat() -> void:
 	_compare_kept("semente, derrota", kept, fresh)
 	await _save_and_resume()
 	_compare_kept("semente, salva depois da derrota", kept, fresh)
-	await _come_back("semente, depois da derrota")
+	await _come_back("semente, depois da derrota", fresh)
+	await _fall_and_leave()
+	await _enter(1)
+	_compare_kept("semente, sai pela derrota", kept, fresh)
 
 
 ## Espera a dungeon assentar, e a câmera voltar se estiver mostrando uma grade.
@@ -385,18 +459,22 @@ func _boss_room() -> Rect2i:
 
 ## Cai e aperta o primeiro botão da tela de derrota.
 func _fall_and_retry() -> void:
+	var buttons := Loadout.slots.duplicate()
+	await _fall_and_press("Tentar de novo")
+	await _wake_up(buttons)
+
+
+func _fall_and_press(choice: String) -> void:
 	_player.invulnerable = false
 	_player.take_hit(1000, Vector2.DOWN)
-	var retry := await _awake_button("Tentar de novo")
-	_expect("derrota: a tela oferece tentar de novo", retry != null)
-	var buttons := Loadout.slots.duplicate()
-	retry.pressed.emit()
-	await _wake_up(buttons)
+	var button := await _awake_button(choice)
+	_expect("derrota: a tela oferece %s" % choice, button != null)
+	button.pressed.emit()
 
 
 ## Salva, fecha o jogo, abre e continua.
 func _save_and_resume() -> void:
-	_expect("a partida se salva dentro da dungeon", SaveGame.save(get_tree()))
+	_expect("a partida se salva", SaveGame.save(get_tree()))
 	var buttons := Loadout.slots.duplicate()
 	Progress.start_new()
 	Progress.active = false
@@ -418,9 +496,9 @@ func _save_over_relic() -> void:
 func _wake_up(buttons: Dictionary) -> void:
 	await _frames(CHANGE)
 	_chapter = Chapter.find(get_tree())
-	_player = _chapter.player()
+	_player = Player.find(get_tree())
 	_player.invulnerable = true
-	if not DungeonState.starts_over:
+	if _chapter and not DungeonState.starts_over:
 		_expect("%s: cada item no botão em que estava" % _name(), Loadout.slots == buttons)
 
 

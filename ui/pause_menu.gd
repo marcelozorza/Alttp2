@@ -2,9 +2,9 @@ class_name PauseMenu
 extends CanvasLayer
 ## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra o tempo
 ## jogado e as opções: continuar, salvar, sair e os volumes. No capítulo, sair leva
-## ao mundo no jogo contínuo e ao menu de título no treino, e perde o que foi feito
-## no capítulo. No mundo e na sala de teste, sair leva ao menu de título. Salvar
-## só aparece no jogo contínuo (pedidos de Marcelo em 2026-12-26).
+## ao mundo no jogo contínuo, e a dungeon fica como ele a deixou, e ao menu de título
+## no treino. No mundo e na sala de teste, sair leva ao menu de título. Salvar só
+## aparece no jogo contínuo (pedidos de Marcelo em 2026-12-26).
 ##
 ## Onde há uma tela de mapa na cena (grupo "map_screen"), o botão de pausa
 ## abre o mapa com o menu ao lado, numa tela só (ui/map_screen.gd, pedido de
@@ -15,8 +15,6 @@ extends CanvasLayer
 ## estiver com o jogo parado, nem com o personagem sem vida, para a tela de
 ## derrota poder aparecer.
 
-## Texto do botão de sair.
-@export var exit_text := "Sair do capítulo"
 ## Ligado, sair leva sempre ao menu de título.
 @export var exit_to_title := false
 
@@ -38,7 +36,7 @@ func _ready() -> void:
 	if Progress.active:
 		_save = SaveButton.make()
 		column.add_child(_save)
-	column.add_child(MenuKit.button(exit_text, leave))
+	column.add_child(MenuKit.button(Flow.leave_text(exit_to_title), leave))
 	for row: Button in VolumeRow.both():
 		row.custom_minimum_size.x = MenuKit.MIN_WIDTH
 		column.add_child(row)
@@ -90,7 +88,7 @@ func resume() -> void:
 	get_tree().paused = false
 
 
-## Sai do capítulo ou do jogo. Também usado pelo botão de sair do mapa.
+## Volta ao mundo ou ao menu de título. Também usado pelo botão de sair do mapa.
 func leave() -> void:
 	Music.set_paused(false)
 	if exit_to_title:

@@ -37,6 +37,11 @@ static func current_scene(tree: SceneTree) -> Node:
 	return Stage.current.scene() if Stage.current else tree.current_scene
 
 
+## O texto do botão que sai da tela em andamento, conforme para onde ele leva.
+static func leave_text(to_title := false) -> String:
+	return "Voltar ao mundo" if Progress.active and not to_title else "Menu principal"
+
+
 ## Sai do capítulo em andamento.
 static func leave_chapter(tree: SceneTree) -> void:
 	if Progress.active:

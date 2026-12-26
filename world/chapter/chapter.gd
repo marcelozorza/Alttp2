@@ -11,8 +11,8 @@ extends Node2D
 ##   atores de cada uma.
 ## - stairwells.gd: a escada entre andares e a tela que escurece na troca.
 ## - gate_mechanism.gd: o bloco pesado, o interruptor, a grade e os trilhos.
-## - dungeon_state.gd: o estado da dungeon guardado ao sair, no modo
-##   randomizado, e na derrota para o chefe.
+## - dungeon_state.gd: o estado da dungeon guardado ao sair, na derrota e na
+##   partida salva.
 ## - progression/map_legend.gd: a cena de cada inimigo e chefe, pelo caractere.
 ## - mechanics/: os mecanismos de sala. mechanism_builder.gd monta os objetos
 ##   e room_mechanisms.gd decide quando cada porta de mecanismo abre.
@@ -24,12 +24,12 @@ extends Node2D
 ## Os inimigos só agem na sala em que o personagem está. Ao entrar ou sair de
 ## uma sala, os inimigos dela voltam ao ponto inicial, e as ondas do chefe que
 ## ainda correm pelo chão somem. Baús abertos e bloqueios removidos continuam
-## assim até o fim do capítulo.
+## assim até o fim do capítulo, mesmo que ele saia da dungeon e volte.
 ##
 ## No jogo contínuo (Progress.active), o personagem chega com as ferramentas
-## e a vida máxima salvas, os baús de coração e de ferramenta de um capítulo
-## já vencido começam abertos, e tocar a relíquia grava o progresso. No
-## treino, que é também o do tutorial aberto pelo menu, ele chega com as
+## e a vida máxima salvas, e tocar a relíquia grava o progresso. A dungeon já
+## vencida recomeça inteira, só com os baús de coração e de ferramenta abertos.
+## No treino, que é também o do tutorial aberto pelo menu, ele chega com as
 ## ferramentas dos dados do capítulo, e nada se grava.
 
 const GROUP := &"chapter"
@@ -188,12 +188,21 @@ func _ready() -> void:
 		_objects.add_child(PitRailing.at(map, cell, theme_of(cell).railing))
 	_build_cells()
 	_add_stairs()
-	var returns := DungeonState.is_kept(self)
+	_equip()
+	_player.invulnerable = data.no_damage
+	_player.damage_scale = DAMAGE_SCALE.get(RunSettings.chapter, 1.0)
+	_camera.make_current()
+	var entrance := rooms.of_point(_player.global_position)
+	_music = StringName(_map_view.theme_at(entrance).name)
+	_enter_room(entrance)
+	_camera.reset_smoothing()
+
+
+## Dá ao personagem o que ele traz e põe a dungeon como ele a deixou, se já esteve nela.
+func _equip() -> void:
+	var tools := Progress.tools
+	var health := Progress.max_health
 	if Progress.active:
-		# Quem volta já vem com o que achou aqui (bring_back). Passar antes pelas ferramentas
-		# da entrada tiraria do botão o item achado, para dar lugar a um antigo.
-		if not returns:
-			_player.restore(Progress.tools, Progress.max_health)
 		for chest: Chest in _chests:
 			if Progress.was_opened(data.number, chest):
 				chest.open_silently()
@@ -203,21 +212,14 @@ func _ready() -> void:
 		# 2026-12-04 todo capítulo começava com 6 pontos, e o castelo final
 		# caía em dois golpes.
 		var hearts := ChapterData.hearts_before(data.number)
-		var health := mini(
-			_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap
-		)
-		_player.restore(Item.bits(data.starting_tools), health)
-	if returns:
-		DungeonState.bring_back(self)
-	elif _keeps_dungeon():
-		DungeonState.apply(self, Progress.dungeon_state(data.number))
-	_player.invulnerable = data.no_damage
-	_player.damage_scale = DAMAGE_SCALE.get(RunSettings.chapter, 1.0)
-	_camera.make_current()
-	var entrance := rooms.of_point(_player.global_position)
-	_music = StringName(_map_view.theme_at(entrance).name)
-	_enter_room(entrance)
-	_camera.reset_smoothing()
+		tools = Item.bits(data.starting_tools)
+		health = mini(_player.max_health + hearts * _player.heart_bonus, _player.max_health_cap)
+	# O que ele achou aqui vai junto com o que já trazia, de uma vez. Um depois do outro, o
+	# item achado perderia o botão para um antigo.
+	var kept := DungeonState.take(self)
+	_player.restore(tools | kept.get("tools", 0), maxi(health, kept.get("max_health", 0)))
+	if not kept.is_empty():
+		DungeonState.apply(self, kept)
 
 
 func _physics_process(_delta: float) -> void:
@@ -250,17 +252,27 @@ func _move_camera() -> void:
 		_camera.position = CameraFollow.pushed(_camera.position, target, area)
 
 
-## No modo randomizado, a dungeon fica como o jogador a deixou ao sair e
-## voltar. No modo original, sair no meio perde o que foi feito nela.
-func _keeps_dungeon() -> bool:
-	return Progress.is_randomized()
+## Se a dungeon fica como o jogador a deixou ao sair e voltar: sempre, fora do treino. No
+## modo mais duro (DungeonState.starts_over), só numa semente.
+func keeps_dungeon() -> bool:
+	return Progress.is_randomized() or (Progress.active and not DungeonState.starts_over)
 
 
-## Ao sair da cena com o personagem vivo, guarda como a dungeon ficou. Morto,
-## o modo randomizado já recomeçou a partida, e nada é guardado.
+## Ao sair da cena, por qualquer caminho, guarda como a dungeon ficou. No modo mais duro, a
+## derrota já levou a semente de volta ao último salvamento, e nada é guardado.
 func _exit_tree() -> void:
-	if _keeps_dungeon() and _player and _player.health > 0:
-		Progress.record_dungeon(data.number, DungeonState.capture(self))
+	if _player and (_player.health > 0 or not DungeonState.starts_over):
+		_remember()
+
+
+## Guarda a dungeon como está. A vencida, no modo normal, recomeça inteira na próxima visita.
+func _remember() -> void:
+	if not keeps_dungeon():
+		return
+	if finished and not Progress.is_randomized():
+		Progress.forget_dungeon(data.number)
+	else:
+		Progress.record_dungeon(data.number, DungeonState.record(self), _player, _chests)
 
 
 ## Nome do capítulo, para o HUD e para o mapa.
@@ -271,7 +283,7 @@ func mode_text() -> String:
 		return "Playtest"
 	if ChapterData.is_test(data.number):
 		return ChapterData.TEST_NAMES[data.number]
-	return "Cap. %d" % data.number
+	return "Dungeon %d" % data.number
 
 
 ## Cronômetro do capítulo no formato minutos:segundos.centésimos.
@@ -504,10 +516,9 @@ func _add_sockets(room: Rect2i) -> void:
 		_switches.add_child(socket)
 
 
-## O chefe nasce desligado, preso à sala dele. Já vencido numa dungeon que fica
-## como o jogador a deixou, ele não volta.
+## O chefe nasce desligado, preso à sala dele. Já vencido numa semente, ele não volta.
 func _add_boss(path: String, cell: Vector2i) -> void:
-	if _keeps_dungeon() and Progress.is_done(data.number):
+	if Progress.is_randomized() and Progress.is_done(data.number):
 		return
 	var boss := _scene(path).instantiate() as Boss
 	var room := rooms.of_cell(cell)
@@ -578,9 +589,9 @@ func loot_at(location: String) -> Item.Id:
 	return Progress.item_at(data.number, location, linear) as Item.Id
 
 
-## No modo randomizado, o baú aberto fica gravado na hora.
+## O baú aberto fica gravado na hora.
 func _on_chest_opened(chest: Chest) -> void:
-	if _keeps_dungeon():
+	if keeps_dungeon():
 		Progress.record_chest(data.number, chest, _player)
 
 
@@ -751,6 +762,7 @@ func _finish() -> void:
 	get_tree().paused = true
 	if Progress.active:
 		Progress.record_chapter(data.number, _player, _chests)
+		_remember()
 	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
 	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
 	if Progress.active and Progress.all_done():

@@ -4,7 +4,7 @@ extends Node2D
 ## encostada na primeira letra, qualquer que seja o tamanho da opção, corre até a
 ## seguinte quando o foco muda, e balança de leve.
 
-## A das três opções grandes tem o tamanho da letra delas, e a outra, o das pequenas.
+## A das opções grandes tem o tamanho da letra delas, e a outra, o das pequenas.
 const BIG := preload("res://art/ui_paw_big.res")
 const SMALL := preload("res://art/ui_paw.res")
 ## Do dedo à primeira letra, e quanto a pata recua no balanço.

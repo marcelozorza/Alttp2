@@ -198,7 +198,7 @@ func _build_buttons() -> void:
 	_buttons.add_child(resume)
 	if Progress.active:
 		_buttons.add_child(SaveButton.make(true))
-	_buttons.add_child(MenuKit.button(_pause_menu.exit_text, _on_exit, true))
+	_buttons.add_child(MenuKit.button(Flow.leave_text(), _on_exit, true))
 	for row: Button in VolumeRow.both():
 		_buttons.add_child(row)
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
@@ -209,7 +209,7 @@ func _seed_text() -> String:
 	return "Semente %06d" % Progress.seed if Progress.is_randomized() else ""
 
 
-## O capítulo e a semente, na mesma linha quando os dois cabem no painel, e, na pausa, o
+## A dungeon e a semente, na mesma linha quando os dois cabem no painel, e, na pausa, o
 ## tempo jogado.
 func _subtitles() -> PackedStringArray:
 	var mode := Chapter.find(get_tree()).mode_text()

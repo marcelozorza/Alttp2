@@ -36,9 +36,9 @@ const TUTORIAL := 0
 ## das seeds (world/gallery/gallery_data.gd).
 const GALLERY_SOURCE := preload("res://world/gallery/gallery_data.gd")
 const GALLERY := -1
-## Dungeons de teste, do tamanho da geleira, abertas só pelo menu de título
-## para Marcelo experimentar (pedido de 2026-11-21). Fora do mundo, das seeds
-## e da progressão. Números negativos a partir de -2, nome no menu ao lado.
+## Dungeons de teste, do tamanho da geleira, que Marcelo experimentava pelo menu de título
+## (pedido de 2026-11-21) até tirá-las dali em 2026-12-26. Hoje só os testes as abrem. Fora
+## do mundo, das seeds e da progressão. Números negativos a partir de -2, nome ao lado.
 const TEST_SOURCES := {
 	-2: preload("res://world/test_dungeons/fortress/fortress_data.gd"),
 	-3: preload("res://world/test_dungeons/cavern/cavern_data.gd"),
@@ -95,7 +95,7 @@ var one_crystal := false
 var lasting_torches := false
 
 
-## Verdadeiro para as dungeons de teste do menu (TEST_SOURCES).
+## Verdadeiro para as dungeons de teste (TEST_SOURCES).
 static func is_test(chapter: int) -> bool:
 	return TEST_SOURCES.has(chapter)
 

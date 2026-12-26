@@ -4,9 +4,10 @@ class_name Progress
 ## em cada capítulo. Vale durante a sessão, e vai para o arquivo quando o
 ## jogador salva (progression/save_game.gd).
 ##
-## Um capítulo só conta quando o personagem toca a relíquia. Nessa hora o
-## progresso é registrado. Sair de um capítulo no meio perde o que foi feito
-## nele.
+## Um capítulo só conta quando o personagem toca a relíquia. Quem sai dele no
+## meio o acha como deixou (dungeons): portas, bloqueios, baús, chaves na mão,
+## salas limpas e mapa. As ferramentas, as melhorias e os corações que achou lá
+## vão com ele, gravados na hora em que cada baú abre.
 ##
 ## Num capítulo já vencido, os baús de coração e de ferramenta começam
 ## abertos, para a vida máxima não crescer duas vezes. Os baús de chave
@@ -18,10 +19,8 @@ class_name Progress
 ##
 ## No modo randomizado (seed diferente de zero), o item de cada baú vem da
 ## distribuição da seed (progression/randomizer.gd), todas as entradas do mundo
-## abrem de início e cada baú de ferramenta, melhoria ou coração é registrado na
-## hora em que abre, porque o jogador entra e sai das dungeons conforme acha
-## itens. A dungeon fica como o jogador a deixou ao sair (dungeons): portas,
-## bloqueios, baús, chaves na mão, salas limpas e mapa.
+## abrem de início, porque o jogador entra e sai das dungeons conforme acha
+## itens, e a dungeon vencida também fica como estava.
 ##
 ## O cronômetro do jogo inteiro (run_ticks) conta desde o Novo jogo, no mundo
 ## e nos capítulos, e para com a pausa.
@@ -57,11 +56,9 @@ static var run_ticks := 0
 static var seed_items := {}
 ## Item de cada baú já aberto, por número do capítulo e letra.
 static var opened := {}
-## Como cada dungeon ficou quando o personagem saiu dela, no modo randomizado,
-## por número do capítulo: baús abertos, bloqueios removidos, blocos travados,
-## salas limpas, salas visitadas e chaves na mão (world/chapter/dungeon_state.gd).
-## Marcelo saiu de uma dungeon para buscar a bomba em outra e, na volta, achou
-## portas, inimigos e mapa zerados: "tudo fica como deixei" (2026-11-13).
+## Como cada dungeon ficou quando o personagem saiu dela, por número do capítulo
+## (world/chapter/dungeon_state.gd). "Tudo fica como deixei", Marcelo pediu para as
+## sementes em 2026-11-13, e para o jogo normal em 2026-12-26.
 static var dungeons := {}
 
 
@@ -167,9 +164,17 @@ static func dungeon_state(chapter: int) -> Dictionary:
 	return dungeons.get(chapter, {})
 
 
-## Guarda o estado de uma dungeon na saída.
-static func record_dungeon(chapter: int, state: Dictionary) -> void:
+## Guarda o estado de uma dungeon na saída, e o que o personagem leva dela.
+static func record_dungeon(
+	chapter: int, state: Dictionary, player: Player, chests: Array[Chest]
+) -> void:
 	dungeons[chapter] = state
+	_keep_finds(chapter, player, chests)
+
+
+## A dungeon recomeça inteira na próxima visita.
+static func forget_dungeon(chapter: int) -> void:
+	dungeons.erase(chapter)
 
 
 ## Se o baú já foi aberto com o item que tem hoje. Numa partida salva por um jogo mais
@@ -182,29 +187,24 @@ static func was_opened(chapter: int, chest: Chest) -> bool:
 static func record_chapter(chapter: int, player: Player, chests: Array[Chest]) -> void:
 	chapters_done |= 1 << chapter
 	return_entrance = chapter
-	_keep_gear(player)
-	for chest: Chest in chests:
-		if chest.is_open and _persists(chest.item):
-			_mark_opened(chapter, chest)
+	_keep_finds(chapter, player, chests)
 
 
-## No modo randomizado, grava um baú na hora em que abre, se o item dele
-## fica: ferramenta, melhoria ou coração. As chaves ficam com o estado da
-## dungeon, gravado na saída (record_dungeon).
+## Grava um baú na hora em que abre, se o item dele fica: ferramenta, melhoria
+## ou coração. As chaves ficam com o estado da dungeon, gravado na saída
+## (record_dungeon).
 static func record_chest(chapter: int, chest: Chest, player: Player) -> void:
-	if _persists(chest.item):
-		_keep_gear(player)
-		_mark_opened(chapter, chest)
+	_keep_finds(chapter, player, [chest])
 
 
-## O que o personagem leva de uma dungeon para as outras. A chave grande fica.
-static func _keep_gear(player: Player) -> void:
+## O que o personagem leva de uma dungeon para as outras, e os baús de onde saiu. A chave
+## grande fica.
+static func _keep_finds(chapter: int, player: Player, chests: Array[Chest]) -> void:
 	tools = player.tool_bits() & ~Item.bit(Item.Id.BOSS_KEY)
 	max_health = player.max_health
-
-
-static func _mark_opened(chapter: int, chest: Chest) -> void:
-	opened.get_or_add(chapter, {})[chest.location_id] = chest.item
+	for chest: Chest in chests:
+		if chest.is_open and _persists(chest.item):
+			opened.get_or_add(chapter, {})[chest.location_id] = chest.item
 
 
 ## Itens que não voltam ao baú num capítulo já vencido.

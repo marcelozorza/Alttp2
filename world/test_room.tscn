@@ -203,11 +203,9 @@ mouse_filter = 2
 script = ExtResource("6_hud")
 
 [node name="PauseMenu" parent="." instance=ExtResource("14_pause_menu")]
-exit_text = "Menu principal"
 exit_to_title = true
 
 [node name="DefeatScreen" parent="." instance=ExtResource("15_defeat_screen")]
-exit_text = "Menu principal"
 exit_to_title = true
 
 [node name="ItemMenu" parent="." instance=ExtResource("99_item_menu")]

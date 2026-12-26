@@ -1,7 +1,7 @@
 class_name GalleryData
-## Galeria: a área de testes com todos os elementos do jogo, aberta pelo menu
-## de título (pedido de Marcelo em 2026-11-08, para ver as sprites e os
-## cenários sem jogar as dungeons). Quatro salas de uma tela, uma por tema de
+## Galeria: a área de testes com todos os elementos do jogo (pedido de Marcelo em
+## 2026-11-08, para ver as sprites e os cenários sem jogar as dungeons). Saiu do menu de
+## título em 2026-12-26, e só os testes a abrem. Quatro salas de uma tela, uma por tema de
 ## dungeon (ROOM_THEMES): pedra, castelo, gelo e ruínas. Todos os inimigos e
 ## os quatro chefes agem como no jogo, mas o Giorgino não perde vida
 ## (NO_DAMAGE). Ele chega com todas as ferramentas, e cada baú tem um item

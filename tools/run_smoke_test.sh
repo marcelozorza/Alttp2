@@ -28,9 +28,9 @@
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.
-# - return: numa semente, resolve metade de cada dungeon, sai, volta e confere
-#   que tudo ficou como estava, em silêncio. Depois, cai no chefe de cada dungeon e
-#   confere que nada se perdeu.
+# - return: resolve cada dungeon, sai pela porta, pela pausa e pela derrota, passa por
+#   outra, volta e confere que tudo ficou como estava, em silêncio. O mesmo ao cair no
+#   chefe e tentar de novo.
 # - save: salva no mundo, no meio de cada dungeon e depois de cada chefe, esvazia a
 #   memória como quem fecha o jogo e continua. E os arquivos estragados ou velhos.
 # - random: botões sorteados no mundo e em cada dungeon, com menus e telas.

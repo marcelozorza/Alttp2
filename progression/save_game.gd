@@ -5,10 +5,10 @@ class_name SaveGame
 ## salvamento).
 ##
 ## Quem salva dentro de uma dungeon volta à porta dela com tudo o que já fez lá dentro, igual a
-## quem morre (world/chapter/dungeon_state.gd): itens, chaves, portas, baús e mecanismos. Na
-## primeira regra, a dungeon voltava como ao entrar, e desligar o jogo custava mais que morrer.
-## Marcelo a trocou no mesmo dia. Como ele renasce na porta, nenhum arquivo o prende num canto
-## sem saída. No mundo e na casa dele, o Giorgino volta ao ponto em que estava.
+## quem morre ou sai dela (world/chapter/dungeon_state.gd): itens, chaves, portas, baús e
+## mecanismos. Na primeira regra, a dungeon voltava como ao entrar, e desligar o jogo custava
+## mais que morrer. Marcelo a trocou no mesmo dia. Como ele renasce na porta, nenhum arquivo o
+## prende num canto sem saída. No mundo e na casa dele, o Giorgino volta ao ponto em que estava.
 ##
 ## Com DungeonState.starts_over, o modo mais duro que ainda não existe, a dungeon salva volta
 ## como estava ao entrar.

@@ -1,26 +1,23 @@
 extends Control
 ## Tela de título: continuar a partida salva, jogo novo, modo randomizado com uma
-## semente, o tutorial, o Playtest (a galeria de testes), as dungeons de teste e a saída,
-## porque o jogo abre em tela cheia.
+## semente, o tutorial e a saída, porque o jogo abre em tela cheia.
 ##
 ## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
 ## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
 ## o botão pergunta antes. O tutorial saiu do mundo em 2026-12-26, a pedido de Marcelo, e só
-## se abre daqui, avulso, sem mexer na partida salva. A tela de treino continua no projeto,
-## para os testes.
+## se abre daqui, avulso, sem mexer na partida salva. A galeria (o Playtest) e as dungeons de
+## teste saíram do menu no mesmo dia, também a pedido dele. Elas e a tela de treino continuam
+## no projeto só para os testes, que as abrem pelo código.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
 
-## O menu fica à direita do Giorgino. As opções de sempre vão direto sobre a
-## pintura, em letra grande, para não a tapar. As dungeons de teste ficam num painel só,
-## em duas colunas iguais, com letra pequena e tom mais baixo, e embaixo dele, uma em cada
-## coluna, vêm a galeria e a saída: um quinto nome em letra grande não cabe na tela.
+## O menu fica à direita do Giorgino, direto sobre a pintura, em letra grande, para não a
+## tapar.
 const MENU_AREA := Rect2(420.0, 108.0, 212.0, 240.0)
-const PANEL_GAP := 12
-const TEST_COLUMNS := 2
-const TEST_HEIGHT := 21.0
-const TEST_COLOR := Color("97abc9")
+const NOTE_GAP := 12
+const BACK_HEIGHT := 21.0
+const NOTE_COLOR := Color("97abc9")
 const NOTE := "As dicas são as placas do\nchão que ensinam os botões."
 
 var _paw := TitlePaw.new()
@@ -35,33 +32,27 @@ func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
 	add_child(TitleArt.new())
-	# Só o jogo novo tira as dicas: a semente e as dungeons de teste abrem com elas.
+	# Só o jogo novo tira as dicas: a semente e o tutorial abrem com elas.
 	RunSettings.hints = true
-	_menu = _add_column()
-	var options := VBoxContainer.new()
-	options.add_theme_constant_override("separation", 0)
-	_menu.add_child(options)
+	_menu = _add_column(self)
+	_menu.position = MENU_AREA.position
+	_menu.size = MENU_AREA.size
 	if SaveGame.exists():
-		_first = _add_option(options, "Continuar", SaveGame.resume.bind(get_tree()))
-	var new_game := _add_option(options, "Novo jogo", _ask.bind(true))
+		_first = _add_option(_menu, "Continuar", SaveGame.resume.bind(get_tree()))
+	var new_game := _add_option(_menu, "Novo jogo", _ask.bind(true))
 	if _first == null:
 		_first = new_game
-	_add_option(options, "Randomizado", _on_randomized)
-	_add_option(options, "Tutorial", _on_test.bind(ChapterData.TUTORIAL))
-	_add_tests(_menu)
-	var last := HBoxContainer.new()
-	last.add_theme_constant_override("separation", 0)
-	_menu.add_child(last)
-	_add_small(last, "Playtest", _on_gallery)
-	_add_small(last, "Sair", _on_quit)
-	_question = _add_column()
-	var answers := VBoxContainer.new()
-	answers.add_theme_constant_override("separation", 0)
-	_question.add_child(answers)
+	_add_option(_menu, "Randomizado", _on_randomized)
+	_add_option(_menu, "Tutorial", _on_tutorial)
+	_add_option(_menu, "Sair", _on_quit)
+	_question = _add_column(self, NOTE_GAP)
+	_question.position = MENU_AREA.position
+	_question.size = MENU_AREA.size
+	var answers := _add_column(_question)
 	_with_hints = _add_option(answers, "Com dicas", _on_new_game.bind(true))
 	_add_option(answers, "Sem dicas", _on_new_game.bind(false))
 	_question.add_child(_make_note())
-	_add_small(_question, "Voltar", _ask.bind(false))
+	_add_back(_question)
 	add_child(_paw)
 	_ask(false)
 
@@ -86,27 +77,24 @@ func _focus_first() -> void:
 		(_with_hints if _question.visible else _first).grab_focus()
 
 
-func _add_column() -> VBoxContainer:
+func _add_column(parent: Control, gap := 0) -> VBoxContainer:
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", PANEL_GAP)
-	column.position = MENU_AREA.position
-	column.size = MENU_AREA.size
-	add_child(column)
+	column.add_theme_constant_override("separation", gap)
+	parent.add_child(column)
 	return column
 
 
-## O que são as dicas, num painel do mesmo feitio do das dungeons de teste.
+## O que são as dicas, num painel em tom mais baixo que o das opções.
 func _make_note() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", Vector2(8.0, 7.0)))
-	panel.add_child(MenuKit.label(NOTE, Fonts.SMALL, TEST_COLOR))
+	panel.add_child(MenuKit.label(NOTE, Fonts.SMALL, NOTE_COLOR))
 	return panel
 
 
-func _add_small(column: Control, text: String, action: Callable) -> void:
-	var option := MenuKit.bare_button(text, action, Fonts.SMALL)
-	option.custom_minimum_size.y = TEST_HEIGHT
-	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+func _add_back(column: Control) -> void:
+	var option := MenuKit.bare_button("Voltar", _ask.bind(false), Fonts.SMALL)
+	option.custom_minimum_size.y = BACK_HEIGHT
 	option.focus_entered.connect(_paw.point_at.bind(option))
 	MenuKit.outline(option)
 	column.add_child(option)
@@ -119,25 +107,6 @@ func _add_option(column: Control, text: String, action: Callable) -> Button:
 	return option
 
 
-## Dungeons de teste, só para Marcelo experimentar (2026-11-21).
-func _add_tests(column: Control) -> void:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", Frames.make(&"panel", Vector2(8.0, 7.0)))
-	column.add_child(panel)
-	var grid := GridContainer.new()
-	grid.columns = TEST_COLUMNS
-	grid.add_theme_constant_override("h_separation", 0)
-	grid.add_theme_constant_override("v_separation", 0)
-	panel.add_child(grid)
-	for number: int in ChapterData.TEST_NAMES:
-		var text: String = ChapterData.TEST_NAMES[number]
-		var test := MenuKit.bare_button(text, _on_test.bind(number), Fonts.SMALL, TEST_COLOR)
-		# A mesma largura para todas: a coluna não segue o nome mais comprido.
-		test.custom_minimum_size = Vector2((MENU_AREA.size.x - 16.0) / TEST_COLUMNS, TEST_HEIGHT)
-		test.focus_entered.connect(_paw.point_at.bind(test))
-		grid.add_child(test)
-
-
 func _on_new_game(hints: bool) -> void:
 	RunSettings.hints = hints
 	Progress.start_new()
@@ -148,16 +117,9 @@ func _on_randomized() -> void:
 	Flow.open(get_tree(), Flow.SEED_SCENE)
 
 
-## A galeria: as quatro salas de teste com todos os elementos do jogo, uma
-## por tema, sem perder vida (pedido de Marcelo em 2026-11-08).
-func _on_gallery() -> void:
-	RunSettings.chapter = ChapterData.GALLERY
-	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
-
-
-## Abre o tutorial ou uma dungeon de teste avulsa, como a galeria: nada é gravado.
-func _on_test(number: int) -> void:
-	RunSettings.chapter = number
+## Abre o tutorial, avulso: nada é gravado.
+func _on_tutorial() -> void:
+	RunSettings.chapter = ChapterData.TUTORIAL
 	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
 
 
