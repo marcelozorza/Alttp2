@@ -272,11 +272,11 @@ func _check_crystal() -> void:
 	_listen()
 	crystal.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
-	await _expect_heard("cristal golpeado", [&"crystal_orange", &"fence_down", &"fence_up"])
+	await _expect_heard("guizo golpeado", [&"jingle_orange", &"fence_down", &"fence_up"])
 	_listen()
 	crystal.take_hit(1, Vector2.UP)
 	await _frames(TRAVEL)
-	await _expect_heard("golpeado de novo", [&"crystal_blue", &"fence_down", &"fence_up"])
+	await _expect_heard("golpeado de novo", [&"jingle_blue", &"fence_down", &"fence_up"])
 	# Em cima da barreira laranja, aberta, ela espera por ele para subir.
 	await _go(Vector2i(16, 1))
 	_listen()

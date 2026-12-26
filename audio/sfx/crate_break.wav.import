@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://d05evgewfkrjf"
-path="res://.godot/imported/eye_open.wav-62217b9233384445faa152c06729e4c5.sample"
+uid="uid://dkwb5wiwjv7oh"
+path="res://.godot/imported/crate_break.wav-cd01a52e408a2f20bf36fe5f51511aa8.sample"
 
 [deps]
 
-source_file="res://audio/sfx/eye_open.wav"
-dest_files=["res://.godot/imported/eye_open.wav-62217b9233384445faa152c06729e4c5.sample"]
+source_file="res://audio/sfx/crate_break.wav"
+dest_files=["res://.godot/imported/crate_break.wav-cd01a52e408a2f20bf36fe5f51511aa8.sample"]
 
 [params]
 

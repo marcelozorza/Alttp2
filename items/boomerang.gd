@@ -132,7 +132,7 @@ func _expired() -> bool:
 func _turn_back(bumped: bool) -> void:
 	_returning = true
 	if bumped:
-		Sfx.play(&"bone_clack", self)
+		Sfx.play(&"boomerang_bounce", self)
 		var tip := direction * TOUCH_SIZE - Vector2(0.0, _height())
 		OneShot.spawn(self, SPARK, &"clink", global_position + tip)
 
