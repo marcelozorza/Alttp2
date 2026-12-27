@@ -12,6 +12,9 @@ entradas (duas casas cada), "h" a porta da casa do Giorgino (duas casas) e "@" o
 De um prédio, só a fileira da porta barra. Por trás dele se passa, encoberto pela fachada
 (Marcelo, 2026-12-27: "A parte intransponível tem que ser só a base do prédio").
 
+Na água do rio e do lago o Giorgino entra e anda (Marcelo, 2026-12-27), e sai por qualquer
+margem. Quem barra é a mureta da ponte e, ao pé da cachoeira, as pedras.
+
 Objeto e mata barram, menos a casa com moita, que o Giorgino atravessa (pedido de Marcelo em
 2026-12-26). Por isso o que fecha um caminho nunca é moita.
 
@@ -35,7 +38,7 @@ MAP = [
     "##.....~~~~~.......,,........oooo..,,,##",
     "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
     "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
-    "##.....o77o........,,........~~~~.....##",
+    "##.....o77o........,,........oooo.....##",
     "##......,,,....o...,,...o..~~~~~.....###",
     "###oo...,,,........,,..~~~~~~~~......###",
     "##............~~~~~,,~~~~~~~~~..o44o..##",

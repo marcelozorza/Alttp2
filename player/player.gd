@@ -15,6 +15,7 @@ extends MomentumBody
 ## - belt (player/toolbelt.gd): os botões de item e as cargas;
 ## - leap (player/leap.gd): o pulo da mola, os degraus e o que muda no ar;
 ## - sprint (player/sprint.gd): a corrida e o fôlego, desligados por enquanto;
+## - wading (player/wading.gd): a água do mundo de fora, em que ele entra e anda;
 ## - art (player/player_art.gd): o desenho.
 ##
 ## A origem do nó fica no centro dos pés, e a colisão cobre só essa área.
@@ -150,6 +151,7 @@ var _falls_through := false
 @onready var belt: Toolbelt = $Toolbelt
 @onready var leap: Leap = $Leap
 @onready var sprint: Sprint = $Sprint
+@onready var wading: Wading = $Wading
 
 
 ## O personagem da cena em curso, ou null nas telas sem ele.
@@ -200,6 +202,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.KNOCKBACK:
 		_stay_in_room()
 	leap.fall(delta)
+	wading.follow(direction)
 	art.refresh()
 	_look_down()
 
@@ -408,7 +411,7 @@ func _steer(direction: Vector2, delta: float) -> void:
 		speed = sprint.speed
 	if sprint.is_tired():
 		speed = sprint.tired_speed
-	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self)
+	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self) * wading.pace()
 	if belt.is_flying():
 		speed *= belt.ears.speed_factor
 	if Clock.tick < _freeze_until_tick:
@@ -425,6 +428,8 @@ func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	if Leash.is_out(self) or Fusion.is_gliding(self):
 		return Vector2.ZERO
+	if wading.way != Vector2.ZERO:
+		return wading.way
 	return GameMath.snap_8(raw)
 
 
@@ -543,7 +548,7 @@ func _look_down() -> void:
 		queue_redraw()
 
 
-## A sombra. No pulo ela fica no chão enquanto o corpo sobe.
+## A sombra. No pulo ela fica no chão enquanto o corpo sobe. Dentro da água não há.
 func _draw() -> void:
-	if not is_dead() and state != State.FALL:
+	if not is_dead() and state != State.FALL and not wading.is_in:
 		GroundShadow.lay(self, _shadow())

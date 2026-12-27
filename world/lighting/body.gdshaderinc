@@ -66,6 +66,37 @@ const float faded = 0.0;
 instance uniform float faded = 0.0;
 #endif
 
+#ifndef STILL
+// A água do mundo de fora em quem anda dentro dela (player/wading.gd): a altura dela no mundo,
+// até onde o pelo está molhado, a partir da sola, quanto, e o tick. Zero em tudo é seco e em
+// terra.
+instance uniform vec4 soak = vec4(0.0);
+// Da origem de quem anda à sola, e a oval em que a água o corta, em pixels do mundo.
+const float SOLE = 8.0;
+const vec2 WAIST = vec2(10.0, 3.6);
+const float DENSITY = 1.5;
+// A cor do fundo, quanto dela banha a parte coberta e quanto dessa parte aparece, em degraus de
+// DEEP_STEP pixels.
+const vec3 DEEP_WATER = vec3(0.110, 0.247, 0.471);
+const float DROWNED = 0.55;
+const vec4 SEEN = vec4(0.62, 0.44, 0.28, 0.14);
+const float DEEP_STEP = 3.0;
+// O pelo molhado: o que sobra da cor dele, a largura de cada mecha, em pixels de arte, e quanto
+// umas escurecem mais que as outras. Em algumas a água brilha: em fios, logo abaixo da beira, e
+// em gotas que escorrem até o pé.
+const vec3 WET = vec3(0.58, 0.65, 0.77);
+const float LOCK = 2.0;
+const float LOCK_SHADE = 0.84;
+const vec3 GLEAM = vec3(0.863, 0.973, 0.984);
+const float SHEEN = 0.7;
+const float RUNNING = 0.22;
+varying vec2 own;
+
+float chance(float n) {
+	return fract(sin(n * 12.99) * 437.5);
+}
+#endif
+
 // O mapa de luz (world/lighting/lighting.gd), dividido por headroom, e o canto e o tamanho
 // da parte do mundo que ele cobre.
 uniform sampler2D glow : hint_default_black, filter_linear, repeat_disable;
@@ -82,6 +113,8 @@ void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy;
 #ifdef STILL
 	foot = stands ? (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xy : vec2(-9999.0);
+#else
+	own = VERTEX;
 #endif
 	level = level_under(foot);
 	// Duas luzes iguais em lados opostos se anulam, e quem anda de uma para a outra vê a
@@ -163,5 +196,39 @@ void fragment() {
 		color = mix(color, vec3(peak), 0.5 * clamp(tone - 1.0, 0.0, 0.6));
 		COLOR.rgb = mix(COLOR.rgb, color, force);
 	}
+#ifndef STILL
+	if (soak.z > 0.0) {
+		// Em pixels de arte: a mecha, e quanto deste pixel até a beira do molhado, que é
+		// desigual, uma altura em cada mecha.
+		vec2 pixel = floor(own * DENSITY);
+		float lock_at = floor(pixel.x / LOCK);
+		float edge = floor((SOLE - soak.y) * DENSITY + chance(lock_at) * 4.0);
+		float down = pixel.y - edge;
+		if (down >= 0.0) {
+			vec3 wet = COLOR.rgb * WET * (chance(lock_at + 7.0) < 0.4 ? LOCK_SHADE : 1.0);
+			// O brilho fica por cima do pelo claro, nunca do contorno.
+			if (COLOR.g > 0.35 && mod(pixel.x, LOCK) < 1.0) {
+				float trail = 26.0 + 14.0 * chance(lock_at + 3.0);
+				float drop = floor(mod(soak.w * RUNNING + trail * chance(lock_at + 5.0), trail));
+				bool runs = chance(lock_at + 1.0) < 0.36 && (down == drop || down == drop + 1.0);
+				bool hangs = chance(lock_at + 9.0) < 0.45 && down < 3.0 + 2.0 * chance(lock_at + 4.0);
+				wet = mix(wet, GLEAM, runs ? 1.0 : (hangs ? SHEEN : 0.0));
+			}
+			COLOR.rgb = mix(COLOR.rgb, wet, soak.z);
+		}
+	}
+	if (soak.x > 0.0) {
+		float side = clamp((at.x - foot.x) / WAIST.x, -1.0, 1.0);
+		float below = at.y - soak.x - WAIST.y * sqrt(1.0 - side * side);
+		if (below > 0.0) {
+			// Embaixo da água, o corpo ondula, azula e some para o fundo.
+			float lean = round(1.2 * sin(floor(at.y * DENSITY) * 0.8 - soak.w * 0.11));
+			vec4 seen = texture(TEXTURE, UV + vec2(lean * TEXTURE_PIXEL_SIZE.x, 0.0));
+			float depth = floor(below / DEEP_STEP);
+			float shown = depth < 1.0 ? SEEN.x : (depth < 2.0 ? SEEN.y : (depth < 3.0 ? SEEN.z : SEEN.w));
+			COLOR = vec4(mix(seen.rgb, DEEP_WATER, DROWNED), seen.a * shown);
+		}
+	}
+#endif
 	COLOR.a *= line > 0.5 ? 1.0 : 1.0 - faded;
 }

@@ -44,6 +44,11 @@ func bottom() -> float:
 	return global_position.y + size.y
 
 
+## A que distância do pé se pousa, em pixels, na ordem em que se tenta.
+func landings() -> Array[float]:
+	return [0.0]
+
+
 ## Degrau duplo: a face tem duas casas de altura.
 func is_tall() -> bool:
 	return size.y >= 64.0

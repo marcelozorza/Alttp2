@@ -361,6 +361,8 @@ def build():
     # A terra se espalha nos cantos em que uma trilha encontra a estrada.
     path |= ndimage.gaussian_filter(path.astype(np.float32), 7) > 0.56
     stage = L.cells("~")
+    # Ao pé da cachoeira quem barra são as pedras, e a água segue embaixo delas.
+    stage[L.CLIFF_ROW + 2, L.FALL[0] : L.FALL[1]] = True
     under_bridge = np.zeros_like(stage)
     under_bridge[L.BRIDGE_ROWS[0] : L.BRIDGE_ROWS[1], L.STAIR[0] : L.STAIR[1]] = True
     under_bridge[18, L.STAIR[0] : L.STAIR[1]] = False
@@ -395,7 +397,7 @@ def build():
     _flowers(t, inner & ~ndimage.binary_dilation(face, iterations=12))
     base = _waterfall(t, wet)
     _brow(t, head)
-    masonry.bridge(t, earth)
+    t.flood = water & ~masonry.bridge(t, earth)
     masonry.stairs(t)
     lane = np.zeros(SHAPE, bool)
     lane[:, L.STAIR[0] * T - 40 : L.STAIR[1] * T + 40] = True

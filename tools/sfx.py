@@ -751,6 +751,70 @@ def bush_rustle_3():
     return brush_past(1320.0, 4700.0, 0.59)
 
 
+def bubble(radius, rise):
+    """Bolha de ar presa na água, que é o que faz a água soar: quanto maior ela é, em milímetros, mais
+    grave canta e mais demora a calar. O tom sobe enquanto ela chega à tona."""
+    damping = 130.0 / radius + 228.0 * radius**-1.5
+    seconds = min(6.5 / damping, 0.25)
+    pitch = 3000.0 / radius * (1.0 + rise * damping * times(seconds))
+    return radius**1.2 * tone(pitch, seconds) * decay(seconds, 0.693 / damping) * np.clip(times(seconds) / 0.0008, 0.0, 1.0)
+
+
+def bubbles(seconds, count, small, large, when, lean=1.5, rise=0.1):
+    """Uma nuvem de bolhas, mais miúdas que graúdas. when leva um número de 0 a 1 ao instante de cada
+    uma, também de 0 a 1."""
+    out = np.zeros(samples(seconds))
+    near, far = small ** (1.0 - lean), large ** (1.0 - lean)
+    for _ in range(count):
+        radius = (near + (far - near) * _rng.random()) ** (1.0 / (1.0 - lean))
+        one = (0.2 + 0.8 * _rng.random() ** 2) * bubble(radius, rise * (0.4 + 1.4 * _rng.random()))
+        begin = samples(seconds * min(when(_rng.random()), 0.99))
+        end = min(begin + len(one), len(out))
+        out[begin:end] += one[: end - begin]
+    return out / np.max(np.abs(out))
+
+
+@recipe
+def splash():
+    """Cair na água: o tapa, o ar que afunda com o corpo e volta num gole, e a nuvem de bolhas, cerrada
+    no começo e rala no fim."""
+    cloud = bubbles(0.75, 240, 1.0, 8.0, lambda u: 0.02 + 0.9 * u**1.8)
+    slap = 0.4 * burst(0.05, 2600.0, 0.009)
+    jet = low(high(noise(0.4), 500.0), 4500.0) * attack_decay(0.4, 0.015, 0.045)
+    return finish(mix(cloud, slap, at(0.45 * gulp(170.0, 340.0, 0.12, 1.0), 0.05), 0.5 * jet))
+
+
+@recipe
+def splash_out():
+    """Sair da água: a que sobe junto com o corpo e a que escorre do pelo, gota a gota."""
+    lift = bubbles(0.25, 80, 0.9, 6.0, lambda u: 0.1 + 0.4 * (u + _rng.random()))
+    run = bubbles(0.5, 40, 0.7, 3.5, lambda u: 0.95 * u**1.2, 1.3, 0.2)
+    return finish(mix(lift, at(0.55 * run, 0.16)))
+
+
+def slosh(seconds, small, large):
+    """A água que o corpo empurra a cada passo."""
+    cloud = bubbles(seconds, 100, small, large, lambda u: 0.1 + 0.35 * (u + _rng.random()), 1.6)
+    return finish(low(cloud, 3500.0), 0.7)
+
+
+@recipe
+def wade():
+    """O Giorgino anda dentro da água. O som se repete com os passos, então tem três tomadas que se
+    revezam, como o da moita: esta, uma mais funda e uma mais clara."""
+    return slosh(0.36, 1.2, 8.0)
+
+
+@recipe
+def wade_2():
+    return slosh(0.4, 1.4, 9.5)
+
+
+@recipe
+def wade_3():
+    return slosh(0.33, 1.0, 7.0)
+
+
 @recipe
 def ears_flap():
     """Batida das orelhas de voo: um sopro curto de pano e um toque leve."""

@@ -43,6 +43,10 @@ const SOUNDS := {
 	&"land_strong": [-5.0, 0.05],
 	&"ledge_drop": [-9.0, 0.05],
 	&"bush_rustle": [-10.5, 0.06],
+	# A água do mundo de fora: cair nela, andar dentro e sair (player/wading.gd).
+	&"splash": [-5.0, 0.05],
+	&"wade": [-11.5, 0.06],
+	&"splash_out": [-6.0, 0.05],
 	&"fall": [-8.0, 0.0],
 	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
 	&"fall_through": [-9.0, 0.0],
@@ -236,6 +240,7 @@ const TAKES := {
 	&"boss_hit": 3,
 	&"wing_flap": 3,
 	&"bush_rustle": 3,
+	&"wade": 3,
 	&"hero_bark": 2,
 }
 

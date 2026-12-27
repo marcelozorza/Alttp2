@@ -109,6 +109,8 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Dungeon de teste** (2026-12-26). Fora do mundo e só no menu principal. A colina com a caverna saiu do mapa.
 - **Mundo** (2026-12-09). Do tamanho de antes, sem inimigos e no mesmo desenho das dungeons. Sem o totem de salvar no meio (2026-12-26). Do barranco se pula para baixo em qualquer ponto, e nada desenhado ali pode parecer barreira, salvo onde não há chão embaixo (2026-12-26).
 - **Moita do mundo** (2026-12-26). "No overworld em vez de parar na moita, ele passa por dentro e tem um som de folhas." Vale para toda moita e para o trigo em volta do moinho: "Não consigo passar dentro dele. Tem que ser possível." O que fecha um caminho é pedra, tronco ou cerca.
+- **Prédio do mundo** (2026-12-27). "Todos os quadrados que ele ocupa estão intransponíveis, né? Só a base dele tem que ser." "Isso acontece com todos os prédios." Ele passa por trás, encoberto, e o prédio não fica transparente: "Na realidade, não. Ele não fica transparente. Você sabe que você está atrás dele ali."
+- **Água do mundo** (2026-12-27). "Eu quero que ele possa cair na água dos peixes, na água do rio. Ele cai, tem um barulhinho e ele anda dentro. Depois ele sai e durante alguns segundos a parte de baixo dele está molhada." Molhado é pelo mais escuro e cinzento, em mechas, com fios de luz e gotas que escorrem. Azul por igual ele parecia de calça.
 
 ## Itens, HUD e mapa
 

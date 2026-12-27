@@ -224,7 +224,7 @@ func _paint(one: Footing) -> void:
 	var ground := one.place()
 	if _bright and not _bright.has(ChapterMap.cell_of(ground)):
 		return
-	var line := ground.y + drop
+	var line := ground.y + (0.0 if one.sunk > 0.0 else drop)
 	var flip := Transform2D(Vector2.RIGHT, Vector2.UP, Vector2(0.0, 2.0 * line))
 	# O pé fica no zero de quem desenha, e o shader mede a altura a partir dele.
 	var place := (flip * one.body.global_transform).translated_local(Vector2(0.0, one.foot))

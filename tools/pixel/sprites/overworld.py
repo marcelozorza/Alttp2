@@ -3,7 +3,7 @@ do moinho."""
 
 from functools import partial
 
-from .. import numerals, water
+from .. import numerals, wading, water
 from ..models import entrances
 from ..sheet import Ramp, Sheet, Still
 from ..world import layout, meadow, place, scenery
@@ -31,6 +31,17 @@ def _plates():
     return sheet
 
 
+def _wading():
+    """A água em volta de quem anda dentro dela. A do respingo vem em duas partes: os anéis,
+    embaixo do corpo, e a coroa, por cima."""
+    sheet = Sheet("wading", wading.SIZE, wading.FOOT)
+    sheet.run("rest", wading.rest, wading.RESTING, ticks=8)
+    sheet.run("tread", wading.tread, wading.STEPPING, ticks=4, loop=False)
+    for clip, draw in (("swell", wading.swell), ("plunge", wading.plunge), ("leave", wading.leave)):
+        sheet.run(clip, draw, wading.SPLASHING, ticks=3, loop=False)
+    return sheet.run("drip", wading.drip, wading.FALLING, ticks=3, loop=False)
+
+
 def items():
     sheets = [
         Still("world_ground", place.ground),
@@ -54,6 +65,7 @@ def items():
     turns = [lambda i=i: entrances.mill_blades(-i * 90 / 21, BLADES_PITCH) for i in range(21)]
     sheets.append(blades.clip("spin", turns, ticks=4))
     sheets.append(_plates())
+    sheets.append(_wading())
     drift = Sheet("cascade_mist", water.MIST_SIZE, water.MIST_FOOT, loose=True)
     sheets.append(drift.run("rise", water.mist, 16, 4))
     return sheets

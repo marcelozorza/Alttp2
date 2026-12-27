@@ -5,11 +5,12 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/cliff_test.tscn
 ##
 ## Em cada coluna do mapa, só pelos botões: andando contra a beira ele desce, sem item
-## nenhum. De volta para cima, só com a mola forte, onde há chão para pousar. E nenhum
-## lugar do mundo fica sem caminho até o início, para quem desce não ficar preso.
+## nenhum, também do lago para a frente da mina. De volta para cima, só com a mola forte, onde
+## há onde pousar, chão ou água. E nenhum lugar do mundo fica sem caminho até o início, para
+## quem desce não ficar preso.
 
 const JUMP := &"item_x"
-const WALKABLE := ".,@-"
+const WALKABLE := ".,@-~"
 ## Quadros até o mundo entrar, até descer e até um pulo inteiro acabar.
 const ENTER := 14
 const DROP := 60
@@ -113,7 +114,6 @@ func _check_up(what: String, tools: Array[int], climbs: bool) -> void:
 		await _frames(LEAP)
 		_release_all()
 		await _frames(LEAP)
-		# Ao pé do lago de cima não há onde pousar.
 		var expected := climbs and _is_open(top)
 		var above := _here().y <= top.y
 		_expect(

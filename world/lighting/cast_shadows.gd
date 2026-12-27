@@ -265,7 +265,7 @@ func _physics_process(_delta: float) -> void:
 
 func _draw() -> void:
 	for one: Footing in _near:
-		if one.is_shown():
+		if one.is_shown() and one.sunk == 0.0:
 			_lay(one)
 
 

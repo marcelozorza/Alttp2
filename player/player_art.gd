@@ -85,6 +85,8 @@ const STUCK_TICKS := 12
 const PUSH_HOLD := 6
 ## As poses de quem segura a carga: a que cresce, parado e andando, e a completa.
 const CHARGING: Array[StringName] = [&"brace", &"prowl", &"brim", &"stalk"]
+## Agachado, no pouso, a parte molhada do corpo fica mais perto do chão.
+const SQUAT := 0.6
 ## Tick de um gesto que não está em curso.
 const NEVER := -1000
 ## A sola das patas, a partir da origem dele.
@@ -122,6 +124,8 @@ var _thrown := 0
 ## Há quantos ticks ele abana a ventarola. Todo sopro começa com ela no alto, e o som dela
 ## (HandFan.SOUND_TICKS) sai de duas em duas abanadas.
 var _fanned := 0
+## O que a água fez com o corpo, como o shader já sabe (Wading.soak).
+var _soak := Vector4.ZERO
 ## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
 var _stuck := 0
 var _push_until := 0
@@ -203,6 +207,7 @@ func refresh() -> void:
 	var fades := _player.is_invincible() and not _player.is_dead()
 	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
 	Footing.fade(_body, FADED if fades else 1.0)
+	_show_water()
 	_show_lock()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
@@ -210,16 +215,29 @@ func refresh() -> void:
 
 
 ## No ar, o corpo sobe e cresce. O crescimento é por pixel de altura, então o
-## pulo da mola forte cresce mais. Caindo num buraco, ele encolhe até sumir.
+## pulo da mola forte cresce mais. Caindo num buraco, ele encolhe até sumir, e na água,
+## afunda até a barriga.
 func _place() -> void:
 	var height := _player.get_height()
 	lag = move_toward(lag, 0.0, CATCH_UP)
 	_grown_height = move_toward(_grown_height, height, 8.0)
-	position = Vector2(0.0, lag - height)
+	position = Vector2(0.0, lag - height + _player.wading.sunk)
 	scale = Vector2.ONE * (1.0 + jump_growth * _grown_height / _player.leap.jump_height)
 	if _player.state == Player.State.FALL:
 		scale *= PitFall.size_at(_fallen())
 		position += PitFall.shift(_player.global_position, _fallen(), BODY_MIDDLE)
+
+
+## A água que corta o corpo e o pelo que ela molhou.
+func _show_water() -> void:
+	var soak := _player.wading.soak()
+	if _clip == &"land":
+		soak.y *= SQUAT
+	if soak == _soak:
+		return
+	_soak = soak
+	_body.set_instance_shader_parameter(&"soak", soak)
+	Footing.sink(_body, _player.wading.sunk)
 
 
 ## Quanto da queda num buraco já passou, de 0 a 1.
@@ -433,7 +451,8 @@ func _pose_rest(goo: bool) -> void:
 		else:
 			_pose(&"brim", charged)
 		return
-	if not goo and _pose_habit(Clock.tick - _still_since):
+	# As manias são de quem tem as patas à vista.
+	if not goo and not _player.wading.is_in and _pose_habit(Clock.tick - _still_since):
 		return
 	_pose(&"idle", Clock.tick)
 	if not goo and Clock.tick % BLINK_EVERY < BLINK_TICKS and _toward.y >= 0.0:

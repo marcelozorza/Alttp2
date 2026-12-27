@@ -13,7 +13,14 @@ extends Node2D
 ## estava ao salvar.
 
 ## O que barra no mapa. A casa com moita ou trigo, não: o Giorgino passa por dentro dela.
-const SOLID := "#~o"
+const SOLID := "#o"
+## A água, em que ele entra e anda (player/wading.gd), e a ponte, com a mureta, que cobre metade
+## da casa de água do lado dela.
+const WATER := "~"
+const BRIDGE := ","
+const RAIL := 16.0
+## Até onde a borda do mapa barra quem está no rio.
+const BANK := 6.0
 ## O barranco no mapa, com esta altura em casas.
 const CLIFF := "^"
 const CLIFF_HEIGHT := 2
@@ -45,10 +52,12 @@ func _ready() -> void:
 		return SOLID.contains(map.tile(cell)) and not soft.has(cell)
 	MapWalls.build(map.cells.filter(bars), _walls)
 	_build_cliff()
+	_build_rails()
 	_build_cells()
 	_build_plates()
 	_player.restore(Progress.tools, Progress.max_health)
 	_place_player()
+	_player.wading.begin(_scenery.is_water)
 	_camera.make_current()
 	_camera.position = CameraFollow.centered(_player.global_position, map.area())
 	_camera.reset_smoothing()
@@ -58,6 +67,9 @@ func _physics_process(_delta: float) -> void:
 	if Progress.active:
 		Progress.run_ticks += 1
 	_camera.position = CameraFollow.pushed(_camera.position, _player.global_position, map.area())
+	for bomb: Bomb in get_tree().get_nodes_in_group("bombs"):
+		if _scenery.is_water(bomb.global_position):
+			bomb.sink()
 
 
 ## O barranco é um degrau de cada lado da escada: desce-se dele em qualquer casa, e com a
@@ -72,6 +84,20 @@ func _build_cliff() -> void:
 		cliff.position = ChapterMap.pixels_of(run).position
 		cliff.size = ChapterMap.pixels_of(run).size
 		add_child(cliff)
+
+
+## O que barra quem está na água: a mureta da ponte, dos dois lados, e a borda do mapa.
+func _build_rails() -> void:
+	for cell: Vector2i in map.find_all(WATER):
+		var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+		var rail := Vector2(RAIL, place.size.y)
+		if map.tile(cell + Vector2i.LEFT) == BRIDGE:
+			_walls.add_child(BoxShape.make(rail, place.position + rail / 2.0))
+		if map.tile(cell + Vector2i.RIGHT) == BRIDGE:
+			_walls.add_child(BoxShape.make(rail, place.end - rail / 2.0))
+		if cell.x == 0:
+			var edge := Vector2(BANK - rail.x / 2.0, place.get_center().y)
+			_walls.add_child(BoxShape.make(rail, edge))
 
 
 func _build_cells() -> void:

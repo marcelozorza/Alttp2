@@ -10,7 +10,7 @@ class_name WorldLayout
 ##
 ## OBJECTS são os objetos que podem ficar na frente do personagem: a
 ## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os
-## outros 93 já estão pintados no chão.
+## outros 92 já estão pintados no chão.
 ##
 ## PLANTS são as 614 plantas da relva e da água, que não barram ninguém:
 ## a sequência em world_props e o pé de cada uma, em x e y alternados.
@@ -45,7 +45,7 @@ const MAP := [
 	"##.....~~~~~.......,,........oooo..,,,##",
 	"##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
 	"##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
-	"##.....o77o........,,........~~~~.....##",
+	"##.....o77o........,,........oooo.....##",
 	"##......,,,....o...,,...o..~~~~~.....###",
 	"###oo...,,,........,,..~~~~~~~~......###",
 	"##............~~~~~,,~~~~~~~~~..o44o..##",
@@ -111,6 +111,7 @@ const OBJECTS := [
 	["oak_a", 1218, 304],
 	["oak_d", -6, 306],
 	["oak_b", 1268, 308],
+	["rock_a", 430, 314],
 	["bush_flower", 720, 314],
 	["bush_a", 848, 314],
 	["bush_b", 462, 316],

@@ -6,9 +6,10 @@ extends PlayTest
 ##
 ## Toda moita se atravessa sem perder velocidade, balança e faz barulho de folha com quem anda
 ## dentro dela, e cala com quem para ou pula. O trigo também. De cada prédio só a base barra, e
-## ele passa por trás, encoberto. Nada disso abre caminho para fora do mapa. E a câmera começa
-## a andar às casas certas da borda, nos quatro lados, com uma folga no meio em que ela fica
-## parada.
+## ele passa por trás, encoberto. No rio e no lago ele cai de qualquer margem, anda dentro com a
+## mesma velocidade, sai por onde entrou, sem perder vida, e fica molhado por alguns segundos.
+## Nada disso abre caminho para fora do mapa. E a câmera começa a andar às casas certas da
+## borda, nos quatro lados, com uma folga no meio em que ela fica parada.
 
 const JUMP := &"item_x"
 ## Quadros até o mundo entrar, e da caminhada que cruza meia moita.
@@ -39,6 +40,29 @@ const FIELD_WEST := Vector2i(32, 19)
 const FIELD_EAST := Vector2i(36, 19)
 const FIELD_CROSSING := 38
 
+## As margens: a casa de terra de onde ele entra na água, para que lado e o de volta.
+const BANKS: Array[Array] = [
+	["lago, pelo norte", Vector2i(9, 7), &"move_down", &"move_up"],
+	["lago, pelo oeste", Vector2i(5, 9), &"move_right", &"move_left"],
+	["lago, pelo leste", Vector2i(12, 8), &"move_left", &"move_right"],
+	["rio, pelo norte", Vector2i(15, 15), &"move_down", &"move_up"],
+	["rio, pelo sul", Vector2i(15, 19), &"move_up", &"move_down"],
+	["rio a leste da ponte, pelo norte", Vector2i(25, 14), &"move_down", &"move_up"],
+	["rio a leste da ponte, pelo sul", Vector2i(24, 18), &"move_up", &"move_down"],
+]
+## Os dois lados de cada mureta da ponte, com o botão que leva contra ela.
+const RAILS: Array[Array] = [
+	[Vector2i(18, 17), &"move_right"],
+	[Vector2i(19, 17), &"move_left"],
+	[Vector2i(20, 17), &"move_right"],
+	[Vector2i(21, 17), &"move_left"],
+]
+const WATER := "~"
+const RIVER := Vector2i(6, 18)
+## Quadros da margem ao meio da água, com a queda, e até ele parar de balançar nela.
+const DIP := 36
+const SETTLE := 40
+
 var _camera: Camera2D
 
 
@@ -54,8 +78,10 @@ func _run() -> void:
 	await _check_bushes()
 	await _check_wheat()
 	await _check_buildings()
-	_check_edges()
+	await _check_water()
+	await _check_edges()
 	await _check_camera()
+	await _check_return()
 	await _finish_checks("MUNDO")
 
 
@@ -160,25 +186,96 @@ func _check_buildings() -> void:
 		)
 
 
+# --- Água -----------------------------------------------------------------
+
+
+func _check_water() -> void:
+	await _go(NORTH)
+	var free := await _stroll()
+	var wading := _player.wading
+	for bank: Array in BANKS:
+		var start: Vector2i = bank[1]
+		await _go(start)
+		var health := _player.health
+		await _hold(bank[2], DIP)
+		await _frames(SETTLE)
+		_expect("%s: ele cai na água, até a barriga" % bank[0], _is_afloat())
+		Input.action_press(bank[3])
+		for _i: int in WALK_LIMIT:
+			await _frames(1)
+			if not wading.is_in and not _player.is_floating():
+				break
+		_release_all()
+		var back := (_here() - start).length() <= 1.0 and not wading.is_over_water()
+		_expect(
+			"%s: sai por onde entrou, sem perder vida" % bank[0], back and _player.health == health
+		)
+	await _frames(Wading.WET_TICKS / 2)
+	_expect("quem sai fica molhado", wading.soak().z > 0.0)
+	await _frames(Wading.WET_TICKS / 2)
+	_expect("e seca", wading.soak() == Vector4.ZERO)
+
+	await _go(RIVER)
+	await _frames(SETTLE)
+	var waded := await _stroll()
+	_expect("na água ele anda %.0f, e na estrada, %.0f" % [waded, free], _is_step(waded, free))
+	await _tap([JUMP], ENTER)
+	_expect("da água se pula com a mola", not wading.is_in and _player.is_airborne())
+	await _frames(SETTLE * 2)
+	_expect("e se cai nela de novo", _is_afloat())
+	for rail: Array in RAILS:
+		var cell: Vector2i = rail[0]
+		await _go(cell)
+		await _hold(rail[1], DIP)
+		_expect("a mureta da ponte barra na coluna %d" % cell.x, _here() == cell)
+	var bomb := Bomb.new()
+	_scene().add_child(bomb)
+	bomb.global_position = _center(RIVER)
+	await _frames(2)
+	_expect("a bomba afunda", not is_instance_valid(bomb))
+
+
+## Dentro da água, sem balançar mais.
+func _is_afloat() -> bool:
+	return _player.wading.is_in and is_equal_approx(roundf(_player.wading.sunk), Wading.DEPTH)
+
+
+## Quem salvou dentro da água continua dentro dela.
+func _check_return() -> void:
+	Progress.return_spot = _center(RIVER)
+	Flow.go_to_overworld(get_tree())
+	await _frames(ENTER)
+	_player = Player.find(get_tree())
+	_expect("a partida salva na água continua nela", _here() == RIVER and _is_afloat())
+
+
 # --- Bordas ---------------------------------------------------------------
 
 
-## Quem anda para todo lado, a partir do início, não chega à borda do mapa.
+## Quem anda para todo lado, a partir do início, só chega à borda do mapa pelo rio, que barra
+## antes dela.
 func _check_edges() -> void:
 	var map: ChapterMap = _scene().get("map")
 	var seen: Dictionary[Vector2i, bool] = {map.find("@"): true}
 	var queue: Array[Vector2i] = [map.find("@")]
+	var whole := Rect2i(Vector2i.ZERO, Vector2i(map.width, map.height))
 	while queue:
 		var cell: Vector2i = queue.pop_back()
 		for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
 			var next := cell + way
-			if not seen.has(next) and not _bars(next):
+			if whole.has_point(next) and not seen.has(next) and not _bars(next):
 				seen[next] = true
 				queue.append(next)
-	var inside := Rect2i(Vector2i.ZERO, Vector2i(map.width, map.height)).grow(-1)
+	var inside := whole.grow(-1)
+	var rim := seen.keys().filter(func(cell: Vector2i) -> bool: return not inside.has_point(cell))
 	_expect(
-		"%d casas ao alcance, nenhuma na borda" % seen.size(), seen.keys().all(inside.has_point)
+		"%d casas ao alcance, e na borda só as do rio %s" % [seen.size(), rim],
+		rim.all(func(cell: Vector2i) -> bool: return map.tile(cell) == WATER)
 	)
+	for cell: Vector2i in rim:
+		await _go(cell)
+		await _hold(&"move_left", DIP)
+		_expect("na linha %d ele não sai do mapa" % cell.y, _player.area().position.x >= 0.0)
 
 
 ## Verdadeiro na casa em que há parede, pela física.

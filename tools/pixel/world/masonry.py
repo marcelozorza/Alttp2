@@ -116,12 +116,13 @@ def _render(t, model, size, foot, top):
 
 def bridge(t, earth):
     """A ponte, com a sombra dela na água. earth é o chão de antes do rio, que entra nas
-    lajes pelas duas pontas."""
+    lajes pelas duas pontas. Devolve onde há pedra."""
     deck = _deck(t, earth)
     stone = _render(t, _bridge_guards(), (190, 260), (95, 50), NORTH)
     _shade_river(t, stone, deck)
     _shade_land(t, stone, (NORTH, SOUTH))
     _foam(t, stone)
+    return stone | deck
 
 
 def _deck(t, earth):

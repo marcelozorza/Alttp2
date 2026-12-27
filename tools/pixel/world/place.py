@@ -35,7 +35,8 @@ GAPS_FROM = 0.79
 # Quantos pixels de arte tem cada ponto dos mapas que o jogo lê, o da sombra e o do
 # chão fofo.
 MAP_STEP = 8
-# As rampas de cada chão em que a pata marca, na ordem de world/overworld/scenery.gd.
+# As rampas de cada chão em que a pata marca, na ordem de world/overworld/scenery.gd, onde a
+# água vem depois deles.
 SOILS = (("dirt",), ("ice", "ice_floor"), ("keep_floor",), ("tan",))
 
 
@@ -140,7 +141,7 @@ def split():
     for name, x, y in everything:
         low_x, low_y, high_x, high_y = picture(name)[2]
         boxes.append((x + low_x, y + low_y, x + high_x, y + high_y))
-    walk = np.argwhere(L.cells(".,@-"))
+    walk = np.argwhere(L.cells(".,@-~"))
     # A moita balança quando alguém passa por dentro dela.
     loose = [name.startswith("bush") for name, _x, _y in everything]
     for i, (name, x, y) in enumerate(everything):
@@ -277,12 +278,14 @@ def shade_map():
 
 
 def soil_map():
-    """O chão fofo numa imagem pequena, para as pegadas. A transparência vai de nenhuma,
-    onde nada marca, à do último chão de SOILS, em partes iguais."""
+    """O chão fofo e a água numa imagem pequena, para as pegadas e para quem entra nela. A
+    transparência vai de nenhuma, onde nada marca, à da água, em partes iguais."""
     t = terrain.build()
     parts = [_shares(np.isin(t.ramp, [canvas.NAMES.index(name) for name in names]) & ~t.hard) for names in SOILS]
-    kinds = np.select([part > 0.6 for part in parts], range(1, len(SOILS) + 1), 0)
-    return _coded(kinds / len(SOILS))
+    water = len(SOILS) + 1
+    kinds = np.select([part > 0.6 for part in parts], range(1, water), 0)
+    kinds[_shares(t.flood) > 0.5] = water
+    return _coded(kinds / water)
 
 
 def _shares(mask):

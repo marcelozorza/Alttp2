@@ -22,10 +22,12 @@ const FLAME := preload("res://art/campfire_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
 const SHADE := preload("res://art/world_shade.res")
 const BURROW := preload("res://art/den_burrow.res")
-## O chão em que a pata marca: a transparência diz qual dos SOILS é, do primeiro ao
-## último em partes iguais (tools/pixel/world/place.py).
+## O chão em que a pata marca e a água em que se entra: a transparência diz qual dos SOILS é, do
+## primeiro ao último em partes iguais (tools/pixel/world/place.py).
 const SOIL := preload("res://art/world_soil.res")
-const SOILS: Array[StringName] = [PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand"]
+const SOILS: Array[StringName] = [
+	PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand", PawPrints.WATER
+]
 ## Do canto do desenho da toca do coelho à porta dela, no pé do barranco.
 const BURROW_DOOR := Vector2(14.0, 14.0)
 ## Meio do pé da cascata, onde a névoa nasce.
@@ -94,8 +96,14 @@ func _draw() -> void:
 
 
 func _soil_at(point: Vector2) -> StringName:
-	var part := point / GROUND.get_size() * Vector2(_soil.get_size())
+	var size := Vector2(_soil.get_size())
+	var part := (point / GROUND.get_size() * size).clamp(Vector2.ZERO, size - Vector2.ONE)
 	return SOILS[roundi(_soil.get_pixelv(part).a * (SOILS.size() - 1))]
+
+
+## Se naquele ponto se cai na água. A face do barranco da margem conta.
+func is_water(point: Vector2) -> bool:
+	return _soil_at(point) == PawPrints.WATER
 
 
 ## Põe os objetos, as plantas e os bichos de WorldLayout na camada dos personagens.

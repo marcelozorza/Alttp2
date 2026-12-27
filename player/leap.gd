@@ -101,6 +101,13 @@ func drop_from(top: float) -> void:
 	_landing = &"land_deep"
 
 
+## Um pulinho sem a mola, com que ele entra na água e sai dela. Quem o vê e ouve é a água
+## (player/wading.gd).
+func hop(rise: float) -> void:
+	_speed = 4.0 * sqrt(_peak * rise) / _air_time
+	_landing = &""
+
+
 ## Gravidade do pulo, calculada para que a altura e o tempo no ar sejam os
 ## exportados para a mola em uso.
 func fall(delta: float) -> void:
@@ -128,9 +135,10 @@ func touch_down() -> void:
 		_touch(TOUCHDOWN, &"land")
 
 
-## A poeira e o som das patas saem juntos. Sobre um buraco, ele cai, e não há pouso.
+## A poeira e o som das patas saem juntos. Sobre um buraco, ele cai, e não há pouso. O do
+## pulinho da água não faz nenhum dos dois.
 func _touch(places: Array[Vector2], sound: StringName) -> void:
-	if _is_over_floor():
+	if sound and _is_over_floor():
 		_raise_dust(places)
 		Sfx.play(sound)
 
@@ -139,10 +147,12 @@ func _soles() -> Vector2:
 	return _player.global_position + Vector2(0.0, PlayerArt.SOLE)
 
 
-## Diz se há piso embaixo dele. O mundo aberto não tem buraco.
+## Diz se há piso embaixo dele. O mundo aberto não tem buraco, mas tem água.
 func _is_over_floor() -> bool:
 	var chapter := Chapter.find(get_tree())
-	return not chapter or chapter.map.is_firm(ChapterMap.cell_of(_player.global_position))
+	if not chapter:
+		return not _player.wading.is_over_water()
+	return chapter.map.is_firm(ChapterMap.cell_of(_player.global_position))
 
 
 ## Poeira rasteira, da cor do piso. Sobre um buraco não há piso.
@@ -178,7 +188,9 @@ func try_ledge(direction: Vector2, delta: float) -> void:
 		if _player.has_tool(Item.Id.SPRING) and height >= ledge.step_height():
 			_cross_ledge(ledge.top() - feet_half - 2.0, -ledge.step_height())
 	else:
-		_cross_ledge(ledge.bottom() + feet_half + 2.0, ledge.step_height())
+		for far: float in ledge.landings():
+			if _cross_ledge(ledge.bottom() + feet_half + 2.0 + far, ledge.step_height() + far):
+				return
 
 
 ## No ar, troca de camada para passar por cima dos inimigos. De volta ao chão,
@@ -198,7 +210,8 @@ func _set_passing_enemies(passing: bool) -> void:
 	_player.collision_mask = Layers.SCENERY if passing else Layers.SCENERY | Layers.ENEMY
 
 
-func _cross_ledge(target_y: float, height_change: float) -> void:
+## Diz se achou onde pousar.
+func _cross_ledge(target_y: float, height_change: float) -> bool:
 	for offset: int in LEDGE_SEARCH:
 		var target := Vector2(_player.global_position.x + offset, target_y)
 		if _feet_fit(target, _player.collision_mask):
@@ -208,7 +221,8 @@ func _cross_ledge(target_y: float, height_change: float) -> void:
 			_player.art.lag = drawn_before - (_player.global_position.y - height)
 			if height_change > 0.0:
 				Sfx.play(&"ledge_drop")
-			return
+			return true
+	return false
 
 
 ## Diz se os pés caberiam na posição, sem encostar em nada destas camadas.

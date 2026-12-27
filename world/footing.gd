@@ -32,6 +32,8 @@ var base := 0.0
 var casts := true
 ## Quanto do corpo aparece (fade).
 var solid := 1.0
+## Quanto dele está embaixo da água, em pixels, com a linha dela no pé (sink).
+var sunk := 0.0
 ## O maior lado do corpo no primeiro quadro que a sombra dele mostrou, ou zero antes disso. O
 ## quadro muda de tamanho a cada pose, e a força da sombra não pode mudar com ele.
 var heft := 0.0
@@ -117,6 +119,12 @@ static func shade_apart(node: Node2D) -> void:
 static func fade(node: Node2D, amount: float) -> void:
 	_of(node).solid = amount
 	node.set_instance_shader_parameter(&"faded", 1.0 - amount)
+
+
+## Diz quanto do corpo de node, já inscrito, a água cobre. Dentro dela ele não faz sombra, e o
+## reflexo começa onde ela o corta.
+static func sink(node: Node2D, depth: float) -> void:
+	_of(node).sunk = depth
 
 
 ## Tira do chão quem entrou num buraco, até ele se desenhar com paint de novo.

@@ -87,6 +87,13 @@ func fall_into_hole() -> void:
 	queue_free()
 
 
+## Cai na água do mundo de fora: o pavio se apaga, e ela some num respingo.
+func sink() -> void:
+	remove_from_group("bombs")
+	Wading.splash(self, global_position)
+	queue_free()
+
+
 func _explode() -> void:
 	Sfx.play(&"explosion", self)
 	for body: PhysicsBody2D in get_collision_exceptions():
