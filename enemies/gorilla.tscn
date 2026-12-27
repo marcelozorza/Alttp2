@@ -30,6 +30,7 @@ position = Vector2(0, -6)
 script = ExtResource("art")
 sheet = ExtResource("core")
 bar_width = 72.0
+shadow_at_origin = true
 bar_color = Color(0.894, 0.341, 0.31, 1)
 
 [node name="Base" type="CollisionShape2D" parent="."]

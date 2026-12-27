@@ -29,8 +29,8 @@ const SHADOW_SHARE := 0.86
 ## Largura da barra de vida.
 @export_range(8.0, 96.0, 1.0) var bar_width := 26.0
 @export var bar_color := Color("#6fcf5f")
-## A sombra tem o meio na origem, e não debaixo dos pés: vale para quem voa e para o
-## espantalho, que se apoia numa vara.
+## A sombra tem o meio na origem, e não debaixo dos pés: vale para quem voa, para o
+## espantalho, que se apoia numa vara, e para o gorila, que se apoia nos punhos.
 @export var shadow_at_origin := false
 ## Anda aos pulos: o chão é o da pose de cansaço, porque andando o corpo todo sai dele.
 @export var hops := false
