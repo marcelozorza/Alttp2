@@ -145,68 +145,66 @@ def _fishbone(x, y):
     return (np.abs(y) < 0.07) & (np.abs(x) < 0.9) | ribs | head | tail
 
 
-def guard(x, y, size):
-    """Cara de cão de orelhas em pé, com y para baixo: a cabeça, as partes claras dela, os
-    olhos, o focinho com a boca e os dentes."""
+# Os dedos da mão do gorila, com o polegar curto por último: de onde saem, até onde vão e a
+# grossura nas duas pontas.
+FINGERS = (
+    ((-0.42, 0.00), (-0.62, -0.44), 0.200, 0.175),
+    ((-0.14, -0.08), (-0.20, -0.66), 0.205, 0.180),
+    ((0.17, -0.08), (0.23, -0.64), 0.205, 0.180),
+    ((0.45, 0.02), (0.64, -0.38), 0.195, 0.170),
+    ((-0.46, 0.50), (-0.82, 0.26), 0.180, 0.155),
+)
+
+
+def _finger(x, y, start, end, thick, thin):
+    """Um dedo que afina de start até end."""
+    dx, dy = end[0] - start[0], end[1] - start[1]
+    along = np.clip(((x - start[0]) * dx + (y - start[1]) * dy) / (dx * dx + dy * dy), 0, 1)
+    return np.hypot(x - start[0] - along * dx, y - start[1] - along * dy) < thick + (thin - thick) * along
+
+
+def ape_hand(x, y, size):
+    """A palma aberta de um gorila, com y para baixo: a mão inteira e as almofadas dela."""
     x, y = x / size, y / size
-    side = np.abs(x)
-    head = (x / 0.60) ** 2 + ((y + 0.04) / 0.52) ** 2 < 1
-    head |= (side < 0.42 - np.clip(y - 0.5, 0, 1) * 0.35) & (y > 0) & (y < 0.90)
-    up = np.clip((y + 1.12) / 0.86, 0, 1)
-    ear = (y > -1.12) & (y < -0.2) & (side > 0.50 - 0.34 * up) & (side < 0.52 + 0.10 * up)
-    inner = (y > -0.80) & (y < -0.46) & (side > 0.52 - 0.18 * up) & (side < 0.51)
-    light = inner | (np.hypot(side - 0.24, (y + 0.28) * 1.2) < 0.10)
-    light |= (side > 0.13) & (side < 0.44 - np.abs(y - 0.40) * 0.35) & (y > 0.16) & (y < 0.70)
-    eyes = (np.abs(y + 0.02 + (side - 0.28) * 0.5) < 0.10) & (np.abs(side - 0.28) < 0.12)
-    dark = (side < 0.20) & (y > 0.38) & (y < 0.54)
-    fangs = (np.abs(side - 0.24) < 0.055) & (y > 0.72) & (y < 0.90)
-    return head | ear, light, eyes, dark, fangs
+    whole = (np.abs(x) / 0.62) ** 2.6 + (np.abs(y - 0.38) / 0.52) ** 2.6 < 1
+    pads = (x / 0.40) ** 2 + ((y - 0.13) / 0.13) ** 2 < 1
+    pads |= ((x + 0.22) / 0.19) ** 2 + ((y - 0.56) / 0.24) ** 2 < 1
+    pads |= ((x - 0.24) / 0.17) ** 2 + ((y - 0.58) / 0.22) ** 2 < 1
+    for start, end, thick, thin in FINGERS:
+        whole |= _finger(x, y, start, end, thick, thin)
+        for low, high in ((0.40, 0.52), (0.94, 1.0)):
+            joints = [[a + (b - a) * k for a, b in zip(start, end)] for k in (low, high)]
+            pads |= _finger(x, y, *joints, 0.105, 0.100)
+    return whole, pads & whole
 
 
-def three_heads(spec):
-    """O mosaico do salão das ruínas: as três cabeças do cão que mora ali, cada uma na sua
-    roda, com pedaços que o tempo levou. As cores são lavadas, para o cão de verdade, que é
-    preto, se destacar em cima delas. A cara do meio, em que ele dorme, já perdeu a cor: com
-    os olhos vermelhos e o focinho laranja das outras duas, ela parecia uma quarta cabeça
-    embaixo das patas dele."""
-    c, seed = Canvas((ROUND[0], 12 * T)), spec["seed"] + 440
-    wheels = ((-186, 6, 90), (186, 6, 90), (0, 0, 126))
+def great_hand(spec):
+    """O mosaico do salão das ruínas: a mão espalmada do gorila que mora ali, numa roda de folhas,
+    com pedaços que o tempo levou. As cores são lavadas, para o gorila de verdade, que é escuro,
+    se destacar em cima delas."""
+    c, seed = Canvas(ROUND), spec["seed"] + 440
+    # No meio, as pedrinhas vão em fiadas, e na roda, em volta dela.
     row = np.floor(c.y / 6)
-    cells = (row + 60) * 1000 + np.floor((c.x + (row % 2) * 3) / 6) + 200
-    radius, wheel = np.full(c.shape, 1e3), np.zeros(c.shape, int)
-    for i, (x, y, reach) in enumerate(wheels):
-        r = np.hypot(c.x - x, c.y - y)
-        inside = r < reach
-        radius[inside], wheel[inside] = (reach - r)[inside], i + 1
-        ring = (r / 7).astype(int)
-        count = np.maximum(6, ring * 6)
-        wedge = ((np.arctan2(c.y - y, c.x - x) / math.tau % 1 * count + (ring % 2) * 0.5) % count).astype(int)
-        rim = inside & (reach - r < 28)
-        cells[rim] = (200000 * (i + 1) + ring * 400 + wedge)[rim]
-    middle, tone_of, loose = stones(c, seed, cells, 0.17)
+    laid = (row + 60) * 1000 + np.floor((c.x + (row % 2) * 3) / 6) + 200
+    ring = (c.r / 6.4).astype(int)
+    count = np.maximum(6, ring * 6)
+    wedge = ((c.a / math.tau * count + (ring % 2) * 0.5) % count).astype(int)
+    middle, tone_of, loose = stones(c, seed, np.where(c.r > 92, 200000 + ring * 400 + wedge, laid), 0.15)
     mostly = lambda mask: middle(mask.astype(float)) > 0.5
-    edge = np.minimum(c.shape[1] / 2 - np.abs(c.x), c.shape[0] / 2 - np.abs(c.y))
-    # As beiradas se soltam primeiro, e as caras, por último.
-    kept = (loose + np.clip(40 - edge, 0, 40) * 0.004 - np.clip(middle(np.minimum(radius, 200)) - 14, 0, 30) * 0.005 * (wheel > 0) < 0) & (edge > 1)
+    edge = middle(np.maximum(148.0 - c.r, -9))
+    # A beirada se solta primeiro, e a mão, por último.
+    kept = (loose + np.clip(34 - edge, 0, 34) * 0.004 - np.clip(edge - 50, 0, 40) * 0.003 < 0) & (edge > 0)
     c.fill(kept, tone_of(4), "moss_floor")
-    border = middle(edge)
-    c.fill(kept & (border < 7), tone_of(1), "teal")
-    c.fill(kept & (border >= 13) & (border < 19), tone_of(2), "brown")
-    lozenge = (np.abs((np.abs(c.x) + 12) % 48 - 24) + np.abs(np.abs(c.y) - 122)) < 13
-    c.fill(kept & mostly(lozenge) & (wheel == 0), tone_of(2), "teal")
-    far = middle(np.minimum(radius, 200))
-    c.fill(kept & mostly(wheel > 0), tone_of(4), "slate")
-    c.fill(kept & (wheel > 0) & (far < 7), tone_of(1), "teal")
-    c.fill(kept & (wheel > 0) & (far >= 7) & (far < 14), tone_of(4), "moss_floor")
-    c.fill(kept & (wheel > 0) & (far >= 14) & (far < 21), tone_of(2), "teal")
-    # As partes claras, os olhos, a boca e os dentes.
-    painted = ((4, "brown"), (2, "red"), (2, "moss_wall"), (4, "bone"))
-    faded = ((4, "moss_floor"), (1, "moss_wall"), (2, "moss_wall"), (5, "moss_floor"))
-    for (x, y, reach), colors in zip(wheels, (painted, painted, faded)):
-        head, *marks = guard(c.x - x, c.y - y - reach * 0.06, reach * 0.71)
-        c.fill(kept & mostly(head), tone_of(3), "moss_floor")
-        for mark, (index, ramp) in zip(marks, colors):
-            c.fill(kept & mostly(mark), tone_of(index), ramp)
+    for low, high, index, ramp in ((0, 7, 1, "teal"), (14, 20, 2, "teal"), (20, 50, 3, "slate"), (50, 57, 2, "teal")):
+        c.fill(kept & (edge >= low) & (edge < high), tone_of(index), ramp)
+    # As folhas, uma atrás da outra, com uma metade na luz.
+    along, off = c.a / math.tau * 12 % 1.0, c.r - 113.0
+    leaf = np.abs(off) < 13.0 * np.sin(np.clip((along - 0.06) / 0.88, 0, 1) * math.pi) ** 0.8
+    c.fill(kept & mostly(leaf), tone_of(3), "moss_wall")
+    c.fill(kept & mostly(leaf & (off < 0)), tone_of(4), "moss_wall")
+    whole, pads = ape_hand(c.x, c.y + 2, 88.0)
+    c.fill(kept & mostly(whole), tone_of(2), "slate")
+    c.fill(kept & mostly(pads), tone_of(4), "slate")
     c.fill(kept & ~np.roll(kept, 1, 0), 1, "moss_floor")
     return c.image
 
@@ -353,7 +351,7 @@ ARENAS = {
     "stone": rosette,
     "castle": worn(mirror, LIGHTER),
     "ice": nest,
-    "moss": worn(three_heads, LIGHTER),
+    "moss": worn(great_hand, LIGHTER),
     "keep": runner,
     "kennel": worn(tether, LIGHTER),
     "windmill": swirl,

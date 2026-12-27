@@ -9,7 +9,7 @@ import numpy as np
 
 from .. import glass, palette
 from ..sdf import Material, Model
-from . import hound
+from . import gorilla
 from .furniture import HOLLOW, aged, sitting_hound
 from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, grain
 
@@ -510,40 +510,53 @@ def _drifts(m):
         m.ball((x, y, z), (wide, 4.2, 7.0), SNOW, blend=3)
 
 
-def _idol():
-    """O Cérbero em pedra, com o mesmo formato do de carne."""
-    stone, pale = _overgrown(0.10, -99.0, 1.6), Material("moss_wall", shift=0.20)
-    coat = hound.Coat(stone, pale, stone, pale, {"y": palette.RAMPS["gold"][4], "k": palette.RAMPS["moss_wall"][0]}, folded=False)
-    coat.nose = Material("moss_wall", shift=-0.30)
-    return coat
-
-
-def feeding_altar():
-    """O altar das ruínas onde se dava de comer ao cão de três cabeças: um frontão com as
-    três em relevo e uma tigela para cada uma."""
+def gorilla_idol():
+    """O ídolo das ruínas: um gorila de pedra que sai da parede da cintura para cima, partiu a viga
+    ao meio e apoia os punhos no degrau. De cada lado, uma tigela com os cocos que lhe davam."""
     m = Model()
     m.hole = 0.0
     stone, pale = _overgrown(0.04, 3.0, 0.9), _overgrown(0.13, 0.0, 2.4)
-    dark, idol = Material("moss_wall", shift=-0.24), _idol()
     for low, high, half, front in ((0, 5, 104, 22), (5, 10, 98, 14)):
         m.box((0, (low + high) / 2, front - 16), (half, (high - low) / 2, 16), stone, round=0.9)
-    m.box((0, 32, -13), (92, 22, 2), dark, round=0.5)
-    for x in (-89, -31, 31, 89):
+    m.box((0, 32, -13), (92, 22, 2), Material("moss_wall", shift=-0.24), round=0.5)
+    for x in (-89, -63, 63, 89):
         with m.push((x, 10, -6)):
             _fluted(m, 38, pale, 7.4)
-    # A viga, partida perto da ponta, e as três cabeças em cima dela.
-    m.box((-20, 51.6, -7), (80, 4.4, 8), stone, round=0.8)
-    m.box((78, 50.8, -7), (17, 4.2, 8), stone, rot=(0, 0, -3), round=0.8)
-    m.box((-14, 57.0, -6), (88, 1.7, 9.4), pale, round=0.7)
-    for x, size, turn in ((-60, 0.84, -10), (0, 0.97, 0), (60, 0.84, 10)):
-        m.box((x, 60.0, -7), (15 * size, 2.0, 8), stone, round=0.8)
-        with m.push((x, 60 + 12.6 * size, -7), (6, turn, 0), scale=size):
-            hound.head(m, idol, "angry", 0.0)
-    for x, size in ((-61, 0.90), (0, 1.12), (61, 0.90)):
-        with m.push((x, 10, 5), scale=size):
-            _stone_bowl(m)
+    for beam, half, slab, wide, lean in ((-70, 33, -73, 28, -2), (71, 32, 78, 24, 3)):
+        m.box((beam, 51.6, -7), (half, 4.4, 8), stone, rot=(0, 0, lean), round=0.8)
+        m.box((slab, 57.6, -6), (wide, 1.7, 9.4), pale, rot=(0, 0, lean), round=0.7)
+    hide = gorilla.Hide.idol(_carved_fur(0.06, 1.6), Material("moss_wall", shift=0.18), Material("moss_wall", shift=0.04))
+    m.ball((0, 30, -10), (33, 25, 14), hide.trunk)
+    for s in (-1, 1):
+        m.ball((s * 31, 40, -7), (16, 15, 13), hide.coat, blend=5)
+        m.ball((s * 12, 32, 0), (14, 12, 8), hide.coat, blend=3)
+        m.limb((s * 38, 38, -4), (s * 47, 27, 5), 12, 10, hide.coat, blend=4)
+        m.limb((s * 47, 27, 5), (s * 42, 20, 10), 10, 10.5, hide.coat, blend=4)
+        gorilla.fist(m, hide, (s * 40, 16.6, 12), s)
+        with m.push((s * 76, 8, 11), scale=0.64):
+            _coconut_bowl(m)
+    with m.push((0, 57, 4), (15, 0, 0), scale=1.12):
+        gorilla.head(m, hide, "stern", 0.0)
     _hanging_vines(m)
     return m
+
+
+def _carved_fur(shift, seed):
+    """Pedra do ídolo: o pelo em talhos curtos e desencontrados, lascas, e o musgo que assentou na
+    cabeça e nos ombros."""
+
+    def paint(_local, model, _part):
+        x, y, z = model.T
+        chip = np.sin(x * 0.61 + seed) * np.sin(y * 0.53 + z * 0.4 + seed * 1.7) + 0.4 * np.sin(x * 1.7 + y * 1.3)
+        ragged = 3.0 * np.sin(x * 0.19 + seed * 3) + 1.8 * np.sin(x * 0.47 + z * 0.3 + seed) + 0.9 * np.sin(x * 1.3 + seed)
+        ragged += 2.6 * np.sin(x * 0.9 + z * 0.5 + seed * 5) * np.sin(z * 0.7 + seed)
+        green = (np.abs(x + 9.0) < 9.0 + ragged * 0.6) & (y > 78.0 + ragged)
+        green |= (np.abs(x) > 24.0) & (y > 47.0 + ragged) & (y < 62.0)
+        row = np.floor(y / 7.0)
+        cut = (np.abs((x + (row % 2) * 3.5) % 7.0 - 3.5) < 0.8) & (y % 7.0 > 2.6)
+        return {"green": green}, np.select([green, cut, chip > 0.98], [-0.26, -0.17, -0.12], 0.0).astype(np.float32)
+
+    return Material("moss_wall", shift=shift, paint=paint)
 
 
 def _overgrown(shift, height, seed):
@@ -572,28 +585,23 @@ def _fluted(m, high, material, radius):
     m.box((0, high - 1.4, 0), (radius + 2.8, 2.0, radius + 0.8), material, round=0.8)
 
 
-def _stone_bowl(m):
-    """Tigela larga de pedra, cheia de ossos."""
+def _coconut_bowl(m):
+    """Tigela larga de pedra, cheia de cocos."""
     rim, body = _overgrown(0.16, 0.0, 3.1), _overgrown(0.02, 2.0, 1.2)
     m.cylinder((0, 2.0, 0), 11.0, 2.0, body, top=9.0, round=0.8)
     m.cylinder((0, 7.6, 0), 11.0, 4.0, body, top=20.0, round=1.0)
     m.cylinder((0, 12.4, 0), 20.6, 1.7, rim, round=0.8)
     m.cylinder((0, 13.2, 0), 17.6, 1.2, Material("moss_wall", shift=-0.40, contrast=0.2), round=0.4)
-    for x, y, z, turn, lean, long in ((-7, 15.4, 2, 24, 12, 10), (6, 15.8, -3, -36, -8, 11), (1, 18.4, 3, 6, 26, 10), (-3, 19.4, -4, 70, -20, 8)):
-        with m.push((x, y, z), (0, turn, lean)):
-            m.limb((-long, 0, 0), (long, 0, 0), 1.7, 1.7, BONE)
-            for end in (-1, 1):
-                m.ball((end * long, 1.3, 0.8), 2.4, BONE)
-                m.ball((end * long, -1.1, -0.8), 2.2, BONE)
-    m.ball((-1, 20.0, 5.0), (5.4, 4.8, 4.8), BONE)
-    for side in (-1, 1):
-        m.stamp((-1 + side * 2.2, 20.4, 9.2), ["kk", "kk"], {"k": palette.RAMPS["bone"][0]}, depth=6)
+    for i, (x, y, z, size) in enumerate(((-10, 16.4, -2, 6.6), (3, 16.8, -7, 6.4), (12, 16.2, -1, 6.2), (-3, 17.0, 6, 6.8), (8, 16.4, 8, 6.0), (1, 23.6, 0, 6.4))):
+        m.ball((x, y, z), size, Material("tan", shift=-0.20 - 0.10 * (i % 2), contrast=1.1))
+        for dx, dy in ((-1.6, 2.2), (1.6, 2.2), (0, -0.4)):
+            m.stamp((x + dx, y + dy, z + size), ("k",), {"k": palette.RAMPS["tan"][0]}, normal=(0, 0.2, 1), depth=4)
 
 
 def _hanging_vines(m):
     """Trepadeira que desce do frontão."""
     leaf, stem = Material("green", shift=0.0), Material("green", shift=-0.24)
-    for x, top, long in ((-101, 56, 34), (-76, 53, 18), (-46, 53, 10), (43, 53, 22), (73, 52, 12), (97, 52, 34)):
+    for x, top, long in ((-101, 56, 34), (-76, 53, 18), (-46, 53, 12), (44, 52, 22), (73, 53, 12), (97, 53, 34)):
         last = (x, top, 4)
         for i in range(1, int(long / 5) + 1):
             to = (x + 2.0 * math.sin(i * 1.1 + x), top - i * 5, 4)
