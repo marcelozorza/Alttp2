@@ -14,6 +14,8 @@ extends PlayTest
 
 ## Faixas que as telas pedem pelo nome.
 const SCREEN_TRACKS: Array[StringName] = [&"title", &"overworld", &"victory", &"ending", &"defeat"]
+## A que toca no lugar da luta da pantera enquanto o frisbee está preso.
+const GUEST := &"lullaby"
 ## A única que toca uma vez e termina.
 const ONCE := &"ending"
 ## O canil: tema próprio e um chefe da segunda metade do jogo.
@@ -208,6 +210,7 @@ func _check_chapter() -> void:
 	Music.set_paused(false)
 	await _frames(SWITCH)
 	_expect_track("depois da pausa", &"boss_late")
+	await _check_interruption(boss.music)
 	boss.call("_die")
 	await _frames(BOSS_FADE)
 	_expect_track("chefe vencido", &"")
@@ -219,6 +222,57 @@ func _check_chapter() -> void:
 	end_screen.show_victory("", "", "", 0)
 	await _frames(END_SCREEN)
 	_expect_track("jogo vencido", &"ending")
+
+
+## A pantera se acalma: a luta para como um disco que alguém segura, a canção de ninar toca no lugar
+## dela, e a luta volta a girar de onde parou.
+func _check_interruption(fight: StringName) -> void:
+	var player: AudioStreamPlayer = Music.get("_player")
+	var guest: AudioStreamPlayer = Music.get("_guest")
+	Music.interrupt(&"kennel", GUEST)
+	await _frames(SWITCH)
+	_expect("só a faixa pedida se interrompe", player.playing and not guest.playing)
+	Music.interrupt(fight, GUEST)
+	await _frames(SWITCH / 4)
+	_expect("interrompida, ela perde a rotação", player.playing and player.pitch_scale < 0.9)
+	await _frames(SWITCH)
+	var held := player.get_playback_position()
+	_expect("e dá a vez à canção", guest.playing and not player.playing)
+	Music.set_paused(true)
+	await _frames(SWITCH)
+	_expect("a pausa cala a canção", not guest.playing and not player.playing)
+	Music.set_paused(false)
+	_expect("e a devolve, sem a luta", guest.playing and not player.playing)
+	var sung := guest.get_playback_position()
+	Music.resume()
+	await _frames(SWITCH)
+	var back := player.get_playback_position()
+	_expect("a luta volta de onde parou", player.playing and back >= held and back < held + 5.0)
+	_expect(
+		"na rotação e no volume de antes, sem a canção",
+		(
+			is_equal_approx(player.pitch_scale, 1.0)
+			and is_equal_approx(player.volume_linear, 1.0)
+			and not guest.playing
+		)
+	)
+	Music.interrupt(fight, GUEST)
+	await _frames(BOSS_FADE)
+	_expect("da outra vez a canção segue adiante", guest.get_playback_position() >= sung)
+	Music.play(&"defeat")
+	Music.resume()
+	await _frames(SWITCH)
+	_expect_track("outra faixa no meio da canção", &"defeat")
+	_expect("e a canção se cala", not guest.playing)
+	Music.interrupt(&"defeat", GUEST)
+	Music.stop()
+	Music.resume()
+	await _frames(SWITCH)
+	_expect_track("silêncio pedido no meio da freada", &"")
+	_expect("e a canção não entra", not guest.playing)
+	Music.play(fight)
+	await _frames(SWITCH)
+	_expect("a faixa que volta gira inteira", is_equal_approx(player.pitch_scale, 1.0))
 
 
 func _check_defeat() -> void:

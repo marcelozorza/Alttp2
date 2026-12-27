@@ -41,8 +41,9 @@ const LANE_SLACK := 6.0
 const SNOUT := 20.0
 ## Ticks entre uma vez e outra em que ela aponta os encaixes.
 const POINT_TICKS := 90
-## Ticks entre a trava do encaixe, que fecha no sexto, e a voz dela, que sumiria atrás.
-const PURR_LAG := 10
+## Ticks entre o frisbee que se prende e a voz dela, que antes disso cobriria a trava do
+## encaixe e a música que para de girar (Music.BRAKE_TIME).
+const PURR_LAG := 36
 ## O meio do corpo, a partir dos pés, de onde saem e aonde chegam os fios de centelhas.
 const HEART := Vector2(0.0, -24.0)
 ## Ticks que o pelo leva para baixar quando o frisbee se prende, e os de cada arrepio enquanto
