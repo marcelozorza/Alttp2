@@ -22,7 +22,8 @@ class_name ChapterOneData
 ##   cofre alto, sem porta: só se cai nele pelo poço, ou se sobe com a mola.
 ## - Brasas: a chama no meio de uma ponte em cruz, com uma tocha em cada braço e a
 ##   terceira na outra margem. Começa-se por ela, porque as três duram 4 s.
-## - Capela: a planta em cruz, com os bancos de abrigo contra os atiradores do altar.
+## - Capela: a planta em cruz, com os bancos de abrigo contra os atiradores do altar. A
+##   escada das brasas sai no braço do norte, do mesmo lado da tela em que se entra nela.
 ## - Torre dos guizos: um anel de quatro cômodos numa tela só. A mola fica logo na
 ##   entrada, atrás da azul, e quem acende o guizo fica do lado errado da laranja: é
 ##   preciso dar a volta inteira com três golpes, na ordem certa. O primeiro guizo fica na
@@ -52,12 +53,12 @@ const MAP := [
 	"      #####^^^^^^^^^c#####    #dddddd######dddddd#             #########::#########",
 	"      #########tt#########    #::::::::::::::::::#          ############::######   ",
 	"      #########^^#########    #:::x::::::::::x:::#          ############55######   ",
-	"###############^^###          #::::::::::::::::::#          ##########c:::::####   ",
-	"#:::::#::::::#^^^^^#          #::::::::::::::::::#          ##########::::::####   ",
+	"###############^^###          #::::::::::::::::::#          ##########c:::②②####   ",
+	"#:::::#::::::#^^^^^#          #::::::::::::::::::#          ##########::::②②####   ",
 	"#:!:::#::::::#ddd###          #########::#########          ##########::::::####   ",
 	"#:::::f::::::!:::K:####################::#############################::::::####   ",
-	"#::m::f::::::#:::::##::::##::::#::::###::###::::#::::::::::##②②:::::::::::::::s#   ",
-	"###hh#####hh####ff###::::##::::#::::###::###::::#::::::::::##②②::###:::::::::::#   ",
+	"#::m::f::::::#:::::##::::##::::#::::###::###::::#::::::::::##:::::::::::::::::s#   ",
+	"###hh#####hh####ff###::::##::::#::::###::###::::#::::::::::##::::###:::::::::::#   ",
 	"#:!:::#::::::::::::::::::::::::4::::###aa###::::3:::::::::::::::::::::::::::H::#   ",
 	"#:::::f::::::::::::::::::::::::4::::::::::::::::3::::::::::::::::::::::::::::::#   ",
 	"#:::::f::m:::::::::##::::::######dddddddddddddd######::::::##::::###::::::::::s#   ",
@@ -167,11 +168,12 @@ const GOAL_TOOLS := [Item.Id.BOMB, Item.Id.FIRE, Item.Id.SPRING]
 ## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
 const SAME_MAPS := [
 	"c563c7e9f8faed6394d0a342ded77392",
+	"237e54ea5b9f245f7db51414970e7d52",
 ]
 
 ## As pontas de escada que descem, pela primeira casa delas: a do arsenal, a da capela e a
 ## da casamata do leste, no pátio.
-const WAYS_DOWN := [Vector2i(2, 28), Vector2i(61, 21), Vector2i(49, 26)]
+const WAYS_DOWN := [Vector2i(2, 28), Vector2i(74, 17), Vector2i(49, 26)]
 
 ## O que somar à casa do poço do pátio, pela primeira casa da sala dele: ele cai no
 ## cofre da adega.

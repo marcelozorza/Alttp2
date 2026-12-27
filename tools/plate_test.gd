@@ -8,8 +8,9 @@ extends PlayTest
 ## consegue". Em cada sala, o Giorgino pisa no botão e corre até a grade só pelos botões, duas
 ## vezes. Com o vento, pelo caminho reto de quem joga, ele passa e sobra tempo. Com os
 ## ventiladores parados, pelo caminho mais curto que existe, ele encontra a grade fechada. E o
-## frisbee, lançado de adiante, não liga o botão, que assim não dá vantagem. Não muda nada no
-## projeto.
+## frisbee, lançado de adiante, não liga o botão, que assim não dá vantagem. No fim, acende as
+## três piras da forja da II, a volta mais longa do jogo, e confere que sobra tempo para errar um
+## pouco. Não muda nada no projeto.
 
 ## Quanto tem de sobrar com o vento e de faltar sem ele, em partes do tempo do botão.
 const SPARE := 0.08
@@ -70,6 +71,18 @@ const RACES := {
 	},
 }
 
+## A volta pelas piras da forja: os caminhos, em casas com fração, e para onde ele solta a chama no
+## fim de cada um.
+const FORGE := Vector2i(4, 21)
+const PYRES := [
+	[[], Vector2.UP],
+	[[Vector2(6.4, 21.5)], Vector2.RIGHT],
+	[[Vector2(8.0, 20.2), Vector2(16.5, 20.2), Vector2(17.5, 21.2)], Vector2.UP],
+]
+## Segundos que têm de sobrar entre a última pira e o fim da primeira, numa corrida sem erro nem
+## inimigo. Com 4 s por pira sobrava 1,7, e Marcelo precisou de várias tentativas (2026-12-27).
+const PYRE_SPARE := 2.5
+
 
 func _run() -> void:
 	var chapter := 0
@@ -79,6 +92,8 @@ func _run() -> void:
 			chapter = race["chapter"]
 			await _start(chapter)
 		await _check(title, race)
+	await _start(2)
+	await _check_forge()
 	await _finish_checks("PLACA")
 
 
@@ -134,3 +149,30 @@ func _race(from: Vector2i, points: Array, plate: TimedPlate) -> int:
 	var spent: int = Clock.tick - int(plate.get("_press_tick"))
 	plate.hold_time = seconds
 	return GameMath.ticks(seconds) - spent
+
+
+func _check_forge() -> void:
+	_player.give_item(Item.Id.FIRE)
+	Loadout.assign(&"item_y", Item.Id.FIRE)
+	var pyres := _in_room(_room_of(FORGE), TimedTorch)
+	await _go(FORGE, Vector2.UP)
+	for leg: Array in PYRES:
+		await _run_through(leg[0])
+		# Só uma bola de fogo voa por vez.
+		while not get_tree().get_nodes_in_group("fireballs").is_empty():
+			await _frames(1)
+		_player.facing = leg[1]
+		await _tap([&"item_y"])
+	var caught := pyres.map(func(pyre: TimedTorch) -> int: return pyre.get("_caught_tick"))
+	for _i: int in 60:
+		if pyres.all(func(pyre: TimedTorch) -> bool: return pyre.held):
+			break
+		await _frames(1)
+		caught = pyres.map(func(pyre: TimedTorch) -> int: return pyre.get("_caught_tick"))
+	_expect(
+		"II forja: as três piras acesas", pyres.all(func(one: TimedTorch) -> bool: return one.held)
+	)
+	var burns: float = (pyres[0] as TimedTorch).burn_time
+	var spare: float = burns - (caught.max() - caught.min()) / 60.0
+	print("  II forja: %.1f s por pira, sobram %.2f s" % [burns, spare])
+	_expect("II forja: sobra tempo para errar um pouco", spare >= PYRE_SPARE)

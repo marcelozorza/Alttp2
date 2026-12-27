@@ -9,7 +9,8 @@ extends PlayTest
 ## de baixo, só pelos botões.
 ## Confere também quem cai de novo ao pousar, quem o vento leva para o buraco e o frisbee no
 ## ar durante a troca de andar.
-## No fim, solta a chama por cima do buraco, que não é parede.
+## Solta a chama por cima do buraco, que não é parede.
+## No fim, sobe e desce cada escada das dungeons e confere em que lugar da tela ele reaparece.
 
 const BENCH := "res://tools/bench/floors_data.gd"
 const UPSTAIRS := Rect2i(0, 0, 24, 12)
@@ -21,6 +22,9 @@ const CLIMB_FOOT: Array[Vector2i] = [Vector2i(32, 3), Vector2i(33, 3)]
 const PASSAGE := 60
 ## Quadros para andar quatro casas. Uma a mais, e quem desce a escadaria cai no buraco.
 const CLIMB := 36
+## Quanto a saída de uma escada pode ficar da entrada, em partes da tela, quando as duas não estão
+## do mesmo lado do meio dela. É a regra de tools/check_chapter.py, aqui com a câmera do jogo.
+const SAME_REGION := 1.0 / 3.0
 
 
 func _run() -> void:
@@ -34,6 +38,9 @@ func _run() -> void:
 	await _check_windy_fall()
 	await _check_bone()
 	await _check_fire_over_hole()
+	_chapter.queue_free()
+	for number: int in range(1, ChapterData.count() + 1):
+		await _check_same_region(ChapterData.load_number(number))
 	await _finish_checks("ANDARES")
 
 
@@ -196,3 +203,39 @@ func _check_fire_over_hole() -> void:
 		await _frames(1)
 	var far := ChapterMap.cell_of(Vector2(reached, 0.0)).x
 	_expect("fogo: passa por cima do buraco, até a casa %d" % far, far > 13)
+
+
+## Quem entra numa escada pela direita da tela sai pela direita, para não se procurar do outro
+## lado (Marcelo, 2026-12-27). Vale para as duas pontas de cada uma.
+func _check_same_region(data: ChapterData) -> void:
+	if data.ways_down.is_empty():
+		return
+	await _open_chapter(data)
+	_player.invulnerable = true
+	_remove_enemies()
+	for well: Stairwell in _in_chapter(Stairwell):
+		await _place(
+			well.global_position + Vector2(0.0, ChapterMap.TILE / 2.0), Vector2.UP, PASSAGE
+		)
+		var from := _on_screen()
+		Input.action_press(&"move_up")
+		await _frames(PASSAGE)
+		_release_all()
+		var to := _on_screen()
+		var other_side := (from - Vector2(0.5, 0.5)) * (to - Vector2(0.5, 0.5))
+		var away := (to - from).abs()
+		var same := (
+			(other_side.x >= 0.0 or away.x <= SAME_REGION)
+			and (other_side.y >= 0.0 or away.y <= SAME_REGION)
+		)
+		var name_of := ChapterData.name_of(data.number)
+		var spots := "%.2v e %.2v" % [from, to]
+		_expect("%s: a escada não muda de lado na tela, %s" % [name_of, spots], same)
+	_chapter.queue_free()
+
+
+## Onde ele está na tela, de 0 a 1, com duas casas decimais.
+func _on_screen() -> Vector2:
+	var camera := get_viewport().get_camera_2d().get_screen_center_position()
+	var spot := (_player.global_position - camera) / Stage.SCREEN + Vector2(0.5, 0.5)
+	return spot.snapped(Vector2(0.01, 0.01))

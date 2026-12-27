@@ -58,7 +58,9 @@ func add(character: String, cell: Vector2i) -> bool:
 			var parts: Array = TRIGGERS[entry[0]]
 			var trigger := (parts[0] as GDScript).new() as RoomTrigger
 			if trigger is TimedTorch:
-				(trigger as TimedTorch).lasts = _chapter.data.lasting_torches
+				var torch := trigger as TimedTorch
+				torch.lasts = _chapter.data.lasting_torches
+				torch.burn_time = _chapter.data.torch_times.get(room.position, torch.burn_time)
 			_stand(trigger, center)
 			mechanisms.add_trigger(trigger, parts[1], room)
 		&"fan":

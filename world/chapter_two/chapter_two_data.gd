@@ -169,6 +169,10 @@ const SAME_MAPS := [
 	"383ce94b64f11fdc294fce967bcfbc93",
 ]
 
+## Segundos que cada pira da forja fica acesa, pela primeira casa da sala: a volta pelas três é a
+## mais longa do jogo, e com os 4 s de sempre não sobrava tempo para errar (2026-12-27).
+const TORCH_TIMES := {Vector2i(0, 12): 5.0}
+
 ## Segundos da grade verde nas duas corridas que só o vento deixa ganhar, pela primeira casa
 ## da sala (tools/plate_test.gd).
 const PLATE_TIMES := {

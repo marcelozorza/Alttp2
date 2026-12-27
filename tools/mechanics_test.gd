@@ -34,6 +34,7 @@ func _run() -> void:
 	await _check_wind()
 	await _check_cornered()
 	await _check_leap()
+	await _check_charged_pace()
 	await _finish_checks("MECANISMOS")
 
 
@@ -327,3 +328,39 @@ func _check_leap() -> void:
 			await _frames(1)
 	print("  pulo: o desenho fica no máximo a %.3f do tamanho certo" % farthest)
 	_expect("pulo: cada tamanho tem desenho", farthest < 0.05)
+
+
+## Com a espada carregada e o botão dela apertado, ele anda 30% mais depressa, e solta o giro
+## ao largar o botão. A carga incompleta não muda nada, e o pulo a desfaz, na velocidade dele.
+func _check_charged_pace() -> void:
+	var start := _spot(Vector2i(1, 0), Vector2(1, 4))
+	var whole := GameMath.ticks(_player.sword.charge_time) + 4
+	await _place(start)
+	Input.action_press(&"move_right")
+	Input.action_press(&"attack")
+	await _frames(whole - 10)
+	_expect("carga: antes de completa, ele anda como sempre", _goes_at(_player.walk_speed))
+	await _frames(10)
+	_expect("carga: completa, ele anda 30% mais depressa", _goes_at(_player.walk_speed * 1.3))
+	Input.action_release(&"attack")
+	await _frames(2)
+	_expect("carga: solto o botão, sai o giro", _player.sword.is_spinning())
+	await _frames(GameMath.ticks(_player.sword.charged_time()) + 2)
+	_expect("carga: e depois dele, ele anda como sempre", _goes_at(_player.walk_speed))
+	_release_all()
+	await _place(start)
+	Input.action_press(&"move_right")
+	Input.action_press(&"attack")
+	await _frames(whole)
+	_player.leap.jump(false)
+	await _frames(2)
+	_expect("carga: no pulo, a velocidade é a do pulo", _goes_at(_player.air_speed))
+	while _player.is_airborne():
+		await _frames(1)
+	await _frames(2)
+	_expect("carga: e o pulo a desfaz", _goes_at(_player.walk_speed))
+	_release_all()
+
+
+func _goes_at(speed: float) -> bool:
+	return is_equal_approx(_player.velocity.length(), speed)

@@ -193,6 +193,12 @@ WINDY = ",~"
 FANS = {"⇒": (1, 0), "⇐": (-1, 0), "⇑": (0, -1), "⇓": (0, 1)}
 # Alcance do vento em casas (progression/fan_wind.gd).
 WIND_REACH = 7
+# A tela e a barra do HUD, que cobre o alto dela, em casas (stage/stage.gd e
+# world/camera_follow.gd), e quanto duas pontas de uma escada podem ficar uma da outra, em partes
+# da tela, quando não estão do mesmo lado dela.
+SCREEN = (20.0, 11.25)
+SCREEN_BAR = 1.25
+SAME_REGION = 1 / 3
 # As salas das bancadas são abertas de propósito, para o teste passar por fora das portas.
 BENCHES = "tools/bench/"
 LEDGES = {"LEDGE": 1, "TALL_LEDGE": 2}
@@ -1105,11 +1111,26 @@ def check_rooms(m, errors):
                     )
 
 
+def on_screen(m, cells):
+    """Onde aparece quem sai de uma escada, em partes da tela, com a câmera parada nele
+    (world/camera_follow.gd)."""
+    (left, top), w, h = bounds(cells)
+    x, y, wide, high = m.room_of_cell((left, top))
+    spot = []
+    for at, start, size, view, bar in (
+        (left + w / 2, x, wide, SCREEN[0], 0),
+        (top + h + 0.5, y, high, SCREEN[1], SCREEN_BAR),
+    ):
+        middle = max(start + view / 2 - bar, min(at, start + size - view / 2))
+        spot.append((at - middle) / view + 0.5)
+    return spot
+
+
 def check_ways(m, ways_down, errors):
     """As passagens que não são porta: a escadaria, com um chão mais alto ao norte e
-    o mais baixo ao sul, a escada entre andares, com as duas pontas no piso, chão livre
-    ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao andar de baixo,
-    no meio de chão firme, com chão livre onde se cai."""
+    o mais baixo ao sul, a escada entre andares, com as duas pontas no piso e na mesma região da
+    tela, chão livre ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao
+    andar de baixo, no meio de chão firme, com chão livre onde se cai."""
     for cells in m.groups_of(STAIRWAY):
         (left, top), w, h = bounds(cells)
         where = (left, top)
@@ -1137,6 +1158,16 @@ def check_ways(m, ways_down, errors):
                 errors.append("escada %s em %s sobe sem parede atrás" % (character, where))
         if len(groups) == 2 and sum(bounds(g)[0] in ways_down for g in groups) != 1:
             errors.append("escada %s precisa de uma ponta, e só uma, em WAYS_DOWN" % character)
+        # Quem entra pela direita sai pela direita, senão se procura do lado errado da tela
+        # (Marcelo, 2026-12-27).
+        if len(groups) == 2:
+            one, other = (on_screen(m, cells) for cells in groups)
+            for a, b in zip(one, other):
+                if (a - 0.5) * (b - 0.5) < 0 and abs(a - b) > SAME_REGION:
+                    errors.append(
+                        "escada %s muda de lado da tela: %.0f%% e %.0f%%"
+                        % (character, 100 * a, 100 * b)
+                    )
     for where in ways_down:
         if where not in ends:
             errors.append("WAYS_DOWN cita %s, que não é uma escada" % (where,))

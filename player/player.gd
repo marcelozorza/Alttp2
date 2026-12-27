@@ -62,6 +62,9 @@ const ROOM_EDGE := 1.0
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
 @export_range(20.0, 600.0, 1.0) var walk_speed := 216.0
+## Quantas vezes mais depressa ele anda com a espada carregada e o botão dela ainda apertado. É
+## um truque que o jogo não conta em lugar nenhum (pedido de Marcelo em 2026-12-27).
+@export_range(1.0, 2.0, 0.05) var charged_pace := 1.3
 ## Velocidade no pulo e no voo das orelhas. Separada da do andar porque a largura dos buracos
 ## e a força do vento contam com ela: é o que decide até onde cada item leva.
 @export_range(20.0, 600.0, 1.0) var air_speed := 180.0
@@ -276,6 +279,11 @@ func is_floating() -> bool:
 	return floating_sources > 0 or is_airborne()
 
 
+## A velocidade do andar agora, em pixels por segundo, antes do que o atrasa.
+func walk_pace() -> float:
+	return walk_speed * (charged_pace if sword.is_charged() else 1.0)
+
+
 ## Verdadeiro logo depois de tomar dano.
 func is_invincible() -> bool:
 	return Clock.tick < _invincible_until_tick
@@ -409,7 +417,7 @@ func _end_fall() -> void:
 
 func _steer(direction: Vector2, delta: float) -> void:
 	var move_direction := direction
-	var speed := air_speed if is_floating() else walk_speed
+	var speed := air_speed if is_floating() else walk_pace()
 	if state == State.RUN:
 		speed = sprint.speed
 	if sprint.is_tired():

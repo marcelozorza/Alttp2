@@ -16,8 +16,6 @@ extends RefCounted
 ## uma imagem só, refeita quando algo novo aparece, e o pisca só pinta a sala atual por
 ## cima dela. Todas as medidas daqui são em pixels de arte.
 ##
-## A sala em que nada mais o ameaça tem uma patinha (Chapter.is_safe).
-##
 ## Numa dungeon escura o papel claro era a maior mancha de luz da tela, e o olho passava por
 ## ele antes de achar o Giorgino. Nela o papel fica na sombra, e as salas é que clareiam.
 
@@ -56,8 +54,6 @@ const HUD_SCALE := 1.0
 const HUD_SIZE := Vector2(100.0, 60.0)
 ## Passos de física de cada fase do pisca.
 const BLINK_TICKS := 20
-## A patinha, clara na sala apagada e escura na acesa.
-const PAWS: Dictionary[bool, StringName] = {false: &"small_paw", true: &"small_paw_lit"}
 
 ## Aberturas já calculadas, por sala e lado, do mapa em _openings_map. O
 ## desenho em texto não muda durante o capítulo, então cada divisa é medida
@@ -72,7 +68,6 @@ var texture: ArtTexture
 var size := Vector2.ZERO
 
 var _chapter: Chapter
-var _safe: Array[Rect2i] = []
 var _is_dark := false
 ## Pixels de arte por casa.
 var _side := 1.0
@@ -89,7 +84,6 @@ class Opening:
 func _init(chapter: Chapter) -> void:
 	var map := chapter.map
 	_chapter = chapter
-	_safe = chapter.safe_rooms()
 	var theme := (chapter.get_node(^"MapView") as MapView).theme
 	_is_dark = theme.colors[TONES[1]].get_luminance() < BRIGHT
 	_side = minf(HUD_SCALE, minf(HUD_SIZE.x / map.width, HUD_SIZE.y / map.height))
@@ -124,11 +118,6 @@ func draw(canvas: CanvasItem, origin: Vector2, lit: Rect2i) -> void:
 	canvas.draw_texture(texture, origin)
 	if lit.has_area():
 		_light_up(canvas, origin, lit)
-	for room: Rect2i in _safe:
-		var block := _block(room)
-		var middle := Vector2(block.position + block.size / 2) / ArtTexture.DENSITY
-		var clip := PAWS[room == lit]
-		MapPainter.MARKS.draw(canvas, MapPainter.MARKS.frame(clip, 0), origin + middle)
 
 
 func _light_up(canvas: CanvasItem, origin: Vector2, lit: Rect2i) -> void:

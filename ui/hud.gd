@@ -166,8 +166,7 @@ func _refresh() -> void:
 		_clear_view(player, chapter)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
-		var safe := chapter.safe_rooms().size()
-		_map.show_values([chapter, chapter.rooms.visited.size(), safe, chapter.doors_opened, room])
+		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
 
 
 ## As partes de baixo não escondem quem age na sala nem o que a câmera mostra.

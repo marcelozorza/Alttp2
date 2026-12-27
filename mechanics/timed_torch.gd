@@ -31,7 +31,8 @@ const LIGHT_REACH := 128.0
 ## Ticks que o fogo que pega passa em cada um dos dois tamanhos menores.
 const CATCH_TICKS := 4
 
-## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos).
+## Segundos acesa (pedido de Marcelo em 2026-11-14: 4 segundos). Uma sala pode pedir outra conta
+## (TORCH_TIMES, nos dados).
 var burn_time := 4.0
 ## Ligado, uma chama a acende de vez.
 var lasts := false

@@ -3,52 +3,18 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/map_test.tscn
 ##
-## Nas oito dungeons, passa por todas as salas e vence quem há em cada uma. A patinha não pode
-## aparecer com inimigo, leva por vir ou chefe vivo, tem de aparecer logo depois, também na sala
-## que nunca teve ninguém, e não some mais. No mapa da pausa, nada tapa nada.
+## Nas oito dungeons, com todas as salas visitadas, nenhuma etiqueta do mapa da pausa tapa um
+## sinal.
 ## Na torre, confere o nome dos andares e o alinhamento entre eles, pelos buracos e pelas escadas.
 
 const TOWER := 6
-## Quadros para uma leva nascer, e quantas passadas de golpes vencem a sala mais cheia.
-const BREATH := 30
-const PASSES := 8
 
 
 func _run() -> void:
 	for number: int in range(1, ChapterData.count() + 1):
-		await _check_paws(number)
+		await _check_drawn(number)
 	await _check_floors()
 	await _finish_checks("MAPA")
-
-
-func _check_paws(number: int) -> void:
-	await _open_dungeon(number)
-	_expect("%d: nenhuma patinha onde ele não esteve" % number, _chapter.safe_rooms().size() <= 1)
-	var late: Array[Rect2i] = []
-	var early: Array[Rect2i] = []
-	# A relíquia do chefe acaba com a dungeon: a sala dele fica para o fim.
-	var rooms := _chapter.rooms.all_of(_chapter.map)
-	rooms.sort_custom(func(a: Rect2i, b: Rect2i) -> bool: return _boss_in(b) and not _boss_in(a))
-	for room: Rect2i in rooms:
-		if _boss_in(room):
-			await _place(_floor_of(rooms[0]), Vector2.ZERO, BREATH)
-			_expect("%d: nenhuma some" % number, _chapter.safe_rooms().size() == rooms.size() - 1)
-		await _place(_floor_of(room), Vector2.ZERO, BREATH)
-		for _pass: int in PASSES:
-			if not _has_foes(room):
-				break
-			if _chapter.is_safe(room):
-				early.append(room)
-			await _strike_all(room)
-		if not _chapter.is_safe(room):
-			late.append(room)
-	_expect("%d: sem patinha enquanto há quem vencer, %s" % [number, early], early.is_empty())
-	_expect("%d: patinha em toda sala vencida, %s" % [number, late], late.is_empty())
-	_check_drawn(number, rooms.size())
-
-
-func _boss_in(room: Rect2i) -> bool:
-	return _chapter.rooms.boss_alive(room) != null
 
 
 func _open_dungeon(number: int) -> void:
@@ -60,38 +26,12 @@ func _open_dungeon(number: int) -> void:
 	_player.invulnerable = true
 
 
-func _has_foes(room: Rect2i) -> bool:
-	return _chapter.mechanisms.has_foes(room) or _boss_in(room)
-
-
-## Golpes de todo tipo em todos da sala. O chefe cai de uma vez.
-func _strike_all(room: Rect2i) -> void:
-	for actor: Node in _chapter.rooms.actors.get(room, []).duplicate():
-		if actor is Boss and not (actor as Boss).is_dead():
-			actor.call(&"_die")
-		elif actor is Enemy:
-			for kind: Hit.Kind in BEATING:
-				if not (actor as Enemy).is_dead():
-					(actor as Enemy).take_hit(99, Vector2.DOWN, kind)
-	await _frames(BREATH)
-
-
-## O mapa da pausa com tudo visitado: uma patinha por sala, e nenhum sinal ou etiqueta por cima
-## de outro.
-func _check_drawn(number: int, count: int) -> void:
+func _check_drawn(number: int) -> void:
+	await _open_dungeon(number)
+	for room: Rect2i in _chapter.rooms.all_of(_chapter.map):
+		_chapter.rooms.visited[room] = true
 	var painter := MapPainter.new(_chapter, MapScreen.scale_for(_chapter.map))
-	var paws := painter.marks.filter(func(mark: Array) -> bool: return mark[0] == &"paw")
-	_expect("%d: uma patinha por sala no mapa, %d" % [number, paws.size()], paws.size() == count)
-	var half := Vector2.ONE * MapPainter.MARK_ROOM / ArtTexture.DENSITY / 2.0
 	var covered: Array[Vector2] = []
-	for paw: Array in paws:
-		var place := Rect2(paw[1] - half, half * 2.0)
-		for mark: Array in painter.marks:
-			if mark != paw and place.has_point(mark[1]):
-				covered.append(mark[1])
-		for label: Array in painter.labels:
-			if place.intersects(label[1]):
-				covered.append(paw[1])
 	for label: Array in painter.labels:
 		for mark: Array in painter.marks:
 			if (label[1] as Rect2).has_point(mark[1]):

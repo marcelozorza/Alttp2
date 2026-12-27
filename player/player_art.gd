@@ -437,7 +437,7 @@ func _pose_walk() -> bool:
 	if running:
 		_stride += 1.0
 		return _pose(&"run", elapsed)
-	_stride += 0.5 if _player.sprint.is_tired() else _player.walk_speed / DRAWN_SPEED
+	_stride += 0.5 if _player.sprint.is_tired() else _player.walk_pace() / DRAWN_SPEED
 	if not _sword.is_charging():
 		return _pose(&"walk", elapsed)
 	return _pose(&"stalk" if _sword.is_charged() else &"prowl", elapsed)

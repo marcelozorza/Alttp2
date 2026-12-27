@@ -112,6 +112,9 @@ var lasting_torches := false
 ## Segundos que a grade verde de uma sala fica aberta (PLATE_TIMES), pela primeira casa da
 ## sala, quando ela pede outra conta: a corrida que só o vento deixa ganhar.
 var plate_times := {}
+## Segundos que as piras de uma sala ficam acesas (TORCH_TIMES), pela primeira casa da sala,
+## quando a volta por elas é mais longa que a das outras.
+var torch_times := {}
 ## Mapas de antes, resumidos como em world/chapter/dungeon_state.gd, em que a partida salva
 ## ainda vale (SAME_MAPS): mudaram o chão, o vento, uma escada ou a altura de uma sala, e não os
 ## baús nem as portas trancadas.
@@ -188,5 +191,6 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.one_crystal = constants.get("ONE_CRYSTAL", false)
 	data.lasting_torches = constants.get("LASTING_TORCHES", false)
 	data.plate_times = constants.get("PLATE_TIMES", {})
+	data.torch_times = constants.get("TORCH_TIMES", {})
 	data.same_maps = constants.get("SAME_MAPS", [])
 	return data

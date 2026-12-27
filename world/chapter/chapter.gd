@@ -307,21 +307,6 @@ func time_text() -> String:
 	return GameMath.time_text(elapsed_ticks)
 
 
-## Se o personagem já esteve numa sala e nada mais o ameaça nela: nem inimigo, nem leva por vir,
-## nem chefe. Vale também para a que nunca teve ninguém. É a patinha dos dois mapas (Marcelo,
-## 2026-12-27).
-func is_safe(room: Rect2i) -> bool:
-	if not rooms.visited.has(room) or rooms.boss_alive(room):
-		return false
-	return rooms.cleared.has(room) or not mechanisms.has_foes(room)
-
-
-func safe_rooms() -> Array[Rect2i]:
-	var safe: Array[Rect2i] = []
-	safe.assign(rooms.visited.keys().filter(is_safe))
-	return safe
-
-
 ## Visual da sala de uma casa.
 func theme_of(cell: Vector2i) -> DungeonTheme:
 	return _map_view.theme_of(cell)
@@ -464,12 +449,13 @@ func _take_stairs(landing: Vector2) -> void:
 
 
 func _step_out(landing: Vector2) -> void:
+	var view := _camera.position - _player.global_position
 	if _player.belt.is_flying():
 		_player.belt.ears.land()
 	_player.global_position = landing
 	_player.velocity = Vector2.ZERO
 	_player.facing = Vector2.DOWN
-	_change_floor()
+	_change_floor(view)
 
 
 func _on_player_fell_through() -> void:
@@ -477,9 +463,12 @@ func _on_player_fell_through() -> void:
 
 
 ## A sala de um andar entra de uma vez, sem a câmera atravessar o mapa. O frisbee que voava
-## no andar de antes já chega na mão, porque de lá ele não teria caminho de volta.
-func _change_floor() -> void:
-	_enter_room(rooms.of_point(_player.global_position))
+## no andar de antes já chega na mão, porque de lá ele não teria caminho de volta. view é onde a
+## câmera estava, a partir dele: ele chega ao mesmo lugar da tela, até onde a sala deixa.
+func _change_floor(view := Vector2.ZERO) -> void:
+	var at := _player.global_position
+	_enter_room(rooms.of_point(at))
+	_camera.position = CameraFollow.pushed(at + view, at, rooms.pixels(rooms.current))
 	get_tree().call_group(&"boomerangs", &"return_to_hand")
 	get_tree().call_group(StillArt.GROUP, &"queue_free")
 	_camera.reset_smoothing()

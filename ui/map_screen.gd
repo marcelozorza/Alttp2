@@ -67,7 +67,6 @@ const LEGEND_HALF := 80.0
 const NAMES := {
 	&"hero": "",
 	&"echo": "Acima e abaixo dele",
-	&"paw": "Sala limpa",
 	&"skull": "Chefe",
 	&"exit": "Saída",
 	&"chest": "Baú",

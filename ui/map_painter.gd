@@ -8,8 +8,7 @@ extends RefCounted
 ## baú e cadeado, saem de uma folha só (MARKS), e quem mostra o mapa os desenha
 ## por cima.
 ##
-## A sala em que nada mais o ameaça tem uma patinha, e cada andar de uma dungeon que os tem, o
-## nome dele em cada sala. Os dois ficam onde não tapam nenhum outro sinal.
+## Numa dungeon de andares, cada sala tem o nome do andar dela, onde não tapa nenhum sinal.
 
 ## Padrão de cada bloqueio.
 enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS, FLIGHT, RIM }
@@ -62,10 +61,9 @@ const PENCIL := Color("7c5136")
 const HATCH := Color(0.49, 0.32, 0.21, 0.42)
 const UNSEEN := Color(0.49, 0.32, 0.21, 0.16)
 const HATCH_STEP := 9
-## A folga em volta de um sinal, a partir do meio dele, o tamanho da patinha, com a folga dela, e
-## a altura da etiqueta de um andar e o que sobra dos lados do nome, em pixels de arte.
+## A folga em volta de um sinal, a partir do meio dele, a altura da etiqueta de um andar e o que
+## sobra dos lados do nome, em pixels de arte.
 const MARK_ROOM := 9
-const PAW_SIZE := Vector2i(19, 17)
 const LABEL_HEIGHT := 21
 const LABEL_MARGIN := 5
 ## De quantas em quantas casas se procura um lugar livre.
@@ -116,7 +114,6 @@ func _init(chapter: Chapter, side: int) -> void:
 	_mark_hero()
 	_paint_rooms()
 	_label_floors()
-	_mark_safe_rooms()
 	rooms = ArtTexture.from_image(_image, size * 2 / 3)
 	sketch = ArtTexture.from_image(_paper, size * 2 / 3)
 
@@ -224,12 +221,6 @@ func _label_floors() -> void:
 		_taken.append(place)
 		var corner := Vector2(place.position) / ArtTexture.DENSITY
 		labels.append([text, Rect2(corner, Vector2(place.size) / ArtTexture.DENSITY)])
-
-
-func _mark_safe_rooms() -> void:
-	for room: Rect2i in _chapter.safe_rooms():
-		kinds[&"paw"] = true
-		_mark_at(&"paw", _free_place(room, PAW_SIZE, Vector2(0.5, 0.5)).get_center())
 
 
 ## O lugar deste tamanho, em pixels de arte, que não tapa nada e fica mais perto de um ponto da

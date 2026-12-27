@@ -111,12 +111,7 @@ func add_spawn_point(point: Vector2, room: Rect2i) -> void:
 ## passar das portas (tick).
 func room_entered(room: Rect2i) -> void:
 	var locks := _doors.has([room, ChapterMap.Block.SHUTTER])
-	_pending = locks and has_foes(room) and not _rooms.cleared.has(room)
-
-
-## Se há inimigo vivo na sala, ou leva por vir.
-func has_foes(room: Rect2i) -> bool:
-	return _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
+	_pending = locks and _has_foes(room) and not _rooms.cleared.has(room)
 
 
 ## A cada tick, com a posição do personagem.
@@ -190,6 +185,11 @@ func _unlock() -> void:
 	_set_open(_locked, ChapterMap.Block.SHUTTER, true)
 	_pending = _pending or _locked == _rooms.current
 	_locked = Rect2i()
+
+
+## Se há inimigo vivo na sala, ou leva por vir.
+func _has_foes(room: Rect2i) -> bool:
+	return _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
 
 
 func _waves_left(room: Rect2i) -> int:
