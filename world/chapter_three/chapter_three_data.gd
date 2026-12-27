@@ -21,7 +21,7 @@ class_name ChapterThreeData
 ## - Atiradores: um anel quebrado em volta de um fosso, e a chave J no fundo dele.
 ## - Cofre: a chave grande do outro lado do vão. A volta desce ao pátio, sobe ao estrado da
 ##   placa, abre a parede rachada e corre até a grade verde.
-## - Arena: quatro buracos nos cantos, duas levas (WAVES) e a espada forte. É opcional.
+## - Arena: quatro buracos nos cantos, três levas (WAVES) e a espada forte. É opcional.
 ## - Nave: a passarela quebrada sobre o poço, com um tatu vindo de frente, antes do chefe.
 
 # gdlint: disable=max-line-length
@@ -160,5 +160,5 @@ const GOAL_TOOLS := [Item.Id.STRONG_SPRING, Item.Id.BOMB]
 ## Levas da arena, pela primeira casa da sala: um inimigo por letra. As portas vermelhas
 ## fecham quando o Giorgino entra, e se abrem depois da última leva.
 const WAVES := {
-	Vector2i(2, 12): ["us", "muu"],
+	Vector2i(2, 12): ["us", "muu", "usum"],
 }

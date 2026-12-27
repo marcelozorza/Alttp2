@@ -97,7 +97,7 @@ func is_clear(to_player: Vector2) -> bool:
 	)
 	if not _enemy.get_world_2d().direct_space_state.intersect_ray(ray).is_empty():
 		return false
-	return _stays_firm(to_player)
+	return stays_firm(to_player)
 
 
 func _is_en_route() -> bool:
@@ -179,11 +179,11 @@ func _length(way: PackedVector2Array) -> float:
 
 ## Se o corpo dele cabe no caminho reto, sem parede nem buraco.
 func _fits(motion: Vector2) -> bool:
-	return _run(_shape, _middle(), motion, SOLID) >= 1.0 and _stays_firm(motion)
+	return _run(_shape, _middle(), motion, SOLID) >= 1.0 and stays_firm(motion)
 
 
 ## Se os pés dele não passam por um buraco no caminho reto. Quem voa não liga.
-func _stays_firm(motion: Vector2) -> bool:
+func stays_firm(motion: Vector2) -> bool:
 	if _enemy.hover:
 		return true
 	var length := motion.length()

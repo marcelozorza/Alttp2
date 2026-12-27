@@ -13,7 +13,7 @@ extends Creature
 ##
 ## Três jeitos mudam o padrão sem mudar o ciclo: quem voa (hover) sobe e
 ## desce no ar com a sombra no chão, quem tem vaivém (weave) se aproxima em
-## ziguezague, e quem tem raiz (rooted) não sai do lugar, morde quem chega
+## ziguezague, e quem tem raiz (rooted) não sai do lugar, dá o bote em quem chega
 ## perto e volta ao ponto inicial.
 ##
 ## A massa decide o resto pela física. O ugly arremessa o personagem no bote e
@@ -28,8 +28,15 @@ enum State { IDLE, APPROACH, WINDUP, LUNGE, RECOVER, THROW_WINDUP, THROW_RECOVER
 ## Velocidade angular do vaivém, em radianos por tick.
 const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
-## segundo.
+## segundo, e com que velocidade máxima, em pixels por segundo. Depois do bote ele volta
+## devagar, e é a hora de bater nele.
 const ROOT_PULL := 16.0
+const ROOT_SPEED := 140.0
+## A que distância do ponto inicial, em pixels, ele já pode dar outro bote.
+const ROOT_SLACK := 4.0
+## Quanto da frente de quem tem raiz tem de ser chão durante o bote. Antes da beira de um buraco
+## ele para.
+const ROOT_STEP := 16.0
 ## Quanto o último golpe joga o desenho de quem tem massa 1, em pixels, e entre que
 ## limites isso fica para os leves e os pesados.
 const LAST_PUSH := 10.0
@@ -213,7 +220,7 @@ func _physics_process(delta: float) -> void:
 			_:
 				velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		if rooted and _state != State.LUNGE:
-			velocity = (_home - global_position) * ROOT_PULL
+			velocity = ((_home - global_position) * ROOT_PULL).limit_length(ROOT_SPEED)
 		move_with_impacts()
 		if _state == State.LUNGE and not _lunge_landed:
 			_check_lunge_hit()
@@ -243,8 +250,9 @@ func _update_state() -> void:
 			if not in_sight:
 				_enter(State.IDLE)
 			elif _can_lunge(to_player):
-				_lunge_direction = GameMath.snap_8(to_player)
-				_look_direction = _lunge_direction
+				_look_direction = GameMath.snap_8(to_player)
+				# Quem tem raiz não se ajeita antes do bote, então mira direto nele.
+				_lunge_direction = to_player.normalized() if rooted else _look_direction
 				_enter(State.WINDUP)
 			elif _can_throw(to_player.length()):
 				_enter(State.THROW_WINDUP)
@@ -254,7 +262,7 @@ func _update_state() -> void:
 				velocity = _lunge_direction * lunge_speed * SPEED_SCALE
 				_enter(State.LUNGE)
 		State.LUNGE:
-			if over:
+			if over or (rooted and not _pursuit.stays_firm(_lunge_direction * ROOT_STEP)):
 				_enter(State.RECOVER)
 		State.THROW_WINDUP:
 			_look_direction = GameMath.snap_8(to_player)
@@ -326,9 +334,11 @@ func _check_contact_hit() -> void:
 
 ## Dá o bote só quem não machuca ao encostar, de perto e com o caminho livre.
 func _can_lunge(to_player: Vector2) -> bool:
-	return (
-		not contact_damage and to_player.length() <= attack_range and _pursuit.is_clear(to_player)
-	)
+	if contact_damage or to_player.length() > attack_range:
+		return false
+	if rooted and global_position.distance_to(_home) > ROOT_SLACK:
+		return false
+	return _pursuit.is_clear(to_player)
 
 
 ## Joga só quem tem granada, depois da espera desde a última, longe o bastante

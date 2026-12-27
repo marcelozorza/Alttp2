@@ -8,7 +8,8 @@ extends PlayTest
 ## tem de chegar a ele: em volta da parede, em volta do buraco, pela passagem em que o
 ## corpo dele cabe, por cima do buraco se voa, e pela cerca quando ela abre. Quem não tem
 ## caminho não se joga no buraco: volta ao lugar dele e fica olhando. E ninguém prepara o
-## bote com uma parede ou um buraco no meio. Cada conferência imprime uma linha, as linhas
+## bote com uma parede ou um buraco no meio. A planta de espinhos dá o bote a três casas, chega
+## até lá, volta ao lugar dela e não cai em buraco. Cada conferência imprime uma linha, as linhas
 ## com dois espaços são medidas, e a última diz quantas falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/pursuit_bench_data.gd"
@@ -34,6 +35,7 @@ func _run() -> void:
 	await _check_island()
 	await _check_arrival("o morcego passa por cima do buraco", Vector2i(76, 4), Vector2i(63, 4))
 	await _check_fence()
+	await _check_snake()
 	await _finish_checks("PERSEGUIÇÃO")
 
 
@@ -134,3 +136,46 @@ func _check_fence() -> void:
 	var ticks := await _arrival(minion, stand)
 	print("  cerca aberta: percebe em %d ticks e chega em mais %d" % [noticed, ticks])
 	_expect("cerca: aberta, ele vem por ela", ticks > 0)
+
+
+## A planta de espinhos, a cobra, dá o bote a três casas e o alcança a três casas, de qualquer
+## lado (pedido de Marcelo em 2026-12-27).
+func _check_snake() -> void:
+	var cell := Vector2i(128, 5)
+	await _go(cell + Vector2i(-5, 0), Vector2.ZERO, 1)
+	var snake := _born_at(cell)
+	var far := await _bite(snake, Vector2(-4.0, 0.0) * TILE)
+	_expect("cobra: a quatro casas, só olha", far.is_empty())
+	for angle: int in [180, 205, 235, 270, 300]:
+		var bite := await _bite(snake, Vector2.from_angle(deg_to_rad(angle)) * 3.0 * TILE)
+		var what := "cobra: a três casas, em %d graus" % angle
+		_expect("%s, dá o bote e acerta" % what, bite.get("hit", false))
+		_expect("%s, e volta ao lugar antes do seguinte" % what, bite.get("back", false))
+	var missed := await _bite(snake, Vector2(-3.0, 0.0) * TILE, Vector2(-3.0, -2.0) * TILE)
+	print("  a cobra vai a %d pixels do lugar dela" % missed["length"])
+	_expect("cobra: o bote vai até três casas", absf(missed["length"] - 3.0 * TILE) < 8.0)
+	_expect("cobra: quem sai no aviso escapa", not missed["hit"] and missed["back"])
+	var brink := await _bite(snake, Vector2(2.0, 0.0) * TILE, Vector2(2.0, -3.0) * TILE)
+	_expect("cobra: ela para antes do buraco", not snake.is_dead() and brink["back"])
+	var across := await _bite(snake, Vector2(5.2, 0.0) * TILE)
+	_expect("cobra: não dá o bote por cima dele", across.is_empty())
+
+
+## Um bote da cobra com o Giorgino parado a from dela, ou que sai para dodge no aviso. Diz se
+## acertou, até onde ela foi e se voltou ao lugar antes de poder dar outro. Vazio, não deu bote.
+func _bite(snake: Enemy, from: Vector2, dodge := Vector2.INF) -> Dictionary:
+	var ticks := 0
+	while snake.get("_state") != Enemy.State.WINDUP:
+		await _stand(snake.home() + from)
+		ticks += 1
+		if ticks > WATCH:
+			return {}
+	var length := 0.0
+	var hit := false
+	while snake.get("_state") != Enemy.State.APPROACH and not snake.is_dead():
+		await _stand(snake.home() + (from if dodge == Vector2.INF else dodge))
+		length = maxf(length, snake.global_position.distance_to(snake.home()))
+		if snake.get("_state") != Enemy.State.WINDUP:
+			hit = hit or snake.get("_lunge_landed")
+	var back := snake.global_position.distance_to(snake.home()) < AT_HOME
+	return {"hit": hit, "length": length, "back": back}
