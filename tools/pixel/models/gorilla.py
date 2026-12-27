@@ -244,11 +244,15 @@ def _arm(m, hide, pose, i, shoulder):
     s, (at, kind, facing, up) = (-1, 1)[i], pose.hands[i]
     far = min(pose.stretch, max(1.0, float(np.linalg.norm(at - shoulder)) / 56.0))
     elbow, wrist = joint(shoulder, at, 27.0 * far, 29.0 * far, pose.elbows[i])
+    way = _around(elbow, wrist)[0]
+    middle, turn = wrist + way * 7.0, aim(facing, up)
+    if kind != "fist":
+        # O pelo acaba antes, senão cobre a palma.
+        wrist = wrist - way * 8.0
     m.limb(shoulder, elbow, 14.0, 11.5, hide.coat, blend=4)
-    m.limb(elbow, wrist, 11.5, 14.5, hide.coat, blend=4)
+    m.limb(elbow, wrist, 11.5, 14.5 if kind == "fist" else 12.5, hide.coat, blend=4)
     _shag(m, hide, shoulder, elbow, 14.0, 9, 11.0, 0.31 * i)
     _shag(m, hide, elbow, wrist, 12.5, 11, phase=0.13 * i)
-    middle, turn = wrist + _around(elbow, wrist)[0] * 7.0, aim(facing, up)
     if kind == "fist":
         fist(m, hide, middle, s, turn)
     else:
