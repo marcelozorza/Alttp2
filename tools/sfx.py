@@ -1531,6 +1531,21 @@ def solved():
 
 
 @recipe
+def room_clear():
+    """Sala sem inimigos: a plaquinha da coleira tilinta duas vezes, a segunda uma quinta acima.
+    Começa depois de um respiro, para o estouro do último inimigo aparecer antes. As duas notas são
+    do acorde da charada resolvida, que na arena vem logo atrás."""
+    voice = ((1.0, 1.0), (2.76, 0.28), (5.4, 0.08))
+
+    def shake(frequency, seconds, half_life, bounces):
+        tag = mix(*(at(0.6**i * chime(frequency), 0.036 * i) for i in range(bounces)))
+        return mix(0.5 * bell(frequency, seconds, half_life, voice), 0.34 * tag)
+
+    parts = mix(0.7 * shake(1174.66, 0.3, 0.05, 2), at(shake(1760.0, 0.55, 0.1, 3), 0.12))
+    return finish(at(low(parts, 6000.0), 0.14))
+
+
+@recipe
 def ambush():
     """Leva de inimigos na arena: três pancadas de tambor de guerra, a última com o ferro das armas."""
 

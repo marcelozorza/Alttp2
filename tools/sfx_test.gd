@@ -89,6 +89,7 @@ func _run() -> void:
 	await _check_floors()
 	await _check_landings()
 	await _check_wait()
+	await _check_clear_rooms()
 	await _check_guardian()
 	await _check_colossus()
 	await _check_panther()
@@ -335,13 +336,53 @@ func _check_arena() -> void:
 	await _expect_heard("arena que tranca", [&"ambush", &"fence_up"], [&"solved"])
 	for wave: int in 2:
 		_listen()
-		for actor: Node in (_chapter.rooms.actors.get(room, []) as Array).duplicate():
-			if actor is Enemy and not (actor as Enemy).is_dead():
-				(actor as Enemy).take_hit(99, Vector2.DOWN, Hit.Kind.BLAST)
+		for enemy: Enemy in _foes_in(room):
+			enemy.take_hit(99, Vector2.DOWN, Hit.Kind.BLAST)
 		await _frames(TRAVEL)
 		if wave == 0:
-			await _expect_heard("leva seguinte", [&"enemy_die", &"ambush"], [&"solved"])
-	await _expect_heard("arena vencida", [&"enemy_die", &"solved", &"fence_down"], [&"ambush"])
+			await _expect_heard(
+				"leva seguinte", [&"enemy_die", &"ambush"], [&"solved", &"room_clear"]
+			)
+	# A vinheta espera o sinal de sala limpa.
+	await _expect_heard("arena sem inimigos", [&"room_clear", &"fence_down"], [&"ambush"])
+	await _frames(GameMath.ticks(RoomMechanisms.CLEAR_REST))
+	await _expect_heard("arena vencida", [&"enemy_die", &"solved"], [&"ambush"])
+	_expect("um sinal só", _heard.count(&"room_clear") == 1)
+	_expect("o sinal antes da vinheta", _heard.find(&"room_clear") < _heard.find(&"solved"))
+
+
+## Os inimigos vivos de uma sala.
+func _foes_in(room: Rect2i) -> Array[Enemy]:
+	var foes: Array[Enemy] = []
+	for actor: Node in _chapter.rooms.actors.get(room, []):
+		if actor is Enemy and not (actor as Enemy).is_dead():
+			foes.append(actor as Enemy)
+	return foes
+
+
+## Na sala comum, o sinal soa com o último inimigo, uma vez só, e a vinheta não.
+func _check_clear_rooms() -> void:
+	_chapter.free()
+	RunSettings.chapter = 1
+	await _open_chapter(ChapterData.load_number(1))
+	_player.invulnerable = true
+	for room: Rect2i in _chapter.rooms.all_of(_chapter.map):
+		var foes := _foes_in(room)
+		if foes.size() < 2 or not _doors_of(room).is_empty():
+			continue
+		await _place(_floor_of(room))
+		_listen()
+		for i: int in foes.size():
+			await _expect_heard("sala de %s, faltam inimigos" % room.position, [], [&"room_clear"])
+			for kind: Hit.Kind in BEATING:
+				foes[i].take_hit(99, Vector2.DOWN, kind)
+			await _frames(2)
+		await _expect_heard("sala de %s limpa" % room.position, [&"room_clear"], [&"solved"])
+		_expect("um sinal só", _heard.count(&"room_clear") == 1)
+
+
+func _doors_of(room: Rect2i) -> Array:
+	return _chapter.mechanisms.doors_of(room, ChapterMap.Block.SHUTTER)
 
 
 func _check_fan() -> void:

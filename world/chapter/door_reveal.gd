@@ -71,8 +71,11 @@ func is_showing() -> bool:
 
 ## Abre as grades da sala em curso que algo acaba de mover. causes são os lugares do que as
 ## moveu. Com jingle, a vinheta de charada resolvida toca quando elas abrem. closing são as que
-## fecham no mesmo golpe: com uma delas à vista, já se vê o que ele fez.
-func open(doors: Array, causes: PackedVector2Array, jingle := false, closing: Array = []) -> void:
+## fecham no mesmo golpe: com uma delas à vista, já se vê o que ele fez. rest são os segundos que
+## a vinheta espera quando não há câmera, para outro som acabar antes dela.
+func open(
+	doors: Array, causes: PackedVector2Array, jingle := false, closing: Array = [], rest := 0.0
+) -> void:
 	var moved := doors.filter(func(door: SwitchDoor) -> bool: return not door.open)
 	var apart := not (moved + closing).any(_is_seen) and not moved.all(_is_known)
 	for door: SwitchDoor in moved:
@@ -82,6 +85,8 @@ func open(doors: Array, causes: PackedVector2Array, jingle := false, closing: Ar
 			door.stand_by()
 	if apart:
 		_wait(moved, jingle)
+	elif jingle and moved and rest > 0.0:
+		get_tree().create_timer(rest, false, true).timeout.connect(Sfx.play.bind(&"solved"))
 	elif jingle and moved:
 		Sfx.play(&"solved")
 

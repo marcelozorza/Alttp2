@@ -34,6 +34,8 @@ extends RefCounted
 const ENTRY_TILES := 2
 ## A "sala" dos guizos e das barreiras quando valem para a dungeon inteira.
 const EVERYWHERE := Rect2i()
+## Segundos que a vinheta da arena vencida espera, para o sinal de sala limpa soar antes.
+const CLEAR_REST := 0.4
 
 ## O golpe num guizo troca as barreiras de todas as salas. Vale para o que se
 ## registra depois.
@@ -143,12 +145,14 @@ func enemy_died(room: Rect2i) -> void:
 		_spawn_wave(room)
 
 
-## A sala ficou limpa: as portas de combate abrem. at é onde caiu o último inimigo.
+## A sala ficou limpa: o sinal soa, e as portas de combate abrem. at é onde caiu o último
+## inimigo.
 func room_cleared(room: Rect2i, at: Vector2) -> void:
 	var was_locked := room == _locked
 	if was_locked:
 		_locked = Rect2i()
-	_open(room, ChapterMap.Block.SHUTTER, PackedVector2Array([at]), was_locked)
+	Sfx.play(&"room_clear")
+	_open(room, ChapterMap.Block.SHUTTER, PackedVector2Array([at]), was_locked, [], CLEAR_REST)
 
 
 ## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
@@ -276,16 +280,18 @@ func _on_plate_ticked(left: int, room: Rect2i) -> void:
 
 
 ## Abre à vista de quem joga (world/chapter/door_reveal.gd), com a vinheta quando jingle. closing
-## são as que fecham junto. As de longe, de um guizo que vale para a dungeon inteira, só abrem.
+## são as que fecham junto, e rest, a espera da vinheta. As de longe, de um guizo que vale para a
+## dungeon inteira, só abrem.
 func _open(
 	room: Rect2i,
 	kind: ChapterMap.Block,
 	causes: PackedVector2Array,
 	jingle := false,
-	closing: Array = []
+	closing: Array = [],
+	rest := 0.0
 ) -> void:
 	var doors := doors_of(room, kind)
-	reveal.open(doors.filter(_is_near), causes, jingle, closing)
+	reveal.open(doors.filter(_is_near), causes, jingle, closing, rest)
 	for door: MechDoor in doors:
 		door.set_open(true)
 

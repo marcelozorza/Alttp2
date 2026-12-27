@@ -134,7 +134,8 @@ const SOUNDS := {
 	&"fan_gust": [-16.0, 0.06],
 	&"block_drag": [-10.0, 0.08],
 	&"block_drop": [-3.0, 0.04],
-	# A sala resolvida e a leva de inimigos que chega.
+	# A sala que ficou sem inimigos, a resolvida e a leva que chega.
+	&"room_clear": [-8.0, 0.0],
 	&"solved": [-6.5, 0.0],
 	&"ambush": [-1.5, 0.0],
 	# Inimigos
