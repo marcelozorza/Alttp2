@@ -34,8 +34,8 @@ extends RefCounted
 const ENTRY_TILES := 2
 ## A "sala" dos guizos e das barreiras quando valem para a dungeon inteira.
 const EVERYWHERE := Rect2i()
-## Segundos que a vinheta da arena vencida espera, para o sinal de sala limpa soar antes.
-const CLEAR_REST := 0.4
+## Segundos que a vinheta da arena vencida espera, para a fanfarra de sala limpa acabar antes.
+const CLEAR_REST := 0.8
 
 ## O golpe num guizo troca as barreiras de todas as salas. Vale para o que se
 ## registra depois.

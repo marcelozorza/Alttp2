@@ -1608,17 +1608,42 @@ def solved():
 
 @recipe
 def room_clear():
-    """Sala sem inimigos: a plaquinha da coleira tilinta duas vezes, a segunda uma quinta acima.
-    Começa depois de um respiro, para o estouro do último inimigo aparecer antes. As duas notas são
-    do acorde da charada resolvida, que na arena vem logo atrás."""
-    voice = ((1.0, 1.0), (2.76, 0.28), (5.4, 0.08))
+    """Sala sem inimigos: a fanfarrinha de duas cornetas com surdina, sol, dó, ré, si e sol, que
+    chama e fecha em menos de um segundo. A segunda corneta acompanha em quartas, como as trompas de
+    caça. Começa depois de um respiro, para o estouro do último inimigo aparecer antes. A vinheta das
+    portas e as dos baús são sinos que sobem, em ré e em dó. Esta é de metal, desce primeiro e fica
+    mais grave que elas, porque toca em quase toda sala e o prêmio é menor."""
 
-    def shake(frequency, seconds, half_life, bounces):
-        tag = mix(*(at(0.6**i * chime(frequency), 0.036 * i) for i in range(bounces)))
-        return mix(0.5 * bell(frequency, seconds, half_life, voice), 0.34 * tag)
+    def cornet(frequency, seconds, force):
+        """A surdina reforça os harmônicos perto de 1300 e de 2500 Hz, que passam por cima da música
+        e saem até na caixa do celular. Quanto mais forte o sopro, mais brilho."""
+        t = times(seconds)
+        breath = force * np.clip(t / 0.014, 0.0, 1.0) * np.clip(4.5 * (1.0 - t / seconds), 0.0, 1.0)
+        breath *= (0.8 + 0.2 * 0.5 ** (t / 0.035)) * (1.0 - 0.5 * t)
+        sway = 8.0 * np.clip((t - 0.12) / 0.15, 0.0, 1.0) * np.sin(2.0 * np.pi * 5.8 * t)
+        pitch = frequency * 2.0 ** ((sway - 80.0 * 0.5 ** (t / 0.008)) / 1200.0)
+        out = np.zeros(len(t))
+        for k in range(1, int(9000.0 / frequency) + 1):
+            high_note = k * frequency
+            mute = 1.0 + 2.0 * np.exp(-(((high_note - 1300.0) / 420.0) ** 2))
+            mute += 1.4 * np.exp(-(((high_note - 2500.0) / 600.0) ** 2))
+            level = mute / (1.0 + (high_note / 2200.0) ** 3)
+            out += level * breath ** (0.65 + 0.35 * k) * tone(k * pitch, seconds)
+        tongue = 0.18 * force * band(noise(0.012), 2200.0, 0.8) * decay(0.012, 0.003)
+        return mix(out, tongue)
 
-    parts = mix(0.7 * shake(1174.66, 0.3, 0.05, 2), at(shake(1760.0, 0.55, 0.1, 3), 0.12))
-    return finish(at(low(parts, 6000.0), 0.14))
+    call = (
+        ((783.99, 587.33), 0.0, 0.156, 1.0),
+        ((523.25, 392.0), 0.17, 0.156, 0.84),
+        ((587.33, 440.0), 0.34, 0.078, 0.88),
+        ((493.88, 392.0), 0.425, 0.078, 0.9),
+        ((783.99, 587.33, 493.88), 0.51, 0.4, 1.08),
+    )
+    parts = []
+    for notes, start, seconds, force in call:
+        for frequency, level in zip(notes, (1.0, 0.6, 0.5)):
+            parts.append(at(level * cornet(frequency, seconds, force), start))
+    return finish(at(echo(mix(*parts), 0.09, 0.36, 0.22, 3), 0.14))
 
 
 @recipe
