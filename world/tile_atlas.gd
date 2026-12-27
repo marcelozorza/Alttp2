@@ -59,11 +59,12 @@ const LOW_FOOT_ENDS := Vector2i(20, 7)
 const ISLET_FLOOR := Vector2i(20, 2)
 const BRINKS := Vector2i(22, 12)
 const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL
-## A parede do buraco negro, que a luz dele pega no pé: a do norte e, desde BLACK_BRINKS, quatro
-## por linha, as outras peças de Brink que ele usa. Só no castelo final, o único que tem um.
+## A parede do buraco negro, que é a do comum com o pé na luz violeta que sobe dele: a do norte,
+## que desce duas casas, e, desde BLACK_BRINKS, quatro por linha, as outras peças de Brink que ele
+## usa. No lugar vazio fica FRAME_INNER. Só no castelo final, o único que tem um.
 const BLACK_FACE := Vector2i(20, 4)
-const BLACK_BRINKS := Vector2i(20, 5)
-const BLACK_PIECES: Array[int] = [0, 1, 2, 3, Brink.CORNER, Brink.BEND, Brink.FOOT, 11, 12, 13, 14]
+const BLACK_BRINKS := Vector2i(20, 6)
+const BLACK_PIECES: Array[int] = [0, 1, 2, 3, 5, 6, Brink.FOOT, 11, -1, 12, 13, 14]
 const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]
 const CHIP_COUNT := 2
 ## Um enfeite para cada casa de cada face, na ordem delas.

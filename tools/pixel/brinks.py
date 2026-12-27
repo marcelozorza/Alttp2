@@ -8,7 +8,6 @@ continua na divisa das casas.
 """
 
 import numpy as np
-from scipy import ndimage
 
 from . import palette
 from .ground import T, Rng, noise
@@ -22,10 +21,9 @@ DROPS = {"w": 1, "e": 0, "s": 1}
 # A borda da face, na luz, e a força da sombra no vinco com a do norte.
 CREST = {"w": (3, 1), "e": (4, 2), "s": (2, 1)}
 CREASE = ((0.05, 120), (0.12, 64))
-# As peças que o abismo tem, na ordem de pieces: ele não tem a face funda. E a luz da nebulosa
-# no pé delas, em pixels: a inteira e a pontilhada.
-ENDLESS = (0, 1, 2, 3, 4, 7, 10, 11, 12, 13, 14)
-UNDERLIGHT = (4, 7)
+# As peças que o buraco negro usa, pelo número delas em pieces, na ordem da folha do tema: ele é
+# sempre fundo e não faz quina. No lugar vazio fica uma peça da moldura das paredes.
+BLACK = (0, 1, 2, 3, 5, 6, 10, 11, None, 12, 13, 14)
 # As lascas de cada lado da borda: quantas versões, e a fundura e a largura delas, em pixels.
 CHIPS, BITE, WIDE = 2, 5, (9, 17)
 
@@ -42,27 +40,7 @@ def _fallen(index, away, seed, side, glow, ramp):
     return image
 
 
-def underlit(image, glow, along):
-    """O pé de uma face que dá para o abismo, que se repete no eixo along: a luz que sobe dele
-    pega a ponta de uma pedra ou outra, e o que ficou solto no meio do escuro some."""
-    solid = np.concatenate([image[..., 3] > 0] * 3, along)
-    parts, _count = ndimage.label(solid)
-    border = parts[0] if along else parts[:, [0, -1]]
-    solid &= np.isin(parts, border[border > 0])
-    away = ndimage.distance_transform_edt(np.pad(solid, 1, mode="edge"))[1:-1, 1:-1]
-    size = image.shape[along]
-    solid, away = (np.take(part, range(size, 2 * size), along) for part in (solid, away))
-    y, x = np.mgrid[0 : image.shape[0], 0 : image.shape[1]]
-    lit = (away > 1) & ((away <= UNDERLIGHT[0]) | ((away <= UNDERLIGHT[1]) & ((x + y) % 2 == 0)))
-    lit &= noise(solid.shape, (4, 14) if along else (14, 3), 5) > 0.42
-    out, tones = image.copy(), np.array(palette.ramp(glow), np.uint8)
-    for tone in (1, 0):
-        out[lit & (image[..., :3] == tones[tone]).all(-1), :3] = tones[tone + 1]
-    out[~solid] = 0
-    return out
-
-
-def _flank(spec, seed, side, glow, endless):
+def _flank(spec, seed, side, glow):
     """A face de um lado, quatro casas de comprido, com a borda na coluna 0."""
     # A parede do oeste do buraco se vê como a parede de uma sala com chão a leste dela.
     index = face(spec, seed, "e" if side == "w" else "w", SIDE)
@@ -70,19 +48,17 @@ def _flank(spec, seed, side, glow, endless):
     index[:, 0] = index[:, 2]
     away = np.broadcast_to((np.arange(SIDE) + 0.5) / SIDE, index.shape)
     image = _fallen(index, away, seed + 5, side, glow, spec["w"])
-    image = underlit(image, glow, 0) if endless else image
     for column, tone in enumerate(CREST[side]):
         image[:, column] = (*palette.ramp(spec["w"])[tone], 255)
     return image
 
 
-def _near(spec, seed, glow, endless):
+def _near(spec, seed, glow):
     """A face do sul, que é a mais escura: a luz vem de trás dela."""
     index = np.minimum(face(spec, seed, "n", NEAR), 6)[::-1]
     index[0] = index[2]
     away = np.broadcast_to((np.arange(NEAR)[:, None] + 0.5) / NEAR, index.shape)
     image = _fallen(index, away, seed + 7, "s", glow, spec["w"])
-    image = underlit(image, glow, 1) if endless else image
     for row, tone in enumerate(CREST["s"]):
         image[row] = (*palette.ramp(spec["w"])[tone], 255)
     return image[::-1]
@@ -127,12 +103,12 @@ def _chip(ramp, seed, side):
     return image
 
 
-def pieces(spec, seed, glow=None, endless=False):
+def pieces(spec, seed, glow=None):
     """As casas das beiras, na ordem de TileAtlas.BRINKS. As dos lados trazem a do oeste na
-    esquerda da casa e a do leste na direita. endless é o abismo."""
+    esquerda da casa e a do leste na direita. glow é a rampa da luz que sobe do fundo."""
     ramp = spec["w"]
-    flanks = {side: _flank(spec, seed + turn, side, glow, endless) for turn, side in enumerate("we")}
-    near = _near(spec, seed + 2, glow, endless)
+    flanks = {side: _flank(spec, seed + turn, side, glow) for turn, side in enumerate("we")}
+    near = _near(spec, seed + 2, glow)
 
     def pair(cut):
         """Junta numa casa a peça dos dois lados. cut recebe a face e corta o que não é dela."""

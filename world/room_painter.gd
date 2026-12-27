@@ -328,19 +328,18 @@ func _paint_pit(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
 	var above := cell + Vector2i.UP
 	var bends: Array = DIAGONALS.keys().filter(_bends_pit.bind(cell))
 	var lit := look.lit_black and _map.tile(cell) == MapLegend.BLACK_HOLE
+	var deep := TileAtlas.BLACK_FACE if lit else TileAtlas.DEEP_FACE
 	if _map.tile(cell) == MapLegend.DROP:
 		for side: Vector2i in ChapterMap.STEPS.filter(_ends_pit.bind(cell)) + bends:
 			TileAtlas.stamp(canvas, look.atlas, TileAtlas.WELL_SHADES[side], cell)
 	if not _map.is_pit(above):
-		var face := TileAtlas.DEEP_FACE if _is_deep(cell) else TileAtlas.HOLE_FACE
-		if lit:
-			face = TileAtlas.BLACK_FACE
+		var face := deep if _is_deep(cell) else TileAtlas.HOLE_FACE
 		TileAtlas.stamp(canvas, look.atlas, face + column, cell)
 	elif look.open_sky:
 		# A rocha que pende da parede acaba aqui dentro, na frente das nuvens.
 		_paint_foot(canvas, look, cell)
 	elif _is_deep(above):
-		TileAtlas.stamp(canvas, look.atlas, TileAtlas.DEEP_FACE + column + Vector2i.DOWN, cell)
+		TileAtlas.stamp(canvas, look.atlas, deep + column + Vector2i.DOWN, cell)
 	for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT]:
 		if _ends_pit(step, cell):
 			TileAtlas.stamp(canvas, look.atlas, SIDE_SHADOWS[step], cell)
@@ -427,9 +426,11 @@ func _is_deep(cell: Vector2i) -> bool:
 	return balance > 0
 
 
-## A casa de cima de um buraco. O buraco negro fica de fora: não tem fundo à vista.
+## A casa de cima de um buraco que some no escuro. O que leva ao andar de baixo fica de fora: a
+## parede dele é rasa, para se ver o que há embaixo.
 func _is_brink(cell: Vector2i) -> bool:
-	return _map.tile(cell) == MapLegend.HOLE and not _map.is_pit(cell + Vector2i.UP)
+	var is_walled := _map.tile(cell) in [MapLegend.HOLE, MapLegend.BLACK_HOLE]
+	return is_walled and not _map.is_pit(cell + Vector2i.UP)
 
 
 # ---------------------------------------------------------------- paredes
