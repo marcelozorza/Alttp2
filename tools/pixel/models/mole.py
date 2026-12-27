@@ -255,9 +255,10 @@ def _idle(m, t):
 
 
 def _rest(m, t):
-    """Dorme sentada, com o queixo no peito, a broca no chão e a lanterna apagada."""
+    """Dorme sentada, com o queixo no peito, a broca no chão e a lanterna apagada. As mãos se
+    apoiam na linha em que os pés vão ficar quando ela se levantar, para a sombra servir aos dois."""
     wave = math.sin(t * TAU)
-    with m.push((0, -5.0 - wave * 0.8, 0)):
+    with m.push((0, -5.0 - wave * 0.8, -33.0)):
         _body(m, ((-25.0, 11.0, 15.0), (23.0, 11.0, 17.0)), lean=16.0 + wave * 1.2, roll=5.0, look=17.0, mood="asleep", lit=False)
 
 

@@ -45,6 +45,15 @@ const FURROW_STEP := 9.0
 const EDGE_ROOM := 17.0
 ## O capacete, a partir do chão, de onde saem as centelhas.
 const HELMET := Vector2(0.0, -14.0)
+## A lanterna dele, a luz principal da sala: cor, alcance, em quantos ticks ela chega ao alcance
+## todo e onde ela está com meio corpo para fora e com a toupeira caída.
+const LAMP_COLOR := Color(1.0, 0.80, 0.46)
+const LAMP_REACH := 104.0
+const LAMP_TICKS := 14.0
+## A quantos ticks do fim do levantar ela se acende no desenho.
+const LAMP_LEFT := 16
+const LAMP_OUT := Vector2(0.0, -34.0)
+const LAMP_DOWN := Vector2(0.0, -6.0)
 ## Ticks entre uma vez e outra em que ela aponta as manivelas.
 const POINT_TICKS := 90
 
@@ -79,6 +88,12 @@ var _furrows := 0
 ## O lado para onde o monte corre, e para onde ela dá a patada.
 var _heading := Vector2.RIGHT
 var _point_tick := -POINT_TICKS
+var _lamp: Lighting.Source
+
+
+func _ready() -> void:
+	super()
+	_lamp = Lighting.add(self, 0.0, LAMP_COLOR, 0.0, LAMP_OUT)
 
 
 func reset() -> void:
@@ -283,6 +298,7 @@ func _roll_over() -> void:
 func _die() -> void:
 	FallingHazard.clear(get_tree())
 	WallCrank.lock_all(self)
+	_shine(false)
 	super()
 
 
@@ -290,6 +306,20 @@ func _die() -> void:
 func _clamp_floor(point: Vector2) -> Vector2:
 	var inner := arena.grow(-EDGE_ROOM)
 	return point.clamp(inner.position, inner.end)
+
+
+## A lanterna acende quando ela acorda e a segue, também debaixo da terra.
+func _shine(lit: bool) -> void:
+	if not _lamp:
+		return
+	_lamp.radius = move_toward(_lamp.radius, LAMP_REACH if lit else 0.0, LAMP_REACH / LAMP_TICKS)
+	match _phase:
+		Phase.DORMANT, Phase.SWIPE:
+			_lamp.at = LAMP_OUT
+		Phase.FLUNG, Phase.BELLY:
+			_lamp.at = LAMP_DOWN
+		_:
+			_lamp.at = HELMET
 
 
 func _sheet_now() -> SpriteSheet:
@@ -302,12 +332,14 @@ func _update_visuals() -> void:
 	var left := SpriteSheet.ENDLESS
 	var clip := &"idle"
 	var look := _to_player()
+	var wakes := true
 	match _phase:
 		Phase.DORMANT:
 			clip = &"rest"
 			left = GameMath.ticks(wake_time) - elapsed
 			if left == core_sheet.exit_ticks(clip):
 				_stir()
+			wakes = left <= LAMP_LEFT
 		Phase.SINK:
 			clip = &"sink"
 		Phase.CHASE:
@@ -327,5 +359,6 @@ func _update_visuals() -> void:
 			clip = &"belly"
 		Phase.ROLL:
 			clip = &"roll"
+	_shine(wakes)
 	art.bar_shown = _sheet_now() != MOUND
 	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)
