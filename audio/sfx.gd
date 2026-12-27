@@ -117,6 +117,12 @@ const SOUNDS := {
 	&"iron_break": [-8.5, 0.02],
 	&"ice_melt": [-6.0, 0.04],
 	&"ice_strain": [-3.0, 0.0],
+	# O gelo do chão: o primeiro pulo racha a casa, e o segundo a quebra. Ele volta congelado, e o
+	# bloco estoura.
+	&"ice_crack": [-4.0, 0.05],
+	&"ice_break": [-6.7, 0.03],
+	&"freeze": [-3.8, 0.03],
+	&"thaw": [-6.7, 0.03],
 	&"fence_down": [-7.5, 0.03],
 	&"fence_up": [-7.5, 0.03],
 	&"fence_knock": [-7.8, 0.03],
@@ -256,6 +262,7 @@ const TAKES := {
 	&"wing_flap": 3,
 	&"bush_rustle": 3,
 	&"wade": 3,
+	&"ice_crack": 3,
 	&"hero_bark": 2,
 }
 

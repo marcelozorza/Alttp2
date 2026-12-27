@@ -1373,6 +1373,104 @@ def ice_strain():
     )
 
 
+def icicle(pitch, level):
+    """Caco fino de gelo, que tine e logo se cala."""
+    ring = struck((pitch, 2.3 * pitch, 3.7 * pitch), 0.08, 0.01, 0.35, 0.35)
+    return level * mix(0.6 * ring, 0.5 * high(noise(0.004), 2500.0) * decay(0.004, 0.001))
+
+
+def fracture(beats, pitch, peak):
+    """O gelo do chão que racha sem quebrar, pelos 8 ticks em que o desenho abre a rachadura: três
+    estalos nas horas de beats, cada um mais fraco, e entre eles os fios que correm e uns cacos finos,
+    em volta de pitch. Toca a cada pulo no gelo, então é curto e sem o agudo mais áspero, e o pico de
+    cada tomada deixa as três com a mesma força."""
+
+    def snap(level, center):
+        crisp = high(noise(0.02), center) * decay(0.02, 0.0028)
+        return level * mix(crisp, 0.5 * band(noise(0.03), 0.55 * center, 1.2) * decay(0.03, 0.005))
+
+    snaps = mix(snap(1.0, 1500.0), at(snap(0.6, 2000.0), beats[0]), at(snap(0.45, 2500.0), beats[1]))
+    lines = grains(0.15, 9, lambda: flake(1300.0, 3600.0), 1.3)
+    chips = ((0.018, 1.0, 0.6), (0.066, 1.23, 0.5), (0.118, 1.11, 0.4), (0.17, 1.4, 0.25))
+    ticks = mix(*(at(icicle(ratio * pitch, level), when) for when, ratio, level in chips))
+    whole = mix(snaps, lines, 0.5 * ticks, 0.3 * weight(210.0, 1500.0, 0.06, 0.01))
+    return finish(low(whole, 4500.0), peak)
+
+
+@recipe
+def ice_crack():
+    """O primeiro pulo numa casa de gelo: ela racha, junto com o som do pouso. São três tomadas que se
+    revezam, porque o som se repete a cada pulo."""
+    return fracture((0.045, 0.1), 2350.0, 0.7)
+
+
+@recipe
+def ice_crack_2():
+    return fracture((0.06, 0.092), 2080.0, 0.89)
+
+
+@recipe
+def ice_crack_3():
+    return fracture((0.034, 0.112), 2560.0, 0.675)
+
+
+@recipe
+def ice_break():
+    """O segundo pulo na mesma casa: a placa se parte em três lances, e os pedaços viram e afundam por
+    14 ticks. A água é o splash, que toca no tick seguinte."""
+
+    def slab(level, center):
+        crack = 1.5 * band(noise(0.06), center, 0.45) * decay(0.06, 0.009)
+        return level * mix(crack, 0.5 * weight(92.0, 1100.0, 0.18, 0.026))
+
+    plate = mix(slab(1.0, 2200.0), at(slab(0.75, 2800.0), 0.034), at(slab(0.45, 3300.0), 0.08))
+    turns = ((1580.0, 0.8, 0.06), (1260.0, 0.8, 0.115), (1890.0, 0.55, 0.17), (1430.0, 0.4, 0.225))
+    lumps = mix(*(at(ice_lump(pitch, level), when) for pitch, level, when in turns))
+    falls = ((1750.0, 0.9, 0.012), (2350.0, 0.8, 0.048), (1980.0, 0.75, 0.09), (2780.0, 0.55, 0.13))
+    shards = mix(*(at(icicle(pitch, level), when) for pitch, level, when in falls))
+    chips = 0.9 * grains(0.3, 30, lambda: flake(1500.0, 4800.0), 1.7)
+    return finish(crush(mix(plate, 0.8 * lumps, 0.8 * shards, at(chips, 0.01)), 1.2))
+
+
+@recipe
+def freeze():
+    """Ele volta da água congelado: a geada corre e se fecha num estalo em 6 ticks, os do desenho, e o
+    bloco tine. Fica acima do ganido do ferimento, que toca junto."""
+    seconds = 0.1
+    frost = 1.6 * grains(seconds, 40, lambda: flake(1300.0, 4800.0), 0.55)
+    air = 0.5 * band(noise(seconds), ramp(1500.0, 4200.0, seconds), 2.0)
+    pitches = (1480.0, 1730.0, 1610.0, 2050.0, 2380.0, 2260.0, 2840.0)
+    needles = mix(*(at(icicle(pitch, 0.2 + 0.04 * i), 0.014 * i) for i, pitch in enumerate(pitches)))
+    grow = mix(mix(frost, air) * ramp(0.3, 1.0, seconds, "lin"), needles)
+    crunch = 2.0 * low(high(noise(0.07), 600.0), 4200.0) * decay(0.07, 0.01)
+    again = 1.2 * low(high(noise(0.05), 700.0), 3000.0) * decay(0.05, 0.008)
+    lock = mix(crunch, at(again, 0.016), 0.6 * weight(170.0, 1300.0, 0.08, 0.012))
+    block = 0.25 * struck((2480.0, 3170.0, 3710.0, 4390.0), 0.36, 0.045, 0.3, 0.4)
+    settle = 0.4 * grains(0.3, 12, lambda: flake(1700.0, 4600.0), 1.5)
+    return finish(low(mix(grow, at(mix(lock, block, at(settle, 0.03)), seconds)), 8000.0))
+
+
+@recipe
+def thaw():
+    """O gelo que o prendia estoura, e os cacos se espalham e tinem no chão. É leve, sem o peso das
+    cascas dos chefes, porque aqui ele se solta."""
+    blow = mix(1.3 * high(noise(0.05), 700.0) * decay(0.05, 0.008), 0.5 * weight(150.0, 1300.0, 0.1, 0.016))
+    pop = mix(blow, at(0.7 * high(noise(0.04), 1100.0) * decay(0.04, 0.006), 0.018))
+    fly = grains(0.22, 24, lambda: flake(1500.0, 4600.0), 1.8)
+    falls = (
+        (1560.0, 0.8, 0.02),
+        (2080.0, 0.7, 0.055),
+        (1310.0, 0.75, 0.1),
+        (1840.0, 0.55, 0.155),
+        (2350.0, 0.4, 0.2),
+        (1480.0, 0.4, 0.265),
+        (1980.0, 0.25, 0.33),
+        (1690.0, 0.15, 0.41),
+    )
+    shards = mix(*(at(icicle(pitch, level), when) for pitch, level, when in falls))
+    return finish(low(crush(mix(1.3 * pop, fly, 0.8 * shards), 1.6), 7000.0))
+
+
 # Mecanismos ---------------------------------------------------------------------
 
 
