@@ -2596,6 +2596,222 @@ def colossus_snap():
     return finish(crush(mix(0.35 * voices / np.max(np.abs(voices)), jaws), 1.4))
 
 
+def ape(seconds, notes, jaw, grit=1.6, dark=3600.0, loose=0.26, uneven=0.8):
+    """Voz do gorila: a garganta larga e desigual, o peito que ressoa por baixo e a boca, que vai do u
+    ao a. notes são os pontos da curva do tom, e jaw, os da boca, de 0, fechada, a 1, aberta. Com as
+    batidas mais iguais, ou um tremor regular por cima, soa a motosserra."""
+    gape = curve(seconds, *jaw)
+    shut, wide = (310.0, 740.0, 2050.0), (800.0, 1250.0, 2600.0)
+    tones = (closed + (opened - closed) * gape for closed, opened in zip(shut, wide))
+    mouth = tuple(zip(tones, (1.0, 0.95, 0.5), (2.2, 2.6, 3.0)))
+    voice = throat(curve(seconds, *notes), mouth, grit, loose, uneven, 0.7)
+    return np.tanh(1.8 * low(mix(voice, 0.4 * band(voice, 220.0, 2.5)), dark))
+
+
+def chest_beat(pitch, level):
+    """Mão em concha no peito: a pele estala, e o peito responde oco."""
+    skin = 0.9 * band(noise(0.02), 1050.0, 0.7) * decay(0.02, 0.004)
+    drum = struck((pitch, 1.52 * pitch, 2.3 * pitch, 3.4 * pitch), 0.14, 0.021, 0.6, 0.3)
+    return level * mix(skin, 0.7 * drum, 0.7 * weight(98.0, 700.0, 0.1, 0.014))
+
+
+@recipe
+def ape_wake():
+    """Gorila que acorda: ele bate no peito, uma mão de cada vez e cada vez mais depressa, e ruge de boca
+    aberta. beats são o tick, o tom e a força de cada batida, e o rugido sai no tick 35."""
+    beats = (
+        (2, 215.0, 0.7),
+        (8, 250.0, 0.75),
+        (14, 215.0, 0.85),
+        (19, 250.0, 0.9),
+        (24, 215.0, 0.95),
+        (29, 250.0, 1.0),
+        (33, 215.0, 1.0),
+    )
+    chest = mix(*(at(chest_beat(pitch, level), tick / 60.0) for tick, pitch, level in beats))
+    grow = ape(0.6, ((0.0, 52.0), (1.0, 84.0)), ((0.0, 0.1), (1.0, 0.35)), 0.8, 1700.0)
+    grow *= curve(0.6, (0.0, 0.0), (0.8, 1.0), (1.0, 0.8))
+    seconds = 0.66
+    notes = ((0.0, 100.0), (0.25, 162.0), (0.6, 138.0), (1.0, 80.0))
+    out = ape(seconds, notes, ((0.0, 0.05), (0.28, 1.0), (0.65, 0.8), (1.0, 0.0)))
+    out *= curve(seconds, (0.0, 0.4), (0.2, 1.0), (0.62, 0.9), (1.0, 0.0))
+    return finish(mix(0.9 * chest, 0.35 * grow, at(sudden(out), 35.0 / 60.0)))
+
+
+@recipe
+def ape_throw_warn():
+    """Gorila que vai jogar a pedra: ela raspa no chão, ele a agarra com um grunhido curto e a ergue com
+    outro, que sobe até ele soltar."""
+    lift = 0.245
+    half_open, open_wide = ((0.0, 0.1), (0.4, 0.5), (1.0, 0.0)), ((0.0, 0.1), (0.7, 0.7), (1.0, 0.7))
+    grab = ape(0.15, ((0.0, 112.0), (0.4, 140.0), (1.0, 102.0)), half_open, 1.1, 2600.0)
+    grab *= curve(0.15, (0.0, 0.5), (0.3, 1.0), (1.0, 0.0))
+    heave = ape(lift, ((0.0, 116.0), (0.6, 176.0), (1.0, 188.0)), open_wide, 1.1, 3000.0)
+    heave *= curve(lift, (0.0, 0.4), (0.35, 1.0), (1.0, 1.0))
+    drag = 0.45 * grind(0.15, 420.0, 620.0) * hump(0.15, 0.25)
+    return finish(sudden(fit(mix(0.7 * grab, drag, at(heave, 0.155)), 0.4)))
+
+
+@recipe
+def ape_throw():
+    """Gorila que solta o que tem na mão: o braço corta o ar, com um sopro de voz."""
+    seconds = 0.24
+    sweep = 280.0 + 780.0 * hump(seconds, 0.3)
+    air = low(band(high(noise(seconds), 160.0), sweep, 1.2), 2600.0) * attack_decay(seconds, 0.04, 0.032)
+    jaw = ((0.0, 0.5), (0.3, 1.0), (1.0, 0.1))
+    huff = ape(0.13, ((0.0, 190.0), (0.3, 170.0), (1.0, 95.0)), jaw, 1.6, 2600.0)
+    huff *= curve(0.13, (0.0, 0.7), (0.2, 1.0), (1.0, 0.0))
+    return finish(mix(air / np.max(np.abs(air)), 0.3 * sudden(huff)))
+
+
+@recipe
+def ape_coco_warn():
+    """Gorila que vai jogar os três cocos: um grito para cada um, mais alto que o esforço da pedra, e o
+    último dura até ele soltar. A voz de baixo o deixa maior que o macaco."""
+    calls = ((0.0, 300.0, 0.075, 0.75), (0.095, 355.0, 0.075, 0.85), (0.185, 430.0, 0.215, 1.0))
+    deep = ((when, 0.5 * pitch, seconds, 0.35 * level) for when, pitch, seconds, level in calls)
+    return finish(fit(mix(chatter(*calls), chatter(*deep)), 0.4))
+
+
+@recipe
+def ape_leap():
+    """Gorila que salta para outro pilar: as pernas empurram a pedra, a voz sai com o esforço, e o corpo
+    corta o ar."""
+    push = mix(0.8 * weight(84.0, 800.0, 0.16, 0.026), 0.35 * burst(0.04, 1500.0, 0.008))
+    crumbs = at(0.5 * stones(0.2, 5, 500.0, 1700.0, 1.4), 0.02)
+    jaw = ((0.0, 0.1), (0.45, 0.9), (1.0, 0.2))
+    voice = ape(0.21, ((0.0, 150.0), (0.4, 300.0), (1.0, 180.0)), jaw, 0.5, 3000.0, 0.08, 0.4)
+    voice *= curve(0.21, (0.0, 0.4), (0.3, 1.0), (0.6, 0.8), (1.0, 0.0))
+    seconds = 0.34
+    sweep = 320.0 + 620.0 * hump(seconds, 0.5)
+    air = low(band(high(noise(seconds), 180.0), sweep, 1.2), 2200.0) * attack_decay(seconds, 0.1, 0.06)
+    return finish(mix(push, crumbs, sudden(voice), at(0.7 * air / np.max(np.abs(air)), 0.03)))
+
+
+@recipe
+def ape_land():
+    """Gorila que cai no alto do pilar: os pés e, logo atrás, as mãos. É seco e curto, sem o ronco da
+    pancada que solta onda."""
+    feet = mix(1.3 * weight(60.0, 750.0, 0.26, 0.034), 0.7 * burst(0.05, 1500.0, 0.009))
+    hands = 0.65 * mix(weight(80.0, 850.0, 0.16, 0.022), 0.6 * burst(0.03, 1500.0, 0.007))
+    slab = 0.5 * struck((176.0, 297.0, 455.0, 690.0, 1040.0), 0.14, 0.014, 0.6, 0.35)
+    body = crush(mix(feet, at(hands, 0.055), slab), 1.6)
+    return finish(mix(body, at(0.8 * stones(0.28, 7, 320.0, 1400.0, 1.5), 0.05)))
+
+
+@recipe
+def ape_tired():
+    """Gorila cansado: ele solta o ar com a voz que desce, e o corpo assenta no tick 18."""
+    seconds = 0.4
+    gape = curve(seconds, (0.0, 0.7), (0.25, 1.0), (1.0, 0.0))
+    bands = ((430.0, 290.0, 1.0), (880.0, 300.0, 0.8), (2200.0, 300.0, 0.35))
+    air = mix(*(level * band(noise(seconds), shut + more * gape, 1.8) for shut, more, level in bands))
+    air *= curve(seconds, (0.0, 0.35), (0.18, 1.0), (0.5, 0.55), (1.0, 0.0))
+    jaw = ((0.0, 0.6), (0.25, 0.8), (1.0, 0.0))
+    sigh = ape(seconds, ((0.0, 150.0), (0.2, 140.0), (1.0, 72.0)), jaw, 0.9, 2000.0, 0.14, 0.5)
+    sigh *= curve(seconds, (0.0, 0.3), (0.22, 1.0), (0.6, 0.6), (1.0, 0.0))
+    seat = 0.7 * mix(weight(72.0, 520.0, 0.16, 0.026), 0.4 * burst(0.04, 1100.0, 0.008))
+    return finish(mix(air / np.max(np.abs(air)), 0.8 * sigh, at(seat, 0.3)))
+
+
+def snort_in(seconds, pitch_from, pitch_to):
+    """O ar que entra no ronco: o céu da boca bate solto, e a boca se abre."""
+    gape = curve(seconds, (0.0, 0.0), (0.8, 1.0), (1.0, 0.9))
+    mouth = ((370.0 + 130.0 * gape, 1.0, 2.4), (940.0 + 260.0 * gape, 0.85, 3.0), (1950.0, 0.4, 3.4))
+    voice = throat(ramp(pitch_from, pitch_to, seconds), mouth, 1.0, 0.22, 0.7, 0.8)
+    return low(voice * shudder(seconds, 28.0, 0.9), 3000.0)
+
+
+@recipe
+def ape_snore():
+    """Gorila que dorme: o ronco puxa o ar por meio segundo e o solta mais baixo. Acaba dentro dos 60
+    ticks da volta do desenho, para um emendar no outro."""
+    pull = snort_in(0.52, 56.0, 72.0) * curve(0.52, (0.0, 0.0), (0.3, 0.6), (0.82, 1.0), (1.0, 0.0))
+    blow = hush(0.4, ((340.0, 1.0, 1.6), (720.0, 0.7, 1.7), (1500.0, 0.25, 1.4)), 0.07, 0.08, 0.08, 0.35)
+    moan = ape(0.4, ((0.0, 92.0), (0.3, 88.0), (1.0, 62.0)), ((0.0, 0.3), (1.0, 0.0)), 0.4, 1200.0, 0.12, 0.6)
+    moan *= curve(0.4, (0.0, 0.0), (0.3, 1.0), (1.0, 0.0))
+    return finish(fit(mix(pull, at(mix(0.25 * blow / np.max(np.abs(blow)), 0.2 * moan), 0.58)), 1.0))
+
+
+@recipe
+def ape_stir():
+    """Gorila que vai acordar: o ronco começa igual, engasga três vezes, e a voz sobe, de quem
+    estranha."""
+
+    def choke(center, level):
+        mouth = ((440.0, 1.0, 2.2), (1150.0, 0.9, 2.6))
+        catch = low(throat(np.full(samples(0.055), 92.0), mouth, 1.2, 0.3, 0.7, 0.6), 2800.0)
+        gulp_of_air = 1.6 * band(noise(0.055), center, 1.0) * decay(0.055, 0.011)
+        return level * mix(gulp_of_air, catch * decay(0.055, 0.02))
+
+    pull = 1.6 * snort_in(0.26, 58.0, 82.0) * curve(0.26, (0.0, 0.0), (0.35, 0.8), (1.0, 1.0))
+    chokes = mix(choke(1050.0, 1.0), at(choke(1250.0, 0.85), 0.08), at(choke(950.0, 1.0), 0.15))
+    jaw = ((0.0, 0.3), (0.8, 0.8), (1.0, 0.6))
+    what = ape(0.24, ((0.0, 100.0), (0.45, 120.0), (1.0, 200.0)), jaw, 0.8, 3000.0, 0.12, 0.5)
+    what *= curve(0.24, (0.0, 0.4), (0.4, 1.0), (1.0, 0.0))
+    return finish(crush(mix(pull, at(chokes, 0.262), at(0.7 * what, 0.5)), 1.6))
+
+
+@recipe
+def ape_snap_warn():
+    """Gorila que engatilha o tapa em quem ficou perto: cinco tossidas roucas, de dentes à mostra, cada vez
+    mais altas e mais juntas, por cima de um rosnado que cresce."""
+    seconds = 0.5
+    starts = (0.0, 0.15, 0.27, 0.365, 0.44, 0.51)
+
+    def cough(when, length):
+        pitch = 150.0 + 217.0 * when
+        jaw = hump(length, 0.35)
+        mouth = (
+            (460.0 + 430.0 * jaw, 1.0, 2.3),
+            (1200.0 + 480.0 * jaw, 0.95, 2.7),
+            (2700.0 + 300.0 * jaw, 0.45, 3.0),
+        )
+        notes = curve(length, (0.0, 0.75 * pitch), (0.35, 1.1 * pitch), (1.0, 0.6 * pitch))
+        voice = np.tanh(1.8 * low(throat(notes, mouth, 1.3, 0.2, 0.7), 4200.0))
+        puff = 0.25 * band(noise(length), 1500.0, 0.7) * decay(length, 0.012)
+        return mix(voice, puff) * curve(length, (0.0, 0.6), (0.3, 1.0), (0.65, 0.75), (1.0, 0.0))
+
+    coughs = (
+        at((0.75 + 0.5 * when) * sudden(cough(when, 1.35 * (after - when))), when)
+        for when, after in zip(starts, starts[1:])
+    )
+    tones = ((500.0, 1250.0, 2700.0), (900.0, 1750.0, 3200.0))
+    growl = beast(0.9, ((0.0, 90.0), (1.0, 200.0)), *tones, 1.8, 4600.0)[samples(0.1) :]
+    growl = 0.5 * fit(growl, seconds) * ramp(0.6, 1.0, seconds, "lin")
+    return finish(sudden(fit(mix(*coughs, growl), seconds)))
+
+
+@recipe
+def ape_snap():
+    """O tapa do gorila: o braço varre o ar em volta, com um arranco de voz, e a mão aberta estala."""
+    arm = band(high(noise(0.2), 90.0), ramp(1200.0, 320.0, 0.2), 0.85) * attack_decay(0.2, 0.014, 0.032)
+    skin = 1.5 * band(noise(0.035), 1500.0, 0.45) * decay(0.035, 0.0055)
+    fingers = 0.7 * band(noise(0.03), 1050.0, 0.6) * decay(0.03, 0.005)
+    palm = mix(skin, at(fingers, 0.009), 0.8 * weight(118.0, 900.0, 0.12, 0.016))
+    jaw = ((0.0, 0.6), (0.25, 1.0), (1.0, 0.1))
+    voice = ape(0.2, ((0.0, 190.0), (0.25, 240.0), (1.0, 110.0)), jaw, 1.0, 3800.0)
+    voice *= curve(0.2, (0.0, 0.8), (0.2, 1.0), (0.6, 0.5), (1.0, 0.0))
+    return finish(crush(mix(1.4 * arm, at(2.6 * palm, 0.035), 0.25 * sudden(voice)), 1.3))
+
+
+@recipe
+def ape_rock_burst():
+    """A pedra de ruína que o gorila jogou se parte no chão: o estalo, e quatro pedaços que caem um a um.
+    É menor que a do teto e não tem o ronco da pancada que solta onda."""
+
+    def lump(center, level):
+        chunk = 1.3 * band(noise(0.06), center, 0.9) * decay(0.06, 0.011)
+        return level * mix(chunk, 0.5 * weight(130.0, 900.0, 0.08, 0.012))
+
+    crack = 1.4 * band(noise(0.04), 1700.0, 0.5) * decay(0.04, 0.008)
+    ring = 0.5 * struck((318.0, 521.0, 803.0, 1290.0, 1890.0), 0.12, 0.011, 0.55, 0.25)
+    falls = ((620.0, 0.8, 0.055), (880.0, 0.65, 0.12), (740.0, 0.45, 0.2), (980.0, 0.3, 0.29))
+    lumps = mix(*(at(lump(center, level), when) for center, level, when in falls))
+    body = crush(mix(crack, weight(80.0, 1000.0, 0.24, 0.032), ring, lumps), 1.5)
+    return finish(mix(body, at(stones(0.36, 12, 350.0, 1900.0, 1.4), 0.03)))
+
+
 def panther(seconds, notes, gape=0.42, grit=1.7):
     """Felino grande de boca aberta: menos fundo que o leão da Sentinela, a boca mais larga e o ar
     que arranha. notes são os pontos da curva do tom, e gape, quando a boca se abre mais."""

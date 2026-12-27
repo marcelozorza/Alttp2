@@ -182,6 +182,11 @@ const SOUNDS := {
 	&"cerberus_charge_warn": [-3.7, 0.03],
 	&"colossus_snap_warn": [-6.5, 0.03],
 	&"colossus_snap": [-5.5, 0.03],
+	&"ape_wake": [-2.6, 0.0],
+	&"ape_throw_warn": [-8.3, 0.03],
+	&"ape_coco_warn": [-7.0, 0.03],
+	&"ape_snap_warn": [-7.8, 0.03],
+	&"ape_snap": [-7.2, 0.03],
 	&"panther_wake": [-5.5, 0.0],
 	&"panther_warn": [-7.4, 0.03],
 	&"panther_charmed": [-3.3, 0.0],
@@ -221,6 +226,14 @@ const SOUNDS := {
 	&"shell_regrow": [-3.5, 0.0],
 	&"stone_regrow": [-5.0, 0.03],
 	&"boss_die": [-2.4, 0.0],
+	# O gorila das Ruínas: o que ele joga, o salto entre os pilares e o sono, que é a hora de subir.
+	&"ape_throw": [-7.2, 0.05],
+	&"ape_rock_burst": [-6.0, 0.05],
+	&"ape_leap": [-8.7, 0.04],
+	&"ape_land": [-6.4, 0.03],
+	&"ape_tired": [-7.2, 0.0],
+	&"ape_snore": [-4.2, 0.02],
+	&"ape_stir": [-6.0, 0.0],
 	# O que é só de um chefe: a pantera que bate na parede e o frisbee que trava no encaixe,
 	# treme e se solta, o anel do espantalho, as asas e o pouso da gárgula, a toupeira, o que
 	# cai do teto e a armadura do Rei de Ferro, que se refaz em brasa e chia quando esfria.
