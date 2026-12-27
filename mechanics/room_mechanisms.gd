@@ -107,9 +107,9 @@ func add_spawn_point(point: Vector2, room: Rect2i) -> void:
 
 
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
-## passar das portas (tick).
-func room_entered(room: Rect2i) -> void:
-	var locks := _doors.has([room, ChapterMap.Block.SHUTTER])
+## passar das portas (tick). A que ele não tem como vencer, com winnable falso, fica aberta.
+func room_entered(room: Rect2i, winnable := true) -> void:
+	var locks := winnable and _doors.has([room, ChapterMap.Block.SHUTTER])
 	_pending = locks and _has_foes(room) and not _rooms.cleared.has(room)
 
 

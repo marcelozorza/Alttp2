@@ -56,6 +56,11 @@ func _run() -> void:
 		_chapter.rooms.activate(_room, true)
 		_lair = _resting_spot()
 		_check_art()
+		# O do gorila só pega em cima do pilar, e quem o confere é tools/gorilla_test.gd.
+		if _boss is Gorilla:
+			_chapter.queue_free()
+			await _frames(4)
+			continue
 		await _check_region()
 		await _check_blow()
 		await _check_visits()

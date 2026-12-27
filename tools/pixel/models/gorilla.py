@@ -4,7 +4,7 @@ ombros e nas costas. Num braço ficou preso o anel de uma coluna, e no outro, um
 import numpy as np
 
 from .. import palette
-from ..sdf import Material
+from ..sdf import Material, Model
 from .common import fur, weathered
 
 INK = "#120d18"
@@ -72,6 +72,8 @@ LEAF = Material("grass", shift=-0.04, contrast=1.1)
 LEAF_DARK = Material("grass", shift=-0.20, contrast=1.1)
 VINE = Material("green", shift=-0.14)
 STONE = weathered("moss_floor", 0.16, contrast=1.05, pores="moss_wall", cracks=0.3, moss="green")
+# A pedra por dentro, que só aparece quando ela se parte.
+SPLIT = Material("moss_floor", shift=0.14, contrast=1.25)
 
 STARES = {
     "stern": ("kkk......", "kkkkkk...", ".kyyykkkk", ".oykkyykk", "..oykyyk.", "...ooo..."),
@@ -134,3 +136,38 @@ def fist(m, hide, at, side, turn=(0, 0, 0)):
             x = (i - 1.5) * 4.8
             m.limb((x, 1.0, 7.0), (x, -6.0, 7.4), 3.0, 2.8, hide.light)
         m.limb((-side * 8.0, 3.0, 3.0), (-side * 6.0, -3.0, 9.0), 3.0, 2.6, hide.light)
+
+
+def chunk(m, at=(0, 0, 0), turn=(0, 0, 0)):
+    """O pedaço de ruína que ele atira: uma pedra lascada, com uma ponta de laje e musgo em cima."""
+    with m.push(at, turn):
+        m.stone((0, 0, 0), (25.0, 19.0, 22.0), STONE)
+        m.box((4.0, 15.0, 2.0), (15.0, 7.0, 12.0), STONE, rot=(6, 20, 8), round=1.2)
+        for x, z in ((-9, 4), (3, 10), (12, -3), (-2, -8)):
+            m.ball((x, 19.0 - abs(x) * 0.3, z), (6.5, 3.6, 6.0), MOSS, blend=2)
+
+
+# Os cacos em que ele se parte: de onde sai cada um, a partir do meio, e o tamanho.
+SHARDS = (
+    ((-14, 9, 4), 11), ((3, 13, -3), 12), ((15, 8, 3), 11), ((-16, -4, 6), 12), ((0, 0, 11), 13), ((17, -5, 6), 11),
+    ((-7, -10, 10), 10), ((9, -11, 10), 9), ((-4, 5, -12), 10), ((11, 2, -11), 10),
+)  # fmt: skip
+
+
+def crumbled(t):
+    """Partido no chão: os cacos se abrem, pulam, assentam e encolhem. t vai de 0 a 1."""
+    rng = np.random.default_rng(11)
+    m = Model()
+    m.hole = 0.0
+    size = 1.0 if t < 0.62 else (1.0 - (t - 0.62) / 0.42) ** 0.6
+    for i, (start, wide) in enumerate(SHARDS):
+        half = np.array([wide * 1.08, wide * rng.uniform(0.56, 0.80), wide * rng.uniform(0.66, 0.92)]) * size
+        far = np.array(start) * (1.0 + 2.5 * (1 - (1 - min(1.0, t * 1.5)) ** 2))
+        hop = 20.0 + start[1] + (92.0 + 26.0 * rng.uniform(-1, 1)) * t - 230.0 * t * t
+        spin = rng.uniform(-260, 260, 3) * min(t, 0.62) + i * 47.0
+        at = (far[0], max(hop, half[1] * 0.75), far[2])
+        with m.push(at, tuple(spin)):
+            m.stone((0, 0, 0), tuple(half), SPLIT)
+            if i % 3 == 0:
+                m.ball((0, half[1] * 0.8, 0), half * (0.6, 0.35, 0.6), MOSS, blend=2)
+    return m

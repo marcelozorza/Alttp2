@@ -86,7 +86,7 @@ func _survey(area: Rect2i) -> void:
 		var cell := cells[index]
 		var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
 		place.position -= global_position
-		if not chapter or chapter.map.is_inside(cell) and not chapter.map.is_ledge(cell):
+		if not chapter or chapter.map.is_inside(cell) and not _is_face(chapter.map, cell):
 			_aimed.append(place)
 			if not chapter or chapter.map.is_firm(cell):
 				_firm.append(place)
@@ -94,6 +94,13 @@ func _survey(area: Rect2i) -> void:
 				_pits |= 1 << index
 		else:
 			_walls |= 1 << index
+
+
+## A face de um degrau ou a de um pilar, que fica embaixo do chão de cima dele.
+func _is_face(map: ChapterMap, cell: Vector2i) -> bool:
+	if map.tile(cell) != MapLegend.PERCH:
+		return map.is_ledge(cell)
+	return map.tile(cell + Vector2i(0, ceili(Perch.STEP / ChapterMap.TILE))) != MapLegend.PERCH
 
 
 func _physics_process(_delta: float) -> void:

@@ -32,6 +32,9 @@ const STRONG_TOUCHDOWN: Array[Vector2] = [
 	Vector2(-9.0, 2.0), Vector2(9.0, 2.0), Vector2(-19.0, -1.0), Vector2(19.0, -1.0)
 ]
 
+## Ticks empurrando a borda de um pilar até descer dele.
+const EDGE_TICKS := 8
+
 ## Altura do pulo da mola, em pixels. Com o passo fixo, o pico real fica um
 ## pouco abaixo (41 px para 44). Precisa passar da altura dos degraus, que é
 ## de 32 pixels.
@@ -59,6 +62,8 @@ var _air_time := 0.0
 var _landing := &"land"
 ## No ar por um pulo da mola, e não por um degrau ou uma queda.
 var _jumped := false
+## Há quantos ticks ele empurra a borda do pilar em que está.
+var _edge := 0
 ## No ar, ou no chão ainda em cima de um inimigo.
 var _passing_enemies := false
 
@@ -174,14 +179,10 @@ func _raise_dust(places: Array[Vector2]) -> void:
 ## cruza a face de uma vez, trocando posição por altura, e o desenho alcança a
 ## nova posição em poucos ticks.
 func try_ledge(direction: Vector2, delta: float) -> void:
-	if direction.y == 0.0:
-		return
+	if get_tree().has_group(Perch.GROUP):
+		_try_perch(_player.velocity if _player.is_knocked_back() else direction, delta)
 	var vertical := Vector2(0.0, signf(direction.y))
-	var probe := vertical * maxf(4.0, absf(_player.velocity.y) * delta + 2.0)
-	var collision := KinematicCollision2D.new()
-	if not _player.test_move(_player.global_transform, probe, collision):
-		return
-	var ledge := collision.get_collider() as Ledge
+	var ledge := _touched(vertical, delta) as Ledge
 	if not ledge:
 		return
 	var feet_half := (_feet.shape as RectangleShape2D).size.y / 2.0
@@ -192,6 +193,39 @@ func try_ledge(direction: Vector2, delta: float) -> void:
 		for far: float in ledge.landings():
 			if _cross_ledge(ledge.bottom() + feet_half + 2.0 + far, ledge.step_height() + far):
 				return
+
+
+## No que ele encosta indo para push, ou null.
+func _touched(push: Vector2, delta: float) -> Object:
+	var probe := push * maxf(4.0, absf(_player.velocity.dot(push)) * delta + 2.0)
+	var collision := KinematicCollision2D.new()
+	if push and _player.test_move(_player.global_transform, probe, collision):
+		return collision.get_collider()
+	return null
+
+
+## O pilar se sobe de qualquer lado com o pulo da mola forte. De cima, quem empurra a borda por
+## EDGE_TICKS desce, e quem está no ar ou foi arremessado passa direto.
+func _try_perch(direction: Vector2, delta: float) -> void:
+	for push: Vector2 in [Vector2(0.0, signf(direction.y)), Vector2(signf(direction.x), 0.0)]:
+		var perch := _touched(push, delta) as Perch
+		if perch:
+			_climb(perch, push)
+			return
+	_edge = 0
+
+
+func _climb(perch: Perch, push: Vector2) -> void:
+	var from := _player.global_position
+	var half := (_feet.shape as RectangleShape2D).size / 2.0
+	if perch.floor_area().has_point(from):
+		_edge += 1
+		if _edge >= EDGE_TICKS or is_airborne() or _player.is_knocked_back():
+			var depth := Perch.BACK_STEP if push.y < 0.0 else Perch.STEP
+			_cross(perch.way_down(from, push, half), depth)
+	elif _player.has_tool(Item.Id.SPRING) and height >= Perch.STEP:
+		var to := perch.way_up(from, push, half)
+		_cross(to, -Perch.STEP if push.y < 0.0 else to.y - from.y)
 
 
 ## No ar, troca de camada para passar por cima dos inimigos. De volta ao chão,
@@ -214,16 +248,23 @@ func _set_passing_enemies(passing: bool) -> void:
 ## Diz se achou onde pousar.
 func _cross_ledge(target_y: float, height_change: float) -> bool:
 	for offset: int in LEDGE_SEARCH:
-		var target := Vector2(_player.global_position.x + offset, target_y)
-		if feet_fit(target, _player.collision_mask):
-			var drawn_before := _player.global_position.y - height
-			_player.global_position = target
-			height = maxf(height + height_change, 0.0)
-			_player.art.lag = drawn_before - (_player.global_position.y - height)
-			if height_change > 0.0:
-				Sfx.play(&"ledge_drop")
+		if _cross(Vector2(_player.global_position.x + offset, target_y), height_change):
 			return true
 	return false
+
+
+## Passa para o outro lado da beira, se os pés couberem lá. O desenho alcança em poucos ticks.
+func _cross(target: Vector2, height_change: float) -> bool:
+	if not feet_fit(target, _player.collision_mask):
+		return false
+	var drawn_before := _player.global_position - Vector2(0.0, height)
+	_player.global_position = target
+	height = maxf(height + height_change, 0.0)
+	_player.art.lag = drawn_before - (target - Vector2(0.0, height))
+	_edge = 0
+	if height_change > 0.0:
+		Sfx.play(&"ledge_drop")
+	return true
 
 
 ## Diz se os pés caberiam na posição, sem encostar em nada destas camadas.

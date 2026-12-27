@@ -156,7 +156,13 @@ var _windy := {}
 var _locked: Array[String] = []
 ## Os caracteres em que ninguém fica: parede, fora do mapa, baú, face de degrau, a estaca da
 ## guia retrátil e o que fica de pé no chão, como a pira e o guizo.
-var _solid := {"#": true, " ": true, MapLegend.STAKE: true, MapLegend.BONE_CRATE: true}
+var _solid := {
+	"#": true,
+	" ": true,
+	MapLegend.STAKE: true,
+	MapLegend.BONE_CRATE: true,
+	MapLegend.PERCH: true,
+}
 ## Onde se cai por um buraco que leva ao andar de baixo (DROPS, nos dados).
 var _drops := {}
 ## Quantas regiões o mapa tem. Com um guizo para a dungeon inteira, a região n é

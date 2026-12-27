@@ -180,7 +180,9 @@ PITS = HOLE + BLACK_HOLE + DROP
 STAKE = "+"
 # Caixote com um osso (2026-12-26). Um golpe o quebra, mas a conta o trata como parede.
 CRATE = "c"
-SOLID = "# " + STAKE + CRATE + STAIRWELLS
+# Pilar do gorila (2026-12-27). Sobe-se nele, e a conta o trata como parede.
+PERCH = "Π"
+SOLID = "# " + STAKE + CRATE + PERCH + STAIRWELLS
 # Alcance da guia retrátil, em casas.
 LEASH_REACH = 7
 # Alcance do frisbee, em casas (items/boomerang.gd, 192 px).

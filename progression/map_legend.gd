@@ -42,6 +42,9 @@ const PINWHEEL := "✱"
 ## Estaca da guia retrátil (objects/stake.gd), um gancho no alto de um poste: sólida, a lógica a
 ## trata como parede.
 const STAKE := "+"
+## Pilar largo, com chão em cima (obstacles/perch.gd), de 2026-12-27: cada grupo de casas vizinhas é
+## um. Sólido, a lógica o trata como parede.
+const PERCH := "Π"
 ## A pantera, cuja sala tem os encaixes do frisbee nas paredes (mechanics/disc_socket.gd).
 const PANTHER := "Ç"
 ## A toupeira, cuja sala tem as manivelas da guia nas paredes (mechanics/wall_crank.gd).
@@ -68,6 +71,8 @@ const BOSSES := {
 	"&": "res://enemies/sentinel.tscn",
 	"%": "res://enemies/elder_guardian.tscn",
 	"$": "res://enemies/colossus.tscn",
+	# O gorila, chefe das ruínas (dungeon 3), nos quatro pilares da sala dele.
+	"Ⓖ": "res://enemies/gorilla.tscn",
 	# A pantera, chefe do canil (dungeon 4): só o frisbee preso na parede a abre.
 	PANTHER: "res://enemies/panther.tscn",
 	# Espantalho de palha em chamas, o chefe do moinho (dungeon 5).

@@ -16,9 +16,9 @@ const HUD_HEIGHT := 40.0
 ## em 2026-12-26. Em cima e embaixo eram 4, e uma casa inteira acabaria com a zona
 ## morta, porque a tela só mostra 10 de altura: com meia, sobra uma casa livre.
 const EDGE_TILES := Vector2(7.0, 4.5)
-## As da sala do chefe, em que a câmera usa a folga da altura para mostrá-lo inteiro: ali
-## ela continua a de antes.
-const SUBJECT_EDGE_TILES := Vector2(EDGE_TILES.x, 4.0)
+## As de cima e de baixo na sala do chefe, em que a câmera usa a folga da altura para mostrá-lo
+## inteiro. Cada chefe pode ter a sua (view_edge, em enemies/boss.gd).
+const SUBJECT_EDGE := 4.0
 ## Espaço livre acima e abaixo de quem a câmera procura mostrar inteiro.
 const SUBJECT_GAP := 12.0
 
@@ -45,9 +45,11 @@ static func pushed(camera: Vector2, target: Vector2, area: Rect2, tiles := EDGE_
 
 
 ## Câmera que usa a folga da zona morta para deixar inteiro na tela, na altura,
-## quem ocupa subject. O alvo continua a SUBJECT_EDGE_TILES casas da borda.
-static func showing(camera: Vector2, target: Vector2, subject: Rect2, area: Rect2) -> Vector2:
+## quem ocupa subject. O alvo continua a edge casas da borda de cima e da de baixo.
+static func showing(
+	camera: Vector2, target: Vector2, subject: Rect2, area: Rect2, edge := SUBJECT_EDGE
+) -> Vector2:
 	var lowest := subject.end.y + SUBJECT_GAP - HALF_SCREEN.y
 	var highest := subject.position.y - SUBJECT_GAP + HALF_SCREEN.y - HUD_HEIGHT
 	var shown := Vector2(camera.x, clampf(camera.y, lowest, highest))
-	return pushed(shown, target, area, SUBJECT_EDGE_TILES)
+	return pushed(shown, target, area, Vector2(EDGE_TILES.x, edge))

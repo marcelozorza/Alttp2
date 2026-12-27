@@ -28,8 +28,8 @@ const BURN := 4.0
 ## Quadros para a tela escurecer, mudar de andar e clarear.
 const PASSAGE := 60
 ## As dungeons dos chefes que têm uma conferência só deles, e as dos outros, de que se ouve
-## a voz.
-const COLOSSUS := 3
+## a voz. O colosso é o miniboss da última.
+const GORILLA := 3
 const PANTHER := 4
 const SCARECROW := 5
 const GARGOYLE := 6
@@ -47,6 +47,8 @@ const BODIES := {
 }
 ## Ticks até um chefe acordado avisar o primeiro golpe: a gárgula é a que mais demora.
 const FIRST_WARNING := 240
+## Ticks que qualquer fase do gorila leva para chegar.
+const LONG_WAIT := 900
 ## Ticks parado até o Giorgino acabar de reclamar da espera (HABITS, em player/player_art.gd).
 const COMPLAINT := 700
 
@@ -92,6 +94,7 @@ func _run() -> void:
 	await _check_wait()
 	await _check_guardian()
 	await _check_colossus()
+	await _check_gorilla()
 	await _check_panther()
 	await _check_scarecrow()
 	await _check_gargoyle()
@@ -666,13 +669,13 @@ func _claim(owners: Dictionary, sound: StringName, sheet: SpriteSheet) -> void:
 # --- Chefes ------------------------------------------------------------------
 
 
-## Abre a dungeon e entra na sala do chefe, que acorda.
-func _open_lair(number: int) -> Boss:
+## Abre a dungeon e entra na sala do chefe ou, com guard, na do miniboss, que acorda.
+func _open_lair(number: int, guard := false) -> Boss:
 	_chapter.free()
 	RunSettings.chapter = number
 	await _open_chapter(ChapterData.load_number(number))
 	_player.invulnerable = true
-	var boss := _dungeon_boss()
+	var boss := _dungeon_boss(guard)
 	_listen()
 	await _place(_floor_of(_chapter.rooms.of_point(boss.global_position)))
 	await _frames(GameMath.ticks(boss.wake_time))
@@ -771,12 +774,49 @@ func _expect_slam(
 
 ## A de pedra, como pedra, e a pancada solta a onda que corre a sala.
 func _check_colossus() -> void:
-	var boss := await _open_lair(COLOSSUS)
+	var boss := await _open_lair(KING, true)
 	await _check_shell("casca de pedra", boss, Hit.Kind.BLAST, &"armor_break", &"stone_regrow")
-	_listen()
-	await _frames(GameMath.ticks(boss.approach_time + boss.slam_windup_time) * 3)
-	await _expect_heard("pancada do colosso", [&"boss_slam", &"wave_roll"])
+	await _expect_slam(boss, "do colosso", [&"boss_slam", &"wave_roll"], [&"slam_ice"])
 	await _expect_warnings(boss)
+
+
+## A pedra e os cocos têm avisos diferentes. O ronco diz que dá para subir, engasga no fim, e o tapa
+## avisa com uma voz só dele.
+func _check_gorilla() -> void:
+	var boss := await _open_lair(GORILLA) as Gorilla
+	var volley: String = Gorilla.VOLLEYS[0]
+	var rock: Array[StringName] = [&"ape_throw_warn", &"ape_throw"]
+	var nuts: Array[StringName] = [&"ape_coco_warn", &"ape_throw"]
+	await _until_phase(boss, Gorilla.Phase.WAIT)
+	await _expect_heard("gorila que pula para o pilar", [&"ape_leap", &"ape_land"])
+	for what: String in volley:
+		_listen()
+		await _until_phase(boss, Gorilla.Phase.WINDUP)
+		await _until_phase(boss, Gorilla.Phase.THROW)
+		await _frames(Gorilla.THROW_TICKS - 2)
+		var other := &"ape_coco_warn" if what == "R" else &"ape_throw_warn"
+		await _expect_heard("lance %s" % what, rock if what == "R" else nuts, [other])
+	_listen()
+	await _until_phase(boss, Gorilla.Phase.DOZE)
+	await _frames(Gorilla.SNORE_TICKS * 2)
+	await _expect_heard("ele se cansa e ronca", [&"ape_tired", &"ape_snore"], [&"ape_stir"])
+	_listen()
+	await _until_phase(boss, Gorilla.Phase.RISE)
+	await _expect_heard("e engasga antes de acordar", [&"ape_stir"], [boss.snap_warning_sound])
+	await _until_phase(boss, Gorilla.Phase.WAIT)
+	_listen()
+	var perch: Perch = boss.get("_perch")
+	await _place(perch.floor_area().get_center() + Vector2(0.0, 50.0), Vector2.ZERO, 1)
+	await _until_phase(boss, Gorilla.Phase.SNAP)
+	await _expect_heard("o tapa", [boss.snap_warning_sound, boss.snap_sound], [&"ape_throw"])
+
+
+func _until_phase(boss: Gorilla, phase: Gorilla.Phase) -> void:
+	for _i: int in LONG_WAIT:
+		if boss.get("_phase") == phase:
+			return
+		await _frames(1)
+	_expect("o gorila chega à fase %s" % Gorilla.Phase.keys()[phase], false)
 
 
 ## O som da casca que volta começa quando ela pisca, com ela ainda aberta, e só então.

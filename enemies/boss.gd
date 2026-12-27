@@ -98,7 +98,7 @@ const SNAP_PUSH_REACH := 48.0
 ## Ligado, a casca é de gelo grosso e só a chama forte a quebra.
 @export var thick_shell := false
 ## Ligado, a casca é de pedra rachada e só a explosão da bomba a abre. É o
-## colosso, o chefe do capítulo 3, a pedreira.
+## colosso, o miniboss do castelo final.
 @export var stone_shell := false
 ## Ligada, a pancada solta a onda alta, que só o pulo da mola forte passa.
 @export var tall_waves := false
@@ -110,6 +110,9 @@ const SNAP_PUSH_REACH := 48.0
 @export var core_sheet: SpriteSheet
 ## Folha dos cacos em que a casca parte (enemies/shell_shards.gd).
 @export var shards_sheet: SpriteSheet
+## Casas entre o Giorgino e a borda de cima ou a de baixo da tela, até onde a câmera chega para
+## mostrar o chefe inteiro.
+@export_range(1.0, 4.0, 0.5) var view_edge := CameraFollow.SUBJECT_EDGE
 
 @export_group("Comportamento")
 ## Segundos parado depois que o personagem entra na sala.

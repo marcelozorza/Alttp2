@@ -14,9 +14,11 @@ const REST := 24
 const SLACK := 2.0
 ## Quadros que um botão pode levar para aparecer e ligar: a tela de vitória é a mais longa.
 const AWAKE_LIMIT := 600
-## Os chefes que só caem do jeito deles (o frisbee preso na parede, o anel apagado pela ventarola,
-## pousada, a pedra que a guia derruba), que os testes próprios conferem pelos botões.
+## Os chefes que só caem do jeito deles (o cochilo no alto do pilar, o frisbee preso na parede, o
+## anel apagado pela ventarola, pousada, a pedra que a guia derruba), que os testes próprios
+## conferem pelos botões.
 const OWN_WAY: Array[Script] = [
+	preload("res://enemies/gorilla.gd"),
 	preload("res://enemies/panther.gd"),
 	preload("res://enemies/scarecrow.gd"),
 	preload("res://enemies/gargoyle.gd"),
@@ -333,11 +335,11 @@ func _find(script: Script) -> Node:
 	return null if found.is_empty() else found[0]
 
 
-## O chefe da dungeon, que não é o miniboss de uma sala do meio dela, ou null.
-func _dungeon_boss() -> Boss:
+## O chefe da dungeon ou, com guard, o miniboss que guarda uma sala do meio dela. Sem ele, null.
+func _dungeon_boss(guard := false) -> Boss:
 	var lair := _room_of(_chapter.map.find(_chapter.data.goal))
 	for boss: Boss in _in_chapter(Boss):
-		if _chapter.rooms.home_of(boss) == lair:
+		if (_chapter.rooms.home_of(boss) != lair) == guard:
 			return boss
 	return null
 

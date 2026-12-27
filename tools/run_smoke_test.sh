@@ -26,7 +26,8 @@
 # - crate: cada caixote com osso das nove dungeons quebra com um golpe e tem um osso.
 # - reveal: o que abre se vê abrir. Fora da tela, a câmera vai mostrar a grade e volta.
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
-# - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
+# - guardians: os chefes das dungeons 0 a 2 e o colosso, na sala de cada um.
+# - gorilla: os quatro pilares, que só a mola forte sobe, e a luta com o gorila das Ruínas.
 # - cling: o golpe em quem cola no chefe, nos nove, na sala de cada um.
 # - ice: o gelo do chão racha no primeiro pulo e quebra no segundo, e o banho gelado de quem
 #   cai, em cada dungeon com gelo.

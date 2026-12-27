@@ -19,9 +19,10 @@ const KEYS := {
 	0: [Hit.Kind.FIRE],
 	1: [Hit.Kind.BLAST, Hit.Kind.FIRE],
 	2: [Hit.Kind.STRONG_FIRE],
-	3: [Hit.Kind.BLAST],
+	COLOSSUS: [Hit.Kind.BLAST],
 }
-const COLOSSUS := 3
+## O colosso é o miniboss do Castelo final.
+const COLOSSUS := 8
 const JUMP := &"item_a"
 ## Lado a lado com ele, em pixels: dentro do alcance da investida, sem encostar.
 const BESIDE := Vector2(100.0, 0.0)
@@ -50,10 +51,12 @@ func _run() -> void:
 	for number: int in KEYS:
 		RunSettings.chapter = number
 		await _open_chapter(ChapterData.load_number(number))
-		_boss = _dungeon_boss()
+		_boss = _dungeon_boss(number == COLOSSUS)
 		_room = _room_of(ChapterMap.cell_of(_boss.global_position))
 		_name = _boss.name
 		_player.restore(Item.bits([Item.Id.SPRING]), _player.max_health_cap)
+		# No Castelo final, dois golpes seguidos o derrubariam no meio de uma conferência.
+		_player.damage_scale = 1.0
 		# A primeira pancada não pode pegar a entrada na sala.
 		await _place(_boss.arena.get_center())
 		_check_shell(KEYS[number])

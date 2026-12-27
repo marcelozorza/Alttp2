@@ -29,7 +29,7 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 |---|---|---|---|---|
 | I | Castelo | 12 | bomba, chama e mola | Sentinela |
 | II | Geleira | 10 | chama forte | Guardião antigo |
-| III | Ruínas | 10 | mola forte e espada forte | Colosso |
+| III | Ruínas | 10 | mola forte e espada forte | Gorila |
 | IV | Canil | 13 | frisbee e bomba forte | Pantera |
 | V | Moinho | 12 | ventarola | Espantalho em chamas |
 | VI | Torre | 8 | orelhas de voo | Gárgula |
@@ -133,11 +133,12 @@ Cada chefe é o exame do item da dungeon dele:
 - **Guardião de gelo:** a chama quebra a casca, e o corpo apanha da espada e da bomba. A mola pula a onda da pancada.
 - **Sentinela:** a bomba quebra a pedra, a chama derrete o gelo de baixo, e só então ela apanha. A pedra e o gelo voltam.
 - **Guardião antigo:** o de gelo, com uma casca que só a chama forte quebra.
-- **Colosso:** cão de três cabeças. A bomba abre a casca, e só a mola forte pula a onda alta dele.
+- **Gorila:** joga pedras e cocos do alto de quatro pilares e só apanha cochilando. A mola forte sobe até ele. Depois de apanhar ele acorda e dá um tapa: saia de perto.
 - **Pantera:** eriçada, nada a fere. Com o frisbee preso num dos três encaixes das paredes, a espada fere, e ela segue atacando. O encaixe usado só reabre depois de os três serem usados.
 - **Espantalho:** a ventarola apaga o anel de fogo em volta dele. A chama o acende de novo.
 - **Gárgula:** só apanha pousada, em outra plataforma. As orelhas levam até lá.
 - **Toupeira:** a guia a arranca da parede, e a espada fere enquanto ela está tonta.
+- **Colosso:** cão de três cabeças que guarda o tesouro do Castelo final. A bomba abre a casca, e só a mola forte pula a onda alta dele.
 - **Rei de Ferro:** só o foguete da Bomba x3 parte a armadura, e a espada fere enquanto ele está de joelhos.
 
 ## Estrutura

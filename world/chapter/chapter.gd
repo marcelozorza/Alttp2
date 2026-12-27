@@ -40,7 +40,7 @@ const EXIT_DOOR_REACH := 4
 const BOSS_FADE_TIME := 1.2
 ## Casas em que nada nasce: o chão liso, a parede, os buracos e o lado de fora. As
 ## escadas são montadas à parte, em _add_stairs.
-const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM + MapLegend.STAIRWAY
+const BARE := ChapterMap.PLAIN + ChapterMap.UNFIRM + MapLegend.STAIRWAY + MapLegend.PERCH
 const PLAYER_SCENE := preload("res://player/player.tscn")
 const LEDGE := preload("res://obstacles/ledge.gd")
 const LOCKED_DOOR := preload("res://obstacles/locked_door.gd")
@@ -254,9 +254,12 @@ func _physics_process(_delta: float) -> void:
 func _move_camera() -> void:
 	var area := rooms.pixels(rooms.current)
 	var target := _player.global_position
-	var boss := rooms.boss_area()
-	if boss.has_area():
-		_camera.position = CameraFollow.showing(_camera.position, target, boss, area)
+	var boss := rooms.boss_in_view()
+	if boss:
+		var seen := boss.art.painted_area()
+		_camera.position = CameraFollow.showing(
+			_camera.position, target, seen, area, boss.view_edge
+		)
 	else:
 		_camera.position = CameraFollow.pushed(_camera.position, target, area)
 
@@ -426,7 +429,7 @@ func _on_exit_door_used() -> void:
 		Flow.leave_chapter(get_tree())
 
 
-## As escadarias, na face do chão alto, e as pontas das escadas entre andares.
+## As escadarias, na face do chão alto, os pilares e as pontas das escadas entre andares.
 func _add_stairs() -> void:
 	for place: Rect2i in map.slot_groups(MapLegend.STAIRWAY):
 		var steps := Stairway.new()
@@ -434,6 +437,15 @@ func _add_stairs() -> void:
 		steps.size = Vector2(place.size * ChapterMap.TILE)
 		steps.atlas = _map_view.theme_of(place.position).atlas
 		_obstacles.add_child(steps)
+	var perches := map.slot_groups(MapLegend.PERCH)
+	for place: Rect2i in perches:
+		var perch := Perch.new()
+		# De quatro em cantos opostos, os iguais ficam na diagonal.
+		var order := perches.find(place)
+		perch.look = (order + order / 2) % 2
+		perch.position = Vector2(place.position * ChapterMap.TILE)
+		perch.size = Vector2(place.size * ChapterMap.TILE)
+		_obstacles.add_child(perch)
 	for character: String in MapLegend.STAIRWELLS:
 		for place: Rect2i in map.slot_groups(character):
 			var well := Stairwell.new()
@@ -713,7 +725,7 @@ func _enter_room(room: Rect2i) -> void:
 	rooms.current = room
 	rooms.visited[room] = true
 	_lighting.room = rooms.pixels(room)
-	mechanisms.room_entered(room)
+	mechanisms.room_entered(room, _can_win(room))
 	var theme := _map_view.theme_at(room)
 	_lighting.ambient = theme.ambient
 	_lighting.clouds = theme.clouds
@@ -730,6 +742,12 @@ func _enter_room(room: Rect2i) -> void:
 		StillArt.leave(art)
 	rooms.activate.call_deferred(previous, false)
 	rooms.activate.call_deferred(room, true)
+
+
+## Falso na sala do chefe para quem não tem o que o fere, como nas sementes: essa não se tranca.
+func _can_win(room: Rect2i) -> bool:
+	var needed := Item.bits(data.goal_tools)
+	return room != rooms.of_cell(map.find(data.goal)) or _player.tool_bits() & needed == needed
 
 
 ## Apaga as marcas no chão, como a área da granada.

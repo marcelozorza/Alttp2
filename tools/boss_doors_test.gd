@@ -28,6 +28,8 @@ func _run() -> void:
 		await _open_chapter(ChapterData.load_number(number))
 		_name = ChapterData.name_of(number)
 		_player.invulnerable = true
+		# Quem não tem o que fere o chefe não fica preso com ele (tools/gorilla_test.gd).
+		_player.restore(Item.bits(_chapter.data.goal_tools), _player.max_health_cap)
 		_remove_enemies()
 		_lair = _chapter.rooms.home_of(_dungeon_boss())
 		var doorways := _chapter.rooms.doorways(_chapter.map, _lair)

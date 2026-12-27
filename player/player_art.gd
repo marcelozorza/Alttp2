@@ -104,7 +104,7 @@ const DRAWN_SPEED := 180.0
 
 ## Quanto o desenho ainda está fora da posição real, em pixels, depois de
 ## cruzar um degrau.
-var lag := 0.0
+var lag := Vector2.ZERO
 
 ## Altura que o tamanho do desenho acompanha, com um pequeno atraso.
 var _grown_height := 0.0
@@ -230,9 +230,9 @@ func _place() -> void:
 	var height := _player.get_height()
 	if falls and _player.vortex:
 		height *= PitFall.height_left(_player.ticks_in_state())
-	lag = move_toward(lag, 0.0, CATCH_UP)
+	lag = lag.move_toward(Vector2.ZERO, CATCH_UP)
 	_grown_height = move_toward(_grown_height, height, 8.0)
-	position = Vector2(0.0, lag - height + _player.wading.sunk)
+	position = lag + Vector2(0.0, _player.wading.sunk - height)
 	scale = Vector2.ONE * (1.0 + jump_growth * _grown_height / _player.leap.jump_height)
 	if falls:
 		scale *= PitFall.size_at(_fallen())
