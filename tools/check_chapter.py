@@ -1126,11 +1126,26 @@ def on_screen(m, cells):
     return spot
 
 
+def check_stair_sides(m, errors):
+    """Quem entra numa escada pela direita da tela sai pela direita, senão se procura do lado
+    errado (Marcelo, 2026-12-27)."""
+    for character in STAIRWELLS:
+        groups = m.groups_of(character)
+        if len(groups) != 2:
+            continue
+        for a, b in zip(*(on_screen(m, cells) for cells in groups)):
+            if (a - 0.5) * (b - 0.5) < 0 and abs(a - b) > SAME_REGION:
+                errors.append(
+                    "escada %s muda de lado da tela: %.0f%% e %.0f%%"
+                    % (character, 100 * a, 100 * b)
+                )
+
+
 def check_ways(m, ways_down, errors):
     """As passagens que não são porta: a escadaria, com um chão mais alto ao norte e
-    o mais baixo ao sul, a escada entre andares, com as duas pontas no piso e na mesma região da
-    tela, chão livre ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao
-    andar de baixo, no meio de chão firme, com chão livre onde se cai."""
+    o mais baixo ao sul, a escada entre andares, com as duas pontas no piso, chão livre
+    ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao andar de baixo,
+    no meio de chão firme, com chão livre onde se cai."""
     for cells in m.groups_of(STAIRWAY):
         (left, top), w, h = bounds(cells)
         where = (left, top)
@@ -1158,16 +1173,6 @@ def check_ways(m, ways_down, errors):
                 errors.append("escada %s em %s sobe sem parede atrás" % (character, where))
         if len(groups) == 2 and sum(bounds(g)[0] in ways_down for g in groups) != 1:
             errors.append("escada %s precisa de uma ponta, e só uma, em WAYS_DOWN" % character)
-        # Quem entra pela direita sai pela direita, senão se procura do lado errado da tela
-        # (Marcelo, 2026-12-27).
-        if len(groups) == 2:
-            one, other = (on_screen(m, cells) for cells in groups)
-            for a, b in zip(one, other):
-                if (a - 0.5) * (b - 0.5) < 0 and abs(a - b) > SAME_REGION:
-                    errors.append(
-                        "escada %s muda de lado da tela: %.0f%% e %.0f%%"
-                        % (character, 100 * a, 100 * b)
-                    )
     for where in ways_down:
         if where not in ends:
             errors.append("WAYS_DOWN cita %s, que não é uma escada" % (where,))
@@ -1758,6 +1763,7 @@ def main(path):
         check_tables(m, data.read(), errors)
     check_ways(m, ways_down, errors)
     if BENCHES not in path:
+        check_stair_sides(m, errors)
         check_entrances(m, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
