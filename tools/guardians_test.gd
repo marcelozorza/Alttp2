@@ -10,9 +10,10 @@ extends PlayTest
 ## luta na sala inteira: a onda chega ao canto mais longe, quem está longe ou no vão da
 ## porta leva outra pancada no lugar da investida, a porta não prende o chefe, e o golpe
 ## tomado junto dela não joga o Giorgino para fora. Nos dois que golpeiam quem cola neles
-## (enemies/cling.gd), confere que a região do golpe é a que a espada alcança, que quem insiste
-## apanha, que quem reage ao aviso escapa andando, e que os outros não o têm. Confere também que
-## o desenho não pisca de lado enquanto ele anda e que os cacos da casca nunca sobram no chão.
+## (enemies/cling.gd), confere que o golpe tem desenho em cada casca, que a região dele é a que a
+## espada alcança, que quem insiste apanha, que quem reage ao aviso escapa andando, e que os outros
+## não o têm. Confere também que o desenho não pisca de lado enquanto ele anda e que os cacos da
+## casca nunca sobram no chão.
 ## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 ## Golpes que tiram a casca de cada chefe, na ordem, por capítulo.
@@ -151,6 +152,7 @@ func _check_cling(snaps: bool) -> void:
 			warned = warned or _boss.get("_state") == Boss.State.SNAP_WINDUP
 		_expect("%s: não golpeia quem cola nele" % _name, not warned)
 		return
+	_check_snap_art()
 	await _check_sword_region()
 	_expect("%s: quem cola por um segundo apanha" % _name, await _cling_at(beside, Vector2.ZERO))
 	var caught := 0
@@ -173,6 +175,23 @@ func _check_cling(snaps: bool) -> void:
 	_boss.approach_time /= 10.0
 	_boss.walk_speed = pace
 	_expect("%s: quem entra e sai não leva o golpe" % _name, alone)
+
+
+## O aviso e o golpe estão desenhados nas três direções e em cada casca, com o tempo da regra.
+func _check_snap_art() -> void:
+	var times := {&"snap_windup": GameMath.ticks(Cling.WARNING), &"snap": Boss.SNAP_TICKS}
+	var wrong := PackedStringArray()
+	for skin: String in ["shell_sheet", "frost_sheet", "core_sheet"]:
+		var sheet := _boss.get(skin) as SpriteSheet
+		if not sheet:
+			continue
+		for clip: StringName in times:
+			for side: String in SpriteSheet.SIDES:
+				var pose := StringName(clip + side)
+				if not sheet.clips.has(pose) or sheet.span(pose) != times[clip]:
+					wrong.append("%s em %s" % [pose, skin])
+	var what := "%s: o golpe tem desenho no tempo certo" % _name
+	_expect(what if wrong.is_empty() else "%s, menos %s" % [what, wrong], wrong.is_empty())
 
 
 ## A região do golpe é a mesma de onde a espada o acerta, ponto a ponto, em volta dele.
