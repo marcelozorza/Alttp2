@@ -109,7 +109,7 @@ def flame(width, height, t, ramp="fire", seed=0.0, base=0.84, fat=0.36, lean=0.0
     return out
 
 
-def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, reach=75.0, ramp="steel", samples=3):
+def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, reach=75.0, ramp="steel", samples=3, flat=1.0):
     """Rastro de um golpe: riscos opacos que nascem na lâmina e afinam para trás, com o chão
     à vista entre eles. A lâmina é a reta que vai de grip, onde está a pata, ao ponto do
     alcance no ângulo dela, em graus na tela, no sentido do relógio.
@@ -119,10 +119,10 @@ def slash(size, center, grip, angle, clockwise, streaks, light=None, taper=0.8, 
     nasce escuro. O que não começa na lâmina é um pedaço solto, fino nas duas pontas. taper
     diz quão depressa os riscos afinam. light é a luz que estica a lâmina até o alcance: a
     que distância da pata ela começa, a meia largura ali e a de perto da ponta, que é
-    afiada."""
+    afiada. flat achata a volta na vertical."""
     width, height = size
     y, x = (np.mgrid[0 : height * samples, 0 : width * samples] + 0.5) / samples
-    x, y = x - center[0], y - center[1]
+    x, y = x - center[0], (y - center[1]) / flat
     r = np.hypot(x, y)
     end = reach * np.array([math.cos(math.radians(angle)), math.sin(math.radians(angle))])
     along = end - np.array(grip, float)

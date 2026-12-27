@@ -1,7 +1,7 @@
 class_name FallingHazard
 extends Node2D
-## Coisa que cai do teto sobre o lugar onde o Giorgino estava: a pedra da
-## toupeira e a lâmina do Rei de Ferro. Um alvo enche no chão, como aviso, com o som
+## Coisa que cai do teto: a lâmina do Rei de Ferro, no lugar onde o Giorgino estava, e a pedra
+## da toupeira, que cai nela (enemies/boulder.gd). Um alvo enche no chão, como aviso, com o som
 ## da queda, que acaba na batida, e a coisa só aparece no fim dela. Fere quem estiver
 ## no lugar ao bater.
 ##

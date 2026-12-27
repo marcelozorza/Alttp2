@@ -6,7 +6,7 @@ extends PlayTest
 ##
 ## Abre o capítulo 8 com a coleira de fusão já ganha e confere,
 ## pelos botões, como o jogador faria: o pátio das estacas da primeira metade
-## (a guia vai e volta sobre o poço no vento), as três saídas da sala da
+## (a guia cruza o poço contra o vento), as três saídas da sala da
 ## coleira (a bazuca abre a muralha de ferro, o lança-chamas derrete o gelo
 ## eterno e o voo planado cruza a faixa de abismo, em que as orelhas caem), os
 ## voos da ponte quebrada, da passarela, do fosso rente ao trono, do salão e do
@@ -22,6 +22,8 @@ extends PlayTest
 const CHAPTER := 8
 ## Quadros de espera que cobrem a recarga da chama e da bomba.
 const RELOAD := 200
+## Ticks em que um voo tem de chegar.
+const FLIGHT_LIMIT := 200
 const LEASH_LIMIT := 240
 ## Empurrão do foguete em quem está perto (items/rocket_bomb.gd).
 const BLAST_PUSH := 960.0
@@ -77,9 +79,9 @@ func _throw() -> void:
 		await _frames(1)
 
 
-## As estacas da galeria oeste: os ventiladores em (7, 42) e (7, 44) sopram para leste
-## sobre os buracos de (8, 43) a (11, 43), com uma estaca de cada lado. A guia puxa de
-## (12, 43) até (6, 43), contra o vento, e de volta.
+## A travessia da galeria oeste: os ventiladores em (7, 42) e (7, 44) sopram para leste sobre os
+## buracos de (8, 43) a (11, 43). A guia puxa de (12, 43) até (6, 43), contra o vento, e a volta,
+## a favor dele, é voando.
 func _check_stakes() -> void:
 	Loadout.assign(&"item_a", Item.Id.LEASH)
 	# No vento, o Giorgino parado é empurrado: o teste lança logo ao chegar.
@@ -87,9 +89,17 @@ func _check_stakes() -> void:
 	await _throw()
 	print("  estacas: a guia deixou o Giorgino em %s" % (_player.global_position / TILE))
 	_expect("estacas: a guia cruza o poço contra o vento", _near(Vector2i(6, 43)))
+	Loadout.assign(&"item_y", Item.Id.EARS)
 	await _go(Vector2i(6, 43), Vector2.RIGHT, 2)
-	await _throw()
-	_expect("estacas: a guia volta pela estaca do outro lado", _near(Vector2i(12, 43)))
+	await _tap([&"item_y"])
+	for _i: int in FLIGHT_LIMIT:
+		if _falling() or _near(Vector2i(12, 43)):
+			break
+		_head_to(_center(Vector2i(12, 43)))
+		await _frames(1)
+	_release_all()
+	_expect("estacas: a volta é voando, a favor do vento", _near(Vector2i(12, 43)))
+	await _tap([&"item_y"])
 
 
 ## Dispara a bazuca: a chama no botão Y e a bomba no X, quase juntas.

@@ -2,7 +2,9 @@
 
 from functools import partial
 
+from .. import fx, sdf
 from ..models import bosses as b
+from ..models import mole
 from ..models.crab import SHELLS, crab
 from ..models.hound import hound
 from ..models.panther import panther
@@ -12,9 +14,16 @@ from ..sheet import SIDES, Sheet
 ACTS = {"walk": (12, 3), "slam_windup": (4, 4), "slam": (6, 4), "charge_windup": (4, 4), "charge": (8, 2), "recover": (8, 4)}
 # A pantera anda bem mais depressa que os outros, e por isso trota.
 PANTHER = dict({k: v for k, v in ACTS.items() if not k.startswith("slam")}, walk=(12, 2))
-MOLE = {"idle": (4, 10), "dig": (8, 2)}
-MOLE_ONCE = {"burst": (7, 3), "sink": (10, 3)}
-MOLE_FRONT = {"dizzy": (8, 4), "cling": (2, 6)}
+MOLE_ONCE = {"sink": (10, 3), "flung": (7, 3), "roll": (9, 3)}
+# A patada da toupeira: os quadros, os ticks de cada um e os riscos das quatro garras em cada
+# quadro dela (ver fx.slash). No fim eles se partem.
+SWIPE = (10, 2)
+RAKES = {
+    4: ((69, 69, 5, 0, 34), (61, 61, 5, 0, 30), (53, 54, 4, 0, 26), (45, 46, 3, 0, 20)),
+    5: ((69, 67, 7, 0, 126), (60, 59, 6, 0, 108), (51, 51, 5, 0, 90), (42, 43, 4, 0, 66)),
+    6: ((69, 67, 6, 0, 104), (60, 59, 5, 0, 84), (51, 51, 4, 0, 60), (68, 66, 3, 110, 146, 1.0), (59, 58, 3, 92, 124, 1.0)),
+    7: ((68, 67, 4, 8, 40, 0.8), (60, 59, 3, 14, 52, 0.8), (67, 66, 3, 52, 86, 1.0), (58, 58, 3, 64, 90, 1.2)),
+}
 GARGOYLE = {"perch": (4, 14), "land": (6, 8), "fly": (10, 3), "windup": (8, 2), "dive": (4, 2)}
 # As passagens de uma pose para outra, como em critters.py. halt é o cansaço de depois
 # da investida, com os mesmos quadros do de depois da pancada.
@@ -53,7 +62,7 @@ SENTINEL_ACTS = dict(ACTS, charge_windup=(6, 3))
 TUCKED = ("rest", 6, 10, WALK)
 STATUE = ("sit", 1, 10, WALK)
 HANGING = ("rest", 4, 8, WALK)
-SITTING = ("rest", 6, 10, "cling")
+SITTING = ("rest", 6, 10, "idle")
 # As três cabeças acordam uma de cada vez, e o levantar é uma pose só para isso.
 GUARDING = ("guard", 4, 8, "rouse")
 # A pantera se espreguiça, se eriça e ruge, e isso pede mais quadros que os dos outros.
@@ -133,20 +142,35 @@ def _panther(name, calm, **options):
     return _sheet(name, partial(panther, calm=calm), PANTHER, front=24.0, entries=PANTHER_ENTRIES, **options, **ROOM)
 
 
+def _swipe(t, yaw):
+    """A patada, com o rastro das garras: metade dele passa por trás dela e metade, pela frente."""
+    size, foot = ROOM["room"], ROOM["foot"]
+    body = sdf.render(mole.swipe(t, yaw), size, foot, yaw=yaw)
+    rakes = RAKES.get(round(t * (SWIPE[0] - 1)))
+    if not rakes:
+        return body
+    wide, deep = mole.REACH
+    middle = foot[1] + int(mole.SWING[1])
+    trail = fx.slash(size, (foot[0], middle), (0, 0), mole.swing(t, yaw)[0], True, rakes, reach=wide, ramp="bone", flat=deep / wide)
+    behind, ahead = trail.copy(), trail.copy()
+    behind[middle:], ahead[:middle] = 0, 0
+    return fx.over(fx.over(behind, body), ahead)
+
+
 def _mole():
-    """A entrada e a saída do chão tocam uma vez só. Tonta e na parede, ela
-    fica sempre de frente."""
-    sheet = _sheet("drill_mole", b.mole, MOLE, 68.0)
-    for clips, options in ((MOLE_ONCE, {"loop": False}), (MOLE_FRONT, {"sides": FRONT})):
-        for clip, (count, ticks) in clips.items():
-            sheet.turn(clip, lambda t, _yaw, clip=clip: b.mole(clip, t), count, ticks, **options)
-    return _waiting(_defeat(sheet.enter("dizzy", "cling", (0.5,), sides=FRONT), b.mole, "dizzy", FRONT), b.mole, SITTING)
+    """Só a patada e o ficar de pé têm lado. No resto ela está sempre de frente."""
+    sheet = _sheet("drill_mole", mole.mole, {"idle": (4, 10)}, 68.0, **ROOM)
+    sheet.turn("swipe", _swipe, *SWIPE, loop=False)
+    for clip, (count, ticks) in MOLE_ONCE.items():
+        sheet.turn(clip, lambda t, _yaw, clip=clip: mole.mole(clip, t), count, ticks, loop=False, sides=FRONT)
+    sheet.turn("belly", lambda t, _yaw: mole.mole("belly", t), 8, 4, sides=FRONT)
+    return _waiting(_defeat(sheet, mole.mole, "belly", FRONT), mole.mole, SITTING)
 
 
 def _furrow():
     sheet = Sheet("mole_furrow", (90, 66), (45, 42), trim=True)
     for i in range(3):
-        sheet.clip(f"rest_{i}", [lambda i=i, t=t / 7: b.furrow(30 + i, t) for t in range(5)], 16, loop=False)
+        sheet.clip(f"rest_{i}", [lambda i=i, t=t / 7: mole.furrow(30 + i, t) for t in range(5)], 16, loop=False)
     return sheet
 
 
@@ -166,8 +190,7 @@ def items():
         _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", aside=True, **ROOM),
         _mole(),
         _furrow(),
-        # De lado ele é visto como de frente, e o jogo vira a broca para onde ele corre.
-        _sheet("mole_mound", b.mound, {"mound": (8, 3), "warn": (8, 2)}, side=0.0, sides=("down", "side")),
+        _sheet("mole_mound", mole.mound, {"mound": (8, 3), "warn": (8, 2)}, 68.0),
         _king("iron_king_armor", True),
         _king("iron_king_bare", False),
     ]

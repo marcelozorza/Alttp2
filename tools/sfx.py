@@ -1566,7 +1566,7 @@ def ambush():
 @recipe
 def rock_fall():
     """Pedra que cai do teto: ele estala, a poeira escorre, e o ar da pedra chega cada vez mais perto.
-    Acaba na batida (ROCK_TICKS em enemies/drill_mole.gd)."""
+    Acaba na batida (TICKS em enemies/boulder.gd)."""
     seconds = 0.8
     snap = mix(
         1.2 * band(noise(0.03), 1700.0, 0.7) * decay(0.03, 0.005), 0.6 * weight(120.0, 900.0, 0.1, 0.016)

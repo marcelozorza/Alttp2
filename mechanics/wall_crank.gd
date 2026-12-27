@@ -15,15 +15,31 @@ signal turned
 enum State { SPENT, READY, TURNING }
 
 const GROUP := &"wall_cranks"
-const SHEET := preload("res://art/disc_socket.res")
+const SHEET := preload("res://art/wall_crank.res")
 ## Ticks que a guia leva puxando o cabo.
 const TURN_TICKS := 18
-## O gancho do cabo, onde a guia prende, a partir do meio das duas casas: nas paredes de
-## frente e nas dos lados, em que o x é o quanto ele avança para dentro da sala.
-const FRONT_GRIP := Vector2(0.0, 6.0)
-const SIDE_GRIP := Vector2(10.0, 0.0)
+## O gancho do cabo, onde a argola da guia prende, a partir do meio das duas casas: à espera e
+## em cada quadro da volta. Na parede de frente e na do oeste, que a do leste espelha.
+const FRONT_GRIPS: Array[Vector2] = [
+	Vector2(13.0, -5.0),
+	Vector2(14.0, -4.0),
+	Vector2(14.0, 0.0),
+	Vector2(12.0, 7.0),
+	Vector2(7.0, 12.0),
+	Vector2(4.0, 14.0),
+	Vector2(5.0, 13.0),
+]
+const SIDE_GRIPS: Array[Vector2] = [
+	Vector2(-2.0, -19.0),
+	Vector2(0.0, -20.0),
+	Vector2(4.0, -20.0),
+	Vector2(10.0, -18.0),
+	Vector2(16.0, -13.0),
+	Vector2(17.0, -10.0),
+	Vector2(16.0, -11.0),
+]
 const POSES: Dictionary[State, StringName] = {
-	State.SPENT: &"shut", State.READY: &"open", State.TURNING: &"loose"
+	State.SPENT: &"spent", State.READY: &"ready", State.TURNING: &"turn"
 }
 ## A luz da que está pronta.
 const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.TORCH_DOOR]
@@ -76,12 +92,17 @@ static func point_from(near: Node2D, from: Vector2) -> void:
 func _ready() -> void:
 	add_to_group(GROUP)
 	_light = Lighting.add(self, 0.0, LIGHT, 0.0, heart() - global_position)
-	_state_tick = Clock.tick - SHEET.duration(_clip(&"shut"))
+	_state_tick = Clock.tick - SHEET.duration(_clip(&"spent"))
 
 
-## Onde a guia segura o cabo.
+## Onde a guia segura o cabo agora.
 func grip() -> Vector2:
-	return global_position + (FRONT_GRIP if side.y else SIDE_GRIP * -side.x)
+	var grips := FRONT_GRIPS if side.y else SIDE_GRIPS
+	var step := 0
+	if _state == State.TURNING:
+		step = 1 + (Clock.tick - _state_tick) / SHEET.pace(_clip(&"turn"))
+	var at := grips[mini(step, grips.size() - 1)]
+	return global_position + (at * Vector2(-1.0, 1.0) if side == Vector2.RIGHT else at)
 
 
 ## A guia prendeu no cabo e puxa.

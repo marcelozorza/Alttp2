@@ -9,7 +9,7 @@ import numpy as np
 
 from .. import glass, palette
 from ..sdf import Material, Model
-from . import bosses, hound
+from . import hound, mole
 from .furniture import HOLLOW, aged, sitting_hound
 from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, STEEL, grain
 
@@ -652,7 +652,7 @@ def boring_head(turn=0.0):
                 m.box(at, (2.8, 4.6, 2.4), Material("iron", shift=0.0), rot=(0, 0, math.degrees(a)), round=0.8)
                 with m.push((at[0], at[1], 2.6), (0, 0, math.degrees(a))):
                     m.limb((0, -1.0, 0), (0.4, 4.6, 3.4), 2.0, 0.5, STEEL)
-    bosses.drill(m, (0, middle, 2), (90, 0, 0), 26.0, False, turn * 72.0)
+    mole.drill(m, (0, middle, 2), (90, 0, 0), 26.0, False, turn * 72.0)
     # Os dois faróis em cima do aro, acesos: é deles a luz no meio da sala.
     for side in (-1, 1):
         x, y = side * HEADLIGHT[0], middle + HEADLIGHT[1]

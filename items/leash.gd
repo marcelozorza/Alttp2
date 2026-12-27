@@ -124,10 +124,12 @@ var _pulled := 0
 var _lift := 0.0
 ## Onde a argola fica presa, a partir do ponto do chão embaixo dela (Stake.grip).
 var _held := Vector2.ZERO
-## A distância até a estaca em que a ponta vai prender e a altura a que chega nela, ou zero se
-## não há nenhuma, e a do primeiro e do último gradil no caminho.
+## A distância até o gancho em que a ponta vai prender e a altura a que chega nele, ou zero se
+## não há nenhum, e a do primeiro e do último gradil no caminho.
 var _goal := 0.0
 var _goal_height := 0.0
+## Quanto o gancho fica para o lado da reta em que ela voa, para cima ou para baixo.
+var _goal_aside := 0.0
 var _first_rail := INF
 var _last_rail := -INF
 ## A manivela em que ela está presa.
@@ -193,6 +195,8 @@ func _physics_process(_delta: float) -> void:
 		State.PULL:
 			_advance_pull()
 		State.CRANK:
+			# Ela volta de onde o cabo parou.
+			_aim_at(_crank, _tip)
 			if not _crank.is_turning():
 				_state = State.BACK
 		State.DROP:
@@ -305,8 +309,7 @@ func _look_ahead() -> void:
 		var target := _touched(point)
 		var crank := WallCrank.facing(self, point) if target else null
 		if crank:
-			_goal = (point - player.global_position).dot(direction)
-			_goal_height = point.y - crank.grip().y
+			_aim_at(crank, point)
 		elif target is Stake:
 			var stake := target as Stake
 			var foot := ChapterMap.center_of(stake.cell())
@@ -314,6 +317,13 @@ func _look_ahead() -> void:
 			_goal_height = OVER_HOOK - stake.grip.y
 		if target:
 			return
+
+
+## Faz o arco acabar no gancho da manivela, com a ponta no ponto do chão em que ela a alcança.
+func _aim_at(crank: WallCrank, point: Vector2) -> void:
+	_goal = (point - player.global_position).dot(direction)
+	_goal_height = point.y - crank.grip().y
+	_goal_aside = crank.grip().x - point.x
 
 
 func _hook(target: Object) -> void:
@@ -437,7 +447,9 @@ func _drawn_tip() -> Vector2:
 		return _crank.grip()
 	if _state == State.PULL:
 		return _tip + _held
-	return _tip - Vector2(0.0, _height((_tip - player.global_position).dot(direction)))
+	var along := (_tip - player.global_position).dot(direction)
+	var aside := _goal_aside * clampf(along / _goal, 0.0, 1.0) if _goal > 0.0 else 0.0
+	return _tip + Vector2(aside, -_height(along))
 
 
 ## Altura da ponta a along pixels de quem a lançou, na ida e na volta.

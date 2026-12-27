@@ -4,14 +4,14 @@ extends FallingHazard
 ## A sombra cresce no chão e vai com ela, onde quer que ela cave, e nos últimos ticks ela para
 ## e olha para cima. Ao bater, a pedra se parte. Não fere o Giorgino.
 
-const BOULDER := preload("res://art/falling_rock.res")
+const BOULDER := preload("res://art/boulder.res")
 ## Ticks da queda, os do som (rock_fall, em tools/sfx.py).
 const TICKS := 48
 ## Ticks antes da batida em que a toupeira para.
 const DOOM_TICKS := 14
 ## Largura da sombra no começo e no fim da queda.
 const SHADOW := Vector2(22.0, 72.0)
-const RUBBLE := {&"mid": 12, &"small": 22}
+const RUBBLE := {&"mid": 5, &"small": 14}
 
 var _victim: DrillMole
 
@@ -41,6 +41,7 @@ func is_near() -> bool:
 func _land() -> void:
 	Sfx.play(&"rock_crash", self)
 	Shake.start(self, 5.0)
+	OneShot.spawn(self, BOULDER, &"shatter", global_position)
 	Debris.spout(self, global_position, RUBBLE, 9, 1.4, 0.0, false)
 	Scars.crack(self, global_position, true)
 	if is_instance_valid(_victim):

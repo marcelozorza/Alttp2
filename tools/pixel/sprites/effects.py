@@ -7,7 +7,7 @@ import numpy as np
 
 from .. import fx, ground, palette, sdf
 from ..models import giorgino
-from ..models.debris import chunk
+from ..models.boulder import boulder, shattered
 from ..sheet import Sheet, Still
 
 FLAMES = 8
@@ -573,13 +573,14 @@ def _falling_blade(tilt=0.0, depth=0.0):
 
 
 def _falling():
-    """O que cai do teto: a pedra que gira e a lâmina que finca."""
-    rock = Sheet("falling_rock", (60, 60), (30, 30), trim=True)
-    rock.run("fall", lambda t: chunk("rock", "mine_wall", 13.0, 12, t), 8, 2)
+    """O que cai do teto: a lâmina que finca e a pedra enorme da toupeira, que se parte na cabeça
+    dela."""
     blade = Sheet("falling_blade", (54, 90), (27, 78), trim=True)
     blade.clip("fall", [_falling_blade])
     blade.clip("stuck", [lambda a=a: _falling_blade(a, 13.0) for a in (9, -7, 5, -4, 2, -1, 0)], 2, loop=False)
-    return [rock, blade]
+    huge = Sheet("boulder", (300, 210), (150, 159), trim=True)
+    huge.run("fall", boulder, 4, 3).run("shatter", shattered, 9, 3, loop=False)
+    return [blade, huge]
 
 
 def _fall_aim(t):

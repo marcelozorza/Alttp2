@@ -194,13 +194,14 @@ def heavy_block(progress=0.0, axis="side", lit=False):
 HOOK = Material("steel", gloss=1.0, shift=-0.10, contrast=1.8)
 
 
-def leash_hook(m):
+def leash_hook(m, dull=None):
     """O gancho em que a argola da guia se encaixa, com o pé no anel de esmalte rosa dela: a haste
     sobe, dobra e desce em ponta. É o que o jogador procura quando tem a guia na pata, e por isso
-    nunca é redondo nem de ferro escuro, como a haste em que pende o guizo."""
-    m.cylinder((0, 0, 0), 11.2, 2.0, Material("pink", gloss=0.5, shift=0.02), round=0.6)
-    m.cylinder((0, 3.0, 0), 9.2, 1.2, GOLD, round=0.6)
-    m.cylinder((0, 6.0, 0), 6.6, 2.4, IRON, round=1.0)
+    nunca é redondo nem de ferro escuro, como a haste em que pende o guizo. dull é o material
+    dele inteiro quando não se usa."""
+    m.cylinder((0, 0, 0), 11.2, 2.0, dull or Material("pink", gloss=0.5, shift=0.02), round=0.6)
+    m.cylinder((0, 3.0, 0), 9.2, 1.2, dull or GOLD, round=0.6)
+    m.cylinder((0, 6.0, 0), 6.6, 2.4, dull or IRON, round=1.0)
     middle, high, radius = 2.6, 32.6, 10.4
     left = middle - radius
     path = [(0.0, 6.8), (left * 0.40, 13.3), (left * 0.82, 19.8), (left, high - 5.0)]
@@ -208,7 +209,7 @@ def leash_hook(m):
     path.append((9.8, 21.8))
     thick = np.interp(np.linspace(0, 1, len(path)), [0, 0.62, 0.86, 1], [3.9, 3.9, 2.8, 0.5])
     for a, b, wide, thin in zip(path, path[1:], thick, thick[1:]):
-        m.limb((*a, 0), (*b, 0), wide, thin, HOOK)
+        m.limb((*a, 0), (*b, 0), wide, thin, dull or HOOK)
 
 
 def stake():

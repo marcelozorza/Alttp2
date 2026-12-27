@@ -1,4 +1,5 @@
-"""O encaixe do frisbee nas paredes da sala da pantera, de frente e na parede do oeste."""
+"""O que se aciona nas paredes das salas dos chefes, de frente e na parede do oeste: o encaixe do
+frisbee, da pantera, e a manivela da guia, da toupeira."""
 
 import math
 from functools import partial
@@ -6,6 +7,7 @@ from functools import partial
 import numpy as np
 
 from .. import palette, sdf
+from ..models.crank import DOWN, UP, crank
 from ..models.socket import HOLE, socket
 from ..sheet import Sheet
 
@@ -24,12 +26,20 @@ CATCH = ((13.0, 0.0, 44.0, 0.0), (4.0, 0.0, 14.0, 0.0), (0.0, 1.4, 0.0, 0.45), (
 RATTLE = ((0.0, 1.4, 0.0, 1.0), (1.0, 0.0, 5.0, 0.86), (0.0, -1.4, 0.0, 1.0), (1.6, 0.0, -5.0, 0.80))
 # O vão entre as duas folhas da porta, enquanto ela fecha.
 GAPS = (13.0, 7.0, 2.0)
+# O braço da manivela, puxado: ele cede devagar, despenca, passa do ponto e volta. E, sozinho,
+# de novo para cima.
+PULLED = (12.0, -4.0, -30.0, -58.0, -70.0, DOWN)
+RAISED = (-50.0, -22.0, 6.0, 20.0)
+
+
+def _on_wall(view, model, *args, **more):
+    aside = view == "side"
+    foot = (FOOT[0] + DROP, FOOT[1]) if aside else (FOOT[0], FOOT[1] + DROP)
+    return sdf.render(model(*args, aside=aside, **more), SIZE, foot, **VIEWS[view])
 
 
 def _seen(view, state, **more):
-    aside = view == "side"
-    foot = (FOOT[0] + DROP, FOOT[1]) if aside else (FOOT[0], FOOT[1] + DROP)
-    return sdf.render(socket(state, aside=aside, **more), SIZE, foot, **VIEWS[view])
+    return _on_wall(view, socket, state, **more)
 
 
 def _held(view, step, lit=1.0):
@@ -49,6 +59,19 @@ def _sliding(view, gap):
     return image
 
 
+def _winch():
+    """A manivela: à espera, com a luz do eixo que respira, puxada e travada."""
+    sheet = Sheet("wall_crank", SIZE, FOOT, trim=True)
+    for view in VIEWS:
+        seen = partial(_on_wall, view, crank)
+        sheet.run(f"{view}_ready", lambda t, seen=seen: seen(UP, lit=0.5 - 0.3 * math.cos(t * math.tau)), BREATH, 7)
+        sheet.born(f"{view}_ready", [partial(seen, angle, lit=0.2) for angle in RAISED])
+        sheet.clip(f"{view}_turn", [partial(seen, angle, lit=1.0) for angle in PULLED], 3, loop=False)
+        sheet.clip(f"{view}_spent", [partial(seen, DOWN, lit=0.0, locked=True)])
+        sheet.born(f"{view}_spent", [partial(seen, DOWN, lit=lit) for lit in (0.4, 0.8, 0.1)])
+    return sheet
+
+
 def items():
     sheet = Sheet("disc_socket", SIZE, FOOT, trim=True)
     for view in VIEWS:
@@ -60,4 +83,4 @@ def items():
         sheet.clip(f"{view}_loose", [partial(_held, view, step, 1.0 - 0.6 * (i % 2)) for i, step in enumerate(RATTLE)], 3)
         sheet.clip(f"{view}_shut", [partial(_seen, view, "shut")])
         sheet.born(f"{view}_shut", [partial(_sliding, view, gap) for gap in GAPS])
-    return [sheet]
+    return [sheet, _winch()]

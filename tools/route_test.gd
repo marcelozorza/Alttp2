@@ -358,9 +358,11 @@ func _sweep() -> void:
 func _reach_boss() -> void:
 	var goal := _map.find(_chapter.data.goal)
 	var room := _chapter.rooms.of_cell(goal)
-	var spots: Array[Vector2i] = []
+	var spots: Array[Vector2i] = [goal + Vector2i.LEFT * 2, goal + Vector2i.RIGHT * 2]
 	for k: int in range(2, 5):
 		spots.append(goal + Vector2i.DOWN * k)
+	# A gárgula dorme numa plataforma no meio do poço.
+	spots = spots.filter(_map.is_firm)
 	var reached := await _travel(spots)
 	var inside := _chapter.rooms.of_point(_player.global_position) == room
 	_leg("sala do chefe", reached and inside, _why)

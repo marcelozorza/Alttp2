@@ -22,15 +22,20 @@ enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, ROLL, DEAD }
 
 const MOUND := preload("res://art/mole_mound.res")
 const FURROW := preload("res://art/mole_furrow.res")
-## Até onde a patada vai, do meio dela aos pés dele, e o tick em que ela passa.
-const SWIPE_REACH := 46.0
-const SWIPE_HIT := 6
+## Até onde as garras vão na patada, para os lados e em altura, a partir de quanto o meio da
+## volta fica acima dos pés dela, e o primeiro e o último tick em que ferem.
+const SWIPE_REACH := Vector2(46.0, 38.0)
+const SWIPE_MIDDLE := Vector2(0.0, -8.0)
+const SWIPE_FROM := 8
+const SWIPE_UNTIL := 13
 const SWIPE_TICKS := 20
 ## A distância dele em que ela para e avisa.
 const STRIKE_REACH := 22.0
-## Ticks do salto para fora da terra até cair de costas, e de se virar e mergulhar.
-const FLUNG_TICKS := 20
-const ROLL_TICKS := 24
+## Ticks do salto para fora da terra, e o tick dele em que ela cai de costas, e ticks de se
+## virar e mergulhar.
+const FLUNG_TICKS := 21
+const FLUNG_DOWN := 15
+const ROLL_TICKS := 27
 ## De quantos em quantos ticks o som da corrida debaixo do chão recomeça: metade dele, para uma
 ## volta entrar enquanto a outra some.
 const TUNNEL_TICKS := 24
@@ -42,8 +47,6 @@ const EDGE_ROOM := 17.0
 const HELMET := Vector2(0.0, -14.0)
 ## Ticks entre uma vez e outra em que ela aponta as manivelas.
 const POINT_TICKS := 90
-# Desenhos de antes, até chegarem os novos.
-const STAND_INS := {&"swipe": &"dig", &"flung": &"burst", &"belly": &"fallen", &"roll": &"sink"}
 
 @export_group("Toupeira")
 ## Velocidade do monte debaixo do chão, em pixels por segundo, e quanto ela cresce a cada
@@ -73,16 +76,12 @@ var _run := Vector2.ZERO
 var _boulder: Boulder
 var _furrow_spot := Vector2.INF
 var _furrows := 0
-## O lado para onde o monte corre.
+## O lado para onde o monte corre, e para onde ela dá a patada.
 var _heading := Vector2.RIGHT
 var _point_tick := -POINT_TICKS
 
-## O desenho do corpo. Debaixo do chão, art é o do monte.
-@onready var _body := art
-
 
 func reset() -> void:
-	_surface()
 	super()
 	if _defeated:
 		return
@@ -159,14 +158,16 @@ func _physics_process(delta: float) -> void:
 			if elapsed >= GameMath.ticks(warn_time) and not _is_doomed():
 				_swipe()
 		Phase.SWIPE:
-			if elapsed == SWIPE_HIT:
+			if elapsed >= SWIPE_FROM and elapsed <= SWIPE_UNTIL:
 				_rake()
 			if elapsed >= SWIPE_TICKS:
 				_point_at_cranks()
 				_sink()
 		Phase.FLUNG:
-			if elapsed >= FLUNG_TICKS:
+			if elapsed == FLUNG_DOWN:
 				_land_on_back()
+			if elapsed >= FLUNG_TICKS:
+				_set_phase(Phase.BELLY)
 		Phase.BELLY:
 			_bar_again()
 			if elapsed >= GameMath.ticks(belly_time):
@@ -218,8 +219,8 @@ func _chase(elapsed: int, delta: float) -> void:
 	if not player or _is_doomed():
 		wanted = Vector2.ZERO
 	_run = _run.move_toward(wanted, steering * SPEED_SCALE * delta)
-	if absf(_run.x) > 1.0:
-		_heading = Vector2(signf(_run.x), 0.0)
+	if _run.length() > 1.0:
+		_heading = _run
 	global_position = _clamp_floor(global_position + _run * delta)
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
@@ -251,16 +252,18 @@ func _turn_soil() -> void:
 func _swipe() -> void:
 	_throw_dirt({&"mid": 5, &"small": 10}, 5, 1.0)
 	Sfx.play(&"drill_burst", self)
+	if _to_player() != Vector2.ZERO:
+		_heading = _to_player()
 	_set_phase(Phase.SWIPE)
 
 
-## A patada passa: fere quem está em volta com os pés no chão.
+## As garras passam: ferem quem está em volta com os pés no chão.
 func _rake() -> void:
 	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
 		return
 	var gap := _to_player()
-	if gap.length() <= SWIPE_REACH:
+	if ((gap - SWIPE_MIDDLE) / SWIPE_REACH).length() <= 1.0:
 		player.take_hit(swipe_damage, gap.normalized() if gap != Vector2.ZERO else Vector2.DOWN)
 
 
@@ -268,7 +271,6 @@ func _land_on_back() -> void:
 	Sfx.play(&"boss_slam", self)
 	Shake.start(self, 3.0)
 	_throw_dirt({&"mid": 4, &"small": 10}, 6, 0.9)
-	_set_phase(Phase.BELLY)
 
 
 ## Vira de bruços e mergulha na terra.
@@ -288,30 +290,6 @@ func _die() -> void:
 func _clamp_floor(point: Vector2) -> Vector2:
 	var inner := arena.grow(-EDGE_ROOM)
 	return point.clamp(inner.position, inner.end)
-
-
-## Põe o monte na camada dos efeitos de chão, embaixo de quem está de pé. Ele persegue o
-## Giorgino e para embaixo dele, e por cima o tapava bem na hora de sair dali.
-func _burrow() -> void:
-	if art == _body:
-		art = CreatureArt.new()
-		art.sheet = MOUND
-		art.bar_shown = false
-		_body.visible = false
-		FloorEffects.of(self).add_child(art)
-	art.global_position = _body.global_position
-	# A terra que ele acabou de virar fica debaixo dele.
-	art.move_to_front()
-
-
-## Tira o monte do chão e devolve o corpo dela.
-func _surface() -> void:
-	if art == _body:
-		return
-	art.queue_free()
-	art = _body
-	art.visible = true
-	art.settle()
 
 
 func _sheet_now() -> SpriteSheet:
@@ -342,15 +320,12 @@ func _update_visuals() -> void:
 			look = _heading
 		Phase.SWIPE:
 			clip = &"swipe"
+			look = _heading
 		Phase.FLUNG:
 			clip = &"flung"
 		Phase.BELLY:
 			clip = &"belly"
 		Phase.ROLL:
 			clip = &"roll"
-	clip = STAND_INS.get(clip, clip)
-	if _sheet_now() == MOUND:
-		_burrow()
-	else:
-		_surface()
+	art.bar_shown = _sheet_now() != MOUND
 	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)
