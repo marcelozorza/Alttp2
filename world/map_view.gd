@@ -194,7 +194,7 @@ func _physics_process(_delta: float) -> void:
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
 		for below: FloorBelow in _below:
-			if below.visible:
+			if view.intersects(below.get_rect()):
 				below.follow(view.get_center())
 	if Clock.tick % LOOK_TICKS == 0 and get_tree().has_group(Cover.GROUP):
 		_make_way()
@@ -202,7 +202,7 @@ func _physics_process(_delta: float) -> void:
 
 ## Deixa para depois o desenho de um nó que fica parado num lugar, em casas. A dungeon
 ## inteira num quadro só travava a entrada.
-func postpone(place: Rect2i, node: Node2D) -> void:
+func postpone(place: Rect2i, node: CanvasItem) -> void:
 	node.visible = false
 	_waiting.append([ChapterMap.pixels_of(place), node])
 
@@ -218,23 +218,23 @@ func _unveil(view: Rect2) -> void:
 		var distance := place.get_center().distance_to(middle)
 		if place.intersects(view):
 			_waiting.erase(pair)
-			(pair[1] as Node2D).visible = true
+			(pair[1] as CanvasItem).visible = true
 		elif distance < closest:
 			closest = distance
 			nearest = pair
 	if nearest:
 		_waiting.erase(nearest)
-		(nearest[1] as Node2D).visible = true
+		(nearest[1] as CanvasItem).visible = true
 
 
 ## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
-func enliven(area: Rect2i, node: CanvasItem) -> void:
+func enliven(area: Rect2i, node: Node2D) -> void:
 	var place := ChapterMap.pixels_of(area).grow(-WAKE_MARGIN)
 	_lively.append([place, node])
 	_wake(place, node)
 
 
-func _wake(place: Rect2, node: CanvasItem) -> void:
+func _wake(place: Rect2, node: Node2D) -> void:
 	node.visible = _seen.intersects(place)
 	node.set_physics_process(node.visible)
 
@@ -373,7 +373,8 @@ func _open_below(place: Rect2i) -> void:
 			below.lay(_new_room_canvas(canvas.decor))
 	_depths.add_child(below)
 	_below.append(below)
-	enliven(place, below)
+	# Esconder e mostrar de novo o repintaria inteiro a cada volta à sala.
+	postpone(place, below)
 
 
 ## Os baús da dungeon, para os que se veem do andar de cima.

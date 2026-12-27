@@ -46,7 +46,8 @@ TAKES = [
     # A abertura são 10 s de engrenagens quase mudas: ficam só dois compassos.
     Take("windmill", "windmill_01.mp3", PLACE, 80.05, (12.0, 90.0), 7.5),
     Take("sky", "sky_01.mp3", PLACE, 69.57, (15.0, 62.0)),
-    Take("mine", "mine_02.mp3", PLACE, 76.8, (17.0, 50.0)),
+    # Arranjo de baixo e bateria sobre três tomadas. O programa fica em audio/trilha/mina-nova/, na pasta do projeto.
+    Take("mine", "mine_03.flac", PLACE, 122.88, (7.5, 26.0)),
     Take("keep", "keep_01.mp3", PLACE, 147.43, (12.0, 24.0)),
     Take("boss_early", "boss_04.mp3", FIGHT, 117.24, (12.0, 64.0)),
     Take("boss_late", "boss_03.mp3", FIGHT, 120.26, (7.0, 56.0)),
