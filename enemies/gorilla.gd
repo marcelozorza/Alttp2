@@ -39,8 +39,11 @@ const WINDUP_TICKS := 24
 const THROW_TICKS := 20
 const SIT_TICKS := 24
 const RISE_TICKS := 18
-## O tick do lance em que a mão se abre.
+## O tick do lance em que a mão se abre, e onde a pedra e os cocos estão nele: quanto à frente dele
+## quando se vê de lado, quanto de frente ou de costas, e a que altura do chão.
 const RELEASE := 5
+const ROCK_HAND := Vector3(44.0, 18.0, 65.0)
+const COCONUT_HAND := Vector3(46.0, 18.0, 50.0)
 ## Ticks do empurrão inteiro, e o tick em que os braços se esticam.
 const SHOVE_TICKS := 24
 const SHOVE_RELEASE := 8
@@ -81,6 +84,8 @@ var _route: Array[Perch] = []
 ## Em que terço da vida ele chegou ao pilar, 0 com ela cheia, e o que falta jogar dali.
 var _mood := 0
 var _volley := ""
+## O gesto do lance de agora: a pedra vai com as duas mãos, e os cocos, com uma (toss).
+var _gesture := &"throw"
 var _doze_damage := 0
 
 
@@ -245,6 +250,7 @@ func _land() -> void:
 ## O braço se arma, com um som para a pedra e outro para os cocos.
 func _wind_up() -> void:
 	_face_player()
+	_gesture = &"throw" if _volley[0] == "R" else &"toss"
 	Sfx.play(&"ape_throw_warn" if _volley[0] == "R" else &"ape_coco_warn", self)
 	_set_phase(Phase.WINDUP)
 
@@ -258,19 +264,23 @@ func _throw() -> void:
 	var what := _volley[0]
 	_volley = _volley.substr(1)
 	if what == "R":
-		_launch(ROCK, player.global_position)
+		_launch(ROCK, ROCK_HAND, player.global_position)
 		return
 	var target := player.global_position + player.velocity * coconut_lead
 	var aside := (target - global_position).normalized().orthogonal() * SPREAD
 	for side: int in [-1, 0, 1]:
-		_launch(COCONUT, target + aside * side)
+		_launch(COCONUT, COCONUT_HAND, target + aside * side)
 
 
-func _launch(what: PackedScene, target: Vector2) -> void:
+func _launch(what: PackedScene, hand: Vector3, target: Vector2) -> void:
 	var thrown := what.instantiate() as Grenade
 	FloorEffects.of(self).add_child(thrown)
 	var inside := arena.grow(-ChapterMap.TILE / 2.0)
-	thrown.launch(global_position, art.top_height(), target.clamp(inside.position, inside.end))
+	# À frente dele, no lado em que a folha o mostra (SpriteSheet.clip_for).
+	var from := global_position + Vector2(0.0, signf(_drawn_look.y) * hand.y)
+	if absf(_drawn_look.x) > absf(_drawn_look.y):
+		from = global_position + Vector2(signf(_drawn_look.x) * hand.x, 0.0)
+	thrown.launch(from, hand.z, target.clamp(inside.position, inside.end))
 
 
 ## Joga a seguinte ou, sem mais nenhuma, senta cansado.
@@ -357,9 +367,9 @@ func _update_visuals() -> void:
 		Phase.LAND:
 			clip = &"land"
 		Phase.WINDUP:
-			clip = &"throw_windup"
+			clip = &"throw_windup" if _gesture == &"throw" else &"toss_windup"
 		Phase.THROW:
-			clip = &"throw"
+			clip = _gesture
 		Phase.SIT:
 			clip = &"sit"
 		Phase.DOZE:

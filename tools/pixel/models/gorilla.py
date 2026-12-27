@@ -1,12 +1,16 @@
-"""O gorila, chefe das ruínas: velho, de costas prateadas e cara escura, com a mata crescida nos
-ombros e nas costas. Num braço ficou preso o anel de uma coluna, e no outro, um cipó."""
+"""O gorila, chefe das ruínas: velho, de costas prateadas e cara escura. Num braço ficou preso o anel
+de uma coluna, e no outro, um cipó. As poses dele estão em gorilla_acts.py."""
+
+import math
 
 import numpy as np
 
 from .. import palette
 from ..sdf import Material, Model
-from .common import fur, weathered
+from .common import aim, figure, fur, joint, weathered
+from .critters import coconut
 
+TAU = math.tau
 INK = "#120d18"
 # As cores do olho, com o brilho e a sombra dele. De olho fechado, só o risco da pálpebra.
 AMBER = {"y": "#ffcf52", "o": "#ff942a", "k": INK}
@@ -16,19 +20,17 @@ STRAINED = {"k": "#fbd45e"}
 
 class Hide:
     """Os materiais dele: o pelo dos braços e da cabeça, o do tronco, o das pernas e o da ponta das
-    mechas, a pele das mãos, a mais clara do focinho e a da testa. eyes são as cores do olho, e
-    beast diz se ele é de carne: o ídolo de pedra não leva mata nem presas."""
+    mechas, a pele das mãos, a mais clara do focinho e a da testa. eyes são as cores do olho."""
 
-    def __init__(self, coat, trunk, shade, tip, skin, light, brow, eyes=None, beast=True):
+    def __init__(self, coat, trunk, shade, tip, skin, light, brow, eyes=AMBER):
         self.coat, self.trunk, self.shade, self.tip = coat, trunk, shade, tip
-        self.skin, self.light, self.brow = skin, light, brow
-        self.eyes, self.beast = eyes or AMBER, beast
+        self.skin, self.light, self.brow, self.eyes = skin, light, brow, eyes
 
     @classmethod
     def idol(cls, stone, pale, dark):
         """Ele inteiro em pedra."""
         eyes = {"y": palette.RAMPS["gold"][4], "o": palette.RAMPS["gold"][2], "k": palette.RAMPS["moss_wall"][0]}
-        return cls(stone, stone, stone, pale, stone, pale, dark, eyes, beast=False)
+        return cls(stone, stone, stone, pale, stone, pale, dark, eyes)
 
 
 def _saddled(ramp, shift, silver):
@@ -78,6 +80,8 @@ SPLIT = Material("moss_floor", shift=0.14, contrast=1.25)
 STARES = {
     "stern": ("kkk......", "kkkkkk...", ".kyyykkkk", ".oykkyykk", "..oykyyk.", "...ooo..."),
     "asleep": ("l......l", "ll....ll", ".llllll."),
+    # A pálpebra a meio, de quem está sem fôlego ou acaba de acordar.
+    "drowsy": ("kkkkkkkk", ".llllllk", ".oykkylk", "..ooooo."),
     "pain": ("kkk....", "..kkk..", "....kkk", "..kkk..", "kkk...."),
 }
 
@@ -110,16 +114,18 @@ def head(m, hide, mood, mouth):
         m.stamp((s * 4.6, -5.4, 26.0), (".kk.", "kkkk", "kkk."), hide.eyes, normal=(s * 0.2, -0.2, 1), depth=9, flip=s > 0)
     if not mouth:
         m.stamp((0, -13.4, 24.4), ("..kkkkkkkkkkkkk..", "kkk...........kkk", "k...............k"), hide.eyes, normal=(0, 0, 1), depth=9)
-    colors = {"asleep": LID, "pain": STRAINED}.get(mood, hide.eyes)
+    colors = {"asleep": LID, "drowsy": hide.eyes | {"l": "#70493b"}, "pain": STRAINED}.get(mood, hide.eyes)
     for s in (-1, 1):
         m.stamp((s * 8.2, 2.6, 19.4), STARES[mood], colors, normal=(s * 0.2, 0.10, 1), depth=12, flip=s > 0)
 
 
 def _maw(m, mood, mouth):
-    """A boca aberta. Dormindo, as presas não aparecem."""
+    """A boca aberta. Com sono, as presas não aparecem, e cansado, a língua cai para fora."""
     m.ball((0, -14.6 - mouth * 2.2, 17.4), (11.0, 2.8 + mouth * 3.8, 7.4), MOUTH)
     m.ball((0, -18.4 - mouth * 3.4, 18.4), (6.4, 2.0, 5.6), TONGUE)
-    if mood == "asleep":
+    if mood == "drowsy" and mouth > 0.4:
+        m.limb((0, -17.0 - mouth * 3.4, 22.0), (0, -25.0 - mouth * 5.0, 24.0), 4.8, 4.0, TONGUE)
+    if mood in ("asleep", "drowsy"):
         return
     bare = min(1.0, mouth * 1.4)
     for s in (-1, 1):
@@ -136,6 +142,140 @@ def fist(m, hide, at, side, turn=(0, 0, 0)):
             x = (i - 1.5) * 4.8
             m.limb((x, 1.0, 7.0), (x, -6.0, 7.4), 3.0, 2.8, hide.light)
         m.limb((-side * 8.0, 3.0, 3.0), (-side * 6.0, -3.0, 9.0), 3.0, 2.6, hide.light)
+
+
+def palm(m, hide, at, side, turn=(0, 0, 0), curl=0.0):
+    """A mão aberta: a palma olha para +z e os dedos apontam para +y. curl é o quanto eles se
+    fecham."""
+    with m.push(at, turn):
+        m.ball((0, 0, 0), (10.4, 9.6, 5.6), hide.skin)
+        for i in range(4):
+            x = (i - 1.5) * 5.4
+            m.limb((x, 6.0, 0), (x * 1.18, 16.0 - abs(i - 1.5) * 1.4 - curl * 3.0, 1.0 + curl * 9.0), 3.0, 2.5, hide.light)
+        m.limb((side * -8.0, -1.0, 2.0), (side * -15.0, 6.0, 4.0 + curl * 6.0), 3.2, 2.6, hide.light)
+
+
+def _shag(m, hide, a, b, r, count, long=9.0, phase=0.0):
+    """Mechas compridas em volta de um membro, que caem para a ponta dele."""
+    a, b = np.array(a, float), np.array(b, float)
+    way, out, other = _around(a, b)
+    for i in range(count):
+        spin = (i * 0.381966 + phase) * TAU
+        n = out * math.cos(spin) + other * math.sin(spin)
+        root = a + (b - a) * (i + 0.5) / count + n * r * 0.7
+        tip = root + n * 5.0 + way * long * 0.7 - np.array([0, long * 0.5, 0])
+        m.limb(root, tip, 4.6, 0.6, hide.coat if i % 3 else hide.tip, blend=1.5)
+
+
+def _around(a, b):
+    """A direção de a para b e as duas que cruzam com ela."""
+    way = (b - a) / np.linalg.norm(b - a)
+    out = np.cross(way, [0.0, 0.0, 1.0])
+    out /= np.linalg.norm(out)
+    return way, out, np.cross(way, out)
+
+
+def _vine(m, a, b, r=14.6, turns=2.6, leaves=5):
+    """Um cipó com folhas enrolado num membro."""
+    way, out, other = _around(a, b)
+    count = int(turns * 9)
+    spins = np.linspace(0.0, turns, count + 1)[:, None] * TAU
+    points = a + (b - a) * np.linspace(0.0, 1.0, count + 1)[:, None] + (out * np.cos(spins) + other * np.sin(spins)) * r
+    for p, q in zip(points, points[1:]):
+        m.limb(p, q, 1.9, 1.9, VINE)
+    for i in range(leaves):
+        p = points[int((i + 0.6) / leaves * count)]
+        off = p - a - way * np.dot(p - a, way)
+        off /= np.linalg.norm(off)
+        # Uma folha comprida, larga no meio e fina na ponta, com a dobra da nervura.
+        with m.push(p, aim(off * 0.7 + way * (0.7 if i % 2 else -0.7), off)):
+            for s in (-1, 1):
+                m.ball((s * 1.76, 0, 5.0), (2.64, 1.4, 5.2), LEAF_DARK if (s > 0) != (i % 2 == 1) else LEAF, rot=(0, -s * 6, s * 24))
+
+
+def _cuff(m, a, b):
+    """O anel de uma coluna, com os dois frisos, preso no meio de um membro."""
+    way = _around(a, b)[0]
+    with m.push(a + (b - a) * 0.72, aim(np.cross(way, [0.0, 0.3, 1.0]), way)):
+        m.cylinder((0, 0, 0), 18.0, 7.0, STONE, round=1.6)
+        for high in (-5.0, 5.0):
+            m.cylinder((0, high, 0), 19.6, 1.8, STONE, round=0.8)
+
+
+def gorilla(pose, hide=FLESH):
+    """O corpo dele numa pose (ver gorilla_acts.Pose)."""
+    m = figure()
+    hips, chest = np.array(pose.hips, float), np.array(pose.chest, float)
+    m.ball(hips, (22.0, 19.0, 20.0), hide.trunk)
+    m.ball(hips * 0.45 + chest * 0.55, (27.0, 23.0, 23.0), hide.trunk, blend=8)
+    with m.push(chest, pose.lean):
+        full = 1.0 + 0.05 * pose.breath
+        m.ball((0, 0, 0), (33.0 * full, 26.0 * full, 24.0 * full), hide.trunk, blend=8)
+        m.ball((0, 5.0, -10.0), (27.0, 21.0, 17.0), hide.trunk, blend=6)
+        # A nuca grossa, que sobe das costas até a crista.
+        m.ball((0, 15.0, -4.0), (20.0, 14.0, 17.0), hide.trunk, blend=8)
+        for s in (-1, 1):
+            m.ball((s * 31.0, 7.0, 1.0), (17.0, 16.0, 16.0), hide.coat, blend=5)
+            m.ball((s * 12.0, 1.0, 15.0 * full), (14.0, 13.0, 10.0), hide.coat, blend=3)
+        trunk = m.here()
+    for i, s in enumerate((-1, 1)):
+        _arm(m, hide, pose, i, trunk.at + trunk.turn @ (s * 33.0, 4.0, 2.0))
+        _leg(m, hide, pose, i, hips + (s * 13.0, -4.0, 3.0))
+    with m.push(pose.head, pose.face):
+        head(m, hide, pose.mood, pose.mouth)
+    if pose.rock:
+        chunk(m, pose.rock, (0, 24, 0))
+        # O que ainda está enterrado no piso não aparece.
+        m.hole = 0.0
+    if 0.0 < pose.crumbs < 1.0:
+        _crumbs(m, pose.crumbs)
+    return m
+
+
+def _crumbs(m, t):
+    """As lascas que saltam do piso quando ele arranca a pedra."""
+    for i in range(7):
+        way, far = i * 2.4 + 0.4, 18.0 + (8.0 + i * 5 % 13) * (0.4 + t)
+        high = (26.0 + i * 7 % 18) * 4 * t * (1 - t)
+        m.stone((math.cos(way) * far, high + 2.0, 46.0 + math.sin(way) * far * 0.8), (4.6, 3.4, 4.0), SPLIT, (i * 50, i * 80, 0))
+
+
+def _arm(m, hide, pose, i, shoulder):
+    s, (at, kind, facing, up) = (-1, 1)[i], pose.hands[i]
+    far = min(pose.stretch, max(1.0, float(np.linalg.norm(at - shoulder)) / 56.0))
+    elbow, wrist = joint(shoulder, at, 27.0 * far, 29.0 * far, pose.elbows[i])
+    m.limb(shoulder, elbow, 14.0, 11.5, hide.coat, blend=4)
+    m.limb(elbow, wrist, 11.5, 14.5, hide.coat, blend=4)
+    _shag(m, hide, shoulder, elbow, 14.0, 9, 11.0, 0.31 * i)
+    _shag(m, hide, elbow, wrist, 12.5, 11, phase=0.13 * i)
+    middle, turn = wrist + _around(elbow, wrist)[0] * 7.0, aim(facing, up)
+    if kind == "fist":
+        fist(m, hide, middle, s, turn)
+    else:
+        palm(m, hide, middle, s, turn, curl=float(kind == "cup"))
+    if kind == "cup":
+        for x, y, z in ((-9.0, 2.0, 11.0), (9.0, 4.0, 12.0), (0.0, 15.0, 14.0)):
+            coconut(m, middle + turn @ (x, y, z))
+    # Num braço, o anel de coluna. No outro, o cipó.
+    if i:
+        _vine(m, elbow * 0.85 + wrist * 0.15, elbow * 0.08 + wrist * 0.92)
+    else:
+        _cuff(m, elbow, wrist)
+
+
+def _leg(m, hide, pose, i, hip):
+    """Perna curta, de joelho aberto, e o pé, que tem polegar."""
+    s, foot = (-1, 1)[i], np.array(pose.feet[i], float)
+    knee, ankle = joint(hip, foot + (0, 7.0, -3.0), 17.0, 16.0, pose.knees[i])
+    m.limb(hip, knee, 14.5, 11.5, hide.shade, blend=4)
+    m.limb(knee, ankle, 11.0, 9.0, hide.shade, blend=3)
+    with m.push(foot, (pose.toes, s * 18.0, 0)):
+        m.ball((0, 4.6, 3.0), (8.6, 5.2, 12.0), hide.skin)
+        m.ball((0, 1.6, 4.0), (6.4, 3.4, 9.6), hide.light)
+        for j in range(4):
+            x = j - 1.5
+            m.limb((x * 4.2, 4.0, 11.0), (x * 4.6, 3.0, 16.0 - abs(x)), 2.6, 2.3, hide.light)
+        m.limb((-s * 7.0, 4.0, 4.0), (-s * 12.0, 3.0, 9.0), 2.8, 2.4, hide.light)
 
 
 def chunk(m, at=(0, 0, 0), turn=(0, 0, 0)):
