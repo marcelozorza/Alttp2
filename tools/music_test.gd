@@ -70,6 +70,7 @@ func _check_files() -> void:
 		var boss := (load(path) as PackedScene).instantiate() as Boss
 		asked[boss.music] = path
 		boss.free()
+	asked[Panther.LULLABY] = "a pantera calma"
 	var folder: String = Music.FOLDER
 	for file: String in ResourceLoader.list_directory(folder):
 		if file.get_extension() == "ogg":

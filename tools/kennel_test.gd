@@ -416,6 +416,7 @@ func _check_socket(
 	var wall := _sides_of({side: true})
 	var full := cat.health
 	var warning: int = cat.call("_windup_ticks")
+	var pace: float = cat.call("_pace")
 	_send_away(cat, from)
 	await _go(DEN + from, side)
 	_send_away(cat, from)
@@ -433,12 +434,18 @@ func _check_socket(
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("%s: a espada fere, um golpe por vez" % wall, cat.health == full - 1)
+	_expect("%s: calma, ela trota mais devagar" % wall, cat.call("_pace") < pace)
 	await _frames(Panther.RUFFLE_TICKS)
 	_expect("%s: o pelo dela baixa" % wall, cat.art.sheet == cat.core_sheet)
+	await _frames(GameMath.ticks(Music.BRAKE_TIME))
+	_expect("%s: a música da luta dá a vez à canção de ninar" % wall, _is_lullaby())
 	_expect("%s: e ela segue investindo, com aviso" % wall, await _fights_on(cat))
 	await _frames(2)
 	_expect("%s: solto, ela não apanha mais" % wall, not cat.is_charmed())
 	_expect("%s: e o pelo dela se eriça" % wall, cat.art.sheet == cat.shell_sheet)
+	_expect("%s: e ela volta a correr como antes" % wall, is_equal_approx(cat.call("_pace"), pace))
+	await _frames(GameMath.ticks(Music.FADE_TIME))
+	_expect("%s: com a música da luta" % wall, not _is_lullaby())
 	var after := open if open else "norte oeste leste"
 	_expect(
 		"%s: esse encaixe se fecha, e o último abre os três" % wall, _open_sides(sockets) == after
@@ -451,6 +458,11 @@ func _check_socket(
 	var shorter: int = cat.call("_windup_ticks")
 	print("  pantera: aviso de %d ticks, e depois, %d" % [warning, shorter])
 	_expect("%s: o aviso não encurta" % wall, shorter == warning)
+
+
+## Se quem toca é a canção de ninar, no lugar da faixa da luta.
+func _is_lullaby() -> bool:
+	return Music.get("_on_air") == Music.get("_guest")
 
 
 ## Leva a pantera ao canto do sul mais longe de uma casa, trotando, para o lance sair em paz.
