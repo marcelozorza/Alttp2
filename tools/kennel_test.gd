@@ -434,17 +434,20 @@ func _check_socket(
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	cat.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("%s: a espada fere, um golpe por vez" % wall, cat.health == full - 1)
-	_expect("%s: calma, ela trota mais devagar" % wall, cat.call("_pace") < pace)
 	await _frames(Panther.RUFFLE_TICKS)
 	_expect("%s: o pelo dela baixa" % wall, cat.art.sheet == cat.core_sheet)
-	await _frames(GameMath.ticks(Music.BRAKE_TIME))
+	await _frames(GameMath.ticks(Lighting.DUSK_TIME))
+	var calm: float = cat.call("_pace")
+	_expect("%s: calma, ela anda a um terço" % wall, is_equal_approx(calm, pace * Panther.DROWSY))
+	_expect("%s: a luz da sala cai" % wall, _dusk() == 1.0)
 	_expect("%s: a música da luta dá a vez à canção de ninar" % wall, _is_lullaby())
 	_expect("%s: e ela segue investindo, com aviso" % wall, await _fights_on(cat))
 	await _frames(2)
 	_expect("%s: solto, ela não apanha mais" % wall, not cat.is_charmed())
 	_expect("%s: e o pelo dela se eriça" % wall, cat.art.sheet == cat.shell_sheet)
+	_expect("%s: e ela não dispara sem aviso" % wall, cat.get("_state") != Boss.State.CHARGE)
+	await _frames(GameMath.ticks(Panther.CALM_TIME))
 	_expect("%s: e ela volta a correr como antes" % wall, is_equal_approx(cat.call("_pace"), pace))
-	await _frames(GameMath.ticks(Music.FADE_TIME))
 	_expect("%s: com a música da luta" % wall, not _is_lullaby())
 	var after := open if open else "norte oeste leste"
 	_expect(
@@ -458,6 +461,11 @@ func _check_socket(
 	var shorter: int = cat.call("_windup_ticks")
 	print("  pantera: aviso de %d ticks, e depois, %d" % [warning, shorter])
 	_expect("%s: o aviso não encurta" % wall, shorter == warning)
+
+
+## Quanto a luz da sala caiu, de 0 a 1.
+func _dusk() -> float:
+	return Lighting.current.get("_dusk")
 
 
 ## Se quem toca é a canção de ninar, no lugar da faixa da luta.
@@ -480,8 +488,8 @@ func _fights_on(cat: Panther) -> bool:
 		if states.is_empty() or states.back() != state:
 			states.append(state)
 		await _frames(1)
-	var warning := states.find(Boss.State.CHARGE_WINDUP)
-	return warning >= 0 and states.find(Boss.State.CHARGE, warning) == warning + 1
+	var charge := states.rfind(Boss.State.CHARGE)
+	return charge == 0 or charge > 0 and states[charge - 1] == Boss.State.CHARGE_WINDUP
 
 
 func _count_bones() -> int:

@@ -23,6 +23,9 @@ uniform float headroom = 3.0;
 uniform vec3 ambient : source_color = vec3(1.0);
 uniform vec2 clearing = vec2(-9999.0);
 uniform float reach = 120.0;
+// A penumbra, que cai por igual, também na clareira, e o que ela deixa da luz das chamas.
+uniform vec3 dusk : source_color = vec3(1.0);
+uniform float embers = 1.0;
 
 const float VIGNETTE = 0.22;
 // Pixels de arte por pixel do mundo.
@@ -65,7 +68,8 @@ void fragment() {
 	vec3 stone = is_cold ? mix(vec3(1.0), lamps, FROST) : EMBER;
 	lamps *= dot(reached, TONES);
 	float near = max(1.0 - distance(at, clearing) / reach, 0.0);
-	light = min(light, vec3(1.0)) * mix(ambient, vec3(1.0), near * sqrt(near)) + lamps;
+	light = min(light, vec3(1.0)) * mix(ambient, vec3(1.0), near * sqrt(near)) * dusk;
+	light += lamps * embers;
 	vec3 drawn = texture(screen, SCREEN_UV).rgb;
 	float peak = max(drawn.r, max(drawn.g, drawn.b));
 	float slack = 1.0 - peak;

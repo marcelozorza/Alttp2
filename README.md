@@ -134,7 +134,7 @@ Cada chefe é o exame do item da dungeon dele:
 - **Sentinela:** a bomba quebra a pedra, a chama derrete o gelo de baixo, e só então ela apanha. A pedra e o gelo voltam.
 - **Guardião antigo:** o de gelo, com uma casca que só a chama forte quebra.
 - **Gorila:** joga pedras e cocos do alto de quatro pilares e só apanha cochilando. A mola forte sobe até ele. Acordado, ele empurra para fora quem sobe. Depois de apanhar ele acorda e dá um tapa: saia de perto.
-- **Pantera:** eriçada, nada a fere. Com o frisbee preso num dos três encaixes das paredes, a espada fere, e ela segue atacando. O encaixe usado só reabre depois de os três serem usados.
+- **Pantera:** eriçada, nada a fere. Com o frisbee preso num dos três encaixes das paredes, a música e a luz caem, ela fica lenta e a espada fere. Ela segue atacando, devagar. O encaixe usado só reabre depois de os três serem usados.
 - **Espantalho:** a ventarola apaga o anel de fogo em volta dele. A chama o acende de novo.
 - **Gárgula:** só apanha pousada, em outra plataforma. As orelhas levam até lá.
 - **Toupeira:** a guia a arranca da parede, e a espada fere enquanto ela está tonta.

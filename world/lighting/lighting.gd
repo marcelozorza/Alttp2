@@ -63,6 +63,11 @@ const PLAYER_REACH := 120.0
 ## Até onde vai a poça das luzes fixas sem parede, com a beira, em pixels do mundo. A luz em si
 ## vai mais longe, e é ela que estica as sombras.
 const POOL := 96.0
+## O que sobra da luz do lugar e das tochas na penumbra (set_dusk), e os segundos até ela cair ou
+## voltar.
+const DUSK := Color(0.46, 0.49, 0.72)
+const DUSK_LAMPS := 0.55
+const DUSK_TIME := 1.0
 ## A clareira das cenas sem ele.
 const NOWHERE := Vector2(-9999.0, -9999.0)
 ## Cor da luz de tudo que queima.
@@ -105,6 +110,9 @@ var lamps := PackedVector4Array()
 var tints := PackedColorArray()
 
 var _shown := Color.WHITE
+## Se a luz deve cair, e quanto ela já caiu, de 0 a 1.
+var _is_dusk := false
+var _dusk := 0.0
 ## As luzes presas a um nó e os clarões, as fixas num ponto do mundo e, destas,
 ## as que chegam a _around, a tela com uma folga em volta.
 var _loose: Array[Source] = []
@@ -304,6 +312,13 @@ func _ready() -> void:
 	RenderingServer.canvas_item_set_copy_to_backbuffer(get_canvas_item(), true, Rect2())
 
 
+## Penumbra de sono: a luz da sala em curso cai aos poucos, também em volta do Giorgino, ou volta
+## (enemies/panther.gd).
+static func set_dusk(falls: bool) -> void:
+	if current:
+		current._is_dusk = falls
+
+
 ## Diz aos corpos algo que vale para todos eles.
 static func tell(what: StringName, value: Variant) -> void:
 	for look: ShaderMaterial in [BODY, STILL, BUILT]:
@@ -317,6 +332,7 @@ func _drop(node: Node2D) -> void:
 
 func _physics_process(delta: float) -> void:
 	_shown = _shown.lerp(ambient, minf(1.0, delta / BLEND_TIME * 3.0))
+	_dusk = move_toward(_dusk, float(_is_dusk), delta / DUSK_TIME)
 	_view = Rect2(get_canvas_transform().affine_inverse().origin, Stage.SCREEN)
 	_cover(Rect2((_view.position / SCALE).floor() * SCALE, Vector2(_map.size) * SCALE))
 	if not _around.encloses(_view):
@@ -342,6 +358,9 @@ func _tell_shader() -> void:
 	var player := Player.find(get_tree())
 	var look := material as ShaderMaterial
 	look.set_shader_parameter(&"ambient", _shown)
+	var share := smoothstep(0.0, 1.0, _dusk)
+	look.set_shader_parameter(&"dusk", Color.WHITE.lerp(DUSK, share))
+	look.set_shader_parameter(&"embers", lerpf(1.0, DUSK_LAMPS, share))
 	look.set_shader_parameter(&"clearing", player.global_position if player else NOWHERE)
 
 

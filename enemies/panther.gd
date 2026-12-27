@@ -11,10 +11,12 @@ extends Boss
 ## O que a abre está na sala, e não nela (pedido de Marcelo em 2026-12-26). No meio de cada
 ## parede sem porta há um encaixe na forma do frisbee (mechanics/disc_socket.gd). Enquanto o
 ## frisbee está preso num deles, a espada fere, um golpe a cada hit_cooldown segundos, e ela
-## segue trotando, avisando e investindo, mais devagar. Quando ele se solta, ela toma distância.
+## segue andando, avisando e investindo, a um terço da velocidade. Quando ele se solta, ela toma
+## distância.
 ##
 ## O que a deixa eriçada é a música da luta (pedido de Marcelo em 2026-12-27). O disco que trava
-## a faz parar, e entra uma canção de ninar, que a acalma até ele se soltar.
+## a faz parar, e entra uma canção de ninar, que a acalma até ele se soltar. A luz da sala cai
+## junto, "como se fosse para dar esse clima de dormir, de sono".
 ## Com windup_step acima de zero, ela fica mais brava: cada vez encurta o aviso, até
 ## min_windup_time. Com 0,1, que era o da primeira versão, e a vida em dobro, a luta passava
 ## muito da dos chefes seguintes.
@@ -50,9 +52,14 @@ const POINT_TICKS := 90
 ## encaixe e a música que para de girar (Music.BRAKE_TIME).
 const PURR_LAG := 36
 const LULLABY := &"lullaby"
-## Quanto da velocidade ela guarda, calma, no trote e na investida.
-const CALM_TROT := 0.7
-const CALM_CHARGE := 0.85
+## Quanto da velocidade ela guarda, calma, e os segundos de uma velocidade à outra. A investida
+## fica mais lenta que o Giorgino, e o desenho dela passa a ser o do andar.
+const DROWSY := 1.0 / 3.0
+const CALM_TIME := 0.5
+## O luar que a acompanha na penumbra: sem ele, o pelo preto e o amarelo do aviso sumiam no piso
+## escuro.
+const MOONLIGHT := Color("#8fb4ff")
+const MOON_REACH := 84.0
 ## O meio do corpo, a partir dos pés, de onde saem e aonde chegam os fios de centelhas.
 const HEART := Vector2(0.0, -24.0)
 ## Ticks que o pelo leva para baixar quando o frisbee se prende, e os de cada arrepio enquanto
@@ -81,6 +88,11 @@ var _retreat_way := Vector2.UP
 ## Quantas vezes o frisbee já se prendeu nesta luta.
 var _charms := 0
 var _point_tick := -POINT_TICKS
+## Quanto da velocidade ela tem agora, e os ticks de passada no estado de agora, que correm menos
+## quando ela anda menos.
+var _zeal := 1.0
+var _stride := 0.0
+var _moon: Lighting.Source
 var _last_position := Vector2.ZERO
 
 
@@ -88,6 +100,7 @@ func _ready() -> void:
 	super()
 	_shell = false
 	Music.prepare(LULLABY)
+	_moon = Lighting.add(self, 0.0, MOONLIGHT, 0.0, HEART)
 
 
 func reset() -> void:
@@ -97,8 +110,10 @@ func reset() -> void:
 	_charm_until_tick = 0
 	_retreat_until_tick = 0
 	_charms = 0
+	_zeal = 1.0
 	_last_position = global_position
 	DiscSocket.set_all(self, false)
+	Lighting.set_dusk(false)
 
 
 ## Diz se um encaixe segura o frisbee, e ela apanha.
@@ -137,8 +152,8 @@ func _update_state() -> void:
 	if socket and socket.ticks_left() > 0 and not is_charmed():
 		_open_up(socket)
 	elif Clock.tick == _charm_until_tick:
-		Music.resume()
-		_start_retreat()
+		_wake_up()
+	_change_pace()
 	if _update_snap():
 		return
 	var elapsed := Clock.tick - _state_tick
@@ -160,14 +175,14 @@ func _update_state() -> void:
 			if over:
 				_charge()
 		State.CHARGE:
-			var expected := charge_speed * SPEED_SCALE / Engine.physics_ticks_per_second
+			var expected := _charge_pace() / Engine.physics_ticks_per_second
 			var crashed := (
 				elapsed > CRASH_GRACE_TICKS
 				and moved.dot(_charge_direction) < expected * CRASH_SPEED_FRACTION
 			)
 			if crashed or over:
 				velocity = Vector2.ZERO
-				if crashed:
+				if crashed and not is_charmed():
 					Sfx.play(&"wall_slam", self)
 				_enter(State.CHARGE_RECOVER)
 
@@ -178,18 +193,49 @@ func _open_up(socket: DiscSocket) -> void:
 	_charm_tick = Clock.tick
 	_charm_until_tick = Clock.tick + socket.ticks_left()
 	Music.interrupt(music, LULLABY)
+	Lighting.set_dusk(true)
 	SparkThread.run(self, socket.heart(), _heart(), &"torch")
 
 
+## O frisbee se solta, e ela larga a investida lenta que fazia. Sem isso, ela dispararia no meio
+## do caminho, sem aviso.
+func _wake_up() -> void:
+	Music.resume()
+	Lighting.set_dusk(false)
+	_start_retreat()
+	if _state == State.CHARGE:
+		_enter(State.APPROACH)
+
+
+## Vai aos poucos de uma velocidade à outra, também no meio da investida.
+func _change_pace() -> void:
+	var before := _zeal
+	var step := (1.0 - DROWSY) / GameMath.ticks(CALM_TIME)
+	_zeal = move_toward(_zeal, DROWSY if is_charmed() else 1.0, step)
+	if _moon:
+		_moon.radius = MOON_REACH * (1.0 - _zeal) / (1.0 - DROWSY)
+	if _state == State.CHARGE:
+		velocity *= _zeal / before
+	var is_slow_charge := _state == State.CHARGE and is_charmed()
+	_stride += _zeal * (charge_speed / walk_speed if is_slow_charge else 1.0)
+
+
+func _enter(state: State) -> void:
+	super(state)
+	_stride = 0.0
+
+
 func _pace() -> float:
-	return super() * (CALM_TROT if is_charmed() else 1.0)
+	return super() * _zeal
 
 
-## Calma, ela também corre menos.
+func _charge_pace() -> float:
+	return charge_speed * SPEED_SCALE * _zeal
+
+
 func _charge() -> void:
 	super()
-	if is_charmed():
-		velocity *= CALM_CHARGE
+	velocity *= _zeal
 
 
 func _state_ticks() -> int:
@@ -293,8 +339,9 @@ func _sheet_now() -> SpriteSheet:
 	return ruffled_sheet if settling or shivers else core_sheet
 
 
-## Quem apanha fica com a cor cheia, também no fôlego depois da investida: escurecida como quem
-## se cansou, ela se confundiria com a eriçada.
+## As patas acompanham a velocidade, e calma ela investe andando. Quem apanha fica com a cor
+## cheia, também no fôlego depois da investida: escurecida como quem se cansou, ela se confundiria
+## com a eriçada.
 func _show(
 	clip: StringName,
 	look: Vector2,
@@ -303,15 +350,27 @@ func _show(
 	color := Hit.NO_FLASH,
 	warning := false
 ) -> void:
+	if clip == &"charge" and is_charmed():
+		clip = &"walk"
+	if clip in [&"walk", &"charge"] and elapsed > 0:
+		elapsed = int(_stride)
 	super(clip, look, elapsed, left, Hit.NO_FLASH if is_charmed() else color, warning)
 
 
+## Calma, ela anda sem barulho e não levanta poeira.
 func _play_state_sounds() -> void:
-	super()
-	if is_charmed() and Clock.tick - _charm_tick == PURR_LAG:
+	if not is_charmed():
+		super()
+	elif Clock.tick - _charm_tick == PURR_LAG:
 		Sfx.play(&"panther_charmed", self)
+
+
+func _kick_dust() -> void:
+	if not is_charmed():
+		super()
 
 
 func _die() -> void:
 	DiscSocket.set_all(self, false)
+	Lighting.set_dusk(false)
 	super()
