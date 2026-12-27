@@ -21,6 +21,10 @@ extends Creature
 ## alcança. Em quem foge para longe ou se esconde no vão da porta, ele repete a pancada.
 ## O golpe dele também não joga o personagem para fora da sala.
 ##
+## Com snaps_back ligado, quem fica mais de um segundo onde a espada o alcança leva um golpe, com
+## meio segundo de aviso (enemies/cling.gd). Ele larga o que fazia, menos um ataque, e depois
+## continua de onde estava.
+##
 ## Não há dano por contato. Encostar nele só troca momento pela física, e ele
 ## é muito mais pesado que o personagem.
 
@@ -34,8 +38,13 @@ enum State {
 	CHARGE_WINDUP,
 	CHARGE,
 	CHARGE_RECOVER,
+	SNAP_WINDUP,
+	SNAP,
 	DEAD,
 }
+
+## Onde ele pode armar o golpe de quem cola nele. Nos outros estados ele já está atacando.
+const CALM: Array[State] = [State.APPROACH, State.SLAM_RECOVER, State.CHARGE_RECOVER]
 
 ## Segundos antes de a casca voltar em que ela pisca, como aviso.
 const REGROW_WARNING_TIME := 1.0
@@ -61,6 +70,10 @@ const WAKE_LEAD := 28
 ## Ticks de uma volta da corrida no desenho da investida. O som dela soa de novo a cada uma, e
 ## a poeira sobe a cada passada, que é meia volta.
 const STRIDE_TICKS := 16
+## Ticks do golpe de quem cola nele e da volta ao passo.
+const SNAP_TICKS := 24
+## Velocidade, em pixels por segundo, com que esse golpe joga o personagem para longe.
+const SNAP_PUSH_SPEED := 360.0
 
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
@@ -73,6 +86,9 @@ const STRIDE_TICKS := 16
 @export var charge_warning_sound := &"crab_charge_warn"
 ## Uma volta da corrida na investida, do que toca o chão: pernas, patas, estaca ou botas.
 @export var charge_sound := &"charge_legs"
+## O aviso do golpe de quem cola nele, e o golpe.
+@export var snap_warning_sound := &"crab_snap_warn"
+@export var snap_sound := &"crab_snap"
 
 @export_group("Vida")
 ## Segundos até a casca de gelo voltar depois de quebrada.
@@ -117,6 +133,10 @@ const STRIDE_TICKS := 16
 ## Ligado, a onda corre até a parede mais longe, quem está fora do alcance da investida
 ## leva outra pancada no lugar dela, e nenhum golpe joga o personagem para fora da sala.
 @export var fills_arena := false
+## Ligado, ele golpeia quem fica colado nele (enemies/cling.gd).
+@export var snaps_back := false
+## Dano desse golpe.
+@export_range(1, 10, 1) var snap_damage := 2
 
 ## Interior da sala, em coordenadas globais. A base do chefe nunca sai dele,
 ## nem pela porta. Vazio, sem limite.
@@ -133,6 +153,9 @@ var _defeated := false
 var _look := Vector2.DOWN
 ## O lado em que ele está desenhado, que só muda quando o personagem passa bem da divisa.
 var _drawn_look := Vector2.DOWN
+var _cling := Cling.new()
+## Ticks da aproximação que o golpe interrompeu, para ele não adiar o ataque seguinte.
+var _approached := 0
 
 
 func _ready() -> void:
@@ -166,6 +189,7 @@ func reset() -> void:
 	_restore()
 	_shell = true
 	_next_is_slam = true
+	_approached = 0
 	_enter(State.DORMANT)
 
 
@@ -301,7 +325,11 @@ func _update_state() -> void:
 	var now := Clock.tick
 	if not _shell:
 		_regrow(_regrow_ticks_left())
-	_face_player()
+	if _state != State.SNAP:
+		_face_player()
+	if snaps_back and _state in CALM and _cling.watch(Player.find(get_tree()), _base):
+		_approached = now - _state_tick if _state == State.APPROACH else 0
+		_enter(State.SNAP_WINDUP)
 	if now - _state_tick < _state_ticks():
 		return
 	match _state:
@@ -319,6 +347,12 @@ func _update_state() -> void:
 			_charge()
 		State.CHARGE:
 			_enter(State.CHARGE_RECOVER)
+		State.SNAP_WINDUP:
+			_snap()
+			_enter(State.SNAP)
+		State.SNAP:
+			_enter(State.APPROACH)
+			_state_tick -= _approached
 
 
 ## Ticks que o estado de agora dura.
@@ -339,6 +373,10 @@ func _state_ticks() -> int:
 			seconds = charge_time
 		State.CHARGE_RECOVER:
 			seconds = charge_recover_time
+		State.SNAP_WINDUP:
+			seconds = Cling.WARNING
+		State.SNAP:
+			return SNAP_TICKS
 	return GameMath.ticks(seconds)
 
 
@@ -414,6 +452,16 @@ func _check_charge_hit() -> void:
 		_charge_landed = true
 
 
+## O golpe de quem cola nele: pega quem ainda está onde a espada o alcança, de qualquer lado, e o
+## joga para longe.
+func _snap() -> void:
+	Sfx.play(snap_sound, self)
+	var player := Player.find(get_tree())
+	if Cling.reaches(player, _base):
+		player.take_hit(snap_damage, _look)
+		player.add_impact_velocity(_look * SNAP_PUSH_SPEED - player.velocity)
+
+
 ## O corpo começa a se levantar, e a poeira de quem estava parado faz tempo sobe.
 func _stir() -> void:
 	Debris.spout(self, global_position, {&"small": 3}, 4, 0.8, 0.0, false)
@@ -425,6 +473,11 @@ func _enter(state: State) -> void:
 		Sfx.play(warning_sound, self)
 	elif state != _state and state == State.CHARGE_WINDUP:
 		Sfx.play(charge_warning_sound, self)
+	elif state != _state and state == State.SNAP_WINDUP:
+		Sfx.play(snap_warning_sound, self)
+	# Todo ataque recomeça a paciência dele.
+	if state not in CALM:
+		_cling.reset()
 	_state = state
 	_state_tick = Clock.tick
 
@@ -493,7 +546,11 @@ func _update_visuals() -> void:
 		State.CHARGE_RECOVER:
 			clip = &"halt"
 			color = Hit.TIRED_FLASH
-	var warning := _state == State.SLAM_WINDUP or _state == State.CHARGE_WINDUP
+		State.SNAP_WINDUP:
+			clip = &"snap_windup"
+		State.SNAP:
+			clip = &"snap"
+	var warning := _state in [State.SLAM_WINDUP, State.CHARGE_WINDUP, State.SNAP_WINDUP]
 	_show(clip, look, elapsed, left, color, warning)
 
 
