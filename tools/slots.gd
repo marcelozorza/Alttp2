@@ -30,7 +30,7 @@ static func takes(shader: Shader) -> bool:
 ## Verdadeiro para o código com um uniforme por instância que vale para ele, contando o que ele
 ## inclui. defined são os #define até ali.
 static func _reads_own(code: String, defined: Array[String]) -> bool:
-	# Para cada #ifdef aberto, se o trecho de agora vale.
+	# Para cada #ifdef ou #ifndef aberto, se o trecho de agora vale.
 	var open: Array[bool] = []
 	for line: String in code.split("\n"):
 		var words := line.strip_edges().split(" ", false)
@@ -39,6 +39,8 @@ static func _reads_own(code: String, defined: Array[String]) -> bool:
 		match words[0]:
 			"#ifdef":
 				open.append(words[1] in defined)
+			"#ifndef":
+				open.append(words[1] not in defined)
 			"#else":
 				open.append(not open.pop_back())
 			"#endif":
