@@ -238,7 +238,7 @@ const SOUNDS := {
 	# treme e se solta, o anel do espantalho, as asas e o pouso da gárgula, a toupeira, o que
 	# cai do teto e a armadura do Rei de Ferro, que se refaz em brasa e chia quando esfria.
 	&"wall_slam": [-2.0, 0.03],
-	&"disc_lock": [-0.3, 0.02],
+	&"disc_lock": [-0.8, 0.02],
 	&"disc_loose": [-3.0, 0.0],
 	&"disc_free": [-2.3, 0.03],
 	&"ring_relight": [-5.0, 0.03],
