@@ -7,11 +7,16 @@ import numpy as np
 from .. import frozen, fx, gate_light, lamp, plates, runner, sdf, spiral, track
 from ..models import brazier, crate, doors, fence, ice, jingle, pinwheel, timed_plate
 from ..models import objects as o
+from ..models.items import collar_tip
 from ..sheet import Sheet, Still
 from ..themes import THEMES
 
 # A origem de um bloqueio é o meio da base da área que ele fecha.
 BLOCK_CELL, BLOCK_FOOT = (96, 108), (48, 105)
+# O gancho da guia e, nele, o canto do alto da argola encaixada na haste.
+STAKE_CELL, STAKE_FOOT, HELD_AT = (54, 111), (27, 102), (9, 33)
+# A argola na ponta da guia: a folha e o meio dela.
+TIP = (30, 30), (15, 15)
 # Uma barreira comprida é uma pilha só: em pedaços iguais, ela vira um carimbo repetido.
 THICK_SIZES = ((1, 1), (2, 1), (1, 2), (2, 2), (3, 2), (4, 2), (10, 2), (14, 2), (16, 2))
 
@@ -190,6 +195,16 @@ def _still(name, model, size, foot):
     return Still(name, lambda: sdf.render(model(), size, foot))
 
 
+def _held_ring():
+    """A argola da guia presa no gancho: a metade de trás dela some atrás da haste."""
+    ring = sdf.render(collar_tip(), *TIP)
+    left, top = HELD_AT
+    hook = sdf.render(o.stake(), STAKE_CELL, STAKE_FOOT)[top : top + ring.shape[0], left : left + ring.shape[1]]
+    back = np.arange(ring.shape[0])[:, None] < TIP[1][1]
+    ring[(hook[..., 3] > 0) & back] = 0
+    return ring
+
+
 def items():
     chest = Sheet("chest", (51, 69), (24, 60))
     # Fechado, um risco de luz corre pelo ouro, e o último quadro é o do repouso.
@@ -237,7 +252,9 @@ def items():
         _ice("ice_thick", "thick", THICK_SIZES, (768, 111), (384, 108)),
         _ice("ice_eternal", "eternal", ((1, 1), (2, 1), (1, 2), (2, 2), (2, 4)), (96, 204), (48, 201)),
         chest,
-        _still("stake", o.stake, (48, 63), (24, 54)),
+        _still("stake", o.stake, STAKE_CELL, STAKE_FOOT),
+        Still("leash_tip", lambda: sdf.render(collar_tip(), *TIP)),
+        Still("leash_held", _held_ring),
         _heavy_block(),
         _bone_crate(),
         _jingle_bell(),

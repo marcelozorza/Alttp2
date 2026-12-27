@@ -6,11 +6,17 @@ extends Node2D
 ## até o Giorgino, e volta se não prender em nada. Uma de cada vez, sem
 ## cargas, e o Giorgino não anda enquanto ela está fora (Leash.is_out).
 ##
+## Ela passa por cima do gradil de lanças da beira dos buracos (obstacles/pit_railing.gd), que
+## barra o pulo e o voo (Marcelo, 2026-12-27: "como é que a gente mostra para a pessoa que a
+## guia passa por cima da lança?"). O gancho das estacas fica acima das pontas, a guia voa em
+## arco até ele, e o Giorgino vai atrás no mesmo arco, com a sombra no chão. Lá no alto ele
+## também passa por cima dos inimigos comuns, como no pulo.
+##
 ## O que a ponta encontra decide o resto:
 ## - Estaca (objects/stake.gd): puxa o Giorgino em linha reta até a casa
-##   diante dela, a PULL_SPEED, por cima de buracos: durante o puxão ele
+##   diante dela, a PULL_SPEED em média, por cima de buracos: durante o puxão ele
 ##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
-##   verde que fechou, encerra o puxão onde ele estiver.
+##   verde que fechou, encerra o puxão, e ele cai onde estiver.
 ## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
 ##   seguir para lá (HeavyBlock.pull).
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
@@ -23,10 +29,20 @@ extends Node2D
 ## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
 ## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
 
-enum State { OUT, BACK, PULL, HAUL }
+enum State { OUT, BACK, PULL, HAUL, DROP }
 
 const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
+## A argola encaixada no gancho da estaca, que lhe tapa a metade de trás.
+const HELD_TEXTURE := preload("res://art/leash_held.res")
+## Presa no gancho, onde a fita acaba, a partir do meio da argola: na beira do lado de cá ou,
+## vinda do norte, no alto do gancho, que passa na frente dela.
+const HELD_END: Dictionary[Vector2, Vector2] = {
+	Vector2.DOWN: Vector2(4.0, -16.0),
+	Vector2.UP: Vector2(0.0, 6.0),
+	Vector2.LEFT: Vector2(7.0, 0.0),
+	Vector2.RIGHT: Vector2(-7.0, 0.0),
+}
 const SPARK := preload("res://art/hit_spark.res")
 const LINE_COLOR := Color("#ec7c9b")
 const LINE_SHADE := Color("#5a1c46")
@@ -52,8 +68,13 @@ const OUT_TICKS := 15
 ## Pedaços em que o passo de cada tick é conferido, para a ponta não pular
 ## por cima de nada fino.
 const SUBSTEPS := 2
-## Velocidade do puxão até a estaca, em pixels por segundo: 8 casas.
+## Velocidade média do puxão até a estaca, em pixels por segundo: 8 casas. Ele sai e chega
+## devagar, para subir antes das lanças de cá e descer depois das de lá.
 const PULL_SPEED := 256.0
+## A que altura os pés dele passam no alto do arco, em pixels, e quanto ela cai por tick quando
+## algo no caminho interrompe o puxão. As lanças têm 16.
+const PULL_HEIGHT := 34.0
+const DROP_STEP := 4.0
 ## De onde a guia sai: a pata estendida, em relação aos pés do Giorgino. De costas o
 ## corpo tapa a pata, e a guia só aparece acima da cabeça.
 const HANDS := {
@@ -62,8 +83,18 @@ const HANDS := {
 	Vector2.LEFT: Vector2(-10.0, -7.0),
 	Vector2.RIGHT: Vector2(10.0, -7.0),
 }
-## Altura do desenho da ponta acima do chão.
+## Altura do desenho da ponta acima do chão, e a de quando passa por cima de um gradil ou do
+## buraco entre dois. A que distância deles, em pixels, ela começa a subir e já está lá em
+## cima, e em quantos ela sai da pata.
 const TIP_HEIGHT := 10.0
+const OVER_RAILING := 32.0
+const LIFT_FROM := 60.0
+const LIFT_TO := 18.0
+const LEAVE := 24.0
+## O arco da ponta até um gancho: quanto ele passa da linha reta no meio, e a que altura, acima
+## do lugar em que a argola fica, ela chega, para cair por cima da ponta dele.
+const FLIGHT_ARC := 22.0
+const OVER_HOOK := 20.0
 ## Tamanho da ponta para a colisão.
 const TIP_SIZE := Vector2(12.0, 12.0)
 ## Inimigo comum até esta massa vem com a guia. O minion, o morcego e a
@@ -86,7 +117,21 @@ var _tip := Vector2.ZERO
 var _traveled := 0.0
 ## Inimigo ou ossinho que volta preso na ponta.
 var _carried: Node2D
+## O puxão: para onde, de que distância, em quantos ticks e quantos já foram.
 var _pull_target := Vector2.ZERO
+var _pull_length := 0.0
+var _pull_ticks := 0
+var _pulled := 0
+## Quanto o corpo dele está acima do chão, em pixels.
+var _lift := 0.0
+## Onde a argola fica presa, a partir do ponto do chão embaixo dela (Stake.grip).
+var _held := Vector2.ZERO
+## A distância até a estaca em que a ponta vai prender e a altura a que chega nela, ou zero se
+## não há nenhuma, e a do primeiro e do último gradil no caminho.
+var _goal := 0.0
+var _goal_height := 0.0
+var _first_rail := INF
+var _last_rail := -INF
 ## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
 var _hauled: Node2D
 var _grip := Vector2.ZERO
@@ -129,10 +174,11 @@ func _ready() -> void:
 	z_index = 1
 	_shape.size = TIP_SIZE
 	_tip = player.global_position + direction * 8.0
+	_look_ahead()
 
 
 func _exit_tree() -> void:
-	_release_floating()
+	_release()
 
 
 ## Verdadeiro enquanto a guia puxa o Giorgino até uma estaca.
@@ -148,14 +194,14 @@ func is_hauling() -> bool:
 ## Larga a estaca e fica presa em who, que voa por conta própria durante ticks ticks.
 ## grip é onde ela o segura, a partir dos pés dele.
 func haul(who: Node2D, grip: Vector2, ticks: int) -> void:
-	_release_floating()
+	_release()
 	_state = State.HAUL
 	_hauled = who
 	_grip = grip
 	_haul_ticks = ticks
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(player) or player.is_dead():
 		_finish()
 		return
@@ -165,9 +211,13 @@ func _physics_process(delta: float) -> void:
 		State.BACK:
 			_advance_back()
 		State.PULL:
-			_advance_pull(delta)
+			_advance_pull()
 		State.HAUL:
 			_advance_haul()
+		State.DROP:
+			_advance_drop()
+	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
+	player.art.position.y -= _lift
 	var loose := _state == State.BACK and not is_instance_valid(_carried)
 	_slack = move_toward(_slack, LINE_SLACK, SLACK_STEP) if loose else 0.0
 	queue_redraw()
@@ -199,15 +249,33 @@ func _advance_back() -> void:
 	_drag_carried()
 
 
-func _advance_pull(delta: float) -> void:
+## Puxa o Giorgino pelo arco. Ele chega no tempo certo mesmo contra o vento de um ventilador.
+func _advance_pull() -> void:
+	_pulled += 1
+	var t := minf(float(_pulled) / _pull_ticks, 1.0)
+	_lift = PULL_HEIGHT * sqrt(sin(PI * t))
 	var to_target := _pull_target - player.global_position
-	var step := PULL_SPEED * delta
-	if to_target.length() <= step:
-		player.move_and_collide(to_target)
-		_finish()
-		return
-	if player.move_and_collide(to_target.normalized() * step):
-		_finish()
+	var left := _pull_length * (1.0 - smoothstep(0.0, 1.0, t))
+	var step := to_target.limit_length(maxf(to_target.length() - left, 0.0))
+	if player.move_and_collide(step):
+		_state = State.DROP
+	elif t >= 1.0:
+		_land()
+
+
+## Algo o parou no ar, e ele desce ali mesmo. Se há um buraco embaixo, cai nele.
+func _advance_drop() -> void:
+	_lift = move_toward(_lift, 0.0, DROP_STEP)
+	if _lift <= 0.0:
+		_land()
+
+
+## De volta ao chão.
+func _land() -> void:
+	_lift = 0.0
+	player.leap.touch_down()
+	player.art.gesture(&"land")
+	_finish()
 
 
 ## O Giorgino acompanha com o corpo quem voa preso na ponta.
@@ -229,18 +297,48 @@ func _probe() -> bool:
 		_state = State.BACK
 		Sfx.play(&"leash_snap")
 		return true
-	var probe := Probe.new(_shape, _tip, [player.get_rid()])
-	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
-	var touched := probe.touched(self, 8)
-	if touched.is_empty():
+	var target := _touched(_tip)
+	if not target:
 		return false
-	# A estaca vale antes de qualquer parede que a ponta toque junto.
-	for target: Object in touched:
-		if target is Stake:
-			_start_pull(target as Stake)
-			return true
-	_hook(touched[0])
+	if target is Stake:
+		_start_pull(target as Stake)
+	else:
+		_hook(target)
 	return true
+
+
+## O que a ponta tocaria neste ponto do chão, ou null. O gradil dos buracos não conta, e a
+## estaca vale antes de qualquer parede encostada nela.
+func _touched(point: Vector2) -> Object:
+	var probe := Probe.new(_shape, point, [player.get_rid()])
+	probe.collision_mask = Layers.SCENERY | Layers.ENEMY
+	var first: Object = null
+	for target: Object in probe.touched(self, 8):
+		if target is Stake:
+			return target
+		if not first and not target is PitRailing:
+			first = target
+	return first
+
+
+## Olha o caminho antes de a ponta sair, para o arco dela acabar no gancho que ela vai pegar ou
+## subir por cima dos gradis. É só desenho: quem decide onde ela prende é o voo.
+func _look_ahead() -> void:
+	for railing: PitRailing in get_tree().get_nodes_in_group(PitRailing.GROUP):
+		var offset := railing.global_position - player.global_position
+		if absf(offset.cross(direction)) < ChapterMap.TILE / 2.0 and offset.dot(direction) > 0.0:
+			_first_rail = minf(_first_rail, offset.dot(direction))
+			_last_rail = maxf(_last_rail, offset.dot(direction))
+	var step := REACH / OUT_TICKS / SUBSTEPS
+	for i: int in OUT_TICKS * SUBSTEPS:
+		var target := _touched(_tip + direction * step * (i + 1))
+		if target is Stake:
+			var stake := target as Stake
+			var foot := ChapterMap.center_of(stake.cell())
+			_goal = (foot - player.global_position).dot(direction)
+			_goal_height = OVER_HOOK - stake.grip.y
+		if target:
+			return
 
 
 func _hook(target: Object) -> void:
@@ -304,34 +402,45 @@ func _drag_carried() -> void:
 
 
 ## Prende na estaca: o Giorgino vai até a casa diante dela, no lado de onde
-## veio a guia, flutuando.
+## veio a guia, flutuando, por cima dos inimigos e do gradil.
 func _start_pull(stake: Stake) -> void:
 	var cell := stake.cell()
 	var landing := cell - Vector2i(direction)
 	_pull_target = ChapterMap.center_of(landing)
+	_pull_length = player.global_position.distance_to(_pull_target)
+	_pull_ticks = maxi(GameMath.ticks(_pull_length / PULL_SPEED), 1)
 	_tip = ChapterMap.center_of(cell)
+	_held = stake.grip
 	_state = State.PULL
 	_floating = true
 	player.floating_sources += 1
+	player.leap.carried = true
+	for railing: PitRailing in get_tree().get_nodes_in_group(PitRailing.GROUP):
+		player.add_collision_exception_with(railing)
 	Sfx.play(&"leash_snap")
 	Sfx.play(&"leash_reel")
 
 
-func _release_floating() -> void:
+## O Giorgino deixa de estar no ar por conta da guia.
+func _release() -> void:
+	_lift = 0.0
 	if _floating and is_instance_valid(player):
 		player.floating_sources -= 1
+		player.leap.carried = false
+		for railing: PitRailing in get_tree().get_nodes_in_group(PitRailing.GROUP):
+			player.remove_collision_exception_with(railing)
 	_floating = false
 
 
 func _finish() -> void:
-	_release_floating()
+	_release()
 	queue_free()
 
 
 func _draw() -> void:
-	if not is_instance_valid(player):
+	if not is_instance_valid(player) or _state == State.DROP:
 		return
-	var paw := ArtTexture.pixel(player.global_position + HANDS[direction])
+	var paw := ArtTexture.pixel(player.global_position + HANDS[direction] - Vector2(0.0, _lift))
 	var tip := ArtTexture.pixel(_drawn_tip())
 	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
 		return
@@ -341,18 +450,28 @@ func _draw() -> void:
 	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
 	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
 		_draw_strap_shadow(paw.x, end)
-	_draw_strap(paw, tip, _slack)
-	draw_texture(TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
+	var hooked := _state == State.PULL
+	_draw_strap(paw, tip + HELD_END[direction] if hooked else tip)
+	draw_texture(HELD_TEXTURE if hooked else TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
 
 
-## A ponta fica um pouco acima do chão, presa no lado de cá da argola da estaca ou em quem ela
-## traz pelo ar.
+## A ponta fica um pouco acima do chão, encaixada no gancho da estaca ou em quem ela traz
+## pelo ar.
 func _drawn_tip() -> Vector2:
 	if is_instance_valid(_hauled):
 		return _hauled.global_position + _grip
 	if _state == State.PULL:
-		return _tip + Stake.RING - direction * Stake.RING_RADIUS
-	return _tip + Vector2(0.0, -TIP_HEIGHT)
+		return _tip + _held
+	return _tip - Vector2(0.0, _height((_tip - player.global_position).dot(direction)))
+
+
+## Altura da ponta a along pixels de quem a lançou, na ida e na volta.
+func _height(along: float) -> float:
+	if _goal > 0.0:
+		var t := clampf(along / _goal, 0.0, 1.0)
+		return lerpf(TIP_HEIGHT, _goal_height, t) + FLIGHT_ARC * 4.0 * t * (1.0 - t)
+	var over := smoothstep(LIFT_FROM, LIFT_TO, maxf(_first_rail - along, along - _last_rail))
+	return lerpf(TIP_HEIGHT, OVER_RAILING, over * smoothstep(0.0, LEAVE, along))
 
 
 ## A linha escura no chão embaixo da guia, casa por casa, porque sobre um buraco não há chão.
@@ -371,16 +490,24 @@ func _draw_strap_shadow(from: float, to: float) -> void:
 		draw_rect(Rect2(left, y, right - left, 2.0 * ArtTexture.PIXEL), tint)
 
 
-## A guia entre a pata e a ponta: contorno, fita e o brilho da costura. slack é quanto
-## ela cede no meio, e em 0 ela está esticada.
-func _draw_strap(from: Vector2, to: Vector2, slack: float) -> void:
+## A guia entre a pata e a ponta: contorno, fita e o brilho da costura.
+func _draw_strap(from: Vector2, to: Vector2) -> void:
 	var points := PackedVector2Array()
 	for part: int in LINE_PARTS + 1:
 		var t := float(part) / LINE_PARTS
-		var sag := Vector2(0.0, slack * 4.0 * t * (1.0 - t))
-		points.append(ArtTexture.pixel(from.lerp(to, t) + sag))
+		points.append(ArtTexture.pixel(from.lerp(to, t) + Vector2(0.0, _sag(t))))
 	draw_polyline(points, LINE_SHADE, LINE_WIDTH * 2.0)
 	draw_polyline(points, LINE_COLOR, LINE_WIDTH)
 	for part: int in range(0, LINE_PARTS, 2):
 		var lift := Vector2(0.0, -STITCH)
 		draw_line(points[part] + lift, points[part + 1] + lift, LINE_LIGHT, STITCH)
+
+
+## Quanto a fita fica abaixo da linha reta em t, de 0 na pata a 1 na ponta. Solta, ela cede. No
+## ar, segue o arco que a ponta fez, e presa em algo está esticada.
+func _sag(t: float) -> float:
+	var sag := _slack * 4.0 * t * (1.0 - t)
+	if direction.y != 0.0 or (_state != State.OUT and _state != State.BACK):
+		return sag
+	var along := (_tip - player.global_position).dot(direction)
+	return sag + lerpf(TIP_HEIGHT, _height(along), t) - _height(along * t)

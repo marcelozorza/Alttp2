@@ -9,7 +9,7 @@ import numpy as np
 from .. import fire, fx, hud, palette
 from ..models import items as m
 from ..sdf import render
-from ..sheet import Ramp, Sheet, Still
+from ..sheet import Ramp, Sheet
 
 
 def _bomb():
@@ -362,5 +362,4 @@ def items():
         Sheet("bone", (42, 42), (21, 33)).run("bob", m.bone, 8, 5),
         Sheet("relic", (84, 78), (42, 69)).run("turn", functools.partial(m.paw, scale=1.32), 16, 5),
         Sheet("relic_small", (60, 60), (30, 51)).run("turn", m.paw, 16, 5),
-        Still("leash_tip", lambda: render(m.collar_tip(), (30, 30), (15, 15))),
     ]

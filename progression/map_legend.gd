@@ -24,7 +24,7 @@ const ABYSS := "`"
 ## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
 const DROP := "▽"
 ## Buraco comum com um gradil de lanças na beira (obstacles/pit_railing.gd), de 2026-12-26: só o
-## frisbee passa por cima.
+## frisbee e a guia passam por cima.
 const RAILED_HOLE := "‡"
 ## Escadaria (obstacles/stairway.gd), de 2026-12-24: degraus na face de um chão
 ## alto, que se sobem andando.
@@ -39,8 +39,8 @@ const ICE := "~"
 const TORCH := "/"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
 const PINWHEEL := "✱"
-## Estaca da guia retrátil (objects/stake.gd): sólida, a lógica a trata como
-## parede.
+## Estaca da guia retrátil (objects/stake.gd), um gancho no alto de um poste: sólida, a lógica a
+## trata como parede.
 const STAKE := "+"
 ## A pantera, cuja sala tem os encaixes do frisbee nas paredes (mechanics/disc_socket.gd).
 const PANTHER := "Ç"

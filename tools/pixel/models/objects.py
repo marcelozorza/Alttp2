@@ -190,18 +190,39 @@ def heavy_block(progress=0.0, axis="side", lit=False):
     return m
 
 
+# O metal do gancho da guia, de brilho duro: claro e macio, ele parecia uma presa de marfim.
+HOOK = Material("steel", gloss=1.0, shift=-0.10, contrast=1.8)
+
+
+def leash_hook(m):
+    """O gancho em que a argola da guia se encaixa, com o pé no anel de esmalte rosa dela: a haste
+    sobe, dobra e desce em ponta. É o que o jogador procura quando tem a guia na pata, e por isso
+    nunca é redondo nem de ferro escuro, como a haste em que pende o guizo."""
+    m.cylinder((0, 0, 0), 11.2, 2.0, Material("pink", gloss=0.5, shift=0.02), round=0.6)
+    m.cylinder((0, 3.0, 0), 9.2, 1.2, GOLD, round=0.6)
+    m.cylinder((0, 6.0, 0), 6.6, 2.4, IRON, round=1.0)
+    middle, high, radius = 2.6, 32.6, 10.4
+    left = middle - radius
+    path = [(0.0, 6.8), (left * 0.40, 13.3), (left * 0.82, 19.8), (left, high - 5.0)]
+    path += [(middle + radius * math.cos(a), high + radius * math.sin(a)) for a in np.radians(range(180, -31, -10))]
+    path.append((9.8, 21.8))
+    thick = np.interp(np.linspace(0, 1, len(path)), [0, 0.62, 0.86, 1], [3.9, 3.9, 2.8, 0.5])
+    for a, b, wide, thin in zip(path, path[1:], thick, thick[1:]):
+        m.limb((*a, 0), (*b, 0), wide, thin, HOOK)
+
+
 def stake():
-    """Argola grande de aço em pé num toco, sobre um pé com o anel de esmalte rosa da guia. A de
-    antes, pequena e pendurada num poste, parecia um pino de bater."""
+    """O gancho da guia no alto de um poste, todo acima das pontas das lanças do gradil, que a guia
+    cruza por cima. Era uma argola, e a ponta da guia também é uma argola: uma coisa redonda não
+    se prende em outra."""
     m = Model()
-    z, middle, radius = -6, 36.0, 13.0
-    m.cylinder((0, 2.2, z), 13.4, 2.2, STONE_LOW, round=1.2)
-    m.cylinder((0, 6.2, z), 11.2, 2.0, Material("pink", gloss=0.5, shift=0.02), round=0.6)
-    m.cylinder((0, 9.2, z), 9.2, 1.2, GOLD, round=0.6)
-    m.cylinder((0, 15.0, z), 6.6, 5.4, WOOD_UP, top=6.0, round=0.8)
-    m.cylinder((0, 19.6, z), 7.2, 1.8, IRON, round=0.8)
-    m.ring((0, middle, z), radius, 3.0, STEEL, rot=(90, 0, 0))
-    m.box((0, middle - radius - 0.5, z + 1.0), (4.6, 3.4, 5.0), IRON, round=1.2)
+    z, tall = -6, 38.0
+    m.cylinder((0, 2.2, z), 12.0, 2.2, STONE_LOW, round=1.2)
+    m.cylinder((0, 5.6, z), 8.6, 1.8, STONE, round=1.0)
+    m.cylinder((0, 7.0 + tall / 2, z), 5.0, tall / 2, WOOD_UP, top=4.4, round=0.8)
+    m.cylinder((0, 11.0, z), 5.8, 1.5, IRON, round=0.6)
+    with m.push((0, 8.4 + tall, z), scale=0.82):
+        leash_hook(m)
     return m
 
 
