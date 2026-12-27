@@ -13,7 +13,6 @@ const SHADERS: Array[Shader] = [
 	preload("res://obstacles/fire_wall.gdshader"),
 	preload("res://obstacles/puddle.gdshader"),
 	preload("res://ui/rays.gdshader"),
-	preload("res://world/black_hole.gdshader"),
 	preload("res://world/lighting/cast_shadows.gdshader"),
 	preload("res://world/lighting/still.gdshader"),
 	preload("res://world/mirror.gdshader"),

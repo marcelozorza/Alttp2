@@ -32,8 +32,6 @@ RAMPS = {
     # lago e da neve da geleira, e com eles o corpo sumia no chão.
     "rime": ["#182450", "#1f3a72", "#38599c", "#cee0f0", "#ecfaff", "#ffffff"],
     "purple": ["#1b1036", "#321d5b", "#52338c", "#7c53bd", "#aa83e2", "#d9bcfb"],
-    # O buraco negro: do escuro do meio à luz que gira em volta dele.
-    "void": [INK, "#1b1036", "#321d5b", "#52338c", "#7c53bd", "#aa83e2", "#d9bcfb", "#ffffff"],
     "magenta": ["#3c0f45", "#6d1a6e", "#a92c9c", "#dd55c6", "#f796e4", "#ffd4f4"],
     "orange": ["#4a1a24", "#7d2f28", "#b5522d", "#de8037", "#f7b159", "#ffdf9b"],
     # O laranja do guizo e das estacas dele, em brasa: longe do ouro e do fogo, que há em

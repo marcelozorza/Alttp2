@@ -259,6 +259,11 @@ func build() -> void:
 	RoomFloor.tuck_in(floors)
 	for place: Rect2i in map.slot_groups(MapLegend.DROP):
 		_open_below(place)
+	for place: Rect2i in map.slot_groups(MapLegend.BLACK_HOLE):
+		var room := rooms.of_cell(place.position)
+		var whirl := BlackHole.new(place, rooms.pixels(room))
+		_depths.add_child(whirl)
+		enliven(room, whirl)
 
 
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
@@ -342,7 +347,6 @@ func _make_way() -> void:
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	PitCanvas.add_to(self, area, look)
-	var holes := BlackHole.open(self, area)
 	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
 		var patch := _new_patch(look, area, place)
 		add_child(patch)
@@ -353,9 +357,6 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	_canvases.append(room)
 	postpone(area, room)
 	decors.append(room.decor)
-	for hole: BlackHole in holes:
-		add_child(hole.pull)
-		enliven(area, hole.pull)
 	_add_loops(room)
 	_add_daylight(room)
 

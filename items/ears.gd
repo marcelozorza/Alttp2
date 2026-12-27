@@ -18,7 +18,7 @@ extends Node2D
 ## (sequência flap_strong) e o erguem a strong_height, com a sombra pequena longe embaixo dele.
 ## Só elas cruzam o buraco negro (world/hole_field.gd), que o puxa para baixo o voo inteiro: em
 ## cima dele o Giorgino afunda entre uma batida e outra, bate as orelhas mais depressa e anda a
-## pulled_factor da velocidade do voo, com o redemoinho arrancando o ar em volta dele.
+## pulled_factor da velocidade do voo.
 ##
 ## Fica dentro do Visual do personagem, criado no primeiro voo. Como filho, roda depois do
 ## personagem em cada tick e ergue o desenho que ele acabou de posicionar. O Giorgino bate
@@ -42,8 +42,6 @@ const HEAVE := 3.0
 const SAG := 5.0
 const STRUGGLE := 9.0
 const TUG := 4.0
-## O meio do desenho dele a partir dos pés, em pixels, de onde o redemoinho arranca o ar.
-const BODY_MIDDLE := Vector2(0.0, -24.0)
 ## Quanto o puxão o pega por tick, na entrada do buraco negro, e o larga, na saída.
 const GRIP := 0.05
 ## Que parte da subida que falta as x2 vencem por tick, e com que pressa ele desce delas.
@@ -152,8 +150,6 @@ func _physics_process(_delta: float) -> void:
 	_lift = move_toward(_lift, _height(), _haste())
 	_grip = move_toward(_grip, 1.0 if flying and pulled else 0.0, GRIP)
 	_vortex = BlackHole.under(get_tree(), player.global_position) if _grip > 0.0 else null
-	if _vortex:
-		_vortex.pull.fray(player.global_position + BODY_MIDDLE - Vector2(0.0, _lift))
 	if was_up and _lift <= 0.0:
 		player.leap.touch_down()
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
@@ -211,7 +207,7 @@ func _sway() -> Vector2:
 	var down := _grip * (SAG + STRUGGLE * (1.0 - swell)) - HEAVE * swell
 	if not _vortex:
 		return Vector2(0.0, down)
-	var aside := (_vortex.eye - player.global_position).limit_length(TUG)
+	var aside := (_vortex.position - player.global_position).limit_length(TUG)
 	return Vector2(0.0, down) + aside * _grip * (1.0 - swell)
 
 
