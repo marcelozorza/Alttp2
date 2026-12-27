@@ -7,9 +7,8 @@ class_name ToolIcons
 ## grande é a caveira dourada de haste vermelha, a cor da porta do chefe, e a espada travada
 ## é a espada com a lâmina magenta.
 ##
-## As melhorias (chama forte e mola forte) usam o ícone da ferramenta comum com
-## o selo x2 no canto, pedido de Marcelo em 2026-11-08. A bomba forte é vermelha também no
-## ícone, como a que cai no chão.
+## As melhorias usam o ícone da ferramenta comum com o selo x2 ou x3 no canto, pedido de
+## Marcelo em 2026-11-08. A bomba forte é vermelha também no ícone, como a que cai no chão.
 
 const SMALL := preload("res://art/icons_small.res")
 const TINY := preload("res://art/icons_tiny.res")
@@ -43,22 +42,31 @@ const CLIPS := {
 	Item.Id.BOOMERANG: &"frisbee",
 	Item.Id.EARS: &"ears",
 	Item.Id.LEASH: &"leash",
-	Item.Id.FUSION: &"fusion",
+	Item.Id.STRONG_EARS: &"ears",
+	Item.Id.FIERCE_FIRE: &"fire",
+	Item.Id.HEAVY_BOMB: &"strong_bomb",
 }
-const UPGRADES := [
-	Item.Id.STRONG_FIRE, Item.Id.STRONG_SPRING, Item.Id.STRONG_BOMB, Item.Id.STRONG_SWORD
-]
+## O selo de cada melhoria.
+const SEALS := {
+	Item.Id.STRONG_FIRE: &"x2",
+	Item.Id.STRONG_SPRING: &"x2",
+	Item.Id.STRONG_BOMB: &"x2",
+	Item.Id.STRONG_SWORD: &"x2",
+	Item.Id.STRONG_EARS: &"x2",
+	Item.Id.FIERCE_FIRE: &"x2",
+	Item.Id.HEAVY_BOMB: &"x2",
+}
 
 
-## Desenha o ícone do item centrado em center, com o selo x2 nas melhorias. Só
+## Desenha o ícone do item centrado em center, com o selo x2 ou x3 nas melhorias. Só
 ## pode ser chamado dentro do _draw de um canvas.
 static func draw(
 	canvas: CanvasItem, id: int, center: Vector2, tint := Color.WHITE, sheet := SMALL
 ) -> void:
 	if CLIPS.has(id):
 		_draw_clip(canvas, sheet, CLIPS[id], center, tint)
-	if id in UPGRADES:
-		_draw_clip(canvas, sheet, &"x2", center, tint)
+	if SEALS.has(id):
+		_draw_clip(canvas, sheet, SEALS[id], center, tint)
 
 
 ## Desenha a espada centrada em center, travada ou não.

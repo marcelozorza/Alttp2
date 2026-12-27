@@ -1,6 +1,6 @@
 class_name Sweep
-## Cone à frente do personagem, do sopro da ventarola e do lança-chamas. Diz
-## quem está nele e à vista.
+## Cone à frente do personagem, do sopro da ventarola. Diz quem está nele e
+## à vista.
 
 ## Bloqueios baixos ou soltos que a visada pode atravessar antes de desistir.
 const MAX_PASSES := 8
@@ -9,8 +9,6 @@ const MAX_PASSES := 8
 var reach := 0.0
 var near := 0.0
 var far := 0.0
-## Ligado, passa por cima das tochas, que são baixas.
-var over_torches := false
 
 var _cone := ConvexPolygonShape2D.new()
 
@@ -50,7 +48,7 @@ func targets(player: Player, direction: Vector2) -> Array[Object]:
 	return found
 
 
-## Paredes e bloqueios seguram o sopro e o fogo. Corpos que se movem, não.
+## Paredes e bloqueios seguram o sopro. Corpos que se movem, não.
 func _in_sight(player: Player, target: Node2D) -> bool:
 	if not target:
 		return false
@@ -68,7 +66,7 @@ func _in_sight(player: Player, target: Node2D) -> bool:
 		if hit.is_empty():
 			return true
 		var blocker: Object = hit["collider"]
-		if not (blocker is MomentumBody or (over_torches and blocker is TimedTorch)):
+		if not blocker is MomentumBody:
 			return false
 		excluded.append((blocker as CollisionObject2D).get_rid())
 	return true

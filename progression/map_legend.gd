@@ -17,9 +17,9 @@ const FLOOR_SWITCH := "="
 const MESSAGE := "?"
 ## Buraco no chão (world/hole_field.gd), de 2026-12-04.
 const HOLE := ","
-## Abismo (world/hole_field.gd), de 2026-12-04: um buraco em que as orelhas não
-## seguram. Só o voo planado da coleira de fusão passa por cima.
-const ABYSS := "`"
+## Buraco negro (world/hole_field.gd), de 2026-12-27: suga quem pula e quem voa por cima.
+## Só as Orelhas x2 vencem o puxão.
+const BLACK_HOLE := "`"
 ## Buraco que leva ao andar de baixo, sem dano (world/hole_field.gd), de
 ## 2026-12-24. Onde se cai vem de DROPS, nos dados do capítulo.
 const DROP := "▽"

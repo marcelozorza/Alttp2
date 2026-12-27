@@ -4,13 +4,20 @@ extends Node2D
 ## percorrer o alcance. Derrete gelo, acende bombas e queima inimigos.
 ##
 ## Com a chama forte, a bola é maior, com o miolo branco, e o golpe é de fogo
-## forte: faz tudo o que o fogo comum faz e ainda derrete o gelo grosso.
+## forte: faz tudo o que o fogo comum faz e ainda derrete o gelo grosso. A do Fogo x3
+## (2026-12-27) é maior ainda e derrete o gelo eterno.
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo, e
 ## sai da palma de quem a lançou (from): só ele, a bola já nasce na linha do voo.
 
 const SHEET := preload("res://art/fireball.res")
 const STRONG_SHEET := preload("res://art/fireball_strong.res")
+const SHEETS: Array[SpriteSheet] = [SHEET, STRONG_SHEET, STRONG_SHEET]
+## O golpe de cada grau, o lado do que ela acerta, até onde vai a luz e a largura da sombra.
+const KINDS: Array[Hit.Kind] = [Hit.Kind.FIRE, Hit.Kind.STRONG_FIRE, Hit.Kind.FIERCE_FIRE]
+const SIDES: Array[float] = [12.0, 16.0, 22.0]
+const GLOWS: Array[float] = [84.0, 110.0, 140.0]
+const SHADES: Array[float] = [16.0, 22.0, 28.0]
 const BURST := preload("res://art/fire_burst.res")
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
@@ -26,8 +33,8 @@ var direction := Vector2.RIGHT
 var shooter: CollisionObject2D
 ## A que distância do lugar do desenho está a palma de onde ela saiu (PlayerArt.cast).
 var from := Vector2.ZERO
-## Ligado, é a bola da chama forte.
-var strong := false
+## O grau da chama que a lançou, de 1 a 3.
+var grade := 1
 ## Corpos que a bola atravessa sem acender: a bomba posta no mesmo tick em
 ## que ela saiu (player/toolbelt.gd, _spare_fresh_bomb).
 var spared: Array[RID] = []
@@ -39,14 +46,14 @@ var _born := Clock.tick
 
 func _ready() -> void:
 	add_to_group("fireballs")
-	_shape.size = Vector2(16.0, 16.0) if strong else Vector2(12.0, 12.0)
-	Lighting.add(self, 110.0 if strong else 84.0, Lighting.FIRE, 0.2)
+	_shape.size = Vector2.ONE * SIDES[grade - 1]
+	Lighting.add(self, GLOWS[grade - 1], Lighting.FIRE, 0.2)
 
 
 func _physics_process(delta: float) -> void:
 	if _hit_something():
 		Sfx.play(&"fire_hit", self)
-		_burst(&"hit_strong" if strong else &"hit")
+		_burst(&"hit" if grade == 1 else &"hit_strong")
 		return
 	if _traveled >= max_distance:
 		_burst(&"fizzle")
@@ -59,7 +66,7 @@ func _physics_process(delta: float) -> void:
 
 ## Tipo do golpe desta bola.
 func hit_kind() -> Hit.Kind:
-	return Hit.Kind.STRONG_FIRE if strong else Hit.Kind.FIRE
+	return KINDS[grade - 1]
 
 
 ## Procura o que estiver na posição atual. Qualquer coisa sólida apaga a bola,
@@ -84,10 +91,10 @@ func _burst(clip: StringName) -> void:
 
 
 func _draw() -> void:
-	var sheet := STRONG_SHEET if strong else SHEET
+	var sheet := SHEETS[grade - 1]
 	var age := Clock.tick - _born
 	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT) + PlayerArt.drift(from, age))
-	GroundShadow.draw(self, Vector2(at.x, 0.0), 22.0 if strong else 16.0)
+	GroundShadow.draw(self, Vector2(at.x, 0.0), SHADES[grade - 1])
 	var index := sheet.frame(sheet.clip_for(&"fly", direction), age)
 	Footing.paint(self, sheet, index, at, direction.x < 0.0)
 	# Fogo é luz: a tocha não estica a sombra dele.

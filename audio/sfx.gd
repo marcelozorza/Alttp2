@@ -90,12 +90,9 @@ const SOUNDS := {
 	&"leash_throw": [-2.0, 0.03],
 	&"leash_snap": [-1.5, 0.03],
 	&"leash_reel": [-4.0, 0.02],
-	# Coleira de fusão: a bazuca, a explosão dela, o lança-chamas e o voo
-	# planado.
+	# A Bomba x3: o foguete que sai e a explosão dele.
 	&"bazooka_shot": [-2.3, 0.04],
 	&"big_explosion": [-3.4, 0.03],
-	&"flamethrower": [-11.5, 0.05],
-	&"glide": [-10.0, 0.03],
 	# Baús, chaves e portas
 	&"chest_open": [-5.0, 0.03],
 	&"item_tool": [-4.0, 0.0],

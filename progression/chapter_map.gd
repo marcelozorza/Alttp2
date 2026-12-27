@@ -40,7 +40,7 @@ enum Block {
 	TIMED_GATE,
 	# Bloqueios dos itens das dungeons 4 a 8: parede de fogo e porta do
 	# cata-vento (ventarola), porta do guizo roxo (espada ou frisbee), muralha de ferro
-	# (bazuca) e gelo eterno (lança-chamas).
+	# (Bomba x3) e gelo eterno (Fogo x3).
 	FIRE_WALL,
 	PINWHEEL_DOOR,
 	EYE_DOOR,
@@ -73,7 +73,7 @@ const SLOTS := "123456789abdefghjklnopqrtv"
 const PLAIN := ".:^"
 ## Onde alguém nasce sem deixar nada no chão.
 const SPAWNS := MapLegend.PLAYER + "_"
-const PITS := MapLegend.HOLE + MapLegend.ABYSS + MapLegend.DROP
+const PITS := MapLegend.HOLE + MapLegend.BLACK_HOLE + MapLegend.DROP
 ## Casas sem chão livre: fora do mapa, parede, escada entre andares e buracos.
 const UNFIRM := " #" + MapLegend.STAIRWELLS + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]

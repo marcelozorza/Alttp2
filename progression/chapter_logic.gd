@@ -33,7 +33,7 @@ extends RefCounted
 ##
 ## Com o frisbee, a placa da grade verde também é alcançada de longe
 ## (2026-12-05): de uma casa de chão alcançada na linha ou na coluna dela, a
-## até BONE_REACH casas, por cima de buraco, abismo e chão. Ferramentas que
+## até BONE_REACH casas, por cima de buraco e chão. Ferramentas que
 ## uma vaga exige além da regra do tipo dela vêm dos dados (SLOT_TOOLS), como
 ## as tochas que só o puxão da guia deixa acender a tempo.
 ##
@@ -45,13 +45,8 @@ extends RefCounted
 ## O buraco com gradil ("‡", 2026-12-26) é parede para tudo, até para a chama, menos para o
 ## frisbee, que sobe por cima dele.
 ##
-## O abismo ("`", 2026-12-04) forma regiões próprias, em que não se entra.
-## Uma linha reta de casas de abismo, com buraco comum misturado, de até
-## GLIDE_GAP casas entre duas casas de chão do mesmo nível passa com o voo
-## planado da coleira de fusão (coleira, orelhas e ventarola), nas duas
-## direções. A muralha de ferro passa com a bazuca (coleira, bomba e chama) e
-## o gelo eterno com o lança-chamas (coleira, ventarola e chama). Uma
-## passagem que exige várias ferramentas exige todas.
+## O buraco negro ("`", 2026-12-27) forma regiões próprias, em que só se entra com as Orelhas
+## x2. A muralha de ferro passa com a Bomba x3, e o gelo eterno, com o Fogo x3.
 ##
 ## A escadaria ("≡", 2026-12-24) é chão, e liga os dois níveis de uma face de degrau
 ## sem ferramenta. A escada entre andares ("①" a "⑨") leva da casa ao pé de uma ponta
@@ -69,8 +64,6 @@ extends RefCounted
 ## voltam atrás, e o gerador só põe ferramenta em baú garantido.
 
 const NO_NODE := -1
-## Casas de abismo e buraco que o voo planado atravessa, no máximo.
-const GLIDE_GAP := 11
 ## Vaga das casas de buraco no vento, que nada atravessa.
 const WINDY := ",~"
 ## Alcance da guia retrátil, em casas.
@@ -361,11 +354,11 @@ func _can_enter(node: int, visit: Visit) -> bool:
 	var tools := visit.tools
 	if slot == "" or slot == MapLegend.DROP:
 		return true
-	if slot == MapLegend.HOLE:
-		return Item.has(tools, Item.Id.EARS)
-	if slot == MapLegend.ABYSS or slot == WINDY:
-		# O abismo só o voo planado passa, por cima (_glides), e o buraco no
-		# vento só o puxão da guia.
+	if slot in [MapLegend.HOLE, MapLegend.BLACK_HOLE]:
+		var plain := slot == MapLegend.HOLE
+		return Item.has(tools, Item.Id.EARS if plain else Item.Id.STRONG_EARS)
+	if slot == WINDY:
+		# O buraco no vento só o puxão da guia passa.
 		return false
 	var extra: int = _slot_need.get(slot, 0)
 	if (tools & extra) != extra:
@@ -385,12 +378,10 @@ func _can_enter(node: int, visit: Visit) -> bool:
 			passes = Item.has(tools, Item.Id.FIRE) or Item.has(tools, Item.Id.STRONG_FIRE)
 		ChapterMap.Block.THICK_ICE:
 			passes = Item.has(tools, Item.Id.STRONG_FIRE)
-		# A muralha de ferro só abre com a bazuca, e o gelo eterno só derrete
-		# com o lança-chamas: as combinações da coleira de fusão.
 		ChapterMap.Block.IRON_WALL:
-			passes = _has_all(tools, [Item.Id.FUSION, Item.Id.BOMB, Item.Id.FIRE])
+			passes = Item.has(tools, Item.Id.HEAVY_BOMB)
 		ChapterMap.Block.ETERNAL_ICE:
-			passes = _has_all(tools, [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE])
+			passes = Item.has(tools, Item.Id.FIERCE_FIRE)
 		ChapterMap.Block.LOCKED:
 			passes = visit.opened.has(slot)
 		ChapterMap.Block.BOSS_DOOR:
@@ -403,13 +394,6 @@ func _can_enter(node: int, visit: Visit) -> bool:
 		ChapterMap.Block.TIMED_GATE:
 			passes = _plate_reached(node, visit)
 	return passes
-
-
-static func _has_all(tools: int, ids: Array) -> bool:
-	for id: int in ids:
-		if not Item.has(tools, id):
-			return false
-	return true
 
 
 func _touches(reached: Dictionary, nodes: Array) -> bool:
@@ -436,7 +420,7 @@ func _slot_of(cell: Vector2i) -> String:
 	var character := map.tile(cell)
 	if character == MapLegend.HOLE:
 		return WINDY if _windy.has(cell) else MapLegend.HOLE
-	if ChapterMap.is_slot(character) or character in [MapLegend.ABYSS, MapLegend.DROP]:
+	if ChapterMap.is_slot(character) or character in [MapLegend.BLACK_HOLE, MapLegend.DROP]:
 		return character
 	return ""
 
@@ -483,7 +467,7 @@ func _build_graph() -> void:
 				# De cima do buraco só se sai voando.
 				target[1] |= Item.bit(Item.Id.EARS)
 			_link(cell, target)
-	for leaps: Dictionary in [_leash_pulls(), _glides(), _stairs(), _falls()]:
+	for leaps: Dictionary in [_leash_pulls(), _stairs(), _falls()]:
 		for cell: Vector2i in leaps:
 			for target: Array in leaps[cell]:
 				_link(cell, target)
@@ -553,7 +537,7 @@ func _in_line(cell: Vector2i, room: Rect2i) -> bool:
 		return false
 	if not _node_of.has(cell):
 		return map.railed.has(cell) or map.tile(cell) == MapLegend.TORCH
-	return _slot_of(cell) in ["", MapLegend.HOLE, WINDY, MapLegend.ABYSS, MapLegend.DROP]
+	return _slot_of(cell) in ["", MapLegend.HOLE, WINDY, MapLegend.BLACK_HOLE, MapLegend.DROP]
 
 
 ## Liga a região de uma casa à de onde se chega dela, se ainda não estiver ligada assim.
@@ -626,34 +610,6 @@ func _falls() -> Dictionary:
 		if _node_of.has(landings[cell]):
 			falls[cell] = [[landings[cell], 0, []]]
 	return falls
-
-
-## Voos planados, pela casa de chão de onde saem: em linha reta, por até
-## GLIDE_GAP casas de abismo ou buraco, com pelo menos um abismo, até a casa
-## de chão livre do outro lado, no mesmo nível. Exigem a coleira de fusão, as
-## orelhas e a ventarola.
-func _glides() -> Dictionary:
-	var glides := {}
-	if map.find_all(MapLegend.ABYSS).is_empty():
-		return glides
-	var need := Item.bit(Item.Id.FUSION) | Item.bit(Item.Id.EARS) | Item.bit(Item.Id.FAN)
-	for cell: Vector2i in map.cells:
-		if not map.is_plain(cell):
-			continue
-		for step: Vector2i in ChapterMap.STEPS:
-			var next := cell + step
-			var pits := 0
-			var abyss := false
-			while map.is_pit(next) and not map.railed.has(next) and pits <= GLIDE_GAP:
-				abyss = abyss or map.tile(next) == MapLegend.ABYSS
-				pits += 1
-				next += step
-			if not abyss or pits > GLIDE_GAP or not map.is_plain(next):
-				continue
-			if map.height_level(next) != map.height_level(cell):
-				continue
-			glides.get_or_add(cell, []).append([next, need, []])
-	return glides
 
 
 ## Casas de buraco na faixa de vento de um ventilador (progression/fan_wind.gd).
@@ -758,7 +714,7 @@ func _find_trigger_sources() -> void:
 
 ## Regiões de onde o frisbee ou o sopro alcança uma casa, como em tools/check_chapter.py:
 ## as casas de chão da mesma sala na linha ou na coluna dela, a até reach casas, com
-## buraco, abismo ou chão no meio. Parede, bloqueio e os objetos em que o frisbee bate
+## buraco ou chão no meio. Parede, bloqueio e os objetos em que o frisbee bate
 ## (BONE_STOPS) cortam a linha. A parede de fogo não, porque o próprio sopro a apaga. A cerca
 ## azul ou laranja, só com past_fences: abaixada, ela deixa passar a chama.
 func _line_sources(target: Vector2i, reach: int, past_fences := false) -> Array[int]:

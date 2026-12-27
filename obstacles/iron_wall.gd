@@ -1,10 +1,9 @@
 class_name IronWall
 extends BoardedWall
-## Muralha de ferro (bloqueio da bazuca, decisão de 2026-12-04): a parede rachada com
-## chapas de ferro rebitadas no lugar das tábuas. A bomba, a bomba forte, a espada e a
-## chama só a fazem tremer. Só a explosão pesada da bazuca, a combinação da chama com
-## a bomba pela coleira de fusão (items/fusion.gd), abre a passagem. A chapa de cima tem a
-## marca queimada de uma explosão que não bastou.
+## Muralha de ferro (2026-12-04): a parede rachada com chapas de ferro rebitadas no lugar das
+## tábuas. A bomba, a bomba forte, a espada e a chama só a fazem tremer. Só a explosão pesada,
+## a da Bomba x3, abre a passagem (Marcelo, 2026-12-27, a bazuca, no botão da
+## bomba). A chapa de cima tem a marca queimada de uma explosão que não bastou.
 
 const PLATES := preload("res://art/iron_plates.res")
 

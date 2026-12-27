@@ -13,8 +13,6 @@ class_name RoutePlans
 ##   direção em que ele anda enquanto sopra, contra o vento.
 ## - ["leash", casa, direção]: lança a guia. Um quarto argumento encurta a
 ##   espera, como no frisbee.
-## - ["jet", casa, direção, ticks]: o lança-chamas (coleira, ventarola e
-##   chama).
 ## - ["sword", casa, direção]: golpe da espada, nos guizos.
 ## - ["push", casa, direção, ticks]: segura a direção, no bloco pesado.
 ## - ["hold", direção, ticks]: segura a direção de onde estiver, no vento.
@@ -24,8 +22,8 @@ class_name RoutePlans
 ## - ["expect", casa, tipo]: confere que as portas de mecanismo do tipo, na
 ##   sala da casa, estão abertas.
 ## - ["boss"]: chega à sala do chefe.
-## O caminho entre os passos, os degraus, os buracos, o abismo, as estacas e
-## os bloqueios de ferramenta, o piloto resolve sozinho.
+## O caminho entre os passos, os degraus, os buracos, as estacas e os
+## bloqueios de ferramenta, o piloto resolve sozinho.
 
 const UP := Vector2i.UP
 const DOWN := Vector2i.DOWN
@@ -431,26 +429,25 @@ const KEEP := [
 	# Pelo alto da muralha: o cata-vento abre a outra escadaria.
 	["blow", Vector2i(65, 48), UP, 80],
 	["expect", Vector2i(24, 46), ChapterMap.Block.PINWHEEL_DOOR],
-	# A coleira, e o coração à vista desde a primeira passada pelo salão.
+	# As Orelhas x2, e o coração à vista desde a primeira passada pelo salão.
 	["chest", "F"],
 	["chest", "D"],
-	# Pela muralha de ferro: a ponte quebrada, com o coração na torrinha.
-	["chest", "H"],
-	# Pelo gelo eterno: a câmara fria, a chave K, a placa e o voo de dez casas até a
-	# grade verde.
+	# A ponte quebrada: três buracos negros até o Fogo x3.
+	["chest", "I"],
+	# Pelo gelo eterno: a câmara fria, a Bomba x3 na ilha e a chave K atrás do ferro.
+	["chest", "J"],
 	["chest", "K"],
-	["go", Vector2i(68, 19)],
+	# O coração da torrinha da ponte, que a Bomba x3 abre.
+	["chest", "H"],
+	# A placa e o voo de oito casas até a grade verde, e o cofre.
+	["go", Vector2i(70, 19)],
 	["chest", "G"],
-	# De volta pelo fosso: o guizo roxo abre o caminho rente ao trono, em três voos
-	# até o terraço do rei.
+	# De volta: o guizo roxo abre o caminho rente ao trono, até o terraço do rei.
 	["throw", Vector2i(70, 15), UP],
 	["expect", Vector2i(64, 12), ChapterMap.Block.EYE_DOOR],
-	["go", Vector2i(65, 22)],
-	["go", Vector2i(65, 27)],
-	["go", Vector2i(65, 35)],
-	# Do píer, o lança-chamas acende as três tochas juntas.
-	["jet", Vector2i(47, 36), LEFT, 40],
-	["expect", Vector2i(24, 32), ChapterMap.Block.TORCH_DOOR],
+	["go", Vector2i(66, 18)],
+	["go", Vector2i(66, 25)],
+	["go", Vector2i(66, 33)],
 	["boss"],
 ]
 

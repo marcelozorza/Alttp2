@@ -27,11 +27,14 @@ class_name Item
 ##
 ## A espada forte (2026-11-13) é a melhoria da espada: metade a mais de dano
 ## (ver Sword.strong). Não abre nada, então fica fora da lógica das sementes.
+##
+## O castelo final dá três melhorias (Marcelo, 2026-12-27): as Orelhas x2, que voam por cima
+## do buraco negro (world/hole_field.gd), o Fogo x3, que derrete o gelo eterno, e a Bomba x3,
+## que abre a muralha de ferro e parte a armadura do Rei de Ferro. Elas tomam o lugar da
+## coleira de fusão, que combinava dois botões: as Orelhas x2 ficam com o número dela, e a
+## partida salva de quem a tinha abre com elas.
 
-## O número de cada item é o bit dele, então item novo entra no fim. Os últimos,
-## de 2026-12-04, são o frisbee, a ventarola, as orelhas de voo
-## (levitação por ritmo), a guia retrátil e a coleira de fusão, que é passiva e
-## liga as combinações de dois botões.
+## O número de cada item é o bit dele, então item novo entra no fim.
 enum Id {
 	NONE,
 	BOMB,
@@ -48,7 +51,9 @@ enum Id {
 	FAN,
 	EARS,
 	LEASH,
-	FUSION,
+	STRONG_EARS,
+	FIERCE_FIRE,
+	HEAVY_BOMB,
 }
 
 ## Itens que ficam para sempre e entram na lógica como bits: as ferramentas,
@@ -66,18 +71,17 @@ const PERMANENT := [
 	Id.FAN,
 	Id.EARS,
 	Id.LEASH,
-	Id.FUSION,
+	Id.STRONG_EARS,
+	Id.FIERCE_FIRE,
+	Id.HEAVY_BOMB,
 ]
-## Cada melhoria e a ferramenta que ela melhora.
-const UPGRADES := {Id.STRONG_FIRE: Id.FIRE, Id.STRONG_SPRING: Id.SPRING, Id.STRONG_BOMB: Id.BOMB}
-
-## Melhorias que só o baú delas dá: a ferramenta repetida não vira a melhoria.
-## A bomba forte ficou aqui enquanto não estava em dungeon nenhuma. Desde que o
-## canil virou o capítulo 4 (2026-12-04) ela está no baú E dele, e o mundo tem
-## uma bomba só (capítulo 1), então ela é progressiva como as outras: sem isso,
-## numa semente em que a bomba forte viesse antes da bomba, ela valeria a bomba
-## e a bomba de depois não daria a forte.
-const CHEST_ONLY: Array[int] = []
+## Os graus de cada ferramenta que melhora, do primeiro ao último.
+const GRADES := {
+	Id.BOMB: [Id.BOMB, Id.STRONG_BOMB, Id.HEAVY_BOMB],
+	Id.FIRE: [Id.FIRE, Id.STRONG_FIRE, Id.FIERCE_FIRE],
+	Id.SPRING: [Id.SPRING, Id.STRONG_SPRING],
+	Id.EARS: [Id.EARS, Id.STRONG_EARS],
+}
 
 
 ## Bit do item num conjunto de ferramentas guardado como inteiro.
@@ -97,16 +101,25 @@ static func has(tools: int, id: int) -> bool:
 	return (tools & bit(id)) != 0
 
 
-## O que um item vale para quem tem estas ferramentas: a melhoria vira a
-## ferramenta enquanto falta a ferramenta, e a ferramenta repetida vira a
-## melhoria.
-static func progressive(tools: int, id: int) -> int:
-	for upgrade: int in UPGRADES:
-		var base: int = UPGRADES[upgrade]
-		if id == upgrade and not has(tools, base):
+## A ferramenta de que o item é um grau, ou ele mesmo.
+static func base_of(id: int) -> int:
+	for base: int in GRADES:
+		if id in GRADES[base]:
 			return base
-		if id == base and has(tools, base) and upgrade not in CHEST_ONLY:
-			return upgrade
+	return id
+
+
+## Quantas vezes o item vale a ferramenta dele: 1, 2 ou 3.
+static func grade(id: int) -> int:
+	return GRADES.get(base_of(id), [id]).find(id) + 1
+
+
+## O que um item vale para quem tem estas ferramentas: o primeiro grau que ainda falta, seja
+## qual for o que está no baú. Com todos, ele mesmo.
+static func progressive(tools: int, id: int) -> int:
+	for step: int in GRADES.get(base_of(id), []):
+		if not has(tools, step):
+			return step
 	return id
 
 
@@ -115,9 +128,10 @@ static func collect(tools: int, id: int) -> int:
 	return tools | bit(progressive(tools, id))
 
 
-## O item que aparece no botão e no menu: a melhoria, para quem já a tem.
+## O item que aparece no botão e no menu: o maior grau que ele tem.
 static func shown(tools: int, id: int) -> int:
-	for upgrade: int in UPGRADES:
-		if UPGRADES[upgrade] == id and has(tools, upgrade):
-			return upgrade
-	return id
+	var best := id
+	for step: int in GRADES.get(id, []):
+		if has(tools, step):
+			best = step
+	return best

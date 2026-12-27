@@ -10,7 +10,7 @@ uniform vec2 drift = vec2(0.0);
 uniform vec2 cloud_drift = vec2(0.0);
 // Segundos de jogo, para parar com ele.
 uniform float seconds = 0.0;
-// O abismo não tem fundo: cada camada acompanha uma parte do passo da câmera, a de longe
+// O buraco negro não tem fundo: cada camada acompanha uma parte do passo da câmera, a de longe
 // mais que a de perto, e o chão passa por cima delas.
 uniform bool endless = false;
 
@@ -18,7 +18,7 @@ uniform bool endless = false;
 const float DENSITY = 1.5;
 // Quanto do passo da câmera a camada de longe e a de perto acompanham.
 const vec2 FOLLOW = vec2(0.5, 0.25);
-// Os degraus da transparência da poeira do abismo (VEIL_STEPS em tools/pixel/pits.py).
+// Os degraus da transparência da poeira do buraco negro (VEIL_STEPS em tools/pixel/pits.py).
 const float VEIL_STEPS = 5.0;
 
 varying vec2 world;

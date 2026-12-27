@@ -14,6 +14,11 @@ extends Node2D
 ## (Toolbelt.is_flying) e passa por cima de buraco, fogo no chão, gelo e placas de
 ## pressão, que só olham Player.is_floating.
 ##
+## As Orelhas x2 (Marcelo, 2026-12-27: "o voo é mais alto") batem mais forte e o erguem a
+## strong_height. Só elas cruzam o buraco negro (world/hole_field.gd), que o puxa para baixo o
+## voo inteiro: em cima dele o Giorgino perde altura, treme, bate as orelhas mais depressa e
+## anda a pulled_factor da velocidade do voo.
+##
 ## Fica dentro do Visual do personagem, criado no primeiro voo. Como filho, roda depois do
 ## personagem em cada tick e ergue o desenho que ele acabou de posicionar. O Giorgino bate
 ## as orelhas a cada beat_ticks (sequência flap): cada batida faz a sombra dele saltar
@@ -28,6 +33,9 @@ const DRAFT := preload("res://art/draft.res")
 ## Centro da medalha, 6 pixels de arte acima da orelha mais alta do voo.
 const MEDAL_CENTER := Vector2(0.0, -86.0 * ArtTexture.PIXEL)
 
+## Quanto o puxão do buraco negro o faz tremer, em pixels.
+const PULL_SHIVER := 2.0
+
 ## Segundos de voo, do aperto até ele descer sozinho.
 @export_range(0.5, 10.0, 0.1) var flight_time := 4.0
 ## Segundos do fim do voo em que o aviso toca e pisca.
@@ -36,11 +44,18 @@ const MEDAL_CENTER := Vector2(0.0, -86.0 * ArtTexture.PIXEL)
 @export_range(10, 120, 2) var beat_ticks := 30
 ## Quanto o desenho sobe voando, em pixels. Não cresce como no pulo.
 @export_range(0.0, 24.0, 0.5) var lift_height := 6.0
+## O mesmo com as Orelhas x2, e em cima do buraco negro.
+@export_range(0.0, 32.0, 0.5) var strong_height := 14.0
+@export_range(0.0, 32.0, 0.5) var pulled_height := 9.0
 ## Velocidade de andar e correr voando, como fração da normal.
 @export_range(0.1, 1.0, 0.05) var speed_factor := 0.8
+## Quanto sobra dela em cima do buraco negro.
+@export_range(0.1, 1.0, 0.05) var pulled_factor := 0.65
 
 var player: Player
 var flying := false
+## Em cima de um buraco negro. O campo de buracos diz, a cada tick (world/hole_field.gd).
+var pulled := false
 
 var _start_tick := 0
 var _last_flap_tick := 0
@@ -84,6 +99,11 @@ func beat_progress() -> float:
 	return clampf(float(Clock.tick - _last_flap_tick) / _beat(), 0.0, 1.0)
 
 
+## Velocidade no voo, como fração da do ar.
+func pace() -> float:
+	return speed_factor * (pulled_factor if pulled else 1.0)
+
+
 ## Quanto a sombra dele cresce ou encolhe com a batida, em relação à de quem anda.
 func shadow_beat() -> float:
 	return 1.25 - 0.35 * beat_progress()
@@ -102,7 +122,7 @@ func _physics_process(_delta: float) -> void:
 		elif Clock.tick - _last_flap_tick >= _beat():
 			_flap()
 	var was_up := _lift > 0.0
-	_lift = move_toward(_lift, lift_height if flying else 0.0, 1.0)
+	_lift = move_toward(_lift, _height(), 1.0)
 	if was_up and _lift <= 0.0:
 		player.leap.touch_down()
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
@@ -130,7 +150,16 @@ func _flap() -> void:
 
 
 func _beat() -> int:
-	return beat_ticks / 2 if is_ending() else beat_ticks
+	return beat_ticks / 2 if is_ending() or pulled else beat_ticks
+
+
+## A altura que ele procura agora. Em cima do buraco negro o puxão a faz tremer.
+func _height() -> float:
+	if not flying:
+		return 0.0
+	if pulled:
+		return pulled_height + (PULL_SHIVER if Clock.tick % 8 < 4 else 0.0)
+	return strong_height if player.has_tool(Item.Id.STRONG_EARS) else lift_height
 
 
 ## A medalha acima da cabeça, que se esvazia com o tempo de voo e pisca no fim dele.

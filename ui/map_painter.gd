@@ -56,7 +56,7 @@ const BLOCK_MARKS := {
 ## Altura de cada língua da parede de fogo, em sextos da casa.
 const TONGUES: Array[int] = [3, 5, 4, 2, 4, 3]
 const CLOUD := Color("84bdf0")
-const ABYSS := [Color("7c53bd"), Color("1b1036")]
+const BLACK := [Color("7c53bd"), Color("1b1036")]
 ## Traço, hachura e tom de uma sala ainda não vista.
 const PENCIL := Color("7c5136")
 const HATCH := Color(0.49, 0.32, 0.21, 0.42)
@@ -411,12 +411,12 @@ func _take(middle: Vector2) -> void:
 func _paint_floor(cell: Vector2i, rect: Rect2i, character: String) -> void:
 	var above := _map.tile(cell + Vector2i.UP)
 	var top := Rect2i(rect.position, Vector2i(rect.size.x, 1))
-	if character == MapLegend.HOLE or character == MapLegend.ABYSS:
-		var is_abyss := character == MapLegend.ABYSS
-		_image.fill_rect(rect, ABYSS[1] if is_abyss else _depth)
+	if character == MapLegend.HOLE or character == MapLegend.BLACK_HOLE:
+		var is_black := character == MapLegend.BLACK_HOLE
+		_image.fill_rect(rect, BLACK[1] if is_black else _depth)
 		if above != character:
 			top.size.y = 2
-			_image.fill_rect(top, ABYSS[0] if is_abyss else _tones[1])
+			_image.fill_rect(top, BLACK[0] if is_black else _tones[1])
 		elif _has_clouds and posmod(cell.x * 5 + cell.y * 7, 13) == 0:
 			_image.fill_rect(Rect2i(rect.position + Vector2i(1, 3), Vector2i(_side, 1)), CLOUD)
 			_image.fill_rect(Rect2i(rect.position + Vector2i(3, 2), Vector2i(_side / 2, 1)), CLOUD)

@@ -1289,9 +1289,6 @@ def fire_out():
     return finish(mix(gust, at(steam, 0.06)))
 
 
-# Coleira de fusão: as três combinações (2026-12-04).
-
-
 @recipe
 def bazooka_shot():
     """Disparo da bazuca: a pancada no oco do tubo e o chiado do foguete saindo."""
@@ -1324,26 +1321,6 @@ def lava_bubble():
     air = 2.2 * band(high(noise(0.2), 120.0), ramp(260.0, 900.0, 0.2), 2.6) * hump(0.2, 0.55)
     burn = 0.3 * flame(0.42, 0.05, 0.05, 0.06, 1.3)
     return finish(mix(gulp(160.0, 360.0, 0.14, 0.7), 0.6 * air, at(burn, 0.12)))
-
-
-@recipe
-def flamethrower():
-    """Lança-chamas: um rugido de fogo com estalos. Enquanto o fogo dura, um novo começa a cada
-    0,3 s (items/fusion.gd), e cada um entra por baixo do anterior, sem emenda."""
-    seconds = 0.85
-    t = times(seconds)
-    swell = np.sin(np.clip(t / 0.16, 0.0, 1.0) * np.pi / 2.0) ** 2
-    swell *= 0.5 ** (np.maximum(t - 0.42, 0.0) / 0.075) * tail(len(t))
-    flutter = np.clip(1.0 + 6.0 * low(noise(seconds), 17.0), 0.55, 1.5)
-    body = 2.2 * band(high(noise(seconds), 80.0), 330.0, 0.6) + 1.1 * low(high(noise(seconds), 200.0), 1300.0)
-    pops = 0.55 * crackle(seconds, 26, 700.0, 3200.0, 1.0)
-    return finish((body * flutter + pops) * swell)
-
-
-@recipe
-def glide():
-    """Voo planado: um sopro longo que sobe, de vento cortado."""
-    return finish(mix(whoosh(0.6, 500.0, 2600.0, 1.3, 0.25), 0.25 * ping(1760.0, 0.1, 0.03)))
 
 
 @recipe

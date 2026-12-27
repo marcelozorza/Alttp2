@@ -140,8 +140,8 @@ var open_sky := false
 var slants_shade := false
 ## Luz que sobe do fundo dos buracos. Preto é nenhuma.
 var pit_glow := Color.BLACK
-## O atlas traz a parede do abismo, com a luz dele no pé (TileAtlas.ABYSS_FACE).
-var lit_abyss := false
+## O atlas traz a parede do buraco negro, com a luz dele no pé (TileAtlas.BLACK_FACE).
+var lit_black := false
 ## Cor em que some quem cai num buraco.
 var depth := Color(0.05, 0.05, 0.14)
 ## A primeira das luminárias, que dá o tamanho das outras, ou nada onde não há nenhuma.
@@ -219,7 +219,7 @@ var turns := PieceTurns.new()
 var embers := {}
 ## O que só a sala do chefe tem: a peça no meio da parede do fundo, menos na mina, e a do chão, no
 ## lugar da do centro das outras salas. Com lair_hangs, a da parede fica presa nela,
-## por cima do abismo.
+## por cima do vão.
 var lair: Texture2D
 var arena: Texture2D
 ## A terra que o chefe revolveu, no meio da sala dele, que fica sem peça do centro, trilho nem poça.
@@ -418,7 +418,7 @@ func fitting(pieces: Array[Texture2D], hosts_boss: bool) -> Array[Texture2D]:
 	return pieces.filter(solemn.has) if hosts_boss and solemn else pieces
 
 
-## A peça presa na parede, das salas em que ela dá para o abismo.
+## A peça presa na parede, das salas em que ela dá para o vão.
 func _host_over_pit(piece: Texture2D, loop: SpriteSheet) -> void:
 	_host_boss(piece, null, loop)
 	lair_hangs = true

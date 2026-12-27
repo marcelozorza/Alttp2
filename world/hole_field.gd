@@ -19,25 +19,23 @@ extends Node2D
 ## entre dois chãos altos, o Giorgino segue no alto e desce no chão alto do
 ## outro lado. O desenho é do RoomPainter, pintado com o resto da sala.
 ##
-## O abismo ("`", 2026-12-04) é um buraco em que as orelhas não seguram: a
-## corrente puxa para baixo. Quem flutua sobre ele cai do mesmo jeito, seja
-## pelas orelhas, pelo pulo ou pelo puxão da guia. Só o voo planado da coleira
-## de fusão (Fusion.is_gliding) passa por cima. Para o resto, inclusive bombas,
-## inimigos e chefes, é um buraco comum.
+## O buraco negro ("`", 2026-12-27) suga quem passa por cima, seja no pulo, no puxão da
+## guia ou voando com as orelhas comuns: ele cai do mesmo jeito. Só as Orelhas x2
+## (Toolbelt.is_soaring) vencem o puxão, e mais devagar (Ears.pulled). Para o resto,
+## inclusive bombas, inimigos e chefes, é um buraco comum. Até então o lugar dele era de um
+## abismo que só o voo planado da coleira de fusão cruzava, e Marcelo, jogando, não soube
+## por que caía: por isso ele tem de se ver como o que é, um redemoinho que puxa.
 ##
 ## O buraco que leva ao andar de baixo ("▽", 2026-12-24) derruba como o comum, mas
 ## sem dano: o Giorgino cai na casa que fica embaixo dele, no outro andar (DROPS, nos
 ## dados do capítulo).
 ##
-## Um só nó por capítulo, criado só quando o mapa tem buraco ou abismo.
+## Um só nó por capítulo, criado só quando o mapa tem buraco.
 
-## Grupo do nó, para o voo planado (items/fusion.gd) achar os buracos.
-const GROUP := &"hole_fields"
-
-## Casas de buraco e de abismo, as chaves de um dicionário de Vector2i.
+## Casas de buraco de todo tipo, as chaves de um dicionário de Vector2i.
 var cells := {}
-## Só as casas de abismo.
-var abyss_cells := {}
+## Só as de buraco negro.
+var black_cells := {}
 ## A casa do andar de baixo, por casa de buraco que leva a ele.
 var landings: Dictionary[Vector2i, Vector2i] = {}
 
@@ -53,9 +51,9 @@ var _last_firm := Vector2.INF
 static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
 	var field := HoleField.new()
 	field.landings = rooms.drop_landings(map, drops)
-	for cell: Vector2i in map.find_all(MapLegend.ABYSS):
-		field.abyss_cells[cell] = true
-	field.cells = field.abyss_cells.duplicate()
+	for cell: Vector2i in map.find_all(MapLegend.BLACK_HOLE):
+		field.black_cells[cell] = true
+	field.cells = field.black_cells.duplicate()
 	for cell: Vector2i in map.find_all(MapLegend.HOLE) + map.find_all(MapLegend.DROP):
 		field.cells[cell] = true
 	if field.cells.is_empty():
@@ -69,10 +67,6 @@ static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleFiel
 	MapWalls.build(map.cells.filter(map.is_pit), body)
 	field.add_child(body)
 	return field
-
-
-func _ready() -> void:
-	add_to_group(GROUP)
 
 
 func is_hole(point: Vector2) -> bool:
@@ -99,13 +93,13 @@ func _check_player() -> void:
 	if not player or player.is_dead():
 		return
 	var cell := ChapterMap.cell_of(player.global_position)
+	if player.belt.ears:
+		player.belt.ears.pulled = black_cells.has(cell)
 	if not cells.has(cell):
 		if not player.is_airborne() and _is_safe(cell):
 			_last_firm = ChapterMap.center_of(cell)
 		return
-	if player.is_floating() and not abyss_cells.has(cell):
-		return
-	if abyss_cells.has(cell) and Fusion.is_gliding(player):
+	if player.is_floating() and (player.belt.is_soaring() or not black_cells.has(cell)):
 		return
 	if landings.has(cell):
 		# Quem cai logo depois num buraco comum volta para o andar em que está agora.

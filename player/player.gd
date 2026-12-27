@@ -411,9 +411,9 @@ func _steer(direction: Vector2, delta: float) -> void:
 		speed = sprint.speed
 	if sprint.is_tired():
 		speed = sprint.tired_speed
-	speed *= HandFan.speed_factor(self) * Fusion.speed_factor(self) * wading.pace()
+	speed *= HandFan.speed_factor(self) * wading.pace()
 	if belt.is_flying():
-		speed *= belt.ears.speed_factor
+		speed *= belt.ears.pace()
 	if Clock.tick < _freeze_until_tick:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
@@ -426,7 +426,7 @@ func _steer(direction: Vector2, delta: float) -> void:
 ## Lê a entrada e a reduz a uma das 8 direções, com as diagonais normalizadas.
 func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if Leash.is_out(self) or Fusion.is_gliding(self):
+	if Leash.is_out(self):
 		return Vector2.ZERO
 	if wading.way != Vector2.ZERO:
 		return wading.way
@@ -485,7 +485,7 @@ func ticks_in_state() -> int:
 func _update_facing(direction: Vector2) -> void:
 	if direction == Vector2.ZERO or Input.is_action_pressed("lock_facing"):
 		return
-	if HandFan.holds(self) or Fusion.holds(self):
+	if HandFan.holds(self):
 		return
 	var horizontal := Vector2(signf(direction.x), 0.0)
 	var vertical := Vector2(0.0, signf(direction.y))

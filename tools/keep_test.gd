@@ -4,26 +4,29 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/keep_test.tscn
 ##
-## Abre o capítulo 8 com a coleira de fusão já ganha e confere,
-## pelos botões, como o jogador faria: o pátio das estacas da primeira metade
-## (a guia cruza o poço contra o vento), as três saídas da sala da
-## coleira (a bazuca abre a muralha de ferro, o lança-chamas derrete o gelo
-## eterno e o voo planado cruza a faixa de abismo, em que as orelhas caem), os
-## voos da ponte quebrada, da passarela, do fosso rente ao trono, do salão e do
-## cofre, o foguete que abre uma muralha do outro lado do abismo, as três tochas
-## do rei, que a chama não acende juntas, e o Rei de Ferro: de armadura nada o
-## fere, o foguete da bazuca parte a armadura e só então a espada fere. Refeita, ela
-## sai em brasa e ele responde com a pancada. A onda dele cobre a sala, ele dá a volta
-## nas colunas e só ataca à vista.
-## Confere também a lógica do jogo (progression/chapter_logic.gd): sem a
-## coleira, o castelo não é vencível. Cada conferência imprime uma linha, e a
-## última diz quantas falharam. Não muda nada no projeto.
+## Abre o capítulo 8 com as três melhorias já ganhas e confere, pelos botões, como o jogador
+## faria: o pátio das estacas da primeira metade (a guia cruza o poço contra o vento), a
+## calma da cela das Orelhas x2, o gelo eterno que só o Fogo x3 derrete, cada buraco negro do
+## castelo, em que as orelhas comuns caem, a corrida da placa à grade verde por cima do maior
+## deles, a muralha de ferro da torrinha, que o foguete abre sem ferir quem atira, e o Rei de
+## Ferro: de armadura nada o fere, o foguete da Bomba x3 parte a armadura e só então a espada
+## fere. Refeita, ela sai em brasa e ele responde com a pancada. A onda dele cobre a sala, ele
+## dá a volta nas colunas e só ataca à vista.
+## Confere também a lógica do jogo (progression/chapter_logic.gd): sem qualquer uma das
+## três, o castelo não é vencível. Cada conferência imprime uma linha, e a última diz quantas
+## falharam. Não muda nada no projeto.
 
 const CHAPTER := 8
 ## Quadros de espera que cobrem a recarga da chama e da bomba.
 const RELOAD := 200
+const UPGRADES := [Item.Id.STRONG_EARS, Item.Id.FIERCE_FIRE, Item.Id.HEAVY_BOMB]
 ## Ticks em que um voo tem de chegar.
-const FLIGHT_LIMIT := 200
+const FLIGHT_LIMIT := 260
+## O atirador e o morcego, no mapa. A pedra vai a 340 pixels.
+const SLINGER := "s"
+const BAT := "y"
+const CALM_REACH := 340.0
+const PLATE := Vector2i(70, 19)
 const LEASH_LIMIT := 240
 ## Empurrão do foguete em quem está perto (items/rocket_bomb.gd).
 const BLAST_PUSH := 960.0
@@ -33,22 +36,19 @@ func _run() -> void:
 	RunSettings.chapter = CHAPTER
 	var data := ChapterData.load_number(CHAPTER)
 	_check_logic(data)
-	var tools: Array = data.starting_tools.duplicate()
-	tools.append(Item.Id.FUSION)
-	data.starting_tools = tools
+	data.starting_tools = data.starting_tools + UPGRADES
 	await _open_chapter(data)
-	_expect("o castelo abre com a coleira", _player != null and _player.has_tool(Item.Id.FUSION))
+	_expect("o castelo abre com as três melhorias", UPGRADES.all(_player.has_tool))
 	_expect("tema do castelo final", _chapter.get("_map_view").theme.name == "keep")
 	_expect("o tema vale para o capítulo 8", DungeonTheme.for_chapter(8).name == "keep")
 	_player.invulnerable = true
+	_check_calm()
 	_remove_enemies()
 	await _check_stakes()
-	await _check_bazooka()
-	await _check_flamethrower()
-	await _check_glide()
-	await _check_bridges()
-	await _check_far_rocket()
-	await _check_torches()
+	await _check_ice()
+	await _check_black_holes()
+	await _check_race()
+	await _check_rocket()
 	await _check_boss()
 	await _finish_checks("CASTELO")
 
@@ -56,13 +56,14 @@ func _run() -> void:
 func _check_logic(data: ChapterData) -> void:
 	var tools := Item.bits(data.starting_tools)
 	var logic := ChapterLogic.new(data)
-	_expect("lógica do jogo: com a coleira no baú, vence", logic.is_beatable(data.items, tools))
-	var without: Dictionary = data.items.duplicate()
-	without["F"] = Item.Id.HEART
-	_expect(
-		"lógica do jogo: sem a coleira, o castelo não é vencível",
-		not logic.is_beatable(without, tools)
-	)
+	_expect("lógica do jogo: com as três nos baús, vence", logic.is_beatable(data.items, tools))
+	for location: String in ["F", "I", "J"]:
+		var without: Dictionary = data.items.duplicate()
+		without[location] = Item.Id.HEART
+		_expect(
+			"lógica do jogo: sem o baú %s, o castelo não é vencível" % location,
+			not logic.is_beatable(without, tools)
+		)
 	var no_leash := tools & ~Item.bit(Item.Id.LEASH)
 	_expect(
 		"lógica do jogo: sem a guia, a primeira metade fecha",
@@ -102,178 +103,118 @@ func _check_stakes() -> void:
 	await _tap([&"item_y"])
 
 
-## Dispara a bazuca: a chama no botão Y e a bomba no X, quase juntas.
-func _launch() -> void:
-	Input.action_press(&"item_y")
-	await _frames(3)
-	Input.action_press(&"item_x")
-	await _frames(2)
-	_release_all()
+## Quem abre o baú de um dos três itens tem tempo de o pôr no botão: nem pedra de atirador nem
+## morcego, que passam por cima de tudo, chegam a ele.
+func _check_calm() -> void:
+	for location: String in ["F", "I", "J"]:
+		var cell := _chapter.map.find(location)
+		var room := _chapter.rooms.of_cell(cell)
+		var reaching := func(foe: Vector2i) -> bool:
+			return room.has_point(foe) and cell.distance_to(foe) * TILE < CALM_REACH
+		var foes := _chapter.map.find_all(SLINGER) + _chapter.map.find_all(BAT)
+		_expect("baú %s: em lugar calmo" % location, not foes.any(reaching))
 
 
-## A sala da coleira, saída do alto: a muralha de ferro em (28, 33) e (29, 33). A bomba
-## forte e a chama não abrem, e a bazuca abre.
-func _check_bazooka() -> void:
+## O gelo eterno da cela, de (60, 40) a (61, 41): a chama forte não derrete, e o Fogo x3, sim.
+func _check_ice() -> void:
 	Loadout.assign(&"item_y", Item.Id.FIRE)
-	Loadout.assign(&"item_x", Item.Id.BOMB)
-	Loadout.assign(&"item_a", Item.Id.FAN)
-	var wall := _chapter.obstacle_at("3") as IronWall
-	_expect("muralha de ferro: está na sala da coleira", wall != null)
-	if not wall:
-		return
-	wall.take_hit(1, Vector2.UP, Hit.Kind.STRONG_BLAST)
-	wall.take_hit(1, Vector2.UP, Hit.Kind.STRONG_FIRE)
-	_expect("muralha de ferro: a bomba forte e a chama forte não abrem", not wall.cleared)
-	await _go(Vector2i(28, 37), Vector2.UP, RELOAD)
-	await _launch()
-	_expect("bazuca: o foguete sai", get_tree().get_nodes_in_group("rockets").size() == 1)
-	await _frames(60)
-	_expect("bazuca: a explosão abre a muralha de ferro", wall.cleared)
-
-
-## A sala da coleira, saída leste: o gelo eterno de (60, 40) a (61, 41). A
-## chama forte não derrete, e 1 s de lança-chamas derrete.
-func _check_flamethrower() -> void:
 	var ice := _chapter.obstacle_at("4") as EternalIce
-	_expect("gelo eterno: está na sala da coleira", ice != null)
-	if not ice:
-		return
 	ice.take_hit(1, Vector2.RIGHT, Hit.Kind.STRONG_FIRE)
 	_expect("gelo eterno: a chama forte não derrete", not ice.cleared)
 	await _go(Vector2i(57, 40), Vector2.RIGHT, RELOAD)
-	await _tap([&"item_y", &"item_a"], GameMath.ticks(EternalIce.SCORCH_TIME) + 4)
-	_expect("lança-chamas: 1 s derrete o gelo eterno", ice.cleared)
-	await _frames(40)
-
-
-## Dispara o voo planado e espera ele acabar.
-func _glide() -> bool:
-	await _tap([&"item_y", &"item_a"])
-	await _frames(6)
-	var gliding := Fusion.is_gliding(_player)
-	for _i: int in 120:
-		if not Fusion.is_gliding(_player):
-			break
-		await _frames(1)
-	await _frames(12)
-	return gliding
-
-
-## A sala da coleira, para a porta do rei: duas casas de abismo, de (53, 39) a (53, 38).
-## As orelhas caem, e o voo planado desce em (53, 37).
-func _check_glide() -> void:
-	Loadout.assign(&"item_y", Item.Id.EARS)
-	await _go(Vector2i(53, 40), Vector2.UP)
 	await _tap([&"item_y"])
-	await _frames(Fusion.WINDOW_TICKS + 2)
-	var flying := _player.is_floating()
-	Input.action_press(&"move_up")
-	var fell := false
-	for _i: int in 40:
-		await _frames(1)
-		if _falling():
-			fell = true
+	await _frames(40 + EternalIce.HEAT_TICKS + EternalIce.ETERNAL_MELT_TICKS)
+	_expect("gelo eterno: o Fogo x3 derrete", ice.cleared)
+
+
+## Voa em linha reta até o centro da casa e pousa. Devolve falso se ele cair.
+func _fly(target: Vector2i) -> bool:
+	await _tap([&"item_a"])
+	for _i: int in FLIGHT_LIMIT:
+		if _falling() or _near(target):
 			break
+		_head_to(_center(target))
+		await _frames(1)
 	_release_all()
-	_expect("abismo: com as orelhas sozinhas, cai", flying and fell)
+	if _player.belt.is_flying():
+		await _tap([&"item_a"])
+	await _frames(REST)
+	return not _falling() and _here() == target
+
+
+## Cada buraco negro do castelo, nos dois sentidos, e a queda de quem só tem as orelhas comuns
+## no primeiro do caminho, o do coração da muralha do salão.
+func _check_black_holes() -> void:
+	Loadout.assign(&"item_a", Item.Id.EARS)
+	var health := _player.max_health
+	var tools := _player.tool_bits()
+	_player._tools &= ~Item.bit(Item.Id.STRONG_EARS)
+	await _go(Vector2i(49, 54), Vector2.UP)
+	_expect("salão: com as orelhas comuns, é sugado", not await _fly(Vector2i(49, 49)))
+	_player._tools = tools
 	await _frames(80)
-	await _go(Vector2i(53, 40), Vector2.UP)
-	var health := _player.health
-	var gliding := await _glide()
-	print("  voo planado: desce em %s" % _here())
-	_expect(
-		"voo planado: cruza a faixa de abismo para o norte",
-		gliding and _here() == Vector2i(53, 37) and _player.health == health
-	)
-	await _go(Vector2i(53, 37), Vector2.DOWN)
-	await _glide()
-	_expect(
-		"voo planado: volta para o sul sem cair",
-		_here().x == 53 and _here().y >= 40 and not _falling() and _player.health == health
-	)
-
-
-## Os voos do castelo: de onde sai, para que lado e onde desce. A ponte quebrada, de
-## pedaço em pedaço de piso, com o desvio do coração H e a volta dele. O fosso rente ao
-## trono, que leva do norte ao terraço do rei. O coração D, no nicho da muralha do salão,
-## e o cofre. No fim, o voo de dez casas da passarela, que pode descer adiante da beira.
-func _check_bridges() -> void:
-	var health := _player.health
 	var flights := [
-		["ponte: do cais para o norte", Vector2i(34, 27), Vector2.UP, Vector2i(34, 23)],
-		["ponte: para o oeste", Vector2i(32, 20), Vector2.LEFT, Vector2i(28, 20)],
-		["ponte: pela beira oeste", Vector2i(26, 18), Vector2.UP, Vector2i(26, 15)],
-		["ponte: para o leste", Vector2i(27, 13), Vector2.RIGHT, Vector2i(36, 13)],
-		["ponte: até o gelo eterno", Vector2i(37, 12), Vector2.UP, Vector2i(37, 9)],
-		["ponte: o desvio do coração", Vector2i(35, 21), Vector2.RIGHT, Vector2i(39, 21)],
-		["ponte: até a torrinha", Vector2i(41, 20), Vector2.UP, Vector2i(41, 17)],
-		["ponte: a volta da torrinha", Vector2i(41, 17), Vector2.DOWN, Vector2i(41, 20)],
-		["passarela: do sul à ilha", Vector2i(68, 32), Vector2.UP, Vector2i(68, 29)],
-		["passarela: da ilha à placa", Vector2i(68, 27), Vector2.UP, Vector2i(68, 24)],
-		["fosso: o primeiro voo", Vector2i(65, 19), Vector2.DOWN, Vector2i(65, 22)],
-		["fosso: o segundo", Vector2i(65, 24), Vector2.DOWN, Vector2i(65, 27)],
-		["fosso: até o terraço do rei", Vector2i(65, 29), Vector2.DOWN, Vector2i(65, 32)],
-		["salão: até o coração da muralha", Vector2i(50, 52), Vector2.UP, Vector2i(50, 49)],
-		["cofre: até a muralha de ferro", Vector2i(93, 5), Vector2.RIGHT, Vector2i(99, 5)],
+		["salão: até o coração da muralha", Vector2i(49, 54), Vector2i(49, 49)],
+		["cela: até a porta do rei", Vector2i(53, 42), Vector2i(53, 37)],
+		["cela: até a ponte quebrada", Vector2i(28, 40), Vector2i(28, 35)],
+		["ponte: do cais do sul à ilha", Vector2i(30, 27), Vector2i(30, 22)],
+		["ponte: da ilha ao cais do norte", Vector2i(28, 19), Vector2i(28, 12)],
+		["ponte: da ilha à torrinha", Vector2i(38, 19), Vector2i(38, 14)],
+		["passarela: do cais à ilha da Bomba x3", Vector2i(75, 29), Vector2i(75, 24)],
+		["passarela: da placa à grade verde", Vector2i(71, 19), Vector2i(80, 19)],
+		["fosso do trono: o primeiro", Vector2i(66, 19), Vector2i(66, 24)],
+		["fosso do trono: o segundo", Vector2i(66, 26), Vector2i(66, 31)],
+		["cofre: até a muralha de ferro", Vector2i(91, 5), Vector2i(97, 5)],
 	]
 	for flight: Array in flights:
-		await _go(flight[1], flight[2])
-		await _glide()
-		_expect("%s, desce em %s" % [flight[0], _here()], _here() == flight[3])
-	await _go(Vector2i(69, 19), Vector2.RIGHT)
-	await _glide()
-	print("  passarela: o voo longo desce em %s" % _here())
-	_expect(
-		"passarela: o voo de dez casas chega ao outro lado",
-		_here().y == 19 and _here().x >= 80 and _here().x <= 82
-	)
-	await _go(Vector2i(80, 19), Vector2.LEFT)
-	await _glide()
-	_expect("passarela: a volta chega ao cais da placa", _here().x in [68, 69] and _here().y == 19)
-	_expect("pontes: nenhum voo custou vida", _player.health == health and not _falling())
+		await _go(flight[1])
+		var there := await _fly(flight[2])
+		var back := there and await _fly(flight[1])
+		_expect("%s, ida e volta" % flight[0], back and _player.health == health)
 
 
-## A torrinha do coração, na ponte quebrada: o foguete, da ilha ao sul, passa por cima do
-## abismo e abre a muralha de ferro de longe, sem ferir quem atira.
-func _check_far_rocket() -> void:
-	Loadout.assign(&"item_y", Item.Id.FIRE)
+## Da placa, em (70, 19), à grade verde, em (80, 16), com o maior voo do castelo no meio.
+func _check_race() -> void:
+	var is_it := func(node: Node2D) -> bool:
+		return ChapterMap.cell_of(node.global_position) == PLATE
+	var plate := _in_chapter(TimedPlate).filter(is_it)[0] as TimedPlate
+	await _go(PLATE, Vector2.RIGHT, 12)
+	Input.action_press(&"move_right")
+	while _player.global_position.x < _center(PLATE + Vector2i.RIGHT).x:
+		await _frames(1)
+	await _tap([&"item_a"])
+	for point: Vector2i in [Vector2i(80, 19), Vector2i(80, 15)]:
+		for _i: int in FLIGHT_LIMIT:
+			if _falling() or _near(point):
+				break
+			_head_to(_center(point))
+			await _frames(1)
+	var spent: float = (Clock.tick - int(plate.get("_press_tick"))) / 60.0
+	_release_all()
+	print("  passarela: da placa à grade em %.1f s, de %.1f" % [spent, plate.hold_time])
+	_expect("passarela: a grade verde espera o voo", _near(Vector2i(80, 15)))
+
+
+## A torrinha do coração, na ponte quebrada: do meio do cais dela, o foguete abre a muralha de
+## ferro sem ferir quem atira.
+func _check_rocket() -> void:
 	Loadout.assign(&"item_x", Item.Id.BOMB)
 	var wall := _chapter.obstacle_at("7") as IronWall
-	await _go(Vector2i(40, 20), Vector2.UP, RELOAD)
+	wall.take_hit(1, Vector2.UP, Hit.Kind.STRONG_BLAST)
+	_expect("muralha de ferro: a bomba forte não abre", not wall.cleared)
+	await _go(Vector2i(38, 14), Vector2.UP, RELOAD)
+	_player.invulnerable = false
 	var health := _player.health
-	await _launch()
+	await _tap([&"item_x"])
 	await _frames(60)
-	_expect(
-		"bazuca: do outro lado do abismo, abre a torrinha",
-		wall != null and wall.cleared and _player.health == health
-	)
-
-
-## As três tochas da porta do rei: do píer, em (47, 36), a bola de fogo não acende as três,
-## e o cone do lança-chamas acende.
-func _check_torches() -> void:
-	Loadout.assign(&"item_y", Item.Id.FIRE)
-	Loadout.assign(&"item_a", Item.Id.FAN)
-	var torches := _in_chapter(TimedTorch)
-	await _go(Vector2i(47, 36), Vector2.LEFT, RELOAD)
-	await _tap([&"item_y"])
-	await _frames(60)
-	var lit := torches.filter(func(torch: TimedTorch) -> bool: return torch.lit)
-	_expect("tochas: a chama do píer não acende as três", torches.size() == 3 and lit.size() < 3)
-	await _go(Vector2i(47, 36), Vector2.LEFT, RELOAD + 60)
-	await _tap([&"item_y", &"item_a"], 40)
-	await _frames(20)
-	_expect(
-		"tochas: o lança-chamas acende as três juntas",
-		torches.all(func(torch: TimedTorch) -> bool: return torch.held)
-	)
+	_player.invulnerable = true
+	_expect("muralha de ferro: o foguete abre", wall.cleared and _player.health == health)
 
 
 ## O Rei de Ferro, na sala do trono. De armadura, nada o fere.
-## O foguete da bazuca, disparado pelos botões, parte a armadura, e só então
+## O foguete da Bomba x3, disparado pelo botão, parte a armadura, e só então
 ## a espada fere, até o limite da vez. Repete até vencer.
 func _check_boss() -> void:
-	Loadout.assign(&"item_y", Item.Id.FIRE)
 	await _go(Vector2i(54, 26), Vector2.UP, 30)
 	var king := _find(IronKing) as IronKing
 	_expect("chefe: o Rei de Ferro está na sala do trono", king != null)
@@ -300,7 +241,7 @@ func _check_boss() -> void:
 		for _try: int in 3:
 			var side := _free_side(king)
 			await _place(king.global_position + side * 110.0 + Vector2(0.0, -12.0), -side, 2)
-			await _launch()
+			await _tap([&"item_x"])
 			for _i: int in 60:
 				if not king.is_armored():
 					break
@@ -309,7 +250,7 @@ func _check_boss() -> void:
 				broke = true
 				break
 			await _go(Vector2i(48, 27), Vector2.UP, RELOAD)
-		_expect("chefe: o foguete da bazuca parte a armadura", broke and king.is_staggered())
+		_expect("chefe: o foguete parte a armadura", broke and king.is_staggered())
 		if not broke:
 			return
 		_expect("chefe: o foguete sozinho não tira vida", king.health == before)

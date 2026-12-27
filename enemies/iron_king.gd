@@ -2,12 +2,11 @@ class_name IronKing
 extends Boss
 ## Chefe do Castelo final, a dungeon 8 (2026-12-04): o Rei de Ferro, de
 ## armadura inteira, elmo fechado com a coroa e martelo de guerra. É o chefe
-## final do jogo e o exame da bazuca, a combinação da chama com a bomba pela
-## coleira de fusão (items/fusion.gd).
+## final do jogo e o exame da Bomba x3, que é a bazuca (items/rocket_bomb.gd).
 ##
 ## De armadura, nada o fere: espada, chama, chama forte, bomba e bomba forte
-## só o fazem piscar em cinza. Só a explosão pesada do foguete da bazuca
-## (Hit.Kind.HEAVY_BLAST, items/rocket_bomb.gd) parte a armadura. Ele cai de
+## só o fazem piscar em cinza. Só a explosão pesada do foguete
+## (Hit.Kind.HEAVY_BLAST) parte a armadura. Ele cai de
 ## joelhos por stagger_time, sem atacar, e a espada fere. Cada vez sem a
 ## armadura, ele aguenta no máximo exposed_damage_cap de dano e a armadura se
 ## refaz na hora. Sem chegar ao limite, ela volta depois de shell_regrow_time,
@@ -16,7 +15,7 @@ extends Boss
 ## Refeita, a armadura sai em brasa por ember_time, e em brasa nem o foguete a
 ## parte (2026-12-24). O ferro que chia ao esfriar avisa que o foguete já serve. No
 ## limite de dano, ele responde na hora com a pancada.
-## Sem isso, a bazuca recarregava a tempo de o derrubar de novo antes de todo
+## Sem isso, a bomba recarregava a tempo de o derrubar de novo antes de todo
 ## ataque, e ele caía em 15 s sem dar um golpe.
 ##
 ## Os ataques são os do chefe comum (enemies/boss.gd), avisados em amarelo: a
@@ -117,7 +116,7 @@ func is_enraged() -> bool:
 	return health * 2 <= max_health
 
 
-## De armadura, só o foguete da bazuca tem efeito, e ele parte a armadura fria.
+## De armadura, só o foguete da Bomba x3 tem efeito, e ele parte a armadura fria.
 ## Sem ela, só a espada fere, até o limite de dano da vez.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD or _defeated:

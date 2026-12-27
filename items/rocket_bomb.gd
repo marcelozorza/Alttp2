@@ -1,9 +1,9 @@
 class_name RocketBomb
 extends Node2D
-## Bomba voadora da bazuca (coleira de fusão, chama + bomba, decisão de
-## 2026-12-04). Voa reta na direção da frente, como a bola de fogo, com um
-## rastro de fogo e de fumaça, e explode no impacto com algo sólido ou ao fim
-## do alcance, 8 casas.
+## O foguete da Bomba x3, que é a bazuca (Marcelo, 2026-12-27: "A bomba não precisa ficar
+## parada em lugar nenhum"). Sai no botão da bomba e gasta uma carga dela. Voa reto na
+## direção da frente, como a bola de fogo, com um rastro de fogo e de fumaça, e explode no
+## impacto com algo sólido ou ao fim do alcance, 8 casas.
 ##
 ## A explosão é pesada (Hit.Kind.HEAVY_BLAST): raio de 2 casas, 4 vezes o
 ## dano da bomba nos inimigos, empurrão forte, abre tudo o que a bomba e a

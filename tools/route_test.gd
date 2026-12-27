@@ -20,9 +20,9 @@ extends PilotTest
 ## pontos sai de uma busca sobre as casas do mapa, com o estado do jogo naquele
 ## instante (o que é sólido vem da própria física): andar, descer e subir
 ## degrau com a mola, a escada e a queda entre andares, voar sobre o buraco com
-## as orelhas, o voo planado sobre o abismo, o puxão da guia até uma
-## estaca e abrir cada bloqueio com a ferramenta dele (bomba, bomba forte,
-## chama, chama forte, ventarola, bazuca, lança-chamas, chave e chave grande).
+## as orelhas, e sobre o buraco negro com as Orelhas x2, o puxão da guia até uma
+## estaca e abrir cada bloqueio com a ferramenta dele (a bomba, a chama, a ventarola, a chave
+## e a chave grande).
 ## Os mecanismos de sala (guizo roxo, guizo, tocha, cata-vento, placa, bloco) são
 ## passos escritos na rota.
 ##
@@ -40,9 +40,9 @@ extends PilotTest
 ## projeto.
 
 ## Classes de casa para a busca.
-enum Cell { SOLID, FLOOR, HOLE, DROP, ABYSS, OBSTACLE, LEDGE }
+enum Cell { SOLID, FLOOR, HOLE, DROP, BLACK_HOLE, OBSTACLE, LEDGE }
 ## Passos de um caminho.
-enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, GLIDE, LEASH, OPEN, STAIRS, FALL }
+enum Move { WALK, LEDGE_UP, LEDGE_DOWN, FLY, LEASH, OPEN, STAIRS, FALL }
 
 const CHAPTERS: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8]
 
@@ -53,18 +53,19 @@ const OPENERS := {
 	ChapterMap.Block.ICE: [Item.Id.FIRE],
 	ChapterMap.Block.THICK_ICE: [Item.Id.STRONG_FIRE],
 	ChapterMap.Block.FIRE_WALL: [Item.Id.FAN],
-	ChapterMap.Block.IRON_WALL: [Item.Id.FUSION, Item.Id.FIRE, Item.Id.BOMB],
-	ChapterMap.Block.ETERNAL_ICE: [Item.Id.FUSION, Item.Id.FIRE, Item.Id.FAN],
+	ChapterMap.Block.IRON_WALL: [Item.Id.HEAVY_BOMB],
+	ChapterMap.Block.ETERNAL_ICE: [Item.Id.FIERCE_FIRE],
 	ChapterMap.Block.LOCKED: [],
 	ChapterMap.Block.BOSS_DOOR: [Item.Id.BOSS_KEY],
 }
 const REPLANS := 4
-const GLIDE_CELLS := 12
 const LEASH_CELLS := 7
 ## Em chão firme com menos ticks de voo que isto e mais buraco à frente, o piloto pousa e
 ## voa de novo.
 const LOW_FLIGHT := 150
-## Ticks entre um aperto das orelhas e outro: com a coleira de fusão, o aperto demora a sair.
+## As casas de que quem para de voar cai.
+const PITS: Array[Cell] = [Cell.HOLE, Cell.DROP, Cell.BLACK_HOLE]
+## Ticks entre um aperto das orelhas e outro.
 const EARS_GAP := 10
 
 var _map: ChapterMap
@@ -230,30 +231,27 @@ func _step(step: Array) -> void:
 			# O quarto argumento, se houver, encurta a espera: a corrida até a
 			# grade verde que o frisbee abriu.
 			var wait: int = step[3] if step.size() > 3 else 90
-			await _act_at(step[1], step[2], [Item.Id.BOOMERANG], 2, wait)
+			await _act_at(step[1], step[2], Item.Id.BOOMERANG, 2, wait)
 		"fire":
-			await _act_at(step[1], step[2], [Item.Id.FIRE], 2, 50)
+			await _act_at(step[1], step[2], Item.Id.FIRE, 2, 50)
 		"flame":
-			# Chama sem esperar a recarga: as tochas de 4 s não esperam.
-			await _act_at(step[1], step[2], [Item.Id.FIRE], 2, 6, false)
+			# As tochas de 4 s não esperam.
+			await _act_at(step[1], step[2], Item.Id.FIRE, 2, 6)
 			# Uma bola de fogo de cada vez: a próxima só sai depois desta.
 			for _i: int in 60:
 				if get_tree().get_first_node_in_group("fireballs") == null:
 					break
 				await _frames(1)
 		"bomb":
-			await _act_at(step[1], step[2], [Item.Id.BOMB], 2, 110)
+			await _act_at(step[1], step[2], Item.Id.BOMB, 2, 110)
 		"blow":
 			# Com o quinto argumento, sopra andando para lá, contra o vento.
 			var against: Vector2i = step[4] if step.size() > 4 else Vector2i.ZERO
 			var pause: int = 20 if against else step[3]
-			await _act_at(step[1], step[2], [Item.Id.FAN], step[3], pause, true, against)
-		"jet":
-			var flame := [Item.Id.FUSION, Item.Id.FAN, Item.Id.FIRE]
-			await _act_at(step[1], step[2], flame, step[3], 20)
+			await _act_at(step[1], step[2], Item.Id.FAN, step[3], pause, against)
 		"leash":
 			var pause: int = step[3] if step.size() > 3 else 90
-			await _act_at(step[1], step[2], [Item.Id.LEASH], 2, pause)
+			await _act_at(step[1], step[2], Item.Id.LEASH, 2, pause)
 		"sword":
 			await _sword_at(step[1], step[2])
 		"push":
@@ -379,18 +377,12 @@ func _leg_to(cells: Array, what: String) -> void:
 	_leg(what, reached, _why)
 
 
-## Vai à casa, vira para a direção e usa o item (ou a combinação) pelo botão,
-## segurando-o por hold ticks, e espera wait ticks.
+## Vai à casa, vira para a direção e usa o item pelo botão, segurando-o por hold ticks, e
+## espera wait ticks.
 func _act_at(
-	cell: Vector2i,
-	dir: Vector2i,
-	items: Array,
-	hold: int,
-	wait: int,
-	full := true,
-	against := Vector2i.ZERO
+	cell: Vector2i, dir: Vector2i, id: int, hold: int, wait: int, against := Vector2i.ZERO
 ) -> void:
-	var what := "%s em %s para %s" % [_item_names(items), cell, dir]
+	var what := "%s em %s para %s" % [Item.Id.keys()[id], cell, dir]
 	var reached := await _travel([cell])
 	if not reached:
 		_teleport_near([cell])
@@ -398,7 +390,7 @@ func _act_at(
 	_player.facing = Vector2(dir)
 	if against:
 		Input.action_press(_action_for(against))
-	await _use(items, hold, full)
+	await _use(id, hold)
 	if against:
 		Input.action_release(_action_for(against))
 	await _frames(wait)
@@ -465,54 +457,21 @@ func _expect_open(cell: Vector2i, kind: ChapterMap.Block) -> void:
 	)
 
 
-func _item_names(items: Array) -> String:
-	var names: Array[String] = []
-	for id: int in items:
-		names.append(Item.Id.keys()[id])
-	return "+".join(names)
-
-
-## Aperta os botões dos itens juntos por hold ticks.
-func _use(items: Array, hold: int, full := true) -> void:
-	var actions: Array[StringName] = []
-	for i: int in items.size():
-		var id: int = items[i]
-		if id == Item.Id.FUSION or id == Item.Id.BOSS_KEY:
-			continue
-		var action: StringName = Loadout.SLOTS[actions.size()]
-		Loadout.assign(action, id)
-		actions.append(action)
-	await _wait_charges(items, full)
-	for action: StringName in actions:
-		Input.action_press(action)
-	await _frames(hold)
-	for action: StringName in actions:
-		Input.action_release(action)
-
-
-## Espera a recarga da chama e da bomba, se o uso pedir. Sem full, basta
-## uma carga da chama.
-func _wait_charges(items: Array, full := true) -> void:
+## Aperta o botão do item por hold ticks, com uma carga pelo menos.
+func _use(id: int, hold: int) -> void:
+	Loadout.assign(Loadout.SLOTS[0], id)
 	for _i: int in 300:
-		var loaded := true
-		if Item.Id.FIRE in items:
-			# A chama sozinha gasta uma carga, e as tochas de tempo não esperam
-			# a recarga toda. As combinações gastam várias.
-			var fire := _player.belt.max_charges(Item.Id.FIRE) if full and items.size() > 1 else 1
-			loaded = _player.belt.charges_left(Item.Id.FIRE) >= fire
-		if Item.Id.BOMB in items:
-			loaded = loaded and _player.belt.charges_left(Item.Id.BOMB) >= 1
-		if loaded:
-			return
+		if _player.belt.charges_left(id) != 0:
+			break
 		await _frames(1)
+	await _hold(Loadout.SLOTS[0], hold)
 
 
-## Espera o frisbee, a guia e o voo planado voltarem.
+## Espera o frisbee e a guia voltarem.
 func _settle_tools() -> void:
 	for _i: int in 240:
 		var busy := (
 			Leash.is_out(_player)
-			or Fusion.is_gliding(_player)
 			or get_tree().get_first_node_in_group("boomerangs") != null
 			or _falling()
 		)
@@ -600,8 +559,8 @@ func _classify(cell: Vector2i, space: PhysicsDirectSpaceState2D) -> Cell:
 		kind = Cell.HOLE
 	elif character == MapLegend.DROP:
 		kind = Cell.DROP
-	elif character == MapLegend.ABYSS:
-		kind = Cell.ABYSS
+	elif character == MapLegend.BLACK_HOLE:
+		kind = Cell.BLACK_HOLE
 	elif ChapterMap.is_slot(character):
 		kind = _classify_slot(character, cell)
 	else:
@@ -639,12 +598,13 @@ func _is_tall(cell: Vector2i) -> bool:
 func _moves(cell: Vector2i, flying: bool) -> Array:
 	var result: Array = []
 	var ears := _player.has_tool(Item.Id.EARS)
+	var soars := _player.has_tool(Item.Id.STRONG_EARS)
 	for dir: Vector2i in DIRS:
 		var next := cell + dir
 		var kind: int = _grid.get(next, Cell.SOLID)
 		if kind == Cell.FLOOR:
 			result.append([next, 3 if flying else 1, Move.FLY if flying else Move.WALK, dir])
-		elif kind in [Cell.HOLE, Cell.DROP] and ears:
+		elif kind in PITS and (soars if kind == Cell.BLACK_HOLE else ears):
 			result.append([next, 3, Move.FLY, dir])
 		if flying:
 			continue
@@ -674,15 +634,6 @@ func _moves(cell: Vector2i, flying: bool) -> Array:
 			var landing := _leash_landing(cell, dir)
 			if landing != ChapterMap.NO_CELL:
 				result.append([landing, 6, Move.LEASH, dir])
-	if (
-		_player.has_tool(Item.Id.FUSION)
-		and _player.has_tool(Item.Id.EARS)
-		and _player.has_tool(Item.Id.FAN)
-	):
-		for dir: Vector2i in DIRS:
-			var landing := _glide_landing(cell, dir)
-			if landing != ChapterMap.NO_CELL:
-				result.append([landing, 8, Move.GLIDE, dir])
 	return result
 
 
@@ -698,7 +649,7 @@ func _leash_landing(cell: Vector2i, dir: Vector2i) -> Vector2i:
 	for k: int in range(1, LEASH_CELLS + 1):
 		var next := cell + dir * k
 		var kind: int = _grid.get(next, Cell.SOLID)
-		if kind == Cell.HOLE or kind == Cell.ABYSS or _map.railed.has(next):
+		if kind == Cell.HOLE or _map.railed.has(next):
 			gap = true
 			continue
 		if kind == Cell.FLOOR:
@@ -707,23 +658,6 @@ func _leash_landing(cell: Vector2i, dir: Vector2i) -> Vector2i:
 			var landing := next - dir
 			return landing if _grid.get(landing) == Cell.FLOOR else ChapterMap.NO_CELL
 		break
-	return ChapterMap.NO_CELL
-
-
-## Casa em que o voo planado acaba, ou NO_CELL: depois de cruzar buraco ou
-## abismo, a primeira casa firme, a até 12 casas. Sem buraco no caminho, não
-## vale: andar basta.
-func _glide_landing(cell: Vector2i, dir: Vector2i) -> Vector2i:
-	var gap := false
-	for k: int in range(1, GLIDE_CELLS + 1):
-		var next := cell + dir * k
-		var kind: int = _grid.get(next, Cell.SOLID)
-		if kind == Cell.HOLE or kind == Cell.ABYSS:
-			gap = true
-		elif kind == Cell.FLOOR and gap:
-			return next
-		elif kind != Cell.FLOOR:
-			break
 	return ChapterMap.NO_CELL
 
 
@@ -754,8 +688,7 @@ func _plan(targets: Array[Vector2i]) -> Array:
 				var next: Vector2i = move[0]
 				if _avoided.has(next):
 					continue
-				var above_pit: bool = _grid[next] in [Cell.HOLE, Cell.DROP]
-				var next_flying: bool = move[2] == Move.FLY and above_pit
+				var next_flying: bool = move[2] == Move.FLY and _grid[next] in PITS
 				var next_key := [next, next_flying]
 				var total: int = index + move[1] + (12 if _windy.has(next) else 0)
 				if total < cost.get(next_key, 1 << 30):
@@ -820,8 +753,6 @@ func _follow(path: Array) -> bool:
 				ok = await _ledge_up(cell, dir)
 			Move.OPEN:
 				ok = await _open(cell, dir)
-			Move.GLIDE:
-				ok = await _glide(cell, dir)
 			Move.LEASH:
 				ok = await _leash(cell, dir)
 			Move.STAIRS, Move.FALL:
@@ -943,7 +874,7 @@ func _steer_both(offset: Vector2) -> void:
 
 ## Voa quando o caminho, daqui a pouco, passa por buraco, e pousa quando ele acaba.
 func _mind_flight(path: Array, index: int) -> void:
-	const FLOWN := MapLegend.HOLE + MapLegend.DROP
+	const FLOWN := MapLegend.HOLE + MapLegend.DROP + MapLegend.BLACK_HOLE
 	var slot := Loadout.slot_of(Item.Id.EARS)
 	if not slot.is_empty() and Input.is_action_pressed(slot):
 		Input.action_release(slot)
@@ -975,7 +906,7 @@ func _stop_flying() -> void:
 		_release_all()
 		await _frames(1)
 		await _hold(Loadout.slot_of(Item.Id.EARS), 2)
-		await _frames(ceili(_player.belt.ears.lift_height))
+		await _frames(ceili(_player.belt.ears.strong_height))
 
 
 ## Pousa, se ele está voando.
@@ -1021,20 +952,20 @@ func _open(cell: Vector2i, dir: Vector2i) -> bool:
 	_player.facing = Vector2(dir)
 	match block:
 		ChapterMap.Block.CRACKED, ChapterMap.Block.BOARDED:
-			await _use([Item.Id.BOMB], 2)
+			await _use(Item.Id.BOMB, 2)
 			await _frames(110)
 		ChapterMap.Block.ICE, ChapterMap.Block.THICK_ICE:
-			await _use([Item.Id.FIRE], 2)
+			await _use(Item.Id.FIRE, 2)
 			await _frames(60)
 		ChapterMap.Block.FIRE_WALL:
-			await _use([Item.Id.FAN], 50)
+			await _use(Item.Id.FAN, 50)
 			await _frames(10)
 		ChapterMap.Block.IRON_WALL:
-			await _use([Item.Id.FIRE, Item.Id.BOMB], 3)
+			await _use(Item.Id.BOMB, 2)
 			await _frames(70)
 		ChapterMap.Block.ETERNAL_ICE:
-			await _use([Item.Id.FIRE, Item.Id.FAN], GameMath.ticks(EternalIce.SCORCH_TIME) + 10)
-			await _frames(50)
+			await _use(Item.Id.FIRE, 2)
+			await _frames(20 + EternalIce.HEAT_TICKS + EternalIce.ETERNAL_MELT_TICKS)
 		ChapterMap.Block.LOCKED, ChapterMap.Block.BOSS_DOOR:
 			var action := _action_for(dir)
 			await _hold(action, 20)
@@ -1066,35 +997,10 @@ func _change_floor(cell: Vector2i, dir: Vector2i) -> bool:
 	return true
 
 
-func _glide(cell: Vector2i, dir: Vector2i) -> bool:
-	# No meio da casa: rente à parede, a quina seguinte prende o voo.
-	for _i: int in 12:
-		var aside := (
-			(_center(_here()) - _player.global_position) * Vector2(absi(dir.y), absi(dir.x))
-		)
-		if aside.length() <= DEADZONE:
-			break
-		_steer_both(aside)
-		await _frames(1)
-	await _stop()
-	_player.facing = Vector2(dir)
-	await _use([Item.Id.EARS, Item.Id.FAN], 2)
-	await _frames(6)
-	await _settle_tools()
-	await _frames(10)
-	if _falling() or _here() != cell:
-		_why = "o voo planado para %s acabou em %s" % [cell, _here()]
-		if _falling():
-			_falls += 1
-			await _frames(40)
-		return false
-	return true
-
-
 func _leash(cell: Vector2i, dir: Vector2i) -> bool:
 	await _stop()
 	_player.facing = Vector2(dir)
-	await _use([Item.Id.LEASH], 2)
+	await _use(Item.Id.LEASH, 2)
 	await _frames(4)
 	await _settle_tools()
 	await _frames(6)

@@ -21,7 +21,7 @@
 # - map: a patinha de sala limpa nos dois mapas, nas oito dungeons, e os andares da torre.
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
-# - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.
+# - boomerang, fan, ears, leash e upgrades: cada item, na bancada dele.
 # - loadout: os cinco botões de item, com o L e o R, e para onde vai o item achado.
 # - crate: cada caixote com osso das nove dungeons quebra com um golpe e tem um osso.
 # - reveal: o que abre se vê abrir. Fora da tela, a câmera vai mostrar a grade e volta.

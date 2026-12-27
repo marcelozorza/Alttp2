@@ -124,12 +124,7 @@ func fall(delta: float) -> void:
 		_landing = &"land"
 
 
-## A poeira de quem sai do chão sem pular, no voo planado.
-func kick_dust() -> void:
-	_raise_dust(TOUCHDOWN)
-
-
-## Volta ao chão de quem voava, das orelhas ou do voo planado, no tick em que as patas encostam.
+## Volta ao chão de quem voava com as orelhas, no tick em que as patas encostam.
 func touch_down() -> void:
 	if not _player.is_dead():
 		_touch(TOUCHDOWN, &"land")

@@ -9,7 +9,8 @@ extends MomentumBody
 ##
 ## A bomba forte (strong) é a mesma bomba com a explosão forte, que abre a
 ## parede rachada com tábua e causa o dobro do dano nos inimigos. O raio e o
-## dano no personagem são os mesmos. Ela e a explosão dela são vermelhas.
+## dano no personagem são os mesmos. Ela e a explosão dela são vermelhas. A Bomba x3
+## não fica no chão: é um foguete (items/rocket_bomb.gd).
 
 const SHEET := preload("res://art/bomb.res")
 const SIZE := Vector2(16.0, 12.0)

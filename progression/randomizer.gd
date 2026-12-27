@@ -13,7 +13,7 @@ class_name Randomizer
 ##
 ## Os itens de progressão sorteados são os de PROGRESSION que aparecem nos
 ## baús da distribuição linear: uma dungeon nova que entra em SOURCES com um
-## item novo no baú, como a coleira de fusão, entra no sorteio sem mudar nada
+## item novo no baú, como a guia retrátil, entra no sorteio sem mudar nada
 ## aqui, desde que a lógica (progression/chapter_logic.gd) conheça o que o
 ## item abre.
 ##
@@ -35,8 +35,8 @@ const MAX_SEED := 999999
 ## Tentativas de preencher antes de desistir e usar a distribuição linear.
 const MAX_ATTEMPTS := 100
 ## Itens que a seed pode embaralhar entre as dungeons, se estiverem em algum
-## baú da distribuição linear: as ferramentas, as melhorias e a coleira de
-## fusão. A espada forte não abre nada e vai com os corações.
+## baú da distribuição linear: as ferramentas e as melhorias.
+## A espada forte não abre nada e vai com os corações.
 const PROGRESSION := [
 	Item.Id.BOMB,
 	Item.Id.FIRE,
@@ -48,7 +48,9 @@ const PROGRESSION := [
 	Item.Id.FAN,
 	Item.Id.EARS,
 	Item.Id.LEASH,
-	Item.Id.FUSION,
+	Item.Id.STRONG_EARS,
+	Item.Id.FIERCE_FIRE,
+	Item.Id.HEAVY_BOMB,
 ]
 
 

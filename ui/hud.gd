@@ -37,17 +37,6 @@ const HALF_CHARGE := Vector2(4.5, 4.5) * ArtTexture.PIXEL
 const FRESH_TICKS := 14
 ## Quanto o ícone desce com o botão apertado.
 const HELD_DROP := Vector2(0.0, 2.0 * ArtTexture.PIXEL)
-## Faísca da coleira de fusão entre dois botões que combinam.
-const SPARK_COLOR := Color("fff4b8")
-const SPARK_CORE := Color("ffffff")
-## Faísca de uma combinação sem carga para sair agora.
-const SPARK_SPENT := Color("5b688b")
-## Até que distância dois botões são vizinhos e, nos outros pares, do meio de um botão à
-## faísca na beira dele.
-const NEIGHBORS := 50.0
-const SPARK_REACH := 19.0
-## Meia largura e meia altura do L e do R, com a mesma folga até a faísca.
-const SHOULDER_REACH := Vector2(21.0, 13.0)
 ## Tamanho da barra do capítulo, a largura toda da tela.
 const BAR_SIZE := Vector2(Stage.SCREEN.x, CameraFollow.HUD_HEIGHT)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
@@ -364,7 +353,7 @@ func _draw_key(panel: HudPanel, id: int, middle: Vector2, state: Array, tint: Co
 		HudCount.TWINKLE.draw(panel, state[2], ArtTexture.pixel(center + GLINT_AT))
 
 
-## O que os botões mostram: a espada, os itens e as faíscas.
+## O que os botões mostram: a espada e os itens.
 func _buttons_state(player: Player) -> Array:
 	var slots: Array[Array] = []
 	for action: StringName in Loadout.SLOTS:
@@ -375,7 +364,6 @@ func _buttons_state(player: Player) -> Array:
 		player.sword.is_locked(),
 		player.has_tool(Item.Id.STRONG_SWORD),
 		slots,
-		_sparks_state(player),
 	]
 
 
@@ -404,9 +392,7 @@ func _slot_state(player: Player, action: StringName) -> Array:
 	]
 
 
-func _draw_buttons(
-	panel: HudPanel, held: bool, locked: bool, strong: bool, slots: Array, sparks: Array
-) -> void:
+func _draw_buttons(panel: HudPanel, held: bool, locked: bool, strong: bool, slots: Array) -> void:
 	if _buttons_of.has(&"attack"):
 		var sword_center := _draw_button(panel, "", _center_of(&"attack"), held)
 		ToolIcons.draw_sword(panel, sword_center, locked)
@@ -415,8 +401,6 @@ func _draw_buttons(
 			ToolIcons.draw(panel, Item.Id.STRONG_SWORD, sword_center)
 	for slot: Array in slots:
 		_draw_slot.callv([panel] + slot)
-	for spark: Array in sparks:
-		_draw_spark(panel, spark[0], spark[1], spark[2])
 
 
 ## O botão, em cima ou apertado, e devolve o meio dele, que desce quando apertado.
@@ -475,47 +459,6 @@ func _draw_select_hint(panel: HudPanel, id: int, glow: int) -> void:
 		Fonts.SMALL_SIZE,
 		MenuKit.TEXT
 	)
-
-
-## Com a coleira de fusão, uma pequena faísca entre cada dois botões cujos
-## itens combinam (items/fusion.gd): o meio, o tamanho e se há carga. Pisca
-## devagar, para não chamar demais. Sem carga para a combinação (a bazuca pede
-## 3 chamas e 1 bomba), a faísca fica apagada e parada.
-func _sparks_state(player: Player) -> Array[Array]:
-	var sparks: Array[Array] = []
-	for pair: Array in Fusion.slot_combos(player):
-		if _buttons_of.has(pair[0]) and _buttons_of.has(pair[1]):
-			var charged := Fusion.combo_ready(player, pair[2])
-			var arm := 3.0 if charged and posmod(Clock.tick, 40) < 20 else 2.0
-			for middle: Vector2 in _spark_places(pair[0], pair[1]):
-				sparks.append([middle.floor(), arm, charged])
-	return sparks
-
-
-## No meio de dois botões vizinhos. Entre dois que têm outro no caminho, uma na beira de
-## cada um, do lado do par.
-func _spark_places(one: StringName, other: StringName) -> Array[Vector2]:
-	var here := _center_of(one)
-	var there := _center_of(other)
-	if here.distance_to(there) < NEIGHBORS:
-		return [(here + there) / 2.0]
-	var way := here.direction_to(there)
-	return [here + way * _rim_of(one, way), there - way * _rim_of(other, way)]
-
-
-## Do meio do botão à faísca na beira dele, para o lado de way.
-func _rim_of(action: StringName, way: Vector2) -> float:
-	if _letter_of(action).is_empty():
-		return SPARK_REACH
-	var reach := SHOULDER_REACH / way.abs()
-	return minf(reach.x, reach.y)
-
-
-func _draw_spark(panel: HudPanel, middle: Vector2, arm: float, charged: bool) -> void:
-	var color := SPARK_COLOR if charged else SPARK_SPENT
-	panel.draw_rect(Rect2(middle - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), color)
-	panel.draw_rect(Rect2(middle - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), color)
-	panel.draw_rect(Rect2(middle, Vector2.ONE), SPARK_CORE if charged else color)
 
 
 ## As cargas, do lado de fora do botão: de pé nos lados, e deitadas em cima e embaixo. As

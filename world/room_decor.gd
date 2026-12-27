@@ -623,7 +623,7 @@ func is_bare(place: Rect2) -> bool:
 
 
 ## A sala do chefe leva a peça grande dele na parede do fundo, na direção da do chão: de
-## pé ou, onde a parede dá para o abismo, presa nela. A que não couber fica de fora.
+## pé ou, onde a parede dá para o vão, presa nela. A que não couber fica de fora.
 func _host_boss() -> void:
 	var y := area.position.y
 	var middle := area.position.x + area.size.x / 2.0

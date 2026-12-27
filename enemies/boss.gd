@@ -194,7 +194,7 @@ func _breaks_shell(kind: Hit.Kind) -> bool:
 	if stone_shell:
 		return Hit.is_blast(kind)
 	if thick_shell:
-		return kind == Hit.Kind.STRONG_FIRE
+		return Hit.is_strong_fire(kind)
 	return Hit.is_fire(kind)
 
 

@@ -7,11 +7,11 @@ class_name Hit
 ## A explosão forte, da bomba forte, segue a mesma regra: faz tudo o que a
 ## explosão comum faz e ainda abre a parede rachada com tábua.
 ##
-## A explosão pesada, da bazuca da coleira de fusão (items/fusion.gd,
-## 2026-12-04), faz tudo o que a explosão forte faz, causa 4 vezes o dano da
-## bomba e é a única que abre a muralha de ferro.
+## O fogo e a explosão de terceiro grau, do Fogo x3 e da Bomba x3 (2026-12-27), fazem tudo o
+## que os de antes fazem. Só o fogo feroz derrete o gelo eterno, e só a explosão pesada, do
+## foguete da Bomba x3, abre a muralha de ferro e parte a armadura do Rei de Ferro.
 
-enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST }
+enum Kind { SWORD, FIRE, STRONG_FIRE, BLAST, SHOCKWAVE, STRONG_BLAST, HEAVY_BLAST, FIERCE_FIRE }
 
 ## Clarões sobre o desenho do personagem (world/lighting/body.gdshader), iguais para
 ## todos. A transparência é a força: 0 deixa o desenho como é, 1 troca todas
@@ -38,9 +38,14 @@ static func tiredness(share: float) -> Color:
 	return Color(TIRED_FLASH, lerpf(EDGE, TIRED_FLASH.a, share)) if share > 0.0 else NO_FLASH
 
 
-## Diz se o golpe é fogo, comum ou forte.
+## Diz se o golpe é fogo, de qualquer grau.
 static func is_fire(kind: Kind) -> bool:
-	return kind == Kind.FIRE or kind == Kind.STRONG_FIRE
+	return kind == Kind.FIRE or is_strong_fire(kind)
+
+
+## Diz se o golpe é fogo forte ou feroz: derrete o gelo grosso.
+static func is_strong_fire(kind: Kind) -> bool:
+	return kind == Kind.STRONG_FIRE or kind == Kind.FIERCE_FIRE
 
 
 ## Diz se o golpe é explosão, comum, forte ou pesada.
@@ -54,12 +59,13 @@ static func is_strong_blast(kind: Kind) -> bool:
 
 
 ## Multiplicador de dano de um alvo para o tipo de golpe, a partir dos
-## multiplicadores dele. A onda de choque nunca fere inimigos, a explosão
-## forte causa o dobro da comum e a pesada, da bazuca, o quádruplo.
+## multiplicadores dele. A onda de choque nunca fere inimigos, a explosão forte causa o
+## dobro da comum e a pesada, o quádruplo, e o fogo feroz soma o comum e o forte.
 static func factor(kind: Kind, sword: int, fire: int, strong_fire: int, blast: int) -> int:
 	var damage := {
 		Kind.FIRE: fire,
 		Kind.STRONG_FIRE: strong_fire,
+		Kind.FIERCE_FIRE: fire + strong_fire,
 		Kind.BLAST: blast,
 		Kind.STRONG_BLAST: blast * 2,
 		Kind.HEAVY_BLAST: blast * 4,

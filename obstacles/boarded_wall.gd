@@ -1,8 +1,8 @@
 class_name BoardedWall
 extends CrackedWall
 ## Parede rachada com tábuas pregadas. A bomba comum só a faz tremer: as
-## tábuas seguram a parede. Só a explosão da bomba forte (ou a da bazuca, que
-## faz tudo o que ela faz) abre a passagem.
+## tábuas seguram a parede. Só a explosão da bomba forte, ou a da Bomba x3, que faz
+## tudo o que ela faz, abre a passagem.
 
 const BOARDS := preload("res://art/boards.res")
 

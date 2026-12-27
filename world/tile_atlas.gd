@@ -59,11 +59,11 @@ const LOW_FOOT_ENDS := Vector2i(20, 7)
 const ISLET_FLOOR := Vector2i(20, 2)
 const BRINKS := Vector2i(22, 12)
 const BRINK_WIDTH := 18.0 * ArtTexture.PIXEL
-## A parede do abismo, que a luz dele pega no pé: a do norte e, a partir de ABYSS_BRINKS, quatro
+## A parede do buraco negro, que a luz dele pega no pé: a do norte e, desde BLACK_BRINKS, quatro
 ## por linha, as outras peças de Brink que ele usa. Só no castelo final, o único que tem um.
-const ABYSS_FACE := Vector2i(20, 4)
-const ABYSS_BRINKS := Vector2i(20, 5)
-const ABYSS_PIECES: Array[int] = [0, 1, 2, 3, Brink.CORNER, Brink.BEND, Brink.FOOT, 11, 12, 13, 14]
+const BLACK_FACE := Vector2i(20, 4)
+const BLACK_BRINKS := Vector2i(20, 5)
+const BLACK_PIECES: Array[int] = [0, 1, 2, 3, Brink.CORNER, Brink.BEND, Brink.FOOT, 11, 12, 13, 14]
 const CHIPPED: Array[Vector2i] = [Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP, Vector2i.RIGHT]
 const CHIP_COUNT := 2
 ## Um enfeite para cada casa de cada face, na ordem delas.
@@ -250,11 +250,11 @@ static func stamp_end(
 	)
 
 
-## Onde está uma peça das beiras dos buracos, na ordem de Brink. lit pede a do abismo.
+## Onde está uma peça das beiras dos buracos, na ordem de Brink. lit pede a do buraco negro.
 static func brink(piece: int, lit := false) -> Vector2i:
-	var place := ABYSS_PIECES.find(piece) if lit else -1
+	var place := BLACK_PIECES.find(piece) if lit else -1
 	if place >= 0:
-		return ABYSS_BRINKS + Vector2i(place % PATTERN, place / PATTERN)
+		return BLACK_BRINKS + Vector2i(place % PATTERN, place / PATTERN)
 	return BRINKS + Vector2i(piece % 2, piece / 2)
 
 

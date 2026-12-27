@@ -33,10 +33,10 @@ const GRID: Array[int] = [
 	Item.Id.FAN,
 	Item.Id.EARS,
 	Item.Id.LEASH,
-	Item.Id.FUSION,
+	Item.Id.STRONG_SWORD,
 ]
 ## Itens passivos: aparecem na grade, mas não vão para botão.
-const PASSIVE: Array[int] = [Item.Id.FUSION]
+const PASSIVE: Array[int] = [Item.Id.STRONG_SWORD]
 const GRID_COLUMNS := 4
 
 ## Item de cada ação de botão. NONE deixa o botão vazio.

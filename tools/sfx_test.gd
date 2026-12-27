@@ -15,7 +15,7 @@ extends PlayTest
 const BENCH := "res://tools/bench/bench_data.gd"
 const LEASH_BENCH := "res://tools/bench/leash_bench_data.gd"
 const FLOORS_BENCH := "res://tools/bench/floors_data.gd"
-const FUSION_BENCH := "res://tools/bench/fusion_bench_data.gd"
+const UPGRADES_BENCH := "res://tools/bench/upgrades_bench_data.gd"
 const RECIPES := "res://tools/sfx.py"
 const PLAYER := "res://audio/sfx.gd"
 const ENEMIES := "res://enemies/"
@@ -82,7 +82,7 @@ func _run() -> void:
 	await _open_bench(LEASH_BENCH)
 	await _check_block()
 	_chapter.free()
-	await _open_bench(FUSION_BENCH)
+	await _open_bench(UPGRADES_BENCH)
 	await _check_ice()
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
@@ -645,20 +645,15 @@ func _check_lava() -> void:
 	trail.free()
 
 
-## O gelo eterno estala quando começa a tremer no lança-chamas, e cala se o fogo para antes.
+## O gelo eterno estala enquanto esquenta, e cala quando cede.
 func _check_ice() -> void:
 	var ice := _chapter.obstacle_at("2") as EternalIce
 	await _place(_center(Vector2i(34, 4)))
-	var melting := GameMath.ticks(EternalIce.SCORCH_TIME)
-	for ticks: int in [melting - 10, melting]:
-		_listen()
-		for _i: int in ticks:
-			ice.scorch()
-			await _frames(1)
-		_expect("gelo eterno que treme", _heard.count(&"ice_strain") == 1)
-		await _frames(3)
-		_expect("sem fogo, ele cala", not _is_playing(&"ice_strain"))
-	await _expect_heard("e cede", [&"ice_melt"])
+	_listen()
+	ice.take_hit(1, Vector2.RIGHT, Hit.Kind.FIERCE_FIRE)
+	await _frames(EternalIce.HEAT_TICKS + 4)
+	_expect("cedendo, ele cala", not _is_playing(&"ice_strain"))
+	await _expect_heard("gelo eterno que cede", [&"ice_strain", &"ice_melt"])
 
 
 ## O botão que abre um menu também o fecha, e cada um dos dois soa. O Continuar soa uma vez.

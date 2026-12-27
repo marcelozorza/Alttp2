@@ -1,5 +1,5 @@
 class_name Blast
-## Explosão, a mesma para a bomba, a bomba forte e a bazuca: atinge tudo num
+## Explosão, a mesma para a bomba, a bomba forte e o foguete da Bomba x3: atinge tudo num
 ## raio, empurra os corpos pela física e mostra a bola de fogo, com o clarão, o
 ## tremor da tela e a fuligem no chão.
 

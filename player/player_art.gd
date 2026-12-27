@@ -372,15 +372,12 @@ func _pose_swing() -> bool:
 	return _pose(&"swing", _sword.swing_tick())
 
 
-## Planando, soprando, com a guia fora ou batendo as orelhas, que seguem a pressa das
+## Soprando, com a guia fora ou batendo as orelhas, que seguem a pressa das
 ## batidas (items/ears.gd).
 func _pose_tool() -> bool:
-	if Fusion.is_gliding(_player):
-		return _pose(&"glide", Clock.tick)
-	if Fusion.holds(_player) or HandFan.holds(_player):
-		var clip := &"stream" if Fusion.holds(_player) else &"blow"
-		_fanned = _fanned + 1 if _clip == clip else 0
-		return _pose(clip, _fanned)
+	if HandFan.holds(_player):
+		_fanned = _fanned + 1 if _clip == &"blow" else 0
+		return _pose(&"blow", _fanned)
 	var leash := Leash.of(_player)
 	if leash:
 		_toward = leash.direction

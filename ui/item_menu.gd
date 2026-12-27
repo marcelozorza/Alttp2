@@ -9,17 +9,12 @@ extends CanvasLayer
 ## A grade é uma caixa de madeira (tools/pixel/case.py), e as divisões dos itens
 ## ainda não achados ficam no escuro, sem revelar nada. O item do cursor sobe e
 ## desce, e a letra do botão dele fica na quina da divisão. Embaixo da caixa vêm o
-## nome do item do cursor e os cinco botões de item, com o que cada um leva. Com a
-## coleira de fusão, o painel cresce e lista
-## embaixo dos botões cada combinação cujos dois itens o Giorgino tem, uma por
-## linha (items/fusion.gd): em amarelo, com os botões que a disparam, quando os
-## dois itens estão nos botões ("Y+X juntos: Bazuca"), e apagada, com o que
-## falta fazer, quando não estão ("Bazuca: Chama e Bomba nos botões").
+## nome do item do cursor e os cinco botões de item, com o que cada um leva. A última
+## divisão é a da espada forte, que não vai para botão.
 ##
-## O menu não abre no meio de um item que dura (voando com as orelhas, no voo
-## planado, no lança-chamas, soprando, com a guia fora ou caindo): o botão só
-## faz o som de batida. Trocar o item do botão no meio do voo derrubava o
-## Giorgino no buraco ao fechar o menu.
+## O menu não abre no meio de um item que dura (voando com as orelhas, soprando, com a guia
+## fora ou caindo): o botão só faz o som de batida. Trocar o item do botão no meio do voo
+## derrubava o Giorgino no buraco ao fechar o menu.
 
 const SHADE := Color(0.03, 0.03, 0.05, 0.78)
 const CASE := preload("res://art/ui_case.res")
@@ -34,12 +29,11 @@ const CELL := 52.0
 const GAP := 8.0
 const RAIL := 14.0
 const PANEL_SIZE := Vector2(376.0, 266.0)
-## O que cada parte dista do alto do painel: a caixa, a base do nome do item, o meio
-## dos botões e a base da primeira combinação.
+## O que cada parte dista do alto do painel: a caixa, a base do nome do item e o meio dos
+## botões.
 const CASE_TOP := 42.0
 const NAME_BASE := 204.0
 const SLOTS_MIDDLE := 236.0
-const COMBO_BASE := 274.0
 ## A fila dos botões, na ordem em que estão no controle, com o L e o R nas pontas: quanto cada
 ## um dista do meio do painel e, do meio de um redondo, o lugar da letra. O L e o R já a têm.
 const ROW: Dictionary[StringName, float] = {
@@ -59,12 +53,8 @@ const SHADOW_SHIFT := Vector2(1.3333, 2.6667)
 ## De onde o painel chega e em quanto tempo.
 const SLIDE := Vector2(0.0, 14.0)
 const SLIDE_TIME := 0.16
-## Altura de cada linha de combinação, somada ao painel, e a folga embaixo da
-## última.
-const COMBO_LINE := 16.0
-const COMBO_GAP := 10.0
-## Nome de cada item. O melhorado ganha o mesmo x2 do selo dele.
-const UPGRADED := "%s x2"
+## Nome de cada item. O melhorado ganha o mesmo x2 ou x3 do selo dele.
+const UPGRADED := "%s x%d"
 const NAMES := {
 	Item.Id.BOMB: "Bomba",
 	Item.Id.FIRE: "Chama",
@@ -73,7 +63,7 @@ const NAMES := {
 	Item.Id.FAN: "Ventarola",
 	Item.Id.EARS: "Orelhas de voo",
 	Item.Id.LEASH: "Guia retrátil",
-	Item.Id.FUSION: "Coleira de fusão",
+	Item.Id.STRONG_SWORD: "Espada x2",
 }
 
 var _canvas: Control
@@ -150,7 +140,6 @@ func _try_open() -> void:
 
 func _open(player: Player) -> void:
 	_player = player
-	Fusion.forget_pending(player)
 	Loadout.mark_seen(player.has_tool)
 	get_tree().paused = true
 	Music.set_paused(true)
@@ -169,15 +158,10 @@ func _close() -> void:
 	Sfx.play(&"menu_close")
 
 
-## No meio de um item que dura: flutuando (orelhas, voo planado ou puxão da
-## guia), no lança-chamas, soprando ou com a guia fora.
+## No meio de um item que dura: flutuando (orelhas ou puxão da guia), soprando ou com a
+## guia fora.
 func _busy(player: Player) -> bool:
-	return (
-		player.floating_sources > 0
-		or Leash.is_out(player)
-		or HandFan.holds(player)
-		or Fusion.holds(player)
-	)
+	return player.floating_sources > 0 or Leash.is_out(player) or HandFan.holds(player)
 
 
 ## Move o cursor pela grade, dando a volta nas bordas.
@@ -215,55 +199,22 @@ func _owned(id: int) -> int:
 	return id if _player.has_tool(id) else Item.Id.NONE
 
 
-## Nome curto do item, para a linha da combinação caber no painel.
-func _short(id: int) -> String:
-	return "Orelhas" if id == Item.Id.EARS else NAMES[id]
-
-
 func _draw_menu() -> void:
-	var lines := _combo_lines()
-	var panel := PANEL_SIZE + Vector2(0.0, COMBO_LINE * lines.size())
-	if not lines.is_empty():
-		panel.y += COMBO_GAP
-	var origin := ArtTexture.snap((Stage.SCREEN - panel) / 2.0)
-	Frames.draw(_canvas, &"panel", Rect2(origin, panel))
+	var origin := ArtTexture.snap((Stage.SCREEN - PANEL_SIZE) / 2.0)
+	Frames.draw(_canvas, &"panel", Rect2(origin, PANEL_SIZE))
 	_text("Itens", origin + Vector2(0.0, 34.0), MenuKit.FOCUS, Fonts.TITLE)
 	_draw_case(origin + Vector2((PANEL_SIZE.x - CASE.get_width()) / 2.0, CASE_TOP))
 	var label := _name_of(_owned(Loadout.GRID[_cursor]))
 	_text(label, origin + Vector2(0.0, NAME_BASE), MenuKit.FOCUS)
 	_draw_slots(origin + Vector2(PANEL_SIZE.x / 2.0, SLOTS_MIDDLE))
-	for i: int in lines.size():
-		var line: Array = lines[i]
-		var at := origin + Vector2(0.0, COMBO_BASE + COMBO_LINE * i)
-		_text(line[0], at, MenuKit.FOCUS if line[1] else MenuKit.DISABLED)
 
 
 ## O nome do item do cursor, ou nada numa divisão vazia.
 func _name_of(id: int) -> String:
 	if id == Item.Id.NONE:
 		return ""
-	var upgraded := Item.shown(_player.tool_bits(), id) != id
-	return UPGRADED % NAMES[id] if upgraded else NAMES[id]
-
-
-## Uma linha por combinação cujos dois itens o Giorgino tem, como [texto,
-## nos botões]. Vazio sem a coleira.
-func _combo_lines() -> Array[Array]:
-	var lines: Array[Array] = []
-	var formed := {}
-	for pair: Array in Fusion.slot_combos(_player):
-		formed[pair[2]] = pair
-	for combo: Fusion.Combo in Fusion.owned_combos(_player):
-		var title: String = Fusion.NAMES[combo]
-		if formed.has(combo):
-			var pair: Array = formed[combo]
-			var keys: String = "%s+%s" % [Loadout.SLOT_NAMES[pair[0]], Loadout.SLOT_NAMES[pair[1]]]
-			lines.append(["%s juntos: %s" % [keys, title], true])
-		else:
-			var items: Array = Fusion.PAIRS[combo]
-			var hint := "%s: %s e %s nos botões" % [title, _short(items[0]), _short(items[1])]
-			lines.append([hint, false])
-	return lines
+	var grade := Item.grade(Item.shown(_player.tool_bits(), id))
+	return UPGRADED % [NAMES[id], grade] if grade > 1 else NAMES[id]
 
 
 ## A caixa com o canto em corner: as divisões com item, o que há nelas, o cursor e as
