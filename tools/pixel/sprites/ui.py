@@ -11,6 +11,8 @@ from ..sheet import Sheet, Still
 ICONS = {
     "sword": icons.sword,
     "sword_locked": partial(icons.sword, icons.CURSED),
+    "strong_sword": partial(icons.sword, icons.BLUED),
+    "fierce_sword": partial(icons.sword, icons.GILDED),
     "bomb": icons.bomb,
     "strong_bomb": partial(icons.bomb, item_models.STRONG_IRON),
     "spring": icons.spring,

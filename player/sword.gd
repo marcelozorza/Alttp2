@@ -88,7 +88,10 @@ var direction := Vector2.DOWN
 ## O grau da espada, de 1 a 3 (Item.sword_grade), que decide o dano (POWER) e o desenho dela. A
 ## vida dos inimigos é inteira, então com a x2 um golpe sim, um não, vale 1 a mais: a
 ## cada dois golpes saem 3 de dano no lugar de 2.
-var grade := 1
+var grade := 1:
+	set(value):
+		grade = value
+		(material as ShaderMaterial).set_shader_parameter(&"grade", grade)
 ## Tick do último ataque pedido com a espada travada.
 var denied_tick := NEVER
 ## Para que lado ele segura a espada recuada, ou zero. É onde a carga aparece, e

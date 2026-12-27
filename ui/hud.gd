@@ -394,10 +394,11 @@ func _slot_state(player: Player, action: StringName) -> Array:
 func _draw_buttons(panel: HudPanel, held: bool, locked: bool, grade: int, slots: Array) -> void:
 	if _buttons_of.has(&"attack"):
 		var sword_center := _draw_button(panel, "", _center_of(&"attack"), held)
-		ToolIcons.draw_sword(panel, sword_center, locked)
-		# A espada melhorada mostra o selo x2 ou x3, como os outros itens.
+		# A espada melhorada tem a lâmina da cor dela e o selo x2 ou x3, como os outros itens.
 		if grade > 1 and not locked:
 			ToolIcons.draw(panel, Item.GRADES[Item.Id.STRONG_SWORD][grade - 2], sword_center)
+		else:
+			ToolIcons.draw_sword(panel, sword_center, locked)
 	for slot: Array in slots:
 		_draw_slot.callv([panel] + slot)
 

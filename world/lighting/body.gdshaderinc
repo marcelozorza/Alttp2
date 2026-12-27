@@ -10,6 +10,7 @@
 // A céu aberto, a sombra de uma parede ou de uma árvore passa pelo corpo de quem entra
 // nela. Quem diz onde estão as luzes e o sol é o CastShadows, uma vez por tick.
 
+#include "res://player/blade.gdshaderinc"
 #include "res://world/lighting/lamps.gdshaderinc"
 #include "res://world/lighting/sun.gdshaderinc"
 
@@ -67,6 +68,8 @@ instance uniform float faded = 0.0;
 #endif
 
 #ifndef STILL
+// O grau da espada na pata dele (Sword.grade). De zero a um, a lâmina é de aço, como na folha.
+instance uniform int blade = 0;
 // A água do mundo de fora em quem anda dentro dela (player/wading.gd): a altura dela no mundo,
 // até onde o pelo está molhado, a partir da sola, quanto, e o tick. Zero em tudo é seco e em
 // terra.
@@ -136,6 +139,9 @@ void vertex() {
 }
 
 void fragment() {
+#ifndef STILL
+	COLOR.rgb = forged(COLOR.rgb, blade);
+#endif
 	if (sun != vec2(0.0) && foot.y > 0.0) {
 		float high = max(foot.y - at.y, 0.0);
 		vec2 ray = vec2(at.x, foot.y) + sun * high;
@@ -226,7 +232,7 @@ void fragment() {
 			vec4 seen = texture(TEXTURE, UV + vec2(lean * TEXTURE_PIXEL_SIZE.x, 0.0));
 			float depth = floor(below / DEEP_STEP);
 			float shown = depth < 1.0 ? SEEN.x : (depth < 2.0 ? SEEN.y : (depth < 3.0 ? SEEN.z : SEEN.w));
-			COLOR = vec4(mix(seen.rgb, DEEP_WATER, DROWNED), seen.a * shown);
+			COLOR = vec4(mix(forged(seen.rgb, blade), DEEP_WATER, DROWNED), seen.a * shown);
 		}
 	}
 #endif
