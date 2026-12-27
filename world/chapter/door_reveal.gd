@@ -183,6 +183,9 @@ func _hold(showing: bool) -> void:
 	for view: Node in _views.filter(is_instance_valid):
 		view.process_mode = process_mode
 	_camera.position_smoothing_enabled = not showing
+	# A câmera roda antes daqui no tick, e sem isto a luz ficaria um passo atrás dela.
+	if showing:
+		_camera.force_update_scroll()
 
 
 ## A câmera vai, as grades abrem e a câmera volta.
@@ -207,5 +210,4 @@ func _show() -> void:
 
 func _look(share: float) -> void:
 	_camera.position = _from.lerp(_to, smoothstep(0.0, 1.0, share))
-	# A câmera roda antes daqui no tick, e a luz ficaria um passo atrás dela.
 	_camera.force_update_scroll()

@@ -41,7 +41,7 @@ func _run() -> void:
 		await _check_defeat(doorways[0])
 		_chapter.queue_free()
 		await _frames(4)
-	await _finish_checks("PORTAS DO CHEFE")
+	await _finish_checks("PORTAS")
 
 
 func _say(what: String, passed: bool) -> void:
