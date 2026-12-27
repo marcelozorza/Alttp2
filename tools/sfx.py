@@ -1795,14 +1795,19 @@ def tooth(pitch, seconds, half_life):
 @recipe
 def disc_lock():
     """O frisbee entra no encaixe da parede e trava: a borracha segura o disco, um dente pega e, no
-    tick 6, o ferrolho grande fecha. A chapa canta baixinho si e mi, do tom da luta."""
+    tick 6, o ferrolho grande fecha. O disco ainda gira e perde a rotação em 0,7 s, junto com a música
+    da luta (Music.BRAKE_TIME): dó e sol, do tom dela, que descem até sumir. É o que faz a parada se
+    ouvir nos trechos dela que são só bateria."""
     rubber = mix(burst(0.06, 900.0, 0.012), 0.6 * disc(560.0), 0.7 * weight(92.0, 800.0, 0.14, 0.024))
     bolt = mix(tooth(290.0, 0.26, 0.03), 0.55 * clang(300.0, 0.32, 0.034), 0.6 * wood(118.0, 0.2, 0.032))
-    ring = 0.1 * mix(
-        *(level * tone(pitch, 0.5) * decay(0.5, 0.1) for pitch, level in ((493.88, 1.0), (659.26, 0.8)))
+    speed = ramp(1.0, 0.04, 0.7, "linear")
+    notes = ((261.63, 0.5), (392.0, 0.45), (523.25, 0.4), (784.0, 0.2))
+    spin = low(
+        mix(*(level * tone(pitch * speed, 0.7, "saw") for pitch, level in notes)), 2600.0 * speed + 250.0
     )
+    spin *= 1.0 - np.linspace(0.0, 1.0, len(spin)) ** 3
     return finish(
-        mix(0.8 * rubber, at(0.6 * tooth(410.0, 0.12, 0.014), 0.045), at(mix(1.1 * bolt, ring), 0.105))
+        mix(0.8 * rubber, at(0.6 * tooth(410.0, 0.12, 0.014), 0.045), at(1.1 * bolt, 0.105), 0.38 * spin)
     )
 
 
