@@ -1,6 +1,6 @@
-# Sir Giorgio
+# Sir Giorgino
 
-Sir Giorgio (Giorgino, no código e nos documentos) é um cachorro, e este é o jogo dele: uma aventura vista de cima, original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. São oito dungeons ligadas por um mundo pequeno, cada uma com o seu mapa, o seu item e o seu chefe, e uma dungeon de treino antes delas. Um segundo modo, o randomizado, embaralha os itens entre as dungeons.
+Sir Giorgino (Giorgino, no código e nos documentos) é um cachorro, e este é o jogo dele: uma aventura vista de cima, original, inspirada na jogabilidade de A Link to the Past e nas dungeons dos Zelda 2D. Cada ferramenta é arma e chave. São oito dungeons ligadas por um mundo pequeno, cada uma com o seu mapa, o seu item e o seu chefe, e uma dungeon de treino antes delas. Um segundo modo, o randomizado, embaralha os itens entre as dungeons.
 
 Visão, princípios e decisões estão em [docs/design.md](docs/design.md). O estudo das dungeons de referência e as regras tiradas dele estão em [docs/referencias.md](docs/referencias.md).
 
@@ -12,7 +12,7 @@ Visão, princípios e decisões estão em [docs/design.md](docs/design.md). O es
 
 ## Jogar sem o Godot
 
-A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositório, abra a execução mais recente de **Verificar** com marca verde, desça até **Artifacts** e baixe `giorgino-windows`. Dentro do zip há um só arquivo, com o nome do jogo e a versão, como `sir_giorgio_v0.13.4.exe`: é abrir e jogar. A trilha e os efeitos sonoros vão junto.
+A cada push, o GitHub monta o jogo para Windows. Na aba **Actions** do repositório, abra a execução mais recente de **Verificar** com marca verde, desça até **Artifacts** e baixe `giorgino-windows`. Dentro do zip há um só arquivo, com o nome do jogo e a versão, como `sir_giorgino_v0.13.5.exe`: é abrir e jogar. A trilha e os efeitos sonoros vão junto.
 
 ## Menu
 

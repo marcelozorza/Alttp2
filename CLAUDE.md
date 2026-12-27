@@ -1,6 +1,6 @@
 # Giorgino
 
-Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam Sir Giorgio desde a v0.13.4. O nome é provisório e só aparece no que o jogador vê. O código, os arquivos e os documentos seguem com Giorgino, e o repositório, com o nome antigo, alttp2. Visão, princípios e decisões ficam em `docs/design.md`. Atualize esse documento quando uma decisão for tomada ou mudar.
+Jogo de aventura top-down em Godot 4.7 com GDScript. O herói e o jogo se chamam Sir Giorgino desde a v0.13.5 (Sir Giorgio, na v0.13.4). O Sir só aparece no que o jogador vê. O código, os arquivos e os documentos seguem com Giorgino, e o repositório, com o nome antigo, alttp2. Visão, princípios e decisões ficam em `docs/design.md`. Atualize esse documento quando uma decisão for tomada ou mudar.
 
 ## Convenções
 

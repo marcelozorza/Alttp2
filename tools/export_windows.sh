@@ -1,6 +1,6 @@
 #!/bin/sh
 # Monta o jogo para Windows em build/, com o nome e a versão de project.godot no nome do
-# arquivo (sir_giorgio_v0.13.4.exe) e nas propriedades dele.
+# arquivo (sir_giorgino_v0.13.5.exe) e nas propriedades dele.
 #
 # sh tools/export_windows.sh godot
 set -e
