@@ -1341,7 +1341,7 @@ def split_ice(top, level):
 
 @recipe
 def ice_strain():
-    """Gelo eterno que treme no lança-chamas: três estalos fundos que apressam até ele ceder."""
+    """Gelo eterno que cede ao Fogo x3: três estalos fundos que apressam até ele ceder."""
     return finish(
         mix(
             *(

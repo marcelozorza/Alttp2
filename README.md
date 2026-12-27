@@ -30,11 +30,11 @@ O jogo abre em tela cheia, e F11 ou Alt+Enter alternam entre a tela cheia e a ja
 | I | Castelo | 12 | bomba, chama e mola | Sentinela |
 | II | Geleira | 10 | chama forte | Guardião antigo |
 | III | Ruínas | 10 | mola forte e espada forte | Colosso |
-| IV | Canil | 11 | frisbee e bomba forte | Pantera |
-| V | Moinho | 11 | ventarola | Espantalho em chamas |
-| VI | Torre | 9 | orelhas de voo | Gárgula |
+| IV | Canil | 13 | frisbee e bomba forte | Pantera |
+| V | Moinho | 12 | ventarola | Espantalho em chamas |
+| VI | Torre | 8 | orelhas de voo | Gárgula |
 | VII | Mina | 11 | guia retrátil | Toupeira de broca |
-| VIII | Castelo Final | 13 | coleira de fusão | Rei de Ferro |
+| VIII | Castelo Final | 14 | Orelhas x2, Fogo x3 e Bomba x3 | Rei de Ferro |
 
 Todas têm também corações, que aumentam a vida, chaves pequenas e a chave grande da porta do chefe. Nenhuma ordem de abrir as portas prende o jogador.
 
@@ -67,17 +67,13 @@ Segurar o botão da espada por meio segundo e soltar dá um giro completo, que f
 
 ## Ferramentas
 
-- **Bomba:** fica no chão e explode em 1,5 s. Abre paredes rachadas e também machuca o Giorgino. A espada a empurra. São 2 cargas, que voltam 3 s depois da última. A **bomba forte** abre a parede com tábuas e causa o dobro do dano.
-- **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso.
+- **Bomba:** fica no chão e explode em 1,5 s. Abre paredes rachadas e também machuca o Giorgino. A espada a empurra. São 2 cargas, que voltam 3 s depois da última. A **bomba forte** abre a parede com tábuas e causa o dobro do dano. A **Bomba x3** é uma bazuca: o foguete voa 8 casas e abre tudo, até a muralha de ferro.
+- **Chama:** bola de fogo reta. Derrete gelo, acende tochas e bombas. São 5 cargas, que voltam 3 s depois da última. A **chama forte** é maior e derrete o gelo grosso. O **Fogo x3** derrete até o gelo eterno.
 - **Mola:** pulo vertical, sem limite. No alto do pulo, encostado num degrau e apertando para cima, o Giorgino sobe. Para descer, basta andar contra a face. A **mola forte** pula mais alto e sobe o degrau duplo.
 - **Frisbee:** vai até 6 casas e volta. Aciona guizo e placa de longe, por cima de buraco, deixa tonto o inimigo comum e traz o ossinho de vida. Fica preso por alguns segundos nos encaixes da sala da pantera.
 - **Ventarola:** sopra um cone de 4 casas por até 2 s. Apaga paredes de fogo, gira cata-ventos e empurra bombas e inimigos leves.
-- **Orelhas de voo:** um aperto e o Giorgino voa por até 4 segundos. Outro aperto o faz descer, e em cima de um buraco ele cai. A medalha acima da cabeça mostra o tempo que resta.
+- **Orelhas de voo:** um aperto e o Giorgino voa por até 4 segundos. Outro aperto o faz descer, e em cima de um buraco ele cai. A medalha acima da cabeça mostra o tempo que resta. As **Orelhas x2** voam mais alto e atravessam o buraco negro, que suga quem passa com as comuns.
 - **Guia retrátil:** um gancho de 7 casas. Presa numa estaca, puxa o Giorgino por cima dos buracos. Também puxa o bloco pesado, a caixa e os inimigos leves.
-- **Coleira de fusão:** não vai para botão. Com ela, apertar dois itens juntos faz uma combinação:
-  - **Bazuca**, chama e bomba: uma bomba que voa 8 casas e abre a muralha de ferro. Gasta 1 bomba e 3 chamas.
-  - **Lança-chamas**, ventarola e chama: um cone de fogo que derrete até o gelo eterno.
-  - **Voo planado**, orelhas e ventarola: 12 casas em linha reta, por cima até do abismo.
 - **Espada forte:** cada golpe fere uma vez e meia o de antes.
 
 As melhorias valem assim que são achadas e não ocupam botão.
@@ -90,13 +86,13 @@ As melhorias valem assim que são achadas e não ocupam botão.
 | Parede com tábuas | a mesma, com tábuas pregadas em xis | bomba forte |
 | Gelo | bloco azul-claro | chama |
 | Gelo grosso | azul com capa de neve, duas casas de fundo | chama forte |
-| Gelo eterno | quase preto, com veios acesos | lança-chamas |
+| Gelo eterno | quase preto, com veios acesos | Fogo x3 |
 | Parede de fogo | labaredas de um lado ao outro | ventarola |
-| Muralha de ferro | placas rebitadas | bazuca |
+| Muralha de ferro | placas rebitadas | Bomba x3 |
 | Degrau | face de pedra de uma casa, com sombra ao pé | mola |
 | Degrau duplo | face de duas casas, com sombra mais longa | mola forte |
 | Buraco | fundo escuro, ou o céu na torre | orelhas de voo ou guia |
-| Abismo | buraco com estrelas no fundo | voo planado |
+| Buraco negro | vórtice que puxa para dentro | Orelhas x2 |
 | Porta de madeira | cadeado dourado | chave pequena, que se gasta |
 | Porta do chefe | vermelha, com a caveira | chave grande |
 | Grade de ferro | fila de estacas com um bloco no alto | interruptor da sala: pisar abre enquanto se está em cima, e o bloco pesado abre de vez |
@@ -142,14 +138,14 @@ Cada chefe é o exame do item da dungeon dele:
 - **Espantalho:** a ventarola apaga o anel de fogo em volta dele. A chama o acende de novo.
 - **Gárgula:** só apanha pousada, em outra plataforma. As orelhas levam até lá.
 - **Toupeira:** a guia a arranca da parede, e a espada fere enquanto ela está tonta.
-- **Rei de Ferro:** só a bazuca parte a armadura, e a espada fere enquanto ele está de joelhos.
+- **Rei de Ferro:** só o foguete da Bomba x3 parte a armadura, e a espada fere enquanto ele está de joelhos.
 
 ## Estrutura
 
 - `player/` personagem do jogador e a espada.
 - `physics/` física de massa e momento usada pelo personagem e pelos objetos.
 - `combat/` tipos de golpe, que decidem o que cada ferramenta afeta.
-- `items/` itens e ferramentas: baú, bomba, bola de fogo, frisbee, ventarola, orelhas, guia, as combinações da coleira e a relíquia do fim.
+- `items/` itens e ferramentas: baú, bomba, bola de fogo, frisbee, ventarola, orelhas, guia, o foguete da Bomba x3 e a relíquia do fim.
 - `obstacles/` bloqueios: paredes, gelos, fogo, ferro, portas, grade e a face do degrau.
 - `mechanics/` mecanismos de sala: arena, guizos, tochas, placa, cata-vento, ventilador e gelo liso, com as grades que eles abrem. A câmera que mostra a grade que abre fora da tela está em `world/chapter/door_reveal.gd`.
 - `objects/` objetos do mundo: o bloco pesado, o interruptor, a estaca e a placa de mensagem.

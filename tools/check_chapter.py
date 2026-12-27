@@ -63,8 +63,7 @@ frisbee, que sobe por cima dele.
 
 SLOT_TOOLS, se houver, dá ferramentas que uma vaga exige além da regra do
 tipo dela, quando a geometria da sala pede mais do que o tipo diz: as
-tochas que só o lança-chamas acende juntas e as que só o puxão da guia deixa
-acender a tempo (2026-12-05).
+tochas que só o puxão da guia deixa acender a tempo (2026-12-05).
 
 Como no NES, que guardava o mapa em blocos e não em pixels, a lógica não anda
 casa por casa. As casas livres ligadas entre si viram uma região, e cada
@@ -732,9 +731,9 @@ class Map:
     def find_trigger_sources(self):
         """Para cada porta do guizo roxo ou do cata-vento, as ferramentas que servem e, por
         objeto da sala dela, as regiões de onde ele se liga. As tochas contam como uma
-        só: o lança-chamas acende três de um lugar que só tem a do meio na linha. O guizo
-        também se liga com a espada, da casa ao lado. A pira atrás de uma cerca se acende com
-        ela abaixada, e o que abre a cerca está em SLOT_TOOLS."""
+        só, e basta uma delas na linha da chama. O guizo também se liga com a espada, da casa
+        ao lado. A pira atrás de uma cerca se acende com ela abaixada, e o que abre a cerca
+        está em SLOT_TOOLS."""
         self.trigger_sources = {}
         for node, slot in enumerate(self.node_slot):
             kind = self.blocks.get(slot)

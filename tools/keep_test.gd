@@ -157,7 +157,7 @@ func _check_black_holes() -> void:
 		["salão: até o coração da muralha", Vector2i(49, 54), Vector2i(49, 49)],
 		["cela: até a porta do rei", Vector2i(53, 42), Vector2i(53, 37)],
 		["cela: até a ponte quebrada", Vector2i(28, 40), Vector2i(28, 35)],
-		["ponte: do cais do sul à ilha", Vector2i(30, 27), Vector2i(30, 22)],
+		["ponte: do cais do sul à ilha", Vector2i(38, 27), Vector2i(38, 22)],
 		["ponte: da ilha ao cais do norte", Vector2i(28, 19), Vector2i(28, 12)],
 		["ponte: da ilha à torrinha", Vector2i(38, 19), Vector2i(38, 14)],
 		["passarela: do cais à ilha da Bomba x3", Vector2i(75, 29), Vector2i(75, 24)],
