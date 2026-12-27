@@ -91,6 +91,15 @@ func _check_title() -> void:
 	)
 	var texts := options.map(func(button: Button) -> String: return button.text)
 	_expect("o título só tem %s" % [TITLE_OPTIONS], texts == TITLE_OPTIONS)
+	var version := "v%s" % ProjectSettings.get_setting("application/config/version")
+	var labels := _scene().find_children("*", "Label", true, false).filter(
+		func(label: Label) -> bool: return label.is_visible_in_tree() and label.text == version
+	)
+	var screen := Rect2(Vector2.ZERO, _scene().get_viewport_rect().size)
+	_expect(
+		"e a versão do projeto, %s, inteira na tela" % version,
+		labels.size() == 1 and screen.encloses((labels[0] as Label).get_global_rect())
+	)
 	await _click(_middle_of("Randomizado"))
 	await _frames(CHANGE)
 	_expect("o clique abre a tela da semente", _button("Sortear de novo") != null)

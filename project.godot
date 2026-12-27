@@ -10,8 +10,11 @@ config_version=5
 
 [application]
 
-config/name="Giorgino"
-config/description="Aventura top-down do cachorro Giorgino, com progressão por ferramentas, desafio a desafio."
+config/name="Sir Giorgio"
+config/description="Aventura top-down do cachorro Sir Giorgio, com progressão por ferramentas, desafio a desafio."
+config/version="0.13.4"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Godot/app_userdata/Giorgino"
 run/main_scene="res://stage/stage.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.070588, 0.05098, 0.094118, 1)

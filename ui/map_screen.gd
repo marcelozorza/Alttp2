@@ -63,9 +63,9 @@ const LEGEND_NAME := Vector2(17.0, 10.0)
 ## Onde começa a segunda coluna dos sinais, que têm nome curto e vão de dois em dois.
 const LEGEND_HALF := 80.0
 ## Nome de cada coisa do mapa, na ordem da legenda: os sinais, pela sequência
-## na folha deles, e os bloqueios, pelo tipo.
+## na folha deles, e os bloqueios, pelo tipo. O do herói é o do jogo, em project.godot.
 const NAMES := {
-	&"hero": "Giorgino",
+	&"hero": "",
 	&"echo": "Acima e abaixo dele",
 	&"paw": "Sala limpa",
 	&"skull": "Chefe",
@@ -354,6 +354,12 @@ static func _group_of(key: Variant) -> int:
 	return 0 if MapPainter.MARKS.clips.has(key) else 2
 
 
+static func _name_of(key: Variant, short: bool) -> String:
+	if is_same(key, &"hero"):
+		return ProjectSettings.get_setting("application/config/name")
+	return SHORT_NAMES.get(key, NAMES[key]) if short else NAMES[key]
+
+
 ## Põe os itens na legenda, um por linha. Os sinais vão de dois em dois, menos o de nome
 ## comprido, que não cabe na segunda coluna. Com short, o resto também, de nome curto.
 func _lay_legend(items: Array, short := false) -> void:
@@ -370,7 +376,7 @@ func _lay_legend(items: Array, short := false) -> void:
 			group = _group_of(key)
 			_threads += 1
 			cell.x = 1
-		_names.append(SHORT_NAMES.get(key, NAMES[key]) if short else NAMES[key])
+		_names.append(_name_of(key, short))
 		var width := Fonts.width_of(Fonts.SMALL, _names.back())
 		var fits := width <= half and reach < LEGEND_HALF
 		var beside := cell.x == 0 and fits and (short or group == 0)

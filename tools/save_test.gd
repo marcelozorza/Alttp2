@@ -337,6 +337,10 @@ func _check_broken() -> void:
 ## O arquivo de um jogo mais velho: o que falta fica como num jogo novo, o baú que mudou de
 ## item volta fechado, e o ponto de outro mapa não vale.
 func _check_old() -> void:
+	_expect(
+		"partida velha: a pasta é a de quando o jogo se chamava Giorgino",
+		OS.get_user_data_dir().ends_with("/app_userdata/Giorgino")
+	)
 	var state := _saved()
 	state.erase("loadout")
 	state.erase("hints")

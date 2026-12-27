@@ -12,6 +12,10 @@ extends Control
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
+##
+## No canto de baixo, a versão (pedido de Marcelo em 2026-12-27). O número está só em
+## project.godot (application/config/version), de onde saem também o nome e as propriedades do
+## exe.
 
 ## O menu fica à direita do Giorgino, direto sobre a pintura, em letra grande, para não a
 ## tapar.
@@ -19,6 +23,9 @@ const MENU_AREA := Rect2(420.0, 108.0, 212.0, 240.0)
 const NOTE_GAP := 12
 const BACK_HEIGHT := 21.0
 const NOTE_COLOR := Color("97abc9")
+## Folga da versão até as bordas da tela, e a cor dela.
+const VERSION_GAP := Vector2(8.0, 3.0)
+const VERSION_COLOR := Color("c7ccd8")
 const NOTE := "As dicas são as placas do\nchão que ensinam os botões."
 
 var _paw := TitlePaw.new()
@@ -33,6 +40,7 @@ func _ready() -> void:
 	Progress.active = false
 	Music.play(&"title")
 	add_child(TitleArt.new())
+	_add_version()
 	# Só o jogo novo tira as dicas: a semente abre com elas.
 	RunSettings.hints = true
 	_menu = _add_column(self)
@@ -61,6 +69,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _question.visible and event.is_action_pressed("ui_cancel"):
 		Sfx.play(&"menu_close")
 		_ask(false)
+
+
+func _add_version() -> void:
+	var number: String = ProjectSettings.get_setting("application/config/version")
+	var version := MenuKit.label("v" + number, Fonts.SMALL, VERSION_COLOR)
+	add_child(version)
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	version.position -= VERSION_GAP
 
 
 ## Troca entre o menu e a pergunta do jogo novo.
