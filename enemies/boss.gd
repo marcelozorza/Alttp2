@@ -281,7 +281,7 @@ func _physics_process(delta: float) -> void:
 	_update_state()
 	match _state:
 		State.APPROACH:
-			velocity = _look * walk_speed * SPEED_SCALE
+			velocity = _look * _pace()
 		State.CHARGE:
 			# A investida segue pela física: só batidas mudam a velocidade.
 			pass
@@ -297,6 +297,11 @@ func _physics_process(delta: float) -> void:
 	if _state == State.CHARGE:
 		_kick_dust()
 	_update_visuals()
+
+
+## A velocidade do andar agora, em pixels por segundo.
+func _pace() -> float:
+	return walk_speed * SPEED_SCALE
 
 
 ## O que soa no meio de um estado: ele acorda enquanto se levanta e corre enquanto investe.

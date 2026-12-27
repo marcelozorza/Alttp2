@@ -11,7 +11,10 @@ extends Boss
 ## O que a abre está na sala, e não nela (pedido de Marcelo em 2026-12-26). No meio de cada
 ## parede sem porta há um encaixe na forma do frisbee (mechanics/disc_socket.gd). Enquanto o
 ## frisbee está preso num deles, a espada fere, um golpe a cada hit_cooldown segundos, e ela
-## segue trotando, avisando e investindo como antes. Quando ele se solta, ela toma distância.
+## segue trotando, avisando e investindo, mais devagar. Quando ele se solta, ela toma distância.
+##
+## O que a deixa eriçada é a música da luta (pedido de Marcelo em 2026-12-27). O disco que trava
+## a faz parar, e entra uma canção de ninar, que a acalma até ele se soltar.
 ## Com windup_step acima de zero, ela fica mais brava: cada vez encurta o aviso, até
 ## min_windup_time. Com 0,1, que era o da primeira versão, e a vida em dobro, a luta passava
 ## muito da dos chefes seguintes.
@@ -45,6 +48,10 @@ const SNOUT := 20.0
 const POINT_TICKS := 90
 ## Ticks entre a trava do encaixe, que fecha no sexto, e a voz dela, que sumiria atrás.
 const PURR_LAG := 10
+const LULLABY := &"lullaby"
+## Quanto da velocidade ela guarda, calma, no trote e na investida.
+const CALM_TROT := 0.7
+const CALM_CHARGE := 0.85
 ## O meio do corpo, a partir dos pés, de onde saem e aonde chegam os fios de centelhas.
 const HEART := Vector2(0.0, -24.0)
 ## Ticks que o pelo leva para baixar quando o frisbee se prende, e os de cada arrepio enquanto
@@ -79,6 +86,7 @@ var _last_position := Vector2.ZERO
 func _ready() -> void:
 	super()
 	_shell = false
+	Music.prepare(LULLABY)
 
 
 func reset() -> void:
@@ -128,6 +136,7 @@ func _update_state() -> void:
 	if socket and socket.ticks_left() > 0 and not is_charmed():
 		_open_up(socket)
 	elif Clock.tick == _charm_until_tick:
+		Music.resume()
 		_start_retreat()
 	if _update_snap():
 		return
@@ -167,7 +176,19 @@ func _open_up(socket: DiscSocket) -> void:
 	_charms += 1
 	_charm_tick = Clock.tick
 	_charm_until_tick = Clock.tick + socket.ticks_left()
+	Music.interrupt(music, LULLABY)
 	SparkThread.run(self, socket.heart(), _heart(), &"torch")
+
+
+func _pace() -> float:
+	return super() * (CALM_TROT if is_charmed() else 1.0)
+
+
+## Calma, ela também corre menos.
+func _charge() -> void:
+	super()
+	if is_charmed():
+		velocity *= CALM_CHARGE
 
 
 func _state_ticks() -> int:
