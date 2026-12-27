@@ -466,7 +466,7 @@ def tree(scene, name):
 
 # Logotipo: o nome escrito com uma pena larga, como nos livros da Idade Média, e talhado em ouro,
 # com a patinha à direita.
-NAME = "Sir Giorgio"
+NAME = "Sir Giorgino"
 
 
 def _bowl(middle, tall):
@@ -491,6 +491,16 @@ LETTERS = {
         ),
     ),
     "i": (46, (((15, 86), (21, 82)), ((21, 82), (21, 14)), ((21, 14), (33, 14)), ((25, 119), (17, 129)))),
+    "n": (
+        92,
+        (
+            ((15, 86), (21, 82)),
+            ((21, 82), (21, 12)),
+            ((21, 58), (32, 78), (46, 86), (60, 82), (67, 66)),
+            ((67, 70), (67, 14)),
+            ((67, 14), (79, 14)),
+        ),
+    ),
     "r": (71, (((15, 86), (21, 82)), ((21, 82), (21, 12)), ((21, 58), (32, 78), (46, 86), (58, 78)))),
     "o": (91, (_bowl(49, 38),)),
     "g": (95, (_bowl(53, 34), ((68, 86), (73, 82)), ((73, 82), (73, 14), (62, -3), (41, -8), (18, 0)))),
@@ -499,7 +509,7 @@ LETTERS = {
 NIB, SLANT = (29, 9), 38
 # O tamanho do logotipo, a linha em que o nome se apoia, onde ele começa e quantos pixels tem cada
 # medida das letras.
-LOGO, BASE, LEFT, SCALE = (756, 153), 111, 46, 0.72
+LOGO, BASE, LEFT, SCALE = (822, 153), 111, 46, 0.72
 # Amostras por pixel, em cada direção, na hora de escrever.
 FINE = 4
 # A patinha: o tamanho, o vão entre ela e o nome e o alto dela. As almofadas, com o meio e o raio, e
