@@ -9,11 +9,16 @@ import math
 import numpy as np
 
 from ..palette import INK
-from ..sdf import Material, scattered
+from ..sdf import PITCH, Material, rotation, scattered
 from . import elder
 from .common import figure, flap, joint, squash
 
 TAU = math.tau
+SCALE = 1.16
+# A pinçada em quem fica colado nele, em pixels de arte: o meio da volta, que é o da base do
+# corpo, a partir do pé dele, até onde a ponta da pinça vai para os lados e para baixo, e os
+# ângulos da varrida, a partir de para onde ele olha.
+SNAP_MIDDLE, SNAP_REACH, SNAP_SWEEP = -18.0, (108.0, 86.0), (12.0, 66.0)
 BODY = Material("red", shift=-0.30)
 LIMB = Material("red", shift=-0.22)
 MOUTH = Material("red", shift=-0.16, contrast=0.3)
@@ -193,8 +198,31 @@ def _face(m, mood, wave, rise, aside, blind):
     m.stamp((0, 5.6, 28.0), ["k.k", ".k."], {"k": INK}, depth=9)
 
 
-def crab(clip, t, skin="shell", aside=False):
-    """aside é a vista de lado. A pinça de perto é a menor, a da esquerda de quem joga."""
+def snap_swing(t, yaw):
+    """O ângulo da pinça na tela, em graus no sentido do relógio a partir da direita, e se é
+    nesse sentido que ela varre."""
+    return {0.0: 90.0, 180.0: 270.0}.get(yaw, 0.0) + SNAP_SWEEP[0] + (SNAP_SWEEP[1] - SNAP_SWEEP[0]) * t, True
+
+
+def _lunge(t, yaw, size):
+    """A pinça grande na varrida, com a ponta no alcance dela: onde fica, para onde aponta e
+    para que lado abre. Quem manda é a tela: ela se deita no plano dela, vista de yaw."""
+    way = math.radians(snap_swing(t, yaw)[0])
+    along = np.array([math.cos(way), math.sin(way)])
+    palm = (np.array(SNAP_REACH) * along + (0.0, SNAP_MIDDLE)) / SCALE - along * 30.0 * size
+    low, high, back = math.sin(PITCH), math.cos(PITCH), rotation(0, yaw, 0).T
+
+    def spot(x, y, near):
+        return back @ np.array([x, near * low - y * high, near * high + y * low])
+
+    # De costas, ela passa por trás da casca, e mais alta, para aparecer por cima.
+    near = ((34.0 if yaw == 180.0 else 13.0) + palm[1] * high) / low
+    return spot(*palm, near), spot(*along, 0.0), spot(along[1], -along[0], 0.0)
+
+
+def crab(clip, t, skin="shell", aside=False, yaw=0.0):
+    """aside é a vista de lado, em que a pinça de perto é a menor, a da esquerda de quem joga.
+    yaw é de onde a câmera o vê, para a pinçada."""
     turn = t * TAU
     wave = math.sin(turn)
     low, high, horn, claw, tip = SHELLS[skin]
@@ -202,8 +230,10 @@ def crab(clip, t, skin="shell", aside=False):
     # O que pende da casca antiga chega um quadro depois do corpo.
     late = turn - TAU / 12
     lag, hop, lean = (math.sin(late) * 2.4, 0.0, math.cos(late) * 1.2), 0.0, 0.0
-    m = figure(1.16)
-    drop, tilt, mood, gape, press, rise = 0.0, 0.0, "angry", 26.0, 0.0, 0.0
+    m = figure(SCALE)
+    drop, tilt, twist, roll, mood, gape, press, rise = 0.0, 0.0, 0.0, 0.0, "angry", 26.0, 0.0, 0.0
+    # O tamanho das pinças, a abertura da grande, quando não é a mesma da outra, e o osso do braço.
+    sizes, wide, bone = (1.0, 1.24), None, 22.0
     # Cada pinça: onde fica, para onde aponta e para que lado abre.
     hands = [np.array([side * 39.0, 12.0, 25.0]) for side in (-1, 1)]
     ways, opens = [(-side * 0.62, 0.16, 0.76) for side in (-1, 1)], [(-side * 0.3, 1.0, 0) for side in (-1, 1)]
@@ -252,6 +282,23 @@ def crab(clip, t, skin="shell", aside=False):
     elif clip == "recover":
         hands = [np.array([side * 43.0, 6.0, 20.0]) for side in (-1, 1)]
         ways, gape, drop, mood = [(-side * 0.70, -0.06, 0.7) for side in (-1, 1)], 8.0, 7.0 + wave * 0.8, "dizzy"
+    elif clip == "snap_windup":
+        # A pinça grande arma o golpe: ela incha, escancara e vai para trás, com o corpo
+        # pendido para o lado dela, e a menor se fecha embaixo, na frente da boca.
+        shake = math.sin(t * TAU * 4.5) * 1.1
+        hands[1], ways[1], opens[1] = np.array([61.0 + shake + t * 2.0, 45.0 + t * 3.0, -4.0 - t * 4.0]), (0.40 + t * 0.10, 0.84, 0.26), (-0.86, 0.36, 0.36)
+        sizes, wide, gape, tilt, twist, roll, bone = (1.0, 1.66), 60.0 + t * 8.0, 4.0, -4.0, 14.0, -8.0, 25.0
+        if aside:
+            hands = [np.array([-26.0, 10.0, 36.0]), np.array([22.0, 58.0 + shake + t * 2.0, -10.0 - t * 5.0])]
+            ways, opens = [(0.30, 0.0, 0.90), (0.0, 0.94, -0.30)], [(0.1, 1.0, 0.1), (0.2, 0.30, 0.92)]
+            tilt, twist, roll = -12.0, 0.0, 0.0
+    elif clip == "snap":
+        # Ela varre a frente dele, fechada e esticada, e o corpo inteiro vai junto.
+        sizes, wide, gape, tilt, twist, roll, bone = (1.0, 1.5), 5.0, 6.0, 8.0, -12.0 - t * 10.0, 6.0, 28.0
+        hands[1], ways[1], opens[1] = _lunge(t, yaw, sizes[1])
+        if aside:
+            hands[0], ways[0], opens[0] = np.array([-30.0, 10.0, 4.0]), (0.0, 0.0, 1.0), (0.1, 1.0, 0.1)
+            tilt, twist, roll = 10.0, 0.0, 0.0
     elif clip == "rest":
         # Recolhido na casca, de olhos fechados, com as pinças cruzadas na frente, a menor
         # por cima da maior, como as patas de um cachorro que dorme.
@@ -274,24 +321,25 @@ def crab(clip, t, skin="shell", aside=False):
     bob = abs(math.cos(turn)) * 2.0 if clip in ("walk", "charge") else 0.0
     # De frente e de costas, as pinças levantadas tapavam as pernas de quem anda.
     _legs(m, clip, turn, drop, press, horn, 1.0 if clip == "walk" and not aside else 0.0)
-    with m.push((0, 14.0 - drop + bob, 0), (tilt, 0, wave * 1.5 if clip == "walk" else 0)):
+    with m.push((0, 14.0 - drop + bob, 0), (tilt, twist, wave * 1.5 if clip == "walk" else roll)):
         with m.push((0, -14.0, 0)):
             m.ball((0, 14.0, 2.0), (25.0, 9.4, 21.0), BODY)
             dome = _shell(m, low, high, horn, press)
             _face(m, mood, wave, rise, aside, old)
             if old:
                 elder.dress(m, dome, lag, hop, lean)
-    for side, hand, way, opening, size in zip((-1, 1), hands, ways, opens, (1.0, 1.24)):
+    for side, hand, way, opening, size in zip((-1, 1), hands, ways, opens, sizes):
+        spread = wide if wide is not None and side > 0 else gape
         hand = hand - np.array([0, drop * 0.2, 0])
-        shoulder = np.array([side * 20.0, 13.0 - drop + bob, 14.0])
+        shoulder = rotation(0, twist, 0) @ np.array([side * 20.0, 13.0 - drop + bob, 14.0])
         back = np.array(way, float) / np.linalg.norm(way) * 9.0 * size
-        elbow, wrist = joint(shoulder, hand - back, 22.0, 22.0, (side, 0.35, -0.5))
+        elbow, wrist = joint(shoulder, hand - back, bone, bone, (side, 0.35, -0.5))
         m.limb(shoulder, elbow, 6.0, 5.2, LIMB)
         m.limb(elbow, wrist, 5.6, 5.0, LIMB)
         m.ball(elbow, (6.2, 5.8, 6.2), claw)
-        _pincer(m, tuple(wrist + back), _aim(way, opening), gape, claw, tip, size)
+        _pincer(m, tuple(wrist + back), _aim(way, opening), spread, claw, tip, size)
         if old:
-            elder.old_claw(m, wrist + back, _aim(way, opening), size, lag, hop, gape)
+            elder.old_claw(m, wrist + back, _aim(way, opening), size, lag, hop, spread)
     if old and clip == "slam":
         elder.shaken(m, t)
     m.pop()
