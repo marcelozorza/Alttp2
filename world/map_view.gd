@@ -24,8 +24,6 @@ const WAKE_MARGIN := 6.0
 ## Alcance da luz de uma janela, em pixels, e quanto treme a do fogo.
 const WINDOW_REACH := 76.0
 const FLICKER := 0.12
-## Cor da luz dos faróis da tuneladora.
-const HEADLIGHT := Color(1.0, 0.95, 0.50)
 ## Do canto do desenho dos raios do teto ao ponto em que eles batem.
 const BEAM_FOOT := Vector2(150.0, 200.0)
 ## Do chão ao fundo do lampião pendurado no teto da mina, em pixels do mundo.
@@ -462,8 +460,6 @@ func _add_daylight(room: RoomCanvas) -> void:
 	var look := room.decor.look
 	if room.decor.overhead != RoomDecor.NOWHERE:
 		_add_overhead(room, look)
-	if room.decor.headlight_place.has_area():
-		_add_headlights(room, look)
 	if room.decor.glows.is_empty():
 		return
 	var canvas := GlowCanvas.new()
@@ -500,23 +496,6 @@ func _shade_of(sail: Loops) -> float:
 	var step := Clock.tick % turn / sail.sheet.pace(sail.clip)
 	var depth := mini(step + 1, count - step) * 2.0 / count
 	return maxf(ceilf(depth * SAIL_STEPS), 0.0) / SAIL_STEPS
-
-
-## Os faróis da peça do chefe: a poça no piso e o facho no ar, do vidro até ela.
-func _add_headlights(room: RoomCanvas, look: DungeonTheme) -> void:
-	var lamps := room.decor.lair_place.position + look.headlights
-	var place := room.decor.headlight_place
-	# A luz sai dos faróis, e o alcance dela cobre a poça inteira.
-	var reach := lamps.distance_to(place.end)
-	lights.append([lamps, reach, HEADLIGHT, 0.0, Vector2.ZERO, look.headlight_pool, place])
-	var beam := Sprite2D.new()
-	beam.texture = look.headlight_beams
-	beam.centered = false
-	beam.position = ArtTexture.snap(lamps - Vector2(beam.texture.get_width() / 2.0, 0.0))
-	beam.z_as_relative = false
-	beam.z_index = Lighting.LAYER + 1
-	beam.material = _adds
-	room.add_child(beam)
 
 
 ## Os raios que descem pela abertura do teto ou o lampião pendurado nele, com a sombra

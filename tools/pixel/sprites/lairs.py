@@ -1,5 +1,6 @@
 """As duas peças que só a sala do chefe tem: a do meio da parede do fundo, com a
-altura que a barra do alto da tela deixa ver, e a do chão."""
+altura que a barra do alto da tela deixa ver, e a do chão. A da mina só tem terra revirada, e na
+parede dela, a manivela (sockets.py)."""
 
 from .. import arenas, burrows, glass, themes
 from ..models import lairs
@@ -21,7 +22,6 @@ def items():
         "kennel": [still("lair_kennel", lairs.claw_posts, (222, 108))],
         "windmill": turning("lair_windmill", (222, 108), lairs.master_gear, 24, 5),
         "sky": turning("lair_sky", (246, 102), lairs.winged_moon, 10, 8),
-        "mine": turning("lair_mine", (222, 102), lairs.boring_head, 18, 4),
     }
     return [
         *(piece for theme, drawn in walls.items() for piece in behind(theme, *drawn, share=GRAND)),

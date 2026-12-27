@@ -73,7 +73,7 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## O piso gasto de porta a porta: [casa da folha, casa da sala].
 var trail: Array[Array] = []
-## O canto do chão que o chefe revolveu (DungeonTheme.burrows), em pixels do mundo, na sala dele.
+## O canto da terra que o chefe revolveu (DungeonTheme.burrows), em pixels do mundo, na sala dele.
 var burrows := Vector2.INF
 ## Poças: [peça da folha, casa do canto].
 var puddles: Array[Array] = []
@@ -124,7 +124,9 @@ func _init(
 	_find_way()
 	if hosts_boss and look.arena:
 		_lay_arena()
-	if not emblems:
+	if hosts_boss and look.burrows:
+		burrows = Rect2(area).get_center() * TileAtlas.TILE - look.burrows.get_size() / 2.0
+	elif not emblems:
 		_place_emblems()
 	var doorsteps: Array[Emblem] = []
 	for way: Vector2i in boss_ways:
@@ -133,7 +135,7 @@ func _init(
 	# já são o foco das telas em que passam.
 	if _path:
 		_lay_path()
-	if _has_rails():
+	if _path and _has_rails():
 		_tread_yards()
 	if not hosts_boss:
 		_fill_halls(doorsteps)
@@ -143,13 +145,12 @@ func _init(
 	emblems.append_array(doorsteps)
 	for way: Vector2i in boss_ways:
 		take([way, way + Vector2i.RIGHT])
-	if hosts_boss and look.burrows and emblems:
-		burrows = emblems[0].place.get_center() * TileAtlas.TILE - look.burrows.get_size() / 2.0
 
 
 ## Enche o chão que sobrou. torches são os cantos das tochas da sala, em pixels do mundo.
 func scatter(torches: Array[Vector2]) -> void:
-	if _look.water != DungeonTheme.Water.NONE:
+	# Na terra que o chefe revolveu a água não empoça.
+	if _look.water != DungeonTheme.Water.NONE and not burrows.is_finite():
 		_flood(torches)
 	# O chão da luta com o chefe fica limpo.
 	if not _is_lair:
@@ -499,8 +500,9 @@ func _tread_yards() -> void:
 				break
 
 
+## Na sala que o chefe revolveu só há terra, sem trilho nem plataforma.
 func _find_way() -> void:
-	if _look.track:
+	if _look.track and not (_is_lair and _look.burrows):
 		var kind := FloorPath.Kind.RUNNER if _look.rug else FloorPath.Kind.RAILS
 		_path = FloorPath.new(_map, _area, _taken, kind)
 	if _look.trail:
@@ -514,7 +516,7 @@ func _lay_path() -> void:
 	places.assign(emblems.map(func(one: Emblem) -> Rect2: return one.place))
 	if _path:
 		_path.link(places)
-	if _has_rails():
+	if _path and _has_rails():
 		if emblems and not _path.docks:
 			emblems.clear()
 			places.clear()

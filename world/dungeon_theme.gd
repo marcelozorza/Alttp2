@@ -183,11 +183,6 @@ var lights_emblem := false
 ## que a primeira deita no piso.
 var side_windows: Array[Texture2D] = []
 var side_light: Texture2D
-## Os faróis da peça da sala do chefe: a poça deles no mapa de luz, o facho no ar e o meio dos
-## dois, a partir do canto da peça, em pixels do mundo.
-var headlight_pool: Texture2D
-var headlight_beams: Texture2D
-var headlights := Vector2.ZERO
 ## O lampião pendurado que faz a mesma coisa onde não há céu por cima.
 var ceiling_lamp: Texture2D
 var floor_props: Array[Texture2D] = []
@@ -222,12 +217,12 @@ var turns := PieceTurns.new()
 ## O fogo das peças grandes, pelo desenho: onde ele fica, a partir do canto dela, até onde
 ## a luz chega, em pixels do mundo, e a cor.
 var embers := {}
-## O que só a sala do chefe tem: a peça no meio da parede do fundo e a do chão, no
+## O que só a sala do chefe tem: a peça no meio da parede do fundo, menos na mina, e a do chão, no
 ## lugar da do centro das outras salas. Com lair_hangs, a da parede fica presa nela,
 ## por cima do abismo.
 var lair: Texture2D
 var arena: Texture2D
-## O que o chefe revolveu do chão, com a peça do centro no meio dele, embaixo dela e dos trilhos.
+## A terra que o chefe revolveu, no meio da sala dele, que fica sem peça do centro, trilho nem poça.
 var burrows: Texture2D
 var lair_hangs := false
 ## As peças de parede, de pé e do chão que a sala do chefe aceita, para as miúdas não tirarem o

@@ -9,9 +9,9 @@ import numpy as np
 
 from .. import glass, palette
 from ..sdf import Material, Model
-from . import hound, mole
+from . import hound
 from .furniture import HOLLOW, aged, sitting_hound
-from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, STEEL, grain
+from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, grain
 
 
 def _drape(m, x, side, top, foot, half, tie):
@@ -609,65 +609,7 @@ def _hanging_vines(m):
             m.ball((x + u * wide, y - 0.3, 1.0 + 1.6 * math.sin(i * 1.9 + x)), (wide * 0.26, high, 3.0), moss[i % 3])
 
 
-# As duas últimas ficam presas na parede, porque a sala não tem chão ao pé dela.
-
-
-# O meio de cada farol da tuneladora, a partir do dela.
-HEADLIGHT = (29.0, 29.0)
-
-
-def boring_head(turn=0.0):
-    """A máquina que abriu a mina, parada no fim do túnel que ela fez, com a cabeça ainda
-    girando. turn, de 0 a 1, é o ponto do laço: um braço no lugar do vizinho."""
-    m = Model()
-    middle, arms = 40.0, 4
-    copper, rust = Material("orange", shift=-0.14, gloss=0.4), Material("brown", shift=-0.04)
-    for side in (-1, 1):
-        # Os canos que vão da máquina às caldeiras, com as braçadeiras.
-        for y, radius in ((52, 4.0), (30, 3.2)):
-            m.limb((side * 36, y, -2), (side * 86, y, -2), radius, radius, copper)
-            for x in (47, 64):
-                m.cylinder((side * x, y, -2), radius + 1.4, 1.8, rust, rot=(0, 0, 90), round=0.5)
-        m.box((side * 88, 38, -3), (12, 23, 7), DARK_IRON, round=2.0)
-        m.box((side * 88, 60, -3), (13.6, 2.4, 8), IRON, round=0.8)
-        m.box((side * 88, 16, -3), (13.6, 2.4, 8), IRON, round=0.8)
-        m.cylinder((side * 88, 44, 4.6), 7.6, 1.2, GOLD, rot=(90, 0, 0), round=0.5)
-        m.cylinder((side * 88, 44, 5.4), 5.8, 1.2, Material("bone", shift=0.10), rot=(90, 0, 0), round=0.3)
-        m.limb((side * 88, 44, 7.4), (side * 88 + 3.4, 47.0, 7.4), 0.8, 0.5, Material("red", shift=0.0))
-        for x, y in ((-7, 24), (7, 24), (-7, 30), (7, 30)):
-            m.ball((side * 88 + x, y, 4.2), 1.3, STEEL)
-    m.cylinder((0, middle, -6), 41, 5, DARK_IRON, rot=(90, 0, 0), round=1.0)
-    m.ring((0, middle, 0), 37.0, 4.6, IRON, rot=(90, 0, 0))
-    for i in range(16):
-        a = math.tau * (i + 0.5) / 16
-        m.ball((math.cos(a) * 37.0, middle + math.sin(a) * 37.0, 4.6), 1.7, STEEL)
-    m.cylinder((0, middle, -1), 33, 1.6, Material("nose", shift=-0.24, contrast=0.4), rot=(90, 0, 0), round=0.4)
-    with m.push((0, middle, 1), (0, 0, -90.0 * turn)):
-        for i in range(arms):
-            for k in range(7):
-                # Cada braço é uma fila de dentes que se curva para trás.
-                r = 9.0 + k * 3.8
-                a = math.tau * i / arms + k * 0.15
-                at = math.cos(a) * r, math.sin(a) * r, 0.4
-                m.box(at, (2.8, 4.6, 2.4), Material("iron", shift=0.0), rot=(0, 0, math.degrees(a)), round=0.8)
-                with m.push((at[0], at[1], 2.6), (0, 0, math.degrees(a))):
-                    m.limb((0, -1.0, 0), (0.4, 4.6, 3.4), 2.0, 0.5, STEEL)
-    mole.drill(m, (0, middle, 2), (90, 0, 0), 26.0, False, turn * 72.0)
-    # Os dois faróis em cima do aro, acesos: é deles a luz no meio da sala.
-    for side in (-1, 1):
-        x, y = side * HEADLIGHT[0], middle + HEADLIGHT[1]
-        m.cylinder((x, y, 4), 9.4, 6, DARK_IRON, rot=(90, 0, 0), round=1.4)
-        m.ring((x, y, 9.6), 8.0, 1.7, GOLD, rot=(90, 0, 0))
-        m.ball((x, y, 8.6), (7.0, 7.0, 3.4), Material("fire", glow=0.80))
-        m.ball((x, y, 10.6), (5.0, 5.0, 3.0), Material("fire", glow=0.97))
-        m.box((x, y + 9.4, 7), (7.6, 1.5, 6.0), IRON, rot=(0, 0, -side * 14), round=0.8)
-    # As pedras que caíram em volta quando ela parou.
-    for at, size, spin in (
-        ((-34, 5, 6), 9.0, 20), ((-22, 1, 11), 6.0, 70), ((30, 4, 8), 8.0, 130), ((41, 9, 2), 6.6, 200),
-        ((-46, 12, 1), 5.8, 260), ((14, -1, 12), 4.6, 10), ((-8, -2, 12), 3.8, 310),
-    ):
-        m.stone(at, (size, size * 0.82, size * 0.8), Material("mine_wall", shift=0.06), rot=(spin * 0.3, spin, 0))
-    return m
+# Esta fica presa na parede, porque a sala não tem chão ao pé dela.
 
 
 def winged_moon(turn=0.0):

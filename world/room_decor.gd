@@ -97,8 +97,6 @@ var overhead := NOWHERE
 var overhead_rise := 0.0
 ## O lugar da peça da sala do chefe, em pixels do mundo. O que ficaria atrás dela não entra.
 var lair_place := Rect2()
-## Onde cai a luz dos faróis dela, ou vazio.
-var headlight_place := Rect2()
 ## As colunas soltas no meio da sala, em casas, e a peça de cada uma ou de cada par delas:
 ## [casas, desenho].
 var pillars: Array[Vector2i] = []
@@ -146,11 +144,11 @@ func _init(map: ChapterMap, room: Rect2i, theme: DungeonTheme, shape: WallShape)
 			_arches.append(arch.grow_individual(JAMB, 0.0, JAMB, 0.0))
 	for place: Rect2i in WallDevice.places_in(map, area).values():
 		_devices.append(ChapterMap.pixels_of(place))
-	var hosts := look.lair != null and ChapterMap.cells_in(area).any(_holds_boss)
+	var hosts := ChapterMap.cells_in(area).any(_holds_boss)
 	_hangings = look.fitting(look.hangings, hosts)
 	_standing = look.fitting(look.furniture, hosts)
 	ground = RoomFloor.new(map, area, look, hosts, _ways_to_boss(shape))
-	if hosts:
+	if hosts and look.lair:
 		_host_boss()
 	var walls := ChapterMap.runs_of(ChapterMap.cells_in(area).filter(is_face))
 	# As portas escolhem as tochas primeiro, e os trechos longos as respeitam.
@@ -641,21 +639,6 @@ func _host_boss() -> void:
 		_cast_light(look.lair, middle, y + 2)
 	if lair_place.has_area():
 		_hung.append(lair_place)
-		if look.headlight_pool:
-			_aim_headlights()
-
-
-## Os faróis da peça da sala do chefe acendem o piso na frente dela, a partir da beira do que
-## houver de buraco no meio. A luz só cai se tudo ali é chão plano.
-func _aim_headlights() -> void:
-	var size := look.headlight_pool.get_size() * Lighting.FLOOR_SCALE
-	var middle := lair_place.get_center().x
-	var cell := ChapterMap.cell_of(lair_place.get_center()) + Vector2i.DOWN
-	while _map.is_pit(cell):
-		cell += Vector2i.DOWN
-	var place := Rect2(Vector2(middle - size.x / 2.0, cell.y * TileAtlas.TILE), size)
-	if _is_level(place):
-		headlight_place = place
 
 
 ## A luz do teto: um raio que entra por uma claraboia ou, na mina, um lampião pendurado. Ela

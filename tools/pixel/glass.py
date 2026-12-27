@@ -445,21 +445,6 @@ def oculus(width, height, bars=4, bar=8, slant=0.14, ramp="sky_wall", tone=4, al
     return _lit(force, ramp, tone, alpha)
 
 
-def beams(width, height, lamps, reach, ramp="gold", tone=5, alpha=44):
-    """O facho dos faróis no ar, do vidro ao piso: um cone para cada um dos lamps, que são o x
-    deles, e se abre até reach pixels de cada lado, para longe do outro. Perto do vidro ele é
-    cheio, e some antes de chegar ao meio da poça."""
-    x, y = fx.grid(width, height)
-    down = y / height
-    force = np.zeros((height, width))
-    for lamp in lamps:
-        lean = np.sign(lamp - width / 2) * reach * 0.42
-        off = np.abs(x - lamp - lean * down) / (7.0 + reach * 0.58 * down)
-        force = np.maximum(force, np.clip((1.0 - off) * 2.2, 0, 1))
-    force *= (1.0 - fx.ease(down, 0.10, 0.98)) * fx.ease(y, 0, 5)
-    return _lit(force, ramp, tone, alpha)
-
-
 def _lit(force, ramp, tone, alpha):
     """Uma cor só, com a força na transparência, em degraus."""
     image = fx.blank(force.shape[1], force.shape[0])

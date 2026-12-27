@@ -5,10 +5,12 @@ extends DungeonTheme
 func _furnish() -> void:
 	corners = [&"rocks", &"brace", &"web"]
 	_light_with(LANTERN, null, TORCH_WICKS)
-	_hang(load("res://art/mine_beam.res"))
+	var beam: Texture2D = load("res://art/mine_beam.res")
+	_hang(beam)
 	_hang(load("res://art/helmet_pegs.res"))
 	_hang(load("res://art/gold_vein.res"), load("res://art/gold_vein_loop.res"))
-	_hang(load("res://art/glow_shrooms.res"), load("res://art/glow_shrooms_loop.res"))
+	var shrooms: Texture2D = load("res://art/glow_shrooms.res")
+	_hang(shrooms, load("res://art/glow_shrooms_loop.res"))
 	ceiling_lamp = load("res://art/ceiling_lamp.res")
 	pillar_pairs = [
 		load("res://art/pillar_mine_pair.res"),
@@ -16,12 +18,16 @@ func _furnish() -> void:
 	]
 	track = load("res://art/mine_track.res")
 	emblems = [Vector2i(4, 4)]
+	var scree: Texture2D = load("res://art/scree.res")
 	floor_props = [
 		load("res://art/mine_ore.res"),
 		load("res://art/mine_pick.res"),
-		load("res://art/scree.res"),
+		scree,
 		load("res://art/rope_coil.res"),
 	]
+	# Na sala da toupeira nada fica de pé, porque ela corre por toda parte, e a única máquina da
+	# parede é a manivela.
+	solemn = [beam, shrooms, scree]
 	_stand(load("res://art/tool_rack.res"))
 	_stand(load("res://art/winch.res"))
 	_stand(load("res://art/gold_scale.res"), load("res://art/gold_scale_loop.res"))
@@ -36,10 +42,6 @@ func _furnish() -> void:
 	_kindle(furnace, Vector2(18.0, 42.0), FURNACE_REACH)
 	_feature(load("res://art/pit_props.res"))
 	_feature(load("res://art/drill_cart.res"), load("res://art/drill_cart_loop.res"))
-	_host_over_pit(load("res://art/lair_mine.res"), load("res://art/lair_mine_loop.res"))
-	headlight_pool = load("res://art/headlight_pool.res")
-	headlight_beams = load("res://art/headlight_beams.res")
-	headlights = Vector2(74.0, 21.0)
 	burrows = load("res://art/burrows.res")
 	_house("beetle")
 	pairs = 1
