@@ -109,11 +109,11 @@ func drop_from(top: float) -> void:
 	_landing = &"land_deep"
 
 
-## Um pulinho sem a mola, com que ele entra na água e sai dela. Quem o vê e ouve é a água
-## (player/wading.gd).
-func hop(rise: float) -> void:
+## Um pulinho sem a mola. Sem som de pouso, é o com que ele entra na água e sai dela, e quem o vê e
+## ouve é a água (player/wading.gd).
+func hop(rise: float, landing := &"") -> void:
 	_speed = 4.0 * sqrt(_peak * rise) / _air_time
-	_landing = &""
+	_landing = landing
 
 
 ## Gravidade do pulo, calculada para que a altura e o tempo no ar sejam os

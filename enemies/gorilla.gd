@@ -14,13 +14,19 @@ extends Boss
 ## sozinho e muda de pilar, com o tapa só para quem estiver ao lado.
 ##
 ## Cochilando, ele não conta há quanto tempo o Giorgino está colado nele: a hora de bater é essa.
-## Quem sobe antes, com ele ainda jogando, leva o tapa entre um lance e outro.
+## Quem sobe antes, com ele ainda jogando, é empurrado para fora na hora: ele larga o que ia fazer,
+## recolhe os braços num gesto curto e o joga do pilar. "Você só consegue ficar lá em cima se ele
+## estiver dormindo" (Marcelo, 2026-12-27). O empurrão não tira vida, porque não dá tempo de fugir.
 ## Com menos vida, joga mais e mais depressa, e dorme menos.
 
-enum Phase { DORMANT, DRUM, CROUCH, LEAP, LAND, WAIT, WINDUP, THROW, SIT, DOZE, RISE, WARN, SNAP }
+enum Phase {
+	DORMANT, DRUM, CROUCH, LEAP, LAND, WAIT, WINDUP, THROW, SIT, DOZE, RISE, WARN, SNAP, SHOVE
+}
 
 ## As fases em que ele está sentado, de guarda baixa, e apanha.
 const RESTING: Array[Phase] = [Phase.SIT, Phase.DOZE]
+## As fases que ele larga para empurrar quem subiu.
+const THROWING: Array[Phase] = [Phase.WAIT, Phase.WINDUP, Phase.THROW]
 const ROCK := preload("res://enemies/gorilla_rock.tscn")
 const COCONUT := preload("res://enemies/rock.tscn")
 ## Ticks batendo no peito, de se encolher para o pulo, do voo, do pouso, de armar o braço, do
@@ -35,6 +41,13 @@ const SIT_TICKS := 24
 const RISE_TICKS := 18
 ## O tick do lance em que a mão se abre.
 const RELEASE := 5
+## Ticks do empurrão inteiro, e o tick em que os braços se esticam.
+const SHOVE_TICKS := 24
+const SHOVE_RELEASE := 8
+## Quanto o Giorgino jogado para fora sobe, e até onde vai depois da beira do pilar, em pixels. Ele
+## só recupera o controle abaixo do alto do pilar, para não subir de novo sem tocar o chão.
+const TOSS_HEIGHT := 12.0
+const TOSS_REACH := 72.0
 ## Ticks de um ronco, e quantos antes de acordar ele começa a se mexer.
 const SNORE_TICKS := 60
 const STIR_TICKS := 44
@@ -62,8 +75,9 @@ var _phase_tick := 0
 ## O pilar em que ele está ou para onde pula, e de onde.
 var _perch: Perch
 var _from := Vector2.ZERO
-## Quantas vezes ele já mudou de pilar.
+## Quantas vezes ele já mudou de pilar, e os pilares, do que ele deixou há mais tempo ao de agora.
 var _hops := 0
+var _route: Array[Perch] = []
 ## Em que terço da vida ele chegou ao pilar, 0 com ela cheia, e o que falta jogar dali.
 var _mood := 0
 var _volley := ""
@@ -76,6 +90,7 @@ func reset() -> void:
 		return
 	_perch = null
 	_hops = 0
+	_route.clear()
 	_volley = ""
 	_doze_damage = 0
 	art.lift = 0.0
@@ -104,12 +119,17 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 ## Se o Giorgino está em cima do pilar dele.
 func _is_visited() -> bool:
 	var player := Player.find(get_tree())
-	return player != null and _perch != null and Perch.under(player) == _perch
+	if not player or player.is_dead():
+		return false
+	return _perch != null and Perch.under(player) == _perch
 
 
 func _physics_process(_delta: float) -> void:
 	if _defeated:
 		return
+	if _phase in THROWING and _is_visited():
+		_face_player()
+		_set_phase(Phase.SHOVE)
 	var elapsed := Clock.tick - _phase_tick
 	match _phase:
 		Phase.DORMANT:
@@ -134,9 +154,7 @@ func _physics_process(_delta: float) -> void:
 				_volley = VOLLEYS[_mood]
 				_set_phase(Phase.WAIT)
 		Phase.WAIT:
-			if _is_visited():
-				_warn_snap()
-			elif elapsed >= GameMath.ticks(throw_gaps[_mood]):
+			if elapsed >= GameMath.ticks(throw_gaps[_mood]):
 				_wind_up()
 		Phase.WINDUP:
 			if elapsed >= WINDUP_TICKS:
@@ -145,7 +163,7 @@ func _physics_process(_delta: float) -> void:
 			if elapsed == RELEASE:
 				_throw()
 			if elapsed >= THROW_TICKS:
-				_after_throw()
+				_go_on()
 		Phase.SIT:
 			if elapsed >= SIT_TICKS:
 				_set_phase(Phase.DOZE)
@@ -162,6 +180,13 @@ func _physics_process(_delta: float) -> void:
 		Phase.SNAP:
 			if elapsed >= SNAP_TICKS:
 				_crouch()
+		Phase.SHOVE:
+			if elapsed == SHOVE_RELEASE:
+				Sfx.play(snap_sound, self)
+				if _is_visited():
+					_toss()
+			if elapsed >= SHOVE_TICKS:
+				_go_on()
 	if _phase != Phase.LEAP:
 		_bar_again()
 	_keep_player_in()
@@ -182,15 +207,20 @@ func _crouch() -> void:
 	_set_phase(Phase.CROUCH)
 
 
-## Um dos outros pilares, menos o que tem o Giorgino em cima. A cada pulo a escolha avança uma casa
-## na lista deles, e ele não vai e volta entre dois.
+## Um dos outros pilares, menos o que tem o Giorgino em cima. Ele vai ora ao que deixou há mais
+## tempo, ora ao seguinte: passa por todos, e a ordem não se decora de saída.
 func _next_perch() -> Perch:
+	if not _route:
+		_route = Perch.all(self)
 	var visited := Perch.under(Player.find(get_tree()))
-	var free := Perch.all(self).filter(
+	var free := _route.filter(
 		func(perch: Perch) -> bool: return perch != _perch and perch != visited
 	)
 	_hops += 1
-	return free[_hops % free.size()]
+	var next: Perch = free[_hops % 2]
+	_route.erase(next)
+	_route.append(next)
+	return next
 
 
 func _seat() -> Vector2:
@@ -225,7 +255,9 @@ func _throw() -> void:
 	if not player:
 		return
 	Sfx.play(&"ape_throw", self)
-	if _volley[0] == "R":
+	var what := _volley[0]
+	_volley = _volley.substr(1)
+	if what == "R":
 		_launch(ROCK, player.global_position)
 		return
 	var target := player.global_position + player.velocity * coconut_lead
@@ -242,8 +274,7 @@ func _launch(what: PackedScene, target: Vector2) -> void:
 
 
 ## Joga a seguinte ou, sem mais nenhuma, senta cansado.
-func _after_throw() -> void:
-	_volley = _volley.substr(1)
+func _go_on() -> void:
 	if _volley:
 		_set_phase(Phase.WAIT)
 		return
@@ -280,12 +311,30 @@ func _warn_snap() -> void:
 	_set_phase(Phase.WARN)
 
 
-## Quem já pulou do pilar não apanha, mesmo perto.
+## Quem já pulou do pilar não apanha, mesmo perto. Quem ficou apanha e cai dele.
 func _snap() -> void:
+	Sfx.play(snap_sound, self)
 	if _is_visited():
-		super()
-	else:
-		Sfx.play(snap_sound, self)
+		Player.find(get_tree()).take_hit(snap_damage, _look)
+		_toss()
+
+
+## Joga o Giorgino do pilar para o chão da sala, pelo lado mais longe do gorila entre os que têm
+## chão embaixo.
+func _toss() -> void:
+	var player := Player.find(get_tree())
+	var away := player.global_position - global_position
+	var map := Chapter.find(get_tree()).map
+	var way := Vector2.ZERO
+	for side: Vector2 in [Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT, Vector2.UP]:
+		var foot := _perch.way_down(player.global_position, side, Vector2.ONE * Perch.CLEAR)
+		if map.is_firm(ChapterMap.cell_of(foot)):
+			if not way or away.dot(side) > away.dot(way):
+				way = side
+	var edge := _perch.floor_area().get_support(way)
+	var run := (edge - player.global_position).dot(way) + TOSS_REACH
+	player.leap.hop(TOSS_HEIGHT, &"land")
+	player.add_impact_velocity(way * sqrt(2.0 * player.friction * run) - player.velocity)
 
 
 ## A sequência de cada fase.
@@ -324,5 +373,7 @@ func _update_visuals() -> void:
 			clip = &"snap_windup"
 		Phase.SNAP:
 			clip = &"snap"
+		Phase.SHOVE:
+			clip = &"shove"
 	var warning := _phase in [Phase.WINDUP, Phase.WARN]
 	_show(clip, _drawn_look, elapsed, left, Hit.NO_FLASH, warning)

@@ -7,9 +7,10 @@ extends PlayTest
 ## Pelos botões, confere que só a mola forte sobe no pilar, que dela se sobe e se desce pelos
 ## quatro lados, que a sala só se tranca para quem tem a mola forte, que o gorila só apanha
 ## cochilando e de quem subiu, que acorda com o dano do cochilo e dá o tapa em quem ficou, que quem
-## reage ao aviso escapa, que sem ninguém ele acorda sozinho e troca de pilar, que quem sobe antes
-## da hora leva o tapa, e que os lances ferem quem fica parado e não quem anda. Cada conferência
-## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## reage ao aviso escapa, que sem ninguém ele acorda sozinho e troca de pilar, que quem sobe com
+## ele acordado é jogado de volta ao chão da sala, sem perder vida, por mais que insista, e que os
+## lances ferem quem fica parado e não quem anda. Cada conferência imprime uma linha, e a última
+## diz quantas falharam. Não muda nada no projeto.
 
 const CHAPTER := 3
 const JUMP := &"item_x"
@@ -33,6 +34,10 @@ const LIMIT := 1500
 const LEAP := 70
 ## Ticks entre o aviso e o primeiro passo de quem reage a ele.
 const REACTION := 15
+## Ticks que quem sobe com o gorila acordado fica em cima do pilar, no máximo.
+const STAY := 30
+## Quantas vezes ele insiste em subir por cada lado.
+const TRIES := 4
 ## Metade dos pés dele, com folga, em pixels.
 const FEET := 14.0
 
@@ -52,7 +57,8 @@ func _run() -> void:
 	await _check_doze()
 	await _check_slap(false)
 	await _check_slap(true)
-	await _check_early_visit()
+	await _check_shove()
+	await _check_shove_everywhere()
 	await _check_throws()
 	await _check_end()
 	await _finish_checks("GORILA")
@@ -225,6 +231,7 @@ func _check_slap(escapes: bool) -> void:
 	while _phase() == Gorilla.Phase.SNAP:
 		await _frames(1)
 	_expect("%s: ele vai para outro pilar" % what, _perch() != perch)
+	_expect("%s: e o Giorgino está no chão da sala" % what, _is_on_floor())
 
 
 ## Anda até onde a espada alcança.
@@ -238,13 +245,97 @@ func _approach() -> void:
 	_release_all()
 
 
-## Com ele acordado, o pilar não é lugar seguro.
-func _check_early_visit() -> void:
-	await _until(Gorilla.Phase.WINDUP)
-	_player.invulnerable = true
-	await _place(_perch().floor_area().get_center() + Vector2(0.0, 50.0))
-	_expect("quem sobe antes da hora leva o tapa", await _until(Gorilla.Phase.SNAP))
-	_expect("e ele não dorme com o Giorgino ali", _gorilla.get("_volley") != "")
+## Com ele acordado, quem insiste em subir, por qualquer lado, volta ao chão da sala a cada vez.
+func _check_shove() -> void:
+	for push: Vector2 in MOVE_OF:
+		await _wait_on_perch(push)
+		var perch := _perch()
+		var label := "subindo %s" % SIDE_NAMES[push]
+		_equip(STRONG)
+		_player.invulnerable = true
+		await _place(_beside(perch, push, false), push)
+		var visits := 0
+		var stay := 0
+		var longest := 0
+		var hearts := _gorilla.health
+		for _i: int in TRIES * LEAP * 2:
+			if visits == TRIES or _gorilla.is_down():
+				break
+			_head_back(perch, push)
+			var up := _on_perch() == perch
+			visits += int(up and stay == 0)
+			stay = stay + 1 if up else 0
+			longest = maxi(longest, stay)
+			if up:
+				_strike()
+			await _frames(1)
+		_release_all()
+		await _frames(LEAP)
+		_expect("%s, ele o joga para fora %d vezes" % [label, visits], visits >= 2)
+		_expect("%s, ninguém fica lá: %d ticks" % [label, longest], longest <= STAY)
+		_expect("%s, nada fere o gorila acordado" % label, _gorilla.health == hearts)
+		_expect("%s, ele acaba no chão da sala" % label, _is_on_floor())
+		_player.invulnerable = false
+
+
+## Espera por ele de pé num pilar que se sobe andando para push.
+func _wait_on_perch(push: Vector2) -> void:
+	for _i: int in 2 * Perch.all(self).size():
+		await _until(Gorilla.Phase.SIT)
+		await _until(Gorilla.Phase.WAIT)
+		if _chapter.map.is_firm(ChapterMap.cell_of(_beside(_perch(), push, false))):
+			return
+
+
+## Volta ao pé do pilar, pula de novo e, lá em cima, corre para o gorila.
+func _head_back(perch: Perch, push: Vector2) -> void:
+	if Input.is_action_pressed(JUMP):
+		Input.action_release(JUMP)
+	elif not _player.is_airborne():
+		Input.action_press(JUMP)
+	var foot := _beside(perch, push, false) + push * TILE
+	_head_to(_gorilla.global_position if _on_perch() else foot)
+
+
+func _is_on_floor() -> bool:
+	var inside := Rect2(_lair.grow(-1)).has_point(_player.global_position / TILE)
+	return inside and _on_perch() == null and _chapter.map.is_firm(_here())
+
+
+## De qualquer ponto de cima de cada pilar, inclusive de trás dele, o empurrão acaba no chão da
+## sala e não tira vida.
+func _check_shove_everywhere() -> void:
+	var seen: Array[Perch] = []
+	for _i: int in 2 * Perch.all(self).size():
+		await _until(Gorilla.Phase.SIT)
+		await _until(Gorilla.Phase.WAIT)
+		var perch := _perch()
+		if perch in seen:
+			continue
+		seen.append(perch)
+		var area := perch.floor_area().grow(-FEET)
+		var failed := 0
+		var hearts := _player.health
+		for share: Vector2 in [
+			Vector2(0.0, 0.0),
+			Vector2(0.5, 0.0),
+			Vector2(1.0, 0.0),
+			Vector2(0.0, 0.5),
+			Vector2(1.0, 0.5),
+			Vector2(0.0, 1.0),
+			Vector2(0.5, 1.0),
+			Vector2(1.0, 1.0)
+		]:
+			for thrown: Grenade in _in_chapter(Grenade):
+				thrown.queue_free()
+			_gorilla.set("_volley", "RRRR")
+			await _place(area.position + area.size * share, Vector2.UP, 1)
+			await _frames(LEAP)
+			failed += int(not _is_on_floor())
+		var label := "pilar %d" % Perch.all(self).find(perch)
+		_expect("%s: de todo canto ele cai no chão da sala" % label, failed == 0)
+		_expect("%s: e o empurrão não fere" % label, _player.health == hearts)
+	_expect("ele passou pelos quatro pilares", seen.size() == Perch.all(self).size())
 
 
 ## Quem fica parado apanha de cada lance, e quem sai da área marcada no chão, de nenhum.
