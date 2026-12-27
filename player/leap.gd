@@ -46,6 +46,9 @@ const STRONG_TOUCHDOWN: Array[Vector2] = [
 
 ## Altura dos pés acima do chão, em pixels.
 var height := 0.0
+## Puxado pela guia, que o leva pelo alto (items/leash.gd): passa por cima dos inimigos como no
+## pulo.
+var carried := false
 
 var _speed := 0.0
 ## Altura e tempo do pulo em andamento, da mola comum ou da forte. Fora de um
@@ -181,7 +184,7 @@ func try_ledge(direction: Vector2, delta: float) -> void:
 ## No ar, troca de camada para passar por cima dos inimigos. De volta ao chão,
 ## volta à camada comum assim que não houver inimigo embaixo dos pés.
 func pass_enemies() -> void:
-	if is_airborne():
+	if is_airborne() or carried:
 		_set_passing_enemies(true)
 	elif _passing_enemies and _feet_fit(_player.global_position, Layers.ENEMY):
 		_set_passing_enemies(false)

@@ -2,8 +2,9 @@ class_name PitRailing
 extends StaticBody2D
 ## O gradil na beira de um buraco: a casa "‡" do mapa, um buraco com lanças de cada lado em que
 ## encosta no chão. Ninguém passa por ele, nem no pulo mais alto nem voando, e a bola de fogo
-## bate nele. O guizo que está atrás dele não sente a espada nem a explosão (shields). Só o
-## frisbee vai por cima, porque sobe.
+## bate nele. O guizo que está atrás dele não sente a espada nem a explosão (shields). Só dois
+## vão por cima: o frisbee, porque sobe, e o Giorgino puxado pela guia (items/leash.gd) até um
+## gancho mais alto que as lanças.
 ##
 ## Guarda a janela de um guizo que só o frisbee alcança. Até 2026-12-26 quem fazia isso eram duas
 ## piras acesas, e Marcelo as tirou, porque pira promete outra coisa: "a gente bota uma grade
