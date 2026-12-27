@@ -201,9 +201,11 @@ func _portrait() -> Dictionary:
 	shot["caixotes inteiros"] = _chapter.crates().map(
 		func(crate: BoneCrate) -> Vector2i: return crate.cell()
 	)
+	# A trava da sala do chefe só vale durante a luta.
+	var locks := _chapter.mechanisms.doors_of(_boss_room(), ChapterMap.Block.SHUTTER)
 	for node: Node2D in _chapter.get_node("Obstacles").get_children():
 		var shape: CollisionShape2D = node.get("_shape")
-		if shape:
+		if shape and node not in locks:
 			var cell := ChapterMap.cell_of(node.position)
 			var gone := _chapter.block_cleared(_chapter.map.tile(cell), cell)
 			shot["passagem %s" % cell] = [gone, shape.disabled]
@@ -552,7 +554,7 @@ func _settle() -> void:
 
 
 func _boss_room() -> Rect2i:
-	return _chapter.rooms.home_of(_dungeon_boss())
+	return _room_of(_chapter.map.find(_chapter.data.goal))
 
 
 ## Cai e aperta o primeiro botão da tela de derrota.
