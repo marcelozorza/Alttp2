@@ -57,6 +57,8 @@ var _peak := 0.0
 var _air_time := 0.0
 ## O som do próximo pouso.
 var _landing := &"land"
+## No ar por um pulo da mola, e não por um degrau ou uma queda.
+var _jumped := false
 ## No ar, ou no chão ainda em cima de um inimigo.
 var _passing_enemies := false
 
@@ -90,6 +92,7 @@ func jump(strong: bool) -> void:
 	_air_time = strong_jump_time if strong else jump_time
 	_speed = 4.0 * _peak / _air_time
 	_landing = &"land_strong" if strong else &"land"
+	_jumped = true
 	Sfx.play(&"jump_strong" if strong else &"jump")
 	_raise_dust(STRONG_LIFTOFF if strong else LIFTOFF)
 	OneShot.under(_player, SPRING, &"pop_strong" if strong else &"pop", _soles())
@@ -118,6 +121,9 @@ func fall(delta: float) -> void:
 	if height <= 0.0:
 		height = 0.0
 		_speed = 0.0
+		if _jumped:
+			_jumped = false
+			IceCracks.pound(_player)
 		_touch(STRONG_TOUCHDOWN if _peak > jump_height else TOUCHDOWN, _landing)
 		_peak = jump_height
 		_air_time = jump_time
@@ -193,7 +199,7 @@ func try_ledge(direction: Vector2, delta: float) -> void:
 func pass_enemies() -> void:
 	if is_airborne() or carried:
 		_set_passing_enemies(true)
-	elif _passing_enemies and _feet_fit(_player.global_position, Layers.ENEMY):
+	elif _passing_enemies and feet_fit(_player.global_position, Layers.ENEMY):
 		_set_passing_enemies(false)
 
 
@@ -209,7 +215,7 @@ func _set_passing_enemies(passing: bool) -> void:
 func _cross_ledge(target_y: float, height_change: float) -> bool:
 	for offset: int in LEDGE_SEARCH:
 		var target := Vector2(_player.global_position.x + offset, target_y)
-		if _feet_fit(target, _player.collision_mask):
+		if feet_fit(target, _player.collision_mask):
 			var drawn_before := _player.global_position.y - height
 			_player.global_position = target
 			height = maxf(height + height_change, 0.0)
@@ -221,7 +227,7 @@ func _cross_ledge(target_y: float, height_change: float) -> bool:
 
 
 ## Diz se os pés caberiam na posição, sem encostar em nada destas camadas.
-func _feet_fit(at: Vector2, layers: int) -> bool:
+func feet_fit(at: Vector2, layers: int) -> bool:
 	var probe := Probe.new(_feet.shape, at + _feet.position, [_player.get_rid()])
 	probe.collision_mask = layers
 	return probe.is_clear(_player)

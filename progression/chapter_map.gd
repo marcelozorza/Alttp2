@@ -93,6 +93,9 @@ var cells: Array[Vector2i] = []
 ## Só no mapa de quem desenha: as casas do lago, e se o gelo tomou nelas o lugar de um inimigo ou
 ## de uma tocha.
 var used_ice: Dictionary[Vector2i, bool] = {}
+## As casas de gelo do chão que o Giorgino quebrou (mechanics/ice_cracks.gd). Enquanto o gelo não
+## se refaz, são buracos.
+var flooded: Dictionary[Vector2i, bool] = {}
 ## As casas de buraco com gradil na beira. Para o resto do jogo o caractere delas é o do buraco.
 var railed: Dictionary[Vector2i, bool] = {}
 var _rows: Array[String] = []
@@ -220,7 +223,7 @@ func tile(cell: Vector2i) -> String:
 
 ## Verdadeiro na casa com chão: nem parede, nem buraco, nem fora do mapa.
 func is_firm(cell: Vector2i) -> bool:
-	return not UNFIRM.contains(tile(cell))
+	return not UNFIRM.contains(tile(cell)) and not flooded.has(cell)
 
 
 func is_wall(cell: Vector2i) -> bool:
@@ -244,7 +247,7 @@ func is_clear(cell: Vector2i) -> bool:
 
 
 func is_pit(cell: Vector2i) -> bool:
-	return PITS.contains(tile(cell))
+	return PITS.contains(tile(cell)) or flooded.has(cell)
 
 
 ## Verdadeiro dentro de uma sala: chão, buraco ou o que estiver ali.

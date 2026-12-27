@@ -25,6 +25,9 @@ const LEAP_SHEET := preload("res://art/giorgino_leap.res")
 ## ele fica, do lado de onde veio o golpe.
 const SPARK := preload("res://art/hit_spark.res")
 const HIT_REACH := 12.0
+## O bloco de gelo de quem caiu num lago (Player.FREEZE_TICKS) e o tom do corpo dentro dele.
+const ICED := preload("res://art/iced.res")
+const FROST_FLASH := Color(0.62, 0.84, 0.95, 0.35)
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
@@ -142,6 +145,7 @@ var _walked_tick := NEVER
 @onready var _body: Sprite2D = $Art
 @onready var _sword: Sword = $Sword
 @onready var _sweat: Sprite2D = $Sweat
+@onready var _ice: Sprite2D = $Ice
 @onready var _lock_bar: Node2D = $SwordLock
 
 
@@ -204,11 +208,12 @@ func refresh() -> void:
 	_settle()
 	_show_frame()
 	_body.set_instance_shader_parameter(&"flash", _flash())
-	var fades := _player.is_invincible() and not _player.is_dead()
+	var fades := _player.is_invincible() and not (_player.is_dead() or _is_frozen())
 	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
 	Footing.fade(_body, FADED if fades else 1.0)
 	_show_water()
 	_show_lock()
+	_show_ice()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
 	if _sweat.visible:
 		SWEAT.apply(_sweat, SWEAT.frame(&"drip", Clock.tick))
@@ -257,7 +262,7 @@ func _flash() -> Color:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	return Hit.NO_FLASH
+	return FROST_FLASH if _is_frozen() else Hit.NO_FLASH
 
 
 ## O pouso de quem estava no ar e o resto da pancada de quem voltou a ter o controle.
@@ -348,14 +353,16 @@ func _pose(clip: StringName, elapsed: int, left := SpriteSheet.ENDLESS) -> bool:
 	return true
 
 
-## Sem vida, ele desmaia e fica no chão. Arremessado, apanha, e num buraco cai rodando
-## com a cara de susto.
+## Sem vida, ele desmaia e fica no chão. Arremessado, apanha, num buraco cai rodando com a
+## cara de susto, e com ela fica dentro do gelo.
 func _pose_harm() -> bool:
 	var ticks := _player.ticks_in_state()
 	if _player.is_dead():
 		return _pose(&"faint" if ticks < SHEET.duration(&"faint") else &"fallen", ticks)
 	if _player.is_knocked_back():
 		return _pose(&"hurt", ticks)
+	if _is_frozen():
+		return _pose(&"hurt", TUMBLE_POSE)
 	if _player.state == Player.State.FALL:
 		_toward = TUMBLE[ticks / TUMBLE_TICKS % TUMBLE.size()]
 		return _pose(&"hurt", TUMBLE_POSE)
@@ -515,6 +522,19 @@ func _sound_step(running: bool) -> void:
 	var lap := SHEET.duration(&"run_down")
 	if running and _elapsed % lap == lap / 2:
 		Sfx.play(&"step")
+
+
+func _is_frozen() -> bool:
+	return _player.state == Player.State.FROZEN
+
+
+## O gelo que se fecha em volta dele e, na hora em que ele se solta, os cacos.
+func _show_ice() -> void:
+	if _ice.visible and not _is_frozen():
+		OneShot.spawn(_player, ICED, &"thaw", _player.global_position)
+	_ice.visible = _is_frozen()
+	if _ice.visible:
+		ICED.apply(_ice, ICED.frame(&"freeze", _player.ticks_in_state()))
 
 
 func _show_lock() -> void:

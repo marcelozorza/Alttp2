@@ -30,7 +30,14 @@ extends Node2D
 ## sem dano: o Giorgino cai na casa que fica embaixo dele, no outro andar (DROPS, nos
 ## dados do capítulo).
 ##
-## Um só nó por capítulo, criado só quando o mapa tem buraco.
+## O gelo do chão que o Giorgino quebra pulando (mechanics/ice_cracks.gd, 2026-12-27) abre um
+## buraco de água (flood) até se refazer (dry). Quem cai nele volta à casa firme mais perto, e não
+## à última em que pisou, que seria a mesma do buraco, e volta congelado.
+##
+## Um só nó por capítulo, criado só quando o mapa tem buraco ou gelo.
+
+## O chão desta casa abriu ou se refez.
+signal changed(cell: Vector2i)
 
 ## Casas de buraco de todo tipo, as chaves de um dicionário de Vector2i.
 var cells := {}
@@ -41,13 +48,16 @@ var landings: Dictionary[Vector2i, Vector2i] = {}
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
+## As paredes que seguram os chefes, e as das casas de água.
+var _body := StaticBody2D.new()
+var _water: Dictionary[Vector2i, CollisionShape2D] = {}
 ## Centro da última casa de chão em que o personagem pisou, das que servem para voltar
 ## (_is_safe).
 var _last_firm := Vector2.INF
 
 
 ## Cria o nó dos buracos do mapa, com as paredes que seguram os chefes, ou
-## nada se o mapa não tem buraco. drops é o DROPS dos dados.
+## nada se o mapa não tem buraco nem gelo. drops é o DROPS dos dados.
 static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
 	var field := HoleField.new()
 	field.landings = rooms.drop_landings(map, drops)
@@ -56,17 +66,37 @@ static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleFiel
 	field.cells = field.black_cells.duplicate()
 	for cell: Vector2i in map.find_all(MapLegend.HOLE) + map.find_all(MapLegend.DROP):
 		field.cells[cell] = true
-	if field.cells.is_empty():
+	if field.cells.is_empty() and map.find_all(MapLegend.ICE).is_empty():
 		field.free()
 		return null
 	field._map = map
 	field._rooms = rooms
-	var body := StaticBody2D.new()
-	body.collision_layer = Layers.HOLE
-	body.collision_mask = 0
-	MapWalls.build(map.cells.filter(map.is_pit), body)
-	field.add_child(body)
+	field._body.collision_layer = Layers.HOLE
+	field._body.collision_mask = 0
+	MapWalls.build(map.cells.filter(map.is_pit), field._body)
+	field.add_child(field._body)
 	return field
+
+
+## Abre um buraco de água nesta casa.
+func flood(cell: Vector2i) -> void:
+	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+	_water[cell] = BoxShape.make(place.size, place.get_center())
+	_body.add_child(_water[cell])
+	_map.flooded[cell] = true
+	cells[cell] = true
+	changed.emit(cell)
+
+
+## Fecha o buraco de água desta casa, se houver um.
+func dry(cell: Vector2i) -> void:
+	if not _water.has(cell):
+		return
+	_water[cell].queue_free()
+	_water.erase(cell)
+	_map.flooded.erase(cell)
+	cells.erase(cell)
+	changed.emit(cell)
 
 
 func is_hole(point: Vector2) -> bool:
@@ -104,10 +134,37 @@ func _check_player() -> void:
 	if landings.has(cell):
 		# Quem cai logo depois num buraco comum volta para o andar em que está agora.
 		_last_firm = ChapterMap.center_of(landings[cell])
-		player.fall_into_hole(_last_firm, true)
+		player.fall_into_hole(_last_firm, Player.Pit.THROUGH)
+		return
+	if _water.has(cell):
+		player.fall_into_hole(_shore(cell, player), Player.Pit.WATER)
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
 	player.fall_into_hole(back)
+
+
+## O meio da casa firme mais perto de um buraco de água, de preferência do lado de onde o
+## Giorgino veio. A que tem algo sólido ou um inimigo não serve.
+func _shore(hole: Vector2i, player: Player) -> Vector2:
+	var steps: Array = ChapterMap.STEPS.duplicate()
+	steps.sort_custom(
+		func(one: Vector2i, other: Vector2i) -> bool:
+			return player.facing.dot(one) < player.facing.dot(other)
+	)
+	var line: Array[Vector2i] = [hole]
+	var index := 0
+	while index < line.size():
+		var center := ChapterMap.center_of(line[index])
+		var is_dry := not _water.has(line[index]) and _is_safe(line[index])
+		if is_dry and player.leap.feet_fit(center, Layers.SCENERY | Layers.ENEMY):
+			return center
+		for step: Vector2i in steps:
+			var next := line[index] + step
+			var is_floor := _water.has(next) or _map.is_firm(next)
+			if is_floor and not ChapterMap.is_slot(_map.tile(next)) and next not in line:
+				line.append(next)
+		index += 1
+	return _last_firm
 
 
 ## Diz se dá para voltar à casa depois de cair. A de uma porta aberta não serve: ela

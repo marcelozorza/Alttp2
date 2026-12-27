@@ -28,6 +28,8 @@
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
 # - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
 # - cling: o golpe em quem cola no chefe, nos nove, na sala de cada um.
+# - ice: o gelo do chão racha no primeiro pulo e quebra no segundo, e o banho gelado de quem
+#   cai, em cada dungeon com gelo.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.

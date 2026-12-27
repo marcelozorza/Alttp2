@@ -125,7 +125,7 @@ var _builder: MechanismBuilder
 var _scenes := {}
 ## Zerada: esta cena não guarda mais nada.
 var _forgotten := false
-## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco.
+## Buracos do mapa (world/hole_field.gd), ou nulo sem buraco nem gelo.
 var _holes: HoleField
 ## Escadas entre andares.
 var _stairwells: Stairwells
@@ -189,6 +189,7 @@ func _ready() -> void:
 	_holes = HoleField.build(map, rooms, data.drops)
 	if _holes:
 		_switches.add_child(_holes)
+		_holes.changed.connect(paths.recheck)
 	for cell: Vector2i in map.railed:
 		_objects.add_child(PitRailing.at(map, cell, theme_of(cell).railing))
 	_build_cells()
@@ -325,6 +326,11 @@ func player() -> Player:
 
 func chests() -> Array[Chest]:
 	return _chests
+
+
+## Os buracos do mapa, ou null se ele não tem nenhum nem gelo que quebre.
+func holes() -> HoleField:
+	return _holes
 
 
 ## Caixotes ainda inteiros.

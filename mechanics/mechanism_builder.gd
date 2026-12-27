@@ -78,10 +78,24 @@ func add(character: String, cell: Vector2i) -> bool:
 				var view := _chapter.get_node("MapView") as MapView
 				_ice = IceField.new(view)
 				view.add_child(_ice)
-				_chapter.get_node("Mirror").add_child(_ice.snow)
 				for iced: Vector2i in _chapter.map.iced_cells():
 					_ice.cells[iced] = true
+				_add_cracks()
 	return true
+
+
+## O que racha e quebra no gelo, por cima do reflexo, e a neve da beirada por cima de tudo. Cada
+## sala com gelo o avisa quando o Giorgino entra nela.
+func _add_cracks() -> void:
+	var cracks := IceCracks.new(_ice, _chapter.holes(), _chapter.rooms)
+	var mirror := _chapter.get_node("Mirror")
+	mirror.add_child(cracks)
+	mirror.add_child(_ice.snow)
+	var rooms := {}
+	for cell: Vector2i in _ice.cells:
+		if not rooms.has(_chapter.rooms.of_cell(cell)):
+			rooms[_chapter.rooms.of_cell(cell)] = true
+			_chapter.rooms.register(cracks, cell)
 
 
 ## Põe um objeto de pé na casa, com a origem na base.

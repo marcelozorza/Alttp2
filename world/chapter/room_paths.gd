@@ -162,9 +162,15 @@ func _build(gait: Gait) -> AStarGrid2D:
 	if gait != Gait.FLY:
 		for cell: Vector2i in _pits.get(_room, []):
 			grid.set_point_solid(cell)
-	for cell: Vector2i in _shifting:
+	for cell: Vector2i in _shifting.keys() + _chapter.map.flooded.keys():
 		_refresh(grid, gait, cell)
 	return grid
+
+
+## O chão de uma casa abriu ou se refez (HoleField.changed).
+func recheck(cell: Vector2i) -> void:
+	for gait: Gait in _grids:
+		_refresh(_grids[gait], gait, cell)
 
 
 ## Confere algumas das casas que mudam, em rodízio, cada uma no máximo uma vez.

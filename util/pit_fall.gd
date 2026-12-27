@@ -95,8 +95,11 @@ static func shift(from: Vector2, fallen: float, middle: float, vortex: BlackHole
 	return ArtTexture.pixel(aside + Vector2(0.0, middle * (1.0 - size_at(fallen)) + SINK * fallen))
 
 
-## Cor do fundo em que near cai: o escuro, ou o céu embaixo da torre suspensa.
+## Cor do fundo em que near cai: o escuro, o céu embaixo da torre suspensa ou a água.
 static func depth_under(near: Node2D) -> Color:
+	var chapter := Chapter.find(near.get_tree())
+	if chapter and chapter.map.flooded.has(ChapterMap.cell_of(near.global_position)):
+		return IceCracks.WATER
 	return Chapter.theme_under(near, near.global_position).depth
 
 

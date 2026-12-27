@@ -38,7 +38,9 @@ signal died
 ## Caiu por um buraco e já está no andar de baixo, no ar.
 signal fell_through
 
-enum State { WALK, RUN, KNOCKBACK, DEAD, FALL }
+enum State { WALK, RUN, KNOCKBACK, DEAD, FALL, FROZEN }
+## Os buracos: o comum, o que leva ao andar de baixo e o de água, no gelo que quebrou.
+enum Pit { COMMON, THROUGH, WATER }
 
 const GROUP := &"player"
 
@@ -54,6 +56,9 @@ const SHADOW_CENTER := Vector2(0.0, 7.0)
 ## Ticks da queda num buraco: o Giorgino encolhe até sumir e volta à última
 ## casa firme.
 const FALL_TICKS := PitFall.TICKS
+## Ticks congelado depois de cair na água de um lago (mechanics/ice_cracks.gd): "fica congelado
+## durante 1 segundo" (Marcelo, 2026-12-27). Nada o fere nem o empurra nesse tempo.
+const FREEZE_TICKS := 60
 ## Altura de que chega quem caiu no andar de baixo, em pixels.
 const DROP_HEIGHT := 72.0
 ## A quantos pixels da borda da sala o empurrão de um golpe para.
@@ -147,9 +152,9 @@ var _invincible_until_tick := 0
 ## Tick em que o aviso de vida baixa toca. Zero quando não há aviso à espera.
 var _low_health_tick := 0
 var _tools := 0
-## Onde o Giorgino volta depois de cair num buraco, e se é no andar de baixo.
+## O buraco da queda em curso, e onde o Giorgino volta dela.
+var _pit := Pit.COMMON
 var _fall_back := Vector2.ZERO
-var _falls_through := false
 
 @onready var art: PlayerArt = $Visual
 @onready var sword: Sword = $Visual/Sword
@@ -180,7 +185,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	belt.recharge()
 	_warn_low_health()
-	var direction := Vector2.ZERO if state == State.FALL else _read_direction()
+	var direction := Vector2.ZERO if _is_held() else _read_direction()
 	_update_state(direction)
 	if state == State.WALK or state == State.RUN:
 		# A frente se atualiza antes do golpe, para que direção e ataque
@@ -197,7 +202,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.KNOCKBACK or state == State.DEAD:
 		# Arremessado ou sem vida, sem controle, só perde o embalo que tinha.
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
-	elif state == State.FALL:
+	elif _is_held():
 		velocity = Vector2.ZERO
 	else:
 		_steer(direction, delta)
@@ -326,9 +331,14 @@ func take_hit(amount: int, direction: Vector2, _kind := Hit.Kind.SWORD) -> void:
 	_lose_health(ceili(amount * damage_scale))
 
 
-## Sem vida ou caindo num buraco: nenhum golpe o atinge e nada o empurra.
+## Caindo num buraco ou congelado: ele não sai do lugar.
+func _is_held() -> bool:
+	return state == State.FALL or state == State.FROZEN
+
+
+## Sem vida, caindo ou congelado: nenhum golpe o atinge e nada o empurra.
 func _is_down() -> bool:
-	return state == State.DEAD or state == State.FALL
+	return state == State.DEAD or _is_held()
 
 
 ## Tira vida, liga a invencibilidade e, sem vida, derruba o personagem.
@@ -391,16 +401,17 @@ func _charged_attack() -> void:
 
 ## Cai num buraco (world/hole_field.gd): encolhe por FALL_TICKS, sem
 ## controle, e volta em back, com hole_damage pontos a menos e a
-## invencibilidade de um golpe. Com through, o buraco leva ao andar de baixo: back é
-## onde se cai nele, e a queda não custa vida.
-func fall_into_hole(back: Vector2, through := false) -> void:
+## invencibilidade de um golpe. No que leva ao andar de baixo, back é onde se cai nele, e a
+## queda não custa vida. Da água, ele volta congelado.
+func fall_into_hole(back: Vector2, pit := Pit.COMMON) -> void:
 	if _is_down():
 		return
 	_fall_back = back
-	_falls_through = through
+	_pit = pit
 	vortex = BlackHole.under(get_tree(), global_position)
 	velocity = Vector2.ZERO
-	Sfx.play(&"fall_through" if through else &"sucked" if vortex else &"fall")
+	var sounds := {Pit.THROUGH: &"fall_through", Pit.WATER: &"splash"}
+	Sfx.play(sounds.get(pit, &"sucked" if vortex else &"fall"))
 	_enter(State.FALL)
 
 
@@ -408,11 +419,23 @@ func _end_fall() -> void:
 	global_position = _fall_back
 	velocity = Vector2.ZERO
 	_enter(State.WALK)
-	if _falls_through:
+	if _pit == Pit.THROUGH:
 		leap.drop_from(DROP_HEIGHT)
 		fell_through.emit()
-	elif not invulnerable and hole_damage > 0:
+		return
+	if not invulnerable and hole_damage > 0:
 		_lose_health(hole_damage)
+	if _pit == Pit.WATER and state != State.DEAD:
+		Sfx.play(&"freeze")
+		_enter(State.FROZEN)
+
+
+## O gelo estoura, e ele tem a folga de quem acaba de apanhar para sair dali.
+func _thaw() -> void:
+	Sfx.play(&"thaw")
+	velocity = Vector2.ZERO
+	_invincible_until_tick = Clock.tick + GameMath.ticks(invincibility_time)
+	_enter(State.WALK)
 
 
 func _steer(direction: Vector2, delta: float) -> void:
@@ -461,6 +484,9 @@ func _update_state(direction: Vector2) -> void:
 		State.FALL:
 			if ticks_in_state() >= PitFall.ticks_in(vortex):
 				_end_fall()
+		State.FROZEN:
+			if ticks_in_state() >= FREEZE_TICKS:
+				_thaw()
 	if not sprint.breathe(state == State.RUN):
 		_enter(State.WALK)
 

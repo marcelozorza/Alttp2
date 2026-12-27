@@ -33,6 +33,10 @@ position = Vector2(0, -48)
 visible = false
 position = Vector2(0, -46)
 
+[node name="Ice" type="Sprite2D" parent="Visual"]
+visible = false
+centered = false
+
 [node name="Wading" type="Node2D" parent="."]
 script = ExtResource("8_wading")
 
