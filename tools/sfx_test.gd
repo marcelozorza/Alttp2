@@ -804,11 +804,21 @@ func _check_gorilla() -> void:
 	await _until_phase(boss, Gorilla.Phase.RISE)
 	await _expect_heard("e engasga antes de acordar", [&"ape_stir"], [boss.snap_warning_sound])
 	await _until_phase(boss, Gorilla.Phase.WAIT)
+	await _climb_to(boss)
+	await _until_phase(boss, Gorilla.Phase.SHOVE)
+	await _frames(Gorilla.SHOVE_RELEASE)
+	await _expect_heard("o empurrão", [boss.snap_sound], [boss.snap_warning_sound])
+	await _until_phase(boss, Gorilla.Phase.DOZE)
+	await _climb_to(boss)
+	boss.take_hit(boss.doze_damage_cap, Vector2.UP, Hit.Kind.SWORD)
+	await _until_phase(boss, Gorilla.Phase.SNAP)
+	await _expect_heard("o tapa", [boss.snap_warning_sound, boss.snap_sound], [&"ape_throw"])
+
+
+func _climb_to(boss: Gorilla) -> void:
 	_listen()
 	var perch: Perch = boss.get("_perch")
 	await _place(perch.floor_area().get_center() + Vector2(0.0, 50.0), Vector2.ZERO, 1)
-	await _until_phase(boss, Gorilla.Phase.SNAP)
-	await _expect_heard("o tapa", [boss.snap_warning_sound, boss.snap_sound], [&"ape_throw"])
 
 
 func _until_phase(boss: Gorilla, phase: Gorilla.Phase) -> void:
