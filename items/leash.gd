@@ -17,19 +17,17 @@ extends Node2D
 ##   diante dela, a PULL_SPEED em média, por cima de buracos: durante o puxão ele
 ##   flutua (Player.floating_sources). Uma parede no caminho, como a grade
 ##   verde que fechou, encerra o puxão, e ele cai onde estiver.
-## - Bloco pesado: tomba uma casa na direção do Giorgino, se o trilho dele
-##   seguir para lá (HeavyBlock.pull).
 ## - Inimigo comum leve: vem preso na ponta até perto do Giorgino e fica
 ##   atordoado STUN_TIME segundos. Pesados, com raiz e chefes: a guia volta.
 ## - Ossinho de vida solto: vem preso na ponta até o Giorgino, que o pega.
-## - O capacete da toupeira (enemies/drill_mole.gd): a guia a arranca da parede e
-##   fica presa nela durante o voo.
-## - Qualquer outra coisa sólida: a guia volta.
+## - Manivela da sala da toupeira (mechanics/wall_crank.gd): prende no gancho do cabo e o puxa
+##   até embaixo.
+## - Qualquer outra coisa sólida, como o bloco pesado, que só se empurra: a guia volta.
 ##
 ## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
 ## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
 
-enum State { OUT, BACK, PULL, HAUL, DROP }
+enum State { OUT, BACK, PULL, CRANK, DROP }
 
 const GROUP := &"leashes"
 const TIP_TEXTURE := preload("res://art/leash_tip.res")
@@ -132,10 +130,8 @@ var _goal := 0.0
 var _goal_height := 0.0
 var _first_rail := INF
 var _last_rail := -INF
-## Quem voa preso na ponta, onde ela o segura e quantos ticks ainda faltam.
-var _hauled: Node2D
-var _grip := Vector2.ZERO
-var _haul_ticks := 0
+## A manivela em que ela está presa.
+var _crank: WallCrank
 var _floating := false
 var _shape := RectangleShape2D.new()
 
@@ -163,8 +159,7 @@ static func of(thrower: Player) -> Leash:
 
 ## Verdadeiro enquanto a guia do Giorgino está fora: ele não anda.
 static func is_out(thrower: Player) -> bool:
-	var leash := of(thrower)
-	return leash != null and not leash.is_hauling()
+	return of(thrower) != null
 
 
 func _ready() -> void:
@@ -186,21 +181,6 @@ func is_pulling() -> bool:
 	return _state == State.PULL
 
 
-## Verdadeiro enquanto ela traz alguém pelo ar. O Giorgino já está livre.
-func is_hauling() -> bool:
-	return _state == State.HAUL
-
-
-## Larga a estaca e fica presa em who, que voa por conta própria durante ticks ticks.
-## grip é onde ela o segura, a partir dos pés dele.
-func haul(who: Node2D, grip: Vector2, ticks: int) -> void:
-	_release()
-	_state = State.HAUL
-	_hauled = who
-	_grip = grip
-	_haul_ticks = ticks
-
-
 func _physics_process(_delta: float) -> void:
 	if not is_instance_valid(player) or player.is_dead():
 		_finish()
@@ -212,8 +192,9 @@ func _physics_process(_delta: float) -> void:
 			_advance_back()
 		State.PULL:
 			_advance_pull()
-		State.HAUL:
-			_advance_haul()
+		State.CRANK:
+			if not _crank.is_turning():
+				_state = State.BACK
 		State.DROP:
 			_advance_drop()
 	# O personagem acabou de posicionar o desenho neste tick: sobe por cima.
@@ -278,17 +259,6 @@ func _land() -> void:
 	_finish()
 
 
-## O Giorgino acompanha com o corpo quem voa preso na ponta.
-func _advance_haul() -> void:
-	_haul_ticks -= 1
-	if _haul_ticks <= 0 or not is_instance_valid(_hauled):
-		_finish()
-		return
-	var way := _hauled.global_position - player.global_position
-	if way != Vector2.ZERO:
-		direction = GameMath.snap_4(way)
-
-
 ## Procura o que a ponta toca agora. Devolve verdadeiro se a ida acabou.
 func _probe() -> bool:
 	var bone := _bone_near()
@@ -331,8 +301,13 @@ func _look_ahead() -> void:
 			_last_rail = maxf(_last_rail, offset.dot(direction))
 	var step := REACH / OUT_TICKS / SUBSTEPS
 	for i: int in OUT_TICKS * SUBSTEPS:
-		var target := _touched(_tip + direction * step * (i + 1))
-		if target is Stake:
+		var point := _tip + direction * step * (i + 1)
+		var target := _touched(point)
+		var crank := WallCrank.facing(self, point) if target else null
+		if crank:
+			_goal = (point - player.global_position).dot(direction)
+			_goal_height = point.y - crank.grip().y
+		elif target is Stake:
 			var stake := target as Stake
 			var foot := ChapterMap.center_of(stake.cell())
 			_goal = (foot - player.global_position).dot(direction)
@@ -342,13 +317,14 @@ func _look_ahead() -> void:
 
 
 func _hook(target: Object) -> void:
+	_crank = WallCrank.facing(self, _tip)
+	if _crank:
+		_state = State.CRANK
+		_crank.turn()
+		Sfx.play(&"leash_snap")
+		return
 	_state = State.BACK
-	if target is HeavyBlock:
-		var came := (target as HeavyBlock).pull(-direction)
-		Sfx.play(&"leash_snap" if came else &"bump")
-		if not came:
-			_clink()
-	elif target is Enemy:
+	if target is Enemy:
 		var enemy := target as Enemy
 		if enemy.mass <= LIGHT_MASS and not enemy.rooted and not enemy.is_dead():
 			enemy.stun(STUN_TIME)
@@ -442,24 +418,23 @@ func _draw() -> void:
 		return
 	var paw := ArtTexture.pixel(player.global_position + HANDS[direction] - Vector2(0.0, _lift))
 	var tip := ArtTexture.pixel(_drawn_tip())
-	if _state != State.HAUL and (tip - paw).dot(direction) < 0.0:
+	if (tip - paw).dot(direction) < 0.0:
 		return
-	var holds := _state == State.PULL or is_instance_valid(_carried)
-	if _state != State.HAUL and not holds:
+	var hooked := _state == State.PULL or _state == State.CRANK
+	var holds := hooked or is_instance_valid(_carried)
+	if not holds:
 		GroundShadow.draw(self, _tip, 14.0)
 	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
-	if _state != State.HAUL and (end - paw.x) * direction.x > 0.0:
+	if (end - paw.x) * direction.x > 0.0:
 		_draw_strap_shadow(paw.x, end)
-	var hooked := _state == State.PULL
 	_draw_strap(paw, tip + HELD_END[direction] if hooked else tip)
 	draw_texture(HELD_TEXTURE if hooked else TIP_TEXTURE, tip - TIP_TEXTURE.get_size() / 2.0)
 
 
-## A ponta fica um pouco acima do chão, encaixada no gancho da estaca ou em quem ela traz
-## pelo ar.
+## A ponta fica um pouco acima do chão, ou encaixada no gancho da estaca ou da manivela.
 func _drawn_tip() -> Vector2:
-	if is_instance_valid(_hauled):
-		return _hauled.global_position + _grip
+	if _state == State.CRANK:
+		return _crank.grip()
 	if _state == State.PULL:
 		return _tip + _held
 	return _tip - Vector2(0.0, _height((_tip - player.global_position).dot(direction)))

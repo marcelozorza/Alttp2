@@ -18,6 +18,7 @@
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
 # - plate: nas três salas de botão verde com ventilador, quem corre sem o vento não chega.
 # - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
+# - map: a patinha de sala limpa nos dois mapas, nas oito dungeons, e os andares da torre.
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e fusion: cada item, na bancada dele.

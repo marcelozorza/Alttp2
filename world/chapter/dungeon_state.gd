@@ -132,11 +132,14 @@ static func apply(chapter: Chapter, state: Dictionary) -> void:
 
 
 ## As salas guardadas, trocadas pelas que hoje estão no lugar delas: num mapa de antes que ainda
-## vale (SAME_MAPS), uma sala pode ter crescido.
+## vale (SAME_MAPS), uma sala pode ter crescido ou saído.
 static func _rooms_now(chapter: Chapter, kept: Dictionary) -> Dictionary:
 	var rooms := {}
-	for room: Rect2i in kept:
-		rooms[chapter.rooms.of_cell(room.get_center())] = kept[room]
+	var standing := chapter.rooms.all_of(chapter.map)
+	for old: Rect2i in kept:
+		var room := chapter.rooms.of_cell(old.get_center())
+		if room in standing:
+			rooms[room] = kept[old]
 	return rooms
 
 

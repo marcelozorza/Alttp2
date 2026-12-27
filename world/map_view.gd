@@ -56,6 +56,8 @@ var theme: DungeonTheme
 var room_themes := {}
 ## Salas da dungeon. Sem isto, cada tela é uma.
 var rooms := ChapterRooms.new([])
+## A casa do andar de baixo de cada casa de buraco que leva a ele (ChapterRooms.drop_landings).
+var landings: Dictionary[Vector2i, Vector2i] = {}
 ## O que clareia as salas, para a iluminação: o que Lighting.add_at pede, na mesma ordem.
 var lights: Array[Array] = []
 ## Os enfeites de cada sala montada.
@@ -66,6 +68,9 @@ var _painter: RoomPainter
 var _canvases: Array[RoomCanvas] = []
 var _furnishings: Array[FurnitureCanvas] = []
 var _patches: Array[PatchCanvas] = []
+## O andar de baixo em cada buraco que leva a ele, e o nó que os guarda embaixo de tudo.
+var _below: Array[FloorBelow] = []
+var _depths := Node2D.new()
 ## Os pedaços pintados antes de uma parede cair, um por quadro.
 var _stale: Array[PatchCanvas] = []
 ## O que se mexe nas salas, com o lugar da sala de cada um: [lugar, nó].
@@ -190,6 +195,9 @@ func _physics_process(_delta: float) -> void:
 		_seen = view
 		for pair: Array in _lively:
 			_wake(pair[0], pair[1])
+		for below: FloorBelow in _below:
+			if below.visible:
+				below.follow(view.get_center())
 	if Clock.tick % LOOK_TICKS == 0 and get_tree().has_group(Cover.GROUP):
 		_make_way()
 
@@ -222,13 +230,13 @@ func _unveil(view: Rect2) -> void:
 
 
 ## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.
-func enliven(area: Rect2i, node: Node2D) -> void:
+func enliven(area: Rect2i, node: CanvasItem) -> void:
 	var place := ChapterMap.pixels_of(area).grow(-WAKE_MARGIN)
 	_lively.append([place, node])
 	_wake(place, node)
 
 
-func _wake(place: Rect2, node: Node2D) -> void:
+func _wake(place: Rect2, node: CanvasItem) -> void:
 	node.visible = _seen.intersects(place)
 	node.set_physics_process(node.visible)
 
@@ -245,11 +253,14 @@ func pit_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 func build() -> void:
 	_shape = WallShape.new(map, rooms)
 	_painter = RoomPainter.new(map, _shape)
+	add_child(_depths)
 	for room: Rect2i in rooms.all_of(map):
 		_build_room(room, theme_at(room))
 	var floors: Array[RoomFloor] = []
 	floors.assign(decors.map(func(decor: RoomDecor) -> RoomFloor: return decor.ground))
 	RoomFloor.tuck_in(floors)
+	for place: Rect2i in map.slot_groups(MapLegend.DROP):
+		_open_below(place)
 
 
 ## Uma parede rachada de pé (shut) se pinta com as outras, sem quina nem vão. Quando ela
@@ -334,23 +345,59 @@ func _make_way() -> void:
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	PitCanvas.add_to(self, area, look)
 	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
-		var patch := PatchCanvas.new()
-		patch.painter = _painter
-		patch.look = look
-		patch.room = area
-		patch.place = place
+		var patch := _new_patch(look, area, place)
 		add_child(patch)
 		_patches.append(patch)
 		postpone(place, patch)
-	var room := RoomCanvas.new()
-	room.painter = _painter
-	room.decor = RoomDecor.new(map, area, look, _shape)
+	var room := _new_room_canvas(RoomDecor.new(map, area, look, _shape))
 	add_child(room)
 	_canvases.append(room)
 	postpone(area, room)
 	decors.append(room.decor)
 	_add_loops(room)
 	_add_daylight(room)
+
+
+## Mostra num buraco o andar a que ele leva: o fundo dos buracos, o chão e o que é fixo na sala
+## de lá, pintados outra vez, em outro tamanho.
+func _open_below(place: Rect2i) -> void:
+	# O canto de um buraco de contorno irregular pode ser de chão.
+	var is_hole := func(cell: Vector2i) -> bool: return cell in landings
+	var hole: Vector2i = ChapterMap.cells_in(place).filter(is_hole)[0]
+	var step := landings[hole] - hole
+	var room := rooms.of_cell(hole)
+	var below := FloorBelow.new(place, step, rooms.pixels(room))
+	var there := rooms.of_cell(hole + step)
+	for canvas: RoomCanvas in _canvases:
+		if canvas.decor.area == there:
+			PitCanvas.add_under(self, below, canvas.decor.look)
+			below.lay(_new_patch(canvas.decor.look, there, below.window()))
+			below.lay(_new_room_canvas(canvas.decor))
+	_depths.add_child(below)
+	_below.append(below)
+	enliven(place, below)
+
+
+## Os baús da dungeon, para os que se veem do andar de cima.
+func show_chests(chests: Array[Chest]) -> void:
+	for below: FloorBelow in _below:
+		below.chests = chests
+
+
+func _new_patch(look: DungeonTheme, room: Rect2i, place: Rect2i) -> PatchCanvas:
+	var patch := PatchCanvas.new()
+	patch.painter = _painter
+	patch.look = look
+	patch.room = room
+	patch.place = place
+	return patch
+
+
+func _new_room_canvas(decor: RoomDecor) -> RoomCanvas:
+	var canvas := RoomCanvas.new()
+	canvas.painter = _painter
+	canvas.decor = decor
+	return canvas
 
 
 ## Tema de uma sala.

@@ -1,12 +1,13 @@
 """Sinais do mapa da dungeon: baús, cadeado, caveira, rachadura, saída, o número de
-cada escada entre andares e a cabeça do Giorgino. São pequenos, em cima de casas de
+cada escada entre andares, a patinha da sala limpa, a argola que diz onde o Giorgino estaria
+nos outros andares e a cabeça dele. São pequenos, em cima de casas de
 uns 6 pixels, e por isso cada um é desenhado ponto a ponto."""
 
 from . import fx, palette
 
 SIZE = (24, 24)
 
-# Cada letra é uma cor. O ponto é vazio.
+# Cada letra é uma cor. O ponto é vazio. O y é o creme da patinha.
 COLORS = {
     "k": palette.INK,
     "w": palette.RAMPS["bone"][5],
@@ -73,6 +74,28 @@ MARKS = {
         "gywwwwwyg",
         "bbbbbbbbb",
     ],
+    "paw": [
+        "...y...y...",
+        "..yyy.yyy..",
+        "..yyy.yyy..",
+        "y..y...y..y",
+        "yy..yyy..yy",
+        "yy.yyyyy.yy",
+        "..yyyyyyy..",
+        "..yyyyyyy..",
+        "..yyy.yyy..",
+    ],
+    "echo": [
+        "..yyyyy..",
+        ".yyyyyyy.",
+        "yyy...yyy",
+        "yy.....yy",
+        "yy.....yy",
+        "yy.....yy",
+        "yyy...yyy",
+        ".yyyyyyy.",
+        "..yyyyy..",
+    ],
     "hero": [
         "..........cc...",
         ".........cmc...",
@@ -90,6 +113,9 @@ MARKS = {
         ".....ppppppp...",
     ],
 }
+# A patinha do minimapa, em que não cabe o contorno: a sombra dela é só a de baixo. A segunda é
+# a da sala atual quando acende, que tem o papel do creme.
+TOES = ["..#.#..", "#.#.#.#", "#.....#", "..###..", ".#####.", ".##.##."]
 # Estes ficam dentro de um bloqueio, que já tem contorno.
 INNER = {
     "lock": [
@@ -130,6 +156,16 @@ def _plate(digit):
     return [".wwwwwwww.", *middle, ".vvvvvvvv."]
 
 
+def _small_paw(tone, shade=None):
+    """A patinha do minimapa num tom, com a sombra um pixel abaixo."""
+    image = fx.blank(*SIZE)
+    corner = ((SIZE[0] - len(TOES[0])) // 2, (SIZE[1] - len(TOES)) // 2)
+    for color, drop in ((shade, 1), (tone, 0)):
+        if color:
+            image = fx.dots(image, TOES, {"#": color}, corner[0], corner[1] + drop)
+    return image
+
+
 def _drawn(rows):
     return fx.dots(fx.blank(*SIZE), rows, COLORS, (SIZE[0] - len(rows[0])) // 2, (SIZE[1] - len(rows)) // 2)
 
@@ -141,4 +177,8 @@ def draws():
     inner = {name: lambda rows=rows: _drawn(rows) for name, rows in INNER.items()}
     # O Giorgino é o mais claro do mapa: tem uma borda branca com um fio preto em volta.
     hero = {"hero": lambda: fx.outline(fx.outline(outlined["hero"](), palette.WHITE))}
-    return outlined | inner | hero
+    paws = {
+        "small_paw": lambda: _small_paw(COLORS["y"], palette.RAMPS["gold"][0]),
+        "small_paw_lit": lambda: _small_paw(COLORS["a"]),
+    }
+    return outlined | inner | paws | hero

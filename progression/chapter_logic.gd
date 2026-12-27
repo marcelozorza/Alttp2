@@ -20,12 +20,10 @@ extends RefCounted
 ## orelhas de voo. O buraco na faixa de vento de um ventilador não passa com
 ## nada: as orelhas não vencem o vento. A guia retrátil puxa o Giorgino em
 ## linha reta até a casa de chão diante de uma estaca ("+", sólida), por cima
-## dos buracos, de uma casa de chão a até 7 casas dela, só na direção da
-## estaca. A grade verde de tempo passa quando a região de alguma placa da
+## dos buracos e do gradil deles, de uma casa de chão a até 7 casas dela, só na
+## direção da estaca. A grade verde de tempo passa quando a região de alguma placa da
 ## sala dela foi alcançada, a pé ou pelo puxão da guia, e o puxão que para
-## diante dela fechada também passa. A grade cujo bloco pesado está
-## encostado, sem chão atrás para empurrar, exige também a guia, que puxa o
-## bloco para fora.
+## diante dela fechada também passa.
 ##
 ## As portas de mecanismo que a sala resolve sozinha (a porta da arena e as
 ## barreiras do guizo) passam sem ferramenta, como no conferidor. A porta do guizo roxo e a do
@@ -160,8 +158,6 @@ var _location_nodes := {}
 var _gates: Array[String] = []
 ## Região do interruptor de cada grade.
 var _gate_source := {}
-## Ferramenta que cada grade exige além do interruptor, como bits de Item.
-var _gate_need := {}
 ## Casas de buraco na faixa de vento de um ventilador.
 var _windy := {}
 var _locked: Array[String] = []
@@ -380,8 +376,7 @@ func _can_enter(node: int, visit: Visit) -> bool:
 	var passes := false
 	match kind:
 		ChapterMap.Block.GATE:
-			var need: int = _gate_need.get(slot, 0)
-			passes = visit.reached.has(_gate_source.get(slot, NO_NODE)) and (tools & need) == need
+			passes = visit.reached.has(_gate_source.get(slot, NO_NODE))
 		ChapterMap.Block.CRACKED:
 			passes = Item.has(tools, Item.Id.BOMB)
 		ChapterMap.Block.BOARDED:
@@ -477,7 +472,6 @@ func _build_graph() -> void:
 	_find_gate_sources()
 	_find_plate_sources()
 	_find_trigger_sources()
-	_find_gate_needs()
 	for cell: Vector2i in _node_of:
 		var falling := map.tile(cell) == MapLegend.DROP
 		for step: Vector2i in ChapterMap.STEPS:
@@ -574,8 +568,8 @@ func _link(cell: Vector2i, target: Array) -> void:
 ## Puxões da guia retrátil, pela casa de chão de onde saem, como em
 ## tools/check_chapter.py. A guia puxa o Giorgino até a casa diante da
 ## estaca, que precisa ser chão. Da estaca para fora vêm essa casa e depois
-## até LEASH_REACH casas de chão, buraco ou grade verde, e cada casa de chão é
-## de onde se lança. O puxão atravessa a grade verde aberta: guarda as regiões
+## até LEASH_REACH casas de chão, buraco, também o de gradil, ou grade verde, e
+## cada casa de chão é de onde se lança. O puxão atravessa a grade verde aberta: guarda as regiões
 ## das grades no caminho, que passam com a placa da sala alcançada. Com a
 ## grade fechada, o puxão para na casa logo depois dela, do lado de quem
 ## lançou.
@@ -597,8 +591,6 @@ func _leash_pulls() -> Dictionary:
 					if not gates.has(_node_of[cell]):
 						gates.append(_node_of[cell])
 					continue
-				if map.railed.has(cell):
-					break
 				if character in [MapLegend.HOLE, MapLegend.DROP]:
 					continue
 				if not _node_of.has(cell) or _slot_of(cell) != "":
@@ -696,8 +688,9 @@ func _find_regions() -> void:
 					frontier.append(next)
 
 
-## Região do interruptor de cada grade: um interruptor na mesma sala, numa
-## região vizinha da grade. Sem ele, a grade nunca abre.
+## Região do interruptor de cada grade: um interruptor na mesma sala, de
+## preferência numa região vizinha da grade. Ele pode ficar numa plataforma cercada
+## de buraco, aonde só se chega com a guia. Sem ele, a grade nunca abre.
 func _find_gate_sources() -> void:
 	for slot: String in _gates:
 		var cells := map.find_all(slot)
@@ -712,9 +705,13 @@ func _find_gate_sources() -> void:
 					neighbors[_node_of[next]] = true
 		for switch: Vector2i in map.find_all("="):
 			var node: int = _node_of.get(switch, NO_NODE)
-			if _rooms.of_cell(switch) == room and neighbors.has(node):
+			if node == NO_NODE or _rooms.of_cell(switch) != room:
+				continue
+			if neighbors.has(node):
 				_gate_source[slot] = node
 				break
+			if not _gate_source.has(slot):
+				_gate_source[slot] = node
 
 
 ## Regiões das placas da sala de cada grade verde de tempo.
@@ -779,42 +776,3 @@ func _line_sources(target: Vector2i, reach: int, past_fences := false) -> Array[
 			if node != NO_NODE and _slot_of(cell) == "" and not sources.has(node):
 				sources.append(node)
 	return sources
-
-
-## A guia é exigida pela grade cujo bloco pesado não se empurra até o
-## interruptor, encostado numa parede ou num buraco, mas chega puxado.
-func _find_gate_needs() -> void:
-	for slot: String in _gates:
-		if not _gate_source.has(slot):
-			continue
-		var gate := map.find(slot)
-		var room := _rooms.of_cell(gate)
-		var pushed := false
-		var pulled := false
-		for switch: Vector2i in map.find_all("="):
-			if _node_of.get(switch, NO_NODE) != _gate_source[slot]:
-				continue
-			for block: Vector2i in map.find_all("0"):
-				if _rooms.of_cell(block) != room:
-					continue
-				var way := _block_reaches(block, switch)
-				pushed = pushed or way == "push"
-				pulled = pulled or way == "pull"
-		if pulled and not pushed:
-			_gate_need[slot] = Item.bit(Item.Id.LEASH)
-
-
-## Como o bloco chega ao interruptor em linha reta, como em
-## tools/check_chapter.py: "push" com chão atrás dele, "pull" sem, e "" se
-## não chega.
-func _block_reaches(block: Vector2i, switch: Vector2i) -> String:
-	var delta := switch - block
-	if (delta.x == 0) == (delta.y == 0):
-		return ""
-	var step := delta.sign()
-	var cell := block + step
-	while cell != switch:
-		if not map.is_plain(cell):
-			return ""
-		cell += step
-	return "push" if map.is_plain(block - step) else "pull"

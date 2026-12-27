@@ -35,8 +35,8 @@ PANTHER_ENTRIES = {clip: ENTRIES[clip] for clip in ("charge_windup", "charge", "
 GARGOYLE_ENTRIES = {
     "windup": ("fly", (0.4, 0.8, 1.05), 3),
     "dive": ("windup", (0.5,), 3),
-    "glide": ("dive", (0.4, 0.8), 4, "fly"),
-    "land": ("fly", (0.35, 0.75), 4),
+    # Ela cansa onde o mergulho acaba, e o corpo sai de um para o outro.
+    "land": ("dive", (0.35, 0.75), 4),
     # Da pousada ela ergue as asas primeiro, e o corpo vai atrás: quem está batendo vê que a
     # hora acabou. No alto da batida elas descem. Os 30 ticks da decolagem acabam no fim da
     # volta, onde o voo em círculos começa.

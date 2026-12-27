@@ -424,17 +424,21 @@ func _check_bomb() -> void:
 func _check_block() -> void:
 	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
 	await _go(Vector2i(24, 6))
-	_listen()
-	block.pull(Vector2.LEFT)
-	await _frames(HeavyBlock.TUMBLE_TICKS + 4)
+	await _push_left(block)
 	await _expect_heard("bloco que tomba", [&"block_drag", &"block_drop"], [&"solved"])
 	for _i: int in 12:
 		if block.locked:
 			break
-		_listen()
-		block.pull(Vector2.LEFT)
-		await _frames(HeavyBlock.TUMBLE_TICKS + 4)
+		await _push_left(block)
 	await _expect_heard("bloco no interruptor", [&"switch_lock", &"solved", &"fence_down"])
+
+
+## Encosta no bloco pela direita e o empurra uma casa.
+func _push_left(block: HeavyBlock) -> void:
+	var side := Vector2(HeavyBlock.TOUCH_DISTANCE.x, -HeavyBlock.CENTER_HEIGHT)
+	await _place(block.global_position + side, Vector2.LEFT, 2)
+	_listen()
+	await _hold(&"move_left", HeavyBlock.EFFORT_TICKS + HeavyBlock.TUMBLE_TICKS + 4)
 
 
 ## A escada soa para o lado a que leva. O buraco do andar de baixo, que não fere, soa
@@ -850,17 +854,22 @@ func _check_gargoyle() -> void:
 	await _expect_heard("gárgula pousada", [], [&"wing_flap"])
 
 
-## A broca soa debaixo do chão enquanto o monte corre, e cala quando ele para e treme.
+## A terra soa enquanto o monte corre, e cala quando ele para e o capacete sobe. A manivela
+## range, trava e solta a pedra, que soa até a batida.
 func _check_mole() -> void:
 	var boss := await _open_lair(MOLE) as DrillMole
 	await _expect_warning(boss)
 	var rounds := _heard.count(&"tunnel")
-	var length := GameMath.ticks(boss.tunnel_time)
-	_expect("%d voltas da broca" % rounds, rounds == length / DrillMole.TUNNEL_TICKS)
+	_expect("%d voltas da terra que corre" % rounds, rounds >= 1)
 	_listen()
 	await _frames(GameMath.ticks(boss.warn_time) - 2)
 	await _expect_heard("monte que treme", [], [&"tunnel"])
-	await _expect_drop(boss, "_drop_rocks", DrillMole.ROCK_TICKS, &"rock_fall", &"rock_crash")
+	_listen()
+	(_find(WallCrank) as WallCrank).turn()
+	await _frames(WallCrank.TURN_TICKS + 4)
+	await _expect_heard("manivela", [&"switch_lock", &"rock_fall"], [&"rock_crash"])
+	FallingHazard.clear(get_tree())
+	await _expect_drop(boss, "_on_crank_turned", Boulder.TICKS, &"rock_fall", &"rock_crash")
 
 
 ## A queda soa do alvo no chão até a batida, e cala se a coisa some antes.

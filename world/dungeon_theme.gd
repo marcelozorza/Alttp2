@@ -133,10 +133,6 @@ var pedestals: SpriteSheet
 var pit := "res://art/pit_dark.res"
 var pit_clouds := ""
 var pit_drift := Vector2(2.0, 0.6)
-## O andar de baixo, visto pelos buracos que levam a ele, e a orla dos que ficam soltos no
-## meio de um vão (PitClearing).
-var pit_below := "res://art/pit_dark.res"
-var pit_clearing: SpriteSheet
 ## O vão é o céu aberto, e o que há em volta dele está solto no ar: sem parede de buraco nem
 ## sombra dos lados (RoomPainter).
 var open_sky := false

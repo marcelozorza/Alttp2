@@ -47,7 +47,6 @@ func _furnish() -> void:
 	soil = &"mine"
 	wall_detail_chance = 0
 	_dig("res://art/pit_lake.res", Vector2(3.0, 0.0))
-	pit_below = "res://art/pit_below_mine.res"
 	ambient = Color(0.73, 0.74, 0.89)
 	bar_tint = ambient
 	gate_light = Color(0.98, 0.83, 0.37)

@@ -28,7 +28,6 @@ func _run() -> void:
 	await _check_miss()
 	await _check_bone()
 	await _check_block()
-	await _check_crush()
 	await _check_timed_gate()
 	await _check_railing()
 	await _check_railing_upward()
@@ -110,36 +109,16 @@ func _check_bone() -> void:
 	_player.health = _player.max_health
 
 
-## O bloco pesado em (29, 2), no trilho até o interruptor em (23, 2). Puxado
-## de 3 casas, tomba uma casa para o Giorgino.
+## O bloco pesado em (29, 2) só se empurra: a guia bate nele e volta (Marcelo, 2026-12-27).
 func _check_block() -> void:
 	await _go(Vector2i(26, 2), Vector2.RIGHT)
 	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
 	var before := _block_cell(block)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
-	print("  bloco: de %s para %s" % [before, _block_cell(block)])
-	_expect(
-		"bloco: a guia puxa o bloco pesado uma casa",
-		before == Vector2i(29, 2) and _block_cell(block) == Vector2i(28, 2)
-	)
-
-
-## O bloco, agora em (28, 2), não tomba para cima do Giorgino com a parede de (30, 2)
-## atrás dele: ele ficaria dentro dela para sempre. Com lugar atrás, o bloco vem e o
-## empurra.
-func _check_crush() -> void:
-	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
-	await _go(Vector2i(29, 2), Vector2.LEFT)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
-	_expect("bloco: não esmaga quem puxa contra a parede", _block_cell(block) == Vector2i(28, 2))
-	await _go(Vector2i(27, 2), Vector2.RIGHT)
-	await _throw()
+	var frames := await _throw()
 	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
 	_expect(
-		"bloco: com lugar atrás, vem e empurra quem puxa",
-		_block_cell(block) == Vector2i(27, 2) and _here() == Vector2i(26, 2)
+		"bloco: a guia bate nele e volta, sem o puxar",
+		frames > 0 and before == Vector2i(29, 2) and _block_cell(block) == before
 	)
 
 

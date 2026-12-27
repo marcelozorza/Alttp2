@@ -42,13 +42,23 @@ func locked_blocks() -> Dictionary:
 	return seats
 
 
-## Trava de novo, sem som, os blocos de um estado guardado (ver locked_blocks).
+## Trava de novo, sem som, os blocos de um estado guardado (ver locked_blocks). Num mapa de
+## antes que ainda vale, o bloco e o interruptor podem ter mudado de casa: ficam os mais perto.
 func lock_blocks(seats: Dictionary) -> void:
-	for block: HeavyBlock in _block_cells:
-		if seats.has(_block_cells[block]):
-			(_switches[seats[_block_cells[block]]] as FloorSwitch).seat(block)
+	for from: Vector2i in seats:
+		var born := _nearest(_block_cells.values(), from)
+		var seat := _nearest(_switches.keys(), seats[from])
+		(_switches[seat] as FloorSwitch).seat(_block_cells.find_key(born))
 	for room: Rect2i in room_switches:
 		FloorSwitch.sync_gates(room_switches[room], room_gates.get(room, []), true)
+
+
+static func _nearest(cells: Array, to: Vector2i) -> Vector2i:
+	var best: Vector2i = cells[0]
+	for cell: Vector2i in cells:
+		if cell.distance_squared_to(to) < best.distance_squared_to(to):
+			best = cell
+	return best
 
 
 ## O bloco só tomba dentro do trilho dele, e um sem trilho não anda. Devolve o desenho dos

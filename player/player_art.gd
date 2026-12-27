@@ -364,7 +364,7 @@ func _pose_tool() -> bool:
 		_fanned = _fanned + 1 if _clip == clip else 0
 		return _pose(clip, _fanned)
 	var leash := Leash.of(_player)
-	if leash and not (leash.is_hauling() and _is_moving()):
+	if leash:
 		_toward = leash.direction
 		return _pose(&"reach", Clock.tick)
 	if _player.belt.is_flying():

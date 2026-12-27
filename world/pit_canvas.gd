@@ -3,9 +3,8 @@ extends Node2D
 ## O fundo dos buracos e dos abismos de uma sala, desenhado embaixo do chão. O
 ## que há lá embaixo depende do tema: o céu, na torre suspensa, lava ao longe no
 ## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele. O
-## abismo mostra estrelas em qualquer tema, com uma poeira que passa mais perto. Pelo
-## buraco que leva ao andar de baixo se vê o chão dele, parado, e no meio das nuvens da
-## torre ele tem uma orla (PitClearing).
+## abismo mostra estrelas em qualquer tema, com uma poeira que passa mais perto. O
+## buraco que leva ao andar de baixo não tem fundo: nele se vê o próprio andar (FloorBelow).
 
 const SHADER := preload("res://world/pit.gdshader")
 const ABYSS := "res://art/pit_abyss.res"
@@ -38,11 +37,8 @@ static func make_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 ## Cria um nó para os buracos e um para os abismos da sala, só se houver, e
 ## acende a luz que sobe dos buracos.
 static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
-	_add(view, area, MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift)
-	_add(view, area, MapLegend.DROP, look.pit_below, "", Vector2.ZERO)
-	_add(view, area, MapLegend.ABYSS, ABYSS, VEIL, ABYSS_DRIFT)
-	if look.pit_clearing:
-		_add_clearings(view, area, look)
+	for pit: PitCanvas in _all_in(view, area, look):
+		view.add_child(pit)
 	if look.pit_glow == Color.BLACK:
 		return
 	for cell: Vector2i in view.map.find_all(MapLegend.HOLE):
@@ -50,31 +46,29 @@ static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 			view.lights.append([ChapterMap.center_of(cell), GLOW_REACH, look.pit_glow, 0.2])
 
 
+## O mesmo, nos buracos do andar que se vê embaixo de outro.
+static func add_under(view: MapView, below: FloorBelow, look: DungeonTheme) -> void:
+	for pit: PitCanvas in _all_in(view, below.window(), look):
+		below.lay(pit)
+
+
 ## Os fundos são grandes: só vai para a memória o que a sala mostra.
-static func _add(
-	view: MapView, area: Rect2i, character: String, bottom: String, clouds: String, drift: Vector2
-) -> void:
-	var strips := ChapterMap.runs_of(view.map.find_all(character).filter(area.has_point))
-	if strips.is_empty():
-		return
-	var pit := PitCanvas.new()
-	pit._strips = strips
-	pit._texture = load(bottom)
-	pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	pit.material = view.pit_look(clouds, drift)
-	view.add_child(pit)
-
-
-## A orla dos buracos que ficam soltos no meio de um vão, longe de todo chão.
-static func _add_clearings(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
-	var places := view.map.slot_groups(MapLegend.DROP).filter(
-		func(place: Rect2i) -> bool:
-			return area.encloses(place) and ChapterMap.cells_in(place.grow(1)).all(view.map.is_pit)
-	)
-	if places:
-		var clearing := PitClearing.over(look.pit_clearing, places)
-		view.add_child(clearing)
-		view.enliven(area, clearing)
+static func _all_in(view: MapView, area: Rect2i, look: DungeonTheme) -> Array[PitCanvas]:
+	var pits: Array[PitCanvas] = []
+	for kind: Array in [
+		[MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift],
+		[MapLegend.ABYSS, ABYSS, VEIL, ABYSS_DRIFT],
+	]:
+		var strips := ChapterMap.runs_of(view.map.find_all(kind[0]).filter(area.has_point))
+		if strips.is_empty():
+			continue
+		var pit := PitCanvas.new()
+		pit._strips = strips
+		pit._texture = load(kind[1])
+		pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		pit.material = view.pit_look(kind[2], kind[3])
+		pits.append(pit)
+	return pits
 
 
 func _draw() -> void:

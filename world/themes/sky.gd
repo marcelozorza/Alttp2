@@ -36,6 +36,4 @@ func _furnish() -> void:
 	open_sky = true
 	pit = "res://art/pit_sky.res"
 	pit_clouds = "res://art/pit_clouds.res"
-	pit_below = "res://art/pit_below_sky.res"
-	pit_clearing = load("res://art/pit_clearing.res")
 	depth = Color(0.20, 0.40, 0.73)

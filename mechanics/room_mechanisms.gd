@@ -110,10 +110,13 @@ func add_spawn_point(point: Vector2, room: Rect2i) -> void:
 ## O personagem entrou na sala: se há o que matar, ela tranca assim que ele
 ## passar das portas (tick).
 func room_entered(room: Rect2i) -> void:
-	var fights := _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
-	_pending = (
-		fights and _doors.has([room, ChapterMap.Block.SHUTTER]) and not _rooms.cleared.has(room)
-	)
+	var locks := _doors.has([room, ChapterMap.Block.SHUTTER])
+	_pending = locks and has_foes(room) and not _rooms.cleared.has(room)
+
+
+## Se há inimigo vivo na sala, ou leva por vir.
+func has_foes(room: Rect2i) -> bool:
+	return _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
 
 
 ## A cada tick, com a posição do personagem.

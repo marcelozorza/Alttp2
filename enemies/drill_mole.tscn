@@ -16,11 +16,11 @@ warning_sound = &"drill_warn"
 mass = 10.0
 restitution = 0.3
 friction = 1800.0
-max_health = 15
+max_health = 30
 sword_factor = 1
-fire_factor = 0
-strong_fire_factor = 0
-blast_factor = 0
+fire_factor = 1
+strong_fire_factor = 1
+blast_factor = 1
 core_sheet = ExtResource("core")
 
 [node name="Art" type="Node2D" parent="."]

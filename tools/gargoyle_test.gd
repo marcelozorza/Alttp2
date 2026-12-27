@@ -7,9 +7,9 @@ extends PlayTest
 ## Abre o capítulo 6 (world/sky_tower/sky_tower_data.gd, a dungeon de teste
 ## -10 até 2026-12-04), põe o
 ## Giorgino na entrada da sala do chefe e confere: o tema do céu, as
-## plataformas lidas do mapa, que no ar ela não apanha, que ela mergulha e
-## pousa numa plataforma que não é a dele, que decola depois do limite de dano,
-## que avisa à vista e pousa ao alcance dele, que mergulha duas vezes com metade da vida,
+## plataformas lidas do mapa, que no ar ela não apanha nem barra o caminho, que ela descansa
+## no lugar em que o mergulho acaba, que decola depois do limite de dano,
+## que avisa à vista, que mergulha duas vezes com metade da vida,
 ## que o vento das asas não o leva pela porta, que a vida dá de 3 a 4 ciclos com a espada
 ## comum e que o Giorgino caído não
 ## leva a relíquia. Os golpes são chamados direto em take_hit, como a espada
@@ -107,7 +107,7 @@ func _fly_to(cell: Vector2i) -> bool:
 
 
 func _check_boss(boss: Gargoyle) -> void:
-	_expect("cinco plataformas no mapa", boss.perches().size() == 5)
+	_expect("cinco plataformas no mapa", boss.footings().size() == 5)
 	_expect("começa visível e no chão", boss.visible and not boss.is_flying())
 	await _check_gust(boss)
 	var cycles := 0
@@ -122,16 +122,19 @@ func _check_boss(boss: Gargoyle) -> void:
 			var before := boss.health
 			boss.take_hit(1, Vector2.DOWN)
 			_expect("no ar não apanha", boss.health == before)
+			_expect("no ar não barra", boss.collision_layer == Layers.AIR)
 		var before_landing := aims
 		var wounded := boss.health * 2 <= boss.max_health
 		var landed := false
-		var mark: Node = null
+		var mark: Node2D = null
+		var target := Vector2.INF
 		for _i: int in WAIT:
 			var aim := _mark()
 			if aim and aim != mark:
 				aims += 1
 				blind += 0 if _in_view(boss.global_position) else 1
 			mark = aim
+			target = aim.global_position if aim else target
 			landed = boss.is_perched()
 			if landed:
 				break
@@ -145,12 +148,8 @@ func _check_boss(boss: Gargoyle) -> void:
 		)
 		var cell := ChapterMap.cell_of(boss.global_position)
 		var tile := _chapter.map.tile(cell)
-		var away := boss.global_position.distance_to(_player.global_position) > 64.0
-		_expect("pousa em chão firme, longe do Giorgino (%s)" % tile, tile != "," and away)
-		_expect(
-			"pousa onde ele alcança voando",
-			boss.global_position.distance_to(_player.global_position) <= Gargoyle.PERCH_REACH
-		)
+		_expect("descansa em chão firme (%s)" % tile, _chapter.map.is_firm(cell))
+		_expect("descansa onde o mergulho acaba", boss.global_position.distance_to(target) < 2.0)
 		cycles += 1
 		var hits := 0
 		while boss.is_perched() and hits < 10:
@@ -169,8 +168,8 @@ func _check_boss(boss: Gargoyle) -> void:
 ## Ela decola da plataforma da porta com o Giorgino entre ela e a saída.
 func _check_gust(boss: Gargoyle) -> void:
 	var room := _chapter.rooms.current
-	boss.global_position = boss.perches()[1]
-	await _place(boss.global_position + Vector2(16.0, 30.0), Vector2.ZERO, 2)
+	boss.global_position = _center(ENTRANCE) + Vector2(0.0, -40.0)
+	await _place(_center(ENTRANCE) + Vector2(0.0, 4.0), Vector2.ZERO, 2)
 	boss._take_off()
 	await _frames(GameMath.ticks(boss.takeoff_time) + 4)
 	_expect("o vento das asas não leva pela porta", _chapter.rooms.current == room)
@@ -178,7 +177,7 @@ func _check_gust(boss: Gargoyle) -> void:
 
 
 ## O alvo do mergulho em andamento, ou null.
-func _mark() -> Node:
+func _mark() -> Node2D:
 	for child: Node in FloorEffects.of(_player).get_children():
 		if child is Gargoyle.Mark and not child.is_queued_for_deletion():
 			return child

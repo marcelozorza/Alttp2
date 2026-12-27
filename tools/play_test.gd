@@ -15,7 +15,7 @@ const SLACK := 2.0
 ## Quadros que um botão pode levar para aparecer e ligar: a tela de vitória é a mais longa.
 const AWAKE_LIMIT := 600
 ## Os chefes que só caem do jeito deles (o frisbee preso na parede, o anel apagado pela ventarola,
-## pousada, arrancada pela guia), que os testes próprios conferem pelos botões.
+## pousada, a pedra que a guia derruba), que os testes próprios conferem pelos botões.
 const OWN_WAY: Array[Script] = [
 	preload("res://enemies/panther.gd"),
 	preload("res://enemies/scarecrow.gd"),

@@ -104,6 +104,7 @@ var exit_cell := ChapterMap.NO_CELL
 
 ## Salas do capítulo e mecanismo das grades.
 var rooms: ChapterRooms
+var floors: ChapterFloors
 var gates := GateMechanism.new()
 ## Mecanismos de sala (mechanics/room_mechanisms.gd).
 var mechanisms: RoomMechanisms
@@ -158,6 +159,7 @@ func _ready() -> void:
 		SaveGame.enter(data.number)
 	map = ChapterMap.new(data.rows, data.blocks)
 	rooms = ChapterRooms.new(data.rooms)
+	floors = ChapterFloors.new(rooms, data)
 	paths.survey()
 	mechanisms = RoomMechanisms.new(rooms, data.waves, _spawn_wave_enemy)
 	mechanisms.one_crystal = data.one_crystal
@@ -171,6 +173,7 @@ func _ready() -> void:
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes, _map_view.theme)
+	_map_view.landings = rooms.drop_landings(map, data.drops)
 	_map_view.build()
 	# Só a barra é do HUD mesmo. As partes por cima dela ficam na cor delas.
 	($HudLayer/Hud as Control).self_modulate = _map_view.theme.bar_tint
@@ -189,6 +192,7 @@ func _ready() -> void:
 	for cell: Vector2i in map.railed:
 		_objects.add_child(PitRailing.at(map, cell, theme_of(cell).railing))
 	_build_cells()
+	_map_view.show_chests(_chests)
 	_add_stairs()
 	_equip()
 	_player.invulnerable = data.no_damage
@@ -291,14 +295,31 @@ func _remember() -> void:
 		Progress.record_dungeon(data.number, DungeonState.record(self), _player, _chests)
 
 
-## Nome do capítulo, para o HUD e para o mapa.
+## Nome do capítulo, para o HUD e para o mapa, com o andar da sala atual, se ele os tem.
 func mode_text() -> String:
-	return ChapterData.name_of(data.number)
+	return (
+		"  ".join([ChapterData.name_of(data.number), floors.name_of(rooms.current)]).strip_edges()
+	)
 
 
 ## Cronômetro do capítulo no formato minutos:segundos.centésimos.
 func time_text() -> String:
 	return GameMath.time_text(elapsed_ticks)
+
+
+## Se o personagem já esteve numa sala e nada mais o ameaça nela: nem inimigo, nem leva por vir,
+## nem chefe. Vale também para a que nunca teve ninguém. É a patinha dos dois mapas (Marcelo,
+## 2026-12-27).
+func is_safe(room: Rect2i) -> bool:
+	if not rooms.visited.has(room) or rooms.boss_alive(room):
+		return false
+	return rooms.cleared.has(room) or not mechanisms.has_foes(room)
+
+
+func safe_rooms() -> Array[Rect2i]:
+	var safe: Array[Rect2i] = []
+	safe.assign(rooms.visited.keys().filter(is_safe))
+	return safe
 
 
 ## Visual da sala de uma casa.
@@ -469,7 +490,7 @@ func _add_actor(character: String, cell: Vector2i) -> void:
 	if MapLegend.ENEMIES.has(character):
 		_add_enemy(MapLegend.ENEMIES[character], cell)
 	elif MapLegend.BOSSES.has(character):
-		_add_sockets(rooms.of_cell(cell))
+		_add_wall_devices(character, rooms.of_cell(cell))
 		_add_boss(MapLegend.BOSSES[character], cell)
 	elif character == MapLegend.PLAYER:
 		_player = PLAYER_SCENE.instantiate() as Player
@@ -516,14 +537,19 @@ func _add_hint(cell: Vector2i, center: Vector2) -> void:
 	_switches.add_child(plate)
 
 
-## Os encaixes do frisbee, na parede da sala da pantera. Ficam lá mesmo com ela vencida.
-func _add_sockets(room: Rect2i) -> void:
-	var places := DiscSocket.places_in(map, room)
+## Os encaixes do frisbee, na parede da sala da pantera, e as manivelas, na da toupeira.
+## Ficam lá mesmo com ela vencida.
+func _add_wall_devices(boss: String, room: Rect2i) -> void:
+	var places := WallDevice.places_in(map, room)
 	for side: Vector2i in places:
-		var socket := DiscSocket.new()
-		socket.side = side
-		socket.position = ChapterMap.pixels_of(places[side]).get_center()
-		_switches.add_child(socket)
+		var device: WallDevice
+		if boss == MapLegend.PANTHER:
+			device = DiscSocket.new()
+		else:
+			device = WallCrank.new()
+		device.side = side
+		device.position = ChapterMap.pixels_of(places[side]).get_center()
+		_switches.add_child(device)
 
 
 ## O chefe nasce desligado, preso à sala dele. Já vencido, ele não volta.

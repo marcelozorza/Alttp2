@@ -95,6 +95,9 @@ var waves := {}
 ## O que somar à casa de um buraco que leva ao andar de baixo (MapLegend.DROP) para
 ## achar onde se cai (DROPS), pela primeira casa da sala do buraco.
 var drops := {}
+## O andar de cada sala, pela primeira casa dela, com o térreo em zero (FLOORS). Vazio, a
+## dungeon não tem andares para o jogador.
+var floors := {}
 ## As pontas de escada que levam para baixo (WAYS_DOWN), pela primeira casa delas. As
 ## outras levam para cima.
 var ways_down: Array = []
@@ -180,6 +183,7 @@ static func from_source(source: Script, chapter: int) -> ChapterData:
 	data.waves = constants.get("WAVES", {})
 	data.ways_down = constants.get("WAYS_DOWN", [])
 	data.drops = constants.get("DROPS", {})
+	data.floors = constants.get("FLOORS", {})
 	data.slot_tools = constants.get("SLOT_TOOLS", {})
 	data.one_crystal = constants.get("ONE_CRYSTAL", false)
 	data.lasting_torches = constants.get("LASTING_TORCHES", false)

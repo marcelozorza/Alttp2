@@ -35,7 +35,8 @@ alturas como o chão, então só liga regiões do mesmo nível. As casas de
 buraco formam regiões próprias, que se atravessam com as orelhas de voo
 (EARS). Uma linha reta de casas de buraco entre uma casa de chão e uma estaca
 ("+", sólida, da guia retrátil) também se atravessa com a guia (LEASH), só
-na direção da estaca, chegando ao chão em volta dela.
+na direção da estaca, chegando ao chão em volta dela. É a única ferramenta que
+passa por cima do gradil ("‡"), além do frisbee.
 
 O caixote com osso ("c", 2026-12-26) conta como parede. Ele fica num canto, com chão
 livre dos outros lados, para não estreitar uma passagem nem encostar em nada que se use,
@@ -164,7 +165,8 @@ DROP = "▽"
 # folga é de quem hesita ou faz curva.
 FLIGHT_GAP = 13
 # Buraco com um gradil de lanças na beira (2026-12-26): parede para tudo, menos para o
-# frisbee, que sobe por cima dele. No mapa já lido, a casa é um buraco comum em m.railed.
+# frisbee e o puxão da guia, que passam por cima. No mapa já lido, a casa é um buraco comum
+# em m.railed.
 RAILED = "‡"
 STAIRWAY = "≡"
 STAIRWELLS = "①②③④⑤⑥⑦⑧⑨"
@@ -420,9 +422,6 @@ class Map:
             # interruptor é alcançada, ou se já foi aberta antes.
             if slot in open_gates:
                 return True
-            need = self.gate_need.get(slot, 0)
-            if need and not tools & need:
-                return False
             source = self.gate_source.get(slot)
             return reached_nodes is not None and source is not None and source in reached_nodes
         if kind == "CRACKED":
@@ -479,21 +478,20 @@ class Map:
         return bool(tools & need) and all(source & reached_nodes for source in sources)
 
     def block_reaches(self, block, switch):
-        """Como o bloco chega ao interruptor em linha reta: "push" se há chão
-        atrás dele para empurrar, "pull" se não há (encostado na parede ou num
-        buraco), e aí só a guia o puxa para fora, ou None se não chega. Os dois
-        ficam na mesma linha ou coluna, com chão de verdade entre eles."""
+        """Se o bloco se empurra em linha reta até o interruptor: os dois na mesma linha
+        ou coluna, com chão de verdade entre eles e atrás do bloco, de onde o Giorgino o
+        empurra. Encostado na parede ou num buraco, ele não sai do lugar: a guia o puxava
+        até 2026-12-27, quando Marcelo pediu que bloco só se empurre."""
         dx, dy = switch[0] - block[0], switch[1] - block[1]
         if (dx == 0) == (dy == 0):
-            return None
+            return False
         step = (dx // abs(dx) if dx else 0, dy // abs(dy) if dy else 0)
-        cell = (block[0] + step[0], block[1] + step[1])
+        cell = (block[0] - step[0], block[1] - step[1])
         while cell != switch:
-            if self.tile(cell) not in FLOORS:
-                return None
+            if cell != block and self.tile(cell) not in FLOORS:
+                return False
             cell = (cell[0] + step[0], cell[1] + step[1])
-        behind = (block[0] - step[0], block[1] - step[1])
-        return "push" if self.tile(behind) in FLOORS else "pull"
+        return True
 
     def step_target(self, cell, step):
         """Casa de chegada e a ferramenta que o passo exige, como bit, ou
@@ -542,7 +540,6 @@ class Map:
                         self.node_of[n] = node
                         frontier.append(n)
         self.find_gate_sources()
-        self.find_gate_needs()
         self.find_plate_sources()
         self.find_trigger_sources()
         self.find_leash_pulls()
@@ -666,11 +663,11 @@ class Map:
         """Puxões da guia até uma estaca. A guia puxa o Giorgino em linha reta
         até a casa diante da estaca (items/leash.gd), que precisa ser chão,
         senão ele cai nela. Da estaca para fora: essa casa de chão e depois
-        até LEASH_REACH casas de chão, buraco ou grade verde. Cada casa de
-        chão dessa linha é de onde se lança. O puxão passa por cima dos
-        buracos e pela grade verde aberta, e exige a guia. Com uma grade no
-        caminho, guarda a grade, que passa com a placa da sala alcançada, e
-        também o puxão que para nela fechada, na casa diante dela."""
+        até LEASH_REACH casas de chão, buraco, também o de gradil, ou grade
+        verde. Cada casa de chão dessa linha é de onde se lança. O puxão passa
+        por cima dos buracos e pela grade verde aberta, e exige a guia. Com uma
+        grade no caminho, guarda a grade, que passa com a placa da sala
+        alcançada, e também o puxão que para nela fechada, na casa diante dela."""
         self.leash_pulls = {}
         for stake in self.cells_of(STAKE):
             for dx, dy in STEPS:
@@ -688,8 +685,6 @@ class Map:
                         stop = (cell[0] + dx, cell[1] + dy)
                         gates.append(self.node_of[cell])
                         continue
-                    if cell in self.railed:
-                        break
                     if character in (HOLE, DROP):
                         continue
                     if cell not in self.node_of or self.slot_of(cell):
@@ -824,8 +819,10 @@ class Map:
         return sources
 
     def find_gate_sources(self):
-        """Região do interruptor de cada grade: um interruptor na mesma sala,
-        numa região vizinha da grade. Sem ele, a grade nunca abre."""
+        """Região do interruptor de cada grade: um interruptor na mesma sala, de
+        preferência numa região vizinha da grade. Ele pode ficar numa plataforma
+        cercada de buraco, aonde só se chega com a guia. Sem ele, a grade nunca
+        abre."""
         self.gate_source = {}
         self.gate_switches = {}
         self.gate_cells = {}
@@ -844,29 +841,12 @@ class Map:
             self.gate_switches[slot] = [
                 s for s in self.cells_of("=") if self.room_of_cell(s) == room
             ]
-            for switch in self.gate_switches[slot]:
-                node = self.node_of.get(switch)
-                if node in neighbors:
-                    self.gate_source[slot] = node
-                    break
-
-    def find_gate_needs(self):
-        """Ferramenta que cada grade exige além do interruptor: a guia, se
-        nenhum bloco da sala se empurra até o interruptor e algum só chega
-        puxado, encostado numa parede ou num buraco."""
-        self.gate_need = {}
-        for slot in self.gates:
-            if slot not in self.gate_source:
-                continue
-            room = self.room_of_cell(self.gate_cells[slot][0])
-            blocks = [b for b in self.cells_of("0") if self.room_of_cell(b) == room]
-            ways = set()
-            for switch in self.gate_switches[slot]:
-                if self.node_of.get(switch) != self.gate_source[slot]:
-                    continue
-                ways |= {self.block_reaches(block, switch) for block in blocks}
-            if "push" not in ways and "pull" in ways:
-                self.gate_need[slot] = bit("LEASH")
+            sources = [
+                self.node_of[s] for s in self.gate_switches[slot] if s in self.node_of
+            ]
+            sources.sort(key=lambda node: node not in neighbors)
+            if sources:
+                self.gate_source[slot] = sources[0]
 
     def gates_open(self, gates, reached_nodes, tools=0):
         """As grades verdes no caminho de um puxão abrem: a placa de cada uma
@@ -922,15 +902,9 @@ class Map:
         return reached
 
     def open_gates_from(self, reached, tools):
-        """O que já abriu de vez: as grades com a região do interruptor alcançada e a
-        ferramenta que o bloco exige, e as regiões das portas do guizo roxo, do cata-vento e das
-        tochas."""
-        gates = {
-            slot
-            for slot in self.gates
-            if self.gate_source.get(slot) in reached
-            and tools & self.gate_need.get(slot, 0) == self.gate_need.get(slot, 0)
-        }
+        """O que já abriu de vez: as grades com a região do interruptor alcançada, e as
+        regiões das portas do guizo roxo, do cata-vento e das tochas."""
+        gates = {slot for slot in self.gates if self.gate_source.get(slot) in reached}
         doors = {n for n in self.trigger_sources if self.triggers_reached(n, reached, tools)}
         return gates | {n + k * self.count for n in doors for k in range(3)}
 
@@ -1001,8 +975,7 @@ class Map:
                         frontier.append((cell, state))
                         break
             for slot in self.gates:
-                need = self.gate_need.get(slot, 0)
-                if self.gate_source.get(slot) in nodes and tools & need == need:
+                if self.gate_source.get(slot) in nodes:
                     reopen(self.gate_cells[slot])
             if not frontier:
                 return {cell for cell, _ in reached}
@@ -1164,7 +1137,8 @@ def check_rooms(m, errors):
 def check_ways(m, ways_down, errors):
     """As passagens que não são porta: a escadaria, com um chão mais alto ao norte e
     o mais baixo ao sul, a escada entre andares, com as duas pontas no piso, chão livre
-    ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao andar de baixo, com chão livre onde se cai."""
+    ao pé delas e a parede do norte atrás da que sobe, e o buraco que leva ao andar de baixo,
+    no meio de chão firme, com chão livre onde se cai."""
     for cells in m.groups_of(STAIRWAY):
         (left, top), w, h = bounds(cells)
         where = (left, top)
@@ -1198,6 +1172,11 @@ def check_ways(m, ways_down, errors):
     for cell in m.cells_of(DROP):
         if m.tile(m.landing_of(cell)) not in FLOORS + MESSAGE:
             errors.append("buraco em %s sem chão livre embaixo, em %s" % (cell, m.landing_of(cell)))
+        # Solto no meio do vazio, ele se confunde com o fundo, e ninguém o experimenta
+        # (Marcelo, 2026-12-27).
+        around = [(cell[0] + i, cell[1] + j) for i in (-1, 0, 1) for j in (-1, 0, 1)]
+        if any(m.tile(near) in (HOLE, ABYSS) for near in around):
+            errors.append("buraco em %s, que leva ao andar de baixo, fora de chão firme" % (cell,))
 
 
 def entrances(m):
@@ -1568,14 +1547,13 @@ def flown_from(reached, pit):
 
 def check_switches(m, errors):
     """Mecanismo do bloco sobre o interruptor. Toda grade tem na mesma sala
-    um interruptor numa região vizinha dela e um bloco pesado alinhado com o
-    interruptor, com chão livre entre os dois e atrás do bloco, para o
+    um interruptor e um bloco pesado alinhado com ele, com chão livre entre os dois e atrás do bloco, para o
     personagem ter de onde empurrar. Todo interruptor e todo bloco servem a
     uma grade da sala."""
     used_switches, used_blocks = set(), set()
     for slot in m.gates:
         if slot not in m.gate_source:
-            errors.append("grade %s sem interruptor numa região vizinha, na mesma sala" % slot)
+            errors.append("grade %s sem interruptor na mesma sala" % slot)
             continue
         room = m.room_of_cell(m.gate_cells[slot][0])
         blocks = [b for b in m.cells_of("0") if m.room_of_cell(b) == room]
@@ -1632,7 +1610,8 @@ def check_triggers(m, errors):
             if m.room_of_cell(cell) not in rooms:
                 errors.append("%s em %s não aciona nada na sala dele" % (character, cell))
     for x, y in sorted(m.railed):
-        if not any(m.tile((x + dx, y + dy)) in FLOORS for dx, dy in STEPS):
+        beside = [m.tile((x + dx, y + dy)) for dx, dy in STEPS]
+        if not any(tile in FLOORS or tile in m.blocks for tile in beside):
             errors.append("gradil em (%d, %d) longe do chão" % (x, y))
 
 

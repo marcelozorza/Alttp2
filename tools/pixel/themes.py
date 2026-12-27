@@ -489,12 +489,12 @@ def well_pieces():
     a sul e a oeste, e nas quinas onde o buraco dobra, de nordeste a noroeste. O do norte começa
     atrás da face, onde ela se desfaz."""
     y, x = np.mgrid[0:T, 0:T].astype(float)
-    north, east, south, west = (y - 20) / 34, (T - 1 - x) / 28, (T - 1 - y) / 16, x / 28
+    north, east, south, west = (y - 20) / 24, (T - 1 - x) / 18, (T - 1 - y) / 10, x / 18
     bends = [
         np.hypot(np.maximum(ahead, 0), beside)
         for ahead, beside in ((north, east), (south, east), (south, west), (north, west))
     ]
-    return [_shade(_fall(away, 1), 236) for away in (north, east, south, west, *bends)]
+    return [_shade(_fall(away, 1), 200) for away in (north, east, south, west, *bends)]
 
 
 def lip_pieces(ramp, dim):

@@ -44,6 +44,8 @@ const PINWHEEL := "✱"
 const STAKE := "+"
 ## A pantera, cuja sala tem os encaixes do frisbee nas paredes (mechanics/disc_socket.gd).
 const PANTHER := "Ç"
+## A toupeira, cuja sala tem as manivelas da guia nas paredes (mechanics/wall_crank.gd).
+const MOLE := "Ⓣ"
 
 ## Cena de cada inimigo comum. São caminhos, e não preload, para a dungeon só
 ## pôr na memória os desenhos de quem está nela.
@@ -73,7 +75,7 @@ const BOSSES := {
 	# Gárgula, o chefe da Torre suspensa (dungeon 6).
 	"Ω": "res://enemies/gargoyle.tscn",
 	# Toupeira gigante de broca, chefe da Mina Funda (dungeon 7).
-	"Ⓣ": "res://enemies/drill_mole.tscn",
+	MOLE: "res://enemies/drill_mole.tscn",
 	# Rei de Ferro, chefe do Castelo final (dungeon 8).
 	"♚": "res://enemies/iron_king.tscn",
 }

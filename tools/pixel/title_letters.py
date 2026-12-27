@@ -201,6 +201,7 @@ def _marks():
         "%": Pen(24).loop(0, 0, 12, 13, ALL, (4, 4, 8, 9)).loop(12, 15, 24, BASE, ALL, (16, 19, 20, 24)).slope(16, 0, 3, BASE, 5),
         "<": less,
         ">": Pen(14).add(less, flip_x=True),
+        "º": Pen(12).loop(0, 0, 12, 12, ALL, (4, 4, 8, 8)).bar(0, 16, 12, 19),
     }
 
 

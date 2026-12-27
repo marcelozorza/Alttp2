@@ -690,13 +690,13 @@ func _landing_under(cell: Vector2i) -> Vector2i:
 
 
 ## Casa em que o puxão da guia deixa o Giorgino, ou NO_CELL. Só vale quando
-## passa por cima de algum buraco.
+## passa por cima de algum buraco, com ou sem lanças na beira.
 func _leash_landing(cell: Vector2i, dir: Vector2i) -> Vector2i:
 	var gap := false
 	for k: int in range(1, LEASH_CELLS + 1):
 		var next := cell + dir * k
 		var kind: int = _grid.get(next, Cell.SOLID)
-		if kind == Cell.HOLE or kind == Cell.ABYSS:
+		if kind == Cell.HOLE or kind == Cell.ABYSS or _map.railed.has(next):
 			gap = true
 			continue
 		if kind == Cell.FLOOR:

@@ -146,6 +146,18 @@ func is_dead() -> bool:
 	return _defeated
 
 
+## Deixa de barrar o caminho, para quem voa ou cava. A espada ainda a alcança.
+func _let_pass() -> void:
+	collision_layer = Layers.AIR
+
+
+## Volta a barrar o caminho, assim que o Giorgino sai de dentro dela. Chamado a cada tick:
+## o Godot não move quem começa o passo dentro de algo sólido.
+func _bar_again() -> void:
+	if collision_layer == Layers.AIR and not _player_in_reach(false):
+		collision_layer = Layers.SCENERY
+
+
 ## Volta ao ponto inicial com vida e casca, a menos que já tenha sido derrotado.
 func reset() -> void:
 	if _defeated:

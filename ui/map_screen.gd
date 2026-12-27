@@ -19,6 +19,10 @@ extends CanvasLayer
 
 const PAPER: Texture2D = preload("res://art/map_paper.res")
 const PAPER_CORNER := Vector2(8.0, 8.0)
+## A etiqueta com o nome de um andar.
+const LABEL := Color(0.07, 0.05, 0.09, 0.86)
+const LABEL_TEXT := Color("fff4b8")
+const LABEL_BASE := Vector2(0.0, 11.5)
 ## Folga entre a borda do pergaminho e o mapa.
 const PAPER_MARGIN := 16.0
 ## Painel da direita e a folga dos lados dele.
@@ -62,6 +66,8 @@ const LEGEND_HALF := 80.0
 ## na folha deles, e os bloqueios, pelo tipo.
 const NAMES := {
 	&"hero": "Giorgino",
+	&"echo": "Acima e abaixo dele",
+	&"paw": "Sala limpa",
 	&"skull": "Chefe",
 	&"exit": "Saída",
 	&"chest": "Baú",
@@ -295,6 +301,8 @@ func _draw_map() -> void:
 	_frame(Rect2(_origin + room.position * _cell, room.size * _cell))
 	for mark: Array in _map.marks:
 		_mark(mark[0], _origin + mark[1])
+	for label: Array in _map.labels:
+		_draw_label(label[0], Rect2(_origin + label[1].position, label[1].size))
 	var player := chapter.player()
 	if player:
 		var hop := Vector2(0.0, -2.0 if _was_lit else 0.0)
@@ -305,6 +313,19 @@ func _draw_map() -> void:
 func _frame(room: Rect2) -> void:
 	_canvas.draw_rect(room.grow(ArtTexture.PIXEL), MapPainter.INK, false, 4.0 * ArtTexture.PIXEL)
 	_canvas.draw_rect(room.grow(ArtTexture.PIXEL), MenuKit.FOCUS, false, 2.0 * ArtTexture.PIXEL)
+
+
+func _draw_label(text: String, place: Rect2) -> void:
+	_canvas.draw_rect(place, LABEL)
+	_canvas.draw_string(
+		Fonts.SMALL,
+		ArtTexture.pixel(place.position + LABEL_BASE),
+		text,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		place.size.x,
+		Fonts.SMALL_SIZE,
+		LABEL_TEXT
+	)
 
 
 ## Um sinal da folha, com o meio num ponto da tela.

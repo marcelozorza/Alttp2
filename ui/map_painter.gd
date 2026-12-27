@@ -7,6 +7,9 @@ extends RefCounted
 ## cores que têm no jogo, e o rascunho das que faltam. Os sinais pequenos, como
 ## baú e cadeado, saem de uma folha só (MARKS), e quem mostra o mapa os desenha
 ## por cima.
+##
+## A sala em que nada mais o ameaça tem uma patinha, e cada andar de uma dungeon que os tem, o
+## nome dele em cada sala. Os dois ficam onde não tapam nenhum outro sinal.
 
 ## Padrão de cada bloqueio.
 enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS, FLIGHT, RIM }
@@ -59,6 +62,14 @@ const PENCIL := Color("7c5136")
 const HATCH := Color(0.49, 0.32, 0.21, 0.42)
 const UNSEEN := Color(0.49, 0.32, 0.21, 0.16)
 const HATCH_STEP := 9
+## A folga em volta de um sinal, a partir do meio dele, o tamanho da patinha, com a folga dela, e
+## a altura da etiqueta de um andar e o que sobra dos lados do nome, em pixels de arte.
+const MARK_ROOM := 9
+const PAW_SIZE := Vector2i(19, 17)
+const LABEL_HEIGHT := 21
+const LABEL_MARGIN := 5
+## De quantas em quantas casas se procura um lugar livre.
+const SEEK_STEP := 2
 ## Tons do piso pela altura, e onde começam os da parede na tira do tema.
 const FLOOR_TONES: Array[int] = [4, 5, 6]
 const WALL := DungeonTheme.RAMP
@@ -69,6 +80,8 @@ var sketch: ArtTexture
 ## Sinais por cima do mapa: a sequência em MARKS e o meio dela, em pixels do
 ## mundo a partir do canto do mapa.
 var marks: Array[Array] = []
+## As etiquetas dos andares: o nome e o lugar, em pixels do mundo a partir do canto do mapa.
+var labels: Array[Array] = []
 ## O que aparece no mapa, para a legenda: os bloqueios, pelo tipo, e os sinais,
 ## pelo nome.
 var kinds := {&"hero": true}
@@ -86,6 +99,8 @@ var _has_clouds := false
 ## As escadas entre andares na ordem dos números delas. A 1 é a que tem a ponta mais
 ## embaixo no mapa, onde costuma ficar a entrada.
 var _stairs: Array[String] = []
+## Lugares do mapa em que já há um sinal ou um bloqueio, em pixels de arte.
+var _taken: Array[Rect2i] = []
 
 
 func _init(chapter: Chapter, side: int) -> void:
@@ -98,7 +113,10 @@ func _init(chapter: Chapter, side: int) -> void:
 	_paper = Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	_stairs.assign(MapLegend.STAIRWELLS.split(""))
 	_stairs.sort_custom(func(a: String, b: String) -> bool: return _lowest(a) > _lowest(b))
+	_mark_hero()
 	_paint_rooms()
+	_label_floors()
+	_mark_safe_rooms()
 	rooms = ArtTexture.from_image(_image, size * 2 / 3)
 	sketch = ArtTexture.from_image(_paper, size * 2 / 3)
 
@@ -183,6 +201,67 @@ static func paint_block(image: Image, rect: Rect2i, look: Array) -> void:
 	image.fill_rect(Rect2i(at.x, rect.end.y - 1, size.x, 1), dark)
 
 
+## O lugar do Giorgino, que quem mostra o mapa desenha, e os que ficam bem em cima e bem embaixo
+## dele, nos outros andares.
+func _mark_hero() -> void:
+	var player := _chapter.player()
+	if not player:
+		return
+	var place := player.global_position / ChapterMap.TILE
+	_take(place * _side)
+	for other: Vector2 in _chapter.floors.above_and_below(place):
+		kinds[&"echo"] = true
+		_mark_at(&"echo", other * _side)
+
+
+## O nome do andar em cada sala, também nas que ele ainda não viu, no canto de baixo.
+func _label_floors() -> void:
+	for room: Rect2i in _chapter.floors.rooms():
+		var text := _chapter.floors.name_of(room)
+		var width := ceili(Fonts.width_of(Fonts.SMALL, text) * ArtTexture.DENSITY)
+		var size := Vector2i(width + 2 * LABEL_MARGIN, LABEL_HEIGHT)
+		var place := _free_place(room, size, Vector2(0.0, 1.0))
+		_taken.append(place)
+		var corner := Vector2(place.position) / ArtTexture.DENSITY
+		labels.append([text, Rect2(corner, Vector2(place.size) / ArtTexture.DENSITY)])
+
+
+func _mark_safe_rooms() -> void:
+	for room: Rect2i in _chapter.safe_rooms():
+		kinds[&"paw"] = true
+		_mark_at(&"paw", _free_place(room, PAW_SIZE, Vector2(0.5, 0.5)).get_center())
+
+
+## O lugar deste tamanho, em pixels de arte, que não tapa nada e fica mais perto de um ponto da
+## sala, de (0, 0), o canto de cima, a (1, 1), o de baixo. Sem nenhum, o próprio ponto.
+func _free_place(room: Rect2i, size: Vector2i, point: Vector2) -> Rect2i:
+	var area := Rect2i(room.position * _side, room.size * _side).grow(-_side)
+	var goal := area.position + Vector2i((Vector2(area.size - size) * point).round())
+	var near := _taken.filter(area.intersects)
+	var best := Rect2i(goal, size)
+	var least := INF
+	for at: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, room.size / SEEK_STEP)):
+		var place := Rect2i(area.position + at * SEEK_STEP * _side, size)
+		var far := place.position.distance_squared_to(goal)
+		if far >= least or not area.encloses(place) or not _is_whole(place):
+			continue
+		if not near.any(place.intersects):
+			least = far
+			best = place
+	return best
+
+
+## Se o lugar está todo no mapa. O canto de uma sala de contorno irregular pode não estar.
+func _is_whole(place: Rect2i) -> bool:
+	for corner: Vector2i in [place.position, place.end - Vector2i.ONE]:
+		if (
+			_map.tile(corner / _side) == " "
+			or _map.tile(Vector2i(corner.x, place.end.y - 1) / _side) == " "
+		):
+			return false
+	return true
+
+
 func _paint_rooms() -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_map):
 		if _chapter.rooms.visited.has(room):
@@ -257,8 +336,10 @@ func _paint_room(cells: Rect2i) -> void:
 		_image.fill_rect(Rect2i(cell * _side, Vector2i(_side, _side)).grow(1), INK)
 	for cell: Vector2i in blocks:
 		var kind := _map.block_at(cell)
+		var rect := Rect2i(cell * _side, Vector2i(_side, _side))
 		kinds[kind] = true
-		paint_block(_image, Rect2i(cell * _side, Vector2i(_side, _side)), look_of(kind, _tones))
+		_taken.append(rect.grow(1))
+		paint_block(_image, rect, look_of(kind, _tones))
 		if BLOCK_MARKS.has(kind) and not _continues(cell):
 			_mark(BLOCK_MARKS[kind], _span(cell))
 
@@ -312,8 +393,17 @@ func _span(first: Vector2i) -> Rect2i:
 
 
 func _mark(clip: StringName, cells: Rect2i) -> void:
-	var middle := (Vector2(cells.position) + Vector2(cells.size) / 2.0) * _side
+	_mark_at(clip, (Vector2(cells.position) + Vector2(cells.size) / 2.0) * _side)
+
+
+## Um sinal com o meio neste pixel de arte.
+func _mark_at(clip: StringName, middle: Vector2) -> void:
 	marks.append([clip, middle.round() / ArtTexture.DENSITY])
+	_take(middle)
+
+
+func _take(middle: Vector2) -> void:
+	_taken.append(Rect2i(Vector2i(middle.round()), Vector2i.ZERO).grow(MARK_ROOM))
 
 
 ## Piso no tom da altura, com a junta de cada par de casas, e a sombra da
