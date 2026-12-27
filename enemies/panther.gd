@@ -46,8 +46,9 @@ const LANE_SLACK := 6.0
 const SNOUT := 20.0
 ## Ticks entre uma vez e outra em que ela aponta os encaixes.
 const POINT_TICKS := 90
-## Ticks entre a trava do encaixe, que fecha no sexto, e a voz dela, que sumiria atrás.
-const PURR_LAG := 10
+## Ticks entre o frisbee que se prende e a voz dela, que antes disso cobriria a trava do
+## encaixe e a música que para de girar (Music.BRAKE_TIME).
+const PURR_LAG := 36
 const LULLABY := &"lullaby"
 ## Quanto da velocidade ela guarda, calma, no trote e na investida.
 const CALM_TROT := 0.7

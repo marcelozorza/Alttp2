@@ -23,6 +23,7 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 | `keep` | Capítulo 8 | Dó menor, marcha a 104 | O Rei de Ferro espera lá em cima. Órgão, metais graves, caixa e sinos. |
 | `boss_early` | Chefes da dungeon de teste ao capítulo 3 | Ré menor, 164 | O medo vira coragem. Baixo acelerado, metais e órgão. |
 | `boss_late` | Chefes dos capítulos 4 a 7 | Mi menor, 160 | Mais tensa. Um gancho de três notas no trompete e cordas em corrida. |
+| `lullaby` | A luta da Pantera, enquanto o frisbee está preso no encaixe | Mi bemol maior, valsa lenta a 114 | A melodia da luta vira canção de ninar. Caixinha de música, com cordas ao longe. |
 | `boss_final` | Rei de Ferro | Ré menor, 152 | Tocata de órgão, bateria e metais. No meio, a melodia vira esperança. |
 | `victory` | Tela de dungeon vencida | Si bemol maior, 132 | Fanfarra curta e uma marcha tranquila enquanto o tempo aparece. |
 | `ending` | Tela de jogo vencido | Ré maior, 76 | A volta para casa. Harpa e oboé, depois a orquestra. |
@@ -34,6 +35,7 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 - Cada dungeon tem uma faixa só, que atravessa portas, escadas e quedas sem recomeçar. Uma sala de outro tema não a troca: na adega do castelo, que é de pedra, segue a música do castelo.
 - Na troca, a anterior some em 0,4 s e a nova entra do começo. Pedir a que já toca não muda nada, e a que ainda está sumindo volta de onde está.
 - A do chefe entra quando o Giorgino entra na sala com o chefe vivo. Fora da sala ela leva 1,2 s para sumir, então quem é jogado para fora por um golpe e volta logo continua ouvindo a mesma luta.
+- Na luta da Pantera, o frisbee que se prende no encaixe para a música como quem segura um disco: ela perde a rotação até parar, em 0,7 s, e entra a canção de ninar. O ronronado da Pantera espera a música parar, porque antes a cobria. Quando ele se solta, a da luta pega rotação em 0,4 s e segue de onde parou. A canção também guarda o lugar dela, e cada vez que o frisbee se prende toca a frase seguinte. São quatro frases de 4,3 s, o que sobra dos 5 s do encaixe. Quem pede é a cena do chefe, com `Music.interrupt` e `Music.resume`, e a derrota, a vitória e a saída da sala calam as duas.
 - Vencido o chefe, a música some durante a queda dele, em 1,2 s, com as três pancadas do som por cima, e o silêncio chega quando a relíquia pousa. O toque da relíquia soa sozinho enquanto o Giorgino comemora, e a fanfarra entra com o retrato dele, 1,3 s depois. Vencida a última dungeon, a música do fim do jogo entra com a manhã.
 - Na queda, a música some, e a da derrota entra junto com a tela.
 - A introdução toca uma vez e o resto se repete sem emenda. A de abertura vai até o fim e recomeça. Só a do fim do jogo toca uma vez e termina.
@@ -44,6 +46,8 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 O Google Lyria 3 Pro gerou 40 tomadas, de duas a cinco por faixa, a partir de um texto com instrumentos, tom, andamento, clima e a forma da música, seção por seção. A escolha de cada uma partiu de notas automáticas de melodia, clima e fidelidade ao estilo. Nenhuma tomada escolhida é definitiva até Marcelo ouvir.
 
 A da Mina é um arranjo, feito em 2026-12-27. Marcelo gostou do começo da faixa anterior, só de baixo e com ar industrial, e recusou a fanfarra de metais que vinha depois. Pediu uma evolução do baixo e bateria do submundo de Super Mario 1, com os acordes no próprio baixo e a volta ao começo. O Lyria não deu isso numa tomada só. Do que ele gerou saíram o som do baixo, a bateria, a marimba e a percussão da abertura, e a linha do baixo, a bigorna e os canos de ferro foram escritos por cima. O programa está em `audio/trilha/mina-nova/`, na pasta do projeto.
+
+A canção de ninar da Pantera não passou pelo Lyria. `python3 -m tools.music.lullaby` a escreve nota por nota e grava o arquivo do jogo, sempre igual. A melodia é a de `boss_late`, que soa em dó menor: o gancho de três notas e a resposta dele ficam como estão, e os acordes por baixo passam para mi bemol maior, no compasso de uma valsa lenta. Ela fica em -17 LUFS, mais baixa que a luta, para a volta da agitada se sentir.
 
 As tomadas e os textos ficam fora do repositório, na pasta do projeto, em `audio/trilha/tomadas/` e `audio/trilha/pedidos.md`. `tools/music/build.py` transforma as escolhidas nos arquivos do jogo:
 
