@@ -116,6 +116,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Moita do mundo** (2026-12-26). "No overworld em vez de parar na moita, ele passa por dentro e tem um som de folhas." Vale para toda moita e para o trigo em volta do moinho: "Não consigo passar dentro dele. Tem que ser possível." O que fecha um caminho é pedra, tronco ou cerca.
 - **Prédio do mundo** (2026-12-27). "Todos os quadrados que ele ocupa estão intransponíveis, né? Só a base dele tem que ser." "Isso acontece com todos os prédios." Ele passa por trás, encoberto, e o prédio não fica transparente: "Na realidade, não. Ele não fica transparente. Você sabe que você está atrás dele ali."
 - **Água do mundo** (2026-12-27). "Eu quero que ele possa cair na água dos peixes, na água do rio. Ele cai, tem um barulhinho e ele anda dentro. Depois ele sai e durante alguns segundos a parte de baixo dele está molhada." Molhado é pelo mais escuro e cinzento, em mechas, com fios de luz e gotas que escorrem. Azul por igual ele parecia de calça.
+- **Gelo do chão que quebra** (2026-12-27, 19:22 UTC, ideia dele "desde a primeira vez que eu joguei"). "Se a pessoa pular uma vez em cima do gelo, ele fica quebradinho. Se ele pular de novo no mesmo lugar, quebra, o Jorginho cai, e aí perde um coração, sai, e fica congelado durante 1 segundo." Vale em "todo chão de gelo". "Andar não quebra, tem que pular 2 vezes no mesmo ponto." "Depois o gelo se refaz, fica tudo normal de novo." A rachadura é a da casa em que ele pulou, e o Giorgino congelado se vê de longe.
 
 ## Itens, HUD e mapa
 
