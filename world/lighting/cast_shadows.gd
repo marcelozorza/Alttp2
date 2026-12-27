@@ -145,6 +145,8 @@ func _measure(place: Rect2i, view: MapView) -> void:
 			elif map.is_firm(cell):
 				here.r = _level_of(map, cell)
 				here.g = 1.0 if decor.ground.has_rug(cell) else force
+			elif map.tile(cell) == MapLegend.BLACK_HOLE:
+				_sky[cell] = true
 			elif decor.look.open_sky and map.tile(cell) == MapLegend.HOLE:
 				_sky[cell] = true
 			_ground.set_pixelv(cell, here)

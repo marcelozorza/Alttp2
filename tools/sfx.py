@@ -824,6 +824,15 @@ def ears_flap():
 
 
 @recipe
+def ears_flap_strong():
+    """Batida das Orelhas x2: o mesmo pano no dobro do tamanho, que empurra mais ar, demora mais a
+    passar e tem um corpo grave."""
+    air = low(high(noise(0.36), 120.0), curve(0.36, (0.0, 320.0), (0.3, 1250.0), (1.0, 380.0)))
+    flap = 2.4 * air * attack_decay(0.36, 0.055, 0.05)
+    return finish(mix(flap, at(0.5 * thud(170.0, 85.0, 0.2, 0.045), 0.02)))
+
+
+@recipe
 def ears_warning():
     """O voo está no último segundo: um toque curto e agudo a cada batida, como o tique
     de um metrônomo."""
@@ -857,6 +866,18 @@ def fall_through():
     pitch = ramp(740.0, 175.0, 0.8) * (1.0 + 0.01 * tone(6.0, 0.8))
     whistle = (tone(pitch, 0.8) + 0.08 * tone(2.0 * pitch, 0.8)) * attack_decay(0.8, 0.06, 0.26)
     return finish(mix(slip, at(air, 0.04), at(0.75 * whistle, 0.07)))
+
+
+@recipe
+def sucked():
+    """Engolido por um buraco negro: o ar que roda cada vez mais depressa, o assobio que desce com
+    ele e, no fim, um gole surdo lá no fundo."""
+    whirl = tone(ramp(2.2, 15.0, 0.95), 0.95)
+    swell = curve(0.95, (0.0, 0.0), (0.12, 0.65), (0.72, 1.0), (1.0, 0.0))
+    air = band(noise(0.95), ramp(1500.0, 260.0, 0.95) * (1.0 + 0.3 * whirl), 1.2)
+    whistle = tone(ramp(840.0, 105.0, 0.95) * (1.0 + 0.045 * whirl), 0.95)
+    whole = (1.5 * air + 0.42 * whistle) * swell * (0.72 + 0.28 * whirl)
+    return finish(mix(whole, at(0.55 * thud(150.0, 62.0, 0.24, 0.06), 0.84)))
 
 
 def soft_paws(pitch, cutoff, seconds, half_life, body):
@@ -1558,6 +1579,20 @@ def fan_gust():
     """Ventilador que sopra sem parar: uma lufada que emenda na seguinte."""
     air = band(high(noise(2.0), 120.0), 420.0 + 130.0 * hump(2.0, 0.5), 0.9)
     return finish(low(air, 1300.0) * hump(2.0, 0.5))
+
+
+@recipe
+def void_pull():
+    """Buraco negro que puxa sem parar: o ar que roda no funil, uma volta por segundo, e uma pilha
+    de quintas que desce sem nunca chegar ao fundo, porque a voz de cima toma o lugar da que some
+    embaixo. Emenda na seguinte, que começa um segundo depois."""
+    t = times(2.0)
+    air = band(noise(2.0), 400.0 + 190.0 * np.sin(2.0 * np.pi * t), 1.5)
+    fifths = np.zeros(len(t))
+    for step in range(-3, 6):
+        pitch = 165.0 * 1.5 ** (step - t)
+        fifths += np.exp(-((np.log2(pitch / 300.0) / 0.9) ** 2)) * tone(pitch, 2.0)
+    return finish((air + 0.13 * fifths) * hump(2.0, 0.5))
 
 
 @recipe

@@ -84,6 +84,7 @@ func _run() -> void:
 	_chapter.free()
 	await _open_bench(UPGRADES_BENCH)
 	await _check_ice()
+	await _check_black_hole()
 	_chapter.free()
 	await _open_bench(FLOORS_BENCH)
 	await _check_floors()
@@ -654,6 +655,31 @@ func _check_ice() -> void:
 	await _frames(EternalIce.HEAT_TICKS + 4)
 	_expect("cedendo, ele cala", not _is_playing(&"ice_strain"))
 	await _expect_heard("gelo eterno que cede", [&"ice_strain", &"ice_melt"])
+
+
+## O buraco negro sopra na sala dele. Quem pula ali é sugado, com um som mais longo que o da queda
+## comum, e as Orelhas x2, que lutam contra ele, batem mais fundo que as comuns.
+func _check_black_hole() -> void:
+	await _place(_center(Vector2i(34, 4)))
+	_listen()
+	await _frames(BlackHole.DRONE_TICKS)
+	await _expect_heard("buraco negro na outra sala", [], [&"void_pull"])
+	await _place(_center(Vector2i(43, 4)))
+	_listen()
+	await _frames(BlackHole.DRONE_TICKS)
+	await _expect_heard("buraco negro na sala", [&"void_pull"])
+	_listen()
+	_player.leap.jump(false)
+	_player.global_position = _center(Vector2i(45, 4))
+	await _frames(PitFall.SUCKED_TICKS)
+	await _expect_heard("pulo sugado", [&"sucked"], [&"fall", &"land"])
+	await _place(_center(Vector2i(43, 4)))
+	_player.give_item(Item.Id.STRONG_EARS)
+	Loadout.assign(&"item_x", Item.Id.EARS)
+	_listen()
+	await _hold(&"item_x", 2)
+	await _expect_heard("voo das x2", [&"ears_flap_strong"], [&"ears_flap"])
+	await _tap([&"item_x"])
 
 
 ## O botão que abre um menu também o fecha, e cada um dos dois soa. O Continuar soa uma vez.

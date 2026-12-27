@@ -69,18 +69,20 @@ SPINE = [["..ccc..", ".cKKcc.", "cKKcccc", "ccccccc", "kcccccc", ".kkccc."], [".
 SPINE_COLORS = {"k": "#140f18", "c": "#211a24", "K": "#322730"}
 
 
-def wings(m, angle):
-    """Orelhas abertas como asas. angle em graus, positivo para cima."""
+def wings(m, angle, size=1.0, sweep=0.0):
+    """Orelhas abertas como asas. angle em graus, positivo para cima, size é o tamanho delas e
+    sweep, quanto elas se viram para trás. A maior cresce menos na grossura."""
+    thin = size**-0.5
     for side in (-1, 1):
-        with m.push((side * 9.4, 6.4, 0), (0, side * 10, side * angle)):
-            m.ball((side * 7.0, 0.8, 0), (9.0, 5.8, 2.6), EAR)
-            m.ball((side * 13.0, 1.0, 0), (7.8, 4.2, 2.2), EAR, blend=2)
+        with m.push((side * 9.4, 6.4, 0), (0, side * (10 + sweep), side * angle), size):
+            m.ball((side * 7.0, 0.8, 0), (9.0, 5.8, 2.6 * thin), EAR)
+            m.ball((side * 13.0, 1.0, 0), (7.8, 4.2, 2.2 * thin), EAR, blend=2)
             m.limb((side * 17.0, 1.4, 0), (side * 22.4, 2.4, 0), 1.9, 0.7, EAR, blend=1.5)
-            m.ball((side * 8.0, 0.4, 1.7), (6.8, 3.4, 1.6), EAR_IN)
-            m.ball((side * 13.6, 0.8, 1.3), (5.2, 2.0, 1.3), EAR_IN, blend=1)
+            m.ball((side * 8.0, 0.4, 1.7 * thin), (6.8, 3.4, 1.6 * thin), EAR_IN)
+            m.ball((side * 13.6, 0.8, 1.3 * thin), (5.2, 2.0, 1.3 * thin), EAR_IN, blend=1)
 
 
-def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, freckled=True, gape=0.0, snarl=0.0):
+def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swept=0.0, bend=0.0, wing=None, wing_size=1.0, sweep=0.0, freckled=True, gape=0.0, snarl=0.0):
     """As orelhas sobem com ear_lift, a dobrada balança com flop, e as duas deitam para
     trás com swept. bend é quanto a ponta da que fica em pé verga para trás. Num rosto
     menor, os olhos são TINY e as sardas não cabem. mouth mostra a língua, gape abre a boca
@@ -105,7 +107,7 @@ def head(m, at, rot=(0, 0, 0), eyes=OPEN, mouth=0.0, ear_lift=0.0, flop=0.0, swe
         for side, eye in zip((-1, 1), eyes):
             m.stamp((side * 5.4, 2.0, 10.6), eye, EYE_COLORS, (side * 0.35, 0.05, 1), depth=7)
         if wing is not None:
-            wings(m, wing)
+            wings(m, wing, wing_size, sweep)
             return
         # Orelha em pé, grande e pontuda, do lado esquerdo dele (direita da tela).
         with m.push((8.0, 7.6, -0.5), (-6 + ear_lift * 10 - swept * 52, -14, -17 - ear_lift * 10 - swept * 8)):
@@ -491,44 +493,23 @@ def _hang(m, reach=0.0):
         m.ball((foot[0], foot[1] - 1.6, foot[2] + 4.8), (2.9, 1.9, 1.7), PAW)
 
 
-def flap(t, _yaw=0.0, goo=False):
+def flap(t, yaw=0.0, goo=False, strong=False):
     """Voando com as orelhas. t vai de uma batida à outra: a orelha desce
-    rápido e sobe devagar."""
-    down = min(1.0, t / 0.25)
-    angle = 52.0 - 96.0 * down if t < 0.25 else -44.0 + 96.0 * (t - 0.25) / 0.75
+    rápido e sobe devagar. Com strong, as Orelhas x2: elas abrem no dobro do tamanho e batem
+    mais largo, com as patas soltas embaixo. De lado, viram para trás, para as duas se verem."""
+    high, low = (58.0, -56.0) if strong else (52.0, -44.0)
+    angle = high + (low - high) * t / 0.25 if t < 0.25 else low + (high - low) * (t - 0.25) / 0.75
     rise = 1.6 * math.sin(min(1.0, t / 0.5) * math.pi) if t < 0.5 else 0.0
     m = _figure()
-    _hang(m, 1.6 * math.cos(t * math.tau))
+    _hang(m, (2.8 if strong else 1.6) * math.cos(t * math.tau))
     body(m, bob=0.6, squash=1.03, tail=math.cos(t * math.tau))
     hand = arm(m, -1, (-12.0, 8.0 + rise, 3.4))
     sword(m, hand, (-0.70, -0.14, 0.70))
     arm(m, 1, (12.0, 8.6 + rise, 3.0))
     m.push((0, 27.8, 1.2), (-3.0, 0, 0))
-    head(m, (0, 0, 0), wing=angle, mouth=0.4 if t < 0.5 else 0.0)
-    if goo:
-        _goo(m)
-    m.pop()
-    m.pop()
-    return m
-
-
-def glide(t, _yaw=0.0, goo=False):
-    """Voo planado: o corpo deitado para a frente e as orelhas de asa."""
-    wave = math.sin(t * math.tau)
-    m = _figure()
-    with m.push((0, 16.0 + wave * 0.6, -4.0), (62, 0, 0)):
-        for side in (-1, 1):
-            m.limb((side * 3.6, 0, 0), (side * 4.4, -9.0, 1.0 + wave * side), 4.2, 3.2, FUR, blend=2.5)
-            m.limb((side * 4.4, -9.0, 1.0 + wave * side), (side * 4.6, -16.0, -1.0), 3.2, 2.8, FUR, blend=2)
-            m.ball((side * 4.6, -18.4, -1.0), (3.0, 3.6, 3.0), PAW)
-        body(m, bob=-13.5, tail=wave, curl=0.6)
-        # As patas vão esticadas embaixo do queixo.
-        for side in (-1, 1):
-            m.limb((side * 6.0, 12.4, 0.4), (side * 7.2, 19.4, 12.2), 3.2, 2.8, FUR, blend=2)
-            m.ball((side * 7.2, 20.6, 13.6), (3.1, 2.9, 3.1), PAW)
-        m.pop()
-    m.push((0, 27.0, 15.0), (6.0, 0, 0))
-    head(m, (0, 0, 0), wing=14.0 + wave * 7.0)
+    sweep = 50.0 * abs(math.sin(math.radians(yaw)))
+    ears = {"wing_size": 2.0, "sweep": sweep} if strong else {}
+    head(m, (0, 0, 0), wing=angle, mouth=0.4 if t < 0.5 else 0.0, **ears)
     if goo:
         _goo(m)
     m.pop()
@@ -549,37 +530,23 @@ FANNING = {
 }
 
 
-# Quanto o tronco torce, em graus, para o ombro da pata livre ir à frente com o fogo.
-FLAME_TWIST = {0.0: -34.0, 90.0: -38.0, 180.0: -20.0}
-# De perfil, com o fogo, a ventarola abana embaixo da palma, para não a cobrir.
-FANNING_UNDER = [((-8.8, 4.2, 11.0), -14.0, 0.0, 0.0, 0.0), ((-8.8, 3.4, 11.4), -30.0, 8.0, 0.0, 0.0), ((-9.4, 0.8, 10.4), -58.0, 14.0, 0.0, 0.0), ((-9.0, 2.8, 11.2), -34.0, 0.0, -44.0, 0.0)]
-
-
 def aim(at, lean, twist, bob, back=0.0):
     """O ponto at, contado dos pés, em coordenadas do tronco posto assim (body)."""
     return inside(at, (0, 13.5 + bob, back), (lean, twist, 0))
 
 
-def blow(t, yaw=0.0, goo=False, flame=False):
+def blow(t, yaw=0.0, goo=False):
     """Abana a ventarola com força: ela desce do alto do focinho até o quadril, e o corpo vai
-    junto. A orelha e o rabo chegam depois. Com flame, a pata livre se abre para a frente, e o
-    fogo que a ventarola sopra sai da palma dela."""
+    junto. A orelha e o rabo chegam depois."""
     high, late = math.cos(t * math.tau), math.sin(t * math.tau - 0.4)
-    fanning = FANNING_UNDER if flame and yaw == 90.0 else FANNING[yaw]
-    paw, way, nod, edge, behind = fanning[round(t * 4) % 4]
+    paw, way, nod, edge, behind = FANNING[yaw][round(t * 4) % 4]
     bob = -1.4 + high * 1.1
     m = _figure()
     leg(m, (-4.6, 14.4 + bob, 0), 20)
     leg(m, (4.6, 14.4 + bob, 0), -20)
-    twisted = FLAME_TWIST[yaw] if flame else 0.0
-    lean, twist = 6.5 - high * 5.5, high * 5.0 + twisted
-    body(m, lean, twist, bob, tail=late * 0.6, curl=-late * 0.5)
-    paw = inside(paw, (0, 0, 0), (0, twisted, 0))
+    body(m, 6.5 - high * 5.5, high * 5.0, bob, tail=late * 0.6, curl=-late * 0.5)
     hand = arm(m, -1, paw, pole=(0.4, -1, 0))
-    if flame:
-        open_paw(m, arm(m, 1, aim(PALM_AT[yaw], lean, twist, bob), pole=(0, -1, 0)), yaw)
-    else:
-        arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
+    arm(m, 1, (9.4, 5.0 - high * 1.6, 4.0 - high * 3.0), pole=(0.4, -1, 0))
     way, view = math.radians(way), EYE @ rotation(0, yaw, 0) @ m.here().turn
     turn = np.array([[math.sin(way), math.cos(way), 0], [-math.cos(way), math.sin(way), 0], [0, 0, 1]])
     with m.push(hand - view.T @ (0, 0, behind), view.T @ turn @ rotation(nod, edge, 0)):
@@ -587,8 +554,7 @@ def blow(t, yaw=0.0, goo=False, flame=False):
         m.push((0, 3.0, 0), scale=FAN_SIZE)
         items.fan(m, FAN_PAPER)
         m.pop()
-    (tip, look), away = GAZE[yaw] if flame else ((0.0, 0.0), 0.0)
-    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4 + away), (2.0 + (1.0 - high) * 3.0 + tip, look - high * 5.0 - twisted, 0))
+    m.push((0, 27.0 - (1.0 - high) * 0.5, 2.4), (2.0 + (1.0 - high) * 3.0, -high * 5.0, 0))
     head(m, (0, 0, 0), flop=-0.5 - late * 0.5, ear_lift=0.2, swept=late * 0.24, bend=late * 3.0)
     if goo:
         _goo(m)

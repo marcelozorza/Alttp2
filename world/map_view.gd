@@ -342,6 +342,7 @@ func _make_way() -> void:
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	PitCanvas.add_to(self, area, look)
+	var holes := BlackHole.open(self, area)
 	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
 		var patch := _new_patch(look, area, place)
 		add_child(patch)
@@ -352,6 +353,9 @@ func _build_room(area: Rect2i, look: DungeonTheme) -> void:
 	_canvases.append(room)
 	postpone(area, room)
 	decors.append(room.decor)
+	for hole: BlackHole in holes:
+		add_child(hole.pull)
+		enliven(area, hole.pull)
 	_add_loops(room)
 	_add_daylight(room)
 

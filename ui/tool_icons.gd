@@ -7,8 +7,10 @@ class_name ToolIcons
 ## grande é a caveira dourada de haste vermelha, a cor da porta do chefe, e a espada travada
 ## é a espada com a lâmina magenta.
 ##
-## As melhorias usam o ícone da ferramenta comum com o selo x2 ou x3 no canto, pedido de
-## Marcelo em 2026-11-08. A bomba forte é vermelha também no ícone, como a que cai no chão.
+## As melhorias levam o selo x2 ou x3 no canto, pedido de Marcelo em 2026-11-08. O ícone é o da
+## ferramenta comum, menos onde o desenho explica o que mudou: a bomba forte é vermelha, como a
+## que cai no chão, as Orelhas x2 têm o dobro do tamanho, o Fogo x3 tem três línguas, e a Bomba
+## x3 é a própria bazuca (2026-12-27).
 
 const SMALL := preload("res://art/icons_small.res")
 const TINY := preload("res://art/icons_tiny.res")
@@ -42,9 +44,9 @@ const CLIPS := {
 	Item.Id.BOOMERANG: &"frisbee",
 	Item.Id.EARS: &"ears",
 	Item.Id.LEASH: &"leash",
-	Item.Id.STRONG_EARS: &"ears",
-	Item.Id.FIERCE_FIRE: &"fire",
-	Item.Id.HEAVY_BOMB: &"strong_bomb",
+	Item.Id.STRONG_EARS: &"strong_ears",
+	Item.Id.FIERCE_FIRE: &"fierce_fire",
+	Item.Id.HEAVY_BOMB: &"bazooka",
 }
 ## O selo de cada melhoria.
 const SEALS := {
@@ -53,8 +55,8 @@ const SEALS := {
 	Item.Id.STRONG_BOMB: &"x2",
 	Item.Id.STRONG_SWORD: &"x2",
 	Item.Id.STRONG_EARS: &"x2",
-	Item.Id.FIERCE_FIRE: &"x2",
-	Item.Id.HEAVY_BOMB: &"x2",
+	Item.Id.FIERCE_FIRE: &"x3",
+	Item.Id.HEAVY_BOMB: &"x3",
 }
 
 

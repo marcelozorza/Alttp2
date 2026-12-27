@@ -218,14 +218,18 @@ func refresh() -> void:
 ## pulo da mola forte cresce mais. Caindo num buraco, ele encolhe até sumir, e na água,
 ## afunda até a barriga.
 func _place() -> void:
+	var falls := _player.state == Player.State.FALL
 	var height := _player.get_height()
+	if falls and _player.vortex:
+		height *= PitFall.height_left(_player.ticks_in_state())
 	lag = move_toward(lag, 0.0, CATCH_UP)
 	_grown_height = move_toward(_grown_height, height, 8.0)
 	position = Vector2(0.0, lag - height + _player.wading.sunk)
 	scale = Vector2.ONE * (1.0 + jump_growth * _grown_height / _player.leap.jump_height)
-	if _player.state == Player.State.FALL:
+	if falls:
 		scale *= PitFall.size_at(_fallen())
-		position += PitFall.shift(_player.global_position, _fallen(), BODY_MIDDLE)
+		var from := _player.global_position
+		position += PitFall.shift(from, _fallen(), BODY_MIDDLE, _player.vortex)
 
 
 ## A água que corta o corpo e o pelo que ela molhou.
@@ -242,7 +246,7 @@ func _show_water() -> void:
 
 ## Quanto da queda num buraco já passou, de 0 a 1.
 func _fallen() -> float:
-	return float(_player.ticks_in_state()) / Player.FALL_TICKS
+	return PitFall.progress(_player.ticks_in_state(), _player.vortex)
 
 
 func _flash() -> Color:
@@ -384,7 +388,8 @@ func _pose_tool() -> bool:
 		return _pose(&"reach", Clock.tick)
 	if _player.belt.is_flying():
 		var whole := SHEET.duration(&"flap_down")
-		return _pose(&"flap", mini(int(_player.belt.ears.beat_progress() * whole), whole - 1))
+		var clip := &"flap_strong" if _player.belt.ears.are_spread() else &"flap"
+		return _pose(clip, mini(int(_player.belt.ears.beat_progress() * whole), whole - 1))
 	return false
 
 

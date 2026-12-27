@@ -8,10 +8,10 @@ from ..models import giorgino_nag as n
 from ..models import giorgino_steps as s
 from ..sheet import Sheet
 
-SIZE = (126, 114)
-FOOT = (63, 90)
+SIZE = (126, 129)
+FOOT = (63, 105)
 # Limpo ele golpeia, e a ponta da lâmina passa embaixo dos pés.
-CLEAN_SIZE = (126, 123)
+CLEAN_SIZE = (126, 138)
 
 # No pulo ele cresce, por estar mais perto da câmera. Cada uma das dez poses é desenhada
 # nos tamanhos por que ele passa nela, de 4 em 4 por cento, no pulo comum e no da mola
@@ -54,9 +54,8 @@ def _sheet(name, size, goo):
     sheet.turn("halt", s.halt, 2, 3, loop=False, goo=goo)
     # Um quadro a cada quatro ticks do ritmo das orelhas.
     sheet.turn("flap", g.flap, 8, 4, goo=goo)
-    sheet.turn("glide", g.glide, 4, 5, goo=goo)
+    sheet.turn("flap_strong", g.flap, 8, 4, goo=goo, strong=True)
     sheet.turn("blow", g.blow, 4, 3, goo=goo)
-    sheet.turn("stream", g.blow, 4, 3, goo=goo, flame=True)
     sheet.turn("reach", g.reach, 4, 8, goo=goo)
     sheet.turn("land", a.land, 3, 3, loop=False, goo=goo)
     sheet.turn("hurt", a.hurt, 5, 3, loop=False, goo=goo)

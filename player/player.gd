@@ -135,6 +135,8 @@ var floating_sources := 0
 ## Verdadeiro com o céu aberto embaixo dele, onde não há sombra (GroundShadow).
 var over_sky := false
 var state := State.WALK
+## O buraco negro que o suga na queda em curso, ou nada num buraco comum.
+var vortex: BlackHole
 
 var _state_tick := 0
 var _freeze_until_tick := 0
@@ -388,8 +390,9 @@ func fall_into_hole(back: Vector2, through := false) -> void:
 		return
 	_fall_back = back
 	_falls_through = through
+	vortex = BlackHole.under(get_tree(), global_position)
 	velocity = Vector2.ZERO
-	Sfx.play(&"fall_through" if through else &"fall")
+	Sfx.play(&"fall_through" if through else &"sucked" if vortex else &"fall")
 	_enter(State.FALL)
 
 
@@ -448,7 +451,7 @@ func _update_state(direction: Vector2) -> void:
 			if velocity.length() <= recover_speed:
 				_enter(State.WALK)
 		State.FALL:
-			if ticks_in_state() >= FALL_TICKS:
+			if ticks_in_state() >= PitFall.ticks_in(vortex):
 				_end_fall()
 	if not sprint.breathe(state == State.RUN):
 		_enter(State.WALK)
@@ -536,7 +539,7 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 ## O lugar da sombra no chão, sob os pés. Voando, ela salta a cada batida das orelhas e
 ## encolhe até a seguinte.
 func _shadow() -> Rect2:
-	var beat := belt.ears.shadow_beat() if belt.is_flying() else 1.0
+	var beat := belt.ears.shadow_beat() if belt.ears else 1.0
 	return GroundShadow.around(SHADOW_CENTER, SHADOW_WIDTH * beat)
 
 

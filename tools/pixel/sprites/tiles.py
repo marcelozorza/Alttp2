@@ -6,9 +6,7 @@ from functools import partial
 from .. import landmarks, patches, pits, themes, trail
 from ..sheet import Ramp, Still
 
-PITS = (
-    pits.dark, pits.mist, pits.lava, pits.lake, pits.tarn, pits.temple, pits.bones, pits.beams, pits.sky, pits.clouds, pits.abyss, pits.veil
-)
+PITS = (pits.dark, pits.mist, pits.lava, pits.lake, pits.tarn, pits.temple, pits.bones, pits.beams, pits.sky, pits.clouds)
 
 
 def items():

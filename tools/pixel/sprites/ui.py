@@ -19,8 +19,9 @@ ICONS = {
     "boss_key": icons.boss_key,
     "frisbee": icons.frisbee,
     "ears": icons.ears,
+    "strong_ears": icons.strong_ears,
+    "bazooka": icons.bazooka,
     "leash": icons.leash,
-    "fusion": icons.fusion,
     "chest": icons.chest,
     "clock": icons.clock,
     "hourglass": icons.hourglass,
@@ -28,7 +29,7 @@ ICONS = {
 
 
 # Os que o L e o R podem levar, além da chama.
-CARRIED = ("bomb", "strong_bomb", "spring", "fan", "frisbee", "ears", "leash", "fusion")
+CARRIED = ("bomb", "strong_bomb", "bazooka", "spring", "fan", "frisbee", "ears", "strong_ears", "leash")
 
 # Filete claro por fora do contorno escuro. Sem ele, a bomba some no botão.
 RIM = palette.RAMPS["steel"][4]
@@ -47,6 +48,23 @@ def _flame(cell, scale):
     return fx.rim(fx.outline(image), RIM)
 
 
+# O fogo do x3 é mais quente que o das outras chamas: tem o miolo branco.
+FIERCE = ((0.0, 0.17, 0.35, 0.53, 0.70, 0.90), (1, 2, 3, 4, 5, palette.WHITE))
+
+
+def _fierce_flame(cell, scale):
+    """O Fogo x3: três línguas, a do meio na frente e uma mais baixa de cada lado, que se abrem
+    para fora."""
+    image, floor = fx.blank(cell, cell), round(cell / 2 + 15.4 * scale)
+    for size, away, t, seed in ((0.66, -1, 0.55, 0.6), (0.66, 1, 0.05, 1.7), (1.0, 0, 0.30, 0.0)):
+        w, h = round(24.6 * scale * size), round(40.6 * scale * size)
+        tongue = fx.flame(w, h, t, seed=seed, fat=0.42, lean=0.24 * away, sparks=0, heat=FIERCE)
+        left, top = round(cell / 2 + 10.4 * scale * away - tongue.shape[1] / 2), floor - h
+        spot = image[top:floor, max(0, left) : left + tongue.shape[1]]
+        spot[:] = fx.over(spot, tongue[:, max(0, -left) :][:, : spot.shape[1]])
+    return fx.rim(fx.outline(image), RIM)
+
+
 def _icons(name, cell, scale, only=ICONS):
     """Os ícones num tamanho: o grande, do menu e do baú, o dos botões do losango e dos
     resultados, e o do L e do R, que só tem os itens que vão nos botões (only)."""
@@ -55,8 +73,10 @@ def _icons(name, cell, scale, only=ICONS):
         sheet.clip(clip, [partial(_icon, ICONS[clip], cell, scale)])
     if only is ICONS:
         sheet.clip("heart", [lambda: fx.rim(hearts.shape(grid(cell, cell), 6.9 * scale), RIM)])
-    sheet.clip("fire", [lambda: _flame(cell, scale)])
-    return sheet.clip("x2", [partial(interface.badge, cell, 2 if scale > 1 else 1)])
+    sheet.clip("fire", [lambda: _flame(cell, scale)]).clip("fierce_fire", [lambda: _fierce_flame(cell, scale)])
+    for seal in ("x2", "x3"):
+        sheet.clip(seal, [partial(interface.badge, seal, cell, 2 if scale > 1 else 1)])
+    return sheet
 
 
 def _hearts():

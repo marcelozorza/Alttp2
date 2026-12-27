@@ -7,7 +7,7 @@ import numpy as np
 from .. import palette
 from ..sdf import Material, Model
 from . import giorgino, items, objects
-from .items import COLLAR, GOLD, RED, STEEL
+from .items import GOLD, RED, STEEL
 from .props import grain
 
 BLADE = Material("steel", gloss=0.6, shift=0.18)
@@ -104,6 +104,31 @@ def ears():
     return resized(head, 0.66, (0, -1.0, 0))
 
 
+def strong_ears():
+    """As Orelhas x2: as mesmas no dobro do tamanho e batendo para cima. O rosto fica no alto,
+    para o selo não o cobrir."""
+    head = Model()
+    giorgino.head(head, (0, 0, 0), eyes=giorgino.TINY, wing=50, wing_size=2.0, freckled=False)
+    return resized(head, 0.46, (-1.0, -1.6, 0))
+
+
+def bazooka():
+    """A Bomba x3: o tubo vermelho da bomba forte, com a boca e a culatra de ouro e dois punhos.
+    Na boca está a mesma bomba de bico vermelho que sai voando (items.rocket). O tubo sobe para a
+    direita, como o pavio das outras duas, e deixa livre o canto do selo."""
+    m = Model()
+    tube, grip = Material("red", gloss=0.6, shift=0.02), Material("brown")
+    with m.push((-1.0, -0.6, 0), (0, 0, 42)):
+        m.cylinder((0, 0, 0), 4.6, 11.5, tube, rot=(0, 0, 90), round=0.6)
+        m.cylinder((-12.6, 0, 0), 6.2, 1.8, GOLD, rot=(0, 0, 90), round=0.6)
+        m.cylinder((8.6, 0, 0), 5.8, 1.6, GOLD, rot=(0, 0, 90), round=0.6)
+        m.limb((-1.0, -4.0, 0), (-3.4, -10.4, 0), 2.0, 1.8, grip)
+        m.limb((4.6, -4.0, 0), (4.0, -8.6, 0), 1.7, 1.5, grip)
+        m.ball((15.0, 0, 0), 6.6, items.IRON)
+        m.limb((20.0, 0, 0), (24.0, 0, 0), 3.2, 0.9, RED)
+    return m
+
+
 def leash():
     """Guia retrátil de passeio: a caixa com o vão da mão e o carretel, marcado com uma pata, a
     fita que sai dela e o mosquetão na ponta. Enrolada e com a coleira na ponta, ela virava duas
@@ -128,20 +153,6 @@ def _bent(m, points, radius, material, blend=0.0):
     """Um tubo que passa pelos pontos, no plano do ícone."""
     for a, b in zip(points, points[1:]):
         m.limb((*a, 0), (*b, 0), radius, radius, material, blend)
-
-
-def fusion():
-    """Coleira de fusão: a coleira vermelha com a medalha que brilha."""
-    m = Model()
-    m.push((0, 4.4, 0), (52, 0, 0))
-    m.ring((0, 0, 0), 11.0, 3.0, COLLAR)
-    m.pop()
-    for i in range(7):
-        a = math.pi * (1.08 + 0.84 * i / 6)
-        m.ball((math.cos(a) * 11.2, 4.4 + math.sin(a) * 6.6, 9.0 * -math.sin(a) + 2.6), 1.2, GOLD)
-    m.ball((0, -8.8, 8), (6.2, 6.4, 3.0), GOLD)
-    m.stamp((0, -8.8, 11), ["..w..", ".www.", "wwwww", ".www.", "..w.."], {"w": "#fffdf6"}, depth=8)
-    return m
 
 
 def chest():

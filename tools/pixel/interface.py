@@ -256,10 +256,10 @@ def words(text, scale=2, color="#fff4b8", reach=1):
     return image[painted[0] : painted[-1] + 1]
 
 
-def badge(cell, scale):
-    """Selo x2 das melhorias, no canto de baixo à direita do ícone."""
+def badge(label, cell, scale):
+    """Selo x2 ou x3 das melhorias, no canto de baixo à direita do ícone."""
     image = fx.blank(cell, cell)
-    text = words("x2", scale)
+    text = words(label, scale)
     h, w = text.shape[:2]
     x, y = grid(cell, cell)
     cx, cy = cell / 2 - w / 2 - 4, cell / 2 - h / 2 - 5

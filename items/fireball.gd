@@ -5,20 +5,25 @@ extends Node2D
 ##
 ## Com a chama forte, a bola é maior, com o miolo branco, e o golpe é de fogo
 ## forte: faz tudo o que o fogo comum faz e ainda derrete o gelo grosso. A do Fogo x3
-## (2026-12-27) é maior ainda e derrete o gelo eterno.
+## (2026-12-27) é maior ainda, com a cauda trançada em três línguas, que se desenrolam no
+## estouro, e derrete o gelo eterno.
 ##
 ## A posição é a do chão. O desenho fica um pouco acima, com a sombra embaixo, e
 ## sai da palma de quem a lançou (from): só ele, a bola já nasce na linha do voo.
 
 const SHEET := preload("res://art/fireball.res")
 const STRONG_SHEET := preload("res://art/fireball_strong.res")
-const SHEETS: Array[SpriteSheet] = [SHEET, STRONG_SHEET, STRONG_SHEET]
+const FIERCE_SHEET := preload("res://art/fireball_fierce.res")
+const SHEETS: Array[SpriteSheet] = [SHEET, STRONG_SHEET, FIERCE_SHEET]
 ## O golpe de cada grau, o lado do que ela acerta, até onde vai a luz e a largura da sombra.
 const KINDS: Array[Hit.Kind] = [Hit.Kind.FIRE, Hit.Kind.STRONG_FIRE, Hit.Kind.FIERCE_FIRE]
 const SIDES: Array[float] = [12.0, 16.0, 22.0]
 const GLOWS: Array[float] = [84.0, 110.0, 140.0]
 const SHADES: Array[float] = [16.0, 22.0, 28.0]
 const BURST := preload("res://art/fire_burst.res")
+const FIERCE_BURST := preload("res://art/fire_burst_fierce.res")
+## O estouro de cada grau: a folha e o clipe.
+const HITS: Array[Array] = [[BURST, &"hit"], [BURST, &"hit_strong"], [FIERCE_BURST, &"hit"]]
 ## Altura do desenho acima do chão, em pixels.
 const DRAW_HEIGHT := 12.0
 
@@ -53,10 +58,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _hit_something():
 		Sfx.play(&"fire_hit", self)
-		_burst(&"hit" if grade == 1 else &"hit_strong")
+		_burst(HITS[grade - 1][0], HITS[grade - 1][1])
 		return
 	if _traveled >= max_distance:
-		_burst(&"fizzle")
+		_burst(BURST, &"fizzle")
 		return
 	var step := direction * speed * delta
 	position += step
@@ -85,8 +90,8 @@ func _hit_something() -> bool:
 	return not touched.is_empty()
 
 
-func _burst(clip: StringName) -> void:
-	OneShot.spawn(self, BURST, clip, global_position + Vector2(0.0, -DRAW_HEIGHT))
+func _burst(sheet: SpriteSheet, clip: StringName) -> void:
+	OneShot.spawn(self, sheet, clip, global_position + Vector2(0.0, -DRAW_HEIGHT))
 	queue_free()
 
 

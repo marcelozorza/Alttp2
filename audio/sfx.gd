@@ -48,6 +48,7 @@ const SOUNDS := {
 	&"wade": [-11.5, 0.06],
 	&"splash_out": [-6.0, 0.05],
 	&"fall": [-8.0, 0.0],
+	&"sucked": [-6.0, 0.0],
 	# O buraco que leva ao andar de baixo não fere: a queda é mais solta e o pouso, fundo.
 	&"fall_through": [-9.0, 0.0],
 	&"land_deep": [-5.5, 0.03],
@@ -56,6 +57,7 @@ const SOUNDS := {
 	&"paw_tap": [-9.7, 0.08],
 	# Orelhas de voo
 	&"ears_flap": [-7.0, 0.03],
+	&"ears_flap_strong": [-6.0, 0.03],
 	# O último segundo do voo, um toque por batida, e o fim do tempo.
 	&"ears_warning": [-11.0, 0.0],
 	&"ears_spent": [-8.0, 0.0],
@@ -133,6 +135,7 @@ const SOUNDS := {
 	&"pinwheel_turn": [-3.5, 0.03],
 	&"pinwheel_lock": [-7.5, 0.0],
 	&"fan_gust": [-16.0, 0.06],
+	&"void_pull": [-14.0, 0.0],
 	&"block_drag": [-10.0, 0.08],
 	&"block_drop": [-3.0, 0.04],
 	# A sala que ficou sem inimigos, a resolvida e a leva que chega.

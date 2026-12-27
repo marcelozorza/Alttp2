@@ -1,5 +1,5 @@
-"""Itens no mundo e os efeitos deles: bomba, frisbee, bola de fogo,
-lança-chamas, sopro, fogo no chão e faíscas."""
+"""Itens no mundo e os efeitos deles: bomba, frisbee, bola de fogo, sopro,
+fogo no chão e faíscas."""
 
 import functools
 import math
@@ -61,7 +61,7 @@ def _aimed(image, side):
     return {"down": image, "up": image[::-1], "side": np.rot90(image, 1)}[side]
 
 
-def _fireball(name, size, radius, white):
+def _fireball(name, size, radius, ball):
     """A cauda da bola nasce curta e cresce com o caminho, para não cobrir a pata de quem a
     lançou."""
     sheet = Sheet(name, (size, size), loose=True)
@@ -69,7 +69,7 @@ def _fireball(name, size, radius, white):
     for side, turns in (("down", 3), ("up", 1), ("side", 0)):
 
         def draw(t, tail=1.0, turns=turns):
-            return np.rot90(fire.comet(t, size, radius, white, tail), turns)
+            return np.rot90(ball(t, size, radius, tail=tail), turns)
 
         sheet.run(f"fly_{side}", draw, 8, 2)
         sheet.born(f"fly_{side}", [functools.partial(draw, (i + 5) / 8, tail) for i, tail in enumerate(tails)], 2)
@@ -77,11 +77,14 @@ def _fireball(name, size, radius, white):
 
 
 def _fire_burst():
-    """A bola de fogo que bate, a forte que bate e a que acaba no ar."""
+    """A bola de fogo que bate, a forte que bate e a que acaba no ar. A do Fogo x3, que é bem
+    maior, tem a folha dela."""
     sheet = Sheet("fire_burst", (108, 108), loose=True)
     for clip, radius in (("hit", 22), ("hit_strong", 30), ("fizzle", 13)):
         sheet.run(clip, lambda t, radius=radius: fire.burst(t * 0.96, 108, radius), 8, 2, loop=False)
-    return sheet
+    fierce = Sheet("fire_burst_fierce", (156, 156), loose=True)
+    fierce.run("hit", lambda t: fire.burst(t * 0.96, 156, 40, braided=True), 10, 2, loop=False)
+    return [sheet, fierce]
 
 
 def _palm_flash():
@@ -139,9 +142,8 @@ def _rocket():
 
 
 def _smoke_puff():
-    """Os rolos de fumaça que o foguete larga e que sobram do lança-chamas: incham, sobem e se
-    esvaziam por dentro, como a fumaça da explosão. São dois, porque um só, repetido, virava uma
-    linha de contas."""
+    """Os rolos de fumaça que o foguete larga: incham, sobem e se esvaziam por dentro, como a
+    fumaça da explosão. São dois, porque um só, repetido, virava uma linha de contas."""
 
     def draw(t, seed):
         balls, bites = fx.lobes(t, (21, 27), 6, seed, 1.0, (4.0, 9.5), (3.4, 7.4), 11, slow=0.8, shut=0.06, flat=0.8)
@@ -152,14 +154,6 @@ def _smoke_puff():
     for clip, seed in (("puff_0", 71), ("puff_1", 5)):
         sheet.run(clip, functools.partial(draw, seed=seed), 8, 3, loop=False)
     return sheet
-
-
-def _jet():
-    """O lança-chamas nasce, queima e se solta do bico."""
-    sheet = Sheet("flame_jet", fire.JET_SIZE, (9, 93), loose=True)
-    sheet.clip("start", [lambda i=i, born=born: fire.jet(i / 8, born) for i, born in enumerate((0.26, 0.50, 0.76))], 3, loop=False)
-    sheet.run("burn", lambda t: fire.jet((t + 3 / 8) % 1), 8, 3)
-    return sheet.clip("fade", [lambda i=i, gone=gone: fire.jet((i + 3) / 8, 1.0, gone) for i, gone in enumerate((0.22, 0.42, 0.58, 0.72))], 3, loop=False)
 
 
 def _breeze(seed, curl=None):
@@ -344,13 +338,13 @@ def items():
     return [
         _bomb(),
         _frisbee(),
-        _fireball("fireball", 78, 10, False),
-        _fireball("fireball_strong", 108, 15, True),
-        _fire_burst(),
+        _fireball("fireball", 78, 10, fire.comet),
+        _fireball("fireball_strong", 108, 15, functools.partial(fire.comet, white=True)),
+        _fireball("fireball_fierce", 144, 20, fire.braid),
+        *_fire_burst(),
         _palm_flash(),
         _rocket(),
         _smoke_puff(),
-        _jet(),
         _patch(),
         _flight_medal(),
         # As cores da parede de fogo (obstacles/fire_wall.gdshader).

@@ -1,17 +1,12 @@
 class_name PitCanvas
 extends Node2D
-## O fundo dos buracos e dos buracos negros de uma sala, desenhado embaixo do chão. O
-## que há lá embaixo depende do tema: o céu, na torre suspensa, lava ao longe no
-## castelo final, um lago na mina. As nuvens ou a névoa correm por cima dele. O
-## buraco negro é o mesmo em qualquer tema, com uma poeira que passa mais perto. O
-## buraco que leva ao andar de baixo não tem fundo: nele se vê o próprio andar (FloorBelow).
+## O fundo dos buracos de uma sala, desenhado embaixo do chão. O que há lá embaixo depende
+## do tema: o céu, na torre suspensa, lava ao longe no castelo final, um lago na mina. As
+## nuvens ou a névoa correm por cima dele. O buraco que leva ao andar de baixo não tem fundo:
+## nele se vê o próprio andar (FloorBelow). O do buraco negro é o redemoinho (BlackHole).
 
 const SHADER := preload("res://world/pit.gdshader")
-const BLACK := "res://art/pit_abyss.res"
-const VEIL := "res://art/pit_veil.res"
-## Quanto o buraco negro e o que passa por cima do fundo andam, em pixels do mundo
-## por segundo.
-const BLACK_DRIFT := Vector2(2.0, 0.6)
+## Quanto o que passa por cima do fundo anda, em pixels do mundo por segundo.
 const CLOUD_DRIFT := Vector2(7.0, 1.6)
 ## Alcance de cada luz do fundo, em pixels do mundo. Uma a cada cinco casas.
 const GLOW_REACH := 88.0
@@ -28,18 +23,17 @@ static func make_look(clouds: String, drift: Vector2) -> ShaderMaterial:
 	look.shader = SHADER
 	look.set_shader_parameter(&"drift", drift)
 	look.set_shader_parameter(&"cloud_drift", CLOUD_DRIFT)
-	look.set_shader_parameter(&"endless", clouds == VEIL)
 	if clouds:
 		look.set_shader_parameter(&"clouds", load(clouds))
 	return look
 
 
-## Cria um nó para os buracos e um para os buracos negros da sala, só se houver, e
-## acende a luz que sobe dos buracos.
+## Cria o fundo dos buracos da sala, se houver algum, e acende a luz que sobe deles.
 static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
-	for pit: PitCanvas in _all_in(view, area, look):
+	var pit := _new_pit(view, area, look)
+	if pit:
 		view.add_child(pit)
-	if look.pit_glow == Color.BLACK:
+	if not pit or look.pit_glow == Color.BLACK:
 		return
 	for cell: Vector2i in view.map.find_all(MapLegend.HOLE):
 		if area.has_point(cell) and posmod(cell.x + cell.y * 2, 5) == 0:
@@ -48,27 +42,22 @@ static func add_to(view: MapView, area: Rect2i, look: DungeonTheme) -> void:
 
 ## O mesmo, nos buracos do andar que se vê embaixo de outro.
 static func add_under(view: MapView, below: FloorBelow, look: DungeonTheme) -> void:
-	for pit: PitCanvas in _all_in(view, below.window(), look):
+	var pit := _new_pit(view, below.window(), look)
+	if pit:
 		below.lay(pit)
 
 
 ## Os fundos são grandes: só vai para a memória o que a sala mostra.
-static func _all_in(view: MapView, area: Rect2i, look: DungeonTheme) -> Array[PitCanvas]:
-	var pits: Array[PitCanvas] = []
-	for kind: Array in [
-		[MapLegend.HOLE, look.pit, look.pit_clouds, look.pit_drift],
-		[MapLegend.BLACK_HOLE, BLACK, VEIL, BLACK_DRIFT],
-	]:
-		var strips := ChapterMap.runs_of(view.map.find_all(kind[0]).filter(area.has_point))
-		if strips.is_empty():
-			continue
-		var pit := PitCanvas.new()
-		pit._strips = strips
-		pit._texture = load(kind[1])
-		pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		pit.material = view.pit_look(kind[2], kind[3])
-		pits.append(pit)
-	return pits
+static func _new_pit(view: MapView, area: Rect2i, look: DungeonTheme) -> PitCanvas:
+	var strips := ChapterMap.runs_of(view.map.find_all(MapLegend.HOLE).filter(area.has_point))
+	if strips.is_empty():
+		return null
+	var pit := PitCanvas.new()
+	pit._strips = strips
+	pit._texture = load(look.pit)
+	pit.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	pit.material = view.pit_look(look.pit_clouds, look.pit_drift)
+	return pit
 
 
 func _draw() -> void:

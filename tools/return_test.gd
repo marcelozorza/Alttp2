@@ -239,11 +239,11 @@ func _check_cleared_room() -> void:
 		return
 
 
-## O vento de um ventilador na sala da entrada não conta.
+## O vento de um ventilador e o de um buraco negro na sala da entrada não contam.
 func _noisy() -> bool:
 	return Sfx.get_children().any(
 		func(voice: AudioStreamPlayer) -> bool:
-			return voice.playing and voice.get("sound") != &"fan_gust"
+			return voice.playing and voice.get("sound") not in [&"fan_gust", &"void_pull"]
 	)
 
 
