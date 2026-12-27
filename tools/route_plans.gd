@@ -205,7 +205,7 @@ const KENNEL := [
 	["chest", "B"],
 	# Casa do frisbee: o guizo roxo do outro lado do buraco abre o atalho para o
 	# pátio.
-	["throw", Vector2i(59, 33), RIGHT],
+	["throw", Vector2i(59, 32), RIGHT],
 	["expect", Vector2i(48, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "A"],
 	# Rua de baixo: a espada no guizo abre o portão laranja e as baias.
@@ -222,9 +222,7 @@ const KENNEL := [
 	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	["chest", "E"],
 	["expect", Vector2i(48, 18), ChapterMap.Block.SHUTTER],
-	# Poço: o bloco abre a volta para os canis, e o guizo roxo do nicho, a passagem
-	# para as tochas.
-	["push", Vector2i(20, 29), LEFT, 400],
+	# Poço: o guizo roxo do nicho abre a passagem para as tochas.
 	["throw", Vector2i(15, 28), UP],
 	["expect", Vector2i(4, 20), ChapterMap.Block.EYE_DOOR],
 	# Tochas: a pira atrás da azul, o guizo, que só o frisbee alcança, e a pira atrás
@@ -236,11 +234,22 @@ const KENNEL := [
 	["wait", 30],
 	["expect", Vector2i(0, 6), ChapterMap.Block.TORCH_DOOR],
 	["chest", "F"],
-	# Canis: o guizo da casa do gelo abre de novo a azul, na volta para a rua do meio.
-	["sword", Vector2i(16, 42), RIGHT],
-	["expect", Vector2i(8, 32), ChapterMap.Block.BARRIER],
+	# Rua do meio: na volta, a jaula está aberta por cima, e o frisbee pela janela de
+	# dentro abre por baixo.
+	["throw", Vector2i(33, 29), LEFT],
+	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER],
 	["chest", "H"],
 	["chest", "C"],
+	# De volta para cima: o guizo da rua de baixo, e os dois da jaula, como na
+	# primeira vez.
+	["sword", Vector2i(37, 49), UP],
+	["expect", Vector2i(28, 42), ChapterMap.Block.BARRIER_ALT],
+	["throw", Vector2i(30, 32), UP],
+	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER],
+	["throw", Vector2i(33, 29), LEFT],
+	["expect", Vector2i(28, 26), ChapterMap.Block.BARRIER_ALT],
+	["sword", Vector2i(44, 21), RIGHT],
+	["expect", Vector2i(28, 10), ChapterMap.Block.BARRIER],
 	# Torre: o guizo roxo, e o das cercas pela janela do norte, que abre a laranja, e
 	# pela do sul.
 	["throw", Vector2i(34, 12), LEFT],
@@ -446,10 +455,11 @@ const KEEP := [
 	["chest", "K"],
 	# O coração da torrinha da ponte, que a Bomba x3 abre.
 	["chest", "H"],
-	# A placa e o voo de oito casas até a grade verde, a Espada x3 no meio da guarda
-	# do rei, e o cofre.
+	# A placa e o voo de oito casas até a grade verde, o cofre, e o tesouro atrás do
+	# cão de três cabeças.
 	["go", Vector2i(70, 19)],
 	["chest", "L"],
+	["expect", Vector2i(108, 0), ChapterMap.Block.SHUTTER],
 	["chest", "G"],
 	# De volta: o guizo roxo abre o caminho rente ao trono, até o terraço do rei.
 	["throw", Vector2i(70, 15), UP],

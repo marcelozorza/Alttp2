@@ -25,10 +25,10 @@ class_name KennelData
 ## - Canis: a casa do gelo, com o guizo na parede que a separa da casa de grades, a casa
 ##   de grades, com a chave D, e a casa alta.
 ## - Pátio: a volta com os tatus até o gelo grosso, e a chave A no alto, à vista.
-## - Casa do frisbee: o frisbee num palco, de frente para o guizo roxo que só ele alcança, e
-##   que abre o atalho para o pátio.
-## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee, e o bloco que
-##   abre a volta para os canis. É a saída de quem ficou preso na rua de cima sem o frisbee.
+## - Casa do frisbee: o frisbee num palco, de frente para o guizo roxo, numa ilha no meio do
+##   buraco. Só o frisbee o alcança, e ele abre o atalho para o pátio.
+## - Poço: o guizo roxo num nicho, do outro lado do buraco, como na casa do frisbee. Só se entra
+##   pela rua de cima, aonde ninguém chega sem o frisbee.
 ## - Tochas: duas piras, uma atrás de uma cerca azul e outra de uma laranja, e o guizo que as
 ##   troca entre as duas, com o gradil na frente. Chama, frisbee e chama, sem pressa: aqui a
 ##   pira acesa não se apaga (LASTING_TORCHES). A chave F. O desenho é de Marcelo
@@ -71,11 +71,11 @@ const MAP := [
 	"    #..y..,,,,,,,,,...##############....#########..........................#",
 	"    #.....,,,,,,,,,.y......#########nnnn############....############....####",
 	"    #......................#######........##########._..############.._.####",
-	"    #.......=......0.......###!,‡.........#....#############################",
-	"    ######vv##################,###..m..m..#..H.#####################        ",
-	"    ######..##################‡###....m...#....##.....#:::::,,,,,,##        ",
-	"        ##..##################.###llllllll##55###.....#::B::,,,,,,##        ",
-	"        #....##:::::::##..c##..................##.....#:::::,,,,,◎##        ",
+	"    #......................###!,‡.........#....#############################",
+	"    ##########################,###..m..m..#..H.#####################        ",
+	"    ##########################‡###....m...#....##.....#:::::,,,,,,##        ",
+	"        ######################.###llllllll##55###.....#::B::,,,◎,,##        ",
+	"        #....##:::::::##..c##..................##.....#:::::,,,,,,##        ",
 	"        #....##::::s::##...##.........y........##.....#44444########        ",
 	"        #....##:::::::##...###......,,,,......####...........#.....#        ",
 	"        #....##4444444##.....l......,,,,......3..............#.....#        ",
@@ -148,7 +148,6 @@ const BLOCKS := {
 	"l": ChapterMap.Block.BARRIER,
 	"n": ChapterMap.Block.BARRIER_ALT,
 	"q": ChapterMap.Block.SHUTTER,
-	"v": ChapterMap.Block.GATE,
 }
 
 ## Item de cada baú.
@@ -176,6 +175,11 @@ const STARTING_TOOLS := [
 ## tools/check_chapter.py lê isto.
 const GOAL := "Ç"
 const GOAL_TOOLS := [Item.Id.BOOMERANG]
+
+## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
+const SAME_MAPS := [
+	"7576c696ebee82346b5b6fb70a4b786d",
+]
 
 ## O golpe num guizo troca as cercas azuis e laranja da dungeon inteira.
 const ONE_CRYSTAL := true

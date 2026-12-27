@@ -259,14 +259,13 @@ func _paint_rooms() -> void:
 			_paint_room(room)
 		else:
 			_sketch_room(Rect2i(room.position * _side, room.size * _side))
-	# Sem o chefe, a sala dele é uma sala como as outras.
+	# Sem o chefe, a sala dele é uma sala como as outras. O miniboss não se anuncia.
 	if _chapter.stays_beaten():
 		return
-	for character: String in MapLegend.BOSSES:
-		var cell := _map.find(character)
-		if cell != ChapterMap.NO_CELL:
-			_mark(&"skull", Rect2i(cell, Vector2i.ONE))
-			kinds[&"skull"] = true
+	var lair := _map.find(_chapter.data.goal)
+	if lair != ChapterMap.NO_CELL:
+		_mark(&"skull", Rect2i(lair, Vector2i.ONE))
+		kinds[&"skull"] = true
 
 
 ## Contorno a lápis, que passa um pouco das quinas, e uma hachura.

@@ -9,7 +9,8 @@ extends RefCounted
 ##   (WAVES nos dados do capítulo), cada leva nasce nos marcadores da sala
 ##   quando a anterior acaba, e as portas só abrem depois da última. O inimigo
 ##   que ficou do lado de fora delas volta para dentro, e o personagem que
-##   foi parar lá as encontra abertas de novo.
+##   foi parar lá as encontra abertas de novo. A sala de um chefe se tranca do mesmo jeito,
+##   até ele cair.
 ## - Guizo: cada golpe troca o estado da sala, ou o da dungeon inteira quando os
 ##   dados dela pedem (ONE_CRYSTAL). As barreiras azuis abrem num estado e as laranja no
 ##   outro.
@@ -118,7 +119,7 @@ func tick(player_position: Vector2) -> void:
 		if _rooms.interior(_locked).has_point(player_position):
 			_rooms.call_back_strays(_locked)
 			return
-		_unlock()
+		_let_back_in()
 	var room := _rooms.current
 	var inner := _rooms.pixels(room).grow(-float(ENTRY_TILES * ChapterMap.TILE))
 	if not _pending or not inner.has_point(player_position):
@@ -126,7 +127,7 @@ func tick(player_position: Vector2) -> void:
 	_pending = false
 	# A sala pode ter ficado limpa antes de ele passar das portas, com os
 	# inimigos derrotados de longe: aí ela não tranca mais.
-	if _rooms.cleared.has(room):
+	if not _has_foes(room):
 		return
 	_locked = room
 	_set_open(room, ChapterMap.Block.SHUTTER, false)
@@ -147,6 +148,13 @@ func room_cleared(room: Rect2i, at: Vector2) -> void:
 	if was_locked:
 		_locked = Rect2i()
 	_open(room, ChapterMap.Block.SHUTTER, PackedVector2Array([at]), was_locked)
+
+
+## As portas vermelhas da sala abrem, sem vinheta.
+func unlock(room: Rect2i) -> void:
+	if room == _locked:
+		_locked = Rect2i()
+	_set_open(room, ChapterMap.Block.SHUTTER, true)
 
 
 ## O que ficou resolvido, para o estado guardado da dungeon: o lugar de cada
@@ -177,15 +185,14 @@ func restore(state: Dictionary) -> void:
 ## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
 ## buraco e voltou ao último chão em que pisou. As portas abrem, e ela tranca
 ## quando ele entrar de novo.
-func _unlock() -> void:
-	_set_open(_locked, ChapterMap.Block.SHUTTER, true)
+func _let_back_in() -> void:
 	_pending = _pending or _locked == _rooms.current
-	_locked = Rect2i()
+	unlock(_locked)
 
 
-## Se há inimigo vivo na sala, ou leva por vir.
+## Se há inimigo ou chefe vivo na sala, ou leva por vir.
 func _has_foes(room: Rect2i) -> bool:
-	return _rooms.enemies_alive(room) > 0 or _waves_left(room) > 0
+	return _rooms.has_foes(room) or _waves_left(room) > 0
 
 
 func _waves_left(room: Rect2i) -> int:

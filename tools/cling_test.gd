@@ -45,7 +45,7 @@ func _run() -> void:
 	for number: int in CHAPTERS:
 		RunSettings.chapter = number
 		await _open_chapter(ChapterData.load_number(number))
-		_boss = _in_chapter(Boss)[0]
+		_boss = _dungeon_boss()
 		_room = _room_of(ChapterMap.cell_of(_boss.global_position))
 		_name = _boss.name
 		_kneeling = false

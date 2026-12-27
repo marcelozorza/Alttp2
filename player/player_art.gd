@@ -510,10 +510,7 @@ func _pose_nag(elapsed: int) -> bool:
 ## Se há inimigo ou chefe vivo na sala.
 func _has_company() -> bool:
 	var chapter := Chapter.find(get_tree())
-	if not chapter:
-		return false
-	var room := chapter.rooms.current
-	return chapter.rooms.enemies_alive(room) > 0 or chapter.rooms.boss_alive(room) != null
+	return chapter != null and chapter.rooms.has_foes(chapter.rooms.current)
 
 
 ## Só a corrida soa, um passo a cada volta do galope, no meio dela, quando as patas de trás

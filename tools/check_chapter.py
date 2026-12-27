@@ -82,6 +82,7 @@ Uso: python3 tools/check_chapter.py world/chapter_one/chapter_one_data.gd
 
 import heapq
 import itertools
+import math
 import re
 import sys
 from collections import Counter
@@ -132,6 +133,13 @@ MECH_TYPES += ["PINWHEEL_DOOR"]
 BARRIERS = ["BARRIER", "BARRIER_ALT"]
 FREE_TYPES = ["SHUTTER"] + BARRIERS
 CRYSTAL = "!"
+# Até quantas casas a explosão da bomba forte alcança o guizo, e até quantas dele o jogador
+# chega antes de a bomba estourar: essas, mais as 13 que se anda em 1,5 s de pavio no passo da
+# espada carregada, o mais rápido, sem contar os tropeços.
+BLAST_REACH = 2.5
+FUSE_REACH = 15
+# No lugar das placas de uma passagem, a troca do guizo de longe.
+AFAR = "afar"
 # Objeto que a sala de cada porta de mecanismo precisa ter.
 ROOM_NEEDS = {
     "BARRIER": "!",
@@ -289,10 +297,10 @@ class Map:
         self.rooms = list(rooms)
         self.drops = drops or {}
         self.one_crystal = one_crystal
-        # O guizo também troca com o jogador longe dele, por uma bomba deixada ao
-        # lado ou por um golpe de inimigo. Vale nas contas de quem pode ficar preso, e
-        # não nas do que a dungeon garante.
-        self.flips_anywhere = False
+        # O guizo também troca com o jogador longe dele, por uma bomba deixada ao lado, até
+        # onde se anda antes de ela estourar (find_flips). Vale nas contas de quem pode ficar
+        # preso, e não nas do que a dungeon garante.
+        self.flips_afar = False
         self.room_by_cell = {
             (x + dx, y + dy): (x, y, w, h)
             for x, y, w, h in self.rooms
@@ -574,6 +582,7 @@ class Map:
     def split_by_crystal(self):
         """Reparte as regiões e as passagens pelos dois estados do guizo."""
         self.find_hits()
+        self.find_flips()
         self.node_slot = self.node_slot * 3
         self.edges = sorted(self.in_both_states(self.edges) | self.hit_edges())
         self.leaps = self.in_both_states(self.leaps)
@@ -598,6 +607,17 @@ class Map:
             for node, need in {(self.node_of[c], n) for c, needs in self.hits.items() for n in needs}
             for state in (0, 1)
         }
+
+    def find_flips(self):
+        """De cada região, onde se deixa a bomba ao lado de um guizo e ainda se chega a ela antes
+        de a bomba estourar."""
+        self.flips = {}
+        for crystal in self.cells_of(CRYSTAL):
+            firm = (c for c in self.node_of if self.slot_of(c) not in (HOLE, WINDY, BLACK_HOLE, DROP))
+            near = {c: math.dist(c, crystal) for c in firm}
+            beside = {self.node_of[c] for c, far in near.items() if far <= BLAST_REACH}
+            for node in {self.node_of[c] for c, far in near.items() if far <= FUSE_REACH}:
+                self.flips.setdefault(node, set()).update(beside)
 
     def find_hits(self):
         """De onde se acerta um guizo, e com quê: da casa ao lado com a espada, e de
@@ -830,6 +850,8 @@ class Map:
     def can_pass(self, edge, tools, opened, reached, open_gates=()):
         if tools & edge[2] != edge[2]:
             return False
+        if edge[3] is AFAR:
+            return not self.flips[edge[0] % self.count].isdisjoint(reached)
         if not self.gates_open(edge[3], reached, tools):
             return False
         return self.can_enter_slot(self.node_slot[edge[1]], tools, opened, reached, open_gates, edge[1])
@@ -844,9 +866,9 @@ class Map:
             for edge in self.leaps:
                 self.leaps_from.setdefault(edge[0], []).append(edge)
         out = self.edges_from.get(node, [])
-        if self.flips_anywhere and node >= self.count:
+        if self.flips_afar and node >= self.count and node % self.count in self.flips:
             state = node // self.count - 1
-            out = out + [(node, self.in_state(node % self.count, 1 - state), 0, ())]
+            out = out + [(node, self.in_state(node % self.count, 1 - state), bit("BOMB"), AFAR)]
         return out + self.leaps_from.get(node, []) if leaping else out
 
     def reachable_nodes(self, start, tools, opened, open_gates=(), stop=(), leaping=False):
@@ -1712,9 +1734,9 @@ def check_logic(m, items, goal, goal_mask, errors):
                         errors.append("grafo e casas discordam com %s %s" % (tools, opened))
                     if trap_found:
                         continue
-                    m.flips_anywhere = m.one_crystal
+                    m.flips_afar = m.one_crystal
                     nodes = m.reachable_nodes(m.home, tools, opened, leaping=True)
-                    m.flips_anywhere = False
+                    m.flips_afar = False
                     open_gates = m.open_gates_from(nodes, tools)
                     # Quem chega a uma região que volta ao início também
                     # volta, então a busca para na primeira dessas.
@@ -1746,10 +1768,10 @@ def check_logic(m, items, goal, goal_mask, errors):
         errors.append("o capítulo não é vencível, preso com as portas %s" % stuck)
     # A bomba ao lado do guizo deixa passar por uma cerca sem o frisbee, e a chave gasta
     # antes da hora também não pode trancar ninguém para fora.
-    m.flips_anywhere = m.one_crystal
+    m.flips_afar = m.one_crystal
     if not stuck and not m.is_beatable(items, goal, goal_mask, stuck):
         errors.append("com a bomba no guizo, dá para ficar preso com as portas %s" % stuck)
-    m.flips_anywhere = False
+    m.flips_afar = False
     keys = sum(1 for item in items.values() if item == "KEY")
     if keys < len(m.locked):
         errors.append("%d chaves para %d portas trancadas" % (keys, len(m.locked)))

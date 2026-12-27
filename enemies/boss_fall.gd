@@ -17,6 +17,8 @@ const REEL_TICKS := 10
 ## Ticks da segunda pancada e da última, que leva o corpo. A primeira é na hora.
 const SECOND_BLAST := 19
 const LAST_BLAST := 42
+## Segundos até o corpo sumir.
+const TIME := LAST_BLAST / 60.0
 ## Tick de cada estouro pequeno.
 const POPS: Array[int] = [0, 2, 9, 14, 19, 20, 22, 26, 29, 32, 35, 37, 39]
 ## Ticks em branco depois de cada pancada, e entre que ticks o corpo clareia de

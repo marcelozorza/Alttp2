@@ -84,6 +84,24 @@ func drop_landings(map: ChapterMap, drops: Dictionary) -> Dictionary[Vector2i, V
 	return landings
 
 
+## Os vãos nas paredes de uma sala, um por entrada, menos os que já têm um bloqueio.
+func doorways(map: ChapterMap, room: Rect2i) -> Array[Rect2i]:
+	var inside := room.grow(-1)
+	var gaps := ChapterMap.cells_in(room).filter(
+		func(cell: Vector2i) -> bool: return map.is_plain(cell) and not inside.has_point(cell)
+	)
+	var found: Array[Rect2i] = []
+	while gaps:
+		var doorway := Rect2i(gaps[0], Vector2i.ONE)
+		for cell: Vector2i in ChapterMap.spread(
+			gaps[0], func(at: Vector2i) -> bool: return at in gaps
+		):
+			doorway = doorway.merge(Rect2i(cell, Vector2i.ONE))
+			gaps.erase(cell)
+		found.append(doorway)
+	return found
+
+
 ## Área da sala em pixels, com as paredes em volta.
 func pixels(room: Rect2i) -> Rect2:
 	return ChapterMap.pixels_of(room)
@@ -160,9 +178,23 @@ func home_of(actor: Node) -> Rect2i:
 	return current
 
 
+## Se há na sala um inimigo ou um chefe vivo.
+func has_foes(room: Rect2i) -> bool:
+	return enemies_alive(room) > 0 or boss_alive(room) != null
+
+
+## Tira do jogo o miniboss de cada sala limpa, numa dungeon que volta como estava.
+func dismiss_minibosses() -> void:
+	for room: Rect2i in cleared:
+		var boss := boss_alive(room)
+		if boss:
+			actors[room].erase(boss)
+			boss.queue_free()
+
+
 ## Marca uma sala como limpa, se nenhum inimigo dela sobrou. Devolve se ficou.
 func mark_cleared(room: Rect2i) -> bool:
-	if enemies_alive(room) > 0:
+	if has_foes(room):
 		return false
 	cleared[room] = true
 	return true

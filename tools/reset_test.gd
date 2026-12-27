@@ -53,7 +53,7 @@ func _check_reset(number: int) -> void:
 	_expect("%s: com o que veio das outras" % what, _baggage() == had)
 	_expect("%s: ele está na porta" % what, _player.global_position.distance_to(start) < 2.0)
 	_expect("%s: não conta mais como vencida" % what, not Progress.is_done(number))
-	_expect("%s: o chefe está lá" % what, _find(Boss) != null)
+	_expect("%s: o chefe está lá" % what, _dungeon_boss() != null)
 	_expect("%s: nenhuma entrada do mundo se fecha" % what, _open_doors() == doors)
 	await _save_and_resume()
 	_compare("%s, salva e retomada" % what, fresh)

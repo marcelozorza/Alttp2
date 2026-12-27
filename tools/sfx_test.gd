@@ -672,7 +672,7 @@ func _open_lair(number: int) -> Boss:
 	RunSettings.chapter = number
 	await _open_chapter(ChapterData.load_number(number))
 	_player.invulnerable = true
-	var boss := _find(Boss) as Boss
+	var boss := _dungeon_boss()
 	_listen()
 	await _place(_floor_of(_chapter.rooms.of_point(boss.global_position)))
 	await _frames(GameMath.ticks(boss.wake_time))

@@ -50,7 +50,7 @@ func _run() -> void:
 	for number: int in KEYS:
 		RunSettings.chapter = number
 		await _open_chapter(ChapterData.load_number(number))
-		_boss = _in_chapter(Boss)[0]
+		_boss = _dungeon_boss()
 		_room = _room_of(ChapterMap.cell_of(_boss.global_position))
 		_name = _boss.name
 		_player.restore(Item.bits([Item.Id.SPRING]), _player.max_health_cap)

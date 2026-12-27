@@ -547,15 +547,21 @@ func _add_wall_devices(boss: String, room: Rect2i) -> void:
 		_switches.add_child(device)
 
 
-## O chefe nasce desligado, preso à sala dele. Já vencido, ele não volta.
+## O chefe nasce desligado, preso à sala dele, com uma porta vermelha em cada entrada: ela se
+## fecha quando a luta começa e só abre quando ele cai (pedido de Marcelo em 2026-12-27). Já
+## vencido, ele não volta. O que não é o da dungeon (GOAL, nos dados) é um miniboss, que só guarda
+## as portas.
 func _add_boss(path: String, cell: Vector2i) -> void:
+	var room := rooms.of_cell(cell)
+	for doorway: Rect2i in rooms.doorways(map, room):
+		_build_obstacle(ChapterMap.Block.SHUTTER, doorway)
 	if stays_beaten():
 		return
 	var boss := _scene(path).instantiate() as Boss
-	var room := rooms.of_cell(cell)
 	boss.position = ChapterMap.center_of(cell) + Vector2(0.0, 12.0)
 	boss.arena = rooms.interior(room)
-	boss.defeated.connect(_on_boss_defeated.bind(boss, room))
+	var on_defeat := _on_boss_defeated if map.tile(cell) == data.goal else _on_miniboss_defeated
+	boss.defeated.connect(on_defeat.bind(boss, room))
 	_objects.add_child(boss)
 	# O chefe nunca entra num buraco: as casas dele são paredes para ele.
 	boss.collision_mask |= Layers.HOLE
@@ -631,6 +637,14 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	if not OBSTACLES.has(kind):
 		push_error("Vaga %s sem tipo de bloqueio." % slot)
 		return
+	var obstacle := _build_obstacle(kind, area)
+	_obstacle_by_slot[slot] = obstacle
+	if kind in ChapterMap.SHARED:
+		for cell: Vector2i in ChapterMap.cells_in(area):
+			_obstacle_by_cell[cell] = obstacle
+
+
+func _build_obstacle(kind: ChapterMap.Block, area: Rect2i) -> Node2D:
 	var obstacle: Node2D = OBSTACLES[kind].new()
 	obstacle.position = Vector2(area.position * ChapterMap.TILE)
 	# Todo bloqueio tem a propriedade size, mas não há uma classe mãe comum.
@@ -643,14 +657,11 @@ func _add_obstacle(slot: String, area: Rect2i) -> void:
 	elif obstacle is LockedDoor:
 		(obstacle as LockedDoor).plant(_objects)
 		(obstacle as LockedDoor).unlocked.connect(func() -> void: doors_opened += 1)
-	_obstacle_by_slot[slot] = obstacle
-	if kind in ChapterMap.SHARED:
-		for cell: Vector2i in ChapterMap.cells_in(area):
-			_obstacle_by_cell[cell] = obstacle
 	if obstacle is MechDoor:
 		mechanisms.add_door(obstacle as MechDoor, rooms.of_cell(area.position))
 	elif obstacle is SwitchDoor:
 		gates.add_gate(obstacle as SwitchDoor, rooms.of_cell(area.position))
+	return obstacle
 
 
 ## Diz ao bloqueio o que ele precisa saber da sala antes de entrar nela.
@@ -731,6 +742,23 @@ func _clear_floor_effects() -> void:
 func _on_boss_defeated(boss: Boss, room: Rect2i) -> void:
 	Music.stop(BOSS_FADE_TIME)
 	_spawn_relic.call_deferred(room, boss.global_position)
+	await _end_of_fall()
+	mechanisms.unlock(room)
+
+
+## Sem relíquia: a sala fica limpa, a música da dungeon volta, e a câmera mostra as portas.
+func _on_miniboss_defeated(boss: Boss, room: Rect2i) -> void:
+	Music.play(_music, BOSS_FADE_TIME)
+	if not rooms.mark_cleared(room):
+		return
+	var at := boss.global_position
+	await _end_of_fall()
+	mechanisms.room_cleared(room, at)
+
+
+## As portas vermelhas esperam a queda do chefe acabar.
+func _end_of_fall() -> void:
+	await get_tree().create_timer(BossFall.TIME, false, true).timeout
 
 
 ## Sorteia um ossinho onde o inimigo caiu, sempre quando a vida está baixa. O

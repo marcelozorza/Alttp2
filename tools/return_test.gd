@@ -391,7 +391,7 @@ func _check_kept_defeat(number: int, in_run: bool) -> void:
 			)
 		)
 		_expect("%s, %s: o tempo segue" % [what, round_name], _chapter.elapsed_ticks >= ticks)
-		var boss := _find(Boss) as Boss
+		var boss := _dungeon_boss()
 		_expect(
 			"%s, %s: o chefe está inteiro" % [what, round_name],
 			boss != null and boss.health == boss.max_health
@@ -552,7 +552,7 @@ func _settle() -> void:
 
 
 func _boss_room() -> Rect2i:
-	return _chapter.rooms.home_of(_find(Boss))
+	return _chapter.rooms.home_of(_dungeon_boss())
 
 
 ## Cai e aperta o primeiro botão da tela de derrota.
@@ -584,7 +584,7 @@ func _save_and_resume() -> void:
 
 ## O mesmo com o chefe já vencido: só a relíquia vence a dungeon, então ele tem de voltar.
 func _save_over_relic() -> void:
-	_find(Boss).call("_die")
+	_dungeon_boss().call("_die")
 	await _frames(SETTLE)
 	_expect("vencido o chefe, a relíquia aparece", _find(Relic) != null)
 	await _save_and_resume()

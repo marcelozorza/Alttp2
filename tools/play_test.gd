@@ -333,6 +333,15 @@ func _find(script: Script) -> Node:
 	return null if found.is_empty() else found[0]
 
 
+## O chefe da dungeon, que não é o miniboss de uma sala do meio dela, ou null.
+func _dungeon_boss() -> Boss:
+	var lair := _room_of(_chapter.map.find(_chapter.data.goal))
+	for boss: Boss in _in_chapter(Boss):
+		if _chapter.rooms.home_of(boss) == lair:
+			return boss
+	return null
+
+
 ## Objetos de uma classe dentro de uma tela da grade.
 func _in_screen(screen: Vector2i, script: Script) -> Array:
 	return _in_room(_room_at(screen), script)

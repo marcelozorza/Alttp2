@@ -30,6 +30,9 @@
 # - cling: o golpe em quem cola no chefe, nos nove, na sala de cada um.
 # - ice: o gelo do chão racha no primeiro pulo e quebra no segundo, e o banho gelado de quem
 #   cai, em cada dungeon com gelo.
+# - miniboss: o chefe que guarda uma sala do Castelo final tranca as portas vermelhas, só as abre
+#   vencido e não volta.
+# - boss_doors: a sala de todo chefe se tranca com o Giorgino lá dentro e abre quando ele cai.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.

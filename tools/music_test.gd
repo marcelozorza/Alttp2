@@ -163,7 +163,7 @@ func _check_rooms_of(number: int) -> void:
 	_expect_track("dungeon %d" % number, track)
 	var player: AudioStreamPlayer = Music.get("_player")
 	var playback := player.get_stream_playback()
-	var boss := _find(Boss) as Boss
+	var boss := _dungeon_boss()
 	var lair := _chapter.rooms.of_point(boss.global_position)
 	var others := _chapter.rooms.all_of(_chapter.map).filter(
 		func(room: Rect2i) -> bool: return room != lair
@@ -187,7 +187,7 @@ func _check_chapter() -> void:
 	await _open_dungeon()
 	_expect_track("dungeon", &"kennel")
 	var start := _player.global_position
-	var boss := _find(Boss) as Boss
+	var boss := _dungeon_boss()
 	var arena := _chapter.rooms.pixels(_chapter.rooms.of_point(boss.global_position))
 	var door := arena.get_center() + Vector2(0.0, 96.0)
 	await _place(door, Vector2.UP, SWITCH)

@@ -206,7 +206,7 @@ func _strike_bell(corner: Vector2i) -> void:
 
 ## Casa do frisbee: do palco do frisbee, o guizo do outro lado do buraco abre a porta do atalho.
 func _check_door_bell() -> void:
-	await _go(BONE_HOUSE + Vector2i(11, 3), Vector2.RIGHT)
+	await _go(BONE_HOUSE + Vector2i(11, 2), Vector2.RIGHT)
 	var kind := ChapterMap.Block.EYE_DOOR
 	_expect("casa do frisbee: a porta do guizo começa fechada", _doors(BONE_HOUSE, kind, false))
 	await _hold(&"attack", 2)
@@ -513,6 +513,8 @@ func _check_reach(cat: Panther) -> void:
 	}
 	for spot: String in spots:
 		cat.reset()
+		# A porta vermelha, já fechada, não deixaria ele voltar ao vão.
+		_chapter.mechanisms.unlock(_room_of(DEN))
 		await _place(spots[spot])
 		var waited := 0
 		while _player.health == _player.max_health and waited < 600:

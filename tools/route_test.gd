@@ -141,6 +141,7 @@ func _begin(number: int) -> void:
 	# Sem corrida: o piloto solta e aperta direções a toda hora.
 	_player.sprint.double_tap_window = 0.0
 	_query.exclude = [_player.get_rid()]
+	_dismiss_guards()
 	if not _keep_enemies:
 		_clear_enemies()
 
@@ -202,6 +203,16 @@ func _tick_watch() -> void:
 func _clear_enemies() -> void:
 	for enemy: Node in _in_chapter(Enemy):
 		_drop_enemy(enemy)
+
+
+## O piloto não luta: o chefe que guarda uma sala do meio da dungeon já foi vencido.
+func _dismiss_guards() -> void:
+	var rooms := _chapter.rooms
+	var lair := rooms.home_of(_dungeon_boss())
+	for boss: Boss in _in_chapter(Boss):
+		if rooms.home_of(boss) != lair:
+			rooms.cleared[rooms.home_of(boss)] = true
+	rooms.dismiss_minibosses()
 
 
 func _drop_enemy(node: Node) -> void:

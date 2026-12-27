@@ -124,6 +124,7 @@ static func apply(chapter: Chapter, state: Dictionary) -> void:
 	chapter.gates.lock_blocks(state["blocks"])
 	chapter.mechanisms.restore(state["mechanisms"])
 	chapter.rooms.cleared.merge(_rooms_now(chapter, state["cleared"]))
+	chapter.rooms.dismiss_minibosses()
 	chapter.rooms.visited.merge(_rooms_now(chapter, state["visited"]))
 	var player := chapter.player()
 	player.keys = state["keys"]
