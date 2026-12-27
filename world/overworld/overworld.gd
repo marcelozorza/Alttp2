@@ -40,7 +40,7 @@ func _ready() -> void:
 	map = ChapterMap.new(WorldLayout.MAP, {})
 	_scenery.plant(_objects)
 	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
-	var soft := Scenery.soft_cells(map)
+	var soft := Scenery.soft_cells()
 	var bars := func(cell: Vector2i) -> bool:
 		return SOLID.contains(map.tile(cell)) and not soft.has(cell)
 	MapWalls.build(map.cells.filter(bars), _walls)

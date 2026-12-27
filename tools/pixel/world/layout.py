@@ -5,9 +5,12 @@ entradas na linha de árvores, a praça, o lago e a torre. O barranco tem a
 escada, a cachoeira e a mina cavada nele. A baixada tem o rio com a ponte, o
 início, a casa do Giorgino, o moinho e, à beira do lago, a casa de campo do canil.
 
-Legenda: "#" mata, "^" barranco, "~" água, "o" objeto, "." grama, ","
-caminho, ponte e escada, os algarismos as entradas (duas casas cada), "h" a porta da
-casa do Giorgino (duas casas) e "@" o início.
+Legenda: "#" mata, "-" a mata sem troncos, por onde se passa atrás de um prédio, "^"
+barranco, "~" água, "o" objeto, "." grama, "," caminho, ponte e escada, os algarismos as
+entradas (duas casas cada), "h" a porta da casa do Giorgino (duas casas) e "@" o início.
+
+De um prédio, só a fileira da porta barra. Por trás dele se passa, encoberto pela fachada
+(Marcelo, 2026-12-27: "A parte intransponível tem que ser só a base do prédio").
 
 Objeto e mata barram, menos a casa com moita, que o Giorgino atravessa (pedido de Marcelo em
 2026-12-26). Por isso o que fecha um caminho nunca é moita.
@@ -22,25 +25,25 @@ MAP = [
     "########################################",
     "########################################",
     "########################################",
-    "##..####..#######.##..######..#.####..##",
-    "##..#11#....##33#.....##88##....#22#..##",
+    "##..----..##-----.##..------..#.----..##",
+    "##..#11#....-#33#.....##88##....#22#..##",
     "##..,,,,,...o,,,,o....o.,,......,,,,,.##",
-    "###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo###",
-    "###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo.##",
-    "##.....~~~~~.......,,..............oo.##",
+    "###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..###",
+    "###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,...##",
+    "##.....~~~~~.......,,.................##",
     "##....~~~~~~~oo....,,.o...o..oo....66.##",
     "##.....~~~~~.......,,........oooo..,,,##",
     "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
     "##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
     "##.....o77o........,,........~~~~.....##",
-    "##......,,,....o...,,...o..~~~~~oooo.###",
-    "###oo...,,,........,,..~~~~~~~~.oooo.###",
+    "##......,,,....o...,,...o..~~~~~.....###",
+    "###oo...,,,........,,..~~~~~~~~......###",
     "##............~~~~~,,~~~~~~~~~..o44o..##",
     "##.......~~~~~~~~~~,,~~~~~.......,,..###",
     "##....~~~~~~~~~~~~~,,................###",
     "###~~~~~~~~~~......,,....oo.....ooooo###",
-    "~~~~~~~~~.oo.......,,...........ooooo###",
-    "~~~~~~....oo....o..,,............oooo###",
+    "~~~~~~~~~..........,,...........ooooo###",
+    "~~~~~~..........o..,,............oooo###",
     "~~~.......hh.......,,,,,,,,,,,...o55o.##",
     "~#..o.....,,,,,,,,,@,,,,,,,,,,....,,,.##",
     "##...oo###,,,,,,,o,,,.o##....#.o#.#,####",

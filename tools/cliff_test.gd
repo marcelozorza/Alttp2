@@ -9,7 +9,7 @@ extends PlayTest
 ## lugar do mundo fica sem caminho até o início, para quem desce não ficar preso.
 
 const JUMP := &"item_x"
-const WALKABLE := ".,@"
+const WALKABLE := ".,@-"
 ## Quadros até o mundo entrar, até descer e até um pulo inteiro acabar.
 const ENTER := 14
 const DROP := 60
@@ -31,7 +31,7 @@ func _run() -> void:
 	await _frames(ENTER)
 	_player = Player.find(get_tree())
 	_map = ChapterMap.new(WorldLayout.MAP, {})
-	_soft = Scenery.soft_cells(_map)
+	_soft = Scenery.soft_cells()
 	Loadout.assign(JUMP, Item.Id.SPRING)
 	_check_ways()
 	await _check_meadow()

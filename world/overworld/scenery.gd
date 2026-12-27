@@ -36,8 +36,6 @@ const BANK := 10.0
 const OVERHANG := 8.0
 ## Objetos duros, que o vento não balança.
 const STIFF: Array[String] = ["rock", "column", "sign", "fence", "lantern", "ore", "campfire"]
-## Casas que um prédio ocupa atrás da porta dele.
-const BUILDING_DEPTH := 2
 
 ## Quanto balança cada pixel de altura: as árvores, pouco, e as plantas da
 ## relva, que são baixas, bem mais.
@@ -126,26 +124,17 @@ func plant(layer: Node2D) -> void:
 		_settle(layer, entry[0], _points(entry))
 
 
-## As casas de moita e de trigo, que não barram ninguém. O trigo atrás do moinho fica de fora,
-## porque ali está o prédio.
-static func soft_cells(map: ChapterMap) -> Dictionary[Vector2i, bool]:
+## As casas de moita e de trigo, que não barram ninguém.
+static func soft_cells() -> Dictionary[Vector2i, bool]:
 	var cells: Dictionary[Vector2i, bool] = {}
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := entry[0] as String
 		var foot := Vector2(entry[1], entry[2])
 		if clip.begins_with(Bush.CLIPS):
 			cells[ChapterMap.cell_of(foot)] = true
-		elif clip.begins_with(Wheat.CLIPS) and not _is_building(map, Wheat.cell_of(foot)):
+		elif clip.begins_with(Wheat.CLIPS):
 			cells[Wheat.cell_of(foot)] = true
 	return cells
-
-
-## Verdadeiro na casa logo atrás da porta de uma dungeon.
-static func _is_building(map: ChapterMap, cell: Vector2i) -> bool:
-	for i: int in range(1, BUILDING_DEPTH + 1):
-		if map.tile(cell + Vector2i.DOWN * i).is_valid_int():
-			return true
-	return false
 
 
 ## Põe um bicho do chão, que mora no primeiro dos pontos, e a toca do coelho.

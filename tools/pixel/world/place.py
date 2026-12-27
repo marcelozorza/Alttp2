@@ -18,6 +18,8 @@ from . import layout as L
 from . import canvas, meadow, scenery, terrain
 
 T = L.T
+# As casas de mata, com as passagens atrás dos prédios.
+WILD = "#-"
 SCRIPT = pathlib.Path(__file__).resolve().parents[3] / "world" / "overworld" / "world_layout.gd"
 # Meia largura e altura da caixa de um personagem, em pixels de arte.
 ACTOR = (30, 84)
@@ -81,10 +83,13 @@ def _unlike(name, x, y, found):
     return name if away[name] > 120 else max(away, key=away.get)
 
 
+@functools.lru_cache(maxsize=None)
 def _forest():
-    """Mata fechada nas casas "#", em fileiras desencontradas."""
+    """Mata fechada nas casas "#", em fileiras desencontradas, e as árvores que caem nas
+    passagens atrás dos prédios, que não ficam. São sorteadas juntas, para abrir uma passagem
+    não mudar o resto da mata."""
     rng = Rng(77)
-    wild = L.cells("#")
+    wild = L.cells(WILD)
     found = []
     for row, y in enumerate(range(39, L.HEIGHT * T + 100, 42)):
         for x in range(-12 + (row % 2) * 33, L.WIDTH * T + 40, 66):
@@ -106,12 +111,14 @@ def _forest():
     for x in range(2, L.WIDTH - 2):
         if wild[L.HEIGHT - 2, x] and (x, L.HEIGHT - 2) not in trunks:
             found.append((("bush_a", "bush_b", "bush_flower")[x % 3], _grid((x + 0.5) * T), (L.HEIGHT - 1) * T - 9))
-    return found
+    clear = L.cells("-")
+    felled = [one for one in found if one[2] < L.HEIGHT * T and clear[(one[2] - 8) // T, int(np.clip(one[1] // T, 0, L.WIDTH - 1))]]
+    return [one for one in found if one not in felled], felled
 
 
 def objects():
     """Todos os objetos, de trás para a frente: nome e pé, em pixels de arte."""
-    found = _forest()
+    found = list(_forest()[0])
     found += [(name, _grid(x * T), _grid(y * T)) for name, x, y in L.PROPS]
     found += [(name, _grid((x + 0.5) * T), (y + 1) * T) for (x, y), name in scenery.WHEAT.items()]
     return sorted(found, key=lambda o: (o[2], o[1]))
@@ -133,7 +140,7 @@ def split():
     for name, x, y in everything:
         low_x, low_y, high_x, high_y = picture(name)[2]
         boxes.append((x + low_x, y + low_y, x + high_x, y + high_y))
-    walk = np.argwhere(L.cells(".,@S"))
+    walk = np.argwhere(L.cells(".,@-"))
     # A moita balança quando alguém passa por dentro dela.
     loose = [name.startswith("bush") for name, _x, _y in everything]
     for i, (name, x, y) in enumerate(everything):
@@ -166,9 +173,10 @@ def plants(t):
     y = np.arange(canvas.SHAPE[0])[:, None]
     hill = (y > L.CLIFF_ROW * T - 16) & (y < (L.CLIFF_ROW + 2) * T + 14)
     grass = ndimage.binary_closing(t.ramp == canvas.NAMES.index("grass"), iterations=3) & ~hill
-    wild = np.kron(L.cells("#^"), np.ones((T, T), bool))
+    wild = np.kron(L.cells(WILD + "^"), np.ones((T, T), bool))
     busy = np.zeros(canvas.SHAPE, bool)
-    for name, ox, oy in objects():
+    # Onde caiu uma árvore também não cresce nada, para a boca da passagem ficar limpa.
+    for name, ox, oy in objects() + _forest()[1]:
         tree = name in scenery.TREES
         wide = {"campfire": 62, "sign": 26}.get(name, 40 if tree else 32)
         j, i = canvas.disc(oy - 2, ox, wide, wide * 0.6 if name == "campfire" else 15)
@@ -198,7 +206,7 @@ def ground():
     """O chão com as sombras de tudo e os objetos que não viram nó."""
     t = terrain.build()
     standing = objects() + plants(t)
-    woods = terrain.grown(L.cells("#") & ~_cliff_cells(), 211, soft=20)
+    woods = terrain.grown(L.cells(WILD) & ~_cliff_cells(), 211, soft=20)
     # Onde cada um encosta no chão, a luz não chega de lado nenhum.
     under = np.zeros(canvas.SHAPE, bool)
     for name, x, y in _casters():
@@ -396,11 +404,11 @@ def script(nodes, painted, growing):
         "## Gerado por python3 -m tools.pixel.world.place. Não editar à mão: mude",
         "## tools/pixel/world/layout.py e rode de novo.",
         "##",
-        '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,',
-        '## "~" água, "o" objeto, "." grama, "," caminho, ponte e escada, os',
-        "## algarismos as entradas (duas casas cada, com o número do capítulo), \"h\" a porta",
-        '## da casa do Giorgino, "@" o início e as letras dos inimigos de',
-        "## progression/map_legend.gd.",
+        '## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "-" a mata sem',
+        '## troncos, por onde se passa atrás de um prédio, "^" barranco, "~" água, "o" objeto,',
+        '## "." grama, "," caminho, ponte e escada, os algarismos as entradas (duas casas cada,',
+        "## com o número do capítulo), \"h\" a porta da casa do Giorgino, \"@\" o início e as",
+        "## letras dos inimigos de progression/map_legend.gd.",
         "##",
         "## OBJECTS são os objetos que podem ficar na frente do personagem: a",
         "## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os",

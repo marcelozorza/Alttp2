@@ -2,15 +2,15 @@ class_name WorldLayout
 ## Gerado por python3 -m tools.pixel.world.place. Não editar à mão: mude
 ## tools/pixel/world/layout.py e rode de novo.
 ##
-## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "^" barranco,
-## "~" água, "o" objeto, "." grama, "," caminho, ponte e escada, os
-## algarismos as entradas (duas casas cada, com o número do capítulo), "h" a porta
-## da casa do Giorgino, "@" o início e as letras dos inimigos de
-## progression/map_legend.gd.
+## MAP é o mapa de casas do mundo de chegada. Legenda: "#" mata, "-" a mata sem
+## troncos, por onde se passa atrás de um prédio, "^" barranco, "~" água, "o" objeto,
+## "." grama, "," caminho, ponte e escada, os algarismos as entradas (duas casas cada,
+## com o número do capítulo), "h" a porta da casa do Giorgino, "@" o início e as
+## letras dos inimigos de progression/map_legend.gd.
 ##
 ## OBJECTS são os objetos que podem ficar na frente do personagem: a
 ## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os
-## outros 97 já estão pintados no chão.
+## outros 93 já estão pintados no chão.
 ##
 ## PLANTS são as 614 plantas da relva e da água, que não barram ninguém:
 ## a sequência em world_props e o pé de cada uma, em x e y alternados.
@@ -35,25 +35,25 @@ const MAP := [
 	"########################################",
 	"########################################",
 	"########################################",
-	"##..####..#######.##..######..#.####..##",
-	"##..#11#....##33#.....##88##....#22#..##",
+	"##..----..##-----.##..------..#.----..##",
+	"##..#11#....-#33#.....##88##....#22#..##",
 	"##..,,,,,...o,,,,o....o.,,......,,,,,.##",
-	"###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo###",
-	"###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,oo.##",
-	"##.....~~~~~.......,,..............oo.##",
+	"###o.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,..###",
+	"###..,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,...##",
+	"##.....~~~~~.......,,.................##",
 	"##....~~~~~~~oo....,,.o...o..oo....66.##",
 	"##.....~~~~~.......,,........oooo..,,,##",
 	"##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
 	"##^^^^^^^^^^^^^^^^^,,^^^^^^^^^^^^^^^^^##",
 	"##.....o77o........,,........~~~~.....##",
-	"##......,,,....o...,,...o..~~~~~oooo.###",
-	"###oo...,,,........,,..~~~~~~~~.oooo.###",
+	"##......,,,....o...,,...o..~~~~~.....###",
+	"###oo...,,,........,,..~~~~~~~~......###",
 	"##............~~~~~,,~~~~~~~~~..o44o..##",
 	"##.......~~~~~~~~~~,,~~~~~.......,,..###",
 	"##....~~~~~~~~~~~~~,,................###",
 	"###~~~~~~~~~~......,,....oo.....ooooo###",
-	"~~~~~~~~~.oo.......,,...........ooooo###",
-	"~~~~~~....oo....o..,,............oooo###",
+	"~~~~~~~~~..........,,...........ooooo###",
+	"~~~~~~..........o..,,............oooo###",
 	"~~~.......hh.......,,,,,,,,,,,...o55o.##",
 	"~#..o.....,,,,,,,,,@,,,,,,,,,,....,,,.##",
 	"##...oo###,,,,,,,o,,,.o##....#.o#.#,####",
@@ -62,21 +62,11 @@ const MAP := [
 
 const OBJECTS := [
 	["oak_a", 16, 106],
-	["snow_c", 1032, 106],
-	["dead_a", 718, 108],
-	["snow_b", 1072, 108],
 	["oak_c", 54, 110],
 	["oak_c", 320, 110],
-	["dead_b", 854, 110],
-	["snow_a", 1114, 110],
-	["oak_a", 152, 112],
-	["fir_c", 232, 112],
-	["oak_b", 504, 112],
 	["snow_a", 978, 112],
 	["snow_c", 1246, 112],
 	["fir_b", 362, 114],
-	["oak_c", 456, 114],
-	["oak_c", 536, 114],
 	["oak_d", 584, 114],
 	["oak_c", 626, 114],
 	["oak_a", 1286, 114],
@@ -89,7 +79,6 @@ const OBJECTS := [
 	["snow_b", 1264, 138],
 	["fir_b", 130, 140],
 	["oak_d", -12, 142],
-	["fir_c", 394, 142],
 	["dead_c", 742, 142],
 	["dead_c", 874, 142],
 	["oak_a", 58, 162],

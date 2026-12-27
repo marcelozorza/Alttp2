@@ -2,8 +2,7 @@ class_name Wheat
 extends Node2D
 ## O trigal em volta do moinho. O Giorgino passa por dentro dele, com o trigo pelas pernas, e as
 ## espigas perto dele balançam e fazem barulho (pedido de Marcelo em 2026-12-26: "Não consigo
-## passar dentro dele. Tem que ser possível"). As casas do campo não barram, menos as que ficam
-## atrás do moinho, onde está o prédio (world/overworld/scenery.gd).
+## passar dentro dele. Tem que ser possível"), também por trás do moinho, que só barra na base.
 ##
 ## Cada casa do campo é um desenho só, com vários feixes, uns atrás e outros na frente de quem
 ## está nela. Por isso ele aparece duas vezes, no alto e no pé da casa. O que fica na frente do

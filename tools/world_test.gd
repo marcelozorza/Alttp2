@@ -5,9 +5,10 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/world_test.tscn
 ##
 ## Toda moita se atravessa sem perder velocidade, balança e faz barulho de folha com quem anda
-## dentro dela, e cala com quem para ou pula. O trigo também, menos atrás do moinho, e nada
-## disso abre caminho para fora do mapa. E a câmera começa a andar às casas certas da
-## borda, nos quatro lados, com uma folga no meio em que ela fica parada.
+## dentro dela, e cala com quem para ou pula. O trigo também. De cada prédio só a base barra, e
+## ele passa por trás, encoberto. Nada disso abre caminho para fora do mapa. E a câmera começa
+## a andar às casas certas da borda, nos quatro lados, com uma folga no meio em que ela fica
+## parada.
 
 const JUMP := &"item_x"
 ## Quadros até o mundo entrar, e da caminhada que cruza meia moita.
@@ -21,11 +22,19 @@ const EAST := Vector2i(28, 7)
 const NORTH := Vector2i(20, 7)
 const SOUTH := Vector2i(20, 21)
 const WALK_LIMIT := 400
-## As casas de trigo em que está o prédio do moinho, e a fileira do campo que passa por trás
-## dele, com os quadros para a cruzar.
-const BEHIND_MILL: Array[Vector2i] = [
-	Vector2i(34, 20), Vector2i(35, 20), Vector2i(34, 21), Vector2i(35, 21)
+## Cada prédio, pela porta dele no mapa, e as casas de onde o Giorgino sai e aonde chega ao
+## cruzar por trás. O da mina não tem trás: fica encravado no barranco.
+const BACKS: Array[Array] = [
+	["1", Vector2i(3, 3), Vector2i(8, 3)],
+	["3", Vector2i(12, 3), Vector2i(17, 3)],
+	["8", Vector2i(21, 3), Vector2i(28, 3)],
+	["2", Vector2i(31, 3), Vector2i(36, 3)],
+	["6", Vector2i(34, 8), Vector2i(37, 8)],
+	["4", Vector2i(33, 15), Vector2i(36, 15)],
+	["5", Vector2i(32, 21), Vector2i(36, 21)],
+	["h", Vector2i(9, 21), Vector2i(12, 21)],
 ]
+## A fileira do campo de trigo atrás do moinho, com os quadros para a cruzar.
 const FIELD_WEST := Vector2i(32, 19)
 const FIELD_EAST := Vector2i(36, 19)
 const FIELD_CROSSING := 38
@@ -44,6 +53,7 @@ func _run() -> void:
 	_player.restore(Item.bits([Item.Id.SPRING] as Array[int]), _player.max_health_cap)
 	await _check_bushes()
 	await _check_wheat()
+	await _check_buildings()
 	_check_edges()
 	await _check_camera()
 	await _finish_checks("MUNDO")
@@ -105,9 +115,6 @@ func _check_wheat() -> void:
 	_expect("há %d casas de trigo" % cells.size(), cells.size() == 16)
 	for cell: Vector2i in cells:
 		var where := "trigo %s" % cell
-		if cell in BEHIND_MILL:
-			_expect("%s: atrás do moinho barra" % where, _bars(cell))
-			continue
 		await _go(cell + Vector2i.UP)
 		var before := field.rustle.count
 		var walked := await _stroll()
@@ -123,6 +130,37 @@ func _check_wheat() -> void:
 	var last := field.rustle.count
 	await _frames(CALM)
 	_expect("parado no trigo, silêncio", field.rustle.count == last)
+
+
+# --- Prédios --------------------------------------------------------------
+
+
+func _check_buildings() -> void:
+	var doors := get_tree().root.find_children("*", "WorldDoor", true, false)
+	_expect("há %d prédios, e a mina" % BACKS.size(), doors.size() == BACKS.size() + 1)
+	var map: ChapterMap = _scene().get("map")
+	for entry: Array in BACKS:
+		var what := "prédio %s" % entry[0]
+		var sill := map.find(entry[0])
+		var from: Vector2i = entry[1]
+		var to: Vector2i = entry[2]
+		await _go(from)
+		await _walk_to(to)
+		_expect("%s: ele passa por trás, de um lado ao outro" % what, _near(to))
+		await _go(Vector2i(sill.x, from.y))
+		await _hold(&"move_down", STROLL * 2)
+		_expect("%s: a base barra" % what, _here().y == sill.y - 1)
+		var facade: WorldDoor = doors[doors.find_custom(
+			func(door: WorldDoor) -> bool:
+				return ChapterMap.cell_of(door.position - Vector2.ONE) == sill
+		)]
+		_expect(
+			"%s: e a fachada o encobre" % what,
+			facade.get_parent() == _player.get_parent() and facade.position.y > _player.position.y
+		)
+
+
+# --- Bordas ---------------------------------------------------------------
 
 
 ## Quem anda para todo lado, a partir do início, não chega à borda do mapa.
