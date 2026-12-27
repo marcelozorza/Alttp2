@@ -19,7 +19,7 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 | `kennel` | Capítulo 4 | Dó menor, 116 com suingue | Na ponta dos pés entre cães enormes. Fagote, clarinete, trompete com surdina, tuba. |
 | `windmill` | Capítulo 5 | Sol menor, valsa a 144 | Conto de aldeia com um segredo. Acordeão, caixa de música e estalos de engrenagem. |
 | `sky` | Capítulo 6 | Lá lídio, 138 | Leveza acima das nuvens. Flauta e violinos em frases longas, harpa. |
-| `mine` | Capítulo 7 | Mi menor, 124 | Marcha de mineiros. Bigorna e picareta no ritmo, baixo, trombones. |
+| `mine` | Capítulo 7 | Mi menor, 125 | Baixo e bateria conduzem do começo ao fim. Um riff com pausas anda por Mi, Lá, Dó e Si, e a bigorna responde nelas. Sem metais. |
 | `keep` | Capítulo 8 | Dó menor, marcha a 104 | O Rei de Ferro espera lá em cima. Órgão, metais graves, caixa e sinos. |
 | `boss_early` | Chefes da dungeon de teste ao capítulo 3 | Ré menor, 164 | O medo vira coragem. Baixo acelerado, metais e órgão. |
 | `boss_late` | Chefes dos capítulos 4 a 7 | Mi menor, 160 | Mais tensa. Um gancho de três notas no trompete e cordas em corrida. |
@@ -42,6 +42,8 @@ O tom e o andamento são os que foram pedidos ao Lyria.
 ## Como foi feita
 
 O Google Lyria 3 Pro gerou 40 tomadas, de duas a cinco por faixa, a partir de um texto com instrumentos, tom, andamento, clima e a forma da música, seção por seção. A escolha de cada uma partiu de notas automáticas de melodia, clima e fidelidade ao estilo. Nenhuma tomada escolhida é definitiva até Marcelo ouvir.
+
+A da Mina é um arranjo, feito em 2026-12-27. Marcelo gostou do começo da faixa anterior, só de baixo e com ar industrial, e recusou a fanfarra de metais que vinha depois. Pediu uma evolução do baixo e bateria do submundo de Super Mario 1, com os acordes no próprio baixo e a volta ao começo. O Lyria não deu isso numa tomada só. Do que ele gerou saíram o som do baixo, a bateria, a marimba e a percussão da abertura, e a linha do baixo, a bigorna e os canos de ferro foram escritos por cima. O programa está em `audio/trilha/mina-nova/`, na pasta do projeto.
 
 As tomadas e os textos ficam fora do repositório, na pasta do projeto, em `audio/trilha/tomadas/` e `audio/trilha/pedidos.md`. `tools/music/build.py` transforma as escolhidas nos arquivos do jogo:
 
