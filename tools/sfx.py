@@ -2280,6 +2280,31 @@ def crab_charge_warn():
     return finish(fit(mix(legs, scratch, at(0.45 * voice, 0.12)), seconds))
 
 
+@recipe
+def crab_snap_warn():
+    """A pinça grande que se abre para quem ficou perto: a casca destrava, e a junta range cada vez
+    mais fino, até o golpe. Sem rugido nem tamborilado, que são dos outros dois avisos."""
+    seconds = 0.5
+    climb = ramp(1.0, 2.2, seconds)
+    hinge = creak(seconds, 48.0, 150.0, [pitch * climb for pitch in (430.0, 700.0, 1150.0)], 6.0)
+    hinge = np.tanh(0.7 * hinge / np.std(hinge)) * ramp(0.75, 1.0, seconds, "lin")
+    chips = 0.3 * grains(0.42, 7, lambda: flake(1200.0, 3800.0))
+    return finish(fit(mix(0.9 * claw(360.0, 1.0), hinge, chips), seconds))
+
+
+@recipe
+def crab_snap():
+    """A pinça grande que fecha no ar: os dois dedos estalam secos, sem o peso da pancada no chão."""
+
+    def finger(pitch, level):
+        shell = struck([pitch * ratio for ratio in (1.0, 1.58, 2.37, 3.4, 4.7)], 0.14, 0.014, 0.5, 0.25)
+        return level * mix(0.6 * shell, 1.1 * band(noise(0.012), 2600.0, 0.7) * decay(0.012, 0.0028))
+
+    air = 0.35 * band(noise(0.07), ramp(2200.0, 900.0, 0.07), 0.8) * decay(0.07, 0.014)
+    rattle = at(finger(616.0, 0.18), 0.085)
+    return finish(crush(mix(finger(560.0, 1.0), at(finger(795.0, 0.6), 0.016), air, rattle), 1.1))
+
+
 def grind(seconds, center_from, center_to):
     """Pedra que se arrasta em pedra."""
     slab = scrape(seconds, center_from, center_to, 0.9, 30.0) + 1.6 * low(noise(seconds), 160.0)
@@ -2326,6 +2351,38 @@ def sentinel_charge_warn():
     voice *= curve(seconds, (0.0, 0.3), (0.8, 1.0), (1.0, 0.85))
     paws = mix(at(paw_scrape(390.0, 0.55), 0.03), at(paw_scrape(450.0, 0.75), 0.33))
     return finish(fit(mix(voice, paws), seconds))
+
+
+@recipe
+def sentinel_snap_warn():
+    """A Sentinela que vai morder quem ficou perto: ela arreganha os dentes e rosna, uma oitava acima
+    do rugido, já alto no começo e cada vez mais, até a mordida."""
+    seconds = 0.5
+    notes = ((0.0, 130.0), (0.3, 190.0), (0.65, 240.0), (1.0, 240.0))
+    voice = beast(0.9, notes, (470.0, 1180.0, 2700.0), (960.0, 1850.0, 3500.0), 2.2, 5000.0)
+    # O começo da fera cresce devagar e fica de fora, para o aviso atacar na hora.
+    growl = fit(voice[samples(0.1) :], seconds) * ramp(0.7, 1.0, seconds, "lin")
+    return finish(growl * np.clip(times(seconds) / 0.004, 0.0, 1.0))
+
+
+@recipe
+def sentinel_snap():
+    """A mordida da Sentinela: o arranco de voz e, logo atrás, os dentes que batem no ar."""
+    seconds = 0.15
+    jaw = curve(seconds, (0.0, 0.5), (0.25, 1.0), (1.0, 0.1))
+    mouth = ((450.0 + 450.0 * jaw, 1.0, 2.2), (1100.0 + 500.0 * jaw, 0.95, 2.6), (2700.0, 0.5, 3.0))
+    pitch = curve(seconds, (0.0, 158.0), (0.3, 210.0), (1.0, 105.0))
+    voice = np.tanh(1.8 * low(throat(pitch, mouth, 1.5, 0.22, 0.75, 0.7), 4200.0))
+    voice *= curve(seconds, (0.0, 0.7), (0.25, 1.0), (0.6, 0.6), (1.0, 0.0))
+
+    def fang(center, level):
+        return level * band(noise(0.012), center, 1.4) * decay(0.012, 0.0022)
+
+    bites = ((2300.0, 3.4, 0.0), (3300.0, 2.7, 0.005), (1700.0, 3.0, 0.011), (2800.0, 1.7, 0.019))
+    fangs = mix(*(at(fang(center, level), time) for center, level, time in bites))
+    hollow = 0.7 * band(noise(0.04), ramp(1300.0, 520.0, 0.04), 1.1) * decay(0.04, 0.007)
+    clap = mix(fangs, hollow, 0.6 * weight(130.0, 800.0, 0.09, 0.014))
+    return finish(mix(voice, at(clap, 0.04)))
 
 
 @recipe
