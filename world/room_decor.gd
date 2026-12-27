@@ -300,7 +300,7 @@ func _is_clear_behind(place: Rect2i) -> bool:
 func _dress(wall: Rect2i) -> void:
 	var y := wall.position.y
 	var length := wall.size.x
-	if length < 3 and _guards_door(wall):
+	if length < 3 and (_guards_door(wall) or _tops_ledge(wall)):
 		_hang(look.sconce, wall.position.x + length / 2.0, y)
 		return
 	# As pontas encostam na passagem ou, nos trechos longos, na parede do lado.
@@ -413,6 +413,11 @@ func _guards_door(wall: Rect2i) -> bool:
 		if ChapterMap.is_slot(_map.tile(wall.position + step)):
 			return true
 	return false
+
+
+## Verdadeiro ao lado de uma passagem no alto de um degrau: a luz mostra que há aonde subir.
+func _tops_ledge(wall: Rect2i) -> bool:
+	return wall.size.x == 2 and _map.is_ledge(wall.position + 2 * Vector2i.DOWN)
 
 
 ## Pendura um desenho com o meio em x, medido em casas. O que é mais alto que
