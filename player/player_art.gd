@@ -25,9 +25,9 @@ const LEAP_SHEET := preload("res://art/giorgino_leap.res")
 ## ele fica, do lado de onde veio o golpe.
 const SPARK := preload("res://art/hit_spark.res")
 const HIT_REACH := 12.0
-## O bloco de gelo de quem caiu num lago (Player.FREEZE_TICKS) e o tom do corpo dentro dele.
+## O bloco de gelo de quem caiu num lago (Player.FREEZE_TICKS). Ele se desenha por cima do corpo e
+## deixa ver através, e a cor do frio vem só dele.
 const ICED := preload("res://art/iced.res")
-const FROST_FLASH := Color(0.62, 0.84, 0.95, 0.35)
 ## Gotas de suor do cansaço.
 const SWEAT := preload("res://art/sweat.res")
 ## Parado, ele pisca de tempos em tempos: a cada três respirações, e só enquanto dura o
@@ -129,6 +129,8 @@ var _thrown := 0
 var _fanned := 0
 ## O que a água fez com o corpo, como o shader já sabe (Wading.soak).
 var _soak := Vector4.ZERO
+## O grau da espada na pata, como o shader já sabe (Sword.grade).
+var _blade := 1
 ## Há quantos ticks ele está preso contra uma parede, e até que tick empurra.
 var _stuck := 0
 var _push_until := 0
@@ -212,6 +214,7 @@ func refresh() -> void:
 	fades = fades and Clock.tick % FADE_TICKS < FADE_TICKS / 2
 	Footing.fade(_body, FADED if fades else 1.0)
 	_show_water()
+	_show_blade()
 	_show_lock()
 	_show_ice()
 	_sweat.visible = _player.sprint.is_tired() and not _player.is_dead()
@@ -249,6 +252,13 @@ func _show_water() -> void:
 	Footing.sink(_body, _player.wading.sunk)
 
 
+## A lâmina faz parte dos quadros dele, e a cor dela segue a espada que ele tem.
+func _show_blade() -> void:
+	if _sword.grade != _blade:
+		_blade = _sword.grade
+		_body.set_instance_shader_parameter(&"blade", _blade)
+
+
 ## Quanto da queda num buraco já passou, de 0 a 1.
 func _fallen() -> float:
 	return PitFall.progress(_player.ticks_in_state(), _player.vortex)
@@ -262,7 +272,7 @@ func _flash() -> Color:
 		return PitFall.shade(PitFall.depth_under(_player), _fallen())
 	if _player.is_knocked_back() and _player.ticks_in_state() < Hit.FLASH_TICKS:
 		return Hit.HURT_FLASH
-	return FROST_FLASH if _is_frozen() else Hit.NO_FLASH
+	return Hit.NO_FLASH
 
 
 ## O pouso de quem estava no ar e o resto da pancada de quem voltou a ter o controle.

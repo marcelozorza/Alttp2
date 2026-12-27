@@ -12,6 +12,9 @@ from .props import grain
 
 BLADE = Material("steel", gloss=0.6, shift=0.18)
 CURSED = Material("magenta", gloss=0.6, shift=0.12)
+# A lâmina da x2 e a da x3, nas cores que a da pata dele toma (player/blade.gdshaderinc).
+BLUED = Material("blue", gloss=0.6, shift=-0.06)
+GILDED = Material("gold", gloss=0.6, shift=0.16)
 # A mesma fita da guia lançada (items/leash.gd).
 STRAP = Material("pink", shift=0.02, gloss=0.3)
 

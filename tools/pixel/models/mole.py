@@ -9,7 +9,8 @@ import numpy as np
 from .. import sdf
 from ..palette import INK
 from ..sdf import Material
-from .common import arm, eyes, figure, fur
+from ..snap import Snap, tremble, whirl
+from .common import aim, arm, eyes, figure, fur, screen_way, seen_at
 
 TAU = math.tau
 SIZE = 1.24
@@ -24,6 +25,7 @@ MOLE_SKIN = Material("pink", shift=0.04)
 HELMET = Material("gold", gloss=0.8, shift=0.05)
 UNLIT = Material("tan", shift=-0.2, gloss=0.6)
 LAMP = Material("bone", glow=0.95)
+SPARKS = Material("fire", glow=0.80), Material("fire", glow=0.60)
 
 
 def _spiral(hot):
@@ -53,6 +55,11 @@ SWING, REACH = (0.0, -12.0), (69.0, 57.0)
 SWEEP = (-128.0, 88.0)
 # Do meio da mão à ponta das garras.
 CLAWS = 21.0
+# O golpe em quem fica colado nela, de costas no chão (ver snap.py): as duas mãos riscam em volta,
+# uma para cada lado. No aviso, o quanto uma garra já correu na outra em cada quadro, no compasso
+# do som dele (mole_snap_warn, em tools/sfx.py).
+RAKE = Snap(-15.0, (108.0, 84.0), whirl)
+WHETTED = (0.0, 0.4, 0.8, 1.0, 0.0, 0.4, 0.8, 1.0, 1.0, 1.0)
 
 
 def drill(m, at, rot, length, hot, spin):
@@ -233,6 +240,8 @@ def mole(clip, t):
         "sink": _sink,
         "flung": _flung,
         "belly": _belly,
+        "snap_windup": _whet,
+        "snap": _rake,
         "roll": _roll,
         "reel": _reel,
         "fallen": _fallen,
@@ -284,8 +293,7 @@ def _swung(angle, yaw, high):
     """A mão, no modelo visto de yaw, que põe as garras na volta da patada, a high do chão."""
     way = math.radians(angle)
     x, y = SWING[0] + (REACH[0] - CLAWS) * math.cos(way), SWING[1] + (REACH[1] - CLAWS) * math.sin(way)
-    seen = np.array([x, high, (y + high * math.cos(sdf.PITCH)) / math.sin(sdf.PITCH)])
-    return sdf.rotation(0, yaw, 0).T @ seen / SIZE
+    return seen_at(x, y, high, yaw) / SIZE
 
 
 def _swipe(m, t, yaw):
@@ -335,6 +343,48 @@ def _belly(m, t):
     """De barriga para cima, inteira fora da terra, sem conseguir se virar."""
     rock = math.sin(t * TAU)
     _lying(m, _paddling(t), up=FACE_UP + rock * 4.0, look=10.0 + rock * 3.0, mood="spiral", spin=0.0)
+
+
+def _lying_hands(up, turn, *hands):
+    """As mãos de quem está deitado assim nos lugares que a tela mostra. De cada uma, x, y e a
+    altura do chão, e para onde os dedos apontam na tela, com a palma para a câmera."""
+    around = sdf.rotation(up) @ sdf.rotation(0, 0, turn)
+    places, fingers = [], []
+    for x, y, high, way in hands:
+        places.append(around.T @ (seen_at(x, y, high, 0.0) / SIZE - (0, LYING, 0)) + (0, WAIST, 0))
+        ahead = screen_way(math.cos(math.radians(way)), math.sin(math.radians(way)), 0.0)
+        fingers.append((around.T @ aim(np.cross(screen_way(1.0, 0.0, 0.0), screen_way(0.0, -1.0, 0.0)), ahead), 1.7))
+    return places, fingers
+
+
+def _whet(m, t):
+    """Ainda de costas, ela se encolhe, volta a olhar e afia uma garra na outra, duas vezes."""
+    k = round(t * (len(WHETTED) - 1))
+    up, turn, slid = FACE_UP + 8.0, HEAD_LEFT + 10.0, 15.0 * WHETTED[k]
+    shake = tremble(t) * 1.2 if k > 7 else 0.0
+    # As garras se cruzam: as de uma mão apontam para baixo, e as da outra correm por trás delas.
+    hands, fingers = _lying_hands(up, turn, (64.0 - slid, -68.0 + shake, 44.0, 184.0), (2.0, -100.0, 60.0, 62.0))
+    _lying(m, (hands, (3.0, -9.0), fingers), up=up, turn=turn, look=-8.0, mood="glare", spin=t * 720.0)
+    if k < 8 and WHETTED[k] > 0.0:
+        # As faíscas saltam para a esquerda, para onde a garra corre.
+        at = seen_at(26.0, -72.0, 84.0, 0.0) / SIZE
+        for i in range(6):
+            way, far = math.radians(118.0 + i * 31.0 + k * 9.0), 7.0 + (i * 5 + k * 3) % 9
+            ahead = screen_way(math.cos(way), math.sin(way), 0.0)
+            m.limb(at + ahead * far, at + ahead * (far + 4.0), 1.2, 0.6, SPARKS[i % 2])
+
+
+def _rake(m, t):
+    """Ela gira nas costas, com um braço esticado para cada lado e as garras rente ao chão."""
+    angles, _clockwise = RAKE.swing(t, 0.0)
+    up, turn = FACE_UP, HEAD_LEFT - 4.0 - 46.0 * t
+    hands = []
+    for angle in angles:
+        way = math.radians(angle)
+        x, y = (RAKE.reach[0] - CLAWS * 1.7) * math.cos(way), (RAKE.reach[1] - CLAWS * 1.5) * math.sin(way) + RAKE.middle
+        hands.append((x, y, 12.0, math.degrees(math.atan2(math.sin(way) * RAKE.reach[1], math.cos(way) * RAKE.reach[0]))))
+    places, fingers = _lying_hands(up, turn, *hands)
+    _lying(m, (places, (-4.0, -4.0), fingers), up=up, turn=turn, look=-6.0, mood="glare", hot=True, spin=t * 720.0)
 
 
 def _flung(m, t):

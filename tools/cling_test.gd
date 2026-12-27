@@ -193,6 +193,9 @@ func _missing(sheet: SpriteSheet, skin: String, stance: String, times: Dictionar
 	for clip: StringName in times:
 		for side: String in SpriteSheet.SIDES:
 			var pose := StringName(stance + clip + side)
+			# De barriga para cima, a toupeira tem um lado só, e o nome vem sem ele.
+			if sheet.clips.has(stance + clip):
+				pose = stance + clip
 			if not sheet.clips.has(pose) or sheet.span(pose) != times[clip]:
 				wrong.append("%s em %s" % [pose, skin])
 	return wrong

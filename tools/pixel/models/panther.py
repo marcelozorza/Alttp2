@@ -10,7 +10,8 @@ from functools import partial
 import numpy as np
 
 from ..sdf import Material
-from .common import figure, fur, moment
+from ..snap import Snap, sweep, tremble
+from .common import aim, figure, fur, joint, moment, screen_way, seen_at
 from .hound import FANG, TONGUE, Coat, _back_leg, _front_leg
 
 TAU = math.tau
@@ -47,6 +48,7 @@ MUZZLE = fur(RAMP, DARK + 0.06, 0.02, 0.9)
 TUFT = Material(RAMP, shift=DARK + 0.06, contrast=1.2)
 TIP = Material(RAMP, shift=DARK + 0.26, contrast=1.1)
 INNER = Material("wine", shift=-0.22)
+PAD = Material("wine", shift=0.10)
 NOSE = Material("pink", shift=-0.16, gloss=0.6)
 MOUTH = Material("red", shift=-0.18, contrast=0.3)
 WHISKER = Material("steel", shift=0.24, contrast=0.4)
@@ -162,7 +164,7 @@ def _trot_paw(t):
     return way, math.sin(math.pi * k**0.75)
 
 
-def _pose(clip, t, wave):
+def _pose(clip, t, wave, yaw):
     turn = t * TAU
     p = {
         "rump": np.array([0, 42.0, -38.0]),
@@ -179,6 +181,9 @@ def _pose(clip, t, wave):
         "roll": 0.0,
         "wild": 1.0,
         "tongue": False,
+        # A pata que se arma, com as garras de fora: qual é, para onde os dedos apontam, para
+        # onde fica o dorso dela, o tamanho e quanto das garras saiu.
+        "claws": None,
         "blades": (0.0, 0.0),
         "tail": [(0.0, 4.0, -26.0), (3.0 + wave * 3.0, -8.0, -54.0), (8.0 + wave * 5.0, 30.0, -74.0), (12.0 + wave * 7.0, 36.0, -50.0)],
     }
@@ -233,6 +238,8 @@ def _pose(clip, t, wave):
         p["tail"] = [(14.0, -11.0, -26.0), (52.0, -14.0, -30.0), (50.0, -14.0, 24.0), (26.0, -13.0, 48.0)]
     elif clip == "rouse":
         _rouse(p, t)
+    elif clip in ("snap_windup", "snap"):
+        _swat(p, clip, t, yaw)
     elif clip == "reel":
         # O golpe que a derrota: o peito sobe, a cabeça vai para trás e o pelo dá um pulo.
         p.update(rump=np.array([0, 34.0, -32.0]), chest=np.array([0, 56.0, 4.0]), head=np.array([0, 30.0, 14.0]), mood="pain", mouth=1.8, nod=-22.0, wild=0.45)
@@ -290,6 +297,66 @@ def _rouse(p, t):
     p["mood"] = "asleep" if t < 0.10 or 0.42 < t < 0.60 else "fierce"
 
 
+# A patada em quem fica colado nela (ver snap.py).
+SWAT = Snap(-15.0, (108.0, 84.0), sweep)
+
+
+def _swat(p, clip, t, yaw):
+    """A pata do lado direito da tela se arma no alto, com as garras de fora, e varre em volta."""
+    lifted, side = (1, 1.0) if yaw < 45.0 else (0, -1.0)
+    beside = 45.0 < yaw < 135.0
+    if clip == "snap_windup":
+        # Sentada para trás, com o peito erguido e a cara para quem está colado nela.
+        shake = tremble(t) * 1.6
+        p.update(rump=np.array([0, 32.0, -36.0]), chest=np.array([-side * 3.0, 48.0, 2.0]), head=np.array([-side * 9.0, 13.0, 29.0]), mouth=1.9, nod=-4.0)
+        p["paws"] = [(-17.0, 0, 27.0), (17.0, 0, 27.0), (-17.0, 0, -34.0), (17.0, 0, -34.0)]
+        p["hocks"] = [44.0, 44.0]
+        # As garras saltam da pata no segundo quadro, com o som delas.
+        out = 1.0 if t > 0 else 0.3
+        if beside:
+            p["head"][1] = 8.0
+            p["paws"][lifted] = (side * 15.0, 95.0 + shake, 38.0)
+            p["claws"] = lifted, (0, 1.0, 0.3), (1.0, 0.2, -0.5), 1.5, out
+        else:
+            p["paws"][lifted] = (side * 34.0, 92.0 + shake, 10.0)
+            p["claws"] = lifted, (side * 0.35, 1.0, 0), (0, 0.2, -1.0), 1.5, out
+        p["tail"] = [(0.0, 8.0, -26.0), (-4.0, 26.0, -46.0), (-10.0, 48.0, -50.0), (-16.0, 58.0, -32.0)]
+    else:
+        way = math.radians(SWAT.swing(t, yaw)[0][0])
+        along = np.array([math.cos(way), math.sin(way)])
+        reach = np.array(SWAT.reach) * along - along * 24.0
+        hand = seen_at(reach[0], reach[1] + SWAT.middle, 10.0, yaw) / SCALE
+        ahead = screen_way(-along[1], along[0], yaw) * (1.0 if yaw < 90.0 else -1.0)
+        lunge = np.array([hand[0], 0, hand[2]]) * 0.16
+        p.update(rump=np.array([0, 40.0, -36.0]), chest=np.array([0, 36.0, 14.0]) + lunge, head=np.array([side * 9.0, 9.0, 30.0]), mouth=1.4, nod=4.0)
+        p["paws"] = [(-20.0, 0, 30.0), (20.0, 0, 30.0), (-18.0, 0, -44.0), (18.0, 0, -40.0)]
+        p["paws"][lifted] = tuple(hand)
+        p["hocks"] = [74.0, 74.0]
+        p["claws"] = lifted, screen_way(*along, yaw), (0, 1.0, 0) - ahead * 0.7, 1.4, 1.0
+        p["tail"] = [(0.0, 6.0, -26.0), (8.0 * side, 6.0, -52.0), (26.0 * side, 14.0, -66.0), (44.0 * side, 26.0, -56.0)]
+
+
+def _talons(m, coat, shoulder, hand, way, back, size, out):
+    """A perna que se arma: ela estica o quanto for preciso. out é quanto das garras saiu."""
+    long = max(1.0, float(np.linalg.norm(hand - shoulder)) / 43.0)
+    side = np.sign(shoulder[0])
+    elbow, wrist = joint(shoulder, hand, 23.0 * long, 21.0 * long, (side * 1.0, -0.5, -0.4))
+    m.limb(shoulder, elbow, 12.0, 9.0, coat.body, blend=4)
+    m.limb(elbow, wrist, 8.8, 7.0, coat.body, blend=2)
+    with m.push(tuple(wrist), aim(way, back), size):
+        m.ball((0, 0, 3.0), (7.8, 5.2, 7.4), coat.body, blend=2)
+        m.ball((0, -3.4, 2.6), (4.4, 2.8, 3.6), PAD)
+        for k in (-1.5, -0.5, 0.5, 1.5):
+            toe = np.array([k * 4.4, 0.2, 10.6 - abs(k) * 1.5])
+            m.limb((k * 3.0, 0, 4.4), toe, 3.3, 3.1, coat.points, blend=0.8)
+            m.ball(toe + (0, -2.4, 0.2), (1.9, 1.5, 2.1), PAD)
+            # A garra sai do alto do dedo e se curva para o lado da palma.
+            root = toe + (k * 0.2, 0.8, 1.6)
+            bend = root + np.array([k * 1.0, 0.8, 4.6]) * out
+            m.limb(root, bend, 1.9, 1.5, FANG)
+            m.limb(bend, root + np.array([k * 1.4, -2.6, 9.0]) * out, 1.5, 0.4, FANG)
+
+
 # Quanto a cabeça dela se ergue para olhar, em cada ação, com o pelo baixo.
 PERKED = {"walk": (0.0, 4.0, -1.0), "recover": (0.0, 3.0, -1.0)}
 
@@ -307,9 +374,9 @@ def _soothe(p, clip, calm):
         p["mouth"], p["tongue"] = 0.0, True
 
 
-def panther(clip, t, calm=0.0):
-    """calm é quanto o pelo dela baixou: 0 eriçada, 1 lisa."""
-    p = _pose(clip, t, math.sin(t * TAU))
+def panther(clip, t, calm=0.0, yaw=0.0):
+    """calm é quanto o pelo dela baixou: 0 eriçada, 1 lisa. yaw é de onde a câmera a vê na patada."""
+    p = _pose(clip, t, math.sin(t * TAU), yaw)
     if calm:
         _soothe(p, clip, calm)
     night, plain, coat = SMOOTH if calm == 1.0 else BRISTLED
@@ -324,7 +391,10 @@ def panther(clip, t, calm=0.0):
         side = -1 if i % 2 == 0 else 1
         if i < 2:
             shoulder = chest + np.array([side * (13.0 - reared * 3.0), 0, 0]) - up * 3.0 + ahead * 2.0
-            _front_leg(m, coat, shoulder, paw, p["bend"][i], -ahead, 0.0, False)
+            if p["claws"] and p["claws"][0] == i:
+                _talons(m, coat, shoulder, np.array(paw), *p["claws"][1:])
+            else:
+                _front_leg(m, coat, shoulder, paw, p["bend"][i], -ahead, 0.0, False)
         else:
             hip = rump + np.array([side * 10.0, 0, 0]) - up * 2.0 - ahead
             _back_leg(m, coat, hip, paw, p["hocks"][i - 2], p["bend"][i], False)
