@@ -4,7 +4,8 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/map_test.tscn
 ##
 ## Nas oito dungeons, com todas as salas visitadas, nenhuma etiqueta do mapa da pausa tapa um
-## sinal.
+## sinal, e toda parte do HUD, o minimapa entre elas, recebe os valores que o desenho dela pede.
+## Na v0.13.4 o minimapa sumiu porque recebia um a menos, e o Godot não acusa.
 ## Na torre, confere o nome dos andares e o alinhamento entre eles, pelos buracos e pelas escadas.
 
 const TOWER := 6
@@ -37,6 +38,19 @@ func _check_drawn(number: int) -> void:
 			if (label[1] as Rect2).has_point(mark[1]):
 				covered.append(mark[1])
 	_expect("%d: nada tapa nada, %s" % [number, covered], covered.is_empty())
+	var blank := _blank_panels()
+	_expect("%d: toda parte do HUD se desenha, %s" % [number, blank], blank.is_empty())
+
+
+## As partes do HUD cujo desenho não tem os valores que pede.
+func _blank_panels() -> PackedStringArray:
+	var blank := PackedStringArray()
+	for panel: HudPanel in _in_chapter(HudPanel):
+		var paint: Callable = panel.get("_paint")
+		var shown: Array = panel.get("_shown")
+		if shown and paint.get_argument_count() != shown.size() + 1:
+			blank.append(paint.get_method())
+	return blank
 
 
 func _check_floors() -> void:

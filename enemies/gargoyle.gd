@@ -25,13 +25,20 @@ extends Boss
 ## A sala tem mais de duas telas de largura, e os círculos são em volta do que a
 ## tela mostra, não da sala: o aviso do mergulho é sempre dado à vista.
 ##
+## Quem passa mais de um segundo batendo nela descansando leva o golpe de quem cola no chefe
+## (enemies/cling.gd): ela varre em volta sem levantar, e só então descansa o resto do tempo ou
+## decola. Na beira do buraco, o golpe fere sem empurrar.
+##
 ## Com metade da vida, ela mergulha duas vezes seguidas: sobe de onde bateu,
 ## trava o alvo de novo, com o mesmo aviso, e descansa onde o segundo acaba.
 ##
 ## Voando, ela não barra ninguém: passa por cima do Giorgino e dos buracos. A
 ## altura é só desenho, com a sombra no chão.
 
-enum Phase { SLEEP, CIRCLE, WINDUP, DIVE, PERCH, TAKEOFF }
+enum Phase { SLEEP, CIRCLE, WINDUP, DIVE, PERCH, SNAP_WINDUP, SNAP, TAKEOFF }
+
+## As fases em que ela está no chão, cansada, e apanha.
+const RESTING: Array[Phase] = [Phase.PERCH, Phase.SNAP_WINDUP, Phase.SNAP]
 
 ## O que a batida do mergulho arranca do piso.
 const RUBBLE := {&"mid": 4, &"small": 10}
@@ -90,6 +97,7 @@ var _target := Vector2.ZERO
 ## Onde ela pode pousar em cada plataforma.
 var _footings: Array[Rect2] = []
 var _perch_damage := 0
+var _perch_tick := 0
 ## Mergulhos já dados desde o último voo em círculos.
 var _dives := 0
 var _aim := Vector2.DOWN
@@ -132,23 +140,28 @@ func set_active(active: bool) -> void:
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _state == State.DEAD:
 		return
-	if _phase != Phase.PERCH:
+	if not is_perched() or _is_startled():
 		_refuse()
 		return
 	var before := health
 	_take_damage(amount, kind)
 	_perch_damage += before - health
-	if _state != State.DEAD and _perch_damage >= perch_damage_limit:
+	if _state != State.DEAD and _is_startled() and _phase == Phase.PERCH:
 		_take_off()
+
+
+## Verdadeiro quando ela já levou o que aceita num descanso.
+func _is_startled() -> bool:
+	return _perch_damage >= perch_damage_limit
 
 
 ## Verdadeiro voando, para os testes.
 func is_flying() -> bool:
-	return _phase != Phase.PERCH and _phase != Phase.SLEEP
+	return not is_perched() and _phase != Phase.SLEEP
 
 
 func is_perched() -> bool:
-	return _phase == Phase.PERCH
+	return _phase in RESTING
 
 
 func is_aiming(dive: int) -> bool:
@@ -194,11 +207,25 @@ func _physics_process(delta: float) -> void:
 			_dive(delta)
 		Phase.PERCH:
 			# Do mergulho ela cai de asas largadas: é o som de que cansou.
-			if elapsed == core_sheet.entrance_ticks(&"land_down"):
+			if Clock.tick - _perch_tick == core_sheet.entrance_ticks(&"land_down"):
 				Sfx.play(&"perch_land", self)
 			_bar_again()
-			if elapsed >= GameMath.ticks(perch_time):
+			if _is_fed_up():
+				_warn_snap()
+				_set_phase(Phase.SNAP_WINDUP)
+			elif Clock.tick - _perch_tick >= GameMath.ticks(perch_time):
 				_take_off()
+		Phase.SNAP_WINDUP:
+			_face_player()
+			if elapsed >= GameMath.ticks(Cling.WARNING):
+				_snap()
+				_set_phase(Phase.SNAP)
+		Phase.SNAP:
+			if elapsed >= SNAP_TICKS:
+				if _is_startled():
+					_take_off()
+				else:
+					_set_phase(Phase.PERCH)
 	_update_visuals()
 	queue_redraw()
 
@@ -264,6 +291,7 @@ func _dive(delta: float) -> void:
 		_aim_dive()
 		return
 	_perch_damage = 0
+	_perch_tick = Clock.tick
 	_set_phase(Phase.PERCH)
 
 
@@ -363,11 +391,14 @@ func _arena_center() -> Vector2:
 ## Troca de fase. Voando, a camada dela é a do ar: não barra ninguém, e a espada que a
 ## alcança soa recusada.
 func _set_phase(phase: Phase) -> void:
+	var rested := is_perched()
 	_phase = phase
 	_phase_tick = Clock.tick
+	if phase != Phase.PERCH:
+		_cling.reset()
 	if phase == Phase.SLEEP:
 		collision_layer = Layers.SCENERY
-	else:
+	elif not (rested and is_perched()):
 		_let_pass()
 
 
@@ -386,7 +417,14 @@ func _update_visuals() -> void:
 			clip = &"takeoff"
 		Phase.PERCH:
 			clip = &"land"
+			elapsed = Clock.tick - _perch_tick
 			color = Hit.TIRED_FLASH if posmod(elapsed, 40) < 20 else Hit.NO_FLASH
+		Phase.SNAP_WINDUP:
+			clip = &"snap_windup"
+			look = _drawn_look
+		Phase.SNAP:
+			clip = &"snap"
+			look = _drawn_look
 		Phase.WINDUP:
 			clip = &"windup"
 		Phase.DIVE:
@@ -397,7 +435,8 @@ func _update_visuals() -> void:
 	if _phase == Phase.WINDUP:
 		_aim = _target - global_position
 	art.lift = _altitude
-	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, _phase == Phase.WINDUP)
+	var warning := _phase in [Phase.WINDUP, Phase.SNAP_WINDUP]
+	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, warning)
 	if is_flying():
 		_lend_shadow()
 	else:

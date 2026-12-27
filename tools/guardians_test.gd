@@ -9,11 +9,9 @@ extends PlayTest
 ## corre na direção travada, que a onda se pula (a alta, só com a mola forte) e que ele
 ## luta na sala inteira: a onda chega ao canto mais longe, quem está longe ou no vão da
 ## porta leva outra pancada no lugar da investida, a porta não prende o chefe, e o golpe
-## tomado junto dela não joga o Giorgino para fora. Nos dois que golpeiam quem cola neles
-## (enemies/cling.gd), confere que o golpe tem desenho em cada casca, que a região dele é a que a
-## espada alcança, que quem insiste apanha, que quem reage ao aviso escapa andando, e que os outros
-## não o têm. Confere também que o desenho não pisca de lado enquanto ele anda e que os cacos da
-## casca nunca sobram no chão.
+## tomado junto dela não joga o Giorgino para fora. Confere também que o desenho não pisca de
+## lado enquanto ele anda e que os cacos da casca nunca sobram no chão. O golpe em quem cola
+## nele, que é de todos os chefes, está em tools/cling_test.gd.
 ## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 ## Golpes que tiram a casca de cada chefe, na ordem, por capítulo.
@@ -24,10 +22,6 @@ const KEYS := {
 	3: [Hit.Kind.BLAST],
 }
 const COLOSSUS := 3
-## Os que golpeiam quem cola neles (Marcelo, 2026-12-27: "vamos vendo um por um").
-const SNAPPERS: Array[int] = [1, 2]
-## Ticks entre o aviso e o primeiro passo de quem reage a ele.
-const REACTION := 15
 const JUMP := &"item_a"
 ## Lado a lado com ele, em pixels: dentro do alcance da investida, sem encostar.
 const BESIDE := Vector2(100.0, 0.0)
@@ -69,7 +63,6 @@ func _run() -> void:
 		await _check_waves(number == COLOSSUS)
 		await _check_corners()
 		await _check_door()
-		await _check_cling(number in SNAPPERS)
 		await _check_defeat(KEYS[number])
 		_chapter.queue_free()
 		await _frames(4)
@@ -140,116 +133,6 @@ func _check_shards(keys: Array) -> void:
 	_player.invulnerable = false
 
 
-func _check_cling(snaps: bool) -> void:
-	var middle := _boss.arena.get_center()
-	var beside := Vector2(60.0, 0.0)
-	await _face_off(middle, middle + beside, true)
-	if not snaps:
-		var warned := false
-		while _boss.get("_state") == Boss.State.APPROACH:
-			_player.global_position = _boss.global_position + beside
-			await get_tree().physics_frame
-			warned = warned or _boss.get("_state") == Boss.State.SNAP_WINDUP
-		_expect("%s: não golpeia quem cola nele" % _name, not warned)
-		return
-	_check_snap_art()
-	await _check_sword_region()
-	_expect("%s: quem cola por um segundo apanha" % _name, await _cling_at(beside, Vector2.ZERO))
-	var caught := 0
-	for side: int in 8:
-		var way := Vector2.from_angle(side * PI / 4.0)
-		var touching := way * _boss_edge(way) + Vector2(0.0, -4.0)
-		caught += int(await _cling_at(touching, GameMath.snap_8(way)))
-	_expect("%s: quem reage ao aviso escapa andando, %d de 8" % [_name, 8 - caught], caught == 0)
-	# Quem bate por menos de um segundo e sai não vê aviso nenhum.
-	await _face_off(middle, middle + beside, true)
-	_boss.approach_time *= 10.0
-	var pace := _boss.walk_speed
-	_boss.walk_speed = 0.0
-	var alone := true
-	for tick: int in CYCLE:
-		var away := 1.0 if tick % 70 < 50 else 2.0
-		_player.global_position = _boss.global_position + beside * away
-		await get_tree().physics_frame
-		alone = alone and _boss.get("_state") == Boss.State.APPROACH
-	_boss.approach_time /= 10.0
-	_boss.walk_speed = pace
-	_expect("%s: quem entra e sai não leva o golpe" % _name, alone)
-
-
-## O aviso e o golpe estão desenhados nas três direções e em cada casca, com o tempo da regra.
-func _check_snap_art() -> void:
-	var times := {&"snap_windup": GameMath.ticks(Cling.WARNING), &"snap": Boss.SNAP_TICKS}
-	var wrong := PackedStringArray()
-	for skin: String in ["shell_sheet", "frost_sheet", "core_sheet"]:
-		var sheet := _boss.get(skin) as SpriteSheet
-		if not sheet:
-			continue
-		for clip: StringName in times:
-			for side: String in SpriteSheet.SIDES:
-				var pose := StringName(clip + side)
-				if not sheet.clips.has(pose) or sheet.span(pose) != times[clip]:
-					wrong.append("%s em %s" % [pose, skin])
-	var what := "%s: o golpe tem desenho no tempo certo" % _name
-	_expect(what if wrong.is_empty() else "%s, menos %s" % [what, wrong], wrong.is_empty())
-
-
-## A região do golpe é a mesma de onde a espada o acerta, ponto a ponto, em volta dele.
-func _check_sword_region() -> void:
-	var base := _boss.get_node("Base") as CollisionShape2D
-	var pace := _boss.walk_speed
-	_boss.walk_speed = 0.0
-	var wrong := PackedVector2Array()
-	var points := 0
-	for x: int in range(-100, 101, 20):
-		for y: int in range(-90, 91, 18):
-			var offset := Vector2(x, y)
-			await _place(_boss.global_position + offset, Vector2.ZERO, 1)
-			var life := _boss.health
-			_boss.set("_shell", false)
-			_boss.set("_frost", false)
-			_boss.set("_shell_break_tick", Clock.tick)
-			_boss.call("_enter", Boss.State.APPROACH)
-			(_boss.get("_cling") as Cling).reset()
-			_player.facing = GameMath.snap_4(_boss.global_position - _player.global_position)
-			_player.sword.charged_attack(_player.facing)
-			await _frames(_player.sword.charged_ticks + 1)
-			points += 1
-			if (_boss.health < life) != Cling.reaches(_player, base):
-				wrong.append(offset)
-			_boss.health = _boss.max_health
-	_boss.walk_speed = pace
-	var what := "%s: o golpe pega onde a espada alcança, %d pontos" % [_name, points]
-	_expect(what if wrong.is_empty() else "%s, menos %s" % [what, wrong], wrong.is_empty())
-
-
-## Fica colado nele neste ponto até o aviso, e então insiste (flees zero) ou reage e anda para lá.
-## Diz se levou o golpe.
-func _cling_at(offset: Vector2, flees: Vector2) -> bool:
-	var middle := _boss.arena.get_center()
-	await _face_off(middle, middle + offset, true)
-	for _i: int in CYCLE:
-		if _boss.get("_state") == Boss.State.SNAP_WINDUP:
-			break
-		_player.global_position = _boss.global_position + offset
-		await get_tree().physics_frame
-	if flees != Vector2.ZERO:
-		await _frames(REACTION)
-		_head_to(_player.global_position + flees * 200.0)
-	while _boss.get("_state") == Boss.State.SNAP_WINDUP:
-		await _frames(1)
-	await _frames(2)
-	_release_all()
-	return _player.health < _player.max_health
-
-
-## Quanto anda, a partir dos pés do chefe, quem encosta nele por um lado.
-func _boss_edge(way: Vector2) -> float:
-	var base := (_boss.get_node("Base") as CollisionShape2D).shape as RectangleShape2D
-	var gap := base.size / 2.0 + Vector2(14.0, 14.0)
-	return minf(gap.x / maxf(absf(way.x), 0.01), gap.y / maxf(absf(way.y), 0.01))
-
-
 ## Morto de casca aberta, ele leva os cacos no último estouro.
 func _check_defeat(keys: Array) -> void:
 	await _break_open(keys)
@@ -278,6 +161,8 @@ func _check_charge() -> void:
 	for step: Vector2 in [Vector2.ZERO, Vector2(0.0, 48.0)]:
 		var hero := middle + BESIDE
 		await _face_off(middle, hero, false)
+		# Já na hora do ataque: esperando ali, ele antes levaria o golpe de quem cola no chefe.
+		_boss.set("_state_tick", Clock.tick - GameMath.ticks(_boss.approach_time))
 		var warned := await _wait_state(Boss.State.CHARGE_WINDUP, hero)
 		await _wait_state(Boss.State.CHARGE_RECOVER, hero + step)
 		var hurt := _player.health < _player.max_health

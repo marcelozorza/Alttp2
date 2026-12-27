@@ -481,12 +481,10 @@ func _draw_charges(
 
 
 ## Minimapa das salas já visitadas, no canto inferior esquerdo. O papel com elas é
-## pintado de novo quando aparece uma sala, uma fica limpa ou se abre uma porta.
-func _draw_map(
-	panel: HudPanel, chapter: Chapter, visited: int, safe: int, doors: int, lit: Rect2i
-) -> void:
-	if _mapped != [chapter, visited, safe, doors]:
-		_mapped = [chapter, visited, safe, doors]
+## pintado de novo quando aparece uma sala ou se abre uma porta.
+func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, doors: int, lit: Rect2i) -> void:
+	if _mapped != [chapter, visited, doors]:
+		_mapped = [chapter, visited, doors]
 		_minimap = Minimap.new(chapter)
 	var area := Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
 	panel.covers = [area]

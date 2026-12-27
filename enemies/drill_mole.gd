@@ -15,10 +15,17 @@ extends Boss
 ## para cima, e só então apanha, no máximo fall_damage_cap de cada vez. Depois se vira, cava
 ## outra vez e corre mais. A vida dá cinco quedas para quem aproveita bem cada uma.
 ##
+## Quem passa mais de um segundo batendo nela caída leva o golpe de quem cola no chefe
+## (enemies/cling.gd): ela varre em volta com as garras, ainda de barriga para cima, e só depois
+## se vira.
+##
 ## Até a primeira manivela, cada golpe que ela rebate, e cada patada, solta um fio de
 ## centelhas até elas.
 
-enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, ROLL, DEAD }
+enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, SNAP_WINDUP, SNAP, ROLL, DEAD }
+
+## As fases em que ela está de barriga para cima e apanha.
+const FALLEN: Array[Phase] = [Phase.BELLY, Phase.SNAP_WINDUP, Phase.SNAP]
 
 const MOUND := preload("res://art/mole_mound.res")
 const FURROW := preload("res://art/mole_furrow.res")
@@ -81,6 +88,7 @@ var _phase_tick := 0
 ## Quantas pedras já caíram nela nesta luta, e o dano levado desde a última.
 var _falls := 0
 var _fall_damage := 0
+var _belly_tick := 0
 var _run := Vector2.ZERO
 var _boulder: Boulder
 var _furrow_spot := Vector2.INF
@@ -112,22 +120,30 @@ func reset() -> void:
 
 ## Verdadeiro de barriga para cima, quando ela apanha.
 func is_down() -> bool:
-	return _phase == Phase.BELLY
+	return _phase in FALLEN
 
 
 ## Só de barriga para cima ela apanha, até o limite da queda.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _phase == Phase.DEAD or _defeated:
 		return
-	if _phase != Phase.BELLY:
+	if not is_down():
 		_refuse()
 		_point_at_cranks()
+		return
+	if _is_spent():
+		_refuse()
 		return
 	var before := health
 	_take_damage(mini(amount, fall_damage_cap - _fall_damage), kind)
 	_fall_damage += before - health
-	if health > 0 and _fall_damage >= fall_damage_cap:
+	if health > 0 and _is_spent() and _phase == Phase.BELLY:
 		_roll_over()
+
+
+## Verdadeiro quando ela já levou tudo o que aceita numa queda.
+func _is_spent() -> bool:
+	return _fall_damage >= fall_damage_cap
 
 
 ## A pedra cai em cima dela.
@@ -182,11 +198,27 @@ func _physics_process(delta: float) -> void:
 			if elapsed == FLUNG_DOWN:
 				_land_on_back()
 			if elapsed >= FLUNG_TICKS:
+				_belly_tick = Clock.tick
 				_set_phase(Phase.BELLY)
 		Phase.BELLY:
 			_bar_again()
-			if elapsed >= GameMath.ticks(belly_time):
+			if _is_fed_up():
+				_warn_snap()
+				_set_phase(Phase.SNAP_WINDUP)
+			elif Clock.tick - _belly_tick >= GameMath.ticks(belly_time):
 				_roll_over()
+		Phase.SNAP_WINDUP:
+			_face_player()
+			if elapsed >= GameMath.ticks(Cling.WARNING):
+				_snap()
+				_set_phase(Phase.SNAP)
+		Phase.SNAP:
+			_keep_player_in()
+			if elapsed >= SNAP_TICKS:
+				if _is_spent():
+					_roll_over()
+				else:
+					_set_phase(Phase.BELLY)
 		Phase.ROLL:
 			if elapsed >= ROLL_TICKS:
 				_dig_in()
@@ -195,11 +227,14 @@ func _physics_process(delta: float) -> void:
 
 ## Troca de fase. Só dormindo e caída ela barra o caminho.
 func _set_phase(phase: Phase) -> void:
+	var fallen := is_down()
 	_phase = phase
 	_phase_tick = Clock.tick
+	if phase != Phase.BELLY:
+		_cling.reset()
 	if phase == Phase.DORMANT:
 		collision_layer = Layers.SCENERY
-	else:
+	elif not (fallen and is_down()):
 		_let_pass()
 
 
@@ -316,7 +351,7 @@ func _shine(lit: bool) -> void:
 	match _phase:
 		Phase.DORMANT, Phase.SWIPE:
 			_lamp.at = LAMP_OUT
-		Phase.FLUNG, Phase.BELLY:
+		Phase.FLUNG, Phase.BELLY, Phase.SNAP_WINDUP, Phase.SNAP:
 			_lamp.at = LAMP_DOWN
 		_:
 			_lamp.at = HELMET
@@ -357,8 +392,15 @@ func _update_visuals() -> void:
 			clip = &"flung"
 		Phase.BELLY:
 			clip = &"belly"
+			elapsed = Clock.tick - _belly_tick
+		Phase.SNAP_WINDUP:
+			clip = &"snap_windup"
+			look = _drawn_look
+		Phase.SNAP:
+			clip = &"snap"
+			look = _drawn_look
 		Phase.ROLL:
 			clip = &"roll"
 	_shine(wakes)
 	art.bar_shown = _sheet_now() != MOUND
-	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)
+	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase in [Phase.WARN, Phase.SNAP_WINDUP])

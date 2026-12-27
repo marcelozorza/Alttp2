@@ -18,6 +18,9 @@ extends Boss
 ## Sem isso, a bomba recarregava a tempo de o derrubar de novo antes de todo
 ## ataque, e ele caía em 15 s sem dar um golpe.
 ##
+## De joelhos ele só não anda nem ataca: quem fica mais de um segundo batendo leva o golpe de quem
+## cola nele (enemies/cling.gd), dado dali mesmo. A armadura que se refaria no meio dele espera.
+##
 ## Os ataques são os do chefe comum (enemies/boss.gd), avisados em amarelo: a
 ## pancada do martelo, que solta a onda de choque, e a investida. A sala do
 ## trono tem duas telas de altura: a onda corre até o canto mais longe, a
@@ -82,6 +85,8 @@ var _charge_ticks := 0
 var _knelt_tick := -1
 ## Lado por que ele dá a volta na coluna: 1, -1, ou 0 sem coluna no caminho.
 var _detour := 0
+## Se o golpe de quem cola nele saiu com ele de joelhos.
+var _snaps_kneeling := false
 
 
 func reset() -> void:
@@ -93,6 +98,7 @@ func reset() -> void:
 	_stagger_until_tick = -1
 	_ember_until_tick = -1
 	_detour = 0
+	_snaps_kneeling = false
 	tall_waves = false
 
 
@@ -128,17 +134,27 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_refuse()
 		return
 	var damage := mini(amount, exposed_damage_cap - _exposed_damage)
+	if damage == 0:
+		_refuse()
+		return
 	_exposed_damage += damage
 	_take_damage(damage, kind)
-	if health > 0 and _exposed_damage >= exposed_damage_cap:
+	if health > 0 and _is_worn_out() and _state not in [State.SNAP_WINDUP, State.SNAP]:
 		_reforge()
+
+
+## Verdadeiro sem a armadura e já com todo o dano da vez.
+func _is_worn_out() -> bool:
+	return not _shell and _exposed_damage >= exposed_damage_cap
 
 
 func _physics_process(delta: float) -> void:
 	if _state == State.DEAD or _defeated:
 		return
 	tall_waves = is_enraged()
-	if is_staggered():
+	if is_staggered() and _state == State.CHARGE_RECOVER:
+		_snaps_kneeling = _update_snap()
+	if is_staggered() and _state == State.CHARGE_RECOVER:
 		# De joelhos: não anda nem ataca, só perde a velocidade que tinha.
 		_state_tick = Clock.tick
 		velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
@@ -163,6 +179,17 @@ func _physics_process(delta: float) -> void:
 			_drop_blade()
 
 
+## Depois do golpe de quem cola nele, a armadura que esperava se refaz, ou ele segue de joelhos.
+func _after_snap() -> void:
+	_snaps_kneeling = false
+	if _is_worn_out():
+		_reforge()
+	elif is_staggered():
+		_enter(State.CHARGE_RECOVER)
+	else:
+		super()
+
+
 ## No aviso da investida, a poeira sai de trás dele e se afasta, contra o lado para onde ele
 ## vai. A primeira e a terceira são as das botas que fincam, com o som.
 func _scrape() -> void:
@@ -174,6 +201,7 @@ func _scrape() -> void:
 func _break_armor() -> void:
 	_break_shell(&"iron_break")
 	_exposed_damage = 0
+	_cling.reset()
 	_stagger_until_tick = Clock.tick + GameMath.ticks(stagger_time)
 	FallingHazard.clear(get_tree())
 	_enter(State.CHARGE_RECOVER)
@@ -312,6 +340,9 @@ func _show(
 ) -> void:
 	if clip == &"slam_windup" and _state_tick - _knelt_tick <= 1:
 		clip = &"rise_windup"
+	elif _snaps_kneeling and _state in [State.SNAP_WINDUP, State.SNAP]:
+		clip = &"kneel_snap_windup" if _state == State.SNAP_WINDUP else &"kneel_snap"
+		_knelt_tick = Clock.tick
 	if is_ember() and not warning:
 		color = EMBER_FLASH
 		var left_hot := float(_ember_until_tick - Clock.tick) / GameMath.ticks(ember_time)

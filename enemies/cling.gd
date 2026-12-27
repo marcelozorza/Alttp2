@@ -6,8 +6,9 @@ extends RefCounted
 ## qualquer lado e também no ar. Passado PATIENCE, o chefe deve avisar por WARNING e golpear essa
 ## mesma região: não há ponto de onde se bate sem risco, e quem reage ao aviso sai dela andando.
 ##
-## A regra é igual para todos. Hoje a usam os chefes que partem de enemies/boss.gd com
-## snaps_back ligado.
+## A regra é igual para todos os chefes, e o golpe de cada um está em enemies/boss.gd. A conta só
+## corre com o chefe em descanso (um golpe de cada vez), e o aviso que começou sempre acaba em
+## golpe: o que mais ele fosse fazer na hora espera.
 
 ## Segundos que ele deixa o Giorgino bater antes de armar o golpe.
 const PATIENCE := 1.0

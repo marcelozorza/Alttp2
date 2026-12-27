@@ -18,7 +18,7 @@
 # - music: a faixa de cada lugar do jogo e o ponto de repetição de cada uma.
 # - plate: nas três salas de botão verde com ventilador, quem corre sem o vento não chega.
 # - floors: as passagens que não são porta: escadaria, escada e queda entre andares.
-# - map: a patinha de sala limpa nos dois mapas, nas oito dungeons, e os andares da torre.
+# - map: nas oito dungeons, nada tapa nada no mapa da pausa, e os andares da torre.
 # - sfx: cada efeito com receita, arquivo e quem o peça, o lado e o volume do que está
 #   fora da tela, e o que se ouve em cada mecanismo.
 # - boomerang, fan, ears, leash e upgrades: cada item, na bancada dele.
@@ -27,6 +27,7 @@
 # - reveal: o que abre se vê abrir. Fora da tela, a câmera vai mostrar a grade e volta.
 # - pursuit: por onde os inimigos comuns chegam ao Giorgino, na bancada deles.
 # - guardians: os chefes das dungeons 0 a 3, na sala de cada um.
+# - cling: o golpe em quem cola no chefe, nos nove, na sala de cada um.
 # - kennel, windmill, gargoyle, mine e keep: as dungeons 4 a 8 e seus chefes.
 # - route: o piloto automático joga as dungeons 1 a 8 de baú em baú, pelos
 #   botões. full_run: o jogo inteiro, do Novo jogo à tela de vitória.

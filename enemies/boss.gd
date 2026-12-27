@@ -21,8 +21,8 @@ extends Creature
 ## alcança. Em quem foge para longe ou se esconde no vão da porta, ele repete a pancada.
 ## O golpe dele também não joga o personagem para fora da sala.
 ##
-## Com snaps_back ligado, quem fica mais de um segundo onde a espada o alcança leva um golpe, com
-## meio segundo de aviso (enemies/cling.gd). Ele larga o que fazia, menos um ataque, e depois
+## Quem fica mais de um segundo onde a espada o alcança leva um golpe, com meio segundo de aviso
+## (enemies/cling.gd). Vale para todo chefe. Ele larga o que fazia, menos um ataque, e depois
 ## continua de onde estava.
 ##
 ## Não há dano por contato. Encostar nele só troca momento pela física, e ele
@@ -72,8 +72,10 @@ const WAKE_LEAD := 28
 const STRIDE_TICKS := 16
 ## Ticks do golpe de quem cola nele e da volta ao passo.
 const SNAP_TICKS := 24
-## Velocidade, em pixels por segundo, com que esse golpe joga o personagem para longe.
+## Velocidade, em pixels por segundo, com que esse golpe joga o personagem para longe, e até onde
+## ele chega com ela, em pixels. Com um buraco nesse caminho, o golpe fere sem empurrar.
 const SNAP_PUSH_SPEED := 360.0
+const SNAP_PUSH_REACH := 48.0
 
 ## Faixa da luta, em audio/music/.
 @export var music := &"boss_early"
@@ -133,9 +135,7 @@ const SNAP_PUSH_SPEED := 360.0
 ## Ligado, a onda corre até a parede mais longe, quem está fora do alcance da investida
 ## leva outra pancada no lugar dela, e nenhum golpe joga o personagem para fora da sala.
 @export var fills_arena := false
-## Ligado, ele golpeia quem fica colado nele (enemies/cling.gd).
-@export var snaps_back := false
-## Dano desse golpe.
+## Dano do golpe de quem cola nele (enemies/cling.gd).
 @export_range(1, 10, 1) var snap_damage := 2
 
 ## Interior da sala, em coordenadas globais. A base do chefe nunca sai dele,
@@ -327,10 +327,7 @@ func _update_state() -> void:
 		_regrow(_regrow_ticks_left())
 	if _state != State.SNAP:
 		_face_player()
-	if snaps_back and _state in CALM and _cling.watch(Player.find(get_tree()), _base):
-		_approached = now - _state_tick if _state == State.APPROACH else 0
-		_enter(State.SNAP_WINDUP)
-	if now - _state_tick < _state_ticks():
+	if _update_snap() or now - _state_tick < _state_ticks():
 		return
 	match _state:
 		State.DORMANT, State.SLAM_RECOVER, State.CHARGE_RECOVER:
@@ -347,12 +344,32 @@ func _update_state() -> void:
 			_charge()
 		State.CHARGE:
 			_enter(State.CHARGE_RECOVER)
-		State.SNAP_WINDUP:
-			_snap()
-			_enter(State.SNAP)
-		State.SNAP:
-			_enter(State.APPROACH)
-			_state_tick -= _approached
+
+
+## Conta a paciência com quem cola nele, avisa, golpeia e volta ao que fazia. Diz se ele está
+## nisso.
+func _update_snap() -> bool:
+	var elapsed := Clock.tick - _state_tick
+	if _state in CALM and _is_fed_up():
+		_approached = elapsed if _state == State.APPROACH else 0
+		_enter(State.SNAP_WINDUP)
+	elif _state == State.SNAP_WINDUP and elapsed >= _state_ticks():
+		_snap()
+		_enter(State.SNAP)
+	elif _state == State.SNAP and elapsed >= _state_ticks():
+		_after_snap()
+	return _state in [State.SNAP_WINDUP, State.SNAP]
+
+
+## Um tick de descanso com o relógio de quem cola correndo. Diz se a paciência acabou.
+func _is_fed_up() -> bool:
+	return _cling.watch(Player.find(get_tree()), _base)
+
+
+## Depois do golpe, a aproximação segue de onde parou.
+func _after_snap() -> void:
+	_enter(State.APPROACH)
+	_state_tick -= _approached
 
 
 ## Ticks que o estado de agora dura.
@@ -452,14 +469,34 @@ func _check_charge_hit() -> void:
 		_charge_landed = true
 
 
+## O aviso desse golpe, para quem não usa os estados daqui.
+func _warn_snap() -> void:
+	_face_player()
+	Sfx.play(snap_warning_sound, self)
+
+
 ## O golpe de quem cola nele: pega quem ainda está onde a espada o alcança, de qualquer lado, e o
 ## joga para longe.
 func _snap() -> void:
 	Sfx.play(snap_sound, self)
 	var player := Player.find(get_tree())
-	if Cling.reaches(player, _base):
-		player.take_hit(snap_damage, _look)
+	if not Cling.reaches(player, _base):
+		return
+	player.take_hit(snap_damage, _look)
+	if _is_firm_behind(player):
 		player.add_impact_velocity(_look * SNAP_PUSH_SPEED - player.velocity)
+
+
+## Se o chão é firme de onde o personagem está até onde o empurrão o leva.
+func _is_firm_behind(player: Player) -> bool:
+	var chapter := Chapter.find(get_tree())
+	if not chapter:
+		return true
+	for share: float in [0.0, 0.5, 1.0]:
+		var spot := player.global_position + _look * SNAP_PUSH_REACH * share
+		if chapter.map.is_pit(ChapterMap.cell_of(spot)):
+			return false
+	return true
 
 
 ## O corpo começa a se levantar, e a poeira de quem estava parado faz tempo sobe.

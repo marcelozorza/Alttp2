@@ -28,7 +28,9 @@ extends Boss
 ##
 ## Até 2026-12-26 o chefe era um cão de guarda, e o frisbee na cara dele o derrubava.
 ##
-## Usa os estados do chefe comum, menos os da pancada no chão, que ela não dá.
+## Usa os estados do chefe comum, menos os da pancada no chão, que ela não dá. Quem cola nela
+## quase sempre leva a investida antes de um segundo, e o golpe de perto sobra para quem a
+## persegue entre uma e outra.
 
 ## Ticks de corrida antes de contar a batida na parede.
 const CRASH_GRACE_TICKS := 4
@@ -120,14 +122,17 @@ func _heart() -> Vector2:
 func _update_state() -> void:
 	var moved := global_position - _last_position
 	_last_position = global_position
-	_face_player()
-	var elapsed := Clock.tick - _state_tick
-	var over := elapsed >= _state_ticks()
+	if _state != State.SNAP:
+		_face_player()
 	var socket := DiscSocket.holding(self)
 	if socket and socket.ticks_left() > 0 and not is_charmed():
 		_open_up(socket)
 	elif Clock.tick == _charm_until_tick:
 		_start_retreat()
+	if _update_snap():
+		return
+	var elapsed := Clock.tick - _state_tick
+	var over := elapsed >= _state_ticks()
 	match _state:
 		State.DORMANT:
 			if over:
