@@ -36,7 +36,7 @@ const MAX_SEED := 999999
 const MAX_ATTEMPTS := 100
 ## Itens que a seed pode embaralhar entre as dungeons, se estiverem em algum
 ## baú da distribuição linear: as ferramentas e as melhorias.
-## A espada forte não abre nada e vai com os corações.
+## A espada x2 e a x3 não abrem nada e vão com os corações.
 const PROGRESSION := [
 	Item.Id.BOMB,
 	Item.Id.FIRE,

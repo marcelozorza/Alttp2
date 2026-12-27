@@ -43,8 +43,9 @@ const STANDS := 6.0
 const BODY_RADIUS := 14.0
 ## Tick de um golpe que nunca aconteceu.
 const NEVER := -1000
-## Multiplicador de dano da espada forte.
-const STRONG_MULTIPLIER := 1.5
+## Vezes o dano da espada comum em cada grau: ela, a x2 e a x3. O selo diz x2 e x3, como o das
+## outras melhorias, e Marcelo aprovou o dano menor que o número (2026-12-27).
+const POWER: Array[float] = [1.0, 1.5, 2.0]
 ## Onde fica o estalo, do eixo (0) ao meio do corpo atingido (1).
 const CONTACT := 0.8
 ## Comprimento da lâmina para fora do corpo, em pixels. Era 24 na estocada, e
@@ -84,10 +85,10 @@ const CONTACT := 0.8
 
 ## Frente do último golpe. O golpe comum empurra para ela.
 var direction := Vector2.DOWN
-## Espada forte: metade a mais de dano (pedido de Marcelo em 2026-11-13). A
-## vida dos inimigos é inteira, então um golpe sim, um não, vale 1 a mais: a
+## O grau da espada, de 1 a 3 (Item.sword_grade), que decide o dano (POWER) e o desenho dela. A
+## vida dos inimigos é inteira, então com a x2 um golpe sim, um não, vale 1 a mais: a
 ## cada dois golpes saem 3 de dano no lugar de 2.
-var strong := false
+var grade := 1
 ## Tick do último ataque pedido com a espada travada.
 var denied_tick := NEVER
 ## Para que lado ele segura a espada recuada, ou zero. É onde a carga aparece, e
@@ -283,7 +284,7 @@ func _angle_at(elapsed: int) -> float:
 ## carregado), e a vida dos inimigos é inteira: o golpe causa a parte inteira,
 ## e a fração fica guardada para o golpe seguinte.
 func _next_strike(multiplier: float) -> void:
-	_damage_debt += damage * multiplier * (STRONG_MULTIPLIER if strong else 1.0)
+	_damage_debt += damage * multiplier * POWER[grade - 1]
 	_strike_damage = floori(_damage_debt)
 	_damage_debt -= _strike_damage
 

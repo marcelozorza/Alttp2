@@ -1,7 +1,7 @@
 class_name KeepData
-## Dados da dungeon 8, o Castelo final, a das Orelhas x2, do Fogo x3 e da Bomba x3, e a última
-## do jogo. O mapa traz só a geometria e as vagas de bloqueios e de baús, na legenda de
-## ChapterMap.
+## Dados da dungeon 8, o Castelo final, a das Orelhas x2, do Fogo x3, da Bomba x3 e da Espada
+## x3, e a última do jogo. O mapa traz só a geometria e as vagas de bloqueios e de baús, na
+## legenda de ChapterMap.
 ##
 ## Refeito em 2026-12-24 ("A muralha, o fosso e o trono"). A sala do trono fica no meio, e tudo
 ## dá a volta nela em dois anéis. O eixo é um só: a entrada, o portão do salão, a porta do rei
@@ -29,8 +29,9 @@ class_name KeepData
 ##   Fogo x3 ao lado do gelo eterno que ele derrete.
 ## - Pelo gelo eterno da cela, a passarela: a câmara fria e a ilha da Bomba x3, ao lado da
 ##   muralha de ferro da chave K. Daí o voo de oito casas, da placa à grade verde.
-## - Ao norte, atrás do trono, a guarda do rei, em três levas, e o cofre da chave grande, que
-##   pede as três em seguida. A Bomba x3 abre também a torrinha do coração, na ponte.
+## - Ao norte, atrás do trono, a guarda do rei: a Espada x3 no meio da sala, que se fecha em
+##   três levas. Depois, o cofre da chave grande, que pede as Orelhas, o Fogo e a Bomba em
+##   seguida. A Bomba x3 abre também a torrinha do coração, na ponte.
 ## De volta, o guizo roxo do norte abre o caminho rente à parede do trono até o terraço do rei.
 ## O Fogo x3 derrete o gelo, e a chave grande abre a porta do Rei de Ferro
 ## (enemies/iron_king.gd). A armadura dele só quebra com a Bomba x3.
@@ -41,7 +42,7 @@ const MAP := [
 	"                        #..................####.............c####..............#........##..#####....#######",
 	"                        #..................####.._........_..####..##......##..#........##..#####.s..#######",
 	"                        #.........w..........l...............####..##......##..#...i....##..`````....#.....#",
-	"                        #....w...............l...............####..............#........qq..`````....#..G..#",
+	"                        #....w...............l.......L.......####..............#........qq..`````....#..G..#",
 	"                        #..................####...............l........u.......p......w.qq..`````....r.....#",
 	"                        ######88###############...............l................p........qq..`````....r.....#",
 	"                        ######88###############.._........_..####..............#........qq..`````....#.....#",
@@ -170,6 +171,7 @@ const ITEMS := {
 	"I": Item.Id.FIERCE_FIRE,
 	"J": Item.Id.HEAVY_BOMB,
 	"K": Item.Id.KEY,
+	"L": Item.Id.FIERCE_SWORD,
 }
 
 ## Ferramentas com que o Giorgino chega.
@@ -196,6 +198,7 @@ const SAME_MAPS := [
 	"c271af6ade1633348721abd51a8a2f83",
 	"5f0da55f32ab0583d6941a6f72bc0a4f",
 	"d8b27843d2f6e5e3227eb132d4de20c0",
+	"cd06c806bf7e53436f8d0b614d3cbeb7",
 ]
 
 ## Levas da sala da guarda do rei, pela casa de cima à esquerda da sala.

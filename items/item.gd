@@ -25,10 +25,11 @@ class_name Item
 ## rachada com tábua, que a bomba comum só faz tremer. Ela fica no fim da
 ## lista porque o número de cada item é o bit dele nos salvamentos.
 ##
-## A espada forte (2026-11-13) é a melhoria da espada: metade a mais de dano
-## (ver Sword.strong). Não abre nada, então fica fora da lógica das sementes.
+## A espada forte (2026-11-13) é a melhoria da espada: metade a mais de dano. A x3
+## (2026-12-27), do castelo final, dá o dobro da comum (ver Sword.POWER). Elas não abrem nada,
+## então ficam fora da lógica das sementes. A espada comum não é um item: ele chega com ela.
 ##
-## O castelo final dá três melhorias (Marcelo, 2026-12-27): as Orelhas x2, que voam por cima
+## O castelo final dá mais três melhorias (Marcelo, 2026-12-27): as Orelhas x2, que voam por cima
 ## do buraco negro (world/hole_field.gd), o Fogo x3, que derrete o gelo eterno, e a Bomba x3,
 ## que abre a muralha de ferro e parte a armadura do Rei de Ferro. Elas tomam o lugar da
 ## coleira de fusão, que combinava dois botões: as Orelhas x2 ficam com o número dela, e a
@@ -54,6 +55,7 @@ enum Id {
 	STRONG_EARS,
 	FIERCE_FIRE,
 	HEAVY_BOMB,
+	FIERCE_SWORD,
 }
 
 ## Itens que ficam para sempre e entram na lógica como bits: as ferramentas,
@@ -74,6 +76,7 @@ const PERMANENT := [
 	Id.STRONG_EARS,
 	Id.FIERCE_FIRE,
 	Id.HEAVY_BOMB,
+	Id.FIERCE_SWORD,
 ]
 ## Os graus de cada ferramenta que melhora, do primeiro ao último.
 const GRADES := {
@@ -81,6 +84,7 @@ const GRADES := {
 	Id.FIRE: [Id.FIRE, Id.STRONG_FIRE, Id.FIERCE_FIRE],
 	Id.SPRING: [Id.SPRING, Id.STRONG_SPRING],
 	Id.EARS: [Id.EARS, Id.STRONG_EARS],
+	Id.STRONG_SWORD: [Id.STRONG_SWORD, Id.FIERCE_SWORD],
 }
 
 
@@ -109,9 +113,16 @@ static func base_of(id: int) -> int:
 	return id
 
 
-## Quantas vezes o item vale a ferramenta dele: 1, 2 ou 3.
+## Quantas vezes o item vale a ferramenta dele: 1, 2 ou 3. O primeiro grau da espada que se
+## acha já é o x2.
 static func grade(id: int) -> int:
-	return GRADES.get(base_of(id), [id]).find(id) + 1
+	var base := base_of(id)
+	return GRADES.get(base, [id]).find(id) + (2 if base == Id.STRONG_SWORD else 1)
+
+
+## O grau da espada de quem tem estas ferramentas: 1 é a comum.
+static func sword_grade(tools: int) -> int:
+	return grade(shown(tools, Id.STRONG_SWORD)) if has(tools, Id.STRONG_SWORD) else 1
 
 
 ## O que um item vale para quem tem estas ferramentas: o primeiro grau que ainda falta, seja

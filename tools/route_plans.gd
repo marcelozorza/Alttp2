@@ -446,8 +446,10 @@ const KEEP := [
 	["chest", "K"],
 	# O coração da torrinha da ponte, que a Bomba x3 abre.
 	["chest", "H"],
-	# A placa e o voo de oito casas até a grade verde, e o cofre.
+	# A placa e o voo de oito casas até a grade verde, a Espada x3 no meio da guarda
+	# do rei, e o cofre.
 	["go", Vector2i(70, 19)],
+	["chest", "L"],
 	["chest", "G"],
 	# De volta: o guizo roxo abre o caminho rente ao trono, até o terraço do rei.
 	["throw", Vector2i(70, 15), UP],

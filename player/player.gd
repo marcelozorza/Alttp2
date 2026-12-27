@@ -151,7 +151,11 @@ var _freeze_until_tick := 0
 var _invincible_until_tick := 0
 ## Tick em que o aviso de vida baixa toca. Zero quando não há aviso à espera.
 var _low_health_tick := 0
-var _tools := 0
+## Os itens dele, nos bits de Item.
+var _tools := 0:
+	set(bits):
+		_tools = bits
+		sword.grade = Item.sword_grade(bits)
 ## O buraco da queda em curso, e onde o Giorgino volta dela.
 var _pit := Pit.COMMON
 var _fall_back := Vector2.ZERO
@@ -386,14 +390,12 @@ func _attack() -> void:
 		return
 	if state == State.RUN:
 		_enter(State.WALK)
-	sword.strong = has_tool(Item.Id.STRONG_SWORD)
 	sword.attack(facing)
 	Sfx.play(&"sword_swing")
 	_freeze_until_tick = Clock.tick + GameMath.ticks(attack_freeze_time)
 
 
 func _charged_attack() -> void:
-	sword.strong = has_tool(Item.Id.STRONG_SWORD)
 	sword.charged_attack(facing)
 	Sfx.play(&"sword_charged")
 	_freeze_until_tick = Clock.tick + GameMath.ticks(sword.charged_time())

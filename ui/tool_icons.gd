@@ -37,6 +37,7 @@ const CLIPS := {
 	Item.Id.SPRING: &"spring",
 	Item.Id.STRONG_SPRING: &"spring",
 	Item.Id.STRONG_SWORD: &"sword",
+	Item.Id.FIERCE_SWORD: &"sword",
 	Item.Id.FAN: &"fan",
 	Item.Id.HEART: &"heart",
 	Item.Id.KEY: &"key",
@@ -57,6 +58,7 @@ const SEALS := {
 	Item.Id.STRONG_EARS: &"x2",
 	Item.Id.FIERCE_FIRE: &"x3",
 	Item.Id.HEAVY_BOMB: &"x3",
+	Item.Id.FIERCE_SWORD: &"x3",
 }
 
 

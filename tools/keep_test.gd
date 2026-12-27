@@ -223,8 +223,9 @@ func _check_boss() -> void:
 	await _check_king_in_view(king)
 	var cycles := 0
 	var rage_seen := false
-	while king.health > 0 and cycles < 6:
+	while king.health > 0 and cycles < 12:
 		cycles += 1
+		_player.health = _player.max_health
 		await _go(Vector2i(48, 27), Vector2.UP, RELOAD)
 		var before := king.health
 		if cycles == 1:
@@ -238,7 +239,7 @@ func _check_boss() -> void:
 			)
 		# O foguete sai de cima ou de baixo dele, na mesma coluna.
 		var broke := false
-		for _try: int in 3:
+		for _try: int in 8:
 			var side := _free_side(king)
 			await _place(king.global_position + side * 110.0 + Vector2(0.0, -12.0), -side, 2)
 			await _tap([&"item_x"])
@@ -282,8 +283,8 @@ func _check_boss() -> void:
 			await _check_throne_room(king)
 	print("  chefe: vencido em %d ciclos" % cycles)
 	_expect("chefe: com metade da vida, ele se enfurece", rage_seen)
-	# 24 de vida e no máximo 6 por vez sem a armadura: 4 ciclos (balanceamento
-	# de 2026-12-04; eram 18 de vida e 3 ciclos).
+	# 64 de vida e no máximo 8 por vez sem a armadura: 8 ciclos. Eram 24, 6 e 4 até Marcelo pedir
+	# o dobro de golpes, com a Espada x3 na mão (2026-12-27).
 	var expected := ceili(float(king.max_health) / king.exposed_damage_cap)
 	_expect("chefe: vencido em %d ciclos" % expected, king.health <= 0 and cycles == expected)
 

@@ -66,7 +66,7 @@ const PILLAR_TURNS: Array[int] = [1, 2, 3]
 ## Segundos de joelhos depois que a armadura parte, sem atacar.
 @export_range(0.5, 10.0, 0.5) var stagger_time := 3.5
 ## Dano máximo por vez sem a armadura.
-@export_range(1, 60, 1) var exposed_damage_cap := 6
+@export_range(1, 60, 1) var exposed_damage_cap := 8
 ## Segundos em brasa depois que a armadura se refaz, em que nada a parte.
 @export_range(0.0, 10.0, 0.5) var ember_time := 4.0
 ## Duração máxima da investida, em segundos. A mínima é charge_time.

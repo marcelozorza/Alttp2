@@ -63,7 +63,7 @@ const NAMES := {
 	Item.Id.FAN: "Ventarola",
 	Item.Id.EARS: "Orelhas de voo",
 	Item.Id.LEASH: "Guia retrátil",
-	Item.Id.STRONG_SWORD: "Espada x2",
+	Item.Id.STRONG_SWORD: "Espada",
 }
 
 var _canvas: Control
