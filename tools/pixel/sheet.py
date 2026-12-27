@@ -184,11 +184,12 @@ class Sheet:
         return sdf.render(drawn, self.size, self.foot, yaw=yaw, **self.options)
 
     def _trimmed(self, images):
-        """Corta a sobra em volta de todos os quadros, sem sair da grade."""
+        """Corta a sobra em volta de todos os quadros, sem sair da grade. Fica ao menos um pixel
+        vazio de cada lado: um risco no ar, sem contorno, pareceria cortado na borda."""
         used = np.any([image[..., 3] > 0 for image in images], axis=0)
         ys, xs = np.nonzero(used)
-        left, top = xs.min() // 3 * 3, ys.min() // 3 * 3
-        right, bottom = -(-(xs.max() + 1) // 3) * 3, -(-(ys.max() + 1) // 3) * 3
+        left, top = (max(0, (v.min() - 1) // 3 * 3) for v in (xs, ys))
+        right, bottom = (min(size, -(-(v.max() + 2) // 3) * 3) for v, size in zip((xs, ys), self.size))
         if xs.min() == 0 or ys.min() == 0 or xs.max() + 1 == self.size[0] or ys.max() + 1 == self.size[1]:
             print(f"  aviso: {self.name} não coube na folga")
         self.size = (int(right - left), int(bottom - top))

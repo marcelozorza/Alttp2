@@ -60,6 +60,8 @@ var _last_firm := Vector2.INF
 ## nada se o mapa não tem buraco nem gelo. drops é o DROPS dos dados.
 static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleField:
 	var field := HoleField.new()
+	# Antes do free de baixo, que leva junto só o que já é filho.
+	field.add_child(field._body)
 	field.landings = rooms.drop_landings(map, drops)
 	for cell: Vector2i in map.find_all(MapLegend.BLACK_HOLE):
 		field.black_cells[cell] = true
@@ -74,7 +76,6 @@ static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleFiel
 	field._body.collision_layer = Layers.HOLE
 	field._body.collision_mask = 0
 	MapWalls.build(map.cells.filter(map.is_pit), field._body)
-	field.add_child(field._body)
 	return field
 
 

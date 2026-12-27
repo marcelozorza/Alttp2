@@ -9,8 +9,9 @@ import numpy as np
 
 from .. import fx, palette
 from ..palette import INK
-from ..sdf import LIGHT, Material, rotation
-from .common import beast_leg, claws, cracked, eyes, figure, flap, fur, gait, inside, joint, squash
+from ..sdf import LIGHT, PITCH, Material, rotation
+from ..snap import Snap, sweep, tremble, whirl
+from .common import beast_leg, claws, cracked, eyes, figure, flap, fur, gait, inside, joint, seen_at, squash
 
 TAU = math.tau
 MOUTH = Material("red", shift=-0.16, contrast=0.3)
@@ -81,10 +82,15 @@ def _shed_straw(width, height, t, seed, count=15):
     return image
 
 
-def scarecrow(clip, t, lit=True, aside=False):
+# O giro em quem fica colado nele (ver snap.py), com um braço para cada lado.
+WHIRL = Snap(-15.0, (99.0, 82.0), whirl)
+
+
+def scarecrow(clip, t, lit=True, aside=False, yaw=0.0):
     """Espantalho num poste, de chapéu torto. Aceso, tem brasa no chapéu e nas
     mãos. Apagado, solta fumaça. aside diz se ele é visto de lado: a chama é desenhada em
-    duas dimensões, e o vento da investida só a deita nessa vista."""
+    duas dimensões, e o vento da investida só a deita nessa vista. yaw é de onde a câmera o vê
+    no giro."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.08)
@@ -95,6 +101,8 @@ def scarecrow(clip, t, lit=True, aside=False):
     wind = 0.0
     # No aviso dela: a estaca vergada, com a ponta no lugar, e a aba do chapéu na cara.
     bent, hood = False, 0.0
+    # No giro: quanto o tronco se torce em volta do poste, em graus. A cara não vai com ele.
+    spin = 0.0
     left, right = (-36.0, 50.0, 10.0), (36.0, 50.0, 10.0)
     if clip == "walk":
         # Dois pulos por volta, cada um tombado para um lado. O chapéu, os braços e os trapos
@@ -140,6 +148,21 @@ def scarecrow(clip, t, lit=True, aside=False):
         # olhos vazios e só uma brasa no chapéu e nas mãos.
         left, right, lean = (-25.0, 36.0, 6.0), (25.0, 36.0, 6.0), 7.0 + wave * 0.6
         slump, head_roll, fire = 8.0 + wave * 0.5, 27.0, 0.36 + wave * 0.05
+    elif clip in ("snap_windup", "snap"):
+        # Ele se enrola no poste, com os dois braços do lado direito da tela e a palha dos punhos
+        # chocalhando, e se solta num giro só, de braços abertos.
+        side = 1.0 if yaw < 90.0 else -1.0
+        if clip == "snap_windup":
+            shake = tremble(t) * 2.0
+            far, near = seen_at(66.0, -80.0 + shake, 92.0, yaw) / 1.08, seen_at(44.0, -42.0 - shake, 80.0, yaw) / 1.08
+            spin, roll, head_roll, hang = side * 42.0, side * -7.0, 5.0 + side * 9.0, 0.12 + shake * 0.06
+        else:
+            way = math.radians(WHIRL.swing(t, yaw)[0][0])
+            far = rotation(0, yaw, 0).T @ np.array([math.cos(way) * 72.0, 40.0, math.sin(way) * 72.0])
+            near = far * (-1.0, 1.0, -1.0)
+            spin = math.degrees(math.atan2(-side * far[2], side * far[0]))
+            sink, slump, hang = 24.0, 3.0, 0.55
+        left, right = (inside(hand, (0, hop - sink, 0), (lean, spin, roll)) for hand in ((near, far) if side > 0 else (far, near)))
     elif clip == "reel":
         # O golpe que o derrota: os braços voam, e a cabeça vai para trás.
         left, right, lean, hop, head_roll = (-46.0, 124.0, -14.0), (46.0, 124.0, -14.0), -20.0, 5.0, -18.0
@@ -168,7 +191,7 @@ def scarecrow(clip, t, lit=True, aside=False):
         base = top - rotation(lean) @ (0, 60.0, 0)
         root = top - rotation(lean) @ (0, 29.0, 0)
         stake = [inside(foot * (1 - u) ** 2 + root * 2 * u * (1 - u) + top * u**2, base, (lean, 0, roll)) for u in BEND]
-    with m.push(tuple(base), (lean, 0, roll)):
+    with m.push(tuple(base), (lean, spin, roll)):
         m.limb((0, 56.0, 0), (0, 80.0, 0), 3.52, 3.4, WOOD)
         for k, y in enumerate((18.0, 33.0)):
             if bent:
@@ -190,7 +213,9 @@ def scarecrow(clip, t, lit=True, aside=False):
         m.limb((3.0, 68.0 - dig * 4.0, 13.4), trail(0.0, 7.0, 3.0) + (5.0 + hang * 4.0 + wind * 8.0, 58.0 - dig * 3.0 + hang * 7.0, 14.0 + hang * 5.0), 1.6, 1.0, BURLAP)
         for hand, side in ((left, -1), (right, 1)):
             shoulder = np.array([side * 16.0, 99.0 - slump, 0])
-            elbow, end = joint(shoulder, hand, 26.0, 25.0, (side * 1.0, -0.2, -0.6))
+            # No giro, os braços de pano esticam.
+            long = max(1.0, float(np.linalg.norm(hand - shoulder)) / 50.0) if clip == "snap" else 1.0
+            elbow, end = joint(shoulder, hand, 26.0 * long, 25.0 * long, (side * 1.0, -0.2, -0.6))
             m.limb(shoulder, elbow, 7.4, 6.4, CLOTH, blend=3)
             m.limb(elbow, end, 6.4, 7.8, CLOTH, blend=2)
             away = (end - elbow) / np.linalg.norm(end - elbow)
@@ -218,7 +243,7 @@ def scarecrow(clip, t, lit=True, aside=False):
             a = i / 12 * TAU
             tip = trail(a, 5.0, 3.0) + (math.sin(a) * (16.0 + hang * 3.0), 97.0 - slump - (i % 2) * 5.0 + hang * 9.0, 1.0 + math.cos(a) * (13.0 + hang * 3.0))
             m.limb((0, 107.0 - slump, 0), tip, 6.0, 1.2, BURLAP, blend=1)
-        with m.push((0, 114.0 - slump - press * 4.0, 3.0 + dig * 4.0), (-lean * 0.7 + slump + press * 7.0 - hang * 6.0 + hood * 9.0, 0, head_roll)):
+        with m.push((0, 114.0 - slump - press * 4.0, 3.0 + dig * 4.0), (-lean * 0.7 + slump + press * 7.0 - hang * 6.0 + hood * 9.0, -spin, head_roll)):
             face = SHADED if hood else FACE
             m.ball((0, 0, 0), (11.4, 12.4, 11.0), face)
             m.limb((0, -4.0, 2.0), (0, -9.0, 4.0), 8.6, 5.4, face, blend=2)
@@ -286,11 +311,11 @@ SPIKES = ((46.0, -9.0, 5.0), (38.0, -12.0, 6.4), (29.0, -12.6, 6.8), (20.0, -10.
 WING_STRIPS = 17
 
 
-def _wing(m, side, root, wrist, tips, skin, claw=(2.0, 10.0, 1.0), deep=-1.0):
+def _wing(m, side, root, wrist, tips, skin, claw=(2.0, 10.0, 1.0), deep=-1.0, thick=1.8):
     """Asa de morcego: braço, garra, quatro dedos e a membrana recortada entre eles, em
-    tiras. O número delas não muda com a pose, para a passagem de uma para outra. claw diz
-    para onde a garra do punho aponta, e deep, quanto a membrana entra no corpo, embaixo do
-    ombro."""
+    tiras. O número delas não muda com a pose, para a passagem de uma para outra, e thick é a
+    grossura: esticadas, elas só se encostam mais grossas. claw diz para onde a garra do punho
+    aponta, e deep, quanto a membrana entra no corpo, embaixo do ombro."""
     root, wrist = np.array(root, float), np.array(wrist, float)
     tips = [np.array(p, float) for p in tips]
     m.limb(root, wrist, 4.6, 3.2, SKIN_DARK)
@@ -304,7 +329,7 @@ def _wing(m, side, root, wrist, tips, skin, claw=(2.0, 10.0, 1.0), deep=-1.0):
             u = k / WING_STRIPS
             a, b = a0 * (1 - u) + a1 * u, b0 * (1 - u) + b1 * u
             b = b + (a - b) * 0.24 * math.sin(u * math.pi)
-            m.limb(a + (b - a) * 0.04, b, 1.8, 1.8, skin, blend=1.6)
+            m.limb(a + (b - a) * 0.04, b, thick, thick, skin, blend=1.6)
 
 
 # Os chifres, da testa à ponta. De lado eles se curvam para trás, os dois à vista: abertos
@@ -395,14 +420,43 @@ def _flying_wing(side, t):
     return points
 
 
-def gargoyle(clip, t, aside=False, unfurl=0.0):
+# A varrida de asa em quem fica colado nela (ver snap.py), em leque: quantos graus atrás da ponta
+# da frente fica o punho e cada dedo, a que parte do alcance eles chegam e a altura do chão. O
+# punho gira menos que a mão, para o braço não passar na frente da cara.
+WINGBEAT = Snap(-15.0, (105.0, 82.0), sweep)
+FAN = ((36.0, 0.30, 26.0), (0.0, 1.0, 10.0), (21.0, 0.98, 8.0), (44.0, 0.92, 6.0), (70.0, 0.80, 5.0))
+# No aviso, a asa que vai varrer se abre para trás, com as pontas arrastadas no chão: onde a tela
+# mostra o punho e cada dedo dela, a partir do pé, e a altura de cada um. De lado, por trás dela.
+DRAGGED = {
+    False: ((62.0, -84.0, 70.0), (106.0, -44.0, 4.0), (99.0, -16.0, 3.0), (80.0, 3.0, 3.0), (54.0, 12.0, 3.0)),
+    True: ((-34.0, -96.0, 74.0), (-104.0, -52.0, 4.0), (-96.0, -24.0, 3.0), (-76.0, -4.0, 3.0), (-50.0, 6.0, 3.0)),
+}
+
+
+def _beating_wing(clip, t, aside, yaw):
+    """O punho e as pontas da asa que varre, no aviso e no golpe."""
+    if clip == "snap_windup":
+        shake = tremble(t) * 1.6
+        points = [(x, y - t * 9.0 + (shake if k == 0 else 0.0), high) for k, (x, y, high) in enumerate(DRAGGED[aside])]
+    else:
+        (angle,), clockwise = WINGBEAT.swing(t, yaw)
+        lates = [late + (40.0 * t if k == 0 else 0.0) for k, (late, *_) in enumerate(FAN)]
+        ways = [(math.radians(angle - (late if clockwise else -late)), share, high) for late, (_, share, high) in zip(lates, FAN)]
+        points = [(math.cos(way) * WINGBEAT.reach[0] * share, math.sin(way) * WINGBEAT.reach[1] * share + WINGBEAT.middle, high) for way, share, high in ways]
+    return [seen_at(x, y, high, yaw) / 1.12 for x, y, high in points]
+
+
+def gargoyle(clip, t, aside=False, unfurl=0.0, yaw=0.0):
     """Demônio de pedra musculoso, de asas largas. aside diz que ele é visto de lado, e unfurl,
-    de 0 a 1, quanto as asas largadas já se ergueram no meio de uma passagem."""
+    de 0 a 1, quanto as asas largadas já se ergueram no meio de uma passagem. yaw é de onde a
+    câmera o vê na varrida de asa."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.12)
     mouth, nod, grip, neck = 1.0, 0.0, (0, -0.5, 0.9) if aside else (0, -0.8, 0.6), (0, 51.0, 6.0)
-    tilt = 0.0
+    tilt, twist = 0.0, 0.0
+    # A asa que varre quem está colado nela: a do lado direito da tela.
+    beating = (1 if yaw < 90.0 else -1) if clip in ("snap_windup", "snap") else 0
     if clip == "fly":
         # As asas que descem jogam o corpo para cima. As mãos, as pernas, a cabeça e o rabo
         # ficam para trás e chegam depois.
@@ -433,6 +487,15 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
         mouth, nod, grip, tilt = 2.6 + late * 0.8, 6.0 - late * 4.0, (0, -0.3, 1.0), 5.0
         left, right = (-26.0, 5.0, 19.0), (25.0, 5.0, 14.0)
         feet = [(-16.0, 0, 0), (16.0, 0, 3.0)]
+    elif beating:
+        # As garras se fincam na laje, e é nelas que o corpo se segura: ele se torce para o lado
+        # da asa que se abre e, no golpe, vai com ela.
+        lean, hip, trail, neck = 42.0, np.array([0, 23.0, -10.0]), 0.0, (0, 49.0, 11.0)
+        mouth, nod, grip, twist = 3.2, -10.0, (0, -1.0, 0.35), beating * (16.0 + t * 6.0)
+        if clip == "snap":
+            lean, twist, nod, mouth = 58.0, beating * (-14.0 - t * 20.0), -2.0, 3.8
+        left, right = (-27.0, 4.0, 24.0), (27.0, 4.0, 20.0)
+        feet = [(-16.0, 0, 0), (16.0, 0, 3.0)]
     elif clip == "windup":
         flap, lean, mouth, grip, trail = 1.1 + wave * 0.12, -12.0, 3.0, (0, 1.0, 0.7), 0.0
         hip, left, right = np.array([0, 40.0 - wave * 1.6, 0]), (-34.0, 92.0 + wave, 12.0), (34.0, 92.0 + wave, 12.0)
@@ -455,7 +518,7 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
     with m.push(tuple(hip), (trail, 0, 0)):
         for side, foot in zip((-1, 1), feet):
             beast_leg(m, side, (side * 8.0, 0, 0), np.array(foot) - hip, SKIN, SKIN_DARK, SKIN, CLAW, r=9.4, upper=18.0, lower=16.0)
-    turned = (lean, 0, 0)
+    turned = (lean, twist, 0)
     with m.push(tuple(hip), turned):
         m.ball((0, 2.0, 0), (12.0, 9.4, 9.6), SKIN)
         m.ball((0, 13.0, 0), (12.4, 12.0, 9.6), SKIN, blend=5)
@@ -471,7 +534,7 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
             m.limb((0, y, z), (0, y + size * 0.5, z - size * 1.5), size * 0.72, 0.6, HORN, blend=0.8)
         # Rabo com ponta de lança.
         points = [(0, 1.0, -8.0), (4.0, -7.0, -20.0), (15.0 + wave * 3, -9.0, -26.0), (27.0 + wave * 5, -1.0, -24.0), (34.0 + wave * 5, 6.0, -22.0)]
-        if clip == "land":
+        if clip == "land" or beating:
             # Caído no chão, atrás dela.
             points[1:] = (inside(point, hip, turned) for point in ((3.0, 7.0, -29.0), (12.0, 3.0, -36.0), (23.0, 2.6, -34.0), (31.0, 2.0, -27.0)))
         for a, b, r in zip(points, points[1:-1], (4.8, 3.6, 2.6)):
@@ -488,13 +551,17 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
             claws(m, wrist + way * 5.0, way, (1, 0, 0), CLAW, gap=3.1, reach=8.0, r=1.7)
             # Asas: fechadas atrás do corpo ou abertas.
             root = (side * 9.0, 37.0, -9.0)
-            if clip == "perch":
+            # A que não varre fica largada, como no descanso.
+            dropped = clip == "land" or beating == -side
+            if beating == side:
+                wrist, *tips = (inside(point, hip, turned) for point in _beating_wing(clip, t, aside, yaw))
+            elif clip == "perch":
                 wrist = (side * 27.0, 70.0, -20.0)
                 tips = [(side * 46.0, 22.0, -18.0), (side * 43.0, 7.0, -18.0), (side * 36.0, -5.0, -18.0), (side * 24.0, -14.0, -17.0)]
-            elif clip == "land":
+            elif dropped:
                 # Largadas dos dois lados, com as pontas arrastadas no chão. Mais abertas, elas
                 # prometiam o golpe a quem ainda não alcança o corpo.
-                draped = ((36.0, 41.0 + wave * 1.6, -18.0), (50.0, 2.0, -27.0), (51.0, 1.0, -9.0), (46.0, 1.0, 5.0), (37.0, 1.0, 13.0))
+                draped = ((36.0, 41.0 + (wave * 1.6 if not beating else 0.0), -18.0), (50.0, 2.0, -27.0), (51.0, 1.0, -9.0), (46.0, 1.0, 5.0), (37.0, 1.0, 13.0))
                 high = hip + rotation(*turned) @ root
                 wrist, *tips = (
                     inside(np.array(point) * (side, 1.0, 1.0) * (1.0 - unfurl) + (high + reach) * unfurl, hip, turned)
@@ -515,19 +582,19 @@ def gargoyle(clip, t, aside=False, unfurl=0.0):
                 wrist = (side * 38.0, 58.0 + flap * 14.0, -16.0)
                 tips = [(side * 85.0, 60.0 + flap * 24.0, -22.0), (side * 78.0, 30.0 + flap * 19.0, -21.0), (side * 60.0, 12.0 + flap * 12.0, -19.0), (side * 38.0, 2.0 + flap * 6.0, -17.0)]
             skin = WING
-            if clip in SWEEPS:
+            if clip in SWEEPS or dropped:
                 # Deitado o corpo, as asas seguem batendo de pé.
                 upright = rotation(6.0 - lean) if clip == "fly" else np.eye(3)
                 if aside:
-                    sweep, flying = (SWEEPS[each][side > 0] for each in (clip, "fly"))
+                    sweep, flying = (SWEEPS[each][side > 0] for each in ("land" if dropped else clip, "fly"))
                     ahead = rotation(0, -sweep - (flying - sweep) * unfurl)
                     upright = rotation(*turned).T @ ahead @ rotation(*turned) @ upright
                     skin = WING_FAR if side > 0 else WING
                 wrist, *tips = (np.array(root) + upright @ (np.array(point) - np.array(root)) for point in (wrist, *tips))
-            if clip == "land":
+            if dropped:
                 _wing(m, side, root, wrist, tips, skin, inside((side * 5.0, 9.0, 0), (0, 0, 0), turned) * (side, 1.0, 1.0), 6.0)
             else:
-                _wing(m, side, root, wrist, tips, skin)
+                _wing(m, side, root, wrist, tips, skin, **({"deep": 8.0, "thick": 2.7} if beating == side else {}))
         with m.push(neck, (-lean * 0.9 - 4.0 + nod, 0, tilt)):
             _gargoyle_head(m, mouth, clip == "land", clip == "fallen", aside)
     m.pop()
@@ -627,16 +694,18 @@ def _warmed(material, lamp, heat, reach):
     return Material(material.ramp, material.gloss, material.glow, material.shift, material.paint, material.contrast, sheen)
 
 
-def _hammer(m, hand, toward, heat, world=np.eye(3)):
+def _hammer(m, hand, toward, heat, world=np.eye(3), grip=38.0):
     """Martelo de guerra: cabo de madeira, cabeça de ferro com cinta de ouro, em brasa se
     heat não é zero. world é o mundo visto de dentro do tronco, para o martelo largado
-    assentar no chão. Devolve onde fica a cabeça, de onde sai a luz da brasa."""
+    assentar no chão, e grip, a que distância da cabeça ele segura o cabo. Devolve onde fica a
+    cabeça, de onde sai a luz da brasa."""
     toward = np.array(toward, float)
     toward /= np.linalg.norm(toward)
     hand = np.array(hand, float)
-    head = hand + toward * 38.0
-    m.limb(hand - toward * 22.0, head, 2.5, 2.5, WOOD)
-    m.ball(hand - toward * 23.0, 4.0, STEEL)
+    head = hand + toward * grip
+    tail = max(3.0, 60.0 - grip)
+    m.limb(hand - toward * tail, head, 2.5, 2.5, WOOD)
+    m.ball(hand - toward * (tail + 1.0), 4.0, STEEL)
     x, y, z = world.T @ toward
     pitch = math.degrees(math.acos(max(-1.0, min(1.0, y))))
     with m.push(tuple(head), world @ rotation(0, math.degrees(math.atan2(x, z)))), m.push(rot=(pitch, 0, 0)):
@@ -803,10 +872,37 @@ def _grinding(width, height, t, lean=0.0, seed=4, count=20):
     return image
 
 
-def king(clip, t, aside=False, armored=True, ember=None):
+# A martelada em quem fica colado nele (ver snap.py), em pé e de joelhos. No aviso o martelo gira no
+# alto, cada volta mais depressa: em cada quadro, onde ele está, em graus no sentido do relógio a
+# partir da frente dele, e quantos graus o quadro borra. Ele passa pela frente no compasso do som
+# (king_snap_warn, em tools/sfx.py).
+MAUL = Snap(-15.0, (108.0, 86.0), sweep)
+TWIRL = ((110, 0), (190, 60), (280, 90), (51, 120), (206, 150), (0, 170), (216, 190), (72, 200), (288, 210), (186, 220))
+# A altura da mão em pé e de joelhos, e a que distância dela o martelo passa.
+OVERHEAD, TWIRL_REACH = {False: 126.0, True: 108.0}, 57.0
+
+
+def _facing(angle, yaw):
+    """O ângulo na tela, a partir da direita, do que está a angle graus da frente dele, no sentido em
+    que o martelo gira."""
+    return angle if 45.0 < yaw < 135.0 else 90.0 + angle if yaw < 90.0 else -90.0 - angle
+
+
+def twirled(image, k, yaw, foot, kneeling=False):
+    """O quadro k do aviso com o borrão do martelo, que passa por trás do corpo."""
+    at, long = TWIRL[k]
+    if not long:
+        return image
+    streaks = [(TWIRL_REACH - i * 9.0, TWIRL_REACH - i * 8.0, 9 - i * 2, 0, long * (1.0 - i * 0.14)) for i in range(4)]
+    middle = foot[0], foot[1] - round((OVERHEAD[kneeling] + 13.0) * math.cos(PITCH))
+    trail = fx.slash(image.shape[1::-1], middle, (0, 0), _facing(at, yaw), yaw < 90.0, streaks, taper=0.55, reach=TWIRL_REACH, ramp="fire", flat=math.sin(PITCH))
+    return fx.over(trail, image)
+
+
+def king(clip, t, aside=False, armored=True, ember=None, yaw=0.0):
     """Rei de Ferro com o martelo. Sem armadura, é um velho forte de barba branca. aside diz
-    que ele é visto de lado, e ember, de 1 a 0, quanto o martelo ainda está em brasa no meio
-    de uma passagem."""
+    que ele é visto de lado, ember, de 1 a 0, quanto o martelo ainda está em brasa no meio
+    de uma passagem, e yaw, de onde a câmera o vê na martelada em volta."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.0)
@@ -819,6 +915,8 @@ def king(clip, t, aside=False, armored=True, ember=None):
     # Onde o martelo está, se ele o largou, quanto a coroa está torta e o ponto do chão que o
     # martelo raspa.
     dropped, askew, scrape = None, 0.0, None
+    # A que distância da cabeça do martelo ele segura o cabo, e quanto os braços esticam.
+    grip, long = 38.0, 1.0
     if clip == "walk":
         right, left = (-37.0, 51.0 + bounce, 15.0 + sway * 4), (33.0, 42.0, 8.0 + sway * 13)
         twist = sway * 5
@@ -864,6 +962,33 @@ def king(clip, t, aside=False, armored=True, ember=None):
         lean, twist, drop, bow = 41.0 - wave * 3.0, -9.0, 18.0 - wave * 1.5, 21.0 - math.sin(turn - 1.0) * 3.0
         lz, rz, cape, askew = -24.0, 14.0, 0.2, 13.0
         dropped, toward = ((-22.0, 5.4, 12.0), (-0.10, 0.15, 0.98)) if aside else ((-41.0, 5.4, -8.0), (-0.48, 0.15, 0.87))
+    elif clip.endswith("snap_windup"):
+        # O martelo gira por cima da cabeça, e o corpo pende para o lado contrário. De joelhos,
+        # com uma mão só, e a outra continua na perna.
+        kneeling = clip != "snap_windup"
+        way = math.radians(_facing(TWIRL[round(t * (len(TWIRL) - 1))][0], yaw))
+        around = rotation(0, yaw, 0).T @ np.array([math.cos(way), 0, math.sin(way)])
+        # Alto, para o martelo não tapar a cara dele quando passa pela frente.
+        toward, high, long, heat, cape = around + (0, 0.42, 0), OVERHEAD[kneeling], 1.4, 0.4 + 0.6 * t, 0.9
+        right, left = np.array([-7.0, high, 5.0]) + around * 6.0, np.array([5.0, high - 5.0, 5.0]) - around * 4.0
+        lean, twist, lz, rz, drop = -4.0 - around[2] * 7.0, around[0] * 9.0, -8.0, 9.0, 5.0
+        if kneeling:
+            left, lz, rz, drop, lean = (17.0, 33.0, 23.0), -24.0, 14.0, 18.0, 8.0 - around[2] * 5.0
+    elif clip.endswith("snap"):
+        # Ele o traz para baixo e varre em volta, segurando a ponta do cabo.
+        kneeling = clip != "snap"
+        (angle,), clockwise = MAUL.swing(t, yaw)
+        spots = []
+        for late, share, tall in ((8.0, 0.36, 38.0), (0.0, 0.87, 12.0)):
+            way = math.radians(angle - (late if clockwise else -late))
+            spots.append(seen_at(math.cos(way) * MAUL.reach[0] * share, math.sin(way) * MAUL.reach[1] * share + MAUL.middle, tall, yaw))
+        right, toward = spots[0], spots[1] - spots[0]
+        grip, long, left = float(np.linalg.norm(toward)), 9.0, right - toward * 0.14
+        # O tronco vira para onde o martelo vai.
+        lean, heat, cape, twist = 40.0, 1.0, 1.4, (12.0 + 54.0 * t) * (-0.6 if clockwise else 0.6)
+        lz, rz, drop = 16.0, -15.0, 9.0
+        if kneeling:
+            lz, rz, drop, lean = -24.0, 14.0, 18.0, 44.0
     elif clip == "reel":
         # O golpe que o derrota: um passo para trás, de braços abertos.
         right, toward, left, lean, mood = (-46.0, 84.0, -4.0), (-0.55, 0.72, -0.40), (44.0, 80.0, -2.0), -18.0, "tired"
@@ -919,7 +1044,8 @@ def king(clip, t, aside=False, armored=True, ember=None):
         for hand, side in ((right, -1), (left, 1)):
             goal = inside(hand, hip, turned)
             shoulder = np.array([side * (22.0 if armored else 20.0), 33.0, 0])
-            elbow, end = joint(shoulder, goal, 21.0, 21.0, (side * 1.0, -0.4, -0.6))
+            stretch = min(long, max(1.0, float(np.linalg.norm(goal - shoulder)) / 42.0))
+            elbow, end = joint(shoulder, goal, 21.0 * stretch, 21.0 * stretch, (side * 1.0, -0.4, -0.6))
             if armored:
                 m.limb(shoulder, elbow, 8.0, 6.6, PLATE_DARK, blend=2)
                 m.limb(elbow, end, 7.0, 5.8, PLATE, blend=1.5)
@@ -932,7 +1058,7 @@ def king(clip, t, aside=False, armored=True, ember=None):
                 _bare_arm(m, side, shoulder, elbow, end, side < 0 and dropped is None)
             if side < 0:
                 toward = inside(toward, (0, 0, 0), turned)
-                lamp = _hammer(m, end, toward, heat) if dropped is None else _hammer(m, inside(dropped, hip, turned), toward, heat, rotation(*turned).T)
+                lamp = _hammer(m, end, toward, heat, grip=grip) if dropped is None else _hammer(m, inside(dropped, hip, turned), toward, heat, rotation(*turned).T)
         with m.push((0, 51.0, 4.0), (bow - lean * 0.75, -twist * 0.7, 0)):
             _king_head(m, armored, mood, askew)
     if scrape is not None:

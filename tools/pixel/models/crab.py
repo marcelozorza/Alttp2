@@ -9,16 +9,13 @@ import math
 import numpy as np
 
 from ..palette import INK
-from ..sdf import PITCH, Material, rotation, scattered
+from ..sdf import Material, rotation, scattered
+from ..snap import Snap, tremble
 from . import elder
-from .common import figure, flap, joint, squash
+from .common import aim, figure, flap, joint, screen_way, seen_at, squash
 
 TAU = math.tau
 SCALE = 1.16
-# A pinçada em quem fica colado nele, em pixels de arte: o meio da volta, que é o da base do
-# corpo, a partir do pé dele, até onde a ponta da pinça vai para os lados e para baixo, e os
-# ângulos da varrida, a partir de para onde ele olha.
-SNAP_MIDDLE, SNAP_REACH, SNAP_SWEEP = -18.0, (108.0, 86.0), (12.0, 66.0)
 BODY = Material("red", shift=-0.30)
 LIMB = Material("red", shift=-0.22)
 MOUTH = Material("red", shift=-0.16, contrast=0.3)
@@ -82,14 +79,6 @@ SPIKES = (
     *((a, 52.0, 15.0, 5.6) for a in (58.0, 122.0, 238.0, 302.0)),
     *((a, 16.0, 12.0, 4.8) for a in (74.0, 128.0, 232.0, 286.0)),
 )
-
-
-def _aim(way, opening):
-    """Giro que aponta z para way e deixa y para o lado em que a pinça abre."""
-    z = np.array(way, float) / np.linalg.norm(way)
-    x = np.cross(opening, z)
-    x /= np.linalg.norm(x)
-    return np.stack([x, np.cross(z, x), z], axis=1)
 
 
 def _finger(m, points, radii, shell, tip, teeth, spots):
@@ -198,26 +187,23 @@ def _face(m, mood, wave, rise, aside, blind):
     m.stamp((0, 5.6, 28.0), ["k.k", ".k."], {"k": INK}, depth=9)
 
 
-def snap_swing(t, yaw):
-    """O ângulo da pinça na tela, em graus no sentido do relógio a partir da direita, e se é
-    nesse sentido que ela varre."""
-    return {0.0: 90.0, 180.0: 270.0}.get(yaw, 0.0) + SNAP_SWEEP[0] + (SNAP_SWEEP[1] - SNAP_SWEEP[0]) * t, True
+def _pinch_swing(t, yaw):
+    """A pinça na tela, a partir de para onde ele olha."""
+    return ({0.0: 90.0, 180.0: 270.0}.get(yaw, 0.0) + 12.0 + 54.0 * t,), True
+
+
+# A pinçada em quem fica colado nele (ver snap.py).
+PINCH = Snap(-18.0, (108.0, 86.0), _pinch_swing)
 
 
 def _lunge(t, yaw, size):
     """A pinça grande na varrida, com a ponta no alcance dela: onde fica, para onde aponta e
     para que lado abre. Quem manda é a tela: ela se deita no plano dela, vista de yaw."""
-    way = math.radians(snap_swing(t, yaw)[0])
+    way = math.radians(PINCH.swing(t, yaw)[0][0])
     along = np.array([math.cos(way), math.sin(way)])
-    palm = (np.array(SNAP_REACH) * along + (0.0, SNAP_MIDDLE)) / SCALE - along * 30.0 * size
-    low, high, back = math.sin(PITCH), math.cos(PITCH), rotation(0, yaw, 0).T
-
-    def spot(x, y, near):
-        return back @ np.array([x, near * low - y * high, near * high + y * low])
-
+    palm = (np.array(PINCH.reach) * along + (0.0, PINCH.middle)) / SCALE - along * 30.0 * size
     # De costas, ela passa por trás da casca, e mais alta, para aparecer por cima.
-    near = ((34.0 if yaw == 180.0 else 13.0) + palm[1] * high) / low
-    return spot(*palm, near), spot(*along, 0.0), spot(along[1], -along[0], 0.0)
+    return seen_at(*palm, 34.0 if yaw == 180.0 else 13.0, yaw), screen_way(*along, yaw), screen_way(along[1], -along[0], yaw)
 
 
 def crab(clip, t, skin="shell", aside=False, yaw=0.0):
@@ -285,7 +271,7 @@ def crab(clip, t, skin="shell", aside=False, yaw=0.0):
     elif clip == "snap_windup":
         # A pinça grande arma o golpe: ela incha, escancara e vai para trás, com o corpo
         # pendido para o lado dela, e a menor se fecha embaixo, na frente da boca.
-        shake = math.sin(t * TAU * 4.5) * 1.1
+        shake = tremble(t) * 1.5
         hands[1], ways[1], opens[1] = np.array([61.0 + shake + t * 2.0, 45.0 + t * 3.0, -4.0 - t * 4.0]), (0.40 + t * 0.10, 0.84, 0.26), (-0.86, 0.36, 0.36)
         sizes, wide, gape, tilt, twist, roll, bone = (1.0, 1.66), 60.0 + t * 8.0, 4.0, -4.0, 14.0, -8.0, 25.0
         if aside:
@@ -337,9 +323,9 @@ def crab(clip, t, skin="shell", aside=False, yaw=0.0):
         m.limb(shoulder, elbow, 6.0, 5.2, LIMB)
         m.limb(elbow, wrist, 5.6, 5.0, LIMB)
         m.ball(elbow, (6.2, 5.8, 6.2), claw)
-        _pincer(m, tuple(wrist + back), _aim(way, opening), spread, claw, tip, size)
+        _pincer(m, tuple(wrist + back), aim(way, opening), spread, claw, tip, size)
         if old:
-            elder.old_claw(m, wrist + back, _aim(way, opening), size, lag, hop, spread)
+            elder.old_claw(m, wrist + back, aim(way, opening), size, lag, hop, spread)
     if old and clip == "slam":
         elder.shaken(m, t)
     m.pop()

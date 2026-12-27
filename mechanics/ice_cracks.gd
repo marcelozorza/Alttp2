@@ -19,8 +19,8 @@ const GROUP := &"ice_cracks"
 const SHEET := preload("res://art/ice_hole.res")
 ## Quantos desenhos há da rachadura, que se revezam de casa em casa.
 const LOOKS := 3
-## A cor da água funda, que cobre quem afunda nela.
-const WATER := Color("#0d2140")
+## A cor da água funda, que cobre quem afunda nela: a mesma do fundo do buraco no desenho.
+const WATER := Color("#152750")
 
 ## Desde que tick cada casa está rachada, e cada uma quebrada.
 var _cracked: Dictionary[Vector2i, int] = {}

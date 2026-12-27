@@ -5,7 +5,7 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ..sdf import Material, Model, rotation
+from ..sdf import PITCH, Material, Model, rotation
 
 K, W = "#120d18", "#ffffff"
 EYES = {
@@ -278,6 +278,26 @@ def claws(m, at, toward, across, material, count=4, gap=2.8, reach=8.0, r=1.9, f
     for i in range(count):
         k = (i - (count - 1) / 2) * gap
         m.limb(at + across * k, at + across * k * fan + toward * (reach - abs(k) * 0.3), r, 0.5, material)
+
+
+def aim(way, up):
+    """Giro que aponta z para way e deixa y do lado de up."""
+    z = np.array(way, float) / np.linalg.norm(way)
+    x = np.cross(up, z)
+    x /= np.linalg.norm(x)
+    return np.stack([x, np.cross(z, x), z], axis=1)
+
+
+def seen_at(x, y, high, yaw):
+    """O ponto do modelo, a high do chão, que a câmera em yaw mostra x para a direita e y para
+    baixo do pé dele."""
+    return rotation(0, yaw, 0).T @ np.array([x, high, (y + high * math.cos(PITCH)) / math.sin(PITCH)])
+
+
+def screen_way(x, y, yaw):
+    """A direção do modelo, deitada no plano da tela, que a câmera em yaw mostra indo x para a
+    direita e y para baixo."""
+    return rotation(0, yaw, 0).T @ np.array([x, -y * math.cos(PITCH), y * math.sin(PITCH)])
 
 
 def figure(scale=1.0):
