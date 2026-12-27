@@ -24,6 +24,7 @@ func drive(chapter: Chapter, number: int) -> int:
 	_find_stairs()
 	_player.invulnerable = true
 	_query.exclude = [_player.get_rid()]
+	_dismiss_guards()
 	_clear_enemies()
 	_legs = 0
 	_stalls = 0

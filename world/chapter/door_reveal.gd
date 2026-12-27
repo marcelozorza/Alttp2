@@ -207,3 +207,5 @@ func _show() -> void:
 
 func _look(share: float) -> void:
 	_camera.position = _from.lerp(_to, smoothstep(0.0, 1.0, share))
+	# A câmera roda antes daqui no tick, e a luz ficaria um passo atrás dela.
+	_camera.force_update_scroll()

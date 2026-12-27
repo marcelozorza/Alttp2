@@ -244,7 +244,8 @@ func _check_plate_and_ice() -> void:
 ## Passa a porta verde, cai no buraco que vem logo depois, e ela fecha durante a queda.
 func _check_gate_edge() -> void:
 	var plate := _in_chapter(TimedPlate)[0] as TimedPlate
-	var gate := _in_chapter(MechDoor)[0] as MechDoor
+	var room := _chapter.rooms.of_point(plate.global_position)
+	var gate: MechDoor = _chapter.mechanisms.doors_of(room, ChapterMap.Block.TIMED_GATE)[0]
 	await _frames(GameMath.ticks(plate.hold_time))
 	plate.press()
 	var closing := Clock.tick + GameMath.ticks(plate.hold_time)
