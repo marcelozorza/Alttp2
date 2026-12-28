@@ -208,6 +208,7 @@ func _build_buttons() -> void:
 	_buttons.add_child(MenuKit.button(Flow.leave_text(), _on_exit, true))
 	for row: Button in VolumeRow.both():
 		_buttons.add_child(row)
+	_buttons.add_child(KeysButton.make())
 	if ResetButton.ON and Progress.active:
 		_buttons.add_child(ResetButton.make())
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0

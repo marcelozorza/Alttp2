@@ -14,7 +14,7 @@ const CHANGE := 70
 ## Quadros da queda até os botões da derrota responderem.
 const DEFEAT := 130
 ## As opções do título sem partida salva (pedido de Marcelo em 2026-12-26).
-const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Sair"]
+const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Teclado", "Sair"]
 const TEMPLE := -4
 ## Vezes que uma tecla segurada se repete.
 const REPEATS := 8
@@ -85,7 +85,7 @@ func _check_title() -> void:
 	await _click(NOWHERE)
 	_focus_is("o clique fora dos botões deixa o foco em", "Randomizado")
 	await _key(KEY_DOWN)
-	_focus_is("e as teclas seguem dali para", "Sair")
+	_focus_is("e as teclas seguem dali para", "Teclado")
 	var options := _scene().find_children("*", "Button", true, false).filter(
 		func(button: Button) -> bool: return button.is_visible_in_tree()
 	)
@@ -105,20 +105,20 @@ func _check_title() -> void:
 	_expect("o clique abre a tela da semente", _button("Sortear de novo") != null)
 
 
-## A saída do templo fica logo abaixo de onde o Giorgino entra.
+## A saída do templo fica logo abaixo de onde o Giorgino entra. O S anda e, no título, desce.
 func _check_way_out() -> void:
 	await _open_temple()
-	await _send_key(KEY_DOWN, true)
+	await _send_key(KEY_S, true)
 	for _i: int in CHANGE * 4:
 		if not is_instance_valid(_chapter):
 			break
-		await _send_key(KEY_DOWN, true, true)
-	await _repeat(KEY_DOWN, CHANGE)
+		await _send_key(KEY_S, true, true)
+	await _repeat(KEY_S, CHANGE)
 	_focus_is("quem sai segurando para baixo acha o título em", "Novo jogo")
-	await _send_key(KEY_DOWN, false)
-	await _send_key(KEY_DOWN, true)
-	await _repeat(KEY_DOWN, 1)
-	await _send_key(KEY_DOWN, false)
+	await _send_key(KEY_S, false)
+	await _send_key(KEY_S, true)
+	await _repeat(KEY_S, TITLE_OPTIONS.size() - 2)
+	await _send_key(KEY_S, false)
 	await _frames(2)
 	_focus_is("a tecla apertada de novo anda e se repete até", "Sair")
 

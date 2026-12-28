@@ -72,12 +72,12 @@ func _check_shoulders() -> void:
 	await _joy(JOY_BUTTON_RIGHT_SHOULDER)
 	_expect("o R do controle joga o osso", _bone() != null)
 	await _frames(120)
-	for key: Key in [KEY_E, KEY_O]:
+	for key: Key in [KEY_O]:
 		await _key(key)
 		_expect("a tecla %s é o R" % OS.get_keycode_string(key), _bone() != null)
 		await _frames(120)
 	Loadout.assign(&"item_l", Item.Id.BOOMERANG)
-	for key: Key in [KEY_Q, KEY_U]:
+	for key: Key in [KEY_U]:
 		await _key(key)
 		_expect("a tecla %s é o L" % OS.get_keycode_string(key), _bone() != null)
 		await _frames(120)

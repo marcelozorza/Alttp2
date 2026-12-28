@@ -646,7 +646,7 @@ func _check_black_hole() -> void:
 
 ## O botão que abre um menu também o fecha, e cada um dos dois soa. O Continuar soa uma vez.
 func _check_menus() -> void:
-	for key: Key in [KEY_ESCAPE, KEY_M, KEY_I]:
+	for key: Key in [KEY_ESCAPE, KEY_M, KEY_TAB]:
 		var menu := OS.get_keycode_string(key)
 		_listen()
 		await _key(key)

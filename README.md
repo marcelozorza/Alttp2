@@ -40,20 +40,23 @@ Todas têm também corações, que aumentam a vida, chaves pequenas e a chave gr
 
 ## Controles
 
-O jogo é feito para o controle. O teclado serve para testar.
+O jogo é feito para o controle. No teclado, a mão esquerda anda no WASD e a direita tem o losango do controle de SNES na mesma posição: I em cima, J à esquerda, L à direita e K embaixo. Cada tecla se troca na tela Teclado, no menu principal e na pausa.
 
-| Ação | Controle | Teclado |
+| Ação | Controle | Teclado (padrão) |
 |---|---|---|
-| Andar, em 8 direções | analógico esquerdo ou direcional | WASD ou setas |
-| Espada, que também abre os baús | botão de baixo (A no Xbox, B no SNES) | J ou Z |
-| Item da esquerda, no começo a chama | X no Xbox, Y no SNES | K ou X |
-| Item de cima, no começo a bomba | Y no Xbox, X no SNES | L ou C |
-| Item da direita, no começo a mola | B no Xbox, A no SNES | Espaço ou V |
-| Item do L e do R, no começo vazios | LB e RB no Xbox, L e R no SNES | Q ou U, E ou O |
+| Andar, em 8 direções | analógico esquerdo ou direcional | W, A, S, D |
+| Espada, que também abre os baús | botão de baixo (A no Xbox, B no SNES) | K |
+| Item da esquerda, no começo a chama | X no Xbox, Y no SNES | J |
+| Item de cima, no começo a bomba | Y no Xbox, X no SNES | I |
+| Item da direita, no começo a mola | B no Xbox, A no SNES | L |
+| Item do L e do R, no começo vazios | LB e RB no Xbox, L e R no SNES | U e O |
 | Manter a frente e andar de lado | gatilhos, onde há | Shift |
-| Menu de itens, para trocar o que cada botão usa | Back no Xbox, Select no SNES | Tab ou I |
+| Menu de itens, para trocar o que cada botão usa | Back no Xbox, Select no SNES | Tab |
 | Pausa, com o mapa da dungeon | Start | Esc |
 | Só o mapa | | M |
+| Tela cheia | | F11 ou Alt+Enter |
+
+Nos menus, as setas e as teclas de andar movem o cursor, e Enter e a tecla da espada confirmam.
 
 Segurar o botão da espada por meio segundo e soltar dá um giro completo, que fere duas vezes e meia o golpe comum. No ar, só a espada funciona, e o Giorgino passa por cima dos inimigos comuns. Os chefes continuam sólidos.
 

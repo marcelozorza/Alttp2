@@ -1,7 +1,7 @@
 class_name ItemMenu
 extends CanvasLayer
 ## Menu de itens (pedido de Marcelo em 2026-12-04). Select no controle de SNES
-## (Back no de Xbox, Tab ou I no teclado) para o jogo e mostra uma grade com os
+## (Back no de Xbox, Tab no teclado) para o jogo e mostra uma grade com os
 ## itens que o Giorgino tem. O direcional move o cursor, e apertar Y, X, A, L ou
 ## R põe o item do cursor naquele botão. Se o item já estava em outro botão, os
 ## dois trocam (progression/loadout.gd). Select ou Start fecham.

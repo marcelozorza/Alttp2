@@ -40,6 +40,9 @@ func _ready() -> void:
 	for row: Button in VolumeRow.both():
 		row.custom_minimum_size.x = MenuKit.MIN_WIDTH
 		column.add_child(row)
+	var keys := KeysButton.make()
+	keys.custom_minimum_size.x = MenuKit.MIN_WIDTH
+	column.add_child(keys)
 
 
 func _unhandled_input(event: InputEvent) -> void:

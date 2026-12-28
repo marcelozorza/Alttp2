@@ -10,6 +10,9 @@ extends Control
 ## pedido de Marcelo. Eles e a tela de treino continuam no projeto só para os testes, que os
 ## abrem pelo código.
 ##
+## Teclado abre a tela que troca as teclas (ui/keys_screen.gd, pedido de Marcelo em
+## 2026-12-28).
+##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
 ##
@@ -34,6 +37,7 @@ var _menu: VBoxContainer
 var _question: VBoxContainer
 var _first: Button
 var _with_hints: Button
+var _keys: Button
 
 
 func _ready() -> void:
@@ -52,6 +56,7 @@ func _ready() -> void:
 	if _first == null:
 		_first = new_game
 	_add_option(_menu, "Randomizado", _on_randomized)
+	_keys = _add_option(_menu, "Teclado", _on_keys)
 	_add_option(_menu, "Sair", _on_quit)
 	_question = _add_column(self, NOTE_GAP)
 	_question.position = MENU_AREA.position
@@ -131,6 +136,10 @@ func _on_new_game(hints: bool) -> void:
 
 func _on_randomized() -> void:
 	Flow.open(get_tree(), Flow.SEED_SCENE)
+
+
+func _on_keys() -> void:
+	KeysScreen.open(self, _keys)
 
 
 func _on_quit() -> void:
