@@ -159,15 +159,16 @@ def _with_cap(face, cap, ramp):
 def front(spec, value):
     """As casas da face de um tema, com o topo, a partir do valor dela."""
     ramp = spec["w"]
-    cap = cap_texture(ramp, spec["seed"] + 30, spec["cap"])[:, : value.shape[1]]
+    cap = cap_texture(ramp, spec["seed"] + 30, spec["cap"], spec.get("top", 0.23))[:, : value.shape[1]]
     return _with_cap(finish_face(value, ramp), cap, ramp)
 
 
 # -------------------------------------------------------------------- o topo
 
 
-def cap_texture(ramp, seed, style):
-    """O topo das paredes: escuro, para o olho ficar na sala."""
+def cap_texture(ramp, seed, style, base=0.23):
+    """O topo das paredes: escuro, para o olho ficar na sala. base é o tom: o castelo final o
+    clareia, porque ao lado do buraco negro o topo escuro parecia outro buraco (2027-01-01)."""
     grain = fbm(S4, 8, seed, 3)
     if style == "rock":
         labels, gap = voronoi(S4, 64, seed + 2)
@@ -178,7 +179,7 @@ def cap_texture(ramp, seed, style):
     else:
         labels = slabs(S4, seed + 2, 24, 0.6, 1.2)
         line = edge_distance(labels, 2) < 1
-    value = 0.23 + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
+    value = base + (grain - 0.5) * 0.12 - np.where(line, 0.10, 0) + np.where(np.roll(line, 1, 0) & ~line, 0.035, 0)
     return paint(quantize(value, ramp, 0, 2), ramp)
 
 
