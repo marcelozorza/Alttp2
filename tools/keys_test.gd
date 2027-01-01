@@ -90,6 +90,13 @@ func _check_screen() -> void:
 	await _key(KEY_ESCAPE)
 	_expect("Esc fecha a tela", not is_instance_valid(screen) or not screen.is_inside_tree())
 	_focus_is("e o foco volta a", "Teclado")
+	# O Start do controle confirma nos menus e é a pausa: aqui ele só fecha a tela, para
+	# não soltar o jogo da pausa por baixo dela.
+	await _key(KEY_ENTER)
+	screen = _screen()
+	await _joy(JOY_BUTTON_START)
+	_expect("o Start fecha a tela", not is_instance_valid(screen) or not screen.is_inside_tree())
+	_focus_is("e o foco volta a", "Teclado")
 
 
 ## O jogo aberto de novo lê o arquivo, e o estragado fica de fora. Padrão volta ao começo.
