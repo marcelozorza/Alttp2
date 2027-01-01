@@ -62,6 +62,12 @@ func _check_screen() -> void:
 	var screen := _screen()
 	_expect("Teclado abre a tela", screen != null)
 	_focus_is("a tela abre em", "Cima")
+	var rows := screen.find_children("*", "Button", true, false)
+	var back: Button = rows.filter(func(row: Button) -> bool: return row.text == "Voltar")[0]
+	back.grab_focus()
+	await _key(KEY_RIGHT)
+	_focus_is("para a direita, Voltar fica em", "Voltar")
+	(rows[0] as Button).grab_focus()
 	await _key(KEY_ENTER)
 	_expect("confirmar pede a tecla", _label_of("Cima") == KeysScreen.WAITING)
 	await _key(KEY_UP)

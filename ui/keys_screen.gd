@@ -59,7 +59,11 @@ func _ready() -> void:
 	column.add_child(buttons)
 	_defaults = MenuKit.button("Padrão", _on_defaults, true)
 	buttons.add_child(_defaults)
-	buttons.add_child(MenuKit.button("Voltar", close, true))
+	var back := MenuKit.button("Voltar", close, true)
+	buttons.add_child(back)
+	# Para o lado, fora da fila de baixo, o foco subia para a linha de cima.
+	back.focus_neighbor_right = NodePath(".")
+	_defaults.focus_neighbor_left = NodePath(".")
 	_refresh()
 	Sfx.play(&"menu_confirm")
 	(_rows[KeyBindings.COLUMNS[0][0]] as Button).grab_focus.call_deferred()
