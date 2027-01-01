@@ -63,6 +63,8 @@ const FREEZE_TICKS := 60
 const DROP_HEIGHT := 72.0
 ## A quantos pixels da borda da sala o empurrão de um golpe para.
 const ROOM_EDGE := 1.0
+## Os dois lados em que _corner_nudge procura a abertura.
+const SIDES: Array[float] = [-1.0, 1.0]
 
 @export_group("Andar")
 ## Velocidade máxima, em pixels por segundo.
@@ -454,8 +456,11 @@ func _steer(direction: Vector2, delta: float) -> void:
 		# Parado durante o golpe, mas ainda pode virar para o próximo.
 		move_direction = Vector2.ZERO
 	_update_velocity(move_direction, speed, delta)
+	# No gelo o empurrão até a abertura não vale, então nem se procura.
+	if on_ice:
+		return
 	var nudge := _corner_nudge(move_direction, speed, delta)
-	if nudge != Vector2.ZERO and not on_ice:
+	if nudge != Vector2.ZERO:
 		velocity = nudge
 
 
@@ -563,7 +568,7 @@ func _corner_nudge(direction: Vector2, speed: float, delta: float) -> Vector2:
 		return Vector2.ZERO
 	var perpendicular := Vector2.DOWN if direction.y == 0.0 else Vector2.RIGHT
 	for offset: int in range(1, corner_tolerance + 1):
-		for side: float in [-1.0, 1.0]:
+		for side: float in SIDES:
 			var shift := perpendicular * side * offset
 			if test_move(global_transform, shift):
 				continue

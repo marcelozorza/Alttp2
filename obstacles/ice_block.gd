@@ -32,7 +32,8 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if cleared:
+	# Depois de seca, a poça fica vazia: não há o que mandar ao shader a cada tick.
+	if cleared and _ticks_since_clear() <= _clear_animation_ticks() + 1:
 		_puddle.fill = _water(_ticks_since_clear())
 
 

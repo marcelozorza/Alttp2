@@ -101,6 +101,8 @@ var _perch_tick := 0
 ## Mergulhos já dados desde o último voo em círculos.
 var _dives := 0
 var _aim := Vector2.DOWN
+## Se o último desenho teve as rajadas da decolagem.
+var _gusts_shown := false
 
 
 ## O alvo do mergulho. Fica no chão, embaixo de quem está nele, do aviso à batida.
@@ -227,7 +229,11 @@ func _physics_process(delta: float) -> void:
 				else:
 					_set_phase(Phase.PERCH)
 	_update_visuals()
-	queue_redraw()
+	# Só a decolagem desenha alguma coisa aqui (as rajadas): redesenha nela e no tick
+	# seguinte, que apaga a última.
+	if _phase == Phase.TAKEOFF or _gusts_shown:
+		queue_redraw()
+	_gusts_shown = _phase == Phase.TAKEOFF
 
 
 ## O couro das asas, no tick em que elas descem no desenho.
