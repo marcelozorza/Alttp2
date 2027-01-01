@@ -202,8 +202,19 @@ func pedestal_at(cell: Vector2i) -> Rect2i:
 	if not is_wall(cell):
 		return Rect2i()
 	var block := _block_of(cell)
-	var fits := block.size == Vector2i.ONE * LOW_BLOCK and is_low(cell)
+	var fits := block.size == Vector2i.ONE * LOW_BLOCK and is_low(cell) and not _walls_in(block)
 	return block if fits else Rect2i()
+
+
+## Verdadeiro no bloco entre dois bloqueios, como o gelo grosso do lago da geleira: ele é um
+## trecho da barreira, e o pedestal sem grade ali parecia um degrau que a mola sobe.
+func _walls_in(block: Rect2i) -> bool:
+	for y: int in range(block.position.y, block.end.y):
+		var west := Vector2i(block.position.x - 1, y)
+		var east := Vector2i(block.end.x, y)
+		if _map.block_at(west) != -1 and _map.block_at(east) != -1:
+			return true
+	return false
 
 
 ## Verdadeiro na casa de parede sozinha, entre dois degraus ou duas grades. Sem espaço para a

@@ -64,6 +64,8 @@ const SWAY := 0.3
 const PAIR_GAP := 3.0
 ## De cada cem telas, quantas têm uma peça grande sozinha, se houver nelas um trecho de parede
 ## longo, e a menor distância entre duas iguais, em telas, que deixa a sala vizinha sem ela.
+## Quantas casas para cada lado e para baixo da peça grande não pode haver baú.
+const CHEST_CLEARANCE := Vector2i(2, 4)
 const FEATURED := 90
 const FEATURE_GAP := 1.5
 ## A quantas casas das chamas o meio de uma sala pede a luz do teto, o chão livre que ela
@@ -403,8 +405,20 @@ func _bay_for(piece: Texture2D, wall: Rect2i, screen: Rect2i) -> int:
 		if off == 0:
 			return -1
 		bay += signi(off)
-	var fits := _fits(piece, _middle_of(wall, bay, bays), wall.position.y, STAND)
+	var x := _middle_of(wall, bay, bays)
+	var fits := _fits(piece, x, wall.position.y, STAND) and not _over_chest(x, wall.position.y)
 	return bay if fits else -1
+
+
+## Verdadeiro se há um baú logo abaixo do meio x da peça grande, na parede da linha y. Com a
+## boca escura do iglu em cima do baú, ela parecia uma porta.
+func _over_chest(x: float, y: int) -> bool:
+	var below := Rect2i(
+		floori(x) - CHEST_CLEARANCE.x, y + 1, CHEST_CLEARANCE.x * 2, CHEST_CLEARANCE.y
+	)
+	return ChapterMap.cells_in(below).any(
+		func(cell: Vector2i) -> bool: return ChapterMap.is_location(_map.tile(cell))
+	)
 
 
 ## Verdadeiro no batente de uma porta: o bloqueio está ao lado ou logo abaixo.
