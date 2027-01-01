@@ -158,6 +158,7 @@ func _ready() -> void:
 	if Progress.active:
 		SaveGame.enter(data.number)
 	map = ChapterMap.new(data.rows, data.blocks)
+	map.goal = data.goal
 	rooms = ChapterRooms.new(data.rooms)
 	floors = ChapterFloors.new(rooms, data)
 	paths.survey()

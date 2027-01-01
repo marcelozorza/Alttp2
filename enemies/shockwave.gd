@@ -31,6 +31,8 @@ const GOLDEN_TURN := 2.399963
 const TALL_THICKNESS := 28.0
 ## Casas em volta da sala que o desenho ainda lê, sob a barra do HUD.
 const ROOM_MARGIN := 2
+## Grupo das ondas que correm, para a morte do chefe as desarmar.
+const GROUP := &"shockwaves"
 
 ## Velocidade da frente da onda, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 240.0
@@ -58,6 +60,7 @@ var _loose := Node2D.new()
 func start(at: Vector2, tall: bool) -> void:
 	global_position = at
 	_tall = tall
+	add_to_group(GROUP)
 	if tall:
 		thickness = TALL_THICKNESS
 	var chapter := Chapter.find(get_tree())
@@ -85,6 +88,11 @@ func _physics_process(delta: float) -> void:
 		_check_player()
 	queue_redraw()
 	_loose.queue_redraw()
+
+
+## Para de ferir e segue só no desenho. A onda de um chefe que morreu não fere mais.
+func disarm() -> void:
+	_met = true
 
 
 func _pace() -> float:

@@ -534,6 +534,7 @@ func _die() -> void:
 	# O chefe sai do jogo na hora, e a queda dele é um desenho à parte.
 	BossFall.spawn(art, core_sheet, _drawn_look)
 	get_tree().call_group(ShellShards.GROUP, &"crumble")
+	get_tree().call_group(Shockwave.GROUP, &"disarm")
 	visible = false
 	_set_solid(false)
 	defeated.emit()
