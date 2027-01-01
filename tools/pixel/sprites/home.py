@@ -26,9 +26,18 @@ def _record(t):
     return image
 
 
+def _asleep(t):
+    """A cama inteira com ele dormindo, no lugar exato da do desenho da sala, a t de uma respiração."""
+    _model, _at, size, foot, look = home.BED
+    return home.calmed(sdf.render(furniture.asleep(t), size, foot, **look))
+
+
 def items():
     fire = Sheet("home_fire", (48, 42), (24, 39))
     fire.run("burn", furniture.fire, 8)
     record = Sheet("home_record", RECORD[2:], (0, 0))
     record.clip("spin", [partial(_record, i / 6) for i in range(6)], ticks=5)
-    return [Still("home_room", home.room), fire, record]
+    _model, _at, size, _foot, _look = home.BED
+    sleeper = Sheet("home_sleeper", size, (0, 0))
+    sleeper.run("breathe", _asleep, 4, ticks=24)
+    return [Still("home_room", home.room), fire, record, sleeper]

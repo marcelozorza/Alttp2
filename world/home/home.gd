@@ -2,7 +2,7 @@ class_name Home
 extends Node2D
 ## A casa do Giorgino, uma sala só, com as coisas dele e sem perigo nenhum, como a casa do Link
 ## no começo do jogo (pedido de Marcelo em 2026-12-26). O mapa fica em home_layout.gd, e o
-## desenho, em home_view.gd.
+## desenho, em home_view.gd. A cama em que ele dorme fica em home_bed.gd.
 ##
 ## Aqui se anda, se pausa e se salva como no mundo, e continuar uma partida salva em casa volta
 ## a ela, no mesmo ponto. A porta fica no meio da parede do sul e dá na frente da casa.
@@ -12,6 +12,7 @@ const GROUP := &"home"
 const SOLID := "#"
 const EXIT := "h"
 const PLAYER_SCENE := preload("res://player/player.tscn")
+const MUSIC := &"title"
 
 var map: ChapterMap
 
@@ -30,7 +31,7 @@ static func is_open(tree: SceneTree) -> bool:
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	Music.play(&"title")
+	Music.play(MUSIC)
 	map = ChapterMap.new(HomeLayout.MAP, {})
 	MapWalls.build(
 		map.cells.filter(func(cell: Vector2i) -> bool: return SOLID.contains(map.tile(cell))),
@@ -48,6 +49,11 @@ func _ready() -> void:
 	_objects.add_child(_player)
 	_player.facing = Vector2.UP
 	_player.restore(Progress.tools, Progress.max_health)
+	var bed := HomeBed.new()
+	bed.player = _player
+	bed.music = MUSIC
+	# Por cima do desenho da sala e por baixo de quem anda.
+	$View.add_child(bed)
 	_camera.make_current()
 	_camera.position = CameraFollow.centered(_player.global_position, map.area())
 	_camera.reset_smoothing()
