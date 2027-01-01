@@ -17,7 +17,10 @@ var _used := false
 
 
 func _ready() -> void:
-	add_child(BoxShape.standing(SIZE))
+	var base := _base()
+	add_child(
+		BoxShape.make(Vector2(base.y - base.x, SIZE.y), Vector2(base.x + base.y, -SIZE.y) / 2.0)
+	)
 	# Só a soleira chama: quem passa rente à lateral da fachada segue o caminho dele.
 	_touch = BoxShape.touch_area(BoxShape.make(Vector2(SIZE.x, TOUCH_MARGIN * 2.0)))
 	add_child(_touch)
@@ -29,6 +32,13 @@ func _physics_process(_delta: float) -> void:
 	for body: Node2D in _touch.get_overlapping_bodies():
 		if body is Player:
 			_touched()
+
+
+## Da esquerda (x) à direita (y) da base que barra, a partir da origem. As duas casas da porta,
+## ou mais, onde as paredes da fachada passam delas e o vizinho do lado é chão: senão ele entra
+## pela parede e some atrás dela.
+func _base() -> Vector2:
+	return Vector2(-SIZE.x, SIZE.x) / 2.0
 
 
 ## Centro da casa logo ao sul, onde o personagem aparece ao voltar.

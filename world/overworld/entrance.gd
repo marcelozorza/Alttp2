@@ -46,6 +46,9 @@ const BLADES_HUB := Vector2(0.0, -70.0)
 ## soleira. No moinho ela fica no eixo das pás.
 const PLATE := preload("res://art/dungeon_plate.res")
 const PLATE_HEIGHTS: Array[int] = [80, 80, 86, 86, 105, 74, 78, 96]
+## A base que barra nas fachadas mais largas que a porta e sem mata dos lados: no moinho, a
+## parede de pedra. Os sacos de grão ficam de fora, para o trigo dos lados seguir inteiro.
+const BASES := {5: Vector2(-35.0, 35.0)}
 ## Ticks entre um brilho e outro no ouro, e quanto o de cada dungeon se adianta ao da seguinte.
 const GLEAM_EVERY := 300
 const GLEAM_LEAD := 37
@@ -112,6 +115,10 @@ func _physics_process(delta: float) -> void:
 	var spinning := chapter == BLADES_CHAPTER
 	if spinning or Clock.tick - _shake_tick <= BlockArt.SHAKE_TICKS or mode == Mode.DONE:
 		queue_redraw()
+
+
+func _base() -> Vector2:
+	return BASES.get(chapter, super())
 
 
 func _touched() -> void:
