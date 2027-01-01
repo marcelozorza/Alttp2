@@ -235,6 +235,19 @@ func _check_hints() -> void:
 		Flow.open(get_tree(), Flow.TITLE_SCENE)
 		await _frames(CHANGE)
 		_expect("o título devolve as dicas", RunSettings.hints)
+	# Com partida salva, o título abre em Continuar, e quem desiste do jogo novo volta a ele.
+	Progress.start_new()
+	Flow.open(get_tree(), Flow.OVERWORLD_SCENE)
+	await _frames(CHANGE)
+	SaveGame.save(get_tree())
+	Flow.open(get_tree(), Flow.TITLE_SCENE)
+	await _frames(CHANGE)
+	_focus_is("com partida salva, o título abre em", "Continuar")
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _key(KEY_ESCAPE)
+	_focus_is("e cancelar o jogo novo volta a", "Novo jogo")
+	DirAccess.remove_absolute(SaveGame.path)
 
 
 ## O cronômetro só fica na tela no modo randomizado, à esquerda das chaves, e a pausa mostra
