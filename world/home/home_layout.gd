@@ -27,7 +27,7 @@ const FURNITURE: Array[Rect2] = [
 	Rect2(421.0, 166.0, 42.0, 22.0),  # o pufe
 	Rect2(128.0, 160.0, 30.0, 44.0),  # a ração
 	Rect2(128.0, 203.0, 52.0, 19.0),  # as tigelas
-	Rect2(205.0, 141.0, 30.0, 19.0),  # o caranguejo de brinquedo
-	Rect2(390.0, 200.0, 30.0, 24.0),  # a pantera de brinquedo
-	Rect2(461.0, 237.0, 33.0, 23.0),  # o gorila de brinquedo
+	Rect2(211.0, 145.0, 34.0, 26.0),  # o caranguejo de dar corda
+	Rect2(388.0, 200.0, 40.0, 30.0),  # a pantera de puxar
+	Rect2(457.0, 236.0, 38.0, 26.0),  # o gorila dos pratos
 ]

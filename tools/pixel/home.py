@@ -349,9 +349,10 @@ HIGH = {"pitch": np.radians(44)}
 SHADES = (
     ((244, 142), (58, 56), 1.1), ((356, 116), (26, 12), 1.1), ((480, 112), (58, 14), 1.1), ((640, 114), (68, 14), 1.1),
     ((740, 118), (20, 10), 1.1), ((720, 256), (42, 18), 1.1), ((654, 278), (28, 14), 1.1), ((216, 282), (24, 12), 1.1),
-    ((234, 322), (44, 16), 0.8), ((716, 388), (36, 12), 1.1),
-    ((330, 240), (30, 10), 0.9), ((606, 334), (34, 10), 0.9),
+    ((234, 322), (44, 16), 0.8), ((342, 256), (30, 9), 0.9), ((606, 340), (36, 10), 0.9), ((714, 394), (32, 10), 0.9),
 )  # fmt: skip
+# A célula e o pé dos brinquedos, e quanto da viveza eles perdem.
+TOY, TOY_FOOT, TOY_CALM = (96, 84), (48, 66), 0.16
 BED = (furniture.bed, (244, 90), (114, 168), (57, 54), HIGH)
 SIDEBOARD = (furniture.sideboard, (640, 110), (126, 84), (63, 69), {"pitch": np.radians(33)})
 # Do fundo para a frente: o móvel, onde fica o pé, a célula, o pé nela e a câmera.
@@ -366,7 +367,7 @@ FURNITURE = (
     (furniture.sack, (216, 280), (48, 60), (24, 48), {}),
     (furniture.bowls, (234, 320), (84, 42), (42, 26), {"pitch": np.radians(40)}),
     # Os brinquedos de chefe pelo chão, mais vivos que os móveis: o segredo é reparar neles.
-    (toys.crab, (330, 236), (80, 64), (40, 50), {"calm": 0.1}),
-    (toys.panther, (606, 330), (96, 76), (48, 60), {"yaw": -30, "calm": 0.1}),
-    (toys.gorilla, (716, 384), (96, 80), (48, 64), {"calm": 0.1}),
+    (toys.crab, (342, 252), TOY, TOY_FOOT, {"calm": TOY_CALM}),
+    (toys.panther, (606, 336), TOY, TOY_FOOT, {"yaw": -65, "calm": TOY_CALM}),
+    (toys.gorilla, (714, 390), TOY, TOY_FOOT, {"calm": TOY_CALM}),
 )

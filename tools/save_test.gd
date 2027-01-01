@@ -20,6 +20,10 @@ const LEAVING := LeaveButton.ASKING
 ## Uma casa livre do mundo, longe do início e das entradas.
 const SPOT := Vector2i(20, 14)
 
+## A cama da casa que acaba de abrir, e quantos ticks ela mostrou um sono que não houve.
+var _watched_bed: HomeBed
+var _bed_flickers := 0
+
 
 func _run() -> void:
 	# A primeira troca de cena não pode levar o próprio teste embora.
@@ -121,7 +125,7 @@ func _check_world() -> void:
 ## Apertar contra a cama o põe para dormir nela, com a luz baixa e a canção de ninar, e um
 ## botão o acorda no lugar de onde subiu. Depois ele volta a at.
 func _check_bed(at: Vector2) -> void:
-	var bed := _scene().find_children("", "HomeBed", true, false)[0] as HomeBed
+	var bed := _bed()
 	var below := Vector2(HomeLayout.BED.get_center().x, HomeLayout.BED.end.y + 12.0)
 	await _place(below)
 	await _hold(&"move_up", 4)
@@ -131,19 +135,60 @@ func _check_bed(at: Vector2) -> void:
 	await _hold(&"move_up", 30)
 	_release_all()
 	_expect("cama: apertando contra ela, ele dorme", bed.is_asleep())
-	_expect("cama: ele some da sala", _player.process_mode == Node.PROCESS_MODE_DISABLED)
+	_expect("cama: ele sai do chão", _player.process_mode == Node.PROCESS_MODE_DISABLED)
+	_expect("cama: e some da sala", is_zero_approx(_player.modulate.a))
+	_expect("cama: a cama mostra ele dormindo", int(bed.get("_frame")) >= 0)
 	_expect("cama: a luz cai", Lighting.current.get("_is_dusk") == true)
 	await _frames(60)
 	_expect("cama: a canção de ninar toca", Music.get("_on_air") == Music.get("_guest"))
 	var spot := _player.global_position
 	await _tap([&"attack"])
 	_release_all()
-	await _frames(4)
+	_expect("cama: a luz volta assim que ele acorda", Lighting.current.get("_is_dusk") == false)
+	await _frames(bed.tuck_ticks() + 2)
 	_expect("cama: um botão o acorda", not bed.is_asleep())
-	_expect("cama: a luz volta", Lighting.current.get("_is_dusk") == false)
+	_expect("cama: a cama fica vazia", int(bed.get("_frame")) == -1)
 	_expect("cama: ele anda de novo", _player.process_mode != Node.PROCESS_MODE_DISABLED)
 	_expect("cama: no lugar de onde subiu", _player.global_position.distance_to(spot) < 1.0)
+	await _frames(HomeBed.FADE_TICKS)
+	_expect("cama: e aparece inteiro", is_equal_approx(_player.modulate.a, 1.0))
 	await _place(at)
+
+
+## A cama da casa em curso.
+func _bed() -> HomeBed:
+	return _scene().find_children("", "HomeBed", true, false)[0] as HomeBed
+
+
+## Quem entra na casa a encontra quieta: a cama vazia e ele inteiro desde o primeiro tick, sem
+## um sono desfeito que não houve. Vigia cada tick desde que a cama nasce até end_bed_watch.
+func _begin_bed_watch() -> void:
+	_watched_bed = null
+	_bed_flickers = 0
+	get_tree().node_added.connect(_watch_bed)
+	get_tree().physics_frame.connect(_sample_bed)
+
+
+func _end_bed_watch(how: String) -> void:
+	get_tree().node_added.disconnect(_watch_bed)
+	get_tree().physics_frame.disconnect(_sample_bed)
+	_expect("casa: %s, a cama nasce" % how, _watched_bed != null)
+	_expect("casa: %s, a cama vazia e ele inteiro desde o primeiro tick" % how, _bed_flickers == 0)
+
+
+func _watch_bed(node: Node) -> void:
+	if node is HomeBed:
+		_watched_bed = node
+
+
+func _sample_bed() -> void:
+	if not is_instance_valid(_watched_bed) or not _watched_bed.is_inside_tree():
+		return
+	var hero := _watched_bed.player
+	if int(_watched_bed.get("_frame")) != -1:
+		_bed_flickers += 1
+	elif is_instance_valid(hero) and not is_equal_approx(hero.modulate.a, 1.0):
+		_bed_flickers += 1
 
 
 ## A porta da casa leva para dentro, salvar lá volta a ela no mesmo ponto, os móveis e as
@@ -151,10 +196,12 @@ func _check_bed(at: Vector2) -> void:
 func _check_home() -> void:
 	var door: HomeEntrance = _scene().get("_home")
 	await _place(door.exit_position())
+	_begin_bed_watch()
 	await _hold(&"move_up", 20)
 	await _frames(CHANGE)
 	_expect("casa: a porta leva para dentro", Home.is_open(get_tree()))
 	_player = Player.find(get_tree())
+	_end_bed_watch("pela porta")
 	var inside := _player.global_position
 	await _hold(&"move_down", 6)
 	_expect("casa: ele entra pela porta e anda", _player.global_position.y > inside.y)
@@ -166,7 +213,9 @@ func _check_home() -> void:
 	var kept := _progress()
 	await _check_bed(at)
 	await _hold(&"move_left", 30)
+	_begin_bed_watch()
 	await _come_back()
+	_end_bed_watch("ao continuar")
 	_expect("casa: volta à casa", _chapter == null and Home.is_open(get_tree()))
 	_expect("casa: no ponto em que salvou", _player.global_position.distance_to(at) < 1.0)
 	_expect("casa: com o que tinha", _progress() == kept)
