@@ -314,7 +314,7 @@ func _rake() -> void:
 		return
 	var gap := _to_player()
 	if ((gap - SWIPE_MIDDLE) / SWIPE_REACH).length() <= 1.0:
-		player.take_hit(swipe_damage, gap.normalized() if gap != Vector2.ZERO else Vector2.DOWN)
+		player.take_hit(swipe_damage, GameMath.away(gap))
 
 
 func _land_on_back() -> void:

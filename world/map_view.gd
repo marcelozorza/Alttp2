@@ -284,7 +284,9 @@ func seal(place: Rect2i, shut: bool) -> void:
 		if canvas.decor.area.intersects(around):
 			canvas.queue_redraw()
 	for patch: PatchCanvas in _patches:
-		if not patch.room.intersects(around):
+		# O pedaço que ainda espera para aparecer (postpone) se pinta ao aparecer, já com a
+		# forma de agora. Na montagem, as rachadas de pé o pintavam duas vezes.
+		if not patch.room.intersects(around) or not patch.visible:
 			continue
 		if patch.place.intersects(place.grow(PATCH_REACH)):
 			patch.queue_redraw()

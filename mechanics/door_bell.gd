@@ -7,7 +7,6 @@ extends RoomTrigger
 ## A chama e a explosão só o empurram, porque elas passam por cima de um buraco e tirariam a
 ## vez do frisbee. O cinza também só balança.
 
-const SIZE := Vector2(22.0, 14.0)
 const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.EYE_DOOR]
 const LIGHT_REACH := 74.0
 ## A cor dele, pelo tick depois do toque em que ela começa.
@@ -21,10 +20,7 @@ var _light: Lighting.Source
 
 
 func _ready() -> void:
-	collision_layer = Layers.SCENERY
-	add_child(BoxShape.standing(SIZE))
-	material = Lighting.BODY
-	_light = Lighting.add(self, LIGHT_REACH, LIGHT, 0.1, BellSwing.HEART)
+	_light = BellSwing.mount(self, LIGHT_REACH, LIGHT)
 
 
 func take_hit(_amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:

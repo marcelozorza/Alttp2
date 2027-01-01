@@ -172,7 +172,7 @@ func _burn_player() -> void:
 	var scaled := Vector2(offset.x / RING_RADIUS.x, offset.y / RING_RADIUS.y)
 	if scaled.length() > 1.0:
 		return
-	var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
+	var away := GameMath.away(offset)
 	player.take_hit(RING_DAMAGE, away, Hit.Kind.FIRE)
 	# Jogado contra a parede a cada quadro, ele ficaria preso no fogo, sem controle. Com ela
 	# nas costas, o anel só queima, e ele sai andando.

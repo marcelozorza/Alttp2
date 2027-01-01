@@ -22,7 +22,7 @@ const PUFFS: Array[StringName] = [&"puff_0", &"puff_1"]
 const SMOKE_TICKS := 2
 const TAIL := Vector2(-26.0, 3.0)
 ## Altura do desenho acima do chão, em pixels.
-const DRAW_HEIGHT := 12.0
+const DRAW_HEIGHT := Flight.HEIGHT
 
 ## Velocidade, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 360.0
@@ -85,11 +85,6 @@ func _explode() -> void:
 	queue_free()
 
 
+## O fogo do rastro ilumina o chão em volta: a tocha não estica a sombra dela.
 func _draw() -> void:
-	var age := Clock.tick - _born
-	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT) + PlayerArt.drift(from, age))
-	GroundShadow.draw(self, Vector2(at.x, 0.0), 16.0)
-	var index := SHEET.frame(SHEET.clip_for(&"fly", direction), age)
-	Footing.paint(self, SHEET, index, at, direction.x < 0.0)
-	# O fogo do rastro ilumina o chão em volta: a tocha não estica a sombra dela.
-	Footing.shade_apart(self)
+	Flight.draw(self, SHEET, from, _born, direction, 16.0)
