@@ -141,13 +141,13 @@ static func panel_column(parent: Node, padding := Vector2(24.0, 16.0)) -> VBoxCo
 
 
 ## Contorno escuro em volta da letra pequena de uma opção sem caixa, para ela se ler
-## sobre a pintura. A dos títulos já o traz no desenho.
-static func outline(option: Button) -> void:
+## sobre a pintura. A dos títulos já o traz no desenho. Serve também a um texto solto.
+static func outline(option: Control) -> void:
 	var edge := Control.new()
 	edge.show_behind_parent = true
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	edge.set_anchors_preset(Control.PRESET_FULL_RECT)
-	edge.draw.connect(_draw_outline.bind(edge, option.text))
+	edge.draw.connect(_draw_outline.bind(edge, str(option.get(&"text"))))
 	option.add_child(edge)
 
 

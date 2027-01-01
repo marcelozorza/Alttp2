@@ -52,6 +52,7 @@ func _run() -> void:
 	await _check_way_out()
 	await _check_pause()
 	await _check_volume()
+	_check_saved_volume()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -163,6 +164,31 @@ func _check_volume() -> void:
 	_expect("o clique na última barra volta ao dez", Levels.of(Levels.SOUNDS) == Levels.TOP)
 	await _key(KEY_ESCAPE)
 	_expect("fechar a pausa devolve a música", not _music_waits())
+
+
+## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
+## ausente, vazio ou com nível que não é número vale o máximo.
+func _check_saved_volume() -> void:
+	Levels.choose(Levels.MUSIC, 4)
+	var file := ConfigFile.new()
+	file.load(Levels.path)
+	_expect("o volume fica gravado", file.get_value(Levels.SECTION, Levels.MUSIC) == 4)
+	file.set_value(Levels.SECTION, Levels.SOUNDS, "alto")
+	file.save(Levels.path)
+	Levels.choose(Levels.MUSIC, Levels.TOP)
+	file.save(Levels.path)
+	Levels.load_saved()
+	_expect("e volta ao abrir o jogo", Levels.of(Levels.MUSIC) == 4)
+	_expect("o nível que não é número vale o máximo", Levels.of(Levels.SOUNDS) == Levels.TOP)
+	# O arquivo que nem se lê vale o máximo também, mas o Godot reclama dele no log.
+	FileAccess.open(Levels.path, FileAccess.WRITE).close()
+	Levels.load_saved()
+	_expect("o arquivo vazio vale o máximo", Levels.of(Levels.MUSIC) == Levels.TOP)
+	DirAccess.remove_absolute(Levels.path)
+	Levels.choose(Levels.MUSIC, 2)
+	DirAccess.remove_absolute(Levels.path)
+	Levels.load_saved()
+	_expect("e sem arquivo também", Levels.of(Levels.MUSIC) == Levels.TOP)
 
 
 func _loudness(bus: StringName) -> float:

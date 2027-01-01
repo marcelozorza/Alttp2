@@ -54,6 +54,37 @@ static func would_replace() -> bool:
 	return not saved.is_empty() and saved["progress"].get("run") != Progress.run
 
 
+## Se houve jogo desde o último salvamento ou desde que a partida foi retomada, para a saída
+## avisar antes de perder o que foi feito. Numa partida nova, sem salvamento, se o relógio
+## andou. Fora do jogo contínuo, nada se salva, e nada se perde.
+static func unsaved() -> bool:
+	if not Progress.active:
+		return false
+	var saved: Dictionary = _last.get("progress", {})
+	return Progress.run_ticks != known_only(saved, {"run_ticks": 0})["run_ticks"]
+
+
+## A partida do arquivo em poucas palavras, lida sem carregá-la: o lugar e o tempo jogado,
+## como "IV Canil  0:12:40", "Mundo  0:03:10" ou "Semente 4  0:20:00". Com with_time falso,
+## só o lugar. Vazio sem partida. Um arquivo velho sem algum campo dá o que der com o resto.
+static func summary(with_time := true) -> String:
+	var state := _read()
+	if state.is_empty():
+		return ""
+	var progress := known_only(state["progress"], {"seed": 0, "run_ticks": 0})
+	var chapter: int = state["chapter"]
+	var place := "Mundo"
+	if progress["seed"] != 0:
+		place = "Semente %d" % progress["seed"]
+	elif chapter == Progress.HOME:
+		place = "Casa"
+	elif chapter != IN_WORLD:
+		place = ChapterData.name_of(chapter)
+	if not with_time:
+		return place
+	return "%s  %s" % [place, GameMath.played_text(maxi(progress["run_ticks"], 0))]
+
+
 ## Grava a partida. Devolve falso se o arquivo não pôde ser escrito.
 static func save(tree: SceneTree) -> bool:
 	var chapter := Chapter.find(tree)
