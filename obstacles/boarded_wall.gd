@@ -7,10 +7,9 @@ extends CrackedWall
 const BOARDS := preload("res://art/boards.res")
 
 
-func _draw() -> void:
+func _draw_standing() -> void:
 	super()
-	if not cleared:
-		BlockArt.draw(self, _cover(), size, _shake_offset(), 1.0, _prefix())
+	BlockArt.draw(self, _cover(), size, _shake_offset(), 1.0, _prefix())
 
 
 func _clear() -> void:

@@ -682,7 +682,7 @@ As seções abaixo, do tutorial ao castelo final, foram escritas para os mapas d
   - Portaria: uma ampulheta, com um guarda de cada lado da passagem.
   - Pátio: quatro fossos deixam um caminho em cruz, da portaria à muralha e do arsenal à cozinha, com a chave A no cruzamento. Do pé da muralha se vê a porta do chefe, e do pé dos dois bastiões, os baús F e I em cima deles. Morcegos voam sobre os fossos.
   - Casamatas: duas construções gêmeas embaixo da muralha. A do leste está aberta por cima de um degrau e tem a escada que volta da adega. A do oeste está murada, com a rachadura no lugar da porta, e guarda o poço que cai no cofre da adega. É o segredo do capítulo, e a gêmea aberta é a pista.
-  - Arsenal: o bloco pesado fica de frente para a entrada e, empurrado até o interruptor, abre a grade da bomba. A parede rachada ao lado esconde a escada da adega. A chave B fica atrás da estante, com o ugly.
+  - Arsenal: o bloco pesado fica de frente para a entrada e, empurrado até o interruptor, abre a grade da bomba. A parede rachada ao lado esconde a escada da adega. A chave B fica atrás da parede do altar, com o ugly.
   - Cozinha: a sala que ensina o guizo. O guizo, a cerca azul de frente e o baú atrás dela cabem na mesma tela. Um golpe desce a azul e sobe a laranja, e o guizo da parede, que se bate dos dois lados da laranja, destroca e dá o coração O.
   - Adega: tema de pedra (`ROOM_THEMES`), com a música do castelo. O piso cedeu, e o caminho passa por uma ilha com a chave G e um ugly. O coração N fica à vista num cofre alto sem porta.
   - Brasas: tema de pedra. A chama fica no meio de uma ponte em cruz, com um inimigo de gelo ao lado para estreá-la. Duas tochas ficam nas pontas dos braços e a terceira na outra margem, longe: com 4 s, é por ela que se começa.
@@ -708,7 +708,7 @@ As seções abaixo, do tutorial ao castelo final, foram escritas para os mapas d
   - Gruta do vento: a mesma grade no fim de uma volta longa. Só os três ventiladores levam a tempo (chave K). Aqui ela fica aberta 4,4 s, e quem corre sem o vento chega tarde.
   - Lago, lado de cá: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as outras duas. O cofre da chave B se abre com um escorregão entre as duas. Um lobo guarda a ilha no caminho da porta oeste.
   - Lago, lado de lá: o coração H numa ilha entre duas morsas, com atiradores na varanda da porta do chefe.
-  - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e a volta por cima tem vento a favor até a grade (chave E). Aqui ela fica aberta 3,2 s. Uma parede rachada esconde o coração F.
+  - Galeria leste: as duas grutas juntas. A reta da placa até a grade é fechada por uma parede, e a volta por cima tem vento a favor até a grade (chave E). Aqui ela fica aberta 3,2 s. Uma parede rachada esconde o coração F.
   - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave G fica à vista na casa de gelo grosso do meio do lago pequeno. Uma parede rachada no andar de cima guarda o coração J.
   - Forja: a chama forte num altar no alto de uma escadaria, atrás da porta amarela. As três tochas em volta do altar se acendem numa corrida só, com um lobo de guarda na escadaria. Cada uma fica acesa 5 s, e não 4 (2026-12-27). A saída, ao lado, é o primeiro gelo grosso a derreter.
   - Toca das morsas: três tocas na parede do norte. A do meio, atrás de gelo grosso, guarda a chave grande. Um morcego voa por cima do lago.

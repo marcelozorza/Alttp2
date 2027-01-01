@@ -97,6 +97,10 @@ func _check_falls() -> void:
 		var place := Rect2(wall.global_position, wall.size)
 		var title := "parede rachada %s" % ChapterMap.cell_of(place.position)
 		var before := _count_over(railings.keys(), place)
+		if wall.sideways:
+			# De lado, a parede cobre as lanças do topo e tem de pintá-las de novo por cima.
+			var over := _count_over(wall.railings, place)
+			_expect("%s: de lado, repinta %d lanças por cima" % [title, over], over == before)
 		painted.clear()
 		wall.take_hit(1, Vector2.UP, Hit.Kind.BLAST)
 		await _frames(REST)

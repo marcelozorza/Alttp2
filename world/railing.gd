@@ -90,6 +90,15 @@ func paint_tips(canvas: CanvasItem, row: int) -> void:
 	_stamp(canvas, _tips.get(row, []))
 
 
+## Pinta de novo as lanças com o pé dentro de place, em pixels do mundo, por cima do que as cobriu.
+func paint_over(canvas: CanvasItem, place: Rect2) -> void:
+	_plant()
+	for piece: Array in _stands:
+		var spot: Rect2 = piece[0]
+		if place.has_point(Vector2(spot.get_center().x, spot.end.y)):
+			canvas.draw_texture_rect_region(_sheet, spot, piece[1])
+
+
 ## O pé de cada lança, em pixels do mundo.
 func feet() -> Array[Vector2]:
 	_plant()

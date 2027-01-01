@@ -683,6 +683,7 @@ func _dress(obstacle: Node2D, kind: ChapterMap.Block, area: Rect2i) -> void:
 		var wall := obstacle as CrackedWall
 		wall.sheet = _map_view.theme_of(area.position).breach
 		wall.sideways = map.tile(area.position + Vector2i.UP) == "#"
+		wall.railings = _map_view.railings_near(area)
 		_map_view.seal(area, true)
 		wall.fell.connect(_map_view.seal.bind(area, false))
 	elif obstacle is Ledge:

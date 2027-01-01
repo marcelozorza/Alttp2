@@ -288,6 +288,15 @@ func seal(place: Rect2i, shut: bool) -> void:
 	sealed.emit(place)
 
 
+## As grades das salas que tocam place, em casas.
+func railings_near(place: Rect2i) -> Array[Railing]:
+	var found: Array[Railing] = []
+	for decor: RoomDecor in decors:
+		if decor.area.intersects(place):
+			found.append(decor.railing)
+	return found
+
+
 ## Verdadeiro na parede, com as rachadas que estão de pé e a que tem uma escada.
 func is_wall(cell: Vector2i) -> bool:
 	return _shape.is_wall(cell)

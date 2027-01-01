@@ -19,7 +19,7 @@ class_name ChapterTwoData
 ##   sair (Marcelo achou um vão por baixo em 2026-12-26).
 ## - Lago: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as
 ##   outras duas. É um escorregão entre elas, em frente ao cofre da chave B.
-## - Galeria leste: as duas grutas juntas. A reta da placa até a grade tem vento contra, e
+## - Galeria leste: as duas grutas juntas. A reta da placa até a grade é fechada por uma parede, e
 ##   a volta por cima do gelo tem vento a favor. O coração F fica atrás da rachada.
 ## - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave
 ##   G espera na casa de gelo grosso do meio do lago pequeno, à vista de quem passa cedo.
@@ -56,7 +56,7 @@ const MAP := [
 	"#::::::::::::::############################::###########################################",
 	"#::::##::::::::::66::::::::::::::::::######aa######:::::::::::::::::4:::##...##...##...#",
 	"#::::::::::::::::66:::::::::::::::::::::::::::::::::::::::::::::::::4::::#.w.##.I.##.w.#",
-	"##########::###########::::##:::s:::::::##::::##:::::::s:::##::::###:::::#...##...##...#",
+	"##########::###########::::##:::s:::::::##::::##:::::::s:::##::::####::::#...##...##...#",
 	"##########::###########::::::::::::::::::::::::::::::::::::::::::##::::::#...##777##...#",
 	"#::::#####33####::::###dddddddddddd########≡≡########dddddddddddd##::::::##..##777##..##",
 	"#::::::::::::::#:::::##.....~~~~~~~~~~~~~~....~~~~~~~~~~~~~~.....##ddddd##.....w......##",
@@ -167,6 +167,7 @@ const GOAL_TOOLS := [Item.Id.STRONG_FIRE, Item.Id.SPRING]
 ## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
 const SAME_MAPS := [
 	"383ce94b64f11fdc294fce967bcfbc93",
+	"0bb6614cd8bb84a71e1831135dd08b0c",
 ]
 
 ## Segundos que cada pira da forja fica acesa, pela primeira casa da sala: a volta pelas três é a
