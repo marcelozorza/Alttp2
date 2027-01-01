@@ -29,8 +29,10 @@ extends Boss
 ## (enemies/cling.gd): ela varre em volta sem levantar, e só então descansa o resto do tempo ou
 ## decola. Na beira do buraco, o golpe fere sem empurrar.
 ##
-## Com metade da vida, ela mergulha duas vezes seguidas: sobe de onde bateu,
-## trava o alvo de novo, com o mesmo aviso, e descansa onde o segundo acaba.
+## Ela mergulha duas vezes seguidas, e com metade da vida, três: sobe de onde bateu,
+## trava o alvo de novo, com um aviso mais curto, e descansa onde o último acaba. Até a
+## v0.13.7 era um mergulho só, e dois com metade da vida, e ela saía mais fácil que a
+## Pantera da IV (2027-01-01: 27 s e um golpe no piloto, contra 73 s e oito e meio).
 ##
 ## Voando, ela não barra ninguém: passa por cima do Giorgino e dos buracos. A
 ## altura é só desenho, com a sombra no chão.
@@ -66,15 +68,20 @@ const CIRCLE_RADIUS := Vector2(0.32, 0.16)
 
 @export_group("Gárgula")
 ## Dano que ela aceita num descanso antes de decolar assustada.
-@export_range(1, 20, 1) var perch_damage_limit := 4
+@export_range(1, 20, 1) var perch_damage_limit := 3
 ## Segundos de descanso, se não apanhar até o limite.
-@export_range(0.5, 10.0, 0.1) var perch_time := 3.5
+@export_range(0.5, 10.0, 0.1) var perch_time := 2.5
 ## Segundos voando em círculos antes de cada mergulho.
 @export_range(0.5, 10.0, 0.1) var circle_time := 2.6
 ## Velocidade do giro, em voltas por segundo.
 @export_range(0.05, 2.0, 0.05) var circle_turns := 0.25
 ## Segundos de aviso antes do mergulho, com o alvo já travado.
 @export_range(0.1, 3.0, 0.05) var dive_windup_time := 0.8
+## Segundos de aviso dos mergulhos que vêm logo depois de outro, já sem voar em círculos.
+@export_range(0.1, 3.0, 0.05) var follow_windup_time := 0.45
+## Mergulhos seguidos a cada voo, e com metade da vida ou menos.
+@export_range(1, 5, 1) var dives_per_flight := 2
+@export_range(1, 5, 1) var wounded_dives := 3
 ## Velocidade do mergulho e do voo em círculos, em px/s.
 @export_range(50.0, 1200.0, 1.0) var dive_speed := 460.0
 @export_range(50.0, 800.0, 1.0) var circle_speed := 240.0
@@ -86,7 +93,7 @@ const CIRCLE_RADIUS := Vector2(0.32, 0.16)
 @export_range(0.0, 120.0, 1.0) var fly_altitude := 48.0
 ## Segundos da decolagem e o vento das asas: velocidade e alcance.
 @export_range(0.1, 3.0, 0.05) var takeoff_time := 0.5
-@export_range(0.0, 400.0, 1.0) var gust_speed := 110.0
+@export_range(0.0, 400.0, 1.0) var gust_speed := 170.0
 @export_range(0.0, 300.0, 1.0) var gust_reach := 90.0
 
 var _phase := Phase.SLEEP
@@ -198,11 +205,9 @@ func _physics_process(delta: float) -> void:
 				_dives = 0
 				_aim_dive()
 		Phase.WINDUP:
-			# No segundo mergulho, ela sobe de novo enquanto avisa.
-			_altitude = move_toward(
-				_altitude, fly_altitude, fly_altitude / dive_windup_time * delta
-			)
-			if elapsed >= GameMath.ticks(dive_windup_time):
+			# Nos mergulhos seguidos, ela sobe de novo enquanto avisa.
+			_altitude = move_toward(_altitude, fly_altitude, fly_altitude / _windup_time() * delta)
+			if elapsed >= GameMath.ticks(_windup_time()):
 				Sfx.play(&"gargoyle_dive", self)
 				_set_phase(Phase.DIVE)
 		Phase.DIVE:
@@ -302,7 +307,12 @@ func _dive(delta: float) -> void:
 
 
 func _dives_now() -> int:
-	return 2 if health * 2 <= max_health else 1
+	return wounded_dives if health * 2 <= max_health else dives_per_flight
+
+
+## O aviso do primeiro mergulho de um voo é o inteiro. Os seguintes, mais curtos.
+func _windup_time() -> float:
+	return dive_windup_time if _dives == 0 else follow_windup_time
 
 
 ## Pedaços e poeira do piso em que ela bate.

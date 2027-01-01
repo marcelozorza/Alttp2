@@ -211,6 +211,11 @@ func _check_region() -> void:
 	var base := _boss.get_node("Base") as CollisionShape2D
 	var wrong := PackedVector2Array()
 	var points := 0
+	# O golpe carregado pode espantar a gárgula, e o vento da decolagem levaria o Giorgino
+	# para longe antes da conta do alcance.
+	var gust: Variant = _boss.get("gust_speed")
+	if gust != null:
+		_boss.set("gust_speed", 0.0)
 	for x: int in range(-FAR.x, FAR.x + 1, STEP.x):
 		for y: int in range(-FAR.y, FAR.y + 1, STEP.y):
 			var offset := Vector2(x, y)
@@ -224,6 +229,8 @@ func _check_region() -> void:
 			points += 1
 			if (_boss.health < life) != Cling.reaches(_player, base):
 				wrong.append(offset)
+	if gust != null:
+		_boss.set("gust_speed", gust)
 	var what := "%s: o golpe pega onde a espada alcança, %d pontos" % [_name, points]
 	_expect(what if wrong.is_empty() else "%s, menos %s" % [what, wrong], wrong.is_empty())
 
