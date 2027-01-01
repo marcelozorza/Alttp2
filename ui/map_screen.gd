@@ -19,7 +19,8 @@ extends CanvasLayer
 ##
 ## Numa dungeon de mais de um andar o mapa mostra um por vez, com o nome dele no alto, e o L e
 ## o R descem e sobem (ui/map_floors.gd, pedido de Marcelo em 2027-01-01). Abre no andar em que
-## o Giorgino está.
+## o Giorgino está. No canto do pergaminho, os andares aparecem empilhados, com a cabeça dele no
+## andar em que ele está, a caveira no do chefe e o botão que leva a cada vizinho.
 
 const PAPER: Texture2D = preload("res://art/map_paper.res")
 const PAPER_CORNER := Vector2(8.0, 8.0)
@@ -27,14 +28,21 @@ const PAPER_CORNER := Vector2(8.0, 8.0)
 const LABEL := Color(0.07, 0.05, 0.09, 0.86)
 const LABEL_TEXT := Color("fff4b8")
 const LABEL_BASE := Vector2(0.0, 11.5)
-## A etiqueta do andar no alto do pergaminho: a altura, a folga do texto e a dos botões L e R.
-const FLOOR_TAB := Vector2(0.0, 18.0)
-const FLOOR_TAB_MARGIN := 10.0
-const FLOOR_KEY := 14.0
-## O botão que não leva a lugar nenhum, no último andar.
-const FLOOR_KEY_OFF := Color(1.0, 1.0, 1.0, 0.3)
-## O botão que leva aos volumes e ao teclado, na pausa.
-const OPTIONS := "Opções"
+## A pilha dos andares, no canto do pergaminho: onde ela começa, o tamanho de um andar, a
+## distância até o de baixo, o lugar do nome e dos sinais nele e a largura do botão L ou R.
+const STACK_AT := Vector2(18.0, 18.0)
+const STACK_FLOOR := Vector2(92.0, 14.0)
+const STACK_STEP := 15.0
+const STACK_NAME := Vector2(17.0, 10.5)
+const STACK_HERO := 9.0
+const STACK_SKULL := 83.0
+const STACK_KEY := 14.0
+## Os andares que não aparecem, e o nome deles.
+const STACK_OFF := Color(0.07, 0.05, 0.09, 0.62)
+const STACK_OFF_TEXT := Color("c9b98f")
+## A altura que uma pilha de dois andares tira do mapa, no alto. A da Torre, de cinco, tira a dela
+## toda, porque uma sala passaria por baixo.
+const STACK_ROOM := 18.0
 ## Folga entre a borda do pergaminho e o mapa.
 const PAPER_MARGIN := 16.0
 ## Painel da direita e a folga dos lados dele.
@@ -175,16 +183,26 @@ func _process(_delta: float) -> void:
 		_canvas.queue_redraw()
 
 
+## Aberta, antes dos botões: o Start do controle também confirma nos menus, e com o cursor em
+## "Voltar ao mundo" ele saía da dungeon em vez de fechar a pausa. Nas opções, volta delas.
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if _options and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("pause")):
+		Sfx.play(&"menu_close")
+		_show_options(false)
+	elif event.is_action_pressed("map") or event.is_action_pressed("pause"):
+		Sfx.play(&"menu_close")
+		close()
+	elif event.is_action_pressed("item_l") or event.is_action_pressed("item_r"):
+		turn_floor(-1 if event.is_action_pressed("item_l") else 1)
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if visible:
-		if event.is_action_pressed("map") or event.is_action_pressed("pause"):
-			Sfx.play(&"menu_close")
-			close()
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("item_l") or event.is_action_pressed("item_r"):
-			turn_floor(-1 if event.is_action_pressed("item_l") else 1)
-			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("map") and MenuKit.can_open(get_tree()):
+	if not visible and event.is_action_pressed("map") and MenuKit.can_open(get_tree()):
 		open()
 		get_viewport().set_input_as_handled()
 
@@ -244,10 +262,8 @@ func _build_buttons() -> void:
 	_buttons.position.y = _legend_top
 	var first: Button
 	if _options:
-		for row: Button in VolumeRow.both():
+		for row: Button in OptionsRows.make(_show_options.bind(false)):
 			_buttons.add_child(row)
-		_buttons.add_child(KeysButton.make())
-		_buttons.add_child(MenuKit.button("Voltar", _show_options.bind(false), true))
 		first = _buttons.get_child(0)
 	else:
 		first = MenuKit.button("Continuar", close, true)
@@ -255,7 +271,7 @@ func _build_buttons() -> void:
 		if Progress.active:
 			_buttons.add_child(SaveButton.make(true))
 		_buttons.add_child(LeaveButton.make(Flow.leave_text(), _on_exit, true))
-		var options := MenuKit.button(OPTIONS, _show_options.bind(true), true)
+		var options := MenuKit.button(OptionsRows.TEXT, _show_options.bind(true), true)
 		_buttons.add_child(options)
 		if _came_back:
 			first = options
@@ -266,9 +282,7 @@ func _build_buttons() -> void:
 	first.grab_focus()
 
 
-## Troca os botões do painel pelos das opções (volumes e teclado), ou volta deles. Juntos, os
-## volumes e o teclado apertavam a legenda até as linhas se encavalarem numa dungeon grande
-## (pedido de Marcelo em 2027-01-01: fazer os pontos da lista).
+## Troca os botões do painel pelos das opções (ui/options_rows.gd), ou volta deles.
 func _show_options(shown: bool) -> void:
 	_options = shown
 	_came_back = not shown
@@ -316,10 +330,10 @@ static func scale_for(map: ChapterMap) -> int:
 	return clampi(floori(fit), MIN_SCALE, MAX_SCALE)
 
 
-## Pixels de arte por casa com que uma área deste tamanho, em casas, cabe na do mapa, abaixo da
-## etiqueta do andar.
-static func _scale_to(size: Vector2) -> int:
-	var area := (map_area().size - FLOOR_TAB) * ArtTexture.DENSITY
+## Pixels de arte por casa com que uma área deste tamanho, em casas, cabe na do mapa, menos
+## a altura que a pilha dos andares toma no alto.
+static func _scale_to(size: Vector2, taken: float) -> int:
+	var area := (map_area().size - Vector2(0.0, taken)) * ArtTexture.DENSITY
 	var fit := minf(area.x / maxf(size.x, 1.0), area.y / maxf(size.y, 1.0))
 	return clampi(floori(fit), MIN_SCALE, MAX_SCALE)
 
@@ -366,14 +380,18 @@ func _paint_floor(chapter: Chapter) -> void:
 		extent = extent.max(bounds.size)
 		union = bounds if level == _floors.levels[0] else union.merge(bounds)
 	var stacked := _floors.is_stacked()
-	var side := _scale_to(union.size if stacked else extent)
+	var taken := STACK_ROOM
+	if stacked:
+		taken = STACK_AT.y + STACK_STEP * _floors.levels.size() - map_area().position.y
+	var side := _scale_to(union.size if stacked else extent, taken)
 	_cell = side / ArtTexture.DENSITY
 	var page := _floors.rooms_on(_level)
 	_map = MapPainter.new(chapter, side, page)
 	var middle := (
 		union.get_center() - _floors.shift_of(_level) if stacked else _bounds(page).get_center()
 	)
-	_origin = ArtTexture.snap(map_area().get_center() + FLOOR_TAB / 2.0 - middle * _cell)
+	var center := map_area().get_center() + Vector2(0.0, taken / 2.0)
+	_origin = ArtTexture.snap(center - middle * _cell)
 
 
 func _draw_screen() -> void:
@@ -385,13 +403,19 @@ func _draw_screen() -> void:
 		)
 		_draw_map()
 	Frames.draw(_canvas, &"panel", PANEL)
-	_center(Fonts.TITLE, "Pausa" if _as_pause else "Mapa", 31.0, MenuKit.FOCUS)
+	_center(Fonts.TITLE, _heading(), 31.0, MenuKit.FOCUS)
 	if _map:
 		var drop := 0.0 if _as_pause else MAP_DROP
 		var lines := _subtitles()
 		for i: int in lines.size():
 			_center(Fonts.SMALL, lines[i], 47.0 + drop + SUBTITLE_LINE * i)
 		_draw_legend()
+
+
+func _heading() -> String:
+	if _options:
+		return OptionsRows.TEXT
+	return "Pausa" if _as_pause else "Mapa"
 
 
 func _draw_map() -> void:
@@ -411,7 +435,7 @@ func _draw_map() -> void:
 		_draw_label(label[0], Rect2(_origin + label[1].position, label[1].size))
 	var player := chapter.player()
 	if _floors and _floors.has_many():
-		_draw_floor_tab()
+		_draw_stack(chapter)
 	if player and here:
 		var hop := Vector2(0.0, -2.0 if _was_lit else 0.0)
 		_mark(&"hero", _origin + player.global_position / ChapterMap.TILE * _cell + hop)
@@ -421,30 +445,40 @@ func _is_shown(room: Rect2i) -> bool:
 	return not _floors or not _floors.has_many() or _floors.level_of(room) == _level
 
 
-## O nome do andar no alto do pergaminho, entre o L, que desce, e o R, que sobe. O botão que não
-## leva a nenhum andar fica apagado.
-func _draw_floor_tab() -> void:
-	var text := MapFloors.name_of(_level)
-	var width := Fonts.width_of(Fonts.SMALL, text) + 2.0 * FLOOR_TAB_MARGIN
-	var top := map_area().position + Vector2(map_area().size.x / 2.0 - width / 2.0, -6.0)
-	var tab := Rect2(ArtTexture.pixel(top), Vector2(width, FLOOR_TAB.y))
-	_draw_label(text, tab)
+## O lugar de um andar na pilha, com o de cima no alto.
+func _stack_floor(level: int) -> Rect2:
+	var row := _floors.levels.size() - 1 - _floors.levels.find(level)
+	return Rect2(STACK_AT + Vector2(0.0, STACK_STEP * row), STACK_FLOOR)
+
+
+## Os andares um em cima do outro, o que aparece com a moldura, e ao lado dos vizinhos dele o R,
+## que sobe, e o L, que desce. As cabeças por último, para os textos irem num pedido só.
+func _draw_stack(chapter: Chapter) -> void:
 	var at := _floors.levels.find(_level)
-	for side: int in 2:
-		var key := Rect2(Vector2.ZERO, Vector2(FLOOR_KEY, FLOOR_TAB.y))
-		key.position = tab.position + Vector2(-FLOOR_KEY - 4.0 if side == 0 else width + 4.0, 0.0)
-		var lit := at > 0 if side == 0 else at < _floors.levels.size() - 1
-		var tint := Color.WHITE if lit else FLOOR_KEY_OFF
-		_canvas.draw_rect(Rect2(ArtTexture.pixel(key.position), key.size), LABEL * tint)
-		_canvas.draw_string(
-			Fonts.SMALL,
-			ArtTexture.pixel(key.position + LABEL_BASE),
-			"L" if side == 0 else "R",
-			HORIZONTAL_ALIGNMENT_CENTER,
-			key.size.x,
-			Fonts.SMALL_SIZE,
-			LABEL_TEXT * tint
-		)
+	for level: int in _floors.levels:
+		var place := _stack_floor(level)
+		var shown := level == _level
+		_canvas.draw_rect(place, LABEL if shown else STACK_OFF)
+		if shown:
+			_frame(place.grow(-ArtTexture.PIXEL))
+		_write(MapFloors.name_of(level), place.position + STACK_NAME, shown)
+		var step := _floors.levels.find(level) - at
+		if absi(step) == 1:
+			var key := Rect2(place.position + Vector2(place.size.x + 2.0, 0.0), place.size)
+			key.size.x = STACK_KEY
+			_draw_label("R" if step == 1 else "L", key)
+	var lair := _floors.lair_level(chapter)
+	if lair != MapFloors.NOWHERE:
+		_mark(&"skull", _stack_floor(lair).position + Vector2(STACK_SKULL, STACK_FLOOR.y / 2.0))
+	var home := _stack_floor(_floors.level_of(chapter.rooms.current))
+	_mark(&"hero", home.position + Vector2(STACK_HERO, STACK_FLOOR.y / 2.0))
+
+
+func _write(text: String, base: Vector2, lit: bool) -> void:
+	var color := LABEL_TEXT if lit else STACK_OFF_TEXT
+	var left := HORIZONTAL_ALIGNMENT_LEFT
+	base = ArtTexture.pixel(base)
+	_canvas.draw_string(Fonts.SMALL, base, text, left, -1, Fonts.SMALL_SIZE, color)
 
 
 ## Moldura dourada em volta da sala atual, com contorno.

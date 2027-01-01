@@ -498,6 +498,7 @@ func _check_leave() -> void:
 	Progress.start_new()
 	Flow.go_to_overworld(get_tree())
 	await _frames(CHANGE)
+	Progress.run_ticks += Engine.physics_ticks_per_second * 5
 	await _key(KEY_ESCAPE)
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
@@ -521,7 +522,9 @@ func _check_leave() -> void:
 	)
 	_expect("título: o resumo aparece", shown.size() == 1)
 	await _resume()
+	_expect("quem acabou de retomar sai sem pergunta", not SaveGame.unsaved())
 	await _enter(1)
+	Progress.run_ticks += Engine.physics_ticks_per_second * 5
 	await _key(KEY_ESCAPE)
 	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
 	var back := _button("Voltar ao mundo", map_screen)

@@ -53,6 +53,7 @@ func _run() -> void:
 	await _check_pause()
 	await _check_volume()
 	_check_saved_volume()
+	await _check_start_button()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -144,7 +145,9 @@ func _check_volume() -> void:
 	_expect("a pausa para a música", _music_waits())
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
-	_focus_is("duas vezes para baixo leva a", "Música")
+	_focus_is("duas vezes para baixo leva a", OptionsRows.TEXT)
+	await _key(KEY_ENTER)
+	_focus_is("e as opções abrem em", "Música")
 	_expect("na linha dela a música se ouve", not _music_waits())
 	await _key(KEY_LEFT)
 	_expect("para a esquerda baixa um passo", Levels.of(Levels.MUSIC) == Levels.TOP - 1)
@@ -163,7 +166,41 @@ func _check_volume() -> void:
 	await _click(Vector2(row.end.x - 2.0, row.get_center().y))
 	_expect("o clique na última barra volta ao dez", Levels.of(Levels.SOUNDS) == Levels.TOP)
 	await _key(KEY_ESCAPE)
+	_focus_is("Esc nas opções volta à pausa, em", OptionsRows.TEXT)
+	_expect("e o jogo segue parado", get_tree().paused and _music_waits())
+	await _key(KEY_ESCAPE)
 	_expect("fechar a pausa devolve a música", not _music_waits())
+
+
+## As opções são as mesmas na pausa do mundo. O Start do controle, que também confirma nos
+## menus, fecha a pausa em qualquer botão, e nas opções volta um passo.
+func _check_start_button() -> void:
+	Progress.start_new()
+	for path: String in [Flow.OVERWORLD_SCENE, Flow.CHAPTER_SCENE]:
+		RunSettings.chapter = 1
+		Flow.open(get_tree(), path)
+		await _frames(CHANGE)
+		_enter_chapter()
+		var where := path.get_file()
+		await _pad(JOY_BUTTON_START)
+		_focus_is("%s: o Start abre a pausa em" % where, "Continuar")
+		for _i: int in 3:
+			await _pad(JOY_BUTTON_DPAD_DOWN)
+		_focus_is("%s: a última da pausa é" % where, OptionsRows.TEXT)
+		await _pad(JOY_BUTTON_A)
+		_focus_is("%s: as opções abrem em" % where, "Música")
+		for _i: int in 2:
+			await _pad(JOY_BUTTON_DPAD_DOWN)
+		_focus_is("%s: nelas está o" % where, "Teclado")
+		await _pad(JOY_BUTTON_START)
+		_focus_is("%s: o Start nas opções volta a" % where, OptionsRows.TEXT)
+		await _pad(JOY_BUTTON_DPAD_UP)
+		var leave := Flow.leave_text(_chapter == null)
+		_focus_is("%s: acima está" % where, leave)
+		await _pad(JOY_BUTTON_START)
+		_expect("%s: o Start em %s só fecha a pausa" % [where, leave], not get_tree().paused)
+		await _frames(CHANGE)
+		_expect("%s: e não sai" % where, _scene().scene_file_path == path)
 
 
 ## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
@@ -200,6 +237,8 @@ func _music_waits() -> bool:
 
 
 func _check_defeat() -> void:
+	Progress.active = false
+	await _open_temple()
 	await _send_key(KEY_DOWN, true)
 	_player.take_hit(1000, Vector2.DOWN)
 	await _repeat(KEY_DOWN, DEFEAT)
@@ -373,6 +412,16 @@ func _middle_of(text: String) -> Vector2:
 func _repeat(key: Key, times := REPEATS) -> void:
 	for _i: int in times:
 		await _send_key(key, true, true)
+
+
+## Um botão do controle, apertado e solto.
+func _pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _frames(2)
 
 
 func _point_at(text: String) -> void:

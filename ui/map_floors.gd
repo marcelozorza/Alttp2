@@ -13,6 +13,9 @@ extends RefCounted
 ## Quatro direções, para achar a sala vizinha de uma casa de passagem.
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 
+## O andar de um chefe que já caiu.
+const NOWHERE := -99
+
 ## Os andares que há, de baixo para cima.
 var levels: Array[int] = []
 ## O andar de cada sala.
@@ -46,6 +49,14 @@ func has_many() -> bool:
 ## O andar de uma sala.
 func level_of(room: Rect2i) -> int:
 	return _level_of.get(room, 0)
+
+
+## O andar do chefe, enquanto ele está lá.
+func lair_level(chapter: Chapter) -> int:
+	var lair := chapter.map.find(chapter.data.goal)
+	if chapter.stays_beaten() or lair == ChapterMap.NO_CELL:
+		return NOWHERE
+	return level_of(chapter.rooms.of_cell(lair))
 
 
 ## As salas de um andar.

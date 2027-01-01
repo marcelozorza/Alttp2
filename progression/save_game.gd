@@ -21,6 +21,8 @@ class_name SaveGame
 ## dentro de uma parede. VERSION só sobe se um arquivo velho deixar de servir.
 
 const VERSION := 1
+## Jogo que se perde sem aviso: quem retoma a partida e logo pausa para sair ainda não fez nada.
+const SLACK_TIME := 2.0
 ## Fora de qualquer dungeon.
 const IN_WORLD := -1
 
@@ -55,13 +57,15 @@ static func would_replace() -> bool:
 
 
 ## Se houve jogo desde o último salvamento ou desde que a partida foi retomada, para a saída
-## avisar antes de perder o que foi feito. Numa partida nova, sem salvamento, se o relógio
-## andou. Fora do jogo contínuo, nada se salva, e nada se perde.
+## avisar antes de perder o que foi feito. Os primeiros SLACK_TIME segundos não contam. Numa
+## partida nova, sem salvamento, conta desde o começo dela. Fora do jogo contínuo, nada se
+## salva, e nada se perde.
 static func unsaved() -> bool:
 	if not Progress.active:
 		return false
 	var saved: Dictionary = _last.get("progress", {})
-	return Progress.run_ticks != known_only(saved, {"run_ticks": 0})["run_ticks"]
+	var since: int = Progress.run_ticks - known_only(saved, {"run_ticks": 0})["run_ticks"]
+	return absi(since) > SLACK_TIME * Engine.physics_ticks_per_second
 
 
 ## A partida do arquivo em poucas palavras, lida sem carregá-la: o lugar e o tempo jogado,

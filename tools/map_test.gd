@@ -26,6 +26,7 @@ func _run() -> void:
 		await _check_drawn(number)
 		_check_pages(number)
 		_check_legend(number)
+		_check_stack(number)
 	await _check_floors()
 	await _check_turning()
 	await _finish_checks("MAPA")
@@ -95,15 +96,46 @@ func _check_floors() -> void:
 func _check_legend(number: int) -> void:
 	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
 	var pause := _chapter.find_children("*", "PauseMenu", true, false)[0] as PauseMenu
-	screen.open(pause)
-	var line: float = screen.call("_legend_line")
-	_expect("%d: a legenda da pausa cabe, %.1f" % [number, line], line >= MapScreen.LEGEND_TIGHT)
+	# A partida põe o Salvar no painel, e a semente, mais uma linha em cima dele.
+	for kind: String in ["partida", "semente"]:
+		if kind == "semente":
+			Progress.seed = 20
+		Progress.active = true
+		screen.open(pause)
+		var line: float = screen.call("_legend_line")
+		var fits := line >= MapScreen.LEGEND_TIGHT
+		_expect("%d: a legenda da pausa cabe na %s, %.1f" % [number, kind, line], fits)
+		Progress.seed = 0
+		Progress.active = false
 	if number == 1:
-		_button(MapScreen.OPTIONS, screen).pressed.emit()
+		_button(OptionsRows.TEXT, screen).pressed.emit()
 		_expect("Opções mostra a Música", _button("Música", screen) != null)
 		_button("Voltar", screen).pressed.emit()
 		var focused := screen.get_viewport().gui_get_focus_owner() as Button
-		_expect("e Voltar devolve o foco a Opções", focused and focused.text == MapScreen.OPTIONS)
+		_expect("e Voltar devolve o foco a Opções", focused and focused.text == OptionsRows.TEXT)
+	screen.close()
+
+
+## A pilha dos andares fica no canto do pergaminho, e em andar nenhum uma sala passa por baixo.
+func _check_stack(number: int) -> void:
+	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
+	screen.open()
+	var floors: MapFloors = screen.get("_floors")
+	if floors.has_many():
+		var stack: Rect2 = screen.call("_stack_floor", floors.levels[-1])
+		stack = stack.merge(screen.call("_stack_floor", floors.levels[0]))
+		stack.size.x += 2.0 + MapScreen.STACK_KEY
+		var under: Array[String] = []
+		for level: int in floors.levels:
+			screen.set("_level", level)
+			screen.call("_paint_map")
+			var cell: float = screen.get("_cell")
+			var origin: Vector2 = screen.get("_origin")
+			for room: Rect2i in floors.rooms_on(level):
+				var place := Rect2(origin + room.position * cell, room.size * cell)
+				if place.intersects(stack):
+					under.append("%s %s" % [MapFloors.name_of(level), place])
+		_expect("%d: nada embaixo da pilha %s, %s" % [number, stack, under], under.is_empty())
 	screen.close()
 
 
