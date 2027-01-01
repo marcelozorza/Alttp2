@@ -355,32 +355,21 @@ def sun_mosaic(spec, c=None):
 
 
 def turntable(spec):
-    """Plataforma de virar o carrinho: um tablado redondo no chão, com os trilhos
-    em cruz, a roda de ferro em volta e as picaretas dos mineiros no pino."""
+    """O cruzamento dos trilhos: um tablado de tábuas rente ao chão, com os trilhos em cruz.
+    Sem aro de ferro nem chapa no meio, que o faziam parecer um girador que se aciona
+    (2027-01-01)."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
-    ring = (c.r >= 67) & (c.r < 88)
-    deck = c.r < 63
-    labels = np.where(ring, 100 + c.wedges(16, 0.5), np.where(deck, 1 + ((c.y + 96) // 9).astype(int), 0))
-    height, distance = bevel(labels, 2.4)
-    grain = c.noise(9, seed)
-    value = 0.48 + per_label(labels, seed, -0.07, 0.07)
-    value += relief(height * 1.8 + grain * 2.0, 0.14) + (grain - 0.5) * 0.18 - 0.16 * (distance < 1)
-    c.fill(c.r < 90, 0, "mine_wall")
-    c.fill(ring, quantize(value, "mine_wall"), "mine_wall")
+    deck = c.r < 78
+    labels = np.where(deck, 1 + ((c.y + 96) // 9).astype(int), 0)
     # Tábuas, com o veio deitado e uma emenda em cada.
     veins = np.sin(c.y * 2.2 + c.noise(26, seed + 1) * 16 + labels * 1.3) > 0.62
     seam = np.abs(c.x - (per_label(labels, seed + 2, -44, 44)).round()) < 0.6
     board = np.where(per_label(labels, seed + 3) < 0.45, 2, 3) - veins + (np.roll(labels, 1, 0) != labels)
     board[(np.roll(labels, -1, 0) != labels) | seam] = 1
-    c.fill(deck, np.maximum(board, 1), "brown")
-    # O aro por onde a plataforma corre, com um pino a cada oitavo de volta.
-    rim = (c.r >= 60) & (c.r < 66)
-    c.fill(rim, track.tone(rim, 2), "iron")
-    bolts = rim & (np.abs((c.a / math.tau * 8 + 0.5) % 1 - 0.5) * math.tau / 8 * 63 < 2) & (np.abs(c.r - 63) < 2)
-    c.fill(bolts, track.tone(bolts, 4), "iron")
+    c.fill(deck, np.maximum(board - 1, 1), "brown")
+    c.fill(deck & (c.r >= 75), 0, "brown")
     for across in (c.x, c.y):
-        track.rails(c.image, across, c.r < 60)
-    _picks(c)
+        track.rails(c.image, across, deck)
     return c.image
 
 
