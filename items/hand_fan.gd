@@ -12,7 +12,8 @@ extends Node2D
 ## negado como o de uma ferramenta sem carga.
 ##
 ## O sopro é um cone curto à frente, de 4 casas. Ele:
-## - leva a bomba solta, como o vento do ventilador (mechanics/wind.gd);
+## - leva a bomba solta, como o vento do ventilador (mechanics/wind.gd), e manda mais que
+##   ele: a bomba no sopro não sente o vento no mesmo tick (Bomb.blown_tick);
 ## - empurra os inimigos comuns leves (minion, ugly, morcego e inimigo de
 ##   gelo). A morsa, o tatu, os chefes e o bloco pesado não saem do lugar;
 ## - apaga o fogo no chão do rastro (mechanics/fire_patch.gd);
@@ -159,6 +160,7 @@ func _blow(player: Player, delta: float) -> void:
 func _push(target: Object, delta: float) -> void:
 	if target is Bomb:
 		(target as Bomb).velocity = _direction * Wind.BOMB_SPEED
+		(target as Bomb).blown_tick = Clock.tick
 	elif target is Enemy:
 		var enemy := target as Enemy
 		if not enemy.is_dead() and enemy.scene_file_path in PUSHED_ENEMIES:
