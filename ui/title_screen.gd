@@ -11,8 +11,7 @@ extends Control
 ## pedido de Marcelo. Eles e a tela de treino continuam no projeto só para os testes, que os
 ## abrem pelo código.
 ##
-## Teclado abre a tela que troca as teclas (ui/keys_screen.gd, pedido de Marcelo em
-## 2026-12-28).
+## Opções abre os volumes e o teclado (ui/options_screen.gd), como na pausa.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
@@ -39,7 +38,8 @@ var _question: VBoxContainer
 var _first: Button
 var _new_game: Button
 var _with_hints: Button
-var _keys: Button
+var _randomized: Button
+var _options: Button
 
 
 func _ready() -> void:
@@ -58,8 +58,8 @@ func _ready() -> void:
 	_new_game = _add_option(_menu, "Novo jogo", _ask.bind(true))
 	if _first == null:
 		_first = _new_game
-	_add_option(_menu, "Randomizado", _on_randomized)
-	_keys = _add_option(_menu, "Teclado", _on_keys)
+	_randomized = _add_option(_menu, "Randomizado", _on_randomized)
+	_options = _add_option(_menu, OptionsRows.TEXT, _on_options)
 	_add_option(_menu, "Sair", _on_quit)
 	_question = _add_column(self, NOTE_GAP)
 	_question.position = MENU_AREA.position
@@ -70,7 +70,8 @@ func _ready() -> void:
 	_question.add_child(_make_note())
 	_add_back(_question)
 	add_child(_paw)
-	_ask(false)
+	# Quem foi ver as sementes e voltou acha o cursor onde o deixou.
+	_ask(false, _randomized if Flow.came_from == Flow.SEED_SCENE else null)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -159,8 +160,8 @@ func _on_randomized() -> void:
 	Flow.open(get_tree(), Flow.SEED_SCENE)
 
 
-func _on_keys() -> void:
-	KeysScreen.open(self, _keys)
+func _on_options() -> void:
+	OptionsScreen.open(self, _options)
 
 
 func _on_quit() -> void:

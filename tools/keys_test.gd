@@ -57,7 +57,11 @@ func _check_defaults() -> void:
 
 func _check_screen() -> void:
 	var title := _stage.scene()
-	(title.get("_keys") as Button).grab_focus()
+	(title.get("_options") as Button).grab_focus()
+	await _key(KEY_ENTER)
+	_focus_is("Opções, no título, abre em", "Música")
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	var screen := _screen()
 	_expect("Teclado abre a tela", screen != null)
@@ -103,6 +107,8 @@ func _check_screen() -> void:
 	await _joy(JOY_BUTTON_START)
 	_expect("o Start fecha a tela", not is_instance_valid(screen) or not screen.is_inside_tree())
 	_focus_is("e o foco volta a", "Teclado")
+	await _joy(JOY_BUTTON_START)
+	_focus_is("mais um Start fecha as opções, e o foco volta a", "Opções")
 
 
 ## O jogo aberto de novo lê o arquivo, e o estragado fica de fora. Padrão volta ao começo.

@@ -21,6 +21,8 @@ const NOTE := (
 	+ "Uma tecla que já tem dono troca de lugar com a antiga."
 )
 const KEY_COLOR := Color("97abc9")
+## Os botões que mexeriam na tela de baixo: no mapa da pausa, o L e o R trocam de andar.
+const UNDERNEATH: Array[StringName] = [&"map", &"item_menu", &"item_l", &"item_r"]
 
 ## A ação que espera a tecla nova, e a linha e o nome da tecla de cada ação.
 var _waiting := &""
@@ -100,7 +102,7 @@ func _input(event: InputEvent) -> void:
 		close()
 	elif event.is_action_pressed(&"ui_accept"):
 		return
-	elif event.is_action_pressed(&"map") or event.is_action_pressed(&"item_menu"):
+	elif UNDERNEATH.any(func(action: StringName) -> bool: return event.is_action_pressed(action)):
 		get_viewport().set_input_as_handled()
 
 

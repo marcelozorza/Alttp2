@@ -14,7 +14,7 @@ const CHANGE := 70
 ## Quadros da queda até os botões da derrota responderem.
 const DEFEAT := 130
 ## As opções do título sem partida salva (pedido de Marcelo em 2026-12-26).
-const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Teclado", "Sair"]
+const TITLE_OPTIONS := ["Novo jogo", "Randomizado", "Opções", "Sair"]
 const TEMPLE := -4
 ## Vezes que uma tecla segurada se repete.
 const REPEATS := 8
@@ -87,7 +87,7 @@ func _check_title() -> void:
 	await _click(NOWHERE)
 	_focus_is("o clique fora dos botões deixa o foco em", "Randomizado")
 	await _key(KEY_DOWN)
-	_focus_is("e as teclas seguem dali para", "Teclado")
+	_focus_is("e as teclas seguem dali para", "Opções")
 	var options := _scene().find_children("*", "Button", true, false).filter(
 		func(button: Button) -> bool: return button.is_visible_in_tree()
 	)
@@ -274,7 +274,8 @@ func _check_seed() -> void:
 	_focus_is("e o foco volta a", "Jogar")
 	await _key(KEY_ESCAPE)
 	await _frames(CHANGE)
-	_focus_is("cancelar de novo volta ao título, em", "Novo jogo")
+	_focus_is("cancelar de novo volta ao título, em", "Randomizado")
+	await _key(KEY_UP)
 
 
 ## Novo jogo pergunta pelas dicas. Sem elas, nem o mundo nem a dungeon têm placa no chão, e

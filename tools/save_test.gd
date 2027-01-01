@@ -16,6 +16,7 @@ const DONE := "Salvo"
 const RESUME := "Continuar"
 const NEXT := "Continuar a aventura"
 const MENU := "Menu principal"
+const LEAVING := LeaveButton.ASKING
 ## Uma casa livre do mundo, longe do início e das entradas.
 const SPOT := Vector2i(20, 14)
 
@@ -271,6 +272,12 @@ func _check_after_boss(number: int) -> void:
 			"%s: no fim do jogo, salvar, o convite e o mundo" % what,
 			offers == [SAVE, "Jogar randomizado", "Voltar ao mundo"]
 		)
+		Progress.run_ticks += Engine.physics_ticks_per_second * 5
+		await _key(KEY_DOWN)
+		await _key(KEY_ENTER)
+		_expect("%s: o convite pergunta antes de perder a vitória" % what, _focus() == LEAVING)
+		await _key(KEY_UP)
+		_expect("%s: e sair dele desiste" % what, _offers() == offers and _focus() == SAVE)
 	else:
 		_expect("%s: só salvar e o próximo desafio" % what, offers == [SAVE, NEXT])
 	await _key(KEY_ENTER)
@@ -470,11 +477,8 @@ func _check_other_run() -> void:
 	await _key(KEY_ESCAPE)
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
-	var asking := get_viewport().gui_get_focus_owner() as Button
-	_expect(
-		"outra partida: o botão pergunta dizendo qual some (%s)" % _focus(),
-		_focus() == SaveButton.question(asking) and _focus().begins_with("Apagar")
-	)
+	var question := SaveButton.ASKING + "\n" + SaveGame.summary()
+	_expect("outra partida: pergunta dizendo qual some (%s)" % _focus(), _focus() == question)
 	await _key(KEY_DOWN)
 	await _key(KEY_UP)
 	_expect("outra partida: sair do botão desiste", _focus() == SAVE)
@@ -504,7 +508,7 @@ func _check_leave() -> void:
 	await _key(KEY_DOWN)
 	_expect("sair: para baixo leva a sair", _focus() == MENU)
 	await _key(KEY_ENTER)
-	_expect("sair sem salvar: o botão pergunta", _focus() == LeaveButton.ASKING)
+	_expect("sair sem salvar: o botão pergunta", _focus() == LEAVING)
 	_expect("sair sem salvar: e não sai", _in_world())
 	await _key(KEY_UP)
 	_expect("sair sem salvar: sair do botão desiste", _button(MENU) != null)
@@ -527,12 +531,9 @@ func _check_leave() -> void:
 	Progress.run_ticks += Engine.physics_ticks_per_second * 5
 	await _key(KEY_ESCAPE)
 	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
-	var back := _button("Voltar ao mundo", map_screen)
-	back.pressed.emit()
-	_expect("dungeon: o botão do mapa pergunta", back.text == LeaveButton.ASKING and _chapter)
-	back.pressed.emit()
+	_button("Voltar ao mundo", map_screen).pressed.emit()
 	await _frames(CHANGE)
-	_expect("dungeon: a segunda vez sai", _in_world())
+	_expect("dungeon: voltar ao mundo, onde nada se perde, não pergunta", _in_world())
 
 
 ## O resumo de arquivos de jogos mais velhos, sem algum campo, nunca dá erro.

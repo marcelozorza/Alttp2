@@ -17,7 +17,8 @@ extends CanvasLayer
 ## randomizado, o jogo de verdade (pedido de Marcelo em 2026-11-07). Numa
 ## semente vencida, mostra o número dela e convida a outra. Como não há próximo
 ## desafio, o botão que volta ao mundo diz isso. Salvar vem antes do convite, para
-## quem vai direto ao randomizado não perder a vitória (pedido de Marcelo em 2027-01-01).
+## quem vai direto ao randomizado não perder a vitória, e o convite pergunta "Sair sem
+## salvar?" a quem não salvou (ui/leave_button.gd, pedido de Marcelo em 2027-01-01).
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
 ## que no teclado e no controle também confirma, não saia da tela por acidente.
@@ -112,7 +113,7 @@ func show_victory(
 	var again := Flow.open.bind(get_tree(), Flow.SEED_SCENE)
 	if seed_value == 0:
 		var title := "Você venceu os %d desafios" % ChapterData.count()
-		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
+		_build_panel(title, results, VICTORY_PITCH, LeaveButton.make("Jogar randomizado", again))
 	else:
 		var title := "Semente %06d vencida" % seed_value
 		_build_panel(title, results, SEED_PITCH, MenuKit.button("Jogar outra semente", again))

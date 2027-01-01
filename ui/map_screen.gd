@@ -17,10 +17,10 @@ extends CanvasLayer
 ## no mapa, em três grupos separados por um fio: quem e o que buscar, o que fecha o
 ## caminho e, em tom mais baixo, o chão.
 ##
-## Numa dungeon de mais de um andar o mapa mostra um por vez, com o nome dele no alto, e o L e
-## o R descem e sobem (ui/map_floors.gd, pedido de Marcelo em 2027-01-01). Abre no andar em que
-## o Giorgino está. No canto do pergaminho, os andares aparecem empilhados, com a cabeça dele no
-## andar em que ele está, a caveira no do chefe e o botão que leva a cada vizinho.
+## Numa dungeon de mais de um andar o mapa mostra um por vez, e o L e o R descem e sobem
+## (ui/map_floors.gd, pedido de Marcelo em 2027-01-01). Abre no andar em que o Giorgino está. No
+## canto do pergaminho os andares aparecem empilhados, com a cabeça dele no andar em que ele
+## está, a caveira no do chefe e o botão que leva a cada vizinho.
 
 const PAPER: Texture2D = preload("res://art/map_paper.res")
 const PAPER_CORNER := Vector2(8.0, 8.0)
@@ -49,6 +49,8 @@ const PAPER_MARGIN := 16.0
 const PANEL := Rect2(464.0, 2.0, 174.0, 356.0)
 const PANEL_MARGIN := 18.0
 const LEGEND_MARGIN := 10.0
+## Dos botões à legenda.
+const BUTTONS_GAP := 7.0
 ## O mínimo entre um nome da segunda coluna e a borda do painel.
 const LEGEND_EDGE := 8.0
 ## Pixels de arte por casa, no mínimo e no máximo.
@@ -175,6 +177,7 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 4)
 	_buttons.position.x = PANEL.position.x + PANEL_MARGIN
 	_buttons.size.x = PANEL.size.x - 2.0 * PANEL_MARGIN
+	_buttons.minimum_size_changed.connect(_follow_buttons)
 	add_child(_buttons)
 
 
@@ -270,7 +273,7 @@ func _build_buttons() -> void:
 		_buttons.add_child(first)
 		if Progress.active:
 			_buttons.add_child(SaveButton.make(true))
-		_buttons.add_child(LeaveButton.make(Flow.leave_text(), _on_exit, true))
+		_buttons.add_child(MenuKit.button(Flow.leave_text(), _on_exit, true))
 		var options := MenuKit.button(OptionsRows.TEXT, _show_options.bind(true), true)
 		_buttons.add_child(options)
 		if _came_back:
@@ -278,8 +281,17 @@ func _build_buttons() -> void:
 		if ResetButton.ON and Progress.active:
 			_buttons.add_child(ResetButton.make())
 	_came_back = false
-	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
+	_legend_top += _buttons.get_combined_minimum_size().y + BUTTONS_GAP
 	first.grab_focus()
+
+
+## O Salvar fica mais alto enquanto pergunta, e a legenda desce com os botões.
+func _follow_buttons() -> void:
+	if not _as_pause or not _map:
+		return
+	_legend_top = _buttons.position.y + _buttons.get_combined_minimum_size().y + BUTTONS_GAP
+	_fit_legend()
+	_canvas.queue_redraw()
 
 
 ## Troca os botões do painel pelos das opções (ui/options_rows.gd), ou volta deles.
@@ -354,6 +366,11 @@ func _paint_map() -> void:
 	else:
 		_paint_floor(chapter)
 	_theme = chapter.theme_of(chapter.rooms.current.position)
+	_fit_legend()
+
+
+## A legenda do que aparece no mapa, no espaço que sobra embaixo dos botões.
+func _fit_legend() -> void:
 	_lay_legend(NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key)))
 	if _as_pause and _legend_line() < LEGEND_TIGHT:
 		_lay_legend(_legend.filter(func(key: Variant) -> bool: return _group_of(key) != 2))

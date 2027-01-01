@@ -1,15 +1,18 @@
 class_name LeaveButton
-## O botão de sair da pausa: "Menu principal", no mundo e na casa, e "Voltar ao mundo", na
-## dungeon. No jogo contínuo e no randomizado, se houve jogo desde o último salvamento ou desde
-## que a partida foi retomada (SaveGame.unsaved), o primeiro toque só pergunta, e sair do botão
-## desiste, como o Salvar faz ao salvar por cima (ui/save_button.gd). Logo depois de salvar, sai
-## direto. Pedido de Marcelo em 2027-01-01.
+## O botão que sai da partida: "Menu principal", na pausa do mundo e da casa, e o convite ao
+## randomizado, na vitória. Se houve jogo desde o último salvamento ou desde que a partida foi
+## retomada (SaveGame.unsaved), o primeiro toque só pergunta, e sair do botão desiste, como o
+## Salvar faz ao salvar por cima (ui/save_button.gd). Logo depois de salvar, sai direto
+## (Marcelo mandou fazer os pontos da lista em 2027-01-01).
+##
+## "Voltar ao mundo", na pausa da dungeon, não pergunta: a dungeon fica como ele a deixou, os
+## itens vão com ele, e nada se perde.
 
 const ASKING := "Sair sem salvar?"
 
 
-static func make(text: String, action: Callable, small := false) -> Button:
-	var button := MenuKit.button(text, func() -> void: pass, small)
+static func make(text: String, action: Callable) -> Button:
+	var button := MenuKit.button(text, func() -> void: pass)
 	button.set_meta(&"text", text)
 	button.pressed.connect(_press.bind(button, action))
 	button.focus_exited.connect(reset.bind(button))

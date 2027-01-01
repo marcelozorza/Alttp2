@@ -1,21 +1,23 @@
 class_name SaveButton
 ## O botão Salvar da pausa e das telas de fim (progression/save_game.gd). Ele mesmo diz, no
-## próprio texto, o que aconteceu: "Salvo", ou que não deu. Se o arquivo guarda outra
-## partida, a primeira vez só pergunta, e sair do botão desiste. A pergunta diz qual partida
-## some, "Apagar IV Canil?" ou "Apagar Semente 4?", se couber no botão (pedido de Marcelo em
-## 2027-01-01). Uma do mundo ou da casa é o "jogo salvo".
+## próprio texto, o que aconteceu: "Salvo", ou que não deu.
+##
+## Se o arquivo guarda outra partida, a primeira vez só pergunta, e sair do botão desiste. A
+## pergunta traz, na linha de baixo, a partida que some, com as palavras do título sob o
+## Continuar: "IV Canil  2:13:05" (Marcelo mandou fazer os pontos da lista em 2027-01-01).
 
 const TEXT := "Salvar"
 const ASKING := "Salvar por cima?"
-const ERASE := "Apagar %s?"
-const ERASE_ANY := "Apagar jogo salvo?"
-const ERASE_OTHER := "Apagar a outra?"
 const DONE := "Salvo"
 const FAILED := "Não salvou"
+## As duas linhas da pergunta, mais juntas que as de um texto corrido.
+const LINE_GAP := -4
 
 
 static func make(small := false) -> Button:
 	var button := MenuKit.button(TEXT, func() -> void: pass, small)
+	button.add_theme_constant_override("line_spacing", LINE_GAP)
+	button.set_meta(&"font", button.get_theme_font(&"font"))
 	button.pressed.connect(_press.bind(button))
 	button.focus_exited.connect(_give_up.bind(button))
 	return button
@@ -23,41 +25,39 @@ static func make(small := false) -> Button:
 
 ## Volta a oferecer, ao abrir de novo a tela em que ele está.
 static func reset(button: Button) -> void:
-	button.text = TEXT
-	button.remove_meta(&"asking")
+	_say(button, TEXT)
+
+
+static func is_asking(button: Button) -> bool:
+	return button.text.begins_with(ASKING)
 
 
 static func _press(button: Button) -> void:
-	if not button.has_meta(&"asking") and SaveGame.would_replace():
-		button.text = question(button)
-		button.set_meta(&"asking", true)
-		return
-	button.remove_meta(&"asking")
-	if SaveGame.save(button.get_tree()):
-		button.text = DONE
+	if not is_asking(button) and SaveGame.would_replace():
+		_say(button, question(button), Fonts.SMALL)
+	elif SaveGame.save(button.get_tree()):
+		_say(button, DONE)
 		Sfx.play(&"save")
 	else:
-		button.text = FAILED
+		_say(button, FAILED)
 
 
-## A pergunta mais clara que cabe no botão, na largura que ele já tem: o nome todo da partida
-## que some, só o número romano da dungeon, ou, sem nome, que há uma partida salva.
+## A pergunta, com a partida que some: o lugar e o tempo dela, ou só o lugar, num painel estreito.
 static func question(button: Button) -> String:
-	var place := SaveGame.summary(false)
-	var numeral := place.get_slice(" ", 0)
-	var asks: Array[String] = [ERASE_ANY, ERASE_OTHER, ASKING]
-	if place not in ["Mundo", "Casa", ""]:
-		asks.push_front(ERASE % place)
-		if numeral.lstrip("IVX").is_empty():
-			asks.insert(1, ERASE % numeral)
-	var font := button.get_theme_font(&"font")
+	var lost := SaveGame.summary()
 	var room := button.size.x - button.get_theme_stylebox(&"normal").get_minimum_size().x
-	for text: String in asks:
-		if Fonts.width_of(font, text) <= room:
-			return text
-	return ASKING
+	if Fonts.width_of(Fonts.SMALL, lost) > room:
+		lost = SaveGame.summary(false)
+	return ASKING + "\n" + lost
+
+
+## As duas linhas da pergunta vão na letra pequena, e o resto, na do botão.
+static func _say(button: Button, text: String, font: Font = button.get_meta(&"font")) -> void:
+	button.text = text
+	button.add_theme_font_override("font", font)
+	button.add_theme_font_size_override("font_size", Fonts.size_of(font))
 
 
 static func _give_up(button: Button) -> void:
-	if button.has_meta(&"asking"):
+	if is_asking(button):
 		reset(button)
