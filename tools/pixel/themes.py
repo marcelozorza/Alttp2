@@ -750,7 +750,7 @@ THEMES = {
     "windmill": dict(floor=floor_wood, f="windmill_floor", w="windmill_wall", face="planks", cap="planks", seed=67, plaster=True, lid=0.50),
     "sky": dict(floor=floor_sky, f="sky_marble", w="sky_stone", face="bricks", cap="slabs", seed=71, brick=(24, 48), dark="blue", lid=0.62),
     "mine": dict(floor=floor_mine, f="mine_earth", w="mine_rock", face="rock", cap="rock", seed=83, timber=0.05, lid=0.50),
-    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), black="purple", dim=1, lid=0.60),
+    "keep": dict(floor=floor_keep, f="keep_floor", w="keep_wall", face="bricks", cap="slabs", seed=97, brick=(16, 32), hole=dict(glow="red"), black="purple", dim=1, lid=0.60, top=0.36),
 }
 
 
@@ -809,7 +809,7 @@ def atlas(name):
     put(spec["floor"](floor, seed, 0.42, FLOOR), 0, 12)
     for level, base in enumerate((0.55, 0.68)):
         put(spec["floor"](floor, seed + 5 + level * 5, base, HIGH_FLOOR), 12 * level, 24)
-    put(cap_texture(wall, seed + 30, spec["cap"]), 12, 0)
+    put(cap_texture(wall, seed + 30, spec["cap"], spec.get("top", 0.23)), 12, 0)
     put(lid_texture(wall, seed + 300, spec["cap"], spec["lid"]), 5, 0)
     for i, image in enumerate(lid_rims(wall)):
         put(image, 9 + i, 0)

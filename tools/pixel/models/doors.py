@@ -302,7 +302,7 @@ def portal(gate, spec):
     cima. Sem ela, o arco aberto era um aro solto sobre o chão da sala de trás."""
     ramp, wide = spec["w"], round(gate.half) + SHOULDER
     face = finish_face(masonry(spec, spec["seed"] + 211)[0], ramp)
-    top = np.concatenate([cap_texture(ramp, spec["seed"] + 30, spec["cap"])[:CAP, : 4 * T], face])
+    top = np.concatenate([cap_texture(ramp, spec["seed"] + 30, spec["cap"], spec.get("top", 0.23))[:CAP, : 4 * T], face])
     index = tones(top, ramp)[:, 2 * T - wide : 2 * T + wide]
     for row, tone in enumerate(BRINK + (3, 4, 5, 4, INK)):
         index[row + CAP + 1 - len(BRINK) - 5] = tone
