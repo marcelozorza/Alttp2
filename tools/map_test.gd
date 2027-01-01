@@ -7,6 +7,16 @@ extends PlayTest
 ## sinal, e toda parte do HUD, o minimapa entre elas, recebe os valores que o desenho dela pede.
 ## Na v0.13.4 o minimapa sumiu porque recebia um a menos, e o Godot não acusa.
 ## Na torre, confere o nome dos andares e o alinhamento entre eles, pelos buracos e pelas escadas.
+## No mapa da pausa, as dungeons de escada têm um andar por página, que o L e o R trocam, e as
+## outras, uma página só (ui/map_floors.gd).
+
+## Os andares do mapa da pausa de cada dungeon que os tem: o nome e quantas salas.
+const PAGES := {
+	1: {"Subsolo": 2, "Térreo": 10},
+	5: {"Térreo": 10, "1º andar": 2},
+	6: {"Térreo": 1, "1º andar": 1, "2º andar": 1, "3º andar": 2, "4º andar": 3},
+	7: {"Subsolo": 1, "Térreo": 10},
+}
 
 const TOWER := 6
 
@@ -14,7 +24,9 @@ const TOWER := 6
 func _run() -> void:
 	for number: int in range(1, ChapterData.count() + 1):
 		await _check_drawn(number)
+		_check_pages(number)
 	await _check_floors()
+	await _check_turning()
 	await _finish_checks("MAPA")
 
 
@@ -75,6 +87,36 @@ func _check_floors() -> void:
 			_expect("torre: a escada %s sai no lugar de cima, %s" % [stairs, ends], aligned)
 	await _open_dungeon(1)
 	_expect("castelo: sem andares, só o nome", _chapter.mode_text() == ChapterData.name_of(1))
+
+
+func _check_pages(number: int) -> void:
+	var floors := MapFloors.new(_chapter)
+	var found := {}
+	for level: int in floors.levels:
+		found[MapFloors.name_of(level)] = floors.rooms_on(level).size()
+	if not floors.has_many():
+		found = {}
+	_expect("%d: andares do mapa %s" % [number, found], found == PAGES.get(number, {}))
+	var entrance := floors.level_of(_chapter.rooms.of_cell(_chapter.exit_cell))
+	_expect("%d: a entrada fica no térreo" % number, entrance == 0)
+
+
+## Na pausa, o mapa abre no andar do Giorgino, o L desce, o R sobe, e nada passa das pontas.
+func _check_turning() -> void:
+	await _open_dungeon(1)
+	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
+	screen.open()
+	_expect("castelo: abre no térreo", screen.shown_level() == 0)
+	screen.turn_floor(1)
+	_expect("castelo: R no andar de cima não sai do térreo", screen.shown_level() == 0)
+	screen.turn_floor(-1)
+	_expect("castelo: L desce ao subsolo", screen.shown_level() == -1)
+	screen.turn_floor(-1)
+	_expect("castelo: L no subsolo fica nele", screen.shown_level() == -1)
+	screen.close()
+	screen.open()
+	_expect("castelo: ao abrir de novo, volta ao andar dele", screen.shown_level() == 0)
+	screen.close()
 
 
 ## Se as duas casas ficam no mesmo lugar, em andares diferentes.

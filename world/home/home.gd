@@ -59,4 +59,6 @@ func _physics_process(_delta: float) -> void:
 	_camera.position = CameraFollow.pushed(_camera.position, _player.global_position, map.area())
 	if not _leaving and map.tile(ChapterMap.cell_of(_player.global_position)) == EXIT:
 		_leaving = true
+		# O mesmo som de quem sai de uma dungeon: a porta da casa fazia barulho só na entrada.
+		Sfx.play(&"leave_dungeon")
 		Flow.leave_home.call_deferred(get_tree())

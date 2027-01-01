@@ -59,7 +59,11 @@ func _ready() -> void:
 	column.add_child(buttons)
 	_defaults = MenuKit.button("Padrão", _on_defaults, true)
 	buttons.add_child(_defaults)
-	buttons.add_child(MenuKit.button("Voltar", close, true))
+	var back := MenuKit.button("Voltar", close, true)
+	buttons.add_child(back)
+	# Para o lado, fora da fila de baixo, o foco subia para a linha de cima.
+	back.focus_neighbor_right = NodePath(".")
+	_defaults.focus_neighbor_left = NodePath(".")
 	_refresh()
 	Sfx.play(&"menu_confirm")
 	(_rows[KeyBindings.COLUMNS[0][0]] as Button).grab_focus.call_deferred()
@@ -83,17 +87,19 @@ func _make_row(action: StringName) -> Button:
 
 
 ## Antes dos botões e do resto do jogo: a tecla que a linha espera, e o Esc e os botões
-## que abririam ou fechariam outra tela por baixo desta.
+## que abririam ou fechariam outra tela por baixo desta. O Start do controle também confirma
+## nos menus, mas aqui fecha a tela, como o Esc: se passasse, ele fechava a pausa por baixo,
+## e o jogo andava com esta tela aberta.
 func _input(event: InputEvent) -> void:
 	if not _waiting.is_empty():
 		_on_waiting(event)
-		return
-	if event.is_action_pressed(&"ui_accept"):
 		return
 	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		Sfx.play(&"menu_close")
 		close()
+	elif event.is_action_pressed(&"ui_accept"):
+		return
 	elif event.is_action_pressed(&"map") or event.is_action_pressed(&"item_menu"):
 		get_viewport().set_input_as_handled()
 

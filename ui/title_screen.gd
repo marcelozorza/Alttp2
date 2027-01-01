@@ -36,6 +36,7 @@ var _paw := TitlePaw.new()
 var _menu: VBoxContainer
 var _question: VBoxContainer
 var _first: Button
+var _new_game: Button
 var _with_hints: Button
 var _keys: Button
 
@@ -52,9 +53,9 @@ func _ready() -> void:
 	_menu.size = MENU_AREA.size
 	if SaveGame.exists():
 		_first = _add_option(_menu, "Continuar", SaveGame.resume.bind(get_tree()))
-	var new_game := _add_option(_menu, "Novo jogo", _ask.bind(true))
+	_new_game = _add_option(_menu, "Novo jogo", _ask.bind(true))
 	if _first == null:
-		_first = new_game
+		_first = _new_game
 	_add_option(_menu, "Randomizado", _on_randomized)
 	_keys = _add_option(_menu, "Teclado", _on_keys)
 	_add_option(_menu, "Sair", _on_quit)
@@ -73,7 +74,7 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _question.visible and event.is_action_pressed("ui_cancel"):
 		Sfx.play(&"menu_close")
-		_ask(false)
+		_leave_question()
 
 
 func _add_version() -> void:
@@ -84,18 +85,27 @@ func _add_version() -> void:
 	version.position -= VERSION_GAP
 
 
-## Troca entre o menu e a pergunta do jogo novo.
-func _ask(asking: bool) -> void:
+## Troca entre o menu e a pergunta do jogo novo. O cursor vai para a primeira opção, ou para
+## focus, quando dado.
+func _ask(asking: bool, focus: Button = null) -> void:
 	_menu.visible = not asking
 	_question.visible = asking
-	_focus_first.call_deferred()
+	if focus == null:
+		focus = _with_hints if asking else _first
+	_focus_first.call_deferred(focus)
 
 
-## Põe o cursor na primeira opção depois de a coluna se arrumar. Quem escolhe no mesmo quadro
-## já saiu desta tela.
-func _focus_first() -> void:
+## Quem desiste da pergunta volta a Novo jogo, e não à primeira opção, que com uma partida
+## salva é Continuar.
+func _leave_question() -> void:
+	_ask(false, _new_game)
+
+
+## Põe o cursor na opção depois de a coluna se arrumar. Quem escolhe no mesmo quadro já saiu
+## desta tela.
+func _focus_first(focus: Button) -> void:
 	if is_inside_tree():
-		(_with_hints if _question.visible else _first).grab_focus()
+		focus.grab_focus()
 
 
 func _add_column(parent: Control, gap := 0) -> VBoxContainer:
@@ -114,7 +124,7 @@ func _make_note() -> PanelContainer:
 
 
 func _add_back(column: Control) -> void:
-	var option := MenuKit.bare_button("Voltar", _ask.bind(false), Fonts.SMALL)
+	var option := MenuKit.bare_button("Voltar", _leave_question, Fonts.SMALL)
 	option.custom_minimum_size.y = BACK_HEIGHT
 	option.focus_entered.connect(_paw.point_at.bind(option))
 	MenuKit.outline(option)

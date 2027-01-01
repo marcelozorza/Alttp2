@@ -8,7 +8,8 @@ extends RefCounted
 ## baú e cadeado, saem de uma folha só (MARKS), e quem mostra o mapa os desenha
 ## por cima.
 ##
-## Numa dungeon de andares, cada sala tem o nome do andar dela, onde não tapa nenhum sinal.
+## Com page, pinta só as salas de um andar (ui/map_floors.gd), e o nome do andar fica no alto da
+## tela, não em cada sala.
 
 ## Padrão de cada bloqueio.
 enum Look { PLAIN, GLINT, RIVETS, BARS, PLANKS, FLAMES, STEPS, FLIGHT, RIM }
@@ -99,10 +100,13 @@ var _has_clouds := false
 var _stairs: Array[String] = []
 ## Lugares do mapa em que já há um sinal ou um bloqueio, em pixels de arte.
 var _taken: Array[Rect2i] = []
+## As salas do andar que aparece, ou vazio para todas.
+var _page: Array[Rect2i] = []
 
 
-func _init(chapter: Chapter, side: int) -> void:
+func _init(chapter: Chapter, side: int, page: Array[Rect2i] = []) -> void:
 	_chapter = chapter
+	_page = page
 	_map = chapter.map
 	_side = side
 	# Um múltiplo de 3 pixels de arte, para o tamanho no mundo ser inteiro.
@@ -207,12 +211,16 @@ func _mark_hero() -> void:
 	var place := player.global_position / ChapterMap.TILE
 	_take(place * _side)
 	for other: Vector2 in _chapter.floors.above_and_below(place):
+		if not _shows(_chapter.rooms.of_cell(Vector2i(other.floor()))):
+			continue
 		kinds[&"echo"] = true
 		_mark_at(&"echo", other * _side)
 
 
 ## O nome do andar em cada sala, também nas que ele ainda não viu, no canto de baixo.
 func _label_floors() -> void:
+	if _page:
+		return
 	for room: Rect2i in _chapter.floors.rooms():
 		var text := _chapter.floors.name_of(room)
 		var width := ceili(Fonts.width_of(Fonts.SMALL, text) * ArtTexture.DENSITY)
@@ -255,6 +263,8 @@ func _is_whole(place: Rect2i) -> bool:
 
 func _paint_rooms() -> void:
 	for room: Rect2i in _chapter.rooms.all_of(_map):
+		if not _shows(room):
+			continue
 		if _chapter.rooms.visited.has(room):
 			_paint_room(room)
 		else:
@@ -263,9 +273,14 @@ func _paint_rooms() -> void:
 	if _chapter.stays_beaten():
 		return
 	var lair := _map.find(_chapter.data.goal)
-	if lair != ChapterMap.NO_CELL:
+	if lair != ChapterMap.NO_CELL and _shows(_chapter.rooms.of_cell(lair)):
 		_mark(&"skull", Rect2i(lair, Vector2i.ONE))
 		kinds[&"skull"] = true
+
+
+## Se a sala está no andar que aparece.
+func _shows(room: Rect2i) -> bool:
+	return _page.is_empty() or room in _page
 
 
 ## Contorno a lápis, que passa um pouco das quinas, e uma hachura.
