@@ -8,6 +8,7 @@ import numpy as np
 
 from .. import palette
 from ..sdf import Material, Model
+from . import giorgino
 from .furnishings import blaze, bricks
 from .props import grain
 
@@ -67,9 +68,31 @@ def bed():
     return m
 
 
+# As quatro bolas do corpo debaixo da colcha, da nuca ao pé: x, z e o raio.
+SLEEPER = ((3, 44, 17), (1, 62, 18), (-1, 80, 16), (0, 94, 12))
+
+
+def asleep(t):
+    """A cama com o Giorgino dormindo (world/home/home_bed.gd): a cabeça no travesseiro, de olhos
+    fechados, e o corpo debaixo da colcha, que sobe e desce com o fôlego. t vai de 0 a 1 numa
+    respiração."""
+    m = bed()
+    breath = math.sin(t * math.tau)
+    m.push(scale=giorgino.SCALE)
+    giorgino.head(m, (4, 29, 22), rot=(-40, 0, 16), eyes=giorgino.SHUT, flop=0.4, swept=0.45)
+    m.pop()
+    for x, z, r in SLEEPER:
+        m.ball((x, 24 + breath * 1.4, z), (r, 8.0 + breath * 1.0, r * 0.9), QUILT, blend=6)
+    return m
+
+
 def _waffle(local, _model, _part):
     knot = ((local[:, 0] + 200) % 5.0 < 1.5) | ((local[:, 2] + 200) % 5.0 < 1.5)
     return {}, np.where(knot, -0.07, 0.02).astype(np.float32)
+
+
+# A colcha puxada até o queixo de quem dorme, um tom abaixo da que forra a cama.
+QUILT = Material("tan", shift=-0.04, paint=_waffle)
 
 
 def stand():
