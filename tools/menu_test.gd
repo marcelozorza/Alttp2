@@ -289,8 +289,8 @@ func _check_entrance_name(hud: Node) -> void:
 	player.global_position = entrance.global_position + Vector2(0.0, TILE)
 	await _frames(4)
 	var near: Array = hud.get("_clock").get("_shown")
-	var name := ChapterData.name_of(entrance.chapter)
-	_expect("perto da entrada, a barra diz %s" % name, not near.is_empty() and near[0] == name)
+	var place := ChapterData.name_of(entrance.chapter)
+	_expect("perto da entrada, a barra diz %s" % place, not near.is_empty() and near[0] == place)
 	player.global_position = start
 	await _frames(4)
 	var far: Array = hud.get("_clock").get("_shown")
