@@ -16,6 +16,10 @@ extends CanvasLayer
 ## cabeça do Giorgino pula onde ele está. A legenda só traz o que já apareceu
 ## no mapa, em três grupos separados por um fio: quem e o que buscar, o que fecha o
 ## caminho e, em tom mais baixo, o chão.
+##
+## Numa dungeon de mais de um andar o mapa mostra um por vez, com o nome dele no alto, e o L e
+## o R descem e sobem (ui/map_floors.gd, pedido de Marcelo em 2027-01-01). Abre no andar em que
+## o Giorgino está.
 
 const PAPER: Texture2D = preload("res://art/map_paper.res")
 const PAPER_CORNER := Vector2(8.0, 8.0)
@@ -23,6 +27,12 @@ const PAPER_CORNER := Vector2(8.0, 8.0)
 const LABEL := Color(0.07, 0.05, 0.09, 0.86)
 const LABEL_TEXT := Color("fff4b8")
 const LABEL_BASE := Vector2(0.0, 11.5)
+## A etiqueta do andar no alto do pergaminho: a altura, a folga do texto e a dos botões L e R.
+const FLOOR_TAB := Vector2(0.0, 18.0)
+const FLOOR_TAB_MARGIN := 10.0
+const FLOOR_KEY := 14.0
+## O botão que não leva a lugar nenhum, no último andar.
+const FLOOR_KEY_OFF := Color(1.0, 1.0, 1.0, 0.3)
 ## Folga entre a borda do pergaminho e o mapa.
 const PAPER_MARGIN := 16.0
 ## Painel da direita e a folga dos lados dele.
@@ -136,6 +146,9 @@ var _samples: ArtTexture
 var _legend_top := 0.0
 ## Fase do pisca do último desenho.
 var _was_lit := false
+## Os andares da dungeon e o que aparece.
+var _floors: MapFloors
+var _level := 0
 
 
 func _ready() -> void:
@@ -163,6 +176,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			Sfx.play(&"menu_close")
 			close()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("item_l") or event.is_action_pressed("item_r"):
+			turn_floor(-1 if event.is_action_pressed("item_l") else 1)
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("map") and MenuKit.can_open(get_tree()):
 		open()
 		get_viewport().set_input_as_handled()
@@ -177,6 +193,7 @@ func open(pause_menu: PauseMenu = null) -> void:
 		get_tree().paused = true
 		Music.set_paused(true)
 	_build_buttons()
+	_floors = null
 	_paint_map()
 	visible = true
 	_canvas.queue_redraw()
@@ -189,6 +206,24 @@ func close() -> void:
 	_pause_menu = null
 	Music.set_paused(false)
 	get_tree().paused = false
+
+
+## Desce (-1) ou sobe (1) um andar no mapa, se houver para onde.
+func turn_floor(step: int) -> void:
+	if not _floors or not _floors.has_many():
+		return
+	var at := _floors.levels.find(_level) + step
+	if at < 0 or at >= _floors.levels.size():
+		return
+	_level = _floors.levels[at]
+	_paint_map()
+	_canvas.queue_redraw()
+	Sfx.play(&"menu_move")
+
+
+## O andar que o mapa mostra.
+func shown_level() -> int:
+	return _level
 
 
 ## Botões do painel, refeitos a cada abertura: só na pausa.
@@ -254,15 +289,37 @@ static func scale_for(map: ChapterMap) -> int:
 	return clampi(floori(fit), MIN_SCALE, MAX_SCALE)
 
 
+## Pixels de arte por casa com que uma área deste tamanho, em casas, cabe na do mapa, abaixo da
+## etiqueta do andar.
+static func _scale_to(size: Vector2) -> int:
+	var area := (map_area().size - FLOOR_TAB) * ArtTexture.DENSITY
+	var fit := minf(area.x / maxf(size.x, 1.0), area.y / maxf(size.y, 1.0))
+	return clampi(floori(fit), MIN_SCALE, MAX_SCALE)
+
+
+## O retângulo, em casas, que as salas ocupam.
+static func _bounds(rooms: Array[Rect2i], shift := Vector2.ZERO) -> Rect2:
+	var all := Rect2(rooms[0])
+	for room: Rect2i in rooms:
+		all = all.merge(Rect2(room))
+	return Rect2(all.position + shift, all.size)
+
+
 func _paint_map() -> void:
 	var chapter := Chapter.find(get_tree())
 	_map = null
 	if chapter == null:
 		return
-	var side := scale_for(chapter.map)
-	_cell = side / ArtTexture.DENSITY
-	_map = MapPainter.new(chapter, side)
-	_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
+	if not _floors:
+		_floors = MapFloors.new(chapter)
+		_level = _floors.level_of(chapter.rooms.current)
+	if not _floors.has_many():
+		var side := scale_for(chapter.map)
+		_cell = side / ArtTexture.DENSITY
+		_map = MapPainter.new(chapter, side)
+		_origin = ArtTexture.snap(map_area().get_center() - _map.rooms.get_size() / 2.0)
+	else:
+		_paint_floor(chapter)
 	_theme = chapter.theme_of(chapter.rooms.current.position)
 	_lay_legend(NAMES.keys().filter(func(key: Variant) -> bool: return _map.kinds.has(key)))
 	if _as_pause and _legend_line() < LEGEND_TIGHT:
@@ -270,6 +327,26 @@ func _paint_map() -> void:
 	if _as_pause and _legend_line() < LEGEND_TIGHT:
 		_lay_legend(_legend, true)
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
+
+
+## Só as salas de um andar, na mesma escala em todos. Na Torre os andares ficam alinhados uns
+## sobre os outros, e nas outras cada um fica no meio.
+func _paint_floor(chapter: Chapter) -> void:
+	var extent := Vector2.ZERO
+	var union := Rect2()
+	for level: int in _floors.levels:
+		var bounds := _bounds(_floors.rooms_on(level), _floors.shift_of(level))
+		extent = extent.max(bounds.size)
+		union = bounds if level == _floors.levels[0] else union.merge(bounds)
+	var stacked := _floors.is_stacked()
+	var side := _scale_to(union.size if stacked else extent)
+	_cell = side / ArtTexture.DENSITY
+	var page := _floors.rooms_on(_level)
+	_map = MapPainter.new(chapter, side, page)
+	var middle := (
+		union.get_center() - _floors.shift_of(_level) if stacked else _bounds(page).get_center()
+	)
+	_origin = ArtTexture.snap(map_area().get_center() + FLOOR_TAB / 2.0 - middle * _cell)
 
 
 func _draw_screen() -> void:
@@ -297,16 +374,50 @@ func _draw_map() -> void:
 	_canvas.draw_texture(_map.sketch, _origin)
 	_canvas.draw_texture(_map.rooms, _origin + ROOM_DROP, SHADOW)
 	_canvas.draw_texture(_map.rooms, _origin)
+	var here := _is_shown(chapter.rooms.current)
 	var room := Rect2(chapter.rooms.current)
-	_frame(Rect2(_origin + room.position * _cell, room.size * _cell))
+	if here:
+		_frame(Rect2(_origin + room.position * _cell, room.size * _cell))
 	for mark: Array in _map.marks:
 		_mark(mark[0], _origin + mark[1])
 	for label: Array in _map.labels:
 		_draw_label(label[0], Rect2(_origin + label[1].position, label[1].size))
 	var player := chapter.player()
-	if player:
+	if _floors and _floors.has_many():
+		_draw_floor_tab()
+	if player and here:
 		var hop := Vector2(0.0, -2.0 if _was_lit else 0.0)
 		_mark(&"hero", _origin + player.global_position / ChapterMap.TILE * _cell + hop)
+
+
+func _is_shown(room: Rect2i) -> bool:
+	return not _floors or not _floors.has_many() or _floors.level_of(room) == _level
+
+
+## O nome do andar no alto do pergaminho, entre o L, que desce, e o R, que sobe. O botão que não
+## leva a nenhum andar fica apagado.
+func _draw_floor_tab() -> void:
+	var text := MapFloors.name_of(_level)
+	var width := Fonts.width_of(Fonts.SMALL, text) + 2.0 * FLOOR_TAB_MARGIN
+	var top := map_area().position + Vector2(map_area().size.x / 2.0 - width / 2.0, -6.0)
+	var tab := Rect2(ArtTexture.pixel(top), Vector2(width, FLOOR_TAB.y))
+	_draw_label(text, tab)
+	var at := _floors.levels.find(_level)
+	for side: int in 2:
+		var key := Rect2(Vector2.ZERO, Vector2(FLOOR_KEY, FLOOR_TAB.y))
+		key.position = tab.position + Vector2(-FLOOR_KEY - 4.0 if side == 0 else width + 4.0, 0.0)
+		var lit := at > 0 if side == 0 else at < _floors.levels.size() - 1
+		var tint := Color.WHITE if lit else FLOOR_KEY_OFF
+		_canvas.draw_rect(Rect2(ArtTexture.pixel(key.position), key.size), LABEL * tint)
+		_canvas.draw_string(
+			Fonts.SMALL,
+			ArtTexture.pixel(key.position + LABEL_BASE),
+			"L" if side == 0 else "R",
+			HORIZONTAL_ALIGNMENT_CENTER,
+			key.size.x,
+			Fonts.SMALL_SIZE,
+			LABEL_TEXT * tint
+		)
 
 
 ## Moldura dourada em volta da sala atual, com contorno.

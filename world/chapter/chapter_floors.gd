@@ -56,3 +56,8 @@ func above_and_below(place: Vector2) -> Array[Vector2]:
 		if level != here and level_of(_rooms.of_cell(Vector2i(other.floor())).position) == level:
 			places.append(other)
 	return places
+
+
+## O que somar a uma casa de um andar para achar o lugar dela no térreo, em casas.
+func shift_of(level: int) -> Vector2:
+	return _shifts[level] if level >= 0 and level < _shifts.size() else Vector2.ZERO
