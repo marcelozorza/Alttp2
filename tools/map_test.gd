@@ -13,8 +13,8 @@ extends PlayTest
 ## Os andares do mapa da pausa de cada dungeon que os tem: o nome e quantas salas.
 const PAGES := {
 	1: {"Subsolo": 2, "Térreo": 10},
-	5: {"Térreo": 10, "1º andar": 2},
-	6: {"Térreo": 1, "1º andar": 1, "2º andar": 1, "3º andar": 2, "4º andar": 3},
+	5: {"Térreo": 11, "1º andar": 2},
+	6: {"Térreo": 1, "1º andar": 1, "2º andar": 3, "3º andar": 2, "4º andar": 3},
 	7: {"Subsolo": 1, "Térreo": 10},
 }
 
