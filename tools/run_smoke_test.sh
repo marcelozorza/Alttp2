@@ -102,7 +102,7 @@ for TEST in $TESTS; do
 	fi
 	# Cada um termina com uma linha "NOME: N conferências, 0 falhas".
 	grep -e "^FALHOU" "$LOG"
-	if ! grep -E "^[A-ZÁÉÍÓÚÃÕÇ]+: .* 0 falhas" "$LOG"; then
+	if ! grep -E "^[A-ZÁÉÍÓÚÃÕÇ ]+: .* 0 falhas" "$LOG"; then
 		tail -5 "$LOG"
 		fail "o teste ${TEST}_test acusou erro ou não chegou ao fim"
 	fi

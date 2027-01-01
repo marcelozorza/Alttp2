@@ -4,7 +4,7 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/ice_test.tscn
 ##
-## Em cada dungeon com gelo liso, joga pelos botões: andar e pousar do voo não racham, o primeiro
+## Em cada dungeon com um lago de gelo liso, joga pelos botões: andar e pousar do voo não racham, o primeiro
 ## pulo racha, o segundo na mesma casa quebra, e o Giorgino cai, perde um coração, volta ao lado e
 ## fica um segundo congelado, sem apanhar. Confere que o gelo se refaz quando ele sai da sala e
 ## volta, que ninguém fica preso e que os inimigos dão a volta no buraco.
@@ -23,19 +23,21 @@ var _name := ""
 
 
 func _run() -> void:
-	var with_ice := PackedInt32Array()
+	var lakes := PackedInt32Array()
 	for number: int in ChapterData.count() + 1:
 		var data := ChapterData.load_number(number)
 		var map := ChapterMap.new(data.rows, data.blocks)
 		if map.iced_cells().is_empty():
 			continue
-		with_ice.append(number)
 		RunSettings.chapter = number
 		await _open_chapter(data)
-		await _check_dungeon()
+		# A faixa estreita da sala da bomba soprada, na Torre, não tem onde pular duas vezes.
+		if _middle_of_lake() != ChapterMap.NO_CELL:
+			lakes.append(number)
+			await _check_dungeon()
 		_chapter.queue_free()
 		await _frames(4)
-	_expect("há gelo no chão das dungeons %s" % with_ice, with_ice == PackedInt32Array([2, 5, 8]))
+	_expect("há lago de gelo nas dungeons %s" % lakes, lakes == PackedInt32Array([2, 5, 8]))
 	await _finish_checks("GELO")
 
 
