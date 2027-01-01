@@ -27,6 +27,7 @@ func _run() -> void:
 		_check_pages(number)
 		_check_legend(number)
 		_check_stack(number)
+		_check_minimap(number)
 	await _check_floors()
 	await _check_turning()
 	await _finish_checks("MAPA")
@@ -137,6 +138,24 @@ func _check_stack(number: int) -> void:
 					under.append("%s %s" % [MapFloors.name_of(level), place])
 		_expect("%d: nada embaixo da pilha %s, %s" % [number, stack, under], under.is_empty())
 	screen.close()
+
+
+## O minimapa do HUD só mostra o andar em que o Giorgino está, e todas as salas dele cabem no papel.
+func _check_minimap(number: int) -> void:
+	var floors := MapFloors.of(_chapter)
+	var rooms := _chapter.rooms
+	var start := rooms.current
+	for level: int in floors.levels:
+		rooms.current = floors.rooms_on(level)[0]
+		var minimap := Minimap.new(_chapter)
+		var paper := Rect2i(Vector2i.ZERO, Vector2i(minimap.size * ArtTexture.DENSITY))
+		var astray: Array[Rect2i] = []
+		for room: Rect2i in floors.rooms_on(level):
+			if not paper.encloses(minimap.call("_block", room)):
+				astray.append(room)
+		var told := [number, MapFloors.name_of(level), paper.size, astray]
+		_expect("%d: o %s cabe no minimapa de %s, %s" % told, astray.is_empty())
+	rooms.current = start
 
 
 func _check_pages(number: int) -> void:

@@ -338,21 +338,13 @@ static func _scale_to(size: Vector2, taken: float) -> int:
 	return clampi(floori(fit), MIN_SCALE, MAX_SCALE)
 
 
-## O retângulo, em casas, que as salas ocupam.
-static func _bounds(rooms: Array[Rect2i], shift := Vector2.ZERO) -> Rect2:
-	var all := Rect2(rooms[0])
-	for room: Rect2i in rooms:
-		all = all.merge(Rect2(room))
-	return Rect2(all.position + shift, all.size)
-
-
 func _paint_map() -> void:
 	var chapter := Chapter.find(get_tree())
 	_map = null
 	if chapter == null:
 		return
 	if not _floors:
-		_floors = MapFloors.new(chapter)
+		_floors = MapFloors.of(chapter)
 		_level = _floors.level_of(chapter.rooms.current)
 	if not _floors.has_many():
 		var side := scale_for(chapter.map)
@@ -370,28 +362,17 @@ func _paint_map() -> void:
 	_samples = MapPainter.samples(_legend, _theme, LEGEND_SAMPLE)
 
 
-## Só as salas de um andar, na mesma escala em todos. Na Torre os andares ficam alinhados uns
-## sobre os outros, e nas outras cada um fica no meio.
+## Só as salas de um andar, na janela dele (MapFloors.window_of).
 func _paint_floor(chapter: Chapter) -> void:
-	var extent := Vector2.ZERO
-	var union := Rect2()
-	for level: int in _floors.levels:
-		var bounds := _bounds(_floors.rooms_on(level), _floors.shift_of(level))
-		extent = extent.max(bounds.size)
-		union = bounds if level == _floors.levels[0] else union.merge(bounds)
-	var stacked := _floors.is_stacked()
+	var window := _floors.window_of(_level)
 	var taken := STACK_ROOM
-	if stacked:
+	if _floors.is_stacked():
 		taken = STACK_AT.y + STACK_STEP * _floors.levels.size() - map_area().position.y
-	var side := _scale_to(union.size if stacked else extent, taken)
+	var side := _scale_to(window.size, taken)
 	_cell = side / ArtTexture.DENSITY
-	var page := _floors.rooms_on(_level)
-	_map = MapPainter.new(chapter, side, page)
-	var middle := (
-		union.get_center() - _floors.shift_of(_level) if stacked else _bounds(page).get_center()
-	)
+	_map = MapPainter.new(chapter, side, _floors.rooms_on(_level))
 	var center := map_area().get_center() + Vector2(0.0, taken / 2.0)
-	_origin = ArtTexture.snap(center - middle * _cell)
+	_origin = ArtTexture.snap(center - window.get_center() * _cell)
 
 
 func _draw_screen() -> void:

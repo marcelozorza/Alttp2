@@ -11,6 +11,9 @@ extends RefCounted
 ## que as duas casas, uma de cada lado, não são parede, incluindo portas
 ## trancadas e bloqueios.
 ##
+## Numa dungeon de mais de um andar, só aparecem as salas do andar em que ele está, como no mapa
+## da pausa (2027-01-01, ui/map_floors.gd).
+##
 ## É a miniatura do pergaminho da tela de mapa: salas nas cores que têm no jogo, em
 ## contorno de tinta, e papel vazio no lugar das que faltam. O papel e as salas viram
 ## uma imagem só, refeita quando algo novo aparece, e o pisca só pinta a sala atual por
@@ -69,8 +72,9 @@ var size := Vector2.ZERO
 
 var _chapter: Chapter
 var _is_dark := false
-## Pixels de arte por casa.
+## Pixels de arte por casa, e a casa do mapa que fica no canto do papel.
 var _side := 1.0
+var _corner := Vector2.ZERO
 
 
 ## Uma passagem da divisa: a distância em casas do canto da sala ao meio dela, a casa do
@@ -86,22 +90,29 @@ func _init(chapter: Chapter) -> void:
 	_chapter = chapter
 	var theme := (chapter.get_node(^"MapView") as MapView).theme
 	_is_dark = theme.colors[TONES[1]].get_luminance() < BRIGHT
-	_side = minf(HUD_SCALE, minf(HUD_SIZE.x / map.width, HUD_SIZE.y / map.height))
+	var window := Rect2(0.0, 0.0, map.width, map.height)
+	var rooms: Array = chapter.rooms.visited.keys()
+	var floors := MapFloors.of(chapter)
+	if floors.has_many():
+		var level := floors.level_of(chapter.rooms.current)
+		window = floors.window_of(level)
+		rooms = rooms.filter(func(room: Rect2i) -> bool: return floors.level_of(room) == level)
+	_corner = window.position
+	_side = minf(HUD_SCALE, minf(HUD_SIZE.x / window.size.x, HUD_SIZE.y / window.size.y))
 	_side *= ArtTexture.DENSITY
-	var whole := Vector2i((Vector2(map.width, map.height) * _side).round())
+	var whole := Vector2i((window.size * _side).round())
 	whole += Vector2i.ONE * 2 * MARGIN
 	size = Vector2(whole) / ArtTexture.DENSITY
 	var image := _cut_paper(whole)
-	var rooms: Array = chapter.rooms.visited.keys()
 	for room: Rect2i in rooms:
 		_fill_room(_block(room), _tones_of(room), INKS[_is_dark], image.fill_rect)
 	# A tinta de todos os corredores antes do chão, para um não riscar o do lado, e as
 	# portas por último, para o corredor da sala vizinha não as cobrir.
-	var floors := {}
+	var grounds := {}
 	var doors := {}
 	for room: Rect2i in rooms:
-		_ink_ways_out(image, room, floors, doors)
-	for ways: Dictionary in [floors, doors]:
+		_ink_ways_out(image, room, grounds, doors)
+	for ways: Dictionary in [grounds, doors]:
 		for way: Rect2i in ways:
 			image.fill_rect(way, ways[way])
 	texture = _to_texture(image)
@@ -129,8 +140,8 @@ func _light_up(canvas: CanvasItem, origin: Vector2, lit: Rect2i) -> void:
 
 ## Lugar de uma sala no papel, já com o vão que a separa das vizinhas.
 func _block(room: Rect2i) -> Rect2i:
-	var from := Vector2i((Vector2(room.position) * _side).round())
-	var to := Vector2i((Vector2(room.end) * _side).round())
+	var from := Vector2i(((Vector2(room.position) - _corner) * _side).round())
+	var to := Vector2i(((Vector2(room.end) - _corner) * _side).round())
 	return Rect2i(from + Vector2i.ONE * MARGIN, to - from - GAP)
 
 
@@ -159,9 +170,9 @@ func _fill_room(block: Rect2i, tones: Array[Color], ink: Color, fill: Callable) 
 
 
 ## A tinta dos corredores que saem de uma sala, para quem não passou por eles saber que
-## existem. O lugar e a cor do chão de cada um vão para floors, ou para doors se uma porta
+## existem. O lugar e a cor do chão de cada um vão para grounds, ou para doors se uma porta
 ## o fecha.
-func _ink_ways_out(image: Image, room: Rect2i, floors: Dictionary, doors: Dictionary) -> void:
+func _ink_ways_out(image: Image, room: Rect2i, grounds: Dictionary, doors: Dictionary) -> void:
 	var block := _block(room)
 	var floor_tone := _tones_of(room)[1]
 	for side: Vector2i in ChapterMap.STEPS:
@@ -180,7 +191,7 @@ func _ink_ways_out(image: Image, room: Rect2i, floors: Dictionary, doors: Dictio
 			# Duas passagens com um pilar fino no meio viram uma, ou ele seria só um risco.
 			if way.grow(PILLAR).intersects(last):
 				way = way.merge(last)
-			floors[way] = floor_tone
+			grounds[way] = floor_tone
 			last = way
 
 
