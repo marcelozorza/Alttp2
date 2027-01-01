@@ -4,11 +4,11 @@ extends PlayTest
 ##
 ##     godot --headless --fixed-fps 60 --path . res://tools/ice_test.tscn
 ##
-## Em cada dungeon com um lago de gelo liso, joga pelos botões: andar e pousar do voo não racham, o primeiro
-## pulo racha, o segundo na mesma casa quebra, e o Giorgino cai, perde um coração, volta ao lado e
-## fica um segundo congelado, sem apanhar. Confere que o gelo se refaz quando ele sai da sala e
-## volta, que ninguém fica preso e que os inimigos dão a volta no buraco.
-## Cada conferência imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## Em cada dungeon com um lago de gelo liso, joga pelos botões: andar e pousar do voo não racham, o
+## primeiro pulo racha, o segundo na mesma casa quebra, e o Giorgino cai, perde um coração, volta
+## ao lado e fica um segundo congelado, sem apanhar. Confere que o gelo se refaz quando ele sai da
+## sala e volta, que ninguém fica preso e que os inimigos dão a volta no buraco. Cada conferência
+## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
 
 const JUMP := &"item_x"
 const FLY := &"item_a"
