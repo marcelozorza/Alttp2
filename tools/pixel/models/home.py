@@ -72,17 +72,20 @@ def bed():
 SLEEPER = ((3, 44, 17), (1, 62, 18), (-1, 80, 16), (0, 94, 12))
 
 
-def asleep(t):
-    """A cama com o Giorgino dormindo (world/home/home_bed.gd): a cabeça no travesseiro, de olhos
-    fechados, e o corpo debaixo da colcha, que sobe e desce com o fôlego. t vai de 0 a 1 numa
-    respiração."""
+def asleep(t, lift=0.0):
+    """A cama com o Giorgino dormindo (world/home/home_bed.gd): a cabeça de lado no travesseiro,
+    de olhos fechados e orelhas deitadas, e o corpo debaixo da colcha, que sobe e desce com o
+    fôlego. t vai de 0 a 1 numa respiração. lift é quanto a colcha ainda está no ar, de 1,
+    jogada por cima dele, a 0, assentada, e um pouco abaixo de 0 no quique."""
     m = bed()
     breath = math.sin(t * math.tau)
     m.push(scale=giorgino.SCALE)
-    giorgino.head(m, (4, 29, 22), rot=(-40, 0, 16), eyes=giorgino.SHUT, flop=0.4, swept=0.45)
+    giorgino.head(m, (2, 28, 22), rot=(-55, 0, 28), eyes=giorgino.SHUT, flop=0.6, swept=0.8)
     m.pop()
+    puff = 1.0 + 0.25 * lift
     for x, z, r in SLEEPER:
-        m.ball((x, 24 + breath * 1.4, z), (r, 8.0 + breath * 1.0, r * 0.9), QUILT, blend=6)
+        high = 24 + breath * 1.4 + lift * 16.0
+        m.ball((x, high, z), (r * puff, 8.0 + breath * 1.0 + lift * 2.0, r * 0.9 * puff), QUILT, blend=6)
     return m
 
 
