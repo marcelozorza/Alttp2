@@ -159,6 +159,9 @@ TRIGGER_TOOLS = {
 PLATE = ";"
 # Casas livres entre a entrada de uma sala e o que machuca, contando a da entrada.
 CLEAR_AHEAD = 3
+# Chão que machuca (2027-01-01): espinheiro ou cama de pregos. Anda-se por cima perdendo vida, e a
+# conta o trata como chão. Cada grupo de casas vizinhas é um retângulo, com um desenho só.
+HURT = "ж"
 # Buraco no chão e estaca da guia retrátil (2026-12-04).
 HOLE = ","
 BLACK_HOLE = "`"
@@ -1241,11 +1244,30 @@ def check_entrances(m, errors):
             at = (cell[0] + dx * ahead, cell[1] + dy * ahead)
             if not m.is_space(at):
                 break
-            if m.block_at(at) == "FIRE_WALL" or m.tile(at) in (HOLE, BLACK_HOLE):
+            if m.block_at(at) == "FIRE_WALL" or m.tile(at) in (HOLE, BLACK_HOLE, HURT):
                 errors.append(
                     "quem entra por %s acha %s a %d casas" % (cell, m.tile(at), ahead)
                 )
                 break
+
+
+def check_hurt_floor(m, errors):
+    """Cada trecho de chão que machuca enche um retângulo, porque o desenho dele é um só
+    (tools/pixel/hurt_floor.py)."""
+    left = set(m.cells_of(HURT))
+    while left:
+        first = min(left, key=lambda c: (c[1], c[0]))
+        group, queue = {first}, [first]
+        while queue:
+            x, y = queue.pop()
+            for dx, dy in STEPS:
+                if (x + dx, y + dy) in left and (x + dx, y + dy) not in group:
+                    group.add((x + dx, y + dy))
+                    queue.append((x + dx, y + dy))
+        left -= group
+        xs, ys = [c[0] for c in group], [c[1] for c in group]
+        if len(group) != (max(xs) - min(xs) + 1) * (max(ys) - min(ys) + 1):
+            errors.append("chão que machuca em %s não é retângulo" % (first,))
 
 
 def cells_in_table(text, name):
@@ -1790,6 +1812,7 @@ def main(path):
     if BENCHES not in path:
         check_stair_sides(m, errors)
         check_entrances(m, errors)
+    check_hurt_floor(m, errors)
     check_heights(m, errors)
     check_crystals(m, errors)
     check_arenas(m, errors)
