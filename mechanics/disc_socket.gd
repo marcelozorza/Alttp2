@@ -1,14 +1,18 @@
 class_name DiscSocket
 extends WallDevice
-## Encaixe na forma do frisbee, na parede da sala da pantera (enemies/panther.gd), um no meio
-## de cada parede sem porta (pedido de Marcelo em 2026-12-26: "um buraco que seja na forma do
-## frisbee, para a pessoa entender que ela tem que jogar o frisbee ali dentro").
+## Encaixe do frisbee, na parede da sala da pantera (enemies/panther.gd), um no meio de cada
+## parede sem porta (pedido de Marcelo em 2026-12-26: "um buraco que seja na forma do frisbee,
+## para a pessoa entender que ela tem que jogar o frisbee ali dentro"). Desde 2026-12-28 cada um
+## é uma vitrola de corneta (tools/pixel/models/phonograph.py): aberta, a tampa está levantada e o
+## prato vazio, de beira verde, espera o disco; com ele preso, o frisbee gira no prato como um
+## disco, com o braço da agulha baixado, enquanto toca a canção de ninar.
 ##
 ## O frisbee lançado contra um encaixe aberto fica preso nele por HOLD_TIME segundos, e enquanto
-## está preso a pantera apanha. No fim ele treme, se solta e volta sozinho à mão. O encaixe usado
-## fica fechado, com a tampa de ferro, até os três terem sido usados, e aí os três reabrem juntos
-## (Marcelo, 2026-12-26, depois de vencê-la fácil demais: antes ele reabria com o seguinte). Assim
-## a luta anda pela sala, e sempre há um aberto, porque o último a se fechar abre todos.
+## está preso a pantera apanha. No fim ele pula no prato, se solta e volta sozinho à mão. O
+## encaixe usado fica fechado, com a tampa de ferro, até os três terem sido usados, e aí os três
+## reabrem juntos (Marcelo, 2026-12-26, depois de vencê-la fácil demais: antes ele reabria com o
+## seguinte). Assim a luta anda pela sala, e sempre há um aberto, porque o último a se fechar
+## abre todos.
 ##
 ## Eles ficam fechados até a pantera acordar, e se fecham de vez com ela vencida. O frisbee
 ## nunca se perde: o encaixe que se fecha solta o que segura.
@@ -17,7 +21,7 @@ enum State { SHUT, OPEN, HELD }
 
 const GROUP := &"disc_sockets"
 const SHEET := preload("res://art/disc_socket.res")
-## Segundos em que o frisbee fica preso, e os ticks antes de se soltar em que ele treme.
+## Segundos em que o frisbee fica preso, e os ticks antes de se soltar em que ele pula no prato.
 const HOLD_TIME := 5.0
 const LOOSE_TICKS := 40
 ## A luz do aberto, curta, e a de quem segura o frisbee.
