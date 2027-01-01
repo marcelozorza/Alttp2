@@ -751,6 +751,27 @@ def bush_rustle_3():
     return brush_past(1320.0, 4700.0, 0.59)
 
 
+@recipe
+def thorn_prick():
+    """Pisada no espinheiro (mechanics/hurt_floor.gd): as folhas secas do arbusto cedem à pata e os
+    galhos de espinho estalam, finos e quebradiços. Toca junto do ganido do dano, então fica curto e
+    agudo, acima dele."""
+    snap = crackle(0.09, 9, 1800.0, 5200.0, 2.2)
+    rustle = leaves(0.12, 1500.0, 5000.0) * curve(0.12, (0.0, 0.0), (0.2, 1.0), (1.0, 0.0))
+    return finish(high(mix(1.4 * snap, 0.6 * rustle), 900.0), 0.7)
+
+
+@recipe
+def nail_prick():
+    """Pisada na cama de pregos (mechanics/hurt_floor.gd): as pontas de aço tinem miúdo, umas contra
+    as outras, sobre a tábua que range baixo. Toca junto do ganido do dano, então fica curto e agudo,
+    acima dele."""
+    nails = ((3150.0, 0.0), (3720.0, 0.012), (2870.0, 0.027))
+    tines = mix(*(at(ping(frequency, 0.16, 0.025), delay) for frequency, delay in nails))
+    board = wood(210.0, 0.1, 0.02)
+    return finish(high(mix(0.9 * tines, 0.5 * board), 400.0), 0.7)
+
+
 def bubble(radius, rise):
     """Bolha de ar presa na água, que é o que faz a água soar: quanto maior ela é, em milímetros, mais
     grave canta e mais demora a calar. O tom sobe enquanto ela chega à tona."""
