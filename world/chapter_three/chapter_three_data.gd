@@ -88,8 +88,8 @@ const MAP := [
 	"#..H..#L.7....##...#                  #^^D^^#......####..#                  #.#.....##.........#                          ",
 	"#.....#..7....##...#                  #^^^^^#.........#..#                  ####################                          ",
 	"#.....#..#.........#                  #ppppp#..#......#..#                                                                ",
-	"####################                  #ppppp#............#                                                                ",
-	"                                      #...........m......#                                                                ",
+	"####################                  #ppppp#......жжж...#                                                                ",
+	"                                      #...........mжжж...#                                                                ",
 	"                                      #..m......#........#                                                                ",
 	"                                      #........@.........#                                                                ",
 	"                                      ####################                                                                ",
@@ -161,6 +161,7 @@ const GOAL_TOOLS := [Item.Id.STRONG_SPRING]
 ## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
 const SAME_MAPS := [
 	"93831039d454c831c5b3c00bc41bce7d",
+	"290efc558568d282216b13b3beba3f38",
 ]
 
 ## Levas da arena, pela primeira casa da sala: um inimigo por letra. As portas vermelhas
