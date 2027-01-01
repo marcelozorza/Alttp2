@@ -151,6 +151,9 @@ static func launch(thrower: Player) -> Leash:
 
 ## A última guia que o Giorgino lançou, enquanto ela está em cena.
 static func of(thrower: Player) -> Leash:
+	# Quase sempre não há guia nenhuma, e o Giorgino pergunta várias vezes por tick.
+	if not thrower.get_tree().has_group(GROUP):
+		return null
 	var last: Leash
 	for node: Node in thrower.get_tree().get_nodes_in_group(GROUP):
 		var leash := node as Leash

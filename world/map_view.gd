@@ -211,20 +211,25 @@ func postpone(place: Rect2i, node: CanvasItem) -> void:
 ## quadro. Cada nó se desenha uma vez só, ao aparecer.
 func _unveil(view: Rect2) -> void:
 	var middle := view.get_center()
-	var nearest := []
+	var nearest := -1
 	var closest := INF
-	for pair: Array in _waiting.duplicate():
+	# Uma volta só, guardando o que fica: apagar da lista um por um custava a lista
+	# inteira a cada um, centenas de vezes no primeiro quadro.
+	var kept: Array[Array] = []
+	for pair: Array in _waiting:
 		var place: Rect2 = pair[0]
-		var distance := place.get_center().distance_to(middle)
 		if place.intersects(view):
-			_waiting.erase(pair)
 			(pair[1] as CanvasItem).visible = true
-		elif distance < closest:
+			continue
+		var distance := place.get_center().distance_to(middle)
+		if distance < closest:
 			closest = distance
-			nearest = pair
-	if nearest:
-		_waiting.erase(nearest)
-		(nearest[1] as CanvasItem).visible = true
+			nearest = kept.size()
+		kept.append(pair)
+	if nearest >= 0:
+		(kept[nearest][1] as CanvasItem).visible = true
+		kept.remove_at(nearest)
+	_waiting = kept
 
 
 ## Liga um nó que se mexe à sala dele: fora da tela, ele dorme e não gasta nada.

@@ -71,6 +71,9 @@ func add_impact_velocity(delta_velocity: Vector2) -> void:
 func move_with_impacts() -> void:
 	var pre_velocity := velocity
 	move_and_slide()
+	# Quase sempre não houve batida, e nada abaixo teria o que fazer.
+	if get_slide_collision_count() == 0:
+		return
 	var change := Vector2.ZERO
 	var rebound := 0.0
 	var handled: Array[Object] = []

@@ -37,8 +37,6 @@ const HALF_CHARGE := Vector2(4.5, 4.5) * ArtTexture.PIXEL
 const FRESH_TICKS := 14
 ## Quanto o ícone desce com o botão apertado.
 const HELD_DROP := Vector2(0.0, 2.0 * ArtTexture.PIXEL)
-## Tamanho da barra do capítulo, a largura toda da tela.
-const BAR_SIZE := Vector2(Stage.SCREEN.x, CameraFollow.HUD_HEIGHT)
 ## Centro do losango dos botões, relativo ao HUD: canto inferior direito da
 ## tela, com espaço à direita para a coluna de cargas do R. Marcelo trocou o
 ## losango e o minimapa de lado em 2026-11-13.
@@ -234,7 +232,9 @@ func _list_things(chapter: Chapter) -> void:
 		for cell: Vector2i in ChapterMap.cells_in(_things_room):
 			var character := chapter.map.tile(cell)
 			var kind: Array = MapLegend.MECHANISMS.get(character, [&""])
-			if character in [MapLegend.MESSAGE, MapLegend.FLOOR_SWITCH] or kind[0] in TOUCHED:
+			# Sem as dicas, a placa de mensagem não está lá.
+			var message := character == MapLegend.MESSAGE and RunSettings.hints
+			if message or character == MapLegend.FLOOR_SWITCH or kind[0] in TOUCHED:
 				spots.append(ChapterMap.center_of(cell))
 		for chest: Chest in chapter.chests():
 			if chapter.rooms.of_point(chest.position) == _things_room:
@@ -242,7 +242,7 @@ func _list_things(chapter: Chapter) -> void:
 		for crate: BoneCrate in chapter.crates():
 			if chapter.rooms.of_point(crate.position) == _things_room:
 				_crates.append(crate)
-	elif Progress.active:
+	elif Progress.active and RunSettings.hints:
 		for entry: Array in OverworldData.MESSAGES:
 			spots.append(entry[0] * ChapterMap.TILE)
 	for spot: Vector2 in spots:

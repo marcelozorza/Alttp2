@@ -32,8 +32,9 @@ var ears: Ears
 
 var _fire := ToolCharges.new()
 var _bombs := ToolCharges.new()
-## Última bomba posta, para a bola de fogo do mesmo tick não a acender.
+## A bomba e a bola de fogo que saíram neste tick, para a bola não acender a bomba.
 var _fresh_bomb: Bomb
+var _fresh_fireball: Fireball
 
 @onready var _player: Player = get_parent()
 
@@ -46,6 +47,10 @@ func recharge() -> void:
 
 ## Usa os itens dos botões apertados neste tick.
 func use_pressed() -> void:
+	# Só valem as que saem neste tick: uma bomba velha no chão ou uma bola já em voo
+	# seguem a regra de sempre.
+	_fresh_bomb = null
+	_fresh_fireball = null
 	if _player.is_airborne():
 		return
 	var used: Array[int] = []
@@ -196,6 +201,7 @@ func _shoot_fire() -> void:
 	fireball.position = _player.position + _player.facing * 18.0
 	fireball.from = _player.art.cast(fireball.position - Vector2(0.0, Fireball.DRAW_HEIGHT))
 	_player.get_parent().add_child(fireball)
+	_fresh_fireball = fireball
 	spend(Item.Id.FIRE)
 	Sfx.play(&"fire_shoot")
 
@@ -204,9 +210,5 @@ func _shoot_fire() -> void:
 ## cair e não acende o pavio dela. Sem isso, apertar os dois juntos explodia a bomba
 ## aos pés do Giorgino na hora.
 func _spare_fresh_bomb() -> void:
-	if not is_instance_valid(_fresh_bomb):
-		return
-	for node: Node in get_tree().get_nodes_in_group("fireballs"):
-		var fireball := node as Fireball
-		if fireball and fireball.shooter == _player:
-			fireball.spared.append(_fresh_bomb.get_rid())
+	if is_instance_valid(_fresh_bomb) and is_instance_valid(_fresh_fireball):
+		_fresh_fireball.spared.append(_fresh_bomb.get_rid())

@@ -22,7 +22,7 @@ extends Boss
 ## Até a primeira manivela, cada golpe que ela rebate, e cada patada, solta um fio de
 ## centelhas até elas.
 
-enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, SNAP_WINDUP, SNAP, ROLL, DEAD }
+enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, SNAP_WINDUP, SNAP, ROLL }
 
 ## As fases em que ela está de barriga para cima e apanha.
 const FALLEN: Array[Phase] = [Phase.BELLY, Phase.SNAP_WINDUP, Phase.SNAP]
@@ -125,7 +125,7 @@ func is_down() -> bool:
 
 ## Só de barriga para cima ela apanha, até o limite da queda.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
-	if _phase == Phase.DEAD or _defeated:
+	if _defeated:
 		return
 	if not is_down():
 		_refuse()
@@ -148,7 +148,7 @@ func _is_spent() -> bool:
 
 ## A pedra cai em cima dela.
 func crush() -> void:
-	if _phase == Phase.DEAD or _defeated:
+	if _defeated:
 		return
 	_boulder = null
 	_falls += 1
@@ -171,7 +171,7 @@ func _on_crank_turned() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if _phase == Phase.DEAD or _defeated:
+	if _defeated:
 		return
 	var elapsed := Clock.tick - _phase_tick
 	match _phase:

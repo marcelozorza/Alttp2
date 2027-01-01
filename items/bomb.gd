@@ -85,7 +85,7 @@ func _physics_process(delta: float) -> void:
 
 ## Cai num buraco (world/hole_field.gd): some sem explodir.
 func fall_into_hole() -> void:
-	remove_from_group("bombs")
+	_let_go()
 	PitFall.drop(self, SHEET, _frame())
 	Sfx.play(&"fall", self)
 	queue_free()
@@ -93,19 +93,25 @@ func fall_into_hole() -> void:
 
 ## Cai na água do mundo de fora: o pavio se apaga, e ela some num respingo.
 func sink() -> void:
-	remove_from_group("bombs")
+	_let_go()
 	Wading.splash(self, global_position)
 	queue_free()
 
 
 func _explode() -> void:
 	Sfx.play(&"explosion", self)
-	for body: PhysicsBody2D in get_collision_exceptions():
-		body.remove_collision_exception_with(self)
+	_let_go()
 	var kind := Hit.Kind.STRONG_BLAST if strong else Hit.Kind.BLAST
 	Blast.new(blast_radius, damage, blast_impulse, kind).strike(self, global_position + CENTER)
-	remove_from_group("bombs")
 	queue_free()
+
+
+## Sai da conta das bombas e tira a exceção de choque do Giorgino, que não guarda mais a
+## de uma bomba que já se foi. Antes só a explosão tirava.
+func _let_go() -> void:
+	for body: PhysicsBody2D in get_collision_exceptions():
+		body.remove_collision_exception_with(self)
+	remove_from_group("bombs")
 
 
 ## Ticks até explodir.
