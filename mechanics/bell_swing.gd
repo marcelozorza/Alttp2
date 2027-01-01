@@ -31,6 +31,9 @@ var _force := 0.0
 ## O lado da primeira ponta, 1 ou -1, e a cor dos arcos.
 var _side := 1.0
 var _peal := &""
+## Se o clarão estava aceso no último tick. Um empurrão no meio dele o apagava sem
+## zerar o shader, e o guizo ficava claro para sempre.
+var _lit := false
 
 
 ## Um golpe na direção dada toca o guizo, e os arcos saem na cor em que ele ficou.
@@ -50,9 +53,13 @@ func nudge(direction: Vector2) -> void:
 ## ainda espera um golpe.
 func step(node: Node2D, eager: bool) -> void:
 	var since := _since()
-	if _peal and since <= FLASH_TICKS:
+	var flashing := _peal and since <= FLASH_TICKS
+	if flashing:
 		var flash := 0.8 * (1.0 - float(since) / FLASH_TICKS)
 		node.set_instance_shader_parameter(&"flash", Color(1.0, 1.0, 1.0, flash))
+	elif _lit:
+		node.set_instance_shader_parameter(&"flash", Color(1.0, 1.0, 1.0, 0.0))
+	_lit = flashing
 	if since <= REST + 1 or (eager and _stir(node) <= REST + 1):
 		node.queue_redraw()
 
