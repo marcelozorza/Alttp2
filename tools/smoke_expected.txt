@@ -50,6 +50,6 @@ SEED: 123456 -> 1:A=KEY,B=KEY,C=STRONG_EARS,D=KEY,E=HEART,F=FAN,G=KEY,H=KEY,I=KE
 SEED: 7 -> 1:A=KEY,B=KEY,C=HEART,D=KEY,E=EARS,F=SPRING,G=KEY,H=KEY,I=KEY,J=HEART,K=HEART,L=BOSS_KEY,N=HEART,O=HEART,Q=HEAVY_BOMB 2:A=KEY,B=KEY,C=FIRE,D=LEASH,E=KEY,F=HEART,G=KEY,H=HEART,I=BOSS_KEY,J=HEART,K=KEY 3:A=KEY,B=KEY,C=STRONG_EARS,D=STRONG_FIRE,E=KEY,F=KEY,G=HEART,H=KEY,I=BOSS_KEY,J=KEY,K=STRONG_SPRING,L=HEART,M=HEART 4:A=KEY,B=HEART,C=HEART,D=KEY,E=HEART,F=KEY,H=HEART,I=BOSS_KEY 5:A=KEY,B=KEY,C=KEY,D=HEART,E=STRONG_SWORD,F=HEART,G=BOOMERANG,H=FAN,K=BOSS_KEY 6:A=KEY,B=STRONG_BOMB,C=HEART,D=BOMB,E=KEY,F=HEART,G=KEY,H=BOSS_KEY,I=HEART,J=HEART 7:A=KEY,B=HEART,C=KEY,D=HEART,E=HEART,G=BOSS_KEY,L=HEART 8:A=KEY,B=HEART,C=KEY,D=FIERCE_FIRE,E=HEART,F=HEART,G=BOSS_KEY,H=FIERCE_SWORD,I=HEART,J=HEART,K=KEY,L=HEART,M=HEART
 ITENS: mola forte antes da mola vira SPRING, duas molas fortes dão mola e mola forte true
 SEED: igual de novo true, diferente da 7 true
-SEED: jogar -> overworld.tscn, seed 123456, contínuo true, modos [1, 1, 1, 1, 1, 1, 1, 1]
+SEED: jogar -> overworld.tscn, seed 1, contínuo true, modos [1, 1, 1, 1, 1, 1, 1, 1]
 SEED: capítulo 3 baú M=HEART gravado true, de volta aberto true, ferramentas 0
-SEED: continuar -> overworld.tscn, seed 123456, mesma distribuição true
+SEED: continuar -> overworld.tscn, seed 1, mesma distribuição true

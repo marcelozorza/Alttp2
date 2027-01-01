@@ -17,7 +17,7 @@ class_name Progress
 ## nada é registrado.
 ##
 ## No modo randomizado (seed diferente de zero), o item de cada baú vem da
-## distribuição da seed (progression/randomizer.gd), todas as entradas do mundo
+## distribuição da semente (progression/seed_deck.gd), todas as entradas do mundo
 ## abrem de início, porque o jogador entra e sai das dungeons conforme acha itens.
 ##
 ## O cronômetro do jogo inteiro (run_ticks) conta desde o Novo jogo, no mundo
@@ -81,11 +81,12 @@ static func start_new() -> void:
 	SaveGame.forget()
 
 
-## Jogo novo no modo randomizado, com a distribuição da seed.
+## Jogo novo no modo randomizado, com a distribuição da semente da cartela
+## (progression/seed_deck.gd).
 static func start_seed(seed_value: int) -> void:
 	start_new()
 	seed = seed_value
-	seed_items = Randomizer.generate(seed_value)
+	seed_items = SeedDeck.table(seed_value)
 
 
 ## No modo randomizado, a morte sem nada salvo perde tudo: a mesma seed

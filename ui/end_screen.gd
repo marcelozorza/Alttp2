@@ -51,20 +51,19 @@ const TIGHT_GAP := 4
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
 	"Agora, os desafios do mundo. Neles, cada item"
-	+ "\nfica sempre no mesmo baú. Depois vem o jogo"
-	+ "\nde verdade, o Randomizado: cada semente"
-	+ "\nembaralha os itens e dá um jogo novo."
-	+ "\nQuem digitar a mesma semente joga o mesmo"
-	+ "\njogo. Disputem o tempo."
+	+ "\nfica sempre no mesmo baú. Depois vem o"
+	+ "\nRandomizado: cada semente da cartela"
+	+ "\nembaralha os itens e dá um jogo novo, o"
+	+ "\nmesmo para todo mundo. Disputem o tempo."
 )
 const VICTORY_PITCH := (
 	"O jogo de verdade começa agora: os"
 	+ "\nmesmos desafios com os itens"
 	+ "\nembaralhados por uma semente."
 )
-const SEED_PITCH := (
-	"Compartilhe o número da semente: quem" + "\njogar a mesma semente joga o mesmo jogo."
-)
+## Numa semente vencida, o melhor tempo dela, que fica na cartela.
+const RECORD_PITCH := "Recorde novo nesta semente!\nCompare o tempo com quem jogou a %d."
+const BEST_PITCH := "O seu melhor nesta semente: %s.\nCompare com quem jogou a %d."
 ## O que vem depois do nome de cada capítulo no título, que concorda com ele.
 const BEATEN: Array[String] = [
 	" vencido", " vencida", " vencidas", " vencido", " vencido", " vencida", " vencida", " vencido"
@@ -101,7 +100,7 @@ func show_results(time_text: String, chests_text: String) -> void:
 ## Vitória: o tempo do jogo inteiro desde o Novo jogo, o do último desafio e o
 ## convite ao modo randomizado. Numa semente, o número dela para compartilhar.
 func show_victory(
-	run_time_text: String, time_text: String, chests_text: String, seed_value: int
+	run_time_text: String, time_text: String, chests_text: String, seed_value: int, record := false
 ) -> void:
 	var results := [
 		[&"hourglass", "Tempo total", run_time_text],
@@ -113,8 +112,14 @@ func show_victory(
 		var title := "Você venceu os %d desafios" % ChapterData.count()
 		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
 	else:
-		var title := "Semente %06d vencida" % seed_value
-		_build_panel(title, results, SEED_PITCH, MenuKit.button("Jogar outra semente", again))
+		var title := "Semente %d vencida" % seed_value
+		var note := RECORD_PITCH % seed_value
+		if not SeedDeck.has(seed_value):
+			note = ""
+		elif not record:
+			var best := GameMath.time_text(SeedDeck.best_ticks(seed_value))
+			note = BEST_PITCH % [best, seed_value]
+		_build_panel(title, results, note, MenuKit.button("Jogar outra semente", again))
 	await _celebrate()
 	await _show_dawn()
 	await _open_panel()

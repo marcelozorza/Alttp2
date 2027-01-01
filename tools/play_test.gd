@@ -47,6 +47,8 @@ func _ready() -> void:
 	# Um arquivo para cada teste, que o fim apaga: nenhum mexe na partida de quem joga.
 	SaveGame.path = "user://teste_%d.json" % OS.get_process_id()
 	KeyBindings.path = "user://teclas_teste_%d.cfg" % OS.get_process_id()
+	SeedDeck.path = "user://sementes_teste_%d.cfg" % OS.get_process_id()
+	SeedDeck.forget()
 	# Sem tela, a janela do Godot tem 64 pixels de lado, e o que dorme fora dela não
 	# acordaria. O teste vê o mesmo tanto do mundo que o jogo mostra.
 	var window := get_tree().root
@@ -109,7 +111,7 @@ func _finish(summary: String) -> void:
 
 
 func _delete_save() -> void:
-	for path: String in [SaveGame.path, KeyBindings.path]:
+	for path: String in [SaveGame.path, KeyBindings.path, SeedDeck.path]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

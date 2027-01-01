@@ -251,7 +251,7 @@ func _build_buttons() -> void:
 
 
 func _seed_text() -> String:
-	return "Semente %06d" % Progress.seed if Progress.is_randomized() else ""
+	return "Semente %d" % Progress.seed if Progress.is_randomized() else ""
 
 
 ## A dungeon e a semente, na mesma linha quando os dois cabem no painel, e, na pausa, o

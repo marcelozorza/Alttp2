@@ -102,7 +102,7 @@ func _check_title() -> void:
 	)
 	await _click(_middle_of("Randomizado"))
 	await _frames(CHANGE)
-	_expect("o clique abre a tela da semente", _button("Sortear de novo") != null)
+	_expect("o clique abre a cartela das sementes", _button("Surpresa") != null)
 
 
 ## A saída do templo fica logo abaixo de onde o Giorgino entra. O S anda e, no título, desce.
@@ -195,18 +195,11 @@ func _check_seed() -> void:
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
 	await _frames(CHANGE)
-	_focus_is("o randomizado abre em", "Jogar")
-	var field := _scene().find_children("*", "SeedField", true, false)[0] as SeedField
-	var before := field.value
+	_focus_is("o randomizado abre na cartela, em", "1")
+	await _key(KEY_RIGHT)
+	_focus_is("para a direita vai à semente", "2")
 	await _key(KEY_DOWN)
-	await _key(KEY_DOWN)
-	await _key(KEY_ENTER)
-	_expect("digitar põe o foco nos dígitos", field.has_focus())
-	await _key(KEY_UP)
-	_expect("para cima muda o primeiro dígito", absi(field.value - before) >= 100000)
-	await _key(KEY_ESCAPE)
-	_expect("cancelar devolve a semente", field.value == before)
-	_focus_is("e o foco volta a", "Jogar")
+	_focus_is("e para baixo, à da fileira de baixo", "7")
 	await _key(KEY_ESCAPE)
 	await _frames(CHANGE)
 	_focus_is("cancelar de novo volta ao título, em", "Novo jogo")

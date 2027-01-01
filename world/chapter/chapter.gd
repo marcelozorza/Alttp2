@@ -845,8 +845,12 @@ func _finish() -> void:
 	var opened := _chests.filter(func(chest: Chest) -> bool: return chest.is_open)
 	var chests_text := "%d/%d" % [opened.size(), _chests.size()]
 	if Progress.active and Progress.all_done():
+		# A semente vencida ganha o check e, se for o caso, o melhor tempo na cartela.
+		var record := (
+			Progress.is_randomized() and SeedDeck.record(Progress.seed, Progress.run_ticks)
+		)
 		_end_screen.show_victory(
-			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed
+			GameMath.time_text(Progress.run_ticks), time_text(), chests_text, Progress.seed, record
 		)
 	else:
 		_end_screen.show_results(time_text(), chests_text)
