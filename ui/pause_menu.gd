@@ -20,6 +20,7 @@ extends CanvasLayer
 
 var _resume: Button
 var _save: Button
+var _leave: Button
 var _played := MenuKit.label("")
 
 
@@ -36,7 +37,8 @@ func _ready() -> void:
 	if Progress.active:
 		_save = SaveButton.make()
 		column.add_child(_save)
-	column.add_child(MenuKit.button(Flow.leave_text(exit_to_title), leave))
+	_leave = LeaveButton.make(Flow.leave_text(exit_to_title), leave)
+	column.add_child(_leave)
 	for row: Button in VolumeRow.both():
 		row.custom_minimum_size.x = MenuKit.MIN_WIDTH
 		column.add_child(row)
@@ -70,6 +72,7 @@ func open() -> void:
 	Sfx.play(&"menu_confirm")
 	if _save:
 		SaveButton.reset(_save)
+	LeaveButton.reset(_leave)
 	_resume.grab_focus()
 
 

@@ -240,7 +240,7 @@ func _build_buttons() -> void:
 	_buttons.add_child(resume)
 	if Progress.active:
 		_buttons.add_child(SaveButton.make(true))
-	_buttons.add_child(MenuKit.button(Flow.leave_text(), _on_exit, true))
+	_buttons.add_child(LeaveButton.make(Flow.leave_text(), _on_exit, true))
 	for row: Button in VolumeRow.both():
 		_buttons.add_child(row)
 	_buttons.add_child(KeysButton.make())

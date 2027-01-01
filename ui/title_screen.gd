@@ -3,8 +3,9 @@ extends Control
 ## semente e a saída, porque o jogo abre em tela cheia.
 ##
 ## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
-## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
-## o botão pergunta antes.
+## o cursor abre nele. Embaixo dele, em letra pequena, o resumo dela: o lugar e o tempo
+## jogado (SaveGame.summary, pedido de Marcelo em 2027-01-01). Um jogo novo não apaga a
+## partida salva: só salvar por cima apaga, e o botão pergunta antes.
 ##
 ## O tutorial, a galeria (o Playtest) e as dungeons de teste saíram do menu em 2026-12-26, a
 ## pedido de Marcelo. Eles e a tela de treino continuam no projeto só para os testes, que os
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_menu.size = MENU_AREA.size
 	if SaveGame.exists():
 		_first = _add_option(_menu, "Continuar", SaveGame.resume.bind(get_tree()))
+		_add_summary(_menu, SaveGame.summary())
 	_new_game = _add_option(_menu, "Novo jogo", _ask.bind(true))
 	if _first == null:
 		_first = _new_game
@@ -129,6 +131,15 @@ func _add_back(column: Control) -> void:
 	option.focus_entered.connect(_paw.point_at.bind(option))
 	MenuKit.outline(option)
 	column.add_child(option)
+
+
+## Uma linha pequena, contornada para se ler sobre a pintura.
+func _add_summary(column: Control, text: String) -> void:
+	if text.is_empty():
+		return
+	var line := MenuKit.label(text, Fonts.SMALL, NOTE_COLOR)
+	MenuKit.outline(line)
+	column.add_child(line)
 
 
 func _add_option(column: Control, text: String, action: Callable) -> Button:
