@@ -268,14 +268,28 @@ func _slam_sound() -> StringName:
 
 
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
-func _take_damage(amount: int, kind: Hit.Kind) -> void:
+## Com room, o golpe tira no máximo room pontos de vida, já contado o fator dele (a
+## bomba forte vale dois, a Bomba x3, quatro).
+func _take_damage(amount: int, kind: Hit.Kind, room := -1) -> void:
+	var before := health
 	if not _lose_health(amount, kind):
 		return
+	if room >= 0:
+		health = maxi(health, before - room)
 	if health <= 0:
 		Sfx.play(&"boss_die", self)
 		_die()
 	else:
 		Sfx.play(&"boss_hit", self)
+
+
+## O golpe em quem aceita um tanto de dano por vez e já levou taken dele: tira no máximo o
+## que falta para cap e devolve quanto tirou. Antes de 2027-01-01 o teto vinha antes do
+## fator, e a bomba forte e a Bomba x3 passavam dele.
+func _take_capped(amount: int, kind: Hit.Kind, taken: int, cap: int) -> int:
+	var before := health
+	_take_damage(amount, kind, cap - taken)
+	return before - health
 
 
 func _physics_process(delta: float) -> void:
