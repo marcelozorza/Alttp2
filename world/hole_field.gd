@@ -171,8 +171,9 @@ func _shore(hole: Vector2i, player: Player) -> Vector2:
 ## Diz se dá para voltar à casa depois de cair. A de uma porta aberta não serve: ela
 ## pode fechar durante a queda, e ele voltaria para dentro das barras. A que está no
 ## vento também não: ele seria levado de novo para o buraco, sem parar.
+## Nem a do chão que machuca, que tiraria mais vida a cada volta.
 func _is_safe(cell: Vector2i) -> bool:
-	if ChapterMap.is_slot(_map.tile(cell)):
+	if ChapterMap.is_slot(_map.tile(cell)) or _map.tile(cell) == MapLegend.HURT_FLOOR:
 		return false
 	var center := ChapterMap.center_of(cell)
 	for fan: Fan in get_tree().get_nodes_in_group(Fan.GROUP):

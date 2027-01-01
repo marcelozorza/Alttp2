@@ -52,6 +52,8 @@
 #   certas da borda.
 # - railing: toda parede que não se pula tem grade de lanças, nenhum degrau tem, e a da
 #   parede rachada some quando ela cai.
+# - hurt_floor: o chão que machuca fere quem anda, não quem pula, o vento joga em cima dele
+#   e quem cai no buraco não volta para ele.
 #
 # Os erros do driver de áudio, que não existe sem tela, são ignorados.
 # Um teste que não carrega nunca chamaria o fim, então cada um tem um prazo.

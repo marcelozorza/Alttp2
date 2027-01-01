@@ -35,6 +35,10 @@ const STAIRWAY := "≡"
 const STAIRWELLS := "①②③④⑤⑥⑦⑧⑨"
 ## Chão de gelo liso (mechanics/ice_field.gd).
 const ICE := "~"
+## Chão que machuca (mechanics/hurt_floor.gd), de 2027-01-01: espinheiro nas ruínas e cama de
+## pregos nos outros temas. Anda-se por cima perdendo vida. Cada grupo de casas vizinhas é um
+## retângulo, com um desenho só.
+const HURT_FLOOR := "ж"
 ## Tocha de tempo (mechanics/timed_torch.gd).
 const TORCH := "/"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
@@ -96,6 +100,7 @@ const MECHANISMS := {
 	# Marcador de nascimento dos inimigos de uma leva.
 	"_": [&"spawn"],
 	ICE: [&"ice"],
+	HURT_FLOOR: [&"hurt"],
 	"⇒": [&"fan", "right"],
 	"⇐": [&"fan", "left"],
 	"⇑": [&"fan", "up"],

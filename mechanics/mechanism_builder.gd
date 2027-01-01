@@ -3,8 +3,8 @@ extends RefCounted
 ## Monta os objetos de mecanismo a partir dos caracteres do mapa
 ## (MapLegend.MECHANISMS) e liga cada um ao mecanismo da sala dele
 ## (mechanics/room_mechanisms.gd). A cena do capítulo chama add() para cada
-## casa que ela mesma não conhece. O chão de gelo é um nó só por capítulo,
-## criado na primeira casa de gelo.
+## casa que ela mesma não conhece. O chão de gelo e o que machuca são um nó só por
+## capítulo cada, criado na primeira casa deles.
 
 ## Deslocamento do centro da casa até a base de um objeto de pé.
 const BASE_OFFSET := Vector2(0.0, 8.0)
@@ -26,6 +26,7 @@ var _chapter: Chapter
 var _ground: Node2D
 var _objects: Node2D
 var _ice: IceField
+var _hurt: HurtFloor
 
 
 func _init(chapter: Chapter, ground: Node2D, objects: Node2D) -> void:
@@ -81,6 +82,14 @@ func add(character: String, cell: Vector2i) -> bool:
 				for iced: Vector2i in _chapter.map.iced_cells():
 					_ice.cells[iced] = true
 				_add_cracks()
+		&"hurt":
+			if not _hurt:
+				var view := _chapter.get_node("MapView") as MapView
+				_hurt = HurtFloor.new()
+				view.add_child(_hurt)
+				for hurt: Vector2i in _chapter.map.find_all(MapLegend.HURT_FLOOR):
+					_hurt.cells[hurt] = true
+				_hurt.build(view)
 	return true
 
 
