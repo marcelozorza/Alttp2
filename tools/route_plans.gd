@@ -374,7 +374,7 @@ const MINE := [
 	["chest", "L"],
 	# Cata-ventos: um depois do buraco, e o outro atrás da porta do guizo roxo.
 	["blow", Vector2i(60, 18), UP, 80],
-	["throw", Vector2i(68, 22), RIGHT],
+	["throw", Vector2i(65, 22), RIGHT],
 	["expect", Vector2i(56, 14), ChapterMap.Block.EYE_DOOR],
 	["blow", Vector2i(79, 18), UP, 80],
 	["expect", Vector2i(56, 14), ChapterMap.Block.PINWHEEL_DOOR],
