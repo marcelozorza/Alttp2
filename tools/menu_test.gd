@@ -306,8 +306,10 @@ func _told_time() -> String:
 	return (menu.get("_played") as Label).text if menu.visible else ""
 
 
+## As placas de dica. As de madeira do mundo (bare) falam também sem as dicas.
 func _has_plates() -> bool:
-	return not _scene().find_children("*", "MessagePlate", true, false).is_empty()
+	var plates := _scene().find_children("*", "MessagePlate", true, false)
+	return plates.any(func(plate: Node) -> bool: return not (plate as MessagePlate).bare)
 
 
 ## Uma dungeon de teste, que não está no menu.

@@ -35,13 +35,13 @@ const BACKS: Array[Array] = [
 	["5", Vector2i(32, 21), Vector2i(36, 21)],
 	["h", Vector2i(9, 21), Vector2i(12, 21)],
 ]
-## Dos lados da casa e do moinho é chão, e a parede do desenho passa das duas casas da porta:
+## Dos lados da casa e a oeste do moinho é chão (a leste dele, a casa rente à mata barra desde
+## 2027-01-01, em WorldLayout.SHUT), e a parede do desenho passa das duas casas da porta:
 ## quem anda contra ela, de cada lado, para rente à parede, sem entrar nela.
 const SIDES: Array[Array] = [
 	["h", Vector2i(8, 22), &"move_right"],
 	["h", Vector2i(13, 22), &"move_left"],
 	["5", Vector2i(32, 22), &"move_right"],
-	["5", Vector2i(37, 22), &"move_left"],
 ]
 ## Meia largura dos pés do Giorgino.
 const FEET := 12.0
@@ -91,7 +91,10 @@ func _run() -> void:
 	await _check_water()
 	await _check_edges()
 	await _check_camera()
+	await _check_signs()
 	await _check_return()
+	await _check_shut_save()
+	await _check_held_way()
 	await _finish_checks("MUNDO")
 
 
@@ -274,6 +277,45 @@ func _check_return() -> void:
 	_expect("a partida salva na água continua nela", _here() == RIVER and _is_afloat())
 
 
+## Quem salvou numa casa que passou a barrar volta na casa livre mais perto, e anda.
+func _check_shut_save() -> void:
+	var shut := WorldLayout.SHUT[0]
+	Progress.return_spot = _center(shut)
+	Flow.go_to_overworld(get_tree())
+	await _frames(ENTER)
+	_player = Player.find(get_tree())
+	var here := _here()
+	var near := absi(here.x - shut.x) + absi(here.y - shut.y) == 1
+	_expect(
+		"salvo em %s, volta ao lado, em %s" % [shut, here], near and not here in WorldLayout.SHUT
+	)
+	var walked := 0.0
+	for way: StringName in MOVES:
+		var start := _player.global_position
+		await _hold(way, STROLL)
+		walked = maxf(walked, _player.global_position.distance_to(start))
+	_expect("e anda dali (%.0f px)" % walked, walked > FEET)
+
+
+## Quem volta de um desafio com uma direção apertada fica parado até soltá-la: na VI Torre, a
+## meia casa do barranco, ele não cai.
+func _check_held_way() -> void:
+	for chapter: int in [6, Progress.HOME]:
+		Progress.return_entrance = chapter
+		Input.action_press(&"move_down")
+		Flow.go_to_overworld(get_tree())
+		await _frames(ENTER)
+		_player = Player.find(get_tree())
+		var arrived := _player.global_position
+		await _frames(SETTLE)
+		var what := "de volta de %d com o botão para baixo" % chapter
+		_expect("%s, ele espera" % what, _player.global_position == arrived)
+		_release_all()
+		await _frames(1)
+		await _hold(&"move_left", STROLL)
+		_expect("%s, solto, ele anda" % what, _player.global_position.x < arrived.x - FEET)
+
+
 # --- Bordas ---------------------------------------------------------------
 
 
@@ -301,6 +343,45 @@ func _check_edges() -> void:
 		await _go(cell)
 		await _hold(&"move_left", DIP)
 		_expect("na linha %d ele não sai do mapa" % cell.y, _player.area().position.x >= 0.0)
+	_check_shut(seen)
+
+
+## As casas da beira da mata em que as copas o cobriam barram, e nada ficou fechado por elas:
+## as portas, a casa e a água seguem ao alcance.
+func _check_shut(seen: Dictionary[Vector2i, bool]) -> void:
+	var map: ChapterMap = _scene().get("map")
+	var open := WorldLayout.SHUT.filter(func(cell: Vector2i) -> bool: return not _bars(cell))
+	_expect("as casas escondidas barram (livres: %s)" % [open], open.is_empty())
+	var doors: Array[WorldDoor] = [_scene().get("_home")]
+	doors.append_array(_scene().get("_entrances"))
+	var shut_out := doors.filter(
+		func(door: WorldDoor) -> bool: return not seen.has(ChapterMap.cell_of(door.exit_position()))
+	)
+	_expect("%d portas ao alcance" % (doors.size() - shut_out.size()), shut_out.is_empty())
+	# A mureta da ponte passa do meio da casa de água rente a ela, que a física dá por parede.
+	var water := map.find_all(WATER).filter(
+		func(cell: Vector2i) -> bool: return map.tile(cell + Vector2i.RIGHT) != ","
+	)
+	var dry := water.filter(func(cell: Vector2i) -> bool: return not seen.has(cell))
+	_expect("a água toda ao alcance (fora: %s)" % [dry], dry.is_empty())
+
+
+# --- Placas de madeira ----------------------------------------------------
+
+
+## Encostado em cada placa de madeira, a caixa dela aparece, com ou sem as dicas.
+func _check_signs() -> void:
+	for entry: Array in OverworldData.SIGNS:
+		var cell := Vector2i(entry[0] as Vector2)
+		var below := not _bars(cell + Vector2i.DOWN)
+		await _go(cell + (Vector2i.DOWN if below else Vector2i.UP))
+		await _hold(&"move_up" if below else &"move_down", STROLL)
+		var plates := _scene().find_children("*", "MessagePlate", true, false)
+		var read := plates.any(
+			func(plate: MessagePlate) -> bool:
+				return plate.bare and plate.text == entry[1] and plate.get("_shown") > 0
+		)
+		_expect("a placa de madeira %s diz para onde a seta aponta" % cell, read)
 
 
 ## Verdadeiro na casa em que há parede, pela física.

@@ -21,6 +21,12 @@ const BRIDGE := ","
 const RAIL := 16.0
 ## Até onde a borda do mapa barra quem está no rio.
 const BANK := 6.0
+## Onde a relva é livre, para quem volta de uma partida salva numa casa que passou a barrar.
+const LAND := ".,@"
+## Meia largura e meia altura dos pés do Giorgino (player/player.tscn).
+const FEET := Vector2(12.0, 8.0)
+## Quanto a área que lê a placa de madeira passa da casa dela, de cada lado.
+const SIGN_REACH := 6.0
 ## O barranco no mapa, com esta altura em casas.
 const CLIFF := "^"
 const CLIFF_HEIGHT := 2
@@ -49,7 +55,7 @@ func _ready() -> void:
 	($CastShadows as CastShadows).on_land(Scenery.SHADE, map.area())
 	var soft := Scenery.soft_cells()
 	var bars := func(cell: Vector2i) -> bool:
-		return SOLID.contains(map.tile(cell)) and not soft.has(cell)
+		return (SOLID.contains(map.tile(cell)) and not soft.has(cell)) or cell in WorldLayout.SHUT
 	MapWalls.build(map.cells.filter(bars), _walls)
 	_build_cliff()
 	_build_rails()
@@ -122,7 +128,16 @@ func _build_cells() -> void:
 
 ## Placas de mensagem, numa camada abaixo dos objetos. A caixa de texto de
 ## cada uma fica presa ao mapa inteiro, porque o mundo não se divide em salas.
+## As placas de madeira com seta falam com ou sem as dicas.
 func _build_plates() -> void:
+	for entry: Array in OverworldData.SIGNS:
+		var sign_text := MessagePlate.new()
+		sign_text.bare = true
+		sign_text.reach = Vector2.ONE * (ChapterMap.TILE + SIGN_REACH * 2.0)
+		sign_text.position = (entry[0] as Vector2) * ChapterMap.TILE
+		sign_text.text = entry[1]
+		sign_text.place = map.area()
+		_plate_layer.add_child(sign_text)
 	if not RunSettings.hints:
 		return
 	for entry: Array in OverworldData.MESSAGES:
@@ -166,14 +181,34 @@ func _set_door(door: WorldDoor, cell: Vector2i) -> void:
 ## uma partida salva no mundo, onde estava. Num jogo novo, fica no início, na clareira do sul.
 func _place_player() -> void:
 	if Progress.return_spot != Progress.NO_SPOT:
-		_player.global_position = Progress.return_spot
+		_player.global_position = _free_spot(Progress.return_spot)
 	for entrance: DungeonEntrance in _entrances:
 		if entrance.chapter == Progress.return_entrance:
 			_player.global_position = entrance.exit_position()
 	if _home and Progress.return_entrance == Progress.HOME:
 		_player.global_position = _home.exit_position()
+	_player.waits_release = Progress.return_entrance != Progress.NO_ENTRANCE
 	Progress.return_entrance = Progress.NO_ENTRANCE
 	Progress.return_spot = Progress.NO_SPOT
+
+
+## O ponto salvo ou, se os pés dele caíram numa casa que barra desde então (WorldLayout.SHUT),
+## o meio da casa de relva livre mais perto, para a partida não abrir com o Giorgino preso.
+func _free_spot(spot: Vector2) -> Vector2:
+	var caught := false
+	for corner: Vector2 in [-FEET, FEET, Vector2(FEET.x, -FEET.y), Vector2(-FEET.x, FEET.y)]:
+		caught = caught or ChapterMap.cell_of(spot + corner) in WorldLayout.SHUT
+	if not caught:
+		return spot
+	var best := spot
+	var nearest := INF
+	for cell: Vector2i in map.cells:
+		var center := ChapterMap.center_of(cell)
+		var free := LAND.contains(map.tile(cell)) and not cell in WorldLayout.SHUT
+		if free and center.distance_to(spot) < nearest:
+			nearest = center.distance_to(spot)
+			best = center
+	return best
 
 
 func _on_home_entered() -> void:

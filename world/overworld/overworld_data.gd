@@ -25,3 +25,12 @@ const MESSAGES := [
 	[Vector2(20.0, 9.5), "Start: pausa. Ali se salva o jogo, em qualquer lugar."],
 	[Vector2(20.0, 7.5), "Desafios por todo o mundo. Em cada um, um chefe."],
 ]
+
+## As duas placas de madeira com seta, que já estão no desenho do mundo: o meio da casa delas,
+## em casas, e o texto, que aparece enquanto o Giorgino encosta nela. Diz para onde a seta
+## aponta (pedido de Marcelo em 2027-01-01: de pé e mudas, pareciam de ler). Não são dicas, e
+## valem também no jogo sem elas.
+const SIGNS := [
+	[Vector2(22.5, 24.5), "Por aqui: V Moinho e IV Canil."],
+	[Vector2(22.5, 5.5), "Por aqui: VIII Castelo Final,\nII Geleira e VI Torre."],
+]

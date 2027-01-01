@@ -144,6 +144,10 @@ var on_ice := false
 var floating_sources := 0
 ## Verdadeiro com o céu aberto embaixo dele, onde não há sombra (GroundShadow).
 var over_sky := false
+## Ligado por quem o põe no mundo ao voltar de um desafio ou de casa: a direção que vinha
+## apertada de lá não vale até ser solta. Sem isso, quem sai andando e segura o botão um
+## instante a mais segue andando, e na VI Torre, a meia casa do barranco, cai dele.
+var waits_release := false
 var state := State.WALK
 ## O buraco negro que o suga na queda em curso, ou nada num buraco comum.
 var vortex: BlackHole
@@ -467,6 +471,10 @@ func _steer(direction: Vector2, delta: float) -> void:
 ## Lê a entrada e a reduz a uma das 8 direções, com as diagonais normalizadas.
 func _read_direction() -> Vector2:
 	var raw := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if waits_release:
+		if raw != Vector2.ZERO:
+			return Vector2.ZERO
+		waits_release = false
 	if Leash.is_out(self):
 		return Vector2.ZERO
 	if wading.way != Vector2.ZERO:
