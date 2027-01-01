@@ -237,14 +237,14 @@ func _check_after_boss(number: int) -> void:
 	var offers := _offers()
 	if Progress.all_done():
 		_expect(
-			"%s: no fim do jogo, o convite, salvar e o mundo" % what,
-			offers == ["Jogar randomizado", SAVE, "Voltar ao mundo"]
+			"%s: no fim do jogo, salvar, o convite e o mundo" % what,
+			offers == [SAVE, "Jogar randomizado", "Voltar ao mundo"]
 		)
 	else:
 		_expect("%s: só salvar e o próximo desafio" % what, offers == [SAVE, NEXT])
 	await _key(KEY_ENTER)
 	_expect("%s: salvou" % what, button.text == DONE)
-	_expect("%s: e o cursor segue para o mundo" % what, _focus() == offers[-1])
+	_expect("%s: e o cursor desce para o botão seguinte" % what, _focus() == offers[1])
 	var kept := _progress()
 	await _come_back()
 	_expect("%s: volta ao mundo" % what, _chapter == null and _player != null)
