@@ -35,6 +35,16 @@ const BACKS: Array[Array] = [
 	["5", Vector2i(32, 21), Vector2i(36, 21)],
 	["h", Vector2i(9, 21), Vector2i(12, 21)],
 ]
+## Dos lados da casa e do moinho é chão, e a parede do desenho passa das duas casas da porta:
+## quem anda contra ela, de cada lado, para rente à parede, sem entrar nela.
+const SIDES: Array[Array] = [
+	["h", Vector2i(8, 22), &"move_right"],
+	["h", Vector2i(13, 22), &"move_left"],
+	["5", Vector2i(32, 22), &"move_right"],
+	["5", Vector2i(37, 22), &"move_left"],
+]
+## Meia largura dos pés do Giorgino.
+const FEET := 12.0
 ## A fileira do campo de trigo atrás do moinho, com os quadros para a cruzar.
 const FIELD_WEST := Vector2i(32, 19)
 const FIELD_EAST := Vector2i(36, 19)
@@ -183,6 +193,21 @@ func _check_buildings() -> void:
 		_expect(
 			"%s: e a fachada o encobre" % what,
 			facade.get_parent() == _player.get_parent() and facade.position.y > _player.position.y
+		)
+	for entry: Array in SIDES:
+		var sill := map.find(entry[0])
+		var door: WorldDoor = doors[doors.find_custom(
+			func(one: WorldDoor) -> bool:
+				return ChapterMap.cell_of(one.position - Vector2.ONE) == sill
+		)]
+		await _go(entry[1])
+		await _hold(entry[2], STROLL * 4)
+		var base: Vector2 = door.call("_base")
+		var gap := absf(_player.global_position.x - door.position.x) - FEET
+		var wall := -base.x if _player.global_position.x < door.position.x else base.y
+		_expect(
+			"prédio %s, %s: para rente à parede (%.0f de %.0f)" % [entry[0], entry[2], gap, wall],
+			gap >= wall - 1.0 and gap <= wall + 2.0
 		)
 
 
