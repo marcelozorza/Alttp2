@@ -1,10 +1,14 @@
 """A vitrola da sala da pantera (mechanics/disc_socket.gd): um móvel de madeira laranja preso na
 parede, como o aparador da casa do Giorgino, com o prato deitado, o braço da agulha e uma corneta
-de latão do lado. A beira do prato é do verde da borracha do frisbee e, aberta, acende: é ali que
-ele cai e gira como um disco. A tampa é de ferro. Levantada, mostra o forro de dentro; fechada,
-tapa o prato e leva uma trava, tudo no cinza de quem já foi usado."""
+de latão do lado. O prato vazio é de ferro nu e escuro, só com o pino, e só a beira é do verde da
+borracha do frisbee: aberta, ela acende, e é ali que ele cai e gira como um disco. Nada de verde
+por dentro, para o prato vazio não parecer o disco já posto. A tampa é de ferro. Levantada,
+mostra o forro de dentro; fechada, tapa o prato e leva uma trava, tudo no cinza de quem já foi
+usado."""
 
 import math
+
+import numpy as np
 
 from ..sdf import Material, Model, along
 from . import items
@@ -21,8 +25,8 @@ FRONT = grain("orange", -0.02, 0.5, axis=0, strength=0.06)
 IRON = Material("iron", gloss=0.5, shift=-0.08)
 DARK_IRON = Material("iron", gloss=0.3, shift=-0.22)
 LINING = Material("wine", shift=-0.10)
-FELT = Material("green", shift=-0.30, contrast=0.7)
-PRINT = Material("green", glow=0.30)
+# O prato vazio: ferro nu, escuro e fosco, sem sulco, que lembraria um disco.
+BARE = Material("iron", shift=-0.14, contrast=0.8)
 BRASS = Material("gold", gloss=0.6, shift=-0.02)
 HOLLOW = Material("coat", shift=-0.5)
 ARM = Material("steel", gloss=0.7, shift=0.10)
@@ -42,27 +46,36 @@ BELL = 9.0
 LID_SHUT, LID_OPEN = 0.0, 72.0
 
 
-def phonograph(state="open", disc=None, lit=0.5, arm=0.0, lid=None, aside=False, tilt=0.0):
+def phonograph(state="open", disc=None, lit=0.5, arm=0.0, lid=None, turn=0.0, hand=1, tilt=0.0, horn=0.0, raised=None):
     """Com a origem no meio do prato, que é onde bate o frisbee. disc é a altura do frisbee
     acima do prato, quanto ele pende e o quanto já girou, em graus. lit é a força da luz da
     beira, arm, o quanto o braço já desceu sobre o disco, de 0 a 1, e lid, o ângulo da tampa
-    (se não vem, é o do estado). aside é o da parede do oeste, com o fundo para fora da sala, e
-    tilt deita a vitrola para a câmera, para o prato se ver de cima."""
+    (se não vem, é o do estado).
+
+    turn gira a vitrola em pé, em graus, para a sala: 0 é a da parede do fundo, de frente, e
+    nas dos lados ela fica de costas para a parede, virada para a sala e para a câmera, como as
+    luminárias. hand -1 é ela espelhada, com o braço e a corneta à esquerda, para ficarem
+    atrás na parede do leste. tilt deita a vitrola inteira para a câmera, depois do giro, para
+    o prato se ver de cima igual nas três paredes. horn gira a corneta no pé dela, em graus, e
+    raised é o ângulo da tampa levantada (LID_OPEN se não vem)."""
     m = Model()
-    m.push(rot=(0, 0, 90) if aside else (0, 0, 0))
     m.push(rot=(tilt, 0, 0))
+    m.push(rot=(0, turn, 0))
+    m.push(rot=np.diag([float(hand), 1.0, 1.0]))
     m.push((-PLATTER[0], -PLATTER[1], -PLATTER[2]))
     shut = state == "shut"
-    lid = (LID_SHUT if shut else LID_OPEN) if lid is None else lid
+    raised = LID_OPEN if raised is None else raised
+    lid = (LID_SHUT if shut else raised) if lid is None else lid
     _cabinet(m, shut)
-    _horn(m, shut)
+    _horn(m, shut, horn)
     _platter(m, lit, shut)
     _arm(m, 0.0 if shut else arm, shut)
     _lid(m, lid, shut)
     if disc and not shut:
         high, sway, spin = disc
         x, y, z = PLATTER
-        with m.push((x + sway, y + DISC_REST + high, z), (sway * 4.0, spin, sway * 3.0)):
+        # Espelhada, ela gira para o mesmo lado que as outras.
+        with m.push((x + sway, y + DISC_REST + high, z), (sway * 4.0, spin * hand, sway * 3.0)):
             items.disc(m)
     return m
 
@@ -87,16 +100,13 @@ def _cabinet(m, shut):
 
 
 def _platter(m, lit, shut):
-    """O prato: o feltro escuro com a patinha do frisbee e a beira de borracha, que acende."""
+    """O prato: o ferro nu, com o pino do meio, e a beira de borracha verde, que acende. O verde
+    é só da beira, a forma do disco que falta."""
     x, y, z = PLATTER
     rim = DULL if shut or not lit else Material("green", glow=0.80) if lit > 0.9 else Material("green", glow=0.34 + 0.5 * lit)
     m.cylinder((x, y - 0.6, z), PLATTER_RADIUS + 0.6, 0.9, DARK_IRON, round=0.4)
-    m.cylinder((x, y + 0.2, z), PLATTER_RADIUS - 0.6, 0.6, FELT, round=0.3)
+    m.cylinder((x, y + 0.2, z), PLATTER_RADIUS - 0.6, 0.6, BARE, round=0.3)
     m.ring((x, y + 0.5, z), PLATTER_RADIUS, 1.3, rim)
-    m.ring((x, y + 0.7, z), 9.6, 0.5, Material("green", shift=-0.18))
-    m.ball((x, y + 0.8, z + 3.0), (4.4, 0.5, 3.2), PRINT)
-    for tx, tz in items.TOES:
-        m.ball((x + tx, y + 0.8, z + tz * 0.95), (1.9, 0.5, 2.2), PRINT)
     # O pino do meio.
     m.cylinder((x, y + 2.0, z), 1.0, 1.6, ARM, round=0.4)
 
@@ -119,22 +129,32 @@ def _arm(m, down, shut):
     m.box((tip[0], tip[1] - 0.4, tip[2]), (1.8, 1.2, 2.4), DULL if shut else DARK_IRON, rot=(0, -math.degrees(turn), 0), round=0.5)
 
 
-def _horn(m, shut):
-    """A corneta de latão, do canto de trás, que sobe e se abre para a sala."""
+def _horn(m, shut, swing):
+    """A corneta de latão, do canto de trás, que sobe e se abre para a sala. swing a gira no
+    pé, em graus."""
     metal = DULL if shut else BRASS
-    m.cylinder((HORN_FOOT[0], HORN_FOOT[1] - 0.8, HORN_FOOT[2]), 3.4, 1.6, DARK_IRON, round=0.6)
-    m.limb(HORN_FOOT, HORN_BEND, 1.4, 1.8, metal)
-    axis = [b - a for a, b in zip(HORN_BEND, HORN_MOUTH)]
-    length = math.dist(HORN_BEND, HORN_MOUTH)
-    with m.push(HORN_BEND, along(axis)):
-        m.cylinder((0, length / 2, 0), 1.8, length / 2, metal, top=BELL, round=0.4)
-        m.ring((0, length, 0), BELL, 0.9, metal)
-        m.cylinder((0, length - 0.2, 0), BELL - 1.0, 0.5, HOLLOW)
+    bend, mouth = (_from_foot(HORN_BEND), _from_foot(HORN_MOUTH))
+    with m.push(HORN_FOOT, (0, swing, 0)):
+        m.cylinder((0, -0.8, 0), 3.4, 1.6, DARK_IRON, round=0.6)
+        m.limb((0, 0, 0), bend, 1.4, 1.8, metal)
+        axis = [b - a for a, b in zip(bend, mouth)]
+        length = math.dist(bend, mouth)
+        with m.push(bend, along(axis)):
+            m.cylinder((0, length / 2, 0), 1.8, length / 2, metal, top=BELL, round=0.4)
+            m.ring((0, length, 0), BELL, 0.9, metal)
+            m.cylinder((0, length - 0.2, 0), BELL - 1.0, 0.5, HOLLOW)
 
 
-def horn_mouth():
+def _from_foot(point):
+    return tuple(a - b for a, b in zip(point, HORN_FOOT))
+
+
+def horn_mouth(swing=0.0):
     """A boca da corneta, no lugar do modelo antes dos giros, de onde saem as notas."""
-    return tuple(a - b for a, b in zip(HORN_MOUTH, PLATTER))
+    a = math.radians(swing)
+    x, y, z = _from_foot(HORN_MOUTH)
+    turned = (x * math.cos(a) + z * math.sin(a), y, -x * math.sin(a) + z * math.cos(a))
+    return tuple(f + t - p for f, t, p in zip(HORN_FOOT, turned, PLATTER))
 
 
 def _lid(m, angle, shut):
