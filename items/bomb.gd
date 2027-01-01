@@ -34,6 +34,9 @@ const HOT_GLOW := 62.0
 
 ## Bomba forte: definido pelo personagem ao soltar a bomba.
 var strong := false
+## Tick do último sopro da ventarola nela. No mesmo tick o vento do ventilador não a leva: o
+## sopro manda mais que o vento, qualquer que seja a ordem dos nós.
+var blown_tick := -1
 
 var _spawn_tick := 0
 var _light: Lighting.Source

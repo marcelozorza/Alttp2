@@ -40,6 +40,8 @@ FAMILIES = {
     f"{name}_": f"{name}_%s.res"
     for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "doorway", "stairwell", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
 }
+# O chão que machuca, um desenho por tipo e tamanho de trecho (mechanics/hurt_floor.gd).
+FAMILIES["hurt_"] = "hurt_%s_%dx%d.res"
 # O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, coluna,
 # neve encostada na parede, fogo, luz e a sombra da pá do moinho.
 DECOR = ("corners_", "pedestal_", "sconce_")
