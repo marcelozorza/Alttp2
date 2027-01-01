@@ -278,8 +278,9 @@ func _show_clock(player: Player, chapter: Chapter) -> void:
 		var ticks := Progress.run_ticks
 		_clock.show_values([place, right, ticks / Engine.physics_ticks_per_second])
 		_hundredths.show_values([right, GameMath.hundredths(ticks)])
-	elif place:
-		_clock.show_values([place, right, NO_CLOCK])
+	else:
+		# Longe de todas as entradas do mundo, o rebaixo do nome some.
+		_clock.show_values([place, right, NO_CLOCK] if place else [])
 
 
 ## O nome da dungeon e o tempo até os segundos, num rebaixo da barra da largura

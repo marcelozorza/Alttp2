@@ -258,12 +258,30 @@ func _check_clock(number: int) -> void:
 			var clock: Array = hud.get("_clock").get("_shown")
 			var keys: float = hud.call("_keys_width", 0, 0)
 			_expect("%s: à esquerda das chaves" % what, clock[1] < hud.get("BAR_END").x - keys)
+		elif number == 0:
+			await _check_entrance_name(hud)
 		await _key(KEY_ESCAPE)
 		var told := _told_time()
 		_expect("%s: a pausa diz o tempo jogado: %s" % [what, told], told.contains("1:02:0"))
 		await _frames(CHANGE)
 		_expect("%s: e ele fica parado" % what, _told_time() == told)
 		await _key(KEY_ESCAPE)
+
+
+## No mundo, a barra diz o nome da entrada de que o Giorgino está perto, e nada longe dela.
+func _check_entrance_name(hud: Node) -> void:
+	var player := Player.find(get_tree())
+	var start := player.global_position
+	var entrance := get_tree().get_nodes_in_group(DungeonEntrance.GROUP)[0] as DungeonEntrance
+	player.global_position = entrance.global_position + Vector2(0.0, TILE)
+	await _frames(4)
+	var near: Array = hud.get("_clock").get("_shown")
+	var name := ChapterData.name_of(entrance.chapter)
+	_expect("perto da entrada, a barra diz %s" % name, not near.is_empty() and near[0] == name)
+	player.global_position = start
+	await _frames(4)
+	var far: Array = hud.get("_clock").get("_shown")
+	_expect("e longe dela, nada", far.is_empty())
 
 
 ## O tempo que a pausa mostra, no mundo ou ao lado do mapa da dungeon.
