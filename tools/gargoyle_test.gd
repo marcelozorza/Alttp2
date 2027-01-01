@@ -114,7 +114,7 @@ func _check_boss(boss: Gargoyle) -> void:
 	var safe := 0
 	var aims := 0
 	var blind := 0
-	while boss.health > 0 and safe < 8:
+	while boss.health > 0 and safe < 10:
 		safe += 1
 		var flew := await _until(func() -> bool: return boss.is_flying())
 		if cycles == 0:
@@ -144,7 +144,8 @@ func _check_boss(boss: Gargoyle) -> void:
 			return
 		var dives := aims - before_landing
 		_expect(
-			"mergulha %d vez(es) com vida %d" % [dives, boss.health], dives == (2 if wounded else 1)
+			"mergulha %d vez(es) com vida %d" % [dives, boss.health],
+			dives == (boss.wounded_dives if wounded else boss.dives_per_flight)
 		)
 		var cell := ChapterMap.cell_of(boss.global_position)
 		var tile := _chapter.map.tile(cell)
@@ -157,9 +158,15 @@ func _check_boss(boss: Gargoyle) -> void:
 			hits += 1
 			await _frames(8)
 		if boss.health > 0:
-			_expect("decola depois de 4 golpes (%d)" % hits, hits == boss.perch_damage_limit)
+			_expect(
+				"decola depois de %d golpes (%d)" % [boss.perch_damage_limit, hits],
+				hits == boss.perch_damage_limit
+			)
 	_expect("todo aviso do mergulho é à vista (%d de %d fora)" % [blind, aims], blind == 0)
-	_expect("vencida em 3 a 4 ciclos (%d)" % cycles, boss.health <= 0 and cycles in [3, 4])
+	var expected := ceili(float(boss.max_health) / boss.perch_damage_limit)
+	_expect(
+		"vencida em %d ciclos (%d)" % [expected, cycles], boss.health <= 0 and cycles == expected
+	)
 	await _frames(20)
 	_expect("a relíquia aparece", _find(Relic) != null)
 	await _check_fallen()
