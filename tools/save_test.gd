@@ -117,6 +117,34 @@ func _check_world() -> void:
 	_expect("mundo: a partida está em curso", Progress.active)
 
 
+## Apertar contra a cama o põe para dormir nela, com a luz baixa e a canção de ninar, e um
+## botão o acorda no lugar de onde subiu. Depois ele volta a at.
+func _check_bed(at: Vector2) -> void:
+	var bed := _scene().find_children("", "HomeBed", true, false)[0] as HomeBed
+	var below := Vector2(HomeLayout.BED.get_center().x, HomeLayout.BED.end.y + 12.0)
+	await _place(below)
+	await _hold(&"move_up", 4)
+	_release_all()
+	await _frames(2)
+	_expect("cama: um esbarrão não o põe para dormir", not bed.is_asleep())
+	await _hold(&"move_up", 30)
+	_release_all()
+	_expect("cama: apertando contra ela, ele dorme", bed.is_asleep())
+	_expect("cama: ele some da sala", _player.process_mode == Node.PROCESS_MODE_DISABLED)
+	_expect("cama: a luz cai", Lighting.current.get("_is_dusk") == true)
+	await _frames(60)
+	_expect("cama: a canção de ninar toca", Music.get("_on_air") == Music.get("_guest"))
+	var spot := _player.global_position
+	await _tap([&"attack"])
+	_release_all()
+	await _frames(4)
+	_expect("cama: um botão o acorda", not bed.is_asleep())
+	_expect("cama: a luz volta", Lighting.current.get("_is_dusk") == false)
+	_expect("cama: ele anda de novo", _player.process_mode != Node.PROCESS_MODE_DISABLED)
+	_expect("cama: no lugar de onde subiu", _player.global_position.distance_to(spot) < 1.0)
+	await _place(at)
+
+
 ## A porta da casa leva para dentro, salvar lá volta a ela no mesmo ponto, os móveis e as
 ## paredes seguram, e a porta do sul dá na frente da casa.
 func _check_home() -> void:
@@ -135,6 +163,7 @@ func _check_home() -> void:
 	_expect("casa: a parede do fundo segura", top in range(1, HomeLayout.MAP.size() - 1))
 	await _save_by_hand("casa")
 	var kept := _progress()
+	await _check_bed(at)
 	await _hold(&"move_left", 30)
 	await _come_back()
 	_expect("casa: volta à casa", _chapter == null and Home.is_open(get_tree()))
