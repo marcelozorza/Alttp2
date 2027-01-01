@@ -711,17 +711,35 @@ func _dim_spot() -> Vector2:
 	for one: RoomFloor.Emblem in ground.emblems:
 		var middle := one.place.get_center()
 		var dark := _from_fires(middle, fires, DIM) > DIM
-		if dark and ChapterMap.cells_in(_beam_at(middle)).all(_map.is_clear):
+		if (
+			dark
+			and ChapterMap.cells_in(_beam_at(middle)).all(_map.is_clear)
+			and _hangs_free(middle)
+		):
 			return middle
 	var best := NOWHERE
 	var most := DIM
 	# A menos de três casas da beirada, a luz encostaria na parede, e ali nada se mede.
 	for cell: Vector2i in ChapterMap.cells_in(area.grow(-3)):
 		var far := _from_fires(cell, fires, most)
-		if far > most and _is_hall(_beam_at(cell)):
+		if far > most and _is_hall(_beam_at(cell)) and _hangs_free(cell):
 			best = cell
 			most = far
 	return best
+
+
+## Verdadeiro se a corrente do lampião, que sobe do ponto até o teto, só passa por cima de chão
+## livre. Sobre um buraco, ela pareceria pregada na beira dele.
+func _hangs_free(spot: Vector2) -> bool:
+	if not look.ceiling_lamp:
+		return true
+	var rise := ceili((look.ceiling_lamp.get_size().y + MapView.LAMP_HEIGHT) / TileAtlas.TILE)
+	var foot := Vector2i(spot.floor())
+	for up: int in range(1, rise + 1):
+		for side: int in [-1, 0]:
+			if not _map.is_clear(foot + Vector2i(side, -up)):
+				return false
+	return true
 
 
 ## A distância de um ponto à chama mais perto, tudo em casas. Para de medir quando já é menor
@@ -750,6 +768,8 @@ func _is_hall(beam: Rect2i) -> bool:
 
 
 func _holds_boss(cell: Vector2i) -> bool:
+	if _map.goal:
+		return _map.tile(cell) == _map.goal
 	return MapLegend.BOSSES.has(_map.tile(cell))
 
 

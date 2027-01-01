@@ -98,6 +98,9 @@ var used_ice: Dictionary[Vector2i, bool] = {}
 var flooded: Dictionary[Vector2i, bool] = {}
 ## As casas de buraco com gradil na beira. Para o resto do jogo o caractere delas é o do buraco.
 var railed: Dictionary[Vector2i, bool] = {}
+## Caractere do chefe da dungeon (ChapterData.goal). Vazio, todo chefe da legenda conta.
+## O miniboss não é o chefe: a sala dele não leva o trono.
+var goal := ""
 var _rows: Array[String] = []
 var _blocks := {}
 ## O caractere de cada casa e o que já se procurou uma vez: as casas de um caractere
@@ -135,6 +138,7 @@ func to_draw() -> ChapterMap:
 				rows[cell.y][cell.x] = PILLAR
 	var drawn := ChapterMap.new(rows, _blocks)
 	drawn.railed = railed
+	drawn.goal = goal
 	for cell: Vector2i in iced_cells():
 		drawn.used_ice[cell] = tile(cell) != MapLegend.ICE
 	return drawn

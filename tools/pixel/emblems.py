@@ -609,25 +609,15 @@ def moon_mosaic(spec):
 
 
 def iron_seal(spec):
-    """O selo do Rei de Ferro: chapa rebitada e duas espadas em esmalte vermelho."""
-    c, seed = Canvas(ROUND), spec["seed"] + 340
-    ring = (c.r >= 66) & (c.r < 88)
-    labels = np.where(ring, 10 + c.wedges(12, 0.5), (c.r < 62) * 1)
-    height, distance = bevel(labels, 2.4)
-    grain = c.noise(9, seed)
-    value = 0.44 + per_label(labels, seed, -0.05, 0.05)
-    value += relief(height * 1.8 + grain * 1.6, 0.14) + (grain - 0.5) * 0.14 - 0.16 * (distance < 1)
-    c.fill(c.r < 90, 0, "keep_floor")
-    c.fill(ring, quantize(value, "keep_floor"), "keep_floor")
-    c.fill((c.r >= 60) & (c.r < 65), track.tone((c.r >= 60) & (c.r < 65), 3), "iron")
+    """O selo do Rei de Ferro: duas espadas e a coroa em esmalte vermelho, embutidos rente à laje.
+    Sem aro de ferro nem rebites, que o faziam parecer um alçapão (2027-01-01)."""
+    c = Canvas(ROUND)
+    inlay = (c.r >= 60) & (c.r < 63)
+    c.fill(inlay, 2, "gold")
     enamel = c.r < 60
     rays = np.abs((c.a / math.tau * 16) % 1 - 0.5) < 0.25
     c.fill(enamel, 2 + rays, "wine")
     c.fill(enamel & (c.r > 55), 0, "wine")
-    turn = c.a / math.tau * 12
-    bolts = np.hypot((turn % 1 - 0.5) * math.tau / 12 * 77, c.r - 77) < 4
-    c.fill(np.roll(bolts, (2, 1), (0, 1)), 1, "keep_floor")
-    c.fill(bolts, track.tone(bolts, 4), "iron")
     blades, edges, hilts = swords(c.x, c.y - 2, 52)
     whole = blades | hilts
     c.fill(np.roll(whole, (3, 2), (0, 1)) & enamel, 0, "wine")
