@@ -915,6 +915,11 @@ class Map:
         nodes = {self.node_of[start]}
         frontier = [(start, 0)]
         reopened = set()
+        # O mapa não muda depois de montado, então os passos de cada casa se
+        # calculam uma vez só. Era onde o I Castelo perdia mais de dois minutos.
+        if not hasattr(self, "targets_of"):
+            self.targets_of = {}
+        targets_of = self.targets_of
 
         def reopen(gate, cells):
             """Volta à busca, uma vez por grade, nas casas já alcançadas em volta destas."""
@@ -933,22 +938,22 @@ class Map:
                 if (cell, 1 - state) not in reached and any(tools & n == n for n in hits):
                     reached.add((cell, 1 - state))
                     frontier.append((cell, 1 - state))
-                for target in self.targets(cell):
+                found = targets_of.get(cell)
+                if found is None:
+                    found = targets_of[cell] = [
+                        (*t, self.slot_of(t[0]), self.node_of.get(t[0])) for t in self.targets(cell)
+                    ]
+                for target in found:
                     if (target[0], state) in reached:
                         continue
                     if tools & target[1] != target[1]:
                         continue
                     if self.one_crystal and self.block_at(target[0]) == BARRIERS[state]:
                         continue
-                    if not self.gates_open(target[2], nodes, tools):
+                    if target[2] and not self.gates_open(target[2], nodes, tools):
                         continue
-                    if not self.can_enter_slot(
-                        self.slot_of(target[0]),
-                        tools,
-                        opened,
-                        nodes,
-                        (),
-                        self.node_of[target[0]],
+                    if target[3] and not self.can_enter_slot(
+                        target[3], tools, opened, nodes, (), target[4]
                     ):
                         continue
                     reached.add((target[0], state))
@@ -1746,7 +1751,7 @@ def check_logic(m, items, goal, goal_mask, errors):
                     # As marcas, sem estado do guizo, não têm passagens.
                     for node in sorted(n for n in nodes if n >= m.home - m.home % m.count):
                         back = m.reachable_nodes(node, tools, opened, open_gates, returns, True)
-                        cell = next(c for c, n in m.node_of.items() if n == node % m.count)
+                        cell = m.node_cells(node % m.count)[0]
                         if not back & returns:
                             given = m.tools_within(items, back, tools)
                             back = m.reachable_nodes(node, given, opened, open_gates, returns, True)
