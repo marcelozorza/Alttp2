@@ -25,6 +25,7 @@ func _run() -> void:
 	for number: int in range(1, ChapterData.count() + 1):
 		await _check_drawn(number)
 		_check_pages(number)
+		_check_legend(number)
 	await _check_floors()
 	await _check_turning()
 	await _finish_checks("MAPA")
@@ -87,6 +88,23 @@ func _check_floors() -> void:
 			_expect("torre: a escada %s sai no lugar de cima, %s" % [stairs, ends], aligned)
 	await _open_dungeon(1)
 	_expect("castelo: sem andares, só o nome", _chapter.mode_text() == ChapterData.name_of(1))
+
+
+## Na pausa, com todas as salas vistas, as linhas da legenda não se encavalam, e o botão
+## Opções troca os botões pelos volumes e o teclado, e Voltar traz os de antes.
+func _check_legend(number: int) -> void:
+	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
+	var pause := _chapter.find_children("*", "PauseMenu", true, false)[0] as PauseMenu
+	screen.open(pause)
+	var line: float = screen.call("_legend_line")
+	_expect("%d: a legenda da pausa cabe, %.1f" % [number, line], line >= MapScreen.LEGEND_TIGHT)
+	if number == 1:
+		_button(MapScreen.OPTIONS, screen).pressed.emit()
+		_expect("Opções mostra a Música", _button("Música", screen) != null)
+		_button("Voltar", screen).pressed.emit()
+		var focused := screen.get_viewport().gui_get_focus_owner() as Button
+		_expect("e Voltar devolve o foco a Opções", focused and focused.text == MapScreen.OPTIONS)
+	screen.close()
 
 
 func _check_pages(number: int) -> void:

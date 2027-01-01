@@ -33,6 +33,8 @@ const FLOOR_TAB_MARGIN := 10.0
 const FLOOR_KEY := 14.0
 ## O botão que não leva a lugar nenhum, no último andar.
 const FLOOR_KEY_OFF := Color(1.0, 1.0, 1.0, 0.3)
+## O botão que leva aos volumes e ao teclado, na pausa.
+const OPTIONS := "Opções"
 ## Folga entre a borda do pergaminho e o mapa.
 const PAPER_MARGIN := 16.0
 ## Painel da direita e a folga dos lados dele.
@@ -146,6 +148,9 @@ var _samples: ArtTexture
 var _legend_top := 0.0
 ## Fase do pisca do último desenho.
 var _was_lit := false
+## O painel da pausa mostra as opções no lugar dos botões de sempre, e acabou de voltar delas.
+var _options := false
+var _came_back := false
 ## Os andares da dungeon e o que aparece.
 var _floors: MapFloors
 var _level := 0
@@ -192,6 +197,7 @@ func open(pause_menu: PauseMenu = null) -> void:
 	if not get_tree().paused:
 		get_tree().paused = true
 		Music.set_paused(true)
+	_options = false
 	_build_buttons()
 	_floors = null
 	_paint_map()
@@ -236,18 +242,39 @@ func _build_buttons() -> void:
 		_legend_top += MAP_DROP
 		return
 	_buttons.position.y = _legend_top
-	var resume := MenuKit.button("Continuar", close, true)
-	_buttons.add_child(resume)
-	if Progress.active:
-		_buttons.add_child(SaveButton.make(true))
-	_buttons.add_child(LeaveButton.make(Flow.leave_text(), _on_exit, true))
-	for row: Button in VolumeRow.both():
-		_buttons.add_child(row)
-	_buttons.add_child(KeysButton.make())
-	if ResetButton.ON and Progress.active:
-		_buttons.add_child(ResetButton.make())
+	var first: Button
+	if _options:
+		for row: Button in VolumeRow.both():
+			_buttons.add_child(row)
+		_buttons.add_child(KeysButton.make())
+		_buttons.add_child(MenuKit.button("Voltar", _show_options.bind(false), true))
+		first = _buttons.get_child(0)
+	else:
+		first = MenuKit.button("Continuar", close, true)
+		_buttons.add_child(first)
+		if Progress.active:
+			_buttons.add_child(SaveButton.make(true))
+		_buttons.add_child(LeaveButton.make(Flow.leave_text(), _on_exit, true))
+		var options := MenuKit.button(OPTIONS, _show_options.bind(true), true)
+		_buttons.add_child(options)
+		if _came_back:
+			first = options
+		if ResetButton.ON and Progress.active:
+			_buttons.add_child(ResetButton.make())
+	_came_back = false
 	_legend_top += _buttons.get_combined_minimum_size().y + 7.0
-	resume.grab_focus()
+	first.grab_focus()
+
+
+## Troca os botões do painel pelos das opções (volumes e teclado), ou volta deles. Juntos, os
+## volumes e o teclado apertavam a legenda até as linhas se encavalarem numa dungeon grande
+## (pedido de Marcelo em 2027-01-01: fazer os pontos da lista).
+func _show_options(shown: bool) -> void:
+	_options = shown
+	_came_back = not shown
+	_build_buttons()
+	_paint_map()
+	_canvas.queue_redraw()
 
 
 func _seed_text() -> String:
