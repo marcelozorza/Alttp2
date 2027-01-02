@@ -15,6 +15,9 @@ extends CanvasLayer
 ## Não abre enquanto outra tela, como a de fim, a de derrota ou a de mapa,
 ## estiver com o jogo parado, nem com o personagem sem vida, para a tela de
 ## derrota poder aparecer.
+##
+## Abre sozinha se o controle cai, pelo cabo ou pela pilha, ou se a janela perde o foco
+## (2027-01-01): o jogo seguia, e o Giorgino apanhava sem ninguém para o tirar dali.
 
 const PAUSE := "Pausa"
 ## O A do SNES cancela nos menus e é botão de item no jogo. A pausa espera passar o tick em que
@@ -56,6 +59,12 @@ func _ready() -> void:
 	_extra = OptionsRows.make(_show_options.bind(false), MenuKit.MIN_WIDTH)
 	for button: Button in _main + _extra:
 		column.add_child(button)
+	Input.joy_connection_changed.connect(_on_pad_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		_pause_game()
 
 
 ## Aberto, antes dos botões: o Start do controle também confirma nos menus, e com o cursor em
@@ -82,6 +91,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") and (visible or _is_map_open()):
 		get_viewport().set_input_as_handled()
 		_cancel()
+
+
+func _on_pad_changed(_device: int, connected: bool) -> void:
+	if not connected:
+		_pause_game()
 
 
 ## Abre a pausa, com o mapa ao lado onde há um, se ela puder abrir agora.

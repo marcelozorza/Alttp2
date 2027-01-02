@@ -55,6 +55,7 @@ func _run() -> void:
 	_check_saved_volume()
 	await _check_start_button()
 	await _check_cancel_button()
+	await _check_lost_pad()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -250,6 +251,36 @@ func _jumps_after(player: Player, button: JoyButton) -> bool:
 		await _frames(1)
 		jumped = jumped or player.is_airborne()
 	return jumped
+
+
+## O controle que cai e a janela que perde o foco param o jogo, e o controle que volta não o
+## solta. Com o Giorgino sem vida, quem aparece é a derrota.
+func _check_lost_pad() -> void:
+	Progress.start_new()
+	for path: String in [Flow.OVERWORLD_SCENE, Flow.CHAPTER_SCENE]:
+		Flow.open(get_tree(), path)
+		await _frames(CHANGE)
+		_enter_chapter()
+		var where := path.get_file()
+		Input.joy_connection_changed.emit(0, false)
+		await _frames(2)
+		_expect("%s: o controle que cai para o jogo" % where, get_tree().paused)
+		_focus_is("%s: na pausa, em" % where, "Continuar")
+		Input.joy_connection_changed.emit(0, true)
+		await _frames(2)
+		_expect("%s: e volta com o jogo parado" % where, get_tree().paused)
+		await _pad(JOY_BUTTON_START)
+		get_tree().root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+		await _frames(2)
+		_expect("%s: a janela sem foco também" % where, get_tree().paused)
+		await _pad(JOY_BUTTON_START)
+		_expect("%s: e o Start solta" % where, not get_tree().paused)
+	_player.take_hit(1000, Vector2.DOWN)
+	await _frames(2)
+	Input.joy_connection_changed.emit(0, false)
+	_expect("caído, ele não abre a pausa", not get_tree().paused)
+	await _frames(DEFEAT)
+	_focus_is("e a derrota abre em", "Tentar de novo")
 
 
 ## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
