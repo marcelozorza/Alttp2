@@ -81,6 +81,7 @@ O que Marcelo pediu para cada peça do jogo, com a data e, quando há, as palavr
 - **Lago do moinho** (2026-12-26). "Essa ideia dessa sala é ótima, mas assim ela não está representando perigo nenhum." O buraco tem de estar "mais para cima", dentro do vento, para "que a pessoa tenha que escolher muito bem onde ela vai passar e o gelo empurre ela mesmo para cair".
 - **Perigo na entrada de uma sala** (2026-12-26). O que machuca fica a "uns 3 ou 4 quadrados de espaço para a pessoa poder enxergar antes, quando muda a tela". Vale para as nove dungeons, e o conferidor acusa. Um golpe também não o joga de volta para a sala anterior.
 - **Piso do castelo** (2026-11-11). Pouca diferença entre os quadrados. "Quero o claro bem mais escuro."
+- **Piso do moinho** (2027-01-02). As linhas em pé das tábuas piscavam quando ele andava para cima e para baixo: "as linhas verticais das tábuas dão um glitch". As tábuas têm alturas e comprimentos diferentes, e não podem voltar a ter todas a mesma altura.
 - **Tapete do castelo** (2026-11-11). Vinho-escuro com o ouro apagado.
 - **Chão alto** (2026-11-06 e 2026-11-12). Parece alto pela sombra, e só o degrau leva a ele. Quem passa por trás não sobe.
 - **Gelo** (2026-11-06, 2026-11-08 e 2026-11-13). Lê-se como gelo e fecha a passagem sem parecer uma plataforma. O do nível 2 "tem que ser como o primeiro, mas mais escuro", azul-marinho. Sem cristais de gelo no cenário.
