@@ -10,8 +10,10 @@ from ..sdf import Material, Model
 from .doors import GOLD, IRON, up
 from .props import grain
 
-PLANK = grain("wood", shift=0.03, axis=0, strength=0.20)
+PLANK = grain("wood", shift=0.11, axis=0, strength=0.20)
 BOLT = Material("iron", gloss=1.0, shift=0.18)
+# Quanto a tábua passa da parede vista de lado, para cada sala.
+OVERHANG = 12
 # A face de uma parede de lado, vista de cima: o pé fica na borda da casa, e ela se inclina
 # um pouco para dentro. As colunas dizem para onde vão o comprimento, a altura e a frente.
 TILT = math.radians(13)
@@ -92,11 +94,20 @@ def chunk(shape, ramp, size, seed, turn, coat=None):
 
 def boards(w):
     """Tábuas pregadas: um xis na frente."""
+    return _crossed(w * T / 2 - 4, 20 if w > 1 else 19, 18.5)
+
+
+def side_boards(h):
+    """As mesmas tábuas na parede vista de lado. Cada face só tem meia casa na tela, e um xis em cada
+    uma parecia um feixe de varas. Um só cruza a parede inteira e sai dela para as duas salas."""
+    return _crossed(T / 2 + OVERHANG, h * T - 14, h * T / 2)
+
+
+def _crossed(half, rise, middle):
+    """Um xis de duas tábuas: metade da largura dele, a altura e o meio, em pixels da tela."""
     m = Model()
-    half = w * 24 - 4
-    rise = 20 if w > 1 else 19
     for i, side in enumerate((-1, 1)):
-        with m.push((0, up(18.5), 2.2 + i * 2.6), (0, 0, side * math.degrees(math.atan2(up(rise), half * 2)))):
+        with m.push((0, up(middle), 2.2 + i * 2.6), (0, 0, side * math.degrees(math.atan2(up(rise), half * 2)))):
             _nailed(m, PLANK, math.hypot(half, up(rise) / 2), 4.4, 1.5)
     return m
 
