@@ -272,7 +272,7 @@ const WINDMILL := [
 	["chest", "A"],
 	["go", Vector2i(2, 51)],
 	# Ala oeste: o guizo roxo no meio do redemoinho.
-	["throw", Vector2i(10, 23), DOWN],
+	["throw", Vector2i(10, 26), DOWN],
 	["expect", Vector2i(0, 14), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
 	["chest", "F"],
@@ -299,11 +299,8 @@ const WINDMILL := [
 	["throw", Vector2i(88, 34), LEFT],
 	["expect", Vector2i(76, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "E"],
-	# O do sudeste, no canto em que o vento segura quem sopra contra a parede.
-	["go", Vector2i(53, 38)],
-	["hold", DOWN, 10],
+	# O do sudeste, da casa sem vento ao lado dele.
 	["blow", Vector2i(53, 38), LEFT, 80],
-	["hold", DOWN, 30],
 	["expect", Vector2i(20, 16), ChapterMap.Block.PINWHEEL_DOOR],
 	["go", Vector2i(73, 21)],
 	["go", Vector2i(68, 20)],

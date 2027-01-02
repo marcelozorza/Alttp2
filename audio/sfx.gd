@@ -253,6 +253,7 @@ const SOUNDS := {
 	&"yank": [-2.5, 0.0],
 	&"rock_fall": [-8.8, 0.0],
 	&"rock_crash": [-7.5, 0.06],
+	&"floor_give": [-7.0, 0.04],
 	&"blade_fall": [-11.2, 0.0],
 	&"blade_stick": [-3.0, 0.04],
 	&"armor_forge": [-1.5, 0.0],

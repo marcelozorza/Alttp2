@@ -1772,6 +1772,19 @@ def rock_crash():
 
 
 @recipe
+def floor_give():
+    """O chão que o mergulho da gárgula rachou: as placas rangem e soltam pedrinhas, cada vez mais, por 45
+    ticks (GIVE_TICKS em world/floor_crater.gd), se soltam de uma vez, e o ar leva o resto para baixo."""
+    seconds = 0.75
+    strain = scrape(seconds, 420.0, 250.0, 1.1, 22.0) * ramp(0.25, 1.0, seconds, "lin")
+    chips = mix(0.7 * stones(seconds, 8, 420.0, 1900.0, 0.8), at(0.8 * stones(0.4, 9, 420.0, 1900.0), 0.34))
+    snap = crush(mix(weight(74.0, 900.0, 0.26, 0.04), 0.8 * burst(0.06, 2800.0, 0.01)), 1.3)
+    air = band(noise(0.55), ramp(760.0, 210.0, 0.55), 1.1) * decay(0.55, 0.16)
+    lumps = 0.8 * stones(0.34, 8, 260.0, 1300.0)
+    return finish(mix(0.5 * strain, 0.7 * chips, at(snap, seconds), at(lumps, 0.79), at(0.9 * air, 0.8)))
+
+
+@recipe
 def blade_fall():
     """Lâmina que cai do teto: ela escapa de onde estava presa, corta o ar cada vez mais perto, e o aço
     treme. Acaba na batida (BLADE_TICKS em enemies/iron_king.gd)."""

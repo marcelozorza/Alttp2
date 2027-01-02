@@ -128,8 +128,20 @@ func on_floor(view: MapView) -> void:
 		return
 	if polished:
 		_bright.clear()
-	_shine_on(ImageTexture.create_from_image(ground), map.area().size)
+	var sheet := ImageTexture.create_from_image(ground)
+	_shine_on(sheet, map.area().size)
+	view.reshaped.connect(_on_floor_reshaped.bind(view, ground, sheet))
 	_look.set_shader_parameter(&"pools", RoomPainter.POOLS)
+
+
+## O chão que caiu não reflete mais, e o que se refez, sim.
+func _on_floor_reshaped(
+	cells: Array[Vector2i], view: MapView, ground: Image, sheet: ImageTexture
+) -> void:
+	for cell: Vector2i in cells:
+		var shine := view.theme_of(cell).shine if view.map.is_firm(cell) else 0.0
+		ground.set_pixelv(cell, Color(Color.BLACK, 1.0 - shine))
+	sheet.update(ground)
 
 
 ## O piso polido de uma sala, fora do tapete.

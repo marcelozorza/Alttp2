@@ -169,10 +169,12 @@ func _draw() -> void:
 		for coat: Coat in scar.coats:
 			var color := coat.color_at(age)
 			if color.a > 0.0:
-				_paint(SHEET.frame(coat.clip, age), scar.places, Color(color, left))
+				_paint(SHEET.frame(coat.clip, age), scar, Color(color, left))
 
 
-## Um quadro da folha, só nas casas por onde a marca passa.
-func _paint(frame: int, places: Array[Rect2], color: Color) -> void:
-	for place: Rect2 in places:
-		SHEET.draw_part(self, frame, place, color)
+## Um quadro da folha, só nas casas por onde a marca passa e que não caíram depois dela.
+func _paint(frame: int, scar: Scar, color: Color) -> void:
+	for place: Rect2 in scar.places:
+		var cell := ChapterMap.cell_of(scar.at + place.get_center())
+		if not map_view.map.fallen.has(cell):
+			SHEET.draw_part(self, frame, place, color)
