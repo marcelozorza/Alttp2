@@ -54,6 +54,7 @@ func _run() -> void:
 	await _check_volume()
 	_check_saved_volume()
 	await _check_start_button()
+	await _check_cancel_button()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -201,6 +202,54 @@ func _check_start_button() -> void:
 		_expect("%s: o Start em %s só fecha a pausa" % [where, leave], not get_tree().paused)
 		await _frames(CHANGE)
 		_expect("%s: e não sai" % where, _scene().scene_file_path == path)
+
+
+## O botão que cancela, o A do SNES, volta um passo em toda tela: das opções à pausa, da
+## pergunta ao botão e da pausa ao jogo. O A também é botão de item, e fechar a pausa não o usa.
+func _check_cancel_button() -> void:
+	Flow.open(get_tree(), Flow.TITLE_SCENE)
+	await _frames(CHANGE)
+	await _pad(JOY_BUTTON_A)
+	_focus_is("no controle, novo jogo pergunta em", "Com dicas")
+	await _pad(JOY_BUTTON_B)
+	_focus_is("e o cancelar volta a", "Novo jogo")
+	Progress.start_new()
+	for path: String in [Flow.OVERWORLD_SCENE, Flow.CHAPTER_SCENE]:
+		Flow.open(get_tree(), path)
+		await _frames(CHANGE)
+		_enter_chapter()
+		var where := path.get_file()
+		var player := Player.find(get_tree())
+		player.restore(Item.bit(Item.Id.SPRING), player.max_health)
+		Progress.run_ticks += 60 * Engine.physics_ticks_per_second
+		await _pad(JOY_BUTTON_START)
+		for _i: int in 3:
+			await _pad(JOY_BUTTON_DPAD_DOWN)
+		await _pad(JOY_BUTTON_A)
+		await _pad(JOY_BUTTON_B)
+		_focus_is("%s: o cancelar nas opções volta a" % where, OptionsRows.TEXT)
+		if _chapter == null:
+			await _pad(JOY_BUTTON_DPAD_UP)
+			await _pad(JOY_BUTTON_A)
+			_focus_is("%s: sair sem ter salvo pergunta" % where, LeaveButton.ASKING)
+			await _pad(JOY_BUTTON_B)
+			_focus_is("%s: e o cancelar volta a" % where, Flow.leave_text(true))
+		_expect("%s: com a pausa aberta" % where, get_tree().paused)
+		var jumped := await _jumps_after(player, JOY_BUTTON_B)
+		_expect("%s: o cancelar fecha a pausa" % where, not get_tree().paused)
+		_expect("%s: e não usa o item do A" % where, not jumped)
+		_expect("%s: que no jogo pula" % where, await _jumps_after(player, JOY_BUTTON_B))
+		await _frames(CHANGE)
+
+
+## Se o Giorgino sai do chão logo depois do botão.
+func _jumps_after(player: Player, button: JoyButton) -> bool:
+	await _pad(button)
+	var jumped := player.is_airborne()
+	for _i: int in 4:
+		await _frames(1)
+		jumped = jumped or player.is_airborne()
+	return jumped
 
 
 ## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
@@ -418,11 +467,15 @@ func _repeat(key: Key, times := REPEATS) -> void:
 ## Um botão do controle, apertado e solto.
 func _pad(button: JoyButton) -> void:
 	for pressed: bool in [true, false]:
-		var event := InputEventJoypadButton.new()
-		event.button_index = button
-		event.pressed = pressed
-		Input.parse_input_event(event)
-		await _frames(2)
+		await _send_pad(button, pressed)
+
+
+func _send_pad(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	await _frames(2)
 
 
 func _point_at(text: String) -> void:
