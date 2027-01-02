@@ -85,7 +85,7 @@ func drop_landings(map: ChapterMap, drops: Dictionary) -> Dictionary[Vector2i, V
 
 
 ## Os vãos nas paredes de uma sala, um por entrada, menos os que já têm um bloqueio.
-func doorways(map: ChapterMap, room: Rect2i) -> Array[Rect2i]:
+static func doorways(map: ChapterMap, room: Rect2i) -> Array[Rect2i]:
 	var inside := room.grow(-1)
 	var gaps := ChapterMap.cells_in(room).filter(
 		func(cell: Vector2i) -> bool: return map.is_plain(cell) and not inside.has_point(cell)

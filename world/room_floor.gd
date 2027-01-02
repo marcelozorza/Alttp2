@@ -65,6 +65,15 @@ const RUNNERS := 3
 ## FloorPath.sides_of_cells, e o lado do quadrado que o desenho dele repete, em casas.
 const WORN: Array[int] = [1, 2, 4, 8, 3, 6, 12, 9, 16, 32, 64, 128]
 const WORN_PATTERN := 4
+## A soleira de um vão na folha dela (tools/pixel/thresholds.py), pelo lado da sala em que ele está,
+## e até quantas casas para dentro da sala uma porta a dispensa.
+const THRESHOLDS: Dictionary[Vector2i, Rect2i] = {
+	Vector2i.DOWN: Rect2i(0, 0, 2, 1),
+	Vector2i.UP: Rect2i(0, 1, 2, 1),
+	Vector2i.LEFT: Rect2i(2, 0, 1, 2),
+	Vector2i.RIGHT: Rect2i(3, 0, 1, 2),
+}
+const DOOR_INSIDE := 2
 
 ## As peças do centro.
 var emblems: Array[Emblem] = []
@@ -73,6 +82,8 @@ var emblems: Array[Emblem] = []
 var tracks: Array[Array] = []
 ## O piso gasto de porta a porta: [casa da folha, casa da sala].
 var trail: Array[Array] = []
+## As soleiras dos vãos sem porta, do mesmo jeito.
+var thresholds: Array[Array] = []
 ## O canto da terra que o chefe revolveu (DungeonTheme.burrows), em pixels do mundo, na sala dele.
 var burrows := Vector2.INF
 ## Poças: [peça da folha, casa do canto].
@@ -119,6 +130,8 @@ func _init(
 	_area = area
 	_look = look
 	_is_lair = hosts_boss
+	if look.threshold:
+		_mark_ways_out()
 	for block: Vector2i in map.find_all(MapLegend.HEAVY_BLOCK).filter(area.has_point):
 		take(GateMechanism.rail_of(map, block, area))
 	_find_way()
@@ -498,6 +511,31 @@ func _tread_yards() -> void:
 			if ChapterMap.cells_in(_cells_under(place)).all(is_free):
 				emblems.append(_emblem(YARD, place))
 				break
+
+
+## Um vão sem porta se confunde com o piso, e por isso tem outro. O que já tem uma porta ou uma
+## grade do lado de dentro não precisa.
+func _mark_ways_out() -> void:
+	for doorway: Rect2i in ChapterRooms.doorways(_map, _area):
+		for side: Vector2i in THRESHOLDS:
+			if _is_way_out(doorway, side):
+				var piece := THRESHOLDS[side]
+				for cell: Vector2i in ChapterMap.cells_in(doorway):
+					if (cell - doorway.position) % piece.size == Vector2i.ZERO:
+						thresholds.append([piece, cell])
+
+
+func _is_way_out(doorway: Rect2i, side: Vector2i) -> bool:
+	if _area.encloses(Rect2i(doorway.position + side, doorway.size)):
+		return false
+	var size := THRESHOLDS[side].size
+	if doorway.size % size != Vector2i.ZERO or _map.height_level(doorway.position) > 0:
+		return false
+	for cell: Vector2i in ChapterMap.cells_in(doorway):
+		for step: int in DOOR_INSIDE:
+			if ChapterMap.is_slot(_map.tile(cell - side * (step + 1))):
+				return false
+	return true
 
 
 ## Na sala que o chefe revolveu só há terra, sem trilho nem tablado.

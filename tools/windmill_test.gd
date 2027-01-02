@@ -40,6 +40,9 @@ const CORNER_PIN := Vector2i(50, 38)
 const CORNER := Vector2i(53, 38)
 const OPEN_SPOT := Vector2i(51, 38)
 const CROSSING := 1500
+## A sala grande da mó e as casas em que começa cada soleira dos dois vãos do sul dela.
+const MILL := Vector2i(20, 16)
+const WAYS_SOUTH: Array[Vector2i] = [Vector2i(22, 43), Vector2i(24, 43), Vector2i(37, 43)]
 ## Ticks de atraso de quem compensa o vento, e quanto ele deixa o empurrão levar.
 const REACTION := 12
 const DRIFT := 10.0
@@ -56,12 +59,24 @@ func _run() -> void:
 	_expect("sem a ventarola no início", not _player.has_tool(Item.Id.FAN))
 	_player.give_item(Item.Id.FAN)
 	_player.invulnerable = true
+	_check_ways_out()
 	await _check_doorway()
 	await _check_heart()
 	await _check_lake()
 	await _check_corner()
 	await _check_boss()
 	await _finish_checks("MOINHO")
+
+
+## Os vãos sem porta têm a soleira deles, e o da porta trancada do oeste não.
+func _check_ways_out() -> void:
+	var map := ChapterMap.drawn_from(_chapter.map)
+	var look := DungeonTheme.for_chapter(NUMBER)
+	var shape := WallShape.new(map, _chapter.rooms)
+	var decor := RoomDecor.new(map, _room_of(MILL), look, shape)
+	var laid: Array = decor.ground.thresholds.map(func(one: Array) -> Vector2i: return one[1])
+	_expect("a soleira marca os vãos do sul da mó", WAYS_SOUTH.all(laid.has))
+	_expect("e não a porta trancada do oeste", Vector2i(20, 30) not in laid)
 
 
 ## A lógica do jogo vence o moinho com as ferramentas de chegada, e sem o baú

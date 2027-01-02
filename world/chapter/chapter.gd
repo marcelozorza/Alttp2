@@ -573,7 +573,7 @@ func _add_wall_devices(boss: String, room: Rect2i) -> void:
 ## as portas.
 func _add_boss(path: String, cell: Vector2i) -> void:
 	var room := rooms.of_cell(cell)
-	for doorway: Rect2i in rooms.doorways(map, room):
+	for doorway: Rect2i in ChapterRooms.doorways(map, room):
 		_build_obstacle(ChapterMap.Block.SHUTTER, doorway)
 	if stays_beaten():
 		return

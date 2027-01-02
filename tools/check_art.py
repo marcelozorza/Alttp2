@@ -40,7 +40,7 @@ OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
 FAMILIES = {
     f"{name}_": f"{name}_%s.res"
-    for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "doorway", "stairwell", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "threshold", "doorway", "stairwell", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
 }
 # O chão que machuca, um desenho por tipo e tamanho de trecho (mechanics/hurt_floor.gd).
 FAMILIES["hurt_"] = "hurt_%s_%dx%d.res"
@@ -51,7 +51,7 @@ GROUND = re.compile(r"(arena|pit|pillar|drift|ice|sun)\w+|\w*(light|shaft|flame|
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
-    r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
+    r"fence_sill|threshold_\w+|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
     r"(\w+_)?flame|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.

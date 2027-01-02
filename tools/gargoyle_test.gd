@@ -24,7 +24,7 @@ const CHAPTER := 6
 ## Entrada da sala do chefe, em casas.
 const ENTRANCE := Vector2i(57, 8)
 ## A plataforma do meio, onde ele espera os mergulhos da luta inteira.
-const MIDDLE := Vector2i(64, 3)
+const MIDDLE := Vector2i(68, 4)
 ## Limite de quadros esperando cada fase.
 const WAIT := 900
 const EARS_SLOT := &"item_a"
@@ -72,7 +72,7 @@ func _check_chimney() -> void:
 
 
 ## As tochas do andar 3, em (10, 19) e (12, 30), cada uma com paredes dos três lados: só
-## se acende cada uma da ilha dela, e o voo entre as duas cabe nos 4 s.
+## se acende cada uma da ilha dela, e o voo entre as duas cabe nos 5 s.
 func _check_torches() -> void:
 	var torches := _in_room(_room_of(Vector2i(10, 19)), TimedTorch)
 	for cell: Vector2i in [Vector2i(5, 19), Vector2i(5, 30)]:
