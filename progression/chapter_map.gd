@@ -12,10 +12,10 @@ extends RefCounted
 ##   mesmo caractere formam um só bloqueio, menos nos tipos de SHARED.
 ## - "m" minion, "u" ugly, "i" inimigo de gelo, "w" morsa de gelo, "s" atirador
 ##   de pedras, "x" tatu de pedra, "y" morcego, "z" planta de espinhos, "c"
-##   caixa leve, "0" bloco pesado, "=" interruptor no chão e "?" placa de
+##   caixote com um osso, "0" bloco pesado, "=" interruptor no chão e "?" placa de
 ##   mensagem, que mostra um texto enquanto o personagem está em cima.
-## - Os outros inimigos e os objetos de mecanismo estão em
-##   progression/map_legend.gd.
+## - Os outros inimigos, os buracos, as escadas e os objetos de mecanismo estão
+##   em progression/map_legend.gd.
 ## - "*" guardião de gelo, "&" sentinela, "%" guardião antigo e "$" colosso, os
 ##   chefes.
 ##
@@ -39,8 +39,8 @@ enum Block {
 	TORCH_DOOR,
 	TIMED_GATE,
 	# Bloqueios dos itens das dungeons 4 a 8: parede de fogo e porta do
-	# cata-vento (ventarola), porta do olho (bumerangue), muralha de ferro
-	# (bazuca) e gelo eterno (lança-chamas).
+	# cata-vento (ventarola), porta do guizo roxo (espada ou frisbee), muralha de ferro
+	# (Bomba x3) e gelo eterno (Fogo x3).
 	FIRE_WALL,
 	PINWHEEL_DOOR,
 	EYE_DOOR,
@@ -61,6 +61,8 @@ const SHARED := [
 	Block.TIMED_GATE,
 	Block.EYE_DOOR,
 	Block.PINWHEEL_DOOR,
+	Block.LEDGE,
+	Block.TALL_LEDGE,
 ]
 
 ## Tamanho de uma casa, em pixels.
@@ -71,21 +73,37 @@ const SLOTS := "123456789abdefghjklnopqrtv"
 const PLAIN := ".:^"
 ## Onde alguém nasce sem deixar nada no chão.
 const SPAWNS := MapLegend.PLAYER + "_"
-const PITS := MapLegend.HOLE + MapLegend.ABYSS
-## Casas sem chão: fora do mapa, parede e buracos.
-const UNFIRM := " #" + PITS
+const PITS := MapLegend.HOLE + MapLegend.BLACK_HOLE + MapLegend.DROP
+## Casas sem chão livre: fora do mapa, parede, escada entre andares e buracos.
+const UNFIRM := " #" + MapLegend.STAIRWELLS + PITS
 const STEPS := [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 ## Coluna solta no meio do chão. Só existe no mapa de quem desenha (to_draw), e
 ## até tantas casas de parede lado a lado viram colunas, em vez de um muro.
 const PILLAR := "‖"
 const PILLARS_ABREAST := 2
 const NO_CELL := Vector2i(-1, -1)
+## Com tantas casas de gelo liso ao lado, uma casa ocupada também é de gelo.
+const AMID_ICE := 3
 
 var width := 0
 var height := 0
 ## Todas as casas da grade, linha por linha.
 var cells: Array[Vector2i] = []
 
+## Só no mapa de quem desenha: as casas do lago, e se o gelo tomou nelas o lugar de um inimigo ou
+## de uma tocha.
+var used_ice: Dictionary[Vector2i, bool] = {}
+## As casas de gelo do chão que o Giorgino quebrou (mechanics/ice_cracks.gd). Enquanto o gelo não
+## se refaz, são buracos.
+var flooded: Dictionary[Vector2i, bool] = {}
+## As casas cujo chão um chefe derrubou (world/floor_crater.gd), com o caractere que tinham. Até
+## se refazerem, são buracos como os do mapa.
+var fallen: Dictionary[Vector2i, String] = {}
+## As casas de buraco com gradil na beira. Para o resto do jogo o caractere delas é o do buraco.
+var railed: Dictionary[Vector2i, bool] = {}
+## Caractere do chefe da dungeon (ChapterData.goal). Vazio, todo chefe da legenda conta.
+## O miniboss não é o chefe: a sala dele não leva o trono.
+var goal := ""
 var _rows: Array[String] = []
 var _blocks := {}
 ## O caractere de cada casa e o que já se procurou uma vez: as casas de um caractere
@@ -99,7 +117,10 @@ var _levels: Dictionary[Vector2i, int] = {}
 func _init(rows: Array, blocks: Dictionary) -> void:
 	_blocks = blocks
 	for row: String in rows:
-		_rows.append(row)
+		for x: int in row.length():
+			if row[x] == MapLegend.RAILED_HOLE:
+				railed[Vector2i(x, _rows.size())] = true
+		_rows.append(row.replace(MapLegend.RAILED_HOLE, MapLegend.HOLE))
 		width = maxi(width, row.length())
 	height = _rows.size()
 	cells = cells_in(Rect2i(0, 0, width, height))
@@ -108,28 +129,34 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 			_tiles[Vector2i(x, y)] = _rows[y][x]
 
 
-## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas. No
-## jogo, elas seguem sendo parede.
-func to_draw() -> ChapterMap:
-	var rows := _rows.duplicate()
-	for wall: Rect2i in runs_of(find_all("#")):
-		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
+## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas, que no
+## jogo seguem sendo parede, e a casa de quem nasce no meio do lago é de gelo.
+static func drawn_from(map: ChapterMap) -> ChapterMap:
+	var rows := map._rows.duplicate()
+	var iced := map.iced_cells()
+	for cell: Vector2i in iced:
+		rows[cell.y][cell.x] = MapLegend.ICE
+	for wall: Rect2i in runs_of(map.find_all("#")):
+		if wall.size.x <= PILLARS_ABREAST and map._stands_free(wall):
 			for cell: Vector2i in cells_in(wall):
 				rows[cell.y][cell.x] = PILLAR
-	return ChapterMap.new(rows, _blocks)
+	var drawn := ChapterMap.new(rows, map._blocks)
+	drawn.railed = map.railed
+	drawn.goal = map.goal
+	for cell: Vector2i in iced:
+		drawn.used_ice[cell] = map.tile(cell) != MapLegend.ICE
+	return drawn
 
 
-## Verdadeiro na parede que não encosta em outra nem é o batente de uma porta. A que se
-## ergue de um buraco pode encostar na do sul.
+## Verdadeiro na parede que não encosta em outra nem em nada do jogo. Ao lado de uma porta
+## ela é o batente, e a coluna, mais alta que a casa dela, taparia o que está logo atrás.
 func _stands_free(wall: Rect2i) -> bool:
 	var sides := cells_in(wall.grow_individual(1, 0, 1, 0))
-	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 0)))
-	sides = sides.filter(func(cell: Vector2i) -> bool: return not wall.has_point(cell))
-	if sides.all(is_pit):
-		return true
-	sides.append_array(cells_in(Rect2i(wall.position + Vector2i.DOWN, wall.size)))
+	sides.append_array(cells_in(wall.grow_individual(0, 1, 0, 1)))
 	return sides.all(
-		func(cell: Vector2i) -> bool: return is_inside(cell) and not is_slot(tile(cell))
+		func(cell: Vector2i) -> bool:
+			var is_free := is_clear(cell) or is_pit(cell) or tile(cell) == MapLegend.ICE
+			return is_free or wall.has_point(cell)
 	)
 
 
@@ -204,7 +231,7 @@ func tile(cell: Vector2i) -> String:
 
 ## Verdadeiro na casa com chão: nem parede, nem buraco, nem fora do mapa.
 func is_firm(cell: Vector2i) -> bool:
-	return not UNFIRM.contains(tile(cell))
+	return not UNFIRM.contains(tile(cell)) and not flooded.has(cell)
 
 
 func is_wall(cell: Vector2i) -> bool:
@@ -228,7 +255,7 @@ func is_clear(cell: Vector2i) -> bool:
 
 
 func is_pit(cell: Vector2i) -> bool:
-	return PITS.contains(tile(cell))
+	return PITS.contains(tile(cell)) or flooded.has(cell)
 
 
 ## Verdadeiro dentro de uma sala: chão, buraco ou o que estiver ali.
@@ -237,11 +264,25 @@ func is_inside(cell: Vector2i) -> bool:
 	return character != "#" and character != " "
 
 
-## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma
-## parede que quebra não conta: até esta cair, as duas são uma só.
+## Verdadeiro na parede que se vê de frente, com a sala ao sul. A que fica em cima de uma parede
+## que quebra não conta: até esta cair, as duas são uma só.
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
 	return is_wall(cell) and is_inside(below) and block_at(below) not in BREAKABLE
+
+
+## O chão desta casa cai (gone) ou volta a ser o que era.
+func reshape(cell: Vector2i, gone: bool) -> void:
+	if fallen.has(cell) == gone:
+		return
+	var character := MapLegend.HOLE if gone else fallen[cell]
+	if gone:
+		fallen[cell] = tile(cell)
+	else:
+		fallen.erase(cell)
+	_rows[cell.y][cell.x] = character
+	_tiles[cell] = character
+	_places.clear()
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a
@@ -258,14 +299,28 @@ func find_all(character: String) -> Array[Vector2i]:
 	return _places[character]
 
 
+## As casas de gelo liso. Um inimigo ou uma tocha no meio do lago toma o caractere da
+## casa, e o gelo continua embaixo dele.
+func iced_cells() -> Array[Vector2i]:
+	var iced := find_all(MapLegend.ICE).duplicate()
+	for character: String in MapLegend.ENEMIES.keys() + [MapLegend.TORCH]:
+		for cell: Vector2i in find_all(character):
+			var around := STEPS.filter(
+				func(step: Vector2i) -> bool: return tile(cell + step) == MapLegend.ICE
+			)
+			if around.size() >= AMID_ICE:
+				iced.append(cell)
+	return iced
+
+
 ## Primeira casa com o caractere, ou NO_CELL.
 func find(character: String) -> Vector2i:
 	var found := find_all(character)
 	return found[0] if found else NO_CELL
 
 
-## Retângulos de uma vaga, um por grupo de casas vizinhas, para os tipos de
-## SHARED.
+## Retângulos de um caractere, um por grupo de casas vizinhas: as vagas dos tipos de
+## SHARED, as escadarias e as pontas das escadas.
 func slot_groups(slot: String) -> Array[Rect2i]:
 	var groups: Array[Rect2i] = []
 	var grouped := {}
@@ -309,11 +364,16 @@ func block_type(slot: String) -> int:
 ## Nível do chão, o lugar do caractere em PLAIN: 0 no chão comum, 1 no chão alto,
 ## o topo de um degrau, e 2 no mais alto, o topo de um degrau duplo. Um baú, um
 ## inimigo ou um bloqueio toma o caractere da casa, então fica no nível do chão
-## mais alto ao lado dele.
+## mais alto ao lado dele. A parede de um degrau fica no do chão em cima dela, com
+## o que houver nele, e a escada entre andares, no do chão ao pé dela.
 func height_level(cell: Vector2i) -> int:
 	if not _levels.has(cell):
 		var level := PLAIN.find(tile(cell))
-		if level < 0 and is_inside(cell):
+		if is_ledge(cell):
+			level = height_level(cell + Vector2i.UP)
+		elif MapLegend.STAIRWELLS.contains(tile(cell)):
+			level = height_level(cell + Vector2i.DOWN)
+		elif level < 0 and is_inside(cell):
 			for step: Vector2i in STEPS:
 				level = maxi(level, PLAIN.find(tile(cell + step)))
 		_levels[cell] = maxi(level, 0)

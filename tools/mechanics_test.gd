@@ -18,12 +18,14 @@ const BENCH := "res://tools/bench/bench_data.gd"
 const ARRIVE := 6.0
 ## Quadros de espera por ponto do caminho antes de desistir.
 const STEP_LIMIT := 420
+## Segundos da placa da bancada.
+const PLATE_TIME := 3.2
 
 
 func _run() -> void:
 	await _open_bench(BENCH)
 	_expect("a bancada abre", _player != null)
-	await _check_crystal()
+	await _check_bell()
 	await _check_scars()
 	await _check_plate()
 	await _check_torches()
@@ -32,11 +34,12 @@ func _run() -> void:
 	await _check_wind()
 	await _check_cornered()
 	await _check_leap()
+	await _check_charged_pace()
 	await _finish_checks("MECANISMOS")
 
 
 func _kill_room(screen: Vector2i) -> void:
-	var actors: Array = _chapter.rooms.actors.get(_chapter.rooms.room_at(screen), [])
+	var actors: Array = _chapter.rooms.actors.get(_room_at(screen), [])
 	# Cópia da lista: a leva seguinte entra nela durante o laço.
 	for actor: Node in actors.duplicate():
 		var enemy := actor as Enemy
@@ -95,20 +98,20 @@ func _fire(action: StringName) -> void:
 	await _hold(&"item_y", 2)
 
 
-func _check_crystal() -> void:
+func _check_bell() -> void:
 	var screen := Vector2i(0, 0)
 	var blue_closed := _all_open(screen, ChapterMap.Block.BARRIER, false)
 	var orange_open := _all_open(screen, ChapterMap.Block.BARRIER_ALT)
-	_expect("cristal: azul fechada e laranja aberta no início", blue_closed and orange_open)
-	var crystal: Crystal = _in_screen(screen, Crystal)[0]
-	crystal.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	_expect("guizo: azul fechada e laranja aberta no início", blue_closed and orange_open)
+	var bell: JingleBell = _in_screen(screen, JingleBell)[0]
+	bell.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	await _frames(40)
 	var blue_open := _all_open(screen, ChapterMap.Block.BARRIER)
 	var orange_closed := _all_open(screen, ChapterMap.Block.BARRIER_ALT, false)
-	_expect("cristal: um golpe troca as duas", blue_open and orange_closed)
-	crystal.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
+	_expect("guizo: um golpe troca as duas", blue_open and orange_closed)
+	bell.take_hit(1, Vector2.UP, Hit.Kind.FIRE)
 	await _frames(40)
-	_expect("cristal: outro golpe destroca", _all_open(screen, ChapterMap.Block.BARRIER, false))
+	_expect("guizo: outro golpe destroca", _all_open(screen, ChapterMap.Block.BARRIER, false))
 
 
 ## A fuligem não passa para o outro lado da parede, não se acumula e some sozinha.
@@ -139,7 +142,10 @@ func _check_scars() -> void:
 ## a sala confere o tempo da placa e da grade, não a corrida.
 func _check_plate() -> void:
 	var screen := Vector2i(1, 0)
-	var limit := GameMath.ticks(4.0)
+	# A sala foi medida com o andar de 180 px/s. Com o de hoje, a placa conta menos tempo.
+	for plate: TimedPlate in _in_screen(screen, TimedPlate):
+		plate.hold_time = PLATE_TIME
+	var limit := GameMath.ticks(PLATE_TIME)
 	var route := [Vector2(0, 6), Vector2(0, 4), Vector2(15.5, 4)]
 	await _place(_spot(screen, Vector2(12, 7)))
 	await _follow(screen, [Vector2(9, 7)])
@@ -192,7 +198,7 @@ func _check_torches() -> void:
 
 func _check_arena() -> void:
 	var screen := Vector2i(3, 0)
-	var room := _chapter.rooms.room_at(screen)
+	var room := _room_at(screen)
 	_expect("arena: portas abertas antes", _all_open(screen, ChapterMap.Block.SHUTTER))
 	await _place(_spot(screen, Vector2(9, 4)))
 	_expect("arena: portas fecham", _all_open(screen, ChapterMap.Block.SHUTTER, false))
@@ -249,7 +255,7 @@ func _check_ice() -> void:
 	Input.action_press(&"move_right")
 	await _frames(10)
 	var slow_start := _player.velocity.x < _player.walk_speed * 0.5
-	await _frames(40)
+	await _frames(30)
 	Input.action_release(&"move_right")
 	var from := _player.global_position.x
 	await _frames(90)
@@ -276,7 +282,7 @@ func _check_wind() -> void:
 	await _follow(screen, [Vector2(9, 1)])
 	await _frames(150)
 	_expect(
-		"vento: carrega a bomba até o cristal, que abre a barreira",
+		"vento: carrega a bomba até o guizo, que abre a barreira",
 		_all_open(screen, ChapterMap.Block.BARRIER)
 	)
 	await _place(_spot(screen, Vector2(12, 1)), Vector2.ZERO, 1)
@@ -322,3 +328,39 @@ func _check_leap() -> void:
 			await _frames(1)
 	print("  pulo: o desenho fica no máximo a %.3f do tamanho certo" % farthest)
 	_expect("pulo: cada tamanho tem desenho", farthest < 0.05)
+
+
+## Com a espada carregada e o botão dela apertado, ele anda 30% mais depressa, e solta o giro
+## ao largar o botão. A carga incompleta não muda nada, e o pulo a desfaz, na velocidade dele.
+func _check_charged_pace() -> void:
+	var start := _spot(Vector2i(1, 0), Vector2(1, 4))
+	var whole := GameMath.ticks(_player.sword.charge_time) + 4
+	await _place(start)
+	Input.action_press(&"move_right")
+	Input.action_press(&"attack")
+	await _frames(whole - 10)
+	_expect("carga: antes de completa, ele anda como sempre", _goes_at(_player.walk_speed))
+	await _frames(10)
+	_expect("carga: completa, ele anda 30% mais depressa", _goes_at(_player.walk_speed * 1.3))
+	Input.action_release(&"attack")
+	await _frames(2)
+	_expect("carga: solto o botão, sai o giro", _player.sword.is_spinning())
+	await _frames(GameMath.ticks(_player.sword.charged_time()) + 2)
+	_expect("carga: e depois dele, ele anda como sempre", _goes_at(_player.walk_speed))
+	_release_all()
+	await _place(start)
+	Input.action_press(&"move_right")
+	Input.action_press(&"attack")
+	await _frames(whole)
+	_player.leap.jump(false)
+	await _frames(2)
+	_expect("carga: no pulo, a velocidade é a do pulo", _goes_at(_player.air_speed))
+	while _player.is_airborne():
+		await _frames(1)
+	await _frames(2)
+	_expect("carga: e o pulo a desfaz", _goes_at(_player.walk_speed))
+	_release_all()
+
+
+func _goes_at(speed: float) -> bool:
+	return is_equal_approx(_player.velocity.length(), speed)

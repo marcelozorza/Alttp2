@@ -13,28 +13,27 @@ const HARD := &"hard"
 const WATER := &"water"
 
 const SHEET := preload("res://art/paw_print.res")
-## Distância entre duas pegadas, do meio do corpo à pata de cada lado e do meio da
-## pegada à beirada dela, em pixels.
-const STRIDE := 12.0
-const STANCE := 3.0
+## Do meio do corpo à pata de cada lado, menos de lado, em que uma está atrás da outra, e do
+## meio da pegada à beirada dela, em pixels.
+const STANCE := Vector2(3.0, 2.0)
 const EDGE := Vector2(4.0, 4.0)
 ## A sola, a partir da origem do Giorgino.
-const SOLE := Vector2(0.0, 8.0)
+const SOLE := Vector2(0.0, 6.5)
 ## Ticks que uma pegada dura e os do fim em que ela some, em tantos degraus.
 const LIFE := 270
 const FADING := 120
 const STEPS := 4
 ## Passos que a pata segue molhada, cada um mais fraco.
-const SOAKED := 14
-const NOWHERE := Vector2.INF
+const SOAKED := 7
 
 ## De que é o chão num ponto: func(point: Vector2) -> StringName.
 var soil_at: Callable
 
 var _prints: Array[Print] = []
-var _last := NOWHERE
-## Qual pata pisa agora, 1 ou -1, e quantos passos ela ainda tem de água.
-var _side := 1.0
+## Se ele está no ar, e o último passo que marcou o chão (PlayerArt.footfall).
+var _aloft := true
+var _step := -1
+## Quantos passos a pata ainda tem de água.
 var _wet := 0
 
 
@@ -57,26 +56,27 @@ func _physics_process(_delta: float) -> void:
 		queue_redraw()
 
 
-## Marca o chão a cada STRIDE pixels, uma pata de cada vez. Quem chega do ar pousa
-## com as duas.
+## Marca o chão debaixo de cada pé que o Giorgino apoia. Quem chega do ar pousa com os dois.
 func _follow(player: Player) -> void:
+	var was_aloft := _aloft
+	_aloft = player.is_floating() or player.state == Player.State.FALL
+	if _aloft:
+		return
 	var at := player.global_position + SOLE
-	if player.is_floating() or player.state == Player.State.FALL:
-		_last = NOWHERE
-		return
-	if _last == NOWHERE:
-		_press(at, player.facing)
-		_press(at, player.facing)
-	elif at.distance_to(_last) >= STRIDE:
-		_press(at, at - _last)
-	else:
-		return
-	_last = at
+	if was_aloft:
+		_press(at, player.facing, -1.0)
+		_press(at, player.facing, 1.0)
+	var step := player.art.footfall()
+	if step > _step:
+		# Para a esquerda o desenho é espelhado, e os pés trocam de lado com ele.
+		var is_sword_side := (step % 2 == 0) != (player.facing.x < 0.0)
+		_press(at, player.velocity, -1.0 if is_sword_side else 1.0)
+	_step = step
 
 
-func _press(at: Vector2, way: Vector2) -> void:
-	_side = -_side
-	var paw := at + way.normalized().orthogonal() * STANCE * _side
+## Uma pata no chão, para que lado ela aponta e de que lado do corpo está, 1 ou -1.
+func _press(at: Vector2, way: Vector2, side: float) -> void:
+	var paw := at + way.normalized().orthogonal() * STANCE * side
 	var soil: StringName = soil_at.call(paw - EDGE)
 	if soil == WATER:
 		_wet = SOAKED

@@ -1,7 +1,7 @@
 class_name GalleryData
-## Galeria: a área de testes com todos os elementos do jogo, aberta pelo menu
-## de título (pedido de Marcelo em 2026-11-08, para ver as sprites e os
-## cenários sem jogar as dungeons). Quatro salas de uma tela, uma por tema de
+## Galeria: a área de testes com todos os elementos do jogo (pedido de Marcelo em
+## 2026-11-08, para ver as sprites e os cenários sem jogar as dungeons). Saiu do menu de
+## título em 2026-12-26, e só os testes a abrem. Quatro salas de uma tela, uma por tema de
 ## dungeon (ROOM_THEMES): pedra, castelo, gelo e ruínas. Todos os inimigos e
 ## os quatro chefes agem como no jogo, mas o Giorgino não perde vida
 ## (NO_DAMAGE). Ele chega com todas as ferramentas, e cada baú tem um item
@@ -18,7 +18,7 @@ const MAP := [
 	"#.....222222....*..33..................#",
 	"#..?...............33.........&........#",
 	"#.........99..11...##..................#",
-	"#.A..u..........c..##.C..............D.#",
+	"#.A..u.............##.C..............D.#",
 	"#..................##..................#",
 	"#########..##################77#########",
 	"#########..##################77#########",
@@ -66,12 +66,12 @@ const STARTING_TOOLS := [
 	Item.Id.STRONG_BOMB,
 ]
 
-## Tema de cada sala de uma tela, pela posição da sala.
+## Tema de cada sala, pela primeira casa dela.
 const ROOM_THEMES := {
 	Vector2i(0, 0): "stone",
-	Vector2i(1, 0): "castle",
-	Vector2i(0, 1): "ice",
-	Vector2i(1, 1): "moss",
+	Vector2i(20, 0): "castle",
+	Vector2i(0, 10): "ice",
+	Vector2i(20, 10): "moss",
 }
 
 ## Texto da placa de mensagem ("?" no mapa), pela casa dela.

@@ -9,14 +9,18 @@ extends MomentumBody
 ##
 ## A bomba forte (strong) é a mesma bomba com a explosão forte, que abre a
 ## parede rachada com tábua e causa o dobro do dano nos inimigos. O raio e o
-## dano no personagem são os mesmos. Ela e a explosão dela são vermelhas.
+## dano no personagem são os mesmos. Ela e a explosão dela são vermelhas. A Bomba x3
+## não fica no chão: é um foguete (items/rocket_bomb.gd).
 
 const SHEET := preload("res://art/bomb.res")
 const SIZE := Vector2(16.0, 12.0)
 ## Centro da explosão, a partir da origem na base.
 const CENTER := Vector2(0.0, -8.0)
-## Segundos finais do pavio em que a bomba pisca, como aviso.
+## Segundos finais do pavio em que a bomba pisca e chia mais alto, como aviso.
 const WARNING_TIME := 0.5
+## Até onde vai a luz do pavio, e a da bomba no clarão do aviso.
+const FUSE_GLOW := 34.0
+const HOT_GLOW := 62.0
 
 @export_group("Bomba")
 ## Segundos até explodir.
@@ -30,8 +34,12 @@ const WARNING_TIME := 0.5
 
 ## Bomba forte: definido pelo personagem ao soltar a bomba.
 var strong := false
+## Tick do último sopro da ventarola nela. No mesmo tick o vento do ventilador não a leva: o
+## sopro manda mais que o vento, qualquer que seja a ordem dos nós.
+var blown_tick := -1
 
 var _spawn_tick := 0
+var _light: Lighting.Source
 
 
 ## Leve e pouco elástica: o golpe da espada a leva longe, e a parede a segura.
@@ -50,7 +58,7 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	_spawn_tick = Clock.tick
-	Lighting.add(self, 34.0, Lighting.FIRE, 0.4)
+	_light = Lighting.add(self, FUSE_GLOW, Lighting.FIRE, 0.4)
 
 
 ## Fogo e explosões acendem o pavio. A bomba explode no tick seguinte, fora da
@@ -65,36 +73,65 @@ func _physics_process(delta: float) -> void:
 	velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 	if velocity != Vector2.ZERO:
 		move_with_impacts()
-	if Clock.tick - _spawn_tick >= GameMath.ticks(fuse_time):
+	var remaining := _remaining()
+	if remaining == GameMath.ticks(WARNING_TIME):
+		Sfx.play(&"bomb_hiss", self)
+	elif remaining <= 0:
 		_explode()
+	if _light:
+		_light.radius = HOT_GLOW if _is_hot() else FUSE_GLOW
 	queue_redraw()
 
 
 ## Cai num buraco (world/hole_field.gd): some sem explodir.
 func fall_into_hole() -> void:
-	remove_from_group("bombs")
-	PitFall.drop(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	_let_go()
+	PitFall.drop(self, SHEET, _frame())
 	Sfx.play(&"fall", self)
+	queue_free()
+
+
+## Cai na água do mundo de fora: o pavio se apaga, e ela some num respingo.
+func sink() -> void:
+	_let_go()
+	Wading.splash(self, global_position)
 	queue_free()
 
 
 func _explode() -> void:
 	Sfx.play(&"explosion", self)
-	for body: PhysicsBody2D in get_collision_exceptions():
-		body.remove_collision_exception_with(self)
+	_let_go()
 	var kind := Hit.Kind.STRONG_BLAST if strong else Hit.Kind.BLAST
 	Blast.new(blast_radius, damage, blast_impulse, kind).strike(self, global_position + CENTER)
-	remove_from_group("bombs")
 	queue_free()
 
 
-func _clip() -> StringName:
-	var remaining := GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
-	if remaining <= GameMath.ticks(WARNING_TIME) and posmod(remaining, 6) < 3:
-		return &"hot"
-	return &"strong" if strong else &"tick"
+## Sai da conta das bombas e tira a exceção de choque do Giorgino, que não guarda mais a
+## de uma bomba que já se foi. Antes só a explosão tirava.
+func _let_go() -> void:
+	for body: PhysicsBody2D in get_collision_exceptions():
+		body.remove_collision_exception_with(self)
+	remove_from_group("bombs")
+
+
+## Ticks até explodir.
+func _remaining() -> int:
+	return GameMath.ticks(fuse_time) - (Clock.tick - _spawn_tick)
+
+
+## No aviso a bola vira brasa e incha, de três em três ticks.
+func _is_hot() -> bool:
+	return _remaining() <= GameMath.ticks(WARNING_TIME) and posmod(_remaining(), 6) < 3
+
+
+## O pavio queima com o tempo que falta: a faísca chega à tampa na hora de estourar. Quem o
+## fogo acende antes da hora já aparece com o pavio no fim.
+func _frame() -> int:
+	if _is_hot():
+		return SHEET.frame(&"hot", GameMath.ticks(WARNING_TIME) - _remaining())
+	return SHEET.frame(&"strong" if strong else &"tick", Clock.tick - _spawn_tick)
 
 
 func _draw() -> void:
 	GroundShadow.draw(self, Vector2.ZERO, 20.0)
-	Footing.paint(self, SHEET, SHEET.frame(_clip(), Clock.tick - _spawn_tick))
+	Footing.paint(self, SHEET, _frame())

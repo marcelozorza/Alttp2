@@ -3,11 +3,17 @@ extends Enemy
 ## Rastro: bolha de lava que anda devagar atrás do personagem e deixa uma
 ## trilha de fogo no chão, que fica alguns segundos e fere quem pisa. A trilha
 ## divide a sala e fecha caminhos por um tempo. Ele morre com a espada.
+##
+## Não tem golpe, então não avisa: o que se ouve dele é a lava borbulhar enquanto anda,
+## uma vez a cada BUBBLE_EVERY chamas. Parado, ele cala.
 
 ## Ticks entre uma chama da trilha e a seguinte.
 const DROP_TICKS := 12
+## De quantas em quantas chamas a lava borbulha.
+const BUBBLE_EVERY := 4
 
 var _last_drop_tick := 0
+var _dropped := 0
 
 
 func _ready() -> void:
@@ -23,6 +29,9 @@ func _physics_process(delta: float) -> void:
 		return
 	_last_drop_tick = Clock.tick
 	_drop_fire(FloorEffects.of(self))
+	if _dropped % BUBBLE_EVERY == 0:
+		Sfx.play(&"lava_bubble", self)
+	_dropped += 1
 
 
 ## Põe uma chama onde ele está. As de baixo ficam na frente das de cima.

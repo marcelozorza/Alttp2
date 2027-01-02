@@ -1,99 +1,111 @@
 class_name DrillMole
 extends Boss
-## Chefe da Mina Funda, a dungeon 7 (2026-12-04): a toupeira gigante de broca,
-## de capacete de mineiro. É o exame da guia retrátil.
+## Chefe da Mina Funda, a dungeon 7: a toupeira gigante de broca, de capacete de
+## mineiro. É o exame da guia retrátil. A luta é a que Marcelo desenhou em 2026-12-27, no lugar
+## da de 2026-12-04, em que ela se agarrava à parede atrás de um fosso.
 ##
-## O ciclo: ela se enterra, e um monte de terra corre debaixo do chão atrás
-## do Giorgino. O monte treme e pisca em amarelo, e ela sai do chão com a
-## broca, ferindo quem estiver em cima (o pulo da mola escapa). Enterra-se de
-## novo e reaparece agarrada a uma parede da sala, acima do fosso de buraco,
-## fora do alcance da espada. De lá derruba pedras do teto sobre o Giorgino,
-## com a sombra no chão de aviso. Se ninguém a tira de lá, ela volta para
-## debaixo do chão e o ciclo recomeça.
+## A sala é toda de terra. Ela cava o tempo todo atrás do Giorgino, só com o capacete de fora,
+## e enterrada nada a fere. Quando o alcança, ela para e o capacete sobe, o tempo de ele
+## sair dali andando ou pulando. Aí ela põe meio corpo para fora, dá uma patada em volta e
+## torna a descer.
 ##
-## A guia presa no capacete a arranca da parede: ela voa até o meio da sala e
-## fica tonta, de olhos em xis, e só aí a espada fere. Cada vez que fica
-## tonta, ela aguenta no máximo stun_damage_cap de dano e se enterra de novo,
-## então a vida dá de 3 a 4 ciclos. Fogo e bomba não a ferem.
+## O que a abre está na sala, e não nela: três manivelas, uma no meio de cada parede sem porta
+## (mechanics/wall_crank.gd). A guia presa numa delas solta do teto uma pedra enorme, que cai
+## na cabeça dela onde ela estiver (enemies/boulder.gd). Ela salta da terra, cai de barriga
+## para cima, e só então apanha, no máximo fall_damage_cap de cada vez. Depois se vira, cava
+## outra vez e corre mais. A vida dá cinco quedas para quem aproveita bem cada uma.
 ##
-## A guia (items/leash.gd) prende em estacas: no capacete dela, enquanto está
-## agarrada, há uma estaca invisível (objects/stake.gd). Quando a guia começa
-## o puxão nela, a toupeira desliga a guia antes que o Giorgino saia do lugar
-## e é ela quem vem.
+## Quem passa mais de um segundo batendo nela caída leva o golpe de quem cola no chefe
+## (enemies/cling.gd): ela varre em volta com as garras, ainda de barriga para cima, e só depois
+## se vira.
+##
+## Até a primeira manivela, cada golpe que ela rebate, e cada patada, solta um fio de
+## centelhas até elas.
 
-enum Phase { DORMANT, DIG, TUNNEL, WARN, ERUPT, CLING, YANK, DIZZY, DEAD }
+enum Phase { DORMANT, SINK, CHASE, WARN, SWIPE, FLUNG, BELLY, SNAP_WINDUP, SNAP, ROLL }
+
+## As fases em que ela está de barriga para cima e apanha.
+const FALLEN: Array[Phase] = [Phase.BELLY, Phase.SNAP_WINDUP, Phase.SNAP]
 
 const MOUND := preload("res://art/mole_mound.res")
 const FURROW := preload("res://art/mole_furrow.res")
-const ROCK := preload("res://art/falling_rock.res")
-## Tamanho da estaca do capacete, que a ponta da guia toca.
-const HOOK_SIZE := Vector2(30.0, 30.0)
-## Altura do capacete acima da origem, para o desenho da guia no puxão.
-const HELMET_HEIGHT := 56.0
-## Altura do peito, de onde sai o entulho da parede em que ela se agarra.
-const CHEST_HEIGHT := 26.0
-## Ticks da pedra caindo do teto, com a sombra crescendo.
-const ROCK_TICKS := 48
-const ROCK_RADIUS := 16.0
-## Raio em que a saída da broca fere.
-const ERUPT_RADIUS := 34.0
-## Vezes que ela sai do chão atrás do Giorgino antes de subir na parede.
-const ERUPTIONS_PER_CYCLE := 2
+## Até onde as garras vão na patada, para os lados e em altura, a partir de quanto o meio da
+## volta fica acima dos pés dela, e o primeiro e o último tick em que ferem.
+const SWIPE_REACH := Vector2(46.0, 38.0)
+const SWIPE_MIDDLE := Vector2(0.0, -8.0)
+const SWIPE_FROM := 8
+const SWIPE_UNTIL := 13
+const SWIPE_TICKS := 20
+## Ticks do mergulho que a patada já fez, porque dela a toupeira sai com meio corpo na terra.
+const SUNK_BY_SWIPE := 12
+## A distância dele em que ela para e avisa.
+const STRIKE_REACH := 22.0
+## Ticks do salto para fora da terra, e o tick dele em que ela cai de costas, e ticks de se
+## virar e mergulhar.
+const FLUNG_TICKS := 21
+const FLUNG_DOWN := 15
+const ROLL_TICKS := 27
+## De quantos em quantos ticks o som da corrida debaixo do chão recomeça: metade dele, para uma
+## volta entrar enquanto a outra some.
+const TUNNEL_TICKS := 24
 ## Quanto o monte anda entre um pedaço e outro da terra que ele revira.
 const FURROW_STEP := 9.0
-## Ticks da descida que já passaram quando ela afunda do buraco em que está, e
-## não de pé no chão.
-const SUNK_TICKS := 9
+## Distância, em pixels, do monte até a parede.
+const EDGE_ROOM := 17.0
+## O capacete, a partir do chão, de onde saem as centelhas.
+const HELMET := Vector2(0.0, -14.0)
+## A lanterna dele, a luz principal da sala: cor, alcance, em quantos ticks ela chega ao alcance
+## todo e onde ela está com meio corpo para fora e com a toupeira caída.
+const LAMP_COLOR := Color(1.0, 0.80, 0.46)
+const LAMP_REACH := 104.0
+const LAMP_TICKS := 14.0
+## A quantos ticks do fim do levantar ela se acende no desenho.
+const LAMP_LEFT := 16
+const LAMP_OUT := Vector2(0.0, -34.0)
+const LAMP_DOWN := Vector2(0.0, -6.0)
+## Ticks entre uma vez e outra em que ela aponta as manivelas.
+const POINT_TICKS := 90
 
 @export_group("Toupeira")
-## Velocidade do monte de terra debaixo do chão, em pixels por segundo.
-@export_range(10.0, 400.0, 1.0) var tunnel_speed := 120.0
-## Segundos correndo debaixo do chão antes do aviso.
-@export_range(0.2, 5.0, 0.1) var tunnel_time := 1.6
-## Segundos do aviso, com o monte tremendo no lugar.
-@export_range(0.1, 3.0, 0.05) var warn_time := 0.6
-## Segundos fora do chão depois de sair com a broca.
-@export_range(0.1, 3.0, 0.05) var erupt_time := 0.7
-## Segundos se enterrando.
-@export_range(0.1, 3.0, 0.05) var dig_time := 0.5
-## Segundos agarrada à parede antes de desistir e se enterrar.
-@export_range(1.0, 20.0, 0.5) var cling_time := 8.0
-## Segundos entre uma pedra e outra, agarrada.
-@export_range(0.3, 5.0, 0.1) var rock_interval := 1.3
-## Segundos do voo da parede até o meio da sala, puxada pela guia.
-@export_range(0.1, 2.0, 0.05) var yank_time := 0.45
-## Segundos tonta, quando a espada fere.
-@export_range(0.5, 10.0, 0.5) var dizzy_time := 4.0
-## Dano máximo por vez que fica tonta.
-@export_range(1, 60, 1) var stun_damage_cap := 5
-## Dano da broca saindo do chão e das pedras.
-@export_range(1, 10, 1) var erupt_damage := 2
-@export_range(1, 10, 1) var rock_damage := 2
+## Velocidade do monte debaixo do chão, em pixels por segundo, e quanto ela cresce a cada
+## queda.
+@export_range(10.0, 400.0, 1.0) var tunnel_speed := 185.0
+@export_range(0.0, 100.0, 1.0) var speed_step := 16.0
+## Quanto a velocidade dela pode mudar num segundo. É o que a faz passar do ponto quando ele
+## vira de repente.
+@export_range(50.0, 4000.0, 10.0) var steering := 700.0
+## Segundos do aviso, com o capacete subindo.
+@export_range(0.1, 3.0, 0.05) var warn_time := 0.45
+## Segundos enterrada, depois da patada, antes de correr de novo.
+@export_range(0.1, 3.0, 0.05) var sink_time := 0.6
+## Segundos de barriga para cima.
+@export_range(0.5, 10.0, 0.1) var belly_time := 4.0
+## Dano máximo de cada queda.
+@export_range(1, 60, 1) var fall_damage_cap := 6
+## Dano da patada.
+@export_range(1, 10, 1) var swipe_damage := 2
 
 var _phase := Phase.DORMANT
 var _phase_tick := 0
-var _eruptions := 0
-var _stun_damage := 0
-var _wall_spot := Vector2.ZERO
-## Lado da parede em que ela está agarrada: a direção da sala para a parede.
-var _wall_side := Vector2.UP
-var _yank_from := Vector2.ZERO
-var _yank_to := Vector2.ZERO
-var _last_rock_tick := 0
-var _spot_index := 0
-var _hook: Stake
+## Quantas pedras já caíram nela nesta luta, e o dano levado desde a última.
+var _falls := 0
+var _fall_damage := 0
+var _belly_tick := 0
+var _run := Vector2.ZERO
+var _boulder: Boulder
 var _furrow_spot := Vector2.INF
 var _furrows := 0
-## De onde ela se enterrou: do buraco, da parede ou de pé no chão.
-var _dug_from := Phase.DORMANT
+## O lado para onde o monte corre, e para onde ela dá a patada.
+var _heading := Vector2.RIGHT
+## Ticks do mergulho de agora que não se veem, porque ela já estava meio enterrada.
+var _sunk := 0
+var _point_tick := -POINT_TICKS
+var _lamp: Lighting.Source
 
 
 func _ready() -> void:
 	super()
-	_hook = Stake.new()
-	_hook.add_child(BoxShape.make(HOOK_SIZE))
-	add_child(_hook)
-	_set_hook(false)
+	_lamp = Lighting.add(self, 0.0, LAMP_COLOR, 0.0, LAMP_OUT)
 
 
 func reset() -> void:
@@ -101,102 +113,185 @@ func reset() -> void:
 	if _defeated:
 		return
 	FallingHazard.clear(get_tree())
-	_eruptions = 0
-	_spot_index = 0
+	_falls = 0
+	_boulder = null
+	WallCrank.lock_all(self)
+	for crank: WallCrank in WallCrank.all(self):
+		if not crank.turned.is_connected(_on_crank_turned):
+			crank.turned.connect(_on_crank_turned)
 	_set_phase(Phase.DORMANT)
-	_set_solid(true)
-	_set_hook(false)
 
 
-func is_dizzy() -> bool:
-	return _phase == Phase.DIZZY
+## Verdadeiro de barriga para cima, quando ela apanha.
+func is_down() -> bool:
+	return _phase in FALLEN
 
 
-## Verdadeiro enquanto ela está agarrada à parede, à espera da guia.
-func is_clinging() -> bool:
-	return _phase == Phase.CLING
-
-
-## Agarrada ou enterrada, nada a fere. Tonta, só a espada fere, até o limite
-## de dano da vez. Fogo e bomba só a fazem piscar em cinza.
+## Só de barriga para cima ela apanha, até o limite da queda.
 func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
-	if _phase == Phase.DEAD or _defeated:
+	if _defeated:
 		return
-	if _phase != Phase.DIZZY or kind != Hit.Kind.SWORD:
+	if not is_down():
+		_refuse()
+		_point_at_cranks()
+		return
+	if _is_spent():
 		_refuse()
 		return
-	var damage := mini(amount * sword_factor, stun_damage_cap - _stun_damage)
-	_stun_damage += damage
-	_take_damage(damage, kind)
-	if health > 0 and _stun_damage >= stun_damage_cap:
-		_dig()
+	_fall_damage += _take_capped(amount, kind, _fall_damage, fall_damage_cap)
+	if health > 0 and _is_spent() and _phase == Phase.BELLY:
+		_roll_over()
 
 
-func _physics_process(_delta: float) -> void:
-	if _phase == Phase.DEAD or _defeated:
+## Verdadeiro quando ela já levou tudo o que aceita numa queda.
+func _is_spent() -> bool:
+	return _fall_damage >= fall_damage_cap
+
+
+## A pedra cai em cima dela.
+func crush() -> void:
+	if _defeated:
+		return
+	_boulder = null
+	_falls += 1
+	_fall_damage = 0
+	_run = Vector2.ZERO
+	Sfx.play(&"yank", self)
+	_set_phase(Phase.FLUNG)
+
+
+## Mostra, sem texto, onde está o que a abre. Quem já descobriu não precisa mais.
+func _point_at_cranks() -> void:
+	if _falls == 0 and not _boulder and Clock.tick - _point_tick >= POINT_TICKS:
+		_point_tick = Clock.tick
+		WallCrank.point_from(self, global_position + HELMET)
+
+
+func _on_crank_turned() -> void:
+	if not _defeated and visible:
+		_boulder = Boulder.drop_on(self)
+
+
+func _physics_process(delta: float) -> void:
+	if _defeated:
 		return
 	var elapsed := Clock.tick - _phase_tick
 	match _phase:
 		Phase.DORMANT:
+			if elapsed == GameMath.ticks(wake_time) - WAKE_LEAD:
+				Sfx.play(wake_sound, self)
 			if elapsed >= GameMath.ticks(wake_time):
-				Sfx.play(&"boss_wake", self)
-				_dig()
-		Phase.DIG:
-			if elapsed >= GameMath.ticks(dig_time):
-				_set_phase(Phase.TUNNEL)
-		Phase.TUNNEL:
-			_tunnel(elapsed)
+				_sink()
+		Phase.SINK:
+			if elapsed >= GameMath.ticks(sink_time):
+				_set_phase(Phase.CHASE)
+		Phase.CHASE:
+			_chase(elapsed, delta)
 		Phase.WARN:
-			if elapsed >= GameMath.ticks(warn_time):
-				_erupt()
-		Phase.ERUPT:
-			if elapsed >= GameMath.ticks(erupt_time):
-				_dig()
-		Phase.CLING:
-			_cling(elapsed)
-		Phase.YANK:
-			_advance_yank(elapsed)
-		Phase.DIZZY:
-			if elapsed >= GameMath.ticks(dizzy_time):
-				_dig()
+			if elapsed >= GameMath.ticks(warn_time) and not _is_doomed():
+				_swipe()
+		Phase.SWIPE:
+			if elapsed >= SWIPE_FROM and elapsed <= SWIPE_UNTIL:
+				_rake()
+			if elapsed >= SWIPE_TICKS:
+				_point_at_cranks()
+				_sink(SUNK_BY_SWIPE)
+		Phase.FLUNG:
+			if elapsed == FLUNG_DOWN:
+				_land_on_back()
+			if elapsed >= FLUNG_TICKS:
+				_belly_tick = Clock.tick
+				_set_phase(Phase.BELLY)
+		Phase.BELLY:
+			_bar_again()
+			if _is_fed_up():
+				_warn_snap()
+				_set_phase(Phase.SNAP_WINDUP)
+			elif Clock.tick - _belly_tick >= GameMath.ticks(belly_time):
+				_roll_over()
+		Phase.SNAP_WINDUP:
+			_face_player()
+			if elapsed >= GameMath.ticks(Cling.WARNING):
+				_snap()
+				_set_phase(Phase.SNAP)
+		Phase.SNAP:
+			_keep_player_in()
+			if elapsed >= SNAP_TICKS:
+				if _is_spent():
+					_roll_over()
+				else:
+					_set_phase(Phase.BELLY)
+		Phase.ROLL:
+			if elapsed >= ROLL_TICKS:
+				_dig_in()
 	_update_visuals()
 
 
+## Troca de fase. Só dormindo e caída ela barra o caminho.
 func _set_phase(phase: Phase) -> void:
+	var fallen := is_down()
 	_phase = phase
 	_phase_tick = Clock.tick
+	if phase != Phase.BELLY:
+		_cling.reset()
+	if phase == Phase.CHASE:
+		_heading = _to_player()
+	if phase == Phase.DORMANT:
+		collision_layer = Layers.SCENERY
+	elif not (fallen and is_down()):
+		_let_pass()
 
 
-## Some debaixo do chão, ou para dentro da parede em que está agarrada.
-func _dig() -> void:
+## Some debaixo do chão, de pé ou depois da patada. As manivelas voltam a funcionar.
+func _sink(sunk := 0) -> void:
+	_sunk = sunk
 	Sfx.play(&"burrow", self)
-	_set_solid(false)
-	_set_hook(false)
-	_dug_from = _phase
-	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8, CHEST_HEIGHT if _phase == Phase.CLING else 0.0)
-	_set_phase(Phase.DIG)
+	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8)
+	if not _boulder:
+		WallCrank.arm(self)
+	_set_phase(Phase.SINK)
 
 
-## Joga pedaços do chão em volta dela. height é a altura de onde eles saem, e a
-## poeira de veil cobre quem está ali.
-func _throw_dirt(counts: Dictionary, puffs: int, force: float, height := 0.0, veil := true) -> void:
-	Debris.spout(self, global_position, counts, puffs, force, height, veil)
+## Já virada e enterrada, ela corre.
+func _dig_in() -> void:
+	WallCrank.arm(self)
+	_set_phase(Phase.CHASE)
 
 
-## Debaixo do chão, o monte corre atrás do Giorgino. Depois de algumas saídas
-## com a broca, vai para uma parede.
-func _tunnel(elapsed: int) -> void:
-	if _eruptions >= ERUPTIONS_PER_CYCLE:
-		_go_to_wall()
-		return
-	var target := global_position + _to_player()
-	var step := tunnel_speed * SPEED_SCALE / Engine.physics_ticks_per_second
-	global_position = _clamp_floor(global_position.move_toward(target, step))
+## Joga pedaços do chão em volta dela. A poeira sobe por trás, para não tapar o Giorgino, que
+## está ao lado.
+func _throw_dirt(counts: Dictionary, puffs: int, force: float) -> void:
+	Debris.spout(self, global_position, counts, puffs, force, 0.0, false)
+
+
+## Corre atrás do Giorgino debaixo do chão, e para embaixo dele. Com ele no ar, ela só segue.
+func _chase(elapsed: int, delta: float) -> void:
+	if elapsed % TUNNEL_TICKS == 1:
+		Sfx.play(&"tunnel", self)
+	var player := Player.find(get_tree())
+	var gap := _to_player()
+	var wanted := gap.normalized() * _speed()
+	if not player or _is_doomed():
+		wanted = Vector2.ZERO
+	_run = _run.move_toward(wanted, steering * SPEED_SCALE * delta)
+	if _run.length() > 1.0:
+		_heading = _run
+	global_position = _clamp_floor(global_position + _run * delta)
 	if global_position.distance_to(_furrow_spot) >= FURROW_STEP:
 		_turn_soil()
-	if elapsed >= GameMath.ticks(tunnel_time):
-		Sfx.play(&"drill_warn", self)
+	if player and not player.is_airborne() and _to_player().length() <= STRIKE_REACH:
+		_run = Vector2.ZERO
+		Sfx.play(warning_sound, self)
 		_set_phase(Phase.WARN)
+
+
+func _speed() -> float:
+	return (tunnel_speed + speed_step * _falls) * SPEED_SCALE
+
+
+## Com a pedra quase nela, ela para e olha para cima.
+func _is_doomed() -> bool:
+	return is_instance_valid(_boulder) and _boulder.is_near()
 
 
 ## Deixa a terra revirada onde o monte passou.
@@ -208,171 +303,110 @@ func _turn_soil() -> void:
 		_throw_dirt({&"small": 1}, 0, 0.6)
 
 
-## Sai do chão com a broca, ferindo quem estiver perto e no chão. A poeira sobe
-## por trás: esta é a hora de acertá-la, e ela precisa estar à vista.
-func _erupt() -> void:
-	_eruptions += 1
-	_throw_dirt({&"mid": 8, &"small": 16}, 7, 1.2, 0.0, false)
+## Põe meio corpo para fora e dá a patada.
+func _swipe() -> void:
+	_throw_dirt({&"mid": 5, &"small": 10}, 5, 1.0)
 	Sfx.play(&"drill_burst", self)
-	_set_phase(Phase.ERUPT)
-	_set_solid(true)
+	if _to_player() != Vector2.ZERO:
+		_heading = _to_player()
+	_set_phase(Phase.SWIPE)
+
+
+## As garras passam: ferem quem está em volta com os pés no chão.
+func _rake() -> void:
 	var player := Player.find(get_tree())
 	if not player or player.is_airborne():
 		return
-	var offset := player.global_position - global_position
-	if offset.length() <= ERUPT_RADIUS:
-		var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
-		player.take_hit(erupt_damage, away)
+	var gap := _to_player()
+	if ((gap - SWIPE_MIDDLE) / SWIPE_REACH).length() <= 1.0:
+		player.take_hit(swipe_damage, GameMath.away(gap))
 
 
-## Aparece agarrada a uma das paredes, num ponto acima do fosso, sem colisão
-## para o Giorgino e com a estaca do capacete ligada.
-func _go_to_wall() -> void:
-	_eruptions = 0
-	var spots := _wall_spots()
-	var spot: Array = spots[_spot_index % spots.size()]
-	_spot_index += 1
-	_wall_spot = spot[0]
-	_wall_side = spot[1]
-	global_position = _wall_spot
-	_last_rock_tick = Clock.tick
-	_throw_dirt({&"mid": 5, &"small": 10}, 6, 1.0, CHEST_HEIGHT)
-	Sfx.play(&"rock_crash", self)
-	_set_phase(Phase.CLING)
-	_set_hook(true)
+func _land_on_back() -> void:
+	Sfx.play(&"boss_slam", self)
+	Shake.start(self, 3.0)
+	_throw_dirt({&"mid": 4, &"small": 10}, 6, 0.9)
 
 
-func _cling(elapsed: int) -> void:
-	if _hooked_leash():
-		return
-	if Clock.tick - _last_rock_tick >= GameMath.ticks(rock_interval):
-		_last_rock_tick = Clock.tick
-		_drop_rock()
-	if elapsed >= GameMath.ticks(cling_time):
-		_dig()
-
-
-## Procura uma guia que acabou de prender na estaca do capacete. Em vez de puxar o
-## Giorgino, ela a arranca da parede, e começa o voo até o meio da sala.
-func _hooked_leash() -> bool:
-	for node: Node in get_tree().get_nodes_in_group(Leash.GROUP):
-		var leash := node as Leash
-		if not leash or not leash.is_pulling() or leash.is_queued_for_deletion():
-			continue
-		var toward := global_position - leash.player.global_position
-		if toward.normalized().dot(leash.direction) < 0.6:
-			continue
-		_start_yank(leash)
-		return true
-	return false
-
-
-func _start_yank(leash: Leash) -> void:
-	Sfx.play(&"yank", self)
-	_set_hook(false)
-	FallingHazard.clear(get_tree())
-	leash.haul(self, Vector2(0.0, -HELMET_HEIGHT), GameMath.ticks(yank_time))
-	var player := leash.player.global_position
-	_yank_from = global_position
-	_yank_to = arena.get_center() + Vector2(0.0, 24.0)
-	if _yank_to.distance_to(player) < 64.0:
-		var side := signf(_yank_to.x - player.x)
-		_yank_to.x += (side if side != 0.0 else 1.0) * 72.0
-	_set_phase(Phase.YANK)
-
-
-func _advance_yank(elapsed: int) -> void:
-	var t := clampf(float(elapsed) / GameMath.ticks(yank_time), 0.0, 1.0)
-	global_position = _yank_from.lerp(_yank_to, 1.0 - (1.0 - t) * (1.0 - t))
-	if t >= 1.0:
-		Sfx.play(&"boss_slam", self)
-		_throw_dirt({&"small": 8}, 6, 0.9)
-		_stun_damage = 0
-		_set_solid(true)
-		_set_phase(Phase.DIZZY)
-
-
-## Uma pedra cai do teto onde o Giorgino está agora.
-func _drop_rock() -> void:
-	var player := Player.find(get_tree())
-	if player:
-		var at := player.global_position
-		FallingHazard.drop(self, at, ROCK, ROCK_TICKS, ROCK_RADIUS, rock_damage, true)
+## Vira de bruços e mergulha na terra.
+func _roll_over() -> void:
+	Sfx.play(&"burrow", self)
+	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8)
+	_set_phase(Phase.ROLL)
 
 
 func _die() -> void:
 	FallingHazard.clear(get_tree())
+	WallCrank.lock_all(self)
+	_shine(false)
 	super()
 
 
-## Pontos de agarrar: no meio de cada parede, acima do fosso. Cada um com a
-## direção da sala para a parede. A origem fica nos pés do desenho.
-func _wall_spots() -> Array:
-	var tile := float(ChapterMap.TILE)
-	var top := arena.position.y + tile
-	var left := arena.position.x + tile * 0.5
-	var right := arena.end.x - tile * 0.5
-	var middle := arena.get_center()
-	return [
-		[Vector2(middle.x - tile * 4.0, top), Vector2.UP],
-		[Vector2(left, middle.y + tile * 0.5), Vector2.LEFT],
-		[Vector2(middle.x + tile * 3.0, top), Vector2.UP],
-		[Vector2(right, middle.y + tile * 0.5), Vector2.RIGHT],
-	]
-
-
-## Segura o monte no chão da sala, longe do fosso junto das paredes.
+## Segura o monte no chão da sala.
 func _clamp_floor(point: Vector2) -> Vector2:
-	var inner := arena.grow(-float(ChapterMap.TILE) * 1.5)
+	var inner := arena.grow(-EDGE_ROOM)
 	return point.clamp(inner.position, inner.end)
 
 
-func _set_hook(active: bool) -> void:
-	if not _hook:
+## A lanterna acende quando ela acorda e a segue, também debaixo da terra.
+func _shine(lit: bool) -> void:
+	if not _lamp:
 		return
-	_hook.collision_layer = Layers.SCENERY if active else 0
-	var offset := Vector2(0.0, -HOOK_SIZE.y / 2.0)
-	if _wall_side == Vector2.LEFT:
-		offset = Vector2(8.0, -4.0)
-	elif _wall_side == Vector2.RIGHT:
-		offset = Vector2(-8.0, -4.0)
-	_hook.position = offset
+	_lamp.radius = move_toward(_lamp.radius, LAMP_REACH if lit else 0.0, LAMP_REACH / LAMP_TICKS)
+	match _phase:
+		Phase.DORMANT, Phase.SWIPE:
+			_lamp.at = LAMP_OUT
+		Phase.FLUNG, Phase.BELLY, Phase.SNAP_WINDUP, Phase.SNAP:
+			_lamp.at = LAMP_DOWN
+		_:
+			_lamp.at = HELMET
 
 
 func _sheet_now() -> SpriteSheet:
-	return MOUND if _phase == Phase.TUNNEL or _phase == Phase.WARN else core_sheet
+	return MOUND if _phase == Phase.CHASE or _phase == Phase.WARN else core_sheet
 
 
-## A sequência de cada fase. Debaixo do chão, só o monte de terra aparece.
+## A sequência de cada fase. Debaixo do chão, só o monte com o capacete aparece.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
 	var left := SpriteSheet.ENDLESS
 	var clip := &"idle"
 	var look := _to_player()
+	var wakes := true
 	match _phase:
 		Phase.DORMANT:
 			clip = &"rest"
 			left = GameMath.ticks(wake_time) - elapsed
 			if left == core_sheet.exit_ticks(clip):
 				_stir()
-		Phase.DIG:
+			wakes = left <= LAMP_LEFT
+		Phase.SINK:
 			clip = &"sink"
-			if _dug_from == Phase.ERUPT:
-				elapsed += SUNK_TICKS
-		Phase.TUNNEL:
+			elapsed += _sunk
+		Phase.CHASE:
 			clip = &"mound"
+			look = _heading
+			if _is_doomed():
+				clip = &"warn"
 		Phase.WARN:
 			clip = &"warn"
-		Phase.ERUPT:
-			clip = &"burst"
-			if elapsed >= core_sheet.duration(&"burst_down"):
-				clip = &"dig"
-		Phase.CLING, Phase.YANK:
-			clip = &"cling"
-		Phase.DIZZY:
-			clip = &"dizzy"
-	art.dizzy = _phase == Phase.DIZZY
-	art.bar_shown = _sheet_now() == core_sheet
-	# Da parede, ela some para dentro da poeira.
-	art.visible = _phase != Phase.DIG or _dug_from != Phase.CLING
-	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase == Phase.WARN)
+			look = _heading
+		Phase.SWIPE:
+			clip = &"swipe"
+			look = _heading
+		Phase.FLUNG:
+			clip = &"flung"
+		Phase.BELLY:
+			clip = &"belly"
+			elapsed = Clock.tick - _belly_tick
+		Phase.SNAP_WINDUP:
+			clip = &"snap_windup"
+			look = _drawn_look
+		Phase.SNAP:
+			clip = &"snap"
+			look = _drawn_look
+		Phase.ROLL:
+			clip = &"roll"
+	_shine(wakes)
+	art.bar_shown = _sheet_now() != MOUND
+	_show(clip, look, elapsed, left, Hit.NO_FLASH, _phase in [Phase.WARN, Phase.SNAP_WINDUP])

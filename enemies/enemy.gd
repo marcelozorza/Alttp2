@@ -13,7 +13,7 @@ extends Creature
 ##
 ## Três jeitos mudam o padrão sem mudar o ciclo: quem voa (hover) sobe e
 ## desce no ar com a sombra no chão, quem tem vaivém (weave) se aproxima em
-## ziguezague, e quem tem raiz (rooted) não sai do lugar, morde quem chega
+## ziguezague, e quem tem raiz (rooted) não sai do lugar, dá o bote em quem chega
 ## perto e volta ao ponto inicial.
 ##
 ## A massa decide o resto pela física. O ugly arremessa o personagem no bote e
@@ -28,8 +28,15 @@ enum State { IDLE, APPROACH, WINDUP, LUNGE, RECOVER, THROW_WINDUP, THROW_RECOVER
 ## Velocidade angular do vaivém, em radianos por tick.
 const WEAVE_RATE := 0.2
 ## Quanto da distância até o ponto inicial o inimigo com raiz recupera por
-## segundo.
+## segundo, e com que velocidade máxima, em pixels por segundo. Depois do bote ele volta
+## devagar, e é a hora de bater nele.
 const ROOT_PULL := 16.0
+const ROOT_SPEED := 140.0
+## A que distância do ponto inicial, em pixels, ele já pode dar outro bote.
+const ROOT_SLACK := 4.0
+## Quanto da frente de quem tem raiz tem de ser chão durante o bote. Antes da beira de um buraco
+## ele para.
+const ROOT_STEP := 16.0
 ## Quanto o último golpe joga o desenho de quem tem massa 1, em pixels, e entre que
 ## limites isso fica para os leves e os pesados.
 const LAST_PUSH := 10.0
@@ -71,6 +78,11 @@ const PUSH_RANGE := Vector2(4.0, 16.0)
 ## Pedido de Marcelo em 2026-11-06 para o tatu de pedra.
 @export var contact_damage := false
 
+@export_group("Voz")
+## Som do aviso, em audio/sfx/. Cada bicho tem o seu, e o jogador sabe quem vai atacar mesmo
+## olhando para outro lado. Quem não prepara bote nem granada fica sem.
+@export var warning_sound := &""
+
 @export_group("Granada")
 ## Granada que ele joga de longe. Vazio, ele não joga nada.
 @export var grenade_scene: PackedScene
@@ -98,14 +110,17 @@ var _approach_direction := Vector2.ZERO
 var _lunge_direction := Vector2.ZERO
 var _look_direction := Vector2.DOWN
 var _lunge_landed := false
-## Tick até o qual o atordoamento do osso bumerangue segura o inimigo parado.
+## Tick até o qual o atordoamento do frisbee segura o inimigo parado.
 var _stun_until_tick := -1000
 var _next_throw_tick := 0
+
+## Por onde ele chega ao Giorgino.
+@onready var _pursuit := Pursuit.new(self, _base)
 
 
 func _ready() -> void:
 	# Camada dos inimigos comuns, por cima da qual o personagem pula.
-	collision_layer = Layers.ENEMY
+	collision_layer = Layers.ENEMY | (0 if walk_speed > 0.0 else Layers.ANCHORED)
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	health = max_health
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
@@ -123,7 +138,7 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 		_enter(State.STAGGER)
 
 
-## Atordoa sem dano por alguns segundos: o osso bumerangue e a guia
+## Atordoa sem dano por alguns segundos: o frisbee e a guia
 ## retrátil (2026-12-04). O inimigo fica parado no quadro de golpe, com um
 ## tom azulado.
 func stun(seconds: float) -> void:
@@ -135,7 +150,7 @@ func stun(seconds: float) -> void:
 	_enter(State.STAGGER)
 
 
-## Diz se o inimigo está atordoado pelo osso bumerangue.
+## Diz se o inimigo está atordoado pelo frisbee.
 func is_stunned() -> bool:
 	return _state == State.STAGGER and Clock.tick < _stun_until_tick
 
@@ -147,6 +162,7 @@ func reset() -> void:
 	visible = true
 	_set_solid(true)
 	_next_throw_tick = Clock.tick + GameMath.ticks(first_throw_delay)
+	_pursuit.forget()
 	_enter(State.IDLE)
 
 
@@ -156,6 +172,7 @@ func call_back() -> void:
 	appear()
 	global_position = _home
 	velocity = Vector2.ZERO
+	_pursuit.forget()
 	_enter(State.IDLE)
 	appear()
 
@@ -180,6 +197,11 @@ func is_dead() -> bool:
 	return _state == State.DEAD
 
 
+## Onde ele nasceu, para onde volta quando não alcança o Giorgino.
+func home() -> Vector2:
+	return _home
+
+
 ## Liga ou desliga o inimigo quando o personagem entra ou sai da sala dele.
 ## Nos dois casos ele volta ao ponto inicial. Desligado, ele não bloqueia nada.
 func set_active(active: bool) -> void:
@@ -199,7 +221,7 @@ func _physics_process(delta: float) -> void:
 			_:
 				velocity = velocity.move_toward(Vector2.ZERO, friction * delta)
 		if rooted and _state != State.LUNGE:
-			velocity = (_home - global_position) * ROOT_PULL
+			velocity = ((_home - global_position) * ROOT_PULL).limit_length(ROOT_SPEED)
 		move_with_impacts()
 		if _state == State.LUNGE and not _lunge_landed:
 			_check_lunge_hit()
@@ -223,12 +245,15 @@ func _update_state() -> void:
 			if in_sight:
 				_enter(State.APPROACH)
 		State.APPROACH:
-			_approach_direction = GameMath.snap_8(to_player)
-			_look_direction = _approach_direction
+			_approach_direction = _pursuit.heading(to_player) if walk_speed > 0.0 else Vector2.ZERO
+			var moving := _approach_direction != Vector2.ZERO
+			_look_direction = turned(_look_direction, _approach_direction if moving else to_player)
 			if not in_sight:
 				_enter(State.IDLE)
-			elif to_player.length() <= attack_range and not contact_damage:
-				_lunge_direction = _approach_direction
+			elif _can_lunge(to_player):
+				_look_direction = GameMath.snap_8(to_player)
+				# Quem tem raiz não se ajeita antes do bote, então mira direto nele.
+				_lunge_direction = to_player.normalized() if rooted else _look_direction
 				_enter(State.WINDUP)
 			elif _can_throw(to_player.length()):
 				_enter(State.THROW_WINDUP)
@@ -238,7 +263,7 @@ func _update_state() -> void:
 				velocity = _lunge_direction * lunge_speed * SPEED_SCALE
 				_enter(State.LUNGE)
 		State.LUNGE:
-			if over:
+			if over or (rooted and not _pursuit.stays_firm(_lunge_direction * ROOT_STEP)):
 				_enter(State.RECOVER)
 		State.THROW_WINDUP:
 			_look_direction = GameMath.snap_8(to_player)
@@ -305,7 +330,16 @@ func _check_lunge_hit() -> void:
 func _check_contact_hit() -> void:
 	var target := _player_in_reach()
 	if target:
-		target.take_hit(damage, _approach_direction)
+		target.take_hit(damage, GameMath.snap_8(_to_player()))
+
+
+## Dá o bote só quem não machuca ao encostar, de perto e com o caminho livre.
+func _can_lunge(to_player: Vector2) -> bool:
+	if contact_damage or to_player.length() > attack_range:
+		return false
+	if rooted and global_position.distance_to(_home) > ROOT_SLACK:
+		return false
+	return _pursuit.is_clear(to_player)
 
 
 ## Joga só quem tem granada, depois da espera desde a última, longe o bastante
@@ -329,15 +363,16 @@ func _throw(target: Vector2) -> void:
 	grenade.launch(global_position, art.top_height() - art.position.y, target)
 
 
-## Troca de estado. A preparação do bote e da granada e o bote têm som, para
-## o jogador ouvir o aviso mesmo olhando para outro lado.
+## Troca de estado. A preparação do bote e da granada e o bote têm som.
 func _enter(state: State) -> void:
 	if state != _state:
 		match state:
 			State.WINDUP, State.THROW_WINDUP:
-				Sfx.play(&"enemy_windup", self)
+				Sfx.play(warning_sound, self)
 			State.LUNGE:
 				Sfx.play(&"enemy_lunge", self)
+		if _state == State.APPROACH:
+			_pursuit.pause()
 	_state = state
 	_state_tick = Clock.tick
 
@@ -367,7 +402,7 @@ func _free_path(toward: Vector2) -> Vector2:
 
 
 ## Escolhe a sequência e o clarão de cada estado: amarelo piscando na
-## preparação, mais escuro parado depois de atacar e azulado preso pelo osso.
+## preparação, mais escuro parado depois de atacar e azulado preso pelo frisbee.
 func _update_visuals() -> void:
 	if _state == State.DEAD:
 		return

@@ -28,6 +28,10 @@ const REACH_MARGIN := Vector2(8.0, 8.0)
 ## Godot não move quem começa o passo dentro de algo: ele ficava colado, apanhando, sem
 ## andar para lado nenhum, até o inimigo sair.
 const ELBOW_ROOM := 0.25
+## Quanto quem ela encara precisa passar da divisa entre duas das 8 direções para o
+## desenho virar, em radianos. Quem anda na divisa vai de um lado ao outro dela a cada
+## tick, e o desenho trocava de lado dezenas de vezes por segundo (2026-12-24).
+const TURN_SLACK := 0.12
 
 @export_group("Vida")
 ## Pontos de vida.
@@ -125,6 +129,13 @@ func _player_in_reach(dodged_in_air := true) -> Player:
 		if player and not (dodged_in_air and player.is_airborne()):
 			return player
 	return null
+
+
+## Para onde o desenho olha depois de ver toward: fica em look até ele passar bem da divisa.
+static func turned(look: Vector2, toward: Vector2) -> Vector2:
+	if absf(look.angle_to(toward)) <= PI / 8.0 + TURN_SLACK:
+		return look
+	return GameMath.snap_8(toward)
 
 
 func _to_player() -> Vector2:

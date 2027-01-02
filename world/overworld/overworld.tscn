@@ -54,11 +54,9 @@ script = ExtResource("3_hud")
 show_bar = true
 
 [node name="PauseMenu" parent="." instance=ExtResource("4_pause_menu")]
-exit_text = "Menu principal"
 exit_to_title = true
 
 [node name="DefeatScreen" parent="." instance=ExtResource("5_defeat_screen")]
-exit_text = "Menu principal"
 exit_to_title = true
 
 [node name="ItemMenu" parent="." instance=ExtResource("6_item_menu")]

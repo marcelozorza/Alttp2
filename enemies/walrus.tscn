@@ -10,6 +10,7 @@ size = Vector2(36, 16)
 [node name="Walrus" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+warning_sound = &"walrus_grunt"
 mass = 3.0
 restitution = 0.4
 friction = 1400.0

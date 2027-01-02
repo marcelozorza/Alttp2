@@ -16,9 +16,20 @@ extends Boss
 ## com a mola, e a investida em linha reta. O ritmo fica nos parâmetros da
 ## cena.
 
+## Ticks do aviso da investida em que a pata da frente raspa o chão, os mesmos do som dele.
+const SCRAPES: Array[int] = [3, 21]
+## Onde essa pata está, a partir da origem dela, em cada lado do desenho.
+const PAW := {
+	&"scrape_down": Vector2(-7.0, 0.0),
+	&"scrape_side": Vector2(12.0, 0.0),
+	&"scrape_up": Vector2(18.0, -10.0),
+}
+
 ## Corpo preso no gelo, entre a estátua (shell_sheet) e a forma original
 ## (core_sheet).
 @export var frost_sheet: SpriteSheet
+## Folha dos cacos do gelo, que caem por cima dos de cimento.
+@export var frost_shards: SpriteSheet
 
 ## Ligado enquanto o núcleo está congelado, depois que a armadura caiu.
 var _frost := true
@@ -38,6 +49,7 @@ func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	elif Hit.is_fire(kind):
 		_frost = false
 		_hit_tick = Clock.tick
+		ShellShards.scatter(self, frost_shards)
 		Sfx.play(&"ice_melt", self)
 	else:
 		_refuse()
@@ -47,6 +59,26 @@ func _update_state() -> void:
 	super()
 	if _shell:
 		_frost = true
+
+
+func _update_visuals() -> void:
+	super()
+	if _state == State.CHARGE_WINDUP and Clock.tick - _state_tick in SCRAPES:
+		_scrape()
+
+
+## A poeira que a pata joga para trás. Como aponta para o lado contrário da investida, ela
+## também diz para onde ele vai.
+func _scrape() -> void:
+	var rubble := Chapter.theme_under(self, global_position).rubble
+	var clip := rubble.clip_for(&"scrape", _charge_direction)
+	if not rubble.clips.has(clip):
+		return
+	var paw: Vector2 = PAW[clip]
+	var flipped := clip == &"scrape_side" and _charge_direction.x < 0.0
+	if flipped:
+		paw.x = -paw.x
+	OneShot.under(art, rubble, clip, global_position + paw, flipped)
 
 
 func _exposed_sheet() -> SpriteSheet:

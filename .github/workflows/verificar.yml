@@ -66,12 +66,10 @@ jobs:
           fi
       - name: Exportar
         run: |
-          mkdir -p build
           godot --headless --path . --import > /dev/null 2>&1 || true
-          godot --headless --path . --export-release "Windows" build/giorgino.exe
-          test -s build/giorgino.exe
+          sh tools/export_windows.sh godot
       - name: Guardar o jogo
         uses: actions/upload-artifact@v4
         with:
           name: giorgino-windows
-          path: build/giorgino.exe
+          path: build/*.exe

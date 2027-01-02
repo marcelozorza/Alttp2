@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from ..sdf import Material
-from .common import beast_leg, claws, eyes, figure, fur, gait, inside, joint
+from .common import beast_leg, claws, eyes, figure, fur, inside, joint, tread
 
 TAU = math.tau
 FUR = fur("iron", -0.02, 0.06)
@@ -18,7 +18,7 @@ MOUTH = Material("red", shift=-0.20, contrast=0.3)
 TONGUE = Material("pink", shift=-0.06)
 FANG = Material("bone", shift=0.3)
 CLAW = Material("bone", shift=0.18)
-GOO = Material("magenta", gloss=0.9)
+GOO = Material("magenta", gloss=0.55, shift=-0.10)
 # Volumes do tronco, do quadril ao pescoço: altura, profundidade, tamanho e emenda.
 TRUNK = (
     (2.0, 0.0, (14.6, 11.0, 12.0), 0),
@@ -134,11 +134,34 @@ def _arm(m, side, goal, way):
     claws(m, wrist + way * 6.0, way + np.array([0, 0, 0.25]), (1, 0, 0), CLAW, gap=3.6, reach=8.6, r=2.0)
 
 
-def wolf(clip, t):
+def _goo(m, at, size, t):
+    """A gosma entre as garras, mole: os calombos rodam nela, ela achata e estica, e dois
+    pingos se formam embaixo, um de cada vez. size é quanto dela já brotou, até 1. As peças
+    ficam soltas no tronco, sem transformação própria: a mais, ela trocaria de lugar com a da
+    cabeça nas passagens (tween.py)."""
+    turn = t * TAU
+    wide = 1 + 0.09 * math.sin(turn)
+
+    def spot(x, y, z):
+        return at + size * np.array([x * wide, y / wide, z])
+
+    m.ball(at, size * np.array([10.6 * wide, 10.6 / wide, 10.4]), GOO)
+    for share, r in ((0.0, 8.6), (0.38, 6.8), (0.70, 7.8)):
+        a = turn + share * TAU
+        m.ball(spot(math.cos(a) * 6.4, math.sin(a) * 5.4, 2.4 * math.sin(a + 1.0)), size * r, GOO, blend=2.0)
+    for x, y, run in ((-7.4, -4.6, 4.0 + 5.0 * t), (6.0, -7.0, 0.6 + 2.0 * ((t + 0.5) % 1.0))):
+        m.limb(spot(x, y, 7.0), spot(x, y - run, 8.0), size * 2.4, size * 1.3, GOO, blend=2.5)
+        m.ball(spot(x, y - run - 0.6, 8.0), size * 1.9, GOO, blend=1)
+
+
+def wolf(clip, t, view, brew=1.0):
+    """brew é quanto da gosma que ele ergue já brotou."""
     turn = t * TAU
     wave = math.sin(turn)
     m = figure(1.1)
-    (lz, ll), (rz, rl), bounce, sway = gait(t, 16.0, 7.0) if clip == "walk" else ((-3, 0), (3, 0), 0, 0)
+    # A mesma conta dos outros comuns (critters.py).
+    stride = 10.0 if view == "side" else 20.0
+    (lz, ll), (rz, rl), bounce, sway = tread(t, stride, 7.0) if clip == "walk" else ((-3, 0), (3, 0), 0, 0)
     hip, lean, twist, roll = np.array([0, 40.0, 0]), 12.0, 0.0, 0.0
     mood, mouth, nod, ears = "fierce", 1.6, 0.0, -14.0
     left, right = (-32.0, 35.0, 8.0), (32.0, 35.0, 8.0)
@@ -194,7 +217,7 @@ def wolf(clip, t):
         for side, hand in ((-1, left), (1, right)):
             _arm(m, side, inside(hand, hip, turned), inside(grip, (0, 0, 0), turned))
         if ball:
-            m.ball(inside(ball, hip, turned), 13.4, GOO)
+            _goo(m, inside(ball, hip, turned), brew, t)
         with m.push((0, 51.0, 9.0), (-lean * 0.92 - 6.0 + nod, -twist * 0.8, -roll)):
             _head(m, mood, mouth, ears)
     m.pop()

@@ -1,11 +1,11 @@
 class_name ChapterRooms
 extends RefCounted
-## Salas de um capítulo: que tela pertence a que sala, a sala atual, as já
+## Salas de um capítulo: que casa pertence a que sala, a sala atual, as já
 ## visitadas, as já limpas e os atores de cada uma.
 ##
-## O mapa é dividido em telas de 20 por 10 casas. Uma sala é uma tela, ou
-## várias telas juntas (ROOMS nos dados do capítulo). Uma sala é um Rect2i em
-## unidades de tela.
+## Uma sala é um Rect2i em casas, com as paredes dela. As que estão em ROOMS, nos
+## dados do capítulo, têm o tamanho e o lugar que quiserem, de uma tela de 20 por
+## 10 casas para cima (2026-12-24). O resto do mapa se divide em salas de uma tela.
 ##
 ## Os atores só agem na sala em que o personagem está. Numa sala limpa, em
 ## que todos os inimigos foram derrotados, eles não voltam mais (pedido de
@@ -24,69 +24,87 @@ var cleared := {}
 ## Atores de cada sala: inimigos, chefes e blocos pesados.
 var actors := {}
 
-## Sala maior de cada tela que faz parte de uma.
-var _rects := {}
+## Sala de cada casa das que estão nos dados.
+var _room_of: Dictionary[Vector2i, Rect2i] = {}
 
 
 func _init(rooms: Array) -> void:
-	for rect: Rect2i in rooms:
-		for screen: Vector2i in ChapterMap.cells_in(rect):
-			_rects[screen] = rect
+	for room: Rect2i in rooms:
+		for cell: Vector2i in ChapterMap.cells_in(room):
+			_room_of[cell] = room
 
 
-## Quantas telas um mapa tem de cada lado.
-static func screens_of(map: ChapterMap) -> Vector2i:
-	return Vector2i((Vector2(map.width, map.height) / Vector2(ROOM_TILES)).ceil())
+## Uma sala repartida em pedaços iguais, do tamanho de uma tela ou pouco mais, para
+## quem enfeita. A menor que duas telas fica inteira.
+static func screens_in(room: Rect2i) -> Array[Rect2i]:
+	return split(room, ROOM_TILES)
 
 
-## Tela de uma casa do mapa.
-static func screen_of(cell: Vector2i) -> Vector2i:
-	return Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
+## Uma área repartida em pedaços iguais, de tantas casas ou pouco mais.
+static func split(area: Rect2i, tiles: Vector2i) -> Array[Rect2i]:
+	var pieces: Array[Rect2i] = []
+	var count := (area.size / tiles).max(Vector2i.ONE)
+	for at: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, count)):
+		var from := area.size * at / count
+		pieces.append(Rect2i(area.position + from, area.size * (at + Vector2i.ONE) / count - from))
+	return pieces
 
 
-## As telas de um grupo de casas, também em casas.
-static func screens_in(area: Rect2i) -> Array[Rect2i]:
-	var screens: Array[Rect2i] = []
-	for y: int in range(area.position.y, area.end.y, ROOM_TILES.y):
-		for x: int in range(area.position.x, area.end.x, ROOM_TILES.x):
-			screens.append(Rect2i(Vector2i(x, y), ROOM_TILES))
-	return screens
-
-
-## As casas de uma sala.
-static func cells_of(room: Rect2i) -> Rect2i:
-	return Rect2i(room.position * ROOM_TILES, room.size * ROOM_TILES)
-
-
-## Sala de uma tela: a sala maior que a contém, ou a própria tela.
-func room_at(screen: Vector2i) -> Rect2i:
-	return _rects.get(screen, Rect2i(screen, Vector2i.ONE))
-
-
-## Todas as salas de um mapa, cada uma uma vez.
+## Todas as salas de um mapa, cada uma uma vez, na ordem de leitura do canto delas.
 func all_of(map: ChapterMap) -> Array[Rect2i]:
-	var found: Array[Rect2i] = []
-	for screen: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, screens_of(map))):
-		var room := room_at(screen)
-		# Uma sala de várias telas conta na primeira delas.
-		if room.position == screen:
-			found.append(room)
-	return found
+	var found := {}
+	for cell: Vector2i in map.cells:
+		# O espaço em volta das salas não é de nenhuma.
+		if map.tile(cell) != " ":
+			found[of_cell(cell)] = true
+	var rooms: Array[Rect2i] = []
+	rooms.assign(found.keys())
+	return rooms
 
 
 ## Sala de uma casa do mapa.
 func of_cell(cell: Vector2i) -> Rect2i:
-	return room_at(screen_of(cell))
+	if _room_of.has(cell):
+		return _room_of[cell]
+	var screen := Vector2i((Vector2(cell) / Vector2(ROOM_TILES)).floor())
+	return Rect2i(screen * ROOM_TILES, ROOM_TILES)
 
 
 ## Sala de um ponto do mundo, em pixels.
 func of_point(point: Vector2) -> Rect2i:
-	return of_cell(Vector2i((point / float(ChapterMap.TILE)).floor()))
+	return of_cell(ChapterMap.cell_of(point))
+
+
+## A casa do andar de baixo a que cada casa de buraco que leva a ele leva. drops é o DROPS
+## dos dados: o que somar à casa, pelo canto da sala.
+func drop_landings(map: ChapterMap, drops: Dictionary) -> Dictionary[Vector2i, Vector2i]:
+	var landings: Dictionary[Vector2i, Vector2i] = {}
+	for cell: Vector2i in map.find_all(MapLegend.DROP):
+		landings[cell] = cell + drops.get(of_cell(cell).position, Vector2i.ZERO)
+	return landings
+
+
+## Os vãos nas paredes de uma sala, um por entrada, menos os que já têm um bloqueio.
+static func doorways(map: ChapterMap, room: Rect2i) -> Array[Rect2i]:
+	var inside := room.grow(-1)
+	var gaps := ChapterMap.cells_in(room).filter(
+		func(cell: Vector2i) -> bool: return map.is_plain(cell) and not inside.has_point(cell)
+	)
+	var found: Array[Rect2i] = []
+	while gaps:
+		var doorway := Rect2i(gaps[0], Vector2i.ONE)
+		for cell: Vector2i in ChapterMap.spread(
+			gaps[0], func(at: Vector2i) -> bool: return at in gaps
+		):
+			doorway = doorway.merge(Rect2i(cell, Vector2i.ONE))
+			gaps.erase(cell)
+		found.append(doorway)
+	return found
 
 
 ## Área da sala em pixels, com as paredes em volta.
 func pixels(room: Rect2i) -> Rect2:
-	return ChapterMap.pixels_of(cells_of(room))
+	return ChapterMap.pixels_of(room)
 
 
 ## Área da sala sem as paredes em volta, em pixels.
@@ -144,12 +162,12 @@ func foe_areas() -> Array[Rect2]:
 	return areas
 
 
-## Lugar no mundo do chefe da sala atual, ou vazio sem chefe à vista.
-func boss_area() -> Rect2:
+## O chefe da sala atual, ou null sem ele à vista.
+func boss_in_view() -> Boss:
 	for actor: Node in actors.get(current, []):
 		if actor is Boss and (actor as Boss).visible:
-			return (actor as Boss).art.painted_area()
-	return Rect2()
+			return actor
+	return null
 
 
 ## Sala em que um ator foi registrado, mesmo que ele esteja fora dela agora.
@@ -160,9 +178,23 @@ func home_of(actor: Node) -> Rect2i:
 	return current
 
 
+## Se há na sala um inimigo ou um chefe vivo.
+func has_foes(room: Rect2i) -> bool:
+	return enemies_alive(room) > 0 or boss_alive(room) != null
+
+
+## Tira do jogo o miniboss de cada sala limpa, numa dungeon que volta como estava.
+func dismiss_minibosses() -> void:
+	for room: Rect2i in cleared:
+		var boss := boss_alive(room)
+		if boss:
+			actors[room].erase(boss)
+			boss.queue_free()
+
+
 ## Marca uma sala como limpa, se nenhum inimigo dela sobrou. Devolve se ficou.
 func mark_cleared(room: Rect2i) -> bool:
-	if enemies_alive(room) > 0:
+	if has_foes(room):
 		return false
 	cleared[room] = true
 	return true

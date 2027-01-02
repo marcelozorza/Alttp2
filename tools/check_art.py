@@ -6,10 +6,14 @@
 - Cada folha tem a tabela dela, com os quadros dentro da imagem e a origem em
   pixel par do mundo.
 - Nenhum desenho acaba num corte reto na borda do quadro dele.
+- As linhas de um piso não caem de novo no mesmo lugar da tela poucos quadros depois, com o
+  Giorgino andando: pareceriam paradas, e o resto do piso, piscando.
 - Cada desenho tem o recurso art/<nome>.res, e nenhum recurso sobra. Se o
   recurso acompanha o PNG quem confere é o Godot:
   godot --headless --path . -s res://tools/build_art.gd -- conferir
 - Todo desenho é usado por algum script, cena ou material.
+- O enfeite de dungeon, que não se usa, recua para a parede
+  (tools/pixel/backdrop.py): a cor viva é do que se usa.
 - A posição dos objetos do mundo (world/overworld/world_layout.gd) é a que
   tools/pixel/world/place.py gera.
 
@@ -28,22 +32,35 @@ from PIL import Image
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from tools.pixel import palette  # noqa: E402
+from tools.pixel import build, palette  # noqa: E402
 from tools.pixel.world import place  # noqa: E402
 
 SOURCE = ROOT / "art" / "source"
 OUTPUT = ROOT / "art"
 # Famílias pedidas pelo nome montado em tempo de execução.
-FAMILIES = {f"{name}_": f"{name}_%s.res" for name in ("tiles", "breach", "rubble", "doorway", "tones", "pillar", "den", "fish", "ui")}
+FAMILIES = {
+    f"{name}_": f"{name}_%s.res"
+    for name in ("tiles", "breach", "rubble", "corners", "patches", "landmarks", "trail", "threshold", "doorway", "stairwell", "tones", "pillar", "railing", "pedestal", "sconce", "den", "fish", "ui")
+}
+# O chão que machuca, um desenho por tipo e tamanho de trecho (mechanics/hurt_floor.gd).
+FAMILIES["hurt_"] = "hurt_%s_%dx%d.res"
+# O enfeite pedido pelo nome do tema, e o que um tema usa e não é enfeite: piso, buraco, coluna,
+# neve encostada na parede, fogo, luz e a sombra da pá do moinho.
+DECOR = ("corners_", "pedestal_", "sconce_")
+GROUND = re.compile(r"(arena|pit|pillar|drift|ice|sun)\w+|\w*(light|shaft|flame|track|sail)|burrows|runner")
 # Lados em que o desenho encosta na borda do quadro de propósito: o que continua na
 # peça vizinha, a chama que sai da tocha e o retrato, que acaba no peito.
 OPEN_SIDES = {
-    r"fence_sill|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
-    r"(\w+_)?flame(_blue)?|fire_wall|\w+_hero": ("baixo",),
+    r"fence_sill|threshold_\w+|rail|\w+_loop": ("cima", "baixo", "esquerda", "direita"),
+    r"(\w+_)?flame|\w+_hero": ("baixo",),
 }
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
 TOUCHING = 3
 OUTLINE = 45
+# Onde ficam os três pisos na folha do tema (world/tile_atlas.gd), em blocos de doze casas, quantos
+# quadros o olho junta, e que parte das linhas pode se repetir neles. O moinho tinha 0,70, e os outros
+# temas ficam abaixo de 0,40.
+FLOORS, BLOCK, SEEN, REPEATED = ((0, 12), (0, 24), (12, 24)), 12 * 48, 6, 0.5
 
 
 def codes(rgb):
@@ -95,6 +112,28 @@ def image_problems(path, allowed):
             yield f"a sequência {name} sai da folha"
 
 
+def still_lines(image, step):
+    """Quanto das linhas de um piso volta ao mesmo lugar da tela, no pior dos quadros seguintes, com
+    a câmera andando step pixels por quadro."""
+    worst = 0.0
+    gray = image[..., :3] @ np.array([0.299, 0.587, 0.114])
+    for lines in (gray.mean(axis=1), gray.mean(axis=0)):
+        around = np.convolve(np.concatenate([lines[-8:], lines, lines[:8]]), np.ones(17) / 17, "valid")
+        again = np.fft.ifft(np.abs(np.fft.fft(lines - around)) ** 2).real
+        later = np.interp(step * np.arange(1, SEEN + 1), np.arange(len(again)), again)
+        worst = max(worst, later.max() / again[0])
+    return worst
+
+
+def floor_problems(path, step):
+    sheet = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    for column, row in FLOORS:
+        top, left = row * 48, column * 48
+        share = still_lines(sheet[top : top + BLOCK, left : left + BLOCK], step)
+        if share > REPEATED:
+            yield f"o piso da casa {column},{row} pisca andando: {share:.0%} das linhas voltam ao mesmo lugar da tela"
+
+
 def code_text():
     """Todo o código e as cenas do jogo, para achar desenho sem uso."""
     parts = []
@@ -102,6 +141,15 @@ def code_text():
         if path.suffix in (".gd", ".tscn", ".tres") and ".godot" not in path.parts:
             parts.append(path.read_text(encoding="utf-8"))
     return "\n".join(parts)
+
+
+def loud_decor(names):
+    """Os enfeites das dungeons que ficaram com a cor do que se usa."""
+    themes = [ROOT / "world" / "dungeon_theme.gd", *(ROOT / "world" / "themes").glob("*.gd")]
+    pieces = {name for path in themes for name in re.findall(r"res://art/(\w+)\.res", path.read_text(encoding="utf-8"))}
+    pieces |= {name for name in names if name.startswith(DECOR)}
+    receding = {item.name for item in build.collect([]) if item.recedes}
+    return sorted(name for name in pieces - receding if not GROUND.fullmatch(name))
 
 
 def main():
@@ -117,12 +165,18 @@ def main():
         family = next((f for prefix, f in FAMILIES.items() if name.startswith(prefix)), None)
         if name not in used and not (family and family in text):
             problems.append(f"{name}: nenhum script ou cena usa este desenho")
+    player = (ROOT / "player" / "player.gd").read_text(encoding="utf-8")
+    # Da velocidade em pixels do mundo por segundo aos pixels da arte por quadro.
+    step = float(re.search(r"var walk_speed := ([\d.]+)", player).group(1)) * 1.5 / 60.0
+    for path in sorted(SOURCE.glob("tiles_*.png")):
+        problems += [f"{path.stem}: {problem}" for problem in floor_problems(path, step)]
     for path in sorted(SOURCE.glob("*.json")):
         if path.stem not in names:
             problems.append(f"{path.stem}: tabela sem desenho")
     for path in sorted(OUTPUT.glob("*.res")):
         if path.stem not in names:
             problems.append(f"{path.stem}: recurso sem desenho em art/source")
+    problems += [f"{name}: enfeite sem o recuo para a parede, desenhe com sprites.behind" for name in loud_decor(names)]
     layout = ROOT / "world" / "overworld" / "world_layout.gd"
     if layout.read_text(encoding="utf-8") != place.script(*place.everything()):
         problems.append("world_layout.gd: rode python3 -m tools.pixel.world.place")

@@ -1,7 +1,7 @@
 // As luzes que chegam à tela (world/lighting/lighting.gd): elas esticam a sombra de
 // quem está de pé (cast_shadows.gdshader) e acendem a borda dele (body.gdshader).
 
-const int MOST = 40;
+const int MOST = 64;
 // O que uma luz alcança além do clarão que se vê, e como ela enfraquece no caminho.
 const float BEYOND = 1.5;
 const float FALLOFF = 1.6;

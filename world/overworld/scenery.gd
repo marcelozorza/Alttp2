@@ -8,7 +8,8 @@ extends Node2D
 ## pedidos de desenho.
 ##
 ## O vento balança a folhagem, e as plantas da relva se abrem para quem passa
-## por elas (world/overworld/sway.gdshader).
+## por elas (world/overworld/sway.gdshader). As moitas (world/overworld/bush.gd) e o
+## trigo (world/overworld/wheat.gd) se atravessam.
 ##
 ## O sol também já está pintado no chão, com a sombra de tudo o que está de pé.
 ## O mapa dela (SHADE) escurece as plantas que nasceram nela, e quem passa.
@@ -17,14 +18,16 @@ const GROUND := preload("res://art/world_ground.res")
 const RAMP := preload("res://art/water_ramp.res")
 const TREES := preload("res://art/world_trees.res")
 const PROPS := preload("res://art/world_props.res")
-const FLAME := preload("res://art/brazier_flame.res")
+const FLAME := preload("res://art/campfire_flame.res")
 const MIST := preload("res://art/cascade_mist.res")
 const SHADE := preload("res://art/world_shade.res")
 const BURROW := preload("res://art/den_burrow.res")
-## O chão em que a pata marca: a transparência diz qual dos SOILS é, do primeiro ao
-## último em partes iguais (tools/pixel/world/place.py).
+## O chão em que a pata marca e a água em que se entra: a transparência diz qual dos SOILS é, do
+## primeiro ao último em partes iguais (tools/pixel/world/place.py).
 const SOIL := preload("res://art/world_soil.res")
-const SOILS: Array[StringName] = [PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand"]
+const SOILS: Array[StringName] = [
+	PawPrints.NONE, &"dirt", &"snow", &"ash", &"sand", PawPrints.WATER
+]
 ## Do canto do desenho da toca do coelho à porta dela, no pé do barranco.
 const BURROW_DOOR := Vector2(14.0, 14.0)
 ## Meio do pé da cascata, onde a névoa nasce.
@@ -44,6 +47,9 @@ const PLANT_SWAY := 0.075
 ## Materiais do vento, um para todas as árvores e outro para toda a relva.
 var _wind := _sway(TREE_SWAY)
 var _breeze := _sway(PLANT_SWAY)
+## O das folhas da frente de uma moita, que cobrem o Giorgino só até o peito.
+var _brush := _sway(TREE_SWAY)
+var _wheat := _sway(TREE_SWAY)
 ## A água por cima dos peixes.
 var _surface := ShaderMaterial.new()
 var _soil := SOIL.get_image()
@@ -74,11 +80,12 @@ func _ready() -> void:
 
 func _physics_process(_delta: float) -> void:
 	var tick := float(Clock.tick)
-	for look: ShaderMaterial in [material, _surface, _wind, _breeze]:
+	for look: ShaderMaterial in [material, _surface, _wind, _breeze, _brush, _wheat]:
 		look.set_shader_parameter(&"ticks", tick)
 	var player := Player.find(get_tree())
 	if player:
 		_breeze.set_shader_parameter(&"walker", player.global_position)
+		_brush.set_shader_parameter(&"cut", player.global_position.y - Bush.COVERS)
 
 
 ## O chão passa um pouco das bordas do mundo, com a cor delas, para quando a tela
@@ -89,17 +96,29 @@ func _draw() -> void:
 
 
 func _soil_at(point: Vector2) -> StringName:
-	var part := point / GROUND.get_size() * Vector2(_soil.get_size())
+	var size := Vector2(_soil.get_size())
+	var part := (point / GROUND.get_size() * size).clamp(Vector2.ZERO, size - Vector2.ONE)
 	return SOILS[roundi(_soil.get_pixelv(part).a * (SOILS.size() - 1))]
+
+
+## Se naquele ponto se cai na água. A face do barranco da margem conta.
+func is_water(point: Vector2) -> bool:
+	return _soil_at(point) == PawPrints.WATER
 
 
 ## Põe os objetos, as plantas e os bichos de WorldLayout na camada dos personagens.
 func plant(layer: Node2D) -> void:
+	var field := Wheat.new(_wheat)
+	add_child(field)
 	for entry: Array in WorldLayout.OBJECTS:
 		var clip := StringName(entry[0] as String)
 		var sprite := _add(layer, clip, Vector2(entry[1], entry[2]))
 		if not STIFF.any(func(kind: String) -> bool: return clip.begins_with(kind)):
 			sprite.material = _wind
+		if sprite is Bush:
+			(sprite as Bush).split(_wind, _brush)
+		elif clip.begins_with(Wheat.CLIPS):
+			field.take(sprite)
 		if clip == &"campfire":
 			_light_fire(sprite)
 		elif clip == &"lantern_post":
@@ -111,6 +130,19 @@ func plant(layer: Node2D) -> void:
 		Flock.settle(layer, flock[0], flock[1], flock[2])
 	for entry: Array in WorldLayout.CRITTERS:
 		_settle(layer, entry[0], _points(entry))
+
+
+## As casas de moita e de trigo, que não barram ninguém.
+static func soft_cells() -> Dictionary[Vector2i, bool]:
+	var cells: Dictionary[Vector2i, bool] = {}
+	for entry: Array in WorldLayout.OBJECTS:
+		var clip := entry[0] as String
+		var foot := Vector2(entry[1], entry[2])
+		if clip.begins_with(Bush.CLIPS):
+			cells[ChapterMap.cell_of(foot)] = true
+		elif clip.begins_with(Wheat.CLIPS):
+			cells[Wheat.cell_of(foot)] = true
+	return cells
 
 
 ## Põe um bicho do chão, que mora no primeiro dos pontos, e a toca do coelho.
@@ -127,7 +159,7 @@ func _settle(layer: Node2D, kind: String, haunts: Array[Vector2]) -> void:
 
 func _add(layer: Node2D, clip: StringName, at: Vector2) -> Sprite2D:
 	var sheet: SpriteSheet = TREES if TREES.clips.has(clip) else PROPS
-	var sprite := Sprite2D.new()
+	var sprite := Bush.new() if clip.begins_with(Bush.CLIPS) else Sprite2D.new()
 	sheet.apply(sprite, sheet.frame(clip, 0))
 	sprite.position = at
 	layer.add_child(sprite)
@@ -156,5 +188,5 @@ static func _loop(parent: Node2D, sheet: SpriteSheet, clip: StringName, at: Vect
 
 
 func _light_fire(fire: Sprite2D) -> void:
-	_loop(fire, FLAME, &"big", Vector2(0.0, -2.0))
+	_loop(fire, FLAME, &"burn", Vector2(0.0, -2.0))
 	Lighting.add(fire, 120.0, Lighting.FIRE, 0.2, Vector2(0.0, -12.0))

@@ -23,14 +23,25 @@ def _fluted(ramp, shift, count=14, depth=0.17):
 
 
 def _marble(m, ramp, shift):
-    """Coluna canelada, com aros de ouro no pé e no alto e um cravo no topo."""
+    """Coluna canelada, com aros de ouro no pé e no alto."""
     stone = Material(ramp, shift=shift)
     y = _base(m, stone, stone)
     m.cylinder((0, y + 1.6, 0), 14.8, 1.8, GOLD, round=0.8)
     m.cylinder((0, y + 26.0, 0), 13.0, 23.0, _fluted(ramp, shift + 0.08), top=11.8)
     m.cylinder((0, y + 49.6, 0), 12.6, 1.7, GOLD, top=14.0, round=0.8)
-    top = _capital(m, y + 51.0, stone, stone)
-    m.ball((0, top + 0.4, 0), (4.2, 1.6, 5.0), GOLD)
+    _under(m, y + 46.6, stone)
+    _crest(m, _capital(m, y + 51.0, stone, stone), stone)
+
+
+def _under(m, y, stone):
+    """A sombra que o capitel joga no alto do fuste."""
+    m.box((0, y, 0), (13.4, 1.5, 15.0), Material(stone.ramp, shift=stone.shift - 0.40), round=0.4)
+
+
+def _crest(m, y, stone):
+    """A pedra em degraus que fecha o capitel. Um cravo redondo ali parecia um botão."""
+    m.box((0, y + 0.8, 2.4), (11.4, 1.2, 8.0), stone, round=0.5)
+    m.box((0, y + 2.6, 2.4), (7.0, 1.0, 4.6), Material(stone.ramp, shift=stone.shift + 0.08), round=0.5)
 
 
 def _base(m, stone, trim, height=8.0):
@@ -67,8 +78,8 @@ def keep():
     for up in (13.0, 39.0):
         m.ball((0, y + up, 15.4), (2.2, 2.2, 1.4), GOLD)
     m.box((0, y + 49.8, 0), (14.4, 1.8, 16.0), GOLD, round=0.6)
-    top = _capital(m, y + 51.0, stone, stone)
-    m.ball((0, top + 0.4, 0), (4.2, 1.6, 5.0), GOLD)
+    _under(m, y + 46.6, stone)
+    _crest(m, _capital(m, y + 51.0, stone, stone), stone)
     return m
 
 
@@ -112,6 +123,73 @@ def mine():
     return m
 
 
+# O meio de cada esteio de um par, a metade da largura dele e a da travessa.
+APART, SLIM, REACH = 25.4, 10.0, 46.0
+# As pedras do pé dele: lado (o de fora é o positivo), frente, tamanho e giro.
+FOOTING = ((-12, 13, 11, -14), (11.6, 11, 10, 20), (11.8, -9, 9.6, 65), (-14, -9, 9, 40), (0, 22, 9, 5), (1, -20, 10, 30))
+
+
+def _pair(wood):
+    """Os dois esteios de um par, com a mão francesa de fora."""
+    m = Model()
+    rock = aged("mine_wall", 0.06, seed=1.3)
+    for side in (-1, 1):
+        x = side * APART
+        for out, z, half, spin in FOOTING:
+            m.stone((x + side * out, 5.0, z), (half, 8.0, half), rock, rot=(0, side * spin + 10.0, 0), sits=5.0)
+        m.box((x, 33.0, 0), (SLIM, 32.0, 12.0), wood, round=2.0)
+        m.box((x, 24.0, 0), (SLIM + 1.2, 2.6, 13.4), DARK_IRON, round=0.6)
+        m.limb((x + side * 8.0, 52.0, 5.0), (x + side * 15.0, 63.0, 5.0), 2.8, 2.8, wood)
+    m.stone((0, 3.0, 9.0), (8.4, 6.4, 8.0), rock, rot=(0, 30, 0), sits=3.0)
+    return m
+
+
+def mine_pair():
+    """Duas escoras vizinhas são um quadro só: uma travessa para os dois esteios e, no vão, um X
+    de tábuas encaixado, que trava o quadro."""
+    wood = grain("wood", -0.10, 0.8)
+    m = _pair(wood)
+    for side, z in ((1, 0.0), (-1, 3.8)):
+        m.limb((-side * 17.0, 12.0, z), (side * 17.0, 62.0, z), 3.2, 3.2, wood)
+    m.ball((0, 37.0, 7.6), (2.0, 2.0, 1.4), IRON)
+    m.box((0, 68.0, 0), (REACH, 5.0, 9.6), _beam(), round=1.2)
+    for x in (-APART, 0.0, APART):
+        m.ball((x, 68.0, 9.8), (2.0, 2.0, 1.4), IRON)
+    return m
+
+
+def mine_pair_cracked():
+    """O mesmo quadro com a travessa rachada: ela cede no meio, entre duas cintas de ferro, e um
+    pontalete novo, com a cunha em cima, foi posto embaixo da trinca."""
+    m = _pair(grain("wood", -0.10, 0.8))
+    for side in (-1, 1):
+        with m.push((0, 66.0, 0), (0, 0, side * 3.0)):
+            m.box((side * REACH / 2, 0, 0), (REACH / 2, 5.0, 9.6), _beam(-side * REACH / 2), round=0.6)
+            m.box((side * 9.4, 0, 0), (1.9, 5.8, 10.4), DARK_IRON, round=0.5)
+            m.ball((side * APART, 0, 9.8), (2.0, 2.0, 1.4), IRON)
+    fresh = Material("wood", shift=-0.02)
+    m.cylinder((0, 31.0, 2.0), 5.0, 27.0, fresh, round=0.6)
+    m.box((0, 59.4, 2.0), (8.6, 1.8, 8.0), fresh, round=0.5)
+    return m
+
+
+def _beam(crack=None):
+    """A madeira da travessa, mais escura no alto, que não é um tampo de mesa. crack é onde a
+    trinca em zigue-zague a atravessa."""
+    wood = grain("wood", -0.10, 0.8, axis=0)
+
+    def paint(local, model, part):
+        tones, shade = wood.paint(local, model, part)
+        shade = shade - np.where(local[:, 1] > 4.4, 0.11, 0.0)
+        if crack is not None:
+            way = (local[:, 1] - local[:, 2] * 0.8) * 0.16
+            bend = 5.0 * np.abs(way - np.floor(way + 0.5)) - 1.2
+            shade = np.where(np.abs(local[:, 0] - crack - bend) < 1.2, -0.6, shade)
+        return tones, shade.astype(np.float32)
+
+    return Material(wood.ramp, shift=wood.shift, paint=paint)
+
+
 def _drums(m, y, material, radius, heights, seed):
     """Fuste de tambores de pedra, um pouco fora de prumo."""
     rng = np.random.RandomState(seed)
@@ -140,7 +218,17 @@ def moss():
     y = _drums(m, y, rock, 13.2, (13, 12, 13, 12), 9)
     _capital(m, y, rock, rock)
     ivy(m, ((-8.0, 60, 16), (6.0, 62, 32)), 14.0)
+    # O musgo do piso sobe no pedestal, mais de um lado que do outro.
+    for x, z, size, rise in ((-15.0, 27.0, 7.6, 3.4), (-6.0, 29.0, 5.4, 2.6), (-19.0, 14.0, 5.0, 3.6), (15.0, 29.0, 5.6, 2.8), (19.0, 20.0, 4.0, 3.0)):
+        m.ball((x, 8.0, z), (size, rise, size * 0.9), Material("moss_wall", shift=-0.02, paint=_tufted))
     return m
+
+
+def _tufted(_local, model, _part):
+    """Almofadas de musgo: pontos claros e escuros bem miúdos."""
+    x, y, z = model.T
+    bumps = np.sin(x * 1.7 + z * 0.5) * np.sin(y * 1.9 + z * 1.1 + x * 0.4)
+    return {}, (np.where(bumps > 0.45, 0.13, 0.0) - np.where(bumps < -0.45, 0.13, 0.0)).astype(np.float32)
 
 
 def ice():
@@ -171,7 +259,7 @@ def kennel():
         return {}, np.where(joint | seam, -0.22, tint).astype(np.float32)
 
     m = Model()
-    cap = Material("kennel_floor", shift=0.02)
+    cap = Material("clay", shift=0.02)
     y = _base(m, cap, cap)
     m.box((0, y + 25.0, 0), (13.0, 25.4, 14.6), Material("kennel_wall", shift=0.12, paint=paint), round=0.6)
     _capital(m, y + 50.0, cap, cap)

@@ -7,9 +7,8 @@ extends Node
 ## e só depois de o Giorgino ter o item. Uma melhoria, como a chama forte, não
 ## vai para botão: muda o que o item faz. As cargas voltam todas juntas depois
 ## de um tempo sem uso (player/tool_charges.gd), e a mola não tem limite. No ar
-## nenhum item funciona, e voando com as orelhas, só elas. O bumerangue, a
-## ventarola, as orelhas, a guia e a coleira de fusão ficam cada um no seu
-## arquivo, em items/.
+## nenhum item funciona, e voando com as orelhas, só elas. O frisbee, a
+## ventarola, as orelhas e a guia ficam cada um no seu arquivo, em items/.
 
 ## O que charges_left devolve para um item que não usa cargas.
 const NO_CHARGES := -1
@@ -28,13 +27,14 @@ const NO_CHARGES := -1
 ## Último item negado e o tick do pedido. O Giorgino e o botão no HUD tremem.
 var denied_item: int = Item.Id.NONE
 var denied_tick := -1000
-## Orelhas de voo, criadas na primeira batida (items/ears.gd).
+## Orelhas de voo, criadas no primeiro voo (items/ears.gd).
 var ears: Ears
 
 var _fire := ToolCharges.new()
 var _bombs := ToolCharges.new()
-## Última bomba posta, para a bola de fogo do mesmo tick não a acender.
+## A bomba e a bola de fogo que saíram neste tick, para a bola não acender a bomba.
 var _fresh_bomb: Bomb
+var _fresh_fireball: Fireball
 
 @onready var _player: Player = get_parent()
 
@@ -45,13 +45,18 @@ func recharge() -> void:
 	_bombs.recharge(Clock.tick, GameMath.ticks(bomb_recharge_time))
 
 
-## Usa os itens dos botões apertados neste tick. Com a coleira de fusão, dois
-## botões juntos disparam a combinação dos dois itens, e quem decide o que sai
-## em cada tick é items/fusion.gd.
+## Usa os itens dos botões apertados neste tick.
 func use_pressed() -> void:
+	# Só valem as que saem neste tick: uma bomba velha no chão ou uma bola já em voo
+	# seguem a regra de sempre.
+	_fresh_bomb = null
+	_fresh_fireball = null
 	if _player.is_airborne():
 		return
-	var used := Fusion.pressed_items(_player)
+	var used: Array[int] = []
+	for action: StringName in Loadout.SLOTS:
+		if Input.is_action_just_pressed(action):
+			used.append(Loadout.item_for(action))
 	for id: int in used:
 		_use(id)
 	if Item.Id.FIRE in used and Item.Id.BOMB in used:
@@ -91,7 +96,8 @@ func demand(id: int, amount := 1) -> bool:
 	return false
 
 
-## Nega um item pedido sem carga ou em descanso: toca o som de batida na parede,
+## Nega um item pedido sem carga, em descanso ou no voo, em que a espada, que não é item,
+## também é negada, com NONE: toca o som de batida na parede,
 ## e o Giorgino e o botão tremem (pedido de Marcelo em 2026-11-13).
 func deny(id: int) -> void:
 	denied_item = id
@@ -104,16 +110,25 @@ func is_flying() -> bool:
 	return ears != null and ears.flying
 
 
+## Voando com as Orelhas x2, que vencem o puxão do buraco negro (world/hole_field.gd).
+func is_soaring() -> bool:
+	return is_flying() and _player.has_tool(Item.Id.STRONG_EARS)
+
+
 func _use(id: int) -> void:
 	if id == Item.Id.NONE or not _player.has_tool(id):
 		return
 	if is_flying() and id != Item.Id.EARS:
+		deny(id)
 		return
 	match id:
 		Item.Id.FIRE:
 			_shoot_fire()
 		Item.Id.BOMB:
-			_place_bomb()
+			if _player.has_tool(Item.Id.HEAVY_BOMB):
+				_fire_rocket()
+			else:
+				_place_bomb()
 		Item.Id.SPRING:
 			_player.leap.jump(_player.has_tool(Item.Id.STRONG_SPRING))
 		Item.Id.BOOMERANG:
@@ -121,21 +136,20 @@ func _use(id: int) -> void:
 		Item.Id.FAN:
 			HandFan.use(_player)
 		Item.Id.EARS:
-			_flap_ears()
+			_use_ears()
 		Item.Id.LEASH:
 			# Uma de cada vez. Com ela fora, o Giorgino não anda.
 			if not Leash.is_out(_player):
 				Leash.launch(_player)
 
 
-## Cada aperto é uma batida, e as orelhas decidem se ela começa, mantém ou
-## encerra o voo.
-func _flap_ears() -> void:
+## Um aperto começa o voo, e outro o encerra.
+func _use_ears() -> void:
 	if not ears:
 		ears = Ears.new()
 		ears.player = _player
 		_player.art.add_child(ears)
-	ears.flap()
+	ears.toggle()
 
 
 ## Solta uma bomba aos pés, um pouco à frente. O Giorgino atravessa as próprias
@@ -157,6 +171,22 @@ func _place_bomb() -> void:
 	Sfx.play(&"bomb_place")
 
 
+## Com a Bomba x3, a bomba sai voando na direção da frente, uma de cada vez.
+func _fire_rocket() -> void:
+	if not demand(Item.Id.BOMB):
+		return
+	if not get_tree().get_nodes_in_group("rockets").is_empty():
+		return
+	var rocket := RocketBomb.new()
+	rocket.direction = _player.facing
+	rocket.shooter = _player
+	rocket.position = _player.position + _player.facing * 18.0
+	rocket.from = _player.art.cast(rocket.position - Vector2(0.0, RocketBomb.DRAW_HEIGHT))
+	_player.get_parent().add_child(rocket)
+	spend(Item.Id.BOMB)
+	Sfx.play(&"bazooka_shot")
+
+
 ## Lança uma bola de fogo na direção da frente, uma de cada vez: a próxima só
 ## sai depois que a anterior some.
 func _shoot_fire() -> void:
@@ -167,22 +197,18 @@ func _shoot_fire() -> void:
 	var fireball := Fireball.new()
 	fireball.direction = _player.facing
 	fireball.shooter = _player
-	fireball.strong = _player.has_tool(Item.Id.STRONG_FIRE)
+	fireball.grade = Item.grade(Item.shown(_player.tool_bits(), Item.Id.FIRE))
 	fireball.position = _player.position + _player.facing * 18.0
+	fireball.from = _player.art.cast(fireball.position - Vector2(0.0, Fireball.DRAW_HEIGHT))
 	_player.get_parent().add_child(fireball)
+	_fresh_fireball = fireball
 	spend(Item.Id.FIRE)
-	_player.art.gesture(&"spit")
 	Sfx.play(&"fire_shoot")
 
 
-## Chama e bomba no mesmo tick, sem a coleira de fusão: a bola de fogo sai por
-## cima da bomba que acabou de cair e não acende o pavio dela. Sem isso, apertar
-## os dois juntos explodia a bomba aos pés do Giorgino na hora, um castigo por
-## tentar a combinação sem a coleira.
+## Chama e bomba no mesmo tick: a bola de fogo sai por cima da bomba que acabou de
+## cair e não acende o pavio dela. Sem isso, apertar os dois juntos explodia a bomba
+## aos pés do Giorgino na hora.
 func _spare_fresh_bomb() -> void:
-	if not is_instance_valid(_fresh_bomb):
-		return
-	for node: Node in get_tree().get_nodes_in_group("fireballs"):
-		var fireball := node as Fireball
-		if fireball and fireball.shooter == _player:
-			fireball.spared.append(_fresh_bomb.get_rid())
+	if is_instance_valid(_fresh_bomb) and is_instance_valid(_fresh_fireball):
+		_fresh_fireball.spared.append(_fresh_bomb.get_rid())

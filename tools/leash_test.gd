@@ -28,8 +28,10 @@ func _run() -> void:
 	await _check_miss()
 	await _check_bone()
 	await _check_block()
-	await _check_crush()
 	await _check_timed_gate()
+	await _check_railing()
+	await _check_railing_upward()
+	await _check_stopped()
 	await _finish_checks("GUIA")
 
 
@@ -37,9 +39,7 @@ func _run() -> void:
 ## ficou fora, ou -1 se não voltou.
 func _throw() -> int:
 	_most_floating = 0
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -86,9 +86,7 @@ func _check_miss() -> void:
 	)
 	await _go(Vector2i(4, 7), Vector2.RIGHT)
 	var moved := _player.global_position
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	Input.action_press(&"move_down")
 	await _frames(10)
 	var still := Leash.is_out(_player) and _player.global_position.distance_to(moved) < 0.5
@@ -111,36 +109,16 @@ func _check_bone() -> void:
 	_player.health = _player.max_health
 
 
-## O bloco pesado em (29, 2), no trilho até o interruptor em (23, 2). Puxado
-## de 3 casas, tomba uma casa para o Giorgino.
+## O bloco pesado em (29, 2) só se empurra: a guia bate nele e volta (Marcelo, 2026-12-27).
 func _check_block() -> void:
 	await _go(Vector2i(26, 2), Vector2.RIGHT)
 	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
 	var before := _block_cell(block)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
-	print("  bloco: de %s para %s" % [before, _block_cell(block)])
-	_expect(
-		"bloco: a guia puxa o bloco pesado uma casa",
-		before == Vector2i(29, 2) and _block_cell(block) == Vector2i(28, 2)
-	)
-
-
-## O bloco, agora em (28, 2), não tomba para cima do Giorgino com a parede de (30, 2)
-## atrás dele: ele ficaria dentro dela para sempre. Com lugar atrás, o bloco vem e o
-## empurra.
-func _check_crush() -> void:
-	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
-	await _go(Vector2i(29, 2), Vector2.LEFT)
-	await _throw()
-	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
-	_expect("bloco: não esmaga quem puxa contra a parede", _block_cell(block) == Vector2i(28, 2))
-	await _go(Vector2i(27, 2), Vector2.RIGHT)
-	await _throw()
+	var frames := await _throw()
 	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
 	_expect(
-		"bloco: com lugar atrás, vem e empurra quem puxa",
-		_block_cell(block) == Vector2i(27, 2) and _here() == Vector2i(26, 2)
+		"bloco: a guia bate nele e volta, sem o puxar",
+		frames > 0 and before == Vector2i(29, 2) and _block_cell(block) == before
 	)
 
 
@@ -162,6 +140,63 @@ func _check_timed_gate() -> void:
 	await _throw()
 	var stayed := _player.global_position.distance_to(_center(Vector2i(48, 4))) < 0.5
 	_expect("grade: fechada, a guia bate nela e volta", closed and stayed)
+
+
+## O buraco das colunas 66 a 69, com gradil nas duas beiras, e a estaca em (71, 4). A pé ninguém
+## passa. A guia leva o Giorgino por cima das lanças, até a casa entre elas e a estaca, e a
+## de (64, 6) o traz de volta.
+func _check_railing() -> void:
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	await _hold(&"move_right", 30)
+	_expect("gradil: a pé, ele barra", _here() == Vector2i(65, 4))
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	var low := await _cross()
+	print("  gradil: os pés passam a %.1f px do chão ou mais" % low)
+	_expect("gradil: a guia o leva para o outro lado", _here() == Vector2i(70, 4))
+	_expect("gradil: ele passa acima das pontas das lanças", low > Railing.SIZE.y)
+	await _go(Vector2i(70, 6), Vector2.LEFT)
+	low = await _cross()
+	_expect("gradil: a guia o traz", _here() == Vector2i(65, 6) and low > Railing.SIZE.y)
+	_expect("gradil: no fim ele volta a barrar", _player.get_collision_exceptions().is_empty())
+
+
+## O buraco das linhas 3 a 6, com a estaca ao norte, em (75, 1).
+func _check_railing_upward() -> void:
+	await _go(Vector2i(75, 7), Vector2.UP)
+	await _cross()
+	_expect("gradil: de sul a norte, a guia o leva", _here() == Vector2i(75, 2))
+
+
+## Algo que se fecha no meio do caminho, como a grade verde, o para no ar: ele cai no buraco e
+## volta à última casa em que pisou.
+func _check_stopped() -> void:
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	var wall := StaticBody2D.new()
+	wall.add_child(BoxShape.make(Vector2.ONE * TILE))
+	wall.position = _center(Vector2i(69, 4))
+	await _hold(SLOT, 2)
+	while not Leash.of(_player).is_pulling():
+		await _frames(1)
+	_chapter.add_child(wall)
+	await _frames(GameMath.ticks(2.0))
+	wall.queue_free()
+	_expect("gradil: parado no meio, ele cai e volta", _here() == Vector2i(65, 4))
+	_expect(
+		"gradil: e nada dele fica no ar",
+		_player.get_collision_exceptions().is_empty() and _player.floating_sources == 0
+	)
+
+
+## Lança a guia e devolve a menor altura do corpo dele com os pés no meio de um gradil.
+func _cross() -> float:
+	var low := INF
+	await _hold(SLOT, 2)
+	while Leash.is_out(_player):
+		var cell := _here()
+		if _chapter.map.railed.has(cell) and _player.floating_sources > 0:
+			low = minf(low, -_player.art.position.y)
+		await _frames(1)
+	return low
 
 
 func _block_cell(block: HeavyBlock) -> Vector2i:

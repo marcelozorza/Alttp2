@@ -1,8 +1,9 @@
-"""Água do gelo que derrete, que é a poça no chão, as gotas e o respingo, a água
-parada das dungeons com a goteira que a enche, e a névoa da cascata.
+"""As gotas e o respingo do gelo que derrete, a água parada das dungeons com a goteira
+que a enche, e a névoa da cascata.
 
-A poça é chata e deixa ver o chão por baixo. O que diz que é água são a beirada
-e o reflexo comprido: a margem de trás é escura, e a da frente pega a luz.
+A água parada é chata e deixa ver o chão por baixo. O que diz que é água são a beirada
+e o reflexo comprido: a margem de trás é escura, e a da frente pega a luz. A poça do gelo
+segue a mesma regra num shader (obstacles/puddle.gdshader).
 """
 
 import math
@@ -15,8 +16,6 @@ from .masonry import shift
 
 TONES = palette.RAMPS["water"]
 RAMP = palette.ramp("water")
-# Quanto a água cobre o chão, no raso e no fundo.
-SHALLOW, DEEP = 96, 150
 # O chão é visto de cima e de frente: tudo o que é redondo nele achata.
 FLAT = 0.66
 # Reflexos, do maior ao menor: distância do meio da poça, em fração do tamanho
@@ -40,20 +39,6 @@ def _depth(w, h, variant=0):
         blend = np.clip(1 - np.abs(depth - near) / 8, 0, 1)
         depth = np.maximum(depth, near) + blend * blend * 2
     return depth + fx.noise(wide, tall, 9, w + h * 5 + variant) * 1.6
-
-
-def puddle(w, h, fill):
-    """Poça de w por h casas. fill vai de 1, cheia, a 0, seca."""
-    depth = _depth(w, h)
-    depth -= (1 - fill) * depth.max()
-    mask = _smooth(depth > 0)
-    out = np.zeros(mask.shape + (4,), np.uint8)
-    out[mask] = (*RAMP[4], SHALLOW)
-    out[mask & (depth > 4)] = (*RAMP[3], DEEP)
-    _shine(out, mask & (depth > 2.5), w, h)
-    out[mask & ~shift(mask, 1, 0)] = (*RAMP[1], 225)
-    out[mask & ~shift(mask, -1, 0)] = (*RAMP[5], 255)
-    return out
 
 
 def _smooth(mask):

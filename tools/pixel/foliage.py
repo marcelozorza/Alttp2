@@ -21,6 +21,19 @@ LEAVES = [
     ["..2..", ".221.", "22110", ".110."],
 ]
 
+# As almofadas do musgo, menores e mais fechadas que uma folha, com um tufo mais alto a cada
+# tantas.
+MOSS = [
+    [".2.", "211", ".10"],
+    ["22.", "2111", ".110"],
+    [".22", "2111", "110."],
+    ["21", "10"],
+    ["2.", "11", ".0"],
+    [".22.", "2211", "1110"],
+    [".2..", ".221", "2110", ".10."],
+]
+
+
 def _volume(size, balls):
     """Altura e luz de um punhado de bolas (x, y, z, raio), vistas de frente."""
     w, h = size
@@ -72,6 +85,33 @@ def crown(size, balls, ramp="grass", seed=1, leaves=LEAVES, step=4.6, lift=0.0):
         base = int(np.clip((value[j, i] + rng.uniform(-0.05, 0.05)) * steps, 0, steps - 1))
         _stamp(tone, leaves[rng.randint(len(leaves))], j, i, base, steps, rng.rand() < 0.4)
     return _colored(tone, ramp)
+
+
+def moss(mask, value, seed, period=None, step=3.2):
+    """Musgo visto de cima: uma almofada em cada ponto de uma malha torta em que mask manda, de
+    trás para a frente. Cada uma entra inteira ou não entra, e a beira do musgo sai recortada.
+    value é o tom delas. Devolve o tom de cada ponto, com -1 onde não há musgo. O desenho se
+    repete de period em period pixels e emenda nas bordas."""
+    h, w = mask.shape
+    high, wide = period or (h, w)
+    rng = Rng(seed)
+    tone = np.full((h, w), -1)
+    rows, columns = round(high / (step * 0.72)), round(wide / step)
+    drawn = rng.uniform(-0.45, 0.45, (rows, columns, 2)), rng.randint(0, len(MOSS), (rows, columns)), rng.rand(rows, columns)
+    for row in range(rows * (h // high)):
+        for column in range(columns * (w // wide)):
+            at = row % rows, column % columns
+            y = int((row + 0.5 + drawn[0][at][0]) * high / rows) % h
+            x = int((column + 0.5 + (row % 2) * 0.5 + drawn[0][at][1]) * wide / columns) % w
+            if not mask[y, x]:
+                continue
+            leaf = MOSS[drawn[1][at]]
+            for a, line in enumerate(leaf):
+                for b, char in enumerate(line[::-1] if drawn[2][at] < 0.4 else line):
+                    if char != ".":
+                        spot = (y + a - len(leaf) // 2) % h, (x + b - len(line) // 2) % w
+                        tone[spot] = max(0, int(value[y, x] + drawn[2][at] * 0.8) + int(char) - 1)
+    return tone
 
 
 def _stamp(tone, leaf, j, i, base, steps, flip=False):

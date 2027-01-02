@@ -10,7 +10,7 @@ const THICK_MELT_TICKS := 30
 
 
 func _opens_with(kind: Hit.Kind) -> bool:
-	return kind == Hit.Kind.STRONG_FIRE
+	return Hit.is_strong_fire(kind)
 
 
 func _sheet() -> SpriteSheet:

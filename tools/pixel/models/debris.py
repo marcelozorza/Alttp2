@@ -10,22 +10,20 @@ from ..sdf import Material, Model
 from .doors import GOLD, IRON, up
 from .props import grain
 
-PLANK = grain("wood", shift=0.03, axis=0, strength=0.20)
+PLANK = grain("wood", shift=0.11, axis=0, strength=0.20)
 BOLT = Material("iron", gloss=1.0, shift=0.18)
-# A face de uma parede de lado, vista de cima: o pé fica na borda da casa, e ela se inclina
-# um pouco para dentro. As colunas dizem para onde vão o comprimento, a altura e a frente.
-TILT = math.radians(13)
-WEST_FACE = np.array([[0, math.cos(TILT), -math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [1, 0, 0]])
-EAST_FACE = np.array([[0, -math.cos(TILT), math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [-1, 0, 0]])
-# As chapas por comprimento em casas, de frente e de lado: o meio, ao longo da face e a
-# partir do chão, metade de cada lado, a inclinação e o tom. A última fica por cima.
+# Quanto a tábua passa da parede vista de lado, para cada sala.
+OVERHANG = 12
+# As chapas por comprimento em casas: o meio, para o lado e a partir do chão, metade da largura e
+# da altura, a inclinação e o tom. A última fica por cima. De frente elas vão lado a lado, e na
+# parede vista de lado, uma em cima da outra, com a mesma folga das tábuas.
 PLATES = {
     2: ((-25, 19.5, 22, 14.0, -5, 0.0), (26, 17.5, 21, 14.5, 4, -0.05), (1, 18.0, 19, 15.0, 2, 0.05)),
     1: ((0, 26.0, 21, 8.5, -7, -0.04), (0, 11.5, 21.5, 9.5, 4, 0.04)),
 }
 SIDE_PLATES = {
-    2: ((-27, 10.5, 19, 8.0, -5, 0.0), (28, 10.5, 18, 8.0, 5, -0.05), (0, 11.0, 17, 8.8, 3, 0.05)),
-    1: ((-8, 11.0, 14, 7.8, -7, -0.04), (9, 10.0, 13, 8.2, 6, 0.04)),
+    2: ((3, 74, 30, 14.0, -6, 0.0), (-3, 21, 30, 14.0, 5, -0.05), (0, 47, 35, 15.0, 2, 0.05)),
+    1: ((2, 32, 30, 9.5, -5, -0.04), (-1, 14, 34, 10.0, 4, 0.04)),
 }
 
 
@@ -64,13 +62,25 @@ def _plate(m, s, material, rng):
 SHAPES = {"bricks": _brick, "rock": _rock, "planks": _splinter, "board": _board, "plate": _plate}
 
 
-def chunk(shape, ramp, size, seed, turn):
-    """Pedaço que gira no ar. turn de 0 a 1 dá uma volta."""
+def _coated(coat, size):
+    """A cobertura de uma face só, na rampa dada, com a beira roída."""
+
+    def paint(local, _model, _part):
+        x, y, z = local[:, 0], local[:, 1], local[:, 2]
+        rough = np.sin(x * 2.3 + z * 1.1) + np.sin(z * 2.9 - x * 0.7)
+        return {coat: y > size * (0.26 + 0.07 * rough)}, np.zeros(len(local), np.float32)
+
+    return paint
+
+
+def chunk(shape, ramp, size, seed, turn, coat=None):
+    """Pedaço que gira no ar. turn de 0 a 1 dá uma volta. coat é a rampa do que cobria a parede,
+    que sobra numa face dele."""
     rng = np.random.default_rng(seed)
     if shape in ("planks", "board"):
         material = grain(ramp, shift=-0.03 if shape == "planks" else 0.04, axis=0)
     else:
-        material = Material(ramp, shift=-0.05, gloss=0.12)
+        material = Material(ramp, shift=-0.05, gloss=0.12, paint=coat and _coated(coat, size))
     m = Model()
     m.push((0, 0, 0), (rng.uniform(-40, 40), rng.uniform(0, 360), rng.uniform(-40, 40)))
     m.push((0, 0, 0), (360 * turn, 0, 0))
@@ -80,11 +90,20 @@ def chunk(shape, ramp, size, seed, turn):
 
 def boards(w):
     """Tábuas pregadas: um xis na frente."""
+    return _crossed(w * T / 2 - 4, 20 if w > 1 else 19, 18.5)
+
+
+def side_boards(h):
+    """As mesmas tábuas na parede vista de lado. Cada face só tem meia casa na tela, e um xis em cada
+    uma parecia um feixe de varas. Um só cruza a parede inteira e sai dela para as duas salas."""
+    return _crossed(T / 2 + OVERHANG, h * T - 14, h * T / 2)
+
+
+def _crossed(half, rise, middle):
+    """Um xis de duas tábuas: metade da largura dele, a altura e o meio, em pixels da tela."""
     m = Model()
-    half = w * 24 - 4
-    rise = 20 if w > 1 else 19
     for i, side in enumerate((-1, 1)):
-        with m.push((0, up(18.5), 2.2 + i * 2.6), (0, 0, side * math.degrees(math.atan2(up(rise), half * 2)))):
+        with m.push((0, up(middle), 2.2 + i * 2.6), (0, 0, side * math.degrees(math.atan2(up(rise), half * 2)))):
             _nailed(m, PLANK, math.hypot(half, up(rise) / 2), 4.4, 1.5)
     return m
 
@@ -104,11 +123,10 @@ def plates(w):
 
 
 def side_plates(h):
-    """As mesmas chapas nas duas faces da parede vista de lado, de cima."""
+    """As mesmas chapas na parede vista de lado. Como as tábuas, são uma peça só, que cruza a parede
+    inteira e sai dela para as duas salas."""
     m = Model()
-    for turn, x in ((WEST_FACE, -T / 2), (EAST_FACE, T / 2)):
-        with m.push((x, 0, 0), turn):
-            _bolted(m, SIDE_PLATES[h], 1.0)
+    _bolted(m, SIDE_PLATES[h], up(1.0))
     return m
 
 

@@ -5,8 +5,8 @@ extends Node2D
 ##
 ## Os de uma parede que uma explosão abriu (burst) ficam dentro dela, e não nos
 ## efeitos do chão, para o entulho não sumir quando o jogador atravessa a
-## passagem e a sala troca. Os que um golpe arranca do piso (spout) somem pouco
-## depois de parar.
+## passagem e a sala troca. Os miúdos dela e tudo o que um golpe arranca do piso
+## (spout) somem pouco depois de parar.
 ##
 ## O pedaço no chão fica por baixo dos personagens. No ar, por cima deles e da
 ## bola de fogo. A poeira fica entre os personagens e a bola de fogo.
@@ -33,7 +33,7 @@ const CRUMBS := 3
 const PUFFS := 3
 ## Até onde os pedaços vão, contado da borda da parede, em pixels.
 const REACH := 48.0
-## Ticks que um pedaço solto fica parado antes de encolher e antes de sumir.
+## Ticks que um pedaço solto ou miúdo fica parado antes de encolher e antes de sumir.
 const SHRINK_TICKS := 40
 const LINGER_TICKS := 70
 
@@ -54,7 +54,8 @@ var _air: Node2D
 ## Um pedaço. A posição é a do pé dele no chão, a partir do canto da parede, e
 ## height, a altura no ar.
 class Piece:
-	## Primeiro quadro da volta dele na folha.
+	## A sequência dele na folha e, nela, o primeiro quadro da volta que ele dá.
+	var clip := &""
 	var first := 0
 	var at := Vector2.ZERO
 	var speed := Vector2.ZERO
@@ -64,7 +65,7 @@ class Piece:
 	var spin := 0.0
 	var crumbles := false
 	var resting := false
-	## Ticks parado no chão, só dos soltos.
+	## Ticks parado no chão, só dos que somem.
 	var still := 0
 	var gone := false
 
@@ -169,6 +170,7 @@ func _toss(clip: StringName, force: float, height: float) -> void:
 func _piece(clip: StringName) -> Piece:
 	var data: PackedInt32Array = _sheet.clips[clip]
 	var piece := Piece.new()
+	piece.clip = clip
 	piece.first = data[0] + randi_range(0, data[1] / TURNS - 1) * TURNS
 	piece.turn = randf() * TURNS
 	piece.spin = randf_range(0.14, 0.42) * (1.0 if randf() < 0.5 else -1.0)
@@ -201,7 +203,7 @@ func _physics_process(_delta: float) -> void:
 		var piece := _pieces[i]
 		if not piece.resting:
 			_move(piece)
-		elif _passing:
+		elif _passing or piece.clip == &"small":
 			_fade(piece)
 		else:
 			continue
@@ -211,8 +213,7 @@ func _physics_process(_delta: float) -> void:
 	_puffs = _puffs.filter(
 		func(puff: Puff) -> bool: return Clock.tick - puff.born < _sheet.duration(puff.clip)
 	)
-	if _passing:
-		_pieces = _pieces.filter(func(piece: Piece) -> bool: return not piece.gone)
+	_pieces = _pieces.filter(func(piece: Piece) -> bool: return not piece.gone)
 	if not moving and _puffs.is_empty():
 		if _passing:
 			queue_free()
@@ -238,6 +239,8 @@ func _move(piece: Piece) -> void:
 	if piece.crumbles:
 		_crumble(piece)
 	piece.resting = piece.rise > -REST_SPEED
+	if piece.resting:
+		_settle(piece)
 	piece.rise *= -BOUNCE
 	piece.speed *= DRAG
 	piece.spin *= DRAG
@@ -253,11 +256,22 @@ func _keep_inside(piece: Piece) -> void:
 	piece.at = inside
 
 
-## O pedaço solto encolhe e depois some.
+## O pedaço parado troca o contorno preto e o brilho pelos tons do piso: com eles, o entulho parecia
+## coisa de pegar.
+func _settle(piece: Piece) -> void:
+	var still := StringName(piece.clip + "_still")
+	if _sheet.clips.has(still):
+		piece.first += _sheet.clips[still][0] - _sheet.clips[piece.clip][0]
+
+
+## O pedaço que some encolhe antes, até o menor de todos, o último da folha.
 func _fade(piece: Piece) -> void:
 	piece.still += 1
 	if piece.still == SHRINK_TICKS:
-		piece.first = _piece(&"small").first
+		var data: PackedInt32Array = _sheet.clips[&"small"]
+		piece.clip = &"small"
+		piece.first = data[0] + data[1] - TURNS
+		_settle(piece)
 	piece.gone = piece.still >= LINGER_TICKS
 
 
@@ -272,7 +286,8 @@ func _crumble(piece: Piece) -> void:
 		crumb.speed = speed * randf_range(0.3, 0.9) + aside
 		crumb.rise = randf_range(0.8, 2.0)
 		_pieces.append(crumb)
-	piece.first = _piece(&"mid").first
+	piece.clip = &"mid"
+	piece.first = _piece(piece.clip).first
 
 
 func _draw() -> void:

@@ -27,3 +27,9 @@ static func in_turn(cells: Array[Vector2i]) -> Array[Vector2i]:
 	for lot: Vector3i in lots:
 		drawn.append(Vector2i(lot.y, lot.z))
 	return drawn
+
+
+## Ticks desde a última vez de uma coisa parada que se mexe de every em every ticks. A casa
+## sorteia a vez de cada uma, e duas da mesma sala não se mexem juntas.
+static func since_turn(cell: Vector2i, every: int) -> int:
+	return posmod(Clock.tick - chance(cell, 21) * every / 100, every)

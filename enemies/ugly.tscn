@@ -11,6 +11,7 @@ size = Vector2(36, 20)
 [node name="Ugly" type="CharacterBody2D"]
 motion_mode = 1
 script = ExtResource("1_script")
+warning_sound = &"wolf_growl"
 mass = 3.0
 restitution = 0.5
 friction = 1800.0

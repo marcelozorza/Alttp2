@@ -1,7 +1,7 @@
 class_name Pointer
 extends Node
-## O ponteiro do mouse: a pata do Giorgino com um dedo esticado, em pixels do tamanho
-## dos do jogo. Só aparece enquanto o mouse se mexe. Some depois de um tempo parado, ou
+## O ponteiro do mouse: a pata do Giorgino vista pela sola, em pixels do tamanho dos do
+## jogo. Só aparece enquanto o mouse se mexe. Some depois de um tempo parado, ou
 ## na hora em que se aperta uma tecla ou o controle, para não ficar no meio da tela
 ## durante o jogo.
 ##
@@ -11,8 +11,8 @@ extends Node
 ## para baixo achava o foco no último botão, que é o de sair.
 
 const ART := preload("res://art/ui_pointer.res")
-## A ponta do dedo, em pixels de arte.
-const TIP := Vector2(5.0, 1.0)
+## A ponta do dedo mais comprido, em pixels de arte.
+const TIP := Vector2(7.0, 1.0)
 ## Segundos parado até sumir.
 const REST := 2.0
 
@@ -25,8 +25,18 @@ var _left := 0.0
 
 
 func _init(view: Viewport) -> void:
+	watch(view)
+
+
+## Passa a cuidar do foco de outra tela, a que fica por cima ou a de baixo quando ela fecha. A
+## direção que já vinha apertada não anda nela.
+func watch(view: Viewport) -> void:
+	if _view:
+		_view.gui_focus_changed.disconnect(_on_focus_changed)
 	_view = view
 	_view.gui_focus_changed.connect(_on_focus_changed)
+	_focused = _view.gui_get_focus_owner()
+	_stale = true
 
 
 func _ready() -> void:

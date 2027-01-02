@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from functools import partial
 
 import numpy as np
+from PIL import Image, ImageDraw
+from scipy import ndimage
+from scipy.interpolate import CubicSpline
 
 from . import foliage, fx, palette, sdf
 from .ground import Rng, fbm, over, relief
@@ -141,15 +144,20 @@ def _sky(scene):
 # Nuvens: o centro e o raio de cada uma. As que ficam acima da linha CLOUD_SPLIT estão
 # mais longe e andam mais devagar.
 CLOUDS = ((180, 336, 40), (850, 300, 46), (270, 404, 30), (690, 396, 34), (330, 176, 20), (640, 214, 18))
-CLOUD_TOP, CLOUD_SPLIT, CLOUD_END = 141, 225, 411
+CLOUD_TOP, CLOUD_SPLIT, CLOUD_END = 141, 225, 414
+# Quantos pixels a base desce abaixo da linha dela, no meio da nuvem, e os gomos que
+# caem ainda mais: onde ficam, em raios da nuvem a partir do meio, e o tamanho deles.
+CLOUD_SAG = 4
+CLOUD_DROPS = ((-2.2, 0.36), (-1.0, 0.60), (-0.45, 0.34), (0.8, 0.50), (1.9, 0.44))
 # O que cabe na transparência: a luz vai deste número até ele mais SPAN.
 DARKEST, SPAN = -1.0, 4.0
 
 
 def _cloud_light():
-    """A luz que cada nuvem tem sozinha, sem a da lua ou a do sol. As nuvens têm base
-    reta, e a que sai por um lado entra pelo outro. Onde não há nuvem, é nan."""
-    rng = Rng(23)
+    """A luz que cada nuvem tem sozinha, sem a da lua ou a do sol. A base é achatada, e
+    cada gomo desce um pouco abaixo dela, uns mais do que outros. A nuvem que sai por um
+    lado entra pelo outro. Onde não há nuvem, é nan."""
+    rng, loose = Rng(23), Rng(31)
     fold = 240
     y = np.mgrid[0:H, 0 : W + 2 * fold][0].astype(float)
     out = np.full((H, W), np.nan)
@@ -160,8 +168,26 @@ def _cloud_light():
             size = r * (1 - 0.80 * abs(u) ** 1.3) * rng.uniform(0.42, 1.0) + 4
             balls.append((fold + cx + u * r * 3.9, cy - rng.uniform(0.0, 0.55) * r * (1 - abs(u)), rng.uniform(-9, 9), size))
         top, light = foliage._volume((W + 2 * fold, H), balls)
+        # Abaixo da linha da base, as linhas andam mais depressa pelo volume.
+        lowest = max(by + size for _bx, by, _bz, size in balls)
+        rows = np.arange(H)
+        rows = np.where(rows > cy, cy + (rows - cy) * (lowest - cy) / CLOUD_SAG, rows)
+        rows = np.minimum(rows.astype(int), H - 1)
+        top, light = top[rows], light[rows]
+        drops = []
+        for along, share in CLOUD_DROPS:
+            size = min(share * r, 15) * loose.uniform(0.7, 1.25) + 2
+            drops.append((fold + cx + (along + loose.uniform(-0.3, 0.3)) * r, cy - 0.2 * size, 0, size))
+        # Achatados também, para não parecerem bolas presas embaixo.
+        under, shade = foliage._volume((W + 2 * fold, H), drops)
+        rows = np.where(np.arange(H) > cy, cy + (np.arange(H) - cy) * 1.7, np.arange(H))
+        rows = np.minimum(rows.astype(int), H - 1)
+        under, shade = under[rows], shade[rows] + 0.35
+        # Eles só aparecem embaixo da nuvem, e nunca soltos dela.
+        hangs = (under > -1e8) & (y > cy - 1) & (top[cy - 2] > -1e8)
+        top, light = np.where(hangs, under, top), np.where(hangs, shade, light)
         value = 0.7 + 1.9 * light - 1.6 * np.clip((y - cy + r * 0.8) / (r * 0.9), 0, 1)
-        value[(top < -1e8) | (y >= cy + 3)] = np.nan
+        value[top < -1e8] = np.nan
         for turn in (-W, 0, W):
             columns = np.arange(W) + fold + turn
             inside = (columns >= 0) & (columns < W + 2 * fold)
@@ -438,112 +464,126 @@ def tree(scene, name):
     return fx.backlight(image, np.clip(0.35 + across, 0, 1), scene.rim, reach=6, strength=0.75)
 
 
-# Logotipo: cada letra é um traço grosso em volta de um esqueleto, numa grade
-# de 0 a 1 na altura. As duas letras I são ossos, e o nome termina numa patinha.
-LETTER = 90
-STROKE = 25
-PAW = "*"
-# As almofadas da patinha, com o meio e o raio, e quanto pelo há em volta delas.
+# Logotipo: o nome escrito com uma pena larga, como nos livros da Idade Média, e talhado em ouro,
+# com a patinha à direita.
+NAME = "Sir Giorgino"
+
+
+def _bowl(middle, tall):
+    """A volta do o e do g."""
+    return tuple((44 + 29 * math.cos(a), middle + tall * math.sin(a)) for a in np.linspace(0, 1.1 * math.tau, 16))
+
+
+# A largura de cada letra e os traços da pena, pelos pontos em que ela passa. A letra baixa vai de
+# 0 a 100, com o y para cima.
+LETTERS = {
+    " ": (33, ()),
+    "S": (
+        97,
+        (((80, 110), (66, 127), (44, 131), (23, 116), (24, 92), (48, 73), (71, 53), (71, 28), (48, 11), (26, 13), (12, 31)),),
+    ),
+    "G": (
+        117,
+        (
+            ((96, 108), (82, 125), (58, 131), (30, 110), (18, 72), (28, 34), (54, 11), (82, 16), (93, 34)),
+            ((93, 14), (93, 56)),
+            ((66, 59), (97, 60)),
+        ),
+    ),
+    "i": (46, (((15, 86), (21, 82)), ((21, 82), (21, 14)), ((21, 14), (33, 14)), ((25, 119), (17, 129)))),
+    "n": (
+        92,
+        (
+            ((15, 86), (21, 82)),
+            ((21, 82), (21, 12)),
+            ((21, 58), (32, 78), (46, 86), (60, 82), (67, 66)),
+            ((67, 70), (67, 14)),
+            ((67, 14), (79, 14)),
+        ),
+    ),
+    "r": (71, (((15, 86), (21, 82)), ((21, 82), (21, 12)), ((21, 58), (32, 78), (46, 86), (58, 78)))),
+    "o": (91, (_bowl(49, 38),)),
+    "g": (95, (_bowl(53, 34), ((68, 86), (73, 82)), ((73, 82), (73, 14), (62, -3), (41, -8), (18, 0)))),
+}
+# O fio da pena: a largura, a grossura e quanto ele se inclina, em graus.
+NIB, SLANT = (29, 9), 38
+# O tamanho do logotipo, a linha em que o nome se apoia, onde ele começa e quantos pixels tem cada
+# medida das letras.
+LOGO, BASE, LEFT, SCALE = (822, 153), 111, 46, 0.72
+# Amostras por pixel, em cada direção, na hora de escrever.
+FINE = 4
+# A patinha: o tamanho, o vão entre ela e o nome e o alto dela. As almofadas, com o meio e o raio, e
+# quanto pelo há em volta.
+PAW, PAW_GAP, PAW_TOP = 0.84, 6, 37
 PADS = ((13, 41, 8.0), (33, 21, 9.0), (59, 21, 9.0), (79, 41, 8.0), (46, 56, 13.5), (34, 66, 10.5), (58, 66, 10.5))
 FUR = 8.5
 
 
-def _segment(x, y, ax, ay, bx, by):
-    dx, dy = bx - ax, by - ay
-    t = np.clip(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy + 1e-9), 0, 1)
-    return np.hypot(x - ax - t * dx, y - ay - t * dy)
+def _pen(points):
+    """O caminho da pena, em passos bem menores que o fio dela."""
+    points = np.array(points, float)
+    steps = int(np.hypot(*np.diff(points, axis=0).T).sum() * 4)
+    return CubicSpline(range(len(points)), points)(np.linspace(0, len(points) - 1, steps))
 
 
-def _arc(x, y, cx, cy, rx, ry, start, end, steps=26):
-    best = np.full(x.shape, 1e9)
-    points = [math.radians(start + (end - start) * i / steps) for i in range(steps + 1)]
-    for a, b in zip(points, points[1:]):
-        here = (cx + rx * math.cos(a), cy + ry * math.sin(a), cx + rx * math.cos(b), cy + ry * math.sin(b))
-        best = np.minimum(best, _segment(x, y, *here))
-    return best
-
-
-def _letter(char, x, y):
-    """Quanto o ponto está para dentro da letra, com o canto em (0, 0)."""
-    s, t = STROKE / 2, LETTER
-    if char == "O":
-        return s - _arc(x, y, 41, t / 2, 28, t / 2 - s, 0, 360, 40)
-    if char == "G":
-        d = _arc(x, y, 40, t / 2, 27, t / 2 - s, -42, -322)
-        d = np.minimum(d, _segment(x, y, 44, 50, 66, 50))
-        return s - np.minimum(d, _segment(x, y, 66, 50, 66, 66))
-    if char == "R":
-        d = _segment(x, y, s, s, s, t - s)
-        d = np.minimum(d, _arc(x, y, 40, 30, 20, 30 - s, -90, 90))
-        d = np.minimum(d, np.minimum(_segment(x, y, s, s, 40, s), _segment(x, y, s, 47.5, 40, 47.5)))
-        return s - np.minimum(d, _segment(x, y, 40, 50, 61, t - s))
-    if char == "N":
-        d = np.minimum(_segment(x, y, s, s, s, t - s), _segment(x, y, 64, s, 64, t - s))
-        return s - np.minimum(d, _segment(x, y, s, s + 2, 64, t - s - 2))
-    if char == PAW:
-        return np.maximum(_pads(x, y) + FUR, 20 - np.hypot(x - 46, y - 42))
-    # O osso: haste fina e duas bolas em cada ponta.
-    d = 9.5 - _segment(x, y, 22, 14, 22, t - 14)
-    for bx, by in ((11.5, 10), (32.5, 10), (11.5, t - 10), (32.5, t - 10)):
-        d = np.maximum(d, 12.5 - np.hypot(x - bx, y - by))
-    return d
+def _name():
+    """Quantos pixels cada ponto está para dentro das letras, e onde o nome acaba."""
+    width, height = LOGO
+    turn = math.radians(SLANT)
+    along = np.array((math.cos(turn), math.sin(turn))) * NIB[0] / 2
+    across = np.array((-math.sin(turn), math.cos(turn))) * NIB[1] / 2
+    nib = np.array((along + across, along - across, -along - across, across - along))
+    page = Image.new("L", (width * FINE, height * FINE))
+    draw = ImageDraw.Draw(page)
+    left = LEFT
+    for char in NAME:
+        wide, strokes = LETTERS[char]
+        for stroke in strokes:
+            for point in _pen(stroke):
+                mark = ((nib + point) * (SCALE, -SCALE) + (left, BASE)) * FINE
+                draw.polygon([tuple(corner) for corner in mark], fill=1)
+        left += wide * SCALE
+    ink = np.asarray(page) > 0
+    away = ndimage.distance_transform_edt(ink) - ndimage.distance_transform_edt(~ink)
+    return away.reshape(height, FINE, width, FINE).mean(axis=(1, 3)) / FINE, left
 
 
 def _pads(x, y):
     return np.max([r - np.hypot(x - px, y - py) for px, py, r in PADS], axis=0)
 
 
-WIDTHS = {"G": 81, "I": 46, "O": 84, "R": 76, "N": 79, PAW: 92}
+def _carve(image, d, light):
+    """Talha a letra em ouro: duas águas que se encontram no meio do traço, cada uma num tom só."""
+    down, across = np.gradient(ndimage.gaussian_filter(d, 0.7))
+    tone = np.clip(np.round(light + 1.5 * (across * 0.5 + down * 0.86)), 1, 5).astype(int)
+    image[d > 0, :3] = np.array(palette.ramp("gold"), np.uint8)[ndimage.median_filter(tone, 3)][d > 0]
 
 
 def _face(image, d, ramp, light):
-    """Pinta a face de uma letra, abaulada na borda. Devolve o relevo."""
+    """Pinta uma parte da patinha, abaulada na borda."""
     lift = relief(np.clip(d / 6.0, 0, 1) * 5.0, 0.10)
-    colors = _dither(light + lift * 3.2, palette.RAMPS[ramp], 0.75)
-    image[d > 0, :3] = colors[d > 0]
-    return lift
+    image[d > 0, :3] = _dither(light + lift * 3.2, palette.RAMPS[ramp], 0.75)[d > 0]
 
 
 def logo():
-    word = "GIORGINO" + PAW
-    width, height = 756, 153
-    y, x = np.mgrid[0:height, 0:width].astype(float)
-    image = fx.blank(width, height)
-    left = (width - sum(WIDTHS[c] + 3 for c in word)) / 2 + 1
-    letters = []
-    for i, char in enumerate(word):
-        middle = left + WIDTHS[char] / 2
-        u = (middle - width / 2) / (width / 2)
-        # A palavra faz um arco leve, e cada letra acompanha a curva.
-        rise, tilt = 16 * u * u, math.radians(7.0 * u)
-        px, py = x - middle, y - (22 + rise + LETTER / 2)
-        lx = px * math.cos(tilt) + py * math.sin(tilt) + WIDTHS[char] / 2 - 1
-        ly = -px * math.sin(tilt) + py * math.cos(tilt) + LETTER / 2
-        letters.append((char, _letter(char, lx, ly), lx, ly))
-        left += WIDTHS[char] + 3
-    every = np.max([d for _, d, _, _ in letters], axis=0)
-    # Corpo grosso para baixo, contorno, friso dourado e a face.
-    body = every + 7
-    for step in range(1, 13):
-        body[step:] = np.maximum(body[step:], (every + 7)[:-step])
-    _put(image, body > -2.5, palette.INK)
-    deep = np.array(palette.ramp("purple"), np.uint8)
-    side = np.clip(((y - 100) / 26).astype(int), 0, 2)
-    image[body > 0, :3] = deep[2 - np.clip(side, 0, 1)][body > 0]
-    rim = every + 5.2
-    _put(image, every + 7 > 0, palette.INK)
-    gold = np.array(palette.ramp("gold"), np.uint8)
-    light = 0.62 + relief(np.clip(rim / 4.0, 0, 1) * 3.2, 0.20)
-    image[rim > 0, :3] = gold[np.clip((light * 6).astype(int), 1, 5)][rim > 0]
-    _put(image, every + 1.4 > 0, palette.INK)
-    for char, d, lx, ly in letters:
-        if char == "I" or char == PAW:
-            _face(image, d, "bone", 4.6 - 1.2 * ly / LETTER)
-        if char == PAW:
-            d = _pads(lx, ly)
-            _put(image, d + 1.5 > 0, palette.RAMPS["pink"][1])
-        if char != "I":
-            lift = _face(image, d, "pink", 4.75 - 2.4 * ly / LETTER)
-            gloss = (d > 4.0) & (d < 8.0) & (lift > -0.02) & (ly < LETTER * 0.36)
-            _put(image, gloss, "#fffdf6")
+    y, x = np.mgrid[0 : LOGO[1], 0 : LOGO[0]].astype(float)
+    name, end = _name()
+    px, py = (x - end - PAW_GAP) / PAW, (y - PAW_TOP) / PAW
+    pads = _pads(px, py) * PAW
+    paw = np.maximum(pads + FUR * PAW, (20 - np.hypot(px - 46, py - 42)) * PAW)
+    # Um corpo grosso para baixo, sem furo no meio das letras, o contorno e as faces.
+    edge = np.maximum(name, paw) + 3.6
+    body = edge.copy()
+    for step in range(1, 11):
+        body[step:] = np.maximum(body[step:], edge[:-step])
+    image = fx.blank(*LOGO)
+    _put(image, ndimage.binary_fill_holes(body > -2.4), palette.INK)
+    solid = ndimage.binary_fill_holes(body > 0)
+    _put(image, solid, palette.RAMPS["purple"][1])
+    _put(image, solid & (y > BASE + 1), palette.RAMPS["purple"][2])
+    _put(image, edge > 0, palette.INK)
+    _carve(image, name, 2.9 + 0.8 * (BASE - y) / 95)
+    _face(image, paw, "bone", 4.6 - 1.2 * py / 90)
+    _put(image, pads + 1.5 > 0, palette.RAMPS["pink"][1])
+    _face(image, pads, "pink", 4.75 - 2.4 * py / 90)
     return image

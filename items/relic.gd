@@ -1,7 +1,8 @@
 class_name Relic
 extends Area2D
 ## Relíquia do fim do capítulo. Salta de dentro do último estouro do chefe até
-## o meio da sala, e tocar nela ali conclui o capítulo.
+## o meio da sala, ou até onde a tela a mostra (Chapter._relic_spot), e tocar
+## nela ali conclui o capítulo.
 
 signal collected
 
@@ -12,6 +13,8 @@ const LIGHT := Color("#fff1c4")
 const CENTER := Vector2(0.0, -32.0)
 ## Altura dos pés dela em repouso, e a de onde ela sai no corpo do chefe.
 const REST_HEIGHT := 14.0
+## O que ela ocupa em volta do lugar em que flutua, da sombra ao alto dela, com folga.
+const SPACE := Rect2(-28.0, -72.0, 56.0, 84.0)
 const LEAP_START := 34.0
 ## Ticks do salto, a altura dele e de quantos em quantos ticks ela solta um
 ## brilho no caminho.
@@ -67,7 +70,7 @@ func _land() -> void:
 	z_as_relative = true
 	z_index = 0
 	Lighting.add(self, 150.0, LIGHT, 0.06)
-	Lighting.burst(global_position, 120.0, LIGHT, 16)
+	Lighting.flash(global_position, LIGHT)
 	_shine = Shine.new()
 	_shine.position = CENTER
 	add_child(_shine)

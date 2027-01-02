@@ -17,6 +17,8 @@ const REEL_TICKS := 10
 ## Ticks da segunda pancada e da última, que leva o corpo. A primeira é na hora.
 const SECOND_BLAST := 19
 const LAST_BLAST := 42
+## Segundos até o corpo sumir.
+const TIME := LAST_BLAST / 60.0
 ## Tick de cada estouro pequeno.
 const POPS: Array[int] = [0, 2, 9, 14, 19, 20, 22, 26, 29, 32, 35, 37, 39]
 ## Ticks em branco depois de cada pancada, e entre que ticks o corpo clareia de
@@ -88,6 +90,10 @@ func _physics_process(_delta: float) -> void:
 			_front.add_child(shine)
 		LAST_BLAST:
 			_blast(190.0, 4.0)
+			# A onda e os riscos correm rente ao chão, atrás de quem está de pé, logo depois
+			# do clarão.
+			var middle := global_position + _area().get_center()
+			OneShot.spawn(self, BURST, &"wave", middle, false, BURST.pace(&"burst"))
 	while _pops.size() < POPS.size() and age >= POPS[_pops.size()]:
 		_pops.append(_pop_spot(_pops.size()))
 	_front.queue_redraw()

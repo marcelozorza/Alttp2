@@ -10,36 +10,30 @@ extends Obstacle
 ## A origem fica no canto superior esquerdo, como todo bloqueio. As chamas
 ## sobem acima da casa.
 
-const SHEET := preload("res://art/fire_wall.res")
+const LOOK := preload("res://obstacles/fire_wall.tres")
 const SMOKE := preload("res://art/smoke.res")
-## As línguas de fogo da folha, da maior à menor. Soprada, cada uma passa às menores.
-const TONGUES: Array[StringName] = [&"tall", &"wide", &"mid", &"low", &"small", &"ember"]
-## As línguas de uma casa, de trás para a frente: o pé, a partir do canto dela (x e y), e
-## o tamanho em TONGUES (z). De frente elas formam uma fileira, que passa dos lados da casa
-## para emendar na vizinha.
-const ABREAST: Array[Vector3] = [
-	Vector3(1.0, 29.0, 2.0),
-	Vector3(31.0, 29.0, 2.0),
-	Vector3(16.0, 29.0, 0.0),
-	Vector3(8.0, 33.0, 3.0),
-	Vector3(25.0, 33.0, 3.0),
-]
-## De lado elas vão em zigue-zague, com a frente de cada uma à vista. A casa de baixo é a
-## de cima virada ao contrário, para a passagem não mostrar o mesmo fogo repetido.
-const UPPER: Array[Vector3] = [
-	Vector3(7.0, 5.0, 2.0), Vector3(25.0, 12.0, 2.0), Vector3(12.0, 24.0, 1.0)
-]
-const LOWER: Array[Vector3] = [
-	Vector3(25.0, 5.0, 2.0), Vector3(7.0, 13.0, 2.0), Vector3(21.0, 25.0, 1.0)
-]
-## Ticks entre o tremular de uma língua e o da seguinte.
-const STAGGER := 13
+## Quanto o desenho passa dos lados da parede, em pixels do mundo: em cima as línguas, e dos
+## lados as que o vento dobra.
+const SPILL := Vector4(44.0, 60.0, 44.0, 6.0)
+## De quantos em quantos ticks o fogo muda, como o das tochas.
+const PACE := 4
 ## Segundos de sopro seguido para apagar.
 const BLOW_TIME := 0.5
 ## Quanto a chama baixa com o sopro quase completo.
 const BLOWN_SHRINK := 0.5
+## Quanto as línguas dobram com o sopro quase completo.
+const BLOWN_BEND := 0.9
+## Ticks em que a chama que o vento largou volta inteira.
+const RECOVERY := 14
 ## Ticks em que a chama apagada afunda até sumir.
-const FADE_TICKS := 20
+const FADE_TICKS := 26
+## Ticks em que o chão queimado fica à vista, e os do fim em que ele some, em tantos degraus.
+const SOOT_TICKS := 300
+const SOOT_FADE := 100
+const SOOT_STEPS := 5.0
+## Nuvens de fumaça por casa apagada, e os ticks em que elas saem, uma a uma.
+const PUFFS := 2
+const PUFF_TICKS := 24
 const DAMAGE := 1
 ## Velocidade com que a chama empurra quem encosta, e a folga do encosto.
 const PUSH_SPEED := 260.0
@@ -51,23 +45,44 @@ const FEET_HALF := Vector2(12.0, 8.0)
 
 var _wind := SteadyWind.new(BLOW_TIME)
 var _light: Lighting.Source
+## Para onde sopraram, quanto as línguas dobram e quanto do fogo ainda queima.
+var _blown := Vector2.ZERO
+var _bend := Vector2.ZERO
+var _force := 1.0
+## O tom do chão queimado, e quanto dele ainda se vê.
+var _soot := Color.BLACK
 
 
 func _ready() -> void:
 	super()
 	_light = Lighting.add(self, 0.0, Lighting.FIRE, 0.12, size / 2.0)
+	material = LOOK
+	set_instance_shader_parameter(&"area", size * ArtTexture.DENSITY)
+	set_instance_shader_parameter(&"seed", fposmod(position.x * 0.17 + position.y * 0.29, 40.0))
+	_soot = Chapter.theme_under(self, global_position + size / 2.0).colors[Scars.DARK]
+	_burn()
 
 
 ## Sopro da ventarola, a cada tick.
-func blow(_direction: Vector2) -> void:
-	if not cleared and _wind.feel():
-		cleared = true
-		_clear_tick = Clock.tick
-		var tiles := Vector2i(size / ChapterMap.TILE)
-		for tile: int in tiles.x * tiles.y:
-			var at := Vector2(tile % tiles.x + 0.5, tile / tiles.x + 0.9) * ChapterMap.TILE
-			OneShot.spawn(self, SMOKE, &"rise", global_position + at)
-		Sfx.play(_clear_sound(), self, size)
+func blow(direction: Vector2) -> void:
+	if cleared:
+		return
+	_blown = direction
+	if _wind.feel():
+		_go_out()
+
+
+## A chama apaga, e a fumaça sai do chão queimado aos poucos.
+func _go_out() -> void:
+	cleared = true
+	_clear_tick = Clock.tick
+	Sfx.play(_clear_sound(), self, size)
+	for cell: Vector2i in ChapterMap.cells_in(Rect2i(Vector2i.ZERO, size / ChapterMap.TILE)):
+		var corner := global_position + Vector2(cell) * ChapterMap.TILE
+		for i: int in PUFFS:
+			var lot := CellLot.chance(ChapterMap.cell_of(corner), i) / 100.0
+			var spot := Vector2((i + lot) / PUFFS, 0.6 + 0.3 * lot) * ChapterMap.TILE
+			OneShot.spawn(self, SMOKE, &"rise", corner + spot, true, roundi(lot * PUFF_TICKS))
 
 
 func _opens_with(_kind: Hit.Kind) -> bool:
@@ -83,16 +98,15 @@ func _clear_sound() -> StringName:
 
 
 func _clear_animation_ticks() -> int:
-	return FADE_TICKS
+	return SOOT_TICKS
 
 
 func _physics_process(delta: float) -> void:
 	super(delta)
-	if _light:
-		_light.radius = (LIGHT_REACH + maxf(size.x, size.y)) * _flame_height()
+	if not cleared or _ticks_since_clear() <= SOOT_TICKS:
+		_burn()
 	if cleared:
 		return
-	queue_redraw()
 	var player := Player.find(get_tree())
 	if player and not player.is_dead() and _touches(player.global_position):
 		var away := _away(player.global_position)
@@ -120,33 +134,29 @@ func _away(feet: Vector2) -> Vector2:
 	return Vector2(0.0, 1.0 if offset.y >= 0.0 else -1.0)
 
 
-## Fração da altura das chamas: baixa com o sopro e afunda ao apagar.
-func _flame_height() -> float:
+## O fogo deste tick: baixa e dobra com o sopro, volta quando ele para e some ao apagar.
+func _burn() -> void:
+	var share := 1.0 if cleared else _wind.share()
+	var spent := _ticks_since_clear() if cleared else 0
 	if cleared:
-		return (1.0 - BLOWN_SHRINK) * maxf(0.0, 1.0 - float(_ticks_since_clear()) / FADE_TICKS)
-	return 1.0 - BLOWN_SHRINK * _wind.share()
+		_force = (1.0 - BLOWN_SHRINK) * maxf(1.0 - float(spent) / FADE_TICKS, 0.0)
+	else:
+		_force = move_toward(_force, 1.0 - BLOWN_SHRINK * share, 1.0 / RECOVERY)
+	_bend = _bend.move_toward(_blown * share * BLOWN_BEND, 1.0 / RECOVERY)
+	if _light:
+		_light.radius = (LIGHT_REACH + maxf(size.x, size.y)) * _force
+	if Clock.tick % PACE == 0:
+		var left := clampf(float(SOOT_TICKS - spent) / SOOT_FADE, 0.0, 1.0)
+		set_instance_shader_parameter(&"seconds", Clock.tick / 60.0)
+		set_instance_shader_parameter(&"force", _force)
+		set_instance_shader_parameter(&"wind", _bend)
+		set_instance_shader_parameter(&"spent", spent / 60.0)
+		set_instance_shader_parameter(&"soot", Color(_soot, ceilf(left * SOOT_STEPS) / SOOT_STEPS))
 
 
-## Língua por língua, de trás para a frente, cada uma no próprio passo e uma sim, uma não
-## espelhada, para a parede não parecer carimbo.
+## O fogo e o chão queimado saem do material, num retângulo só.
 func _draw() -> void:
-	var height := _flame_height()
-	if height <= 0.0:
-		return
-	var tiles := Vector2i(size / ChapterMap.TILE)
-	var smaller := roundi((1.0 - height) * TONGUES.size())
-	var count := 0
-	for y: int in tiles.y:
-		for tongue: Vector3 in _tongues(tiles, y):
-			for x: int in tiles.x:
-				var foot := Vector2(x, y) * ChapterMap.TILE + Vector2(tongue.x, tongue.y)
-				var clip := TONGUES[mini(int(tongue.z) + smaller, TONGUES.size() - 1)]
-				var index := SHEET.frame(clip, Clock.tick + count * STAGGER)
-				SHEET.draw(self, index, _shake_offset() + ArtTexture.pixel(foot), count % 2 == 1)
-				count += 1
-
-
-func _tongues(tiles: Vector2i, row: int) -> Array[Vector3]:
-	if tiles.x >= tiles.y:
-		return ABREAST
-	return UPPER if row % 2 == 0 else LOWER
+	if not cleared or _ticks_since_clear() < SOOT_TICKS:
+		draw_set_transform(_shake_offset())
+		var spill := Rect2(Vector2.ZERO, size).grow_individual(SPILL.x, SPILL.y, SPILL.z, SPILL.w)
+		draw_rect(spill, Color.WHITE)

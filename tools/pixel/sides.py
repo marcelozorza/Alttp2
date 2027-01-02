@@ -10,20 +10,25 @@ import numpy as np
 
 from . import palette
 from .ground import T, bevel, bricks, fbm, noise, per_label, quantize, relief, voronoi
-from .masonry import CAP, INK, RIM, colored
+from .masonry import BEAM, CAP, INK, RIM, beam, colored, plaster, timbered
 
 FRONT, LONG = T - CAP, 4 * T
 # O tamanho de uma face: a altura dela e a da quina clara, que fica por cima.
 WIDE, NARROW = (FRONT, RIM), (T // 2 - 3, 3)
+# A da parede do sul que é fina, na faixa que a face do outro lado deixa livre: as duas dividem
+# a mesma quina, como na crista de um muro.
+LOW = (CAP - RIM, RIM)
 # As viradas de uma parede do lado: reta, a quina em que ela encontra a face do
 # norte ou a do sul, e o canto de dentro com cada uma.
 STRAIGHT, FRONT_CORNER, BACK_CORNER, FRONT_NOOK, BACK_NOOK = range(5)
-# Os tons da quina do alto, da mais funda para a do lado da sala, e os da beira
-# do topo de uma parede fina, a partir da borda.
+# Os tons da quina do alto, da mais funda para a do lado da sala.
 RIM_TONES = {RIM: (3, 4, 5, 4), 3: (3, 5, 4)}
-THIN = (INK, 3, 3, 2, 1, 1)
 # Quanto cada parede clareia ou escurece: a luz vem do alto e da esquerda.
 LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
+# Na mina, os lampiões ficam quase todos na parede do norte. A rocha das outras clareia mais que
+# a dela, tantas vezes, para as quatro faces se lerem contra o piso. Nas ruínas, quem clareia as
+# três é o "far" do tema.
+FAR_LIFT = {"e": 3.6, "w": 2.6, "n": 4.4}
 
 
 # ------------------------------------------------------- a face, deitada
@@ -32,6 +37,8 @@ LIGHT = {"e": -0.045, "w": 0.01, "n": -0.05}
 def labels(spec, seed, tall):
     """As peças da face, vistas de longe: a do norte, encolhida até a altura
     dada. Cada linha é uma altura, do alto ao pé."""
+    if spec.get("plaster"):
+        return plaster(seed, tall, True)[1]
     if spec["face"] == "bricks":
         whole = bricks((T, LONG), seed, *spec.get("brick", (12, 24)), 4, spec.get("wobble", 1.2))
         return whole[((np.arange(tall) + 0.5) * FRONT / tall).astype(int)]
@@ -64,7 +71,8 @@ def laid(image, side):
 
 
 def _planks(seed, tall):
-    """O risco e o veio de cada tábua, antes de a parede virar."""
+    """O risco e o veio de cada tábua, antes de a parede virar. No moinho as salas têm parede de
+    cal, e a tábua fica para o que segura o piso, como as beiras do buraco."""
     at, along = np.mgrid[0:tall, 0:LONG]
     high = _beam(tall)
     plank = np.where(along % 12 == 0, 0.09, 0) - np.where(along % 12 == 11, 0.22, 0)
@@ -80,15 +88,18 @@ def face(spec, seed, side, tall):
     pieces = np.unique(labels(spec, seed, tall), return_inverse=True)[1].reshape(tall, LONG)
     seen = turned(pieces, side)
     at = turned(np.mgrid[0:tall, 0:LONG][0], side)
-    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + LIGHT[side]
+    light = LIGHT[side] + spec.get("far", 0)
+    value = 0.50 + per_label(seen, seed + 1, -0.07, 0.07) + (0.5 - at / tall) * 0.16 + light
     if spec["face"] == "planks":
-        value += turned(_planks(seed, tall), side)
+        value = turned(plaster(seed, tall, True)[0], side) + LIGHT[side] if spec.get("plaster") else value + turned(_planks(seed, tall), side)
     else:
         slope, distance = bevel(seen, 2.4)
         cells = (4, 16) if side == "n" else (16, 4)
         grain = fbm(seen.shape, cells, seed + 3, 3)
         rough = 5.0 if spec["face"] == "rock" else 1.4
         value += relief(slope * 2.0 + grain * rough, 0.17) + (grain - 0.5) * 0.12 - 0.17 * (distance < 1)
+    if "timber" in spec:
+        value = turned(timbered(laid(value + spec["timber"] * FAR_LIFT[side], side), tall, seed), side)
     index = quantize(value, spec["w"], 0, 6)
     # A quina joga sombra no alto da face, e o pé acaba no escuro.
     for row, drop in ((1, 2), (2, 1), (3, 1)):
@@ -200,21 +211,47 @@ def back(spec, seed):
     return image
 
 
-def edges(ramp):
-    """A parede do sul que é fina só mostra o topo: a beira dele, a ponta dela
-    sobre a face do lado e o canto em que a quina do lado vira a beira, na
-    parede estreita, nas duas metades, e na larga, com chão a oeste e a leste."""
-    edge, end, turn, west, east = np.zeros((5, T, T, 4), np.uint8)
-    colors = np.array(palette.ramp(ramp) + [palette.rgb(palette.INK)], np.uint8)
-    for image in (edge, turn, west, east):
-        image[: len(THIN)] = 255
-        image[: len(THIN), :, :3] = colors[list(THIN)][:, None]
-    end[0] = (*colors[INK], 255)
-    tall, rim = NARROW
-    turn[:rim, T // 2 : T // 2 + rim, :3] = colors[list(RIM_TONES[rim])]
-    turn[:rim, T // 2 - rim : T // 2, :3] = colors[list(RIM_TONES[rim][::-1])]
-    high, rim = sum(WIDE), RIM
-    west[:, high:] = east[:, : T - high] = 0
-    east[:rim, T - high : T - high + rim, :3] = colors[list(RIM_TONES[rim])]
-    west[:rim, high - rim : high, :3] = colors[list(RIM_TONES[rim][::-1])]
-    return edge, end, turn, west, east
+def low_back(spec, seed):
+    """A face baixa da parede do sul que é fina: uma fiada da outra, com o pé no chão. Ela sai do
+    alto da face, logo abaixo da viga, onde há."""
+    tall, rim = LOW
+    beamed = beam(FRONT) if spec.get("plaster") else BEAM if "timber" in spec else 0
+    last = FRONT - 1 - beamed
+    index = face(spec, seed, "n", FRONT)[last - tall : last].copy()
+    index[0], index[-1] = 0, INK
+    crest = np.repeat(np.array(RIM_TONES[rim])[:, None], LONG, 1)
+    return np.concatenate([index, crest])
+
+
+def low_backs(spec, seed):
+    """A face baixa em oito casas: quatro que se repetem, com quatro tiras uma embaixo da outra
+    em cada, e mais quatro. A primeira tira é a do meio da parede. As outras se cortam na
+    diagonal em que ela encontra a face do lado, na quina que avança para a sala e no canto de
+    dentro: a estreita, com um lado em cada metade da casa, a larga com chão a oeste e a larga
+    com chão a leste."""
+    plain, high = low_back(spec, seed), sum(LOW)
+    y, x = np.mgrid[0:high, 0:LONG]
+    x = x % T
+    own = _height(y, *LOW)
+    strips = [(plain, np.full(plain.shape, 255))]
+    for inward in (False, True):
+        for size, steps in ((NARROW, np.minimum(x, T - 1 - x)), (WIDE, x), (WIDE, T - 1 - x)):
+            part = plain.copy(), np.full(plain.shape, 255)
+            strips.append(_corner(part, own, _height(steps, *size), inward))
+    out = np.zeros((T, 2 * LONG, 4), np.uint8)
+    for i, (index, alpha) in enumerate(strips):
+        row, left = i % 4 * high, i // 4 * LONG
+        out[row : row + high, left : left + LONG] = _painted(index, alpha, spec["w"])
+    return out
+
+
+def back_ends():
+    """A sombra em que a face inteira da parede do sul acaba, encostada na quina do canto de outra
+    sala: numa casa, a de quem tem o canto a oeste, na esquerda, e a do que o tem a leste, na
+    direita. Ela vai de onde a face baixa acaba à quina do alto."""
+    image = np.zeros((T, T, 4), np.uint8)
+    image[..., :3] = palette.rgb(palette.INK)
+    image[LOW[0] : FRONT, [0, -1], 3] = 255
+    for step, alpha in ((1, 110), (2, 64)):
+        image[LOW[0] : FRONT, [step, -1 - step], 3] = alpha
+    return image

@@ -3,14 +3,15 @@ aquela sala. Ocupa o vão entre as duas tochas do meio, e o que ficaria pendurad
 atrás dela não entra (RoomDecor)."""
 
 import math
+from functools import partial
 
 import numpy as np
 
 from .. import glass, palette
 from ..sdf import Material, Model
-from . import bosses, hound
+from . import gorilla
 from .furniture import HOLLOW, aged, sitting_hound
-from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, STEEL, grain
+from .props import BONE, DARK_IRON, GOLD, IRON, SNOW, grain
 
 
 def _drape(m, x, side, top, foot, half, tie):
@@ -78,105 +79,74 @@ def _tufted(local, _model, _part):
     return {"gold": knob}, np.where(knob, 0.28, np.where(seam, -0.16, 0.0)).astype(np.float32)
 
 
-def _boards(ramp, shift, wide=11.0):
-    """Tábuas em pé, cada uma de um tom, com a fresta entre elas e poucos veios."""
-
-    def paint(local, _model, _part):
-        x, y = local[:, 0] + 200.0, local[:, 1]
-        board = np.floor(x / wide)
-        tone = np.sin(board * 2.7) * 0.05
-        vein = (np.sin(x * 1.9 + board * 4.0) > 0.86) & (np.sin(y * 0.16 + board * 1.7) > 0.1)
-        return {}, np.where(x % wide < 1.3, -0.22, np.where(vein, -0.10, 0.0) + tone).astype(np.float32)
-
-    return Material(ramp, shift=shift, paint=paint)
-
-
-def _shingles(ramp, shift):
-    """Telhas de madeira em fiadas, uma sobre a outra."""
-
-    def paint(local, _model, _part):
-        row = np.floor((local[:, 0] + 90) / 9.0)
-        lip = (local[:, 0] + 90) % 9.0 < 1.6
-        gap = (local[:, 2] + (row % 2) * 6.0 + 60) % 12.0 < 1.2
-        worn = np.sin(np.floor((local[:, 2] + (row % 2) * 6.0 + 60) / 12.0) * 3.1 + row * 1.9) * 0.06
-        return {}, np.where(lip | gap, -0.20, worn).astype(np.float32)
-
-    return Material(ramp, shift=shift, paint=paint)
+def _torn(way, local, _model, _part):
+    """Corda grossa enrolada na coluna. As unhas da pantera a rasgaram em faixas inclinadas, e a
+    madeira aparece embaixo. way é o lado para onde os rasgos caem."""
+    x, y, z = local.T * np.array([[way], [1.0], [1.0]], np.float32)
+    around = np.arctan2(x, z)
+    seam = (y + around * 0.8 + 200.0) % 5.0 < 1.5
+    # Quatro unhas por golpe, e três golpes, cada um num lado e numa altura.
+    cut, lit = np.zeros(len(x), bool), np.zeros(len(x), bool)
+    for middle, turn in ((-12.0, -0.42), (9.0, 0.36), (24.0, -0.30)):
+        down = y - middle
+        claw = (around - turn) * 13.0 + down * 0.30
+        inside = (np.abs(claw) < 9.4) & (np.abs(down) < 8.6 - np.abs(claw) * 0.34)
+        cut |= inside & (claw % 4.8 < 2.4)
+        lit |= inside & (claw % 4.8 > 4.0)
+    tone = np.where(seam, -0.22, 0.0) + np.where(lit, 0.16, 0.0)
+    return {"brown": cut}, np.where(cut, -0.10, tone).astype(np.float32)
 
 
-def guard_house():
-    """A casa do cão de guarda, com os cravos da coleira dele na beira do telhado, a porta
-    roída, a tigela do tamanho da fome e o que sobrou do jantar."""
+def claw_posts():
+    """O canto da pantera: dois postes de arranhar do tamanho dela, com a corda em farrapos. O
+    da esquerda tem a cama no alto, com encosto de orelhas, e o da direita, o novelo e o rato de
+    pano. O meio é do encaixe do frisbee, que está na parede."""
     m = Model()
-    trim, slope = Material("wood", shift=0.02), 26.6
-    m.box((0, 2.0, -2), (74, 2.0, 22), Material("wood", shift=-0.24), round=0.7)
-    m.box((0, 25, -2), (68, 23, 20), _boards("wood", -0.12), round=0.4)
-    # A empena: tábuas em pé que param debaixo do telhado.
-    for i in range(-5, 6):
-        top = 92.0 - abs(i) * 11 * math.tan(math.radians(slope))
-        m.box((i * 11, (top + 44) / 2, 14), (5.5, (top - 44) / 2, 3), Material("wood", shift=-0.14 + 0.03 * (i % 3)), round=0.7)
-    for x in (-61, 61):
-        m.box((x, 25, 18.6), (4.4, 22, 1.6), trim, round=0.6)
-        for y in (10, 38):
-            m.ball((x, y, 20.4), 1.8, IRON)
-    roof = _shingles("red", -0.31)
+    wood = grain("wood", -0.12, axis=0)
+    loose = Material("tan", shift=0.06)
+    plush, dark = Material("red", shift=-0.10, contrast=0.8), Material("red", shift=-0.24, contrast=0.8)
     for side in (-1, 1):
-        turn = (0, 0, -side * slope)
-        m.box((side * 48, 72.0, -4), (58, 4.0, 26), roof, rot=turn, round=1.0)
-        m.box((side * 48, 71.0, 22.4), (58, 4.6, 2.0), DARK_IRON, rot=turn, round=0.8)
-        for i in range(5):
-            far = 11 + i * 21
-            x, y = side * far, 98.0 - far * math.tan(math.radians(slope))
-            m.cylinder((x, y - 1.6, 22.4), 4.4, 1.6, IRON, rot=turn, round=0.6)
-            m.limb((x, y - 1, 22.4), (x + side * 5.4, y + 10.6, 24), 3.4, 0.5, STEEL)
-    # A porta em arco, funda, com o batente roído dos dois lados.
-    m.box((0, 15, 18.6), (23, 15, 1.2), HOLLOW)
-    with m.push((0, 30, 18.6), (90, 0, 0)):
-        m.cylinder((0, 0, 0), 23, 1.2, HOLLOW)
-    for i in range(12):
-        a, b = math.pi * i / 12, math.pi * (i + 1) / 12
-        m.limb((math.cos(a) * 25, 30 + math.sin(a) * 25, 20), (math.cos(b) * 25, 30 + math.sin(b) * 25, 20), 3.2, 3.2, trim)
+        x = side * 81.0
+        m.box((x, 3.4, 0), (25.0, 3.4, 15.0), wood, round=1.0)
+        m.cylinder((x, 40.0, -2), 13.4, 34.0, Material("tan", shift=-0.02, paint=partial(_torn, -side)))
+        for y in (8.6, 72.0):
+            m.ring((x, y, -2), 13.0, 2.4, DARK_IRON)
+        for i, (way, y, long) in enumerate(((-0.9, 30.0, 9.0), (0.7, 52.0, 11.0), (0.2, 27.0, 7.0), (1.2, 34.0, 8.0))):
+            out = np.array([math.sin(way) * 13.6, 0, math.cos(way) * 13.6 - 2])
+            root = np.array([x, y, 0]) + out
+            m.limb(root, root + (side * (2.0 - i), -long, 2.0), 1.2, 0.6, loose)
+        m.box((x, 77.0, -2), (21.0, 2.4, 16.0), wood, round=1.0)
+    m.ball((-81, 81.6, -1), (19.0, 4.4, 14.0), plush)
+    m.ball((-81, 85.0, -13), (17.0, 9.0, 3.6), dark)
     for side in (-1, 1):
-        for i, wide in enumerate((3.4, 1.8, 3.2, 1.6, 2.8, 3.2)):
-            m.limb((side * (25.4 + (3.3 - wide) * 0.6), 3 + i * 4.8, 20), (side * 25.2, 6 + i * 4.8, 20), wide, wide, trim)
-    # As unhas dele na tábua, em grupos de três riscos.
-    scar = Material("wood", shift=0.16)
-    for x, y, lean in ((-42, 27, 7), (43, 31, -6), (-35, 58, 5)):
-        for i in range(3):
-            m.limb((x + i * 5.4 - 5, y + 8 - i, 18.4), (x + i * 5.4 - 5 + lean, y - 8 - i, 18.4), 0.6, 1.1, scar)
-    # A placa: um osso na empena.
-    m.box((0, 71, 17.4), (16, 3.4, 1.8), BONE, round=1.4)
-    for x in (-16, 16):
-        for y in (67.8, 74.2):
-            m.ball((x, y, 17.4), (4.4, 4.0, 2.2), BONE)
-    _bowl(m, (-88, 0, 9))
-    _leftovers(m, (84, 0, 8))
+        m.limb((-81 + side * 11.0, 88.0, -13), (-81 + side * 15.0, 98.0, -13.6), 5.6, 1.2, dark, blend=2)
+    # O novelo, com o fio que desce pela frente do poste.
+    m.ball((78.0, 89.6, -1), (11.4, 11.0, 11.4), Material("teal", shift=-0.14, paint=_yarn, contrast=0.8))
+    strand = [(84.0, 81.0, 8.0), (72.0, 79.6, 13.6), (68.6, 70.0, 15.0), (70.0, 60.0, 14.6)]
+    for a, b in zip(strand, strand[1:]):
+        m.limb(a, b, 1.0, 1.0, Material("teal", shift=0.0))
+    _toy_mouse(m, (97.0, 74.6, 13.0))
     return m
 
 
-def _bowl(m, at):
-    """Tigela de ferro cheia de ração, com a pata na frente."""
-    kibble = Material("brown", shift=0.02)
-    draw = np.random.default_rng(12)
-    with m.push(at):
-        m.cylinder((0, 6.4, 0), 18, 6.4, Material("teal", gloss=0.6, shift=-0.08), top=15.0, round=1.2)
-        m.ring((0, 12.6, 0), 14.6, 1.6, Material("teal", gloss=0.6, shift=0.02))
-        m.cylinder((0, 11.8, 0), 13.0, 1.2, kibble, round=0.4)
-        for _ in range(26):
-            a, r = draw.uniform(0, math.tau), 11.4 * math.sqrt(draw.uniform(0, 1))
-            m.ball((math.cos(a) * r, 13.6 + (11.4 - r) * 0.42, math.sin(a) * r), 2.6, kibble)
-        m.stamp((0, 6.6, 16.8), ["w..w..w", "w..w..w", "...w...", "..www..", ".wwwww.", ".ww.ww."], {"w": palette.RAMPS["bone"][3]}, depth=9)
+def _yarn(local, _model, _part):
+    """Os fios do novelo, enrolados em três sentidos."""
+    x, y, z = local.T
+    turn = np.floor(np.arctan2(y, x) * 1.5 + z * 0.10) % 3
+    line = np.select([turn == 0, turn == 1], [x + y * 0.3, y - x * 0.4], x - y + z * 0.4)
+    return {}, np.where((line + 60.0) % 4.0 < 1.4, -0.20, 0.0).astype(np.float32)
 
 
-def _leftovers(m, at):
-    """Ossos grandes empilhados, com as pontas roídas."""
-    with m.push(at):
-        for i, (x, y, z, turn, long) in enumerate(((-6, 3.6, 7, 10, 14), (5, 3.8, -1, -20, 15), (0, 9.4, 2, 8, 13))):
-            with m.push((x, y, z), (0, turn, (-5, 4, 9)[i])):
-                m.limb((-long, 0, 0), (long, 0, 0), 2.5, 2.5, BONE)
-                for side in (-1, 1):
-                    for up in (-2.2, 2.2):
-                        m.ball((side * (long + 1), up, up * 0.4), 3.4, BONE)
+def _toy_mouse(m, at):
+    """O rato de pano pendurado pelo rabo, com um remendo."""
+    x, y, z = at
+    felt = Material("iron", shift=0.16)
+    m.limb((x, y, z), (x, y - 19.0, z), 0.9, 0.9, Material("bone", shift=-0.06))
+    m.ball((x, y - 28.0, z), (6.6, 9.6, 5.8), felt)
+    for side in (-1, 1):
+        m.ball((x + side * 5.4, y - 32.0, z + 2.0), (3.8, 3.8, 1.6), Material("pink", shift=-0.18))
+        m.ball((x + side * 2.6, y - 35.6, z + 4.4), 1.0, HOLLOW)
+    m.ball((x, y - 38.0, z + 2.0), 1.4, Material("pink", shift=-0.06))
 
 
 # A engrenagem mestra do moinho: dentes e raios da roda grande e das duas pequenas, e o
@@ -540,38 +510,53 @@ def _drifts(m):
         m.ball((x, y, z), (wide, 4.2, 7.0), SNOW, blend=3)
 
 
-def _idol():
-    """O Cérbero em pedra, com o mesmo formato do de carne."""
-    stone, pale = _overgrown(0.10, -99.0, 1.6), Material("moss_wall", shift=0.20)
-    return hound.Coat(stone, pale, stone, pale, {"y": palette.RAMPS["gold"][4], "k": palette.RAMPS["moss_wall"][0]}, folded=False, nose=Material("moss_wall", shift=-0.30))
-
-
-def feeding_altar():
-    """O altar das ruínas onde se dava de comer ao cão de três cabeças: um frontão com as
-    três em relevo e uma tigela para cada uma."""
+def gorilla_idol():
+    """O ídolo das ruínas: um gorila de pedra que sai da parede da cintura para cima, partiu a viga
+    ao meio e apoia os punhos no degrau. De cada lado, uma tigela com os cocos que lhe davam."""
     m = Model()
     m.hole = 0.0
     stone, pale = _overgrown(0.04, 3.0, 0.9), _overgrown(0.13, 0.0, 2.4)
-    dark, idol = Material("moss_wall", shift=-0.24), _idol()
     for low, high, half, front in ((0, 5, 104, 22), (5, 10, 98, 14)):
         m.box((0, (low + high) / 2, front - 16), (half, (high - low) / 2, 16), stone, round=0.9)
-    m.box((0, 32, -13), (92, 22, 2), dark, round=0.5)
-    for x in (-89, -31, 31, 89):
+    m.box((0, 32, -13), (92, 22, 2), Material("moss_wall", shift=-0.24), round=0.5)
+    for x in (-89, -63, 63, 89):
         with m.push((x, 10, -6)):
             _fluted(m, 38, pale, 7.4)
-    # A viga, partida perto da ponta, e as três cabeças em cima dela.
-    m.box((-20, 51.6, -7), (80, 4.4, 8), stone, round=0.8)
-    m.box((78, 50.8, -7), (17, 4.2, 8), stone, rot=(0, 0, -3), round=0.8)
-    m.box((-14, 57.0, -6), (88, 1.7, 9.4), pale, round=0.7)
-    for x, size, turn in ((-60, 0.84, -10), (0, 0.97, 0), (60, 0.84, 10)):
-        m.box((x, 60.0, -7), (15 * size, 2.0, 8), stone, round=0.8)
-        with m.push((x, 60 + 12.6 * size, -7), (6, turn, 0), scale=size):
-            hound.head(m, idol, "angry", 0.0)
-    for x, size in ((-61, 0.90), (0, 1.12), (61, 0.90)):
-        with m.push((x, 10, 5), scale=size):
-            _stone_bowl(m)
+    for beam, half, slab, wide, lean in ((-70, 33, -73, 28, -2), (71, 32, 78, 24, 3)):
+        m.box((beam, 51.6, -7), (half, 4.4, 8), stone, rot=(0, 0, lean), round=0.8)
+        m.box((slab, 57.6, -6), (wide, 1.7, 9.4), pale, rot=(0, 0, lean), round=0.7)
+    hide = gorilla.Hide.idol(_carved_fur(0.06, 1.6), Material("moss_wall", shift=0.18), Material("moss_wall", shift=0.04))
+    m.ball((0, 30, -10), (33, 25, 14), hide.trunk)
+    for s in (-1, 1):
+        m.ball((s * 31, 40, -7), (16, 15, 13), hide.coat, blend=5)
+        m.ball((s * 12, 32, 0), (14, 12, 8), hide.coat, blend=3)
+        m.limb((s * 38, 38, -4), (s * 47, 27, 5), 12, 10, hide.coat, blend=4)
+        m.limb((s * 47, 27, 5), (s * 42, 20, 10), 10, 10.5, hide.coat, blend=4)
+        gorilla.fist(m, hide, (s * 40, 16.6, 12), s)
+        with m.push((s * 76, 8, 11), scale=0.64):
+            _coconut_bowl(m)
+    with m.push((0, 57, 4), (15, 0, 0), scale=1.12):
+        gorilla.head(m, hide, "stern", 0.0)
     _hanging_vines(m)
     return m
+
+
+def _carved_fur(shift, seed):
+    """Pedra do ídolo: o pelo em talhos curtos e desencontrados, lascas, e o musgo que assentou na
+    cabeça e nos ombros."""
+
+    def paint(_local, model, _part):
+        x, y, z = model.T
+        chip = np.sin(x * 0.61 + seed) * np.sin(y * 0.53 + z * 0.4 + seed * 1.7) + 0.4 * np.sin(x * 1.7 + y * 1.3)
+        ragged = 3.0 * np.sin(x * 0.19 + seed * 3) + 1.8 * np.sin(x * 0.47 + z * 0.3 + seed) + 0.9 * np.sin(x * 1.3 + seed)
+        ragged += 2.6 * np.sin(x * 0.9 + z * 0.5 + seed * 5) * np.sin(z * 0.7 + seed)
+        green = (np.abs(x + 9.0) < 9.0 + ragged * 0.6) & (y > 78.0 + ragged)
+        green |= (np.abs(x) > 24.0) & (y > 47.0 + ragged) & (y < 62.0)
+        row = np.floor(y / 7.0)
+        cut = (np.abs((x + (row % 2) * 3.5) % 7.0 - 3.5) < 0.8) & (y % 7.0 > 2.6)
+        return {"green": green}, np.select([green, cut, chip > 0.98], [-0.26, -0.17, -0.12], 0.0).astype(np.float32)
+
+    return Material("moss_wall", shift=shift, paint=paint)
 
 
 def _overgrown(shift, height, seed):
@@ -600,28 +585,23 @@ def _fluted(m, high, material, radius):
     m.box((0, high - 1.4, 0), (radius + 2.8, 2.0, radius + 0.8), material, round=0.8)
 
 
-def _stone_bowl(m):
-    """Tigela larga de pedra, cheia de ossos."""
+def _coconut_bowl(m):
+    """Tigela larga de pedra, cheia de cocos."""
     rim, body = _overgrown(0.16, 0.0, 3.1), _overgrown(0.02, 2.0, 1.2)
     m.cylinder((0, 2.0, 0), 11.0, 2.0, body, top=9.0, round=0.8)
     m.cylinder((0, 7.6, 0), 11.0, 4.0, body, top=20.0, round=1.0)
     m.cylinder((0, 12.4, 0), 20.6, 1.7, rim, round=0.8)
     m.cylinder((0, 13.2, 0), 17.6, 1.2, Material("moss_wall", shift=-0.40, contrast=0.2), round=0.4)
-    for x, y, z, turn, lean, long in ((-7, 15.4, 2, 24, 12, 10), (6, 15.8, -3, -36, -8, 11), (1, 18.4, 3, 6, 26, 10), (-3, 19.4, -4, 70, -20, 8)):
-        with m.push((x, y, z), (0, turn, lean)):
-            m.limb((-long, 0, 0), (long, 0, 0), 1.7, 1.7, BONE)
-            for end in (-1, 1):
-                m.ball((end * long, 1.3, 0.8), 2.4, BONE)
-                m.ball((end * long, -1.1, -0.8), 2.2, BONE)
-    m.ball((-1, 20.0, 5.0), (5.4, 4.8, 4.8), BONE)
-    for side in (-1, 1):
-        m.stamp((-1 + side * 2.2, 20.4, 9.2), ["kk", "kk"], {"k": palette.RAMPS["bone"][0]}, depth=6)
+    for i, (x, y, z, size) in enumerate(((-10, 16.4, -2, 6.6), (3, 16.8, -7, 6.4), (12, 16.2, -1, 6.2), (-3, 17.0, 6, 6.8), (8, 16.4, 8, 6.0), (1, 23.6, 0, 6.4))):
+        m.ball((x, y, z), size, Material("tan", shift=-0.20 - 0.10 * (i % 2), contrast=1.1))
+        for dx, dy in ((-1.6, 2.2), (1.6, 2.2), (0, -0.4)):
+            m.stamp((x + dx, y + dy, z + size), ("k",), {"k": palette.RAMPS["tan"][0]}, normal=(0, 0.2, 1), depth=4)
 
 
 def _hanging_vines(m):
     """Trepadeira que desce do frontão."""
     leaf, stem = Material("green", shift=0.0), Material("green", shift=-0.24)
-    for x, top, long in ((-101, 56, 34), (-76, 53, 18), (-46, 53, 10), (43, 53, 22), (73, 52, 12), (97, 52, 34)):
+    for x, top, long in ((-101, 56, 34), (-76, 53, 18), (-46, 53, 12), (44, 52, 22), (73, 53, 12), (97, 53, 34)):
         last = (x, top, 4)
         for i in range(1, int(long / 5) + 1):
             to = (x + 2.0 * math.sin(i * 1.1 + x), top - i * 5, 4)
@@ -637,53 +617,7 @@ def _hanging_vines(m):
             m.ball((x + u * wide, y - 0.3, 1.0 + 1.6 * math.sin(i * 1.9 + x)), (wide * 0.26, high, 3.0), moss[i % 3])
 
 
-# As duas últimas ficam presas na parede, porque a sala não tem chão ao pé dela.
-
-
-def boring_head(turn=0.0):
-    """A máquina que abriu a mina, parada no fim do túnel que ela fez, com a cabeça ainda
-    girando. turn, de 0 a 1, é o ponto do laço: um braço no lugar do vizinho."""
-    m = Model()
-    middle, arms = 40.0, 4
-    copper, rust = Material("orange", shift=-0.14, gloss=0.4), Material("brown", shift=-0.04)
-    for side in (-1, 1):
-        # Os canos que vão da máquina às caldeiras, com as braçadeiras.
-        for y, radius in ((52, 4.0), (30, 3.2)):
-            m.limb((side * 36, y, -2), (side * 86, y, -2), radius, radius, copper)
-            for x in (47, 64):
-                m.cylinder((side * x, y, -2), radius + 1.4, 1.8, rust, rot=(0, 0, 90), round=0.5)
-        m.box((side * 88, 38, -3), (12, 23, 7), DARK_IRON, round=2.0)
-        m.box((side * 88, 60, -3), (13.6, 2.4, 8), IRON, round=0.8)
-        m.box((side * 88, 16, -3), (13.6, 2.4, 8), IRON, round=0.8)
-        m.cylinder((side * 88, 44, 4.6), 7.6, 1.2, GOLD, rot=(90, 0, 0), round=0.5)
-        m.cylinder((side * 88, 44, 5.4), 5.8, 1.2, Material("bone", shift=0.10), rot=(90, 0, 0), round=0.3)
-        m.limb((side * 88, 44, 7.4), (side * 88 + 3.4, 47.0, 7.4), 0.8, 0.5, Material("red", shift=0.0))
-        for x, y in ((-7, 24), (7, 24), (-7, 30), (7, 30)):
-            m.ball((side * 88 + x, y, 4.2), 1.3, STEEL)
-    m.cylinder((0, middle, -6), 41, 5, DARK_IRON, rot=(90, 0, 0), round=1.0)
-    m.ring((0, middle, 0), 37.0, 4.6, IRON, rot=(90, 0, 0))
-    for i in range(16):
-        a = math.tau * (i + 0.5) / 16
-        m.ball((math.cos(a) * 37.0, middle + math.sin(a) * 37.0, 4.6), 1.7, STEEL)
-    m.cylinder((0, middle, -1), 33, 1.6, Material("nose", shift=-0.24, contrast=0.4), rot=(90, 0, 0), round=0.4)
-    with m.push((0, middle, 1), (0, 0, -90.0 * turn)):
-        for i in range(arms):
-            for k in range(7):
-                # Cada braço é uma fila de dentes que se curva para trás.
-                r = 9.0 + k * 3.8
-                a = math.tau * i / arms + k * 0.15
-                at = math.cos(a) * r, math.sin(a) * r, 0.4
-                m.box(at, (2.8, 4.6, 2.4), Material("iron", shift=0.0), rot=(0, 0, math.degrees(a)), round=0.8)
-                with m.push((at[0], at[1], 2.6), (0, 0, math.degrees(a))):
-                    m.limb((0, -1.0, 0), (0.4, 4.6, 3.4), 2.0, 0.5, STEEL)
-    bosses.drill(m, (0, middle, 2), (90, 0, 0), 26.0, False, turn * 72.0)
-    # As pedras que caíram em volta quando ela parou.
-    for at, size, spin in (
-        ((-34, 5, 6), 9.0, 20), ((-22, 1, 11), 6.0, 70), ((30, 4, 8), 8.0, 130), ((41, 9, 2), 6.6, 200),
-        ((-46, 12, 1), 5.8, 260), ((14, -1, 12), 4.6, 10), ((-8, -2, 12), 3.8, 310), ((37, 74, 0), 6.4, 40), ((-36, 73, 0), 7.0, 160),
-    ):
-        m.stone(at, (size, size * 0.82, size * 0.8), Material("mine_wall", shift=0.06), rot=(spin * 0.3, spin, 0))
-    return m
+# Esta fica presa na parede, porque a sala não tem chão ao pé dela.
 
 
 def winged_moon(turn=0.0):

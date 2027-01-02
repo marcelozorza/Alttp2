@@ -18,8 +18,12 @@ static var _glow: CanvasItemMaterial
 var lasts := 0
 ## Segue girando com o jogo parado, para as telas.
 var on_screen := false
+## Com uma cor, escurece em pontos com ela o que está atrás dos raios, para o prêmio não se
+## misturar com o que brilha na parede.
+var shade := Color.TRANSPARENT
 
 var _born_tick := 0
+var _veil: Node2D
 
 
 func _ready() -> void:
@@ -29,28 +33,45 @@ func _ready() -> void:
 		_glow = CanvasItemMaterial.new()
 		_glow.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	material = _glow
+	if shade.a > 0.0:
+		# Um nó à parte, porque este soma luz e não escurece nada.
+		_veil = Node2D.new()
+		_veil.show_behind_parent = true
+		_veil.draw.connect(_draw_veil)
+		add_child(_veil)
 
 
 func _physics_process(_delta: float) -> void:
 	if lasts > 0 and _now() - _born_tick >= lasts + SHEET.duration(&"fade"):
 		queue_free()
-	else:
-		queue_redraw()
+		return
+	queue_redraw()
+	if _veil:
+		_veil.queue_redraw()
 
 
 func _now() -> int:
 	return Engine.get_physics_frames() if on_screen else Clock.tick
 
 
-func _draw() -> void:
-	var age := _now() - _born_tick
+func _draw_veil() -> void:
+	SHEET.draw(_veil, _frame(_now() - _born_tick, "veil_"), Vector2.ZERO, false, shade)
+
+
+## Quadro da idade dada: cresce, gira enquanto dura e some. O véu cresce e some com os raios.
+func _frame(age: int, prefix := "") -> int:
 	var grown := age - SHEET.duration(&"grow")
 	if grown < 0:
-		SHEET.draw(self, SHEET.frame(&"grow", age))
-	elif lasts == 0 or age < lasts:
-		SHEET.draw(self, SHEET.frame(&"turn", grown))
-	else:
-		SHEET.draw(self, SHEET.frame(&"fade", age - lasts))
+		return SHEET.frame(prefix + "grow", age)
+	if lasts == 0 or age < lasts:
+		return SHEET.frame(prefix + "turn", grown)
+	return SHEET.frame(prefix + "fade", age - lasts)
+
+
+func _draw() -> void:
+	var age := _now() - _born_tick
+	SHEET.draw(self, _frame(age))
+	if lasts > 0 and age >= lasts:
 		return
 	# Os que nasceram há menos tempo do que um cintilar dura.
 	for number: int in range(maxi(age / TWINKLE_TICKS - 2, 0), age / TWINKLE_TICKS + 1):

@@ -7,6 +7,13 @@
 [ext_resource type="Script" path="res://player/toolbelt.gd" id="5_belt"]
 [ext_resource type="Script" path="res://player/leap.gd" id="6_leap"]
 [ext_resource type="Script" path="res://player/sprint.gd" id="7_sprint"]
+[ext_resource type="Script" path="res://player/wading.gd" id="8_wading"]
+[ext_resource type="Shader" path="res://player/blade.gdshader" id="9_blade"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_blade"]
+shader = ExtResource("9_blade")
+shader_parameter/grade = 1
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_feet"]
 size = Vector2(24, 16)
 
@@ -22,6 +29,7 @@ material = ExtResource("3_body")
 centered = false
 
 [node name="Sword" type="Node2D" parent="Visual"]
+material = SubResource("ShaderMaterial_blade")
 script = ExtResource("2_sword")
 
 [node name="SwordLock" type="Node2D" parent="Visual"]
@@ -31,6 +39,13 @@ position = Vector2(0, -48)
 [node name="Sweat" type="Sprite2D" parent="Visual"]
 visible = false
 position = Vector2(0, -46)
+
+[node name="Ice" type="Sprite2D" parent="Visual"]
+visible = false
+centered = false
+
+[node name="Wading" type="Node2D" parent="."]
+script = ExtResource("8_wading")
 
 [node name="Feet" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_feet")

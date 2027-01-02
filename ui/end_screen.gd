@@ -3,8 +3,10 @@ extends CanvasLayer
 ## Tela de fim do capítulo. Funciona com o jogo pausado e tem dois tempos: a
 ## luz se fecha no Giorgino, que comemora com a relíquia sobre a cabeça, e
 ## depois ele aparece grande, rindo, ao lado do painel com o tempo e os baús
-## abertos. No jogo contínuo, o primeiro botão volta ao mundo, na entrada da
-## dungeon. No treino, volta ao menu de título.
+## abertos. No jogo contínuo são dois botões (pedido de Marcelo em 2026-12-26):
+## Salvar, que grava e deixa o jogador na tela, e Continuar a aventura, que volta ao
+## mundo, na entrada da dungeon. No tutorial e no treino, que não gravam nada, um
+## só, que volta ao menu de título.
 ##
 ## Na comemoração só se ouve o toque da relíquia. A fanfarra entra com o
 ## retrato, e a música do fim do jogo, com a manhã da vitória.
@@ -13,11 +15,13 @@ extends CanvasLayer
 ## ChapterData.SOURCES, em qualquer ordem), vira a tela de vitória
 ## (ui/victory_art.gd): mostra o tempo do jogo inteiro e convida ao modo
 ## randomizado, o jogo de verdade (pedido de Marcelo em 2026-11-07). Numa
-## semente vencida, mostra o número dela e convida a outra.
+## semente vencida, mostra o número dela e convida a outra. Como não há próximo
+## desafio, o botão que volta ao mundo diz isso. Salvar vem antes do convite, para
+## quem vai direto ao randomizado não perder a vitória, e o convite pergunta "Sair sem
+## salvar?" a quem não salvou (ui/leave_button.gd, pedido de Marcelo em 2027-01-01).
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
-## que no teclado e no controle também confirma, não reinicie o capítulo por
-## acidente.
+## que no teclado e no controle também confirma, não saia da tela por acidente.
 
 const SHADE := Color(0.05, 0.04, 0.10, 0.90)
 ## Segundos da comemoração, os que a luz leva para se apagar depois dela e a manhã
@@ -40,11 +44,15 @@ const RAYS_AT := Vector2(128.0, 190.0)
 const RAYS_REACH := 330.0
 const RAYS_COLOR := Color(0.98, 0.74, 0.30, 0.34)
 const PANEL_MARGIN := 12.0
-## O que o jogador precisa saber ao sair da dungeon de teste (pedido de
+## A folga do painel. Com a nota, ele aperta para caber na tela com o botão de salvar.
+const PADDING := Vector2(24.0, 16.0)
+const TIGHT_PADDING := Vector2(24.0, 8.0)
+const TIGHT_GAP := 4
+## O que o jogador precisa saber ao sair do tutorial (pedido de
 ## Marcelo em 2026-11-10): o jogo original ensina as dungeons, e o jogo de
 ## verdade é o Randomizado.
 const TUTORIAL_PITCH := (
-	"Agora, as dungeons do mundo. Nelas, cada item"
+	"Agora, os desafios do mundo. Neles, cada item"
 	+ "\nfica sempre no mesmo baú. Depois vem o jogo"
 	+ "\nde verdade, o Randomizado: cada semente"
 	+ "\nembaralha os itens e dá um jogo novo."
@@ -52,16 +60,21 @@ const TUTORIAL_PITCH := (
 	+ "\njogo. Disputem o tempo."
 )
 const VICTORY_PITCH := (
-	"O jogo de verdade começa agora: as"
-	+ "\nmesmas dungeons com os itens"
+	"O jogo de verdade começa agora: os"
+	+ "\nmesmos desafios com os itens"
 	+ "\nembaralhados por uma semente."
 )
 const SEED_PITCH := (
 	"Compartilhe o número da semente: quem" + "\njogar a mesma semente joga o mesmo jogo."
 )
+## O que vem depois do nome de cada capítulo no título, que concorda com ele.
+const BEATEN: Array[String] = [
+	" vencido", " vencida", " vencidas", " vencido", " vencido", " vencida", " vencida", " vencido"
+]
 
 var _title: Label
-var _panel: Control
+## O título e o painel dos resultados, que chegam juntos.
+var _block: Control
 var _veil := Spotlight.new(SHADE)
 var _buttons: Array[Button] = []
 ## O que recebe o cursor quando os botões acordam.
@@ -76,13 +89,9 @@ func _ready() -> void:
 
 
 func show_results(time_text: String, chests_text: String) -> void:
-	var title := "Capítulo %d concluído" % RunSettings.chapter
-	if RunSettings.chapter == ChapterData.TUTORIAL:
-		title = "Dungeon de teste concluída"
-	elif RunSettings.chapter == ChapterData.GALLERY:
-		title = "Playtest"
-	elif ChapterData.is_test(RunSettings.chapter):
-		title = "%s concluída" % ChapterData.TEST_NAMES[RunSettings.chapter]
+	var title := ChapterData.name_of(RunSettings.chapter)
+	if RunSettings.chapter > 0:
+		title += BEATEN[RunSettings.chapter - 1]
 	var note := TUTORIAL_PITCH if RunSettings.chapter == ChapterData.TUTORIAL else ""
 	_build_panel(title, [[&"clock", "Tempo", time_text], [&"chest", "Baús", chests_text]], note)
 	await _celebrate()
@@ -91,20 +100,20 @@ func show_results(time_text: String, chests_text: String) -> void:
 	await _open_panel()
 
 
-## Vitória: o tempo do jogo inteiro desde o Novo jogo, o da última dungeon e o
+## Vitória: o tempo do jogo inteiro desde o Novo jogo, o do último desafio e o
 ## convite ao modo randomizado. Numa semente, o número dela para compartilhar.
 func show_victory(
 	run_time_text: String, time_text: String, chests_text: String, seed_value: int
 ) -> void:
 	var results := [
-		[&"clock", "Tempo total", run_time_text],
-		[&"clock", "Última dungeon", time_text],
-		[&"chest", "Baús nela", chests_text],
+		[&"hourglass", "Tempo total", run_time_text],
+		[&"clock", "Último desafio", time_text],
+		[&"chest", "Baús nele", chests_text],
 	]
 	var again := Flow.open.bind(get_tree(), Flow.SEED_SCENE)
 	if seed_value == 0:
-		var title := "Você venceu as %d dungeons" % ChapterData.count()
-		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
+		var title := "Você venceu os %d desafios" % ChapterData.count()
+		_build_panel(title, results, VICTORY_PITCH, LeaveButton.make("Jogar randomizado", again))
 	else:
 		var title := "Semente %06d vencida" % seed_value
 		_build_panel(title, results, SEED_PITCH, MenuKit.button("Jogar outra semente", again))
@@ -113,30 +122,46 @@ func show_victory(
 	await _open_panel()
 
 
-## Monta o painel, ainda fora da vista: o título, os resultados, a nota, o
-## convite da vitória e os botões de sempre, com o cursor no primeiro deles.
+## Monta o painel, ainda fora da vista: o título, os resultados, a nota e os botões
+## de sempre, com o convite da vitória logo abaixo do primeiro, que fica com o cursor.
 func _build_panel(title: String, results: Array, note: String, invite: Button = null) -> void:
-	var column := MenuKit.panel_column(self)
-	_panel = column.get_parent()
-	_panel.visible = false
-	_title = MenuKit.label(title, 32)
-	column.add_child(_title)
+	_title = MenuKit.title(title)
+	_block = MenuKit.titled_block(self, _title)
+	_block.visible = false
+	var column := MenuKit.panel_column(_block, TIGHT_PADDING if note else PADDING)
+	if note:
+		column.add_theme_constant_override("separation", TIGHT_GAP)
 	for result: Array in results:
 		column.add_child(_result_line(result[0], result[1], result[2]))
 	if note:
-		column.add_child(MenuKit.label(note, Fonts.SMALL_SIZE))
+		column.add_child(MenuKit.label(note))
 	var leave := Flow.leave_chapter.bind(get_tree())
-	var again := MenuKit.button("Jogar de novo", Flow.restart_scene.bind(get_tree()))
 	if Progress.active:
-		_buttons = [MenuKit.button("Voltar ao mundo", leave), again]
+		var back := MenuKit.button("Voltar ao mundo" if invite else "Continuar a aventura", leave)
+		_buttons = [_save_button(invite if invite else back), back]
 	else:
-		_buttons = [again, MenuKit.button("Menu", leave)]
+		_buttons = [MenuKit.button("Menu principal", leave)]
 	_main = _buttons[0]
 	if invite:
-		_buttons.push_front(invite)
+		_buttons.insert(1, invite)
+	var widest := 0.0
 	for button: Button in _buttons:
 		button.disabled = true
 		column.add_child(button)
+		widest = maxf(widest, button.get_combined_minimum_size().x)
+	for button: Button in _buttons:
+		button.custom_minimum_size.x = widest
+
+
+## Depois de salvar, o cursor já desce para o botão seguinte.
+func _save_button(next: Button) -> Button:
+	var save := SaveButton.make()
+	save.pressed.connect(
+		func() -> void:
+			if save.text == SaveButton.DONE:
+				next.grab_focus()
+	)
+	return save
 
 
 ## Um resultado: o sinal, o nome dele à esquerda e o valor à direita.
@@ -149,11 +174,11 @@ func _result_line(clip: StringName, name_text: String, value: String) -> Control
 	icon.custom_minimum_size = Vector2(24.0, 22.0)
 	icon.draw.connect(func() -> void: ToolIcons.draw_result(icon, clip, icon.size / 2.0))
 	line.add_child(icon)
-	var title := MenuKit.label(name_text, Fonts.SMALL_SIZE)
+	var title := MenuKit.label(name_text)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(title)
-	line.add_child(MenuKit.label(value, Fonts.SMALL_SIZE))
+	line.add_child(MenuKit.label(value))
 	return line
 
 
@@ -186,8 +211,12 @@ func _add_prize(parent: Node, at: Vector2) -> void:
 	parent.add_child(prize)
 
 
-## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele.
+## O Giorgino grande sobe do pé da tela, com os raios acendendo atrás dele. O HUD some,
+## porque o relógio dele aparecia atrás do título.
 func _show_portrait() -> void:
+	var hud := get_parent().get_node_or_null(^"HudLayer") as CanvasLayer
+	if hud:
+		hud.visible = false
 	var rays := Rays.new(RAYS_AT, 40.0, RAYS_REACH, RAYS_COLOR)
 	add_child(rays)
 	rays.create_tween().tween_property(rays, "color:a", RAYS_COLOR.a, 0.45).from(0.0)
@@ -214,10 +243,10 @@ func _show_dawn() -> void:
 
 ## O painel chega pela direita, no meio da altura, e os botões acordam.
 func _open_panel() -> void:
-	move_child(_panel, -1)
-	var place := Stage.SCREEN - _panel.get_combined_minimum_size() - Vector2(PANEL_MARGIN, 0.0)
+	move_child(_block, -1)
+	var place := Stage.SCREEN - _block.get_combined_minimum_size() - Vector2(PANEL_MARGIN, 0.0)
 	place.y = floorf(place.y / 4.0) * 2.0
-	MenuKit.slide_in(_panel, place, Vector2(_panel.size.x + PANEL_MARGIN, 0.0))
+	MenuKit.slide_in(_block, place, Vector2(_block.size.x + PANEL_MARGIN, 0.0))
 	await get_tree().create_timer(INPUT_DELAY).timeout
 	for button: Button in _buttons:
 		button.disabled = false
