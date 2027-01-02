@@ -43,6 +43,8 @@ const SOUNDS := {
 	&"land_strong": [-5.0, 0.05],
 	&"ledge_drop": [-9.0, 0.05],
 	&"bush_rustle": [-10.5, 0.06],
+	&"thorn_prick": [-7.0, 0.06],
+	&"nail_prick": [-9.0, 0.06],
 	# A água do mundo de fora: cair nela, andar dentro e sair (player/wading.gd).
 	&"splash": [-5.0, 0.05],
 	&"wade": [-11.5, 0.06],

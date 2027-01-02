@@ -11,6 +11,15 @@ extends PlayTest
 const BENCH := "res://tools/bench/hurt_bench_data.gd"
 const SPRING_BUTTON := &"item_a"
 
+## Os sons que começaram a tocar, pela ordem.
+var _heard: Array[StringName] = []
+
+
+func _physics_process(_delta: float) -> void:
+	for voice: Node in Sfx.get_children():
+		if voice.get("tick") == Engine.get_physics_frames() - 1:
+			_heard.append(voice.get("sound"))
+
 
 func _run() -> void:
 	Loadout.assign(SPRING_BUTTON, Item.Id.SPRING)
@@ -39,16 +48,23 @@ func _kinds(hurt: HurtFloor) -> bool:
 func _check_walk() -> void:
 	await _go(Vector2i(6, 5), Vector2.RIGHT)
 	var health := _player.health
+	_heard.clear()
 	await _hold(&"move_right", 60)
 	var lost := health - _player.health
 	print("  pregos: %d de vida a atravessar 4 casas andando" % lost)
 	_expect("pregos: atravessa-se andando", _here().x >= 12)
 	_expect("pregos: quem atravessa perde vida", lost >= 1)
 	_expect("pregos: mas não morre de uma vez", lost <= 3)
+	_expect("pregos: cada pisada que fere tine", _heard.count(&"nail_prick") == lost)
 	await _go(Vector2i(22, 4), Vector2.RIGHT)
 	health = _player.health
+	_heard.clear()
 	await _hold(&"move_right", 30)
 	_expect("espinheiro: quem atravessa perde vida", _player.health < health)
+	_expect(
+		"espinheiro: estala, e não tine",
+		_heard.has(&"thorn_prick") and not _heard.has(&"nail_prick")
+	)
 
 
 ## No ar não fere.
