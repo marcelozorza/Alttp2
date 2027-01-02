@@ -422,6 +422,8 @@ const MINE := [
 
 const KEEP := [
 	["chest", "B"],
+	# A oeste da adega, a bomba abre a parede rachada na frente do coração.
+	["chest", "M"],
 	["chest", "E"],
 	# Galeria oeste: um guizo roxo no meio da lava e outro no fundo do corredor. A
 	# guia volta contra o vento, e a torre se sobe até a chave.
