@@ -213,10 +213,17 @@ def _ramp(names):
     return np.array([palette.rgb(palette.RAMPS[n][i]) for n, i in names], np.uint8)
 
 
-STEM = _ramp([("wine", i) for i in range(6)])
-THORN = _ramp([("bone", i) for i in range(5)])
-OLD = _ramp([("brown", i) for i in range(6)])
-LEAF = np.vstack([INK[None], _ramp([("green", i) for i in range(1, 5)])])
+# O que está no chão fica perto do tom do chão. Marcelo, jogando em 2027-01-02, viu o espinheiro
+# "saltando muito", como se fosse alto: na linguagem do jogo, o mais claro parece mais perto da
+# câmera, que olha de cima. Por isso o ramo mais aceso tem o tom do piso das ruínas, o espinho só
+# passa dele o que basta para se ler, o folhiço é o piso na sombra, e nem o contorno nem a linha do
+# cruzamento levam a tinta, que é de quem se levanta do chão.
+STEM = _ramp([("wine", 0), ("wine", 0), ("wine", 1), ("wine", 2), ("keep_wall", 3), ("clay", 2)])
+OLD = _ramp([("brown", 0), ("brown", 1), ("clay", 1), ("clay", 1), ("clay", 2), ("clay", 3)])
+THORN = _ramp([("bone", 0), ("moss_slab", 2), ("moss_slab", 3), ("moss_slab", 4), ("moss_slab", 5)])
+LEAF = _ramp([("sump", 0), ("moss_wall", 0), ("moss_wall", 1), ("moss_wall", 2), ("moss_wall", 3)])
+SOIL = _ramp([("moss_wall", 0), ("moss_slab", 0), ("moss_floor", 0), ("moss_wall", 1), ("moss_slab", 1)])
+CROSSING, OUTLINE = _ramp([("sump", 0), ("moss_floor", 0)])
 STEM_, THORN_, LEAF_ = 1, 2, 3
 
 
@@ -402,12 +409,11 @@ def draw_briar(cols, rows, seed=1, leaves=0.5, old=0.3):
         shadow |= below > top + k * 0.8 + 1.0
     image = np.zeros((big_h, big_w, 4), np.uint8)
     # O chão da moita: folhiço escuro.
-    soil = _ramp([("sump", 0), ("sump", 1), ("sump", 2), ("moss_wall", 0), ("moss_wall", 1)])
     grain = ndimage.gaussian_filter(rng.rand(big_h, big_w), 1.4)
     grain = (grain - grain.min()) / (grain.max() - grain.min())
     index = ground.despeckle(np.clip((grain * 5.4 - 0.7).astype(int), 0, 4))
     index = np.where(shadow, np.maximum(index - 2, 0), index)
-    image[bush, :3] = soil[index][bush]
+    image[bush, :3] = SOIL[index][bush]
     image[bush, 3] = 255
     # O contato com o piso em volta.
     for k, alpha in ((3, 60), (1, 110)):
@@ -426,13 +432,13 @@ def draw_briar(cols, rows, seed=1, leaves=0.5, old=0.3):
         i = np.where(shadow, np.maximum(i - (2 if what != THORN_ else 1), 0), i)
         image[mask, :3] = colors[np.clip(i, 0, len(colors) - 1)][mask]
         image[mask, 3] = 255
-    # Uma linha escura onde um ramo passa por cima de outro, e o contorno.
+    # Uma linha escura onde um ramo passa por cima de outro, e a beira dos que saem da moita.
     for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
         near = np.roll(canvas.near, (dy, dx), (0, 1))
         what = np.roll(canvas.what, (dy, dx), (0, 1))
         whose = np.roll(canvas.owner, (dy, dx), (0, 1))
         over_leaf = (what == STEM_) & (near > canvas.near + 2.6) & (canvas.what != STEM_) & (canvas.what != THORN_)
         over_stem = (what == STEM_) & (canvas.what == STEM_) & (whose != canvas.owner) & (near > canvas.near + 1.2)
-        image[(over_leaf | over_stem) & (image[..., 3] > 0), :3] = INK
-        image[(what > 0) & (image[..., 3] < 255)] = (*INK, 255)
+        image[(over_leaf | over_stem) & (image[..., 3] > 0), :3] = CROSSING
+        image[(what > 0) & (image[..., 3] < 255)] = (*OUTLINE, 255)
     return image
