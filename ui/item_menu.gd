@@ -68,7 +68,7 @@ const NAMES := {
 	Item.Id.SPRING: "Mola",
 	Item.Id.BOOMERANG: "Frisbee",
 	Item.Id.FAN: "Ventarola",
-	Item.Id.EARS: "Orelhas de voo",
+	Item.Id.EARS: "Orelhas",
 	Item.Id.LEASH: "Guia retrátil",
 	Item.Id.STRONG_SWORD: "Espada",
 }
@@ -159,6 +159,7 @@ func _open(player: Player) -> void:
 	Loadout.mark_seen(player.has_tool)
 	get_tree().paused = true
 	Music.set_paused(true)
+	Sfx.set_paused(true)
 	visible = true
 	Sfx.play(&"menu_confirm")
 	_hold()
@@ -170,6 +171,7 @@ func _close() -> void:
 	visible = false
 	set_process(false)
 	Music.set_paused(false)
+	Sfx.set_paused(false)
 	get_tree().paused = false
 	Sfx.play(&"menu_close")
 

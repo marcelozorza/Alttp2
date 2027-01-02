@@ -106,6 +106,7 @@ func _pause_game() -> bool:
 	if map_screen:
 		get_tree().paused = true
 		Music.set_paused(true)
+		Sfx.set_paused(true)
 		map_screen.open(self)
 	else:
 		open()
@@ -126,6 +127,7 @@ func _cancel() -> void:
 func open() -> void:
 	get_tree().paused = true
 	Music.set_paused(true)
+	Sfx.set_paused(true)
 	visible = true
 	_played.text = played_text(get_tree())
 	Sfx.play(&"menu_confirm")
@@ -166,6 +168,7 @@ func _is_map_open() -> bool:
 func resume() -> void:
 	visible = false
 	Music.set_paused(false)
+	Sfx.set_paused(false)
 	get_tree().paused = false
 
 

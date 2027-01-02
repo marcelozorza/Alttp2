@@ -681,7 +681,9 @@ func _check_summary() -> void:
 	_expect("resumo: dungeon (%s)" % SaveGame.summary(), SaveGame.summary() == "IV Canil  0:12:40")
 	state["progress"]["seed"] = 4
 	_write_state(state)
-	_expect("resumo: semente (%s)" % SaveGame.summary(), SaveGame.summary() == "Semente 4  0:12:40")
+	_expect(
+		"resumo: semente (%s)" % SaveGame.summary(), SaveGame.summary() == "Semente 000004  0:12:40"
+	)
 	state["chapter"] = Progress.HOME
 	state["progress"].erase("seed")
 	state["progress"].erase("run_ticks")

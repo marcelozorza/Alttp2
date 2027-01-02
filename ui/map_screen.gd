@@ -220,6 +220,7 @@ func open(pause_menu: PauseMenu = null) -> void:
 	if not get_tree().paused:
 		get_tree().paused = true
 		Music.set_paused(true)
+		Sfx.set_paused(true)
 	_options = false
 	_build_buttons()
 	_floors = null
@@ -234,6 +235,7 @@ func close() -> void:
 	_as_pause = false
 	_pause_menu = null
 	Music.set_paused(false)
+	Sfx.set_paused(false)
 	get_tree().paused = false
 
 

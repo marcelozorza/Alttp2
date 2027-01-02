@@ -86,7 +86,7 @@ static func summary(with_time := true) -> String:
 	var chapter: int = state["chapter"]
 	var place := "Mundo"
 	if progress["seed"] != 0:
-		place = "Semente %d" % progress["seed"]
+		place = "Semente %06d" % progress["seed"]
 	elif chapter == Progress.HOME:
 		place = "Casa"
 	elif chapter != IN_WORLD:

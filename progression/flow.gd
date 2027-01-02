@@ -20,6 +20,7 @@ static var came_from := ""
 ## palco, nos testes, a cena entra direto na raiz.
 static func open(tree: SceneTree, path: String) -> void:
 	tree.paused = false
+	Sfx.drop_paused()
 	var leaving := current_scene(tree)
 	came_from = leaving.scene_file_path if leaving else ""
 	if Stage.current:
@@ -31,6 +32,7 @@ static func open(tree: SceneTree, path: String) -> void:
 ## Recomeça a tela em andamento: no capítulo, a dungeon volta ao início.
 static func restart_scene(tree: SceneTree) -> void:
 	tree.paused = false
+	Sfx.drop_paused()
 	if Stage.current:
 		Stage.current.reload()
 	else:
