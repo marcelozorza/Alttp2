@@ -56,6 +56,7 @@ func _run() -> void:
 	await _check_start_button()
 	await _check_cancel_button()
 	await _check_lost_pad()
+	await _check_held_sword()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -281,6 +282,20 @@ func _check_lost_pad() -> void:
 	_expect("caído, ele não abre a pausa", not get_tree().paused)
 	await _frames(DEFEAT)
 	_focus_is("e a derrota abre em", "Tentar de novo")
+
+
+## O botão da espada solto com a pausa aberta não solta o giro ao voltar.
+func _check_held_sword() -> void:
+	await _open_temple()
+	_player.waits_release = false
+	await _send_pad(JOY_BUTTON_A, true)
+	await _frames(GameMath.ticks(_player.sword.charge_time) + 4)
+	_expect("segurando, a espada carrega", _player.sword.is_charged())
+	await _pad(JOY_BUTTON_START)
+	await _send_pad(JOY_BUTTON_A, false)
+	await _pad(JOY_BUTTON_START)
+	_expect("o botão solto na pausa desfaz a carga", not _player.sword.is_charging())
+	_expect("e nenhum golpe sai", not get_tree().paused and not _player.sword.is_out())
 
 
 ## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
