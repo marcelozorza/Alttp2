@@ -24,8 +24,9 @@ extends Node2D
 ##   até embaixo.
 ## - Qualquer outra coisa sólida, como o bloco pesado, que só se empurra: a guia volta.
 ##
-## O nó fica na camada dos objetos, na origem, e desenha em coordenadas do
-## mundo. A posição da ponta é a do chão, e o desenho fica um pouco acima.
+## O nó fica na camada dos objetos, na origem (no mundo de fora, na linha em que se
+## ordena com os prédios, _sort), e desenha em coordenadas do mundo. A posição da ponta é a do
+## chão, e o desenho fica um pouco acima.
 
 enum State { OUT, BACK, PULL, CRANK, DROP }
 
@@ -51,8 +52,8 @@ const STITCH := ArtTexture.PIXEL
 ## A sombra dela no chão, e a mesma na neve, azul como as outras de lá.
 const LINE_SHADOW := Color("#120d18", 0.46)
 const LINE_SHADOW_SNOW := Color("#37608f", 0.46)
-## A guia se desenha por cima de todos. Presa em alguém ou na estaca, a sombra dela acaba esta
-## distância antes, em pixels, para não riscar as patas nem o pé da estaca.
+## Nas dungeons a guia se desenha por cima de todos. Presa em alguém ou na estaca, a sombra
+## dela acaba esta distância antes, em pixels, para não riscar as patas nem o pé da estaca.
 const HELD_HALF := 16.0
 ## Pedaços da guia desenhada, quanto ela cede no meio quando volta solta e quanto disso cede
 ## por tick, para não passar de esticada a frouxa de um quadro para o outro.
@@ -135,6 +136,8 @@ var _last_rail := -INF
 ## A manivela em que ela está presa.
 var _crank: WallCrank
 var _floating := false
+## Fora das dungeons, onde há prédio por trás do qual se passa.
+var _outdoors := false
 var _shape := RectangleShape2D.new()
 
 
@@ -169,11 +172,15 @@ static func is_out(thrower: Player) -> bool:
 
 func _ready() -> void:
 	add_to_group(GROUP)
-	top_level = true
-	global_position = Vector2.ZERO
-	z_index = 1
 	_shape.size = TIP_SIZE
 	_tip = player.global_position + direction * 8.0
+	_outdoors = Chapter.find(get_tree()) == null
+	if _outdoors:
+		_sort()
+	else:
+		top_level = true
+		global_position = Vector2.ZERO
+		z_index = 1
 	_look_ahead()
 
 
@@ -208,7 +215,15 @@ func _physics_process(_delta: float) -> void:
 	player.art.position.y -= _lift
 	var loose := _state == State.BACK and not is_instance_valid(_carried)
 	_slack = move_toward(_slack, LINE_SLACK, SLACK_STEP) if loose else 0.0
+	if _outdoors:
+		_sort()
 	queue_redraw()
+
+
+## No mundo de fora ela entra na fila da profundidade, na linha do pé dele ou da ponta, a que
+## estiver mais ao sul: quem a joga por trás de um prédio a vê sumir atrás dele.
+func _sort() -> void:
+	position = ArtTexture.pixel(Vector2(0.0, maxf(player.global_position.y, _tip.y) + 1.0))
 
 
 func _advance_out() -> void:
@@ -433,10 +448,12 @@ func _draw() -> void:
 	var tip := ArtTexture.pixel(_drawn_tip())
 	if (tip - paw).dot(direction) < 0.0:
 		return
+	paw -= position
+	tip -= position
 	var hooked := _state == State.PULL or _state == State.CRANK
 	var holds := hooked or is_instance_valid(_carried)
 	if not holds:
-		GroundShadow.draw(self, _tip, 14.0)
+		GroundShadow.draw(self, _tip - position, 14.0)
 	var end := ArtTexture.pixel(_tip).x - direction.x * (HELD_HALF if holds else 0.0)
 	if (end - paw.x) * direction.x > 0.0:
 		_draw_strap_shadow(paw.x, end)
@@ -468,8 +485,9 @@ func _height(along: float) -> float:
 ## De pé na tela, a própria guia a cobre.
 func _draw_strap_shadow(from: float, to: float) -> void:
 	var chapter := Chapter.find(get_tree())
-	var tint := LINE_SHADOW_SNOW if CastShadows.is_on_snow(self, _tip) else LINE_SHADOW
-	var y := ArtTexture.pixel(_tip).y
+	var ground := ArtTexture.pixel(_tip) - position
+	var tint := LINE_SHADOW_SNOW if CastShadows.is_on_snow(self, ground) else LINE_SHADOW
+	var y := ground.y
 	var start := minf(from, to)
 	var end := maxf(from, to)
 	for column: int in range(floori(start / ChapterMap.TILE), ceili(end / ChapterMap.TILE)):
