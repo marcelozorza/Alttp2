@@ -48,8 +48,13 @@ COLUMNS, ROWS = 24, 38
 # mostra outro pedaço, sem emenda. O fundo dos buracos (pits.py) segue a mesma
 # conta.
 FLOOR, HIGH_FLOOR = Area(12, 22), Area(12, 12)
-# Altura e comprimento de uma tábua do moinho.
-PLANK = (16, 96)
+# As três tábuas de cada casa do moinho, de cima para baixo. Com todas de 16 pixels, três passos do
+# Giorgino (5,4 pixels cada um) davam uma tábua quase certa: as juntas deitadas pareciam paradas, e as
+# emendas piscavam na tela. Nestas alturas, seja qual for o passo, no máximo uma junta em cada sete cai
+# no lugar de outra. Cada trio soma uma casa, para parede, escada e buraco acabarem sempre numa junta.
+PLANKS = ((12, 15, 21), (13, 17, 18), (20, 15, 13), (19, 12, 17), (20, 13, 15), (21, 13, 14), (14, 16, 18), (16, 15, 17), (15, 12, 21), (12, 14, 22), (13, 21, 14), (12, 19, 17))
+# O comprimento delas, e quanto a emenda de uma fiada se afasta das da fiada de cima.
+PLANK_LONG, STAGGER = 150, 18
 
 
 # ---------------------------------------------------------------- chãos
@@ -275,38 +280,58 @@ def floor_kennel(ramp, seed, base, area):
 
 def floor_wood(ramp, seed, base, area):
     """Tábuas largas, de um tom só cada uma, com pregos e emendas. O veio aparece em uma de cada
-    três: em todas, o piso inteiro vibrava."""
-    h, w = area.shape
-    y, x = area.grid()
-    plank = y // PLANK[0]
-    offsets = Rng(seed).randint(0, w, h // PLANK[0])
-    labels = plank * (w // PLANK[1]) + ((x + offsets[plank]) % w) // PLANK[1]
+    três: em todas, o piso inteiro vibrava. A emenda é um tom mais clara que a junta deitada, porque
+    andando para cima e para baixo ela aparece e some."""
+    w = area.shape[1]
+    rows = [high for cell in range(area.rows) for high in PLANKS[cell % len(PLANKS)]]
+    tops = np.cumsum([0] + rows[:-1])
+    boards = _boards(w, len(rows), Rng(seed))
+    labels = np.zeros(area.shape, int)
+    for row, (top, high, starts) in enumerate(zip(tops, rows, boards)):
+        labels[top : top + high] = row * w + np.searchsorted(starts, np.arange(w), side="right") % len(starts)
+    labels = np.unique(labels, return_inverse=True)[1].reshape(area.shape)
     worn = wear(area, seed, 1.0) + per_label(labels, seed + 1, 0.0, 0.5)
     index = quantize(two_tones(worn, labels, base, ramp, 0.16), ramp)
     rng = Rng(seed + 2)
-    for top in range(0, h, PLANK[0]):
-        for start in range(0, w, PLANK[1]):
-            at = start - offsets[top // PLANK[0]]
+    for top, high, starts in zip(tops, rows, boards):
+        for start, end in zip(starts, [*starts[1:], starts[0] + w]):
             if rng.rand() < 1 / 3:
-                _grain(index, rng, top, at)
-            for down in (4, 11):
-                for along in (4, 92):
-                    index[top + down, (at + along) % w] = 1
-    inside = y % PLANK[0]
-    index += np.where(inside == 0, 1, 0) - np.where(inside == PLANK[0] - 1, 2, 0)
-    index -= np.where((x + offsets[plank]) % PLANK[1] == 0, 2, 0)
+                _grain(index, rng, (top, high), (start, end - start))
+            for down in (4, high - 5):
+                for along in (start + 4, end - 4):
+                    index[top + down, along % w] = 1
+        index[top] += 1
+        index[top + high - 1] -= 2
+        index[top : top + high - 1, starts] -= 1
     return paint(np.clip(index, 0, 6), ramp)
 
 
-def _grain(index, rng, top, left):
+def _boards(wide, rows, rng):
+    """Onde começa cada tábua de cada fiada. Os comprimentos variam, e a emenda nunca fica junto da
+    emenda da fiada de cima."""
+    out = []
+    for _ in range(rows):
+        above = out[-1] if out else []
+        while True:
+            long = rng.uniform(0.7, 1.35, round(wide / PLANK_LONG))
+            starts = np.sort((np.cumsum(long / long.sum() * wide) + rng.randint(0, wide)).astype(int) % wide)
+            far = [min(abs(a - b), wide - abs(a - b)) for a in starts for b in above]
+            if not far or min(far) >= STAGGER:
+                break
+        out.append(starts)
+    return out
+
+
+def _grain(index, rng, across, along):
     """Os veios de uma tábua: riscos finos ao comprido, um tom abaixo, que às
     vezes descem uma linha."""
-    tone = index[top + 1, left % index.shape[1]]
-    for row in rng.choice(np.arange(2, PLANK[0] - 2), rng.randint(2, 5), replace=False):
-        start = rng.randint(6, PLANK[1] - 30)
-        for along in range(start, min(start + rng.randint(12, 46), PLANK[1] - 6)):
-            index[top + row, (left + along) % index.shape[1]] = tone - 1
-            if rng.rand() < 0.04 and row < PLANK[0] - 3:
+    (top, high), (left, long) = across, along
+    tone = index[top + 1, (left + 1) % index.shape[1]]
+    for row in rng.choice(np.arange(2, high - 2), rng.randint(2, 5), replace=False):
+        start = rng.randint(6, long - 30)
+        for at in range(start, min(start + rng.randint(12, 46), long - 6)):
+            index[top + row, (left + at) % index.shape[1]] = tone - 1
+            if rng.rand() < 0.04 and row < high - 3:
                 row += 1
 
 

@@ -172,6 +172,7 @@ func call_back() -> void:
 	appear()
 	global_position = _home
 	velocity = Vector2.ZERO
+	_pursuit.forget()
 	_enter(State.IDLE)
 	appear()
 
@@ -370,6 +371,8 @@ func _enter(state: State) -> void:
 				Sfx.play(warning_sound, self)
 			State.LUNGE:
 				Sfx.play(&"enemy_lunge", self)
+		if _state == State.APPROACH:
+			_pursuit.pause()
 	_state = state
 	_state_tick = Clock.tick
 

@@ -318,7 +318,7 @@ func play(sound: StringName, source: Node2D = null, size := Vector2.ZERO) -> voi
 	var volume: float = settings[0]
 	var bus := MIDDLE
 	if source:
-		var view := source.get_canvas_transform().affine_inverse() * source.get_viewport_rect()
+		var view := Stage.view_of(source)
 		var place := Rect2(source.global_position, size)
 		var loss := _distance(view, place) / TILE * LOSS_PER_TILE
 		if loss >= SILENCE:

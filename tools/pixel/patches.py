@@ -622,8 +622,7 @@ def set_millstone(spec):
 
 
 def patched_boards(spec):
-    """Remendo no assoalho: tábuas atravessadas, no lugar das que apodreceram. Cada uma acaba
-    numa junta das de baixo, que têm 16 pixels de altura."""
+    """Remendo no assoalho: tábuas atravessadas, pregadas por cima das que apodreceram."""
     c, ramp, seed = _sized(2, 2), spec["f"], spec["seed"] + 510
     draw = np.random.default_rng(seed)
     wide = 16

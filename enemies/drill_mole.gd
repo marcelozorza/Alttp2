@@ -134,9 +134,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if _is_spent():
 		_refuse()
 		return
-	var before := health
-	_take_damage(mini(amount, fall_damage_cap - _fall_damage), kind)
-	_fall_damage += before - health
+	_fall_damage += _take_capped(amount, kind, _fall_damage, fall_damage_cap)
 	if health > 0 and _is_spent() and _phase == Phase.BELLY:
 		_roll_over()
 
@@ -314,7 +312,7 @@ func _rake() -> void:
 		return
 	var gap := _to_player()
 	if ((gap - SWIPE_MIDDLE) / SWIPE_REACH).length() <= 1.0:
-		player.take_hit(swipe_damage, gap.normalized() if gap != Vector2.ZERO else Vector2.DOWN)
+		player.take_hit(swipe_damage, GameMath.away(gap))
 
 
 func _land_on_back() -> void:

@@ -44,7 +44,7 @@ func strike(source: Node2D, center: Vector2, fallback := Vector2.DOWN) -> void:
 func _hit(target: Object, from: Vector2, fallback: Vector2) -> void:
 	var node := target as Node2D
 	var away := node.global_position - from if node else Vector2.ZERO
-	var direction := away.normalized() if away != Vector2.ZERO else fallback
+	var direction := GameMath.away(away, fallback)
 	if target.has_method("take_hit"):
 		target.call("take_hit", damage, direction, kind)
 	var body := target as MomentumBody

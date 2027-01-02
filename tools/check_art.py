@@ -6,6 +6,8 @@
 - Cada folha tem a tabela dela, com os quadros dentro da imagem e a origem em
   pixel par do mundo.
 - Nenhum desenho acaba num corte reto na borda do quadro dele.
+- As linhas de um piso não caem de novo no mesmo lugar da tela poucos quadros depois, com o
+  Giorgino andando: pareceriam paradas, e o resto do piso, piscando.
 - Cada desenho tem o recurso art/<nome>.res, e nenhum recurso sobra. Se o
   recurso acompanha o PNG quem confere é o Godot:
   godot --headless --path . -s res://tools/build_art.gd -- conferir
@@ -55,6 +57,10 @@ OPEN_SIDES = {
 # Quantos pixels, sem contar os escuros do contorno, podem tocar um lado do quadro.
 TOUCHING = 3
 OUTLINE = 45
+# Onde ficam os três pisos na folha do tema (world/tile_atlas.gd), em blocos de doze casas, quantos
+# quadros o olho junta, e que parte das linhas pode se repetir neles. O moinho tinha 0,70, e os outros
+# temas ficam abaixo de 0,40.
+FLOORS, BLOCK, SEEN, REPEATED = ((0, 12), (0, 24), (12, 24)), 12 * 48, 6, 0.5
 
 
 def codes(rgb):
@@ -106,6 +112,28 @@ def image_problems(path, allowed):
             yield f"a sequência {name} sai da folha"
 
 
+def still_lines(image, step):
+    """Quanto das linhas de um piso volta ao mesmo lugar da tela, no pior dos quadros seguintes, com
+    a câmera andando step pixels por quadro."""
+    worst = 0.0
+    gray = image[..., :3] @ np.array([0.299, 0.587, 0.114])
+    for lines in (gray.mean(axis=1), gray.mean(axis=0)):
+        around = np.convolve(np.concatenate([lines[-8:], lines, lines[:8]]), np.ones(17) / 17, "valid")
+        again = np.fft.ifft(np.abs(np.fft.fft(lines - around)) ** 2).real
+        later = np.interp(step * np.arange(1, SEEN + 1), np.arange(len(again)), again)
+        worst = max(worst, later.max() / again[0])
+    return worst
+
+
+def floor_problems(path, step):
+    sheet = np.asarray(Image.open(path).convert("RGB")).astype(float)
+    for column, row in FLOORS:
+        top, left = row * 48, column * 48
+        share = still_lines(sheet[top : top + BLOCK, left : left + BLOCK], step)
+        if share > REPEATED:
+            yield f"o piso da casa {column},{row} pisca andando: {share:.0%} das linhas voltam ao mesmo lugar da tela"
+
+
 def code_text():
     """Todo o código e as cenas do jogo, para achar desenho sem uso."""
     parts = []
@@ -137,6 +165,11 @@ def main():
         family = next((f for prefix, f in FAMILIES.items() if name.startswith(prefix)), None)
         if name not in used and not (family and family in text):
             problems.append(f"{name}: nenhum script ou cena usa este desenho")
+    player = (ROOT / "player" / "player.gd").read_text(encoding="utf-8")
+    # Da velocidade em pixels do mundo por segundo aos pixels da arte por quadro.
+    step = float(re.search(r"var walk_speed := ([\d.]+)", player).group(1)) * 1.5 / 60.0
+    for path in sorted(SOURCE.glob("tiles_*.png")):
+        problems += [f"{path.stem}: {problem}" for problem in floor_problems(path, step)]
     for path in sorted(SOURCE.glob("*.json")):
         if path.stem not in names:
             problems.append(f"{path.stem}: tabela sem desenho")

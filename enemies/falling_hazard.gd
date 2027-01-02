@@ -98,7 +98,7 @@ func _land() -> void:
 		return
 	var offset := player.global_position - global_position
 	if offset.length() <= _radius:
-		var away := offset.normalized() if offset != Vector2.ZERO else Vector2.DOWN
+		var away := GameMath.away(offset)
 		player.take_hit(_damage, away)
 
 

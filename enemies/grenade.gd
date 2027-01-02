@@ -161,7 +161,7 @@ func _explode() -> void:
 			player.lock_sword(sword_lock_time)
 		if damage > 0:
 			var away := player.global_position - global_position
-			player.take_hit(damage, away.normalized() if away != Vector2.ZERO else Vector2.DOWN)
+			player.take_hit(damage, GameMath.away(away))
 
 
 ## No chão: o aviso da área e a sombra durante o voo, e depois a poça.
