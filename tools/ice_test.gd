@@ -7,8 +7,9 @@ extends PlayTest
 ## Em cada dungeon com um lago de gelo liso, joga pelos botões: andar e pousar do voo não racham, o
 ## primeiro pulo racha, o segundo na mesma casa quebra, e o Giorgino cai, perde um coração, volta
 ## ao lado e fica um segundo congelado, sem apanhar. Confere que o gelo se refaz quando ele sai da
-## sala e volta, que ninguém fica preso e que os inimigos dão a volta no buraco. Cada conferência
-## imprime uma linha, e a última diz quantas falharam. Não muda nada no projeto.
+## sala e volta, que ninguém fica preso e que os inimigos dão a volta no buraco. Onde embaixo do
+## gelo há piso, ele só trinca, e nenhum pulo o fura. Cada conferência imprime uma linha, e a última
+## diz quantas falharam. Não muda nada no projeto.
 
 const JUMP := &"item_x"
 const FLY := &"item_a"
@@ -43,7 +44,8 @@ func _run() -> void:
 func _check_dungeon() -> void:
 	_remove_enemies()
 	_name = ChapterData.name_of(_chapter.data.number)
-	if not (_chapter.get_node("MapView") as MapView).theme.ice_breaks:
+	var theme := (_chapter.get_node("MapView") as MapView).theme
+	if not theme.ice_breaks:
 		await _check_solid(_middle_of_lake())
 		return
 	_cracks = _in_chapter(IceCracks)[0]
@@ -53,6 +55,9 @@ func _check_dungeon() -> void:
 	Loadout.assign(FLY, Item.Id.EARS)
 	var cell := _middle_of_lake()
 	await _check_steps(cell)
+	if not theme.ice_opens:
+		await _check_layer(cell)
+		return
 	await _check_break(cell)
 	await _check_open_hole(cell)
 	await _check_mend(cell)
@@ -72,6 +77,34 @@ func _check_solid(cell: Vector2i) -> void:
 		"%s: três pulos na mesma casa, e ele segue no chão" % _name,
 		not _falling() and _chapter.map.iced_cells().has(_here())
 	)
+
+
+## No castelo final o gelo é uma camada em cima do piso: racha no primeiro pulo e segue rachado, sem
+## furar, por mais que ele pule. Ninguém cai, perde vida ou congela, e na volta à sala está inteiro.
+func _check_layer(cell: Vector2i) -> void:
+	var life := _player.health
+	var fell := false
+	for lap: int in 5:
+		await _go(cell)
+		await _jump()
+		for tick: int in 10:
+			fell = fell or _falling() or _player.state == Player.State.FROZEN
+			await _frames(1)
+		if lap == 0:
+			_expect("%s: o primeiro pulo racha" % _name, _state_of(cell) == "rachado")
+	var firm := _state_of(cell) == "rachado" and _chapter.map.is_firm(cell)
+	_expect("%s: cinco pulos na mesma casa, e ela só está rachada" % _name, firm)
+	_expect("%s: ele não cai, não congela e não perde vida" % _name, not fell)
+	_expect("%s: com a vida inteira" % _name, _player.health == life)
+	var pierced := _chapter.map.iced_cells().filter(
+		func(one: Vector2i) -> bool: return _holes.cells.has(one)
+	)
+	_expect("%s: nenhuma casa de gelo furou %s" % [_name, pierced], pierced.is_empty())
+	var room := _chapter.rooms.current
+	await _go(_chapter.map.find("@"))
+	var left := _chapter.rooms.current != room
+	await _go(cell)
+	_expect("%s: na volta, o gelo está inteiro" % _name, left and _state_of(cell) == "inteiro")
 
 
 ## Uma casa com gelo em volta, até duas casas para cada lado, fora do vento.
