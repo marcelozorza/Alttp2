@@ -408,7 +408,7 @@ func _check_hints() -> void:
 	await _key(KEY_ENTER)
 	await _key(KEY_ESCAPE)
 	_focus_is("e cancelar o jogo novo volta a", "Novo jogo")
-	DirAccess.remove_absolute(SaveGame.path)
+	_delete_save()
 
 
 ## O cronômetro só fica na tela no modo randomizado, à esquerda das chaves, e a pausa mostra

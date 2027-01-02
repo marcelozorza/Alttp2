@@ -37,6 +37,7 @@ func _run() -> void:
 		await _check_after_boss(number)
 	_expect("todas as dungeons vencidas, uma sessão para cada", Progress.all_done())
 	await _check_broken()
+	await _check_cut_short()
 	await _check_old()
 	await _check_other_run()
 	await _check_no_disk()
@@ -383,8 +384,8 @@ func _entrance(number: int) -> DungeonEntrance:
 # --- Arquivos difíceis ----------------------------------------------------
 
 
-func _write(text: String) -> void:
-	var file := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+func _write(text: String, path := SaveGame.path) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text)
 	file.close()
 
@@ -417,6 +418,7 @@ func _check_broken() -> void:
 		JSON.stringify(JSON.from_native({"version": 1})),
 		JSON.stringify(JSON.from_native(newer)),
 	]
+	_remove(SaveGame.path + SaveGame.OLD)
 	for text: String in broken:
 		_write(text)
 		await _shut()
@@ -425,6 +427,60 @@ func _check_broken() -> void:
 			_button(RESUME) == null and _focus() == "Novo jogo"
 		)
 	_write(good)
+
+
+## Uma queda no meio da gravação nunca leva as duas partidas: vale a última que se lê, e uma
+## sobra pela metade não atrapalha nem a leitura nem a gravação seguinte.
+func _check_cut_short() -> void:
+	var draft := SaveGame.path + SaveGame.DRAFT
+	var old := SaveGame.path + SaveGame.OLD
+	var good := FileAccess.get_file_as_string(SaveGame.path)
+	var before := _save_at(10)
+	var latest := _save_at(20)
+	var last := FileAccess.get_file_as_string(SaveGame.path)
+	_expect("gravação: a última é a que vale", _kept_time() == latest)
+	_expect("gravação: não sobra rascunho", not FileAccess.file_exists(draft))
+	for text: String in ["", last.left(last.length() / 2)]:
+		_write(text)
+		var what := "arquivo de %d letras" % text.length()
+		_expect("%s: vale a partida de antes" % what, _kept_time() == before)
+		var again := _save_at(30)
+		_expect("%s: e dá para salvar de novo" % what, _kept_time() == again)
+		_write(text)
+		_expect("%s: o estragado não tomou o lugar da de antes" % what, _kept_time() == before)
+	# A queda entre apagar o velho e pôr o novo no lugar, como o Windows faz.
+	_remove(SaveGame.path)
+	await _shut()
+	_expect("sem o arquivo, só a de antes: o título oferece continuar", _focus() == RESUME)
+	await _resume()
+	_expect("e ela abre", PauseMenu.played_text(get_tree()).ends_with(before))
+	_write(last)
+	_write(last.left(40), draft)
+	_expect("sobra de gravação pela metade: vale a partida", _kept_time() == latest)
+	var final := _save_at(40)
+	_expect("e a gravação seguinte passa por cima dela", _kept_time() == final)
+	for path: String in [SaveGame.path, old, draft]:
+		_remove(path)
+	await _shut()
+	_expect("sem nenhum arquivo, não há o que continuar", _button(RESUME) == null)
+	_write(good)
+
+
+## Salva a partida com estes segundos de jogo, e devolve o tempo como o título o escreve.
+func _save_at(seconds: int) -> String:
+	Progress.run_ticks = seconds * Engine.physics_ticks_per_second
+	_expect("a partida se salva", SaveGame.save(get_tree()))
+	return GameMath.played_text(Progress.run_ticks)
+
+
+## O tempo da partida que o título abriria.
+func _kept_time() -> String:
+	return SaveGame.summary().get_slice("  ", 1)
+
+
+func _remove(path: String) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 
 
 ## O arquivo de um jogo mais velho: o que falta fica como num jogo novo, o baú que mudou de
@@ -582,6 +638,7 @@ func _check_leave() -> void:
 	_expect("título: o resumo aparece", shown.size() == 1)
 	await _resume()
 	_expect("quem acabou de retomar sai sem pergunta", not SaveGame.unsaved())
+	await _check_quick_find()
 	await _enter(1)
 	Progress.run_ticks += Engine.physics_ticks_per_second * 5
 	await _key(KEY_ESCAPE)
@@ -589,6 +646,29 @@ func _check_leave() -> void:
 	_button("Voltar ao mundo", map_screen).pressed.emit()
 	await _frames(CHANGE)
 	_expect("dungeon: voltar ao mundo, onde nada se perde, não pergunta", _in_world())
+
+
+## Salvar diante do baú, abrir e sair, em menos do que a folga do aviso, também pergunta.
+func _check_quick_find() -> void:
+	await _enter(1)
+	SaveGame.save(get_tree())
+	_expect("diante do baú, logo depois de salvar: sai sem pergunta", not SaveGame.unsaved())
+	var ticks := Progress.run_ticks
+	for chest: Chest in _chapter.chests():
+		if chest.item == Item.Id.HEART:
+			chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	await _frames(6)
+	Flow.go_to_overworld(get_tree())
+	await _frames(CHANGE)
+	var spent := Progress.run_ticks - ticks
+	_expect("baú aberto: ainda na folga (%d ticks)" % spent, spent < GameMath.ticks(2.0))
+	_expect("baú aberto logo depois de salvar: sair pergunta", SaveGame.unsaved())
+	await _shut()
+	await _resume()
+	await _frames(2)
+	Flow.go_to_overworld(get_tree())
+	await _frames(CHANGE)
+	_expect("retomar na porta e voltar ao mundo: sai sem pergunta", not SaveGame.unsaved())
 
 
 ## O resumo de arquivos de jogos mais velhos, sem algum campo, nunca dá erro.
@@ -611,6 +691,7 @@ func _check_summary() -> void:
 	state.erase("chapter")
 	_write_state(state)
 	_expect("resumo: campo estranho (%s)" % SaveGame.summary(), SaveGame.summary(false) == "Mundo")
+	_remove(SaveGame.path + SaveGame.OLD)
 	_write("{")
 	_expect("resumo: arquivo estragado, nenhum", SaveGame.summary() == "")
 

@@ -25,6 +25,9 @@ const VERSION := 1
 const SLACK_TIME := 2.0
 ## Fora de qualquer dungeon.
 const IN_WORLD := -1
+## O que segue o nome do arquivo na gravação em curso e na partida de antes da última.
+const DRAFT := ".novo"
+const OLD := ".antes"
 
 ## Os testes trocam o arquivo, para não mexer na partida de quem joga.
 static var path := "user://partida.json"
@@ -57,14 +60,18 @@ static func would_replace() -> bool:
 
 
 ## Se houve jogo desde o último salvamento ou desde que a partida foi retomada, para a saída
-## avisar antes de perder o que foi feito. Os primeiros SLACK_TIME segundos não contam. Numa
-## partida nova, sem salvamento, conta desde o começo dela. Fora do jogo contínuo, nada se
-## salva, e nada se perde.
+## avisar antes de perder o que foi feito. Os primeiros SLACK_TIME segundos não contam, a não
+## ser que ele já tenha achado um item ou vencido um chefe: quem salva diante do baú o abre em
+## menos que isso. Numa partida nova, sem salvamento, conta desde o começo dela. Fora do jogo
+## contínuo, nada se salva, e nada se perde.
 static func unsaved() -> bool:
 	if not Progress.active:
 		return false
-	var saved: Dictionary = _last.get("progress", {})
-	var since: int = Progress.run_ticks - known_only(saved, {"run_ticks": 0})["run_ticks"]
+	var fresh := {"run_ticks": 0, "opened": {}, "chapters_done": 0}
+	var saved := known_only(_last.get("progress", {}), fresh)
+	if saved["opened"] != Progress.opened or saved["chapters_done"] != Progress.chapters_done:
+		return true
+	var since: int = Progress.run_ticks - saved["run_ticks"]
 	return absi(since) > SLACK_TIME * Engine.physics_ticks_per_second
 
 
@@ -177,24 +184,36 @@ static func _land(chapter: int) -> String:
 	return "\n".join(map).md5_text()
 
 
-## Escreve ao lado e só então troca, para uma queda de energia não levar a partida de antes.
+## Escreve ao lado, confere, guarda a partida de antes em OLD e só então troca. No Windows a
+## troca apaga o arquivo velho e depois põe o novo no lugar, e uma queda entre as duas coisas
+## deixava o jogador sem nenhum. Um arquivo que já não se lê não toma o lugar do OLD bom.
 static func _write(state: Dictionary) -> bool:
-	var draft := path + ".novo"
+	var draft := path + DRAFT
 	var file := FileAccess.open(draft, FileAccess.WRITE)
 	if file == null:
 		return false
 	var stored := file.store_string(JSON.stringify(JSON.from_native(state)))
 	file.close()
-	return stored and DirAccess.rename_absolute(draft, path) == OK
+	if not stored or _read_file(draft).is_empty():
+		return false
+	if not _read_file(path).is_empty():
+		DirAccess.rename_absolute(path, path + OLD)
+	return DirAccess.rename_absolute(draft, path) == OK
 
 
-## O estado do arquivo, ou vazio se não há arquivo, se ele está estragado ou se é de um
-## jogo mais novo que mudou de formato.
+## A partida do arquivo ou, se ele falta ou não se lê, a de antes dela. Vazio sem nenhuma.
 static func _read() -> Dictionary:
-	if not FileAccess.file_exists(path):
+	var state := _read_file(path)
+	return state if not state.is_empty() else _read_file(path + OLD)
+
+
+## O estado de um arquivo, ou vazio se não há arquivo, se ele está estragado ou se é de um
+## jogo mais novo que mudou de formato.
+static func _read_file(from: String) -> Dictionary:
+	if not FileAccess.file_exists(from):
 		return {}
 	var parser := JSON.new()
-	if parser.parse(FileAccess.get_file_as_string(path)) != OK:
+	if parser.parse(FileAccess.get_file_as_string(from)) != OK:
 		return {}
 	# Um dicionário do Godot em JSON diz o próprio tipo.
 	if not parser.data is Dictionary or parser.data.get("type") != "Dictionary":
