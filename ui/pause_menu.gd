@@ -29,7 +29,7 @@ func _ready() -> void:
 	visible = false
 	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa", true)
 	if Progress.is_randomized():
-		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
+		column.add_child(MenuKit.label("Semente %d" % Progress.seed))
 	column.add_child(_played)
 	_resume = MenuKit.button("Continuar", resume)
 	column.add_child(_resume)

@@ -632,11 +632,9 @@ func _check_randomized() -> void:
 	get_tree().change_scene_to_file(Flow.TITLE_SCENE)
 	await _frames(10)
 	await _press("Randomizado")
-	var field: SeedField = null
-	for node: Node in _scene().find_children("*", "SeedField", true, false):
-		field = node as SeedField
-	field.value = 123456
-	await _press("Jogar")
+	# A semente 1 da cartela (progression/seed_deck.gd).
+	first = SeedDeck.table(1)
+	await _press("1")
 	await _frames(10)
 	var modes := []
 	for chapter: int in range(1, ChapterData.count() + 1):
