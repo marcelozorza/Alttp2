@@ -21,12 +21,6 @@ const WARNING_TIME := 0.5
 ## Até onde vai a luz do pavio, e a da bomba no clarão do aviso.
 const FUSE_GLOW := 34.0
 const HOT_GLOW := 62.0
-## Segundos em que a bomba recém-solta ainda não sente o vento do ventilador (2027-01-01): o
-## tempo de o Giorgino apertar a ventarola depois de soltá-la. Nas salas da bomba soprada, a
-## bomba solta na fileira calma de baixo nasce 12 pixels à frente, já na faixa do vento, e era
-## levada antes de qualquer sopro: só abria a parede quem soprava até 4 quadros depois de
-## soltar. A bomba que o vento deve levar sai mesmo assim, só um instante depois.
-const WIND_GRACE := 0.4
 
 @export_group("Bomba")
 ## Segundos até explodir.
@@ -45,8 +39,6 @@ var strong := false
 var blown_tick := -1
 
 var _spawn_tick := 0
-## Tick em que foi solta. O pavio aceso pelo fogo muda _spawn_tick, e este não.
-var _placed_tick := 0
 var _light: Lighting.Source
 
 
@@ -66,7 +58,6 @@ func _ready() -> void:
 	collision_layer = Layers.SCENERY
 	collision_mask = Layers.SCENERY | Layers.ENEMY
 	_spawn_tick = Clock.tick
-	_placed_tick = Clock.tick
 	_light = Lighting.add(self, FUSE_GLOW, Lighting.FIRE, 0.4)
 
 
@@ -76,12 +67,6 @@ func take_hit(_amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void
 	if Hit.is_fire(kind) or Hit.is_blast(kind):
 		var lit := Clock.tick - GameMath.ticks(fuse_time) + 1
 		_spawn_tick = mini(_spawn_tick, lit)
-
-
-## Diz se o vento do ventilador a leva neste tick: não no tick em que o sopro a leva, que manda
-## mais que ele, nem logo depois de solta (WIND_GRACE).
-func feels_wind() -> bool:
-	return blown_tick != Clock.tick and Clock.tick - _placed_tick >= GameMath.ticks(WIND_GRACE)
 
 
 func _physics_process(delta: float) -> void:

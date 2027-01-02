@@ -62,7 +62,7 @@ static func push(
 		if covers(origin, direction, band, player.global_position):
 			player.shove(direction * PUSH_SPEED * delta)
 	for bomb: Bomb in tree.get_nodes_in_group("bombs"):
-		if bomb.feels_wind() and covers(origin, direction, band, bomb.global_position):
+		if bomb.blown_tick != Clock.tick and covers(origin, direction, band, bomb.global_position):
 			bomb.velocity = direction * BOMB_SPEED
 
 
