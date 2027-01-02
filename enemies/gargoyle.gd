@@ -19,8 +19,8 @@ extends Boss
 ##
 ## O alvo é o lugar do Giorgino, ou, com ele em cima do buraco, o ponto mais
 ## perto dele na plataforma mais perto. Assim o mergulho sempre acaba em chão
-## firme, com lugar para pousar ao lado dela. As plataformas saem do mapa: cada
-## retângulo de casas firmes da sala, entre os buracos.
+## firme, com lugar para pousar ao lado dela. As plataformas saem do mapa: os
+## retângulos de casas firmes da sala, entre os buracos, sem as que vão cair.
 ##
 ## A sala tem mais de duas telas de largura, e os círculos são em volta do que a
 ## tela mostra, não da sala: o aviso do mergulho é sempre dado à vista.
@@ -33,6 +33,11 @@ extends Boss
 ## trava o alvo de novo, com um aviso mais curto, e descansa onde o último acaba. Até a
 ## v0.13.7 era um mergulho só, e dois com metade da vida, e ela saía mais fácil que a
 ## Pantera da IV (2027-01-01: 27 s e um golpe no piloto, contra 73 s e oito e meio).
+##
+## O chão em que ela bate racha, e as quatro casas em volta caem quando ela sobe (2027-01-02, pedido
+## de Marcelo, ver FloorCrater). As plataformas vão ficando menores, e nunca somem: de cada uma
+## sobra sempre um pedaço inteiro de LEAST_CELLS casas, e o pé da porta não cai. Onde só sobra isso,
+## a batida marca o chão e mais nada.
 ##
 ## Voando, ela não barra ninguém: passa por cima do Giorgino e dos buracos. A
 ## altura é só desenho, com a sombra no chão.
@@ -52,11 +57,16 @@ const WING_DOWN := 12
 
 ## Menor plataforma, em casas, em que ela mergulha.
 const MIN_PLATFORM_CELLS := 4
+## O maior retângulo que ela sempre deixa em cada plataforma, em casas, e o menor lado dele.
+const LEAST_CELLS := 8
+const LEAST_SIDE := 2
 ## Quanto do corpo fica dos dois lados, atrás e à frente do ponto em que ela pousa, em
 ## pixels. Quem se encosta no canto da plataforma ainda está ao alcance do mergulho.
 const FOOTING_SIDE := 20.0
 const FOOTING_BACK := 16.0
 const FOOTING_FRONT := 4.0
+## A menos disto do alvo, em pixels, ele está embaixo dela, e ela não se vira para mergulhar.
+const UNDERFOOT := 8.0
 ## Alvo vermelho do mergulho, no chão.
 const TARGET := preload("res://art/dive_target.res")
 ## Quanto o centro do voo em círculos fica abaixo do meio da sala, em pixels.
@@ -93,7 +103,7 @@ const CIRCLE_RADIUS := Vector2(0.32, 0.16)
 @export_range(0.0, 120.0, 1.0) var fly_altitude := 48.0
 ## Segundos da decolagem e o vento das asas: velocidade e alcance.
 @export_range(0.1, 3.0, 0.05) var takeoff_time := 0.5
-@export_range(0.0, 400.0, 1.0) var gust_speed := 170.0
+@export_range(0.0, 400.0, 1.0) var gust_speed := 110.0
 @export_range(0.0, 300.0, 1.0) var gust_reach := 90.0
 
 var _phase := Phase.SLEEP
@@ -103,11 +113,12 @@ var _angle := 0.0
 var _target := Vector2.ZERO
 ## Onde ela pode pousar em cada plataforma.
 var _footings: Array[Rect2] = []
+## O chão que ela já rachou ou derrubou nesta luta.
+var _craters: Array[FloorCrater] = []
 var _perch_damage := 0
 var _perch_tick := 0
 ## Mergulhos já dados desde o último voo em círculos.
 var _dives := 0
-var _aim := Vector2.DOWN
 ## Se o último desenho teve as rajadas da decolagem.
 var _gusts_shown := false
 
@@ -136,6 +147,8 @@ func reset() -> void:
 	_take_back_shadow()
 	_altitude = 0.0
 	_perch_damage = 0
+	_drawn_look = Vector2.DOWN
+	_mend_floor()
 	_set_phase(Phase.SLEEP)
 
 
@@ -180,6 +193,11 @@ func is_aiming(dive: int) -> bool:
 ## Onde ela pode pousar em cada plataforma, para os testes.
 func footings() -> Array[Rect2]:
 	return _footings
+
+
+## O chão que ela rachou ou derrubou, para os testes.
+func craters() -> Array[FloorCrater]:
+	return _craters
 
 
 func _physics_process(delta: float) -> void:
@@ -267,9 +285,11 @@ func _circle_center() -> Vector2:
 	return middle
 
 
-## Trava o alvo no Giorgino e começa o aviso.
+## Trava o alvo no Giorgino, vira-se para ele e começa o aviso.
 func _aim_dive() -> void:
 	_target = _landing_near(global_position + _to_player())
+	if global_position.distance_to(_target) > UNDERFOOT:
+		_drawn_look = _target - global_position
 	Sfx.play(warning_sound, self)
 	_set_phase(Phase.WINDUP)
 	var mark := Mark.new()
@@ -277,6 +297,7 @@ func _aim_dive() -> void:
 	mark.dive = _dives
 	FloorEffects.of(self).add_child(mark)
 	mark.global_position = _target
+	_let_floor_fall()
 
 
 ## Mergulho em linha reta até o alvo, descendo. Acerta quem estiver nele ao
@@ -293,7 +314,7 @@ func _dive(delta: float) -> void:
 	_altitude = 0.0
 	Sfx.play(&"boss_slam", self)
 	_kick_up(RUBBLE, 5)
-	Scars.crack(self, global_position)
+	_crack_floor()
 	var player := Player.find(get_tree())
 	if player and player.global_position.distance_to(_target) <= dive_reach:
 		player.take_hit(dive_damage, (player.global_position - _target).normalized())
@@ -324,6 +345,7 @@ func _take_off() -> void:
 	Sfx.play(&"wing_beat", self)
 	_kick_up({}, 6)
 	_set_phase(Phase.TAKEOFF)
+	_let_floor_fall()
 
 
 ## Vento das asas na decolagem: empurra o Giorgino que está perto para longe, mas não
@@ -353,38 +375,131 @@ func _landing_near(point: Vector2) -> Vector2:
 
 
 func _find_footings() -> void:
-	var chapter := Chapter.find(get_tree())
-	if not chapter:
-		return
-	for cells: Array[Vector2i] in _islands(chapter.map):
-		var area := ChapterMap.pixels_of(Rect2i(cells[0], Vector2i.ONE))
-		for cell: Vector2i in cells:
-			area = area.merge(ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE)))
-		_footings.append(
-			area.grow_individual(-FOOTING_SIDE, -FOOTING_BACK, -FOOTING_SIDE, -FOOTING_FRONT)
-		)
+	_footings.clear()
+	for cells: Array[Vector2i] in _islands():
+		for block: Rect2i in _blocks_in(cells):
+			var area := ChapterMap.pixels_of(block).grow_individual(
+				-FOOTING_SIDE, -FOOTING_BACK, -FOOTING_SIDE, -FOOTING_FRONT
+			)
+			if block.get_area() >= MIN_PLATFORM_CELLS and area.size.x >= 0.0:
+				_footings.append(area)
 
 
 ## Plataformas da sala: os grupos de casas firmes entre os buracos, lidos do
-## mapa do capítulo, da esquerda para a direita.
-func _islands(map: ChapterMap) -> Array[Array]:
-	var room := _arena_rect()
-	var first := ChapterMap.cell_of(room.position)
-	var last := ChapterMap.cell_of(room.end - Vector2.ONE)
-	var place := Rect2i(first, last - first + Vector2i.ONE)
-	var firm := func(cell: Vector2i) -> bool: return place.has_point(cell) and map.is_firm(cell)
+## mapa do capítulo, da esquerda para a direita. As casas que vão cair não contam.
+func _islands() -> Array[Array]:
 	var islands: Array[Array] = []
+	var chapter := Chapter.find(get_tree())
+	if not chapter:
+		return islands
+	var place := _arena_cells()
+	var stands := func(cell: Vector2i) -> bool: return place.has_point(cell) and _stands(cell)
 	var found := {}
 	for start: Vector2i in ChapterMap.cells_in(place):
-		if found.has(start) or not map.is_firm(start):
+		if found.has(start) or not stands.call(start):
 			continue
-		var island := ChapterMap.spread(start, firm)
+		var island := ChapterMap.spread(start, stands)
 		for cell: Vector2i in island:
 			found[cell] = true
 		if island.size() >= MIN_PLATFORM_CELLS:
 			islands.append(island)
 	islands.sort_custom(func(a: Array, b: Array) -> bool: return _middle(a).x < _middle(b).x)
 	return islands
+
+
+## Verdadeiro na casa de chão que não está para cair.
+func _stands(cell: Vector2i) -> bool:
+	var chapter := Chapter.find(get_tree())
+	return chapter.map.is_firm(cell) and not chapter.holes().doomed.has(cell)
+
+
+## Os retângulos de casas que cabem num grupo delas e que não estão dentro de outro maior.
+static func _blocks_in(cells: Array[Vector2i]) -> Array[Rect2i]:
+	var bounds := Rect2i(cells[0], Vector2i.ONE)
+	for cell: Vector2i in cells:
+		bounds = bounds.merge(Rect2i(cell, Vector2i.ONE))
+	var blocks: Array[Rect2i] = []
+	# Os mais altos primeiro: o que já cabe num deles fica de fora.
+	for tall: int in range(bounds.size.y, 0, -1):
+		for top: int in range(bounds.position.y, bounds.end.y - tall + 1):
+			var heads: Array[Vector2i] = []
+			for x: int in range(bounds.position.x, bounds.end.x):
+				var column := ChapterMap.cells_in(Rect2i(x, top, 1, tall))
+				if column.all(cells.has):
+					heads.append(Vector2i(x, top))
+			for run: Rect2i in ChapterMap.runs_of(heads):
+				var block := Rect2i(run.position, Vector2i(run.size.x, tall))
+				if not blocks.any(func(other: Rect2i) -> bool: return other.encloses(block)):
+					blocks.append(block)
+	return blocks
+
+
+## A pancada racha as quatro casas em volta, que caem quando ela sobe. Se a plataforma ficaria
+## pequena demais, sobra só a marca.
+func _crack_floor() -> void:
+	var cells := _loose_cells()
+	if cells.is_empty():
+		Scars.crack(self, global_position, true)
+		return
+	_craters.append(FloorCrater.open(self, cells))
+	_find_footings()
+
+
+## As casas que esta pancada derruba: o bloco de duas por duas em volta dela com mais chão que possa
+## cair. Nenhuma, se com isso a plataforma perde o pedaço que tem de ficar.
+func _loose_cells() -> Array[Vector2i]:
+	var none: Array[Vector2i] = []
+	var hit := ChapterMap.cell_of(global_position)
+	var island := none
+	for one: Array[Vector2i] in _islands():
+		if one.has(hit):
+			island = one
+	var may_fall := func(cell: Vector2i) -> bool: return island.has(cell) and not _is_doorstep(cell)
+	var loose := none
+	var nearest := INF
+	for corner: Vector2i in ChapterMap.cells_in(Rect2i(hit - Vector2i.ONE, Vector2i(2, 2))):
+		var block := Rect2i(corner, Vector2i(2, 2))
+		var cells := ChapterMap.cells_in(block).filter(may_fall)
+		var gap := ChapterMap.pixels_of(block).get_center().distance_to(global_position)
+		if cells.size() > loose.size() or cells.size() == loose.size() and gap < nearest:
+			loose = cells
+			nearest = gap
+	var left := island.filter(func(cell: Vector2i) -> bool: return not loose.has(cell))
+	return loose if _has_room(left) else none
+
+
+## Se ainda cabem neste chão ela pousada e o Giorgino ao lado.
+func _has_room(cells: Array[Vector2i]) -> bool:
+	return not cells.is_empty() and _blocks_in(cells).any(_is_enough)
+
+
+static func _is_enough(block: Rect2i) -> bool:
+	return block.get_area() >= LEAST_CELLS and mini(block.size.x, block.size.y) >= LEAST_SIDE
+
+
+## Verdadeiro nas casas por onde se entra na sala: as que tocam o vão da porta e as em volta delas.
+func _is_doorstep(cell: Vector2i) -> bool:
+	var place := _arena_cells()
+	for near: Vector2i in ChapterMap.cells_in(Rect2i(cell - Vector2i.ONE, Vector2i(3, 3))):
+		for step: Vector2i in ChapterMap.STEPS:
+			if place.has_point(near) and not place.has_point(near + step) and _stands(near + step):
+				return true
+	return false
+
+
+## Ela subiu: o que rachou embaixo dela cai.
+func _let_floor_fall() -> void:
+	for crater: FloorCrater in _craters:
+		crater.give_way()
+
+
+func _mend_floor() -> void:
+	if _craters.is_empty():
+		return
+	for crater: FloorCrater in _craters:
+		crater.undo()
+	_craters.clear()
+	_find_footings()
 
 
 static func _middle(cells: Array) -> Vector2:
@@ -398,6 +513,12 @@ func _arena_rect() -> Rect2:
 	if arena.has_area():
 		return arena
 	return Rect2(_home - Vector2(320.0, 160.0), Vector2(640.0, 320.0))
+
+
+func _arena_cells() -> Rect2i:
+	var room := _arena_rect()
+	var first := ChapterMap.cell_of(room.position)
+	return Rect2i(first, ChapterMap.cell_of(room.end - Vector2.ONE) - first + Vector2i.ONE)
 
 
 func _arena_center() -> Vector2:
@@ -418,17 +539,16 @@ func _set_phase(phase: Phase) -> void:
 		_let_pass()
 
 
-## A sequência de cada fase. Voando, olha para onde vai. No aviso, no
-## mergulho e pousada, olha para o Giorgino.
+## A sequência de cada fase. Voando, olha para onde vai. Do aviso à decolagem, ela não gira no
+## lugar: fica do lado do alvo do mergulho, ou de quem levou o golpe dela.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
 	var clip := &"fly"
 	var color := Hit.NO_FLASH
-	var look := _to_player()
+	var look := _drawn_look
 	match _phase:
 		Phase.SLEEP:
 			clip = &"perch"
-			look = Vector2.DOWN
 		Phase.TAKEOFF:
 			clip = &"takeoff"
 		Phase.PERCH:
@@ -437,19 +557,14 @@ func _update_visuals() -> void:
 			color = Hit.TIRED_FLASH if posmod(elapsed, 40) < 20 else Hit.NO_FLASH
 		Phase.SNAP_WINDUP:
 			clip = &"snap_windup"
-			look = _drawn_look
 		Phase.SNAP:
 			clip = &"snap"
-			look = _drawn_look
 		Phase.WINDUP:
 			clip = &"windup"
 		Phase.DIVE:
 			clip = &"dive"
-			look = _aim
 		Phase.CIRCLE:
 			look = Vector2(-sin(_angle), cos(_angle) * 0.5) * signf(circle_turns)
-	if _phase == Phase.WINDUP:
-		_aim = _target - global_position
 	art.lift = _altitude
 	var warning := _phase in [Phase.WINDUP, Phase.SNAP_WINDUP]
 	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, warning)

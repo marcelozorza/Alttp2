@@ -109,7 +109,7 @@ func _check_player() -> void:
 	_met = true
 	if player.leap.is_strong() or (not _tall and player.is_floating()):
 		return
-	var direction := away.normalized() if away != Vector2.ZERO else Vector2.DOWN
+	var direction := GameMath.away(away)
 	player.take_hit(damage, direction, Hit.Kind.SHOCKWAVE)
 	player.add_impact_velocity(direction * impulse)
 

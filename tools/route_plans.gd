@@ -125,22 +125,15 @@ const CHAPTER_TWO := [
 	["wait", 30],
 	["expect", Vector2i(22, 22), ChapterMap.Block.TORCH_DOOR],
 	["chest", "B"],
-	# Galeria leste: a volta com o vento a favor, da placa até a grade.
-	["go", Vector2i(69, 44)],
+	# Galeria leste: a volta por cima, com o vento a favor, da placa até a grade.
+	["go", Vector2i(69, 37)],
 	[
 		"race",
-		[
-			Vector2(70.3, 43.6),
-			Vector2(70.3, 42.8),
-			Vector2(69.8, 41.5),
-			Vector2(69.8, 37.85),
-			Vector2(84.4, 37.85),
-			Vector2(84.4, 46.2)
-		]
+		[Vector2(70.2, 37.85), Vector2(84.4, 37.85), Vector2(84.9, 39.6), Vector2(84.9, 46.2)]
 	],
 	["chest", "E"],
 	["go", Vector2i(86, 47)],
-	["go", Vector2i(83, 44)],
+	["go", Vector2i(84, 44)],
 	# Galeria oeste: o bloco pesado abre a grade da escadaria.
 	["push", Vector2i(4, 36), RIGHT, 480],
 	["chest", "J"],
@@ -279,7 +272,7 @@ const WINDMILL := [
 	["chest", "A"],
 	["go", Vector2i(2, 51)],
 	# Ala oeste: o guizo roxo no meio do redemoinho.
-	["throw", Vector2i(10, 23), DOWN],
+	["throw", Vector2i(10, 26), DOWN],
 	["expect", Vector2i(0, 14), ChapterMap.Block.EYE_DOOR],
 	["chest", "B"],
 	["chest", "F"],
@@ -306,11 +299,8 @@ const WINDMILL := [
 	["throw", Vector2i(88, 34), LEFT],
 	["expect", Vector2i(76, 30), ChapterMap.Block.EYE_DOOR],
 	["chest", "E"],
-	# O do sudeste, no canto em que o vento segura quem sopra contra a parede.
-	["go", Vector2i(53, 38)],
-	["hold", DOWN, 10],
+	# O do sudeste, da casa sem vento ao lado dele.
 	["blow", Vector2i(53, 38), LEFT, 80],
-	["hold", DOWN, 30],
 	["expect", Vector2i(20, 16), ChapterMap.Block.PINWHEEL_DOOR],
 	["go", Vector2i(73, 21)],
 	["go", Vector2i(68, 20)],

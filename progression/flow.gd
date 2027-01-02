@@ -12,11 +12,16 @@ const HOME_SCENE := "res://world/home/home.tscn"
 const CHAPTER_SCENE := "res://world/chapter/chapter.tscn"
 const TEST_ROOM_SCENE := "res://world/test_room.tscn"
 
+## A tela de onde se veio.
+static var came_from := ""
+
 
 ## Abre uma tela. Com o palco no ar, a troca é dele, com a cortina. Sem
 ## palco, nos testes, a cena entra direto na raiz.
 static func open(tree: SceneTree, path: String) -> void:
 	tree.paused = false
+	var leaving := current_scene(tree)
+	came_from = leaving.scene_file_path if leaving else ""
 	if Stage.current:
 		Stage.current.open(path)
 	else:

@@ -8,6 +8,9 @@ class_name WorldLayout
 ## com o número do capítulo), "h" a porta da casa do Giorgino, "@" o início e as
 ## letras dos inimigos de progression/map_legend.gd.
 ##
+## SHUT são as casas de relva que barram, sem mudar MAP: as da beira da mata em que as
+## copas cobriam o Giorgino inteiro.
+##
 ## OBJECTS são os objetos que podem ficar na frente do personagem: a
 ## sequência em world_trees ou world_props e o pé, em pixels do mundo. Os
 ## outros 92 já estão pintados no chão.
@@ -58,6 +61,23 @@ const MAP := [
 	"~#..o.....,,,,,,,,,@,,,,,,,,,,....,,,.##",
 	"##...oo###,,,,,,,o,,,.o##....#.o#.#,####",
 	"########################################",
+]
+
+const SHUT: Array[Vector2i] = [
+	Vector2i(2, 3),
+	Vector2i(2, 5),
+	Vector2i(37, 5),
+	Vector2i(37, 9),
+	Vector2i(2, 10),
+	Vector2i(37, 10),
+	Vector2i(37, 13),
+	Vector2i(3, 14),
+	Vector2i(4, 14),
+	Vector2i(37, 16),
+	Vector2i(2, 17),
+	Vector2i(2, 18),
+	Vector2i(37, 22),
+	Vector2i(37, 23),
 ]
 
 const OBJECTS := [

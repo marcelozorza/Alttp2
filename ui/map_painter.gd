@@ -6,7 +6,8 @@ extends RefCounted
 ## ao abrir, em duas imagens: as salas em que o personagem já esteve, com as
 ## cores que têm no jogo, e o rascunho das que faltam. Os sinais pequenos, como
 ## baú e cadeado, saem de uma folha só (MARKS), e quem mostra o mapa os desenha
-## por cima.
+## por cima. O guizo que troca as barreiras aparece na cor em que está, a mesma das que estão de
+## pé (pedido de Marcelo em 2027-01-02).
 ##
 ## Com page, pinta só as salas de um andar (ui/map_floors.gd), e o nome do andar fica no alto da
 ## tela, não em cada sala.
@@ -332,6 +333,10 @@ func _paint_room(cells: Rect2i) -> void:
 			var chest := &"open_chest" if _chapter.chest_is_open(character) else &"chest"
 			kinds[chest] = true
 			_mark(chest, Rect2i(cell, Vector2i.ONE))
+		elif character == MapLegend.BELL:
+			var bell := &"orange_bell" if _chapter.mechanisms.is_orange(cells) else &"blue_bell"
+			kinds[bell] = true
+			_mark(bell, Rect2i(cell, Vector2i.ONE))
 		elif ChapterMap.is_slot(character) and not _chapter.block_cleared(character, cell):
 			blocks.append(cell)
 	if cells.has_point(_chapter.exit_cell):

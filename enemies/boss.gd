@@ -268,14 +268,28 @@ func _slam_sound() -> StringName:
 
 
 ## Dano no chefe já sem proteção, conforme o multiplicador de cada golpe.
-func _take_damage(amount: int, kind: Hit.Kind) -> void:
+## Com room, o golpe tira no máximo room pontos de vida, já contado o fator dele (a
+## bomba forte vale dois, a Bomba x3, quatro).
+func _take_damage(amount: int, kind: Hit.Kind, room := -1) -> void:
+	var before := health
 	if not _lose_health(amount, kind):
 		return
+	if room >= 0:
+		health = maxi(health, before - room)
 	if health <= 0:
 		Sfx.play(&"boss_die", self)
 		_die()
 	else:
 		Sfx.play(&"boss_hit", self)
+
+
+## O golpe em quem aceita um tanto de dano por vez e já levou taken dele: tira no máximo o
+## que falta para cap e devolve quanto tirou. Antes de 2027-01-01 o teto vinha antes do
+## fator, e a bomba forte e a Bomba x3 passavam dele.
+func _take_capped(amount: int, kind: Hit.Kind, taken: int, cap: int) -> int:
+	var before := health
+	_take_damage(amount, kind, cap - taken)
+	return before - health
 
 
 func _physics_process(delta: float) -> void:
@@ -430,7 +444,18 @@ func _face_player() -> void:
 	var to_player := _to_player()
 	if to_player != Vector2.ZERO:
 		_look = GameMath.snap_8(to_player)
-		_drawn_look = turned(_drawn_look, to_player)
+	_drawn_look = _drawn_toward(to_player)
+
+
+## Para que lado ele se desenha. O corpo não gira no lugar no meio de um ataque: a investida
+## vale na direção dela, e a pancada, do lado em que o aviso começou. Cansado, ele fica como está.
+func _drawn_toward(to_player: Vector2) -> Vector2:
+	match _state:
+		State.CHARGE_WINDUP, State.CHARGE:
+			return _charge_direction
+		State.SLAM_WINDUP, State.SLAM_RECOVER, State.CHARGE_RECOVER:
+			return _drawn_look
+	return turned(_drawn_look, to_player)
 
 
 ## Diz se a investida pega quem ficar parado: perto o bastante, à vista e fora do vão da
@@ -525,6 +550,9 @@ func _enter(state: State) -> void:
 		_cling.reset()
 	_state = state
 	_state_tick = Clock.tick
+	# O aviso já começa do lado certo.
+	if state in [State.CHARGE_WINDUP, State.SNAP_WINDUP]:
+		_face_player()
 
 
 func _die() -> void:
@@ -563,7 +591,6 @@ func _update_visuals() -> void:
 	var elapsed := Clock.tick - _state_tick
 	var left := _state_ticks() - elapsed
 	var clip := &"walk"
-	var look := _drawn_look
 	var color := Hit.NO_FLASH
 	match _state:
 		State.DORMANT:
@@ -585,10 +612,8 @@ func _update_visuals() -> void:
 				elapsed -= SLAM_POSE_TICKS
 		State.CHARGE_WINDUP:
 			clip = &"charge_windup"
-			look = _charge_direction
 		State.CHARGE:
 			clip = &"charge"
-			look = _charge_direction
 		State.CHARGE_RECOVER:
 			clip = &"halt"
 			color = Hit.TIRED_FLASH
@@ -597,7 +622,7 @@ func _update_visuals() -> void:
 		State.SNAP:
 			clip = &"snap"
 	var warning := _state in [State.SLAM_WINDUP, State.CHARGE_WINDUP, State.SNAP_WINDUP]
-	_show(clip, look, elapsed, left, color, warning)
+	_show(clip, _drawn_look, elapsed, left, color, warning)
 
 
 func _show(

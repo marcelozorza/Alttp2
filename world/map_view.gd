@@ -9,6 +9,8 @@ extends Node2D
 
 ## Uma parede rachada se ergueu ou caiu.
 signal sealed(place: Rect2i)
+## O chão destas casas caiu ou se refez.
+signal reshaped(cells: Array[Vector2i])
 
 ## A gota que cai nas poças e a pausa entre uma e outra, em ticks.
 const LEAK := preload("res://art/leak.res")
@@ -46,6 +48,8 @@ const COVER_REACH := 64.0
 ## que se pintam de novo no mesmo quadro. O resto da sala muda pouco e espera a vez.
 const PATCH := Vector2i(8, 8)
 const PATCH_REACH := 3
+## O mesmo para um chão que cai: a plataforma inteira, para a beira dela não mudar aos pedaços.
+const PLATFORM_REACH := 7
 
 var map: ChapterMap
 ## Tema da dungeon e, em room_themes, o das salas que fogem dele, pela primeira
@@ -66,6 +70,8 @@ var _painter: RoomPainter
 var _canvases: Array[RoomCanvas] = []
 var _furnishings: Array[FurnitureCanvas] = []
 var _patches: Array[PatchCanvas] = []
+## O fundo dos buracos de cada sala que os tem.
+var _pits: Dictionary[Rect2i, PitCanvas] = {}
 ## O andar de baixo em cada buraco que leva a ele, e o nó que os guarda embaixo de tudo.
 var _below: Array[FloorBelow] = []
 var _depths := Node2D.new()
@@ -284,13 +290,38 @@ func seal(place: Rect2i, shut: bool) -> void:
 		if canvas.decor.area.intersects(around):
 			canvas.queue_redraw()
 	for patch: PatchCanvas in _patches:
-		if not patch.room.intersects(around):
+		# O pedaço que ainda espera para aparecer (postpone) se pinta ao aparecer, já com a
+		# forma de agora. Na montagem, as rachadas de pé o pintavam duas vezes.
+		if not patch.room.intersects(around) or not patch.visible:
 			continue
 		if patch.place.intersects(place.grow(PATCH_REACH)):
 			patch.queue_redraw()
 		elif patch not in _stale:
 			_stale.append(patch)
 	sealed.emit(place)
+
+
+## O chão destas casas, todas de uma sala, cai (gone) ou se refaz.
+func reshape(cells: Array[Vector2i], gone: bool) -> void:
+	var room := rooms.of_cell(cells[0])
+	for cell: Vector2i in cells:
+		map.reshape(cell, gone)
+		_shape.seal(Rect2i(cell, Vector2i.ONE), false)
+	if _pits.has(room):
+		_pits[room].spread_to(map, room)
+	for patch: PatchCanvas in _patches:
+		var around := patch.place.grow(PLATFORM_REACH)
+		if patch.room == room and cells.any(around.has_point):
+			patch.queue_redraw()
+	for canvas: RoomCanvas in _canvases:
+		if canvas.decor.area == room:
+			canvas.queue_redraw()
+	reshaped.emit(cells)
+
+
+## Pinta o piso de uma casa em canvas, para o chão que treme e cai (FloorCrater).
+func paint_tile(canvas: CanvasItem, cell: Vector2i) -> void:
+	_painter.lay_tile(canvas, theme_of(cell), cell)
 
 
 ## As grades das salas que tocam place, em casas.
@@ -360,7 +391,9 @@ func _make_way() -> void:
 
 
 func _build_room(area: Rect2i, look: DungeonTheme) -> void:
-	PitCanvas.add_to(self, area, look)
+	var pit := PitCanvas.add_to(self, area, look)
+	if pit:
+		_pits[area] = pit
 	for place: Rect2i in ChapterRooms.split(area.grow(1), PATCH):
 		var patch := _new_patch(look, area, place)
 		add_child(patch)

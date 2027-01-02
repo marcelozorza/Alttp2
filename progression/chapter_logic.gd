@@ -74,7 +74,7 @@ const BONE_REACH := 6
 const FLAME_REACH := 7
 ## Objetos de pé em que o frisbee bate e volta, antes de chegar à placa.
 const BONE_STOPS := "!◎⇒⇐⇑⇓✱"
-const CRYSTAL := "!"
+const CRYSTAL := MapLegend.BELL
 ## Portas que abrem de vez com os objetos da sala ligados: o caractere do objeto, as
 ## ferramentas que servem para ligá-lo e o alcance delas, em casas.
 const TRIGGERS := {

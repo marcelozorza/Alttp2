@@ -162,7 +162,8 @@ func _build(gait: Gait) -> AStarGrid2D:
 	if gait != Gait.FLY:
 		for cell: Vector2i in _pits.get(_room, []):
 			grid.set_point_solid(cell)
-	for cell: Vector2i in _shifting.keys() + _chapter.map.flooded.keys():
+	var map := _chapter.map
+	for cell: Vector2i in _shifting.keys() + map.flooded.keys() + map.fallen.keys():
 		_refresh(grid, gait, cell)
 	return grid
 

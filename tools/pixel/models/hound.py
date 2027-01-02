@@ -241,9 +241,9 @@ def _back_leg(m, coat, hip, paw, hock, bend, armor):
 
 # A pata que raspa o chão, nos seis quadros de uma volta: onde ela está, da frente para trás, a
 # altura e quanto dobra no punho.
-PAW_BACK = (3.0, 1.0, 22.0, 42.0, 31.0, 16.0, 3.0)
-PAW_LIFT = (0.0, 9.0, 15.0, 2.0, 0.0, 0.0, 0.0)
-PAW_BEND = (16.0, 62.0, 40.0, -10.0, 0.0, 8.0, 16.0)
+PAW_BACK = (9.0, 15.0, 32.0, 42.0, 33.0, 21.0, 9.0)
+PAW_LIFT = (0.0, 14.0, 17.0, 2.0, 0.0, 0.0, 0.0)
+PAW_BEND = (14.0, 58.0, 36.0, -10.0, 0.0, 8.0, 14.0)
 # O que separa as três cabeças do Cérbero: as dos lados ficam mais atrás, e a do meio, mais alta.
 LANES = {-1: np.array([-33.0, 0, -8.0]), 0: np.array([0, 9.0, 0]), 1: np.array([33.0, 0, -8.0])}
 # Em que quadros do aviso do golpe cada uma bate os queixos (cerberus_snap_warn, em tools/sfx.py).
@@ -348,7 +348,9 @@ def _pose(clip, t, wave, soft, yaw):
         # Começa com ela atrás, que é onde a entrada do aviso acaba.
         dig, high = moment(t, *PAW_BACK), moment(t, *PAW_LIFT)
         p.update(rump=np.array([0, 47.0, -38.0]), chest=np.array([1.6, 35.0 + high * 0.24, 9.0 + (dig - 22.0) * 0.12]), head=np.array([-1.6, 14.0 - high * 0.2, 33.0]), mouth=2.0 + wave * 0.4, nod=6.0)
-        p["paws"] = [(-19.0, high, dig), (19.0, 0, 28.0), (-16.0, 0, -42.0), (16.0, 0, -34.0)]
+        # De costas, o cotovelo tapava a pata, e a perna parecia um toco: ela raspa mais aberta.
+        out = 19.0 + (dig - 9.0) * 0.36 + high * 0.6 if yaw > 90.0 else 19.0
+        p["paws"] = [(-out, high, dig), (19.0, 0, 28.0), (-16.0, 0, -42.0), (16.0, 0, -34.0)]
         p["bend"] = [moment(t, *PAW_BEND), 0.0, 0.0, 0.0]
         p["hocks"] = [58.0, 58.0]
     elif clip == "snap_windup":
@@ -492,7 +494,8 @@ def _three(p, clip, t, wave, yaw):
 
 def hound(clip, t, looks="rottweiler", heads=1, collar="red", armor=False, ember=False, yaw=0.0):
     """Cão de guarda enorme, de quatro, com uma ou três cabeças. armor veste as placas
-    de pedra, e ember mostra a brasa do peito. yaw é de onde a câmera o vê na mordida."""
+    de pedra, e ember mostra a brasa do peito. yaw é de onde a câmera o vê na mordida e na
+    patada que raspa o chão."""
     turn = t * TAU
     wave = math.sin(turn)
     coat = COATS[looks]

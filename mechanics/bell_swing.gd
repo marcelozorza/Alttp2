@@ -8,6 +8,8 @@ const PEAL := preload("res://art/jingle_peal.res")
 ## O meio do guizo parado, a partir da base do gancho, e a largura da sombra dos dois.
 const HEART := Vector2(5.0, -15.0)
 const SHADOW := 28.0
+## A base que barra, a mesma nos dois guizos.
+const SIZE := Vector2(22.0, 14.0)
 ## Os graus do guizo em cada quadro da folha, do lado do poste ao lado livre (SWING).
 const TILTS: Array[int] = [-17, -13, -9, -6, -3, 0, 3, 6, 9, 13, 18, 23, 28]
 ## Os ticks em que ele chega a cada ponta do balanço, até parar, e quanto alcança nela, com o
@@ -34,6 +36,15 @@ var _peal := &""
 ## Se o clarão estava aceso no último tick. Um empurrão no meio dele o apagava sem
 ## zerar o shader, e o guizo ficava claro para sempre.
 var _lit := false
+
+
+## Monta o guizo em node: a base que barra, a luz do corpo e a lâmpada de alcance reach, na
+## cor color. Devolve a lâmpada.
+static func mount(node: CollisionObject2D, reach: float, color: Color) -> Lighting.Source:
+	node.collision_layer = Layers.SCENERY
+	node.add_child(BoxShape.standing(SIZE))
+	node.material = Lighting.BODY
+	return Lighting.add(node, reach, color, 0.1, HEART)
 
 
 ## Um golpe na direção dada toca o guizo, e os arcos saem na cor em que ele ficou.

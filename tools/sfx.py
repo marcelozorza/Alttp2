@@ -751,6 +751,27 @@ def bush_rustle_3():
     return brush_past(1320.0, 4700.0, 0.59)
 
 
+@recipe
+def thorn_prick():
+    """Pisada no espinheiro (mechanics/hurt_floor.gd): as folhas secas do arbusto cedem à pata e os
+    galhos de espinho estalam, finos e quebradiços. Toca junto do ganido do dano, então fica curto e
+    agudo, acima dele."""
+    snap = crackle(0.09, 9, 1800.0, 5200.0, 2.2)
+    rustle = leaves(0.12, 1500.0, 5000.0) * curve(0.12, (0.0, 0.0), (0.2, 1.0), (1.0, 0.0))
+    return finish(high(mix(1.4 * snap, 0.6 * rustle), 900.0), 0.7)
+
+
+@recipe
+def nail_prick():
+    """Pisada na cama de pregos (mechanics/hurt_floor.gd): as pontas de aço tinem miúdo, umas contra
+    as outras, sobre a tábua que range baixo. Toca junto do ganido do dano, então fica curto e agudo,
+    acima dele."""
+    nails = ((3150.0, 0.0), (3720.0, 0.012), (2870.0, 0.027))
+    tines = mix(*(at(ping(frequency, 0.16, 0.025), delay) for frequency, delay in nails))
+    board = wood(210.0, 0.1, 0.02)
+    return finish(high(mix(0.9 * tines, 0.5 * board), 400.0), 0.7)
+
+
 def bubble(radius, rise):
     """Bolha de ar presa na água, que é o que faz a água soar: quanto maior ela é, em milímetros, mais
     grave canta e mais demora a calar. O tom sobe enquanto ela chega à tona."""
@@ -1748,6 +1769,19 @@ def rock_crash():
     """Pedra do teto que se parte no chão."""
     hit = crush(mix(weight(58.0, 900.0, 0.4, 0.055), burst(0.08, 3600.0, 0.012)), 1.8)
     return finish(mix(hit, at(1.1 * stones(0.5, 13, 260.0, 1500.0), 0.05), 0.3 * rubble(0.6, 20, 0.12)))
+
+
+@recipe
+def floor_give():
+    """O chão que o mergulho da gárgula rachou: as placas rangem e soltam pedrinhas, cada vez mais, por 45
+    ticks (GIVE_TICKS em world/floor_crater.gd), se soltam de uma vez, e o ar leva o resto para baixo."""
+    seconds = 0.75
+    strain = scrape(seconds, 420.0, 250.0, 1.1, 22.0) * ramp(0.25, 1.0, seconds, "lin")
+    chips = mix(0.7 * stones(seconds, 8, 420.0, 1900.0, 0.8), at(0.8 * stones(0.4, 9, 420.0, 1900.0), 0.34))
+    snap = crush(mix(weight(74.0, 900.0, 0.26, 0.04), 0.8 * burst(0.06, 2800.0, 0.01)), 1.3)
+    air = band(noise(0.55), ramp(760.0, 210.0, 0.55), 1.1) * decay(0.55, 0.16)
+    lumps = 0.8 * stones(0.34, 8, 260.0, 1300.0)
+    return finish(mix(0.5 * strain, 0.7 * chips, at(snap, seconds), at(lumps, 0.79), at(0.9 * air, 0.8)))
 
 
 @recipe

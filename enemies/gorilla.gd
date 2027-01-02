@@ -114,9 +114,7 @@ func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
 	if not is_down() or not _is_visited():
 		_refuse()
 		return
-	var before := health
-	_take_damage(mini(amount, doze_damage_cap - _doze_damage), kind)
-	_doze_damage += before - health
+	_doze_damage += _take_capped(amount, kind, _doze_damage, doze_damage_cap)
 	if not _defeated and _doze_damage >= doze_damage_cap:
 		_wake()
 

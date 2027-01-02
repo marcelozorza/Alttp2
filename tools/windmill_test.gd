@@ -136,20 +136,20 @@ func _check_heart() -> void:
 		_expect("coração: segurando contra o vento, passa sem cair", careful == 0)
 
 
-## O ventilador desta salinha soprava em cima do cata-vento sem o acionar, e Marcelo achou
-## paradoxal (2026-12-26). Agora ele sopra de cima, ao lado: leva quem tenta soprar o leque no meio
-## da sala e segura contra a parede quem escolhe o canto.
+## O ventilador desta salinha sopra de cima, ao lado do cata-vento (2026-12-26). Ele atrapalha, e
+## não impede: até a v0.13.7 eram dois, e Marcelo não conseguiu (2027-01-02). Agora o leque aciona o
+## cata-vento tanto do meio do vento quanto da casa calma.
 func _check_corner() -> void:
 	var pin := _pinwheel_at(CORNER_PIN)
 	for fan: Fan in _in_room(_room_of(CORNER_PIN), Fan):
 		_expect("cata-vento: nenhum ventilador sopra nele", not fan.reaches(pin.global_position))
-	await _go(OPEN_SPOT, Vector2.LEFT, RELOAD)
-	await _go(OPEN_SPOT, Vector2.LEFT, 0)
-	await _blow(110)
-	_expect("cata-vento: no meio do vento, não dá tempo", not pin.held)
-	await _go(CORNER, Vector2.LEFT, RELOAD)
-	await _blow(80)
-	_expect("cata-vento: do canto, o leque o aciona", pin.held)
+		_expect("cata-vento: a casa do lado é calma", not fan.reaches(_center(CORNER)))
+	for spot: Vector2i in [OPEN_SPOT, CORNER]:
+		pin.held = false
+		await _go(spot, Vector2.LEFT, RELOAD)
+		await _go(spot, Vector2.LEFT, 0)
+		await _blow(110)
+		_expect("cata-vento: o leque o aciona de %s" % spot, pin.held)
 
 
 func _pinwheel_at(cell: Vector2i) -> Pinwheel:

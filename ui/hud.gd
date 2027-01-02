@@ -169,7 +169,9 @@ func _refresh() -> void:
 		_clear_view(player, chapter)
 	if chapter:
 		var room := chapter.rooms.current if Minimap.blink_on() else Rect2i()
-		_map.show_values([chapter, chapter.rooms.visited.size(), chapter.doors_opened, room])
+		var level := MapFloors.of(chapter).level_of(chapter.rooms.current)
+		var seen := chapter.rooms.visited.size()
+		_map.show_values([chapter, seen, chapter.doors_opened, level, room])
 
 
 ## As partes de baixo não escondem quem age na sala nem o que a câmera mostra.
@@ -495,10 +497,12 @@ func _draw_charges(
 
 
 ## Minimapa das salas já visitadas, no canto inferior esquerdo. O papel com elas é
-## pintado de novo quando aparece uma sala ou se abre uma porta.
-func _draw_map(panel: HudPanel, chapter: Chapter, visited: int, doors: int, lit: Rect2i) -> void:
-	if _mapped != [chapter, visited, doors]:
-		_mapped = [chapter, visited, doors]
+## pintado de novo quando aparece uma sala, se abre uma porta ou ele muda de andar.
+func _draw_map(
+	panel: HudPanel, chapter: Chapter, visited: int, doors: int, level: int, lit: Rect2i
+) -> void:
+	if _mapped != [chapter, visited, doors, level]:
+		_mapped = [chapter, visited, doors, level]
 		_minimap = Minimap.new(chapter)
 	var area := Rect2(MINIMAP_CORNER - Vector2(0.0, _minimap.size.y), _minimap.size)
 	panel.covers = [area]

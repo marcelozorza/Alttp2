@@ -130,6 +130,7 @@ func on_floor(view: MapView) -> void:
 		if decor.look.clouds > 0.0:
 			_add_walls(view, decor)
 	view.sealed.connect(_on_wall_sealed.bind(view))
+	view.reshaped.connect(_on_floor_reshaped.bind(view))
 
 
 ## A altura de cada casa de um lugar, quanto da sombra aparece nela e se a sala é de neve.
@@ -140,6 +141,7 @@ func _measure(place: Rect2i, view: MapView) -> void:
 		var snow := float(decor.look.name == SNOW)
 		for cell: Vector2i in ChapterMap.cells_in(place.intersection(decor.area)):
 			var here := Color(0.0, 0.0, snow)
+			_sky.erase(cell)
 			if view.is_wall(cell):
 				here.r = WALL
 			elif map.is_firm(cell):
@@ -158,6 +160,12 @@ static func _level_of(map: ChapterMap, cell: Vector2i) -> float:
 
 func _on_wall_sealed(place: Rect2i, view: MapView) -> void:
 	_measure(place, view)
+	_sheet.update(_ground)
+
+
+func _on_floor_reshaped(cells: Array[Vector2i], view: MapView) -> void:
+	for cell: Vector2i in cells:
+		_measure(Rect2i(cell, Vector2i.ONE), view)
 	_sheet.update(_ground)
 
 

@@ -7,6 +7,7 @@ from typing import NamedTuple
 import numpy as np
 
 from ..snap import Snap, sweep, tremble
+from ..tween import mixed
 from .common import seen_at
 from .gorilla import gorilla
 
@@ -46,16 +47,6 @@ def both(x, y, z):
 def hands(at, kind="fist", facing=(0.0, 0.0, 1.0), up=(0.0, 1.0, 0.0)):
     """As duas mãos, cada uma o espelho da outra."""
     return tuple(zip(both(*at), (kind, kind), both(*facing), both(*up)))
-
-
-def mixed(a, b, share):
-    """A tanto do caminho de uma pose à outra. O que não é número vem da mais perto."""
-    if isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b):
-        between = (mixed(x, y, share) for x, y in zip(a, b))
-        return Pose(*between) if isinstance(a, Pose) else tuple(between)
-    if isinstance(a, float | int) and isinstance(b, float | int):
-        return a + (b - a) * share
-    return b if share > 0.5 else a
 
 
 def played(tick, *steps):
@@ -128,7 +119,7 @@ LIFTED = _tossing((-64, 62, -8), (0.2, 1, 0.3), (-0.8, 0.3, -0.5), chest=(2, 62,
 COCKED = _tossing((-58, 88, -30), (0.2, 0.9, 0.4), (-0.5, 0.4, -0.8), chest=(5, 62, -4), lean=(4, -34, -10), head=(4, 78, 24), face=(2, 4, 0), mouth=1.0, elbows=ARMED)
 SLUNG = COCKED._replace(hands=(((-34, 108, 24), "cup", (0, 0.5, 0.9), (-0.2, 0.9, -0.4)), PROP), chest=(2, 62, 3), lean=(14, 0, -4), head=(2, 76, 30))
 TOSSED = _tossing((-8, 74, 62), (0.2, -0.7, 0.7), (0.3, 0.6, 0.7), "palm", chest=(-3, 58, 8), lean=(26, 28, 4), head=(-1, 68, 36), face=(8, 2, 0), mouth=1.0)
-FOLLOWED = TOSSED._replace(hands=(((18, 36, 50), "palm", (0.6, -0.5, 0.4), (0.7, -0.2, 0.6)), PROP), chest=(-3, 54, 8), lean=(30, 36, 6), head=(-1, 63, 36), mouth=0.6)
+FOLLOWED = TOSSED._replace(hands=(((16, 25, 46), "palm", (0.6, -0.5, 0.4), (0.7, -0.2, 0.6)), PROP), chest=(-3, 54, 8), lean=(30, 36, 6), head=(-1, 63, 36), mouth=0.6)
 
 
 def _nuts_windup(tick):
@@ -162,18 +153,36 @@ SPRUNG = Pose((0, 43, -2), (0, 73, 9), (0, 88, 33), hands((48, 92, 26), "palm", 
 TUCKED = Pose((0, 40, -6), (0, 66, 4), (0, 79, 29), hands((62, 88, 6), "palm", *AHEAD), both(25, 17, 6), (16, 0, 0), (2, 0, 0), mouth=0.6)
 FALLING = Pose((0, 38, -9), (0, 68, -4), (0, 81, 21), hands((44, 112, 4)), both(24, 7, 14), (2, 0, 0), (10, 0, 0), toes=-16.0, mouth=1.0)
 SMASHED = Pose((0, 17, -16), (0, 38, 2), (0, 46, 32), hands((48, 11, 26)), both(25, 0, -6), (30, 0, 0), (10, 0, 0), mouth=0.4)
+# Abertos para os lados, de lado os braços apontam para a câmera: o de perto vira uma bola, e o de
+# longe, outra, solta em cima das costas. Visto dali, ele joga um para trás e deixa o outro no
+# chão, alcança o alto com os dois, os traz para a frente e os ergue juntos.
+FISTED, OPENED = ("fist", (0, 0, 1), (0, 1, 0)), ("palm", (-0.3, 0, 0.95), (0, 1, 0.1))
+ASIDE = {
+    "crouch": CROUCH._replace(hands=(((-34, 27, -44), *FISTED), ((36, 13, 26), *FISTED)), elbows=((-0.6, 0.9, 0.2), (1.0, 0.1, -0.5))),
+    "sprung": SPRUNG._replace(hands=(((-26, 122, 10), *OPENED), ((24, 118, 32), *OPENED)), elbows=((-0.8, -0.2, -0.8), (0.8, -0.2, -0.8))),
+    "tucked": TUCKED._replace(hands=(((-30, 54, 40), *FISTED), ((28, 42, 47), *FISTED)), elbows=((-0.6, -0.9, 0.1), (0.6, -0.9, 0.1))),
+    "falling": FALLING._replace(hands=(((-18, 122, 2), *FISTED), ((16, 124, 12), *FISTED)), elbows=((-0.9, 0.0, -0.5), (0.9, 0.0, -0.5))),
+}
+LEAPING = {"crouch": CROUCH, "sprung": SPRUNG, "tucked": TUCKED, "falling": FALLING}
 
 
-def _leap_windup(tick):
+def _leap_windup(tick, aside=False):
+    crouch = (ASIDE if aside else LEAPING)["crouch"]
     if tick >= 8:
-        return shifted(CROUCH, 0.7 * (-1) ** (tick // 2))
-    return played(tick, (-2, STAND), (6, CROUCH))
+        return shifted(crouch, 0.7 * (-1) ** (tick // 2))
+    return played(tick, (-2, STAND), (6, crouch))
 
 
-def _leap(tick):
+def _leap(tick, aside=False):
     """As pernas empurram, ele se encolhe no alto e desce de punhos erguidos."""
     drift = 1.4 * math.sin(tick / 42 * TAU * 2)
-    return shifted(played(tick, (-2, CROUCH), (2, SPRUNG), (6, SPRUNG), (14, TUCKED), (24, TUCKED), (32, FALLING)), drift)
+    crouch, sprung, tucked, falling = (ASIDE if aside else LEAPING).values()
+    steps = ((-2, crouch), (2, sprung), (6, sprung), (14, tucked), (24, tucked), (32, falling))
+    if aside:
+        # Os braços sobem pela frente dele: por trás, eles se dobravam em cima do ombro.
+        swung = mixed(crouch, sprung, 0.5)._replace(hands=(((-34, 48, 44), *FISTED), ((30, 48, 50), *FISTED)), elbows=((-0.6, -0.9, 0.1), (0.6, -0.9, 0.1)))
+        steps = (steps[0], (0, swung), *steps[1:])
+    return shifted(played(tick, *steps), drift)
 
 
 def _land(tick):
@@ -298,6 +307,8 @@ def _fallen(tick):
     return played(tick, (-3, REEL), (3, SLUMPED), (9, FALLEN))
 
 
+# Os que mudam de braços conforme de onde a câmera o vê.
+TURNED = ("leap_windup", "leap")
 # Cada gesto, pela sequência dele na folha.
 ACTS = {
     "idle": _idle,
@@ -323,7 +334,8 @@ ACTS = {
 }
 
 
-def act(clip, tick):
+def act(clip, tick, aside=False):
     """O modelo dele a tantos ticks do começo de uma sequência. No aviso e no tapa, o tick é a
-    parte já passada, de 0 a 1, como snap.py pede."""
-    return gorilla(ACTS[clip](tick))
+    parte já passada, de 0 a 1, como snap.py pede. aside é a vista de lado, em que os gestos de
+    TURNED são outros."""
+    return gorilla(ACTS[clip](tick, aside) if clip in TURNED else ACTS[clip](tick))

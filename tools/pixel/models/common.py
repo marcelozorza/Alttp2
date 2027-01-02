@@ -294,6 +294,17 @@ def seen_at(x, y, high, yaw):
     return rotation(0, yaw, 0).T @ np.array([x, high, (y + high * math.cos(PITCH)) / math.sin(PITCH)])
 
 
+def reached(spot, yaw, start, long):
+    """O ponto a long de start que a câmera em yaw mostra no mesmo lugar que spot, o mais perto de
+    spot que houver: quem aponta para um lugar da tela alcança o lugar sem se esticar. Se nenhum
+    chega, devolve o menos longe."""
+    sight = rotation(0, yaw, 0).T @ np.array([0, math.sin(PITCH), math.cos(PITCH)])
+    off = spot - start
+    middle = float(off @ sight)
+    spare = math.sqrt(max(0.0, middle**2 - float(off @ off) + long**2))
+    return spot + sight * min(spare - middle, -spare - middle, key=abs)
+
+
 def screen_way(x, y, yaw):
     """A direção do modelo, deitada no plano da tela, que a câmera em yaw mostra indo x para a
     direita e y para baixo."""

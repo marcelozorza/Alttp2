@@ -1,5 +1,6 @@
 class_name KeysButton
-## O botão Teclado da pausa, que abre a tela das teclas (ui/keys_screen.gd) por cima dela.
+## O botão Teclado das opções (ui/options_rows.gd), que abre a tela das teclas
+## (ui/keys_screen.gd) por cima delas.
 
 
 static func make() -> Button:

@@ -25,6 +25,10 @@ func _run() -> void:
 	for number: int in range(1, ChapterData.count() + 1):
 		await _check_drawn(number)
 		_check_pages(number)
+		_check_bells(number)
+		_check_legend(number)
+		_check_stack(number)
+		_check_minimap(number)
 	await _check_floors()
 	await _check_turning()
 	await _finish_checks("MAPA")
@@ -50,6 +54,10 @@ func _check_drawn(number: int) -> void:
 			if (label[1] as Rect2).has_point(mark[1]):
 				covered.append(mark[1])
 	_expect("%d: nada tapa nada, %s" % [number, covered], covered.is_empty())
+	var nameless := painter.kinds.keys().filter(
+		func(key: Variant) -> bool: return not MapScreen.NAMES.has(key)
+	)
+	_expect("%d: tudo tem nome na legenda, %s" % [number, nameless], nameless.is_empty())
 	var blank := _blank_panels()
 	_expect("%d: toda parte do HUD se desenha, %s" % [number, blank], blank.is_empty())
 
@@ -87,6 +95,99 @@ func _check_floors() -> void:
 			_expect("torre: a escada %s sai no lugar de cima, %s" % [stairs, ends], aligned)
 	await _open_dungeon(1)
 	_expect("castelo: sem andares, só o nome", _chapter.mode_text() == ChapterData.name_of(1))
+
+
+## Todo guizo que troca as barreiras está no mapa, na cor em que ele está na sala. Um golpe muda
+## a dos que trocam com ele. Fica trocado, para a legenda de depois ter as duas cores.
+func _check_bells(number: int) -> void:
+	var bells := _in_chapter(JingleBell)
+	var placed := _chapter.map.find_all(MapLegend.BELL).size()
+	_expect("%d: os %d guizos azuis no mapa" % [number, placed], _bells_shown() == [placed, 0])
+	if bells.is_empty():
+		return
+	(bells[0] as JingleBell).take_hit(1, Vector2.RIGHT)
+	var turned := bells.filter(func(bell: JingleBell) -> bool: return bell.lit).size()
+	var shown := _bells_shown()
+	_expect(
+		"%d: um golpe deixa %d deles laranja no mapa, %s" % [number, turned, shown],
+		turned > 0 and shown == [placed - turned, turned]
+	)
+
+
+## Quantos guizos o mapa mostra de azul e de laranja.
+func _bells_shown() -> Array[int]:
+	var painter := MapPainter.new(_chapter, MapScreen.scale_for(_chapter.map))
+	var shown: Array[int] = [0, 0]
+	for mark: Array in painter.marks:
+		shown[0] += int(mark[0] == &"blue_bell")
+		shown[1] += int(mark[0] == &"orange_bell")
+	return shown
+
+
+## Na pausa, com todas as salas vistas, as linhas da legenda não se encavalam, e o botão
+## Opções troca os botões pelos volumes e o teclado, e Voltar traz os de antes.
+func _check_legend(number: int) -> void:
+	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
+	var pause := _chapter.find_children("*", "PauseMenu", true, false)[0] as PauseMenu
+	# A partida põe o Salvar no painel, e a semente, mais uma linha em cima dele.
+	for kind: String in ["partida", "semente"]:
+		if kind == "semente":
+			Progress.seed = 20
+		Progress.active = true
+		screen.open(pause)
+		var line: float = screen.call("_legend_line")
+		var fits := line >= MapScreen.LEGEND_TIGHT
+		_expect("%d: a legenda da pausa cabe na %s, %.1f" % [number, kind, line], fits)
+		Progress.seed = 0
+		Progress.active = false
+	if number == 1:
+		_button(OptionsRows.TEXT, screen).pressed.emit()
+		_expect("Opções mostra a Música", _button("Música", screen) != null)
+		_button("Voltar", screen).pressed.emit()
+		var focused := screen.get_viewport().gui_get_focus_owner() as Button
+		_expect("e Voltar devolve o foco a Opções", focused and focused.text == OptionsRows.TEXT)
+	screen.close()
+
+
+## A pilha dos andares fica no canto do pergaminho, e em andar nenhum uma sala passa por baixo.
+func _check_stack(number: int) -> void:
+	var screen: MapScreen = get_tree().get_first_node_in_group("map_screen")
+	screen.open()
+	var floors: MapFloors = screen.get("_floors")
+	if floors.has_many():
+		var stack: Rect2 = screen.call("_stack_floor", floors.levels[-1])
+		stack = stack.merge(screen.call("_stack_floor", floors.levels[0]))
+		stack.size.x += 2.0 + MapScreen.STACK_KEY
+		var under: Array[String] = []
+		for level: int in floors.levels:
+			screen.set("_level", level)
+			screen.call("_paint_map")
+			var cell: float = screen.get("_cell")
+			var origin: Vector2 = screen.get("_origin")
+			for room: Rect2i in floors.rooms_on(level):
+				var place := Rect2(origin + room.position * cell, room.size * cell)
+				if place.intersects(stack):
+					under.append("%s %s" % [MapFloors.name_of(level), place])
+		_expect("%d: nada embaixo da pilha %s, %s" % [number, stack, under], under.is_empty())
+	screen.close()
+
+
+## O minimapa do HUD só mostra o andar em que o Giorgino está, e todas as salas dele cabem no papel.
+func _check_minimap(number: int) -> void:
+	var floors := MapFloors.of(_chapter)
+	var rooms := _chapter.rooms
+	var start := rooms.current
+	for level: int in floors.levels:
+		rooms.current = floors.rooms_on(level)[0]
+		var minimap := Minimap.new(_chapter)
+		var paper := Rect2i(Vector2i.ZERO, Vector2i(minimap.size * ArtTexture.DENSITY))
+		var astray: Array[Rect2i] = []
+		for room: Rect2i in floors.rooms_on(level):
+			if not paper.encloses(minimap.call("_block", room)):
+				astray.append(room)
+		var told := [number, MapFloors.name_of(level), paper.size, astray]
+		_expect("%d: o %s cabe no minimapa de %s, %s" % told, astray.is_empty())
+	rooms.current = start
 
 
 func _check_pages(number: int) -> void:

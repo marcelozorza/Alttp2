@@ -17,6 +17,7 @@ func _furnish() -> void:
 		load("res://art/flour_shovel.res"),
 	]
 	ice = load("res://art/ice_boards.res")
+	ice_breaks = false
 	_stand(load("res://art/flour_stack.res"))
 	_stand(load("res://art/mill_cog.res"), load("res://art/mill_cog_loop.res"))
 	_stand(load("res://art/dough_table.res"))

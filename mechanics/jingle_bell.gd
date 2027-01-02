@@ -14,7 +14,6 @@ extends StaticBody2D
 ## Emitido a cada golpe que vale.
 signal struck
 
-const SIZE := Vector2(22.0, 14.0)
 ## Ticks em que um golpe novo é ignorado depois de um que valeu.
 const DEBOUNCE_TICKS := 10
 const LIGHTS := {
@@ -32,10 +31,7 @@ var _light: Lighting.Source
 
 
 func _ready() -> void:
-	collision_layer = Layers.SCENERY
-	add_child(BoxShape.standing(SIZE))
-	material = Lighting.BODY
-	_light = Lighting.add(self, LIGHT_REACH, LIGHTS[lit], 0.1, BellSwing.HEART)
+	_light = BellSwing.mount(self, LIGHT_REACH, LIGHTS[lit])
 
 
 func take_hit(_amount: int, direction: Vector2, _kind := Hit.Kind.SWORD) -> void:

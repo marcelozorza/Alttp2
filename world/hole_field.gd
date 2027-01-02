@@ -34,6 +34,10 @@ extends Node2D
 ## buraco de água (flood) até se refazer (dry). Quem cai nele volta à casa firme mais perto, e não
 ## à última em que pisou, que seria a mesma do buraco, e volta congelado.
 ##
+## O chão que a gárgula derruba (world/floor_crater.gd, 2027-01-02) abre um buraco comum até a
+## luta recomeçar (reshape). Ali também se volta à casa firme mais perto, se a última em que o
+## Giorgino pisou caiu junto.
+##
 ## Um só nó por capítulo, criado só quando o mapa tem buraco ou gelo.
 
 ## O chão desta casa abriu ou se refez.
@@ -45,12 +49,14 @@ var cells := {}
 var black_cells := {}
 ## A casa do andar de baixo, por casa de buraco que leva a ele.
 var landings: Dictionary[Vector2i, Vector2i] = {}
+## As casas rachadas, que vão cair: ninguém volta de uma queda para elas.
+var doomed: Dictionary[Vector2i, bool] = {}
 
 var _map: ChapterMap
 var _rooms: ChapterRooms
-## As paredes que seguram os chefes, e as das casas de água.
+## As paredes que seguram os chefes, e as das casas que se abriram depois.
 var _body := StaticBody2D.new()
-var _water: Dictionary[Vector2i, CollisionShape2D] = {}
+var _opened: Dictionary[Vector2i, CollisionShape2D] = {}
 ## Centro da última casa de chão em que o personagem pisou, das que servem para voltar
 ## (_is_safe).
 var _last_firm := Vector2.INF
@@ -81,21 +87,38 @@ static func build(map: ChapterMap, rooms: ChapterRooms, drops := {}) -> HoleFiel
 
 ## Abre um buraco de água nesta casa.
 func flood(cell: Vector2i) -> void:
-	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
-	_water[cell] = BoxShape.make(place.size, place.get_center())
-	_body.add_child(_water[cell])
 	_map.flooded[cell] = true
-	cells[cell] = true
-	changed.emit(cell)
+	_open(cell)
 
 
 ## Fecha o buraco de água desta casa, se houver um.
 func dry(cell: Vector2i) -> void:
-	if not _water.has(cell):
-		return
-	_water[cell].queue_free()
-	_water.erase(cell)
 	_map.flooded.erase(cell)
+	_close(cell)
+
+
+## Derruba o chão desta casa (gone) ou o refaz, se ele caiu.
+func reshape(cell: Vector2i, gone: bool) -> void:
+	_map.reshape(cell, gone)
+	if gone:
+		_open(cell)
+	else:
+		_close(cell)
+
+
+func _open(cell: Vector2i) -> void:
+	var place := ChapterMap.pixels_of(Rect2i(cell, Vector2i.ONE))
+	_opened[cell] = BoxShape.make(place.size, place.get_center())
+	_body.add_child(_opened[cell])
+	cells[cell] = true
+	changed.emit(cell)
+
+
+func _close(cell: Vector2i) -> void:
+	if not _opened.has(cell):
+		return
+	_opened[cell].queue_free()
+	_opened.erase(cell)
 	cells.erase(cell)
 	changed.emit(cell)
 
@@ -137,14 +160,17 @@ func _check_player() -> void:
 		_last_firm = ChapterMap.center_of(landings[cell])
 		player.fall_into_hole(_last_firm, Player.Pit.THROUGH)
 		return
-	if _water.has(cell):
+	if _map.flooded.has(cell):
 		player.fall_into_hole(_shore(cell, player), Player.Pit.WATER)
 		return
 	var back := _last_firm if _last_firm != Vector2.INF else player.global_position
+	var home := ChapterMap.cell_of(back)
+	if _map.fallen.has(home) or doomed.has(home):
+		back = _shore(home, player)
 	player.fall_into_hole(back)
 
 
-## O meio da casa firme mais perto de um buraco de água, de preferência do lado de onde o
+## O meio da casa firme mais perto de uma que se abriu, de preferência do lado de onde o
 ## Giorgino veio. A que tem algo sólido ou um inimigo não serve.
 func _shore(hole: Vector2i, player: Player) -> Vector2:
 	var steps: Array = ChapterMap.STEPS.duplicate()
@@ -156,12 +182,12 @@ func _shore(hole: Vector2i, player: Player) -> Vector2:
 	var index := 0
 	while index < line.size():
 		var center := ChapterMap.center_of(line[index])
-		var is_dry := not _water.has(line[index]) and _is_safe(line[index])
+		var is_dry := not _opened.has(line[index]) and _is_safe(line[index])
 		if is_dry and player.leap.feet_fit(center, Layers.SCENERY | Layers.ENEMY):
 			return center
 		for step: Vector2i in steps:
 			var next := line[index] + step
-			var is_floor := _water.has(next) or _map.is_firm(next)
+			var is_floor := _opened.has(next) or _map.is_firm(next)
 			if is_floor and not ChapterMap.is_slot(_map.tile(next)) and next not in line:
 				line.append(next)
 		index += 1
@@ -171,8 +197,10 @@ func _shore(hole: Vector2i, player: Player) -> Vector2:
 ## Diz se dá para voltar à casa depois de cair. A de uma porta aberta não serve: ela
 ## pode fechar durante a queda, e ele voltaria para dentro das barras. A que está no
 ## vento também não: ele seria levado de novo para o buraco, sem parar.
-## Nem a do chão que machuca, que tiraria mais vida a cada volta.
+## Nem a do chão que machuca, que tiraria mais vida a cada volta, nem a que vai cair.
 func _is_safe(cell: Vector2i) -> bool:
+	if doomed.has(cell):
+		return false
 	if ChapterMap.is_slot(_map.tile(cell)) or _map.tile(cell) == MapLegend.HURT_FLOOR:
 		return false
 	var center := ChapterMap.center_of(cell)

@@ -37,7 +37,7 @@ func _run() -> void:
 
 func _check_places(number: int) -> void:
 	var data := ChapterData.load_number(number)
-	var map := ChapterMap.new(data.rows, data.blocks).to_draw()
+	var map := ChapterMap.drawn_from(ChapterMap.new(data.rows, data.blocks))
 	var layout := ChapterRooms.new(data.rooms)
 	var shape := WallShape.new(map, layout)
 	var theme := DungeonTheme.for_chapter(number)
