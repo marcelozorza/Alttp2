@@ -70,6 +70,9 @@ const BODY_MARGIN := 8.0
 ## que só encosta num painel se vê bem.
 const TOUCHED: Array[StringName] = [&"crystal", &"plate", &"torch", &"eye", &"pinwheel"]
 const TOUCHED_CORE := Rect2(-8.0, -12.0, 16.0, 16.0)
+## As outras casas do mapa que nenhum painel esconde: o interruptor, o gancho da guia, o piso
+## desabado e as escadas entre andares.
+const SEEN_CELLS := MapLegend.FLOOR_SWITCH + MapLegend.STAKE + MapLegend.DROP + MapLegend.STAIRWELLS
 ## Os bloqueios que não se abrem, só se sobem: o degrau e o degrau duplo.
 const STEPS: Array[ChapterMap.Block] = [ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE]
 ## Fim do que se escreve na barra e a linha dele, a folga que há em volta do texto num
@@ -246,7 +249,7 @@ func _list_things(chapter: Chapter) -> void:
 			var kind: Array = MapLegend.MECHANISMS.get(character, [&""])
 			# Sem as dicas, a placa de mensagem não está lá.
 			var message := character == MapLegend.MESSAGE and RunSettings.hints
-			if message or character == MapLegend.FLOOR_SWITCH or kind[0] in TOUCHED:
+			if message or SEEN_CELLS.contains(character) or kind[0] in TOUCHED:
 				spots.append(ChapterMap.center_of(cell))
 			elif ChapterMap.is_slot(character) and not chapter.map.block_type(character) in STEPS:
 				_blockers.append([cell, character])
