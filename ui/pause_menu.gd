@@ -1,9 +1,10 @@
 class_name PauseMenu
 extends CanvasLayer
-## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra as
-## opções: continuar ou sair. No capítulo, sair leva ao mundo no jogo contínuo
-## e ao menu de título no treino, e perde o que foi feito no capítulo. No mundo
-## e na sala de teste, sair leva ao menu de título.
+## Menu de pausa. O botão de pausa (Start ou Esc) para o jogo e mostra o tempo
+## jogado e as opções: continuar, salvar, sair e os volumes. No capítulo, sair leva
+## ao mundo no jogo contínuo, e a dungeon fica como ele a deixou, e ao menu de título
+## no treino. No mundo e na sala de teste, sair leva ao menu de título. Salvar só
+## aparece no jogo contínuo (pedidos de Marcelo em 2026-12-26).
 ##
 ## Onde há uma tela de mapa na cena (grupo "map_screen"), o botão de pausa
 ## abre o mapa com o menu ao lado, numa tela só (ui/map_screen.gd, pedido de
@@ -14,34 +15,43 @@ extends CanvasLayer
 ## estiver com o jogo parado, nem com o personagem sem vida, para a tela de
 ## derrota poder aparecer.
 
-## Texto do botão de sair.
-@export var exit_text := "Sair do capítulo"
 ## Ligado, sair leva sempre ao menu de título.
 @export var exit_to_title := false
 
-var _buttons: Array[Button] = []
+var _resume: Button
+var _save: Button
+var _played := MenuKit.label("")
 
 
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
-	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75))
-	column.add_child(MenuKit.label("Pausa", 32))
-	if Progress.active and Progress.seed != 0:
-		column.add_child(MenuKit.label("Semente %06d" % Progress.seed, 16))
-	_buttons.append(MenuKit.button("Continuar", resume))
-	_buttons.append(MenuKit.button(exit_text, leave))
-	for button: Button in _buttons:
-		column.add_child(button)
+	var column := MenuKit.centered_column(self, Color(0.05, 0.05, 0.08, 0.75), "Pausa", true)
+	if Progress.is_randomized():
+		column.add_child(MenuKit.label("Semente %06d" % Progress.seed))
+	column.add_child(_played)
+	_resume = MenuKit.button("Continuar", resume)
+	column.add_child(_resume)
+	if Progress.active:
+		_save = SaveButton.make()
+		column.add_child(_save)
+	column.add_child(MenuKit.button(Flow.leave_text(exit_to_title), leave))
+	for row: Button in VolumeRow.both():
+		row.custom_minimum_size.x = MenuKit.MIN_WIDTH
+		column.add_child(row)
+	var keys := KeysButton.make()
+	keys.custom_minimum_size.x = MenuKit.MIN_WIDTH
+	column.add_child(keys)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not event.is_action_pressed("pause"):
 		return
 	if visible:
+		Sfx.play(&"menu_close")
 		resume()
-	elif not get_tree().paused and not _player_is_dead():
+	elif MenuKit.can_open(get_tree()):
 		var map_screen := _map_screen()
 		if map_screen:
 			get_tree().paused = true
@@ -56,13 +66,19 @@ func open() -> void:
 	get_tree().paused = true
 	Music.set_paused(true)
 	visible = true
+	_played.text = played_text(get_tree())
 	Sfx.play(&"menu_confirm")
-	_buttons[0].grab_focus()
+	if _save:
+		SaveButton.reset(_save)
+	_resume.grab_focus()
 
 
-func _player_is_dead() -> bool:
-	var player := get_tree().get_first_node_in_group("player") as Player
-	return player != null and player.is_dead()
+## O tempo da partida, que não corre na pausa nem nos menus. Fora do jogo contínuo, no
+## tutorial e no treino, o do capítulo.
+static func played_text(tree: SceneTree) -> String:
+	var chapter := Chapter.find(tree)
+	var ticks := chapter.elapsed_ticks if chapter and not Progress.active else Progress.run_ticks
+	return "Tempo jogado  %s" % GameMath.played_text(ticks)
 
 
 func _map_screen() -> MapScreen:
@@ -75,7 +91,7 @@ func resume() -> void:
 	get_tree().paused = false
 
 
-## Sai do capítulo ou do jogo. Também usado pelo botão de sair do mapa.
+## Volta ao mundo ou ao menu de título. Também usado pelo botão de sair do mapa.
 func leave() -> void:
 	Music.set_paused(false)
 	if exit_to_title:

@@ -1,116 +1,168 @@
 extends Node
-## Música de fundo. As trilhas tocam em fila, em todas as telas, e continuam
-## com o jogo pausado. Fica carregada o tempo todo, como autoload Music.
+## Música de fundo, carregada o tempo todo como autoload Music. Cada lugar do
+## jogo tem a faixa dele, em audio/music/. A lista, com a ideia de cada uma,
+## está em docs/trilha.md.
 ##
-## As trilhas são os arquivos .ogg, .mp3 ou .wav de audio/music/tracks/, em
-## ordem alfabética: quando um acaba, entra o seguinte, e depois do último a
-## fila volta ao primeiro. Com um arquivo só, ele toca em loop. Sem nenhum, o
-## jogo fica sem música. As duas trilhas de 2026-11-11 foram escolhidas por
-## Marcelo, que informou serem livres de direitos autorais.
+## Quem escolhe a faixa é a cena, pelo nome do arquivo sem a extensão:
+## Music.play(&"overworld"). Pedir a faixa que já toca não muda nada, então ela
+## segue inteira de uma sala para outra do mesmo tema e entre as telas do menu.
+## Na troca, a anterior some em instantes e a nova entra do começo. Se a pedida
+## ainda está sumindo, ela volta de onde está.
 ##
-## O mundo e as dungeons têm trilha própria (pedido de Marcelo em 2026-11-12):
-## o arquivo de audio/music/places/ cujo nome começa com "overworld" toca em
-## loop no mundo, e o que começa com "dungeon", em todas as dungeons. A troca
-## acontece quando a cena muda. Nas outras telas, a fila volta de onde parou.
+## Uma faixa pode dar a vez a outra por uns segundos, com interrupt e resume: ela
+## para como um disco que alguém segura e depois volta a girar de onde parou.
+##
+## A introdução de cada faixa toca uma vez e o resto se repete sem emenda. O
+## ponto de volta fica no .import do arquivo, gravado por tools/music/build.py.
 
-const TRACKS_FOLDER := "res://audio/music/tracks"
-const PLACES_FOLDER := "res://audio/music/places"
-const EXTENSIONS := ["ogg", "mp3", "wav"]
-## Trecho do caminho da cena de cada lugar com trilha própria, e o começo do
-## nome do arquivo da trilha dele.
-const PLACE_SCENES := {"overworld.tscn": "overworld", "chapter.tscn": "dungeon"}
-const NO_PLACE := ""
+const FOLDER := "res://audio/music/"
+const SILENCE := &""
+## Segundos até a faixa anterior sumir.
+const FADE_TIME := 0.4
+## Segundos em que a faixa interrompida para de girar, e a rotação com que ela para.
+## Zero o Godot não aceita.
+const BRAKE_TIME := 0.7
+const STALLED := 0.04
+## Volume com que ela começa a parar, para a freada se ouvir por trás do som de quem a
+## segurou.
+const BRAKE_VOLUME := 1.6
+## Segundos em que a convidada entra, para o som que ela trazia da outra vez não estalar.
+const ENTRY_TIME := 0.1
 
 var _player := AudioStreamPlayer.new()
-var _tracks: Array[AudioStream] = []
-var _current := 0
-## Trilha de cada lugar, pelo nome do lugar.
-var _place_tracks := {}
-## Lugar cuja trilha está tocando, ou NO_PLACE na fila.
-var _place := NO_PLACE
-## Ponto em que a fila parou ao entrar num lugar, em segundos.
-var _queue_position := 0.0
+## Quem toca no lugar da faixa interrompida, e o segundo da faixa dela em que entra: o
+## começo, ou aquele em que a outra voltou da última vez.
+var _guest := AudioStreamPlayer.new()
+var _guest_place := 0.0
+## Dos dois, o que está no ar. O outro fica em pausa.
+var _on_air := _player
+var _paused := false
+## Última faixa pedida: a que toca, ou a que entra quando a anterior sumir.
+var _track := SILENCE
+## Faixas já lidas do disco, pelo nome.
+var _streams := {}
+var _fade: Tween
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_player.bus = &"Music"
-	add_child(_player)
-	_tracks = _find_tracks(TRACKS_FOLDER)
-	for stream: AudioStream in _find_tracks(PLACES_FOLDER):
-		for place: String in PLACE_SCENES.values():
-			if stream.resource_path.get_file().begins_with(place):
-				if "loop" in stream:
-					stream.set("loop", true)
-				_place_tracks[place] = stream
-	if _tracks.is_empty():
-		return
-	# Cada trilha toca uma vez, sem loop no próprio arquivo, e o sinal
-	# finished chama a seguinte.
-	for stream: AudioStream in _tracks:
-		if "loop" in stream:
-			stream.set("loop", false)
-	_player.finished.connect(_play_next)
-	_player.stream = _tracks[0]
-	_player.play()
+	for voice: AudioStreamPlayer in [_player, _guest]:
+		voice.bus = &"Music"
+		add_child(voice)
 
 
-## Troca a trilha quando a cena muda de lugar.
-func _process(_delta: float) -> void:
-	var scene := get_tree().current_scene
-	# Entre uma cena e outra não há cena: a trilha fica como está, para a
-	# dungeon recarregada depois da derrota não recomeçar a música.
-	if scene == null:
-		return
-	var path := scene.scene_file_path
-	var place := NO_PLACE
-	for part: String in PLACE_SCENES:
-		if path.ends_with(part) and _place_tracks.has(PLACE_SCENES[part]):
-			place = PLACE_SCENES[part]
-	if place == _place:
-		return
-	if _place == NO_PLACE:
-		_queue_position = _player.get_playback_position()
-	_place = place
-	if place == NO_PLACE:
-		_player.stream = _tracks[_current] if not _tracks.is_empty() else null
-		if _player.stream:
-			_player.play(_queue_position)
-	else:
-		_player.stream = _place_tracks[place]
-		_player.play()
-
-
-## Pausa a trilha com o menu de pausa e a retoma de onde parou.
-func set_paused(paused: bool) -> void:
-	_player.stream_paused = paused
-
-
-## Solta as trilhas ao fechar o jogo, para o Godot não acusar recurso preso.
+## Solta as faixas ao fechar o jogo, para o Godot não acusar recurso preso.
 func _exit_tree() -> void:
-	_player.stop()
-	_player.stream = null
-	_tracks.clear()
-	_place_tracks.clear()
+	for voice: AudioStreamPlayer in [_player, _guest]:
+		voice.stop()
+		voice.stream = null
+	_streams.clear()
 
 
-func _play_next() -> void:
-	if _place != NO_PLACE:
+## Troca a faixa: a anterior some em fade_time segundos, e a nova entra.
+func play(track: StringName, fade_time := FADE_TIME) -> void:
+	if track == _track:
 		return
-	_current = (_current + 1) % _tracks.size()
-	_player.stream = _tracks[_current]
-	_player.play()
+	prepare(track)
+	_track = track
+	if _is_loaded(track):
+		resume()
+		return
+	_renew_fade()
+	for voice: AudioStreamPlayer in [_player, _guest]:
+		if voice.playing:
+			_fade.parallel().tween_property(voice, "volume_linear", 0.0, fade_time)
+	_fade.tween_callback(_start)
 
 
-func _find_tracks(folder: String) -> Array[AudioStream]:
-	var found: Array[AudioStream] = []
-	if not DirAccess.dir_exists_absolute(folder):
-		return found
-	var files := Array(ResourceLoader.list_directory(folder))
-	files.sort()
-	for file: String in files:
-		if file.get_extension().to_lower() in EXTENSIONS:
-			var stream := load(folder.path_join(file)) as AudioStream
-			if stream:
-				found.append(stream)
-	return found
+## Deixa o jogo em silêncio até a próxima faixa.
+func stop(fade_time := FADE_TIME) -> void:
+	play(SILENCE, fade_time)
+
+
+## A faixa track perde a rotação até parar, e guest toca no lugar dela até resume.
+## Se a pedida agora é outra, nada acontece.
+func interrupt(track: StringName, guest: StringName) -> void:
+	if track != _track or not _is_loaded(track) or _on_air == _guest:
+		return
+	prepare(guest)
+	if _guest.stream != _streams[guest]:
+		_guest.stream = _streams[guest]
+		_guest_place = 0.0
+	_player.volume_linear = BRAKE_VOLUME
+	_renew_fade()
+	_fade.tween_property(_player, "pitch_scale", STALLED, BRAKE_TIME)
+	var hush := _fade.parallel().tween_property(_player, "volume_linear", 0.0, BRAKE_TIME)
+	hush.set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_fade.tween_callback(_let_guest_in)
+	_fade.tween_property(_guest, "volume_linear", 1.0, ENTRY_TIME)
+
+
+## A faixa pedida volta a girar de onde parou. Se nada a interrompeu, segue como está.
+func resume() -> void:
+	if not _is_loaded(_track):
+		return
+	if _on_air == _guest:
+		_guest_place = _guest.get_playback_position()
+	_on_air = _player
+	_player.stream_paused = _paused
+	_renew_fade().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_fade.tween_property(_player, "pitch_scale", 1.0, FADE_TIME)
+	_fade.tween_property(_player, "volume_linear", 1.0, FADE_TIME)
+	_fade.tween_property(_guest, "volume_linear", 0.0, FADE_TIME)
+	_fade.chain().tween_callback(_guest.stop)
+
+
+## Lê a faixa do disco antes da hora, para o jogo não engasgar quando ela
+## entrar no meio da ação.
+func prepare(track: StringName) -> void:
+	if track != SILENCE and not _streams.has(track):
+		_streams[track] = load(FOLDER + track + ".ogg")
+
+
+## Para a música com o jogo e a retoma de onde parou, mesmo no meio de uma
+## troca.
+func set_paused(paused: bool) -> void:
+	_paused = paused
+	_put_on_air(_on_air)
+	if _fade and _fade.is_valid():
+		if paused:
+			_fade.pause()
+		else:
+			_fade.play()
+
+
+## Diz se a faixa é a que está no toca-discos, mesmo parada ou sumindo.
+func _is_loaded(track: StringName) -> bool:
+	return _player.stream != null and _player.stream == _streams.get(track)
+
+
+func _renew_fade() -> Tween:
+	if _fade:
+		_fade.kill()
+	_fade = create_tween()
+	return _fade
+
+
+func _put_on_air(voice: AudioStreamPlayer) -> void:
+	_on_air = voice
+	_player.stream_paused = _paused or voice != _player
+	_guest.stream_paused = _paused or voice != _guest
+
+
+func _let_guest_in() -> void:
+	_put_on_air(_guest)
+	_guest.volume_linear = 0.0
+	_guest.play(_guest_place)
+
+
+func _start() -> void:
+	_guest.stop()
+	_guest.stream = null
+	_player.stop()
+	_player.volume_linear = 1.0
+	_player.pitch_scale = 1.0
+	_player.stream = _streams.get(_track)
+	_put_on_air(_player)
+	if _player.stream:
+		_player.play()

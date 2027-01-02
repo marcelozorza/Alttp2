@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste do moinho dos ventos (world/windmill/windmill_data.gd, a dungeon 5) e
 ## do chefe dele, o espantalho de palha em chamas (enemies/scarecrow.gd),
 ## rodado pelo Godot sem tela, junto com o teste de fumaça
@@ -9,61 +9,59 @@ extends Node
 ## Confere a lógica do jogo (vencível com o que o personagem traz, e não sem o
 ## baú da ventarola), abre a dungeon e, na sala do chefe, apaga o anel de fogo
 ## só pelo botão da ventarola, como o jogador faria, e vence o espantalho em
-## ciclos de soprar e bater. Cada conferência imprime uma linha, e a última
-## diz quantas falharam. Não muda nada no projeto.
+## ciclos de soprar e bater. No lago, atravessa as três faixas de vento de cada fileira, só
+## segurando para o lado e compensando o empurrão. E um golpe na entrada de uma sala não o leva
+## de volta à anterior. Cada conferência imprime uma linha, e a
+## última diz quantas falharam. Não muda nada no projeto.
 
 ## O moinho é o capítulo 5 desde 2026-12-04 (era a dungeon de teste -9).
 const NUMBER := 5
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 const FAN_BUTTON := &"item_a"
-## Tela da sala do chefe.
-const BOSS_SCREEN := Vector2i(2, 0)
-
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
-
-
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
+## Quadros de espera que cobrem o descanso do sopro.
+const RELOAD := 70
+## Primeira casa da sala do chefe.
+const LAIR := Vector2i(56, 44)
+## A primeira casa do lago depois da passagem para a mó, e a força do golpe na entrada.
+const MILL_DOOR := Vector2i(56, 25)
+const SHOVE := 600.0
+## O lago: a primeira casa da sala, as fileiras de gelo por que se passa, a coluna de chão de
+## cada lado e o mais que se cai e se espera numa travessia.
+const LAKE := Vector2i(56, 16)
+const LAKE_ROWS: Array[int] = [4, 5, 6]
+const LAKE_WEST := 2
+const LAKE_EAST := 16
+const MOST_FALLS := 4
+## A primeira sala: de um lado e do outro do vento que guarda o coração.
+const HEART_WEST := Vector2i(43, 46)
+const HEART_EAST := Vector2i(51, 46)
+## O cata-vento do sudeste da mó, o canto em que a parede segura quem sopra e a casa ao lado
+## dele em que nada segura.
+const CORNER_PIN := Vector2i(50, 38)
+const CORNER := Vector2i(53, 38)
+const OPEN_SPOT := Vector2i(51, 38)
+const CROSSING := 1500
+## Ticks de atraso de quem compensa o vento, e quanto ele deixa o empurrão levar.
+const REACTION := 12
+const DRIFT := 10.0
 
 
 func _run() -> void:
 	_check_logic()
 	Loadout.assign(FAN_BUTTON, Item.Id.FAN)
 	RunSettings.chapter = NUMBER
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_chapter(ChapterData.load_number(NUMBER))
 	_expect(
 		"o moinho abre com o tema do moinho", _chapter.get("_map_view").theme.name == "windmill"
 	)
 	_expect("sem a ventarola no início", not _player.has_tool(Item.Id.FAN))
 	_player.give_item(Item.Id.FAN)
+	_player.invulnerable = true
+	await _check_doorway()
+	await _check_heart()
+	await _check_lake()
+	await _check_corner()
 	await _check_boss()
-	print("MOINHO: %d conferências, %d falhas" % [_checks, _failures])
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
+	await _finish_checks("MOINHO")
 
 
 ## A lógica do jogo vence o moinho com as ferramentas de chegada, e sem o baú
@@ -71,9 +69,7 @@ func _expect(what: String, passed: bool) -> void:
 func _check_logic() -> void:
 	var data := ChapterData.load_number(NUMBER)
 	var logic := ChapterLogic.new(data)
-	var tools := 0
-	for id: int in data.starting_tools:
-		tools |= Item.bit(id)
+	var tools := Item.bits(data.starting_tools)
 	var spheres: Array[String] = []
 	for sphere: Array in logic.spheres(data.items, tools):
 		spheres.append(",".join(PackedStringArray(sphere)))
@@ -84,19 +80,138 @@ func _check_logic() -> void:
 	_expect("sem o baú da ventarola não vence", not logic.is_beatable(without, tools))
 
 
+## Marcelo entrou na mó segurando para o lado, bateu no fogo e voltou à sala do lago sem ver no
+## que tinha batido (2026-12-26). O fogo agora fica longe da entrada, e o empurrão para na borda.
+func _check_doorway() -> void:
+	var lake := _room_of(LAKE)
+	await _go(MILL_DOOR + Vector2i.RIGHT, Vector2.LEFT)
+	_expect("entrada: ele sai da sala do lago", _chapter.rooms.current == lake)
+	Input.action_press(&"move_left")
+	while _chapter.rooms.current == lake:
+		await _frames(1)
+	_release_all()
+	var mill := _chapter.rooms.current
+	_player.add_impact_velocity(Vector2.RIGHT * SHOVE)
+	_expect("entrada: o golpe o arremessa", _player.is_knocked_back())
+	var stayed := true
+	for _tick: int in REST:
+		await _frames(1)
+		stayed = stayed and _chapter.rooms.current == mill
+	_expect("entrada: arremessado para trás, ele segue na sala", stayed)
+	await _hold(&"move_right", REST)
+	_expect("entrada: andando, ele volta à anterior", _chapter.rooms.current == lake)
+
+
+## O lago pede que se escolha por onde passar (Marcelo, 2026-12-26: "o buraco tem que estar mais
+## perto", "e o gelo empurre ela mesmo para cair"). Antes, o buraco ficava depois do fim do
+## vento, e ninguém caía de jeito nenhum.
+func _check_lake() -> void:
+	for enemy: Enemy in _in_room(_room_of(LAKE), Enemy):
+		_chapter.rooms.actors[_room_of(LAKE)].erase(enemy)
+		enemy.queue_free()
+	await _go(LAKE + Vector2i(LAKE_WEST, 9), Vector2.RIGHT)
+	await _hold(&"move_right", 60)
+	_expect("lago: quem entra segurando o botão para no gradil", not _falling())
+	for way: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT]:
+		var side := "ida" if way == Vector2i.RIGHT else "volta"
+		for row: int in LAKE_ROWS:
+			var ends := [LAKE + Vector2i(LAKE_WEST, row), LAKE + Vector2i(LAKE_EAST, row)]
+			if way == Vector2i.LEFT:
+				ends.reverse()
+			var careless := await _cross(ends[0], ends[1], false)
+			var careful := await _cross(ends[0], ends[1], true)
+			print("  lago, %s, fileira %d: %d e %d quedas" % [side, row, careless, careful])
+			_expect("lago: só segurando para o lado, cai", careless > 0)
+			_expect("lago: compensando o vento, passa sem cair", careful == 0)
+
+
+## O vento guarda o coração da primeira sala, escolha de Marcelo em 2026-12-26: ele sopra do alto
+## para um buraco. Quem só anda cai, e quem segura contra ele passa, na ida e na volta.
+func _check_heart() -> void:
+	for ends: Array in [[HEART_WEST, HEART_EAST], [HEART_EAST, HEART_WEST]]:
+		var careless := await _cross(ends[0], ends[1], false)
+		var careful := await _cross(ends[0], ends[1], true)
+		print("  coração, de %s: %d e %d quedas" % [ends[0], careless, careful])
+		_expect("coração: só segurando para o lado, cai", careless > 0)
+		_expect("coração: segurando contra o vento, passa sem cair", careful == 0)
+
+
+## O ventilador desta salinha soprava em cima do cata-vento sem o acionar, e Marcelo achou
+## paradoxal (2026-12-26). Agora ele sopra de cima, ao lado: leva quem tenta soprar o leque no meio
+## da sala e segura contra a parede quem escolhe o canto.
+func _check_corner() -> void:
+	var pin := _pinwheel_at(CORNER_PIN)
+	for fan: Fan in _in_room(_room_of(CORNER_PIN), Fan):
+		_expect("cata-vento: nenhum ventilador sopra nele", not fan.reaches(pin.global_position))
+	await _go(OPEN_SPOT, Vector2.LEFT, RELOAD)
+	await _go(OPEN_SPOT, Vector2.LEFT, 0)
+	await _blow(110)
+	_expect("cata-vento: no meio do vento, não dá tempo", not pin.held)
+	await _go(CORNER, Vector2.LEFT, RELOAD)
+	await _blow(80)
+	_expect("cata-vento: do canto, o leque o aciona", pin.held)
+
+
+func _pinwheel_at(cell: Vector2i) -> Pinwheel:
+	for pin: Pinwheel in _in_room(_room_of(cell), Pinwheel):
+		if ChapterMap.cell_of(pin.global_position) == cell:
+			return pin
+	return null
+
+
+## As quedas de uma travessia. Quem cai volta à fileira dele antes de seguir, e antes disso fica
+## parado, para o lugar da volta não o derrubar sozinho.
+func _cross(from: Vector2i, to: Vector2i, careful: bool) -> int:
+	await _go(from)
+	var way := signf(to.x - from.x)
+	var goal := _center(to).x
+	var line := _player.global_position.y
+	var ahead: StringName = &"move_right" if way > 0.0 else &"move_left"
+	var falls := 0
+	var seen: Array[float] = []
+	for _tick: int in CROSSING:
+		if (_player.global_position.x - goal) * way >= 0.0 or falls > MOST_FALLS:
+			break
+		_release_all()
+		if _falling():
+			falls += 1
+			await _come_back(line)
+			seen.clear()
+			continue
+		seen.append(_player.global_position.y)
+		Input.action_press(ahead)
+		if careful and seen[maxi(seen.size() - REACTION, 0)] > line + DRIFT:
+			Input.action_press(&"move_up")
+		await _frames(1)
+	_release_all()
+	return falls
+
+
+func _come_back(line: float) -> void:
+	while _falling():
+		await _frames(1)
+	await _frames(REST)
+	_expect("vento: quem volta da queda não cai de novo parado", not _falling())
+	while _player.global_position.y > line and not _falling():
+		Input.action_press(&"move_up")
+		await _frames(1)
+	_release_all()
+
+
 ## O espantalho, parado para o teste: nada o fere com o anel aceso, o sopro
 ## apaga o anel, a espada fere até o fim do ciclo e ele ateia fogo de novo, a
 ## chama acende o anel na hora, o anel volta sozinho e queima quem entra.
 func _check_boss() -> void:
-	var boss := _find_boss()
-	_expect("o espantalho está na sala do chefe", boss != null)
-	if not boss:
+	var found := _in_room(_room_of(LAIR), Scarecrow)
+	_expect("o espantalho está na sala do chefe", not found.is_empty())
+	if found.is_empty():
 		return
+	var boss: Scarecrow = found[0]
 	boss.walk_speed = 0.0
 	boss.approach_time = 5.0
 	boss.charge_speed = 0.0
 	var start := boss.global_position
-	await _go(start + Vector2(0.0, 3.0 * TILE), Vector2.UP)
+	await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
 	_expect("o espantalho acordou com o anel aceso", boss.visible and boss.ring_lit())
 	boss.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
 	_expect("com o anel aceso a espada não fere", boss.health == boss.max_health)
@@ -115,13 +230,22 @@ func _check_boss() -> void:
 	_player.invulnerable = false
 	_player.global_position = boss.global_position + Vector2(0.0, 10.0)
 	var before := _player.health
-	await _frames(2)
-	_expect("o anel queima quem entra", _player.health < before)
-	await _go(start + Vector2(0.0, 3.0 * TILE), Vector2.UP)
+	await _frames(20)
+	_expect("o anel que reacende dá tempo de sair", _player.health == before)
+	await _frames(Scarecrow.RELIGHT_TICKS - 20)
+	_expect("crescido, o anel queima quem ficou", _player.health < before)
+	await _check_cornered(boss)
+	boss.global_position = start
+	# Sem atacar, para a onda não jogar o Giorgino para longe no meio do sopro.
+	boss.approach_time = 600.0
 	var cycles := 0
 	while boss.health > 0 and cycles < 8:
-		await _frames(70)
-		await _blow(50)
+		await _place(start + Vector2(0.0, 3.0 * TILE), Vector2.UP, RELOAD)
+		if cycles == 1:
+			await _blow(45)
+			_expect("no segundo ciclo, o sopro do primeiro já não basta", boss.ring_lit())
+			await _frames(40)
+		await _blow(80)
 		if boss.ring_lit():
 			break
 		cycles += 1
@@ -134,33 +258,20 @@ func _check_boss() -> void:
 	_expect("vencido, ele some", not boss.visible)
 
 
-## Personagem parado num ponto, invulnerável, olhando para facing, com a
-## ventarola descansada.
-func _go(point: Vector2, facing: Vector2) -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	Input.action_release(FAN_BUTTON)
-	_player.global_position = point
-	_player.velocity = Vector2.ZERO
-	_player.health = _player.max_health
-	_player.invulnerable = true
-	_player.facing = facing
-	await _frames(70)
+## Encurralado entre o anel e a parede de baixo, o Giorgino se queima, mas sai andando.
+## Antes o anel o jogava contra ela a cada quadro, e ele não tinha controle.
+func _check_cornered(boss: Scarecrow) -> void:
+	var foot := float(ChapterMap.TILE * (LAIR.y + 9))
+	await _place(Vector2((LAIR.x + 4.5) * TILE, foot - 8.5), Vector2.UP)
+	boss.global_position = _player.global_position + Vector2(0.0, -9.0)
+	await _frames(4)
+	var from := _player.global_position
+	await _hold(&"move_left", 30)
+	var walked := from.x - _player.global_position.x
+	print("  encurralado: anda %.1f px em 30 ticks" % walked)
+	_expect("encurralado pelo anel, ele sai andando", walked > 60.0)
 
 
 func _blow(frames: int) -> void:
-	Input.action_press(FAN_BUTTON)
-	await _frames(frames)
-	Input.action_release(FAN_BUTTON)
+	await _hold(FAN_BUTTON, frames)
 	await _frames(2)
-
-
-func _find_boss() -> Scarecrow:
-	for node: Node in _chapter.find_children("*", "", true, false):
-		var boss := node as Scarecrow
-		if (
-			boss
-			and ChapterMap.cell_of(boss.global_position) / ChapterRooms.ROOM_TILES == BOSS_SCREEN
-		):
-			return boss
-	return null

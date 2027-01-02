@@ -1,0 +1,135 @@
+"""O que se aciona nas paredes das salas dos chefes, de frente e na parede do oeste: a vitrola do
+frisbee, da pantera, e a manivela da guia, da toupeira."""
+
+import math
+from functools import partial
+
+import numpy as np
+
+from .. import palette, sdf
+from ..models.crank import DOWN, UP, crank
+from ..models.phonograph import horn_mouth, phonograph
+from ..sheet import Sheet
+
+# O quadro, antes do corte, e a origem dele, que é o meio das duas casas de parede. O prato
+# fica no meio da face, que começa depois da moldura do alto.
+SIZE, FOOT = (120, 120), (60, 60)
+DROP = 6
+# A vitrola tem mais folga em cima, para as notas que sobem da corneta.
+TALL, TALL_FOOT = (120, 150), (60, 90)
+# De onde se vê cada um: de frente, um pouco por cima, ou pelo lado da sala.
+VIEWS = {"front": {"pitch": 0.30}, "side": {"yaw": -18.0, "pitch": 0.0}}
+# Quanto a vitrola se deita para a câmera, em graus, para o prato se ver de cima: o mesmo
+# ângulo nas três paredes, contando o da câmera de frente.
+TILT = {"front": 30.0, "side": 47.0}
+# A respiração da luz de quem espera o frisbee.
+BREATH = 8
+# O frisbee girando no prato: quadros por volta, 78 rotações por minuto, como as vitrolas de
+# corneta (uma volta a cada 48 ticks).
+SPIN = 16
+# O disco cai no prato: a altura acima dele, quanto pende, quanto já girou e quanto o braço
+# desceu. O braço o alcança no último quadro, no sexto tick, a hora do som da trava.
+CATCH = ((15.0, 0.0, 0.0, 0.0), (5.0, 1.2, 8.0, 0.0), (0.0, -0.8, 16.0, 0.45), (0.0, 0.0, 22.5, 1.0))
+# E se solta: ele pula no prato, de um lado e do outro, cada vez mais alto, e o braço salta.
+RATTLE = ((0.0, 1.4, 0.0, 1.0), (2.0, 0.0, 30.0, 0.80), (0.0, -1.4, 60.0, 1.0), (3.2, 0.0, 90.0, 0.70))
+# A tampa no meio do caminho, subindo.
+LIDS = (18.0, 38.0, 56.0)
+# As notinhas que saem da corneta enquanto o disco gira: o desenho, quanto sobem numa volta e
+# para que lado balançam.
+NOTES = (
+    (".XX.", ".X.X", ".X..", "XX..", "XX.."),
+    (".XXXX", ".X..X", ".X..X", "XX.XX", "XX.XX"),
+)
+RISE, SWAY = 15.0, 2.0
+NOTE = palette.rgb("#f5edcf")
+# O braço da manivela, puxado: ele cede devagar, despenca, passa do ponto e volta. E, sozinho,
+# de novo para cima.
+PULLED = (12.0, -4.0, -30.0, -58.0, -70.0, DOWN)
+RAISED = (-50.0, -22.0, 6.0, 20.0)
+
+
+def _foot(view, at=FOOT):
+    return (at[0] + DROP, at[1]) if view == "side" else (at[0], at[1] + DROP)
+
+
+def _on_wall(view, model, *args, **more):
+    return sdf.render(model(*args, aside=view == "side", **more), SIZE, _foot(view), **VIEWS[view])
+
+
+def _seen(view, state, **more):
+    model = phonograph(state, aside=view == "side", tilt=TILT[view], **more)
+    return sdf.render(model, TALL, _foot(view, TALL_FOOT), **VIEWS[view])
+
+
+def _held(view, step, lit=1.0, t=None):
+    """O disco no prato. Com t, ele gira e a corneta solta as notas."""
+    high, sway, spin, arm = step
+    if t is not None:
+        spin += t * 360.0
+    image = _seen(view, "held", disc=(high, sway, spin), arm=arm, lit=lit)
+    if t is not None:
+        _notes(image, view, t)
+    return image
+
+
+def _mouth(view):
+    """O pixel da boca da corneta."""
+    turn = sdf.rotation(0, 0, 90 if view == "side" else 0) @ sdf.rotation(TILT[view], 0, 0)
+    look = VIEWS[view]
+    return sdf.project(turn @ np.array(horn_mouth()), _foot(view, TALL_FOOT), look.get("yaw", 0.0), look["pitch"])
+
+
+def _notes(image, view, t):
+    """Duas notas, uma atrás da outra, que sobem da corneta e somem. Têm contorno de tinta, para
+    se lerem por cima dos tijolos."""
+    x0, y0 = _mouth(view)
+    for i, rows in enumerate(NOTES):
+        phase = (t + i / len(NOTES)) % 1.0
+        if not 0.08 < phase < 0.92:
+            continue
+        mask = np.array([[c == "X" for c in row] for row in rows])
+        h, w = mask.shape
+        left = int(round(x0 + 3.0 + SWAY * math.sin(phase * math.tau) - w / 2))
+        top = int(round(y0 - 6.0 - RISE * phase - h))
+        ring = np.zeros((h + 2, w + 2), bool)
+        for dy, dx in ((0, 1), (1, 0), (1, 2), (2, 1)):
+            ring[dy : dy + h, dx : dx + w] |= mask
+        for grid, color in ((ring, palette.rgb(palette.INK)), (mask, NOTE)):
+            off = 1 if grid is mask else 0
+            ys, xs = np.nonzero(grid)
+            ys, xs = ys + top - 1 + off, xs + left - 1 + off
+            keep = (ys >= 0) & (ys < image.shape[0]) & (xs >= 0) & (xs < image.shape[1])
+            image[ys[keep], xs[keep], :3] = color
+            image[ys[keep], xs[keep], 3] = 255
+
+
+def _lifting(view, angle):
+    """A tampa no meio do caminho, sem luz e sem trava."""
+    return _seen(view, "open", lit=0.0, lid=angle)
+
+
+def _winch():
+    """A manivela: à espera, com a luz do eixo que respira, puxada e travada."""
+    sheet = Sheet("wall_crank", SIZE, FOOT, trim=True)
+    for view in VIEWS:
+        seen = partial(_on_wall, view, crank)
+        sheet.run(f"{view}_ready", lambda t, seen=seen: seen(UP, lit=0.5 - 0.3 * math.cos(t * math.tau)), BREATH, 7)
+        sheet.born(f"{view}_ready", [partial(seen, angle, lit=0.2) for angle in RAISED])
+        sheet.clip(f"{view}_turn", [partial(seen, angle, lit=1.0) for angle in PULLED], 3, loop=False)
+        sheet.clip(f"{view}_spent", [partial(seen, DOWN, lit=0.0, locked=True)])
+        sheet.born(f"{view}_spent", [partial(seen, DOWN, lit=lit) for lit in (0.4, 0.8, 0.1)])
+    return sheet
+
+
+def items():
+    sheet = Sheet("disc_socket", TALL, TALL_FOOT, trim=True)
+    for view in VIEWS:
+        sheet.run(f"{view}_open", lambda t, view=view: _seen(view, "open", lit=0.5 - 0.16 * math.cos(t * math.tau)), BREATH, 7)
+        sheet.born(f"{view}_open", [partial(_lifting, view, angle) for angle in LIDS])
+        sheet.run(f"{view}_held", lambda t, view=view: _held(view, CATCH[-1], t=t), SPIN, 3)
+        sheet.born(f"{view}_held", [partial(_held, view, step) for step in CATCH], 2)
+        # Pula em dois tempos, com a luz falhando.
+        sheet.clip(f"{view}_loose", [partial(_held, view, step, 1.0 - 0.6 * (i % 2)) for i, step in enumerate(RATTLE)], 3)
+        sheet.clip(f"{view}_shut", [partial(_seen, view, "shut")])
+        sheet.born(f"{view}_shut", [partial(_lifting, view, angle) for angle in reversed(LIDS)])
+    return [sheet, _winch()]

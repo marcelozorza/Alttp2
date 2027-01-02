@@ -1,4 +1,4 @@
-extends Node
+extends PlayTest
 ## Teste da guia retrátil (items/leash.gd), rodado pelo Godot sem tela junto
 ## com o teste de fumaça (tools/run_smoke_test.sh), no modelo de
 ## tools/mechanics_test.gd:
@@ -11,36 +11,17 @@ extends Node
 ## projeto.
 
 const BENCH := "res://tools/bench/leash_bench_data.gd"
-const BONE_SCENE := preload("res://items/bone_drop.tscn")
-const TILE := float(ChapterMap.TILE)
-const MOVES: Array[StringName] = [&"move_left", &"move_right", &"move_up", &"move_down"]
 ## Botão em que o teste põe a guia.
 const SLOT := &"item_a"
-## Quadros parado depois de levar o personagem a um lugar.
-const REST := 24
 ## Quadros de espera pela volta da guia antes de desistir.
 const LEASH_LIMIT := 180
 
-var _chapter: Chapter
-var _player: Player
-var _checks := 0
-var _failures := 0
 ## Maior floating_sources visto durante o último lançamento.
 var _most_floating := 0
 
 
-func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	_run.call_deferred()
-
-
 func _run() -> void:
-	_chapter = (load(Flow.CHAPTER_SCENE) as PackedScene).instantiate() as Chapter
-	_chapter.data = ChapterData.from_source(load(BENCH) as Script, ChapterData.TUTORIAL)
-	get_tree().root.add_child(_chapter)
-	get_tree().current_scene = _chapter
-	await _frames(20)
-	_player = _chapter.player()
+	await _open_bench(BENCH)
 	_expect("a bancada da guia abre", _player != null and _player.has_tool(Item.Id.LEASH))
 	Loadout.assign(SLOT, Item.Id.LEASH)
 	await _check_stake()
@@ -48,50 +29,17 @@ func _run() -> void:
 	await _check_bone()
 	await _check_block()
 	await _check_timed_gate()
-	print("GUIA: %d conferências, %d falhas" % [_checks, _failures])
-	Loadout.reset()
-	get_tree().root.get_node("Music").get("_player").stop()
-	for voice: Node in get_tree().root.get_node("Sfx").get_children():
-		(voice as AudioStreamPlayer).stop()
-	await _frames(10)
-	get_tree().quit()
-
-
-func _frames(n: int) -> void:
-	for _i: int in n:
-		await get_tree().physics_frame
-
-
-func _expect(what: String, passed: bool) -> void:
-	_checks += 1
-	if not passed:
-		_failures += 1
-	print("%s: %s" % ["ok" if passed else "FALHOU", what])
-
-
-## Centro de uma casa do mapa.
-func _center(cell: Vector2i) -> Vector2:
-	return (Vector2(cell) + Vector2(0.5, 0.5)) * TILE
-
-
-## Leva o personagem ao centro de uma casa do mapa, parado e virado para a
-## direção dada, e espera a sala ligar.
-func _go(cell: Vector2i, facing: Vector2) -> void:
-	for action: StringName in MOVES:
-		Input.action_release(action)
-	_player.global_position = _center(cell)
-	_player.velocity = Vector2.ZERO
-	_player.facing = facing
-	await _frames(REST)
+	await _check_railing()
+	await _check_railing_upward()
+	await _check_stopped()
+	await _finish_checks("GUIA")
 
 
 ## Lança a guia pelo botão e espera ela voltar. Devolve os quadros que ela
 ## ficou fora, ou -1 se não voltou.
 func _throw() -> int:
 	_most_floating = 0
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	if not Leash.is_out(_player):
 		return -1
 	for frame: int in LEASH_LIMIT:
@@ -138,9 +86,7 @@ func _check_miss() -> void:
 	)
 	await _go(Vector2i(4, 7), Vector2.RIGHT)
 	var moved := _player.global_position
-	Input.action_press(SLOT)
-	await _frames(2)
-	Input.action_release(SLOT)
+	await _hold(SLOT, 2)
 	Input.action_press(&"move_down")
 	await _frames(10)
 	var still := Leash.is_out(_player) and _player.global_position.distance_to(moved) < 0.5
@@ -153,9 +99,9 @@ func _check_miss() -> void:
 func _check_bone() -> void:
 	await _go(Vector2i(4, 8), Vector2.RIGHT)
 	_player.health = 1
-	var bone := BONE_SCENE.instantiate() as BoneDrop
+	var bone := BoneDrop.new()
 	bone.position = _center(Vector2i(8, 8))
-	get_tree().get_first_node_in_group("floor_effects").add_child(bone)
+	FloorEffects.of(self).add_child(bone)
 	await _frames(30)
 	await _throw()
 	await _frames(2)
@@ -163,18 +109,16 @@ func _check_bone() -> void:
 	_player.health = _player.max_health
 
 
-## O bloco pesado em (29, 2), no trilho até o interruptor em (23, 2). Puxado
-## de 3 casas, tomba uma casa para o Giorgino.
+## O bloco pesado em (29, 2) só se empurra: a guia bate nele e volta (Marcelo, 2026-12-27).
 func _check_block() -> void:
 	await _go(Vector2i(26, 2), Vector2.RIGHT)
 	var block: HeavyBlock = _in_chapter(HeavyBlock)[0]
 	var before := _block_cell(block)
-	await _throw()
+	var frames := await _throw()
 	await _frames(HeavyBlock.TUMBLE_TICKS + 10)
-	print("  bloco: de %s para %s" % [before, _block_cell(block)])
 	_expect(
-		"bloco: a guia puxa o bloco pesado uma casa",
-		before == Vector2i(29, 2) and _block_cell(block) == Vector2i(28, 2)
+		"bloco: a guia bate nele e volta, sem o puxar",
+		frames > 0 and before == Vector2i(29, 2) and _block_cell(block) == before
 	)
 
 
@@ -198,14 +142,62 @@ func _check_timed_gate() -> void:
 	_expect("grade: fechada, a guia bate nela e volta", closed and stayed)
 
 
+## O buraco das colunas 66 a 69, com gradil nas duas beiras, e a estaca em (71, 4). A pé ninguém
+## passa. A guia leva o Giorgino por cima das lanças, até a casa entre elas e a estaca, e a
+## de (64, 6) o traz de volta.
+func _check_railing() -> void:
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	await _hold(&"move_right", 30)
+	_expect("gradil: a pé, ele barra", _here() == Vector2i(65, 4))
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	var low := await _cross()
+	print("  gradil: os pés passam a %.1f px do chão ou mais" % low)
+	_expect("gradil: a guia o leva para o outro lado", _here() == Vector2i(70, 4))
+	_expect("gradil: ele passa acima das pontas das lanças", low > Railing.SIZE.y)
+	await _go(Vector2i(70, 6), Vector2.LEFT)
+	low = await _cross()
+	_expect("gradil: a guia o traz", _here() == Vector2i(65, 6) and low > Railing.SIZE.y)
+	_expect("gradil: no fim ele volta a barrar", _player.get_collision_exceptions().is_empty())
+
+
+## O buraco das linhas 3 a 6, com a estaca ao norte, em (75, 1).
+func _check_railing_upward() -> void:
+	await _go(Vector2i(75, 7), Vector2.UP)
+	await _cross()
+	_expect("gradil: de sul a norte, a guia o leva", _here() == Vector2i(75, 2))
+
+
+## Algo que se fecha no meio do caminho, como a grade verde, o para no ar: ele cai no buraco e
+## volta à última casa em que pisou.
+func _check_stopped() -> void:
+	await _go(Vector2i(65, 4), Vector2.RIGHT)
+	var wall := StaticBody2D.new()
+	wall.add_child(BoxShape.make(Vector2.ONE * TILE))
+	wall.position = _center(Vector2i(69, 4))
+	await _hold(SLOT, 2)
+	while not Leash.of(_player).is_pulling():
+		await _frames(1)
+	_chapter.add_child(wall)
+	await _frames(GameMath.ticks(2.0))
+	wall.queue_free()
+	_expect("gradil: parado no meio, ele cai e volta", _here() == Vector2i(65, 4))
+	_expect(
+		"gradil: e nada dele fica no ar",
+		_player.get_collision_exceptions().is_empty() and _player.floating_sources == 0
+	)
+
+
+## Lança a guia e devolve a menor altura do corpo dele com os pés no meio de um gradil.
+func _cross() -> float:
+	var low := INF
+	await _hold(SLOT, 2)
+	while Leash.is_out(_player):
+		var cell := _here()
+		if _chapter.map.railed.has(cell) and _player.floating_sources > 0:
+			low = minf(low, -_player.art.position.y)
+		await _frames(1)
+	return low
+
+
 func _block_cell(block: HeavyBlock) -> Vector2i:
 	return ChapterMap.cell_of(block.global_position - Vector2(0.0, HeavyBlock.CENTER_HEIGHT))
-
-
-func _in_chapter(script: Script, node: Node = _chapter) -> Array:
-	var found: Array = []
-	for child: Node in node.get_children():
-		if is_instance_of(child, script):
-			found.append(child)
-		found.append_array(_in_chapter(script, child))
-	return found

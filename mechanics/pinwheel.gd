@@ -1,76 +1,78 @@
 class_name Pinwheel
-extends StaticBody2D
+extends RoomTrigger
 ## Cata-vento (mecanismo da ventarola, decisão de 2026-12-04): quatro pás
-## coloridas numa vareta, o caractere "✱" do mapa. Gira enquanto recebe o
-## sopro da ventarola (items/hand_fan.gd). Com SPIN_TIME segundos de sopro
-## seguido, fica girando de vez, e com todos os cata-ventos da sala girando,
-## as portas do cata-vento abrem de vez (mechanics/room_mechanisms.gd). A
-## espada, a chama e a bomba não o movem.
-##
-## A origem fica no centro da base, para a ordenação por profundidade.
+## de papel numa haste, o caractere "✱" do mapa. A brisa o gira devagar, e o
+## sopro da ventarola (items/hand_fan.gd), depressa. Com SPIN_TIME segundos de sopro
+## seguido ele dispara e trava: dois braços de ferro prendem as pás, elas perdem a cor e
+## uma lâmpada fica acesa no meio. Com todos os da sala travados, as portas do cata-vento
+## abrem de vez. Marcelo acionava um e não sabia se tinha feito alguma coisa
+## (2026-12-26). Travado, nada mais o move. A espada, a chama e a bomba nunca o movem.
 
-## Emitido quando o cata-vento passa a girar de vez.
-signal spun
-
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/pinwheel_1.svg"),
-	preload("res://art/pinwheel_2.svg"),
-]
+const SHEET := preload("res://art/pinwheel.res")
+const TWINKLE := preload("res://art/twinkle.res")
+const LIGHT: Color = MechDoor.LIGHTS[ChapterMap.Block.PINWHEEL_DOOR]
+## O meio da roda.
+const HUB := Vector2(0.0, -30.0)
 ## Base sólida, só a vareta fincada no chão.
 const SIZE := Vector2(12.0, 8.0)
 ## Segundos de sopro seguido para girar de vez.
 const SPIN_TIME := 1.0
-## Ticks de cada quadro: rápido com o sopro e devagar depois, só com a brisa.
-const FAST_TICKS := 3
-const SLOW_TICKS := 10
+## Passo da volta por tick: rápido com o sopro e devagar só com a brisa.
+const FAST := 1.5
+const SLOW := 0.35
+## O tick em que os braços de ferro batem nas pás, com o estalo e o brilho.
+const LATCH := 6
+## Alcance da luz do cata-vento travado, a da lâmpada dele.
+const LAMP_REACH := 40.0
 
-## Ligado quando o cata-vento já girou o bastante: não para mais.
-var spinning := false
-
-var _blow_ticks := 0
-var _last_blow_tick := -1000
+var _wind := SteadyWind.new(SPIN_TIME)
+## Onde a volta está, em ticks da sequência.
+var _turn := 0.0
+var _lock_tick := -1000
 
 
 func _ready() -> void:
 	collision_layer = Layers.SCENERY
-	var shape := CollisionShape2D.new()
-	var rectangle := RectangleShape2D.new()
-	rectangle.size = SIZE
-	shape.shape = rectangle
-	shape.position = Vector2(0.0, -SIZE.y / 2.0)
-	add_child(shape)
+	add_child(BoxShape.standing(SIZE))
 
 
-## Sopro da ventarola, uma vez por tick. Conta só o sopro seguido.
+## Sopro da ventarola, a cada tick.
 func blow(_direction: Vector2) -> void:
-	if _last_blow_tick == Clock.tick:
-		return
-	if Clock.tick - _last_blow_tick > 1:
-		_blow_ticks = 0
-	_last_blow_tick = Clock.tick
-	_blow_ticks += 1
-	if not spinning and _blow_ticks >= GameMath.ticks(SPIN_TIME):
-		spinning = true
-		Sfx.play(&"switch_press")
-		spun.emit()
+	if not held and not _wind.is_blowing():
+		Sfx.play(&"pinwheel_turn", self)
+	if _wind.feel() and not held:
+		_lock_tick = Clock.tick
+		hold()
+		changed.emit()
+
+
+func heart() -> Vector2:
+	return global_position + HUB
+
+
+## Travado, a lâmpada dele fica acesa.
+func hold() -> void:
+	if not held:
+		Lighting.add(self, LAMP_REACH, LIGHT, 0.0, HUB)
+	super()
 
 
 func _physics_process(_delta: float) -> void:
-	if spinning or _is_blown():
+	if not held:
+		_turn += FAST if _wind.is_blowing() else SLOW
 		queue_redraw()
-
-
-func _is_blown() -> bool:
-	return Clock.tick - _last_blow_tick <= 1
+		return
+	var since := Clock.tick - _lock_tick
+	if since <= SHEET.duration(&"locked"):
+		queue_redraw()
+	if since == LATCH:
+		OneShot.spawn(self, TWINKLE, &"pop", heart())
+		Lighting.flash(heart(), LIGHT)
+		Sfx.play(&"pinwheel_lock", self)
 
 
 func _draw() -> void:
-	GroundShadow.draw(self, Vector2(0.0, -2.0), 16.0)
-	var frame := 0
-	if _is_blown():
-		frame = posmod(floori(float(Clock.tick) / FAST_TICKS), 2)
-	elif spinning:
-		frame = posmod(floori(float(Clock.tick) / SLOW_TICKS), 2)
-	var texture := FRAMES[frame]
-	var art_size := texture.get_size()
-	draw_texture(texture, Vector2(-floorf(art_size.x / 2.0), -art_size.y + 1.0))
+	var frame := SHEET.frame(&"spin", int(_turn))
+	if held:
+		frame = SHEET.frame(&"locked", Clock.tick - _lock_tick)
+	Footing.stand(self, SHEET, frame, 20.0)

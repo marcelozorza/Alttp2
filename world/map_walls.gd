@@ -4,20 +4,8 @@ class_name MapWalls
 ## poucas formas mesmo num mapa grande.
 
 
-static func build(map: ChapterMap, body: StaticBody2D, solid := "#") -> void:
-	var tile := float(ChapterMap.TILE)
-	for y: int in map.height:
-		var x := 0
-		while x < map.width:
-			if not solid.contains(map.tile(Vector2i(x, y))):
-				x += 1
-				continue
-			var start := x
-			while x < map.width and solid.contains(map.tile(Vector2i(x, y))):
-				x += 1
-			var rectangle := RectangleShape2D.new()
-			rectangle.size = Vector2((x - start) * tile, tile)
-			var shape := CollisionShape2D.new()
-			shape.shape = rectangle
-			shape.position = Vector2((start + x) * tile / 2.0, (y + 0.5) * tile)
-			body.add_child(shape)
+## As casas vêm linha por linha.
+static func build(solid: Array[Vector2i], body: StaticBody2D) -> void:
+	for run: Rect2i in ChapterMap.runs_of(solid):
+		var place := ChapterMap.pixels_of(run)
+		body.add_child(BoxShape.make(place.size, place.get_center()))

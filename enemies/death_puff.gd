@@ -1,67 +1,61 @@
 class_name DeathPuff
 extends Node2D
-## Nuvem de quando um inimigo é vencido (pedido de Marcelo em 2026-11-11:
-## nenhum inimigo tinha animação de morte, o gato só desaparecia).
+## Nuvem de quando um inimigo é vencido (pedido de Marcelo em 2026-11-11).
 ##
-## O inimigo some na hora, como antes, e a nuvem fica no lugar dele: primeiro
-## o último desenho do inimigo pisca em branco, depois a nuvem estoura em
-## quatro quadros desenhados (art/source/death_puff_*.txt). Nada aqui muda o
-## jogo: o inimigo já deixou de existir para a física quando a nuvem aparece.
+## O inimigo some do jogo na hora, e o desenho dele leva o último golpe: voa um pouco
+## para trás na pose da pancada, piscando em branco, até a nuvem estourar. Nada aqui
+## muda o jogo: ele já deixou de existir para a física quando isto começa.
 
-const FRAMES: Array[Texture2D] = [
-	preload("res://art/death_puff_1.svg"),
-	preload("res://art/death_puff_2.svg"),
-	preload("res://art/death_puff_3.svg"),
-	preload("res://art/death_puff_4.svg"),
-]
-## Ticks em que o desenho do inimigo pisca antes da nuvem.
-const BODY_TICKS := 8
-## Ticks de cada quadro da nuvem.
-const FRAME_TICKS := 4
-const BODY_TINT := Color(1.8, 1.8, 1.8, 1.0)
-## Centro da nuvem quando o inimigo não tem desenho, acima dos pés.
-const DEFAULT_CENTER := Vector2(0.0, -12.0)
-
-## Último desenho do inimigo, o canto dele a partir dos pés e se estava
-## espelhado. Sem desenho, só a nuvem aparece.
-var body_texture: Texture2D
-var body_corner := Vector2.ZERO
-var body_flipped := false
-## Ticks de espera antes de começar, para os chefes soltarem várias nuvens
-## em sequência.
-var delay := 0
+const PUFF := preload("res://art/death_puff.res")
+## Ticks do desenho do inimigo antes da nuvem, os de cada pisca e quanto ele sai do
+## chão no meio deles, para cada pixel que anda.
+const BODY_TICKS := 10
+const BLINK_TICKS := 4
+const HOP := 0.7
+const BODY_FLASH := Color(1.0, 1.0, 1.0, 0.95)
+const LIGHT_COLOR := Color(0.55, 0.5, 0.42)
+## Quanto do desenho uma nuvem cobre, e os ticks entre uma e a próxima.
+const REACH := 42.0
+const GAP := 3
+## Quanto o arranjo de várias nuvens gira, para elas não formarem um quadrado.
+const TILT := 0.4
+## Ticks do clarão, o primeiro quadro da nuvem.
+const FLASH_TICKS := 3
 
 var _born_tick := 0
+var _look := Vector2.DOWN
+## Até onde o golpe o joga, e a altura de quem voava.
+var _thrown := Vector2.ZERO
+var _height := 0.0
+var _body := CreatureArt.new()
 
 
-## Cria a nuvem no lugar de um inimigo, na camada dos efeitos do chão, ou ao
-## lado do inimigo se a cena não tiver essa camada. texture é o último desenho
-## dele, corner o canto desse desenho a partir dos pés, e flipped diz se
-## estava espelhado. Sem desenho, a nuvem fica acima dos pés. Com wait, a
-## nuvem espera esses ticks e não mostra o desenho, e shift a desloca.
-static func spawn(
-	enemy: Node2D,
-	texture: Texture2D,
-	corner: Vector2,
-	flipped: bool,
-	wait := 0,
-	shift := Vector2.ZERO
-) -> void:
+## Cria a nuvem no lugar do desenho de um inimigo, na camada dos efeitos do chão, ou
+## ao lado dele se a cena não tiver essa camada. thrown é até onde o golpe o joga.
+static func spawn(art: CreatureArt, look: Vector2, thrown: Vector2) -> void:
 	var puff := DeathPuff.new()
-	puff.delay = wait
-	var center := DEFAULT_CENTER
-	if texture:
-		var half := texture.get_size() / 2.0
-		center = corner + half
-		if wait == 0:
-			puff.body_texture = texture
-			puff.body_corner = -half
-			puff.body_flipped = flipped
-	var layer := enemy.get_tree().get_first_node_in_group("floor_effects") as Node2D
-	if layer == null:
-		layer = enemy.get_parent() as Node2D
-	layer.add_child(puff)
-	puff.global_position = enemy.global_position + center + shift
+	puff._look = look
+	puff._thrown = thrown
+	puff._height = art.lift
+	puff._body.sheet = art.sheet
+	puff._body.shadow_at_origin = art.shadow_at_origin
+	puff._body.bar_shown = false
+	FloorEffects.of(art.get_parent()).add_child(puff)
+	puff.global_position = art.global_position
+
+
+## Cobre um pedaço do mundo: uma nuvem para quem é pequeno, e várias para quem
+## é grande. Na derrota elas estouram uma atrás da outra. Na chegada vêm todas
+## juntas e sem o clarão.
+static func cloud(near: Node, area: Rect2, defeat := true) -> void:
+	var grid := Vector2i((area.size / REACH).round()).clampi(1, 2)
+	var step := area.size / Vector2(grid)
+	var count := grid.x * grid.y
+	for index: int in count:
+		var cell := Vector2(index % grid.x, floorf(float(index) / grid.x))
+		var offset := (cell + Vector2(0.5, 0.5)) * step - area.size / 2.0
+		var wait := (index * 3 % count) * GAP if defeat else -FLASH_TICKS - index
+		OneShot.spawn(near, PUFF, &"puff", area.get_center() + offset.rotated(TILT), true, wait)
 
 
 func _ready() -> void:
@@ -69,31 +63,24 @@ func _ready() -> void:
 	# Por cima dos objetos da sala.
 	z_as_relative = false
 	z_index = 50
+	add_child(_body)
+	_throw_body(0)
 
 
 func _physics_process(_delta: float) -> void:
-	if _age() >= BODY_TICKS + FRAMES.size() * FRAME_TICKS:
-		queue_free()
-		return
-	queue_redraw()
-
-
-func _age() -> int:
-	return Clock.tick - _born_tick - delay
-
-
-func _draw() -> void:
-	var age := _age()
-	if age < 0:
-		return
+	var age := Clock.tick - _born_tick
 	if age < BODY_TICKS:
-		if body_texture and posmod(age, 4) < 2:
-			var size := body_texture.get_size()
-			var rect := Rect2(body_corner, size)
-			if body_flipped:
-				# Largura negativa espelha no próprio lugar.
-				rect = Rect2(body_corner, Vector2(-size.x, size.y))
-			draw_texture_rect(body_texture, rect, false, BODY_TINT)
+		_throw_body(age)
 		return
-	var frame := FRAMES[mini((age - BODY_TICKS) / FRAME_TICKS, FRAMES.size() - 1)]
-	draw_texture(frame, -frame.get_size() / 2.0)
+	var area := _body.painted_area()
+	Lighting.burst(area.get_center(), 70.0, LIGHT_COLOR, 14)
+	cloud(self, area)
+	queue_free()
+
+
+func _throw_body(age: int) -> void:
+	var share := float(age) / BODY_TICKS
+	_body.position = _thrown * share * (2.0 - share)
+	_body.lift = _height + _thrown.length() * HOP * sin(share * PI)
+	_body.flash(BODY_FLASH if posmod(age, BLINK_TICKS) < BLINK_TICKS / 2 else Hit.NO_FLASH)
+	_body.play(&"hit", _look, age)

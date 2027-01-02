@@ -14,15 +14,22 @@ extends Boss
 ##
 ## Os ataques são os do guardião de gelo: a pancada que solta a onda, evitada
 ## com a mola, e a investida em linha reta. O ritmo fica nos parâmetros da
-## cena. O desenho é de perfil, virado para a direita, e vira para o lado em
-## que o personagem está. Desde 2026-11-11 é um Rottweiler, com quadros por
-## estado nas três camadas (tools/art/sentinel.py). Este arquivo foi
-## regravado em 2026-11-08 para substituir uma cópia local com um caractere
-## solto que travava o jogo.
+## cena.
 
-## Quadros do corpo preso no gelo, entre a estátua (shell_frames) e a forma
-## original (core_frames).
-@export var frost_frames: BossFrames
+## Ticks do aviso da investida em que a pata da frente raspa o chão, os mesmos do som dele.
+const SCRAPES: Array[int] = [3, 21]
+## Onde essa pata está, a partir da origem dela, em cada lado do desenho.
+const PAW := {
+	&"scrape_down": Vector2(-7.0, 0.0),
+	&"scrape_side": Vector2(12.0, 0.0),
+	&"scrape_up": Vector2(18.0, -10.0),
+}
+
+## Corpo preso no gelo, entre a estátua (shell_sheet) e a forma original
+## (core_sheet).
+@export var frost_sheet: SpriteSheet
+## Folha dos cacos do gelo, que caem por cima dos de cimento.
+@export var frost_shards: SpriteSheet
 
 ## Ligado enquanto o núcleo está congelado, depois que a armadura caiu.
 var _frost := true
@@ -33,33 +40,19 @@ func reset() -> void:
 	_frost = true
 
 
-## Fechada, a armadura só cede à explosão. Aberta, o gelo do núcleo só cede ao
-## fogo. Depois disso, cada golpe causa dano conforme o multiplicador.
-func take_hit(amount: int, _direction: Vector2, kind := Hit.Kind.SWORD) -> void:
-	if _state == State.DEAD:
-		return
-	var now := Clock.tick
-	if _shell:
-		if Hit.is_blast(kind):
-			_shell = false
-			_frost = true
-			_shell_break_tick = now
-			_hit_tick = now
-			Sfx.play(&"armor_break")
-		else:
-			_immune_tick = now
-			Sfx.play(&"immune")
-		return
-	if _frost:
-		if Hit.is_fire(kind):
-			_frost = false
-			_hit_tick = now
-			Sfx.play(&"ice_melt")
-		else:
-			_immune_tick = now
-			Sfx.play(&"immune")
-		return
-	_take_damage(amount, kind)
+## Fechada, a armadura só cede à explosão, como a do colosso. Aberta, o gelo do
+## núcleo só cede ao fogo. Depois disso, cada golpe causa dano conforme o
+## multiplicador.
+func take_hit(amount: int, direction: Vector2, kind := Hit.Kind.SWORD) -> void:
+	if _shell or not _frost or _state == State.DEAD:
+		super(amount, direction, kind)
+	elif Hit.is_fire(kind):
+		_frost = false
+		_hit_tick = Clock.tick
+		ShellShards.scatter(self, frost_shards)
+		Sfx.play(&"ice_melt", self)
+	else:
+		_refuse()
 
 
 func _update_state() -> void:
@@ -68,12 +61,25 @@ func _update_state() -> void:
 		_frost = true
 
 
-## O desenho mostra a camada de fora: a pedra enquanto fechada, e por baixo o
-## gelo ou a forma original. O resto do desenho (avisos, dano, a pedra piscando
-## antes de voltar) é o do chefe comum.
-func _core_texture() -> Texture2D:
-	return _frame_from(frost_frames if _frost else core_frames)
+func _update_visuals() -> void:
+	super()
+	if _state == State.CHARGE_WINDUP and Clock.tick - _state_tick in SCRAPES:
+		_scrape()
 
 
-func _faces_left() -> bool:
-	return _look.x < 0.0
+## A poeira que a pata joga para trás. Como aponta para o lado contrário da investida, ela
+## também diz para onde ele vai.
+func _scrape() -> void:
+	var rubble := Chapter.theme_under(self, global_position).rubble
+	var clip := rubble.clip_for(&"scrape", _charge_direction)
+	if not rubble.clips.has(clip):
+		return
+	var paw: Vector2 = PAW[clip]
+	var flipped := clip == &"scrape_side" and _charge_direction.x < 0.0
+	if flipped:
+		paw.x = -paw.x
+	OneShot.under(art, rubble, clip, global_position + paw, flipped)
+
+
+func _exposed_sheet() -> SpriteSheet:
+	return frost_sheet if _frost else core_sheet

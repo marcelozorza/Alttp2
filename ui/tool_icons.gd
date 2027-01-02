@@ -1,68 +1,125 @@
 class_name ToolIcons
-## Ícones dos itens e da espada, em pixel art (`art/source/icon_*.txt`),
-## usados no HUD e nos baús. Cada item tem um desenho de 12 pixels, e as
-## chaves, de 7 por 12. A chave grande é a chave pequena em vermelho, a cor da
-## porta do chefe, e a espada travada é a espada com a lâmina magenta, como a
-## troca de paleta do Super Nintendo. Todo ícone tem um filete claro em volta
-## (`tools/art/rim.py`), para ler sobre fundo escuro.
+## Ícones dos itens e da espada, os botões do controle e a etiqueta da letra de um
+## botão. O L e o R têm a forma dos botões de ombro (pedido de Marcelo em 2026-12-26).
 ##
-## As melhorias (chama forte e mola forte) usam o ícone da ferramenta comum com
-## o selo x2 ao lado, pedido de Marcelo em 2026-11-08.
+## Há três tamanhos de ícone: o pequeno, dos botões redondos e do contador de chaves, o
+## miúdo, que cabe no L e no R, e o grande, do menu de itens e do que sai do baú. A chave
+## grande é a caveira dourada de haste vermelha, a cor da porta do chefe, e a espada travada
+## é a espada com a lâmina magenta.
+##
+## As melhorias levam o selo x2 ou x3 no canto, pedido de Marcelo em 2026-11-08. O ícone é o da
+## ferramenta comum, menos onde o desenho explica o que mudou: a bomba forte é vermelha, como a
+## que cai no chão, as Orelhas x2 têm o dobro do tamanho, o Fogo x3 tem três línguas, e a Bomba
+## x3 é a própria bazuca (2026-12-27).
 
-const SWORD := preload("res://art/icon_sword.svg")
-const SWORD_LOCKED := preload("res://art/icon_sword_locked.svg")
-const BOMB := preload("res://art/icon_bomb.svg")
-const FIRE := preload("res://art/icon_fire.svg")
-const SPRING := preload("res://art/icon_spring.svg")
-const TEXTURES := {
-	Item.Id.BOMB: BOMB,
-	Item.Id.STRONG_BOMB: BOMB,
-	Item.Id.FIRE: FIRE,
-	Item.Id.STRONG_FIRE: FIRE,
-	Item.Id.SPRING: SPRING,
-	Item.Id.STRONG_SPRING: SPRING,
-	Item.Id.STRONG_SWORD: SWORD,
-	Item.Id.FAN: preload("res://art/icon_fan.svg"),
-	Item.Id.HEART: preload("res://art/icon_heart.svg"),
-	Item.Id.KEY: preload("res://art/icon_key.svg"),
-	Item.Id.BOSS_KEY: preload("res://art/icon_boss_key.svg"),
-	Item.Id.BOOMERANG: preload("res://art/icon_boomerang.svg"),
-	Item.Id.EARS: preload("res://art/icon_ears.svg"),
-	Item.Id.LEASH: preload("res://art/icon_leash.svg"),
-	Item.Id.FUSION: preload("res://art/icon_fusion.svg"),
+const SMALL := preload("res://art/icons_small.res")
+const TINY := preload("res://art/icons_tiny.res")
+const LARGE := preload("res://art/icons.res")
+const PADS := preload("res://art/pads.res")
+const SHOULDERS := preload("res://art/shoulders.res")
+const TAG := preload("res://art/ui_tag.res")
+const SHOULDER_TAGS := {
+	"L": preload("res://art/ui_tag_l.res"),
+	"R": preload("res://art/ui_tag_r.res"),
 }
-const LEVEL_TWO := preload("res://art/icon_x2.svg")
-const UPGRADES := [
-	Item.Id.STRONG_FIRE, Item.Id.STRONG_SPRING, Item.Id.STRONG_BOMB, Item.Id.STRONG_SWORD
-]
+## Do meio de cada botão de ombro ao do rebaixo em que fica o ícone.
+const WELLS := {
+	"L": Vector2(8.0, 0.0) * ArtTexture.PIXEL,
+	"R": Vector2(-8.0, 0.0) * ArtTexture.PIXEL,
+}
+## Do meio da etiqueta à base da letra.
+const LETTER_BASE := 4.0
+const CLIPS := {
+	Item.Id.BOMB: &"bomb",
+	Item.Id.STRONG_BOMB: &"strong_bomb",
+	Item.Id.FIRE: &"fire",
+	Item.Id.STRONG_FIRE: &"fire",
+	Item.Id.SPRING: &"spring",
+	Item.Id.STRONG_SPRING: &"spring",
+	Item.Id.STRONG_SWORD: &"strong_sword",
+	Item.Id.FIERCE_SWORD: &"fierce_sword",
+	Item.Id.FAN: &"fan",
+	Item.Id.HEART: &"heart",
+	Item.Id.KEY: &"key",
+	Item.Id.BOSS_KEY: &"boss_key",
+	Item.Id.BOOMERANG: &"frisbee",
+	Item.Id.EARS: &"ears",
+	Item.Id.LEASH: &"leash",
+	Item.Id.STRONG_EARS: &"strong_ears",
+	Item.Id.FIERCE_FIRE: &"fierce_fire",
+	Item.Id.HEAVY_BOMB: &"bazooka",
+}
+## O selo de cada melhoria.
+const SEALS := {
+	Item.Id.STRONG_FIRE: &"x2",
+	Item.Id.STRONG_SPRING: &"x2",
+	Item.Id.STRONG_BOMB: &"x2",
+	Item.Id.STRONG_SWORD: &"x2",
+	Item.Id.STRONG_EARS: &"x2",
+	Item.Id.FIERCE_FIRE: &"x3",
+	Item.Id.HEAVY_BOMB: &"x3",
+	Item.Id.FIERCE_SWORD: &"x3",
+}
 
 
-## Desenha o ícone do item centrado em center. Só pode ser chamado dentro do
-## _draw de um canvas. Numa melhoria, o selo x2 vai no canto de baixo à
-## direita do ícone, ampliado badge_scale vezes. No HUD ele fica dentro do
-## botão, e no baú, maior, ao lado do ícone.
+## Desenha o ícone do item centrado em center, com o selo x2 ou x3 nas melhorias. Só
+## pode ser chamado dentro do _draw de um canvas.
 static func draw(
-	canvas: CanvasItem, id: int, center: Vector2, tint := Color.WHITE, badge_scale := 1
+	canvas: CanvasItem, id: int, center: Vector2, tint := Color.WHITE, sheet := SMALL
 ) -> void:
-	var texture: Texture2D = TEXTURES.get(id)
-	if texture:
-		draw_centered(canvas, texture, center, tint)
-	if id in UPGRADES:
-		var size := LEVEL_TWO.get_size() * badge_scale
-		var corner := (
-			center + Vector2(2.0, 6.0) if badge_scale == 1 else center + Vector2(13.0, -2.0)
-		)
-		canvas.draw_texture_rect(LEVEL_TWO, Rect2(corner.floor(), size), false, tint)
+	if CLIPS.has(id):
+		_draw_clip(canvas, sheet, CLIPS[id], center, tint)
+	if SEALS.has(id):
+		_draw_clip(canvas, sheet, SEALS[id], center, tint)
 
 
 ## Desenha a espada centrada em center, travada ou não.
 static func draw_sword(canvas: CanvasItem, center: Vector2, locked := false) -> void:
-	draw_centered(canvas, SWORD_LOCKED if locked else SWORD, center)
+	_draw_clip(canvas, SMALL, &"sword_locked" if locked else &"sword", center)
 
 
-## Desenha a textura com o centro em center, em pixels inteiros, para que a
-## pixel art fique nítida.
-static func draw_centered(
-	canvas: CanvasItem, texture: Texture2D, center: Vector2, tint := Color.WHITE
+## Desenha o sinal de um resultado, o cronômetro, a ampulheta ou o baú, centrado em center.
+static func draw_result(canvas: CanvasItem, clip: StringName, center: Vector2) -> void:
+	_draw_clip(canvas, SMALL, clip, center)
+
+
+## Botão do controle: ready com item, held apertado, empty sem nada, e spent, o véu de quando
+## as cargas acabam. O L e o R levam a letra deles gravada, e os outros são redondos e lisos.
+static func draw_button(
+	canvas: CanvasItem, letter: String, kind: StringName, center: Vector2
 ) -> void:
-	canvas.draw_texture(texture, (center - texture.get_size() / 2.0).floor(), tint)
+	if WELLS.has(letter):
+		_draw_clip(canvas, SHOULDERS, StringName("%s_%s" % [letter.to_lower(), kind]), center)
+	else:
+		_draw_clip(canvas, PADS, kind, center)
+
+
+## O ícone do item no botão centrado em center, do tamanho que cabe nele.
+static func draw_on_button(canvas: CanvasItem, letter: String, id: int, center: Vector2) -> void:
+	if WELLS.has(letter):
+		draw(canvas, id, center + WELLS[letter], Color.WHITE, TINY)
+	else:
+		draw(canvas, id, center)
+
+
+## Etiqueta com a letra de um botão, na forma dele, centrada em center.
+static func draw_letter(canvas: CanvasItem, letter: String, center: Vector2) -> void:
+	var tag: Texture2D = SHOULDER_TAGS.get(letter, TAG)
+	var size := tag.get_size()
+	var corner := ArtTexture.snap(center - size / 2.0)
+	canvas.draw_texture(tag, corner)
+	canvas.draw_string(
+		Fonts.SMALL,
+		corner + Vector2(0.0, size.y / 2.0 + LETTER_BASE),
+		letter,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		size.x,
+		Fonts.SMALL_SIZE,
+		MenuKit.FOCUS
+	)
+
+
+static func _draw_clip(
+	canvas: CanvasItem, sheet: SpriteSheet, clip: StringName, center: Vector2, tint := Color.WHITE
+) -> void:
+	sheet.draw(canvas, sheet.frame(clip, 0), ArtTexture.pixel(center), false, tint)

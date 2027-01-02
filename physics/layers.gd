@@ -10,8 +10,12 @@ class_name Layers
 ##
 ## HOLE são as casas de buraco (world/hole_field.gd), que só os chefes veem:
 ## eles nunca entram num buraco, e os outros caem nele.
+##
+## ANCHORED marca, além de ENEMY, o inimigo que não sai do lugar, para os outros darem a
+## volta nele (enemies/pursuit.gd). Nada bate nessa camada.
 
 const SCENERY := 1
 const ENEMY := 2
 const AIR := 4
 const HOLE := 8
+const ANCHORED := 16

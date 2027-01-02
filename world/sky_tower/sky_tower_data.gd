@@ -1,104 +1,164 @@
 class_name SkyTowerData
-## Dungeon 6, a Torre suspensa (capítulo 6 desde 2026-12-04): uma torre de pedra
-## clara solta no céu, com buracos que dão nas nuvens por toda parte. O item
-## daqui são as orelhas de voo (Item.Id.EARS), no baú do meio da torre, na
-## sala (2,2). O mapa traz só a geometria e as vagas de bloqueios e de baús,
-## na legenda de ChapterMap. O tipo de cada bloqueio e o item de cada baú
-## ficam em tabelas separadas do mapa.
+## Dados da dungeon 6, a torre suspensa, a dungeon das orelhas de voo. O mapa traz só a
+## geometria e as vagas de bloqueios e de baús, na legenda de ChapterMap.
 ##
-## São 17 salas numa grade de 5 por 5: 16 de uma tela, de 20 por 10 casas, e
-## a sala do chefe, de duas telas (ROOMS). O tema é o "sky" em todas
-## (DungeonTheme.sky, pelo número do capítulo). O Giorgino chega com a bomba,
-## a chama, a mola, as três melhorias, o osso bumerangue e a ventarola
-## (STARTING_TOOLS).
+## Refeita do zero em 2026-12-24 ("Quatro andares, um poço só") e redesenhada sala por
+## sala no mesmo dia. Os quatro andares têm a mesma medida, e o poço, o mesmo lugar neles e
+## no térreo: a escada sai no mesmo ponto do andar seguinte, e quem cai por um chão que
+## se vê lá embaixo (▽) chega ao ponto de baixo, sem ferir (DROPS). O outro buraco dá nas
+## nuvens, e fere. O que leva ao andar de baixo fica sempre em chão firme: os do meio do poço
+## ficam em ilhas, a que se voa com as orelhas (Marcelo, 2026-12-27).
 ##
-## Antes do baú, o buraco é só perigo: bordas estreitas ao lado dele e
-## inimigos que empurram, desde a entrada (2,4). O anel (1,4), logo a oeste da
-## entrada, é uma arena de levas em volta do poço, e a ventarola joga os
-## minions no buraco. A ilha da placa (4,2) é de gelo: quem pousa com
-## velocidade escorrega para o buraco. A parte de baixo usa os itens
-## anteriores: a ventarola apaga a parede de fogo (1,4), o osso abre o olho do
-## outro lado do buraco (0,4), a chama derrete o gelo e a mola sobe o degrau
-## (0,3), a primeira chave abre a porta de (0,2) e a bomba forte abre a parede
-## com tábua de (1,2). Pelo leste, a chama forte derrete o gelo grosso de
-## (3,4), com um baú numa ilha à vista, e a ventarola gira o cata-vento da
-## segunda chave em (4,4).
+## O Giorgino chega com as ferramentas das dungeons 1 a 5 (STARTING_TOOLS).
 ##
-## Depois do baú, as orelhas são exigidas de vários jeitos: o corredor
-## inteiro de buraco de (2,3), atalho de volta à entrada; o voo do chão mais
-## alto ao chão mais alto do outro lado, em (3,2), com a terceira chave; a
-## ilha da placa de pressão em (4,2), em que é preciso pousar para pisar a
-## placa e voar até a grade verde antes de ela fechar; o corredor com colunas
-## e rastros de fogo de (4,3); o vento dos ventiladores, que desvia o voo, em
-## (4,1); e a ilha da chave grande em (3,1), de onde o osso alcança o olho. Na
-## sala (4,2), com duas chaves, o jogador escolhe entre a porta do norte, que
-## segue, e a do sul, que volta pela torre leste. A chave grande abre a porta
-## do chefe no fim da rampa de (2,1).
-##
-## Chefe: a gárgula (enemies/gargoyle.gd), que voa em círculos sobre o poço de
-## buracos e só pousa para atacar, numa das plataformas soltas.
+## - A chaminé: a torrinha sem porta que se vê em todos os andares, no mesmo canto do poço.
+##   Do alto do andar 4 se cai dentro dela, e cada andar tem um buraco ao lado de onde se
+##   pousa, até o térreo. A chave G está no fundo.
+## - Térreo: a ponte sobre o poço e o jardim do coração D, onde só se cai do andar 1.
+## - Andar 1: a volta inteira do poço, até a beira de onde se acerta o guizo roxo que abre a
+##   escada. A chave E fica no corredor do sul, por onde se passa para chegar lá. A chave A
+##   fica num cercado em que se cai do andar 2.
+## - Andar 2: a outra volta, com dois cata-ventos, um de cada beira. A ilha das orelhas
+##   fica à vista desde a chegada, longe demais para o pulo. Nada atira nem voa até ela:
+##   o item novo se pega com calma, com tempo de o pôr num botão (Marcelo, 2026-12-26).
+## - Andar 3: um trampolim sobre o poço, com o buraco que cai na ilha das orelhas. Com
+##   elas se voa para o oeste. A escada pede duas tochas acesas num voo só. As colunas
+##   guardam um coração, e a ilha do poço dá no cercado do outro, no andar 2.
+## - Andar 4: tudo se faz voando. As duas portas trancadas ficam em fila, com os ventos no
+##   meio, e a segunda dá no buraco que cai na chave grande, no andar 3. A porta do chefe
+##   fica na varanda do meio.
+## - A bomba soprada (2027-01-01), duas salas a leste do 2º andar. Na primeira, a ponte de uma
+##   casa sobre o céu até a parede rachada, com o vento cruzando a ponta dela, e o coração I.
+##   Na segunda, a parede rachada
+##   com o vento no pé e só uma fileira de gelo embaixo, com o céu atrás: de costas na
+##   coluna, o sopro não joga o Giorgino para trás. O coração J.
 
-# O mapa tem 100 casas de largura, uma linha por fileira de casas.
 # gdlint: disable=max-line-length
 const MAP := [
-	"                                        ########################################",
-	"                                        #,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-	"                                        #...,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,...#",
-	"                                        #...,,,,,,,,,,,,,,,,....,,,,,,,,,,,,...#",
-	"                                        #,,,,,,,,,,,,,,,,,,,.Ω..,,,,,,,,,,,,,,,#",
-	"                                        #,,,,,,,,,,,,,,,,,,,....,,,,,,,,,,,,,,,#",
-	"                                        #,,,,,,,,,,,,,,,,,,,....,,,,,,,,,,,,,,,#",
-	"                                        #,,,,,,,....,,,,,,,,,,,,,,,,....,,,,,,,#",
-	"                                        #,,,,,,,....,,,,,,,,,,,,,,,,....,,,,,,,#",
-	"                                        #########..#############################",
-	"                                        #########..#################################################",
-	"                                        #,,,,,,,#vv#,,,,,,,##,,,,,,,,,◎,,,,,,,,##,,,,,⇓,,,,⇓,,,,,,,#",
-	"                                        #,,,,,,,,..,,,,,,,,##,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,#",
-	"                                        #,,..u.....,,,,,,,,####..,,,,...,,,,,..##..,,,,,,,,,,,,,,,,#",
-	"                                        #,,.,,,,,,,,,........qr..,,,,.H.,,,,,......,,,,,,,,,,,,,,,,#",
-	"                                        #,,.,,,,,,,,,..x.....qr..,,,,...,,,,,......,,,,,,,,,,......#",
-	"                                        #,,.,,,,,,,,,.,,,,,####..,,,,...,,,,,..##..,,,,,,,,,,......#",
-	"                                        #,,.....m.....,,,,,##,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,......#",
-	"                                        #,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,,,,,,,##,,,,,,,,,,,,..y...#",
-	"                                        ######################################################..####",
-	"##############################################################################################..####",
-	"#::::::::::::::::::##,,,,,,,,,,,,,,,,,,##..................##^^^^,,,,,,,,^^^^F^##,,,,,,,,,,,,#nn####",
-	"#:#333333333333333###,,,,,,,,,,,,,,,,,,##..#............#..##aaaa,,,,,,,,^^^^^^##,,,,,,,,,,,,#..####",
-	"#:#...............###,,,,,,,,,,,,,,,,,###.......,,,,.......##aaaa########ddd#####.,,,,,,,,,,,#..####",
-	"#:#,,,,,,,,,,,,...l.......y........y..b.......,,,,,,,,............#######ddd......,,,,,,,,,,,g..####",
-	"#:#,,,,,,,,,,,,...l.......,,,,,,......b.......,,,,,,,,............#######.........,,,,,,~;~,,g.;####",
-	"#:#.....u.........###,,,,,,,,,,,,,,,,,###.......,,,,.......##..u..#######......##.,,,,,,~~~,,#..####",
-	"#:###################,,,,,,,,,,,,,,,,,,##..#.....C......#..##.....#######......##,,,,,,,,,,,,#..####",
-	"#::::::::::::::::::##,,,,,,,,,,,,,,,,,,##..................##.....#######......##,,,,,,,,,,,,#oo####",
-	"#########::######################################..###########################################..####",
-	"#########::#########                    #########..#########                    ##############..####",
-	"#::::::::::::::::::#                    #..........#########                    ##############.....#",
-	"#::,,,,,,,,,,,,,,::#                    #...################                    ################...#",
-	"#::,,,,,,,,,,,,,,B:#                    #...,,,,,,,,,,,,...#                    #...,,,,,#,,,,,,..G#",
-	"#::,,,,,,,,,,,,,,::#                    #...,,,,,,,,,,,,...#                    #.).,,#,,,,,,#,,...#",
-	"#22#################                    #...,,,,,,,,,,,,...#                    #...,,,,,,#,,,,,.).#",
-	"#..#...............#                    #...,,,,,,,,,,,,...#                    #...,,,#,,,,,,#,...#",
-	"#hh#..y............#                    ################...#                    #...################",
-	"#..................#                    #########..........#                    #..........#########",
-	"#########..#########                    #########..#########                    #########..#########",
-	"#########..######################################..######################################..#########",
-	"#,,,,,,,#ee#,,,,,,,##,,,,,,,,,,,,,,,,,,##,,,,,,,,..,,,,,,,,##..................##.......#..#...#.E.#",
-	"#,,,,,,,,..,,,,,,,,##,..._........_...,##,,,,,,,,..,,,,,,,,##..############....##..............#...#",
-	"#◎,,,,,..........m.###.,,,,,,,,,,,,,,.###,,,,,,,,..,,,,,,,,##..,,,,,,,,,,,,..####..,,,,,,,,,,..#pp##",
-	"#,,,,,,..............f.,,,,,,,,,,,,,,.j.......m................,,,,,D.,,,,,..tt....,,,,,,,,,,......#",
-	"#,,,,,,..............f.,,,,,,,,,,,,,,.j............m...........,,,,,..,,,,,..tt....,,,,,,,,,,...m..#",
-	"#A.,,,,,,,,,,,,,,..###.,,,,,,,,,,,,,,.###,,,,,,,,..,,,,,,,,##..,,,,,..,,,,,..####..,,,,,,,,,,......#",
-	"#..,,,,,,,,,,,,,,..##,..._........_...,##,,,,,,,.?..,,,,,,,##..,,,,,,,,,,,,....##..,,,,,,,,,,..✱...#",
-	"#..................##,,,,,,,,,,,,,,,,,,##,,,,,,,.@..,,,,,,,##..,,,,,,,,,,,,....##..................#",
-	"####################################################################################################",
+	"                                        ######################################################      ",
+	"                                        #,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#      ",
+	"                                        #,,......,,,,,,,,,,,,,,,,,......,,,,,,,,,,,,,,......,#      ",
+	"                                        #,,......,,,,,,,,,,,,,,,,,......,,,,,,,,,,,,,,......,#      ",
+	"                                        #,,......,,,,,,,,,,,,,,,,,..Ω...,,,,,,,,,,,,,,......,#      ",
+	"                                        #,,......,,,,,........,,,,......,,,,......,,,,......,#      ",
+	"                                        #,,,,,,,,,,,,,........,,,,,,,,,,,,,,......,,,,,,,,,,,#      ",
+	"                                        #,,,,,,,,,,,,,........,,,,,,,,,,,,,,......,,,,,,,,,,,#      ",
+	"                                        #,,,,,,,,,,,,,........,,,,,,,,,,,,,,......,,,,,,,,,,,#      ",
+	"                                        #################..###################################      ",
+	"#########################################################..#####################                    ",
+	"#....③③...#,,,,,,,,,....,,,,.....②②....##....③③..,,,⇓,,##vv##,,,⇓,,,..........c#####################",
+	"#....③③...#,,,,,,,,,.▽▽.,,,,.?...②②....##....③③..,,,,,,......,,,,,,,...........##.....,,,⇓,,,,.....#",
+	"#.........#,,,,,,,,,.▽▽.,,,,...........##........,,,,,,......,,,,,,,..........###.....,,,,,,,,.....#",
+	"#.........#,,,,,,,,,....,,,,...........##........,,,,,,......,,,,,,,..........2.......,,,,,,,,.....#",
+	"#.........#,,,,,,,,,,,,,,,,,..m.......m##........,,,,,,......,,,,,,,..........2.......,,,,,,,,..s..#",
+	"####tt#####,,,,,,,,,,,,,,,,,#####..######,,,,,,,,,,,,,,,,,,,,,,,,,,,..........###.....,,,,,,,,.....#",
+	"#.....,,,,,,,,,,,,,,,,,,,,,,...........##,,,,,,,,,,,,,,,,,,,,,,,,,,,,,.........######,,,,,,,,,,,,..#",
+	"#.....,,,###,,,,,,,,,,######...........##,,,,,,,,,,,,,,,,,,,,,....,,,,......y..##,,,,,,,,,,,,,,,,,,#",
+	"#.....,,,#/#,,,,,,,,,,#....#....,,,,...##....,,,,,,,,,,,,,,,,,.▽▽.,,#############,,,,,,,,,,,,,,,,,,#",
+	"#.....,,,...,,,,....,,#..▽▽#....,,,,...##.▽▽.,,,,,,,,,,,,,,,,,.▽▽.,,#..........##,,,,,,,,,,,,,,,,,,#",
+	"#.....,,,...,,,,.▽▽.,,#..▽▽#....,,,,...##.▽▽.,,,,,,,,,,,,,,,,,....,,#..........##....,,,,,##,,,,...#",
+	"#.....,,,,,,,,,,.▽▽.,,######..x........##....,,,,,,,,,,,....,,,,,,,,#..,,,,...###....,,,,,##,,,,...#",
+	"#..u..,,,,,,,,,,.......................##,,,,,,,,,,,,,,,.▽▽.,,,,,,,,#..,,,,...3......⇒,,,,,,,,,,...#",
+	"#...,,,,,,,,,,,,......y.....#####gg######,,,,,,,,,,,,,,,.▽▽.,,,,,,,,#..,,,,...3......⇒,,,,,,,,,,...#",
+	"#...,,,,,,,,,,,,,,,,,,,,,,,,#.......,,,##,,,,,,,,,,,,,,,....,,,,,,,,#.........###....,,,,,,,,,,,...#",
+	"#...,,,,,,,,,,,,,,,,,,,,,,,,#..H....,,,##,,,,,,,...,,,,,,,,,,,...,,,#..........#####################",
+	"#.....,,,,,,,,,,,,..##..##..#.......,,,##,,,,,,,.s.,,,,,,,,,,,.s.,,,#....▽▽....#                    ",
+	"#.z...,,,,,...,,,,..##u.##..#..........##,,,,,,,y..,,,,,,,,,,,..y,,,#....▽▽....#####################",
+	"#.....,,,,,...,,,,..........#.;.....x..##,,,,,,,,,,,,,,,,,,,,,,,,,,,#..u....u..##########I##########",
+	"#.....,,,,,#/#,,,,....s.....#..........##,,,,,,,,,,,,,,,,,,,,,,,,,,,#..........#########...#########",
+	"##..####################..###############################################################5##########",
+	"##..####################..##########    #########################################,,,⇒,,,,.,,,,,,,,,#",
+	"#....,,,,##,,,,,,,##,,,,...........#    #....①①....,,,,,,#.....◎#,,,#....②②....##,,,,,,,,.,,,,,,,,,#",
+	"#....,,,,##,,,,,,,##,,,,...........#    #....①①....,,,,,,#.B....#,,,#....②②....##,,,⇒,,,,.,,,,,,,,,#",
+	"#....,,,,##,,,,,,,,,,,,,,....##....#    #..........,,,,,,#......#,,,#..........##,,,,,,,,.,,,,,,,,,#",
+	"#....,,,,##,,...,,,,,,,,,....##....#    #.##.......,,,,,,###ee###,,,#..........##,,,,,,,,.,,,,,,,,,#",
+	"#....,,,,##,,.).,,##,,,,,..........#    #.##....m..,,,,,,,,.m..,,,,,#........s.##..................#",
+	"#....,,,,##,,...,,##,,,,,...x......#    #......,,,,,,,,,,,,,,,,,,,,,#####11######..................#",
+	"#....,,,,,,,,,,,,,##,,,,,..........#    #..,,..,,,,,,,,,,,,,,,,,,,,,...............................#",
+	"#....,,,,,,,,,,,,,##,,,,,....##....#    #..,,..,,,,,,,,,,,,,,,######..............................c#",
+	"#....,,,,##,,.F.,,##,,,,,....##....#    #..,,..,,,,,,,,,,,,,,,#....#......u....#####################",
+	"#....,,,,##,,...,,##,,,,,..........#    #......,,,,,,,,,.C..,,#▽▽..#...........#####################",
+	"####################################    #......,,,,,,,,,.?..,,#▽▽..#...,,,,....##########J##########",
+	"#########################################.y........,,,,,....,,######...,,,,....#########...#########",
+	"#....①①....#.......④④.......#::::::::::##..........,,✱,,,,,,,,,,,,,,...,,,,..x.##########6##########",
+	"#....①①....#...y...④④.......#::::s:::::##.▽▽.......,,,,,,,,,,,,✱,,,,...,,,,...................⇐....#",
+	"#..........#....m......m....#hhhhhhhhhh##.▽▽..m....,,,,,,,,,,,,,,,,#...............................#",
+	"#..........e................f..........##..........,,,,,,,,,,,,,,,,#.....y.....##.............⇐....#",
+	"#..........e................f..........##..........................#...........##~~~~~~~~~~~~~~~~~~#",
+	"#####ee#####,,,,,,,,,,,,,,,,#####..######....##.......)......m.....p....##.....##,,,,,,,,#,,,,,,,,,#",
+	"#..........,,,,,,,,,,,,,,,,,...........##....##....,,,,,,.......m..p....##.....##,,,,,,,,,,,,,,,,,,#",
+	"#..........,,,,,,,,,,,######...........##..........,,,,,,.........c#...........##,,,,,,,,,,,,,,,,,,#",
+	"#..........,,,,##,,,,,#G...#..▽▽..?....#############################################################",
+	"#..........,,,,◎#,,,,,#..▽▽#..▽▽.......#    ############################                            ",
+	"#######....,,,,##,,,,,#..▽▽#...........#    #............④④............#                            ",
+	"#.....#....,,,,,,,,,,,######....,,,,...#    #..##........④④........##..#                            ",
+	"#..A..g....,,,,,,.s.,,,,,,,,..u.,,,,...#    #..##..................##..#                            ",
+	"#.....g....,,,,,,,,,,,,,,,,,....,,,,.z.#    #......m............m......#                            ",
+	"#....;#....,,,,,,,,,,,,,,,,,....,,,,...#    #.....................######                            ",
+	"#######.u..,,,,,,,,,,,,,,,,,....,,,,...#    #...,,,,,,,,....,,,,,,#....#                            ",
+	"#......................................#    #...,,,,,,,,....,,,,,,#..D.#                            ",
+	"#...##.....,,,,...E..,,,,,........##...#    #...,,,,,,,,....,,....#....#                            ",
+	"#...##.....,,,,.y....,,,,,...m....##...#    #...,,,,,,,,....,,....e....#                            ",
+	"#......................................#    #...,,,..,,,....,,....e...◎#                            ",
+	"########################################    #.z.,,,.s,,,.y..,,....######                            ",
+	"                                            #...,,,,,,,,....,,,,..,,,,,#                            ",
+	"                                            #...,,,,,,,,....,,,,..,,,,,#                            ",
+	"                                            #...,,,,,,,,....,,,,..,,,,,#                            ",
+	"                                            #...,,,,,,,,....,,,,..,,,,,#                            ",
+	"                                            #..............y...........#                            ",
+	"                                            #..##..................##..#                            ",
+	"                                            #,,,,,,,,..........,,,,,,,,#                            ",
+	"                                            #,,,,,,,,,,......,,,,,,,,,,#                            ",
+	"                                            #,,,,,,,,,,,.@..,,,,,,,,,,,#                            ",
+	"                                            ############################                            ",
 ]
 # gdlint: enable=max-line-length
 
-## A sala do chefe tem duas telas de largura.
-const ROOMS := [Rect2i(2, 0, 2, 1)]
+## As salas, em casas, com as paredes delas.
+const ROOMS := [
+	Rect2i(40, 0, 54, 10),
+	Rect2i(0, 10, 40, 22),
+	Rect2i(40, 10, 40, 22),
+	Rect2i(80, 11, 20, 16),
+	Rect2i(80, 28, 20, 14),
+	Rect2i(0, 32, 36, 12),
+	Rect2i(40, 32, 40, 22),
+	Rect2i(80, 42, 20, 12),
+	Rect2i(0, 44, 40, 22),
+	Rect2i(44, 54, 28, 22),
+]
 
-## Ferramentas com que o personagem chega: as três primeiras, as melhorias e
-## os itens das dungeons 4 e 5.
+## Tipo de cada vaga de bloqueio do mapa.
+const BLOCKS := {
+	"1": ChapterMap.Block.LOCKED,
+	"2": ChapterMap.Block.LOCKED,
+	"3": ChapterMap.Block.LOCKED,
+	"5": ChapterMap.Block.CRACKED,
+	"6": ChapterMap.Block.CRACKED,
+	"e": ChapterMap.Block.EYE_DOOR,
+	"f": ChapterMap.Block.FIRE_WALL,
+	"g": ChapterMap.Block.TIMED_GATE,
+	"h": ChapterMap.Block.LEDGE,
+	"p": ChapterMap.Block.PINWHEEL_DOOR,
+	"t": ChapterMap.Block.TORCH_DOOR,
+	"v": ChapterMap.Block.BOSS_DOOR,
+}
+
+## Item de cada baú.
+const ITEMS := {
+	"A": Item.Id.KEY,
+	"B": Item.Id.HEART,
+	"C": Item.Id.EARS,
+	"D": Item.Id.HEART,
+	"E": Item.Id.KEY,
+	"F": Item.Id.HEART,
+	"G": Item.Id.KEY,
+	"H": Item.Id.BOSS_KEY,
+	"I": Item.Id.HEART,
+	"J": Item.Id.HEART,
+}
+
+## Ferramentas com que o Giorgino chega.
 const STARTING_TOOLS := [
 	Item.Id.BOMB,
 	Item.Id.FIRE,
@@ -110,54 +170,54 @@ const STARTING_TOOLS := [
 	Item.Id.FAN,
 ]
 
-## Tipo de cada vaga de bloqueio do mapa.
-const BLOCKS := {
-	"2": ChapterMap.Block.LEDGE,
-	"3": ChapterMap.Block.LEDGE,
-	"a": ChapterMap.Block.TALL_LEDGE,
-	"b": ChapterMap.Block.BOARDED,
-	"d": ChapterMap.Block.TALL_LEDGE,
-	"e": ChapterMap.Block.EYE_DOOR,
-	"f": ChapterMap.Block.FIRE_WALL,
-	"g": ChapterMap.Block.TIMED_GATE,
-	"h": ChapterMap.Block.ICE,
-	"l": ChapterMap.Block.LOCKED,
-	"n": ChapterMap.Block.LOCKED,
-	"o": ChapterMap.Block.LOCKED,
-	"p": ChapterMap.Block.PINWHEEL_DOOR,
-	"q": ChapterMap.Block.FIRE_WALL,
-	"r": ChapterMap.Block.EYE_DOOR,
-	"t": ChapterMap.Block.THICK_ICE,
-	"v": ChapterMap.Block.BOSS_DOOR,
-	"j": ChapterMap.Block.SHUTTER,
-}
-
-## Levas da arena do anel (1,4), em volta do poço: um inimigo por marcador. O
-## sopro da ventarola joga os minions no buraco, e os morcegos voam por cima.
-const WAVES := {
-	Vector2i(1, 4): ["mmmm", "yuyu"],
-}
-
-## Item de cada baú. São 3 chaves para 3 portas trancadas, as orelhas de voo
-## no meio, a chave grande na ilha de (3,1) e 3 corações, dois deles
-## alcançáveis só voando.
-const ITEMS := {
-	"A": Item.Id.KEY,
-	"B": Item.Id.HEART,
-	"C": Item.Id.EARS,
-	"D": Item.Id.HEART,
-	"E": Item.Id.KEY,
-	"F": Item.Id.KEY,
-	"G": Item.Id.HEART,
-	"H": Item.Id.BOSS_KEY,
-}
-
-## Texto da placa de mensagem da entrada.
-const MESSAGES := {
-	Vector2i(49, 47): "A torre flutua sobre as nuvens. Quem cai num buraco volta machucado.",
-}
-
-## Casa do alvo da dungeon, a gárgula, e as ferramentas que ela exige: só se
-## chega à plataforma em que ela pousa voando.
+## Casa do alvo do capítulo, o chefe, e as ferramentas que ele exige. Só
+## tools/check_chapter.py lê isto.
 const GOAL := "Ω"
 const GOAL_TOOLS := [Item.Id.EARS]
+
+## Mapas de antes em que a partida salva ainda vale (world/chapter/dungeon_state.gd).
+const SAME_MAPS := [
+	"238af2cfe895b9b8c1e07a595a66c88a",
+	"530f57bb6724f6be5f7309cc3200e3d4",
+	"546406249f5c4596dcc1382fe5e68d80",
+]
+
+## O que somar à casa de cada buraco que leva ao andar de baixo, pela primeira casa da
+## sala dele. O andar de baixo é a mesma planta, noutro lugar do mapa.
+const DROPS := {
+	Vector2i(0, 44): Vector2i(38, 10),
+	Vector2i(40, 32): Vector2i(-40, 12),
+	Vector2i(0, 10): Vector2i(40, 22),
+	Vector2i(40, 10): Vector2i(-40, 0),
+}
+
+## O andar de cada sala, pela primeira casa dela. O 0 é o térreo.
+const FLOORS := {
+	Vector2i(40, 0): 4,
+	Vector2i(0, 10): 3,
+	Vector2i(40, 10): 4,
+	Vector2i(80, 11): 4,
+	Vector2i(80, 28): 2,
+	Vector2i(80, 42): 2,
+	Vector2i(0, 32): 3,
+	Vector2i(40, 32): 2,
+	Vector2i(0, 44): 1,
+	Vector2i(44, 54): 0,
+}
+
+## As pontas de escada que levam para baixo.
+const WAYS_DOWN := [Vector2i(19, 45), Vector2i(45, 33), Vector2i(33, 11), Vector2i(45, 11)]
+
+## As paredes rachadas das salas da bomba soprada pedem o leque: solta ou chutada, a bomba
+## vai com o vento.
+const SLOT_TOOLS := {
+	"5": [Item.Id.FAN],
+	"6": [Item.Id.FAN],
+}
+
+## Texto de cada placa.
+const MESSAGES := {
+	Vector2i(34, 53): "O buraco de borda larga leva ao andar de baixo. O outro, às nuvens.",
+	Vector2i(57, 43): "No menu do Select, ponha as Orelhas num botão. Um aperto voa, outro desce.",
+	Vector2i(29, 12): "As Orelhas levam à ilha. O buraco dela dá no 2º andar.",
+}

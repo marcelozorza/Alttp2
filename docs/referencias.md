@@ -128,9 +128,9 @@ armadilha, bloqueios fora da beira da tela).
     altura não fecha.
 11. **Bloqueio sempre inteiro na tela.** Um bloqueio de porta fica uma casa
     para dentro da sala, num nicho entre duas paredes, nunca na beira da tela.
-12. **Tema coerente.** O capítulo 3 é de gelo: gelo grosso, morsas de gelo e o
+12. **Tema coerente.** O capítulo 3 é de gelo: o gelo grosso e a casca do
     guardião antigo têm a mesma paleta azul profunda, e a chama forte é a
-    resposta a tudo isso. O capítulo 4 é de pedra: degrau duplo, atiradores
+    resposta aos dois. O capítulo 4 é de pedra: degrau duplo, atiradores
     de pedras nos estrados e o colosso de arenito, e a mola forte sobe tudo.
 14. **Salas maiores que a tela** (capítulo 4). Uma arena de duas telas dá ao
     chefe espaço para correr, e uma pedreira de quatro telas deixa o jogador
