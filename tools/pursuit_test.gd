@@ -9,8 +9,9 @@ extends PlayTest
 ## corpo dele cabe, por cima do buraco se voa, e pela cerca quando ela abre. Quem não tem
 ## caminho não se joga no buraco: volta ao lugar dele e fica olhando. E ninguém prepara o
 ## bote com uma parede ou um buraco no meio. A planta de espinhos dá o bote a três casas, chega
-## até lá, volta ao lugar dela e não cai em buraco. Cada conferência imprime uma linha, as linhas
-## com dois espaços são medidas, e a última diz quantas falharam. Não muda nada no projeto.
+## até lá, tira o que tira um golpe pesado, volta ao lugar dela e não cai em buraco. Cada
+## conferência imprime uma linha, as linhas com dois espaços são medidas, e a última diz quantas
+## falharam. Não muda nada no projeto.
 
 const BENCH := "res://tools/bench/pursuit_bench_data.gd"
 ## Ticks para o mais lento, a morsa, dar a volta mais longa.
@@ -24,6 +25,8 @@ const AT_HOME := 8.0
 
 ## Distância até a qual um inimigo parado conta como quem não sai do lugar.
 const STILL := 1.0
+## Pontos do golpe pesado, o do ugly, da morsa e do tatu, antes da escala da dungeon.
+const HEAVY := 2.0
 
 
 func _run() -> void:
@@ -139,17 +142,20 @@ func _check_fence() -> void:
 
 
 ## A planta de espinhos, a cobra, dá o bote a três casas e o alcança a três casas, de qualquer
-## lado (pedido de Marcelo em 2026-12-27).
+## lado (pedido de Marcelo em 2026-12-27). Em 2027-01-02 ele pediu que ela machucasse mais, e o
+## bote passou de golpe leve a pesado.
 func _check_snake() -> void:
 	var cell := Vector2i(128, 5)
 	await _go(cell + Vector2i(-5, 0), Vector2.ZERO, 1)
 	var snake := _born_at(cell)
 	var far := await _bite(snake, Vector2(-4.0, 0.0) * TILE)
 	_expect("cobra: a quatro casas, só olha", far.is_empty())
+	var heavy := ceili(HEAVY * _player.damage_scale)
 	for angle: int in [180, 205, 235, 270, 300]:
 		var bite := await _bite(snake, Vector2.from_angle(deg_to_rad(angle)) * 3.0 * TILE)
 		var what := "cobra: a três casas, em %d graus" % angle
 		_expect("%s, dá o bote e acerta" % what, bite.get("hit", false))
+		_expect("%s, e tira um golpe pesado" % what, bite.get("cost", 0) == heavy)
 		_expect("%s, e volta ao lugar antes do seguinte" % what, bite.get("back", false))
 	var missed := await _bite(snake, Vector2(-3.0, 0.0) * TILE, Vector2(-3.0, -2.0) * TILE)
 	print("  a cobra vai a %d pixels do lugar dela" % missed["length"])
@@ -162,7 +168,8 @@ func _check_snake() -> void:
 
 
 ## Um bote da cobra com o Giorgino parado a from dela, ou que sai para dodge no aviso. Diz se
-## acertou, até onde ela foi e se voltou ao lugar antes de poder dar outro. Vazio, não deu bote.
+## acertou, quanto tirou, até onde ela foi e se voltou ao lugar antes de poder dar outro. Vazio,
+## não deu bote.
 func _bite(snake: Enemy, from: Vector2, dodge := Vector2.INF) -> Dictionary:
 	var ticks := 0
 	while snake.get("_state") != Enemy.State.WINDUP:
@@ -172,10 +179,12 @@ func _bite(snake: Enemy, from: Vector2, dodge := Vector2.INF) -> Dictionary:
 			return {}
 	var length := 0.0
 	var hit := false
+	var cost := 0
 	while snake.get("_state") != Enemy.State.APPROACH and not snake.is_dead():
 		await _stand(snake.home() + (from if dodge == Vector2.INF else dodge))
+		cost = maxi(cost, _player.max_health - _player.health)
 		length = maxf(length, snake.global_position.distance_to(snake.home()))
 		if snake.get("_state") != Enemy.State.WINDUP:
 			hit = hit or snake.get("_lunge_landed")
 	var back := snake.global_position.distance_to(snake.home()) < AT_HOME
-	return {"hit": hit, "length": length, "back": back}
+	return {"hit": hit, "cost": cost, "length": length, "back": back}
