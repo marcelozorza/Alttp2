@@ -84,12 +84,17 @@ func _ready() -> void:
 		_light_door(GLOWING.get(chapter, []))
 
 
-## O nome da entrada ao lado do Giorgino, ou nada longe de todas e dentro de casa.
+## O nome da entrada mais perto do Giorgino, ou nada longe de todas e dentro de casa. A Geleira e
+## a Torre ficam a menos de duas distâncias uma da outra: no meio, vale a mais próxima.
 static func name_near(player: Player) -> String:
+	var nearest := NEAR
+	var label := ""
 	for entrance: DungeonEntrance in player.get_tree().get_nodes_in_group(GROUP):
-		if entrance.global_position.distance_to(player.global_position) < NEAR:
-			return ChapterData.name_of(entrance.chapter)
-	return ""
+		var distance := entrance.global_position.distance_to(player.global_position)
+		if distance < nearest:
+			nearest = distance
+			label = ChapterData.name_of(entrance.chapter)
+	return label
 
 
 ## Vencida: o ouro já está lá ou, na primeira volta depois da vitória, chega com a relíquia.
