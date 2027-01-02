@@ -9,9 +9,18 @@ extends RefCounted
 ## vão ficam no mesmo andar, a ponta de escada que sobe leva ao andar de cima, a que desce e o
 ## buraco de queda levam ao de baixo. O térreo é o da entrada. Nada disso muda o mapa em
 ## texto: as salas continuam onde estão, só a tela as separa.
+##
+## O minimapa do HUD segue a mesma regra, e só mostra as salas do andar em que o Giorgino está.
 
 ## Quatro direções, para achar a sala vizinha de uma casa de passagem.
 const SIDES: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
+
+## O andar de um chefe que já caiu.
+const NOWHERE := -99
+
+## O mapa da dungeon em curso e os andares dele, que não mudam enquanto ela está aberta.
+static var _known: MapFloors
+static var _known_map: ChapterMap
 
 ## Os andares que há, de baixo para cima.
 var levels: Array[int] = []
@@ -20,6 +29,14 @@ var _level_of: Dictionary[Rect2i, int] = {}
 ## O que somar a uma casa do mapa em texto para ela ficar sobre a mesma casa dos outros
 ## andares, por andar. Só a Torre tem: nas outras, cada andar fica no meio da tela.
 var _shifts: Dictionary[int, Vector2] = {}
+
+
+## Os andares da dungeon, contados uma vez só.
+static func of(chapter: Chapter) -> MapFloors:
+	if chapter.map != _known_map:
+		_known_map = chapter.map
+		_known = MapFloors.new(chapter)
+	return _known
 
 
 func _init(chapter: Chapter) -> void:
@@ -48,6 +65,14 @@ func level_of(room: Rect2i) -> int:
 	return _level_of.get(room, 0)
 
 
+## O andar do chefe, enquanto ele está lá.
+func lair_level(chapter: Chapter) -> int:
+	var lair := chapter.map.find(chapter.data.goal)
+	if chapter.stays_beaten() or lair == ChapterMap.NO_CELL:
+		return NOWHERE
+	return level_of(chapter.rooms.of_cell(lair))
+
+
 ## As salas de um andar.
 func rooms_on(level: int) -> Array[Rect2i]:
 	var found: Array[Rect2i] = []
@@ -57,14 +82,33 @@ func rooms_on(level: int) -> Array[Rect2i]:
 	return found
 
 
+## A janela, em casas do mapa em texto, em que cada andar aparece. Tem o mesmo tamanho em todos,
+## para a escala não mudar de um para o outro. Na Torre os andares ficam alinhados uns sobre os
+## outros, e nas outras cada um fica no meio.
+func window_of(level: int) -> Rect2:
+	var extent := Vector2.ZERO
+	var union := Rect2()
+	for other: int in levels:
+		var bounds := _bounds(other)
+		extent = extent.max(bounds.size)
+		union = bounds if other == levels[0] else union.merge(bounds)
+	if is_stacked():
+		return Rect2(union.position - _shifts[level], union.size)
+	return Rect2(_bounds(level).get_center() - extent / 2.0, extent)
+
+
 ## Se os andares têm de ficar alinhados uns sobre os outros na tela.
 func is_stacked() -> bool:
 	return not _shifts.is_empty()
 
 
-## O deslocamento de um andar, em casas, para alinhá-lo com os outros.
-func shift_of(level: int) -> Vector2:
-	return _shifts.get(level, Vector2.ZERO)
+## O retângulo que as salas de um andar ocupam, já no alinhamento dele.
+func _bounds(level: int) -> Rect2:
+	var rooms := rooms_on(level)
+	var all := rooms[0]
+	for room: Rect2i in rooms:
+		all = all.merge(room)
+	return Rect2(Vector2(all.position) + _shifts.get(level, Vector2.ZERO), all.size)
 
 
 ## O nome de um andar, para o jogador.

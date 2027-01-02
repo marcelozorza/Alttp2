@@ -47,6 +47,7 @@ var _sweep: Tween
 func _ready() -> void:
 	current = self
 	KeyBindings.load_saved()
+	Levels.load_saved()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_viewport.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_viewport.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)

@@ -35,6 +35,10 @@ const RESTING := 0.6
 static var _read: MessagePlate
 
 var text := ""
+## Sem a laje: só a caixa de texto, para a placa de madeira do mundo, que já está no desenho e
+## se lê encostando nela. A área cobre a casa dela e passa um pouco para os lados (reach).
+var bare := false
+var reach := SIZE
 ## O lugar que prende a caixa de texto, em pixels do mapa.
 var place := Rect2()
 
@@ -49,9 +53,10 @@ static func is_reading() -> bool:
 
 
 func _ready() -> void:
-	add_child(BoxShape.make(SIZE))
+	add_child(BoxShape.make(reach))
 	monitorable = false
-	_light = Lighting.add(self, 56.0, LIGHT.darkened(RESTING))
+	if not bare:
+		_light = Lighting.add(self, 56.0, LIGHT.darkened(RESTING))
 	_box.z_index = 100
 	_box.z_as_relative = false
 	_box.draw.connect(_draw_box)
@@ -93,6 +98,8 @@ func _on_screen() -> bool:
 
 
 func _draw() -> void:
+	if bare:
+		return
 	var frame := SHEET.frame(&"idle", Clock.tick)
 	if _shown >= SINK_TICKS:
 		frame = SHEET.frame(&"lit", 0)

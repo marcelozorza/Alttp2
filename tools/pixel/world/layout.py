@@ -53,6 +53,25 @@ MAP = [
     "########################################",
 ]
 WIDTH, HEIGHT = len(MAP[0]), len(MAP)
+# Casas de relva que barram sem mudar o mapa nem o desenho: as da beira da mata em que as copas
+# cobriam o Giorgino inteiro (pedido de Marcelo em 2027-01-01). Ficam fora de MAP porque a
+# partida salva no mundo só guarda o ponto enquanto o mapa é o mesmo (progression/save_game.gd).
+SHUT = [
+    (2, 3),
+    (2, 5),
+    (37, 5),
+    (37, 9),
+    (2, 10),
+    (37, 10),
+    (37, 13),
+    (3, 14),
+    (4, 14),
+    (37, 16),
+    (2, 17),
+    (2, 18),
+    (37, 22),
+    (37, 23),
+]
 CLIFF_ROW = 11
 STAIR = (19, 21)
 # A porta da casa do Giorgino no mapa.

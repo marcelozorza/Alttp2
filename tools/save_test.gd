@@ -16,6 +16,7 @@ const DONE := "Salvo"
 const RESUME := "Continuar"
 const NEXT := "Continuar a aventura"
 const MENU := "Menu principal"
+const LEAVING := LeaveButton.ASKING
 ## Uma casa livre do mundo, longe do início e das entradas.
 const SPOT := Vector2i(20, 14)
 
@@ -39,6 +40,8 @@ func _run() -> void:
 	await _check_old()
 	await _check_other_run()
 	await _check_no_disk()
+	await _check_leave()
+	_check_summary()
 	await _check_after_tutorial()
 	await _finish_checks("SALVAR")
 
@@ -315,14 +318,20 @@ func _check_after_boss(number: int) -> void:
 	var offers := _offers()
 	if Progress.all_done():
 		_expect(
-			"%s: no fim do jogo, o convite, salvar e o mundo" % what,
-			offers == ["Jogar randomizado", SAVE, "Voltar ao mundo"]
+			"%s: no fim do jogo, salvar, o convite e o mundo" % what,
+			offers == [SAVE, "Jogar randomizado", "Voltar ao mundo"]
 		)
+		Progress.run_ticks += Engine.physics_ticks_per_second * 5
+		await _key(KEY_DOWN)
+		await _key(KEY_ENTER)
+		_expect("%s: o convite pergunta antes de perder a vitória" % what, _focus() == LEAVING)
+		await _key(KEY_UP)
+		_expect("%s: e sair dele desiste" % what, _offers() == offers and _focus() == SAVE)
 	else:
 		_expect("%s: só salvar e o próximo desafio" % what, offers == [SAVE, NEXT])
 	await _key(KEY_ENTER)
 	_expect("%s: salvou" % what, button.text == DONE)
-	_expect("%s: e o cursor segue para o mundo" % what, _focus() == offers[-1])
+	_expect("%s: e o cursor desce para o botão seguinte" % what, _focus() == offers[1])
 	var kept := _progress()
 	await _come_back()
 	_expect("%s: volta ao mundo" % what, _chapter == null and _player != null)
@@ -517,7 +526,8 @@ func _check_other_run() -> void:
 	await _key(KEY_ESCAPE)
 	await _key(KEY_DOWN)
 	await _key(KEY_ENTER)
-	_expect("outra partida: o botão pergunta", _focus() == SaveButton.ASKING)
+	var question := SaveButton.ASKING + "\n" + SaveGame.summary()
+	_expect("outra partida: pergunta dizendo qual some (%s)" % _focus(), _focus() == question)
 	await _key(KEY_DOWN)
 	await _key(KEY_UP)
 	_expect("outra partida: sair do botão desiste", _focus() == SAVE)
@@ -533,6 +543,70 @@ func _check_other_run() -> void:
 	await _key(KEY_ESCAPE)
 	await _come_back()
 	_expect("outra partida: continua a nova", Progress.chapters_done == 0)
+
+
+## Sair da pausa com jogo desde o último salvamento pergunta antes, e sair do botão desiste.
+## Logo depois de salvar, sai direto, e o título mostra o resumo da partida.
+func _check_leave() -> void:
+	Progress.start_new()
+	Flow.go_to_overworld(get_tree())
+	await _frames(CHANGE)
+	Progress.run_ticks += Engine.physics_ticks_per_second * 5
+	await _key(KEY_ESCAPE)
+	await _key(KEY_DOWN)
+	await _key(KEY_DOWN)
+	_expect("sair: para baixo leva a sair", _focus() == MENU)
+	await _key(KEY_ENTER)
+	_expect("sair sem salvar: o botão pergunta", _focus() == LEAVING)
+	_expect("sair sem salvar: e não sai", _in_world())
+	await _key(KEY_UP)
+	_expect("sair sem salvar: sair do botão desiste", _button(MENU) != null)
+	await _key(KEY_ENTER)
+	await _key(KEY_ENTER)
+	_expect("sair: salvou (%s)" % _focus(), _focus() == DONE)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	await _frames(CHANGE)
+	_expect("sair logo depois de salvar: sai direto", _scene().scene_file_path == Flow.TITLE_SCENE)
+	var line := "Mundo  " + GameMath.played_text(Progress.run_ticks)
+	_expect("título: o resumo é %s" % SaveGame.summary(), SaveGame.summary() == line)
+	var shown := _scene().find_children("*", "Label", true, false).filter(
+		func(label: Label) -> bool: return label.text == line and label.is_visible_in_tree()
+	)
+	_expect("título: o resumo aparece", shown.size() == 1)
+	await _resume()
+	_expect("quem acabou de retomar sai sem pergunta", not SaveGame.unsaved())
+	await _enter(1)
+	Progress.run_ticks += Engine.physics_ticks_per_second * 5
+	await _key(KEY_ESCAPE)
+	var map_screen := get_tree().get_first_node_in_group("map_screen") as MapScreen
+	_button("Voltar ao mundo", map_screen).pressed.emit()
+	await _frames(CHANGE)
+	_expect("dungeon: voltar ao mundo, onde nada se perde, não pergunta", _in_world())
+
+
+## O resumo de arquivos de jogos mais velhos, sem algum campo, nunca dá erro.
+func _check_summary() -> void:
+	var state := _saved()
+	state["chapter"] = 4
+	state["progress"]["seed"] = 0
+	state["progress"]["run_ticks"] = Engine.physics_ticks_per_second * 760
+	_write_state(state)
+	_expect("resumo: dungeon (%s)" % SaveGame.summary(), SaveGame.summary() == "IV Canil  0:12:40")
+	state["progress"]["seed"] = 4
+	_write_state(state)
+	_expect("resumo: semente (%s)" % SaveGame.summary(), SaveGame.summary() == "Semente 4  0:12:40")
+	state["chapter"] = Progress.HOME
+	state["progress"].erase("seed")
+	state["progress"].erase("run_ticks")
+	_write_state(state)
+	_expect("resumo: sem relógio (%s)" % SaveGame.summary(), SaveGame.summary() == "Casa  0:00:00")
+	state["progress"]["seed"] = "x"
+	state.erase("chapter")
+	_write_state(state)
+	_expect("resumo: campo estranho (%s)" % SaveGame.summary(), SaveGame.summary(false) == "Mundo")
+	_write("{")
+	_expect("resumo: arquivo estragado, nenhum", SaveGame.summary() == "")
 
 
 ## Sem lugar para gravar, o botão diz que não salvou, e o jogo segue.

@@ -16,7 +16,9 @@ extends CanvasLayer
 ## (ui/victory_art.gd): mostra o tempo do jogo inteiro e convida ao modo
 ## randomizado, o jogo de verdade (pedido de Marcelo em 2026-11-07). Numa
 ## semente vencida, mostra o número dela e convida a outra. Como não há próximo
-## desafio, o botão que volta ao mundo diz isso.
+## desafio, o botão que volta ao mundo diz isso. Salvar vem antes do convite, para
+## quem vai direto ao randomizado não perder a vitória, e o convite pergunta "Sair sem
+## salvar?" a quem não salvou (ui/leave_button.gd, pedido de Marcelo em 2027-01-01).
 ##
 ## Os botões só respondem depois de um instante, para que o botão de ataque,
 ## que no teclado e no controle também confirma, não saia da tela por acidente.
@@ -111,7 +113,7 @@ func show_victory(
 	var again := Flow.open.bind(get_tree(), Flow.SEED_SCENE)
 	if seed_value == 0:
 		var title := "Você venceu os %d desafios" % ChapterData.count()
-		_build_panel(title, results, VICTORY_PITCH, MenuKit.button("Jogar randomizado", again))
+		_build_panel(title, results, VICTORY_PITCH, LeaveButton.make("Jogar randomizado", again))
 	else:
 		var title := "Semente %06d vencida" % seed_value
 		_build_panel(title, results, SEED_PITCH, MenuKit.button("Jogar outra semente", again))
@@ -120,8 +122,8 @@ func show_victory(
 	await _open_panel()
 
 
-## Monta o painel, ainda fora da vista: o título, os resultados, a nota, o
-## convite da vitória e os botões de sempre, com o cursor no primeiro deles.
+## Monta o painel, ainda fora da vista: o título, os resultados, a nota e os botões
+## de sempre, com o convite da vitória logo abaixo do primeiro, que fica com o cursor.
 func _build_panel(title: String, results: Array, note: String, invite: Button = null) -> void:
 	_title = MenuKit.title(title)
 	_block = MenuKit.titled_block(self, _title)
@@ -136,12 +138,12 @@ func _build_panel(title: String, results: Array, note: String, invite: Button = 
 	var leave := Flow.leave_chapter.bind(get_tree())
 	if Progress.active:
 		var back := MenuKit.button("Voltar ao mundo" if invite else "Continuar a aventura", leave)
-		_buttons = [_save_button(back), back]
+		_buttons = [_save_button(invite if invite else back), back]
 	else:
 		_buttons = [MenuKit.button("Menu principal", leave)]
 	_main = _buttons[0]
 	if invite:
-		_buttons.push_front(invite)
+		_buttons.insert(1, invite)
 	var widest := 0.0
 	for button: Button in _buttons:
 		button.disabled = true

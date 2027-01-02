@@ -43,7 +43,10 @@ func _run() -> void:
 	await _finish_checks("BARRANCO")
 
 
+## As casas de WorldLayout.SHUT, rente à mata, barram desde 2027-01-01.
 func _is_open(cell: Vector2i) -> bool:
+	if cell in WorldLayout.SHUT:
+		return false
 	return WALKABLE.contains(_map.tile(cell)) or _soft.has(cell)
 
 

@@ -3,15 +3,15 @@ extends Control
 ## semente e a saída, porque o jogo abre em tela cheia.
 ##
 ## "Continuar" só aparece quando há uma partida salva (progression/save_game.gd), e então
-## o cursor abre nele. Um jogo novo não apaga a partida salva: só salvar por cima apaga, e
-## o botão pergunta antes.
+## o cursor abre nele. Embaixo dele, em letra pequena, o resumo dela: o lugar e o tempo
+## jogado (SaveGame.summary, pedido de Marcelo em 2027-01-01). Um jogo novo não apaga a
+## partida salva: só salvar por cima apaga, e o botão pergunta antes.
 ##
 ## O tutorial, a galeria (o Playtest) e as dungeons de teste saíram do menu em 2026-12-26, a
 ## pedido de Marcelo. Eles e a tela de treino continuam no projeto só para os testes, que os
 ## abrem pelo código.
 ##
-## Teclado abre a tela que troca as teclas (ui/keys_screen.gd, pedido de Marcelo em
-## 2026-12-28).
+## Opções abre os volumes e o teclado (ui/options_screen.gd), como na pausa.
 ##
 ## Novo jogo pergunta se é com ou sem as dicas do chão (pedido de Marcelo em 2026-12-25). A
 ## pergunta toma o lugar do menu, e cancelar volta a ele.
@@ -38,7 +38,8 @@ var _question: VBoxContainer
 var _first: Button
 var _new_game: Button
 var _with_hints: Button
-var _keys: Button
+var _randomized: Button
+var _options: Button
 
 
 func _ready() -> void:
@@ -53,11 +54,12 @@ func _ready() -> void:
 	_menu.size = MENU_AREA.size
 	if SaveGame.exists():
 		_first = _add_option(_menu, "Continuar", SaveGame.resume.bind(get_tree()))
+		_add_summary(_menu, SaveGame.summary())
 	_new_game = _add_option(_menu, "Novo jogo", _ask.bind(true))
 	if _first == null:
 		_first = _new_game
-	_add_option(_menu, "Randomizado", _on_randomized)
-	_keys = _add_option(_menu, "Teclado", _on_keys)
+	_randomized = _add_option(_menu, "Randomizado", _on_randomized)
+	_options = _add_option(_menu, OptionsRows.TEXT, _on_options)
 	_add_option(_menu, "Sair", _on_quit)
 	_question = _add_column(self, NOTE_GAP)
 	_question.position = MENU_AREA.position
@@ -68,7 +70,8 @@ func _ready() -> void:
 	_question.add_child(_make_note())
 	_add_back(_question)
 	add_child(_paw)
-	_ask(false)
+	# Quem foi ver as sementes e voltou acha o cursor onde o deixou.
+	_ask(false, _randomized if Flow.came_from == Flow.SEED_SCENE else null)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -131,6 +134,15 @@ func _add_back(column: Control) -> void:
 	column.add_child(option)
 
 
+## Uma linha pequena, contornada para se ler sobre a pintura.
+func _add_summary(column: Control, text: String) -> void:
+	if text.is_empty():
+		return
+	var line := MenuKit.label(text, Fonts.SMALL, NOTE_COLOR)
+	MenuKit.outline(line)
+	column.add_child(line)
+
+
 func _add_option(column: Control, text: String, action: Callable) -> Button:
 	var option := MenuKit.bare_button(text, action, Fonts.TITLE)
 	option.focus_entered.connect(_paw.point_at.bind(option))
@@ -148,8 +160,8 @@ func _on_randomized() -> void:
 	Flow.open(get_tree(), Flow.SEED_SCENE)
 
 
-func _on_keys() -> void:
-	KeysScreen.open(self, _keys)
+func _on_options() -> void:
+	OptionsScreen.open(self, _options)
 
 
 func _on_quit() -> void:

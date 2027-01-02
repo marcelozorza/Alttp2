@@ -45,6 +45,7 @@ var _failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Um arquivo para cada teste, que o fim apaga: nenhum mexe na partida de quem joga.
+	Levels.path = "user://opcoes_teste_%d.cfg" % OS.get_process_id()
 	SaveGame.path = "user://teste_%d.json" % OS.get_process_id()
 	KeyBindings.path = "user://teclas_teste_%d.cfg" % OS.get_process_id()
 	# Sem tela, a janela do Godot tem 64 pixels de lado, e o que dorme fora dela não
