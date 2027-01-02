@@ -96,6 +96,9 @@ var used_ice: Dictionary[Vector2i, bool] = {}
 ## As casas de gelo do chão que o Giorgino quebrou (mechanics/ice_cracks.gd). Enquanto o gelo não
 ## se refaz, são buracos.
 var flooded: Dictionary[Vector2i, bool] = {}
+## As casas cujo chão um chefe derrubou (world/floor_crater.gd), com o caractere que tinham. Até
+## se refazerem, são buracos como os do mapa.
+var fallen: Dictionary[Vector2i, String] = {}
 ## As casas de buraco com gradil na beira. Para o resto do jogo o caractere delas é o do buraco.
 var railed: Dictionary[Vector2i, bool] = {}
 ## Caractere do chefe da dungeon (ChapterData.goal). Vazio, todo chefe da legenda conta.
@@ -265,6 +268,26 @@ func is_inside(cell: Vector2i) -> bool:
 func is_face(cell: Vector2i) -> bool:
 	var below := cell + Vector2i.DOWN
 	return is_wall(cell) and is_inside(below) and block_at(below) not in BREAKABLE
+
+
+## O chão desta casa cai.
+func drop(cell: Vector2i) -> void:
+	if not fallen.has(cell):
+		fallen[cell] = tile(cell)
+		_write(cell, MapLegend.HOLE)
+
+
+## O chão desta casa volta a ser o que era.
+func mend(cell: Vector2i) -> void:
+	if fallen.has(cell):
+		_write(cell, fallen[cell])
+		fallen.erase(cell)
+
+
+func _write(cell: Vector2i, character: String) -> void:
+	_rows[cell.y][cell.x] = character
+	_tiles[cell] = character
+	_places.clear()
 
 
 ## As casas com o caractere, linha por linha. A lista é do mapa: quem a recebe não a

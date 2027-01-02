@@ -72,9 +72,17 @@ func lay(canvas: CanvasItem, look: DungeonTheme, room: Rect2i, place: Rect2i) ->
 			_paint_pit(canvas, look, cell)
 
 
-## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites.
+## Pinta só o piso de uma casa.
+func lay_tile(canvas: CanvasItem, look: DungeonTheme, cell: Vector2i) -> void:
+	_paint_floor(canvas, look, cell)
+
+
+## Pinta por cima do chão o que é da sala inteira: as sombras e os enfeites. O que estava no chão
+## que caiu não fica solto no ar.
 func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for stain: Array in decor.stains:
+		if _map.fallen.has(stain[1]):
+			continue
 		TileAtlas.stamp(canvas, decor.look.atlas, stain[0], stain[1])
 	var look := decor.look
 	_paint_trail(canvas, decor)
@@ -112,7 +120,9 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 	for corner: Vector2 in decor.piers:
 		TileAtlas.stamp_at(canvas, look.atlas, TileAtlas.PIER, corner)
 	for prop: Array in decor.ground.strewn:
-		canvas.draw_texture(prop[0], prop[1])
+		var middle: Vector2 = prop[1] + (prop[0] as Texture2D).get_size() / 2.0
+		if not _map.fallen.has(ChapterMap.cell_of(middle)):
+			canvas.draw_texture(prop[0], prop[1])
 	var torches := decor.torches.map(
 		func(corner: Vector2) -> Array: return [decor.sconces[corner][0], corner]
 	)
