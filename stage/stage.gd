@@ -9,6 +9,14 @@ extends Control
 ##
 ## Flow troca as telas por aqui, com uma cortina entre elas. Os testes rodam
 ## as cenas direto na raiz, sem palco, e Flow cobre os dois casos.
+##
+## Fechar a janela, no X ou com Alt+F4, pergunta antes a quem tem algo por salvar (pedido de
+## Marcelo em 2027-01-02). A pergunta (ui/quit_screen.gd) tem um quadro só dela, por cima do
+## jogo, que enquanto isso não recebe tecla nenhuma: ela cabe sobre qualquer tela, e o cursor da
+## que estava aberta volta para onde estava.
+
+## A janela pode fechar.
+signal closed
 
 ## A tela em pixels do mundo, e o quadro em que ela é desenhada.
 const SCREEN := Vector2(640.0, 360.0)
@@ -38,10 +46,17 @@ var _curtain := Spotlight.new(CURTAIN_COLOR, Spotlight.SHUT)
 var _pointer: Pointer
 ## O movimento da cortina. Um novo encerra o anterior.
 var _sweep: Tween
+## A pergunta de quem fecha a janela sem salvar, enquanto está aberta.
+var _question: QuitScreen
+## O botão com o cursor na tela embaixo dela. A janela inteira só tem um cursor, e a pergunta o
+## toma.
+var _below: Control
 
 @onready var _frame: SubViewportContainer = $Frame
 @onready var _viewport: SubViewport = $Frame/View
 @onready var _curtain_layer: CanvasLayer = $Frame/View/CurtainLayer
+@onready var _over: SubViewportContainer = $Over
+@onready var _over_view: SubViewport = $Over/View
 
 
 func _ready() -> void:
@@ -50,8 +65,11 @@ func _ready() -> void:
 	Levels.load_saved()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_viewport.process_mode = Node.PROCESS_MODE_PAUSABLE
-	_viewport.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)
-	_frame.size = RENDER
+	for view: SubViewport in [_viewport, _over_view]:
+		view.global_canvas_transform = Transform2D(0.0, Vector2.ONE * PIXEL_BIAS)
+		(view.get_parent() as Control).size = RENDER
+	get_tree().auto_accept_quit = false
+	closed.connect(get_tree().quit)
 	_curtain.process_mode = Node.PROCESS_MODE_ALWAYS
 	var looks := FirstLooks.new()
 	_curtain_layer.add_child(looks)
@@ -68,6 +86,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready():
+		_close()
 
 
 func _input(event: InputEvent) -> void:
@@ -123,6 +146,50 @@ func _replace(path: String) -> void:
 	_viewport.add_child((load(path) as PackedScene).instantiate())
 
 
+## Fecha a janela ou, com algo por salvar, pergunta. No meio de uma troca de tela, ou entre a
+## queda do Giorgino e a tela de derrota, que não aparece com o jogo parado, espera.
+func _close() -> void:
+	while _switching or _is_falling():
+		await get_tree().process_frame
+	if _question:
+		return
+	if not SaveGame.unsaved():
+		closed.emit()
+		return
+	_question = QuitScreen.new()
+	_question.confirmed.connect(closed.emit)
+	_question.gave_up.connect(_drop_question)
+	_below = _viewport.gui_get_focus_owner()
+	_viewport.gui_focus_changed.connect(_on_focus_below)
+	_viewport.gui_disable_input = true
+	_over.show()
+	_over_view.add_child(_question)
+	_pointer.watch(_over_view)
+
+
+func _drop_question() -> void:
+	_question.queue_free()
+	_question = null
+	_over.hide()
+	_viewport.gui_disable_input = false
+	_viewport.gui_focus_changed.disconnect(_on_focus_below)
+	if is_instance_valid(_below) and _below.is_visible_in_tree():
+		_below.grab_focus()
+	_pointer.watch(_viewport)
+
+
+## Uma tela que chega com a pergunta aberta, como a de derrota, acorda os botões e puxa o cursor.
+## A pergunta o pega de volta, e a tela o recebe no fim.
+func _on_focus_below(control: Control) -> void:
+	_below = control
+	_question.take_focus.call_deferred()
+
+
+func _is_falling() -> bool:
+	var hero := Player.find(get_tree())
+	return hero != null and hero.is_dead() and not get_tree().paused
+
+
 ## O primeiro quadro de uma tela nova demora mais que os outros. A cortina
 ## espera por ele, para não abrir aos saltos.
 func _raise_curtain() -> void:
@@ -153,6 +220,7 @@ func _curtain_middle() -> Vector2:
 ## Amplia o quadro ao máximo que cabe na janela, centralizado.
 func _fit() -> void:
 	var ratio := minf(size.x / RENDER.x, size.y / RENDER.y)
-	_frame.scale = Vector2.ONE * ratio
-	_frame.position = ((size - Vector2(RENDER) * ratio) / 2.0).round()
+	for frame: Control in [_frame, _over]:
+		frame.scale = Vector2.ONE * ratio
+		frame.position = ((size - Vector2(RENDER) * ratio) / 2.0).round()
 	_pointer.fit(ratio)

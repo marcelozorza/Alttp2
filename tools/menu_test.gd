@@ -58,6 +58,7 @@ func _run() -> void:
 	await _check_lost_pad()
 	await _check_held_sword()
 	await _check_held_sound()
+	await _check_close()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -317,6 +318,120 @@ func _check_held_sound() -> void:
 	Flow.restart_scene(get_tree())
 	_expect("quem sai da pausa não ouve o resto", not boom.stream_paused and not boom.playing)
 	await _frames(CHANGE)
+
+
+## Fechar a janela pergunta a quem tem algo por salvar, por cima do jogo correndo ou de um menu,
+## e volta a ele como estava. Sem nada a perder, fecha.
+func _check_close() -> void:
+	var closed := [0]
+	_stage.closed.disconnect(get_tree().quit)
+	_stage.closed.connect(func() -> void: closed[0] += 1)
+	Flow.open(get_tree(), Flow.TITLE_SCENE)
+	await _frames(CHANGE)
+	await _close_window()
+	_expect("no título, a janela fecha", closed[0] == 1 and _asked() == null)
+	Progress.start_new()
+	Flow.open(get_tree(), Flow.OVERWORLD_SCENE)
+	await _close_window()
+	_expect("na troca de tela, espera", closed[0] == 1 and _asked() == null)
+	await _frames(CHANGE)
+	_expect("e no mundo, sem ter jogado, fecha", closed[0] == 2 and _asked() == null)
+	Progress.run_ticks += 60 * Engine.physics_ticks_per_second
+	var player := Player.find(get_tree())
+	player.restore(Item.bit(Item.Id.SPRING), player.max_health)
+	await _close_window()
+	_expect("com jogo por salvar, não fecha", closed[0] == 2 and get_tree().paused)
+	_expect("a música espera", _music_waits())
+	_asked_is("pergunta, em", QuitScreen.BACK)
+	await _close_window()
+	_asked_is("outro toque no X não muda nada, em", QuitScreen.BACK)
+	await _key(KEY_TAB)
+	_expect("o menu de itens não abre embaixo", not _scene().get_node("ItemMenu").visible)
+	_expect("voltar com o A não pula", not await _jumps_after(player, JOY_BUTTON_B))
+	_expect("e solta o jogo", _asked() == null and not get_tree().paused and not _music_waits())
+	_expect("que volta a ouvir o A", await _jumps_after(player, JOY_BUTTON_B))
+	await _frames(CHANGE)
+	await _pad(JOY_BUTTON_START)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _close_window()
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_asked_is("sobre a pausa, para baixo leva a", QuitScreen.SAVE)
+	await _pad(JOY_BUTTON_START)
+	await _frames(2)
+	_focus_is("o Start volta à pausa, em", "Salvar")
+	_expect("com o jogo parado", get_tree().paused and _music_waits())
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	_focus_is("e a pausa volta a andar, até", Flow.leave_text(true))
+	await _close_window()
+	await _pad(JOY_BUTTON_DPAD_UP)
+	_asked_is("nada acima de", QuitScreen.BACK)
+	for _i: int in 3:
+		await _pad(JOY_BUTTON_DPAD_DOWN)
+	_asked_is("a última é", QuitScreen.LEAVE)
+	await _pad(JOY_BUTTON_A)
+	_expect("que fecha sem salvar", closed[0] == 3 and SaveGame.unsaved())
+	await _pad(JOY_BUTTON_DPAD_UP)
+	await _pad(JOY_BUTTON_A)
+	_expect("salvar e sair salva e fecha", closed[0] == 4 and not SaveGame.unsaved())
+	await _pad(JOY_BUTTON_B)
+	await _pad(JOY_BUTTON_START)
+	Progress.start_new()
+	Progress.run_ticks += 60 * Engine.physics_ticks_per_second
+	await _close_window()
+	var back := _button(QuitScreen.BACK, _asked()).get_global_rect().get_center()
+	await _click(NOWHERE)
+	_asked_is("um clique fora deixa o cursor em", QuitScreen.BACK)
+	await _key(KEY_DOWN)
+	await _key(KEY_ENTER)
+	var asks := _asked_focus().begins_with(SaveButton.ASKING)
+	_expect("sobre outra partida, salvar pergunta", closed[0] == 4 and asks)
+	await _pad(JOY_BUTTON_B)
+	_asked_is("e cancelar volta a", QuitScreen.SAVE)
+	await _click(back)
+	await _frames(2)
+	_expect("o mouse volta ao jogo", _asked() == null and not get_tree().paused)
+	_delete_save()
+	await _close_in_a_fall(closed)
+	for link: Dictionary in _stage.closed.get_connections():
+		_stage.closed.disconnect(link["callable"])
+
+
+## Entre a queda e a tela de derrota a pergunta espera por ela, que não abre com o jogo parado.
+func _close_in_a_fall(closed: Array) -> void:
+	Flow.open(get_tree(), Flow.CHAPTER_SCENE)
+	await _frames(CHANGE)
+	_enter_chapter()
+	Progress.run_ticks += 60 * Engine.physics_ticks_per_second
+	_player.take_hit(1000, Vector2.DOWN)
+	await _frames(2)
+	await _close_window()
+	_expect("caindo, a pergunta espera", _asked() == null)
+	await _frames(DEFEAT)
+	_asked_is("e abre sobre a derrota, em", QuitScreen.BACK)
+	await _pad(JOY_BUTTON_B)
+	await _frames(2)
+	_focus_is("que fica como estava, em", "Tentar de novo")
+	_expect("sem fechar", closed[0] == 4 and get_tree().paused)
+
+
+func _close_window() -> void:
+	get_tree().root.propagate_notification(NOTIFICATION_WM_CLOSE_REQUEST)
+	await _frames(2)
+
+
+## A pergunta aberta pelo X, ou nada.
+func _asked() -> QuitScreen:
+	var open := _stage.find_children("*", "QuitScreen", true, false)
+	return open[0] as QuitScreen if open else null
+
+
+func _asked_focus() -> String:
+	var focused := _stage.get_node("Over/View").gui_get_focus_owner() as Button
+	return focused.text if focused else "nada"
+
+
+func _asked_is(what: String, text: String) -> void:
+	_expect("%s %s (%s)" % [what, text, _asked_focus()], _asked_focus() == text)
 
 
 func _voice_of(sound: StringName) -> AudioStreamPlayer:
