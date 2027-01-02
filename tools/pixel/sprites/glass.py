@@ -48,8 +48,8 @@ def items():
         Still("night_shaft", lambda: glass.sunbeam(300, 360, 150, 75, "purple")),
         *behind(
             "keep",
-            Still("keep_window_west", lambda: glass.side_window((33, 33), -1, "keep_wall")),
-            Still("keep_window_east", lambda: glass.side_window((33, 33), 1, "keep_wall")),
+            Still("keep_window_west", lambda: glass.side_window((33, 57), -1, "keep_wall")),
+            Still("keep_window_east", lambda: glass.side_window((33, 57), 1, "keep_wall")),
             share=WINDOW,
         ),
         Still("keep_moonlight", lambda: glass.moonlight(291, 123, 60)),
