@@ -11,7 +11,6 @@ rachadura aparece nas duas, deitada como o resto da parede (sides.py).
 """
 
 import heapq
-import math
 
 import numpy as np
 
@@ -373,10 +372,7 @@ def boards(w, h, sideways):
 
 def plates(w, h, sideways):
     """As chapas de ferro da parede que só a bazuca abre, com a sombra delas."""
-    if sideways:
-        image = sdf.render(debris.side_plates(h), CELL, (FOOT[0], FOOT[1] - h * T // 2), pitch=math.pi / 2)
-    else:
-        image = sdf.render(debris.plates(w), CELL, FOOT)
+    image = sdf.render(debris.side_plates(h) if sideways else debris.plates(w), CELL, FOOT)
     solid = image[..., 3] > 0
     image[shift(solid, 2, 1) & ~solid] = (*palette.rgb(palette.INK), 120)
     return image
