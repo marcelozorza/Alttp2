@@ -83,6 +83,11 @@ func doors_of(room: Rect2i, kind: ChapterMap.Block) -> Array:
 	return _doors.get([_scope(room, kind), kind], [])
 
 
+## Se o guizo da sala, ou o da dungeon inteira, está laranja, com as barreiras laranja de pé.
+func is_orange(room: Rect2i) -> bool:
+	return _bell_on.get(EVERYWHERE if one_crystal else room, false)
+
+
 func add_bell(bell: JingleBell, room: Rect2i) -> void:
 	var scope := EVERYWHERE if one_crystal else room
 	_bells.get_or_add(scope, []).append(bell)

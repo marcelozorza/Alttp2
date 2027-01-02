@@ -93,6 +93,8 @@ const NAMES := {
 	&"exit": "Saída",
 	&"chest": "Baú",
 	&"open_chest": "Baú aberto",
+	&"blue_bell": "Guizo azul",
+	&"orange_bell": "Guizo laranja",
 	ChapterMap.Block.LOCKED: "Porta trancada",
 	ChapterMap.Block.BOSS_DOOR: "Porta do chefe",
 	ChapterMap.Block.CRACKED: "Parede rachada",
@@ -132,7 +134,7 @@ const SHORT_NAMES := {
 	ChapterMap.Block.BARRIER_ALT: "Laranja",
 	ChapterMap.Block.TORCH_DOOR: "Tochas",
 	ChapterMap.Block.TIMED_GATE: "Botão",
-	ChapterMap.Block.EYE_DOOR: "Guizo",
+	ChapterMap.Block.EYE_DOOR: "Do guizo",
 	ChapterMap.Block.PINWHEEL_DOOR: "Cata-vento",
 }
 

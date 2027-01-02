@@ -25,6 +25,7 @@ func _run() -> void:
 	for number: int in range(1, ChapterData.count() + 1):
 		await _check_drawn(number)
 		_check_pages(number)
+		_check_bells(number)
 		_check_legend(number)
 		_check_stack(number)
 		_check_minimap(number)
@@ -53,6 +54,10 @@ func _check_drawn(number: int) -> void:
 			if (label[1] as Rect2).has_point(mark[1]):
 				covered.append(mark[1])
 	_expect("%d: nada tapa nada, %s" % [number, covered], covered.is_empty())
+	var nameless := painter.kinds.keys().filter(
+		func(key: Variant) -> bool: return not MapScreen.NAMES.has(key)
+	)
+	_expect("%d: tudo tem nome na legenda, %s" % [number, nameless], nameless.is_empty())
 	var blank := _blank_panels()
 	_expect("%d: toda parte do HUD se desenha, %s" % [number, blank], blank.is_empty())
 
@@ -90,6 +95,33 @@ func _check_floors() -> void:
 			_expect("torre: a escada %s sai no lugar de cima, %s" % [stairs, ends], aligned)
 	await _open_dungeon(1)
 	_expect("castelo: sem andares, só o nome", _chapter.mode_text() == ChapterData.name_of(1))
+
+
+## Todo guizo que troca as barreiras está no mapa, na cor em que ele está na sala. Um golpe muda
+## a dos que trocam com ele. Fica trocado, para a legenda de depois ter as duas cores.
+func _check_bells(number: int) -> void:
+	var bells := _in_chapter(JingleBell)
+	var placed := _chapter.map.find_all(MapLegend.BELL).size()
+	_expect("%d: os %d guizos azuis no mapa" % [number, placed], _bells_shown() == [placed, 0])
+	if bells.is_empty():
+		return
+	(bells[0] as JingleBell).take_hit(1, Vector2.RIGHT)
+	var turned := bells.filter(func(bell: JingleBell) -> bool: return bell.lit).size()
+	var shown := _bells_shown()
+	_expect(
+		"%d: um golpe deixa %d deles laranja no mapa, %s" % [number, turned, shown],
+		turned > 0 and shown == [placed - turned, turned]
+	)
+
+
+## Quantos guizos o mapa mostra de azul e de laranja.
+func _bells_shown() -> Array[int]:
+	var painter := MapPainter.new(_chapter, MapScreen.scale_for(_chapter.map))
+	var shown: Array[int] = [0, 0]
+	for mark: Array in painter.marks:
+		shown[0] += int(mark[0] == &"blue_bell")
+		shown[1] += int(mark[0] == &"orange_bell")
+	return shown
 
 
 ## Na pausa, com todas as salas vistas, as linhas da legenda não se encavalam, e o botão

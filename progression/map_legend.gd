@@ -39,6 +39,8 @@ const ICE := "~"
 ## pregos nos outros temas. Anda-se por cima perdendo vida. Cada grupo de casas vizinhas é um
 ## retângulo, com um desenho só.
 const HURT_FLOOR := "ж"
+## Guizo que troca as barreiras azuis e laranja a cada golpe (mechanics/jingle_bell.gd).
+const BELL := "!"
 ## Tocha de tempo (mechanics/timed_torch.gd).
 const TORCH := "/"
 ## Cata-vento, que o sopro da ventarola gira (mechanics/pinwheel.gd).
@@ -92,7 +94,7 @@ const BOSSES := {
 ## Objetos de mecanismo (mechanics/mechanism_builder.gd): o tipo de cada
 ## caractere e, no ventilador, a direção do vento.
 const MECHANISMS := {
-	"!": [&"crystal"],
+	BELL: [&"crystal"],
 	";": [&"plate"],
 	TORCH: [&"torch"],
 	# Guizo de uma vez só: a espada e o frisbee o tocam.
