@@ -632,6 +632,7 @@ func _check_leave() -> void:
 	_expect("título: o resumo aparece", shown.size() == 1)
 	await _resume()
 	_expect("quem acabou de retomar sai sem pergunta", not SaveGame.unsaved())
+	await _check_quick_find()
 	await _enter(1)
 	Progress.run_ticks += Engine.physics_ticks_per_second * 5
 	await _key(KEY_ESCAPE)
@@ -639,6 +640,29 @@ func _check_leave() -> void:
 	_button("Voltar ao mundo", map_screen).pressed.emit()
 	await _frames(CHANGE)
 	_expect("dungeon: voltar ao mundo, onde nada se perde, não pergunta", _in_world())
+
+
+## Salvar diante do baú, abrir e sair, em menos do que a folga do aviso, também pergunta.
+func _check_quick_find() -> void:
+	await _enter(1)
+	SaveGame.save(get_tree())
+	_expect("diante do baú, logo depois de salvar: sai sem pergunta", not SaveGame.unsaved())
+	var ticks := Progress.run_ticks
+	for chest: Chest in _chapter.chests():
+		if chest.item == Item.Id.HEART:
+			chest.take_hit(1, Vector2.UP, Hit.Kind.SWORD)
+	await _frames(6)
+	Flow.go_to_overworld(get_tree())
+	await _frames(CHANGE)
+	var spent := Progress.run_ticks - ticks
+	_expect("baú aberto: ainda na folga (%d ticks)" % spent, spent < GameMath.ticks(2.0))
+	_expect("baú aberto logo depois de salvar: sair pergunta", SaveGame.unsaved())
+	await _shut()
+	await _resume()
+	await _frames(2)
+	Flow.go_to_overworld(get_tree())
+	await _frames(CHANGE)
+	_expect("retomar na porta e voltar ao mundo: sai sem pergunta", not SaveGame.unsaved())
 
 
 ## O resumo de arquivos de jogos mais velhos, sem algum campo, nunca dá erro.

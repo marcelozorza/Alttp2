@@ -60,14 +60,18 @@ static func would_replace() -> bool:
 
 
 ## Se houve jogo desde o último salvamento ou desde que a partida foi retomada, para a saída
-## avisar antes de perder o que foi feito. Os primeiros SLACK_TIME segundos não contam. Numa
-## partida nova, sem salvamento, conta desde o começo dela. Fora do jogo contínuo, nada se
-## salva, e nada se perde.
+## avisar antes de perder o que foi feito. Os primeiros SLACK_TIME segundos não contam, a não
+## ser que ele já tenha achado um item ou vencido um chefe: quem salva diante do baú o abre em
+## menos que isso. Numa partida nova, sem salvamento, conta desde o começo dela. Fora do jogo
+## contínuo, nada se salva, e nada se perde.
 static func unsaved() -> bool:
 	if not Progress.active:
 		return false
-	var saved: Dictionary = _last.get("progress", {})
-	var since: int = Progress.run_ticks - known_only(saved, {"run_ticks": 0})["run_ticks"]
+	var fresh := {"run_ticks": 0, "opened": {}, "chapters_done": 0}
+	var saved := known_only(_last.get("progress", {}), fresh)
+	if saved["opened"] != Progress.opened or saved["chapters_done"] != Progress.chapters_done:
+		return true
+	var since: int = Progress.run_ticks - saved["run_ticks"]
 	return absi(since) > SLACK_TIME * Engine.physics_ticks_per_second
 
 
