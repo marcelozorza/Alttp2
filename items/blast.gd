@@ -8,6 +8,10 @@ const STRONG_SHEET := preload("res://art/explosion_strong.res")
 const BIG_SHEET := preload("res://art/explosion_big.res")
 const LIGHT := Color("#ffb45c")
 const LIGHT_TICKS := 22
+## O Giorgino perto da explosão é empurrado no máximo como pela bomba comum (Bomb.blast_impulse):
+## o foguete da Bomba x3 o arremessava 12 casas, quicando nas paredes, e o jogava no buraco negro
+## diante das muralhas de ferro.
+const PLAYER_PUSH := 480.0
 
 var radius := 52.0
 var damage := 1
@@ -49,7 +53,8 @@ func _hit(target: Object, from: Vector2, fallback: Vector2) -> void:
 		target.call("take_hit", damage, direction, kind)
 	var body := target as MomentumBody
 	if body:
-		body.add_impact_velocity(direction * impulse / body.mass)
+		var push := minf(impulse, PLAYER_PUSH) if body is Player else impulse
+		body.add_impact_velocity(direction * push / body.mass)
 
 
 func _show(source: Node2D, center: Vector2) -> void:
