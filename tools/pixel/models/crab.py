@@ -275,7 +275,9 @@ def crab(clip, t, skin="shell", aside=False, yaw=0.0):
         hands[1], ways[1], opens[1] = np.array([61.0 + shake + t * 2.0, 45.0 + t * 3.0, -4.0 - t * 4.0]), (0.40 + t * 0.10, 0.84, 0.26), (-0.86, 0.36, 0.36)
         sizes, wide, gape, tilt, twist, roll, bone = (1.0, 1.66), 60.0 + t * 8.0, 4.0, -4.0, 14.0, -8.0, 25.0
         if aside:
-            hands = [np.array([-26.0, 10.0, 36.0]), np.array([22.0, 58.0 + shake + t * 2.0, -10.0 - t * 5.0])]
+            # Ela sobe pela frente da casca: por trás dela, o braço sumia, e a pinça
+            # parecia brotar do alto da casca.
+            hands = [np.array([-26.0, 10.0, 36.0]), np.array([28.0, 54.0 + shake + t * 2.0, 32.0 - t * 5.0])]
             ways, opens = [(0.30, 0.0, 0.90), (0.0, 0.94, -0.30)], [(0.1, 1.0, 0.1), (0.2, 0.30, 0.92)]
             tilt, twist, roll = -12.0, 0.0, 0.0
     elif clip == "snap":

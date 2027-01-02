@@ -121,6 +121,8 @@ class Model:
         self.stamp_homes = []
         # Fogo e fumaça presos ao modelo, cada um com a transformação em que está.
         self.airs = []
+        # Quem montou o modelo e os números da pose, quando ela é contada neles (tween.posed).
+        self.posed = None
         self._stack = [0]
 
     def push(self, at=(0, 0, 0), rot=(0, 0, 0), scale=1.0):

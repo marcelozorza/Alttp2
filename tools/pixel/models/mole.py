@@ -3,6 +3,7 @@ capacete dela aparece. Ela sai até a cintura para dar a patada, e só a pedra d
 inteira para fora, de barriga para cima."""
 
 import math
+from typing import NamedTuple
 
 import numpy as np
 
@@ -10,7 +11,8 @@ from .. import sdf
 from ..palette import INK
 from ..sdf import Material
 from ..snap import Snap, tremble, whirl
-from .common import aim, arm, eyes, figure, fur, screen_way, seen_at
+from ..tween import mixed, posed
+from .common import arm, eyes, figure, fur, reached, screen_way, seen_at
 
 TAU = math.tau
 SIZE = 1.24
@@ -191,36 +193,117 @@ def _feet_up(m, kick):
                 m.limb((k * 3.8, 7.0, 0.6), (k * 4.4, 11.6, 1.6), 1.6, 0.5, CLAW)
 
 
+# Os braços dela são curtos: do ombro ao punho, e do punho ao meio da mão.
+UPPER, LOWER, PALM = 17.0, 16.0, 5.0
+
+
+def _fingers(turn, size=1.0):
+    """Para onde os dedos e a palma apontam na mão girada assim, e o tamanho dela."""
+    turn = turn if np.ndim(turn) == 2 else sdf.rotation(*turn)
+    return tuple(turn[:, 1]), tuple(turn[:, 2]), size
+
+
 # Os dedos para cima e para baixo.
-UPWARD, DOWNWARD = ((0, 0, 0), 1.0), ((0, 0, 180), 0.8)
+UPWARD, DOWNWARD = _fingers((0, 0, 0)), _fingers((0, 0, 180), 0.8)
 # A mão que se apoia na terra, com as garras para a frente.
-GRASPING = (108, 0, 0), 1.0
+GRASPING = _fingers((108, 0, 0))
 
 
 def _begging(sway=0.0):
     """A mão aberta de quem está de costas: os dedos para o alto da tela e a palma para a câmera.
     sway é o quanto ela se deita, em graus."""
-    return (0, -28.0, -90.0 + sway), 1.0
+    return _fingers((0, -28.0, -90.0 + sway))
 
 
-def _body(m, hands, fingers=None, kick=None, lean=0.0, roll=0.0, look=0.0, twist=0.0, **face):
-    """hands é onde estão a pata da esquerda da tela e a da direita, e fingers, para onde os dedos
-    de cada uma apontam. Com kick, as pernas vão para a frente. twist vira o tronco, com o rosto,
-    por cima das pernas. O braço estica o quanto for preciso para a mão chegar."""
-    _feet_up(m, kick) if kick else _feet_down(m)
-    fingers = fingers or [UPWARD if hand[1] > 40 else DOWNWARD for hand in hands]
-    with m.push((0, 16.0, 0), (lean, 0, roll)):
+class Pose(NamedTuple):
+    """Como ela está, em números, para as passagens dobrarem os braços de novo (tween.posed).
+
+    at, up e turn são os do corpo inteiro: onde ele está, para onde a barriga olha e para onde a
+    cabeça aponta, em graus, em volta do ponto que fica a waist do pé. hands é onde estão a mão da
+    esquerda da tela e a da direita, a partir do pé, no giro do tronco, e fingers, para onde os
+    dedos e a palma de cada uma apontam e o tamanho dela. Com kick, as pernas vão para a frente.
+    lean e roll inclinam o tronco, twist o vira por cima das pernas, e face e look são os giros do
+    rosto nele. long é até quantas vezes um braço se alonga, e sparks, as faíscas das garras, no
+    quadro delas."""
+
+    hands: tuple
+    fingers: tuple = (DOWNWARD, DOWNWARD)
+    at: tuple = (0.0, 0.0, 0.0)
+    up: float = 0.0
+    turn: float = 0.0
+    waist: float = 0.0
+    kick: tuple | None = None
+    long: float = 1.12
+    lean: float = 0.0
+    roll: float = 0.0
+    twist: float = 0.0
+    face: float = 0.0
+    look: float = 0.0
+    mood: str = "glare"
+    hot: bool = False
+    lit: bool = True
+    spin: float = 0.0
+    sparks: int | None = None
+
+
+def _torso(p):
+    """O giro do tronco dela na pose p e o lugar da cintura, em volta da qual ele gira."""
+    around = sdf.rotation(p.up) @ sdf.rotation(0, 0, p.turn)
+    return around @ sdf.rotation(p.lean, 0, p.roll) @ sdf.rotation(0, p.twist, 0), np.array(p.at) + around @ np.array([0, 16.0 - p.waist, 0])
+
+
+def _shoulder(side):
+    return np.array([side * 17.0, 25.0, 1.0])
+
+
+def _held(p, yaw, *hands):
+    """A pose p com os punhos nos lugares que a câmera em yaw mostra. De cada um, x e y na tela, a
+    altura em que ele estaria, para onde os dedos e a palma apontam no modelo, e o tamanho da mão.
+    O braço não estica: o punho vem para mais perto da câmera, ou para mais longe, até ele alcançar."""
+    turn, waist = _torso(p)
+    places, fingers = [], []
+    for side, (x, y, high, ahead, palm, size) in zip((-1, 1), hands):
+        ahead = np.array(ahead) / np.linalg.norm(ahead)
+        wrist = reached(seen_at(x, y, high, yaw) / SIZE, yaw, waist + turn @ _shoulder(side), (UPPER + LOWER) * 1.06)
+        places.append(tuple(turn.T @ (wrist + ahead * PALM * size - waist) + (0, 16.0, 0)))
+        fingers.append((tuple(turn.T @ ahead), tuple(turn.T @ np.array(palm, float)), size))
+    return p._replace(hands=tuple(places), fingers=tuple(fingers))
+
+
+def _body(m, p):
+    """O corpo na pose p. A mão vai na ponta do braço, que não passa do comprimento dele."""
+    _feet_up(m, p.kick) if p.kick else _feet_down(m)
+    with m.push((0, 16.0, 0), (p.lean, 0, p.roll)):
         m.ball((0, 11.0, 0), (24.0, 22.0, 19.0), MOLE)
         m.ball((0, 9.0, 11.0), (14.0, 14.0, 10.0), MOLE_BELLY, blend=2)
-        with m.push(rot=(0, twist, 0)):
+        with m.push(rot=(0, p.twist, 0)):
             m.ball((0, 30.0, 1.0), (17.0, 15.0, 14.6), MOLE, blend=8)
-            for hand, (turn, size), side in zip(hands, fingers, (-1, 1)):
-                shoulder, local = np.array([side * 17.0, 25.0, 1.0]), np.array(hand, float) - (0, 16.0, 0)
-                far = max(1.0, float(np.linalg.norm(local - shoulder)) / 33.0)
-                arm(m, shoulder, local, 17.0 * far, 16.0 * far, 9.0, MOLE, (side * 0.7, -1.0, -0.2), r2=6.8, blend=4.0)
-                _hand(m, local, turn, size)
-            with m.push((0, 35.0, 5.0), (-lean * 0.8 - 6.0 + look, 0, 0)):
-                _head(m, **face)
+            for hand, (ahead, palm, size), side in zip(p.hands, p.fingers, (-1, 1)):
+                y = np.array(ahead) / np.linalg.norm(ahead)
+                z = palm - y * float(y @ palm)
+                z /= np.linalg.norm(z)
+                shoulder, wrist = _shoulder(side), np.array(hand) - (0, 16.0, 0) - y * PALM * size
+                far = min(p.long, max(1.0, float(np.linalg.norm(wrist - shoulder)) / (UPPER + LOWER)))
+                end = arm(m, shoulder, wrist, UPPER * far, LOWER * far, 9.0, MOLE, (side * 0.7, -1.0, -0.2), r2=6.2, blend=4.0)
+                _hand(m, end + y * PALM * size, np.stack([np.cross(y, z), y, z], axis=1), size)
+            with m.push((0, 35.0, 5.0), (-p.lean * 0.8 - 6.0 + p.look, p.face, 0)):
+                _head(m, p.mood, p.hot, p.spin, lit=p.lit)
+
+
+def _place(m, p):
+    """Põe o corpo inteiro no lugar e no giro dele."""
+    with m.push(p.at, (p.up, 0, 0)), m.push(rot=(0, 0, p.turn)), m.push((0, -p.waist, 0)):
+        _body(m, p)
+    if p.sparks is not None:
+        _sparkling(m, p.sparks)
+
+
+def _alone(p):
+    """O modelo dela na pose p, sem nada em volta."""
+    m = figure(SIZE)
+    _place(m, p)
+    m.pop()
+    return m
 
 
 def _stage(t, *steps):
@@ -233,19 +316,11 @@ def _stage(t, *steps):
 
 
 def mole(clip, t):
+    """Ela na sequência clip, no momento t."""
+    if clip in POSES:
+        return posed(_alone, POSES[clip](t))
     m = figure(SIZE)
-    {
-        "idle": _idle,
-        "rest": _rest,
-        "sink": _sink,
-        "flung": _flung,
-        "belly": _belly,
-        "snap_windup": _whet,
-        "snap": _rake,
-        "roll": _roll,
-        "reel": _reel,
-        "fallen": _fallen,
-    }[clip](m, t)
+    {"sink": _sink, "flung": _flung, "roll": _roll}[clip](m, t)
     m.pop()
     return m
 
@@ -258,17 +333,17 @@ def swipe(t, yaw):
     return m
 
 
-def _idle(m, t):
+def _idle(t):
     wave = math.sin(t * TAU)
-    _body(m, ((-27.0, 20.0 + wave, 12.0), (27.0, 20.0 + wave, 12.0)), lean=4.0, mood="glare", spin=t * 360.0)
+    return Pose(((-27.0, 20.0 + wave, 12.0), (27.0, 20.0 + wave, 12.0)), lean=4.0, spin=t * 360.0)
 
 
-def _rest(m, t):
+def _rest(t):
     """Dorme sentada, com o queixo no peito, a broca no chão e a lanterna apagada. As mãos se
     apoiam na linha em que os pés vão ficar quando ela se levantar, para a sombra servir aos dois."""
     wave = math.sin(t * TAU)
-    with m.push((0, -5.0 - wave * 0.8, -33.0)):
-        _body(m, ((-25.0, 11.0, 15.0), (23.0, 11.0, 17.0)), lean=16.0 + wave * 1.2, roll=5.0, look=17.0, mood="asleep", lit=False)
+    hands = (-25.0, 11.0, 15.0), (23.0, 11.0, 17.0)
+    return Pose(hands, at=(0, -5.0 - wave * 0.8, -33.0), lean=16.0 + wave * 1.2, roll=5.0, look=17.0, mood="asleep", lit=False)
 
 
 def _sink(m, t):
@@ -279,7 +354,7 @@ def _sink(m, t):
     if t > 0.55:
         _heap(m, 30.0, 17.0 * (t - 0.55) / 0.45, 0.0)
     with m.push((0, -depth, 0), (0, spin, 0)):
-        _body(m, ((-reach, 76.0, 4.0), (reach, 76.0, 4.0)), lean=6.0, mood="glare", spin=t * 360.0)
+        _body(m, Pose(((-reach, 76.0, 4.0), (reach, 76.0, 4.0)), (UPWARD, UPWARD), lean=6.0, spin=t * 360.0))
 
 
 def swing(t, yaw):
@@ -287,13 +362,6 @@ def swing(t, yaw):
     da volta já passou, de 0 a 1."""
     done = float(np.interp(t, (0.36, 0.44, 0.56, 0.67, 0.78), (0.0, 0.16, 0.62, 0.94, 1.0)))
     return {0.0: 90.0, 180.0: 270.0}.get(yaw, 0.0) + SWEEP[0] + (SWEEP[1] - SWEEP[0]) * done, done
-
-
-def _swung(angle, yaw, high):
-    """A mão, no modelo visto de yaw, que põe as garras na volta da patada, a high do chão."""
-    way = math.radians(angle)
-    x, y = SWING[0] + (REACH[0] - CLAWS) * math.cos(way), SWING[1] + (REACH[1] - CLAWS) * math.sin(way)
-    return seen_at(x, y, high, yaw) / SIZE
 
 
 def _swipe(m, t, yaw):
@@ -311,24 +379,36 @@ def _swipe(m, t, yaw):
         (1, BURIED, 8, 0),
     )
     angle, done = swing(t, yaw)
-    twist = (40.0 - 82.0 * done) * armed
-    hand = _swung(angle, yaw, high) + (0, depth, 0)
-    hand = np.array([24.0, 34.0, 14.0]) * (1 - armed) + hand * armed
+    # O tronco vira e pende para o lado da pata, e o rosto fica um pouco atrás dele.
+    twist = (40.0 - 108.0 * done) * armed
+    p = Pose(
+        ((-24.0, depth + 8.0, 18.0), (24.0, 34.0, 14.0)),
+        (GRASPING, GRASPING),
+        at=(0, -depth, 0),
+        lean=(5.0 + 8.0 * math.sin(done * math.pi)) * armed,
+        roll=14.0 * max(0.0, done - 0.3) * armed,
+        twist=twist,
+        face=max(0.0, -twist - 20.0) * 0.55,
+        look=4.0,
+        hot=0.0 < done < 1.0,
+        spin=t * 720.0,
+        # Rente ao chão, por fora da beira do buraco, ele vai mais longe do que a tela mostra.
+        long=3.0,
+    )
     # Os dedos seguem o braço, com a palma para o chão.
-    unwound = sdf.rotation(0, twist, 0).T @ (hand - (0, 16.0, 0)) + (0, 16.0, 0)
-    way = math.degrees(math.atan2(unwound[0] - 17.0, unwound[2] - 1.0))
+    way = math.radians(angle)
+    x, y = SWING[0] + (REACH[0] - CLAWS) * math.cos(way), SWING[1] + (REACH[1] - CLAWS) * math.sin(way)
+    turn, waist = _torso(p)
+    hand = turn.T @ (seen_at(x, y, high, yaw) / SIZE - waist)
+    ahead = hand - _shoulder(1)
     _pit(m, 1.0)
-    with m.push((0, -depth, 0)):
-        fingers = GRASPING, ((90.0, way, 0), 1.1)
-        _body(m, ((-24.0, depth + 8.0, 18.0), unwound), fingers, lean=5.0 * armed, twist=twist, look=4.0, mood="glare", hot=0.0 < done < 1.0, spin=t * 720.0)
+    _place(m, p._replace(hands=(p.hands[0], mixed(p.hands[1], tuple(hand + (0, 16.0, 0)), armed)), fingers=(GRASPING, ((ahead[0], 0.0, ahead[2]), (0, -1.0, 0), 1.1))))
 
 
-def _lying(m, limbs, high=0.0, up=FACE_UP, turn=HEAD_LEFT, flat=0.0, **more):
+def _lying(hands, kick, fingers, high=0.0, flat=0.0, up=FACE_UP, turn=HEAD_LEFT, **more):
     """O corpo que saiu do chão, a partir do meio dele: high é a altura acima do repouso, up, para
     onde a barriga olha, e turn, para onde a cabeça aponta. flat é o quanto ele achata."""
-    hands, kick, fingers = limbs
-    with m.push((0, LYING + high - flat * 5.0, 0), (up, 0, 0)), m.push(rot=(0, 0, turn)), m.push((0, -WAIST, 0)):
-        _body(m, hands, fingers, kick=kick, **more)
+    return Pose(hands, fingers, at=(0, LYING + high - flat * 5.0, 0), up=up, turn=turn, waist=WAIST, kick=kick, **more)
 
 
 def _paddling(t, reach=1.0):
@@ -336,55 +416,55 @@ def _paddling(t, reach=1.0):
     para onde apontam os dedos."""
     a, b, c, d = (math.sin((t + share) * TAU) for share in (0.0, 0.45, 0.25, 0.75))
     hands = ((-25.0 - 3.0 * a, 33.0 + 6.0 * a, 32.0 * reach), (26.0 + 4.0 * b, 42.0 + 7.0 * b, 25.0 * reach))
-    return hands, (4.0 * c, 4.0 * d), [_begging(22.0 * wave) for wave in (a, b)]
+    return hands, (4.0 * c, 4.0 * d), tuple(_begging(22.0 * wave) for wave in (a, b))
 
 
-def _belly(m, t):
+def _belly(t):
     """De barriga para cima, inteira fora da terra, sem conseguir se virar."""
     rock = math.sin(t * TAU)
-    _lying(m, _paddling(t), up=FACE_UP + rock * 4.0, look=10.0 + rock * 3.0, mood="spiral", spin=0.0)
+    return _lying(*_paddling(t), up=FACE_UP + rock * 4.0, look=10.0 + rock * 3.0, mood="spiral")
 
 
-def _lying_hands(up, turn, *hands):
-    """As mãos de quem está deitado assim nos lugares que a tela mostra. De cada uma, x, y e a
-    altura do chão, e para onde os dedos apontam na tela, com a palma para a câmera."""
-    around = sdf.rotation(up) @ sdf.rotation(0, 0, turn)
-    places, fingers = [], []
-    for x, y, high, way in hands:
-        places.append(around.T @ (seen_at(x, y, high, 0.0) / SIZE - (0, LYING, 0)) + (0, WAIST, 0))
-        ahead = screen_way(math.cos(math.radians(way)), math.sin(math.radians(way)), 0.0)
-        fingers.append((around.T @ aim(np.cross(screen_way(1.0, 0.0, 0.0), screen_way(0.0, -1.0, 0.0)), ahead), 1.7))
-    return places, fingers
+def _shown(way):
+    """Para onde apontam os dedos que a tela mostra a way graus, e a palma virada para a câmera."""
+    way = math.radians(way)
+    return screen_way(math.cos(way), math.sin(way), 0.0), np.cross(screen_way(1.0, 0.0, 0.0), screen_way(0.0, -1.0, 0.0))
 
 
-def _whet(m, t):
-    """Ainda de costas, ela se encolhe, volta a olhar e afia uma garra na outra, duas vezes."""
+def _whet(t):
+    """Ainda de costas, ela se encolhe, volta a olhar e afia uma garra na outra, duas vezes, por cima
+    da barriga."""
     k = round(t * (len(WHETTED) - 1))
-    up, turn, slid = FACE_UP + 8.0, HEAD_LEFT + 10.0, 15.0 * WHETTED[k]
+    slid = 12.0 * WHETTED[k]
     shake = tremble(t) * 1.2 if k > 7 else 0.0
-    # As garras se cruzam: as de uma mão apontam para baixo, e as da outra correm por trás delas.
-    hands, fingers = _lying_hands(up, turn, (64.0 - slid, -68.0 + shake, 44.0, 184.0), (2.0, -100.0, 60.0, 62.0))
-    _lying(m, (hands, (3.0, -9.0), fingers), up=up, turn=turn, look=-8.0, mood="glare", spin=t * 720.0)
-    if k < 8 and WHETTED[k] > 0.0:
-        # As faíscas saltam para a esquerda, para onde a garra corre.
-        at = seen_at(26.0, -72.0, 84.0, 0.0) / SIZE
-        for i in range(6):
-            way, far = math.radians(118.0 + i * 31.0 + k * 9.0), 7.0 + (i * 5 + k * 3) % 9
-            ahead = screen_way(math.cos(way), math.sin(way), 0.0)
-            m.limb(at + ahead * far, at + ahead * (far + 4.0), 1.2, 0.6, SPARKS[i % 2])
+    p = _lying((), (3.0, -9.0), (), up=FACE_UP + 8.0, turn=HEAD_LEFT + 10.0, look=-8.0, spin=t * 720.0, sparks=k if k < 8 and WHETTED[k] > 0.0 else None)
+    # As garras se cruzam: as de uma mão ficam em pé, e as da outra correm por elas.
+    return _held(p, 0.0, (7.0, -32.0 + shake, 60.0, *_shown(282.0), 1.5), (-38.0 + slid, -72.0, 60.0, *_shown(14.0), 1.5))
 
 
-def _rake(m, t):
+def _sparkling(m, k):
+    """As faíscas do quadro k saltam para a direita, para onde a garra corre."""
+    at = seen_at(14.0, -62.0, 110.0, 0.0) / SIZE
+    for i in range(6):
+        way, far = math.radians(-92.0 + i * 31.0 + k * 9.0), 7.0 + (i * 5 + k * 3) % 9
+        ahead = screen_way(math.cos(way), math.sin(way), 0.0)
+        m.limb(at + ahead * far, at + ahead * (far + 4.0), 1.2, 0.6, SPARKS[i % 2])
+
+
+def _rake(t):
     """Ela gira nas costas, com um braço esticado para cada lado e as garras rente ao chão."""
     angles, _clockwise = RAKE.swing(t, 0.0)
-    up, turn = FACE_UP, HEAD_LEFT - 4.0 - 46.0 * t
+    p = _lying((), (-4.0, -4.0), (), turn=HEAD_LEFT - 8.0 - 62.0 * t, look=-6.0, hot=True, spin=t * 720.0)
+    # O meio dos ombros fica no meio da volta.
+    turn, waist = _torso(p)
+    off = seen_at(0.0, RAKE.middle, 20.0, 0.0) / SIZE - (waist + turn @ np.array([0, 25.0, 1.0]))
+    p = p._replace(at=(p.at[0] + off[0], p.at[1], p.at[2] + off[2]))
     hands = []
     for angle in angles:
         way = math.radians(angle)
-        x, y = (RAKE.reach[0] - CLAWS * 1.7) * math.cos(way), (RAKE.reach[1] - CLAWS * 1.5) * math.sin(way) + RAKE.middle
-        hands.append((x, y, 12.0, math.degrees(math.atan2(math.sin(way) * RAKE.reach[1], math.cos(way) * RAKE.reach[0]))))
-    places, fingers = _lying_hands(up, turn, *hands)
-    _lying(m, (places, (-4.0, -4.0), fingers), up=up, turn=turn, look=-6.0, mood="glare", hot=True, spin=t * 720.0)
+        x, y = (RAKE.reach[0] - CLAWS * 2.6) * math.cos(way), (RAKE.reach[1] - CLAWS * 2.2) * math.sin(way) + RAKE.middle
+        hands.append((x, y, 20.0, *_shown(math.degrees(math.atan2(math.sin(way) * RAKE.reach[1], math.cos(way) * RAKE.reach[0]))), 1.7))
+    return _held(p, 0.0, *hands)
 
 
 def _flung(m, t):
@@ -404,7 +484,7 @@ def _flung(m, t):
         _pit(m, 1.0)
     spread = ((-40.0, 62.0, 6.0), (40.0, 62.0, 6.0)), (-3.0, 5.0), (UPWARD, UPWARD)
     limbs = _paddling(0.1, 1.15) if landed else spread
-    _lying(m, limbs, high, up, turn, flat, look=4.0 if landed else -16.0, mood="spiral" if landed else "pain")
+    _place(m, _lying(*limbs, high, flat, up, turn, look=4.0 if landed else -16.0, mood="spiral" if landed else "pain"))
 
 
 def _roll(m, t):
@@ -426,19 +506,23 @@ def _roll(m, t):
             _heap(m, 30.0, 17.0 * (t - 0.8) / 0.2, 0.0)
     tucked = ((-20.0, 34.0, 26.0), (22.0, 36.0, 22.0)), (6.0, 6.0), (_begging(), _begging())
     diving = ((-15.0, 74.0, 6.0), (15.0, 74.0, 6.0)), (-4.0 + 9.0 * math.sin(t * 40.0), -4.0 - 9.0 * math.sin(t * 40.0)), (UPWARD, UPWARD)
-    _lying(m, tucked if t < 0.35 else diving, high, up, turn, mood="glare" if t > 0.1 else "spiral", hot=t > 0.5, spin=t * 1440.0)
+    _place(m, _lying(*(tucked if t < 0.35 else diving), high, up=up, turn=turn, mood="glare" if t > 0.1 else "spiral", hot=t > 0.5, spin=t * 1440.0))
 
 
-def _reel(m, _t):
+def _reel(_t):
     """O último golpe, já de costas: as quatro patas se esticam para o alto."""
     limbs = ((-20.0, 34.0, 40.0), (30.0, 42.0, 30.0)), (8.0, 8.0), (_begging(-8.0), _begging(-8.0))
-    _lying(m, limbs, high=5.0, up=FACE_UP - 8.0, look=-10.0, mood="pain")
+    return _lying(*limbs, high=5.0, up=FACE_UP - 8.0, look=-10.0, mood="pain")
 
 
-def _fallen(m, _t):
+def _fallen(_t):
     """As patas caem para os lados, e a lanterna se apaga."""
     limbs = ((-42.0, 30.0, 2.0), (42.0, 34.0, 2.0)), (0.0, -3.0), (DOWNWARD, UPWARD)
-    _lying(m, limbs, flat=0.4, look=-6.0, mood="spiral", lit=False)
+    return _lying(*limbs, flat=0.4, look=-6.0, mood="spiral", lit=False)
+
+
+# O que é só ela, contado em números.
+POSES = {"idle": _idle, "rest": _rest, "belly": _belly, "snap_windup": _whet, "snap": _rake, "reel": _reel, "fallen": _fallen}
 
 
 # ------------------------------------------------------------------ debaixo da terra

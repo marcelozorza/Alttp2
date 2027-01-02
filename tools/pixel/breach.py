@@ -16,7 +16,7 @@ import math
 import numpy as np
 
 from . import fx, palette, sdf, sides
-from .ground import T, Rng, even_out, fbm, noise, per_label, quantize, relief, voronoi
+from .ground import T, Rng, even_out, fbm, per_label, quantize, relief, voronoi
 from .masonry import CAP, RIM, carve, colored, front, masonry, shift, tones
 from .models import debris
 from .themes import THEMES
@@ -359,14 +359,15 @@ def _stub(w, seed):
 
 def boards(w, h, sideways):
     """As tábuas da parede mais forte, com a sombra delas, para qualquer tema."""
-    if sideways:
-        return seated(np.concatenate([_side_boards(h, side) for side in "we"], 1))
-    image = sdf.render(debris.boards(w), CELL, FOOT)
+    image = sdf.render(debris.side_boards(h) if sideways else debris.boards(w), CELL, FOOT)
     solid = image[..., 3] > 0
     shadow = shift(solid, 3, 1) & ~solid
-    inside = np.zeros_like(solid)
-    inside[FOOT[1] - h * T : FOOT[1], FOOT[0] - w * 24 + 1 : FOOT[0] + w * 24 - 1] = True
-    image[shadow & inside] = (*palette.rgb(palette.INK), 120)
+    if not sideways:
+        # De lado, as pontas ficam por cima do piso, e a sombra delas também cai nele.
+        inside = np.zeros_like(solid)
+        inside[FOOT[1] - h * T : FOOT[1], FOOT[0] - w * 24 + 1 : FOOT[0] + w * 24 - 1] = True
+        shadow &= inside
+    image[shadow] = (*palette.rgb(palette.INK), 120)
     return image
 
 
@@ -379,30 +380,6 @@ def plates(w, h, sideways):
     solid = image[..., 3] > 0
     image[shift(solid, 2, 1) & ~solid] = (*palette.rgb(palette.INK), 120)
     return image
-
-
-def _side_boards(tall, side):
-    """O xis de tábuas pregado numa das faces da parede de lado."""
-    high, long, rim = sum(sides.NARROW), tall * T, sides.NARROW[1]
-    image = np.zeros((high, long, 4), np.uint8)
-    y, x = np.mgrid[0:high, 0:long]
-    wood, iron = (np.array(palette.ramp(name) + [palette.rgb(palette.INK)], np.uint8) for name in ("wood", "iron"))
-    middle, half = rim + 10.5, long / 2 - 5
-    for turn in (-1, 1):
-        along = x - long / 2 + 0.5
-        off = y - middle - turn * along * 6.0 / half
-        board = (np.abs(along) < half) & (np.abs(off) < 3)
-        cast = np.roll(board, (2, 1), (0, 1)) & ~board & (y > rim)
-        image[cast & (image[..., 3] == 0)] = (*palette.rgb(palette.INK), 120)
-        tone = np.select([off < -2, off < -1, off < 1, off < 2], [6, 5, 4, 3], 2)
-        tone[(np.abs(along) > half - 1) | (np.abs(off) > 2.5) & (off > 0)] = 1
-        grain = noise(board.shape, (high, max(4, long // 12)), 7 + turn)
-        tone = np.where((grain > 0.68) & (np.abs(off) < 2), tone - 1, tone)
-        image[board, :3], image[board, 3] = wood[tone][board], 255
-        for end in (-1, 1):
-            nail = np.hypot(along - end * (half - 4), off) < 1.5
-            image[nail & board, :3] = iron[np.where(off < 0, 5, 2)][nail & board]
-    return sides.turned(image, side)
 
 
 def centered(image):

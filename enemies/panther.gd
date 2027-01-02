@@ -66,6 +66,8 @@ const HEART := Vector2(0.0, -24.0)
 ## ele treme no encaixe, prestes a se soltar.
 const RUFFLE_TICKS := 5
 const SHIVER_TICKS := 5
+## Ticks num rumo novo até ela se virar para ele.
+const TURN_TICKS := 6
 
 ## Segundos entre dois golpes que valem, com o frisbee preso.
 @export_range(0.0, 2.0, 0.05) var hit_cooldown := 0.35
@@ -85,6 +87,9 @@ var _charm_tick := 0
 var _charm_until_tick := 0
 var _retreat_until_tick := 0
 var _retreat_way := Vector2.UP
+## O rumo do trote, e desde quando ela vai nele.
+var _way := Vector2.ZERO
+var _way_tick := 0
 ## Quantas vezes o frisbee já se prendeu nesta luta.
 var _charms := 0
 var _point_tick := -POINT_TICKS
@@ -302,9 +307,10 @@ func _room_ahead(way: Vector2) -> float:
 
 
 ## Entre uma investida e outra, ela olha para onde trota: para longe, enquanto toma
-## distância, e depois para a reta do Giorgino. O frisbee no ar puxa os olhos dela, se ele não
-## está atrás.
+## distância, e depois para a reta do Giorgino. Ela só se vira para um rumo que dura: o passo de
+## lado que a põe na reta sai sem giro. O frisbee no ar puxa os olhos dela, se ele não está atrás.
 func _face_player() -> void:
+	var before := _drawn_look
 	super()
 	if _state != State.APPROACH:
 		return
@@ -312,7 +318,10 @@ func _face_player() -> void:
 		_look = _retreat_way
 	elif _off_lane() != Vector2.ZERO:
 		_look = _off_lane().normalized()
-	_drawn_look = _look
+	if _look != _way:
+		_way = _look
+		_way_tick = Clock.tick
+	_drawn_look = _look if Clock.tick - _way_tick >= TURN_TICKS else before
 	for disc: Boomerang in get_tree().get_nodes_in_group("boomerangs"):
 		var toward := disc.global_position - _heart()
 		if toward.dot(_look) > 0.0:

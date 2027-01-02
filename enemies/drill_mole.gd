@@ -36,6 +36,8 @@ const SWIPE_MIDDLE := Vector2(0.0, -8.0)
 const SWIPE_FROM := 8
 const SWIPE_UNTIL := 13
 const SWIPE_TICKS := 20
+## Ticks do mergulho que a patada já fez, porque dela a toupeira sai com meio corpo na terra.
+const SUNK_BY_SWIPE := 12
 ## A distância dele em que ela para e avisa.
 const STRIKE_REACH := 22.0
 ## Ticks do salto para fora da terra, e o tick dele em que ela cai de costas, e ticks de se
@@ -95,6 +97,8 @@ var _furrow_spot := Vector2.INF
 var _furrows := 0
 ## O lado para onde o monte corre, e para onde ela dá a patada.
 var _heading := Vector2.RIGHT
+## Ticks do mergulho de agora que não se veem, porque ela já estava meio enterrada.
+var _sunk := 0
 var _point_tick := -POINT_TICKS
 var _lamp: Lighting.Source
 
@@ -191,7 +195,7 @@ func _physics_process(delta: float) -> void:
 				_rake()
 			if elapsed >= SWIPE_TICKS:
 				_point_at_cranks()
-				_sink()
+				_sink(SUNK_BY_SWIPE)
 		Phase.FLUNG:
 			if elapsed == FLUNG_DOWN:
 				_land_on_back()
@@ -230,6 +234,8 @@ func _set_phase(phase: Phase) -> void:
 	_phase_tick = Clock.tick
 	if phase != Phase.BELLY:
 		_cling.reset()
+	if phase == Phase.CHASE:
+		_heading = _to_player()
 	if phase == Phase.DORMANT:
 		collision_layer = Layers.SCENERY
 	elif not (fallen and is_down()):
@@ -237,7 +243,8 @@ func _set_phase(phase: Phase) -> void:
 
 
 ## Some debaixo do chão, de pé ou depois da patada. As manivelas voltam a funcionar.
-func _sink() -> void:
+func _sink(sunk := 0) -> void:
+	_sunk = sunk
 	Sfx.play(&"burrow", self)
 	_throw_dirt({&"mid": 3, &"small": 8}, 5, 0.8)
 	if not _boulder:
@@ -375,6 +382,7 @@ func _update_visuals() -> void:
 			wakes = left <= LAMP_LEFT
 		Phase.SINK:
 			clip = &"sink"
+			elapsed += _sunk
 		Phase.CHASE:
 			clip = &"mound"
 			look = _heading
