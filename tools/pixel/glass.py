@@ -272,26 +272,53 @@ def _set_in_stone(image, wide, ramp):
     image[stone & (away < 1.5)] = colors[2]
 
 
+# A janela de uma parede do lado fica em pé e se vira para a sala, como as luminárias: quanto da
+# largura dela sobra na tela, quanto a base sobe a cada pixel para o fundo, quantos pixels a
+# moldura sai da parede, quanto o vidro fica para dentro dela e a largura da moldura.
+SEEN, RISE, DEEP, SUNK, JAMB = 0.70, 0.34, 6, 3, 4.4
+
+
 def side_window(size, side, ramp):
-    """A janela alta da parede de um lado, de vidro claro, com o luar atrás. As paredes se abrem
-    como as de uma caixa, então a ponta do arco olha para fora da sala: para o oeste com side -1
-    e para o leste com 1."""
+    """A janela alta da parede de um lado, de vidro claro, com o luar atrás: a do oeste com side -1
+    e a do leste com 1, que é a do oeste espelhada, com a luz do mesmo lado."""
     width, height = size
     x, y = fx.grid(width, height)
-    up, off = (width - x if side < 0 else x) - 5.0, y - height / 2
-    tall, half = width - 10.0, height / 2 - 5.0
-    glass = (up > 0) & (up < tall) & (np.abs(off) < half * narrow((up - tall * 0.42) / (tall * 0.58)))
-    lead = (np.abs(off) < 0.6) | (np.abs(up - tall * 0.30) < 0.6) | (np.abs(up - tall * 0.62) < 0.6)
-    # O brilho corta o vidro na diagonal, e a lua o deixa mais claro perto da ponta.
-    tone = 2 + (up > tall * 0.30) + (up > tall * 0.62) + (np.mod(x + y, 13) < 4)
+    x, lit = (width - x, False) if side > 0 else (x, True)
+    half, tall, base = 10.4, height - 19.0, height - 10.0
+
+    def arch(back=0.0, grown=0.0):
+        """O vão da janela, levado back pixels para dentro da parede e crescido para todos os
+        lados. Devolve também a distância ao meio dele, na tela, e a altura acima da base."""
+        over = x - width * 0.60 + back
+        up = base - y - over * RISE - back * 0.1 + grown
+        wide, high = half + grown, tall + 2 * grown
+        sides = wide * SEEN * narrow((up - high * 0.5) / (high * 0.5))
+        return (up > 0) & (up < high) & (np.abs(over) < sides), over, up
+
+    colors = np.array([(*color, 255) for color in palette.ramp(ramp)], np.uint8)
     image = fx.blank(width, height)
+    # A grossura da moldura, da parede até a frente dela, em blocos. A do leste fica à sombra.
+    for back in range(DEEP, 0, -1):
+        body, _, up = arch(back, JAMB)
+        image[body] = colors[4 if lit else 2]
+        image[body & (np.mod(up, 11) < 1)] = colors[2 if lit else 1]
+    front = arch(0, JAMB)[0]
+    image[front] = colors[5]
+    toward = 1 if lit else -1
+    image[front & ~np.roll(front, (-1, -toward), (0, 1))] = colors[4]
+    image[front & ~np.roll(front, (1, 1), (0, 1))] = colors[6]
+    # Dentro do vão se vê a grossura do lado de lá, e depois o vidro.
+    hole = arch()[0]
+    image[hole] = colors[2 if lit else 3]
+    glass, over, up = arch(SUNK)
+    glass &= hole
+    bars = (np.abs(over) < 0.55) | (np.abs(up - tall * 0.32) < 0.55) | (np.abs(up - tall * 0.64) < 0.55)
+    # O brilho corta o vidro na diagonal, e a lua o deixa mais claro perto da ponta.
+    shine = np.mod(x * toward + y, 13) < 4
+    tone = 2 + (up > tall * 0.30) + (up > tall * 0.62) + shine
     image[glass, :3] = np.array(palette.ramp("frost"), np.uint8)[np.clip(tone, 0, 5).astype(int)][glass]
-    image[glass, 3] = 255
-    image[glass & lead] = (*palette.ramp(ramp)[0], 255)
-    _set_in_stone(image, 3.4, ramp)
-    sill = (up <= 0) & (up > -2) & (np.abs(off) < half + 4)
-    image[sill] = (*palette.ramp(ramp)[5], 255)
-    image[sill & (up > -1)] = (*palette.ramp(ramp)[6], 255)
+    image[glass & bars] = colors[0]
+    image[hole & ~arch(0, -0.9)[0] & ~glass] = colors[1]
     return fx.outline(image)
 
 
