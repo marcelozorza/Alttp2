@@ -57,6 +57,7 @@ func _run() -> void:
 	await _check_cancel_button()
 	await _check_lost_pad()
 	await _check_held_sword()
+	await _check_held_sound()
 	await _check_defeat()
 	await _check_seed()
 	await _check_hints()
@@ -296,6 +297,33 @@ func _check_held_sword() -> void:
 	await _pad(JOY_BUTTON_START)
 	_expect("o botão solto na pausa desfaz a carga", not _player.sword.is_charging())
 	_expect("e nenhum golpe sai", not get_tree().paused and not _player.sword.is_out())
+
+
+## O som do jogo para com a pausa e segue de onde parou, e o do menu toca por cima dela.
+func _check_held_sound() -> void:
+	await _open_temple()
+	Sfx.play(&"explosion")
+	var boom := _voice_of(&"explosion")
+	for key: Key in [KEY_ESCAPE, KEY_TAB]:
+		var what := "pausa" if key == KEY_ESCAPE else "menu de itens"
+		await _key(key)
+		_expect("%s: a explosão espera" % what, get_tree().paused and boom.stream_paused)
+		var loud := func(voice: AudioStreamPlayer) -> bool: return voice.playing
+		_expect("%s: o som do menu toca" % what, Sfx.get_children().any(loud))
+		await _key(key)
+		_expect("%s: fechada, a explosão segue" % what, not boom.stream_paused and boom.playing)
+		_expect("%s: e é a mesma" % what, boom == _voice_of(&"explosion"))
+	await _key(KEY_ESCAPE)
+	Flow.restart_scene(get_tree())
+	_expect("quem sai da pausa não ouve o resto", not boom.stream_paused and not boom.playing)
+	await _frames(CHANGE)
+
+
+func _voice_of(sound: StringName) -> AudioStreamPlayer:
+	for voice: AudioStreamPlayer in Sfx.get_children():
+		if voice.get("sound") == sound:
+			return voice
+	return null
 
 
 ## O volume fica num arquivo fora da partida salva e volta ao abrir o jogo. Arquivo
