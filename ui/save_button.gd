@@ -14,8 +14,9 @@ const FAILED := "Não salvou"
 const LINE_GAP := -4
 
 
-static func make(small := false) -> Button:
-	var button := MenuKit.button(TEXT, func() -> void: pass, small)
+static func make(small := false, text := TEXT) -> Button:
+	var button := MenuKit.button(text, func() -> void: pass, small)
+	button.set_meta(&"text", text)
 	button.add_theme_constant_override("line_spacing", LINE_GAP)
 	button.set_meta(&"font", button.get_theme_font(&"font"))
 	button.pressed.connect(_press.bind(button))
@@ -25,7 +26,7 @@ static func make(small := false) -> Button:
 
 ## Volta a oferecer, ao abrir de novo a tela em que ele está.
 static func reset(button: Button) -> void:
-	_say(button, TEXT)
+	_say(button, button.get_meta(&"text"))
 
 
 static func is_asking(button: Button) -> bool:
