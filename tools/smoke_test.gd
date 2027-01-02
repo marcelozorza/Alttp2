@@ -41,12 +41,13 @@ const ACTIONS := [
 ]
 
 
-## Select (Back no controle de Xbox) abre o menu de itens e para o jogo. O
-## cursor começa na bomba, um passo à direita vai à chama, e apertar X (Y no
+## Select (Back no controle de Xbox) abre o menu de itens e para o jogo. Sem item
+## novo, o cursor começa na bomba, um passo à direita vai à chama, e apertar X (Y no
 ## controle de Xbox) põe a chama no X: a bomba, que estava no X, passa ao Y,
 ## onde estava a chama. Select fecha, e o jogo novo volta aos botões de antes.
 func _check_item_menu(chapter: Chapter) -> void:
 	var menu: ItemMenu = chapter.get_node("ItemMenu")
+	Loadout.mark_seen(chapter.player().has_tool)
 	await _joy(JOY_BUTTON_BACK)
 	print("ITENS: menu aberto %s, jogo parado %s" % [menu.visible, get_tree().paused])
 	await _joy(JOY_BUTTON_DPAD_RIGHT)

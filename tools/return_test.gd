@@ -322,6 +322,7 @@ func _check_old_map() -> void:
 		var fresh := _portrait()
 		await _solve(2)
 		var before := _portrait()
+		var rooms := _chapter.rooms
 		await _leave()
 		var state: Dictionary = Progress.dungeons[number]
 		for key: String in ["cleared", "visited"]:
@@ -329,6 +330,7 @@ func _check_old_map() -> void:
 			for room: Rect2i in state[key]:
 				smaller[room.grow_side(SIDE_TOP, -2)] = state[key][room]
 			state[key] = smaller
+		_move_trigger(state["mechanisms"]["held"], rooms)
 		state["map"] = marks[0]
 		await _enter(number)
 		_compare_kept("%s, de um mapa de antes" % _name(), before, fresh)
@@ -340,6 +342,16 @@ func _check_old_map() -> void:
 			"%s, de um mapa que não vale mais: recomeça" % _name(),
 			recleared == fresh["salas limpas"] and recleared != before["salas limpas"]
 		)
+
+
+## O primeiro mecanismo ligado de vez ficava duas casas mais para o meio da sala.
+func _move_trigger(held: Dictionary, rooms: ChapterRooms) -> void:
+	if held.is_empty():
+		return
+	var place: Vector2 = held.keys()[0]
+	held.erase(place)
+	var middle := rooms.pixels(rooms.of_point(place)).get_center()
+	held[place.move_toward(middle, 2.0 * TILE)] = true
 
 
 # --- Derrota que mantém a dungeon -----------------------------------------

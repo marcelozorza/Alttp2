@@ -110,7 +110,7 @@ func _finish(summary: String) -> void:
 
 
 func _delete_save() -> void:
-	for path: String in [SaveGame.path, KeyBindings.path]:
+	for path: String in [SaveGame.path, SaveGame.path + SaveGame.OLD, KeyBindings.path]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 

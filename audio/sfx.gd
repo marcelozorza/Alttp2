@@ -337,6 +337,7 @@ func play(sound: StringName, source: Node2D = null, size := Vector2.ZERO) -> voi
 	voice.bus = bus
 	voice.volume_db = volume
 	voice.pitch_scale = 1.0 + _pitch.randf_range(-spread, spread)
+	voice.stream_paused = false
 	voice.play()
 
 
@@ -355,6 +356,21 @@ func hush(sound: StringName) -> void:
 			voice.stop()
 
 
+## Para os sons do jogo com a pausa e os retoma de onde pararam: o pavio queimava até o fim com
+## a tela parada, e a bomba voltava muda. Os dos menus, que começam depois, tocam.
+func set_paused(paused: bool) -> void:
+	for voice: Voice in _voices:
+		voice.stream_paused = paused and (voice.playing or voice.stream_paused)
+
+
+## Esquece os sons parados: quem sai da partida pela pausa não ouve o resto deles na outra tela.
+func drop_paused() -> void:
+	for voice: Voice in _voices:
+		if voice.stream_paused:
+			voice.stop()
+			voice.stream_paused = false
+
+
 func _next_take(sound: StringName) -> AudioStream:
 	var takes: Array = _streams[sound]
 	var turn: int = _turns.get(sound, 0)
@@ -363,14 +379,14 @@ func _next_take(sound: StringName) -> AudioStream:
 
 
 ## A voz que já toca este som neste tick, a primeira livre ou, com todas ocupadas, a que
-## começou primeiro.
+## começou primeiro. A parada pela pausa não está livre.
 func _voice_for(sound: StringName, now: int) -> Voice:
 	var idle: Voice = null
 	var oldest := _voices[0]
 	for voice: Voice in _voices:
 		if voice.sound == sound and voice.tick == now:
 			return voice
-		if not idle and not voice.playing:
+		if not idle and not voice.playing and not voice.stream_paused:
 			idle = voice
 		if voice.tick < oldest.tick:
 			oldest = voice

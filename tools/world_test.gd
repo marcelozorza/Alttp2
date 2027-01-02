@@ -92,6 +92,8 @@ func _run() -> void:
 	await _check_edges()
 	await _check_camera()
 	await _check_signs()
+	await _check_names()
+	await _check_leash()
 	await _check_return()
 	await _check_shut_save()
 	await _check_held_way()
@@ -382,6 +384,30 @@ func _check_signs() -> void:
 				return plate.bare and plate.text == entry[1] and plate.get("_shown") > 0
 		)
 		_expect("a placa de madeira %s diz para onde a seta aponta" % cell, read)
+
+
+## Entre duas entradas vizinhas, o nome no alto é o da mais próxima.
+func _check_names() -> void:
+	var near_tower: DungeonEntrance
+	for entrance: DungeonEntrance in _scene().get("_entrances"):
+		if entrance.chapter == 6:
+			near_tower = entrance
+	await _place(near_tower.global_position + Vector2(-48.0, -58.0))
+	var told := DungeonEntrance.name_near(_player)
+	_expect("ao lado da torre, o nome é o dela (%s)" % told, told == ChapterData.name_of(6))
+
+
+## Lançada por trás da casa dele, a guia se ordena antes dela, que a tapa.
+func _check_leash() -> void:
+	var home: HomeEntrance = _scene().get("_home")
+	await _place(home.global_position + Vector2(-100.0, -60.0), Vector2.RIGHT)
+	var leash := Leash.launch(_player)
+	await _frames(8)
+	var ordered := leash.z_index == 0 and not leash.top_level
+	var behind := leash.global_position.y < home.global_position.y
+	_expect("a guia passa por trás dos prédios", ordered and behind)
+	while is_instance_valid(leash):
+		await _frames(1)
 
 
 ## Verdadeiro na casa em que há parede, pela física.

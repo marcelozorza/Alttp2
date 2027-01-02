@@ -15,8 +15,14 @@ extends CanvasLayer
 ## Não abre enquanto outra tela, como a de fim, a de derrota ou a de mapa,
 ## estiver com o jogo parado, nem com o personagem sem vida, para a tela de
 ## derrota poder aparecer.
+##
+## Abre sozinha se o controle cai, pelo cabo ou pela pilha, ou se a janela perde o foco
+## (2027-01-01): o jogo seguia, e o Giorgino apanhava sem ninguém para o tirar dali.
 
 const PAUSE := "Pausa"
+## O A do SNES cancela nos menus e é botão de item no jogo. A pausa espera passar o tick em que
+## esse aperto vale, senão fechá-la com ele usava o item.
+const CANCEL_TICKS := 2
 
 ## Ligado, sair leva sempre ao menu de título.
 @export var exit_to_title := false
@@ -53,6 +59,12 @@ func _ready() -> void:
 	_extra = OptionsRows.make(_show_options.bind(false), MenuKit.MIN_WIDTH)
 	for button: Button in _main + _extra:
 		column.add_child(button)
+	Input.joy_connection_changed.connect(_on_pad_changed)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		_pause_game()
 
 
 ## Aberto, antes dos botões: o Start do controle também confirma nos menus, e com o cursor em
@@ -72,21 +84,50 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Depois dos botões: o que pergunta usa o cancelar para desistir, e a pausa segue aberta.
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and not visible and MenuKit.can_open(get_tree()):
-		var map_screen := _map_screen()
-		if map_screen:
-			get_tree().paused = true
-			Music.set_paused(true)
-			map_screen.open(self)
-		else:
-			open()
+	if event.is_action_pressed("pause") and _pause_game():
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and (visible or _is_map_open()):
+		get_viewport().set_input_as_handled()
+		_cancel()
+
+
+func _on_pad_changed(_device: int, connected: bool) -> void:
+	if not connected:
+		_pause_game()
+
+
+## Abre a pausa, com o mapa ao lado onde há um, se ela puder abrir agora.
+func _pause_game() -> bool:
+	if visible or not MenuKit.can_open(get_tree()):
+		return false
+	var map_screen := _map_screen()
+	if map_screen:
+		get_tree().paused = true
+		Music.set_paused(true)
+		Sfx.set_paused(true)
+		map_screen.open(self)
+	else:
+		open()
+	return true
+
+
+## Fecha esta tela ou a do mapa, a que estiver aberta.
+func _cancel() -> void:
+	Sfx.play(&"menu_close")
+	for _i: int in CANCEL_TICKS:
+		await get_tree().physics_frame
+	if visible:
+		resume()
+	elif _is_map_open():
+		_map_screen().close()
 
 
 func open() -> void:
 	get_tree().paused = true
 	Music.set_paused(true)
+	Sfx.set_paused(true)
 	visible = true
 	_played.text = played_text(get_tree())
 	Sfx.play(&"menu_confirm")
@@ -119,9 +160,15 @@ func _map_screen() -> MapScreen:
 	return get_tree().get_first_node_in_group("map_screen") as MapScreen
 
 
+func _is_map_open() -> bool:
+	var map_screen := _map_screen()
+	return map_screen != null and map_screen.visible
+
+
 func resume() -> void:
 	visible = false
 	Music.set_paused(false)
+	Sfx.set_paused(false)
 	get_tree().paused = false
 
 

@@ -231,6 +231,12 @@ func swing_tick() -> int:
 	return _elapsed()
 
 
+## O botão solto com a pausa ou o menu de itens aberto desfaz a carga: o giro saía ao voltar.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_UNPAUSED and not Input.is_action_pressed("attack"):
+		_hold_tick = NEVER
+
+
 func _physics_process(_delta: float) -> void:
 	if _elapsed() <= _ticks:
 		_apply_hits()

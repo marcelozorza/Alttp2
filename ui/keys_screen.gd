@@ -110,13 +110,12 @@ func _on_waiting(event: InputEvent) -> void:
 	if event is InputEventMouseButton or event is InputEventMouseMotion:
 		return
 	get_viewport().set_input_as_handled()
+	# O controle não tem tecla a dar, e qualquer botão dele desiste. Nenhum desistia, e quem
+	# entrava aqui sem um teclado por perto não saía mais.
+	if event is InputEventJoypadButton and event.is_pressed():
+		_stop(KEY_ESCAPE)
 	var key := event as InputEventKey
-	if key == null:
-		# No controle, o B desiste.
-		if event.is_action_pressed(&"ui_cancel"):
-			_stop(KEY_ESCAPE)
-		return
-	if key.pressed and not key.echo:
+	if key and key.pressed and not key.echo:
 		_stop(key.physical_keycode)
 
 
