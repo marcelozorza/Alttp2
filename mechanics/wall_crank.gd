@@ -64,9 +64,12 @@ static func all(near: Node) -> Array[Node]:
 	return near.get_tree().get_nodes_in_group(GROUP)
 
 
-## A toupeira cava: as que restam funcionam, e, sem nenhuma, as três voltam.
+## A toupeira cava: as que restam funcionam, e, sem nenhuma, as três voltam. Com uma girando, a
+## pedra já vem, e nenhuma se arma: é o puxão dado no fim da patada.
 static func arm(near: Node) -> void:
 	var cranks := all(near)
+	if cranks.any(func(crank: WallCrank) -> bool: return crank._state == State.TURNING):
+		return
 	var spent := cranks.all(func(crank: WallCrank) -> bool: return crank._state == State.SPENT)
 	for crank: WallCrank in cranks:
 		crank._armed = true
@@ -84,7 +87,7 @@ static func lock_all(near: Node) -> void:
 ## Um fio de centelhas de um ponto a cada manivela pronta, que se acende: é ali.
 static func point_from(near: Node2D, from: Vector2) -> void:
 	for crank: WallCrank in all(near):
-		if crank._state == State.READY:
+		if crank._state == State.READY and crank._armed:
 			SparkThread.run(near, from, crank.heart(), &"torch")
 			Lighting.flash(crank.heart(), LIGHT)
 
