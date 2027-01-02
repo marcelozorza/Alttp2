@@ -175,16 +175,44 @@ func solved() -> Dictionary:
 
 ## Repõe, sem som, o que ficou resolvido (ver solved).
 func restore(state: Dictionary) -> void:
+	_hold_at(state["held"].keys())
 	for key: Array in _triggers:
-		var triggers: Array = _triggers[key]
-		for trigger: RoomTrigger in triggers:
-			if state["held"].has(trigger.position):
-				trigger.hold()
 		_count_lit(key[0], key[1], true)
-		if triggers.all(func(trigger: RoomTrigger) -> bool: return trigger.held):
+		if _triggers[key].all(func(trigger: RoomTrigger) -> bool: return trigger.held):
 			_set_open(key[0], key[1], true, true)
 	for room: Rect2i in state["crystals"]:
 		_set_bells(room, state["crystals"][room])
+
+
+## Liga de vez o que estava ligado em cada lugar guardado. Num mapa de antes que ainda vale, um
+## deles pode ter mudado de casa (o guizo da VII, em 2027-01-01): liga o mais perto dos que sobram
+## na mesma sala, para a porta que ele abriu não aparecer fechada.
+func _hold_at(places: Array) -> void:
+	var left: Array = []
+	for triggers: Array in _triggers.values():
+		left.append_array(triggers)
+	var moved: Array = []
+	for place: Vector2 in places:
+		var at := left.find_custom(
+			func(trigger: RoomTrigger) -> bool: return trigger.position == place
+		)
+		if at < 0:
+			moved.append(place)
+		else:
+			(left.pop_at(at) as RoomTrigger).hold()
+	for place: Vector2 in moved:
+		var near := left.filter(
+			func(trigger: RoomTrigger) -> bool:
+				return _rooms.of_point(trigger.position) == _rooms.of_point(place)
+		)
+		near.sort_custom(
+			func(a: RoomTrigger, b: RoomTrigger) -> bool:
+				var gap := a.position.distance_squared_to(place)
+				return gap < b.position.distance_squared_to(place)
+		)
+		if near:
+			left.erase(near[0])
+			(near[0] as RoomTrigger).hold()
 
 
 ## O personagem está do lado de fora da arena trancada: entrou pulando, caiu num
