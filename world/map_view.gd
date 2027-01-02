@@ -305,10 +305,7 @@ func seal(place: Rect2i, shut: bool) -> void:
 func reshape(cells: Array[Vector2i], gone: bool) -> void:
 	var room := rooms.of_cell(cells[0])
 	for cell: Vector2i in cells:
-		if gone:
-			map.drop(cell)
-		else:
-			map.mend(cell)
+		map.reshape(cell, gone)
 		_shape.seal(Rect2i(cell, Vector2i.ONE), false)
 	if _pits.has(room):
 		_pits[room].spread_to(map, room)

@@ -34,8 +34,8 @@ extends Node2D
 ## buraco de água (flood) até se refazer (dry). Quem cai nele volta à casa firme mais perto, e não
 ## à última em que pisou, que seria a mesma do buraco, e volta congelado.
 ##
-## O chão que a gárgula derruba (world/floor_crater.gd, 2027-01-02) abre um buraco comum (drop) até
-## a luta recomeçar (mend). Ali também se volta à casa firme mais perto, se a última em que o
+## O chão que a gárgula derruba (world/floor_crater.gd, 2027-01-02) abre um buraco comum até a
+## luta recomeçar (reshape). Ali também se volta à casa firme mais perto, se a última em que o
 ## Giorgino pisou caiu junto.
 ##
 ## Um só nó por capítulo, criado só quando o mapa tem buraco ou gelo.
@@ -97,16 +97,13 @@ func dry(cell: Vector2i) -> void:
 	_close(cell)
 
 
-## Derruba o chão desta casa.
-func drop(cell: Vector2i) -> void:
-	_map.drop(cell)
-	_open(cell)
-
-
-## Refaz o chão desta casa, se ele caiu.
-func mend(cell: Vector2i) -> void:
-	_map.mend(cell)
-	_close(cell)
+## Derruba o chão desta casa (gone) ou o refaz, se ele caiu.
+func reshape(cell: Vector2i, gone: bool) -> void:
+	_map.reshape(cell, gone)
+	if gone:
+		_open(cell)
+	else:
+		_close(cell)
 
 
 func _open(cell: Vector2i) -> void:

@@ -170,7 +170,7 @@ func _ready() -> void:
 	add_child(mechanisms.reveal)
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
-	_map_view.map = map.to_draw()
+	_map_view.map = ChapterMap.drawn_from(map)
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes, _map_view.theme)
@@ -340,10 +340,7 @@ func holes() -> HoleField:
 ## O chão destas casas, todas de uma sala, cai (gone) ou se refaz, no jogo e no desenho.
 func reshape_floor(cells: Array[Vector2i], gone: bool) -> void:
 	for cell: Vector2i in cells:
-		if gone:
-			_holes.drop(cell)
-		else:
-			_holes.mend(cell)
+		_holes.reshape(cell, gone)
 	_map_view.reshape(cells, gone)
 
 

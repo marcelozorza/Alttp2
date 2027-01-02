@@ -131,19 +131,20 @@ func _init(rows: Array, blocks: Dictionary) -> void:
 
 ## O mapa de quem desenha: as paredes soltas no meio do chão viram colunas, que no
 ## jogo seguem sendo parede, e a casa de quem nasce no meio do lago é de gelo.
-func to_draw() -> ChapterMap:
-	var rows := _rows.duplicate()
-	for cell: Vector2i in iced_cells():
+static func drawn_from(map: ChapterMap) -> ChapterMap:
+	var rows := map._rows.duplicate()
+	var iced := map.iced_cells()
+	for cell: Vector2i in iced:
 		rows[cell.y][cell.x] = MapLegend.ICE
-	for wall: Rect2i in runs_of(find_all("#")):
-		if wall.size.x <= PILLARS_ABREAST and _stands_free(wall):
+	for wall: Rect2i in runs_of(map.find_all("#")):
+		if wall.size.x <= PILLARS_ABREAST and map._stands_free(wall):
 			for cell: Vector2i in cells_in(wall):
 				rows[cell.y][cell.x] = PILLAR
-	var drawn := ChapterMap.new(rows, _blocks)
-	drawn.railed = railed
-	drawn.goal = goal
-	for cell: Vector2i in iced_cells():
-		drawn.used_ice[cell] = tile(cell) != MapLegend.ICE
+	var drawn := ChapterMap.new(rows, map._blocks)
+	drawn.railed = map.railed
+	drawn.goal = map.goal
+	for cell: Vector2i in iced:
+		drawn.used_ice[cell] = map.tile(cell) != MapLegend.ICE
 	return drawn
 
 
@@ -270,21 +271,15 @@ func is_face(cell: Vector2i) -> bool:
 	return is_wall(cell) and is_inside(below) and block_at(below) not in BREAKABLE
 
 
-## O chão desta casa cai.
-func drop(cell: Vector2i) -> void:
-	if not fallen.has(cell):
+## O chão desta casa cai (gone) ou volta a ser o que era.
+func reshape(cell: Vector2i, gone: bool) -> void:
+	if fallen.has(cell) == gone:
+		return
+	var character := MapLegend.HOLE if gone else fallen[cell]
+	if gone:
 		fallen[cell] = tile(cell)
-		_write(cell, MapLegend.HOLE)
-
-
-## O chão desta casa volta a ser o que era.
-func mend(cell: Vector2i) -> void:
-	if fallen.has(cell):
-		_write(cell, fallen[cell])
+	else:
 		fallen.erase(cell)
-
-
-func _write(cell: Vector2i, character: String) -> void:
 	_rows[cell.y][cell.x] = character
 	_tiles[cell] = character
 	_places.clear()
