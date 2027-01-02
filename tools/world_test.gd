@@ -386,14 +386,15 @@ func _check_signs() -> void:
 		_expect("a placa de madeira %s diz para onde a seta aponta" % cell, read)
 
 
-## Entre duas entradas vizinhas, o nome no alto é o da mais próxima.
+## Entre duas entradas vizinhas, o nome no alto é o da mais próxima. A entrada vai sem o tipo dela:
+## com DungeonEntrance escrito aqui, o Godot não solta os scripts ao fechar e acusa erro.
 func _check_names() -> void:
-	var near_tower: DungeonEntrance
-	for entrance: DungeonEntrance in _scene().get("_entrances"):
-		if entrance.chapter == 6:
+	var near_tower: Node2D
+	for entrance: Node2D in _scene().get("_entrances"):
+		if entrance.get("chapter") == 6:
 			near_tower = entrance
 	await _place(near_tower.global_position + Vector2(-48.0, -58.0))
-	var told := DungeonEntrance.name_near(_player)
+	var told: String = near_tower.call("name_near", _player)
 	_expect("ao lado da torre, o nome é o dela (%s)" % told, told == ChapterData.name_of(6))
 
 
