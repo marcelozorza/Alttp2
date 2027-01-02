@@ -64,6 +64,13 @@ func _ready() -> void:
 	Music.prepare(LULLABY)
 
 
+## Quem sai dormindo, pelo menu da pausa, devolve a faixa: a tela inicial toca a mesma da casa, e
+## sem isto a canção de ninar seguia nela e na casa de volta, com ele já acordado.
+func _exit_tree() -> void:
+	if is_asleep():
+		Music.resume()
+
+
 ## Se ele está na cama, pulando para dentro, dormindo ou saindo.
 func is_asleep() -> bool:
 	return _phase != Phase.AWAKE
