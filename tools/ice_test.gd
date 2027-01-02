@@ -31,7 +31,6 @@ func _run() -> void:
 			continue
 		RunSettings.chapter = number
 		await _open_chapter(data)
-		# A faixa estreita da sala da bomba soprada, na Torre, não tem onde pular duas vezes.
 		if _middle_of_lake() != ChapterMap.NO_CELL:
 			lakes.append(number)
 			await _check_dungeon()
@@ -44,6 +43,9 @@ func _run() -> void:
 func _check_dungeon() -> void:
 	_remove_enemies()
 	_name = ChapterData.name_of(_chapter.data.number)
+	if not (_chapter.get_node("MapView") as MapView).theme.ice_breaks:
+		await _check_solid(_middle_of_lake())
+		return
 	_cracks = _in_chapter(IceCracks)[0]
 	_holes = _chapter.holes()
 	_player.restore(Item.bits([Item.Id.SPRING, Item.Id.EARS]), LIFE)
@@ -55,6 +57,21 @@ func _check_dungeon() -> void:
 	await _check_open_hole(cell)
 	await _check_mend(cell)
 	await _check_shores()
+
+
+## No moinho o gelo fica sobre as tábuas, e três pulos na mesma casa não fazem nada.
+func _check_solid(cell: Vector2i) -> void:
+	_player.restore(Item.bits([Item.Id.SPRING]), LIFE)
+	Loadout.assign(JUMP, Item.Id.SPRING)
+	for lap: int in 3:
+		await _go(cell)
+		await _jump()
+		await _frames(4)
+	_expect("%s: o gelo sobre a madeira não racha" % _name, _in_chapter(IceCracks).is_empty())
+	_expect(
+		"%s: três pulos na mesma casa, e ele segue no chão" % _name,
+		not _falling() and _chapter.map.iced_cells().has(_here())
+	)
 
 
 ## Uma casa com gelo em volta, até duas casas para cada lado, fora do vento.

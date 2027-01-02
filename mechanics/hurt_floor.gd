@@ -16,6 +16,8 @@ const DAMAGE := 1
 const MARGINS := {&"nails": 9, &"briar": 24}
 ## Temas de floresta, com o espinheiro. Nos outros, a cama de pregos.
 const BRIAR_THEMES: Array[String] = ["moss"]
+## O som de cada tipo, por cima do ganido do dano: diz de onde veio a dor.
+const SOUNDS := {&"nails": &"nail_prick", &"briar": &"thorn_prick"}
 
 ## Casas do chão que machuca, as chaves de um dicionário de Vector2i.
 var cells := {}
@@ -56,8 +58,21 @@ func _physics_process(_delta: float) -> void:
 	var player := Player.find(get_tree())
 	if not player or player.is_floating() or player.is_dead():
 		return
-	if cells.has(ChapterMap.cell_of(player.global_position)):
-		player.take_hit(DAMAGE, Vector2.ZERO)
+	var cell := ChapterMap.cell_of(player.global_position)
+	if not cells.has(cell):
+		return
+	var before := player.health
+	player.take_hit(DAMAGE, Vector2.ZERO)
+	if player.health < before:
+		Sfx.play(SOUNDS[kind_at(cell)], player)
+
+
+## O tipo do trecho que tem a casa.
+func kind_at(cell: Vector2i) -> StringName:
+	for place: Rect2i in _kinds:
+		if place.has_point(cell):
+			return _kinds[place]
+	return &"nails"
 
 
 func _draw() -> void:

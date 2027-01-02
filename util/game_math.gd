@@ -10,6 +10,12 @@ static func snap_8(vector: Vector2) -> Vector2:
 	return Vector2(roundf(cos(angle)), roundf(sin(angle))).normalized()
 
 
+## A direção de um vetor, para empurrar quem apanha para longe. Sem vetor (os dois no mesmo
+## ponto), vale a de fallback, para baixo se não for dada.
+static func away(vector: Vector2, fallback := Vector2.DOWN) -> Vector2:
+	return vector.normalized() if vector != Vector2.ZERO else fallback
+
+
 ## Reduz um vetor à direção reta mais perto dele, uma das 4.
 static func snap_4(vector: Vector2) -> Vector2:
 	if absf(vector.x) >= absf(vector.y):

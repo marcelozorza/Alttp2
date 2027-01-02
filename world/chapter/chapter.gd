@@ -170,7 +170,7 @@ func _ready() -> void:
 	add_child(mechanisms.reveal)
 	_load_waves()
 	_builder = MechanismBuilder.new(self, _switches, _objects)
-	_map_view.map = map.to_draw()
+	_map_view.map = ChapterMap.drawn_from(map)
 	_map_view.rooms = rooms
 	_map_view.theme = DungeonTheme.for_chapter(data.number)
 	_map_view.room_themes = DungeonTheme.for_rooms(data.room_themes, _map_view.theme)
@@ -335,6 +335,13 @@ func chests() -> Array[Chest]:
 ## Os buracos do mapa, ou null se ele não tem nenhum nem gelo que quebre.
 func holes() -> HoleField:
 	return _holes
+
+
+## O chão destas casas, todas de uma sala, cai (gone) ou se refaz, no jogo e no desenho.
+func reshape_floor(cells: Array[Vector2i], gone: bool) -> void:
+	for cell: Vector2i in cells:
+		_holes.reshape(cell, gone)
+	_map_view.reshape(cells, gone)
 
 
 ## Caixotes ainda inteiros.
@@ -827,13 +834,25 @@ func _bone_sure_health() -> int:
 	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
-## A relíquia salta de onde o chefe caiu até o meio da sala.
+## A relíquia salta de onde o chefe caiu até o meio da sala, ou até o chão firme mais perto dele,
+## se ele caiu.
 func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 	var relic := Relic.new()
 	relic.position = rooms.pixels(room).get_center()
+	if map.fallen.has(ChapterMap.cell_of(relic.position)):
+		relic.position = _firm_near(room, relic.position)
 	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)
 	_objects.add_child(relic)
+
+
+func _firm_near(room: Rect2i, point: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for cell: Vector2i in ChapterMap.cells_in(room).filter(map.is_clear):
+		var middle := ChapterMap.center_of(cell)
+		if middle.distance_to(point) < best.distance_to(point):
+			best = middle
+	return best
 
 
 func _finish() -> void:

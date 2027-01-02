@@ -5,19 +5,22 @@ extends PlayTest
 ##     godot --headless --fixed-fps 60 --path . res://tools/plate_test.tscn
 ##
 ## Marcelo, em 2026-12-26: "tem que ser de forma que só com o ventilador ajudando a pessoa
-## consegue". Em cada sala, o Giorgino pisa no botão e corre até a grade só pelos botões, duas
-## vezes. Com o vento, pelo caminho reto de quem joga, ele passa e sobra tempo. Com os
-## ventiladores parados, pelo caminho mais curto que existe, ele encontra a grade fechada. E o
-## frisbee, lançado de adiante, não liga o botão, que assim não dá vantagem. No fim, acende as
-## três piras da forja da II, a volta mais longa do jogo, e confere que sobra tempo para errar um
-## pouco. Não muda nada no projeto.
+## consegue". Em cada sala, o Giorgino pisa no botão e corre até a grade só pelos botões. Com o
+## vento, pelo caminho reto de quem joga, ele passa e sobra tempo. Com os ventiladores parados, por
+## cada caminho que existe, ele encontra a grade fechada. E o frisbee, lançado de adiante, não liga
+## o botão, que assim não dá vantagem. A galeria leste da II fica fora disso: o botão dela está no
+## canto aberto da volta, e quem chega ali com o frisbee já venceu a dungeon no jogo normal.
+##
+## Na galeria leste, quem perde a corrida volta ao botão pelos dois lados, com o vento ligado e sem
+## pular: em 2027-01-02 Marcelo não conseguiu. No fim, ele acende as três piras da forja da II, a
+## volta mais longa do jogo, e sobra tempo para errar um pouco. Não muda nada no projeto.
 
 ## Quanto tem de sobrar com o vento e de faltar sem ele, em partes do tempo do botão.
 const SPARE := 0.08
 const SHORT := 0.08
-## As corridas: a dungeon, a casa do botão, os caminhos com e sem vento, em casas com fração, e de
-## onde e para onde se lança o frisbee. O primeiro caminho acaba do outro lado da grade, e o
-## segundo, na casa dela.
+## As corridas: a dungeon, a casa do botão, o caminho com o vento e os que não contam com ele, em
+## casas com fração, e de onde e para onde se lança o frisbee. O do vento acaba do outro lado da
+## grade, e os outros, na casa dela.
 const RACES := {
 	"II gruta do vento":
 	{
@@ -27,38 +30,29 @@ const RACES := {
 		[Vector2(14.4, 61.9), Vector2(32.4, 61.9), Vector2(32.4, 56.2), Vector2(16.4, 56.2)],
 		"calm":
 		[
-			Vector2(14.4, 61.9),
-			Vector2(29.5, 61.9),
-			Vector2(31.4, 60.0),
-			Vector2(31.4, 57.6),
-			Vector2(30.0, 56.2),
-			Vector2(17.9, 56.2),
+			[
+				Vector2(14.4, 61.9),
+				Vector2(29.5, 61.9),
+				Vector2(31.4, 60.0),
+				Vector2(31.4, 57.6),
+				Vector2(30.0, 56.2),
+				Vector2(17.9, 56.2),
+			]
 		],
 		"throw": [Vector2i(19, 62), Vector2.LEFT],
 	},
 	"II galeria leste":
 	{
 		"chapter": 2,
-		"plate": Vector2i(69, 44),
+		"plate": Vector2i(69, 37),
 		"windy":
-		[
-			Vector2(70.3, 43.6),
-			Vector2(70.3, 42.8),
-			Vector2(69.8, 41.5),
-			Vector2(69.8, 37.85),
-			Vector2(84.4, 37.85),
-			Vector2(84.4, 46.2),
-		],
+		[Vector2(70.2, 37.85), Vector2(84.4, 37.85), Vector2(84.9, 39.6), Vector2(84.9, 46.2)],
+		# Por cima, fora da fileira do vento, e por baixo do bloco.
 		"calm":
 		[
-			Vector2(70.4, 43.6),
-			Vector2(70.5, 38.8),
-			Vector2(71.4, 37.85),
-			Vector2(82.8, 37.85),
-			Vector2(83.6, 38.8),
-			Vector2(83.6, 45.2),
+			[Vector2(70.2, 37.6), Vector2(82.9, 37.85), Vector2(84.5, 45.2)],
+			[Vector2(70.5, 43.0), Vector2(83.6, 43.9), Vector2(84.5, 45.2)],
 		],
-		"throw": [Vector2i(69, 38), Vector2.DOWN],
 	},
 	"V ala sul":
 	{
@@ -66,9 +60,22 @@ const RACES := {
 		"plate": Vector2i(31, 53),
 		"windy":
 		[Vector2(30.4, 52.9), Vector2(12.0, 52.9), Vector2(11.4, 53.4), Vector2(6.4, 53.4)],
-		"calm": [Vector2(30.4, 52.9), Vector2(12.0, 52.9), Vector2(11.4, 53.4), Vector2(7.9, 53.4)],
+		"calm":
+		[[Vector2(30.4, 52.9), Vector2(12.0, 52.9), Vector2(11.4, 53.4), Vector2(7.9, 53.4)]],
 		"throw": [Vector2i(25, 53), Vector2.RIGHT],
 	},
+}
+
+## A galeria leste, para quem perdeu a corrida: a casa da frente da grade e os caminhos dali até o
+## botão, e quantos ticks a volta pode levar.
+const RETRY := {
+	"from": Vector2i(84, 44),
+	"ways":
+	{
+		"por baixo": [Vector2(71.0, 43.6), Vector2(69.5, 42.0), Vector2(69.5, 37.6)],
+		"por cima": [Vector2(83.5, 42.0), Vector2(83.5, 37.4), Vector2(69.6, 37.4)],
+	},
+	"limit": 300,
 }
 
 ## A volta pelas piras da forja: os caminhos, em casas com fração, e para onde ele solta a chama no
@@ -93,6 +100,7 @@ func _run() -> void:
 			await _start(chapter)
 		await _check(title, race)
 	await _start(2)
+	await _check_retry()
 	await _check_forge()
 	await _finish_checks("PLACA")
 
@@ -121,10 +129,13 @@ func _check(title: String, race: Dictionary) -> void:
 
 	for fan: Fan in fans:
 		fan.set_active(false)
-	spare = await _race(race["plate"], race["calm"], plate)
-	print("  %s: sem o vento faltam %.2f s" % [title, -spare / 60.0])
-	_expect("%s: sem o vento, a grade fecha antes" % title, spare <= -time * SHORT)
+	for way: Array in race["calm"]:
+		spare = await _race(race["plate"], way, plate)
+		print("  %s: sem o vento faltam %.2f s" % [title, -spare / 60.0])
+		_expect("%s: sem o vento, a grade fecha antes" % title, spare <= -time * SHORT)
 
+	if not race.has("throw"):
+		return
 	await _go(race["throw"][0], race["throw"][1], time)
 	Boomerang.throw_from(_player)
 	var pressed := false
@@ -132,6 +143,22 @@ func _check(title: String, race: Dictionary) -> void:
 		await _frames(1)
 		pressed = pressed or plate.active
 	_expect("%s: o frisbee não liga o botão de adiante" % title, not pressed)
+
+
+## Da frente da grade fechada, ele volta ao botão sem pular, com os ventiladores soprando.
+func _check_retry() -> void:
+	var plate := (
+		_in_chapter(TimedPlate).filter(_is_at.bind(RACES["II galeria leste"]["plate"]))[0]
+		as TimedPlate
+	)
+	for way: String in RETRY["ways"]:
+		await _go(RETRY["from"], Vector2.LEFT, GameMath.ticks(plate.hold_time))
+		var ticks := await _run_through(RETRY["ways"][way], RETRY["limit"])
+		print("  II galeria leste: a volta %s leva %.2f s" % [way, ticks / 60.0])
+		_expect(
+			"II galeria leste: volta ao botão %s, andando" % way,
+			ticks < RETRY["limit"] and plate.active
+		)
 
 
 func _is_at(node: Node2D, cell: Vector2i) -> bool:

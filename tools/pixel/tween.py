@@ -5,6 +5,10 @@ transformações na mesma ordem: a do tronco, a da cabeça, a do martelo na mão
 pose do meio põe cada transformação entre as duas, e o que está dentro dela vai
 junto, inteiro. O que muda de lugar dentro dela, como a mão, faz o caminho reto, e
 o que está encostado num membro, como a mão no braço e a pele na asa, vai com ele.
+
+Quem segura alguma coisa com as duas mãos não aguenta esse caminho: cada peça vai por
+um, e a mão solta o cabo. A pose dele é contada em números (posed), e a do meio se
+monta de novo com os números do meio.
 """
 
 import difflib
@@ -17,11 +21,15 @@ from .sdf import CAPSULE, Model, Node, along
 # distância em que ela já não o segue.
 NEAR = 18.0
 FAR = 27.0
+NUMBER = float | int | np.ndarray
 
 
 def between(a, b, share):
     """A pose a tanto do caminho de a para b. Acima de 1, passa do ponto, e abaixo de 0,
     puxa para trás."""
+    if a.posed and b.posed:
+        build, pose = b.posed
+        return build(mixed(a.posed[1], pose, share))
     # O que só uma das duas tem, como a boca aberta, vem da que está mais perto.
     late = share >= 0.5
     source, other = (b, a) if late else (a, b)
@@ -37,6 +45,26 @@ def between(a, b, share):
     for own, twin in zip(source.airs, other.airs):
         out.airs.append(passage.air(own, twin, 0.5 * share))
     return out
+
+
+def posed(build, pose):
+    """O modelo que build monta com os números de pose, e que por eles se refaz no meio de uma
+    passagem: o braço dobra outra vez, no comprimento que tem."""
+    model = build(pose)
+    model.posed = build, pose
+    return model
+
+
+def mixed(a, b, share):
+    """A tanto do caminho de uma pose à outra, em números. O que não é número vem da mais perto."""
+    if isinstance(a, dict):
+        return {part: mixed(each, b[part], share) for part, each in a.items()}
+    if isinstance(a, tuple | list) and isinstance(b, tuple | list) and len(a) == len(b):
+        between = [mixed(x, y, share) for x, y in zip(a, b)]
+        return type(a)(*between) if hasattr(a, "_fields") else type(a)(between)
+    if isinstance(a, NUMBER) and isinstance(b, NUMBER) and not isinstance(a, bool):
+        return a + (b - a) * share
+    return b if share > 0.5 else a
 
 
 class _Passage:

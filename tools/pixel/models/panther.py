@@ -11,7 +11,8 @@ import numpy as np
 
 from ..sdf import Material
 from ..snap import Snap, sweep, tremble
-from .common import aim, figure, fur, joint, moment, screen_way, seen_at
+from ..tween import posed
+from .common import aim, figure, fur, joint, moment, reached, rotation, screen_way, seen_at
 from .hound import FANG, TONGUE, Coat, _back_leg, _front_leg
 
 TAU = math.tau
@@ -181,9 +182,12 @@ def _pose(clip, t, wave, yaw):
         "roll": 0.0,
         "wild": 1.0,
         "tongue": False,
-        # A pata que se arma, com as garras de fora: qual é, para onde os dedos apontam, para
-        # onde fica o dorso dela, o tamanho e quanto das garras saiu.
-        "claws": None,
+        # A pata que se arma, com as garras de fora, e como ela está: para onde os dedos apontam,
+        # para onde fica o dorso dela, o tamanho e quanto das garras saiu.
+        "lifted": None,
+        "claws": ((0, 0, 1.0), (0, 1.0, 0), 1.0, 0.0),
+        # Quantos graus a frente do corpo gira em volta da garupa.
+        "swing": 0.0,
         "blades": (0.0, 0.0),
         "tail": [(0.0, 4.0, -26.0), (3.0 + wave * 3.0, -8.0, -54.0), (8.0 + wave * 5.0, 30.0, -74.0), (12.0 + wave * 7.0, 36.0, -50.0)],
     }
@@ -302,43 +306,63 @@ SWAT = Snap(-15.0, (108.0, 84.0), sweep)
 
 
 def _swat(p, clip, t, yaw):
-    """A pata do lado direito da tela se arma no alto, com as garras de fora, e varre em volta."""
+    """A pata do lado direito da tela se arma no alto, com as garras de fora, e varre em volta. A
+    perna tem o comprimento de sempre: no aviso o peito se ergue, e no golpe a frente do corpo desce
+    e gira com ela em volta da garupa, para a pata chegar ao rastro."""
     lifted, side = (1, 1.0) if yaw < 45.0 else (0, -1.0)
-    beside = 45.0 < yaw < 135.0
+    p["lifted"] = lifted
     if clip == "snap_windup":
         # Sentada para trás, com o peito erguido e a cara para quem está colado nela.
         shake = tremble(t) * 1.6
-        p.update(rump=np.array([0, 32.0, -36.0]), chest=np.array([-side * 3.0, 48.0, 2.0]), head=np.array([-side * 9.0, 13.0, 29.0]), mouth=1.9, nod=-4.0)
-        p["paws"] = [(-17.0, 0, 27.0), (17.0, 0, 27.0), (-17.0, 0, -34.0), (17.0, 0, -34.0)]
+        p.update(rump=np.array([0, 30.0, -32.0]), chest=np.array([-side * 3.0, 53.0, 4.0]), head=np.array([-side * 9.0, 12.0, 28.0]), mouth=1.9, nod=-4.0)
+        p["paws"] = [(-16.0, 0, 21.0), (16.0, 0, 21.0), (-17.0, 0, -30.0), (17.0, 0, -30.0)]
         p["hocks"] = [44.0, 44.0]
         # As garras saltam da pata no segundo quadro, com o som delas.
         out = 1.0 if t > 0 else 0.3
-        if beside:
+        if 45.0 < yaw < 135.0:
             p["head"][1] = 8.0
-            p["paws"][lifted] = (side * 15.0, 95.0 + shake, 38.0)
-            p["claws"] = lifted, (0, 1.0, 0.3), (1.0, 0.2, -0.5), 1.5, out
+            p["paws"][lifted] = (side * 13.0, 92.0 + shake, 29.0)
+            p["claws"] = (0, 1.0, 0.3), (1.0, 0.2, -0.5), 1.5, out
         else:
-            p["paws"][lifted] = (side * 34.0, 92.0 + shake, 10.0)
-            p["claws"] = lifted, (side * 0.35, 1.0, 0), (0, 0.2, -1.0), 1.5, out
+            p["paws"][lifted] = (side * 31.0, 91.0 + shake, 12.0)
+            p["claws"] = (side * 0.35, 1.0, 0), (0, 0.2, -1.0), 1.5, out
         p["tail"] = [(0.0, 8.0, -26.0), (-4.0, 26.0, -46.0), (-10.0, 48.0, -50.0), (-16.0, 58.0, -32.0)]
-    else:
-        way = math.radians(SWAT.swing(t, yaw)[0][0])
-        along = np.array([math.cos(way), math.sin(way)])
-        reach = np.array(SWAT.reach) * along - along * 24.0
-        hand = seen_at(reach[0], reach[1] + SWAT.middle, 10.0, yaw) / SCALE
-        ahead = screen_way(-along[1], along[0], yaw) * (1.0 if yaw < 90.0 else -1.0)
-        lunge = np.array([hand[0], 0, hand[2]]) * 0.16
-        p.update(rump=np.array([0, 40.0, -36.0]), chest=np.array([0, 36.0, 14.0]) + lunge, head=np.array([side * 9.0, 9.0, 30.0]), mouth=1.4, nod=4.0)
-        p["paws"] = [(-20.0, 0, 30.0), (20.0, 0, 30.0), (-18.0, 0, -44.0), (18.0, 0, -40.0)]
-        p["paws"][lifted] = tuple(hand)
-        p["hocks"] = [74.0, 74.0]
-        p["claws"] = lifted, screen_way(*along, yaw), (0, 1.0, 0) - ahead * 0.7, 1.4, 1.0
-        p["tail"] = [(0.0, 6.0, -26.0), (8.0 * side, 6.0, -52.0), (26.0 * side, 14.0, -66.0), (44.0 * side, 26.0, -56.0)]
+        return
+    way = math.radians(SWAT.swing(t, yaw)[0][0])
+    along = np.array([math.cos(way), math.sin(way)])
+    reach = np.array(SWAT.reach) * along - along * 24.0
+    spot = seen_at(reach[0], reach[1] + SWAT.middle, 10.0, yaw) / SCALE
+    rump = np.array([0, 37.0, -30.0])
+    swing = 0.75 * math.degrees(math.atan2(spot[0] - rump[0], spot[2] - rump[2]))
+    turned = rotation(0, swing, 0)
+    chest = rump + turned @ np.array([0, -11.0, 60.0])
+    p.update(rump=rump, chest=chest, head=turned @ np.array([0, 10.0, 31.0]), turn=swing, swing=swing, mouth=1.4, nod=4.0)
+    planted = chest * (1, 0, 1) + turned @ np.array([-side * 16.0, 0, 8.0])
+    p["paws"] = [tuple(planted)] * 2 + [(-18.0, 0, -44.0), (18.0, 0, -40.0)]
+    p["paws"][lifted] = tuple(reached(spot, yaw, _shoulder(p, side), 47.0))
+    p["hocks"] = [74.0, 74.0]
+    ahead = screen_way(-along[1], along[0], yaw) * (1.0 if yaw < 90.0 else -1.0)
+    p["claws"] = tuple(screen_way(*along, yaw)), tuple((0, 1.0, 0) - ahead * 0.7), 1.4, 1.0
+    p["tail"] = [(0.0, 6.0, -26.0), (8.0 * side, 6.0, -52.0), (26.0 * side, 14.0, -66.0), (44.0 * side, 26.0, -56.0)]
+
+
+def _axes(p):
+    """O rumo do corpo, da garupa ao peito, e o alto dele."""
+    ahead = p["chest"] - p["rump"]
+    ahead /= np.linalg.norm(ahead)
+    return ahead, np.array([0, ahead[2], -ahead[1]])
+
+
+def _shoulder(p, side):
+    """De onde a pata da frente desse lado sai."""
+    ahead, up = _axes(p)
+    across = rotation(0, p["swing"], 0) @ np.array([side * (13.0 - max(0.0, ahead[1]) * 3.0), 0, 0])
+    return p["chest"] + across - up * 3.0 + ahead * 2.0
 
 
 def _talons(m, coat, shoulder, hand, way, back, size, out):
-    """A perna que se arma: ela estica o quanto for preciso. out é quanto das garras saiu."""
-    long = max(1.0, float(np.linalg.norm(hand - shoulder)) / 43.0)
+    """A perna que se arma. out é quanto das garras saiu."""
+    long = min(1.1, max(1.0, float(np.linalg.norm(hand - shoulder)) / 43.0))
     side = np.sign(shoulder[0])
     elbow, wrist = joint(shoulder, hand, 23.0 * long, 21.0 * long, (side * 1.0, -0.5, -0.4))
     m.limb(shoulder, elbow, 12.0, 9.0, coat.body, blend=4)
@@ -379,20 +403,24 @@ def panther(clip, t, calm=0.0, yaw=0.0):
     p = _pose(clip, t, math.sin(t * TAU), yaw)
     if calm:
         _soothe(p, clip, calm)
+    return posed(partial(_panther, calm=calm), p)
+
+
+def _panther(p, calm):
+    """Ela montada na pose p."""
     night, plain, coat = SMOOTH if calm == 1.0 else BRISTLED
     wild = p["wild"]
     rump, chest = p["rump"], p["chest"]
     m = figure(SCALE)
-    ahead = chest - rump
-    ahead /= np.linalg.norm(ahead)
-    up, reared = np.array([0, ahead[2], -ahead[1]]), max(0.0, ahead[1])
+    ahead, up = _axes(p)
+    reared = max(0.0, ahead[1])
     pitch = -math.degrees(math.asin(ahead[1]))
     for i, paw in enumerate(p["paws"]):
         side = -1 if i % 2 == 0 else 1
         if i < 2:
-            shoulder = chest + np.array([side * (13.0 - reared * 3.0), 0, 0]) - up * 3.0 + ahead * 2.0
-            if p["claws"] and p["claws"][0] == i:
-                _talons(m, coat, shoulder, np.array(paw), *p["claws"][1:])
+            shoulder = _shoulder(p, side)
+            if p["lifted"] == i:
+                _talons(m, coat, shoulder, np.array(paw), *p["claws"])
             else:
                 _front_leg(m, coat, shoulder, paw, p["bend"][i], -ahead, 0.0, False)
         else:

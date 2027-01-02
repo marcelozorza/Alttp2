@@ -4,8 +4,8 @@ extends WallDevice
 ## parede sem porta (pedido de Marcelo em 2026-12-26: "um buraco que seja na forma do frisbee,
 ## para a pessoa entender que ela tem que jogar o frisbee ali dentro"). Desde 2026-12-28 cada um
 ## é uma vitrola de corneta (tools/pixel/models/phonograph.py): aberta, a tampa está levantada e o
-## prato vazio, de beira verde, espera o disco; com ele preso, o frisbee gira no prato como um
-## disco, com o braço da agulha baixado, enquanto toca a canção de ninar.
+## prato vazio, de ferro com a beira verde acesa, espera o disco; com ele preso, o frisbee gira no
+## prato como um disco, com o braço da agulha baixado, enquanto toca a canção de ninar.
 ##
 ## O frisbee lançado contra um encaixe aberto fica preso nele por HOLD_TIME segundos, e enquanto
 ## está preso a pantera apanha. No fim ele pula no prato, se solta e volta sozinho à mão. O
@@ -128,4 +128,4 @@ func _draw() -> void:
 		pose = &"shut"
 	elif _state == State.HELD:
 		pose = &"loose" if ticks_left() <= LOOSE_TICKS else &"held"
-	SHEET.draw(self, SHEET.frame(_clip(pose), age), Vector2.ZERO, side == Vector2.RIGHT)
+	SHEET.draw(self, SHEET.frame(_clip(pose), age))

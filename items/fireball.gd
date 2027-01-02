@@ -25,7 +25,7 @@ const FIERCE_BURST := preload("res://art/fire_burst_fierce.res")
 ## O estouro de cada grau: a folha e o clipe.
 const HITS: Array[Array] = [[BURST, &"hit"], [BURST, &"hit_strong"], [FIERCE_BURST, &"hit"]]
 ## Altura do desenho acima do chão, em pixels.
-const DRAW_HEIGHT := 12.0
+const DRAW_HEIGHT := Flight.HEIGHT
 
 ## Velocidade, em pixels por segundo.
 @export_range(20.0, 800.0, 1.0) var speed := 340.0
@@ -96,11 +96,4 @@ func _burst(sheet: SpriteSheet, clip: StringName) -> void:
 
 
 func _draw() -> void:
-	var sheet := SHEETS[grade - 1]
-	var age := Clock.tick - _born
-	var at := ArtTexture.pixel(Vector2(0.0, -DRAW_HEIGHT) + PlayerArt.drift(from, age))
-	GroundShadow.draw(self, Vector2(at.x, 0.0), SHADES[grade - 1])
-	var index := sheet.frame(sheet.clip_for(&"fly", direction), age)
-	Footing.paint(self, sheet, index, at, direction.x < 0.0)
-	# Fogo é luz: a tocha não estica a sombra dele.
-	Footing.shade_apart(self)
+	Flight.draw(self, SHEETS[grade - 1], from, _born, direction, SHADES[grade - 1])

@@ -43,6 +43,8 @@ const SOUNDS := {
 	&"land_strong": [-5.0, 0.05],
 	&"ledge_drop": [-9.0, 0.05],
 	&"bush_rustle": [-10.5, 0.06],
+	&"thorn_prick": [-7.0, 0.06],
+	&"nail_prick": [-9.0, 0.06],
 	# A água do mundo de fora: cair nela, andar dentro e sair (player/wading.gd).
 	&"splash": [-5.0, 0.05],
 	&"wade": [-11.5, 0.06],
@@ -251,6 +253,7 @@ const SOUNDS := {
 	&"yank": [-2.5, 0.0],
 	&"rock_fall": [-8.8, 0.0],
 	&"rock_crash": [-7.5, 0.06],
+	&"floor_give": [-7.0, 0.04],
 	&"blade_fall": [-11.2, 0.0],
 	&"blade_stick": [-3.0, 0.04],
 	&"armor_forge": [-1.5, 0.0],
@@ -316,7 +319,7 @@ func play(sound: StringName, source: Node2D = null, size := Vector2.ZERO) -> voi
 	var volume: float = settings[0]
 	var bus := MIDDLE
 	if source:
-		var view := source.get_canvas_transform().affine_inverse() * source.get_viewport_rect()
+		var view := Stage.view_of(source)
 		var place := Rect2(source.global_position, size)
 		var loss := _distance(view, place) / TILE * LOSS_PER_TILE
 		if loss >= SILENCE:

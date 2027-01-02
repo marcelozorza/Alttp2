@@ -13,6 +13,8 @@ const TILES := 2
 ## acertou. Quem fica de frente para qualquer uma das duas casas acerta.
 const MOUTH := 52.0
 const REACH := 14.0
+## O começo do nome das sequências de desenho nas paredes dos lados.
+const WALLS: Dictionary[Vector2, String] = {Vector2.LEFT: "west_", Vector2.RIGHT: "east_"}
 
 ## O lado da sala em que ele fica.
 var side := Vector2.UP
@@ -53,6 +55,8 @@ func meets(point: Vector2, way: Vector2) -> bool:
 	return depth <= REACH and absf(gap.dot(side.orthogonal())) <= MOUTH / 2.0
 
 
-## A sequência de uma pose, conforme a parede, de frente ou de lado.
+## A sequência de uma pose, conforme a parede. Cada uma tem o desenho dela: a do fundo de frente,
+## e as dos lados em pé e viradas para a sala, a do leste espelhada e com a luz do mesmo lado que
+## as outras.
 func _clip(pose: StringName) -> StringName:
-	return StringName(("side_" if side.x else "front_") + pose)
+	return StringName(WALLS.get(side, "front_") + pose)

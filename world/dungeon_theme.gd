@@ -245,6 +245,9 @@ var shine := 0.0
 ## O gelo liso do chão, a chapa e a beirada dela (IceField): um lago ou, no moinho, as próprias
 ## tábuas congeladas.
 var ice: Texture2D = LAKE
+## Se o gelo racha e quebra com dois pulos na mesma casa (IceCracks). No moinho ele é uma camada
+## fina sobre as tábuas, sem água embaixo, e não quebra (Marcelo, 2027-01-02).
+var ice_breaks := true
 ## A água que pinga do teto e fica em poças no chão.
 var water := Water.NONE
 ## O chão, para as pegadas (PawPrints).

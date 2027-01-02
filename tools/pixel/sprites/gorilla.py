@@ -57,7 +57,7 @@ def _zeds(image, tick):
 
 def _drawn(clip, tick, yaw, side):
     """Um gesto num tick, com o que vai no ar em volta dele."""
-    image = render(acts.act(clip, tick), ROOM, STAND, yaw=yaw)
+    image = render(acts.act(clip, tick, side == "side"), ROOM, STAND, yaw=yaw)
     if clip == "doze":
         return _zeds(image, tick)
     if clip == "shove" and tick in GUSTS:

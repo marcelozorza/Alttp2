@@ -267,7 +267,10 @@ func _check_boss() -> void:
 		if not mole.is_down():
 			return
 		cycles += 1
-		await _strike_down(mole)
+		if cycles == 2:
+			await _blast_down(mole)
+		else:
+			await _strike_down(mole)
 		print("  chefe: queda %d, vida %d" % [cycles, mole.health])
 		var lost := before - mole.health
 		_expect("chefe: caída, apanha até o limite", lost > 0 and lost <= mole.fall_damage_cap)
@@ -337,6 +340,16 @@ func _strike_down(mole: DrillMole) -> void:
 			break
 		await _hold(&"attack", 3)
 		await _frames(9)
+
+
+## A Bomba x3 vale quatro golpes, e o teto da queda vale depois disso: a segunda
+## bomba tira só os dois que faltam.
+func _blast_down(mole: DrillMole) -> void:
+	for _i: int in 4:
+		if not mole.is_down() or mole.health <= 0:
+			break
+		mole.take_hit(1, Vector2.UP, Hit.Kind.HEAVY_BLAST)
+		await _frames(2)
 
 
 ## Uma manivela pronta para a guia, ou null.

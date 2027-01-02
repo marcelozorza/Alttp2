@@ -73,6 +73,13 @@ func forget() -> void:
 	_was_at = Vector2.INF
 
 
+## Ele parou de vir (golpe, atordoado, bote, fora de vista). Sem isto, ao voltar a vir ele
+## comparava o lugar de agora com o de antes da parada, se achava preso numa quina e recuava
+## até o meio da casa à toa (2027-01-01).
+func pause() -> void:
+	_was_at = Vector2.INF
+
+
 ## Para onde ele anda agora. Zero, ele fica onde está.
 func heading(to_player: Vector2) -> Vector2:
 	var arrived := _is_en_route() and _middle().distance_to(_point) < _arrival

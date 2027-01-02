@@ -36,18 +36,18 @@ func _draw() -> void:
 	if cleared:
 		BlockArt.draw(self, sheet, size, Vector2.ZERO, 1.0, "rest_" + _prefix())
 		return
-	_draw_standing()
-	if not sideways:
-		return
-	draw_set_transform(-position)
-	for railing: Railing in railings:
-		railing.paint_over(self, Rect2(position, size))
-	draw_set_transform(Vector2.ZERO)
-
-
-## A parede de pé, tremendo quando leva um golpe que não a abre.
-func _draw_standing() -> void:
 	BlockArt.draw(self, sheet, size, _shake_offset(), 1.0, _prefix())
+	if sideways:
+		draw_set_transform(-position)
+		for railing: Railing in railings:
+			railing.paint_over(self, Rect2(position, size))
+		draw_set_transform(Vector2.ZERO)
+	_draw_cover()
+
+
+## O que a parede tem pregado por cima, das lanças também.
+func _draw_cover() -> void:
+	pass
 
 
 ## A parede se parte, e os pedaços voam para longe da explosão.
