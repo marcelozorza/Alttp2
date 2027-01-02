@@ -5,8 +5,8 @@ jogo, está em plates.rail e não tem dormente.
 Quem põe cada peça no lugar é o MineTrack. A folha tem, em casas:
 
 - as retas em pé, na primeira linha, e as deitadas, na segunda, com o cruzamento ao lado;
-- as pontas, na terceira: quatro quebradas e quatro que entram na plataforma do meio da
-  sala (emblems.turntable);
+- as pontas, na terceira: quatro quebradas e quatro que entram no tablado do meio da sala
+  (emblems.plank_deck);
 - as curvas de cada raio, quatro de lado a lado, com as chaves embaixo: uma linha das que
   saem da via deitada e outra das que saem da via em pé;
 - os desvios em S de uma, duas e três casas para o lado, aos pares, os deitados e os em pé.
@@ -32,7 +32,8 @@ UPRIGHT_SWAYS = {1: (0, 10.5), 2: (4, 10.5), 3: (10, 13.5)}
 CROSSING = (4, 0)
 SWAY = 4
 SHEET = (17.5, 18)
-# Do meio da plataforma ao aro dela, onde acabam os trilhos que vêm de fora.
+# Do meio do tablado até onde entram os trilhos que vêm pelas pontas das tábuas. Os de cima e os
+# de baixo param na beira dele.
 RIM = 65
 # Na chave, até onde o dormente da reta se estica para levar também os trilhos da curva.
 SHARED = 40.0
@@ -260,8 +261,11 @@ def track_sheet():
     ways = ((y, x - half), (T - x, y - half), (T - y, x - half), (x, y - half))
     for i, (along, across) in enumerate(ways):
         put(drawn(Line(along, across, 50 + i, broken=True)), i, 2)
-        dock = np.zeros((T, T, 4), np.uint8)
-        rails(dock, across, along < 2 * T - RIM)
+        level = i % 2 == 1
+        dock, line = np.zeros((T, T, 4), np.uint8), Line(along, across, 54 + i, inside=along < (15 if level else T))
+        line.bed(dock)
+        line.ties(dock, [True, not level, not level])
+        rails(dock, across, along < 2 * T - RIM if level else None)
         put(dock, 4 + i, 2)
     for radius, (left, top) in CURVES.items():
         side = radius + 0.5

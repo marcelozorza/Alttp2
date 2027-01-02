@@ -12,10 +12,14 @@ import math
 import numpy as np
 
 from . import palette, track
-from .backdrop import worn
+from .backdrop import sunken, worn
 from .ground import T, bevel, fbm, per_label, quantize, relief
 
 ROUND, WIDE = (4 * T, 4 * T), (4 * T, 6 * T)
+# O tablado dos trilhos da mina: a largura das tábuas, do meio para fora, e quanto ele vai do meio
+# a cada ponta.
+DECK_BOARDS = (12, 11, 13, 12)
+DECK_END = 74
 
 
 class Canvas:
@@ -354,22 +358,37 @@ def sun_mosaic(spec, c=None):
     return _gilt(c, spec)
 
 
-def turntable(spec):
-    """O cruzamento dos trilhos: um tablado de tábuas rente ao chão, com os trilhos em cruz.
-    Sem aro de ferro nem chapa no meio, que o faziam parecer um girador que se aciona
-    (2027-01-01)."""
+def plank_deck(spec):
+    """O tablado dos trilhos: a passagem de tábuas por cima da via, rente à terra. As tábuas
+    correm no sentido do trilho, retas, gastas e de pontas desiguais, e um só par de trilhos vai
+    de um lado ao outro, no tom dos da sala. Era redondo, com os trilhos em cruz, e parecia um
+    disco de vitrola ou um girador que se aciona (2027-01-02)."""
     c, seed = Canvas(ROUND), spec["seed"] + 300
-    deck = c.r < 78
-    labels = np.where(deck, 1 + ((c.y + 96) // 9).astype(int), 0)
-    # Tábuas, com o veio deitado e uma emenda em cada.
-    veins = np.sin(c.y * 2.2 + c.noise(26, seed + 1) * 16 + labels * 1.3) > 0.62
-    seam = np.abs(c.x - (per_label(labels, seed + 2, -44, 44)).round()) < 0.6
-    board = np.where(per_label(labels, seed + 3) < 0.45, 2, 3) - veins + (np.roll(labels, 1, 0) != labels)
-    board[(np.roll(labels, -1, 0) != labels) | seam] = 1
-    c.fill(deck, np.maximum(board - 1, 1), "brown")
-    c.fill(deck & (c.r >= 75), 0, "brown")
-    for across in (c.x, c.y):
-        track.rails(c.image, across, deck)
+    # As beiras das tábuas, do meio para fora: duas entre os trilhos e as outras dos lados.
+    half, edges = len(DECK_BOARDS), np.cumsum([0, *DECK_BOARDS])
+    rows = np.searchsorted(edges, np.abs(c.y), "right") - 1
+    labels = np.where(rows < half, 1 + rows + half * (c.y > 0), 0)
+    # Cada tábua acaba onde quer e é feita de dois pedaços, emendados num lugar qualquer.
+    left = -DECK_END + per_label(labels, seed + 1, -7, 5).round()
+    right = DECK_END + per_label(labels, seed + 2, -5, 7).round()
+    split = per_label(labels, seed + 3, -52, 52).round()
+    boards = (labels > 0) & (c.x > left) & (c.x < right)
+    c.fill(track.shift(boards, 1) & ~boards, 1, "mine_earth")
+    # O veio corre com a tábua, e cada pedaço dela tem o tom dele.
+    tone = np.where(per_label(labels * 2 + (c.x > split), seed + 5) < 0.4, 2, 3)
+    veins = np.sin(c.y * 1.9 + c.noise(30, seed + 6) * 13 + labels * 1.3) > 0.72
+    seams = (track.shift(labels, -1) != labels) | (np.abs(c.x - split) < 0.6)
+    c.fill(boards, np.where(seams, 1, tone - veins), "brown")
+    # Um prego em cada ponta e dos dois lados da emenda, no meio da tábua.
+    middle = np.abs(np.abs(c.y) - (edges[:-1] + edges[1:])[np.minimum(rows, half - 1)] / 2)
+    ends = np.minimum(np.abs(c.x - left - 6), np.abs(c.x - right + 6))
+    nails = np.minimum(ends, np.abs(np.abs(c.x - split) - 5))
+    c.fill(boards & (middle < 0.9) & (nails < 0.9), 3, "iron")
+    # A terra que sobe pelas pontas assenta o tablado no chão.
+    deep = np.clip((np.abs(c.x) - DECK_END + 26) / 30, 0, 1)
+    c.fill(boards & (c.noise(9, seed + 7) > 0.92 - 0.44 * deep), 3, "mine_earth")
+    c.image = sunken(c.image, spec["f"])
+    track.rails(c.image, c.y, np.abs(c.x) < track.RIM + 1)
     return c.image
 
 
@@ -619,7 +638,7 @@ def iron_seal(spec):
 
 
 # As duas peças de cada tema. A mina tem uma só, porque os trilhos dela se
-# encontram na plataforma.
+# encontram no tablado.
 EMBLEMS = {
     "stone": (seal, bone_slab),
     "castle": (lambda spec: rug("wine", paw, spec["seed"] + 300), worn(marble_star)),
@@ -628,7 +647,7 @@ EMBLEMS = {
     "kennel": (worn(braided_rug), worn(blanket)),
     "windmill": (worn(wind_rose), worn(barn_star)),
     "sky": (worn(sun_mosaic), worn(moon_mosaic)),
-    "mine": (worn(turntable),),
+    "mine": (plank_deck,),
     "keep": (lambda spec: rug("wine", crown, spec["seed"] + 300, 0), worn(iron_seal)),
 }
 
