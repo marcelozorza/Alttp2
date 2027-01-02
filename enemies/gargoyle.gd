@@ -57,6 +57,8 @@ const MIN_PLATFORM_CELLS := 4
 const FOOTING_SIDE := 20.0
 const FOOTING_BACK := 16.0
 const FOOTING_FRONT := 4.0
+## A menos disto do alvo, em pixels, ele está embaixo dela, e ela não se vira para mergulhar.
+const UNDERFOOT := 8.0
 ## Alvo vermelho do mergulho, no chão.
 const TARGET := preload("res://art/dive_target.res")
 ## Quanto o centro do voo em círculos fica abaixo do meio da sala, em pixels.
@@ -107,7 +109,6 @@ var _perch_damage := 0
 var _perch_tick := 0
 ## Mergulhos já dados desde o último voo em círculos.
 var _dives := 0
-var _aim := Vector2.DOWN
 ## Se o último desenho teve as rajadas da decolagem.
 var _gusts_shown := false
 
@@ -136,6 +137,7 @@ func reset() -> void:
 	_take_back_shadow()
 	_altitude = 0.0
 	_perch_damage = 0
+	_drawn_look = Vector2.DOWN
 	_set_phase(Phase.SLEEP)
 
 
@@ -267,9 +269,11 @@ func _circle_center() -> Vector2:
 	return middle
 
 
-## Trava o alvo no Giorgino e começa o aviso.
+## Trava o alvo no Giorgino, vira-se para ele e começa o aviso.
 func _aim_dive() -> void:
 	_target = _landing_near(global_position + _to_player())
+	if global_position.distance_to(_target) > UNDERFOOT:
+		_drawn_look = _target - global_position
 	Sfx.play(warning_sound, self)
 	_set_phase(Phase.WINDUP)
 	var mark := Mark.new()
@@ -418,17 +422,16 @@ func _set_phase(phase: Phase) -> void:
 		_let_pass()
 
 
-## A sequência de cada fase. Voando, olha para onde vai. No aviso, no
-## mergulho e pousada, olha para o Giorgino.
+## A sequência de cada fase. Voando, olha para onde vai. Do aviso à decolagem, ela não gira no
+## lugar: fica do lado do alvo do mergulho, ou de quem levou o golpe dela.
 func _update_visuals() -> void:
 	var elapsed := Clock.tick - _phase_tick
 	var clip := &"fly"
 	var color := Hit.NO_FLASH
-	var look := _to_player()
+	var look := _drawn_look
 	match _phase:
 		Phase.SLEEP:
 			clip = &"perch"
-			look = Vector2.DOWN
 		Phase.TAKEOFF:
 			clip = &"takeoff"
 		Phase.PERCH:
@@ -437,19 +440,14 @@ func _update_visuals() -> void:
 			color = Hit.TIRED_FLASH if posmod(elapsed, 40) < 20 else Hit.NO_FLASH
 		Phase.SNAP_WINDUP:
 			clip = &"snap_windup"
-			look = _drawn_look
 		Phase.SNAP:
 			clip = &"snap"
-			look = _drawn_look
 		Phase.WINDUP:
 			clip = &"windup"
 		Phase.DIVE:
 			clip = &"dive"
-			look = _aim
 		Phase.CIRCLE:
 			look = Vector2(-sin(_angle), cos(_angle) * 0.5) * signf(circle_turns)
-	if _phase == Phase.WINDUP:
-		_aim = _target - global_position
 	art.lift = _altitude
 	var warning := _phase in [Phase.WINDUP, Phase.SNAP_WINDUP]
 	_show(clip, look, elapsed, SpriteSheet.ENDLESS, color, warning)

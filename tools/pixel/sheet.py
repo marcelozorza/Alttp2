@@ -144,11 +144,11 @@ class Sheet:
             self.clips[_key(name, side, sides)] = [first + since, count - since, pace, loop] + passage + leaving
         return self
 
-    def leave(self, name, end, shares, ticks=3, sides=SIDES):
-        """Põe no fim de uma sequência a passagem que leva à pose de end."""
+    def leave(self, name, end, shares, ticks=3, during=None, sides=SIDES):
+        """Põe no fim de uma sequência a passagem que leva à pose de end. during é o de enter."""
         for side in sides:
             main, entry, _leaving = self._parts(_key(name, side, sides))
-            self.clips[_key(name, side, sides)] = main + entry + self._passage(name, end, shares, ticks, side)
+            self.clips[_key(name, side, sides)] = main + entry + self._passage(name, end, shares, ticks, side, during=during)
         return self
 
     def close(self, name, pose, count, ticks=3, sides=SIDES, ahead=False):

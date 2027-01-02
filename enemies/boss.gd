@@ -430,7 +430,18 @@ func _face_player() -> void:
 	var to_player := _to_player()
 	if to_player != Vector2.ZERO:
 		_look = GameMath.snap_8(to_player)
-		_drawn_look = turned(_drawn_look, to_player)
+	_drawn_look = _drawn_toward(to_player)
+
+
+## Para que lado ele se desenha. O corpo não gira no lugar no meio de um ataque: a investida
+## vale na direção dela, e a pancada, do lado em que o aviso começou. Cansado, ele fica como está.
+func _drawn_toward(to_player: Vector2) -> Vector2:
+	match _state:
+		State.CHARGE_WINDUP, State.CHARGE:
+			return _charge_direction
+		State.SLAM_WINDUP, State.SLAM_RECOVER, State.CHARGE_RECOVER:
+			return _drawn_look
+	return turned(_drawn_look, to_player)
 
 
 ## Diz se a investida pega quem ficar parado: perto o bastante, à vista e fora do vão da
@@ -525,6 +536,9 @@ func _enter(state: State) -> void:
 		_cling.reset()
 	_state = state
 	_state_tick = Clock.tick
+	# O aviso já começa do lado certo.
+	if state in [State.CHARGE_WINDUP, State.SNAP_WINDUP]:
+		_face_player()
 
 
 func _die() -> void:
@@ -563,7 +577,6 @@ func _update_visuals() -> void:
 	var elapsed := Clock.tick - _state_tick
 	var left := _state_ticks() - elapsed
 	var clip := &"walk"
-	var look := _drawn_look
 	var color := Hit.NO_FLASH
 	match _state:
 		State.DORMANT:
@@ -585,10 +598,8 @@ func _update_visuals() -> void:
 				elapsed -= SLAM_POSE_TICKS
 		State.CHARGE_WINDUP:
 			clip = &"charge_windup"
-			look = _charge_direction
 		State.CHARGE:
 			clip = &"charge"
-			look = _charge_direction
 		State.CHARGE_RECOVER:
 			clip = &"halt"
 			color = Hit.TIRED_FLASH
@@ -597,7 +608,7 @@ func _update_visuals() -> void:
 		State.SNAP:
 			clip = &"snap"
 	var warning := _state in [State.SLAM_WINDUP, State.CHARGE_WINDUP, State.SNAP_WINDUP]
-	_show(clip, look, elapsed, left, color, warning)
+	_show(clip, _drawn_look, elapsed, left, color, warning)
 
 
 func _show(

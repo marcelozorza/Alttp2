@@ -8,6 +8,7 @@ from ..models import crab as crabs
 from ..models import hound as hounds
 from ..models import mole
 from ..models.crab import SHELLS, crab
+from ..models.gargoyle import WINGBEAT, gargoyle
 from ..models.hound import hound
 from ..models.panther import SWAT, panther
 from ..sheet import SIDES, Sheet
@@ -83,8 +84,12 @@ ENTRIES = {
     "recover": ("slam", (0.35, 0.75), 4),
     "halt": ("charge", (0.35, 0.75), 4, "recover"),
 }
-# O martelo do Rei corre em brasa e esfria enquanto ele para.
-KING_ENTRIES = ENTRIES | {"halt": (*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share})}
+# O martelo do Rei corre em brasa e esfria enquanto ele para. Na pancada e na investida, ele dá a volta.
+KING_ENTRIES = ENTRIES | {
+    "charge": (*ENTRIES["charge"], None, 0, lambda share: {"arc": (b.HEAVE, share)}),
+    "halt": (*ENTRIES["halt"], 0, lambda share: {"ember": 1.0 - share}),
+}
+KING_EXITS = EXITS | {"slam_windup": (*EXITS["slam_windup"], lambda share: {"arc": (b.CHOP, share)})}
 PANTHER_ENTRIES = {clip: ENTRIES[clip] for clip in ("charge_windup", "charge", "halt")}
 GARGOYLE_ENTRIES = {
     "windup": ("fly", (0.4, 0.8, 1.05), 3),
@@ -116,13 +121,13 @@ RISING = ((0.05, 0.18, 0.40, 0.66, 0.90, 1.06, 1.03), 4)
 ROOM = {"room": (330, 330), "foot": (165, 240)}
 
 
-def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None, aside=False, falls_aside=False):
+def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270), foot=(135, 195), entries=None, exits=None, falls=None, rest=None, aside=False, falls_aside=False, turned=False):
     """falls é a pose em que ele leva o último golpe. Quem nunca cai com esta folha,
     porque a casca não deixa, não a diz. rest é como ele espera a luta. Com aside, o
     modelo também recebe se é visto de lado, para fazer outra pose, e com falls_aside,
-    também no tombo."""
+    também no tombo. Com turned, ele sempre recebe de onde a câmera o vê."""
     sheet = Sheet(name, room, foot, side=side, front=front, trim=True)
-    seen = (lambda clip, t, yaw, **more: model(clip, t, yaw == side, **more)) if aside else (lambda clip, t, _yaw: model(clip, t))
+    seen = model if turned else (lambda clip, t, yaw, **more: model(clip, t, yaw == side, **more)) if aside else (lambda clip, t, _yaw: model(clip, t))
     for clip, (count, ticks) in clips.items():
         # A pancada começa no tick em que bate e acaba assentada, de onde o cansaço parte.
         sheet.turn(clip, lambda t, yaw, clip=clip, **more: seen(clip, t, yaw, **more), count, ticks, clip != "slam", sides)
@@ -132,7 +137,7 @@ def _sheet(name, model, clips, side=78.0, front=0.0, sides=SIDES, room=(270, 270
     for clip, passage in (entries or {}).items():
         sheet.enter(clip, *passage, sides=sides)
     if falls:
-        _defeat(sheet, model, falls, sides, seen if falls_aside else None)
+        _defeat(sheet, model, falls, sides, seen if falls_aside or turned else None)
     return _waiting(sheet, model, rest) if rest else sheet
 
 
@@ -162,13 +167,13 @@ def _boss(name, model, side=78.0, **options):
 def _king(name, armored):
     """Sem a armadura ele cai de joelhos e se levanta. Quando ela se refaz com ele ainda no
     chão, é dali que ele ergue o martelo, e a folha dela só tem essa pose para isso."""
-    model, clips, exits, falls = partial(b.king, armored=armored), ACTS | {"kneel": (1, 36)}, EXITS, None
+    model, clips, exits, falls = partial(b.king, armored=armored), ACTS | {"kneel": (1, 36)}, KING_EXITS, None
     entries = KING_ENTRIES | {"rise_windup": ("kneel", *ENTRIES["slam_windup"][1:], "slam_windup")}
     if not armored:
         clips, falls = ACTS | {"kneel": (6, 6)}, WALK
         entries = KING_ENTRIES | {"kneel": (WALK, (0.35, 0.75, 1.05), 4)}
-        exits = EXITS | {"kneel": (WALK, (0.25, 0.55, 0.85), 4)}
-    sheet = _sheet(name, model, clips, 72.0, entries=entries, exits=exits, falls=falls, aside=True, **ROOM)
+        exits = KING_EXITS | {"kneel": (WALK, (0.25, 0.55, 0.85), 4)}
+    sheet = _sheet(name, model, clips, 72.0, entries=entries, exits=exits, falls=falls, aside=True, falls_aside=True, **ROOM)
 
     def seen(clip, t, yaw, **more):
         return model(clip, t, yaw == sheet.yaws["side"], yaw=yaw, **more)
@@ -183,7 +188,7 @@ def _king(name, armored):
 def _hound(name, front=24.0, acts=ACTS, falls=None, rest=None, windup="charge_windup", **looks):
     """Um cão é comprido: de frente e de costas, aparece um pouco de lado."""
     poses = {"recover": "spent", "charge_windup": windup}
-    return _sheet(name, lambda clip, t: hound(poses.get(clip, clip), t, **looks), acts, front=front, entries=ENTRIES, exits=EXITS, falls=falls, rest=rest, **ROOM)
+    return _sheet(name, lambda clip, t, yaw=0.0: hound(poses.get(clip, clip), t, yaw=yaw, **looks), acts, front=front, entries=ENTRIES, exits=EXITS, falls=falls, rest=rest, turned=True, **ROOM)
 
 
 def _cerberus(name, front=12.0, **looks):
@@ -220,8 +225,8 @@ def _scarecrow(name, lit, **ends):
 
 def _gargoyle():
     """Ela só é alcançada enquanto descansa no chão, e é dali que varre e para ali que volta."""
-    sheet = _sheet("gargoyle", b.gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", aside=True, **ROOM)
-    return snap.add(sheet, lambda clip, t, yaw: b.gargoyle(clip, t, yaw == sheet.yaws["side"], yaw=yaw), b.WINGBEAT, WINGTIPS, still="land")
+    sheet = _sheet("gargoyle", gargoyle, GARGOYLE, 62.0, entries=GARGOYLE_ENTRIES, falls="land", turned=True, **ROOM)
+    return snap.add(sheet, gargoyle, WINGBEAT, WINGTIPS, still="land", back=lambda share: {"folding": 1.0 - share})
 
 
 def _swipe(t, yaw):
