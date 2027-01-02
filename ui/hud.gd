@@ -250,6 +250,10 @@ func _list_things(chapter: Chapter) -> void:
 				spots.append(ChapterMap.center_of(cell))
 			elif ChapterMap.is_slot(character) and not chapter.map.block_type(character) in STEPS:
 				_blockers.append([cell, character])
+		# Uma saída aberta nunca fica escondida (Marcelo, 2027-01-02): os vãos da sala também contam.
+		for doorway: Rect2i in chapter.rooms.doorways(chapter.map, _things_room):
+			for cell: Vector2i in ChapterMap.cells_in(doorway):
+				spots.append(ChapterMap.center_of(cell))
 		for chest: Chest in chapter.chests():
 			if chapter.rooms.of_point(chest.position) == _things_room:
 				_chests.append(chest)
