@@ -129,15 +129,3 @@ func _draw() -> void:
 	elif _state == State.HELD:
 		pose = &"loose" if ticks_left() <= LOOSE_TICKS else &"held"
 	SHEET.draw(self, SHEET.frame(_clip(pose), age))
-
-
-## A sequência de uma pose, conforme a parede. Cada uma tem o desenho dela: a do fundo de frente,
-## e as dos lados em pé, de costas para a parede e viradas para a sala, a do leste espelhada e
-## com a luz do mesmo lado que as outras.
-func _clip(pose: StringName) -> StringName:
-	var wall := &"front_"
-	if side == Vector2.LEFT:
-		wall = &"west_"
-	elif side == Vector2.RIGHT:
-		wall = &"east_"
-	return StringName(wall + pose)

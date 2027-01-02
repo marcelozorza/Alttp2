@@ -19,7 +19,8 @@ const SHEET := preload("res://art/wall_crank.res")
 ## Ticks que a guia leva puxando o cabo.
 const TURN_TICKS := 18
 ## O gancho do cabo, onde a argola da guia prende, a partir do meio das duas casas: à espera e
-## em cada quadro da volta. Na parede de frente e na do oeste, que a do leste espelha.
+## em cada quadro da volta. Na parede de frente e na do oeste, que a do leste espelha. Saem de
+## grips, em tools/pixel/sprites/sockets.py.
 const FRONT_GRIPS: Array[Vector2] = [
 	Vector2(13.0, -5.0),
 	Vector2(14.0, -4.0),
@@ -30,13 +31,13 @@ const FRONT_GRIPS: Array[Vector2] = [
 	Vector2(5.0, 13.0),
 ]
 const SIDE_GRIPS: Array[Vector2] = [
-	Vector2(-2.0, -19.0),
-	Vector2(0.0, -20.0),
-	Vector2(4.0, -20.0),
-	Vector2(10.0, -18.0),
-	Vector2(16.0, -13.0),
-	Vector2(17.0, -10.0),
-	Vector2(16.0, -11.0),
+	Vector2(10.0, -15.0),
+	Vector2(11.0, -16.0),
+	Vector2(14.0, -17.0),
+	Vector2(19.0, -16.0),
+	Vector2(23.0, -12.0),
+	Vector2(24.0, -10.0),
+	Vector2(24.0, -11.0),
 ]
 const POSES: Dictionary[State, StringName] = {
 	State.SPENT: &"spent", State.READY: &"ready", State.TURNING: &"turn"
@@ -136,4 +137,4 @@ func _enter(state: State) -> void:
 
 func _draw() -> void:
 	var index := SHEET.frame(_clip(POSES[_state]), Clock.tick - _state_tick)
-	SHEET.draw(self, index, Vector2.ZERO, side == Vector2.RIGHT)
+	SHEET.draw(self, index)
