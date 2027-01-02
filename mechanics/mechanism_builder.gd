@@ -94,14 +94,16 @@ func add(character: String, cell: Vector2i) -> bool:
 
 
 ## O que racha e quebra no gelo, por cima do reflexo, e a neve da beirada por cima de tudo. Cada
-## sala com gelo o avisa quando o Giorgino entra nela. Sobre as tábuas do moinho nada quebra: não
-## há água embaixo (DungeonTheme.ice_breaks).
+## sala com gelo o avisa quando o Giorgino entra nela. Sobre as tábuas do moinho nada racha
+## (DungeonTheme.ice_breaks), e sobre o piso do castelo nada fura (DungeonTheme.ice_opens).
 func _add_cracks() -> void:
 	var mirror := _chapter.get_node("Mirror")
-	if not (_chapter.get_node("MapView") as MapView).theme.ice_breaks:
+	var theme := (_chapter.get_node("MapView") as MapView).theme
+	if not theme.ice_breaks:
 		mirror.add_child(_ice.snow)
 		return
 	var cracks := IceCracks.new(_ice, _chapter.holes(), _chapter.rooms)
+	cracks.opens = theme.ice_opens
 	mirror.add_child(cracks)
 	mirror.add_child(_ice.snow)
 	var rooms := {}

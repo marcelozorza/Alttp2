@@ -9,6 +9,9 @@ extends Node2D
 ## da mola. Andar, escorregar, descer um degrau e pousar do voo não racham nada, então ninguém
 ## cai sem ter pulado.
 ##
+## No castelo final não há água embaixo, só o piso. Lá a casa racha no primeiro pulo e fica rachada,
+## por mais que ele pule nela (opens).
+##
 ## O gelo se refaz quando ele sai da sala e volta, junto com os inimigos dela. Como o buraco tem
 ## uma casa só e um pulo cruza duas, nenhum caminho se fecha, nem para quem quebra tudo em volta.
 ##
@@ -21,6 +24,9 @@ const SHEET := preload("res://art/ice_hole.res")
 const LOOKS := 3
 ## A cor da água funda, que cobre quem afunda nela: a mesma do fundo do buraco no desenho.
 const WATER := Color("#152750")
+
+## Se o segundo pulo na mesma casa a quebra (DungeonTheme.ice_opens).
+var opens := true
 
 ## Desde que tick cada casa está rachada, e cada uma quebrada.
 var _cracked: Dictionary[Vector2i, int] = {}
@@ -48,6 +54,9 @@ static func pound(player: Player) -> void:
 
 func _give(cell: Vector2i, player: Player) -> void:
 	if not _ice.cells.has(cell) or _broken.has(cell):
+		return
+	if not opens and _cracked.has(cell):
+		Sfx.play(&"ice_crack", player)
 		return
 	var breaks := _cracked.erase(cell)
 	(_broken if breaks else _cracked)[cell] = Clock.tick

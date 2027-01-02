@@ -36,6 +36,7 @@ func _furnish() -> void:
 	_lay_rug()
 	flock = "raven"
 	shine = 0.24
+	ice_opens = false
 	_dig("res://art/pit_lava.res", Vector2(1.5, 0.5))
 	pit_glow = Color(0.22, 0.05, 0.03)
 	lit_black = true
