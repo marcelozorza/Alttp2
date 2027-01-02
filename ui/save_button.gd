@@ -2,8 +2,8 @@ class_name SaveButton
 ## O botão Salvar da pausa e das telas de fim (progression/save_game.gd). Ele mesmo diz, no
 ## próprio texto, o que aconteceu: "Salvo", ou que não deu.
 ##
-## Se o arquivo guarda outra partida, a primeira vez só pergunta, e sair do botão desiste. A
-## pergunta traz, na linha de baixo, a partida que some, com as palavras do título sob o
+## Se o arquivo guarda outra partida, a primeira vez só pergunta, e sair do botão ou cancelar
+## desiste. A pergunta traz, na linha de baixo, a partida que some, com as palavras do título sob o
 ## Continuar: "IV Canil  2:13:05" (Marcelo mandou fazer os pontos da lista em 2027-01-01).
 
 const TEXT := "Salvar"
@@ -19,7 +19,7 @@ static func make(small := false) -> Button:
 	button.add_theme_constant_override("line_spacing", LINE_GAP)
 	button.set_meta(&"font", button.get_theme_font(&"font"))
 	button.pressed.connect(_press.bind(button))
-	button.focus_exited.connect(_give_up.bind(button))
+	MenuKit.let_give_up(button, is_asking.bind(button), _give_up.bind(button))
 	return button
 
 

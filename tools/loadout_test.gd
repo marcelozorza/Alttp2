@@ -19,6 +19,7 @@ func _run() -> void:
 	_remove_enemies()
 	await _check_shoulders()
 	_check_found()
+	await _check_menu()
 	await _check_trigger()
 	await _finish_checks("BOTÕES")
 
@@ -98,19 +99,39 @@ func _check_found() -> void:
 	)
 
 
+## O menu abre no item do lembrete. Um empurrão da alavanca, que treme no caminho, anda uma casa
+## só. E quem pôs um botão de item numa seta põe o item com ela, em vez de mover o cursor.
+func _check_menu() -> void:
+	var menu: ItemMenu = _chapter.get_node("ItemMenu")
+	var ears := Loadout.GRID.find(Item.Id.EARS)
+	await _joy(JOY_BUTTON_BACK)
+	_expect("o menu abre nas orelhas", menu.visible and menu.get("_cursor") == ears)
+	for value: float in [0.3, 0.6, 1.0, 0.97, 1.0, 0.0]:
+		await _move_axis(JOY_AXIS_LEFT_X, value)
+	_expect("um empurrão da alavanca anda uma casa", menu.get("_cursor") == ears + 1)
+	await _joy(JOY_BUTTON_DPAD_LEFT)
+	KeyBindings.assign(&"item_x", KEY_UP)
+	await _key(KEY_UP)
+	_expect("a seta que é o X põe o item nele", Loadout.item_for(&"item_x") == Item.Id.EARS)
+	_expect("e o cursor não sai do lugar", menu.get("_cursor") == ears)
+	KeyBindings.restore_defaults()
+	await _joy(JOY_BUTTON_BACK)
+	_expect("o Select fecha", not menu.visible and not get_tree().paused)
+
+
 func _check_trigger() -> void:
 	_player.facing = Vector2.UP
-	await _pull_trigger(1.0)
+	await _move_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
 	await _hold(&"move_down", 10)
 	_expect("com o gatilho, ele anda de costas", _player.facing == Vector2.UP)
-	await _pull_trigger(0.0)
+	await _move_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	await _hold(&"move_down", 10)
 	_expect("sem ele, vira para onde anda", _player.facing == Vector2.DOWN)
 
 
-func _pull_trigger(value: float) -> void:
+func _move_axis(axis: JoyAxis, value: float) -> void:
 	var event := InputEventJoypadMotion.new()
-	event.axis = JOY_AXIS_TRIGGER_LEFT
+	event.axis = axis
 	event.axis_value = value
 	Input.parse_input_event(event)
 	await _frames(2)

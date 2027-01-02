@@ -7,7 +7,7 @@ class_name ResetButton
 ## Só para os testes dele, porque quem joga estragaria a própria partida: ANTES DO LANÇAMENTO,
 ## desligar ON.
 ##
-## A primeira vez só pergunta, e sair do botão desiste.
+## A primeira vez só pergunta, e sair do botão ou cancelar desiste.
 
 const ON := true
 const ASKING := "Resetar mesmo?"
@@ -20,7 +20,7 @@ const LINE := 124.0
 static func make() -> Button:
 	var button := MenuKit.button(_text(), func() -> void: pass, true)
 	button.pressed.connect(_press.bind(button))
-	button.focus_exited.connect(_give_up.bind(button))
+	MenuKit.let_give_up(button, _is_asking.bind(button), _give_up.bind(button))
 	return button
 
 
@@ -32,8 +32,12 @@ static func _text() -> String:
 	return text % place
 
 
+static func _is_asking(button: Button) -> bool:
+	return button.text == ASKING
+
+
 static func _press(button: Button) -> void:
-	if button.text != ASKING:
+	if not _is_asking(button):
 		button.text = ASKING
 		return
 	var tree := button.get_tree()

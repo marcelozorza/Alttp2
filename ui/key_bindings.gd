@@ -14,7 +14,11 @@ class_name KeyBindings
 ## controle não mudam aqui.
 ##
 ## Os menus andam com as setas e também com as teclas de andar, e confirmam com Enter e
-## também com a tecla da espada, como o B do controle.
+## também com a tecla da espada, como o B do controle. As setas, o Enter e o Esc são só dos
+## menus: com a espada na seta para baixo, descer no título até Sair fechava o jogo.
+##
+## Cancelar é o Esc e o botão da direita do controle, o A do SNES e B do Xbox. O Godot só dá o
+## Esc a essa ação, e quem jogava no controle não tinha com que voltar (2027-01-01).
 ##
 ## A escolha fica em user://teclas.cfg, fora da partida salva, e vale para todas as partidas.
 ## O palco a carrega ao abrir o jogo. Os testes, que rodam sem palco, usam o padrão.
@@ -72,6 +76,10 @@ const MENU := {
 	&"ui_accept": &"attack",
 }
 
+const CANCEL := &"ui_cancel"
+## Pelo lugar dele no controle, como o Godot conta: é o A do SNES.
+const CANCEL_BUTTON := JOY_BUTTON_B
+
 ## O arquivo da escolha. Os testes o trocam, para não mexer no de quem joga.
 static var path := "user://teclas.cfg"
 ## A tecla de cada ação em project.godot, e as teclas próprias de cada ação dos menus.
@@ -100,6 +108,7 @@ static func load_saved() -> void:
 			for action: StringName in actions():
 				_bind(action, chosen[action])
 	_sync_menus()
+	_give_cancel_button()
 
 
 static func key_of(action: StringName) -> Key:
@@ -201,8 +210,25 @@ static func _sync_menus() -> void:
 		for event: InputEvent in _menu_base[menu]:
 			InputMap.action_add_event(menu, event)
 		var key := _read(MENU[menu])
-		if key != KEY_NONE:
+		if key != KEY_NONE and not _belongs_to_another(key, menu):
 			InputMap.action_add_event(menu, _event(key))
+
+
+## Se a tecla é própria de outra ação dos menus, que não menu.
+static func _belongs_to_another(key: Key, menu: StringName) -> bool:
+	for other: StringName in _menu_base:
+		for event: InputEventKey in _menu_base[other]:
+			if other != menu and key in [event.keycode, event.physical_keycode]:
+				return true
+	return key == KEY_ESCAPE
+
+
+static func _give_cancel_button() -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = CANCEL_BUTTON
+	event.device = -1
+	if not InputMap.action_has_event(CANCEL, event):
+		InputMap.action_add_event(CANCEL, event)
 
 
 static func _save() -> void:

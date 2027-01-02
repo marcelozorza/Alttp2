@@ -53,6 +53,13 @@ const SHADOW_SHIFT := Vector2(1.3333, 2.6667)
 ## De onde o painel chega e em quanto tempo.
 const SLIDE := Vector2(0.0, 14.0)
 const SLIDE_TIME := 0.16
+## Para onde o cursor vai com cada direção, a dos menus (ui_) e a de andar (move_).
+const STEPS: Dictionary[String, Vector2i] = {
+	"left": Vector2i.LEFT,
+	"right": Vector2i.RIGHT,
+	"up": Vector2i.UP,
+	"down": Vector2i.DOWN,
+}
 ## Nome de cada item. O melhorado ganha o mesmo x2 ou x3 do selo dele.
 const UPGRADED := "%s x%d"
 const NAMES := {
@@ -107,23 +114,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed(&"item_menu"):
 			_try_open()
 		return
-	if event.is_action_pressed(&"item_menu") or event.is_action_pressed(&"pause"):
-		_close()
-	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"move_left"):
-		_move(Vector2i.LEFT)
-	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"move_right"):
-		_move(Vector2i.RIGHT)
-	elif event.is_action_pressed(&"ui_up") or event.is_action_pressed(&"move_up"):
-		_move(Vector2i.UP)
-	elif event.is_action_pressed(&"ui_down") or event.is_action_pressed(&"move_down"):
-		_move(Vector2i.DOWN)
-	else:
-		for action: StringName in Loadout.SLOTS:
-			if event.is_action_pressed(action):
-				_assign(action)
-				break
 	# Com o menu aberto, nenhum botão chega ao jogo.
 	get_viewport().set_input_as_handled()
+	if event.is_action_pressed(&"item_menu") or event.is_action_pressed(&"pause"):
+		_close()
+		return
+	# Antes das setas: quem pôs os botões de item nelas não tinha como escolher um item.
+	for action: StringName in Loadout.SLOTS:
+		if event.is_action_pressed(action):
+			_assign(action)
+			return
+	for way: String in STEPS:
+		if _pushes(event, way):
+			_move(STEPS[way])
+			return
+
+
+## A alavanca manda um evento a cada tremida, e dela só vale o começo do empurrão: um empurrão
+## levava o cursor dez casas.
+static func _pushes(event: InputEvent, way: String) -> bool:
+	if event is InputEventJoypadMotion:
+		return Input.is_action_just_pressed_by_event("ui_" + way, event)
+	return event.is_action_pressed("ui_" + way) or event.is_action_pressed("move_" + way)
 
 
 ## Abre o menu, ou nega com um som no meio de um item que dura.
@@ -140,6 +152,10 @@ func _try_open() -> void:
 
 func _open(player: Player) -> void:
 	_player = player
+	# O item que o lembrete do Select mostra já vem com o cursor, com o nome à vista.
+	var fresh := Loadout.unseen_item(player.has_tool)
+	if fresh != Item.Id.NONE:
+		_cursor = Loadout.GRID.find(fresh)
 	Loadout.mark_seen(player.has_tool)
 	get_tree().paused = true
 	Music.set_paused(true)
