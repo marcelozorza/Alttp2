@@ -32,7 +32,7 @@ func _run() -> void:
 		_player.restore(Item.bits(_chapter.data.goal_tools), _player.max_health_cap)
 		_remove_enemies()
 		_lair = _chapter.rooms.home_of(_dungeon_boss())
-		var doorways := _chapter.rooms.doorways(_chapter.map, _lair)
+		var doorways := ChapterRooms.doorways(_chapter.map, _lair)
 		var doors := _chapter.mechanisms.doors_of(_lair, SHUTTER)
 		_say("toda entrada tem porta", doorways.size() > 0 and doors.size() == doorways.size())
 		for doorway: Rect2i in doorways:

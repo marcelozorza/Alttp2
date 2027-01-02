@@ -92,6 +92,9 @@ const WITH_PEDESTALS: Array[String] = ["ice", "moss", "kennel", "sky", "mine", "
 ## Os temas com o piso gasto de porta a porta. Os castelos têm a passadeira, e na torre o caminho é
 ## a própria ilha.
 const WITH_TRAIL: Array[String] = ["stone", "ice", "moss", "kennel", "windmill", "mine"]
+## Os temas em que o vão sem porta tem um piso só dele. Marcelo procurou a saída com ela aberta
+## na frente dele, no moinho, em 2027-01-02.
+const WITH_THRESHOLD: Array[String] = ["windmill", "sky"]
 ## Quantas casas tem cada faixa da folha dos trechos largos. Há uma para cada altura do piso, um tom
 ## mais claro que a de baixo.
 const PATCH_ROW := 3
@@ -204,6 +207,8 @@ var corner_sheet: SpriteSheet
 var track: Texture2D
 ## O piso gasto de porta a porta (tools/pixel/trail.py), só nos temas de WITH_TRAIL.
 var trail: Texture2D
+## A soleira dos vãos sem porta (tools/pixel/thresholds.py), só nos temas de WITH_THRESHOLD.
+var threshold: Texture2D
 ## Peças grandes em pé junto das paredes, aos pares (RoomDecor): a guarda, que
 ## fica sempre nas colunas mais perto do meio, as que se revezam pelas demais e
 ## quantos pares delas cabem numa tela.
@@ -327,6 +332,8 @@ func _load_sheets() -> void:
 		pedestals = load("res://art/pedestal_%s.res" % name)
 	if name in WITH_TRAIL:
 		trail = load("res://art/trail_%s.res" % name)
+	if name in WITH_THRESHOLD:
+		threshold = load("res://art/threshold_%s.res" % name)
 	landmarks = load("res://art/landmarks_%s.res" % name)
 	_cut_patches()
 

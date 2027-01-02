@@ -86,6 +86,10 @@ func paint(canvas: CanvasItem, decor: RoomDecor) -> void:
 		TileAtlas.stamp(canvas, decor.look.atlas, stain[0], stain[1])
 	var look := decor.look
 	_paint_trail(canvas, decor)
+	for piece: Array in decor.ground.thresholds:
+		var from := piece[0] as Rect2i
+		var place := ChapterMap.pixels_of(Rect2i(piece[1], from.size))
+		canvas.draw_texture_rect_region(look.threshold, place, ChapterMap.pixels_of(from))
 	if decor.ground.burrows.is_finite():
 		canvas.draw_texture(look.burrows, decor.ground.burrows)
 	# A passadeira passa embaixo do tapete do centro, e os trilhos, em cima da plataforma.
