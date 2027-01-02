@@ -44,6 +44,7 @@ func _run() -> void:
 	_player.invulnerable = true
 	_check_calm()
 	_remove_enemies()
+	await _check_exits()
 	await _check_stakes()
 	await _check_ice()
 	await _check_black_holes()
@@ -69,6 +70,18 @@ func _check_logic(data: ChapterData) -> void:
 		"lógica do jogo: sem a guia, a primeira metade fecha",
 		not logic.is_beatable(data.items, no_leash)
 	)
+
+
+## No corredor alto das torres, depois da chave, a única saída é a do sul, embaixo do minimapa ou
+## dos botões. O painel que a cobre fica transparente.
+func _check_exits() -> void:
+	var hud := _chapter.get_node("HudLayer/Hud")
+	for place: Array in [
+		[Vector2i(86, 33), "_map", "torre leste: o minimapa deixa ver a saída"],
+		[Vector2i(20, 33), "_buttons", "torre oeste: os botões deixam ver a saída"],
+	]:
+		await _go(place[0], Vector2.DOWN, 60)
+		_expect(place[2], (hud.get(place[1]) as HudPanel).modulate.a < 1.0)
 
 
 ## Lança a guia pelo botão e espera ela voltar ou acabar o puxão.
@@ -287,6 +300,20 @@ func _check_boss() -> void:
 	# o dobro de golpes, com a Espada x3 na mão (2026-12-27).
 	var expected := ceili(float(king.max_health) / king.exposed_damage_cap)
 	_expect("chefe: vencido em %d ciclos" % expected, king.health <= 0 and cycles == expected)
+	await _check_relic()
+
+
+## A sala do trono é mais alta que a tela: com o Giorgino rente à parede do norte ou à do sul, o
+## meio dela sai da vista, e a relíquia cai onde ele a vê inteira e chega andando.
+func _check_relic() -> void:
+	var room := _chapter.rooms.current
+	for row: int in [room.position.y + 2, room.end.y - 3]:
+		await _go(Vector2i(room.get_center().x, row))
+		var spot: Vector2 = _chapter.call("_relic_spot", room)
+		var seen := Stage.view_of(_player).grow_side(SIDE_TOP, -CameraFollow.HUD_HEIGHT)
+		var shown := seen.encloses(Rect2(spot + Relic.SPACE.position, Relic.SPACE.size))
+		var way := _chapter.paths.to_player(spot, RoomPaths.Gait.WALK)
+		_expect("chefe: a relíquia cai à vista da linha %d" % row, shown and not way.is_empty())
 
 
 ## Vindo da porta, ao sul, o Giorgino vê o rei inteiro três casas à frente, abaixo

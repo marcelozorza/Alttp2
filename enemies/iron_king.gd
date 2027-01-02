@@ -42,8 +42,9 @@ const EMBER_FLASH := Color(1.0, 0.36, 0.04, 0.72)
 const EMBER_COLD := 0.5
 ## Segundos do som armor_forge até a última placa travar.
 const FORGE_TIME := 0.42
-## Quanto do alto da tela não mostra o aviso dele: a barra do HUD e meio corpo.
-const HIDDEN_TOP := CameraFollow.HUD_HEIGHT + 40.0
+## Quanto do alto da tela não mostra o aviso dele: a barra do HUD e o corpo inteiro, com o
+## martelo erguido no aviso da pancada, que é o desenho mais alto dele.
+const HIDDEN_TOP := CameraFollow.HUD_HEIGHT + 106.0
 ## Quanto a investida passa de onde o Giorgino estava, em pixels.
 const CHARGE_PAST := 64.0
 ## Fração da velocidade da investida abaixo da qual ela acabou numa parede.

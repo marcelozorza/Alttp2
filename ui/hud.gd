@@ -70,6 +70,11 @@ const BODY_MARGIN := 8.0
 ## que só encosta num painel se vê bem.
 const TOUCHED: Array[StringName] = [&"crystal", &"plate", &"torch", &"eye", &"pinwheel"]
 const TOUCHED_CORE := Rect2(-8.0, -12.0, 16.0, 16.0)
+## As outras casas do mapa que nenhum painel esconde: o interruptor, o gancho da guia, o piso
+## desabado e as escadas entre andares.
+const SEEN_CELLS := MapLegend.FLOOR_SWITCH + MapLegend.STAKE + MapLegend.DROP + MapLegend.STAIRWELLS
+## Os bloqueios que não se abrem, só se sobem: o degrau e o degrau duplo.
+const STEPS: Array[ChapterMap.Block] = [ChapterMap.Block.LEDGE, ChapterMap.Block.TALL_LEDGE]
 ## Fim do que se escreve na barra e a linha dele, a folga que há em volta do texto num
 ## rebaixo dela e a que há entre dois rebaixos.
 const BAR_END := Vector2(624.0 - ArtTexture.PIXEL, 17.0 - 2.0 * ArtTexture.PIXEL)
@@ -118,6 +123,9 @@ var _mapped := []
 var _things: Array[Rect2] = []
 var _chests: Array[Chest] = []
 var _crates: Array[BoneCrate] = []
+## As casas dos bloqueios da sala atual ainda fechados, cada uma com o caractere dela: a parede
+## de fogo, o gelo, a muralha de ferro e as portas também não ficam embaixo de um painel.
+var _blockers: Array[Array] = []
 var _things_room := Rect2i()
 
 
@@ -222,6 +230,10 @@ func _things_around(chapter: Chapter) -> Array[Rect2]:
 	for crate: BoneCrate in _crates:
 		if is_instance_valid(crate):
 			things.append(crate.area())
+	for blocker: Array in _blockers:
+		if not chapter.block_cleared(blocker[1], blocker[0]):
+			var spot := ChapterMap.center_of(blocker[0])
+			things.append(Rect2(spot + TOUCHED_CORE.position, TOUCHED_CORE.size))
 	return things
 
 
@@ -229,6 +241,7 @@ func _list_things(chapter: Chapter) -> void:
 	_things.clear()
 	_chests.clear()
 	_crates.clear()
+	_blockers.clear()
 	var spots: Array[Vector2] = []
 	if chapter:
 		for cell: Vector2i in ChapterMap.cells_in(_things_room):
@@ -236,7 +249,13 @@ func _list_things(chapter: Chapter) -> void:
 			var kind: Array = MapLegend.MECHANISMS.get(character, [&""])
 			# Sem as dicas, a placa de mensagem não está lá.
 			var message := character == MapLegend.MESSAGE and RunSettings.hints
-			if message or character == MapLegend.FLOOR_SWITCH or kind[0] in TOUCHED:
+			if message or SEEN_CELLS.contains(character) or kind[0] in TOUCHED:
+				spots.append(ChapterMap.center_of(cell))
+			elif ChapterMap.is_slot(character) and not chapter.map.block_type(character) in STEPS:
+				_blockers.append([cell, character])
+		# Uma saída aberta nunca fica escondida (Marcelo, 2027-01-02): os vãos da sala também contam.
+		for doorway: Rect2i in chapter.rooms.doorways(chapter.map, _things_room):
+			for cell: Vector2i in ChapterMap.cells_in(doorway):
 				spots.append(ChapterMap.center_of(cell))
 		for chest: Chest in chapter.chests():
 			if chapter.rooms.of_point(chest.position) == _things_room:

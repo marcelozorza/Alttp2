@@ -3,12 +3,12 @@ extends RefCounted
 ## Os trilhos pelo chão da mina: as peças que desenham a rede de caminhos de uma sala
 ## (FloorPath). Onde a rede dobra, a via faz a curva, e o ramo que chega a uma reta entra nela
 ## por uma chave. Duas dobras perto uma da outra, para lados contrários, viram um desvio em
-## S. Nas plataformas giratórias a via entra pelo aro, e a que não leva a lugar nenhum acaba
-## quebrada. É só desenho, sem colisão. O canal do bloco pesado é o RailView.
+## S. No tablado do meio da sala a via entra pelas pontas das tábuas, e a que não leva a lugar
+## nenhum acaba quebrada. É só desenho, sem colisão. O canal do bloco pesado é o RailView.
 
 ## As peças na folha (tools/pixel/track.py), em casas: as retas, em pé na primeira linha e
-## deitadas na segunda, o cruzamento e as pontas, quatro quebradas e quatro que entram na
-## plataforma, pelo lado de onde a via vem.
+## deitadas na segunda, o cruzamento e as pontas, quatro quebradas e quatro que entram no
+## tablado, pelo lado de onde a via vem.
 const STRAIGHTS := 4
 const CROSSING := Rect2(4, 0, 2, 2)
 const ENDS_ROW := 2

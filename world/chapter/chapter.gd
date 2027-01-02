@@ -834,16 +834,38 @@ func _bone_sure_health() -> int:
 	return maxi(bone_drop_sure_health, ceili(2.0 * _player.damage_scale))
 
 
-## A relíquia salta de onde o chefe caiu até o meio da sala, ou até o chão firme mais perto dele,
-## se ele caiu.
+## A relíquia salta de onde o chefe caiu até o lugar dela na sala.
 func _spawn_relic(room: Rect2i, from: Vector2) -> void:
 	var relic := Relic.new()
-	relic.position = rooms.pixels(room).get_center()
-	if map.fallen.has(ChapterMap.cell_of(relic.position)):
-		relic.position = _firm_near(room, relic.position)
+	relic.position = _relic_spot(room)
 	relic.leap_from(from)
 	relic.collected.connect(_finish, CONNECT_DEFERRED)
 	_objects.add_child(relic)
+
+
+## O meio da sala do chefe. Se o chão dali caiu, ou se a tela não o mostra agora, o lugar mais
+## perto dele em que a relíquia aparece inteira, em chão firme, de preferência onde o Giorgino
+## chega andando: numa sala mais alta que a tela, ela caía escondida atrás da barra do alto.
+func _relic_spot(room: Rect2i) -> Vector2:
+	var area := rooms.pixels(room)
+	var middle := area.get_center()
+	var camera := CameraFollow.pushed(_camera.position, _player.global_position, area)
+	var seen := Rect2(camera - CameraFollow.HALF_SCREEN, Stage.SCREEN)
+	seen = seen.grow_side(SIDE_TOP, -CameraFollow.HUD_HEIGHT)
+	var shown := Rect2(seen.position - Relic.SPACE.position, seen.size - Relic.SPACE.size)
+	if shown.has_point(middle) and not map.fallen.has(ChapterMap.cell_of(middle)):
+		return middle
+	var spots: Array = ChapterMap.cells_in(room).map(ChapterMap.center_of).filter(shown.has_point)
+	spots.append(middle.clamp(shown.position, shown.end))
+	spots = spots.filter(func(spot: Vector2) -> bool: return map.is_clear(ChapterMap.cell_of(spot)))
+	spots.sort_custom(
+		func(a: Vector2, b: Vector2) -> bool:
+			return a.distance_squared_to(middle) < b.distance_squared_to(middle)
+	)
+	for spot: Vector2 in spots:
+		if not paths.to_player(spot, RoomPaths.Gait.WALK).is_empty():
+			return spot
+	return _firm_near(room, middle) if spots.is_empty() else spots[0]
 
 
 func _firm_near(room: Rect2i, point: Vector2) -> Vector2:

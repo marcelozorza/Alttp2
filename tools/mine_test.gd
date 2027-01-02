@@ -189,9 +189,9 @@ func _check_way_back() -> void:
 ## para oeste, de (46, 34) a (41, 34). A volta usa outros ganchos, em outra linha.
 func _check_descent() -> void:
 	for step: Array in [
-		[Vector2i(50, 29), Vector2.DOWN, Vector2i(50, 34), "descida: ao segundo patamar"],
-		[Vector2i(53, 34), Vector2.UP, Vector2i(53, 29), "descida: de volta ao primeiro"],
-		[Vector2i(50, 29), Vector2.DOWN, Vector2i(50, 34), "descida: ao segundo, de novo"],
+		[Vector2i(50, 29), Vector2.DOWN, Vector2i(50, 33), "descida: ao segundo patamar"],
+		[Vector2i(52, 33), Vector2.UP, Vector2i(52, 29), "descida: de volta ao primeiro"],
+		[Vector2i(50, 29), Vector2.DOWN, Vector2i(50, 33), "descida: ao segundo, de novo"],
 		[Vector2i(46, 34), Vector2.LEFT, Vector2i(41, 34), "descida: ao último patamar"],
 		[Vector2i(41, 37), Vector2.RIGHT, Vector2i(46, 37), "descida: de volta ao segundo"],
 	]:
@@ -203,7 +203,7 @@ func _check_descent() -> void:
 func _check_bottom() -> void:
 	await _fall(Vector2i(38, 36), Vector2i(38, 43), "último patamar: um buraco cai no fundo")
 	await _fall(Vector2i(34, 36), Vector2i(34, 43), "último patamar: o outro cai no cercado")
-	await _fall(Vector2i(58, 39), Vector2i(52, 36), "ventilação: o buraco devolve ao poço")
+	await _fall(Vector2i(60, 39), Vector2i(52, 36), "ventilação: o buraco devolve ao poço")
 
 
 ## Anda numa direção até o meio da casa.

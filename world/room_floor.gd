@@ -439,7 +439,7 @@ func _fill_halls(doorsteps: Array[Emblem]) -> void:
 	_taken = passed
 
 
-## A mesma peça no meio de cada um destes salões, que são um só ou dois em espelho. A plataforma
+## A mesma peça no meio de cada um destes salões, que são um só ou dois em espelho. O tablado
 ## da mina fica de fora, porque só vai aonde chega uma via.
 func _fill_alike(halls: Array[Rect2i]) -> void:
 	var pieces: Array[Rect2i] = [LONG]
@@ -500,7 +500,7 @@ func _tread_yards() -> void:
 				break
 
 
-## Na sala que o chefe revolveu só há terra, sem trilho nem plataforma.
+## Na sala que o chefe revolveu só há terra, sem trilho nem tablado.
 func _find_way() -> void:
 	if _look.track and not (_is_lair and _look.burrows):
 		var kind := FloorPath.Kind.RUNNER if _look.rug else FloorPath.Kind.RAILS
@@ -509,7 +509,7 @@ func _find_way() -> void:
 		_walk = FloorPath.new(_map, _area, _taken, FloorPath.Kind.TRAIL)
 
 
-## Liga as passagens e as peças do centro. A plataforma giratória da mina só fica onde chega uma
+## Liga as passagens e as peças do centro. O tablado da mina só fica onde chega uma
 ## via, e o chão batido segue os trilhos e vai também às portas a que eles não chegam.
 func _lay_path() -> void:
 	var places: Array[Rect2] = []
