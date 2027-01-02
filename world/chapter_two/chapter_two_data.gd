@@ -19,8 +19,10 @@ class_name ChapterTwoData
 ##   sair (Marcelo achou um vão por baixo em 2026-12-26).
 ## - Lago: a ponta do píer alcança uma tocha, e a ilhota do outro lado do gelo alcança as
 ##   outras duas. É um escorregão entre elas, em frente ao cofre da chave B.
-## - Galeria leste: as duas grutas juntas. A reta da placa até a grade é fechada por uma parede, e
-##   a volta por cima do gelo tem vento a favor. O coração F fica atrás da rachada.
+## - Galeria leste: as duas grutas juntas, numa volta em torno do bloco. A placa e a grade ficam em
+##   cantos opostos: por cima e por baixo a distância é a mesma, e só por cima o vento leva. Quem
+##   não chega a tempo volta livre pelos dois lados (Marcelo, 2027-01-02). O coração F fica atrás
+##   da rachada.
 ## - Galeria oeste: o bloco pesado abre a grade da escadaria que sobe para a forja. A chave
 ##   G espera na casa de gelo grosso do meio do lago pequeno, à vista de quem passa cedo.
 ## - Forja: a chama forte num altar. As três tochas se acendem numa corrida só, em volta
@@ -68,15 +70,15 @@ const MAP := [
 	"#.......##kk##.......##..........................................#####..............####",
 	"#....................###gggggggggg##hhhhhhhhhhhhhhhh##jjjjjjjjjj######pppppppppppppp####",
 	"#....0.......=.......###gggggggggg##hhhhhhhhhhhhhhhh##jjjjjjjjjj######pppppppppppppp####",
-	"#...~~~~~......~~~...##....~~~~~~........~~~.......~~~~~~~~......##.......m.....m...⇓..#",
-	"#..~~~~~~~~~~~~~~~~..##..~~~~~~~~~~~..~~~~~~~~~..~~~~~~~~~~~~~...##.⇒....~~~⇒~~~~~~....#",
+	"#...~~~~~......~~~...##....~~~~~~........~~~.......~~~~~~~~......##..;....m.....m......#",
+	"#..~~~~~~~~~~~~~~~~..##..~~~~~~~~~~~..~~~~~~~~~..~~~~~~~~~~~~~...##.⇒.......⇒~~~~~~..⇓.#",
 	"#..~~~~######~~~~~~..##.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~..##....############~...#",
 	"#..~i~~#.G..#~~~~~~..##.~~~~~...##~~~~~##.y~########~~~~~.##.~~~.##....############~..u#",
-	"#..~~~~#....#~~~~~~..##.~~~~..u...~~~~....~~#......#~~~~~....~~~.##....############~~..#",
+	"#..~~~~#....#~~~~~~..##.~~~~..u...~~~~....~~#......#~~~~~....~~~.##....############~...#",
 	"#..~~~~##ee##~~w~~~.####~~~~......~~~~~..~~~#..B...#~~~~~~..~~~.####...############~...#",
-	"#..~~~~##ee##~~~~~.....1..~~~....~~~~~~~~~~~#......#~~~i~~~~~~..2....⇑..~~~~~~~~~~~~~.⇐#",
-	"#...~~~......~~~~......1...~~~~~~~~~~~~~~~~~###tt###~~~~~~~~~~..2....;..~i~~~~~~~~~~~.⇐#",
-	"#....~~~....~~~~....####...~~~~~~~~~~~~~~~~~~......~~~~~~~~~~~..#########bb########ff###",
+	"#..~~~~##ee##~~~~~.....1..~~~....~~~~~~~~~~~#......#~~~i~~~~~~..2....⇑..~~~~~~~~~~~....#",
+	"#...~~~......~~~~......1...~~~~~~~~~~~~~~~~~###tt###~~~~~~~~~~..2.......~i~~~~~~~~~....#",
+	"#....~~~....~~~~....####...~~~~~~~~~~~~~~~~~~......~~~~~~~~~~~..#########bb#########ff##",
 	"#....................##...~~~~~~~~~~~..~~~~~~~....~~.~~~~~......c########..##..........#",
 	"#######################..~~~~~~~~~~~~./~~~~...~~~~~...~~~~./.....##.....F..##.E.......;#",
 	"                      #.~~~~~##~~~~~~..~~~~...~~~~~...~~~~.......##........##..........#",
@@ -178,6 +180,6 @@ const TORCH_TIMES := {Vector2i(0, 12): 5.0}
 ## Segundos da grade verde nas duas corridas que só o vento deixa ganhar, pela primeira casa
 ## da sala (tools/plate_test.gd).
 const PLATE_TIMES := {
-	Vector2i(66, 34): 3.2,
+	Vector2i(66, 34): 2.7,
 	Vector2i(12, 54): 4.4,
 }
