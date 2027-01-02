@@ -81,12 +81,12 @@ static func bare_button(text: String, action: Callable, font: Font, color := TEX
 
 ## Um botão que pergunta antes de agir desiste quando o cursor sai dele ou com o cancelar, que
 ## então não passa adiante e não fecha a tela.
-static func let_give_up(button: Button, is_asking: Callable, give_up: Callable) -> void:
-	button.focus_exited.connect(give_up)
-	button.gui_input.connect(
+static func let_give_up(asker: Button, is_asking: Callable, give_up: Callable) -> void:
+	asker.focus_exited.connect(give_up)
+	asker.gui_input.connect(
 		func(event: InputEvent) -> void:
 			if event.is_action_pressed(&"ui_cancel") and is_asking.call():
-				button.accept_event()
+				asker.accept_event()
 				Sfx.play(&"menu_close")
 				give_up.call()
 	)
