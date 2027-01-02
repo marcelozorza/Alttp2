@@ -14,20 +14,16 @@ PLANK = grain("wood", shift=0.11, axis=0, strength=0.20)
 BOLT = Material("iron", gloss=1.0, shift=0.18)
 # Quanto a tábua passa da parede vista de lado, para cada sala.
 OVERHANG = 12
-# A face de uma parede de lado, vista de cima: o pé fica na borda da casa, e ela se inclina
-# um pouco para dentro. As colunas dizem para onde vão o comprimento, a altura e a frente.
-TILT = math.radians(13)
-WEST_FACE = np.array([[0, math.cos(TILT), -math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [1, 0, 0]])
-EAST_FACE = np.array([[0, -math.cos(TILT), math.sin(TILT)], [0, math.sin(TILT), math.cos(TILT)], [-1, 0, 0]])
-# As chapas por comprimento em casas, de frente e de lado: o meio, ao longo da face e a
-# partir do chão, metade de cada lado, a inclinação e o tom. A última fica por cima.
+# As chapas por comprimento em casas: o meio, para o lado e a partir do chão, metade da largura e
+# da altura, a inclinação e o tom. A última fica por cima. De frente elas vão lado a lado, e na
+# parede vista de lado, uma em cima da outra, com a mesma folga das tábuas.
 PLATES = {
     2: ((-25, 19.5, 22, 14.0, -5, 0.0), (26, 17.5, 21, 14.5, 4, -0.05), (1, 18.0, 19, 15.0, 2, 0.05)),
     1: ((0, 26.0, 21, 8.5, -7, -0.04), (0, 11.5, 21.5, 9.5, 4, 0.04)),
 }
 SIDE_PLATES = {
-    2: ((-27, 10.5, 19, 8.0, -5, 0.0), (28, 10.5, 18, 8.0, 5, -0.05), (0, 11.0, 17, 8.8, 3, 0.05)),
-    1: ((-8, 11.0, 14, 7.8, -7, -0.04), (9, 10.0, 13, 8.2, 6, 0.04)),
+    2: ((3, 74, 30, 14.0, -6, 0.0), (-3, 21, 30, 14.0, 5, -0.05), (0, 47, 35, 15.0, 2, 0.05)),
+    1: ((2, 32, 30, 9.5, -5, -0.04), (-1, 14, 34, 10.0, 4, 0.04)),
 }
 
 
@@ -127,11 +123,10 @@ def plates(w):
 
 
 def side_plates(h):
-    """As mesmas chapas nas duas faces da parede vista de lado, de cima."""
+    """As mesmas chapas na parede vista de lado. Como as tábuas, são uma peça só, que cruza a parede
+    inteira e sai dela para as duas salas."""
     m = Model()
-    for turn, x in ((WEST_FACE, -T / 2), (EAST_FACE, T / 2)):
-        with m.push((x, 0, 0), turn):
-            _bolted(m, SIDE_PLATES[h], 1.0)
+    _bolted(m, SIDE_PLATES[h], up(1.0))
     return m
 
 
