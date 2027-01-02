@@ -24,6 +24,7 @@ from .emblems import (
     paw,
     stones,
     sun_mosaic,
+    sunken,
     swords,
     wind_rose,
 )
@@ -342,19 +343,29 @@ def half_carpet(emblem, bar):
 
 
 def deck(spec, c):
-    """Tablado de madeira por onde o carrinho entra, com um aro de ferro."""
-    seed, inside = spec["seed"] + 380, c.r < 86
-    labels = np.where(inside, 1 + ((c.y + 4) // 12).astype(int), 0)
-    veins = np.sin(c.y * 2.2 + c.noise(26, seed + 1) * 16 + labels * 1.3) > 0.62
-    seam = np.abs(c.x - per_label(labels, seed + 2, -60, 60).round()) < 0.6
-    board = np.where(per_label(labels, seed + 3) < 0.45, 2, 3) - veins + (shift(labels, 1) != labels)
-    board[(shift(labels, -1) != labels) | seam] = 1
-    c.fill(inside, np.maximum(board, 1), "brown")
-    rim = (c.r >= 82) & (c.r < 88)
-    c.fill(rim, tone(rim, 2), "iron")
-    bolts = np.hypot((c.a / math.pi * 6 % 1 - 0.5) * math.pi / 6 * 85, c.r - 85) < 2
-    c.fill(bolts, 4, "iron")
-    c.fill((c.r >= 88) & (c.r < 90), 0, "mine_wall")
+    """O tablado por onde o carrinho entra: tábuas atravessadas na passagem, retas, gastas e de
+    pontas desiguais, rentes à terra, como as do fim dos trilhos (emblems.plank_deck). Era uma
+    meia-lua com aro de ferro e rebites, e parecia meio disco de vitrola (2027-01-02)."""
+    seed, rows = spec["seed"] + 380, c.shape[0] // T
+    # As tábuas têm a mesma largura na soleira inteira e na achatada.
+    down = c.y * rows / 2
+    labels = np.where(down < rows * T - 12, 1 + (down // 12).astype(int), 0)
+    left = -80 + per_label(labels, seed + 1, -8, 8).round()
+    right = 80 + per_label(labels, seed + 2, -8, 8).round()
+    split = per_label(labels, seed + 3, -44, 44).round()
+    boards = (labels > 0) & (c.x > left) & (c.x < right)
+    c.fill(shift(boards, 1) & ~boards, 1, "mine_earth")
+    plank = np.where(per_label(labels * 2 + (c.x > split), seed + 5) < 0.4, 2, 3)
+    veins = np.sin(down * 1.9 + c.noise(30, seed + 6) * 13 + labels * 1.3) > 0.72
+    seams = (shift(labels, -1) != labels) | (np.abs(c.x - split) < 0.6)
+    c.fill(boards, np.where(seams, 1, plank - veins), "brown")
+    ends = np.minimum(np.abs(c.x - left - 6), np.abs(c.x - right + 6))
+    nails = np.minimum(ends, np.abs(np.abs(c.x - split) - 5))
+    c.fill(boards & (np.abs(down % 12 - 6) < 0.9) & (nails < 0.9), 3, "iron")
+    # A terra sobe pelas pontas das tábuas.
+    deep = np.clip((np.abs(c.x) - 62) / 30, 0, 1)
+    c.fill(boards & (c.noise(9, seed + 7) > 0.92 - 0.44 * deep), 3, "mine_earth")
+    c.image = sunken(c.image, spec["f"])
     return c.image
 
 
